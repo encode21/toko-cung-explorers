@@ -18,6 +18,8 @@ import { StudioSplash } from "../ui/entry/StudioSplash";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SITE, pageMeta, siteIconLinks } from "../lib/site-meta";
+// Listens for the one-time install prompt from page load, before the landing card mounts.
+import "../lib/pwa-install";
 
 function NotFoundComponent() {
   return (

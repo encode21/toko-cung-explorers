@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { loginAsGuest, useSession } from "@/auth/useSession";
 import { EntryTitleScreen } from "./EntryTitleScreen";
+import { PwaInstallCard } from "./PwaInstallCard";
 
 export function LandingScreen() {
   const { user, loading } = useSession();
@@ -32,6 +33,7 @@ export function LandingScreen() {
     >
       {!preparing && (
         <>
+          <PwaInstallCard />
           <div className="entry-start-actions" aria-label="Mulai bermain">
             <Link className="adventure-button entry-title-primary" to={user ? "/world" : "/auth"}>
               {user ? "Lanjutkan bermain" : "Masuk"}

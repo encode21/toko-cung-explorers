@@ -1,0 +1,109 @@
+/* Install hint: cream card in the corner on landscape, above the buttons on portrait. Never covers them. */
+.game-ui .entry-pwa-card {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  width: min(272px, calc(50vw - 184px));
+  padding: 12px;
+  border: 1px solid #e6dacb;
+  border-radius: 18px;
+  background: #fbf4e9;
+  color: #79584d;
+  box-shadow: 0 8px 20px #14292f33;
+  text-align: left;
+  animation: entry-pwa-in 180ms ease-out;
+}
+
+.game-ui .entry-pwa-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.game-ui .entry-pwa-body {
+  min-width: 0;
+}
+
+.game-ui .entry-pwa-body strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.game-ui .entry-pwa-body p {
+  margin: 2px 0 0;
+  color: #8b7665;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.game-ui .entry-pwa-share {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin: 0 1px;
+  color: #2f7fd0;
+  vertical-align: -3px;
+}
+
+.game-ui .entry-pwa-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.game-ui .entry-pwa-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.game-ui .entry-pwa-primary {
+  background: #39bedc;
+  color: #103f50;
+}
+
+.game-ui .entry-pwa-later {
+  background: transparent;
+  color: #8b7665;
+}
+
+.game-ui .entry-pwa-actions button:focus-visible {
+  outline: 3px solid #ffa415;
+  outline-offset: 2px;
+}
+
+@keyframes entry-pwa-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Short landscape phones: the centred buttons need the width; portrait shows the card instead. */
+@media (orientation: landscape) and (max-width: 719px) {
+  .game-ui .entry-pwa-card {
+    display: none;
+  }
+}
+
+@media (orientation: portrait) {
+  .game-ui .entry-pwa-card {
+    position: static;
+    width: auto;
+    margin-bottom: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-ui .entry-pwa-card {
+    animation: none;
+  }
+}
