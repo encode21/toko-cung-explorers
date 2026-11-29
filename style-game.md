@@ -1,6 +1,6 @@
 # Standar Desain Game — Toko Cung Explore
 
-Pembaruan: **25 November 2026**.
+Pembaruan: **29 November 2026**.
 
 Dokumen ini adalah acuan perubahan HUD, UI pemain, dan visual dunia. HUD dan UI mengikuti referensi Play Together yang dipilih: warna cerah, permukaan putih/krem, bentuk membulat, ikon ekspresif, dan dunia game tetap terlihat. Lingkungan serta kendaraan mengikuti arahan khusus pada bagian Visual dunia 3D. Gunakan data, karakter, aset, dan komponen Toko Cung yang sudah tersedia.
 
@@ -268,6 +268,7 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 - Proses masuk, penyiapan profil, dan pemuatan dunia memakai `EntryTitleScreen` yang sama dengan landing: latar serta logo tetap, area tombol cukup berganti teks status singkat (**Menyiapkan profil…**, **Memuat dunia…**). Jangan tampilkan halaman skeleton, kartu loading, daftar tahapan, atau persentase semu. Aksi coba kembali hanya muncul saat gagal; pemuatan dunia yang lama menyediakan jalan kembali ke channel tanpa mematikan canvas saat masih memuat.
 - Syarat & Ketentuan dan Kebijakan Privasi ditempatkan sebagai tautan kecil di bawah aksi awal, dengan isi lengkap dibuka sesuai kebutuhan. Gunakan dokumen resmi yang diberikan pemilik produk; jangan memasang tautan kosong atau mengarang persetujuan.
 - Gaya khusus landing dimiliki `src/ui/entry/landing.css`. `AdventureShell` memakai `chrome={false}` pada title screen dan halaman akun; lobby tetap memakai gaya sendiri. Pertahankan portrait, safe area, target sentuh minimal 44 px, focus keyboard, loading, dan pesan gagal yang dapat dicoba kembali.
+- **Kartu pasang aplikasi (PWA)** — satu-satunya kartu yang boleh ada di landing: `PwaInstallCard` ([pwa-install.css](src/ui/entry/pwa-install.css)), krem `#fbf4e9`, radius 18, ikon app, judul **Pasang di layar utama**, tombol cyan + **Nanti** (44 px). Landscape: pojok kanan bawah (disembunyikan pada landscape < 720 px); portrait: di atas tombol Masuk. Tidak tampil di dalam app terpasang (`display-mode: standalone` / `navigator.standalone`), setelah dipasang (`appinstalled`), atau 7 hari setelah **Nanti**. Android/Chromium: hanya saat browser memberi `beforeinstallprompt`, tombol **Pasang** satu ketuk. iPhone/iPad (tidak ada API instal): langkah Bagikan → **Tambah ke Layar Utama** + **Sudah**; browser dalam aplikasi (Threads, Instagram, dll.) diarahkan buka di Safari dulu. Jangan tampilkan di lobby, loading, atau di dalam game.
 - Gerak masuk tombol hanya sekali, singkat, dan dinonaktifkan untuk reduced motion. Progres tamu berlaku 24 jam dan tidak otomatis dibawa saat registrasi; jangan menjanjikan penyimpanan progres lewat pendaftaran.
 
 ### Halaman akun
