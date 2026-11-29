@@ -55,6 +55,10 @@ export const worldApi = createServerFn({ method: "POST" })
           "leave",
           "public-profile",
           "connection-profile",
+          "push-config",
+          "push-token",
+          "push-token-delete",
+          "daily-recap",
         ]),
         data: z.record(z.unknown()).optional(),
       })
@@ -127,6 +131,28 @@ export const worldApi = createServerFn({ method: "POST" })
     }
     if (!g.accountToken())
       return { ok: false, status: 401, message: "Masuk dengan akun Toko Cung." };
+    if (data.operation === "push-config") {
+      // Firebase web config is public by design; runtime env so the Docker build needs no extra ARGs.
+      const env = (k: string) => process.env[k]?.trim() || "";
+      const config = {
+        apiKey: env("FIREBASE_WEB_API_KEY"),
+        projectId: env("FIREBASE_WEB_PROJECT_ID"),
+        messagingSenderId: env("FIREBASE_WEB_SENDER_ID"),
+        appId: env("FIREBASE_WEB_APP_ID"),
+      };
+      return { ok: true, value: Object.values(config).every(Boolean) ? config : null };
+    }
+    if (data.operation === "push-token" || data.operation === "push-token-delete") {
+      const request = z
+        .object({
+          token: z.string().min(20).max(255),
+          ...(data.operation === "push-token"
+            ? { platform: z.enum(["web", "android", "ios"]) }
+            : {}),
+        })
+        .parse(data.data);
+      return g.backend("push-token", data.operation === "push-token" ? "POST" : "DELETE", request);
+    }
     if (data.operation === "public-profile") {
       const id = z.string().uuid().parse(data.data?.["id"]);
       return g.backend(`profiles/${id}`);
@@ -177,6 +203,7 @@ export const worldApi = createServerFn({ method: "POST" })
       profile: ["profile", "PATCH"],
       command: ["quests/command", "POST"],
       channels: ["channels", "GET"],
+      "daily-recap": ["daily-recap", "GET"],
       join: ["channels/join", "POST"],
       leave: ["channels/leave", "POST"],
     } as const;

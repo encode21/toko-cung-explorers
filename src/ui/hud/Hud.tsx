@@ -16,6 +16,7 @@ import { EasyJobsHud } from "./EasyJobsHud";
 import { PasarHud } from "./PasarHud";
 import { StaffRuntime } from "@/game/staff/StaffRuntime";
 import { DisasterAlert } from "./DisasterAlert";
+import { DailyRecapCard } from "./DailyRecapCard";
 import { PrologRuntime } from "@/game/prolog/PrologRuntime";
 import { StoryRuntime } from "@/game/story/StoryRuntime";
 import { DailyRuntime } from "@/game/daily/DailyRuntime";
@@ -119,6 +120,7 @@ export function Hud() {
         <UsahaHud />
         <WarungSfx />
         <DisasterAlert />
+        <DailyRecapCard />
         <div
           className="mmo-topbar"
           style={{ display: sheet === "camera" || inWarung ? "none" : undefined }}

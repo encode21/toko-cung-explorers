@@ -1,0 +1,70 @@
+/* Same placement as .disaster-alert (above the pointer-events-none HUD), calm colours. */
+.daily-recap {
+  position: absolute;
+  z-index: 39;
+  top: 72px;
+  left: 50%;
+  width: min(320px, calc(100% - 32px));
+  transform: translateX(-50%);
+  padding: 14px 16px;
+  border: 3px solid #ffd166;
+  border-radius: 18px;
+  background: #1b3347;
+  color: #fff8ec;
+  box-shadow: 0 6px 18px #1b334766;
+  pointer-events: auto;
+  animation: daily-recap-in 260ms ease-out both;
+}
+.daily-recap strong {
+  display: block;
+  font-size: 1.05rem;
+}
+.daily-recap dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+}
+.daily-recap dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.daily-recap-up {
+  color: #8be28b;
+}
+.daily-recap-down {
+  color: #ff9b8a;
+}
+.daily-recap-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.daily-recap-actions button {
+  flex: 1;
+  min-height: 40px;
+  border: 2px solid #fff8ec;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff8ec;
+  font-weight: 700;
+}
+.daily-recap-actions .daily-recap-primary {
+  background: #ffd166;
+  border-color: #ffd166;
+  color: #1b3347;
+}
+@keyframes daily-recap-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daily-recap {
+    animation: none;
+  }
+}
