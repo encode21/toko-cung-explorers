@@ -2,7 +2,7 @@ import "@/ui/entry/entry.css";
 import { GameViewport } from "@/ui/game-ui/GameViewport";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import hero from "@/assets/home-hero-world.jpg";
+import hero from "@/assets/home-hero-explorer.jpg";
 
 export function AdventureShell({
   children,

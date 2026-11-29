@@ -24,14 +24,9 @@ export function EntryTitleScreen({
       className="entry-title-shell"
     >
       <section className="entry-title-screen" aria-labelledby="entry-title">
+        {/* The artwork carries the title logo; the heading stays for screen readers. */}
         <h1 id="entry-title" className="entry-title-logo">
-          <img
-            src="/logo-toko-cung-world.png"
-            alt="Toko Cung World"
-            width={1024}
-            height={341}
-            fetchPriority="high"
-          />
+          <span className="sr-only">Toko Cung World</span>
         </h1>
         <div className="entry-title-menu" data-preparing={!!status}>
           {status && (
