@@ -143,15 +143,22 @@ export const worldApi = createServerFn({ method: "POST" })
       return { ok: true, value: Object.values(config).every(Boolean) ? config : null };
     }
     if (data.operation === "push-token" || data.operation === "push-token-delete") {
-      const request = z
+      // FCM tokens have no fixed length. safeParse: a bad token must show a clear message, not "server unreachable".
+      const parsed = z
         .object({
-          token: z.string().min(20).max(255),
+          token: z.string().min(20).max(4096),
           ...(data.operation === "push-token"
             ? { platform: z.enum(["web", "android", "ios"]) }
             : {}),
         })
-        .parse(data.data);
-      return g.backend("push-token", data.operation === "push-token" ? "POST" : "DELETE", request);
+        .safeParse(data.data);
+      if (!parsed.success)
+        return { ok: false, status: 422, message: "Token notifikasi tidak valid. Coba lagi." };
+      return g.backend(
+        "push-token",
+        data.operation === "push-token" ? "POST" : "DELETE",
+        parsed.data,
+      );
     }
     if (data.operation === "public-profile") {
       const id = z.string().uuid().parse(data.data?.["id"]);
