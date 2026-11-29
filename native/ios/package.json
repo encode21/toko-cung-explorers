@@ -1,0 +1,15 @@
+{
+  "name": "toko-cung-world-ios",
+  "private": true,
+  "description": "iOS shell (Capacitor, server.url) for Toko Cung World. See README.md.",
+  "scripts": {
+    "sync": "cap sync ios",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-firebase/messaging": "8.6.0",
+    "@capacitor/cli": "8.6.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+# Android (Bubblewrap TWA): signing keys are secrets, never commit them.
+*.keystore
+*.jks
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.apk
+android/*.aab
+android/*.idsig
