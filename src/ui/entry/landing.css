@@ -1,7 +1,8 @@
 /* Shared title stage: the same artwork and logo stay visible while preparing play. */
 .game-ui .entry-title-shell .adventure-backdrop {
   animation: none;
-  object-position: center;
+  /* Keep the baked-in title logo (top centre) when wide screens crop the artwork. */
+  object-position: center top;
 }
 
 .game-ui .entry-title-shell .adventure-shade {
@@ -165,7 +166,7 @@
 
 @media (orientation: portrait) {
   .game-ui .entry-title-shell .adventure-backdrop {
-    object-position: 43% center;
+    object-position: 50% center;
   }
 
   .game-ui .entry-title-shell .entry-title-logo {
