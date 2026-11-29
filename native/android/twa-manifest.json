@@ -1,0 +1,39 @@
+{
+  "packageId": "com.tokocung.world",
+  "host": "world.tokocung.com",
+  "name": "Toko Cung World",
+  "launcherName": "Toko Cung World",
+  "display": "fullscreen",
+  "orientation": "default",
+  "themeColor": "#c41e3a",
+  "themeColorDark": "#c41e3a",
+  "navigationColor": "#0f1419",
+  "navigationColorDark": "#0f1419",
+  "navigationDividerColor": "#0f1419",
+  "navigationDividerColorDark": "#0f1419",
+  "backgroundColor": "#0f1419",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://world.tokocung.com/icon-512.png?v=2",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://world.tokocung.com/site.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://world.tokocung.com/",
+  "minSdkVersion": 24,
+  "fingerprints": []
+}
