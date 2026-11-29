@@ -42,6 +42,15 @@ public class LauncherActivity
         }
     }
 
+    // Manual edit (re-apply after `bubblewrap update`): metadata "immersive" maps to
+    // ImmersiveMode(false, CUTOUT_DEFAULT), which leaves the notch strip black until the web
+    // requests fullscreen on a tap. Draw into the cutout from launch and keep bars hidden.
+    @Override
+    protected androidx.browser.trusted.TrustedWebActivityDisplayMode getDisplayMode() {
+        return new androidx.browser.trusted.TrustedWebActivityDisplayMode.ImmersiveMode(
+                true, android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES);
+    }
+
     @Override
     protected Uri getLaunchingUrl() {
         // Get the original launch Url.
