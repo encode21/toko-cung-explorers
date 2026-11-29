@@ -44,7 +44,7 @@ export function PwaInstallCard() {
 
   return (
     <aside className="entry-pwa-card" aria-label="Pasang Toko Cung World">
-      <img className="entry-pwa-icon" src="/icon-192.png" alt="" width={44} height={44} />
+      <img className="entry-pwa-icon" src="/icon-192.png?v=2" alt="" width={44} height={44} />
       <div className="entry-pwa-body">
         <strong>Pasang di layar utama</strong>
         {platform === "other" && <p>Main layar penuh, langsung dari ikonnya.</p>}
