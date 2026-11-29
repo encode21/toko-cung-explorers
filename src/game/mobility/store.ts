@@ -21,6 +21,7 @@ import { useObby } from "@/game/obby/store";
 import { useDungeon } from "@/game/dungeon/store";
 import { useWorldEditor } from "@/game/editor/store";
 import { activePair, publicBikeCount, type MobilitySnapshot } from "./model";
+import { ACTIVE_STALE_MS, IDLE_POLL_MS, IDLE_STALE_MS, mobilityPollActive } from "./poll";
 
 const baseRideModels = RIDE_MODELS.filter((model) => !isShowroomModel(model));
 /** Added after the showroom models; an older server rejects every request that lists them. */
@@ -170,11 +171,14 @@ export function startMobility() {
   if (running) return () => {};
   running = true;
   resetMobility();
+  let lastPoll = 0;
   const tick = () => {
     const state = useMobility.getState();
+    const now = performance.now();
+    const active = mobilityPollActive(state, connectionId, useGame.getState().playerPos);
     if (
       !useNet.getState().connected ||
-      (state.confirmedAt && performance.now() - state.confirmedAt > 5000)
+      (state.confirmedAt && now - state.confirmedAt > (active ? ACTIVE_STALE_MS : IDLE_STALE_MS))
     ) {
       // Stop movement on stale authority, but keep the known capability/button visible.
       // Account/room teardown still fully clears it via resetMobility().
@@ -190,6 +194,9 @@ export function startMobility() {
         error: "Koneksi terputus. Kontrol akan aktif setelah tersambung kembali.",
       });
     }
+    // Idle players (no vehicle, carry or flight nearby) poll less often; reconnecting stays every second.
+    if (!active && useMobility.getState().confirmedAt && now - lastPoll < IDLE_POLL_MS) return;
+    lastPoll = now;
     if (state.vehicleLeaving) void mobilityCommand("read", { available: false });
     else if (
       state.confirmedAt &&
