@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.tokocung.world",
+      "sha256_cert_fingerprints": [
+        "0D:1F:CC:84:A2:E7:DD:FA:CA:98:51:7C:4A:A9:E0:DD:18:70:F0:38:85:B1:0B:5B:48:16:4D:F4:98:74:5A:14"
+      ]
+    }
+  }
+]
