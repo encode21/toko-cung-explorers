@@ -46,9 +46,9 @@ export function pageMeta(opts: {
 }
 
 export const siteIconLinks = [
-  { rel: "icon", href: "/favicon.ico", sizes: "any" },
-  { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" },
-  { rel: "icon", href: "/favicon-32.png", type: "image/png", sizes: "32x32" },
-  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-  { rel: "manifest", href: "/site.webmanifest" },
+  { rel: "icon", href: "/favicon.ico?v=2", sizes: "any" },
+  { rel: "icon", href: "/favicon.png?v=2", type: "image/png", sizes: "64x64" },
+  { rel: "icon", href: "/favicon-32.png?v=2", type: "image/png", sizes: "32x32" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2" },
+  { rel: "manifest", href: "/site.webmanifest?v=2" },
 ] as const;
