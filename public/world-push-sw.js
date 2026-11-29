@@ -11,7 +11,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(n.title || "Toko Cung World", {
       body: n.body || "",
-      icon: "/icon-192.png",
+      icon: "/icon-192.png?v=2",
       badge: "/favicon-32.png",
       tag: data.type || "world",
       data: { path: typeof data.path === "string" && data.path.startsWith("/") ? data.path : "/" },
