@@ -29,6 +29,10 @@ export interface ChannelLease {
 }
 export type Json = null | string | number | boolean | Json[] | { [key: string]: Json };
 export type WorldOperation =
+  | "push-config"
+  | "push-token"
+  | "push-token-delete"
+  | "daily-recap"
   | "sosmed"
   | "incidents"
   | "daily-quests"

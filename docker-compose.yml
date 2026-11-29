@@ -43,6 +43,11 @@ services:
       TOKO_CUNG_API_URL: ${TOKO_CUNG_API_URL:-}
       # Sama dengan Laravel WORLD_GATEWAY_SECRET: rate limit login/daftar per IP player, bukan global.
       WORLD_GATEWAY_SECRET: ${WORLD_GATEWAY_SECRET:-}
+      # Push notif (FEAT-166): Firebase Web App config project cung-app (publik); kosong = toggle notifikasi error "belum tersedia".
+      FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:-}
+      FIREBASE_WEB_PROJECT_ID: ${FIREBASE_WEB_PROJECT_ID:-}
+      FIREBASE_WEB_SENDER_ID: ${FIREBASE_WEB_SENDER_ID:-}
+      FIREBASE_WEB_APP_ID: ${FIREBASE_WEB_APP_ID:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:

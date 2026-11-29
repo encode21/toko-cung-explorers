@@ -6,6 +6,8 @@ import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGameSettings, type GraphicsQuality } from "@/state/game-settings";
 import { useHud } from "@/state/hud-store";
 import { FullscreenController } from "./FullscreenController";
+import { useAccount } from "@/auth/useSession";
+import { disablePush, enablePush, pushEnabled, pushSupported } from "@/lib/push";
 import "./game-settings.css";
 
 const QUALITY_OPTIONS: { value: GraphicsQuality; label: string }[] = [
@@ -72,6 +74,46 @@ function VolumeSlider({
         onChange={(event) => onChange(Number(event.target.value) / 100)}
       />
     </label>
+  );
+}
+
+/** Bencana, Top 10 mingguan, pengingat login harian. Hidden for guests and browsers without push. */
+function PushSettings() {
+  const guest = useAccount((s) => s.user?.guest);
+  const [on, setOn] = useState(() => pushEnabled());
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  if (guest || !pushSupported()) return null;
+  const toggle = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      if (on) {
+        await disablePush();
+        setOn(false);
+      } else if (await enablePush()) setOn(true);
+      else setStatus("Izin notifikasi ditolak. Aktifkan lewat pengaturan browser atau HP.");
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Gagal mengaktifkan notifikasi.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <div className="settings-divider" />
+      <div aria-busy={busy}>
+        <SettingsSwitch label="Notifikasi" checked={on} onChange={() => !busy && void toggle()} />
+      </div>
+      <p className="settings-note">
+        Kabar bencana warung, Top 10 mingguan, dan pengingat login harian.
+      </p>
+      {status && (
+        <p className="settings-status" role="status">
+          {status}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -255,6 +297,7 @@ export function GameSettingsPanel() {
               Panduan kontrol
             </button>
           </div>
+          <PushSettings />
         </section>
         <section className="settings-card" aria-label="Kontrol permainan">
           <h3 className="settings-card-title">Kontrol permainan</h3>

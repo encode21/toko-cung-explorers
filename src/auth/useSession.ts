@@ -6,6 +6,7 @@ import { worldRequest, onAccountExpired, WorldApiError } from "@/services/world/
 import type { WorldAccount, WorldSession } from "@/services/world/contracts";
 import { useProfile } from "@/identity/profile-store";
 import { useGameCore, clearGameCore } from "@/game/core/store";
+import { disablePush } from "@/lib/push";
 interface SessionState {
   loading: boolean;
   initialized: boolean;
@@ -126,6 +127,8 @@ export async function createGamePin(
 }
 export async function logoutAccount() {
   try {
+    // Before logout: the delete needs the session, and the next account on this device must not get our pushes.
+    await disablePush();
     await worldRequest("logout");
   } finally {
     clearAccount();
