@@ -13,7 +13,7 @@ Dua shell tipis yang membuka `https://world.tokocung.com`. SSR, server function,
 
 Prasyarat: JDK 17, Android SDK. `~/.bubblewrap/config.json` → `{"jdkPath": "...jdk-17.../Contents/Home", "androidSdkPath": "~/Library/Android/sdk"}`.
 
-1. Ubah `twa-manifest.json` bila perlu, lalu `npx @bubblewrap/cli@1.27.0 update` (regenerasi project; jangan edit file Java/Gradle manual).
+1. Ubah `twa-manifest.json` bila perlu, lalu `npx @bubblewrap/cli@1.27.0 update` (regenerasi project). **Satu edit manual** yang harus dipasang ulang setelah `update`: override `getDisplayMode()` di `LauncherActivity.java` (immersive sticky + `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`); tanpa itu strip notch hitam sampai game di-tap.
 2. Keystore upload (sekali, **simpan di password manager, jangan commit** — `.gitignore` sudah menolak `*.keystore`):
    `keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000`
 3. Build rilis: `npx @bubblewrap/cli@1.27.0 build` → `app-release-bundle.aab` (upload ke Play Console), `app-release-signed.apk` (tes langsung).
