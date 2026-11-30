@@ -67,7 +67,7 @@ export function cancelVehicleBoost() {
 }
 
 /** Smoothed speed (m/s) of the ride the local player is in; written by Player each frame for the speedometer. */
-export const rideTelemetry = { speed: 0, gear: "N" };
+export const rideTelemetry = { speed: 0, gear: "N", rpm: 0 };
 /** Camera-shake impulse (0..1) from the latest hit; Player decays it. */
 export const rideJolt = { level: 0 };
 const HORN_RANGE = 40;

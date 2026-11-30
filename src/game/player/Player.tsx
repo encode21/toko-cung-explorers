@@ -159,7 +159,7 @@ import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
-import { rideShownGear, updateRideAudio } from "@/game/audio/ride-engine";
+import { rideShownGear, rideShownRpm, updateRideAudio } from "@/game/audio/ride-engine";
 import { useBusRide } from "@/game/world/bus-ride";
 import { rideEngineKind, rideEngineVoice } from "@/game/audio/ride-engine-params";
 import { playerId, remoteStates } from "@/net/useWorldChannel";
@@ -855,12 +855,12 @@ export function Player() {
         const driver = ridingVehicle!.occupants.some(
           (s) => s.seat === 0 && s.connectionId === playerId,
         );
-        // Pull back to slow down before engaging reverse. Keep Space for keyboard driving.
-        const stickBrake = !!stick && input.throttle < 0 && t.speed > 0.08;
+        // Pull back (stick or S) to brake while rolling forward, then reverse once stopped. Space brakes too.
+        const backBrake = input.throttle < 0 && t.speed > 0.08;
         useVehicleInput.setState({
-          throttle: driver && !stickBrake ? input.throttle : 0,
+          throttle: driver && !backBrake ? input.throttle : 0,
           steer: paused || !driver ? 0 : stick ? stick.steer : Number(k.right) - Number(k.left),
-          brake: paused || !driver || k.jump || stickBrake,
+          brake: paused || !driver || k.jump || backBrake,
         });
       }
       const motion = rideMotion.current;
@@ -895,6 +895,11 @@ export function Player() {
           brake: drives ? controls.brake : accel < -6,
         },
         delta,
+      );
+      rideTelemetry.rpm = rideShownRpm(
+        engineKind,
+        speed,
+        drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
       );
       if (ridingVehicle)
         lastVehicle.current = {

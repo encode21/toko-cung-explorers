@@ -195,17 +195,6 @@ export function playNpcHitSfx(level: number, airTime: number) {
 }
 
 /** Gearbox: an upshift clunks (sport engines add an exhaust pop); a downshift is a softer click. */
-export function playGearShiftSfx(up: boolean, sporty: boolean) {
-  const ctx = getAudioContext();
-  if (!ctx || !worldAudioAudible()) return;
-  const out = audioBus("vehicle");
-  // The engine's unload/reload envelope carries the shift; this is only the dull gearbox "tk"
-  // under it (low, short, no bright noise). Sport engines add a muffled exhaust burble on upshift.
-  noiseBurst(ctx, out, 0.035, up ? 0.07 : 0.05, 650);
-  thump(ctx, out, up ? 85 : 110, up ? 0.14 : 0.09, 0.06);
-  if (up && sporty) noiseBurst(ctx, out, 0.14, 0.12, 320);
-}
-
 /** Rem singkat (opsional, pelan). */
 let lastBrakeAt = 0;
 export async function playBrakeSfx(level = 1) {

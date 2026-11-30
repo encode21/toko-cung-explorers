@@ -115,8 +115,10 @@ export function rideSeatPose(
     rz: visual.roll * (t.phase === "entering" ? a : 1 - a),
   };
 }
-export const RIDE_TOP_SPEED = 10;
-export const RIDE_NOS_SPEED = 11.8;
+export const RIDE_TOP_SPEED = 60 / 3.6; // m/s, 60 km/h
+export const RIDE_NOS_SPEED = 70 / 3.6;
+// Steering keeps the turn rate it had at the old 36 km/h cap, so higher speeds do not spin out.
+const STEER_SPEED = 10;
 
 export function advanceRide(
   p: RidePose,
@@ -129,10 +131,13 @@ export function advanceRide(
   const boosted = nos && throttle > 0 && !input.brake;
   const topSpeed = boosted ? RIDE_NOS_SPEED : RIDE_TOP_SPEED;
   const target = input.brake ? 0 : throttle * (throttle < 0 ? 3 : topSpeed);
-  const acceleration = boosted ? 9 : 5;
-  const step = (input.brake ? 18 : target === 0 ? 4 : acceleration) * dt;
+  const acceleration = boosted ? 5.4 : 3; // 0–60 km/h in ~7.5 s
+  // Pull fades toward top speed (drag, taller gears) instead of a constant shove up to the cap.
+  const fade = target > p.speed && p.speed > 0 ? 1 - 0.7 * (p.speed / topSpeed) ** 2 : 1;
+  const step = (input.brake ? 18 : target === 0 ? 4 : acceleration * fade) * dt;
   const speed = p.speed + Math.max(-step, Math.min(step, target - p.speed));
-  const angle = p.yaw - Math.max(-1, Math.min(1, input.steer)) * speed * 0.24 * dt;
+  const turn = Math.max(-STEER_SPEED, Math.min(STEER_SPEED, speed));
+  const angle = p.yaw - Math.max(-1, Math.min(1, input.steer)) * turn * 0.24 * dt;
   const yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
   return {
     x: p.x + Math.sin(yaw) * speed * dt,
