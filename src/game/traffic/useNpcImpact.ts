@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
 import { emptyImpact } from "./ImpactReaction";
 import { npcKnocks } from "./traffic-runtime";
-import { NPC_KNOCK_COOLDOWN, NPC_KNOCK_SECONDS, npcImpactPose } from "./npc-impact";
+import { NPC_KNOCK_COOLDOWN, NPC_KNOCK_SECONDS, npcImpactPose, npcKnockPower } from "./npc-impact";
 
 /** Shared by pedestrians and waiting passengers; animation never moves their navigation root. */
 export function useNpcImpact(
@@ -29,7 +29,7 @@ export function useNpcImpact(
         z: g.position.z,
         vx,
         vz,
-        vy: 2.4,
+        vy: npcKnockPower(vx, vz), // throw strength 0..1
         kind: "car",
         recovered: false,
       };
@@ -44,7 +44,7 @@ export function useNpcImpact(
   useFrame(() => {
     if (hit.current.recovered || !body.current || !root.current) return;
     const age = clock.elapsedTime - hit.current.at;
-    const pose = npcImpactPose(age);
+    const pose = npcImpactPose(age, hit.current.vy);
     const direction = Math.atan2(hit.current.vx, hit.current.vz) - root.current.rotation.y;
     body.current.position.set(
       Math.sin(direction) * pose.slide,

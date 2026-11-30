@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   hoodGeometry,
   sideWindowGeometry,
@@ -65,23 +66,65 @@ const materials = Object.fromEntries(
       ...(name === "window"
         ? { transparent: true, opacity: 0.36, depthWrite: false, side: T.DoubleSide }
         : {}),
+      // Window panes are thin shells seen from inside the cabin too: single-sided showed the background.
+      ...(name === "glass" ? { side: T.DoubleSide } : {}),
       ...(name === "autoGlass"
         ? { transparent: true, opacity: 0.68, depthWrite: false, side: T.DoubleSide }
         : {}),
     }),
   ]),
 ) as Record<Finish, T.MeshStandardMaterial>;
+// Player rides only: clearcoat paint and clear glass reflect the scene environment map (mid/high tiers).
+const glossyPaint = new T.MeshPhysicalMaterial({
+  roughness: 0.42,
+  metalness: 0.05,
+  clearcoat: 1,
+  clearcoatRoughness: 0.04,
+  envMapIntensity: 0.32,
+});
+const glossyGlass = new T.MeshPhysicalMaterial({
+  color: "#2b3c47",
+  roughness: 0.03,
+  metalness: 0.1,
+  envMapIntensity: 0.6,
+  transparent: true,
+  opacity: 0.5,
+  depthWrite: false,
+  side: T.DoubleSide,
+});
+const GLOSSY: Partial<Record<Finish, T.Material>> = {
+  paint: glossyPaint,
+  autoPaint: glossyPaint,
+  glass: glossyGlass,
+  window: glossyGlass,
+  autoGlass: glossyGlass,
+};
+/** The scene env map is mostly black; glossy panels get their own studio reflections, built once. */
+function useGlossyReflections(enabled: boolean | undefined) {
+  const gl = useThree((state) => state.gl);
+  useLayoutEffect(() => {
+    if (!enabled || glossyPaint.envMap) return;
+    const pmrem = new T.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    glossyPaint.envMap = glossyGlass.envMap = pmrem.fromScene(room, 0.04).texture;
+    glossyPaint.needsUpdate = glossyGlass.needsUpdate = true;
+    room.dispose();
+    pmrem.dispose();
+  }, [enabled, gl]);
+}
 type AnimatePart = (part: AssetPart, object: T.Object3D) => boolean;
 function Instances({
   items,
   shape,
   finish,
   animate,
+  glossy,
 }: {
   items: AssetPart[];
   shape: Shape;
   finish: Finish;
   animate?: AnimatePart | undefined;
+  glossy?: boolean | undefined;
 }) {
   const [ref, attachMesh] = useOwnedInstancedMesh();
   const invalidate = useThree((state) => state.invalidate);
@@ -118,7 +161,7 @@ function Instances({
   return (
     <instancedMesh
       ref={attachMesh}
-      args={[geometry[shape], materials[finish], items.length]}
+      args={[geometry[shape], (glossy && GLOSSY[finish]) || materials[finish], items.length]}
       castShadow
       receiveShadow
       dispose={null}
@@ -128,10 +171,13 @@ function Instances({
 export function StyledBatch({
   items,
   animate,
+  glossy,
 }: {
   items: AssetPart[];
   animate?: AnimatePart | undefined;
+  glossy?: boolean | undefined;
 }) {
+  useGlossyReflections(glossy);
   const groups = useMemo(() => {
     const map = new Map<string, { items: AssetPart[]; shape: Shape; finish: Finish }>();
     for (const part of items) {
@@ -146,7 +192,7 @@ export function StyledBatch({
   return (
     <group>
       {groups.map(([key, value]) => (
-        <Instances key={key} {...value} animate={animate} />
+        <Instances key={key} {...value} animate={animate} glossy={glossy} />
       ))}
     </group>
   );

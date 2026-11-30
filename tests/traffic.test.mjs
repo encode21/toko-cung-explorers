@@ -30,12 +30,27 @@ test("impact cooldown and city braking are bounded", () => {
 });
 
 test("NPC falls, stays down, and returns to its safe standing point", async () => {
-  const { npcImpactPose, NPC_KNOCK_SECONDS, NPC_KNOCK_COOLDOWN } =
+  const { npcImpactPose, npcAirTime, npcKnockPower, NPC_KNOCK_SECONDS, NPC_KNOCK_COOLDOWN } =
     await import("../src/game/traffic/npc-impact.ts");
   assert.ok(npcImpactPose(0.2).lift > 0);
   assert.ok(npcImpactPose(0.6).lean < -1.4);
   assert.equal(npcImpactPose(1).lift, 0);
-  assert.ok(npcImpactPose(1.6).slide < npcImpactPose(1).slide);
+  assert.ok(npcImpactPose(2.4).slide < npcImpactPose(1.2).slide, "gets up and walks back");
+  // Harder hits throw further and higher, and land before the NPC gets up.
+  const soft = npcKnockPower(1.5, 0),
+    hard = npcKnockPower(8, 0);
+  assert.ok(npcImpactPose(1.5, hard).slide > npcImpactPose(1.5, soft).slide * 2);
+  assert.ok(npcImpactPose(0.4, hard).lift > npcImpactPose(0.4, soft).lift);
+  assert.ok(npcAirTime(hard) < NPC_KNOCK_SECONDS - 0.6);
+  // Landing after a flip shows the same lying pose (-1.45 rad modulo a full turn).
+  const air = npcAirTime(hard);
+  const before = npcImpactPose(air - 1e-4, hard).lean,
+    after = npcImpactPose(air + 1e-4, hard).lean;
+  assert.ok(
+    Math.abs((((before - after) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) < 0.01 ||
+      Math.abs(((((before - after) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - 2 * Math.PI) <
+        0.01,
+  );
   assert.deepEqual(npcImpactPose(NPC_KNOCK_SECONDS), { lift: 0, lean: 0, slide: 0 });
   assert.ok(NPC_KNOCK_COOLDOWN > NPC_KNOCK_SECONDS);
 });

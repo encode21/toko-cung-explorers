@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   rideEngineKind,
   rideEngineParams,
+  holdRideGear,
+  rideGear,
   rideRpmTarget,
 } from "../src/game/audio/ride-engine-params.ts";
 
@@ -46,4 +48,28 @@ test("brake squeal only while braking above 2 m/s; values stay finite", () => {
   for (const v of Object.values(rideEngineParams("truck", NaN, Infinity, true, NaN)))
     assert(Number.isFinite(v));
   assert(Number.isFinite(rideRpmTarget("bajaj", NaN, NaN)));
+});
+
+test("gearbox climbs one gear at a time with speed; CVT stays in 0", () => {
+  let last = 0;
+  for (let v = 0; v <= 12; v += 0.25) {
+    const g = rideGear("sport-car", v);
+    assert(g === last || g === last + 1, `no skipped gear at ${v}`);
+    last = g;
+  }
+  assert.equal(last, 3, "tops out in 4th");
+  assert.equal(rideGear("sport-car", -6), rideGear("sport-car", 6), "reverse uses |speed|");
+  assert.equal(rideGear("matic", 9), 0);
+});
+
+test("held gear does not hunt when speed jitters around a shift point", () => {
+  const edge = 10 / 4; // sport-car 1st -> 2nd boundary in m/s
+  let gear = holdRideGear("sport-car", edge + 0.05, 0);
+  assert.equal(gear, 1, "upshifts at the boundary");
+  for (const v of [edge - 0.1, edge + 0.05, edge - 0.2, edge + 0.1])
+    gear = holdRideGear("sport-car", v, gear);
+  assert.equal(gear, 1, "small dips below the boundary keep 2nd");
+  assert.equal(holdRideGear("sport-car", edge - 0.6, 1), 0, "a real slowdown downshifts");
+  assert.equal(holdRideGear("sport-car", 9.9, 0), 1, "one gear per step");
+  assert.equal(holdRideGear("matic", 9, 0), 0);
 });

@@ -9,11 +9,19 @@ import type { VehicleKind } from "@/game/assets/vehicles";
 import { showroomCarGeometries } from "@/game/assets/showroom-car-geometry";
 import { sceneLighting } from "@/game/time/lighting";
 import { LOW_QUALITY } from "@/game/engine/quality";
+import { renderedVehicles } from "@/game/vehicles/runtime";
 
 const vehicles = new Set<Group>();
 /** Lens geometry follows the same +Z-forward contract as every existing traffic vehicle. */
-export function VehicleLights({ kind }: { kind: VehicleKind }) {
+export function VehicleLights({
+  kind,
+  rideId,
+}: {
+  kind: VehicleKind;
+  rideId?: string | undefined;
+}) {
   const root = useRef<Group>(null);
+  const brake = useRef({ speed: 0, glow: 0 });
   const velocity = kind === "cung-velocity";
   const imperial = kind === "cung-imperial";
   const eclipse = kind === "cung-eclipse";
@@ -46,9 +54,15 @@ export function VehicleLights({ kind }: { kind: VehicleKind }) {
       vehicles.delete(node);
     };
   }, []);
-  useFrame(() => {
+  useFrame((_, dt) => {
     front.emissiveIntensity = sceneLighting.street * 3;
-    rear.emissiveIntensity = sceneLighting.street * 2;
+    // Brake lights: player rides glow while slowing hard (works for remote drivers too).
+    const b = brake.current;
+    const speed = Math.abs((rideId && renderedVehicles.get(rideId)?.speed) || 0);
+    const braking = dt > 0 && b.speed - speed > 2.5 * dt;
+    b.glow += ((braking ? 1 : 0) - b.glow) * (1 - Math.exp(-(braking ? 20 : 6) * dt));
+    b.speed = speed;
+    rear.emissiveIntensity = sceneLighting.street * 2 + b.glow * 2.6;
   });
   return (
     <group ref={root} name="VehicleHeadlights" position={[0, y, z]}>

@@ -23,6 +23,7 @@ import {
   cancelVehicleBoarding,
   vehicleBoardingWalkSpeed,
   rideTelemetry,
+  rideJolt,
   takeCrashThrow,
 } from "@/game/vehicles/runtime";
 import {
@@ -158,9 +159,9 @@ import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
-import { updateRideAudio } from "@/game/audio/ride-engine";
+import { rideShownGear, updateRideAudio } from "@/game/audio/ride-engine";
 import { useBusRide } from "@/game/world/bus-ride";
-import { rideEngineKind } from "@/game/audio/ride-engine-params";
+import { rideEngineKind, rideEngineVoice } from "@/game/audio/ride-engine-params";
 import { playerId, remoteStates } from "@/net/useWorldChannel";
 import { setLocalNetAnim } from "@/net/local-pose";
 import {
@@ -875,10 +876,19 @@ export function Player() {
       const drives =
         drivingTruck ||
         ridingVehicle!.occupants.some((s) => s.seat === 0 && s.connectionId === playerId);
+      const engineKind = rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model);
+      rideTelemetry.gear =
+        (t.speed ?? 0) < -0.2
+          ? "R"
+          : speed < 0.3
+            ? "N"
+            : rideEngineVoice(engineKind).gears
+              ? String(rideShownGear(engineKind, speed) + 1)
+              : "D";
       updateRideAudio(
         {
           id: ridingVehicle ? ridingVehicle.id : "delivery-truck",
-          kind: rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model),
+          kind: engineKind,
           speed,
           // Passengers hear the driver's gas through the acceleration they feel.
           throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
@@ -982,6 +992,14 @@ export function Player() {
       camPos.current.lerp(desired, 1 - Math.exp(-9 * delta));
       lookAt.current.lerp(focus, 1 - Math.exp(-10 * delta));
       camera.position.copy(camPos.current);
+      // Crash shake: a decaying jitter on the rendered camera only (the follow state stays smooth).
+      if (rideJolt.level > 0.01 && !reducedCameraMotion.current) {
+        const s = rideJolt.level * rideJolt.level * 0.35;
+        camera.position.x += (Math.random() - 0.5) * s;
+        camera.position.y += (Math.random() - 0.5) * s;
+        camera.position.z += (Math.random() - 0.5) * s;
+      }
+      rideJolt.level *= Math.exp(-6 * delta);
       camera.lookAt(lookAt.current);
       syncTimer.current += delta;
       if (syncTimer.current > 0.1) {

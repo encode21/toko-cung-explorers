@@ -1,11 +1,13 @@
 import { getAudioContext } from "./audio-context";
 import { audioBus, worldAudioAudible } from "./audio-manager";
 import { sharedNoise } from "./sound-palette";
-import { playBrakeSfx } from "./sfx";
+import { playBrakeSfx, playGearShiftSfx } from "./sfx";
 import { transportSample } from "./transport-sounds";
 import {
   rideEngineParams,
+  holdRideGear,
   rideEngineVoice,
+  rideGear,
   rideRpmTarget,
   type RideKind,
 } from "./ride-engine-params";
@@ -48,6 +50,9 @@ const recordings = {
 let voice: Voice | null = null;
 let rideId: string | null = null;
 let rpm = 0;
+let gear = 0;
+const SHIFT_TIME = 0.24; // s, lift → clutch → re-engage
+let shift = { at: -1, up: true };
 let braking = false;
 
 function volume(ctx: AudioContext, level = 0) {
@@ -165,6 +170,7 @@ function stop() {
   voice = null;
   rideId = null;
   rpm = 0;
+  gear = 0;
   braking = false;
 }
 
@@ -172,6 +178,10 @@ if (typeof document !== "undefined")
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
   });
+
+/** Gear for the HUD: the audible gearbox when it runs, else the plain speed band. */
+export const rideShownGear = (kind: RideKind, speed: number) =>
+  voice ? gear : rideGear(kind, speed);
 
 /** The ridden vehicle's id, so the ambient traffic loops skip it (no doubled engine). */
 export const rideAudioId = () => rideId;
@@ -185,6 +195,8 @@ export function updateRideAudio(state: RideAudioState | null, dt: number) {
   if (!voice || voice.kind !== state.kind || rideId !== state.id) {
     stop();
     voice = start(ctx, state.kind, recording);
+    // Joining mid-drive (unmute, tab back): start in the right gear instead of "shifting" up to it.
+    gear = rideGear(state.kind, state.speed);
   } else if (voice.recording !== recording) {
     // If the ride starts before preloading finishes, keep the revs and swap just the engine.
     voice.engine.stop();
@@ -192,11 +204,31 @@ export function updateRideAudio(state: RideAudioState | null, dt: number) {
     voice.recording = recording;
   }
   rideId = state.id;
-  const target = rideRpmTarget(state.kind, state.speed, state.throttle);
-  // Revs climb fast on the gas, drop quickly on an upshift and coast down when the gas is released.
-  rpm += (target - rpm) * (1 - Math.exp(-(target > rpm ? 4 : state.throttle > 0 ? 6 : 1.8) * dt));
-  const p = rideEngineParams(state.kind, state.speed, state.throttle, state.brake, rpm);
   const now = ctx.currentTime;
+  const held = holdRideGear(state.kind, state.speed, gear);
+  // A minimum dwell per gear (like a real driver) except when rolling to a stop.
+  if (held !== gear && (now - shift.at > 0.55 || held === 0)) {
+    if (held > 0 || gear > 1) {
+      shift = { at: now, up: held > gear };
+      playGearShiftSfx(shift.up, state.kind === "sport-car" || state.kind === "sporty");
+    }
+    gear = held;
+  }
+  // Shift envelope 0→1→0 over SHIFT_TIME: smooth unload (lift + clutch) then reload, no hard cut.
+  const since = now - shift.at;
+  const env = since < SHIFT_TIME ? Math.sin((Math.PI * since) / SHIFT_TIME) ** 2 : 0;
+  let target = rideRpmTarget(state.kind, state.speed, state.throttle, gear);
+  // Downshift: a rev-matching blip rides on top of the higher lower-gear revs.
+  if (!shift.up) target = Math.min(1, target + 0.12 * env);
+  // Revs climb on the gas, glide down quickly through a shift and coast down off the gas.
+  const rate = env > 0 ? 9 : target > rpm ? 4 : state.throttle > 0 ? 6 : 1.8;
+  rpm += (target - rpm) * (1 - Math.exp(-rate * dt));
+  const p = rideEngineParams(state.kind, state.speed, state.throttle, state.brake, rpm);
+  if (shift.up) {
+    // Unloaded engine: quieter and duller for a moment, then the next gear pulls again.
+    p.motor *= 1 - 0.45 * env;
+    p.cutoff *= 1 - 0.3 * env;
+  }
   voice.engine.tune(p, state.throttle, now);
   voice.tires.gain.setTargetAtTime(p.tires, now, 0.15);
   const recordedBrake = Boolean(transportSample("brake"));

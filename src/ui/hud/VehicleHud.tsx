@@ -276,6 +276,7 @@ const arc = (from: number, to: number, r: number) => {
 function Speedometer() {
   const needle = useRef<SVGGElement>(null);
   const value = useRef<SVGTextElement>(null);
+  const gear = useRef<SVGTextElement>(null);
   useEffect(() => {
     let frame = 0;
     let shown = -1;
@@ -289,6 +290,8 @@ function Speedometer() {
         shown = kmh;
         value.current.textContent = String(kmh);
       }
+      if (gear.current && gear.current.textContent !== rideTelemetry.gear)
+        gear.current.textContent = rideTelemetry.gear;
       frame = requestAnimationFrame(tick);
     };
     tick();
@@ -333,6 +336,9 @@ function Speedometer() {
           <path d="M58.6 62 L60 18 L61.4 62 Z" fill="#ffa415" />
         </g>
         <circle cx="60" cy="60" r="5" fill="#ffa415" stroke="#1d2a33" strokeWidth="2" />
+        <text ref={gear} x="60" y="46" textAnchor="middle" className="vehicle-gauge-gear">
+          N
+        </text>
         <text ref={value} x="60" y="88" textAnchor="middle" className="vehicle-gauge-value">
           0
         </text>
