@@ -10,7 +10,9 @@ import { ROADS, contains } from "@/game/world/outdoor-layout";
 import { waterAt } from "@/game/swimming/model";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
-import { playImpactSfx } from "@/game/audio/sfx";
+import { playNpcHitSfx } from "@/game/audio/sfx";
+import { ImpactBurst, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
+import { npcAirTime, npcKnockPower } from "@/game/traffic/npc-impact";
 import { advanceRide, bikeModel, vehicleTransitioning, type RideVehicle } from "./model";
 import {
   renderedVehicles,
@@ -20,6 +22,7 @@ import {
   remoteVehiclePose,
   publishVehiclePose,
   rideCrash,
+  rideJolt,
   cancelVehicleBoost,
   useVehicleInput,
   vehicleExits,
@@ -47,11 +50,8 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
   const bike = bikeModel(v.model);
-  const bounds=VEHICLE_DEFINITIONS[v.model].collision;
-  const shape = useMemo(
-    () => new rapier.Cuboid(...bounds.half),
-    [rapier, bounds],
-  );
+  const bounds = VEHICLE_DEFINITIONS[v.model].collision;
+  const shape = useMemo(() => new rapier.Cuboid(...bounds.half), [rapier, bounds]);
   const rotation = useMemo(() => new Quaternion(), []);
   useEffect(
     () => () => {
@@ -139,7 +139,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         );
       const water = waterAt(next.x, next.z);
       const floor = !onRoad && water && water.depth <= 0.5 ? water.floor : 0;
-      next.y=p.y+(floor-p.y)*(1-Math.exp(-10*dt));
+      next.y = p.y + (floor - p.y) * (1 - Math.exp(-10 * dt));
       const nextDepth = boundaryDepth(next, bounds.half, isGangPosition);
       const blocked = nextDepth > 0 && nextDepth >= boundaryDepth(p, bounds.half, isGangPosition);
       if (hit || blocked) {
@@ -153,10 +153,26 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           speed > 1.5 &&
           npcKnocks.get(npc)?.(Math.sin(p.yaw) * push, Math.cos(p.yaw) * push)
         ) {
-          void playImpactSfx("car", Math.min(1, speed / 10));
+          // A person, not a vehicle: body thud now, landing thud when the throw comes down.
+          const power = npcKnockPower(Math.sin(p.yaw) * push, Math.cos(p.yaw) * push);
+          playNpcHitSfx(Math.min(1, speed / 8), npcAirTime(power));
+          rideJolt.level = Math.max(rideJolt.level, 0.25 * power);
           p.speed *= 0.5;
         } else if (speed > 2.5) {
           rideCrash(v, p, speed);
+          // Sparks and debris at the bumper that made contact.
+          const dir = Math.sign(p.speed) || 1;
+          const fx = Math.sin(p.yaw) * dir,
+            fz = Math.cos(p.yaw) * dir;
+          spawnImpactBurst(
+            p.x + fx * bounds.half[2],
+            p.y + bounds.centerY,
+            p.z + fz * bounds.half[2],
+            fx,
+            fz,
+            Math.min(1, speed / 8),
+            p.y,
+          );
           p.speed *= -0.2;
         } else p.speed = 0;
       } else Object.assign(p, next);
@@ -325,6 +341,7 @@ export function PlayerVehicles() {
       {vehicles.map((v) => (
         <ParkedVehicle key={v.id} vehicle={v} />
       ))}
+      <ImpactBurst />
     </>
   );
 }

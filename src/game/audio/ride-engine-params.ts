@@ -50,15 +50,42 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 
 export const rideEngineKind = (model: string): RideKind => MODEL_KIND[model] ?? "car";
 export const rideEngineVoice = (kind: RideKind) => SPEC[kind];
 
+/** 0-based gear the virtual gearbox is in at `speed` (always 0 for a CVT). */
+export function rideGear(kind: RideKind, speed: number) {
+  const { gears } = SPEC[kind];
+  const pace = clamp01(Math.abs(Number.isFinite(speed) ? speed : 0) / TOP_SPEED);
+  return gears ? Math.min(gears - 1, Math.floor(pace * gears)) : 0;
+}
+
+/**
+ * Gear with hysteresis: up one gear at the shift point, down only once speed falls 15% of a gear
+ * below it, so speed jitter at a boundary cannot make the box hunt. Stopping drops to first.
+ */
+export function holdRideGear(kind: RideKind, speed: number, current: number) {
+  const { gears } = SPEC[kind];
+  if (!gears) return 0;
+  const position = clamp01(Math.abs(Number.isFinite(speed) ? speed : 0) / TOP_SPEED) * gears;
+  if (position < 0.15) return 0;
+  const raw = rideGear(kind, speed);
+  if (raw > current) return current + 1;
+  if (raw < current && position < current - 0.15) return current - 1;
+  return current;
+}
+
 /** Where the virtual rpm heads: geared engines climb then drop at each shift; a CVT holds revs by throttle. */
-export function rideRpmTarget(kind: RideKind, speed: number, throttle: number) {
+export function rideRpmTarget(
+  kind: RideKind,
+  speed: number,
+  throttle: number,
+  gear = rideGear(kind, speed),
+) {
   const { gears } = SPEC[kind],
     pace = clamp01(Math.abs(Number.isFinite(speed) ? speed : 0) / TOP_SPEED),
     load = clamp01(Math.abs(throttle));
   if (!gears) return clamp01(0.45 * load + 0.4 * pace);
-  const gear = Math.min(gears - 1, Math.floor(pace * gears)),
-    within = pace * gears - gear;
-  return clamp01((gear ? 0.35 + 0.55 * within : 0.8 * within) + 0.15 * load);
+  const within = pace * gears - gear;
+  // A held lower/higher gear can sit slightly past its band: keep revs above idle and under the limiter.
+  return clamp01(Math.max(0.12, gear ? 0.35 + 0.55 * within : 0.8 * within) + 0.15 * load);
 }
 
 export function rideEngineParams(

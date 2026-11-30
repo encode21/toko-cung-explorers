@@ -52,6 +52,16 @@ export function blueprintBody(
   add([0, b.seat - 0.51, (rear + front) / 2], [b.width - 0.19, 0.1, front - rear], dark, {
     finish: "plastic",
   });
+  // Rocker sills close the slot between the floor edge and the door bottoms (seen from low angles).
+  const sillRear = b.axles[0]! + b.radius + 0.1,
+    sillFront = b.axles[1]! - b.radius - 0.1;
+  for (const side of [1, -1])
+    add(
+      [side * (shellX - 0.07), b.seat - 0.38, (sillRear + sillFront) / 2],
+      [0.1, 0.36, sillFront - sillRear],
+      dark,
+      { finish: "plastic", shape: "box" },
+    );
   shape("hood");
   if (!pickup) shape("boot");
   shape("roof", 0, ev ? dark : color);
@@ -91,9 +101,10 @@ export function blueprintBody(
         finish: "plastic",
       });
       // The B-pillar is part of the moving door; there is no opaque cabin box behind it.
-      const pillarZ = Math.max(start + 0.04, roofRear + 0.025);
+      // Wide enough to overlap the door seam, so no sliver of background shows between the panes.
+      const pillarZ = Math.max(start - 0.01, roofRear + 0.025);
       if (pillarZ < roofFront)
-        beam([x - side * 0.03, b.belt, pillarZ], [topX, b.roof - 0.06, pillarZ], 0.08, dark, {
+        beam([x - side * 0.03, b.belt, pillarZ], [topX, b.roof - 0.06, pillarZ], 0.14, dark, {
           door,
         });
       add(

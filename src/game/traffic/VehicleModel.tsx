@@ -9,6 +9,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { StyledBatch } from "../assets/StyledBatch";
+import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { doorAngle, type RideVehicle } from "../vehicles/model";
@@ -218,8 +219,8 @@ export function VehicleModel({
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       <group ref={shell}>
-        <StyledBatch items={parts} animate={animate} />
-        <VehicleLights kind={type} />
+        <StyledBatch items={parts} animate={animate} glossy={!!vehicle && !LOW_QUALITY} />
+        <VehicleLights kind={type} rideId={vehicle?.id} />
         {near &&
           type === "truck" &&
           [1, -1].map((side) => (

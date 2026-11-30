@@ -67,7 +67,9 @@ export function cancelVehicleBoost() {
 }
 
 /** Smoothed speed (m/s) of the ride the local player is in; written by Player each frame for the speedometer. */
-export const rideTelemetry = { speed: 0 };
+export const rideTelemetry = { speed: 0, gear: "N" };
+/** Camera-shake impulse (0..1) from the latest hit; Player decays it. */
+export const rideJolt = { level: 0 };
 const HORN_RANGE = 40;
 let lastHornAt = 0;
 let lastHeardHornAt = 0;
@@ -103,6 +105,7 @@ let crashThrow: { vx: number; vz: number; at: number } | null = null;
 /** Driver side: the ride hit something solid at `speed` m/s. */
 export function rideCrash(v: RideVehicle, p: RidePose, speed: number) {
   void playImpactSfx("car", Math.min(1, speed / 8));
+  rideJolt.level = Math.max(rideJolt.level, Math.min(1, speed / 8));
   if (speed < THROW_SPEED || !bikeModel(v.model) || v.occupants.length < 2) return;
   const dir = Math.sign(p.speed) || 1;
   void getActiveChannel()?.send({

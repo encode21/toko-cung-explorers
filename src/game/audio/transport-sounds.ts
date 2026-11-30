@@ -1,4 +1,4 @@
-const effects = ["door-open", "door-close", "brake", "horn", "helicopter"] as const;
+const effects = ["door-open", "door-close", "brake", "horn", "helicopter", "crash"] as const;
 const clips = [...effects, "engine-car", "engine-motorcycle", "engine-sport-bike"] as const;
 type TransportClip = (typeof clips)[number];
 

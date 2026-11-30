@@ -8,6 +8,7 @@ import { playTransportSound } from "./transport-sounds";
 import type { FootSurface } from "./world-acoustics";
 import { ensureAudioContext, getAudioContext } from "./audio-context";
 import type { VehicleKind } from "@/game/traffic/traffic-math";
+import { crashBuffers } from "./crash-synth";
 
 const VOLUME_KEY = "tokocung-explorers-sfx-volume";
 const BUS_PEAK = 0.85;
@@ -71,6 +72,7 @@ function noiseBurst(
   duration: number,
   peak: number,
   lowpass: number,
+  delay = 0,
 ) {
   let buffer = noiseBuffers.get(duration);
   if (!buffer) {
@@ -89,7 +91,7 @@ function noiseBurst(
   filter.type = "lowpass";
   filter.frequency.value = lowpass;
   const g = ctx.createGain();
-  const now = ctx.currentTime;
+  const now = ctx.currentTime + delay;
   g.gain.setValueAtTime(0.0001, now);
   g.gain.exponentialRampToValueAtTime(peak, now + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
@@ -101,7 +103,7 @@ function noiseBurst(
     filter.disconnect();
     g.disconnect();
   };
-  src.start();
+  src.start(now);
   src.stop(now + duration + 0.02);
 }
 
@@ -111,11 +113,12 @@ function thump(
   freq: number,
   peak: number,
   duration: number,
+  delay = 0,
 ) {
   const osc = ctx.createOscillator();
   osc.type = "sine";
   const g = ctx.createGain();
-  const now = ctx.currentTime;
+  const now = ctx.currentTime + delay;
   osc.frequency.setValueAtTime(freq, now);
   osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.45), now + duration);
   g.gain.setValueAtTime(0.0001, now);
@@ -127,7 +130,7 @@ function thump(
     osc.disconnect();
     g.disconnect();
   };
-  osc.start();
+  osc.start(now);
   osc.stop(now + duration + 0.02);
 }
 
@@ -141,10 +144,66 @@ export async function playImpactSfx(kind: VehicleKind = "car", level = 1) {
 
   const out = audioBus("vehicle");
   const truck = kind === "truck";
-  noiseBurst(ctx, out, truck ? 0.28 : 0.18, (truck ? 0.55 : 0.38) * level, truck ? 520 : 900);
-  noiseBurst(ctx, out, 0.08, (truck ? 0.28 : 0.2) * level, 2400);
-  thump(ctx, out, truck ? 72 : 95, (truck ? 0.7 : 0.48) * level, truck ? 0.35 : 0.22);
-  thump(ctx, out, truck ? 140 : 180, (truck ? 0.28 : 0.2) * level, 0.12);
+  // Chassis thud + crumpling metal, and flying debris on hard hits; heavier = slower playback.
+  const severity = clamp01(level);
+  const set = crashBuffers(ctx);
+  const variant = Math.floor(Math.random() * set.body.length);
+  const rate = (1.16 - severity * 0.24) * (0.96 + Math.random() * 0.08) * (truck ? 0.78 : 1);
+  const now = ctx.currentTime;
+  const layer = (buffer: AudioBuffer, delay: number, gain: number) => {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(out);
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+    };
+    src.start(now + delay);
+  };
+  layer(set.body[variant]!, 0, (truck ? 0.75 : 0.55) * (0.9 + severity * 0.1));
+  // Recorded metal hit (Mixkit) when loaded; the synthesized crumple stays as the fallback.
+  const recorded = playTransportSound(ctx, out, "crash", 0.12 + severity ** 1.2 * 0.5, {
+    rate,
+    maxSeconds: 0.5 + severity,
+    release: 0.25,
+  });
+  if (!recorded) layer(set.metal[variant]!, 0.003, 0.04 + severity ** 1.4 * 0.5);
+  if (severity > 0.6) layer(set.debris[variant]!, 0.012, ((severity - 0.6) / 0.4) * 0.24);
+  thump(ctx, out, truck ? 72 : 95, (truck ? 0.5 : 0.32) * severity, truck ? 0.35 : 0.22);
+}
+
+/**
+ * Hitting a pedestrian: a soft body thud on the bumper with a cloth rustle (no metal, no glass),
+ * then the body landing on the road after `airTime` seconds.
+ */
+let lastNpcHitAt = 0;
+export function playNpcHitSfx(level: number, airTime: number) {
+  const ctx = getAudioContext();
+  const nowMs = performance.now();
+  if (!ctx || !worldAudioAudible() || nowMs - lastNpcHitAt < 250) return;
+  lastNpcHitAt = nowMs;
+  const out = audioBus("vehicle");
+  const l = clamp01(level);
+  thump(ctx, out, 78, 0.34 * (0.5 + l * 0.5), 0.16); // body against bumper
+  noiseBurst(ctx, out, 0.09, 0.16 * (0.5 + l * 0.5), 520); // padded, muffled contact
+  noiseBurst(ctx, out, 0.22, 0.05 * l, 2600, 0.02); // clothes rustle as the body flies
+  thump(ctx, out, 62, 0.26 * (0.4 + l * 0.6), 0.2, airTime); // landing on the asphalt
+  noiseBurst(ctx, out, 0.16, 0.12 * (0.4 + l * 0.6), 900, airTime); // scuff/slide
+}
+
+/** Gearbox: an upshift clunks (sport engines add an exhaust pop); a downshift is a softer click. */
+export function playGearShiftSfx(up: boolean, sporty: boolean) {
+  const ctx = getAudioContext();
+  if (!ctx || !worldAudioAudible()) return;
+  const out = audioBus("vehicle");
+  // The engine's unload/reload envelope carries the shift; this is only the dull gearbox "tk"
+  // under it (low, short, no bright noise). Sport engines add a muffled exhaust burble on upshift.
+  noiseBurst(ctx, out, 0.035, up ? 0.07 : 0.05, 650);
+  thump(ctx, out, up ? 85 : 110, up ? 0.14 : 0.09, 0.06);
+  if (up && sporty) noiseBurst(ctx, out, 0.14, 0.12, 320);
 }
 
 /** Rem singkat (opsional, pelan). */
