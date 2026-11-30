@@ -1,5 +1,13 @@
-const effects = ["door-open", "door-close", "brake", "horn", "helicopter", "crash"] as const;
-const clips = [...effects, "engine-car", "engine-motorcycle", "engine-sport-bike"] as const;
+const effects = [
+  "door-open",
+  "door-close",
+  "brake",
+  "horn",
+  "helicopter",
+  "crash",
+  "car-start",
+] as const;
+const clips = [...effects, "engine-rev", "engine-rev-bike", "engine-motorcycle"] as const;
 type TransportClip = (typeof clips)[number];
 
 const samples = new Map<TransportClip, AudioBuffer>();

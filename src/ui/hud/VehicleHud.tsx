@@ -2,7 +2,8 @@ import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { Car, Flame, Megaphone, Users } from "lucide-react";
 import { useMobility, mobilityCommand } from "@/game/mobility/store";
-import { bikeModel, RIDE_NOS_SPEED, RIDE_TOP_SPEED, vehicleFor } from "@/game/vehicles/model";
+import { bikeModel, vehicleFor } from "@/game/vehicles/model";
+import { RIDE_REDLINE } from "@/game/audio/ride-engine-params";
 import {
   activateVehicleBoost,
   boardVehicle,
@@ -258,14 +259,15 @@ function VehicleExitIcon() {
   );
 }
 
-const DIAL_MAX = Math.ceil((RIDE_NOS_SPEED * 3.6) / 10) * 10;
-const SWEEP = 240; // degrees, -120° (0 km/h) to +120° (DIAL_MAX)
-const angle = (kmh: number) => -SWEEP / 2 + (Math.min(kmh, DIAL_MAX) / DIAL_MAX) * SWEEP;
+// Analog needle is a rev counter (×1000 rpm); the digits stay km/h. Orange = redline, where it shifts up.
+const DIAL_MAX = 8;
+const SWEEP = 240; // degrees, -120° (0 rpm) to +120° (DIAL_MAX)
+const angle = (rev: number) => -SWEEP / 2 + (Math.min(rev, DIAL_MAX) / DIAL_MAX) * SWEEP;
 const polar = (deg: number, r: number) => {
   const rad = ((deg - 90) * Math.PI) / 180;
   return [60 + r * Math.cos(rad), 60 + r * Math.sin(rad)] as const;
 };
-const TICKS = Array.from({ length: DIAL_MAX / 5 + 1 }, (_, i) => i * 5);
+const TICKS = Array.from({ length: DIAL_MAX * 2 + 1 }, (_, i) => i / 2);
 const arc = (from: number, to: number, r: number) => {
   const [x1, y1] = polar(angle(from), r);
   const [x2, y2] = polar(angle(to), r);
@@ -283,7 +285,7 @@ function Speedometer() {
     let eased = 0;
     const tick = () => {
       const target = Math.abs(rideTelemetry.speed) * 3.6;
-      eased += (target - eased) * 0.25; // a little needle inertia
+      eased += (rideTelemetry.rpm * DIAL_MAX - eased) * 0.25; // a little needle inertia
       const kmh = Math.round(target);
       if (needle.current) needle.current.style.transform = `rotate(${angle(eased)}deg)`;
       if (kmh !== shown && value.current) {
@@ -299,18 +301,18 @@ function Speedometer() {
   }, []);
   return (
     <div className="vehicle-gauge">
-      <svg viewBox="0 0 120 120" role="img" aria-label="Speedometer">
+      <svg viewBox="0 0 120 120" role="img" aria-label="Takometer dan kecepatan">
         <circle cx="60" cy="60" r="57" fill="#1d2a33" stroke="#fffef5" strokeWidth="3" />
         <circle cx="60" cy="60" r="50" fill="#243845" />
         <path d={arc(0, DIAL_MAX, 46)} stroke="#fffef544" strokeWidth="4" fill="none" />
         <path
-          d={arc(RIDE_TOP_SPEED * 3.6, DIAL_MAX, 46)}
+          d={arc(RIDE_REDLINE * DIAL_MAX, DIAL_MAX, 46)}
           stroke="#ffa415"
           strokeWidth="4"
           fill="none"
         />
         {TICKS.map((k) => {
-          const major = k % 10 === 0;
+          const major = k % 1 === 0;
           const [x1, y1] = polar(angle(k), 48);
           const [x2, y2] = polar(angle(k), major ? 40 : 43);
           const [tx, ty] = polar(angle(k), 32);
@@ -336,6 +338,9 @@ function Speedometer() {
           <path d="M58.6 62 L60 18 L61.4 62 Z" fill="#ffa415" />
         </g>
         <circle cx="60" cy="60" r="5" fill="#ffa415" stroke="#1d2a33" strokeWidth="2" />
+        <text x="60" y="34" textAnchor="middle" className="vehicle-gauge-unit">
+          ×1000 rpm
+        </text>
         <text ref={gear} x="60" y="46" textAnchor="middle" className="vehicle-gauge-gear">
           N
         </text>

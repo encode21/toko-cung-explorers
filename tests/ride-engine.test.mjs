@@ -5,6 +5,7 @@ import {
   rideEngineParams,
   holdRideGear,
   rideGear,
+  rideLoad,
   rideRpmTarget,
 } from "../src/game/audio/ride-engine-params.ts";
 
@@ -26,9 +27,24 @@ test("pitch and volume follow road speed", () => {
   }
 });
 
+const shiftPoint = (kind) => {
+  let v = 0;
+  while (rideGear(kind, v) === 0) v += 0.01;
+  return v;
+};
+
+test("top gear cruises at top speed instead of sitting on the limiter", () => {
+  for (const kind of ["car", "sport-car", "bebek", "truck"]) {
+    const top = rideRpmTarget(kind, 60 / 3.6, rideLoad(60 / 3.6, 1));
+    assert(top > 0.5 && top < 0.75, `${kind} top-speed revs ${top}`);
+  }
+  assert(rideLoad(10, 1) < rideLoad(2, 1), "less strain once cruising");
+});
+
 test("geared bebek drops revs on a shift, matic CVT never does", () => {
   const rpm = (kind, v) => rideRpmTarget(kind, v, 1);
-  assert(rpm("bebek", 3.4) < rpm("bebek", 3.2), "1st -> 2nd shift");
+  const edge = shiftPoint("bebek");
+  assert(rpm("bebek", edge + 0.05) < rpm("bebek", edge - 0.05), "1st -> 2nd shift");
   for (let v = 0; v < 10; v += 0.5) assert(rpm("matic", v + 0.5) >= rpm("matic", v));
 });
 
@@ -41,7 +57,7 @@ test("models map to distinct characters; bebek above car above truck", () => {
   assert(at("bebek") > at("car") && at("car") > at("truck"));
 });
 
-test("brake squeal only while braking above 2 m/s; values stay finite", () => {
+test("brake squeal only while braking above 3 m/s; values stay finite", () => {
   assert.equal(rideEngineParams("car", 8, 0, false, 0.6).squeal, 0);
   assert.equal(rideEngineParams("car", 1.5, 0, true, 0.1).squeal, 0);
   assert(rideEngineParams("car", 8, 0, true, 0.6).squeal > 0);
@@ -52,7 +68,7 @@ test("brake squeal only while braking above 2 m/s; values stay finite", () => {
 
 test("gearbox climbs one gear at a time with speed; CVT stays in 0", () => {
   let last = 0;
-  for (let v = 0; v <= 12; v += 0.25) {
+  for (let v = 0; v <= 18; v += 0.25) {
     const g = rideGear("sport-car", v);
     assert(g === last || g === last + 1, `no skipped gear at ${v}`);
     last = g;
@@ -63,13 +79,13 @@ test("gearbox climbs one gear at a time with speed; CVT stays in 0", () => {
 });
 
 test("held gear does not hunt when speed jitters around a shift point", () => {
-  const edge = 10 / 4; // sport-car 1st -> 2nd boundary in m/s
+  const edge = shiftPoint("sport-car");
   let gear = holdRideGear("sport-car", edge + 0.05, 0);
   assert.equal(gear, 1, "upshifts at the boundary");
   for (const v of [edge - 0.1, edge + 0.05, edge - 0.2, edge + 0.1])
     gear = holdRideGear("sport-car", v, gear);
   assert.equal(gear, 1, "small dips below the boundary keep 2nd");
-  assert.equal(holdRideGear("sport-car", edge - 0.6, 1), 0, "a real slowdown downshifts");
+  assert.equal(holdRideGear("sport-car", edge * 0.5, 1), 0, "a real slowdown downshifts");
   assert.equal(holdRideGear("sport-car", 9.9, 0), 1, "one gear per step");
   assert.equal(holdRideGear("matic", 9, 0), 0);
 });
