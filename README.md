@@ -4,6 +4,14 @@ Game browser 3D berlatar Mampang, Jakarta: narik ojol, kulakan di Toko Cung, buk
 
 Dibuat oleh tim Toko Cung, toko grosir di Jabodetabek.
 
+## How it's built
+
+- **Stack:** TanStack Start, React, Three.js via React Three Fiber, Tailwind CSS, Drizzle migrations, Docker. Accounts, progress and Points live in the existing Toko Cung Laravel backend.
+- **Multiplayer:** a self-hosted WebSocket relay (`relay/`) handles room broadcast and presence, authorised by HS256 lease tokens signed by the Laravel backend. Staff roles and collectible ownership are server-authoritative, so the client cannot spoof privileges or premium items.
+- **Mobile:** thin native shells (Android TWA, iOS Capacitor) wrap the web build, so a game update is just a web deploy.
+- **Tests:** 100+ `node --test` suites covering game systems in `tests/`.
+- **AI-assisted:** the project started in Lovable, and most features are drafted with Codex on `codex/*` branches that land through pull requests (120+ so far). I set the architecture, game design and server rules, and review each PR before merge.
+
 ## Development
 
 ```sh
