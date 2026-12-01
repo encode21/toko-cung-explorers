@@ -4,6 +4,8 @@ Game browser 3D berlatar Mampang, Jakarta: narik ojol, kulakan di Toko Cung, buk
 
 Dibuat oleh tim Toko Cung, toko grosir di Jabodetabek.
 
+![Layar awal Toko Cung World](docs/screenshot.jpg)
+
 ## How it's built
 
 - **Stack:** TanStack Start, React, Three.js via React Three Fiber, Tailwind CSS, Drizzle migrations, Docker. Accounts, progress and Points live in the existing Toko Cung Laravel backend.
