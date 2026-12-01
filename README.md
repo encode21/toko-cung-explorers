@@ -22,3 +22,7 @@ npm run dev
 Akun, progres, dan Point disimpan oleh backend Toko Cung (tidak ada di repo ini). Deploy: [docs/deploy-explorers.md](docs/deploy-explorers.md). Tes: `node --test tests/`.
 
 Built with TanStack Start, React, Three.js (React Three Fiber), Tailwind CSS.
+
+## Lisensi
+
+Source available untuk portfolio. Hak cipta © Toko Cung, tidak untuk digunakan ulang tanpa izin. Lihat [LICENSE](LICENSE).
