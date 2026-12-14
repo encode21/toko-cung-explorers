@@ -35,7 +35,7 @@ const shiftPoint = (kind) => {
 
 test("top gear cruises at top speed instead of sitting on the limiter", () => {
   for (const kind of ["car", "sport-car", "bebek", "truck"]) {
-    const top = rideRpmTarget(kind, 60 / 3.6, rideLoad(60 / 3.6, 1));
+    const top = rideRpmTarget(kind, 100 / 3.6, rideLoad(100 / 3.6, 1));
     assert(top > 0.5 && top < 0.75, `${kind} top-speed revs ${top}`);
   }
   assert(rideLoad(10, 1) < rideLoad(2, 1), "less strain once cruising");
@@ -68,7 +68,7 @@ test("brake squeal only while braking above 3 m/s; values stay finite", () => {
 
 test("gearbox climbs one gear at a time with speed; CVT stays in 0", () => {
   let last = 0;
-  for (let v = 0; v <= 18; v += 0.25) {
+  for (let v = 0; v <= 100 / 3.6; v += 0.25) {
     const g = rideGear("sport-car", v);
     assert(g === last || g === last + 1, `no skipped gear at ${v}`);
     last = g;

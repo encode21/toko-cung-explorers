@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { rampHeightAt } from "@/game/world/jakarta";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
@@ -13,7 +14,13 @@ import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx } from "@/game/audio/sfx";
 import { ImpactBurst, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
 import { npcAirTime, npcKnockPower } from "@/game/traffic/npc-impact";
-import { advanceRide, bikeModel, vehicleTransitioning, type RideVehicle } from "./model";
+import {
+  advanceRide,
+  bikeModel,
+  vehicleTransitioning,
+  type RidePose,
+  type RideVehicle,
+} from "./model";
 import {
   renderedVehicles,
   renderedVehicleMotion,
@@ -35,6 +42,21 @@ import { driveThroughGate, isGangPosition } from "@/game/gang/store";
 import { boundaryDepth, approachingBoundary } from "./boundary";
 import { VEHICLE_DEFINITIONS } from "./definitions";
 import { reducedMotion, rideVisual } from "./visual";
+
+/** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
+function roadPitch(p: RidePose, run: number) {
+  if (p.y <= 0) return 0;
+  const dx = run * Math.sin(p.yaw);
+  const dz = run * Math.cos(p.yaw);
+  const front = rampHeightAt(p.x + dx, p.z + dz, p.y) ?? p.y;
+  const back = rampHeightAt(p.x - dx, p.z - dz, p.y) ?? p.y;
+  return Math.atan2(back - front, 2 * run);
+}
+
+/** No door or recovery exit over open air beyond the edge of a raised road. */
+function exitFloor(p: RidePose, x: number, z: number) {
+  return rampHeightAt(x, z, p.y) ?? (p.y > 0.3 ? null : p.y);
+}
 
 function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
   const body = useRef<RapierRigidBody>(null);
@@ -111,6 +133,15 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         next.z = p.z;
         next.speed = 0;
       }
+      // The deck profile already has smooth grades. Damping this height again makes fast
+      // vehicles sink on the way up and float on the way down.
+      const ramp = rampHeightAt(next.x, next.z, p.y);
+      if (ramp !== null) next.y = ramp;
+      else {
+        const water = waterAt(next.x, next.z);
+        const floor = !onRoad && water && water.depth <= 0.5 ? water.floor : 0;
+        next.y = p.y + (floor - p.y) * (1 - Math.exp(-10 * dt));
+      }
       rotation.set(0, Math.sin(next.yaw / 2), 0, Math.cos(next.yaw / 2));
       const dx = next.x - p.x,
         dz = next.z - p.z,
@@ -122,7 +153,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         world.castShape(
           { x: p.x, y: p.y + bounds.centerY, z: p.z },
           rotation,
-          { x: dx / distance, y: 0, z: dz / distance },
+          { x: dx / distance, y: (next.y - p.y) / distance, z: dz / distance },
           shape,
           0.08,
           distance,
@@ -133,16 +164,17 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           rb,
           (c) => {
             const data = c.parent()?.userData as
-              { rideId?: string; playerConnection?: string } | undefined;
-            return data?.rideId !== v.id && data?.playerConnection !== connectionId;
+              { rideId?: string; playerConnection?: string; rampDeck?: boolean } | undefined;
+            return (
+              data?.rideId !== v.id && data?.playerConnection !== connectionId && !data?.rampDeck
+            );
           },
         );
-      const water = waterAt(next.x, next.z);
-      const floor = !onRoad && water && water.depth <= 0.5 ? water.floor : 0;
-      next.y = p.y + (floor - p.y) * (1 - Math.exp(-10 * dt));
       const nextDepth = boundaryDepth(next, bounds.half, isGangPosition);
       const blocked = nextDepth > 0 && nextDepth >= boundaryDepth(p, bounds.half, isGangPosition);
-      if (hit || blocked) {
+      // Railings have gaps at forks. Only take a raised exit if another surface continues it.
+      const leavesDeck = ramp === null && p.y > 0.3 && rampHeightAt(p.x, p.z, p.y) !== null;
+      if (hit || blocked || leavesDeck) {
         const speed = Math.abs(p.speed);
         const npc = hit
           ? (hit.collider.parent()?.userData as { npcId?: string } | undefined)?.npcId
@@ -173,7 +205,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
             Math.min(1, speed / 8),
             p.y,
           );
-          p.speed *= -0.2;
+          p.speed = Math.max(-4, -0.2 * p.speed); // Respect the server's reverse limit on rebound.
         } else p.speed = 0;
       } else Object.assign(p, next);
       const through = driveThroughGate(v, p, ojekTripTarget()?.gang);
@@ -196,6 +228,8 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       p.x += (target.x - p.x) * alpha;
       p.y += (target.y - p.y) * alpha;
       p.z += (target.z - p.z) * alpha;
+      // Extrapolated network X/Z must stay on the same road as the reported height.
+      if (visible) p.y = rampHeightAt(p.x, p.z, p.y) ?? p.y;
       p.yaw += Math.atan2(Math.sin(target.yaw - p.yaw), Math.cos(target.yaw - p.yaw)) * alpha;
       p.speed = target.speed;
       p.gang = target.gang ?? null;
@@ -204,8 +238,9 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
     rb.setNextKinematicRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) });
     // The model follows the per-frame pose like the camera and seated avatar; parenting it to the
     // fixed-step (interpolated) body made the car lag them and stutter in turns.
+    const pitch = visible ? roadPitch(p, bounds.half[2] * 0.7) : 0;
     visual.current?.position.set(p.x, p.y, p.z);
-    visual.current?.rotation.set(0, p.yaw, 0);
+    visual.current?.rotation.set(pitch, p.yaw, 0, "YXZ");
     renderedVehicles.set(v.id, { ...p });
     const steer = local
       ? useVehicleInput.getState().steer
@@ -221,6 +256,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         : 0;
     renderedVehicleMotion.set(v.id, {
       ...rideVisual(p, clock.elapsedTime, bike, steer, reducedMotion()),
+      pitch,
       steer,
     });
     trafficVehicles.set(`ride-${v.id}`, {
@@ -237,9 +273,12 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       if (!door) return null;
       const point = {
         x: p.x + door[0] * Math.cos(p.yaw) + door[2] * Math.sin(p.yaw),
-        y: p.y + door[1],
+        y: door[1],
         z: p.z - door[0] * Math.sin(p.yaw) + door[2] * Math.cos(p.yaw),
       };
+      const floor = exitFloor(p, point.x, point.z);
+      if (floor === null) return null;
+      point.y += floor;
       const blocked = world.intersectionWithShape(
         point,
         { x: 0, y: 0, z: 0, w: 1 },
@@ -259,12 +298,19 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       const dx = to[0] - from[0];
       const dz = to[2] - from[2];
       const distance = Math.hypot(dx, dz);
+      // The boarding path's intermediate corners are X/Z waypoints. Follow the grade when
+      // checking clearance around a parked car, without reaching through a deck from below.
+      const start = rampHeightAt(from[0], from[2], p.y);
+      const end = rampHeightAt(to[0], to[2], p.y);
+      const y0 = start === null ? from[1] : start + 0.93;
+      const y1 = end === null ? to[1] : end + 0.93;
+      if (Math.abs(from[1] - y0) > 1 || Math.abs(to[1] - y1) > 1) return false;
       return (
         distance <= 0.05 ||
         !world.castShape(
-          { x: from[0], y: from[1], z: from[2] },
+          { x: from[0], y: y0, z: from[2] },
           { x: 0, y: 0, z: 0, w: 1 },
-          { x: dx / distance, y: 0, z: dz / distance },
+          { x: dx / distance, y: (y1 - y0) / distance, z: dz / distance },
           new rapier.Capsule(0.42, 0.3),
           0.02,
           distance,
@@ -291,7 +337,9 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       ]) {
         const x = p.x + side! * Math.cos(p.yaw) + back! * Math.sin(p.yaw);
         const z = p.z - side! * Math.sin(p.yaw) + back! * Math.cos(p.yaw);
-        const candidate = { x, y: 0.93, z };
+        const floor = exitFloor(p, x, z);
+        if (floor === null) continue;
+        const candidate = { x, y: floor + 0.93, z };
         const blocked = world.intersectionWithShape(
           candidate,
           { x: 0, y: 0, z: 0, w: 1 },
@@ -302,7 +350,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           rb,
         );
         if (!blocked && (waterAt(x, z)?.depth ?? 0) < 0.5)
-          return [x, 0.93, z] as [number, number, number];
+          return [x, candidate.y, z] as [number, number, number];
       }
       return null;
     });

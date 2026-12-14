@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import ts from "typescript";
 import * as jsx from "react/jsx-runtime";
 
 const require = createRequire(import.meta.url);
-const root = resolve(dirname(new URL(import.meta.url).pathname), "..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const store = (get) => Object.assign((select) => select(get()), { getState: get });
 let club, game, dungeon, questTarget, values, updates, hookIndex, calls;
 let gang = { data: null, inside: null };
@@ -21,6 +22,7 @@ const GameModal = () => null;
 const GameButton = () => null;
 const mocks = {
   "react/jsx-runtime": jsx,
+  "@/game/mobility/store": { useMobility: store(() => ({ vehicles: [] })) },
   "@/game/missions/runtime": { missionInteraction: () => null },
   "@/game/missions/store": { useMissions: store(() => ({ session: { active: null } })) },
   "@/state/mission-focus": { useMissionFocus: store(() => ({ source: null })) },
@@ -191,6 +193,7 @@ for (const center of [
   { x: 40, z: -20 },
   { x: -75, z: 75 },
   { x: 104, z: 88 },
+  { x: -160, z: -480 },
 ]) {
   values[3] = center;
   const moved = render();
@@ -227,6 +230,38 @@ const blocked = tree.find((n) => n.props?.className === "world-map-navigate");
 assert.equal(blocked.props.disabled, true);
 blocked.props.onClick();
 assert.deepEqual(calls, []);
+// Both edges of Jakarta must be reachable without changing the projection of the pin.
+reset("venue-semanggi");
+tree = render();
+const stage = tree.find((n) => n.props?.className === "game-map-stage world-map-stage");
+const land = load("src/game/world/expansion-plan.ts").JAKARTA_LAND;
+for (const sign of [-1, 1]) {
+  stage.props.onPointerDown({
+    button: 0,
+    pointerId: 1,
+    clientX: 0,
+    clientY: 0,
+    target: { closest: () => null },
+    currentTarget: { setPointerCapture() {} },
+  });
+  stage.props.onPointerMove({ pointerId: 1, clientX: sign * 5000, clientY: 5000 });
+  const [, center] = updates.at(-1);
+  assert.equal(
+    center.x,
+    sign > 0 ? Math.min(...land.map((l) => l.minX)) : Math.max(...land.map((l) => l.maxX)),
+  );
+  assert.equal(center.z, Math.min(...land.map((l) => l.minZ)));
+}
+const preview = tree.find((n) => n.type === mocks["./Minimap"].Minimap && n.props.size === 600);
+const semanggi = mapDestination("venue-semanggi");
+assert.equal(preview.props.centerX, semanggi.position[0]);
+assert.equal(preview.props.centerZ, semanggi.position[2]);
+assert.ok(
+  preview.props.range / 2 >= Math.abs(semanggi.position[2] + 480) + 100,
+  "Semanggi preview includes the loops",
+);
+tree.find((n) => n.props?.className === "world-map-navigate").props.onClick();
+assert.deepEqual(calls[0], ["waypoint", "venue-semanggi"]);
 reset("active-quest");
 questTarget = {
   realm: "WORLD",

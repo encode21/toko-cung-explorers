@@ -1,4 +1,4 @@
-import { vehicleSeatAnchor } from "./definitions.ts";
+import { vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
 import type { RiderStyle } from "../garasi/rider-gear";
 export type RideModel = (typeof import("./definitions").RIDE_MODELS)[number];
 export type RidePose = {
@@ -82,7 +82,7 @@ export function rideSeatPose(
   p: RidePose,
   id: string,
   now = Infinity,
-  visual = { lift: 0, roll: 0 },
+  visual: SeatMotion = { lift: 0, roll: 0 },
 ) {
   const occupant = v.occupants.find((s) => s.connectionId === id)!;
   const target = vehicleSeatAnchor(v.model, p, occupant?.seat ?? 0, visual);
@@ -100,23 +100,26 @@ export function rideSeatPose(
       x: t.from[0] + (outside.x - t.from[0]) * a,
       y: t.from[1] + (outside.y - t.from[1]) * a,
       z: t.from[2] + (outside.z - t.from[2]) * a,
+      rx: 0,
       ry: Math.atan2(outside.x - t.from[0], outside.z - t.from[2]),
       rz: 0,
     };
   }
   const a = smooth((u - 0.32) / 0.44),
+    seated = t.phase === "entering" ? a : 1 - a,
     from = t.phase === "entering" ? outside : target,
     to = t.phase === "entering" ? target : outside;
   return {
     x: from.x + (to.x - from.x) * a,
     y: from.y + (to.y - from.y) * a,
     z: from.z + (to.z - from.z) * a,
+    rx: target.rx * seated,
     ry: p.yaw,
-    rz: visual.roll * (t.phase === "entering" ? a : 1 - a),
+    rz: visual.roll * seated,
   };
 }
-export const RIDE_TOP_SPEED = 60 / 3.6; // m/s, 60 km/h
-export const RIDE_NOS_SPEED = 70 / 3.6;
+export const RIDE_TOP_SPEED = 100 / 3.6; // m/s, 100 km/h (backend WorldMobility allows up to 35 m/s)
+export const RIDE_NOS_SPEED = 115 / 3.6;
 // Steering keeps the turn rate it had at the old 36 km/h cap, so higher speeds do not spin out.
 const STEER_SPEED = 10;
 
@@ -131,7 +134,7 @@ export function advanceRide(
   const boosted = nos && throttle > 0 && !input.brake;
   const topSpeed = boosted ? RIDE_NOS_SPEED : RIDE_TOP_SPEED;
   const target = input.brake ? 0 : throttle * (throttle < 0 ? 3 : topSpeed);
-  const acceleration = boosted ? 5.4 : 3; // 0–60 km/h in ~7.5 s
+  const acceleration = boosted ? 7 : 4.5; // 0–100 km/h in ~10 s with the fade below
   // Pull fades toward top speed (drag, taller gears) instead of a constant shove up to the cap.
   const fade = target > p.speed && p.speed > 0 ? 1 - 0.7 * (p.speed / topSpeed) ** 2 : 1;
   const step = (input.brake ? 18 : target === 0 ? 4 : acceleration * fade) * dt;

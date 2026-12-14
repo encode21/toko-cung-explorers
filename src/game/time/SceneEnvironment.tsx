@@ -50,6 +50,7 @@ export function SceneEnvironment({ outdoor = true }: { outdoor?: boolean }) {
     const player = useGame.getState().playerPos;
     const mountain = isMountainPosition(player[0], player[2]);
     const followPlayer =
+      player[2] < -32 || // Keep the sun shadow camera over the Jakarta mainland.
       mountain ||
       warungSlotAt(player[0], player[2]) >= 0 ||
       isGangPosition(player[0], player[2]) ||

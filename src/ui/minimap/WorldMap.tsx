@@ -142,13 +142,13 @@ export function WorldMap() {
         <>
           <div className="location-map-intro">
             <h3>Pilih petualanganmu</h3>
-            <p>Kota, kampung, dan pegunungan dalam satu peta.</p>
+            <p>Jakarta, kampung, dan pegunungan dalam satu peta.</p>
           </div>
           <div className="location-map-world">
             <WorldArtwork />
             {(
               [
-                ["city", "1", "Pusat Kota", "Toko, taman & aktivitas warga"],
+                ["city", "1", "Jakarta", "Mampang, SCBD, Semanggi, Kuningan & Monas"],
                 [
                   "kampung",
                   "2",

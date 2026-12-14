@@ -98,6 +98,10 @@ const CITY_LANDMARK_ICONS = {
   "venue-market": "market",
   "venue-square": "plaza",
   "venue-park": "park",
+  "venue-scbd": "plaza",
+  "venue-semanggi": "plaza",
+  "venue-kuningan": "plaza",
+  "venue-monas": "plaza",
 } as const satisfies Record<(typeof EXPANSION_DESTINATIONS)[number]["id"], MapIconKind>;
 
 /** One registry for map details, ground arrows and the destination beacon. */

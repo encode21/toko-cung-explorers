@@ -1,3 +1,4 @@
+import { drawJakartaMap } from "./jakarta-map";
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
 import { useGang, useGangMap } from "@/game/gang/store";
 import { useIncidents } from "@/game/incidents/store";
@@ -9,7 +10,7 @@ import {
   isMountainPosition,
 } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
-import { CITY_LAKE } from "@/game/world/expansion-plan";
+import { CITY_LAKE, EXPANSION_DESTINATIONS } from "@/game/world/expansion-plan";
 import { CITY_HALL_TERRACE } from "@/game/world/civic-layout";
 import { MOSQUE_TERRACE } from "@/game/world/mosque-layout";
 import { islandOutline } from "@/game/swimming/model";
@@ -38,6 +39,7 @@ import { MAP_PALETTE as MAP } from "./map-palette";
  * Palette shared by HUD minimap and full map (canvas cannot read CSS tokens).
  * Compact mode only simplifies geometry — colors stay identical to the full map.
  */
+const MAP_STOPS = [...SHELVES, ...VENUE_DESTINATIONS, ...EXPANSION_DESTINATIONS];
 const STORE_CENTER = {
   x: (STORE.minX + STORE.maxX) / 2,
   z: (STORE.minZ + STORE.maxZ) / 2,
@@ -281,6 +283,7 @@ function CityMinimap({
           target.fillStyle = color;
           target.fill();
         }
+        drawJakartaMap(target, cx, cz, size, height, k, detailed);
         target.fillStyle = MAP.pedestrian;
         for (const terrace of [MOSQUE_TERRACE.bounds, CITY_HALL_TERRACE.bounds])
           target.fillRect(...rect(terrace.minX, terrace.minZ, terrace.maxX, terrace.maxZ));
@@ -509,10 +512,11 @@ function CityMinimap({
         ctx.fillText("!", X(incident.at[0]), Y(incident.at[2]) + 4);
         ctx.restore();
       }
-      for (const s of venue || mountain ? [] : [...SHELVES, ...VENUE_DESTINATIONS]) {
+      for (const s of venue || mountain ? [] : MAP_STOPS) {
         const selected = waypoint === s.id;
         const x = X(s.position[0]);
         const y = Y(s.position[2]);
+        if (x < -10 || y < -10 || x > size + 10 || y > height + 10) continue;
         ctx.fillStyle = selected ? MAP.waypoint : MAP.shelf;
         ctx.beginPath();
         ctx.arc(x, y, selected ? 5 : 3, 0, Math.PI * 2);

@@ -21,11 +21,14 @@ export function OutdoorBatch({
   items,
   shape = "box",
   shadows = true,
+  castShadow = shadows,
   material = defaultMaterial,
 }: {
   items: OutdoorPart[];
   shape?: "box" | "bevel" | "round" | "foliage";
   shadows?: boolean;
+  /** Cast from plain boxes too, e.g. shells whose UVs require the un-bevelled cube. */
+  castShadow?: boolean;
   material?: THREE.Material;
 }) {
   const [mesh, attachMesh] = useOwnedInstancedMesh();
@@ -58,7 +61,7 @@ export function OutdoorBatch({
         material,
         items.length,
       ]}
-      castShadow={shadows}
+      castShadow={castShadow}
       receiveShadow
       dispose={null}
     />

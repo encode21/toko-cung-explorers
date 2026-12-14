@@ -1,3 +1,4 @@
+import { PLAY_AREAS } from "@/game/world/expansion-plan";
 import { GangMap } from "@/game/gang/GangMap";
 import { useGang, useGangMap } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
@@ -34,7 +35,14 @@ import "./world-map.css";
 
 type MapSpot = Omit<MapDestination, "id"> & { id: MapDestination["id"] | "active-quest" };
 
-const ZOOMS = [1, 1.7, 2.8];
+// The two wide steps show Jakarta (Mampang → Monas); 1 is the old town view.
+const CITY_BOUNDS = {
+  minX: Math.min(...PLAY_AREAS.map((r) => r.minX)),
+  maxX: Math.max(...PLAY_AREAS.map((r) => r.maxX)),
+  minZ: Math.min(...PLAY_AREAS.map((r) => r.minZ)),
+  maxZ: Math.max(...PLAY_AREAS.map((r) => r.maxZ)),
+};
+const ZOOMS = [240 / (CITY_BOUNDS.maxZ - CITY_BOUNDS.minZ + 40), 0.4, 1, 1.7, 2.8];
 const LOT_TONE = { sale: "sale", soon: "soon", exclusive: "exclusive" } as const;
 
 /** Greedy label declutter: a label is shown only if no earlier shown label is too close. */
@@ -59,8 +67,12 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const [legendOpen, setLegendOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const [center, setCenter] = useState<{ x: number; z: number } | null>(null);
-  const [zoom, setZoom] = useState(0);
+  // In Jakarta (north of the bay) open on the player, not on Mampang.
+  const [center, setCenter] = useState<{ x: number; z: number } | null>(() => {
+    const [x, , z] = useGame.getState().playerPos;
+    return z < -60 ? { x, z } : null;
+  });
+  const [zoom, setZoom] = useState(2);
   const [showLots, setShowLots] = useState(() => useMapFocus.getState().lots);
   const [selectedLot, setSelectedLot] = useState<number | null>(null);
   const lotCards = useWarung((s) => s.lots);
@@ -278,10 +290,10 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
           const start = drag.current;
           if (!start || start.id !== event.pointerId) return;
           const scale = Math.min(size.width, size.height) / range;
-          const bound = underground ? 16 : 180;
+          const b = underground ? { minX: -16, maxX: 16, minZ: -16, maxZ: 16 } : CITY_BOUNDS;
           setCenter({
-            x: Math.max(-bound, Math.min(bound, start.cx - (event.clientX - start.x) / scale)),
-            z: Math.max(-bound, Math.min(bound, start.cz - (event.clientY - start.y) / scale)),
+            x: Math.max(b.minX, Math.min(b.maxX, start.cx - (event.clientX - start.x) / scale)),
+            z: Math.max(b.minZ, Math.min(b.maxZ, start.cz - (event.clientY - start.y) / scale)),
           });
         }}
         onPointerUp={() => {
@@ -495,13 +507,14 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
         >
           <div
             className="world-map-preview"
+            data-junction={selected.id === "venue-semanggi" || undefined}
             role="img"
             aria-label={`Pratinjau lokasi ${selected.label} di peta`}
           >
             <Minimap
               size={600}
               height={210}
-              range={34}
+              range={selected.id === "venue-semanggi" ? 340 : 34}
               centerX={selected.marker?.[0] ?? selected.position[0]}
               centerZ={selected.marker?.[1] ?? selected.position[2]}
               follow={false}

@@ -1,6 +1,6 @@
 import { followVehicleGang, useGang } from "@/game/gang/store";
 import { useTruckRoom } from "../missions/truck-state";
-import { VEHICLE_DEFINITIONS } from "./definitions";
+import { VEHICLE_DEFINITIONS, type SeatMotion } from "./definitions";
 import { create } from "zustand";
 import { useMobility, mobilityCommand, mobilityAvailable } from "@/game/mobility/store";
 import { connectionId, useChannels } from "@/net/channel-store";
@@ -138,10 +138,7 @@ export function takeCrashThrow() {
   return t && performance.now() - t.at < 5000 ? t : null;
 }
 export const vehicleExits = new Map<string, () => [number, number, number] | null>();
-export const renderedVehicleMotion = new Map<
-  string,
-  { lift: number; roll: number; steer: number }
->();
+export const renderedVehicleMotion = new Map<string, SeatMotion & { steer: number }>();
 export const vehicleAccess = new Map<string, (seat: number) => ApproachPoint | null>();
 export const vehicleWalkClear = new Map<string, ClearVehiclePath>();
 export const renderedVehicles = new Map<string, RidePose>();
@@ -215,7 +212,8 @@ export function handleVehiclePose(raw: unknown) {
     pose.y < -4 ||
     pose.y > 20 ||
     Math.abs(pose.yaw) > Math.PI ||
-    Math.abs(pose.speed) > 12 ||
+    pose.speed < -4 ||
+    pose.speed > 35 ||
     (pose.gang != null && (!Number.isSafeInteger(pose.gang) || pose.gang === 0))
   )
     return;

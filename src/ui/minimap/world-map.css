@@ -326,6 +326,21 @@
   width: 40px;
   height: 40px;
 }
+/* Keep the north approach pin clear of the overpass, even in the 110px landscape preview. */
+.world-map-preview[data-junction] > canvas,
+.world-map-preview[data-junction] .world-map-preview-symbol {
+  top: calc(50% - 22px);
+}
+.world-map-preview[data-junction] .world-map-preview-symbol {
+  width: 28px;
+  height: 28px;
+  border-width: 2px;
+  box-shadow: 0 2px 0 #594b3340;
+}
+.world-map-preview[data-junction] .world-map-preview-symbol svg {
+  width: 16px;
+  height: 16px;
+}
 .world-map-preview-tag {
   position: absolute;
   bottom: 10px;

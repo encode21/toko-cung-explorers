@@ -294,7 +294,7 @@ export function RemotePlayers() {
       const race = miniRacePose(id);
       if (race) {
         g.position.set(race.x, race.y - 0.83, race.z);
-        g.rotation.y = race.ry;
+        g.rotation.set(0, race.ry, 0, "XYZ");
         continue;
       }
       const ride = vehicleFor(useMobility.getState().vehicles ?? [], id);
@@ -307,10 +307,10 @@ export function RemotePlayers() {
           renderedVehicleMotion.get(ride.id),
         );
         g.position.set(seat.x, seat.y - 0.83, seat.z);
-        g.rotation.set(0, seat.ry, seat.rz);
+        g.rotation.set(seat.rx, seat.ry, seat.rz, "YXZ");
         continue;
       }
-      g.rotation.z = 0;
+      g.rotation.set(0, g.rotation.y, 0, "XYZ");
       const truck = useTruckRoom.getState().mission?.truck;
       if (truck?.driver === id && renderedTruck.ready) {
         const seat = vehicleSeatAnchor(

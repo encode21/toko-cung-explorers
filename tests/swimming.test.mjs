@@ -50,6 +50,12 @@ test("water depth and hysteresis distinguish land, shallows, deep water, and a r
     assert(Math.abs(y - (BEACH.surface - 0.1)) < 0.001, "buoyancy converges without sinking");
   }
 });
+// The north and east edges of this terrain tile now connect to Mampang.
+// Test the dry seam, its 12 m bank and the fully submerged open sea separately.
+function coastEdgeY(x, z) {
+  const offshore = z === BEACH_BOUNDS.minZ ? 20 - x : x === BEACH_BOUNDS.maxX ? z + 30 : 12;
+  return -0.04 - (BEACH.depth + 0.04) * Math.min(1, Math.max(0, offshore / 12));
+}
 test("open coast seabed has dry inland edges and remains deep toward the ocean", () => {
   const { vertices, indices } = beachTerrain();
   assert(vertices.every(Number.isFinite));
@@ -70,8 +76,8 @@ test("open coast seabed has dry inland edges and remains deep toward the ocean",
       z === BEACH_BOUNDS.maxZ
     )
       assert(
-        Math.abs(y + BEACH.depth + 0.08) < 0.00001,
-        "outer edge stays submerged instead of forming a closed rim",
+        Math.abs(y - coastEdgeY(x, z)) < 0.00001,
+        "ocean tile meets the mainland and stays submerged along exposed edges",
       );
   }
 });
@@ -153,7 +159,7 @@ test("every water body matches its mesh; the pond stays enclosed and ocean stays
         z === body.bounds.minZ ||
         z === body.bounds.maxZ
       )
-        assert(Math.abs(y + (body.kind === "ocean" ? BEACH.depth + 0.08 : 0.04)) < 0.00001);
+        assert(Math.abs(y - (body.kind === "ocean" ? coastEdgeY(x, z) : -0.04)) < 0.00001);
     }
   }
 });
@@ -187,12 +193,16 @@ test("the former pond opens north/west, with swimmable sea around the finite tow
   }
 });
 test("east district coast slopes gradually into the sea instead of a cliff", () => {
+  for (let z = -32; z >= -90; z -= 2) {
+    assert.equal(waterAt(100, z), null, "north road connects to Mampang");
+    assert.equal(beachFloorY(100, z), -0.04);
+  }
   for (const [x0, z, dx] of [
     [148, 90, 1],
     [100, 132, 0],
-    [100, -32, 0],
+    [160, -30, 0],
   ]) {
-    const step = (d) => (dx ? beachFloorY(x0 + d, z) : beachFloorY(x0, z + (z > 0 ? d : -d)));
+    const step = (d) => (dx ? beachFloorY(x0 + d, z) : beachFloorY(x0, z + d));
     assert(Math.abs(step(0) + 0.04) < 0.00001, "shore starts at land level");
     assert(step(2) > BEACH.surface, "dry sand slopes down to the waterline");
     assert(

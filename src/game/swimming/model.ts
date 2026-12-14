@@ -1,4 +1,4 @@
-import { CITY_LAKE } from "../world/expansion-plan.ts";
+import { CITY_LAKE, JAKARTA_LAND, playOutside } from "../world/expansion-plan.ts";
 import { gangBeachY, gangCoastContains, GANG_SEA_Y } from "../gang/beach.ts";
 import {
   MOUNTAIN_COAST,
@@ -40,6 +40,7 @@ export function coastDistance(x: number, z: number) {
       CITY_BEACH_BOUNDS.minZ - z,
       z - CITY_BEACH_BOUNDS.maxZ,
     ),
+    ...JAKARTA_LAND.map((b) => Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ)),
   );
 }
 export const waterRadius = (x: number, z: number, body: WaterBody) =>
@@ -95,8 +96,8 @@ export function waterAt(x: number, z: number): WaterSample | null {
     const depth = MOUNTAIN_WATER.surface - floor;
     return depth > 0 ? { surface: MOUNTAIN_WATER.surface, floor, depth } : null;
   }
-  // The city sea is walled at OCEAN_PLAY_LIMIT; far-off maps (Gang etc.) have their own water level.
-  const pastCitySea = Math.max(Math.abs(x), Math.abs(z)) > OCEAN_PLAY_LIMIT;
+  // The city sea is walled at the play areas; far-off maps (Gang etc.) have their own water level.
+  const pastCitySea = playOutside(x, z) > 0;
   for (const body of WATER_BODIES) {
     if (pastCitySea && body.kind === "ocean") continue;
     if (waterRadius(x, z, body) >= 1) continue;

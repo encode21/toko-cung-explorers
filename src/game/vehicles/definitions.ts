@@ -292,21 +292,26 @@ export const VEHICLE_SIZE = Object.fromEntries(
 ) as Record<VehicleKind, Vec3>;
 /** Sit contact is .36 above the avatar root; physics root stays .83 above it. */
 export const SEAT_ROOT_OFFSET = 0.83 - 0.36;
+export type SeatMotion = { lift: number; roll: number; pitch?: number };
 
 export function vehicleSeatAnchor(
   kind: VehicleKind,
   p: { x: number; y?: number; z: number; yaw: number },
   index = 0,
-  visual = { lift: 0, roll: 0 },
+  visual: SeatMotion = { lift: 0, roll: 0 },
 ) {
   const [x, y, z] = VEHICLE_DEFINITIONS[kind].seats[index]!.cushion;
   const feet = y + SEAT_ROOT_OFFSET - 0.83;
+  // Match the shell's roll and suspension, then pitch around the chassis before world yaw.
   const sx = x * Math.cos(visual.roll) - feet * Math.sin(visual.roll);
-  const sy = x * Math.sin(visual.roll) + feet * Math.cos(visual.roll) + 0.83;
+  const sy = x * Math.sin(visual.roll) + feet * Math.cos(visual.roll) + visual.lift;
+  const pitch = visual.pitch ?? 0;
+  const sz = sy * Math.sin(pitch) + z * Math.cos(pitch);
   return {
-    x: p.x + sx * Math.cos(p.yaw) + z * Math.sin(p.yaw),
-    y: (p.y ?? 0) + sy + visual.lift,
-    z: p.z - sx * Math.sin(p.yaw) + z * Math.cos(p.yaw),
+    x: p.x + sx * Math.cos(p.yaw) + sz * Math.sin(p.yaw),
+    y: (p.y ?? 0) + sy * Math.cos(pitch) - z * Math.sin(pitch) + 0.83,
+    z: p.z - sx * Math.sin(p.yaw) + sz * Math.cos(p.yaw),
+    rx: pitch,
     ry: p.yaw,
     rz: visual.roll,
   };

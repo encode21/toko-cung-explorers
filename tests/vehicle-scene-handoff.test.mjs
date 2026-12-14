@@ -4,9 +4,21 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { Quaternion } from "three";
+import rapier from "@dimforge/rapier3d-compat";
+import { buildSemanggi } from "../src/game/world/semanggi-mesh.ts";
 import { create } from "zustand";
 import * as model from "../src/game/vehicles/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import {
+  BRIDGE_HALF_LENGTH,
+  BRIDGE_HEIGHT,
+  GATSU_Z,
+  SEMANGGI_BRIDGE,
+  SEMANGGI_FLYOVERS,
+  SEMANGGI_RAMPS,
+  SUDIRMAN_X,
+  rampHeightAt,
+} from "../src/game/world/semanggi.ts";
 
 const source = readFileSync(
   new URL("../src/game/vehicles/PlayerVehicles.tsx", import.meta.url),
@@ -25,8 +37,8 @@ const compiled = ts.transpileModule(
   },
 ).outputText;
 
-// Run the production frame callback across scene teardown/remount, with physics/rendering stubbed.
-function setup(inside) {
+// Run the production frame callback with a stub scene or the real Rapier road colliders.
+function setup(inside, world = { castShape: () => null, intersectionWithShape: () => null }) {
   const useGang = create(() => ({ inside }));
   const useVehicleInput = create(() => ({
     throttle: 0,
@@ -66,6 +78,7 @@ function setup(inside) {
     ...model,
     ...maps,
     VEHICLE_DEFINITIONS,
+    rampHeightAt,
     Quaternion,
     useRef: (value) => (current.refs[current.index++] ??= { current: value }),
     useMemo: (fn) => fn(),
@@ -75,13 +88,8 @@ function setup(inside) {
     useFrame: (fn) => {
       current.frame = fn;
     },
-    useRapier: () => ({
-      world: { castShape: () => null },
-      rapier: {
-        Cuboid: class {},
-        QueryFilterFlags: { EXCLUDE_SENSORS: 1 },
-      },
-    }),
+    useRapier: () => ({ world, rapier }),
+    rideCrash: (v, p) => assert.fail(`${v.model} crashed at ${p.x}, ${p.y}, ${p.z}`),
     RigidBody: "body",
     CuboidCollider: "collider",
     VehicleModel: "vehicle",
@@ -128,7 +136,7 @@ function setup(inside) {
       return {
         tree,
         render,
-        frame: () => instance.frame({ clock: { elapsedTime: 1 } }, 1 / 60),
+        frame: (dt = 1 / 60) => instance.frame({ clock: { elapsedTime: 1 } }, dt),
         unmount: () => instance.cleanups.forEach((cleanup) => cleanup?.()),
       };
     },
@@ -250,4 +258,170 @@ test("a jump without a scene still works inside kampung", () => {
   assert.equal(s.renderedVehicles.get(vehicle.id).gang, 1);
   assert.equal(s.vehicleJumps.size, 0);
   scene.unmount();
+});
+
+function driver(pose, kind = "car") {
+  return {
+    id: "ride",
+    model: kind,
+    pose,
+    revision: 1,
+    occupants: [{ seat: 0, connectionId: "me", status: "active" }],
+  };
+}
+
+for (const direction of [-1, 1]) {
+  test(`Semanggi: Gatot Subroto ${direction === 1 ? "east" : "west"} at 100 km/h`, () => {
+    let uphill = false;
+    let downhill = false;
+    const s = setup(null, {
+      intersectionWithShape: () => null,
+      castShape: (...args) => {
+        const filter = args.at(-1);
+        const collider = (userData) => ({ parent: () => ({ userData }) });
+        assert.equal(filter(collider({ rampDeck: true })), false);
+        assert.equal(filter(collider({})), true, "rails and supports remain solid");
+        if (args[2].y > 0.05) uphill = true;
+        if (args[2].y < -0.05) downhill = true;
+        return null;
+      },
+    });
+    const v = driver({
+      x: SUDIRMAN_X - direction * (BRIDGE_HALF_LENGTH + 3),
+      y: 0,
+      z: GATSU_Z - direction * 4.8,
+      yaw: (direction * Math.PI) / 2,
+      speed: model.RIDE_TOP_SPEED,
+    });
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ throttle: 1 });
+    let peak = 0;
+    for (let i = 0; i < 220; i++) {
+      scene.frame(0.05);
+      const p = s.renderedVehicles.get(v.id);
+      const motion = s.renderedVehicleMotion.get(v.id);
+      assert.equal(p.y, rampHeightAt(p.x, p.z, p.y) ?? 0);
+      peak = Math.max(peak, p.y);
+      if (p.y > 1 && p.y < BRIDGE_HEIGHT - 1)
+        assert.ok(motion.pitch * direction * (p.x - SUDIRMAN_X) > 0, "chassis follows grade");
+      const seat = model.rideSeatPose(v, p, "me", Infinity, motion);
+      assert.equal(seat.rx, motion.pitch);
+      if (Math.abs(p.x - SUDIRMAN_X) < 1) {
+        const door = s.vehicleAccess.get(v.id)(0);
+        const exit = s.vehicleExits.get(v.id)();
+        assert.equal(door[1], BRIDGE_HEIGHT + 0.93);
+        assert.equal(exit[1], BRIDGE_HEIGHT + 0.93);
+        assert.equal(s.vehicleWalkClear.get(v.id)([door[0], 0.93, door[2]], door), false);
+      }
+    }
+    assert.ok(uphill && downhill);
+    assert.equal(peak, BRIDGE_HEIGHT);
+    assert.equal(s.renderedVehicles.get(v.id).y, 0);
+    scene.unmount();
+  });
+}
+
+test("Semanggi: southbound Sudirman stays at ground level below Gatot Subroto", () => {
+  const s = setup(null);
+  const v = driver(
+    { x: SUDIRMAN_X + 4.8, y: 0, z: GATSU_Z - 150, yaw: 0, speed: 20 },
+    "motorcycle",
+  );
+  const scene = s.mount(v);
+  s.useVehicleInput.setState({ throttle: 1 });
+  for (let i = 0; i < 260; i++) {
+    scene.frame(0.05);
+    assert.equal(s.renderedVehicles.get(v.id).y, 0);
+    assert.equal(s.renderedVehicleMotion.get(v.id).pitch, 0);
+  }
+  assert.ok(s.renderedVehicles.get(v.id).z > GATSU_Z + 150);
+  scene.unmount();
+});
+
+test("Semanggi: a railing opening cannot drop a car through a merge", () => {
+  const s = setup(null);
+  const x = SUDIRMAN_X + 42;
+  const z = GATSU_Z + 9.57;
+  const y = rampHeightAt(x, z, BRIDGE_HEIGHT);
+  const v = driver({ x, y, z, yaw: 0, speed: 2 });
+  const scene = s.mount(v);
+  scene.frame(0.05);
+  assert.equal(s.renderedVehicles.get(v.id).z, z);
+  assert.equal(s.renderedVehicles.get(v.id).y, y);
+  scene.unmount();
+});
+
+test("Semanggi: ride through all ramps and both roads with real Rapier railings and piers", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: -9.81, z: 0 });
+  t.after(() => world.free());
+  const { deck, rails, piers } = buildSemanggi();
+  const body = world.createRigidBody(rapier.RigidBodyDesc.fixed().setUserData({ rampDeck: true }));
+  world.createCollider(rapier.ColliderDesc.trimesh(deck.vertices, deck.indices), body);
+  world.createCollider(rapier.ColliderDesc.trimesh(rails.vertices, rails.indices));
+  for (const { x, z, h } of piers)
+    world.createCollider(
+      rapier.ColliderDesc.cuboid(0.875, h / 2, 0.875).setTranslation(x, h / 2, z),
+    );
+  world.step();
+
+  const routes = [...SEMANGGI_RAMPS.filter((r) => r.kind !== "ring"), ...SEMANGGI_FLYOVERS];
+  const { points, heights } = SEMANGGI_BRIDGE;
+  for (const lane of [-8, -4.8, -1.6, 1.6, 4.8, 8]) {
+    const along = (x) => (x - SUDIRMAN_X) * Math.sign(lane);
+    routes.push({
+      points: points.map(([x, z]) => [SUDIRMAN_X + along(x), z - lane]),
+      heights,
+    });
+    routes.push({
+      points: points.map(([x]) => [SUDIRMAN_X + lane, GATSU_Z + along(x)]),
+      heights: heights.map(() => 0),
+    });
+  }
+  const s = setup(null, world);
+  // Approach an intact rail slowly. This must stop before the fallback edge check could run.
+  const rail = GATSU_Z + 9.6 - 0.34;
+  const start = rail - VEHICLE_DEFINITIONS.car.collision.half[2] - 0.12;
+  const parked = s.mount(driver({ x: SUDIRMAN_X, y: BRIDGE_HEIGHT, z: start, yaw: 0, speed: 2 }));
+  parked.frame(0.05);
+  assert.equal(s.renderedVehicles.get("ride").speed, 0);
+  assert.equal(s.renderedVehicles.get("ride").z, start);
+  parked.unmount();
+
+  // Aim three samples ahead and let the controller limit the steering at each merge.
+  for (const kind of ["motorcycle", "car", "truck"]) {
+    for (const speed of [15, 27]) {
+      for (const { points, heights } of routes) {
+        const [x, z] = points[0];
+        const yaw = Math.atan2(points[1][0] - x, points[1][1] - z);
+        const v = driver({ x, y: heights[0], z, yaw, speed }, kind);
+        const scene = s.mount(v);
+        let index = 0;
+        for (let frame = 0; frame < 850; frame++) {
+          const p = s.renderedVehicles.get(v.id) ?? v.pose;
+          const distance = ([tx, tz]) => Math.hypot(tx - p.x, tz - p.z);
+          while (index < points.length - 1 && distance(points[index + 1]) < distance(points[index]))
+            index++;
+          assert.ok(
+            Math.abs(heights[index] - p.y) < 0.2,
+            `stays on grade ${JSON.stringify({ kind, speed, points: points[0], frame, index, p, y: heights[index] })}`,
+          );
+          if (index === points.length - 1) break;
+          const [tx, tz] = points[Math.min(index + 3, points.length - 1)];
+          const turn = Math.atan2(tx - p.x, tz - p.z) - p.yaw;
+          s.useVehicleInput.setState({
+            throttle: speed / model.RIDE_TOP_SPEED,
+            steer: -Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.12,
+          });
+          scene.frame(0.05);
+        }
+        assert.equal(
+          index,
+          points.length - 1,
+          JSON.stringify({ kind, speed, pts: points[0], index, pos: s.renderedVehicles.get(v.id) }),
+        );
+        scene.unmount();
+      }
+    }
+  }
 });

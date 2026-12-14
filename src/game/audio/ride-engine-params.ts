@@ -42,7 +42,7 @@ const MODEL_KIND: Record<string, RideKind> = {
   viar: "bajaj",
   truck: "truck",
 };
-const TOP_SPEED = 60 / 3.6; // m/s, advanceRide's forward target (RIDE_TOP_SPEED)
+const TOP_SPEED = 100 / 3.6; // m/s, advanceRide's forward target (RIDE_TOP_SPEED)
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
 
@@ -60,7 +60,7 @@ const UPSHIFT = 0.92; // fraction of redline where the driver shifts up (needle 
 const DOWNSHIFT = 0.55; // the lower gear would sit below this: drop to it
 const reach = (kind: RideKind, gear: number) => {
   const { gears } = SPEC[kind];
-  // Slightly bowed spread: even shift times despite the pull fading with speed (car: 18/34/54 km/h).
+  // Slightly bowed spread: even shift times despite the pull fading with speed (car: ~30/56/90 km/h).
   return gears < 2 ? LAST : FIRST + (LAST - FIRST) * (gear / (gears - 1)) ** 1.2;
 };
 

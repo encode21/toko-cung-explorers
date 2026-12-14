@@ -1,0 +1,215 @@
+/** @jsxImportSource @/game/jsx */
+import { useEffect, useMemo } from "react";
+import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
+import * as THREE from "three";
+import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { RangeCull } from "./RangeCull";
+import { bridgeY, nearSemanggiRamp, SEMANGGI } from "./semanggi";
+import { buildSemanggi } from "./semanggi-mesh";
+
+type Deck = ReturnType<typeof buildSemanggi>;
+
+function geometry(surface: Deck["deck"]) {
+  const g = new THREE.BufferGeometry();
+  const rgb = new Float32Array(surface.vertices.length);
+  const c = new THREE.Color();
+  surface.colors.forEach((v, i) => c.setHex(v).toArray(rgb, i * 3));
+  g.setAttribute("position", new THREE.BufferAttribute(surface.vertices, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+  g.setIndex(new THREE.BufferAttribute(surface.indices, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+function landscape(piers: Deck["piers"]) {
+  const stone: OutdoorPart[] = [],
+    trunks: OutdoorPart[] = [],
+    trees: OutdoorPart[] = [];
+  const { x: cx, z: cz } = SEMANGGI;
+  for (const { x, z, h, bridge } of piers) {
+    stone.push({ p: [x, h / 2 - 0.04, z], s: [1.75, h + 0.12, 1.75], color: "#aaa99e" });
+    stone.push({ p: [x, h - 0.24, z], s: [2.45, 0.58, bridge ? 6.7 : 2.8], color: "#858b89" });
+    stone.push({ p: [x, 0.16, z], s: [2.3, 0.42, 2.3], color: "#777f7e" });
+  }
+  // Tree clusters inside each of the four leaves and at the edges of the interchange.
+  let seed = 267;
+  const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 1100; i++) {
+    const leaf = i < 180;
+    const dx = leaf ? (i % 2 ? 1 : -1) * (36 + (random() - 0.5) * 29) : (random() - 0.5) * 258;
+    const dz = leaf ? (i % 4 >= 2 ? 1 : -1) * (36 + (random() - 0.5) * 29) : (random() - 0.5) * 258;
+    if (Math.min(Math.abs(dx), Math.abs(dz)) < 18) continue;
+    const x = cx + dx,
+      z = cz + dz;
+    if (
+      nearSemanggiRamp(x, z, 8.5) ||
+      trunks.some((t) => (t.p[0] - x) ** 2 + (t.p[2] - z) ** 2 < 27)
+    )
+      continue;
+    const h = 2.4 + random() * 3.2,
+      w = 5 + random() * 4.5;
+    trunks.push({ p: [x, h / 2, z], s: [0.35, h, 0.35], color: "#634e3d" });
+    trees.push({
+      p: [x, h + 1, z],
+      s: [w, w * 0.74, w * 0.9],
+      color: ["#426c43", "#658440", "#547844", "#395e43"][i % 4]!,
+    });
+    trees.push({
+      p: [x + w * 0.24, h + 2, z - w * 0.22],
+      s: [w * 0.7, w * 0.55, w * 0.63],
+      color: i % 2 ? "#638440" : "#507947",
+    });
+  }
+  for (const side of [-1, 1]) {
+    // Twin-headed lights stand on the median, not in the merging carriageways.
+    for (const d of [18, 42, 66, 112, 133]) {
+      const x = cx + side * d;
+      const h = bridgeY(d);
+      stone.push({ p: [x, h + 3.65, cz], s: [0.13, 7.3, 0.13], color: "#555d65" });
+      stone.push({ p: [x, h + 7.3, cz], s: [0.15, 0.12, 4], color: "#687379" });
+      for (const dir of [-1, 1])
+        stone.push({ p: [x, h + 7.25, cz + dir * 2.1], s: [0.55, 0.16, 1.3], color: "#f3edcf" });
+    }
+    // Green and gold fascia, hazard panels and soffit lights visible from Sudirman.
+    const rim = cz + side * 9.63;
+    stone.push({ p: [cx, 6.55, rim], s: [36, 0.54, 0.11], color: "#236057" });
+    stone.push({ p: [cx, 6.19, rim], s: [36, 0.13, 0.13], color: "#edb94a" });
+    for (const column of [-18, 18]) {
+      for (let n = 0; n < 4; n++)
+        stone.push({
+          p: [cx + column, 0.6 + n * 0.36, cz + side * 5.8],
+          s: [1.8, 0.36, 1.8],
+          color: n % 2 ? "#464d4f" : "#e6b437",
+        });
+    }
+    for (const dx of [-7.8, -4.8, -1.6, 1.6, 4.8, 7.8])
+      stone.push({ p: [cx + dx, 6.04, cz + side * 5.7], s: [0.25, 0.17, 2.6], color: "#fff6d0" });
+    // Gantries are set back from all exit tapers.
+    for (const dx of [-10.3, 10.3]) {
+      stone.push({ p: [cx + dx, 3.35, cz + side * 82], s: [0.24, 6.7, 0.24], color: "#677474" });
+      stone.push({ p: [cx + side * 152, 3.35, cz + dx], s: [0.24, 6.7, 0.24], color: "#677474" });
+    }
+    stone.push({ p: [cx, 6.4, cz + side * 82], s: [21, 0.28, 0.24], color: "#596463" });
+    stone.push({ p: [cx + side * 152, 6.4, cz], s: [0.24, 0.28, 21], color: "#596463" });
+  }
+  return { stone, trunks, trees };
+}
+
+// One atlas for all four signs. Keep the labels legible without downloading a font.
+const signs = [
+  { x: 4.9, z: -82, yaw: Math.PI, straight: "Senayan", exit: "Slipi" },
+  { x: -4.9, z: 82, yaw: 0, straight: "Thamrin", exit: "Kuningan" },
+  { x: -152, z: -4.9, yaw: -Math.PI / 2, straight: "Kuningan", exit: "Thamrin" },
+  { x: 152, z: 4.9, yaw: Math.PI / 2, straight: "Slipi", exit: "Senayan" },
+];
+function roadSigns() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d")!;
+  const group = new THREE.Group();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const panel = new THREE.MeshBasicMaterial({ map: texture });
+  const back = new THREE.MeshStandardMaterial({ color: "#677573", side: THREE.BackSide });
+  signs.forEach(({ x, z, yaw, straight, exit }, i) => {
+    ctx.save();
+    ctx.translate(0, 256 * i);
+    ctx.fillStyle = "#07583f";
+    ctx.fillRect(0, 0, 1024, 256);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#eef3ed";
+    ctx.strokeRect(10, 10, 1004, 236);
+    ctx.fillStyle = "#eef3ed";
+    ctx.textAlign = "center";
+    ctx.font = "bold 56px Arial, sans-serif";
+    ctx.fillText(straight, 740, 106);
+    ctx.fillText(exit, 252, 106);
+    ctx.fillRect(480, 35, 4, 185);
+    ctx.lineWidth = 13;
+    for (const [u, angle] of [
+      [252, -0.73],
+      [740, 0],
+    ] as const) {
+      ctx.save();
+      ctx.translate(u, 174);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, 42);
+      ctx.lineTo(0, -37);
+      ctx.moveTo(-32, -5);
+      ctx.lineTo(0, -37);
+      ctx.lineTo(32, -5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    const plane = new THREE.PlaneGeometry(9.2, 2.3);
+    const uv = plane.getAttribute("uv");
+    for (let k = 0; k < uv.count; k++) uv.setY(k, (3 - i + uv.getY(k)) / 4);
+    for (const mat of [panel, back]) {
+      const mesh = new THREE.Mesh(plane, mat);
+      mesh.position.set(
+        SEMANGGI.x + x + Math.sin(yaw) * 0.18,
+        6.35,
+        SEMANGGI.z + z + Math.cos(yaw) * 0.18,
+      );
+      mesh.rotation.y = yaw;
+      group.add(mesh);
+    }
+  });
+  return {
+    group,
+    dispose: () => {
+      for (const mesh of group.children) (mesh as THREE.Mesh).geometry.dispose();
+      texture.dispose();
+      panel.dispose();
+      back.dispose();
+    },
+  };
+}
+
+export function Semanggi() {
+  const scene = useMemo(() => {
+    const mesh = buildSemanggi();
+    return {
+      mesh,
+      ...landscape(mesh.piers),
+      geometry: [geometry(mesh.deck), geometry(mesh.rails), geometry(mesh.finish)],
+      signs: roadSigns(),
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      scene.geometry.forEach((g) => g.dispose());
+      scene.signs.dispose();
+    },
+    [scene],
+  );
+  const { deck, rails, piers } = scene.mesh;
+  return (
+    <group name="Simpang Susun Semanggi">
+      <RangeCull x={SEMANGGI.x} z={SEMANGGI.z} range={460}>
+        {scene.geometry.map((g, i) => (
+          <mesh key={i} geometry={g} receiveShadow castShadow={i !== 2}>
+            <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.9} />
+          </mesh>
+        ))}
+        <OutdoorBatch items={scene.stone} shadows={false} />
+        <OutdoorBatch items={scene.trunks} shape="round" shadows={false} />
+        <OutdoorBatch items={scene.trees} shape="foliage" />
+        <primitive object={scene.signs.group} />
+      </RangeCull>
+      <RigidBody type="fixed" colliders={false} name="SemanggiDecks" userData={{ rampDeck: true }}>
+        <TrimeshCollider args={[deck.vertices, deck.indices]} />
+      </RigidBody>
+      <RigidBody type="fixed" colliders={false} name="SemanggiRails">
+        <TrimeshCollider args={[rails.vertices, rails.indices]} />
+        {piers.map(({ x, z, h }, i) => (
+          <CuboidCollider key={i} position={[x, h / 2, z]} args={[0.875, h / 2, 0.875]} />
+        ))}
+      </RigidBody>
+    </group>
+  );
+}

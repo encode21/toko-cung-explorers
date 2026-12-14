@@ -1,4 +1,5 @@
-import { OCEAN_PLAY_LIMIT, coastDistance, waterAt } from "../swimming/model";
+import { coastDistance, waterAt } from "../swimming/model";
+import { playOutside } from "../world/expansion-plan";
 import type { RidePose } from "./model";
 
 /** Positive outside the driveable area; check the footprint, not only its centre. */
@@ -22,8 +23,7 @@ export function boundaryDepth(
       const waterDepth = (waterAt(px, pz)?.depth ?? 0) - 0.5;
       depth = Math.max(
         depth,
-        Math.abs(px) - (OCEAN_PLAY_LIMIT - 2),
-        Math.abs(pz) - (OCEAN_PLAY_LIMIT - 2),
+        playOutside(px, pz) + 2,
         // Deep ocean has constant depth; coastline distance still decreases when reversing home.
         waterDepth + (waterDepth > 0 ? Math.max(0, coastDistance(px, pz)) : 0),
       );

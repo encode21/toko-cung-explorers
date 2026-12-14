@@ -156,6 +156,7 @@ import {
 } from "@/game/traffic/traffic-math";
 import { emptyImpact, ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
+import { JAKARTA_WALKABLE } from "@/game/world/jakarta";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
@@ -175,6 +176,8 @@ import {
   registerLocalPose,
   canInteractWithPlayer,
 } from "@/game/social/social-actions";
+
+const WALKABLE = [...WALKABLE_POINTS, ...JAKARTA_WALKABLE];
 
 const STAND_Y = PLAYER_VISUAL_DROP;
 const EXPLORER_BED_LIE_Y = -0.14;
@@ -667,7 +670,7 @@ export function Player() {
       if (mini) void miniCommand("leave");
       if (ridingVehicle) cancelVehicle();
       lastVehicle.current = null;
-      if (visual.current) visual.current.rotation.z = 0;
+      if (visual.current) visual.current.rotation.set(0, visual.current.rotation.y, 0, "XYZ");
       rb.setGravityScale(1, true);
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
       if (drivingTruck && delivery) {
@@ -733,7 +736,7 @@ export function Player() {
         ((isWarungDoorReturn(target) || isClubDoorReturn(target) || isShowroomDoorReturn(target)) &&
           !blocked(targetXZ))
           ? targetXZ
-          : (findNearestWalkablePosition(targetXZ, blocked) ?? targetXZ);
+          : (findNearestWalkablePosition(targetXZ, blocked, WALKABLE) ?? targetXZ);
       const y = exact || underground ? target[1] : STAND_Y;
       if (isGangPosition(target[0], target[2])) yaw.current = gangFacingAt(target[0], target[2]);
       const before = rb.translation();
@@ -936,7 +939,7 @@ export function Player() {
       rb.setTranslation({ x: anchor.x, y: anchor.y, z: anchor.z }, true);
       visual.current?.parent?.position.set(anchor.x, anchor.y, anchor.z);
       if (visual.current) {
-        visual.current.rotation.set(0, anchor.ry, anchor.rz);
+        visual.current.rotation.set(anchor.rx, anchor.ry, anchor.rz, "YXZ");
         visual.current.visible = true;
       }
       avatarAnimation.current = ridingVehicle
@@ -968,14 +971,21 @@ export function Player() {
         PITCH_MAX,
       );
       const v = scratch.current;
-      const focus = v.focus.set(t.x, 2.3, t.z);
+      const rideY = ridingVehicle ? (t as RidePose).y : 0;
+      const focus = v.focus.set(t.x, rideY + 2.3, t.z);
       const length = 11 * useCameraZoom.getState().distance;
       const desired = v.desired.set(
         t.x + Math.sin(yaw.current) * length * Math.cos(pitch.current),
-        2.8 + length * Math.sin(pitch.current),
+        rideY + 2.8 + length * Math.sin(pitch.current),
         t.z + Math.cos(yaw.current) * length * Math.cos(pitch.current),
       );
-      const dir = v.toCam.copy(desired).sub(focus),
+      // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
+      if (jumped) {
+        camPos.current.copy(desired);
+        lookAt.current.copy(focus);
+      }
+      camPos.current.lerp(desired, 1 - Math.exp(-9 * delta));
+      const dir = v.toCam.copy(camPos.current).sub(focus),
         distance = dir.length();
       dir.normalize();
       const hit = world.castShape(
@@ -997,12 +1007,8 @@ export function Player() {
           return !data?.cameraPassThrough && (!ridingVehicle || data?.rideId !== ridingVehicle.id);
         },
       );
-      if (hit) desired.copy(focus).addScaledVector(dir, Math.max(0.3, hit.time_of_impact - 0.28));
-      if (jumped) {
-        camPos.current.copy(desired);
-        lookAt.current.copy(focus);
-      }
-      camPos.current.lerp(desired, 1 - Math.exp(-9 * delta));
+      if (hit)
+        camPos.current.copy(focus).addScaledVector(dir, Math.max(0.3, hit.time_of_impact - 0.28));
       lookAt.current.lerp(focus, 1 - Math.exp(-10 * delta));
       camera.position.copy(camPos.current);
       // Crash shake: a decaying jitter on the rendered camera only (the follow state stays smooth).
@@ -1026,6 +1032,7 @@ export function Player() {
     if (lastVehicle.current) {
       const old = lastVehicle.current;
       lastVehicle.current = null;
+      if (visual.current) visual.current.rotation.set(0, visual.current.rotation.y, 0, "XYZ");
       rb.setGravityScale(1, true);
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
       if (old.room === useChannels.getState().lease?.channel) {
@@ -1034,7 +1041,7 @@ export function Player() {
           rb.setTranslation({ x: exit[0], y: exit[1], z: exit[2] }, true);
           rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
           game.setPlayerPos(exit, false, old.yaw);
-        } else game.requestTeleport([old.x, 0.83, old.z]);
+        } else game.requestTeleport([old.x, old.y + 0.83, old.z]);
       }
       // Thrown off a crashing motor: the existing knock-down reaction plays next frame.
       const thrown = takeCrashThrow();
@@ -1094,7 +1101,7 @@ export function Player() {
         Math.abs(current.x) > 53 ||
         Math.abs(current.z) > 53
       ) {
-        const safe = findNearestWalkablePosition(current, blocked);
+        const safe = findNearestWalkablePosition(current, blocked, WALKABLE);
         if (safe) {
           rb.setTranslation({ x: safe.x, y: STAND_Y, z: safe.z }, true);
           rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
