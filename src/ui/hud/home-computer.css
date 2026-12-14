@@ -1,0 +1,195 @@
+.game-panel.home-computer {
+  width: min(710px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  height: min(444px, calc(100% - var(--game-edge-top) - var(--game-edge-bottom)));
+  border: 4px solid #f7edda;
+  border-radius: 18px;
+  background: #fffaf0;
+  color: #4e493d;
+  box-shadow: 0 8px 30px #192c3445;
+}
+.home-computer > .game-panel-header {
+  padding: 2px 4px 2px 16px;
+  background: #f7edda;
+  color: #534533;
+  border-bottom: 2px solid #ddcdb0;
+}
+.home-computer > .game-panel-header h2 {
+  color: inherit;
+  font-size: 17px;
+  font-weight: 800;
+}
+.home-computer .game-panel-header .game-icon-button {
+  background: transparent;
+  border: 0;
+  color: #62513f;
+  box-shadow: none;
+}
+.home-computer .home-pc-clock,
+.home-computer .home-pc-notepad p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.home-pc-clock {
+  font-size: 13px;
+  font-weight: 700;
+}
+.home-pc-clock svg,
+.home-pc-notepad p svg {
+  width: 15px;
+  height: 15px;
+}
+.home-pc-desktop {
+  flex: 1 1 auto;
+  background-color: #94cfc6;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(12px, 3vw, 24px);
+  overflow: auto;
+}
+.home-pc-shortcut {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 5px;
+  width: 106px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-decoration: none;
+  cursor: pointer;
+}
+.home-pc-shortcut .home-pc-app-icon {
+  display: grid;
+  width: 50px;
+  height: 50px;
+  place-items: center;
+  border: 2px solid #fff0c7;
+  border-radius: 13px;
+  background: #fff1c9;
+  color: #ffeecb;
+  box-shadow: 0 3px 6px #2e554f40;
+}
+.home-pc-shortcut[data-app="browser"] .home-pc-app-icon {
+  background: #286d91;
+  border-color: #c6e8ec;
+  color: #f5fcff;
+}
+.home-pc-shortcut[data-app="cinema"] .home-pc-app-icon {
+  background: #28616a;
+  border-color: #d5eece;
+}
+.home-pc-shortcut .home-pc-app-icon svg {
+  width: 40px;
+  height: 40px;
+}
+.home-pc-shortcut:is([data-app="browser"], [data-app="cinema"]) .home-pc-app-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.home-pc-shortcut > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 6px;
+  padding: 3px 7px;
+  background: #fdf6df;
+  color: #334c42;
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+.home-pc-shortcut:hover .home-pc-app-icon {
+  border-color: #fff;
+  box-shadow: 0 3px 9px #264a46a1;
+}
+.home-computer :is(a, button):focus-visible,
+.home-pc-notepad textarea:focus-visible {
+  outline: 3px solid #09728a;
+  outline-offset: -2px;
+}
+.home-pc-app,
+.home-pc-notepad {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.home-pc-appbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  background: #e3efe7;
+  border-bottom: 1px solid #cbdbce;
+}
+.home-pc-appbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 6px;
+  color: #2f6059;
+  font-weight: 700;
+  cursor: pointer;
+}
+.home-pc-appbar button svg {
+  width: 17px;
+}
+.home-pc-appbar h3 {
+  margin: 0;
+  color: #354f43;
+  font-size: 14px;
+  font-weight: 800;
+}
+.home-pc-notepad textarea {
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 35px;
+  border: 0;
+  padding: 18px 22px;
+  resize: none;
+  background: #fffdf5;
+  color: #51473b;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.65;
+  user-select: text;
+  -webkit-user-select: text;
+  scrollbar-width: thin;
+}
+.home-pc-notepad textarea::placeholder {
+  color: #797469;
+}
+.home-pc-notepad p {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 7px 16px;
+  font-size: 12px;
+  color: #3f6254;
+}
+.home-pc-movie {
+  display: block;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #203635;
+}
+@media (max-height: 450px) {
+  .game-panel.home-computer {
+    width: min(630px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  }
+  .home-pc-desktop {
+    gap: 5px;
+    padding: 10px 14px;
+  }
+}

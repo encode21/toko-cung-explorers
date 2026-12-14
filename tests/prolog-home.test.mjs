@@ -42,6 +42,21 @@ test("Rumah is an off-grid private room, apart from city, warung and gang", () =
   assert.equal(model.nearHomeSpot(bed, model.HOME_SPOTS.door), false);
 });
 
+test("the computer chair and both TV seats resolve to separate poses with clear exits", () => {
+  const { HOME_COMPUTER_SEAT: chair, HOME_SOFA_SEATS: sofa, nearbyHomeSeat } = load(
+    "../src/game/home/seats.ts", { ...model, PLAYER_VISUAL_DROP: 0.83 },
+  );
+  for (const seat of [chair, ...sofa]) {
+    const [x, y, z] = seat.position;
+    assert.equal(nearbyHomeSeat({ x, y: y + 0.83, z })?.id, seat.id);
+    assert.equal(nearbyHomeSeat({ x, y: y + 4, z }), undefined);
+  }
+  assert.equal(chair.yaw, model.HOME_DESK_CHAIR.yaw);
+  assert.ok(chair.standPosition[0] > chair.position[0] + 0.8, "stand on the aisle side of the desk");
+  assert.ok(sofa.every((seat) => seat.id !== chair.id && seat.id.startsWith("home-sofa-")));
+  assert.equal(nearbyHomeSeat({ x: 0, y: 0.83, z: 12 }), undefined);
+});
+
 function homeStore(enterGang, timers = { setTimeout, clearTimeout }) {
   const useGame = create((set) => ({
     waypoint: "x",

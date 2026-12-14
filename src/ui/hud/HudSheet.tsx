@@ -21,6 +21,7 @@ import { ActivityFeedPanel } from "./ActivityFeedPanel";
 import { ExplorePanel } from "./ExplorePanel";
 import { HelpPanel } from "./HelpPanel";
 import { PhoneAppScreen, PhonePanel } from "./PhonePanel";
+import { HomeComputerPanel } from "./HomeComputerPanel";
 import { MissionsPanel } from "./MissionsPanel";
 import { CalendarApp } from "./CalendarApp";
 import { WeatherForecastPanel } from "./WeatherForecastPanel";
@@ -74,6 +75,7 @@ export function HudSheetHost() {
   const sheet = useHud((s) => s.sheet);
   const setSheet = useHud((s) => s.setSheet);
   if (!sheet || sheet === "club" || sheet === "dance") return null;
+  if (sheet === "home-computer") return <HomeComputerPanel />;
   if (sheet === "grosir") return <GrosirDrawer />;
   if (sheet === "delivery")
     return (

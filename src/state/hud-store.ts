@@ -27,6 +27,7 @@ export type HudSheet =
   | "pahlawan-event"
   | "inventory"
   | "phone"
+  | "home-computer"
   | "warung"
   | "grosir"
   | "warung-community"

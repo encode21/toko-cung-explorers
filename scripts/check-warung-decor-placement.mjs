@@ -240,6 +240,27 @@ assert.deepEqual(
   full,
 );
 
+// Even with identical player-selected finishes, each level has its own interior layout.
+const roomLayouts = new Set();
+for (let level = 1; level <= 5; level++) {
+  const room = roomParts(level, style, { surroundings: false, extras: false });
+  const interior = room.filter(({ p }) => Math.abs(p[0]) < 6 && p[2] > -5 && p[2] <= 5);
+  roomLayouts.add(JSON.stringify(interior.map(({ p, s, shape }) => [p, s, shape])));
+  for (const { p, s } of room) {
+    assert.ok(p.every(Number.isFinite) && s.every((n) => Number.isFinite(n) && n > 0));
+    // Customers walk down the middle of the shop from the door to the counter.
+    assert.ok(
+      Math.abs(p[0]) >= s[0] / 2 + 0.38 ||
+        p[1] + s[1] / 2 <= 0.12 ||
+        p[1] - s[1] / 2 >= 1.9 ||
+        p[2] + s[2] / 2 <= 0 ||
+        p[2] - s[2] / 2 >= 4.95,
+      `Level ${level} blocks the customer aisle at ${p}`,
+    );
+  }
+}
+assert.equal(roomLayouts.size, 5, "Each upgrade must change the interior geometry");
+
 console.log(
   "Warung decor placement passed: legacy geometry, floor preview, surface/bounds/finite-number rules, fixtures/access/collision guards, ownership and active-instance checks, atomic failure/retry, idempotency, read/revisit persistence, and saved live mesh positions.",
 );

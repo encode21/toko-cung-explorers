@@ -11,9 +11,21 @@ export const HOME_WARDROBE = {
   height: 2.56,
 };
 export const HOME_SOFA = {
+  benchId: "home-sofa",
   position: [-3.27, 0, 0.72] as [number, number, number],
   yaw: -Math.PI / 2,
   seatHeight: 0.575,
+};
+export const HOME_DESK_CHAIR = {
+  position: [-4.57, 0, -2.86] as [number, number, number],
+  yaw: -Math.PI / 2,
+  seatHeight: 0.574,
+};
+type ScreenFrame = { center: [number, number, number]; width: number; height: number };
+/** Both the bezels and the pictures are positioned in furniture-local coordinates. */
+export const HOME_SCREENS: Record<"tv" | "computer", ScreenFrame> = {
+  tv: { center: [0, 1.019, -0.085], width: 1.69, height: 0.88 },
+  computer: { center: [0.23, 1.271, -0.224], width: 1.17, height: 0.478 },
 };
 type Spot = [number, number];
 /** Local positions (x, z) inside the room; the door wall is at +z. */

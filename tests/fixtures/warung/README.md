@@ -53,6 +53,8 @@ a browser. `--build-check` checks the module graph without opening a server.
   simulated connection failure.
 - `empty`: empty stock, followed by the normal empty-stock visitor flow.
 - `closed` / `sealed`: shop unavailable because of hours or unpaid rent.
+- `walk`: arrive at the owner's entrance, start service with **Mulai melayani**, and return
+  to walking with **Keliling warung**.
 - `visitor` / `worker`: another owner's shop. Use **Belanja** / **Part-time** in the
   real HUD. Worker customers use the real queue generator.
 - `community`: standalone Komunitas panel with synthetic neighboring warungs, offline
@@ -100,8 +102,8 @@ These checks use the real shared validator and room geometry with the isolated
 fixture transport; they never contact the live game or open a browser.
 
 With the fixture server running, use `node scripts/check-warung-decor-preview.mjs`
-to verify that selecting checkerboard, wood, and cream floors redraws the actual
-canvas without moving the camera or purchasing/equipping a product. It checks
+to verify that selecting a wall or awning redraws the exterior, and that all four
+floor choices redraw the interior without moving the camera or buying an item. It checks
 desktop and landscape phone sizes in Chrome. `WARUNG_PREVIEW_URL` can select a
 different local fixture port; `PLAYWRIGHT_MODULE` can point to a Playwright module
 when it is provided by an external runtime.

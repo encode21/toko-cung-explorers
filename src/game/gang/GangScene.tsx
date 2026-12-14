@@ -52,7 +52,9 @@ import { isBurning } from "@/game/warung/disaster-alert";
 import { DeliveryFleet } from "@/game/warung/KulakanDeliveryScene";
 import { DeliveryVehicles } from "@/game/delivery/DeliveryVehicles";
 import { WarungEntranceDoor } from "@/game/warung/WarungEntranceDoor";
+import { useWarung } from "@/game/warung/store";
 import {
+  WARUNG_AGEN_ANNEX,
   warungBuildingHeight,
   warungDoorFront,
   warungEnvelope,
@@ -68,7 +70,15 @@ function House({
   data: GangData;
   prologHome: boolean;
 }) {
-  const parts = useMemo(() => gangArchitecture(house, undefined, prologHome), [house, prologHome]);
+  const finish = useWarung((s) =>
+    house.mine && house.warung && s.data?.warung?.id === house.warung.id
+      ? (s.data.warung.style ?? house.warung.style)
+      : house.warung?.style,
+  );
+  const parts = useMemo(
+    () => gangArchitecture(house, undefined, prologHome, finish),
+    [house, prologHome, finish],
+  );
   const hasShop = !!house.ownerId && house.warung?.lot === null;
   const level = hasShop ? house.warung!.level : prologHome ? 1 : 0;
   const enclosedTeras = hasShop || prologHome;
@@ -95,6 +105,16 @@ function House({
           args={[width / 2, height / 2, level === 5 ? 5.5 : 4.5]}
           position={[0, height / 2, -2]}
         />
+        {hasShop && level === 4 && (
+          <CuboidCollider
+            args={[
+              WARUNG_AGEN_ANNEX.width / 2,
+              WARUNG_AGEN_ANNEX.height / 2,
+              WARUNG_AGEN_ANNEX.depth / 2,
+            ]}
+            position={[0, WARUNG_AGEN_ANNEX.height / 2, WARUNG_AGEN_ANNEX.z]}
+          />
+        )}
       </RigidBody>
       <Text
         position={[0, enclosedTeras ? WARUNG_SIGN.titleY : 3.76, 7.61]}

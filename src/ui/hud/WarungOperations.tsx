@@ -16,13 +16,13 @@ const SECTIONS = [
   { id: "lot", label: "Lokasi" },
 ] as const;
 
-export function WarungOperations() {
+export function WarungOperations({ openReport }: { openReport: boolean }) {
   const data = useWarung((s) => s.data);
   const busy = useWarung((s) => s.busy);
   const error = useWarung((s) => s.error);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>(() =>
-    data?.rent?.owedDays ? "rent" : "report",
+    !openReport && data?.rent?.owedDays ? "rent" : "report",
   );
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });

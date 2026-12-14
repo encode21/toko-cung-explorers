@@ -75,6 +75,7 @@ export function WarungHome(props: OverviewProps) {
 function WarungOverview({ snapshot, warung, onStock, onOperations }: OverviewProps) {
   const busy = useWarung((s) => s.busy);
   const inside = useWarung((s) => s.inside?.id === warung.id);
+  const serving = useWarung((s) => s.serviceView);
   const [sharing, setSharing] = useState(false);
   const { rent } = snapshot;
   const stocked = warung.stock.filter((item) => item.qty > 0).length;
@@ -124,7 +125,7 @@ function WarungOverview({ snapshot, warung, onStock, onOperations }: OverviewPro
             if (!inside) void visitGangShop(warung.id);
           }}
         >
-          {inside ? "Kembali melayani" : "Masuk warung"}
+          {inside ? (serving ? "Kembali melayani" : "Kembali ke warung") : "Masuk warung"}
         </button>
         <button
           type="button"

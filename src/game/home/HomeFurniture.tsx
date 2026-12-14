@@ -3,7 +3,15 @@ import { Text } from "@react-three/drei";
 import { CuboidCollider, interactionGroups } from "@react-three/rapier";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
-import { HOME_BED, HOME_SOFA, HOME_SPOTS, HOME_WARDROBE } from "./model";
+import {
+  HOME_BED,
+  HOME_DESK_CHAIR,
+  HOME_SCREENS,
+  HOME_SOFA,
+  HOME_SPOTS,
+  HOME_WARDROBE,
+} from "./model";
+import { HomeScreen } from "./HomeScreen";
 
 type Vec3 = AssetPart["p"];
 
@@ -21,7 +29,6 @@ const graphite = "#333d46";
 const [bedX, bedZ] = HOME_SPOTS.bed;
 const [boxX, boxZ] = HOME_SPOTS.box;
 const desk: Vec3 = [-5.47, 0, -2.72];
-const chair: Vec3 = [-4.57, 0, -2.86];
 const consoleTable: Vec3 = [-5.5, 0, 0.72];
 const coffeeTable: Vec3 = [-4.53, 0, 0.72];
 const nightstand: Vec3 = [-1.38, 0, -4.15];
@@ -43,7 +50,7 @@ const furnitureColliders = [
     HOME_WARDROBE.height,
   ),
   collider("desk", desk, 0.89, 2.02, 0.86),
-  collider("desk-chair", chair, 0.73, 0.73, 1.04),
+  collider("desk-chair", HOME_DESK_CHAIR.position, 0.73, 0.73, 1.04),
   collider("media-console", consoleTable, 0.64, 2.35, 0.52),
   collider("coffee-table", coffeeTable, 0.47, 0.92, 0.35),
   collider("sofa", HOME_SOFA.position, 0.94, 2.24, 0.93),
@@ -56,7 +63,9 @@ export function HomeFurnitureColliders() {
       key={id}
       args={halfExtents}
       position={position}
-      {...(id === "sofa" ? { collisionGroups: interactionGroups(0, [0, 1]) } : {})}
+      {...(id === "sofa" || id === "desk-chair"
+        ? { collisionGroups: interactionGroups(0, [0, 1]) }
+        : {})}
     />
   ));
 }
@@ -150,7 +159,10 @@ const coffeeTableParts: AssetPart[] = [
   part([0.2, 0.415, -0.028], [0.079, 0.08, 0.079], saffron, "plastic", "cylinder"),
 ];
 
-function screen([x, y, z]: Vec3, width: number, height: number, color: string): AssetPart[] {
+function screen(
+  { center: [x, y, z], width, height }: typeof HOME_SCREENS.tv,
+  color: string,
+): AssetPart[] {
   return [
     part([x, y, z], [width, height, 0.075], ink, "plastic"),
     part([x, y, z + 0.043], [width - 0.075, height - 0.073, 0.015], color, "plastic", "box"),
@@ -171,7 +183,7 @@ const mediaParts: AssetPart[] = [
   ...[-0.71, 0, 0.71].map((x) => part([x, 0.33, 0.342], [0.18, 0.028, 0.024], deepOak)),
   part([0, 0.528, -0.04], [0.57, 0.035, 0.26], ink, "plastic"),
   part([0, 0.63, -0.08], [0.105, 0.18, 0.085], ink, "plastic"),
-  ...screen([0, 1.019, -0.085], 1.69, 0.88, "#263a4b"),
+  ...screen(HOME_SCREENS.tv, "#263a4b"),
   part([0.95, 0.586, 0.048], [0.16, 0.145, 0.16], saffron, "plastic", "cylinder"),
   part([0.95, 0.663, 0.048], [0.15, 0.035, 0.15], "#4f6953", "wood", "cylinder"),
   ...[-0.58, 0.2, 0.63].map((rz) =>
@@ -203,7 +215,7 @@ const deskParts: AssetPart[] = [
 const monitorParts: AssetPart[] = [
   part([0.23, 0.875, -0.148], [0.39, 0.036, 0.225], graphite, "metal"),
   part([0.23, 0.998, -0.205], [0.085, 0.215, 0.073], graphite, "metal"),
-  ...screen([0.23, 1.271, -0.224], 1.17, 0.478, "#334959"),
+  ...screen(HOME_SCREENS.computer, "#334959"),
   part([0.72, 1.047, -0.176], [0.031, 0.011, 0.01], "#8bcaca", "plastic", "box"),
 ];
 
@@ -294,16 +306,18 @@ export function HomeFurniture() {
         <StyledBatch items={deskParts} />
         <group name="Monitor desktop">
           <StyledBatch items={monitorParts} />
+          <HomeScreen display="computer" />
         </group>
         <group name="Casing PC">
           <StyledBatch items={towerParts} />
         </group>
       </group>
-      <group name="Kursi meja" position={chair} rotation-y={-Math.PI / 2}>
+      <group name="Kursi meja" position={HOME_DESK_CHAIR.position} rotation-y={HOME_DESK_CHAIR.yaw}>
         <StyledBatch items={chairParts} />
       </group>
       <group name="Meja TV" position={consoleTable} rotation-y={Math.PI / 2}>
         <StyledBatch items={mediaParts} />
+        <HomeScreen display="tv" />
       </group>
       <group name="Meja sofa" position={coffeeTable} rotation-y={Math.PI / 2}>
         <StyledBatch items={coffeeTableParts} />

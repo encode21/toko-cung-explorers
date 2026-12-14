@@ -7,6 +7,7 @@ export type OutdoorPart = {
   p: [number, number, number];
   s: [number, number, number];
   color: string;
+  brick?: boolean;
   ry?: number;
   rx?: number;
   rz?: number;

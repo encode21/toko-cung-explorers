@@ -65,8 +65,9 @@ const TAB_TITLES: Record<Tab, string> = {
   catatan: "Catatan kas",
   kulakan: "Grosir Toko Cung",
 };
-const isTab = (value: string | null): value is Tab =>
-  value !== null && Object.hasOwn(TAB_TITLES, value);
+type Destination = Tab | "laporan";
+const isDestination = (value: string | null): value is Destination =>
+  value === "laporan" || (value !== null && Object.hasOwn(TAB_TITLES, value));
 
 export const JOURNAL_LABEL: Record<string, string> = {
   MODAL_AWAL: "Modal awal",
@@ -1070,13 +1071,16 @@ export function Catatan({ section = "all" }: { section?: "all" | "ledger" | "deb
 /** Focused management workspace; the active task owns the right pane. */
 export function WarungPanel() {
   const requestedTab = useWarung((s) => s.panelTab);
-  const [selectedTab, setTab] = useState<Tab>(() => (isTab(requestedTab) ? requestedTab : "home"));
+  const [destination, setTab] = useState<Destination>(() =>
+    isDestination(requestedTab) ? requestedTab : "home",
+  );
   const [ledgerSection, setLedgerSection] = useState<"ledger" | "debts">("ledger");
   const bodyRef = useRef<HTMLDivElement>(null);
   const data = useWarung((s) => s.data);
   const error = useWarung((s) => s.error);
   const busy = useWarung((s) => s.busy);
   const ownsWarung = !!data?.warung;
+  const selectedTab = destination === "laporan" ? "operasional" : destination;
   const tab = ownsWarung ? selectedTab : "home";
   const tabs = TABS.filter(({ id }) => ownsWarung || id === "home");
   const debtCount = data?.debts?.length ?? 0;
@@ -1087,7 +1091,7 @@ export function WarungPanel() {
     </p>
   );
   useEffect(() => {
-    if (isTab(requestedTab)) {
+    if (isDestination(requestedTab)) {
       setTab(requestedTab);
       useWarung.setState({ panelTab: null });
     }
@@ -1110,7 +1114,9 @@ export function WarungPanel() {
                 type="button"
                 aria-current={active ? "page" : undefined}
                 aria-controls="warung-management-content"
-                onClick={() => setTab(id)}
+                onClick={() => {
+                  if (!active) setTab(id);
+                }}
               >
                 <Icon size={19} aria-hidden />
                 <span>{label}</span>
@@ -1155,7 +1161,7 @@ export function WarungPanel() {
             </div>
           )}
           {tab === "operasional" && data?.warung ? (
-            <WarungOperations />
+            <WarungOperations key={destination} openReport={destination === "laporan"} />
           ) : tab === "home" && data?.warung ? (
             <>
               {errorNotice}

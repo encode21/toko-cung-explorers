@@ -53,7 +53,7 @@ export function awningStripe(id: string, levelColor: string, i: number) {
         ? ["#f2c14e", "#fff6e8"]
         : id === "awning-emas"
           ? ["#1d1d1f", "#d4af37"]
-          : [levelColor, "#fff6e8"];
+          : [levelColor, levelColor];
   return i % 2 === 0 ? a : b;
 }
 /** Floor tile colours [odd, even]. */

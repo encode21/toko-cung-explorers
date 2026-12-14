@@ -22,7 +22,7 @@ import {
   type UpgradePreview,
   type WarungRenovation,
 } from "@/game/warung/model";
-import { useGang } from "@/game/gang/store";
+import { useWarungBuilding } from "@/game/warung/use-warung-building";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import type { WaypointId } from "@/game/navigation/map-destinations";
@@ -201,11 +201,9 @@ function ActiveRenovation({
 export function UpgradeSection() {
   const w = useWarung((s) => s.data?.warung);
   const busy = useWarung((s) => s.busy);
-  const house = useGang(
-    (s) => s.data?.houses.find((h) => h.mine && h.warung?.lot === null) ?? null,
-  );
+  const building = useWarungBuilding(w);
   const [confirming, setConfirming] = useState(false);
-  if (!w) return null;
+  if (!w || !building) return null;
   const t = w.renovationText ?? {};
 
   if (w.damage?.status === "damaged") {
@@ -266,7 +264,7 @@ export function UpgradeSection() {
               <div className="warung-upgrade-preview" aria-label="Memuat pratinjau bangunan" />
             }
           >
-            <UpgradeBuildingPreview level={w.level} next={p.level} house={house} />
+            <UpgradeBuildingPreview level={w.level} next={p.level} {...building} />
           </Suspense>
           <figcaption>Geser untuk memutar bangunan</figcaption>
         </figure>

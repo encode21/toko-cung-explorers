@@ -10,8 +10,8 @@ import { isGangPosition, gangFacingAt } from "@/game/gang/store";
 import { currentWeather } from "@/game/weather/store";
 import { floodSpeedFactor } from "@/game/weather/cycle";
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
-import { HOME_ORIGIN, HOME_ROOM, isHomeRoom } from "@/game/home/model";
-import { HOME_SOFA_SEATS, nearbyHomeSofaSeat } from "@/game/home/seats";
+import { HOME_ORIGIN, HOME_ROOM, HOME_SOFA, isHomeRoom } from "@/game/home/model";
+import { HOME_SEATS, nearbyHomeSeat } from "@/game/home/seats";
 import { createHomeBedMotion } from "@/game/home/bed-motion";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
@@ -190,6 +190,9 @@ const CAM_COLLIDE_BIAS = 0.28;
 const HOME_CAM_YAW = 0.42;
 const ROOM_CAM_PITCH = 0.24;
 const ROOM_CAM_DISTANCE = 3.1;
+// Look over the inside shoulder from either cushion, keeping the TV clear of the avatar.
+const TV_FOCUS_X = HOME_ORIGIN[0] + HOME_SOFA.position[0] + 0.4 * Math.sin(HOME_SOFA.yaw);
+const TV_FOCUS_Z = HOME_ORIGIN[2] + HOME_SOFA.position[2] + 0.4 * Math.cos(HOME_SOFA.yaw);
 const ROOM_PITCH_MIN = -0.15;
 const ROOM_PITCH_MAX = 0.68;
 const ROOM_CAM_INSET = 0.24;
@@ -336,12 +339,17 @@ export function Player() {
     p: { x: number; y: number; z: number },
     delta: number,
     bounds: THREE.Box3,
+    watchingTv = false,
   ) {
     const orbit = roomOrbit.current;
     const v = scratch.current;
     const follow = orbit.distance === null ? 1 : 1 - Math.exp(-10 * delta);
     const height = THREE.MathUtils.lerp(lookAt.current.y, p.y + 0.55, follow);
-    const focus = lookAt.current.set(p.x, height, p.z);
+    const focus = lookAt.current.set(
+      watchingTv ? TV_FOCUS_X : p.x,
+      height,
+      watchingTv ? TV_FOCUS_Z : p.z,
+    );
     bounds.clampPoint(focus, focus);
     const horizontal = Math.cos(orbit.pitch);
     const direction = v.toCam.set(
@@ -353,7 +361,7 @@ export function Player() {
     // Keep the near plane inside the room even at the door opening, then sweep against furniture.
     const boundary = v.roomRay.set(focus, direction).intersectBox(bounds, v.ideal);
     const distance = Math.min(
-      ROOM_CAM_DISTANCE * useCameraZoom.getState().distance,
+      (watchingTv ? 2.05 : ROOM_CAM_DISTANCE) * useCameraZoom.getState().distance,
       boundary ? focus.distanceTo(boundary) : 0,
     );
     const hit =
@@ -1236,7 +1244,7 @@ export function Player() {
     const seatId = useGame.getState().sittingBenchId;
     let sittingBench = seatId
       ? inHome
-        ? HOME_SOFA_SEATS.find((seat) => seat.id === seatId)
+        ? HOME_SEATS.find((seat) => seat.id === seatId)
         : (BENCH_SEATS.find((b) => b.id === seatId) ?? MOUNTAIN_SEATS.find((b) => b.id === seatId))
       : undefined;
     if (sittingBench?.benchId && claims.has(sittingBench.id)) {
@@ -1258,6 +1266,11 @@ export function Player() {
       ];
       rb.setTranslation({ x, y: y + STAND_Y, z }, true);
       stepPosition.current = null;
+    }
+    if (inHome && sittingBench && lastSeat.current !== sittingBench) {
+      // Face the screen on arrival, then let the normal room orbit take over again.
+      yaw.current = sittingBench.yaw + Math.PI;
+      roomOrbit.current.pitch = ROOM_CAM_PITCH;
     }
     lastSeat.current = sittingBench ?? null;
 
@@ -1801,9 +1814,9 @@ export function Player() {
     }
     // Rumah has a close orbit entirely inside its solid shell.
     if (isHomeRoom(p.x, p.z)) {
-      const seat = sittingBench ?? nearbyHomeSofaSeat(p);
+      const seat = sittingBench ?? nearbyHomeSeat(p);
       game.setNearby(seat ? { id: seat.id, label: seat.label, kind: "bench" } : null);
-      updateRoomCamera(p, delta, HOME_CAM_BOUNDS);
+      updateRoomCamera(p, delta, HOME_CAM_BOUNDS, sittingBench?.benchId === HOME_SOFA.benchId);
       return;
     }
     if (warungRoom) {

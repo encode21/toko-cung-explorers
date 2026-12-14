@@ -747,8 +747,28 @@ export async function loadDirectory() {
 function teleportInto(w: PublicWarung, own = false, returnTo?: [number, number, number]) {
   const game = useGame.getState();
   const [x, y, z] = warungOrigin(w.id);
+  game.setSitting(false);
+  setQueue([], {
+    inside: w,
+    serviceView: false,
+    guardAction: null,
+    order: null,
+    nextCustomerAt: 0,
+    serveStreak: 0,
+    lastServeFeedback: null,
+    returnTo: useWarung.getState().returnTo ?? returnTo ?? [...game.playerPos],
+    ...(own ? { locked: false, thief: null } : {}),
+  });
+  useGame.setState({ pendingTeleport: [x, y + 0.83, z + 3] });
+}
+
+/** Service is an explicit in-room action. Walking around doesn't start a buyer's patience timer. */
+export function startWarungService() {
+  const { inside: w, recommendedRestock: rec, serviceView, busy } = useWarung.getState();
+  if (!w || serviceView || busy) return;
+  const own = isOwnWarung();
+  if (!own && !w.hiring) return;
   const now = Date.now();
-  const rec = useWarung.getState().recommendedRestock;
   const initialQueue: WarungCustomer[] = [];
   if (own && rec && now - rec.createdAt < 15 * 60_000) {
     const allMet = rec.items.every(
@@ -773,19 +793,30 @@ function teleportInto(w: PublicWarung, own = false, returnTo?: [number, number, 
     });
   }
   setQueue(initialQueue, {
+    serviceView: true,
     order: null,
     nextCustomerAt: now + (initialQueue.length > 0 ? 12_000 : 4000),
     serveStreak: 0,
     lastServeFeedback: null,
   });
-  game.setSitting(false);
-  useWarung.setState({
-    inside: w,
-    serviceView: own,
-    returnTo: useWarung.getState().returnTo ?? returnTo ?? [...game.playerPos],
-    ...(own ? { locked: false, thief: null } : {}),
+  const [x, y, z] = warungOrigin(w.id);
+  useGame.setState({ pendingTeleport: [x, y + 0.83, z - 2.6] });
+}
+
+export function stopWarungService() {
+  const { inside, serviceView } = useWarung.getState();
+  if (!inside || !serviceView) return;
+  setQueue([], {
+    serviceView: false,
+    order: null,
+    guardAction: null,
+    nextCustomerAt: 0,
+    serveStreak: 0,
+    lastServeFeedback: null,
   });
-  useGame.setState({ pendingTeleport: [x, y + 0.83, z + (own ? -2.6 : 3)] });
+  // Resume walking in the customer aisle, facing the counter.
+  const [x, y, z] = warungOrigin(inside.id);
+  useGame.setState({ pendingTeleport: [x, y + 0.83, z + 1] });
 }
 
 /** The warung room replaces the city scene, so only enter from plain city walking. */
@@ -1172,6 +1203,7 @@ function soldOutLeave(name: string) {
 }
 
 export function customerTick(stock: WarungStock[], withEvents: boolean) {
+  if (!useWarung.getState().serviceView) return;
   const now = Date.now();
   const action = useWarung.getState().guardAction;
   if (action && now >= action.until) {

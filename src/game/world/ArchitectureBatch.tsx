@@ -1,6 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { useOwnedInstancedMesh } from "@/game/engine/use-owned-instanced-mesh";
-import { useLayoutEffect } from "react";
+import { BRICK_FINISH } from "@/game/assets/brick-finish";
+import { useThree } from "@react-three/fiber";
+import { useLayoutEffect, useMemo } from "react";
 import { BoxGeometry, Color, MeshStandardMaterial, Object3D } from "three";
 import type { OutdoorPart } from "./OutdoorBatch";
 
@@ -44,6 +46,22 @@ wallMaterial.onBeforeCompile = (shader) => {
 };
 wallMaterial.customProgramCacheKey = () => "city-plaster-v1";
 
+const brickMaterial = new MeshStandardMaterial({ roughness: 0.97 });
+brickMaterial.onBeforeCompile = (shader, renderer) => {
+  wallMaterial.onBeforeCompile(shader, renderer);
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <roughnessmap_fragment>",
+    "#include <roughnessmap_fragment>\n" + BRICK_FINISH,
+  );
+};
+brickMaterial.customProgramCacheKey = () => "warung-brick-v1";
+const materials = {
+  masonry: wallMaterial,
+  trim: trimMaterial,
+  glazing: glazingMaterial,
+  brick: brickMaterial,
+};
+
 /** Shared geometry/materials retain a small draw-call budget even with dense facades. */
 export function ArchitectureBatch({
   items,
@@ -52,7 +70,31 @@ export function ArchitectureBatch({
   items: OutdoorPart[];
   surface: "masonry" | "trim" | "glazing";
 }) {
+  const split = useMemo(
+    () =>
+      surface === "masonry" && items.some((p) => p.brick)
+        ? { plaster: items.filter((p) => !p.brick), brick: items.filter((p) => p.brick) }
+        : null,
+    [items, surface],
+  );
+  if (split)
+    return (
+      <>
+        <SurfaceBatch items={split.plaster} surface="masonry" />
+        <SurfaceBatch items={split.brick} surface="brick" />
+      </>
+    );
+  return <SurfaceBatch items={items} surface={surface} />;
+}
+function SurfaceBatch({
+  items,
+  surface,
+}: {
+  items: OutdoorPart[];
+  surface: keyof typeof materials;
+}) {
   const [ref, attachMesh] = useOwnedInstancedMesh();
+  const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
     const transform = new Object3D(),
       color = new Color();
@@ -67,15 +109,12 @@ export function ArchitectureBatch({
     ref.current!.instanceMatrix.needsUpdate = true;
     if (ref.current!.instanceColor) ref.current!.instanceColor.needsUpdate = true;
     ref.current!.computeBoundingSphere();
-  }, [items, ref]);
+    invalidate();
+  }, [items, ref, invalidate]);
   return (
     <instancedMesh
       ref={attachMesh}
-      args={[
-        geometry,
-        surface === "masonry" ? wallMaterial : surface === "trim" ? trimMaterial : glazingMaterial,
-        items.length,
-      ]}
+      args={[geometry, materials[surface], items.length]}
       castShadow={surface !== "glazing"}
       receiveShadow
       dispose={null}

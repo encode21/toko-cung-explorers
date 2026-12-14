@@ -19,9 +19,10 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 const expected = [
-  ["floor-catur", ["2f3134", "f4f4f2"]],
-  ["floor-kayu", ["b07a4c", "c48d5c"]],
-  ["floor-kotak", ["e9dcc4", "f6efe1"]],
+  ["floor-catur", { "2f3134": 60, f4f4f2: 60 }],
+  ["floor-kayu", { b07a4c: 60, c48d5c: 70 }], // Half planks at the ends of each offset row.
+  ["floor-teraso", { ddd5c6: 60, ece6db: 60 }],
+  ["floor-kotak", { e9dcc4: 60, f6efe1: 60 }],
 ];
 const results = [];
 
@@ -37,7 +38,7 @@ async function renderedState(page) {
       const color = new three.Color();
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, matrix);
-        // The 120 floor tiles have a distinct thin profile and ground height.
+        // All floor surfaces share the same thin profile and ground height.
         if (
           Math.abs(matrix.elements[13] - 0.012) > 0.00001 ||
           Math.abs(matrix.elements[5] - 0.024) > 0.00001
@@ -68,6 +69,18 @@ async function canvasHash(page) {
   return createHash("sha256").update(png).digest("hex");
 }
 
+async function selectProduct(page, id) {
+  const label = await page.evaluate(
+    (id) =>
+      window.__floorRegression.store.getState().data.decor.find((item) => item.id === id).name,
+    id,
+  );
+  await page
+    .locator(".warung-decor-item")
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .click();
+}
+
 try {
   for (const [name, width, height] of [
     ["desktop", 1440, 900],
@@ -94,6 +107,25 @@ try {
       );
       window.__floorRegression = { roots: fiber._roots, three, store: store.useWarung, client };
     });
+    for (const [category, id] of [
+      ["Dinding", "wall-bata"],
+      ["Kanopi", "awning-pelangi"],
+    ]) {
+      await page
+        .locator(".warung-decor-categories")
+        .getByRole("button", { name: category, exact: true })
+        .click();
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector("[data-decor-preview] canvas");
+        return !!window.__floorRegression.roots
+          .get(canvas)
+          ?.store.getState()
+          .scene.getObjectByName("WarungExterior");
+      });
+      const before = await canvasHash(page);
+      await selectProduct(page, id);
+      assert.notEqual(await canvasHash(page), before, `${name}: ${id} must redraw the exterior`);
+    }
     await page
       .locator(".warung-decor-categories")
       .getByRole("button", { name: "Lantai", exact: true })
@@ -111,15 +143,7 @@ try {
     let previous = initial;
     let previousHash = await canvasHash(page);
     for (const [id, palette] of expected) {
-      const label = await page.evaluate(
-        (id) =>
-          window.__floorRegression.store.getState().data.decor.find((item) => item.id === id).name,
-        id,
-      );
-      await page
-        .locator(".warung-decor-item")
-        .filter({ has: page.getByText(label, { exact: true }) })
-        .click();
+      await selectProduct(page, id);
       // No camera interaction or explicit invalidate: selection must redraw itself.
       await page.waitForFunction(
         (frame) => {
@@ -133,11 +157,7 @@ try {
       );
       const current = await renderedState(page);
       const hash = await canvasHash(page);
-      assert.deepEqual(
-        current.colors,
-        Object.fromEntries(palette.map((color) => [color, 60])),
-        `${name}: ${id} floor colors`,
-      );
+      assert.deepEqual(current.colors, palette, `${name}: ${id} floor colors`);
       assert.notEqual(hash, previousHash, `${name}: ${id} must visibly update the canvas`);
       assert.deepEqual(current.style, initial.style, `${name}: preview must not equip or buy`);
       assert.equal(current.cash, initial.cash, `${name}: preview must not charge cash`);
@@ -146,7 +166,9 @@ try {
       previousHash = hash;
     }
     assert.deepEqual(errors, [], `${name}: no browser errors`);
-    results.push(`${name}: catur → kayu → kotak rendered without camera input or purchases`);
+    results.push(
+      `${name}: facade, awning and four floors rendered without camera input or purchases`,
+    );
     await page.close();
   }
   console.log(`Warung decor preview passed:\n${results.join("\n")}`);

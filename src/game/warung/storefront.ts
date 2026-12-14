@@ -1,4 +1,37 @@
 import type { HouseFit } from "@/game/gang/architecture";
+import type { GangHouse } from "@/game/gang/model";
+import type { LotCard } from "./model";
+
+const LOT_STYLE: GangHouse["style"] = {
+  paint: { id: "cream", name: "Cat krem", color: "#e7d1aa" },
+  roof: { id: "clay", name: "Genteng merah", color: "#a6533f" },
+  fence: { id: "none", name: "", color: "" },
+  plants: { id: "none", name: "", color: "" },
+  lamp: { id: "none", name: "", color: "" },
+};
+/** A city-lot warung is the same kampung house + per-level warung kit as in the gang, fitted to the lot. */
+export function lotHouse(
+  card: Pick<LotCard, "id" | "name" | "level" | "levelName" | "style">,
+  number = 1,
+): GangHouse {
+  return {
+    number,
+    ownerId: "lot",
+    ownerName: null,
+    mine: false,
+    inactive: false,
+    style: LOT_STYLE,
+    warung: {
+      id: card.id,
+      name: card.name,
+      level: card.level,
+      levelName: card.levelName,
+      lot: null,
+      open: true,
+      ...(card.style ? { style: card.style } : {}),
+    },
+  };
+}
 
 export const WARUNG_DOOR = {
   width: 2.2,
@@ -19,11 +52,17 @@ export function warungDoorFront(fit?: HouseFit) {
   return fit ? fit.depth / 2 - 0.3 + (WARUNG_DOOR.front - 2.5) * fit.teras : WARUNG_DOOR.front;
 }
 
+const BUILDING_HEIGHT = [3.4, 4.5, 4.5, 6.2, 6.3, 6.6] as const;
 export function warungBuildingHeight(level: number) {
-  return level === 3 ? 6.2 : level === 5 ? 5.5 : level > 0 ? 4.5 : 3.4;
+  return BUILDING_HEIGHT[Math.min(5, Math.max(0, level))] ?? BUILDING_HEIGHT[0];
 }
+export const WARUNG_AGEN_ANNEX = { width: 11, height: 5, depth: 5, z: -9 } as const;
 
 export const WARUNG_SIGN = { titleY: 4.84, detailY: 4.39, centerY: 4.65, front: 7.42 } as const;
+
+export function warungSignFront(fit?: HouseFit) {
+  return fit ? fit.depth / 2 - 0.3 + (WARUNG_SIGN.front - 2.5) * fit.teras : WARUNG_SIGN.front;
+}
 
 /** A single central doorway, with solid display walls on both sides. */
 export function warungFacadePanels(width: number) {

@@ -5,6 +5,7 @@ import {
   CarFront,
   Hand,
   LoaderCircle,
+  Monitor,
   PackageOpen,
   ReceiptText,
   Shirt,
@@ -24,6 +25,7 @@ import { WorldActionAnchor } from "./WorldActionAnchor";
 import { ContextPanel } from "./ContextPanel";
 import { NpcQuestionIcon } from "./NpcQuestionIcon";
 import { useTouchControls } from "@/hooks/use-touch";
+import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
 import "./context-actions.css";
 
 function isShowroomVehicleAction(action: ContextAction) {
@@ -68,6 +70,8 @@ function OverheadAction({
               <LoaderCircle className="animate-spin" aria-hidden />
             ) : action.label === "Bicara" ? (
               <NpcQuestionIcon />
+            ) : action.id === "home:computer" ? (
+              <Monitor aria-hidden />
             ) : vehicle || action.id === "showroom:gear" ? (
               <ShoppingCart aria-hidden />
             ) : (
@@ -119,6 +123,7 @@ function ContextObjectIcon({ id, label, vehicleIcon }: ContextAction) {
     return vehicleIcon === "motorcycle" ? <Bike aria-hidden /> : <CarFront aria-hidden />;
   if (id.startsWith("world:kiosk:")) return <Store aria-hidden />;
   if (id.startsWith("world:cashier:")) return <ReceiptText aria-hidden />;
+  if (id === `world:bench:${HOME_COMPUTER_SEAT.id}`) return <Monitor aria-hidden />;
   if (id.startsWith("world:bench:")) return <Armchair aria-hidden />;
   if (id === "home:wardrobe") return <Shirt aria-hidden />;
   return <Hand aria-hidden />;

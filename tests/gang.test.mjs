@@ -25,7 +25,16 @@ function compile(path, exports, context = {}) {
 compile("../src/game/world/city-architecture.ts", city);
 const storefront = {};
 compile("../src/game/warung/storefront.ts", storefront);
-compile("../src/game/gang/architecture.ts", architecture, { ...city, ...storefront });
+const shop = {};
+compile("../src/game/warung/model.ts", shop);
+const finishes = {};
+compile("../src/game/warung/decor.ts", finishes);
+compile("../src/game/gang/architecture.ts", architecture, {
+  ...city,
+  ...storefront,
+  ...shop,
+  ...finishes,
+});
 const style = Object.fromEntries(
   ["paint", "roof", "fence", "plants", "lamp"].map((k) => [
     k,
@@ -66,7 +75,7 @@ test("the prolog starter house shares the current facade before a shop is opened
 });
 test("shopfront is taller than a house and the doorway stays clear on gang and city plots", () => {
   assert.ok(storefront.warungBuildingHeight(1) > storefront.warungBuildingHeight(0));
-  for (const fit of [undefined, storefront.lotFit(10.5, 6)]) {
+  for (const fit of [undefined, storefront.lotFit(10.5, 6), storefront.lotFit(7, 5)]) {
     const front = storefront.warungDoorFront(fit);
     for (const level of [1, 2, 3, 4, 5]) {
       const parts = architecture.gangArchitecture({ ...house, warung: { level, lot: null } }, fit);
@@ -100,13 +109,45 @@ test("the shared entrance has closed side walls and a canopy joined to the house
         assert.ok(wall.p[2] - wall.s[2] / 2 <= e.back && wall.p[2] + wall.s[2] / 2 >= e.front);
       }
       const stripes = parts.trim.filter(
-        ({ color, rx }) => ["#c5a580", "#fff2d7"].includes(color) && rx === e.slope,
+        ({ color, rx }) => color === shop.LEVEL_LOOK[level - 1].awning && rx === e.slope,
       );
       assert.equal(stripes.length, 12);
       for (const { p, s, rx } of stripes) {
         assert.ok(p[2] - (s[2] / 2) * Math.cos(rx) <= e.back, "canopy meets the existing house");
         assert.ok(p[2] + (s[2] / 2) * Math.cos(rx) > e.front, "canopy covers the full entrance");
       }
+    }
+  }
+});
+test("decor selections change only the fitted facade materials for every shop level", () => {
+  const finish = { wall: "wall-bata", awning: "awning-pelangi" };
+  for (const fit of [undefined, storefront.lotFit(7, 5)]) {
+    for (const level of [1, 2, 3, 4, 5]) {
+      const current = storefront.lotHouse({ id: 4, name: "Toko", level, levelName: "Warung" });
+      const plain = architecture.gangArchitecture(current, fit);
+      const selected = architecture.gangArchitecture(current, fit, false, finish);
+      const equipped = architecture.gangArchitecture(
+        { ...current, warung: { ...current.warung, style: finish } },
+        fit,
+      );
+      assert.deepEqual(selected, equipped);
+      for (const key of ["masonry", "trim", "glazing"]) {
+        assert.equal(selected[key].length, plain[key].length);
+        assert.deepEqual(
+          selected[key].map(({ color, brick, ...part }) => part),
+          plain[key].map(({ color, ...part }) => part),
+        );
+      }
+      assert.equal(plain.masonry[0].color, current.style.paint.color);
+      assert.equal(selected.masonry[0].color, finishes.WALL_COLOR["wall-bata"]);
+      assert.ok(selected.masonry[0].brick);
+      const width = Math.min(fit?.width ?? Infinity, level === 5 ? 14 : 10);
+      const envelope = storefront.warungEnvelope(width, level, fit);
+      const stripes = selected.trim.filter(
+        ({ p }) => p[1] === envelope.roofY && p[2] === envelope.roofZ,
+      );
+      assert.equal(stripes.length, 12);
+      assert.equal(new Set(stripes.map((p) => p.color)).size, 6);
     }
   }
 });

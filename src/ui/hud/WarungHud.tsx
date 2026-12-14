@@ -35,6 +35,8 @@ import {
   resetWarung,
   serveOrder,
   setWarungLocked,
+  startWarungService,
+  stopWarungService,
   startOrder,
   thiefTick,
   pollWarung,
@@ -1139,14 +1141,16 @@ export function WarungHud() {
   const serveStreak = useWarung((s) => s.serveStreak);
   const feedback = useWarung((s) => s.lastServeFeedback);
   const activeToast = useGame((s) => s.toast);
-  const [mode, setMode] = useState<"none" | "shop" | "work">("none");
+  const [shopping, setShopping] = useState(false);
+  const serviceView = useWarung((s) => s.serviceView);
+  const busy = useWarung((s) => s.busy);
   const order = useWarung((s) => s.order);
   const { front, queueCount, arrived } = useFrontCustomer();
   const customers = useWarung((s) => s.customers);
   const customerKey = front?.id ?? "none";
   const own = !!inside && isOwnWarung();
   const showProlog = useProlog((s) =>
-    Boolean(s.data && !s.data.completedAt && ((!own && mode !== "work") || s.data.goal.done)),
+    Boolean(s.data && !s.data.completedAt && (!serviceView || s.data.goal.done)),
   );
   // Closed or sealed by Koko Cung: no walk-in customers (the server would reject the sale anyway).
   // Game hours tick every 2 real minutes; evaluate locally instead of waiting for the next poll.
@@ -1163,14 +1167,8 @@ export function WarungHud() {
             : null,
   );
   const guestClosed = inside?.damage?.status === "damaged" || !!inside?.renovation;
-  const onShift = (own && !closedReason) || (mode === "work" && !guestClosed);
-  const insideId = inside?.id;
-  useEffect(() => {
-    useWarung.setState({ serviceView: insideId !== undefined && (own || mode === "work") });
-    return () => {
-      useWarung.setState({ serviceView: false });
-    };
-  }, [insideId, own, mode]);
+  const serviceAvailable = own ? !closedReason : !!inside?.hiring && !guestClosed;
+  const onShift = serviceView && serviceAvailable;
   const shiftStock = useMemo(
     () => (own ? (myStock ?? []) : (inside?.stock ?? [])),
     [own, myStock, inside?.stock],
@@ -1182,13 +1180,12 @@ export function WarungHud() {
     resetWarung();
     return resetWarung;
   }, [room]);
-  useEffect(() => setMode("none"), [inside?.id]);
+  useEffect(() => setShopping(false), [inside?.id]);
 
   // Closing time (or oversleeping): buyers already inside go home; no one new comes.
   useEffect(() => {
-    if ((own && closedReason) || (!own && guestClosed))
-      useWarung.setState({ customers: [], order: null });
-  }, [own, closedReason, guestClosed]);
+    if (serviceView && !serviceAvailable) stopWarungService();
+  }, [serviceView, serviceAvailable]);
 
   // Customer queue + story visitors while on shift.
   useEffect(() => {
@@ -1200,10 +1197,10 @@ export function WarungHud() {
   // Owner: poll so story visitors and debt repayments show up while tending the warung.
   useEffect(() => {
     if (!own) return;
-    void pollWarung();
-    const t = setInterval(() => void pollWarung(), POLL_MS);
+    void pollWarung(onShift);
+    const t = setInterval(() => void pollWarung(onShift), POLL_MS);
     return () => clearInterval(t);
-  }, [own]);
+  }, [own, onShift]);
 
   // Stock warnings when the owner walks in.
   useEffect(() => {
@@ -1232,8 +1229,9 @@ export function WarungHud() {
   const hasStock = shiftStock.some((x) => x.qty > 0);
   const isWalkingIn = onShift && !!front && !order && front.leavingAt === null && !arrived;
   const hasCustomerCard = onShift && (!!order || (!!front && front.leavingAt === null && arrived));
-  const showEmptyCta = own && !hasStock && !hasCustomerCard;
-  const hasDock = mode === "shop" || showEmptyCta;
+  const showEmptyCta = own && onShift && !hasStock && !hasCustomerCard;
+  const showShop = !own && shopping && !serviceView;
+  const hasDock = showShop || showEmptyCta;
 
   return (
     <div
@@ -1331,21 +1329,28 @@ export function WarungHud() {
                 <HudMenuArtwork kind="warung-community" />
                 <span className="mmo-side-label">Komunitas</span>
               </button>
-              {!own && inside.hiring && (
+              {(own || inside.hiring) && (
                 <button
                   type="button"
                   className="mmo-side-button warung-toolbar-button"
-                  data-tone={mode === "work" ? "ok" : undefined}
-                  aria-pressed={mode === "work"}
-                  disabled={mode !== "work" && !inside.stock.some((x) => x.qty > 0)}
+                  data-tone={onShift ? "ok" : undefined}
+                  aria-pressed={onShift}
+                  disabled={busy || (!onShift && (!serviceAvailable || (!own && !hasStock)))}
                   onClick={() => {
-                    leaveCustomer();
-                    setMode((m) => (m === "work" ? "none" : "work"));
+                    setShopping(false);
+                    if (onShift) stopWarungService();
+                    else startWarungService();
                   }}
                 >
                   <HudMenuArtwork kind="warung-work" />
                   <span className="mmo-side-label">
-                    {mode === "work" ? "Selesai" : "Part-time"}
+                    {own
+                      ? onShift
+                        ? "Keliling warung"
+                        : "Mulai melayani"
+                      : onShift
+                        ? "Selesai"
+                        : "Part-time"}
                   </span>
                 </button>
               )}
@@ -1353,10 +1358,11 @@ export function WarungHud() {
                 <button
                   type="button"
                   className="mmo-side-button warung-toolbar-button"
-                  aria-pressed={mode === "shop"}
+                  aria-pressed={showShop}
+                  disabled={busy}
                   onClick={() => {
-                    leaveCustomer();
-                    setMode((m) => (m === "shop" ? "none" : "shop"));
+                    if (onShift) stopWarungService();
+                    setShopping(!showShop);
                   }}
                 >
                   <HudMenuArtwork kind="warung-shop" />
@@ -1453,7 +1459,7 @@ export function WarungHud() {
               </button>
             </section>
           )}
-          {mode === "shop" && <VisitorShop />}
+          {showShop && <VisitorShop />}
         </div>
       )}
     </div>

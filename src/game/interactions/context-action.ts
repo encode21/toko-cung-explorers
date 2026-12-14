@@ -2,6 +2,7 @@ import { prologContextActions } from "@/game/prolog/guidance";
 import { useProlog } from "@/game/prolog/store";
 import { prologHomeActions } from "@/game/prolog/pulang/steps";
 import { homeContextActions } from "@/game/home/context-action";
+import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
 import { gangContextActions } from "@/game/gang/context-action";
 import { easyJobsContextActions } from "@/game/easyjobs/actions";
 import { townEventContextActions } from "@/game/town-events/actions";
@@ -137,19 +138,33 @@ export function contextActions(): ContextAction[] {
   }
   if (g.sitting) {
     const seat = g.nearby;
-    return seat?.kind === "bench" && seat.id === g.sittingBenchId
-      ? [
-          {
-            id: `world:stand:${seat.id}`,
-            label: "Berdiri",
-            title: seat.label,
-            priority: 4,
-            distance: 0,
-            busy: false,
-            execute: () => useGame.getState().interact(),
-          },
-        ]
-      : [];
+    if (seat?.kind !== "bench" || seat.id !== g.sittingBenchId) return [];
+    const actions: ContextAction[] = [
+      {
+        id: `world:stand:${seat.id}`,
+        label: "Berdiri",
+        title: seat.label,
+        priority: 4,
+        distance: 0,
+        busy: false,
+        execute: () => useGame.getState().interact(),
+      },
+    ];
+    if (seat.id === HOME_COMPUTER_SEAT.id) {
+      const [x, y, z] = HOME_COMPUTER_SEAT.position;
+      actions.push({
+        id: "home:computer",
+        label: "Pakai PC",
+        title: seat.label,
+        priority: 4,
+        distance: 0,
+        shortcut: false,
+        busy: false,
+        anchor: () => [x - 1, y + 1.74, z],
+        execute: () => useHud.getState().setSheet("home-computer"),
+      });
+    }
+    return actions;
   }
   if (ownVehicle())
     return [
@@ -519,7 +534,7 @@ export function contextActions(): ContextAction[] {
         player: "Sapa",
         shelf: "Lihat rak",
         cashier: "Kasir",
-        bench: "Duduk",
+        bench: target.id === HOME_COMPUTER_SEAT.id ? "Pakai PC" : "Duduk",
         fishing: "Memancing",
         kiosk: "Lihat Kerja Sambilan",
         world: "Masuk",
@@ -541,7 +556,7 @@ export function contextActions(): ContextAction[] {
                 : (labels[target.kind] ?? "Interaksi"),
           kulakKiosk ? "Belanja sekaligus" : target.label,
           p,
-          4,
+          target.id === HOME_COMPUTER_SEAT.id ? 0 : 4,
           w.busy && (kulakShelf || kulakPay),
           () =>
             kulakShelf

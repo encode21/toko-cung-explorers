@@ -6,8 +6,7 @@ import { Box3, Group, InstancedMesh, PerspectiveCamera, Vector3 } from "three";
 import { ArchitectureBatch } from "@/game/world/ArchitectureBatch";
 import { gangArchitecture, type HouseFit } from "@/game/gang/architecture";
 import type { GangHouse } from "@/game/gang/model";
-import { lotHouse } from "./WarungLots";
-import { lotFit, warungDoorFront } from "./storefront";
+import { warungDoorFront } from "./storefront";
 import { WarungClosedDoors } from "./WarungEntranceDoor";
 
 const GAP = 11;
@@ -41,20 +40,18 @@ function Building({
   );
 }
 
-const CITY_LOT = lotHouse({ id: 0, name: "", level: 1, levelName: "" });
-const CITY_FIT = lotFit(10.5, 6);
-
 type ComparisonProps = {
   level: number;
   next: number;
-  /** The player's gang home when the warung lives there; otherwise the city-lot building is shown. */
-  house: GangHouse | null;
+  house: GangHouse;
+  fit: HouseFit | undefined;
 };
 
 function Comparison({
   level,
   next,
   house,
+  fit,
   wrapper,
 }: ComparisonProps & {
   wrapper: RefObject<HTMLDivElement | null>;
@@ -107,14 +104,14 @@ function Comparison({
           [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))),
         );
       }) ?? [];
-  }, [house, level, next]);
+  }, [house, fit, level, next]);
 
   useLayoutEffect(() => {
     camera.lookAt(0, TARGET_Y, 0);
     fitCamera();
-  }, [camera, fitCamera, house, level, next]);
+  }, [camera, fitCamera, house, fit, level, next]);
 
-  const scale = house ? 0.7 : 0.9;
+  const scale = fit ? 0.9 : 0.7;
   return (
     <>
       <group ref={pair}>
@@ -125,7 +122,7 @@ function Comparison({
             scale={scale}
             rotation-y={-0.35}
           >
-            <Building house={house ?? CITY_LOT} level={value} fit={house ? undefined : CITY_FIT} />
+            <Building house={house} level={value} fit={fit} />
           </group>
         ))}
       </group>

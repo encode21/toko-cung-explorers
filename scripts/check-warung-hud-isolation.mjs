@@ -22,7 +22,7 @@ const dependencies = {
   },
   "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "Fragment" },
   "@/game/warung/store": { useWarung: (select) => select(state.warung) },
-  "@/game/showroom/layout": { isShowroomRoom: () => false },
+  "@/game/showroom/layout": { isShowroomRoom: () => false, isNiagaRoom: () => false },
   "@/game/home/store": { useHome: (select) => select({ inside: false }) },
   "@/state/game-store": { useGame: (select) => select(state.game) },
   "@/state/game-ui-store": { useGameUi: (select) => select(state) },
@@ -94,7 +94,8 @@ const { MobileControls } = await load("../src/ui/hud/MobileControls.tsx");
 
 for (const scenario of [
   { name: "city", inside: null, serviceView: false },
-  { name: "owner", inside: { id: 1 }, serviceView: true },
+  { name: "owner walking", inside: { id: 1 }, serviceView: false },
+  { name: "owner serving", inside: { id: 1 }, serviceView: true },
   { name: "visitor", inside: { id: 2 }, serviceView: false },
   { name: "worker", inside: { id: 2 }, serviceView: true },
   { name: "returned to city", inside: null, serviceView: false },

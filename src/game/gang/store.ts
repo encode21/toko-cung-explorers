@@ -21,7 +21,14 @@ import {
   finishTravelRequest,
   cancelTravelRequest,
 } from "@/ui/hud/travel-loader";
-import { houseFront, housePose, type GangData, type GangSnapshot, type DecorSlot } from "./model";
+import {
+  houseFront,
+  housePose,
+  type GangData,
+  type GangHouse,
+  type GangSnapshot,
+  type DecorSlot,
+} from "./model";
 import { cityHalteArrival, waypointAfterGang } from "./model";
 import { GANG_WALL, gangCoastContains } from "./beach";
 import type { HomePrivacyMode } from "./model";
@@ -39,6 +46,7 @@ type GangCommand = {
 };
 export const useGang = create<{
   data: GangData | null;
+  ownHouse: GangHouse | null;
   inside: number | null;
   busy: boolean;
   error: string;
@@ -48,6 +56,7 @@ export const useGang = create<{
   cityLot: number | null;
 }>(() => ({
   data: null,
+  ownHouse: null,
   inside: null,
   busy: false,
   error: "",
@@ -71,6 +80,7 @@ export function clearGang() {
   followingVehicle = false;
   useGang.setState({
     data: null,
+    ownHouse: null,
     inside: null,
     busy: false,
     error: "",
@@ -111,7 +121,13 @@ export async function gangCommand(action: GangCommand["action"], extra: Partial<
       clearGang();
       return null;
     }
-    useGang.setState({ data, retry: null });
+    useGang.setState({
+      data,
+      retry: null,
+      ...(data.gang === data.home.gang
+        ? { ownHouse: data.houses.find((h) => h.mine) ?? null }
+        : {}),
+    });
     return data;
   } catch (e) {
     if (ticket === generation)

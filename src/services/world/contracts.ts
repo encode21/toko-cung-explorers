@@ -38,6 +38,7 @@ export type WorldOperation =
   | "daily-quests"
   | "daily-login"
   | "daily-login-claim"
+  | "daily-recap"
   | "daily-debug"
   | "intro-complete"
   | "cosmetics"

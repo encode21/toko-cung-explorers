@@ -19,7 +19,11 @@ const source = ts.createSourceFile(
   ts.ScriptTarget.Latest,
   true,
 );
-const functions = new Set(["setQueue", "customerArrived", "leaveCustomer", "startOrder", "guardTarget", "callGuard", "isOwnWarung", "answerEvent", "customerTick", "wantedFits", "shortGroupBuyer"]);
+const functions = new Set([
+  "setQueue", "customerArrived", "leaveCustomer", "startOrder", "guardTarget", "callGuard",
+  "isOwnWarung", "answerEvent", "customerTick", "wantedFits", "shortGroupBuyer",
+  "teleportInto", "asPublic", "enterWarung", "startWarungService", "stopWarungService",
+]);
 const compiled = ts.transpileModule(
   source.statements
     .filter((node) => ts.isFunctionDeclaration(node) && functions.has(node.name?.text))
@@ -27,6 +31,54 @@ const compiled = ts.transpileModule(
     .join("\n"),
   { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
 ).outputText;
+
+test("the owner can explore on entry, serve a returning buyer, then walk and re-enter", async () => {
+  const warung = { id: 1, stock: [{ itemId: "gula", qty: 2 }] };
+  const items = [{ itemId: "gula", qty: 1 }];
+  const useWarung = create(() => ({
+    data: { warung },
+    recommendedRestock: { createdAt: Date.now(), customerName: "Bu Tini", items },
+  }));
+  const useGame = create(() => ({ playerPos: [8, 1, 10], setSitting() {} }));
+  const api = {};
+  vm.runInNewContext(compiled, {
+    exports: api, useWarung, useGame, CUSTOMER_WALK_MS, createId: () => "customer",
+    warungOrigin: () => [100, 0, 100], blockedReason: () => null,
+    warungCommand: async () => ({ warung }), beginTravelRequest() {}, finishTravelRequest() {},
+    travelRequestCurrent: () => true,
+  });
+  assert.equal(await api.enterWarung(1), true);
+  assert.deepEqual([...useGame.getState().pendingTeleport], [100, 0.83, 103]);
+  assert.deepEqual([...useWarung.getState().returnTo], [8, 1, 10]);
+  assert.equal(useWarung.getState().serviceView, false);
+  api.customerTick(warung.stock, true);
+  assert.equal(useWarung.getState().customers.length, 0);
+  assert.equal(useWarung.getState().nextCustomerAt, 0);
+
+  api.startWarungService();
+  const shift = useWarung.getState();
+  assert.equal(shift.serviceView, true);
+  assert.deepEqual([...useGame.getState().pendingTeleport], [100, 0.83, 97.4]);
+  assert.equal(shift.customer.name, "Bu Tini");
+  assert.equal(shift.customer.wantedItems, items);
+  api.startWarungService();
+  assert.equal(useWarung.getState().customer, shift.customer);
+  useWarung.setState({ order: items, guardAction: { customerId: "customer" } });
+  api.stopWarungService();
+  assert.deepEqual([...useGame.getState().pendingTeleport], [100, 0.83, 101]);
+  assert.equal(useWarung.getState().inside.id, 1);
+  assert.equal(useWarung.getState().serviceView, false);
+  assert.equal(useWarung.getState().customer, null);
+  assert.equal(useWarung.getState().order, null);
+  assert.equal(useWarung.getState().guardAction, null);
+  api.customerTick(warung.stock, true);
+  assert.equal(useWarung.getState().customers.length, 0);
+
+  api.startWarungService();
+  assert.equal(await api.enterWarung(1), true);
+  assert.equal(useWarung.getState().serviceView, false);
+  assert.equal(useWarung.getState().customers.length, 0);
+});
 
 test("a fully refused order keeps its complaint on the leaving buyer despite another toast", () => {
   const buyer = {
@@ -82,7 +134,7 @@ function guardSetup({ refused = false, failed = false, pending = null } = {}) {
   const stock = [{ itemId: "mi", qty: 3, price: 3600 }];
   const snapshot = { warung: { id: 1, stock }, event: null, catalog: [{ id: "mi", name: "Mi Instan", market: 3500 }],
     guardAssist: { active: true, limit: 5, remaining: 5, resetsAt: now + 100000 } };
-  const useWarung = create(() => ({ data: snapshot, inside: { id: 1 }, customers: [buyer, next], order,
+  const useWarung = create(() => ({ data: snapshot, inside: { id: 1 }, serviceView: true, customers: [buyer, next], order,
     busy: false, guardAction: null, nextCustomerAt: now + 100000, error: "" }));
   const useGame = create((set) => ({ toast: "Kabar lain", setToast: (toast) => set({ toast }) }));
   const calls = [];

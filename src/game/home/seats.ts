@@ -1,5 +1,5 @@
 import { PLAYER_VISUAL_DROP, type BenchSpot } from "../world/street-props.ts";
-import { HOME_ORIGIN, HOME_SOFA } from "./model.ts";
+import { HOME_DESK_CHAIR, HOME_ORIGIN, HOME_SOFA } from "./model.ts";
 
 function sofaPoint(x: number, z: number): [number, number, number] {
   const { position, yaw } = HOME_SOFA;
@@ -16,7 +16,7 @@ export const HOME_SOFA_SEATS: BenchSpot[] = (["left", "right"] as const).map((si
   return {
     id: `home-sofa-${side}`,
     label: "Sofa kamar",
-    benchId: "home-sofa",
+    benchId: HOME_SOFA.benchId,
     position: sofaPoint(direction * 0.5, 0.04),
     yaw: HOME_SOFA.yaw,
     seatHeight: HOME_SOFA.seatHeight,
@@ -26,10 +26,24 @@ export const HOME_SOFA_SEATS: BenchSpot[] = (["left", "right"] as const).map((si
   };
 });
 
-export function nearbyHomeSofaSeat(player: { x: number; y: number; z: number }) {
+const [chairX, , chairZ] = HOME_DESK_CHAIR.position;
+export const HOME_COMPUTER_SEAT: BenchSpot = {
+  id: "home-computer-chair",
+  benchId: "home-computer-chair",
+  label: "Komputer rumah",
+  position: [HOME_ORIGIN[0] + chairX, HOME_ORIGIN[1], HOME_ORIGIN[2] + chairZ],
+  yaw: HOME_DESK_CHAIR.yaw,
+  seatHeight: HOME_DESK_CHAIR.seatHeight,
+  radius: 1.55,
+  // Dismount behind the chair, on the open floor rather than into the desk.
+  standPosition: [HOME_ORIGIN[0] + chairX + 1, HOME_ORIGIN[1], HOME_ORIGIN[2] + chairZ],
+};
+export const HOME_SEATS = [...HOME_SOFA_SEATS, HOME_COMPUTER_SEAT];
+
+export function nearbyHomeSeat(player: { x: number; y: number; z: number }) {
   let closest: BenchSpot | undefined;
   let distance = Infinity;
-  for (const seat of HOME_SOFA_SEATS) {
+  for (const seat of HOME_SEATS) {
     const [x, y, z] = seat.position;
     if (Math.abs(player.y - y - PLAYER_VISUAL_DROP) > 1.8) continue;
     const gap = Math.hypot(player.x - x, player.z - z);

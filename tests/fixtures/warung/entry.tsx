@@ -49,6 +49,7 @@ const deliveryPreview = scenario.startsWith("delivery");
 const storePreview = scenario === "store";
 const tokoAppPreview = scenario === "tokocung" || scenario === "tokocung-retry";
 const visiting = scenario === "visitor" || scenario === "worker";
+const walking = visiting || scenario === "walk";
 const roomId = visiting ? VISITOR_ID : OWNER_ID;
 const origin = warungOrigin(roomId);
 const offset = (tuple: readonly number[]): [number, number, number] => [
@@ -71,7 +72,7 @@ useChannels.setState({
 useGame.setState({
   overlay: "none",
   inside: storePreview,
-  playerPos: storePreview ? [0, 0.83, -6] : offset([0, 0.83, -2.6]),
+  playerPos: storePreview ? [0, 0.83, -6] : offset([0, 0.83, walking ? 3 : -2.6]),
   pendingTeleport: null,
 });
 
@@ -137,7 +138,7 @@ function seed() {
     customer: customers[0] ?? null,
     order: scenario === "serve" ? structuredClone(requestedItems) : null,
     nextCustomerAt: Date.now() + (scenario === "empty" ? 2500 : 600_000),
-    serviceView: !visiting,
+    serviceView: !walking,
     locked: false,
     busy: false,
     error: "",

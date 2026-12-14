@@ -19,7 +19,6 @@ import { ArchitectureBatch } from "@/game/world/ArchitectureBatch";
 import type { BuildingLot } from "@/game/world/outdoor-layout";
 import { PropertyBeacon, PropertySign } from "@/game/world/PropertySign";
 import { gangArchitecture } from "@/game/gang/architecture";
-import type { GangHouse } from "@/game/gang/model";
 import { WARUNG_LOTS, lotFront, lotRoadZ } from "./lots";
 import { loadLots, useWarung } from "./store";
 import { ShopStaff } from "@/game/staff/ShopStaff";
@@ -28,9 +27,11 @@ import { Passers, type Passer } from "@/game/npc/Passers";
 import { WarungEntranceDoor } from "./WarungEntranceDoor";
 import {
   lotFit,
+  lotHouse,
   warungBuildingHeight,
   warungDoorFront,
   warungEnvelope,
+  warungSignFront,
   WARUNG_SIGN,
 } from "./storefront";
 
@@ -47,35 +48,6 @@ const part = (
   finish: Finish = "paint",
 ): AssetPart => ({ p, s, color, shape, finish });
 
-const LOT_STYLE: GangHouse["style"] = {
-  paint: { id: "cream", name: "Cat krem", color: "#e7d1aa" },
-  roof: { id: "clay", name: "Genteng merah", color: "#a6533f" },
-  fence: { id: "none", name: "", color: "" },
-  plants: { id: "none", name: "", color: "" },
-  lamp: { id: "none", name: "", color: "" },
-};
-/** A city-lot warung is the same kampung house + per-level warung kit as in the gang, fitted to the lot. */
-export function lotHouse(
-  card: Pick<LotCard, "id" | "name" | "level" | "levelName">,
-  number = 1,
-): GangHouse {
-  return {
-    number,
-    ownerId: "lot",
-    ownerName: null,
-    mine: false,
-    inactive: false,
-    style: LOT_STYLE,
-    warung: {
-      id: card.id,
-      name: card.name,
-      level: card.level,
-      levelName: card.levelName,
-      lot: null,
-      open: true,
-    },
-  };
-}
 /** Body front and the teras edge (where the sign board hangs) of a fitted lot house. */
 function lotFrontage(level: number, width: number, depth: number) {
   const fit = lotFit(width, depth);
@@ -85,7 +57,7 @@ function lotFrontage(level: number, width: number, depth: number) {
     bodyWidth: Math.min(fit.width, level === 5 ? 14 : 10),
     height: warungBuildingHeight(level),
     bodyFront,
-    board: bodyFront + 4.92 * fit.teras,
+    board: warungSignFront(fit),
   };
 }
 
@@ -144,11 +116,19 @@ function RentCollectors({ card, depth }: { card: LotCard; depth: number }) {
 function LotFacade({ card }: { card: LotCard }) {
   const lot = WARUNG_LOTS[card.lot];
   const mine = useWarung((s) => s.data?.warung?.id === card.id);
+  const localStyle = useWarung((s) => (mine ? s.data?.warung?.style : undefined));
   const displayName = useProfile((s) => (mine ? s.profile?.displayName : undefined));
   const parts = useMemo(
     () =>
-      lot ? gangArchitecture(lotHouse(card, card.lot + 1), lotFit(lot.width, lot.depth)) : null,
-    [card, lot],
+      lot
+        ? gangArchitecture(
+            lotHouse(card, card.lot + 1),
+            lotFit(lot.width, lot.depth),
+            false,
+            localStyle ?? card.style,
+          )
+        : null,
+    [card, lot, localStyle],
   );
   const rootRef = useRef<Group>(null);
   const signRef = useRef<Group>(null);

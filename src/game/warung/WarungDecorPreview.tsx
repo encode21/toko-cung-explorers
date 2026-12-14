@@ -13,6 +13,8 @@ import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { StyledBatch } from "@/game/assets/StyledBatch";
+import { gangArchitecture } from "@/game/gang/architecture";
+import { WarungFacadePreview, type WarungBuilding } from "./WarungFacadePreview";
 import {
   extraInstanceParts,
   type DecorPlacement,
@@ -30,6 +32,7 @@ import { roomParts } from "./room-parts";
 
 export interface WarungDecorPreviewProps {
   level: number;
+  building: WarungBuilding;
   style: WarungStyle;
   slot: WarungDecorItem["slot"];
   selectedId: string | null;
@@ -40,6 +43,30 @@ export interface WarungDecorPreviewProps {
   canPlace: boolean;
   placementToolsOpen?: boolean;
 }
+const ROOM_BOUNDS = new THREE.Box3(
+  new THREE.Vector3(-7.5, -0.5, -6.25),
+  new THREE.Vector3(7.5, 3.6, 7.05),
+);
+function facadeBounds(parts: ReturnType<typeof gangArchitecture>) {
+  const bounds = new THREE.Box3();
+  const unit = new THREE.Box3(
+    new THREE.Vector3(-0.5, -0.5, -0.5),
+    new THREE.Vector3(0.5, 0.5, 0.5),
+  );
+  const box = new THREE.Box3();
+  const transform = new THREE.Object3D();
+  for (const batch of [parts.masonry, parts.trim, parts.glazing]) {
+    for (const part of batch) {
+      transform.position.set(...part.p);
+      transform.scale.set(...part.s);
+      transform.rotation.set(part.rx ?? 0, part.ry ?? 0, part.rz ?? 0);
+      transform.updateMatrix();
+      bounds.union(box.copy(unit).applyMatrix4(transform.matrix));
+    }
+  }
+  return bounds;
+}
+
 interface DragSession {
   id: string;
   pointerId: number;
@@ -53,11 +80,17 @@ interface DragSession {
 function CameraFrame({
   slot,
   placementToolsOpen,
+  bounds,
+  target,
 }: {
   slot: WarungDecorItem["slot"];
   placementToolsOpen: boolean;
+  bounds: THREE.Box3;
+  target: THREE.Vector3;
 }) {
   const { camera, size, invalidate } = useThree();
+  const { x: minX, y: minY, z: minZ } = bounds.min;
+  const { x: maxX, y: maxY, z: maxZ } = bounds.max;
   useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const compact = window.matchMedia("(max-width: 900px), (max-height: 550px)").matches;
@@ -68,7 +101,6 @@ function CameraFrame({
       top = reserveTop + 12;
     const width = Math.max(80, size.width - reserveRight - 24);
     const height = Math.max(80, size.height - reserveTop - reserveBottom - 24);
-    const target = new THREE.Vector3(0, slot === "floor" ? 0.7 : 1.1, 0.45);
     const direction = new THREE.Vector3(
       ...((slot === "floor"
         ? [0.75, 1.55, 1.3]
@@ -81,9 +113,8 @@ function CameraFrame({
       .normalize();
     const up = new THREE.Vector3().crossVectors(direction, right);
     const focal = size.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    // Include the complete plinth, all walls and the projecting awning in the fit.
-    const corners = [-7.5, 7.5].flatMap((x) =>
-      [-0.5, 3.6].flatMap((y) => [-6.25, 7.05].map((z) => new THREE.Vector3(x, y, z))),
+    const corners = [minX, maxX].flatMap((x) =>
+      [minY, maxY].flatMap((y) => [minZ, maxZ].map((z) => new THREE.Vector3(x, y, z))),
     );
     const distance =
       Math.max(
@@ -123,7 +154,21 @@ function CameraFrame({
       size.height,
     );
     invalidate();
-  }, [camera, invalidate, size.width, size.height, slot, placementToolsOpen]);
+  }, [
+    camera,
+    invalidate,
+    size.width,
+    size.height,
+    slot,
+    placementToolsOpen,
+    target,
+    minX,
+    minY,
+    minZ,
+    maxX,
+    maxY,
+    maxZ,
+  ]);
   return null;
 }
 function SelectionOutline({ instance, rejected }: { instance: DecorInstance; rejected: boolean }) {
@@ -193,6 +238,7 @@ function DecorObject({
 function PreviewScene(props: WarungDecorPreviewProps) {
   const {
     level,
+    building,
     style,
     slot,
     selectedId,
@@ -204,6 +250,7 @@ function PreviewScene(props: WarungDecorPreviewProps) {
     placementToolsOpen = false,
   } = props;
   const canvas = useThree((state) => state.gl.domElement);
+  const invalidate = useThree((state) => state.invalidate);
   const [draft, setDraft] = useState<{ id: string; placement: DecorPlacement } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -214,6 +261,24 @@ function PreviewScene(props: WarungDecorPreviewProps) {
   latestStyle.current = style;
   const latestEnabled = useRef(!disabled && canPlace);
   latestEnabled.current = !disabled && canPlace;
+  const exterior = slot === "wall" || slot === "awning";
+  const { wall, awning } = style;
+  const facade = useMemo(
+    () =>
+      exterior ? gangArchitecture(building.house, building.fit, false, { wall, awning }) : null,
+    [building, exterior, wall, awning],
+  );
+  const bounds = useMemo(() => (facade ? facadeBounds(facade) : ROOM_BOUNDS), [facade]);
+  useLayoutEffect(() => {
+    invalidate();
+  }, [facade, invalidate]);
+  const centerX = (bounds.min.x + bounds.max.x) / 2;
+  const centerY = exterior ? (bounds.min.y + bounds.max.y) / 2 : slot === "floor" ? 0.7 : 1.1;
+  const centerZ = exterior ? (bounds.min.z + bounds.max.z) / 2 : 0.45;
+  const target = useMemo(
+    () => new THREE.Vector3(centerX, centerY, centerZ),
+    [centerX, centerY, centerZ],
+  );
   const renderedStyle = useMemo(
     () =>
       draft
@@ -223,16 +288,18 @@ function PreviewScene(props: WarungDecorPreviewProps) {
   );
   const room = useMemo(
     () =>
-      roomParts(level, style, {
-        surroundings: false,
-        extras: false,
-        furnishings: slot !== "floor",
-        fixtures: slot !== "floor",
-      }),
-    [level, style, slot],
+      exterior
+        ? []
+        : roomParts(level, style, {
+            surroundings: false,
+            extras: false,
+            furnishings: slot !== "floor",
+            fixtures: slot !== "floor",
+          }),
+    [level, style, slot, exterior],
   );
   const instances = useMemo(
-    () => (slot === "floor" ? [] : getDecorInstances(renderedStyle)),
+    () => (slot === "extra" ? getDecorInstances(renderedStyle) : []),
     [renderedStyle, slot],
   );
   useEffect(() => {
@@ -405,13 +472,19 @@ function PreviewScene(props: WarungDecorPreviewProps) {
       <hemisphereLight args={["#fff9e9", "#a8bdad", 2.4]} />
       <directionalLight position={[-6, 12, 10]} intensity={2.6} />
       <directionalLight position={[8, 5, -6]} intensity={0.8} />
-      <mesh position={[0, -0.43, 0.4]} receiveShadow>
-        <boxGeometry args={[15, 0.12, 13.3]} />
-        <meshStandardMaterial color="#b7d59b" roughness={1} />
-      </mesh>
-      <group name={slot === "floor" ? "WarungEmptyFloorShell" : "WarungPreviewRoom"}>
-        <StyledBatch items={room} />
-      </group>
+      {facade ? (
+        <WarungFacadePreview building={building} parts={facade} />
+      ) : (
+        <>
+          <mesh position={[0, -0.43, 0.4]} receiveShadow>
+            <boxGeometry args={[15, 0.12, 13.3]} />
+            <meshStandardMaterial color="#b7d59b" roughness={1} />
+          </mesh>
+          <group name={slot === "floor" ? "WarungEmptyFloorShell" : "WarungPreviewRoom"}>
+            <StyledBatch items={room} />
+          </group>
+        </>
+      )}
       {instances.map((instance) => (
         <DecorObject
           key={instance.id}
@@ -423,10 +496,15 @@ function PreviewScene(props: WarungDecorPreviewProps) {
           onUp={up}
         />
       ))}
-      <CameraFrame slot={slot} placementToolsOpen={placementToolsOpen} />
+      <CameraFrame
+        slot={slot}
+        placementToolsOpen={placementToolsOpen}
+        bounds={bounds}
+        target={target}
+      />
       <OrbitControls
         key={slot}
-        target={[0, slot === "floor" ? 0.7 : 1.1, 0.45]}
+        target={target}
         enabled={!dragging && !saving}
         enablePan={false}
         minDistance={10}

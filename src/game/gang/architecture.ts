@@ -1,10 +1,14 @@
 import { cityArchitecture, type CityArchitecture } from "@/game/world/city-architecture";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import type { GangHouse } from "./model";
+import { LEVEL_LOOK } from "@/game/warung/model";
+import { WALL_COLOR, awningStripe, type WarungStyle } from "@/game/warung/decor";
 import {
   warungBuildingHeight,
   warungFacadePanels,
   warungEnvelope,
+  warungSignFront,
+  WARUNG_AGEN_ANNEX,
   WARUNG_DOOR,
   WARUNG_SIGN,
 } from "@/game/warung/storefront";
@@ -21,10 +25,12 @@ export function gangArchitecture(
   h: GangHouse,
   fit?: HouseFit,
   prologHome = false,
+  finish: Pick<WarungStyle, "wall" | "awning"> | undefined = h.warung?.style,
 ): CityArchitecture {
   const level = h.warung?.lot === null ? h.warung.level : prologHome ? 1 : 0;
   const gangWarung = !!h.ownerId && h.warung?.lot === null;
   const enclosedTeras = gangWarung || prologHome;
+  const paint = (gangWarung && finish && WALL_COLOR[finish.wall]) || h.style.paint.color;
   const height = warungBuildingHeight(level);
   // Kit coordinates below are authored for the kampung plot; `fit` maps them onto the lot.
   const width = level === 5 ? 14 : 10;
@@ -32,23 +38,25 @@ export function gangArchitecture(
   const bodyWidth = fit ? Math.min(fit.width, width) : width;
   const shift = fit ? 0.3 : 2;
   const front = depth / 2;
-  const out = cityArchitecture({
-    id: `gang-house-${h.number}`,
-    kind: level === 5 ? "workshop" : "house",
-    label: "",
-    x: 0,
-    z: 0,
-    width: bodyWidth,
-    depth,
-    height,
-    rotation: 0,
-    color: h.style.paint.color,
-  });
+  const out = enclosedTeras
+    ? shopBody(bodyWidth, depth, height, level, h.style)
+    : cityArchitecture({
+        id: `gang-house-${h.number}`,
+        kind: level === 5 ? "workshop" : "house",
+        label: "",
+        x: 0,
+        z: 0,
+        width: bodyWidth,
+        depth,
+        height,
+        rotation: 0,
+        color: h.style.paint.color,
+      });
   const wall = out.masonry[0]!.color;
   for (const group of [out.masonry, out.trim, out.glazing])
     for (const p of group) {
-      if (p.color === wall) p.color = h.style.paint.color;
-      if (p.p[1] > height + 0.1) p.color = h.style.roof.color;
+      if (p.color === wall) p.color = paint;
+      if (!enclosedTeras && p.p[1] > height + 0.1) p.color = h.style.roof.color;
     }
   // The city's fixed front fence is replaced by the player's chosen yard fence.
   for (const key of ["masonry", "trim"] as const)
@@ -84,51 +92,37 @@ export function gangArchitecture(
     for (const x of [-width / 2 + 0.2, width / 2 - 0.2])
       add("trim", [x, 1.48, 7.4], [0.16, 2.96, 0.16], "#76614a");
   }
-  if (enclosedTeras) warungStorefront(out, bodyWidth, h.style.paint.color, level, fit);
-  // Kelontong: wooden lattice fascia over the teras and cartons stacked by the door.
-  if (gangWarung && level === 2) {
-    add("trim", [0, 2.7, 7.1], [width - 0.6, 0.5, 0.12], "#d9c08e");
-    for (let x = -width / 2 + 0.7; x < width / 2 - 0.5; x += 0.9)
-      add("trim", [x, 2.7, 7.17], [0.06, 0.42, 0.04], "#a8875a");
-    for (const [x, y, z] of [
-      [-4.2, 0.25, 6.3],
-      [-4.2, 0.75, 6.3],
-      [-3.55, 0.25, 6.3],
-      [-3.55, 0.75, 6.3],
-      [-4.2, 0.25, 5.65],
-      [-3.55, 0.25, 5.65],
-    ] as const)
-      add("trim", [x, y, z], [0.6, 0.48, 0.6], "#58bfd8");
-    rencengan(add, -width / 2 + 0.8, -1.5, 5.8, 2.8, h.number);
-  }
-  if (gangWarung && level >= 3) rencengan(add, -width / 2 + 0.8, -1.5, 5.8, 2.85, h.number);
-  if (h.ownerId && h.warung?.lot == null && level < 4 && level !== 1) {
+  if (enclosedTeras) warungStorefront(out, bodyWidth, paint, level, fit, finish?.awning);
+  if (h.ownerId && !enclosedTeras && h.warung?.lot == null) {
     add("trim", [-2.55, 0.48, 4.3], [3.8, 0.96, 1.25], "#8b7455");
     add("glazing", [-2.55, 1.22, 4.3], [3.7, 0.5, 1.2], h.warung ? "#98b1ae" : "#b7ae97"); // berdebu
     for (const x of [-4.39, -0.71]) add("trim", [x, 1.22, 4.3], [0.055, 0.58, 1.3], "#65736b");
     add("trim", [-2.55, 1.51, 4.3], [3.85, 0.055, 1.3], "#65736b");
-    for (let n = 0; n < (level >= 2 ? 3 : 1); n++)
-      for (const y of [0.5, 1, 1.5]) {
-        add("trim", [1.1 + n * 1.3, y, 3.3], [1.2, 0.08, 0.85], "#806f55");
-        for (let i = 0; i < 3; i++)
-          add(
-            "trim",
-            [0.75 + n * 1.3 + i * 0.35, y + 0.2, 3.3],
-            [0.27, 0.32, 0.6],
-            ["#a96a4f", "#97a37c", "#b8a277"][i]!,
-          );
-      }
+    for (const y of [0.5, 1, 1.5]) {
+      add("trim", [1.1, y, 3.3], [1.2, 0.08, 0.85], "#806f55");
+      for (let i = 0; i < 3; i++)
+        add(
+          "trim",
+          [0.75 + i * 0.35, y + 0.2, 3.3],
+          [0.27, 0.32, 0.6],
+          ["#a96a4f", "#97a37c", "#b8a277"][i]!,
+        );
+    }
   }
   if (level === 4) {
-    add("masonry", [0, 2.5, -9], [width + 1, 5, 5], "#b2b8ad");
-    add("trim", [0, 5.1, -9], [width + 1.5, 0.18, 5.4], h.style.roof.color);
-  }
-  if (level >= 4) {
-    for (const x of [-4.15, 4.15])
-      for (const y of [0.55, 1.55]) {
-        add("trim", [x, y, 5.3], [1.0, 0.95, 1.6], "#ad946b");
-        add("trim", [x, y, 6.12], [0.1, 0.95, 0.04], "#79654b");
-      }
+    const annex = WARUNG_AGEN_ANNEX;
+    add(
+      "masonry",
+      [0, annex.height / 2, annex.z],
+      [annex.width, annex.height, annex.depth],
+      "#b2b8ad",
+    );
+    add(
+      "trim",
+      [0, annex.height + 0.1, annex.z],
+      [annex.width + 0.5, 0.18, annex.depth + 0.4],
+      h.style.roof.color,
+    );
   }
   if (h.style.fence.id !== "none")
     for (const x of [-width / 2 - 0.45, width / 2 + 0.45]) {
@@ -141,6 +135,9 @@ export function gangArchitecture(
   if (h.style.lamp.id !== "none")
     add("glazing", [0, 2.7, 2.8], [0.3, 0.4, 0.3], h.style.lamp.color);
   if (!enclosedTeras) add("trim", [0, 3.53, 7.42], [width, 1.15, 0.15], "#243d32");
+  if (gangWarung && finish?.wall === "wall-bata") {
+    for (const part of out.masonry) if (part.color === paint) part.brick = true;
+  }
   return out;
 }
 
@@ -151,6 +148,102 @@ type Add = (
   color: string,
   extra?: Partial<OutdoorPart>,
 ) => void;
+
+/** Build the part behind the porch in lot-local coordinates, before the common setback. */
+function shopBody(
+  width: number,
+  depth: number,
+  height: number,
+  level: number,
+  style: GangHouse["style"],
+) {
+  const out: CityArchitecture = { masonry: [], trim: [], glazing: [], signs: [] };
+  const box: Add = (group, p, s, color, extra) => out[group].push({ p, s, color, ...extra });
+  const accent = LEVEL_LOOK[Math.min(level, 5) - 1]!.awning;
+  const paint = style.paint.color,
+    roof = style.roof.color,
+    front = depth / 2;
+  box("masonry", [0, height / 2, 0], [width, height, depth], paint);
+  box("masonry", [0, 0.15, 0], [width + 0.12, 0.3, depth + 0.12], "#b4a48d");
+  for (const side of [-1, 1]) {
+    box("trim", [side * (width / 2 + 0.03), 2.05, -depth * 0.15], [0.08, 1.35, 1.65], "#796c56");
+    box("glazing", [side * (width / 2 + 0.08), 2.05, -depth * 0.15], [0.04, 1.17, 1.46], "#536d73");
+  }
+  if (level === 3) {
+    // Raised commercial parapet with a recessed row of clerestory windows.
+    box("trim", [0, height + 0.07, 0], [width + 0.35, 0.2, depth + 0.35], roof);
+    box("masonry", [0, height + 0.28, front - 0.1], [width + 0.18, 0.56, 0.28], paint);
+    box("trim", [0, height + 0.61, front], [width + 0.45, 0.14, 0.43], "#e9dfcc");
+    box("trim", [0, height + 0.46, front + 0.08], [width + 0.24, 0.12, 0.28], accent);
+  } else {
+    // Front-facing kampung gable at lower levels, shallow large-span shed at wholesale levels.
+    const domestic = level < 3,
+      rise = domestic ? 2.1 : 1.12;
+    const eave = height,
+      run = width / 2 + 0.25;
+    const slope = Math.atan2(rise, run),
+      length = Math.hypot(run, rise);
+    for (let i = 0; i < 10; i++)
+      box(
+        "masonry",
+        [0, eave + ((i + 0.5) * rise) / 10, 0],
+        [width * (1 - (i + 0.5) / 10), rise / 10, depth],
+        paint,
+      );
+    for (const side of [-1, 1]) {
+      box(
+        "trim",
+        [(side * run) / 2, eave + rise / 2, 0],
+        [length + 0.08, 0.14, depth + 0.55],
+        roof,
+        { rz: -side * slope },
+      );
+      box(
+        "trim",
+        [(side * run) / 2, eave + rise / 2, front + 0.29],
+        [length + 0.12, 0.2, 0.1],
+        domestic ? "#885641" : accent,
+        { rz: -side * slope },
+      );
+      if (domestic)
+        for (let i = 1; i <= 4; i++)
+          box(
+            "trim",
+            [(side * run * i) / 5, eave + rise * (1 - i / 5) + 0.09, 0],
+            [0.1, 0.09, depth + 0.51],
+            roof,
+            { rz: -side * slope },
+          );
+    }
+    box("trim", [0, eave + rise + 0.06, 0], [0.22, 0.14, depth + 0.62], domestic ? roof : accent);
+    if (domestic) {
+      box("trim", [0, eave + 1.0, front + 0.05], [0.72, 0.6, 0.14], "#cba984");
+      for (const x of [-0.15, 0.15])
+        box("trim", [x, eave + 1.0, front + 0.13], [0.17, 0.38, 0.04], "#67533f");
+    }
+    if (level === 2) {
+      // The kelontong replaces the domestic gable vent's lower wall with a timber grille.
+      box("trim", [0, height + 0.26, front + 0.06], [width * 0.65, 0.44, 0.12], "#6c5741");
+      for (let i = -4; i <= 4; i++)
+        box(
+          "trim",
+          [width * i * 0.072, height + 0.26, front + 0.15],
+          [0.095, 0.42, 0.09],
+          "#bf9868",
+        );
+    }
+  }
+  if (level >= 3) {
+    for (const x of [-width * 0.31, 0, width * 0.31]) {
+      box("trim", [x, 5.67, front + 0.07], [width * 0.23, 0.71, 0.14], "#eee4cf");
+      box("glazing", [x, 5.67, front + 0.16], [width * 0.23 - 0.13, 0.55, 0.05], "#465f68");
+    }
+    if (level === 4)
+      for (const side of [-1, 1])
+        box("trim", [side * (width / 2 - 0.19), 4.9, front + 0.11], [0.38, 2.45, 0.25], accent);
+  }
+  return out;
+}
 const SACHET = [
   "#f2c230",
   "#d8362f",
@@ -174,6 +267,77 @@ function rencengan(add: Add, x0: number, x1: number, z: number, top: number, see
       add("trim", [x, top - 0.1 - k * 0.15, z], [0.13, 0.13, 0.02], k % 2 ? alt : color);
   }
 }
+/** Dress the solid display bays in front of their glazing, outside the swinging door leaves. */
+function shopDisplay(box: Add, x: number, width: number, front: number, level: number, t: number) {
+  const z = front + 0.37 * t,
+    depth = 0.58 * t,
+    face = z + depth / 2;
+  const timber = "#a87947",
+    steel = "#61747a";
+  if (level >= 4) {
+    if (level === 5 && x > 0) {
+      box("trim", [x, 1.66, front + 0.17], [width, 3.15, 0.14], "#485259");
+      box("trim", [x, 1.6, front + 0.26], [width - 0.16, 2.97, 0.06], "#919b9b");
+      for (let y = 0.28; y < 3.08; y += 0.23)
+        box("trim", [x, y, front + 0.3], [width - 0.17, 0.035, 0.045], "#6c7879");
+      box("trim", [x, 0.23, front + 0.36], [0.42, 0.065, 0.09], "#455157");
+      return;
+    }
+    box("trim", [x, 0.15, z], [width, 0.23, depth + 0.16], timber);
+    for (let row = 0; row < (level === 5 ? 3 : 2); row++)
+      for (const side of [-1, 1]) {
+        const cx = x + side * width * 0.235,
+          cy = 0.54 + row * 0.56;
+        box("trim", [cx, cy, z], [width * 0.45, 0.55, depth], "#c39256");
+        box("trim", [cx, cy, face + 0.018], [0.1, 0.55, 0.035], "#e5c184");
+        box("trim", [cx + width * 0.1, cy - 0.08, face + 0.022], [0.16, 0.12, 0.035], "#f2e7cd");
+      }
+    return;
+  }
+  if (level === 3 && x < 0) {
+    const fridge = Math.min(width, 1.32);
+    box("trim", [x, 1.37, z], [fridge, 2.58, depth], "#ece1c6");
+    box("glazing", [x, 1.42, face], [fridge - 0.15, 1.96, 0.08], "#557981");
+    box("trim", [x, 2.51, face + 0.015], [fridge, 0.25, 0.1], "#be473e");
+    for (const y of [0.72, 1.24, 1.76])
+      for (const col of [-1, 0, 1])
+        box("trim", [x + col * fridge * 0.25, y, face + 0.065], [0.13, 0.29, 0.07], "#9dcbd4");
+    return;
+  }
+  const cabinet = level === 1 && x < 0;
+  const rows = level === 1 ? 2 : 3;
+  const top = 0.62 + rows * 0.43;
+  box("trim", [x, 0.32, z], [width, 0.51, depth], timber);
+  if (cabinet)
+    box("glazing", [x, (top + 0.56) / 2, z], [width - 0.07, top - 0.56, 0.06], "#86a3a3");
+  for (const side of [-1, 1])
+    box(
+      "trim",
+      [x + side * (width / 2 - 0.04), (top + 0.5) / 2, z],
+      [0.075, top - 0.5, depth],
+      level === 3 ? steel : timber,
+    );
+  for (let row = 0; row < rows; row++) {
+    const y = 0.58 + row * 0.43;
+    box("trim", [x, y, z], [width, 0.07, depth], "#d9b681");
+    for (let col = 0; col < 3; col++)
+      box(
+        "trim",
+        [x + (col - 1) * width * 0.27, y + 0.16, z + depth * 0.26],
+        [width * 0.16, 0.24, depth * 0.3],
+        SACHET[(col + row * 3) % SACHET.length]!,
+      );
+  }
+  if (cabinet) box("trim", [x, top, z], [width + 0.07, 0.07, depth + 0.08], timber);
+  if (level === 2 && x > 0) {
+    const length = Math.min(width, 1.85),
+      benchZ = front + 1.04 * t;
+    box("trim", [x, 0.52, benchZ], [length, 0.12, 0.47 * t], timber);
+    for (const side of [-1, 1])
+      box("trim", [x + side * length * 0.39, 0.27, benchZ], [0.12, 0.39, 0.4 * t], "#74593d");
+  }
+}
+
 /** One enclosed shopfront joins the house, with one clear shared entry down the centre. */
 function warungStorefront(
   out: CityArchitecture,
@@ -181,6 +345,7 @@ function warungStorefront(
   paint: string,
   level: number,
   fit?: HouseFit,
+  awning = "awning-level",
 ) {
   const envelope = warungEnvelope(width, level, fit);
   const { front, back, half, slope } = envelope;
@@ -188,7 +353,7 @@ function warungStorefront(
   const doorHalf = WARUNG_DOOR.width / 2;
   const cream = "#f5e7cb",
     wood = "#a5825b",
-    green = "#416750";
+    accent = LEVEL_LOOK[Math.min(level, 5) - 1]!.awning;
   const box: Add = (group, p, s, color, extra = {}) => out[group].push({ p, s, color, ...extra });
 
   // Full-height pilasters, timber siding and two shaded display windows flank the doors.
@@ -199,31 +364,19 @@ function warungStorefront(
     for (const y of [0.97, 3.13])
       box("trim", [x, y, front + 0.12], [span - 0.18, 0.09, 0.12], cream);
     box("trim", [x, 2.05, front + 0.12], [0.065, 2.1, 0.1], cream);
+    shopDisplay(box, x, span - 0.16, front, level, t);
+    if (level === 2) {
+      for (const y of [2.67, 3.0]) box("trim", [x, y, front + 0.17], [span, 0.09, 0.11], wood);
+      for (let i = 0; i < 5; i++)
+        box("trim", [x + ((i - 2) * span) / 5, 2.84, front + 0.18], [0.07, 0.35, 0.1], wood);
+      if (x < 0) rencengan(box, x - span * 0.4, x + span * 0.4, front + 0.42 * t, 2.68, 2);
+    }
   }
   for (const side of [-1, 1]) {
     for (const edge of [doorHalf + 0.12, half]) {
       box("trim", [side * edge, 1.89, front + 0.04], [0.2, 3.78, 0.26], cream);
       box("trim", [side * edge, 0.24, front + 0.1], [0.28, 0.48, 0.32], "#bda383");
     }
-    // Stocked wooden display crates add the warung silhouette without narrowing its entrance.
-    const crateWidth = 1.3;
-    const crateX = side * Math.min(half - 0.8, 2.65);
-    const crateZ = front + 0.64 * t;
-    box("trim", [crateX, 0.3, crateZ], [crateWidth, 0.52, Math.max(0.5, 0.72 * t)], "#c7a275");
-    for (const y of [0.13, 0.33, 0.53])
-      box(
-        "trim",
-        [crateX, y, crateZ + Math.max(0.25, 0.36 * t)],
-        [crateWidth + 0.04, 0.11, 0.065],
-        "#e0bd89",
-      );
-    for (let i = 0; i < 4; i++)
-      box(
-        "trim",
-        [crateX - 0.45 + i * 0.3, 0.7, crateZ],
-        [0.23, 0.36, 0.3],
-        side < 0 ? "#f3cc63" : "#80a16d",
-      );
   }
   box("trim", [0, 3.42, front], [WARUNG_DOOR.width + 0.1, 0.3, 0.2], wood);
   box("trim", [0, 0.04, front], [WARUNG_DOOR.width + 0.25, 0.08, 0.55], "#d9c9ad");
@@ -260,7 +413,7 @@ function warungStorefront(
   for (let i = 0; i < stripeCount; i++) {
     const x = -canopyWidth / 2 + (canopyWidth / stripeCount) * (i + 0.5);
     const stripe = canopyWidth / stripeCount;
-    const color = i % 2 ? "#c5a580" : "#fff2d7";
+    const color = awningStripe(awning, accent, i);
     box(
       "trim",
       [x, envelope.roofY, envelope.roofZ],
@@ -269,16 +422,16 @@ function warungStorefront(
       { rx: slope },
     );
     box("trim", [x, 3.58, envelope.roofEdge], [stripe + 0.01, 0.33, 0.075], color);
-    box("trim", [x, 3.4, envelope.roofEdge], [stripe * 0.74, 0.1, 0.075], color);
+    if (level <= 2) box("trim", [x, 3.4, envelope.roofEdge], [stripe * 0.74, 0.1, 0.075], color);
   }
 
   // Raise the name board above the awning rather than covering the doorway.
-  const boardZ = fit ? fit.depth / 2 - 0.3 + (WARUNG_SIGN.front - 2.5) * t : WARUNG_SIGN.front;
+  const boardZ = warungSignFront(fit);
   const boardWidth = Math.min(width - 0.4, 8.5);
   for (const x of [-boardWidth * 0.32, boardWidth * 0.32])
-    box("trim", [x, 4.12, boardZ - 0.16], [0.12, 1.12, 0.14], green);
+    box("trim", [x, 4.12, boardZ - 0.16], [0.12, 1.12, 0.14], level <= 2 ? wood : accent);
   box("trim", [0, WARUNG_SIGN.centerY, boardZ], [boardWidth, 1.12, 0.19], cream);
-  box("trim", [0, WARUNG_SIGN.centerY, boardZ + 0.11], [boardWidth - 0.16, 0.96, 0.045], green);
+  box("trim", [0, WARUNG_SIGN.centerY, boardZ + 0.11], [boardWidth - 0.16, 0.96, 0.045], accent);
   box("trim", [0, WARUNG_SIGN.centerY, boardZ + 0.14], [boardWidth - 0.25, 0.87, 0.03], "#f5e7cb");
 }
 export function gateParts(height = 7.6): OutdoorPart[] {

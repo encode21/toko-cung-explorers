@@ -241,12 +241,13 @@ export function prologHomeActions(): ContextAction[] {
     if (usePulang.getState().sleepMotion) return actions;
     if (!home.leaving && nearHomeSpot(pos, HOME_SPOTS.window)) {
       const opening = !home.windowOpen;
+      const [wx, , wz] = homeWorld(HOME_SPOTS.window);
       actions.push({
         id: "pulang:window",
         label: opening ? "Buka" : "Tutup",
         title: "Jendela kamar",
         priority: 0,
-        distance: 0,
+        distance: step === "window" ? 0 : Math.hypot(pos[0] - wx, pos[2] - wz),
         busy: false,
         error: step === "window" ? s.error : undefined,
         execute: () => {

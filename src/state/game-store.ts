@@ -15,7 +15,8 @@ import type { WaypointId } from "@/game/navigation/map-destinations";
 import type { ShelfId } from "@/game/world/layout";
 import { useOps } from "@/state/ops-store";
 import { BENCH_SEATS } from "@/game/world/street-props";
-import { HOME_SOFA_SEATS } from "@/game/home/seats";
+import { HOME_COMPUTER_SEAT, HOME_SOFA_SEATS } from "@/game/home/seats";
+import { useHud } from "@/state/hud-store";
 import { availableBenchSeat, benchSeatClaims } from "@/game/world/bench-occupancy";
 import { remoteStates } from "@/net/net-store";
 
@@ -172,13 +173,17 @@ export const useGame = create<GameState>((set, get) => ({
         set({ toast: "Bangku ini sudah penuh." });
         return;
       }
+      const computer = nearby.id === HOME_COMPUTER_SEAT.id;
       set({
         sitting: true,
         sittingBenchId: available?.id ?? nearby.id,
-        toast: HOME_SOFA_SEATS.some((entry) => entry.id === nearby.id)
-          ? "Duduk di sofa · tekan lompat untuk berdiri"
-          : "Duduk di bangku · tekan lompat untuk berdiri",
+        toast: computer
+          ? null
+          : HOME_SOFA_SEATS.some((entry) => entry.id === nearby.id)
+            ? "Duduk di sofa · tekan lompat untuk berdiri"
+            : "Duduk di bangku · tekan lompat untuk berdiri",
       });
+      if (computer) useHud.getState().setSheet("home-computer");
       return;
     }
     if (nearby.kind === "shelf") {

@@ -23,6 +23,7 @@ export type GangHouse = {
     levelName: string;
     lot: number | null;
     open: boolean;
+    style?: Pick<import("../warung/decor").WarungStyle, "wall" | "awning">;
     truckEta?: number | null;
     renovation?: import("@/game/warung/model").WarungRenovation | null;
     damage?: import("@/game/warung/model").WarungDamage | null;

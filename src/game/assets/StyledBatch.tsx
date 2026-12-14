@@ -15,6 +15,7 @@ import {
   truckCabGeometry,
 } from "./vehicle-geometry";
 import type { AssetPart, Finish, Shape } from "./parts";
+import { BRICK_FINISH } from "./brick-finish";
 import { blueprintGeometries } from "./blueprint-geometry";
 
 import { motorcycleGeometries } from "./motorcycle-geometry";
@@ -50,6 +51,8 @@ const finishes: Record<Finish, [number, number]> = {
   plastic: [0.7, 0],
   cardboard: [0.92, 0],
   wood: [0.85, 0],
+  exposedBrick: [0.94, 0],
+  terrazzo: [0.43, 0.03],
   rubber: [0.96, 0],
   glass: [0.32, 0.15],
   window: [0.22, 0.08],

@@ -14,13 +14,8 @@ import {
   Store,
   type LucideIcon,
 } from "lucide-react";
-import {
-  awningStripe,
-  FLOOR_TILES,
-  WALL_COLOR,
-  type WarungDecorItem,
-  type DecorPlacement,
-} from "@/game/warung/decor";
+import type { WarungDecorItem, DecorPlacement } from "@/game/warung/decor";
+import { DecorMaterialArt } from "./DecorMaterialArt";
 const WarungDecorPreview = lazy(() => import("@/game/warung/WarungDecorPreview"));
 import {
   getDecorInstances,
@@ -30,6 +25,7 @@ import {
 } from "@/game/warung/decor-placement";
 import { rupiah } from "@/game/warung/model";
 import { useWarung, warungCommand } from "@/game/warung/store";
+import { useWarungBuilding } from "@/game/warung/use-warung-building";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import "./warung-decor.css";
 
@@ -168,91 +164,6 @@ function ExtraDecorArt({ id }: { id: string }) {
   );
 }
 
-/** Small catalog illustrations use the same color maps as the actual shop. */
-function DecorArt({ item }: { item: WarungDecorItem }) {
-  if (item.slot === "extra") {
-    return <ExtraDecorArt id={item.id} />;
-  }
-  if (item.slot === "awning") {
-    return (
-      <svg viewBox="0 0 120 100" aria-hidden>
-        <path d="M19 54v32h82V54" fill="#fbf4e9" stroke="#79584d" strokeWidth="4" />
-        <path d="M34 86V61h26v25m12 0V61h16v25" fill="#9fcdf0" stroke="#79584d" strokeWidth="3" />
-        {Array.from({ length: 6 }, (_, i) => (
-          <path
-            key={i}
-            d={`M${24 + i * 12} 21h12l${(i - 2.5) * 0.8 + 2} 28v7a7 7 0 0 1-14 0v-7Z`}
-            fill={awningStripe(item.id, "#e2483d", i)}
-          />
-        ))}
-        <path
-          d="M24 21h72l8 28H16Z"
-          fill="none"
-          stroke="#79584d"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  if (item.slot === "floor") {
-    const colors = FLOOR_TILES[item.id] ?? FLOOR_TILES["floor-kotak"]!;
-    return (
-      <svg viewBox="0 0 120 100" aria-hidden>
-        <g transform="translate(11 22) skewY(-10)">
-          {Array.from({ length: 12 }, (_, i) => (
-            <rect
-              key={i}
-              x={(i % 4) * 24}
-              y={Math.floor(i / 4) * 20}
-              width="24"
-              height="20"
-              fill={colors[(i + Math.floor(i / 4)) % 2]}
-              stroke="#79584d"
-              strokeWidth="1"
-            />
-          ))}
-          <path d="M0 0h96v60H0Z" fill="none" stroke="#79584d" strokeWidth="3" />
-        </g>
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 120 100" aria-hidden>
-      <path
-        d="M20 21h80v64H20Z"
-        fill={WALL_COLOR[item.id] ?? "#f1dfbf"}
-        stroke="#79584d"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      {item.id === "wall-bata" && (
-        <path
-          d="M20 37h80M20 53h80M20 69h80M42 21v16m36 0v16M42 53v16m36 0v16"
-          stroke="#e8d2b8"
-          strokeWidth="3"
-        />
-      )}
-      <rect
-        x="43"
-        y="37"
-        width="34"
-        height="31"
-        rx="2"
-        fill="#fbf4e9"
-        stroke="#79584d"
-        strokeWidth="3"
-      />
-      <path
-        d="M60 38v28m-16-14h32M16 86h88"
-        stroke="#79584d"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 /** One category and one selected item at a time; purchases stay server-authoritative. */
 export function WarungDecorTab({ header }: { header: ReactNode }) {
   const data = useWarung((s) => s.data);
@@ -272,7 +183,8 @@ export function WarungDecorTab({ header }: { header: ReactNode }) {
     };
   }, []);
   const w = data?.warung;
-  if (!w || !data?.decor || !w.style) {
+  const building = useWarungBuilding(w);
+  if (!w || !building || !data?.decor || !w.style) {
     return <p className="warung-decor-empty">Dekorasi tersedia setelah warung dibuka.</p>;
   }
   const style = w.style;
@@ -377,6 +289,7 @@ export function WarungDecorTab({ header }: { header: ReactNode }) {
         >
           <WarungDecorPreview
             level={w.level}
+            building={building}
             style={previewStyle}
             slot={slot}
             selectedId={selected?.id ?? null}
@@ -583,7 +496,15 @@ export function WarungDecorTab({ header }: { header: ReactNode }) {
                         }}
                       >
                         <span className="warung-decor-thumb">
-                          <DecorArt item={item} />
+                          {item.slot === "extra" ? (
+                            <ExtraDecorArt id={item.id} />
+                          ) : (
+                            <DecorMaterialArt
+                              item={item}
+                              level={w.level}
+                              baseWall={building.house.style.paint.color}
+                            />
+                          )}
                           {selected?.id === item.id && (
                             <span className="warung-decor-selected" aria-hidden="true">
                               <Check size={17} strokeWidth={3} />

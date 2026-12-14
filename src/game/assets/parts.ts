@@ -12,6 +12,8 @@ export type Finish =
   | "cardboard"
   | "plastic"
   | "wood"
+  | "exposedBrick"
+  | "terrazzo"
   | "rubber"
   | "concrete"
   | "fabric";
