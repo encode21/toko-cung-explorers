@@ -1,7 +1,8 @@
 export type VehicleState =
   "SPAWNING" | "MOVING" | "WAITING" | "PARKED" | "RECOVERING" | "DESPAWNING";
 import { validFall, type Fall } from "../world/roadside";
-import { CITY_CARS } from "./city-routes";
+import { CITY_CARS, isPatrol } from "./city-routes";
+import { validPursuit, type Pursuit } from "./pursuit";
 import { validDent, type Dent } from "../vehicles/collision";
 import { VEHICLE_IDS } from "./fleet";
 export { VEHICLE_IDS } from "./fleet";
@@ -20,6 +21,7 @@ export interface TrafficVehicleSnap {
   active: boolean;
   routeId: string;
   state: VehicleState;
+  pursuit?: Pursuit;
 }
 export interface TrafficSnap {
   host: string;
@@ -61,7 +63,9 @@ export function validTrafficSnapshot(s: TrafficSnap) {
         v.distance < 2500 &&
         Number.isFinite(v.speed) &&
         v.speed >= 0 &&
-        v.speed <= 10 &&
+        (v.pursuit === undefined
+          ? v.speed <= 10
+          : isPatrol(v.id) && v.active && v.speed <= 28 && validPursuit(v.pursuit)) &&
         typeof v.active === "boolean" &&
         ["SPAWNING", "MOVING", "WAITING", "PARKED", "RECOVERING", "DESPAWNING"].includes(
           v.state ?? "",

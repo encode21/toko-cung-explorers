@@ -13,6 +13,7 @@ import { useGame } from "@/state/game-store";
 import { ROADS, contains } from "@/game/world/outdoor-layout";
 import { waterAt } from "@/game/swimming/model";
 import { roadsideHit, breakSpeed, topple } from "../world/roadside";
+import { isPatrol } from "../traffic/city-routes";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
@@ -82,6 +83,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
   const steering = useRef(0);
   const remoteBrake = useRef(0);
   const scrapeAt = useRef(-Infinity);
+  const patrolAt = useRef(-Infinity);
   const crashBrakeUntil = useRef(0);
   const recoilAt = useRef(-Infinity);
   const revision = useRef(v.revision);
@@ -237,6 +239,17 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         const at = mobilityNow();
         const dent = (force: number) =>
           dentAt(`ride-${v.id}`, p, p.yaw, bounds.half, point, force, at);
+        // Report even a paint scrape or a low-speed tap that produces no dent.
+        let patrol =
+          !obstacle &&
+          !blocked &&
+          !leavesDeck &&
+          data?.trafficId &&
+          isPatrol(data.trafficId) &&
+          at - patrolAt.current > 1000
+            ? data.trafficId
+            : undefined;
+        if (patrol) patrolAt.current = at;
         let ejectSpeed = 0;
         if (obstacle) {
           const force = speed * obstacle.normal;
@@ -327,11 +340,13 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
                 dentAt(targetId, other, Math.atan2(other.dx, other.dz), half, point, force, at),
               );
             }
-            publishImpact(v, force, at, dents);
+            publishImpact(v, force, at, dents, undefined, undefined, patrol);
+            patrol = undefined;
             if (force >= HARD_IMPACT) crashBrakeUntil.current = clock.elapsedTime + 0.85;
           }
           p.speed = Math.max(-4, -0.2 * p.speed);
         } else p.speed = 0;
+        if (patrol) publishImpact(v, 0, at, [], undefined, undefined, patrol);
         if (bike && ejectSpeed >= THROW_SPEED && !transitioning) {
           const capsule = new rapier.Capsule(0.42, 0.32);
           const passenger =
@@ -437,6 +452,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
     });
     trafficVehicles.set(`ride-${v.id}`, {
       x: p.x,
+      y: p.y,
       z: p.z,
       dx: Math.sin(p.yaw),
       dz: Math.cos(p.yaw),

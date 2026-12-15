@@ -1,3 +1,4 @@
+import { create } from "zustand";
 import type { RidePose } from "../vehicles/model";
 import { worldMinutes } from "../time/model";
 import { trafficVehicles } from "./traffic-runtime";
@@ -7,6 +8,13 @@ import { useWarung } from "../warung/store";
 import { useOjek } from "../ojek/store";
 import { useUsaha } from "../usaha/store";
 
+const circuits = ["senayan", "scbd"].map((route) => ({ route, id: "jakarta-" + route + "-0" }));
+export const usePatrolAlert = create(() => ({ id: "" }));
+export function updatePatrolAlert(driver: string) {
+  const id = circuits.find((c) => trafficVehicles.get(c.id)?.pursuing === driver)?.id ?? "";
+  if (id !== usePatrolAlert.getState().id) usePatrolAlert.setState({ id });
+}
+export const pursuingCar = () => trafficVehicles.get(usePatrolAlert.getState().id);
 export const checkpointOpen = (now: number) =>
   [7, 8, 16, 17].includes(Math.floor(worldMinutes(now) / 60));
 let hit: { id: string; vehicle: string; x: number; y: number; z: number; at: number } | undefined;
@@ -15,8 +23,8 @@ export function witnessContact(id: string, vehicle: string, p: RidePose, at: num
   hit = { id, vehicle, x: p.x, y: p.y, z: p.z, at: Math.floor(at) };
 }
 export function trafficEvidence(now: number) {
-  const patrols = ["senayan", "scbd"].flatMap((route) => {
-    const p = trafficVehicles.get("jakarta-" + route + "-0");
+  const patrols = circuits.flatMap(({ id, route }) => {
+    const p = trafficVehicles.get(id);
     return p ? [{ route, x: p.x, z: p.z }] : [];
   });
   return { patrols, ack, hit: hit && Math.abs(now - hit.at) < 2400 ? hit : undefined };

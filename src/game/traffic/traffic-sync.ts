@@ -1,5 +1,6 @@
 /** One elected connected/visible peer owns traffic. Followers never simulate on missing data. */
 import { syncFalls, useFalls, restoreFixtures } from "../world/roadside";
+import { patrolBumps } from "./pursuit";
 import { trafficVehicles } from "./traffic-runtime";
 import { useGame } from "@/state/game-store";
 import { remoteStates } from "@/net/useWorldChannel";
@@ -74,6 +75,7 @@ export function resetTrafficSync() {
   signature = "";
   retired.clear();
   trafficDistances.clear();
+  patrolBumps.clear();
 }
 export function handleTrafficSnap(snap: TrafficSnap) {
   if (
@@ -112,7 +114,7 @@ export function getSyncedVehicle(id: string) {
   const age = Math.max(0, (performance.now() - receivedAt) / 1000);
   return {
     ...v,
-    distance: v.distance + (v.state === "MOVING" ? v.speed * Math.min(age, 0.2) : 0),
+    distance: v.distance + (v.state === "MOVING" && !v.pursuit ? v.speed * Math.min(age, 0.2) : 0),
     speed: age > 2 ? 0 : v.speed,
   };
 }
@@ -128,7 +130,7 @@ export function maybePublishTraffic(nowMs: number, force = false) {
   if (!VEHICLE_IDS.every((id) => trafficDistances.has(id))) return;
   const nextSignature = JSON.stringify([
     useOps.getState().truck,
-    vehicles.map((v) => [v.id, v.active, v.state, v.routeId]),
+    vehicles.map((v) => [v.id, v.active, v.state, v.routeId, v.pursuit?.driver]),
   ]);
   if (
     !force &&

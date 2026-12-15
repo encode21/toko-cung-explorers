@@ -2,6 +2,8 @@ import type { Point } from "../world/outdoor-layout.ts";
 
 export type VehicleKind = "car" | "truck" | "motorcycle";
 export type VehiclePose = Point & {
+  y?: number;
+  pursuing?: string;
   dx: number;
   dz: number;
   speed: number;
@@ -41,6 +43,7 @@ export function projectedExtent(v: VehiclePose, x: number, z: number) {
 }
 /** Oriented rectangles: long buses and crossing vehicles need all four separating axes. */
 export function vehiclesOverlap(a: VehiclePose, b: VehiclePose, gap = 0) {
+  if (Math.abs((a.y ?? 0) - (b.y ?? 0)) > 2) return false;
   return [
     [a.dx, a.dz],
     [-a.dz, a.dx],
@@ -53,6 +56,7 @@ export function vehiclesOverlap(a: VehiclePose, b: VehiclePose, gap = 0) {
   );
 }
 export function vehicleGapAhead(a: VehiclePose, b: VehiclePose) {
+  if (Math.abs((a.y ?? 0) - (b.y ?? 0)) > 2) return Infinity;
   const r = relativeToVehicle(b, a);
   if (
     r.along < 0 ||

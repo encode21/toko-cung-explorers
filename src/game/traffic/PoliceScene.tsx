@@ -8,15 +8,20 @@ import { mobilityNow } from "../mobility/store";
 import { Plang } from "../world/Plang";
 import { useGame } from "@/state/game-store";
 import { VehicleModel } from "./VehicleModel";
+import { trafficVehicles } from "./traffic-runtime";
 import { checkpointOpen } from "./police";
 import { Passers, type Passer } from "../npc/Passers";
 
-export function PoliceTrim() {
+export function PoliceTrim({ id }: { id?: string }) {
   const light = useRef<MeshStandardMaterial>(null);
   const [still] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useFrame(({ clock }) => {
-    if (light.current && !still)
-      light.current.emissiveIntensity = 0.8 + 1.6 * Math.pow(Math.sin(clock.elapsedTime * 4), 6);
+    if (!light.current) return;
+    const chasing = id && trafficVehicles.get(id)?.pursuing;
+    const intensity = chasing ? 3.6 : 1.6;
+    light.current.emissiveIntensity = still
+      ? intensity
+      : 0.8 + intensity * Math.pow(Math.sin(clock.elapsedTime * (chasing ? 8 : 4)), 6);
   });
   return (
     <group name="Patroli">

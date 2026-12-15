@@ -1,4 +1,5 @@
 import { topple, type Fall } from "../world/roadside";
+import { reportBump } from "../traffic/pursuit";
 import { witnessContact } from "../traffic/police";
 import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
 import { useDents, recordDent } from "./damage";
@@ -92,6 +93,7 @@ type VehicleImpact = {
   at: number;
   dents: Dent[];
   fall?: Fall | undefined;
+  patrol?: string;
   pedestrian?: { id: string; vx: number; vz: number } | undefined;
 };
 const lastImpact = new Map<string, number>();
@@ -103,7 +105,15 @@ export function publishImpact(
   dents: Dent[],
   pedestrian?: VehicleImpact["pedestrian"],
   fall?: Fall,
+  patrol?: string,
 ) {
+  if (patrol)
+    reportBump(
+      patrol,
+      { vehicle: v.id, driver: connectionId, at },
+      trafficVehicles.get(patrol),
+      renderedVehicles.get(v.id) ?? v.pose,
+    );
   for (const dent of dents) recordDent(dent);
   if (pedestrian) witnessContact(pedestrian.id, v.id, renderedVehicles.get(v.id) ?? v.pose, at);
   const threshold = bikeModel(v.model) ? THROW_SPEED : HARD_IMPACT;
@@ -131,6 +141,7 @@ export function publishImpact(
       dents,
       pedestrian,
       fall,
+      patrol,
     },
   });
 }
@@ -192,6 +203,13 @@ export function handleVehicleImpact(raw: unknown) {
     if (other && Math.hypot(other.x - from.x, other.z - from.z) > 15) return;
   }
   if (!npc && e.fall?.at === e.at) topple(e.fall, from);
+  if (!npc && !e.fall && e.patrol)
+    reportBump(
+      e.patrol,
+      { vehicle: e.id, driver: e.driver, at: e.at },
+      trafficVehicles.get(e.patrol),
+      from,
+    );
   lastImpact.set(e.id, e.at);
   for (const dent of e.dents) recordDent(dent);
   if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);

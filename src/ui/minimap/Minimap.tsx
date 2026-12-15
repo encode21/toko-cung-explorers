@@ -1,3 +1,4 @@
+import { pursuingCar } from "@/game/traffic/police";
 import { drawRoute } from "./draw-route";
 import { drawJakartaMap } from "./jakarta-map";
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
@@ -504,6 +505,25 @@ function CityMinimap({
         }
       }
       if (!venue && !mountain && (navigation || terrainOnly)) drawRoute(ctx, X, Y);
+      const patrol = (navigation || terrainOnly) && pursuingCar();
+      if (patrol && !venue && !mountain) {
+        ctx.save();
+        ctx.translate(X(patrol.x), Y(patrol.z));
+        ctx.fillStyle = "#1865da";
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(5, -4);
+        ctx.quadraticCurveTo(5, 3, 0, 6);
+        ctx.quadraticCurveTo(-5, 3, -5, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(-3, -1, 6, 2);
+        ctx.restore();
+      }
       if (terrainOnly) return;
       const incident = useIncidents.getState().visible;
       if (incident && !venue && !mountain) {

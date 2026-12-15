@@ -7,6 +7,7 @@ import { Quaternion } from "three";
 import rapier from "@dimforge/rapier3d-compat";
 import { buildSemanggi } from "../src/game/world/semanggi-mesh.ts";
 import { create } from "zustand";
+import { isPatrol } from "../src/game/traffic/city-routes.ts";
 import * as roadside from "../src/game/world/roadside.ts";
 import * as npcImpact from "../src/game/traffic/npc-impact.ts";
 import * as bikeCrash from "../src/game/vehicles/bike-fall.ts";
@@ -85,11 +86,13 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...bikeCrash,
     ...npcImpact,
     ...roadside,
+    isPatrol,
     rideJolt: { level: 0 },
     playScrapeSfx: () => effects.push("scrape"),
     playNpcHitSfx: () => effects.push("pedestrian"),
     spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
-    publishImpact: (v, speed, at, dents, npc) => effects.push({ speed, dents, npc }),
+    publishImpact: (v, speed, at, dents, npc, fall, patrol) =>
+      effects.push({ speed, dents, npc, patrol }),
     mobilityNow: () => 1000,
     ...maps,
     VEHICLE_DEFINITIONS,
@@ -471,6 +474,31 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
         scene.unmount();
       }
     }
+  }
+});
+
+test("a gentle tap on a patrol car sends a pursuit contact even below dent speed", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  const car = world.createRigidBody(
+    rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 1, 0),
+  );
+  world.createCollider(rapier.ColliderDesc.cuboid(1, 0.7, 2.25), car);
+  world.step();
+  for (const id of ["jakarta-scbd-1", "jakarta-scbd-0", "jakarta-senayan-0"]) {
+    car.userData = { trafficId: id };
+    const s = setup(null, world);
+    const kind = id === "jakarta-senayan-0" ? "motorcycle" : "car";
+    const z = -2.25 - VEHICLE_DEFINITIONS[kind].collision.half[2] - 0.1;
+    const vehicle = s.mount(driver({ x: 0, y: 0, z, yaw: 0, speed: 1.4 }, kind));
+    vehicle.frame(0.05);
+    assert.equal(s.effects.length, id.endsWith("-0") ? 1 : 0);
+    if (s.effects.length) {
+      assert.equal(s.effects[0].patrol, id);
+      assert.equal(s.effects[0].dents.length, 0);
+    }
+    vehicle.unmount();
   }
 });
 

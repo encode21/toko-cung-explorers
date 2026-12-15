@@ -1,3 +1,4 @@
+import { usePatrolAlert } from "@/game/traffic/police";
 import { useMobility } from "@/game/mobility/store";
 import { useState } from "react";
 import {
@@ -39,6 +40,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const setSheet = useHud((s) => s.setSheet);
   const [x, y, z] = useGame((s) => s.playerPos);
   const gang = useGang((s) => s.inside !== null);
+  const chased = usePatrolAlert((s) => !!s.id);
   const police = useMobility((s) => s.traffic);
   const wait = police?.inspection;
   const guide = useDriveGuide();
@@ -86,8 +88,9 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         )}
         <StopGuidanceButton compact />
       </div>
-      {(police?.warning || wait != null) && (
+      {(chased || police?.warning || wait != null) && (
         <div role="status" className="drive-police">
+          {chased && <strong>Polisi mengejar · Menepi dan berhenti 3 detik</strong>}
           {police?.warning && <strong>Batas 80 km/j · Kurangi kecepatan dalam 2 detik</strong>}
           {wait != null && (
             <span>

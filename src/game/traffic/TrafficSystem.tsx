@@ -1,11 +1,14 @@
 /** @jsxImportSource @/game/jsx */
+import { updatePatrolAlert } from "./police";
+import { Patrol, patrolBumps, patrolPose, chaseTarget } from "./pursuit";
+import { renderedVehicles } from "../vehicles/runtime";
 import { PoliceCheckpoint, PoliceTrim } from "./PoliceScene";
 import { CITY_ROUTES, isPatrol, nearCircuit } from "./city-routes";
 import { AMBIENT_FLEET } from "./fleet";
 import { repairVehicle, useDents } from "../vehicles/damage";
 import { StreetPedestrians } from "../npc/Passers";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
-import { mobilityNow } from "../mobility/store";
+import { mobilityNow, useMobility } from "../mobility/store";
 import { crossingStopGap } from "./crossing-stop";
 import { junctionAdmission } from "./junctions";
 import { trafficWindow } from "./traffic-window";
@@ -97,6 +100,7 @@ function VehicleController({
   const half = VEHICLE_DEFINITIONS[delivery ? "van" : (variant ?? kind)].collision.half;
   const footprint = { halfWidth: half[0], halfLength: half[2] };
   const body = useRef<RapierRigidBody>(null);
+  const patrol = useMemo(() => (isPatrol(id) ? new Patrol() : null), [id]);
   const wasHost = useRef(false);
   const previousRemoteRoute = useRef("");
   const initial = samplePath(lane.points, offset);
@@ -116,6 +120,7 @@ function VehicleController({
     () => () => {
       trafficVehicles.delete(id);
       trafficDistances.delete(id);
+      patrolBumps.delete(id);
       if (lane.id.startsWith("jakarta-")) repairVehicle(id);
     },
     [id, lane],
@@ -131,6 +136,7 @@ function VehicleController({
     if (host && !wasHost.current) {
       retryAt.current = 0;
       const seed = getTrafficHandoff(id);
+      if (patrol) patrol.adopt(seed?.pursuit);
       if (seed) {
         distance.current = seed.distance;
         speed.current = seed.speed;
@@ -175,6 +181,74 @@ function VehicleController({
           .concat([...remoteStates.values()].map((p) => ({ x: p.x, y: p.y, z: p.z }))),
       );
 
+    if (patrol) {
+      const bump = patrolBumps.get(id);
+      if (bump) patrolBumps.delete(id);
+      const at = mobilityNow();
+      const car = trafficVehicles.get(id);
+      if (host && bump && car) patrol.start(bump, car, at);
+      if (host && patrol.state) {
+        const current = patrol.state;
+        const anchor = samplePath(lane.points, distance.current);
+        const home = {
+          x: anchor.x,
+          y: 0,
+          z: anchor.z,
+          yaw: vehicleYaw(anchor.dx, anchor.dz),
+          speed: 0,
+        };
+        const target = chaseTarget(
+          current,
+          useMobility.getState().vehicles ?? [],
+          renderedVehicles,
+        );
+        speed.current = patrol.step(target, home, speed.current, at, dt, (a, b) =>
+          solidTrafficBlocked({ ...a, ...footprint }, { ...b, ...footprint }, id),
+        );
+        if (!patrol.state) {
+          pendingSpawn.current = true;
+          repairVehicle(id);
+        }
+      }
+      const chase = host ? patrol.state : synced?.pursuit;
+      if (chase) {
+        if (synced) {
+          speed.current = synced.speed;
+          distance.current = synced.distance;
+          previousRemoteRoute.current = "";
+        }
+        const bodyPos = rb.translation();
+        const snap = Math.hypot(bodyPos.x - chase.x, bodyPos.z - chase.z) > 10;
+        const blend = host || snap ? 1 : 1 - Math.exp(-15 * dt);
+        const position = {
+          x: bodyPos.x + (chase.x - bodyPos.x) * blend,
+          y: bodyPos.y + (chase.y - bodyPos.y) * blend,
+          z: bodyPos.z + (chase.z - bodyPos.z) * blend,
+        };
+        show(position.x, position.z);
+        if (snap) rb.setTranslation(position, true);
+        else rb.setNextKinematicTranslation(position);
+        const yaw = host || snap ? chase.yaw : smoothVehicleYaw(lastYaw.current, chase.yaw, dt);
+        lastYaw.current = yaw;
+        rb.setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+        trafficVehicles.set(id, {
+          ...patrolPose({ ...chase, ...position, yaw }, speed.current),
+          kind: "car",
+          visualKind: "sedan",
+          ...footprint,
+        });
+        if (host)
+          trafficDistances.set(id, {
+            distance: distance.current,
+            speed: speed.current,
+            routeId,
+            active: true,
+            state: speed.current > 0.05 ? "MOVING" : "WAITING",
+            pursuit: { ...chase },
+          });
+        return;
+      }
+    }
     // Follower: ikut snapshot host (posisi + truk phase sudah di-apply di traffic-sync).
     if (!host) {
       if (!synced) {
@@ -540,7 +614,7 @@ function VehicleController({
         ]}
         collisionGroups={interactionGroups(2, [1])}
       />
-      {draw && isPatrol(id) && <PoliceTrim />}
+      {draw && isPatrol(id) && <PoliceTrim id={id} />}
       {draw && (
         <VehicleModel
           trafficId={id}
@@ -564,6 +638,12 @@ function CityTraffic() {
     const [x, , z] = useGame.getState().playerPos;
     const next = CITY_ROUTES.filter((r) => {
       if (!host) return !!getTrafficHandoff(r.cars[0]!.id);
+      const first = r.cars[0]!.id;
+      if (
+        isPatrol(first) &&
+        (trafficDistances.get(first) ?? getTrafficHandoff(first))?.pursuit?.driver
+      )
+        return true;
       const margin = routes.includes(r) ? 185 : 135;
       if (nearCircuit(r, x, z, margin)) return true;
       for (const p of remoteStates.values()) if (nearCircuit(r, p.x, p.z, margin)) return true;
@@ -583,6 +663,7 @@ function TrafficPublisher() {
     const next = isTrafficHost();
     if (next !== host.current) junctionAdmission.clear();
     host.current = next;
+    updatePatrolAlert(playerId);
     maybePublishTraffic(performance.now());
   });
   return null;

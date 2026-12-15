@@ -88,6 +88,26 @@ test("online traffic accepts nearby circuits and both dents, rejects wrong route
   assert.ok(!validTrafficSnapshot({ ...snap, dents: [{ ...b, at: NaN }] }));
   assert.ok(!validTrafficSnapshot({ ...snap, vehicles: [...snap.vehicles, remote] }));
   assert.ok(!validTrafficSnapshot({ ...snap, vehicles: snap.vehicles.slice(1) }));
+  const pursuit = {
+    x: 20,
+    y: 0,
+    z: -340,
+    yaw: 0,
+    vehicle: "car",
+    driver: "driver",
+    stoppedAt: 0,
+    lostAt: 0,
+  };
+  remote.speed = 25;
+  assert.ok(!validTrafficSnapshot(snap));
+  remote.pursuit = pursuit;
+  assert.ok(validTrafficSnapshot(snap));
+  const ordinary = { ...remote, id: route.cars[1].id };
+  assert.ok(!validTrafficSnapshot({ ...snap, vehicles: [...snap.vehicles, ordinary] }));
+  remote.pursuit = { ...pursuit, x: NaN };
+  assert.ok(!validTrafficSnapshot(snap));
+  delete remote.pursuit;
+  remote.speed = 0;
   remote.routeId = "eastbound";
   assert.ok(!validTrafficSnapshot(snap));
 });

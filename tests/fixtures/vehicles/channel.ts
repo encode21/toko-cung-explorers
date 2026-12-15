@@ -13,6 +13,8 @@ bus.onmessage = ({ data }) => {
   if (data.event === "vehicle_pose") handleVehiclePose(data.payload);
   if (data.event === "state" && data.payload.id !== connectionId) {
     remoteStates.set(data.payload.id, data.payload);
+    // Pose broadcasts have no join time. Only the fixture presence heartbeat elects the traffic host.
+    if (data.payload.joinedAt == null) return;
     useNet.setState(s => ({ roster: [...s.roster.filter(r => r.id !== data.payload.id), {
       id: data.payload.id, name: data.payload.name, joinedAt: data.payload.joinedAt,
       avatar: avatarFromSeed(data.payload.id), available: true,
