@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { rampHeightAt } from "@/game/world/jakarta";
 import { useEffect, useMemo, useRef } from "react";
+import { servicePose, useWorkshop } from "./workshop";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
@@ -121,6 +122,16 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       // Door transitions use the same frozen server anchor for every occupant.
       if (!v.occupants.length || vehicleTransitioning(v)) Object.assign(p, v.pose);
       revision.current = v.revision;
+    }
+    const service = useWorkshop.getState().service;
+    if (service?.id === v.id) {
+      // The repair is local choreography. Keep the stationary server pose and collider reserved.
+      const preview = servicePose(service);
+      visual.current?.position.set(preview.x, preview.y, preview.z);
+      visual.current?.rotation.set(0, preview.yaw, 0);
+      p.speed = 0;
+      if (local) publishVehiclePose(v, { ...p });
+      return;
     }
     const fall = bike ? bikeFall(v, mobilityNow()) : undefined;
     const previousYaw = p.yaw;

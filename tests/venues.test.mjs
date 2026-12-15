@@ -1,7 +1,42 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SITES, siteAt, atGate, HABITATS } from "../src/game/venues/layout.ts";
+import { servicePose } from "../src/game/vehicles/workshop.ts";
+import { BUILDING_LOTS } from "../src/game/world/outdoor-layout.ts";
+import { MONAS, inMonasMuseum, WORKSHOPS } from "../src/game/world/expansion-plan.ts";
 import { animalRig } from "../src/game/venues/animals.ts";
+
+test("both workshop doors face the parking bay and the car reverses to the same pose", () => {
+  for (const bay of WORKSHOPS) {
+    const lot = BUILDING_LOTS.find((l) => l.id === bay.lotId);
+    assert.equal(lot.kind, "workshop");
+    const parked = { x: bay.position[0], z: bay.position[2], yaw: -0.63, y: 0 };
+    const service = { lot, parked, start: 0, duration: 2050, phase: "enter" };
+    assert.deepEqual(servicePose(service, 0), parked);
+    const heading = servicePose(service, 800);
+    const atDoor = servicePose(service, 1300);
+    const inside = servicePose({ ...service, phase: "quote" }, 10000);
+    assert.ok(Math.hypot(heading.x - parked.x, heading.z - parked.z) < 0.6);
+    assert.ok(Math.hypot(inside.x - lot.x, inside.z - lot.z) < 0.01);
+    assert.ok(Math.abs(Math.cos(heading.yaw - lot.rotation) + 1) < 0.001);
+    const exit = { ...service, phase: "exit" };
+    assert.deepEqual(servicePose(exit, 750), atDoor);
+    assert.deepEqual(servicePose(exit, 2050), parked);
+  }
+});
+
+test("Monas shelters the full gallery, excluding the entrance, grounds and viewing platforms", () => {
+  for (const [x, z] of [
+    [0, 6.5],
+    [0, 0],
+    [-9.5, -9],
+    [9, 7.5],
+  ]) {
+    for (const y of [4.83, 6.2]) assert.ok(inMonasMuseum([MONAS.x + x, y, MONAS.z + z]));
+    for (const y of [0.83, 17.83, 115.83]) assert.ok(!inMonasMuseum([MONAS.x + x, y, MONAS.z + z]));
+  }
+  assert.ok(!inMonasMuseum([MONAS.x, 4.83, MONAS.z + 34.5]));
+});
 
 test("eight gates, separate interiors, walkable returns and room for every court", () => {
   assert.equal(new Set(SITES.map((v) => v.key)).size, 8);

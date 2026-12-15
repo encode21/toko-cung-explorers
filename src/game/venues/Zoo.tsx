@@ -6,6 +6,7 @@ import { Text } from "@react-three/drei";
 import type { Group } from "three";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { avatarFromSeed } from "@/identity/avatar";
+import { Landmarks, type Placement } from "./Landmarks";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { slab, bench } from "./parts";
@@ -47,6 +48,11 @@ function landscaping() {
     rocks: OutdoorPart[] = [],
     paths: OutdoorPart[] = [],
     fences: OutdoorPart[] = [];
+  const groves: Placement[] = [];
+  for (const side of [-1, 1]) {
+    for (const z of [-59, -34, -10, 6, 31, 45]) groves.push([side * 7.35, z, side * z]);
+    for (const h of HABITATS) groves.push([h.x + side * 10, h.z - 10, h.x + side]);
+  }
   const green = ["#39774c", "#275843", "#619256", "#578543", "#4b794b"];
   const wood = "#855335";
   function tree(x: number, z: number, i: number) {
@@ -66,15 +72,14 @@ function landscaping() {
       tree(s * (62 + Math.sin(i)), i * 5.4 - 67, i);
       tree(i * 5 - 62, s * 70, i + 2);
     }
-  for (const s of [-1, 1]) {
-    fences.push(slab([s * 6.9, 1.94, 59], [0.36, 3.88, 0.4], wood));
-    fences.push(slab([s * 6.9, 0.42, 59], [0.74, 0.84, 0.7], "#8f927a"));
-  }
-  fences.push(
-    slab([0, 3.77, 59], [14.8, 1.32, 0.41], "#25553c"),
-    slab([0, 4.48, 59], [15.2, 0.19, 0.65], wood),
-  );
   paths.push(slab([0, 0.009, 0], [18, 0.03, 146], "#d9c499"));
+  for (let i = -72; i <= 72; i += 2) {
+    paths.push(slab([0, 0.036, i], [11, 0.004, 0.022], "#b4a281"));
+    for (const s of [-1, 1]) {
+      paths.push(slab([s * 5.55, 0.037, i], [0.26, 0.01, 1.97], i % 4 ? "#977450" : "#876448"));
+      paths.push(slab([s * 7.35, 0.037, i], [3.28, 0.01, 1.97], i % 4 ? "#a3b468" : "#9aae64"));
+    }
+  }
   for (const s of [-1, 1]) {
     paths.push(slab([s * 56, 0.012, 0], [9, 0.035, 133], "#d9c499"));
     for (const z of [-63, -21, 21, 63])
@@ -137,7 +142,7 @@ function landscaping() {
       slab([0, 1, s * 72], [132, 2, 0.4], wood),
     );
   }
-  return { leaves, logs, rocks, paths, fences };
+  return { leaves, logs, rocks, paths, fences, groves };
 }
 export function Zoo() {
   const a = useMemo(landscaping, []);
@@ -183,15 +188,15 @@ export function Zoo() {
           ))}
         </group>
       ))}
-      <Text
-        position={[0, 3.73, 59.23]}
-        fontSize={0.67}
-        outlineWidth={0.045}
-        outlineColor="#25553c"
-        color="#fff9dc"
-      >
-        TAMAN MARGASATWA RAGUNAN
-      </Text>
+      <group position-z={57.5}>
+        <Landmarks name="zoo-portal" />
+      </group>
+      <Landmarks name="grove" placements={a.groves} />
+      <RigidBody type="fixed" colliders={false}>
+        {[-1, 1].map((s) => (
+          <CuboidCollider key={s} args={[2.67, 1.73, 1.34]} position={[s * 7.53, 1.73, 57.8]} />
+        ))}
+      </RigidBody>
       {Array.from({ length: LOW_QUALITY ? 3 : 6 }, (_, i) => (
         <Visitor key={i} index={i} />
       ))}

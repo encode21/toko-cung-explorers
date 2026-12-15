@@ -7,7 +7,7 @@ import type { ChannelLease } from "@/services/world/contracts";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useWarung } from "@/game/warung/store";
-import { useMobility } from "@/game/mobility/store";
+import { syncMobilityPosition, useMobility } from "@/game/mobility/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { miniParticipant } from "@/game/minigames/store";
 import { useMissions } from "@/game/missions/store";
@@ -75,12 +75,28 @@ export async function visitCommand(action: "enter" | "exit") {
     useVisit.setState({ error: "Turun dan dekati gerbang lebih dahulu." });
     return;
   }
-  if (enter && site.courts && !(getActiveChannel() instanceof RelayChannel)) {
-    useVisit.setState({ error: "Server pertandingan belum terhubung. Tiket belum dibayar." });
-    return;
-  }
   useVisit.setState({ busy: true, error: "" });
   try {
+    if (enter) {
+      const synced = await syncMobilityPosition();
+      if (
+        useVisit.getState().request !== s.request ||
+        useChannels.getState().lease?.channel !== lease.channel
+      )
+        return;
+      if (!synced || !gateReady(site)) {
+        useVisit.setState({
+          error: synced
+            ? "Dekati gerbang untuk membayar tiket."
+            : "Posisi belum tersambung. Coba lagi. Saldo belum dipotong.",
+        });
+        return;
+      }
+      if (site.courts && !(getActiveChannel() instanceof RelayChannel)) {
+        useVisit.setState({ error: "Sambungan pertandingan terputus. Saldo belum dipotong." });
+        return;
+      }
+    }
     const data = await worldRequest<{ visit: Visit; cash: number | null; savings: number }>(
       "venues",
       {

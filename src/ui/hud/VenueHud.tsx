@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { Camera, LogOut, MessagesSquare, Map as MapIcon, Trophy } from "lucide-react";
+import {
+  Ticket as TicketIcon,
+  Wallet,
+  Camera,
+  LogOut,
+  MessagesSquare,
+  Map as MapIcon,
+  Trophy,
+} from "lucide-react";
 import { GameModal, GameButton } from "@/ui/game-ui/GamePanel";
 import { useVisit, visitCommand, recoverVisit } from "@/game/venues/store";
 import { siteByKey, HABITATS, type Site } from "@/game/venues/layout";
@@ -21,7 +29,7 @@ function Ticket({ site }: { site: Site }) {
     <GameModal
       title={site.label}
       subtitle={site.street}
-      className="visit-modal"
+      className="game-light visit-modal"
       onClose={() => !busy && useVisit.setState({ gate: null })}
       footer={
         <GameButton disabled={busy} onClick={() => void visitCommand("enter")}>
@@ -33,14 +41,20 @@ function Ticket({ site }: { site: Site }) {
         <p>
           {site.sport === "zoo"
             ? "Jelajahi enam habitat, baca cerita satwa, dan ambil foto bersama teman."
-            : "Main melawan bot atau bersama teman satu channel. Bebas tanding ulang selama kunjungan ini."}
+            : "Lawan bot atau teman satu channel. Main sepuasnya sampai keluar."}
         </p>
-        <div className="visit-price">
-          <span>Tiket satu orang</span>
+        <div className="game-light-card visit-price">
+          <span className="game-light-icon">
+            <TicketIcon size={22} aria-hidden />
+          </span>
+          <span>Tiket per pemain</span>
           <b>{site.fee}</b>
         </div>
         {balance !== undefined && (
-          <div className="visit-price">
+          <div className="game-light-card visit-price">
+            <span className="game-light-icon">
+              <Wallet size={22} aria-hidden />
+            </span>
             <span>{data?.warung ? "Kas usaha" : "Tabungan"}</span>
             <b>{money(balance)}</b>
           </div>
@@ -138,7 +152,7 @@ function Board({ match }: { match: Match }) {
         title={title}
         subtitle={"Lapangan " + (match.court + 1) + " · Tim " + teamName[me.team]}
         onClose={leave}
-        className="visit-modal"
+        className="game-light visit-modal"
         footer={
           <>
             <GameButton onClick={leave}>Kembali ke lapangan</GameButton>
@@ -232,7 +246,7 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
       title={site.label}
       subtitle={football ? "5 lawan 5 · 5 menit atau 5 gol" : "Tim pertama meraih 7 poin menang"}
       onClose={close}
-      className="visit-modal"
+      className="game-light visit-modal"
       footer={
         m?.phase === "playing" ? (
           <GameButton onClick={close}>Tonton di tepi lapangan</GameButton>
@@ -356,7 +370,7 @@ function Inside({ site }: { site: Site }) {
     const animal = HABITATS[board]!;
     return (
       <GameModal
-        className="visit-modal"
+        className="game-light visit-modal"
         title={animal.name}
         subtitle={"Habitat " + (board + 1) + " · Ragunan"}
         onClose={() => useVisit.setState({ board: null })}
@@ -370,7 +384,7 @@ function Inside({ site }: { site: Site }) {
   if (panel === "exit")
     return (
       <GameModal
-        className="visit-modal"
+        className="game-light visit-modal"
         title="Kembali ke Jakarta?"
         onClose={close}
         footer={
@@ -386,7 +400,7 @@ function Inside({ site }: { site: Site }) {
     );
   if (panel === "map")
     return (
-      <GameModal title="Peta Ragunan" className="visit-modal" onClose={close}>
+      <GameModal title="Peta Ragunan" className="game-light visit-modal" onClose={close}>
         <div className="visit-row visit-content">
           <ZooMap large />
           <div>

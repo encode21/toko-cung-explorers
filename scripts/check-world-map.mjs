@@ -30,6 +30,7 @@ const mocks = {
   "@/game/prolog/guidance": { prologDestination: () => undefined },
   react: {
     useEffect: () => {},
+    useCallback: (fn) => fn,
     useRef: (current) => ({ current }),
     useState: (initial) => {
       const i = hookIndex++;
@@ -232,13 +233,13 @@ blocked.props.onClick();
 assert.deepEqual(calls, []);
 reset("gang-gate");
 gang.data = {
-  layout: { gate: { x: -30, z: 100 } },
+  layout: { gate: { x: -12, z: 100 } },
   home: { gang: 1, number: 1 },
   text: { gate: "Gerbang Kampung", address: "Gang :gang, rumah :house" },
 };
 const gate = mapDestination("gang-gate");
-assert.deepEqual([...gate.marker], [-30, 100]);
-assert.deepEqual([...gate.position], [-36.2, 0, 98.2], "the waypoint ends at the directory");
+assert.deepEqual([...gate.marker], [-12, 100]);
+assert.deepEqual([...gate.position], [-18.2, 0, 98.2], "the waypoint ends at the directory");
 const { gateApproach } = load("src/game/gang/model.ts");
 assert.deepEqual([...gateApproach([0, 0.83, 12], gate.position)], [-34, 0, 11]);
 assert.deepEqual([...gateApproach([-34, 0.83, 11], gate.position)], [-34, 0, 92]);

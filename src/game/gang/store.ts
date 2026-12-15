@@ -121,8 +121,8 @@ export async function gangCommand(action: GangCommand["action"], extra: Partial<
       clearGang();
       return null;
     }
-    // Older snapshots still put the portal across the through road to Senopati.
-    if (data.layout.gate.x === -30 && data.layout.gate.z === -60)
+    // Legacy snapshots place the arch on a through road instead of the side entrance.
+    if (data.layout.gate.x === -30 && [-60, 100].includes(data.layout.gate.z))
       data.layout.gate = { ...CITY_GANG_GATE };
     useGang.setState({
       data,

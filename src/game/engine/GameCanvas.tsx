@@ -23,6 +23,7 @@ import {
   useLoader,
 } from "@/ui/hud/travel-loader";
 import { useGame } from "@/state/game-store";
+import { inMonasMuseum } from "@/game/world/expansion-plan";
 import { CityHelipad } from "@/game/mountain/CityHelipad";
 import { SwimmingBeach } from "@/game/swimming/SwimmingBeach";
 import { FishingSpot } from "@/game/fishing/FishingSpot";
@@ -166,7 +167,8 @@ export function GameCanvas() {
   const usaha = place?.art === "usaha";
   const city = place?.art === "kota";
   const site = place?.art === "venue" ? siteByKey(place.key.split("/").pop()) : undefined;
-  const outdoors = city || mountain || gang || (!!site && site.sport !== "padel");
+  const museum = useGame((s) => inMonasMuseum(s.playerPos));
+  const outdoors = (city && !museum) || mountain || gang || (!!site && site.sport !== "padel");
   const runtime = editor.mode === "PLAYER";
   const tier = useRenderBudget(selectBudgetTier);
   const sharp = useRenderBudget((s) => s.sharp);

@@ -39,7 +39,7 @@ if (busTest)
   });
 startGangFixture();
 useGang.setState((state) => ({
-  data: { ...state.data!, layout: { ...state.data!.layout, gate: { x: -30, z: 100 } } },
+  data: { ...state.data!, layout: { ...state.data!.layout, gate: { x: -12, z: 100 } } },
 }));
 const layout = useGang.getState().data!.layout;
 useGang.setState({ inside: area === "gang" ? 1 : null });

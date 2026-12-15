@@ -4,6 +4,7 @@ import { Text } from "@react-three/drei";
 import { useMemo } from "react";
 import { WARUNG_LOTS } from "@/game/warung/lots";
 import { useWarung } from "@/game/warung/store";
+import { WorkshopBuilding } from "@/game/vehicles/ServiceBays";
 import { ArchitectureBatch } from "./ArchitectureBatch";
 import { cityArchitecture } from "./city-architecture";
 import type { BuildingLot as Lot } from "./outdoor-layout";
@@ -27,20 +28,26 @@ export function BuildingLot({ lot, label = lot.label }: { lot: Lot; label?: stri
           position={[0, lot.height / 2, 0]}
         />
       </RigidBody>
-      <ArchitectureBatch items={parts.masonry} surface="masonry" />
-      <ArchitectureBatch items={parts.trim} surface="trim" />
-      <ArchitectureBatch items={parts.glazing} surface="glazing" />
-      {parts.signs.map((sign, index) => (
-        <Text
-          key={index}
-          position={sign.p}
-          fontSize={sign.size}
-          maxWidth={sign.width}
-          color={sign.color}
-        >
-          {sign.text}
-        </Text>
-      ))}
+      {lot.kind === "workshop" ? (
+        <WorkshopBuilding lotId={lot.id} />
+      ) : (
+        <>
+          <ArchitectureBatch items={parts.masonry} surface="masonry" />
+          <ArchitectureBatch items={parts.trim} surface="trim" />
+          <ArchitectureBatch items={parts.glazing} surface="glazing" />
+          {parts.signs.map((sign, index) => (
+            <Text
+              key={index}
+              position={sign.p}
+              fontSize={sign.size}
+              maxWidth={sign.width}
+              color={sign.color}
+            >
+              {sign.text}
+            </Text>
+          ))}
+        </>
+      )}
     </group>
   );
 }

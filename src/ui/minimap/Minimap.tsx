@@ -18,7 +18,7 @@ import { MOSQUE_TERRACE } from "@/game/world/mosque-layout";
 import { CITY_BEACH_BOUNDS } from "@/game/swimming/model";
 import { useClub } from "@/game/club/store";
 import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { CASHIER_POS, SHELVES, STORE, WAREHOUSE } from "@/game/world/layout";
 import { PLACES } from "@/game/world/places";
 import {
@@ -242,20 +242,24 @@ function CityMinimap({
   const MAP = navigation || detailed ? DRIVE_PALETTE : MAP_PALETTE;
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  useEffect(() => {
+  const cache = useRef<HTMLCanvasElement | null>(null);
+  useLayoutEffect(() => {
     let raf = 0;
-    let last = 0;
+    let last = -Infinity;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const c = canvas.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx || size <= 0 || height <= 0 || range <= 0) return;
-    c.width = Math.round(size * dpr);
-    c.height = Math.round(height * dpr);
+    const widthPx = Math.round(size * dpr),
+      heightPx = Math.round(height * dpr);
+    if (c.width !== widthPx) c.width = widthPx;
+    if (c.height !== heightPx) c.height = heightPx;
     // A fixed overview reuses its terrain and labels; only live markers redraw at 15fps.
-    const terrain = detailed && !follow ? document.createElement("canvas") : null;
+    const terrain =
+      detailed && !follow ? (cache.current ??= document.createElement("canvas")) : null;
     if (terrain) {
-      terrain.width = c.width;
-      terrain.height = c.height;
+      if (terrain.width !== widthPx) terrain.width = widthPx;
+      if (terrain.height !== heightPx) terrain.height = heightPx;
     }
     const terrainContext = terrain?.getContext("2d");
     let terrainReady = false;
@@ -610,7 +614,9 @@ function CityMinimap({
       ctx.fill();
       ctx.restore();
     };
-    raf = requestAnimationFrame(draw);
+    // Paint the new projection in the same frame as its DOM pins. Never expose a cleared canvas.
+    if (detailed && !follow) draw(performance.now());
+    else raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, [
     size,

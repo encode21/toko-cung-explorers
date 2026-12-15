@@ -42,18 +42,24 @@ export const CITY_LAKE = {
 };
 export const GBK = { x: -414, z: -393 } as const;
 export const MONAS = { x: -160, z: -1380 } as const;
+// The enclosed museum shares its x/z footprint with both open observation decks.
+export function inMonasMuseum([x, y, z]: readonly [number, number, number]) {
+  return y >= 4 && y < 10 && Math.abs(x - MONAS.x) <= 10.5 && Math.abs(z - MONAS.z) <= 10.5;
+}
 export const PANCORAN = { x: 448, z: -8 } as const;
 export const BLOK_M = { x: -416, z: -42 } as const;
 export const RAGUNAN = { x: 72, z: 632 } as const;
 export const WORKSHOPS = [
   {
     id: "bengkel-jaya",
+    lotId: "kampung-shop-0",
     label: "Bengkel Jaya",
     detail: "Servis motor dan mobil · Barat Toko Cung",
     position: [-24, 0, -20],
   },
   {
     id: "bengkel-jaya-selatan",
+    lotId: "partner-7",
     label: "Bengkel Jaya Selatan",
     detail: "Servis motor dan mobil · Selatan Toko Cung",
     position: [-44, 0, 28],

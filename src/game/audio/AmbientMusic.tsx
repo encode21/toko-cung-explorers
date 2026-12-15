@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { useGame } from "@/state/game-store";
+import { inMonasMuseum } from "@/game/world/expansion-plan";
 import { useMusic } from "./music-store";
 import { getAudioContext } from "./audio-context";
 import { startWorldFeedback } from "./world-feedback";
@@ -18,14 +20,23 @@ export function AmbientMusic() {
     const syncVenueMute = () => {
       const club = useClub.getState();
       const travel = useTravelScene.getState();
-      const showroom = ["venue", "showroom"].includes((travel.mounted ?? travel.target)?.art ?? "");
-      setWorldAudioQuiet(showroom);
-      if (showroom) stopTransportSounds();
+      const quiet =
+        inMonasMuseum(useGame.getState().playerPos) ||
+        ["venue", "showroom"].includes((travel.mounted ?? travel.target)?.art ?? "");
+      setWorldAudioQuiet(quiet);
+      if (quiet) stopTransportSounds();
       setAmbientDucked(
-        showroom || (club.inside && !club.outdoor && useClubYoutubeUi.getState().muted),
+        quiet || (club.inside && !club.outdoor && useClubYoutubeUi.getState().muted),
       );
     };
     syncVenueMute();
+    const unsubscribeMuseum = useGame.subscribe((state, previous) => {
+      if (
+        state.playerPos !== previous.playerPos &&
+        inMonasMuseum(state.playerPos) !== inMonasMuseum(previous.playerPos)
+      )
+        syncVenueMute();
+    });
     const unsubscribeClub = useClub.subscribe((state, previous) => {
       if (state.inside !== previous.inside || state.outdoor !== previous.outdoor) syncVenueMute();
     });
@@ -36,6 +47,7 @@ export function AmbientMusic() {
       if (state.mounted !== previous.mounted || state.target !== previous.target) syncVenueMute();
     });
     return () => {
+      unsubscribeMuseum();
       unsubscribeScene();
       unsubscribeClub();
       unsubscribeMute();

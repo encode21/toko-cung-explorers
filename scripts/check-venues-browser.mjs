@@ -13,7 +13,7 @@ const server = await createServer({
   plugins: [react(), tailwind()],
   resolve: {
     alias: [
-      { find: "@/services/world/client", replacement: root + "/tests/fixtures/hud/client.ts" },
+      { find: "@/services/world/client", replacement: root + "/tests/fixtures/venues/client.ts" },
       {
         find: "@/services/aiApi/npc.functions",
         replacement: root + "/tests/fixtures/hud/npc-api.ts",
@@ -39,7 +39,7 @@ try {
   browser = await chromium.launch({
     channel: "chrome",
     headless: true,
-    args: ["--enable-unsafe-swiftshader"],
+    args: ["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
   });
   const page = await browser.newPage({ viewport: { width: 1792, height: 880 }, hasTouch: true });
   const errors = [];
@@ -50,7 +50,7 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") console.error(m.text().slice(0, 200));
   });
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(server.resolvedUrls.local[0] + "?weather=storm");
   const list = page.locator(".garasi-vehicles");
   await list.waitFor({ timeout: 25000 });
   for (const width of [1792, 844]) {
@@ -110,6 +110,67 @@ try {
   console.log("PASS spending, ticket acknowledgement and queue");
   await page.evaluate(() => window.closeGarage());
   await list.waitFor({ state: "hidden" });
+  await page.evaluate(() => window.showCity());
+  const stage = page.locator(".world-map-stage");
+  await stage.locator("canvas").waitFor();
+  const pin = stage.locator('button[aria-label^="Lihat Republic"]');
+  const pinPos = () =>
+    pin.evaluate((el) => ({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) }));
+  await page.waitForFunction(() => document.querySelector(".world-map-stage canvas")?.width > 350);
+  const orig = await pinPos();
+  const rect = await stage.boundingBox();
+  const mid = { x: rect.width / 2, y: rect.height / 2 };
+  await page.evaluate(() => {
+    const canvas = document.querySelector(".world-map-stage canvas");
+    const ctx = canvas.getContext("2d");
+    window.emptyMapFrames = 0;
+    function sample() {
+      if (!canvas.isConnected) return;
+      if (ctx.getImageData(8, 8, 1, 1).data[3] === 0) window.emptyMapFrames++;
+      requestAnimationFrame(sample);
+    }
+    sample();
+  });
+  await page.mouse.move(orig.x, orig.y);
+  await page.mouse.down();
+  await page.mouse.move(orig.x + 80, orig.y + 38, { steps: 12 });
+  await page.mouse.up();
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  const moved = await pinPos();
+  assert(Math.abs(moved.x - orig.x - 80) < 1 && Math.abs(moved.y - orig.y - 38) < 1);
+  await page.getByRole("button", { name: "Perkecil peta" }).click();
+  await page.waitForTimeout(620);
+  const out = await pinPos();
+  assert(Math.abs((out.x - mid.x) / (moved.x - mid.x) - 0.8) < 0.01);
+  await page.getByRole("button", { name: "Perbesar peta" }).click();
+  await page.waitForTimeout(620);
+  const back = await pinPos();
+  assert(Math.abs(back.x - moved.x) < 0.5 && Math.abs(back.y - moved.y) < 0.5);
+  await page.mouse.move(back.x, back.y);
+  await page.mouse.wheel(0, -106);
+  await page.waitForTimeout(610);
+  assert(Math.abs((await pinPos()).x - back.x) < 1);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, distances) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: distances.map((d, id) => ({ id, x: mid.x + d, y: mid.y })),
+    });
+  await touch("touchStart", [-55, 55]);
+  await touch("touchMove", [-77, 77]);
+  await page.waitForTimeout(100);
+  const pinch = await pinPos();
+  await touch("touchEnd", []);
+  assert(Math.abs((pinch.x - mid.x) / (back.x - mid.x) - 1.4) < 0.03);
+  assert.equal(await page.evaluate(() => window.emptyMapFrames), 0);
+  await pin.click();
+  await page.getByRole("button", { name: "Petunjuk Jalan" }).waitFor({ timeout: 2000 });
+  await page.evaluate(() => window.closeGarage());
+  await stage.waitFor({ state: "hidden" });
+  console.log(
+    "PASS city drag from pin, zoom in/out, cursor anchor, pinch, no blank frames and location click",
+  );
+
   for (const width of [1792, 844]) {
     await page.setViewportSize({ width, height: width === 844 ? 390 : 880 });
     for (const site of SITES) {
@@ -117,6 +178,37 @@ try {
       await page
         .getByRole("button", { name: "Bayar " + site.fee + " & masuk" })
         .waitFor({ timeout: 3000 });
+      await page
+        .locator(".game-panel.game-light.visit-modal .game-light-card")
+        .first()
+        .waitFor({ timeout: 2000 });
+      if (site.key === "republic" && process.env.VENUE_SHOTS)
+        await page.screenshot({ path: process.env.VENUE_SHOTS + "/" + width + "-ticket.png" });
+      if (site.key === "ragunan" && process.env.VENUE_SHOTS)
+        await page.screenshot({
+          path: process.env.VENUE_SHOTS + "/" + width + "-ragunan-ticket.png",
+        });
+      if (site.key === "ragunan" && width === 1792) {
+        await page.evaluate(() => (window.gateTest = { ready: false, requests: [] }));
+        const buy = page.getByRole("button", { name: "Bayar " + site.fee + " & masuk" });
+        await buy.click();
+        await page.getByText(/Saldo belum dipotong/).waitFor({ timeout: 2400 });
+        await page.evaluate(() => (window.gateTest.ready = true));
+        await buy.click();
+        await page.waitForFunction(() => window.gateTest.requests.includes("join"), null, {
+          timeout: 3000,
+        });
+        const state = await page.evaluate(() => {
+          const t = window.gateTest;
+          delete window.gateTest;
+          return t;
+        });
+        assert.deepEqual(state.requests, ["mobility", "mobility", "venues", "join"]);
+        assert.deepEqual(state.position, site.returnPoint);
+        console.log(
+          "PASS failed sync never charges, fresh gate pose precedes payment and lease refresh",
+        );
+      }
       await page.evaluate((k) => window.showVenue(k), site.key);
       await page.waitForFunction((k) => document.body.dataset.ready === k, site.key, {
         timeout: 17000,
@@ -146,6 +238,31 @@ try {
   }
   await page.evaluate(() => window.expireVisit());
   console.log("PASS expired visit returns to the gate and clears the match");
+  await page.evaluate(() => window.showBus());
+  const kemang = page.getByRole("button", { name: /Halte Kemang/ });
+  await kemang.waitFor({ timeout: 2500 });
+  if (process.env.VENUE_SHOTS)
+    await page.screenshot({ path: process.env.VENUE_SHOTS + "/halte-antasari.png" });
+  await kemang.click({ timeout: 2500 });
+  await page.getByText(/Posisi belum tersambung/).waitFor({ timeout: 2200 });
+  await page.evaluate(() => (window.gateTest.ready = true));
+  await kemang.click({ timeout: 2500 });
+  await kemang.waitFor({ state: "hidden", timeout: 2500 });
+  const bus = await page.evaluate(() => window.finishBus());
+  assert.deepEqual(bus.requests, ["bus", "mobility", "mobility", "bus"]);
+  assert.deepEqual(bus.position, [-183.35, 1.06, 456]);
+  assert.equal(bus.ticket.from, "tj-antasari");
+  assert.equal(bus.ticket.to, "tj-kemang");
+  assert.equal(bus.ticket.channel, "CHANNEL-01");
+  assert.equal(bus.ticket.departureAt, 12000);
+  assert(bus.currentTab && bus.arrived && bus.paid === 6500);
+  console.log("PASS Antasari → Kemang, sync retry, one fare, arrival");
+  await page.evaluate(() => window.resumeAudioContext());
+  if (process.env.VENUE_SHOTS) {
+    await page.evaluate(() => window.showFront());
+    await page.waitForTimeout(1250);
+    await page.screenshot({ path: process.env.VENUE_SHOTS + "/republic-front.png" });
+  }
   await page.evaluate(() => window.showMonas());
   await page.waitForFunction(() => document.body.dataset.closed === "true", null, {
     timeout: 9500,
@@ -157,6 +274,13 @@ try {
     await page.waitForFunction((i) => document.body.dataset.ready === "monas-" + i, level, {
       timeout: 9500,
     });
+    await page.waitForFunction(
+      (outside) =>
+        document.body.dataset.weather === String(outside) &&
+        document.body.dataset.audio === String(outside),
+      level !== 1,
+      { timeout: 4500 },
+    );
     if (level === 0)
       await page.waitForFunction(() => document.body.dataset.open === "true", null, {
         timeout: 5000,
@@ -167,6 +291,10 @@ try {
     }
     if (index === 4) break;
     await page.evaluate(() => window.openLift());
+    if (level === 1 && process.env.VENUE_SHOTS) {
+      await page.getByRole("button", { name: /Pelataran Cawan/ }).waitFor();
+      await page.screenshot({ path: process.env.VENUE_SHOTS + "/monas-lift.png" });
+    }
     if (level !== 0)
       await page
         .getByRole("button", {
@@ -175,13 +303,36 @@ try {
         })
         .click();
   }
-  console.log("PASS Monas lift, museum, 17 m, 115 m and exit");
+  console.log("PASS Monas storm and outdoor audio off in museum, restored at 17 m, 115 m and exit");
   await page.evaluate(() => window.showWorkshop());
-  await page.getByRole("button", { name: /Servis · Rp75.000/ }).click();
-  await page.getByRole("button", { name: "Bayar Rp75.000" }).waitFor();
-  await page.getByRole("button", { name: "Nanti" }).click();
-  await page.getByRole("button", { name: /Servis · Rp75.000/ }).waitFor();
-  console.log("PASS workshop quote and cancellation");
+  const repair = page.getByRole("button", { name: /Servis · Rp75.000/ });
+  const pay = page.getByRole("button", { name: "Bayar Rp75.000" });
+  const parked = () =>
+    page.waitForFunction(
+      () => window.serviceTest.phase === "parked" && window.serviceTest.shutter === 1,
+    );
+  await parked();
+  for (const purchase of [false, true]) {
+    await repair.click();
+    await page.getByText("Masuk bengkel…").waitFor();
+    assert.equal(await pay.count(), 0);
+    if (!purchase && process.env.VENUE_SHOTS) {
+      await page.waitForTimeout(1180);
+      await page.screenshot({ path: process.env.VENUE_SHOTS + "/bengkel-masuk.png" });
+    }
+    await pay.waitFor();
+    await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
+    if (purchase && process.env.VENUE_SHOTS)
+      await page.screenshot({ path: process.env.VENUE_SHOTS + "/bengkel-biaya.png" });
+    await (purchase ? pay : page.getByRole("button", { name: "Nanti" })).click();
+    await page.getByText("Keluar bengkel…").waitFor();
+    await parked();
+    const state = await page.evaluate(() => window.serviceTest);
+    assert.equal(state.dented, !purchase);
+    assert.deepEqual(state.payments, purchase ? [["mine", 10, 75000]] : []);
+  }
+  assert.equal(await repair.count(), 0);
+  console.log("PASS workshop shutter, entry, quote, cancel, payment, repaired exit");
   await page.evaluate(() => window.travelCheck());
   console.log("PASS TravelLoader city → Ragunan → city");
   assert.deepEqual(errors, []);

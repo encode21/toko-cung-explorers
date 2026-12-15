@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { enterGang, leaveGang, gangCommand, busToGangBlocked, useGang } from "@/game/gang/store";
+import { syncMobilityPosition } from "@/game/mobility/store";
 import { createId } from "@/lib/id";
 import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
@@ -99,6 +100,54 @@ function intoGang(gang?: number): BusLeg {
     },
   };
 }
+// Retain the id if a payment response is lost during this departure.
+let fare: { from: StopId; departureAt: number; requestId: string } | undefined;
+async function payFare(
+  from: StopId,
+  to: BusDestination | BrtId,
+  departureAt: number,
+  boardingToken?: string,
+  gang?: number,
+) {
+  const session = await syncMobilityPosition();
+  if (!session) throw new Error("Posisi belum tersambung. Coba lagi di halte.");
+  const origin = busStopAt(from);
+  const [x, y, z] = useGame.getState().playerPos;
+  if (
+    !origin ||
+    Math.hypot(x - origin.board[0], z - origin.board[2]) > 4.5 ||
+    Math.abs(y - 0.83) >= 2 ||
+    busToGangBlocked()
+  )
+    throw new Error("Dekati halte dulu untuk naik bus.");
+  if (busNow() >= departureAt || useBusTravel.getState().from !== from)
+    throw new Error("Bus sudah berangkat. Tunggu bus berikutnya.");
+  if (fare?.from !== from || fare.departureAt !== departureAt)
+    fare = { from, departureAt, requestId: createId() };
+  const {
+    kas: { cash, savings },
+  } = await worldRequest<{ kas: { cash: number | null; savings: number } }>("bus", {
+    action: "ride",
+    ...session,
+    ...fare,
+    to,
+    ...(boardingToken ? { boardingToken } : {}),
+    ...(to === "gang" && gang ? { gang } : {}),
+  });
+  fare = undefined;
+  useWarung.setState(({ data }) =>
+    data
+      ? {
+          data: {
+            ...data,
+            savings,
+            warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
+          },
+        }
+      : {},
+  );
+}
+
 /** `gang`: which kampung to ride to (to === "gang"); omitted = the rider's own kampung. */
 export async function rideBus(to: BusDestination | BrtId, gang?: number) {
   const { from, busy } = useBusTravel.getState();
@@ -122,25 +171,7 @@ export async function rideBus(to: BusDestination | BrtId, gang?: number) {
       destination = brtStop(to);
     useBusTravel.setState({ busy: true, error: "" });
     try {
-      const result = await worldRequest<{ kas: { cash: number | null; savings: number } }>("bus", {
-        action: "ride",
-        from,
-        to,
-        requestId: createId(),
-        departureAt: w.departureAt,
-      });
-      const { cash, savings } = result.kas;
-      useWarung.setState(({ data }) =>
-        data
-          ? {
-              data: {
-                ...data,
-                savings,
-                warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
-              },
-            }
-          : {},
-      );
+      await payFare(from, to, w.departureAt);
       useBusTravel.setState({ from: null });
       await startBusRide({
         title: "TransJakarta · " + destination.name,
@@ -183,21 +214,7 @@ export async function rideBus(to: BusDestination | BrtId, gang?: number) {
       const data = await gangCommand("read");
       if (!data?.enabled) throw new Error("Gang Kampung belum tersedia. Coba lagi sebentar.");
     }
-    const r = await worldRequest<{ kas: { cash: number | null } }>("bus", {
-      action: "ride",
-      from,
-      to,
-      requestId: createId(),
-      departureAt: boarding.departureAt,
-      boardingToken: boarding.boardingToken,
-      ...(to === "gang" && gang ? { gang } : {}),
-    });
-    if (r.kas.cash != null)
-      useWarung.setState((w) =>
-        w.data?.warung
-          ? { data: { ...w.data, warung: { ...w.data.warung, cash: r.kas.cash! } } }
-          : w,
-      );
+    await payFare(from, to, boarding.departureAt, boarding.boardingToken, gang);
     const legs: BusLeg[] = [];
     const cityFrom: "kota" | "gerbang" | "pasar" = from === "kampung" ? "gerbang" : from;
     const destinationGang =

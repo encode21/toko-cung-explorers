@@ -59,8 +59,7 @@
 .visit-hud .visit-mini {
   padding: 4px;
 }
-.visit-hud .visit-bar button:first-child,
-.visit-modal button[aria-pressed="true"] {
+.visit-hud .visit-bar button:first-child {
   background: #137f9a;
   color: white;
   box-shadow: inset 0 -3px #0a5162;
@@ -80,8 +79,7 @@
   color: white;
   background: #158aa9;
 }
-.visit-actions button:last-child,
-.visit-modal .game-panel-footer .game-button:last-child {
+.visit-actions button:last-child {
   background: #eb772e;
   color: white;
 }
@@ -92,13 +90,16 @@
   display: grid;
   gap: 12px;
   font-weight: 600;
-  color: #60452f;
+  color: #79584d;
   font-size: 14px;
   line-height: 1.55;
   padding: 4px;
 }
 .visit-content [role="alert"] {
-  color: #ac3527;
+  color: #8a4129;
+  background: #fbe4d8;
+  padding: 9px 12px;
+  border-radius: 14px;
 }
 .visit-price,
 .visit-row,
@@ -108,10 +109,16 @@
   align-items: center;
 }
 .visit-price {
-  background: #fff3dc;
-  padding: 10px 14px;
-  border-radius: 14px;
+  font-variant-numeric: tabular-nums;
   justify-content: space-between;
+}
+.visit-modal .visit-content button[aria-pressed="true"] {
+  background: #fff0ce;
+  color: #79584d;
+  box-shadow: inset 0 0 0 2px #ffa415;
+}
+.game-light.visit-modal .game-panel-footer .game-button:not(:disabled):not(.game-button-soft) {
+  color: #103f50;
 }
 .visit-row > * {
   flex: 1;
@@ -137,6 +144,14 @@
   .visit-content {
     gap: 7px;
     font-size: 13px;
+  }
+  .visit-modal .visit-price {
+    padding: 5px 10px;
+  }
+  .visit-price .game-light-icon {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
   }
   .visit-actions {
     bottom: 24px;

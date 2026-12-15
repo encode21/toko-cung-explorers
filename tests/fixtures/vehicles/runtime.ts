@@ -1,5 +1,5 @@
 import { startMinigames, miniCommand, useMinigames } from "@/game/minigames/store";
-import { startMobility, useMobility, mobilityCommand } from "@/game/mobility/store";
+import { startMobility, useMobility, mobilityCommand, syncMobilityPosition } from "@/game/mobility/store";
 import { connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { useNet } from "@/net/net-store";
@@ -14,6 +14,7 @@ export async function startMobilityFixture() {
   const joinedAt = Date.now();
   useNet.setState({ name, roster: [{ id: connectionId, name, avatar: avatarFromSeed(connectionId), joinedAt, available: true }] });
   await fetch("/mobility-api/qa/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ connectionId }) });
+  qa.syncMobilityPosition = syncMobilityPosition;
   qa.mobility = useMobility; qa.mobilityCommand = mobilityCommand; qa.connectionId = connectionId;
   qa.ridePose = (id: string) => renderedVehicles.get(id);
   qa.vehicleDoor = (id: string, seat: number) => vehicleAccess.get(id)?.(seat);

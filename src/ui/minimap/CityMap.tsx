@@ -1,4 +1,4 @@
-import { PLAY_AREAS } from "@/game/world/expansion-plan";
+import { useMapGestures, MIN_RANGE, MAX_RANGE } from "./use-map-gestures";
 import { GangMap } from "@/game/gang/GangMap";
 import { useGang, useGangMap } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
@@ -35,14 +35,6 @@ import "./world-map.css";
 
 type MapSpot = Omit<MapDestination, "id"> & { id: MapDestination["id"] | "active-quest" };
 
-// Fit the whole city, then the southern districts, then the original town.
-const CITY_BOUNDS = {
-  minX: Math.min(...PLAY_AREAS.map((r) => r.minX)),
-  maxX: Math.max(...PLAY_AREAS.map((r) => r.maxX)),
-  minZ: Math.min(...PLAY_AREAS.map((r) => r.minZ)),
-  maxZ: Math.max(...PLAY_AREAS.map((r) => r.maxZ)),
-};
-const ZOOMS = [240 / (CITY_BOUNDS.maxZ - CITY_BOUNDS.minZ + 80), 240 / 1340, 1, 1.7, 2.8];
 const CITY_PINS = new Set([
   "venue-mampang",
   "venue-blok-m",
@@ -86,7 +78,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
 
-  const [center, setCenter] = useState<{ x: number; z: number } | null>(() => {
+  const [center, setCenter] = useState<{ x: number; z: number; range?: number } | null>(() => {
     const [x, , z] = useGame.getState().playerPos;
     return !isMountainPosition(x, z) &&
       Math.abs(x) < 1500 &&
@@ -95,7 +87,6 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
       ? { x, z }
       : null;
   });
-  const [zoom, setZoom] = useState(2);
   const [showLots, setShowLots] = useState(() => useMapFocus.getState().lots);
   const [selectedLot, setSelectedLot] = useState<number | null>(null);
   const lotCards = useWarung((s) => s.lots);
@@ -104,7 +95,6 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const warungBusy = useWarung((s) => s.busy);
   useEffect(() => useMapFocus.setState({ lots: false }), []);
   const stage = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number; cx: number; cz: number } | null>(null);
   const playerPos = useGame((s) => s.playerPos);
   const waypoint = useGame((s) => s.waypoint);
   const underground = useClub((s) => s.inside && !s.outdoor);
@@ -132,9 +122,11 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     return () => observer.disconnect();
   }, []);
 
-  const range = underground ? 36 : 240 / ZOOMS[zoom]!;
-  const focusZ = zoom === 0 ? (CITY_BOUNDS.minZ + CITY_BOUNDS.maxZ) / 2 : zoom === 1 ? 80 : 8;
-  const view = { ...size, range, x: center?.x ?? 0, z: center?.z ?? (underground ? 0 : focusZ) };
+  const range = underground ? 36 : (center?.range ?? 240);
+  const view = { ...size, range, x: center?.x ?? 0, z: center?.z ?? (underground ? 0 : 8) };
+  const gestures = useMapGestures(stage, view, underground, setCenter);
+  const pixelsPerMeter = Math.min(size.width, size.height) / range;
+  const compact = range > 390;
   const project = (x: number, z: number) => projectMapPoint(x, z, view);
   const spots: MapSpot[] = underground ? [] : [...MAP_DESTINATIONS];
   const gate = gang && !underground ? mapDestination("gang-gate") : null;
@@ -165,11 +157,12 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     .filter((s) => !s.interior)
     .filter(
       (s) =>
-        zoom >= 2 ||
+        !compact ||
+        (s.icon === "racket" && pixelsPerMeter >= 0.82) ||
         s.id === waypoint ||
         s.id === "active-quest" ||
         CITY_PINS.has(s.id) ||
-        (zoom === 1 && SOUTH_PINS.has(s.id)),
+        (range <= 1550 && SOUTH_PINS.has(s.id)),
     )
     .map((s) => ({
       ...s,
@@ -211,7 +204,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
         .map((p) => ({ id: p.id, x: p.x, y: p.y })),
       ...lotPins.filter((l) => l.card).map((l) => ({ id: `lot-${l.lot}`, x: l.x, y: l.y })),
     ],
-    zoom < 2,
+    compact,
   );
   const lotSel = selectedLot === null ? null : (lotPins.find((l) => l.lot === selectedLot) ?? null);
   const me = project(playerPos[0], playerPos[2]);
@@ -320,37 +313,8 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
       <div
         ref={stage}
         className="game-map-stage world-map-stage"
-        data-overview={zoom < 2 || undefined}
-        onPointerDown={(event) => {
-          if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
-          drag.current = {
-            id: event.pointerId,
-            x: event.clientX,
-            y: event.clientY,
-            cx: view.x,
-            cz: view.z,
-          };
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          const start = drag.current;
-          if (!start || start.id !== event.pointerId) return;
-          const scale = Math.min(size.width, size.height) / range;
-          const b = underground ? { minX: -16, maxX: 16, minZ: -16, maxZ: 16 } : CITY_BOUNDS;
-          setCenter({
-            x: Math.max(b.minX, Math.min(b.maxX, start.cx - (event.clientX - start.x) / scale)),
-            z: Math.max(b.minZ, Math.min(b.maxZ, start.cz - (event.clientY - start.y) / scale)),
-          });
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
-        onLostPointerCapture={() => {
-          drag.current = null;
-        }}
+        data-overview={compact || undefined}
+        {...gestures.handlers}
       >
         <Minimap
           size={size.width}
@@ -372,7 +336,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             aria-label={`Lihat ${p.label}`}
             aria-haspopup="dialog"
             data-active={waypoint === p.id}
-            data-central={(zoom === 0 && p.id === "venue-mampang") || undefined}
+            data-central={(range > 1550 && p.id === "venue-mampang") || undefined}
             onClick={() => setSelectedId(p.id)}
           >
             <span className="world-map-disc">
@@ -441,19 +405,16 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             <button
               type="button"
               aria-label="Perbesar peta"
-              disabled={zoom >= ZOOMS.length - 1}
-              onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))}
+              disabled={range <= MIN_RANGE}
+              onClick={() => gestures.zoom(1 / 1.25)}
             >
               +
             </button>
             <button
               type="button"
               aria-label="Perkecil peta"
-              disabled={zoom === 0}
-              onClick={() => {
-                if (zoom <= 2) setCenter(null);
-                setZoom((z) => Math.max(0, z - 1));
-              }}
+              disabled={range >= MAX_RANGE}
+              onClick={() => gestures.zoom(1.25)}
             >
               −
             </button>

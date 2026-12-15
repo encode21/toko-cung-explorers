@@ -35,7 +35,11 @@ function setup(from, fail = false, simulate = false) {
     layout: { origin: [6000, 0, 3000], house_spacing: 24 },
   };
   const stop =
-    from === "kampung" ? routes.kampungBusStop(data.layout.origin) : routes.BUS_STOPS[from];
+    from === "kampung"
+      ? routes.kampungBusStop(data.layout.origin)
+      : brt.isBrt(from)
+        ? brt.brtStop(from)
+        : routes.BUS_STOPS[from];
   const useGang = create(() => ({ data, inside: from === "kampung" ? 1 : null }));
   const useGame = create(() => ({
     playerPos: stop.board,
@@ -44,11 +48,14 @@ function setup(from, fail = false, simulate = false) {
   }));
   const useWarung = create(() => ({ data: { warung: { cash: 10000 } } }));
   let available = true;
+  const session = { channel: "CHANNEL-01", connectionId: "tab-id" };
+  const mobility = { syncMobilityPosition: async () => session };
   const requests = [],
     trips = [];
   const exports = {};
   new Function("require", "exports", compiled)((name) => {
     if (name === "zustand") return { create };
+    if (name === "@/game/mobility/store") return mobility;
     if (name === "./road-path") return road;
     if (name === "./transjakarta") return brt;
     if (name === "./bus-routes") return routes;
@@ -56,6 +63,7 @@ function setup(from, fail = false, simulate = false) {
       return { claimBusControl: async () => true, releaseBusControl: () => {} };
     if (name === "./bus-service")
       return {
+        useBusService: { getState: () => ({ synced: true }) },
         busBoarding: () => ({
           canBoard: available,
           arrivalAt: 0,
@@ -102,6 +110,8 @@ function setup(from, fail = false, simulate = false) {
   }, exports);
   return {
     ...exports,
+    session,
+    mobility,
     useGame,
     useGang,
     useWarung,
@@ -114,13 +124,50 @@ function setup(from, fail = false, simulate = false) {
   };
 }
 
+test("Antasari only charges after a fresh position in the same tab and one tap starts a single ride", async () => {
+  const s = setup("tj-antasari");
+  s.openBusMenu("tj-antasari");
+  s.mobility.syncMobilityPosition = async () => null;
+  await s.rideBus("tj-kemang");
+  assert.match(s.useBusTravel.getState().error, /Posisi/);
+  assert.equal(s.requests.length, 0);
+  s.mobility.syncMobilityPosition = async () => s.session;
+  await Promise.all([s.rideBus("tj-kemang"), s.rideBus("tj-kemang")]);
+  assert.deepEqual(s.requests, [
+    [
+      "bus",
+      {
+        action: "ride",
+        ...s.session,
+        from: "tj-antasari",
+        to: "tj-kemang",
+        requestId: "test-id",
+        departureAt: 12000,
+      },
+    ],
+  ]);
+  assert.equal(s.trips.length, 1);
+  assert.deepEqual(s.useGame.getState().pendingTeleport, brt.brtStop("tj-kemang").board);
+});
+
+test("walking away during the boarding sync never sends a fare", async () => {
+  const s = setup("tj-antasari");
+  s.openBusMenu("tj-antasari");
+  s.mobility.syncMobilityPosition = async () => {
+    s.useGame.setState({ playerPos: [0, 0.83, 3] });
+    return s.session;
+  };
+  await s.rideBus("tj-kemang");
+  assert.equal(s.requests.length, 0);
+  assert.equal(s.trips.length, 0);
+});
+
 test("paying at a newly arrived bus starts movement without waiting out its 20-second ticket window", async () => {
   for (const from of ["kota", "kampung"]) {
     const s = setup(from, false, true);
     s.openBusMenu(from);
     const paid = s.rideBus("pasar");
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise(setImmediate);
     assert.equal(s.ride.useBusRide.getState().riding, true);
     const start = { ...s.ride.busPose };
     for (let i = 0; i < 420; i++) s.ride.tickBusRide(1 / 60);
@@ -145,6 +192,7 @@ for (const to of ["kota", "gerbang", "pasar", "keliling"])
       {
         action: "ride",
         from: "kampung",
+        ...s.session,
         to,
         requestId: "test-id",
         departureAt: 20000,
@@ -264,8 +312,7 @@ test("skipping still reaches the selected kampung or returns to the tour's origi
     s.useGang.setState({ inside });
     s.openBusMenu(from);
     const paid = s.rideBus(to, gang);
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise(setImmediate);
     if (to === "keliling") s.useGang.setState({ inside: null });
     s.ride.skipBusRide();
     for (let i = 0; i < 60; i++) {
@@ -284,8 +331,7 @@ test("paid tours and kampung trips finish every leg without Skip or another fare
       const s = setup(from, false, true);
       s.openBusMenu(from);
       const paid = s.rideBus(to, to === "gang" ? 3 : undefined);
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise(setImmediate);
       for (let i = 0; i < 60 * 400 && s.ride.useBusRide.getState().riding; i++) {
         s.ride.tickBusRide(1 / 60);
         await Promise.resolve();

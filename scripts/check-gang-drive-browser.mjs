@@ -141,7 +141,8 @@ try {
   const door = await rider.evaluate((id) => window.vehicleDoor(id, 1), bike.id);
   assert(door, "Passenger door is accessible");
   await rider.evaluate((p) => window.obbyQA.place(...p), door);
-  await rider.waitForTimeout(700);
+  // The roster arrives over local presence before the HTTP poll knows the passenger is ready.
+  await rider.waitForFunction(() => window.syncMobilityPosition(), null, { timeout: 8000, polling: 250 });
   await page.getByRole("button", { name: "Ajak bonceng", exact: true }).click();
   await rider.getByRole("button", { name: "Terima", exact: true }).click();
   await page.waitForFunction((id) => {
@@ -163,11 +164,19 @@ try {
     await page.keyboard.down("Space"); await page.waitForTimeout(600); await page.keyboard.up("Space");
     await page.waitForTimeout(1200);
   };
-  // Line up on the southbound lane just inside the city gate, then drive through it.
+  // The old approach is now a through road to Kemang and Ragunan.
   await page.evaluate(
     (id) => window.vehicleJumps.set(id, { x: -28.4, y: 0, z: 95, yaw: 0, speed: 0 }),
     bike.id,
   );
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: output + "/through-road.png" });
+  await drive(() => window.game.getState().playerPos[2] > 109);
+  assert.equal((await state()).inside, null, "the main road must not activate Gerbang Kampung");
+  await page.evaluate((id) => {
+    const gate = window.gang.getState().data.layout.gate;
+    window.vehicleJumps.set(id, { x: gate.x, y: 0, z: gate.z - 5, yaw: 0, speed: 0 });
+  }, bike.id);
   await page.waitForTimeout(500);
   await drive(() => window.gang.getState().inside !== null);
   const inGang = await state();
@@ -193,7 +202,7 @@ try {
   report.back = back;
   assert.equal(back.seated, 2, "still driving after leaving the gang");
   assert(
-    Math.abs(back.ride.x + 31.6) < 4 && back.ride.z > 75 && back.ride.z < 100,
+    Math.abs(back.ride.x - back.gate.x + 1.6) < 4 && back.ride.z > 75 && back.ride.z < 100,
     `ride back at the city gate: ${JSON.stringify(back)}`,
   );
   assert(back.ground, "city ground under the player");
@@ -223,7 +232,7 @@ try {
   );
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
-  console.log("PASS: driver and passenger cross both portals, then the empty shared bike returns to parking");
+  console.log("PASS: through road stays clear, driver and passenger cross both portals, then the empty shared bike returns to parking");
 } finally {
   await browser?.close();
   await server.close();

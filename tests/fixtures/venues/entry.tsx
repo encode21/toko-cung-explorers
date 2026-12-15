@@ -1,9 +1,26 @@
+import { useWarung } from "@/game/warung/store";
+import { BusTravelPanel } from "@/ui/hud/BusTravelPanel";
+import { syncBusService } from "@/game/world/bus-service";
+import { openBusMenu } from "@/game/world/halte-actions";
+import { brtStop } from "@/game/world/transjakarta";
+import { useBusRide, tickBusRide, skipBusRide } from "@/game/world/bus-ride";
+import { CityMap } from "@/ui/minimap/CityMap";
 import { Monas } from "@/game/venues/Monas";
 import { monasStop } from "@/game/venues/monas-lift";
 import { MonasLift } from "@/ui/hud/MonasLift";
 import { useMobility } from "@/game/mobility/store";
+import { BUILDING_LOTS } from "@/game/world/outdoor-layout";
+import { BuildingLot } from "@/game/world/BuildingLot";
+import { VenueFronts } from "@/game/venues/VenueFronts";
+import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
+import { syncDamage, useDents } from "@/game/vehicles/damage";
+import { workshopCamera, useWorkshop } from "@/game/vehicles/workshop";
 import { WorkshopHud } from "@/ui/hud/WorkshopHud";
-import { WORKSHOPS, MONAS } from "@/game/world/expansion-plan";
+import { AmbientMusic } from "@/game/audio/AmbientMusic";
+import { worldAudioAudible, audioAudible } from "@/game/audio/audio-manager";
+import { resumeAudioContext } from "@/game/audio/audio-context";
+import { Rain } from "@/game/weather/Rain";
+import { WORKSHOPS, MONAS, inMonasMuseum } from "@/game/world/expansion-plan";
 import { Model } from "@/game/world/Model";
 import { useSceneTravel } from "@/game/engine/use-scene-travel";
 import {
@@ -37,6 +54,7 @@ import { connectionId } from "@/net/channel-store";
 import { newMatch, step } from "../../../relay/sports.mjs";
 import "@/styles.css";
 import "@/ui/hud/showroom-panel.css";
+import "@/ui/hud/travel-loader.css";
 
 const cars = Array.from({ length: 16 }, (_, i) => ({
   id: "test-" + i,
@@ -90,6 +108,7 @@ function render(key: string, mode = "scene") {
         if (useGame.getState().pendingTeleport !== prev.returnPoint) throw new Error("Wrong exit");
       }
       useGame.setState({ playerPos: v.returnPoint, pendingTeleport: null, overlay: "none" });
+      useWarung.setState({ data: { warung: { cash: key === "ragunan" ? 16040104 : 16093804 } } });
       const gate = contextActions().find((a) => a.id === v.id);
       if (!gate) throw new Error("No interaction at " + key);
       gate.execute();
@@ -159,9 +178,16 @@ function expireVisit() {
   )
     throw new Error("Expired ticket must return to the gate");
 }
+function GalleryWeather() {
+  const museum = useGame((s) => inMonasMuseum(s.playerPos));
+  return museum ? null : <Rain />;
+}
+
 function MonasCheck() {
   const { world, rapier } = useRapier();
   useFrame(({ camera, scene }) => {
+    document.body.dataset.weather = String(!!scene.getObjectByName("WeatherRain")?.visible);
+    document.body.dataset.audio = audioAudible() ? String(worldAudioAudible()) : "suspended";
     const pending = useGame.getState().pendingTeleport;
     if (pending) useGame.setState({ playerPos: pending, pendingTeleport: null });
     const [x, y, z] = useGame.getState().playerPos,
@@ -202,7 +228,9 @@ function showMonas() {
       data-game-ui-root
       style={{ width: "100vw", height: "100dvh" }}
     >
+      <AmbientMusic />
       <Canvas camera={{ fov: 58 }}>
+        <GalleryWeather />
         <color attach="background" args={["#9cd6ff"]} />
         <hemisphereLight intensity={1.8} />
         <directionalLight position={[4, 10, 2]} intensity={1.3} />
@@ -227,27 +255,121 @@ function openLift() {
   if (!act) throw new Error("Missing lift action");
   act.execute();
 }
+function WorkshopCheck({ lot }) {
+  useFrame(({ scene }) => {
+    const shutter = scene.getObjectByName("shutter-" + lot.id);
+    if (!shutter) return;
+    const t = (window as any).serviceTest;
+    t.shutter = shutter.scale.y;
+    t.dented = !!useDents.getState()["ride-mine"];
+    t.phase = useWorkshop.getState().service?.phase || "parked";
+  });
+  return null;
+}
+
 function showWorkshop() {
   const [x, , z] = WORKSHOPS[0].position;
-  useGame.setState({ playerPos: [x, 0.83, z] });
-  useMobility.setState({
-    vehicles: [
-      {
-        id: "mine",
-        mine: true,
-        model: "car",
-        pose: { x, y: 0, z, speed: 0, yaw: 0 },
-        damage: { power: 0.95, at: 10, fee: 75000 },
-        occupants: [],
-      },
-    ],
-  });
+  const lot = BUILDING_LOTS.find((l) => l.id === WORKSHOPS[0].lotId)!;
+  useGame.setState({ playerPos: [x, 0.83, z], pendingTeleport: null });
+  const vehicle = {
+    id: "mine",
+    mine: true,
+    personal: true,
+    model: "car",
+    color: "#173460",
+    pose: { x, y: 0, z, speed: 0, yaw: 0 },
+    revision: 1,
+    damage: { id: "ride-mine", x: -0.7, z: 1, power: 0.95, at: 10, fee: 75000 },
+    occupants: [],
+  };
+  (window as any).serviceTest = { vehicle, payments: [] };
+  useMobility.setState({ vehicles: [vehicle] });
+  syncDamage([vehicle]);
   root.render(
     <div className="game-ui world-viewport" data-game-ui-root>
+      <Canvas
+        key="workshop"
+        camera={{ fov: 53 }}
+        onCreated={({ camera }) => workshopCamera(camera, lot)}
+      >
+        <color attach="background" args={["#a4cdea"]} />
+        <hemisphereLight intensity={1.8} />
+        <directionalLight position={[-5, 10, 4]} intensity={1.5} />
+        <mesh position={[x, -0.1, z]}>
+          <boxGeometry args={[60, 0.2, 60]} />
+          <meshStandardMaterial color="#6c7074" />
+        </mesh>
+        <Suspense fallback={null}>
+          <Physics>
+            <BuildingLot lot={lot} />
+            <PlayerVehicles />
+            <WorkshopCheck lot={lot} />
+          </Physics>
+        </Suspense>
+      </Canvas>
       <WorkshopHud />
     </div>,
   );
 }
+
+async function showBus() {
+  useGame.setState({ playerPos: brtStop("tj-antasari").board, pendingTeleport: null });
+  useWarung.setState({ data: { warung: { cash: 10000 } } });
+  (window as any).gateTest = { requests: [], ready: false };
+  await syncBusService();
+  openBusMenu("tj-antasari");
+  root.render(
+    <div className="game-ui world-viewport" data-game-ui-root>
+      <BusTravelPanel />
+    </div>,
+  );
+}
+async function finishBus() {
+  if (!useBusRide.getState().riding) throw Error("Did not board");
+  skipBusRide();
+  for (let i = 0; i < 60; i++) {
+    tickBusRide(1 / 60);
+    await Promise.resolve();
+  }
+  const t = (window as any).gateTest;
+  delete (window as any).gateTest;
+  return {
+    ...t,
+    paid: useWarung.getState().data.warung.cash,
+    arrived: useGame.getState().pendingTeleport === brtStop("tj-kemang").board,
+    currentTab: t.ticket.connectionId === connectionId,
+  };
+}
+
+function showFront() {
+  const v = SITES.find((s) => s.key === "republic")!;
+  const [x, , z] = v.position;
+  useGame.setState({ playerPos: v.returnPoint });
+  root.render(
+    <Canvas
+      style={{ height: "100dvh" }}
+      camera={{ fov: 46 }}
+      onCreated={({ camera }) => {
+        camera.position.set(x + 6, 4.3, z + 13);
+        camera.lookAt(x, 3, z - 3);
+      }}
+    >
+      <color attach="background" args={["#9cd6ff"]} />
+      <hemisphereLight intensity={1.6} />
+      <directionalLight position={[5, 10, 5]} intensity={1.25} />
+      <mesh position={[x, -0.1, z]}>
+        <boxGeometry args={[100, 0.2, 100]} />
+        <meshStandardMaterial color="#b0ad9f" />
+      </mesh>
+      <Suspense fallback={null}>
+        <Physics>
+          <VenueFronts />
+        </Physics>
+      </Suspense>
+    </Canvas>,
+  );
+}
+
 function TravelProbe() {
   useSceneTravel();
   return null;
@@ -284,11 +406,27 @@ async function travelCheck() {
 Object.assign(window, {
   travelCheck,
   showMonas,
+  resumeAudioContext,
   expireVisit,
   approachMonas: () => useGame.setState({ playerPos: [MONAS.x, 0.83, MONAS.z + 34.5] }),
   openLift,
+  showBus,
+  finishBus,
   showWorkshop,
+  showFront,
   showVenue: render,
+  showCity: () => {
+    useGame.setState({ playerPos: [154, 0.83, -388], pendingTeleport: null });
+    root.render(
+      <div
+        className="game-ui world-viewport"
+        data-game-ui-root
+        style={{ height: "100dvh", width: "100vw" }}
+      >
+        <CityMap forceCity />
+      </div>,
+    );
+  },
   showSpending,
   receiveTicket,
   closeGarage: () => root.render(null),

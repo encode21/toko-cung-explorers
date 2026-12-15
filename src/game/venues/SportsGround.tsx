@@ -8,6 +8,7 @@ import { slab, bench } from "./parts";
 
 import { connectionId } from "@/net/channel-store";
 import { ownMatch, useSports } from "./sports";
+import { Landmarks, type Placement } from "./Landmarks";
 import { MatchView, Racket } from "./MatchView";
 import { LOW_QUALITY } from "@/game/engine/quality";
 
@@ -15,6 +16,8 @@ const white = "#fffbe9",
   steel = "#273e43",
   grass = "#377a49";
 function courtParts(v: Site, cameraEnd: number) {
+  const towers: Placement[] = [],
+    benches: Placement[] = [];
   const parts: OutdoorPart[] = [],
     glass: OutdoorPart[] = [];
   const tennis = v.sport === "tennis",
@@ -22,6 +25,7 @@ function courtParts(v: Site, cameraEnd: number) {
   const w = foot ? 16 : tennis ? 5.49 : 5,
     d = foot ? 25 : tennis ? 11.9 : 10;
   v.fields.forEach(({ x, z }, i) => {
+    if (!foot) benches.push([x, z - d - 1.84, 0]);
     const put = (
       dx: number,
       y: number,
@@ -77,6 +81,7 @@ function courtParts(v: Site, cameraEnd: number) {
             put(0, 3.1, s * d, 10, 0.13, 0.1, steel);
           }
           for (const k of [-1, 1]) {
+            towers.push([x + s * 5.13, z + k * 5.63, s > 0 ? Math.PI : 0]);
             glass.push(slab([x + s * w, 1.55, z + k * 5.55], [0.04, 3, 8.9], "#b4edf6"));
             put(s * w, 3.1, k * 5.55, 0.09, 0.13, 8.9, steel);
             for (let j = 1.15; j < 10; j += 2.2) put(s * w, 1.55, k * j, 0.09, 3.1, 0.09, steel);
@@ -94,7 +99,7 @@ function courtParts(v: Site, cameraEnd: number) {
       put(0, 1, 0, w * 2, 0.055, 0.04, white);
     }
   });
-  return { parts, glass };
+  return { parts, glass, towers, benches };
 }
 function hall(v: Site) {
   const w = v.width / 2,
@@ -275,6 +280,13 @@ function Stadium() {
   }, []);
   return (
     <>
+      <Landmarks
+        name="dugout"
+        placements={[
+          [-19, -4, Math.PI / 2],
+          [19, -4, -Math.PI / 2],
+        ]}
+      />
       <OutdoorBatch items={tiers.parts} shadows={false} />
       <OutdoorBatch items={tiers.seats} shape="foliage" shadows={false} />
       <OutdoorBatch items={tiers.lights} shadows={false} material={lamp} />
@@ -313,7 +325,7 @@ export function SportsGround({ site: v }: { site: Site }) {
     const team = match.players.find((p) => p.id === connectionId)?.team;
     return (team ? -1 : 1) * (match.court + 1);
   });
-  const { parts, glass } = useMemo(() => courtParts(v, cameraEnd), [v, cameraEnd]);
+  const { parts, glass, towers, benches } = useMemo(() => courtParts(v, cameraEnd), [v, cameraEnd]);
   const { a, lights, crowns } = useMemo(() => hall(v), [v]);
   const foot = v.sport === "football";
   useGLTF(foot ? "/assets/world/football.glb" : "/assets/world/tennis-ball.glb");
@@ -323,6 +335,8 @@ export function SportsGround({ site: v }: { site: Site }) {
         <Stadium />
       ) : (
         <>
+          <Landmarks name="court-seats" placements={benches} />
+          {towers.length > 0 && <Landmarks name="padel-tower" placements={towers} />}
           <OutdoorBatch items={a} shadows={false} />
           {!!crowns.length && <OutdoorBatch items={crowns} shape="foliage" shadows={false} />}
           <OutdoorBatch items={lights} shadows={false} material={lamp} />

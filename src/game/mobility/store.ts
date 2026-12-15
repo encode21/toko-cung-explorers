@@ -113,6 +113,25 @@ export async function mobilityCommand(action: MobilityAction, extra: Record<stri
     if (ticket === generation) useMobility.setState({ busy: false });
   }
 }
+/** A regular poll can still carry the position from before reaching a stop or gate. */
+export async function syncMobilityPosition() {
+  const ticket = generation;
+  const channel = useChannels.getState().lease?.channel;
+  await inFlight;
+  const before = useMobility.getState();
+  if (!channel || ticket !== generation || before.busy || !mobilityAvailable()) return null;
+  await sendCommand("read", {});
+  const after = useMobility.getState();
+  if (
+    ticket !== generation ||
+    after.error ||
+    after.confirmedAt === before.confirmedAt ||
+    useChannels.getState().lease?.channel !== channel
+  )
+    return null;
+  return { channel, connectionId };
+}
+
 function sendCommand(action: MobilityAction, extra: Record<string, unknown>) {
   const ticket = generation;
   const task = performCommand(action, extra, ticket);

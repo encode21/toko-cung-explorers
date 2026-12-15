@@ -12,6 +12,7 @@ import * as roadside from "../src/game/world/roadside.ts";
 import * as npcImpact from "../src/game/traffic/npc-impact.ts";
 import * as bikeCrash from "../src/game/vehicles/bike-fall.ts";
 import * as collision from "../src/game/vehicles/collision.ts";
+import { servicePose, useWorkshop } from "../src/game/vehicles/workshop.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import {
@@ -82,6 +83,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     exports,
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
+    useWorkshop,
+    servicePose,
     ...collision,
     ...bikeCrash,
     ...npcImpact,

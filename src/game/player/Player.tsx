@@ -1,3 +1,4 @@
+import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
 import { siteAt, SITES } from "@/game/venues/layout";
 import { useSports, ownMatch, sportInput, strike } from "@/game/venues/sports";
@@ -487,6 +488,13 @@ export function Player() {
     const delta = Math.min(rawDelta, 0.05);
     const rb = body.current;
     if (!rb) return;
+    const service = useWorkshop.getState().service;
+    if (service && !useGame.getState().pendingTeleport) {
+      rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      if (visual.current) visual.current.visible = false;
+      workshopCamera(camera, service.lot);
+      return;
+    }
     // Hold the current pose while the loader covers travel or waits for a destination.
     if (travelBlocksTeleport()) {
       storeEntryCamera.interrupt();

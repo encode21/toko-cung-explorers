@@ -177,7 +177,17 @@ export function GangGate() {
   if (!data) return null;
   return (
     <group position={[data.layout.gate.x, 0, data.layout.gate.z]}>
-      <mesh position={[10.1, 0.07, -13]} receiveShadow>
+      <mesh position={[0, 0.015, 3.1]} receiveShadow>
+        <boxGeometry args={[9.6, 0.08, 8.4]} />
+        <meshStandardMaterial color="#414649" />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * 4.22, 0.061, 3.1]}>
+          <boxGeometry args={[0.12, 0.012, 8.4]} />
+          <meshBasicMaterial color="#fff3bb" />
+        </mesh>
+      ))}
+      <mesh position={[CITY_HALTE_OFFSET.x + 3.6, 0.07, -13]} receiveShadow>
         <cylinderGeometry args={[5.3, 5.3, 0.14, 48]} />
         <meshStandardMaterial color="#e6dacb" />
       </mesh>

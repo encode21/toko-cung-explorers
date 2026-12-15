@@ -6,6 +6,7 @@ import { slab } from "./parts";
 import { OutdoorBatch } from "@/game/world/OutdoorBatch";
 import { RangeCull } from "@/game/world/RangeCull";
 import { EntryRing } from "@/game/home/EntryRing";
+import { Landmarks } from "./Landmarks";
 import { SITES, type Site } from "./layout";
 
 function Front({ site: v }: { site: Site }) {
@@ -27,16 +28,6 @@ function Front({ site: v }: { site: Site }) {
       if (Math.abs(i) > 2.2) a.push(slab([i, h / 2, depth / 2 + 0.12], [0.22, h, 0.42], "#81694b"));
     for (let y = 6; y < h; y += 3.6)
       a.push(slab([0, y + 0.5, depth / 2], [span - 0.9, 2.45, 0.18], "#4e7381"));
-    for (const s of [-1, 1]) {
-      a.push(
-        slab([s * 1.05, 1.7, depth / 2 + 0.12], [2, 3.4, 0.1], "#79a8af"),
-        slab([s * 0.22, 1.35, depth / 2 + 0.2], [0.055, 0.65, 0.07], "#f0d6b7"),
-      );
-      a.push(
-        slab([s * 4, 0.3, depth / 2 + 0.8], [2.7, 0.6, 0.9], "#d6b999"),
-        slab([s * 4, 0.83, depth / 2 + 0.8], [2.5, 0.54, 0.77], "#437d4a"),
-      );
-    }
     return a;
   }, [span, depth, h, v]);
   return (
@@ -47,6 +38,9 @@ function Front({ site: v }: { site: Site }) {
       <RangeCull x={x} z={z} range={230}>
         <group position={[x, 0, z]} rotation-y={v.yaw}>
           <OutdoorBatch items={parts} shadows={false} />
+          <group position-z={depth / 2}>
+            <Landmarks name="clubhouse" />
+          </group>
           <Text
             position={[0, 4.38, depth / 2 + 1.56]}
             fontSize={0.78}
