@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CarFront, Plus, Users } from "lucide-react";
 import { garasiCommand, summonVehicle, useGarasi, type GarasiSnapshot } from "@/game/garasi/store";
 import { isShowroomRoom } from "@/game/showroom/layout";
@@ -87,9 +87,13 @@ export function GarasiPanel() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => void garasiCommand("read"), []);
 
+  const drag = useRef<{ pointer: number; start: number; left: number } | null>(null);
   const vehicles = data ? ownedVehicles(data) : [];
   const vehicle = vehicles.find(({ id }) => id === selectedId) ?? vehicles[0];
 
+  const fee =
+    vehicle &&
+    data?.garasi.repairs?.[vehicle.id === "motor" ? "motor:" + data.garasi.motor?.id : vehicle.id];
   function summon(id: string, at: "here" | "garasi") {
     useHud.getState().setSheet(null);
     void summonVehicle(id, at);
@@ -124,6 +128,11 @@ export function GarasiPanel() {
                 <p className="garasi-seats">
                   {VEHICLE_DEFINITIONS[vehicle.model].seats.length} kursi
                 </p>
+                {!!fee && (
+                  <p className="garasi-damage">
+                    Rusak · Servis di Bengkel Jaya Rp{fee.toLocaleString("id-ID")}
+                  </p>
+                )}
                 {vehicle.description && <p className="garasi-description">{vehicle.description}</p>}
               </div>
               <div className="garasi-manage">
@@ -164,7 +173,35 @@ export function GarasiPanel() {
         <section className="garasi-collection" aria-labelledby="garasi-mine-title">
           <h4 id="garasi-mine-title">Kendaraanku</h4>
           <div className="garasi-rail">
-            <nav className="garasi-vehicles" aria-label="Kendaraanku">
+            <nav
+              className="garasi-vehicles"
+              aria-label="Kendaraanku"
+              onDragStart={(event) => event.preventDefault()}
+              onPointerDown={(event) => {
+                if (event.button !== 0 || !event.isPrimary) return;
+                drag.current = {
+                  pointer: event.pointerId,
+                  start: event.clientX,
+                  left: event.currentTarget.scrollLeft,
+                };
+              }}
+              onPointerMove={(event) => {
+                const origin = drag.current;
+                if (!origin || origin.pointer !== event.pointerId) return;
+                const dx = event.clientX - origin.start;
+                const rail = event.currentTarget;
+                if (Math.abs(dx) < 6 && !rail.hasPointerCapture(event.pointerId)) return;
+                rail.setPointerCapture(event.pointerId);
+                rail.scrollLeft = origin.left - dx;
+              }}
+              onPointerUp={() => (drag.current = null)}
+              onPointerCancel={() => (drag.current = null)}
+              onWheel={(event) => {
+                if (event.ctrlKey || event.shiftKey || event.deltaX) return;
+                const rail = event.currentTarget;
+                rail.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+              }}
+            >
               {vehicles.map(({ id, name, image }) => (
                 <button
                   key={id}

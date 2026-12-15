@@ -1,3 +1,5 @@
+import { siteAt } from "@/game/venues/layout";
+import { useSports } from "@/game/venues/sports";
 import { localGangId } from "@/game/gang/store";
 import { isHomeRoom } from "@/game/home/model";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
@@ -274,6 +276,10 @@ export function RemotePlayers() {
       const game = useGame.getState();
       const localPosition = game.pendingTeleport ?? game.playerPos;
       g.visible =
+        siteAt(s.x, s.z) === siteAt(localPosition[0], localPosition[2]) &&
+        !useSports
+          .getState()
+          .matches.some((m) => m.phase === "playing" && m.players.some((p) => p.id === id)) &&
         sameGang(localGangId(), s.gangId) &&
         isShowroomRoom(s.x, s.z) === isShowroomRoom(localPosition[0], localPosition[2]) &&
         isNiagaRoom(s.x, s.z) === isNiagaRoom(localPosition[0], localPosition[2]) &&

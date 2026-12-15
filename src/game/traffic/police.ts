@@ -1,3 +1,4 @@
+import { showSpending } from "@/state/spending";
 import { create } from "zustand";
 import type { RidePose } from "../vehicles/model";
 import { worldMinutes } from "../time/model";
@@ -52,9 +53,7 @@ export function receiveTicket(ticket: NonNullable<MobilitySnapshot["traffic"]>["
     checkpoint: "Menerobos razia",
     pedestrian: "Menabrak pejalan kaki",
   };
-  useGame
-    .getState()
-    .setToast(
-      `Tilang · ${labels[reason]} · ${cash ? "Kas usaha" : "Tabungan"} −Rp${amount.toLocaleString("id-ID")}`,
-    );
+  const message = `Tilang · ${labels[reason]}`;
+  if (amount > 0) showSpending({ wallet, amount, reason: message });
+  else useGame.getState().setToast(message);
 }

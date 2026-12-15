@@ -1,3 +1,6 @@
+import { monasStop } from "@/game/venues/monas-lift";
+import { siteAt, SITES } from "@/game/venues/layout";
+import { useSports, ownMatch, sportInput, strike } from "@/game/venues/sports";
 import { halteCameraCeiling } from "@/game/world/halte-camera";
 import { useGang, localGangId } from "@/game/gang/store";
 import { sameGang } from "@/game/gang/model";
@@ -692,7 +695,16 @@ export function Player() {
         Math.hypot(target[0] - CITY_HELIPAD.spawn[0], target[2] - CITY_HELIPAD.spawn[2]) < 1;
       // Warung rooms are off the city grid: snapping to the nearest city walkway drops the player in the void.
       const warungTarget = warungSlotAt(target[0], target[2]) >= 0;
+      const targetSite = siteAt(target[0], target[2]);
+      if (targetSite) yaw.current = 0;
+      const monas = monasStop(target);
+      if (monas >= 0) yaw.current = monas === 1 ? 0 : Math.PI;
       const exact =
+        !!targetSite ||
+        monas >= 0 ||
+        SITES.some(
+          (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
+        ) ||
         elevated ||
         mountainTarget ||
         helipadTarget ||
@@ -756,6 +768,49 @@ export function Player() {
       avatarAnimation.current = undefined;
       setLocalNetAnim(undefined);
       return;
+    }
+    const visitSite = siteAt(position.x, position.z);
+    if (visitSite) {
+      impact.current.recovered = true;
+      spawnPlacement.current.finished = true;
+      const round = ownMatch(useSports.getState());
+      if (round?.phase === "playing") {
+        const athlete = round.players.find((p) => p.id === connectionId)!;
+        const field = visitSite.fields[round.court]!;
+        const sign = athlete.team === 0 ? 1 : -1;
+        const pad = getTouchDrive(),
+          key = keys.current;
+        const x = pad.active ? pad.moveX : Number(key.right) - Number(key.left);
+        const z = pad.active ? pad.moveY : Number(key.back) - Number(key.forward);
+        if (useControls.getState().consumeJump() && !locked)
+          strike(round.football ? "power" : "hit");
+        sportInput(locked ? 0 : sign * x, locked ? 0 : sign * z);
+        const ox = visitSite.x + field.x,
+          oz = visitSite.z + field.z;
+        const target = { x: ox + athlete.x, y: 0.83, z: oz + athlete.z };
+        rb.collider(0).setCollisionGroups(interactionGroups(1, []));
+        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        rb.setTranslation(target, true);
+        if (visual.current) visual.current.visible = false;
+        const centerX = ox + (round.football ? athlete.x * 0.6 + round.ball.x * 0.25 : 0);
+        const centerZ = oz + (round.football ? athlete.z * 0.68 + round.ball.z * 0.23 : 0);
+        camera.position.set(
+          centerX,
+          round.football ? 16 : 11.5,
+          centerZ + sign * (round.football ? 15 : 19),
+        );
+        camera.lookAt(centerX, 0, centerZ);
+        syncTimer.current += delta;
+        if (syncTimer.current > 0.12) {
+          syncTimer.current = 0;
+          game.setPlayerPos([target.x, target.y, target.z], false, athlete.yaw);
+        }
+        return;
+      }
+      if (position.y < -3) {
+        game.requestTeleport(visitSite.spawn);
+        return;
+      }
     }
     const inHome = isHomeRoom(position.x, position.z);
     const visitingWarung = warungRoom !== null && !serviceView;

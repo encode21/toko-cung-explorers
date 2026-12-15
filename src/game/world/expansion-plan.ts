@@ -1,3 +1,4 @@
+import { SITES } from "../venues/layout.ts";
 /** Additive east-town parcels; the original town and quest coordinates stay fixed. */
 export const DISTRICTS = [
   { id: "market", name: "Pasar & Alun-alun", minX: 60, maxX: 148, minZ: -32, maxZ: 56 },
@@ -44,7 +45,23 @@ export const MONAS = { x: -160, z: -1380 } as const;
 export const PANCORAN = { x: 448, z: -8 } as const;
 export const BLOK_M = { x: -416, z: -42 } as const;
 export const RAGUNAN = { x: 72, z: 632 } as const;
+export const WORKSHOPS = [
+  {
+    id: "bengkel-jaya",
+    label: "Bengkel Jaya",
+    detail: "Servis motor dan mobil · Barat Toko Cung",
+    position: [-24, 0, -20],
+  },
+  {
+    id: "bengkel-jaya-selatan",
+    label: "Bengkel Jaya Selatan",
+    detail: "Servis motor dan mobil · Selatan Toko Cung",
+    position: [-44, 0, 28],
+  },
+] as const;
 export const EXPANSION_DESTINATIONS = [
+  ...WORKSHOPS,
+  ...SITES,
   {
     id: "venue-mampang",
     label: "Mampang",
@@ -72,14 +89,6 @@ export const EXPANSION_DESTINATIONS = [
     marker: [PANCORAN.x, PANCORAN.z],
   },
   {
-    id: "venue-ragunan",
-    label: "Ragunan",
-    detail:
-      "Gerbang utara Taman Margasatwa Ragunan. Dari Taman Kota, ikuti Jl. Warung Jati Barat lewat Pejaten.",
-    position: [RAGUNAN.x, 0, RAGUNAN.z - 6],
-    marker: [RAGUNAN.x, RAGUNAN.z],
-  },
-  {
     id: "venue-market",
     label: "Pasar Cung",
     detail: "Lapak warga di Jalan Lingkar",
@@ -96,13 +105,6 @@ export const EXPANSION_DESTINATIONS = [
     label: "Taman Kota",
     detail: "Danau dan taman warga",
     position: [106, 0, 106],
-  },
-  {
-    id: "venue-gbk",
-    label: "GBK",
-    detail: "Stadion Utama Gelora Bung Karno, Senayan. Akses dari Jl. Pintu Satu Senayan.",
-    position: [GBK.x, 0, GBK.z + 61],
-    marker: [GBK.x, GBK.z],
   },
   {
     id: "venue-scbd",
@@ -125,8 +127,8 @@ export const EXPANSION_DESTINATIONS = [
   {
     id: "venue-monas",
     label: "Monas",
-    detail: "Monumen Nasional, Jakarta Pusat",
-    position: [MONAS.x, 0, MONAS.z + 80],
+    detail: "Museum, pelataran cawan dan lift ke puncak · 115 m",
+    position: [MONAS.x, 0, MONAS.z + 34.5],
     marker: [MONAS.x, MONAS.z],
   },
 ] as const;

@@ -24,6 +24,7 @@
 
 .garasi-side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
@@ -121,6 +122,7 @@
   box-shadow: inset 0 -3px 2px #1599b5, 0 2px 5px #134e6314;
 }
 .garasi-collection {
+  min-width: 0;
   padding: 10px max(12px, env(safe-area-inset-right, 0px))
     max(12px, env(safe-area-inset-bottom, 0px)) 12px;
   border-top: 1px solid var(--garasi-line);
@@ -149,6 +151,8 @@
   padding: 2px;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
+  touch-action: pan-y;
+  user-select: none;
   scrollbar-width: thin;
 }
 
@@ -220,6 +224,7 @@
   }
 
   .garasi-collection {
+  min-width: 0;
     padding-block: 5px;
   }
 }
@@ -239,4 +244,10 @@
     min-height: 130px;
     padding: 12px;
   }
+}
+.garasi-detail .garasi-damage {
+  color: #a53321;
+  margin-top: 8px;
+  font-weight: 800;
+  font-size: 13px;
 }

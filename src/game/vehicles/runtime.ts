@@ -2,7 +2,7 @@ import { topple, type Fall } from "../world/roadside";
 import { reportBump } from "../traffic/pursuit";
 import { witnessContact } from "../traffic/police";
 import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
-import { useDents, recordDent } from "./damage";
+import { useDents, recordDent, queueImpact } from "./damage";
 import { CRASH_CAMERA_MS, HARD_IMPACT, type Dent, validDent } from "./collision";
 import { CITY_CARS } from "../traffic/city-routes";
 import { VEHICLE_IDS } from "../traffic/fleet";
@@ -115,6 +115,14 @@ export function publishImpact(
       renderedVehicles.get(v.id) ?? v.pose,
     );
   for (const dent of dents) recordDent(dent);
+  if (v.mine) {
+    const own = dents.find((d) => d.id === "ride-" + v.id);
+    if (own && useDents.getState()[own.id] === own) {
+      queueImpact({ ...own, at: Math.floor(own.at) });
+      // Persist the hit on the next heartbeat, including a leave after a bike fall.
+      void mobilityCommand("read");
+    }
+  }
   if (pedestrian) witnessContact(pedestrian.id, v.id, renderedVehicles.get(v.id) ?? v.pose, at);
   const threshold = bikeModel(v.model) ? THROW_SPEED : HARD_IMPACT;
   if (!pedestrian && speed >= threshold && performance.now() - impactCamera.at > CRASH_CAMERA_MS) {
@@ -184,6 +192,7 @@ export function handleVehicleImpact(raw: unknown) {
       (d) =>
         !validDent(d) ||
         d.at !== e.at ||
+        (d.id === "ride-" + source.id && d.at <= (source.repairedAt ?? 0)) ||
         !(
           VEHICLE_IDS.includes(d.id) ||
           CITY_CARS.has(d.id) ||
@@ -307,6 +316,7 @@ const packets = new Map<string, { pose: RidePose; seq: number; revision: number;
 let seq = 0,
   lastPublish = 0;
 export function resetVehicles() {
+  queueImpact(undefined);
   useDents.setState({}, true);
   lastImpact.clear();
   bikeFalls.clear();

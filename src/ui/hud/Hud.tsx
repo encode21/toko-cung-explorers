@@ -1,3 +1,8 @@
+import { MonasLift } from "./MonasLift";
+import { WorkshopHud } from "./WorkshopHud";
+import { SpendingNotice } from "./SpendingNotice";
+import { VenueHud } from "./VenueHud";
+import { useVisit } from "@/game/venues/store";
 import { useDriving } from "@/game/navigation/drive-guide";
 import { DrivingHud } from "./DrivingHud";
 import { GangRuntime } from "@/game/gang/GangRuntime";
@@ -71,6 +76,7 @@ function Toast() {
 
 /** HUD kota virtual: header lokasi, utilitas, peta, feed, konteks, dock, sheet. */
 export function Hud() {
+  const visiting = useVisit((s) => !!s.visit);
   const inWarung = useWarung((s) => !!s.inside);
   const inHome = useHome((s) => s.inside);
   const inShowroom = useGame(
@@ -99,6 +105,7 @@ export function Hud() {
   return (
     <>
       {/* Keep dungeon transitions and completion effects mounted independently of detail panels. */}
+      <SpendingNotice />
       <DungeonHud />
       <MountainRuntime />
       <IncidentRuntime />
@@ -109,6 +116,9 @@ export function Hud() {
         data-dungeon={dungeon || undefined}
       >
         <AmbientMusic />
+        <VenueHud />
+        <MonasLift />
+        {playing && !visiting && !sheet && !inWarung && <WorkshopHud />}
         <PrologRuntime />
         <DailyRuntime />
         <StoryRuntime />
@@ -126,7 +136,9 @@ export function Hud() {
         <DailyRecapCard />
         <div
           className="mmo-topbar"
-          style={{ display: driving || sheet === "camera" || inWarung ? "none" : undefined }}
+          style={{
+            display: visiting || driving || sheet === "camera" || inWarung ? "none" : undefined,
+          }}
         >
           <div className="mmo-player-cluster">
             <PlayerStatus />
@@ -164,7 +176,7 @@ export function Hud() {
         {/* Keep activity effects mounted, but the warung owns its interior HUD. */}
         <div
           data-world-activity-hud
-          style={{ display: inWarung ? "none" : "contents" }}
+          style={{ display: visiting || inWarung ? "none" : "contents" }}
           inert={inWarung}
           aria-hidden={inWarung || undefined}
         >
@@ -178,8 +190,9 @@ export function Hud() {
         {playing &&
           !sheet &&
           !inWarung &&
+          !visiting &&
           (driving ? <DrivingHud touch={touch} /> : <ChatPreview />)}
-        {playing && !sheet && !dungeon && !inWarung && (
+        {playing && !sheet && !dungeon && !inWarung && !visiting && (
           <>
             <MobilityHud />
             <VehicleHud />
@@ -198,7 +211,9 @@ export function Hud() {
         )}
         {sheet !== "camera" && <PerformanceDiagnostics />}
         {playing && <HudSheetHost />}
-        {playing && sheet !== "camera" && !inWarung && !driving && <ActionDock inHome={inHome} />}
+        {playing && sheet !== "camera" && !inWarung && !visiting && !driving && (
+          <ActionDock inHome={inHome} />
+        )}
       </div>
     </>
   );

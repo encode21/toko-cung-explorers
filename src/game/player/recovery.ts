@@ -1,3 +1,4 @@
+import { siteAt } from "@/game/venues/layout";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
 import { create } from "zustand";
@@ -80,6 +81,11 @@ export async function returnToSpawn() {
     useHud.setState({ principalPanel: null });
     useGame.setState({ sitting: false, sittingBenchId: null, overlay: "none", nearby: null });
     const position = useGame.getState().playerPos;
+    const site = siteAt(position[0], position[2]);
+    if (site) {
+      useGame.getState().requestTeleport(site.spawn);
+      return;
+    }
     const mountain = isMountainPosition(position[0], position[2]);
     useGame
       .getState()

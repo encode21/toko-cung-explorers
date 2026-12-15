@@ -18,7 +18,7 @@ export function AmbientMusic() {
     const syncVenueMute = () => {
       const club = useClub.getState();
       const travel = useTravelScene.getState();
-      const showroom = (travel.mounted ?? travel.target)?.art === "showroom";
+      const showroom = ["venue", "showroom"].includes((travel.mounted ?? travel.target)?.art ?? "");
       setWorldAudioQuiet(showroom);
       if (showroom) stopTransportSounds();
       setAmbientDucked(

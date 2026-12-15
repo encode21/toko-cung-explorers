@@ -1,3 +1,5 @@
+import { pendingImpact, syncDamage } from "../vehicles/damage";
+import { siteAt } from "@/game/venues/layout";
 import { trafficEvidence, receiveTicket } from "../traffic/police";
 import { localGangId, followVehicleGang } from "@/game/gang/store";
 import { vehicleFor } from "@/game/vehicles/model";
@@ -79,6 +81,7 @@ export function mobilityAvailable() {
   return (
     useChannels.getState().playing &&
     !useMountain.getState().flight &&
+    !siteAt(game.playerPos[0], game.playerPos[2]) &&
     !game.sitting &&
     !miniParticipant() &&
     !(useClub.getState().inside && !useClub.getState().outdoor) &&
@@ -136,6 +139,7 @@ async function performCommand(
       gang: localGangId(),
       available: mobilityAvailable(),
       vehiclePose,
+      vehicleDent: pendingImpact(useMobility.getState().vehicles ?? []),
       traffic: vehiclePose && !vehiclePose.gang ? trafficEvidence(mobilityNow()) : undefined,
       vehicleModels: supportedRideModels(),
       ...extra,
@@ -148,6 +152,7 @@ async function performCommand(
       confirmedAt: performance.now(),
       error: "",
     });
+    syncDamage(result.vehicles ?? []);
     if (result.traffic) receiveTicket(result.traffic.ticket);
     const ride = vehicleFor(result.vehicles ?? [], connectionId);
     if (ride) void followVehicleGang(ride, remoteVehiclePose(ride));

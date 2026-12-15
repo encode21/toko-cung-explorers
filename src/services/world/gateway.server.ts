@@ -106,7 +106,14 @@ export async function backend(
         status: 503,
         message: "Layanan akun belum dapat merespons. Coba lagi sebentar.",
       };
-    return { ok: true, value: body };
+    const cash = Number(response.headers.get("X-World-Spent-cash"));
+    const savings = Number(response.headers.get("X-World-Spent-savings"));
+    return {
+      ok: true,
+      value: body,
+      ...(cash > 0 ? { spentCash: cash } : {}),
+      ...(savings > 0 ? { spentSavings: savings } : {}),
+    };
   } catch (e) {
     // Server-side log only; the player gets plain copy plus the retry button.
     console.error("[world-gateway]", method, path, e instanceof Error ? e.message : String(e));

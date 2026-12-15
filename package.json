@@ -12,7 +12,7 @@
     "optimize-glb": "gltf-transform meshopt --level high",
     "format": "prettier --write .",
     "relay": "node relay/server.mjs",
-    "test:relay": "node --test relay/server.test.mjs"
+    "test:relay": "node --test relay/server.test.mjs relay/sports.test.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

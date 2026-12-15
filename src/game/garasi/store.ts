@@ -25,6 +25,7 @@ export interface GarasiSnapshot {
     hasWarung: boolean;
     cash: number | null;
     motor: { id: string; name: string } | null;
+    repairs?: Record<string, number>;
     spotName: string;
     owned: { kind: GarasiKind | "showroom"; itemId: string; equipped: boolean }[];
     /** Kendaraan niaga yang sudah dibeli di Cung Niaga; id `niaga:<varian>` untuk dipanggil. */

@@ -24,6 +24,7 @@ import { isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 export function ExplorerAvatar({
   mountainOutfit,
   selfieCamera = false,
+  sportPose,
   avatar,
   speed = 0,
   animation,
@@ -125,6 +126,7 @@ export function ExplorerAvatar({
       usePhoto.getState().mode === "selfie"
     )
       selfiePose.apply();
+    sportPose?.(rig.scene);
     root.current?.getWorldPosition(world);
     if (placement.current)
       placement.current.position.y =

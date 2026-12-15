@@ -55,3 +55,11 @@ Rollback: kosongkan `VITE_REALTIME_URL`, rebuild `web`, dan kembalikan
   kedaluwarsa vs tetap tersambung setelah perpanjangan, rate limit, dan endpoint GM chat.
 - Satu proses relay menyimpan room di memori. Untuk lebih dari satu instance perlu pub/sub
   (mis. Redis); belum diperlukan untuk satu VPS.
+
+## Kunjungan dan pertandingan World
+
+1. Rilis backend `toko-cung` dan jalankan migrasi `2026_12_16_150000_create_world_venue_visits` dan `2026_12_16_160000_create_world_vehicle_condition`. Pastikan POST `/api/world/venues` aktif dan token channel berisi klaim `visit` setelah membeli tiket.
+2. Rilis `relay/server.mjs` bersama `relay/sports.mjs`. Relay memisahkan pertandingan menurut channel, lokasi dan nomor lapangan. Simulasi berjalan 30 kali per detik dan mengirim keadaan 15 kali per detik. Restart proses menghapus pertandingan yang sedang berjalan. Saat pemain putus sambungan, bot mengambil alih dan ruang kosong ditutup.
+3. Build dan rilis web dengan `VITE_REALTIME_URL` mengarah ke relay. Mode bot juga memakai simulasi relay. Saat relay tidak tersambung, pembelian tiket olahraga diblokir. Tiket berlaku sampai keluar atau ganti channel. Pemain dapat memulihkan kunjungan di channel yang sama selama lima menit sejak perpanjangan terakhir.
+
+Jalankan `npm run test:relay` untuk menguji socket, akses bertiket, kapasitas tim dan aturan pertandingan. Jalankan `node scripts/check-venues-browser.mjs` untuk memeriksa gerbang, tampilan dan kontrol permainan di Chromium lokal.

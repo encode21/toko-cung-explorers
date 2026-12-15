@@ -1,0 +1,131 @@
+import { create } from "zustand";
+import { connectionId, renewChannel, useChannels } from "@/net/channel-store";
+import { RelayChannel } from "@/net/relay";
+import { getActiveChannel } from "@/net/useWorldChannel";
+import { worldRequest } from "@/services/world/client";
+import type { ChannelLease } from "@/services/world/contracts";
+import { useGame } from "@/state/game-store";
+import { useHud } from "@/state/hud-store";
+import { useWarung } from "@/game/warung/store";
+import { useMobility } from "@/game/mobility/store";
+import { vehicleFor } from "@/game/vehicles/model";
+import { miniParticipant } from "@/game/minigames/store";
+import { useMissions } from "@/game/missions/store";
+import { useFishing } from "@/game/fishing/store";
+import { createId } from "@/lib/id";
+import { atGate, siteByKey, type Site } from "./layout";
+import { useSports, sendSport } from "./sports";
+
+type Visit = NonNullable<ChannelLease["visit"]>;
+type State = {
+  gate: Site | null;
+  visit: Visit | null;
+  busy: boolean;
+  error: string;
+  request: string;
+  board: number | null;
+};
+const empty = { gate: null, visit: null, busy: false, error: "", request: "", board: null };
+export const useVisit = create<State>(() => empty);
+export function gateReady(site: Site) {
+  const game = useGame.getState(),
+    mobility = useMobility.getState();
+  return (
+    atGate(site, game.playerPos) &&
+    !game.sitting &&
+    !game.pendingTeleport &&
+    !game.inside &&
+    !useVisit.getState().visit &&
+    !vehicleFor(mobility.vehicles ?? [], connectionId) &&
+    !mobility.flying &&
+    !mobility.carries.some((c) => c.carrier === connectionId || c.passenger === connectionId) &&
+    !useMissions.getState().session.active?.truck &&
+    !miniParticipant() &&
+    !useFishing.getState().open &&
+    useChannels.getState().lease?.channel.startsWith("CHANNEL-")
+  );
+}
+export function openGate(site: Site) {
+  if (!gateReady(site) || useVisit.getState().busy) return;
+  useVisit.setState({ gate: site, error: "", request: createId() });
+}
+export function resetVisit() {
+  useVisit.setState(empty);
+  useSports.setState({ matches: [], venue: "", at: 0 });
+}
+export function arrive(visit: Visit) {
+  const site = siteByKey(visit.venue);
+  if (!site) return;
+  useVisit.setState({ ...empty, visit });
+  useHud.getState().setSheet(null);
+  useGame.setState({ pendingTeleport: site.spawn, waypoint: null, nearby: null });
+}
+export function recoverVisit() {
+  const site = siteByKey(useVisit.getState().visit?.venue);
+  resetVisit();
+  useGame.getState().requestTeleport(site?.returnPoint ?? [0, 0.83, 12]);
+}
+export async function visitCommand(action: "enter" | "exit") {
+  const s = useVisit.getState(),
+    lease = useChannels.getState().lease,
+    enter = action === "enter";
+  const site = enter ? s.gate : siteByKey(s.visit?.venue);
+  if (!site || !lease || s.busy) return;
+  if (enter && !gateReady(site)) {
+    useVisit.setState({ error: "Turun dan dekati gerbang lebih dahulu." });
+    return;
+  }
+  if (enter && site.courts && !(getActiveChannel() instanceof RelayChannel)) {
+    useVisit.setState({ error: "Server pertandingan belum terhubung. Tiket belum dibayar." });
+    return;
+  }
+  useVisit.setState({ busy: true, error: "" });
+  try {
+    const data = await worldRequest<{ visit: Visit; cash: number | null; savings: number }>(
+      "venues",
+      {
+        action,
+        venue: site.key,
+        channel: lease.channel,
+        connectionId,
+        price: site.price,
+        requestId: enter ? s.request : s.visit?.visitId,
+      },
+    );
+    if (
+      lease.channel !== useChannels.getState().lease?.channel ||
+      lease.connectionId !== connectionId
+    )
+      return;
+    if (enter) {
+      useWarung.setState((w) => ({
+        data: w.data
+          ? {
+              ...w.data,
+              savings: data.savings,
+              warung:
+                w.data.warung && data.cash !== null
+                  ? { ...w.data.warung, cash: data.cash }
+                  : w.data.warung,
+            }
+          : w.data,
+      }));
+      arrive(data.visit);
+    } else {
+      if (site.courts) sendSport("leave");
+      recoverVisit();
+    }
+    // Refresh the signed claim immediately, even when an older renewal was in flight.
+    await renewChannel();
+    if (
+      (useChannels.getState().lease?.visit?.visitId ?? null) !== (enter ? data.visit.visitId : null)
+    )
+      await renewChannel();
+  } catch (e) {
+    const error = e instanceof Error ? e.message : "Tiket belum tersambung.";
+    useVisit.setState({ error });
+    if (!enter) useGame.getState().setToast(error);
+  } finally {
+    useVisit.setState({ busy: false });
+  }
+}

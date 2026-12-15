@@ -49,6 +49,8 @@ const LOCO_BLEND_LOCK = 0.18;
 
 export interface AvatarV2Props {
   playerAvatar?: boolean;
+  /** Apply the active stroke after the locomotion mixer writes the limb transforms. */
+  sportPose?: (scene: T.Object3D) => void;
   mountainOutfit?: MountainOutfitId | null;
   /** Only the locally controlled world avatar may hold the photo-camera prop. */
   selfieCamera?: boolean;
@@ -115,6 +117,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
 function Rig({
   mountainOutfit,
   selfieCamera = false,
+  sportPose,
   asset,
   avatar: config = DEFAULT_AVATAR,
   character,
@@ -350,6 +353,7 @@ function Rig({
       usePhoto.getState().mode === "selfie"
     )
       selfiePose.apply();
+    sportPose?.(rig.scene);
     // Plant soles for standing loco only — Sit/Jump/Fall lift the whole mesh if planted.
     // Skip on LOW_QUALITY and beyond near range: bone transforms × remotes/NPCs heat phones.
     const plantSoles =

@@ -1,3 +1,5 @@
+import { arrive, resetVisit } from "@/game/venues/store";
+import { siteAt } from "@/game/venues/layout";
 import type { ChannelLease } from "@/services/world/contracts";
 import { useGame } from "@/state/game-store";
 import { enterGang, isGangPosition } from "@/game/gang/store";
@@ -16,13 +18,24 @@ let resumedFor: string | null = null;
  * live position. City spots go through pendingTeleport, which snaps to the nearest walkable point.
  */
 export async function applyResume(lease: ChannelLease) {
+  const game = useGame.getState(),
+    current = game.pendingTeleport ?? game.playerPos;
+  const previous = siteAt(current[0], current[2]);
+  resetVisit();
+  if (lease.visit) {
+    resumedFor = lease.playerId;
+    arrive(lease.visit);
+    return;
+  }
+  if (previous) game.requestTeleport(previous.returnPoint);
   const r = lease.resume;
   if (!r || resumedFor === lease.playerId) return;
   resumedFor = lease.playerId;
   if (useDungeon.getState().spawn) return;
   // The prolog places room and gang steps itself.
   const p = useProlog.getState().data;
-  if (p?.version === 2 && !p.completedAt && (IN_ROOM_STEPS.has(p.step) || p.step === "gang")) return;
+  if (p?.version === 2 && !p.completedAt && (IN_ROOM_STEPS.has(p.step) || p.step === "gang"))
+    return;
   const pos = r.position;
   if (r.scene === "home") {
     enterHome();

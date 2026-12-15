@@ -1,3 +1,4 @@
+import { SITES } from "@/game/venues/layout";
 import { BRT_LEGS, BRT_STOPS } from "@/game/world/transjakarta";
 import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "@/game/world/expansion-plan";
 import {
@@ -19,7 +20,12 @@ import { intersects, rect, type Bounds } from "@/game/world/outdoor-layout";
 import { surfaceContours } from "@/game/world/road-geometry";
 import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
 
-const blocks = JAKARTA_BLOCKS.map((b) => rect(b.x, b.z, b.w, b.d));
+const blocks = [
+  ...JAKARTA_BLOCKS.map((b) => rect(b.x, b.z, b.w, b.d)),
+  ...SITES.filter((s) => s.size[0]).map((s) =>
+    rect(s.marker[0], s.marker[1], s.size[0], s.size[1]),
+  ),
+];
 const streets = (kind?: "local" | "gang") =>
   JAKARTA_GROUND_ROADS.filter(({ road }) => road.kind === kind).map(({ bounds }) => bounds);
 const arterials = streets();

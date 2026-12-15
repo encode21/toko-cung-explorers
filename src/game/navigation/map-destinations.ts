@@ -37,6 +37,8 @@ export type MapIconKind =
   | "market"
   | "plaza"
   | "stadium"
+  | "racket"
+  | "workshop"
   | "monas"
   | "gate"
   | "mrt"
@@ -105,12 +107,21 @@ const CITY_LANDMARK_ICONS = {
   "venue-market": "market",
   "venue-square": "plaza",
   "venue-park": "park",
+  "bengkel-jaya": "workshop",
+  "bengkel-jaya-selatan": "workshop",
   "venue-mampang": "plaza",
   "venue-blok-m": "mrt",
   "venue-pancoran": "plaza",
   "venue-cawang": "plaza",
   "venue-ragunan": "park",
   "venue-gbk": "stadium",
+  "venue-republic": "racket",
+  "venue-kemang": "racket",
+  "venue-sva": "racket",
+  "venue-fork": "racket",
+  "venue-station": "racket",
+  "venue-tennis": "racket",
+
   "venue-scbd": "plaza",
   "venue-semanggi": "plaza",
   "venue-kuningan": "plaza",

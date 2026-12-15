@@ -1,4 +1,7 @@
 /** @jsxImportSource @/game/jsx */
+import { siteByKey } from "@/game/venues/layout";
+import { ServiceBays } from "@/game/vehicles/ServiceBays";
+import { VenueFronts } from "@/game/venues/VenueFronts";
 import { GangGate, GangScene } from "@/game/gang/GangScene";
 import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
 import { HalteJpo } from "@/game/world/HalteJpo";
@@ -146,6 +149,7 @@ function LocationReady({ sceneKey }: { sceneKey: string }) {
   return null;
 }
 
+const VenueScene = lazy(() => import("@/game/venues/VenueScene"));
 export function GameCanvas() {
   const place = useSceneTravel();
   useEffect(() => () => useChannels.setState({ sceneReady: false }), []);
@@ -161,12 +165,14 @@ export function GameCanvas() {
   const warung = place?.art === "warung";
   const usaha = place?.art === "usaha";
   const city = place?.art === "kota";
-  const outdoors = city || mountain || gang;
+  const site = place?.art === "venue" ? siteByKey(place.key.split("/").pop()) : undefined;
+  const outdoors = city || mountain || gang || (!!site && site.sport !== "padel");
   const runtime = editor.mode === "PLAYER";
   const tier = useRenderBudget(selectBudgetTier);
   const sharp = useRenderBudget((s) => s.sharp);
   const low = runtime ? tier === "LOW" : LOW_QUALITY;
-  const view = outdoorViewDistance(mountain, low);
+  const highView = useGame((s) => s.playerPos[1] > 110);
+  const view = outdoorViewDistance(mountain || (city && highView), low);
   const dungeon = place?.art === "misi";
 
   return (
@@ -225,7 +231,9 @@ export function GameCanvas() {
                   timeStep={LOW_QUALITY ? 1 / 30 : 1 / 60}
                 >
                   <group name={"TravelLocation-" + place.key}>
-                    {dungeon ? (
+                    {site ? (
+                      <VenueScene site={site} />
+                    ) : dungeon ? (
                       <DungeonScene />
                     ) : club ? (
                       <ClubScene />
@@ -291,7 +299,9 @@ export function GameCanvas() {
                         }
                       />
                     )}
-                    {runtime && (
+                    {city && runtime && <VenueFronts />}
+                    {city && runtime && <ServiceBays />}
+                    {runtime && !site && (
                       <StoreInteriorVisibility outside name="EntryMarkers">
                         <WorldEntryMarkers
                           area={

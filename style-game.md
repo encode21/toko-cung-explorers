@@ -542,9 +542,16 @@ Bangunan, pagar, bangku, lampu dan perlengkapan toko memakai warna area yang ada
 Saat memilih **Naik** dari sisi yang jauh, karakter berjalan ke pintu kursinya lalu naik saat sudah dekat. Jika jalur atau pintu terhalang, tampilkan pesan singkat. Tampilkan status selama transisi server masuk dan keluar kendaraan. Jangan mengulang animasi/bunyi pada polling atau klik berulang. Bukti visual dan perbandingan performa pembaruan sebelumnya tersimpan di [cartoon-world QA](docs/qa/cartoon-world/README.md); cakupan dan batas pemeriksaan kota 12 November dijelaskan di [panduan pusat kota](docs/pusat-kota.md).
 
 
+### Kunjungan dan pengeluaran
+
+- Gunakan modal bersama untuk konfirmasi tiket dan servis. Sebutkan biaya dalam rupiah game dan sumber dana sebelum pemain membayar. Tiket berlaku sampai keluar dari lokasi. Main ulang di dalam lokasi tidak memunculkan tagihan baru.
+- Setiap pengeluaran yang sudah dikonfirmasi server muncul di `SpendingNotice` dengan ikon uang, nama dompet, tanda minus dan nominal penuh. Tilang menambahkan alasan di atas nominal. Notifikasi tidak menyerap sentuhan, menunggu layar perjalanan selesai dan menghormati pengaturan pengurangan gerakan.
+- Di Ragunan tampilkan peta habitat. Di klub dan stadion tampilkan pemilih lapangan, lalu ganti dengan papan skor dan kontrol pertandingan selama bermain. Monas memakai pintu dan pemilih lantai lift di lokasi.
+
 ### Garasi dan showroom Cung Motor
 
 - Garasi membuka layar penuh tanpa header modal dan menampilkan kendaraan milik pemain di ruang 3D di kiri. Daftar kendaraan memakai gambar model aslinya. Pemilihan kendaraan mengatur ulang fokus kamera dan memperbarui detail, **Panggil**, serta **Parkir** di kanan. Tombol **+** di kanan daftar memasang petunjuk ke pintu Cung Motor, atau membuka katalog saat pemain sudah berada di dalam.
+- Daftar kendaraan bisa digeser dengan sentuhan, seret mouse atau roda gulir. Batasi gulir horizontal pada daftar. Tampilkan biaya servis kendaraan rusak di detail dan sediakan petunjuk ke Bengkel Jaya saat mengemudi. Pemain dapat mengonfirmasi servis setelah berhenti di area bengkel.
 - Katalog kendaraan Cung Motor memakai kapsul Kas usaha yang sama dengan HUD. Tombol beli dan konfirmasi memakai ikon kas. Pilihan kendaraan milik pemain tampil paling depan dengan label **Sudah dimiliki**. Detail dan aksi beli kendaraan berada di sisi kanan layar penuh. Setiap kendaraan yang dipajang memiliki tombol keranjang yang membuka detail kendaraan dan menyorot stand-nya di kiri. Kendaraan yang sedang tidak dipajang dan mode putar memakai pratinjau 3D. Helm, jaket, dan cat motor dapat dibeli atau dipakai melalui katalog Perlengkapan yang dibuka dari etalase. Harga, saldo, dan kepemilikan mengikuti server.
 - Showroom tetap terang pada malam hari. Lampu tepi stand menampilkan pancaran lembut tanpa lampu dinamis per titik. Etalase helm dan jaket berada di sisi kanan showroom dengan area interaksi di lorong.
 

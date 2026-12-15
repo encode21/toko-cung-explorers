@@ -1,3 +1,4 @@
+import { useSports, playingSport } from "@/game/venues/sports";
 import { useMountain } from "@/game/mountain/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { useMissions } from "@/game/missions/store";
@@ -47,6 +48,7 @@ function touchById(list: TouchList, id: number) {
  * Window-level listeners often drop the 2nd finger; a fullscreen surface keeps both.
  */
 export function MobileControls() {
+  const sport = useSports(playingSport);
   const travelling = useMountain((s) => !!s.flight);
   const riding = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const drivingRide = !!riding?.occupants.some(
@@ -543,7 +545,7 @@ export function MobileControls() {
           className="mobile-action-disc pointer-events-none absolute z-40 inline-flex items-center justify-center touch-none"
           style={{
             opacity: jumpDisabled ? 0.5 : 1,
-            display: riding ? "none" : undefined,
+            display: riding || sport ? "none" : undefined,
           }}
         >
           {drivingTruck ? (

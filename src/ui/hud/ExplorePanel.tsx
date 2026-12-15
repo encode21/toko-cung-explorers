@@ -1,3 +1,5 @@
+import { EXPANSION_DESTINATIONS, WORKSHOPS } from "@/game/world/expansion-plan";
+import { SITES } from "@/game/venues/layout";
 import { BEACH_DESTINATION } from "@/game/swimming/model";
 import { FISHING_DESTINATION } from "@/game/fishing/model";
 import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
@@ -29,12 +31,20 @@ export function ExplorePanel() {
   const setWaypoint = useGame((s) => s.setWaypoint);
   const waypoint = useGame((s) => s.waypoint);
   const setSheet = useHud((s) => s.setSheet);
-  const destinations = [...VENUE_DESTINATIONS, BEACH_DESTINATION, FISHING_DESTINATION, ...SHELVES];
+  const destinations = [
+    ...VENUE_DESTINATIONS,
+    BEACH_DESTINATION,
+    FISHING_DESTINATION,
+    ...SITES,
+    ...EXPANSION_DESTINATIONS.filter((d) => d.id === "venue-monas"),
+    ...WORKSHOPS,
+    ...SHELVES,
+  ];
 
   return (
     <div className="explore-panel" data-explore-panel>
       <div className="explore-panel-intro">
-        <p>Jelajahi area toko — panah penunjuk arah akan memandumu.</p>
+        <p>Jelajahi Jakarta — panah penunjuk arah akan memandumu.</p>
       </div>
 
       <div className="explore-panel-grid">
@@ -56,7 +66,9 @@ export function ExplorePanel() {
               </span>
               <span className="explore-dest-copy">
                 <span className="explore-dest-title">{spot.label}</span>
-                <span className="explore-dest-meta">Area eksplorasi</span>
+                <span className="explore-dest-meta">
+                  {"fee" in spot ? spot.fee : "Area eksplorasi"}
+                </span>
               </span>
             </button>
           );

@@ -1,3 +1,6 @@
+import { siteAt } from "@/game/venues/layout";
+import { sportMessage } from "@/game/venues/sports";
+import { RelayChannel } from "./relay";
 import { atTrafficHeight } from "@/game/traffic/traffic-math";
 import { localGangId } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
@@ -91,6 +94,7 @@ function presencePayload() {
       !document.hidden &&
       localGangId() === null &&
       !(useClub.getState().inside && !useClub.getState().outdoor) &&
+      !siteAt(regionPosition[0], regionPosition[2]) &&
       !isMountainPosition(regionPosition[0], regionPosition[2]) &&
       !isShowroomRoom(regionPosition[0], regionPosition[2]) &&
       !isNiagaRoom(regionPosition[0], regionPosition[2]),
@@ -143,6 +147,10 @@ function joinRoom(room: string) {
   const channel = supabase.channel(`world:${room}`, {
     config: { private: true, broadcast: { self: false }, presence: { key: playerId } },
   });
+  if (channel instanceof RelayChannel)
+    channel.on("broadcast", { event: "sports_state" }, ({ payload }) => {
+      if (activeChannel === channel) sportMessage(payload);
+    });
   activeChannel = channel;
   activeRoom = room;
 
@@ -346,6 +354,7 @@ export function useWorldChannel(room: string, name: string, profile?: PlayerProf
       const after = next.pendingTeleport ?? next.playerPos;
       const before = previous.pendingTeleport ?? previous.playerPos;
       if (
+        siteAt(after[0], after[2]) !== siteAt(before[0], before[2]) ||
         isMountainPosition(after[0], after[2]) !== isMountainPosition(before[0], before[2]) ||
         isShowroomRoom(after[0], after[2]) !== isShowroomRoom(before[0], before[2]) ||
         isNiagaRoom(after[0], after[2]) !== isNiagaRoom(before[0], before[2])

@@ -1,3 +1,7 @@
+import { monasStop, MONAS_LEVELS, useLift, visitMonas } from "@/game/venues/monas-lift";
+import { SITES, siteAt, HABITATS, boardX } from "@/game/venues/layout";
+import { useVisit, openGate, gateReady, visitCommand } from "@/game/venues/store";
+import { useSports, ownMatch } from "@/game/venues/sports";
 import { prologContextActions } from "@/game/prolog/guidance";
 import { useProlog } from "@/game/prolog/store";
 import { prologHomeActions } from "@/game/prolog/pulang/steps";
@@ -282,6 +286,39 @@ export function contextActions(): ContextAction[] {
       anchor,
     });
   };
+  const site = siteAt(g.playerPos[0], g.playerPos[2]);
+  if (site) {
+    if (ownMatch(useSports.getState())) return [];
+    const exit = [site.x, 0, site.z + site.depth / 2 - 2];
+    if (near(exit))
+      add("visit:exit", "Keluar", site.label, exit, 1, useVisit.getState().busy, () =>
+        visitCommand("exit"),
+      );
+    if (site.sport === "zoo")
+      HABITATS.forEach((b, index) => {
+        const p = [site.x + boardX(b.x), 0, site.z + b.z];
+        if (near(p, 3.4))
+          add("visit:board:" + index, "Baca", b.name, p, 1, false, () =>
+            useVisit.setState({ board: index }),
+          );
+      });
+    return actions;
+  }
+  const floor = monasStop(g.playerPos);
+  if (floor >= 0 && !g.inside && !useMobility.getState().flying) {
+    add(
+      "monas:lift",
+      floor ? "Lift" : "Masuk",
+      floor ? MONAS_LEVELS[floor]!.name : "Monumen Nasional",
+      g.playerPos,
+      1,
+      false,
+      () => (floor ? useLift.setState({ level: floor }) : visitMonas(1)),
+    );
+  }
+  for (const v of SITES)
+    if (gateReady(v))
+      add(v.id, "Beli tiket", v.label, v.position, 2, useVisit.getState().busy, () => openGate(v));
   const c = d.data?.config,
     i = d.data?.instance;
   if (c && i?.status === "ACTIVE") {

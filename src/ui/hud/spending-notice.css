@@ -1,0 +1,45 @@
+.spending-notice {
+  position: absolute;
+  z-index: 600;
+  left: 50%;
+  top: max(16%, env(safe-area-inset-top));
+  translate: -50% 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px 7px 10px;
+  border-radius: 22px;
+  border: 3px solid white;
+  color: #604233;
+  background: #fff8ed;
+  box-shadow:
+    0 3px 0 #e6cdb0,
+    0 6px 16px #39190833;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.spending-notice svg {
+  width: 32px;
+}
+.spending-notice strong {
+  font-size: 18px;
+  margin-left: 8px;
+  color: #b53626;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spending-notice {
+    animation: spending-arrive 260ms ease-out;
+  }
+  @keyframes spending-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-14px) scale(0.86);
+    }
+    70% {
+      transform: scale(1.05);
+    }
+  }
+}

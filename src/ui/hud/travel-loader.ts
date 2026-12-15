@@ -12,6 +12,7 @@ export type LoaderArt =
   | "gunung"
   | "klub"
   | "misi"
+  | "venue"
   | "showroom";
 export type TravelPhase = "cover" | "releasing" | "mounting" | "ready";
 type Loader = {

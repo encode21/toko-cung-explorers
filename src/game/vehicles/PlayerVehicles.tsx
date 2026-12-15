@@ -273,7 +273,14 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
               p.y,
               false,
             );
-            publishImpact(v, force, at, bike ? [] : [dent(force * 0.62)], undefined, fall);
+            publishImpact(
+              v,
+              force,
+              at,
+              bike && !v.mine ? [] : [dent(force * 0.62)],
+              undefined,
+              fall,
+            );
           }
           p.speed = fall ? p.speed * (obstacle.item.kind === "tree" ? 0.32 : 0.58) : 0;
         } else if (data?.npcId) {
@@ -333,7 +340,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
             slow,
           );
           if (hit && force >= 5) {
-            const dents = bike ? [] : [dent(force)];
+            const dents = bike && !v.mine ? [] : [dent(force)];
             if (other?.visualKind && targetId && !bikeModel(other.visualKind)) {
               const half = VEHICLE_DEFINITIONS[other.visualKind].collision.half;
               dents.push(

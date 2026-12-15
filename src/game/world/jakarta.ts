@@ -524,4 +524,7 @@ const nearRamp = (b: Bounds) =>
     r.points.some(([x, z]) => contains(b, { x, z }, -(RAMP_WIDTH / 2 + 4))),
   );
 /** Built after the ramps so frontage can keep clear of them. */
-export const JAKARTA_BLOCKS = frontage();
+// Keep all other generated block IDs stable when replacing these two street fronts.
+export const JAKARTA_BLOCKS = frontage().filter(
+  (b) => b.id !== "mampang-238" && b.id !== "bangka-1003",
+);

@@ -111,3 +111,22 @@ test("online traffic accepts nearby circuits and both dents, rejects wrong route
   remote.routeId = "eastbound";
   assert.ok(!validTrafficSnapshot(snap));
 });
+
+test("only a confirmed repair clears a personal dent, including after a different spawn", async () => {
+  const { pendingImpact, queueImpact, syncDamage } = await import("../src/game/vehicles/damage.ts");
+  const car = { id: "owned", mine: true };
+  const dent = { ...a, id: "ride-owned", at: 1000 };
+  recordDent(dent);
+  queueImpact(dent);
+  syncDamage([car]);
+  assert.equal(pendingImpact([car]), dent);
+  assert.equal(useDents.getState()[dent.id], dent);
+  syncDamage([{ ...car, damage: dent }]);
+  assert.equal(pendingImpact([car]), undefined);
+  repairVehicle(dent.id);
+  const parked = { id: "new", damage: { ...dent, id: "ride-new" } };
+  syncDamage([parked]);
+  assert.deepEqual(useDents.getState()["ride-new"], parked.damage);
+  syncDamage([{ id: "new", repairedAt: 1001 }]);
+  assert.equal(useDents.getState()["ride-new"], undefined);
+});

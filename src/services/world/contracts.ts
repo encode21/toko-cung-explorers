@@ -24,6 +24,7 @@ export interface ChannelLease {
   playerId: string;
   expiresAt: string;
   realtimeToken: string;
+  visit?: { venue: string; visitId: string; courts: number } | null;
   /** Re-entry spot (null: first visit or a dungeon room). position null = the Rumah's default spot. */
   resume?: { scene: "city" | "gang" | "home"; position: [number, number, number] | null } | null;
 }
@@ -47,6 +48,7 @@ export type WorldOperation =
   | "save-targets"
   | "mountain"
   | "minigames"
+  | "venues"
   | "mobility"
   | "fishing"
   | "club"
@@ -83,4 +85,6 @@ export type WorldOperation =
   | "leave"
   | "public-profile"
   | "connection-profile";
-export type ApiResult = { ok: true; value: Json } | { ok: false; status: number; message: string };
+export type ApiResult =
+  | { ok: true; value: Json; spentCash?: number; spentSavings?: number }
+  | { ok: false; status: number; message: string };

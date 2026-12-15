@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { Monas } from "@/game/venues/Monas";
 import { useEffect, useMemo } from "react";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import * as THREE from "three";
@@ -484,6 +485,7 @@ export function Jakarta() {
       <RangeCull {...MONAS} range={360}>
         <Model url="/assets/world/monas.glb" position={[MONAS.x, 0, MONAS.z]} />
       </RangeCull>
+      <Monas />
       <Semanggi />
       <TransJakarta />
       <RigidBody type="fixed" colliders={false} name="JakartaGround">
@@ -529,7 +531,6 @@ export function Jakarta() {
           />
         ))}
         <CuboidCollider args={[30, 0.58, 30]} position={[MONAS.x, 0.58, MONAS.z]} />
-        <CuboidCollider args={[22.5, 7.3, 22.5]} position={[MONAS.x, 8.45, MONAS.z]} />
         {supports.map((b, i) => (
           <CuboidCollider
             key={`b${i}`}

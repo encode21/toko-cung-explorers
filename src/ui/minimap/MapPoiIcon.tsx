@@ -16,6 +16,9 @@ export function MapPoiIcon({ kind }: { kind: MapIconKind | "player" | "direction
       "M16 2a14 14 0 1 1 0 28 14 14 0 0 1 0-28m0 4a10 10 0 1 0 0 20 10 10 0 0 0 0-20M9 9h4v5h6V9h4v14h-4v-5h-6v5H9z",
     market:
       "M4 3h24l3 9v3c-1 2-3 3-5 3s-4-1-5-3c-1 2-3 3-5 3s-4-1-5-3c-1 2-3 3-5 3s-4-1-5-3v-3zm1 17h22v10H5zm4 3v7h5v-7zm9 0v3h6v-3z",
+    workshop: "M29 8a9 9 0 0 1-11 11L8 29a4 4 0 0 1-6-6l11-10A9 9 0 0 1 24 2l-6 6 6 6z",
+    racket:
+      "M3 26l8-8C5 9 18-2 26 4S25 23 15 21L7 30z M15 16c5 5 14-5 9-9S9 11 15 16 M28 23a4 4 0 1 0 0 8 4 4 0 1 0 0-8",
     stadium:
       "M1 12a15 7 0 1 1 30 0 15 7 0 1 1-30 0m5 0a10 3 0 1 0 20 0 10 3 0 1 0-20 0M2 18q14 8 28 0l-3 8q-11 6-22 0z",
     monas: "M16 1q6 7-1 7-4-2 1-7M11 9h10v3h-3l1 12h7l3 5H3l3-5h7l1-12h-3z",

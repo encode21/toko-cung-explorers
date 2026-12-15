@@ -1,6 +1,7 @@
 // Self-hosted realtime relay for World rooms: broadcast + presence, authorized by the
 // HS256 lease token Laravel already signs (WorldChannels::signRealtimeToken).
 // Also serves POST /realtime/v1/api/broadcast so Laravel's GM chat works unchanged.
+import { createSports } from "./sports.mjs";
 import crypto from "node:crypto";
 import http from "node:http";
 import { pathToFileURL } from "node:url";
@@ -46,6 +47,7 @@ export function createRelay({
   const presence = new Map();
 
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
+  const sports = createSports(send);
   const fanout = (topic, msg, except) => {
     const data = JSON.stringify(msg);
     for (const peer of rooms.get(topic) ?? [])
@@ -63,6 +65,7 @@ export function createRelay({
   const leave = (ws) => {
     const s = ws.session;
     if (!s?.topic) return;
+    sports.disconnect(ws);
     rooms.get(s.topic)?.delete(ws);
     if (!rooms.get(s.topic)?.size) rooms.delete(s.topic);
     const map = presence.get(s.topic);
@@ -102,6 +105,7 @@ export function createRelay({
       if (!rooms.has(m.topic)) rooms.set(m.topic, new Set());
       rooms.get(m.topic).add(ws);
       send(ws, { t: "joined" });
+      sports.auth(ws, claims.visit);
       const state = {};
       for (const [key, p] of presence.get(m.topic) ?? []) state[key] = p.meta;
       send(ws, { t: "presence", state });
@@ -114,6 +118,7 @@ export function createRelay({
       if (!claims || claims.world_channel !== s.channel || claims.connection_id !== s.connection)
         return kick(ws, 4001, "unauthorized");
       s.exp = claims.exp;
+      sports.auth(ws, claims.visit);
       return;
     }
     // Token bucket: excess messages are dropped, the socket stays open.
@@ -123,6 +128,8 @@ export function createRelay({
     if (s.tokens < 1) return send(ws, { t: "ack", ref: m.ref, status: "rate limited" });
     s.tokens -= 1;
     if (m.t === "bc" && typeof m.event === "string") {
+      if (m.event === "sports_state") return;
+      if (m.event === "sports") return sports.command(ws, m.payload);
       fanout(s.topic, { t: "bc", event: m.event, payload: m.payload ?? null }, ws);
     } else if (m.t === "track" && m.meta && typeof m.meta === "object") {
       if (!presence.has(s.topic)) presence.set(s.topic, new Map());
@@ -167,7 +174,10 @@ export function createRelay({
       if (
         !messages.length ||
         messages.some(
-          (m) => m?.topic !== `world:${claims.world_channel}` || typeof m.event !== "string",
+          (m) =>
+            m?.topic !== `world:${claims.world_channel}` ||
+            typeof m.event !== "string" ||
+            ["sports", "sports_state"].includes(m.event),
         )
       )
         return reply(403, { error: "topic_not_allowed" });
@@ -215,6 +225,7 @@ export function createRelay({
     server,
     close: () =>
       new Promise((resolve) => {
+        sports.close();
         clearInterval(sweeper);
         for (const ws of wss.clients) ws.terminate();
         wss.close(() => server.close(() => resolve()));

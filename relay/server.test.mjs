@@ -132,3 +132,109 @@ test("Laravel GM chat endpoint broadcasts only to the token's room", async () =>
   assert.deepEqual(got, [{ text: "halo" }]);
   p.ch.close();
 });
+
+test("GBK only accepts paid peers from the same channel, reserves both keepers and replaces disconnected players", async (t) => {
+  const clients = [];
+  t.after(() => clients.forEach(({ ch }) => ch.close()));
+  async function visitor(id, venue = "gbk", channel = "stadium") {
+    const tok = sign({
+      world_realtime: true,
+      world_channel: channel,
+      connection_id: id,
+      exp: Math.floor(Date.now() / 1000) + 90,
+      visit: venue && { venue, courts: 1, visitId: id + "-ticket" },
+    });
+    const { ch, status } = await join("world:" + channel, id, tok);
+    assert.equal(status, "SUBSCRIBED");
+    const client = {
+      ch,
+      matches: [],
+      send: (action, data = {}) =>
+        ch.send({ type: "broadcast", event: "sports", payload: { action, ...data } }),
+    };
+    clients.push(client);
+    ch.on("broadcast", { event: "sports_state" }, ({ payload }) => {
+      if (payload.matches) client.matches = payload.matches;
+      if (payload.error) client.error = payload.error;
+    });
+    return client;
+  }
+  const host = await visitor("host");
+  const peer = await visitor("peer");
+  const others = [
+    await visitor("no-ticket", null),
+    await visitor("elsewhere", "tennis"),
+    await visitor("other", "gbk", "other"),
+  ];
+  const watcher = await visitor("watcher");
+  await host.send("create", { court: 0, team: 0, size: 1 });
+  await wait(60);
+  assert.equal(host.matches[0].phase, "lobby");
+  await peer.send("join", { court: 0, team: 1 });
+  await peer.send("start");
+  await others[0].ch.send({
+    type: "broadcast",
+    event: "sports_state",
+    payload: { matches: [{ phase: "forged" }] },
+  });
+  for (let i = 0; i < 6; i++) {
+    const player = await visitor("player-" + i);
+    await player.send("join", { court: 0, team: i % 2 });
+  }
+  await wait(80);
+  assert.equal(watcher.matches[0].phase, "lobby");
+  assert.equal(watcher.matches[0].players.filter((p) => p.id).length, 8);
+  assert.ok(watcher.matches[0].players.filter((p) => p.keeper).every((p) => !p.id));
+  assert.ok(others.every((c) => c.matches.length === 0));
+  await watcher.send("join", { court: 0, team: 0 });
+  await host.send("start");
+  await wait(150);
+  assert.match(watcher.error, /penuh/);
+  const match = peer.matches[0];
+  assert.equal(match.phase, "playing");
+  assert.ok(match.tick > 0);
+  await peer.send("input", { x: 1, z: 0, hit: "pass" });
+  host.ch.close();
+  await wait(170);
+  assert.notEqual(peer.matches[0].host, "host");
+  assert.ok(
+    peer.matches[0].players.find((p) => p.id === "peer").x >
+      match.players.find((p) => p.id === "peer").x,
+  );
+  assert.equal(peer.matches[0].players.filter((p) => p.id).length, 7);
+  assert.ok(others.every((c) => c.matches.length === 0));
+});
+
+test("signed visit refresh enables solo, serves and releases the court on exit", async (t) => {
+  let tok = token("club", "visitor");
+  const ch = new RelayChannel(url, "world:club", "visitor", () => tok);
+  t.after(() => ch.close());
+  const updates = [];
+  ch.on("broadcast", { event: "sports_state" }, ({ payload }) => updates.push(payload));
+  await new Promise((resolve) => ch.subscribe(resolve));
+  const send = (action, extra = {}) =>
+    ch.send({ type: "broadcast", event: "sports", payload: { action, ...extra } });
+  await send("solo", { team: 0, size: 2, court: 0 });
+  await wait(40);
+  assert.equal(updates.length, 0);
+  tok = sign({
+    world_realtime: true,
+    world_channel: "club",
+    connection_id: "visitor",
+    exp: Math.floor(Date.now() / 1000) + 90,
+    visit: { venue: "republic", visitId: "one", courts: 9 },
+  });
+  ch.refreshAuth();
+  await send("solo", { team: 0, size: 2, court: 8 });
+  await wait(90);
+  const match = updates.at(-1).matches[0];
+  assert.equal(match.phase, "playing");
+  assert.equal(match.players.length, 4);
+  assert.equal(match.players[0].id, "visitor");
+  await send("input", { x: 0, z: 0, hit: "hit" });
+  await wait(110);
+  assert.equal(updates.at(-1).matches[0].serve, -1);
+  await send("leave");
+  await wait(70);
+  assert.deepEqual(updates.at(-1).matches, []);
+});

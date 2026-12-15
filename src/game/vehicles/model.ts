@@ -17,6 +17,7 @@ export type VehicleAction =
   | "vehicle-accept"
   | "vehicle-decline"
   | "vehicle-leave"
+  | "vehicle-repair"
   | "vehicle-summon";
 export interface SeatTransition {
   phase: "entering" | "seated" | "exiting";
@@ -41,6 +42,8 @@ export interface RideVehicle {
   revision: number;
   occupants: RideSeat[];
   /** Summoned motor or Garasi car; only its owner (`mine`) may take the driver seat. */
+  damage?: (import("./collision").Dent & { fee: number }) | null;
+  repairedAt?: number;
   personal?: boolean;
   mine?: boolean;
 }

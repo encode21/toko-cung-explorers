@@ -83,9 +83,10 @@ export function VehicleModel({
   const id = vehicle ? `ride-${vehicle.id}` : trafficId;
   const dent = useDents((s) => (id ? s[id] : undefined));
   useLayoutEffect(() => {
-    if (dent && shell.current && !isMotorcycle(type)) return crumple(shell.current, d, dent);
+    if (dent && shell.current && (!isMotorcycle(type) || vehicle?.personal))
+      return crumple(shell.current, d, dent);
     return undefined;
-  }, [dent, d, type, parts]);
+  }, [dent, d, type, parts, vehicle?.personal]);
   const state = useMemo(
     () => ({
       spin: 0,

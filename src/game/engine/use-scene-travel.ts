@@ -1,3 +1,5 @@
+import { siteAt } from "@/game/venues/layout";
+import { recoverVisit, useVisit } from "@/game/venues/store";
 import { useLayoutEffect } from "react";
 import { useChannels } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
@@ -46,6 +48,9 @@ function currentPlace(): TravelPlace {
   if (gang !== null) return place("gang:" + gang, "gang", "Menuju Gang Kampung");
   const game = useGame.getState(),
     pos = game.pendingTeleport ?? game.playerPos;
+  const site = siteAt(pos[0], pos[2]);
+  if (site && useVisit.getState().visit?.venue === site.key)
+    return place("venue/" + site.key, "venue", site.label);
   if (isShowroomRoom(pos[0], pos[2]))
     return place("showroom", "showroom", `Masuk ${SHOWROOM_NAME}`);
   if (isNiagaRoom(pos[0], pos[2])) return place("niaga", "showroom", `Masuk ${NIAGA_NAME}`);
@@ -68,7 +73,8 @@ function recoverLocation() {
     failWorldEntry();
     return;
   }
-  if (place.art === "warung") exitWarung();
+  if (place.art === "venue") recoverVisit();
+  else if (place.art === "warung") exitWarung();
   else if (place.art === "usaha") exitUsaha();
   else if (place.art === "gang") leaveGang();
   else if (place.art === "showroom") exitShowroom();
@@ -147,6 +153,7 @@ export function useSceneTravel() {
             directTeleport = true;
           reconcile();
         } else if (
+          siteAt(next[0], next[2]) !== siteAt(before[0], before[2]) ||
           isMountainPosition(next[0], next[2]) !== isMountainPosition(before[0], before[2]) ||
           isShowroomRoom(next[0], next[2]) !== isShowroomRoom(before[0], before[2]) ||
           isNiagaRoom(next[0], next[2]) !== isNiagaRoom(before[0], before[2])
