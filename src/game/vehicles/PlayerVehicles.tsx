@@ -10,7 +10,6 @@ import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { ROADS, contains } from "@/game/world/outdoor-layout";
-import { onNorthBridge } from "@/game/world/bridges";
 import { waterAt } from "@/game/swimming/model";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
@@ -376,7 +375,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       );
       if (
         blocked ||
-        ((waterAt(point.x, point.z)?.depth ?? 0) > 0.5 && !onNorthBridge(point.x, point.z))
+        (waterAt(point.x, point.z)?.depth ?? 0) > 0.5
       )
         return null;
       return [point.x, point.y, point.z];
@@ -436,7 +435,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           undefined,
           rb,
         );
-        if (!blocked && ((waterAt(x, z)?.depth ?? 0) < 0.5 || onNorthBridge(x, z)))
+        if (!blocked && (waterAt(x, z)?.depth ?? 0) < 0.5)
           return [x, candidate.y, z] as [number, number, number];
       }
       return null;

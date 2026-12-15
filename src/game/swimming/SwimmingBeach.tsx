@@ -14,20 +14,20 @@ const box = (p: OutdoorPart["p"], s: OutdoorPart["s"], color: string): OutdoorPa
 });
 const parts: OutdoorPart[] = [
   // Dry access joins the west footpath; the beach is separate from the gate's bus apron.
-  box([-64, 0.005, 9], [2.4, 0.025, 8], "#efdaad"),
-  box([-78, -1.45, -27.8], [2.2, 3.3, 7], "#9a7558"),
+  box([-542, 0.005, 9], [2.4, 0.025, 8], "#efdaad"),
+  box([-556, -1.45, -27.8], [2.2, 3.3, 7], "#9a7558"),
   ...Array.from({ length: 20 }, (_, i) =>
-    box([-78, 0.22, -24.5 - i * 0.35], [2.2, 0.08, 0.32], i % 2 ? "#c69a70" : "#dbb282"),
+    box([-556, 0.22, -24.5 - i * 0.35], [2.2, 0.08, 0.32], i % 2 ? "#c69a70" : "#dbb282"),
   ),
-  ...[-79.05, -76.95].flatMap((x) =>
+  ...[-557.05, -554.95].flatMap((x) =>
     [-25, -27.5, -30.5].map((z) => box([x, 0.65, z], [0.1, 1, 0.1], "#79584d")),
   ),
-  ...[-73, -75].map((x, i) => box([x, 0.01, -15], [1.2, 0.04, 1.7], i ? "#f6a85e" : "#7bcbd6")),
+  ...[-551, -553].map((x, i) => box([x, 0.01, -15], [1.2, 0.04, 1.7], i ? "#f6a85e" : "#7bcbd6")),
 ];
 const palms = [
-  [-89, 5],
-  [-67, -20],
-  [-81, 3],
+  [-567, 5],
+  [-545, -20],
+  [-559, 3],
 ].map(([x, z], seed) => ({ x: x!, z: z!, y: beachFloorY(x!, z!), seed, palm: true }));
 /** The open sea reaches the fog horizon; dry land occludes the water. */
 function BeachWater() {
@@ -47,7 +47,7 @@ export function SwimmingBeach() {
       <RigidBody
         type="fixed"
         colliders={false}
-        position={[-78, 0.08, -23.7]}
+        position={[-556, 0.08, -23.7]}
         rotation={[Math.atan(0.24 / 1.6), 0, 0]}
       >
         <CuboidCollider args={[1.1, 0.04, 0.8]} />
@@ -57,7 +57,7 @@ export function SwimmingBeach() {
         </mesh>
       </RigidBody>
       <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[1.1, 1.65, 3.5]} position={[-78, -1.45, -27.8]} />
+        <CuboidCollider args={[1.1, 1.65, 3.5]} position={[-556, -1.45, -27.8]} />
       </RigidBody>
       <Trees spots={palms} />
       <RigidBody type="fixed" colliders={false}>
@@ -65,7 +65,7 @@ export function SwimmingBeach() {
           <CuboidCollider key={p.x} args={[0.15, 1.55, 0.15]} position={[p.x, p.y + 1.55, p.z]} />
         ))}
       </RigidBody>
-      <group name="BeachLighthouse" position={[-87, 0, -18]}>
+      <group name="BeachLighthouse" position={[-565, 0, -18]}>
         <mesh position={[0, 0.12, 0]}>
           <cylinderGeometry args={[1.15, 1.3, 0.3, 10]} />
           <meshStandardMaterial color="#d8cfb2" />
@@ -89,7 +89,7 @@ export function SwimmingBeach() {
         </RigidBody>
       </group>
       {/* Shade and seating stay on the dry sand, with a clear approach to the pier. */}
-      <group position={[-71, 0, -13]}>
+      <group position={[-549, 0, -13]}>
         <mesh position={[0, 1.25, 0]}>
           <cylinderGeometry args={[0.045, 0.045, 2.5, 6]} />
           <meshStandardMaterial color="#79584d" />
@@ -106,7 +106,7 @@ export function SwimmingBeach() {
         sub={
           "ANALOG / WASD · BERENANG OTOMATIS\nTOMBOL LOMPAT / SPASI: MENGAYUH · KE TEPI UNTUK KELUAR"
         }
-        position={[-70, 0, 6]}
+        position={[-548, 0, 6]}
         width={6}
         size={0.42}
         board="#134e63"
@@ -117,14 +117,14 @@ export function SwimmingBeach() {
       <Plang
         mode="post"
         text="← PANTAI"
-        position={[-63, 0, 11.4]}
+        position={[-541, 0, 11.4]}
         size={0.2}
         board="#134e63"
         textColor="#fff7d9"
         twoSided
       />
       <Text
-        position={[-71, 0.012, 3]}
+        position={[-549, 0.012, 3]}
         rotation={[-Math.PI / 2, 0, 0]}
         fontSize={0.26}
         color="#397780"

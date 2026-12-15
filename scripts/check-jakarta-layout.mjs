@@ -25,8 +25,18 @@ assert.deepEqual(j.validateJakarta(), []);
 const byDistrict = Object.groupBy(j.JAKARTA_BLOCKS, (b) => b.id.split("-")[0]);
 for (const d of j.JAKARTA_DISTRICTS)
   assert.ok(byDistrict[d.id]?.length >= 4, `${d.id} has buildings`);
-// Jakarta is dry, driveable land; the bay and the town's western beach stay water.
+// Both sides of the former bay and every approach to Mampang share the mainland.
 for (const [x, z] of [
+  [-30, -150],
+  [-60, -100],
+  [-100, 0],
+  [-30, -230],
+  [-58, -230],
+  [-180, 20],
+  [224, 20],
+  [-30, 200],
+  [72, 182],
+  [-30, 100],
   [104, -40],
   [104, -300],
   [-160, -480],
@@ -37,14 +47,8 @@ for (const [x, z] of [
   assert.ok(playOutside(x, z) < 0, `play ${x},${z}`);
   assert.ok(coastDistance(x, z) < 0 && !waterAt(x, z), `dry ${x},${z}`);
 }
-for (const [x, z] of [
-  [-30, -150],
-  [-60, -100],
-  [-100, 0],
-])
-  assert.ok(waterAt(x, z), `water ${x},${z}`);
-assert.ok(playOutside(-30, -230) < -2, "north bridge clears the city boundary");
-assert.ok(playOutside(-58, -230) > 0, "the rest of the bay is still bounded");
+assert.ok(waterAt(-564, -66), "pier extends over the sea");
+assert.ok(playOutside(-670, -66) > 0, "swim area is bounded");
 assert.ok(playOutside(700, -700) > 0 && playOutside(0, -1600) > 0, "Jakarta is walled");
 console.log(
   `Jakarta: ${j.JAKARTA_BLOCKS.length} blocks`,

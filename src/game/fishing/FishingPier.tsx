@@ -93,9 +93,9 @@ export function FishingPier() {
           />
         ))}
       </RigidBody>
-      <CityBench position={[-78, 0.2, -42]} yaw={Math.PI} />
-      <CityBench position={[-68, 0.2, -42]} yaw={Math.PI} />
-      {[-78, -66].map((x) => (
+      <CityBench position={[-564, 0.2, -42]} yaw={Math.PI} />
+      <CityBench position={[-554, 0.2, -42]} yaw={Math.PI} />
+      {[-564, -552].map((x) => (
         <group key={x} position={[x, 0.7, -68.14]}>
           <mesh>
             <torusGeometry args={[0.31, 0.09, 8, 16]} />
@@ -109,13 +109,13 @@ export function FishingPier() {
           ))}
         </group>
       ))}
-      <Sailboat x={-84} z={-61} color="#4a8f9d" />
-      <Sailboat x={-60} z={-61} color="#b86449" />
+      <Sailboat x={-570} z={-61} color="#4a8f9d" />
+      <Sailboat x={-546} z={-61} color="#b86449" />
       <Plang
         mode="post"
         text="DERMAGA CUNG"
         sub="MEMANCING · DI UJUNG DERMAGA"
-        position={[-67, 0.2, -50.5]}
+        position={[-553, 0.2, -50.5]}
         size={0.36}
         board="#27616b"
         textColor="#fff1d4"

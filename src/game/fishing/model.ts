@@ -1,11 +1,11 @@
 import { beachApproach } from "../swimming/model.ts";
-export const FISHING_SPOT: [number, number, number] = [-78, 0.2, -66];
+export const FISHING_SPOT: [number, number, number] = [-564, 0.2, -66];
 export const FISHING_RADIUS = 2.4;
 export const FISHING_DESTINATION = {
   id: "venue-fishing",
   label: "Fishing Spot",
   position: FISHING_SPOT,
-  detail: "Dermaga laut di belakang Halte Gerbang Kampung",
+  detail: "Dermaga di utara Pantai Cung · Jl. Pesisir Barat",
 } as const;
 export type FishTier = "Basic" | "Uncommon" | "Rare" | "Epic" | "Legendary";
 export const TIER_COLORS: Record<FishTier, string> = {
@@ -67,18 +67,16 @@ export function fishingPhase(cast: FishingCast | null, now: number) {
   return now > cast.expiresAt ? "missed" : now >= cast.biteAt ? "bite" : "waiting";
 }
 
-/** Reach the gate sidewalk, cross the apron, then follow the pier's connected decks. */
+/** Approach from the coastal footpath, cross the deck, then turn onto the fishing finger. */
 export function fishingApproach(p: readonly number[]): [number, number, number] {
-  if (p[0]! > -34) {
-    if (p[0]! > 27.1 && p[2]! < -32) return [26.2, 0, -34];
-    if (p[0]! > -26) return beachApproach(p);
-    return [-35.4, 0, p[2]!];
-  }
-  if (p[0]! < -54 && p[2]! > -38) return [-35.4, 0, 10.8];
-  if (p[0]! > -52.8) return Math.abs(p[2]! + 43) > 0.6 ? [p[0]!, 0, -43] : [-53.2, 0, -43];
-  if (p[0]! > -64) return Math.abs(p[2]! + 47) > 1.2 ? [p[0]!, 0, -47] : [-66, 0.2, -47];
-  if (p[0]! > -75.6 && p[2]! < -54) return [-66, 0.2, -47];
-  if (p[2]! > -54 && Math.abs(p[0]! + 78) > 0.6) return [-78, 0.2, -47];
+  const x = p[0]!,
+    z = p[2]!;
+  if (x > -529) return beachApproach(p);
+  // Leave the headland before turning north, so the route stays out of the sea.
+  if (x <= -540 && z > -40) return [-534, 0, Math.max(-20, Math.min(z, 5))];
+  if (x > -540) return Math.abs(z + 47) > 0.8 ? [-534, 0, -47] : [-551, 0.2, -47];
+  if (x > -561 && z < -54) return [-552, 0.2, -47];
+  if (Math.abs(x - FISHING_SPOT[0]) > 0.6 && z >= -54) return [FISHING_SPOT[0], 0.2, -47];
   return FISHING_SPOT;
 }
 

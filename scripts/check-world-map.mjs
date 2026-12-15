@@ -230,11 +230,24 @@ const blocked = tree.find((n) => n.props?.className === "world-map-navigate");
 assert.equal(blocked.props.disabled, true);
 blocked.props.onClick();
 assert.deepEqual(calls, []);
+reset("gang-gate");
+gang.data = {
+  layout: { gate: { x: -30, z: 100 } },
+  home: { gang: 1, number: 1 },
+  text: { gate: "Gerbang Kampung", address: "Gang :gang, rumah :house" },
+};
+const gate = mapDestination("gang-gate");
+assert.deepEqual([...gate.marker], [-30, 100]);
+assert.deepEqual([...gate.position], [-36.2, 0, 98.2], "the waypoint ends at the directory");
+const { gateApproach } = load("src/game/gang/model.ts");
+assert.deepEqual([...gateApproach([0, 0.83, 12], gate.position)], [-34, 0, 11]);
+assert.deepEqual([...gateApproach([-34, 0.83, 11], gate.position)], [-34, 0, 92]);
+assert.deepEqual([...gateApproach([-34, 0.83, 92], gate.position)], [...gate.position]);
 // Both edges of Jakarta must be reachable without changing the projection of the pin.
 reset("venue-semanggi");
 tree = render();
 const stage = tree.find((n) => n.props?.className === "game-map-stage world-map-stage");
-const land = load("src/game/world/expansion-plan.ts").JAKARTA_LAND;
+const land = load("src/game/world/expansion-plan.ts").PLAY_AREAS;
 for (const sign of [-1, 1]) {
   stage.props.onPointerDown({
     button: 0,
@@ -244,13 +257,16 @@ for (const sign of [-1, 1]) {
     target: { closest: () => null },
     currentTarget: { setPointerCapture() {} },
   });
-  stage.props.onPointerMove({ pointerId: 1, clientX: sign * 5000, clientY: 5000 });
+  stage.props.onPointerMove({ pointerId: 1, clientX: sign * 5000, clientY: sign * 5000 });
   const [, center] = updates.at(-1);
   assert.equal(
     center.x,
     sign > 0 ? Math.min(...land.map((l) => l.minX)) : Math.max(...land.map((l) => l.maxX)),
   );
-  assert.equal(center.z, Math.min(...land.map((l) => l.minZ)));
+  assert.equal(
+    center.z,
+    sign > 0 ? Math.min(...land.map((l) => l.minZ)) : Math.max(...land.map((l) => l.maxZ)),
+  );
 }
 const preview = tree.find((n) => n.type === mocks["./Minimap"].Minimap && n.props.size === 600);
 const semanggi = mapDestination("venue-semanggi");

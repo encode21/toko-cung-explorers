@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useOwnedInstancedMesh } from "@/game/engine/use-owned-instanced-mesh";
-import { useLayoutEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -16,6 +16,7 @@ import {
 import type { AssetPart, Finish, Shape } from "./parts";
 import { BRICK_FINISH } from "./brick-finish";
 import { blueprintGeometries } from "./blueprint-geometry";
+import { mergeParts } from "./merge-parts";
 
 import { motorcycleGeometries } from "./motorcycle-geometry";
 import { showroomCarGeometries, showroomTireGeometry } from "./showroom-car-geometry";
@@ -149,6 +150,49 @@ function useGlossyReflections(enabled: boolean | undefined) {
   }, [enabled]);
 }
 type AnimatePart = (part: AssetPart, object: T.Object3D) => boolean;
+/** Up to this many baked vertices per shape group, one merged mesh beats instancing (same single bounding
+ * sphere either way); larger groups stay instanced to keep their geometry shared. */
+const MERGE_VERTS = 30000;
+const vertsOf = (g: T.BufferGeometry) => g.index?.count ?? g.getAttribute("position").count;
+const vertexColored = new Map<T.Material, T.Material>();
+function withVertexColors(material: T.Material) {
+  let m = vertexColored.get(material);
+  if (!m) {
+    m = material.clone();
+    (m as T.MeshStandardMaterial).vertexColors = true;
+    // Same reflections as the shared glossy material once useGlossyReflections fills it in.
+    m.onBeforeRender = () => {
+      const source = material as T.MeshStandardMaterial,
+        target = m as T.MeshStandardMaterial;
+      if (target.envMap !== source.envMap) {
+        target.envMap = source.envMap;
+        target.needsUpdate = true;
+      }
+    };
+    vertexColored.set(material, m);
+  }
+  return m;
+}
+function Merged({
+  items,
+  finish,
+  glossy,
+}: {
+  items: AssetPart[];
+  finish: Finish;
+  glossy?: boolean | undefined;
+}) {
+  const merged = useMemo(() => mergeParts(items, (p) => geometry[p.shape ?? "bevel"]), [items]);
+  useEffect(() => () => merged.dispose(), [merged]);
+  return (
+    <mesh
+      geometry={merged}
+      material={withVertexColors((glossy && GLOSSY[finish]) || materials[finish])}
+      castShadow
+      receiveShadow
+    />
+  );
+}
 function Instances({
   items,
   shape,
@@ -214,8 +258,10 @@ export function StyledBatch({
   glossy?: boolean | undefined;
 }) {
   useGlossyReflections(glossy);
-  const groups = useMemo(() => {
+  const { groups, merged } = useMemo(() => {
     const map = new Map<string, { items: AssetPart[]; shape: Shape; finish: Finish }>();
+    const probe = new T.Object3D();
+    const still = new Map<Finish, AssetPart[]>();
     for (const part of items) {
       const shape = part.shape ?? "bevel",
         finish = part.finish ?? "paint",
@@ -223,12 +269,25 @@ export function StyledBatch({
       if (!map.has(key)) map.set(key, { items: [], shape, finish });
       map.get(key)!.items.push(part);
     }
-    return [...map];
-  }, [items]);
+    for (const [key, group] of map) {
+      if (group.items.length * vertsOf(geometry[group.shape]) > MERGE_VERTS) continue;
+      // animate() decides per part, not per frame (VehicleModel: wheels/doors only).
+      const moving = animate ? group.items.filter((p) => animate(p, probe)) : [];
+      const fixed = group.items.filter((p) => !moving.includes(p));
+      if (!fixed.length) continue;
+      still.set(group.finish, [...(still.get(group.finish) ?? []), ...fixed]);
+      if (moving.length) group.items = moving;
+      else map.delete(key);
+    }
+    return { groups: [...map], merged: [...still] };
+  }, [items, animate]);
   return (
     <group>
       {groups.map(([key, value]) => (
         <Instances key={key} {...value} animate={animate} glossy={glossy} />
+      ))}
+      {merged.map(([finish, parts]) => (
+        <Merged key={finish} items={parts} finish={finish} glossy={glossy} />
       ))}
     </group>
   );

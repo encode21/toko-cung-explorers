@@ -1,5 +1,4 @@
 import { coastDistance, waterAt } from "../swimming/model";
-import { onNorthBridge } from "../world/bridges";
 import { playOutside } from "../world/expansion-plan";
 import type { RidePose } from "./model";
 
@@ -17,8 +16,7 @@ export function boundaryDepth(
     for (const z of [-half[2]!, 0, half[2]!]) {
       const px = p.x + x * cos + z * sin;
       const pz = p.z - x * sin + z * cos;
-      // The sea remains swimmable below the north bridge. Vehicles travel on its solid deck.
-      if (allowed?.(px, pz) || onNorthBridge(px, pz)) {
+      if (allowed?.(px, pz)) {
         depth = Math.max(depth, -1);
         continue;
       }

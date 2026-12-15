@@ -1,5 +1,11 @@
-/** Long recorded city ambience loops. Missing files keep the procedural sound. */
-const PATHS = ["ambience/city-day", "ambience/city-night", "ambience/park-birds"] as const;
+/** Long recorded loops (BGM, city ambience) from scripts/generate-audio.mjs. Missing files keep the procedural sound. */
+const PATHS = [
+  "music/bgm-day",
+  "music/bgm-night",
+  "ambience/city-day",
+  "ambience/city-night",
+  "ambience/park-birds",
+] as const;
 export type BedName = (typeof PATHS)[number];
 
 const buffers = new Map<BedName, AudioBuffer>();

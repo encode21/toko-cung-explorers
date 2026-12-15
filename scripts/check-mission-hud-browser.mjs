@@ -328,22 +328,16 @@ try {
     await page.waitForFunction(() => window.secret.getState().open);
     assert.equal(await page.locator("[data-context-action]").count(), 0);
     await page.evaluate(() => window.secret.getState().closeDiscovery());
-    // Obby is one line, and dungeon details remain reachable without the old side card.
+    // Dungeon details remain reachable without the old side card.
     await page.evaluate(() => {
       window.core.setState({ snapshot: { ...window.core.getState().snapshot, active: null } });
-      window.obby.setState({ status: "active", step: 3, checkpoint: 2 });
     });
-    await page.locator("[data-obby-progress]").waitFor();
-    assert.equal(await page.locator("[data-obby-progress].quest-tracker").count(), 0);
     await page.locator('[data-side-action="quests"]').click();
     const journal = page.locator(".game-quest-journal-sheet");
     assert.equal(await journal.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 255, 255)");
     const questSpace = await page.locator('.activity-details > [role="tabpanel"]').boundingBox();
     assert(questSpace.height > (await journal.boundingBox()).height * .6, "journal content remains tall");
     await page.screenshot({path: `${output}/quest-panel-${width}.png`});
-    await page.getByRole("tab", { name: "Obby", exact: true }).click();
-    await page.getByRole("button", { name: "Petunjuk obby", exact: true }).click();
-    await page.getByText("Checkpoint tersimpan.", { exact: false }).waitFor();
     await page.screenshot({ path: `${output}/journal-${width}.png` });
     await checkActivities(page, width, output);
     report.push({
@@ -351,7 +345,7 @@ try {
       height,
       daily: "accept → interact → automatic rewards + bonus",
       retry: "same request id",
-      hud: "no cards; priority collision; secret discovery; dot persistence; Obby; dungeon travel/exit; optional targets/cancel; fishing phases/settings/inventory",
+      hud: "no cards; priority collision; secret discovery; dot persistence; dungeon travel/exit; optional targets/cancel; fishing phases/settings/inventory",
     });
     await page.close();
   }

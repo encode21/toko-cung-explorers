@@ -4,10 +4,21 @@ import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import * as THREE from "three";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { naturalGroundMaterial } from "./natural-ground";
-import { JAKARTA_LAND, PLAY_AREAS, playOutside } from "./expansion-plan";
+import {
+  BLOK_M,
+  CITY_LAKE,
+  GBK,
+  JAKARTA_LAND,
+  PANCORAN,
+  PLAY_AREAS,
+  RAGUNAN,
+  playOutside,
+} from "./expansion-plan";
 import { contains, intersects, subtract, type Bounds } from "./outdoor-layout";
 import {
   JAKARTA_GROUND_ROADS,
+  RAGUNAN_PARK,
+  RAGUNAN_PATHS,
   nearSemanggiRamp,
   RAMP_WIDTH,
   BRIDGE_HALF_LENGTH,
@@ -26,6 +37,8 @@ import { ASPHALT_Y } from "./semanggi-mesh";
 import { Semanggi } from "./SemanggiScene";
 import { JakartaBuildings } from "./JakartaBuildings";
 import { BoulevardTrees } from "./BoulevardTrees";
+import { Model } from "./Model";
+import { RangeCull } from "./RangeCull";
 
 const GROUND_Y = -0.04;
 const SIDEWALK_Y = 0.085;
@@ -99,22 +112,16 @@ export function PlayAreaWalls() {
   );
 }
 
-const gold = new THREE.MeshStandardMaterial({
-  color: "#e7b640",
-  emissive: "#f0a020",
-  emissiveIntensity: 0.6,
-  metalness: 0.7,
-  roughness: 0.3,
-});
-
 const flat = (b: Bounds, y0: number, y1: number, color: string): OutdoorPart => ({
   p: [(b.minX + b.maxX) / 2, (y0 + y1) / 2, (b.minZ + b.maxZ) / 2],
   s: [b.maxX - b.minX, y1 - y0, b.maxZ - b.minZ],
   color,
 });
 
-/** Ground pieces outside the town terrain (which already turns dry where coastDistance says land). */
-const GROUND = JAKARTA_LAND.flatMap((l) => subtract(l, BEACH_BOUNDS));
+/** Leave both sloping beds open so the surface and the collider meet at the same height. */
+const GROUND = JAKARTA_LAND.flatMap((l) => subtract(l, BEACH_BOUNDS)).flatMap((l) =>
+  subtract(l, CITY_LAKE.bounds),
+);
 const SEAWALL = JAKARTA_LAND.flatMap((l) =>
   edgeRuns(l, (x, z) => coastDistance(x, z) > 0 && !contains(BEACH_BOUNDS, { x, z })),
 ).map((w): OutdoorPart => ({
@@ -283,6 +290,10 @@ function streetParts() {
         if (r.id === "gatsu" && Math.abs(p.x - SEMANGGI.x) <= BRIDGE_HALF_LENGTH + 4) continue;
         if (r.id === "sudirman" && Math.abs(p.z - SEMANGGI.z) <= 14) continue;
         if (nearSemanggiRamp(p.x, p.z, RAMP_WIDTH)) continue;
+        if (r.id === "pintu-satu" && Math.abs(p.x - GBK.x) < 14) continue;
+        if (r.id === "polim" && Math.abs(p.z - BLOK_M.z) < 40) continue;
+        if (r.id === "harsono" && side > 0 && Math.abs(p.x - RAGUNAN.x) < 15) continue;
+        if (r.id === "haryono" && side < 0 && Math.abs(p.x - PANCORAN.x) < 22) continue;
         if (k % 2 === 0) {
           poles.push({ p: [p.x, 4, p.z], s: [0.18, 8, 0.18], color: "#59636a" });
           const dx = r.axis === "z" ? -side : 0,
@@ -323,45 +334,103 @@ function streetParts() {
         }
       }
   });
+  // Vary the canopy in the wildlife park, leaving the entrance and both loops open.
+  for (let x = RAGUNAN_PARK.minX + 4; x < RAGUNAN_PARK.maxX; x += 10)
+    for (let z = RAGUNAN_PARK.minZ + 5; z < RAGUNAN_PARK.maxZ; z += 10) {
+      const px = x + 3.8 * Math.sin(x + z * 2),
+        pz = z + 3.8 * Math.cos(x * 2 - z);
+      if (Math.abs(px - RAGUNAN.x) < (pz < 651 ? 17 : 6)) continue;
+      if (RAGUNAN_PATHS.some((path) => path.some((p) => Math.hypot(p.x - px, p.z - pz) < 8)))
+        continue;
+      const size = 1.66 + 0.58 * Math.sin(x * z);
+      trees.push({ p: [px, GROUND_Y, pz], s: [size, size, size], ry: x + z, color: "#91bd76" });
+    }
+  // Tree-lined walks leave the long sightlines to Monas and the stadium gates open.
+  for (const side of [-1, 1]) {
+    for (let d = -114; d <= 114; d += 19) {
+      if (Math.abs(d) < 38) continue;
+      for (const [dx, dz] of [
+        [side * 16, d],
+        [d, side * 16],
+      ] as const)
+        trees.push({
+          p: [MONAS.x + dx, GROUND_Y, MONAS.z + dz],
+          s: [1.65, 1.8, 1.65],
+          ry: d,
+          color: "#a2bd82",
+        });
+    }
+    for (let d = -44; d <= 44; d += 11)
+      trees.push({
+        p: [GBK.x + side * 61, GROUND_Y, GBK.z + d],
+        s: [1.3, 1.6, 1.3],
+        ry: d,
+        color: "#9eb877",
+      });
+    for (let d = -34; d <= 4; d += 9.5)
+      trees.push({
+        p: [PANCORAN.x + side * 21, GROUND_Y, PANCORAN.z + d],
+        s: [1.2, 1.45, 1.2],
+        ry: d,
+        color: "#91af66",
+      });
+  }
   return { poles, heads, trees };
 }
 
-/** Monas: stepped plinth, the "cup", the obelisk, the top deck and the gold flame. */
-function monasParts() {
-  const stone: OutdoorPart[] = [],
-    flame: OutdoorPart[] = [];
-  const box = (y0: number, y1: number, w: number, color = "#ece6d6") =>
-    stone.push({ p: [MONAS.x, (y0 + y1) / 2, MONAS.z], s: [w, y1 - y0, w], color });
-  box(0, 1.2, 48);
-  box(1.2, 5, 36);
-  box(5, 9, 30);
-  box(9, 10.5, 40); // the flared rim of the cup
-  for (let k = 0; k < 8; k++) box(10.5 + k * 13, 10.5 + (k + 1) * 13, 8.4 - k * 0.45);
-  box(114.5, 116.5, 10, "#d9d2c0");
-  box(116.5, 120, 3.4, "#6f6a5f");
-  for (let k = 0; k < 4; k++) {
-    const w = 3.6 - k * 0.8;
-    flame.push({
-      p: [MONAS.x, 121 + k * 2.4, MONAS.z],
-      s: [w, 2.6, w],
-      color: "#e7b640",
-      ry: (k * Math.PI) / 8,
+const squarePaths: OutdoorPart[] = [
+  {
+    p: [MONAS.x, -0.022, MONAS.z],
+    s: [10, 0.04, MERDEKA.maxZ - MERDEKA.minZ - 12],
+    color: "#d4cdb9",
+  },
+  {
+    p: [MONAS.x, -0.021, MONAS.z],
+    s: [MERDEKA.maxX - MERDEKA.minX - 12, 0.04, 10],
+    color: "#d4cdb9",
+  },
+  { p: [PANCORAN.x, -0.022, PANCORAN.z], s: [21, 0.04, 36], color: "#c6bba9" },
+];
+const stands = Array.from({ length: 40 }, (_, i) => ((i + 0.5) * Math.PI) / 20).filter(
+  (angle) => Math.abs(Math.sin(angle)) > 0.1,
+); // Walk in through the north and south gates.
+
+const paths: OutdoorPart[] = RAGUNAN_PATHS.flatMap((path, index) =>
+  path.slice(1).map((p, i): OutdoorPart => {
+    const a = path[i]!;
+    return {
+      p: [(a.x + p.x) / 2, -0.023, (a.z + p.z) / 2],
+      s: [index ? 4 : 8, 0.04, Math.hypot(p.x - a.x, p.z - a.z) + 0.8],
+      ry: Math.atan2(p.x - a.x, p.z - a.z),
+      color: "#cfb796",
+    };
+  }),
+);
+const rail: OutdoorPart[] = [];
+const supports: OutdoorPart[] = [];
+for (const side of [-1, 1]) {
+  const x = BLOK_M.x + side * 3.25;
+  rail.push({ p: [x, 12, 0], s: [5.4, 1.6, 486], color: "#afa99c" });
+  for (const offset of [-1.8, 1.8])
+    rail.push({ p: [x + offset, 13.1, 0], s: [0.24, 0.62, 486], color: "#88867f" });
+  for (const dz of [-31, -15, 0, 15, 31])
+    supports.push({
+      p: [BLOK_M.x + side * 10.95, 3.79, BLOK_M.z + dz],
+      s: [1.16, 7.58, 1.6],
+      color: "#b3ab97",
     });
-  }
-  // Paths across the Medan Merdeka park.
-  const paving: OutdoorPart[] = [
-    {
-      p: [MONAS.x, 0.02, (MERDEKA.minZ + MERDEKA.maxZ) / 2],
-      s: [8, 0.12, MERDEKA.maxZ - MERDEKA.minZ - 12],
-      color: "#d4cdb9",
-    },
-    {
-      p: [MONAS.x, 0.02, MONAS.z],
-      s: [MERDEKA.maxX - MERDEKA.minX - 12, 0.12, 8],
-      color: "#d4cdb9",
-    },
-  ];
-  return { stone, flame, paving };
+}
+for (let z = -234; z <= 238; z += 26) {
+  if (
+    Math.abs(z - BLOK_M.z) < 48 ||
+    JAKARTA_ROADS.some(
+      (r, i) => r.axis === "x" && contains(JAKARTA_ROAD_RECTS[i]!, { x: BLOK_M.x, z }, -4),
+    )
+  )
+    continue;
+  const pillar: OutdoorPart = { p: [BLOK_M.x, 5.5, z], s: [1.35, 11, 2.1], color: "#b3ab97" };
+  supports.push(pillar);
+  rail.push(pillar, { p: [BLOK_M.x, 10.6, z], s: [10.6, 1.3, 2.2], color: "#b3ab97" });
 }
 
 /** Transjakarta halte shells on the Rasuna Said busway. */
@@ -374,7 +443,6 @@ export function Jakarta() {
   const ground = useMemo(() => naturalGroundMaterial(), []);
   const roads = useMemo(roadParts, []);
   const street = useMemo(streetParts, []);
-  const monas = useMemo(monasParts, []);
   const groundParts = useMemo(
     () => GROUND.map((b) => flat(b, GROUND_Y - 0.4, GROUND_Y, "#ffffff")),
     [],
@@ -394,9 +462,26 @@ export function Jakarta() {
       <OutdoorBatch items={street.heads} shadows={false} />
       <BoulevardTrees items={street.trees} />
       <JakartaBuildings />
-      <OutdoorBatch items={monas.stone} />
-      <OutdoorBatch items={monas.paving} shadows={false} />
-      <OutdoorBatch items={monas.flame} material={gold} />
+      <RangeCull x={BLOK_M.x} z={0} range={510}>
+        <OutdoorBatch items={rail} shadows={false} />
+      </RangeCull>
+      <RangeCull {...BLOK_M} range={310}>
+        <Model url="/assets/world/blok-m.glb" position={[BLOK_M.x, 0, BLOK_M.z]} />
+      </RangeCull>
+      <RangeCull {...PANCORAN} range={310}>
+        <Model url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
+      </RangeCull>
+      <RangeCull {...RAGUNAN} range={470}>
+        <OutdoorBatch items={paths} shadows={false} />
+        <Model url="/assets/world/ragunan.glb" position={[RAGUNAN.x, 0, RAGUNAN.z]} />
+      </RangeCull>
+      <OutdoorBatch items={squarePaths} shadows={false} />
+      <RangeCull {...GBK} range={350}>
+        <Model url="/assets/world/gbk.glb" position={[GBK.x, 0, GBK.z]} />
+      </RangeCull>
+      <RangeCull {...MONAS} range={360}>
+        <Model url="/assets/world/monas.glb" position={[MONAS.x, 0, MONAS.z]} />
+      </RangeCull>
       <Semanggi />
       <OutdoorBatch items={HALTE} />
       <RigidBody type="fixed" colliders={false} name="JakartaGround">
@@ -421,7 +506,26 @@ export function Jakarta() {
             position={[(b.minX + b.maxX) / 2, (SIDEWALK_Y + GROUND_Y) / 2, (b.minZ + b.maxZ) / 2]}
           />
         ))}
-        {[...monas.stone.slice(0, 4), ...HALTE.filter((_, i) => i % 2 === 0)].map((b, i) => (
+        <CuboidCollider args={[6.5, 0.72, 8]} position={[PANCORAN.x, 0.7, PANCORAN.z]} />
+        <CuboidCollider args={[2.4, 2.4, 3.8]} position={[PANCORAN.x, 3.7, PANCORAN.z - 0.5]} />
+        {[-1, 1].map((side) => (
+          <CuboidCollider
+            key={side}
+            args={[3.7, 2.4, 2]}
+            position={[RAGUNAN.x + 9.5 * side, 2.4, RAGUNAN.z]}
+          />
+        ))}
+        {stands.map((angle) => (
+          <CuboidCollider
+            key={angle}
+            args={[4, 7, 8.8]}
+            position={[GBK.x + 40.5 * Math.sin(angle), 7, GBK.z + 46 * Math.cos(angle)]}
+            rotation={[0, angle, 0]}
+          />
+        ))}
+        <CuboidCollider args={[30, 0.58, 30]} position={[MONAS.x, 0.58, MONAS.z]} />
+        <CuboidCollider args={[22.5, 7.3, 22.5]} position={[MONAS.x, 8.45, MONAS.z]} />
+        {[...supports, ...HALTE.filter((_, i) => i % 2 === 0)].map((b, i) => (
           <CuboidCollider
             key={`b${i}`}
             args={[b.s[0] / 2, b.s[1] / 2, b.s[2] / 2]}

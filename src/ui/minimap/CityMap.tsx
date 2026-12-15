@@ -35,22 +35,40 @@ import "./world-map.css";
 
 type MapSpot = Omit<MapDestination, "id"> & { id: MapDestination["id"] | "active-quest" };
 
-// The two wide steps show Jakarta (Mampang → Monas); 1 is the old town view.
+// Fit the whole city, then the southern districts, then the original town.
 const CITY_BOUNDS = {
   minX: Math.min(...PLAY_AREAS.map((r) => r.minX)),
   maxX: Math.max(...PLAY_AREAS.map((r) => r.maxX)),
   minZ: Math.min(...PLAY_AREAS.map((r) => r.minZ)),
   maxZ: Math.max(...PLAY_AREAS.map((r) => r.maxZ)),
 };
-const ZOOMS = [240 / (CITY_BOUNDS.maxZ - CITY_BOUNDS.minZ + 40), 0.4, 1, 1.7, 2.8];
+const ZOOMS = [240 / (CITY_BOUNDS.maxZ - CITY_BOUNDS.minZ + 80), 240 / 1340, 1, 1.7, 2.8];
+const CITY_PINS = new Set([
+  "venue-mampang",
+  "venue-blok-m",
+  "venue-cawang",
+  "venue-ragunan",
+  "venue-monas",
+  "venue-gbk",
+]);
+const SOUTH_PINS = new Set(["venue-pancoran", "venue-semanggi", "gang-gate"]);
+const PREVIEW_RANGE: Partial<Record<MapSpot["id"], number>> = {
+  "venue-semanggi": 340,
+  "venue-gbk": 160,
+  "venue-monas": 220,
+  "venue-ragunan": 110,
+  "venue-blok-m": 110,
+  "venue-pancoran": 110,
+};
 const LOT_TONE = { sale: "sale", soon: "soon", exclusive: "exclusive" } as const;
 
 /** Greedy label declutter: a label is shown only if no earlier shown label is too close. */
-function visibleLabels(points: { id: string; x: number; y: number }[]) {
+function visibleLabels(points: { id: string; x: number; y: number }[], compact: boolean) {
   const shown: { x: number; y: number }[] = [];
   const ids = new Set<string>();
   for (const p of points) {
-    if (shown.some((s) => Math.abs(s.x - p.x) < 86 && Math.abs(s.y - p.y) < 34)) continue;
+    if (shown.some((s) => Math.abs(s.x - p.x) < (compact ? 54 : 86) && Math.abs(s.y - p.y) < 34))
+      continue;
     shown.push(p);
     ids.add(p.id);
   }
@@ -67,10 +85,12 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const [legendOpen, setLegendOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
-  // In Jakarta (north of the bay) open on the player, not on Mampang.
+  // Keep the town overview near spawn and follow the player in outlying districts.
   const [center, setCenter] = useState<{ x: number; z: number } | null>(() => {
     const [x, , z] = useGame.getState().playerPos;
-    return z < -60 ? { x, z } : null;
+    return (z < -60 || z > 132 || x < -92 || x > 148) && !isMountainPosition(x, z)
+      ? { x, z }
+      : null;
   });
   const [zoom, setZoom] = useState(2);
   const [showLots, setShowLots] = useState(() => useMapFocus.getState().lots);
@@ -109,7 +129,8 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   }, []);
 
   const range = underground ? 36 : 240 / ZOOMS[zoom]!;
-  const view = { ...size, range, x: center?.x ?? 0, z: center?.z ?? (underground ? 0 : 8) };
+  const focusZ = zoom === 0 ? (CITY_BOUNDS.minZ + CITY_BOUNDS.maxZ) / 2 : zoom === 1 ? 80 : 8;
+  const view = { ...size, range, x: center?.x ?? 0, z: center?.z ?? (underground ? 0 : focusZ) };
   const project = (x: number, z: number) => projectMapPoint(x, z, view);
   const spots: MapSpot[] = underground ? [] : [...MAP_DESTINATIONS];
   const gate = gang && !underground ? mapDestination("gang-gate") : null;
@@ -138,6 +159,14 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   // Interior destinations remain available in the location drawer.
   const pins = spots
     .filter((s) => !s.interior)
+    .filter(
+      (s) =>
+        zoom >= 2 ||
+        s.id === waypoint ||
+        s.id === "active-quest" ||
+        CITY_PINS.has(s.id) ||
+        (zoom === 1 && SOUTH_PINS.has(s.id)),
+    )
     .map((s) => ({
       ...s,
       ...project(s.marker?.[0] ?? s.position[0], s.marker?.[1] ?? s.position[2]),
@@ -170,13 +199,16 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
         }))
       : [];
   // Quest first, then landmarks, then warungs: earlier entries win label space.
-  const labelled = visibleLabels([
-    ...pins
-      .slice()
-      .sort((a, b) => Number(b.icon === "quest") - Number(a.icon === "quest"))
-      .map((p) => ({ id: p.id, x: p.x, y: p.y })),
-    ...lotPins.filter((l) => l.card).map((l) => ({ id: `lot-${l.lot}`, x: l.x, y: l.y })),
-  ]);
+  const labelled = visibleLabels(
+    [
+      ...pins
+        .slice()
+        .sort((a, b) => Number(b.icon === "quest") - Number(a.icon === "quest"))
+        .map((p) => ({ id: p.id, x: p.x, y: p.y })),
+      ...lotPins.filter((l) => l.card).map((l) => ({ id: `lot-${l.lot}`, x: l.x, y: l.y })),
+    ],
+    zoom < 2,
+  );
   const lotSel = selectedLot === null ? null : (lotPins.find((l) => l.lot === selectedLot) ?? null);
   const me = project(playerPos[0], playerPos[2]);
   const mountain = isMountainPosition(playerPos[0], playerPos[2]);
@@ -275,6 +307,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
       <div
         ref={stage}
         className="game-map-stage world-map-stage"
+        data-overview={zoom < 2 || undefined}
         onPointerDown={(event) => {
           if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
           drag.current = {
@@ -326,6 +359,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             aria-label={`Lihat ${p.label}`}
             aria-haspopup="dialog"
             data-active={waypoint === p.id}
+            data-central={(zoom === 0 && p.id === "venue-mampang") || undefined}
             onClick={() => setSelectedId(p.id)}
           >
             <span className="world-map-disc">
@@ -403,7 +437,10 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
               type="button"
               aria-label="Perkecil peta"
               disabled={zoom === 0}
-              onClick={() => setZoom((z) => Math.max(0, z - 1))}
+              onClick={() => {
+                if (zoom <= 2) setCenter(null);
+                setZoom((z) => Math.max(0, z - 1));
+              }}
             >
               −
             </button>
@@ -514,7 +551,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             <Minimap
               size={600}
               height={210}
-              range={selected.id === "venue-semanggi" ? 340 : 34}
+              range={PREVIEW_RANGE[selected.id] ?? 34}
               centerX={selected.marker?.[0] ?? selected.position[0]}
               centerZ={selected.marker?.[1] ?? selected.position[2]}
               follow={false}

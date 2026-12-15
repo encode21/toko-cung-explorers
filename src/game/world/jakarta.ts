@@ -8,7 +8,7 @@ import {
   RAMP_WIDTH,
 } from "./semanggi.ts";
 export * from "./semanggi.ts";
-import { JAKARTA_LAND } from "./expansion-plan.ts";
+import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "./expansion-plan.ts";
 import {
   contains,
   intersects,
@@ -19,7 +19,7 @@ import {
 } from "./outdoor-layout.ts";
 
 /**
- * Jakarta streets north of Mampang. Kept apart from ROAD_SEGMENTS so the town's per-metre curbs,
+ * Jakarta streets around Mampang. Kept apart from ROAD_SEGMENTS so the town's per-metre curbs,
  * markings and walk graph do not grow by kilometres; Jakarta draws its own merged roads.
  */
 export type JakartaRoad = RoadSegment & {
@@ -53,7 +53,7 @@ const road = (
 export const RASUNA_X = 380;
 export const BONJOL_Z = -1000;
 export const MERDEKA = { minX: -300, maxX: -20, minZ: -1530, maxZ: -1230 } as const;
-export const MONAS = { x: -160, z: -1380 } as const;
+export { MONAS } from "./expansion-plan.ts";
 
 export const JAKARTA_ROADS: JakartaRoad[] = [
   // Starts at the town's tee stub on Jalan Lingkar Utara (outdoor-layout "mampang-stub").
@@ -110,8 +110,8 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("scbd-timur", "Jl. Tulodong Bawah", "z", 55, -400, -326, "local"),
   road("pintu-satu", "Jl. Pintu Satu Senayan", "x", -326, -488, SUDIRMAN_X, "local"),
   road("gelora", "Jl. Gerbang Pemuda", "z", -340, -650, -270, "local"),
-  road("palmerah", "Jl. Palmerah Selatan", "x", -396, -488, -340, "local"),
-  road("palmerah-dalam", "Gg. Palmerah Dalam", "z", -414, -396, -270, "gang"),
+  road("palmerah", "Jl. Palmerah Selatan", "x", -462, -488, -340, "local"),
+  road("palmerah-dalam", "Gg. Palmerah Dalam", "z", -414, -326, -270, "gang"),
 
   // Staggered cross streets and short through alleys behind the Mampang shopfronts.
   road("tendean", "Jl. Kapten Tendean", "x", -370, 104, 612.4, "local"),
@@ -127,7 +127,7 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("pancoran", "Jl. Pancoran Barat", "z", 502, GATSU_Z, -370, "local"),
   road("pancoran-dalam", "Gg. Pancoran Dalam", "x", -418, 502, 606, "gang"),
 
-  road("jembatan-utara", "Jl. Jembatan Utara", "z", -30, -300, -326, "local"),
+  road("kemang-barat", "Jl. Kemang Barat", "z", -30, -67, -326, "local"),
   road("mampang-barat", "Jl. Mampang Barat", "z", 72, -33.4, -90, "local"),
   road("mampang-timur", "Jl. Mampang Timur", "z", 136, -33.4, -90, "local"),
   road("tegal-selatan", "Jl. Tegal Parang Selatan", "x", -55, 136, 254, "local"),
@@ -181,6 +181,90 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("pahlawan", "Jl. Pahlawan", "x", -1460, MERDEKA.maxX, 561.2, "local"),
   road("pejambon", "Jl. Pejambon", "z", 140, -1230, -1460, "local"),
   road("bambu", "Gg. Bambu", "z", 369, -1348, -1460, "gang"),
+
+  // Kebayoran Baru. The MRT follows Panglima Polim through the Melawai shopping blocks.
+  road("melawai", "Jl. Melawai Raya", "x", 20, -498, -68, 4),
+  road("melawai-barat", "Jl. Melawai Barat", "x", 20, -530, -498, 4),
+  road("pesisir", "Jl. Pesisir Barat", "z", -530, -56, 20, "local"),
+  road("mahakam-barat", "Jl. Mahakam Barat", "x", -56, -530, -498, "local"),
+  road("bangka-raya", "Jl. Bangka II", "z", -112, -126, 156, "local"),
+  road("bangka-ix", "Jl. Bangka IX", "x", -126, -194, 48, "local"),
+  road("bangka-tengah", "Gg. Bangka Tengah", "x", -72, -226, -112, "gang"),
+  road("wijaya-utara", "Jl. Wijaya I", "z", -226, -126, 120, "local"),
+  road("wijaya-timur", "Jl. Wijaya II", "x", -53, -346, -226, "local"),
+  road("kebalen", "Gg. Kebalen", "z", -282, -53, 20, "gang"),
+  road("senopati-baru", "Jl. Senopati Baru", "x", -238, -194, -30, "local"),
+  road("gandaria", "Jl. Gandaria", "z", -118, -238, -126, "local"),
+  road("petogogan", "Jl. Petogogan", "x", 120, -186, -112, "local"),
+  road("kemang-raya", "Jl. Kemang Selatan", "x", 156, -186, 248, "local"),
+  road("kemang-ii", "Gg. Kemang II", "z", -76, 156, 232, "gang"),
+  road("kemang-iii", "Jl. Kemang III", "x", 232, -100, 72, "local"),
+  road("polim", "Jl. Panglima Polim", "z", BLOK_M.x, -270, 342, 4),
+  road("trunojoyo", "Jl. Trunojoyo", "x", -126, -498, -194, 4),
+  road("sisingamangaraja", "Jl. Sisingamangaraja", "z", -346, -270, 120, "local"),
+  road("bulungan", "Jl. Bulungan", "z", -498, -126, 232, "local"),
+  road("mahakam", "Jl. Mahakam", "x", -56, -498, BLOK_M.x, "local"),
+  road("falatehan", "Jl. Falatehan", "x", -86, BLOK_M.x, -346, "gang"),
+  road("barito", "Jl. Barito", "x", 120, -498, -186, "local"),
+  road("melawai-ix", "Jl. Melawai IX", "z", -457, 20, 120, "gang"),
+  road("gunawarman", "Jl. Gunawarman", "z", -194, -270, -126, "local"),
+  road("wolter", "Jl. Wolter Monginsidi", "x", -194, -346, -194, "local"),
+  road("senopati-dalam", "Gg. Senopati Dalam", "z", -265, -194, -126, "gang"),
+
+  // Eastbound from Mampang, with northbound connections back to Tebet and Gatot Subroto.
+  road("haryono", "Jl. MT Haryono", "x", 20, 152, 658.4, 4),
+  road("duren-tiga-barat", "Jl. Duren Tiga Barat", "z", 248, 20, 144, "local"),
+  road("duren-tiga-utara", "Jl. Duren Tiga Utara", "x", 84, 184, 394, "local"),
+  road("duren-tiga-i", "Jl. Duren Tiga I", "z", 184, 20, 156, "local"),
+  road("pancoran-timur", "Jl. Pancoran Timur", "z", 328, 20, 144, "local"),
+  road("pasar-minggu", "Jl. Raya Pasar Minggu", "z", 394, -370, 542, 4),
+  road("sutoyo", "Jl. Mayjen Sutoyo", "z", 652, -222, 342, 4),
+  road("dewi-sartika", "Jl. Dewi Sartika", "x", 144, 248, 652, 4),
+  road("kalibata", "Jl. Raya Kalibata", "z", 544, -222, 342, "local"),
+  road("saharjo", "Jl. Dr. Saharjo", "z", 606, -370, -104, "local"),
+  road("tebet-barat", "Jl. Tebet Barat Raya", "x", -222, 394, 652, "local"),
+  road("tebet-timur", "Jl. Tebet Timur Raya", "x", -104, 328, 652, "local"),
+  road("pengadegan", "Jl. Pengadegan", "z", 328, -222, 20, "local"),
+  road("pengadegan-barat", "Jl. Pengadegan Barat", "x", -222, 254, 394, "local"),
+  road("cikoko", "Jl. Cikoko", "z", 478, -222, -104, "local"),
+  road("cikoko-dalam", "Gg. Cikoko Dalam", "x", -160, 394, 478, "gang"),
+  road("cawang-baru", "Jl. Cawang Baru", "x", 79, 544, 652, "local"),
+  road("rawajati", "Jl. Rawajati", "z", 475, 20, 144, "local"),
+  road("sawo-manila", "Gg. Sawo Manila", "x", 86, 394, 475, "gang"),
+  road("cililitan", "Jl. Cililitan Besar", "x", 246, 394, 652, "local"),
+  road("batu-ampar", "Gg. Batu Ampar", "z", 603, 144, 246, "gang"),
+
+  // The through road to Ragunan is separate from Gerbang Kampung.
+  road("taman-selatan", "Jl. Taman Selatan", "z", 72, 132, 232, "local"),
+  road("kemang", "Jl. Kemang Raya", "x", 342, -491.2, 658.4, 4),
+  road("kemang-utara", "Jl. Kemang Utara", "z", -30, 107, 342, "local"),
+  road("bangka-selatan", "Jl. Bangka Selatan", "x", 120, -112, 68.8, "local"),
+  road("bangka-rumah", "Gg. Bangka III", "z", 26, 80, 120, "gang"),
+  road("bangka-taman", "Gg. Taman", "x", 80, 26, 68.8, "gang"),
+  road("bangka-iv", "Gg. Bangka IV", "x", -82, -112, -30, "gang"),
+  road("bangka-v", "Gg. Bangka V", "z", -72, -126, -82, "gang"),
+  road("warung-jati", "Jl. Warung Jati Barat", "z", RAGUNAN.x, 232, 612, 4, true),
+  road("antasari", "Jl. Pangeran Antasari", "z", -186, 120, 542, 4),
+  road("dharmawangsa", "Jl. Dharmawangsa", "x", 232, -498, -100, "local"),
+  road("benda", "Jl. Benda", "z", -100, 232, 342, "local"),
+  road("fatmawati", "Jl. RS Fatmawati", "z", -308, 232, 542, "local"),
+  road("wijaya", "Jl. Wijaya", "z", -262, 120, 232, "local"),
+  road("kemang-dalam", "Gg. Kemang Dalam", "x", 287, -416, -186, "gang"),
+  road("radio-dalam", "Jl. Radio Dalam", "z", -488, 232, 342, "local"),
+  road("kemang-timur", "Jl. Kemang Timur", "x", 232, 68.8, 394, "local"),
+  road("duren-tiga", "Jl. Duren Tiga", "z", 248, 144, 342, "local"),
+  road("duren-tiga-dalam", "Gg. Duren Tiga Dalam", "x", 286, 248, 394, "gang"),
+  road("pejaten-barat", "Jl. Pejaten Barat", "x", 432, -186, 394, "local"),
+  road("pejaten-raya", "Jl. Pejaten Raya", "z", 196, 342, 542, "local"),
+  road("ampera", "Jl. Ampera Raya", "z", -62, 342, 542, "local"),
+  road("jati-padang", "Gg. Jati Padang", "z", 304, 432, 542, "gang"),
+  road("jeruk-purut", "Jl. Jeruk Purut", "x", 489, -308, -62, "local"),
+  road("simatupang", "Jl. TB Simatupang", "x", 542, -311.2, 400.4, 4),
+  road("harsono", "Jl. Harsono RM", "x", 612, -158, 316, 4),
+  road("cilandak-kko", "Jl. Cilandak KKO", "z", -158, 542, 850, "local"),
+  road("kebagusan", "Jl. Kebagusan Raya", "z", 316, 542, 850, "local"),
+  road("sagu", "Jl. Sagu", "x", 850, -161.2, 319.2, "local"),
+  road("kebagusan-dalam", "Gg. Kebagusan Dalam", "z", 266, 612, 850, "gang"),
 ];
 export const roadBounds = (r: RoadSegment): Bounds =>
   rect(r.x, r.z, r.axis === "x" ? r.length : r.width, r.axis === "z" ? r.length : r.width);
@@ -233,11 +317,34 @@ export const JAKARTA_DISTRICTS = [
   { id: "kuningan", name: "Kuningan", minX: 69, maxX: 491, minZ: -1000, maxZ: -480 },
   { id: "tebet", name: "Tebet", minX: 300, maxX: 660, minZ: -1000, maxZ: -310 },
   { id: "monas", name: "Monas", minX: -540, maxX: 50, minZ: -1560, maxZ: -1000 },
+  { id: "blokm", name: "Blok M", minX: -540, maxX: -120, minZ: -240, maxZ: 184 },
+  { id: "cawang", name: "Cawang", minX: 204, maxX: 724, minZ: -310, maxZ: 300 },
+  { id: "kemang", name: "Kemang & Pejaten", minX: -540, maxX: 724, minZ: 184, maxZ: 542 },
+  { id: "ragunan", name: "Ragunan", minX: -372, maxX: 520, minZ: 542, maxZ: 892 },
+  { id: "bangka", name: "Bangka", minX: -146, maxX: 204, minZ: -310, maxZ: 184 },
   { id: "menteng", name: "Menteng", minX: 50, maxX: 660, minZ: -1560, maxZ: -1000 },
 ] as const;
 export type JakartaDistrictId = (typeof JAKARTA_DISTRICTS)[number]["id"];
 
-/** Open ground kept clear of buildings: the Monas park and the Semanggi cloverleaf. */
+/** Keep monuments, station platforms and the wildlife park clear of procedural frontage. */
+export const RAGUNAN_PARK = rect(RAGUNAN.x, 732, 326, 216);
+export const PANCORAN_PLAZA = rect(PANCORAN.x, PANCORAN.z - 15, 56, 62);
+// A shared path network keeps both park entrances, the map and tree clearances in sync.
+export const RAGUNAN_PATHS = [
+  [
+    { x: RAGUNAN.x, z: 622 },
+    { x: RAGUNAN.x, z: 850 },
+  ],
+  ...[-1, 1].map((side) =>
+    Array.from({ length: 41 }, (_, i) => {
+      const t = (Math.PI * i) / 20;
+      return {
+        x: RAGUNAN.x + side * 68 * (1 - Math.cos(t)),
+        z: 732 + (side === 1 ? 66 : 58) * Math.sin(t) + 12 * Math.sin(2 * t),
+      };
+    }),
+  ),
+];
 export const JAKARTA_OPEN: Bounds[] = [
   {
     minX: MERDEKA.minX + 6,
@@ -246,6 +353,10 @@ export const JAKARTA_OPEN: Bounds[] = [
     maxZ: MERDEKA.maxZ - 6,
   },
   rect(SEMANGGI.x, SEMANGGI.z, 280, 280),
+  rect(GBK.x, GBK.z, 132, 124),
+  rect(BLOK_M.x, BLOK_M.z, 36, 82),
+  PANCORAN_PLAZA,
+  RAGUNAN_PARK,
 ];
 
 export type BlockKind = "tower" | "office" | "mall" | "ruko" | "civic";
@@ -265,6 +376,11 @@ const STYLE: Record<
   JakartaDistrictId,
   { kind: BlockKind; h: [number, number]; size: [number, number] }
 > = {
+  bangka: { kind: "ruko", h: [7, 14], size: [12, 16] },
+  blokm: { kind: "mall", h: [12, 26], size: [19, 30] },
+  cawang: { kind: "office", h: [16, 56], size: [18, 28] },
+  kemang: { kind: "ruko", h: [7, 16], size: [13, 20] },
+  ragunan: { kind: "civic", h: [6, 14], size: [16, 23] },
   mampang: { kind: "ruko", h: [7, 14], size: [12, 16] },
   scbd: { kind: "tower", h: [100, 220], size: [23, 30] },
   senayan: { kind: "office", h: [26, 72], size: [22, 32] },
@@ -288,7 +404,15 @@ const hash = (n: number) => {
   return s - Math.floor(s);
 };
 const districtAt = (x: number, z: number) => JAKARTA_DISTRICTS.find((d) => contains(d, { x, z }));
+// Reserve the existing town, the gate forecourt, and unobstructed access to the coast.
+const town = [
+  { minX: -68, maxX: 152, minZ: -68, maxZ: 65 },
+  { minX: -46, maxX: 2, minZ: 65, maxZ: 119 },
+  { minX: 59, maxX: 150, minZ: 65, maxZ: 150 },
+  { minX: -540, maxX: -524, minZ: -55, maxZ: 35 },
+];
 const onLand = (b: Bounds) =>
+  !town.some((area) => intersects(b, area)) &&
   JAKARTA_LAND.some(
     (l) =>
       b.minX >= l.minX + 2 && b.maxX <= l.maxX - 2 && b.minZ >= l.minZ + 2 && b.maxZ <= l.maxZ - 2,

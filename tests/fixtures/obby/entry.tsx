@@ -50,11 +50,8 @@ import { avatarFromSeed } from "@/identity/avatar";
 import { useGameSettings } from "@/state/game-settings";
 import { ActionProjection } from "@/game/interactions/ActionProjection";
 import { QuestGuidance } from "@/game/core/QuestGuidance";
-import { PlazaObby } from "@/game/obby/PlazaObby";
 import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
 import { ConcertSet } from "@/game/club/VenueSet";
-import { OBBY_PLATFORMS, platformPosition, getObbyTime } from "@/game/obby/model";
-import { useObby } from "@/game/obby/store";
 import { Hud } from "@/ui/hud/Hud";
 import { MobileControls } from "@/ui/hud/MobileControls";
 import { GameplayHudLayer } from "@/ui/hud/GameplayHudLayer";
@@ -87,19 +84,12 @@ interface ObbyFrame {
   camera: number[];
   anim: string | undefined;
   rightArm: number[] | undefined;
-  step: number;
-  checkpoint: number;
-  respawns: number;
 }
 interface ObbyProbe {
   frames: number;
   samples: ObbyFrame[];
-  platforms: typeof OBBY_PLATFORMS;
   physicsHz?: number;
   place?: (x: number, y: number, z: number) => void;
-  platform?: (
-    index: number,
-  ) => (typeof OBBY_PLATFORMS)[number] & ReturnType<typeof platformPosition>;
   sample?: ObbyFrame;
   ready?: boolean;
   overview?: boolean;
@@ -181,13 +171,12 @@ if (new URLSearchParams(location.search).has("fishing"))
 qa.profile = useProfile;
 qa.game = useGame;
 qa.hud = useHud;
-qa.obby = useObby;
 qa.touchDrive = useTouchDrive;
 qa.completion = useQuestCompletion;
 qa.obbyRequests = [];
 const mobilityFixture = new URLSearchParams(location.search).has("mobility");
 if (mobilityFixture) void startMobilityFixture();
-qa.obbyQA = { frames: 0, samples: [], platforms: OBBY_PLATFORMS };
+qa.obbyQA = { frames: 0, samples: [] };
 
 if (truckFixture) {
   useNet.setState({roster: [{id: connectionId, name: "Delivery Tester", avatar: avatarFromSeed("driver"), missionSession: missionSessionId(), joinedAt: 1, available: true}]});
@@ -225,10 +214,6 @@ function Probe() {
     useControls.getState().consumeJump();
     useGame.setState({ playerPos: [x, y, z], pendingTeleport: null });
   };
-  qa.obbyQA.platform = (index: number) => ({
-    ...OBBY_PLATFORMS[index]!,
-    ...platformPosition(OBBY_PLATFORMS[index]!, getObbyTime()),
-  });
   useFrame(() => {
     // Read Rapier's effective timestep after stepping, not the requested JSX setting.
     qa.obbyQA.physicsHz = 1 / world.timestep;
@@ -261,9 +246,6 @@ function Probe() {
       rightArm: (
         three.scene.getObjectByName("RightArm") ?? three.scene.getObjectByName("RightUpperArm")
       )?.quaternion.toArray(),
-      step: useObby.getState().step,
-      checkpoint: useObby.getState().checkpoint,
-      respawns: useObby.getState().respawns,
     };
     qa.obbyQA.sample = sample;
     qa.obbyQA.frames++;
@@ -271,12 +253,12 @@ function Probe() {
     if (qa.obbyQA.samples.length > 1800) qa.obbyQA.samples.shift();
     qa.obbyQA.ready = qa.obbyQA.frames > 45;
     if (qa.obbyQA.beachOverview) {
-      three.camera.position.set(-49, 24, 24);
-      three.camera.lookAt(-77, 0, -11);
+      three.camera.position.set(-527, 24, 24);
+      three.camera.lookAt(-555, 0, -11);
     }
     if (qa.obbyQA.gangOverview) {
-      three.camera.position.set(6020, 16, 3035);
-      three.camera.lookAt(6039, -0.6, 3060);
+      three.camera.position.set(6006, 16, 2998);
+      three.camera.lookAt(6018, -0.6, 2979);
     }
     if (qa.obbyQA.bridgeOverview) {
       three.camera.position.set(...qa.obbyQA.bridgeOverview.eye);
@@ -326,7 +308,7 @@ function Fixture() {
                 </mesh>
               </RigidBody>
             )}
-            {!showGang && !showWarung && <><PlazaObby /><FishingSpot /><SwimmingBeach /></>}
+            {!showGang && !showWarung && <><FishingSpot /><SwimmingBeach /></>}
             <QuestGuidance />
             <Player />
             {(mobilityFixture || truckFixture) && <RemotePlayers />}

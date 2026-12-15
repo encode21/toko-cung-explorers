@@ -5,6 +5,8 @@
 
 import { audioBus, audioAudible } from "./audio-manager";
 import { ensureAudioContext, resumeAudioContext } from "./audio-context";
+import { hasBed, startBed, type Bed } from "./recorded-beds";
+import { useSceneTime } from "@/game/time/scene-time";
 
 const MUTE_KEY = "tokocung-explorers-music-muted";
 const VOLUME_KEY = "tokocung-explorers-bgm-volume";
@@ -199,8 +201,22 @@ function playHat() {
   src.start();
 }
 
+const beds: Partial<Record<"day" | "night", Bed | undefined>> = {};
+/** Generated BGM (day/night crossfade) replaces the synth once its file has loaded. */
+function recordedMusic() {
+  if (!ctx || !master || !hasBed("music/bgm-day")) return false;
+  const night = useSceneTime.getState().isNight && hasBed("music/bgm-night");
+  for (const key of ["day", "night"] as const) {
+    const want = (key === "night") === night;
+    if (want) beds[key] ??= startBed(ctx, master, `music/bgm-${key}`);
+    beds[key]?.gain.gain.setTargetAtTime(want ? 1 : 0, ctx.currentTime, 2);
+  }
+  return true;
+}
+
 function scheduleBar() {
   if (!ctx || !master || volume <= 0.001 || !audioAudible()) return;
+  if (recordedMusic()) return;
   const chordIndex = Math.floor(step / 8) % CHORDS.length;
   const beat = step % 8;
   const chord = CHORDS[chordIndex]!;
@@ -242,6 +258,9 @@ export function stopAmbientMusic() {
   }
   started = false;
   step = 0;
+  const playing = Object.values(beds);
+  for (const key of Object.keys(beds) as (keyof typeof beds)[]) delete beds[key];
+  window.setTimeout(() => playing.forEach((bed) => bed?.stop()), 400);
 }
 
 export function setAmbientVolume(next: number) {

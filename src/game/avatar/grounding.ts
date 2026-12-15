@@ -1,5 +1,4 @@
 import { inBeach, beachFloorY, waterAt } from "@/game/swimming/model";
-import { onNorthBridge } from "@/game/world/bridges";
 import { STORE, WAREHOUSE } from "@/game/world/layout";
 import { MOSQUE, MOSQUE_TERRACE } from "@/game/world/mosque-layout";
 import {
@@ -17,7 +16,7 @@ export function avatarSurfaceY(p: { x: number; z: number }) {
   if (contains(MOSQUE.bounds, p)) return MOSQUE.plinthTop;
   if (contains(MOSQUE_TERRACE.bounds, p)) return MOSQUE_TERRACE.top;
   const water = waterAt(p.x, p.z);
-  if (water && !onNorthBridge(p.x, p.z)) return water.floor;
+  if (water) return water.floor;
   if (inBeach(p.x, p.z)) return beachFloorY(p.x, p.z);
   if (contains(STORE, p) || contains(WAREHOUSE, p)) return 0.05;
   if (SIDEWALKS.some((b) => contains(b, p))) return 0.085;

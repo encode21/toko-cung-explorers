@@ -1,7 +1,5 @@
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
 import { SIDEWALK_COLOR } from "./PavingMaterial";
-import { CoastalBridge } from "./CoastalBridge";
-import { CITY_BRIDGES } from "./bridges";
 /** @jsxImportSource @/game/jsx */
 import { smoothRoadPath } from "./road-path";
 import { RoadSurface } from "./RoadSurface";
@@ -102,7 +100,9 @@ for (const { a, b } of contourEdges(ASPHALT_CONTOURS)) {
     const t = (i + 0.5) / count,
       x = a.x + (b.x - a.x) * t,
       z = a.z + (b.z - a.z) * t;
-    if (z <= -299.99 && Math.abs(x + 30) <= 3.2) continue;
+    if ((z <= -67.99 || z >= 107.99) && Math.abs(x + 30) <= 3.2) continue;
+    if ((x <= -67.99 || x >= 151.99) && Math.abs(z - 20) <= 6.4) continue;
+    if (Math.abs(z - 132) < 0.01 && Math.abs(x - 72) <= 3.2) continue;
     if (
       z <= -33.39 &&
       z >= -33.41 &&
@@ -157,16 +157,6 @@ export function RoadNetwork() {
     : [];
   return (
     <group name="RoadNetwork">
-      {CITY_BRIDGES.map((bridge) => (
-        <group
-          key={bridge.id}
-          name={`Bridge-${bridge.id}`}
-          position={[...bridge.position]}
-          rotation-y={bridge.yaw}
-        >
-          <CoastalBridge length={bridge.length} roadWidth={bridge.roadWidth} />
-        </group>
-      ))}
       <RoadSurface
         colliders={false}
         name="ConnectedAsphalt"

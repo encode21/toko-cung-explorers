@@ -1,11 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FISHING_DECKS, FISHING_RAILS } from "../src/game/fishing/pier-layout.ts";
-import { FISHING_SPOT } from "../src/game/fishing/model.ts";
+import { FISHING_SPOT, fishingApproach } from "../src/game/fishing/model.ts";
 import { cityBusLegs } from "../src/game/world/bus-routes.ts";
-import { waterAt, coastalTerrain } from "../src/game/swimming/model.ts";
+import {
+  waterAt,
+  coastalTerrain,
+  beachApproach,
+  BEACH_DESTINATION,
+} from "../src/game/swimming/model.ts";
 
-test("connected dry decks lead from the bus apron to the fishing point above open sea", () => {
+test("connected dry decks lead from the west coast to the fishing point above open sea", () => {
+  assert(FISHING_DECKS[0].x + FISHING_DECKS[0].width / 2 > -540);
   const reached = new Set([0]);
   for (let pass = 0; pass < FISHING_DECKS.length; pass++)
     FISHING_DECKS.forEach((a, i) =>
@@ -33,10 +39,32 @@ test("connected dry decks lead from the bus apron to the fishing point above ope
       const triangle = [0, 1, 2].map((n) => indices[i + n] * 3);
       const cx = triangle.reduce((sum, p) => sum + vertices[p], 0) / 3;
       const cz = triangle.reduce((sum, p) => sum + vertices[p + 2], 0) / 3;
-      return Math.abs(cx - 42) < 2 && Math.abs(cz + 45) < 2;
+      return Math.abs(cx + 540) < 2 && Math.abs(cz + 47) < 2;
     }),
-    "old pond has real terrain triangles again",
+    "gangway starts on the coastal terrain",
   );
+});
+
+test("the beach and fishing arrows lead along dry land and the gangway in both directions", () => {
+  const beach = BEACH_DESTINATION.position;
+  for (const [from, to, guide] of [
+    [beach, FISHING_SPOT, fishingApproach],
+    [FISHING_SPOT, beach, beachApproach],
+  ]) {
+    let [x, , z] = from;
+    for (let i = 0; i < 500 && Math.hypot(x - to[0], z - to[2]) > 0.3; i++) {
+      const [tx, , tz] = guide([x, 0.83, z]);
+      const distance = Math.hypot(tx - x, tz - z);
+      assert(distance > 0, "guidance must advance");
+      x += (0.25 * (tx - x)) / distance;
+      z += (0.25 * (tz - z)) / distance;
+      const deck = FISHING_DECKS.some(
+        (d) => Math.abs(x - d.x) <= d.width / 2 && Math.abs(z - d.z) <= d.depth / 2,
+      );
+      assert(deck || !waterAt(x, z), `route enters water at ${x},${z}`);
+    }
+    assert(Math.hypot(x - to[0], z - to[2]) <= 0.3);
+  }
 });
 
 test("pier railings and piles leave the full-size bus turnaround clear", () => {

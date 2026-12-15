@@ -15,7 +15,6 @@ import { useFishing } from "@/game/fishing/store";
 import { useMissions } from "@/game/missions/store";
 import { useRecovery } from "@/game/player/recovery";
 import { useWorldEditor } from "@/game/editor/store";
-import { useObby } from "@/game/obby/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { miniParticipant } from "@/game/minigames/store";
 import { advanceMountainProgress, emptyMountainProgress, type MountainProgress } from "./progress";
@@ -238,7 +237,6 @@ export function boardHelicopter(from: WorldLocation) {
   }
   useTouchDrive.getState().reset();
   useControls.setState({ jumpQueued: false });
-  useObby.getState().reset();
   useMountain.getState().stowFlashlight();
   useMountain.setState({
     summitBoardEquipped: false,

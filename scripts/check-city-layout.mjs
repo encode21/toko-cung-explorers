@@ -47,7 +47,6 @@ const { TRUCK_START, TRUCK_PARCELS, TRUCK_DOCK, TRUCK_WAREHOUSE } =
   await load("missions/truck-model");
 const { CITY_HELIPAD } = await load("mountain/model");
 const { VENUE_ENTRANCE } = await load("club/venue-layout");
-const { OBBY_BOUNDS } = await load("obby/model");
 const { cityArchitecture } = await load("world/city-architecture");
 const errors = [...validateLots()];
 const check = (condition, message) => {
@@ -98,7 +97,6 @@ for (const lot of infill) {
   for (const x of [b.minX, lot.x, b.maxX])
     for (const z of [b.minZ, lot.z, b.maxZ])
       check(waterAt(x, z) === null, `${lot.id} has a submerged parcel at ${x},${z}`);
-  check(!intersects(b, OBBY_BOUNDS, 0.4), `${lot.id} obstructs the Obby approach`);
   check(
     clearsPoint(b, CITY_HELIPAD.position[0], CITY_HELIPAD.position[2], 7),
     `${lot.id} obstructs the helipad`,

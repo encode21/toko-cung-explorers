@@ -163,8 +163,8 @@ try {
       await stop();
     };
     // One initial placement on the dry approach; all transitions below use real keyboard/touch input.
-    await page.evaluate(() => window.obbyQA.place(-75, 0.84, -20.5));
-    await page.waitForFunction(() => Math.abs(window.obbyQA.sample.x + 75) < 0.1);
+    await page.evaluate(() => window.obbyQA.place(-553, 0.84, -20.5));
+    await page.waitForFunction(() => Math.abs(window.obbyQA.sample.x + 553) < 0.1);
     await page.waitForTimeout(700);
     const dry = await sample();
     assert(!dry.anim?.startsWith("Swim"));
@@ -178,8 +178,8 @@ try {
     await page.screenshot({ path: `${output}/${label}-shallow.png` });
     assert(await page.evaluate(() => window.dryFootstepStarts > 0), "dry approach plays ordinary footsteps");
     await page.evaluate(() => { window.waterSoundStarts = []; window.dryFootstepStarts = 0; });
-    await walkTo("x", -72.3);
-    await walkTo("x", -75);
+    await walkTo("x", -550.3);
+    await walkTo("x", -553);
     const puddleSteps = await page.evaluate(() => window.waterSoundStarts);
     assert(puddleSteps.filter(d => d > 0.7 && d < 0.8).length >= 2, "shallow walking repeats the soft entry splash");
     assert(!puddleSteps.some(d => d > 0.3 && d < 0.4), "puddle steps do not use the paddle recording");
@@ -205,7 +205,7 @@ try {
       stroke.every((s) => s.anim === "Swim" || s.anim === "SwimIdle"),
       "paddle does not flash a land jump",
     );
-    await walkTo("x", -72);
+    await walkTo("x", -550);
     await walkTo("z", -26.2);
     await page.waitForTimeout(500);
     assert(!(await sample()).anim?.startsWith("Swim"), "swim exits in shallows");
@@ -222,23 +222,23 @@ try {
     await page.screenshot({ path: `${output}/${label}-exit.png` });
     // Water below a solid pier must not activate swimming. Walk off its end into deep water.
     await walkTo("z", -22.8);
-    await walkTo("x", -78);
+    await walkTo("x", -556);
     await walkTo("z", -30.5);
     assert(!(await sample()).anim?.startsWith("Swim"), "standing on pier is dry");
     await jump();
     await walkTo("z", -34);
     await page.waitForFunction(() => window.obbyQA.sample.anim?.startsWith("Swim"));
-    await walkTo("x", -83.5);
+    await walkTo("x", -561.5);
     await page.waitForTimeout(500);
     assert((await sample()).anim?.startsWith("Swim"), "the former west rim is now open sea");
-    await walkTo("x", -91.5);
+    await walkTo("x", -569.5);
     await page.waitForTimeout(500);
     const boundary = await sample();
     assert(
-      boundary.x < -90 && boundary.anim?.startsWith("Swim"),
-      "swimmers pass the old world wall into the ocean",
+      boundary.x < -568 && boundary.anim?.startsWith("Swim"),
+      "swimmers reach the open sea off the headland",
     );
-    await page.evaluate(() => window.obbyQA.place(-90, 0.5, -85));
+    await page.evaluate(() => window.obbyQA.place(-610, 0.5, -85));
     await page.waitForFunction(() => window.obbyQA.sample.anim === "SwimIdle");
     await page.waitForTimeout(700);
     assert(
@@ -250,15 +250,15 @@ try {
     const offshoreRoad = await sample();
     assert(
       offshoreRoad.y > 0.7 && !offshoreRoad.anim?.startsWith("Swim"),
-      "offshore road has a solid deck",
+      "former north bridge is now paved mainland",
     );
     await page.evaluate(() => window.obbyQA.place(-34.2, 1.5, -90));
     await page.waitForTimeout(1200);
     assert(
       (await sample()).y > 0.7 && !(await sample()).anim?.startsWith("Swim"),
-      "offshore sidewalk has a solid deck",
+      "the north sidewalk stays on dry land",
     );
-    await page.evaluate(() => window.obbyQA.place(-65, 0.85, 5));
+    await page.evaluate(() => window.obbyQA.place(-543, 0.85, 5));
     await page.evaluate(() => (window.obbyQA.beachOverview = true));
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${output}/${label}-beach-overview.png` });
@@ -293,15 +293,16 @@ try {
     await page.waitForFunction(() => window.obbyQA?.ready, null, { timeout: 60000 });
     await page.evaluate(() => window.startGangFixture());
     await page.waitForFunction(() => window.three.scene.getObjectByName("GangBeach") && window.three.scene.getObjectByName("GangSea"));
-    await page.evaluate(() => window.obbyQA.place(6030, 0.84, 3060));
+    // The eastern embankment now borders the canal. The shallow beach is beside the north bridge.
+    await page.evaluate(() => window.obbyQA.place(6018, 0.84, 2990));
     await page.waitForTimeout(700);
     const gangDry = await sample();
-    await move("x", 1);
-    await page.waitForFunction(() => window.obbyQA.sample.x > 6045, null, { timeout: 12000 });
+    await move("z", -1);
+    await page.waitForFunction(() => window.obbyQA.sample.z < 2975, null, { timeout: 12000 });
     await page.waitForTimeout(500);
     await stop();
     const gangShore = await sample();
-    assert(gangShore.x < 6046 && gangShore.y < gangDry.y - 1.4, "Gang beach slopes to a working boundary wall");
+    assert(gangShore.z > 2974 && gangShore.y < gangDry.y - 1.4, "Gang beach slopes to a working boundary wall");
     assert(!gangShore.anim?.startsWith("Swim"), "Gang wall keeps feet in shallow water");
     await page.evaluate(() => window.obbyQA.gangOverview = true);
     await page.waitForTimeout(300);
@@ -319,7 +320,6 @@ try {
         JSON.stringify(
           await page
             .evaluate(() => ({
-              state: window.obby?.getState(),
               sample: window.obbyQA?.sample,
               samples: window.obbyQA?.samples?.slice(-120),
               waterSounds: window.waterSoundStarts, dryFootstepStarts:window.dryFootstepStarts,

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { gateApproach } from "@/game/gang/model";
 import { beachApproach } from "@/game/swimming/model";
 import { fishingApproach } from "@/game/fishing/model";
 import { useEffect, useMemo, useRef } from "react";
@@ -169,15 +170,17 @@ export function QuestGuidance() {
       return;
     }
     const resolved = target.objective ? resolveObjective(target.objective) : null;
-    const position = resolved
-      ? target.realm === "WORLD" && !resolved.targetId
-        ? worldLandmarkFor(resolved.target, resolved.position)
-        : resolved.position
-      : useGame.getState().waypoint === "venue-beach"
-        ? beachApproach(useGame.getState().playerPos)
-        : useGame.getState().waypoint === "venue-fishing"
-          ? fishingApproach(useGame.getState().playerPos)
-          : target.position;
+    const { waypoint, playerPos } = useGame.getState();
+    let position = target.position;
+    if (resolved)
+      position =
+        target.realm === "WORLD" && !resolved.targetId
+          ? worldLandmarkFor(resolved.target, resolved.position)
+          : resolved.position;
+    else if (waypoint === "venue-beach") position = beachApproach(playerPos);
+    else if (waypoint === "venue-fishing") position = fishingApproach(playerPos);
+    else if (waypoint === "gang-gate" || waypoint === "prolog-gate")
+      position = gateApproach(playerPos, target.position);
     const valid = position?.length === 3 && position.every(Number.isFinite);
     feet.current.visible = halo.current.visible = valid;
     if (!valid) {

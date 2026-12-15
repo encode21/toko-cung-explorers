@@ -148,7 +148,7 @@ export function WorldMap() {
             <WorldArtwork />
             {(
               [
-                ["city", "1", "Jakarta", "Mampang, SCBD, Semanggi, Kuningan & Monas"],
+                ["city", "1", "Jakarta", "Mampang, Blok M, Cawang, Ragunan, GBK & Monas"],
                 [
                   "kampung",
                   "2",
