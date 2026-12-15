@@ -6,6 +6,12 @@ import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { RangeCull } from "./RangeCull";
 import { bridgeY, nearSemanggiRamp, SEMANGGI } from "./semanggi";
 import { buildSemanggi } from "./semanggi-mesh";
+import { pavingMaterial } from "./PavingMaterial";
+import { BoulevardTrees } from "./BoulevardTrees";
+
+const deckMaterial = pavingMaterial("#ffffff", false);
+deckMaterial.vertexColors = true;
+deckMaterial.side = THREE.DoubleSide;
 
 type Deck = ReturnType<typeof buildSemanggi>;
 
@@ -23,12 +29,22 @@ function geometry(surface: Deck["deck"]) {
 
 function landscape(piers: Deck["piers"]) {
   const stone: OutdoorPart[] = [],
-    trunks: OutdoorPart[] = [],
     trees: OutdoorPart[] = [];
   const { x: cx, z: cz } = SEMANGGI;
   for (const { x, z, h, bridge } of piers) {
     stone.push({ p: [x, h / 2 - 0.04, z], s: [1.75, h + 0.12, 1.75], color: "#aaa99e" });
     stone.push({ p: [x, h - 0.24, z], s: [2.45, 0.58, bridge ? 6.7 : 2.8], color: "#858b89" });
+    if (h > 3.5) {
+      for (const side of [-1, 1]) {
+        const reach = bridge ? 1.38 : 0.65;
+        stone.push({
+          p: [x, h - 1.04, z + side * reach * 0.85],
+          s: [1.76, 1.73, reach],
+          rx: side * 0.61,
+          color: "#aba99f",
+        });
+      }
+    }
     stone.push({ p: [x, 0.16, z], s: [2.3, 0.42, 2.3], color: "#777f7e" });
   }
   // Tree clusters inside each of the four leaves and at the edges of the interchange.
@@ -43,21 +59,16 @@ function landscape(piers: Deck["piers"]) {
       z = cz + dz;
     if (
       nearSemanggiRamp(x, z, 8.5) ||
-      trunks.some((t) => (t.p[0] - x) ** 2 + (t.p[2] - z) ** 2 < 27)
+      trees.some((t) => (t.p[0] - x) ** 2 + (t.p[2] - z) ** 2 < 27)
     )
       continue;
     const h = 2.4 + random() * 3.2,
       w = 5 + random() * 4.5;
-    trunks.push({ p: [x, h / 2, z], s: [0.35, h, 0.35], color: "#634e3d" });
     trees.push({
-      p: [x, h + 1, z],
-      s: [w, w * 0.74, w * 0.9],
-      color: ["#426c43", "#658440", "#547844", "#395e43"][i % 4]!,
-    });
-    trees.push({
-      p: [x + w * 0.24, h + 2, z - w * 0.22],
-      s: [w * 0.7, w * 0.55, w * 0.63],
-      color: i % 2 ? "#638440" : "#507947",
+      p: [x, 0, z],
+      s: [w / 6.8, (h + 3.9) / 7, w / 7.4],
+      ry: i * 2.4,
+      color: ["#88ac78", "#b5c874", "#a8be7b", "#779678"][i % 4]!,
     });
   }
   for (const side of [-1, 1]) {
@@ -71,14 +82,14 @@ function landscape(piers: Deck["piers"]) {
         stone.push({ p: [x, h + 7.25, cz + dir * 2.1], s: [0.55, 0.16, 1.3], color: "#f3edcf" });
     }
     // Green and gold fascia, hazard panels and soffit lights visible from Sudirman.
-    const rim = cz + side * 9.63;
-    stone.push({ p: [cx, 6.55, rim], s: [36, 0.54, 0.11], color: "#236057" });
+    const rim = cz + side * 9.7;
+    stone.push({ p: [cx, 6.55, rim], s: [36, 0.54, 0.075], color: "#236057" });
     stone.push({ p: [cx, 6.19, rim], s: [36, 0.13, 0.13], color: "#edb94a" });
     for (const column of [-18, 18]) {
       for (let n = 0; n < 4; n++)
         stone.push({
           p: [cx + column, 0.6 + n * 0.36, cz + side * 5.8],
-          s: [1.8, 0.36, 1.8],
+          s: [1.82, 0.36, 1.82],
           color: n % 2 ? "#464d4f" : "#e6b437",
         });
     }
@@ -92,7 +103,7 @@ function landscape(piers: Deck["piers"]) {
     stone.push({ p: [cx, 6.4, cz + side * 82], s: [21, 0.28, 0.24], color: "#596463" });
     stone.push({ p: [cx + side * 152, 6.4, cz], s: [0.24, 0.28, 21], color: "#596463" });
   }
-  return { stone, trunks, trees };
+  return { stone, trees };
 }
 
 // One atlas for all four signs. Keep the labels legible without downloading a font.
@@ -193,12 +204,15 @@ export function Semanggi() {
       <RangeCull x={SEMANGGI.x} z={SEMANGGI.z} range={460}>
         {scene.geometry.map((g, i) => (
           <mesh key={i} geometry={g} receiveShadow castShadow={i !== 2}>
-            <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.9} />
+            {i === 0 ? (
+              <primitive object={deckMaterial} attach="material" />
+            ) : (
+              <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.9} />
+            )}
           </mesh>
         ))}
-        <OutdoorBatch items={scene.stone} shadows={false} />
-        <OutdoorBatch items={scene.trunks} shape="round" shadows={false} />
-        <OutdoorBatch items={scene.trees} shape="foliage" />
+        <OutdoorBatch items={scene.stone} shadows={false} castShadow />
+        <BoulevardTrees items={scene.trees} />
         <primitive object={scene.signs.group} />
       </RangeCull>
       <RigidBody type="fixed" colliders={false} name="SemanggiDecks" userData={{ rampDeck: true }}>

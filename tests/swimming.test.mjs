@@ -171,7 +171,7 @@ test("the former pond opens north/west, with swimmable sea around the finite tow
     [-120, -120],
     [-40, -120],
     [170, 0],
-    [0, 95],
+    [12, 95], // Offshore of the southern terminal's sloping bank.
   ]) {
     assert(coastDistance(x, z) > 0);
     assert(shouldSwim(waterAt(x, z), BEACH.surface - 1.22, false), `open sea at ${x},${z}`);
@@ -179,6 +179,8 @@ test("the former pond opens north/west, with swimmable sea around the finite tow
   for (const [x, z] of [
     [-45, -25],
     [-35, -45],
+    [-30, 100],
+    [-23.5, 87],
     [0, 0],
     [45, 40],
     [95, 0],

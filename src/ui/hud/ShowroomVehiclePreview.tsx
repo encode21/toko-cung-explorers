@@ -15,6 +15,8 @@ import {
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CarFront, Move, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { Box3, Vector3, type Group } from "three";
+import { carBlueprint } from "@/game/vehicles/blueprints";
+import { VehiclePlates } from "@/game/assets/VehiclePlates";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import { vehicleParts, type VehicleKind } from "@/game/assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
@@ -74,7 +76,11 @@ function VehicleScene({
   onReady: () => void;
   onError: () => void;
 }) {
-  const parts = useMemo(() => (model ? vehicleParts(model, color) : []), [model, color]);
+  const blueprint = model && carBlueprint(model);
+  const parts = useMemo(
+    () => (model ? vehicleParts(model, color, false, true) : []),
+    [model, color],
+  );
   const sizeInMeters = model ? VEHICLE_DEFINITIONS[model].size : null;
   const { camera, gl, invalidate, size } = useThree();
   const vehicle = useRef<Group>(null);
@@ -151,7 +157,8 @@ function VehicleScene({
       )}
       {model && (
         <group key={model} ref={vehicle}>
-          <StyledBatch items={parts} />
+          <StyledBatch items={parts} glossy={!!blueprint} />
+          {blueprint && <VehiclePlates model={blueprint} />}
         </group>
       )}
     </>

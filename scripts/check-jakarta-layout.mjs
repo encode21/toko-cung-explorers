@@ -17,6 +17,7 @@ async function moduleUrl(url) {
 }
 const plan = async (path) => import(await moduleUrl(new URL(path, import.meta.url)));
 const j = await plan("../src/game/world/jakarta.ts");
+const { ROADS } = await plan("../src/game/world/outdoor-layout.ts");
 const { playOutside } = await plan("../src/game/world/expansion-plan.ts");
 const { coastDistance, waterAt } = await plan("../src/game/swimming/model.ts");
 
@@ -42,7 +43,8 @@ for (const [x, z] of [
   [-100, 0],
 ])
   assert.ok(waterAt(x, z), `water ${x},${z}`);
-assert.ok(playOutside(-30, -230) > 0, "strip between the bay wall and Jakarta is out of play");
+assert.ok(playOutside(-30, -230) < -2, "north bridge clears the city boundary");
+assert.ok(playOutside(-58, -230) > 0, "the rest of the bay is still bounded");
 assert.ok(playOutside(700, -700) > 0 && playOutside(0, -1600) > 0, "Jakarta is walled");
 console.log(
   `Jakarta: ${j.JAKARTA_BLOCKS.length} blocks`,
@@ -77,9 +79,8 @@ for (const [i, r] of roads.entries()) {
   const along = (d, offset) => (r.axis === "x" ? [r.x + d, r.z + offset] : [r.x + offset, r.z + d]);
   for (const side of [-1, 1]) {
     const [x, z] = along((side * r.length) / 2, 0);
-    if (r.id === "mampang" && z > -34) continue;
     assert.ok(
-      boxes.some((b, k) => i !== k && reaches(b, x, z)),
+      boxes.some((b, k) => i !== k && reaches(b, x, z)) || ROADS.some((b) => reaches(b, x, z)),
       r.id + " ends off network",
     );
   }

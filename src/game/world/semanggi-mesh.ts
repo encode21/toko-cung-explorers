@@ -77,7 +77,7 @@ export function buildSemanggi() {
       const wall = (s: Surface, off: number, low: number, high: number, color: number) =>
         s.quad(a.at(off, low), b.at(off, low), b.at(off, high), a.at(off, high), color);
       const depth = bridge ? 0.94 : 0.65;
-      strip(deck, -half, half, 0, 0x3a4148);
+      strip(deck, -half, half, 0, 0x41454b);
       strip(deck, half, -half, -depth, 0x6a716f);
       for (const side of [-1, 1]) {
         const outer = side * half;

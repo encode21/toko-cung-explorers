@@ -18,7 +18,16 @@ const resolver = registerHooks({
   },
 });
 const { coastDistance } = await import("../src/game/swimming/model.ts");
+const { boundaryDepth } = await import("../src/game/vehicles/boundary.ts");
 resolver.deregister();
+
+test("both north bridge lanes reach Senopati without opening the surrounding sea", () => {
+  const half = [1.05, 0.95, 2.56];
+  for (const x of [-31.6, -28.4])
+    for (let z = -50; z >= -325; z -= 0.5)
+      assert(boundaryDepth({ x, z, yaw: Math.PI }, half) <= 0, `blocked at ${x},${z}`);
+  assert(boundaryDepth({ x: -40, z: -182, yaw: 0 }, half) > 0);
+});
 
 test("all four coastal road ends have connected bridges through the horizon road ends", () => {
   assert.equal(CITY_BRIDGES.length, 4);

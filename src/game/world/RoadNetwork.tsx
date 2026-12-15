@@ -1,4 +1,5 @@
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
+import { SIDEWALK_COLOR } from "./PavingMaterial";
 import { CoastalBridge } from "./CoastalBridge";
 import { CITY_BRIDGES } from "./bridges";
 /** @jsxImportSource @/game/jsx */
@@ -101,6 +102,13 @@ for (const { a, b } of contourEdges(ASPHALT_CONTOURS)) {
     const t = (i + 0.5) / count,
       x = a.x + (b.x - a.x) * t,
       z = a.z + (b.z - a.z) * t;
+    if (z <= -299.99 && Math.abs(x + 30) <= 3.2) continue;
+    if (
+      z <= -33.39 &&
+      z >= -33.41 &&
+      [72, 104, 136].some((center) => Math.abs(x - center) < (center === 104 ? 6.4 : 3.2))
+    )
+      continue;
     if ([...DRIVEWAYS, ...CROSSWALKS].some((c) => contains(c, { x, z }, -0.6))) continue;
     curbs.push({
       p: [x, ROAD_STYLE.curbY, z],
@@ -171,7 +179,7 @@ export function RoadNetwork() {
         name="ConnectedSidewalks"
         contours={WALK_CONTOURS}
         height={ROAD_STYLE.sidewalkY}
-        color="#a35e50"
+        color={SIDEWALK_COLOR}
       />
       <RoadSurface
         colliders={false}

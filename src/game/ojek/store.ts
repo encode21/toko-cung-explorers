@@ -246,7 +246,7 @@ export function ojekWaypoint(target: OjekSpot | null): OjekSpot | null {
         ...target,
         name: `Portal ke ${target.name}`,
         x: data.layout.gate.x,
-        z: data.layout.gate.z - 2,
+        z: data.layout.gate.z + 2,
       }
     : {
         ...target,

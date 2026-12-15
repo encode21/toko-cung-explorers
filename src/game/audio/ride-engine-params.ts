@@ -111,12 +111,14 @@ export function rideEngineParams(
   throttle: number,
   brake: boolean,
   rpm: number,
+  slip?: number,
 ) {
   const s = SPEC[kind],
     r = clamp01(rpm),
     load = clamp01(Math.abs(throttle)),
     pace = clamp01(Math.abs(speed) / TOP_SPEED),
     fast = Math.abs(Number.isFinite(speed) ? speed : 0),
+    skid = clamp01(slip ?? (brake ? (fast - 4) / 14 : 0)),
     pitch = s.idle + (s.top - s.idle) * r;
   return {
     pitch,
@@ -125,6 +127,9 @@ export function rideEngineParams(
     motor: s.vol * (0.035 + 0.05 * r + 0.04 * load + 0.04 * pace),
     pulse: pitch * s.fire,
     tires: 0.05 * pace * pace,
-    squeal: brake && fast > 3 ? 0.07 * clamp01((fast - 3) / 9) : 0,
+    // Light sideways slip must already cut through the motor as the first marks appear.
+    squeal: 0.83 * skid ** 0.6,
+    scrape: 0.15 * skid ** 0.76,
+    squealPitch: (brake ? 585 : 685) + Math.min(27, fast) * 10 + skid * 145,
   };
 }

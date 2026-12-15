@@ -68,6 +68,7 @@ import { WALKABLE_POINTS } from "@/game/world/outdoor-layout";
 import { PlayerChatBubble } from "@/game/net/PlayerChatBubble";
 import { LocalPlayerNameBadge } from "@/game/net/PlayerNameBadge";
 import { useGameplayZoom } from "./useGameplayZoom";
+import { carBlueprint } from "../vehicles/blueprints";
 import { useCameraZoom } from "./camera-zoom";
 import { KioskCameraFocus } from "./kiosk-camera";
 import { StoreEntryCamera } from "./store-entry-camera";
@@ -904,6 +905,7 @@ export function Player() {
           // Passengers hear the driver's gas through the acceleration they feel.
           throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
           brake: drives ? controls.brake : accel < -6,
+          slip: ridingVehicle ? renderedVehicleMotion.get(ridingVehicle.id)?.slip : undefined,
         },
         delta,
       );
@@ -972,11 +974,13 @@ export function Player() {
       );
       const v = scratch.current;
       const rideY = ridingVehicle ? (t as RidePose).y : 0;
-      const focus = v.focus.set(t.x, rideY + 2.3, t.z);
-      const length = 11 * useCameraZoom.getState().distance;
+      const car = ridingVehicle && carBlueprint(ridingVehicle.model);
+      const focus = v.focus.set(t.x, rideY + (car ? 1.95 : 2.3), t.z);
+      const zoom = useCameraZoom.getState().distance;
+      const length = car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom;
       const desired = v.desired.set(
         t.x + Math.sin(yaw.current) * length * Math.cos(pitch.current),
-        rideY + 2.8 + length * Math.sin(pitch.current),
+        rideY + (car ? 2.0 : 2.8) + length * Math.sin(pitch.current),
         t.z + Math.cos(yaw.current) * length * Math.cos(pitch.current),
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.

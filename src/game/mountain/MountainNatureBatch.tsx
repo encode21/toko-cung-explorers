@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { sceneLighting } from "../time/lighting";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { mountainSurfaceMaterial } from "./MountainMaterials";
 
@@ -17,6 +18,7 @@ export function MountainNatureBatch({
   surface,
   distance = 0,
   minimumDistance = 0,
+  leafMap,
 }: {
   items: OutdoorPart[];
   geometry: THREE.BufferGeometry;
@@ -26,6 +28,7 @@ export function MountainNatureBatch({
   surface?: "rock" | "bark";
   distance?: number;
   minimumDistance?: number;
+  leafMap?: THREE.Texture;
 }) {
   const [mesh, attachMesh] = useOwnedInstancedMesh();
   const nextCull = useRef(0);
@@ -39,16 +42,35 @@ export function MountainNatureBatch({
       return { matrix: object.matrix.clone(), color: new THREE.Color(item.color) };
     });
   }, [items]);
-  const uniforms = useMemo(() => ({ time: { value: 0 }, strength: { value: 0 } }), []);
+  const uniforms = useMemo(
+    () => ({ time: { value: 0 }, strength: { value: 0 }, sky: { value: 1 } }),
+    [],
+  );
   const material = useMemo(() => {
     if (surface) return mountainSurfaceMaterial(surface, !!geometry.getAttribute("color"));
     const m = new THREE.MeshStandardMaterial({
       roughness: 1,
       side: THREE.DoubleSide,
       vertexColors: !!geometry.getAttribute("color"),
+      ...(leafMap ? { map: leafMap, alphaTest: 0.34 } : {}),
     });
-    if (wind) {
+    if (wind || leafMap) {
       m.onBeforeCompile = (shader) => {
+        if (leafMap) {
+          // Two-sided leaves transmit skylight even inside the shaded crown.
+          shader.uniforms["leafSky"] = uniforms.sky;
+          shader.fragmentShader = "uniform float leafSky;\n" + shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `outgoingLight = max(outgoingLight, leafSky * (diffuseColor.rgb * .38 + vec3(.018,.052,.009)));
+             #include <opaque_fragment>`,
+          );
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <normal_fragment_begin>",
+            "#include <normal_fragment_begin>\nnormal *= faceDirection;",
+          );
+        }
+        if (!wind) return;
         shader.uniforms["natureTime"] = uniforms.time;
         shader.uniforms["natureStrength"] = uniforms.strength;
         shader.vertexShader =
@@ -58,10 +80,10 @@ export function MountainNatureBatch({
           "#include <begin_vertex>\nfloat phase=instanceMatrix[3].x*.71+instanceMatrix[3].z*.33;transformed.x+=sin(natureTime*1.8+phase)*natureStrength*min(position.y*position.y,2.0);",
         );
       };
-      m.customProgramCacheKey = () => "mountain-foliage-wind-v2";
+      m.customProgramCacheKey = () => `nature-foliage-${!!leafMap}-${wind}`;
     }
     return m;
-  }, [surface, geometry, wind, uniforms]);
+  }, [surface, geometry, wind, uniforms, leafMap]);
   useEffect(() => () => material.dispose(), [material]);
   useLayoutEffect(() => {
     const object = new THREE.Object3D(),
@@ -99,6 +121,7 @@ export function MountainNatureBatch({
       if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
       mesh.current.computeBoundingSphere();
     }
+    uniforms.sky.value = 1 - 0.77 * sceneLighting.street;
     uniforms.time.value = clock.elapsedTime;
     uniforms.strength.value = wind && !reducedMotion() ? 0.055 : 0;
   });

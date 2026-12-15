@@ -5,7 +5,8 @@ import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { LOW_QUALITY } from "../engine/quality";
 import { avatarSurfaceY } from "../avatar/grounding";
 import { groundContacts } from "./contact-shadows";
-import { naturalBroadleafGeometry, naturalPineGeometry } from "./natural-tree-geometry";
+import { naturalPineGeometry } from "./natural-tree-geometry";
+import { BoulevardTrees } from "./BoulevardTrees";
 import { naturalTreeParts, type TreeSpot } from "./vegetation";
 
 /** Keep complete folded leaves at distance; foliage never becomes an opaque canopy ball. */
@@ -25,26 +26,31 @@ function distantLeaves(source: THREE.BufferGeometry, leafVertices: number) {
   return geometry;
 }
 
-/** Street trees share the mountain's folded-leaf/needle geometry and bark shader. */
+/** Keep existing tree locations and trunk footprints, including small courtyard plantings. */
 export function NaturalTrees({ spots }: { spots: TreeSpot[] }) {
   const id = useId();
   const forest = useMemo(() => {
-    const trees = spots.map(naturalTreeParts);
+    const pines = spots.filter((t) => (t.seed ?? 0) % 5 === 4).map(naturalTreeParts);
+    const broadleaf = spots
+      .filter((t) => (t.seed ?? 0) % 5 !== 4)
+      .map(({ x, y = 0, z, scale = 1, seed = 0 }) => ({
+        p: [x, y, z] as [number, number, number],
+        s: [scale, scale, scale] as [number, number, number],
+        ry: seed * 0.61,
+        color: ["#92ad78", "#acbf78", "#83a579"][Math.abs(seed) % 3]!,
+      }));
     return {
-      trunks: trees.flatMap((tree) => tree.trunks),
-      branches: trees.flatMap((tree) => tree.branches),
-      broadleaf: trees.filter((tree) => !tree.pine).map((tree) => tree.canopy),
-      pine: trees.filter((tree) => tree.pine).map((tree) => tree.canopy),
+      trunks: pines.flatMap((tree) => tree.trunks),
+      branches: pines.flatMap((tree) => tree.branches),
+      broadleaf,
+      pine: pines.map((tree) => tree.canopy),
     };
   }, [spots]);
   const geometry = useMemo(() => {
-    const broadleaf = naturalBroadleafGeometry(),
-      pine = naturalPineGeometry();
+    const pine = naturalPineGeometry();
     return {
       trunk: new THREE.CylinderGeometry(0.32, 0.5, 1, 8),
-      broadleaf,
       pine,
-      distantBroadleaf: distantLeaves(broadleaf, 12),
       distantPine: distantLeaves(pine, 24),
     };
   }, []);
@@ -72,43 +78,42 @@ export function NaturalTrees({ spots }: { spots: TreeSpot[] }) {
   }, [id, spots]);
   return (
     <group name="NaturalCityTrees">
-      <MountainNatureBatch
-        items={forest.trunks}
-        geometry={geometry.trunk}
-        name="CityTreeBark"
-        surface="bark"
-        distance={260}
-        shadows={!LOW_QUALITY}
-      />
-      <MountainNatureBatch
-        items={forest.branches}
-        geometry={geometry.trunk}
-        name="CityTreeBranches"
-        surface="bark"
-        distance={100}
-        shadows={!LOW_QUALITY}
-      />
-      {(["broadleaf", "pine"] as const).map((kind) =>
-        forest[kind].length ? (
-          <group key={kind}>
-            <MountainNatureBatch
-              items={forest[kind]}
-              geometry={geometry[kind]}
-              name={`CityTreeLeaves-${kind}`}
-              distance={100}
-              wind
-              shadows={!LOW_QUALITY}
-            />
-            <MountainNatureBatch
-              items={forest[kind]}
-              geometry={geometry[kind === "pine" ? "distantPine" : "distantBroadleaf"]}
-              name={`CityDistantLeaves-${kind}`}
-              distance={260}
-              minimumDistance={100}
-              wind
-            />
-          </group>
-        ) : null,
+      {forest.broadleaf.length > 0 && <BoulevardTrees items={forest.broadleaf} />}
+      {forest.pine.length > 0 && (
+        <>
+          <MountainNatureBatch
+            items={forest.trunks}
+            geometry={geometry.trunk}
+            name="CityTreeBark"
+            surface="bark"
+            distance={260}
+            shadows={!LOW_QUALITY}
+          />
+          <MountainNatureBatch
+            items={forest.branches}
+            geometry={geometry.trunk}
+            name="CityTreeBranches"
+            surface="bark"
+            distance={100}
+            shadows={!LOW_QUALITY}
+          />
+          <MountainNatureBatch
+            items={forest.pine}
+            geometry={geometry.pine}
+            name="CityTreeLeaves-pine"
+            distance={100}
+            wind
+            shadows={!LOW_QUALITY}
+          />
+          <MountainNatureBatch
+            items={forest.pine}
+            geometry={geometry.distantPine}
+            name="CityDistantLeaves-pine"
+            distance={260}
+            minimumDistance={100}
+            wind
+          />
+        </>
       )}
     </group>
   );

@@ -158,7 +158,8 @@ try {
   assert(completed, "bus must finish a full city tour through the real NPC fleet without deadlock");
   await traffic.close();
   for (const [scenario, x, z] of [
-    ["reverse", -30, 50],
+    // Back away north of the junction, clear of the outbound southbound lane.
+    ["reverse", -30, -10],
     ["turn-away", 0, 50],
   ]) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

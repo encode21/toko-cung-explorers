@@ -32,6 +32,7 @@ import {
 } from "@/game/world/outdoor-layout";
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
+import { CITY_BRIDGES } from "@/game/world/bridges";
 import { GangMinimap } from "./GangMinimap";
 import { MAP_PALETTE as MAP } from "./map-palette";
 
@@ -39,6 +40,15 @@ import { MAP_PALETTE as MAP } from "./map-palette";
  * Palette shared by HUD minimap and full map (canvas cannot read CSS tokens).
  * Compact mode only simplifies geometry — colors stay identical to the full map.
  */
+// The gang loads across the south portal. The remaining horizon deck is scenery.
+const south = CITY_BRIDGES.find((bridge) => bridge.id === "south")!;
+const southBank = south.position[2];
+const beforePortal = (zone: Bounds) =>
+  zone.minZ < southBank && zone.maxZ === southBank + south.length
+    ? { ...zone, maxZ: southBank }
+    : zone;
+const mapRoads = ROADS.map(beforePortal);
+const mapWalks = SIDEWALKS.map(beforePortal);
 const MAP_STOPS = [...SHELVES, ...VENUE_DESTINATIONS, ...EXPANSION_DESTINATIONS];
 const STORE_CENTER = {
   x: (STORE.minX + STORE.maxX) / 2,
@@ -370,8 +380,8 @@ function CityMinimap({
               background.fillRect(...rect(zone.minX, zone.minZ, zone.maxX, zone.maxZ));
           };
           fillZones(GREEN, MAP.green);
-          fillZones(SIDEWALKS, MAP.walk);
-          fillZones(ROADS, MAP.road);
+          fillZones(mapWalks, MAP.walk);
+          fillZones(mapRoads, MAP.road);
           fillZones(DRIVEWAYS, MAP.driveway);
           fillZones(PARKING, MAP.parking);
           fillZones(PEDESTRIAN, MAP.pedestrian);
@@ -471,9 +481,10 @@ function CityMinimap({
         coast(ctx);
 
         ctx.fillStyle = MAP.road;
-        for (const road of ROADS) ctx.fillRect(...rect(road.minX, road.minZ, road.maxX, road.maxZ));
+        for (const road of mapRoads)
+          ctx.fillRect(...rect(road.minX, road.minZ, road.maxX, road.maxZ));
         ctx.fillStyle = MAP.walk;
-        for (const walk of SIDEWALKS)
+        for (const walk of mapWalks)
           ctx.fillRect(...rect(walk.minX, walk.minZ, walk.maxX, walk.maxZ));
         ctx.fillStyle = MAP.parking;
         for (const parking of PARKING)

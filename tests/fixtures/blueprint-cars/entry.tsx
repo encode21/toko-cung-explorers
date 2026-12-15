@@ -12,13 +12,16 @@ import type { RideVehicle } from "@/game/vehicles/model";
 const qa = ((window as any).carsQA = {});
 const colors = {
   car: "#b4c4cf",
-  sport: "#d9e4e8",
+  sport: "#f6791d",
+  "luxury-van": "#263040",
+  convertible: "#3f9991",
   sedan: "#40657d",
   pickup: "#c6cec9",
-  "double-cabin": "#b75336",
+  "double-cabin": "#994836",
+  "baja-ev": "#b1b5b8",
   mpv: "#e1e6e5",
   angkot: "#318879",
-  "city-car": "#e3e9e3",
+  "city-car": "#e25243",
 };
 function Car() {
   const [model, setModel] = useState<BlueprintModel>("car");
@@ -71,7 +74,7 @@ createRoot(document.getElementById("root")!).render(
   <Canvas
     shadows
     dpr={2}
-    camera={{ position: [6.7, 3.9, 7.8], fov: 34 }}
+    camera={{ position: [6.7, 3.9, 7.8], fov: 23.5 }}
     onCreated={({ camera, gl, scene }) => {
       camera.lookAt(0, 0.95, 0);
       qa.renderer = gl;

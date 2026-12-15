@@ -120,14 +120,33 @@ export function rideSeatPose(
 }
 export const RIDE_TOP_SPEED = 100 / 3.6; // m/s, 100 km/h (backend WorldMobility allows up to 35 m/s)
 export const RIDE_NOS_SPEED = 115 / 3.6;
-// Steering keeps the turn rate it had at the old 36 km/h cap, so higher speeds do not spin out.
-const STEER_SPEED = 10;
+
+/** Smooth the driver's input locally; the network pose contains only the resulting motion. */
+export function rideSteering(current: number, input: number, dt: number, bike: boolean) {
+  const stick = Math.max(-1, Math.min(1, input));
+  const target = stick * (0.72 + 0.28 * stick * stick);
+  const unwind = target * current < 0 || Math.abs(target) < Math.abs(current);
+  const rate = (unwind ? 13 : 6) * (bike ? 1.3 : 1);
+  return current + (target - current) * (1 - Math.exp(-rate * dt));
+}
+
+/** Full lock stays useful for parking, but the same input describes a wider arc at speed. */
+export const rideCurvature = (steer: number, speed: number, bike: boolean) =>
+  Math.max(-1, Math.min(1, steer)) / ((bike ? 3.6 : 5.1) + 0.021 * speed * speed);
+
+/** A shared 0..1 tire load for sound, rubber marks and smoke. */
+export function rideTireSlip(speed: number, braking: boolean, curvature: number) {
+  const brakingSlip = braking ? (Math.abs(speed) - 4) / 14 : 0;
+  const cornerSlip = (speed * speed * Math.abs(curvature) - 11) / 16;
+  return Math.max(0, Math.min(1, Math.max(brakingSlip, cornerSlip)));
+}
 
 export function advanceRide(
   p: RidePose,
   input: { throttle: number; steer: number; brake: boolean },
   dt: number,
   nos = false,
+  bike = false,
 ): RidePose {
   dt = Math.min(0.05, Math.max(0, dt));
   const throttle = Math.max(-1, Math.min(1, input.throttle));
@@ -138,14 +157,18 @@ export function advanceRide(
   // Pull fades toward top speed (drag, taller gears) instead of a constant shove up to the cap.
   const fade = target > p.speed && p.speed > 0 ? 1 - 0.7 * (p.speed / topSpeed) ** 2 : 1;
   const step = (input.brake ? 18 : target === 0 ? 4 : acceleration * fade) * dt;
-  const speed = p.speed + Math.max(-step, Math.min(step, target - p.speed));
-  const turn = Math.max(-STEER_SPEED, Math.min(STEER_SPEED, speed));
-  const angle = p.yaw - Math.max(-1, Math.min(1, input.steer)) * turn * 0.24 * dt;
+  let speed = p.speed + Math.max(-step, Math.min(step, target - p.speed));
+  const curvature = rideCurvature(input.steer, speed, bike);
+  // Tire scrub bleeds speed under sustained cornering, without slowing small corrections.
+  const lateral = speed * speed * Math.abs(curvature);
+  speed -= Math.sign(speed) * Math.min(8, Math.max(0, lateral - 7.5) * 0.4) * dt;
+  const turn = speed * curvature * dt;
+  const angle = p.yaw - turn;
   const yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
   return {
-    x: p.x + Math.sin(yaw) * speed * dt,
+    x: p.x + Math.sin(p.yaw - turn / 2) * speed * dt,
     y: p.y,
-    z: p.z + Math.cos(yaw) * speed * dt,
+    z: p.z + Math.cos(p.yaw - turn / 2) * speed * dt,
     yaw,
     speed,
   };

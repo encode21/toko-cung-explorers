@@ -173,7 +173,7 @@ export function townEventTarget(events: TownEvent[], hour: number, focus: string
         : layout?.gate
           ? {
               objective: null,
-              position: [layout.gate.x + 6.2, 0, layout.gate.z + 1.8] as [number, number, number],
+              position: [layout.gate.x - 6.2, 0, layout.gate.z - 1.8] as [number, number, number],
               realm: "WORLD" as const,
             }
           : null;

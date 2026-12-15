@@ -122,7 +122,10 @@ if (showGang) startGangFixture();
 qa.loadCityGang = () => {
   startGangFixture();
   const data = useGang.getState().data!;
-  useGang.setState({ inside: null, data: { ...data, layout: { ...data.layout, gate: { x: -30, z: -60 } } } });
+  useGang.setState({
+    inside: null,
+    data: { ...data, layout: { ...data.layout, gate: { x: -30, z: 100 } } },
+  });
 };
 qa.startGangFixture = startGangFixture;
 qa.gang = useGang;

@@ -34,6 +34,7 @@ export function coastDistance(x: number, z: number) {
   return Math.min(
     Math.max(Math.abs(x) - ISLAND_EDGE, Math.abs(z) - ISLAND_EDGE, Math.min(-38 - x, -29 - z)),
     Math.max(60 - x, x - 148, -32 - z, z - 132),
+    Math.max(-40 - x, x + 2, 62 - z, z - 104), // Southern bus terminal and gang entrance
     Math.max(
       CITY_BEACH_BOUNDS.minX - x,
       x - CITY_BEACH_BOUNDS.maxX,
@@ -186,6 +187,10 @@ export function islandOutline(inset = 0): [number, number][] {
     [148 - inset, 132 - inset],
     [60 + inset, 132 - inset],
     [60 + inset, e],
+    [-2 - inset, e],
+    [-2 - inset, 104 - inset],
+    [-40 + inset, 104 - inset],
+    [-40 + inset, e],
     [-e, e],
     // The western recreation parcel is sand throughout; the grass outline stays on the mainland.
     ...(inset === 0

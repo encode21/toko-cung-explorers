@@ -62,10 +62,13 @@ export const ROAD_SEGMENTS: RoadSegment[] = [
   { id: "lingkar-timur", axis: "z", x: 136, z: 48, length: 144, width: 6.4 },
   { id: "lingkar-utara", axis: "x", x: 104, z: -24, length: 64, width: 6.4 },
   { id: "lingkar-selatan", axis: "x", x: 104, z: 120, length: 64, width: 6.4 },
-  { id: "bus-turnaround", axis: "x", x: -40, z: -47, length: 28, width: 24 },
-  { id: "bus-merge", axis: "x", x: -30.5, z: -32, length: 13, width: 14 },
+  { id: "pier-access", axis: "x", x: -42, z: -47, length: 24, width: 4 },
+  { id: "bus-turnaround", axis: "x", x: -20, z: 87, length: 28, width: 24 },
+  { id: "bus-merge", axis: "x", x: -29.5, z: 72, length: 13, width: 14 },
   // Jl. Mampang Prapatan leaves the town here; the rest is drawn by Jakarta (jakarta.ts).
   { id: "mampang-stub", axis: "z", x: 104, z: -28.6, length: 9.6, width: 12.8 },
+  { id: "mampang-barat-stub", axis: "z", x: 72, z: -28.6, length: 9.6, width: 6.4 },
+  { id: "mampang-timur-stub", axis: "z", x: 136, z: -28.6, length: 9.6, width: 6.4 },
 ];
 export const CORE_ROAD_SEGMENTS = ROAD_SEGMENTS.slice(0, 4);
 export const INTERSECTIONS = [
@@ -75,8 +78,8 @@ export const INTERSECTIONS = [
   { x: 22, z: -32, type: "corner" },
   { x: 72, z: 20, type: "cross" },
   { x: 136, z: 20, type: "cross" },
-  { x: 72, z: -24, type: "corner" },
-  { x: 136, z: -24, type: "corner" },
+  { x: 72, z: -24, type: "tee" },
+  { x: 136, z: -24, type: "tee" },
   { x: 72, z: 120, type: "corner" },
   { x: 136, z: 120, type: "corner" },
   { x: 104, z: -24, type: "tee" },

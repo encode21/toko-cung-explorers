@@ -138,7 +138,10 @@ export function takeCrashThrow() {
   return t && performance.now() - t.at < 5000 ? t : null;
 }
 export const vehicleExits = new Map<string, () => [number, number, number] | null>();
-export const renderedVehicleMotion = new Map<string, SeatMotion & { steer: number }>();
+export const renderedVehicleMotion = new Map<
+  string,
+  SeatMotion & { steer: number; slip?: number; braking?: boolean }
+>();
 export const vehicleAccess = new Map<string, (seat: number) => ApproachPoint | null>();
 export const vehicleWalkClear = new Map<string, ClearVehiclePath>();
 export const renderedVehicles = new Map<string, RidePose>();

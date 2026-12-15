@@ -89,3 +89,13 @@ test("held gear does not hunt when speed jitters around a shift point", () => {
   assert.equal(holdRideGear("sport-car", 9.9, 0), 1, "one gear per step");
   assert.equal(holdRideGear("matic", 9, 0), 0);
 });
+
+test("engine layers crossfade with equal power between neighbouring loops", async () => {
+  const { layerWeights } = await import("../src/game/audio/engine-layers.ts");
+  const revs = [0, 0.33, 0.66, 1];
+  assert.deepEqual(layerWeights(revs, 0).map((w) => +w.toFixed(3)), [1, 0, 0, 0]);
+  assert.deepEqual(layerWeights(revs, 1).map((w) => +w.toFixed(3)), [0, 0, 0, 1]);
+  const mid = layerWeights(revs, 0.495);
+  assert(Math.abs(mid[1] ** 2 + mid[2] ** 2 - 1) < 1e-9, "constant power");
+  assert.equal(mid[0] + mid[3], 0, "only the two neighbours play");
+});

@@ -127,6 +127,12 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("pancoran", "Jl. Pancoran Barat", "z", 502, GATSU_Z, -370, "local"),
   road("pancoran-dalam", "Gg. Pancoran Dalam", "x", -418, 502, 606, "gang"),
 
+  road("jembatan-utara", "Jl. Jembatan Utara", "z", -30, -300, -326, "local"),
+  road("mampang-barat", "Jl. Mampang Barat", "z", 72, -33.4, -90, "local"),
+  road("mampang-timur", "Jl. Mampang Timur", "z", 136, -33.4, -90, "local"),
+  road("tegal-selatan", "Jl. Tegal Parang Selatan", "x", -55, 136, 254, "local"),
+  road("bangka-selatan", "Jl. Bangka Selatan", "z", 254, -55, -90, "local"),
+
   // Bendungan Hilir, Pejompongan and Karet. Leave the bridge approaches clear.
   road("benhil", "Jl. Bendungan Hilir", "x", -650, -488, SUDIRMAN_X, "local"),
   road("bendungan-jatiluhur", "Jl. Bendungan Jatiluhur", "x", -568, -488, -340, "local"),
@@ -189,22 +195,23 @@ export const JAKARTA_GROUND_ROADS = JAKARTA_ROADS.flatMap((road, i) =>
 );
 const sidewalkWidth = (r: JakartaRoad) => (r.kind === "gang" ? 0 : r.kind === "local" ? 1.75 : 4);
 /** Sidewalk strips along both sides, cut wherever another road crosses. Gang are shared surfaces. */
-export const JAKARTA_SIDEWALKS: Bounds[] = JAKARTA_ROADS.flatMap((r) => {
+export const JAKARTA_WALKS = JAKARTA_ROADS.flatMap((r) => {
   const w = sidewalkWidth(r);
   if (!w) return [];
-  return [-1, 1].map((side) =>
-    r.axis === "x"
-      ? rect(r.x, r.z + side * (r.width / 2 + w / 2), r.length, w)
-      : rect(r.x + side * (r.width / 2 + w / 2), r.z, w, r.length),
-  );
-}).flatMap((strip) =>
-  JAKARTA_GROUND_ROADS.reduce(
-    (pieces, { bounds }) => pieces.flatMap((p) => subtract(p, bounds)),
-    subtract(strip, flyover).flatMap((p) =>
-      subtract(p, rect(SEMANGGI.x, SEMANGGI.z, 28, 2 * BRIDGE_HALF_LENGTH)),
-    ),
-  ),
-);
+  return [-1, 1].flatMap((side) => {
+    const strip =
+      r.axis === "x"
+        ? rect(r.x, r.z + side * (r.width / 2 + w / 2), r.length, w)
+        : rect(r.x + side * (r.width / 2 + w / 2), r.z, w, r.length);
+    return JAKARTA_GROUND_ROADS.reduce(
+      (pieces, { bounds }) => pieces.flatMap((p) => subtract(p, bounds)),
+      subtract(strip, flyover).flatMap((p) =>
+        subtract(p, rect(SEMANGGI.x, SEMANGGI.z, 28, 2 * BRIDGE_HALF_LENGTH)),
+      ),
+    ).map((bounds) => ({ bounds, axis: r.axis, side }));
+  });
+});
+export const JAKARTA_SIDEWALKS = JAKARTA_WALKS.map((walk) => walk.bounds);
 
 /** Sparse sidewalk spots (every 6 m) for teleports and recovery; the town keeps its dense grid. */
 export const JAKARTA_WALKABLE = JAKARTA_SIDEWALKS.flatMap((b) => {

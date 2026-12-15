@@ -5,53 +5,81 @@ import * as THREE from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { sceneLighting as light } from "@/game/time/lighting";
 
-const centers: [number, number, number, number][] = [
-  [-65, 25, -95, 1.4],
-  [40, 33, -115, 1.9],
-  [-20, 40, -145, 1.2],
-  [95, 29, -40, 1.5],
-  [-100, 35, 40, 1.7],
-  [30, 28, 110, 1.3],
-  [95, 42, 80, 1.1],
-  [-55, 26, 100, 1.5],
-];
-const puffs: [number, number, number, number, number, number][] = [
-  [0, 0, 0, 8, 1.5, 3.5],
-  [-5, 0, 0, 4, 1.2, 3],
-  [5, 0.1, 0, 4, 1.4, 3],
-  [-1.5, 1.1, 0, 3.5, 1.8, 2.8],
-  [2.2, 0.9, 0, 3, 1.6, 2.5],
-];
+// One repeatable noise tile shared by all cloud layers. Project onto a high
+// horizontal plane so the clouds recede towards the horizon as the camera turns.
+function cloudNoise() {
+  const pixels = new Uint8Array(256 * 256);
+  let seed = 431;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const map = new THREE.DataTexture(pixels, 256, 256, THREE.RedFormat);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 
-/** Gradient dome + one instanced cloud draw + two small celestial discs. No textures. */
 export function SkyEnvironment() {
   const root = useRef<THREE.Group>(null);
-  const clouds = useRef<THREE.InstancedMesh>(null);
   const sun = useRef<THREE.Mesh>(null);
   const moon = useRef<THREE.Mesh>(null);
-  const elapsed = useRef(0);
+  const noise = useMemo(cloudNoise, []);
   const resources = useMemo(
     () => ({
       dome: new THREE.SphereGeometry(190, 24, 12),
-      puff: new THREE.SphereGeometry(1, 10, 6),
       disc: new THREE.SphereGeometry(1, 16, 8),
       sky: new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-        uniforms: { topColor: { value: light.top }, horizonColor: { value: light.horizon } },
-        vertexShader:
-          "varying float height; void main(){height=position.y/190.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-        fragmentShader:
-          "uniform vec3 topColor; uniform vec3 horizonColor; varying float height; void main(){gl_FragColor=vec4(mix(horizonColor,topColor,smoothstep(0.0,0.4,height)),1.0);\n #include <tonemapping_fragment>\n #include <colorspace_fragment>\n}",
-      }),
-      cloud: new THREE.ShaderMaterial({
-        uniforms: { cloudColor: { value: light.cloud } },
-        vertexShader: `varying float shade; void main(){shade=0.83+0.17*normal.y;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);}`,
-        fragmentShader: `uniform vec3 cloudColor; varying float shade; void main(){gl_FragColor=vec4(cloudColor*shade,1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        }`,
+        uniforms: {
+          topColor: { value: light.top },
+          horizonColor: { value: light.horizon },
+          cloudColor: { value: light.cloud },
+          sunDirection: { value: light.direction },
+          sunColor: { value: light.sun },
+          drift: { value: 0 },
+          noiseMap: { value: noise },
+        },
+        vertexShader: `varying vec3 ray;
+          void main() {
+            ray=position;
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }`,
+        fragmentShader: `varying vec3 ray;
+          uniform vec3 horizonColor,topColor,cloudColor,sunColor,sunDirection;
+          uniform sampler2D noiseMap;
+          uniform float drift;
+          float coverage(vec2 p){
+            float v=0., weight=.52;
+            for(int i=0;i<${LOW_QUALITY ? 3 : 5};i++){
+              v+=texture2D(noiseMap,p/256.).r*weight;
+              p=mat2(1.72,1.15,-1.15,1.72)*p+vec2(19.,7.);
+              weight*=.51;
+            }
+            return v;
+          }
+          void main(){
+            vec3 dir=normalize(ray);
+            float h=max(0.,dir.y);
+            float sun=max(0.,dot(dir,sunDirection));
+            float daylight=smoothstep(-.02,.12,sunDirection.y);
+            vec3 sky=mix(horizonColor,topColor,smoothstep(0.,.34,h));
+            sky+=sunColor*daylight*(.21*pow(sun,9.)+.86*pow(sun,115.));
+            if(h>.012) {
+              vec2 p=dir.xz*1.32/(h+.055)+vec2(drift,3.6);
+              float field=coverage(p);
+              float alpha=smoothstep(.5,.62,field)*smoothstep(.015,.105,h);
+              vec3 cloud=cloudColor*mix(1.28,.77,smoothstep(.53,.84,field));
+              cloud+=sunColor*daylight*pow(sun,14.)*.45;
+              sky=mix(sky,cloud,alpha*mix(.48,.96,daylight));
+            }
+            gl_FragColor=vec4(sky,1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
       }),
       sun: new THREE.MeshBasicMaterial({
         color: "#fff1cf",
@@ -68,34 +96,18 @@ export function SkyEnvironment() {
         toneMapped: false,
       }),
     }),
-    [],
+    [noise],
   );
-  const count = (LOW_QUALITY ? 4 : centers.length) * puffs.length;
   useEffect(() => {
-    const object = new THREE.Object3D();
-    let i = 0;
-    for (const [x, y, z, scale] of centers.slice(0, LOW_QUALITY ? 4 : centers.length)) {
-      for (const [px, py, pz, sx, sy, sz] of puffs) {
-        object.position.set(x + px * scale, y + py * scale, z + pz * scale);
-        object.scale.set(sx * scale, sy * scale, sz * scale);
-        object.updateMatrix();
-        clouds.current?.setMatrixAt(i++, object.matrix);
-      }
-    }
-    if (clouds.current) {
-      clouds.current.instanceMatrix.needsUpdate = true;
-      clouds.current.computeBoundingSphere();
-    }
     return () => {
+      noise.dispose();
       Object.values(resources).forEach((resource) => resource.dispose());
     };
-  }, [resources]);
+  }, [resources, noise]);
   useFrame(({ camera }, delta) => {
-    if (!root.current || !clouds.current || !sun.current || !moon.current) return;
+    if (!root.current || !sun.current || !moon.current) return;
     root.current.position.copy(camera.position);
-    elapsed.current += Math.min(delta, 0.1);
-    clouds.current.position.x = Math.sin(elapsed.current * 0.008) * 12;
-    clouds.current.rotation.y = Math.sin(elapsed.current * 0.002) * 0.08;
+    resources.sky.uniforms["drift"]!.value += Math.min(delta, 0.1) * 0.015;
     sun.current.position.copy(light.direction).multiplyScalar(175);
     sun.current.visible = light.sunVisibility > 0;
     resources.sun.opacity = light.sunVisibility;
@@ -120,12 +132,6 @@ export function SkyEnvironment() {
         material={resources.moon}
         scale={1.9}
         renderOrder={-90}
-      />
-      <instancedMesh
-        ref={clouds}
-        args={[resources.puff, resources.cloud, count]}
-        castShadow={false}
-        receiveShadow={false}
       />
     </group>
   );

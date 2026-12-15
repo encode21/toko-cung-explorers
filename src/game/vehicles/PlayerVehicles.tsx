@@ -8,6 +8,7 @@ import { useMobility } from "@/game/mobility/store";
 import { connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { ROADS, contains } from "@/game/world/outdoor-layout";
+import { onNorthBridge } from "@/game/world/bridges";
 import { waterAt } from "@/game/swimming/model";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
@@ -17,6 +18,9 @@ import { npcAirTime, npcKnockPower } from "@/game/traffic/npc-impact";
 import {
   advanceRide,
   bikeModel,
+  rideCurvature,
+  rideSteering,
+  rideTireSlip,
   vehicleTransitioning,
   type RidePose,
   type RideVehicle,
@@ -42,6 +46,7 @@ import { driveThroughGate, isGangPosition } from "@/game/gang/store";
 import { boundaryDepth, approachingBoundary } from "./boundary";
 import { VEHICLE_DEFINITIONS } from "./definitions";
 import { reducedMotion, rideVisual } from "./visual";
+import { TireEffects } from "./TireEffects";
 
 /** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
 function roadPitch(p: RidePose, run: number) {
@@ -69,10 +74,14 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       : remoteVehiclePose(v),
   );
   const pose = useRef({ ...spawn.current });
+  const steering = useRef(0);
+  const remoteBrake = useRef(0);
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
   const bike = bikeModel(v.model);
   const bounds = VEHICLE_DEFINITIONS[v.model].collision;
+  const wheels = VEHICLE_DEFINITIONS[v.model].wheels;
+  const wheelbase = wheels[wheels.length - 1]![2] - wheels[0]![2];
   const shape = useMemo(() => new rapier.Cuboid(...bounds.half), [rapier, bounds]);
   const rotation = useMemo(() => new Quaternion(), []);
   useEffect(
@@ -104,12 +113,15 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       revision.current = v.revision;
     }
     const previousYaw = p.yaw;
+    let braking = false;
     if (local) {
+      remoteBrake.current = 0;
       const jump = vehicleJumps.get(v.id);
       // Keep portal jumps for the destination scene, even while the old scene still ticks.
       if (jump && (jump.gang === undefined || jump.gang === sceneGang.current)) {
         vehicleJumps.delete(v.id);
         Object.assign(p, jump);
+        steering.current = 0;
       }
       // Older poses followed the seabed even on asphalt, leaving the body buried in the road.
       const onRoad = ROADS.some((road) => contains(road, p));
@@ -117,16 +129,23 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       const input = useVehicleInput.getState();
       const transitioning = vehicleTransitioning(v);
       const stopping = useMobility.getState().vehicleLeaving || transitioning;
+      braking = !stopping && input.brake;
       let nos = input.boostVehicleId === v.id && input.boostUntil > performance.now();
       if (nos && (stopping || input.brake || document.hidden)) {
         cancelVehicleBoost();
         nos = false;
       }
+      steering.current = stopping ? 0 : rideSteering(steering.current, input.steer, dt, bike);
       const next = advanceRide(
         p,
-        stopping ? { throttle: 0, steer: 0, brake: true } : input,
+        {
+          throttle: stopping ? 0 : input.throttle,
+          steer: steering.current,
+          brake: stopping || input.brake,
+        },
         dt,
         nos,
+        bike,
       );
       if (transitioning) {
         next.x = p.x;
@@ -210,6 +229,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       } else Object.assign(p, next);
       const through = driveThroughGate(v, p, ojekTripTarget()?.gang);
       if (through) {
+        steering.current = 0;
         vehicleJumps.set(v.id, through);
         Object.assign(p, through);
       }
@@ -231,6 +251,15 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       // Extrapolated network X/Z must stay on the same road as the reported height.
       if (visible) p.y = rampHeightAt(p.x, p.z, p.y) ?? p.y;
       p.yaw += Math.atan2(Math.sin(target.yaw - p.yaw), Math.cos(target.yaw - p.yaw)) * alpha;
+      // Poses arrive at 10 Hz. Hold the brake across packets, ignoring coast-down and teleports.
+      const drop = Math.abs(p.speed) - Math.abs(target.speed);
+      remoteBrake.current =
+        alpha === 1 || drop < 0 || Math.abs(target.speed) < 0.1
+          ? 0
+          : drop > 1 && drop < 5
+            ? 0.16
+            : Math.max(0, remoteBrake.current - rawDt);
+      braking = remoteBrake.current > 0;
       p.speed = target.speed;
       p.gang = target.gang ?? null;
     }
@@ -242,22 +271,23 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
     visual.current?.position.set(p.x, p.y, p.z);
     visual.current?.rotation.set(pitch, p.yaw, 0, "YXZ");
     renderedVehicles.set(v.id, { ...p });
-    const steer = local
-      ? useVehicleInput.getState().steer
-      : Math.abs(p.speed) > 0.2
-        ? Math.max(
-            -1,
-            Math.min(
-              1,
-              -Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw)) /
-                (dt * p.speed * 0.24),
-            ),
-          )
-        : 0;
+    const maxCurve = rideCurvature(1, p.speed, bike);
+    if (!local) {
+      const yawDelta = Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw));
+      const turn =
+        Math.abs(p.speed) > 0.2 && dt > 0 && Math.abs(yawDelta) < 0.4
+          ? Math.max(-1.6, Math.min(1.6, -yawDelta / (dt * p.speed * maxCurve)))
+          : 0;
+      steering.current += (turn - steering.current) * (1 - Math.exp(-9 * dt));
+    }
+    const steer = Math.max(-1, Math.min(1, steering.current));
     renderedVehicleMotion.set(v.id, {
       ...rideVisual(p, clock.elapsedTime, bike, steer, reducedMotion()),
       pitch,
-      steer,
+      steer: Math.atan(steer * maxCurve * wheelbase),
+      braking,
+      slip:
+        visible && !vehicleTransitioning(v) ? rideTireSlip(p.speed, braking, steer * maxCurve) : 0,
     });
     trafficVehicles.set(`ride-${v.id}`, {
       x: p.x,
@@ -291,7 +321,11 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           (c.parent()?.userData as { playerConnection?: string })?.playerConnection !==
           connectionId,
       );
-      if (blocked || (waterAt(point.x, point.z)?.depth ?? 0) > 0.5) return null;
+      if (
+        blocked ||
+        ((waterAt(point.x, point.z)?.depth ?? 0) > 0.5 && !onNorthBridge(point.x, point.z))
+      )
+        return null;
       return [point.x, point.y, point.z];
     });
     vehicleWalkClear.set(v.id, (from, to) => {
@@ -349,7 +383,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           undefined,
           rb,
         );
-        if (!blocked && (waterAt(x, z)?.depth ?? 0) < 0.5)
+        if (!blocked && ((waterAt(x, z)?.depth ?? 0) < 0.5 || onNorthBridge(x, z)))
           return [x, candidate.y, z] as [number, number, number];
       }
       return null;
@@ -389,6 +423,7 @@ export function PlayerVehicles() {
       {vehicles.map((v) => (
         <ParkedVehicle key={v.id} vehicle={v} />
       ))}
+      <TireEffects vehicles={vehicles} />
       <ImpactBurst />
     </>
   );

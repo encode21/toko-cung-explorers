@@ -146,6 +146,30 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
 const city = { x: -34.4, y: 0, z: 18, yaw: 0, speed: 0, gang: null };
 const gang = { x: 6000, y: 0, z: 2997, yaw: 0, speed: 0, gang: 1 };
 
+test("an observer sees braking across pose packets and no skid after a jump", () => {
+  const s = setup(null);
+  const vehicle = {
+    id: "other",
+    model: "car",
+    pose: { ...city, speed: 21 },
+    revision: 1,
+    occupants: [{ seat: 0, connectionId: "remote", status: "active" }],
+  };
+  const scene = s.mount(vehicle);
+  const motion = () => s.renderedVehicleMotion.get(vehicle.id);
+  scene.frame();
+  s.driverPoses.set(vehicle.id, { ...city, speed: 19.2 });
+  scene.frame();
+  assert(motion().braking && motion().slip > 0);
+  scene.frame();
+  assert(motion().braking);
+  for (let i = 0; i < 12; i++) scene.frame();
+  assert.equal(motion().slip, 0);
+  s.driverPoses.set(vehicle.id, { ...city, x: city.x + 35, speed: 17.4 });
+  scene.frame();
+  assert.equal(motion().braking, false);
+});
+
 for (const kind of ["motorcycle", "car"]) {
   test(`${kind}: passenger remounts at the driver's latest position in both directions`, () => {
     const s = setup(null);

@@ -218,19 +218,19 @@ test("departure while destination chooser is open blocks payment and ride", asyn
   assert.match(s.useBusTravel.getState().error, /sudah berangkat/);
 });
 
-test("kampung transfer exits one bridge and enters the city from the other, continuing south", async () => {
+test("kampung transfer exits one bridge and enters the city from the south, continuing north", async () => {
   const s = setup("kampung");
   s.openBusMenu("kampung");
   await s.rideBus("kota");
   const legs = s.trips[0].legs;
   assert.equal(legs[0].path.at(-1).z, 2840);
-  assert.equal(legs[1].path[0].z, -200);
+  assert.equal(legs[1].path[0].z, 200);
   assert.deepEqual(legs[1].stop, routes.BUS_STOPS.pasar);
   assert.deepEqual(legs[1].path.at(-1), legs[2].path[0]);
-  assert(legs[1].path[1].z > -200, "continue toward the city, never reverse into the gate");
+  assert(legs[1].path[1].z < 200, "continue toward the city, never reverse into the gate");
 });
 
-test("kampung rides follow the city circuit before boarding at the northbound gate", async () => {
+test("kampung rides follow the city circuit before boarding at the southbound gate", async () => {
   for (const to of ["gerbang", "gang", "keliling"]) {
     const s = setup("kampung");
     s.openBusMenu("kampung");

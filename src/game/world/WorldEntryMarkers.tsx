@@ -158,7 +158,7 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
           })}
           {gang?.layout.gate && (
             <EntryRing
-              position={[gang.layout.gate.x + 6.2, 0, gang.layout.gate.z + 1.8]}
+              position={[gang.layout.gate.x - 6.2, 0, gang.layout.gate.z - 1.8]}
               groundY={0.2}
               label="Kunjungi Gang Kampung"
             />

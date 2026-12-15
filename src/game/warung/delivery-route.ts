@@ -23,11 +23,11 @@ export type DeliveryLayout = {
 // Pickup driveway beside Toko Cung; the mission truck has its own bay further west.
 export const DELIVERY_DEPOT = { x: 20.4, z: 9 };
 const cityOut = smoothRoadPath(
-  [DELIVERY_DEPOT, { x: 20.4, z: 22.8 }, { x: -31.6, z: 22.8 }, { x: -31.6, z: -200 }],
+  [DELIVERY_DEPOT, { x: 20.4, z: 22.8 }, { x: -28.4, z: 22.8 }, { x: -28.4, z: 200 }],
   3,
 );
 const cityBack = smoothRoadPath(
-  [{ x: -28.4, z: -200 }, { x: -28.4, z: 17.2 }, { x: 20.4, z: 17.2 }, DELIVERY_DEPOT],
+  [{ x: -31.6, z: 200 }, { x: -31.6, z: 17.2 }, { x: 20.4, z: 17.2 }, DELIVERY_DEPOT],
   3,
 );
 export function deliveryRoute(house: number, spacing = 24, houses = 10, slot = 0) {

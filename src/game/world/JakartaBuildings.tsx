@@ -38,7 +38,7 @@ facade.onBeforeCompile = (shader) => {
       if (vBuilding.w > 0.) {
         float seed = vBuilding.y;
         float tower = step(30., vBuilding.z);
-        vec2 inset = vec2(.17, .2) - tower * vec2(.14 - .05 * seed, .15 * seed);
+        vec2 inset = mix(vec2(.17,.20), vec2(.014+.042*seed,.021+.098*seed), tower);
         vec2 aa = clamp(fwidth(vBays) * .5, vec2(.002), vec2(.28));
         vec2 edge = .5 - abs(fract(vBays) - .5);
         vec2 windowMask = smoothstep(inset - aa, inset + aa, edge);
@@ -49,22 +49,40 @@ facade.onBeforeCompile = (shader) => {
                * step(vBuilding.z > 30. ? -4.1 : -3.1, vBuilding.x)
                * step(vBuilding.x, -.5);
         }
-        vec3 glazing = mix(vec3(.04, .082, .105), vec3(.16, .29, .37), seed);
+        vec3 glazing = mix(vec3(.025,.06,.102),vec3(.08,.19,.32),seed);
+        // View-dependent sky and skyline bands on the curtain wall. Each bay tilts slightly.
+        vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition),normalize(vNormal)),viewMatrix);
+        float bay = fract(sin(dot(floor(vBays),vec2(32.7,73.5))) * 13758.545);
+        float az = atan(ray.x,ray.z) * 6. + .025*bay + seed;
+        float elevation = ray.y + .018*bay + .003*sin(vBays.x*6.28);
+        float building = fract(sin(floor(az)*41.13)*1771.7);
+        float sky = smoothstep(.035,.066,elevation - building*.27);
+        float fins = smoothstep(.37,.49,abs(fract(az*9.)-.5));
+        vec3 reflection = mix(vec3(.037,.079,.155) * (.6+building+fins*.67),
+          mix(vec3(.57,.77,.98),vec3(.065,.27,.69),smoothstep(.15,.86,elevation)),sky);
+        reflection += .18*sky*smoothstep(.39,.76,sin(az*1.6+sin(elevation*22.))*cos(elevation*17.));
+        glazing = mix(glazing, reflection, tower * (.62 + .22*bay) * (1.-nightLit*.7));
         glazing *= .8 + .36 * fract(vBays.y) + .55 * max(0., vBuilding.x) / vBuilding.z;
         diffuseColor.rgb = mix(diffuseColor.rgb, glazing, pane);
         diffuseColor.rgb *= mix(.68, 1., smoothstep(-4., 5., vBuilding.x));
       }`,
     )
     .replace(
+      "#include <roughnessmap_fragment>",
+      `#include <roughnessmap_fragment>
+       roughnessFactor = mix(roughnessFactor,.16,pane);`,
+    )
+    .replace(
       "#include <emissivemap_fragment>",
       `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb*pane*(1.-nightLit)*.32;
       if (nightLit > 0. && pane > 0.) {
         float room = fract(sin(dot(floor(vBays), vec2(41.3,289.1)) + vBuilding.y) * 15731.7);
         totalEmissiveRadiance += vec3(.85,.62,.35) * nightLit * pane * step(.63, room);
       }`,
     );
 };
-facade.customProgramCacheKey = () => "jakarta-facade-v2";
+facade.customProgramCacheKey = () => "jakarta-facade-v3";
 
 const STORES = [
   ["SOTO BETAWI", "#a7392c"],

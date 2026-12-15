@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { PavingMaterial } from "./PavingMaterial";
+import { pavingMaterial } from "./PavingMaterial";
 import { useEffect, useMemo } from "react";
 import { ShapeGeometry, ShapePath } from "three";
 import { RigidBody } from "@react-three/rapier";
@@ -31,7 +31,12 @@ export function RoadSurface({
     }
     return new ShapeGeometry(path.toShapes()).rotateX(-Math.PI / 2);
   }, [contours]);
+  const material = useMemo(
+    () => pavingMaterial(color, name === "ConnectedSidewalks"),
+    [color, name],
+  );
   useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => material.dispose(), [material]);
   return (
     <RigidBody
       includeInvisible
@@ -40,9 +45,7 @@ export function RoadSurface({
       position-y={height}
     >
       {/* Roads extending beyond the coast remain solid above the ocean. */}
-      <mesh visible={visible} name={name} geometry={geometry} receiveShadow>
-        <PavingMaterial color={color} sidewalk={name === "ConnectedSidewalks"} />
-      </mesh>
+      <mesh visible={visible} name={name} geometry={geometry} material={material} receiveShadow />
     </RigidBody>
   );
 }

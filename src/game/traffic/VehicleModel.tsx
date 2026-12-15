@@ -1,17 +1,20 @@
 /** @jsxImportSource @/game/jsx */
+import { ASPHALT_Y } from "../world/semanggi-mesh";
 import { groundContacts } from "../world/contact-shadows";
 import { avatarSurfaceY } from "../avatar/grounding";
 import { emitSplash, tireWaterContact } from "../swimming/splash-pool";
 import { Text } from "@react-three/drei";
-import { VehicleLights } from "./VehicleLights";
+import { RoadBeams, VehicleLights } from "./VehicleLights";
 import { isMotorcycle } from "../vehicles/motorcycles";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { StyledBatch } from "../assets/StyledBatch";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
+import { VehiclePlates } from "../assets/VehiclePlates";
+import { carBlueprint } from "../vehicles/blueprints";
 import { doorAngle, type RideVehicle } from "../vehicles/model";
 import { mobilityNow } from "../mobility/store";
 import { renderedVehicleMotion, renderedVehicles } from "../vehicles/runtime";
@@ -45,6 +48,7 @@ export function VehicleModel({
   );
   const type = kind ?? (van ? "van" : "car"),
     d = VEHICLE_DEFINITIONS[type];
+  const blueprint = carBlueprint(type);
   const shadowId = useId();
   const shadow = useMemo(
     () => ({ x: 0, y: 0, z: 0, width: d.size[0] * 1.28, length: d.size[2] * 1.08, yaw: 0 }),
@@ -91,7 +95,7 @@ export function VehicleModel({
     state.wheelWorld.set(0, 0, 1).applyQuaternion(state.rotation);
     Object.assign(shadow, {
       x: state.position.x,
-      y: avatarSurfaceY(state.position),
+      y: Math.max(avatarSurfaceY(state.position), state.position.y + ASPHALT_Y),
       z: state.position.z,
       yaw: Math.atan2(state.wheelWorld.x, state.wheelWorld.z),
     });
@@ -134,7 +138,7 @@ export function VehicleModel({
     state.previous.copy(state.position);
     state.initialized = true;
     const motion = vehicle ? renderedVehicleMotion.get(vehicle.id) : undefined;
-    if (motion) state.steer = motion.steer * 0.42;
+    if (motion) state.steer = motion.steer;
     const v =
       motion ??
       rideVisual(
@@ -218,22 +222,26 @@ export function VehicleModel({
   );
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
+      <RoadBeams kind={type} />
       <group ref={shell}>
         <StyledBatch items={parts} animate={animate} glossy={!!vehicle && !LOW_QUALITY} />
         <VehicleLights kind={type} rideId={vehicle?.id} />
-        {near &&
-          type === "truck" &&
-          [1, -1].map((side) => (
-            <Text
-              key={`plate-${side}`}
-              position={[0, side > 0 ? 0.54 : 0.51, side * (d.size[2] / 2 + 0.025)]}
-              rotation-y={side < 0 ? Math.PI : 0}
-              fontSize={0.063}
-              color="#e9ece5"
-            >
-              TC 2026
-            </Text>
-          ))}
+        {near && blueprint && <VehiclePlates model={blueprint} />}
+        <Suspense fallback={null}>
+          {near &&
+            type === "truck" &&
+            [1, -1].map((side) => (
+              <Text
+                key={`plate-${side}`}
+                position={[0, side > 0 ? 0.54 : 0.51, side * (d.size[2] / 2 + 0.025)]}
+                rotation-y={side < 0 ? Math.PI : 0}
+                fontSize={0.063}
+                color="#e9ece5"
+              >
+                TC 2026
+              </Text>
+            ))}
+        </Suspense>
 
         {near &&
           type === "van" &&

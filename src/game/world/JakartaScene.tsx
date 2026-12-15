@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { naturalGroundMaterial } from "./natural-ground";
 import { JAKARTA_LAND, PLAY_AREAS, playOutside } from "./expansion-plan";
-import { contains, subtract, type Bounds } from "./outdoor-layout";
+import { contains, intersects, subtract, type Bounds } from "./outdoor-layout";
 import {
   JAKARTA_GROUND_ROADS,
   nearSemanggiRamp,
@@ -14,18 +14,38 @@ import {
   JAKARTA_ROADS,
   JAKARTA_ROAD_RECTS,
   JAKARTA_SIDEWALKS,
+  JAKARTA_WALKS,
   MONAS,
   SEMANGGI,
   RASUNA_X,
   MERDEKA,
 } from "./jakarta";
 import { BEACH_BOUNDS, coastDistance } from "../swimming/model";
+import { pavingMaterial, SIDEWALK_COLOR } from "./PavingMaterial";
 import { ASPHALT_Y } from "./semanggi-mesh";
 import { Semanggi } from "./SemanggiScene";
 import { JakartaBuildings } from "./JakartaBuildings";
+import { BoulevardTrees } from "./BoulevardTrees";
 
 const GROUND_Y = -0.04;
 const SIDEWALK_Y = 0.085;
+const asphaltMaterial = pavingMaterial("#ffffff", false, true);
+const walkMaterial = pavingMaterial("#ffffff", true, true);
+const curbMaterial = new THREE.MeshStandardMaterial({ roughness: 0.94 });
+curbMaterial.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    "varying float curbAlong;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\ncurbAlong=position.x*length(instanceMatrix[0].xyz);",
+    );
+  shader.fragmentShader =
+    "varying float curbAlong;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.018,.024,.03),vec3(.78,.78,.73),step(1.,mod(curbAlong,2.)));",
+    );
+};
 const SEABED_Y = -4.6;
 
 /** Runs (in metres) along each edge of `b` where `outside(x, z)` holds just past the edge. */
@@ -109,14 +129,28 @@ function roadParts() {
       bounds,
       GROUND_Y,
       ASPHALT_Y - (road.kind === "gang" ? 0.005 : road.kind ? 0.002 : 0),
-      road.kind === "gang" ? "#787773" : road.kind ? "#555958" : "#3a4148",
+      road.kind === "gang" ? "#787773" : road.kind ? "#555958" : "#41454b",
     ),
   );
-  const walks: OutdoorPart[] = JAKARTA_SIDEWALKS.map((b) =>
-    flat(b, GROUND_Y, SIDEWALK_Y, "#b7b1a5"),
-  );
+  // Local +Z always points away from the street so the tactile strip follows the curb.
+  const curbs: OutdoorPart[] = [];
+  const walks = JAKARTA_WALKS.map(({ bounds, axis, side }) => {
+    const walk = flat(bounds, GROUND_Y, SIDEWALK_Y, SIDEWALK_COLOR);
+    walk.ry = axis === "x" ? (side === 1 ? 0 : Math.PI) : (side * Math.PI) / 2;
+    if (axis === "z") walk.s = [walk.s[2], walk.s[1], walk.s[0]];
+    const [x, , z] = walk.p;
+    const edge = (side * (walk.s[2] - 0.13)) / 2;
+    curbs.push({
+      p: [axis === "z" ? x - edge : x, 0.075, axis === "x" ? z - edge : z],
+      s: [walk.s[0], 0.15, 0.13],
+      ry: walk.ry,
+      color: "#ffffff",
+    });
+    return walk;
+  });
   const marks: OutdoorPart[] = [];
-  const median: OutdoorPart[] = [];
+  const median: OutdoorPart[] = [],
+    shrubs: OutdoorPart[] = [];
   const crossing = (x: number, z: number, self: number) =>
     (JAKARTA_ROADS[self]!.id === "gatsu" && Math.abs(x - SEMANGGI.x) < BRIDGE_HALF_LENGTH + 2) ||
     JAKARTA_GROUND_ROADS.some(
@@ -138,6 +172,52 @@ function roadParts() {
         if (!crossing(p.x, p.z, i))
           marks.push({ p: [p.x, ASPHALT_Y + 0.006, p.z], s: sized(3, 0.15), color: "#f2efe4" });
       }
+    // Keep edge lines out of junctions and leave the slip-road entrances open.
+    if (!r.kind) {
+      for (const side of [-1, 1]) {
+        const offset = side * (r.width / 2 - 0.38);
+        const limit = r.length / 2;
+        let start = -limit;
+        for (let t = -limit; t <= limit + 1; t += 1) {
+          const p = along(t + 0.5, offset);
+          if (t < limit && !crossing(p.x, p.z, i) && !nearSemanggiRamp(p.x, p.z, 0.8)) continue;
+          const len = Math.min(limit, t) - start;
+          if (len > 1) {
+            const center = along(start + len / 2, offset);
+            marks.push({
+              p: [center.x, ASPHALT_Y + 0.006, center.z],
+              s: sized(len, 0.105),
+              color: "#e3dfd0",
+            });
+          }
+          start = t + 1;
+        }
+      }
+      // Approach markings on both sides of major at-grade intersections.
+      for (const { road: other, bounds } of JAKARTA_GROUND_ROADS) {
+        if (other.axis === r.axis || other.kind || !intersects(bounds, JAKARTA_ROAD_RECTS[i]!))
+          continue;
+        const center = r.axis === "x" ? other.x - r.x : other.z - r.z;
+        for (const dir of [-1, 1]) {
+          const at = center + dir * (other.width / 2 + 2.35);
+          if (Math.abs(at) + 2.7 >= r.length / 2 || crossing(along(at, 0).x, along(at, 0).z, i))
+            continue;
+          for (let lane = 0.4; lane < r.width; lane += 0.8) {
+            const p = along(at, lane - r.width / 2);
+            marks.push({ p: [p.x, ASPHALT_Y + 0.014, p.z], s: sized(2.85, 0.4), color: "#e1dfd3" });
+          }
+          const stop = along(
+            at + dir * 2.4,
+            dir * (r.axis === "x" ? 1 : -1) * (r.width / 4 + bus / 4),
+          );
+          marks.push({
+            p: [stop.x, ASPHALT_Y + 0.014, stop.z],
+            s: sized(0.29, (r.width - bus) / 2 - 0.46),
+            color: "#e1dfd3",
+          });
+        }
+      }
+    }
     // Wide roads get a raised concrete median; Rasuna Said a red busway between low separators.
     for (let t = -r.length / 2; t <= r.length / 2 - 12; t += 12) {
       const p = along(t + 6, 0);
@@ -160,28 +240,44 @@ function roadParts() {
           });
         }
       } else if (r.lanes >= 6) {
+        // Low planted dividers leave a clear sight line at the openings.
+        const planted = r.id !== "gatsu" && Math.abs(p.z - SEMANGGI.z) > 20;
+        if (planted) {
+          for (let k = 0; k < 10; k++) {
+            const q = along(t + 0.68 + k * 1.18, 0.07 * Math.sin(t + k));
+            const h = 0.48 + 0.17 * Math.cos(t + 2 * k);
+            shrubs.push({
+              p: [q.x, 0.32 + h * 0.25, q.z],
+              s: r.axis === "x" ? [1.74, h, 1.09] : [1.09, h, 1.74],
+              color: ["#597240", "#789343", "#455f38"][(i + k) % 3]!,
+            });
+          }
+          for (const side of [-1, 1]) {
+            const q = along(t + 6, side * 1.03);
+            marks.push({ p: [q.x, ASPHALT_Y + 0.005, q.z], s: sized(12, 0.086), color: "#e8be69" });
+          }
+        }
         median.push({
           p: [p.x, 0.17, p.z],
           s: (r.axis === "x" ? [12, 0.3, 1.4] : [1.4, 0.3, 12]) as [number, number, number],
-          color: "#cfc9bb",
+          color: "#908e84",
         });
       }
     }
   });
-  return { asphalt, walks, marks, median };
+  return { asphalt, walks, curbs, marks, median, shrubs };
 }
 
 /** Street lamps and trees along the outer sidewalk edge, every 30 m. */
 function streetParts() {
   const poles: OutdoorPart[] = [],
     heads: OutdoorPart[] = [],
-    trunks: OutdoorPart[] = [],
-    crowns: OutdoorPart[] = [];
+    trees: OutdoorPart[] = [];
   JAKARTA_ROADS.forEach((r, i) => {
     if (r.kind === "gang") return;
     for (const side of [-1, 1])
       for (let t = -r.length / 2 + 8, k = 0; t < r.length / 2 - 8; t += r.kind ? 32 : 15, k++) {
-        const off = side * (r.width / 2 + (r.kind ? 1.1 : 3.2));
+        const off = side * (r.width / 2 + (r.kind ? 1.51 : k % 2 === 0 ? 0.46 : 2.8));
         const p = r.axis === "x" ? { x: r.x + t, z: r.z + off } : { x: r.x + off, z: r.z + t };
         if (JAKARTA_ROAD_RECTS.some((b, j) => j !== i && contains(b, p, -3))) continue;
         if (r.id === "gatsu" && Math.abs(p.x - SEMANGGI.x) <= BRIDGE_HALF_LENGTH + 4) continue;
@@ -189,18 +285,45 @@ function streetParts() {
         if (nearSemanggiRamp(p.x, p.z, RAMP_WIDTH)) continue;
         if (k % 2 === 0) {
           poles.push({ p: [p.x, 4, p.z], s: [0.18, 8, 0.18], color: "#59636a" });
-          heads.push({ p: [p.x, 8, p.z], s: [0.5, 0.2, 0.9], color: "#e9e4d4" });
+          const dx = r.axis === "z" ? -side : 0,
+            dz = r.axis === "x" ? -side : 0;
+          poles.push({
+            p: [p.x + dx, 7.91, p.z + dz],
+            s: [dx ? 2.16 : 0.1, 0.095, dz ? 2.16 : 0.1],
+            color: "#586370",
+          });
+          heads.push({
+            p: [p.x + 2.2 * dx, 7.88, p.z + 2.2 * dz],
+            s: [dx ? 0.96 : 0.43, 0.13, dz ? 0.96 : 0.43],
+            color: "#c5ced1",
+          });
         } else {
-          trunks.push({ p: [p.x, 1.6, p.z], s: [0.35, 3.2, 0.35], color: "#6b5440" });
-          crowns.push({
-            p: [p.x, 4.4, p.z],
-            s: [4.2, 3.4, 4.2],
-            color: k % 4 === 1 ? "#4d7a3c" : "#5f8a45",
+          const size = (r.kind ? 0.82 : 1.28) + 0.18 * Math.sin(i + k * 7 + side);
+          if (!r.kind) {
+            poles.push({ p: [p.x, SIDEWALK_Y, p.z], s: [1.22, 0.045, 1.22], color: "#504331" });
+            for (const sign of [-1, 1]) {
+              poles.push({
+                p: [p.x + sign * 0.634, 0.142, p.z],
+                s: [0.098, 0.13, 1.36],
+                color: "#797b78",
+              });
+              poles.push({
+                p: [p.x, 0.142, p.z + sign * 0.634],
+                s: [1.19, 0.13, 0.098],
+                color: "#797b78",
+              });
+            }
+          }
+          trees.push({
+            p: [p.x, SIDEWALK_Y, p.z],
+            s: [size, 0.85 + size * 0.25, size],
+            ry: i + k * 2.4 + side,
+            color: k % 4 === 1 ? "#9fca82" : "#acd29a",
           });
         }
       }
   });
-  return { poles, heads, trunks, crowns };
+  return { poles, heads, trees };
 }
 
 /** Monas: stepped plinth, the "cup", the obelisk, the top deck and the gold flame. */
@@ -261,14 +384,15 @@ export function Jakarta() {
     <group name="Jakarta">
       <OutdoorBatch items={groundParts} shadows={false} material={ground} />
       <OutdoorBatch items={SEAWALL} shadows={false} />
-      <OutdoorBatch items={roads.asphalt} shadows={false} />
-      <OutdoorBatch items={roads.walks} shadows={false} />
+      <OutdoorBatch items={roads.asphalt} material={asphaltMaterial} shadows={false} />
+      <OutdoorBatch items={roads.walks} material={walkMaterial} shadows={false} />
+      <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
       <OutdoorBatch items={roads.marks} shadows={false} />
       <OutdoorBatch items={roads.median} />
+      <OutdoorBatch items={roads.shrubs} shape="foliage" shadows={false} />
       <OutdoorBatch items={street.poles} />
       <OutdoorBatch items={street.heads} shadows={false} />
-      <OutdoorBatch items={street.trunks} shape="round" />
-      <OutdoorBatch items={street.crowns} shape="foliage" />
+      <BoulevardTrees items={street.trees} />
       <JakartaBuildings />
       <OutdoorBatch items={monas.stone} />
       <OutdoorBatch items={monas.paving} shadows={false} />

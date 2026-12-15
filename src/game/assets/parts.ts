@@ -5,6 +5,7 @@ import type { ShowroomCarShape } from "./showroom-car-geometry";
 export type Finish =
   | "paint"
   | "autoPaint"
+  | "brushedSteel"
   | "autoGlass"
   | "metal"
   | "glass"
@@ -27,6 +28,7 @@ export type Shape =
   | "cylinder"
   | "cone"
   | "ring"
+  | "rim"
   | "dome"
   | "sphere"
   | "hood"

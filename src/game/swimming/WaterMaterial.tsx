@@ -68,6 +68,7 @@ export function WaterMaterial({
         "#include <color_fragment>",
         `#include <color_fragment>
     float coast=min(max(max(abs(waterXZ.x)-64.,abs(waterXZ.y)-64.),min(-38.-waterXZ.x,-29.-waterXZ.y)),max(max(60.-waterXZ.x,waterXZ.x-148.),max(-32.-waterXZ.y,waterXZ.y-132.)));
+    coast=min(coast,max(max(-40.-waterXZ.x,waterXZ.x+2.),max(62.-waterXZ.y,waterXZ.y-104.)));
     coast=min(coast,max(max(waterCityBeach.x-waterXZ.x,waterXZ.x-waterCityBeach.y),max(waterCityBeach.z-waterXZ.y,waterXZ.y-waterCityBeach.w)));
     if(waterMountain>.5) coast=waterXZ.y-waterShoreZ;
     if(waterShoreOn>.5) coast=max(max(waterShoreRect.x-waterXZ.x,waterXZ.x-waterShoreRect.y),max(waterShoreRect.z-waterXZ.y,waterXZ.y-waterShoreRect.w));

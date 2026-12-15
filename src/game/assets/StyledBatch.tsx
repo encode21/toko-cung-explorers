@@ -4,7 +4,6 @@ import { useLayoutEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   hoodGeometry,
   sideWindowGeometry,
@@ -42,10 +41,12 @@ const geometry = {
   cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 12),
   cone: new T.CylinderGeometry(0.12, 0.5, 1, 12),
   ring: new T.TorusGeometry(0.37, 0.13, 6, 16),
+  rim: new T.TorusGeometry(0.477, 0.023, 5, 28),
   dome: new T.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
 };
 const finishes: Record<Finish, [number, number]> = {
-  autoPaint: [0.34, 0.2],
+  autoPaint: [0.28, 0.28],
+  brushedSteel: [0.32, 0.36],
   autoGlass: [0.24, 0.3],
   paint: [0.48, 0.08],
   plastic: [0.7, 0],
@@ -79,41 +80,73 @@ const materials = Object.fromEntries(
 ) as Record<Finish, T.MeshStandardMaterial>;
 // Player rides only: clearcoat paint and clear glass reflect the scene environment map (mid/high tiers).
 const glossyPaint = new T.MeshPhysicalMaterial({
-  roughness: 0.42,
-  metalness: 0.05,
-  clearcoat: 1,
-  clearcoatRoughness: 0.04,
-  envMapIntensity: 0.32,
+  roughness: 0.23,
+  metalness: 0.4,
+  clearcoat: 0.64,
+  clearcoatRoughness: 0.18,
+  envMapIntensity: 1.06,
+});
+const brushedSteel = new T.MeshStandardMaterial({
+  roughness: 0.235,
+  metalness: 0.79,
+  envMapIntensity: 1.52,
 });
 const glossyGlass = new T.MeshPhysicalMaterial({
-  color: "#2b3c47",
-  roughness: 0.03,
+  color: "#8aacc1",
+  roughness: 0.1,
   metalness: 0.1,
-  envMapIntensity: 0.6,
+  envMapIntensity: 1.25,
   transparent: true,
-  opacity: 0.5,
+  opacity: 0.64,
   depthWrite: false,
   side: T.DoubleSide,
 });
 const GLOSSY: Partial<Record<Finish, T.Material>> = {
   paint: glossyPaint,
   autoPaint: glossyPaint,
+  brushedSteel,
   glass: glossyGlass,
   window: glossyGlass,
   autoGlass: glossyGlass,
 };
-/** The scene env map is mostly black; glossy panels get their own studio reflections, built once. */
+/** A shared panoramic reflection probe, without six extra scene renders on every frame. */
+function streetReflections() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createLinearGradient(0, 0, 0, 512);
+  gradient.addColorStop(0, "#5993d5");
+  gradient.addColorStop(0.46, "#eff8ff");
+  gradient.addColorStop(0.5, "#a7bacb");
+  gradient.addColorStop(0.51, "#444854");
+  gradient.addColorStop(1, "#25282e");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 32; i++) {
+    const x = i * 32;
+    const top = 95 + Math.round(70 * (1 + Math.sin(i * 17.74)));
+    ctx.fillStyle = ["#506987", "#303949", "#7892ae", "#344456"][i % 4]!;
+    ctx.fillRect(x, top, 31, 265 - top);
+    ctx.fillStyle = i % 3 === 0 ? "#ccdbe6" : "#182536";
+    for (let j = 0; j < 4; j++) ctx.fillRect(x + 8 * j, top, 1, 260 - top);
+    for (let y = top; y < 260; y += 9) ctx.fillRect(x, y, 31, 1);
+    ctx.fillStyle = "#edf5ff";
+    ctx.fillRect(x, top, 1.5, 255 - top);
+  }
+  const panorama = new T.CanvasTexture(canvas);
+  panorama.colorSpace = T.SRGBColorSpace;
+  panorama.mapping = T.EquirectangularReflectionMapping;
+  return panorama;
+}
 function useGlossyReflections(enabled: boolean | undefined) {
-  const gl = useThree((state) => state.gl);
   useLayoutEffect(() => {
     if (!enabled || glossyPaint.envMap) return;
-    const pmrem = new T.PMREMGenerator(gl);
-    const room = new RoomEnvironment();
-    glossyPaint.envMap = glossyGlass.envMap = pmrem.fromScene(room, 0.04).texture;
-    glossyPaint.needsUpdate = glossyGlass.needsUpdate = true;
-    room.dispose();
-    pmrem.dispose();
-  }, [enabled, gl]);
+    // The garage and the world own separate WebGL contexts. Let each renderer
+    // prefilter the shared panorama rather than sharing a GPU render target.
+    glossyPaint.envMap = glossyGlass.envMap = brushedSteel.envMap = streetReflections();
+    glossyPaint.needsUpdate = glossyGlass.needsUpdate = brushedSteel.needsUpdate = true;
+  }, [enabled]);
 }
 type AnimatePart = (part: AssetPart, object: T.Object3D) => boolean;
 function Instances({

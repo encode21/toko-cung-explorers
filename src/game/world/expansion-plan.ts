@@ -6,12 +6,13 @@ export const DISTRICTS = [
 export type DistrictId = (typeof DISTRICTS)[number]["id"];
 /**
  * Mainland north of Mampang (the original town), laid out like real Jakarta at a medium scale
- * (Toko Cung → Monas ≈ 1.4 km). North on the map is -z. The bay at x<20 and the gang bridge stay water.
+ * (Toko Cung → Monas ≈ 1.4 km). North on the map is -z. The northern bridge crosses the bay to Senopati.
  */
 export const JAKARTA_LAND = [
   { minX: 20, maxX: 300, minZ: -310, maxZ: -30 }, // Mampang Prapatan corridor
   { minX: -540, maxX: 660, minZ: -1560, maxZ: -310 }, // Jakarta mainland
   { minX: -540, maxX: -72, minZ: -310, maxZ: -240 }, // Senayan, west of the bay
+  { minX: -72, maxX: 20, minZ: -310, maxZ: -300 }, // Senopati bridgehead
 ] as const;
 /** Driveable/walkable areas; walls stand only on edges not shared with another area. */
 export const PLAY_AREAS = [
@@ -20,6 +21,8 @@ export const PLAY_AREAS = [
   // seams without overlapping the rendered ground slabs or closing the bay.
   { ...JAKARTA_LAND[0], minZ: JAKARTA_LAND[0].minZ - 12 },
   JAKARTA_LAND[1],
+  { ...JAKARTA_LAND[3], minZ: -316 },
+  { minX: -38, maxX: -22, minZ: -316, maxZ: -210 }, // Keep only the bridge corridor open.
   { ...JAKARTA_LAND[2], minZ: JAKARTA_LAND[2].minZ - 12 },
 ] as const;
 /** Positive outside every play area (metres past the nearest edge), negative inside. */

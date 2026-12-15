@@ -114,15 +114,29 @@ try {
   rider.on("pageerror", (e) => errors.push(e.message));
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${port}/?world&vehicles&mobility&gang-drive&name=Pengemudi`);
-  await page.waitForFunction(() => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length === 11, null, { timeout: 30000 });
+  await page.waitForFunction(
+    () =>
+      window.obbyQA?.ready &&
+      window.mobility?.getState().vehicles?.some((v) => v.pose.x === 11 && v.pose.z === 5.7),
+    null,
+    { timeout: 30000 },
+  );
   await page.evaluate(() => window.loadCityGang());
-  const bike = await page.evaluate(() => window.mobility.getState().vehicles[2]);
+  const bike = await page.evaluate(() =>
+    window.mobility.getState().vehicles.find((v) => v.pose.x === 11 && v.pose.z === 5.7),
+  );
   await page.evaluate((p) => window.obbyQA.place(...p), await page.evaluate((id) => window.vehicleDoor(id, 0), bike.id));
   await page.waitForTimeout(600);
   await page.keyboard.press("KeyF");
   await page.waitForFunction((id) => window.mobility.getState().vehicles.find((v) => v.id === id).occupants[0]?.transition?.phase === "seated", bike.id, { timeout: 10000 });
   await rider.goto(`http://127.0.0.1:${port}/?world&vehicles&mobility&gang-drive&name=Penumpang`);
-  await rider.waitForFunction(() => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length === 11, null, { timeout: 30000 });
+  await rider.waitForFunction(
+    () =>
+      window.obbyQA?.ready &&
+      window.mobility?.getState().vehicles?.some((v) => v.pose.x === 11 && v.pose.z === 5.7),
+    null,
+    { timeout: 30000 },
+  );
   await rider.evaluate(() => window.loadCityGang());
   const door = await rider.evaluate((id) => window.vehicleDoor(id, 1), bike.id);
   assert(door, "Passenger door is accessible");
@@ -150,7 +164,10 @@ try {
     await page.waitForTimeout(1200);
   };
   // Line up on the southbound lane just inside the city gate, then drive through it.
-  await page.evaluate((id) => window.vehicleJumps.set(id, { x: -31.6, y: 0, z: -55, yaw: Math.PI, speed: 0 }), bike.id);
+  await page.evaluate(
+    (id) => window.vehicleJumps.set(id, { x: -28.4, y: 0, z: 95, yaw: 0, speed: 0 }),
+    bike.id,
+  );
   await page.waitForTimeout(500);
   await drive(() => window.gang.getState().inside !== null);
   const inGang = await state();
@@ -175,7 +192,10 @@ try {
   await page.screenshot({ path: output + "/back-in-city.png" });
   report.back = back;
   assert.equal(back.seated, 2, "still driving after leaving the gang");
-  assert(Math.abs(back.ride.x + 28.4) < 4 && back.ride.z > -60 && back.ride.z < -35, `ride back at the city gate: ${JSON.stringify(back)}`);
+  assert(
+    Math.abs(back.ride.x + 31.6) < 4 && back.ride.z > 75 && back.ride.z < 100,
+    `ride back at the city gate: ${JSON.stringify(back)}`,
+  );
   assert(back.ground, "city ground under the player");
   await rider.waitForFunction(() => window.gang.getState().inside === null && Math.abs(window.game.getState().playerPos[0]) < 100, null, { timeout: 10000 });
   await page.keyboard.press("KeyF");
@@ -184,11 +204,23 @@ try {
     return !v.occupants.length && Math.abs(v.pose.x - 11) < .01 && Math.abs(v.pose.z - 5.7) < .01;
   }, bike.id, { timeout: 10000 });
   await rider.waitForFunction((id) => !window.mobility.getState().vehicles.find((v) => v.id === id).occupants.length, bike.id);
-  report.parked = await page.evaluate(() => window.mobility.getState().vehicles.slice(2, 4).map((v) => ({ pose: v.pose, occupants: v.occupants })));
+  report.parked = await page.evaluate(() =>
+    window.mobility
+      .getState()
+      .vehicles.filter((v) => v.pose.z === 5.7)
+      .sort((a, b) => a.pose.x - b.pose.x)
+      .map((v) => ({ pose: v.pose, occupants: v.occupants })),
+  );
   assert.equal(report.parked.length, 2);
   assert.equal(report.parked[1].pose.x, 13.3);
-  assert((await page.evaluate(() => window.game.getState().playerPos[2])) < -30, "Driver stays at the exit, not at bike parking");
-  assert((await rider.evaluate(() => window.game.getState().playerPos[2])) < -30, "Passenger stays at the exit");
+  assert(
+    (await page.evaluate(() => window.game.getState().playerPos[2])) > 70,
+    "Driver stays at the exit, not at bike parking",
+  );
+  assert(
+    (await rider.evaluate(() => window.game.getState().playerPos[2])) > 70,
+    "Passenger stays at the exit",
+  );
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
   console.log("PASS: driver and passenger cross both portals, then the empty shared bike returns to parking");

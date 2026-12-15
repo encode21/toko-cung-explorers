@@ -8,8 +8,7 @@ import { HalteJpo } from "@/game/world/HalteJpo";
 import { GangScene, GangGate } from "@/game/gang/GangScene";
 import { DeliveryTruck } from "@/game/warung/KulakanDeliveryScene";
 import { deliveryRoute, deliveryJourney } from "@/game/warung/delivery-route";
-import { cityBusLegs, BUS_STOPS } from "@/game/world/bus-routes";
-import { smoothRoadPath } from "@/game/world/road-path";
+import { cityBusLegs, cityBusReturn, BUS_STOPS } from "@/game/world/bus-routes";
 import { pathLength, sampleRide } from "@/game/world/bus-motion";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useGame } from "@/state/game-store";
@@ -40,7 +39,7 @@ if (busTest)
   });
 startGangFixture();
 useGang.setState((state) => ({
-  data: { ...state.data!, layout: { ...state.data!.layout, gate: { x: -30, z: -60 } } },
+  data: { ...state.data!, layout: { ...state.data!.layout, gate: { x: -30, z: 100 } } },
 }));
 const layout = useGang.getState().data!.layout;
 useGang.setState({ inside: area === "gang" ? 1 : null });
@@ -84,7 +83,7 @@ function Probe() {
       x,
       z,
       dx: 0,
-      dz: -1,
+      dz: 1,
       speed: 0,
       halfWidth: 0.92,
       halfLength: 2.05,
@@ -123,12 +122,8 @@ function Probe() {
             ],
           ]
         : [
-            [BUS_STOPS.gerbang.pose, { x: -31.6, z: -200 }],
-            [
-              { x: -28.4, z: -200 },
-              { x: -28.4, z: -47 },
-            ],
-            smoothRoadPath([{ x: -28.4, z: -47 }, { x: -28.4, z: 17.2 }, BUS_STOPS.pasar.pose], 6),
+            [BUS_STOPS.gerbang.pose, { x: -28.4, z: 200 }],
+            cityBusReturn(200),
             ...cityBusLegs("pasar", "kota").map((l) => l.path),
             ...cityBusLegs("kota", "keliling").map((l) => l.path),
           ]

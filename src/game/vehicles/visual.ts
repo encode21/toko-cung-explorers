@@ -8,7 +8,7 @@ export function rideVisual(p: RidePose, time: number, bike: boolean, steer = 0, 
       ? 0
       : bike
         ? steer * Math.min(0.16, Math.abs(p.speed) * 0.025)
-        : steer * moving * 0.018,
+        : -steer * Math.min(0.046, p.speed ** 2 * 0.00042),
   };
 }
 export function reducedMotion() {

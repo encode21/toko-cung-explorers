@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { smoothRoadPath } from "./road-path";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { enterGang, leaveGang, gangCommand, busToGangBlocked, useGang } from "@/game/gang/store";
 import { createId } from "@/lib/id";
@@ -13,6 +12,7 @@ import {
   BUS_STOPS,
   busDestinations,
   cityBusLegs,
+  cityBusReturn,
   kampungBusStop,
   type BusStopId,
   type BusDestination,
@@ -46,7 +46,7 @@ function gangArrivalLeg(): BusLeg {
 }
 function intoGang(gang?: number): BusLeg {
   return {
-    path: [BUS_STOPS.gerbang.pose, { x: -31.6, z: -200 }],
+    path: [BUS_STOPS.gerbang.pose, { x: -28.4, z: 200 }],
     transfer: async () => {
       if (!(await enterGang(undefined, gang === undefined ? {} : { gang }))) return false;
       const stop = kampungBusStop(useGang.getState().data!.layout.origin);
@@ -128,12 +128,8 @@ export async function rideBus(to: BusDestination, gang?: number) {
     const cityTo = to === "gang" ? "gerbang" : to;
     if (cityTo !== cityFrom || from === "kampung") {
       const cityLegs = cityBusLegs(cityFrom, cityTo === cityFrom ? "keliling" : cityTo);
-      // The gate stop is northbound. From the bridge, reach it after Pasar and Toko Cung.
-      if (from === "kampung")
-        cityLegs[0]!.path = smoothRoadPath(
-          [{ x: -28.4, z: -200 }, { x: -28.4, z: 17.2 }, BUS_STOPS.pasar.pose],
-          6,
-        );
+      // The gate stop is southbound. From the bridge, reach it after Pasar and Toko Cung.
+      if (from === "kampung") cityLegs[0]!.path = cityBusReturn(200);
       legs.push(...cityLegs);
     }
     if (to === "gang" || (to === "keliling" && from === "kampung")) {

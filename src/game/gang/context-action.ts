@@ -41,7 +41,7 @@ export function gangContextActions(): ContextAction[] {
       "gang:board",
       d.text["directory"]!,
       d.text["open_now"]!,
-      [d.layout.gate.x + 6.2, 0.83, d.layout.gate.z + 1.8],
+      [d.layout.gate.x - 6.2, 0.83, d.layout.gate.z - 1.8],
       () => useGang.setState({ board: true }),
     );
     return actions;

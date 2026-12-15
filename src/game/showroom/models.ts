@@ -98,6 +98,6 @@ export const showroomVehicleImage = (model: ShowroomModel) =>
   `/assets/vehicles/showroom/${model}.webp`;
 
 export const regularVehicleImage = (id: string) =>
-  ["kancil", "sahabat", "bima", "ningrat", "gtr"].includes(id)
+  ["kancil", "sahabat", "bima", "ningrat", "gtr", "baja-ev"].includes(id)
     ? `/assets/vehicles/garage/${id}.webp`
     : undefined;
