@@ -5,6 +5,7 @@ import ts from "typescript";
 import { create } from "zustand";
 import * as road from "../src/game/world/road-path.ts";
 import * as motion from "../src/game/world/bus-motion.ts";
+import * as brt from "../src/game/world/transjakarta.ts";
 import * as routes from "../src/game/world/bus-routes.ts";
 const compiled = ts.transpileModule(
   readFileSync(new URL("../src/game/world/halte-actions.ts", import.meta.url), "utf8"),
@@ -49,6 +50,7 @@ function setup(from, fail = false, simulate = false) {
   new Function("require", "exports", compiled)((name) => {
     if (name === "zustand") return { create };
     if (name === "./road-path") return road;
+    if (name === "./transjakarta") return brt;
     if (name === "./bus-routes") return routes;
     if (name === "./bus-sync")
       return { claimBusControl: async () => true, releaseBusControl: () => {} };

@@ -83,7 +83,12 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       float fromEdge=roadHalfWidth-abs(curbDistance);
       float lateral=abs(mod(fromEdge+.09*(grain-.5),3.2)-1.6);
       float wear=1.-smoothstep(.08,.54,abs(lateral-.79));
-      diffuseColor.rgb*=1.-.13*wear-.32*(1.-smoothstep(.0,.65,fromEdge));
+      diffuseColor.rgb*=vec3(.88,.94,1.08)*(1.-.17*wear-.32*(1.-smoothstep(.0,.65,fromEdge)));
+      // Recessed rectangular drain grates on the gutter line, every 24 metres.
+      float run=pavingXZ.x+pavingXZ.y-fromEdge;
+      float grate=(1.-smoothstep(.14,.17,abs(fromEdge-.27)))*(1.-smoothstep(.31,.34,abs(mod(run,24.)-12.)));
+      float bars=smoothstep(.32,.43,fract(run*16.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014+.045*bars),grate*micro);
       vec2 viaduct=abs(pavingXZ-vec2(${SEMANGGI.x.toFixed(1)},${SEMANGGI.z.toFixed(1)}));
       float underpass=(1.-smoothstep(7.,13.,viaduct.y))*(1.-smoothstep(11.,17.,viaduct.x));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.65,.69,.79),underpass);`

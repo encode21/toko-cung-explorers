@@ -22,3 +22,24 @@ export const MAP_PALETTE = {
   remote: "#53cd13",
   waypoint: "#d69b32",
 } as const;
+
+export const DRIVE_PALETTE = {
+  ...MAP_PALETTE,
+  water: "#123649",
+  sand: "#414e51",
+  ground: "#20272d",
+  road: "#89949b",
+  walk: "#39444c",
+  green: "#26493e",
+  driveway: "#626f79",
+  parking: "#485963",
+  pedestrian: "#55646d",
+  crosswalk: "#aeb9bf",
+  store: "#313c46",
+  storeLine: "#46535f",
+  warehouse: "#3d505c",
+  place: "#354652",
+  player: "#ff8643",
+  waypoint: "#ffa54d",
+  remote: "#54e6ac",
+};

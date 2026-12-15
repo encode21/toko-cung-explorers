@@ -6,6 +6,18 @@ import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import { useWarung } from "@/game/warung/store";
 import { busBoarding, holdBusBoarding, releaseBusBoarding, resumeBusService } from "./bus-service";
+import { busNow, useBusService } from "./bus-service";
+import {
+  BRT_STOPS,
+  BRT_LEGS,
+  brtArrival,
+  brtPose,
+  brtWindow,
+  brtStop,
+  isBrt,
+  sameLine,
+  type BrtId,
+} from "./transjakarta";
 import { startBusRide, useBusRide, type BusLeg } from "./bus-ride";
 import { claimBusControl, releaseBusControl } from "./bus-sync";
 import {
@@ -18,17 +30,49 @@ import {
   type BusDestination,
 } from "./bus-routes";
 
-export const useBusTravel = create<{ from: BusStopId | null; busy: boolean; error: string }>(
-  () => ({ from: null, busy: false, error: "" }),
-);
-export function busStopAt(id: BusStopId) {
+type StopId = BusStopId | BrtId;
+export function departure(stop: StopId) {
+  if (!isBrt(stop)) return busBoarding(stop);
+  const now = busNow(),
+    synced = useBusService.getState().synced;
+  const w = brtWindow(stop, now),
+    atStop = now >= w.arrivalAt;
+  return {
+    ...w,
+    atStop,
+    synced,
+    now,
+    occupied: false,
+    boardingToken: undefined,
+    canBoard: synced && atStop && now >= w.arrivalAt + 600 && now < w.departureAt - 700,
+  };
+}
+export const rideOptions = (from: StopId) =>
+  isBrt(from)
+    ? BRT_STOPS.filter((s) => s.id !== from && sameLine(from, s.id)).map((s) => ({
+        id: s.id,
+        label: s.name,
+        description: "TransJakarta · Koridor " + s.line,
+      }))
+    : busDestinations(from);
+export const useBusTravel = create<{ from: StopId | null; busy: boolean; error: string }>(() => ({
+  from: null,
+  busy: false,
+  error: "",
+}));
+export function busStopAt(id: BusStopId): import("./bus-routes").BusStop | null;
+export function busStopAt(
+  id: StopId,
+): import("./bus-routes").BusStop | ReturnType<typeof brtStop> | null;
+export function busStopAt(id: StopId) {
+  if (isBrt(id)) return brtStop(id);
   const data = useGang.getState().data;
   return id === "kampung" ? (data ? kampungBusStop(data.layout.origin) : null) : BUS_STOPS[id];
 }
-export function openBusMenu(from: BusStopId) {
+export function openBusMenu(from: StopId) {
   if (useBusRide.getState().riding || useBusTravel.getState().busy) return;
   // The kampung picker needs gangCount; read it once if the player has not been to a kampung yet.
-  if (!useGang.getState().data) void gangCommand("read");
+  if (!isBrt(from) && !useGang.getState().data) void gangCommand("read");
   useBusTravel.setState({ from, error: "" });
 }
 export function closeBusMenu() {
@@ -56,14 +100,9 @@ function intoGang(gang?: number): BusLeg {
   };
 }
 /** `gang`: which kampung to ride to (to === "gang"); omitted = the rider's own kampung. */
-export async function rideBus(to: BusDestination, gang?: number) {
+export async function rideBus(to: BusDestination | BrtId, gang?: number) {
   const { from, busy } = useBusTravel.getState();
-  if (
-    !from ||
-    busy ||
-    useBusRide.getState().riding ||
-    !busDestinations(from).some((d) => d.id === to)
-  )
+  if (!from || busy || useBusRide.getState().riding || !rideOptions(from).some((d) => d.id === to))
     return;
   const origin = busStopAt(from),
     player = useGame.getState().playerPos;
@@ -76,6 +115,57 @@ export async function rideBus(to: BusDestination, gang?: number) {
     useBusTravel.setState({ error: blocked });
     return;
   }
+  if (isBrt(from) || isBrt(to)) {
+    if (!isBrt(from) || !isBrt(to) || !departure(from).canBoard) return;
+    const w = brtWindow(from, busNow());
+    const arrival = brtArrival(from, to, w.arrivalAt),
+      destination = brtStop(to);
+    useBusTravel.setState({ busy: true, error: "" });
+    try {
+      const result = await worldRequest<{ kas: { cash: number | null; savings: number } }>("bus", {
+        action: "ride",
+        from,
+        to,
+        requestId: createId(),
+        departureAt: w.departureAt,
+      });
+      const { cash, savings } = result.kas;
+      useWarung.setState(({ data }) =>
+        data
+          ? {
+              data: {
+                ...data,
+                savings,
+                warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
+              },
+            }
+          : {},
+      );
+      useBusTravel.setState({ from: null });
+      await startBusRide({
+        title: "TransJakarta · " + destination.name,
+        legs: [
+          {
+            path: BRT_LEGS[BRT_STOPS.indexOf(brtStop(from))]!.path,
+            timetable: {
+              shift: w.shift,
+              sample: () => (busNow() >= arrival ? null : brtPose(w.shift, busNow())),
+            },
+          },
+        ],
+        arrive: async () => {
+          useGame.setState({ waypoint: null, pendingTeleport: destination.board });
+          return true;
+        },
+      });
+    } catch (e) {
+      useBusTravel.setState({ error: e instanceof Error ? e.message : "Gagal naik bus." });
+    } finally {
+      useBusTravel.setState({ busy: false });
+    }
+    return;
+  }
+  const cityOrigin = busStopAt(from)!;
   const boarding = busBoarding(from);
   if (!holdBusBoarding(from)) {
     useBusTravel.setState({
@@ -138,7 +228,7 @@ export async function rideBus(to: BusDestination, gang?: number) {
     useBusTravel.setState({ from: null });
     const destination =
       to === "keliling"
-        ? origin
+        ? cityOrigin
         : to === "gang"
           ? kampungBusStop(useGang.getState().data!.layout.origin)
           : BUS_STOPS[to];
@@ -149,7 +239,7 @@ export async function rideBus(to: BusDestination, gang?: number) {
           : to === "gang" && gang
             ? `Bus ke Kampung ${gang}`
             : `Bus ke ${destination.name.replace("Halte ", "")}`,
-      from: origin,
+      from: cityOrigin,
       legs,
       arrive: async () => {
         if (destination.id === "kampung" && useGang.getState().inside !== destinationGang) {
@@ -177,14 +267,14 @@ export async function rideBus(to: BusDestination, gang?: number) {
 export function halteContextActions(): ContextAction[] {
   if (useGang.getState().inside !== null) return [];
   const p = useGame.getState().playerPos;
-  return Object.values(BUS_STOPS).flatMap((stop) => {
+  return [...Object.values(BUS_STOPS), ...BRT_STOPS].flatMap((stop) => {
     const distance = Math.hypot(p[0] - stop.board[0], p[2] - stop.board[2]);
     return distance > 3.8 || p[1] > 2
       ? []
       : [
           {
             id: `halte:${stop.id}`,
-            label: busBoarding(stop.id).canBoard ? "Naik bus · pilih tujuan" : "Lihat jadwal bus",
+            label: departure(stop.id).canBoard ? "Naik bus · pilih tujuan" : "Lihat jadwal bus",
             title: stop.name,
             distance,
             priority: 2,

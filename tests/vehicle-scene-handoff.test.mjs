@@ -7,6 +7,7 @@ import { Quaternion } from "three";
 import rapier from "@dimforge/rapier3d-compat";
 import { buildSemanggi } from "../src/game/world/semanggi-mesh.ts";
 import { create } from "zustand";
+import * as roadside from "../src/game/world/roadside.ts";
 import * as npcImpact from "../src/game/traffic/npc-impact.ts";
 import * as bikeCrash from "../src/game/vehicles/bike-fall.ts";
 import * as collision from "../src/game/vehicles/collision.ts";
@@ -83,7 +84,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...collision,
     ...bikeCrash,
     ...npcImpact,
-    rideJolt: {level:0},
+    ...roadside,
+    rideJolt: { level: 0 },
     playScrapeSfx: () => effects.push("scrape"),
     playNpcHitSfx: () => effects.push("pedestrian"),
     spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
@@ -527,6 +529,7 @@ test("a pedestrian hit uses the pedestrian reaction and carries speed to the dri
   assert.equal(s.effects[0], "pedestrian");
   const hit = s.effects[1];
   assert.equal(hit.npc.id, "crossing");
+  assert.equal(hit.dents[0].power, 0.05);
   assert.ok(hit.speed >= collision.HARD_IMPACT);
   assert.equal(hit.dents.length, 1);
   assert.equal(s.renderedVehicles.get("ride").speed, 9.5);
@@ -541,17 +544,21 @@ test("a bike hitting a wall throws the driver and any pillion onto clear ground 
   const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, 0));
   world.createCollider(rapier.ColliderDesc.cuboid(10, 1, 0.1), wall);
   world.step();
-  for (const [speed, seats] of [[4, 1], [15, 1], [15, 2]]) {
+  for (const [speed, seats] of [
+    [4, 1],
+    [15, 1],
+    [15, 2],
+  ]) {
     const s = setup(null, world);
     const v = driver({ x: 0, y: 0, z: -1.32, yaw: 0, speed }, "motorcycle");
-    if (seats === 2) v.occupants.push({ seat:1,connectionId:"passenger",status:"active" });
+    if (seats === 2) v.occupants.push({ seat: 1, connectionId: "passenger", status: "active" });
     const scene = s.mount(v);
     scene.frame(0.05);
-    const fall = s.effects.find(e => e.ejected);
+    const fall = s.effects.find((e) => e.ejected);
     if (speed < bikeCrash.THROW_SPEED) assert.equal(fall, undefined);
     else {
-      assert.equal(s.renderedVehicles.get(v.id).speed,0);
-      assert.equal(Object.keys(fall.exits).length,seats);
+      assert.equal(s.renderedVehicles.get(v.id).speed, 0);
+      assert.equal(Object.keys(fall.exits).length, seats);
       for (const [x, y, z] of Object.values(fall.exits)) {
         assert.ok(Math.abs(x) > 1 && z < -0.45 && y === 0.83);
       }

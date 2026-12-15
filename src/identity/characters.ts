@@ -169,6 +169,15 @@ export const NPC_AVATARS: Record<string, AvatarConfig> = {
     shoesColor: "#15171c",
   },
   // Satpam Toko Cung (Koko Cung's rent collectors): white shirt, navy trousers and cap.
+  "npc-polisi": {
+    ...NPC_BASE,
+    hair: "cap",
+    hairColor: "#172740",
+    outfit: "smart",
+    outfitColor: "#c6e552",
+    pantsColor: "#293544",
+    shoesColor: "#191e28",
+  },
   "npc-satpam": {
     ...NPC_BASE,
     hair: "cap",

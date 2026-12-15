@@ -1,7 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 
 /** Painted panels and glazing; all artwork is local, so the bus never waits on fonts or downloads. */
-export function busLivery(face: "left" | "right" | "front" | "rear") {
+export function busLivery(face: "left" | "right" | "front" | "rear", line?: number) {
   const side = face === "left" || face === "right";
   const canvas = document.createElement("canvas");
   canvas.width = side ? 1536 : 512;
@@ -100,7 +100,11 @@ export function busLivery(face: "left" | "right" | "front" | "rear") {
     ctx.fillStyle = "#ffb542";
     ctx.font = "bold 20px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(front ? "1  TOKO CUNG" : "1  KOTA", 125, 47);
+    ctx.fillText(
+      line === 2 ? "2  KEMANG" : line === 1 ? "1  RASUNA" : front ? "1  TOKO CUNG" : "1  KOTA",
+      125,
+      47,
+    );
     ctx.fillStyle = "#eef6f6";
     ctx.font = "600 19px sans-serif";
     ctx.fillText("Bus Listrik", 125, 82);

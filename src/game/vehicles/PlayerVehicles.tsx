@@ -12,6 +12,7 @@ import { connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { ROADS, contains } from "@/game/world/outdoor-layout";
 import { waterAt } from "@/game/swimming/model";
+import { roadsideHit, breakSpeed, topple } from "../world/roadside";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
@@ -194,9 +195,18 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           rb,
           (c) => {
             const data = c.parent()?.userData as
-              { rideId?: string; playerConnection?: string; rampDeck?: boolean } | undefined;
+              | {
+                  rideId?: string;
+                  playerConnection?: string;
+                  rampDeck?: boolean;
+                  roadsideTree?: boolean;
+                }
+              | undefined;
             return (
-              data?.rideId !== v.id && data?.playerConnection !== connectionId && !data?.rampDeck
+              data?.rideId !== v.id &&
+              data?.playerConnection !== connectionId &&
+              !data?.rampDeck &&
+              !data?.roadsideTree
             );
           },
         );
@@ -205,7 +215,10 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       const blocked = nextDepth > 0 && nextDepth >= boundaryDepth(p, bounds.half, isGangPosition);
       // Railings have gaps at forks. Only take a raised exit if another surface continues it.
       const leavesDeck = ramp === null && p.y > 0.3 && rampHeightAt(p.x, p.z, p.y) !== null;
-      if (hit || blocked || leavesDeck) {
+      const contact =
+        !blocked && !leavesDeck ? roadsideHit(p, dx, dz, distance, bounds.half) : null;
+      const obstacle = contact && (!hit || contact.distance <= hit.time_of_impact) ? contact : null;
+      if (obstacle || hit || blocked || leavesDeck) {
         const speed = Math.abs(p.speed);
         const data = hit?.collider.parent()?.userData as
           { npcId?: string; rideId?: string; trafficId?: string } | undefined;
@@ -213,10 +226,11 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         const other = targetId ? trafficVehicles.get(targetId) : undefined;
         const fx = Math.sin(p.yaw) * (Math.sign(p.speed) || 1);
         const fz = Math.cos(p.yaw) * (Math.sign(p.speed) || 1);
-        const point = hit?.witness1 ?? {
-          x: p.x + fx * bounds.half[2],
-          z: p.z + fz * bounds.half[2],
-        };
+        const point = obstacle?.item ??
+          hit?.witness1 ?? {
+            x: p.x + fx * bounds.half[2],
+            z: p.z + fz * bounds.half[2],
+          };
         const motion = contactMotion(p, hit?.normal1 ?? { x: -fx, z: -fz }, other);
         const vx = fx * speed * 0.8,
           vz = fz * speed * 0.8;
@@ -224,18 +238,46 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         const dent = (force: number) =>
           dentAt(`ride-${v.id}`, p, p.yaw, bounds.half, point, force, at);
         let ejectSpeed = 0;
-        if (data?.npcId && speed > 1.5 && npcKnocks.get(data.npcId)?.(vx, vz)) {
-          const power = npcKnockPower(vx, vz);
-          playNpcHitSfx(Math.min(1, speed / 8), npcAirTime(power));
-          rideJolt.level = Math.max(rideJolt.level, 0.25 * power);
-          publishImpact(v, speed, at, !bike && speed >= HARD_IMPACT ? [dent(8)] : [], {
-            id: data.npcId,
-            vx,
-            vz,
-          });
-          if (speed >= HARD_IMPACT) crashBrakeUntil.current = clock.elapsedTime + 0.85;
-          if (speed >= HARD_IMPACT) ejectSpeed = speed;
-          p.speed *= 0.5;
+        if (obstacle) {
+          const force = speed * obstacle.normal;
+          p.x += (dx * obstacle.distance) / distance;
+          p.z += (dz * obstacle.distance) / distance;
+          const fall =
+            force >= breakSpeed(obstacle.item)
+              ? { id: obstacle.item.id, at, yaw: Math.atan2(dx, dz) }
+              : undefined;
+          if (fall) topple(fall, p);
+          if (force > 2.5) {
+            rideCrash(force);
+            ejectSpeed = force;
+            spawnImpactBurst(
+              point.x,
+              p.y + 0.45,
+              point.z,
+              fx,
+              fz,
+              Math.min(1, force / 14),
+              p.y,
+              false,
+            );
+            publishImpact(v, force, at, bike ? [] : [dent(force * 0.62)], undefined, fall);
+          }
+          p.speed = fall ? p.speed * (obstacle.item.kind === "tree" ? 0.32 : 0.58) : 0;
+        } else if (data?.npcId) {
+          // A disabled or recovering pedestrian must never fall through to a solid crash.
+          if (speed > 1.5 && npcKnocks.get(data.npcId)?.(vx, vz)) {
+            const power = npcKnockPower(vx, vz);
+            playNpcHitSfx(Math.min(1, speed / 8), npcAirTime(power));
+            rideJolt.level = Math.max(rideJolt.level, 0.25 * power);
+            publishImpact(v, speed, at, !bike && speed >= HARD_IMPACT ? [dent(1)] : [], {
+              id: data.npcId,
+              vx,
+              vz,
+            });
+            if (speed >= HARD_IMPACT) crashBrakeUntil.current = clock.elapsedTime + 0.85;
+            if (speed >= HARD_IMPACT) ejectSpeed = speed;
+            p.speed *= 0.5;
+          } else p.speed = 0;
         } else if (hit && motion.scrape && !blocked && !leavesDeck) {
           // Carry tangential motion through a second sweep so a corner still stops the car.
           const sx = motion.slideX * dt + hit.normal1.x * 0.012;

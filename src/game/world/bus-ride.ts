@@ -4,6 +4,17 @@ import type { BusStop, RidePoint } from "./bus-routes";
 export { sampleRide } from "./bus-motion";
 export type { RidePoint } from "./bus-routes";
 export type BusLeg = {
+  timetable?: {
+    shift: number;
+    sample: () => {
+      x: number;
+      z: number;
+      yaw: number;
+      door: number;
+      speed: number;
+      distance: number;
+    } | null;
+  };
   compact?: boolean;
   path: RidePoint[];
   stop?: BusStop;
@@ -28,6 +39,7 @@ export const busPose = {
   serial: 0,
 };
 export const useBusRide = create<{
+  scheduled?: number | null;
   active: boolean;
   riding: boolean;
   ready: boolean;
@@ -89,6 +101,7 @@ function finish(ok: boolean) {
   busPose.speed = busPose.door = 0;
   useBusRide.setState({
     active: false,
+    scheduled: null,
     riding: false,
     ready: false,
     stop: null,
@@ -143,6 +156,18 @@ export function tickBusRide(
     transition += dt;
     useBusRide.setState({ fade: Math.min(1, transition / 0.4) });
     if (transition >= 0.4) void advance();
+    return;
+  }
+  const schedule = job.legs[job.index]!.timetable;
+  if (schedule) {
+    const pose = schedule.sample();
+    if (!pose) {
+      transition = 0;
+      useBusRide.setState({ phase: "transfer" });
+      return;
+    }
+    Object.assign(busPose, pose, { wheelAngle: pose.distance / 0.55 });
+    if (!state.ready) useBusRide.setState({ ready: true });
     return;
   }
   // A newly summoned bus must not materialize inside traffic already occupying the stop.
@@ -224,6 +249,7 @@ export function startBusRide(opts: {
   }));
   useBusRide.setState({
     queues,
+    scheduled: opts.legs[0]!.timetable?.shift ?? null,
     active: true,
     riding: true,
     ready: false,

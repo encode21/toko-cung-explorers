@@ -65,9 +65,10 @@ export function SceneEnvironment({ outdoor = true }: { outdoor?: boolean }) {
     sun.current.target.updateMatrixWorld();
     sun.current.position.copy(light.direction).multiplyScalar(65).add(sun.current.target.position);
     sun.current.color.copy(light.sun);
-    sun.current.intensity = light.intensity * 0.94;
+    sun.current.intensity = light.intensity * (low ? 0.94 : 1.08);
     hemisphere.current.color.copy(light.horizon).lerp(newSkyFill, light.street);
-    hemisphere.current.intensity = light.hemisphere * (LOW_QUALITY || low ? 1.15 : 1);
+    hemisphere.current.intensity =
+      light.hemisphere * (LOW_QUALITY || low ? 1.15 : 0.9 + light.street * 0.1);
     ambient.current.color.copy(hemisphere.current.color);
     // Gentle daytime fill; keep faces, paths and dark materials readable at night.
     hemisphere.current.intensity += light.street * 0.6;

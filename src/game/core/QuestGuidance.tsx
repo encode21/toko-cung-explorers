@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { driveGuide, clearGuide } from "../navigation/drive-guide";
+import { routeSample } from "../navigation/roads";
 import { gateApproach } from "@/game/gang/model";
 import { beachApproach } from "@/game/swimming/model";
 import { fishingApproach } from "@/game/fishing/model";
@@ -81,12 +83,13 @@ const trailVertexShader = `
 `;
 const trailFragmentShader = `
   uniform float strength;
+  uniform float driving;
   varying vec3 vColor;
   varying float vOpacity;
   void main() {
     float alpha = vOpacity * strength;
     if (alpha < 0.005) discard;
-    gl_FragColor = vec4(vColor, alpha);
+    gl_FragColor = vec4(mix(vColor, vec3(.055,.83,.68), driving * (1.-vColor.b)), alpha);
     #include <colorspace_fragment>
   }
 `;
@@ -150,7 +153,7 @@ export function QuestGuidance() {
   const arrowOpacity = useRef(0);
   const footUniforms = useMemo(() => ({ strength: { value: 1 } }), []);
   const haloUniforms = useMemo(() => ({ strength: { value: 0.82 } }), []);
-  const trailUniforms = useMemo(() => ({ strength: { value: 0 } }), []);
+  const trailUniforms = useMemo(() => ({ strength: { value: 0 }, driving: { value: 0 } }), []);
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -162,10 +165,19 @@ export function QuestGuidance() {
     return () => preference.removeEventListener("change", update);
   }, []);
 
-  useEffect(() => () => trailGeometry.dispose(), [trailGeometry]);
+  useEffect(
+    () => () => {
+      trailGeometry.dispose();
+      clearGuide();
+    },
+    [trailGeometry],
+  );
 
   useFrame(({ clock, scene }, rawDelta) => {
-    if (!target || !feet.current || !arrow.current || !halo.current) {
+    const canRoute =
+      target?.realm === "WORLD" && !target.objective?.hidden && !target.objective?.secret;
+    if (!canRoute || muted) clearGuide();
+    if (!target || muted || !feet.current || !arrow.current || !halo.current) {
       initialized.current = false;
       return;
     }
@@ -184,6 +196,7 @@ export function QuestGuidance() {
     const valid = position?.length === 3 && position.every(Number.isFinite);
     feet.current.visible = halo.current.visible = valid;
     if (!valid) {
+      clearGuide();
       initialized.current = false;
       return;
     }
@@ -205,9 +218,12 @@ export function QuestGuidance() {
     // Aim from the rendered indicator, not a stale simulation snapshot.
     const dx = position[0] - feet.current.position.x;
     const dz = position[2] - feet.current.position.z;
-    const distance = Math.hypot(dx, dz);
+    const route = canRoute ? driveGuide(position, clock.elapsedTime) : null;
+    const distance = route ? route.distance : Math.hypot(dx, dz);
+    feet.current.children[0]!.visible = !route;
+    if (route) arrow.current.rotation.y = 0;
     directionVisible.current = guidanceDirectionVisible(distance, directionVisible.current);
-    if (directionVisible.current) {
+    if (directionVisible.current && !route) {
       const heading = Math.atan2(dx, dz);
       arrow.current.rotation.y = reset
         ? heading
@@ -219,6 +235,8 @@ export function QuestGuidance() {
     // R3F copies supplied uniform descriptors; animate the mounted material's uniforms.
     const trailStrength = trailMaterial.current?.uniforms["strength"];
     if (trailStrength) trailStrength.value = arrowOpacity.current;
+    const driving = trailMaterial.current?.uniforms["driving"];
+    if (driving) driving.value = route ? 1 : 0;
     if (trail.current) {
       const heading = arrow.current.rotation.y;
       const sin = Math.sin(heading);
@@ -237,10 +255,24 @@ export function QuestGuidance() {
           target.realm === "WORLD"
             ? Math.max(0.13, avatarSurfaceY(groundPoint) + 0.025) - feet.current.position.y
             : 0;
-        marker.position.set(0, y, along);
+        const p = route && routeSample(route.points, along * 2);
+        if (p) {
+          marker.rotation.set(-Math.PI / 2 - p.slope, p.yaw, 0, "YXZ");
+          marker.position.set(
+            p.x - feet.current.position.x,
+            p.y + 0.14 - feet.current.position.y,
+            p.z - feet.current.position.z,
+          );
+        } else {
+          marker.rotation.set(-Math.PI / 2, 0, 0);
+          marker.position.set(0, y, along);
+        }
         marker.updateMatrix();
         trail.current.setMatrixAt(index, marker.matrix);
-        alphas.setX(index, guidanceTrailOpacity(along, distance));
+        alphas.setX(
+          index,
+          route && !p ? 0 : guidanceTrailOpacity(along, route ? distance / 2 : distance),
+        );
       }
       trail.current.instanceMatrix.setUsage(DynamicDrawUsage);
       trail.current.instanceMatrix.needsUpdate = true;

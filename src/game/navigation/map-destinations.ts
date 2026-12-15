@@ -25,6 +25,7 @@ import { ojekTarget } from "@/game/ojek/store";
 import { USAHA_LOTS, usahaOpen } from "@/game/usaha/model";
 import { WARUNG_LOTS, lotFront } from "@/game/warung/lots";
 
+import { BRT_STOPS, type BrtId } from "../world/transjakarta";
 export type MapIconKind =
   | "store"
   | "warehouse"
@@ -39,12 +40,14 @@ export type MapIconKind =
   | "monas"
   | "gate"
   | "mrt"
+  | "bus"
   | "park"
   | "parking"
   | "fishing"
   | "beach"
   | "quest";
 export type WaypointId =
+  | BrtId
   | ShelfId
   | (typeof EXPANSION_DESTINATIONS)[number]["id"]
   | "venue-helicopter"
@@ -124,6 +127,16 @@ export const MAP_DESTINATIONS: MapDestination[] = [
     position: CITY_HELIPAD.boarding,
     marker: [CITY_HELIPAD.position[0], CITY_HELIPAD.position[2]],
   },
+  ...BRT_STOPS.map((s): MapDestination => ({
+    id: s.id,
+    label: s.name,
+    icon: "bus",
+    position: s.board,
+    detail:
+      "TransJakarta · Koridor " +
+      s.line +
+      ". Dekati peron untuk melihat jadwal dan memilih tujuan.",
+  })),
   ...EXPANSION_DESTINATIONS.map((v): MapDestination => ({ ...v, icon: CITY_LANDMARK_ICONS[v.id] })),
   {
     id: "venue-city-hall",

@@ -1,4 +1,7 @@
 import { useEffect, useRef } from "react";
+import { addTouchLook } from "./touch-drive";
+import { useBusRide } from "../world/bus-ride";
+import { gameUiBlocked } from "@/state/game-ui-store";
 import { skipStoreIntro } from "./store-entry-camera";
 
 export interface DriveState {
@@ -22,6 +25,7 @@ export function useMouseDrive() {
 
   useEffect(() => {
     const origin = { x: 0, y: 0 };
+    let orbit = false;
     let pointerId: number | null = null;
 
     const reset = () => {
@@ -38,7 +42,26 @@ export function useMouseDrive() {
     };
 
     const down = (e: PointerEvent) => {
+      if (
+        e.button === 0 &&
+        e.pointerType === "mouse" &&
+        !gameUiBlocked() &&
+        !useBusRide.getState().riding
+      ) {
+        const el = e.target as HTMLElement | null;
+        if (
+          !el?.closest(".world-viewport") ||
+          el.closest("button,input,[data-ui-panel],[data-game-panel],[data-hud-control]")
+        )
+          return;
+        pointerId = e.pointerId;
+        orbit = true;
+        origin.x = e.clientX;
+        origin.y = e.clientY;
+        return;
+      }
       if (e.button !== 2) return;
+      orbit = false;
       const target = e.target as HTMLElement | null;
       // Jangan bajak klik kanan di atas panel UI/overlay.
       if (target && target.closest("[data-ui-panel]")) return;
@@ -52,6 +75,12 @@ export function useMouseDrive() {
 
     const move = (e: PointerEvent) => {
       if (pointerId === null || e.pointerId !== pointerId) return;
+      if (orbit) {
+        if (!gameUiBlocked()) addTouchLook(e.clientX - origin.x, e.clientY - origin.y);
+        origin.x = e.clientX;
+        origin.y = e.clientY;
+        return;
+      }
       drive.current.throttle = -axis(e.clientY - origin.y);
       drive.current.turn = -axis(e.clientX - origin.x);
     };

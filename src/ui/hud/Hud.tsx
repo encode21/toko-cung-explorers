@@ -1,3 +1,5 @@
+import { useDriving } from "@/game/navigation/drive-guide";
+import { DrivingHud } from "./DrivingHud";
 import { GangRuntime } from "@/game/gang/GangRuntime";
 import { IncidentRuntime } from "@/game/incidents/IncidentRuntime";
 import { MountainRuntime } from "@/game/mountain/MountainRuntime";
@@ -76,6 +78,7 @@ export function Hud() {
       isShowroomRoom(s.playerPos[0], s.playerPos[2]) || isNiagaRoom(s.playerPos[0], s.playerPos[2]),
   );
   const dungeon = useDungeon((s) => !!s.data?.instance);
+  const driving = useDriving();
   const { touch } = useMobileHudLayout();
   const overlay = useGame((s) => s.overlay);
   const talking = useNpcConversation();
@@ -123,7 +126,7 @@ export function Hud() {
         <DailyRecapCard />
         <div
           className="mmo-topbar"
-          style={{ display: sheet === "camera" || inWarung ? "none" : undefined }}
+          style={{ display: driving || sheet === "camera" || inWarung ? "none" : undefined }}
         >
           <div className="mmo-player-cluster">
             <PlayerStatus />
@@ -172,14 +175,17 @@ export function Hud() {
           <TruckHud />
         </div>
         <BusRideCaption />
-        {playing && !sheet && !inWarung && <ChatPreview />}
+        {playing &&
+          !sheet &&
+          !inWarung &&
+          (driving ? <DrivingHud touch={touch} /> : <ChatPreview />)}
         {playing && !sheet && !dungeon && !inWarung && (
           <>
             <MobilityHud />
             <VehicleHud />
             <OjekBidCard floating />
             <MinigamesHud />
-            <RekamButton />
+            {!driving && <RekamButton />}
           </>
         )}
 
@@ -192,7 +198,7 @@ export function Hud() {
         )}
         {sheet !== "camera" && <PerformanceDiagnostics />}
         {playing && <HudSheetHost />}
-        {playing && sheet !== "camera" && !inWarung && <ActionDock inHome={inHome} />}
+        {playing && sheet !== "camera" && !inWarung && !driving && <ActionDock inHome={inHome} />}
       </div>
     </>
   );

@@ -85,10 +85,13 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const [legendOpen, setLegendOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
-  // Keep the town overview near spawn and follow the player in outlying districts.
+
   const [center, setCenter] = useState<{ x: number; z: number } | null>(() => {
     const [x, , z] = useGame.getState().playerPos;
-    return (z < -60 || z > 132 || x < -92 || x > 148) && !isMountainPosition(x, z)
+    return !isMountainPosition(x, z) &&
+      Math.abs(x) < 1500 &&
+      Math.abs(z) < 2200 &&
+      !useMapFocus.getState().lots
       ? { x, z }
       : null;
   });
@@ -108,6 +111,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const dungeon = useDungeon((s) => s.data?.instance);
   const roster = useNet((s) => s.roster);
   const questTarget = useWorldGuidanceTarget(true);
+  const [search, setSearch] = useState("");
   const [, refresh] = useState(0);
 
   useEffect(() => {
@@ -249,20 +253,29 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
                 </span>
               </div>
               <nav aria-label="Daftar lokasi">
-                {spots.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSelectedId(s.id)}
-                    className="world-map-location"
-                  >
-                    <span className={`world-map-disc ${s.icon === "quest" ? "is-quest" : ""}`}>
-                      <MapPoiIcon kind={s.icon} />
-                    </span>
-                    <span>{s.label}</span>
-                    <ChevronRight aria-hidden="true" />
-                  </button>
-                ))}
+                <input
+                  aria-label="Cari lokasi"
+                  type="search"
+                  placeholder="Cari lokasi"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {spots
+                  .filter((s) => s.label.toLowerCase().includes(search.trim().toLowerCase()))
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSelectedId(s.id)}
+                      className="world-map-location"
+                    >
+                      <span className={`world-map-disc ${s.icon === "quest" ? "is-quest" : ""}`}>
+                        <MapPoiIcon kind={s.icon} />
+                      </span>
+                      <span>{s.label}</span>
+                      <ChevronRight aria-hidden="true" />
+                    </button>
+                  ))}
               </nav>
             </Tabs.Content>
             <Tabs.Content value="residents" className="world-map-tab-content">

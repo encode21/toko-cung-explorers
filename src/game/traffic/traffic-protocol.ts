@@ -1,5 +1,6 @@
 export type VehicleState =
   "SPAWNING" | "MOVING" | "WAITING" | "PARKED" | "RECOVERING" | "DESPAWNING";
+import { validFall, type Fall } from "../world/roadside";
 import { CITY_CARS } from "./city-routes";
 import { validDent, type Dent } from "../vehicles/collision";
 import { VEHICLE_IDS } from "./fleet";
@@ -28,6 +29,7 @@ export interface TrafficSnap {
   truck: "away" | "incoming" | "loading" | "leaving";
   vehicles: TrafficVehicleSnap[];
   packingBusy?: boolean;
+  fallen?: Fall[];
   dents?: Dent[];
 }
 export function validTrafficSnapshot(s: TrafficSnap) {
@@ -39,6 +41,8 @@ export function validTrafficSnapshot(s: TrafficSnap) {
     s.seq > 0 &&
     ["away", "incoming", "loading", "leaving"].includes(s.truck) &&
     (s.packingBusy === undefined || typeof s.packingBusy === "boolean") &&
+    (s.fallen === undefined ||
+      (Array.isArray(s.fallen) && s.fallen.length <= 96 && s.fallen.every(validFall))) &&
     (s.dents === undefined ||
       (Array.isArray(s.dents) && s.dents.length <= 128 && s.dents.every(validDent))) &&
     Array.isArray(s.vehicles) &&

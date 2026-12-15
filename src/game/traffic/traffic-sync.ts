@@ -1,4 +1,8 @@
 /** One elected connected/visible peer owns traffic. Followers never simulate on missing data. */
+import { syncFalls, useFalls, restoreFixtures } from "../world/roadside";
+import { trafficVehicles } from "./traffic-runtime";
+import { useGame } from "@/state/game-store";
+import { remoteStates } from "@/net/useWorldChannel";
 import { useDents, recordDent, repairVehicle } from "../vehicles/damage";
 import { useMobility, mobilityNow } from "../mobility/store";
 import { useOps } from "@/state/ops-store";
@@ -59,6 +63,7 @@ export function isTrafficHost() {
   return trafficAuthority() === playerId;
 }
 export function resetTrafficSync() {
+  useFalls.setState({ byId: new Map() });
   latest = null;
   lastDamageSync = -Infinity;
   owner = null;
@@ -83,6 +88,7 @@ export function handleTrafficSnap(snap: TrafficSnap) {
   latest = snap;
   for (const v of snap.vehicles) if (!v.active && v.state !== "SPAWNING") repairVehicle(v.id);
   // Periodic recovery for late joiners, including parked cars with no driver pose stream.
+  if (snap.fallen) syncFalls(snap.fallen, mobilityNow());
   if (snap.dents) {
     const rides = useMobility.getState().vehicles ?? [];
     for (const d of snap.dents)
@@ -143,6 +149,14 @@ export function maybePublishTraffic(nowMs: number, force = false) {
   if (nowMs - lastDamageSync >= 1000) {
     lastDamageSync = nowMs;
     payload.dents = Object.values(useDents.getState());
+    payload.fallen = restoreFixtures(mobilityNow(), (p) => {
+      const [x, , z] = useGame.getState().playerPos;
+      if (Math.hypot(x - p.x, z - p.z) < 12) return true;
+      for (const v of remoteStates.values()) if (Math.hypot(v.x - p.x, v.z - p.z) < 12) return true;
+      for (const v of trafficVehicles.values())
+        if (Math.hypot(v.x - p.x, v.z - p.z) < 8) return true;
+      return false;
+    });
   }
   latest = payload;
   void channel.send({ type: "broadcast", event: "traffic", payload });

@@ -238,9 +238,9 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("taman-selatan", "Jl. Taman Selatan", "z", 72, 132, 232, "local"),
   road("kemang", "Jl. Kemang Raya", "x", 342, -491.2, 658.4, 4),
   road("kemang-utara", "Jl. Kemang Utara", "z", -30, 107, 342, "local"),
-  road("bangka-selatan", "Jl. Bangka Selatan", "x", 120, -112, 68.8, "local"),
+  road("bangka-selatan", "Jl. Bangka Selatan", "x", 120, -112, 72, "local"),
   road("bangka-rumah", "Gg. Bangka III", "z", 26, 80, 120, "gang"),
-  road("bangka-taman", "Gg. Taman", "x", 80, 26, 68.8, "gang"),
+  road("bangka-taman", "Gg. Taman", "x", 80, 26, 72, "gang"),
   road("bangka-iv", "Gg. Bangka IV", "x", -82, -112, -30, "gang"),
   road("bangka-v", "Gg. Bangka V", "z", -72, -126, -82, "gang"),
   road("warung-jati", "Jl. Warung Jati Barat", "z", RAGUNAN.x, 232, 612, 4, true),
@@ -268,7 +268,24 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
 ];
 export const roadBounds = (r: RoadSegment): Bounds =>
   rect(r.x, r.z, r.axis === "x" ? r.length : r.width, r.axis === "z" ? r.length : r.width);
-export const JAKARTA_ROAD_RECTS = JAKARTA_ROADS.map(roadBounds);
+// A right angle ending at the other road's centre needs asphalt out to its far kerb.
+function junctionBounds(r: JakartaRoad) {
+  const bounds = roadBounds(r);
+  for (const other of JAKARTA_ROADS) {
+    if (
+      other.axis === r.axis ||
+      Math.abs(r[other.axis] - other[other.axis]) > other.length / 2 + 0.01
+    )
+      continue;
+    const along = other[r.axis] - r[r.axis];
+    if (Math.abs(Math.abs(along) - r.length / 2) > 0.01) continue;
+    const side = r.axis === "x" ? (along < 0 ? "minX" : "maxX") : along < 0 ? "minZ" : "maxZ";
+    const edge = other[r.axis] + (Math.sign(along) * other.width) / 2;
+    bounds[side] = along < 0 ? Math.min(bounds[side], edge) : Math.max(bounds[side], edge);
+  }
+  return bounds;
+}
+export const JAKARTA_ROAD_RECTS = JAKARTA_ROADS.map(junctionBounds);
 // Keep the plan footprint for the map, but leave no fake at-grade intersection
 // or asphalt colliders underneath the elevated section of Gatot Subroto.
 const flyover = rect(SEMANGGI.x, SEMANGGI.z, 2 * BRIDGE_HALF_LENGTH, 2 * CARRIAGEWAY + 10);

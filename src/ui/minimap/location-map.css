@@ -5,174 +5,80 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  color: #634d3b;
-  background: #a6d5d4;
+  color: #e6edf2;
+  background: #111a24;
   overflow: hidden;
 }
-.location-map-intro {
+
+.game-map-sheet:has(.location-map) > .game-panel-header {
+  top: max(6px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+}
+.game-map-sheet:has(.location-map) > .game-panel-header h2 {
   position: absolute;
-  z-index: 1;
-  top: max(24px, env(safe-area-inset-top));
-  left: max(28px, env(safe-area-inset-left));
-  max-width: 55%;
-  pointer-events: none;
+  clip-path: inset(50%);
+}
+.game-map-sheet:has(.location-map) > .game-panel-header [data-game-close] {
+  width: 44px;
+  height: 44px;
+  background: #263542;
+}
+.location-map-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: max(6px, env(safe-area-inset-top)) calc(60px + env(safe-area-inset-right)) 6px
+    max(12px, env(safe-area-inset-left));
+  background: #111a24;
+  border-bottom: 1px solid #35414d;
+}
+.location-map-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 16px;
+  color: #b5c3ce;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.location-map-tabs button:hover {
+  background: #263542;
+}
+.location-map-tabs button[aria-pressed="true"] {
+  background: #244445;
+  color: #72f8de;
+}
+.location-map-tabs .location-map-helipad {
+  margin-left: auto;
+  color: #ffb368;
+}
+.location-map-tabs button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-width: 580px) {
+  .location-map-tabs {
+    gap: 1px;
+    padding-left: max(4px, env(safe-area-inset-left));
+  }
+  .location-map-tabs button {
+    font-size: clamp(10px, 3vw, 13px);
+    padding: 0 1.5vw;
+    gap: 2px;
+  }
+  .location-map-helipad span {
+    display: none;
+  }
 }
 .location-map h3 {
   margin: 0;
-  font-size: clamp(21px, 2vw, 34px);
-  font-weight: 900;
-}
-.location-map-intro p {
-  margin: 5px 0;
-  font-size: 13px;
-  color: #345d57;
-}
-.location-map-world {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  margin: 60px 16px 0;
-}
-.location-map-art {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.location-map-destination {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(280px, 29%);
-  min-height: 74px;
-  padding: 12px 14px;
-  border: 2px solid #fffcf0;
-  border-radius: 19px;
-  background: #fff8e5;
-  color: #634d3b;
-  box-shadow: 0 5px 14px #465c4b24;
-  text-align: left;
-  cursor: pointer;
-  transform: translate(-50%, -50%);
-}
-.location-map-destination--city {
-  left: 17%;
-  top: 78%;
-}
-.location-map-destination--kampung {
-  left: 50%;
-  top: 72%;
-}
-.location-map-destination--mountain {
-  left: 83%;
-  top: 78%;
-}
-.location-map-number {
-  display: grid;
-  place-items: center;
-  flex: 0 0 36px;
-  height: 36px;
-  border-radius: 50%;
-  color: #fff9e9;
-  background: #91614b;
-  font-size: 20px;
-  font-weight: 900;
-}
-.location-map-destination--mountain .location-map-number {
-  background: #48725a;
-}
-.location-map-destination--kampung .location-map-number {
-  background: #a66f38;
-}
-.location-map-destination > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-}
-.location-map-destination strong {
-  display: block;
-  font-size: clamp(16px, 2vw, 23px);
-  font-weight: 900;
-}
-.location-map-destination small {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-  line-height: 1.4;
-}
-.location-map-destination em {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: fit-content;
-  margin-top: 6px;
-  color: #326346;
-  font-size: 11px;
   font-weight: 800;
-  font-style: normal;
-}
-.location-map-destination > svg {
-  flex-shrink: 0;
-}
-.location-map-destination:hover {
-  background: #fff0ce;
-  border-color: #d6a84e;
-}
-.location-map-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 22px;
-  padding: 10px max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom));
-  background: #f7f2dc;
-}
-.location-map-footer p {
-  max-width: 520px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.location-map-footer small {
-  width: 100%;
-  text-align: center;
-  font-size: 11px;
-}
-.location-map-footer button,
-.location-map-back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 9px 16px;
-  border: 1px solid #bee2df;
-  border-radius: 13px;
-  background: #39bedc;
-  color: #134e63;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  z-index: 1;
-}
-.location-map-footer button:hover {
-  background: #7bd5e8;
-}
-.location-map-footer button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.location-map-back {
-  position: absolute;
-  z-index: 3;
-  left: max(16px, env(safe-area-inset-left));
-  top: max(14px, env(safe-area-inset-top));
-  background: #fff8e5;
-  color: #634d3b;
-  border-color: #e6dacb;
-  z-index: 1;
-}
-.location-map-back:hover {
-  background: #fff0ce;
 }
 .location-map button:focus-visible {
   outline: 3px solid #17687b;
@@ -183,24 +89,24 @@
   flex: 1;
   min-height: 0;
   gap: 20px;
-  padding: 80px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
-  background: #dbe3bd;
+  padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
+  background: #192732;
 }
 .mountain-map-info {
   flex: 0 0 235px;
   align-self: center;
   max-height: 100%;
   overflow: auto;
-  scrollbar-color: #889e6d #dbe3bd;
+  scrollbar-color: #889e6d #192732;
 }
 .mountain-map-info h3 {
   font-size: 26px;
-  color: #3d593d;
+  color: #ebf3fa;
 }
 .mountain-map-info p {
   font-size: 12px;
   line-height: 1.6;
-  color: #475d43;
+  color: #b2c2ce;
 }
 .mountain-map-info ol {
   padding: 8px 0;
@@ -244,8 +150,8 @@
   flex: 1;
   min-height: 0;
   gap: 20px;
-  padding: 76px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
-  background: #dbe3bd;
+  padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
+  background: #192732;
 }
 .kampung-map-info {
   flex: 0 0 220px;
@@ -254,12 +160,12 @@
   overflow: auto;
 }
 .kampung-map-info h3 {
-  color: #3d593d;
+  color: #ebf3fa;
 }
 .kampung-map-info p {
   font-size: 12px;
   line-height: 1.55;
-  color: #475d43;
+  color: #b2c2ce;
 }
 .kampung-map-info dl {
   display: grid;
@@ -357,40 +263,8 @@
   background: #7bd5e8;
 }
 @media (max-height: 450px) {
-  .location-map-intro {
-    top: 15px;
-    left: 20px;
-  }
-  .location-map-intro h3 {
-    font-size: 23px;
-  }
-  .location-map-intro p {
-    font-size: 11px;
-  }
-  .location-map-world {
-    margin-top: 44px;
-  }
-  .location-map-destination {
-    min-height: 62px;
-    padding: 7px 10px;
-    border-radius: 15px;
-  }
-  .location-map-destination small {
-    display: none;
-  }
-  .location-map-destination em {
-    margin-top: 3px;
-  }
-  .location-map-footer {
-    padding: 6px 20px;
-    gap: 6px 16px;
-  }
-  .location-map-footer p {
-    max-width: 340px;
-    font-size: 11px;
-  }
   .mountain-map-detail {
-    padding: 62px 20px 12px;
+    padding: 12px 20px 12px;
     gap: 8px;
   }
   .mountain-map-info {
@@ -415,7 +289,7 @@
     display: none;
   }
   .kampung-map-detail {
-    padding: 62px 20px 12px;
+    padding: 12px 20px 12px;
     gap: 10px;
   }
   .kampung-map-info {
@@ -433,41 +307,6 @@
   }
 }
 @media (max-width: 550px) and (min-height: 451px) {
-  .location-map-intro {
-    top: 80px;
-    max-width: calc(100% - 40px);
-  }
-  .location-map-world {
-    margin: 160px 0 0;
-  }
-  .location-map-destination {
-    width: 42%;
-    gap: 6px;
-    padding: 8px;
-  }
-  .location-map-destination small {
-    display: none;
-  }
-  .location-map-number {
-    flex-basis: 26px;
-    height: 26px;
-    font-size: 16px;
-  }
-  .location-map-destination > svg {
-    display: none;
-  }
-  .location-map-destination--city {
-    left: 25%;
-    top: 64%;
-  }
-  .location-map-destination--kampung {
-    left: 75%;
-    top: 64%;
-  }
-  .location-map-destination--mountain {
-    left: 50%;
-    top: 84%;
-  }
   .mountain-map-detail {
     flex-direction: column;
     gap: 0;

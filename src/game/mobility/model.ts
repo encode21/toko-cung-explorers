@@ -10,6 +10,17 @@ export interface CarryPair {
   status: "pending" | "active";
 }
 export interface MobilitySnapshot {
+  traffic?: {
+    warning: boolean;
+    inspection: number | null;
+    ticket: null | {
+      id: string;
+      amount: number;
+      reason: "speed" | "checkpoint" | "pedestrian";
+      wallet: "cash" | "savings";
+      balance: number;
+    };
+  } | null;
   vehiclePoolSize?: number;
   showroomVehicles?: boolean;
   /** Models this server accepts in `vehicleModels`; absent on servers older than the niaga vehicles. */

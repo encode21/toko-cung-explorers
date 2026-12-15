@@ -20,6 +20,7 @@ export function MapPoiIcon({ kind }: { kind: MapIconKind | "player" | "direction
       "M1 12a15 7 0 1 1 30 0 15 7 0 1 1-30 0m5 0a10 3 0 1 0 20 0 10 3 0 1 0-20 0M2 18q14 8 28 0l-3 8q-11 6-22 0z",
     monas: "M16 1q6 7-1 7-4-2 1-7M11 9h10v3h-3l1 12h7l3 5H3l3-5h7l1-12h-3z",
     gate: "M1 6h30v5h-2v18h-6V18a7 7 0 0 0-14 0v11H3V11H1zM5 2h22v3H5z",
+    bus: "M5 6Q5 2 16 2T27 6V25H25V29H21V25H11V29H7V25H5ZM9 7V16H23V7ZM8 19V22H12V19ZM20 19V22H24V19Z",
     mrt: "M5 7q0-5 11-5t11 5v14q0 4-5 4l5 5h-5l-3-4h-6l-3 4H5l5-5q-5 0-5-4zm4 0v8h14V7zm0 13a2 2 0 1 0 4 0 2 2 0 1 0-4 0m10 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
     plaza: "M15 2h3v5h8l-3 4h-5v2l11 6v3H3v-3l12-6zM7 24h4v6H7zm7 0h4v6h-4zm7 0h4v6h-4z",
     park: "M10 2c5 0 9 4 9 9 0 4-2 7-6 8v4h5v3h-5v4H9v-4H4v-3h5v-4c-4-1-7-4-7-8 0-5 3-9 8-9m12 13h8v4h-8zm1 6h6v3h-6z",

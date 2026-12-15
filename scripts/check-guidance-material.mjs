@@ -76,10 +76,24 @@ const { QuestGuidance } = evaluate(componentSource, fileURLToPath(sourceUrl), {
       frame = callback;
     },
   },
+  "../navigation/drive-guide": { driveGuide: () => null, clearGuide: () => {} },
+  "../navigation/roads": {},
   three: THREE,
-  "@/game/gang/model": { gateApproach: () => { throw new Error("Unexpected gate route"); } },
-  "@/game/swimming/model": { beachApproach: () => { throw new Error("Unexpected beach route"); } },
-  "@/game/fishing/model": { fishingApproach: () => { throw new Error("Unexpected fishing route"); } },
+  "@/game/gang/model": {
+    gateApproach: () => {
+      throw new Error("Unexpected gate route");
+    },
+  },
+  "@/game/swimming/model": {
+    beachApproach: () => {
+      throw new Error("Unexpected beach route");
+    },
+  },
+  "@/game/fishing/model": {
+    fishingApproach: () => {
+      throw new Error("Unexpected fishing route");
+    },
+  },
   "@/game/avatar/grounding": { avatarSurfaceY: () => 0.05 },
   "@/game/world/road-surfaces": { ROAD_STYLE: { sidewalkY: 0.085 } },
   "@/game/world/street-props": { PLAYER_VISUAL_DROP: 0.83 },

@@ -1,3 +1,4 @@
+import { trafficEvidence, receiveTicket } from "../traffic/police";
 import { localGangId, followVehicleGang } from "@/game/gang/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { remoteVehiclePose } from "@/game/vehicles/runtime";
@@ -126,6 +127,7 @@ async function performCommand(
   const lease = useChannels.getState().lease;
   if (!lease || !lease.channel.startsWith("CHANNEL-") || !useNet.getState().connected) return;
   try {
+    const vehiclePose = vehicleHeartbeat();
     const result = await worldRequest<MobilitySnapshot>("mobility", {
       action,
       room: lease.channel,
@@ -133,7 +135,8 @@ async function performCommand(
       position: useGame.getState().playerPos,
       gang: localGangId(),
       available: mobilityAvailable(),
-      vehiclePose: vehicleHeartbeat(),
+      vehiclePose,
+      traffic: vehiclePose && !vehiclePose.gang ? trafficEvidence(mobilityNow()) : undefined,
       vehicleModels: supportedRideModels(),
       ...extra,
     });
@@ -145,6 +148,7 @@ async function performCommand(
       confirmedAt: performance.now(),
       error: "",
     });
+    if (result.traffic) receiveTicket(result.traffic.ticket);
     const ride = vehicleFor(result.vehicles ?? [], connectionId);
     if (ride) void followVehicleGang(ride, remoteVehiclePose(ride));
     if (action === "request") useGame.getState().setToast("Undangan gendong terkirim.");

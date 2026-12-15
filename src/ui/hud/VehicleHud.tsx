@@ -292,7 +292,7 @@ function Speedometer() {
       if (needle.current) needle.current.style.transform = `rotate(${angle(eased)}deg)`;
       if (kmh !== shown && value.current) {
         shown = kmh;
-        value.current.textContent = String(kmh);
+        value.current.textContent = String(kmh).padStart(3, "0");
       }
       if (gear.current && gear.current.textContent !== rideTelemetry.gear)
         gear.current.textContent = rideTelemetry.gear;
@@ -304,20 +304,20 @@ function Speedometer() {
   return (
     <div className="vehicle-gauge">
       <svg viewBox="0 0 120 120" role="img" aria-label="Takometer dan kecepatan">
-        <circle cx="60" cy="60" r="57" fill="#1d2a33" stroke="#fffef5" strokeWidth="3" />
-        <circle cx="60" cy="60" r="50" fill="#243845" />
+        <circle cx="60" cy="60" r="58" fill="#090f19df" stroke="#b0c0d255" strokeWidth="1" />
+        <circle cx="60" cy="60" r="51" fill="#11192388" />
         <path d={arc(0, DIAL_MAX, 46)} stroke="#fffef544" strokeWidth="4" fill="none" />
         <path
           d={arc(RIDE_REDLINE * DIAL_MAX, DIAL_MAX, 46)}
-          stroke="#ffa415"
+          stroke="#ff8050"
           strokeWidth="4"
           fill="none"
         />
         {TICKS.map((k) => {
           const major = k % 1 === 0;
           const [x1, y1] = polar(angle(k), 48);
-          const [x2, y2] = polar(angle(k), major ? 40 : 43);
-          const [tx, ty] = polar(angle(k), 32);
+          const [x2, y2] = polar(angle(k), major ? 41 : 44);
+          const [tx, ty] = polar(angle(k), 35);
           return (
             <g key={k}>
               <line
@@ -326,9 +326,9 @@ function Speedometer() {
                 x2={x2}
                 y2={y2}
                 stroke="#fffef5"
-                strokeWidth={major ? 2.4 : 1.4}
+                strokeWidth={major ? 1 : 0.55}
               />
-              {major && (
+              {major && k % 2 === 0 && (
                 <text x={tx} y={ty + 3} textAnchor="middle" className="vehicle-gauge-num">
                   {k}
                 </text>
@@ -337,20 +337,17 @@ function Speedometer() {
           );
         })}
         <g ref={needle} className="vehicle-gauge-needle">
-          <path d="M58.6 62 L60 18 L61.4 62 Z" fill="#ffa415" />
+          <path d="M57 5 L60 17 L63 5 Z" fill="#61f4d8" />
         </g>
-        <circle cx="60" cy="60" r="5" fill="#ffa415" stroke="#1d2a33" strokeWidth="2" />
-        <text x="60" y="34" textAnchor="middle" className="vehicle-gauge-unit">
-          ×1000 rpm
+        <text ref={value} x="60" y="64" textAnchor="middle" className="vehicle-gauge-value">
+          000
         </text>
-        <text ref={gear} x="60" y="46" textAnchor="middle" className="vehicle-gauge-gear">
+        <text x="60" y="77" textAnchor="middle" className="vehicle-gauge-unit">
+          KM/J
+        </text>
+        <rect x="50" y="85" width="20" height="16" rx="4" fill="#ffffff18" stroke="#ffffff44" />
+        <text ref={gear} x="60" y="97" textAnchor="middle" className="vehicle-gauge-gear">
           N
-        </text>
-        <text ref={value} x="60" y="88" textAnchor="middle" className="vehicle-gauge-value">
-          0
-        </text>
-        <text x="60" y="99" textAnchor="middle" className="vehicle-gauge-unit">
-          km/j
         </text>
       </svg>
     </div>

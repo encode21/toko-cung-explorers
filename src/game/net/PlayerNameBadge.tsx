@@ -13,6 +13,7 @@ import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { isShowroomRoom } from "@/game/showroom/layout";
 import { isWorldLabelVisible, WORLD_HTML_LAYERS } from "@/game/engine/world-html-layers";
+import { useDriving } from "../navigation/drive-guide";
 import "./player-name-badge.css";
 
 const COLORS = ["#df3f93", "#8941dc", "#167f9f", "#3866d1", "#b337a0"];
@@ -250,13 +251,14 @@ function MeshPlayerNameBadge({
 }
 
 export function LocalPlayerNameBadge({ height }: { height: number }) {
+  const driving = useDriving();
   const profileName = useProfile((state) => state.profile?.displayName);
   const name = useNet((state) => state.name);
   const inWarung = useWarung((state) => !!state.inside);
   const inHome = useHome((state) => state.inside);
   const inShowroom = useGame((s) => isShowroomRoom(s.playerPos[0], s.playerPos[2]));
   const showroomIntro = useGameUi((s) => s.showroomIntro);
-  if (inWarung || showroomIntro) return null;
+  if (driving || inWarung || showroomIntro) return null;
   return (
     <PlayerNameBadge
       name={profileName || name || "Pengunjung"}

@@ -1,3 +1,4 @@
+import { drawRoute } from "./draw-route";
 import { drawJakartaMap } from "./jakarta-map";
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
 import { useGang, useGangMap } from "@/game/gang/store";
@@ -33,7 +34,7 @@ import {
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { GangMinimap } from "./GangMinimap";
-import { MAP_PALETTE as MAP } from "./map-palette";
+import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
 
 /**
  * Palette shared by HUD minimap and full map (canvas cannot read CSS tokens).
@@ -204,12 +205,14 @@ interface Props {
   centerZ?: number;
   /** Tampilkan Kota secara eksplisit meski pemain sedang berada di Kampung. */
   forceCity?: boolean;
+  navigation?: boolean;
 }
 
 /** Minimap 2D dengan POI: rak, kasir, gudang, mitra, pemain lain. */
 export function Minimap(props: Props) {
   return useGangMap() && !props.forceCity ? (
     <GangMinimap
+      navigation={!!props.navigation}
       size={props.size}
       height={props.height}
       range={props.range}
@@ -231,9 +234,11 @@ function CityMinimap({
   detailed = false,
   labels = false,
   terrainOnly = false,
+  navigation = false,
   centerX = 0,
   centerZ,
 }: Props) {
+  const MAP = navigation || detailed ? DRIVE_PALETTE : MAP_PALETTE;
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -269,12 +274,12 @@ function CityMinimap({
         [X(minX), Y(minZ), (maxX - minX) * k, (maxZ - minZ) * k] as const;
 
       const coast = (target: CanvasRenderingContext2D) => {
-        target.fillStyle = "#4aafc4";
+        target.fillStyle = MAP.water;
         target.fillRect(0, 0, size, height);
         const beach = CITY_BEACH_BOUNDS;
-        target.fillStyle = "#efdaad";
+        target.fillStyle = MAP.sand;
         target.fillRect(...rect(beach.minX, beach.minZ, beach.maxX, beach.maxZ));
-        drawJakartaMap(target, cx, cz, size, height, k, detailed);
+        drawJakartaMap(target, cx, cz, size, height, k, detailed, MAP);
         target.fillStyle = MAP.pedestrian;
         for (const terrace of [MOSQUE_TERRACE.bounds, CITY_HALL_TERRACE.bounds])
           target.fillRect(...rect(terrace.minX, terrace.minZ, terrace.maxX, terrace.maxZ));
@@ -283,7 +288,7 @@ function CityMinimap({
           target.fillRect(
             ...rect(d.x - d.width / 2, d.z - d.depth / 2, d.x + d.width / 2, d.z + d.depth / 2),
           );
-        target.fillStyle = "#53bfcf";
+        target.fillStyle = MAP.water;
         for (const lake of [CITY_LAKE]) {
           target.beginPath();
           target.ellipse(X(lake.x), Y(lake.z), lake.rx * k, lake.rz * k, 0, 0, Math.PI * 2);
@@ -369,7 +374,7 @@ function CityMinimap({
           fillZones(CROSSWALKS, MAP.crosswalk);
           if (terrainOnly && k >= 1.5) {
             background.save();
-            background.fillStyle = "#755e48";
+            background.fillStyle = "#16232d";
             background.textAlign = "center";
             background.textBaseline = "middle";
             background.font = "600 11px sans-serif";
@@ -389,12 +394,12 @@ function CityMinimap({
             const h = lot.depth * k;
             background.fillStyle = "#879b7133";
             background.fillRect(-w / 2 + 2, -h / 2 + 3, w, h);
-            background.fillStyle = lot.color;
-            background.strokeStyle = "#a8ad8d";
+            background.fillStyle = MAP.store;
+            background.strokeStyle = MAP.storeLine;
             background.lineWidth = 1;
             background.fillRect(-w / 2, -h / 2, w, h);
             background.strokeRect(-w / 2, -h / 2, w, h);
-            background.strokeStyle = "#fffbea99";
+            background.strokeStyle = "#a0bed61f";
             background.beginPath();
             background.moveTo(-w / 2 + 2, 0);
             background.lineTo(w / 2 - 2, 0);
@@ -498,6 +503,7 @@ function CityMinimap({
           ctx.fillRect(X(p.c[0]) - 3 * k, Y(p.c[1]) - 3 * k, 6 * k, 6 * k);
         }
       }
+      if (!venue && !mountain && (navigation || terrainOnly)) drawRoute(ctx, X, Y);
       if (terrainOnly) return;
       const incident = useIncidents.getState().visible;
       if (incident && !venue && !mountain) {
@@ -586,7 +592,19 @@ function CityMinimap({
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [size, height, range, follow, detailed, labels, terrainOnly, centerX, centerZ]);
+  }, [
+    size,
+    height,
+    range,
+    follow,
+    detailed,
+    labels,
+    terrainOnly,
+    centerX,
+    centerZ,
+    MAP,
+    navigation,
+  ]);
 
   return (
     <canvas

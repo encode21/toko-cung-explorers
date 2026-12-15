@@ -7,6 +7,8 @@ import { RangeCull } from "./RangeCull";
 import { bridgeY, nearSemanggiRamp, SEMANGGI } from "./semanggi";
 import { buildSemanggi } from "./semanggi-mesh";
 import { pavingMaterial } from "./PavingMaterial";
+import { StreetLamps } from "./RoadsideProps";
+import { streetLamp, type Lamp } from "./roadside";
 import { BoulevardTrees } from "./BoulevardTrees";
 
 const deckMaterial = pavingMaterial("#ffffff", false);
@@ -29,7 +31,8 @@ function geometry(surface: Deck["deck"]) {
 
 function landscape(piers: Deck["piers"]) {
   const stone: OutdoorPart[] = [],
-    trees: OutdoorPart[] = [];
+    trees: OutdoorPart[] = [],
+    lamps: Lamp[] = [];
   const { x: cx, z: cz } = SEMANGGI;
   for (const { x, z, h, bridge } of piers) {
     stone.push({ p: [x, h / 2 - 0.04, z], s: [1.75, h + 0.12, 1.75], color: "#aaa99e" });
@@ -76,10 +79,12 @@ function landscape(piers: Deck["piers"]) {
     for (const d of [18, 42, 66, 112, 133]) {
       const x = cx + side * d;
       const h = bridgeY(d);
-      stone.push({ p: [x, h + 3.65, cz], s: [0.13, 7.3, 0.13], color: "#555d65" });
-      stone.push({ p: [x, h + 7.3, cz], s: [0.15, 0.12, 4], color: "#687379" });
+      const parts: OutdoorPart[] = [];
+      parts.push({ p: [x, h + 3.65, cz], s: [0.13, 7.3, 0.13], color: "#555d65" });
+      parts.push({ p: [x, h + 7.3, cz], s: [0.15, 0.12, 4], color: "#687379" });
       for (const dir of [-1, 1])
-        stone.push({ p: [x, h + 7.25, cz + dir * 2.1], s: [0.55, 0.16, 1.3], color: "#f3edcf" });
+        parts.push({ p: [x, h + 7.25, cz + dir * 2.1], s: [0.55, 0.16, 1.3], color: "#f3edcf" });
+      lamps.push(streetLamp(x, h, cz, parts));
     }
     // Green and gold fascia, hazard panels and soffit lights visible from Sudirman.
     const rim = cz + side * 9.7;
@@ -103,7 +108,7 @@ function landscape(piers: Deck["piers"]) {
     stone.push({ p: [cx, 6.4, cz + side * 82], s: [21, 0.28, 0.24], color: "#596463" });
     stone.push({ p: [cx + side * 152, 6.4, cz], s: [0.24, 0.28, 21], color: "#596463" });
   }
-  return { stone, trees };
+  return { stone, trees, lamps };
 }
 
 // One atlas for all four signs. Keep the labels legible without downloading a font.
@@ -212,6 +217,7 @@ export function Semanggi() {
           </mesh>
         ))}
         <OutdoorBatch items={scene.stone} shadows={false} castShadow />
+        <StreetLamps lamps={scene.lamps} />
         <BoulevardTrees items={scene.trees} />
         <primitive object={scene.signs.group} />
       </RangeCull>
