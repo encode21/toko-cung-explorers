@@ -147,7 +147,7 @@ test("late account responses are discarded; kill switch preserves a safe shop ex
   s.useGang.setState({ data, inside: 1 });
   s.useWarung.setState({ inside: { id: 1 } });
   s.clearGang();
-  assert.deepEqual([...s.useWarung.getState().returnTo], [-36, 0.83, 15]);
+  assert.deepEqual([...s.useWarung.getState().returnTo], [-36, 0.83, 9]);
 });
 
 test("guests can enter temporary gangs and profile visits arrive at the chosen home", async () => {
@@ -187,12 +187,12 @@ test("a driver crosses both portals with an active passenger and preserves the s
   const pose = (x, z) => ({ x, y: 0, z, yaw: Math.PI, speed: 5 });
   assert.equal(s.driveThroughGate(party, pose(-36, 13)), null);
   assert.equal(s.driveThroughGate(party, pose(-26, 10)), null);
-  const inGang = s.driveThroughGate(party, pose(-36, 10));
+  const inGang = s.driveThroughGate(party, pose(-36, 14));
   assert.deepEqual({ ...inGang }, { x: 6000, y: 0, z: 2997, yaw: 0, speed: 0, gang: 1 });
   assert.equal(s.useGang.getState().inside, 1);
   assert.equal(s.useGame.getState().pendingTeleport, null, "no seat-cancelling teleport");
   const back = s.driveThroughGate(party, pose(6001, 2988));
-  assert.deepEqual({ ...back }, { x: -34.4, y: 0, z: 18, yaw: 0, speed: 0, gang: null });
+  assert.deepEqual({ ...back }, { x: -37.6, y: 0, z: 6, yaw: Math.PI, speed: 0, gang: null });
   assert.equal(s.useGang.getState().inside, null);
 });
 
@@ -201,7 +201,7 @@ test("the portal loads the passenger pickup gang, even when the driver lives els
   const s = setup(async (_, request) => { calls.push(request); return { ...data, gang: request.gang }; });
   s.useGang.setState({ data });
   const v = { occupants: [{ seat: 0, status: "active" }] };
-  const p = { x: -36, y: 0, z: 10, yaw: Math.PI, speed: 5 };
+  const p = { x: -36, y: 0, z: 14, yaw: 0, speed: 5 };
   assert.equal(s.driveThroughGate(v, p, 7), null);
   assert.equal(p.speed, 0);
   await new Promise(setImmediate);

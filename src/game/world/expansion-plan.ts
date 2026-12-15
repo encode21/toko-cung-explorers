@@ -4,6 +4,29 @@ export const DISTRICTS = [
   { id: "park", name: "Taman Kota", minX: 60, maxX: 148, minZ: 56, maxZ: 132 },
 ] as const;
 export type DistrictId = (typeof DISTRICTS)[number]["id"];
+/** Mampang is the origin. North is -z and all Jakarta districts share one dry mainland. */
+export const WEST_COAST_X = -540;
+export const JAKARTA_LAND = [
+  { minX: WEST_COAST_X, maxX: 660, minZ: -1560, maxZ: -310 },
+  { minX: WEST_COAST_X, maxX: 724, minZ: -310, maxZ: 454 },
+  { minX: -372, maxX: 520, minZ: 454, maxZ: 602 },
+  { minX: -216, maxX: 386, minZ: 602, maxZ: 892 },
+] as const;
+/** Overlap the play limits at internal seams for vehicle footprints. Only the west coast opens to swimmers. */
+export const PLAY_AREAS = [
+  JAKARTA_LAND[0],
+  { ...JAKARTA_LAND[0], minZ: -322, maxZ: -298 },
+  JAKARTA_LAND[1],
+  { ...JAKARTA_LAND[2], minZ: 442 },
+  { ...JAKARTA_LAND[3], minZ: 590 },
+  { minX: WEST_COAST_X - 110, maxX: WEST_COAST_X + 10, minZ: -116, maxZ: 94 },
+] as const;
+/** Positive outside every play area (metres past the nearest edge), negative inside. */
+export function playOutside(x: number, z: number) {
+  return Math.min(
+    ...PLAY_AREAS.map((b) => Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ)),
+  );
+}
 export const PARK_GATE = { x: 106, z: 112 } as const;
 export const MOSQUE_SITE = { x: PARK_GATE.x, z: 132 } as const;
 export const CITY_LAKE = {
@@ -16,7 +39,46 @@ export const CITY_LAKE = {
   depth: 2.2,
   bounds: { minX: 92, maxX: 120, minZ: 77, maxZ: 99 },
 };
+export const GBK = { x: -414, z: -393 } as const;
+export const MONAS = { x: -160, z: -1380 } as const;
+export const PANCORAN = { x: 448, z: -8 } as const;
+export const BLOK_M = { x: -416, z: -42 } as const;
+export const RAGUNAN = { x: 72, z: 632 } as const;
 export const EXPANSION_DESTINATIONS = [
+  {
+    id: "venue-mampang",
+    label: "Mampang",
+    detail: "Jl. Mampang Prapatan, pusat kota di utara Toko Cung.",
+    position: [95.6, 0, -176],
+  },
+  {
+    id: "venue-blok-m",
+    label: "Blok M",
+    detail: "Stasiun layang Blok M di Jl. Panglima Polim, dekat pertokoan Melawai.",
+    position: [BLOK_M.x + 8.4, 0, BLOK_M.z],
+    marker: [BLOK_M.x, BLOK_M.z],
+  },
+  {
+    id: "venue-cawang",
+    label: "Cawang",
+    detail: "Simpang Jl. MT Haryono dan Jl. Mayjen Sutoyo di timur Pancoran.",
+    position: [642, 0, 9],
+  },
+  {
+    id: "venue-pancoran",
+    label: "Patung Pancoran",
+    detail: "Monumen Dirgantara di sisi utara Jl. MT Haryono, arah Cawang.",
+    position: [PANCORAN.x, 0, 8.4],
+    marker: [PANCORAN.x, PANCORAN.z],
+  },
+  {
+    id: "venue-ragunan",
+    label: "Ragunan",
+    detail:
+      "Gerbang utara Taman Margasatwa Ragunan. Dari Taman Kota, ikuti Jl. Warung Jati Barat lewat Pejaten.",
+    position: [RAGUNAN.x, 0, RAGUNAN.z - 6],
+    marker: [RAGUNAN.x, RAGUNAN.z],
+  },
   {
     id: "venue-market",
     label: "Pasar Cung",
@@ -34,6 +96,38 @@ export const EXPANSION_DESTINATIONS = [
     label: "Taman Kota",
     detail: "Danau dan taman warga",
     position: [106, 0, 106],
+  },
+  {
+    id: "venue-gbk",
+    label: "GBK",
+    detail: "Stadion Utama Gelora Bung Karno, Senayan. Akses dari Jl. Pintu Satu Senayan.",
+    position: [GBK.x, 0, GBK.z + 61],
+    marker: [GBK.x, GBK.z],
+  },
+  {
+    id: "venue-scbd",
+    label: "SCBD",
+    detail: "Kawasan gedung pencakar langit",
+    position: [0, 0, -400],
+  },
+  {
+    id: "venue-semanggi",
+    label: "Semanggi",
+    detail: "Jl. Gatot Subroto melintas di atas Jl. Sudirman. Lewat kolong ke arah Senayan.",
+    position: [-155, 0, -525],
+  },
+  {
+    id: "venue-kuningan",
+    label: "Kuningan",
+    detail: "Jalan HR Rasuna Said",
+    position: [380, 0, -740],
+  },
+  {
+    id: "venue-monas",
+    label: "Monas",
+    detail: "Monumen Nasional, Jakarta Pusat",
+    position: [MONAS.x, 0, MONAS.z + 80],
+    marker: [MONAS.x, MONAS.z],
   },
 ] as const;
 export function districtDistance(x: number, z: number, b: (typeof DISTRICTS)[number]) {

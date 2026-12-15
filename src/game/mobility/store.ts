@@ -17,7 +17,6 @@ import { connectionId, useChannels } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
 import { useGame } from "@/state/game-store";
 import { useFishing } from "@/game/fishing/store";
-import { useObby } from "@/game/obby/store";
 import { useDungeon } from "@/game/dungeon/store";
 import { useWorldEditor } from "@/game/editor/store";
 import { activePair, publicBikeCount, type MobilitySnapshot } from "./model";
@@ -25,7 +24,7 @@ import { ACTIVE_STALE_MS, IDLE_POLL_MS, IDLE_STALE_MS, mobilityPollActive } from
 
 const baseRideModels = RIDE_MODELS.filter((model) => !isShowroomModel(model));
 /** Added after the showroom models; an older server rejects every request that lists them. */
-const NEWER_MODELS: readonly string[] = ["viar", "truck"];
+const NEWER_MODELS: readonly string[] = ["viar", "truck", "baja-ev"];
 
 /** Only send models the server knows, so a frontend release ahead of the backend keeps vehicles working. */
 function supportedRideModels() {
@@ -139,7 +138,6 @@ async function performCommand(
       ...extra,
     });
     if (ticket !== generation || useChannels.getState().lease?.channel !== lease.channel) return;
-    const wasFlying = useMobility.getState().flying;
     useMobility.setState({
       ...result,
       vehiclePoolSize: result.vehiclePoolSize ?? 2,
@@ -149,7 +147,6 @@ async function performCommand(
     });
     const ride = vehicleFor(result.vehicles ?? [], connectionId);
     if (ride) void followVehicleGang(ride, remoteVehiclePose(ride));
-    if (result.flying && !wasFlying) useObby.getState().reset();
     if (action === "request") useGame.getState().setToast("Undangan gendong terkirim.");
   } catch (error) {
     if (ticket !== generation) return;

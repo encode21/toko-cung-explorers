@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 export async function checkActivities(page, width, output) {
   await page.evaluate(() => {
     window.hud.getState().setSheet(null);
-    window.obby.setState({ status: "idle" });
     window.channels.setState({ playing: true, lease: { channel: "CHANNEL-01" } });
     window.activityRequests = [];
     window.activityTransport = async (op, req) => {
@@ -107,7 +106,7 @@ export async function checkActivities(page, width, output) {
   await page.evaluate(() => {
     window.hud.getState().setSheet(null);
     window.missions.setState({ session: { ...window.missions.getState().session, active: null } });
-    window.game.setState({ playerPos: [-78, 1.03, -66], nearby: null });
+    window.game.setState({ playerPos: [-564, 1.03, -66], nearby: null });
     window.fishing.setState({
       open: true,
       clockOffset: 0,

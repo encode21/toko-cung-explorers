@@ -34,7 +34,10 @@ const {
   pathLength,
   samplePath,
 } = layout;
+const { JAKARTA_GROUND_ROADS } = await plan("../src/game/world/jakarta.ts");
 const surface = surfaceContours([...ROADS, ...DRIVEWAYS, ...PARKING]);
+const paved = (p) =>
+  onSurface(p, surface) || JAKARTA_GROUND_ROADS.some(({ bounds }) => layout.contains(bounds, p));
 assert.deepEqual(layout.validateLots(), []);
 for (const node of INTERSECTIONS) {
   for (const dx of [-2.5, 0, 2.5])
@@ -66,14 +69,11 @@ for (const lane of [...TRAFFIC_LANES, DELIVERY_IN, DELIVERY_OUT]) {
   for (let d = 0; d <= total; d += 0.1) {
     const p = samplePath(lane.points, d);
     assert.ok(Number.isFinite(p.dx) && Number.isFinite(p.dz), lane.id + " invalid tangent");
-    assert.ok(onSurface(p, surface), lane.id + " leaves road at " + JSON.stringify(p));
+    assert.ok(paved(p), lane.id + " leaves road at " + JSON.stringify(p));
     for (const along of [-2.2, 2.2])
       for (const side of [-1, 1]) {
         const corner = { x: p.x + p.dx * along - p.dz * side, z: p.z + p.dz * along + p.dx * side };
-        assert.ok(
-          onSurface(corner, surface),
-          lane.id + " vehicle clips curb at " + JSON.stringify(corner),
-        );
+        assert.ok(paved(corner), lane.id + " vehicle clips curb at " + JSON.stringify(corner));
       }
     if (prev) assert.ok(prev.dx * p.dx + prev.dz * p.dz > 0.97, lane.id + " snaps heading");
     prev = p;

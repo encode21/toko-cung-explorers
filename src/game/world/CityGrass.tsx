@@ -3,8 +3,6 @@ import { useEffect, useMemo } from "react";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { CITY_HELIPAD } from "../mountain/model";
 import { LOW_QUALITY } from "../engine/quality";
-import { coastDistance, BEACH_BOUNDS } from "../swimming/model";
-import { OBBY_BOUNDS } from "../obby/model";
 import { CITY_LAKE, DISTRICTS } from "./expansion-plan";
 import { BUILDING_LOTS, buildingBounds, RESERVED, contains, rect } from "./outdoor-layout";
 import { BENCHES } from "./street-props";
@@ -15,7 +13,6 @@ import { MOSQUE_TERRACE } from "./mosque-layout";
 const exclusions = [
   ...RESERVED,
   ...BUILDING_LOTS.map((lot) => buildingBounds(lot)),
-  OBBY_BOUNDS,
   CITY_LAKE.bounds,
   // Mosque courtyard, helipad/boarding apron, supplier booth.
   MOSQUE_TERRACE.bounds,
@@ -39,8 +36,8 @@ function makeCityGrass() {
       const px = x + (random() - 0.5) * step,
         pz = z + (random() - 0.5) * step;
       const point = { x: px, z: pz };
-      if (!contains(BEACH_BOUNDS, point) && !DISTRICTS.some((b) => contains(b, point))) continue;
-      if (coastDistance(px, pz) > -3.5) continue;
+      // South of the shop lots the Jakarta street mesh takes over, except at the gate and park.
+      if (pz > 63 && px < 60 && (px < -46 || px > 2 || pz > 105)) continue;
       if (exclusions.some((bounds) => contains(bounds, point, -0.6))) continue;
       const patch =
         (Math.sin(px * 0.32 + pz * 0.15) + Math.cos(pz * 0.43 - px * 0.18)) * 0.25 + 0.5;

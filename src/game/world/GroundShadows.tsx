@@ -31,7 +31,7 @@ const material = new T.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   vertexShader: `varying vec2 shadowUV;void main(){shadowUV=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec2 shadowUV;void main(){float r=length((shadowUV-.5)*2.);float a=(1.-smoothstep(.22,1.,r))*.16;gl_FragColor=vec4(.12,.18,.16,a);}`,
+  fragmentShader: `varying vec2 shadowUV;void main(){vec2 d=abs(shadowUV-.5)*2.;float r=length(d*d);float a=(1.-smoothstep(.11,1.,r))*.34;gl_FragColor=vec4(.026,.04,.065,a);}`,
 });
 export function GroundShadows() {
   const [ref, attachMesh] = useOwnedInstancedMesh();

@@ -6,7 +6,7 @@ import { DeliveryVehicles } from "@/game/delivery/DeliveryVehicles";
 import { Districts } from "./Districts";
 /** @jsxImportSource @/game/jsx */
 import { DeliveryTruck } from "@/game/missions/DeliveryTruck";
-import { OCEAN_PLAY_LIMIT } from "@/game/swimming/model";
+import { Jakarta, PlayAreaWalls } from "./JakartaScene";
 import { BeachGround } from "@/game/swimming/BeachGround";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { GAME_ASSETS } from "@/assets/game-assets";
@@ -34,17 +34,6 @@ import { NIAGA_LOT, SHOWROOM_LOT } from "@/game/showroom/layout";
 const lotErrors = validateLots();
 if (import.meta.env.DEV && lotErrors.length) console.warn("Invalid outdoor lots", lotErrors);
 
-function WorldBounds() {
-  return (
-    <RigidBody type="fixed" colliders={false}>
-      <CuboidCollider args={[OCEAN_PLAY_LIMIT, 8, 0.25]} position={[0, 0, -OCEAN_PLAY_LIMIT]} />
-      <CuboidCollider args={[OCEAN_PLAY_LIMIT, 8, 0.25]} position={[0, 0, OCEAN_PLAY_LIMIT]} />
-      <CuboidCollider args={[0.25, 8, OCEAN_PLAY_LIMIT]} position={[-OCEAN_PLAY_LIMIT, 0, 0]} />
-      <CuboidCollider args={[0.25, 8, OCEAN_PLAY_LIMIT]} position={[OCEAN_PLAY_LIMIT, 0, 0]} />
-    </RigidBody>
-  );
-}
-
 /** Intentional neighborhood: every visible building is a validated lot around a shared road plan. */
 export function OutdoorNeighborhood() {
   const lots = BUILDING_LOTS.filter(
@@ -65,6 +54,7 @@ export function OutdoorNeighborhood() {
       <HiddenIndoors>
         <CrossingSignals />
         <BeachGround />
+        <Jakarta />
         <Districts />
         <RoadEndSigns />
         <StreetFurniture />
@@ -93,7 +83,7 @@ export function OutdoorNeighborhood() {
         <DeliveryTruck />
         <GroundShadows />
       </HiddenIndoors>
-      <WorldBounds />
+      <PlayAreaWalls />
     </>
   );
 }

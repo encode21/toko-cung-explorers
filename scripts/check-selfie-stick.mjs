@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import ts from "typescript";
 import { createExplorerRig, EXPLORER_SCALE, EXPLORER_URL } from "../src/game/avatar/explorer-rig.ts";
 import { createSelfiePose } from "../src/game/photo/selfie-pose.ts";
-import { readParachuteGrip } from "../src/game/obby/parachute-visual.ts";
+import { readParachuteGrip } from "../src/game/avatar/hand-grip.ts";
 let frame,
   sheet = "camera",
   mode = "selfie",
@@ -24,7 +24,7 @@ const dependencies = {
   "@/game/jsx/jsx-runtime": { jsx, jsxs: jsx },
   "@/state/hud-store": { useHud: { getState: () => ({ sheet }) } },
   "./photo-store": { usePhoto: { getState: () => ({ mode, yaw, pitch }) } },
-  "@/game/obby/parachute-visual": { readParachuteGrip },
+  "@/game/avatar/hand-grip": { readParachuteGrip },
 };
 const source = await readFile(
   new URL("../src/game/photo/SelfieStick.tsx", import.meta.url),

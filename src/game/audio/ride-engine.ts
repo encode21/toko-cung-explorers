@@ -1,8 +1,8 @@
 import { getAudioContext } from "./audio-context";
 import { audioBus, worldAudioAudible } from "./audio-manager";
 import { sharedNoise } from "./sound-palette";
-import { playBrakeSfx } from "./sfx";
 import { playTransportSound, transportSample } from "./transport-sounds";
+import { engineLayers, layerWeights, shiftSample, type EngineLayer } from "./engine-layers";
 import {
   rideEngineParams,
   holdRideGear,
@@ -20,6 +20,7 @@ export interface RideAudioState {
   speed: number;
   throttle: number;
   brake: boolean;
+  slip?: number | undefined;
 }
 
 type EngineParams = ReturnType<typeof rideEngineParams>;
@@ -32,10 +33,12 @@ interface Engine {
 interface Voice {
   kind: RideKind;
   engine: Engine;
-  recording: AudioBuffer | undefined;
+  recording: AudioBuffer | EngineLayer[] | undefined;
   tires: GainNode;
   squeal: GainNode;
+  scrape: GainNode;
   squealPitch: AudioParam;
+  overtone: AudioParam;
   stop: () => void;
 }
 
@@ -57,7 +60,7 @@ let rpm = 0;
 let gear = 0;
 const SHIFT_TIME = 0.4; // s, gas off → clutch → gas back on
 let shiftAt = -1;
-let braking = false;
+let shiftSource: AudioBufferSourceNode | undefined;
 // Cars crank on the starter (Mixkit 1561) when first driven; the engine fades in once it catches.
 const STARTER: Partial<Record<RideKind, number>> = {
   car: 1,
@@ -78,13 +81,52 @@ function startEngine(
   ctx: AudioContext,
   output: AudioNode,
   kind: RideKind,
-  sample?: AudioBuffer,
+  sample?: AudioBuffer | EngineLayer[],
 ): Engine {
   const spec = rideEngineVoice(kind);
   const recording = recordings[kind];
   const filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
   const engine = volume(ctx);
+  if (Array.isArray(sample)) {
+    // Steady-rpm loops crossfaded by revs, each bent a little toward the revs it is covering.
+    const loops = sample.map((layer) => {
+      const source = ctx.createBufferSource();
+      const gain = volume(ctx);
+      source.buffer = layer.buffer;
+      source.loop = true;
+      source.connect(gain).connect(filter);
+      source.start();
+      return { source, gain, rev: layer.rev };
+    });
+    filter.connect(engine).connect(output);
+    const revs = loops.map((l) => l.rev);
+    return {
+      tune: (p, throttle, now) => {
+        const rev = (p.pitch - spec.idle) / (spec.top - spec.idle);
+        const weights = layerWeights(revs, rev);
+        loops.forEach((l, i) => {
+          l.gain.gain.setTargetAtTime(weights[i]!, now, 0.05);
+          l.source.playbackRate.setTargetAtTime(
+            Math.min(1.5, Math.max(0.7, 1 + 0.9 * (rev - l.rev))),
+            now,
+            0.05,
+          );
+        });
+        filter.frequency.setTargetAtTime(p.cutoff * (2 + 1.2 * throttle), now, 0.08);
+        engine.gain.setTargetAtTime(p.motor * (2.6 + 1.2 * throttle), now, 0.09);
+      },
+      stop: () => {
+        for (const l of loops) {
+          l.source.stop();
+          l.source.disconnect();
+          l.gain.disconnect();
+        }
+        filter.disconnect();
+        engine.disconnect();
+      },
+    };
+  }
   if (sample && recording?.clip.startsWith("engine-rev")) {
     // Overlapping 90 ms Hann grains read from the point of the climb matching the current revs.
     const GRAIN = 0.09;
@@ -183,7 +225,7 @@ function startEngine(
   };
 }
 
-function start(ctx: AudioContext, kind: RideKind, recording?: AudioBuffer): Voice {
+function start(ctx: AudioContext, kind: RideKind, recording?: AudioBuffer | EngineLayer[]): Voice {
   const bus = audioBus("vehicle");
   const noise = (type: BiquadFilterType, frequency: number, q: number, out: GainNode) => {
     const src = ctx.createBufferSource();
@@ -200,22 +242,31 @@ function start(ctx: AudioContext, kind: RideKind, recording?: AudioBuffer): Voic
   const tires = volume(ctx);
   const squeal = volume(ctx);
   const [tireSrc, tireFilter] = noise("lowpass", 1400, 0.7, tires);
-  // Tyre squeal: a narrow, whistling band of noise that wobbles a little like rubber stick-slip.
-  const [squealSrc, squealFilter] = noise("bandpass", 1900, 14, squeal);
-  const wobble = ctx.createOscillator();
-  const wobbleDepth = volume(ctx, 90);
-  wobble.frequency.value = 7;
-  wobble.connect(wobbleDepth).connect(squealFilter.frequency);
-  wobble.start();
+  // One continuous contact sound. Broad road grit gives way to two rubber resonances at lock-up.
+  const scrape = volume(ctx);
+  const [scrapeSrc, scrapeFilter] = noise("bandpass", 510, 0.85, scrape);
+  const [squealSrc, squealFilter] = noise("bandpass", 780, 25, squeal);
+  const harmonic = ctx.createBiquadFilter();
+  harmonic.type = "bandpass";
+  harmonic.Q.value = 41;
+  const edge = volume(ctx, 0.62);
+  squealSrc.connect(harmonic).connect(edge).connect(squeal);
+  // Irregular contact with aggregate, without a periodic siren or a retriggered brake clip.
+  const flutter = ctx.createBiquadFilter();
+  flutter.frequency.value = 31;
+  const drift = volume(ctx, 950);
+  scrapeSrc.connect(flutter).connect(drift).connect(squealFilter.frequency);
   return {
     kind,
     engine: startEngine(ctx, bus, kind, recording),
     recording,
     tires,
     squeal,
+    scrape,
     squealPitch: squealFilter.frequency,
+    overtone: harmonic.frequency,
     stop: () => {
-      for (const src of [tireSrc, squealSrc, wobble]) src.stop();
+      for (const src of [tireSrc, squealSrc, scrapeSrc]) src.stop();
       for (const node of [
         tireSrc,
         tireFilter,
@@ -223,8 +274,13 @@ function start(ctx: AudioContext, kind: RideKind, recording?: AudioBuffer): Voic
         squealSrc,
         squealFilter,
         squeal,
-        wobble,
-        wobbleDepth,
+        scrapeSrc,
+        scrapeFilter,
+        scrape,
+        harmonic,
+        edge,
+        flutter,
+        drift,
       ])
         node.disconnect();
     },
@@ -232,6 +288,8 @@ function start(ctx: AudioContext, kind: RideKind, recording?: AudioBuffer): Voic
 }
 
 function stop() {
+  shiftSource?.stop();
+  shiftSource = undefined;
   if (voice) {
     voice.engine.stop();
     voice.stop();
@@ -240,7 +298,7 @@ function stop() {
   rideId = null;
   rpm = 0;
   gear = 0;
-  braking = false;
+  shiftAt = -1;
 }
 
 if (typeof document !== "undefined")
@@ -265,7 +323,7 @@ export function updateRideAudio(state: RideAudioState | null, dt: number) {
   if (!state) started = null; // got out: the next drive cranks again (mute/tab-out does not)
   if (!state || !ctx || !worldAudioAudible()) return stop();
   const clip = recordings[state.kind]?.clip;
-  const recording = clip ? transportSample(clip) : undefined;
+  const recording = engineLayers(state.kind) ?? (clip ? transportSample(clip) : undefined);
   if (!voice || voice.kind !== state.kind || rideId !== state.id) {
     stop();
     voice = start(ctx, state.kind, recording);
@@ -292,11 +350,33 @@ export function updateRideAudio(state: RideAudioState | null, dt: number) {
   if (held > gear && rpm < RIDE_REDLINE) held = gear;
   // A minimum dwell per gear (like a real driver) except when rolling to a stop.
   if (held !== gear && (now - shiftAt > 0.55 || held === 0)) {
-    if (held > gear) shiftAt = now;
+    shiftSource?.stop();
+    shiftSource = undefined;
+    if (held > gear) {
+      shiftAt = now;
+      const shift = shiftSample(state.kind);
+      if (shift && Array.isArray(voice.recording)) {
+        const source = ctx.createBufferSource();
+        const level = volume(ctx);
+        const duration = Math.min(shift.duration, 0.24);
+        source.buffer = shift;
+        level.gain.setValueAtTime(0, now);
+        level.gain.linearRampToValueAtTime(0.12, now + Math.min(0.015, duration / 2));
+        level.gain.linearRampToValueAtTime(0, now + duration);
+        source.connect(level).connect(audioBus("vehicle"));
+        source.onended = () => {
+          source.disconnect();
+          level.disconnect();
+          if (shiftSource === source) shiftSource = undefined;
+        };
+        shiftSource = source;
+        source.start(now, 0, duration);
+      }
+    }
     gear = held;
   }
   // An upshift is only the driver lifting off: gas snaps off (70 ms), revs fall to the new gear,
-  // then the gas comes back in smoothly. No added clunk or clip, just the engine unloading.
+  // then the gas comes back in smoothly beneath the short gearbox click.
   const since = now - shiftAt;
   const lift =
     since < 0.07
@@ -309,19 +389,16 @@ export function updateRideAudio(state: RideAudioState | null, dt: number) {
   // Revs climb on the gas, fall smoothly through a shift and coast down off the gas.
   const rate = lift > 0 ? 6 : target > rpm ? 8 : state.throttle > 0 ? 6 : 1.8;
   rpm += (target - rpm) * (1 - Math.exp(-rate * dt));
-  const p = rideEngineParams(state.kind, state.speed, load, state.brake, rpm);
+  const p = rideEngineParams(state.kind, state.speed, load, state.brake, rpm, state.slip);
   // Off-load the engine is quieter and duller.
-  p.motor *= 1 - 0.3 * lift;
+  p.motor *= 1 - 0.65 * lift;
   p.cutoff *= 1 - 0.4 * lift;
   // Silent while the starter cranks (~0.75 s), then the running engine fades in.
   p.motor *= Math.min(1, Math.max(0, (now - startAt - 0.75) / 0.5));
   voice.engine.tune(p, load, now);
   voice.tires.gain.setTargetAtTime(p.tires, now, 0.15);
-  const recordedBrake = Boolean(transportSample("brake"));
-  // Squeals over the recorded brake too; the pitch sinks as the car slows.
-  voice.squeal.gain.setTargetAtTime(p.squeal, now, p.squeal ? 0.04 : 0.12);
-  voice.squealPitch.setTargetAtTime(1300 + 45 * Math.abs(state.speed), now, 0.1);
-  if (state.brake && !braking && (recordedBrake ? p.squeal > 0 : Math.abs(state.speed) > 4))
-    void playBrakeSfx(Math.min(1, Math.abs(state.speed) / 8));
-  braking = state.brake;
+  voice.scrape.gain.setTargetAtTime(p.scrape, now, p.scrape ? 0.018 : 0.065);
+  voice.squeal.gain.setTargetAtTime(p.squeal, now, p.squeal ? 0.026 : 0.085);
+  voice.squealPitch.setTargetAtTime(p.squealPitch, now, 0.052);
+  voice.overtone.setTargetAtTime(p.squealPitch * 1.78 + 40 * p.squeal, now, 0.07);
 }

@@ -16,6 +16,8 @@ export const JPO = {
   /** Stair runs along the sidewalk (horizontal length for the full rise). */
   run: 9,
 };
+// Walk on the shop side of the stairs, clear of the two benches and the bridge posts.
+export const SHOP_WALK_Z = JPO.southZ - JPO.width / 2 - 0.5;
 export const HALTE = { x: -4.5, z: 29.7, width: 10, depth: 2.4 };
 /** Full-size bus berth along the north curb, aligned with the halte boarding area. */
 export const HALTE_BUS = { x: -7.8, z: 24.6 };

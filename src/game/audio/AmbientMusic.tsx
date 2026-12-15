@@ -6,6 +6,8 @@ import { startCityAmbience } from "./city-ambience";
 import { setAmbientDucked } from "./ambient-music";
 import { setWorldAudioQuiet } from "./audio-manager";
 import { preloadTransportSounds, stopTransportSounds } from "./transport-sounds";
+import { preloadEngineLayers } from "./engine-layers";
+import { preloadRecordedBeds } from "./recorded-beds";
 import { useTravelScene } from "@/ui/hud/travel-loader";
 import { useClub } from "@/game/club/store";
 import { useClubYoutubeUi } from "@/game/club/youtube-host";
@@ -65,6 +67,8 @@ export function AmbientMusic() {
           .catch(() => undefined);
       } else if (ctx) {
         void preloadTransportSounds(ctx);
+        void preloadEngineLayers(ctx);
+        void preloadRecordedBeds(ctx);
       }
     };
     const gesture = (event: Event) => {

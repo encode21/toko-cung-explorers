@@ -1,17 +1,6 @@
-import { ROAD_SEGMENTS } from "./outdoor-layout.ts";
 import type { OutdoorPart } from "./OutdoorBatch";
 
 export const GANG_BRIDGE_LENGTH = 160;
-const mainWidth = ROAD_SEGMENTS.find((r) => r.id === "utama")!.width;
-const gangWidth = ROAD_SEGMENTS.find((r) => r.id === "kampung")!.width;
-
-/** Local +Z points offshore; decks meet the existing roads at their original height. */
-export const CITY_BRIDGES = [
-  { id: "west", position: [-64, 0, 20], yaw: -Math.PI / 2, length: 236, roadWidth: mainWidth },
-  { id: "east", position: [148, 0, 20], yaw: Math.PI / 2, length: 152, roadWidth: mainWidth },
-  { id: "north", position: [-30, 0, -64], yaw: Math.PI, length: 236, roadWidth: gangWidth },
-  { id: "south", position: [-30, 0, 64], yaw: 0, length: 236, roadWidth: gangWidth },
-] as const;
 
 /** Keep the road, two 2m sidewalks, railings and physical towers aligned at either lane count. */
 export function bridgeSection(roadWidth = 6.4) {

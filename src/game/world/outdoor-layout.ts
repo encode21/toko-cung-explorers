@@ -54,16 +54,21 @@ export interface RoadSegment {
 }
 export const ROAD_SEGMENTS: RoadSegment[] = [
   // Jalan Utama: 4 lanes (2 each way) in front of Toko Cung, crossed by the JPO near the halte.
-  { id: "utama", axis: "x", x: 0, z: 20, length: 600, width: 12.8 },
-  { id: "kampung", axis: "z", x: -30, z: 0, length: 600, width: 6.4 },
+  { id: "utama", axis: "x", x: 42, z: 20, length: 220, width: 12.8 },
+  { id: "kampung", axis: "z", x: -30, z: 20, length: 176, width: 6.4 },
   { id: "taman", axis: "z", x: 22, z: -6, length: 52, width: 6.4 },
   { id: "gudang", axis: "x", x: -4, z: -32, length: 52, width: 6.4 },
   { id: "lingkar-barat", axis: "z", x: 72, z: 48, length: 144, width: 6.4 },
   { id: "lingkar-timur", axis: "z", x: 136, z: 48, length: 144, width: 6.4 },
   { id: "lingkar-utara", axis: "x", x: 104, z: -24, length: 64, width: 6.4 },
   { id: "lingkar-selatan", axis: "x", x: 104, z: 120, length: 64, width: 6.4 },
-  { id: "bus-turnaround", axis: "x", x: -40, z: -47, length: 28, width: 24 },
-  { id: "bus-merge", axis: "x", x: -30.5, z: -32, length: 13, width: 14 },
+  { id: "bus-turnaround", axis: "x", x: -20, z: 87, length: 28, width: 24 },
+  { id: "bus-merge", axis: "x", x: -29.5, z: 72, length: 13, width: 14 },
+  // Jl. Mampang Prapatan leaves the town here; the rest is drawn by Jakarta (jakarta.ts).
+  { id: "mampang-stub", axis: "z", x: 104, z: -28.6, length: 9.6, width: 12.8 },
+  { id: "mampang-barat-stub", axis: "z", x: 72, z: -28.6, length: 9.6, width: 6.4 },
+  { id: "ragunan-stub", axis: "z", x: 72, z: 126, length: 12, width: 6.4 },
+  { id: "mampang-timur-stub", axis: "z", x: 136, z: -28.6, length: 9.6, width: 6.4 },
 ];
 export const CORE_ROAD_SEGMENTS = ROAD_SEGMENTS.slice(0, 4);
 export const INTERSECTIONS = [
@@ -73,10 +78,11 @@ export const INTERSECTIONS = [
   { x: 22, z: -32, type: "corner" },
   { x: 72, z: 20, type: "cross" },
   { x: 136, z: 20, type: "cross" },
-  { x: 72, z: -24, type: "corner" },
-  { x: 136, z: -24, type: "corner" },
-  { x: 72, z: 120, type: "corner" },
+  { x: 72, z: -24, type: "tee" },
+  { x: 136, z: -24, type: "tee" },
+  { x: 72, z: 120, type: "tee" },
   { x: 136, z: 120, type: "corner" },
+  { x: 104, z: -24, type: "tee" },
 ] as const;
 /** A junction is as wide as the widest road crossing it on each axis (Jalan Utama is 12.8 m). */
 function junctionSize(p: { x: number; z: number }) {
@@ -119,6 +125,9 @@ export const DRIVEWAYS: Zone[] = [
   { id: "rear-access", kind: "driveway", ...rect(12, -26, 10, 5) },
   { id: "loading-entry", kind: "driveway", ...rect(14, -28, 6.4, 9) },
   { id: "pickup-entry", kind: "driveway", ...rect(15.5, 10, 4, 12) },
+  // Open the west curb where the Bangka streets join the park loop.
+  { id: "taman-entry", kind: "driveway", ...rect(67.8, 80, 2, 4) },
+  { id: "bangka-entry", kind: "driveway", ...rect(67.8, 120, 2, 6.4) },
 ];
 const sidewalkStrips = [
   ...ROAD_SEGMENTS.flatMap((r) =>
@@ -181,7 +190,7 @@ export const PEDESTRIAN: Zone[] = [
   // Back-to-back blocks: back-row doors face these car-free lanes (no ROAD_SEGMENTS / traffic).
   { id: "back-lane-south", kind: "pedestrian", ...rect(14.75, 59.1, 76.5, 3.2) },
   { id: "back-lane-north", kind: "pedestrian", ...rect(2.5, -61.65, 52, 2.3) },
-  // West lane is a footpath: the island coast is 2 m further out. Split around the Jalan Utama crossing.
+  // The west footpath is split at the Jalan Utama crossing.
   { id: "back-lane-west-0", kind: "pedestrian", ...rect(-60.75, -5.25, 2.5, 37.5) },
   { id: "back-lane-west-1", kind: "pedestrian", ...rect(-60.75, 40.5, 2.5, 29) },
   CLUB_FORECOURT,
@@ -435,10 +444,11 @@ export const WALKABLE_POINTS: Point[] = [...SIDEWALKS, ...PEDESTRIAN].flatMap((b
 export function findNearestWalkablePosition(
   p: Point,
   occupied: (p: Point) => boolean = () => false,
+  points: readonly Point[] = WALKABLE_POINTS,
 ): Point | undefined {
   let best: Point | undefined;
   let distance = Infinity;
-  for (const point of WALKABLE_POINTS) {
+  for (const point of points) {
     const d = Math.hypot(point.x - p.x, point.z - p.z);
     if (d < distance && !occupied(point)) {
       best = point;
@@ -469,7 +479,7 @@ export const ROAD_NODES = {
   west: { x: -280, z: front.z },
   east: { x: 280, z: front.z },
   north: { x: left.x, z: -280 },
-  south: { x: left.x, z: 280 },
+  south: { x: left.x, z: 96 },
   frontLeft: { x: left.x, z: front.z },
   frontRight: { x: right.x, z: front.z },
   rearLeft: { x: left.x, z: rear.z },

@@ -1,0 +1,164 @@
+/** @jsxImportSource @/game/jsx */
+import { useEffect, useMemo } from "react";
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
+import { LOW_QUALITY } from "../engine/quality";
+import type { OutdoorPart } from "./OutdoorBatch";
+
+// A cutout spray keeps individual leaf edges visible without one mesh per leaf.
+function leafSpray(random: () => number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(2, 2);
+  for (let i = 0; i < 24; i++) {
+    const a = i * 2.4,
+      r = 95 * Math.sqrt((i + 1) / 24);
+    const x = 128 + r * Math.cos(a),
+      y = 127 + r * Math.sin(a);
+    ctx.strokeStyle = "#695d3e";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(128, 235);
+    ctx.quadraticCurveTo(128, y + 43, x, y);
+    ctx.stroke();
+    for (let j = 0; j < 59; j++) {
+      const t = random() * 2 * Math.PI,
+        length = random() * 31;
+      const size = 3.1 + random() * 5.4;
+      ctx.fillStyle = `hsl(${78 + random() * 33} 44% ${36 + random() * 36}%)`;
+      ctx.beginPath();
+      ctx.ellipse(
+        x + Math.cos(t) * length,
+        y + Math.sin(t) * length,
+        size,
+        size * 0.45,
+        t + random() * 0.7,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
+
+function treeGeometry() {
+  let seed = 752;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const wood: T.BufferGeometry[] = [],
+    leaves: T.BufferGeometry[] = [],
+    distant: T.BufferGeometry[] = [];
+  const up = new T.Vector3(0, 1, 0);
+  function branch(from: T.Vector3, to: T.Vector3, base: number, tip: number) {
+    const direction = to.clone().sub(from);
+    const g = new T.CylinderGeometry(tip, base, direction.length(), base > 0.14 ? 9 : 5, 1, true);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, direction.normalize()));
+    const center = from.clone().lerp(to, 0.5);
+    wood.push(g.translate(center.x, center.y, center.z));
+  }
+  const fork = new T.Vector3(0.06, 2.12, -0.04);
+  const leader = new T.Vector3(-0.17, 4.9, 0.16);
+  branch(new T.Vector3(0, -0.08, 0), fork, 0.238, 0.154);
+  branch(fork, leader, 0.145, 0.048);
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.4,
+      r = (2.28 + 0.59 * random()) * Math.sqrt(1 - i / 12);
+    const x = Math.cos(a) * r,
+      z = Math.sin(a) * r;
+    const joint = new T.Vector3(x * 0.42 + random() * 0.38 - 0.19, 3.02 + i * 0.19, z * 0.51);
+    const tip = new T.Vector3(x, 3.55 + i * 0.22 + random() * 0.4, z);
+    branch(fork.clone().lerp(leader, i * 0.073), joint, 0.091, 0.054);
+    branch(joint, tip, 0.055, 0.015);
+    branch(
+      joint,
+      new T.Vector3(x * 0.74 - z * 0.23, tip.y + 0.36, z * 0.74 + x * 0.23),
+      0.04,
+      0.012,
+    );
+    // Crossed planes at varied angles give each bough volume from road and flyover views.
+    for (let j = 0; j < 8; j++) {
+      const yaw = j * 2.4 + a;
+      const size = 1.88 + random() * 0.76;
+      const g = new T.PlaneGeometry(size, size * 0.8, j < 3 ? 1 : 2, j < 3 ? 1 : 2);
+      const p = g.getAttribute("position");
+      if (j >= 3) p.setZ(4, size * 0.22);
+      g.rotateZ((random() - 0.5) * 1.45);
+      g.rotateX(-0.2 - random() * 1.3);
+      g.rotateY(yaw);
+      g.translate(x + Math.cos(yaw) * 0.6, tip.y + random() * 0.9, z + Math.sin(yaw) * 0.6);
+      const tint = new T.Color().setScalar((0.58 + i * 0.07) * (0.86 + random() * 0.32));
+      const normals = g.getAttribute("normal");
+      for (let n = 0; n < p.count; n++) {
+        const normal = new T.Vector3(
+          p.getX(n) - x * 0.68,
+          1.1 + (p.getY(n) - tip.y) * 0.65,
+          p.getZ(n) - z * 0.68,
+        ).normalize();
+        normals.setXYZ(n, normal.x, normal.y, normal.z);
+      }
+      g.setAttribute(
+        "color",
+        new T.Float32BufferAttribute(Array(p.count).fill(tint.toArray()).flat(), 3),
+      );
+      leaves.push(g);
+      if (j < 3) distant.push(g);
+    }
+  }
+  const tree = {
+    bark: mergeGeometries(wood)!,
+    distantBark: mergeGeometries(wood.slice(0, 2))!,
+    leaves: mergeGeometries(leaves)!,
+    distant: mergeGeometries(distant)!,
+    map: leafSpray(random),
+  };
+  for (const part of [...wood, ...leaves]) part.dispose();
+  return tree;
+}
+
+/** One instanced tree per spot. Near and far batches share the same crown and branch positions. */
+export function BoulevardTrees({ items }: { items: OutdoorPart[] }) {
+  const tree = useMemo(treeGeometry, []);
+  const trunks = useMemo(() => items.map((item) => ({ ...item, color: "#695641" })), [items]);
+  useEffect(() => () => Object.values(tree).forEach((part) => part.dispose()), [tree]);
+  return (
+    <group name="BoulevardTrees">
+      <MountainNatureBatch
+        name="StreetBark"
+        items={trunks}
+        geometry={tree.bark}
+        surface="bark"
+        distance={64}
+        shadows={!LOW_QUALITY}
+      />
+      <MountainNatureBatch
+        name="StreetBarkFar"
+        items={trunks}
+        geometry={tree.distantBark}
+        surface="bark"
+        minimumDistance={64}
+        distance={255}
+      />
+      <MountainNatureBatch
+        name="StreetLeaves"
+        items={items}
+        geometry={tree.leaves}
+        leafMap={tree.map}
+        distance={64}
+        wind
+        shadows={!LOW_QUALITY}
+      />
+      <MountainNatureBatch
+        name="StreetLeavesFar"
+        items={items}
+        geometry={tree.distant}
+        leafMap={tree.map}
+        minimumDistance={64}
+        distance={255}
+      />
+    </group>
+  );
+}

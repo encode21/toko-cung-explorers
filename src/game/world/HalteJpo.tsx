@@ -66,6 +66,10 @@ const deckZ = (JPO.southZ + JPO.northZ) / 2;
 const railLen = deckLen - JPO.width;
 const halte = (p: V3, s: V3, color: string) =>
   Box([HALTE.x + p[0], p[1], HALTE.z + p[2]], s, color);
+// Each pair leaves a walkable opening beneath the deck.
+const pillars = [JPO.southZ, 20, JPO.northZ].flatMap((z) =>
+  [-1, 1].map((side) => Box([JPO.x + side * 0.8, H / 2 - 0.15, z], [0.35, H - 0.3, 0.35], RED)),
+);
 const PARTS: OutdoorPart[] = [
   // JPO deck, railings, roof and pillars
   Box([JPO.x, H - 0.15, deckZ], [JPO.width, 0.3, deckLen], "#8e8f8c"),
@@ -78,9 +82,7 @@ const PARTS: OutdoorPart[] = [
     Box([JPO.x + side * (JPO.width / 2), H + 2.4, deckZ], [0.12, 0.12, deckLen], RED),
   ]),
   Box([JPO.x, H + 2.55, deckZ], [JPO.width + 0.6, 0.08, deckLen], STEEL),
-  ...[JPO.southZ, 20, JPO.northZ].flatMap((z) =>
-    [-1, 1].map((side) => Box([JPO.x + side * 0.8, H / 2 - 0.15, z], [0.35, H - 0.3, 0.35], RED)),
-  ),
+  ...pillars,
   ...stairParts(JPO.x + JPO.width / 2, JPO.southZ, 1),
   ...stairParts(JPO.x - JPO.width / 2, JPO.northZ, -1),
   // Halte: raised platform, blue roof, glass back wall, bench, gate (tap to pay Rp3.500)
@@ -124,12 +126,8 @@ export function HalteJpo() {
             position={[JPO.x + side * (JPO.width / 2), H + 0.7, deckZ + side * (JPO.width / 2)]}
           />
         ))}
-        {[JPO.southZ, 20, JPO.northZ].map((z) => (
-          <CuboidCollider
-            key={z}
-            args={[1, (H - 0.3) / 2, 0.2]}
-            position={[JPO.x, (H - 0.3) / 2, z]}
-          />
+        {pillars.map(({ p, s }) => (
+          <CuboidCollider key={p.join(",")} args={[s[0] / 2, s[1] / 2, s[2] / 2]} position={p} />
         ))}
       </RigidBody>
       <Stairs fromX={JPO.x + JPO.width / 2} z={JPO.southZ} dir={1} />

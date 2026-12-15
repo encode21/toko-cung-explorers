@@ -35,6 +35,10 @@ export type MapIconKind =
   | "helipad"
   | "market"
   | "plaza"
+  | "stadium"
+  | "monas"
+  | "gate"
+  | "mrt"
   | "park"
   | "parking"
   | "fishing"
@@ -98,6 +102,16 @@ const CITY_LANDMARK_ICONS = {
   "venue-market": "market",
   "venue-square": "plaza",
   "venue-park": "park",
+  "venue-mampang": "plaza",
+  "venue-blok-m": "mrt",
+  "venue-pancoran": "plaza",
+  "venue-cawang": "plaza",
+  "venue-ragunan": "park",
+  "venue-gbk": "stadium",
+  "venue-scbd": "plaza",
+  "venue-semanggi": "plaza",
+  "venue-kuningan": "plaza",
+  "venue-monas": "monas",
 } as const satisfies Record<(typeof EXPANSION_DESTINATIONS)[number]["id"], MapIconKind>;
 
 /** One registry for map details, ground arrows and the destination beacon. */
@@ -243,9 +257,9 @@ export function mapDestination(id: string | null | undefined): MapDestination | 
     return {
       id,
       label: gang.text["gate"]!,
-      detail: homeAddress(gang),
-      icon: "store",
-      position: [gang.layout.gate.x, 0, gang.layout.gate.z],
+      detail: `${homeAddress(gang)} · Dari Toko Cung, ke kiri lalu ke selatan lewat Jl. Kampung. Pilih gang di papan sebelah barat gapura.`,
+      icon: "gate",
+      position: [gang.layout.gate.x - 6.2, 0, gang.layout.gate.z - 1.8],
       marker: [gang.layout.gate.x, gang.layout.gate.z],
     };
   if (gang && id === "gang-city-shop") {

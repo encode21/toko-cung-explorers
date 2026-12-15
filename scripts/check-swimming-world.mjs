@@ -56,7 +56,6 @@ try {
   await page.goto("http://127.0.0.1:4262/?world");
   await page.waitForFunction(() => window.obbyQA?.ready, null, { timeout: 60000 });
   await page.evaluate(() => {
-    window.obby.getState().reset();
     window.obbyQA.place(29, 0.84, -8.5);
   });
   await page.getByRole("button", { name: "Jelajah", exact: true }).click();
@@ -68,17 +67,22 @@ try {
     ["a", "x", 10.4, -1],
     ["s", "z", 10.8, 1],
     ["a", "x", -64, -1],
+    ["s", "z", 13.2, 1],
+    ["a", "x", -525, -1],
+    ["a", "x", -530, -1],
     ["w", "z", 5, -1],
-    ["a", "x", -65, -1],
+    ["a", "x", -543, -1],
   ];
   for (const [key, axis, value, sign] of route) {
+    if (value === -525) await page.keyboard.down("Shift");
     await page.keyboard.down(key);
     await page.waitForFunction(
       ({ axis, value, sign }) => sign * (window.obbyQA.sample[axis] - value) >= -0.02,
       { axis, value, sign },
-      { timeout: 40000 },
+      { timeout: value === -525 ? 180000 : 40000 },
     );
     await page.keyboard.up(key);
+    if (value === -525) await page.keyboard.up("Shift");
     await page.waitForTimeout(120);
   }
   const arrival = await page.evaluate(() => ({
@@ -86,7 +90,7 @@ try {
     waypoint: window.game.getState().waypoint,
     drawCalls: window.three.gl.info.render.calls,
   }));
-  assert(Math.hypot(arrival.sample.x + 65, arrival.sample.z - 5) < 0.4);
+  assert(Math.hypot(arrival.sample.x + 543, arrival.sample.z - 5) < 0.4);
   assert.equal(arrival.waypoint, "venue-beach");
   assert(!arrival.sample.anim?.startsWith("Swim"));
   await page.screenshot({ path: output + "/beach-arrival.png" });

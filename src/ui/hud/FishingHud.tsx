@@ -8,8 +8,6 @@ import { useHud } from "@/state/hud-store";
 import { GameChoice } from "@/ui/game-ui/GamePrimitives";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
-import { useObby } from "@/game/obby/store";
-import { OBBY_PLATFORMS } from "@/game/obby/model";
 import { useTouchControls } from "@/hooks/use-touch";
 import { GameButton, GameIconButton } from "@/ui/game-ui/GamePanel";
 import "./context-actions.css";
@@ -19,7 +17,6 @@ export function FishingHud() {
   const state = useFishing(),
     { now, phase } = useFishingPhase(),
     touch = useTouchControls();
-  const obby = useObby();
   const sheet = useHud((s) => s.sheet),
     overlay = useGame((s) => s.overlay),
     blocked = useGameUi((s) => s.panels > 0 || s.portrait);
@@ -40,16 +37,7 @@ export function FishingHud() {
     }
   }, [state.open, phase, state.data?.cast?.id]);
   if (sheet || overlay !== "none" || blocked) return null;
-  if (!state.open)
-    return obby.status === "active" ? (
-      <div className="activity-status" data-obby-progress>
-        <div className="activity-status-line">
-          <span>
-            Obby {obby.step}/{OBBY_PLATFORMS.length - 1} · Checkpoint {obby.checkpoint}
-          </span>
-        </div>
-      </div>
-    ) : null;
+  if (!state.open) return null;
   const caught = state.data?.catch,
     fish = state.data?.fish.find((f) => f.id === caught?.fishId),
     cast = state.data?.cast;

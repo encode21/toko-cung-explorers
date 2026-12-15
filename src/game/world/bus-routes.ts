@@ -23,9 +23,9 @@ export const BUS_STOPS: Record<Exclude<BusStopId, "kampung">, BusStop> = {
   gerbang: {
     id: "gerbang",
     name: "Halte Gerbang Kampung",
-    board: [-36.5, 0.83, -47],
-    pose: { x: -31.6, z: -47 },
-    yaw: Math.PI,
+    board: [-23.5, 0.83, 87],
+    pose: { x: -28.4, z: 87 },
+    yaw: 0,
   },
   pasar: {
     id: "pasar",
@@ -76,23 +76,33 @@ function turnArc(x: number, z: number, from: number, to: number): RidePoint[] {
   });
 }
 
+export function cityBusReturn(fromZ: number) {
+  return smoothRoadPath(
+    [
+      { x: -31.6, z: fromZ },
+      { x: -31.6, z: 45 },
+      { x: -30.6, z: 32 },
+      { x: -30.6, z: 17.2 },
+      BUS_STOPS.pasar.pose,
+    ],
+    6,
+  );
+}
+
 // One left-hand circuit; the gate loop has an 8.5 m centreline radius for an 11 m bus.
 const CITY_PATHS: Record<"kota" | "gerbang" | "pasar", RidePoint[]> = {
   kota: [
     BUS_STOPS.kota.pose,
     // Clear the JPO stair railing with the rear of the bus before merging inward.
     { x: -14.5, z: 24.6 },
-    { x: -27, z: 23.2 },
-    { x: -31.6, z: 23.2 },
+    { x: -28.4, z: 22.8 },
     BUS_STOPS.gerbang.pose,
   ],
   gerbang: [
     BUS_STOPS.gerbang.pose,
-    ...turnArc(-40.1, -47, 0, -Math.PI * 1.5).slice(1),
-    ...turnArc(-36.9, -30, -Math.PI / 2, 0),
-    ...smoothRoadPath([{ x: -28.4, z: -30 }, { x: -28.4, z: 17.2 }, BUS_STOPS.pasar.pose], 6).slice(
-      1,
-    ),
+    ...turnArc(-19.9, 87, Math.PI, -Math.PI / 2).slice(1),
+    ...turnArc(-23.1, 70, Math.PI / 2, Math.PI),
+    ...cityBusReturn(70).slice(1),
   ],
   pasar: [
     BUS_STOPS.pasar.pose,

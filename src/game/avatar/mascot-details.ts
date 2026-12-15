@@ -1,5 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { AvatarConfig } from "@/identity/avatar";
 
 /** Bone-local garments shared by the NPC in the world and its dialogue portrait. */
@@ -19,6 +20,9 @@ export function attachMascotDetails(scene: T.Group, avatar: AvatarConfig) {
   const gold = material("#cba565", 0.45);
   const box = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
   geometries.push(box);
+  // Parts sharing a bone and material become one mesh: one draw call per bucket, not per part.
+  const buckets = new Map<string, { bone: string; mat: T.Material; pieces: T.BufferGeometry[] }>();
+  const placement = new T.Matrix4();
   const part = (
     bone: string,
     geometry: T.BufferGeometry,
@@ -26,13 +30,14 @@ export function attachMascotDetails(scene: T.Group, avatar: AvatarConfig) {
     position: [number, number, number],
     scale: [number, number, number],
   ) => {
-    const m = new T.Mesh(geometry, mat);
-    m.position.set(...position);
-    m.scale.set(...scale);
-    m.castShadow = true;
-    scene.getObjectByName(bone)?.add(m);
-    meshes.push(m);
-    return m;
+    const key = `${bone}:${mat.uuid}`;
+    if (!buckets.has(key)) buckets.set(key, { bone, mat, pieces: [] });
+    placement.compose(new T.Vector3(...position), new T.Quaternion(), new T.Vector3(...scale));
+    const piece = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    for (const name of Object.keys(piece.attributes))
+      if (name !== "position" && name !== "normal" && name !== "uv") piece.deleteAttribute(name);
+    piece.morphAttributes = {};
+    buckets.get(key)!.pieces.push(piece.applyMatrix4(placement));
   };
   // Mandarin collar, contrasting edge, asymmetric front and frog fastenings.
   part("Neck", box, trim, [0, 0.005, 0], [0.205, 0.095, 0.19]);
@@ -63,6 +68,16 @@ export function attachMascotDetails(scene: T.Group, avatar: AvatarConfig) {
     part("Head", box, mask, [0, 0.105, 0.18], [0.24, 0.105, 0.055]);
     for (const y of [0.08, 0.105, 0.13])
       part("Head", box, trim, [0, y, 0.21], [0.19, 0.003, 0.003]);
+  }
+  for (const { bone, mat, pieces } of buckets.values()) {
+    const merged = mergeGeometries(pieces, false);
+    pieces.forEach((g) => g.dispose());
+    if (!merged) continue; // Never crash an avatar over a detail.
+    geometries.push(merged);
+    const m = new T.Mesh(merged, mat);
+    m.castShadow = true;
+    scene.getObjectByName(bone)?.add(m);
+    meshes.push(m);
   }
   return () => {
     meshes.forEach((m) => m.removeFromParent());

@@ -1,6 +1,5 @@
-/** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo } from "react";
 import { MeshStandardMaterial } from "three";
+import { SEMANGGI } from "./semanggi";
 import { ROAD_SEGMENTS } from "./outdoor-layout";
 
 // The guide follows the shared street plan, so it cannot drift when a road moves.
@@ -13,23 +12,35 @@ const guideDistance = ROAD_SEGMENTS.map((r) => {
 }).join("\n");
 
 /** World-space brickwork, tactile paving and asphalt aggregate; no repeated image downloads. */
-export function PavingMaterial({ color, sidewalk }: { color: string; sidewalk: boolean }) {
-  const m = useMemo(() => {
-    const material = new MeshStandardMaterial({ color, roughness: 0.93 });
-    material.onBeforeCompile = (shader) => {
-      shader.vertexShader = "varying vec2 pavingXZ;\n" + shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\npavingXZ=(modelMatrix*vec4(transformed,1.)).xz;",
-      );
-      shader.fragmentShader =
-        `varying vec2 pavingXZ;
-float pavingHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+export const SIDEWALK_COLOR = "#998e83";
+export function pavingMaterial(color: string, sidewalk: boolean, instanced = false) {
+  const material = new MeshStandardMaterial({ color, roughness: sidewalk ? 0.93 : 0.83 });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec2 pavingXZ; varying float curbDistance; varying float roadHalfWidth;\n" +
+      shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+         #ifdef USE_INSTANCING
+           pavingXZ=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;
+           float sx=length(instanceMatrix[0].xyz), sz=length(instanceMatrix[2].xyz);
+           roadHalfWidth=.5*min(sx,sz);
+           curbDistance=${sidewalk ? "(position.z+.5)*sz" : "sx<sz ? position.x*sx : position.z*sz"};
+         #else
+           pavingXZ=(modelMatrix*vec4(transformed,1.)).xz;
+           roadHalfWidth=0.;
+           curbDistance=normal.y;
+         #endif`,
+    );
+    shader.fragmentShader =
+      `varying vec2 pavingXZ; varying float curbDistance; varying float roadHalfWidth;
+float pavingHash(vec2 p){vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
 float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(pavingHash(i),pavingHash(i+vec2(1,0)),f.x),mix(pavingHash(i+vec2(0,1)),pavingHash(i+1.),f.x),f.y);}
 ` + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
     ${
       sidewalk
         ? `
@@ -41,26 +52,49 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       float fade=1.-smoothstep(.25,.9,max(aa.x,aa.y));
       diffuseColor.rgb*=mix(1.,shade*(1.-mortar*.32),fade);
       diffuseColor.rgb*=.95+.1*pavingNoise(pavingXZ*30.);
-      float guide=1000.;${guideDistance}
+      ${instanced ? "float guide=abs(curbDistance-1.);" : `float guide=1000.;${guideDistance}`}
       float guideMask=1.-smoothstep(.19,.21,guide);
       vec2 tile=fract(pavingXZ/.4);float tileJoint=step(.025,min(min(tile.x,1.-tile.x),min(tile.y,1.-tile.y)));
       float ribs=.86+.14*smoothstep(.35,.65,fract((pavingXZ.x+pavingXZ.y)*24.));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.405,.085)*ribs*(.82+.18*tileJoint),guideMask);
     `
         : `
-      float grain=pavingNoise(pavingXZ*32.);
-      float aggregate=pavingHash(floor(pavingXZ*86.));
+      // Only the upper surface of a non-instanced bridge deck is asphalt.
+      ${instanced ? "" : "if (curbDistance>.5) {"}
+      float grain=pavingNoise(pavingXZ*17.);
+      float aggregate=pavingHash(floor(pavingXZ*52.));
       float micro=1.-smoothstep(.1,.6,max(fwidth(pavingXZ.x),fwidth(pavingXZ.y)));
-      diffuseColor.rgb*=.86+.18*grain+.1*aggregate*micro;
-      diffuseColor.rgb*=.97+.06*pavingNoise(pavingXZ*.35);
+      diffuseColor.rgb*=.76+.46*grain+.43*(aggregate-.5)*micro;
+      diffuseColor.rgb*=.88+.21*pavingNoise(pavingXZ*vec2(.53,.31));
+      float seam = abs(pavingNoise(pavingXZ*.79+pavingNoise(pavingXZ*7.1)*.14)-.51);
+      diffuseColor.rgb*=1.-.32*(1.-smoothstep(.001,.004+min(.012,fwidth(seam)),seam))*micro;
+      // Stagger repairs so their seams never form a continuous grid across an intersection.
+      vec2 patchCell = pavingXZ/vec2(7.5,9.);
+      float seed = pavingHash(floor(patchCell));
+      vec2 border=abs(fract(patchCell)-.5)-vec2(.115+.08*seed,.09+.09*seed);
+      float cut=max(border.x,border.y)+.008*(grain-.5);
+      float repair = step(.64,seed)*(1.-smoothstep(-.003,.004+fwidth(cut),cut));
+      diffuseColor.rgb*=mix(1.,.65+.16*grain,repair);
+      ${
+        instanced
+          ? `
+      // Two polished wheel paths in each 3.2 m lane, with grit collecting in the gutter.
+      // Take abs after interpolation so the lane centre does not inherit two zero edge distances.
+      float fromEdge=roadHalfWidth-abs(curbDistance);
+      float lateral=abs(mod(fromEdge+.09*(grain-.5),3.2)-1.6);
+      float wear=1.-smoothstep(.08,.54,abs(lateral-.79));
+      diffuseColor.rgb*=1.-.13*wear-.32*(1.-smoothstep(.0,.65,fromEdge));
+      vec2 viaduct=abs(pavingXZ-vec2(${SEMANGGI.x.toFixed(1)},${SEMANGGI.z.toFixed(1)}));
+      float underpass=(1.-smoothstep(7.,13.,viaduct.y))*(1.-smoothstep(11.,17.,viaduct.x));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.65,.69,.79),underpass);`
+          : ""
+      }
+      ${instanced ? "" : "}"}
     `
     }
    `,
-      );
-    };
-    material.customProgramCacheKey = () => (sidewalk ? "city-brick-tactile-v1" : "city-asphalt-v1");
-    return material;
-  }, [color, sidewalk]);
-  useEffect(() => () => m.dispose(), [m]);
-  return <primitive object={m} attach="material" />;
+    );
+  };
+  material.customProgramCacheKey = () => `city-paving-${sidewalk}-${instanced}`;
+  return material;
 }

@@ -1,0 +1,539 @@
+/** @jsxImportSource @/game/jsx */
+import { useEffect, useMemo } from "react";
+import { RigidBody, CuboidCollider } from "@react-three/rapier";
+import * as THREE from "three";
+import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { naturalGroundMaterial } from "./natural-ground";
+import {
+  BLOK_M,
+  CITY_LAKE,
+  GBK,
+  JAKARTA_LAND,
+  PANCORAN,
+  PLAY_AREAS,
+  RAGUNAN,
+  playOutside,
+} from "./expansion-plan";
+import { contains, intersects, subtract, type Bounds } from "./outdoor-layout";
+import {
+  JAKARTA_GROUND_ROADS,
+  RAGUNAN_PARK,
+  RAGUNAN_PATHS,
+  nearSemanggiRamp,
+  RAMP_WIDTH,
+  BRIDGE_HALF_LENGTH,
+  JAKARTA_ROADS,
+  JAKARTA_ROAD_RECTS,
+  JAKARTA_SIDEWALKS,
+  JAKARTA_WALKS,
+  MONAS,
+  SEMANGGI,
+  RASUNA_X,
+  MERDEKA,
+} from "./jakarta";
+import { BEACH_BOUNDS, coastDistance } from "../swimming/model";
+import { pavingMaterial, SIDEWALK_COLOR } from "./PavingMaterial";
+import { ASPHALT_Y } from "./semanggi-mesh";
+import { Semanggi } from "./SemanggiScene";
+import { JakartaBuildings } from "./JakartaBuildings";
+import { BoulevardTrees } from "./BoulevardTrees";
+import { Model } from "./Model";
+import { RangeCull } from "./RangeCull";
+
+const GROUND_Y = -0.04;
+const SIDEWALK_Y = 0.085;
+const asphaltMaterial = pavingMaterial("#ffffff", false, true);
+const walkMaterial = pavingMaterial("#ffffff", true, true);
+const curbMaterial = new THREE.MeshStandardMaterial({ roughness: 0.94 });
+curbMaterial.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    "varying float curbAlong;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\ncurbAlong=position.x*length(instanceMatrix[0].xyz);",
+    );
+  shader.fragmentShader =
+    "varying float curbAlong;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.018,.024,.03),vec3(.78,.78,.73),step(1.,mod(curbAlong,2.)));",
+    );
+};
+const SEABED_Y = -4.6;
+
+/** Runs (in metres) along each edge of `b` where `outside(x, z)` holds just past the edge. */
+function edgeRuns(b: Bounds, outside: (x: number, z: number) => boolean, step = 2) {
+  const runs: { x: number; z: number; w: number; d: number }[] = [];
+  const edges = [
+    { axis: "x" as const, fixed: b.minZ, out: -0.6, from: b.minX, to: b.maxX },
+    { axis: "x" as const, fixed: b.maxZ, out: 0.6, from: b.minX, to: b.maxX },
+    { axis: "z" as const, fixed: b.minX, out: -0.6, from: b.minZ, to: b.maxZ },
+    { axis: "z" as const, fixed: b.maxX, out: 0.6, from: b.minZ, to: b.maxZ },
+  ];
+  for (const e of edges) {
+    let start: number | null = null;
+    for (let t = e.from; t <= e.to + step / 2; t += step) {
+      const at = Math.min(t + step / 2, e.to);
+      const open =
+        t < e.to && (e.axis === "x" ? outside(at, e.fixed + e.out) : outside(e.fixed + e.out, at));
+      if (open && start === null) start = t;
+      if (!open && start !== null) {
+        const end = Math.min(t, e.to),
+          mid = (start + end) / 2,
+          len = end - start;
+        runs.push(
+          e.axis === "x"
+            ? { x: mid, z: e.fixed, w: len, d: 0 }
+            : { x: e.fixed, z: mid, w: 0, d: len },
+        );
+        start = null;
+      }
+    }
+  }
+  return runs;
+}
+
+/** Invisible walls on every play-area edge that is not shared with another area. */
+export function PlayAreaWalls() {
+  const walls = useMemo(
+    () => PLAY_AREAS.flatMap((b) => edgeRuns(b, (x, z) => playOutside(x, z) > 0)),
+    [],
+  );
+  return (
+    <RigidBody type="fixed" colliders={false} name="WorldBounds">
+      {walls.map((w, i) => (
+        <CuboidCollider
+          key={i}
+          args={[Math.max(w.w / 2, 0.25), 8, Math.max(w.d / 2, 0.25)]}
+          position={[w.x, 0, w.z]}
+        />
+      ))}
+    </RigidBody>
+  );
+}
+
+const flat = (b: Bounds, y0: number, y1: number, color: string): OutdoorPart => ({
+  p: [(b.minX + b.maxX) / 2, (y0 + y1) / 2, (b.minZ + b.maxZ) / 2],
+  s: [b.maxX - b.minX, y1 - y0, b.maxZ - b.minZ],
+  color,
+});
+
+/** Leave both sloping beds open so the surface and the collider meet at the same height. */
+const GROUND = JAKARTA_LAND.flatMap((l) => subtract(l, BEACH_BOUNDS)).flatMap((l) =>
+  subtract(l, CITY_LAKE.bounds),
+);
+const SEAWALL = JAKARTA_LAND.flatMap((l) =>
+  edgeRuns(l, (x, z) => coastDistance(x, z) > 0 && !contains(BEACH_BOUNDS, { x, z })),
+).map((w): OutdoorPart => ({
+  p: [w.x, (GROUND_Y + SEABED_Y) / 2, w.z],
+  s: [Math.max(w.w, 1), GROUND_Y - SEABED_Y, Math.max(w.d, 1)],
+  color: "#b9b2a3",
+}));
+
+function roadParts() {
+  const asphalt: OutdoorPart[] = JAKARTA_GROUND_ROADS.map(({ road, bounds }) =>
+    flat(
+      bounds,
+      GROUND_Y,
+      ASPHALT_Y - (road.kind === "gang" ? 0.005 : road.kind ? 0.002 : 0),
+      road.kind === "gang" ? "#787773" : road.kind ? "#555958" : "#41454b",
+    ),
+  );
+  // Local +Z always points away from the street so the tactile strip follows the curb.
+  const curbs: OutdoorPart[] = [];
+  const walks = JAKARTA_WALKS.map(({ bounds, axis, side }) => {
+    const walk = flat(bounds, GROUND_Y, SIDEWALK_Y, SIDEWALK_COLOR);
+    walk.ry = axis === "x" ? (side === 1 ? 0 : Math.PI) : (side * Math.PI) / 2;
+    if (axis === "z") walk.s = [walk.s[2], walk.s[1], walk.s[0]];
+    const [x, , z] = walk.p;
+    const edge = (side * (walk.s[2] - 0.13)) / 2;
+    curbs.push({
+      p: [axis === "z" ? x - edge : x, 0.075, axis === "x" ? z - edge : z],
+      s: [walk.s[0], 0.15, 0.13],
+      ry: walk.ry,
+      color: "#ffffff",
+    });
+    return walk;
+  });
+  const marks: OutdoorPart[] = [];
+  const median: OutdoorPart[] = [],
+    shrubs: OutdoorPart[] = [];
+  const crossing = (x: number, z: number, self: number) =>
+    (JAKARTA_ROADS[self]!.id === "gatsu" && Math.abs(x - SEMANGGI.x) < BRIDGE_HALF_LENGTH + 2) ||
+    JAKARTA_GROUND_ROADS.some(
+      ({ road, bounds }) => road !== JAKARTA_ROADS[self] && contains(bounds, { x, z }, -2),
+    );
+  JAKARTA_ROADS.forEach((r, i) => {
+    if (r.kind === "gang") return;
+    const along = (t: number, off: number) =>
+      r.axis === "x" ? { x: r.x + t, z: r.z + off } : { x: r.x + off, z: r.z + t };
+    const sized = (len: number, wide: number) =>
+      (r.axis === "x" ? [len, 0.01, wide] : [wide, 0.01, len]) as [number, number, number];
+    const bus = r.busway ? 4 : 0;
+    const perSide = r.lanes / 2;
+    const offsets: number[] = r.lanes === 2 ? [0] : [];
+    for (let k = 1; k < perSide; k++) offsets.push(bus / 2 + k * 3.2, -(bus / 2 + k * 3.2));
+    for (let t = -r.length / 2 + 2; t < r.length / 2 - 2; t += 6)
+      for (const off of offsets) {
+        const p = along(t, off);
+        if (!crossing(p.x, p.z, i))
+          marks.push({ p: [p.x, ASPHALT_Y + 0.006, p.z], s: sized(3, 0.15), color: "#f2efe4" });
+      }
+    // Keep edge lines out of junctions and leave the slip-road entrances open.
+    if (!r.kind) {
+      for (const side of [-1, 1]) {
+        const offset = side * (r.width / 2 - 0.38);
+        const limit = r.length / 2;
+        let start = -limit;
+        for (let t = -limit; t <= limit + 1; t += 1) {
+          const p = along(t + 0.5, offset);
+          if (t < limit && !crossing(p.x, p.z, i) && !nearSemanggiRamp(p.x, p.z, 0.8)) continue;
+          const len = Math.min(limit, t) - start;
+          if (len > 1) {
+            const center = along(start + len / 2, offset);
+            marks.push({
+              p: [center.x, ASPHALT_Y + 0.006, center.z],
+              s: sized(len, 0.105),
+              color: "#e3dfd0",
+            });
+          }
+          start = t + 1;
+        }
+      }
+      // Approach markings on both sides of major at-grade intersections.
+      for (const { road: other, bounds } of JAKARTA_GROUND_ROADS) {
+        if (other.axis === r.axis || other.kind || !intersects(bounds, JAKARTA_ROAD_RECTS[i]!))
+          continue;
+        const center = r.axis === "x" ? other.x - r.x : other.z - r.z;
+        for (const dir of [-1, 1]) {
+          const at = center + dir * (other.width / 2 + 2.35);
+          if (Math.abs(at) + 2.7 >= r.length / 2 || crossing(along(at, 0).x, along(at, 0).z, i))
+            continue;
+          for (let lane = 0.4; lane < r.width; lane += 0.8) {
+            const p = along(at, lane - r.width / 2);
+            marks.push({ p: [p.x, ASPHALT_Y + 0.014, p.z], s: sized(2.85, 0.4), color: "#e1dfd3" });
+          }
+          const stop = along(
+            at + dir * 2.4,
+            dir * (r.axis === "x" ? 1 : -1) * (r.width / 4 + bus / 4),
+          );
+          marks.push({
+            p: [stop.x, ASPHALT_Y + 0.014, stop.z],
+            s: sized(0.29, (r.width - bus) / 2 - 0.46),
+            color: "#e1dfd3",
+          });
+        }
+      }
+    }
+    // Wide roads get a raised concrete median; Rasuna Said a red busway between low separators.
+    for (let t = -r.length / 2; t <= r.length / 2 - 12; t += 12) {
+      const p = along(t + 6, 0);
+      if (
+        crossing(p.x, p.z, i) ||
+        [-5, 5].some((d) => {
+          const q = along(t + 6 + d, 0);
+          return crossing(q.x, q.z, i);
+        })
+      )
+        continue;
+      if (r.busway) {
+        marks.push({ p: [p.x, ASPHALT_Y + 0.004, p.z], s: sized(12, bus), color: "#8e3b32" });
+        for (const side of [-1, 1]) {
+          const q = along(t + 6, side * (bus / 2 + 0.2));
+          median.push({
+            p: [q.x, 0.15, q.z],
+            s: (r.axis === "x" ? [11, 0.25, 0.4] : [0.4, 0.25, 11]) as [number, number, number],
+            color: "#d9d4c8",
+          });
+        }
+      } else if (r.lanes >= 6) {
+        // Low planted dividers leave a clear sight line at the openings.
+        const planted = r.id !== "gatsu" && Math.abs(p.z - SEMANGGI.z) > 20;
+        if (planted) {
+          for (let k = 0; k < 10; k++) {
+            const q = along(t + 0.68 + k * 1.18, 0.07 * Math.sin(t + k));
+            const h = 0.48 + 0.17 * Math.cos(t + 2 * k);
+            shrubs.push({
+              p: [q.x, 0.32 + h * 0.25, q.z],
+              s: r.axis === "x" ? [1.74, h, 1.09] : [1.09, h, 1.74],
+              color: ["#597240", "#789343", "#455f38"][(i + k) % 3]!,
+            });
+          }
+          for (const side of [-1, 1]) {
+            const q = along(t + 6, side * 1.03);
+            marks.push({ p: [q.x, ASPHALT_Y + 0.005, q.z], s: sized(12, 0.086), color: "#e8be69" });
+          }
+        }
+        median.push({
+          p: [p.x, 0.17, p.z],
+          s: (r.axis === "x" ? [12, 0.3, 1.4] : [1.4, 0.3, 12]) as [number, number, number],
+          color: "#908e84",
+        });
+      }
+    }
+  });
+  return { asphalt, walks, curbs, marks, median, shrubs };
+}
+
+/** Street lamps and trees along the outer sidewalk edge, every 30 m. */
+function streetParts() {
+  const poles: OutdoorPart[] = [],
+    heads: OutdoorPart[] = [],
+    trees: OutdoorPart[] = [];
+  JAKARTA_ROADS.forEach((r, i) => {
+    if (r.kind === "gang") return;
+    for (const side of [-1, 1])
+      for (let t = -r.length / 2 + 8, k = 0; t < r.length / 2 - 8; t += r.kind ? 32 : 15, k++) {
+        const off = side * (r.width / 2 + (r.kind ? 1.51 : k % 2 === 0 ? 0.46 : 2.8));
+        const p = r.axis === "x" ? { x: r.x + t, z: r.z + off } : { x: r.x + off, z: r.z + t };
+        if (JAKARTA_ROAD_RECTS.some((b, j) => j !== i && contains(b, p, -3))) continue;
+        if (r.id === "gatsu" && Math.abs(p.x - SEMANGGI.x) <= BRIDGE_HALF_LENGTH + 4) continue;
+        if (r.id === "sudirman" && Math.abs(p.z - SEMANGGI.z) <= 14) continue;
+        if (nearSemanggiRamp(p.x, p.z, RAMP_WIDTH)) continue;
+        if (r.id === "pintu-satu" && Math.abs(p.x - GBK.x) < 14) continue;
+        if (r.id === "polim" && Math.abs(p.z - BLOK_M.z) < 40) continue;
+        if (r.id === "harsono" && side > 0 && Math.abs(p.x - RAGUNAN.x) < 15) continue;
+        if (r.id === "haryono" && side < 0 && Math.abs(p.x - PANCORAN.x) < 22) continue;
+        if (k % 2 === 0) {
+          poles.push({ p: [p.x, 4, p.z], s: [0.18, 8, 0.18], color: "#59636a" });
+          const dx = r.axis === "z" ? -side : 0,
+            dz = r.axis === "x" ? -side : 0;
+          poles.push({
+            p: [p.x + dx, 7.91, p.z + dz],
+            s: [dx ? 2.16 : 0.1, 0.095, dz ? 2.16 : 0.1],
+            color: "#586370",
+          });
+          heads.push({
+            p: [p.x + 2.2 * dx, 7.88, p.z + 2.2 * dz],
+            s: [dx ? 0.96 : 0.43, 0.13, dz ? 0.96 : 0.43],
+            color: "#c5ced1",
+          });
+        } else {
+          const size = (r.kind ? 0.82 : 1.28) + 0.18 * Math.sin(i + k * 7 + side);
+          if (!r.kind) {
+            poles.push({ p: [p.x, SIDEWALK_Y, p.z], s: [1.22, 0.045, 1.22], color: "#504331" });
+            for (const sign of [-1, 1]) {
+              poles.push({
+                p: [p.x + sign * 0.634, 0.142, p.z],
+                s: [0.098, 0.13, 1.36],
+                color: "#797b78",
+              });
+              poles.push({
+                p: [p.x, 0.142, p.z + sign * 0.634],
+                s: [1.19, 0.13, 0.098],
+                color: "#797b78",
+              });
+            }
+          }
+          trees.push({
+            p: [p.x, SIDEWALK_Y, p.z],
+            s: [size, 0.85 + size * 0.25, size],
+            ry: i + k * 2.4 + side,
+            color: k % 4 === 1 ? "#9fca82" : "#acd29a",
+          });
+        }
+      }
+  });
+  // Vary the canopy in the wildlife park, leaving the entrance and both loops open.
+  for (let x = RAGUNAN_PARK.minX + 4; x < RAGUNAN_PARK.maxX; x += 10)
+    for (let z = RAGUNAN_PARK.minZ + 5; z < RAGUNAN_PARK.maxZ; z += 10) {
+      const px = x + 3.8 * Math.sin(x + z * 2),
+        pz = z + 3.8 * Math.cos(x * 2 - z);
+      if (Math.abs(px - RAGUNAN.x) < (pz < 651 ? 17 : 6)) continue;
+      if (RAGUNAN_PATHS.some((path) => path.some((p) => Math.hypot(p.x - px, p.z - pz) < 8)))
+        continue;
+      const size = 1.66 + 0.58 * Math.sin(x * z);
+      trees.push({ p: [px, GROUND_Y, pz], s: [size, size, size], ry: x + z, color: "#91bd76" });
+    }
+  // Tree-lined walks leave the long sightlines to Monas and the stadium gates open.
+  for (const side of [-1, 1]) {
+    for (let d = -114; d <= 114; d += 19) {
+      if (Math.abs(d) < 38) continue;
+      for (const [dx, dz] of [
+        [side * 16, d],
+        [d, side * 16],
+      ] as const)
+        trees.push({
+          p: [MONAS.x + dx, GROUND_Y, MONAS.z + dz],
+          s: [1.65, 1.8, 1.65],
+          ry: d,
+          color: "#a2bd82",
+        });
+    }
+    for (let d = -44; d <= 44; d += 11)
+      trees.push({
+        p: [GBK.x + side * 61, GROUND_Y, GBK.z + d],
+        s: [1.3, 1.6, 1.3],
+        ry: d,
+        color: "#9eb877",
+      });
+    for (let d = -34; d <= 4; d += 9.5)
+      trees.push({
+        p: [PANCORAN.x + side * 21, GROUND_Y, PANCORAN.z + d],
+        s: [1.2, 1.45, 1.2],
+        ry: d,
+        color: "#91af66",
+      });
+  }
+  return { poles, heads, trees };
+}
+
+const squarePaths: OutdoorPart[] = [
+  {
+    p: [MONAS.x, -0.022, MONAS.z],
+    s: [10, 0.04, MERDEKA.maxZ - MERDEKA.minZ - 12],
+    color: "#d4cdb9",
+  },
+  {
+    p: [MONAS.x, -0.021, MONAS.z],
+    s: [MERDEKA.maxX - MERDEKA.minX - 12, 0.04, 10],
+    color: "#d4cdb9",
+  },
+  { p: [PANCORAN.x, -0.022, PANCORAN.z], s: [21, 0.04, 36], color: "#c6bba9" },
+];
+const stands = Array.from({ length: 40 }, (_, i) => ((i + 0.5) * Math.PI) / 20).filter(
+  (angle) => Math.abs(Math.sin(angle)) > 0.1,
+); // Walk in through the north and south gates.
+
+const paths: OutdoorPart[] = RAGUNAN_PATHS.flatMap((path, index) =>
+  path.slice(1).map((p, i): OutdoorPart => {
+    const a = path[i]!;
+    return {
+      p: [(a.x + p.x) / 2, -0.023, (a.z + p.z) / 2],
+      s: [index ? 4 : 8, 0.04, Math.hypot(p.x - a.x, p.z - a.z) + 0.8],
+      ry: Math.atan2(p.x - a.x, p.z - a.z),
+      color: "#cfb796",
+    };
+  }),
+);
+const rail: OutdoorPart[] = [];
+const supports: OutdoorPart[] = [];
+for (const side of [-1, 1]) {
+  const x = BLOK_M.x + side * 3.25;
+  rail.push({ p: [x, 12, 0], s: [5.4, 1.6, 486], color: "#afa99c" });
+  for (const offset of [-1.8, 1.8])
+    rail.push({ p: [x + offset, 13.1, 0], s: [0.24, 0.62, 486], color: "#88867f" });
+  for (const dz of [-31, -15, 0, 15, 31])
+    supports.push({
+      p: [BLOK_M.x + side * 10.95, 3.79, BLOK_M.z + dz],
+      s: [1.16, 7.58, 1.6],
+      color: "#b3ab97",
+    });
+}
+for (let z = -234; z <= 238; z += 26) {
+  if (
+    Math.abs(z - BLOK_M.z) < 48 ||
+    JAKARTA_ROADS.some(
+      (r, i) => r.axis === "x" && contains(JAKARTA_ROAD_RECTS[i]!, { x: BLOK_M.x, z }, -4),
+    )
+  )
+    continue;
+  const pillar: OutdoorPart = { p: [BLOK_M.x, 5.5, z], s: [1.35, 11, 2.1], color: "#b3ab97" };
+  supports.push(pillar);
+  rail.push(pillar, { p: [BLOK_M.x, 10.6, z], s: [10.6, 1.3, 2.2], color: "#b3ab97" });
+}
+
+/** Transjakarta halte shells on the Rasuna Said busway. */
+const HALTE: OutdoorPart[] = [-620, -860].flatMap((z) => [
+  { p: [RASUNA_X, 1.6, z], s: [3.6, 3.2, 26], color: "#9fc3cf" },
+  { p: [RASUNA_X, 3.4, z], s: [4.4, 0.35, 28], color: "#d24c3c" },
+]);
+
+export function Jakarta() {
+  const ground = useMemo(() => naturalGroundMaterial(), []);
+  const roads = useMemo(roadParts, []);
+  const street = useMemo(streetParts, []);
+  const groundParts = useMemo(
+    () => GROUND.map((b) => flat(b, GROUND_Y - 0.4, GROUND_Y, "#ffffff")),
+    [],
+  );
+  useEffect(() => () => ground.dispose(), [ground]);
+  return (
+    <group name="Jakarta">
+      <OutdoorBatch items={groundParts} shadows={false} material={ground} />
+      <OutdoorBatch items={SEAWALL} shadows={false} />
+      <OutdoorBatch items={roads.asphalt} material={asphaltMaterial} shadows={false} />
+      <OutdoorBatch items={roads.walks} material={walkMaterial} shadows={false} />
+      <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
+      <OutdoorBatch items={roads.marks} shadows={false} />
+      <OutdoorBatch items={roads.median} />
+      <OutdoorBatch items={roads.shrubs} shape="foliage" shadows={false} />
+      <OutdoorBatch items={street.poles} />
+      <OutdoorBatch items={street.heads} shadows={false} />
+      <BoulevardTrees items={street.trees} />
+      <JakartaBuildings />
+      <RangeCull x={BLOK_M.x} z={0} range={510}>
+        <OutdoorBatch items={rail} shadows={false} />
+      </RangeCull>
+      <RangeCull {...BLOK_M} range={310}>
+        <Model url="/assets/world/blok-m.glb" position={[BLOK_M.x, 0, BLOK_M.z]} />
+      </RangeCull>
+      <RangeCull {...PANCORAN} range={310}>
+        <Model url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
+      </RangeCull>
+      <RangeCull {...RAGUNAN} range={470}>
+        <OutdoorBatch items={paths} shadows={false} />
+        <Model url="/assets/world/ragunan.glb" position={[RAGUNAN.x, 0, RAGUNAN.z]} />
+      </RangeCull>
+      <OutdoorBatch items={squarePaths} shadows={false} />
+      <RangeCull {...GBK} range={350}>
+        <Model url="/assets/world/gbk.glb" position={[GBK.x, 0, GBK.z]} />
+      </RangeCull>
+      <RangeCull {...MONAS} range={360}>
+        <Model url="/assets/world/monas.glb" position={[MONAS.x, 0, MONAS.z]} />
+      </RangeCull>
+      <Semanggi />
+      <OutdoorBatch items={HALTE} />
+      <RigidBody type="fixed" colliders={false} name="JakartaGround">
+        {GROUND.map((b, i) => (
+          <CuboidCollider
+            key={`g${i}`}
+            args={[(b.maxX - b.minX) / 2, 0.5, (b.maxZ - b.minZ) / 2]}
+            position={[(b.minX + b.maxX) / 2, GROUND_Y - 0.5, (b.minZ + b.maxZ) / 2]}
+          />
+        ))}
+        {JAKARTA_GROUND_ROADS.map(({ bounds: b }, i) => (
+          <CuboidCollider
+            key={`r${i}`}
+            args={[(b.maxX - b.minX) / 2, (ASPHALT_Y - GROUND_Y) / 2, (b.maxZ - b.minZ) / 2]}
+            position={[(b.minX + b.maxX) / 2, (ASPHALT_Y + GROUND_Y) / 2, (b.minZ + b.maxZ) / 2]}
+          />
+        ))}
+        {JAKARTA_SIDEWALKS.map((b, i) => (
+          <CuboidCollider
+            key={`s${i}`}
+            args={[(b.maxX - b.minX) / 2, (SIDEWALK_Y - GROUND_Y) / 2, (b.maxZ - b.minZ) / 2]}
+            position={[(b.minX + b.maxX) / 2, (SIDEWALK_Y + GROUND_Y) / 2, (b.minZ + b.maxZ) / 2]}
+          />
+        ))}
+        <CuboidCollider args={[6.5, 0.72, 8]} position={[PANCORAN.x, 0.7, PANCORAN.z]} />
+        <CuboidCollider args={[2.4, 2.4, 3.8]} position={[PANCORAN.x, 3.7, PANCORAN.z - 0.5]} />
+        {[-1, 1].map((side) => (
+          <CuboidCollider
+            key={side}
+            args={[3.7, 2.4, 2]}
+            position={[RAGUNAN.x + 9.5 * side, 2.4, RAGUNAN.z]}
+          />
+        ))}
+        {stands.map((angle) => (
+          <CuboidCollider
+            key={angle}
+            args={[4, 7, 8.8]}
+            position={[GBK.x + 40.5 * Math.sin(angle), 7, GBK.z + 46 * Math.cos(angle)]}
+            rotation={[0, angle, 0]}
+          />
+        ))}
+        <CuboidCollider args={[30, 0.58, 30]} position={[MONAS.x, 0.58, MONAS.z]} />
+        <CuboidCollider args={[22.5, 7.3, 22.5]} position={[MONAS.x, 8.45, MONAS.z]} />
+        {[...supports, ...HALTE.filter((_, i) => i % 2 === 0)].map((b, i) => (
+          <CuboidCollider
+            key={`b${i}`}
+            args={[b.s[0] / 2, b.s[1] / 2, b.s[2] / 2]}
+            position={b.p}
+          />
+        ))}
+        <CuboidCollider args={[4.2, 60, 4.2]} position={[MONAS.x, 70, MONAS.z]} />
+      </RigidBody>
+    </group>
+  );
+}

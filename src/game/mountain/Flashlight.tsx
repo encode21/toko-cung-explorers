@@ -2,7 +2,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, SpotLight, Vector3, type MeshStandardMaterial } from "three";
-import { readParachuteGrip } from "@/game/obby/parachute-visual";
+import { readParachuteGrip } from "@/game/avatar/hand-grip";
 import { useClub } from "@/game/club/store";
 import { useDungeon } from "@/game/dungeon/store";
 import { useChannels } from "@/net/channel-store";

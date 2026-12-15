@@ -1,7 +1,9 @@
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
 import { useEffect, useRef, useState } from "react";
 import { ojekWaypoint, type OjekSpot } from "@/game/ojek/store";
-import { islandOutline } from "@/game/swimming/model";
+import { CITY_LAND } from "@/game/swimming/model";
+import { JAKARTA_LAND } from "@/game/world/expansion-plan";
+import { surfaceContours } from "@/game/world/road-geometry";
 import { CITY_LAKE } from "@/game/world/expansion-plan";
 import { STORE, WAREHOUSE } from "@/game/world/layout";
 import {
@@ -48,8 +50,8 @@ const MAP = {
 const ROAD_IDS = Object.keys(ROAD_NODES) as (keyof typeof ROAD_NODES)[];
 const ROAD_POINTS = ROAD_IDS.map((id) => ROAD_NODES[id]);
 const EDGES = ROAD_EDGES.map(([a, b]) => [ROAD_IDS.indexOf(a), ROAD_IDS.indexOf(b)] as const);
-const COAST = islandOutline();
-const GRASS = islandOutline(2);
+const COAST = surfaceContours(CITY_LAND, [], 0)[0]!.map(({ x, z }): [number, number] => [x, z]);
+const GRASS = surfaceContours(JAKARTA_LAND, [], 0)[0]!.map(({ x, z }): [number, number] => [x, z]);
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.z - a.z);
 
 function nearestRoad(point: Point) {

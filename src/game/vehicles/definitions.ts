@@ -18,6 +18,7 @@ export const RIDE_MODELS = [
   "luxury-van",
   "sport",
   "double-cabin",
+  "baja-ev",
   "cung-velocity",
   "cung-imperial",
   "cung-eclipse",
@@ -54,9 +55,6 @@ const GARASI_BASE: Partial<Record<VehicleKind, VehicleKind>> = {
   "luxury-van": "van",
 };
 export const vehicleBase = (kind: VehicleKind) => GARASI_BASE[kind] ?? kind;
-const GARASI_SIZE: Partial<Record<VehicleKind, { width: number; length: number; roof: number }>> = {
-  "luxury-van": { width: 2.1, length: 5.0, roof: 2.34 },
-};
 const SHOWROOM_CAR_SPECS = {
   "cung-velocity": {
     size: [2.1, 1.62, 4.55],
@@ -163,43 +161,29 @@ function definition(model: VehicleKind): VehicleDefinition {
     return showroomCarDefinition(SHOWROOM_CAR_SPECS[model]);
   const blueprint = carBlueprint(model);
   if (blueprint) return blueprintDefinition(blueprint);
-  const kind = vehicleBase(model),
-    custom = GARASI_SIZE[model];
+  const kind = vehicleBase(model);
   const bike = kind === "motorcycle" || kind === "scooter";
   const truck = kind === "truck",
     bajaj = kind === "bajaj",
-    jeep = kind === "jeepney",
-    open = kind === "convertible";
+    jeep = kind === "jeepney";
   const tall = ["van", "mpv", "angkot"].includes(kind);
-  const roof = custom
-    ? custom.roof
-    : bike || open
-      ? 0
-      : truck
-        ? 2.32
-        : jeep
-          ? 2.2
-          : bajaj
-            ? 2.1
-            : kind === "mpv"
-              ? 2.04
-              : tall
-                ? 2.2
-                : 2.06;
-  const width = custom
-    ? custom.width
-    : bike
-      ? 0.72
-      : bajaj
-        ? 1.74
-        : truck
-          ? 2.3
-          : jeep
-            ? 2.12
-            : 2.04;
-  const length = custom ? custom.length : bike ? 2.1 : bajaj ? 3.3 : jeep ? 5.15 : truck ? 6 : 4.4;
+  const roof = bike
+    ? 0
+    : truck
+      ? 2.32
+      : jeep
+        ? 2.2
+        : bajaj
+          ? 2.1
+          : kind === "mpv"
+            ? 2.04
+            : tall
+              ? 2.2
+              : 2.06;
+  const width = bike ? 0.72 : bajaj ? 1.74 : truck ? 2.3 : jeep ? 2.12 : 2.04;
+  const length = bike ? 2.1 : bajaj ? 3.3 : jeep ? 5.15 : truck ? 6 : 4.4;
   const seats = Array.from(
-    { length: bike || truck || open ? 2 : bajaj ? 3 : jeep ? 6 : 4 },
+    { length: bike || truck ? 2 : bajaj ? 3 : jeep ? 6 : 4 },
     (_, i): VehicleSeatDefinition => {
       const side = bajaj ? (i === 2 ? -1 : 1) : i % 2 === 0 ? 1 : -1;
       const x = bike || (bajaj && i === 0) ? 0 : side * (bajaj ? 0.43 : 0.49);
@@ -211,17 +195,15 @@ function definition(model: VehicleKind): VehicleDefinition {
           ? i === 0
             ? 0.5
             : -0.63
-          : open
-            ? -0.1
-            : truck
-              ? 1.8
-              : jeep
-                ? 0.75 - Math.floor(i / 2) * 1.1
-                : i < 2
-                  ? 0.54
-                  : -0.65;
+          : truck
+            ? 1.8
+            : jeep
+              ? 0.75 - Math.floor(i / 2) * 1.1
+              : i < 2
+                ? 0.54
+                : -0.65;
       const y = bike ? 0.83 : truck ? 0.99 : 0.8;
-      const doorWidth = open ? 1.45 : truck ? 1.3 : 1.13;
+      const doorWidth = truck ? 1.3 : 1.13;
       const hinge =
         !bike && !bajaj && !(jeep && i > 1)
           ? ([side * (width / 2 - 0.1), 0, z + doorWidth / 2] as Vec3)
@@ -239,7 +221,7 @@ function definition(model: VehicleKind): VehicleDefinition {
       };
     },
   );
-  const height = bike ? 1.5 : open ? 1.92 : truck ? 2.8 : roof + 0.08;
+  const height = bike ? 1.5 : truck ? 2.8 : roof + 0.08;
   const wheelRadius = bike ? 0.32 : bajaj ? 0.34 : 0.4;
   return {
     collision: { half: [width / 2, (height - 0.22) / 2, length / 2], centerY: (height + 0.22) / 2 },
@@ -251,13 +233,11 @@ function definition(model: VehicleKind): VehicleDefinition {
         ? [-1.15, 0.95]
         : jeep
           ? [-2.05, 1.35]
-          : open
-            ? [-0.87, 0.9]
-            : kind === "pickup"
-              ? [-1.12, 1.22]
-              : tall
-                ? [-1.55, 1.3]
-                : [-1.3, 1.2],
+          : kind === "pickup"
+            ? [-1.12, 1.22]
+            : tall
+              ? [-1.55, 1.3]
+              : [-1.3, 1.2],
     wheels: bike
       ? [
           [0, 0.32, -0.75],
@@ -279,7 +259,7 @@ function definition(model: VehicleKind): VehicleDefinition {
       x: bike ? 0 : bajaj ? 0.48 : truck ? 0.87 : kind === "mpv" ? 0.67 : width * 0.34,
       y: bike ? 1.13 : bajaj ? 0.92 : truck ? 0.92 : kind === "mpv" ? 0.94 : 0.9,
       z: bike ? 0.87 : truck ? 3.055 : kind === "mpv" ? 2.204 : length / 2 - 0.06,
-      round: open || bajaj || jeep,
+      round: bajaj || jeep,
     },
     seats,
   };
@@ -292,21 +272,26 @@ export const VEHICLE_SIZE = Object.fromEntries(
 ) as Record<VehicleKind, Vec3>;
 /** Sit contact is .36 above the avatar root; physics root stays .83 above it. */
 export const SEAT_ROOT_OFFSET = 0.83 - 0.36;
+export type SeatMotion = { lift: number; roll: number; pitch?: number };
 
 export function vehicleSeatAnchor(
   kind: VehicleKind,
   p: { x: number; y?: number; z: number; yaw: number },
   index = 0,
-  visual = { lift: 0, roll: 0 },
+  visual: SeatMotion = { lift: 0, roll: 0 },
 ) {
   const [x, y, z] = VEHICLE_DEFINITIONS[kind].seats[index]!.cushion;
   const feet = y + SEAT_ROOT_OFFSET - 0.83;
+  // Match the shell's roll and suspension, then pitch around the chassis before world yaw.
   const sx = x * Math.cos(visual.roll) - feet * Math.sin(visual.roll);
-  const sy = x * Math.sin(visual.roll) + feet * Math.cos(visual.roll) + 0.83;
+  const sy = x * Math.sin(visual.roll) + feet * Math.cos(visual.roll) + visual.lift;
+  const pitch = visual.pitch ?? 0;
+  const sz = sy * Math.sin(pitch) + z * Math.cos(pitch);
   return {
-    x: p.x + sx * Math.cos(p.yaw) + z * Math.sin(p.yaw),
-    y: (p.y ?? 0) + sy + visual.lift,
-    z: p.z - sx * Math.sin(p.yaw) + z * Math.cos(p.yaw),
+    x: p.x + sx * Math.cos(p.yaw) + sz * Math.sin(p.yaw),
+    y: (p.y ?? 0) + sy * Math.cos(pitch) - z * Math.sin(pitch) + 0.83,
+    z: p.z - sx * Math.sin(p.yaw) + sz * Math.cos(p.yaw),
+    rx: pitch,
     ry: p.yaw,
     rz: visual.roll,
   };

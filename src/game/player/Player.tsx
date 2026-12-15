@@ -15,7 +15,9 @@ import { HOME_SEATS, nearbyHomeSeat } from "@/game/home/seats";
 import { createHomeBedMotion } from "@/game/home/bed-motion";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
-import { rideAnimation } from "@/game/vehicles/model";
+import { bikeFalls } from "@/game/vehicles/bike-fall";
+import { CrashCamera } from "./crash-camera";
+import { bikeModel, rideAnimation } from "@/game/vehicles/model";
 import { mobilityNow } from "@/game/mobility/store";
 import {
   renderedVehicleMotion,
@@ -23,8 +25,8 @@ import {
   cancelVehicleBoarding,
   vehicleBoardingWalkSpeed,
   rideTelemetry,
+  impactCamera,
   rideJolt,
-  takeCrashThrow,
 } from "@/game/vehicles/runtime";
 import {
   ownVehicle,
@@ -47,16 +49,6 @@ import { MIN_SPLASH_DEPTH } from "@/game/swimming/splash-pool";
 import { closeFishing, fishingNow, fishingAction, useFishing } from "@/game/fishing/store";
 import { easyJobAnimation } from "@/game/easyjobs/store";
 import { atFishingSpot, catchRevealing } from "@/game/fishing/model";
-import { useObby } from "@/game/obby/store";
-import {
-  belowObbyRoute,
-  atObbyExit,
-  inObbyBounds,
-  OBBY_PLATFORMS,
-  platformPosition,
-} from "@/game/obby/model";
-import { ObbyParachute } from "@/game/obby/ObbyParachute";
-import { parachuteVelocity, shouldDeployObbyParachute } from "@/game/obby/parachute";
 import { WALK_SPEED as WALK, RUN_SPEED as RUN, JUMP_SPEED as JUMP } from "./movement";
 import {
   JUMP_ANTICIPATION_SECONDS,
@@ -68,6 +60,7 @@ import { WALKABLE_POINTS } from "@/game/world/outdoor-layout";
 import { PlayerChatBubble } from "@/game/net/PlayerChatBubble";
 import { LocalPlayerNameBadge } from "@/game/net/PlayerNameBadge";
 import { useGameplayZoom } from "./useGameplayZoom";
+import { carBlueprint } from "../vehicles/blueprints";
 import { useCameraZoom } from "./camera-zoom";
 import { KioskCameraFocus } from "./kiosk-camera";
 import { StoreEntryCamera } from "./store-entry-camera";
@@ -156,6 +149,7 @@ import {
 } from "@/game/traffic/traffic-math";
 import { emptyImpact, ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
+import { JAKARTA_WALKABLE } from "@/game/world/jakarta";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
@@ -166,7 +160,6 @@ import { playerId, remoteStates } from "@/net/useWorldChannel";
 import { setLocalNetAnim } from "@/net/local-pose";
 import {
   consumeSocialHit,
-  queueSocialHit,
   cancelSocialPoseOnMove,
   cancelChatEmote,
   getActiveChatEmote,
@@ -175,6 +168,8 @@ import {
   registerLocalPose,
   canInteractWithPlayer,
 } from "@/game/social/social-actions";
+
+const WALKABLE = [...WALKABLE_POINTS, ...JAKARTA_WALKABLE];
 
 const STAND_Y = PLAYER_VISUAL_DROP;
 const EXPLORER_BED_LIE_Y = -0.14;
@@ -254,6 +249,7 @@ export function Player() {
   const camera = useThree((s) => s.camera);
   const clock = useThree((s) => s.clock);
   const canvas = useThree((s) => s.gl.domElement);
+  const crashCamera = useMemo(() => new CrashCamera(), []);
   const kioskCamera = useMemo(() => new KioskCameraFocus(), []);
   const storeEntryCamera = useMemo(() => new StoreEntryCamera(), []);
   const showroomEntryCamera = useMemo(() => new ShowroomEntryCamera(), []);
@@ -276,9 +272,11 @@ export function Player() {
     media.addEventListener("change", update);
     return () => {
       media.removeEventListener("change", update);
+      crashCamera.reset();
+      crashCamera.matte.dispose();
       if (camera instanceof THREE.PerspectiveCamera) kioskCamera.reset(camera);
     };
-  }, [camera, kioskCamera]);
+  }, [camera, crashCamera, kioskCamera]);
 
   useGameplayZoom(canvas);
   const { world, rapier } = useRapier();
@@ -287,7 +285,6 @@ export function Player() {
   const pitch = useRef(isDungeonRoom() ? 0.3 : CAM_PITCH);
   const roomOrbit = useRef({ pitch: ROOM_CAM_PITCH, distance: null as number | null });
   const warungCameraBounds = useRef(new THREE.Box3());
-  const courseCameraBlend = useRef(0);
   const inHalteCamera = useRef(false);
   const halteReframe = useRef(false);
   const camDist = useRef(CAM_DIST);
@@ -320,8 +317,6 @@ export function Player() {
   const impact = useRef(emptyImpact());
   const swim = useRef({ active: false, stroke: 0 });
   const jump = useRef({ anticipation: 0, landing: 0, wasAirborne: false });
-  const parachute = useRef({ open: false, toasted: false });
-  const parachuteVisual = useRef<THREE.Group>(null);
   const safetyShape = useMemo(() => new rapier.Capsule(0.43, 0.37), [rapier]);
   const cameraShape = useMemo(() => new rapier.Ball(0.18), [rapier]);
   const cameraRotation = useMemo(() => ({ x: 0, y: 0, z: 0, w: 1 }), []);
@@ -473,7 +468,6 @@ export function Player() {
       registerChatEmoteGuard(null);
       setLocalNetAnim(undefined);
       endHomeSleep();
-      useObby.getState().reset();
       useControls.getState().consumeJump();
       useControls.getState().setPlayerReady(false);
       cancelWarungEntry();
@@ -484,6 +478,7 @@ export function Player() {
   }, [clock, drive, keys]);
 
   useFrame(({ clock }, rawDelta) => {
+    crashCamera.reset();
     const delta = Math.min(rawDelta, 0.05);
     const rb = body.current;
     if (!rb) return;
@@ -667,7 +662,7 @@ export function Player() {
       if (mini) void miniCommand("leave");
       if (ridingVehicle) cancelVehicle();
       lastVehicle.current = null;
-      if (visual.current) visual.current.rotation.z = 0;
+      if (visual.current) visual.current.rotation.set(0, visual.current.rotation.y, 0, "XYZ");
       rb.setGravityScale(1, true);
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
       if (drivingTruck && delivery) {
@@ -678,7 +673,7 @@ export function Player() {
       }
       releaseCarry();
       const target = game.pendingTeleport;
-      // Elevated destinations (obby Finish) keep exact Y; ground snaps stay walkable.
+      // Elevated destinations keep exact Y; ground snaps stay walkable.
       const elevated = target[1] > STAND_Y + 1;
       const mountainTarget = isMountainPosition(target[0], target[2]);
       const helipadTarget =
@@ -697,12 +692,7 @@ export function Player() {
         isHomeRoom(target[0], target[2]);
       mountainSupport.current = mountainTarget ? target[1] - STAND_Y : null;
       const underground = target[1] < -5;
-      if (!elevated) useObby.getState().reset();
       jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
-      parachute.current = {
-        open: false,
-        toasted: elevated && useObby.getState().status === "complete",
-      };
       cancelChatEmote();
       spawnPlacement.current.finished = true;
       lastSeat.current = null;
@@ -733,7 +723,7 @@ export function Player() {
         ((isWarungDoorReturn(target) || isClubDoorReturn(target) || isShowroomDoorReturn(target)) &&
           !blocked(targetXZ))
           ? targetXZ
-          : (findNearestWalkablePosition(targetXZ, blocked) ?? targetXZ);
+          : (findNearestWalkablePosition(targetXZ, blocked, WALKABLE) ?? targetXZ);
       const y = exact || underground ? target[1] : STAND_Y;
       if (isGangPosition(target[0], target[2])) yaw.current = gangFacingAt(target[0], target[2]);
       const before = rb.translation();
@@ -901,6 +891,7 @@ export function Player() {
           // Passengers hear the driver's gas through the acceleration they feel.
           throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
           brake: drives ? controls.brake : accel < -6,
+          slip: ridingVehicle ? renderedVehicleMotion.get(ridingVehicle.id)?.slip : undefined,
         },
         delta,
       );
@@ -936,7 +927,7 @@ export function Player() {
       rb.setTranslation({ x: anchor.x, y: anchor.y, z: anchor.z }, true);
       visual.current?.parent?.position.set(anchor.x, anchor.y, anchor.z);
       if (visual.current) {
-        visual.current.rotation.set(0, anchor.ry, anchor.rz);
+        visual.current.rotation.set(anchor.rx, anchor.ry, anchor.rz, "YXZ");
         visual.current.visible = true;
       }
       avatarAnimation.current = ridingVehicle
@@ -968,41 +959,50 @@ export function Player() {
         PITCH_MAX,
       );
       const v = scratch.current;
-      const focus = v.focus.set(t.x, 2.3, t.z);
-      const length = 11 * useCameraZoom.getState().distance;
+      const rideY = ridingVehicle ? (t as RidePose).y : 0;
+      const car = ridingVehicle && carBlueprint(ridingVehicle.model);
+      const focus = v.focus.set(t.x, rideY + (car ? 1.95 : 2.3), t.z);
+      const zoom = useCameraZoom.getState().distance;
+      const length = car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom;
       const desired = v.desired.set(
         t.x + Math.sin(yaw.current) * length * Math.cos(pitch.current),
-        2.8 + length * Math.sin(pitch.current),
+        rideY + (car ? 2.0 : 2.8) + length * Math.sin(pitch.current),
         t.z + Math.cos(yaw.current) * length * Math.cos(pitch.current),
       );
-      const dir = v.toCam.copy(desired).sub(focus),
-        distance = dir.length();
-      dir.normalize();
-      const hit = world.castShape(
-        focus,
-        cameraRotation,
-        dir,
-        cameraShape,
-        0,
-        distance,
-        true,
-        rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-        undefined,
-        undefined,
-        rb,
-        (c) => {
-          const data = c.parent()?.userData as
-            { cameraPassThrough?: boolean; rideId?: string } | undefined;
-          // The sweep starts near the roof, inside the occupied vehicle's collider.
-          return !data?.cameraPassThrough && (!ridingVehicle || data?.rideId !== ridingVehicle.id);
-        },
-      );
-      if (hit) desired.copy(focus).addScaledVector(dir, Math.max(0.3, hit.time_of_impact - 0.28));
+      // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
       if (jumped) {
         camPos.current.copy(desired);
         lookAt.current.copy(focus);
       }
       camPos.current.lerp(desired, 1 - Math.exp(-9 * delta));
+      const dir = v.toCam.copy(camPos.current).sub(focus),
+        distance = dir.length();
+      dir.normalize();
+      const clearance = (origin: THREE.Vector3, direction: THREE.Vector3, range: number) => {
+        const hit = world.castShape(
+          origin,
+          cameraRotation,
+          direction,
+          cameraShape,
+          0,
+          range,
+          true,
+          rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+          undefined,
+          undefined,
+          rb,
+          (c) => {
+            const data = c.parent()?.userData as
+              { cameraPassThrough?: boolean; rideId?: string } | undefined;
+            // The sweep starts near the roof, inside the occupied vehicle's collider.
+            return (
+              !data?.cameraPassThrough && (!ridingVehicle || data?.rideId !== ridingVehicle.id)
+            );
+          },
+        );
+        return hit ? Math.max(0.3, hit.time_of_impact - 0.28) : range;
+      };
+      camPos.current.copy(focus).addScaledVector(dir, clearance(focus, dir, distance));
       lookAt.current.lerp(focus, 1 - Math.exp(-10 * delta));
       camera.position.copy(camPos.current);
       // Crash shake: a decaying jitter on the rendered camera only (the follow state stays smooth).
@@ -1014,6 +1014,23 @@ export function Player() {
       }
       rideJolt.level *= Math.exp(-6 * delta);
       camera.lookAt(lookAt.current);
+      if (jumped || paused || reducedCameraMotion.current) impactCamera.at = -Infinity;
+      if (
+        ridingVehicle &&
+        drives &&
+        ridingVehicle.id === impactCamera.id &&
+        camera instanceof THREE.PerspectiveCamera
+      )
+        crashCamera.apply(
+          camera,
+          lookAt.current,
+          t as RidePose,
+          impactCamera,
+          now,
+          clearance,
+          bikeModel(ridingVehicle.model) ? anchor : undefined,
+          bikeFalls.get(ridingVehicle.id)?.exits[1],
+        );
       syncTimer.current += delta;
       if (syncTimer.current > 0.1) {
         syncTimer.current = 0;
@@ -1026,6 +1043,7 @@ export function Player() {
     if (lastVehicle.current) {
       const old = lastVehicle.current;
       lastVehicle.current = null;
+      if (visual.current) visual.current.rotation.set(0, visual.current.rotation.y, 0, "XYZ");
       rb.setGravityScale(1, true);
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
       if (old.room === useChannels.getState().lease?.channel) {
@@ -1034,11 +1052,8 @@ export function Player() {
           rb.setTranslation({ x: exit[0], y: exit[1], z: exit[2] }, true);
           rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
           game.setPlayerPos(exit, false, old.yaw);
-        } else game.requestTeleport([old.x, 0.83, old.z]);
+        } else game.requestTeleport([old.x, old.y + 0.83, old.z]);
       }
-      // Thrown off a crashing motor: the existing knock-down reaction plays next frame.
-      const thrown = takeCrashThrow();
-      if (thrown) queueSocialHit(thrown.vx * 0.5, thrown.vz * 0.5, 3);
       return;
     }
     if (lastTruck.current) {
@@ -1094,7 +1109,7 @@ export function Player() {
         Math.abs(current.x) > 53 ||
         Math.abs(current.z) > 53
       ) {
-        const safe = findNearestWalkablePosition(current, blocked);
+        const safe = findNearestWalkablePosition(current, blocked, WALKABLE);
         if (safe) {
           rb.setTranslation({ x: safe.x, y: STAND_Y, z: safe.z }, true);
           rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -1334,11 +1349,7 @@ export function Player() {
       rb,
       (collider) => {
         const support = collider.parent();
-        return (
-          !!support &&
-          (support.isFixed() ||
-            !!(support.userData as { obbyPlatform?: string } | undefined)?.obbyPlatform)
-        );
+        return !!support && support.isFixed();
       },
     );
     // A capsule gains vertical velocity while walking uphill. Compare with the
@@ -1353,9 +1364,6 @@ export function Player() {
     const supportedRiseLimit = Math.max(0.6, slopeVelocity + 0.6);
     const grounded = !recovering && !!floor && vel.y <= supportedRiseLimit;
     const supportBody = grounded ? floor?.collider.parent() : null;
-    const obbyPlatform = (supportBody?.userData as { obbyPlatform?: string } | undefined)
-      ?.obbyPlatform;
-    const supportVelocity = obbyPlatform ? supportBody?.linvel() : null;
     const mountainGround = supportBody?.userData as
       { mountainTrail?: boolean; mountainCheckpoint?: number } | undefined;
     if (!recovering && !flying && !carried && !sitting && !locked) {
@@ -1401,18 +1409,6 @@ export function Player() {
       jump.current.landing = JUMP_LANDING_SECONDS;
     } else jump.current.landing = Math.max(0, jump.current.landing - delta);
     jump.current.wasAirborne = airborne;
-    if (
-      !flying &&
-      !carried &&
-      grounded &&
-      !airborne &&
-      !sitting &&
-      !recovering &&
-      obbyPlatform &&
-      !locked
-    ) {
-      useObby.getState().land(obbyPlatform);
-    }
 
     const onFoot = grounded && !airborne && !sitting && !swimming;
     const guidedWalkSpeed =
@@ -1465,9 +1461,9 @@ export function Player() {
       move.normalize().multiplyScalar(speed);
       rb.setLinvel(
         {
-          x: move.x + (supportVelocity?.x ?? 0),
+          x: move.x,
           y: rb.linvel().y,
-          z: move.z + (supportVelocity?.z ?? 0),
+          z: move.z,
         },
         true,
       );
@@ -1480,10 +1476,7 @@ export function Player() {
         visual.current.rotation.y += diff * (1 - Math.exp(-14 * delta));
       }
     } else {
-      rb.setLinvel(
-        { x: supportVelocity?.x ?? 0, y: rb.linvel().y, z: supportVelocity?.z ?? 0 },
-        true,
-      );
+      rb.setLinvel({ x: 0, y: rb.linvel().y, z: 0 }, true);
     }
 
     if (swimming && water) {
@@ -1497,39 +1490,6 @@ export function Player() {
         true,
       );
     }
-
-    // After Finish, a long fall opens a soft canopy instead of a free-fall from 31 m.
-    const courseStatus = useObby.getState().status;
-    const feetY = rb.translation().y - STAND_Y;
-    const fallVel = rb.linvel();
-    if (
-      !flying &&
-      !carried &&
-      !parachute.current.open &&
-      !swimming &&
-      !sitting &&
-      !recovering &&
-      shouldDeployObbyParachute(courseStatus, feetY, fallVel.y, airborne)
-    ) {
-      parachute.current.open = true;
-      if (!parachute.current.toasted) {
-        parachute.current.toasted = true;
-        useGame.getState().setToast("Parasut terbuka · Arahkan saat turun!");
-      }
-    }
-    if (parachute.current.open) {
-      if (grounded && !airborne) {
-        parachute.current.open = false;
-      } else if (!swimming && !sitting && !recovering) {
-        const soft = parachuteVelocity(fallVel.x, fallVel.y, fallVel.z);
-        rb.setLinvel(soft, true);
-      }
-    }
-    if (flying || carried || courseStatus !== "complete") {
-      parachute.current.open = false;
-      parachute.current.toasted = false;
-    }
-    if (parachuteVisual.current) parachuteVisual.current.visible = parachute.current.open;
 
     if (!sitting && !recovering) {
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
@@ -1566,15 +1526,13 @@ export function Player() {
             ? "Sit"
             : jump.current.anticipation > 0
               ? "JumpAnticipation"
-              : parachute.current.open
-                ? "Parachute"
-                : airborne
-                  ? rb.linvel().y < -0.4
-                    ? "JumpFall"
-                    : "Jump"
-                  : jump.current.landing > 0
-                    ? "JumpLand"
-                    : undefined;
+              : airborne
+                ? rb.linvel().y < -0.4
+                  ? "JumpFall"
+                  : "Jump"
+                : jump.current.landing > 0
+                  ? "JumpLand"
+                  : undefined;
     if (!avatarAnimation.current && !recovering) {
       const mission = useMissions.getState().session.active;
       const kulakanBoxes = useWarung
@@ -1683,55 +1641,6 @@ export function Player() {
       if (!inMountain) mountainSupport.current = null;
     }
 
-    // Falling off a course platform resets only this run, directly onto its stable checkpoint.
-    // Never use ground-level navigation snapping for elevated checkpoint positions.
-    const course = useObby.getState();
-    const fallPosition = rb.translation();
-    if (course.status === "active" && !carried && !flying) {
-      if (
-        atObbyExit(fallPosition.x, fallPosition.z, fallPosition.y - STAND_Y) ||
-        !useChannels.getState().playing
-      ) {
-        course.reset();
-      } else if (
-        belowObbyRoute(course.step, fallPosition.y - STAND_Y) ||
-        (grounded &&
-          !airborne &&
-          !!(supportBody?.userData as { obbyCatchSurface?: boolean } | undefined)
-            ?.obbyCatchSurface) ||
-        !inObbyBounds(fallPosition.x, fallPosition.z, 5)
-      ) {
-        const checkpoint = OBBY_PLATFORMS[course.checkpoint]!;
-        const target = platformPosition(checkpoint);
-        const destination = { x: target.x, y: target.y + STAND_Y + 0.035, z: target.z };
-        rb.setTranslation(destination, true);
-        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
-        rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
-        impact.current = emptyImpact();
-        jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
-        avatarAnimation.current = undefined;
-        setLocalNetAnim(undefined);
-        useControls.getState().consumeJump();
-        stepPosition.current = null;
-        // Keep the orbit's relative offset instead of dragging the camera across the course.
-        const offset = scratch.current.move.set(
-          destination.x - fallPosition.x,
-          destination.y - fallPosition.y,
-          destination.z - fallPosition.z,
-        );
-        camPos.current.add(offset);
-        lookAt.current.add(offset);
-        course.respawn();
-        useGame
-          .getState()
-          .setPlayerPos(
-            [destination.x, destination.y, destination.z],
-            false,
-            visual.current?.rotation.y ?? 0,
-          );
-      }
-    }
-
     if (race) {
       rb.collider(0).setCollisionGroups(interactionGroups(1, []));
       rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -1760,25 +1669,6 @@ export function Player() {
       visual.current?.parent?.position.set(target.x, target.y, target.z);
       if (visual.current) visual.current.rotation.y = target.ry;
       gait.current = 0;
-      // Both players traverse the same physical course. A carrier must actually stand
-      // on a platform; airborne poses and flight cannot advance a passenger's run.
-      if (!isJumpAnimation(carrier.anim) && !carrier.anim?.startsWith("Swim")) {
-        const support = world.castRay(
-          new rapier.Ray(carrier, { x: 0, y: -1, z: 0 }),
-          STAND_Y + 0.075,
-          true,
-          rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-          interactionGroups(1, [0]),
-          undefined,
-          rb,
-          (collider) =>
-            !!(collider.parent()?.userData as { obbyPlatform?: string } | undefined)?.obbyPlatform,
-        );
-        const platform = (
-          support?.collider.parent()?.userData as { obbyPlatform?: string } | undefined
-        )?.obbyPlatform;
-        if (platform) useObby.getState().land(platform);
-      }
       jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
       spawnPlacement.current.finished = true;
     } else if (flying) {
@@ -1884,35 +1774,14 @@ export function Player() {
       ? targetDist
       : THREE.MathUtils.lerp(camDist.current, targetDist, 1 - Math.exp(-4 * delta));
 
-    // Lift the view gently on the north approach: the existing Plaza back wall
-    // otherwise compresses the trailing camera against the first two platforms.
-    // Keep the same orbit, collision sweep, zoom and user's look input.
-    courseCameraBlend.current = THREE.MathUtils.damp(
-      courseCameraBlend.current,
-      !indoor && p.z < -14 && inObbyBounds(p.x, p.z, 3) ? 1 : 0,
-      6,
-      delta,
-    );
     // Keep the whole body visible when construction collision shortens the camera boom.
-    const targetLift = isDungeonRoom()
-      ? 1.1
-      : indoor
-        ? 0.55
-        : THREE.MathUtils.lerp(
-            2.3,
-            1.1,
-            courseCameraBlend.current * THREE.MathUtils.smoothstep(-p.z, 23, 27),
-          );
+    const targetLift = isDungeonRoom() ? 1.1 : indoor ? 0.55 : 2.3;
     focusLift.current = faceStorefront
       ? targetLift
       : THREE.MathUtils.damp(focusLift.current, targetLift, 5, delta);
     const focusY = p.y + focusLift.current;
     const focus = v.focus.set(p.x, focusY, p.z);
-    const orbitPitch = THREE.MathUtils.lerp(
-      pitch.current,
-      Math.max(pitch.current, 0.42),
-      courseCameraBlend.current,
-    );
+    const orbitPitch = pitch.current;
     const cosPitch = Math.cos(orbitPitch);
     const sinPitch = Math.sin(orbitPitch);
     const ideal = v.ideal.set(
@@ -2169,6 +2038,14 @@ export function Player() {
     >
       <CapsuleCollider args={[0.45, 0.38]} collisionGroups={interactionGroups(1, [0, 2])} />
       <ImpactVfx hit={impact} />
+      <mesh
+        material={crashCamera.matte}
+        frustumCulled={false}
+        renderOrder={10000}
+        raycast={() => null}
+      >
+        <planeGeometry args={[2, 2]} />
+      </mesh>
       <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
       <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
       <group ref={visual} position={[0, -0.83, 0]}>
@@ -2188,7 +2065,6 @@ export function Player() {
             groundToWorld
           />
         </group>
-        <ObbyParachute ref={parachuteVisual} />
         <SelfieStick />
         <Flashlight />
         <MountainSummitBoard />

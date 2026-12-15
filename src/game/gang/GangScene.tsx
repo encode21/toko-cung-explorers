@@ -177,15 +177,15 @@ export function GangGate() {
   if (!data) return null;
   return (
     <group position={[data.layout.gate.x, 0, data.layout.gate.z]}>
-      <mesh position={[-10.1, 0.07, 13]} receiveShadow>
+      <mesh position={[10.1, 0.07, -13]} receiveShadow>
         <cylinderGeometry args={[5.3, 5.3, 0.14, 48]} />
         <meshStandardMaterial color="#e6dacb" />
       </mesh>
       <ArchitectureBatch items={cityGate} surface="masonry" />
-      <Text position={[0, 7, 0.32]} fontSize={0.58} color="#fff1d2">
+      <Text rotation-y={Math.PI} position={[0, 7, -0.32]} fontSize={0.58} color="#fff1d2">
         {data.text["gate"]}
       </Text>
-      <group position={[6.2, 1.9, 1.8]}>
+      <group position={[-6.2, 1.9, -1.8]} rotation-y={Math.PI}>
         <mesh>
           <boxGeometry args={[2.6, 2.4, 0.18]} />
           <meshStandardMaterial color="#3d5b49" />

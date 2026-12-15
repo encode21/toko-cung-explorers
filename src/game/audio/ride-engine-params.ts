@@ -42,7 +42,7 @@ const MODEL_KIND: Record<string, RideKind> = {
   viar: "bajaj",
   truck: "truck",
 };
-const TOP_SPEED = 60 / 3.6; // m/s, advanceRide's forward target (RIDE_TOP_SPEED)
+const TOP_SPEED = 100 / 3.6; // m/s, advanceRide's forward target (RIDE_TOP_SPEED)
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
 
@@ -60,7 +60,7 @@ const UPSHIFT = 0.92; // fraction of redline where the driver shifts up (needle 
 const DOWNSHIFT = 0.55; // the lower gear would sit below this: drop to it
 const reach = (kind: RideKind, gear: number) => {
   const { gears } = SPEC[kind];
-  // Slightly bowed spread: even shift times despite the pull fading with speed (car: 18/34/54 km/h).
+  // Slightly bowed spread: even shift times despite the pull fading with speed (car: ~30/56/90 km/h).
   return gears < 2 ? LAST : FIRST + (LAST - FIRST) * (gear / (gears - 1)) ** 1.2;
 };
 
@@ -111,12 +111,14 @@ export function rideEngineParams(
   throttle: number,
   brake: boolean,
   rpm: number,
+  slip?: number,
 ) {
   const s = SPEC[kind],
     r = clamp01(rpm),
     load = clamp01(Math.abs(throttle)),
     pace = clamp01(Math.abs(speed) / TOP_SPEED),
     fast = Math.abs(Number.isFinite(speed) ? speed : 0),
+    skid = clamp01(slip ?? (brake ? (fast - 4) / 14 : 0)),
     pitch = s.idle + (s.top - s.idle) * r;
   return {
     pitch,
@@ -125,6 +127,9 @@ export function rideEngineParams(
     motor: s.vol * (0.035 + 0.05 * r + 0.04 * load + 0.04 * pace),
     pulse: pitch * s.fire,
     tires: 0.05 * pace * pace,
-    squeal: brake && fast > 3 ? 0.07 * clamp01((fast - 3) / 9) : 0,
+    // Light sideways slip must already cut through the motor as the first marks appear.
+    squeal: 0.83 * skid ** 0.6,
+    scrape: 0.15 * skid ** 0.76,
+    squealPitch: (brake ? 585 : 685) + Math.min(27, fast) * 10 + skid * 145,
   };
 }

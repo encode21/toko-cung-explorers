@@ -78,6 +78,7 @@ function homeStore(enterGang, timers = { setTimeout, clearTimeout }) {
     ...model,
     useProlog,
     ...travel,
+    CITY_GANG_GATE: gangModel.CITY_GANG_GATE,
     cityHalteArrival: gangModel.cityHalteArrival,
     ...timers,
   });
@@ -128,7 +129,7 @@ test("the door always leaves: the city gate when the gang cannot be entered", as
   fail.enterHome();
   await fail.leaveHome();
   assert.equal(fail.useHome.getState().inside, false);
-  assert.deepEqual([...fail.useGame.getState().pendingTeleport], [-34.5, 0.83, -47]);
+  assert.deepEqual([...fail.useGame.getState().pendingTeleport], [-25.5, 0.83, 87]);
   const ok = homeStore(async (gang) => {
     gang.setState({ inside: 1 });
     return true;
@@ -159,7 +160,7 @@ test("city fallback invalidates the shared gang ticket before a late response", 
   respond(true);
   await new Promise(setImmediate);
   assert.equal(hung.useGang.getState().inside, null);
-  assert.deepEqual([...hung.useGame.getState().pendingTeleport], [-34.5, 0.83, -47]);
+  assert.deepEqual([...hung.useGame.getState().pendingTeleport], [-25.5, 0.83, 87]);
 });
 
 // Every prolog v2 step (config/world-prolog.php v2.steps) must have a reachable trigger in the client.

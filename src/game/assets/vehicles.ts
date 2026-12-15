@@ -4,7 +4,7 @@ import { motorcycleParts } from "./motorcycle-bodies.ts";
 import { showroomCarParts } from "./showroom-car-bodies.ts";
 import { roadVehicleBody } from "./road-vehicle-bodies.ts";
 import { blueprintBody } from "./blueprint-bodies.ts";
-import { carBlueprint } from "../vehicles/blueprints.ts";
+import { carBlueprint, isSportBody } from "../vehicles/blueprints.ts";
 import { trafficDriverParts } from "./vehicle-driver.ts";
 import type { AssetPart } from "./parts";
 import type { Vec3 } from "../world/layout";
@@ -128,23 +128,85 @@ export function vehicleParts(
     dark = "#202c36",
     glass = "#739ba9";
   const bike = kind === "motorcycle" || kind === "scooter",
-    open = kind === "convertible",
     bajaj = kind === "bajaj",
     jeep = kind === "jeepney",
     truck = kind === "truck";
   const width = d.size[0],
     length = d.size[2],
     radius = d.wheelRadius;
-  const trim = open ? "#e7d9be" : jeep ? "#f5ce57" : metal;
-  const upholstery = open ? "#8255aa" : jeep ? "#d5a267" : "#dac8a7";
+  const trim = jeep ? "#f5ce57" : metal;
+  const upholstery = jeep ? "#d5a267" : "#dac8a7";
   d.wheels.forEach(([x, y, z], wheel) => {
-    add([x, y, z], [radius * 2, 0.23, radius * 2], "#20262c", {
-      shape: "cylinder",
+    const alloy = !truck && !bajaj;
+    add([x, y, z], [radius * 2, 0.23, radius * 2], alloy ? "#191d21" : "#20262c", {
+      shape: alloy ? "showroomTire" : "cylinder",
       rz: Math.PI / 2,
       finish: "rubber",
       wheel,
     });
-    if (truck) {
+    if (alloy) {
+      const side = Math.sign(x),
+        outer = x + side * 0.116;
+      const sporty = isSportBody(model);
+      const aero = model === "baja-ev" || model === "city-car";
+      const rim = radius * (model === "baja-ev" ? 1.28 : sporty ? 1.55 : 1.41);
+      if (model === "baja-ev")
+        add([x, y, z], [1, 1, 1], "#212328", {
+          shape: "baja-ev-tread",
+          finish: "rubber",
+          wheel,
+          detail: true,
+        });
+      const steel = model === "baja-ev" ? "#40474e" : sporty ? "#88939f" : "#aeb9c0";
+      add([x, y, z], [rim, 0.2, rim], "#222931", {
+        shape: "cylinder",
+        rz: Math.PI / 2,
+        finish: "metal",
+        wheel,
+      });
+      add([outer, y, z], [rim, rim, rim], steel, {
+        shape: "rim",
+        ry: Math.PI / 2,
+        finish: "metal",
+        wheel,
+      });
+      add([outer + side * 0.008, y, z], [0.125, 0.04, 0.125], steel, {
+        shape: "cylinder",
+        rz: Math.PI / 2,
+        finish: "metal",
+        wheel,
+      });
+      const spokes = model === "baja-ev" ? 7 : aero ? 6 : 10;
+      if (model === "baja-ev") {
+        add([outer + side * 0.012, y, z], [0.212, 0.036, 0.212], "#292d32", {
+          shape: "cylinder",
+          rz: Math.PI / 2,
+          finish: "metal",
+          wheel,
+        });
+        add([outer + side * 0.032, y, z], [0.08, 0.015, 0.08], "#858d98", {
+          shape: "cylinder",
+          rz: Math.PI / 2,
+          finish: "metal",
+          wheel,
+        });
+      }
+      for (let i = 0; i < spokes; i++) {
+        const angle = (i * 2 * Math.PI) / spokes + (!aero && i % 2 ? -0.25 : 0);
+        add(
+          [outer, y + Math.sin(angle) * rim * 0.27, z + Math.cos(angle) * rim * 0.27],
+          [0.024, aero ? rim * 0.165 : 0.033, rim * 0.46],
+          steel,
+          {
+            shape: "bevel",
+            rx: -angle + (aero ? 0.24 : i % 2 ? -0.11 : 0.11),
+            finish: "metal",
+            wheel,
+            detail: true,
+          },
+        );
+      }
+    } else if (truck) {
       for (const side of [-1, 1]) {
         add([x + side * 0.13, y, z], [radius * 1.48, 0.035, radius * 1.48], "#343e43", {
           shape: "cylinder",
@@ -236,7 +298,7 @@ export function vehicleParts(
     a.push(...roadVehicleBody(kind, d, color, emptyBed));
   } else {
     const [rear, front] = d.cabin,
-      roof = open ? 1.86 : d.roof;
+      roof = d.roof;
     const slope = bajaj ? 0.17 : jeep ? 0.12 : 0.34;
     add([0, 0.29, 0], [width - 0.16, 0.19, length - 0.2], dark, { finish: "rubber" });
     add([0, 0.4, 0], [width - 0.17, 0.14, length - 0.2], color);
@@ -253,13 +315,12 @@ export function vehicleParts(
         shape: "hood",
         ry: Math.PI,
       });
-    if (!open)
-      add(
-        [0, bajaj ? roof - 0.08 : roof, (rear + front - slope) / 2],
-        [width - 0.15, bajaj ? 0.42 : 0.18, front - rear - slope + 0.15],
-        bajaj ? "#252c34" : jeep ? "#264fbd" : color,
-        { shape: bajaj ? "dome" : "coach" },
-      );
+    add(
+      [0, bajaj ? roof - 0.08 : roof, (rear + front - slope) / 2],
+      [width - 0.15, bajaj ? 0.42 : 0.18, front - rear - slope + 0.15],
+      bajaj ? "#252c34" : jeep ? "#264fbd" : color,
+      { shape: bajaj ? "dome" : "coach" },
+    );
     for (const side of [-1, 1]) {
       add([side * (width / 2 - 0.09), 0.55, 0], [0.15, 0.28, length - 0.45], color);
       add([side * (width / 2 - 0.015), 0.44, 0], [0.06, 0.07, length - 0.35], trim, {
@@ -269,20 +330,15 @@ export function vehicleParts(
         [side * (width / 2 - 0.15), 1.13, front],
         [side * (width / 2 - 0.23), roof - 0.03, front - slope],
         0.105,
-        open ? trim : color,
+        color,
       );
-      if (!open)
-        beam(
-          [side * (width / 2 - 0.15), 1.09, rear],
-          [side * (width / 2 - 0.23), roof - 0.04, rear + 0.18],
-          0.12,
-          bajaj ? dark : color,
-        );
-      add(
-        [side * (width / 2 + 0.045), 1.34, front - 0.03],
-        [0.23, 0.15, 0.25],
-        open ? trim : color,
+      beam(
+        [side * (width / 2 - 0.15), 1.09, rear],
+        [side * (width / 2 - 0.23), roof - 0.04, rear + 0.18],
+        0.12,
+        bajaj ? dark : color,
       );
+      add([side * (width / 2 + 0.045), 1.34, front - 0.03], [0.23, 0.15, 0.25], color);
       add([side * (width / 2 + 0.165), 1.34, front - 0.045], [0.018, 0.105, 0.18], glass, {
         finish: "glass",
         detail: true,
@@ -299,13 +355,12 @@ export function vehicleParts(
       [-width / 2 + 0.2, roof - 0.02, front - slope],
       [width / 2 - 0.2, roof - 0.02, front - slope],
       0.07,
-      open ? trim : color,
+      color,
     );
-    if (!open)
-      add([0, (roof + 1.17) / 2, rear + 0.09], [width - 0.38, roof - 1.27, 0.025], glass, {
-        finish: "window",
-        rx: Math.atan2(0.18, roof - 1.27),
-      });
+    add([0, (roof + 1.17) / 2, rear + 0.09], [width - 0.38, roof - 1.27, 0.025], glass, {
+      finish: "window",
+      rx: Math.atan2(0.18, roof - 1.27),
+    });
     for (const [i, seat] of d.seats.entries()) {
       const [x, y, z] = seat.cushion;
       add(seat.foot, [0.63, 0.025, 0.38], dark, { finish: "rubber", detail: true });
@@ -320,7 +375,7 @@ export function vehicleParts(
         detail: true,
       });
       for (const dx of [-0.16, 0, 0.16])
-        add([x + dx, y + 0.32, z - 0.208], [0.014, 0.43, 0.014], open ? "#bba0d6" : "#b99f7e", {
+        add([x + dx, y + 0.32, z - 0.208], [0.014, 0.43, 0.014], "#b99f7e", {
           finish: "fabric",
           detail: true,
           rx: -0.08,
@@ -333,21 +388,19 @@ export function vehicleParts(
         finish: "metal",
         door: i,
       });
-      if (!open) {
-        add([seat.hinge[0], (roof + 1.3) / 2, z], [0.026, roof - 1.4, len - 0.12], glass, {
-          shape: "sideWindow",
-          finish: "window",
-          door: i,
-        });
-        add([seat.hinge[0], roof - 0.12, z], [0.065, 0.08, len - 0.13], color, { door: i });
-        beam(
-          [seat.hinge[0], 1.25, z - len / 2 + 0.05],
-          [seat.hinge[0], roof - 0.14, z - len / 2 + 0.15],
-          0.075,
-          color,
-          { door: i },
-        );
-      }
+      add([seat.hinge[0], (roof + 1.3) / 2, z], [0.026, roof - 1.4, len - 0.12], glass, {
+        shape: "sideWindow",
+        finish: "window",
+        door: i,
+      });
+      add([seat.hinge[0], roof - 0.12, z], [0.065, 0.08, len - 0.13], color, { door: i });
+      beam(
+        [seat.hinge[0], 1.25, z - len / 2 + 0.05],
+        [seat.hinge[0], roof - 0.14, z - len / 2 + 0.15],
+        0.075,
+        color,
+        { door: i },
+      );
       add([seat.hinge[0] + side * 0.085, 1.11, z - 0.31], [0.035, 0.05, 0.21], trim, {
         finish: "metal",
         door: i,
@@ -389,7 +442,7 @@ export function vehicleParts(
           detail: true,
         });
     add([0, 0.48, length / 2 + 0.1], [0.34, 0.09, 0.015], "#f4e4a2");
-    if (open || jeep || bajaj)
+    if (jeep || bajaj)
       for (const side of [-1, 1])
         add(
           [side * d.headlights.x, d.headlights.y, d.headlights.z - 0.025],
@@ -453,39 +506,7 @@ export function vehicleParts(
       }
       if (kind === "angkot") add([0, roof + 0.11, 0.67], [0.84, 0.16, 0.25], "#f8e5bb");
     }
-    if (open) {
-      add([0, 1.1, -1.35], [width - 0.22, 0.2, 1.1], color, { shape: "hood", ry: Math.PI });
-      for (const side of [-1, 1])
-        beam([side * 0.49, 1.45, -0.52], [side * 0.49, 1.61, -0.52], 0.08, metal, {
-          finish: "metal",
-          detail: true,
-        });
-    }
   }
-  if (model !== kind && !blueprint) a.push(...garasiTrim(model, d.size, d.roof, color));
   if (rider) a.push(...trafficDriverParts(d, bike));
-  return a;
-}
-/** Luxury van trim; the other Garasi cars now have their own blueprint shells. */
-function garasiTrim(
-  model: VehicleKind,
-  [w, , l]: Vec3,
-  roof: number,
-  color: string,
-): VehiclePart[] {
-  const chrome = "#dfe5e6",
-    black = "#1b2026",
-    a: VehiclePart[] = [];
-  const add = (p: Vec3, s: Vec3, c: string, extra: Partial<VehiclePart> = {}) =>
-    a.push({ p, s, color: c, shape: "box", ...extra });
-  const front = l / 2;
-  if (model === "luxury-van") {
-    add([0, 0.86, front - 0.005], [1.3, 0.5, 0.04], chrome, { finish: "metal" }); // big chrome grille
-    for (let y = 0.7; y < 1.1; y += 0.1) add([0, y, front + 0.01], [1.24, 0.025, 0.02], black);
-    for (const side of [-1, 1]) {
-      add([side * (w / 2 + 0.005), 1.22, -0.2], [0.02, 0.05, l - 1.4], chrome, { finish: "metal" }); // window line
-      add([side * (w / 2 + 0.005), 0.98, -0.7], [0.025, 0.03, 1.6], black); // sliding door rail
-    }
-  }
   return a;
 }

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { create } from 'zustand';
+import { CITY_GANG_GATE } from '../src/game/gang/model.ts';
 
 const compiled = ts.transpileModule(readFileSync(new URL('../src/game/ojek/store.ts', import.meta.url), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -15,7 +16,7 @@ const snapshot = (hasWarung = true) => ({ motors: [], spots: [], payment,
 function setup(request) {
   const useWarung = create(() => ({ data: { warung: { id: 1, cash: 50000 }, savings: 0 } }));
   const useUsaha = create(() => ({ data: { kas: 50000 } }));
-  const useGang = create(() => ({ inside: null, data: { layout: { gate: { x: -30, z: -60 }, origin: [6000, 0, 3000] } } }));
+  const useGang = create(() => ({ inside: null, data: { layout: { gate: CITY_GANG_GATE, origin: [6000, 0, 3000] } } }));
   const useGame = create((set) => ({ playerPos: [6004, .83, 3020], waypoint: null,
     setWaypoint: (waypoint) => set({ waypoint }), setToast: (toast) => set({ toast }) }));
   const useMobility = create(() => ({ vehicles: [] }));
@@ -75,7 +76,7 @@ test('ordering in a gang keeps the passenger there and guides the driver through
   assert.equal(s.useGame.getState().pendingTeleport, undefined);
   s.useGang.setState({ inside: null });
   assert.equal(s.ojekWaypoint(pickup).x, -30);
-  assert.equal(s.ojekWaypoint(pickup).z, -62);
+  assert.equal(s.ojekWaypoint(pickup).z, CITY_GANG_GATE.z + 2, 'cross the southern gate toward Kampung');
   s.useGang.setState({ inside: 7 });
   assert.equal(s.ojekWaypoint(pickup), pickup);
   s.useGang.setState({ inside: 1 });

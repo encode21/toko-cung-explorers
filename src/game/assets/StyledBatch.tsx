@@ -1,10 +1,9 @@
 /** @jsxImportSource @/game/jsx */
 import { useOwnedInstancedMesh } from "@/game/engine/use-owned-instanced-mesh";
-import { useLayoutEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   hoodGeometry,
   sideWindowGeometry,
@@ -17,6 +16,7 @@ import {
 import type { AssetPart, Finish, Shape } from "./parts";
 import { BRICK_FINISH } from "./brick-finish";
 import { blueprintGeometries } from "./blueprint-geometry";
+import { mergeParts } from "./merge-parts";
 
 import { motorcycleGeometries } from "./motorcycle-geometry";
 import { showroomCarGeometries, showroomTireGeometry } from "./showroom-car-geometry";
@@ -42,10 +42,12 @@ const geometry = {
   cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 12),
   cone: new T.CylinderGeometry(0.12, 0.5, 1, 12),
   ring: new T.TorusGeometry(0.37, 0.13, 6, 16),
+  rim: new T.TorusGeometry(0.477, 0.023, 5, 28),
   dome: new T.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
 };
 const finishes: Record<Finish, [number, number]> = {
-  autoPaint: [0.34, 0.2],
+  autoPaint: [0.28, 0.28],
+  brushedSteel: [0.32, 0.36],
   autoGlass: [0.24, 0.3],
   paint: [0.48, 0.08],
   plastic: [0.7, 0],
@@ -79,43 +81,118 @@ const materials = Object.fromEntries(
 ) as Record<Finish, T.MeshStandardMaterial>;
 // Player rides only: clearcoat paint and clear glass reflect the scene environment map (mid/high tiers).
 const glossyPaint = new T.MeshPhysicalMaterial({
-  roughness: 0.42,
-  metalness: 0.05,
-  clearcoat: 1,
-  clearcoatRoughness: 0.04,
-  envMapIntensity: 0.32,
+  roughness: 0.23,
+  metalness: 0.4,
+  clearcoat: 0.64,
+  clearcoatRoughness: 0.18,
+  envMapIntensity: 1.06,
+});
+const brushedSteel = new T.MeshStandardMaterial({
+  roughness: 0.235,
+  metalness: 0.79,
+  envMapIntensity: 1.52,
 });
 const glossyGlass = new T.MeshPhysicalMaterial({
-  color: "#2b3c47",
-  roughness: 0.03,
+  color: "#8aacc1",
+  roughness: 0.1,
   metalness: 0.1,
-  envMapIntensity: 0.6,
+  envMapIntensity: 1.25,
   transparent: true,
-  opacity: 0.5,
+  opacity: 0.64,
   depthWrite: false,
   side: T.DoubleSide,
 });
 const GLOSSY: Partial<Record<Finish, T.Material>> = {
   paint: glossyPaint,
   autoPaint: glossyPaint,
+  brushedSteel,
   glass: glossyGlass,
   window: glossyGlass,
   autoGlass: glossyGlass,
 };
-/** The scene env map is mostly black; glossy panels get their own studio reflections, built once. */
+/** A shared panoramic reflection probe, without six extra scene renders on every frame. */
+function streetReflections() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createLinearGradient(0, 0, 0, 512);
+  gradient.addColorStop(0, "#5993d5");
+  gradient.addColorStop(0.46, "#eff8ff");
+  gradient.addColorStop(0.5, "#a7bacb");
+  gradient.addColorStop(0.51, "#444854");
+  gradient.addColorStop(1, "#25282e");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 32; i++) {
+    const x = i * 32;
+    const top = 95 + Math.round(70 * (1 + Math.sin(i * 17.74)));
+    ctx.fillStyle = ["#506987", "#303949", "#7892ae", "#344456"][i % 4]!;
+    ctx.fillRect(x, top, 31, 265 - top);
+    ctx.fillStyle = i % 3 === 0 ? "#ccdbe6" : "#182536";
+    for (let j = 0; j < 4; j++) ctx.fillRect(x + 8 * j, top, 1, 260 - top);
+    for (let y = top; y < 260; y += 9) ctx.fillRect(x, y, 31, 1);
+    ctx.fillStyle = "#edf5ff";
+    ctx.fillRect(x, top, 1.5, 255 - top);
+  }
+  const panorama = new T.CanvasTexture(canvas);
+  panorama.colorSpace = T.SRGBColorSpace;
+  panorama.mapping = T.EquirectangularReflectionMapping;
+  return panorama;
+}
 function useGlossyReflections(enabled: boolean | undefined) {
-  const gl = useThree((state) => state.gl);
   useLayoutEffect(() => {
     if (!enabled || glossyPaint.envMap) return;
-    const pmrem = new T.PMREMGenerator(gl);
-    const room = new RoomEnvironment();
-    glossyPaint.envMap = glossyGlass.envMap = pmrem.fromScene(room, 0.04).texture;
-    glossyPaint.needsUpdate = glossyGlass.needsUpdate = true;
-    room.dispose();
-    pmrem.dispose();
-  }, [enabled, gl]);
+    // The garage and the world own separate WebGL contexts. Let each renderer
+    // prefilter the shared panorama rather than sharing a GPU render target.
+    glossyPaint.envMap = glossyGlass.envMap = brushedSteel.envMap = streetReflections();
+    glossyPaint.needsUpdate = glossyGlass.needsUpdate = brushedSteel.needsUpdate = true;
+  }, [enabled]);
 }
 type AnimatePart = (part: AssetPart, object: T.Object3D) => boolean;
+/** Up to this many baked vertices per shape group, one merged mesh beats instancing (same single bounding
+ * sphere either way); larger groups stay instanced to keep their geometry shared. */
+const MERGE_VERTS = 30000;
+const vertsOf = (g: T.BufferGeometry) => g.index?.count ?? g.getAttribute("position").count;
+const vertexColored = new Map<T.Material, T.Material>();
+function withVertexColors(material: T.Material) {
+  let m = vertexColored.get(material);
+  if (!m) {
+    m = material.clone();
+    (m as T.MeshStandardMaterial).vertexColors = true;
+    // Same reflections as the shared glossy material once useGlossyReflections fills it in.
+    m.onBeforeRender = () => {
+      const source = material as T.MeshStandardMaterial,
+        target = m as T.MeshStandardMaterial;
+      if (target.envMap !== source.envMap) {
+        target.envMap = source.envMap;
+        target.needsUpdate = true;
+      }
+    };
+    vertexColored.set(material, m);
+  }
+  return m;
+}
+function Merged({
+  items,
+  finish,
+  glossy,
+}: {
+  items: AssetPart[];
+  finish: Finish;
+  glossy?: boolean | undefined;
+}) {
+  const merged = useMemo(() => mergeParts(items, (p) => geometry[p.shape ?? "bevel"]), [items]);
+  useEffect(() => () => merged.dispose(), [merged]);
+  return (
+    <mesh
+      geometry={merged}
+      material={withVertexColors((glossy && GLOSSY[finish]) || materials[finish])}
+      castShadow
+      receiveShadow
+    />
+  );
+}
 function Instances({
   items,
   shape,
@@ -181,8 +258,10 @@ export function StyledBatch({
   glossy?: boolean | undefined;
 }) {
   useGlossyReflections(glossy);
-  const groups = useMemo(() => {
+  const { groups, merged } = useMemo(() => {
     const map = new Map<string, { items: AssetPart[]; shape: Shape; finish: Finish }>();
+    const probe = new T.Object3D();
+    const still = new Map<Finish, AssetPart[]>();
     for (const part of items) {
       const shape = part.shape ?? "bevel",
         finish = part.finish ?? "paint",
@@ -190,12 +269,25 @@ export function StyledBatch({
       if (!map.has(key)) map.set(key, { items: [], shape, finish });
       map.get(key)!.items.push(part);
     }
-    return [...map];
-  }, [items]);
+    for (const [key, group] of map) {
+      if (group.items.length * vertsOf(geometry[group.shape]) > MERGE_VERTS) continue;
+      // animate() decides per part, not per frame (VehicleModel: wheels/doors only).
+      const moving = animate ? group.items.filter((p) => animate(p, probe)) : [];
+      const fixed = group.items.filter((p) => !moving.includes(p));
+      if (!fixed.length) continue;
+      still.set(group.finish, [...(still.get(group.finish) ?? []), ...fixed]);
+      if (moving.length) group.items = moving;
+      else map.delete(key);
+    }
+    return { groups: [...map], merged: [...still] };
+  }, [items, animate]);
   return (
     <group>
       {groups.map(([key, value]) => (
         <Instances key={key} {...value} animate={animate} glossy={glossy} />
+      ))}
+      {merged.map(([finish, parts]) => (
+        <Merged key={finish} items={parts} finish={finish} glossy={glossy} />
       ))}
     </group>
   );

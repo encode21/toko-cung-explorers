@@ -134,6 +134,23 @@ function thump(
   osc.stop(now + duration + 0.02);
 }
 
+/** Short overlapping rasps along a panel, without the crash thump or glass. */
+export function playScrapeSfx(level: number) {
+  const ctx = getAudioContext();
+  if (!ctx || !worldAudioAudible()) return;
+  const out = audioBus("vehicle");
+  const gain = clamp01(level);
+  for (let i = 0; i < 5; i++)
+    noiseBurst(
+      ctx,
+      out,
+      0.15,
+      gain * (0.08 + Math.random() * 0.09),
+      1600 + Math.random() * 3400,
+      i * 0.038,
+    );
+}
+
 /** Bunyi tabrakan — truk lebih berat/keras dari mobil. */
 export async function playImpactSfx(kind: VehicleKind = "car", level = 1) {
   const ctx = getAudioContext();
@@ -194,8 +211,7 @@ export function playNpcHitSfx(level: number, airTime: number) {
   noiseBurst(ctx, out, 0.16, 0.12 * (0.4 + l * 0.6), 900, airTime); // scuff/slide
 }
 
-/** Gearbox: an upshift clunks (sport engines add an exhaust pop); a downshift is a softer click. */
-/** Rem singkat (opsional, pelan). */
+/** Short road scuff for nearby ambient traffic. Ridden vehicles use continuous tire contact. */
 let lastBrakeAt = 0;
 export async function playBrakeSfx(level = 1) {
   const ctx = getAudioContext();
@@ -203,9 +219,8 @@ export async function playBrakeSfx(level = 1) {
   if (!ctx || !worldAudioAudible() || now - lastBrakeAt < 650 || level <= 0) return;
   lastBrakeAt = now;
   const out = audioBus("vehicle");
-  if (playTransportSound(ctx, out, "brake", 0.19 * level)) return;
-  noiseBurst(ctx, out, 0.22, 0.08 * level, 1800);
-  thump(ctx, out, 220, 0.05 * level, 0.15);
+  noiseBurst(ctx, out, 0.31, 0.075 * level, 640);
+  noiseBurst(ctx, out, 0.19, 0.024 * level, 1100, 0.045);
 }
 
 let lastStepAt = 0;

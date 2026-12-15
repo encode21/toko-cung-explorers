@@ -1,4 +1,6 @@
 /** One elected connected/visible peer owns traffic. Followers never simulate on missing data. */
+import { useDents, recordDent, repairVehicle } from "../vehicles/damage";
+import { useMobility, mobilityNow } from "../mobility/store";
 import { useOps } from "@/state/ops-store";
 import { createId } from "@/lib/id";
 import { useNet } from "@/net/net-store";
@@ -15,6 +17,7 @@ import {
 export type { TrafficSnap } from "./traffic-protocol";
 export const trafficDistances = new Map<string, Omit<TrafficVehicleSnap, "id">>();
 let latest: TrafficSnap | null = null;
+let lastDamageSync = -Infinity;
 let receivedAt = 0,
   lastPublishAt = 0,
   sequence = 0;
@@ -57,6 +60,7 @@ export function isTrafficHost() {
 }
 export function resetTrafficSync() {
   latest = null;
+  lastDamageSync = -Infinity;
   owner = null;
   receivedAt = 0;
   lastPublishAt = 0;
@@ -77,6 +81,18 @@ export function handleTrafficSnap(snap: TrafficSnap) {
   if (latest?.epoch === snap.epoch && snap.seq <= latest.seq) return;
   if (latest && latest.epoch !== snap.epoch) retired.add(latest.epoch);
   latest = snap;
+  for (const v of snap.vehicles) if (!v.active && v.state !== "SPAWNING") repairVehicle(v.id);
+  // Periodic recovery for late joiners, including parked cars with no driver pose stream.
+  if (snap.dents) {
+    const rides = useMobility.getState().vehicles ?? [];
+    for (const d of snap.dents)
+      if (
+        d.at <= mobilityNow() + 5000 &&
+        (snap.vehicles.some((v) => v.id === d.id && v.active) ||
+          rides.some((v) => `ride-${v.id}` === d.id))
+      )
+        recordDent(d);
+  }
   receivedAt = performance.now();
   useOps.setState({
     truck: snap.truck,
@@ -103,7 +119,7 @@ export function maybePublishTraffic(nowMs: number, force = false) {
   const channel = getActiveChannel();
   if (!channel) return;
   const vehicles = [...trafficDistances].map(([id, v]) => ({ id, ...v }));
-  if (vehicles.length !== VEHICLE_IDS.length) return;
+  if (!VEHICLE_IDS.every((id) => trafficDistances.has(id))) return;
   const nextSignature = JSON.stringify([
     useOps.getState().truck,
     vehicles.map((v) => [v.id, v.active, v.state, v.routeId]),
@@ -124,6 +140,10 @@ export function maybePublishTraffic(nowMs: number, force = false) {
     vehicles,
     packingBusy: useOps.getState().packingBusy,
   };
+  if (nowMs - lastDamageSync >= 1000) {
+    lastDamageSync = nowMs;
+    payload.dents = Object.values(useDents.getState());
+  }
   latest = payload;
   void channel.send({ type: "broadcast", event: "traffic", payload });
 }

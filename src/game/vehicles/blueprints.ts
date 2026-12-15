@@ -20,6 +20,37 @@ export const CAR_BLUEPRINTS = {
       [-1.18, -0.06],
     ],
   },
+  "luxury-van": {
+    name: "MPV Premium",
+    width: 2.1,
+    length: 5,
+    roof: 2.34,
+    seat: 0.8,
+    belt: 1.34,
+    radius: 0.4,
+    axles: [-1.4, 1.4],
+    cabin: [-2.23, 1.72],
+    roofEnds: [-2.01, 0.84],
+    rows: [0.54, -0.65],
+    doors: [
+      [0.02, 1.26],
+      [-1.34, -0.02],
+    ],
+  },
+  convertible: {
+    name: "Roadster",
+    width: 2.04,
+    length: 4.4,
+    roof: 1.84,
+    seat: 0.8,
+    belt: 1.14,
+    radius: 0.4,
+    axles: [-1.4, 1.4],
+    cabin: [-0.93, 1.1],
+    roofEnds: [-0.7, 0.31],
+    rows: [-0.1],
+    doors: [[-0.78, 0.78]],
+  },
   sport: {
     name: "Sedan Sport Spoiler",
     width: 2.14,
@@ -29,8 +60,8 @@ export const CAR_BLUEPRINTS = {
     belt: 1.13,
     radius: 0.39,
     axles: [-1.58, 1.59],
-    cabin: [-1.32, 1.0],
-    roofEnds: [-0.93, 0.32],
+    cabin: [-1.92, 1.32],
+    roofEnds: [-0.77, 0.18],
     rows: [-0.12],
     doors: [[-0.93, 0.83]],
   },
@@ -43,8 +74,8 @@ export const CAR_BLUEPRINTS = {
     belt: 1.2,
     radius: 0.4,
     axles: [-1.54, 1.57],
-    cabin: [-1.63, 1.24],
-    roofEnds: [-1.03, 0.51],
+    cabin: [-1.84, 1.35],
+    roofEnds: [-1.01, 0.43],
     rows: [0.42, -0.68],
     doors: [[-1.03, 1.05]],
   },
@@ -77,6 +108,23 @@ export const CAR_BLUEPRINTS = {
     doors: [
       [0.15, 1.31],
       [-0.9, 0.1],
+    ],
+  },
+  "baja-ev": {
+    name: "Baja EV",
+    width: 2.24,
+    length: 5.76,
+    roof: 2.04,
+    seat: 0.715,
+    belt: 1.28,
+    radius: 0.455,
+    axles: [-1.78, 1.78],
+    cabin: [-1.18, 2.02],
+    roofEnds: [0.08, 0.08],
+    rows: [0.5, -0.5],
+    doors: [
+      [0.016, 1.1],
+      [-1.1, 0.004],
     ],
   },
   mpv: {
@@ -114,7 +162,7 @@ export const CAR_BLUEPRINTS = {
     ],
   },
   "city-car": {
-    name: "AirEV",
+    name: "Kancil Kota",
     width: 1.88,
     length: 3.5,
     roof: 2.25,
@@ -134,6 +182,14 @@ export function carBlueprint(model: string): BlueprintModel | undefined {
   return Object.hasOwn(CAR_BLUEPRINTS, model) ? (model as BlueprintModel) : undefined;
 }
 
+export function isSportBody(model: string | undefined) {
+  return model === "sport" || model === "sedan" || model === "convertible";
+}
+
+export function sculptedNose(model: string | undefined) {
+  return isSportBody(model) || model === "car" || model === "mpv" || model === "luxury-van";
+}
+
 export function blueprintDefinition(model: BlueprintModel): VehicleDefinition {
   const b = CAR_BLUEPRINTS[model];
   const seats: VehicleSeatDefinition[] = b.rows.flatMap((z, row) =>
@@ -141,7 +197,7 @@ export function blueprintDefinition(model: BlueprintModel): VehicleDefinition {
       const bed = model === "pickup" && row === 1;
       const doorRow = Math.min(row, b.doors.length - 1);
       const [rear, front] = b.doors[doorRow]!;
-      const x = side * 0.47,
+      const x = side * (model === "convertible" || model === "luxury-van" ? 0.49 : 0.47),
         y = b.seat;
       return {
         cushion: [x, y, z] as Vec3,
@@ -160,7 +216,7 @@ export function blueprintDefinition(model: BlueprintModel): VehicleDefinition {
   const height = b.roof + 0.08;
   return {
     size: [b.width, height, b.length],
-    roof: b.roof,
+    roof: model === "convertible" ? 0 : b.roof,
     collision: {
       half: [b.width / 2, (height - 0.22) / 2, b.length / 2],
       centerY: (height + 0.22) / 2,
@@ -172,7 +228,14 @@ export function blueprintDefinition(model: BlueprintModel): VehicleDefinition {
     wheelRadius: b.radius,
     headlights: {
       x: b.width * 0.32,
-      y: model === "city-car" ? 0.84 : model === "sport" ? 0.68 : b.belt - 0.36,
+      y:
+        model === "city-car"
+          ? 0.84
+          : model === "baja-ev"
+            ? 1.15
+            : model === "sport"
+              ? 0.68
+              : b.belt - 0.36,
       z: b.length / 2 - 0.018,
       round: model === "pickup",
     },

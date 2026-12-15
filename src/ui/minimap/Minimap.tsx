@@ -1,3 +1,4 @@
+import { drawJakartaMap } from "./jakarta-map";
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
 import { useGang, useGangMap } from "@/game/gang/store";
 import { useIncidents } from "@/game/incidents/store";
@@ -9,10 +10,10 @@ import {
   isMountainPosition,
 } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
-import { CITY_LAKE } from "@/game/world/expansion-plan";
+import { CITY_LAKE, EXPANSION_DESTINATIONS } from "@/game/world/expansion-plan";
 import { CITY_HALL_TERRACE } from "@/game/world/civic-layout";
 import { MOSQUE_TERRACE } from "@/game/world/mosque-layout";
-import { islandOutline } from "@/game/swimming/model";
+import { CITY_BEACH_BOUNDS } from "@/game/swimming/model";
 import { useClub } from "@/game/club/store";
 import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
 import { useEffect, useRef } from "react";
@@ -38,6 +39,7 @@ import { MAP_PALETTE as MAP } from "./map-palette";
  * Palette shared by HUD minimap and full map (canvas cannot read CSS tokens).
  * Compact mode only simplifies geometry — colors stay identical to the full map.
  */
+const MAP_STOPS = [...SHELVES, ...VENUE_DESTINATIONS, ...EXPANSION_DESTINATIONS];
 const STORE_CENTER = {
   x: (STORE.minX + STORE.maxX) / 2,
   z: (STORE.minZ + STORE.maxZ) / 2,
@@ -269,18 +271,10 @@ function CityMinimap({
       const coast = (target: CanvasRenderingContext2D) => {
         target.fillStyle = "#4aafc4";
         target.fillRect(0, 0, size, height);
-        for (const [inset, color] of [
-          [0, "#efdaad"],
-          [2, MAP.ground],
-        ] as const) {
-          target.beginPath();
-          islandOutline(inset).forEach(([x, z], i) =>
-            i ? target.lineTo(X(x), Y(z)) : target.moveTo(X(x), Y(z)),
-          );
-          target.closePath();
-          target.fillStyle = color;
-          target.fill();
-        }
+        const beach = CITY_BEACH_BOUNDS;
+        target.fillStyle = "#efdaad";
+        target.fillRect(...rect(beach.minX, beach.minZ, beach.maxX, beach.maxZ));
+        drawJakartaMap(target, cx, cz, size, height, k, detailed);
         target.fillStyle = MAP.pedestrian;
         for (const terrace of [MOSQUE_TERRACE.bounds, CITY_HALL_TERRACE.bounds])
           target.fillRect(...rect(terrace.minX, terrace.minZ, terrace.maxX, terrace.maxZ));
@@ -373,6 +367,18 @@ function CityMinimap({
           fillZones(PARKING, MAP.parking);
           fillZones(PEDESTRIAN, MAP.pedestrian);
           fillZones(CROSSWALKS, MAP.crosswalk);
+          if (terrainOnly && k >= 1.5) {
+            background.save();
+            background.fillStyle = "#755e48";
+            background.textAlign = "center";
+            background.textBaseline = "middle";
+            background.font = "600 11px sans-serif";
+            background.fillText("Jl. Utama", X(-48), Y(20), 28 * k);
+            background.translate(X(-30), Y(47));
+            background.rotate(-Math.PI / 2);
+            background.fillText("Jl. Kampung", 0, 0, 36 * k);
+            background.restore();
+          }
 
           for (const lot of BUILDING_LOTS) {
             if (lot.id === "toko-cung") continue;
@@ -509,10 +515,11 @@ function CityMinimap({
         ctx.fillText("!", X(incident.at[0]), Y(incident.at[2]) + 4);
         ctx.restore();
       }
-      for (const s of venue || mountain ? [] : [...SHELVES, ...VENUE_DESTINATIONS]) {
+      for (const s of venue || mountain ? [] : MAP_STOPS) {
         const selected = waypoint === s.id;
         const x = X(s.position[0]);
         const y = Y(s.position[2]);
+        if (x < -10 || y < -10 || x > size + 10 || y > height + 10) continue;
         ctx.fillStyle = selected ? MAP.waypoint : MAP.shelf;
         ctx.beginPath();
         ctx.arc(x, y, selected ? 5 : 3, 0, Math.PI * 2);

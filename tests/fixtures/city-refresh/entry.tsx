@@ -10,7 +10,6 @@ import { PrincipalBuilding } from "@/game/dungeon/DungeonScene";
 import { ClubFacade } from "@/game/club/ClubFacade";
 import { SwimmingBeach } from "@/game/swimming/SwimmingBeach";
 import { FishingSpot } from "@/game/fishing/FishingSpot";
-import { PlazaObby } from "@/game/obby/PlazaObby";
 import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
@@ -50,7 +49,6 @@ function Scene() {
           <ClubFacade />
           <SwimmingBeach />
           <FishingSpot />
-          <PlazaObby />
         </>
       ) : (
         <>

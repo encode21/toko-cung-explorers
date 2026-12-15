@@ -1,11 +1,14 @@
 export type VehicleState =
   "SPAWNING" | "MOVING" | "WAITING" | "PARKED" | "RECOVERING" | "DESPAWNING";
+import { CITY_CARS } from "./city-routes";
+import { validDent, type Dent } from "../vehicles/collision";
 import { VEHICLE_IDS } from "./fleet";
 export { VEHICLE_IDS } from "./fleet";
 export const ROUTE_IDS = [
   "neighborhood",
   "west-to-north",
   "eastbound",
+  "jalan-lingkar",
   "delivery-in",
   "delivery-out",
 ] as const;
@@ -25,6 +28,7 @@ export interface TrafficSnap {
   truck: "away" | "incoming" | "loading" | "leaving";
   vehicles: TrafficVehicleSnap[];
   packingBusy?: boolean;
+  dents?: Dent[];
 }
 export function validTrafficSnapshot(s: TrafficSnap) {
   return (
@@ -35,17 +39,22 @@ export function validTrafficSnapshot(s: TrafficSnap) {
     s.seq > 0 &&
     ["away", "incoming", "loading", "leaving"].includes(s.truck) &&
     (s.packingBusy === undefined || typeof s.packingBusy === "boolean") &&
+    (s.dents === undefined ||
+      (Array.isArray(s.dents) && s.dents.length <= 128 && s.dents.every(validDent))) &&
     Array.isArray(s.vehicles) &&
-    s.vehicles.length === VEHICLE_IDS.length &&
+    s.vehicles.length <= VEHICLE_IDS.length + CITY_CARS.size &&
+    VEHICLE_IDS.every((id) => s.vehicles.some((v) => v?.id === id)) &&
     new Set(s.vehicles.map((v) => v?.id)).size === s.vehicles.length &&
     s.vehicles.every(
       (v) =>
         !!v &&
-        (VEHICLE_IDS as readonly string[]).includes(v.id) &&
-        (ROUTE_IDS as readonly string[]).includes(v.routeId ?? "") &&
+        (CITY_CARS.has(v.id)
+          ? CITY_CARS.get(v.id) === v.routeId
+          : VEHICLE_IDS.includes(v.id) &&
+            (ROUTE_IDS as readonly string[]).includes(v.routeId ?? "")) &&
         Number.isFinite(v.distance) &&
         v.distance >= 0 &&
-        v.distance < 2000 &&
+        v.distance < 2500 &&
         Number.isFinite(v.speed) &&
         v.speed >= 0 &&
         v.speed <= 10 &&

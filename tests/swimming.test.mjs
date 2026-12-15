@@ -16,7 +16,7 @@ import {
   BEACH_BOUNDS,
   CITY_BEACH_BOUNDS,
   BEACH_DESTINATION,
-  islandOutline,
+  CITY_LAND,
   CITY_WATERLINE,
   beachTerrain,
   beachFloorY,
@@ -34,10 +34,14 @@ import {
 test("water depth and hysteresis distinguish land, shallows, deep water, and a raised pier", () => {
   assert.equal(waterAt(0, 0), null);
   assert.equal(waterAt(42, -45), null, "Removed fishing pond is dry land");
-  assert.equal(shouldSwim(waterAt(-78, -71), -2.4, false), true, "Fishing pier faces the open sea");
-  assert.equal(shouldSwim(waterAt(-78, -66), 0.2, false), false, "dock remains dry");
+  assert.equal(
+    shouldSwim(waterAt(-564, -71), -2.4, false),
+    true,
+    "Fishing pier faces the open sea",
+  );
+  assert.equal(shouldSwim(waterAt(-564, -66), 0.2, false), false, "dock remains dry");
   assert.equal(shouldSwim(waterAt(52.8, -45), -0.1, true), false, "shallows allow exiting");
-  const deep = waterAt(-45, -42);
+  const deep = waterAt(-565, -42);
   const s = deep.surface;
   assert.equal(shouldSwim(deep, s - 1.22, false), true);
   assert.equal(shouldSwim(deep, 0.2, true), false, "dry feet on a pier override water below");
@@ -50,6 +54,11 @@ test("water depth and hysteresis distinguish land, shallows, deep water, and a r
     assert(Math.abs(y - (BEACH.surface - 0.1)) < 0.001, "buoyancy converges without sinking");
   }
 });
+// The headland is entirely inside this tile. Only the straight western coast reaches its edges.
+function coastEdgeY(x) {
+  const offshore = -540 - x;
+  return -0.04 - (BEACH.depth + 0.04) * Math.min(1, Math.max(0, offshore / 12));
+}
 test("open coast seabed has dry inland edges and remains deep toward the ocean", () => {
   const { vertices, indices } = beachTerrain();
   assert(vertices.every(Number.isFinite));
@@ -70,8 +79,8 @@ test("open coast seabed has dry inland edges and remains deep toward the ocean",
       z === BEACH_BOUNDS.maxZ
     )
       assert(
-        Math.abs(y + BEACH.depth + 0.08) < 0.00001,
-        "outer edge stays submerged instead of forming a closed rim",
+        Math.abs(y - coastEdgeY(x, z)) < 0.00001,
+        "ocean tile meets the mainland and stays submerged along exposed edges",
       );
   }
 });
@@ -119,7 +128,12 @@ test("beach guidance uses the shop frontage and west footpath instead of the bus
   assert.deepEqual(beachApproach([26.2, 0.83, -8.5]), [10.4, 0, -8.5]);
   assert.deepEqual(beachApproach([10.4, 0.83, -8.5]), [10.4, 0, 10.8]);
   assert.deepEqual(beachApproach([10.4, 0.83, 10.8]), [-64, 0, 10.8]);
-  assert.deepEqual(beachApproach([-64, 0.83, 10.8]), BEACH_DESTINATION.position);
+  assert.deepEqual(beachApproach([-64, 0.83, 10.8]), [-65, 0, 13.2]);
+  assert.deepEqual(beachApproach([-65, 0.83, 13.2]), [-530, 0, 13.2]);
+  assert.deepEqual(beachApproach([-530, 0.83, 13.2]), BEACH_DESTINATION.position);
+  assert.deepEqual(beachApproach([-564, 1.03, -66]), [-564, 0.2, -47]);
+  assert.deepEqual(beachApproach([-564, 1.03, -47]), [-534, 0, -47]);
+  assert.deepEqual(beachApproach([-534, 0.83, -47]), [-534, 0, 0]);
   assert.deepEqual(beachApproach([0, 0.83, -25]), [10.4, 0, -25]);
 });
 
@@ -129,13 +143,15 @@ test("the relocated beach has dry access, open sloping water and a matching map 
   for (const area of [...ROADS, ...BUILDING_LOTS.map((lot) => buildingBounds(lot))])
     assert(!intersects(CITY_BEACH_BOUNDS, area), "beach must not cover roads or houses");
   assert.equal(waterAt(BEACH_DESTINATION.position[0], BEACH_DESTINATION.position[2]), null);
-  assert.equal(waterAt(-78, -24), null);
-  assert(shouldSwim(waterAt(-78, -33), -2.5, false));
-  assert(shouldSwim(waterAt(-100, -8), -2.5, false));
+  assert.equal(waterAt(-556, -24), null);
+  assert(shouldSwim(waterAt(-556, -33), -2.5, false));
+  assert(shouldSwim(waterAt(-578, -8), -2.5, false));
+  const { surfaceContours } = await import("../src/game/world/road-geometry.ts");
+  const contours = surfaceContours(CITY_LAND, [], 0);
+  assert.equal(contours.length, 1);
   assert(
-    islandOutline().some(([x, z]) => x === CITY_BEACH_BOUNDS.minX && z === CITY_BEACH_BOUNDS.minZ),
+    contours[0].some(({ x, z }) => x === CITY_BEACH_BOUNDS.minX && z === CITY_BEACH_BOUNDS.minZ),
   );
-  assert(!islandOutline(2).some(([x]) => x < -64), "new headland is sand on the minimap");
 });
 
 test("every water body matches its mesh; the pond stays enclosed and ocean stays open", () => {
@@ -153,46 +169,46 @@ test("every water body matches its mesh; the pond stays enclosed and ocean stays
         z === body.bounds.minZ ||
         z === body.bounds.maxZ
       )
-        assert(Math.abs(y + (body.kind === "ocean" ? BEACH.depth + 0.08 : 0.04)) < 0.00001);
+        assert(Math.abs(y - (body.kind === "ocean" ? coastEdgeY(x, z) : -0.04)) < 0.00001);
     }
   }
 });
 
-test("the former pond opens north/west, with swimmable sea around the finite town", () => {
+test("the former bay and every approach to the gate are dry, with open sea at the west edge", () => {
   for (const [x, z] of [
     [-53.5, -42],
     [-65, -42],
     [-120, -120],
     [-40, -120],
     [170, 0],
-    [0, 95],
+    [12, 95],
+    [-30, 100],
+    [-23.5, 87],
+    [-78, -66],
+    [0, 0],
+    [95, 0],
   ]) {
-    assert(coastDistance(x, z) > 0);
-    assert(shouldSwim(waterAt(x, z), BEACH.surface - 1.22, false), `open sea at ${x},${z}`);
+    assert(coastDistance(x, z) <= 0);
+    assert.equal(waterAt(x, z), null, `dry at ${x},${z}`);
   }
   for (const [x, z] of [
-    [-45, -25],
-    [-35, -45],
-    [0, 0],
-    [45, 40],
-    [95, 0],
-  ])
-    assert.equal(waterAt(x, z), null, `town remains dry at ${x},${z}`);
-  const { vertices, indices } = beachTerrain();
-  for (let i = 0; i < indices.length; i += 3) {
-    const ids = [indices[i], indices[i + 1], indices[i + 2]];
-    const x = ids.reduce((s, j) => s + vertices[j * 3], 0) / 3,
-      z = ids.reduce((s, j) => s + vertices[j * 3 + 2], 0) / 3;
-    assert(!(x > 92 && x < 120 && z > 77 && z < 99), "town terrain does not plug the city lake");
-  }
-});
-test("east district coast slopes gradually into the sea instead of a cliff", () => {
-  for (const [x0, z, dx] of [
-    [148, 90, 1],
-    [100, 132, 0],
-    [100, -32, 0],
+    [-560, -42],
+    [-590, 0],
+    [-615, 50],
   ]) {
-    const step = (d) => (dx ? beachFloorY(x0 + d, z) : beachFloorY(x0, z + (z > 0 ? d : -d)));
+    assert(coastDistance(x, z) > 0);
+    assert(shouldSwim(waterAt(x, z), BEACH.surface - 1.22, false));
+  }
+  assert.equal(waterAt(-660, 0), null, "outside western wall");
+});
+test("the west coast and headland slope gradually into the sea", () => {
+  for (const [x, z, dx, dz] of [
+    [-540, -74, -1, 0],
+    [-570, -8, -1, 0],
+    [-556, -24, 0, -1],
+    [-556, 10, 0, 1],
+  ]) {
+    const step = (d) => beachFloorY(x + d * dx, z + d * dz);
     assert(Math.abs(step(0) + 0.04) < 0.00001, "shore starts at land level");
     assert(step(2) > BEACH.surface, "dry sand slopes down to the waterline");
     assert(
@@ -205,7 +221,7 @@ test("east district coast slopes gradually into the sea instead of a cliff", () 
 });
 test("the city sea does not extend past its play walls into far-off maps", () => {
   assert.equal(waterAt(6040, 3060), null, "Gang beach is not city ocean");
-  assert.notEqual(waterAt(-45, -42), null);
+  assert.notEqual(waterAt(-565, -42), null);
 });
 test("Gang ankle-deep water emits contacts without triggering city swimming, and clears on exit", () => {
   const origin = [6000, 0, 3000];
@@ -232,8 +248,8 @@ test("Gang ankle-deep water emits contacts without triggering city swimming, and
 test("water entries retain impact strength and the shared effect queue stays bounded", () => {
   clearSplashes();
   assert.equal(emitSplash(0, 0, 1.5, "plunge"), false);
-  assert(emitSplash(-45, -38, 3, "plunge"));
-  for (let i = 0; i < 30; i++) emitSplash(-45, -38, 0.4);
+  assert(emitSplash(-565, -38, 3, "plunge"));
+  for (let i = 0; i < 30; i++) emitSplash(-565, -38, 0.4);
   const events = takeSplashes();
   assert.equal(events.length, 16);
   assert.equal(events[0].kind, "plunge");

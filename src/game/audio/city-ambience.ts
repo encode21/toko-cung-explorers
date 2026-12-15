@@ -1,3 +1,4 @@
+import { hasBed, startBed, type Bed, type BedName } from "./recorded-beds";
 import { getAudioContext } from "./audio-context";
 import { audioBus, worldAudioAudible } from "./audio-manager";
 import { sharedNoise } from "./sound-palette";
@@ -169,6 +170,7 @@ export function startCityAmbience() {
   let cricketLoop: NoiseLoop | undefined;
   let trafficLoop: NoiseLoop | undefined;
   let windLoop: NoiseLoop | undefined;
+  const beds: Partial<Record<BedName, Bed | undefined>> = {};
   let street: ReturnType<typeof createStreetSounds> | undefined;
   let streetArea = "";
   let nextCar = 0;
@@ -185,6 +187,10 @@ export function startCityAmbience() {
     cricketLoop?.stop();
     trafficLoop?.stop();
     windLoop?.stop();
+    for (const name of Object.keys(beds) as BedName[]) {
+      beds[name]?.stop();
+      delete beds[name];
+    }
     street?.stop();
     street = undefined;
     streetArea = "";
@@ -235,6 +241,18 @@ export function startCityAmbience() {
       nextThunder = now + rand(15000, 35000);
     }
 
+    // Recorded street bed under the procedural one-shots: day/night crossfade, outdoors only.
+    const outdoors = area === "" ? 0 : 1 - 0.5 * weather.rain;
+    const morning = time.hour >= 5 && time.hour < 9;
+    for (const [name, level] of [
+      ["ambience/city-day", time.isNight ? 0 : 0.32],
+      ["ambience/city-night", time.isNight ? 0.18 : 0],
+      ["ambience/park-birds", morning ? 0.18 : 0],
+    ] as const) {
+      const target = level * outdoors;
+      if (target > 0 && hasBed(name)) beds[name] ??= startBed(ctx, audioBus("ambience"), name);
+      beds[name]?.gain.gain.setTargetAtTime(target, at, 1.5);
+    }
     // Mountain keeps its own wildlife/wind in world-feedback.ts.
     if (mountain) {
       cricketLoop?.stop();

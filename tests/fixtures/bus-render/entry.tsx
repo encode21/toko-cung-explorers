@@ -48,7 +48,7 @@ if (markerArea) {
       neighbors: { previous: null, next: 2 },
       layout: {
         origin: [6000, 0, 3000],
-        gate: { x: -30, z: -60 },
+        gate: { x: -30, z: 100 },
         house_spacing: 24,
         house_offset: 20,
       },

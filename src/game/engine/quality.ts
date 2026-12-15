@@ -43,7 +43,7 @@ export function renderDpr(tier: RenderTier, sharp = true): [number, number] {
 export function outdoorViewDistance(mountain: boolean, low: boolean) {
   return mountain
     ? { far: low ? 560 : 780, fogNear: low ? 120 : 180, fogFar: low ? 520 : 720 }
-    : { far: low ? 260 : 420, fogNear: low ? 60 : 80, fogFar: low ? 160 : 260 };
+    : { far: low ? 260 : 420, fogNear: low ? 86 : 110, fogFar: low ? 248 : 335 };
 }
 
 /** Ambil hanya sebagian elemen dekorasi saat perangkat lemah. */

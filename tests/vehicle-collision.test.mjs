@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  contactMotion,
+  crashTimeScale,
+  dentAt,
+  HARD_IMPACT,
+} from "../src/game/vehicles/collision.ts";
+import { recordDent, repairVehicle, useDents } from "../src/game/vehicles/damage.ts";
+import { validTrafficSnapshot, VEHICLE_IDS } from "../src/game/traffic/traffic-protocol.ts";
+import { CITY_ROUTES } from "../src/game/traffic/city-routes.ts";
+import { crumple } from "../src/game/vehicles/crumple.ts";
+import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial } from "three";
+
+test("relative speed distinguishes following traffic from a head-on crash at the same speed", () => {
+  const drive = { yaw: 0, speed: 16 };
+  const normal = { x: 0, z: -1 };
+  const vehicle = { dx: 0, dz: 1, speed: 14 };
+  assert.equal(contactMotion(drive, normal, vehicle).closing, 2);
+  assert.equal(contactMotion(drive, normal, { ...vehicle, dz: -1 }).closing, 30);
+  assert.equal(contactMotion({ yaw: 0, speed: -3 }, { x: 0, z: 1 }).closing, 3);
+});
+
+test("the local recoil and spark clock ramps from slow motion to real time", () => {
+  assert.equal(crashTimeScale(-1), 1);
+  assert.equal(crashTimeScale(0.4), 0.15);
+  assert.ok(crashTimeScale(0.9) < 1 && crashTimeScale(0.9) > 0.15);
+  assert.equal(crashTimeScale(1.15), 1);
+  assert.equal(crashTimeScale(Infinity), 1);
+});
+
+const point = { x: 0, z: 2 };
+const a = dentAt("ride-a", { x: 0, z: 0 }, 0, [1, 1, 2], point, HARD_IMPACT, 100);
+const b = dentAt("ride-b", { x: 1, z: 2 }, 0, [1, 1, 2], point, HARD_IMPACT, 100);
+test("a front-to-side crash damages the correct panels and repair is per spawn", () => {
+  assert.deepEqual([a.x, a.z, b.x, b.z], [0, 1, -1, 0]);
+  recordDent(a);
+  recordDent(b);
+  recordDent({ ...a, at: 99, z: -1 });
+  recordDent({ ...a, at: 101, power: 0.25 });
+  assert.equal(useDents.getState()[a.id], a);
+  repairVehicle(a.id);
+  assert.deepEqual(useDents.getState(), { [b.id]: b });
+  repairVehicle(b.id);
+});
+
+test("damaged and untouched cars can share body geometry, instancing and materials", () => {
+  const shell = new Group(),
+    geometry = new BoxGeometry(),
+    paint = new MeshStandardMaterial();
+  const body = new Mesh(geometry, paint),
+    door = new InstancedMesh(geometry, paint, 2);
+  const healthy = new Mesh(geometry, paint);
+  shell.add(body, door);
+  const restore = crumple(shell, VEHICLE_DEFINITIONS.sedan, a);
+  assert.notEqual(body.material, paint);
+  assert.equal(body.material, door.material);
+  assert.equal(healthy.material, paint);
+  assert.equal(body.geometry, healthy.geometry);
+  restore();
+  assert.equal(body.material, paint);
+  assert.equal(door.material, paint);
+});
+
+test("online traffic accepts nearby circuits and both dents, rejects wrong routes, duplicates and invalid damage", () => {
+  const snap = {
+    host: "host",
+    epoch: "one",
+    seq: 1,
+    at: 100,
+    truck: "away",
+    dents: [a, b],
+    vehicles: VEHICLE_IDS.map((id) => ({
+      id,
+      distance: 0,
+      speed: 0,
+      active: true,
+      routeId: "eastbound",
+      state: "WAITING",
+    })),
+  };
+  const route = CITY_ROUTES[0];
+  const remote = { ...snap.vehicles[0], id: route.cars[0].id, routeId: route.lane.id };
+  snap.vehicles.push(remote);
+  assert.ok(validTrafficSnapshot(snap));
+  assert.ok(!validTrafficSnapshot({ ...snap, dents: [{ ...a, x: 2 }] }));
+  assert.ok(!validTrafficSnapshot({ ...snap, dents: [{ ...b, at: NaN }] }));
+  assert.ok(!validTrafficSnapshot({ ...snap, vehicles: [...snap.vehicles, remote] }));
+  assert.ok(!validTrafficSnapshot({ ...snap, vehicles: snap.vehicles.slice(1) }));
+  remote.routeId = "eastbound";
+  assert.ok(!validTrafficSnapshot(snap));
+});

@@ -71,6 +71,37 @@ function build(world) {
 
 await RAPIER.init();
 const { JPO } = layout;
+test("the gap between the red JPO posts in front of Toko Cung is walkable", (t) => {
+  const world = new RAPIER.World({ x: 0, y: WORLD_GRAVITY, z: 0 });
+  t.after(() => world.free());
+  build(world);
+  world.step();
+  const cross = (x, dir) =>
+    world.castShape(
+      { x, y: 0.87, z: JPO.southZ - 2 * dir },
+      { x: 0, y: 0, z: 0, w: 1 },
+      { x: 0, y: 0, z: dir },
+      new RAPIER.Capsule(0.45, 0.38),
+      0,
+      4,
+      true,
+    );
+  for (const dir of [-1, 1]) {
+    assert.equal(cross(JPO.x, dir), null, "clear path from the shop to the street and back");
+    assert.ok(cross(JPO.x + dir * 0.8, dir), "visible posts stay solid");
+    const pedestrian = world.castShape(
+      { x: 1.5 - dir * 10.5, y: 0.93, z: layout.SHOP_WALK_Z },
+      { x: 0, y: 0, z: 0, w: 1 },
+      { x: dir, y: 0, z: 0 },
+      new RAPIER.Capsule(0.42, 0.34),
+      0,
+      21,
+      true,
+    );
+    assert.equal(pedestrian, null, "the pedestrian passes in front of the stairs and posts");
+  }
+});
+
 for (const reverse of [false, true]) {
   test(`JPO stairs and deck are walkable ${reverse ? "north to south" : "south to north"}`, () => {
     const world = new RAPIER.World({ x: 0, y: WORLD_GRAVITY, z: 0 });

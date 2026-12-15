@@ -66,8 +66,8 @@ test("delivery leaves Toko Cung, crosses both bridges, unloads and drives back t
     }
     assert(atHouse && returning);
     assert.equal(transfers.length, 2);
-    assert(transfers[0][2] < -199 && transfers[0][3] < -159);
-    assert(transfers[1][2] < -159 && transfers[1][3] < -199);
+    assert(transfers[0][2] > 199 && transfers[0][3] < -159);
+    assert(transfers[1][2] < -159 && transfers[1][3] > 199);
     assert(Math.hypot(previous.x - DELIVERY_DEPOT.x, previous.z - DELIVERY_DEPOT.z) < 1e-8);
     assert.equal(deliveryJourney(trip.returnAt, trip, route).visible, false);
   }

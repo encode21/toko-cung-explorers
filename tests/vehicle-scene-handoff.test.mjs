@@ -4,9 +4,24 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { Quaternion } from "three";
+import rapier from "@dimforge/rapier3d-compat";
+import { buildSemanggi } from "../src/game/world/semanggi-mesh.ts";
 import { create } from "zustand";
+import * as npcImpact from "../src/game/traffic/npc-impact.ts";
+import * as bikeCrash from "../src/game/vehicles/bike-fall.ts";
+import * as collision from "../src/game/vehicles/collision.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import {
+  BRIDGE_HALF_LENGTH,
+  BRIDGE_HEIGHT,
+  GATSU_Z,
+  SEMANGGI_BRIDGE,
+  SEMANGGI_FLYOVERS,
+  SEMANGGI_RAMPS,
+  SUDIRMAN_X,
+  rampHeightAt,
+} from "../src/game/world/semanggi.ts";
 
 const source = readFileSync(
   new URL("../src/game/vehicles/PlayerVehicles.tsx", import.meta.url),
@@ -25,8 +40,8 @@ const compiled = ts.transpileModule(
   },
 ).outputText;
 
-// Run the production frame callback across scene teardown/remount, with physics/rendering stubbed.
-function setup(inside) {
+// Run the production frame callback with a stub scene or the real Rapier road colliders.
+function setup(inside, world = { castShape: () => null, intersectionWithShape: () => null }) {
   const useGang = create(() => ({ inside }));
   const useVehicleInput = create(() => ({
     throttle: 0,
@@ -59,13 +74,24 @@ function setup(inside) {
     if (type === "group") props.ref.current = { position: { set() {} }, rotation: { set() {} } };
     return { type, props };
   };
+  const effects = [];
   const exports = {};
   vm.runInNewContext(compiled, {
     exports,
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
+    ...collision,
+    ...bikeCrash,
+    ...npcImpact,
+    rideJolt: {level:0},
+    playScrapeSfx: () => effects.push("scrape"),
+    playNpcHitSfx: () => effects.push("pedestrian"),
+    spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
+    publishImpact: (v, speed, at, dents, npc) => effects.push({ speed, dents, npc }),
+    mobilityNow: () => 1000,
     ...maps,
     VEHICLE_DEFINITIONS,
+    rampHeightAt,
     Quaternion,
     useRef: (value) => (current.refs[current.index++] ??= { current: value }),
     useMemo: (fn) => fn(),
@@ -75,13 +101,15 @@ function setup(inside) {
     useFrame: (fn) => {
       current.frame = fn;
     },
-    useRapier: () => ({
-      world: { castShape: () => null },
-      rapier: {
-        Cuboid: class {},
-        QueryFilterFlags: { EXCLUDE_SENSORS: 1 },
-      },
-    }),
+    useRapier: () => ({ world, rapier }),
+    startBikeFall: (v, p, speed, exits) => {
+      p.speed = 0;
+      effects.push({ ejected: true, speed, exits });
+    },
+    rideCrash: () => {
+      if (!world.expectCrash) assert.fail("unexpected vehicle crash");
+      effects.push("crash");
+    },
     RigidBody: "body",
     CuboidCollider: "collider",
     VehicleModel: "vehicle",
@@ -96,6 +124,7 @@ function setup(inside) {
     approachingBoundary: () => false,
     isGangPosition: () => false,
     ojekTripTarget: () => null,
+    useOjek: { getState: () => ({ picked: null }) },
     driveThroughGate: () => {
       const destination = crossing;
       crossing = null;
@@ -109,6 +138,7 @@ function setup(inside) {
   });
   return {
     ...maps,
+    effects,
     driverPoses,
     useGang,
     useVehicleInput,
@@ -128,7 +158,7 @@ function setup(inside) {
       return {
         tree,
         render,
-        frame: () => instance.frame({ clock: { elapsedTime: 1 } }, 1 / 60),
+        frame: (dt = 1 / 60) => instance.frame({ clock: { elapsedTime: 1 } }, dt),
         unmount: () => instance.cleanups.forEach((cleanup) => cleanup?.()),
       };
     },
@@ -137,6 +167,30 @@ function setup(inside) {
 
 const city = { x: -34.4, y: 0, z: 18, yaw: 0, speed: 0, gang: null };
 const gang = { x: 6000, y: 0, z: 2997, yaw: 0, speed: 0, gang: 1 };
+
+test("an observer sees braking across pose packets and no skid after a jump", () => {
+  const s = setup(null);
+  const vehicle = {
+    id: "other",
+    model: "car",
+    pose: { ...city, speed: 21 },
+    revision: 1,
+    occupants: [{ seat: 0, connectionId: "remote", status: "active" }],
+  };
+  const scene = s.mount(vehicle);
+  const motion = () => s.renderedVehicleMotion.get(vehicle.id);
+  scene.frame();
+  s.driverPoses.set(vehicle.id, { ...city, speed: 19.2 });
+  scene.frame();
+  assert(motion().braking && motion().slip > 0);
+  scene.frame();
+  assert(motion().braking);
+  for (let i = 0; i < 12; i++) scene.frame();
+  assert.equal(motion().slip, 0);
+  s.driverPoses.set(vehicle.id, { ...city, x: city.x + 35, speed: 17.4 });
+  scene.frame();
+  assert.equal(motion().braking, false);
+});
 
 for (const kind of ["motorcycle", "car"]) {
   test(`${kind}: passenger remounts at the driver's latest position in both directions`, () => {
@@ -250,4 +304,258 @@ test("a jump without a scene still works inside kampung", () => {
   assert.equal(s.renderedVehicles.get(vehicle.id).gang, 1);
   assert.equal(s.vehicleJumps.size, 0);
   scene.unmount();
+});
+
+function driver(pose, kind = "car") {
+  return {
+    id: "ride",
+    model: kind,
+    pose,
+    revision: 1,
+    occupants: [{ seat: 0, connectionId: "me", status: "active" }],
+  };
+}
+
+for (const direction of [-1, 1]) {
+  test(`Semanggi: Gatot Subroto ${direction === 1 ? "east" : "west"} at 100 km/h`, () => {
+    let uphill = false;
+    let downhill = false;
+    const s = setup(null, {
+      intersectionWithShape: () => null,
+      castShape: (...args) => {
+        const filter = args.at(-1);
+        const collider = (userData) => ({ parent: () => ({ userData }) });
+        assert.equal(filter(collider({ rampDeck: true })), false);
+        assert.equal(filter(collider({})), true, "rails and supports remain solid");
+        if (args[2].y > 0.05) uphill = true;
+        if (args[2].y < -0.05) downhill = true;
+        return null;
+      },
+    });
+    const v = driver({
+      x: SUDIRMAN_X - direction * (BRIDGE_HALF_LENGTH + 3),
+      y: 0,
+      z: GATSU_Z - direction * 4.8,
+      yaw: (direction * Math.PI) / 2,
+      speed: model.RIDE_TOP_SPEED,
+    });
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ throttle: 1 });
+    let peak = 0;
+    for (let i = 0; i < 220; i++) {
+      scene.frame(0.05);
+      const p = s.renderedVehicles.get(v.id);
+      const motion = s.renderedVehicleMotion.get(v.id);
+      assert.equal(p.y, rampHeightAt(p.x, p.z, p.y) ?? 0);
+      peak = Math.max(peak, p.y);
+      if (p.y > 1 && p.y < BRIDGE_HEIGHT - 1)
+        assert.ok(motion.pitch * direction * (p.x - SUDIRMAN_X) > 0, "chassis follows grade");
+      const seat = model.rideSeatPose(v, p, "me", Infinity, motion);
+      assert.equal(seat.rx, motion.pitch);
+      if (Math.abs(p.x - SUDIRMAN_X) < 1) {
+        const door = s.vehicleAccess.get(v.id)(0);
+        const exit = s.vehicleExits.get(v.id)();
+        assert.equal(door[1], BRIDGE_HEIGHT + 0.93);
+        assert.equal(exit[1], BRIDGE_HEIGHT + 0.93);
+        assert.equal(s.vehicleWalkClear.get(v.id)([door[0], 0.93, door[2]], door), false);
+      }
+    }
+    assert.ok(uphill && downhill);
+    assert.equal(peak, BRIDGE_HEIGHT);
+    assert.equal(s.renderedVehicles.get(v.id).y, 0);
+    scene.unmount();
+  });
+}
+
+test("Semanggi: southbound Sudirman stays at ground level below Gatot Subroto", () => {
+  const s = setup(null);
+  const v = driver(
+    { x: SUDIRMAN_X + 4.8, y: 0, z: GATSU_Z - 150, yaw: 0, speed: 20 },
+    "motorcycle",
+  );
+  const scene = s.mount(v);
+  s.useVehicleInput.setState({ throttle: 1 });
+  for (let i = 0; i < 260; i++) {
+    scene.frame(0.05);
+    assert.equal(s.renderedVehicles.get(v.id).y, 0);
+    assert.equal(s.renderedVehicleMotion.get(v.id).pitch, 0);
+  }
+  assert.ok(s.renderedVehicles.get(v.id).z > GATSU_Z + 150);
+  scene.unmount();
+});
+
+test("Semanggi: a railing opening cannot drop a car through a merge", () => {
+  const s = setup(null);
+  const x = SUDIRMAN_X + 42;
+  const z = GATSU_Z + 9.57;
+  const y = rampHeightAt(x, z, BRIDGE_HEIGHT);
+  const v = driver({ x, y, z, yaw: 0, speed: 2 });
+  const scene = s.mount(v);
+  scene.frame(0.05);
+  assert.equal(s.renderedVehicles.get(v.id).z, z);
+  assert.equal(s.renderedVehicles.get(v.id).y, y);
+  scene.unmount();
+});
+
+test("Semanggi: ride through all ramps and both roads with real Rapier railings and piers", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: -9.81, z: 0 });
+  t.after(() => world.free());
+  const { deck, rails, piers } = buildSemanggi();
+  const body = world.createRigidBody(rapier.RigidBodyDesc.fixed().setUserData({ rampDeck: true }));
+  world.createCollider(rapier.ColliderDesc.trimesh(deck.vertices, deck.indices), body);
+  world.createCollider(rapier.ColliderDesc.trimesh(rails.vertices, rails.indices));
+  for (const { x, z, h } of piers)
+    world.createCollider(
+      rapier.ColliderDesc.cuboid(0.875, h / 2, 0.875).setTranslation(x, h / 2, z),
+    );
+  world.step();
+
+  const routes = [...SEMANGGI_RAMPS.filter((r) => r.kind !== "ring"), ...SEMANGGI_FLYOVERS];
+  const { points, heights } = SEMANGGI_BRIDGE;
+  for (const lane of [-8, -4.8, -1.6, 1.6, 4.8, 8]) {
+    const along = (x) => (x - SUDIRMAN_X) * Math.sign(lane);
+    routes.push({
+      points: points.map(([x, z]) => [SUDIRMAN_X + along(x), z - lane]),
+      heights,
+    });
+    routes.push({
+      points: points.map(([x]) => [SUDIRMAN_X + lane, GATSU_Z + along(x)]),
+      heights: heights.map(() => 0),
+    });
+  }
+  const s = setup(null, world);
+  // Approach an intact rail slowly. This must stop before the fallback edge check could run.
+  const rail = GATSU_Z + 9.6 - 0.34;
+  const start = rail - VEHICLE_DEFINITIONS.car.collision.half[2] - 0.12;
+  const parked = s.mount(driver({ x: SUDIRMAN_X, y: BRIDGE_HEIGHT, z: start, yaw: 0, speed: 2 }));
+  parked.frame(0.05);
+  assert.equal(s.renderedVehicles.get("ride").speed, 0);
+  assert.equal(s.renderedVehicles.get("ride").z, start);
+  parked.unmount();
+
+  // Aim three samples ahead and let the controller limit the steering at each merge.
+  for (const kind of ["motorcycle", "car", "truck"]) {
+    for (const speed of [15, 27]) {
+      for (const { points, heights } of routes) {
+        const [x, z] = points[0];
+        const yaw = Math.atan2(points[1][0] - x, points[1][1] - z);
+        const v = driver({ x, y: heights[0], z, yaw, speed }, kind);
+        const scene = s.mount(v);
+        let index = 0;
+        for (let frame = 0; frame < 850; frame++) {
+          const p = s.renderedVehicles.get(v.id) ?? v.pose;
+          const distance = ([tx, tz]) => Math.hypot(tx - p.x, tz - p.z);
+          while (index < points.length - 1 && distance(points[index + 1]) < distance(points[index]))
+            index++;
+          assert.ok(
+            Math.abs(heights[index] - p.y) < 0.2,
+            `stays on grade ${JSON.stringify({ kind, speed, points: points[0], frame, index, p, y: heights[index] })}`,
+          );
+          if (index === points.length - 1) break;
+          const [tx, tz] = points[Math.min(index + 3, points.length - 1)];
+          const turn = Math.atan2(tx - p.x, tz - p.z) - p.yaw;
+          s.useVehicleInput.setState({
+            throttle: speed / model.RIDE_TOP_SPEED,
+            steer: -Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.12,
+          });
+          scene.frame(0.05);
+        }
+        assert.equal(
+          index,
+          points.length - 1,
+          JSON.stringify({ kind, speed, pts: points[0], index, pos: s.renderedVehicles.get(v.id) }),
+        );
+        scene.unmount();
+      }
+    }
+  }
+});
+
+test("a glancing hit slides along a Rapier wall, a frontal one crumples both cars", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, 0));
+  world.createCollider(rapier.ColliderDesc.cuboid(0.1, 1, 10), wall);
+  world.step();
+  const s = setup(null, world);
+  const yaw = 0.16;
+  const half = VEHICLE_DEFINITIONS.car.collision.half;
+  const x = -0.1 - half[0] * Math.cos(yaw) - half[2] * Math.sin(yaw) - 0.12;
+  const scene = s.mount(driver({ x, y: 0, z: 0, yaw, speed: 22 }));
+  scene.frame(0.05);
+  assert.deepEqual(s.effects, ["scrape", "sparks"]);
+  const p = s.renderedVehicles.get("ride");
+  assert.ok(p.speed > 19 && p.z > 0.9 && p.x <= x);
+  scene.unmount();
+  world.expectCrash = true;
+  wall.userData = { trafficId: "city-loop" };
+  s.trafficVehicles.set("city-loop", {
+    x: 1.65,
+    z: 0,
+    dx: -1,
+    dz: 0,
+    speed: 5,
+    visualKind: "city-car",
+  });
+  const frontal = s.mount(driver({ x: -half[2] - 0.5, y: 0, z: 0, yaw: Math.PI / 2, speed: 18 }));
+  frontal.frame(0.05);
+  assert.deepEqual(s.effects.slice(2, 4), ["crash", "debris"]);
+  const result = s.effects.at(-1);
+  assert.ok(Math.abs(result.speed - 23) < 0.0001);
+  assert.deepEqual(
+    Array.from(result.dents, (d) => d.id),
+    ["ride-ride", "city-loop"],
+  );
+  assert.ok(result.dents.every((d) => d.z > 0.98 && d.power > 0.7));
+  assert.ok(s.renderedVehicles.get("ride").speed < 0);
+  frontal.unmount();
+});
+
+test("a pedestrian hit uses the pedestrian reaction and carries speed to the driver's camera", () => {
+  const s = setup(null, {
+    castShape: () => ({
+      collider: { parent: () => ({ userData: { npcId: "crossing" } }) },
+      normal1: { x: 0, z: -1 },
+      witness1: { x: 0, z: 2.3 },
+    }),
+  });
+  s.npcKnocks.set("crossing", () => true);
+  const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 19 }));
+  scene.frame();
+  assert.equal(s.effects[0], "pedestrian");
+  const hit = s.effects[1];
+  assert.equal(hit.npc.id, "crossing");
+  assert.ok(hit.speed >= collision.HARD_IMPACT);
+  assert.equal(hit.dents.length, 1);
+  assert.equal(s.renderedVehicles.get("ride").speed, 9.5);
+  scene.unmount();
+});
+
+test("a bike hitting a wall throws the driver and any pillion onto clear ground on this side", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  world.expectCrash = true;
+  const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, 0));
+  world.createCollider(rapier.ColliderDesc.cuboid(10, 1, 0.1), wall);
+  world.step();
+  for (const [speed, seats] of [[4, 1], [15, 1], [15, 2]]) {
+    const s = setup(null, world);
+    const v = driver({ x: 0, y: 0, z: -1.32, yaw: 0, speed }, "motorcycle");
+    if (seats === 2) v.occupants.push({ seat:1,connectionId:"passenger",status:"active" });
+    const scene = s.mount(v);
+    scene.frame(0.05);
+    const fall = s.effects.find(e => e.ejected);
+    if (speed < bikeCrash.THROW_SPEED) assert.equal(fall, undefined);
+    else {
+      assert.equal(s.renderedVehicles.get(v.id).speed,0);
+      assert.equal(Object.keys(fall.exits).length,seats);
+      for (const [x, y, z] of Object.values(fall.exits)) {
+        assert.ok(Math.abs(x) > 1 && z < -0.45 && y === 0.83);
+      }
+    }
+    scene.unmount();
+  }
 });

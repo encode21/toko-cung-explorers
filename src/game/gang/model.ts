@@ -138,8 +138,20 @@ export function homeAddress(data: GangData) {
     ? data.text["temporary_home"]!
     : gangText(data, "address", { gang: data.home.gang, house: data.home.number });
 }
-/** Halte bus: city stop on the west sidewalk of Jalan Kampung, just inland of the Gerbang Kampung, facing the road (+x). */
-export const CITY_HALTE_OFFSET = { x: -6.5, z: 13, yaw: Math.PI / 2 };
+export const CITY_GANG_GATE = { x: -30, z: 100 } as const;
+/** Follow the shop frontage to the west pavement and the directory beside the arch. */
+export function gateApproach(
+  p: readonly number[],
+  board: [number, number, number],
+): [number, number, number] {
+  const x = p[0]!,
+    z = p[2]!;
+  if (z >= 3 && z < 27 && x > -33 && x < 22) return [-34, 0, z < 14 ? 11 : 20];
+  if (z < 89 && Math.abs(x - CITY_GANG_GATE.x) < 9) return [-34, 0, 92];
+  return board;
+}
+/** Halte bus: city stop on the east sidewalk of Jalan Kampung, just inland of the Gerbang Kampung, facing the road (-x). */
+export const CITY_HALTE_OFFSET = { x: 6.5, z: -13, yaw: -Math.PI / 2 };
 /** Gang stop, scene-local: just inside the lane gate (land starts at z=-15). */
 export const GANG_HALTE_LOCAL: [number, number, number] = [-5.5, 0, -7];
 export function cityHalte(gate: { x: number; z: number }): [number, number, number] {
@@ -148,7 +160,7 @@ export function cityHalte(gate: { x: number; z: number }): [number, number, numb
 /** Where bus riders land: the sidewalk in front of the shelter. */
 export function cityHalteArrival(gate: { x: number; z: number }): [number, number, number] {
   const [x, y, z] = cityHalte(gate);
-  return [x + 2, y, z];
+  return [x - 2, y, z];
 }
 export function gangHalte(layout: GangData["layout"]): [number, number, number] {
   const [ox, , oz] = layout.origin;

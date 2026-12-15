@@ -212,7 +212,6 @@ export const worldApi = createServerFn({ method: "POST" })
       profile: ["profile", "PATCH"],
       command: ["quests/command", "POST"],
       channels: ["channels", "GET"],
-      "daily-recap": ["daily-recap", "GET"],
       join: ["channels/join", "POST"],
       leave: ["channels/leave", "POST"],
     } as const;

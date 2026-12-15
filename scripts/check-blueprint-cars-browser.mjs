@@ -74,7 +74,7 @@ try {
     doors.push({ model, angle });
   }
   assert.deepEqual(errors, []);
-  await page.setViewportSize({ width: 1600, height: 970 });
+  await page.setViewportSize({ width: 1600, height: 850 });
   await page.setContent(`<html lang="id"><meta charset="utf-8"><style>
     *{box-sizing:border-box}body{margin:0;background:#101d29;color:#eef4f7;font-family:Arial,sans-serif;padding:42px 48px}
     .tag{font-size:12px;letter-spacing:3px;color:#77c9e2;margin:0 0 12px}h1{font-size:38px;font-weight:600;margin:0 0 10px}
@@ -82,15 +82,20 @@ try {
     article{border:1px solid #354756;border-radius:16px;overflow:hidden;background:#1c2c39}img{display:block;width:100%;aspect-ratio:800/520}
     .label{padding:18px 20px 21px}.num{font-size:11px;color:#77c9e2;margin-bottom:8px;letter-spacing:2px}h2{font-size:19px;margin:0;font-weight:500}
     footer{margin-top:27px;display:flex;justify-content:space-between;color:#91a8b9;font-size:13px}
-  </style><p class="tag">TOKO CUNG WORLD · VEHICLE DESIGN</p><h1>Delapan karakter. Satu keluarga desain.</h1>
-  <p class="intro">Proporsi mengikuti referensi • Panel membulat • Kaca gelap • Detail lampu dan pelek</p><div class="grid">${images.map((v, i) => `<article><img src="data:image/png;base64,${v.data}"><div class="label"><div class="num">${String(i + 1).padStart(2, "0")} / 08</div><h2>${v.name}</h2></div></article>`).join("")}</div><footer><span>Render model 3D yang dipakai di dalam game</span><span>25 November 2026</span></footer></html>`);
+  </style><p class="tag">TOKO CUNG WORLD · VEHICLE DESIGN</p><h1>Koleksi mobil Toko Cung</h1>
+  <p class="intro">Proporsi mengikuti referensi • Panel membulat • Kaca gelap • Detail lampu dan pelek</p><div class="grid">${images.map((v, i) => `<article><img src="data:image/png;base64,${v.data}"><div class="label"><div class="num">${String(i + 1).padStart(2, "0")} / ${images.length}</div><h2>${v.name}</h2></div></article>`).join("")}</div><footer><span>Render model 3D yang dipakai di dalam game</span><span>${new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}</span></footer></html>`);
   await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())));
   await page.screenshot({ path: output + "/preview.png", fullPage: true });
   await writeFile(
     output + "/render.json",
     JSON.stringify({ errors, models: images.map((v) => v.model), doors }, null, 2),
   );
-  console.log("PASS: eight actual vehicle renders and door animations; preview saved to " + output);
+  console.log(
+    "PASS: " +
+      images.length +
+      " actual vehicle renders and door animations; preview saved to " +
+      output,
+  );
 } finally {
   await browser.close();
   await server.close();

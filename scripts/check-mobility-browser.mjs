@@ -125,16 +125,10 @@ try {
   r = await rider.evaluate(() => window.obbyQA.sample);
   assert(r.y > 1.4, "passenger rises during carrier jump");
   await carrier.waitForTimeout(900);
-  await carrier.evaluate(() => {
-    const p = window.obbyQA.platform(1);
-    window.obbyQA.place(p.x, p.y + 0.93, p.z);
-  });
-  await carrier.waitForFunction(() => window.obby.getState().step === 1);
-  await rider.waitForFunction(() => window.obby.getState().step === 1);
   await rider.getByRole("button", { name: "Turun", exact: true }).click();
   await carrier.waitForFunction(() => window.mobility.getState().carries.length === 0);
   await rider.waitForFunction(() => window.obbyQA.sample.anim !== "Piggyback");
-  report.carry = "consent, follow during jump, physical Obby progress, passenger release passed";
+  report.carry = "consent, follow during jump, passenger release passed";
   // Recovery must end the shared carry before teleporting, and leave failures retryable.
   await carrier.evaluate(() => window.obbyQA.place(30.3, 1, -17.5));
   await rider.evaluate(() => window.obbyQA.place(31.5, 1, -17.5));

@@ -3,7 +3,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Vector3 } from "three";
 import { useHud } from "@/state/hud-store";
-import { readParachuteGrip } from "@/game/obby/parachute-visual";
+import { readParachuteGrip } from "@/game/avatar/hand-grip";
 import { usePhoto } from "./photo-store";
 
 /** Anchored to the animated palm, not the canonical physics/player transform. */

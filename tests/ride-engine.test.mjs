@@ -35,7 +35,7 @@ const shiftPoint = (kind) => {
 
 test("top gear cruises at top speed instead of sitting on the limiter", () => {
   for (const kind of ["car", "sport-car", "bebek", "truck"]) {
-    const top = rideRpmTarget(kind, 60 / 3.6, rideLoad(60 / 3.6, 1));
+    const top = rideRpmTarget(kind, 100 / 3.6, rideLoad(100 / 3.6, 1));
     assert(top > 0.5 && top < 0.75, `${kind} top-speed revs ${top}`);
   }
   assert(rideLoad(10, 1) < rideLoad(2, 1), "less strain once cruising");
@@ -68,7 +68,7 @@ test("brake squeal only while braking above 3 m/s; values stay finite", () => {
 
 test("gearbox climbs one gear at a time with speed; CVT stays in 0", () => {
   let last = 0;
-  for (let v = 0; v <= 18; v += 0.25) {
+  for (let v = 0; v <= 100 / 3.6; v += 0.25) {
     const g = rideGear("sport-car", v);
     assert(g === last || g === last + 1, `no skipped gear at ${v}`);
     last = g;
@@ -88,4 +88,14 @@ test("held gear does not hunt when speed jitters around a shift point", () => {
   assert.equal(holdRideGear("sport-car", edge * 0.5, 1), 0, "a real slowdown downshifts");
   assert.equal(holdRideGear("sport-car", 9.9, 0), 1, "one gear per step");
   assert.equal(holdRideGear("matic", 9, 0), 0);
+});
+
+test("engine layers crossfade with equal power between neighbouring loops", async () => {
+  const { layerWeights } = await import("../src/game/audio/engine-layers.ts");
+  const revs = [0, 0.33, 0.66, 1];
+  assert.deepEqual(layerWeights(revs, 0).map((w) => +w.toFixed(3)), [1, 0, 0, 0]);
+  assert.deepEqual(layerWeights(revs, 1).map((w) => +w.toFixed(3)), [0, 0, 0, 1]);
+  const mid = layerWeights(revs, 0.495);
+  assert(Math.abs(mid[1] ** 2 + mid[2] ** 2 - 1) < 1e-9, "constant power");
+  assert.equal(mid[0] + mid[3], 0, "only the two neighbours play");
 });

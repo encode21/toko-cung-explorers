@@ -1,65 +1,64 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import ts from "typescript";
-async function moduleUrl(url) {
-  const source = await readFile(url, "utf8");
-  let { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  });
-  for (const match of [...outputText.matchAll(/from ["'](\.[^"']+)["']/g)])
-    outputText = outputText.replace(
-      match[0],
-      `from "${await moduleUrl(new URL(match[1].endsWith(".ts") ? match[1] : `${match[1]}.ts`, url))}"`,
-    );
-  return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
-}
-const load = async (path) => import(await moduleUrl(new URL(path, import.meta.url)));
-const { AMBIENT_FLEET, VEHICLE_IDS } = await load("../src/game/traffic/fleet.ts");
-const { trafficWindow } = await load("../src/game/traffic/traffic-window.ts");
-const { TRAFFIC_LANES, pathLength, samplePath } = await load("../src/game/world/outdoor-layout.ts");
-const { validRoadPose } = await load("../src/game/traffic/route-safety.ts");
-const { vehicleOverlaps } = await load("../src/game/traffic/traffic-math.ts");
-// Front-street density needs the full shared roster (FEAT-082: do not thin count for thermal).
-assert.equal(AMBIENT_FLEET.length, 32);
-assert.equal(new Set(VEHICLE_IDS).size, 33);
-assert.equal(AMBIENT_FLEET.filter((v) => v.kind === "car").length, 21);
-assert.equal(AMBIENT_FLEET.filter((v) => v.kind === "motorcycle").length, 11);
-for (const kind of ["convertible", "bajaj", "jeepney"])
-  assert(AMBIENT_FLEET.some(v => v.variant === kind), `${kind} is represented in automatic traffic`);
-const { vehicleParts } = await load("../src/game/assets/vehicles.ts");
-const { VEHICLE_DEFINITIONS } = await load("../src/game/vehicles/definitions.ts");
+import { AMBIENT_FLEET, VEHICLE_IDS } from "../src/game/traffic/fleet.ts";
+import { trafficWindow } from "../src/game/traffic/traffic-window.ts";
+import { TRAFFIC_LANES, contains, samplePath } from "../src/game/world/outdoor-layout.ts";
+import { validRoadPose } from "../src/game/traffic/route-safety.ts";
+import { vehicleOverlaps } from "../src/game/traffic/traffic-math.ts";
+import { CITY_ROUTES, CITY_WALKERS, CITY_CARS } from "../src/game/traffic/city-routes.ts";
+import { JAKARTA_DISTRICTS, JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
+const fleet = [...AMBIENT_FLEET, ...CITY_ROUTES.flatMap((r) => r.cars)];
+assert.equal(new Set([...VEHICLE_IDS, ...CITY_CARS.keys()]).size, fleet.length + 1);
+assert.ok(VEHICLE_IDS.includes("delivery"));
+for (const car of AMBIENT_FLEET)
+  assert.ok(
+    validRoadPose({ ...samplePath(TRAFFIC_LANES[car.lane].points, car.offset), speed: 0 }, true),
+    car.id,
+  );
+import { vehicleParts } from "../src/game/assets/vehicles.ts";
+import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 for (const [kind, definition] of Object.entries(VEHICLE_DEFINITIONS)) {
-  assert(!vehicleParts(kind, "#fff").some(p => p.npc), "Parked/player vehicles have no duplicate driver");
-  const npc = vehicleParts(kind, "#fff", true).filter(p => p.npc);
-  assert(npc.length >= 20 && npc.every(p => p.detail), `${kind} has a complete near-detail NPC`);
+  assert(
+    !vehicleParts(kind, "#fff").some((p) => p.npc),
+    "Parked/player vehicles have no duplicate driver",
+  );
+  const npc = vehicleParts(kind, "#fff", true).filter((p) => p.npc);
+  assert(npc.length >= 20 && npc.every((p) => p.detail), `${kind} has a complete near-detail NPC`);
   for (const grip of definition.seats[0].grips)
-    assert(npc.some(p => p.shape === "sphere" && p.p.every((n,i) => n === grip[i])), `${kind}: hands reach controls`);
+    assert(
+      npc.some((p) => p.shape === "sphere" && p.p.every((n, i) => n === grip[i])),
+      `${kind}: hands reach controls`,
+    );
 }
-for (const lane of TRAFFIC_LANES) {
+const coverage = new Set();
+for (const { lane } of CITY_ROUTES) assert.deepEqual(lane.points[0], lane.points.at(-1));
+for (const lane of [...TRAFFIC_LANES, ...CITY_ROUTES.map((r) => r.lane)]) {
   const window = trafficWindow(lane);
-  if (lane.id === "jalan-lingkar") {
-    assert.equal(window.start, 0);
-    assert.equal(window.end, pathLength(lane.points));
-    assert.equal(AMBIENT_FLEET.filter((v) => v.lane === 3).length, 4);
-    assert.deepEqual(lane.points[0], lane.points.at(-1));
-    continue;
+  for (let d = window.start; d <= window.end; d += 1) {
+    const p = samplePath(lane.points, d);
+    assert.ok(validRoadPose({ ...p, speed: 0 }), lane.id + " at " + d);
+    for (const district of JAKARTA_DISTRICTS) if (contains(district, p)) coverage.add(district.id);
   }
-  assert.ok(window.start >= 50);
-  assert.ok(window.end < pathLength(lane.points) - 50);
-  assert.ok(window.end > window.start + 300);
-  for (const d of [window.start, window.end]) {
-    const pose = { ...samplePath(lane.points, d), speed: 0 };
-    assert.ok(validRoadPose(pose, true));
-    assert.ok(Math.max(Math.abs(pose.x), Math.abs(pose.z)) >= 218);
-  }
+}
+const point = ([x, z]) => ({ x, z });
+for (const walker of CITY_WALKERS)
+  assert.ok(
+    JAKARTA_SIDEWALKS.some((b) => contains(b, point(walker.from)) && contains(b, point(walker.to))),
+    walker.id,
+  );
+for (const district of JAKARTA_DISTRICTS) {
+  assert.ok(coverage.has(district.id), district.id + " traffic");
+  assert.ok(
+    CITY_WALKERS.some((w) => contains(district, point(w.from))),
+    district.id + " pedestrians",
+  );
 }
 const pose = { x: 0, z: 0, dx: 0, dz: 1, speed: 3 };
 assert.equal(vehicleOverlaps({ x: 1, z: 0 }, { ...pose, kind: "motorcycle" }), false);
 assert.equal(vehicleOverlaps({ x: 1, z: 0 }, { ...pose, kind: "car" }), true);
 console.log(
-  "PASS 33 shared IDs, 21 cars/11 motorcycles, shortened road-safe remote windows and motorcycle footprint",
+  `PASS ${fleet.length} shared NPC cars, ${CITY_WALKERS.length} sidewalk paths, ${coverage.size} districts`,
 );
-const { createJunctionAdmission } = await load("../src/game/traffic/junctions.ts");
+import { createJunctionAdmission } from "../src/game/traffic/junctions.ts";
 const junction = createJunctionAdmission();
 const east = { x: -43, z: 18.4, dx: 1, dz: 0, speed: 3 };
 const west = { x: -17, z: 21.6, dx: -1, dz: 0, speed: 3 };

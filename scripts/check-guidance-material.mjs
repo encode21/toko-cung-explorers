@@ -77,6 +77,7 @@ const { QuestGuidance } = evaluate(componentSource, fileURLToPath(sourceUrl), {
     },
   },
   three: THREE,
+  "@/game/gang/model": { gateApproach: () => { throw new Error("Unexpected gate route"); } },
   "@/game/swimming/model": { beachApproach: () => { throw new Error("Unexpected beach route"); } },
   "@/game/fishing/model": { fishingApproach: () => { throw new Error("Unexpected fishing route"); } },
   "@/game/avatar/grounding": { avatarSurfaceY: () => 0.05 },

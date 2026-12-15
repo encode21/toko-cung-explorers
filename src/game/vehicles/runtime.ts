@@ -1,8 +1,19 @@
+import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
+import { useDents, recordDent } from "./damage";
+import { CRASH_CAMERA_MS, HARD_IMPACT, type Dent, validDent } from "./collision";
+import { CITY_CARS } from "../traffic/city-routes";
+import { VEHICLE_IDS } from "../traffic/fleet";
+import { npcKnocks, trafficVehicles } from "../traffic/traffic-runtime";
 import { followVehicleGang, useGang } from "@/game/gang/store";
 import { useTruckRoom } from "../missions/truck-state";
-import { VEHICLE_DEFINITIONS } from "./definitions";
+import { VEHICLE_DEFINITIONS, type SeatMotion } from "./definitions";
 import { create } from "zustand";
-import { useMobility, mobilityCommand, mobilityAvailable } from "@/game/mobility/store";
+import {
+  useMobility,
+  mobilityCommand,
+  mobilityAvailable,
+  mobilityNow,
+} from "@/game/mobility/store";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { gameUiBlocked } from "@/state/game-ui-store";
@@ -70,6 +81,113 @@ export function cancelVehicleBoost() {
 export const rideTelemetry = { speed: 0, gear: "N", rpm: 0 };
 /** Camera-shake impulse (0..1) from the latest hit; Player decays it. */
 export const rideJolt = { level: 0 };
+export const impactCamera = { id: "", at: -Infinity, side: 1, depth: 0, strength: 0, solid: false };
+type VehicleImpact = {
+  id: string;
+  room: string;
+  driver: string;
+  revision: number;
+  at: number;
+  dents: Dent[];
+  pedestrian?: { id: string; vx: number; vz: number } | undefined;
+};
+const lastImpact = new Map<string, number>();
+
+export function publishImpact(
+  v: RideVehicle,
+  speed: number,
+  at: number,
+  dents: Dent[],
+  pedestrian?: VehicleImpact["pedestrian"],
+) {
+  for (const dent of dents) recordDent(dent);
+  const threshold = bikeModel(v.model) && !pedestrian ? THROW_SPEED : HARD_IMPACT;
+  if (speed >= threshold && performance.now() - impactCamera.at > CRASH_CAMERA_MS) {
+    const local = dents.find((d) => d.id === `ride-${v.id}`);
+    Object.assign(impactCamera, {
+      id: v.id,
+      at: performance.now(),
+      side: (local?.x ?? 0) < 0 ? -1 : 1,
+      depth: (local?.z ?? 1) * VEHICLE_DEFINITIONS[v.model].collision.half[2],
+      strength: Math.min(1, (speed - threshold) / 14),
+      solid: !pedestrian,
+    });
+    cancelVehicleBoost();
+  }
+  void getActiveChannel()?.send({
+    type: "broadcast",
+    event: "vehicle_impact",
+    payload: {
+      id: v.id,
+      driver: connectionId,
+      room: useChannels.getState().lease?.channel,
+      revision: v.revision,
+      at,
+      dents,
+      pedestrian,
+    },
+  });
+}
+
+export function handleVehicleImpact(raw: unknown) {
+  const e = raw as VehicleImpact;
+  if (
+    !e ||
+    !e.room ||
+    e.room !== useChannels.getState().lease?.channel ||
+    e.driver === connectionId ||
+    !Number.isFinite(e.at) ||
+    Math.abs(mobilityNow() - e.at) > 5000 ||
+    e.at <= (lastImpact.get(e.id) ?? 0) ||
+    !Array.isArray(e.dents) ||
+    e.dents.length > 2
+  )
+    return;
+  const rides = useMobility.getState().vehicles ?? [];
+  const source = rides.find((v) => v.id === e.id);
+  if (
+    !source ||
+    e.revision !== source.revision ||
+    !source.occupants.some(
+      (s) => s.seat === 0 && s.status === "active" && s.connectionId === e.driver,
+    )
+  )
+    return;
+  const npc = e.pedestrian;
+  if (
+    npc &&
+    (typeof npc.id !== "string" ||
+      !Number.isFinite(npc.vx) ||
+      !Number.isFinite(npc.vz) ||
+      Math.hypot(npc.vx, npc.vz) > 30)
+  )
+    return;
+  if (
+    e.dents.some(
+      (d) =>
+        !validDent(d) ||
+        d.at !== e.at ||
+        !(
+          VEHICLE_IDS.includes(d.id) ||
+          CITY_CARS.has(d.id) ||
+          rides.some((v) => d.id === `ride-${v.id}`)
+        ),
+    )
+  )
+    return;
+  const ownId = `ride-${source.id}`;
+  if (!bikeModel(source.model) && e.dents.length && !e.dents.some((d) => d.id === ownId)) return;
+  const from = renderedVehicles.get(source.id) ?? source.pose;
+  for (const dent of e.dents) {
+    if (dent.id === ownId) continue;
+    const other = trafficVehicles.get(dent.id);
+    // Allow for network interpolation, but never dent a distant vehicle or a recycled NPC.
+    if (other && Math.hypot(other.x - from.x, other.z - from.z) > 15) return;
+  }
+  lastImpact.set(e.id, e.at);
+  for (const dent of e.dents) recordDent(dent);
+  if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);
+}
 const HORN_RANGE = 40;
 let lastHornAt = 0;
 let lastHeardHornAt = 0;
@@ -100,47 +218,59 @@ export function handleHorn(raw: unknown) {
   lastHeardHornAt = now;
   playHornSfx(h.bike === true, level);
 }
-const THROW_SPEED = 7; // m/s (~25 km/j of the 36 km/j top): a crash this hard throws a pillion rider off
-let crashThrow: { vx: number; vz: number; at: number } | null = null;
-/** Driver side: the ride hit something solid at `speed` m/s. */
-export function rideCrash(v: RideVehicle, p: RidePose, speed: number) {
+export function rideCrash(speed: number) {
   void playImpactSfx("car", Math.min(1, speed / 8));
   rideJolt.level = Math.max(rideJolt.level, Math.min(1, speed / 8));
-  if (speed < THROW_SPEED || !bikeModel(v.model) || v.occupants.length < 2) return;
-  const dir = Math.sign(p.speed) || 1;
+}
+
+// One driver command releases both seats. The broadcast only animates the fall.
+export function startBikeFall(
+  v: RideVehicle,
+  p: RidePose,
+  speed: number,
+  exits: BikeFall["exits"],
+) {
+  p.speed = 0;
+  cancelVehicleBoost();
+  useVehicleInput.setState({ throttle: 0, steer: 0, brake: true });
+  const fall = {
+    id: v.id,
+    driver: connectionId,
+    revision: v.revision,
+    at: mobilityNow(),
+    speed: Math.min(70, speed),
+    exits,
+  };
+  bikeFalls.set(v.id, fall);
   void getActiveChannel()?.send({
     type: "broadcast",
     event: "vehicle_crash",
-    payload: {
-      id: v.id,
-      room: useChannels.getState().lease?.channel,
-      vx: Math.sin(p.yaw) * speed * dir,
-      vz: Math.cos(p.yaw) * speed * dir,
-    },
+    payload: { ...fall, room: useChannels.getState().lease?.channel },
+  });
+  void mobilityCommand("vehicle-leave", {
+    vehicleAccess: exits[0],
+    vehicleExits: exits,
+    vehiclePose: { ...p },
   });
 }
-/** Passenger side: thrown off this ride; Player applies the fall once the seat is left. */
+
 export function handleVehicleCrash(raw: unknown) {
-  const c = raw as { id?: unknown; room?: unknown; vx?: unknown; vz?: unknown } | null;
-  if (typeof c?.vx !== "number" || typeof c.vz !== "number" || !Number.isFinite(c.vx + c.vz))
+  const c = raw as (BikeFall & { room?: string }) | null;
+  if (!c?.room || c.room !== useChannels.getState().lease?.channel || c.driver === connectionId)
     return;
-  if (c.room !== useChannels.getState().lease?.channel) return;
-  const v = ownVehicle();
-  const seat = v?.occupants.find((s) => s.connectionId === connectionId);
-  if (!v || v.id !== c.id || !seat || seat.seat === 0) return;
-  const clamp = (n: number) => Math.max(-12, Math.min(12, n));
-  crashThrow = { vx: clamp(c.vx), vz: clamp(c.vz), at: performance.now() };
-  void leaveVehicle();
-}
-export function takeCrashThrow() {
-  const t = crashThrow;
-  crashThrow = null;
-  return t && performance.now() - t.at < 5000 ? t : null;
+  const v = useMobility.getState().vehicles?.find((v) => v.id === c.id);
+  if (
+    !v ||
+    !validBikeFall(c, v, renderedVehicles.get(v.id) ?? v.pose, mobilityNow()) ||
+    (bikeFalls.get(v.id)?.at ?? 0) >= c.at
+  )
+    return;
+  bikeFalls.set(v.id, c);
 }
 export const vehicleExits = new Map<string, () => [number, number, number] | null>();
 export const renderedVehicleMotion = new Map<
   string,
-  { lift: number; roll: number; steer: number }
+  SeatMotion & { steer: number; slip?: number; braking?: boolean }
 >();
 export const vehicleAccess = new Map<string, (seat: number) => ApproachPoint | null>();
 export const vehicleWalkClear = new Map<string, ClearVehiclePath>();
@@ -151,6 +281,11 @@ const packets = new Map<string, { pose: RidePose; seq: number; revision: number;
 let seq = 0,
   lastPublish = 0;
 export function resetVehicles() {
+  useDents.setState({}, true);
+  lastImpact.clear();
+  bikeFalls.clear();
+  impactCamera.at = -Infinity;
+  rideJolt.level = 0;
   renderedVehicles.clear();
   renderedVehicleMotion.clear();
   vehicleJumps.clear();
@@ -215,7 +350,8 @@ export function handleVehiclePose(raw: unknown) {
     pose.y < -4 ||
     pose.y > 20 ||
     Math.abs(pose.yaw) > Math.PI ||
-    Math.abs(pose.speed) > 12 ||
+    pose.speed < -4 ||
+    pose.speed > 35 ||
     (pose.gang != null && (!Number.isSafeInteger(pose.gang) || pose.gang === 0))
   )
     return;
@@ -237,8 +373,9 @@ export function remoteVehiclePose(v: RideVehicle): RidePose {
     speed: age > 1 ? 0 : packet.pose.speed,
   };
 }
-export function publishVehiclePose(v: RideVehicle, pose: RidePose) {
-  if (performance.now() - lastPublish < 100) return;
+export function publishVehiclePose(v: RideVehicle, pose: RidePose, impact = false) {
+  // Stop remote extrapolation immediately on rebound.
+  if (!impact && performance.now() - lastPublish < 100) return;
   const channel = getActiveChannel();
   if (!channel) return;
   lastPublish = performance.now();

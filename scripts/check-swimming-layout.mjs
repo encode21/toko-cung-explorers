@@ -23,6 +23,7 @@ async function moduleUrl(url) {
   return result;
 }
 const metadata = async (path) => import(await moduleUrl(new URL(path, import.meta.url)));
+const { playOutside } = await metadata("../src/game/world/expansion-plan.ts");
 const { coastDistance, CITY_BEACH_BOUNDS } = await metadata("../src/game/swimming/model.ts");
 const { RESERVED, BUILDING_LOTS, buildingBounds, SPAWN_CLEARANCE, intersects, contains, rect } =
   await metadata("../src/game/world/outdoor-layout.ts");
@@ -60,8 +61,9 @@ const occupied = [
 for (const footprint of [CITY_BEACH_BOUNDS]) {
   for (const other of occupied)
     assert.equal(intersects(footprint, other), false, `Beach must leave ${other.id} clear`);
-  assert(footprint.minX > -220 && footprint.maxX < 220, "Beach remains inside world walls");
-  assert(footprint.minZ > -220 && footprint.maxZ < 220, "Beach remains inside world walls");
+  for (const x of [footprint.minX, footprint.maxX])
+    for (const z of [footprint.minZ, footprint.maxZ])
+      assert(playOutside(x,z)<0, "Beach remains inside world walls");
   for (const npc of NPC_CONFIG) {
     for (let index = 0; index < npc.points.length; index++) {
       const from = npc.points[index];
@@ -104,12 +106,12 @@ const {emitSplash,takeSplashes,clearSplashes,tireWaterContact}=await metadata(".
 const {waterAt}=await metadata("../src/game/swimming/model.ts");
 clearSplashes();
 assert.equal(emitSplash(0,0,1),false,"Dry shop/road must not emit water particles");
-assert.equal(tireWaterContact(-39,2,-30),false,"Elevated wheels do not touch water");
-assert.equal(tireWaterContact(-50,-3,-42),false,"No deep-water tyre spray");
-const shallow=waterAt(-42,-33);
+assert.equal(tireWaterContact(-544,2,-44),false,"Elevated wheels do not touch water");
+assert.equal(tireWaterContact(-567,-3,-42),false,"No deep-water tyre spray");
+const shallow=waterAt(-544,-44);
 assert(shallow && shallow.depth>0 && shallow.depth<.5);
-assert(tireWaterContact(-42,shallow.floor,-33),"A tyre on the shallow bed contacts the surface");
-for(let i=0;i<100;i++)emitSplash(-42,-33,1);
+assert(tireWaterContact(-544,shallow.floor,-44),"A tyre on the shallow bed contacts the surface");
+for(let i=0;i<100;i++)emitSplash(-544,-44,1);
 assert.equal(takeSplashes().length,16,"All emitters share one bounded burst queue");
 assert.equal(takeSplashes().length,0,"Each queued splash is consumed once");
 console.log("PASS: dry/elevated/deep tyre contacts, shallow contact, capped shared pool");

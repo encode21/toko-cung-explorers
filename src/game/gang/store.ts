@@ -29,7 +29,7 @@ import {
   type GangSnapshot,
   type DecorSlot,
 } from "./model";
-import { cityHalteArrival, waypointAfterGang } from "./model";
+import { CITY_GANG_GATE, cityHalteArrival, waypointAfterGang } from "./model";
 import { GANG_WALL, gangCoastContains } from "./beach";
 import type { HomePrivacyMode } from "./model";
 
@@ -70,7 +70,7 @@ export function clearGang() {
   const { inside, data } = useGang.getState();
   if (inside && data) {
     if (useWarung.getState().inside)
-      useWarung.setState({ returnTo: [data.layout.gate.x, 0.83, data.layout.gate.z + 3] });
+      useWarung.setState({ returnTo: [data.layout.gate.x, 0.83, data.layout.gate.z - 3] });
     else leaveGang();
   }
   generation++;
@@ -121,6 +121,9 @@ export async function gangCommand(action: GangCommand["action"], extra: Partial<
       clearGang();
       return null;
     }
+    // Older snapshots still put the portal across the through road to Senopati.
+    if (data.layout.gate.x === -30 && data.layout.gate.z === -60)
+      data.layout.gate = { ...CITY_GANG_GATE };
     useGang.setState({
       data,
       retry: null,
@@ -243,7 +246,7 @@ let onwardGang: number | null = null;
 /**
  * Gerbang Kampung for drivers: returns where the ride lands on the other side (or null), so the
  * vehicle crosses with its driver; a player teleport would cancel the seat and strand the vehicle.
- * Like the bus, leaving one side heading out (−z) arrives on the other side heading in (+z).
+ * The city gate faces south. The return lane heads north towards Jalan Utama.
  */
 export function driveThroughGate(
   v: RideVehicle,
@@ -268,7 +271,7 @@ export function driveThroughGate(
   const crossed =
     onward ||
     (inside === null
-      ? Math.abs(p.x - gate.x) < 4.5 && p.z < gate.z - 1 && p.z > gate.z - 8
+      ? Math.abs(p.x - gate.x) < 4.5 && p.z > gate.z + 1 && p.z < gate.z + 8
       : Math.abs(p.x - ox) < 4.5 && p.z < oz - 11 && p.z > oz - 26);
   if (!crossed) return null;
   if (
@@ -306,7 +309,7 @@ export function driveThroughGate(
   );
   useGang.setState({ inside: null, customize: false, cityLot: null });
   finishTravelRequest(request);
-  return { x: gate.x + 1.6, y: 0, z: gate.z + 6, yaw: 0, speed: 0, gang: null };
+  return { x: gate.x - 1.6, y: 0, z: gate.z - 6, yaw: Math.PI, speed: 0, gang: null };
 }
 let vehicleSceneSequence = 0;
 let vehicleSceneTarget: number | null | undefined;

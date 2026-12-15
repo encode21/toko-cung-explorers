@@ -5,7 +5,12 @@ import tailwind from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { CITY_BRIDGES } from "../src/game/world/bridges.ts";
+const approaches = [
+  { id: "senopati", position: [-30, 0, -68], yaw: Math.PI },
+  { id: "blok-m", position: [-68, 0, 20], yaw: -Math.PI / 2 },
+  { id: "cawang", position: [152, 0, 20], yaw: Math.PI / 2 },
+  { id: "ragunan", position: [72, 0, 132], yaw: 0 },
+];
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
 const qa = root + "/tests/fixtures/obby";
@@ -63,7 +68,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${port}/?world`);
     await page.waitForFunction(() => window.obbyQA?.ready, null, { timeout: 60000 });
-    for (const bridge of CITY_BRIDGES) {
+    for (const bridge of approaches) {
       const result = await page.evaluate(({ position, yaw }) => {
         const [ox, , oz] = position;
         const point = (x, z) => [
@@ -113,7 +118,7 @@ try {
       assert.deepEqual(result.blocked, [], `${label} ${bridge.id} clearance`);
       assert(
         pose.y > 0.7 && !pose.anim?.startsWith("Swim"),
-        "bridge approach stays dry and supported",
+        "city approach stays dry and supported",
       );
       await page.screenshot({ path: `${output}/${label}-${bridge.id}.png` });
       report.push({ label, bridge: bridge.id, pose, ...result });
@@ -153,4 +158,4 @@ try {
   await server.close();
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
 }
-console.log(`PASS: four city bridges and both Gang connections, desktop/mobile. ${output}`);
+console.log(`PASS: four city approaches and both Gang connections, desktop/mobile. ${output}`);

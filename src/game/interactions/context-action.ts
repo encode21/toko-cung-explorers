@@ -12,6 +12,7 @@ import { deliveryPileActions, fleetContextActions } from "@/game/delivery/fleet-
 import { showroomSalesContextActions, useShowroomSales } from "@/game/showroom/sales";
 import { showroomVehicleContextActions } from "@/game/showroom/shop";
 import { useNpcScript } from "@/game/npc/scripts";
+import { bikeFalls } from "@/game/vehicles/bike-fall";
 import { boardVehicle } from "@/game/vehicles/runtime";
 import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/game/warung/store";
 import {
@@ -166,7 +167,9 @@ export function contextActions(): ContextAction[] {
     }
     return actions;
   }
-  if (ownVehicle())
+  const ride = ownVehicle();
+  if (ride && bikeFalls.has(ride.id)) return [];
+  if (ride)
     return [
       {
         id: "vehicle:exit",

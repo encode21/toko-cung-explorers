@@ -4,7 +4,7 @@ import { useHud } from "@/state/hud-store";
 import { enterGang, useGang } from "@/game/gang/store";
 import { useProlog } from "@/game/prolog/store";
 import { canLeaveHome, HOME_SPOTS, homeWorld } from "./model";
-import { cityHalteArrival } from "@/game/gang/model";
+import { CITY_GANG_GATE, cityHalteArrival } from "@/game/gang/model";
 import {
   beginTravelRequest,
   travelRequestCurrent,
@@ -56,7 +56,7 @@ export async function leaveHome() {
     } else {
       cancelTravelRequest(request);
       request = beginTravelRequest("Kembali ke kota", "Menuju Gerbang Kampung", "kota", 700);
-      const gate = useGang.getState().data?.layout.gate ?? { x: -30, z: -60 };
+      const gate = useGang.getState().data?.layout.gate ?? CITY_GANG_GATE;
       useHome.setState({ inside: false });
       useGang.setState({ inside: null });
       useGame.setState({ waypoint: null, pendingTeleport: cityHalteArrival(gate) });

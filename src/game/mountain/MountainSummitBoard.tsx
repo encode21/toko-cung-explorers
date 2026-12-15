@@ -3,7 +3,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Text } from "@react-three/drei";
 import { Group, Vector3 } from "three";
-import { readParachuteGrip } from "@/game/obby/parachute-visual";
+import { readParachuteGrip } from "@/game/avatar/hand-grip";
 import { useGame } from "@/state/game-store";
 import { useChannels } from "@/net/channel-store";
 import { useMountain } from "./store";
