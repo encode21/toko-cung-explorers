@@ -2,6 +2,7 @@ import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { Car, Flame, Megaphone, Users } from "lucide-react";
 import { useMobility, mobilityCommand } from "@/game/mobility/store";
+import { bikeFalls } from "@/game/vehicles/bike-fall";
 import { bikeModel, vehicleFor } from "@/game/vehicles/model";
 import { RIDE_REDLINE } from "@/game/audio/ride-engine-params";
 import {
@@ -45,6 +46,7 @@ export function VehicleHud() {
   const driver = v.occupants.find((s) => s.seat === 0)?.connectionId;
   const ownDriver = driver === connectionId;
   const phase = v.occupants.find((s) => s.connectionId === connectionId)?.transition?.phase;
+  if (phase === "exiting" && bikeFalls.has(v.id)) return null;
   const approachingDoor = invitation?.id === boardingVehicleId;
   const seated = !invitation && phase !== "entering" && phase !== "exiting";
   const name = (id: string) => roster.find((r) => r.id === id)?.name ?? "Pemain";

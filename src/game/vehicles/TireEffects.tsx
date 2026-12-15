@@ -1,12 +1,12 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import { LOW_QUALITY } from "../engine/quality";
 import { contains, ROADS, PARKING, DRIVEWAYS } from "../world/outdoor-layout";
 import { JAKARTA_GROUND_ROADS, rampHeightAt } from "../world/jakarta";
 import { ASPHALT_Y } from "../world/semanggi-mesh";
-import { renderedVehicleMotion, renderedVehicles } from "./runtime";
+import { impactCamera, renderedVehicleMotion, renderedVehicles } from "./runtime";
 import { VEHICLE_DEFINITIONS } from "./definitions";
 import { reducedMotion } from "./visual";
 import type { RideVehicle } from "./model";
@@ -105,6 +105,7 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
   const tracks = useMemo(() => contactBatch(false, LOW_QUALITY ? 112 : 240), []);
   const smoke = useMemo(() => contactBatch(true, LOW_QUALITY ? 16 : 36), []);
   const previous = useMemo(() => new Map<string, T.Vector3>(), []);
+  const lastImpact = useRef(-Infinity);
   useEffect(
     () => () => {
       tracks.dispose();
@@ -116,6 +117,29 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
     previous.clear();
   }, [previous, vehicles.length]);
   useFrame(({ camera }, dt) => {
+    // Reuse the smoke batch for a single puff of dust along the buckling panel.
+    if (impactCamera.at !== lastImpact.current) {
+      lastImpact.current = impactCamera.at;
+      const p = renderedVehicles.get(impactCamera.id);
+      if (
+        p &&
+        impactCamera.solid &&
+        performance.now() - impactCamera.at < 350 &&
+        !reducedMotion()
+      ) {
+        const sin = Math.sin(p.yaw),
+          cos = Math.cos(p.yaw);
+        for (const x of [-0.8, -0.25, 0.35, 0.88]) {
+          smoke
+            .emit(1 + impactCamera.strength * 0.6)
+            .position.set(
+              p.x + sin * impactCamera.depth + cos * x,
+              p.y + 0.65 + Math.random() * 0.45,
+              p.z + cos * impactCamera.depth - sin * x,
+            );
+        }
+      }
+    }
     for (const v of vehicles) {
       const p = renderedVehicles.get(v.id);
       const slip = renderedVehicleMotion.get(v.id)?.slip ?? 0;

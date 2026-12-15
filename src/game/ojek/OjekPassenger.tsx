@@ -6,6 +6,8 @@ import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { NPC_AVATARS } from "@/identity/characters";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
+import { mobilityNow } from "@/game/mobility/store";
+import { bikeFall, fallAnimation, thrownRider } from "@/game/vehicles/bike-fall";
 import { bikeModel } from "@/game/vehicles/model";
 import { ownVehicle, renderedVehicles } from "@/game/vehicles/runtime";
 import { useNpcImpact } from "@/game/traffic/useNpcImpact";
@@ -34,6 +36,8 @@ function Passenger({ order }: { order: OjekOrder }) {
       passengerDownUntil: Date.now() + NPC_KNOCK_SECONDS * 1000,
     });
   });
+  const speech = useRef<Group>(null);
+  const landed = useRef<[number, number, number] | null>(null);
   const anim = useRef<AvatarAnimation | undefined>("Idle");
   const speed = useRef(0);
   const avatar = NPC_AVATARS[PASSENGER_AVATARS[order.id % PASSENGER_AVATARS.length]!];
@@ -51,13 +55,34 @@ function Passenger({ order }: { order: OjekOrder }) {
     const pose = v && bikeModel(v.model) ? (renderedVehicles.get(v.id) ?? v.pose) : null;
     const seat = v && pose ? vehicleSeatAnchor(v.model, pose, 1) : null;
     const aboard = picked === order.id;
-    g.visible = !aboard || !!seat;
-    if (aboard && seat) {
+    g.visible = !aboard || !!seat || !!landed.current;
+    if (speech.current) speech.current.visible = true;
+    if (aboard && seat && v) {
+      const now = mobilityNow();
+      const fall = bikeFall(v, now);
+      if (fall?.exits[1]) {
+        if (!landed.current) useOjek.setState({ passengerDownUntil: Date.now() + 2000 });
+        if (speech.current) speech.current.visible = false;
+        const rider = thrownRider(fall, 1, seat, now);
+        landed.current = fall.exits[1];
+        g.position.set(rider.x, rider.y - 0.83, rider.z);
+        g.rotation.set(rider.rx, rider.ry, rider.rz, "YXZ");
+        anim.current = fallAnimation(now - fall.at);
+        speed.current = 0;
+        return;
+      }
+      landed.current = null;
       // The anchor is the physics root; the avatar root sits .83 below it (as for players).
       g.position.set(seat.x, seat.y - 0.83, seat.z);
       g.rotation.set(0, seat.ry, seat.rz);
       anim.current = "RideBike";
       speed.current = 0;
+    } else if (aboard && landed.current) {
+      // Keep the NPC waiting here until the driver gets back on a bike.
+      const [x, y, z] = landed.current;
+      g.position.set(x, y - 0.83, z);
+      g.rotation.set(0, g.rotation.y, 0);
+      anim.current = "Idle";
     } else if (boardingUntil && seat) {
       // Walk from the kerb to the back seat while the driver waits.
       const u = Math.min(1, 1 - (boardingUntil - Date.now()) / BOARDING_MS);
@@ -81,7 +106,9 @@ function Passenger({ order }: { order: OjekOrder }) {
           <BaseAvatarV2 avatar={avatar} animation={anim} speed={speed} groundToWorld={false} />
         </group>
         {knocked && <ImpactVfx hit={hit} />}
-        <OjekPassengerBubble order={order} aboard={picked === order.id} />
+        <group ref={speech}>
+          <OjekPassengerBubble order={order} aboard={picked === order.id} />
+        </group>
       </group>
       <PersonCollider target={ref} npcId={npcId} disabled={knocked || picked === order.id} />
     </>

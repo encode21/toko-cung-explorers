@@ -60,9 +60,11 @@ export function validDent(d: Dent) {
   );
 }
 
-/** Fast cut to the damaged quarter, short hold, smooth return to the player's own orbit. */
-export function crashShot(ageMs: number) {
-  if (ageMs < 0 || ageMs >= 1650) return 0;
-  const t = Math.min(1, ageMs / 320, (1650 - ageMs) / 840);
-  return t * t * (3 - 2 * t);
+export const CRASH_CAMERA_MS = 2250;
+
+/** Stretch the initial recoil and its debris without changing the shared simulation clock. */
+export function crashTimeScale(ageSeconds: number) {
+  if (ageSeconds < 0 || ageSeconds >= 1.15) return 1;
+  const t = Math.max(0, (ageSeconds - 0.62) / 0.53);
+  return 0.15 + 0.85 * t * t * (3 - 2 * t);
 }

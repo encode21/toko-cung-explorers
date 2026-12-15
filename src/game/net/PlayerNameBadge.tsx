@@ -169,14 +169,16 @@ function MeshPlayerNameBadge({
   useFrame(() => {
     const group = anchor.current;
     if (!group) return;
-    if (!local) {
+    if (camera.userData["crashShot"]) {
+      group.visible = false;
+    } else if (!local) {
       group.visible = !tooCloseToCamera(group, camera);
     } else if (compact) {
       group.getWorldPosition(badgeWorld);
       const distance = badgeWorld.distanceTo(camera.position);
       group.visible = distance > 1.15;
       group.scale.setScalar(0.35 * Math.min(distance / 3.1, 1));
-    }
+    } else group.visible = true;
   });
   const pillOrder = local ? 2 : 1;
   const textOrder = local ? 3 : 1;

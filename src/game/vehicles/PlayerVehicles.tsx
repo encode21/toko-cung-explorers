@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
-import { contactMotion, dentAt, HARD_IMPACT } from "./collision";
+import { bikeFall, bikeLandings, fallenBikeRoll, THROW_SPEED } from "./bike-fall";
+import { contactMotion, crashTimeScale, dentAt, HARD_IMPACT } from "./collision";
 import { repairVehicle, useDents } from "./damage";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { connectionId } from "@/net/channel-store";
@@ -35,13 +36,14 @@ import {
   publishVehiclePose,
   publishImpact,
   rideCrash,
+  startBikeFall,
   rideJolt,
   cancelVehicleBoost,
   useVehicleInput,
   vehicleExits,
   vehicleJumps,
 } from "./runtime";
-import { ojekTripTarget } from "@/game/ojek/store";
+import { ojekTripTarget, useOjek } from "@/game/ojek/store";
 import { useGang } from "@/game/gang/store";
 import { driveThroughGate, isGangPosition } from "@/game/gang/store";
 
@@ -80,6 +82,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
   const remoteBrake = useRef(0);
   const scrapeAt = useRef(-Infinity);
   const crashBrakeUntil = useRef(0);
+  const recoilAt = useRef(-Infinity);
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
   const bike = bikeModel(v.model);
@@ -116,6 +119,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       if (!v.occupants.length || vehicleTransitioning(v)) Object.assign(p, v.pose);
       revision.current = v.revision;
     }
+    const fall = bike ? bikeFall(v, mobilityNow()) : undefined;
     const previousYaw = p.yaw;
     const previousSpeed = p.speed;
     let braking = false;
@@ -125,6 +129,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       // Keep portal jumps for the destination scene, even while the old scene still ticks.
       if (jump && (jump.gang === undefined || jump.gang === sceneGang.current)) {
         vehicleJumps.delete(v.id);
+        recoilAt.current = -Infinity;
         Object.assign(p, jump);
         steering.current = 0;
       }
@@ -132,7 +137,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       const onRoad = ROADS.some((road) => contains(road, p));
       if (onRoad && p.y < 0) p.y = 0;
       const input = useVehicleInput.getState();
-      const transitioning = vehicleTransitioning(v);
+      const transitioning = vehicleTransitioning(v) || !!fall;
       const stopping =
         useMobility.getState().vehicleLeaving ||
         transitioning ||
@@ -151,7 +156,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           steer: steering.current,
           brake: stopping || input.brake,
         },
-        dt,
+        dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
         nos,
         bike,
       );
@@ -218,6 +223,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         const at = mobilityNow();
         const dent = (force: number) =>
           dentAt(`ride-${v.id}`, p, p.yaw, bounds.half, point, force, at);
+        let ejectSpeed = 0;
         if (data?.npcId && speed > 1.5 && npcKnocks.get(data.npcId)?.(vx, vz)) {
           const power = npcKnockPower(vx, vz);
           playNpcHitSfx(Math.min(1, speed / 8), npcAirTime(power));
@@ -228,6 +234,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
             vz,
           });
           if (speed >= HARD_IMPACT) crashBrakeUntil.current = clock.elapsedTime + 0.85;
+          if (speed >= HARD_IMPACT) ejectSpeed = speed;
           p.speed *= 0.5;
         } else if (hit && motion.scrape && !blocked && !leavesDeck) {
           // Carry tangential motion through a second sweep so a corner still stops the car.
@@ -255,7 +262,10 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
             p.x += (dx * hit.time_of_impact) / distance;
             p.z += (dz * hit.time_of_impact) / distance;
           }
-          rideCrash(v, p, force);
+          rideCrash(force);
+          if (hit) ejectSpeed = force;
+          const slow = !!hit && force >= (bike ? THROW_SPEED : HARD_IMPACT) && !reducedMotion();
+          if (slow) recoilAt.current = clock.elapsedTime;
           spawnImpactBurst(
             point.x,
             p.y + bounds.centerY,
@@ -264,6 +274,8 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
             fz,
             Math.min(1, force / 14),
             p.y,
+            false,
+            slow,
           );
           if (hit && force >= 5) {
             const dents = bike ? [] : [dent(force)];
@@ -278,6 +290,40 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           }
           p.speed = Math.max(-4, -0.2 * p.speed);
         } else p.speed = 0;
+        if (bike && ejectSpeed >= THROW_SPEED && !transitioning) {
+          const capsule = new rapier.Capsule(0.42, 0.32);
+          const passenger =
+            v.occupants.some((s) => s.status === "active" && s.seat === 1) ||
+            useOjek.getState().picked !== null;
+          const exits = bikeLandings(p, passenger, (x, z) => {
+            const floor = exitFloor(p, x, z);
+            if (floor === null || (waterAt(x, z)?.depth ?? 0) > 0.5) return null;
+            const d = Math.hypot(x - p.x, z - p.z);
+            const obstacle = world.castShape(
+              { x: p.x, y: p.y + 0.93, z: p.z },
+              rotation,
+              { x: (x - p.x) / d, y: (floor - p.y) / d, z: (z - p.z) / d },
+              capsule,
+              0.03,
+              d,
+              true,
+              rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+              undefined,
+              undefined,
+              rb,
+              (c) => {
+                const data = c.parent()?.userData as
+                  { playerConnection?: string; rampDeck?: boolean } | undefined;
+                return (
+                  !data?.rampDeck &&
+                  !v.occupants.some((s) => s.connectionId === data?.playerConnection)
+                );
+              },
+            );
+            return obstacle ? null : floor + 0.83;
+          });
+          if (exits) startBikeFall(v, p, ejectSpeed, exits);
+        }
       } else Object.assign(p, next);
       const through = driveThroughGate(v, p, ojekTripTarget()?.gang);
       if (through) {
@@ -320,8 +366,14 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
     // The model follows the per-frame pose like the camera and seated avatar; parenting it to the
     // fixed-step (interpolated) body made the car lag them and stutter in turns.
     const pitch = visible ? roadPitch(p, bounds.half[2] * 0.7) : 0;
-    visual.current?.position.set(p.x, p.y, p.z);
-    visual.current?.rotation.set(pitch, p.yaw, 0, "YXZ");
+    const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
+    const roll = fall ? fallenBikeRoll(age) : 0;
+    // The rear wheel kicks up around the front contact patch before the bike flops over.
+    const kick =
+      fall && age < 520 ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021) : 0;
+    const lift = Math.sin(roll) * 0.27 + Math.sin(kick) * wheelbase * 0.5;
+    visual.current?.position.set(p.x, p.y + lift, p.z);
+    visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
     renderedVehicles.set(v.id, { ...p });
     const maxCurve = rideCurvature(1, p.speed, bike);
     if (!local) {
@@ -373,11 +425,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           (c.parent()?.userData as { playerConnection?: string })?.playerConnection !==
           connectionId,
       );
-      if (
-        blocked ||
-        (waterAt(point.x, point.z)?.depth ?? 0) > 0.5
-      )
-        return null;
+      if (blocked || (waterAt(point.x, point.z)?.depth ?? 0) > 0.5) return null;
       return [point.x, point.y, point.z];
     });
     vehicleWalkClear.set(v.id, (from, to) => {

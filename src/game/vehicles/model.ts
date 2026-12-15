@@ -1,3 +1,4 @@
+import { bikeFall, fallAnimation, thrownRider } from "./bike-fall.ts";
 import { vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
 import type { RiderStyle } from "../garasi/rider-gear";
 export type RideModel = (typeof import("./definitions").RIDE_MODELS)[number];
@@ -66,6 +67,8 @@ export function doorAngle(s: RideSeat | undefined, now: number) {
 }
 export function rideAnimation(v: RideVehicle, id: string, now: number) {
   const s = v.occupants.find((s) => s.connectionId === id)!;
+  const fall = bikeFall(v, now);
+  if (fall?.exits[s.seat]) return fallAnimation(now - fall.at);
   const u = transitionProgress(s, now);
   if (s.transition?.phase === "entering" && u < 0.27) return "Walk" as const;
   if (s.transition?.phase === "exiting" && u > 0.76) return "Idle" as const;
@@ -86,6 +89,8 @@ export function rideSeatPose(
 ) {
   const occupant = v.occupants.find((s) => s.connectionId === id)!;
   const target = vehicleSeatAnchor(v.model, p, occupant?.seat ?? 0, visual);
+  const fall = bikeFall(v, now);
+  if (occupant && fall?.exits[occupant.seat]) return thrownRider(fall, occupant.seat, target, now);
   const t = occupant?.transition;
   if (!t || t.phase === "seated") return target;
   const u = transitionProgress(occupant, now);

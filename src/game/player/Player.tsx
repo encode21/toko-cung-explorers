@@ -15,8 +15,9 @@ import { HOME_SEATS, nearbyHomeSeat } from "@/game/home/seats";
 import { createHomeBedMotion } from "@/game/home/bed-motion";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
-import { crashShot } from "@/game/vehicles/collision";
-import { rideAnimation } from "@/game/vehicles/model";
+import { bikeFalls } from "@/game/vehicles/bike-fall";
+import { CrashCamera } from "./crash-camera";
+import { bikeModel, rideAnimation } from "@/game/vehicles/model";
 import { mobilityNow } from "@/game/mobility/store";
 import {
   renderedVehicleMotion,
@@ -26,7 +27,6 @@ import {
   rideTelemetry,
   impactCamera,
   rideJolt,
-  takeCrashThrow,
 } from "@/game/vehicles/runtime";
 import {
   ownVehicle,
@@ -160,7 +160,6 @@ import { playerId, remoteStates } from "@/net/useWorldChannel";
 import { setLocalNetAnim } from "@/net/local-pose";
 import {
   consumeSocialHit,
-  queueSocialHit,
   cancelSocialPoseOnMove,
   cancelChatEmote,
   getActiveChatEmote,
@@ -250,6 +249,7 @@ export function Player() {
   const camera = useThree((s) => s.camera);
   const clock = useThree((s) => s.clock);
   const canvas = useThree((s) => s.gl.domElement);
+  const crashCamera = useMemo(() => new CrashCamera(), []);
   const kioskCamera = useMemo(() => new KioskCameraFocus(), []);
   const storeEntryCamera = useMemo(() => new StoreEntryCamera(), []);
   const showroomEntryCamera = useMemo(() => new ShowroomEntryCamera(), []);
@@ -272,9 +272,11 @@ export function Player() {
     media.addEventListener("change", update);
     return () => {
       media.removeEventListener("change", update);
+      crashCamera.reset();
+      crashCamera.matte.dispose();
       if (camera instanceof THREE.PerspectiveCamera) kioskCamera.reset(camera);
     };
-  }, [camera, kioskCamera]);
+  }, [camera, crashCamera, kioskCamera]);
 
   useGameplayZoom(canvas);
   const { world, rapier } = useRapier();
@@ -476,6 +478,7 @@ export function Player() {
   }, [clock, drive, keys]);
 
   useFrame(({ clock }, rawDelta) => {
+    crashCamera.reset();
     const delta = Math.min(rawDelta, 0.05);
     const rb = body.current;
     if (!rb) return;
@@ -960,17 +963,11 @@ export function Player() {
       const car = ridingVehicle && carBlueprint(ridingVehicle.model);
       const focus = v.focus.set(t.x, rideY + (car ? 1.95 : 2.3), t.z);
       const zoom = useCameraZoom.getState().distance;
-      const shot =
-        ridingVehicle?.id === impactCamera.id && !reducedCameraMotion.current
-          ? crashShot(now - impactCamera.at)
-          : 0;
-      const orbit = yaw.current - impactCamera.side * shot * (impactCamera.front ? 2.05 : 0.85);
-      const length = (car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom) + shot * 1.4;
-      focus.y -= 0.8 * shot;
+      const length = car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom;
       const desired = v.desired.set(
-        t.x + Math.sin(orbit) * length * Math.cos(pitch.current),
-        rideY + (car ? 2.0 : 2.8) + length * Math.sin(pitch.current) - 0.55 * shot,
-        t.z + Math.cos(orbit) * length * Math.cos(pitch.current),
+        t.x + Math.sin(yaw.current) * length * Math.cos(pitch.current),
+        rideY + (car ? 2.0 : 2.8) + length * Math.sin(pitch.current),
+        t.z + Math.cos(yaw.current) * length * Math.cos(pitch.current),
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
       if (jumped) {
@@ -981,27 +978,31 @@ export function Player() {
       const dir = v.toCam.copy(camPos.current).sub(focus),
         distance = dir.length();
       dir.normalize();
-      const hit = world.castShape(
-        focus,
-        cameraRotation,
-        dir,
-        cameraShape,
-        0,
-        distance,
-        true,
-        rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-        undefined,
-        undefined,
-        rb,
-        (c) => {
-          const data = c.parent()?.userData as
-            { cameraPassThrough?: boolean; rideId?: string } | undefined;
-          // The sweep starts near the roof, inside the occupied vehicle's collider.
-          return !data?.cameraPassThrough && (!ridingVehicle || data?.rideId !== ridingVehicle.id);
-        },
-      );
-      if (hit)
-        camPos.current.copy(focus).addScaledVector(dir, Math.max(0.3, hit.time_of_impact - 0.28));
+      const clearance = (origin: THREE.Vector3, direction: THREE.Vector3, range: number) => {
+        const hit = world.castShape(
+          origin,
+          cameraRotation,
+          direction,
+          cameraShape,
+          0,
+          range,
+          true,
+          rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+          undefined,
+          undefined,
+          rb,
+          (c) => {
+            const data = c.parent()?.userData as
+              { cameraPassThrough?: boolean; rideId?: string } | undefined;
+            // The sweep starts near the roof, inside the occupied vehicle's collider.
+            return (
+              !data?.cameraPassThrough && (!ridingVehicle || data?.rideId !== ridingVehicle.id)
+            );
+          },
+        );
+        return hit ? Math.max(0.3, hit.time_of_impact - 0.28) : range;
+      };
+      camPos.current.copy(focus).addScaledVector(dir, clearance(focus, dir, distance));
       lookAt.current.lerp(focus, 1 - Math.exp(-10 * delta));
       camera.position.copy(camPos.current);
       // Crash shake: a decaying jitter on the rendered camera only (the follow state stays smooth).
@@ -1013,7 +1014,23 @@ export function Player() {
       }
       rideJolt.level *= Math.exp(-6 * delta);
       camera.lookAt(lookAt.current);
-      if (shot) camera.rotateZ(impactCamera.side * 0.055 * shot);
+      if (jumped || paused || reducedCameraMotion.current) impactCamera.at = -Infinity;
+      if (
+        ridingVehicle &&
+        drives &&
+        ridingVehicle.id === impactCamera.id &&
+        camera instanceof THREE.PerspectiveCamera
+      )
+        crashCamera.apply(
+          camera,
+          lookAt.current,
+          t as RidePose,
+          impactCamera,
+          now,
+          clearance,
+          bikeModel(ridingVehicle.model) ? anchor : undefined,
+          bikeFalls.get(ridingVehicle.id)?.exits[1],
+        );
       syncTimer.current += delta;
       if (syncTimer.current > 0.1) {
         syncTimer.current = 0;
@@ -1037,9 +1054,6 @@ export function Player() {
           game.setPlayerPos(exit, false, old.yaw);
         } else game.requestTeleport([old.x, old.y + 0.83, old.z]);
       }
-      // Thrown off a crashing motor: the existing knock-down reaction plays next frame.
-      const thrown = takeCrashThrow();
-      if (thrown) queueSocialHit(thrown.vx * 0.5, thrown.vz * 0.5, 3);
       return;
     }
     if (lastTruck.current) {
@@ -2024,6 +2038,14 @@ export function Player() {
     >
       <CapsuleCollider args={[0.45, 0.38]} collisionGroups={interactionGroups(1, [0, 2])} />
       <ImpactVfx hit={impact} />
+      <mesh
+        material={crashCamera.matte}
+        frustumCulled={false}
+        renderOrder={10000}
+        raycast={() => null}
+      >
+        <planeGeometry args={[2, 2]} />
+      </mesh>
       <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
       <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
       <group ref={visual} position={[0, -0.83, 0]}>

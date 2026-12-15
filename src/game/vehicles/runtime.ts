@@ -1,5 +1,6 @@
+import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
 import { useDents, recordDent } from "./damage";
-import { HARD_IMPACT, type Dent, validDent } from "./collision";
+import { CRASH_CAMERA_MS, HARD_IMPACT, type Dent, validDent } from "./collision";
 import { CITY_CARS } from "../traffic/city-routes";
 import { VEHICLE_IDS } from "../traffic/fleet";
 import { npcKnocks, trafficVehicles } from "../traffic/traffic-runtime";
@@ -80,7 +81,7 @@ export function cancelVehicleBoost() {
 export const rideTelemetry = { speed: 0, gear: "N", rpm: 0 };
 /** Camera-shake impulse (0..1) from the latest hit; Player decays it. */
 export const rideJolt = { level: 0 };
-export const impactCamera = { id: "", at: -Infinity, side: 1, front: true };
+export const impactCamera = { id: "", at: -Infinity, side: 1, depth: 0, strength: 0, solid: false };
 type VehicleImpact = {
   id: string;
   room: string;
@@ -100,13 +101,16 @@ export function publishImpact(
   pedestrian?: VehicleImpact["pedestrian"],
 ) {
   for (const dent of dents) recordDent(dent);
-  if (speed >= HARD_IMPACT && performance.now() - impactCamera.at > 1800) {
+  const threshold = bikeModel(v.model) && !pedestrian ? THROW_SPEED : HARD_IMPACT;
+  if (speed >= threshold && performance.now() - impactCamera.at > CRASH_CAMERA_MS) {
     const local = dents.find((d) => d.id === `ride-${v.id}`);
     Object.assign(impactCamera, {
       id: v.id,
       at: performance.now(),
       side: (local?.x ?? 0) < 0 ? -1 : 1,
-      front: (local?.z ?? 1) > 0,
+      depth: (local?.z ?? 1) * VEHICLE_DEFINITIONS[v.model].collision.half[2],
+      strength: Math.min(1, (speed - threshold) / 14),
+      solid: !pedestrian,
     });
     cancelVehicleBoost();
   }
@@ -214,42 +218,54 @@ export function handleHorn(raw: unknown) {
   lastHeardHornAt = now;
   playHornSfx(h.bike === true, level);
 }
-const THROW_SPEED = 7; // m/s (~25 km/j of the 36 km/j top): a crash this hard throws a pillion rider off
-let crashThrow: { vx: number; vz: number; at: number } | null = null;
-/** Driver side: the ride hit something solid at `speed` m/s. */
-export function rideCrash(v: RideVehicle, p: RidePose, speed: number) {
+export function rideCrash(speed: number) {
   void playImpactSfx("car", Math.min(1, speed / 8));
   rideJolt.level = Math.max(rideJolt.level, Math.min(1, speed / 8));
-  if (speed < THROW_SPEED || !bikeModel(v.model) || v.occupants.length < 2) return;
-  const dir = Math.sign(p.speed) || 1;
+}
+
+// One driver command releases both seats. The broadcast only animates the fall.
+export function startBikeFall(
+  v: RideVehicle,
+  p: RidePose,
+  speed: number,
+  exits: BikeFall["exits"],
+) {
+  p.speed = 0;
+  cancelVehicleBoost();
+  useVehicleInput.setState({ throttle: 0, steer: 0, brake: true });
+  const fall = {
+    id: v.id,
+    driver: connectionId,
+    revision: v.revision,
+    at: mobilityNow(),
+    speed: Math.min(70, speed),
+    exits,
+  };
+  bikeFalls.set(v.id, fall);
   void getActiveChannel()?.send({
     type: "broadcast",
     event: "vehicle_crash",
-    payload: {
-      id: v.id,
-      room: useChannels.getState().lease?.channel,
-      vx: Math.sin(p.yaw) * speed * dir,
-      vz: Math.cos(p.yaw) * speed * dir,
-    },
+    payload: { ...fall, room: useChannels.getState().lease?.channel },
+  });
+  void mobilityCommand("vehicle-leave", {
+    vehicleAccess: exits[0],
+    vehicleExits: exits,
+    vehiclePose: { ...p },
   });
 }
-/** Passenger side: thrown off this ride; Player applies the fall once the seat is left. */
+
 export function handleVehicleCrash(raw: unknown) {
-  const c = raw as { id?: unknown; room?: unknown; vx?: unknown; vz?: unknown } | null;
-  if (typeof c?.vx !== "number" || typeof c.vz !== "number" || !Number.isFinite(c.vx + c.vz))
+  const c = raw as (BikeFall & { room?: string }) | null;
+  if (!c?.room || c.room !== useChannels.getState().lease?.channel || c.driver === connectionId)
     return;
-  if (c.room !== useChannels.getState().lease?.channel) return;
-  const v = ownVehicle();
-  const seat = v?.occupants.find((s) => s.connectionId === connectionId);
-  if (!v || v.id !== c.id || !seat || seat.seat === 0) return;
-  const clamp = (n: number) => Math.max(-12, Math.min(12, n));
-  crashThrow = { vx: clamp(c.vx), vz: clamp(c.vz), at: performance.now() };
-  void leaveVehicle();
-}
-export function takeCrashThrow() {
-  const t = crashThrow;
-  crashThrow = null;
-  return t && performance.now() - t.at < 5000 ? t : null;
+  const v = useMobility.getState().vehicles?.find((v) => v.id === c.id);
+  if (
+    !v ||
+    !validBikeFall(c, v, renderedVehicles.get(v.id) ?? v.pose, mobilityNow()) ||
+    (bikeFalls.get(v.id)?.at ?? 0) >= c.at
+  )
+    return;
+  bikeFalls.set(v.id, c);
 }
 export const vehicleExits = new Map<string, () => [number, number, number] | null>();
 export const renderedVehicleMotion = new Map<
@@ -267,6 +283,7 @@ let seq = 0,
 export function resetVehicles() {
   useDents.setState({}, true);
   lastImpact.clear();
+  bikeFalls.clear();
   impactCamera.at = -Infinity;
   rideJolt.level = 0;
   renderedVehicles.clear();

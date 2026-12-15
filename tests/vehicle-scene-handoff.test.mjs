@@ -8,6 +8,7 @@ import rapier from "@dimforge/rapier3d-compat";
 import { buildSemanggi } from "../src/game/world/semanggi-mesh.ts";
 import { create } from "zustand";
 import * as npcImpact from "../src/game/traffic/npc-impact.ts";
+import * as bikeCrash from "../src/game/vehicles/bike-fall.ts";
 import * as collision from "../src/game/vehicles/collision.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
@@ -80,6 +81,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
     ...collision,
+    ...bikeCrash,
     ...npcImpact,
     rideJolt: {level:0},
     playScrapeSfx: () => effects.push("scrape"),
@@ -100,8 +102,12 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       current.frame = fn;
     },
     useRapier: () => ({ world, rapier }),
-    rideCrash: (v, p) => {
-      if (!world.expectCrash) assert.fail(`${v.model} crashed at ${p.x}, ${p.y}, ${p.z}`);
+    startBikeFall: (v, p, speed, exits) => {
+      p.speed = 0;
+      effects.push({ ejected: true, speed, exits });
+    },
+    rideCrash: () => {
+      if (!world.expectCrash) assert.fail("unexpected vehicle crash");
       effects.push("crash");
     },
     RigidBody: "body",
@@ -118,6 +124,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     approachingBoundary: () => false,
     isGangPosition: () => false,
     ojekTripTarget: () => null,
+    useOjek: { getState: () => ({ picked: null }) },
     driveThroughGate: () => {
       const destination = crossing;
       crossing = null;
@@ -524,4 +531,31 @@ test("a pedestrian hit uses the pedestrian reaction and carries speed to the dri
   assert.equal(hit.dents.length, 1);
   assert.equal(s.renderedVehicles.get("ride").speed, 9.5);
   scene.unmount();
+});
+
+test("a bike hitting a wall throws the driver and any pillion onto clear ground on this side", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  world.expectCrash = true;
+  const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, 0));
+  world.createCollider(rapier.ColliderDesc.cuboid(10, 1, 0.1), wall);
+  world.step();
+  for (const [speed, seats] of [[4, 1], [15, 1], [15, 2]]) {
+    const s = setup(null, world);
+    const v = driver({ x: 0, y: 0, z: -1.32, yaw: 0, speed }, "motorcycle");
+    if (seats === 2) v.occupants.push({ seat:1,connectionId:"passenger",status:"active" });
+    const scene = s.mount(v);
+    scene.frame(0.05);
+    const fall = s.effects.find(e => e.ejected);
+    if (speed < bikeCrash.THROW_SPEED) assert.equal(fall, undefined);
+    else {
+      assert.equal(s.renderedVehicles.get(v.id).speed,0);
+      assert.equal(Object.keys(fall.exits).length,seats);
+      for (const [x, y, z] of Object.values(fall.exits)) {
+        assert.ok(Math.abs(x) > 1 && z < -0.45 && y === 0.83);
+      }
+    }
+    scene.unmount();
+  }
 });

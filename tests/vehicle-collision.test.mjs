@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contactMotion, crashShot, dentAt, HARD_IMPACT } from "../src/game/vehicles/collision.ts";
+import {
+  contactMotion,
+  crashTimeScale,
+  dentAt,
+  HARD_IMPACT,
+} from "../src/game/vehicles/collision.ts";
 import { recordDent, repairVehicle, useDents } from "../src/game/vehicles/damage.ts";
 import { validTrafficSnapshot, VEHICLE_IDS } from "../src/game/traffic/traffic-protocol.ts";
 import { CITY_ROUTES } from "../src/game/traffic/city-routes.ts";
@@ -15,10 +20,14 @@ test("relative speed distinguishes following traffic from a head-on crash at the
   assert.equal(contactMotion(drive, normal, vehicle).closing, 2);
   assert.equal(contactMotion(drive, normal, { ...vehicle, dz: -1 }).closing, 30);
   assert.equal(contactMotion({ yaw: 0, speed: -3 }, { x: 0, z: 1 }).closing, 3);
-  assert.equal(crashShot(-1), 0);
-  assert.equal(crashShot(400), 1);
-  assert.ok(crashShot(1300) < 1 && crashShot(1300) > 0);
-  assert.equal(crashShot(1650), 0);
+});
+
+test("the local recoil and spark clock ramps from slow motion to real time", () => {
+  assert.equal(crashTimeScale(-1), 1);
+  assert.equal(crashTimeScale(0.4), 0.15);
+  assert.ok(crashTimeScale(0.9) < 1 && crashTimeScale(0.9) > 0.15);
+  assert.equal(crashTimeScale(1.15), 1);
+  assert.equal(crashTimeScale(Infinity), 1);
 });
 
 const point = { x: 0, z: 2 };
