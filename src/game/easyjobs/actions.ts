@@ -44,7 +44,13 @@ export function easyJobsContextActions(): ContextAction[] {
   const now = Date.now();
   for (const t of FRUIT_TREES)
     if (treeReady(s.pickedAt[t.id], now))
-      add(`easy:petik:${t.id}`, "Petik", `Pohon ${t.fruit}`, [t.x, 0, t.z], () => pickFruit(t.id));
+      add(
+        `easy:petik:${t.id}`,
+        s.harvest?.tree === t ? "Petik!" : `Petik ${t.fruit}`,
+        `Pohon ${t.fruit}`,
+        [t.x, 0, t.z],
+        () => pickFruit(t),
+      );
   const fruit = Object.values(s.basket).reduce((n, c) => n + c, 0);
   if (fruit)
     add("easy:sell-fruit", "Jual buah", `Kios buah · ${fruit} buah`, FRUIT_STALL, sellFruit);

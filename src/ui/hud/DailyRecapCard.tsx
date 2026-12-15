@@ -4,6 +4,14 @@ import { gameDate, gameDateLabel, gameDateStart } from "@/game/time/calendar";
 import { openWarungPanel } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { worldRequest } from "@/services/world/client";
+import { useGame } from "@/state/game-store";
+import { useSpending } from "@/state/spending";
+import { useHud } from "@/state/hud-store";
+import { useGameUi } from "@/state/game-ui-store";
+import { useFishing } from "@/game/fishing/store";
+import { useEasyJobs } from "@/game/easyjobs/store";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { GameButton } from "@/ui/game-ui/GamePanel";
 import "./daily-recap.css";
 
 type Recap = {
@@ -19,7 +27,14 @@ const CHECK_MS = 30_000; // 15 game minutes
 export function DailyRecapCard() {
   const uid = useAccount((s) => (s.user && !s.user.guest ? s.user.id : null));
   const [recap, setRecap] = useState<Recap | null>(null);
+  const toast = useGame((s) => !!s.toast);
+  const spending = useSpending((s) => s.pending.length > 0);
+  const blocked = useGameUi((s) => s.traveling || s.panels > 0 || s.portrait);
+  const sheet = useHud((s) => s.sheet);
+  const fishing = useFishing((s) => s.open);
+  const picking = useEasyJobs((s) => !!s.harvest);
   useEffect(() => {
+    setRecap(null);
     if (!uid) return;
     const key = `world-recap-seen:${uid}`;
     let stop = false;
@@ -47,36 +62,42 @@ export function DailyRecapCard() {
       window.clearInterval(timer);
     };
   }, [uid]);
-  if (!recap?.warung) return null;
+  if (!recap?.warung || blocked || toast || spending || sheet || fishing || picking) return null;
   const { sales, costs, profit } = recap.warung;
   const close = () => setRecap(null);
   return (
     <div className="daily-recap" role="dialog" aria-label="Rekap harian">
-      <strong>Rekap {gameDateLabel(gameDateStart(recap.date))}</strong>
+      <header>
+        <PhoneAppArtwork kind="warung" />
+        <div>
+          <strong>Rekap harian</strong>
+          {gameDateLabel(gameDateStart(recap.date))}
+        </div>
+      </header>
       <dl>
         <dt>Penjualan</dt>
         <dd>{rupiah(sales)}</dd>
         <dt>Biaya</dt>
         <dd>{rupiah(costs)}</dd>
-        <dt>{profit >= 0 ? "Laba" : "Rugi"}</dt>
-        <dd className={profit >= 0 ? "daily-recap-up" : "daily-recap-down"}>
+        <dt>{profit === 0 ? "Impas" : profit > 0 ? "Laba" : "Rugi"}</dt>
+        <dd className={profit === 0 ? "" : profit > 0 ? "daily-recap-up" : "daily-recap-down"}>
           {rupiah(Math.abs(profit))}
         </dd>
       </dl>
       <div className="daily-recap-actions">
-        <button
+        <GameButton
           type="button"
           className="daily-recap-primary"
           onClick={() => {
             close();
-            openWarungPanel("operasional"); // opens on Laporan unless rent is owed
+            openWarungPanel("laporan");
           }}
         >
           Lihat laporan
-        </button>
-        <button type="button" onClick={close}>
+        </GameButton>
+        <GameButton type="button" onClick={close}>
           Tutup
-        </button>
+        </GameButton>
       </div>
     </div>
   );

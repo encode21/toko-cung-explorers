@@ -35,7 +35,7 @@ import { useNet, remoteStates } from "@/net/net-store";
 import { useProfile } from "@/identity/profile-store";
 import { refreshRemoteProfile } from "./profile-sync";
 import { useGame } from "@/state/game-store";
-import { getLocalNetAnim } from "./local-pose";
+import { getLocalNetAnim, getLocalTrophy } from "./local-pose";
 import type { PlayerProfile } from "@/identity/profile-store";
 import {
   handleSocialAction,
@@ -110,6 +110,7 @@ function presencePayload() {
       z: playerPos[2],
       ry: playerYaw,
       anim: getLocalNetAnim(),
+      trophy: getLocalTrophy(),
       seatId: sittingBenchId,
       ...localMountainGear(playerPos),
       gangId: localGangId(),

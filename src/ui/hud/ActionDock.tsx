@@ -5,6 +5,8 @@ import { DeliveryShortcut } from "./DeliveryShortcut";
 import { MissionDot } from "./MissionNotifications";
 import { useHud, type HudSheet } from "@/state/hud-store";
 import { useDungeon } from "@/game/dungeon/store";
+import { useFishing } from "@/game/fishing/store";
+import { useEasyJobs } from "@/game/easyjobs/store";
 import { isMountainPosition } from "@/game/mountain/model";
 import { useGame } from "@/state/game-store";
 import { HudMenuArtwork } from "./HudMenuArtwork";
@@ -40,8 +42,10 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
   const accountId = useAccount((s) => s.user?.id ?? null);
   const hintId = useId();
   const inProlog = useProlog((s) => !!s.data && !s.data.completedAt);
+  const fishing = useFishing((s) => s.open);
+  const harvesting = useEasyJobs((s) => !!s.harvest);
   const eligibleHint =
-    !sheet && !inProlog && !dungeon && !inHome
+    !sheet && !inProlog && !dungeon && !inHome && !fishing && !harvesting
       ? "Bingung cara main? Buka 12 topik Panduan Pemula di sini."
       : null;
   const presentedFor = useRef<string | null>(null);
@@ -56,7 +60,7 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
     const timer = window.setTimeout(() => setVisibleFor(null), GUIDE_TOOLTIP_DURATION_MS);
     return () => window.clearTimeout(timer);
   }, [visibleFor]);
-  const hint = visibleFor === accountId ? eligibleHint : null;
+  const hint = visibleFor && visibleFor === accountId ? eligibleHint : null;
   // Driving frees the right column for the speedometer; the phone stays (ojol needs it on the road).
   const driving = useMobility((s) =>
     (s.vehicles ?? []).some((v) =>
@@ -93,7 +97,7 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
           {MENUS[side]
             .filter(
               ({ id }) =>
-                (!inProlog || (id !== "daily-login")) &&
+                (!inProlog || id !== "daily-login") &&
                 (!mountain || id !== "explore") &&
                 (!inHome || id === "daily-missions" || id === "phone") &&
                 (!dungeon || id === "phone") &&

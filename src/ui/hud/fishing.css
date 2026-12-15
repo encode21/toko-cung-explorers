@@ -79,6 +79,9 @@
   text-shadow: none;
   box-shadow: 0 3px 10px #44312226;
 }
+.mmo-hud[data-touch="true"] .timing-ring + .fishing-status-card {
+  width: min(270px, calc(50% - var(--mobile-jump-right, 100px) - clamp(58px, 17dvh, 87px) - 12px));
+}
 .fishing-status-card .activity-status-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
@@ -174,6 +177,7 @@
 }
 .fishing-grid article {
   display: grid;
+  align-content: start;
   gap: 5px;
   padding: 14px;
   border-radius: 16px;
@@ -183,7 +187,20 @@
 .fishing-grid article.is-caught {
   background: #edf4df;
 }
-.fishing-grid svg {
+.fishing-grid .game-button {
+  min-height: 44px;
+  border-radius: 14px;
+  background: #39bedc;
+  border: 1px solid #39bedc;
+  color: #103f50;
+  font-weight: 800;
+}
+.fishing-grid .game-button[aria-pressed="true"] {
+  background: #ffe1a3;
+  border-color: #895716;
+  color: #79584d;
+}
+.fishing-grid img {
   width: 42px;
   height: 42px;
 }

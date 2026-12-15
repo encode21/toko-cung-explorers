@@ -289,6 +289,12 @@ export function contextActions(): ContextAction[] {
   const site = siteAt(g.playerPos[0], g.playerPos[2]);
   if (site) {
     if (ownMatch(useSports.getState())) return [];
+    const seat = g.nearby;
+    if (seat?.kind === "bench" && nearbyActionAvailable(seat)) {
+      const position = nearbyActionPosition(seat);
+      if (position)
+        add(`world:bench:${seat.id}`, "Duduk", seat.label, position, 1, false, g.interact);
+    }
     const exit = [site.x, 0, site.z + site.depth / 2 - 2];
     if (near(exit))
       add("visit:exit", "Keluar", site.label, exit, 1, useVisit.getState().busy, () =>

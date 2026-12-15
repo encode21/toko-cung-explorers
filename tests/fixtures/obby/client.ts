@@ -19,5 +19,7 @@ export async function worldRequest(operation: string, data: unknown) {
     return snapshot;
   }
   if (operation === "fishing") return fishingRequest(data);
+  if (operation === "warung" && qa.dailyRecap) return createSnapshot("management");
+  if (operation === "daily-recap" && qa.dailyRecap) return qa.dailyRecap;
   return fixtureRequest(operation, data);
 }

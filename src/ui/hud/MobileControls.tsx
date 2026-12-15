@@ -61,6 +61,7 @@ export function MobileControls() {
   );
   const fishing = useFishing((s) => s.open);
   const fishingBusy = useFishing((s) => s.busy);
+  const fishingError = useFishing((s) => s.error);
   const { phase, revealing } = useFishingPhase();
   const surface = useRef<HTMLDivElement>(null);
   const moveZone = useRef<HTMLDivElement>(null);
@@ -537,9 +538,11 @@ export function MobileControls() {
                 : flying
                   ? "Terbang naik"
                   : fishing
-                    ? phase === "waiting" || phase === "bite"
-                      ? "Tarik kail"
-                      : "Lempar kail"
+                    ? fishingError
+                      ? "Coba lagi"
+                      : phase === "waiting" || phase === "bite"
+                        ? "Tarik kail"
+                        : "Lempar kail"
                     : "Loncat"
           }
           className="mobile-action-disc pointer-events-none absolute z-40 inline-flex items-center justify-center touch-none"
@@ -560,9 +563,11 @@ export function MobileControls() {
                   ? "Dapat!"
                   : fishingBusy
                     ? "Tunggu…"
-                    : phase === "waiting" || phase === "bite"
-                      ? "Tarik kail"
-                      : "Lempar kail"}
+                    : fishingError
+                      ? "Coba lagi"
+                      : phase === "waiting" || phase === "bite"
+                        ? "Tarik kail"
+                        : "Lempar kail"}
               </span>
             </>
           ) : (

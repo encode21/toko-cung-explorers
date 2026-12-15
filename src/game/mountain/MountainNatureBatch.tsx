@@ -32,6 +32,7 @@ export function MountainNatureBatch({
 }) {
   const [mesh, attachMesh] = useOwnedInstancedMesh();
   const nextCull = useRef(0);
+  const localCamera = useMemo(() => new THREE.Vector3(), []);
   const instances = useMemo(() => {
     const object = new THREE.Object3D();
     return items.map((item) => {
@@ -104,9 +105,10 @@ export function MountainNatureBatch({
     if (distance && mesh.current && clock.elapsedTime >= nextCull.current) {
       nextCull.current = clock.elapsedTime + 0.75;
       const range = distance * (useRenderBudget.getState().tier === "LOW" ? 0.65 : 1);
+      mesh.current.worldToLocal(localCamera.copy(camera.position));
       let visible = 0;
       items.forEach((item, index) => {
-        const separation = Math.hypot(item.p[0] - camera.position.x, item.p[2] - camera.position.z);
+        const separation = Math.hypot(item.p[0] - localCamera.x, item.p[2] - localCamera.z);
         if (
           separation > range ||
           separation < minimumDistance * (useRenderBudget.getState().tier === "LOW" ? 0.65 : 1)

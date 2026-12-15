@@ -41,7 +41,8 @@ import { useFrame } from "@react-three/fiber";
 import { useCallback, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useNet, type RemoteState } from "@/net/net-store";
-import { getLocalNetAnim } from "@/net/local-pose";
+import { getLocalNetAnim, getLocalTrophy } from "@/net/local-pose";
+import { HeldFish } from "@/game/fishing/HeldFish";
 import {
   getActiveChannel,
   playerId,
@@ -156,6 +157,7 @@ function RemoteAvatar({
           />
         </group>
         <MountainSummitBoard remoteId={id} />
+        <HeldFish remoteId={id} />
         <PlayerNameBadge
           name={name}
           seed={userId ?? id}
@@ -392,8 +394,12 @@ export function RemotePlayers() {
     const { sittingBenchId, playerPos, playerYaw } = useGame.getState();
     const seatId = sittingBenchId ?? null;
     const seatChanged = seatId !== lastSeatId.current;
-    const gear = { ...localMountainGear(playerPos), gangId: localGangId() };
-    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}`;
+    const gear = {
+      ...localMountainGear(playerPos),
+      gangId: localGangId(),
+      trophy: getLocalTrophy(),
+    };
+    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.trophy?.proof ?? ""}`;
     const gearChanged = gearKey !== lastGear.current;
     // The 60ms anticipation is shorter than an 8Hz tick; transmit pose edges immediately.
     if (acc.current < NET_TICK && !animChanged && !gearChanged && !seatChanged) return;
@@ -419,7 +425,7 @@ export function RemotePlayers() {
     last.current = { x, y, z, ry, anim, at: clock.elapsedTime };
     lastGear.current = gearKey;
     lastSeatId.current = seatId;
-    if (seatChanged) refreshWorldPresence();
+    if (seatChanged || gearChanged) refreshWorldPresence();
     void channel.send({
       type: "broadcast",
       event: "state",

@@ -11,6 +11,7 @@ import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { BuildingLot } from "./BuildingLot";
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
 import { WaterMaterial } from "../swimming/WaterMaterial";
+import { Shrubs } from "./BoulevardTrees";
 import { Trees } from "./Foliage";
 import { NATURAL_TREE_TRUNK_HEIGHT, NATURAL_TREE_TRUNK_RADIUS } from "./vegetation";
 import { P } from "./palette";
@@ -115,12 +116,18 @@ function District({ index }: { index: number }) {
 }
 
 /** Gapura Taman Kota: brick pillars, a dark green name board (both faces) and planters. */
+const gatePlants = [-1, 1].map((s): OutdoorPart => ({
+  p: [s * 4.15, 0.97, 0.6],
+  s: [0.92, 0.8, 0.92],
+  color: "#a5c678",
+}));
 function ParkGate() {
   const brick = "#a5573f",
     cap = "#e8dcc4",
     board = "#24533c";
   return (
     <group position={[PARK_GATE.x, 0, PARK_GATE.z]}>
+      <Shrubs items={gatePlants} />
       {[-3.2, 3.2].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
@@ -143,10 +150,6 @@ function ParkGate() {
           <mesh position={[x < 0 ? -0.95 : 0.95, 0.3, 0.6]}>
             <boxGeometry args={[0.8, 0.6, 0.8]} />
             <meshStandardMaterial color="#b8a888" />
-          </mesh>
-          <mesh position={[x < 0 ? -0.95 : 0.95, 0.85, 0.6]} castShadow>
-            <icosahedronGeometry args={[0.45, 1]} />
-            <meshStandardMaterial color="#4b8d3d" flatShading />
           </mesh>
         </group>
       ))}

@@ -86,5 +86,12 @@ export type WorldOperation =
   | "public-profile"
   | "connection-profile";
 export type ApiResult =
-  | { ok: true; value: Json; spentCash?: number; spentSavings?: number }
+  | {
+      ok: true;
+      value: Json;
+      spentCash?: number;
+      spentSavings?: number;
+      cashDebits?: string;
+      savingsDebits?: string;
+    }
   | { ok: false; status: number; message: string };

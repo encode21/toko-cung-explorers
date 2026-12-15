@@ -175,17 +175,17 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   {
     id: "mancing",
     title: "Mancing",
-    summary: "Tunggu sambaran, lalu tarik tepat waktu.",
+    summary: "Tarik tiga kali di hijau, lalu pamerkan tangkapanmu.",
     steps: [
       {
         text: "Cari ikon pancing Fishing Spot di peta, lalu menuju dermaga di utara Pantai Cung lewat Jl. Pesisir Barat. Berjalan sampai ujung dermaga untuk memancing.",
         action: { waypoint: "venue-fishing", sheet: "map" },
       },
       {
-        text: "Gunakan Lempar kail, lalu tunggu. Saat muncul Ikan menyambar! Tarik sekarang!, segera pilih Tarik kail. Di HP gunakan tombol kail; di keyboard bisa memakai Spasi.",
+        text: "Pilih Lempar kail, tunggu lingkaran muncul. Tekan tombol kail atau Spasi saat jarum masuk zona hijau bertanda wajik. Ulangi 3 kali. Arah berbalik dan jarum makin cepat.",
       },
       {
-        text: "Terlambat menarik membuat ikan lepas. Saat muncul Ikan lepas · Lempar lagi, coba lagi. Hasil tangkapan yang berhasil bisa dilihat di Handphone → Inventory.",
+        text: "Kuning, merah, atau kehabisan waktu membuat ikan lepas. Buka Handphone → Inventory, lalu pilih Pamerkan untuk membawa ikan terbesar dari jenis yang pernah ditangkap.",
       },
     ],
   },

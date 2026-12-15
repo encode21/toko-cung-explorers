@@ -4,7 +4,9 @@ import { Text, useGLTF } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import type { Site } from "./layout";
-import { slab, bench } from "./parts";
+import { slab } from "./parts";
+import { venueFurniture } from "./seats";
+import { BoulevardTrees } from "@/game/world/BoulevardTrees";
 
 import { connectionId } from "@/net/channel-store";
 import { ownMatch, useSports } from "./sports";
@@ -16,8 +18,8 @@ const white = "#fffbe9",
   steel = "#273e43",
   grass = "#377a49";
 function courtParts(v: Site, cameraEnd: number) {
-  const towers: Placement[] = [],
-    benches: Placement[] = [];
+  const towers: Placement[] = [];
+  const benches = venueFurniture(v).courts;
   const parts: OutdoorPart[] = [],
     glass: OutdoorPart[] = [];
   const tennis = v.sport === "tennis",
@@ -25,7 +27,6 @@ function courtParts(v: Site, cameraEnd: number) {
   const w = foot ? 16 : tennis ? 5.49 : 5,
     d = foot ? 25 : tennis ? 11.9 : 10;
   v.fields.forEach(({ x, z }, i) => {
-    if (!foot) benches.push([x, z - d - 1.84, 0]);
     const put = (
       dx: number,
       y: number,
@@ -134,11 +135,8 @@ function hall(v: Site) {
       for (let i = -d; i <= d; i += 6) {
         const h = 4.7 + Math.sin(i * 1.4);
         const x = s * (w + 4);
-        a.push(slab([x, h / 2, i], [0.46, h, 0.46], "#77553d"));
-        crowns.push(
-          slab([x, h, i], [6.4, 5.7, 6.4], "#397b53"),
-          slab([x - s, h + 1, i + 1], [4.9, 4.8, 5], "#64964c"),
-        );
+        const scale = h / 5;
+        crowns.push(slab([x, 0, i], [scale, scale, scale], "#9db884", i));
       }
     for (let j = 0; j < 5; j++) {
       const h = 12 + ((j * 19 + (s + 2) * 13) % 23);
@@ -161,7 +159,6 @@ function hall(v: Site) {
   } else
     for (const s of [-1, 1])
       for (const k of [-1, 1]) lights.push(slab([s * w, high, k * (d - 6)], [2, 0.8, 0.24], white));
-  for (let i = -1; i <= 1; i++) a.push(...bench(i * 6, -d + 2));
   // Keep the middle aisle clear from reception to all courts.
   a.push(slab([0, 5, -d + 0.18], [Math.min(w * 1.8, 24), 2.1, 0.28], v.color));
   if (v.key === "fork") {
@@ -179,18 +176,15 @@ function hall(v: Site) {
     }
   } else if (v.key === "station" || v.key === "republic") {
     // Deep seats and coffee tables beside the windows.
-    for (const s of [-1, 1]) {
-      const x = s * (w - 1.55);
-      for (const z of [d - 7, d - 11]) {
-        a.push(
-          slab([x, 0.36, z], [1.38, 0.58, 3.5], "#ca7647"),
-          slab([x + s * 0.56, 0.83, z], [0.32, 0.83, 3.5], "#bd6337"),
-        );
-        a.push(
-          slab([x - s * 1.6, 0.3, z], [0.25, 0.6, 0.25], steel),
-          slab([x - s * 1.6, 0.6, z], [1.15, 0.12, 1.55], "#f7dbaf"),
-        );
-      }
+    for (const { x, z, side: s } of venueFurniture(v).sofas) {
+      a.push(
+        slab([x, 0.36, z], [1.38, 0.58, 3.5], "#ca7647"),
+        slab([x + s * 0.56, 0.83, z], [0.32, 0.83, 3.5], "#bd6337"),
+      );
+      a.push(
+        slab([x - s * 1.6, 0.3, z], [0.25, 0.6, 0.25], steel),
+        slab([x - s * 1.6, 0.6, z], [1.15, 0.12, 1.55], "#f7dbaf"),
+      );
     }
   } else if (v.key === "kemang") {
     for (const s of [-1, 1])
@@ -338,7 +332,7 @@ export function SportsGround({ site: v }: { site: Site }) {
           <Landmarks name="court-seats" placements={benches} />
           {towers.length > 0 && <Landmarks name="padel-tower" placements={towers} />}
           <OutdoorBatch items={a} shadows={false} />
-          {!!crowns.length && <OutdoorBatch items={crowns} shape="foliage" shadows={false} />}
+          {!!crowns.length && <BoulevardTrees items={crowns} roadside={false} />}
           <OutdoorBatch items={lights} shadows={false} material={lamp} />
           <Text
             position={[0, 5, -v.depth / 2 + 0.4]}

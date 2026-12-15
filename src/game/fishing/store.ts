@@ -5,9 +5,17 @@ import { useProfile } from "@/identity/profile-store";
 import { useChannels, connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { createId } from "@/lib/id";
-import { atFishingSpot, fishingPhase, catchRevealing, type FishingSnapshot } from "./model";
+import {
+  atFishingSpot,
+  fishingPhase,
+  catchRevealing,
+  type FishingSnapshot,
+  type FishTrophy,
+} from "./model";
+import { timingZone } from "../timing-ring";
 
 type Action = "read" | "cast" | "reel";
+type Pull = { step: number; pulledAt: number };
 interface FishingState {
   open: boolean;
   browsing: boolean;
@@ -17,7 +25,9 @@ interface FishingState {
   data: FishingSnapshot | null;
   clockOffset: number;
   revealStarted: number | null;
-  pending: { action: Action; castId?: string } | null;
+  pending: { action: Action; castId: string | undefined; pull: Pull | undefined } | null;
+  trophy: FishTrophy | null;
+  miss: string | null;
 }
 export const useFishing = create<FishingState>(() => ({
   open: false,
@@ -29,13 +39,15 @@ export const useFishing = create<FishingState>(() => ({
   clockOffset: 0,
   revealStarted: null,
   pending: null,
+  trophy: null,
+  miss: null,
 }));
 let generation = 0;
 export const fishingNow = () => performance.now() + useFishing.getState().clockOffset;
 function session() {
   return { room: useChannels.getState().lease?.channel, connectionId };
 }
-async function request(action: Action, castId?: string) {
+async function request(action: Action, castId?: string, pull?: Pull) {
   if (useFishing.getState().busy) return;
   const account = useProfile.getState().profile?.id;
   const context = session();
@@ -47,13 +59,14 @@ async function request(action: Action, castId?: string) {
   useFishing.setState({
     busy: true,
     error: null,
-    pending: { action, ...(castId ? { castId } : {}) },
+    pending: { action, castId, pull },
   });
   const sent = performance.now();
   try {
     const data = await worldRequest<FishingSnapshot>("fishing", {
       ...context,
       action,
+      ...pull,
       ...(castId ? { castId } : {}),
       rodId: useFishing.getState().rodId,
     });
@@ -68,8 +81,16 @@ async function request(action: Action, castId?: string) {
       return;
     }
     takeEnergy(data);
+    let miss = null;
+    if (pull && data.cast?.status === "missed") {
+      const zone = timingZone(data.cast, pull.pulledAt);
+      if (zone === "green") miss = "Tarikan terlambat sampai ke server.";
+      else if (zone === "yellow") miss = "Hampir! Masih di kuning.";
+      else miss = pull.pulledAt < data.cast.greenAt ? "Terlalu cepat." : "Terlambat.";
+    }
     useFishing.setState({
       data,
+      miss,
       revealStarted:
         action === "reel" && data.catch && data.cast?.status === "caught"
           ? performance.now()
@@ -89,7 +110,7 @@ async function request(action: Action, castId?: string) {
 export async function openFishing() {
   if (!atFishingSpot(useGame.getState().playerPos)) return;
   if (useFishing.getState().open) return;
-  useFishing.setState({ open: true, data: null, error: null });
+  useFishing.setState({ open: true, data: null, error: null, miss: null, trophy: null });
   await request("read");
 }
 export async function castFishing() {
@@ -97,13 +118,9 @@ export async function castFishing() {
   if (!atFishingSpot(useGame.getState().playerPos) || !useFishing.getState().data) return;
   return request("cast", createId());
 }
-export async function reelFishing() {
-  const cast = useFishing.getState().data?.cast;
-  if (cast) return request("reel", cast.id);
-}
 export function retryFishing() {
   const pending = useFishing.getState().pending;
-  return request(pending?.action ?? "read", pending?.castId);
+  return request(pending?.action ?? "read", pending?.castId, pending?.pull);
 }
 /** Movement never waits for the network. In-flight responses cannot reopen the activity. */
 export function closeFishing() {
@@ -135,12 +152,15 @@ useProfile.subscribe((s, previous) => {
       pending: null,
       error: null,
       rodId: "bamboo",
+      trophy: null,
     });
   }
 });
 useChannels.subscribe((s, previous) => {
-  if (s.lease?.channel !== previous.lease?.channel || (previous.playing && !s.playing))
+  if (s.lease?.channel !== previous.lease?.channel || (previous.playing && !s.playing)) {
     closeFishing();
+    useFishing.setState({ trophy: null });
+  }
 });
 
 /** Shared by touch, keyboard and the tracker; never queues a jump during fishing. */
@@ -154,6 +174,9 @@ export function fishingAction() {
   )
     return;
   if (state.error) return retryFishing();
-  const phase = fishingPhase(state.data?.cast ?? null, fishingNow());
-  return phase === "waiting" || phase === "bite" ? reelFishing() : castFishing();
+  const cast = state.data?.cast;
+  const pulledAt = Math.round(fishingNow());
+  const phase = fishingPhase(cast ?? null, pulledAt);
+  if (!cast || (phase !== "waiting" && phase !== "bite")) return castFishing();
+  return request("reel", cast.id, { step: cast.step, pulledAt });
 }

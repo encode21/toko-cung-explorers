@@ -5,6 +5,8 @@ import * as THREE from "three";
 import type { Group } from "three";
 import { useGame } from "@/state/game-store";
 import { useWorldGuidanceTarget } from "@/game/core/use-world-guidance";
+import { BoulevardTrees } from "@/game/world/BoulevardTrees";
+import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { Plang } from "@/game/world/Plang";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { FRUIT_TREES, KULI_TRUCK, kuliGuidancePosition, treeReady, type V3 } from "./model";
@@ -101,14 +103,6 @@ function FruitTree({
   ready: boolean;
 }) {
   const mango = fruit === "Mangga";
-  // Leafy canopy from a few overlapping clumps in two greens, not a single ball.
-  const clumps: [number, number, number, number, string][] = [
-    [0, 3.2, 0, 1.45, "#3f7f36"],
-    [0.9, 2.9, 0.4, 1.0, "#4b8d3d"],
-    [-0.8, 3.0, -0.3, 1.05, "#356f2e"],
-    [0.2, 3.9, -0.5, 0.95, "#4b8d3d"],
-    [-0.3, 2.7, 0.9, 0.9, "#356f2e"],
-  ];
   // Hang just under the canopy's outer edge so the fruit reads from the street.
   const spots: [number, number, number][] = [
     [1.7, 2.05, 0.7],
@@ -121,22 +115,6 @@ function FruitTree({
   ];
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0, 1.2, 0]} castShadow>
-        <cylinderGeometry args={[0.16, 0.3, 2.4, 8]} />
-        <meshStandardMaterial color="#6b4a2e" roughness={1} />
-      </mesh>
-      {[-0.6, 0.7].map((a) => (
-        <mesh key={a} position={[a * 0.5, 2.3, 0]} rotation-z={-a}>
-          <cylinderGeometry args={[0.07, 0.1, 1.1, 6]} />
-          <meshStandardMaterial color="#6b4a2e" />
-        </mesh>
-      ))}
-      {clumps.map(([cx, cy, cz, r, c], i) => (
-        <mesh key={i} position={[cx, cy, cz]} castShadow>
-          <icosahedronGeometry args={[r, 1]} />
-          <meshStandardMaterial color={c} roughness={0.9} flatShading />
-        </mesh>
-      ))}
       {ready &&
         spots.map((p, i) =>
           mango ? (
@@ -151,6 +129,13 @@ function FruitTree({
     </group>
   );
 }
+
+const orchard = FRUIT_TREES.map(({ x, z, fruit }, i): OutdoorPart => ({
+  p: [x, 0, z],
+  s: [0.65, 0.65, 0.65],
+  ry: i * 1.7,
+  color: fruit === "Mangga" ? "#a8c06f" : "#92ae80",
+}));
 
 const crate = (
   <mesh castShadow>
@@ -187,6 +172,7 @@ export function EasyJobsScene() {
   return (
     <group>
       <PasarScene />
+      <BoulevardTrees items={orchard} roadside={false} />
       {FRUIT_TREES.map((t) => (
         <FruitTree key={t.id} {...t} ready={treeReady(pickedAt[t.id], now)} />
       ))}

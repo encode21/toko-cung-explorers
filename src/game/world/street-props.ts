@@ -1,3 +1,4 @@
+import { VENUE_BENCHES } from "../venues/seats.ts";
 import { HALTE_JPO_ZONES } from "./halte-jpo.ts";
 import { LOUNGE_SEATS, CONCERT_SEATS } from "../club/venue-layout.ts";
 import type { Vec3 } from "./layout";
@@ -100,11 +101,11 @@ export const CITY_BENCHES: BenchSpot[] = [
 /** Physical furniture centers used by scenery, ground shadows and clearance checks. */
 export const BENCHES: BenchSpot[] = [...LOUNGE_SEATS, ...CONCERT_SEATS, ...CITY_BENCHES];
 
-/** Each city bench has two independent interaction anchors. Existing seat IDs stay valid. */
+/** Each shared bench has two independent interaction anchors. Existing seat IDs stay valid. */
 export const BENCH_SEATS: BenchSpot[] = [
   ...LOUNGE_SEATS,
   ...CONCERT_SEATS,
-  ...CITY_BENCHES.flatMap((bench) =>
+  ...[...CITY_BENCHES, ...VENUE_BENCHES].flatMap((bench) =>
     [-0.48, 0.48].map((offset, index): BenchSpot => ({
       ...bench,
       id: index === 0 ? bench.id : `${bench.id}-2`,

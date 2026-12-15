@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { avatarFromSeed } from "@/identity/avatar";
 import { EntryRing } from "@/game/home/EntryRing";
+import { venueFurniture } from "./seats";
 import { slab, bench } from "./parts";
 import { OutdoorBatch } from "@/game/world/OutdoorBatch";
 
@@ -21,8 +22,7 @@ function Reception({ site: v }: { site: Site }) {
       slab([-5, 1.03, z], [4.2, 0.1, 1.05], "#ffdda8"),
       slab([-5, 2.3, z + 2], [5, 4.6, 0.22], v.color),
       slab([-4, 1.31, z], [0.68, 0.45, 0.07], "#243239"),
-      ...bench(5, z, Math.PI),
-      ...bench(8, z, Math.PI),
+      ...venueFurniture(v).wood.flatMap(([x, z, yaw]) => bench(x, z, yaw)),
       ...[-1, 1].map((s) => slab([s * 2, 1.7, z + 3.7], [0.25, 3.4, 0.25], v.color)),
       slab([0, 3.22, z + 3.7], [4.4, 0.72, 0.35], v.color),
     ],

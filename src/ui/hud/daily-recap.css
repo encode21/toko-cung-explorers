@@ -1,66 +1,89 @@
-/* Same placement as .disaster-alert (above the pointer-events-none HUD), calm colours. */
 .daily-recap {
   position: absolute;
   z-index: 39;
-  top: 72px;
+  top: max(var(--game-edge-top), min(12dvh, 80px));
   left: 50%;
-  width: min(320px, calc(100% - 32px));
+  width: min(328px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  max-height: calc(86dvh - var(--game-edge-bottom));
+  overflow: auto;
   transform: translateX(-50%);
-  padding: 14px 16px;
-  border: 3px solid #ffd166;
-  border-radius: 18px;
-  background: #1b3347;
-  color: #fff8ec;
-  box-shadow: 0 6px 18px #1b334766;
+  border: 3px solid #fffef5;
+  border-radius: 24px;
+  background: #fbf4e9;
+  color: #79584d;
+  box-shadow:
+    0 4px 0 #d8bda0,
+    0 8px 18px #43291f33;
   pointer-events: auto;
-  animation: daily-recap-in 260ms ease-out both;
+  animation: daily-recap-in 160ms ease-out;
+}
+.daily-recap header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #e9d8b7;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.daily-recap .phone-app-artwork {
+  width: 48px;
+  height: 48px;
 }
 .daily-recap strong {
   display: block;
-  font-size: 1.05rem;
+  font-size: 19px;
+  font-weight: 800;
 }
 .daily-recap dl {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 4px 12px;
-  margin: 10px 0 0;
-  font-size: 0.9rem;
+  row-gap: 5px;
+  margin: 12px 16px;
+  font-size: 14px;
+  font-weight: 700;
 }
 .daily-recap dd {
   margin: 0;
-  font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.daily-recap dl > :nth-last-child(-n + 2) {
+  border-top: 2px dashed #e6dacb;
+  padding-top: 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
 .daily-recap-up {
-  color: #8be28b;
+  color: #39744d;
 }
 .daily-recap-down {
-  color: #ff9b8a;
+  color: #b53626;
 }
 .daily-recap-actions {
   display: flex;
   gap: 8px;
-  margin-top: 12px;
+  margin: 0 12px 12px;
 }
-.daily-recap-actions button {
+.daily-recap-actions .game-button {
   flex: 1;
-  min-height: 40px;
-  border: 2px solid #fff8ec;
-  border-radius: 12px;
-  background: transparent;
-  color: #fff8ec;
-  font-weight: 700;
+  min-height: 44px;
+  border: 1px solid #e6dacb;
+  border-radius: 14px;
+  background: #fff;
+  color: #79584d;
+  font-weight: 800;
 }
 .daily-recap-actions .daily-recap-primary {
-  background: #ffd166;
-  border-color: #ffd166;
-  color: #1b3347;
+  flex: 1.4;
+  background: #39bedc;
+  border-color: #39bedc;
+  color: #103f50;
 }
 @keyframes daily-recap-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -12px);
+    transform: translate(-50%, -8px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

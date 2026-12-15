@@ -6,11 +6,14 @@ import { useProfile } from "@/identity/profile-store";
 import { TIER_COLORS, type FishingSnapshot, type FishTier } from "@/game/fishing/model";
 import { QuestTrackerButton } from "./QuestTrackerCard";
 import { FishIcon } from "./FishIcon";
+import { useHud } from "@/state/hud-store";
+import { GameButton } from "@/ui/game-ui/GamePanel";
 import "./fishing.css";
 
 export function FishInventory() {
   const account = useProfile((s) => s.profile?.id);
   const room = useChannels((s) => s.lease?.channel);
+  const trophy = useFishing((s) => s.trophy);
   const [data, setData] = useState<FishingSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -51,11 +54,14 @@ export function FishInventory() {
   return (
     <div className="fish-inventory">
       <p>
-        <strong>{count} ekor</strong> tersimpan · {data.collection.length}/{data.fish.length} jenis
-        ditemukan
+        <strong>{count} ekor</strong> pernah ditangkap · {data.collection.length}/{data.fish.length}{" "}
+        jenis ditemukan
       </p>
       {count === 0 && (
-        <p>Belum ada tangkapan. Kunjungi Fishing Spot dan tarik kail saat ikan menyambar!</p>
+        <p>Belum ada tangkapan. Di Fishing Spot, tarik kail tiga kali saat jarum di hijau.</p>
+      )}
+      {count > 0 && (
+        <p>Pamerkan rekor terbesar di tanganmu. Rekor tetap ada setelah ikan dijual.</p>
       )}
       <div className="fish-tier-filters" role="group" aria-label="Kelangkaan ikan">
         {(["all", ...Object.keys(TIER_COLORS)] as (FishTier | "all")[]).map((t) => (
@@ -69,6 +75,7 @@ export function FishInventory() {
           .filter((f) => tier === "all" || f.tier === tier)
           .map((f) => {
             const owned = data.collection.find((c) => c.fishId === f.id);
+            const active = trophy?.fishId === f.id;
             return (
               <article key={f.id} className={owned ? "is-caught" : ""}>
                 <FishIcon id={f.id} />
@@ -81,6 +88,26 @@ export function FishInventory() {
                     ? `${owned.count} ekor · terbesar ${owned.bestCm.toFixed(1)} cm`
                     : "Belum ditemukan"}
                 </small>
+                {owned && (
+                  <GameButton
+                    aria-pressed={active}
+                    aria-label={`${active ? "Simpan" : "Pamerkan"} ${f.name}`}
+                    onClick={() => {
+                      useFishing.setState({
+                        trophy: active
+                          ? null
+                          : {
+                              fishId: owned.fishId,
+                              bestCm: owned.bestCm,
+                              proof: owned.proof,
+                            },
+                      });
+                      useHud.getState().setSheet(null);
+                    }}
+                  >
+                    {active ? "Simpan" : "Pamerkan"}
+                  </GameButton>
+                )}
               </article>
             );
           })}

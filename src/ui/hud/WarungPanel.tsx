@@ -1,3 +1,4 @@
+import { JOURNAL_LABEL } from "@/game/warung/journal";
 import { KasbonCard } from "@/game/gang/GangEconomyCards";
 import { canFundWholesale, isCashMovement } from "@/game/gang/economy";
 import { useStaff } from "@/game/staff/store";
@@ -68,47 +69,6 @@ const TAB_TITLES: Record<Tab, string> = {
 type Destination = Tab | "laporan";
 const isDestination = (value: string | null): value is Destination =>
   value === "laporan" || (value !== null && Object.hasOwn(TAB_TITLES, value));
-
-export const JOURNAL_LABEL: Record<string, string> = {
-  MODAL_AWAL: "Modal awal",
-  RESTOCK: "Grosir",
-  NPC_SALE: "Laku ke warga",
-  SERVE: "Layani langsung",
-  GUARD_ASSIST: "Panggil penjaga",
-  GUARD_SALE: "Dilayani penjaga",
-  PLAYER_SALE: "Dibeli pemain",
-  PLAYER_BUY: "Beli dari warung lain",
-  AGEN_SALE: "Jual partai ke warung lain",
-  AGEN_BUY: "Beli partai dari Agen",
-  WORK_SALE: "Dilayani part-time",
-  WAGE: "Upah part-time",
-  OJOL: "Orderan ojol",
-  UTANG_LUNAS: "Utang dilunasi",
-  NPC_CHAT_REWARD: "Terima kasih pelanggan",
-  NPC_LOAN_OUT: "Pinjaman uang pelanggan",
-  NPC_LOAN_REPAID: "Pengembalian pinjaman pelanggan",
-  IURAN: "Iuran keamanan & kebersihan RT",
-  BENCANA: "Stok rusak akibat bencana",
-  RENOVASI: "Perbaikan kerusakan warung",
-  SUBSIDI_WALIKOTA: "Subsidi Walikota (potongan biaya)",
-  PALAK: "Uang palak / preman",
-  SULTAN: "Rezeki Sultan",
-  HADIAH_DEV: "Hadiah developer",
-  THEFT: "Kemalingan",
-  UPGRADE: "Upgrade warung",
-  SEWA: "Sewa Koko Cung",
-  CERITA: "Hadiah cerita",
-  LOT: "Beli kavling",
-  DEKOR: "Dekor warung",
-  LOGIN: "Kas harian",
-  MOTOR: "Beli motor",
-  KIRIM: "Ongkir grosir",
-  LISTRIK: "Listrik",
-  STAFF_RESTOCK: "Kulakan oleh kurir",
-  STAFF_SALARY: "Gaji karyawan",
-  STAFF_LATE: "Gaji tertunda",
-  STAFF_LEFT: "Karyawan pamit",
-};
 
 type JournalRow = WarungSnapshot["journal"][number];
 const journalTime = new Intl.DateTimeFormat("id-ID", {

@@ -122,20 +122,27 @@ function treeGeometry() {
 }
 
 /** One instanced tree per spot. Near and far batches share the same crown and branch positions. */
-export function BoulevardTrees({ items: all }: { items: OutdoorPart[] }) {
+export function BoulevardTrees({
+  items: all,
+  roadside = true,
+}: {
+  items: OutdoorPart[];
+  roadside?: boolean;
+}) {
   const bases = useMemo(() => all.map((t) => fixture("tree", ...t.p, 0.2 * t.s[0])), [all]);
-  useEffect(() => registerFixtures(bases), [bases]);
+  useEffect(() => (roadside ? registerFixtures(bases) : undefined), [roadside, bases]);
   const byId = useFalls((s) => s.byId);
   const items = useMemo(
-    () => (byId.size ? all.filter((_, i) => !byId.has(bases[i]!.id)) : all),
-    [all, bases, byId],
+    () => (roadside && byId.size ? all.filter((_, i) => !byId.has(bases[i]!.id)) : all),
+    [all, bases, byId, roadside],
   );
   const tree = useMemo(treeGeometry, []);
   const trunks = useMemo(() => items.map((item) => ({ ...item, color: "#695641" })), [items]);
   useEffect(() => () => Object.values(tree).forEach((part) => part.dispose()), [tree]);
   return (
     <group name="BoulevardTrees">
-      {byId.size > 0 &&
+      {roadside &&
+        byId.size > 0 &&
         bases.map((base, i) => {
           const fall = byId.get(base.id);
           if (!fall) return null;
@@ -192,5 +199,40 @@ export function BoulevardTrees({ items: all }: { items: OutdoorPart[] }) {
         distance={255}
       />
     </group>
+  );
+}
+
+/** Overlapping sprays break up the edges of low hedges without adding trunk collisions. */
+export function Shrubs({ items }: { items: OutdoorPart[] }) {
+  const { geometry, map } = useMemo(() => {
+    const planes = Array.from({ length: 7 }, (_, i) => {
+      const angle = i * 2.4;
+      return new T.PlaneGeometry(0.86, 1.06)
+        .rotateX(-0.24 - (i % 3) * 0.34)
+        .rotateY(angle)
+        .translate(Math.sin(angle) * 0.16, (i % 3) * 0.08 - 0.08, Math.cos(angle) * 0.16);
+    });
+    const geometry = mergeGeometries(planes)!;
+    planes.forEach((plane) => plane.dispose());
+    let seed = 133;
+    const map = leafSpray(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+    return { geometry, map };
+  }, []);
+  useEffect(
+    () => () => {
+      geometry.dispose();
+      map.dispose();
+    },
+    [geometry, map],
+  );
+  return (
+    <MountainNatureBatch
+      name="Shrubs"
+      items={items}
+      geometry={geometry}
+      leafMap={map}
+      distance={145}
+      wind
+    />
   );
 }

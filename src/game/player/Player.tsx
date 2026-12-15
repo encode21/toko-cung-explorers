@@ -52,6 +52,7 @@ import { waterAt, shouldSwim, swimVerticalVelocity, SWIM_SPEED } from "@/game/sw
 import { MIN_SPLASH_DEPTH } from "@/game/swimming/splash-pool";
 import { closeFishing, fishingNow, fishingAction, useFishing } from "@/game/fishing/store";
 import { easyJobAnimation } from "@/game/easyjobs/store";
+import { HeldFish } from "@/game/fishing/HeldFish";
 import { atFishingSpot, catchRevealing } from "@/game/fishing/model";
 import { WALK_SPEED as WALK, RUN_SPEED as RUN, JUMP_SPEED as JUMP } from "./movement";
 import {
@@ -782,6 +783,10 @@ export function Player() {
       impact.current.recovered = true;
       spawnPlacement.current.finished = true;
       const round = ownMatch(useSports.getState());
+      if (round && game.sitting) {
+        game.setSitting(false);
+        lastSeat.current = null;
+      }
       if (round?.phase === "playing") {
         const athlete = round.players.find((p) => p.id === connectionId)!;
         const field = visitSite.fields[round.court]!;
@@ -1665,7 +1670,9 @@ export function Player() {
     if (carried) avatarAnimation.current = "Piggyback";
     else if (flying) avatarAnimation.current = flightAnimation(move.length(), flightVertical);
     if (race) avatarAnimation.current = race.hopping ? "Jump" : "Idle";
-    setLocalNetAnim(avatarAnimation.current);
+    const trophy = !avatarAnimation.current && !recovering && !fishing.open ? fishing.trophy : null;
+    if (trophy) avatarAnimation.current = "CarryBox";
+    setLocalNetAnim(avatarAnimation.current, trophy);
 
     const moving = move.lengthSq() > 0 && !sitting;
     // Commanded speed (not position delta): physics hitches were restarting Walk
@@ -2165,6 +2172,7 @@ export function Player() {
         <SelfieStick />
         <Flashlight />
         <MountainSummitBoard />
+        <HeldFish />
       </group>
     </RigidBody>
   );

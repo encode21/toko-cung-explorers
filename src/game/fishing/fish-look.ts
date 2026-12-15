@@ -1,7 +1,10 @@
-/** Per-species look shared by the 3D FishModel and the SVG FishIcon. Pure data. */
+/** Per-species look shared by the 3D FishModel and the Blender inventory render. Pure data. */
 export interface FishLook {
   back: string;
+  flank: string;
   belly: string;
+  /** Fraction of the tail cut away at the middle. Negative gives a rounded fan. */
+  fork: number;
   fin: string;
   tail: string;
   /** Vertical bars across the flank. */
@@ -24,23 +27,27 @@ export interface FishLook {
 
 export const FISH_LOOKS: Record<string, FishLook> = {
   wader: {
-    back: "#7f9a8a",
-    belly: "#f4f1e4",
-    fin: "#e9d9a0",
-    tail: "#f0cf7a",
+    back: "#274943",
+    flank: "#96b4ac",
+    belly: "#fff4d9",
+    fin: "#d29a46",
+    tail: "#dc9b34",
+    fork: 0.48,
     aspect: 0.12,
     tailLen: 0.22,
     dorsal: [0.4, 0.62, 0.07],
     anal: [0.3, 0.45, 0.05],
-    metal: 0.7,
+    metal: 0.36,
     rough: 0.25,
   },
   nila: {
-    back: "#6e7358",
-    belly: "#d9d6bd",
-    fin: "#8d8f6a",
-    tail: "#c4574a",
-    bars: { color: "#4d5240", count: 7, strength: 0.35 },
+    back: "#303c38",
+    flank: "#8a9b83",
+    belly: "#ece6cf",
+    fin: "#657968",
+    tail: "#b95647",
+    fork: -0.09,
+    bars: { color: "#223b39", count: 8, strength: 0.52 },
     aspect: 0.24,
     tailLen: 0.22,
     dorsal: [0.2, 0.7, 0.09],
@@ -49,10 +56,12 @@ export const FISH_LOOKS: Record<string, FishLook> = {
     rough: 0.5,
   },
   perch: {
-    back: "#6a8a3a",
-    belly: "#e8e3a0",
-    fin: "#f08a2a",
-    tail: "#f08a2a",
+    back: "#203a2d",
+    flank: "#91a751",
+    belly: "#f7e6af",
+    fin: "#db6829",
+    tail: "#c54e1d",
+    fork: 0.32,
     bars: { color: "#25301a", count: 6, strength: 0.7 },
     aspect: 0.22,
     tailLen: 0.2,
@@ -62,10 +71,12 @@ export const FISH_LOOKS: Record<string, FishLook> = {
     rough: 0.5,
   },
   koi: {
-    back: "#f7f3ea",
-    belly: "#fbf8f0",
-    fin: "#fff0e0",
-    tail: "#ffe8d6",
+    back: "#bfafa2",
+    flank: "#fffaf0",
+    belly: "#e1d5c4",
+    fin: "#f2c6a5",
+    tail: "#f5d4be",
+    fork: 0.43,
     patches: "#e8451f",
     aspect: 0.2,
     tailLen: 0.38,
@@ -75,31 +86,35 @@ export const FISH_LOOKS: Record<string, FishLook> = {
     rough: 0.45,
   },
   arwana: {
-    back: "#b8a063",
-    belly: "#efe6c8",
-    fin: "#c9b06b",
-    tail: "#c9b06b",
+    back: "#633b1b",
+    flank: "#dda448",
+    belly: "#ffe7a5",
+    fin: "#c77328",
+    tail: "#bf461c",
+    fork: -0.16,
     aspect: 0.12,
     tailLen: 0.16,
     dorsal: [0.05, 0.4, 0.07],
     anal: [0.1, 0.45, 0.06],
     scales: 14,
     upturned: true,
-    metal: 0.85,
+    metal: 0.5,
     rough: 0.25,
   },
   naga: {
-    back: "#0f2a63",
-    belly: "#3a7fd0",
-    fin: "#2a6fd6",
-    tail: "#2a6fd6",
+    back: "#0b1741",
+    flank: "#226b96",
+    belly: "#86e5e3",
+    fin: "#358db4",
+    tail: "#2a7d99",
+    fork: 0.58,
     glow: "#59e0ff",
-    aspect: 0.26,
+    aspect: 0.18,
     tailLen: 0.35,
     dorsal: [0.15, 0.75, 0.14],
     anal: [0.25, 0.5, 0.09],
     scales: 10,
-    metal: 0.6,
+    metal: 0.4,
     rough: 0.3,
   },
 };
@@ -107,3 +122,6 @@ export const FISH_LOOKS: Record<string, FishLook> = {
 export const FALLBACK_LOOK = FISH_LOOKS["nila"] as FishLook;
 export const fishLook = (id?: string | null): FishLook =>
   (id && Object.hasOwn(FISH_LOOKS, id) ? FISH_LOOKS[id] : undefined) ?? FALLBACK_LOOK;
+
+export const fishAssetId = (id?: string | null) =>
+  id && Object.hasOwn(FISH_LOOKS, id) ? id : "nila";

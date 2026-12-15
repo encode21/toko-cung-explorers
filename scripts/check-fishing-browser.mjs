@@ -63,9 +63,13 @@ try {
       isMobile: mobile,
     });
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
     await page.goto(`http://127.0.0.1:${port}/?world&fishing`);
     await page.waitForFunction(() => window.obbyQA?.ready, null, { timeout: 60000 });
+    console.log(label, "ready");
     const cdp = await page.context().newCDPSession(page);
     let held = null,
       origin = null;
@@ -128,20 +132,21 @@ try {
             : page.locator("[data-fishing-hud]").getByRole("button", { name, exact: true })
           : page.getByRole("button", { name, exact: true });
       if (mobile) {
+        await b.scrollIntoViewIfNeeded();
         const r = await b.boundingBox();
         await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
       } else await b.click();
     };
-    // One setup placement, then genuine input along the unobstructed west-side route and ramp.
+    // Start on the current pier and walk the last metres to the fishing spot.
     await page.evaluate(() => {
-      window.obbyQA.place(-35.4, 0.95, -40);
+      window.obbyQA.place(-564, 1.09, -62);
       window.game.getState().setWaypoint("venue-fishing");
     });
-    await go("z", -43);
-    await go("x", -53.2);
-    await go("z", -47);
-    await go("x", -78);
-    await go("z", -66);
+    await page.waitForFunction(() => window.obbyQA.sample.x < -563);
+    await go("z", -65.35).catch(async (e) => {
+      console.log("Approach", await page.evaluate(() => window.obbyQA.sample));
+      throw e;
+    });
     const reached = await page.evaluate(() => window.obbyQA.sample);
     assert(reached.y > 1 && reached.y < 1.2, `dock support: ${reached.y}`);
     assert.equal(await page.locator("[data-mobile-jump]").count(), mobile ? 1 : 0);
@@ -150,8 +155,8 @@ try {
       const overview = await page.evaluate(() => {
         const { camera, scene, gl } = window.three;
         const view = camera.clone();
-        view.position.set(-100, 20, -82);
-        view.lookAt(-67, 0, -51);
+        view.position.set(-588, 20, -82);
+        view.lookAt(-555, 0, -51);
         gl.render(scene, view);
         return gl.domElement.toDataURL("image/png").split(",")[1];
       });
@@ -204,13 +209,36 @@ try {
         await page.locator('[data-mobile-fishing][data-fishing-bite="true"]').count(),
         1,
       );
+    const dial = await page.locator(".timing-ring").boundingBox();
+    const status = await page.locator("[data-fishing-hud]").boundingBox();
+    assert(dial.x + dial.width < width / 2, "ring leaves the avatar visible");
+    assert.equal(await page.locator(".mmo-guide-hint:visible").count(), 0);
+    assert(
+      dial.x + dial.width < status.x || dial.y + dial.height < status.y,
+      "ring must stay visible",
+    );
     await page.screenshot({ path: `${output}/${label}-bite.png` });
-    await page.evaluate(() => {
-      window.loseFishingResponse = true;
-    });
-    if (mobile) await press("Lempar kail");
-    else await page.keyboard.press("Space");
-    await page.getByText("Respons terputus. Coba lagi.").waitFor();
+    const hook = mobile ? await page.locator("[data-mobile-fishing]").boundingBox() : null;
+    for (let step = 0; step < 3; step++) {
+      await page.waitForFunction(
+        (i) => {
+          const s = window.fishing.getState();
+          return !s.busy && s.data.cast.step === i && !s.data.catch;
+        },
+        step,
+        { timeout: 4500 },
+      );
+      await page.evaluate(async (i) => {
+        if (i === 2) window.loseFishingResponse = true;
+        const { data, clockOffset } = window.fishing.getState();
+        await new Promise((r) =>
+          setTimeout(r, data.cast.greenAt - performance.now() - clockOffset - 25),
+        );
+      }, step);
+      if (mobile) await page.touchscreen.tap(hook.x + hook.width / 2, hook.y + hook.height / 2);
+      else await page.keyboard.press("Space");
+    }
+    await page.getByText("Respons terputus. Coba lagi.").waitFor({ timeout: 3000 });
     await press("Coba lagi");
     await page.waitForSelector('[data-fishing-phase="caught"]');
     const resultText = await page.locator('[data-fishing-phase="caught"]').innerText();
@@ -230,20 +258,30 @@ try {
     await page.locator(".fishing-grid article").first().waitFor();
     assert.equal(await page.locator(".fishing-grid article").count(), 6);
     await page.screenshot({ path: `${output}/${label}-collection.png` });
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: /^Tutup/ })
-      .click();
+    await press("Pamerkan Wader Madu");
+    await page.waitForFunction(() => window.three.scene.getObjectByName("HeldFish")?.visible);
+    await page.waitForTimeout(450);
+    const trophy = await page.evaluate(() => {
+      const { scene, gl, camera } = window.three;
+      const view = camera.clone();
+      view.position.set(-564, 1.65, -68.5);
+      view.lookAt(-564, 1.3, -66);
+      gl.render(scene, view);
+      return gl.domElement.toDataURL("image/png").split(",")[1];
+    });
+    await writeFile(`${output}/${label}-trophy.png`, Buffer.from(trophy, "base64"));
+    await go("z", -64.5);
+    assert(await page.evaluate(() => window.three.scene.getObjectByName("HeldFish")?.visible));
     await page.evaluate(() => window.hud.getState().setSheet("phone"));
     await press("Inventory ikan");
     await page.getByRole("dialog").getByText("1 ekor", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Simpan Wader Madu" }).count(), 1);
     await press("Legendary");
     assert.equal(await page.locator(".fishing-grid article").count(), 1);
     await page.getByRole("dialog").getByText("Naga Danau").waitFor();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: /^Tutup/ })
-      .click();
+    await press("Basic");
+    await press("Simpan Wader Madu");
+    await page.waitForFunction(() => !window.three.scene.getObjectByName("HeldFish"));
     await act();
     assert.equal(await page.evaluate(() => window.fishing.getState().data.collection[0].count), 1);
     // Late cast replies cannot reopen the HUD after moving away.
@@ -331,6 +369,65 @@ try {
     await page.screenshot({ path: `${output}/${label}-running.png` });
     await stop();
     if (!mobile) await page.keyboard.up("Shift");
+    await page.evaluate(() => {
+      window.townTransport = (op, data) => {
+        if (op !== "jobs") return { events: [], gameDay: 1, kas: { cash: null } };
+        window.picks ??= 0;
+        if (data.action === "pick") window.picks++;
+        return {
+          jobs: {
+            basket: { mangga: window.picks },
+            fishForSale: [],
+            kuli: null,
+            regrowMs: window.picks ? { "mangga-1": 45000 } : {},
+          },
+          kas: { cash: null },
+        };
+      };
+      window.obbyQA.place(95, 0.94, 104);
+    });
+    const pick = async () => {
+      if (mobile) await page.locator(".context-action-button").tap();
+      else await page.keyboard.press("f");
+    };
+    await page.getByRole("button", { name: /Petik Mangga/ }).waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => Math.abs(window.three.camera.position.x - 95) < 5);
+    await page.waitForTimeout(500);
+    await pick();
+    await page.locator(".timing-ring").waitFor();
+    await pick();
+    await page.waitForFunction(() => !window.jobs.getState().harvest);
+    assert.equal(await page.evaluate(() => window.picks ?? 0), 0);
+    await pick();
+    await page.locator(".timing-ring").waitFor();
+    await page.screenshot({ path: `${output}/${label}-fruit.png` });
+    await page.evaluate(async () => {
+      const { harvest } = window.jobs.getState();
+      await new Promise((r) => setTimeout(r, harvest.greenAt - Date.now() - 65));
+    });
+    await pick();
+    await page.getByText(/Mangga matang lagi/).waitFor({ timeout: 3500 });
+    assert.equal(await page.evaluate(() => window.picks), 1);
+    await page.evaluate(() => {
+      window.obbyQA.place(26, 0.95, -8);
+      window.game.getState().setToast(null);
+      window.showDebits("cash", 64500, "STAFF_RESTOCK=64500");
+      window.dailyRecap = {
+        date: "2026-12-15",
+        warung: { sales: 378200, costs: 415900, profit: -37700 },
+      };
+      window.account.setState({ user: { id: "qa", guest: false } });
+    });
+    await page.getByText("Kulakan oleh kurir").waitFor();
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator(".daily-recap").count(), 0);
+    await page.screenshot({ path: `${output}/${label}-debit.png` });
+    await page.getByText("Rekap harian").waitFor({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator(".spending-notice").count(), 0);
+    await page.screenshot({ path: `${output}/${label}-recap.png` });
+    await press("Lihat laporan");
+    await page.getByRole("button", { name: "Laba/rugi", pressed: true }).waitFor({ timeout: 4000 });
     assert.deepEqual(errors, []);
     report.push({
       label,

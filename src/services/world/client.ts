@@ -1,4 +1,4 @@
-import { showSpending } from "@/state/spending";
+import { showDebits } from "@/state/spending";
 import type { WorldOperation } from "./contracts";
 import { worldApi } from "./api.functions";
 import { UNREACHABLE_MESSAGE } from "./gateway-http";
@@ -36,7 +36,7 @@ export async function worldRequest<T>(
       onExpired();
     throw new WorldApiError(result.status, result.message);
   }
-  if (result.spentCash) showSpending({ wallet: "cash", amount: result.spentCash });
-  if (result.spentSavings) showSpending({ wallet: "savings", amount: result.spentSavings });
+  if (result.spentCash) showDebits("cash", result.spentCash, result.cashDebits);
+  if (result.spentSavings) showDebits("savings", result.spentSavings, result.savingsDebits);
   return result.value as unknown as T;
 }

@@ -38,7 +38,7 @@ import { Semanggi } from "./SemanggiScene";
 import { JakartaBuildings } from "./JakartaBuildings";
 import { StreetLamps } from "./RoadsideProps";
 import { streetLamp, type Lamp } from "./roadside";
-import { BoulevardTrees } from "./BoulevardTrees";
+import { BoulevardTrees, Shrubs } from "./BoulevardTrees";
 import { Model } from "./Model";
 import { TransJakarta } from "./TransitPlatforms";
 import { brtLane, BRT_STOPS } from "./transjakarta";
@@ -460,7 +460,7 @@ export function Jakarta() {
       <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
       <OutdoorBatch items={roads.marks} shadows={false} />
       <OutdoorBatch items={roads.median} />
-      <OutdoorBatch items={roads.shrubs} shape="foliage" shadows={false} />
+      <Shrubs items={roads.shrubs} />
       <OutdoorBatch items={street.poles} />
       <StreetLamps lamps={street.lamps} />
       <BoulevardTrees items={street.trees} />

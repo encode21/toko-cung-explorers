@@ -7,7 +7,7 @@ import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { FishModel } from "./FishModel";
 import { fishingNow, useFishing } from "./store";
-import { fishingPhase, TIER_COLORS, CATCH_REVEAL_MS, catchRevealing } from "./model";
+import { fishingPhase, CATCH_REVEAL_MS, catchRevealing } from "./model";
 import { BEACH, waterAt } from "@/game/swimming/model";
 import { FISHING_SPOT } from "./model";
 import { FishingPier } from "./FishingPier";
@@ -19,6 +19,7 @@ function FishingTackle() {
   const castClock = useRef({ id: "", started: 0 });
   const reelClock = useRef<number | null>(null);
   const rod = useRef<T.Group>(null),
+    reel = useRef<T.Group>(null),
     fish = useRef<T.Group>(null),
     ripple = useRef<T.Mesh>(null);
   const reducedMotion = useRef(false);
@@ -60,11 +61,12 @@ function FishingTackle() {
       castClock.current = { id: cast!.id, started: performance.now() };
     const castProgress = Math.min(1, (performance.now() - castClock.current.started) / 350);
     const reveal = revealing ? (performance.now() - state.revealStarted!) / CATCH_REVEAL_MS : 0;
+    const progress = (cast?.step ?? 0) * 0.15;
+    const lift = Math.min(1, reveal / 0.45);
     const pull = revealing
-      ? Math.min(1, reveal / 0.45)
-      : reeling
-        ? Math.min(0.7, (performance.now() - reelClock.current!) / 650)
-        : 0;
+      ? progress + (1 - progress) * lift
+      : progress + (reeling ? Math.min(0.15, (performance.now() - reelClock.current!) / 550) : 0);
+    if (reel.current && !reducedMotion.current) reel.current.rotation.x = pull * Math.PI * 16;
     const shake =
       phase === "bite" && !reducedMotion.current && !reeling
         ? Math.sin(clock.elapsedTime * 22) * 0.045
@@ -80,8 +82,8 @@ function FishingTackle() {
         Math.sin(clock.elapsedTime * (phase === "bite" ? 16 : 3)) *
           (phase === "bite" ? 0.075 : 0.025) +
         Math.sin(castProgress * Math.PI) * 1.4 +
-        pull * 1.7 +
-        (revealing ? Math.sin(pull * Math.PI) * 1.2 : 0),
+        lift * 1.7 +
+        Math.sin(lift * Math.PI) * 1.2,
       -1.7 - castProgress * 3.1 + pull * 4,
     );
     bobber.current.visible = !revealing;
@@ -99,15 +101,15 @@ function FishingTackle() {
       fish.current.position.z += stored * 0.8;
       fish.current.scale.setScalar(Math.max(0.001, 1 - stored));
     }
-    const splashKey = cast!.id + ":" + (revealing ? "catch" : phase);
+    const splashKey = cast!.id + ":" + (revealing ? "catch" : phase + cast!.step);
     if ((phase === "bite" || revealing) && splash.current.key !== splashKey) {
       splash.current.key = splashKey;
-      group.current.localToWorld(splash.current.point.set(0.45, waterY, -4.8));
+      group.current.localToWorld(splash.current.point.set(0.45, waterY, -4.8 + progress * 4));
       emitSplash(splash.current.point.x, splash.current.point.z, revealing ? 1.15 : 0.45);
     }
     if (ripple.current) {
       ripple.current.visible = phase === "bite" || (revealing && reveal < 0.45);
-      ripple.current.position.set(0.45, waterY + 0.025, -4.8);
+      ripple.current.position.set(0.45, waterY + 0.025, -4.8 + progress * 4);
       ripple.current.scale.setScalar(
         revealing ? 1 + pull * 2 : 1 + Math.sin(clock.elapsedTime * 6) * 0.18,
       );
@@ -138,18 +140,24 @@ function FishingTackle() {
           <cylinderGeometry args={[0.03, 0.045, 2.8, 6]} />
           <meshStandardMaterial color={data?.cast?.rodId === "river" ? "#225e71" : "#a07342"} />
         </mesh>
-        <mesh position={[0, -0.85, 0.06]}>
-          <sphereGeometry args={[0.09, 8, 6]} />
-          <meshStandardMaterial color="#79584d" />
-        </mesh>
+        <group ref={reel} position={[0, -0.85, 0.08]}>
+          <mesh rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.108, 0.108, 0.14, 18]} />
+            <meshStandardMaterial color="#375264" metalness={0.6} roughness={0.3} />
+          </mesh>
+          <mesh position={[0.085, 0.07, 0]}>
+            <boxGeometry args={[0.025, 0.17, 0.035]} />
+            <meshStandardMaterial color="#edbe68" />
+          </mesh>
+          <mesh position={[0.12, 0.15, 0]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.03, 0.03, 0.1, 8]} />
+            <meshStandardMaterial color="#503e30" />
+          </mesh>
+        </group>
       </group>
       <primitive object={line} />
       <group name="CaughtFish" ref={fish} visible={false}>
-        <FishModel
-          fishId={data?.catch?.fishId}
-          sizeCm={data?.catch?.sizeCm ?? 20}
-          glow={TIER_COLORS[data?.catch?.tier ?? "Basic"]}
-        />
+        {data?.catch && <FishModel fishId={data.catch.fishId} sizeCm={data.catch.sizeCm} />}
       </group>
       <mesh ref={ripple} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <ringGeometry args={[0.34, 0.39, 32]} />

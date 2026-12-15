@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { Shrubs } from "./BoulevardTrees";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
@@ -296,7 +297,7 @@ export function JakartaBuildings() {
     <group name="JakartaBuildings">
       <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
       <LimasanRoofs />
-      <OutdoorBatch items={shrubs} shape="foliage" shadows={false} />
+      <Shrubs items={shrubs} />
       <OutdoorBatch items={signs} material={board} shadows={false} />
       {[...details].map(([key, tile]) => (
         <RangeCull key={key} x={tile.x} z={tile.z} range={TILE * Math.SQRT1_2 + 280}>

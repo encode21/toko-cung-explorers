@@ -22,16 +22,35 @@ export async function fishingRequest(data: any) {
       id: data.castId,
       rodId: data.rodId,
       status: "waiting",
-      biteAt: Date.now() + 3000,
-      expiresAt: Date.now() + 6000,
+      step: 0,
+      biteAt: Date.now() + 1600,
+      greenAt: Date.now() + 3000,
+      tolerance: 100,
+      expiresAt: Date.now() + 3600,
     };
   if (cast?.status === "waiting" && data.action === "cancel") cast.status = "cancelled";
-  if (cast?.status === "waiting" && data.action === "reel") {
-    cast.status = Date.now() >= cast.biteAt && Date.now() <= cast.expiresAt ? "caught" : "missed";
+  if (cast?.status === "waiting" && data.action === "reel" && data.step === cast.step) {
+    const hit =
+      Math.abs(data.pulledAt - cast.greenAt) <= cast.tolerance && Date.now() <= cast.expiresAt;
+    if (!hit) cast.status = "missed";
+    else if (cast.step === 2) cast.status = "caught";
+    else {
+      cast.step++;
+      cast.biteAt = Date.now() + 300;
+      cast.greenAt = cast.biteAt + (cast.step === 1 ? 810 : 1050);
+      cast.tolerance -= 12;
+      cast.expiresAt = cast.biteAt + 2000 - cast.step * 200;
+    }
     if (cast.status === "caught") {
       cast.catch = { fishId: "wader", tier: "Basic", sizeCm: 12.5 };
       if (!db.collection.length)
-        db.collection.push({ fishId: "wader", tier: "Basic", count: 0, bestCm: 12.5 });
+        db.collection.push({
+          fishId: "wader",
+          tier: "Basic",
+          count: 0,
+          bestCm: 12.5,
+          proof: "test",
+        });
       db.collection[0].count++;
     }
     if (w.loseFishingResponse) {

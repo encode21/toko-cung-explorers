@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { worldRequest } from "@/services/world/client";
 import { useWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
-import { JOURNAL_LABEL } from "./WarungPanel";
+import { JOURNAL_LABEL } from "@/game/warung/journal";
 import "./warung-report.css";
 
 interface Totals {

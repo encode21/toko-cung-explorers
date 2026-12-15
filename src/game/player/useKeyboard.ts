@@ -1,7 +1,7 @@
 import { toggleFlashlightItem, toggleSummitBoardItem, useMountain } from "@/game/mountain/store";
 import { miniParticipant } from "@/game/minigames/store";
 import { vehicleContextAction } from "@/game/vehicles/runtime";
-import { useFishing } from "@/game/fishing/store";
+import { fishingAction, useFishing } from "@/game/fishing/store";
 import { performContextAction } from "@/game/interactions/context-action";
 import { gameUiBlocked, useGameUi } from "@/state/game-ui-store";
 import { useEffect, useRef } from "react";
@@ -99,7 +99,11 @@ export function useKeyboard() {
       }
       if (e.code === "Space") {
         e.preventDefault();
-        if (e.repeat && (useFishing.getState().open || miniParticipant())) return;
+        if (useFishing.getState().open) {
+          if (!e.repeat) void fishingAction();
+          return;
+        }
+        if (e.repeat && miniParticipant()) return;
         keys.current.jump = true;
         useControls.getState().queueJump();
         return;

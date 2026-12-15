@@ -9,7 +9,9 @@ import { avatarFromSeed } from "@/identity/avatar";
 import { Landmarks, type Placement } from "./Landmarks";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { LOW_QUALITY } from "@/game/engine/quality";
-import { slab, bench } from "./parts";
+import { slab } from "./parts";
+import { ZOO_TREE_ROWS } from "./seats";
+import { BoulevardTrees, Shrubs } from "@/game/world/BoulevardTrees";
 
 import { animalRig } from "./animals";
 import { HABITATS, boardX } from "./layout";
@@ -43,7 +45,8 @@ function Visitor({ index }: { index: number }) {
   );
 }
 function landscaping() {
-  const leaves: OutdoorPart[] = [],
+  const trees: OutdoorPart[] = [],
+    leaves: OutdoorPart[] = [],
     logs: OutdoorPart[] = [],
     rocks: OutdoorPart[] = [],
     paths: OutdoorPart[] = [],
@@ -56,16 +59,8 @@ function landscaping() {
   const green = ["#39774c", "#275843", "#619256", "#578543", "#4b794b"];
   const wood = "#855335";
   function tree(x: number, z: number, i: number) {
-    const h = 4 + Math.sin(i * 4) + (i % 4);
-    logs.push(slab([x, h / 2, z], [0.48, h, 0.48], wood));
-    for (let j = 0; j < (LOW_QUALITY ? 3 : 6); j++)
-      leaves.push(
-        slab(
-          [x + Math.cos(j * 2) * 1.6, h + 1 + Math.sin(i + j * 3), z + Math.sin(j * 2) * 1.65],
-          [4.3, 4, 4.3],
-          green[(i + j) % 5]!,
-        ),
-      );
+    const scale = 0.88 + Math.sin(i * 4) * 0.11 + (i % 4) * 0.1;
+    trees.push(slab([x, 0, z], [scale, scale, scale], i % 2 ? "#8ab67b" : "#acc67d", i * 1.79));
   }
   for (let i = 0; i < 26; i++)
     for (const s of [-1, 1]) {
@@ -84,10 +79,7 @@ function landscaping() {
     paths.push(slab([s * 56, 0.012, 0], [9, 0.035, 133], "#d9c499"));
     for (const z of [-63, -21, 21, 63])
       paths.push(slab([s * 32, 0.014, z], [48, 0.038, 7], "#dec99e"));
-    for (const z of [-52, -27, 13, 49]) {
-      tree(7.7 * s, z, z + 54);
-      fences.push(...bench(6.9 * s, z + 3, s < 0 ? Math.PI / 2 : -Math.PI / 2));
-    }
+    for (const z of ZOO_TREE_ROWS) tree(7.7 * s, z, z + 54);
   }
   for (let i = 0; i < 6; i++) {
     const { x, z } = HABITATS[i]!;
@@ -142,7 +134,7 @@ function landscaping() {
       slab([0, 1, s * 72], [132, 2, 0.4], wood),
     );
   }
-  return { leaves, logs, rocks, paths, fences, groves };
+  return { trees, leaves, logs, rocks, paths, fences, groves };
 }
 export function Zoo() {
   const a = useMemo(landscaping, []);
@@ -151,7 +143,8 @@ export function Zoo() {
       <OutdoorBatch items={a.paths} shadows={false} />
       <OutdoorBatch items={a.fences} shadows={false} />
       <OutdoorBatch items={a.logs} shape="round" />
-      <OutdoorBatch items={a.leaves} shape="foliage" shadows={!LOW_QUALITY} />
+      <BoulevardTrees items={a.trees} roadside={false} />
+      <Shrubs items={a.leaves} />
       <OutdoorBatch items={a.rocks} shape="foliage" shadows={false} />
       {HABITATS.map(({ name, x, z }, i) => (
         <group key={name} position={[x, 0, z]}>

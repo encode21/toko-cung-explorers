@@ -45,6 +45,10 @@ import { Player } from "@/game/player/Player";
 import { WORLD_GRAVITY } from "@/game/player/movement";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { FishingSpot } from "@/game/fishing/FishingSpot";
+import { EasyJobsScene } from "@/game/easyjobs/EasyJobsScene";
+import { useEasyJobs } from "@/game/easyjobs/store";
+import { showDebits } from "@/state/spending";
+import { useAccount } from "@/auth/useSession";
 import { useFishing, openFishing } from "@/game/fishing/store";
 import { avatarFromSeed } from "@/identity/avatar";
 import { useGameSettings } from "@/state/game-settings";
@@ -152,6 +156,9 @@ useNet.setState({ name: "Obby Explorer", connected: true });
 useChannels.setState({ lease: { channel: "CHANNEL-01", connectionId }, playing: true });
 useGame.setState({ overlay: "none", pendingTeleport: gangLife ? [5994,.83,3012] : showWarung ? [warungOrigin(37)[0],.83,warungOrigin(37)[2]-2.6] : [30.3, 0.83, -17.5] });
 qa.fishing = useFishing;
+qa.jobs = useEasyJobs;
+qa.showDebits = showDebits;
+qa.account = useAccount;
 qa.openFishing = openFishing;
 qa.settings = useGameSettings;
 if (new URLSearchParams(location.search).has("fishing"))
@@ -309,6 +316,7 @@ function Fixture() {
               </RigidBody>
             )}
             {!showGang && !showWarung && <><FishingSpot /><SwimmingBeach /></>}
+            {new URLSearchParams(location.search).has("fishing") && <EasyJobsScene />}
             <QuestGuidance />
             <Player />
             {(mobilityFixture || truckFixture) && <RemotePlayers />}

@@ -7,6 +7,8 @@ import {
   benchSitPose,
 } from "../src/game/world/street-props.ts";
 import { availableBenchSeat, benchSeatClaims } from "../src/game/world/bench-occupancy.ts";
+import { SITES, siteAt } from "../src/game/venues/layout.ts";
+import { VENUE_BENCHES, venueFurniture } from "../src/game/venues/seats.ts";
 
 const [left, right] = BENCH_SEATS.filter((seat) => seat.benchId === CITY_BENCHES[0].id);
 const claim = (id, seat) => ({ id, seatId: seat.id });
@@ -32,6 +34,30 @@ test("eight physical city benches have two side-by-side seats each", () => {
   }
   for (const seat of BENCHES.filter((item) => !CITY_BENCHES.includes(item))) {
     assert.ok(BENCH_SEATS.includes(seat), "venue seat identity stays unchanged");
+  }
+});
+
+test("each rendered padel and Ragunan bench has two usable seats inside the same venue", () => {
+  for (const site of SITES.filter((s) => s.sport === "padel" || s.sport === "zoo")) {
+    const furniture = venueFurniture(site);
+    const benches = VENUE_BENCHES.filter((b) => b.id.startsWith(`bench-${site.key}-`));
+    assert.equal(
+      benches.length,
+      furniture.wood.length + furniture.courts.length + furniture.sofas.length,
+    );
+    assert.ok(benches.length > 0);
+    for (const bench of benches) {
+      const pair = BENCH_SEATS.filter((seat) => seat.benchId === bench.id);
+      assert.equal(pair.length, 2);
+      for (const seat of pair) {
+        const { x, y, z } = benchSitPose(seat, "explorer");
+        assert.equal(siteAt(x, z), site);
+        assert.ok(y > 1 && y < 1.3);
+        if (seat.standPosition)
+          assert.equal(siteAt(seat.standPosition[0], seat.standPosition[2]), site);
+      }
+      assert.equal(availableBenchSeat(pair[0], benchSeatClaims([claim("A", pair[0])])), pair[1]);
+    }
   }
 });
 
@@ -71,7 +97,6 @@ test("old seated clients occupy one place and modern ground emotes occupy none",
   assert.equal(benchSeatClaims([{ ...legacy, x: pose.x + 5 }]).size, 0);
 });
 
-
 test("Explorer fits the city slats while original venue and collectible poses stay unchanged", () => {
   for (const seat of BENCH_SEATS.filter((entry) => entry.benchId)) {
     const base = benchSitPose(seat);
@@ -79,7 +104,7 @@ test("Explorer fits the city slats while original venue and collectible poses st
     close(explorer.y - base.y, 0.14);
     close(explorer.x - base.x, 0.04 * Math.sin(seat.yaw));
     close(explorer.z - base.z, 0.04 * Math.cos(seat.yaw));
-    close(explorer.y - 0.83 + 0.22, seat.position[1] + 0.51);
+    close(explorer.y - 0.83 + 0.22, seat.position[1] + (seat.seatHeight ?? 0.51));
     assert.deepEqual(benchSitPose(seat, "base"), base);
   }
   for (const seat of BENCH_SEATS.filter((entry) => !entry.benchId)) {

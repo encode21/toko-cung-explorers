@@ -19,10 +19,10 @@ export function SpendingNotice() {
   }, [payment, traveling]);
   if (!payment || traveling) return null;
   return (
-    <div role="status" className="spending-notice">
+    <div role="status" aria-atomic="true" className="spending-notice">
       <KasMoneyIcon />
       <div>
-        {payment.reason && <div>{payment.reason}</div>}
+        <div className="spending-reason">{payment.reason ?? "Pengeluaran"}</div>
         {payment.wallet === "cash" ? "Kas usaha" : "Tabungan"}
         <strong>−Rp{payment.amount.toLocaleString("id-ID")}</strong>
       </div>

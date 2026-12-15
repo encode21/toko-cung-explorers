@@ -2,11 +2,13 @@ import { create } from "zustand";
 import { roomCodeFromUrl } from "@/net/room";
 import type { MountainOutfitId } from "@/game/mountain/outfits";
 import type { AvatarConfig } from "@/identity/avatar";
+import type { FishTrophy } from "@/game/fishing/model";
 
 export interface RemoteState {
   gangId?: number | null;
   mountainOutfit?: MountainOutfitId | null;
   summitBoard?: boolean;
+  trophy?: Pick<FishTrophy, "fishId" | "bestCm"> | null;
   id: string;
   name: string;
   x: number;

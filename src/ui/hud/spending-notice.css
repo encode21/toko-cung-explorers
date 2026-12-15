@@ -7,12 +7,14 @@
   pointer-events: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 16px 7px 10px;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - var(--game-edge-left) - var(--game-edge-right));
+  padding: 9px 16px 9px 10px;
   border-radius: 22px;
   border: 3px solid white;
-  color: #604233;
-  background: #fff8ed;
+  color: #79584d;
+  background: #fbf4e9;
   box-shadow:
     0 3px 0 #e6cdb0,
     0 6px 16px #39190833;
@@ -21,7 +23,15 @@
   white-space: nowrap;
 }
 .spending-notice svg {
-  width: 32px;
+  width: 42px;
+  flex-shrink: 0;
+}
+.spending-notice .spending-reason {
+  font-size: 14px;
+  max-width: 280px;
+  line-height: 1.3;
+  white-space: normal;
+  margin-bottom: 2px;
 }
 .spending-notice strong {
   font-size: 18px;

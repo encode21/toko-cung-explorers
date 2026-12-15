@@ -5,13 +5,24 @@ import { createId } from "@/lib/id";
 import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import { useWarung } from "@/game/warung/store";
-import { KULI_TIME_MS, kuliExpired, type KuliJob } from "./model";
+import {
+  FRUIT_REGROW_MS,
+  harvestRound,
+  nearTree,
+  treeReady,
+  KULI_TIME_MS,
+  kuliExpired,
+  type FruitTree,
+  type KuliJob,
+} from "./model";
+import { timingZone } from "../timing-ring";
 import { trackActivity } from "@/game/town-events/focus";
 
 /** Server `jobs` response: basket, kuli job and unsold fish are the server's; Kas is the shared Kas usaha. */
 interface JobsResponse {
   jobs: {
     basket: Record<string, number>;
+    regrowMs?: Record<string, number>;
     kuli: { delivered: number; endsAt: number } | null;
     fishForSale: { price: number; fishId: string }[];
   };
@@ -26,6 +37,7 @@ interface EasyJobs {
   /** Species id of each unsold fish (same order as fishBag), for the kiosk list. */
   fishIds: string[];
   pickedAt: Record<string, number>;
+  harvest: ReturnType<typeof harvestRound> | null;
   lastPickAt: number;
   kuli: KuliJob | null;
 }
@@ -35,6 +47,7 @@ export const useEasyJobs = create<EasyJobs>(() => ({
   fishBag: [],
   fishIds: [],
   pickedAt: {},
+  harvest: null,
   lastPickAt: 0,
   kuli: null,
 }));
@@ -55,8 +68,14 @@ async function jobs(action: string, extra: Record<string, unknown> = {}) {
       useWarung.setState((w) =>
         w.data?.warung ? { data: { ...w.data, warung: { ...w.data.warung, cash } } } : w,
       );
+    const now = Date.now();
     useEasyJobs.setState((s) => ({
       basket: r.jobs.basket,
+      pickedAt: r.jobs.regrowMs
+        ? Object.fromEntries(
+            Object.entries(r.jobs.regrowMs).map(([id, ms]) => [id, now - FRUIT_REGROW_MS + ms]),
+          )
+        : s.pickedAt,
       fishBag: r.jobs.fishForSale.map((f) => f.price),
       fishIds: r.jobs.fishForSale.map((f) => f.fishId),
       kuli: r.jobs.kuli && {
@@ -78,10 +97,32 @@ async function jobs(action: string, extra: Record<string, unknown> = {}) {
 }
 export const loadJobs = () => jobs("read");
 
-export async function pickFruit(id: string) {
-  if (!(await jobs("pick", { treeId: id }))) return;
+export async function pickFruit(tree: FruitTree) {
+  const { busy, harvest, pickedAt } = useEasyJobs.getState();
   const now = Date.now();
-  useEasyJobs.setState((s) => ({ pickedAt: { ...s.pickedAt, [id]: now }, lastPickAt: now }));
+  if (busy || !nearTree(useGame.getState().playerPos, tree) || !treeReady(pickedAt[tree.id], now))
+    return;
+  if (harvest?.tree !== tree) {
+    useEasyJobs.setState({ harvest: harvestRound(tree, now) });
+    return;
+  }
+  useEasyJobs.setState({ harvest: null });
+  const zone = timingZone(harvest, now);
+  if (zone !== "green") {
+    toast(zone === "yellow" ? "Hampir! Petik di hijau." : "Buah terlepas. Coba petik lagi.");
+    return;
+  }
+  const r = await jobs("pick", { treeId: tree.id });
+  if (!r) {
+    void loadJobs();
+    return;
+  }
+  const picked = Date.now();
+  useEasyJobs.setState((s) => ({
+    pickedAt: r.jobs.regrowMs ? s.pickedAt : { ...s.pickedAt, [tree.id]: picked },
+    lastPickAt: picked,
+  }));
+  toast(`${tree.fruit} dipetik · ${r.jobs.basket[tree.fruit.toLowerCase()]} di keranjang`);
 }
 export async function sellFruit() {
   const r = await jobs("sell_fruit");

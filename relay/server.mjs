@@ -48,6 +48,23 @@ export function createRelay({
 
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const sports = createSports(send);
+  // Inventory signs a species record for this connection. Never forward the proof.
+  const filterTrophy = (pose, session) => {
+    if (!pose?.trophy) return;
+    const { fishId, bestCm, proof } = pose.trophy;
+    delete pose.trophy;
+    if (
+      pose.id !== session.connection || pose.anim !== "CarryBox" ||
+      typeof fishId !== "string" || !/^[a-z]+$/.test(fishId) ||
+      !Number.isFinite(bestCm) || bestCm <= 0 || bestCm > 130 ||
+      typeof proof !== "string" || !/^[0-9a-f]{64}$/.test(proof)
+    ) return;
+    const mm = Math.round(bestCm * 10);
+    const expected = crypto.createHmac("sha256", secret)
+      .update(`fish:${session.channel}:${session.connection}:${fishId}:${mm}`).digest();
+    if (crypto.timingSafeEqual(expected, Buffer.from(proof, "hex")))
+      pose.trophy = { fishId, bestCm: mm / 10 };
+  };
   const fanout = (topic, msg, except) => {
     const data = JSON.stringify(msg);
     for (const peer of rooms.get(topic) ?? [])
@@ -130,8 +147,10 @@ export function createRelay({
     if (m.t === "bc" && typeof m.event === "string") {
       if (m.event === "sports_state") return;
       if (m.event === "sports") return sports.command(ws, m.payload);
+      if (m.event === "state") filterTrophy(m.payload, s);
       fanout(s.topic, { t: "bc", event: m.event, payload: m.payload ?? null }, ws);
     } else if (m.t === "track" && m.meta && typeof m.meta === "object") {
+      filterTrophy(m.meta.pose, s);
       if (!presence.has(s.topic)) presence.set(s.topic, new Map());
       presence.get(s.topic).set(s.key, { ws, meta: m.meta });
       presenceSync(s.topic);

@@ -1,4 +1,5 @@
 import { beachApproach } from "../swimming/model.ts";
+import type { TimingTarget } from "../timing-ring.ts";
 export const FISHING_SPOT: [number, number, number] = [-564, 0.2, -66];
 export const FISHING_RADIUS = 2.4;
 export const FISHING_DESTINATION = {
@@ -33,12 +34,17 @@ export interface FishCatch {
   tier: FishTier;
   sizeCm: number;
 }
-export interface FishingCast {
+export interface FishTrophy {
+  fishId: string;
+  bestCm: number;
+  proof: string;
+}
+export interface FishingCast extends TimingTarget {
   id: string;
   rodId: string;
   status: "waiting" | "caught" | "missed" | "cancelled";
   biteAt: number;
-  expiresAt: number;
+  step: number;
 }
 export interface FishingSnapshot {
   storage: "account";
@@ -47,7 +53,7 @@ export interface FishingSnapshot {
   ownedRods: string[];
   fish: Fish[];
   tiers: Record<FishTier, number>;
-  collection: { fishId: string; tier: FishTier; count: number; bestCm: number }[];
+  collection: (FishTrophy & { tier: FishTier; count: number })[];
   cast: FishingCast | null;
   catch: FishCatch | null;
 }

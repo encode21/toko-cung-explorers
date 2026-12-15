@@ -111,8 +111,15 @@ export async function backend(
     return {
       ok: true,
       value: body,
-      ...(cash > 0 ? { spentCash: cash } : {}),
-      ...(savings > 0 ? { spentSavings: savings } : {}),
+      ...(cash > 0
+        ? { spentCash: cash, cashDebits: response.headers.get("X-World-Debits-cash") ?? "" }
+        : {}),
+      ...(savings > 0
+        ? {
+            spentSavings: savings,
+            savingsDebits: response.headers.get("X-World-Debits-savings") ?? "",
+          }
+        : {}),
     };
   } catch (e) {
     // Server-side log only; the player gets plain copy plus the retry button.

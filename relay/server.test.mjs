@@ -67,6 +67,26 @@ test("broadcast reaches peers but not the sender; presence syncs and clears on l
   b.ch.close();
 });
 
+test("only signed fish records reach peers through poses and presence", async () => {
+  const a = await join("world:fish", "a", token("fish", "a"));
+  const b = await join("world:fish", "b", token("fish", "b"));
+  const seen = [];
+  b.ch.on("broadcast", { event: "state" }, ({ payload }) => seen.push(payload.trophy));
+  const proof = crypto.createHmac("sha256", SECRET).update("fish:fish:a:koi:357").digest("hex");
+  const record = { fishId: "koi", bestCm: 35.7 };
+  const pose = { id: "a", anim: "CarryBox", trophy: { ...record, proof } };
+  const send = (payload) => a.ch.send({ type: "broadcast", event: "state", payload });
+  await send(pose);
+  await send({ ...pose, trophy: { ...pose.trophy, bestCm: 120 } });
+  await send({ ...pose, id: "b" });
+  await a.ch.track({ pose });
+  await wait(100);
+  assert.deepEqual(seen, [record, undefined, undefined]);
+  assert.deepEqual(b.ch.presenceState().a[0].pose.trophy, record);
+  a.ch.close();
+  b.ch.close();
+});
+
 test("rooms are isolated and a token cannot join another room", async () => {
   const bad = await join("world:ch-2", "px", token("ch-1", "x"));
   assert.equal(bad.status, "CHANNEL_ERROR");

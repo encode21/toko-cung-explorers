@@ -21,6 +21,19 @@ export const FRUIT_TREES = [
 export const treeReady = (pickedAt: number | null | undefined, now: number) =>
   pickedAt == null || now - pickedAt >= FRUIT_REGROW_MS;
 
+export type FruitTree = (typeof FRUIT_TREES)[number];
+export const nearTree = (p: readonly number[], tree: FruitTree) =>
+  p[1]! < 4 && Math.hypot(p[0]! - tree.x, p[2]! - tree.z) <= 2.8;
+export function harvestRound(tree: FruitTree, start: number) {
+  return {
+    tree,
+    start,
+    greenAt: start + 1300 + Math.floor(Math.random() * 1200),
+    tolerance: 360,
+    expiresAt: start + 3400,
+  };
+}
+
 export const KULI_DELIVERIES = 4;
 export const KULI_TIME_MS = 120_000;
 export interface KuliJob {

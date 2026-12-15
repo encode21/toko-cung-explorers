@@ -22,6 +22,7 @@ import { useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
 import { useSecretQuest } from "@/game/secret/store";
 import { useClub } from "@/game/club/store";
 import { useFishing } from "@/game/fishing/store";
+import { useEasyJobs } from "@/game/easyjobs/store";
 import { useMissions } from "@/game/missions/store";
 import {
   contextActions,
@@ -53,6 +54,7 @@ const stores = [
   useSecretQuest,
   useClub,
   useFishing,
+  useEasyJobs,
   useMissions,
   useContextActionState,
 ];
