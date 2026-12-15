@@ -86,8 +86,10 @@ export function BusModel({
   compact = false,
   riding = false,
   pose = busPose,
+  line,
 }: {
   compact?: boolean;
+  line?: number | undefined;
   riding?: boolean;
   /** Animated wheels/doors source; the TransCung fleet passes its own. */
   pose?: Pick<typeof busPose, "wheelAngle" | "steer" | "door">;
@@ -114,10 +116,10 @@ export function BusModel({
       geometry: sidePanel(lengthScale),
       left: busLivery("left"),
       right: busLivery("right"),
-      front: busLivery("front"),
-      rear: busLivery("rear"),
+      front: busLivery("front", line),
+      rear: busLivery("rear", line),
     }),
-    [lengthScale],
+    [lengthScale, line],
   );
   useEffect(
     () => () => {

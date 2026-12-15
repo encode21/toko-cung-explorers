@@ -8,6 +8,8 @@ import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
 import { BusModel } from "./BusModel";
 import { busNow, busTimetable, useBusService } from "./bus-service";
+import { BRT_FLEET, brtPose } from "./transjakarta";
+import { useBusRide } from "./bus-ride";
 import { CITY_FLEET, fleetPose } from "./bus-fleet";
 
 /** Phones draw a fleet bus only near the player; its collider and traffic pose stay live. */
@@ -19,7 +21,9 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
   const wheels = useRef({ wheelAngle: 0, steer: 0, door: 0 });
   useEffect(() => () => void trafficVehicles.delete(id), [id]);
   useFrame(() => {
-    const synced = useBusService.getState().synced;
+    const brt = id.startsWith("tj-");
+    const synced =
+      useBusService.getState().synced && (!brt || useBusRide.getState().scheduled !== shift);
     const rb = body.current;
     if (rb?.isValid()) rb.setEnabled(synced);
     if (!synced) {
@@ -27,7 +31,7 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
       trafficVehicles.delete(id);
       return;
     }
-    const pose = fleetPose(shift, busNow(), busTimetable());
+    const pose = brt ? brtPose(shift, busNow()) : fleetPose(shift, busNow(), busTimetable());
     wheels.current.wheelAngle = pose.distance / 0.55;
     wheels.current.door = pose.door;
     const rotation = { x: 0, y: Math.sin(pose.yaw / 2), z: 0, w: Math.cos(pose.yaw / 2) };
@@ -69,7 +73,11 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
         <CuboidCollider args={[1.25, 1.5, 5.5]} position={[0, 1.8, 0]} />
       </RigidBody>
       <group ref={group} name={id} visible={false}>
-        <BusModel riding pose={wheels.current} />
+        <BusModel
+          riding
+          pose={wheels.current}
+          line={id.startsWith("tj-") ? (shift >= 4 ? 2 : 1) : undefined}
+        />
       </group>
     </>
   );
@@ -79,6 +87,9 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
 export function CityBusFleet() {
   return (
     <>
+      {BRT_FLEET.map((shift) => (
+        <FleetBus key={shift} id={"tj-" + shift} shift={shift} />
+      ))}
       {CITY_FLEET.map((bus) => (
         <FleetBus key={bus.id} id={bus.id} shift={bus.shift} />
       ))}

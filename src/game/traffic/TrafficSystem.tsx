@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
-import { CITY_ROUTES, nearCircuit } from "./city-routes";
+import { PoliceCheckpoint, PoliceTrim } from "./PoliceScene";
+import { CITY_ROUTES, isPatrol, nearCircuit } from "./city-routes";
 import { AMBIENT_FLEET } from "./fleet";
 import { repairVehicle, useDents } from "../vehicles/damage";
 import { StreetPedestrians } from "../npc/Passers";
@@ -539,6 +540,7 @@ function VehicleController({
         ]}
         collisionGroups={interactionGroups(2, [1])}
       />
+      {draw && isPatrol(id) && <PoliceTrim />}
       {draw && (
         <VehicleModel
           trafficId={id}
@@ -591,6 +593,7 @@ export function TrafficSystem() {
     <>
       <TrafficPublisher />
       <StreetPedestrians />
+      <PoliceCheckpoint />
       <CityTraffic />
       {AMBIENT_FLEET.map(({ lane, ...car }) => (
         <VehicleController key={car.id} {...car} lane={TRAFFIC_LANES[lane]!} />

@@ -327,10 +327,10 @@ assert.deepEqual(
   ["city", "kampung", "mountain"],
 );
 assert(
-  tree.some(
-    (n) => n.props?.className === "location-map-destination location-map-destination--city",
-  ),
+  tree.some((n) => n.type === WorldMap),
+  "City opens directly on the local road map",
 );
+assert.equal(destinations[0].props["aria-pressed"], true);
 for (const button of destinations) button.props.onClick();
 assert.deepEqual(updates, [
   [0, "city"],
@@ -338,14 +338,13 @@ assert.deepEqual(updates, [
   [0, "mountain"],
 ]);
 assert.deepEqual(calls, [], "Selecting a world region only opens detail; no teleport or guidance");
-// JSX splits the label into array entries, so use the footer's single action.
-const footer = tree.find((n) => n.props?.className === "location-map-footer");
-const guideButton = nodes(footer).find((n) => n.type === "button");
+const guideButton = tree.find((n) => n.props?.className === "location-map-helipad");
 assert(guideButton);
 guideButton.props.onClick();
 assert.deepEqual(
   calls.filter(([k]) => k !== "toast"),
   [
+    ["muted", false],
     ["waypoint", "venue-helicopter"],
     ["sheet", null],
   ],
@@ -353,20 +352,15 @@ assert.deepEqual(
 reset();
 dungeon.data = { instance: { status: "ACTIVE" } };
 tree = renderLocations();
-const unavailable = nodes(tree.find((n) => n.props?.className === "location-map-footer")).find(
-  (n) => n.type === "button",
-);
+const unavailable = tree.find((n) => n.props?.className === "location-map-helipad");
 assert.equal(unavailable.props.disabled, true);
 unavailable.props.onClick();
 assert.deepEqual(calls, [], "World guidance respects an active Principal run");
 reset();
 game.playerPos = [...MOUNTAIN_HELIPAD.spawn];
 tree = renderLocations();
-const returnDetail = nodes(tree.find((n) => n.props?.className === "location-map-footer")).find(
-  (n) => n.type === "button",
-);
-returnDetail.props.onClick();
-assert.deepEqual(updates, [[0, "mountain"]]);
+assert(tree.some((n) => n.props?.["data-map-view"] === "mountain"));
+assert(!tree.some((n) => n.props?.className === "location-map-helipad"));
 assert.deepEqual(
   calls,
   [],
@@ -388,11 +382,8 @@ gang = {
 tree = renderLocations();
 const kampungCurrent = tree.find((n) => n.props?.["data-world-location"] === "kampung");
 const cityCurrent = tree.find((n) => n.props?.["data-world-location"] === "city");
-assert(
-  nodes(kampungCurrent).some((n) => n.type === "em"),
-  "Kampung is marked as current",
-);
-assert(!nodes(cityCurrent).some((n) => n.type === "em"), "City is not marked inside Kampung");
+assert(kampungCurrent.props["aria-current"] === "location", "Kampung is marked as current");
+assert(!cityCurrent.props["aria-current"], "City is not marked inside Kampung");
 console.log(
   "PASS: three world locations, correct current region, local details, physical guidance, no map teleport",
 );

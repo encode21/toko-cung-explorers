@@ -1,3 +1,4 @@
+import { BRT_LEGS, BRT_STOPS } from "@/game/world/transjakarta";
 import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "@/game/world/expansion-plan";
 import {
   BRIDGE_HALF_LENGTH,
@@ -16,7 +17,7 @@ import {
 } from "@/game/world/jakarta";
 import { intersects, rect, type Bounds } from "@/game/world/outdoor-layout";
 import { surfaceContours } from "@/game/world/road-geometry";
-import { MAP_PALETTE as MAP } from "./map-palette";
+import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
 
 const blocks = JAKARTA_BLOCKS.map((b) => rect(b.x, b.z, b.w, b.d));
 const streets = (kind?: "local" | "gang") =>
@@ -37,8 +38,7 @@ let ring: Path2D | undefined;
 function drawInterchange(
   ctx: CanvasRenderingContext2D,
   k: number,
-  detailed: boolean,
-  view: Bounds,
+  MAP: typeof MAP_PALETTE | typeof DRIVE_PALETTE,
 ) {
   if (!ramps || !bridge || !ring) {
     ring = new Path2D();
@@ -85,31 +85,6 @@ function drawInterchange(
   ctx.strokeStyle = MAP.pedestrian;
   ctx.lineWidth = RAMP_WIDTH;
   ctx.stroke(ring);
-
-  if (!detailed || k < 0.95) return;
-  ctx.font = `700 ${12 / k}px "Plus Jakarta Sans", sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineWidth = 3 / k;
-  ctx.strokeStyle = MAP.crosswalk;
-  ctx.fillStyle = "#79584d";
-  for (const road of JAKARTA_ROADS) {
-    if (road.id !== "gatsu" && road.id !== "sudirman") continue;
-    const half = ctx.measureText(road.name).width / 2 + 2 / k;
-    const offset = Math.max(72, half + 18);
-    if (
-      road.axis === "z"
-        ? z + offset + half > view.maxZ || z + offset - half < view.minZ
-        : x - offset - half < view.minX || x - offset + half > view.maxX
-    )
-      continue;
-    ctx.save();
-    ctx.translate(x, z);
-    if (road.axis === "z") ctx.rotate(-Math.PI / 2);
-    ctx.strokeText(road.name, -offset, 0);
-    ctx.fillText(road.name, -offset, 0);
-    ctx.restore();
-  }
 }
 
 /** Draw only visible parcels so a small, moving minimap doesn't rasterize the entire city. */
@@ -121,6 +96,7 @@ export function drawJakartaMap(
   height: number,
   k: number,
   detailed: boolean,
+  MAP: typeof MAP_PALETTE | typeof DRIVE_PALETTE = MAP_PALETTE,
 ) {
   const view = rect(cx, cz, width / k, height / k);
   if (!JAKARTA_LAND.some((land) => intersects(land, view))) return;
@@ -158,23 +134,56 @@ export function drawJakartaMap(
   fill(alleys, MAP.pedestrian);
   fill(sideStreets, MAP.driveway);
   fill(arterials, MAP.road);
-  if (detailed && k >= 1.5) {
-    ctx.fillStyle = "#755e48";
-    ctx.font = `600 ${11 / k}px sans-serif`;
+  if (intersects(view, junction)) drawInterchange(ctx, k, MAP);
+  if (MAP === DRIVE_PALETTE) {
+    // The same centre lines as the red pavement, including the bends at each junction.
+    ctx.beginPath();
+    for (const { path } of BRT_LEGS) {
+      ctx.moveTo(path[0]!.x, path[0]!.z);
+      for (const p of path) ctx.lineTo(p.x, p.z);
+    }
+    ctx.lineWidth = Math.max(1.4 / k, 1.8);
+    ctx.strokeStyle = "#b66560";
+    ctx.stroke();
+  }
+  if (detailed && k >= 1.25) {
+    ctx.font = "700 " + 12 / k + 'px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    ctx.fillStyle = "#f2f6fa";
+    ctx.strokeStyle = "#1b2834dc";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 3.5 / k;
     for (const road of JAKARTA_ROADS) {
-      if (road.kind || road.length < 110 || road.id === "gatsu" || road.id === "sudirman") continue;
-      if (road.x < view.minX || road.x > view.maxX || road.z < view.minZ || road.z > view.maxZ)
-        continue;
+      if (road.kind || road.length < 110) continue;
+      const vertical = road.axis === "z";
+      const cross = vertical ? road.x - cx : road.z - cz;
+      if (Math.abs(cross) > (vertical ? width : height) / (2 * k) - 9 / k) continue;
+      // Label the visible section of long avenues even when the road midpoint is off screen.
+      const start = Math.max(vertical ? view.minZ : view.minX, road[road.axis] - road.length / 2);
+      const end = Math.min(vertical ? view.maxZ : view.maxX, road[road.axis] + road.length / 2);
+      const half = ctx.measureText(road.name).width / 2;
+      if ((end - start) * k < 4 * half * k + 24) continue;
+      const anchor = [0.25, 0.75, 0.5]
+        .map((fraction) => start + (end - start) * fraction)
+        .find(
+          (at) =>
+            !BRT_STOPS.some(
+              ({ pose }) =>
+                Math.abs(pose[road.axis] - at) < half + 50 / k &&
+                Math.abs(vertical ? pose.x - road.x : pose.z - road.z) < 32 / k,
+            ),
+        );
+      if (anchor === undefined) continue;
       ctx.save();
-      ctx.translate(road.x, road.z);
-      if (road.axis === "z") ctx.rotate(-Math.PI / 2);
-      ctx.fillText(road.name, 0, 0);
+      ctx.translate(vertical ? road.x : anchor, vertical ? anchor : road.z);
+      if (vertical) ctx.rotate(-Math.PI / 2);
+      const offset = Math.min(road.width * 0.35, 10 / k);
+      ctx.strokeText(road.name, 0, offset);
+      ctx.fillText(road.name, 0, offset);
       ctx.restore();
     }
   }
-  if (intersects(view, junction)) drawInterchange(ctx, k, detailed, view);
   fill([rect(MONAS.x, MONAS.z, 60, 60)], MAP.walk);
   fill([rect(MONAS.x, MONAS.z, 43, 43)], "#ded1b3");
   fill([rect(MONAS.x, MONAS.z, 11, 11)], "#d9b44a");

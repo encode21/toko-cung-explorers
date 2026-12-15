@@ -27,6 +27,7 @@ export function BusRide({ service = null }: { service?: BusServiceScene }) {
   const active = useBusRide((s) => s.active);
   const compact = useBusRide((s) => s.compact);
   const riding = useBusRide((s) => s.riding);
+  const scheduled = useBusRide((s) => s.scheduled);
   const orbit = useRef({ yaw: 0, pitch: 0.2 });
   useEffect(() => {
     orbit.current = { yaw: 0, pitch: 0.2 };
@@ -81,7 +82,8 @@ export function BusRide({ service = null }: { service?: BusServiceScene }) {
   // Positive frame priority disables R3F's automatic rendering, even when no ride is active.
   useFrame((_, dt) => {
     const player = useGame.getState().playerPos;
-    if (!followNetworkBus(service)) {
+    if (useBusRide.getState().scheduled != null) tickBusRide(dt);
+    else if (!followNetworkBus(service)) {
       const vehicle =
         service === "city" && useBusRide.getState().ready
           ? trafficVehicles.get(BUS_TRAFFIC_ID)
@@ -171,7 +173,11 @@ export function BusRide({ service = null }: { service?: BusServiceScene }) {
         position={[busPose.x, 0, busPose.z]}
         rotation-y={busPose.yaw}
       >
-        <BusModel compact={compact} riding />
+        <BusModel
+          compact={compact}
+          riding
+          line={scheduled == null ? undefined : scheduled >= 4 ? 2 : 1}
+        />
       </group>
     </>
   );

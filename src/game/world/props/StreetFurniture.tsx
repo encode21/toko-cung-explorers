@@ -1,4 +1,7 @@
 /** @jsxImportSource @/game/jsx */
+import { useEffect } from "react";
+import { Falling } from "../RoadsideProps";
+import { fixture, registerFixtures, useFalls } from "../roadside";
 import { TimedLampHeads, TimedPointLight } from "@/game/time/TimedFixtures";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -11,12 +14,27 @@ import { Trees } from "../Foliage";
 import { CITY_BENCHES, TREE_SPOTS } from "../street-props";
 import { CityBench } from "./CityBench";
 import { NATURAL_TREE_TRUNK_HEIGHT, NATURAL_TREE_TRUNK_RADIUS } from "../vegetation";
+const blocked = [...ROADS, ...DRIVEWAYS];
+const allTrees = TREE_SPOTS.filter(
+  (t) => !blocked.some((zone) => contains(zone, { x: t.x, z: t.z }, 0.8)),
+);
+const lampAt = (x: number, z: number) => fixture("lamp", x, 0, z);
+const treeAt = (t: (typeof allTrees)[number]) =>
+  fixture("tree", t.x, 0, t.z, NATURAL_TREE_TRUNK_RADIUS * t.scale);
+const bases = [...CITY_LAMP_POSITIONS.map(([x, , z]) => lampAt(x, z)), ...allTrees.map(treeAt)];
 export function StreetFurniture() {
+  const byId = useFalls((s) => s.byId);
+  useEffect(() => registerFixtures(bases), []);
+  const fallen: React.ReactNode[] = [];
+
   const lamps: AssetPart[] = [];
   const bulbs: [number, number, number][] = [];
   for (const [x, y, z] of CITY_LAMP_POSITIONS) {
+    const base = lampAt(x, z),
+      fall = byId.get(base.id);
+    const parts: AssetPart[] = fall ? [] : lamps;
     const metal = (p: AssetPart["p"], s: AssetPart["s"], shape: AssetPart["shape"] = "bevel") =>
-      lamps.push({ p, s, shape, color: "#263136", finish: "metal" });
+      parts.push({ p, s, shape, color: "#263136", finish: "metal" });
     metal([x, 2.02, z], [0.1, 4.04, 0.1], "cylinder");
     metal([x, 0.21, z], [CITY_LAMP_BASE_HALF * 2, 0.42, CITY_LAMP_BASE_HALF * 2]);
     metal([x, 4.02, z], [0.52, 0.1, 0.42]);
@@ -24,13 +42,28 @@ export function StreetFurniture() {
     metal([x, 4.87, z], [0.09, 0.18, 0.09], "cylinder");
     for (const dx of [-0.23, 0.23])
       for (const dz of [-0.15, 0.15]) metal([x + dx, y, z + dz], [0.035, 0.59, 0.035]);
+    if (fall) {
+      fallen.push(
+        <Falling key={base.id} base={base} fall={fall}>
+          <StyledBatch items={parts} />
+        </Falling>,
+      );
+      continue;
+    }
     for (const dy of [-0.15, 0, 0.15]) bulbs.push([x, y + dy, z]);
   }
-  const blocked = [...ROADS, ...DRIVEWAYS];
-  const treeSpots = TREE_SPOTS.filter(
-    (t) => !blocked.some((zone) => contains(zone, { x: t.x, z: t.z }, 0.8)),
-  );
-  const treeWells: OutdoorPart[] = treeSpots.flatMap(
+  const treeSpots = allTrees.filter((t) => {
+    const base = treeAt(t),
+      fall = byId.get(base.id);
+    if (fall)
+      fallen.push(
+        <Falling key={base.id} base={base} fall={fall}>
+          <Trees spots={[t]} />
+        </Falling>,
+      );
+    return !fall;
+  });
+  const treeWells: OutdoorPart[] = allTrees.flatMap(
     (tree) =>
       [
         { p: [tree.x, 0.09, tree.z], s: [0.86, 0.025, 0.86], color: "#4b5140" },
@@ -42,10 +75,11 @@ export function StreetFurniture() {
   );
   return (
     <group name="StreetFurniture">
+      {fallen}
       <StyledBatch items={lamps} />
       <TimedLampHeads positions={bulbs} />
       {[...CITY_LAMP_POSITIONS]
-        .slice()
+        .filter(([x, , z]) => !byId.has(lampAt(x, z).id))
         .sort((a, b) => Math.hypot(a[0], a[2] - 14) - Math.hypot(b[0], b[2] - 14))
         .slice(0, LOW_QUALITY ? 1 : 2)
         .map((position, i) => (
@@ -60,7 +94,7 @@ export function StreetFurniture() {
       <Trees spots={treeSpots} />
       <OutdoorBatch items={treeWells} shadows={false} />
       {/* Batang saja — kanopi visual tetap ditembus supaya tidak nyangkut di daun. */}
-      <RigidBody type="fixed" colliders={false}>
+      <RigidBody type="fixed" colliders={false} userData={{ roadsideTree: true }}>
         {treeSpots.map((t) => {
           const trunkH = NATURAL_TREE_TRUNK_HEIGHT * t.scale;
           const half = NATURAL_TREE_TRUNK_RADIUS * t.scale;

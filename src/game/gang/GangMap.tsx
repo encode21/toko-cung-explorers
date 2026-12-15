@@ -1,3 +1,4 @@
+import { useDriveGuide } from "../navigation/drive-guide";
 import { useGame } from "@/state/game-store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { useGang, leaveGang } from "./store";
@@ -19,6 +20,7 @@ export function GangMap({
   const inside = useGang((s) => s.inside);
   const pos = useGame((s) => s.playerPos);
   const yaw = useGame((s) => s.playerYaw);
+  const route = useDriveGuide((s) => (s.gang ? s.points : null));
   if (!data) return null;
   const length = Math.ceil(data.houses.length / 2) * data.layout.house_spacing + 25;
   const px = (x: number) => 50 + (x / 70) * 100;
@@ -45,6 +47,31 @@ export function GangMap({
       )}
       <div className="gang-map-plan">
         <div className="gang-map-road" />
+        {inside === data.gang && route && route.length >= 2 && (
+          <svg
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              pointerEvents: "none",
+            }}
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
+            <polyline
+              fill="none"
+              stroke="#43ead8"
+              strokeWidth={4}
+              vectorEffect="non-scaling-stroke"
+              points={route
+                .map((p) =>
+                  [px(p.x - data.layout.origin[0]), py(p.z - data.layout.origin[2])].join(","),
+                )
+                .join(" ")}
+            />
+          </svg>
+        )}
         {data.houses.map((house) => {
           const p = housePose(house.number, data.layout);
           return (

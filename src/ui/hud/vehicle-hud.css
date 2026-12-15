@@ -32,7 +32,7 @@
 }
 
 /* One action dock for mouse/keyboard and the mobile multitouch router. */
-.world-viewport:has(.vehicle-hud) [data-vehicle-context-exit] {
+.world-viewport:has(.vehicle-drive-controls) [data-vehicle-context-exit] {
   display: none;
 }
 .vehicle-drive-controls {
@@ -92,8 +92,8 @@
   pointer-events: none;
 }
 .vehicle-gauge {
-  width: 100px;
-  height: 100px;
+  width: clamp(132px, 20vh, 186px);
+  aspect-ratio: 1;
   filter: drop-shadow(0 4px 6px #0b1a2252);
 }
 .vehicle-gauge svg {
@@ -107,12 +107,12 @@
 }
 .vehicle-gauge-num {
   fill: #fffef5;
-  font-size: 9px;
+  font-size: 6px;
   font-weight: 800;
 }
 .vehicle-gauge-value {
   fill: #fffef5;
-  font-size: 17px;
+  font-size: 30px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -132,13 +132,24 @@
     gap: 8px;
   }
   .vehicle-gauge {
-    width: 82px;
-    height: 82px;
+    width: 94px;
   }
 }
 
+@media (max-width: 560px) {
+  .vehicle-drive-controls {
+    justify-items: end;
+    --vehicle-action-size: 46px;
+    --vehicle-nos-size: 58px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right));
+  }
+  .vehicle-gauge {
+    width: 94px;
+  }
+}
 .vehicle-gauge-gear {
-  fill: #ffa415;
+  fill: #61f4d8;
   font-size: 11px;
   font-weight: 800;
 }

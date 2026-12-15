@@ -61,7 +61,13 @@ facade.onBeforeCompile = (shader) => {
         vec3 reflection = mix(vec3(.037,.079,.155) * (.6+building+fins*.67),
           mix(vec3(.57,.77,.98),vec3(.065,.27,.69),smoothstep(.15,.86,elevation)),sky);
         reflection += .18*sky*smoothstep(.39,.76,sin(az*1.6+sin(elevation*22.))*cos(elevation*17.));
-        glazing = mix(glazing, reflection, tower * (.62 + .22*bay) * (1.-nightLit*.7));
+        glazing = mix(glazing, reflection, mix(.35,.62,tower) * (.82 + .33*bay) * (1.-nightLit*.7));
+        // Recessed reveals, dark window gaskets and partial roller blinds.
+        vec2 reveal = edge - inset;
+        float rim = 1. - smoothstep(.005,.036 + aa.x, min(reveal.x,reveal.y));
+        float blind = step(.76,bay)*smoothstep(.65,.67,fract(vBays.y)+bay*.14);
+        glazing = mix(glazing,vec3(.21,.26,.30),blind*.54) * (1.-.35*rim);
+        diffuseColor.rgb *= mix(vec3(.92,.95,1.), vec3(.68,.77,.90),tower*.38);
         glazing *= .8 + .36 * fract(vBays.y) + .55 * max(0., vBuilding.x) / vBuilding.z;
         diffuseColor.rgb = mix(diffuseColor.rgb, glazing, pane);
         diffuseColor.rgb *= mix(.68, 1., smoothstep(-4., 5., vBuilding.x));

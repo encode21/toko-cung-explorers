@@ -149,6 +149,7 @@ import {
 } from "@/game/traffic/traffic-math";
 import { emptyImpact, ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
+import { BRT_STOPS } from "@/game/world/transjakarta";
 import { JAKARTA_WALKABLE } from "@/game/world/jakarta";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
@@ -177,7 +178,7 @@ const CAM_DIST = 10.5;
 const CAM_DIST_IN = 4.4;
 const CAM_PITCH = 0.18;
 const CAM_MIN_DIST = 0.15;
-const PITCH_MIN = 0.12;
+const PITCH_MIN = -1.42;
 const PITCH_MAX = 0.78;
 const LOOK_YAW_SENS = 0.0055;
 const LOOK_PITCH_SENS = 0.0042;
@@ -288,7 +289,8 @@ export function Player() {
   const inHalteCamera = useRef(false);
   const halteReframe = useRef(false);
   const camDist = useRef(CAM_DIST);
-  const focusLift = useRef(2.3);
+  const focusLift = useRef(0.42);
+  const driveLens = useRef<number | null>(null);
   const camPos = useRef(new THREE.Vector3(spawn[0], spawn[1] + 3.4, spawn[2] + CAM_DIST));
   const lookAt = useRef(new THREE.Vector3(...spawn));
   // Reused each frame — avoid `new Vector3` / `.clone()` GC pressure on long mobile sessions.
@@ -533,6 +535,16 @@ export function Player() {
       void miniCommand("jump");
     const mobility = useMobility.getState();
     const ridingVehicle = ownVehicle();
+    const car = ridingVehicle && carBlueprint(ridingVehicle.model);
+    if (
+      (!car || reducedCameraMotion.current) &&
+      driveLens.current !== null &&
+      camera instanceof THREE.PerspectiveCamera
+    ) {
+      camera.fov = driveLens.current;
+      camera.updateProjectionMatrix();
+      driveLens.current = null;
+    }
     const pair = activePair(mobility.carries, playerId);
     const carrierState = pair?.passenger === playerId ? remoteStates.get(pair.carrier) : undefined;
     const carrier =
@@ -684,6 +696,7 @@ export function Player() {
         elevated ||
         mountainTarget ||
         helipadTarget ||
+        BRT_STOPS.some((s) => Math.hypot(target[0] - s.board[0], target[2] - s.board[2]) < 0.1) ||
         warungTarget ||
         isGangPosition(target[0], target[2]) ||
         isShowroomRoom(target[0], target[2]) ||
@@ -946,7 +959,10 @@ export function Player() {
       const mouse = paused || !drive.current.active ? { turn: 0, throttle: 0 } : drive.current;
       const now = performance.now();
       if (look.x || look.y || mouse.turn || mouse.throttle) rideLookAt.current = now;
-      if (entering) yaw.current = desiredYaw;
+      if (entering) {
+        yaw.current = desiredYaw;
+        pitch.current = 0.13;
+      }
       // Let a look drag hold the view for a moment before easing back behind the vehicle.
       else if (now - rideLookAt.current > 2000)
         yaw.current +=
@@ -960,14 +976,14 @@ export function Player() {
       );
       const v = scratch.current;
       const rideY = ridingVehicle ? (t as RidePose).y : 0;
-      const car = ridingVehicle && carBlueprint(ridingVehicle.model);
       const focus = v.focus.set(t.x, rideY + (car ? 1.95 : 2.3), t.z);
       const zoom = useCameraZoom.getState().distance;
       const length = car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom;
+      const orbit = Math.max(0, pitch.current);
       const desired = v.desired.set(
-        t.x + Math.sin(yaw.current) * length * Math.cos(pitch.current),
-        rideY + (car ? 2.0 : 2.8) + length * Math.sin(pitch.current),
-        t.z + Math.cos(yaw.current) * length * Math.cos(pitch.current),
+        t.x + Math.sin(yaw.current) * length * Math.cos(orbit),
+        rideY + (car ? 1.8 : 2.8) + length * Math.sin(orbit),
+        t.z + Math.cos(yaw.current) * length * Math.cos(orbit),
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
       if (jumped) {
@@ -1013,7 +1029,21 @@ export function Player() {
         camera.position.z += (Math.random() - 0.5) * s;
       }
       rideJolt.level *= Math.exp(-6 * delta);
+      if (car && now - rideLookAt.current > 2000) {
+        const lead = Math.min(3, speed * 0.12);
+        lookAt.current.x += Math.sin(t.yaw) * lead * delta;
+        lookAt.current.z += Math.cos(t.yaw) * lead * delta;
+      }
       camera.lookAt(lookAt.current);
+      if (pitch.current < 0) camera.rotateX(-pitch.current);
+      if (car && !reducedCameraMotion.current && camera instanceof THREE.PerspectiveCamera) {
+        driveLens.current ??= camera.fov;
+        const fov = driveLens.current + Math.min(6, speed * 0.21);
+        if (camera.fov !== fov) {
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+        }
+      }
       if (jumped || paused || reducedCameraMotion.current) impactCamera.at = -Infinity;
       if (
         ridingVehicle &&
@@ -1038,6 +1068,7 @@ export function Player() {
       }
       return;
     }
+    if (rideMotion.current) pitch.current = CAM_PITCH;
     rideMotion.current = null;
     updateRideAudio(null, delta);
     if (lastVehicle.current) {
@@ -1775,13 +1806,15 @@ export function Player() {
       : THREE.MathUtils.lerp(camDist.current, targetDist, 1 - Math.exp(-4 * delta));
 
     // Keep the whole body visible when construction collision shortens the camera boom.
-    const targetLift = isDungeonRoom() ? 1.1 : indoor ? 0.55 : 2.3;
+    const targetLift = isDungeonRoom() ? 1.1 : indoor ? 0.55 : 0.42;
     focusLift.current = faceStorefront
       ? targetLift
       : THREE.MathUtils.damp(focusLift.current, targetLift, 5, delta);
     const focusY = p.y + focusLift.current;
     const focus = v.focus.set(p.x, focusY, p.z);
-    const orbitPitch = pitch.current;
+    // Below the horizon, tilt the lens instead of pushing the camera through the ground.
+    if (indoor) pitch.current = Math.max(0.12, pitch.current);
+    const orbitPitch = Math.max(0, pitch.current);
     const cosPitch = Math.cos(orbitPitch);
     const sinPitch = Math.sin(orbitPitch);
     const ideal = v.ideal.set(
@@ -1896,6 +1929,7 @@ export function Player() {
     else lookAt.current.lerp(focus, lookFollow);
     camera.position.copy(camPos.current);
     camera.lookAt(lookAt.current);
+    if (pitch.current < 0) camera.rotateX(-pitch.current);
     if (visual.current)
       visual.current.visible = camera.position.distanceTo(v.focus.set(p.x, p.y + 0.6, p.z)) > 0.85;
     if (hitAge < 0.23) {

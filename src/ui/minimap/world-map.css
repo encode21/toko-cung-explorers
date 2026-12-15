@@ -1,8 +1,7 @@
-/* Map controls, POI pins and detail dialogs share the current cream/brown HUD. */
 .world-map {
   position: relative;
-  color: #79584d;
-  background: #adc66f;
+  color: #edf4fa;
+  background: #1c252e;
 }
 .world-map-stage {
   isolation: isolate;
@@ -19,7 +18,7 @@
   max-width: 65%;
   overflow: hidden;
   padding: 0;
-  background: #fbf7e8;
+  background: #111a24;
   box-shadow: 4px 0 12px #54483226;
   z-index: 2;
 }
@@ -30,7 +29,7 @@
 }
 .world-map-caption {
   margin: 8px 0 16px;
-  color: #907d68;
+  color: #b1c2d3;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -62,15 +61,15 @@
   padding: 8px;
   border: 0;
   border-radius: 18px;
-  background: #eee6d2;
-  color: #79584d;
+  background: #202f3b;
+  color: #edf4fa;
   text-align: left;
   font-size: 13px;
   font-weight: 750;
   cursor: pointer;
 }
 .world-map-location:hover {
-  background: #e4d8b9;
+  background: #304558;
 }
 .world-map-location > span:nth-child(2) {
   flex: 1;
@@ -88,7 +87,7 @@
   width: 35px;
   height: 35px;
   border-radius: 50%;
-  background: #625a52;
+  background: #293a48;
   color: #fffef9;
   box-shadow: 0 2px 0 #443b3533;
 }
@@ -107,7 +106,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #79584d;
+  color: #edf4fa;
   transform: translate(-50%, -24px);
   cursor: pointer;
 }
@@ -122,7 +121,7 @@
   line-height: 1.1;
   text-align: center;
   paint-order: stroke fill;
-  -webkit-text-stroke: 3px #fffcf0;
+  -webkit-text-stroke: 3px #101820;
 }
 .world-map-stage[data-overview] .world-map-pin {
   width: 54px;
@@ -147,11 +146,11 @@
 }
 .world-map-pin:hover .world-map-disc,
 .world-map-pin:focus-visible .world-map-disc {
-  background: #9b7b51;
+  background: #168478;
   outline: 3px solid #fff9db;
 }
 .world-map-pin[data-active="true"] .world-map-disc {
-  background: #dd9037;
+  background: #ed782d;
   outline: 3px solid #fff9db;
 }
 .world-map-pin.is-quest {
@@ -194,7 +193,7 @@
   color: #fffef9;
   box-shadow:
     0 2px 0 #1c6f8640,
-    0 3px 6px #79584d33;
+    0 3px 6px #edf4fa33;
   pointer-events: none;
 }
 .world-map-self svg {
@@ -251,7 +250,7 @@
   gap: 4px;
 }
 .world-map-resident-copy strong {
-  color: #624638;
+  color: #edf4fa;
   font-size: 13px;
   font-weight: 850;
   line-height: 1.2;
@@ -273,8 +272,8 @@
   margin: 0;
   padding: 7px 12px;
   border-radius: 20px;
-  background: #fff9e6d9;
-  color: #70624c;
+  background: #14212ceb;
+  color: #d2dfe8;
   font-size: 11px;
   pointer-events: none;
 }
@@ -557,4 +556,38 @@
 .world-map-tools .world-map-tools-lots[aria-pressed="true"] {
   background: #ff9a3d;
   color: #fff;
+}
+
+.world-map .game-map-tablist {
+  background: #101820;
+}
+.world-map .game-map-tablist [role="tab"] {
+  background: #263440;
+  color: #c7d6e4;
+  border-radius: 7px;
+}
+.world-map .game-map-tablist [role="tab"][data-state="active"] {
+  background: #22504e;
+  color: #8dffe7;
+}
+.world-map [type="search"] {
+  box-sizing: border-box;
+  width: 100%;
+  background: #111a24;
+  border: 1px solid #556a78;
+  color: #fff;
+  padding: 10px;
+  border-radius: 7px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.world-map [type="search"]::placeholder {
+  color: #afbecb;
+}
+.game-panel.game-map-sheet .world-map .game-map-legend-toggle,
+.world-map .world-map-tools button {
+  background: #182632;
+  color: #e8f2fc;
+  border: 1px solid #556a78;
+  box-shadow: 0 2px 8px #09132266;
 }

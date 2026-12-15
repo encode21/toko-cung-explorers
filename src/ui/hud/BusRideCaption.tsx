@@ -6,6 +6,7 @@ import { skipBusRide, useBusRide } from "@/game/world/bus-ride";
 
 /** Bottom caption while the bus is driving. The street stays visible, unlike the travel card. */
 export function BusRideCaption() {
+  const scheduled = useBusRide((s) => s.scheduled);
   const riding = useBusRide((s) => s.riding);
   const ready = useBusRide((s) => s.ready);
   const title = useBusRide((s) => s.title);
@@ -57,7 +58,9 @@ export function BusRideCaption() {
                   ? waiting
                     ? `${waiting} penumpang naik · berangkat ${departureIn} detik lagi`
                     : `Berangkat ${departureIn} detik lagi`
-                  : `${boarded} penumpang naik sepanjang rute`}
+                  : scheduled != null
+                    ? `Koridor ${scheduled >= 4 ? 2 : 1} · Jalur khusus`
+                    : `${boarded} penumpang naik sepanjang rute`}
             </small>
           </div>
           <small>Geser layar untuk melihat sekeliling</small>

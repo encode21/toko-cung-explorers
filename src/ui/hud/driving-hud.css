@@ -1,0 +1,206 @@
+.drive-ui {
+  --drive-glass: #0e1722ed;
+  color: #f3f7fb;
+  font-variant-numeric: tabular-nums;
+}
+.drive-ui button {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.drive-ui .drive-map {
+  position: absolute;
+  left: max(26px, env(safe-area-inset-left));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 184px;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 8px #000;
+}
+.drive-map > span {
+  position: relative;
+  border: 2px solid #ffffffba;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 3px 12px #08111f80;
+  background: #152330;
+}
+.drive-map b {
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  background: #101823;
+  padding: 1px 4px;
+  border-radius: 50%;
+}
+.drive-map strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+.drive-map small,
+.drive-nav small {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.drive-nav,
+.drive-actions,
+.drive-actions nav {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  pointer-events: auto;
+  gap: 6px;
+  top: max(16px, env(safe-area-inset-top));
+}
+.drive-actions {
+  right: max(20px, env(safe-area-inset-right));
+}
+.drive-actions [data-hud-resource="point"] {
+  display: none;
+}
+.drive-actions .mmo-resource {
+  background: var(--drive-glass);
+  height: 38px;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.drive-actions .mmo-resource-art {
+  display: none;
+}
+.drive-nav:not(:empty),
+.drive-actions > button,
+.drive-actions nav {
+  background: var(--drive-glass);
+  border: 1px solid #ffffff30;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px #03081440;
+}
+.drive-actions button,
+.drive-stop {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+}
+.drive-actions svg {
+  width: 18px;
+}
+.drive-actions button:hover,
+.drive-stop:hover {
+  color: #62efd7;
+}
+.drive-actions nav {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0;
+  top: 46px;
+  right: 0;
+  width: 180px;
+  max-height: 70vh;
+  overflow: auto;
+  z-index: 5;
+}
+.drive-actions nav button {
+  justify-content: start;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.drive-nav {
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 12px;
+}
+.drive-nav > svg {
+  margin-left: 12px;
+  width: 26px;
+  color: #60f2d8;
+}
+.drive-nav > div {
+  display: grid;
+  padding: 5px 0;
+}
+.drive-nav strong {
+  color: #60f2d8;
+  font-size: 17px;
+}
+.drive-nav span,
+.drive-map small {
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 18vw;
+}
+.drive-nav small {
+  color: #ffb76b;
+}
+.mmo-hud[data-touch="true"] .drive-map {
+  top: max(10px, env(safe-area-inset-top));
+  bottom: auto;
+  left: max(8px, env(safe-area-inset-left));
+  width: 112px;
+}
+.mmo-hud[data-touch="true"] .drive-map strong {
+  font-size: 11px;
+}
+.mmo-hud[data-touch="true"] .drive-map small {
+  display: none;
+}
+@media (max-width: 920px) {
+  .drive-actions {
+    right: max(8px, env(safe-area-inset-right));
+    gap: 3px;
+  }
+  .drive-actions .mmo-utilitybar {
+    position: absolute;
+    right: 0;
+    top: 46px;
+  }
+  .drive-nav {
+    gap: 5px;
+  }
+  .drive-nav small {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .drive-nav {
+    top: 150px;
+  }
+  .drive-nav span {
+    max-width: 36vw;
+  }
+}
+.drive-police {
+  position: absolute;
+  top: max(80px, 22%);
+  width: max-content;
+  max-width: min(90vw, 420px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #111925ef;
+  color: #ffbd75;
+  display: grid;
+  text-align: center;
+  border-left: 3px solid currentColor;
+  padding: 9px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .drive-police {
+    top: 214px;
+    font-size: 12px;
+  }
+}

@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useDaily } from "@/game/daily/store";
 import { useDungeon } from "@/game/dungeon/store";
@@ -6,7 +7,7 @@ import { useGame } from "@/state/game-store";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 
 /** Side shortcut below Quest — hides ground arrows / Jelajah pin without abandoning the quest. */
-export function StopGuidanceButton() {
+export function StopGuidanceButton({ compact = false }: { compact?: boolean } = {}) {
   const setWaypoint = useGame((s) => s.setWaypoint);
   const setGuidanceMuted = useGame((s) => s.setGuidanceMuted);
   const { active, identity, waypoint } = useGuidanceActive();
@@ -24,7 +25,7 @@ export function StopGuidanceButton() {
   return (
     <button
       type="button"
-      className="mmo-side-button"
+      className={compact ? "drive-stop" : "mmo-side-button"}
       data-hud-control
       data-stop-guidance
       onClick={() => {
@@ -40,12 +41,18 @@ export function StopGuidanceButton() {
       }}
       aria-label="Hentikan petunjuk"
     >
-      <HudMenuArtwork kind="stop-guidance" />
-      <span className="mmo-side-label">
-        Hentikan
-        <br />
-        Petunjuk
-      </span>
+      {compact ? (
+        <X size={18} />
+      ) : (
+        <>
+          <HudMenuArtwork kind="stop-guidance" />
+          <span className="mmo-side-label">
+            Hentikan
+            <br />
+            Petunjuk
+          </span>
+        </>
+      )}
     </button>
   );
 }

@@ -3,6 +3,8 @@ import { useEffect, useMemo } from "react";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
+import { Falling } from "./RoadsideProps";
+import { fixture, registerFixtures, useFalls } from "./roadside";
 import { LOW_QUALITY } from "../engine/quality";
 import type { OutdoorPart } from "./OutdoorBatch";
 
@@ -120,12 +122,42 @@ function treeGeometry() {
 }
 
 /** One instanced tree per spot. Near and far batches share the same crown and branch positions. */
-export function BoulevardTrees({ items }: { items: OutdoorPart[] }) {
+export function BoulevardTrees({ items: all }: { items: OutdoorPart[] }) {
+  const bases = useMemo(() => all.map((t) => fixture("tree", ...t.p, 0.2 * t.s[0])), [all]);
+  useEffect(() => registerFixtures(bases), [bases]);
+  const byId = useFalls((s) => s.byId);
+  const items = useMemo(
+    () => (byId.size ? all.filter((_, i) => !byId.has(bases[i]!.id)) : all),
+    [all, bases, byId],
+  );
   const tree = useMemo(treeGeometry, []);
   const trunks = useMemo(() => items.map((item) => ({ ...item, color: "#695641" })), [items]);
   useEffect(() => () => Object.values(tree).forEach((part) => part.dispose()), [tree]);
   return (
     <group name="BoulevardTrees">
+      {byId.size > 0 &&
+        bases.map((base, i) => {
+          const fall = byId.get(base.id);
+          if (!fall) return null;
+          const t = all[i]!;
+          return (
+            <Falling key={base.id} base={base} fall={fall}>
+              <group position={t.p} rotation={[0, t.ry ?? 0, 0]} scale={t.s}>
+                <mesh geometry={tree.bark} castShadow>
+                  <meshStandardMaterial color="#695641" />
+                </mesh>
+                <mesh geometry={tree.leaves} castShadow>
+                  <meshStandardMaterial
+                    map={tree.map}
+                    alphaTest={0.42}
+                    side={T.DoubleSide}
+                    color={t.color}
+                  />
+                </mesh>
+              </group>
+            </Falling>
+          );
+        })}
       <MountainNatureBatch
         name="StreetBark"
         items={trunks}

@@ -25,10 +25,11 @@ export type Passer = {
   offset: number;
   street?: boolean;
   pause?: number;
+  yaw?: number;
 };
 
 function asResident(p: Passer): GangResident {
-  return { ...p, scale: 1, pause: p.pause ?? 1.5, yaw: 0, activity: "Idle", walk: "Walk" };
+  return { ...p, scale: 1, pause: p.pause ?? 1.5, yaw: p.yaw ?? 0, activity: "Idle", walk: "Walk" };
 }
 
 function Walker({ passer }: { passer: Passer }) {
@@ -173,7 +174,21 @@ const walkers: Passer[] = [
   },
 ];
 
-const streetRoutes = [...walkers.map((p) => ({ ...p, street: true })), ...CITY_WALKERS];
+const posts: Passer[] = [
+  [-149, -665],
+  [-408, -42],
+  [96, -176],
+].map(([x, z], i) => ({
+  id: "police-" + i,
+  avatar: "npc-polisi",
+  from: [x!, z!],
+  to: [x!, z!],
+  speed: 0,
+  offset: 0,
+  street: true,
+  yaw: i === 0 ? -2.1 : 1.6,
+}));
+const streetRoutes = [...posts, ...walkers.map((p) => ({ ...p, street: true })), ...CITY_WALKERS];
 
 export function StreetPedestrians() {
   const [near, setNear] = useState<Passer[]>([]);

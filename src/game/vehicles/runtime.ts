@@ -1,3 +1,5 @@
+import { topple, type Fall } from "../world/roadside";
+import { witnessContact } from "../traffic/police";
 import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
 import { useDents, recordDent } from "./damage";
 import { CRASH_CAMERA_MS, HARD_IMPACT, type Dent, validDent } from "./collision";
@@ -89,6 +91,7 @@ type VehicleImpact = {
   revision: number;
   at: number;
   dents: Dent[];
+  fall?: Fall | undefined;
   pedestrian?: { id: string; vx: number; vz: number } | undefined;
 };
 const lastImpact = new Map<string, number>();
@@ -99,10 +102,12 @@ export function publishImpact(
   at: number,
   dents: Dent[],
   pedestrian?: VehicleImpact["pedestrian"],
+  fall?: Fall,
 ) {
   for (const dent of dents) recordDent(dent);
-  const threshold = bikeModel(v.model) && !pedestrian ? THROW_SPEED : HARD_IMPACT;
-  if (speed >= threshold && performance.now() - impactCamera.at > CRASH_CAMERA_MS) {
+  if (pedestrian) witnessContact(pedestrian.id, v.id, renderedVehicles.get(v.id) ?? v.pose, at);
+  const threshold = bikeModel(v.model) ? THROW_SPEED : HARD_IMPACT;
+  if (!pedestrian && speed >= threshold && performance.now() - impactCamera.at > CRASH_CAMERA_MS) {
     const local = dents.find((d) => d.id === `ride-${v.id}`);
     Object.assign(impactCamera, {
       id: v.id,
@@ -125,6 +130,7 @@ export function publishImpact(
       at,
       dents,
       pedestrian,
+      fall,
     },
   });
 }
@@ -176,6 +182,7 @@ export function handleVehicleImpact(raw: unknown) {
   )
     return;
   const ownId = `ride-${source.id}`;
+  if (npc && e.dents.some((d) => d.id !== ownId || d.power > 0.05)) return;
   if (!bikeModel(source.model) && e.dents.length && !e.dents.some((d) => d.id === ownId)) return;
   const from = renderedVehicles.get(source.id) ?? source.pose;
   for (const dent of e.dents) {
@@ -184,6 +191,7 @@ export function handleVehicleImpact(raw: unknown) {
     // Allow for network interpolation, but never dent a distant vehicle or a recycled NPC.
     if (other && Math.hypot(other.x - from.x, other.z - from.z) > 15) return;
   }
+  if (!npc && e.fall?.at === e.at) topple(e.fall, from);
   lastImpact.set(e.id, e.at);
   for (const dent of e.dents) recordDent(dent);
   if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);

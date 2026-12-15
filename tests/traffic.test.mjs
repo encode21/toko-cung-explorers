@@ -42,7 +42,7 @@ test("NPC falls, stays down, and returns to its safe standing point", async () =
   assert.ok(npcImpactPose(1.5, hard).slide > npcImpactPose(1.5, soft).slide * 2);
   assert.ok(npcImpactPose(0.4, hard).lift > npcImpactPose(0.4, soft).lift);
   assert.ok(npcAirTime(hard) < NPC_KNOCK_SECONDS - 0.6);
-  // Landing after a flip shows the same lying pose (-1.45 rad modulo a full turn).
+  assert.ok(Math.abs(npcImpactPose(0.3, hard).lean) <= 1.45);
   const air = npcAirTime(hard);
   const before = npcImpactPose(air - 1e-4, hard).lean,
     after = npcImpactPose(air + 1e-4, hard).lean;

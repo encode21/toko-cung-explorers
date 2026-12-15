@@ -1,10 +1,17 @@
-import { useState } from "react";
-import { useBusService, busBoarding } from "@/game/world/bus-service";
+import { useState, useEffect } from "react";
+import { useBusService } from "@/game/world/bus-service";
 import { useGang } from "@/game/gang/store";
 import { BusFront, MapPin } from "lucide-react";
 import { GameModal, GameButton } from "@/ui/game-ui/GamePanel";
-import { useBusTravel, busStopAt, closeBusMenu, rideBus } from "@/game/world/halte-actions";
-import { BUS_FARE, busDestinations } from "@/game/world/bus-routes";
+import {
+  departure,
+  rideOptions,
+  useBusTravel,
+  busStopAt,
+  closeBusMenu,
+  rideBus,
+} from "@/game/world/halte-actions";
+import { BUS_FARE } from "@/game/world/bus-routes";
 
 export function BusTravelPanel() {
   const { from, busy, error } = useBusTravel();
@@ -13,11 +20,17 @@ export function BusTravelPanel() {
   const here = useGang((s) => s.inside);
   const [pickGang, setPickGang] = useState(false);
   useBusService();
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (!from?.startsWith("tj-")) return;
+    const timer = window.setInterval(() => refresh((n) => n + 1), 250);
+    return () => window.clearInterval(timer);
+  }, [from]);
   if (!from) {
     if (pickGang) setPickGang(false);
     return null;
   }
-  const boarding = busBoarding(from);
+  const boarding = departure(from);
   const seconds = Math.max(
     1,
     Math.ceil(
@@ -35,7 +48,7 @@ export function BusTravelPanel() {
             ? "Pintu sedang ditutup · bus segera berangkat"
             : "Bus di halte · menyiapkan pintu naik…"
           : boarding.arrivalAt > boarding.now
-            ? "Bus sedang berkeliling · tunggu bus tiba di halte ini."
+            ? `Bus berikutnya dalam ${seconds} detik.`
             : "Tunggu bus berhenti dan pintu terbuka. Bus bisa terlambat jika jalan terhalang.";
   const fare = `Rp${BUS_FARE.toLocaleString("id-ID")}`;
   return (
@@ -49,7 +62,14 @@ export function BusTravelPanel() {
         {status}
       </p>
       <p className="bus-travel-hint">
-        Bus singgah di halte sepanjang rute untuk menaikkan penumpang. Keliling kota juga {fare}.
+        {from.startsWith("tj-") ? (
+          "Pilih halte tujuan di koridor ini. Tarif berlaku untuk satu perjalanan."
+        ) : (
+          <>
+            Bus singgah di halte sepanjang rute untuk menaikkan penumpang. Keliling kota juga {fare}
+            .
+          </>
+        )}
       </p>
       {pickGang ? (
         <div className="bus-travel-options">
@@ -81,7 +101,7 @@ export function BusTravelPanel() {
         </div>
       ) : (
         <div className="bus-travel-options">
-          {busDestinations(from)
+          {rideOptions(from)
             // From a kampung the gang option needs another kampung to go to.
             .filter((to) => to.id !== "gang" || from !== "kampung" || gangCount > 1)
             .map((to) => (

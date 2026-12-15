@@ -1,3 +1,5 @@
+import { roadRoute } from "@/game/navigation/roads";
+import { JAKARTA_GROUND_ROADS } from "@/game/world/jakarta";
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
 import { useEffect, useRef, useState } from "react";
 import { ojekWaypoint, type OjekSpot } from "@/game/ojek/store";
@@ -11,8 +13,6 @@ import {
   DRIVEWAYS,
   PARKING,
   PEDESTRIAN,
-  ROAD_EDGES,
-  ROAD_NODES,
   ROADS,
   SIDEWALKS,
   type Bounds,
@@ -47,74 +47,9 @@ const MAP = {
   player: "#345d7a",
   waypoint: "#d69b32",
 };
-const ROAD_IDS = Object.keys(ROAD_NODES) as (keyof typeof ROAD_NODES)[];
-const ROAD_POINTS = ROAD_IDS.map((id) => ROAD_NODES[id]);
-const EDGES = ROAD_EDGES.map(([a, b]) => [ROAD_IDS.indexOf(a), ROAD_IDS.indexOf(b)] as const);
 const COAST = surfaceContours(CITY_LAND, [], 0)[0]!.map(({ x, z }): [number, number] => [x, z]);
 const GRASS = surfaceContours(JAKARTA_LAND, [], 0)[0]!.map(({ x, z }): [number, number] => [x, z]);
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.z - a.z);
-
-function nearestRoad(point: Point) {
-  let best = { edge: 0, point: ROAD_POINTS[0] as Point, distance: Infinity };
-  EDGES.forEach(([aId, bId], edge) => {
-    const a = ROAD_POINTS[aId]!;
-    const b = ROAD_POINTS[bId]!;
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const t = Math.max(
-      0,
-      Math.min(1, ((point.x - a.x) * dx + (point.z - a.z) * dz) / (dx * dx + dz * dz)),
-    );
-    const projected = { x: a.x + dx * t, z: a.z + dz * t };
-    const gap = distance(point, projected);
-    if (gap < best.distance) best = { edge, point: projected, distance: gap };
-  });
-  return best;
-}
-
-/** Road centerlines are shared with traffic; dotted endpoint links are directions, not roads. */
-function roadRoute(from: Point, to: Point): Point[] {
-  const start = nearestRoad(from);
-  const end = nearestRoad(to);
-  const points = [...ROAD_POINTS, start.point, end.point];
-  const startId = points.length - 2;
-  const endId = points.length - 1;
-  const adjacency = points.map(() => [] as { id: number; cost: number }[]);
-  const connect = (a: number, b: number) => {
-    const cost = distance(points[a]!, points[b]!);
-    adjacency[a]!.push({ id: b, cost });
-    adjacency[b]!.push({ id: a, cost });
-  };
-  EDGES.forEach(([a, b]) => connect(a, b));
-  EDGES[start.edge]!.forEach((id) => connect(startId, id));
-  EDGES[end.edge]!.forEach((id) => connect(endId, id));
-  if (start.edge === end.edge) connect(startId, endId);
-
-  const costs = points.map(() => Infinity);
-  const previous = points.map(() => -1);
-  const pending = new Set(points.map((_, id) => id));
-  costs[startId] = 0;
-  while (pending.size) {
-    let next = -1;
-    for (const id of pending) if (next < 0 || costs[id]! < costs[next]!) next = id;
-    if (next < 0 || !Number.isFinite(costs[next]) || next === endId) break;
-    pending.delete(next);
-    for (const neighbor of adjacency[next]!) {
-      const cost = costs[next]! + neighbor.cost;
-      if (cost < costs[neighbor.id]!) {
-        costs[neighbor.id] = cost;
-        previous[neighbor.id] = next;
-      }
-    }
-  }
-  if (!Number.isFinite(costs[endId])) return [];
-  const route: Point[] = [];
-  for (let id = endId; id >= 0; id = previous[id]!) {
-    route.unshift(points[id]!);
-    if (id === startId) break;
-  }
-  return route;
-}
 
 function readPlayer() {
   const { playerPos, playerYaw } = useGame.getState();
@@ -241,7 +176,10 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
         {SIDEWALKS.map((zone) => (
           <rect key={zone.id} {...rect(zone)} fill={MAP.walk} />
         ))}
-        {ROADS.map((zone) => (
+        {[
+          ...ROADS,
+          ...JAKARTA_GROUND_ROADS.map(({ bounds }, i) => ({ ...bounds, id: "jakarta-" + i })),
+        ].map((zone) => (
           <rect key={zone.id} {...rect(zone)} fill={MAP.road} />
         ))}
         {[...DRIVEWAYS, ...PARKING, ...PEDESTRIAN].map((zone) => (

@@ -27,6 +27,7 @@ const blocks = [
 const roads = new Map(JAKARTA_ROADS.map((r) => [r.id, r]));
 const street = (id: string) => roads.get(id)!;
 const inset = (id: string) => street(id).width / 2 - 1.6;
+export const isPatrol = (id: string) => id === "jakarta-senayan-0" || id === "jakarta-scbd-0";
 const paint = ["#658ba8", "#ebebe5", "#a84039", "#494f58", "#b3c2c4", "#418f85"];
 const models = ["sedan", "family-mpv", "city-car", "sport", "double-cabin", "angkot"] as const;
 
@@ -56,8 +57,10 @@ export const CITY_ROUTES = blocks
     const cars = Array.from({ length: count }, (_, i) => ({
       id: lane.id + "-" + i,
       offset: (length * (i + 0.35)) / count,
-      color: paint[(i + index) % paint.length]!,
-      variant: models[(i + index) % models.length]!,
+      color: isPatrol(lane.id + "-" + i) ? "#f5f7fc" : paint[(i + index) % paint.length]!,
+      variant: isPatrol(lane.id + "-" + i)
+        ? ("sedan" as const)
+        : models[(i + index) % models.length]!,
     }));
     return { lane, cars, left, right, top, bottom };
   });

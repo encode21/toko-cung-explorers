@@ -1,0 +1,52 @@
+import type { RidePose } from "../vehicles/model";
+import { worldMinutes } from "../time/model";
+import { trafficVehicles } from "./traffic-runtime";
+import type { MobilitySnapshot } from "../mobility/model";
+import { useGame } from "@/state/game-store";
+import { useWarung } from "../warung/store";
+import { useOjek } from "../ojek/store";
+import { useUsaha } from "../usaha/store";
+
+export const checkpointOpen = (now: number) =>
+  [7, 8, 16, 17].includes(Math.floor(worldMinutes(now) / 60));
+let hit: { id: string; vehicle: string; x: number; y: number; z: number; at: number } | undefined;
+let ack: string | undefined;
+export function witnessContact(id: string, vehicle: string, p: RidePose, at: number) {
+  hit = { id, vehicle, x: p.x, y: p.y, z: p.z, at: Math.floor(at) };
+}
+export function trafficEvidence(now: number) {
+  const patrols = ["senayan", "scbd"].flatMap((route) => {
+    const p = trafficVehicles.get("jakarta-" + route + "-0");
+    return p ? [{ route, x: p.x, z: p.z }] : [];
+  });
+  return { patrols, ack, hit: hit && Math.abs(now - hit.at) < 2400 ? hit : undefined };
+}
+export function receiveTicket(ticket: NonNullable<MobilitySnapshot["traffic"]>["ticket"]) {
+  if (!ticket || ack === ticket.id) return;
+  ack = ticket.id;
+  const { wallet, balance, amount, reason } = ticket;
+  const cash = wallet === "cash";
+  useWarung.setState(({ data }) =>
+    data
+      ? {
+          data: cash
+            ? { ...data, warung: data.warung ? { ...data.warung, cash: balance } : data.warung }
+            : { ...data, savings: balance },
+        }
+      : {},
+  );
+  useOjek.setState(({ data }) =>
+    data ? { data: { ...data, ojek: { ...data.ojek, [wallet]: balance } } } : {},
+  );
+  if (cash) useUsaha.setState(({ data }) => (data ? { data: { ...data, kas: balance } } : {}));
+  const labels = {
+    speed: "Melebihi 80 km/j",
+    checkpoint: "Menerobos razia",
+    pedestrian: "Menabrak pejalan kaki",
+  };
+  useGame
+    .getState()
+    .setToast(
+      `Tilang · ${labels[reason]} · ${cash ? "Kas usaha" : "Tabungan"} −Rp${amount.toLocaleString("id-ID")}`,
+    );
+}

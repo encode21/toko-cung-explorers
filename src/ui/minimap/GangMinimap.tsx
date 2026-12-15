@@ -4,9 +4,11 @@ import { KALI, LAND_HALF, LAND_START } from "@/game/gang/beach";
 import { useGang } from "@/game/gang/store";
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
-import { MAP_PALETTE as MAP } from "./map-palette";
+import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
 
+import { drawRoute } from "./draw-route";
 interface GangMinimapProps {
+  navigation?: boolean;
   size: number;
   height?: number | undefined;
   range: number;
@@ -18,6 +20,7 @@ interface GangMinimapProps {
 
 /** Kampung HUD map using the same follow, palette and markers as the city canvas. */
 export function GangMinimap({
+  navigation = false,
   size,
   height = size,
   range,
@@ -27,6 +30,7 @@ export function GangMinimap({
   centerZ,
 }: GangMinimapProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const MAP = navigation ? DRIVE_PALETTE : MAP_PALETTE;
   const data = useGang((state) => state.data);
 
   useEffect(() => {
@@ -112,6 +116,13 @@ export function GangMinimap({
         }
       }
 
+      if (navigation)
+        drawRoute(
+          context,
+          (v) => x(v - originX),
+          (v) => y(v - originZ),
+          true,
+        );
       const [halteX, , halteZ] = GANG_HALTE_LOCAL;
       context.fillStyle = "#fffdf3";
       context.strokeStyle = MAP.place;
@@ -165,7 +176,7 @@ export function GangMinimap({
 
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [centerX, centerZ, data, follow, height, range, size]);
+  }, [centerX, centerZ, data, follow, height, range, size, MAP, navigation]);
 
   if (!data) return null;
   return (
