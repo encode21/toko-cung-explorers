@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { SHOP_WALK_Z } from "../world/halte-jpo";
 import { CITY_WALKERS } from "../traffic/city-routes";
 import { mobilityNow } from "@/game/mobility/store";
 import { PersonCollider } from "@/game/physics/PersonCollider";
@@ -122,8 +123,8 @@ const walkers: Passer[] = [
   {
     id: "street-shop",
     avatar: "npc-shopper-2",
-    from: [-9, 12.2],
-    to: [12, 12.2],
+    from: [-9, SHOP_WALK_Z],
+    to: [12, SHOP_WALK_Z],
     speed: 1.1,
     offset: 9,
   },
