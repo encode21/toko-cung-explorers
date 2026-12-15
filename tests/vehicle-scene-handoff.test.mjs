@@ -7,6 +7,8 @@ import { Quaternion } from "three";
 import rapier from "@dimforge/rapier3d-compat";
 import { buildSemanggi } from "../src/game/world/semanggi-mesh.ts";
 import { create } from "zustand";
+import * as npcImpact from "../src/game/traffic/npc-impact.ts";
+import * as collision from "../src/game/vehicles/collision.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import {
@@ -71,11 +73,20 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     if (type === "group") props.ref.current = { position: { set() {} }, rotation: { set() {} } };
     return { type, props };
   };
+  const effects = [];
   const exports = {};
   vm.runInNewContext(compiled, {
     exports,
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
+    ...collision,
+    ...npcImpact,
+    rideJolt: {level:0},
+    playScrapeSfx: () => effects.push("scrape"),
+    playNpcHitSfx: () => effects.push("pedestrian"),
+    spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
+    publishImpact: (v, speed, at, dents, npc) => effects.push({ speed, dents, npc }),
+    mobilityNow: () => 1000,
     ...maps,
     VEHICLE_DEFINITIONS,
     rampHeightAt,
@@ -89,7 +100,10 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       current.frame = fn;
     },
     useRapier: () => ({ world, rapier }),
-    rideCrash: (v, p) => assert.fail(`${v.model} crashed at ${p.x}, ${p.y}, ${p.z}`),
+    rideCrash: (v, p) => {
+      if (!world.expectCrash) assert.fail(`${v.model} crashed at ${p.x}, ${p.y}, ${p.z}`);
+      effects.push("crash");
+    },
     RigidBody: "body",
     CuboidCollider: "collider",
     VehicleModel: "vehicle",
@@ -117,6 +131,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   });
   return {
     ...maps,
+    effects,
     driverPoses,
     useGang,
     useVehicleInput,
@@ -448,4 +463,65 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
       }
     }
   }
+});
+
+test("a glancing hit slides along a Rapier wall, a frontal one crumples both cars", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, 0));
+  world.createCollider(rapier.ColliderDesc.cuboid(0.1, 1, 10), wall);
+  world.step();
+  const s = setup(null, world);
+  const yaw = 0.16;
+  const half = VEHICLE_DEFINITIONS.car.collision.half;
+  const x = -0.1 - half[0] * Math.cos(yaw) - half[2] * Math.sin(yaw) - 0.12;
+  const scene = s.mount(driver({ x, y: 0, z: 0, yaw, speed: 22 }));
+  scene.frame(0.05);
+  assert.deepEqual(s.effects, ["scrape", "sparks"]);
+  const p = s.renderedVehicles.get("ride");
+  assert.ok(p.speed > 19 && p.z > 0.9 && p.x <= x);
+  scene.unmount();
+  world.expectCrash = true;
+  wall.userData = { trafficId: "city-loop" };
+  s.trafficVehicles.set("city-loop", {
+    x: 1.65,
+    z: 0,
+    dx: -1,
+    dz: 0,
+    speed: 5,
+    visualKind: "city-car",
+  });
+  const frontal = s.mount(driver({ x: -half[2] - 0.5, y: 0, z: 0, yaw: Math.PI / 2, speed: 18 }));
+  frontal.frame(0.05);
+  assert.deepEqual(s.effects.slice(2, 4), ["crash", "debris"]);
+  const result = s.effects.at(-1);
+  assert.ok(Math.abs(result.speed - 23) < 0.0001);
+  assert.deepEqual(
+    Array.from(result.dents, (d) => d.id),
+    ["ride-ride", "city-loop"],
+  );
+  assert.ok(result.dents.every((d) => d.z > 0.98 && d.power > 0.7));
+  assert.ok(s.renderedVehicles.get("ride").speed < 0);
+  frontal.unmount();
+});
+
+test("a pedestrian hit uses the pedestrian reaction and carries speed to the driver's camera", () => {
+  const s = setup(null, {
+    castShape: () => ({
+      collider: { parent: () => ({ userData: { npcId: "crossing" } }) },
+      normal1: { x: 0, z: -1 },
+      witness1: { x: 0, z: 2.3 },
+    }),
+  });
+  s.npcKnocks.set("crossing", () => true);
+  const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 19 }));
+  scene.frame();
+  assert.equal(s.effects[0], "pedestrian");
+  const hit = s.effects[1];
+  assert.equal(hit.npc.id, "crossing");
+  assert.ok(hit.speed >= collision.HARD_IMPACT);
+  assert.equal(hit.dents.length, 1);
+  assert.equal(s.renderedVehicles.get("ride").speed, 9.5);
+  scene.unmount();
 });

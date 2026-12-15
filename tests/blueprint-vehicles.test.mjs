@@ -7,9 +7,10 @@ import { blueprintGeometries } from "../src/game/assets/blueprint-geometry.ts";
 import { vehicleParts } from "../src/game/assets/vehicles.ts";
 import { VEHICLE_IDS } from "../src/game/traffic/fleet.ts";
 
-test("eleven reference silhouettes; ambient NPC traffic is gone, only the delivery van syncs", () => {
+test("eleven reference silhouettes and a small shared fleet including the delivery van", () => {
   assert.equal(Object.keys(CAR_BLUEPRINTS).length, 11);
-  assert.deepEqual(VEHICLE_IDS, ["delivery"]);
+  assert.equal(new Set(VEHICLE_IDS).size, 9);
+  assert.ok(VEHICLE_IDS.includes("delivery"));
   assert.equal(VEHICLE_DEFINITIONS.sport.seats.length, 2);
   assert.equal(VEHICLE_DEFINITIONS["double-cabin"].seats.length, 4);
   assert.equal(VEHICLE_DEFINITIONS["city-car"].seats[2].doorSeat, 0);

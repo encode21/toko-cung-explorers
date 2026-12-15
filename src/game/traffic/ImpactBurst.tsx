@@ -31,18 +31,19 @@ export function spawnImpactBurst(
   dz: number,
   power: number,
   ground: number,
+  scrape = false,
 ) {
-  const n = Math.round(COUNT * (0.35 + 0.4 * Math.min(1, power)));
+  const n = scrape ? 5 : Math.round(COUNT * (0.35 + 0.4 * Math.min(1, power)));
   for (let i = 0; i < n; i++) {
     const p = particles[cursor]!;
     cursor = (cursor + 1) % COUNT;
-    const spark = i % 3 !== 0;
+    const spark = scrape || i % 3 !== 0;
     const spread = (Math.random() - 0.5) * 2.4;
     const speed = (spark ? 3 : 1.6) + Math.random() * 3 * power;
     // Bounce back off the obstacle with a sideways fan.
     p.vx = (-dx + -dz * spread) * speed;
     p.vz = (-dz + dx * spread) * speed;
-    p.vy = 1.2 + Math.random() * (spark ? 3.2 : 2.2);
+    p.vy = scrape ? Math.random() * 1.2 : 1.2 + Math.random() * (spark ? 3.2 : 2.2);
     Object.assign(p, {
       x,
       y,

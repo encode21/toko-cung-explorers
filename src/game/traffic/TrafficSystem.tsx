@@ -1,13 +1,16 @@
 /** @jsxImportSource @/game/jsx */
+import { CITY_ROUTES, nearCircuit } from "./city-routes";
+import { AMBIENT_FLEET } from "./fleet";
+import { repairVehicle, useDents } from "../vehicles/damage";
+import { StreetPedestrians } from "../npc/Passers";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { mobilityNow } from "../mobility/store";
 import { crossingStopGap } from "./crossing-stop";
 import { junctionAdmission } from "./junctions";
 import { trafficWindow } from "./traffic-window";
 import type { VehicleKind } from "./traffic-math";
-import type { Group } from "three";
 import { clearanceAt, validRoadPose, stalled } from "./route-safety";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   CuboidCollider,
@@ -58,10 +61,9 @@ import { useGame } from "@/state/game-store";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { getActiveChannel, playerId, remoteStates } from "@/net/useWorldChannel";
 
-/** On phones, hide meshes far from the local player — keep simulation/sync, cut draw calls. */
-const MESH_CULL = LOW_QUALITY ? 48 : Infinity;
+/** Keep distant cars in the simulation without mounting their meshes. */
+const MESH_CULL = LOW_QUALITY ? 48 : 100;
 function meshInRange(x: number, z: number) {
-  if (!Number.isFinite(MESH_CULL)) return true;
   const p = useGame.getState().playerPos;
   return Math.hypot(x - p[0]!, z - p[2]!) < MESH_CULL;
 }
@@ -85,7 +87,11 @@ function VehicleController({
   kind?: VehicleKind;
   variant?: import("../assets/vehicles").VehicleKind;
 }) {
-  const window = trafficWindow(lane);
+  const circuit = lane.id.startsWith("jakarta-") || lane.id === "jalan-lingkar";
+  const window = useMemo(
+    () => (circuit ? { start: 0, end: pathLength(lane.points) } : trafficWindow(lane)),
+    [circuit, lane],
+  );
   const vehicleKind = delivery ? "truck" : kind;
   const half = VEHICLE_DEFINITIONS[delivery ? "van" : (variant ?? kind)].collision.half;
   const footprint = { halfWidth: half[0], halfLength: half[2] };
@@ -93,7 +99,7 @@ function VehicleController({
   const wasHost = useRef(false);
   const previousRemoteRoute = useRef("");
   const initial = samplePath(lane.points, offset);
-  const model = useRef<Group>(null);
+  const [draw, setDraw] = useState(false);
   const pendingSpawn = useRef(true);
   const retryAt = useRef(0);
   const watch = useRef({ x: initial.x, z: initial.z, seconds: 0 });
@@ -109,8 +115,9 @@ function VehicleController({
     () => () => {
       trafficVehicles.delete(id);
       trafficDistances.delete(id);
+      if (lane.id.startsWith("jakarta-")) repairVehicle(id);
     },
-    [id],
+    [id, lane],
   );
   useFrame(({ clock }, raw) => {
     const rb = body.current;
@@ -134,9 +141,10 @@ function VehicleController({
     wasHost.current = host;
     const routeId = delivery ? (phase === "leaving" ? DELIVERY_OUT.id : DELIVERY_IN.id) : lane.id;
     const hide = (state: "SPAWNING" | "RECOVERING" | "DESPAWNING" = "DESPAWNING") => {
-      if (model.current) model.current.visible = false;
+      if (draw) setDraw(false);
       rb.setEnabled(false);
       trafficVehicles.delete(id);
+      if (host && state !== "SPAWNING") repairVehicle(id);
       if (host)
         trafficDistances.set(id, {
           distance: distance.current,
@@ -147,7 +155,8 @@ function VehicleController({
         });
     };
     const show = (x: number, z: number) => {
-      if (model.current) model.current.visible = meshInRange(x, z);
+      const near = meshInRange(x, z);
+      if (near !== draw) setDraw(near);
       rb.setEnabled(true);
     };
     const clear = (p: typeof initial) =>
@@ -176,16 +185,18 @@ function VehicleController({
         hide();
         return;
       }
-      const route = [...TRAFFIC_LANES, DELIVERY_IN, DELIVERY_OUT].find(
-        (r) => r.id === synced.routeId,
-      );
+      const route =
+        lane.id === synced.routeId
+          ? lane
+          : [DELIVERY_IN, DELIVERY_OUT].find((r) => r.id === synced.routeId);
       if (!route) {
         hide();
         return;
       }
       if (previousRemoteRoute.current !== route.id || synced.distance < distance.current - 12) {
         // Recycling is a new spawn, not a sweep across the whole town from the old endpoint.
-        if (!clear(samplePath(route.points, synced.distance))) {
+        // An existing wreck is already beside the other car when an observer joins.
+        if (!useDents.getState()[id] && !clear(samplePath(route.points, synced.distance))) {
           hide();
           return;
         }
@@ -254,11 +265,14 @@ function VehicleController({
       if (now < retryAt.current) return;
       hide("SPAWNING");
       let start = samplePath(route.points, distance.current);
-      if (!validRoadPose({ ...start, speed: 0 }, true)) {
+      if (!useDents.getState()[id] && !validRoadPose({ ...start, speed: 0 }, true)) {
         distance.current = 0;
         start = samplePath(route.points, 0);
       }
-      if (!validRoadPose({ ...start, speed: 0 }, true) || !clear(start)) {
+      if (
+        !useDents.getState()[id] &&
+        (!validRoadPose({ ...start, speed: 0 }, true) || !clear(start))
+      ) {
         retryAt.current = now + 0.5;
         return;
       }
@@ -278,6 +292,24 @@ function VehicleController({
       kind: vehicleKind,
       ...footprint,
     };
+    const damage = useDents.getState()[id];
+    if (damage) {
+      const age = mobilityNow() - damage.at;
+      if (!delivery && damage.power >= 0.7 && age >= 9000) {
+        hide("RECOVERING");
+        pendingSpawn.current = true;
+        retryAt.current = now + 1.5;
+        distance.current = circuit
+          ? (distance.current + window.end / 2) % window.end
+          : window.start;
+        speed.current = 0;
+        return;
+      }
+      if (age < (damage.power >= 0.7 ? 9000 : 1400)) {
+        speed.current = 0;
+        brakeUntil.current = now + 0.1;
+      }
+    }
     let target = route.speed;
     let pedestrianHold = false;
     const signalGap = crossingStopGap(pose, mobilityNow(), 6);
@@ -446,7 +478,7 @@ function VehicleController({
       unseen(distance.current) &&
       unseen(window.start);
     if (distance.current >= total || recycleEarly) {
-      if (route.id === "jalan-lingkar") {
+      if (circuit) {
         distance.current %= total;
       } else if (delivery) {
         if (phase === "incoming") useOps.getState().setTruck("loading");
@@ -463,7 +495,7 @@ function VehicleController({
       }
     }
     const next = { ...samplePath(route.points, distance.current), speed: speed.current };
-    if (model.current) model.current.visible = meshInRange(next.x, next.z);
+    show(next.x, next.z);
     if (Math.hypot(next.x - pose.x, next.z - pose.z) > 10)
       rb.setTranslation({ x: next.x, y: 0, z: next.z }, true);
     else rb.setNextKinematicTranslation({ x: next.x, y: 0, z: next.z });
@@ -492,6 +524,7 @@ function VehicleController({
     <RigidBody
       ref={body}
       name={`vehicle-${id}`}
+      userData={{ trafficId: id }}
       type="kinematicPosition"
       colliders={false}
       position={[initial.x, 0, initial.z]}
@@ -506,10 +539,38 @@ function VehicleController({
         ]}
         collisionGroups={interactionGroups(2, [1])}
       />
-      <group ref={model} visible={false}>
-        <VehicleModel color={color} kind={delivery ? "van" : (variant ?? kind)} rider />
-      </group>
+      {draw && (
+        <VehicleModel
+          trafficId={id}
+          color={color}
+          kind={delivery ? "van" : (variant ?? kind)}
+          rider
+        />
+      )}
     </RigidBody>
+  );
+}
+
+/** Only the host selects active circuits, including ones near a remote player. */
+function CityTraffic() {
+  const [routes, setRoutes] = useState<typeof CITY_ROUTES>([]);
+  const checkAt = useRef(0);
+  useFrame(({ clock }) => {
+    if (clock.elapsedTime < checkAt.current) return;
+    checkAt.current = clock.elapsedTime + 0.4;
+    const host = isTrafficHost();
+    const [x, , z] = useGame.getState().playerPos;
+    const next = CITY_ROUTES.filter((r) => {
+      if (!host) return !!getTrafficHandoff(r.cars[0]!.id);
+      const margin = routes.includes(r) ? 185 : 135;
+      if (nearCircuit(r, x, z, margin)) return true;
+      for (const p of remoteStates.values()) if (nearCircuit(r, p.x, p.z, margin)) return true;
+      return false;
+    });
+    if (next.length !== routes.length || next.some((r, i) => routes[i] !== r)) setRoutes(next);
+  });
+  return routes.flatMap(({ lane, cars }) =>
+    cars.map((car) => <VehicleController key={car.id} lane={lane} {...car} />),
   );
 }
 
@@ -529,6 +590,11 @@ export function TrafficSystem() {
   return (
     <>
       <TrafficPublisher />
+      <StreetPedestrians />
+      <CityTraffic />
+      {AMBIENT_FLEET.map(({ lane, ...car }) => (
+        <VehicleController key={car.id} {...car} lane={TRAFFIC_LANES[lane]!} />
+      ))}
       <VehicleController id="delivery" lane={DELIVERY_IN} color="#5f7a66" delivery />
     </>
   );

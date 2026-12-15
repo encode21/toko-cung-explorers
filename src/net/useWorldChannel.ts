@@ -7,6 +7,7 @@ import { startMinigames } from "@/game/minigames/store";
 import {
   handleHorn,
   handleVehicleCrash,
+  handleVehicleImpact,
   handleVehiclePose,
   resetVehicles,
 } from "@/game/vehicles/runtime";
@@ -188,6 +189,11 @@ function joinRoom(room: string) {
     })
     .on("broadcast", { event: "vehicle_pose" }, ({ payload }) => handleVehiclePose(payload))
     .on("broadcast", { event: "horn" }, ({ payload }) => !dungeon && handleHorn(payload))
+    .on(
+      "broadcast",
+      { event: "vehicle_impact" },
+      ({ payload }) => !dungeon && handleVehicleImpact(payload),
+    )
     .on("broadcast", { event: "vehicle_crash" }, ({ payload }) => handleVehicleCrash(payload))
     .on("broadcast", { event: "traffic" }, ({ payload }) => {
       if (!dungeon) handleTrafficSnap(payload as TrafficSnap);

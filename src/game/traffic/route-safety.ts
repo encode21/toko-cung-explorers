@@ -1,6 +1,13 @@
-import { INTERSECTIONS, type Point } from "../world/outdoor-layout";
-import { onSurface, surfaceContours } from "../world/road-geometry";
-import { ROADS, DRIVEWAYS, PARKING } from "../world/outdoor-layout";
+import { onSurface, surfaceContours } from "../world/road-geometry.ts";
+import { JAKARTA_GROUND_ROADS } from "../world/jakarta.ts";
+import {
+  type Point,
+  INTERSECTIONS,
+  contains,
+  ROADS,
+  DRIVEWAYS,
+  PARKING,
+} from "../world/outdoor-layout.ts";
 import {
   atTrafficHeight,
   type TrafficPoint,
@@ -8,20 +15,20 @@ import {
   vehicleOverlaps,
   vehiclesOverlap,
   type VehiclePose,
-} from "./traffic-math";
+} from "./traffic-math.ts";
 const drivable = surfaceContours([...ROADS, ...DRIVEWAYS, ...PARKING]);
 /** Test the whole car/van footprint, not just its center. */
 export function validRoadPose(p: VehiclePose, spawn = false) {
   if (spawn && INTERSECTIONS.some((n) => Math.hypot(n.x - p.x, n.z - p.z) < 8)) return false;
   for (const along of [-2.2, 2.2])
-    for (const side of [-1, 1])
+    for (const side of [-1, 1]) {
+      const corner = { x: p.x + p.dx * along - p.dz * side, z: p.z + p.dz * along + p.dx * side };
       if (
-        !onSurface(
-          { x: p.x + p.dx * along - p.dz * side, z: p.z + p.dz * along + p.dx * side },
-          drivable,
-        )
+        !onSurface(corner, drivable) &&
+        !JAKARTA_GROUND_ROADS.some((r) => contains(r.bounds, corner))
       )
         return false;
+    }
   return true;
 }
 export function clearanceAt(

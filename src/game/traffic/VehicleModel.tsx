@@ -6,7 +6,16 @@ import { emitSplash, tireWaterContact } from "../swimming/splash-pool";
 import { Text } from "@react-three/drei";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
 import { isMotorcycle } from "../vehicles/motorcycles";
-import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { StyledBatch } from "../assets/StyledBatch";
@@ -20,6 +29,8 @@ import { mobilityNow } from "../mobility/store";
 import { renderedVehicleMotion, renderedVehicles } from "../vehicles/runtime";
 import { reducedMotion, rideVisual } from "../vehicles/visual";
 import { playCue, playVehicleDoor } from "../audio/sound-palette";
+import { crumple } from "../vehicles/crumple";
+import { useDents } from "../vehicles/damage";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 
 /** +Z forward. Moving parts stay in the same instanced batches as the body. */
@@ -31,6 +42,7 @@ export function VehicleModel({
   emptyBed = false,
   vehicle,
   motionKey,
+  trafficId,
 }: {
   color?: string;
   van?: boolean;
@@ -39,6 +51,7 @@ export function VehicleModel({
   emptyBed?: boolean;
   vehicle?: RideVehicle;
   motionKey?: string;
+  trafficId?: string;
 }) {
   useEffect(
     () => () => {
@@ -67,6 +80,12 @@ export function VehicleModel({
     () => vehicleParts(type, color, rider, emptyBed).filter((p) => near || !p.detail),
     [type, color, rider, emptyBed, near],
   );
+  const id = vehicle ? `ride-${vehicle.id}` : trafficId;
+  const dent = useDents((s) => (id ? s[id] : undefined));
+  useLayoutEffect(() => {
+    if (dent && shell.current && !isMotorcycle(type)) return crumple(shell.current, d, dent);
+    return undefined;
+  }, [dent, d, type, parts]);
   const state = useMemo(
     () => ({
       spin: 0,

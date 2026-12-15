@@ -1,8 +1,18 @@
+import { useDents, recordDent } from "./damage";
+import { HARD_IMPACT, type Dent, validDent } from "./collision";
+import { CITY_CARS } from "../traffic/city-routes";
+import { VEHICLE_IDS } from "../traffic/fleet";
+import { npcKnocks, trafficVehicles } from "../traffic/traffic-runtime";
 import { followVehicleGang, useGang } from "@/game/gang/store";
 import { useTruckRoom } from "../missions/truck-state";
 import { VEHICLE_DEFINITIONS, type SeatMotion } from "./definitions";
 import { create } from "zustand";
-import { useMobility, mobilityCommand, mobilityAvailable } from "@/game/mobility/store";
+import {
+  useMobility,
+  mobilityCommand,
+  mobilityAvailable,
+  mobilityNow,
+} from "@/game/mobility/store";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { gameUiBlocked } from "@/state/game-ui-store";
@@ -70,6 +80,110 @@ export function cancelVehicleBoost() {
 export const rideTelemetry = { speed: 0, gear: "N", rpm: 0 };
 /** Camera-shake impulse (0..1) from the latest hit; Player decays it. */
 export const rideJolt = { level: 0 };
+export const impactCamera = { id: "", at: -Infinity, side: 1, front: true };
+type VehicleImpact = {
+  id: string;
+  room: string;
+  driver: string;
+  revision: number;
+  at: number;
+  dents: Dent[];
+  pedestrian?: { id: string; vx: number; vz: number } | undefined;
+};
+const lastImpact = new Map<string, number>();
+
+export function publishImpact(
+  v: RideVehicle,
+  speed: number,
+  at: number,
+  dents: Dent[],
+  pedestrian?: VehicleImpact["pedestrian"],
+) {
+  for (const dent of dents) recordDent(dent);
+  if (speed >= HARD_IMPACT && performance.now() - impactCamera.at > 1800) {
+    const local = dents.find((d) => d.id === `ride-${v.id}`);
+    Object.assign(impactCamera, {
+      id: v.id,
+      at: performance.now(),
+      side: (local?.x ?? 0) < 0 ? -1 : 1,
+      front: (local?.z ?? 1) > 0,
+    });
+    cancelVehicleBoost();
+  }
+  void getActiveChannel()?.send({
+    type: "broadcast",
+    event: "vehicle_impact",
+    payload: {
+      id: v.id,
+      driver: connectionId,
+      room: useChannels.getState().lease?.channel,
+      revision: v.revision,
+      at,
+      dents,
+      pedestrian,
+    },
+  });
+}
+
+export function handleVehicleImpact(raw: unknown) {
+  const e = raw as VehicleImpact;
+  if (
+    !e ||
+    !e.room ||
+    e.room !== useChannels.getState().lease?.channel ||
+    e.driver === connectionId ||
+    !Number.isFinite(e.at) ||
+    Math.abs(mobilityNow() - e.at) > 5000 ||
+    e.at <= (lastImpact.get(e.id) ?? 0) ||
+    !Array.isArray(e.dents) ||
+    e.dents.length > 2
+  )
+    return;
+  const rides = useMobility.getState().vehicles ?? [];
+  const source = rides.find((v) => v.id === e.id);
+  if (
+    !source ||
+    e.revision !== source.revision ||
+    !source.occupants.some(
+      (s) => s.seat === 0 && s.status === "active" && s.connectionId === e.driver,
+    )
+  )
+    return;
+  const npc = e.pedestrian;
+  if (
+    npc &&
+    (typeof npc.id !== "string" ||
+      !Number.isFinite(npc.vx) ||
+      !Number.isFinite(npc.vz) ||
+      Math.hypot(npc.vx, npc.vz) > 30)
+  )
+    return;
+  if (
+    e.dents.some(
+      (d) =>
+        !validDent(d) ||
+        d.at !== e.at ||
+        !(
+          VEHICLE_IDS.includes(d.id) ||
+          CITY_CARS.has(d.id) ||
+          rides.some((v) => d.id === `ride-${v.id}`)
+        ),
+    )
+  )
+    return;
+  const ownId = `ride-${source.id}`;
+  if (!bikeModel(source.model) && e.dents.length && !e.dents.some((d) => d.id === ownId)) return;
+  const from = renderedVehicles.get(source.id) ?? source.pose;
+  for (const dent of e.dents) {
+    if (dent.id === ownId) continue;
+    const other = trafficVehicles.get(dent.id);
+    // Allow for network interpolation, but never dent a distant vehicle or a recycled NPC.
+    if (other && Math.hypot(other.x - from.x, other.z - from.z) > 15) return;
+  }
+  lastImpact.set(e.id, e.at);
+  for (const dent of e.dents) recordDent(dent);
+  if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);
+}
 const HORN_RANGE = 40;
 let lastHornAt = 0;
 let lastHeardHornAt = 0;
@@ -151,6 +265,10 @@ const packets = new Map<string, { pose: RidePose; seq: number; revision: number;
 let seq = 0,
   lastPublish = 0;
 export function resetVehicles() {
+  useDents.setState({}, true);
+  lastImpact.clear();
+  impactCamera.at = -Infinity;
+  rideJolt.level = 0;
   renderedVehicles.clear();
   renderedVehicleMotion.clear();
   vehicleJumps.clear();
@@ -238,8 +356,9 @@ export function remoteVehiclePose(v: RideVehicle): RidePose {
     speed: age > 1 ? 0 : packet.pose.speed,
   };
 }
-export function publishVehiclePose(v: RideVehicle, pose: RidePose) {
-  if (performance.now() - lastPublish < 100) return;
+export function publishVehiclePose(v: RideVehicle, pose: RidePose, impact = false) {
+  // Stop remote extrapolation immediately on rebound.
+  if (!impact && performance.now() - lastPublish < 100) return;
   const channel = getActiveChannel();
   if (!channel) return;
   lastPublish = performance.now();

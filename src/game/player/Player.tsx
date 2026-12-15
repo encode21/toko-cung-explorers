@@ -15,6 +15,7 @@ import { HOME_SEATS, nearbyHomeSeat } from "@/game/home/seats";
 import { createHomeBedMotion } from "@/game/home/bed-motion";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
+import { crashShot } from "@/game/vehicles/collision";
 import { rideAnimation } from "@/game/vehicles/model";
 import { mobilityNow } from "@/game/mobility/store";
 import {
@@ -23,6 +24,7 @@ import {
   cancelVehicleBoarding,
   vehicleBoardingWalkSpeed,
   rideTelemetry,
+  impactCamera,
   rideJolt,
   takeCrashThrow,
 } from "@/game/vehicles/runtime";
@@ -977,11 +979,17 @@ export function Player() {
       const car = ridingVehicle && carBlueprint(ridingVehicle.model);
       const focus = v.focus.set(t.x, rideY + (car ? 1.95 : 2.3), t.z);
       const zoom = useCameraZoom.getState().distance;
-      const length = car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom;
+      const shot =
+        ridingVehicle?.id === impactCamera.id && !reducedCameraMotion.current
+          ? crashShot(now - impactCamera.at)
+          : 0;
+      const orbit = yaw.current - impactCamera.side * shot * (impactCamera.front ? 2.05 : 0.85);
+      const length = (car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom) + shot * 1.4;
+      focus.y -= 0.8 * shot;
       const desired = v.desired.set(
-        t.x + Math.sin(yaw.current) * length * Math.cos(pitch.current),
-        rideY + (car ? 2.0 : 2.8) + length * Math.sin(pitch.current),
-        t.z + Math.cos(yaw.current) * length * Math.cos(pitch.current),
+        t.x + Math.sin(orbit) * length * Math.cos(pitch.current),
+        rideY + (car ? 2.0 : 2.8) + length * Math.sin(pitch.current) - 0.55 * shot,
+        t.z + Math.cos(orbit) * length * Math.cos(pitch.current),
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
       if (jumped) {
@@ -1024,6 +1032,7 @@ export function Player() {
       }
       rideJolt.level *= Math.exp(-6 * delta);
       camera.lookAt(lookAt.current);
+      if (shot) camera.rotateZ(impactCamera.side * 0.055 * shot);
       syncTimer.current += delta;
       if (syncTimer.current > 0.1) {
         syncTimer.current = 0;

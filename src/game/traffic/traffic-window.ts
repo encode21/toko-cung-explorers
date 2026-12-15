@@ -1,5 +1,5 @@
-import { playOutside } from "../world/expansion-plan";
-import { pathLength, samplePath, type TrafficLane } from "../world/outdoor-layout";
+import { playOutside } from "../world/expansion-plan.ts";
+import { pathLength, samplePath, type TrafficLane } from "../world/outdoor-layout.ts";
 
 /** Keep approved routes; skip only their long remote tails beyond the neighborhood fog.
  * Actual recycling also checks every player's distance so an observer never sees a pop. */

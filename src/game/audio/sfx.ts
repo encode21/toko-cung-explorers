@@ -134,6 +134,23 @@ function thump(
   osc.stop(now + duration + 0.02);
 }
 
+/** Short overlapping rasps along a panel, without the crash thump or glass. */
+export function playScrapeSfx(level: number) {
+  const ctx = getAudioContext();
+  if (!ctx || !worldAudioAudible()) return;
+  const out = audioBus("vehicle");
+  const gain = clamp01(level);
+  for (let i = 0; i < 5; i++)
+    noiseBurst(
+      ctx,
+      out,
+      0.15,
+      gain * (0.08 + Math.random() * 0.09),
+      1600 + Math.random() * 3400,
+      i * 0.038,
+    );
+}
+
 /** Bunyi tabrakan — truk lebih berat/keras dari mobil. */
 export async function playImpactSfx(kind: VehicleKind = "car", level = 1) {
   const ctx = getAudioContext();
