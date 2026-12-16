@@ -186,9 +186,22 @@ function project(p: Location) {
 export const streetAt = (p: Location) => project(p).point.name;
 
 // A* between projections on directed lanes. A projected overlap is not a junction.
-export function roadRoute(from: Location, to: Location): RoadPoint[] {
-  const start = project(from),
-    end = project(to);
+export function roadRoute(from: Location, to: Location, arrivalRadius = 0): RoadPoint[] {
+  // A curbside drop-off can be reached from either lane without circling the block.
+  if (arrivalRadius && Math.hypot(from.x - to.x, from.z - to.z) <= arrivalRadius) return [];
+  const start = project(from);
+  let end = project(to);
+  if (arrivalRadius) {
+    const a = nodes[end.a]!,
+      b = nodes[end.b]!;
+    const dx = a.x - b.x,
+      dz = a.z - b.z;
+    if ((to.x - from.x) * dx + (to.z - from.z) * dz > 0) {
+      const opposite = project({ ...to, yaw: Math.atan2(dx, dz) });
+      if (opposite.point.name === end.point.name && distance(opposite.point, to) <= arrivalRadius)
+        end = opposite;
+    }
+  }
   if (start.edge === end.edge && start.progress <= end.progress) return [start.point, end.point];
   const open = new Set([start.b]),
     cost = new Map([[start.b, 0]]),

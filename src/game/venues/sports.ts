@@ -3,6 +3,7 @@ import { connectionId } from "@/net/channel-store";
 import { getActiveChannel } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { siteAt } from "./layout";
+import { footballTransition } from "./football-motion";
 
 export type Athlete = {
   id: string | null;
@@ -34,14 +35,35 @@ export const useSports = create<Feed>(() => ({ venue: "", matches: [], at: 0 }))
 export const ownMatch = (s: Feed) =>
   s.matches.find((m) => m.players.some((p) => p.id === connectionId));
 export const playingSport = (s: Feed) => ownMatch(s)?.phase === "playing";
+let transition: ReturnType<typeof footballTransition>;
+let rendered: Match | undefined;
+let renderedAt = -1;
+// The camera, all athletes and the ball sample the same pose once per render frame.
+export function footballFrame(match: Match, elapsed: number) {
+  if (!transition) return match;
+  if (!rendered || renderedAt !== elapsed) {
+    rendered = transition(performance.now());
+    renderedAt = elapsed;
+  }
+  return rendered;
+}
 export function sportMessage(d: Feed) {
   if (d?.error) {
     useGame.getState().setToast(d.error);
     return;
   }
   if (!Array.isArray(d?.matches)) return;
-  const prev = ownMatch(useSports.getState());
-  useSports.setState({ venue: d.venue, matches: d.matches, at: performance.now() });
+  const state = useSports.getState();
+  const prev = ownMatch(state);
+  const at = performance.now();
+  const next = d.matches.find((m) => m.football && m.phase === "playing");
+  const last = state.matches.find((m) => m.football && m.phase === "playing");
+  transition =
+    next && last && at - state.at < 250
+      ? footballTransition(transition?.(at) ?? last, next, at)
+      : undefined;
+  rendered = undefined;
+  useSports.setState({ venue: d.venue, matches: d.matches, at });
   if (prev?.phase === "playing" && !playingSport(d)) {
     const g = useGame.getState(),
       site = siteAt(g.playerPos[0], g.playerPos[2]);
@@ -57,14 +79,17 @@ export function sendSport(action: string, params: Record<string, unknown> = {}) 
   void ch.send({ type: "broadcast", event: "sports", payload: { action, ...params } });
 }
 let hit = "",
+  moving = false,
   last = 0;
 export function strike(action: string) {
   hit = action;
 }
 export function sportInput(x: number, z: number) {
   const now = performance.now();
-  if (!hit && now - last < 53) return;
+  const active = x !== 0 || z !== 0;
+  if (!hit && active === moving && now - last < 53) return;
   sendSport("input", { x, z, hit });
   hit = "";
   last = now;
+  moving = active;
 }

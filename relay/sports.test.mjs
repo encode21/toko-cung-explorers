@@ -85,3 +85,40 @@ test("serve, forehand, backhand and overhead return drive distinct poses", () =>
     }
   }
 });
+
+test("GBK dribblers take one step per tick and the ball travels through turns and tackles", () => {
+  const m = newMatch("gbk", 0, 5);
+  m.phase = "playing";
+  const inputs = new Map();
+  let overlap = 0;
+  for (let tick = 0; tick < 600; tick++) {
+    const positions = m.players.map(({ x, z }) => ({ x, z }));
+    const { x, z } = m.ball;
+    const reset = m.pause === 1;
+    step(m, inputs);
+    if (reset) continue;
+    m.players.forEach((p, i) => {
+      assert.ok(Math.hypot(p.x - positions[i].x, p.z - positions[i].z) <= 5.8 / 30 + 1e-6);
+    });
+    const stacked = m.players.some((p, i) =>
+      m.players.some((q, j) => j > i && Math.hypot(p.x - q.x, p.z - q.z) < 0.5),
+    );
+    overlap = stacked ? overlap + 1 : 0;
+    assert.ok(overlap < 30, "bots should separate after a challenge");
+    assert.ok(Math.hypot(m.ball.x - x, m.ball.z - z) <= 24 / 30 + 1e-6);
+  }
+});
+
+test("turning back and releasing movement keeps the ball on the facing side", () => {
+  const m = newMatch("gbk", 0, 5);
+  const p = m.players[2];
+  p.id = "a";
+  m.phase = "playing";
+  for (const x of [1, 1, 1, -1, -1, -1, -1, 0, 0]) {
+    const before = { ...m.ball };
+    step(m, new Map([["a", { x, z: 0 }]]));
+    assert.ok(Math.hypot(m.ball.x - before.x, m.ball.z - before.z) <= 12 / 30 + 1e-6);
+  }
+  assert.ok(m.ball.x < p.x);
+  assert.equal(m.ball.z, p.z);
+});

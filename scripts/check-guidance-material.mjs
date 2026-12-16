@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+import * as fishing from "../src/game/fishing/model.ts";
+import { roadRoute, routeSample } from "../src/game/navigation/roads.ts";
 
 // Keep both libraries in the same module format: mixing ESM Three with CJS R3F
 // bypasses R3F's ShaderMaterial instanceof check and hides this regression.
@@ -76,8 +78,16 @@ const { QuestGuidance } = evaluate(componentSource, fileURLToPath(sourceUrl), {
       frame = callback;
     },
   },
-  "../navigation/drive-guide": { driveGuide: () => null, clearGuide: () => {} },
-  "../navigation/roads": {},
+  "../navigation/drive-guide": {
+    driveGuide: ([x, , z], _, radius) => {
+      if (!state.car) return null;
+      const points = roadRoute(state.car, { x, z }, radius);
+      state.end = points.at(-1);
+      return { points, distance: 600 };
+    },
+    clearGuide: () => {},
+  },
+  "../navigation/roads": { routeSample },
   three: THREE,
   "@/game/gang/model": {
     gateApproach: () => {
@@ -85,25 +95,23 @@ const { QuestGuidance } = evaluate(componentSource, fileURLToPath(sourceUrl), {
     },
   },
   "@/game/swimming/model": {
+    waterAt: () => null,
     beachApproach: () => {
       throw new Error("Unexpected beach route");
     },
   },
-  "@/game/fishing/model": {
-    fishingApproach: () => {
-      throw new Error("Unexpected fishing route");
-    },
-  },
+  "@/game/fishing/model": fishing,
   "@/game/avatar/grounding": { avatarSurfaceY: () => 0.05 },
   "@/game/world/road-surfaces": { ROAD_STYLE: { sidewalkY: 0.085 } },
   "@/game/world/street-props": { PLAYER_VISUAL_DROP: 0.83 },
   "@/state/game-store": {
     useGame: Object.assign((selector) => selector({ guidanceMuted: false }), {
-      getState: () => ({ playerPos: [0, 0.83, 0] }),
+      getState: () => ({ waypoint: state.waypoint, playerPos: state.pos ?? [0, 0.83, 0] }),
     }),
   },
   "./use-world-guidance": {
     useWorldGuidanceTarget: () =>
+      state.target ??
       guidanceTarget.questGuidanceTarget(
         state.snapshot,
         state.dungeon,
@@ -218,6 +226,30 @@ try {
     assert.equal(halo.visible, false, "invalid target coordinates hide guidance");
     objective.position[0] = 0;
   });
+
+  checkScenario(
+    {
+      waypoint: "venue-fishing",
+      target: { realm: "WORLD", position: fishing.FISHING_SPOT },
+      car: { x: 28, z: -11 },
+      pos: [28, 0.83, -11],
+    },
+    ({ scene, player }) => {
+      player.position.fromArray(state.pos);
+      advance(scene);
+      assert.equal(state.end.name, "Jl. Pesisir Barat");
+      assert.equal(state.end.z, fishing.FISHING_ENTRANCE[2]);
+      const halo = scene.getObjectByName("quest-objective-halo");
+      assert.equal(halo.position.x, fishing.FISHING_SPOT[0]);
+      assert.equal(halo.position.z, fishing.FISHING_SPOT[2]);
+      state.car = null;
+      state.pos = [-534, 0.83, -47];
+      player.position.fromArray(state.pos);
+      advance(scene, 1);
+      visibleTrail(scene, "the pedestrian gangway");
+      assert.equal(halo.position.z, fishing.FISHING_SPOT[2]);
+    },
+  );
 
   // Stale tracking must not resurrect the retired Principal entrance.
   const entrance = [-12, 0, 18];

@@ -10,7 +10,7 @@ import { useProfile } from "@/identity/profile-store";
 import { avatarFromSeed } from "@/identity/avatar";
 import { connectionId } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
-import { useSports } from "./sports";
+import { footballFrame, useSports } from "./sports";
 import { type Site } from "./layout";
 
 export function Racket({ tennis }: { tennis: boolean }) {
@@ -53,15 +53,24 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
     speed = useRef(0);
   const hand = useMemo(() => new Vector3(), []);
   const foot = site.sport === "football";
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     const g = root.current;
     if (!a || !g) return;
-    const dist = Math.hypot(a.x - g.position.x, a.z - g.position.z);
+    const match = foot && useSports.getState().matches.find((m) => m.court === court);
+    const pose = match ? footballFrame(match, clock.elapsedTime).players[index]! : a;
+    const dist = Math.hypot(pose.x - g.position.x, pose.z - g.position.z);
     const t = dist > 2 ? 1 : 1 - Math.exp(-18 * dt);
-    speed.current = Math.min(7.5, dist * 16);
-    g.position.x += (a.x - g.position.x) * t;
-    g.position.z += (a.z - g.position.z) * t;
-    g.rotation.y += Math.atan2(Math.sin(a.yaw - g.rotation.y), Math.cos(a.yaw - g.rotation.y)) * t;
+    if (foot) {
+      const speedNow = dist > 2 ? 0 : Math.min(7.5, dist / Math.max(dt, 0.001));
+      speed.current += (speedNow - speed.current) * t;
+      g.position.set(pose.x, 0, pose.z);
+    } else {
+      speed.current = Math.min(7.5, dist * 16);
+      g.position.x += (a.x - g.position.x) * t;
+      g.position.z += (a.z - g.position.z) * t;
+    }
+    g.rotation.y +=
+      Math.atan2(Math.sin(pose.yaw - g.rotation.y), Math.cos(pose.yaw - g.rotation.y)) * t;
   });
   const skeleton = useRef<ReturnType<typeof joints> | null>(null);
   function sportPose(scene: Object3D) {
@@ -139,11 +148,12 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
     spin = useRef<Group>(null),
     shadow = useRef<Mesh>(null);
   const foot = site.sport === "football";
-  useFrame((_, dt) => {
-    const b = useSports.getState().matches.find((m) => m.court === court)?.ball;
-    if (!b || !ball.current || !spin.current || !shadow.current) return;
+  useFrame(({ clock }, dt) => {
+    const match = useSports.getState().matches.find((m) => m.court === court);
+    if (!match || !ball.current || !spin.current || !shadow.current) return;
+    const b = (foot ? footballFrame(match, clock.elapsedTime) : match).ball;
     const p = ball.current.position,
-      t = Math.hypot(p.x - b.x, p.z - b.z) > 3 ? 1 : 1 - Math.exp(-26 * dt);
+      t = foot || Math.hypot(p.x - b.x, p.z - b.z) > 3 ? 1 : 1 - Math.exp(-26 * dt);
     const dx = (b.x - p.x) * t,
       dz = (b.z - p.z) * t;
     spin.current.rotation.x += dz / (foot ? 0.25 : 0.145);

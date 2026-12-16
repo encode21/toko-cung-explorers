@@ -6,7 +6,14 @@ import { LOW_QUALITY } from "@/game/engine/quality";
 import { useOwnedInstancedMesh } from "@/game/engine/use-owned-instanced-mesh";
 
 type ModelName =
-  "zoo-portal" | "grove" | "clubhouse" | "court-seats" | "padel-tower" | "dugout" | "service-hall";
+  | "zoo-portal"
+  | "grove"
+  | "clubhouse"
+  | "court-seats"
+  | "padel-tower"
+  | "dugout"
+  | "gbk-interior"
+  | "service-hall";
 export type Placement = readonly [x: number, z: number, yaw?: number];
 const origin: Placement[] = [[0, 0]];
 
@@ -42,7 +49,7 @@ export function Landmarks({
       args={[source.geometry, source.material, placements.length]}
       dispose={null}
       receiveShadow
-      castShadow={!LOW_QUALITY}
+      castShadow={!LOW_QUALITY && name !== "gbk-interior"}
     />
   );
 }

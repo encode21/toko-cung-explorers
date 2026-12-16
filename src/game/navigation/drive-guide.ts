@@ -30,7 +30,7 @@ export function clearGuide() {
   if (useDriveGuide.getState().points.length) useDriveGuide.setState({ points: [], distance: 0 });
   last = -Infinity;
 }
-export function driveGuide(position: number[], now: number) {
+export function driveGuide(position: number[], now: number, arrivalRadius = 0) {
   const ride = vehicleFor(useMobility.getState().vehicles ?? [], connectionId);
   const truck = useTruckRoom.getState().mission?.truck;
   const from = ride
@@ -54,7 +54,7 @@ export function driveGuide(position: number[], now: number) {
           z: t,
           name: "Jalan Kampung",
         }))
-      : roadRoute(from, { x, z });
+      : roadRoute(from, { x, z }, arrivalRadius);
     const distance = points.reduce(
       (sum, p, i) => (i ? sum + Math.hypot(p.x - points[i - 1]!.x, p.z - points[i - 1]!.z) : 0),
       0,

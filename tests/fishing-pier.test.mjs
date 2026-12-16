@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FISHING_DECKS, FISHING_RAILS } from "../src/game/fishing/pier-layout.ts";
-import { FISHING_SPOT, fishingApproach } from "../src/game/fishing/model.ts";
+import {
+  FISHING_DROPOFF_RADIUS,
+  FISHING_ENTRANCE,
+  FISHING_SPOT,
+  fishingApproach,
+} from "../src/game/fishing/model.ts";
+import { roadRoute } from "../src/game/navigation/roads.ts";
 import { cityBusLegs } from "../src/game/world/bus-routes.ts";
 import {
   waterAt,
@@ -9,6 +15,27 @@ import {
   beachApproach,
   BEACH_DESTINATION,
 } from "../src/game/swimming/model.ts";
+
+test("drivers reach the gangway via Pesisir Barat and can walk on from either lane", () => {
+  const [x, , z] = FISHING_ENTRANCE;
+  for (const from of [
+    { x: 26, z: -11 },
+    { x: 0, z: 18 },
+    { x: -530, z: 4, yaw: Math.PI },
+  ]) {
+    const end = roadRoute(from, { x, z }, FISHING_DROPOFF_RADIUS).at(-1);
+    assert.equal(end.name, "Jl. Pesisir Barat");
+    assert.equal(end.z, FISHING_DECKS[0].z);
+  }
+  for (const lane of [-531.6, -528.4]) {
+    assert.deepEqual(roadRoute({ x: lane, z: z - 1 }, { x, z }, FISHING_DROPOFF_RADIUS), []);
+    assert.deepEqual(fishingApproach([lane, 0.83, z - 1]), FISHING_ENTRANCE);
+    assert.deepEqual(fishingApproach([lane, 0.83, z]), [-551, 0.2, -47]);
+  }
+  const north = roadRoute({ x: -528.4, z: -55, yaw: 0 }, { x, z }, FISHING_DROPOFF_RADIUS);
+  assert.equal(north.length, 2, "no detour around the block when arriving from Mahakam");
+  assert.equal(north.at(-1).z, z);
+});
 
 test("connected dry decks lead from the west coast to the fishing point above open sea", () => {
   assert(FISHING_DECKS[0].x + FISHING_DECKS[0].width / 2 > -540);
@@ -49,6 +76,7 @@ test("the beach and fishing arrows lead along dry land and the gangway in both d
   const beach = BEACH_DESTINATION.position;
   for (const [from, to, guide] of [
     [beach, FISHING_SPOT, fishingApproach],
+    [[-503, 0.83, -56], FISHING_SPOT, fishingApproach],
     [FISHING_SPOT, beach, beachApproach],
   ]) {
     let [x, , z] = from;

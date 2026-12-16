@@ -1,7 +1,15 @@
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
 import { siteAt, SITES } from "@/game/venues/layout";
-import { useSports, ownMatch, sportInput, strike } from "@/game/venues/sports";
+import {
+  footballFrame,
+  useSports,
+  ownMatch,
+  playingSport,
+  sportInput,
+  strike,
+} from "@/game/venues/sports";
+import { footballCamera } from "@/game/venues/football-motion";
 import { halteCameraCeiling } from "@/game/world/halte-camera";
 import { useGang, localGangId } from "@/game/gang/store";
 import { sameGang } from "@/game/gang/model";
@@ -216,6 +224,8 @@ function playerInsideStore({ x, y, z }: { x: number; y: number; z: number }) {
 }
 
 export function Player() {
+  const inMatch = useSports(playingSport);
+  const trackingFootball = useRef(false);
   const mountainSupport = useRef<number | null>(null);
   const lastVehicle = useRef<
     (RidePose & { id: string; room: string; exit: [number, number, number] | undefined }) | null
@@ -484,7 +494,7 @@ export function Player() {
     };
   }, [clock, drive, keys]);
 
-  useFrame(({ clock }, rawDelta) => {
+  useFrame(({ clock, size }, rawDelta) => {
     crashCamera.reset();
     const delta = Math.min(rawDelta, 0.05);
     const rb = body.current;
@@ -779,6 +789,7 @@ export function Player() {
       return;
     }
     const visitSite = siteAt(position.x, position.z);
+    if (!visitSite || !inMatch) trackingFootball.current = false;
     if (visitSite) {
       impact.current.recovered = true;
       spawnPlacement.current.finished = true;
@@ -805,14 +816,20 @@ export function Player() {
         rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
         rb.setTranslation(target, true);
         if (visual.current) visual.current.visible = false;
-        const centerX = ox + (round.football ? athlete.x * 0.6 + round.ball.x * 0.25 : 0);
-        const centerZ = oz + (round.football ? athlete.z * 0.68 + round.ball.z * 0.23 : 0);
-        camera.position.set(
-          centerX,
-          round.football ? 16 : 11.5,
-          centerZ + sign * (round.football ? 15 : 19),
-        );
-        camera.lookAt(centerX, 0, centerZ);
+        if (round.football) {
+          const frame = footballFrame(round, clock.elapsedTime);
+          const self = frame.players.find((p) => p.id === connectionId)!;
+          const view = footballCamera(self, frame.ball, sign, size.width / size.height);
+          const t = trackingFootball.current ? 1 - Math.exp(-12 * delta) : 1;
+          const goal = scratch.current.ideal;
+          camera.position.lerp(goal.set(ox + view.x, view.height, oz + view.z + view.offset), t);
+          lookAt.current.lerp(goal.set(ox + view.x, 0, oz + view.z), t);
+          camera.lookAt(lookAt.current);
+          trackingFootball.current = true;
+        } else {
+          camera.position.set(ox, 11.5, oz + sign * 19);
+          camera.lookAt(ox, 0, oz);
+        }
         syncTimer.current += delta;
         if (syncTimer.current > 0.12) {
           syncTimer.current = 0;
@@ -2151,7 +2168,7 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
+      {!inMatch && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
       <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
       <group ref={visual} position={[0, -0.83, 0]}>
         {!isDungeonRoom() && <MissionParcel />}

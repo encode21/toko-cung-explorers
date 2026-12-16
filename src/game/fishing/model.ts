@@ -1,6 +1,8 @@
 import { beachApproach } from "../swimming/model.ts";
 import type { TimingTarget } from "../timing-ring.ts";
 export const FISHING_SPOT: [number, number, number] = [-564, 0.2, -66];
+export const FISHING_ENTRANCE: [number, number, number] = [-534, 0, -47];
+export const FISHING_DROPOFF_RADIUS = 7;
 export const FISHING_RADIUS = 2.4;
 export const FISHING_DESTINATION = {
   id: "venue-fishing",
@@ -77,10 +79,14 @@ export function fishingPhase(cast: FishingCast | null, now: number) {
 export function fishingApproach(p: readonly number[]): [number, number, number] {
   const x = p[0]!,
     z = p[2]!;
-  if (x > -529) return beachApproach(p);
+  // Both lanes of Jl. Pesisir Barat are already at the coast.
+  if (x > -525) {
+    if (x <= -498 && z <= -51) return [-530, 0, -52];
+    return beachApproach(p);
+  }
   // Leave the headland before turning north, so the route stays out of the sea.
   if (x <= -540 && z > -40) return [-534, 0, Math.max(-20, Math.min(z, 5))];
-  if (x > -540) return Math.abs(z + 47) > 0.8 ? [-534, 0, -47] : [-551, 0.2, -47];
+  if (x > -540) return Math.abs(z + 47) > 0.8 ? FISHING_ENTRANCE : [-551, 0.2, -47];
   if (x > -561 && z < -54) return [-552, 0.2, -47];
   if (Math.abs(x - FISHING_SPOT[0]) > 0.6 && z >= -54) return [FISHING_SPOT[0], 0.2, -47];
   return FISHING_SPOT;

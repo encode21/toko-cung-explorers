@@ -7,12 +7,14 @@ import {
   CornerUpRight,
   Menu,
   MessageSquare,
+  Footprints,
   Smartphone,
   Undo2,
 } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useDriveGuide } from "@/game/navigation/drive-guide";
+import { FISHING_DROPOFF_RADIUS, FISHING_ENTRANCE } from "@/game/fishing/model";
 import { nextTurn, streetAt } from "@/game/navigation/roads";
 import { JAKARTA_DISTRICTS } from "@/game/world/jakarta";
 import { useGang } from "@/game/gang/store";
@@ -44,6 +46,10 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const police = useMobility((s) => s.traffic);
   const wait = police?.inspection;
   const guide = useDriveGuide();
+  const fishing = useGame((s) => s.waypoint === "venue-fishing" && !s.guidanceMuted);
+  const atPier =
+    fishing &&
+    Math.hypot(x - FISHING_ENTRANCE[0], z - FISHING_ENTRANCE[2]) <= FISHING_DROPOFF_RADIUS;
   const turn = nextTurn(guide.points);
   const Arrow = directions[turn.turn];
   const district = JAKARTA_DISTRICTS.find(
@@ -67,24 +73,34 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         <small>{street}</small>
       </button>
       <div className="drive-nav" data-hud-control>
-        {guide.points.length > 0 && (
+        {atPier ? (
           <>
-            <Arrow
-              aria-label={
-                {
-                  straight: "Lurus",
-                  left: "Belok kiri",
-                  right: "Belok kanan",
-                  back: "Putar balik",
-                }[turn.turn]
-              }
-            />
+            <Footprints />
             <div>
-              <strong>{distance(turn.meters)}</strong>
-              <span>{turn.street}</span>
+              <strong>Jalan kaki</strong>
+              <span>Ke ujung dermaga</span>
             </div>
-            {turn.meters + 5 < guide.distance && <small>{distance(guide.distance)}</small>}
           </>
+        ) : (
+          guide.points.length > 0 && (
+            <>
+              <Arrow
+                aria-label={
+                  {
+                    straight: "Lurus",
+                    left: "Belok kiri",
+                    right: "Belok kanan",
+                    back: "Putar balik",
+                  }[turn.turn]
+                }
+              />
+              <div>
+                <strong>{distance(turn.meters)}</strong>
+                <span>{turn.street}</span>
+              </div>
+              {turn.meters + 5 < guide.distance && <small>{distance(guide.distance)}</small>}
+            </>
+          )
         )}
         <StopGuidanceButton compact />
       </div>

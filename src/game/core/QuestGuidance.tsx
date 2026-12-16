@@ -3,7 +3,12 @@ import { driveGuide, clearGuide } from "../navigation/drive-guide";
 import { routeSample } from "../navigation/roads";
 import { gateApproach } from "@/game/gang/model";
 import { beachApproach, waterAt } from "@/game/swimming/model";
-import { fishingApproach } from "@/game/fishing/model";
+import {
+  FISHING_DROPOFF_RADIUS,
+  FISHING_ENTRANCE,
+  FISHING_SPOT,
+  fishingApproach,
+} from "@/game/fishing/model";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -183,6 +188,10 @@ export function QuestGuidance() {
     }
     const resolved = target.objective ? resolveObjective(target.objective) : null;
     const { waypoint, playerPos } = useGame.getState();
+    const fishing =
+      waypoint === "venue-fishing" &&
+      target.position[0] === FISHING_SPOT[0] &&
+      target.position[2] === FISHING_SPOT[2];
     let position = target.position;
     if (resolved)
       position =
@@ -190,7 +199,7 @@ export function QuestGuidance() {
           ? worldLandmarkFor(resolved.target, resolved.position)
           : resolved.position;
     else if (waypoint === "venue-beach") position = beachApproach(playerPos);
-    else if (waypoint === "venue-fishing") position = fishingApproach(playerPos);
+    else if (fishing) position = fishingApproach(playerPos);
     else if (waypoint === "gang-gate" || waypoint === "prolog-gate")
       position = gateApproach(playerPos, target.position);
     const valid = position?.length === 3 && position.every(Number.isFinite);
@@ -220,7 +229,13 @@ export function QuestGuidance() {
     // Aim from the rendered indicator, not a stale simulation snapshot.
     const dx = position[0] - feet.current.position.x;
     const dz = position[2] - feet.current.position.z;
-    const route = canRoute ? driveGuide(position, clock.elapsedTime) : null;
+    const route = canRoute
+      ? driveGuide(
+          fishing ? FISHING_ENTRANCE : position,
+          clock.elapsedTime,
+          fishing ? FISHING_DROPOFF_RADIUS : 0,
+        )
+      : null;
     const distance = route ? route.distance : Math.hypot(dx, dz);
     feet.current.children[0]!.visible = !route && !inWater;
     if (route) arrow.current.rotation.y = 0;
@@ -282,7 +297,8 @@ export function QuestGuidance() {
     }
     initialized.current = true;
 
-    halo.current.position.set(position[0], guidanceGroundY(position[1]), position[2]);
+    const goal = fishing ? FISHING_SPOT : position;
+    halo.current.position.set(goal[0], guidanceGroundY(goal[1]), goal[2]);
     // Continuous sine pulse has no expanding-ring reset/pop.
     const breath = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.8);
     halo.current.scale.setScalar(1 + breath * 0.025);

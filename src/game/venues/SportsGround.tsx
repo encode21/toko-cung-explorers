@@ -12,7 +12,6 @@ import { connectionId } from "@/net/channel-store";
 import { ownMatch, useSports } from "./sports";
 import { Landmarks, type Placement } from "./Landmarks";
 import { MatchView, Racket } from "./MatchView";
-import { LOW_QUALITY } from "@/game/engine/quality";
 
 const white = "#fffbe9",
   steel = "#273e43",
@@ -67,8 +66,6 @@ function courtParts(v: Site, cameraEnd: number) {
           put(k * 4, 1.3, s * 25, 0.15, 2.6, 0.15, white);
         }
         put(0, 2.6, s * 25, 8.2, 0.15, 0.15, white);
-        for (let j = -4; j <= 4; j += 0.25) put(j, 1.25, s * 26.6, 0.025, 2.5, 0.025, white);
-        for (let j = 0; j < 2.6; j += 0.25) put(0, j, s * 26.6, 8, 0.024, 0.024, white);
       } else {
         const service = tennis ? 6.4 : 7;
         line(0, s * service, tennis ? 8.23 : 10, 0.06);
@@ -217,90 +214,51 @@ function hall(v: Site) {
   }
   return { a, lights, crowns };
 }
+// Keep visitors inside the oval boards, including the corners of the rectangular floor.
+const perimeter = Array.from({ length: 48 }, (_, i) => {
+  const a = ((i + 0.5) * Math.PI) / 24;
+  const dx = 34 * Math.cos(a),
+    dz = -52 * Math.sin(a);
+  return (
+    <CuboidCollider
+      key={i}
+      args={[Math.hypot(dx, dz) * Math.sin(Math.PI / 48), 1.5, 0.14]}
+      rotation={[0, Math.atan2(-dz, dx), 0]}
+      position={[34 * Math.sin(a), 1.5, 52 * Math.cos(a) - 4]}
+    />
+  );
+});
 function Stadium() {
-  const tiers = useMemo(() => {
-    const parts: OutdoorPart[] = [slab([0, -0.29, 0], [112, 0.3, 144], "#7c827b")],
-      lights: OutdoorPart[] = [],
-      seats: OutdoorPart[] = [];
-    for (let i = 0; i < 96; i++) {
-      const a = (i * Math.PI) / 48,
-        s = Math.sin(a),
-        c = Math.cos(a);
-      const yaw = Math.atan2(s * 52, c * 36);
-      const arc = (r: number, h: number, height: number, depth: number, color: string) =>
-        slab([s * (36 + r), h, c * (52 + r)], [5.8, height, depth], color, yaw);
-      parts.push(
-        arc(8, 21, 0.65, 26, "#ece8dc"),
-        arc(16, 10, 21, 0.6, "#646b71"),
-        arc(10, 8, 0.9, 1, "#bc302f"),
-      );
-      if (i % 4 === 0) {
-        parts.push(arc(16, 12, 20, 0.85, "#c7cac6"));
-        lights.push(arc(-2, 20, 0.6, 0.4, white));
-      }
-      for (let k = 0; k < 16; k++) {
-        parts.push(
-          arc(
-            k,
-            1 + k * 0.86,
-            1.6,
-            1.75,
-            k === 7 || i % 9 === 0
-              ? "#c5bfac"
-              : k % 4 === 0
-                ? white
-                : k % 3
-                  ? "#c13b38"
-                  : "#dc5e38",
-          ),
-        );
-        if (k % 2 && i % 9 !== 0)
-          for (let j = -2; j <= 2; j++) {
-            const p = arc(
-              k,
-              2.1 + k * 0.86,
-              0.56,
-              0.42,
-              [white, "#17375a", "#e69350", "#9c252e"][(i + k + j + 4) % 4]!,
-            );
-            p.s[0] = 0.42;
-            p.p[0] += j * 0.9 * Math.cos(yaw);
-            p.p[2] -= j * 0.9 * Math.sin(yaw);
-            if (!LOW_QUALITY || j % 2 === 0) seats.push(p);
-          }
-      }
-    }
-    return { parts, lights, seats };
-  }, []);
+  const score = useSports((s) => {
+    const match = s.matches.find((m) => m.football && m.phase !== "lobby");
+    return match ? match.score.join("  –  ") : "GBK";
+  });
   return (
     <>
+      <Landmarks name="gbk-interior" />
+      <RigidBody type="fixed" colliders={false}>
+        {perimeter}
+        {[-1, 1].map((s) => (
+          <CuboidCollider key={s} args={[1, 1.2, 3.75]} position={[19.6 * s, 1.2, -4]} />
+        ))}
+      </RigidBody>
       <Landmarks
         name="dugout"
         placements={[
-          [-19, -4, Math.PI / 2],
-          [19, -4, -Math.PI / 2],
+          [-19.6, -4, Math.PI / 2],
+          [19.6, -4, -Math.PI / 2],
         ]}
       />
-      <OutdoorBatch items={tiers.parts} shadows={false} />
-      <OutdoorBatch items={tiers.seats} shape="foliage" shadows={false} />
-      <OutdoorBatch items={tiers.lights} shadows={false} material={lamp} />
-      <mesh position={[0, 0.012, -4]} rotation-x={-Math.PI / 2} scale={[27, 38, 1]}>
-        <ringGeometry args={[0.8, 1.09, 100]} />
-        <meshStandardMaterial color="#b95e4a" />
-      </mesh>
-      {Array.from({ length: 8 }, (_, i) => (
-        <mesh key={i} position={[0, 0.019, -4]} rotation-x={-Math.PI / 2} scale={[27, 38, 1]}>
-          <ringGeometry args={[0.8 + i * 0.041, 0.803 + i * 0.041, 100]} />
-          <meshBasicMaterial color={white} />
-        </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side} position={[0, 13, side * 59 - 4]} rotation-y={side > 0 ? Math.PI : 0}>
+          <Text fontSize={0.77} letterSpacing={0.08} position-y={1.37} color={white}>
+            GELORA BUNG KARNO
+          </Text>
+          <Text fontSize={2.4} position-y={-0.57} color={white}>
+            {score}
+          </Text>
+        </group>
       ))}
-      <mesh position={[0, 0.069, -4]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[4, 4.12, 48]} />
-        <meshBasicMaterial color={white} />
-      </mesh>
-      <Text position={[0, 13, -57]} fontSize={3.2} color={white}>
-        GELORA BUNG KARNO
-      </Text>
     </>
   );
 }

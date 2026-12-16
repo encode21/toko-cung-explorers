@@ -50,6 +50,7 @@ import { VenueHud } from "@/ui/hud/VenueHud";
 import VenueScene from "@/game/venues/VenueScene";
 import { SITES } from "@/game/venues/layout";
 import { useSports } from "@/game/venues/sports";
+import { footballCamera } from "@/game/venues/football-motion";
 import { connectionId } from "@/net/channel-store";
 import { newMatch, step } from "../../../relay/sports.mjs";
 import "@/styles.css";
@@ -84,11 +85,11 @@ function PhysicsCheck({ v }) {
   useFrame(({ camera }) => {
     if (useSports.getState().matches.length) {
       const f = v.fields[0];
-      const football = v.key === "gbk";
       const { players, ball } = useSports.getState().matches[0];
-      const cx = v.x + f.x + (football ? players[0].x * 0.6 + ball.x * 0.25 : 0);
-      const cz = v.z + f.z + (football ? players[0].z * 0.68 + ball.z * 0.23 : 0);
-      camera.position.set(cx, football ? 16 : 11.5, cz + (football ? 15 : 19));
+      const view = v.key === "gbk" ? footballCamera(players[0], ball, 1, camera.aspect) : null;
+      const cx = v.x + f.x + (view?.x ?? 0);
+      const cz = v.z + f.z + (view?.z ?? 0);
+      camera.position.set(cx, view?.height ?? 11.5, cz + (view?.offset ?? 19));
       camera.lookAt(cx, 0, cz);
     }
     const [x, , z] = v.spawn;

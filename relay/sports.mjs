@@ -21,6 +21,7 @@ function slot(p, m) {
   p.press = 0;
 }
 function reset(m, team) {
+  m.carrier = null;
   m.serve = team;
   m.pause = 0;
   m.bounces = 0;
@@ -159,10 +160,11 @@ function racket(m, inputs) {
 }
 function football(m, inputs) {
   const b = m.ball;
+  const carrier = m.players[m.carrier];
   const nearest = [0, 1].map(
     (t) =>
       m.players
-        .filter((p) => p.team === t && !p.keeper)
+        .filter((p) => p.team === t && !p.keeper && !p.cool)
         .sort((a, c) => distance(a, b) - distance(c, b))[0],
   );
   for (const p of m.players) {
@@ -170,19 +172,40 @@ function football(m, inputs) {
       s = side(p.team);
     if (p.id) move(m, p, i?.x ?? 0, i?.z ?? 0, 7.5);
     else if (p.keeper) chase(m, p, clamp(b.x, -3.5, 3.5), s * 23.6, 5.25);
-    else if (nearest[p.team] === p) chase(m, p, b.x + b.vx * 0.16, b.z + b.vz * 0.16, 5.8);
-    else
+    else if (p === carrier) move(m, p, -p.x * 0.05, -s, 5.8);
+    else if (nearest[p.team] === p && carrier?.team !== p.team) {
+      // Approach a dribbler at the shoulder instead of running through their centre.
+      let tx = b.x + b.vx * 0.16,
+        tz = b.z + b.vz * 0.16;
+      if (carrier) {
+        const dx = p.x - carrier.x,
+          dz = p.z - carrier.z;
+        const x = Math.sin(carrier.yaw),
+          z = Math.cos(carrier.yaw);
+        if (dx * x + dz * z < 0.35) {
+          const offset = dx * z - dz * x < 0 ? -0.85 : 0.85;
+          tx += z * offset;
+          tz -= x * offset;
+        }
+      }
+      chase(m, p, tx, tz, 5.8);
+    } else
       chase(
         m,
         p,
-        (p.slot % 2 ? 7 : -7) + b.x * 0.25,
+        // Stagger the two lines so opposing forwards and defenders never share an anchor.
+        (p.slot % 2 ? 1 : -1) * (p.slot < 2 ? 9 : 5) + b.x * 0.25,
         clamp(0.48 * b.z + s * (p.slot < 2 ? 8 : -8), -21, 21),
         4.7,
       );
   }
+  // A small advantage for the current dribbler prevents alternating touches on ties.
+  const reach = (p) => distance(p, b) - (p === carrier ? 0.18 : 0);
   const owner = m.players
     .filter((p) => !p.cool && distance(p, b) < (p.keeper ? 1.65 : 1.15))
-    .sort((a, c) => distance(a, b) - distance(c, b))[0];
+    .sort((a, c) => reach(a) - reach(c))[0];
+  if (carrier && owner && owner !== carrier) carrier.cool = 12;
+  m.carrier = null;
   if (owner) {
     const p = owner,
       s = side(p.team),
@@ -215,18 +238,14 @@ function football(m, inputs) {
       p.swing = 10;
       p.press = 0;
     } else {
-      const x = p.id ? (i?.x ?? 0) : -p.x * 0.05,
-        z = p.id ? (i?.z ?? 0) : -s;
-      const n = Math.hypot(x, z);
-      b.x = p.x + (n ? (x / n) * 0.68 : 0);
-      b.z = p.z + (n ? (z / n) * 0.68 : -s * 0.48);
-      b.vx = x * 3;
-      b.vz = z * 3;
-      if (!p.id) {
-        p.z = b.z + s * 0.51;
-        p.x = b.x - x * 0.4;
-        p.yaw = Math.atan2(x, z);
-      }
+      m.carrier = m.players.indexOf(p);
+      if (!p.id) p.yaw = Math.atan2(-p.x * 0.05, -s);
+      // Move only the ball towards the leading foot, even on a sudden reversal.
+      const dx = p.x + Math.sin(p.yaw) * 0.68 - b.x,
+        dz = p.z + Math.cos(p.yaw) * 0.68 - b.z;
+      const speed = Math.min(1 / dt, 12 / Math.max(0.001, Math.hypot(dx, dz)));
+      b.vx = dx * speed;
+      b.vz = dz * speed;
     }
   }
   b.x += b.vx * dt;
