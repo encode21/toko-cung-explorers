@@ -76,7 +76,7 @@ export function resetMobility() {
     error: "",
   });
 }
-export function mobilityAvailable() {
+export function mobilityAvailable(allowFishing = false) {
   const game = useGame.getState();
   return (
     useChannels.getState().playing &&
@@ -88,7 +88,7 @@ export function mobilityAvailable() {
     !useWarung.getState().inside &&
     !useMissions.getState().session.active?.truck?.driver &&
     !game.pendingTeleport &&
-    !useFishing.getState().open &&
+    (allowFishing || !useFishing.getState().open) &&
     !useDungeon.getState().transition &&
     useWorldEditor.getState().mode !== "EDITOR"
   );
@@ -113,13 +113,19 @@ export async function mobilityCommand(action: MobilityAction, extra: Record<stri
     if (ticket === generation) useMobility.setState({ busy: false });
   }
 }
-/** A regular poll can still carry the position from before reaching a stop or gate. */
-export async function syncMobilityPosition() {
+/** A regular poll can still carry the position from before reaching a stop, gate or pier. */
+export async function syncMobilityPosition(activity?: "fishing") {
   const ticket = generation;
   const channel = useChannels.getState().lease?.channel;
   await inFlight;
   const before = useMobility.getState();
-  if (!channel || ticket !== generation || before.busy || !mobilityAvailable()) return null;
+  if (
+    !channel ||
+    ticket !== generation ||
+    before.busy ||
+    !mobilityAvailable(activity === "fishing")
+  )
+    return null;
   await sendCommand("read", {});
   const after = useMobility.getState();
   if (

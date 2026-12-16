@@ -127,7 +127,11 @@ export function playCue(cue: SoundCue, level = 1) {
     (spec.sample && !sample ? 0.035 : spec.gain) * Math.min(1, level),
     t + (sample ? 0.008 : 0.015),
   );
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  if (cue === "water-plunge" && sample) {
+    // Preserve the impact and returning wash before fading the tail.
+    gain.gain.setValueAtTime(spec.gain * Math.min(1, level), t + 0.4);
+    gain.gain.linearRampToValueAtTime(0, t + duration);
+  } else gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
   source.connect(filter).connect(gain).connect(audioBus(spec.category));
   voices++;
   source.onended = () => {

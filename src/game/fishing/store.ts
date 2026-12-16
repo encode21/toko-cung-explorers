@@ -4,6 +4,7 @@ import { worldRequest } from "@/services/world/client";
 import { useProfile } from "@/identity/profile-store";
 import { useChannels, connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
+import { syncMobilityPosition } from "@/game/mobility/store";
 import { createId } from "@/lib/id";
 import {
   atFishingSpot,
@@ -61,8 +62,16 @@ async function request(action: Action, castId?: string, pull?: Pull) {
     error: null,
     pending: { action, castId, pull },
   });
-  const sent = performance.now();
   try {
+    // Refresh on casts and their retries only. A round trip during a pull would skew its timing.
+    if (action === "cast") {
+      const synced = await syncMobilityPosition("fishing");
+      if (ticket !== generation) return;
+      if (!atFishingSpot(useGame.getState().playerPos)) return closeFishing();
+      if (synced?.channel !== context.room || synced.connectionId !== context.connectionId)
+        throw new Error("Posisi belum terhubung. Coba lagi untuk memperbaruinya.");
+    }
+    const sent = performance.now();
     const data = await worldRequest<FishingSnapshot>("fishing", {
       ...context,
       action,

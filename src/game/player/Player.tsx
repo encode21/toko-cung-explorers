@@ -1918,14 +1918,15 @@ export function Player() {
       if (hit) finalDist = Math.max(CAM_MIN_DIST, hit.time_of_impact - CAM_COLLIDE_BIAS);
     }
 
-    // When a wall compresses the indoor orbit, seek a clear higher angle before
-    // allowing the lens into the avatar's face. Every candidate is still swept.
-    if (indoor && !isDungeonRoom() && finalDist < 1.8) {
-      for (const turn of [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
+    // Lift the view over a pier when it blocks the splash or the swimmer.
+    const byPier = water && water.depth > 1 && (swimming || (airborne && !flying)) && finalDist < 4;
+    if (byPier || (indoor && !isDungeonRoom() && finalDist < 1.8)) {
+      const reach = byPier ? 3.4 : 2.1;
+      for (const turn of byPier ? [0] : [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
         const candidate = v.safeDir.set(
-          Math.sin(yaw.current + turn) * 2.1,
-          Math.max(0.5, cameraCeiling - 0.2 - focusY),
-          Math.cos(yaw.current + turn) * 2.1,
+          Math.sin(yaw.current + turn) * reach,
+          byPier ? 3.9 : Math.max(0.5, cameraCeiling - 0.2 - focusY),
+          Math.cos(yaw.current + turn) * reach,
         );
         const length = candidate.length();
         candidate.normalize();

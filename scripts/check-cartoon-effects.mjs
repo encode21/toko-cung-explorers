@@ -31,7 +31,7 @@ await server.listen();
 const browser = await chromium.launch({
   headless: true,
   channel: "chrome",
-  args: ["--enable-unsafe-swiftshader"],
+  args: ["--enable-unsafe-swiftshader", "--disable-audio-output"],
 });
 const errors = [];
 try {

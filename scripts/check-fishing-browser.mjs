@@ -166,8 +166,19 @@ try {
     await press("Pengaturan memancing");
     await page.getByRole("radio", { name: "Pancing Sungai", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: /Tutup/ }).click();
+    await page.evaluate(() => (window.dropPierSync = true));
     await press("Lempar kail");
+    await page.getByText(/Posisi belum terhubung/).waitFor({ timeout: 4000 });
+    assert.equal(await page.evaluate(() => Object.keys(window.fishingBackend.casts).length), 0);
+    await press("Coba lagi");
     await page.waitForFunction(() => window.fishing.getState().data?.cast?.status === "waiting");
+    const syncs = await page.evaluate(() =>
+      window.obbyRequests.filter((r) => r.operation === "mobility").map((r) => r.data),
+    );
+    assert.equal(syncs.length, 2);
+    assert.equal(syncs[1].available, false, "fishing keeps carry invites disabled during sync");
+    const [x, , z] = syncs[1].position;
+    assert(Math.hypot(x + 564, z + 66) <= 2.4);
     await page.waitForTimeout(450);
     assert.equal(
       await page.evaluate(() => window.three.scene.getObjectByName("FishingTackle")?.visible),

@@ -2,7 +2,7 @@
 import { driveGuide, clearGuide } from "../navigation/drive-guide";
 import { routeSample } from "../navigation/roads";
 import { gateApproach } from "@/game/gang/model";
-import { beachApproach } from "@/game/swimming/model";
+import { beachApproach, waterAt } from "@/game/swimming/model";
 import { fishingApproach } from "@/game/fishing/model";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -204,10 +204,12 @@ export function QuestGuidance() {
     if (!player.current?.parent) player.current = scene.getObjectByName("Player") ?? null;
     if (player.current) player.current.getWorldPosition(livePosition);
     else livePosition.fromArray(useGame.getState().playerPos);
-    // Outdoor guidance stays on the ground when the player jumps.
-    livePosition.y = guidanceGroundY(
-      target.realm === "WORLD" ? 0 : livePosition.y - PLAYER_VISUAL_DROP,
-    );
+    // A ground-level marker floats over the swimmer's head below street level.
+    const water = target.realm === "WORLD" ? waterAt(livePosition.x, livePosition.z) : null;
+    const inWater = water && livePosition.y - PLAYER_VISUAL_DROP < water.surface;
+    livePosition.y = inWater
+      ? water.surface + 0.025
+      : guidanceGroundY(target.realm === "WORLD" ? 0 : livePosition.y - PLAYER_VISUAL_DROP);
     const delta = Math.min(rawDelta, 0.05);
     // Teleports/realm changes must not leave a trail across the world.
     const reset =
@@ -220,7 +222,7 @@ export function QuestGuidance() {
     const dz = position[2] - feet.current.position.z;
     const route = canRoute ? driveGuide(position, clock.elapsedTime) : null;
     const distance = route ? route.distance : Math.hypot(dx, dz);
-    feet.current.children[0]!.visible = !route;
+    feet.current.children[0]!.visible = !route && !inWater;
     if (route) arrow.current.rotation.y = 0;
     directionVisible.current = guidanceDirectionVisible(distance, directionVisible.current);
     if (directionVisible.current && !route) {
@@ -252,7 +254,7 @@ export function QuestGuidance() {
         groundPoint.z = feet.current.position.z + cos * along;
         // Include raised crosswalk / loading-bay paint as well as the paving itself.
         const y =
-          target.realm === "WORLD"
+          target.realm === "WORLD" && !inWater
             ? Math.max(0.13, avatarSurfaceY(groundPoint) + 0.025) - feet.current.position.y
             : 0;
         const p = route && routeSample(route.points, along * 2);

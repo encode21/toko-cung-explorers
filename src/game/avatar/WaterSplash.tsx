@@ -25,6 +25,7 @@ export function WaterSplash({
       elapsed: 0,
       travel: 0,
       airborne: false,
+      fallSpeed: 0,
     }),
     [],
   );
@@ -37,11 +38,9 @@ export function WaterSplash({
     const surface = flooded ? flood : (water?.surface ?? -Infinity);
     const depth = flooded ? flood - s.world.y : (water?.depth ?? 0);
     const distance = s.ready ? s.world.distanceTo(s.previous) : 0;
-    const travel =
-      flooded && s.ready
-        ? Math.hypot(s.world.x - s.previous.x, s.world.z - s.previous.z)
-        : distance;
+    const travel = Math.hypot(s.world.x - s.previous.x, s.world.z - s.previous.z);
     const speed = distance / Math.max(dt, 0.001);
+    const fallSpeed = (s.previous.y - s.world.y) / Math.max(dt, 0.001);
     const pose = typeof animation === "object" ? animation.current : animation;
     const airborne = pose === "Jump" || pose === "JumpFall";
     const wet = depth >= MIN_SPLASH_DEPTH && s.world.y < surface + 0.025 && (!flooded || !airborne);
@@ -51,9 +50,10 @@ export function WaterSplash({
       if (wet !== s.wet) {
         if ((!flooded && !s.flooded) || speed > 0.25 || (wet && s.airborne)) {
           const p = wet ? s.world : s.wetPoint;
-          const fallSpeed = (s.previous.y - s.world.y) / Math.max(dt, 0.001);
+          // The swim pose can replace the jump on the very frame the feet cross the surface.
+          const impact = Math.max(fallSpeed, s.fallSpeed);
           const kind = wet
-            ? fallSpeed > 2.5 && (airborne || s.airborne)
+            ? impact > 2.5 && (airborne || s.airborne || (!flooded && depth > 1))
               ? "plunge"
               : "entry"
             : "ripple";
@@ -61,7 +61,7 @@ export function WaterSplash({
             p.x,
             wet ? surface : p.y,
             p.z,
-            kind === "plunge" ? 1.5 : 0.55 + speed * 0.12,
+            kind === "plunge" ? Math.min(1.5, 0.65 + impact * 0.1) : 0.55 + speed * 0.12,
             kind,
           );
         }
@@ -74,6 +74,7 @@ export function WaterSplash({
     }
     if (wet) s.wetPoint.set(s.world.x, surface, s.world.z);
     if (distance >= 3) s.elapsed = s.travel = 0;
+    s.fallSpeed = s.ready && distance < 3 && !wet ? Math.max(0, fallSpeed) : 0;
     s.wet = wet;
     s.flooded = flooded;
     s.airborne = airborne;

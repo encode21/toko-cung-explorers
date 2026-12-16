@@ -50,7 +50,8 @@ try {
   browser = await chromium.launch({
     channel: "chrome",
     headless: true,
-    args: ["--enable-unsafe-swiftshader"],
+    // Keep the Web Audio clock running on headless machines with no output device.
+    args: ["--enable-unsafe-swiftshader", "--disable-audio-output"],
   });
   for (const [width, height, mobile] of [
     [1280, 720, false],
@@ -225,9 +226,34 @@ try {
     await walkTo("x", -556);
     await walkTo("z", -30.5);
     assert(!(await sample()).anim?.startsWith("Swim"), "standing on pier is dry");
+    const soundIndex = await page.evaluate(() => {
+      const { scene, camera, gl } = window.three;
+      const [drops, rings] = scene.getObjectByName("WaterContactPool").children;
+      let frames = 0;
+      const capture = () => {
+        const heights = rings.geometry.getAttribute("crestHeight");
+        if (!heights.array.subarray(0, rings.count).some(h => h > 0.7) || ++frames < 4) {
+          requestAnimationFrame(capture);
+          return;
+        }
+        gl.render(scene, camera);
+        window.impact = { drops: drops.count, image: gl.domElement.toDataURL("image/png").split(",")[1] };
+      };
+      requestAnimationFrame(capture);
+      return window.waterSoundStarts.length;
+    });
     await jump();
     await walkTo("z", -34);
     await page.waitForFunction(() => window.obbyQA.sample.anim?.startsWith("Swim"));
+    await page.waitForFunction(() => !!window.impact, null, { timeout: 3000 });
+    const impact = await page.evaluate(() => window.impact);
+    assert(impact.drops >= 10 && impact.drops <= 64);
+    await writeFile(`${output}/${label}-plunge.png`, Buffer.from(impact.image, "base64"));
+    const plunges = await page.evaluate(
+      (index) => window.waterSoundStarts.slice(index).filter(d => d > 1.3 && d < 1.5),
+      soundIndex,
+    );
+    assert.equal(plunges.length, 1, "each pier jump triggers one impact sound");
     await walkTo("x", -561.5);
     await page.waitForTimeout(500);
     assert((await sample()).anim?.startsWith("Swim"), "the former west rim is now open sea");

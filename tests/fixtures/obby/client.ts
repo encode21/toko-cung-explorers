@@ -18,6 +18,13 @@ export async function worldRequest(operation: string, data: unknown) {
     if (action === "deliveries") return { deliveryTrips: snapshot.warung!.deliveryTrips };
     return snapshot;
   }
+  if (operation === "mobility" && new URLSearchParams(location.search).has("fishing")) {
+    if (qa.dropPierSync) {
+      qa.dropPierSync = false;
+      throw new Error("Position sync interrupted");
+    }
+    return { vehicles: [], carries: [], flying: false, canFly: false, serverTime: Date.now() };
+  }
   if (operation === "fishing") return fishingRequest(data);
   if (operation === "warung" && qa.dailyRecap) return createSnapshot("management");
   if (operation === "daily-recap" && qa.dailyRecap) return qa.dailyRecap;

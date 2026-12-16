@@ -13,11 +13,14 @@ const spots = [
   { x: 122, z: 99, seed: 2 },
   { x: 99, z: 82, palm: true, scale: 1.4 },
 ];
+// Keep the shoreline step below the three-metre teleport threshold.
+const dryX = CITY_LAKE.x + CITY_LAKE.rx + 0.25;
+const wetX = CITY_LAKE.x + CITY_LAKE.rx - 1.5;
 export function Nature() {
   const [animations, setAnimations] = useState(["Idle", "Idle"]);
   const [actors, setActors] = useState([
-    [120, 0, 88],
-    [120, 0, 90],
+    [dryX, 0, 88],
+    [dryX, 0, 90],
   ]);
   const qa = (window as any).qa;
   qa.jump = (index: number, animation: string) =>
@@ -26,7 +29,7 @@ export function Nature() {
     setActors((old) =>
       old.map((p, i) =>
         i === index
-          ? [wet ? 116.5 : 120, wet ? waterAt(116.5, 88 + index * 2)!.floor : 0, 88 + index * 2]
+          ? [wet ? wetX : dryX, wet ? waterAt(wetX, 88 + index * 2)!.floor : 0, 88 + index * 2]
           : p,
       ),
     );
