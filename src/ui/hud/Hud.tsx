@@ -133,7 +133,7 @@ export function Hud() {
         <UsahaHud />
         <WarungSfx />
         <DisasterAlert />
-        <DailyRecapCard />
+        <DailyRecapCard visible={playing && !sheet} />
         <div
           className="mmo-topbar"
           style={{

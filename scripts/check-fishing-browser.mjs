@@ -432,10 +432,16 @@ try {
     await page.getByText("Kulakan oleh kurir").waitFor();
     await page.waitForTimeout(400);
     assert.equal(await page.locator(".daily-recap").count(), 0);
+    const seenDay = () => page.evaluate(() => localStorage.getItem("world-recap-seen:qa"));
+    assert.equal(await seenDay(), null, "A queued recap has not been seen yet");
     await page.screenshot({ path: `${output}/${label}-debit.png` });
-    await page.getByText("Rekap harian").waitFor({ timeout: 5000 });
+    const recap = page.getByRole("dialog", { name: "Rekap harian" });
+    await recap.waitFor({ timeout: 5000 });
     await page.waitForTimeout(300);
     assert.equal(await page.locator(".spending-notice").count(), 0);
+    assert.ok(await seenDay());
+    assert.equal(await recap.locator("time").getAttribute("datetime"), "2026-12-15");
+    assert.equal(await recap.locator(".daily-recap-result dd").innerText(), "Rp37.700");
     await page.screenshot({ path: `${output}/${label}-recap.png` });
     await press("Lihat laporan");
     await page.getByRole("button", { name: "Laba/rugi", pressed: true }).waitFor({ timeout: 4000 });

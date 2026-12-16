@@ -1,93 +1,144 @@
-.daily-recap {
+.game-panel.game-light.daily-recap {
+  --recap-top: calc(var(--game-edge-top, 8px) + 60px);
+  --game-text: 13px;
+  --game-title: 20px;
+  --world-panel: #fffdf8;
+  --world-panel-foreground: #6b4a33;
+  --world-muted: #79584d;
+  --world-outline: #e6dacb;
   position: absolute;
   z-index: 39;
-  top: max(var(--game-edge-top), min(12dvh, 80px));
-  left: 50%;
-  width: min(328px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
-  max-height: calc(86dvh - var(--game-edge-bottom));
+  top: var(--recap-top);
+  inset-inline: var(--game-edge-left, 8px) var(--game-edge-right, 8px);
+  margin-inline: auto;
+  width: min(348px, calc(100% - var(--game-edge-left, 8px) - var(--game-edge-right, 8px)));
+  max-height: calc(100% - var(--recap-top) - var(--game-edge-bottom, 8px));
   overflow: auto;
-  transform: translateX(-50%);
-  border: 3px solid #fffef5;
-  border-radius: 24px;
-  background: #fbf4e9;
-  color: #79584d;
-  box-shadow:
-    0 4px 0 #d8bda0,
-    0 8px 18px #43291f33;
-  pointer-events: auto;
-  animation: daily-recap-in 160ms ease-out;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c6b294 var(--world-panel);
+  border: 3px solid #fff;
+  border-radius: 22px;
+  background: var(--world-panel);
+  color: var(--world-panel-foreground);
+  box-shadow: 0 6px 22px #402d2038;
+  color-scheme: light;
 }
-.daily-recap header {
+.daily-recap > * {
+  flex: none;
+}
+.daily-recap-heading {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 9px 16px;
   background: #e9d8b7;
-  padding: 7px 14px;
-  font-size: 12px;
-  font-weight: 700;
+  border-bottom: 1px solid var(--world-outline);
 }
-.daily-recap .phone-app-artwork {
-  width: 48px;
-  height: 48px;
+.daily-recap-heading .phone-app-artwork {
+  flex: none;
+  width: 46px;
+  height: 46px;
 }
-.daily-recap strong {
-  display: block;
-  font-size: 19px;
-  font-weight: 800;
-}
-.daily-recap dl {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  row-gap: 5px;
-  margin: 12px 16px;
-  font-size: 14px;
-  font-weight: 700;
-}
-.daily-recap dd {
+.daily-recap-heading h2 {
   margin: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.daily-recap dl > :nth-last-child(-n + 2) {
-  border-top: 2px dashed #e6dacb;
-  padding-top: 6px;
-  font-size: 16px;
+  font-size: 20px;
+  line-height: 1.25;
   font-weight: 800;
 }
-.daily-recap-up {
-  color: #39744d;
+.daily-recap-heading time {
+  display: block;
+  margin-top: 2px;
+  color: var(--world-muted);
+  font-size: 12px;
+  font-weight: 650;
 }
-.daily-recap-down {
-  color: #b53626;
+.daily-recap-ledger {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.daily-recap-ledger > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+}
+.daily-recap-ledger dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+.daily-recap-result {
+  margin-top: 3px;
+  padding-top: 7px;
+  border-top: 1px dashed #c6b294;
+  font-weight: 800;
+}
+.daily-recap-result[data-result="Laba"] {
+  color: #52663b;
+}
+.daily-recap-result[data-result="Rugi"] {
+  color: #98573a;
+}
+.daily-recap-result dd {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.3;
 }
 .daily-recap-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   gap: 8px;
-  margin: 0 12px 12px;
+  padding: 0 16px 14px;
 }
-.daily-recap-actions .game-button {
-  flex: 1;
+.daily-recap.game-light .game-button {
   min-height: 44px;
-  border: 1px solid #e6dacb;
-  border-radius: 14px;
-  background: #fff;
-  color: #79584d;
-  font-weight: 800;
+  touch-action: manipulation;
 }
-.daily-recap-actions .daily-recap-primary {
-  flex: 1.4;
-  background: #39bedc;
-  border-color: #39bedc;
+.daily-recap .game-button:not(.game-button-soft) {
   color: #103f50;
 }
-@keyframes daily-recap-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -8px);
+.daily-recap .game-button:hover {
+  background: #67d0e6;
+}
+.daily-recap .game-button.game-button-soft:hover {
+  background: #fff0ce;
+}
+.daily-recap .game-button:focus-visible {
+  outline: 3px solid #16839c;
+  outline-offset: 2px;
+}
+.daily-recap .game-button:active {
+  transform: translateY(1px);
+}
+@media (max-height: 500px) {
+  .game-panel.game-light.daily-recap {
+    --recap-top: calc(var(--game-edge-top, 8px) + 4px);
+  }
+  .daily-recap-heading {
+    padding-block: 5px;
+  }
+  .daily-recap-ledger {
+    padding-block: 8px;
+  }
+  .daily-recap-actions {
+    padding-bottom: 10px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .daily-recap {
-    animation: none;
+    animation: daily-recap-in 180ms ease-out;
+  }
+  @keyframes daily-recap-in {
+    from {
+      opacity: 0.6;
+      transform: translateY(-6px);
+    }
   }
 }
