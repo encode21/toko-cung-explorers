@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
-import { isMotorcycle } from "../vehicles/motorcycles";
+import { MotorcycleBody } from "../assets/MotorcycleBody";
+import { hasMotorcycleBody } from "../vehicles/motorcycles";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -64,7 +65,7 @@ export function RoadBeams({ kind }: { kind: VehicleKind }) {
       beam.getWorldPosition(position).distanceToSquared(camera.position) < 45 * 45;
     beam.material.opacity = 0.235 * sceneLighting.street ** 2;
   });
-  if (isMotorcycle(kind) || !x) return null;
+  if (hasMotorcycleBody(kind) || !x) return null;
   return (
     <mesh ref={mesh} name="TwinRoadBeams" rotation-x={-Math.PI / 2} position={[0, 0.064, z + 6]}>
       <planeGeometry args={[14 * x, 12]} />
@@ -82,16 +83,19 @@ export function RoadBeams({ kind }: { kind: VehicleKind }) {
 /** Lens geometry follows the same +Z-forward contract as every existing traffic vehicle. */
 export function VehicleLights({
   kind,
+  color,
+  glossy,
   rideId,
 }: {
   kind: VehicleKind;
+  color: string;
+  glossy: boolean;
   rideId?: string | undefined;
 }) {
   const root = useRef<Group>(null);
   const brake = useRef({ speed: 0, glow: 0 });
   const velocity = kind === "cung-velocity";
   const imperial = kind === "cung-imperial";
-  const eclipse = kind === "cung-eclipse";
   const showroomCar = velocity || imperial;
   const blueprint = carBlueprint(kind);
   const sculpted = blueprint && sculptedNose(blueprint);
@@ -112,7 +116,7 @@ export function VehicleLights({
     },
     [front, rear],
   );
-  const bike = isMotorcycle(kind);
+  const bike = hasMotorcycleBody(kind);
   const d = VEHICLE_DEFINITIONS[kind];
   const { x, y, z, round } = d.headlights;
   useLayoutEffect(() => {
@@ -134,6 +138,14 @@ export function VehicleLights({
     b.speed = speed;
     rear.emissiveIntensity = sceneLighting.street * 2 + b.glow * 2.6;
   });
+  if (bike) {
+    return (
+      <>
+        <group ref={root} name="VehicleHeadlights" position={[0, y, z]} />
+        <MotorcycleBody model={kind} color={color} glossy={glossy} lights={{ front, rear }} />
+      </>
+    );
+  }
   return (
     <group ref={root} name="VehicleHeadlights" position={[0, y, z]}>
       {kind === "baja-ev" ? (
@@ -162,34 +174,24 @@ export function VehicleLights({
             ) : (
               <mesh
                 position={
-                  eclipse
-                    ? [0, 0, 0.036]
-                    : blueprint
-                      ? [0, round ? 0 : 0.045, blueprint === "city-car" ? 0.111 : 0.08]
-                      : [0, 0, 0]
+                  blueprint
+                    ? [0, round ? 0 : 0.045, blueprint === "city-car" ? 0.111 : 0.08]
+                    : [0, 0, 0]
                 }
-                scale-z={eclipse ? 0.17 : 1}
                 rotation-x={blueprint === "pickup" ? Math.PI / 2 : 0}
-                rotation-z={
-                  bike && x !== 0
-                    ? -Math.sign(offset) * 0.2
-                    : blueprint && !round
-                      ? Math.sign(offset) * 0.095
-                      : 0
-                }
-                rotation-y={bike && x !== 0 ? Math.sign(offset) * 0.5 : 0}
+                rotation-z={blueprint && !round ? Math.sign(offset) * 0.095 : 0}
               >
                 {blueprint === "pickup" ? (
                   <cylinderGeometry args={[0.145, 0.145, 0.018, 24]} />
                 ) : round ? (
-                  <sphereGeometry args={[eclipse ? 0.05 : 0.16, 12, 8]} />
+                  <sphereGeometry args={[0.16, 12, 8]} />
                 ) : blueprint ? (
                   <boxGeometry args={[blueprint === "city-car" ? 0.21 : 0.405, 0.037, 0.018]} />
                 ) : (
                   <boxGeometry
                     args={[
-                      bike ? 0.2 : kind === "truck" || kind === "mpv" ? 0.29 : 0.42,
-                      bike ? 0.045 : kind === "mpv" ? 0.08 : kind === "car" ? 0.12 : 0.17,
+                      kind === "truck" || kind === "mpv" ? 0.29 : 0.42,
+                      kind === "mpv" ? 0.08 : kind === "car" ? 0.12 : 0.17,
                       kind === "mpv" ? 0.008 : 0.025,
                     ]}
                   />
@@ -205,31 +207,22 @@ export function VehicleLights({
                 <primitive attach="material" object={rear} />
               </mesh>
             ) : (
-              !eclipse &&
-              (!bike || offset === -x) && (
-                <mesh
-                  position={[
-                    bike ? -offset : 0,
-                    bike
-                      ? (kind === "sport-bike" ? 0.94 : kind === "scooter" ? 0.8 : 0.68) - y
-                      : blueprint
-                        ? 0.035
-                        : -0.01,
-                    bike ? -z - 1.02 : -z - d.size[2] / 2 + (blueprint ? -0.057 : 0.04),
-                  ]}
-                >
-                  <boxGeometry
-                    args={
-                      bike
-                        ? [0.22, 0.065, 0.025]
-                        : blueprint
-                          ? [round || blueprint === "city-car" ? 0.18 : 0.4, 0.045, 0.016]
-                          : [0.25, 0.14, 0.025]
-                    }
-                  />
-                  <primitive attach="material" object={rear} />
-                </mesh>
-              )
+              <mesh
+                position={[
+                  0,
+                  blueprint ? 0.035 : -0.01,
+                  -z - d.size[2] / 2 + (blueprint ? -0.057 : 0.04),
+                ]}
+              >
+                <boxGeometry
+                  args={
+                    blueprint
+                      ? [round || blueprint === "city-car" ? 0.18 : 0.4, 0.045, 0.016]
+                      : [0.25, 0.14, 0.025]
+                  }
+                />
+                <primitive attach="material" object={rear} />
+              </mesh>
             )}
           </group>
         ))
@@ -256,12 +249,6 @@ export function VehicleLights({
             <primitive attach="material" object={rear} />
           </mesh>
         ))}
-      {eclipse && (
-        <mesh position={[0, 0.947 - y, -1.161 - z]}>
-          <boxGeometry args={[0.18, 0.036, 0.012]} />
-          <primitive attach="material" object={rear} />
-        </mesh>
-      )}
     </group>
   );
 }

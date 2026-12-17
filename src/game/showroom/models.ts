@@ -1,9 +1,10 @@
+import { MOTORCYCLES } from "../vehicles/motorcycles.ts";
 import type { VehicleKind } from "../vehicles/definitions.ts";
 
 export const SHOWROOM_MODELS = {
   "cung-velocity": { name: "Velocity R", category: "Mobil sport", color: "#75d922" },
   "cung-imperial": { name: "Imperial GT", category: "Mobil mewah", color: "#202126" },
-  "cung-eclipse": { name: "Eclipse RS", category: "Motor sport", color: "#e7e3ef" },
+  "cung-eclipse": { ...MOTORCYCLES["cung-eclipse"], category: "Motor sport" },
 } as const;
 
 export type ShowroomModel = keyof typeof SHOWROOM_MODELS;
@@ -33,16 +34,17 @@ export const SHOWROOM_EXHIBITS = [
     yaw: -0.32,
     cameraAngle: 0.48,
   },
-  {
-    ...SHOWROOM_MODELS["cung-eclipse"],
-    id: "cung-eclipse",
-    model: "cung-eclipse",
-    kind: "showroom",
+  ...(["motorcycle", "scooter", "sport-bike", "cung-eclipse"] as const).map((model, index) => ({
+    ...MOTORCYCLES[model],
+    model,
+    kind: model === "cung-eclipse" ? ("showroom" as const) : ("motor" as const),
+    category:
+      model === "motorcycle" ? "Skuter retro" : model === "scooter" ? "Skuter maxi" : "Motor sport",
     x: 10.7,
-    z: 3.9,
-    yaw: -0.65,
-    cameraAngle: -0.72,
-  },
+    z: 1.92 + index * 1.32,
+    yaw: -1.42,
+    cameraAngle: -0.48,
+  })),
   {
     id: "kancil",
     model: "city-car",
@@ -82,7 +84,7 @@ export const SHOWROOM_EXHIBITS = [
 ] as const satisfies readonly {
   id: string;
   model: VehicleKind;
-  kind: "showroom" | "car";
+  kind: "showroom" | "car" | "motor";
   name: string;
   category: string;
   color: string;

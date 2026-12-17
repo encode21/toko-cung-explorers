@@ -17,10 +17,14 @@ import { CarFront, Move, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { Box3, Vector3, type Group } from "three";
 import { carBlueprint } from "@/game/vehicles/blueprints";
 import { VehiclePlates } from "@/game/assets/VehiclePlates";
+import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
 import { StyledBatch } from "@/game/assets/StyledBatch";
-import { vehicleParts, type VehicleKind } from "@/game/assets/vehicles";
+import { BusModel } from "@/game/world/BusModel";
+import { Helicopter } from "@/game/mountain/Helicopter";
+import type { PreviewModel } from "@/game/showroom/catalog";
+import { vehicleParts } from "@/game/assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
-import { isMotorcycle } from "@/game/vehicles/motorcycles";
+import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
 import { GarageVehicleStage } from "./GarageVehicleStage";
 
@@ -69,7 +73,7 @@ function VehicleScene({
   onReady,
   onError,
 }: {
-  model: VehicleKind | null;
+  model: PreviewModel | null;
   color: string;
   view: View;
   variant: PreviewVariant;
@@ -77,11 +81,12 @@ function VehicleScene({
   onError: () => void;
 }) {
   const blueprint = model && carBlueprint(model);
+  const roadModel = model === "bus" || model === "helicopter" ? null : model;
   const parts = useMemo(
-    () => (model ? vehicleParts(model, color, false, true) : []),
-    [model, color],
+    () => (roadModel ? vehicleParts(roadModel, color, false, true) : []),
+    [roadModel, color],
   );
-  const sizeInMeters = model ? VEHICLE_DEFINITIONS[model].size : null;
+  const sizeInMeters = roadModel ? VEHICLE_DEFINITIONS[roadModel].size : null;
   const { camera, gl, invalidate, size } = useThree();
   const vehicle = useRef<Group>(null);
   const corners = useRef<Vector3[]>([]);
@@ -100,10 +105,16 @@ function VehicleScene({
 
   useLayoutEffect(() => {
     // Start at the three-quarter angle used by the catalog thumbnails.
-    const bike = model !== null && isMotorcycle(model);
+    const bike = model !== null && hasMotorcycleBody(model);
     const [x, y, z] = bike ? [3.6, 1.35, 3.6] : [5.55, 2.59, 6.45];
     const targetY =
-      variant === "garage" && sizeInMeters ? sizeInMeters[1] * 0.44 : bike ? 0.7 : 0.66;
+      variant === "garage" && sizeInMeters
+        ? sizeInMeters[1] * 0.44
+        : !roadModel
+          ? 1.75
+          : bike
+            ? 0.7
+            : 0.66;
     const yaw = Math.atan2(x, z) + view.yaw;
     const pitch = Math.atan2(y, Math.hypot(x, z)) + view.pitch;
     const towardCamera = new Vector3(
@@ -130,7 +141,7 @@ function VehicleScene({
     camera.position.y += targetY;
     camera.lookAt(0, targetY, 0);
     invalidate();
-  }, [camera, invalidate, model, size.height, size.width, sizeInMeters, variant, view]);
+  }, [camera, invalidate, model, roadModel, size.height, size.width, sizeInMeters, variant, view]);
 
   useFrame(() => {
     if (rendered.current) return;
@@ -157,7 +168,14 @@ function VehicleScene({
       )}
       {model && (
         <group key={model} ref={vehicle}>
-          <StyledBatch items={parts} glossy={!!blueprint} />
+          {model === "bus" ? (
+            <BusModel />
+          ) : model === "helicopter" ? (
+            <Helicopter />
+          ) : (
+            <StyledBatch items={parts} glossy={!!blueprint} />
+          )}
+          {hasMotorcycleBody(model) && <MotorcycleBody model={model} color={color} glossy />}
           {blueprint && <VehiclePlates model={blueprint} />}
         </group>
       )}
@@ -172,7 +190,7 @@ export function ShowroomVehiclePreview({
   image,
   variant = "studio",
 }: {
-  model: VehicleKind | null;
+  model: PreviewModel | null;
   name: string;
   color: string;
   image: string | undefined;
@@ -291,7 +309,7 @@ export function ShowroomVehiclePreview({
             <Canvas
               frameloop="demand"
               dpr={[1, 1.5]}
-              camera={{ fov: fieldOfView, near: 0.1, far: 40 }}
+              camera={{ fov: fieldOfView, near: 0.1, far: 100 }}
               gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
             >
               <VehicleScene

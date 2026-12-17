@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Box, Camera, CarFront, Check } from "lucide-react";
-import { useGarasi, type GarasiItem } from "@/game/garasi/store";
+import { useGarasi } from "@/game/garasi/store";
 import { SHOWROOM_NAME } from "@/game/showroom/layout";
 import { clearShowroomCatalogFrame, setShowroomCatalogFrame } from "@/game/showroom/catalog-camera";
-import {
-  isShowroomModel,
-  regularVehicleImage,
-  showroomVehicleImage,
-  SHOWROOM_EXHIBITS,
-} from "@/game/showroom/models";
+import { SHOWROOM_EXHIBITS } from "@/game/showroom/models";
+import { showroomVehicles, type VehicleOffer } from "@/game/showroom/catalog";
+import { ojekCommand, useOjek } from "@/game/ojek/store";
+import { useWarung, warungCommand } from "@/game/warung/store";
 import {
   equipShowroomGear,
   loadShowroomCatalog,
   purchaseShowroomItem,
   useShowroomShop,
 } from "@/game/showroom/shop";
-import { VEHICLE_DEFINITIONS, type VehicleKind } from "@/game/vehicles/definitions";
+import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { rupiah } from "@/game/warung/model";
 import { createId } from "@/lib/id";
 import { useHud } from "@/state/hud-store";
@@ -27,38 +25,15 @@ import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
 import "./showroom-panel.css";
 
-type VehicleOffer = {
-  id: string;
-  kind: "car" | "showroom";
-  model: VehicleKind;
-  name: string;
-  category: string;
-  color: string;
-  image?: string | undefined;
-  item: GarasiItem | undefined;
-};
-
 type Purchase = {
-  kind: VehicleOffer["kind"] | ShowroomGearKind;
+  kind: Exclude<VehicleOffer["kind"], "display"> | ShowroomGearKind;
+  slot?: number | undefined;
+  replaces?: string | undefined;
   id: string;
   name: string;
   price: number;
   requestId: string;
 };
-
-function regularCar(item: GarasiItem): VehicleOffer {
-  const model = item.model;
-  return {
-    id: item.id,
-    kind: "car",
-    model: model && Object.hasOwn(VEHICLE_DEFINITIONS, model) ? (model as VehicleKind) : "car",
-    name: item.name,
-    color: item.color,
-    category: "Mobil",
-    image: regularVehicleImage(item.id),
-    item,
-  };
-}
 
 export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
   const [selected, setSelected] = useState<string>(useShowroomShop.getState().selected);
@@ -70,47 +45,38 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
   const [compact, setCompact] = useState(false);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const { data, busy, error } = useGarasi();
+  const ojek = useOjek((s) => s.data);
+  const warung = useWarung((s) => s.data);
   const setSheet = useHud((s) => s.setSheet);
   const refresh = useCallback(async () => {
     setQuoteState("loading");
-    const snapshot = await loadShowroomCatalog();
+    const [snapshot] = await Promise.all([
+      loadShowroomCatalog(),
+      !gear && ojekCommand("read"),
+      !gear && warungCommand("read"),
+    ]);
     setQuoteState(snapshot ? "ready" : "unavailable");
-  }, []);
+  }, [gear]);
   useEffect(() => void refresh(), [refresh]);
 
   const quote = quoteState === "ready" ? data : null;
-  const exhibits = SHOWROOM_EXHIBITS.map<VehicleOffer>(
-    ({ id, kind, model, name, category, color }) => ({
-      id,
-      kind,
-      model,
-      name,
-      category,
-      color,
-      image: isShowroomModel(id) ? showroomVehicleImage(id) : regularVehicleImage(id),
-      item: quote?.catalog[kind]?.find((item) => item.id === id),
-    }),
-  );
-  const otherCars = quote?.catalog.car
-    .filter(({ id }) => !exhibits.some((exhibit) => exhibit.id === id))
-    .map(regularCar);
-  const vehicles = [...exhibits, ...(otherCars ?? [])];
-  const vehicle = vehicles.find((item) => item.id === selected) ?? exhibits[0]!;
+  const vehicles = showroomVehicles(quote, ojek, warung);
+  const vehicle = vehicles.find((item) => item.id === selected) ?? vehicles[0]!;
   const offer = vehicle.item;
   const cash = quote?.garasi.cash;
-  const ownsVehicle = ({ kind, id }: VehicleOffer) =>
-    quote?.garasi.owned.some((item) => item.kind === kind && item.itemId === id);
-  const orderedVehicles = [
-    ...vehicles.filter(ownsVehicle),
-    ...vehicles.filter((item) => !ownsVehicle(item)),
-  ];
-  const owned = ownsVehicle(vehicle);
+  const owned = vehicle.owned;
   const canPay = (price: number) =>
     Boolean(quote?.garasi.hasWarung && cash != null && cash >= price);
   const pending = buying || busy;
   const vehicleView = !gear;
   const exhibit = SHOWROOM_EXHIBITS.find(({ id }) => id === vehicle.id);
   const live = vehicleView && Boolean(exhibit) && !compact && orbitVehicle !== vehicle.id;
+
+  useLayoutEffect(() => {
+    stage?.parentElement
+      ?.querySelector('.showroom-shop-choice[aria-pressed="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [stage, vehicle.id, owned, quoteState]);
 
   useLayoutEffect(() => {
     const viewport = stage?.closest(".world-viewport");
@@ -134,23 +100,42 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
     };
   }, [exhibit, live, stage]);
 
-  function startPurchase(kind: Purchase["kind"], id: string, name: string, price: number) {
-    if (pending || !canPay(price)) return;
+  function startPurchase(
+    kind: Purchase["kind"] | "display",
+    id: string,
+    name: string,
+    price: number,
+  ) {
+    if (kind === "display" || pending || !canPay(price)) return;
     setNotice("");
-    setOrder({ kind, id, name, price, requestId: createId() });
+    setOrder({
+      kind,
+      id,
+      name,
+      price,
+      requestId: createId(),
+      slot: vehicle.slot,
+      replaces: gear ? undefined : vehicle.replaces,
+    });
   }
 
   async function confirmPurchase() {
     if (!order || pending || !canPay(order.price)) return;
+    setNotice("");
     setBuying(true);
     try {
-      if (await purchaseShowroomItem(order.kind, order.id, order.requestId)) {
+      if (await purchaseShowroomItem(order.kind, order.id, order.requestId, order.slot)) {
         setNotice(
-          order.kind === "car" || order.kind === "showroom"
+          vehicleView
             ? `${order.name} sudah masuk Garasi.`
             : `${order.name} berhasil dibeli dan dipakai.`,
         );
         setOrder(null);
+      } else if (order.kind === "motor" || order.kind === "niaga") {
+        setNotice(
+          (order.kind === "motor" ? useOjek.getState().error : useWarung.getState().error) ||
+            "Pembelian gagal. Coba lagi.",
+        );
       }
     } finally {
       setBuying(false);
@@ -184,23 +169,26 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
         )}
         <span>
           <strong>{item.name}</strong>
-          {ownsVehicle(item) ? (
+          {item.owned ? (
             <small className="showroom-shop-choice-owned">Sudah dimiliki</small>
+          ) : item.item ? (
+            <small>{rupiah(item.item.price)}</small>
           ) : (
-            item.item && <small>{rupiah(item.item.price)}</small>
+            quote && <small>Pratinjau</small>
           )}
         </span>
       </button>
     ));
 
   const confirmation = order
-    ? `Beli ${order.name} seharga ${rupiah(order.price)} dari Kas usaha?`
+    ? `Beli ${order.name} seharga ${rupiah(order.price)} dari Kas usaha?${order.replaces ? ` Menggantikan ${order.replaces}.` : ""}`
     : null;
   const shortfall =
     vehicleView && offer && !owned && cash != null && cash < offer.price
       ? `Kas usaha kurang ${rupiah(offer.price - cash)}.`
       : null;
-  const feedback = notice || confirmation || shortfall;
+  const feedback =
+    notice || confirmation || (vehicleView && !owned && vehicle.blocked) || shortfall;
   const actions = (
     <>
       {feedback && (
@@ -230,12 +218,12 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
           <GameButton onClick={() => setSheet("garasi")} disabled={pending}>
             Buka Garasi
           </GameButton>
-        ) : quote && !quote.garasi.hasWarung ? (
+        ) : vehicleView && !offer && quote ? null : quote && !quote.garasi.hasWarung ? (
           <GameButton onClick={() => setSheet("warung")}>Buka Warungku</GameButton>
         ) : vehicleView && offer ? (
           <GameButton
             onClick={() => startPurchase(vehicle.kind, vehicle.id, vehicle.name, offer.price)}
-            disabled={pending || !canPay(offer.price)}
+            disabled={pending || !!vehicle.blocked || !canPay(offer.price)}
           >
             <KasMoneyIcon className="showroom-shop-payment-icon" />
             <strong>{rupiah(offer.price)}</strong>
@@ -258,9 +246,9 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
             ? "Memuat koleksi…"
             : !quote
               ? "Katalog belum tersedia."
-              : !quote.garasi.hasWarung
-                ? "Buka warung untuk membeli dengan Kas usaha."
-                : "Kendaraan ini belum tersedia untuk dibeli.")}
+              : unavailable
+                ? "Kendaraan ini hanya untuk pratinjau."
+                : "Buka warung untuk membeli dengan Kas usaha.")}
       </p>
     ) : null;
 
@@ -312,15 +300,24 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
                 <h3>{vehicle.name}</h3>
                 <div className="showroom-shop-specs">
                   <span>{vehicle.category}</span>
-                  <span>{VEHICLE_DEFINITIONS[vehicle.model].seats.length} kursi</span>
+                  {vehicle.model !== "bus" && vehicle.model !== "helicopter" && (
+                    <span>{VEHICLE_DEFINITIONS[vehicle.model].seats.length} kursi</span>
+                  )}
                 </div>
                 {offer?.blurb && <p className="showroom-shop-blurb">{offer.blurb}</p>}
               </div>
               {status}
               {actions}
             </section>
-            <nav className="showroom-shop-models" aria-label="Koleksi Cung Motor">
-              {vehicleChoices(orderedVehicles)}
+            <nav
+              className="showroom-shop-models"
+              aria-label="Koleksi Cung Motor"
+              onWheel={(event) => {
+                if (event.ctrlKey || event.shiftKey || event.deltaX) return;
+                event.currentTarget.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+              }}
+            >
+              {vehicleChoices(vehicles)}
             </nav>
           </div>
         </div>

@@ -12,11 +12,12 @@ const RED = "#d9473f",
   GLASS = "#193e50";
 
 /** A compact civilian helicopter. Boarding is beside the cabin, clear of the skids. */
-export function Helicopter({ location }: { location: WorldLocation }) {
+export function Helicopter({ location }: { location?: WorldLocation }) {
   const rotor = useRef<Group>(null),
     tailRotor = useRef<Group>(null),
     cabin = useRef<Group>(null);
   useFrame((_, delta) => {
+    if (!location) return;
     const flight = useMountain.getState().flight;
     const active = !!flight && flight.from === location;
     if (rotor.current) rotor.current.rotation.y += delta * (active ? 38 : 2.2);
@@ -28,10 +29,12 @@ export function Helicopter({ location }: { location: WorldLocation }) {
     }
   });
   return (
-    <group name={`Helicopter-${location}`}>
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[1.05, 0.9, 1.7]} position={[0, 1.5, 0.25]} />
-      </RigidBody>
+    <group name={`Helicopter-${location ?? "preview"}`}>
+      {location && (
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={[1.05, 0.9, 1.7]} position={[0, 1.5, 0.25]} />
+        </RigidBody>
+      )}
       <group ref={cabin}>
         <mesh castShadow position={[0, 1.55, 0.2]} scale={[1.3, 1.12, 2.3]}>
           <sphereGeometry args={[1, 12, 8]} />

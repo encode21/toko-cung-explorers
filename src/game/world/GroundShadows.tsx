@@ -3,7 +3,7 @@ import { useOwnedInstancedMesh } from "@/game/engine/use-owned-instanced-mesh";
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
-import { groundContacts, type GroundContact } from "./contact-shadows";
+import { contactShadowMaterial, groundContacts, type GroundContact } from "./contact-shadows";
 import { BUILDING_LOTS } from "./outdoor-layout";
 import { BENCHES } from "./street-props";
 import { avatarSurfaceY } from "../avatar/grounding";
@@ -27,12 +27,6 @@ const staticContacts: GroundContact[] = [
   })),
 ];
 const plane = new T.PlaneGeometry(1, 1);
-const material = new T.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  vertexShader: `varying vec2 shadowUV;void main(){shadowUV=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec2 shadowUV;void main(){vec2 d=abs(shadowUV-.5)*2.;float r=length(d*d);float a=(1.-smoothstep(.11,1.,r))*.34;gl_FragColor=vec4(.026,.04,.065,a);}`,
-});
 export function GroundShadows() {
   const [ref, attachMesh] = useOwnedInstancedMesh();
   const o = useMemo(() => new T.Object3D(), []);
@@ -58,7 +52,7 @@ export function GroundShadows() {
     <instancedMesh
       name="GroundContactShadows"
       ref={attachMesh}
-      args={[plane, material, 96]}
+      args={[plane, contactShadowMaterial, 96]}
       frustumCulled={false}
       raycast={() => {}}
       dispose={null}

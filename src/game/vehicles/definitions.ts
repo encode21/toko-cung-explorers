@@ -144,10 +144,10 @@ function viarDefinition(): VehicleDefinition {
         // Boarding probes a 0.3 m capsule at the door: keep it clear of the 0.7 m half-width body.
         door: [1.3, 0.9, 0.42],
         doorWidth: 0.75,
-        foot: [0, 0.42, 0.85],
+        foot: [0, 0.39, 0.85],
         grips: [
-          [-0.24, 1.18, 0.72],
-          [0.24, 1.18, 0.72],
+          [-0.24, 1.21, 0.64],
+          [0.24, 1.21, 0.64],
         ],
       },
     ],

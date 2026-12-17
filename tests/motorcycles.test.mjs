@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { MOTORCYCLES, isMotorcycle, motorThumbnail } from "../src/game/vehicles/motorcycles.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehicleParts, STAGED_VEHICLES } from "../src/game/assets/vehicles.ts";
@@ -40,6 +43,22 @@ test("the dealer and actual game models agree, preserving saved tier IDs", () =>
       ),
       "RideBike",
     );
+  }
+});
+
+test("Blender shells expose paint and lamp meshes and leave wheels to the game", async () => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  for (const model of [...Object.keys(MOTORCYCLES), "viar"]) {
+    const file = new URL(`../public/assets/vehicles/motorcycles/${model}.glb`, import.meta.url);
+    const bytes = readFileSync(file);
+    const { scene } = await loader.parseAsync(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      "",
+    );
+    const finishes = scene.children.map((part) => part.material.name);
+    for (const finish of [`Paint.${model}`, "Headlight", "TailLight"])
+      assert.ok(finishes.includes(finish), `${model} needs ${finish}`);
+    assert.ok(scene.children.every((part) => !part.name.includes("_Wheels")));
   }
 });
 

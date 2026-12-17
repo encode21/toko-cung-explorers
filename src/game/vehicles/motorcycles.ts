@@ -9,6 +9,9 @@ export const MOTORCYCLES = {
 export type MotorcycleModel = keyof typeof MOTORCYCLES;
 export const isMotorcycle = (model: string): model is MotorcycleModel =>
   Object.hasOwn(MOTORCYCLES, model);
+// The three-wheel cargo bike shares the artwork pipeline, but uses its own ride rules.
+export const hasMotorcycleBody = (model: string): model is MotorcycleModel | "viar" =>
+  model === "viar" || isMotorcycle(model);
 export const motorThumbnail = (id: string) =>
   ["bebek", "matic", "touring"].includes(id) ? `/assets/vehicles/dealer/${id}.png` : undefined;
 

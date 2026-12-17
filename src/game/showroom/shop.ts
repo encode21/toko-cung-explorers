@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { garasiCommand, type GarasiKind } from "@/game/garasi/store";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { mobilityCommand } from "@/game/mobility/store";
+import { ojekCommand } from "@/game/ojek/store";
 import { warungCommand } from "@/game/warung/store";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
@@ -51,12 +52,35 @@ export async function loadShowroomCatalog() {
 }
 
 export async function purchaseShowroomItem(
-  kind: GarasiKind | "showroom",
+  kind: GarasiKind | "showroom" | "motor" | "niaga",
   itemId: string,
   requestId: string,
+  slot?: number,
 ) {
   const location = showroomLocation();
   if (!location) return false;
+  if (kind === "motor" || kind === "niaga") {
+    if (kind === "motor") {
+      const result = await ojekCommand("buy_motor", { model: itemId, requestId });
+      if (result?.ojek.motor?.id !== itemId) return false;
+    } else {
+      if (slot == null) return false;
+      const variant = itemId.slice("niaga:".length);
+      const result = await warungCommand("delivery_buy_vehicle", {
+        vehicleId: slot,
+        variant,
+        requestId,
+      });
+      if (
+        !result?.delivery?.vehicles.some(
+          (v) => v.id === slot && v.ownership === "owned" && v.variant === variant,
+        )
+      )
+        return false;
+    }
+    await garasiCommand("read");
+    return true;
+  }
   const snapshot =
     kind === "showroom"
       ? await garasiCommand("showroom-buy", { ...location, itemId, requestId })

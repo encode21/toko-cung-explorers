@@ -1,7 +1,9 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { CanvasTexture, SRGBColorSpace } from "three";
+import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
+import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart, Finish } from "@/game/assets/parts";
 import { vehicleParts, type VehicleKind } from "@/game/assets/vehicles";
@@ -115,7 +117,11 @@ const standSlots = [
   { x: windowCenter, rotation: -0.3 },
 ];
 const stands = (theme: FacadeTheme) =>
-  standSlots.map((slot, i) => ({ ...slot, car: vehicleParts(...theme.stands[i]!) }));
+  standSlots.map((slot, i) => ({
+    ...slot,
+    vehicle: theme.stands[i]!,
+    car: vehicleParts(...theme.stands[i]!),
+  }));
 const standParts = (coral: string) =>
   standSlots.flatMap(({ x }) => [
     panel([x, 0.17, 1.45], [3.1, 0.2, 5.1], "#4f5960"),
@@ -282,7 +288,7 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
         </group>
       )}
       <ShowroomSign theme={theme} />
-      {standCars.map(({ x, rotation, car }) => (
+      {standCars.map(({ x, rotation, car, vehicle: [model, color] }) => (
         <group key={x}>
           <mesh position={[x, 2.029, front + 0.048]} renderOrder={3}>
             <planeGeometry args={[windowWidth - 0.28, 3.69]} />
@@ -298,6 +304,11 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
           </mesh>
           <group position={[x, 0.278, 1.37]} rotation-y={rotation}>
             <StyledBatch items={car} />
+            {hasMotorcycleBody(model) && (
+              <Suspense fallback={null}>
+                <MotorcycleBody model={model} color={color} />
+              </Suspense>
+            )}
           </group>
         </group>
       ))}

@@ -13,6 +13,9 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const qa = root + "/tests/fixtures/obby";
 const output = process.env.QA_OUTPUT || root + "/docs/qa/vehicles";
 const backend = process.env.WORLD_QA_BACKEND;
+const motorsOnly = Boolean(process.env.QA_MOTORS_ONLY);
+// The current shared pool contains just the two shop bikes in slots 2 and 3.
+const firstBike = motorsOnly ? 0 : 2;
 if (!backend) throw new Error("Set WORLD_QA_BACKEND to the local backend checkout");
 const database = (await mkdtemp(tmpdir() + "/tokocung-world-qa-")) + "/test.sqlite";
 await writeFile(database, "");
@@ -122,14 +125,17 @@ try {
     });
     await page.goto(`http://127.0.0.1:${port}/?world&vehicles&mobility&name=${name}`);
     await page.waitForFunction(
-      () => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length === 11,
-      null,
+      (count) => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length === count,
+      motorsOnly ? 2 : 11,
       { timeout: 30000 },
     );
   }
   report.shopParking = [];
   for (const slot of [2, 3]) {
-    const v = await driver.evaluate(slot=>window.mobility.getState().vehicles[slot], slot);
+    const v = await driver.evaluate(
+      (index) => window.mobility.getState().vehicles[index],
+      firstBike + slot - 2,
+    );
     assert(Math.abs(v.pose.x - (slot===2?11:13.3))<.01 && Math.abs(v.pose.z-5.7)<.01,"two public bikes start at shop");
     // Walking up from the sidewalk (no exact door placement) must offer "Naik" as the primary action.
     for (const at of [[v.pose.x + 1.4, .93, v.pose.z], [v.pose.x, .93, v.pose.z + 2.6], [v.pose.x - 1.4, .93, v.pose.z]]) {
@@ -162,12 +168,24 @@ try {
   }
   console.log("PASS: both shop bikes board two players, drive out and release passengers");
   await writeFile(output+"/parking.json",JSON.stringify(report.shopParking,null,2));
-  await driver.evaluate(async()=>{await fetch("/mobility-api/qa/vehicles",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await window.mobilityCommand("read");});
+  if (!motorsOnly)
+    await driver.evaluate(async () => {
+      await fetch("/mobility-api/qa/vehicles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      await window.mobilityCommand("read");
+    });
   // The tall roof overlaps the camera sweep origin; random hatchbacks hide that regression.
-  execFileSync("php", ["-r", '(new PDO("sqlite:".$argv[1]))->exec("UPDATE world_vehicles SET model = CASE WHEN slot = 0 THEN \'mpv\' ELSE \'sport-bike\' END WHERE slot IN (0,2)");', database]);
+  execFileSync("php", [
+    "-r",
+    "(new PDO(\"sqlite:\".$argv[1]))->exec(\"UPDATE world_vehicles SET pose = spawn, revision = revision + 1, model = CASE WHEN slot = 0 THEN 'mpv' ELSE 'sport-bike' END WHERE slot IN (0,2)\");",
+    database,
+  ]);
   await driver.evaluate(() => window.mobilityCommand("read"));
   await rider.waitForTimeout(1200);
-  if (!process.env.QA_MOTORS_ONLY) {
+  if (!motorsOnly) {
   const vehicle = await driver.evaluate(() => window.mobility.getState().vehicles[0]);
   const target = await rider.evaluate(() => window.connectionId);
   for (const [p, side] of [
@@ -312,27 +330,36 @@ try {
     report.newModels[kind]={start,end,partyExit:true};
   }
   }
-  const bike = await driver.evaluate(() => window.mobility.getState().vehicles[2]);
-  assert.equal(bike.model,"sport-bike","touch scenario uses Sport");
-  for (const [p, side] of [
-    [driver, .85],
-    [rider, -.85],
-  ])
-    await p.evaluate(({ v, side }) => window.obbyQA.place(v.pose.x + side, 0.93, v.pose.z - .32), {
-      v: bike,
-      side,
+  const bike = await driver.evaluate(
+    (index) => window.mobility.getState().vehicles[index],
+    firstBike,
+  );
+  assert.equal(bike.model, "sport-bike", "touch scenario uses Sport");
+  for (const [page, seat] of [
+    [driver, 0],
+    [rider, 1],
+  ]) {
+    await page.evaluate(({ id, seat }) => window.obbyQA.place(...window.vehicleDoor(id, seat)), {
+      id: bike.id,
+      seat,
     });
+  }
   await driver.waitForTimeout(1300);
-  await driver.keyboard.press("KeyE");
-  await driver.waitForFunction(() => window.mobility.getState().vehicles[2].occupants.length === 1);
+  await driver.keyboard.press("KeyF");
+  await driver.waitForFunction(
+    (index) =>
+      window.mobility.getState().vehicles[index].occupants[0]?.transition?.phase === "seated",
+    firstBike,
+  );
   await driver.getByRole("button", { name: "Ajak bonceng", exact: true }).click();
   await rider.getByRole("button", { name: "Terima", exact: true }).click();
-  await driver.waitForFunction(
-    () =>
-      window.mobility.getState().vehicles[2].occupants.filter((s) => s.status === "active")
-        .length === 2,
-  );
-  await driver.waitForFunction(()=>window.mobility.getState().vehicles[2].occupants.every(s=>s.transition?.phase==="seated"));
+  await driver.waitForFunction((index) => {
+    const { occupants } = window.mobility.getState().vehicles[index];
+    return (
+      occupants.length === 2 &&
+      occupants.every((s) => s.status === "active" && s.transition?.phase === "seated")
+    );
+  }, firstBike);
   await driver.bringToFront();
   const actions = Object.fromEntries(
     ["nos", "horn", "exit"].map((action) => [
@@ -426,7 +453,10 @@ try {
       body: JSON.stringify({ connectionId: window.connectionId }),
     });
   });
-  await rider.waitForFunction(() => window.mobility.getState().vehicles[2].occupants.length === 0);
+  await rider.waitForFunction(
+    (index) => window.mobility.getState().vehicles[index].occupants.length === 0,
+    firstBike,
+  );
   await rider.waitForTimeout(700);
   await rider.screenshot({ path: output + "/driver-disconnected.png" });
   report.bike = { beforeBike, boostedBike, afterBike, controls: bounds, disconnectEjected: true };

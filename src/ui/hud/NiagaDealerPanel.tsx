@@ -4,16 +4,8 @@ import { useWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
 import { NIAGA_NAME, closeNiagaDealer, useNiagaDealer } from "@/game/delivery/niaga";
-import type { DealerCatalogItem, DeliveryVehicle } from "@/game/delivery/model";
+import { dealerSlot } from "@/game/delivery/model";
 import "./travel-loader.css";
-
-/** Slot yang diganti saat beli: utamakan yang masih sewa, lalu milik dengan varian lain. */
-function targetSlot(item: DealerCatalogItem, vehicles: DeliveryVehicle[]) {
-  const slots = vehicles.filter((v) => v.type === item.slotType && v.status !== "BUSY");
-  return (
-    slots.find((v) => v.ownership === "rented") ?? slots.find((v) => v.variant !== item.id) ?? null
-  );
-}
 
 export function NiagaDealerPanel() {
   const open = useNiagaDealer((s) => s.open);
@@ -56,7 +48,7 @@ export function NiagaDealerPanel() {
           )}
           <div className="bus-travel-options">
             {catalog.map((item) => {
-              const slot = targetSlot(item, vehicles);
+              const slot = dealerSlot(item, vehicles);
               const owned = vehicles.some((v) => v.variant === item.id && v.ownership === "owned");
               const reason =
                 warung.level < item.minLevel

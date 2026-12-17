@@ -3,13 +3,17 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
-import { MOTORCYCLES, motorThumbnail, type MotorcycleModel } from "@/game/vehicles/motorcycles";
+import { MOTORCYCLES, type MotorcycleModel } from "@/game/vehicles/motorcycles";
 
-const catalog = Object.fromEntries(
-  Object.entries(MOTORCYCLES).filter(([, motor]) => motorThumbnail(motor.id)),
-);
-const qa = ((window as any).motorsQA = { catalog });
-function Motor() {
+const qa = {
+  catalog: MOTORCYCLES,
+  model: (_model: MotorcycleModel) => {},
+  current: "motorcycle" as MotorcycleModel,
+  ready: () => false,
+  view: (_rear: boolean) => {},
+};
+Object.assign(window, { motorsQA: qa });
+export function Motor() {
   const [model, setModel] = useState<MotorcycleModel>("motorcycle");
   qa.model = setModel;
   qa.current = model;
@@ -19,13 +23,13 @@ createRoot(document.getElementById("root")!).render(
   <Canvas
     shadows
     dpr={2}
-    camera={{ position: [3.2, 2.1, 3.9], fov: 32 }}
+    camera={{ position: [3.85, 1.96, 3.14], fov: 24 }}
     onCreated={({ camera, gl, scene }) => {
       camera.lookAt(0, 0.75, 0);
       qa.ready = () =>
-        scene.getObjectByName(`vehicle-${qa.current}`)?.visible && gl.info.render.calls > 5;
+        scene.getObjectByName(`body-${qa.current}`)?.visible && gl.info.render.calls > 5;
       qa.view = (rear: boolean) => {
-        camera.position.set(3.2, 2.1, rear ? -3.9 : 3.9);
+        camera.position.set(3.85, 1.96, rear ? -3.14 : 3.14);
         camera.lookAt(0, 0.75, 0);
       };
     }}

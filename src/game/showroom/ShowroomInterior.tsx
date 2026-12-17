@@ -3,9 +3,12 @@ import { Suspense, useMemo } from "react";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Euler, MeshBasicMaterial, Object3D, Quaternion, Vector3 } from "three";
+import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
+import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import { vehicleParts } from "@/game/assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
+import { contactShadowMaterial } from "@/game/world/contact-shadows";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import type { Vec3 } from "@/game/world/layout";
 import { MOTOR_VENUE, SHOWROOM_ROOM, type ShowroomVenue } from "./layout";
@@ -181,6 +184,17 @@ const colliderBoxes = [
 export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue }) {
   const exhibits = EXHIBITS[venue.id];
   const displayParts = useMemo(() => displayVehicleParts(exhibits), [exhibits]);
+  const displayShadows = useMemo(
+    () =>
+      exhibits.map(({ model, x, z, yaw }) => {
+        const [width, , length] = VEHICLE_DEFINITIONS[model].size;
+        return {
+          ...box([x, platformTop + 0.005, z], [width * 1.18, 0.001, length * 1.16], trim),
+          ry: yaw,
+        };
+      }),
+    [exhibits],
+  );
   const galleryLightTarget = useMemo(() => lightTarget(venue.room.origin), [venue]);
   return (
     <group name={`${venue.id}-ShowroomInterior`} position={venue.room.origin}>
@@ -217,7 +231,17 @@ export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenu
           {venue.name.toUpperCase()}
         </Text>
       </Suspense>
+      <OutdoorBatch items={displayShadows} material={contactShadowMaterial} shadows={false} />
       <StyledBatch items={displayParts} />
+      {exhibits.map(({ id, model, color, x, z, yaw }) =>
+        hasMotorcycleBody(model) ? (
+          <Suspense key={id} fallback={null}>
+            <group position={[x, platformTop, z]} rotation-y={yaw}>
+              <MotorcycleBody model={model} color={color} glossy />
+            </group>
+          </Suspense>
+        ) : null,
+      )}
       {venue.id === "motor" && (
         <>
           <ShowroomSalesNpc />

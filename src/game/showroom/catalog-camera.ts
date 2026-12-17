@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { isMotorcycle } from "@/game/vehicles/motorcycles";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { SHOWROOM_ROOM } from "./layout";
 import { SHOWROOM_EXHIBITS, type ShowroomExhibitId } from "./models";
@@ -68,7 +69,7 @@ export class ShowroomCatalogCamera {
     const xFov = yFov * camera.aspect;
     const silhouette = width * Math.abs(Math.cos(angle)) + length * Math.abs(Math.sin(angle));
     const fit = silhouette / (2 * xFov * Math.max(widthFraction, 0.3) * 0.76) + length * 0.35;
-    const distance = MathUtils.clamp(fit, model === "cung-eclipse" ? 3.6 : 5.1, 8.2);
+    const distance = MathUtils.clamp(fit, isMotorcycle(model) ? 3.6 : 5.1, 8.2);
     this.center.set(roomX + exhibit.x, roomY + 0.48 + height * 0.46, roomZ + exhibit.z);
     this.targetPosition.set(
       this.center.x + Math.sin(heading) * distance,

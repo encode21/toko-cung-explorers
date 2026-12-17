@@ -140,13 +140,32 @@ function streetReflections() {
   panorama.mapping = T.EquirectangularReflectionMapping;
   return panorama;
 }
+export function VehiclePaint({ color, glossy }: { color: string; glossy: boolean }) {
+  const material = useMemo(() => {
+    const paint = (glossy ? glossyPaint : materials.autoPaint).clone();
+    paint.color.set(color);
+    return paint;
+  }, [color, glossy]);
+  useLayoutEffect(() => {
+    if (!glossy) return;
+    if (!glossyPaint.envMap) enableReflections();
+    material.envMap = glossyPaint.envMap;
+    material.needsUpdate = true;
+  }, [material, glossy]);
+  useEffect(() => () => material.dispose(), [material]);
+  return <primitive attach="material" object={material} />;
+}
+
+function enableReflections() {
+  glossyPaint.envMap = glossyGlass.envMap = brushedSteel.envMap = streetReflections();
+  glossyPaint.needsUpdate = glossyGlass.needsUpdate = brushedSteel.needsUpdate = true;
+}
 function useGlossyReflections(enabled: boolean | undefined) {
   useLayoutEffect(() => {
     if (!enabled || glossyPaint.envMap) return;
     // The garage and the world own separate WebGL contexts. Let each renderer
     // prefilter the shared panorama rather than sharing a GPU render target.
-    glossyPaint.envMap = glossyGlass.envMap = brushedSteel.envMap = streetReflections();
-    glossyPaint.needsUpdate = glossyGlass.needsUpdate = brushedSteel.needsUpdate = true;
+    enableReflections();
   }, [enabled]);
 }
 type AnimatePart = (part: AssetPart, object: T.Object3D) => boolean;

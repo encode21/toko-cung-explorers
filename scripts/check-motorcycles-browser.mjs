@@ -55,7 +55,25 @@ try {
       model,
     );
     await page.waitForTimeout(300);
-    const buffer = await page.screenshot({ path: `${thumbnails}/${motor.id}.png` });
+    const buffer = await page.screenshot();
+    if (model === "cung-eclipse") {
+      const webp = await page.evaluate(async (source) => {
+        const image = new Image();
+        image.src = "data:image/png;base64," + source;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        return canvas.toDataURL("image/webp", 0.94).split(",")[1];
+      }, buffer.toString("base64"));
+      await writeFile(
+        `${root}/public/assets/vehicles/showroom/${model}.webp`,
+        Buffer.from(webp, "base64"),
+      );
+    } else {
+      await writeFile(`${thumbnails}/${motor.id}.png`, buffer);
+    }
     images.push({ ...motor, data: buffer.toString("base64") });
     await page.evaluate(() => window.motorsQA.view(true));
     await page.waitForTimeout(200);
@@ -65,14 +83,14 @@ try {
   await page.setViewportSize({ width: 1440, height: 540 });
   await page.setContent(`<html lang="id"><meta charset="utf-8"><style>
     *{box-sizing:border-box}body{margin:0;padding:28px;background:#132831;color:#f4f1e8;font:16px Arial}h1{margin:0 0 20px;font-size:28px}.grid{display:flex;gap:20px}article{flex:1;background:#e8edf0;border-radius:16px;overflow:hidden;color:#213b43}img{width:100%;display:block}h2{margin:0;padding:10px 20px 18px;font-size:22px}p{margin:18px 0 0;color:#abc5cb}</style>
-    <h1>Skupi · PCX · Sport</h1><div class="grid">${images.map((v) => `<article><img src="data:image/png;base64,${v.data}"><h2>${v.name}</h2></article>`).join("")}</div><p>Thumbnail dealer dirender dari model yang sama dengan kendaraan di game.</p></html>`);
+    <h1>Cung Motor</h1><div class="grid">${images.map((v) => `<article><img src="data:image/png;base64,${v.data}"><h2>${v.name}</h2></article>`).join("")}</div><p>Thumbnail dealer dirender dari model yang sama dengan kendaraan di game.</p></html>`);
   await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())));
   await page.screenshot({ path: output + "/preview.png", fullPage: true });
   await writeFile(
     output + "/render.json",
     JSON.stringify({ models: Object.keys(catalog), errors }, null, 2),
   );
-  console.log("PASS: three production motorcycle models rendered as dealer thumbnails");
+  console.log("PASS: four production motorcycle models rendered as dealer thumbnails");
 } finally {
   await browser.close();
   await server.close();

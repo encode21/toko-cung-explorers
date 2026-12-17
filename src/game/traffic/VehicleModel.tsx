@@ -240,12 +240,15 @@ export function VehicleModel({
     },
     [d, vehicle, state],
   );
+  const glossy = !!vehicle && !LOW_QUALITY;
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       <RoadBeams kind={type} />
       <group ref={shell}>
-        <StyledBatch items={parts} animate={animate} glossy={!!vehicle && !LOW_QUALITY} />
-        <VehicleLights kind={type} rideId={vehicle?.id} />
+        <Suspense fallback={null}>
+          <StyledBatch items={parts} animate={animate} glossy={glossy} />
+          <VehicleLights kind={type} color={color} glossy={glossy} rideId={vehicle?.id} />
+        </Suspense>
         {near && blueprint && <VehiclePlates model={blueprint} />}
         <Suspense fallback={null}>
           {near &&

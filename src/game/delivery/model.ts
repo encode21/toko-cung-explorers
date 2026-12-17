@@ -28,6 +28,7 @@ export interface DeliveryVehicle {
 export interface DealerCatalogItem {
   id: string;
   category: "viar" | "pickup" | "engkel";
+  color?: string;
   slotType: DeliveryVehicleType;
   name: string;
   price: number;
@@ -35,6 +36,14 @@ export interface DealerCatalogItem {
   minLevel: number;
   rainProof: boolean;
   description: string;
+}
+
+/** Slot yang diganti saat beli: utamakan yang masih sewa, lalu milik dengan varian lain. */
+export function dealerSlot(item: DealerCatalogItem, vehicles: DeliveryVehicle[]) {
+  const slots = vehicles.filter((v) => v.type === item.slotType && v.status !== "BUSY");
+  return (
+    slots.find((v) => v.ownership === "rented") ?? slots.find((v) => v.variant !== item.id) ?? null
+  );
 }
 
 export interface DeliveryCourier {
