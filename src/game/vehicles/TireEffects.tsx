@@ -4,14 +4,20 @@ import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import { LOW_QUALITY } from "../engine/quality";
 import { contains, ROADS, PARKING, DRIVEWAYS } from "../world/outdoor-layout";
-import { JAKARTA_GROUND_ROADS, rampHeightAt } from "../world/jakarta";
+import { JAKARTA_GROUND_ROADS, VISITOR_PARKING, rampHeightAt } from "../world/jakarta";
 import { ASPHALT_Y } from "../world/semanggi-mesh";
 import { impactCamera, renderedVehicleMotion, renderedVehicles } from "./runtime";
 import { VEHICLE_DEFINITIONS } from "./definitions";
 import { reducedMotion } from "./visual";
 import type { RideVehicle } from "./model";
 
-const paved = [...ROADS, ...PARKING, ...DRIVEWAYS, ...JAKARTA_GROUND_ROADS.map((r) => r.bounds)];
+const paved = [
+  ...ROADS,
+  ...PARKING,
+  ...VISITOR_PARKING.map((l) => l.bounds),
+  ...DRIVEWAYS,
+  ...JAKARTA_GROUND_ROADS.map((r) => r.bounds),
+];
 
 function contactTexture(smoke: boolean) {
   const canvas = document.createElement("canvas");

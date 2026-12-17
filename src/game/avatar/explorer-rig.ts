@@ -3,7 +3,7 @@ import { applyHairColor } from "./hair-motion.ts";
 import { createWardrobeEffects } from "./wardrobe-effects.ts";
 import { createExplorerLook } from "./explorer-look.ts";
 import { buildWardrobe } from "./wardrobe-meshes.ts";
-import { CROWN_HATS } from "../../identity/wardrobe.ts";
+import { CROWN_HATS, WARDROBE } from "../../identity/wardrobe.ts";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
@@ -261,6 +261,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   const mixer = new T.AnimationMixer(scene);
   const actions = new Map(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
   const effects = createWardrobeEffects(scene);
+  let wings: T.Object3D | undefined;
   function apply(
     raw: ExplorerAppearance,
     silhouette = false,
@@ -320,11 +321,9 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
         item.visible = item.name === config[slot];
       });
     }
-    effects.apply(
-      scene.getObjectByName("Socket_back")?.getObjectByName(config.back),
-      config,
-      silhouette,
-    );
+    const back = scene.getObjectByName("Socket_back")?.getObjectByName(config.back);
+    wings = WARDROBE.some((item) => item.wing && item.id === config.back) ? back : undefined;
+    effects.apply(back, config, silhouette);
   }
   return {
     scene,
@@ -334,12 +333,18 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
     apply,
     updateHair: look?.updateHair,
     updateEffects: effects.update,
-    updateProportions: (animation: string) => look?.pose(animation),
+    updateProportions(animation: string) {
+      look?.pose(animation);
+      // The pair and its attached aura share one parent. Keep the equipped look intact.
+      if (wings)
+        wings.visible =
+          animation !== "RideBoard" && animation !== "RideDrive" && animation !== "RidePassenger";
+    },
     dispose() {
       effects.dispose();
       cup.geometry.dispose();
       cup.material.dispose();
-      // No uncacheRoot: StrictMode re-runs effects on the same memoized rig, and uncached actions crash on play(). The mixer is GC'd with the rig.
+      // The component releases mixer bindings after dropping its cached action references.
       mixer.stopAllAction();
       materials.forEach((m) => m.dispose());
       const skeletons = new Set<T.Skeleton>();

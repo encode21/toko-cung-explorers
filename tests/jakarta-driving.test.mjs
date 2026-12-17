@@ -49,6 +49,21 @@ test("GPS reaches Jakarta destinations from town, samples lane geometry and anti
   assert.equal(nextTurn(route).turn, "back");
   assert.equal(nextTurn(route).meters, 8);
 });
+test("GPS runs between the dashed line and the kerb on four-lane roads in both directions", () => {
+  for (const [x, z, dx, dz] of [
+    [99.2, -70, 0, -50],
+    [108.8, -120, 0, 50],
+    [-325, -130.8, 50, 0],
+    [-275, -121.2, -50, 0],
+    [373.2, -729, 0, -50],
+    [10, 15.2, 40, 0],
+  ]) {
+    const path = roadRoute({ x, z, yaw: Math.atan2(dx, dz) }, { x: x + dx, z: z + dz });
+    const sample = routeSample(path, 8);
+    assert.ok(Math.abs(dx ? sample.z - z : sample.x - x) < 0.01, path[0].name);
+  }
+});
+
 test("Semanggi stays grade-separated and Bangka joins the local loop", () => {
   const deck = roadRoute(
     { x: SEMANGGI.x - 100, z: SEMANGGI.z - 4, y: 3, yaw: Math.PI / 2 },

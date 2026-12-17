@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { VisitorParking } from "./VisitorParking";
 import { Monas } from "@/game/venues/Monas";
 import { useEffect, useMemo } from "react";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
@@ -15,8 +16,9 @@ import {
   RAGUNAN,
   playOutside,
 } from "./expansion-plan";
-import { contains, intersects, subtract, type Bounds } from "./outdoor-layout";
+import { contains, intersects, rect, subtract, type Bounds } from "./outdoor-layout";
 import {
+  VISITOR_PARKING,
   JAKARTA_GROUND_ROADS,
   RAGUNAN_PARK,
   RAGUNAN_PATHS,
@@ -153,22 +155,38 @@ function roadParts() {
     if (axis === "z") walk.s = [walk.s[2], walk.s[1], walk.s[0]];
     const [x, , z] = walk.p;
     const edge = (side * (walk.s[2] - 0.13)) / 2;
-    curbs.push({
-      p: [axis === "z" ? x - edge : x, 0.075, axis === "x" ? z - edge : z],
-      s: [walk.s[0], 0.15, 0.13],
-      ry: walk.ry,
-      color: "#ffffff",
-    });
+    const curb = rect(
+      axis === "z" ? x - edge : x,
+      axis === "x" ? z - edge : z,
+      axis === "x" ? walk.s[0] : 0.13,
+      axis === "z" ? walk.s[0] : 0.13,
+    );
+    // Keep the pedestrian strip continuous, but lower the kerb across driveways.
+    const pieces = VISITOR_PARKING.reduce(
+      (parts, lot) =>
+        intersects(curb, lot.access) ? parts.flatMap((b) => subtract(b, lot.access)) : parts,
+      [curb],
+    );
+    for (const b of pieces) {
+      const alongX = axis === "x";
+      curbs.push({
+        p: [(b.minX + b.maxX) / 2, 0.075, (b.minZ + b.maxZ) / 2],
+        s: [alongX ? b.maxX - b.minX : b.maxZ - b.minZ, 0.15, 0.13],
+        ry: walk.ry,
+        color: "#ffffff",
+      });
+    }
     return walk;
   });
   const marks: OutdoorPart[] = [];
   const busDividers: OutdoorPart[] = [],
     median: OutdoorPart[] = [],
     shrubs: OutdoorPart[] = [];
-  const crossing = (x: number, z: number, self: number) =>
+  const crossing = (x: number, z: number, self: number, clearance = 2) =>
     (JAKARTA_ROADS[self]!.id === "gatsu" && Math.abs(x - SEMANGGI.x) < BRIDGE_HALF_LENGTH + 2) ||
     JAKARTA_GROUND_ROADS.some(
-      ({ road, bounds }) => road !== JAKARTA_ROADS[self] && contains(bounds, { x, z }, -2),
+      ({ road, bounds }) =>
+        road !== JAKARTA_ROADS[self] && contains(bounds, { x, z }, road.kind ? -2 : -clearance),
     );
   JAKARTA_ROADS.forEach((r, i) => {
     if (r.kind === "gang") return;
@@ -184,20 +202,37 @@ function roadParts() {
       for (const off of offsets) {
         const p = along(t, off);
         if (brtLane(r.id, p.x, p.z) && Math.abs(off) < 4) continue;
-        if (!crossing(p.x, p.z, i))
+        if (!crossing(p.x, p.z, i, r.kind ? 2 : 6.5))
           marks.push({ p: [p.x, ASPHALT_Y + 0.006, p.z], s: sized(3, 0.15), color: "#f2efe4" });
       }
-    // Keep edge lines out of junctions and leave the slip-road entrances open.
+    // Merge solid paint into uninterrupted runs, clear of zebra crossings and slip roads.
     if (!r.kind) {
-      for (const side of [-1, 1]) {
+      for (const side of [-1, 0, 1]) {
+        const middle = side === 0;
         const offset = side * (r.width / 2 - 0.38);
         const limit = r.length / 2;
         let start = -limit;
         for (let t = -limit; t <= limit + 1; t += 1) {
           const p = along(t + 0.5, offset);
-          if (t < limit && !crossing(p.x, p.z, i) && !nearSemanggiRamp(p.x, p.z, 0.8)) continue;
+          if (
+            t < limit &&
+            !crossing(p.x, p.z, i, middle ? 5.5 : 2) &&
+            !(middle ? brtLane(r.id, p.x, p.z) : nearSemanggiRamp(p.x, p.z, 0.8))
+          )
+            continue;
           const len = Math.min(limit, t) - start;
-          if (len > 1) {
+          if (len > 1 && middle) {
+            // Double yellow on undivided streets, one stripe on either side of a raised median.
+            const gap = r.lanes >= 6 ? 1.03 : 0.15;
+            for (const off of [-gap, gap]) {
+              const q = along(start + len / 2, off);
+              marks.push({
+                p: [q.x, ASPHALT_Y + 0.006, q.z],
+                s: sized(len, 0.12),
+                color: "#f2c94c",
+              });
+            }
+          } else if (len > 1) {
             const center = along(start + len / 2, offset);
             marks.push({
               p: [center.x, ASPHALT_Y + 0.006, center.z],
@@ -267,10 +302,6 @@ function roadParts() {
               color: ["#597240", "#789343", "#455f38"][(i + k) % 3]!,
             });
           }
-          for (const side of [-1, 1]) {
-            const q = along(t + 6, side * 1.03);
-            marks.push({ p: [q.x, ASPHALT_Y + 0.005, q.z], s: sized(12, 0.086), color: "#e8be69" });
-          }
         }
         median.push({
           p: [p.x, 0.17, p.z],
@@ -298,6 +329,7 @@ function streetParts() {
         if (r.id === "gatsu" && Math.abs(p.x - SEMANGGI.x) <= BRIDGE_HALF_LENGTH + 4) continue;
         if (r.id === "sudirman" && Math.abs(p.z - SEMANGGI.z) <= 14) continue;
         if (nearSemanggiRamp(p.x, p.z, RAMP_WIDTH)) continue;
+        if (VISITOR_PARKING.some(({ access }) => contains(access, p, -0.8))) continue;
         if (r.id === "pintu-satu" && Math.abs(p.x - GBK.x) < 14) continue;
         if (r.id === "polim" && Math.abs(p.z - BLOK_M.z) < 40) continue;
         if (r.id === "harsono" && side > 0 && Math.abs(p.x - RAGUNAN.x) < 15) continue;
@@ -384,7 +416,14 @@ function streetParts() {
         color: "#91af66",
       });
   }
-  return { poles, lamps, trees };
+  // Landmark groves are generated separately from the street fixtures.
+  return {
+    poles,
+    lamps,
+    trees: trees.filter(
+      ({ p: [x, , z] }) => !VISITOR_PARKING.some(({ access }) => contains(access, { x, z }, -1)),
+    ),
+  };
 }
 
 const squarePaths: OutdoorPart[] = [
@@ -460,6 +499,7 @@ export function Jakarta() {
       <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
       <OutdoorBatch items={roads.marks} shadows={false} />
       <OutdoorBatch items={roads.median} />
+      <VisitorParking />
       <Shrubs items={roads.shrubs} />
       <OutdoorBatch items={street.poles} />
       <StreetLamps lamps={street.lamps} />

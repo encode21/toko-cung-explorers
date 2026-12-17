@@ -1,3 +1,4 @@
+import { VISITOR_PARKING } from "./jakarta.ts";
 import { VENUE_BENCHES } from "../venues/seats.ts";
 import { HALTE_JPO_ZONES } from "./halte-jpo.ts";
 import { LOUNGE_SEATS, CONCERT_SEATS } from "../club/venue-layout.ts";
@@ -157,6 +158,7 @@ const treeExclusions = [
   ...ROADS,
   ...DRIVEWAYS,
   ...PARKING,
+  ...VISITOR_PARKING.map(({ access }) => access),
   ...HALTE_JPO_ZONES,
   ...BUILDING_LOTS.map((lot) => buildingBounds(lot)),
 ];

@@ -74,6 +74,7 @@ export function ExplorerAvatar({
       active.current = null;
       rig.dispose();
       rig.actions.clear();
+      rig.mixer.uncacheRoot(rig.scene);
     };
   }, [rig, clips]);
   useFrame(({ camera }, delta) => {

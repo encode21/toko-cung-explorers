@@ -234,6 +234,7 @@ export function QuestGuidance() {
           fishing ? FISHING_ENTRANCE : position,
           clock.elapsedTime,
           fishing ? FISHING_DROPOFF_RADIUS : 0,
+          target.objective || target.activityId || target.townEvent ? null : waypoint,
         )
       : null;
     const distance = route ? route.distance : Math.hypot(dx, dz);

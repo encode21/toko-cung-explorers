@@ -3,6 +3,7 @@ import { BRT_LEGS, BRT_STOPS } from "@/game/world/transjakarta";
 import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "@/game/world/expansion-plan";
 import {
   BRIDGE_HALF_LENGTH,
+  VISITOR_PARKING,
   JAKARTA_BLOCKS,
   JAKARTA_OPEN,
   JAKARTA_ROADS,
@@ -151,6 +152,20 @@ export function drawJakartaMap(
     ctx.lineWidth = Math.max(1.4 / k, 1.8);
     ctx.strokeStyle = "#b66560";
     ctx.stroke();
+  }
+  for (const { bounds, x, z } of VISITOR_PARKING) {
+    if (!intersects(bounds, view)) continue;
+    fill([bounds], MAP.parking);
+    if (k < 1.15 && MAP !== DRIVE_PALETTE) continue;
+    if (k < 0.36) continue;
+    const size = (detailed ? 13 : 9) / k;
+    ctx.fillStyle = "#205eaa";
+    ctx.fillRect(x - size / 2, z - size / 2, size, size);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold " + size * 0.82 + "px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("P", x, z);
   }
   if (detailed && k >= 1.25) {
     ctx.font = "700 " + 12 / k + 'px "Plus Jakarta Sans", sans-serif';

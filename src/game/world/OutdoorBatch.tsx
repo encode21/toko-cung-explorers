@@ -20,11 +20,13 @@ const foliage = new THREE.IcosahedronGeometry(0.5, 1);
 export function OutdoorBatch({
   items,
   shape = "box",
+  geometry,
   shadows = true,
   castShadow = shadows,
   material = defaultMaterial,
 }: {
   items: OutdoorPart[];
+  geometry?: THREE.BufferGeometry;
   shape?: "box" | "bevel" | "round" | "foliage";
   shadows?: boolean;
   /** Cast from plain boxes too, e.g. shells whose UVs require the un-bevelled cube. */
@@ -51,13 +53,14 @@ export function OutdoorBatch({
     <instancedMesh
       ref={attachMesh}
       args={[
-        shape === "round"
-          ? round
-          : shape === "foliage"
-            ? foliage
-            : shape === "bevel" || shadows
-              ? bevel
-              : cube,
+        geometry ??
+          (shape === "round"
+            ? round
+            : shape === "foliage"
+              ? foliage
+              : shape === "bevel" || shadows
+                ? bevel
+                : cube),
         material,
         items.length,
       ]}

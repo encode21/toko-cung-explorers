@@ -5,8 +5,8 @@ import { useGang } from "../gang/store";
 import { useMobility } from "../mobility/store";
 import { useTruckRoom, renderedTruck } from "../missions/truck-state";
 import { renderedVehicles } from "../vehicles/runtime";
-import { vehicleFor } from "../vehicles/model";
-import { roadRoute, type RoadPoint } from "./roads";
+import { bikeModel, vehicleFor } from "../vehicles/model";
+import { parkingRoute, roadRoute, type RoadPoint } from "./roads";
 
 export const useDriveGuide = create(() => ({
   points: [] as RoadPoint[],
@@ -30,7 +30,12 @@ export function clearGuide() {
   if (useDriveGuide.getState().points.length) useDriveGuide.setState({ points: [], distance: 0 });
   last = -Infinity;
 }
-export function driveGuide(position: number[], now: number, arrivalRadius = 0) {
+export function driveGuide(
+  position: number[],
+  now: number,
+  arrivalRadius = 0,
+  waypoint?: string | null,
+) {
   const ride = vehicleFor(useMobility.getState().vehicles ?? [], connectionId);
   const truck = useTruckRoom.getState().mission?.truck;
   const from = ride
@@ -54,7 +59,9 @@ export function driveGuide(position: number[], now: number, arrivalRadius = 0) {
           z: t,
           name: "Jalan Kampung",
         }))
-      : roadRoute(from, { x, z }, arrivalRadius);
+      : ride && waypoint && !arrivalRadius && !bikeModel(ride.model)
+        ? parkingRoute(from, { x, z }, waypoint)
+        : roadRoute(from, { x, z }, arrivalRadius);
     const distance = points.reduce(
       (sum, p, i) => (i ? sum + Math.hypot(p.x - points[i - 1]!.x, p.z - points[i - 1]!.z) : 0),
       0,

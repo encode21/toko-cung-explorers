@@ -178,6 +178,32 @@ test("built-in wing and outfit auras are independent of purchased movement trail
   rig.dispose();
 });
 
+test("car boarding, driver and passenger poses hide only the equipped wings until exit", () => {
+  const rig = createExplorerRig(asset.scene, asset.animations);
+  const socket = rig.scene.getObjectByName("Socket_back");
+  for (const item of WARDROBE.filter((item) => item.wing)) {
+    const look = equip(DEFAULT_EXPLORER, item);
+    rig.apply(look);
+    const wings = socket.getObjectByName(item.id);
+    for (const pose of ["RideBoard", "RideDrive", "RidePassenger", "RideBoard"]) {
+      rig.updateProportions(pose);
+      assert.equal(wings.visible, false, item.id + " " + pose);
+      assert.equal(look.back, item.id);
+    }
+    for (const pose of ["Idle", "RideMount", "RideBike", "Sit"]) {
+      rig.updateProportions(pose);
+      assert.equal(wings.visible, true);
+    }
+  }
+  rig.apply(equipExplorer(DEFAULT_EXPLORER, "back", "mini-pack"));
+  rig.updateProportions("RidePassenger");
+  assert.deepEqual(
+    socket.children.filter((o) => o.visible).map((o) => o.name),
+    ["mini-pack"],
+  );
+  rig.dispose();
+});
+
 test("all eight wing pairs span the shoulders, flex at high quality and keep custom dyes", () => {
   const rig = createExplorerRig(asset.scene, asset.animations);
   const wings = WARDROBE.filter((item) => item.wing);

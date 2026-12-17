@@ -1,6 +1,14 @@
-import { ROAD_SEGMENTS, type Point, type RoadSegment } from "../world/outdoor-layout.ts";
+import { TOWN_PARKING } from "../world/visitor-parking.ts";
+import {
+  PARKING,
+  ROAD_SEGMENTS,
+  contains,
+  type Point,
+  type RoadSegment,
+} from "../world/outdoor-layout.ts";
 import {
   JAKARTA_ROADS,
+  VISITOR_PARKING,
   SEMANGGI,
   SEMANGGI_RAMPS,
   SEMANGGI_FLYOVERS,
@@ -10,7 +18,7 @@ import {
 
 export type RoadPoint = Point & { y: number; name: string };
 type Location = Point & { y?: number; yaw?: number };
-type Road = RoadSegment & { name?: string; busway?: boolean; kind?: string };
+type Road = RoadSegment & { name?: string; lanes?: number; kind?: string };
 const roads: Road[] = [...ROAD_SEGMENTS.filter((r) => !r.id.startsWith("bus-")), ...JAKARTA_ROADS];
 const nodes: RoadPoint[] = [];
 const links: number[][] = [];
@@ -70,17 +78,8 @@ for (const r of ramps)
 for (let d = -BRIDGE_HALF_LENGTH; d <= BRIDGE_HALF_LENGTH; d += 4) cut[gatsu]!.add(SEMANGGI.x + d);
 const tracks = roads.map((r, i) => {
   const positions = new Map<number, number[]>();
-  const offset =
-    r.kind === "gang"
-      ? 0
-      : Math.min(
-          r.width / 2 - 1.6,
-          r.busway
-            ? 5.4
-            : ["bonjol", "mas-mansyur", "kemang", "antasari", "simatupang"].includes(r.id)
-              ? 4.7
-              : r.width / 4,
-        );
+  // Keep arrows in the kerb lane, or the middle lane on six-lane boulevards.
+  const offset = r.kind === "gang" ? 0 : r.lanes === 6 ? r.width / 4 : r.width / 2 - 1.6;
   let prev: number[] | undefined;
   for (const t of [...cut[i]!].sort((a, b) => a - b)) {
     const pair = [-1, 1].map((dir) =>
@@ -236,6 +235,29 @@ export function roadRoute(from: Location, to: Location, arrivalRadius = 0): Road
     }
   }
   return [];
+}
+
+const lots = [...VISITOR_PARKING, ...TOWN_PARKING];
+
+export function parkingFor(id: string, destination: Point) {
+  if (id === "garasi-parkir")
+    return { bounds: PARKING.find((p) => p.id === "park-parking")!, entrance: destination };
+  if (["usaha-warung", "usaha-kos", "usaha-warteg", "gang-city-shop", "prolog-serve"].includes(id))
+    return lots.reduce((a, b) =>
+      distance(a.entrance, destination) <= distance(b.entrance, destination) ? a : b,
+    );
+  return lots.find((lot) => lot.places.includes(id));
+}
+
+export function parkingRoute(from: Location, destination: Point, id: string) {
+  const lot = parkingFor(id, destination);
+  if (lot && contains(lot.bounds, from, -0.5)) return [];
+  // Keep the drive-through gate and workshop service triggers reachable.
+  if (!lot || ["gang-gate", "prolog-gate", "bengkel-jaya", "bengkel-jaya-selatan"].includes(id))
+    return roadRoute(from, destination);
+  // Stay arrived while turning across the sidewalk into any bay of the same lot.
+  if ("access" in lot && contains(lot.access, from, -2)) return [];
+  return roadRoute(from, lot.entrance, 2);
 }
 
 export function routeSample(points: RoadPoint[], along: number) {

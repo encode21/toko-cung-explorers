@@ -1,3 +1,5 @@
+import { TOWN_PARKING } from "./visitor-parking";
+import { VISITOR_PARKING } from "./jakarta";
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
 import { SIDEWALK_COLOR } from "./PavingMaterial";
 /** @jsxImportSource @/game/jsx */
@@ -110,6 +112,9 @@ for (const { a, b } of contourEdges(ASPHALT_CONTOURS)) {
     )
       continue;
     if ([...DRIVEWAYS, ...CROSSWALKS].some((c) => contains(c, { x, z }, -0.6))) continue;
+    if (TOWN_PARKING.some(({ entrance: p }) => Math.abs(z - p.z) < 0.1 && Math.abs(x - p.x) < 2.1))
+      continue;
+    if (VISITOR_PARKING.some(({ access }) => contains(access, { x, z }, -0.5))) continue;
     curbs.push({
       p: [x, ROAD_STYLE.curbY, z],
       s: [length / count + 0.002, ROAD_STYLE.curbHeight, 0.13],
@@ -138,8 +143,8 @@ for (const cross of CROSSWALKS) {
     });
   }
 }
-for (let i = 0; i < 5; i++)
-  markings.push({ p: [-14 + i * 2.5, 0.058, 7.8], s: [0.09, 0.015, 5.6], color: "#f3ead4" });
+for (const x of [-14, -11.5, -9, -4])
+  markings.push({ p: [x, 0.058, 7.8], s: [0.09, 0.015, 5.6], color: "#f3ead4" });
 for (let i = 0; i < 3; i++)
   markings.push({ p: [10 + i * 2.2, 0.058, 5.7], s: [0.055, 0.015, 2.4], color: "#f3ead4" });
 

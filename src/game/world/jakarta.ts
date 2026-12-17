@@ -8,8 +8,10 @@ import {
   RAMP_WIDTH,
 } from "./semanggi.ts";
 export * from "./semanggi.ts";
+import { visitorParking } from "./visitor-parking.ts";
 import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "./expansion-plan.ts";
 import {
+  ROAD_SEGMENTS,
   contains,
   intersects,
   rect,
@@ -523,8 +525,12 @@ const nearRamp = (b: Bounds) =>
   SEMANGGI_RAMPS.some((r) =>
     r.points.some(([x, z]) => contains(b, { x, z }, -(RAMP_WIDTH / 2 + 4))),
   );
+export const VISITOR_PARKING = visitorParking([...ROAD_SEGMENTS, ...JAKARTA_ROADS]);
+
 /** Built after the ramps so frontage can keep clear of them. */
-// Keep all other generated block IDs stable when replacing these two street fronts.
-export const JAKARTA_BLOCKS = frontage().filter(
-  (b) => b.id !== "mampang-238" && b.id !== "bangka-1003",
-);
+// Reserve visitor bays after lot generation so existing block identities stay stable.
+export const JAKARTA_BLOCKS = frontage().filter((b) => {
+  if (b.id === "mampang-238" || b.id === "bangka-1003") return false;
+  const footprint = rect(b.x, b.z, b.w, b.d);
+  return !VISITOR_PARKING.some(({ bounds }) => intersects(footprint, bounds, 0.45));
+});

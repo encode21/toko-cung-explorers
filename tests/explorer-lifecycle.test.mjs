@@ -6,6 +6,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as explorerRig from "../src/game/avatar/explorer-rig.ts";
+import { hairTier } from "../src/game/avatar/hair-motion.ts";
 import { explorerClips } from "../src/game/avatar/explorer-clips.ts";
 import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
 import { isJumpAnimation, jumpBlendSeconds } from "../src/game/avatar/jump-clips.ts";
@@ -46,6 +47,12 @@ function harness() {
     three: T,
     "@react-three/drei": { useGLTF: () => asset },
     "@react-three/fiber": { useFrame: (frame) => frames.push(frame) },
+    "../engine/AdaptiveQuality": {
+      useRenderBudget: { getState: () => ({ tier: "HIGH", fps: 60, sharp: true }) },
+    },
+    "../engine/quality": { LOW_QUALITY: false },
+    "@/state/game-settings": { useGameSettings: { getState: () => ({ graphics: "AUTO" }) } },
+    "./hair-motion": { hairTier },
     "./explorer-clips": { explorerClips },
     "./explorer-rig": {
       ...explorerRig,
@@ -75,6 +82,7 @@ function harness() {
     assert.ok(modules[name], `Unmocked module: ${name}`);
     return modules[name];
   }, exports);
+  const camera = new T.PerspectiveCamera();
   exports.ExplorerAvatar({ animation, speed });
   return {
     rig,
@@ -87,7 +95,7 @@ function harness() {
       for (const cleanup of cleanups) cleanup?.();
     },
     tick: () => {
-      for (const frame of frames) frame({}, 1 / 60);
+      for (const frame of frames) frame({ camera }, 1 / 60);
     },
   };
 }
@@ -120,3 +128,18 @@ for (const initialFrames of [0, 12]) {
     assert.equal(h.rig.mixer.stats.bindings.total, 0);
   });
 }
+
+test("an equipped wing pair follows the live vehicle animation through a remount", () => {
+  const h = harness();
+  for (let replay = 0; replay < 2; replay++) {
+    h.mount();
+    h.rig.apply({ ...DEFAULT_EXPLORER, back: "turbo" });
+    const wings = h.rig.scene.getObjectByName("Socket_back").getObjectByName("turbo");
+    for (const name of ["RideBoard", "RideDrive", "RidePassenger", "Idle"]) {
+      h.animation.current = name;
+      h.tick();
+      assert.equal(wings.visible, name === "Idle", name);
+    }
+    h.cleanup();
+  }
+});

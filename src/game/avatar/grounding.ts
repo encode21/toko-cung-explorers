@@ -1,4 +1,5 @@
 import { inBeach, beachFloorY, waterAt } from "@/game/swimming/model";
+import { VISITOR_PARKING } from "../world/jakarta.ts";
 import { STORE, WAREHOUSE } from "@/game/world/layout";
 import { MOSQUE, MOSQUE_TERRACE } from "@/game/world/mosque-layout";
 import {
@@ -24,6 +25,7 @@ export function avatarSurfaceY(p: { x: number; z: number }) {
   if (DRIVEWAYS.some((b) => contains(b, p))) return 0.0495;
   if (ROADS.some((b) => contains(b, p))) return 0.042;
   if (PARKING.some((b) => contains(b, p))) return 0.044;
+  if (VISITOR_PARKING.some((lot) => contains(lot.bounds, p))) return 0.05;
   if (GREEN.some((b) => contains(b, p))) return 0.033;
   return -0.03;
 }
