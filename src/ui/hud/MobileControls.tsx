@@ -49,7 +49,6 @@ function touchById(list: TouchList, id: number) {
  */
 export function MobileControls() {
   const sport = useSports(playingSport);
-  const shooting = useSports((s) => s.venue === "basketball" && playingSport(s));
   const travelling = useMountain((s) => !!s.flight);
   const riding = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const drivingRide = !!riding?.occupants.some(
@@ -117,7 +116,6 @@ export function MobileControls() {
 
   const gameplayReady =
     touch &&
-    !shooting &&
     !blocked &&
     !servingWarung &&
     !travelling &&

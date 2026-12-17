@@ -1,11 +1,3 @@
-import type { Camera } from "three";
-
-// Keep both the shot clock and shooter between the score strip and timing meter.
-export function basketballCamera(camera: Camera, x: number, z: number, side: number) {
-  camera.position.set(x + side * 2.85, 2.22, z - side * 1.85);
-  camera.lookAt(x + side * 0.23, 1.58, z - side * 10.8);
-}
-
 type Sport = "padel" | "tennis" | "football" | "basketball" | "zoo";
 type XZ = readonly [number, number];
 

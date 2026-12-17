@@ -7,11 +7,13 @@ import { Model } from "@/game/world/Model";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { readParachuteGrip } from "@/game/avatar/hand-grip";
 import { useProfile } from "@/identity/profile-store";
+import { DEFAULT_EXPLORER } from "@/identity/explorer";
+import { basketballJump } from "./basketball-motion";
 import { avatarFromSeed } from "@/identity/avatar";
 import { connectionId } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
 import { Basketball } from "./Basketball";
-import { footballFrame, useSports } from "./sports";
+import { courtFrame, useSports } from "./sports";
 import { type Site } from "./layout";
 
 export function Racket({ tennis }: { tennis: boolean }) {
@@ -42,27 +44,60 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
   const own = useProfile((s) => s.appearanceDraft ?? s.profile?.avatar);
   const remote = useNet((s) => s.roster.find((p) => p.id === a?.id));
   const tint = a?.team ? "#de4b3d" : "#1766c4";
-  const avatar = useMemo(
-    () => ({
-      ...((self ? own : remote?.avatar) ?? avatarFromSeed("sport" + index)),
-      outfitColor: a?.keeper ? "#f0b529" : tint,
-    }),
-    [index, tint, self, own, remote?.avatar, a?.keeper],
+  const basket = site.sport === "basketball";
+  const carrying = useSports(
+    (s) => basket && s.matches.find((m) => m.court === court)?.carrier === index,
   );
+  const defending = useSports(
+    (s) => basket && s.matches.find((m) => m.court === court)?.serve !== a?.team,
+  );
+  const body = useRef<Group>(null);
+  const dribble = useRef(0);
+  const avatar = useMemo(() => {
+    const base =
+      (self ? own : remote?.avatar) ??
+      avatarFromSeed(basket ? "court-" + index * 19 + "hoop" : "sport" + index);
+    if (!basket) return { ...base, outfitColor: a?.keeper ? "#f0b529" : tint };
+    // Use the same court kit on drafted, remote and bot avatars, without persisting it.
+    const look = base.explorer ?? DEFAULT_EXPLORER;
+    return {
+      ...base,
+      outfitColor: tint,
+      explorer: {
+        ...look,
+        top: "tshirt",
+        bottom: "shorts",
+        footwear: "sneakers",
+        back: "none",
+        headwear: "none",
+        neck: "none",
+        colors: {
+          ...look.colors,
+          skin: base.explorer?.colors.skin ?? base.skin,
+          hair: base.explorer?.colors.hair ?? base.hairColor,
+          jacket: tint,
+          pants: tint,
+          trim: "#fff5dc",
+          shoes: "#f8f6ee",
+        },
+      },
+    };
+  }, [index, tint, self, own, remote?.avatar, a?.keeper, basket]);
   const root = useRef<Group>(null),
     racket = useRef<Group>(null),
     speed = useRef(0);
   const hand = useMemo(() => new Vector3(), []);
   const foot = site.sport === "football";
-  const basket = site.sport === "basketball";
   useFrame(({ clock }, dt) => {
     const g = root.current;
     if (!a || !g) return;
-    const match = foot && useSports.getState().matches.find((m) => m.court === court);
-    const pose = match ? footballFrame(match, clock.elapsedTime).players[index]! : a;
+    const match = (foot || basket) && useSports.getState().matches.find((m) => m.court === court);
+    const frame = match ? courtFrame(match, clock.elapsedTime) : undefined;
+    const pose = frame?.players[index] ?? a;
+    if (basket && frame) dribble.current = frame.ball.y;
     const dist = Math.hypot(pose.x - g.position.x, pose.z - g.position.z);
     const t = dist > 2 ? 1 : 1 - Math.exp(-18 * dt);
-    if (foot) {
+    if (foot || basket) {
       const speedNow = dist > 2 ? 0 : Math.min(7.5, dist / Math.max(dt, 0.001));
       speed.current += (speedNow - speed.current) * t;
       g.position.set(pose.x, 0, pose.z);
@@ -71,8 +106,10 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
       g.position.x += (a.x - g.position.x) * t;
       g.position.z += (a.z - g.position.z) * t;
     }
-    g.rotation.y +=
-      Math.atan2(Math.sin(pose.yaw - g.rotation.y), Math.cos(pose.yaw - g.rotation.y)) * t;
+    const facing = basket && body.current ? body.current : g;
+    facing.rotation.y +=
+      Math.atan2(Math.sin(pose.yaw - facing.rotation.y), Math.cos(pose.yaw - facing.rotation.y)) *
+      t;
   });
   const skeleton = useRef<ReturnType<typeof joints> | null>(null);
   function sportPose(scene: Object3D) {
@@ -87,11 +124,41 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
     const phase = 1 - remaining / 10,
       reach = remaining > 0 ? Math.sin(phase * Math.PI) : 0;
     if (basket) {
-      const holding = a.stroke !== "shot";
-      const lift = holding ? 1.18 : 0.16 + Math.min(1, remaining / 9) * 2.53;
-      arm?.rotation.set(-lift, sign * 0.26, sign * 0.07);
-      left?.rotation.set(-lift, -sign * 0.26, -sign * 0.07);
-      elbow?.rotation.set(holding ? -0.52 : 0, 0, 0);
+      const jump = basketballJump(a, remaining);
+      if (body.current) body.current.position.y = jump;
+      if (
+        a.stroke === "shot" ||
+        a.stroke === "layup" ||
+        a.stroke === "board" ||
+        a.stroke === "block"
+      ) {
+        const lift = 0.46 + Math.min(1, remaining / 6, (23 - remaining) / 8) * 2.39;
+        arm?.rotation.set(-lift, sign * 0.13, sign * 0.16);
+        left?.rotation.set(
+          -lift * (a.stroke === "layup" ? 0.46 : 0.96),
+          -sign * 0.13,
+          -sign * 0.16,
+        );
+        elbow?.rotation.set(remaining > 13 ? -0.8 : -0.08, 0, 0);
+        leg?.rotation.set(-jump * 0.7, 0, 0);
+        knee?.rotation.set(jump * 0.95, 0, 0);
+      } else if (a.stroke === "pass" || a.stroke === "steal" || a.stroke === "call") {
+        arm?.rotation.set(a.stroke === "call" ? -2.8 : -1.6, sign * 0.18, sign * 0.16);
+        left?.rotation.set(a.stroke === "pass" ? -1.6 : -0.55, -sign * 0.18, -sign * 0.16);
+      } else if (a.stroke === "screen" || a.stroke === "box" || a.stroke === "guard") {
+        arm?.rotation.set(-0.5, 0, sign * 1.28);
+        left?.rotation.set(-0.5, 0, -sign * 1.28);
+      } else if (carrying) {
+        const lift = 0.5 + 0.7 * dribble.current;
+        const side = (a.hand ?? -1) * (a.stroke === "cross" && remaining > 7 ? -1 : 1);
+        const hand = side === 1 ? left : arm;
+        hand?.rotation.set(-lift, 0, -side * sign * 0.26);
+        if (chest) chest.rotation.x = 0.12;
+      } else if (defending && speed.current < 4.5) {
+        arm?.rotation.set(-0.34, 0, sign * 0.87);
+        left?.rotation.set(-0.34, 0, -sign * 0.87);
+        if (chest) chest.rotation.x = 0.13;
+      }
       return;
     }
     if (foot) {
@@ -130,14 +197,42 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
   if (!a) return null;
   return (
     <group ref={root}>
-      <BaseAvatarV2 playerAvatar={!!a.id} avatar={avatar} speed={speed} sportPose={sportPose} />
+      <group ref={body}>
+        <BaseAvatarV2
+          playerAvatar={basket || !!a.id}
+          avatar={avatar}
+          speed={speed}
+          sportPose={sportPose}
+        />
+      </group>
+      {basket && (
+        <>
+          <mesh position-y={0.062} rotation-x={-Math.PI / 2}>
+            <circleGeometry args={[0.46, 24]} />
+            <meshBasicMaterial color="#382117" transparent opacity={0.25} depthWrite={false} />
+          </mesh>
+          {carrying && (
+            <mesh position-y={0.085} rotation-x={-Math.PI / 2}>
+              <ringGeometry args={[0.68, 0.74, 36]} />
+              <meshBasicMaterial color="#fc851e" toneMapped={false} />
+            </mesh>
+          )}
+          {(self || !!a.call) && (
+            <Billboard position={a.call ? [0, 2.16, 0] : [0, 0.16, 1.04]}>
+              <Text fontSize={0.255} color="#fff" outlineWidth={0.04} outlineColor="#193956">
+                {a.call ? "Oper!" : "Kamu"}
+              </Text>
+            </Billboard>
+          )}
+        </>
+      )}
       {!foot && !basket && (
         <group ref={racket} position={[0.33, 0.9, 0.15]}>
           <Racket tennis={site.sport === "tennis"} />
         </group>
       )}
       <mesh rotation-x={-Math.PI / 2} position-y={0.084}>
-        <ringGeometry args={[0.42, self ? 0.65 : 0.53, 24]} />
+        <ringGeometry args={[0.42, self ? 0.65 : 0.53, 36]} />
         <meshBasicMaterial color={self ? "#ffe13b" : tint} />
       </mesh>
       {a.id && !basket && (
@@ -162,9 +257,9 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
   useFrame(({ clock }, dt) => {
     const match = useSports.getState().matches.find((m) => m.court === court);
     if (!match || !ball.current || !spin.current || !shadow.current) return;
-    const b = (foot ? footballFrame(match, clock.elapsedTime) : match).ball;
+    const b = (foot || basket ? courtFrame(match, clock.elapsedTime) : match).ball;
     const p = ball.current.position,
-      t = foot || Math.hypot(p.x - b.x, p.z - b.z) > 3 ? 1 : 1 - Math.exp(-26 * dt);
+      t = foot || basket || Math.hypot(p.x - b.x, p.z - b.z) > 3 ? 1 : 1 - Math.exp(-26 * dt);
     const dx = (b.x - p.x) * t,
       dz = (b.z - p.z) * t;
     spin.current.rotation.x += dz / (foot ? 0.25 : 0.145);

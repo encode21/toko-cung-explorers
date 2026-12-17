@@ -50,7 +50,8 @@ import { VenueHud } from "@/ui/hud/VenueHud";
 import { ActionDock } from "@/ui/hud/ActionDock";
 import "@/ui/hud/mobile-controls.css";
 import VenueScene from "@/game/venues/VenueScene";
-import { basketballCamera, SITES } from "@/game/venues/layout";
+import { basketballCamera } from "@/game/venues/basketball-motion";
+import { SITES } from "@/game/venues/layout";
 import { useSports } from "@/game/venues/sports";
 import { footballCamera } from "@/game/venues/football-motion";
 import { connectionId } from "@/net/channel-store";
@@ -91,8 +92,11 @@ function PhysicsCheck({ v }) {
       const view = v.key === "gbk" ? footballCamera(players[0], ball, 1, camera.aspect) : null;
       const cx = v.x + f.x + (view?.x ?? 0);
       const cz = v.z + f.z + (view?.z ?? 0);
-      if (v.sport === "basketball") basketballCamera(camera, cx, cz, 1);
-      else {
+      if (v.sport === "basketball") {
+        const view = basketballCamera(players, players[0], ball, camera.aspect);
+        camera.position.set(cx + view.x, view.height, cz + view.z);
+        camera.lookAt(cx + view.focusX, view.focusY, cz - 7.8);
+      } else {
         camera.position.set(cx, view?.height ?? 11.5, cz + (view?.offset ?? 19));
         camera.lookAt(cx, 0, cz);
       }

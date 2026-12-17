@@ -5,6 +5,7 @@ import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { BasketballHall } from "./BasketballHall";
+import { basketballTime } from "./basketball-motion";
 import { useSports } from "./sports";
 import { MatchView } from "./MatchView";
 import type { Site } from "./layout";
@@ -95,11 +96,18 @@ function floorTexture() {
     ctx.strokeRect(-2.45, -14, 4.9, 5.8);
     circle(0, -8.2, 1.8);
     circle(0, -hoopZ, 1.25, undefined, 0, Math.PI);
+    // Distinguish the three-point line players must clear on a turnover.
+    ctx.save();
+    ctx.strokeStyle = "#274675";
+    ctx.fillStyle = "#274675";
+    ctx.lineWidth = 0.106;
     const angle = Math.acos(6.6 / 6.75);
     circle(0, -hoopZ, 6.75, undefined, angle, Math.PI - angle);
+    for (const sign of ends)
+      ctx.fillRect(sign * 6.6 - 0.053, -14, 0.106, 14 - hoopZ + 6.75 * Math.sin(angle));
+    ctx.restore();
     for (const sign of ends) {
       ctx.fillStyle = white;
-      ctx.fillRect(sign * 6.6 - 0.04, -14, 0.08, 14 - hoopZ + 6.75 * Math.sin(angle));
       for (let i = 0; i < 4; i++) ctx.fillRect(sign * 2.45, -12 + i * 0.9, sign * 0.23, 0.085);
       ctx.fillStyle = team;
       ctx.fillRect(sign * 7.8, -14, sign * 0.15, 14);
@@ -226,14 +234,14 @@ function digits(n: number) {
   return String(n).padStart(2, "0");
 }
 
-// Both ends share this display. Redraw only for a clock, round or score change.
+// Both ends share this display. Redraw only for a clock or score change.
 function useBoard() {
   const blueScore = useSports((s) => s.matches[0]?.score[0] ?? 0);
   const redScore = useSports((s) => s.matches[0]?.score[1] ?? 0);
-  const round = useSports((s) => s.matches[0]?.basket?.round ?? 1);
+  const time = useSports((s) => basketballTime(s.matches[0]?.seconds ?? 180));
   const clock = useSports((s) => {
     const m = s.matches[0];
-    return m?.phase === "playing" ? digits(m.seconds) : m?.phase === "finished" ? "00" : "08";
+    return m?.phase === "finished" ? "00" : digits(Math.ceil((m?.basket?.clock ?? 720) / 30));
   });
   const map = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -266,14 +274,14 @@ function useBoard() {
     }
     c.font = "bold 90px monospace";
     c.fillStyle = "#ff4932";
-    c.fillText("0:" + clock, 384, 165);
+    c.fillText(time, 384, 165);
     c.fillStyle = "#b8cef5";
     c.font = "700 31px sans-serif";
-    c.fillText("BOLA  " + round + " / 5", 384, 236);
+    c.fillText("3 × 3   /   11 POIN", 384, 236);
     c.fillStyle = "#293556";
     c.fillRect(28, 282, 712, 3);
     map.needsUpdate = true;
-  }, [map, clock, round, blueScore, redScore]);
+  }, [map, time, blueScore, redScore]);
   return { clock, map };
 }
 

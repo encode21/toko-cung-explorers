@@ -14,7 +14,28 @@ export type Athlete = {
   z: number;
   yaw: number;
   swing: number;
-  stroke: "serve" | "smash" | "forehand" | "backhand" | "pass" | "shot" | "save" | null;
+  cool: number;
+  call?: number;
+  hand?: 1 | -1;
+  stroke:
+    | "layup"
+    | "board"
+    | "block"
+    | "guard"
+    | "screen"
+    | "box"
+    | "steal"
+    | "cross"
+    | "dash"
+    | "call"
+    | "serve"
+    | "smash"
+    | "forehand"
+    | "backhand"
+    | "pass"
+    | "shot"
+    | "save"
+    | null;
 };
 export type Match = {
   court: number;
@@ -22,12 +43,23 @@ export type Match = {
   size: number;
   phase: "lobby" | "playing" | "finished";
   football: boolean;
+  carrier: number | null;
   basket?: {
-    round: number;
-    aim: number;
-    target: number;
-    flight: number;
-    result: "in" | "miss" | "timeout" | null;
+    state: "live" | "gather" | "pass" | "shot" | "rebound" | "reset";
+    clear: boolean;
+    clock: number;
+    event:
+      | "clear"
+      | "intercept"
+      | "steal"
+      | "block"
+      | "board"
+      | "miss"
+      | "two"
+      | "three"
+      | "out"
+      | "clock"
+      | null;
   };
   score: [number, number];
   seconds: number;
@@ -46,7 +78,7 @@ let transition: ReturnType<typeof footballTransition>;
 let rendered: Match | undefined;
 let renderedAt = -1;
 // The camera, all athletes and the ball sample the same pose once per render frame.
-export function footballFrame(match: Match, elapsed: number) {
+export function courtFrame(match: Match, elapsed: number) {
   if (!transition) return match;
   if (!rendered || renderedAt !== elapsed) {
     rendered = transition(performance.now());
@@ -63,14 +95,19 @@ export function sportMessage(d: Feed) {
   const state = useSports.getState();
   const prev = ownMatch(state);
   const at = performance.now();
-  const next = d.matches.find((m) => m.football && m.phase === "playing");
-  const last = state.matches.find((m) => m.football && m.phase === "playing");
+  const next = d.matches.find((m) => (m.football || m.basket) && m.phase === "playing");
+  const last = state.matches.find((m) => (m.football || m.basket) && m.phase === "playing");
   transition =
-    next && last && at - state.at < 250
+    next &&
+    last &&
+    state.venue === d.venue &&
+    next.players.length === last.players.length &&
+    at - state.at < 250
       ? footballTransition(transition?.(at) ?? last, next, at)
       : undefined;
   rendered = undefined;
   useSports.setState({ venue: d.venue, matches: d.matches, at });
+  if (prev?.phase !== "playing" || !playingSport(d)) hit = "";
   if (prev?.phase === "playing" && !playingSport(d)) {
     const g = useGame.getState(),
       site = siteAt(g.playerPos[0], g.playerPos[2]);
@@ -91,7 +128,8 @@ let hit = "",
 export function strike(action: string) {
   hit = action;
 }
-export function sportInput(x: number, z: number) {
+export function sportInput(x: number, z: number, locked = false) {
+  if (locked) hit = "";
   const now = performance.now();
   const active = x !== 0 || z !== 0;
   if (!hit && active === moving && now - last < 53) return;

@@ -251,14 +251,16 @@ try {
         await page.evaluate((k) => window.showVenue(k, "match"), site.key);
         await page.locator(".visit-score").getByText("Kamu", { exact: true }).waitFor();
         const basket = site.sport === "basketball";
-        assert.equal(await page.locator(".visit-actions button").count(), basket ? 1 : 2);
+        assert.equal(await page.locator(".visit-actions button").count(), basket ? 4 : 2);
         if (basket) {
-          await page.getByText("Bola 1 / 5").waitFor();
-          await page
-            .locator(".basket-aim")
-            .getByText(/Giliran kamu/)
-            .waitFor();
-          await page.getByRole("button", { name: "Lempar", exact: true }).click();
+          await page.locator(".basket-clock", { hasText: "24" }).waitFor();
+          await page.getByText("3:00", { exact: true }).waitFor();
+          for (const name of ["Silang", "Terobos", "Oper", "Tembak"]) {
+            await page
+              .getByRole("button", { name, exact: true })
+              .click({ trial: true, timeout: 3000 });
+          }
+          await page.getByRole("button", { name: "Tembak", exact: true }).click();
         }
         assert.deepEqual(await phone.boundingBox(), cityPhone, "phone stays put during play");
         await phone.click({ trial: true, timeout: 3000 });

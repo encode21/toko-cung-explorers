@@ -106,7 +106,7 @@ export function HomeGamePanel({ onCloseAutoFocus }: { onCloseAutoFocus: (event: 
     {
       name: "Basket",
       site: siteByKey("basketball")!,
-      description: "Adu 5 lemparan bebas. Masukkan lebih banyak bola dari lawan!",
+      description: "Basket 3 lawan 3. Cetak 11 poin atau unggul dalam 3 menit!",
     },
   ];
 
@@ -137,7 +137,7 @@ export function HomeGamePanel({ onCloseAutoFocus }: { onCloseAutoFocus: (event: 
                 {" · " + site.fee}
               </strong>
               {site.sport === "basketball"
-                ? "Beli tiket di gerbang dan pilih lawan bot atau teman. Tekan Lempar saat penanda ada di zona hijau."
+                ? "Giring, oper, dan tembak dalam 24 detik. Rebut bola dan bawa keluar garis 3 poin sebelum menyerang."
                 : "Beli tiket di gerbang, lalu pilih lapangan. Main lawan bot atau ajak teman di channel yang sama."}
             </div>
           ) : (

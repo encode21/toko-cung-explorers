@@ -24,6 +24,7 @@ import { useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { connectionId, useChannels } from "@/net/channel-store";
+import { basketballTime } from "@/game/venues/basketball-motion";
 import { BasketballControls } from "./BasketballGame";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
@@ -166,10 +167,10 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
   const playing = match.phase === "playing";
   const leave = () => sendSport("leave");
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || basketball) return;
     const key = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (!basketball && e.code === "KeyE") strike(football ? "pass" : "power");
+      if (e.code === "KeyE") strike(football ? "pass" : "power");
       if (e.code === "Space") {
         e.preventDefault();
         e.stopPropagation();
@@ -241,7 +242,7 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
   }
   const serving = match.serve === me.team && me.slot === 0;
   const status = match.basket
-    ? "Bola " + match.basket.round + " / 5"
+    ? basketballTime(match.seconds)
     : football
       ? Math.floor(match.seconds / 60) + ":" + String(match.seconds % 60).padStart(2, "0")
       : serving
@@ -252,25 +253,42 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
   const PowerIcon = football ? MoveUpRight : Zap;
   return (
     <>
-      <header className="visit-score court-score" aria-label="Skor pertandingan">
+      <header
+        className="visit-score court-score"
+        data-basket={basketball || undefined}
+        aria-label="Skor pertandingan"
+      >
         {teamName.map((name, team) => (
           <div key={name} className="court-score-team" data-team={team}>
             <span>
               {name}
               {me.team === team && <small>Kamu</small>}
             </span>
-            <strong>{match.score[team]}</strong>
+            <strong>
+              {match.score[team]}
+              {basketball && <span className="basket-goal">/11</span>}
+            </strong>
           </div>
         ))}
         <div className="court-score-info">
-          <span>Lapangan {match.court + 1}</span>
+          {match.basket ? (
+            <span
+              className="basket-clock"
+              aria-label="Waktu serangan"
+              data-urgent={match.basket.clock <= 150}
+            >
+              {Math.ceil(match.basket.clock / 30)}
+            </span>
+          ) : (
+            <span>Lapangan {match.court + 1}</span>
+          )}
           <strong>{status}</strong>
         </div>
       </header>
       <CourtShortcuts onExit={leave} match />
       <CityPhoneDock />
       {match.basket ? (
-        <BasketballControls shot={match.basket} seconds={match.seconds} turn={serving} />
+        <BasketballControls match={match} me={me} />
       ) : (
         <div className="visit-actions" role="group" aria-label="Aksi pertandingan">
           <button
@@ -311,8 +329,11 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
   const touch = useTouchControls();
   const basketball = site.sport === "basketball";
   const instructions = basketball
-    ? (touch ? "Ketuk Lempar" : "Tekan Spasi") +
-      " saat penanda ada di zona hijau. Kamu punya 8 detik per giliran. Tiap bola masuk bernilai 1 poin."
+    ? "3 lawan 3. " +
+      (touch
+        ? "Gerakkan joystick untuk menggiring. Ketuk Oper atau Tembak. Saat bertahan, pilih Rebut atau Blok."
+        : "Gerak dengan WASD. E untuk oper atau rebut, Spasi untuk tembak, blok, atau rebound. Q dan R untuk aksi tambahan.") +
+      " Bawa bola keluar garis 3 poin setelah merebutnya."
     : football
       ? touch
         ? "Dekati bola untuk menggiring atau merebutnya. Arahkan dengan joystick, lalu ketuk Oper atau Tembak."
@@ -320,13 +341,13 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
       : touch
         ? "Arahkan dengan joystick. Ketuk Servis atau Pukul. Gunakan Smash saat bola tinggi."
         : "Arahkan dengan WASD. Tekan Spasi untuk servis atau memukul, E untuk smash saat bola tinggi.";
-  const enter = (action: string) => sendSport(action, { court, size, team });
+  const enter = (action: string) => sendSport(action, { court, size: basketball ? 3 : size, team });
   return (
     <GameModal
       title={site.label}
       subtitle={
         basketball
-          ? "1 lawan 1 · 5 lemparan bebas per pemain"
+          ? "3 lawan 3 · 3 menit atau 11 poin"
           : football
             ? "5 lawan 5 · 5 menit atau 5 gol"
             : "Tim pertama meraih 7 poin menang"

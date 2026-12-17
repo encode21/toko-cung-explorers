@@ -559,7 +559,7 @@ Saat memilih **Naik** dari sisi yang jauh, karakter berjalan ke pintu kursinya l
 
 - Tampilkan pintasan **Main Game** di samping cuaca selama pemain berada di rumah. Gunakan `GameModal` dengan kartu putih membulat, pratinjau arena, tombol info, **Panggil** kuning, dan empat gambar pilihan dengan centang hijau.
 - Untuk Padel, Tenis, Sepak Bola, dan Basket, gunakan tombol biru cyan dengan ikon uang `KasMoneyIcon` di kiri dan nominal tiket lokasi terpilih berwarna putih. Mengetuk harga mengantar pemain ke gerbang untuk konfirmasi pembayaran. **Panggil** menyiapkan draf ajakan di chat Dunia. Pemain sendiri yang mengirimnya.
-- Gunakan tampilan hall tertutup untuk pratinjau Basket. Di **Hall Basket GBK**, pemain bisa berkeliling dan memilih lawan bot atau teman. Saat duel, kamera mengikuti penembak. Tampilkan giliran, waktu, skor, dan zona hijau untuk tombol **Lempar** atau Spasi. Setiap pemain mendapat lima lemparan bebas.
+- Gunakan tampilan hall tertutup untuk pratinjau Basket. Di **Hall Basket GBK**, pemain bisa berkeliling dan memilih lawan bot atau teman. Pertandingan 3 lawan 3 memakai satu ring, target 11 poin, waktu 3 menit, dan 24 detik per serangan. Kamera tinggi di belakang garis tengah mengikuti pemain dan bola tanpa berbalik arah. Joystick di kiri menggerakkan pemain. Tombol kanan menyesuaikan penguasaan bola, pertahanan, dan rebound. Tampilkan skor, waktu pertandingan, dan sisa serangan di atas.
 
 ### Garasi dan showroom Cung Motor
 

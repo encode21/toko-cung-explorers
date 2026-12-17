@@ -1,4 +1,4 @@
-// Exercise the house shortcut, the existing venue gates and one full free-throw round.
+// Exercise the house shortcut, the existing venue gates and the basketball instructions.
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
@@ -117,7 +117,7 @@ try {
     await modal.getByRole("img", { name: site.label }).evaluate((img) => img.decode());
     if (game === "Basket") {
       await press("Cara main Basket");
-      await modal.getByText(/zona hijau/).waitFor();
+      await modal.getByText(/24 detik/).waitFor();
       await press("Cara main Basket");
     }
     const price = modal.getByRole("button", { name: site.fee, exact: true });

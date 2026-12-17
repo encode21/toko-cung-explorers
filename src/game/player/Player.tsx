@@ -1,8 +1,9 @@
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
-import { basketballCamera, siteAt, SITES } from "@/game/venues/layout";
+import { basketballCamera } from "@/game/venues/basketball-motion";
+import { siteAt, SITES } from "@/game/venues/layout";
 import {
-  footballFrame,
+  courtFrame,
   useSports,
   ownMatch,
   playingSport,
@@ -225,7 +226,7 @@ function playerInsideStore({ x, y, z }: { x: number; y: number; z: number }) {
 
 export function Player() {
   const inMatch = useSports(playingSport);
-  const trackingFootball = useRef(false);
+  const trackingMatch = useRef(false);
   const mountainSupport = useRef<number | null>(null);
   const lastVehicle = useRef<
     (RidePose & { id: string; room: string; exit: [number, number, number] | undefined }) | null
@@ -794,7 +795,7 @@ export function Player() {
       return;
     }
     const visitSite = siteAt(position.x, position.z);
-    if (!visitSite || !inMatch) trackingFootball.current = false;
+    if (!visitSite || !inMatch) trackingMatch.current = false;
     if (visitSite) {
       impact.current.recovered = true;
       spawnPlacement.current.finished = true;
@@ -806,14 +807,14 @@ export function Player() {
       if (round?.phase === "playing") {
         const athlete = round.players.find((p) => p.id === connectionId)!;
         const field = visitSite.fields[round.court]!;
-        const sign = (round.basket ? round.serve : athlete.team) === 0 ? 1 : -1;
+        const sign = round.basket || athlete.team === 0 ? 1 : -1;
         const pad = getTouchDrive(),
           key = keys.current;
         const x = pad.active ? pad.moveX : Number(key.right) - Number(key.left);
         const z = pad.active ? pad.moveY : Number(key.back) - Number(key.forward);
-        if (useControls.getState().consumeJump() && !locked)
+        if (useControls.getState().consumeJump() && !locked && !round.basket)
           strike(round.football ? "power" : "hit");
-        sportInput(locked ? 0 : sign * x, locked ? 0 : sign * z);
+        sportInput(locked ? 0 : sign * x, locked ? 0 : sign * z, locked);
         const ox = visitSite.x + field.x,
           oz = visitSite.z + field.z;
         const target = { x: ox + athlete.x, y: 0.83, z: oz + athlete.z };
@@ -822,17 +823,25 @@ export function Player() {
         rb.setTranslation(target, true);
         if (visual.current) visual.current.visible = false;
         if (round.basket) {
-          basketballCamera(camera, ox, oz, sign);
+          const frame = courtFrame(round, clock.elapsedTime);
+          const self = frame.players.find((p) => p.id === connectionId) ?? athlete;
+          const view = basketballCamera(frame.players, self, frame.ball, size.width / size.height);
+          const t = trackingMatch.current ? 1 - Math.exp(-7 * delta) : 1;
+          const goal = scratch.current.ideal;
+          camera.position.lerp(goal.set(ox + view.x, view.height, oz + view.z), t);
+          lookAt.current.lerp(goal.set(ox + view.focusX, view.focusY, oz - 7.8), t);
+          camera.lookAt(lookAt.current);
+          trackingMatch.current = true;
         } else if (round.football) {
-          const frame = footballFrame(round, clock.elapsedTime);
+          const frame = courtFrame(round, clock.elapsedTime);
           const self = frame.players.find((p) => p.id === connectionId)!;
           const view = footballCamera(self, frame.ball, sign, size.width / size.height);
-          const t = trackingFootball.current ? 1 - Math.exp(-12 * delta) : 1;
+          const t = trackingMatch.current ? 1 - Math.exp(-12 * delta) : 1;
           const goal = scratch.current.ideal;
           camera.position.lerp(goal.set(ox + view.x, view.height, oz + view.z + view.offset), t);
           lookAt.current.lerp(goal.set(ox + view.x, 0, oz + view.z), t);
           camera.lookAt(lookAt.current);
-          trackingFootball.current = true;
+          trackingMatch.current = true;
         } else {
           camera.position.set(ox, 11.5, oz + sign * 19);
           camera.lookAt(ox, 0, oz);

@@ -195,20 +195,37 @@ test("Basketball shares the court and server score with a ticketed opponent", as
     }
     assert.fail("Expected basketball state was not broadcast");
   };
-  await blue.send("create", { court: 0, team: 0, size: 1 });
-  await until(red, (m) => m.phase === "lobby");
+  const wing = await visitor("wing", "basketball", "senayan");
+  const corner = await visitor("corner", "basketball", "senayan");
+  const fourth = await visitor("fourth", "basketball", "senayan");
+  await blue.send("create", { court: 0, team: 0, size: 3 });
+  await until(red, (m) => m.phase === "lobby" && m.players.length === 6);
   await red.send("join", { court: 0, team: 1 });
-  await until(blue, (m) => m.players[1].id === "opponent");
+  await wing.send("join", { court: 0, team: 0 });
+  await until(blue, (m) => m.players[1].id === "wing" && m.players[3].id === "opponent");
+  await corner.send("join", { court: 0, team: 0 });
+  await until(fourth, (m) => m.players[2].id === "corner");
+  await fourth.send("join", { court: 0, team: 0 });
+  for (let i = 0; !fourth.error && i < 40; i++) await wait(25);
+  assert.match(fourth.error, /penuh/);
   await blue.send("start");
   await until(red, (m) => m.phase === "playing");
-  await red.send("input", { x: 0, z: 0, hit: "hit" });
-  await until(blue, (m) => m.basket.aim >= -0.13 && !m.basket.flight);
-  await blue.send("input", { x: 0, z: 0, hit: "hit" });
-  await until(red, (m) => m.basket.result === "in");
-  assert.deepEqual(red.matches[0].score, [1, 0]);
-  await until(blue, (m) => m.serve === 1);
-  assert.deepEqual(blue.matches[0].score, [1, 0]);
-  assert.equal(blue.matches[0].basket.flight, 0);
+  await red.send("input", { x: 0, z: 0, hit: "shoot", score: [0, 11] });
+  await blue.send("input", { x: -1, z: 0, hit: "pass" });
+  await until(wing, (m) => m.carrier === 1);
+  assert.deepEqual(wing.matches[0].score, [0, 0]);
+  await wing.send("input", { x: 0, z: 0, hit: "shoot" });
+  await until(red, (m) => m.basket.state === "shot");
+  await until(
+    blue,
+    (m) => m.basket.event === "miss" || m.basket.event === "three" || m.basket.event === "two",
+  );
+  const { score, tick } = blue.matches[0];
+  await until(red, (m) => m.tick >= tick && m.score.join() === score.join());
+  assert.equal(score[1], 0);
+  wing.ch.close();
+  await until(blue, (m) => m.players[1].id === null);
+  assert.equal(blue.matches[0].players.length, 6);
   assert.equal(outside.matches.length, 0);
 });
 
