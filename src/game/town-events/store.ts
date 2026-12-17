@@ -1,3 +1,4 @@
+import { MAYOR_POSITION } from "@/game/world/civic-layout";
 import { create } from "zustand";
 import { takeEnergy } from "@/game/energy/store";
 import { useGang } from "@/game/gang/store";
@@ -81,6 +82,9 @@ async function cmd(action: string, extra: Record<string, unknown> = {}) {
     // A poll started before a completed step must not restore its old marker.
     if (revision !== mutationRevision) return null;
     takeEnergy(r);
+    // Older event payloads still point to the former office. Only the report target moves.
+    for (const event of r.events)
+      if (event.host === "walikota") event.at = [MAYOR_POSITION[0], MAYOR_POSITION[2]];
     useTownEvents.setState({ events: r.events, sale: r.grosirSale ?? null });
     const { cash } = r.kas;
     if (cash != null)

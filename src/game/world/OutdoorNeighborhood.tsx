@@ -14,6 +14,7 @@ import { Model } from "./Model";
 import { ReferenceNeighbor } from "./ReferenceNeighbors";
 import { NEIGHBOR_SKINS } from "./neighbor-skins";
 import { BuildingLot } from "./BuildingLot";
+import { Cathedral } from "./Cathedral";
 import { CityHall } from "./CityHall";
 import { CoastalParking } from "./CoastalParking";
 import { MorningExerciseInstructor } from "@/game/town-events/MorningExerciseInstructor";
@@ -44,6 +45,7 @@ export function OutdoorNeighborhood() {
       lot.id !== "partner-3" &&
       lot.id !== SHOWROOM_LOT.id &&
       lot.id !== NIAGA_LOT.id &&
+      lot.id !== "cathedral" &&
       lot.id !== "city-hall",
   );
   return (
@@ -68,6 +70,7 @@ export function OutdoorNeighborhood() {
         )}
         <CommercialFrontage />
         <Mosque />
+        <Cathedral />
         <CityHall />
         <CoastalParking />
         <MorningExerciseInstructor />

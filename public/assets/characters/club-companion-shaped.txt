@@ -1,0 +1,13 @@
+Girl sexy — tr.onurdk1
+https://sketchfab.com/onurdk1
+https://sketchfab.com/3d-models/girl-sexy-e8a296517cbf4857b5f337eb7824b9ee
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for Cung Underground in Toko Cung Explorers. Reoriented and scaled
+the seated model, added a hair mask, and simplified and compressed the
+geometry for mobile use. The original embedded texture is unchanged.
+
+The companion version adds Blender body shape keys for slim, heavy and
+muscular builds. Regular uses the original seated geometry. Shape changes
+include the clothing and preserve the original hair mask and UV layout.

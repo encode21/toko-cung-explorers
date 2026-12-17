@@ -1,0 +1,328 @@
+diff --git a/app/Services/World/WorldClub.php b/app/Services/World/WorldClub.php
+index 4e00037..a13a2ef 100644
+--- a/app/Services/World/WorldClub.php
++++ b/app/Services/World/WorldClub.php
+@@ -30,13 +30,32 @@ class WorldClub
+     public const YOUTUBE_DURATION = 10800;
+     /** House track that starts when the room is idle (no ripped/local MP3). */
+     public const AMBIENT = "cung-underground-set";
++    private const PERFORMER_RATES = ["dance" => 10000, "cheers" => 5000];
++    private const PERFORMERS = [
++        "dance" => ["luna", "nara", "kira"],
++        "cheers" => ["sari", "mika", "alya"],
++    ];
++    // Exactly the indoor LOUNGE_SEATS in venue-layout.ts, including club-seat--1-0.
++    private const CLUB_SEAT = '/\Aclub-(?:seat--?1-[0-3]|(?:bar|upper)-[0-3]|(?:gallery-(?:left|right)|rear|upper-sofa)-[0-5])\z/';
++
+     public function command(object $user, array $input): array
+     {
+         $d = Validator::make($input, [
+             "room" => "required|in:" . implode(",", config("world.channels")),
+             "connectionId" => "required|uuid",
+             "action" =>
+-                "required|in:read,enter,exit,apply,leave-dj,transfer,request,accept,reject,reorder,play,pause,next,set-url,lighting,dance,stop-dance,sync",
++                "required|in:read,enter,exit,apply,leave-dj,transfer,request,accept,reject,reorder,play,pause,next,set-url,lighting,dance,stop-dance,sync,hire",
++            "outdoor" => "sometimes|boolean",
++            "requestId" => "required_if:action,hire|uuid",
++            "service" => "required_if:action,hire|in:" . implode(",", array_keys(self::PERFORMER_RATES)),
++            "performer" => "required_if:action,hire|string|max:16",
++            "price" => "required_if:action,hire|integer",
++            "seatId" => [
++                "required_if:service,cheers",
++                "prohibited_unless:service,cheers",
++                "string",
++                "regex:" . self::CLUB_SEAT,
++            ],
+             "mediaId" =>
+                 "sometimes|in:" . implode(",", array_keys(self::TRACKS)),
+             "url" => "sometimes|string|max:300",
+@@ -51,14 +70,18 @@ class WorldClub
+         ])->validate();
+         return DB::transaction(function () use ($user, $d) {
+             $id = $d["connectionId"];
+-            $now = now()->getTimestampMs();
+             $action = $d["action"];
++            if ($action === "hire") {
++                // Follow the Kas lock order before reading any wallet or receipt.
++                abort_unless(DB::table("users")->where("id", $user->id)->lockForUpdate()->first(), 401);
++            }
+             $connection = DB::table("world_channel_connections")
+                 ->where("connection_id", $id)
+                 ->where("channel_id", $d["room"])
+                 ->where("user_id", $user->id)
+                 ->where("active", true)
+                 ->where("expires_at", ">", now())
++                ->when($action === "hire", fn($q) => $q->lockForUpdate())
+                 ->first();
+             abort_unless($connection, 403, "Join this world channel first.");
+             $row = DB::table("world_clubs")
+@@ -66,6 +89,7 @@ class WorldClub
+                 ->lockForUpdate()
+                 ->first();
+             abort_unless($row, 503, "Club migration required.");
++            $now = now()->getTimestampMs();
+             $s = json_decode($row->state, true);
+             $before = $s;
+             $live = DB::table("world_channel_connections")
+@@ -80,6 +104,8 @@ class WorldClub
+                     !in_array($key, $live, true)
+                 ) {
+                     unset($s["members"][$key]);
++                } elseif (isset($member["booking"]) && $member["booking"]["endsAt"] <= $now) {
++                    unset($s["members"][$key]["booking"]);
+                 }
+             }
+             $s["waiting"] = array_values(
+@@ -96,6 +122,11 @@ class WorldClub
+                 $profile = DB::table("world_profiles")
+                     ->where("user_id", $user->id)
+                     ->first();
++                // A browser tab may reuse its connection after switching accounts.
++                if (isset($s["members"][$id]) && $s["members"][$id]["accountId"] !== $profile->public_player_id) {
++                    unset($s["members"][$id]);
++                    $this->release($s, $id);
++                }
+                 $s["members"][$id] ??= [
+                     "name" => $profile->display_name ?? "Pengunjung",
+                     "expiresAt" => $now + 20000,
+@@ -105,6 +136,10 @@ class WorldClub
+                     "lastActionAt" => 0,
+                     "accountId" => $profile->public_player_id,
+                 ];
++                $s["members"][$id]["outdoor"] = (bool) ($d["outdoor"] ?? false);
++                if ($s["members"][$id]["outdoor"]) {
++                    unset($s["members"][$id]["booking"]);
++                }
+             }
+             if (isset($s["members"][$id])) {
+                 $s["members"][$id]["expiresAt"] = $now + 20000;
+@@ -161,6 +196,18 @@ class WorldClub
+                     }
+                 }
+                 switch ($action) {
++                    case "hire":
++                        $cash = $this->payPerformer($user->id, $d, $s["members"]);
++                        $m["booking"] = [
++                            "performer" => $d["performer"],
++                            "service" => $d["service"],
++                            "startedAt" => $now,
++                            "endsAt" => $now + 60000,
++                        ];
++                        if ($d["service"] === "cheers") {
++                            $m["booking"]["seatId"] = $d["seatId"];
++                        }
++                        break;
+                     case "exit":
+                         unset($s["members"][$id]);
+                         $this->release($s, $id);
+@@ -382,11 +429,54 @@ class WorldClub
+                 ->where("room_id", $d["room"])
+                 ->update(["state" => json_encode($s)]);
+             unset($s["requestLimits"]);
++            // Response-only fields. Never persist a player's balance in the shared room.
++            if (isset($s["members"][$id]) && empty($s["members"][$id]["outdoor"])) {
++                $s["performerRates"] = self::PERFORMER_RATES;
++            }
++            if (isset($cash)) {
++                $s["cash"] = $cash;
++            }
+             $s["serverNow"] = $now;
+             $s["members"] = (object) $s["members"];
+             return $s;
+         }, 3);
+     }
++    /** Called with the player and room locked. Debit and publish the booking atomically. */
++    private function payPerformer(int $uid, array $d, array $members): int
++    {
++        $member = $members[$d["connectionId"]];
++        abort_if(!empty($member["outdoor"]), 403, "Masuk ke klub dulu.");
++        $account = DB::table("world_profiles")->where("user_id", $uid)->value("public_player_id");
++        abort_unless($account && $member["accountId"] === $account, 403, "Masuk ke klub lagi.");
++        $service = $d["service"];
++        $performer = $d["performer"];
++        $price = self::PERFORMER_RATES[$service];
++        abort_unless(in_array($performer, self::PERFORMERS[$service], true), 422, "Pilihan pengisi acara tidak sesuai.");
++        abort_unless($d["price"] === $price, 409, "Tarif berubah. Cek kembali sebelum memesan.");
++        foreach ($members as $other) {
++            if (!isset($other["booking"])) {
++                continue;
++            }
++            abort_if($other["accountId"] === $account, 409, "Pesananmu masih aktif.");
++            abort_if($other["booking"]["performer"] === $performer, 409, "Sudah dipesan pemain lain.");
++            // A player can stand up without releasing their companion's original seat.
++            abort_if(
++                $service === "cheers" && ($other["booking"]["seatId"] ?? null) === $d["seatId"],
++                409,
++                "Kursi ini masih dipesan. Pilih kursi lain.",
++            );
++        }
++        $wallet = WarungKas::lockFor($uid);
++        abort_unless($wallet, 409, "Buka warung terlebih dahulu.");
++        $requestId = strtolower($d["requestId"]);
++        $used = DB::table("world_warung_journal")
++            ->where("warung_id", $wallet->id)
++            ->where("request_id", $requestId)
++            ->exists();
++        abort_if($used, 409, "Nomor pesanan sudah dipakai.");
++        return WarungKas::move($wallet, $uid, $requestId, "CLUB", "$service:$performer", 1, -$price);
++    }
++
+     private function promote(array &$s): void
+     {
+         if (!$s["activeDjId"]) {
+diff --git a/tests/Feature/WorldClubTest.php b/tests/Feature/WorldClubTest.php
+index 44ff6f1..393ab7a 100644
+--- a/tests/Feature/WorldClubTest.php
++++ b/tests/Feature/WorldClubTest.php
+@@ -22,6 +22,7 @@ class WorldClubTest extends \Tests\TestCase
+                 "2026_10_10_170000_create_world_event_controls",
+                 "2026_10_12_230000_create_world_targets",
+                 "2026_10_13_010000_create_world_clubs",
++                "2026_11_22_120000_create_world_warung_tables",
+             ]
+             as $name
+         ) {
+@@ -71,10 +72,143 @@ class WorldClubTest extends \Tests\TestCase
+         try {
+             $call();
+             $this->fail("Expected rejection");
++        } catch (\Illuminate\Validation\ValidationException $e) {
++            $this->assertSame($status, $e->status);
+         } catch (HttpException $e) {
+             $this->assertSame($status, $e->getStatusCode());
+         }
+     }
++    private function fund(int $user, int $cash): void
++    {
++        DB::table("world_warungs")->insert([
++            "user_id" => $user,
++            "name" => "Warung " . $user,
++            "cash" => $cash,
++            "last_settled_at" => now(),
++        ]);
++    }
++    private function order(array $overrides = []): array
++    {
++        return $overrides + [
++            "requestId" => (string) Str::uuid(),
++            "service" => "dance",
++            "performer" => "luna",
++            "price" => 10000,
++        ];
++    }
++    public function test_club_hire_charges_kas_once_and_only_shares_the_booking()
++    {
++        $this->fund(1, 10000);
++        $order = $this->order();
++        $s = $this->callClub(1, "hire", $order);
++        $this->assertSame(0, $s["cash"]);
++        $this->assertSame(["dance" => 10000, "cheers" => 5000], $s["performerRates"]);
++        $this->assertDatabaseHas("world_warung_journal", [
++            "request_id" => $order["requestId"], "actor_user_id" => 1,
++            "type" => "CLUB", "item_id" => "dance:luna", "amount" => -10000, "cash_after" => 0,
++        ]);
++        $other = $this->callClub(2, "read");
++        $this->assertSame([
++            "performer" => "luna", "service" => "dance",
++            "startedAt" => $s["serverNow"], "endsAt" => $s["serverNow"] + 60000,
++        ], $other["members"]->{$this->ids[1]}["booking"]);
++        $this->assertArrayNotHasKey("cash", $other);
++        $this->assertArrayNotHasKey("cash", $this->callClub(1, "read"));
++        $this->callClub(1, "exit");
++        $this->callClub(1, "enter");
++        DB::table("world_warungs")->where("user_id", 1)->update(["cash" => 10000]);
++        $this->fails(409, fn() => $this->callClub(1, "hire", $order));
++        $this->assertDatabaseCount("world_warung_journal", 1);
++        $this->assertDatabaseHas("world_warungs", ["user_id" => 1, "cash" => 10000]);
++        $this->assertArrayNotHasKey("booking", $this->callClub(1, "read")["members"]->{$this->ids[1]});
++    }
++    public function test_booking_excludes_other_tabs_and_competing_orders_until_exit()
++    {
++        $this->fund(1, 20000);
++        $this->fund(2, 10000);
++        $this->callClub(1, "hire", $this->order());
++        $this->fails(409, fn() => $this->callClub(2, "hire", $this->order()));
++        $tab = (string) Str::uuid();
++        DB::table("world_channel_connections")->insert([
++            "connection_id" => $tab, "user_id" => 1,
++            "channel_id" => "CHANNEL-01", "expires_at" => now()->addHour(),
++        ]);
++        $this->callClub(1, "enter", ["connectionId" => $tab]);
++        $this->fails(409, fn() => $this->callClub(1, "hire", $this->order([
++            "connectionId" => $tab, "performer" => "nara",
++        ])));
++        $this->callClub(1, "exit");
++        $this->assertSame(0, $this->callClub(2, "hire", $this->order())["cash"]);
++        $this->assertDatabaseCount("world_warung_journal", 2);
++    }
++    public function test_a_reused_connection_does_not_inherit_booking_or_spending_authority()
++    {
++        $this->fund(1, 10000);
++        $this->fund(2, 10000);
++        $this->callClub(1, "hire", $this->order());
++        $tab = $this->ids[1];
++        DB::table("world_channel_connections")->where("connection_id", $tab)->update(["user_id" => 2]);
++        $this->fails(403, fn() => $this->callClub(2, "hire", $this->order(["connectionId" => $tab])));
++        $s = $this->callClub(2, "enter", ["connectionId" => $tab, "outdoor" => false]);
++        $this->assertArrayNotHasKey("booking", $s["members"]->{$tab});
++        $this->assertSame(10000, $s["performerRates"]["dance"]);
++        $this->assertDatabaseHas("world_warungs", ["user_id" => 2, "cash" => 10000]);
++    }
++    public function test_cheers_reserves_the_booked_seat_even_for_different_performers()
++    {
++        $this->fund(1, 5000);
++        $this->fund(2, 5000);
++        $seat = ["service" => "cheers", "price" => 5000, "seatId" => "club-rear-2"];
++        $this->callClub(1, "hire", $this->order($seat + ["performer" => "sari"]));
++        $second = $this->order($seat + ["performer" => "mika"]);
++        $this->fails(409, fn() => $this->callClub(2, "hire", $second));
++        $this->assertDatabaseHas("world_warungs", ["user_id" => 2, "cash" => 5000]);
++        $this->assertDatabaseCount("world_warung_journal", 1);
++        $this->callClub(1, "exit");
++        $this->assertSame(0, $this->callClub(2, "hire", $second)["cash"]);
++    }
++    public function test_cheers_requires_an_indoor_seat_and_expires_after_sixty_seconds()
++    {
++        $this->fund(1, 9000);
++        $order = $this->order(["service" => "cheers", "performer" => "sari", "price" => 5000]);
++        foreach ([null, "concert-seat-1-1", "club-bar-4", "club-gallery-left-6"] as $seat) {
++            $this->fails(422, fn() => $this->callClub(1, "hire", $order + ["seatId" => $seat]));
++        }
++        $s = $this->callClub(1, "hire", $order + ["seatId" => "club-seat--1-0"]);
++        $this->assertSame(4000, $s["cash"]);
++        $booking = $s["members"]->{$this->ids[1]}["booking"];
++        $this->assertSame("club-seat--1-0", $booking["seatId"]);
++        for ($i = 0; $i < 3; $i++) {
++            $this->travel(14)->seconds();
++            $s = $this->callClub(1, "read");
++            $this->assertSame($booking, $s["members"]->{$this->ids[1]}["booking"]);
++        }
++        $this->travel(14)->seconds();
++        $expired = $this->callClub(1, "read");
++        $this->assertArrayNotHasKey("booking", $expired["members"]->{$this->ids[1]});
++        $this->assertGreaterThan($s["revision"], $expired["revision"]);
++    }
++    public function test_invalid_or_unavailable_club_hires_cannot_spend_kas()
++    {
++        $this->fails(409, fn() => $this->callClub(1, "hire", $this->order()));
++        $this->fund(1, 9000);
++        $this->fails(422, fn() => $this->callClub(1, "hire", $this->order()));
++        $this->fails(409, fn() => $this->callClub(1, "hire", $this->order(["price" => 1])));
++        foreach ([
++            ["requestId" => "invalid"], ["performer" => "unknown"], ["performer" => "alya"],
++            ["service" => "cheers", "price" => 5000, "seatId" => "club-rear-2"],
++            ["service" => "unknown"], ["seatId" => "club-bar-1"], ["price" => null],
++        ] as $invalid) {
++            $this->fails(422, fn() => $this->callClub(1, "hire", $this->order($invalid)));
++        }
++        $this->callClub(1, "enter", ["outdoor" => true]);
++        $this->assertArrayNotHasKey("performerRates", $this->callClub(1, "read"));
++        $this->fails(403, fn() => $this->callClub(1, "hire", $this->order(["outdoor" => false])));
++        $this->callClub(1, "exit");
++        $this->fails(403, fn() => $this->callClub(1, "hire", $this->order()));
++        $this->assertDatabaseCount("world_warung_journal", 0);
++        $this->assertDatabaseHas("world_warungs", ["user_id" => 1, "cash" => 9000]);
++    }
+     public function test_entrance_moves_to_club_front_and_back()
+     {
+         $entrance = fn() => json_decode(DB::table("world_targets")->where("id", "club_entrance")->value("definition"), true);

@@ -3,8 +3,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import type { Group, Mesh, MeshStandardMaterial, PointLight } from "three";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
-import { NPC_AVATARS } from "@/identity/characters";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 
 type V3 = [number, number, number];
 
@@ -88,7 +87,7 @@ function Firefighter({ position, yaw, reach = 3 }: { position: V3; yaw: number; 
   });
   return (
     <group position={position} rotation-y={yaw}>
-      <BaseAvatarV2 avatar={NPC_AVATARS["npc-damkar"]} animation="Idle" speed={0} groundToWorld />
+      <LodAvatar avatarId="npc-damkar" animation="Idle" speed={0} groundToWorld />
       <mesh position={[0.15, 1.15, 0.35]} rotation-x={Math.PI / 2.4}>
         <cylinderGeometry args={[0.05, 0.07, 0.55, 6]} />
         <meshStandardMaterial color="#c0392b" />

@@ -2,9 +2,8 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
-import { NPC_AVATARS } from "@/identity/characters";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { mobilityNow } from "@/game/mobility/store";
 import { bikeFall, fallAnimation, thrownRider } from "@/game/vehicles/bike-fall";
@@ -40,7 +39,7 @@ function Passenger({ order }: { order: OjekOrder }) {
   const landed = useRef<[number, number, number] | null>(null);
   const anim = useRef<AvatarAnimation | undefined>("Idle");
   const speed = useRef(0);
-  const avatar = NPC_AVATARS[PASSENGER_AVATARS[order.id % PASSENGER_AVATARS.length]!];
+  const avatarId = PASSENGER_AVATARS[order.id % PASSENGER_AVATARS.length]!;
 
   useFrame(() => {
     const g = ref.current;
@@ -103,7 +102,7 @@ function Passenger({ order }: { order: OjekOrder }) {
     <>
       <group ref={ref} name="OjekPassenger">
         <group ref={body}>
-          <BaseAvatarV2 avatar={avatar} animation={anim} speed={speed} groundToWorld={false} />
+          <LodAvatar avatarId={avatarId} animation={anim} speed={speed} groundToWorld={false} />
         </group>
         {knocked && <ImpactVfx hit={hit} />}
         <group ref={speech}>

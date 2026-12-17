@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { CATHEDRAL, CIVIC_TERRACES, MOSQUE_SITE } from "./civic-layout";
 import { VisitorParking } from "./VisitorParking";
 import { Monas } from "@/game/venues/Monas";
 import { useEffect, useMemo } from "react";
@@ -213,6 +214,7 @@ function roadParts() {
         marks.push({ p: [p.x, ASPHALT_Y + 0.014, p.z], s: sized(2.85, 0.4), color: "#e1dfd3" });
       }
     };
+    if (r.id === "katedral") zebra((MOSQUE_SITE.z + CATHEDRAL.z) / 2 - r.z);
     const bus = r.busway ? 4 : 0;
     const corridor = brtCorridor(r.id);
     const perSide = r.lanes / 2;
@@ -345,6 +347,7 @@ function streetParts() {
         if (nearSemanggiRamp(p.x, p.z, RAMP_WIDTH)) continue;
         if (hiDistance(p.x, p.z) < HI.outer + 3 || inBridgeApproach(p.x, p.z)) continue;
         if (VISITOR_PARKING.some(({ access }) => contains(access, p, -0.8))) continue;
+        if (CIVIC_TERRACES.some(({ bounds }) => contains(bounds, p, -1.5))) continue;
         if (r.id === "senayan" && Math.abs(p.x - GBK.x) < 9) continue;
         if (r.id === "polim" && Math.abs(p.z - BLOK_M.z) < 40) continue;
         if (r.id === "harsono" && side > 0 && Math.abs(p.x - RAGUNAN.x) < 15) continue;

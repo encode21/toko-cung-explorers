@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const fixture = root + "/tests/fixtures/landmarks";
 const output = process.env.LANDMARKS_QA_OUTPUT || root + "/docs/qa/landmarks";
 await mkdir(output, { recursive: true });
-const mosqueFront = "106,12,104,106,5.8,132";
+const mosqueFront = "35,11,-1496,6,10,-1496";
 const SHOTS = {
   "yacht-shore": ["-581,5,-20,-572,-1,-8", "12:00"],
   "yacht-beach": ["1004,4,370,989,0,362", "13:00"],
@@ -49,8 +49,14 @@ const SHOTS = {
   "busway-corner": ["-167.5,7.1,-863,-160,3.2,-844", "12:00"],
   "busway-front": ["-160,3.6,-815,-160,4.9,-836", "12:00"],
   "busway-inside": ["-160,2.7,-840.8,-160,1.3,-846", "12:00"],
+  "monas-district": ["-5,104,-1230,-83,44,-1440", "12:00"],
   "mosque-front": [mosqueFront, "12:00"],
-  "mosque-corner": ["123,13,112,106,6.5,132", "15:00"],
+  "mosque-corner": ["34,16,-1456,6,14,-1496", "12:00"],
+  "cathedral-front": ["19,5,-1502,51,14,-1502", "12:00"],
+  "cathedral-corner": ["13,11,-1472,51,14,-1502", "12:00"],
+  "civic-street": ["28,13,-1452,28,13,-1499", "12:00"],
+  "civic-aerial": ["-35,61,-1425,25,0,-1486", "12:00"],
+  "city-hall": ["18,10,-1477,18,12,-1441", "12:00"],
   "mosque-night": [mosqueFront, "21:00"],
   "mosque-mobile": [mosqueFront, "12:00"],
   "street-night": ["28.5,5,10,28.5,4,35", "21:00"],
@@ -135,20 +141,26 @@ try {
       assert(Math.abs(qa.ramp - 1.83) < 0.01, JSON.stringify(qa));
       assert(Math.abs(qa.span - 2.3) < 0.01, JSON.stringify(qa));
       for (const stair of qa.stairs) assert(Math.abs(stair - 2.108) < 0.01, JSON.stringify(qa));
-      console.log("PASS platform, ramp and bridge", name, qa);
+      if (name !== "busway-inside") assert.equal(qa.meshes, 1);
+      console.log("PASS platform, ramp and passenger LOD", name, qa);
     }
-    if (name.startsWith("mosque-")) {
+    if (+cam.split(",")[2] < -1200) {
       await page.waitForFunction(
-        () => window.mosqueQA?.floor !== null && window.mosqueQA?.floor !== undefined,
+        () => window.mosqueQA?.floor != null && window.mosqueQA.meshes > 0,
       );
+      if (name.startsWith("cathedral")) await page.waitForFunction(() => window.mosqueQA.cathedral);
+      if (name === "civic-street")
+        await page.waitForFunction(() => window.mosqueQA.detailed && window.mosqueQA.cathedral);
+      if (name === "city-hall") await page.waitForFunction(() => window.mosqueQA.office);
+      if (name.startsWith("mosque")) await page.waitForFunction(() => window.mosqueQA.detailed);
       const qa = await page.evaluate(() => window.mosqueQA);
       assert.equal(qa.retiredDungeon, false);
-      assert(qa.courtyardToHall > 3.9 && qa.courtyardToHall < 4.8, JSON.stringify(qa));
-      assert(Math.abs(qa.floor - 1.76) < 0.01, JSON.stringify(qa));
-      assert(Math.abs(qa.dome - 7.9) < 0.01, JSON.stringify(qa));
-      assert(qa.minaret > 0.5 && qa.minaret < 1.5, JSON.stringify(qa));
-      assert(Math.abs(qa.portico - 5.3) < 0.01, JSON.stringify(qa));
-      assert(Math.abs(qa.colonnade - 1.85) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.courtyardToHall - 7.8) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.floor - 1.96) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.dome - 7.4) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.minaret - 2.44) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.portico - 2.49) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.colonnade - 1.65) < 0.01, JSON.stringify(qa));
       assert(Math.abs(qa.terrace - 1.94) < 0.01, JSON.stringify(qa));
       assert(qa.meshes < 25 && qa.instances < 200, JSON.stringify(qa));
       console.log("PASS mosque geometry, approach, colliders and render budget", name, qa);

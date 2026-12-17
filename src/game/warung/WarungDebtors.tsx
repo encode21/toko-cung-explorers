@@ -3,8 +3,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Text } from "@react-three/drei";
 import type { Group } from "three";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
-import { NPC_AVATARS } from "@/identity/characters";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import { useGame } from "@/state/game-store";
 import { useWarung } from "./store";
 import { debtorSpot, rupiahShort, type WarungDebt } from "./model";
@@ -29,7 +28,7 @@ function DebtorNpc({ debt }: { debt: WarungDebt }) {
 
   return (
     <group ref={ref} position={[spot.x, 0.06, spot.z]} name={`WarungDebtor-${debt.id}`}>
-      <BaseAvatarV2 avatar={NPC_AVATARS[avatarKey]} animation="Idle" speed={0} groundToWorld />
+      <LodAvatar avatarId={avatarKey} animation="Idle" speed={0} groundToWorld />
       <Text position={[0, 2.75, 0]} fontSize={0.3}>
         💸
       </Text>

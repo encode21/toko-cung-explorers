@@ -5,6 +5,8 @@ import { useMemo } from "react";
 import { WARUNG_LOTS } from "@/game/warung/lots";
 import { useWarung } from "@/game/warung/store";
 import { WorkshopBuilding } from "@/game/vehicles/ServiceBays";
+import { BuildingDetail } from "./BuildingDetail";
+import { OutdoorBatch } from "./OutdoorBatch";
 import { ArchitectureBatch } from "./ArchitectureBatch";
 import { cityArchitecture } from "./city-architecture";
 import type { BuildingLot as Lot } from "./outdoor-layout";
@@ -18,6 +20,13 @@ export function BuildingLot({ lot, label = lot.label }: { lot: Lot; label?: stri
     (s) => warungIdx >= 0 && s.lots.some((c) => c.lot === warungIdx),
   );
   const parts = useMemo(() => cityArchitecture({ ...lot, label }), [lot, label]);
+  const shell = useMemo(
+    () => [
+      parts.masonry[0]!,
+      ...parts.trim.filter(({ s }) => s[0] >= lot.width * 0.8 && (s[1] >= 0.2 || s[2] >= 1)),
+    ],
+    [lot, parts],
+  );
   if (occupiedByWarung) return null;
 
   return (
@@ -31,7 +40,11 @@ export function BuildingLot({ lot, label = lot.label }: { lot: Lot; label?: stri
       {lot.kind === "workshop" ? (
         <WorkshopBuilding lotId={lot.id} />
       ) : (
-        <>
+        <BuildingDetail
+          x={lot.x}
+          z={lot.z}
+          fallback={<OutdoorBatch items={shell} shadows={false} />}
+        >
           <ArchitectureBatch items={parts.masonry} surface="masonry" />
           <ArchitectureBatch items={parts.trim} surface="trim" />
           <ArchitectureBatch items={parts.glazing} surface="glazing" />
@@ -46,7 +59,7 @@ export function BuildingLot({ lot, label = lot.label }: { lot: Lot; label?: stri
               {sign.text}
             </Text>
           ))}
-        </>
+        </BuildingDetail>
       )}
     </group>
   );

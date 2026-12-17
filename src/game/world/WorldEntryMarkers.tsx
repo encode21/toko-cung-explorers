@@ -123,6 +123,7 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
               position={passage.marker}
               groundY={passage.marker[1]}
               label={passage.exit ? "Keluar ke kota" : "Masuk Cung Underground"}
+              labelMinCameraDistance={passage.exit ? 3.8 : 0}
               canEnter={() => canStartClubDoorWalk(door)}
               onEnter={() => startClubDoorWalk(door)}
             />

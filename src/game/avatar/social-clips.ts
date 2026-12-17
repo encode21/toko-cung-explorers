@@ -52,3 +52,20 @@ export function createSocialClips(explorer = false): T.AnimationClip[] {
   cache.set(explorer, clips);
   return clips;
 }
+
+/** Preserve all seated translations and leg joints, including the baked Explorer Body.position. */
+export function withSeatedDrink(clips: T.AnimationClip[]) {
+  const sit = clips.find((clip) => clip.name === "Sit");
+  const sip = clips.find((clip) => clip.name === "Drink");
+  if (!sit || !sip) return clips;
+  const tracks = new Map(sit.tracks.map((track) => [track.name, track]));
+  for (const track of sip.tracks) {
+    if (
+      /^(Head|RightArm|RightElbow|RightWrist|LeftUpperArm|LeftLowerArm|LeftHand)\.quaternion$/.test(
+        track.name,
+      )
+    )
+      tracks.set(track.name, track);
+  }
+  return [...clips, new T.AnimationClip("SitDrink", sip.duration, [...tracks.values()])];
+}

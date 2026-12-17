@@ -38,6 +38,7 @@ import { isStoreInterior } from "@/game/world/layout";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { DungeonParcel } from "@/game/dungeon/DungeonScene";
 import { useFrame } from "@react-three/fiber";
+import { isClubSeat } from "@/game/club/venue-layout";
 import { useCallback, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useNet, type RemoteState } from "@/net/net-store";
@@ -213,7 +214,8 @@ function MotionClip({
       isFlightAnimation(netAnim)
         ? netAnim
         : (social ?? netAnim);
-    animRef.current = pose;
+    animRef.current =
+      pose === "Drink" && isClubSeat(remoteStates.get(id)?.seatId) ? "SitDrink" : pose;
 
     const posed =
       isFlightAnimation(pose) ||

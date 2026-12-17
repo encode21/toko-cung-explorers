@@ -37,6 +37,7 @@ export type AvatarAnimation =
   | JumpAnimation
   | SwimAnimation
   | FlightAnimation
+  | "SitDrink"
   | "Piggyback";
 type V = [number, number, number];
 type Section = [number, number, number, number?, number?]; // y, width, depth, x offset, z offset

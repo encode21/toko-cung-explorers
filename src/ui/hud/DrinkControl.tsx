@@ -1,6 +1,6 @@
 import { useClub } from "@/game/club/store";
 import { takeDrink } from "@/game/club/venue-actions";
-import { atBar } from "@/game/club/venue-layout";
+import { canDrink } from "@/game/club/venue-layout";
 import { useControls } from "@/game/player/control-state";
 import { useNpcConversation } from "@/hooks/use-npc-conversation";
 import { useGame } from "@/state/game-store";
@@ -11,7 +11,7 @@ import "./mobile-controls.css";
 /** Underground bar action, at twelve o'clock relative to the jump button. */
 export function DrinkControl() {
   const underground = useClub((s) => s.inside && !s.outdoor);
-  const available = useGame((s) => s.overlay === "none" && !s.sitting && atBar(s.playerPos));
+  const available = useGame((s) => s.overlay === "none" && !s.pendingTeleport && canDrink(s));
   const ready = useControls((s) => s.playerReady);
   const blocked = useGameUi((s) => s.portrait || s.panels > 0);
   const sheetOpen = useHud((s) => s.sheet !== null || s.principalPanel !== null);

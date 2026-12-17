@@ -1,3 +1,4 @@
+import type { Booking, ClubService } from "./performers.ts";
 export const DANCES = [
   "bounce",
   "step",
@@ -41,6 +42,7 @@ export interface PlaybackState {
   activeDjId: string | null;
 }
 export interface ClubSnapshot extends PlaybackState {
+  performerRates?: Record<ClubService, number>;
   revision: number;
   serverNow: number;
   lighting: "neon" | "sunset" | "ocean";
@@ -49,7 +51,13 @@ export interface ClubSnapshot extends PlaybackState {
   waiting: string[];
   members: Record<
     string,
-    { name: string; expiresAt: number; dance: DanceState | null; applied: boolean }
+    {
+      name: string;
+      expiresAt: number;
+      dance: DanceState | null;
+      applied: boolean;
+      booking?: Booking;
+    }
   >;
 }
 /** Allowlisted official video for club boot + catalog (https://youtu.be/_MmGd4-wEco). */

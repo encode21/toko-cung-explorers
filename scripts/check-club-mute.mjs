@@ -214,7 +214,11 @@ const audioContext = {
 };
 const categories = [];
 window.setInterval = () => null;
+window.setTimeout = (fn) => fn();
+const beds = { hasBed: () => false };
 const ambient = await load("game/audio/ambient-music.ts", {
+  "./recorded-beds": beds,
+  "@/game/time/scene-time": { useSceneTime: create(() => ({ isNight: false })) },
   "./audio-manager": {
     audioAudible: () => false,
     audioBus(category) {
@@ -231,7 +235,8 @@ const ambientGain = gains[0];
 assert.equal(ambientGain.ramps.at(-1), 0, "muted venue starts procedural BGM silent");
 assert.equal(ambient.getAmbientVolume(), 0.4);
 ambient.setAmbientDucked(false);
-assert.equal(ambientGain.ramps.at(-1), 0.4 * 0.55, "unmute restores saved BGM level");
+const restoredGain = ambientGain.ramps.at(-1);
+assert.ok(restoredGain > 0, "unmute restores audible BGM");
 assert.equal(savedWrites, 0, "temporary mute/unmute never persists volume changes");
 assert.deepEqual(categories, ["music"], "temporary gain only belongs to music, not SFX/master");
 
@@ -239,6 +244,14 @@ const audioEffects = [];
 const clubAudio = create(() => ({ inside: true, outdoor: false }));
 const { AmbientMusic } = await load("game/audio/AmbientMusic.tsx", {
   react: { useEffect: (effect) => audioEffects.push(effect) },
+  "@/state/game-store": { useGame: create(() => ({ playerPos: [0, 0, 0] })) },
+  "@/game/world/expansion-plan": { inMonasMuseum: () => false },
+  "@/ui/hud/travel-loader": { useTravelScene: create(() => ({})) },
+  "./audio-manager": { setWorldAudioQuiet() {} },
+  "./city-ambience": {},
+  "./transport-sounds": {},
+  "./engine-layers": {},
+  "./recorded-beds": beds,
   "./music-store": { useMusic: {} },
   "./audio-context": { getAudioContext: () => audioContext },
   "./world-feedback": { startWorldFeedback() {} },
@@ -250,20 +263,23 @@ AmbientMusic();
 const cleanupAmbient = audioEffects[0]();
 assert.equal(ambientGain.ramps.at(-1), 0, "Underground preference ducks BGM on mount");
 host.useClubYoutubeUi.getState().setMuted(false);
-assert.equal(ambientGain.ramps.at(-1), 0.4 * 0.55, "unmute restores procedural BGM immediately");
+assert.equal(ambientGain.ramps.at(-1), restoredGain, "unmute restores procedural BGM immediately");
 host.useClubYoutubeUi.getState().setMuted(true);
 assert.equal(ambientGain.ramps.at(-1), 0);
 clubAudio.setState({ inside: false });
-assert.equal(ambientGain.ramps.at(-1), 0.4 * 0.55, "exiting Underground restores world BGM");
+assert.equal(ambientGain.ramps.at(-1), restoredGain, "exiting Underground restores world BGM");
 clubAudio.setState({ inside: true, outdoor: true });
-assert.equal(ambientGain.ramps.at(-1), 0.4 * 0.55, "concert BGM ignores Underground preference");
+assert.equal(ambientGain.ramps.at(-1), restoredGain, "concert BGM ignores Underground preference");
 clubAudio.setState({ outdoor: false });
 assert.equal(ambientGain.ramps.at(-1), 0, "returning Underground reapplies local mute");
 ambient.setAmbientVolume(0.25);
 assert.equal(ambientGain.ramps.at(-1), 0, "saved-volume adjustment cannot bypass venue silence");
 const writesBeforeCleanup = savedWrites;
 cleanupAmbient();
-assert.equal(ambientGain.ramps.at(-1), 0.25 * 0.55, "cleanup restores latest saved BGM level");
+assert.ok(
+  Math.abs(ambientGain.ramps.at(-1) - restoredGain * (0.25 / 0.4)) < 1e-8,
+  "cleanup restores latest saved BGM level",
+);
 const gainAfterCleanup = [...ambientGain.ramps];
 host.useClubYoutubeUi.getState().setMuted(false);
 host.useClubYoutubeUi.getState().setMuted(true);

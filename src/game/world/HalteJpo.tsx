@@ -85,15 +85,16 @@ const PARTS: OutdoorPart[] = [
   ...pillars,
   ...stairParts(JPO.x + JPO.width / 2, JPO.southZ, 1),
   ...stairParts(JPO.x - JPO.width / 2, JPO.northZ, -1),
-  // Halte: raised platform, blue roof, glass back wall, bench, gate (tap to pay Rp3.500)
-  halte([0, 0.08, 0], [HALTE.width, 0.16, HALTE.depth], "#d9d4c7"),
-  halte([0, 3.05, 0], [HALTE.width + 0.6, 0.2, HALTE.depth + 0.6], "#2c5d8a"),
-  halte([0, 2.85, 0], [HALTE.width + 0.4, 0.2, HALTE.depth + 0.4], "#e9eef2"),
+  // Halte: raised platform, metal roof, glass back wall, bench, gate (tap to pay Rp3.500)
+  halte([0, 0.08, 0], [HALTE.width, 0.16, HALTE.depth], "#747778"),
+  halte([0, 0.17, -HALTE.depth / 2 + 0.32], [HALTE.width, 0.02, 0.24], "#f2c247"),
+  halte([0, 3.05, 0], [HALTE.width + 0.6, 0.2, HALTE.depth + 0.6], "#30383e"),
+  halte([0, 2.85, 0], [HALTE.width + 0.4, 0.2, HALTE.depth + 0.4], STEEL),
   ...[-HALTE.width / 2, -HALTE.width / 6, HALTE.width / 6, HALTE.width / 2].map((x) =>
-    halte([x, 1.5, HALTE.depth / 2 - 0.1], [0.14, 2.8, 0.14], STEEL),
+    halte([x, 1.5, HALTE.depth / 2 - 0.1], [0.14, 2.8, 0.14], "#0a639d"),
   ),
   halte([0, 1.4, HALTE.depth / 2 - 0.1], [HALTE.width, 1.8, 0.06], "#a9cfe3"),
-  halte([-2.5, 0.45, HALTE.depth / 2 - 0.45], [3, 0.12, 0.5], "#7a5232"),
+  halte([-2.5, 0.45, HALTE.depth / 2 - 0.45], [3, 0.12, 0.5], "#5183a5"),
   halte([2.6, 0.55, -0.6], [0.4, 0.9, 0.3], "#3a3f45"),
   halte([2.6, 1.05, -0.6], [0.3, 0.12, 0.25], "#39b26b"),
 ];

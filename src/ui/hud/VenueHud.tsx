@@ -9,7 +9,6 @@ import {
   Bot,
   Check,
   ChevronRight,
-  MoveUpRight,
   Shirt,
   UsersRound,
   Zap,
@@ -27,6 +26,7 @@ import { connectionId, renewChannel, useChannels } from "@/net/channel-store";
 import { basketballTime } from "@/game/venues/basketball-motion";
 import { MatchResult } from "./MatchResult";
 import { winningTeam } from "@/game/venues/celebration";
+import { FootballControls } from "./FootballGame";
 import { BasketballControls } from "./BasketballGame";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
@@ -169,14 +169,14 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
   const playing = match.phase === "playing";
   const leave = () => sendSport("leave");
   useEffect(() => {
-    if (!playing || basketball) return;
+    if (!playing || basketball || football) return;
     const key = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.code === "KeyE") strike(football ? "pass" : "power");
+      if (e.code === "KeyE") strike("power");
       if (e.code === "Space") {
         e.preventDefault();
         e.stopPropagation();
-        strike(football ? "power" : "hit");
+        strike("hit");
       }
     };
     window.addEventListener("keydown", key, true);
@@ -270,7 +270,7 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
         : match.serve >= 0
           ? "Servis " + teamName[match.serve]
           : "7 poin";
-  const PowerIcon = football ? MoveUpRight : Zap;
+  const possession = match.carrier ?? match.passTo;
   return (
     <>
       <header
@@ -299,6 +299,14 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
             >
               {Math.ceil(match.basket.clock / 30)}
             </span>
+          ) : football ? (
+            <span>
+              {match.pause
+                ? "Gol!"
+                : possession == null
+                  ? "Bola lepas"
+                  : "Bola " + teamName[match.players[possession]!.team]}
+            </span>
           ) : (
             <span>Lapangan {match.court + 1}</span>
           )}
@@ -306,37 +314,42 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
         </div>
       </header>
       <CourtShortcuts onExit={leave} match />
-      <CityPhoneDock />
+      {!football && <CityPhoneDock />}
       {match.basket ? (
         <BasketballControls match={match} me={me} />
+      ) : football ? (
+        <FootballControls match={match} me={me} />
       ) : (
         <div className="visit-actions" role="group" aria-label="Aksi pertandingan">
           <button
             type="button"
             aria-keyshortcuts="E"
-            onPointerDown={() => strike(football ? "pass" : "power")}
+            onPointerDown={() => strike("power")}
             onClick={(e) => {
-              if (!e.detail) strike(football ? "pass" : "power");
+              if (!e.detail) strike("power");
             }}
           >
-            <PowerIcon aria-hidden strokeWidth={2.5} />
-            {football ? "Oper" : "Smash"} <kbd aria-hidden>E</kbd>
+            <Zap aria-hidden strokeWidth={2.5} />
+            Smash <kbd aria-hidden>E</kbd>
           </button>
           <button
             type="button"
             aria-keyshortcuts="Space"
-            onPointerDown={() => strike(football ? "power" : "hit")}
+            onPointerDown={() => strike("hit")}
             onClick={(e) => {
-              if (!e.detail) strike(football ? "power" : "hit");
+              if (!e.detail) strike("hit");
             }}
           >
             <HudMenuArtwork kind={sport} />
-            {football ? "Tembak" : serving ? "Servis" : "Pukul"} <kbd aria-hidden>Spasi</kbd>
+            {serving ? "Servis" : "Pukul"} <kbd aria-hidden>Spasi</kbd>
           </button>
         </div>
       )}
     </>
   );
+}
+function liveFootballScore(m?: Match) {
+  return m?.football && m.phase === "playing" ? `Biru ${m.score[0]} – ${m.score[1]} Merah` : null;
 }
 function Courts({ site, close }: { site: Site; close: () => void }) {
   const [court, choose] = useState(0),
@@ -361,6 +374,7 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
     if ((await renewChannel()) && useVisit.getState().visit === visit) sendSport("state");
   };
   const m = ready ? list.find((r) => r.court === court) : undefined;
+  const liveScore = liveFootballScore(m);
   const teams = teamName.map((name, i) => {
     const slots = m?.players.filter((p) => p.team === i && !p.keeper);
     const free = slots?.filter((p) => !p.id).length;
@@ -378,8 +392,8 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
       " Bawa bola keluar garis 3 poin setelah merebutnya."
     : football
       ? touch
-        ? "Dekati bola untuk menggiring atau merebutnya. Arahkan dengan joystick, lalu ketuk Oper atau Tembak."
-        : "Dekati bola untuk menggiring atau merebutnya. Arahkan dengan WASD, tekan E untuk mengoper atau Spasi untuk menembak."
+        ? "Arahkan joystick untuk menggiring. Ketuk Dribel untuk mengecoh, Minta untuk menerima operan, atau Terobos untuk lari menyambut umpan. Saat bertahan, pilih Jaga, Tekan, atau Rebut."
+        : "WASD untuk bergerak, R untuk sprint. Q untuk dribel atau jaga. E untuk oper, minta bola, atau rebut. Spasi untuk tembak, terobos, atau tekan lawan."
       : touch
         ? "Arahkan dengan joystick. Ketuk Servis atau Pukul. Gunakan Smash saat bola tinggi."
         : "Arahkan dengan WASD. Tekan Spasi untuk servis atau memukul, E untuk smash saat bola tinggi.";
@@ -510,10 +524,18 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
               </div>
             </div>
           )}
-          <p>
-            {football && <strong>Serang ke kanan. </strong>}
-            {instructions}
-          </p>
+          {liveScore ? (
+            <p>
+              <strong>{liveScore}</strong>
+              <br />
+              Pertandingan sedang berlangsung. Kamu bisa menonton langsung dari tepi lapangan.
+            </p>
+          ) : (
+            <p>
+              {football && <strong>Serang ke kanan. </strong>}
+              {instructions}
+            </p>
+          )}
         </div>
       </div>
     </GameModal>
@@ -524,6 +546,9 @@ function Inside({ site }: { site: Site }) {
     busy = useVisit((s) => s.busy),
     sheet = useHud((s) => s.sheet);
   const match = useSports(ownMatch);
+  const liveScore = useSports((s) =>
+    s.venue === site.key ? liveFootballScore(s.matches[0]) : null,
+  );
   const [panel, open] = useState<"map" | "exit" | "play" | null>(null);
   const close = () => open(null);
   const photo = () => {
@@ -615,16 +640,17 @@ function Inside({ site }: { site: Site }) {
           <button
             type="button"
             className="court-picker"
-            aria-label="Pilih lapangan"
+            aria-label={liveScore ? "Tonton pertandingan" : "Pilih lapangan"}
             aria-description={site.label}
             aria-haspopup="dialog"
             onClick={() => open("play")}
           >
             <HudMenuArtwork kind={site.sport} />
             <span>
-              <strong>{site.label}</strong>
+              <strong>{liveScore ?? site.label}</strong>
               <span className="court-picker-action">
-                Pilih lapangan <ChevronRight size={14} strokeWidth={3} aria-hidden />
+                {liveScore ? "Tonton pertandingan" : "Pilih lapangan"}{" "}
+                <ChevronRight size={14} strokeWidth={3} aria-hidden />
               </span>
             </span>
           </button>

@@ -1,0 +1,10 @@
+Night Dance Club Lowpoly — 00amza
+https://sketchfab.com/00amza
+https://sketchfab.com/3d-models/night-dance-club-lowpoly-0f955306dd8545429a9d98d00992b35e
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for Cung Underground in Toko Cung Explorers. Reoriented the room,
+shortened the runway, cleared the dance floor and exit, raised the disco ball,
+replaced the static screen, adjusted materials and lighting, and batched
+and compressed the meshes for real-time use.

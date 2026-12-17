@@ -22,6 +22,7 @@ import { Physics } from "@react-three/rapier";
 import { ClubFacade } from "@/game/club/ClubFacade";
 import { ClubScene } from "@/game/club/ClubScene";
 import { ClubHud } from "@/ui/hud/ClubHud";
+import { ClubMusicControls } from "@/ui/hud/ClubMusicControls";
 import { Player } from "@/game/player/Player";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { useClub, clubCommand } from "@/game/club/store";
@@ -120,6 +121,7 @@ createRoot(document.getElementById("root")).render(
           data-touch={window.innerWidth < 1000}
         >
           <ClubHud />
+          <ClubMusicControls />
           <ActionDock />
           <ContextPanel />
           <ContextActionButton />

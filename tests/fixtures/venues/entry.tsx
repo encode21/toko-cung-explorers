@@ -148,10 +148,11 @@ function render(key: string, mode = "scene") {
     }
     const m = newMatch(v.key, 0, 2);
     m.phase = "playing";
-    m.host = connectionId;
-    m.players[0].id = connectionId;
-    if (mode === "match") step(m, new Map());
-    useSports.setState({ venue: v.key, matches: mode === "match" ? [m] : [], resultAt: undefined });
+    m.host = mode === "watch" ? "peer" : connectionId;
+    m.players[0].id = m.host;
+    const live = mode === "match" || mode === "watch";
+    if (live) step(m, new Map());
+    useSports.setState({ venue: v.key, matches: live ? [m] : [], resultAt: undefined });
   }
   root.render(
     <div
@@ -553,6 +554,13 @@ Object.assign(window, {
   showWorkshop,
   showFront,
   showVenue: render,
+  footballPossession: (index: number) => {
+    const m = structuredClone(useSports.getState().matches[0]!);
+    const p = m.players[index]!;
+    m.carrier = index;
+    Object.assign(m.ball, { x: p.x, z: p.z + (p.team ? 0.68 : -0.68) });
+    useSports.setState({ matches: [m], at: performance.now() });
+  },
   finishCourt: (score: [number, number]) => {
     const { venue, matches } = useSports.getState();
     sportMessage({

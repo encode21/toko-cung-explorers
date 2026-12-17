@@ -277,10 +277,46 @@ try {
             await page.screenshot({ path: process.env.VENUE_SHOTS + "/" + width + "-lobby.png" });
         }
         await page.keyboard.press("Escape");
+        if (site.sport === "football") {
+          await page.evaluate(() => window.showVenue("gbk", "watch"));
+          await page.getByRole("button", { name: "Tonton pertandingan" }).click();
+          await page.getByRole("button", { name: "Tonton di tepi lapangan" }).click();
+          await page.locator(".court-picker").getByText("Biru 0 – 0 Merah").waitFor();
+          assert.equal(await page.locator(".visit-actions, .football-tactics").count(), 0);
+          assert(await phone.isVisible());
+        }
         await page.evaluate((k) => window.showVenue(k, "match"), site.key);
         await page.locator(".visit-score").getByText("Kamu", { exact: true }).waitFor();
         const basket = site.sport === "basketball";
-        assert.equal(await page.locator(".visit-actions button").count(), basket ? 4 : 2);
+        if (site.sport === "football") {
+          for (const [owner, labels] of [
+            [2, ["Sprint", "Minta", "Terobos"]],
+            [7, ["Jaga", "Sprint", "Rebut", "Tekan"]],
+            [0, ["Dribel", "Sprint", "Oper", "Tembak"]],
+          ]) {
+            await page.evaluate((i) => window.footballPossession(i), owner);
+            for (const name of labels)
+              await page
+                .getByRole("button", { name, exact: true })
+                .click({ trial: true, timeout: 3000 });
+            assert.equal(await page.locator(".visit-actions button").count(), labels.length);
+            if (process.env.VENUE_SHOTS)
+              await page.screenshot({
+                path: process.env.VENUE_SHOTS + "/" + width + "-gbk-" + owner + ".png",
+              });
+          }
+          const pad = await page.locator(".football-controls").boundingBox();
+          const tactic = await page.locator(".football-tactics").boundingBox();
+          assert.equal(await phone.count(), 0, "no phone on the football pitch");
+          assert(
+            tactic.x + tactic.width <= pad.x || tactic.y + tactic.height <= pad.y,
+            "tactics clear of actions",
+          );
+          for (const name of ["Bertahan", "Seimbang", "Menyerang"])
+            await page
+              .getByRole("button", { name, exact: true })
+              .click({ trial: true, timeout: 3000 });
+        } else assert.equal(await page.locator(".visit-actions button").count(), basket ? 4 : 2);
         if (basket) {
           await page.locator(".basket-clock", { hasText: "24" }).waitFor();
           await page.getByText("3:00", { exact: true }).waitFor();
@@ -291,8 +327,10 @@ try {
           }
           await page.getByRole("button", { name: "Tembak", exact: true }).click();
         }
-        assert.deepEqual(await phone.boundingBox(), cityPhone, "phone stays put during play");
-        await phone.click({ trial: true, timeout: 3000 });
+        if (site.sport !== "football") {
+          assert.deepEqual(await phone.boundingBox(), cityPhone, "phone stays put during play");
+          await phone.click({ trial: true, timeout: 3000 });
+        }
         await page.getByRole("button", { name: "Keluar pertandingan" }).waitFor();
       }
       assert(

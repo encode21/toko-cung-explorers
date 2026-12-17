@@ -17,7 +17,8 @@ import * as T from "three";
 import { DEFAULT_AVATAR, OUTFIT_UNIFORM, type AvatarConfig } from "@/identity/avatar";
 import { createAvatarSource, type AvatarAnimation } from "./avatar-source";
 import { resolveAppearance, cosmeticMeshes } from "@/identity/cosmetics";
-import { createSocialClips } from "./social-clips";
+import { createDrinkCup, updateDrinkCup } from "./drink-cup";
+import { createSocialClips, withSeatedDrink } from "./social-clips";
 import { createEmoteClips } from "./emote-clips";
 import { isChatEmoteAnimation } from "../social/chat-emotes";
 import { createDanceClips } from "@/game/club/dance-clips";
@@ -164,6 +165,7 @@ function Rig({
         (c) =>
           c.name !== "Run" &&
           c.name !== "Wave" &&
+          c.name !== "Drink" &&
           !isChatEmoteAnimation(c.name) &&
           !isJumpAnimation(c.name),
       ),
@@ -192,13 +194,7 @@ function Rig({
         clips.push(combined);
       }
     }
-    const cup = new T.Mesh(
-      new T.CylinderGeometry(0.06, 0.045, 0.14, 8),
-      new T.MeshStandardMaterial({ color: "#efbb64" }),
-    );
-    cup.name = "DrinkCup";
-    cup.position.set(0, 0, 0.07);
-    cup.visible = false;
+    const cup = createDrinkCup(false);
     scene.getObjectByName("LeftHand")?.add(cup);
     const actions = new Map<string, T.AnimationAction>();
     return {
@@ -208,7 +204,7 @@ function Rig({
       mixer,
       actions,
       skeleton,
-      clips,
+      clips: withSeatedDrink(clips),
       cup,
       soles: meshes.find((m) => m.name === "BodySoles"),
     };
@@ -257,8 +253,6 @@ function Rig({
     active.current = null;
     for (const clip of rig.clips) rig.actions.set(clip.name, rig.mixer.clipAction(clip));
     return () => {
-      rig.cup.geometry.dispose();
-      rig.cup.material.dispose();
       rig.mixer.stopAllAction();
       rig.mixer.uncacheRoot(rig.scene);
       rig.actions.clear();
@@ -309,7 +303,7 @@ function Rig({
       next.time = strideTime;
       if (
         isJumpAnimation(target) ||
-        ["Hit", "GetUp", "Wave", "Drink", "Angry", "Laugh"].includes(target)
+        ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Angry", "Laugh"].includes(target)
       ) {
         next.setLoop(T.LoopOnce, 1);
         next.clampWhenFinished = true;
@@ -330,7 +324,6 @@ function Rig({
       else if (playingName.endsWith("Run"))
         desiredScale = T.MathUtils.clamp(velocity / RUN_REF_SPEED, 0.8, 1.2);
     }
-    rig.cup.visible = target === "Drink" && playing.time > 0.2 && playing.time < 2.9;
     playing.timeScale = T.MathUtils.damp(playing.timeScale || 1, desiredScale, 10, dt);
     if (dance && playing.getClip().name.startsWith("Dance_")) {
       playing.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % playing.getClip().duration;
@@ -341,6 +334,7 @@ function Rig({
         groundToWorld &&
         world.y > -5 &&
         requested !== "Sit" &&
+        requested !== "SitDrink" &&
         !isRideAnimation(requested) &&
         requested !== "Piggyback" &&
         !isJumpAnimation(requested) &&
@@ -353,6 +347,7 @@ function Rig({
     // Medium/far tiers omit facial and accessory draw calls; far animation ticks at 15 Hz.
     if (distance < 24 || Math.floor(age.current * 15) !== Math.floor((age.current - dt) * 15))
       rig.mixer.update(distance < 24 ? dt : 1 / 15);
+    updateDrinkCup(rig.cup, rig.scene, target, playing.time, false);
     const seat = driverSeat(dancePlayerId);
     if (seat && (requested === "RideDrive" || requested === "RideBike")) ridePose.apply(seat);
     if (
@@ -368,6 +363,7 @@ function Rig({
       !LOW_QUALITY &&
       near &&
       requested !== "Sit" &&
+      requested !== "SitDrink" &&
       !isRideAnimation(requested) &&
       requested !== "Piggyback" &&
       requested !== "SitGround" &&

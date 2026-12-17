@@ -1,3 +1,4 @@
+import { footballActions, resetFootball, stepFootball } from "./football.mjs";
 import { basketActions, startBasketball, stepBasketball } from "./basketball.mjs";
 // Coordinates are court-local metres. Only input intent crosses from the browser.
 const dt = 1 / 30;
@@ -13,8 +14,8 @@ function runner(p, x, z, speed) {
 function slot(p, m) {
   const s = side(p.team),
     i = p.slot;
-  p.x = m.football ? [-8, 8, -4, 4, 0][i] : m.size === 1 ? 0 : i === 0 ? -2.5 : 2.5;
-  p.z = s * (m.football ? [12, 12, 4, 4, 24][i] : m.length - 2);
+  p.x = m.football ? [-6, 8, -4, 4, 0][i] : m.size === 1 ? 0 : i === 0 ? -2.5 : 2.5;
+  p.z = s * (m.football ? [6, 12, 4, 4, 24][i] : m.length - 2);
   p.yaw = s === 1 ? Math.PI : 0;
   p.swing = 0;
   p.stroke = null;
@@ -30,6 +31,7 @@ function reset(m, team) {
   for (const p of m.players) slot(p, m);
   m.ball = { x: 0, y: m.football ? 0.24 : 1, z: 0, vx: 0, vy: 0, vz: 0 };
   if (m.football) {
+    resetFootball(m);
     const p = m.players.find((p) => p.team === team && p.slot === 2);
     p.x = 0;
     p.z = side(team);
@@ -162,110 +164,6 @@ function racket(m, inputs) {
     b[vel] *= -0.74;
   }
 }
-function football(m, inputs) {
-  const b = m.ball;
-  const carrier = m.players[m.carrier];
-  const nearest = [0, 1].map(
-    (t) =>
-      m.players
-        .filter((p) => p.team === t && !p.keeper && !p.cool)
-        .sort((a, c) => distance(a, b) - distance(c, b))[0],
-  );
-  for (const p of m.players) {
-    const i = inputs.get(p.id),
-      s = side(p.team);
-    if (p.id) move(m, p, i?.x ?? 0, i?.z ?? 0, 7.5);
-    else if (p.keeper) chase(m, p, clamp(b.x, -3.5, 3.5), s * 23.6, 5.25);
-    else if (p === carrier) move(m, p, -p.x * 0.05, -s, 5.8);
-    else if (nearest[p.team] === p && carrier?.team !== p.team) {
-      // Approach a dribbler at the shoulder instead of running through their centre.
-      let tx = b.x + b.vx * 0.16,
-        tz = b.z + b.vz * 0.16;
-      if (carrier) {
-        const dx = p.x - carrier.x,
-          dz = p.z - carrier.z;
-        const x = Math.sin(carrier.yaw),
-          z = Math.cos(carrier.yaw);
-        if (dx * x + dz * z < 0.35) {
-          const offset = dx * z - dz * x < 0 ? -0.85 : 0.85;
-          tx += z * offset;
-          tz -= x * offset;
-        }
-      }
-      chase(m, p, tx, tz, 5.8);
-    } else
-      chase(
-        m,
-        p,
-        // Stagger the two lines so opposing forwards and defenders never share an anchor.
-        (p.slot % 2 ? 1 : -1) * (p.slot < 2 ? 9 : 5) + b.x * 0.25,
-        clamp(0.48 * b.z + s * (p.slot < 2 ? 8 : -8), -21, 21),
-        4.7,
-      );
-  }
-  // A small advantage for the current dribbler prevents alternating touches on ties.
-  const reach = (p) => distance(p, b) - (p === carrier ? 0.18 : 0);
-  const owner = m.players
-    .filter((p) => !p.cool && distance(p, b) < (p.keeper ? 1.65 : 1.15))
-    .sort((a, c) => reach(a) - reach(c))[0];
-  if (carrier && owner && owner !== carrier) carrier.cool = 12;
-  m.carrier = null;
-  if (owner) {
-    const p = owner,
-      s = side(p.team),
-      i = inputs.get(p.id);
-    const close = s * b.z < -9;
-    const act = p.id
-      ? p.press > 0
-        ? p.action
-        : null
-      : p.keeper
-        ? "pass"
-        : close
-          ? "power"
-          : (m.tick + p.slot * 16) % 62 === 0
-            ? "pass"
-            : null;
-    if (act) {
-      const mates = m.players.filter((q) => q.team === p.team && q !== p && !q.keeper);
-      const cost = (q) => s * q.z * 0.55 + distance(p, q) * 0.45 - (i?.x ?? 0) * q.x;
-      const mate = mates.sort((a, c) => cost(a) - cost(c))[0];
-      const pass = act === "pass",
-        tx = pass ? mate.x : p.id ? (i?.x ?? 0) * 3.7 : Math.sin(m.tick) * 3.65,
-        tz = pass ? mate.z : -s * 25;
-      const speed = (pass ? 15 : 24) / Math.max(0.1, Math.hypot(tx - b.x, tz - b.z));
-      b.vx = (tx - b.x) * speed;
-      b.vz = (tz - b.z) * speed;
-      p.yaw = Math.atan2(b.vx, b.vz);
-      p.cool = 13;
-      p.stroke = p.keeper ? "save" : pass ? "pass" : "shot";
-      p.swing = 10;
-      p.press = 0;
-    } else {
-      m.carrier = m.players.indexOf(p);
-      if (!p.id) p.yaw = Math.atan2(-p.x * 0.05, -s);
-      // Move only the ball towards the leading foot, even on a sudden reversal.
-      const dx = p.x + Math.sin(p.yaw) * 0.68 - b.x,
-        dz = p.z + Math.cos(p.yaw) * 0.68 - b.z;
-      const speed = Math.min(1 / dt, 12 / Math.max(0.001, Math.hypot(dx, dz)));
-      b.vx = dx * speed;
-      b.vz = dz * speed;
-    }
-  }
-  b.x += b.vx * dt;
-  b.z += b.vz * dt;
-  b.vx *= 0.986;
-  b.vz *= 0.986;
-  if (Math.abs(b.z) > 25 && Math.abs(b.x) < 4) return point(m, b.z < 0 ? 0 : 1);
-  if (Math.abs(b.x) > 16) {
-    b.vx *= -0.6;
-    b.x = clamp(b.x, -16, 16);
-  }
-  if (Math.abs(b.z) > 25) {
-    b.vz *= -0.6;
-    b.z = clamp(b.z, -25, 25);
-  }
-}
 export function step(m, inputs) {
   if (m.phase !== "playing") return;
   m.tick++;
@@ -297,8 +195,10 @@ export function step(m, inputs) {
       input.action = null;
     }
   }
-  if (m.football) football(m, inputs);
-  else racket(m, inputs);
+  if (m.football) {
+    const goal = stepFootball(m, inputs, move);
+    if (goal !== undefined) point(m, goal);
+  } else racket(m, inputs);
 }
 
 // One court belongs to a single venue in a single channel. Spectators receive
@@ -316,6 +216,10 @@ export function createSports(send) {
       if (!p) continue;
       p.id = null;
       p.press = 0;
+      if (m.football) {
+        p.call = 0;
+        p.order = null;
+      }
       const next = m.players.find((q) => q.id);
       if (!next) g.matches.delete(n);
       else if (m.host === id) m.host = next.id;
@@ -362,11 +266,19 @@ export function createSports(send) {
     if (d.action === "state") return snapshot(g, ws);
     const own = [...g.matches.values()].find((m) => m.players.some((p) => p.id === id));
     const fail = (error) => reply(ws, { venue: g.venue, error });
+    if (d.action === "tactic") {
+      if (!own?.football || own.phase !== "playing" || ![-1, 0, 1].includes(d.mode)) return;
+      const me = own.players.find((p) => p.id === id);
+      own.tactics[me.team] = d.mode;
+      return;
+    }
     if (d.action === "input") {
       if (own?.phase !== "playing" || !Number.isFinite(d.x) || !Number.isFinite(d.z)) return;
       const valid = own.basket
         ? basketActions.has(d.hit)
-        : ["hit", "power", "pass"].includes(d.hit);
+        : own.football
+          ? footballActions.has(d.hit)
+          : ["hit", "power", "pass"].includes(d.hit);
       const hit = valid ? d.hit : g.inputs.get(id)?.action;
       g.inputs.set(id, { x: clamp(d.x, -1, 1), z: clamp(d.z, -1, 1), action: hit, at: Date.now() });
       return;

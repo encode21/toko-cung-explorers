@@ -266,6 +266,21 @@ test("GBK only accepts paid peers from the same channel, reserves both keepers a
   const match = peer.matches[0];
   assert.equal(match.phase, "playing");
   assert.ok(match.tick > 0);
+  const late = await visitor("late");
+  const tick = watcher.matches[0].tick;
+  await peer.send("tactic", { mode: 1, team: 0 });
+  await peer.send("tactic", { mode: 8 });
+  await peer.send("input", { x: 1, z: 0, hit: "sprint" });
+  await watcher.send("tactic", { mode: -1 });
+  await wait(160);
+  for (const viewer of [host, watcher, late]) {
+    const live = viewer.matches[0];
+    assert.equal(live.phase, "playing");
+    assert.ok(live.tick > tick);
+    assert.deepEqual(live.tactics, [0, 1]);
+    assert.ok(live.players.find((p) => p.id === "peer").boost > 0);
+    assert.equal(live.players.filter((p) => p.id).length, 8);
+  }
   await peer.send("input", { x: 1, z: 0, hit: "pass" });
   host.ch.close();
   await wait(170);

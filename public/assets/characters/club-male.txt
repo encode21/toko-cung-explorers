@@ -1,0 +1,9 @@
+Zepeto Boy Model — ZEPETO EXPORTER
+https://sketchfab.com/zepetoexporter
+https://sketchfab.com/3d-models/zepeto-boy-model-7a1bcd505ef041ba871867a5b612e16c
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for the Toko Cung Explorers club preview. Normalized the source T-pose,
+adjusted the fringe and shirt lettering, created a skeleton and skin weights, separated material slots, and added slim,
+heavy and muscular blend shapes to the body, shirt and shorts in Blender.

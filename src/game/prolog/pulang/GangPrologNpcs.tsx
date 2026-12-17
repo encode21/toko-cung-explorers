@@ -1,8 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useRef } from "react";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
-import { NPC_AVATARS } from "@/identity/characters";
 import { NpcLabel } from "@/game/world/NpcLabel";
 import { useGang } from "@/game/gang/store";
 import { useProlog } from "../store";
@@ -22,11 +21,7 @@ function NeighborNpc({
   const name = useProlog((s) => s.data?.text[who] ?? "");
   return (
     <group position={at} rotation-y={yaw} name={`PrologNeighbor:${who}`}>
-      <BaseAvatarV2
-        avatar={NPC_AVATARS[NEIGHBOR_AVATAR[who]]}
-        animation={animation}
-        speed={speed}
-      />
+      <LodAvatar avatarId={NEIGHBOR_AVATAR[who]} animation={animation} speed={speed} />
       <NpcLabel text={name} />
     </group>
   );

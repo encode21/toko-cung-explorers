@@ -10,6 +10,7 @@ import {
   RAMP_WIDTH,
 } from "./semanggi.ts";
 export * from "./semanggi.ts";
+import { CIVIC_TERRACES } from "./civic-layout.ts";
 import { visitorParking } from "./visitor-parking.ts";
 import { GBK_PARK } from "./gbk-layout.ts";
 import { BLOK_M, JAKARTA_LAND, PANCORAN, RAGUNAN } from "./expansion-plan.ts";
@@ -279,6 +280,10 @@ const parcelRoads: JakartaRoad[] = [
 ];
 
 // Cut the new streets out after assigning the original block IDs used by other venues.
+const civicRoads = [
+  road("juanda", "Jl. Juanda", "x", MERDEKA.minZ, MERDEKA.maxX, 28, "local"),
+  road("katedral", "Jl. Katedral", "z", 28, MERDEKA.minZ, -1460, "local"),
+];
 const senayanRoads = [
   road("pintu-satu", "Jl. Pintu Satu Senayan", "x", -326, -236, SUDIRMAN_X, "local"),
   road("gelora", "Jl. Gerbang Pemuda", "z", -340, -650, -462, "local"),
@@ -289,6 +294,7 @@ const senayanRoads = [
 export const JAKARTA_ROADS: JakartaRoad[] = [
   ...parcelRoads.filter((r) => !["gelora", "pintu-satu", "palmerah-dalam"].includes(r.id)),
   ...senayanRoads,
+  ...civicRoads,
 ];
 export const roadBounds = (r: RoadSegment): Bounds =>
   rect(r.x, r.z, r.axis === "x" ? r.length : r.width, r.axis === "z" ? r.length : r.width);
@@ -602,17 +608,18 @@ export const VISITOR_PARKING = visitorParking([...ROAD_SEGMENTS, ...JAKARTA_ROAD
 // Reserve visitor bays after lot generation so existing block identities stay stable.
 const reserved = [
   GBK_PARK,
-  ...JAKARTA_ROAD_RECTS.slice(-senayanRoads.length),
+  ...JAKARTA_ROAD_RECTS.slice(-civicRoads.length - senayanRoads.length),
   ...shoulders.map((s) => s.bounds),
-  ...JAKARTA_WALKS.filter(({ road }) => senayanRoads.includes(road) || brtCorridor(road.id)).map(
-    (w) => w.bounds,
-  ),
+  ...JAKARTA_WALKS.filter(
+    ({ road }) => civicRoads.includes(road) || senayanRoads.includes(road) || brtCorridor(road.id),
+  ).map((w) => w.bounds),
 ];
 export const JAKARTA_BLOCKS = frontage().filter((b) => {
   if (b.id === "mampang-238" || b.id === "bangka-1003") return false;
   const footprint = rect(b.x, b.z, b.w, b.d);
   return (
     !reserved.some((bounds) => intersects(footprint, bounds, 2)) &&
+    !CIVIC_TERRACES.some(({ bounds }) => intersects(footprint, bounds, 2)) &&
     !VISITOR_PARKING.some(({ bounds }) => intersects(footprint, bounds, 0.45))
   );
 });

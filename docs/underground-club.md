@@ -1,14 +1,22 @@
-# Cung Underground Club V1
+# Cung Underground Club
 
-Original club geometry and eight original dances integrate with the existing R3F/Rapier world, BaseAvatarV2 skeleton, private Supabase world channel and Laravel gateway. No second multiplayer engine, external music playback, purchased assets, profile-role grants, or audio proxy is introduced.
+The indoor lounge uses the supplied nightclub model with the existing R3F/Rapier world, avatar rigs, private world channel and Laravel gateway. Source credits and adaptation notes are next to the three GLBs in `public/assets/world` and `public/assets/characters`.
 
 ## Play
 
-The signed entrance is on the shop-side pedestrian route at `(10.4, 0, 3.8)`. Approach and tap the physical door. There is no floating entry button. Each existing CHANNEL-01/02/03 has one shared basement club. Entering moves the existing rigidbody to CLUB_SPAWN; it does not replace the avatar or change its canonical scale. Exit at the doorway behind the spawn.
+Approach the street entrance at `(22, 0, 30.6)`. Each world channel shares one basement. Entering moves the existing rigidbody to CLUB_SPAWN and keeps the canonical player scale. Exit through the doorway behind the spawn.
+
+The lounge has 40 player seats across the dance floor, gallery and balcony. Use the interaction prompt to sit and jump to stand. **Minum es jeruk** is available while seated or standing at either bar. The drink action is free and keeps the seat reserved during the sip.
+
+**Kru klub** offers three dancers and three drinking companions. Select a performer and confirm the Kas amount. The default rate for a 60-second booking is Rp10.000 for a dance and Rp5.000 for a companion. The companion stays at the booked seat if the player moves. Leaving the room ends the session early. The concert has no bookings.
+
+## Booking backend
+
+Apply `scripts/club-performers-laravel.patch` in the Laravel repository and deploy the updated `WorldClub` service to enable booking. Until the server advertises `performerRates`, confirmation stays disabled. The server checks the selected rate, locks the room and wallet, records the Kas debit and publishes the booking together. Only the purchasing client receives its balance. The booking identifies the shared seat and performer. Physical proximity and the current sitting pose are client-side checks.
 
 Use **Dance** for Bounce, Step, Disco, Wave, Shuffle, Sway, Robot or Salsa. Movement/jump cancels the dance. **Sync** copies another dancer's animation ID, group ID and server start timestamp. Everyone joining the same dancer shares phase, without streaming bone transforms. Members can leave a group independently. The group can continue if its original leader leaves.
 
-Approach the DJ booth and choose **Apply DJ**. V1 automatically accepts any authenticated club member for a room-scoped DJ session job. This uses the existing `dj` identity definition, but does **not** change account roles or grant `entertainment-control` outside this room. FIFO waiting DJs take over when the booth is free. The active DJ can transfer to another waiting DJ or leave the session. An active DJ badge is derived from the authoritative club snapshot.
+Approach the DJ booth and choose **Jadi DJ**. V1 automatically accepts any authenticated club member for a room-scoped DJ session job. This uses the existing `dj` identity definition, but does **not** change account roles or grant `entertainment-control` outside this room. FIFO waiting DJs take over when the booth is free. The active DJ can transfer to another waiting DJ or leave the session. An active DJ badge is derived from the authoritative club snapshot.
 
 All members can view Now Playing and request catalog tracks. Only the active DJ sees booth controls. Server authorization independently protects playback, moderation, reordering, transfer and lighting. Requests are catalog-only (no URLs/free text), limited to two pending per account and one every 15 seconds; exit/re-entry cannot reset this cooldown. The DJ accepts/rejects requests and orders accepted tracks using up/down controls. Queue/request capacity is 30 each. Playback uses the existing visible YouTube player, with MockMusicProvider retained for unsupported catalog IDs.
 
@@ -28,9 +36,9 @@ V1 retains the world's existing client-controlled movement model. Club membershi
 
 Six categories are registered in the existing editor/backend: CLUB_ENTRANCE, DJ_BOOTH, DANCE_ZONE, MUSIC_SCREEN, CLUB_SPAWN and LIGHT_CONTROLLER. Seven stable default IDs include separate `club_entrance` and `club_exit`. Mark exits with the `club-exit` tag. Published saves retain IDs, use existing optimistic revisions and audit records, and persist to `world_targets`.
 
-Entity position, rotation, scale, enabled state and dance-zone radius drive runtime visuals. Spawn and entrance targets drive teleport destinations; booth proximity drives the console affordance. The basement shell remains at y=-14 with x ±12 / z ±11 bounds: place interior entities within it. This version provides one club per world channel, not arbitrary additional rooms when duplicating an entity. World registry changes load when entering the world, consistent with existing editor behavior.
+Entity position, rotation, scale, enabled state and dance-zone radius drive runtime visuals. Spawn and entrance targets drive teleport destinations; booth proximity drives the console affordance. The dance floor sits at y=-14. Gallery and balcony elevations are relative to that floor in `venue-layout.ts`. The indoor collision volumes and ramps are in `interior-layout.ts`. This version provides one club per world channel, not arbitrary additional rooms when duplicating an entity. World registry changes load when entering the world, consistent with existing editor behavior.
 
-Geometry/furniture/floor tiles use StyledBatch instancing and shared materials. Four animated light beams use unlit translucent geometry, with no shadow maps or post-processing; the existing low-quality flag reduces segments. The existing avatar distance tiers remain active. Outdoor scene/NPC rendering is unmounted while inside; club/outdoor remote avatars and interactions are separated by floor height. No per-frame network skeleton packets are sent.
+The compressed club model shares geometry and textures across visits. Animated floor tiles use a shader. The existing avatar distance tiers remain active. Outdoor scene/NPC rendering is unmounted while inside; club/outdoor remote avatars and interactions are separated by floor height. No per-frame network skeleton packets are sent.
 
 ## YouTube adapter — enabled (allowlisted)
 

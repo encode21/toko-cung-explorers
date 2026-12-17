@@ -10,8 +10,7 @@ import { NpcLabel } from "@/game/world/NpcLabel";
 import { useRef, useState } from "react";
 import * as THREE from "three";
 import { GAME_ASSETS } from "@/assets/game-assets";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
-import { NPC_AVATARS } from "@/identity/characters";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import { Model } from "@/game/world/Model";
 import { StoreInteriorVisibility } from "@/game/world/StoreInteriorVisibility";
 import { interactableById } from "@/game/interactions/interactables";
@@ -206,12 +205,7 @@ function Restocker() {
 
   return (
     <group ref={ref} position={[SHELF_FRONT.x, 0, SHELF_FRONT.z]}>
-      <BaseAvatarV2
-        avatar={NPC_AVATARS["npc-nakama-warehouse"]}
-        speed={gait}
-        animation={activity}
-        groundToWorld
-      />
+      <LodAvatar avatarId="npc-nakama-warehouse" speed={gait} animation={activity} groundToWorld />
       <CarriedBox visible={carry} />
       <Label text="Staf Gudang" show={nearby} />
     </group>
@@ -384,12 +378,7 @@ function Packer() {
 
   return (
     <group ref={ref} position={[PACK_TABLE.x, 0, PACK_TABLE.z]}>
-      <BaseAvatarV2
-        avatar={NPC_AVATARS["npc-nakama-packing"]}
-        speed={gait}
-        animation={activity}
-        groundToWorld
-      />
+      <LodAvatar avatarId="npc-nakama-packing" speed={gait} animation={activity} groundToWorld />
       <CarriedBox visible={carry} />
       <Label text="Staf Packing" show={nearby} />
     </group>

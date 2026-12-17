@@ -36,7 +36,15 @@ export function ExplorePanel() {
     BEACH_DESTINATION,
     FISHING_DESTINATION,
     ...ALL_SITES,
-    ...EXPANSION_DESTINATIONS.filter((d) => d.id === "venue-monas" || d.id === "venue-bundaran-hi"),
+    ...EXPANSION_DESTINATIONS.filter((d) =>
+      [
+        "venue-bundaran-hi",
+        "venue-monas",
+        "venue-mosque",
+        "venue-cathedral",
+        "venue-city-hall",
+      ].includes(d.id),
+    ),
     ...WORKSHOPS,
     ...SHELVES,
   ];

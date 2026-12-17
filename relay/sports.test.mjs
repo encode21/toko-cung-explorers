@@ -299,3 +299,125 @@ test("24 seconds gives the ball away, three minutes ends a draw and shots beat t
   assert.equal(last.phase, "finished");
   assert.deepEqual(last.score, [12, 10]);
 });
+
+function kickOff() {
+  const m = newMatch("gbk", 0, 5);
+  m.phase = "playing";
+  m.players[2].id = "blue";
+  m.players[7].id = "red";
+  step(m, new Map());
+  return m;
+}
+
+test("GBK dribble cuts sideways, keeps a playable touch and cannot chain during cooldown", () => {
+  const m = kickOff(),
+    p = m.players[2];
+  const cut = () => step(m, new Map([["blue", { x: 1, z: 0, action: "cut" }]]));
+  cut();
+  const cooldown = p.skill;
+  assert.ok(cooldown > 10);
+  for (let i = 0; i < 7; i++) cut();
+  assert.equal(p.skill, cooldown - 7);
+  assert.ok(p.x > 1 && m.ball.x > 1);
+  assert.equal(m.carrier, 2);
+  step(m, new Map([["blue", { x: 0, z: -1, action: "power" }]]));
+  assert.ok(m.ball.vz < -20);
+});
+
+test("GBK calls reach a bot, never force a human pass and cancel on interception", () => {
+  const m = kickOff();
+  const caller = m.players[0];
+  Object.assign(caller, { id: "wing", x: -6, z: 1 });
+  step(m, new Map([["wing", { x: 0, z: 0, action: "call" }]]));
+  assert.ok(caller.call > 0);
+  assert.equal(m.carrier, 2);
+  m.players[2].id = null;
+  for (let i = 0; i < 20 && m.carrier !== null; i++) step(m, new Map());
+  assert.equal(m.passTo, 0);
+  assert.equal(caller.call, 0);
+  Object.assign(m.players[7], { x: m.ball.x, z: m.ball.z });
+  step(m, new Map());
+  assert.equal(m.carrier, 7);
+  assert.equal(m.passTo, null);
+});
+
+test("GBK pressure closes down, guarding stays goal-side and a well timed tackle wins the ball", () => {
+  const m = kickOff(),
+    red = m.players[7];
+  const act = (action) => step(m, new Map([["red", { x: 0, z: 0, action }]]));
+  Object.assign(red, { x: 3, z: -4 });
+  act("press");
+  assert.ok(red.x < 3 && red.z > -4);
+  act("guard");
+  assert.equal(red.order, "guard");
+  Object.assign(red, { x: m.ball.x, z: m.ball.z - 1.55 });
+  act("tackle");
+  assert.equal(m.carrier, 7);
+  assert.ok(red.skill > 0);
+  assert.ok(m.players[2].cool > 0);
+});
+
+test("GBK through runs lead the requester into space and allow a first-touch shot", () => {
+  const m = kickOff();
+  m.players[2].id = null;
+  const wing = m.players[0];
+  Object.assign(wing, { id: "wing", x: -7, z: 1 });
+  for (const p of m.players) if (p.team === 1) p.z = -18;
+  const run = (action) => step(m, new Map([["wing", { x: 0, z: 0, action }]]));
+  run("through");
+  for (let i = 0; i < 10 && m.passTo == null; i++) run();
+  assert.equal(m.passTo, 0);
+  assert.ok(wing.z < 1 && m.ball.vz < 0);
+  run("power");
+  const at = m.tick;
+  for (let i = 0; i < 25 && wing.stroke !== "shot"; i++) run();
+  assert.ok(m.tick - at > 7);
+  assert.equal(wing.stroke, "shot");
+  assert.ok(m.ball.vz < -20);
+});
+
+test("GBK sprint and missed tackles have a recovery window", () => {
+  const m = kickOff();
+  const red = m.players[7];
+  Object.assign(red, { x: 8, z: -8 });
+  const run = (action) => step(m, new Map([["red", { x: -1, z: 0, action }]]));
+  run("sprint");
+  assert.ok(red.x < 7.7);
+  const boost = red.boost;
+  run("sprint");
+  assert.equal(red.boost, boost - 1);
+  run("tackle");
+  assert.equal(m.carrier, 2);
+  assert.ok(red.cool > 0);
+  const skill = red.skill;
+  run("tackle");
+  assert.equal(red.skill, skill - 1);
+});
+
+test("GBK tactics push support forward and bots combine with short passes", () => {
+  const setup = (mode) => {
+    const m = kickOff();
+    m.tactics = [mode, mode];
+    play(m, 18);
+    return m;
+  };
+  const deep = setup(-1),
+    high = setup(1);
+  assert.ok(high.players[0].z < deep.players[0].z);
+  const m = newMatch("gbk", 0, 5);
+  m.phase = "playing";
+  let links = 0;
+  let short = 0;
+  for (let i = 0; i < 1200; i++) {
+    const carrier = m.carrier,
+      receiver = m.passTo;
+    step(m, new Map());
+    if (receiver != null && m.carrier === receiver) links++;
+    if (carrier != null && m.passTo != null) {
+      const p = m.players[carrier],
+        q = m.players[m.passTo];
+      if (Math.hypot(p.x - q.x, p.z - q.z) < 12) short++;
+    }
+  }
+  assert.ok(links >= 6 && short >= 6);
+});

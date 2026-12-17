@@ -5,6 +5,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Shape, Vector3, type Camera, type Group, type Object3D } from "three";
 import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
+import { isClubSeat } from "@/game/club/venue-layout";
 import { useClub } from "@/game/club/store";
 import { useHome } from "@/game/home/store";
 import { playingSport, useSports } from "@/game/venues/sports";
@@ -258,10 +259,11 @@ export function LocalPlayerNameBadge({ height }: { height: number }) {
   const name = useNet((state) => state.name);
   const inWarung = useWarung((state) => !!state.inside);
   const inHome = useHome((state) => state.inside);
+  const seatedInClub = useGame((s) => isClubSeat(s.sittingBenchId));
   const inShowroom = useGame((s) => isShowroomRoom(s.playerPos[0], s.playerPos[2]));
   const showroomIntro = useGameUi((s) => s.showroomIntro);
   // MatchView already labels the controlled athlete "Kamu".
-  if (driving || inWarung || showroomIntro || inMatch) return null;
+  if (driving || inWarung || showroomIntro || inMatch || seatedInClub) return null;
   return (
     <PlayerNameBadge
       name={profileName || name || "Pengunjung"}

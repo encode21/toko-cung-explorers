@@ -32,7 +32,13 @@ const checkFlags = new URLSearchParams(location.search).has("flags");
 const hi = Math.abs(cam[2]! + 1000) < 100;
 const stop = brtStop(hi ? "tj-thamrin" : "tj-sudirman");
 const busway = !hi && Math.abs(cam[2]! - stop.board[2]) < 44;
-if (cam[0]! < -200 || hi || busway || (cam[0]! > 90 && cam[0]! < 145 && cam[2]! > 90)) {
+if (
+  cam[0]! < -200 ||
+  hi ||
+  busway ||
+  cam[2]! < -1200 ||
+  (cam[0]! > 90 && cam[0]! < 145 && cam[2]! > 90)
+) {
   // Outdoor district loading follows the player even in this free-camera fixture.
   useGame.setState({ playerPos: [cam[0]!, 0.83, cam[2]!] });
 }
@@ -172,19 +178,22 @@ function MosqueProbe() {
     const terrace = ray();
     let instances = 0,
       meshes = 0;
-    mosque.traverse((o) => {
+    mosque.traverseVisible((o) => {
       if (o instanceof Mesh) meshes++;
       if (o instanceof InstancedMesh) instances += o.count;
     });
     Object.assign(window, {
       mosqueQA: {
-        courtyardToHall: mosqueRay(0, 1, 6.4, 0, 0, -1),
+        courtyardToHall: mosqueRay(0, 1, 12, 0, 0, -1),
         floor: mosqueRay(0, 2, 5.5, 0, -1, 0),
-        dome: mosqueRay(0, 20, -1.6, 0, -1, 0),
-        minaret: mosqueRay(-5.05, 1, 6.4, 0, 0, -1),
-        portico: mosqueRay(0, 10, 3.4, 0, -1, 0),
-        colonnade: mosqueRay(4.65, 5, 5.2, 0, -1, 0),
+        dome: mosqueRay(0, 28, -3.1, 0, -1, 0),
+        minaret: mosqueRay(-9, 1, 12, 0, 0, -1),
+        portico: mosqueRay(0, 10, 6, 0, -1, 0),
+        colonnade: mosqueRay(8.75, 6, 7, 0, -1, 0),
         terrace,
+        cathedral: !!scene.getObjectByName("katedral"),
+        office: !!scene.getObjectByName("wali-kota"),
+        detailed: !!scene.getObjectByName("istiqlal"),
         retiredDungeon: !!scene.getObjectByName("principal-dungeon"),
         instances,
         meshes,

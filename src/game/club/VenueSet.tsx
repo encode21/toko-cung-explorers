@@ -16,24 +16,6 @@ const p = (p: [number, number, number], s: [number, number, number], color: stri
   shape: "box",
   finish: "paint",
 });
-const clubDetails: AssetPart[] = [
-  // DJ stage border, truss, acoustic panels and warm lounge accents.
-  p([0, 0.07, -7.5], [8, 0.14, 4], "#191b29"),
-  p([0, 4.6, -7.5], [10, 0.22, 0.25], "#8b93a3"),
-  ...[-1, 1].flatMap((side) => [
-    p([side * 5, 2.3, -7.5], [0.22, 4.6, 0.25], "#8b93a3"),
-    p([side * 4.8, 0.04, 0], [0.07, 0.05, 9], "#53c5d2"),
-    ...[-7, -3, 1, 5].map((z) => p([side * 11.7, 2.8, z], [0.15, 2.5, 2], "#1d2133")),
-    p([side * 10.8, 0.1, 0], [0.08, 0.15, 16], "#ebbd72"),
-  ]),
-  // Bar has a clear customer side at z=-6.
-  p([-8.3, 0.55, -7.7], [4.5, 1.1, 1.1], "#533c35"),
-  p([-8.3, 1.15, -7.7], [4.8, 0.12, 1.35], "#d5ac74"),
-  p([-8.3, 2.3, -10.5], [4.5, 0.12, 0.6], "#b78658"),
-  ...Array.from({ length: 8 }, (_, i) =>
-    p([-10 + i * 0.48, 2.55, -10.5], [0.16, 0.45, 0.16], i % 2 ? "#e7a94b" : "#65b9a3"),
-  ),
-];
 const concertParts: AssetPart[] = [
   // Backline and microphone make the community stage usable for performances.
   p([C, 1.3, -8.5], [0.045, 1.8, 0.045], "#9da9b6"),
@@ -96,23 +78,6 @@ function ConcertLights() {
         </group>
       ))}
     </group>
-  );
-}
-export function VenueSet() {
-  return (
-    <>
-      <StyledBatch items={clubDetails} />
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[2.25, 0.55, 0.55]} position={[-8.3, 0.55, -7.7]} />
-      </RigidBody>
-      <Plang
-        text="CUNG BAR · ES JERUK"
-        position={[-8.3, 3.1, -10.35]}
-        size={0.32}
-        board="#3a2a1c"
-        textColor="#ffca79"
-      />
-    </>
   );
 }
 export function ConcertSet() {

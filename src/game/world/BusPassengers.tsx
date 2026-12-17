@@ -2,9 +2,8 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
-import { NPC_AVATARS } from "@/identity/characters";
 import { busPose, useBusRide } from "./bus-ride";
 import type { BusStop } from "./bus-routes";
 const LOOKS = ["npc-shopper-1", "npc-pedestrian-2", "npc-shopper-3"];
@@ -32,8 +31,8 @@ function Passenger({ stop, index }: { stop: BusStop; index: number }) {
   });
   return (
     <group ref={ref} name={`bus-passenger-${stop.id}-${index}`}>
-      <BaseAvatarV2
-        avatar={NPC_AVATARS[LOOKS[index % LOOKS.length]!]}
+      <LodAvatar
+        avatarId={LOOKS[index % LOOKS.length]!}
         animation={animation}
         speed={speed}
         groundToWorld={false}

@@ -1,4 +1,5 @@
 import { HI } from "./bundaran-hi.ts";
+import { CATHEDRAL, CITY_HALL, MAYOR_POSITION, MOSQUE_SITE } from "./civic-layout.ts";
 import { ALL_SITES } from "../venues/layout.ts";
 /** Additive east-town parcels; the original town and quest coordinates stay fixed. */
 export const DISTRICTS = [
@@ -30,7 +31,6 @@ export function playOutside(x: number, z: number) {
   );
 }
 export const PARK_GATE = { x: 106, z: 112 } as const;
-export const MOSQUE_SITE = { x: PARK_GATE.x, z: 132 } as const;
 export const CITY_LAKE = {
   kind: "pond" as const,
   x: 106,
@@ -145,6 +145,27 @@ export const EXPANSION_DESTINATIONS = [
     detail: "Museum, pelataran cawan dan lift ke puncak · 115 m",
     position: [MONAS.x, 0, MONAS.z + 34.5],
     marker: [MONAS.x, MONAS.z],
+  },
+  {
+    id: "venue-mosque",
+    label: "Masjid Istiqlal",
+    detail: "Di seberang Jl. Medan Merdeka Timur, berhadapan dengan Katedral.",
+    position: [MOSQUE_SITE.x + 13.5, 0.1, MOSQUE_SITE.z],
+    marker: [MOSQUE_SITE.x, MOSQUE_SITE.z],
+  },
+  {
+    id: "venue-cathedral",
+    label: "Gereja Katedral Jakarta",
+    detail: "Di seberang Masjid Istiqlal, Jl. Katedral.",
+    position: [CATHEDRAL.x - 13.5, 0.06, CATHEDRAL.z],
+    marker: [CATHEDRAL.x, CATHEDRAL.z],
+  },
+  {
+    id: "venue-city-hall",
+    label: "Kantor Wali Kota",
+    detail: "Temui Pak Wali Kota di halaman kantor di Jl. Pahlawan, dekat Katedral.",
+    position: MAYOR_POSITION,
+    marker: [CITY_HALL.x, CITY_HALL.z],
   },
 ] as const;
 export function districtDistance(x: number, z: number, b: (typeof DISTRICTS)[number]) {

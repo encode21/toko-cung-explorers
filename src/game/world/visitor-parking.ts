@@ -50,7 +50,8 @@ const plan: [string, number, -1 | 1, number, ...string[]][] = [
   ["pesisir", -38, 1, 3, "venue-fishing"],
   ["pesisir", 1, 1, 4, "venue-beach"],
   ["lingkar-barat", 62, -1, 3, "venue-helicopter"],
-  ["lingkar-timur", 99.5, -1, 2, "venue-city-hall"],
+  ["pahlawan", 42, 1, 3, "venue-city-hall"],
+  ["pahlawan", 8, -1, 4, "venue-mosque", "venue-cathedral"],
   ["lingkar-timur", 59, -1, 3, "venue-square"],
   ["utama", 61, -1, 3, "venue-concert", "venue-club"],
   [

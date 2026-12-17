@@ -1,4 +1,4 @@
-import { useMapGestures, MIN_RANGE, MAX_RANGE } from "./use-map-gestures";
+import { useMapGestures, MIN_RANGE, MAX_RANGE, CLUB_MAP_RANGE } from "./use-map-gestures";
 import { GangMap } from "@/game/gang/GangMap";
 import { useGang, useGangMap } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
@@ -122,7 +122,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     return () => observer.disconnect();
   }, []);
 
-  const range = underground ? 36 : (center?.range ?? 240);
+  const range = underground ? CLUB_MAP_RANGE : (center?.range ?? 240);
   const view = { ...size, range, x: center?.x ?? 0, z: center?.z ?? (underground ? 0 : 8) };
   const gestures = useMapGestures(stage, view, underground, setCenter);
   const pixelsPerMeter = Math.min(size.width, size.height) / range;

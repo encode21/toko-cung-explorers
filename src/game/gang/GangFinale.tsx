@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { Text } from "@react-three/drei";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { NPC_AVATARS } from "@/identity/characters";
 import { NpcLabel } from "@/game/world/NpcLabel";
@@ -66,11 +66,10 @@ const GUESTS: { name: string; avatar: string; at: [number, number, number] }[] =
 function Guest({ name, avatar, at }: (typeof GUESTS)[number]) {
   const animation = useRef<AvatarAnimation | undefined>("Talk");
   const speed = useRef(0);
-  const look = NPC_AVATARS[avatar];
-  if (!look) return null;
+  if (!NPC_AVATARS[avatar]) return null;
   return (
     <group position={at} rotation-y={Math.PI} name={`PartyGuest:${name}`}>
-      <BaseAvatarV2 avatar={look} animation={animation} speed={speed} />
+      <LodAvatar avatarId={avatar} animation={animation} speed={speed} />
       <NpcLabel text={name} />
     </group>
   );

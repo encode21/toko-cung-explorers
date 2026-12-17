@@ -15,7 +15,8 @@ const city = {
   minZ: Math.min(...PLAY_AREAS.map((r) => r.minZ)),
   maxZ: Math.max(...PLAY_AREAS.map((r) => r.maxZ)),
 };
-const club = { minX: -16, maxX: 16, minZ: -16, maxZ: 16 };
+const club = { minX: -16, maxX: 16, minZ: -18, maxZ: 20 };
+export const CLUB_MAP_RANGE = 44;
 export const MIN_RANGE = 84;
 export const MAX_RANGE = city.maxZ - city.minZ + 80;
 type Point = { x: number; y: number };
@@ -37,7 +38,7 @@ function move(
   edge: number,
   bounds: typeof city,
 ): Camera {
-  const next = bounds === club ? 36 : clamp(range, MIN_RANGE, MAX_RANGE);
+  const next = bounds === club ? CLUB_MAP_RANGE : clamp(range, MIN_RANGE, MAX_RANGE);
   return {
     x: clamp(view.x + (from.x * view.range - to.x * next) / edge, bounds.minX, bounds.maxX),
     z: clamp(view.z + (from.y * view.range - to.y * next) / edge, bounds.minZ, bounds.maxZ),

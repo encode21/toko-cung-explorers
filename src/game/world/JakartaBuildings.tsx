@@ -8,7 +8,7 @@ import { artificialLightLevels } from "../time/model";
 import { useSceneTime } from "../time/scene-time";
 import { JAKARTA_BLOCKS } from "./jakarta";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
-import { RangeCull } from "./RangeCull";
+import { BuildingDetail } from "./BuildingDetail";
 
 // Lay out whole floors and window bays per wall. The ground floor is reserved for shopfronts.
 const lit = { value: 0 };
@@ -102,7 +102,7 @@ const STORES = [
   ["LAUNDRY KILOAN", "#258689"],
 ] as const;
 
-/** One atlas and one instanced draw for all the painted ruko signs. */
+/** One atlas shared by the painted ruko signs. */
 function signMaterial() {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -133,22 +133,24 @@ function signMaterial() {
 }
 
 const GROUND_Y = -0.04;
-const TILE = 260;
+const TILE = 128;
 const ROOF_TILES = ["#a75e42", "#974634", "#68737a", "#b66b4e"];
 const PORCH_COLORS = ["#477376", "#945039", "#627658", "#40576a", "#c28a44"];
 const YAW = { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 };
 const shells: OutdoorPart[] = [];
-const signs: OutdoorPart[] = [];
 const shrubs: OutdoorPart[] = [];
 const houses = JAKARTA_BLOCKS.filter((b) => b.residential);
-const details = new Map<string, { x: number; z: number; parts: OutdoorPart[] }>();
+const details = new Map<
+  string,
+  { x: number; z: number; parts: OutdoorPart[]; signs: OutdoorPart[] }
+>();
 
 for (const b of JAKARTA_BLOCKS) {
   const x = (Math.floor(b.x / TILE) + 0.5) * TILE;
   const z = (Math.floor(b.z / TILE) + 0.5) * TILE;
   const key = `${x},${z}`;
-  if (!details.has(key)) details.set(key, { x, z, parts: [] });
-  const { parts } = details.get(key)!;
+  if (!details.has(key)) details.set(key, { x, z, parts: [], signs: [] });
+  const { parts, signs } = details.get(key)!;
   const h = b.h + GROUND_Y;
   const ry = YAW[b.front];
   const sin = Math.round(Math.sin(ry)),
@@ -298,11 +300,13 @@ export function JakartaBuildings() {
       <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
       <LimasanRoofs />
       <Shrubs items={shrubs} />
-      <OutdoorBatch items={signs} material={board} shadows={false} />
       {[...details].map(([key, tile]) => (
-        <RangeCull key={key} x={tile.x} z={tile.z} range={TILE * Math.SQRT1_2 + 280}>
+        <BuildingDetail key={key} x={tile.x} z={tile.z} radius={TILE * Math.SQRT1_2}>
           <OutdoorBatch items={tile.parts} shadows={false} />
-        </RangeCull>
+          {tile.signs.length > 0 && (
+            <OutdoorBatch items={tile.signs} material={board} shadows={false} />
+          )}
+        </BuildingDetail>
       ))}
       <RigidBody type="fixed" colliders={false} name="JakartaBuildingShells">
         {JAKARTA_BLOCKS.map((b) => (

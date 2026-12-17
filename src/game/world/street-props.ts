@@ -100,11 +100,13 @@ export const CITY_BENCHES: BenchSpot[] = [
 ];
 
 /** Physical furniture centers used by scenery, ground shadows and clearance checks. */
-export const BENCHES: BenchSpot[] = [...LOUNGE_SEATS, ...CONCERT_SEATS, ...CITY_BENCHES];
+// The club furniture has one player anchor and room for a companion. Claim it while sipping.
+const clubSeats = LOUNGE_SEATS.map((seat) => ({ ...seat, benchId: seat.id }));
+export const BENCHES: BenchSpot[] = [...clubSeats, ...CONCERT_SEATS, ...CITY_BENCHES];
 
 /** Each shared bench has two independent interaction anchors. Existing seat IDs stay valid. */
 export const BENCH_SEATS: BenchSpot[] = [
-  ...LOUNGE_SEATS,
+  ...clubSeats,
   ...CONCERT_SEATS,
   ...[...CITY_BENCHES, ...VENUE_BENCHES].flatMap((bench) =>
     [-0.48, 0.48].map((offset, index): BenchSpot => ({

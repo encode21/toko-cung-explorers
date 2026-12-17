@@ -60,7 +60,7 @@ function AthleteView({
   const foot = site.sport === "football";
   const basket = site.sport === "basketball";
   const carrying = useSports(
-    (s) => basket && s.matches.find((m) => m.court === court)?.carrier === index,
+    (s) => (basket || foot) && s.matches.find((m) => m.court === court)?.carrier === index,
   );
   const defending = useSports(
     (s) => basket && s.matches.find((m) => m.court === court)?.serve !== a?.team,
@@ -210,7 +210,28 @@ function AthleteView({
       return;
     }
     if (foot) {
-      if (!reach) return;
+      if (a.call) {
+        arm?.rotation.set(-2.65, 0, sign * 0.46);
+        elbow?.rotation.set(-0.28, 0, 0);
+        return;
+      }
+      if (a.order === "guard") {
+        arm?.rotation.set(-0.42, 0, sign * 0.9);
+        left?.rotation.set(-0.42, 0, -sign * 0.9);
+        if (chest) chest.rotation.x = 0.24;
+        return;
+      }
+      if (!reach || a.stroke === "call") return;
+      if (a.stroke === "cut" || a.stroke === "tackle") {
+        const cut = a.stroke === "cut";
+        const sweep = Math.cos(phase * Math.PI) * reach;
+        leg?.rotation.set((cut ? -0.64 : -1.16) * reach, 0, cut ? sweep * 0.96 : 0);
+        knee?.rotation.set((cut ? 0.68 : 0.23) * reach, 0, 0);
+        arm?.rotation.set(0.66 * reach, 0, sign * reach);
+        left?.rotation.set(-0.64 * reach, 0, -sign * reach);
+        if (chest) chest.rotation.set(0.25 * reach, 0, cut ? -0.48 * sweep : 0);
+        return;
+      }
       if (a.keeper) {
         arm?.rotation.set(-1.18 * reach, 0, sign * reach);
         left?.rotation.set(-1.18 * reach, 0, -sign * reach);
@@ -269,6 +290,12 @@ function AthleteView({
           )}
         </>
       )}
+      {resultAt === undefined && foot && carrying && (
+        <mesh position-y={0.086} rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[0.72, 0.8, 36]} />
+          <meshBasicMaterial color="#fff9d7" toneMapped={false} />
+        </mesh>
+      )}
       {resultAt === undefined && !foot && !basket && (
         <group ref={racket} position={[0.33, 0.9, 0.15]}>
           <Racket tennis={site.sport === "tennis"} />
@@ -286,7 +313,13 @@ function AthleteView({
             outlineWidth={foot ? 0.075 : 0.044}
             outlineColor={foot && self ? "#142543" : tint}
           >
-            {self ? "Kamu" : (remote?.name ?? "Pemain")}
+            {foot && a.call
+              ? a.order === "through"
+                ? "Terobos!"
+                : "Oper!"
+              : self
+                ? "Kamu"
+                : (remote?.name ?? "Pemain")}
           </Text>
         </Billboard>
       )}

@@ -1,4 +1,5 @@
 // Isolated real HUD components, mocked transport; no live account required.
+import { MAYOR_POSITION } from "../src/game/world/civic-layout.ts";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
@@ -224,7 +225,7 @@ try {
       await target([107, 4.8]);
     }
   }
-  await target([26.8, 12.6]);
+  await target([MAYOR_POSITION[0], MAYOR_POSITION[2]]);
   await page.evaluate(() => window.claimTownEvent("walikota"));
   await page.waitForFunction(
     () =>

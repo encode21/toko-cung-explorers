@@ -7,9 +7,10 @@ import { useClub, clubCommand, stopDanceOnMove } from "./store";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { useHud } from "@/state/hud-store";
-import { setLocalSocialAnim } from "@/game/social/social-actions";
+import { peekLocalSocialAnim, setLocalSocialAnim } from "@/game/social/social-actions";
+import { DRINK_SECONDS } from "@/game/avatar/social-clips";
 import { clubDoorLayout } from "./door-layout";
-import { atBar } from "./venue-layout";
+import { canDrink } from "./venue-layout";
 
 type Point = { x: number; z: number };
 type DoorWalk = {
@@ -26,10 +27,11 @@ const ARRIVAL_DISTANCE = 0.06;
 let doorWalk: DoorWalk | null = null;
 
 export function takeDrink() {
-  if (!useClub.getState().inside || !atBar(useGame.getState().playerPos)) return;
-  if (useGame.getState().sitting) return;
+  const game = useGame.getState();
+  if (!inIndoorClub() || game.overlay !== "none" || game.pendingTeleport || !canDrink(game)) return;
+  if (peekLocalSocialAnim() === "Drink") return;
   stopDanceOnMove();
-  setLocalSocialAnim("Drink", 3200);
+  setLocalSocialAnim("Drink", DRINK_SECONDS * 1000);
   useGame.getState().setToast("Es jeruk Cung · Selamat menikmati!");
 }
 

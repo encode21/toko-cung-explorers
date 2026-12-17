@@ -5,8 +5,28 @@ import { newMatch, step } from "../relay/sports.mjs";
 import {
   footballCamera,
   footballInput,
+  footballKeys,
   footballTransition,
 } from "../src/game/venues/football-motion.ts";
+
+test("GBK actions follow possession and the intended receiver on either team", () => {
+  const m = newMatch("gbk", 0, 5);
+  for (const i of [0, 5]) {
+    const me = m.players[i];
+    m.carrier = i;
+    assert.equal(footballKeys(m, me).KeyQ, "cut");
+    m.carrier = i + 1;
+    assert.equal(footballKeys(m, me).KeyE, "call");
+    assert.equal(footballKeys(m, me).Space, "through");
+    m.carrier = null;
+    m.passTo = i;
+    assert.equal(footballKeys(m, me).Space, "power");
+    m.passTo = 5 - i;
+    assert.equal(footballKeys(m, me).KeyE, "tackle");
+    m.passTo = null;
+    assert.equal(footballKeys(m, me).Space, "press");
+  }
+});
 
 test("GBK interpolates players and ball together without changing the server poses", () => {
   const match = newMatch("gbk", 0, 5);

@@ -6,9 +6,7 @@ import { distanceGain } from "@/game/audio/world-acoustics";
 import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
-import { NPC_AVATARS } from "@/identity/characters";
 import { useMovingInteractable } from "@/game/interactions/dynamic";
 import { PersonCollider } from "@/game/physics/PersonCollider";
 import { NpcLabel } from "@/game/world/NpcLabel";
@@ -266,23 +264,13 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
         userData={{ npcRole: c.role, zone: c.zone, ambientProfile: c.profile }}
       >
         <group ref={pose} position-y={c.seat ? 0.2 : 0} scale={c.scale ?? 1}>
-          {c.questGiver ? (
-            <BaseAvatarV2
-              avatar={NPC_AVATARS[c.avatarId ?? c.id]}
-              speed={gait}
-              animation={animation}
-              groundToWorld
-              playerAvatar
-            />
-          ) : (
-            <LodAvatar
-              lodId={c.id}
-              avatarId={c.avatarId ?? c.id}
-              speed={gait}
-              animation={animation}
-              groundToWorld
-            />
-          )}
+          <LodAvatar
+            lodId={c.id}
+            avatarId={c.avatarId ?? c.id}
+            speed={gait}
+            animation={animation}
+            groundToWorld
+          />
           {c.questGiver && <Peci />}
         </group>
         <NpcLabel text={c.label} />

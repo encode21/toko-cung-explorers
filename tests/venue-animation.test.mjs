@@ -4,7 +4,9 @@ import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createExplorerRig } from "../src/game/avatar/explorer-rig.ts";
-import { createSocialClips } from "../src/game/avatar/social-clips.ts";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { createDrinkCup, updateDrinkCup } from "../src/game/avatar/drink-cup.ts";
+import { withSeatedDrink, createSocialClips } from "../src/game/avatar/social-clips.ts";
 import { createDanceClips } from "../src/game/club/dance-clips.ts";
 const bytes = await readFile(
   new URL("../public/assets/characters/toko-cung-explorer.glb", import.meta.url),
@@ -50,7 +52,12 @@ test("all eight dance loops have continuous seams, bounded joint velocity and re
     assert.equal(clips.length, 8);
     for (const clip of clips)
       for (const track of clip.tracks) {
-        assert(!track.name.startsWith("Root."));
+        // The base rig resets its root orientation after transitioning from a seated pose.
+        if (track.name.startsWith("Root.")) {
+          assert.equal(track.name, "Root.quaternion");
+          for (let i = 0; i < track.values.length; i += 4)
+            assert.deepEqual(Array.from(track.values.slice(i, i + 4)), [0, 0, 0, 1]);
+        }
         const size = track.getValueSize();
         const first = Array.from(track.values.slice(0, size));
         const last = Array.from(track.values.slice(-size));
@@ -67,3 +74,43 @@ test("all eight dance loops have continuous seams, bounded joint velocity and re
       }
   }
 });
+
+for (const model of ["chibi-v4", "base-avatar-v2"]) {
+  test(model + " keeps the seated root and legs while raising and lowering the drink", async () => {
+    const bytes = await readFile(
+      new URL("../public/assets/characters/" + model + ".glb", import.meta.url),
+    );
+    const { animations, scene } = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+    const explorer = model === "chibi-v4";
+    const sit = animations.find((c) => c.name === "Sit");
+    const drink = explorer ? animations.find((c) => c.name === "Drink") : createSocialClips()[1];
+    const [, , sip] = withSeatedDrink([sit, drink]);
+    assert.equal(sip.name, "SitDrink");
+    assert.equal(sip.tracks.length, new Set(sip.tracks.map((t) => t.name)).size);
+    for (const track of sit.tracks) {
+      if (/Leg|Knee|Hips|Body|Root|position/.test(track.name))
+        assert.ok(sip.tracks.includes(track), track.name);
+    }
+    const cup = createDrinkCup(explorer);
+    scene.getObjectByName(explorer ? "RightWrist" : "LeftHand").add(cup);
+    const mixer = new T.AnimationMixer(scene);
+    mixer.clipAction(sip).play();
+    const sample = (time) => {
+      mixer.setTime(time);
+      updateDrinkCup(cup, scene, sip.name, time, explorer);
+      return cup.getWorldPosition(new T.Vector3());
+    };
+    const low = sample(0);
+    assert.equal(cup.visible, false);
+    const raised = sample(1.5);
+    assert.ok(cup.visible && raised.y > low.y + 0.3);
+    assert.ok(
+      new T.Vector3(0, 1, 0).applyQuaternion(cup.getWorldQuaternion(new T.Quaternion())).y > 0.9,
+    );
+    assert.ok(sample(3.15).y < raised.y - 0.3);
+    assert.equal(cup.visible, false);
+    assert.deepEqual(scene.position.toArray(), [0, 0, 0]);
+  });
+}

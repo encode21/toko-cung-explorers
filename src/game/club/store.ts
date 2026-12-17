@@ -7,7 +7,20 @@ import { useGame } from "@/state/game-store";
 import { useWorldEditor } from "@/game/editor/store";
 import { clubDoorLayout } from "./door-layout";
 import { newerSnapshot, type ClubSnapshot } from "./model";
+import { createId } from "@/lib/id";
+import { useWarung } from "@/game/warung/store";
+import { isClubSeat } from "./venue-layout";
+import { DEFAULT_MIKA_FOOTWEAR, type MikaFootwear } from "./companion-appearance";
+import {
+  activeBooking,
+  companionAtSeat,
+  PERFORMERS,
+  type PerformerId,
+  type ClubService,
+} from "./performers";
 interface ClubStore {
+  mikaFootwear: MikaFootwear;
+  performersReady: boolean;
   inside: boolean;
   outdoor: boolean;
   data: ClubSnapshot | null;
@@ -17,6 +30,8 @@ interface ClubStore {
   suppressed: boolean;
 }
 export const useClub = create<ClubStore>(() => ({
+  mikaFootwear: DEFAULT_MIKA_FOOTWEAR,
+  performersReady: false,
   inside: false,
   outdoor: false,
   data: null,
@@ -89,17 +104,37 @@ export function clubCommand(action: string, extra: Record<string, unknown> = {})
       useClub.setState({ error: "Multiplayer terputus. Menyambungkan kembali…" });
       return;
     }
+    if (action === "hire") {
+      // Commands are serialized. An exit or a seat change may have won the queue.
+      const state = useClub.getState();
+      const game = useGame.getState();
+      if (
+        !state.inside ||
+        state.outdoor ||
+        !state.performersReady ||
+        game.pendingTeleport ||
+        (payload["service"] === "cheers" &&
+          (!game.sitting || game.sittingBenchId !== payload["seatId"]))
+      )
+        return;
+    }
     const start = Date.now();
     if (action !== "read") useClub.setState({ busy: true, error: "" });
     try {
-      const s = await worldRequest<ClubSnapshot>("club", {
+      const { cash, ...s } = await worldRequest<ClubSnapshot & { cash?: number }>("club", {
         action,
         room,
         connectionId,
         queueVersion: useClub.getState().data?.queueVersion ?? 0,
+        ...(action === "enter" ? { outdoor: outdoor === true } : {}),
         ...payload,
       });
       if (ticket !== generation || room !== useChannels.getState().lease?.channel) return;
+      if (action === "hire" && typeof cash === "number") {
+        useWarung.setState((w) =>
+          w.data?.warung ? { data: { ...w.data, warung: { ...w.data.warung, cash } } } : {},
+        );
+      }
       if (newerSnapshot(s, useClub.getState().data, room))
         useClub.setState({ data: s, offset: s.serverNow - (start + Date.now()) / 2, error: "" });
       if (action === "enter") {
@@ -147,4 +182,49 @@ export function danceFor(id: string) {
   if (id === connectionId && s.suppressed) return null;
   const member = s.data?.members[id];
   return member && member.expiresAt > clubNow() ? member.dance : null;
+}
+
+// Lock before queueing, including two taps in the same frame. The backend owns
+// the room lock, tariff, ledger entry and expiry; no optimistic cash deduction.
+let hiring = false;
+export async function hirePerformer(performer: PerformerId, service: ClubService, price: number) {
+  const s = useClub.getState();
+  const game = useGame.getState();
+  const seatId = game.sittingBenchId;
+  const now = clubNow();
+  const member = s.data?.members[connectionId];
+  if (
+    hiring ||
+    s.busy ||
+    !s.inside ||
+    s.outdoor ||
+    !s.performersReady ||
+    !member ||
+    member.expiresAt <= now ||
+    (member.booking && member.booking.endsAt > now) ||
+    !Number.isSafeInteger(price) ||
+    price <= 0 ||
+    price !== s.data?.performerRates?.[service] ||
+    !PERFORMERS.some((p) => p.id === performer && p.service === service) ||
+    activeBooking(s.data, performer, now) ||
+    (service === "cheers" &&
+      (!game.sitting || !isClubSeat(seatId) || companionAtSeat(s.data, seatId, now)))
+  )
+    return false;
+  hiring = true;
+  try {
+    await clubCommand("hire", {
+      performer,
+      service,
+      price,
+      requestId: createId(),
+      ...(service === "cheers" ? { seatId } : {}),
+    });
+    const booking = useClub.getState().data?.members[connectionId]?.booking;
+    return (
+      booking?.performer === performer && booking.service === service && booking.endsAt > clubNow()
+    );
+  } finally {
+    hiring = false;
+  }
 }

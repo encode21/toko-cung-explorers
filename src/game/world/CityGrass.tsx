@@ -8,14 +8,12 @@ import { BUILDING_LOTS, buildingBounds, RESERVED, contains, rect } from "./outdo
 import { BENCHES } from "./street-props";
 import type { OutdoorPart } from "./OutdoorBatch";
 import { grassGeometry } from "./natural-grass-geometry";
-import { MOSQUE_TERRACE } from "./mosque-layout";
 
 const exclusions = [
   ...RESERVED,
   ...BUILDING_LOTS.map((lot) => buildingBounds(lot)),
   CITY_LAKE.bounds,
-  // Mosque courtyard, helipad/boarding apron, supplier booth.
-  MOSQUE_TERRACE.bounds,
+  // Helipad/boarding apron, supplier booth.
   rect(CITY_HELIPAD.position[0] + 1.8, 49, 17, 14),
   rect(-14.5, 12.8, 4, 3),
   ...BENCHES.map((bench) => rect(bench.position[0], bench.position[2], 4, 3.5)),

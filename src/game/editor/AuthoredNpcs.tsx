@@ -8,7 +8,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGame } from "@/state/game-store";
 import { useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
 import type { Group } from "three";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import { useMovingInteractable } from "@/game/interactions/dynamic";
 import { useWorldEditor, type WorldTarget } from "./store";
 import { isStoreInterior } from "@/game/world/layout";
@@ -44,12 +44,9 @@ function AuthoredNpc({ target: t }: { target: WorldTarget }) {
       rotation={[t.rotation.x, t.rotation.y, t.rotation.z]}
       scale={[t.scale.x, t.scale.y, t.scale.z]}
     >
-      <BaseAvatarV2
+      <LodAvatar
         animation={greeting ? "Talk" : "Idle"}
-        avatar={
-          NPC_AVATARS[t.id] ??
-          (t.archetype === "QUEST_GIVER" ? NPC_AVATARS["npc_daily_cung"] : undefined)
-        }
+        avatarId={!NPC_AVATARS[t.id] && t.archetype === "QUEST_GIVER" ? "npc_daily_cung" : t.id}
       />
       <NpcLabel text={t.name} />
       {t.archetype === "QUEST_GIVER" && <QuestGiverMarker />}

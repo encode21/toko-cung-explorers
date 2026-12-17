@@ -23,6 +23,10 @@ export function MapPoiIcon({ kind }: { kind: MapIconKind | "player" | "direction
       "M3 26l8-8C5 9 18-2 26 4S25 23 15 21L7 30z M15 16c5 5 14-5 9-9S9 11 15 16 M28 23a4 4 0 1 0 0 8 4 4 0 1 0 0-8",
     stadium:
       "M1 12a15 7 0 1 1 30 0 15 7 0 1 1-30 0m5 0a10 3 0 1 0 20 0 10 3 0 1 0-20 0M2 18q14 8 28 0l-3 8q-11 6-22 0z",
+    mosque:
+      "M2 12 5 4l3 8v2H7v15H3V14H2zm8 6c-1-6 6-7 9-14 3 7 10 8 9 14zm0 2h19v9h-7v-4a3 3 0 0 0-6 0v4h-6z",
+    cathedral:
+      "M2 13 5 1l3 12v16H2zm22 0 3-12 3 12v16h-6zM15 5h2v2h3v2h-3v3l6 5v12h-5v-5a2 2 0 0 0-4 0v5H9V17l6-5V9h-3V7h3zm1 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4",
     monas: "M16 1q6 7-1 7-4-2 1-7M11 9h10v3h-3l1 12h7l3 5H3l3-5h7l1-12h-3z",
     gate: "M1 6h30v5h-2v18h-6V18a7 7 0 0 0-14 0v11H3V11H1zM5 2h22v3H5z",
     bus: "M5 6Q5 2 16 2T27 6V25H25V29H21V25H11V29H7V25H5ZM9 7V16H23V7ZM8 19V22H12V19ZM20 19V22H24V19Z",

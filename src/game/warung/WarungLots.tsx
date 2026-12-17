@@ -2,8 +2,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
-import { NPC_AVATARS } from "@/identity/characters";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import { useProfile } from "@/identity/profile-store";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import type { Group } from "three";
@@ -80,21 +79,11 @@ function RentCollectors({ card, depth }: { card: LotCard; depth: number }) {
     <group name="RentCollectors">
       {/* Face the house (lots front local +z). */}
       <group position={[0, 0, z]} rotation-y={Math.PI}>
-        <BaseAvatarV2
-          avatar={NPC_AVATARS["npc_daily_cung"]}
-          animation="Idle"
-          speed={0}
-          groundToWorld
-        />
+        <LodAvatar avatarId="npc_daily_cung" animation="Idle" speed={0} groundToWorld />
       </group>
       {[-1.15, 1.15].map((x) => (
         <group key={x} position={[x, 0, z + 0.5]} rotation-y={Math.PI + (x < 0 ? -0.35 : 0.35)}>
-          <BaseAvatarV2
-            avatar={NPC_AVATARS["npc-satpam"]}
-            animation="Idle"
-            speed={0}
-            groundToWorld
-          />
+          <LodAvatar avatarId="npc-satpam" animation="Idle" speed={0} groundToWorld />
         </group>
       ))}
       <Billboard position={[0, 2.55, z]}>

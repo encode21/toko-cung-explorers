@@ -10,7 +10,7 @@ import {
   sportInput,
   strike,
 } from "@/game/venues/sports";
-import { footballCamera, footballInput } from "@/game/venues/football-motion";
+import { footballCamera, footballInput, footballKeys } from "@/game/venues/football-motion";
 import { celebrationCamera, FINAL_PLAY, RESULT_DELAY } from "@/game/venues/celebration";
 import { halteCameraCeiling } from "@/game/world/halte-camera";
 import { useGang, localGangId } from "@/game/gang/store";
@@ -106,6 +106,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { isClubDoorReturn, useClub, stopDanceOnMove } from "@/game/club/store";
 import { cancelClubDoorWalk, clubDoorWalkSpeed } from "@/game/club/venue-actions";
+import { companionPose } from "@/game/club/performers";
+import { clubSeatById } from "@/game/club/venue-layout";
 import { connectionId } from "@/net/channel-store";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
@@ -745,6 +747,7 @@ export function Player() {
       !!race;
     // DEV/world teleports must move the rigidbody — zustand playerPos alone is display sync.
     if (game.pendingTeleport) {
+      cancelSocialPoseOnMove();
       roomOrbit.current.distance = null;
       endHomeSleep();
       bedMotion.current = null;
@@ -895,7 +898,7 @@ export function Player() {
         const x = pad.active ? pad.moveX : Number(key.right) - Number(key.left);
         const z = pad.active ? pad.moveY : Number(key.back) - Number(key.forward);
         if (useControls.getState().consumeJump() && !locked && !round.basket)
-          strike(round.football ? "power" : "hit");
+          strike(round.football ? footballKeys(round, athlete).Space : "hit");
         const move = round.football ? footballInput(x, z, sign) : { x: sign * x, z: sign * z };
         sportInput(locked ? 0 : move.x, locked ? 0 : move.z, locked);
         if (round.basket) {
@@ -1481,6 +1484,7 @@ export function Player() {
     const sitting = useGame.getState().sitting;
 
     if (!sitting && lastSeat.current && !recovering) {
+      cancelSocialPoseOnMove();
       const bench = lastSeat.current;
       const [x, y, z] = bench.standPosition ?? [
         bench.position[0] + Math.sin(bench.yaw) * (bench.standDistance ?? 1.05),
@@ -1489,6 +1493,19 @@ export function Player() {
       ];
       rb.setTranslation({ x, y: y + STAND_Y, z }, true);
       stepPosition.current = null;
+    }
+    const clubSeat = sitting ? clubSeatById(sittingBench?.id) : undefined;
+    if (clubSeat && lastSeat.current !== sittingBench) {
+      // Start a three-quarter view on the open side of the chair. The player can still orbit.
+      // Look past the round tables on the lower sofas so both guests' feet stay in view.
+      const sofa = clubSeat.id.startsWith("club-seat-");
+      const angle = sofa
+        ? Math.sign(clubSeat.position[0]) * 0.93
+        : clubSeat.style === "chair"
+          ? 0.58
+          : 0.08;
+      yaw.current = clubSeat.yaw + angle;
+      pitch.current = sofa ? 0.33 : 0.22;
     }
     if (inHome && sittingBench && lastSeat.current !== sittingBench) {
       // Face the screen on arrival, then let the normal room orbit take over again.
@@ -1645,10 +1662,15 @@ export function Player() {
       }
     } else if (sitting && sittingBench) {
       // Bangku collider mendorong capsule → float; matikan static saat duduk.
-      rb.collider(0).setCollisionGroups(interactionGroups(1, [2]));
+      // Club hulls use Rapier's default membership (all groups, including 2).
+      // A seated capsule must not be pushed out of its own furniture each step.
+      rb.collider(0).setCollisionGroups(interactionGroups(1, clubSeat ? [] : [2]));
       const seat = benchSitPose(sittingBench, profile?.equippedCharacter ? "base" : "explorer");
       const cur = rb.translation();
-      const t = 1 - Math.exp(-16 * delta);
+      const settled =
+        clubSeat &&
+        Math.abs(cur.x - seat.x) + Math.abs(cur.y - seat.y) + Math.abs(cur.z - seat.z) < 0.001;
+      const t = settled ? 1 : 1 - Math.exp(-16 * delta);
       rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       rb.setTranslation(
         {
@@ -1708,7 +1730,7 @@ export function Player() {
       move.lengthSq() > 0 ||
       airborne ||
       recovering ||
-      sitting ||
+      (sitting && !(clubSeat && peekLocalSocialAnim() === "Drink")) ||
       !useChannels.getState().playing ||
       useDungeon.getState().transition
     )
@@ -1792,6 +1814,8 @@ export function Player() {
     const trophy = !avatarAnimation.current && !recovering && !fishing.open ? fishing.trophy : null;
     if (trophy) avatarAnimation.current = "CarryBox";
     setLocalNetAnim(avatarAnimation.current, trophy);
+    // Other players already receive Drink and seatId together. Only the mixer needs the composite.
+    if (sitting && avatarAnimation.current === "Drink") avatarAnimation.current = "SitDrink";
 
     const moving = move.lengthSq() > 0 && !sitting;
     // Commanded speed (not position delta): physics hitches were restarting Walk
@@ -1996,7 +2020,7 @@ export function Player() {
               ? STORE.wallHeight - 0.25
               : Infinity;
     const targetDist =
-      (saluting ? 3.35 : isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) *
+      (clubSeat ? 2.6 : saluting ? 3.35 : isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) *
       useCameraZoom.getState().distance;
     camDist.current = faceStorefront
       ? targetDist
@@ -2123,6 +2147,14 @@ export function Player() {
         camPos.current.z,
         gallery.room.origin[2] + gallery.room.halfDepth - 0.38,
       );
+    // Keep the sweep above the furniture, but frame the seated player at shoulder height.
+    if (clubSeat) {
+      focus.y = p.y - 0.04;
+      // Include the second seat in the same frame, even before the guest arrives.
+      const guest = companionPose(clubSeat);
+      focus.x += (guest.x - p.x) * 0.45;
+      focus.z += (guest.z - p.z) * 0.45;
+    }
     if (faceStorefront) lookAt.current.copy(focus);
     else lookAt.current.lerp(focus, lookFollow);
     camera.position.copy(camPos.current);

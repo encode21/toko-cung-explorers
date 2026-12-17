@@ -13,11 +13,10 @@ import {
 } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
 import { CITY_LAKE, EXPANSION_DESTINATIONS } from "@/game/world/expansion-plan";
-import { CITY_HALL_TERRACE } from "@/game/world/civic-layout";
-import { MOSQUE_TERRACE } from "@/game/world/mosque-layout";
+import { CIVIC_TERRACES } from "@/game/world/civic-layout";
 import { CITY_BEACH_BOUNDS } from "@/game/swimming/model";
 import { useClub } from "@/game/club/store";
-import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
+import { CLUB_UPPER_Y, VENUE_FLOOR, VENUE_DESTINATIONS } from "@/game/club/venue-layout";
 import { useLayoutEffect, useRef } from "react";
 import { CASHIER_POS, SHELVES, STORE, WAREHOUSE } from "@/game/world/layout";
 import { PLACES } from "@/game/world/places";
@@ -286,7 +285,7 @@ function CityMinimap({
         target.fillRect(...rect(beach.minX, beach.minZ, beach.maxX, beach.maxZ));
         drawJakartaMap(target, cx, cz, size, height, k, detailed, MAP);
         target.fillStyle = MAP.pedestrian;
-        for (const terrace of [MOSQUE_TERRACE.bounds, CITY_HALL_TERRACE.bounds])
+        for (const { bounds: terrace } of CIVIC_TERRACES)
           target.fillRect(...rect(terrace.minX, terrace.minZ, terrace.maxX, terrace.maxZ));
         target.fillStyle = "#b8875b";
         for (const d of FISHING_DECKS)
@@ -347,19 +346,33 @@ function CityMinimap({
       } else if (venue) {
         ctx.fillStyle = "#151b2d";
         ctx.fillRect(0, 0, size, height);
-        const areas = [
-          [-12, -11, 12, 11, "#44435d"],
-          [-5, -5, 5, 5, "#8b629e"],
-        ] as const;
-        for (const [x0, z0, x1, z1, color] of areas) {
-          ctx.fillStyle = color;
-          ctx.fillRect(...rect(x0, z0, x1, z1));
+        const upstairs = playerPos[1] > VENUE_FLOOR + CLUB_UPPER_Y - 0.45;
+        ctx.fillStyle = "#4c4966";
+        ctx.fillRect(...rect(-15.75, -17.7, 15.75, 20.15));
+        ctx.fillStyle = upstairs ? "#262843" : "#363652";
+        ctx.fillRect(...rect(-10.8, -11, 10.8, 11));
+        ctx.fillStyle = upstairs ? "#51426b" : "#915ba1";
+        ctx.fillRect(...rect(-5, -1.92, 5, 5.28));
+        ctx.fillStyle = "#795f91";
+        ctx.fillRect(...rect(-4.3, -9.5, 4.3, -4.3));
+        ctx.fillStyle = "#6be5ef";
+        for (const side of [-1, 1]) {
+          for (let step = 0; step < 4; step++) {
+            const z = -16 + step * 1.25;
+            ctx.fillRect(...rect(side * 13.2 - 1.65, z, side * 13.2 + 1.65, z + 0.6));
+            if (!upstairs) {
+              const x = side * (8 + step * 0.8);
+              ctx.fillRect(...rect(x - 0.21, 8.25, x + 0.21, 10.65));
+            }
+          }
         }
         ctx.fillStyle = "#fff1cf";
         ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("CLUB", X(0), Y(-8));
-        ctx.fillText("EXIT", X(0), Y(9));
+        ctx.fillText("DJ", X(0), Y(-6.6));
+        ctx.fillText(upstairs ? "BALKON" : "EXIT", X(0), Y(9.5));
+        ctx.fillStyle = "#ffc68a";
+        ctx.fillText("BAR", X(upstairs ? 0 : 3.5), Y(17));
       } else if (detailed) {
         const background = terrainContext ?? ctx;
         if (!terrainReady || !terrainContext) {

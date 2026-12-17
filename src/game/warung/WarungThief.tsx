@@ -7,8 +7,7 @@ import type { Group } from "three";
 import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { trafficActors } from "@/game/traffic/traffic-runtime";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
-import { NPC_AVATARS } from "@/identity/characters";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import { useGang } from "@/game/gang/store";
 import { thiefEscaped, updateThiefPosition, useWarung, type ActiveThief } from "./store";
 
@@ -147,12 +146,7 @@ function ThiefActor({ thief }: { thief: ActiveThief }) {
         <CapsuleCollider args={[0.42, 0.34]} />
       </RigidBody>
       <group ref={ref} position={start} name={`WarungThief-${thief.id}`}>
-        <BaseAvatarV2
-          avatar={NPC_AVATARS["npc-pedestrian-2"]}
-          animation={animation}
-          speed={speed}
-          groundToWorld
-        />
+        <LodAvatar avatarId="npc-pedestrian-2" animation={animation} speed={speed} groundToWorld />
         {/* Black ski beanie + burglar eye mask */}
         <mesh position={[0, 1.6, 0]}>
           <sphereGeometry args={[0.245, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58]} />

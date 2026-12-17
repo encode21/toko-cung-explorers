@@ -17,6 +17,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as T from "three";
+import { updateDrinkCup } from "./drink-cup";
+import { withSeatedDrink } from "./social-clips";
 import { explorerClips } from "./explorer-clips";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { createExplorerRig, EXPLORER_SCALE, EXPLORER_URL } from "./explorer-rig";
@@ -44,7 +46,7 @@ export function ExplorerAvatar({
   dance: choreography,
 }: AvatarV2Props) {
   const asset = useGLTF(EXPLORER_URL);
-  const clips = useMemo(() => explorerClips(asset.animations, []), [asset]);
+  const clips = useMemo(() => withSeatedDrink(explorerClips(asset.animations, [])), [asset]);
   const rig = useMemo(() => createExplorerRig(asset.scene, clips), [asset, clips]);
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene, EXPLORER_SCALE), [rig]);
@@ -119,7 +121,8 @@ export function ExplorerAvatar({
       next.reset().setEffectiveWeight(1).play();
       next.time = strideTime;
       const once =
-        isJumpAnimation(name) || ["Hit", "GetUp", "Wave", "Drink", "Angry", "Laugh"].includes(name);
+        isJumpAnimation(name) ||
+        ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Angry", "Laugh"].includes(name);
       next.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
       next.clampWhenFinished = true;
       if (active.current)
@@ -134,10 +137,9 @@ export function ExplorerAvatar({
     next.timeScale = T.MathUtils.damp(next.timeScale, cadence, 10, dt);
     if (dance)
       next.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % next.getClip().duration;
-    const cup = rig.scene.getObjectByName("DrinkCup");
-    if (cup) cup.visible = name === "Drink" && next.time > 0.2 && next.time < 2.9;
     rig.mixer.update(dt);
     rig.updateProportions(name);
+    updateDrinkCup(rig.cup, rig.scene, name, next.time, true);
     const seat = driverSeat(dancePlayerId);
     if (seat && (requested === "RideDrive" || requested === "RideBike")) ridePose.apply(seat);
     if (
@@ -163,6 +165,7 @@ export function ExplorerAvatar({
         groundToWorld &&
         world.y > -5 &&
         requested !== "Sit" &&
+        requested !== "SitDrink" &&
         !isRideAnimation(requested) &&
         requested !== "Piggyback" &&
         !isJumpAnimation(requested) &&

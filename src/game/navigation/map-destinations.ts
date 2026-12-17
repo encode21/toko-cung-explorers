@@ -41,6 +41,8 @@ export type MapIconKind =
   | "racket"
   | "workshop"
   | "monas"
+  | "mosque"
+  | "cathedral"
   | "gate"
   | "mrt"
   | "bus"
@@ -86,7 +88,6 @@ export type WaypointId =
   | "ojek-pickup"
   | "ojek-dropoff"
   | "kulakan-pickup"
-  | "venue-city-hall"
   | "garasi-parkir"
   | "usaha-warung"
   | "usaha-warteg"
@@ -133,6 +134,9 @@ const CITY_LANDMARK_ICONS = {
   "venue-kuningan": "plaza",
   "venue-monas": "monas",
   "venue-bundaran-hi": "plaza",
+  "venue-mosque": "mosque",
+  "venue-cathedral": "cathedral",
+  "venue-city-hall": "quest",
 } as const satisfies Record<(typeof EXPANSION_DESTINATIONS)[number]["id"], MapIconKind>;
 
 /** One registry for map details, ground arrows and the destination beacon. */
@@ -163,13 +167,6 @@ export const MAP_DESTINATIONS: MapDestination[] = [
       ". Dekati peron untuk melihat jadwal dan memilih tujuan.",
   })),
   ...EXPANSION_DESTINATIONS.map((v): MapDestination => ({ ...v, icon: CITY_LANDMARK_ICONS[v.id] })),
-  {
-    id: "venue-city-hall",
-    label: "Kantor Wali Kota",
-    detail: "Temui Pak Wali Kota di halaman kantor, di samping Masjid Cung.",
-    icon: "quest",
-    position: [128, 0.06, 128],
-  },
   {
     id: "garasi-parkir",
     label: "Parkiran Taman Pantai",

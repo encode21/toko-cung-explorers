@@ -1,4 +1,4 @@
-import type { Match } from "./sports";
+import type { Athlete, Match } from "./sports";
 
 // The relay simulates 30 ticks/s and normally sends every second tick.
 export function footballTransition(previous: Match | undefined, next: Match, at: number) {
@@ -31,6 +31,17 @@ export function footballTransition(previous: Match | undefined, next: Match, at:
     frame.ball.z = a.z + (b.z - a.z) * t;
     return frame;
   };
+}
+
+const attack = { KeyQ: "cut", KeyR: "sprint", KeyE: "pass", Space: "power" } as const;
+const support = { KeyR: "sprint", KeyE: "call", Space: "through" } as const;
+const defend = { KeyQ: "guard", KeyR: "sprint", KeyE: "tackle", Space: "press" } as const;
+
+export function footballKeys(match: Match, me: Athlete) {
+  const index = match.carrier ?? match.passTo;
+  const player = index == null ? undefined : match.players[index];
+  if (player === me) return attack;
+  return player?.team === me.team ? support : defend;
 }
 
 // From the touchline, right is downfield and up is away from the camera.

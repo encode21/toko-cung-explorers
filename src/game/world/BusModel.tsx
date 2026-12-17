@@ -114,8 +114,8 @@ export function BusModel({
   const panels = useMemo(
     () => ({
       geometry: sidePanel(lengthScale),
-      left: busLivery("left"),
-      right: busLivery("right"),
+      left: busLivery("left", line),
+      right: busLivery("right", line),
       front: busLivery("front", line),
       rear: busLivery("rear", line),
     }),
@@ -147,7 +147,7 @@ export function BusModel({
 
           castShadow
         >
-          <meshStandardMaterial color={BLUE} roughness={0.36} metalness={0.18} />
+          <meshStandardMaterial color={line ? "#183062" : BLUE} roughness={0.36} metalness={0.18} />
         </RoundedBox>
         <RoundedBox
           args={[1.7, 0.25, 3.7]}
@@ -182,7 +182,11 @@ export function BusModel({
 
               castShadow
             >
-              <meshStandardMaterial color={BLUE} roughness={0.32} metalness={0.2} />
+              <meshStandardMaterial
+                color={line ? (end === 1 ? "#183062" : "#30234f") : BLUE}
+                roughness={0.32}
+                metalness={0.2}
+              />
             </RoundedBox>
             <mesh position={[0, 1.77, 0.159]}>
               <planeGeometry args={[2.26, 2.9]} />
@@ -224,9 +228,13 @@ export function BusModel({
               name="BusDoor"
             >
               <boxGeometry args={[0.055, 2.8, 0.54]} />
-              <meshStandardMaterial color="#102834" roughness={0.25} metalness={0.25} />
+              <meshStandardMaterial
+                color={line ? "#1d3449" : "#102834"}
+                roughness={0.25}
+                metalness={0.25}
+              />
               <mesh position={[0.04, -0.05, -side * 0.18]}>
-                <boxGeometry args={[0.035, 0.65, 0.035]} />
+                <boxGeometry args={[0.035, line ? 1.75 : 0.65, 0.035]} />
                 <meshStandardMaterial color="#e7bc4c" />
               </mesh>
               <mesh position={[0.035, -1.28, 0]}>

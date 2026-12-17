@@ -7,9 +7,8 @@ import {
   MAYOR_POSITION,
   COASTAL_PARKING,
   PARKING_BAYS,
-  cityHallArchitecture,
 } from "../src/game/world/civic-layout.ts";
-import { MOSQUE_TERRACE } from "../src/game/world/mosque-layout.ts";
+import { JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
 import { CITY_LAKE } from "../src/game/world/expansion-plan.ts";
 import {
   BUILDING_LOTS,
@@ -47,32 +46,16 @@ test("six personal vehicle bays fit beside the park with a clear driving aisle a
   ])
     assert(!contains(COASTAL_PARKING, { x, z }), "parking remains clear of furniture");
 });
-test("city hall sits beside the mosque with an accessible mayor on its forecourt", () => {
-  assert(!intersects(CITY_HALL_TERRACE.bounds, MOSQUE_TERRACE.bounds));
-  assert(CITY_HALL_TERRACE.bounds.minX > MOSQUE_TERRACE.bounds.maxX);
+test("city hall faces Jl. Pahlawan with an accessible mayor on its forecourt", () => {
   const lot = BUILDING_LOTS.find((l) => l.id === "city-hall");
   assert.equal(lot.rotation, Math.PI);
   const [x, y, z] = MAYOR_POSITION;
   assert(contains(CITY_HALL_TERRACE.bounds, { x, z }));
   assert(!contains(buildingBounds(lot), { x, z }));
   assert.equal(y, 0.06);
-  assert(SIDEWALKS.some((w) => contains(w, { x, z: 125.1 })));
-  const parts = cityHallArchitecture();
-  for (const p of [...parts.masonry, ...parts.trim, ...parts.glazing]) {
-    assert(
-      contains(CITY_HALL_TERRACE.bounds, {
-        x: CITY_HALL.x + p.p[0] - p.s[0] / 2,
-        z: CITY_HALL.z + p.p[2] - p.s[2] / 2,
-      }),
-    );
-    assert(
-      contains(CITY_HALL_TERRACE.bounds, {
-        x: CITY_HALL.x + p.p[0] + p.s[0] / 2,
-        z: CITY_HALL.z + p.p[2] + p.s[2] / 2,
-      }),
-    );
-  }
-  assert(parts.masonry.length + parts.trim.length + parts.glazing.length < 150);
+  assert(JAKARTA_SIDEWALKS.some((w) => contains(w, { x, z: CITY_HALL_TERRACE.bounds.minZ - 0.1 })));
+  assert.equal(x, CITY_HALL.x);
+  assert.equal(z, CITY_HALL.z - 11);
 });
 
 test("owned vehicles and retiring cars do not fill the public ojek pool", () => {
@@ -84,4 +67,32 @@ test("owned vehicles and retiring cars do not fill the public ojek pool", () => 
   assert.equal(publicBikeCount(privateVehicles), 0);
   assert.equal(publicBikeCount([...privateVehicles, { model: "car" }, bikes[0]]), 1);
   assert.equal(publicBikeCount([...privateVehicles, ...bikes]), 2);
+});
+
+test("Blender landmarks and shelters keep their footprint and silhouette at low detail", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const { MeshoptDecoder } = await import("three/addons/libs/meshopt_decoder.module.js");
+  const { Box3 } = await import("three");
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  async function model(name) {
+    const data = await readFile(new URL(`../public/assets/world/${name}.glb`, import.meta.url));
+    const { scene } = await loader.parseAsync(
+      data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
+      "",
+    );
+    const meshes = scene.getObjectsByProperty("isMesh", true);
+    assert.equal(meshes.length, 1, name);
+    return {
+      bounds: new Box3().setFromObject(scene, true),
+      indices: meshes[0].geometry.index.count,
+    };
+  }
+  for (const name of ["istiqlal", "katedral", "wali-kota", "busway", "bundaran-hi"]) {
+    const full = await model(name);
+    const lite = await model(name + "-lite");
+    assert(lite.indices < full.indices / 3, name);
+    assert(lite.bounds.min.distanceTo(full.bounds.min) < 0.15, name);
+    assert(lite.bounds.max.distanceTo(full.bounds.max) < 0.15, name);
+  }
 });

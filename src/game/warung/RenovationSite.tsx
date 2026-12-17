@@ -1,8 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { Billboard, Text } from "@react-three/drei";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
-import { NPC_AVATARS } from "@/identity/characters";
 import { renovationMinutesLeft, type WarungRenovation } from "./model";
 
 const BAMBOO = "#c9a45c";
@@ -41,12 +40,7 @@ function Worker({
 }) {
   return (
     <group position={position} rotation-y={yaw}>
-      <BaseAvatarV2
-        avatar={NPC_AVATARS["npc-tukang"]}
-        animation={animation}
-        speed={0}
-        groundToWorld
-      />
+      <LodAvatar avatarId="npc-tukang" animation={animation} speed={0} groundToWorld />
     </group>
   );
 }

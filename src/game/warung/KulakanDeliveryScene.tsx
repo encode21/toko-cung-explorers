@@ -10,8 +10,7 @@ import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart, Finish, Shape } from "@/game/assets/parts";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
-import { NPC_AVATARS } from "@/identity/characters";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import { PICKUP_SPOT, type PublicWarung } from "./model";
 import { useWarung, loadDeliveryTrips } from "./store";
 import { useGang } from "@/game/gang/store";
@@ -321,12 +320,7 @@ export function DeliveryTruck({
         <CuboidCollider args={TRUCK_BOUNDS.half} />
       </RigidBody>
       <group ref={porter} visible={false} name="DeliveryPorter">
-        <BaseAvatarV2
-          avatar={NPC_AVATARS["npc-courier"]}
-          animation="Walk"
-          speed={1.2}
-          groundToWorld
-        />
+        <LodAvatar avatarId="npc-courier" animation="Walk" speed={1.2} groundToWorld />
         <group ref={carried} position={[-0.25, 1.05, 0.32]} name="DeliveryBox">
           <StyledBatch items={boxStack(1, 0, 0)} />
         </group>

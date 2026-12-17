@@ -1,137 +1,116 @@
 /** @jsxImportSource @/game/jsx */
-import { Plang } from "@/game/world/Plang";
+import { useMemo } from "react";
+import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { AdditiveBlending, Mesh, type MeshStandardMaterial } from "three";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
-import { CLUB_UPPER_Y as H, LOUNGE_SEATS, VENUE_FLOOR } from "./venue-layout";
-const box = (
-  p: [number, number, number],
-  s: [number, number, number],
-  color: string,
-): AssetPart => ({ p, s, color, finish: "paint" });
-const decks: AssetPart[] = [
-  box([0, H - 0.15, 9], [22, 0.3, 4], "#40394f"),
-  box([-8.5, H - 0.15, 1.5], [5, 0.3, 11], "#40394f"),
-  ...[-10.5, -5.5, 5.5, 10.5].map((x) => box([x, 1.65, 10], [0.16, 3.3, 0.16], "#9a8071")),
-  ...Array.from({ length: 18 }, (_, i) =>
-    box(
-      [9, ((i + 0.5) * H) / 18, -2 + (i + 0.5) * 0.5],
-      [2.4, 0.09, 0.5],
-      i % 2 ? "#707187" : "#575b70",
-    ),
-  ),
-];
-// Top-floor railings leave the stair landing and the west balcony connection open.
-const rails: { p: [number, number, number]; s: [number, number, number] }[] = [
-  { p: [0.5, H + 0.55, 10.65], s: [20.7, 1.1, 0.12] },
-  { p: [0.8, H + 0.55, 7], s: [13.6, 1.1, 0.12] },
-  { p: [-6, H + 0.55, 1.5], s: [0.12, 1.1, 11] },
-  { p: [-8.5, H + 0.55, -4], s: [5, 1.1, 0.12] },
-  { p: [-10.8, H + 0.55, 1.5], s: [0.12, 1.1, 18] },
-  { p: [10.8, H + 0.55, 9], s: [0.12, 1.1, 3.3] },
-];
-const railParts: AssetPart[] = rails.flatMap(({ p, s }) => [
-  box([p[0], H + 1.05, p[2]], [s[0], 0.09, s[2]], "#e3b97e"),
-  box([p[0], H + 0.35, p[2]], [s[0], 0.06, s[2]], "#9d8ba8"),
-  ...[-0.5, 0, 0.5].map((t) =>
-    box(
-      [p[0] + (s[0] > 0.2 ? t * s[0] : 0), H + 0.55, p[2] + (s[2] > 0.2 ? t * s[2] : 0)],
-      [0.08, 1.1, 0.08],
-      "#9d8ba8",
-    ),
-  ),
-]);
-export function ClubLounge() {
+import { reducedMotion } from "@/game/vehicles/visual";
+import { Plang } from "@/game/world/Plang";
+import { CLUB_HULLS, STAGE_Y } from "./interior-layout";
+import { clubNow } from "./store";
+import { clubDoorLayout, clubExitWallPieces } from "./door-layout";
+import type { WorldTarget } from "@/game/editor/store";
+
+const steps: AssetPart[] = Array.from({ length: 4 }, (_, i) => ({
+  p: [0, (STAGE_Y * (4 - i)) / 8, -3.22 + 0.4 * i],
+  s: [3.08, (STAGE_Y * (4 - i)) / 4, 0.41],
+  shape: "bevel",
+  finish: "metal",
+  color: "#4d476e",
+}));
+
+function ClubModel() {
+  const { scene } = useGLTF("/assets/world/night-dance-club.glb");
+  const model = useMemo(() => {
+    const room = scene.clone();
+    // These meshes use the GLB cache's geometry and textures across visits.
+    // The city's outdoor studio environment otherwise washes out the matte club floor.
+    for (const child of room.children) {
+      if (child instanceof Mesh && child.name !== "Disco") child.material.envMapIntensity = 0.1;
+    }
+    // Let taps reach dancers behind the transparent cones and glass.
+    for (const name of ["SpotLight", "Glass"]) {
+      const mesh = room.getObjectByName(name) as Mesh;
+      mesh.userData["tapThrough"] = true;
+      const mat = mesh.material as MeshStandardMaterial;
+      mat.depthWrite = false;
+      mat.forceSinglePass = true;
+      if (name === "SpotLight") mat.blending = AdditiveBlending;
+    }
+    return room;
+  }, [scene]);
+  const disco = useMemo(() => model.getObjectByName("Disco"), [model]);
+  const still = useMemo(reducedMotion, []);
+  useFrame(() => {
+    if (disco && !still) disco.rotation.y = clubNow() * 0.00042;
+  });
+  return <primitive object={model} dispose={null} />;
+}
+
+export function ClubLounge({ exit, accent }: { exit: WorldTarget | undefined; accent: string }) {
+  const door = exit && clubDoorLayout(exit);
+  const walls = clubExitWallPieces(door);
   return (
-    <group name="ClubTwoFloors">
-      <StyledBatch items={[...decks, ...railParts]} />
+    <group name="CungUnderground">
+      <ClubModel />
       <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[11, 0.15, 2]} position={[0, H - 0.15, 9]} />
-        <CuboidCollider args={[2.5, 0.15, 5.5]} position={[-8.5, H - 0.15, 1.5]} />
-        {rails.map(({ p, s }, i) => (
-          <CuboidCollider key={i} position={p} args={[s[0] / 2, s[1] / 2, s[2] / 2]} />
+        {CLUB_HULLS.map(({ position, rotation, half }, i) => (
+          <CuboidCollider key={i} args={half} position={position} rotation={rotation} />
+        ))}
+        {/* Only the wall below the glass rail belongs to the pit. The rest
+            of the old back wall would cut the new gallery off from both stairs. */}
+        {walls.slice(0, door ? 2 : 1).map(({ position, size }, i) => (
+          <CuboidCollider
+            key={"exit" + i}
+            args={[size[0] / 2, 0.84, 0.08]}
+            position={[position[0], 0.84, 11]}
+          />
         ))}
       </RigidBody>
-      {/* Smooth physics under the individual treads avoids mobile capsules snagging on risers. */}
-      <RigidBody
-        type="fixed"
-        colliders="cuboid"
-        position={[9, H / 2 - 0.065, 2.5]}
-        rotation={[-Math.atan(H / 9), 0, 0]}
-      >
-        <mesh name="ClubStairRamp">
-          <boxGeometry args={[2.4, 0.12, Math.hypot(9, H)]} />
-          <meshStandardMaterial color="#45465c" />
+      <StyledBatch items={steps} />
+      {steps.map(({ p, s }, i) => (
+        <mesh key={i} position={[0, s[1] - 0.043, p[2] + 0.207]}>
+          <boxGeometry args={[3, 0.023, 0.012]} />
+          <meshBasicMaterial color={i % 2 ? accent : "#62f2ff"} toneMapped={false} />
         </mesh>
-      </RigidBody>
-      {[7.7, 10.3].map((x) => (
-        <RigidBody
-          key={x}
-          type="fixed"
-          colliders="cuboid"
-          position={[x, H / 2 + 0.65, 2.5]}
-          rotation={[-Math.atan(H / 9), 0, 0]}
-        >
-          <mesh>
-            <boxGeometry args={[0.09, 0.7, Math.hypot(9, H)]} />
-            <meshStandardMaterial color="#987b85" />
-          </mesh>
-        </RigidBody>
       ))}
-      {LOUNGE_SEATS.map((seat) => {
-        const sofa = seat.style === "sofa",
-          stool = seat.style === "stool";
-        const width = sofa ? 1.8 : 0.6,
-          depth = sofa ? 0.85 : 0.6,
-          h = seat.seatHeight;
-        return (
-          <group
-            key={seat.id}
-            position={[seat.position[0], seat.position[1] - VENUE_FLOOR, seat.position[2]]}
-            rotation-y={seat.yaw}
-          >
-            <StyledBatch
-              items={[
-                box([0, h - 0.07, 0], [width, 0.14, depth], stool ? "#c08a65" : "#a1697b"),
-                box(
-                  [0, (h - 0.14) / 2, 0],
-                  [stool ? 0.12 : width * 0.8, h - 0.14, stool ? 0.12 : depth * 0.75],
-                  "#353345",
-                ),
-                ...(stool
-                  ? []
-                  : [box([0, h + 0.32, -depth / 2 + 0.06], [width, 0.6, 0.12], "#b8888d")]),
-              ]}
-            />
-            <RigidBody type="fixed" colliders={false}>
-              <CuboidCollider position={[0, h / 2, 0]} args={[width / 2, h / 2, depth / 2]} />
-            </RigidBody>
-          </group>
-        );
-      })}
-      <pointLight
-        position={[-7, 5.2, 5]}
-        intensity={30}
-        distance={15}
-        color="#ffdbab"
-        castShadow={false}
-      />
+      {door && (
+        <group position={[door.position[0], 0, door.position[2]]} rotation-y={door.yaw}>
+          <Plang
+            neon
+            text="KELUAR"
+            width={2.84}
+            size={0.26}
+            position={[0, 3.14, 0.01]}
+            board="#231939"
+            textColor="#ffe48e"
+          />
+        </group>
+      )}
       <Plang
-        mode="post"
-        text="BALKON ↑"
-        position={[9, 0, -2.1]}
-        size={0.2}
-        board="#3a2a1c"
-        textColor="#f9d69a"
-        twoSided
+        neon
+        text="CUNG BAR"
+        width={3.5}
+        size={0.29}
+        position={[4.9, 5.42, 19.27]}
+        rotationY={Math.PI}
+        board="#1d152b"
+        textColor="#ffbc71"
       />
-      <Plang
-        text="LOUNGE · LANTAI 2"
-        position={[0, H + 1.4, 10.6]}
-        size={0.26}
-        board="#3a2a1c"
-        textColor="#f9d69a"
-      />
+      {[-1, 1].map((side) => (
+        <Plang
+          key={side}
+          neon
+          text="BALKON"
+          width={2.3}
+          size={0.23}
+          position={[side * 14.45, 5.09, -10.98]}
+          board="#1b1731"
+          textColor="#84edff"
+        />
+      ))}
     </group>
   );
 }

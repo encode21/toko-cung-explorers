@@ -17,6 +17,10 @@ export type Athlete = {
   swing: number;
   cool: number;
   call?: number;
+  skill?: number;
+  boost?: number;
+  sprint?: number;
+  order?: "guard" | "press" | "through" | null;
   hand?: 1 | -1;
   stroke:
     | "layup"
@@ -29,6 +33,8 @@ export type Athlete = {
     | "cross"
     | "dash"
     | "call"
+    | "cut"
+    | "tackle"
     | "serve"
     | "smash"
     | "forehand"
@@ -45,6 +51,8 @@ export type Match = {
   phase: "lobby" | "playing" | "finished";
   football: boolean;
   carrier: number | null;
+  passTo?: number | null;
+  tactics?: [number, number];
   basket?: {
     state: "live" | "gather" | "pass" | "shot" | "rebound" | "reset";
     clear: boolean;

@@ -13,6 +13,7 @@ import {
   pathLength,
   samplePath,
 } from "../src/game/world/outdoor-layout.ts";
+import { JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
 import { lotFront } from "../src/game/warung/lots.ts";
 
 test("all outdoor lots are separated from roads and pedestrian infrastructure", () => {
@@ -67,7 +68,7 @@ test("every lot door opens onto a clear spot near a street, sidewalk or pedestri
     // Market buildings open onto the market district interior.
     if (lot.id.startsWith("market-")) continue;
     assert.ok(
-      [...ROADS, ...SIDEWALKS, ...PEDESTRIAN].some((z) => near(p, z, 6)),
+      [...ROADS, ...SIDEWALKS, ...PEDESTRIAN, ...JAKARTA_SIDEWALKS].some((z) => near(p, z, 6)),
       `${lot.id} door is >6 m from any walkable surface`,
     );
   }

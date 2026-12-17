@@ -66,40 +66,25 @@ try {
         [x, z],
       );
     };
-    const turnAround = async (direction) => {
-      await page.evaluate(async (direction) => {
-        for (let i = 0; i < 16; i++) {
-          window.look.getState().addLook((direction * Math.PI) / 0.0055 / 16, 0);
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          );
-        }
-      }, direction);
+    const walkUntil = async (key, condition) => {
+      await page.keyboard.down(key);
+      try {
+        await page.waitForFunction(condition, undefined, { timeout: 10000 });
+      } finally {
+        await page.keyboard.up(key);
+      }
+    };
+    const walkThroughDoor = async () => {
+      await walkUntil("s", () => window.gameUi.getState().clubWalk);
+      await page.waitForFunction(() => !window.gameUi.getState().clubWalk);
     };
     const clickMesh = async (name) => {
-      if (name.includes("door")) {
-        await page.waitForFunction(() => window.game.getState().nearby?.kind === "door");
-        if (width < 1000)
-          await page
-            .getByRole("button", {
-              name:
-                name === "club-exit-door"
-                  ? "Buka pintu · Keluar ke kota"
-                  : "Buka pintu · Masuk Cung Underground",
-              exact: true,
-            })
-            .click();
-        else await page.keyboard.press("f");
-        return;
-      }
-      if (name === "club-exit-door") await turnAround(1);
       await page.waitForTimeout(700);
       const point = await page.evaluate((name) => {
         const object = window.three.scene.getObjectByName(name);
         if (!object) throw new Error("Missing clickable object: " + name);
         const v = object.position.clone();
         object.getWorldPosition(v);
-        if (name.includes("door")) v.y += 0.9;
         if (name.startsWith("vendor") && innerWidth < 1000) v.y += 1.65;
         v.project(window.three.camera);
         return { x: ((v.x + 1) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 };
@@ -110,7 +95,6 @@ try {
       );
       if (width < 1000) await page.touchscreen.tap(point.x, point.y);
       else await page.mouse.click(point.x, point.y);
-      if (name === "club-exit-door") await turnAround(-1);
     };
     const standWithJump = async () => {
       await page.locator("[data-context-panel]").waitFor({ state: "hidden" });
@@ -136,14 +120,15 @@ try {
       await page.getByRole("button", { name: /Masuk arena konser|Masuk Cung Underground/ }).count(),
       0,
     );
-    await page.getByRole("button", { name: "Sapa", exact: true }).click();
+    await teleport(-2, 1.5);
+    await page.getByRole("button", { name: "Sapa · Budi", exact: true }).click();
     await page.waitForFunction(
       () => Math.abs(window.three.scene.getObjectByName("RightWrist")?.quaternion.z ?? 0) > 0.03,
     );
     await page.screenshot({ path: output + "/wave-" + width + ".png" });
     await page.waitForTimeout(2500);
     await page.getByRole("button", { name: "Dance", exact: true }).click();
-    await page.getByRole("button", { name: "disco", exact: true }).click();
+    await page.getByRole("button", { name: "Disco", exact: true }).click();
     await page.waitForFunction(
       () => window.club.getState().data.members[window.playerId]?.dance?.id === "disco",
     );
@@ -153,74 +138,85 @@ try {
     await page.waitForFunction(() => window.club.getState().suppressed);
     await teleport(-2, 1.5);
     await page.waitForFunction(() => window.game.getState().nearby?.id === "bob");
-    await page.getByRole("button", { name: "Sync dance · Budi", exact: true }).click();
+    await page
+      .locator("[data-context-conversation]")
+      .getByRole("button", { name: "Sync dance · Budi", exact: true })
+      .click();
     await page.waitForFunction(
       () => window.club.getState().data.members[window.playerId]?.dance?.groupId === "bob",
     );
-    await teleport(-8, -5.5);
-    await page.getByRole("button", { name: "Minum es jeruk", exact: true }).click();
-    await page.waitForFunction(
-      () => window.three.scene.getObjectByName("DrinkCup")?.visible === true,
-    );
-    await page.screenshot({ path: output + "/drink-" + width + ".png" });
-    await page.waitForFunction(() => !window.three.scene.getObjectByName("DrinkCup")?.visible);
-    await teleport(-7.8, -1);
-    await page.waitForFunction(() => window.game.getState().nearby?.kind === "bench");
-    if (width < 1000)
-      await page.getByRole("button", { name: "Duduk · Sofa lounge", exact: true }).click();
-    else await page.keyboard.press("f");
-    await page.waitForFunction(() => window.game.getState().sitting);
+    // The pit staircase runs along X. The upper flight turns back along Z.
+    await teleport(6.5, 9.48);
+    await walkUntil("d", () => window.game.getState().playerPos[0] > 11.25);
+    await page.waitForFunction(() => Math.abs(window.game.getState().playerPos[1] + 11.48) < 0.15);
+    await walkUntil("a", () => window.game.getState().playerPos[0] < 6.8);
+    await page.waitForFunction(() => Math.abs(window.game.getState().playerPos[1] + 13.17) < 0.15);
+    await teleport(12, -16.4, -9.98);
+    await walkUntil("s", () => window.game.getState().playerPos[2] > -10.5);
+    await page.waitForFunction(() => Math.abs(window.game.getState().playerPos[1] + 7.12) < 0.15);
+    await walkUntil("w", () => window.game.getState().playerPos[2] < -15.6);
+    await page.waitForFunction(() => Math.abs(window.game.getState().playerPos[1] + 9.98) < 0.15);
+
+    const drink = async () => {
+      await page.getByRole("button", { name: "Drink · Minum es jeruk", exact: true }).click();
+      await page.waitForFunction(
+        () => window.three.scene.getObjectByName("Player")?.getObjectByName("DrinkCup")?.visible,
+      );
+    };
+    const finishDrink = () =>
+      page.waitForFunction(
+        () => !window.three.scene.getObjectByName("Player")?.getObjectByName("DrinkCup")?.visible,
+      );
+    const sit = async (id, label) => {
+      await page.waitForFunction((id) => window.game.getState().nearby?.id === id, id);
+      if (width < 1000)
+        await page.getByRole("button", { name: "Duduk · " + label, exact: true }).click();
+      else await page.keyboard.press("f");
+      await page.waitForFunction((id) => window.game.getState().sittingBenchId === id, id);
+    };
+    await teleport(8.85, 1.61);
+    await sit("club-seat-1-2", "Sofa lounge");
     await page.waitForTimeout(700);
-    assert(
-      (await page.evaluate(() => window.game.getState().playerPos[1])) < -12,
-      "seat stays on underground floor",
-    );
     await page.screenshot({ path: output + "/sit-" + width + ".png" });
+    await drink();
+    const drift = await page.evaluate(async () => {
+      const player = window.three.scene.getObjectByName("Player");
+      const start = player.position.clone();
+      let distance = 0;
+      for (let i = 0; i < 24; i++) {
+        await new Promise(requestAnimationFrame);
+        if (window.game.getState().sittingBenchId !== "club-seat-1-2")
+          throw new Error("Drinking left the sofa");
+        distance = Math.max(distance, player.position.distanceTo(start));
+      }
+      return distance;
+    });
+    assert(drift < 0.001, "seated avatar moved while drinking: " + drift);
+    await finishDrink();
     await standWithJump();
-    await page.waitForTimeout(400);
-    assert(
-      (await page.evaluate(() => window.game.getState().playerPos[1])) < -12,
-      "standing stays underground",
-    );
-    await teleport(-8.3, -5.2);
-    await page.waitForFunction(() => window.game.getState().nearby?.id === "club-bar-1");
-    await page.keyboard.press("f");
-    await page.waitForFunction(() => window.game.getState().sitting);
-    await standWithJump();
-    await page.waitForTimeout(300);
-    assert(
-      (await page.evaluate(() => window.game.getState().playerPos[2])) > -5.5,
-      "stand away from bar counter",
-    );
-    await teleport(9, -3.2);
-    await page.keyboard.down("s");
-    await page.waitForFunction(() => window.game.getState().playerPos[2] > 7.6, { timeout: 10000 });
-    await page.keyboard.up("s");
-    assert(
-      (await page.evaluate(() => window.game.getState().playerPos[1])) > -10,
-      "stairs reach second floor",
-    );
-    await teleport(0, 8.2, -9.77);
-    await page.waitForFunction(() => window.game.getState().nearby?.id === "club-upper-2");
-    await page.keyboard.press("f");
-    await page.waitForFunction(() => window.game.getState().sitting);
+    await page.waitForFunction(() => Math.abs(window.game.getState().playerPos[1] + 13.17) < 0.15);
+
+    await teleport(3.07, 15.42, -7.12);
+    await sit("club-upper-2", "Kursi bar balkon");
     await page.waitForTimeout(500);
     assert(
-      (await page.evaluate(() => window.game.getState().playerPos[1])) > -10,
+      (await page.evaluate(() => window.game.getState().playerPos[1])) > -8,
       "balcony seat preserves floor",
     );
     await page.screenshot({ path: output + "/club-balcony-" + width + ".png" });
     await standWithJump();
-    await teleport(9, 8, -9.77);
-    await page.keyboard.down("w");
-    await page.waitForFunction(() => window.game.getState().playerPos[2] < -3, { timeout: 10000 });
-    await page.keyboard.up("w");
-    assert(
-      (await page.evaluate(() => window.game.getState().playerPos[1])) < -12.5,
-      "stairs return to ground floor",
-    );
-    await teleport(0, 7);
-    await clickMesh("club-exit-door");
+    await teleport(1.8, 14.24, -11.48);
+    await drink();
+    await page.screenshot({ path: output + "/drink-" + width + ".png" });
+    await finishDrink();
+    await sit("club-bar-1", "Kursi mini bar");
+    await standWithJump();
+    await page.waitForFunction(() => {
+      const [, y, z] = window.game.getState().playerPos;
+      return Math.abs(y + 11.48) < 0.15 && z < 14.6;
+    });
+    await teleport(0, 6);
+    await walkThroughDoor();
     await page.waitForFunction(() => !window.club.getState().inside);
     await teleport(41, 7, 0.83);
     await page.waitForFunction(() => window.club.getState().outdoor);
@@ -268,28 +264,28 @@ try {
     await teleport(33, 1, 0.83);
     await clickMesh("vendor-33");
     await page.waitForFunction(() => window.three.scene.getObjectByName("DrinkCup")?.visible);
-    await teleport(22, 29.6, 0.83);
+    await teleport(22, 26.3, 0.83);
     await page.waitForFunction(() => !window.club.getState().inside);
-    await clickMesh("club-entry-door");
+    await walkThroughDoor();
     await page.waitForFunction(
       () => window.club.getState().inside && !window.club.getState().outdoor,
     );
 
-    await teleport(0, -4.8);
-    await page.getByRole("button", { name: "Musik", exact: true }).click();
-    await page.getByRole("button", { name: "Apply DJ", exact: true }).click();
+    await teleport(0, -4.8, -12.42);
+    await page.getByRole("button", { name: "Request musik", exact: true }).click();
+    await page.getByRole("button", { name: "Jadi DJ", exact: true }).click();
     await page.waitForFunction(() => window.club.getState().data.activeDjId === window.playerId);
-    await page.getByLabel("Choose song request").selectOption("cung-night");
-    await page.getByRole("button", { name: "Request", exact: true }).click();
-    await page.getByRole("button", { name: "DJ Console", exact: true }).click();
-    await page.getByRole("button", { name: "Accept Cung Night", exact: true }).click();
-    await page.getByRole("button", { name: "play", exact: true }).click();
+    await page.getByRole("button", { name: "Kirim request", exact: true }).click();
+    await page.getByRole("button", { name: "Ruang DJ", exact: true }).click();
+    await page.getByRole("button", { name: "Terima Cung Underground Set", exact: true }).click();
+    await page.getByRole("button", { name: "Lanjutkan", exact: true }).click();
     await page.waitForFunction(() => window.club.getState().data.playbackStatus === "playing");
-    await page.getByLabel("Lighting", { exact: false }).selectOption("ocean");
+    await page.getByRole("button", { name: "Laut", exact: true }).click();
+    await page.waitForFunction(() => window.club.getState().data.lighting === "ocean");
     await page.screenshot({ path: output + "/dj-" + width + ".png" });
     await page.getByRole("button", { name: /Tutup/ }).click();
-    await teleport(0, 8.2);
-    await clickMesh("club-exit-door");
+    await teleport(0, 6);
+    await walkThroughDoor();
     await page.waitForFunction(() => !window.club.getState().inside);
     await page.waitForFunction(() => window.game.getState().playerPos[2] < 30);
     assert.equal(

@@ -1,4 +1,5 @@
 import type { AvatarConfig } from "../../identity/avatar.ts";
+import { createDrinkCup } from "./drink-cup.ts";
 import { applyHairColor } from "./hair-motion.ts";
 import { createWardrobeEffects } from "./wardrobe-effects.ts";
 import { createExplorerLook } from "./explorer-look.ts";
@@ -249,13 +250,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
       o.boundingSphere = new T.Sphere(new T.Vector3(0, 1.2, 0), 3);
     }
   });
-  const cup = new T.Mesh(
-    new T.CylinderGeometry(0.085, 0.06, 0.2, 8),
-    new T.MeshStandardMaterial({ color: "#efbb64", roughness: 0.6 }),
-  );
-  cup.name = "DrinkCup";
-  cup.position.set(0, -0.05, 0.1);
-  cup.visible = false;
+  const cup = createDrinkCup(true);
   scene.getObjectByName("RightWrist")!.add(cup);
   const look = prepared ? createExplorerLook(scene) : null;
   const mixer = new T.AnimationMixer(scene);
@@ -328,6 +323,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   return {
     scene,
     mixer,
+    cup,
     actions,
     materials,
     apply,
@@ -342,8 +338,6 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
     },
     dispose() {
       effects.dispose();
-      cup.geometry.dispose();
-      cup.material.dispose();
       // The component releases mixer bindings after dropping its cached action references.
       mixer.stopAllAction();
       materials.forEach((m) => m.dispose());

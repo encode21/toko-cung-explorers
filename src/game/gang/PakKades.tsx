@@ -1,9 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
-import { NPC_AVATARS } from "@/identity/characters";
 import { NpcLabel } from "@/game/world/NpcLabel";
 import { Peci, QuestMarker } from "@/game/npc/QuestMarker";
 import { KADES_LOCAL } from "@/game/npc/quest-marker";
@@ -26,7 +25,7 @@ export function PakKades() {
   });
   return (
     <group name="PakKades" position={KADES_LOCAL} rotation-y={-Math.PI / 2}>
-      <BaseAvatarV2 avatar={NPC_AVATARS["npc-pak-kades"]} animation={animation} playerAvatar />
+      <LodAvatar avatarId="npc-pak-kades" animation={animation} />
       <Peci />
       <NpcLabel text="Pak Kades · Kerja Sambilan" />
       <QuestMarker host="kades" />

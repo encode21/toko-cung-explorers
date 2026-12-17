@@ -1,5 +1,5 @@
-import { CITY_HALL, COASTAL_PARKING } from "./civic-layout.ts";
-import { MOSQUE_SITE, PARK_GATE, type DistrictId } from "./expansion-plan.ts";
+import { CATHEDRAL, CITY_HALL, COASTAL_PARKING, MOSQUE_SITE } from "./civic-layout.ts";
+import { PARK_GATE, type DistrictId } from "./expansion-plan.ts";
 import { smoothRoadPath } from "./road-path.ts";
 import { NIAGA_LOT, NIAGA_VENUE, SHOWROOM_ENTRY, SHOWROOM_LOT } from "../showroom/layout.ts";
 /** Shared meter-based plan: renderers, traffic, minimap and validation consume this data. */
@@ -237,9 +237,15 @@ export const BUILDING_LOTS: BuildingLot[] = [
   SHOWROOM_LOT,
   NIAGA_LOT,
   {
+    id: "cathedral",
+    ...CATHEDRAL,
+    kind: "ruko",
+    label: "Gereja Katedral Jakarta",
+    color: "#bca790",
+  },
+  {
     id: "city-hall",
     ...CITY_HALL,
-    rotation: Math.PI,
     kind: "ruko",
     label: "Kantor Wali Kota",
     color: "#b8a08c",
@@ -276,19 +282,23 @@ export const BUILDING_LOTS: BuildingLot[] = [
       : [
           {
             id: `partner-${i}`,
-            x: i === 4 ? MOSQUE_SITE.x : x,
-            z: i === 4 ? MOSQUE_SITE.z : z,
-            width: i === 4 ? 10.4 : i === 3 ? 8 : 10.6,
-            depth: i === 4 ? 11 : 7,
-            height: i === 4 ? 16.5 : i === 3 ? 5.4 : i === 7 ? 6.4 : 8.7 + (i % 3) * 0.4,
-            rotation: i === 6 ? 0 : Math.PI,
+            ...(i === 4
+              ? MOSQUE_SITE
+              : {
+                  x,
+                  z,
+                  width: i === 3 ? 8 : 10.6,
+                  depth: 7,
+                  height: i === 3 ? 5.4 : i === 7 ? 6.4 : 8.7 + (i % 3) * 0.4,
+                  rotation: i === 6 ? 0 : Math.PI,
+                }),
             kind: i === 7 ? "workshop" : "ruko",
             label: [
               "Rumah Makan Minang",
               "Cung Elektronik",
               "Apotek Warga",
               "Mitra Toko Cung",
-              "Masjid Cung",
+              "Masjid Istiqlal",
               "Mie Ayam & Bakso",
               "Konveksi Nusantara",
               "Bengkel Jaya",

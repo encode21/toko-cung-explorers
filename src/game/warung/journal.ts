@@ -1,4 +1,5 @@
 export const JOURNAL_LABEL: Record<string, string> = {
+  CLUB: "Kru Cung Underground",
   MODAL_AWAL: "Modal awal",
   RESTOCK: "Grosir",
   NPC_SALE: "Laku ke warga",
@@ -45,6 +46,7 @@ export const JOURNAL_LABEL: Record<string, string> = {
   DELIVERY_RENT_CUT: "Potongan sewa kendaraan",
   DELIVERY_OPEX: "Biaya operasional pengiriman",
   TRAFFIC_FINE: "Denda tilang",
+  FLIGHT: "Sewa helikopter",
   BUS: "Ongkos bus",
   OJEK_PAY: "Ongkos ojek ditahan",
   PASAR: "Belanja di pasar",
