@@ -17,6 +17,8 @@ import { CarFront, Move, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { Box3, Vector3, type Group } from "three";
 import { carBlueprint } from "@/game/vehicles/blueprints";
 import { VehiclePlates } from "@/game/assets/VehiclePlates";
+import { SportCoupe } from "@/game/assets/coupes/SportCoupe";
+import { isCoupeModel } from "@/game/assets/coupes/coupe";
 import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import { BusModel } from "@/game/world/BusModel";
@@ -26,7 +28,7 @@ import { vehicleParts } from "@/game/assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
-import { GarageVehicleStage } from "./GarageVehicleStage";
+import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 
 type View = { yaw: number; pitch: number; zoom: number };
 type Point = { x: number; y: number };
@@ -83,7 +85,8 @@ function VehicleScene({
   const blueprint = model && carBlueprint(model);
   const roadModel = model === "bus" || model === "helicopter" ? null : model;
   const parts = useMemo(
-    () => (roadModel ? vehicleParts(roadModel, color, false, true) : []),
+    () =>
+      roadModel && !isCoupeModel(roadModel) ? vehicleParts(roadModel, color, false, true) : [],
     [roadModel, color],
   );
   const sizeInMeters = roadModel ? VEHICLE_DEFINITIONS[roadModel].size : null;
@@ -106,7 +109,11 @@ function VehicleScene({
   useLayoutEffect(() => {
     // Start at the three-quarter angle used by the catalog thumbnails.
     const bike = model !== null && hasMotorcycleBody(model);
-    const [x, y, z] = bike ? [3.6, 1.35, 3.6] : [5.55, 2.59, 6.45];
+    const [x, y, z] = bike
+      ? [3.6, 1.35, 3.6]
+      : model === "cung-velocity"
+        ? [6.54, 1.72, 5.4]
+        : [5.55, 2.59, 6.45];
     const targetY =
       variant === "garage" && sizeInMeters
         ? sizeInMeters[1] * 0.44
@@ -166,17 +173,22 @@ function VehicleScene({
           footprint={sizeInMeters && [sizeInMeters[0], sizeInMeters[2]]}
         />
       )}
+      {variant === "studio" && model && isCoupeModel(model) && sizeInMeters && (
+        <VehicleContactShadow footprint={[sizeInMeters[0], sizeInMeters[2]]} />
+      )}
       {model && (
         <group key={model} ref={vehicle}>
           {model === "bus" ? (
             <BusModel />
           ) : model === "helicopter" ? (
             <Helicopter />
+          ) : isCoupeModel(model) ? (
+            <SportCoupe model={model} color={color} />
           ) : (
             <StyledBatch items={parts} glossy={!!blueprint} />
           )}
           {hasMotorcycleBody(model) && <MotorcycleBody model={model} color={color} glossy />}
-          {blueprint && <VehiclePlates model={blueprint} />}
+          {blueprint && !isCoupeModel(model) && <VehiclePlates model={blueprint} />}
         </group>
       )}
     </>

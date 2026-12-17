@@ -86,3 +86,46 @@ test("niaga variants replace the generic preview and respect level, slot status 
   assert.equal(choices()[1].slot, 15);
   assert.equal(choices()[1].blocked, undefined);
 });
+
+test("Cung Motor sells one GT-R R34 using the Garasi car quote and recognises existing owners", () => {
+  const car = { id: "gtr", model: "sport", price: 3750000, color: "#1847b8" };
+  const available = (owned) =>
+    showroomVehicles(
+      {
+        ...quote,
+        catalog: { ...quote.catalog, car: [...quote.catalog.car, car] },
+        garasi: { ...quote.garasi, owned },
+      },
+      null,
+      null,
+    ).filter((v) => v.model === "sport");
+  const offers = available([]);
+  assert.equal(offers.length, 1);
+  const offer = offers[0];
+  assert.equal(offer.kind, "car");
+  assert.equal(offer.name, "GT-R R34");
+  assert.equal(offer.color, car.color);
+  assert.equal(offer.item, car);
+  assert.equal(offer.owned, false);
+  assert.equal(offer.blocked, undefined);
+  assert.equal(available([{ kind: "car", itemId: "gtr", equipped: false }])[0].owned, true);
+});
+
+test("the McLaren replaces Velocity R at its showroom ID, retaining existing ownership", () => {
+  const id = "cung-velocity";
+  const catalog = { ...quote.catalog, showroom: [{ id, price: 2500000 }] };
+  const choices = (owned) =>
+    showroomVehicles({ ...quote, catalog, garasi: { ...quote.garasi, owned } }, null, null).filter(
+      (v) => v.id === id || v.model === id,
+    );
+  const offers = choices([]);
+  assert.equal(offers.length, 1);
+  const [car] = offers;
+  assert.equal(car.name, "McLaren 600LT");
+  assert.equal(car.kind, "showroom");
+  assert.equal(car.model, id);
+  assert.equal(car.item.price, 2500000);
+  assert.equal(car.owned, false);
+  assert.ok(existsSync(new URL("../public" + car.image, import.meta.url)));
+  assert.equal(choices([{ kind: "showroom", itemId: id }])[0].owned, true);
+});

@@ -31,6 +31,8 @@ export interface VehicleSeatDefinition {
   cushion: Vec3;
   door: Vec3;
   hinge?: Vec3;
+  /** A tilted hinge lets a dihedral door rise as it swings out. */
+  hingeAxis?: Vec3;
   /** Rear passengers in a two-door body use the front door on their side. */
   doorSeat?: number;
   doorWidth: number;
@@ -57,14 +59,14 @@ const GARASI_BASE: Partial<Record<VehicleKind, VehicleKind>> = {
 export const vehicleBase = (kind: VehicleKind) => GARASI_BASE[kind] ?? kind;
 const SHOWROOM_CAR_SPECS = {
   "cung-velocity": {
-    size: [2.1, 1.62, 4.55],
+    size: [2.14, 1.67, 5.52],
     wheelRadius: 0.39,
-    track: 0.94,
-    axles: [-1.4, 1.4],
-    cushion: [0.48, 0.63, -0.23],
-    cabin: [-1.14, 0.91],
-    doorWidth: 1.36,
-    lights: { x: 0.76, y: 0.74, z: 2.2, round: false },
+    track: 0.88,
+    axles: [-1.74, 1.425],
+    cushion: [0.375, 0.46, -0.005],
+    cabin: [-0.76, 1.58],
+    doorWidth: 1.67,
+    lights: { x: 0.77, y: 0.75, z: 2.31, round: false },
   },
   "cung-imperial": {
     size: [2.18, 1.77, 4.84],
@@ -90,15 +92,15 @@ const SHOWROOM_CAR_SPECS = {
   }
 >;
 
-function showroomCarDefinition(
-  spec: (typeof SHOWROOM_CAR_SPECS)[keyof typeof SHOWROOM_CAR_SPECS],
-): VehicleDefinition {
+function showroomCarDefinition(model: keyof typeof SHOWROOM_CAR_SPECS): VehicleDefinition {
+  const spec = SHOWROOM_CAR_SPECS[model];
   const { size, wheelRadius, track, axles, cabin, doorWidth, lights } = spec;
   const [width, height, length] = size;
   const [halfSeat, y, z] = spec.cushion;
+  const dihedral = model === "cung-velocity";
   return {
     size,
-    roof: 0,
+    roof: dihedral ? 1.64 : 0,
     collision: { half: [width / 2, (height - 0.22) / 2, length / 2], centerY: (height + 0.22) / 2 },
     cabin,
     wheels: [-1, 1].flatMap((side) => axles.map((axle): Vec3 => [side * track, wheelRadius, axle])),
@@ -109,7 +111,10 @@ function showroomCarDefinition(
       return {
         cushion: [x, y, z],
         door: [side * (width / 2 + 0.67), 0.93, z],
-        hinge: [side * (width / 2 - 0.055), 0, z + doorWidth / 2],
+        hinge: dihedral
+          ? [side * 0.963, 1.015, 0.986]
+          : [side * (width / 2 - 0.055), 0, z + doorWidth / 2],
+        ...(dihedral && { hingeAxis: [-side * 0.85, 0.5, 0.13] as Vec3 }),
         doorWidth,
         foot: [x, y - 0.45, z + 0.47],
         grips: [
@@ -157,8 +162,7 @@ function viarDefinition(): VehicleDefinition {
 function definition(model: VehicleKind): VehicleDefinition {
   if (model === "viar") return viarDefinition();
   if (isMotorcycle(model)) return motorcycleDefinition(model);
-  if (model === "cung-velocity" || model === "cung-imperial")
-    return showroomCarDefinition(SHOWROOM_CAR_SPECS[model]);
+  if (model === "cung-velocity" || model === "cung-imperial") return showroomCarDefinition(model);
   const blueprint = carBlueprint(model);
   if (blueprint) return blueprintDefinition(blueprint);
   const kind = vehicleBase(model);

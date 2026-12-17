@@ -88,17 +88,21 @@ export function GarageVehicleStage({
           </mesh>
         ))}
       </group>
-      {footprint && (
-        <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[footprint[0] * 1.55, footprint[1] * 1.45]} />
-          <shaderMaterial
-            transparent
-            depthWrite={false}
-            vertexShader={shadowVertex}
-            fragmentShader={shadowFragment}
-          />
-        </mesh>
-      )}
+      {footprint && <VehicleContactShadow footprint={footprint} />}
     </>
+  );
+}
+
+export function VehicleContactShadow({ footprint }: { footprint: [number, number] }) {
+  return (
+    <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[footprint[0] * 1.55, footprint[1] * 1.45]} />
+      <shaderMaterial
+        transparent
+        depthWrite={false}
+        vertexShader={shadowVertex}
+        fragmentShader={shadowFragment}
+      />
+    </mesh>
   );
 }

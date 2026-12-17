@@ -2,7 +2,7 @@ import { MOTORCYCLES } from "../vehicles/motorcycles.ts";
 import type { VehicleKind } from "../vehicles/definitions.ts";
 
 export const SHOWROOM_MODELS = {
-  "cung-velocity": { name: "Velocity R", category: "Mobil sport", color: "#75d922" },
+  "cung-velocity": { name: "McLaren 600LT", category: "Mobil sport", color: "#75d922" },
   "cung-imperial": { name: "Imperial GT", category: "Mobil mewah", color: "#202126" },
   "cung-eclipse": { ...MOTORCYCLES["cung-eclipse"], category: "Motor sport" },
 } as const;
@@ -22,7 +22,7 @@ export const SHOWROOM_EXHIBITS = [
     x: -2.75,
     z: -3.3,
     yaw: 0.32,
-    cameraAngle: -0.52,
+    cameraAngle: -0.77,
   },
   {
     ...SHOWROOM_MODELS["cung-imperial"],
@@ -73,9 +73,9 @@ export const SHOWROOM_EXHIBITS = [
     id: "gtr",
     model: "sport",
     kind: "car",
-    name: "GT-R",
+    name: "GT-R R34",
     category: "Mobil sport",
-    color: "#dce5e7",
+    color: "#1847b8",
     x: 10.7,
     z: -4.8,
     yaw: -0.52,

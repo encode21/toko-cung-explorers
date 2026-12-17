@@ -94,6 +94,20 @@ export type PropKey = keyof typeof GAME_ASSETS.props;
 /** Kredit lisensi — wajib tetap ada. */
 export const ASSET_CREDITS = [
   {
+    pack: "mc laren 600lt",
+    creator: "Tarek.Hasan1",
+    license: "CC BY 4.0",
+    source: "https://sketchfab.com/3d-models/mc-laren-600lt-74a1bde3dd2644e995161ec1b059b5e1",
+    attribution: "/assets/vehicles/showroom/mclaren-600lt.txt",
+  },
+  {
+    pack: "GTR-r34",
+    creator: "ARjun.JS",
+    license: "CC BY 4.0",
+    source: "https://sketchfab.com/3d-models/gtr-r34-f040d64eefbb41fc9766aef2fd1f0f0a",
+    attribution: "/assets/vehicles/garage/gtr-r34.txt",
+  },
+  {
     pack: "Mini Characters",
     creator: "Kenney",
     license: "CC0",
@@ -111,5 +125,10 @@ export const ASSET_CREDITS = [
     license: "CC0",
     source: "https://kenney.nl/assets/furniture-kit",
   },
-  { pack: "Food Kit", creator: "Kenney", license: "CC0", source: "https://kenney.nl/assets/food-kit" },
+  {
+    pack: "Food Kit",
+    creator: "Kenney",
+    license: "CC0",
+    source: "https://kenney.nl/assets/food-kit",
+  },
 ];

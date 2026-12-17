@@ -12,7 +12,7 @@ import type { RideVehicle } from "@/game/vehicles/model";
 const qa = ((window as any).carsQA = {});
 const colors = {
   car: "#b4c4cf",
-  sport: "#f6791d",
+  sport: "#1847b8",
   "luxury-van": "#263040",
   convertible: "#3f9991",
   sedan: "#40657d",
@@ -78,13 +78,18 @@ createRoot(document.getElementById("root")!).render(
     onCreated={({ camera, gl, scene }) => {
       camera.lookAt(0, 0.95, 0);
       qa.renderer = gl;
-      qa.ready = () =>
-        scene.getObjectByName(`vehicle-${qa.current}`)?.visible && gl.info.render.calls > 10;
+      qa.ready = () => {
+        const car = scene.getObjectByName(`vehicle-${qa.current}`);
+        if (!car?.visible || gl.info.render.calls <= 10) return false;
+        // The vehicle group mounts before Suspense resolves the R34 mesh.
+        return qa.current !== "sport" || !!car.getObjectByName("gt-body-paint")?.visible;
+      };
       qa.view = (rear: boolean) => {
         camera.position.set(6.7, 3.9, rear ? -7.8 : 7.8);
         camera.lookAt(0, 0.95, 0);
       };
       qa.doorAngle = () => {
+        if (qa.current === "sport") return Math.abs(scene.getObjectByName("gt-door-0")!.rotation.y);
         let angle = 0;
         scene.traverse((mesh: any) => {
           if (

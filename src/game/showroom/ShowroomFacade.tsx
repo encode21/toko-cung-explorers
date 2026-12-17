@@ -2,6 +2,8 @@
 import { Suspense, useEffect, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { CanvasTexture, SRGBColorSpace } from "three";
+import { SportCoupe } from "@/game/assets/coupes/SportCoupe";
+import { isCoupeModel } from "@/game/assets/coupes/coupe";
 import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
 import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { StyledBatch } from "@/game/assets/StyledBatch";
@@ -117,11 +119,14 @@ const standSlots = [
   { x: windowCenter, rotation: -0.3 },
 ];
 const stands = (theme: FacadeTheme) =>
-  standSlots.map((slot, i) => ({
-    ...slot,
-    vehicle: theme.stands[i]!,
-    car: vehicleParts(...theme.stands[i]!),
-  }));
+  standSlots.map((slot, i) => {
+    const vehicle = theme.stands[i]!;
+    return {
+      ...slot,
+      vehicle,
+      car: isCoupeModel(vehicle[0]) ? null : vehicleParts(...vehicle),
+    };
+  });
 const standParts = (coral: string) =>
   standSlots.flatMap(({ x }) => [
     panel([x, 0.17, 1.45], [3.1, 0.2, 5.1], "#4f5960"),
@@ -303,7 +308,15 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
             <meshBasicMaterial color="#fff3df" />
           </mesh>
           <group position={[x, 0.278, 1.37]} rotation-y={rotation}>
-            <StyledBatch items={car} />
+            {isCoupeModel(model) ? (
+              <Suspense fallback={null}>
+                <group scale={0.88}>
+                  <SportCoupe model={model} color={color} />
+                </group>
+              </Suspense>
+            ) : (
+              car && <StyledBatch items={car} />
+            )}
             {hasMotorcycleBody(model) && (
               <Suspense fallback={null}>
                 <MotorcycleBody model={model} color={color} />

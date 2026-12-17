@@ -4,6 +4,7 @@ import { groundContacts } from "../world/contact-shadows";
 import { avatarSurfaceY } from "../avatar/grounding";
 import { emitSplash, tireWaterContact } from "../swimming/splash-pool";
 import { Text } from "@react-three/drei";
+import { isCoupeModel } from "../assets/coupes/coupe";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
 import { isMotorcycle } from "../vehicles/motorcycles";
 import {
@@ -76,9 +77,12 @@ export function VehicleModel({
   const root = useRef<Group>(null),
     shell = useRef<Group>(null);
   const [near, setNear] = useState(false);
+  // NPC traffic keeps its inexpensive instanced blueprint.
+  const coupe = isCoupeModel(type) && (type !== "sport" || !!vehicle);
   const parts = useMemo(
-    () => vehicleParts(type, color, rider, emptyBed).filter((p) => near || !p.detail),
-    [type, color, rider, emptyBed, near],
+    () =>
+      coupe ? [] : vehicleParts(type, color, rider, emptyBed).filter((p) => near || !p.detail),
+    [type, color, rider, emptyBed, near, coupe],
   );
   const id = vehicle ? `ride-${vehicle.id}` : trafficId;
   const dent = useDents((s) => (id ? s[id] : undefined));
@@ -103,6 +107,7 @@ export function VehicleModel({
       pivot: new Vector3(),
       axisX: new Vector3(1, 0, 0),
       axisY: new Vector3(0, 1, 0),
+      hingeAxis: new Vector3(),
       yaw: 0,
       sounds: new Set<string>(),
     }),
@@ -221,7 +226,7 @@ export function VehicleModel({
           side = seat.hinge![0] > 0 ? 1 : -1;
         state.pivot.set(...seat.hinge!);
         state.q.setFromAxisAngle(
-          state.axisY,
+          seat.hingeAxis ? state.hingeAxis.set(...seat.hingeAxis).normalize() : state.axisY,
           -side *
             doorAngle(
               vehicle?.occupants.find(
@@ -246,10 +251,16 @@ export function VehicleModel({
       <RoadBeams kind={type} />
       <group ref={shell}>
         <Suspense fallback={null}>
-          <StyledBatch items={parts} animate={animate} glossy={glossy} />
-          <VehicleLights kind={type} color={color} glossy={glossy} rideId={vehicle?.id} />
+          {!coupe && <StyledBatch items={parts} animate={animate} glossy={glossy} />}
+          <VehicleLights
+            coupeMotion={coupe ? animate : undefined}
+            kind={type}
+            color={color}
+            glossy={glossy}
+            rideId={vehicle?.id}
+          />
         </Suspense>
-        {near && blueprint && <VehiclePlates model={blueprint} />}
+        {near && blueprint && !coupe && <VehiclePlates model={blueprint} />}
         <Suspense fallback={null}>
           {near &&
             type === "truck" &&

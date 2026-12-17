@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { SportCoupe, type AnimateCoupe } from "../assets/coupes/SportCoupe";
+import { isCoupeModel } from "../assets/coupes/coupe";
 import { MotorcycleBody } from "../assets/MotorcycleBody";
 import { hasMotorcycleBody } from "../vehicles/motorcycles";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -86,7 +88,9 @@ export function VehicleLights({
   color,
   glossy,
   rideId,
+  coupeMotion,
 }: {
+  coupeMotion?: AnimateCoupe | undefined;
   kind: VehicleKind;
   color: string;
   glossy: boolean;
@@ -138,6 +142,18 @@ export function VehicleLights({
     b.speed = speed;
     rear.emissiveIntensity = sceneLighting.street * 2 + b.glow * 2.6;
   });
+  if (coupeMotion && isCoupeModel(kind)) {
+    return (
+      <>
+        <group
+          ref={root}
+          name="VehicleHeadlights"
+          position={[0, kind === "sport" ? 0.765 : y, z]}
+        />
+        <SportCoupe model={kind} color={color} lamps={{ front, rear }} animate={coupeMotion} />
+      </>
+    );
+  }
   if (bike) {
     return (
       <>
