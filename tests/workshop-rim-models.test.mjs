@@ -8,12 +8,20 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { CAR_ASSETS, LITE_CAR_ASSETS, makeCar } from "../src/game/assets/cars/car.ts";
 import { makeCalipers, makeRims, tunedWheelParts } from "../src/game/assets/cars/rims.ts";
 import { vehicleParts } from "../src/game/assets/vehicles.ts";
-import { RIMS, rimPath, supportsTuning } from "../src/game/vehicles/tuning.ts";
+import {
+  RIMS,
+  rimPath,
+  brakePath,
+  sameTuning,
+  STOCK_TUNING,
+  supportsTuning,
+} from "../src/game/vehicles/tuning.ts";
 
 const gold = "#efbd58";
 const lime = "#a6df29";
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-loader.register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
+// No browser image decoder in Node. Stub both embedded WebP and core textures.
+loader.register(() => ({ name: "EXT_texture_webp", loadTexture: async () => new Texture() }));
 async function load(path) {
   const bytes = await readFile(new URL("../public" + path, import.meta.url));
   const { scene } = await loader.parseAsync(
@@ -26,13 +34,83 @@ async function load(path) {
 function finish(group, name) {
   let result;
   group.traverse((node) => {
-    if (node.material?.name === name) result = node.material;
+    const m = node.material;
+    if (m && (name === "paint" ? (m.userData.workshopPaint ?? m.name === name) : m.name === name))
+      result = m;
   });
   return result;
 }
 
 const bounds = (node) => new Box3().setFromObject(node, true);
 const options = RIMS.filter(({ id }) => id !== "stock");
+test("every catalog rim is centered, fits the shared axle and can be repainted", async () => {
+  assert.equal(new Set(RIMS.map(({ id }) => id)).size, RIMS.length);
+  for (const { id } of options) {
+    const source = await load(rimPath(id));
+    const box = bounds(source);
+    assert(box.getCenter(new Vector3()).length() < 0.0001, id);
+    assert(box.getSize(new Vector3()).distanceTo(new Vector3(0.34, 1, 1)) < 0.0001, id);
+    assert(finish(source, "paint"), id);
+  }
+});
+
+test("original rim finishes survive paint, reset and reuse on a second car", async () => {
+  const maps = {
+    "work-vs-xx": ["map", "normalMap", "metalnessMap", "roughnessMap"],
+    "e30-m5": ["map", "normalMap", "metalnessMap", "roughnessMap", "aoMap"],
+    "mst-fission-718": ["map"],
+    "mst-faster-gt-715": ["map"],
+    "mst-demon-716": ["map"],
+    "n40-ck11": ["normalMap"],
+    "bbs-rims": ["map", "normalMap", "metalnessMap", "roughnessMap"],
+    "advan-gt": ["map", "normalMap", "metalnessMap", "roughnessMap"],
+  };
+  const finishes = (group) => {
+    const list = [];
+    group.traverse(({ material }) => {
+      if (material?.userData.workshopPaint !== undefined) list.push(material);
+    });
+    return list;
+  };
+  for (const [id, slots] of Object.entries(maps)) {
+    const source = await load(rimPath(id));
+    const original = finishes(source);
+    const colors = original.map((m) => m.color.clone());
+    assert(
+      original.some((m) => m.userData.workshopPaint),
+      id,
+    );
+    assert(
+      original.some((m) => !m.userData.workshopPaint),
+      id,
+    );
+    for (const slot of slots)
+      assert(
+        original.some((m) => m[slot]),
+        id + " " + slot,
+      );
+    if (id === "mst-fission-718") assert(original.some((m) => m.clearcoat === 1));
+    const tinted = makeRims(source, gold, new Texture());
+    const restored = makeRims(source, undefined, new Texture());
+    const custom = finishes(tinted.mount(new Group(), 0.6, 0.3));
+    const stock = finishes(restored.mount(new Group(), 0.6, 0.3));
+    for (const [i, m] of original.entries()) {
+      const paint = m.userData.workshopPaint;
+      assert(m.color.equals(colors[i]) && stock[i].color.equals(colors[i]), id);
+      assert.equal(
+        custom[i].color.getHexString(),
+        paint ? gold.slice(1) : colors[i].getHexString(),
+      );
+      for (const key of [...slots, "roughness", "metalness", "emissiveIntensity", "clearcoat"]) {
+        assert.equal(stock[i][key], m[key], id + " stock " + key);
+        assert.equal(custom[i][key], paint && key === "map" ? null : m[key], id + " tinted " + key);
+      }
+    }
+    tinted.dispose();
+    restored.dispose();
+  }
+});
+
 const cars = Object.entries(CAR_ASSETS).filter(([model]) => supportsTuning(model));
 cars.push(...Object.entries(LITE_CAR_ASSETS));
 for (const [index, [model, path]] of cars.entries()) {
@@ -85,7 +163,8 @@ for (const [index, [model, path]] of cars.entries()) {
       assert.equal("#" + paint.color.getHexString(), gold);
       assert.equal(paint.side, finish(source, "paint").side);
       assert.notEqual(paint, finish(source, "paint"));
-      assert(finish(kit, "chrome").color.equals(finish(source, "chrome").color));
+      const chrome = finish(source, "chrome");
+      if (chrome) assert(finish(kit, "chrome").color.equals(chrome.color));
       const recolored = tinted.wheels[i].getObjectByName(name).material;
       assert.equal("#" + recolored.color.getHexString(), gold);
       assert.equal(recolored.map, null);
@@ -96,6 +175,57 @@ for (const [index, [model, path]] of cars.entries()) {
     stock.dispose();
     tinted.dispose();
   });
+}
+
+test("stock brakes match legacy saves while an aftermarket kit changes the tuning", () => {
+  assert(sameTuning(STOCK_TUNING, { ...STOCK_TUNING, brakeKit: "stock" }));
+  assert(!sameTuning(STOCK_TUNING, { ...STOCK_TUNING, brakeKit: "sport" }));
+});
+
+for (const id of ["sport", "brembo"]) {
+  test(
+    id + " installs one moving rotor and a separately painted caliper on each axle",
+    async () => {
+      const brakes = await load(brakePath(id));
+      const source = await load(rimPath(id === "sport" ? "bbs-rims" : "advan-gt"));
+      const factoryColor = finish(brakes, "paint").color.clone();
+      for (const [model, path] of cars) {
+        const car = await load(path);
+        for (const rim of [undefined, source]) {
+          const setup = { model, brakes, source: rim, caliper: lime, lift: 0.04 };
+          const tuned = makeCar(car, model, "#234569", undefined, undefined, setup);
+          for (const [i, wheel] of tuned.wheels.entries()) {
+            const pivot = tuned.calipers[i];
+            const disc = wheel.getObjectByName("rotor");
+            const housing = pivot.getObjectByName("caliper");
+            assert.equal(disc.parent, wheel);
+            assert.equal(housing.parent, pivot);
+            assert(!wheel.getObjectByName(wheel.name + "-chrome"));
+            assert(!wheel.getObjectByName(wheel.name + "-disc"));
+            assert.equal(finish(housing, "paint").color.getHexString(), lime.slice(1));
+            assert.equal(finish(housing, "paint").map, finish(brakes, "paint").map);
+            if (id === "brembo")
+              assert(
+                finish(housing, "BremboLogo").color.equals(finish(brakes, "BremboLogo").color),
+              );
+            assert.equal(pivot.position.y, wheel.position.y);
+            const before = housing.getWorldPosition(new Vector3());
+            wheel.rotation.x = Math.PI / 2;
+            assert(before.equals(housing.getWorldPosition(new Vector3())));
+            if (!rim && ["city-car", "sport", "sedan"].includes(model)) {
+              const name = wheel.name + "-rim";
+              assert(
+                wheel.getObjectByName(name).geometry.index.count <
+                  car.getObjectByName(name).geometry.index.count,
+              );
+            }
+          }
+          tuned.dispose();
+        }
+      }
+      assert(finish(brakes, "paint").color.equals(factoryColor));
+    },
+  );
 }
 
 test("the workshop tints a rim loaded by a separate copy of THREE", () => {

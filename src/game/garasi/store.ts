@@ -4,6 +4,8 @@ import { createId } from "@/lib/id";
 import { useGame } from "@/state/game-store";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import type { ShowroomModel } from "@/game/showroom/models";
+import type { VehicleKind } from "@/game/vehicles/definitions";
+import { summonSpace } from "@/game/vehicles/summon";
 import type { VehicleTuning } from "@/game/vehicles/tuning";
 import { isShowroomRoom } from "@/game/showroom/layout";
 
@@ -21,7 +23,7 @@ export interface GarasiItem {
 export type ShowroomItem = GarasiItem & { id: ShowroomModel };
 
 export interface GarasiSnapshot {
-  catalog: Record<GarasiKind, GarasiItem[]> & { showroom?: ShowroomItem[] };
+  catalog: Record<GarasiKind, GarasiItem[]> & { showroom?: ShowroomItem[]; rgbPaintPrice?: number };
   garasi: {
     hasWarung: boolean;
     cash: number | null;
@@ -79,13 +81,21 @@ export async function garasiCommand(
 }
 
 /** Park the motor ("motor") or an owned car beside the player, or at the Garasi spot. */
-export async function summonVehicle(vehicle: string, at: "here" | "garasi") {
+export async function summonVehicle(vehicle: string, at: "here" | "garasi", model?: VehicleKind) {
   const [x, , z] = useGame.getState().playerPos;
   if (at === "here" && isShowroomRoom(x, z)) {
     useGame.getState().setToast("Keluar ke kota untuk memanggil kendaraan.");
     return;
   }
-  await mobilityCommand("vehicle-summon", { summonVehicle: vehicle, summonAt: at });
+  const summonYaw =
+    at === "here" && model && vehicle !== "motor" ? summonSpace.findYaw?.(model) : undefined;
+  if (summonYaw === null) {
+    useGame
+      .getState()
+      .setToast("Tidak ada ruang untuk kendaraan. Pindah ke tempat yang lebih lapang.");
+    return;
+  }
+  await mobilityCommand("vehicle-summon", { summonVehicle: vehicle, summonAt: at, summonYaw });
   if (useMobility.getState().error) return; // The mobility store already toasted the reason.
   const game = useGame.getState();
   if (at === "garasi") {

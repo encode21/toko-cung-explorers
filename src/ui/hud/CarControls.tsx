@@ -1,0 +1,141 @@
+import { KeyRound } from "lucide-react";
+import { useCarControls } from "@/game/vehicles/car-controls";
+import { useVehicleInput } from "@/game/vehicles/runtime";
+import { LOCK_DEGREES } from "./car-gestures";
+import "./car-controls.css";
+
+export function CarWheel() {
+  const steer = useVehicleInput((s) => s.steer);
+  return (
+    <button
+      type="button"
+      className="car-wheel"
+      role="slider"
+      data-vehicle-drive-action="steering"
+      aria-label="Setir mobil"
+      aria-keyshortcuts="A D ArrowLeft ArrowRight"
+      aria-valuemin={-100}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(steer * 100)}
+      title="Putar setir atau geser ke kiri dan kanan (A/D)"
+    >
+      <svg
+        viewBox="0 0 160 160"
+        aria-hidden="true"
+        style={{ transform: `rotate(${steer * LOCK_DEGREES}deg)` }}
+      >
+        <circle cx="80" cy="80" r="78" fill="currentColor" fillOpacity=".05" />
+        <g fill="#162b39" fillOpacity=".83" stroke="#fffef5" strokeOpacity=".65" strokeWidth="1.7">
+          <path d="M13 66Q47 65 61 62H99Q113 65 147 66L146 88Q106 87 100 103L92 149H68L60 103Q54 87 14 88Z" />
+          <circle cx="80" cy="80" r="24" />
+        </g>
+        <circle
+          cx="80"
+          cy="80"
+          r="68"
+          fill="none"
+          stroke="#fffef5"
+          strokeOpacity=".7"
+          strokeWidth="21"
+        />
+        <circle
+          cx="80"
+          cy="80"
+          r="68"
+          fill="none"
+          stroke="#152b38"
+          strokeOpacity=".82"
+          strokeWidth="18"
+        />
+        <path
+          d="M13 68Q10 81 15 96M147 68Q150 81 145 96"
+          stroke="#425d66"
+          strokeWidth="13"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <path
+          d="M12 76H29M131 76H148M73 116L76 134H84L87 116"
+          stroke="#fffef5"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+          opacity=".8"
+        />
+        <path d="M64 78Q80 69 96 78L93 84Q80 79 67 84Z" fill="#fffef5" />
+        <path d="M80 4V20" stroke="#ffb52e" strokeWidth="8" />
+      </svg>
+    </button>
+  );
+}
+
+export function IgnitionKey({ running, onToggle }: { running: boolean; onToggle: () => void }) {
+  const action = running ? "Matikan" : "Nyalakan";
+  const label = action + " mesin (K)";
+  return (
+    <button
+      type="button"
+      className="car-ignition"
+      data-vehicle-drive-action="ignition"
+      aria-pressed={running}
+      aria-keyshortcuts="K"
+      aria-label={label}
+      title={label}
+      onClick={onToggle}
+    >
+      <span>
+        <KeyRound aria-hidden strokeWidth={2.7} />
+      </span>
+      <strong className="mmo-side-label">{action}</strong>
+    </button>
+  );
+}
+
+export function CarPedals({ running }: { running: boolean }) {
+  const gas = useVehicleInput((s) => s.throttle > 0);
+  const brake = useVehicleInput((s) => s.brake || s.throttle < 0);
+  return (
+    <>
+      <button
+        type="button"
+        className="car-pedal car-brake"
+        data-vehicle-drive-action="brake"
+        aria-label="Rem, tahan untuk mundur"
+        title="Rem (Spasi) atau tahan untuk mundur (S)"
+        aria-keyshortcuts="S Space"
+        data-pressed={brake}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") useCarControls.getState().setBrake(true);
+        }}
+        onKeyUp={(e) => {
+          if (e.key === "Enter") useCarControls.getState().setBrake(false);
+        }}
+        onBlur={() => useCarControls.getState().setBrake(false)}
+      >
+        <span aria-hidden />
+        Rem
+      </button>
+      <button
+        type="button"
+        className="car-pedal car-gas"
+        data-vehicle-drive-action="gas"
+        aria-label="Gas"
+        title={running ? "Gas (W)" : "Nyalakan mesin dahulu (K)"}
+        aria-keyshortcuts="W"
+        disabled={!running}
+        data-pressed={gas}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") useCarControls.getState().setGas(true);
+        }}
+        onKeyUp={(e) => {
+          if (e.key === "Enter") useCarControls.getState().setGas(false);
+        }}
+        onBlur={() => useCarControls.getState().setGas(false)}
+      >
+        <span aria-hidden />
+        Gas
+      </button>
+    </>
+  );
+}

@@ -8,7 +8,9 @@ import {
   RGBAFormat,
 } from "three";
 import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions.ts";
-import { fitGlbRims, isVehicleMesh, makeRims, type WheelSetup } from "./rims.ts";
+import { wheelFitting } from "./wheel-sizing.ts";
+import { makeBrakeKit } from "./brakes.ts";
+import { fitGlbWheels, isVehicleMesh, makeRims, type WheelSetup } from "./rims.ts";
 
 export const CAR_ASSETS = {
   "baja-ev": "/assets/vehicles/garage/mazda-3-hatchback-2020.glb",
@@ -147,7 +149,7 @@ export function makeCar(
       if (from.name === "paint" && !stockTruck) {
         const bakedColor = from.userData["bakedColor"];
         // The Air ev's yellow is baked into the body texture. Avoid tinting it twice.
-        if (selected !== previousStock[model] && selected !== bakedColor) {
+        if ((stockColor || selected !== previousStock[model]) && selected !== bakedColor) {
           if (bakedColor) finish.map = null;
           finish.color.set(color);
         }
@@ -183,10 +185,10 @@ export function makeCar(
   const wheels = spec.wheels.map((_, i) => root.getObjectByName("gt-wheel-" + i)!);
   const calipers = spec.wheels.map((_, i) => root.getObjectByName("gt-caliper-" + i)!);
   const rims = setup?.source && makeRims(setup.source, setup.color, reflections);
-  if (rims) fitGlbRims(wheels, calipers, rims);
-  if (setup?.lift) {
-    for (const joint of [...wheels, ...calipers]) joint.position.y -= setup.lift;
-  }
+  const brakes = setup?.brakes && makeBrakeKit(setup.brakes, setup.caliper, reflections);
+  if (rims || brakes) fitGlbWheels(model, wheels, calipers, rims, brakes);
+  const resizeWheels = wheelFitting(wheels, calipers);
+  resizeWheels(setup?.lift, setup?.wheelSizes);
   // Z stays zero, so steering remains independent of tyre rotation.
   for (const w of wheels) w.rotation.order = "YZX";
   // The showroom stays lit at night. Only adjust reflections on road vehicles.
@@ -204,9 +206,11 @@ export function makeCar(
     cargoDoors,
     wheels,
     calipers,
+    resizeWheels,
     setNight,
     dispose() {
       rims?.dispose();
+      brakes?.dispose();
       for (const m of materials.values()) m.dispose();
     },
   };

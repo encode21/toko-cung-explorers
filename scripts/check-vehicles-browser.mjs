@@ -264,6 +264,11 @@ try {
     assert(await cameraDistance(driver) > 5, "Camera recovers after the obstacle clears");
   }
   await driver.screenshot({ path: output + "/driving-controls.png" });
+  const ignition = '[data-vehicle-drive-action="ignition"]';
+  assert.equal(await rider.locator(ignition).count(), 0, "passengers cannot start the engine");
+  assert.equal(await driver.locator(ignition).getAttribute("aria-pressed"), "false");
+  await driver.keyboard.press("KeyK");
+  assert.equal(await driver.locator(ignition).getAttribute("aria-pressed"), "true");
   const start = await driver.evaluate((id) => window.ridePose(id), vehicle.id);
   await driver.keyboard.down("KeyW");
   await driver.waitForTimeout(1600);
@@ -318,6 +323,7 @@ try {
     await rider.getByRole("button",{name:"Terima",exact:true}).click();
     await driver.waitForFunction(id=>{const v=window.mobility.getState().vehicles.find(v=>v.id===id);return v.occupants.length===2&&v.occupants.every(s=>s.transition?.phase==="seated");},v.id);
     await driver.waitForTimeout(400);
+    await driver.keyboard.press("KeyK");
     const start=await driver.evaluate(id=>window.ridePose(id),v.id);
     await driver.keyboard.down("KeyW");await driver.waitForTimeout(700);await driver.keyboard.up("KeyW");
     await driver.keyboard.down("Space");await driver.waitForTimeout(600);await driver.keyboard.up("Space");

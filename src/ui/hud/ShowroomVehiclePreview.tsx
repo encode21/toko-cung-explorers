@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import {
   Component,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -38,8 +39,8 @@ import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 
 type View = { yaw: number; pitch: number; zoom: number };
 type Point = { x: number; y: number };
-type PreviewVariant = "studio" | "garage";
-type Focus = "default" | "car" | "rim" | "side";
+type PreviewVariant = "studio" | "garage" | "workshop";
+type Focus = "default" | "car" | "rim" | "rear-rim" | "side";
 const minZoom = 0.72;
 const maxZoom = 2.35;
 const zoomStep = 1.24;
@@ -49,7 +50,7 @@ const orbit = (view: View, yaw: number, pitch: number, variant: PreviewVariant):
   ...view,
   yaw: (view.yaw + yaw) % (2 * Math.PI),
   pitch:
-    variant === "garage"
+    variant !== "studio"
       ? Math.min(0.44, Math.max(-0.17, view.pitch + pitch))
       : Math.min(1.03, Math.max(-1.22, view.pitch + pitch)),
 });
@@ -123,6 +124,36 @@ function VehicleScene({
   );
   const sizeInMeters = roadModel ? VEHICLE_DEFINITIONS[roadModel].size : null;
   const { camera, gl, invalidate, size } = useThree();
+  // The workshop canvas extends behind the HUD. Frame the vehicle in the
+  // free area between the navigation, the controls and the wheel catalog.
+  const [windowRect, setWindowRect] = useState<{
+    width: number;
+    height: number;
+    x: number;
+    y: number;
+  }>();
+  useLayoutEffect(() => {
+    if (variant !== "workshop") return;
+    const area = gl.domElement.closest("[data-preview-variant]");
+    if (!area) return;
+    const measure = () => {
+      const box = area.getBoundingClientRect();
+      const canvas = gl.domElement.getBoundingClientRect();
+      if (!box.width || !box.height || !canvas.width || !canvas.height) return;
+      const sx = size.width / canvas.width,
+        sy = size.height / canvas.height;
+      setWindowRect({
+        width: box.width * sx,
+        height: box.height * sy,
+        x: (box.left - canvas.left) * sx,
+        y: (box.top - canvas.top) * sy,
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    measure();
+    return () => observer.disconnect();
+  }, [gl, variant, size.width, size.height]);
   const vehicle = useRef<Group>(null);
   const corners = useRef<Vector3[]>([]);
   const rendered = useRef(false);
@@ -155,7 +186,7 @@ function VehicleScene({
     const [x, y, z] = cameraOffset(model);
     const targetY = woodenBed
       ? 1.14
-      : (variant === "garage" ||
+      : (variant !== "studio" ||
             model === "cung-velocity" ||
             model === "baja-ev" ||
             model === "family-mpv" ||
@@ -180,9 +211,25 @@ function VehicleScene({
     );
     const right = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const up = new Vector3().crossVectors(towardCamera, right);
-    const verticalLimit = 0.9 * Math.tan((fieldOfView * Math.PI) / 360);
-    const horizontalLimit = (verticalLimit * size.width) / size.height;
-    let distance = Math.hypot(x, y, z);
+    // Leave room for the camera controls above the rim strip on short screens.
+    const sceneHeight =
+      windowRect && focus === "car" && windowRect.height < 300
+        ? Math.max(1, windowRect.height - 18)
+        : (windowRect?.height ?? size.height);
+    if (windowRect && "setViewOffset" in camera) {
+      camera.setViewOffset(
+        windowRect.width,
+        sceneHeight,
+        -windowRect.x,
+        -windowRect.y,
+        size.width,
+        size.height,
+      );
+    }
+    const verticalLimit =
+      (variant === "workshop" ? 0.94 : 0.9) * Math.tan((fieldOfView * Math.PI) / 360);
+    const horizontalLimit = (verticalLimit * (windowRect?.width ?? size.width)) / sceneHeight;
+    let distance = variant === "workshop" ? 0 : Math.hypot(x, y, z);
     // Keep the entire model visible at 1×, even as one end of it swings toward the camera.
     for (const corner of corners.current) {
       const depth = corner.dot(towardCamera) - targetY * towardCamera.y;
@@ -195,12 +242,17 @@ function VehicleScene({
     }
     const frame = framing.current;
     const wheel =
-      focus === "rim" &&
+      (focus === "rim" || focus === "rear-rim") &&
       roadModel &&
-      VEHICLE_DEFINITIONS[roadModel].wheels.find(([wx, , wz]) => wx > 0 && wz > 0);
+      VEHICLE_DEFINITIONS[roadModel].wheels.find(
+        ([wx, , wz]) => wx > 0 && (focus === "rear-rim" ? wz < 0 : wz > 0),
+      );
     if (wheel && roadModel) {
       const radius = VEHICLE_DEFINITIONS[roadModel].wheelRadius;
       frame.target.set(...wheel);
+      frame.target.y +=
+        (radius * (setup?.wheelSizes?.[focus === "rear-rim" ? "rear" : "front"].wheelSize ?? 0)) /
+        100;
       distance = (radius * 1.24) / Math.min(verticalLimit, horizontalLimit);
     } else {
       frame.target.set(0, targetY, 0);
@@ -228,6 +280,8 @@ function VehicleScene({
     size.width,
     sizeInMeters,
     setup?.lift,
+    setup?.wheelSizes,
+    windowRect,
     variant,
     view,
     woodenBed,
@@ -270,8 +324,9 @@ function VehicleScene({
       <hemisphereLight args={["#eaf4ff", "#918ea0", 2.4]} />
       <directionalLight position={[4, 7, 5]} color="#fff6e8" intensity={2.45} />
       <directionalLight position={[-4, 4, -5]} color="#bdd7ff" intensity={1.45} />
-      {variant === "garage" && (
+      {variant !== "studio" && (
         <GarageVehicleStage
+          serviceBay={variant === "workshop"}
           orbitYaw={view.yaw}
           footprint={sizeInMeters && [sizeInMeters[0], sizeInMeters[2]]}
         />
@@ -308,6 +363,7 @@ export function ShowroomVehiclePreview({
   damage,
   tuning,
   focus = "default",
+  onLoadingChange,
 }: {
   model: PreviewModel | null;
   name: string;
@@ -318,25 +374,44 @@ export function ShowroomVehiclePreview({
   damage?: Dent | null | undefined;
   tuning?: VehicleTuning | undefined;
   focus?: Focus;
+  onLoadingChange?: (loading: boolean) => void;
 }) {
   const [x, y, z] = cameraOffset(model);
   const baseYaw = Math.atan2(x, z);
   const basePitch = Math.atan2(y, Math.hypot(x, z));
   const initialView: View = {
     yaw:
-      focus === "rim"
-        ? 1.32 - baseYaw
+      focus === "rear-rim"
+        ? 1.82 - baseYaw
+        : focus === "rim"
+          ? 1.32 - baseYaw
+          : focus === "side"
+            ? 1.51 - baseYaw
+            : focus === "default" && damage
+              ? Math.atan2(damage.x, damage.z) - baseYaw
+              : variant === "workshop" && focus === "car"
+                ? 1.04 - baseYaw
+                : 0,
+    pitch:
+      focus === "rim" || focus === "rear-rim"
+        ? 0.11 - basePitch
         : focus === "side"
-          ? 1.51 - baseYaw
-          : focus === "default" && damage
-            ? Math.atan2(damage.x, damage.z) - baseYaw
-            : 0,
-    pitch: focus === "rim" ? 0.11 - basePitch : focus === "side" ? 0.05 - basePitch : 0,
+          ? 0.05 - basePitch
+          : 0,
     zoom: 1,
   };
-  const [preview, setPreview] = useState({ model, focus, damage, view: initialView });
-  const [ready, setReady] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
+  // The two trucks share a model id but load different bodies. Paint and camera
+  // changes use the same body and must not restart the preview.
+  const asset = model && isWoodenTruck(model, stockColor ?? color) ? "engkel-bak" : model;
+  const [preview, setPreview] = useState({
+    asset,
+    focus,
+    damage,
+    view: initialView,
+    ready: false,
+    unavailable: false,
+  });
+  const { ready, unavailable } = preview;
   const stage = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const instructions = useId();
@@ -344,18 +419,20 @@ export function ShowroomVehiclePreview({
   // Repeated mobility snapshots must not recompile the dent or reset an orbit.
   // Keep the same angle after repair so the player can see what changed.
   if (
-    preview.model !== model ||
+    preview.asset !== asset ||
     preview.focus !== focus ||
     preview.damage?.x !== damage?.x ||
     preview.damage?.z !== damage?.z ||
     preview.damage?.power !== damage?.power
   ) {
     setPreview({
-      model,
+      asset,
       focus,
       damage,
+      ready: asset === preview.asset && ready,
+      unavailable: asset === preview.asset && unavailable,
       view:
-        model === preview.model && focus === preview.focus && !damage ? preview.view : initialView,
+        asset === preview.asset && focus === preview.focus && !damage ? preview.view : initialView,
     });
   }
 
@@ -363,7 +440,7 @@ export function ShowroomVehiclePreview({
     (adjust: (view: View) => View) => {
       setPreview((current) => {
         const view = adjust(current.view);
-        if (current.focus === "rim") {
+        if (current.focus === "rim" || current.focus === "rear-rim") {
           view.yaw = Math.max(0.42 - baseYaw, Math.min(2.72 - baseYaw, view.yaw));
           view.pitch = Math.max(-0.07 - basePitch, Math.min(0.45 - basePitch, view.pitch));
         }
@@ -376,8 +453,19 @@ export function ShowroomVehiclePreview({
     (factor: number) => updateView((view) => ({ ...view, zoom: clampZoom(view.zoom * factor) })),
     [updateView],
   );
-  const onReady = useCallback(() => setReady(true), []);
-  const onError = useCallback(() => setUnavailable(true), []);
+  const onReady = useCallback(() => {
+    setPreview((current) => (current.asset === asset ? { ...current, ready: true } : current));
+  }, [asset]);
+  const onError = useCallback(() => {
+    setPreview((current) =>
+      current.asset === asset ? { ...current, unavailable: true } : current,
+    );
+  }, [asset]);
+  const loading = model !== null && !ready && !unavailable;
+  useLayoutEffect(() => {
+    if (loading) pointers.current.clear();
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
   const interactive = model !== null && ready && !unavailable;
 
   useEffect(() => {
@@ -481,18 +569,21 @@ export function ShowroomVehiclePreview({
               camera={{ fov: fieldOfView, near: 0.1, far: 100 }}
               gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
             >
-              <VehicleScene
-                model={model}
-                color={color}
-                stockColor={stockColor}
-                tuning={tuning}
-                focus={focus}
-                damage={preview.damage}
-                view={preview.view}
-                variant={variant}
-                onReady={onReady}
-                onError={onError}
-              />
+              {/* Catch GLB loading here before Canvas can suspend the whole game route. */}
+              <Suspense key={asset} fallback={null}>
+                <VehicleScene
+                  model={model}
+                  color={color}
+                  stockColor={stockColor}
+                  tuning={tuning}
+                  focus={focus}
+                  damage={preview.damage}
+                  view={preview.view}
+                  variant={variant}
+                  onReady={onReady}
+                  onError={onError}
+                />
+              </Suspense>
             </Canvas>
           </PreviewBoundary>
         </div>

@@ -1,6 +1,7 @@
 import { useSports, playingSport } from "@/game/venues/sports";
 import { useMountain } from "@/game/mountain/store";
-import { vehicleFor } from "@/game/vehicles/model";
+import { createCarGestures } from "./car-gestures";
+import { bikeModel, vehicleFor } from "@/game/vehicles/model";
 import { useMissions } from "@/game/missions/store";
 import { playerId } from "@/net/useWorldChannel";
 import { useContextAction } from "@/hooks/use-context-action";
@@ -52,6 +53,7 @@ export function MobileControls() {
   const piloting = useMountain((s) => !!s.flight?.pilot);
   const travelling = useMountain((s) => !!s.flight && !s.flight.pilot);
   const riding = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
+  const carId = riding && !bikeModel(riding.model) ? riding.id : undefined;
   const drivingRide =
     piloting || !!riding?.occupants.some((s) => s.connectionId === connectionId && s.seat === 0);
   const drivingTruck = useMissions((s) => s.session.active?.truck?.driver === playerId);
@@ -164,7 +166,7 @@ export function MobileControls() {
     setOrigin(null);
     if (knobEl.current) knobEl.current.style.transform = "translate(-50%, -50%)";
     resetTouchMove();
-  }, [drivingRide]);
+  }, [drivingRide, carId]);
 
   useEffect(() => {
     if (!gameplayReady) return;
@@ -172,6 +174,7 @@ export function MobileControls() {
     if (!el) return;
 
     const viewport = el.closest(".world-viewport");
+    const pedals = carId ? createCarGestures() : null;
     const applyStick = (clientX: number, clientY: number) => {
       const center = stickCenter.current;
       if (!center) return;
@@ -263,6 +266,7 @@ export function MobileControls() {
           );
           if (button) {
             if (!button.disabled) {
+              if (pedals?.start(button, t.identifier, t.clientX, t.clientY)) continue;
               button.dataset["pressed"] = "true";
               const lift = button.dataset["lift"];
               if (lift) {
@@ -329,6 +333,9 @@ export function MobileControls() {
 
     const onMove = (event: TouchEvent) => {
       event.preventDefault();
+      if (pedals) {
+        for (const t of event.changedTouches) pedals.move(t.identifier, t.clientX, t.clientY);
+      }
       if (moveId.current !== null) {
         const t = touchById(event.touches, moveId.current);
         if (t) applyStick(t.clientX, t.clientY);
@@ -361,6 +368,7 @@ export function MobileControls() {
       for (let i = 0; i < event.changedTouches.length; i++) {
         const t = event.changedTouches.item(i);
         if (!t) continue;
+        pedals?.end(t.identifier);
         if (brakeId.current === t.identifier) {
           brakeId.current = null;
           useControls.getState().setTruckBrakeHeld(false);
@@ -406,6 +414,7 @@ export function MobileControls() {
     el.addEventListener("touchcancel", onEnd, opts);
 
     const onBlur = () => {
+      pedals?.reset();
       clearStick();
       lookId.current = null;
       pinchId.current = null;
@@ -420,6 +429,7 @@ export function MobileControls() {
     document.addEventListener("visibilitychange", onBlur);
 
     return () => {
+      pedals?.reset();
       for (const name of gestures) el.removeEventListener(name, blockGesture);
       el.removeEventListener("touchstart", onStart);
       el.removeEventListener("touchmove", onMove);
@@ -428,7 +438,7 @@ export function MobileControls() {
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onBlur);
     };
-  }, [gameplayReady]);
+  }, [gameplayReady, carId]);
 
   if (!gameplayReady) return null;
 
@@ -449,62 +459,64 @@ export function MobileControls() {
         data-driving={drivingRide || undefined}
         aria-label="Kontrol sentuh"
       >
-        <div
-          ref={moveZone}
-          data-mobile-move-zone
-          className="pointer-events-none absolute left-0 w-[44%] touch-none"
-          aria-label="Area analog gerak"
-        >
+        {!carId && (
           <div
-            ref={base}
-            data-mobile-joystick
-            data-active={moving}
-            data-moving={moving && moveActive}
-            data-running={(!drivingRide && moving && moveActive && running) || undefined}
-            className="pointer-events-none absolute size-[6.75rem] touch-none rounded-full mmo-joystick"
-            style={
-              origin
-                ? { left: origin.x, top: origin.y, transform: "translate(-50%, -50%)" }
-                : {
-                    left: "max(calc(36.36% - 12px), calc(env(safe-area-inset-left, 0px) + var(--mobile-joystick-rest-left, 140px)))",
-                    top: "50%",
-                    transform: "translate(-50%, -50%)",
-                  }
-            }
-            aria-label={drivingRide ? "Analog gas dan setir" : "Analog gerak"}
+            ref={moveZone}
+            data-mobile-move-zone
+            className="pointer-events-none absolute left-0 w-[44%] touch-none"
+            aria-label="Area analog gerak"
           >
-            <div className="mmo-joystick-disc" aria-hidden>
-              <svg className="mmo-joystick-ring" viewBox="0 0 120 120" aria-hidden>
-                <circle className="mmo-joystick-rim" cx="60" cy="60" r="52" />
-                <g className="mmo-joystick-cardinals">
-                  <path d="M60 16 52 27 68 27Z" />
-                  <path d="M104 60 93 52 93 68Z" />
-                  <path d="M60 104 52 93 68 93Z" />
-                  <path d="M16 60 27 52 27 68Z" />
-                </g>
-              </svg>
-            </div>
-            {!drivingRide && (
-              <>
-                {/* Push past the ring to run; stay inside to walk. */}
-                <div
-                  className="mmo-joystick-run-ring"
-                  style={{ width: RADIUS * RUN_AT * 2, height: RADIUS * RUN_AT * 2 }}
-                  aria-hidden
-                />
-                <span className="mmo-joystick-gait" aria-live="polite">
-                  {moving && moveActive ? (running ? "🏃 Lari" : "🚶 Jalan") : ""}
-                </span>
-              </>
-            )}
             <div
-              ref={knobEl}
-              className="mmo-joystick-knob"
-              style={{ transform: "translate(-50%, -50%)" }}
-              aria-hidden
-            />
+              ref={base}
+              data-mobile-joystick
+              data-active={moving}
+              data-moving={moving && moveActive}
+              data-running={(!drivingRide && moving && moveActive && running) || undefined}
+              className="pointer-events-none absolute size-[6.75rem] touch-none rounded-full mmo-joystick"
+              style={
+                origin
+                  ? { left: origin.x, top: origin.y, transform: "translate(-50%, -50%)" }
+                  : {
+                      left: "max(calc(36.36% - 12px), calc(env(safe-area-inset-left, 0px) + var(--mobile-joystick-rest-left, 140px)))",
+                      top: "50%",
+                      transform: "translate(-50%, -50%)",
+                    }
+              }
+              aria-label={drivingRide ? "Analog gas dan setir" : "Analog gerak"}
+            >
+              <div className="mmo-joystick-disc" aria-hidden>
+                <svg className="mmo-joystick-ring" viewBox="0 0 120 120" aria-hidden>
+                  <circle className="mmo-joystick-rim" cx="60" cy="60" r="52" />
+                  <g className="mmo-joystick-cardinals">
+                    <path d="M60 16 52 27 68 27Z" />
+                    <path d="M104 60 93 52 93 68Z" />
+                    <path d="M60 104 52 93 68 93Z" />
+                    <path d="M16 60 27 52 27 68Z" />
+                  </g>
+                </svg>
+              </div>
+              {!drivingRide && (
+                <>
+                  {/* Push past the ring to run; stay inside to walk. */}
+                  <div
+                    className="mmo-joystick-run-ring"
+                    style={{ width: RADIUS * RUN_AT * 2, height: RADIUS * RUN_AT * 2 }}
+                    aria-hidden
+                  />
+                  <span className="mmo-joystick-gait" aria-live="polite">
+                    {moving && moveActive ? (running ? "🏃 Lari" : "🚶 Jalan") : ""}
+                  </span>
+                </>
+              )}
+              <div
+                ref={knobEl}
+                className="mmo-joystick-knob"
+                style={{ transform: "translate(-50%, -50%)" }}
+                aria-hidden
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {!riding && nearby?.kind === "player" && (!contextAction || !!contextAction.anchor) && (
           <button

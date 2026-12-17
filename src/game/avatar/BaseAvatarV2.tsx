@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { createRidePose } from "./ride-pose";
-import { driverSeat } from "../vehicles/runtime";
+import { carBoardingPose, driverSeat } from "../vehicles/runtime";
 import { createRideClips, isRideAnimation } from "./ride-clips";
 import { createFlightClips, isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
@@ -348,8 +348,12 @@ function Rig({
     if (distance < 24 || Math.floor(age.current * 15) !== Math.floor((age.current - dt) * 15))
       rig.mixer.update(distance < 24 ? dt : 1 / 15);
     updateDrinkCup(rig.cup, rig.scene, target, playing.time, false);
-    const seat = driverSeat(dancePlayerId);
-    if (seat && (requested === "RideDrive" || requested === "RideBike")) ridePose.apply(seat);
+    const boarding = carBoardingPose(dancePlayerId);
+    if (boarding) ridePose.apply(boarding.seat, boarding);
+    else if (requested === "RideDrive" || requested === "RideBike") {
+      const seat = driverSeat(dancePlayerId);
+      if (seat) ridePose.apply(seat);
+    }
     if (
       selfieCamera &&
       useHud.getState().sheet === "camera" &&

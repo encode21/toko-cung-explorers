@@ -9,6 +9,7 @@ import {
 } from "../src/game/audio/ride-engine-params.ts";
 import { vehicleSound } from "../src/game/audio/vehicle-sound.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
+import { combustionRunning } from "../src/game/traffic/traffic-math.ts";
 import { approachingBoundary } from "../src/game/vehicles/boundary.ts";
 import { RIDE_MODELS, VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { EXHAUST_TIPS } from "../src/game/vehicles/exhaust-tips.ts";
@@ -24,6 +25,20 @@ const variants = [
   ["pickup", "#d9dee0"],
   ["viar", "#2f6fb0"],
 ];
+
+test("engine-off cars emit no exhaust or motor sound while rolling tires still make noise", () => {
+  const pose = { x: 0, z: 0, dx: 1, dz: 0, speed: 6, kind: "car", visualKind: "sedan" };
+  assert(combustionRunning(pose), "NPC traffic has no ignition switch");
+  assert(combustionRunning({ ...pose, engineOn: true }));
+  assert(!combustionRunning({ ...pose, engineOn: true, visualKind: "city-car" }));
+  for (const speed of [0, 6]) {
+    const running = combustionRunning({ ...pose, speed, engineOn: false });
+    assert.equal(running, false);
+    const sound = vehicleSound(speed, pose.kind, !running);
+    assert.equal(sound.motor, 0);
+    assert.equal(sound.tires, vehicleSound(speed, pose.kind).tires);
+  }
+});
 
 test("each road model and cargo variant reaches its own normal and NOS limits", () => {
   const seen = new Set();

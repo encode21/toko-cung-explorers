@@ -64,11 +64,13 @@ try {
     };
   }, root);
   const report = [];
+  const control = (action) => page.locator(`[data-vehicle-drive-action="${action}"]`);
+  const key = control("ignition");
   for (const [name, x, z, yaw, axis, sign] of [
-    ["east", 136, 20, Math.PI / 2, "x", 1],
-    ["west", -52, 20, -Math.PI / 2, "x", -1],
-    ["north", -30, -52, Math.PI, "z", -1],
-    ["south", -30, 52, 0, "z", 1],
+    ["east", 711, 20, Math.PI / 2, "x", 1],
+    ["west", -527, 20, -Math.PI / 2, "x", -1],
+    ["north", -30, -1547, Math.PI, "z", -1],
+    ["south", -30, 879, 0, "z", 1],
   ]) {
     await page.evaluate(
       ({ name, x, z, yaw }) => {
@@ -89,14 +91,29 @@ try {
       { name, x, z, yaw },
     );
     await page.waitForFunction((name) => window.boundaryQA.renderedVehicles.has(name), name);
+    await key.waitFor({ state: "visible" });
+    assert.equal(await key.getAttribute("aria-pressed"), "false");
+    if (name === "east") {
+      await page.keyboard.down("w");
+      await page.waitForTimeout(350);
+      await page.keyboard.up("w");
+      assert.equal(
+        await page.evaluate(() => window.boundaryQA.renderedVehicles.get("east").speed),
+        0,
+      );
+    }
+    // The shared mobile touch surface receives the gesture at the button's position.
+    const box = await key.boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="true"]').waitFor();
     await page.keyboard.down("w");
     await page.waitForFunction(() => window.boundaryQA.useVehicleInput.getState().boundaryWarning);
     await page.locator(".vehicle-boundary-warning").waitFor({ state: "visible" });
     if (name === "east") {
       await page.screenshot({ path: output + "/warning-mobile.png" });
       const warning = await page.locator(".vehicle-boundary-warning").boundingBox();
-      const stick = await page.locator("[data-mobile-joystick]").boundingBox();
-      assert(warning.y + warning.height < stick.y, "warning must leave joystick clear");
+      const wheel = await control("steering").boundingBox();
+      assert(warning.y + warning.height < wheel.y, "warning must leave the wheel clear");
     }
     await page.waitForFunction(
       ({ name, axis, sign, start }) => {
@@ -115,16 +132,12 @@ try {
     }, name);
     if (name === "east") await page.screenshot({ path: output + "/road-limit.png" });
     assert(stopped.depth <= 0, `${name}: entire footprint stops before water`);
-    // Pull the production analog backward to reverse away from the boundary.
+    // Hold the brake pedal at a standstill to reverse away from the boundary.
     const cdp = await page.context().newCDPSession(page);
-    const stick = await page.locator("[data-mobile-joystick]").boundingBox();
-    assert(stick);
-    const touch = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2, id: 1 };
+    const pedal = await control("brake").boundingBox();
+    assert(pedal);
+    const touch = { x: pedal.x + pedal.width / 2, y: pedal.y + pedal.height / 2, id: 1 };
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] });
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [{ ...touch, y: touch.y + 44 }],
-    });
     await page.waitForFunction(() => window.boundaryQA.useVehicleInput.getState().throttle < -0.8);
     await page.waitForFunction(
       ({ name, axis, sign, start }) => {
@@ -152,16 +165,18 @@ try {
           model: "convertible",
           color: "#ffffff",
           revision: 1,
-          pose: { x: 180, y: -0.4, z: 20, yaw: Math.PI / 2, speed: 0 },
+          pose: { x: -550, y: -0.4, z: 0, yaw: -Math.PI / 2, speed: 0 },
           occupants: [{ connectionId: q.connectionId, seat: 0, status: "active" }],
         },
       ],
     });
   });
   await page.waitForFunction(() => window.boundaryQA.renderedVehicles.has("legacy-ocean"));
+  await page.keyboard.press("KeyK");
+  assert.equal(await key.getAttribute("aria-pressed"), "true");
   await page.keyboard.down("s");
   await page.waitForFunction(
-    () => window.boundaryQA.renderedVehicles.get("legacy-ocean").x < 145,
+    () => window.boundaryQA.renderedVehicles.get("legacy-ocean").x > -534,
     null,
     { timeout: 20000 },
   );
@@ -173,7 +188,7 @@ try {
       door: q.vehicleAccess.get("legacy-ocean")?.(0),
     };
   });
-  assert.equal(recovered.pose.y, 0, "old sunken asphalt pose recovers to road level");
+  assert(Math.abs(recovered.pose.y) < 1e-6, "old sunken asphalt pose recovers to road level");
   assert(recovered.door, "driver can leave after reversing to land");
   report.push({ legacyRecovery: recovered });
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -207,8 +222,8 @@ try {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(200);
     const controls = [];
-    for (const action of ["nos", "horn", "exit"]) {
-      const b = await page.locator(`[data-vehicle-drive-action="${action}"]`).boundingBox();
+    for (const action of ["nos", "horn", "exit", "ignition", "steering", "gas", "brake"]) {
+      const b = await control(action).boundingBox();
       assert(
         b &&
           b.width >= 44 &&
@@ -221,7 +236,7 @@ try {
       controls.push(b);
     }
     controls.push(await page.locator(".vehicle-hud").boundingBox());
-    controls.push(await page.locator("[data-mobile-joystick]").boundingBox());
+    assert.equal(await page.locator("[data-mobile-joystick]:visible").count(), 0);
     for (let i = 0; i < controls.length; i++)
       for (let j = i + 1; j < controls.length; j++) {
         const a = controls[i],

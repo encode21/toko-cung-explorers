@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useLayoutEffect, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
 import type { VehiclePart } from "../vehicles";
 import { useGLTF } from "@react-three/drei";
@@ -48,11 +48,25 @@ export function GlbCar({
   const joints = useMemo(() => motionJoints(model), [model]);
   const front = lamps?.front,
     rear = lamps?.rear;
+  // Slider changes reuse the assembled body, wheel meshes and materials.
+  const { source, brakes, color: rimColor, caliper, lift, wheelSizes } = setup ?? {};
   const car = useMemo(
     () =>
-      makeCar(scene, model, color, front && rear ? { front, rear } : undefined, stockColor, setup),
-    [scene, model, color, front, rear, stockColor, setup],
+      makeCar(scene, model, color, front && rear ? { front, rear } : undefined, stockColor, {
+        model,
+        source,
+        brakes,
+        color: rimColor,
+        caliper,
+        lift: 0,
+      }),
+    [scene, model, color, front, rear, stockColor, source, brakes, rimColor, caliper],
   );
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    car.resizeWheels(lift, wheelSizes);
+    invalidate();
+  }, [car, lift, wheelSizes, invalidate]);
   useLayoutEffect(() => {
     if (car.occupants) car.occupants.visible = occupants;
   }, [car, occupants]);
@@ -69,7 +83,7 @@ export function GlbCar({
     for (let i = 0; i < moving.length; i++) animate(joints[i]!, moving[i]!);
     for (let i = 0; i < car.wheels.length; i++) {
       // The steering callback resets each pivot. Keep it level with its caliper.
-      if (setup?.lift) car.wheels[i]!.position.y = car.calipers[i]!.position.y;
+      if (lift || wheelSizes) car.wheels[i]!.position.y = car.calipers[i]!.position.y;
       car.calipers[i]!.rotation.y = car.wheels[i]!.rotation.y;
     }
   });

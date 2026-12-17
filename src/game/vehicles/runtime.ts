@@ -1,3 +1,5 @@
+import { setCarIgnition, useCarControls } from "./car-controls";
+import type { ApproachOrigin } from "./boarding";
 import { rideSpeedLimit } from "./performance";
 import type { RideGearbox } from "../audio/ride-engine-params";
 import { topple, type Fall } from "../world/roadside";
@@ -25,6 +27,7 @@ import { gameUiBlocked } from "@/state/game-ui-store";
 import { confirmLeaveOjek } from "@/game/ojek/store";
 import { getActiveChannel } from "@/net/useWorldChannel";
 import { playHornSfx, playImpactSfx } from "@/game/audio/sfx";
+import { cueRideStarter, preloadRideAudio } from "@/game/audio/ride-engine";
 import { distanceGain } from "@/game/audio/world-acoustics";
 import type { Vector3 } from "three";
 import {
@@ -35,6 +38,7 @@ import {
 } from "./boarding-path";
 import {
   bikeModel,
+  boardingPose,
   vehicleFor,
   vehicleTransitioning,
   type RidePose,
@@ -53,18 +57,56 @@ export const useVehicleInput = create(() => ({
 const NOS_DURATION_MS = 2200;
 const NOS_RECHARGE_MS = 4000;
 
-export function activateVehicleBoost(vehicle: RideVehicle) {
+function seatedDriver(v: RideVehicle) {
+  return v.occupants.find(
+    (s) =>
+      s.seat === 0 && s.status === "active" && (!s.transition || s.transition.phase === "seated"),
+  )?.connectionId;
+}
+
+function controlledVehicle(vehicle: RideVehicle) {
   const current = ownVehicle();
   if (
     current?.id !== vehicle.id ||
     vehicleTransitioning(current) ||
-    !current.occupants.some((seat) => seat.seat === 0 && seat.connectionId === connectionId) ||
+    seatedDriver(current) !== connectionId ||
     !useChannels.getState().playing ||
     gameUiBlocked() ||
     useGame.getState().overlay !== "none" ||
     document.hidden
   )
     return;
+  return current;
+}
+
+function changeIgnition(id: string | null) {
+  setCarIgnition(id);
+  cueRideStarter(id);
+  useVehicleInput.setState({
+    throttle: 0,
+    steer: 0,
+    brake: false,
+    boostVehicleId: null,
+    boostUntil: 0,
+  });
+}
+
+export function toggleCarEngine(vehicle: RideVehicle) {
+  const current = controlledVehicle(vehicle);
+  if (!current || bikeModel(current.model)) return;
+  changeIgnition(useCarControls.getState().vehicleId === current.id ? null : current.id);
+}
+
+/** Losing the driver's seat clears the key, even if the same car is boarded again. */
+export function syncCarDriver(v: RideVehicle | undefined) {
+  const id = useCarControls.getState().vehicleId;
+  if (id && (v?.id !== id || seatedDriver(v) !== connectionId || bikeModel(v.model)))
+    changeIgnition(null);
+}
+
+export function activateVehicleBoost(vehicle: RideVehicle) {
+  const current = controlledVehicle(vehicle);
+  if (!current || !vehicleEngineOn(current)) return;
 
   const now = performance.now();
   const input = useVehicleInput.getState();
@@ -316,19 +358,38 @@ export const renderedVehicleMotion = new Map<
 >();
 export const vehicleAccess = new Map<string, (seat: number) => ApproachPoint | null>();
 export const vehicleWalkClear = new Map<string, ClearVehiclePath>();
+// Share the captured local pose with the wrist solver during the first step.
+export const boardingOrigin = { current: undefined as ApproachOrigin | undefined };
 export const renderedVehicles = new Map<string, RidePose>();
 /** Driver-side jumps: portal destinations persist until their scene mounts and ticks. */
 export const vehicleJumps = new Map<string, RidePose>();
-const packets = new Map<string, { pose: RidePose; seq: number; revision: number; at: number }>();
+const packets = new Map<
+  string,
+  { pose: RidePose; seq: number; revision: number; at: number; engineOn: boolean }
+>();
+
+export function vehicleEngineOn(v: RideVehicle) {
+  if (bikeModel(v.model)) return true;
+  const driver = seatedDriver(v);
+  if (!driver) return false;
+  if (driver === connectionId) return useCarControls.getState().vehicleId === v.id;
+  const packet = packets.get(v.id);
+  if (!packet || packet.revision !== v.revision) return Math.abs(v.pose.speed) > 0.1;
+  return performance.now() - packet.at <= 1000 && packet.engineOn;
+}
+
 let seq = 0,
   lastPublish = 0;
 export function resetVehicles() {
+  setCarIgnition(null);
+  cueRideStarter(null);
   queueImpact(undefined);
   useDents.setState({}, true);
   lastImpact.clear();
   bikeFalls.clear();
   impactCamera.at = -Infinity;
   rideJolt.level = 0;
+  boardingOrigin.current = undefined;
   renderedVehicles.clear();
   renderedVehicleMotion.clear();
   vehicleJumps.clear();
@@ -367,6 +428,7 @@ export function handleVehiclePose(raw: unknown) {
     revision: number;
     driver: string;
     seq: number;
+    engineOn?: boolean;
     pose: RidePose;
   };
   const v = (useMobility.getState().vehicles ?? []).find((v) => v.id === p.id);
@@ -400,7 +462,24 @@ export function handleVehiclePose(raw: unknown) {
     return;
   const old = packets.get(v.id);
   if (old?.revision === v.revision && old.seq >= p.seq) return;
-  packets.set(v.id, { pose: { ...pose }, seq: p.seq, revision: v.revision, at: performance.now() });
+  // Seated passengers only hear a confirmed off → on transition. An initial
+  // packet on joining a running car or recovering a connection is not a key turn.
+  if (
+    p.engineOn === true &&
+    old?.revision === v.revision &&
+    !old.engineOn &&
+    performance.now() - old.at <= 1000 &&
+    ownVehicle()?.id === v.id
+  )
+    cueRideStarter(v.id);
+  packets.set(v.id, {
+    pose: { ...pose },
+    seq: p.seq,
+    revision: v.revision,
+    at: performance.now(),
+    // Older drivers only send motion. Never assume a parked engine is on.
+    engineOn: typeof p.engineOn === "boolean" ? p.engineOn : Math.abs(pose.speed) > 0.1,
+  });
   void followVehicleGang(v, pose);
 }
 export function remoteVehiclePose(v: RideVehicle): RidePose {
@@ -416,7 +495,12 @@ export function remoteVehiclePose(v: RideVehicle): RidePose {
     speed: age > 1 ? 0 : packet.pose.speed,
   };
 }
-export function publishVehiclePose(v: RideVehicle, pose: RidePose, impact = false) {
+export function publishVehiclePose(
+  v: RideVehicle,
+  pose: RidePose,
+  engineOn: boolean,
+  impact = false,
+) {
   // Stop remote extrapolation immediately on rebound.
   if (!impact && performance.now() - lastPublish < 100) return;
   const channel = getActiveChannel();
@@ -431,6 +515,8 @@ export function publishVehiclePose(v: RideVehicle, pose: RidePose, impact = fals
       room: useChannels.getState().lease?.channel,
       revision: v.revision,
       seq: (seq = Math.max(seq + 1, Date.now())),
+      // Cosmetic peer hint only. The server pose still contains movement alone.
+      engineOn,
       pose,
     },
   });
@@ -537,8 +623,11 @@ export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction)
     game.setToast(DOOR_BLOCKED);
     return;
   }
-  // Preserve the normal close-range boarding animation when the seat door is already in reach.
-  if (path.length === 1 && approachDistance(from, door) <= 2) {
+  preloadRideAudio(vehicle.model);
+  // Walk to the handle before the timed gesture. Open seats retain the normal mount range.
+  const seats = VEHICLE_DEFINITIONS[vehicle.model].seats;
+  const reach = seats[seats[seat]?.doorSeat ?? seat]?.hinge ? 0.45 : 2;
+  if (path.length === 1 && approachDistance(from, door) <= reach) {
     await mobilityCommand(action, { vehicleId: vehicle.id, vehicleAccess: door });
     return;
   }
@@ -649,6 +738,21 @@ export function vehicleContextAction(): boolean {
   return true;
 }
 
+export function carBoardingPose(id?: string) {
+  if (!id) return;
+  const v = vehicleFor(useMobility.getState().vehicles ?? [], id);
+  const s = v?.occupants.find((s) => s.connectionId === id);
+  if (!v || !s?.transition || s.transition.phase === "seated") return;
+  return boardingPose(
+    v,
+    s,
+    mobilityNow(),
+    renderedVehicles.get(v.id) ?? v.pose,
+    renderedVehicleMotion.get(v.id),
+    id === connectionId ? boardingOrigin.current : undefined,
+  );
+}
+
 export function driverSeat(id?: string) {
   if (!id) return undefined;
   if (useTruckRoom.getState().mission?.truck?.driver === id)
@@ -660,6 +764,8 @@ export function driverSeat(id?: string) {
 }
 
 export function cancelVehicle() {
+  setCarIgnition(null);
+  cueRideStarter(null);
   useMobility.setState({ vehicleLeaving: true });
   useVehicleInput.setState({
     throttle: 0,

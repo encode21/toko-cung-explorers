@@ -52,6 +52,7 @@ const compiled = ts.transpileModule(
 // Run the production frame callback with a stub scene or the real Rapier road colliders.
 function setup(inside, world = { castShape: () => null, intersectionWithShape: () => null }) {
   const useGang = create(() => ({ inside }));
+  let engineOn = true;
   const useVehicleInput = create(() => ({
     throttle: 0,
     steer: 0,
@@ -131,6 +132,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     RigidBody: "body",
     CuboidCollider: "collider",
     VehicleModel: "vehicle",
+    vehicleEngineOn: () => engineOn,
+    cancelVehicleBoost: () => useVehicleInput.setState({ boostVehicleId: null, boostUntil: 0 }),
     useGang,
     useVehicleInput,
     connectionId: "me",
@@ -160,6 +163,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...maps,
     effects,
     driverPoses,
+    setEngine: (on) => {
+      engineOn = on;
+    },
     useGang,
     useVehicleInput,
     cross: (pose) => {
@@ -187,6 +193,40 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
 
 const city = { x: -34.4, y: 0, z: 18, yaw: 0, speed: 0, gang: null };
 const gang = { x: 6000, y: 0, z: 2997, yaw: 0, speed: 0, gang: 1 };
+
+test("the simulator rejects stale gas and NOS while off but still coasts and brakes", () => {
+  const s = setup(null);
+  const v = {
+    id: "mine",
+    model: "sedan",
+    pose: city,
+    revision: 1,
+    occupants: [{ seat: 0, connectionId: "me", status: "active" }],
+  };
+  const scene = s.mount(v);
+  s.setEngine(false);
+  s.useVehicleInput.setState({ throttle: 1, boostVehicleId: v.id, boostUntil: 5000 });
+  scene.frame();
+  const speed = () => s.renderedVehicles.get(v.id).speed;
+  assert.equal(speed(), 0);
+  assert.equal(s.renderedVehicleMotion.get(v.id).gearbox, undefined);
+  assert.equal(s.trafficVehicles.get("ride-mine").engineOn, false);
+  assert.equal(s.useVehicleInput.getState().boostVehicleId, null);
+  s.setEngine(true);
+  for (let i = 0; i < 60; i++) scene.frame();
+  const running = speed();
+  assert(running > 1);
+  assert.ok(s.renderedVehicleMotion.get(v.id).gearbox);
+  assert.equal(s.trafficVehicles.get("ride-mine").engineOn, true);
+  s.setEngine(false);
+  scene.frame();
+  assert(speed() > 0 && speed() < running);
+  assert.equal(s.renderedVehicleMotion.get(v.id).gearbox, undefined);
+  s.useVehicleInput.setState({ throttle: -1, brake: true });
+  for (let i = 0; i < 90; i++) scene.frame();
+  assert.equal(speed(), 0);
+  scene.unmount();
+});
 
 test("an observer sees braking across pose packets and no skid after a jump", () => {
   const s = setup(null);

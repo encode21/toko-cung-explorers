@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useRim } from "@/game/assets/cars/use-wheel-setup";
-import { Check, CircleCheck, Minus, Plus, RotateCcw } from "lucide-react";
+import { useBrakeKit, useRim } from "@/game/assets/cars/use-wheel-setup";
+import { Check, Minus, Plus, RotateCcw } from "lucide-react";
 import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-sounds";
 import { garasiCommand } from "@/game/garasi/store";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
@@ -8,13 +8,16 @@ import type { RideVehicle } from "@/game/vehicles/model";
 import {
   MAX_HEIGHT,
   CALIPER_COLORS,
-  RIMS,
-  RIM_COLORS,
+  BRAKE_KITS,
+  brakePath,
   minHeight,
+  type WheelTarget,
   sameTuning,
   type VehicleTuning,
 } from "@/game/vehicles/tuning";
 import { GameButton } from "@/ui/game-ui/GamePanel";
+
+import { WorkshopWheels } from "./WorkshopWheels";
 
 const signed = (n: number) => (n > 0 ? "+" : "") + n + " cm";
 
@@ -24,12 +27,16 @@ export function WorkshopTuning({
   draft,
   onChange,
   mode,
+  target,
+  onTarget,
   stopped,
 }: {
   car: RideVehicle;
   applied: VehicleTuning;
   draft: VehicleTuning | null;
   onChange: (draft: VehicleTuning | null) => void;
+  target: WheelTarget;
+  onTarget: (target: WheelTarget) => void;
   mode: "rim" | "brake" | "height";
   stopped: boolean;
 }) {
@@ -37,10 +44,12 @@ export function WorkshopTuning({
   const [error, setError] = useState("");
   const choice = draft ?? applied;
   const changed = !sameTuning(choice, applied);
-  const { rim, rimColor, caliperColor = "stock", height } = choice;
-  const { status, retry } = useRim(rim);
-  const model = RIMS.find((item) => item.id === rim)?.name;
-  const color = RIM_COLORS.find(([hex]) => hex === rimColor)?.[1];
+  const { rim, caliperColor = "stock", height } = choice;
+  const kit = choice.brakeKit ?? "stock";
+  const wheel = useRim(rim);
+  const brakes = useBrakeKit(kit);
+  const waitingForRim = wheel.status !== "ready";
+  const { status, retry } = waitingForRim ? wheel : brakes;
   const min = minHeight(car.model);
   function update(patch: Partial<VehicleTuning> | null) {
     setError("");
@@ -65,63 +74,36 @@ export function WorkshopTuning({
   return (
     <>
       {mode === "rim" ? (
-        <>
-          <div>
-            <p className="workshop-setting">
-              Model velg <b>{model}</b>
-            </p>
-            <div className="workshop-rims" role="group" aria-label="Model velg">
-              {RIMS.map(({ id, name }) => (
-                <button
-                  key={id}
-                  type="button"
-                  title={name}
-                  aria-label={name}
-                  aria-pressed={rim === id}
-                  disabled={busy}
-                  onClick={() => update({ rim: id })}
-                >
-                  {id === "stock" ? (
-                    <>
-                      <RotateCcw size={20} aria-hidden />
-                      Bawaan
-                    </>
-                  ) : (
-                    <img src={"/assets/vehicles/rims/" + id + ".webp"} alt="" draggable={false} />
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="workshop-setting">
-              Warna velg <b>{color}</b>
-            </p>
-            <div className="workshop-swatches wheel-colors" role="group" aria-label="Warna velg">
-              {RIM_COLORS.map(([hex, name]) => (
-                <button
-                  key={hex}
-                  type="button"
-                  title={name}
-                  aria-label={name}
-                  aria-pressed={rimColor === hex}
-                  disabled={busy}
-                  onClick={() => update({ rimColor: hex })}
-                >
-                  <span style={{ backgroundColor: hex === "stock" ? "#f2e7db" : hex }}>
-                    {hex === "stock" ? (
-                      <RotateCcw size={16} aria-hidden />
-                    ) : (
-                      rimColor === hex && <Check size={17} strokeWidth={3} aria-hidden />
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
+        <WorkshopWheels
+          choice={choice}
+          target={target}
+          busy={busy}
+          update={update}
+          onTarget={onTarget}
+        />
       ) : mode === "brake" ? (
-        <div>
+        <div className="workshop-kit">
+          <h3>Paket rem</h3>
+          <div className="workshop-presets workshop-kits" role="group" aria-label="Paket rem">
+            {BRAKE_KITS.map(({ id, name }) => (
+              <button
+                key={id}
+                type="button"
+                disabled={busy}
+                aria-pressed={kit === id}
+                onClick={() => {
+                  if (id !== kit) update({ brakeKit: id, caliperColor: "stock" });
+                }}
+              >
+                {id === "stock" ? (
+                  <RotateCcw size={22} aria-hidden />
+                ) : (
+                  <img src={brakePath(id, "webp")} alt="" draggable={false} />
+                )}
+                {name}
+              </button>
+            ))}
+          </div>
           <div className="workshop-setting">
             <b>Warna kaliper BBK</b>
             <button
@@ -157,6 +139,7 @@ export function WorkshopTuning({
         </div>
       ) : (
         <div className="workshop-height">
+          <h3>Suspensi</h3>
           <p className="workshop-setting">
             Tinggi suspensi <b>{signed(height)}</b>
           </p>
@@ -216,20 +199,11 @@ export function WorkshopTuning({
         </div>
       )}
       <div className="workshop-install" data-rim-status={status}>
-        <p role="status">
-          {status === "loading" ? (
-            "Memuat velg…"
-          ) : status === "error" ? (
-            "Velg gagal dimuat"
-          ) : changed ? (
-            "Pratinjau"
-          ) : (
-            <>
-              <CircleCheck size={15} aria-hidden /> Terpasang
-            </>
-          )}
-          <span>{mode === "rim" ? "Suspensi " + signed(height) : model + " · " + color}</span>
-        </p>
+        {status === "error" && (
+          <p className="workshop-error" role="alert">
+            {waitingForRim ? "Velg gagal dimuat" : "Rem gagal dimuat"}
+          </p>
+        )}
         {error && (
           <p className="workshop-error" role="alert">
             {error}
@@ -245,7 +219,15 @@ export function WorkshopTuning({
               disabled={!changed || busy || !stopped || status !== "ready"}
               onClick={() => void install()}
             >
-              {busy ? "Memasang…" : !stopped ? "Menyinkronkan…" : "Pasang gratis"}
+              {status === "loading"
+                ? waitingForRim
+                  ? "Memuat velg…"
+                  : "Memuat rem…"
+                : busy
+                  ? "Memasang…"
+                  : !stopped
+                    ? "Menyinkronkan…"
+                    : "Pasang gratis"}
             </GameButton>
           )}
           <GameButton

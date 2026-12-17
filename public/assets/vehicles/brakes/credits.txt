@@ -1,0 +1,22 @@
+Workshop brake assemblies
+
+sport.glb / sport.webp
+Brake Disk and Caliper
+Author: Vladi (https://sketchfab.com/vladivpg)
+Source: https://sketchfab.com/3d-models/brake-disk-and-caliper-5feda9dbf20a49cf9fd29d550e55e4b9
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: brake_disk_and_caliper.glb
+Changes: Aligned, centered and resized for the in-game wheel assembly. Separated the moving disc from the stationary caliper, marked the paintable housing, retained original PBR materials and compressed the geometry. The thumbnail is a new render of the adapted assembly.
+
+brembo.glb / brembo.webp
+Brake Disk and Caliper
+Author: Vladi (https://sketchfab.com/vladivpg)
+Source: https://sketchfab.com/3d-models/brake-disk-and-caliper-5feda9dbf20a49cf9fd29d550e55e4b9
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: brake_disk_and_caliper.glb
+FREE - Brake Caliper Brembo
+Author: Unity Fan youtube channel (https://sketchfab.com/unityfan777)
+Source: https://sketchfab.com/3d-models/free-brake-caliper-brembo-39980ecb6a474ba38b1cf8e7df411a56
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: free_-_brake_caliper_brembo.glb
+Changes: Aligned, centered and resized for the in-game wheel assembly. Separated the moving disc from the stationary caliper, marked the paintable housing, retained original PBR materials and compressed the geometry. Paired the original disc by Vladi with the caliper by Unity Fan youtube channel. Increased the gap under the caliper logo slightly to avoid flicker. The thumbnail is a new render of the adapted assembly.

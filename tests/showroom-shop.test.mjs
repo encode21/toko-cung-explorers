@@ -8,13 +8,14 @@ import { isShowroomRoom, SHOWROOM_ROOM, SHOWROOM_ROOM_SPAWN } from "../src/game/
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
 import { SHOWROOM_GEAR_ANCHOR } from "../src/game/showroom/gear-display.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { isMotorcycle } from "../src/game/vehicles/motorcycles.ts";
 
 const source = readFileSync(new URL("../src/game/showroom/shop.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source.replace(/^import [\s\S]*?;$/gm, ""), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
 
-function setup() {
+function setup(overrides = {}) {
   const useGame = create(() => ({ playerPos: [350, 0.83, 355], pendingTeleport: null }));
   let sheet = null;
   let registered = [0, 0.83, 0],
@@ -30,6 +31,7 @@ function setup() {
     SHOWROOM_EXHIBITS,
     SHOWROOM_GEAR_ANCHOR,
     VEHICLE_DEFINITIONS,
+    isMotorcycle,
     useHud: { getState: () => ({ setSheet: (next) => (sheet = next) }) },
     useGame,
     connectionId: "me",
@@ -50,6 +52,7 @@ function setup() {
       );
       return snapshot;
     },
+    ...overrides,
   });
   return { ...exports, useGame, snapshot, sheet: () => sheet, requests: () => requests };
 }
@@ -58,6 +61,48 @@ test("opening the showroom waits for an older poll and registers the new locatio
   const s = setup();
   assert.equal(await s.loadShowroomCatalog(), s.snapshot);
   assert.equal(s.requests(), 1);
+});
+
+test("the register rings once after the server confirms the exact car in either catalog", async () => {
+  for (const [kind, itemId] of [
+    ["showroom", "cung-raptor"],
+    ["car", "kancil"],
+  ]) {
+    let rings = 0;
+    const payment = Promise.withResolvers();
+    const shop = setup({
+      garasiCommand: () => payment.promise,
+      warungCommand: async () => {},
+      playCashRegister: () => rings++,
+    });
+    const purchase = shop.purchaseShowroomItem(kind, itemId, "request");
+    assert.equal(rings, 0);
+    payment.resolve({ garasi: { owned: [{ kind, itemId }] } });
+    assert.equal(await purchase, true);
+    assert.equal(rings, 1);
+  }
+});
+
+test("failed orders, unrelated ownership, gear and motorcycles stay silent", async () => {
+  const shop = setup({
+    garasiCommand: async (_, { itemId }) =>
+      itemId === "missing"
+        ? undefined
+        : {
+            garasi: {
+              owned: [
+                { kind: "showroom", itemId: "cung-eclipse" },
+                { kind: "helmet", itemId: "red" },
+              ],
+            },
+          },
+    warungCommand: async () => {},
+    playCashRegister: () => assert.fail("unexpected register sound"),
+  });
+  assert.equal(await shop.purchaseShowroomItem("car", "missing", "a"), false);
+  assert.equal(await shop.purchaseShowroomItem("showroom", "cung-raptor", "b"), false);
+  assert.equal(await shop.purchaseShowroomItem("showroom", "cung-eclipse", "c"), true);
+  assert.equal(await shop.purchaseShowroomItem("helmet", "red", "d"), true);
 });
 
 test("leaving or teleporting out of the showroom does not ask for its catalog", async () => {

@@ -1,6 +1,20 @@
+import {
+  boardingAnchor,
+  boardingDoor,
+  boardingProgress,
+  doorGrip,
+  transitionProgress,
+  ease,
+  doorOpening,
+  type ApproachOrigin,
+  type CarBoardingPose,
+} from "./boarding.ts";
+import { chassisLift } from "../assets/cars/wheel-sizing.ts";
+import { getWheelSizes } from "./tuning.ts";
+export { doorAngle, slideDoor, transitionProgress, type CarBoardingPose } from "./boarding.ts";
 import { vehiclePerformance } from "./performance.ts";
 import { bikeFall, fallAnimation, thrownRider } from "./bike-fall.ts";
-import { vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
+import { VEHICLE_DEFINITIONS, vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
 import type { RiderStyle } from "../garasi/rider-gear";
 import type { VehicleTuning } from "./tuning";
 export type RideModel = (typeof import("./definitions").RIDE_MODELS)[number];
@@ -26,6 +40,8 @@ export type VehicleAction =
 export interface SeatTransition {
   phase: "entering" | "seated" | "exiting";
   startedAt: number;
+  /** Client display clock only. Never sent with a vehicle command. */
+  visualStartedAt?: number;
   durationMs: number;
   from: [number, number, number];
   to: [number, number, number];
@@ -66,41 +82,16 @@ export function vehicleFor(vehicles: RideVehicle[], id: string) {
 export function vehicleTransitioning(v: RideVehicle) {
   return v.occupants.some((s) => s.transition && s.transition.phase !== "seated");
 }
-export function transitionProgress(s: RideSeat, now: number) {
-  const t = s.transition;
-  return !t || t.phase === "seated"
-    ? 1
-    : Math.max(0, Math.min(1, (now - t.startedAt) / t.durationMs));
-}
-export function doorAngle(s: RideSeat | undefined, now: number) {
-  if (!s?.transition || s.transition.phase === "seated") return 0;
-  const u = transitionProgress(s, now);
-  return Math.max(0, Math.min(1, (u - 0.16) / 0.16, (1 - u) / 0.18)) * 1.05;
-}
-const smooth = (n: number) => {
-  const a = Math.max(0, Math.min(1, n));
-  return a * a * (3 - 2 * a);
-};
-
-/** Apply a two-stage rail motion to a panel reset to its closed position.
- * Leave the opening clear for the entire boarding interval (0.32–0.76). */
-export function slideDoor(
-  position: { x: number; z: number },
-  travel: { x: number; z: number },
-  occupant: RideSeat | undefined,
-  now: number,
-) {
-  if (!occupant?.transition || occupant.transition.phase === "seated") return;
-  const u = transitionProgress(occupant, now);
-  const open = Math.min((u - 0.04) / 0.28, (1 - u) / 0.24);
-  position.x += travel.x * smooth(open / 0.28);
-  position.z += travel.z * smooth((open - 0.18) / 0.82);
-}
-
 export function rideAnimation(v: RideVehicle, id: string, now: number) {
   const s = v.occupants.find((s) => s.connectionId === id)!;
   const fall = bikeFall(v, now);
   if (fall?.exits[s.seat]) return fallAnimation(now - fall.at);
+  if (boardingDoor(v, s)) {
+    const p = boardingProgress(s, now);
+    if (p < 0.22) return s.transition?.phase === "entering" ? ("Walk" as const) : ("Idle" as const);
+    if (p < 0.81) return "RideBoard" as const;
+    return s.seat === 0 ? ("RideDrive" as const) : ("RidePassenger" as const);
+  }
   const u = transitionProgress(s, now);
   if (s.transition?.phase === "entering" && u < 0.27) return "Walk" as const;
   if (s.transition?.phase === "exiting" && u > 0.76) return "Idle" as const;
@@ -112,28 +103,59 @@ export function rideAnimation(v: RideVehicle, id: string, now: number) {
       ? ("RideDrive" as const)
       : ("RidePassenger" as const);
 }
+function rideLift(v: RideVehicle) {
+  if (!v.tuning) return 0;
+  return chassisLift(v.model, v.tuning.height, v.tuning.wheelSizes && getWheelSizes(v.tuning));
+}
+
+export function boardingPose(
+  v: RideVehicle,
+  s: RideSeat,
+  now: number,
+  pose = v.pose,
+  visual: SeatMotion = { lift: 0, roll: 0 },
+  origin?: ApproachOrigin,
+): CarBoardingPose | undefined {
+  const door = boardingDoor(v, s);
+  if (!door) return;
+  const anchor = rideSeatPose(v, pose, s.connectionId, now, visual, origin);
+  const progress = boardingProgress(s, now);
+  return {
+    progress,
+    exiting: s.transition!.phase === "exiting",
+    side: Math.sign(door.door[0]),
+    seat: VEHICLE_DEFINITIONS[v.model].seats[s.seat]!,
+    driver: s.seat === 0,
+    open: doorOpening(door, progress),
+    handle: doorGrip(door, s, now, pose, anchor, visual.lift + rideLift(v)),
+  };
+}
+
 export function rideSeatPose(
   v: RideVehicle,
   p: RidePose,
   id: string,
   now = Infinity,
   visual: SeatMotion = { lift: 0, roll: 0 },
+  origin?: ApproachOrigin,
 ) {
   const occupant = v.occupants.find((s) => s.connectionId === id)!;
   const target = vehicleSeatAnchor(
     v.model,
     p,
     occupant?.seat ?? 0,
-    v.tuning?.height ? { ...visual, lift: visual.lift + v.tuning.height / 100 } : visual,
+    v.tuning ? { ...visual, lift: visual.lift + rideLift(v) } : visual,
   );
   const fall = bikeFall(v, now);
   if (occupant && fall?.exits[occupant.seat]) return thrownRider(fall, occupant.seat, target, now);
   const t = occupant?.transition;
   if (!t || t.phase === "seated") return target;
+  const door = boardingDoor(v, occupant);
+  if (door) return boardingAnchor(p, t, door, target, boardingProgress(occupant, now), origin);
   const u = transitionProgress(occupant, now);
   const outside = { x: t.to[0], y: t.to[1], z: t.to[2], ry: p.yaw, rz: 0 };
   if (t.phase === "entering" && u < 0.27) {
-    const a = smooth(u / 0.27);
+    const a = ease(0, 0.27, u);
     return {
       x: t.from[0] + (outside.x - t.from[0]) * a,
       y: t.from[1] + (outside.y - t.from[1]) * a,
@@ -143,7 +165,7 @@ export function rideSeatPose(
       rz: 0,
     };
   }
-  const a = smooth((u - 0.32) / 0.44),
+  const a = ease(0.32, 0.76, u),
     seated = t.phase === "entering" ? a : 1 - a,
     from = t.phase === "entering" ? outside : target,
     to = t.phase === "entering" ? target : outside;

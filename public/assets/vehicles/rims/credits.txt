@@ -31,3 +31,67 @@ Source: https://sketchfab.com/3d-models/enkei-nt03m-wheels-6d31c56557b945a5abd40
 License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 User-provided file: enkei_nt03m_wheels.glb
 Changes: Extracted a single alloy wheel, centered and aligned it along +X, adjusted depth, optimized geometry, and replaced the original finishes with recolorable paint, polished metal and trim. The thumbnail is a new render of the adapted wheel.
+
+work-vs-xx.glb / work-vs-xx.webp
+Work VS-XX car rim
+Author: LynxCG (https://sketchfab.com/doggydog12)
+Source: https://sketchfab.com/3d-models/work-vs-xx-car-rim-cd28ccf9dc7f4241806ec33525e3cf7e
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: work_vs-xx_car_rim.glb
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. The thumbnail is a new render of the adapted wheel.
+
+e30-m5.glb / e30-m5.webp
+E30 M5 Rim
+Author: Arun Babu (https://sketchfab.com/arunvallikod)
+Source: https://sketchfab.com/3d-models/e30-m5-rim-348888178edf41309f2c25458a8b0deb
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: e30_m5_rim.glb
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. The thumbnail is a new render of the adapted wheel.
+
+mst-fission-718.glb / mst-fission-718.webp
+rim whell
+Author: diyor1fer (https://sketchfab.com/diyor1fer)
+Source: https://sketchfab.com/3d-models/rim-whell-bcb0fb57d1b74bfe9b0ef7eff8995d6d
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: rim_whell.glb (identical to rim_whell (4).glb)
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. Omitted the built-in brake assembly to fit the vehicle brakes. The thumbnail is a new render of the adapted wheel.
+
+mst-faster-gt-715.glb / mst-faster-gt-715.webp
+rim whell
+Author: diyor1fer (https://sketchfab.com/diyor1fer)
+Source: https://sketchfab.com/3d-models/rim-whell-a9bd172c264c48018893233fd00399ca
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: rim_whell (1).glb
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. Omitted the built-in brake assembly to fit the vehicle brakes. The thumbnail is a new render of the adapted wheel.
+
+mst-demon-716.glb / mst-demon-716.webp
+rim whell
+Author: diyor1fer (https://sketchfab.com/diyor1fer)
+Source: https://sketchfab.com/3d-models/rim-whell-1b29a82b0c5949f3b47b0949fbcf00e3
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: rim_whell (2).glb
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. Omitted the built-in brake assembly to fit the vehicle brakes. The thumbnail is a new render of the adapted wheel.
+
+n40-ck11.glb / n40-ck11.webp
+rim whell
+Author: diyor1fer (https://sketchfab.com/diyor1fer)
+Source: https://sketchfab.com/3d-models/rim-whell-e5cc828c350d4db9bfb4677d2213157c
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: rim_whell (3).glb
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. Omitted the built-in brake assembly to fit the vehicle brakes. The thumbnail is a new render of the adapted wheel.
+
+bbs-rims.glb / bbs-rims.webp
+BBS Rims
+Author: Lame3D models (https://sketchfab.com/Lame3dModels)
+Source: https://sketchfab.com/3d-models/bbs-rims-4c3aef18cdbe4f3883866aad94d9f345
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: bbs_rims.glb
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. Re-encoded the 4K normal texture losslessly and reduced constant-color maps to uniform swatches. The thumbnail is a new render of the adapted wheel.
+
+advan-gt.glb / advan-gt.webp
+Yokohama advan racing gt
+Author: maure (https://sketchfab.com/maure)
+Source: https://sketchfab.com/3d-models/yokohama-advan-racing-gt-4cc5cdb1a9314b32a09c2e8144e144ec
+License: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+User-provided file: yokohama_advan_racing_gt.glb
+Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. Omitted the built-in brake assembly and tyre. Adapted wheel and preview under the same CC BY-NC-SA 4.0 license. The thumbnail is a new render of the adapted wheel.

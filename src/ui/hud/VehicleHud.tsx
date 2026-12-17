@@ -3,11 +3,14 @@ import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { Car, Flame, Megaphone, Users } from "lucide-react";
 import { useMobility, mobilityCommand } from "@/game/mobility/store";
-import { bikeFalls } from "@/game/vehicles/bike-fall";
+import { useCarControls } from "@/game/vehicles/car-controls";
+import { CarPedals, CarWheel, IgnitionKey } from "./CarControls";
+import { useCarPointers } from "./car-gestures";
 import { bikeModel, vehicleFor } from "@/game/vehicles/model";
 import { RIDE_REDLINE } from "@/game/audio/ride-engine-params";
 import {
   activateVehicleBoost,
+  toggleCarEngine,
   boardVehicle,
   honk,
   renderedVehicles,
@@ -47,9 +50,9 @@ export function VehicleHud() {
   const driver = v.occupants.find((s) => s.seat === 0)?.connectionId;
   const ownDriver = driver === connectionId;
   const phase = v.occupants.find((s) => s.connectionId === connectionId)?.transition?.phase;
-  if (phase === "exiting" && bikeFalls.has(v.id)) return null;
+  if (phase === "entering" || phase === "exiting") return null;
   const approachingDoor = invitation?.id === boardingVehicleId;
-  const seated = !invitation && phase !== "entering" && phase !== "exiting";
+  const seated = !invitation;
   const name = (id: string) => roster.find((r) => r.id === id)?.name ?? "Pemain";
   const pose = renderedVehicles.get(v.id) ?? v.pose;
   const available = roster.filter((r) => {
@@ -65,13 +68,7 @@ export function VehicleHud() {
   const capacity = VEHICLE_DEFINITIONS[v.model].seats.length;
   const free = v.occupants.length + (ojekOrder ? 1 : 0) < capacity;
   // Mengemudi biasa tanpa info lain: tidak perlu kartu status (layar sudah ramai).
-  const plainDriving =
-    ownDriver &&
-    !ojekOrder &&
-    !approachingDoor &&
-    !invitation &&
-    phase !== "entering" &&
-    phase !== "exiting";
+  const plainDriving = ownDriver && !ojekOrder && seated;
   return (
     <>
       {seated && <VehicleDriveControls vehicle={v} driver={ownDriver} busy={state.busy} />}
@@ -86,13 +83,9 @@ export function VehicleHud() {
                   ? "Menuju pintu kendaraan…"
                   : invitation
                     ? `${name(driver!)} mengajakmu ${bikeModel(v.model) ? "bonceng" : "ikut"}`
-                    : phase === "entering"
-                      ? "Sedang naik…"
-                      : phase === "exiting"
-                        ? "Sedang turun…"
-                        : ownDriver && ojekOrder
-                          ? `Ojol · antar ke ${ojekOrder.dropoff.name}`
-                          : `Menumpang bersama ${name(driver!)}`}
+                    : ownDriver && ojekOrder
+                      ? `Ojol · antar ke ${ojekOrder.dropoff.name}`
+                      : `Menumpang bersama ${name(driver!)}`}
               </span>
             )}
             {invitation && (
@@ -131,11 +124,15 @@ export function VehicleHud() {
                 </GameButton>
               </>
             )}
-            {ownDriver && boundaryWarning && phase !== "entering" && phase !== "exiting" && (
+            {ownDriver && boundaryWarning && (
               <div className="vehicle-boundary-warning" role="status">
                 <strong>Batas area kendaraan · Putar balik</strong>
                 <span className="vehicle-boundary-keyboard">Tekan S untuk mundur, lalu belok.</span>
-                <span className="vehicle-boundary-touch">Tarik analog ke bawah, lalu belok.</span>
+                <span className="vehicle-boundary-touch">
+                  {bikeModel(v.model)
+                    ? "Tarik analog ke bawah, lalu belok."
+                    : "Tahan rem untuk mundur, lalu belok."}
+                </span>
               </div>
             )}
           </div>
@@ -154,6 +151,9 @@ function VehicleDriveControls({
   driver: boolean;
   busy: boolean;
 }) {
+  const car = driver && !bikeModel(vehicle.model);
+  const pointers = useCarPointers(car);
+  const running = useCarControls((s) => s.vehicleId === vehicle.id);
   const submitting = useContextActionState((s) => s.busy);
   const boostUntil = useVehicleInput((s) => s.boostUntil);
   const boostReadyAt = useVehicleInput((s) => s.boostReadyAt);
@@ -172,16 +172,19 @@ function VehicleDriveControls({
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
-        event.code !== "KeyH" ||
         event.repeat ||
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
         target?.closest("input, textarea, select, [contenteditable]")
       )
         return;
-      honk(vehicle);
+      if (event.code === "KeyH") honk(vehicle);
+      if (car && event.code === "KeyK") toggleCarEngine(vehicle);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [driver, vehicle]);
+  }, [driver, vehicle, car]);
 
   const bike = bikeModel(vehicle.model);
   const boostLabel =
@@ -194,11 +197,13 @@ function VehicleDriveControls({
 
   return (
     <div
-      className="vehicle-drive-controls"
+      {...pointers}
+      className={car ? "vehicle-drive-controls car-drive-controls" : "vehicle-drive-controls"}
       role="group"
       aria-label="Kontrol kendaraan"
       data-hud-control
     >
+      {car && <CarWheel />}
       {driver && <Speedometer />}
       <div className="vehicle-drive-buttons">
         {driver && (
@@ -220,7 +225,7 @@ function VehicleDriveControls({
               data-boost-state={boostState}
               aria-label={boostLabel}
               title={boostLabel}
-              disabled={boostState !== "ready"}
+              disabled={(car && !running) || boostState !== "ready"}
               onClick={() => activateVehicleBoost(vehicle)}
             >
               <Flame aria-hidden />
@@ -238,6 +243,12 @@ function VehicleDriveControls({
         >
           <VehicleExitIcon />
         </button>
+        {car && (
+          <>
+            <IgnitionKey running={running} onToggle={() => toggleCarEngine(vehicle)} />
+            <CarPedals running={running} />
+          </>
+        )}
       </div>
     </div>
   );

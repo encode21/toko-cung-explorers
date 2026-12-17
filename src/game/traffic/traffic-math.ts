@@ -1,3 +1,4 @@
+import { vehiclePerformance } from "../vehicles/performance.ts";
 import type { Point } from "../world/outdoor-layout.ts";
 
 export type VehicleKind = "car" | "truck" | "motorcycle";
@@ -11,7 +12,13 @@ export type VehiclePose = Point & {
   halfLength?: number;
   kind?: VehicleKind;
   visualKind?: import("../vehicles/definitions").VehicleKind;
+  /** Only player vehicles have an ignition switch. NPC traffic runs continuously. */
+  engineOn?: boolean;
 };
+
+export function combustionRunning(v: VehiclePose) {
+  return v.engineOn !== false && !vehiclePerformance(v.visualKind).electric;
+}
 
 export type TrafficPoint = Point & { y?: number };
 /** Ground traffic and the avatar capsule must share a vertical level (JPO is five metres up). */

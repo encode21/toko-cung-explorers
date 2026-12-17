@@ -2,11 +2,58 @@ import { useState } from "react";
 import { Check, CircleCheck, RotateCcw } from "lucide-react";
 import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-sounds";
 import { garasiCommand, useGarasi } from "@/game/garasi/store";
+import { bodyPaintId, changeChannel, rgbPaint } from "@/game/garasi/paint";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
+import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import type { RideVehicle } from "@/game/vehicles/model";
 import { warungCommand } from "@/game/warung/store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
+import "./workshop-paint.css";
+
+const channels = ["Merah (R)", "Hijau (G)", "Biru (B)"];
+
+function RgbPicker({
+  color,
+  disabled,
+  onPick,
+}: {
+  color: string;
+  disabled: boolean;
+  onPick: (color: string) => void;
+}) {
+  return (
+    <div className="workshop-rgb" role="group" aria-label="Cat RGB">
+      <label className="workshop-picker">
+        <span aria-hidden style={{ backgroundColor: color }} />
+        RGB
+        <input
+          type="color"
+          aria-label="Pilih warna RGB"
+          value={color}
+          disabled={disabled}
+          onChange={(e) => onPick(e.currentTarget.value)}
+        />
+      </label>
+      {channels.map((name, index) => (
+        <label key={name}>
+          {"RGB"[index]}
+          <input
+            type="number"
+            inputMode="numeric"
+            aria-label={name}
+            value={parseInt(color.slice(1 + index * 2, 3 + index * 2), 16)}
+            min={0}
+            max={255}
+            disabled={disabled}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => onPick(changeChannel(color, index, Number(e.currentTarget.value)))}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
 
 export function WorkshopPaint({
   car,
@@ -45,8 +92,14 @@ export function WorkshopPaint({
     price: 0,
   };
   const paints = [stock, ...data.catalog.paint];
+  const rgbPrice = hasMotorcycleBody(car.model) ? undefined : data.catalog.rgbPaintPrice;
+  const saved = data.garasi.owned.flatMap(({ kind, itemId }) => {
+    const paint = kind === "paint" && rgbPaint(itemId, rgbPrice);
+    return paint ? [paint] : [];
+  });
   const appliedId = car.paintId ?? "stock";
-  const selected = paints.find((item) => item.id === (previewId ?? appliedId)) ?? stock;
+  const id = previewId ?? appliedId;
+  const selected = paints.find((item) => item.id === id) ?? rgbPaint(id, rgbPrice) ?? stock;
   const applied = selected.id === appliedId;
   const owned = data.garasi.owned.some(
     (item) => item.kind === "paint" && item.itemId === selected.id,
@@ -56,7 +109,7 @@ export function WorkshopPaint({
 
   function choose(id: string | null) {
     setMessage("");
-    onPreview(id);
+    onPreview(id === appliedId ? null : id);
   }
 
   async function applyPaint() {
@@ -83,28 +136,47 @@ export function WorkshopPaint({
     void garasiCommand("read");
   }
 
+  const swatch = ({ id, color, name }: typeof stock) => (
+    <button
+      key={id}
+      type="button"
+      aria-pressed={selected.id === id}
+      aria-label={name}
+      title={name}
+      disabled={busy}
+      onClick={() => choose(id)}
+    >
+      <span style={{ backgroundColor: color }}>
+        {id === "stock" ? (
+          <RotateCcw size={17} aria-hidden />
+        ) : (
+          selected.id === id && <Check size={19} strokeWidth={3} aria-hidden />
+        )}
+      </span>
+    </button>
+  );
+
   return (
     <>
-      <div className="workshop-swatches" role="group" aria-label="Pilihan cat">
-        {paints.map(({ id, color, name }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={selected.id === id}
-            aria-label={name}
-            title={name}
+      <div className="workshop-body-paint">
+        <div className="workshop-swatches" role="group" aria-label="Pilihan cat">
+          {paints.map(swatch)}
+        </div>
+        {rgbPrice !== undefined && (
+          <RgbPicker
+            color={selected.color}
             disabled={busy}
-            onClick={() => choose(id === appliedId ? null : id)}
-          >
-            <span style={{ backgroundColor: color }}>
-              {id === "stock" ? (
-                <RotateCcw size={17} aria-hidden />
-              ) : (
-                selected.id === id && <Check size={19} strokeWidth={3} aria-hidden />
-              )}
-            </span>
-          </button>
-        ))}
+            onPick={(color) => choose(bodyPaintId(paints, color))}
+          />
+        )}
+        {saved.length > 0 && (
+          <div className="workshop-saved">
+            RGB saya
+            <div className="workshop-swatches" role="group" aria-label="RGB saya">
+              {saved.map(swatch)}
+            </div>
+          </div>
+        )}
       </div>
       <div className="workshop-bill" aria-live="polite">
         <div>

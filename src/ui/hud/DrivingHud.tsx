@@ -1,17 +1,8 @@
 import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert } from "@/game/traffic/police";
 import { useMobility } from "@/game/mobility/store";
-import { useState } from "react";
-import {
-  ArrowUp,
-  CornerUpLeft,
-  CornerUpRight,
-  Menu,
-  MessageSquare,
-  Footprints,
-  Smartphone,
-  Undo2,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, CornerUpLeft, CornerUpRight, Footprints, Undo2 } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useDriveGuide } from "@/game/navigation/drive-guide";
@@ -20,6 +11,9 @@ import { nextTurn, streetAt } from "@/game/navigation/roads";
 import { JAKARTA_DISTRICTS } from "@/game/world/jakarta";
 import { useGang } from "@/game/gang/store";
 import { Minimap } from "@/ui/minimap/Minimap";
+import { HudMenuArtwork } from "./HudMenuArtwork";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { PhoneShortcut } from "./PhoneShortcut";
 import { UtilityBar } from "./UtilityBar";
 import { StopGuidanceButton } from "./StopGuidanceButton";
 import "./driving-hud.css";
@@ -40,6 +34,22 @@ const distance = (m: number) =>
 
 export function DrivingHud({ touch }: { touch: boolean }) {
   const [open, toggle] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!menu.current?.contains(event.target as Node)) toggle(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") toggle(false);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
   const setSheet = useHud((s) => s.setSheet);
   const [x, y, z] = useGame((s) => s.playerPos);
   const pilot = useMountain((s) => s.flight?.pilot);
@@ -131,21 +141,46 @@ export function DrivingHud({ touch }: { touch: boolean }) {
           )}
         </div>
       )}
-      <div className="drive-actions" data-hud-control>
-        <UtilityBar />
-        <button aria-label="Chat" onClick={() => setSheet("chat")}>
-          <MessageSquare />
+      <UtilityBar />
+      <div
+        className="drive-actions"
+        ref={menu}
+        data-hud-control
+        onMouseDown={(e) => {
+          if (e.button === 0) e.preventDefault();
+        }}
+      >
+        <button
+          type="button"
+          className="mmo-side-button"
+          aria-label="Chat"
+          onClick={() => setSheet("chat")}
+        >
+          <PhoneAppArtwork kind="cungchat" />
+          <span className="mmo-side-label">Chat</span>
         </button>
-        <button aria-label="Handphone" onClick={() => setSheet("phone")}>
-          <Smartphone />
-        </button>
-        <button aria-label="Menu" aria-expanded={open} onClick={() => toggle(!open)}>
-          <Menu />
+        <PhoneShortcut onClick={() => setSheet("phone")} />
+        <button
+          type="button"
+          className="mmo-side-button"
+          aria-label="Menu"
+          aria-expanded={open}
+          onClick={() => toggle(!open)}
+        >
+          <HudMenuArtwork kind="menu" />
+          <span className="mmo-side-label">Menu</span>
         </button>
         {open && (
-          <nav>
+          <nav aria-label="Menu berkendara">
             {links.map(([id, label]) => (
-              <button key={id} onClick={() => setSheet(id)}>
+              <button type="button" key={id} onClick={() => setSheet(id)}>
+                {id === "beginner-guide" ? (
+                  <img src="/assets/beginner-guide/koko-cung.webp" alt="" draggable={false} />
+                ) : id === "delivery" || id === "kulakan-book" ? (
+                  <HudMenuArtwork kind={id} />
+                ) : (
+                  <PhoneAppArtwork kind={id} />
+                )}
                 {label}
               </button>
             ))}

@@ -6,61 +6,85 @@ import type { Group } from "three";
 import type { VehicleKind } from "../../vehicles/definitions";
 import {
   RIMS,
+  BRAKE_KITS,
+  brakePath,
   STOCK_TUNING,
   supportsTuning,
-  minHeight,
-  MAX_HEIGHT,
+  getWheelSizes,
+  sameWheelSize,
+  STOCK_SIZE,
   rimPath,
   type RimId,
+  type BrakeKit,
   type VehicleTuning,
 } from "../../vehicles/tuning";
+import { chassisLift } from "./wheel-sizing";
 import type { WheelSetup } from "./rims";
 
-// One shared source per catalog rim. Leave the stock wheels in place while
-// loading so an unavailable asset never suspends an entire car or preview.
-type RimState = { status: "loading" | "ready" | "error"; source?: Group };
-const useRims = create<Partial<Record<RimId, RimState>>>(() => ({
+// Share immutable sources across the workshop, garage and road. A slow
+// download should never suspend the entire car or replace its stock parts.
+type PartState = { status: "loading" | "ready" | "error"; source?: Group };
+const useParts = create<Record<string, PartState>>(() => ({
   stock: { status: "ready" },
 }));
 let loader: GLTFLoader | undefined;
-async function loadRim(id: RimId) {
-  const current = useRims.getState()[id];
+async function loadPart(path: string) {
+  const current = useParts.getState()[path];
   if (current && current.status !== "error") return;
-  if (!RIMS.some((r) => r.id === id)) return;
-  useRims.setState({ [id]: { status: "loading" } });
+  useParts.setState({ [path]: { status: "loading" } });
   try {
     loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const { scene } = await loader.loadAsync(rimPath(id));
-    useRims.setState({ [id]: { status: "ready", source: scene } });
+    const { scene } = await loader.loadAsync(path);
+    useParts.setState({ [path]: { status: "ready", source: scene } });
   } catch {
-    useRims.setState({ [id]: { status: "error" } });
+    useParts.setState({ [path]: { status: "error" } });
   }
 }
 
-export function useRim(id: RimId) {
-  const state = useRims((s) => s[id]);
-  const retry = useCallback(() => void loadRim(id), [id]);
+function usePart(path: string) {
+  const state = useParts((s) => s[path]);
+  const retry = useCallback(() => void loadPart(path), [path]);
   useEffect(() => {
     if (!state) retry();
   }, [state, retry]);
   return { source: state?.source, status: state?.status ?? "loading", retry };
 }
 
+export function useRim(id: RimId) {
+  return usePart(id !== "stock" && RIMS.some((r) => r.id === id) ? rimPath(id) : "stock");
+}
+
+export function useBrakeKit(id: BrakeKit = "stock") {
+  return usePart(id !== "stock" && BRAKE_KITS.some((b) => b.id === id) ? brakePath(id) : "stock");
+}
+
 export function useWheelSetup(
   model: VehicleKind | null,
   tuning?: VehicleTuning,
 ): WheelSetup | undefined {
-  const { rim, rimColor, caliperColor, height } =
-    model && tuning && supportsTuning(model) ? tuning : STOCK_TUNING;
+  const choice = model && tuning && supportsTuning(model) ? tuning : STOCK_TUNING;
+  const { rim, rimColor, caliperColor, brakeKit, height } = choice;
+  const { front, rear } = getWheelSizes(choice);
   const { source } = useRim(rim);
+  const { source: brakes } = useBrakeKit(brakeKit);
+  // Network snapshots can replace tuning objects without changing any values.
+  const { wheelSize: fw, rimSize: fr, width: fx } = front;
+  const { wheelSize: rw, rimSize: rr, width: rx } = rear;
+  const wheelSizes = useMemo(() => {
+    const front = { wheelSize: fw, rimSize: fr, width: fx };
+    const rear = { wheelSize: rw, rimSize: rr, width: rx };
+    return sameWheelSize(front, STOCK_SIZE) && sameWheelSize(rear, STOCK_SIZE)
+      ? undefined
+      : { front, rear };
+  }, [fw, fr, fx, rw, rr, rx]);
   return useMemo(() => {
     if (!model) return undefined;
     const hex = /^#[0-9a-f]{6}$/i;
     const color = hex.test(rimColor) ? rimColor : undefined;
     const caliper = caliperColor && hex.test(caliperColor) ? caliperColor : undefined;
-    const lift = Number.isFinite(height)
-      ? Math.min(MAX_HEIGHT, Math.max(minHeight(model), height)) / 100
-      : 0;
-    return source || color || caliper || lift ? { model, lift, color, caliper, source } : undefined;
-  }, [model, source, rimColor, caliperColor, height]);
+    const lift = chassisLift(model, height, wheelSizes);
+    return source || brakes || color || caliper || lift || wheelSizes
+      ? { model, lift, color, caliper, source, brakes, wheelSizes }
+      : undefined;
+  }, [model, source, brakes, rimColor, caliperColor, height, wheelSizes]);
 }

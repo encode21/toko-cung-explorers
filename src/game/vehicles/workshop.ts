@@ -13,7 +13,11 @@ export type Service = {
   start: number;
   duration: number;
 };
-export const useWorkshop = create<{ service: Service | null; enabled: boolean }>(() => ({
+export const useWorkshop = create<{
+  service: Service | null;
+  enabled: boolean;
+  lastDamageNotice?: string;
+}>(() => ({
   service: null,
   enabled: false,
 }));

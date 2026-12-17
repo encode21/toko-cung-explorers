@@ -1,5 +1,8 @@
-import { Quaternion, Vector3, type Object3D } from "three";
+import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import type { VehicleSeatDefinition } from "../vehicles/definitions";
+import type { CarBoardingPose } from "../vehicles/model";
+import { createBoardingPose, handWeight } from "./boarding-pose.ts";
+
 /** Small arm IK layer over the mixer. Restoring first prevents accumulated joint drift. */
 export function createRidePose(scene: Object3D, scale = 1) {
   const explorer = !!scene.getObjectByName("RightElbow");
@@ -16,6 +19,7 @@ export function createRidePose(scene: Object3D, scale = 1) {
     q = new Quaternion(),
     parent = new Quaternion();
   let applied = false;
+  let boarding: ReturnType<typeof createBoardingPose> | undefined;
   return {
     restore() {
       if (!applied) return;
@@ -23,23 +27,42 @@ export function createRidePose(scene: Object3D, scale = 1) {
         a.upper.quaternion.copy(a.saved[0]!);
         a.lower.quaternion.copy(a.saved[1]!);
       }
+      boarding?.restore();
       applied = false;
     },
-    apply(seat: VehicleSeatDefinition) {
+    apply(seat: VehicleSeatDefinition, pose?: CarBoardingPose) {
       if (applied || arms.some((a) => !a.upper || !a.lower || !a.hand)) return;
-      scene.updateWorldMatrix(true, true);
+      if (pose) {
+        boarding ??= createBoardingPose(scene, explorer);
+        boarding.apply(pose);
+      }
       for (const a of arms) {
         a.saved[0]!.copy(a.upper.quaternion);
         a.saved[1]!.copy(a.lower.quaternion);
-        a.upper.getWorldPosition(origin);
-        scene.worldToLocal(origin);
-        const grip = seat.grips[origin.x < 0 ? 0 : 1];
+        const sign = Math.sign(a.upper.position.x);
+        const outer = sign === pose?.side;
+        const door = pose ? handWeight(pose, outer) : 0;
+        const wheel = !pose
+          ? 1
+          : pose.driver
+            ? MathUtils.smoothstep(pose.progress, outer ? 0.88 : 0.61, outer ? 1 : 0.81)
+            : 0;
+        const weight = Math.min(1, door + wheel);
+        if (!weight) continue;
+        const grip = seat.grips[sign < 0 ? 0 : 1];
         target.set(
-          (grip[0] - seat.cushion[0]) / scale,
-          (grip[1] - seat.cushion[1] + 0.36) / scale,
-          (grip[2] - seat.cushion[2]) / scale,
+          grip[0] - seat.cushion[0],
+          grip[1] - seat.cushion[1] + 0.36,
+          grip[2] - seat.cushion[2],
         );
-        scene.localToWorld(target);
+        if (pose && door) {
+          origin.fromArray(pose.handle);
+          target.lerp(origin, door / (door + wheel));
+        }
+        scene.localToWorld(target.multiplyScalar(1 / scale));
+        // Blend the wrist target before solving so a tight elbow never
+        // flips between two equally short quaternion paths during a reach.
+        if (weight < 1) target.lerp(a.hand.getWorldPosition(end), 1 - weight);
         for (let i = 0; i < 6; i++)
           for (const joint of [a.lower, a.upper]) {
             joint.getWorldPosition(origin);
@@ -51,7 +74,6 @@ export function createRidePose(scene: Object3D, scale = 1) {
             q.multiply(parent);
             joint.parent!.getWorldQuaternion(parent).invert();
             joint.quaternion.copy(parent.multiply(q));
-            joint.updateWorldMatrix(false, true);
           }
       }
       applied = true;

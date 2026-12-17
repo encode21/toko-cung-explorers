@@ -12,9 +12,11 @@ const resolver = registerHooks({
     );
   },
 });
-const { playWorkshopStart, playWorkshopSuccess } =
+const { playWorkshopStart, playWorkshopSuccess, playCashRegister } =
   await import("../src/game/audio/workshop-sounds.ts");
-const { useAudioSettings } = await import("../src/game/audio/audio-manager.ts");
+const { useAudioSettings, setWorldAudioQuiet, audioBus } =
+  await import("../src/game/audio/audio-manager.ts");
+const { resumeAudioContext } = await import("../src/game/audio/audio-context.ts");
 resolver.deregister();
 
 const played = [];
@@ -34,7 +36,9 @@ class FakeAudio extends EventTarget {
   }
   createBufferSource() {
     return {
-      connect() {},
+      connect(bus) {
+        this.bus = bus;
+      },
       disconnect() {
         this.disconnected = true;
       },
@@ -79,11 +83,31 @@ test("spraying alone makes no success sound and stops when the tab is hidden", a
   document.hidden = false;
 });
 
-test("muted or zero-volume settings suppress both tool and confirmation", async () => {
+test("the register plays one stereo cue on SFX with outdoor audio silenced", async () => {
+  const ctx = await resumeAudioContext();
+  setWorldAudioQuiet(true);
+  playCashRegister();
+  assert.equal(played.length, 1);
+  const sound = played.pop();
+  assert.equal(sound.bus, audioBus("sfx"));
+  assert.equal(sound.time, ctx.currentTime);
+  for (const channel of [0, 1]) {
+    const samples = sound.buffer.getChannelData(channel);
+    assert(samples.every((v) => Number.isFinite(v) && Math.abs(v) < 1));
+    assert(samples.slice(0, ctx.sampleRate * 0.1).some((v) => Math.abs(v) > 0.05));
+    assert(samples.slice(ctx.sampleRate * 0.3).some((v) => Math.abs(v) > 0.02));
+  }
+  sound.onended();
+  assert(sound.disconnected);
+  setWorldAudioQuiet(false);
+});
+
+test("muted or zero-volume settings suppress tools, confirmations and the register", async () => {
   for (const settings of [{ muted: true }, { sfx: 0 }, { master: 0 }]) {
     useAudioSettings.setState({ muted: false, master: 1, sfx: 1, ...settings });
     playWorkshopStart("repair");
     playWorkshopSuccess();
+    playCashRegister();
     await setImmediate();
     assert.equal(played.length, 0);
   }

@@ -14,14 +14,18 @@ import {
   type Texture,
 } from "three";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "../../vehicles/definitions.ts";
+import { type makeBrakeKit, removeStockRotor } from "./brakes";
+import type { WheelSizes } from "../../vehicles/tuning";
 import type { VehiclePart } from "../vehicles";
 
 export interface WheelSetup {
   model: VehicleKind;
+  wheelSizes?: WheelSizes | undefined;
   lift: number;
   color: string | undefined;
   caliper: string | undefined;
   source: Group | undefined;
+  brakes?: Group | undefined;
 }
 
 // Vite can pre-bundle GLTFLoader separately from the main THREE module.
@@ -69,9 +73,17 @@ export function makeRims(source: Group, color: string | undefined, envMap: Textu
   template.traverse((node) => {
     if (!isVehicleMesh(node) || Array.isArray(node.material)) return;
     const m = node.material.clone() as MeshStandardMaterial;
-    if (m.name === "paint" && color) m.color.set(color);
+    // Imported materials retain their original names and maps. Older wheels
+    // use the material name alone to identify the paintable surface.
+    const paint = m.userData["workshopPaint"];
+    if (color && (paint ?? m.name === "paint")) {
+      m.color.set(color);
+      // A baked base color would multiply the chosen paint. The center badge
+      // and hardware use separate materials, even if they share the same atlas.
+      m.map = null;
+    }
     m.envMap = envMap;
-    m.envMapIntensity = m.name === "chrome" ? 0.94 : 0.63;
+    if (paint === undefined) m.envMapIntensity = m.name === "chrome" ? 0.94 : 0.63;
     finishes.push(m);
     node.material = m;
     node.castShadow = node.receiveShadow = true;
@@ -86,7 +98,7 @@ export function makeRims(source: Group, color: string | undefined, envMap: Textu
   });
   finishes.push(steel);
 
-  function mount(wheel: Object3D, diameter: number, width: number) {
+  function mount(wheel: Object3D, diameter: number, width: number, includeDisc = true) {
     const rim = new Group();
     rim.name = "workshop-rim";
     rim.scale.set(width / 0.34, diameter, diameter);
@@ -94,7 +106,11 @@ export function makeRims(source: Group, color: string | undefined, envMap: Textu
     rim.add(template.clone(true));
     // Most original rims include the brake disc in the same mesh. The Raptor
     // carries a separate chrome rotor which stays in the wheel assembly.
-    if (!wheel.getObjectByName(wheel.name + "-chrome")) {
+    if (
+      includeDisc &&
+      !wheel.getObjectByName(wheel.name + "-chrome") &&
+      !wheel.getObjectByName(wheel.name + "-disc")
+    ) {
       const disc = new Mesh(rotor, steel);
       disc.rotation.z = Math.PI / 2;
       disc.position.x = -0.08;
@@ -107,10 +123,12 @@ export function makeRims(source: Group, color: string | undefined, envMap: Textu
   return { mount, dispose: () => finishes.forEach((m) => m.dispose()) };
 }
 
-export function fitGlbRims(
+export function fitGlbWheels(
+  model: VehicleKind,
   wheels: Object3D[],
   calipers: Object3D[],
-  rims: ReturnType<typeof makeRims>,
+  rims: ReturnType<typeof makeRims> | undefined,
+  brakes: ReturnType<typeof makeBrakeKit> | undefined,
 ) {
   for (const [i, wheel] of wheels.entries()) {
     const stock = wheel.getObjectByName(wheel.name + "-rim");
@@ -120,17 +138,31 @@ export function fitGlbRims(
     if (!stock.geometry.boundingBox) stock.geometry.computeBoundingBox();
     const box = stock.geometry.boundingBox!.clone().applyMatrix4(stock.matrix);
     const size = box.getSize(new Vector3());
-    const rim = rims.mount(wheel, Math.max(size.y, size.z), size.x);
-    box.getCenter(rim.position);
-    wheel.remove(stock);
+    const diameter = Math.max(size.y, size.z);
+    const center = box.getCenter(new Vector3());
+    const brake = calipers[i]!;
+    if (rims) {
+      const rim = rims.mount(wheel, diameter, size.x, !brakes);
+      rim.position.copy(center);
+      wheel.remove(stock);
+    }
+    if (brakes) {
+      if (!rims)
+        removeStockRotor(stock, model, Math.sign(wheel.position.x), center, diameter, size.x);
+      // Factory models label a separate rotor either disc or chrome.
+      for (const suffix of ["-disc", "-chrome"]) {
+        wheel.getObjectByName(wheel.name + suffix)?.removeFromParent();
+      }
+      brakes.mount(wheel, brake, diameter, size.x, center);
+      continue;
+    }
 
     // Leave space for recessed spokes. Move the brake mesh inboard without
     // shifting its steering axis or making it spin with the wheel.
-    const brake = calipers[i]!;
     const side = Math.sign(wheel.position.x);
     const bounds = new Box3().setFromObject(brake);
     const outer = side < 0 ? -bounds.min.x : bounds.max.x;
-    const depth = outer - Math.abs(wheel.position.x + rim.position.x) - size.x * 0.13;
+    const depth = outer - Math.abs(wheel.position.x + center.x) - size.x * 0.13;
     if (depth > 0) for (const mesh of brake.children) mesh.position.x -= side * depth;
   }
 }
@@ -185,6 +217,12 @@ export function tunedWheelParts(items: VehiclePart[], setup: WheelSetup) {
   const wheels = items.filter((part) => part.wheel !== undefined);
   if (setup.source) return wheels.filter((p) => p.finish === "rubber");
   const { color, caliper } = setup;
+  if (setup.brakes) {
+    // Generated stock rims have a solid metal backing in place of a rotor.
+    return wheels
+      .filter((p) => p.finish === "rubber" || p.shape !== "cylinder" || p.s[0] <= 0.3)
+      .map((p) => (color && p.finish !== "rubber" ? { ...p, color } : p));
+  }
   if (!color && !caliper) return wheels;
   return wheels.map((p): VehiclePart => {
     if (p.finish === "rubber") return p;

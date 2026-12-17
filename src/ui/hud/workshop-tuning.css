@@ -1,44 +1,4 @@
-.workshop-screen .garasi-preview {
-  position: relative;
-}
-.workshop-camera {
-  position: absolute;
-  bottom: 6px;
-  left: max(8px, env(safe-area-inset-left));
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid #81949d;
-  border-radius: 22px;
-  background: #182830ef;
-  padding: 0 15px;
-  min-height: 44px;
-  color: white;
-  font-size: 13px;
-  font-weight: 750;
-  cursor: pointer;
-}
-.workshop-services[data-mods="true"] {
-  border-radius: 20px;
-}
-.workshop-services[data-mods="true"] button {
-  flex: 1 1 0;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 13px;
-  border-radius: 16px;
-  min-height: 54px;
-  padding: 3px;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-.workshop-services[data-mods="true"] button[aria-pressed="true"] {
-  background: #fffaf3;
-  color: #116477;
-}
-.workshop-setting,
-.workshop-install [role="status"] {
+.workshop-setting {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -46,20 +6,16 @@
   font-size: 14px;
   font-weight: 650;
 }
-.workshop-setting b,
-.workshop-install span {
+.workshop-setting b {
   margin-left: auto;
   color: var(--garasi-ink);
   font-weight: 800;
 }
-.workshop-rims,
 .workshop-presets {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(4px, 0.6vw, 10px);
   margin-top: 9px;
 }
-.workshop-rims button,
 .workshop-presets button,
 .workshop-slider button {
   display: flex;
@@ -75,40 +31,15 @@
   min-height: 44px;
   padding: 4px;
 }
-.workshop-rims button {
-  font-size: 11px;
-  aspect-ratio: 1;
-  max-height: 94px;
-  width: 100%;
-}
-.workshop-rims img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  min-height: 0;
-  filter: drop-shadow(0 2px 2px #0008);
-}
-.workshop-rims button:has(img) {
-  background: #374750;
-}
-.workshop-rims button:has(img)[aria-pressed="true"] {
-  background: #194556;
-  border-color: #16b4cd;
-  box-shadow: inset 0 0 0 1px white;
-}
-.workshop-rims button[aria-pressed="true"],
 .workshop-presets button[aria-pressed="true"] {
   color: #116477;
   background: #e0f5f5;
   border-color: #167489;
 }
-.workshop-screen :is(.workshop-rims, .workshop-height) :is(button, input):enabled {
+.workshop-screen :is(.workshop-height, .workshop-kits, .workshop-size) :is(button, input):enabled {
   cursor: pointer;
 }
-.workshop-screen :is(.workshop-rims, .workshop-height) button:enabled:hover {
-  border-color: #26afc7;
-}
-.workshop-screen :is(.workshop-rims, .workshop-height) :focus-visible,
+.workshop-screen :is(.workshop-height, .workshop-kits, .workshop-size) :focus-visible,
 .workshop-camera:focus-visible {
   outline: 3px solid #26afc7;
   outline-offset: 2px;
@@ -122,7 +53,7 @@
   width: 100%;
 }
 .workshop-screen .wheel-colors span {
-  width: min(78%, 34px);
+  width: min(75%, 31px);
   aspect-ratio: 1;
   height: auto;
 }
@@ -185,6 +116,7 @@
   width: 100%;
   height: 44px;
   accent-color: #11849b;
+  border-radius: 22px;
   touch-action: pan-y;
   appearance: none;
   background:
@@ -221,6 +153,19 @@
   font-size: 14px;
   min-height: 58px;
 }
+.workshop-kits {
+  margin: 0 0 12px;
+}
+.workshop-kits button {
+  gap: 5px;
+  padding-block: 8px;
+}
+.workshop-kits img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #240e0238);
+}
 .workshop-presets span {
   font-weight: 600;
   font-size: 12px;
@@ -231,76 +176,442 @@
   border-top: 1px solid var(--garasi-line);
   padding-top: 14px;
 }
-.workshop-install [role="status"] {
-  font-size: 13px;
-  color: #116477;
+.workshop-install .game-button:first-child:disabled {
+  box-shadow: none;
 }
-.workshop-install .game-button:first-child {
-  flex: 1;
+.workshop-install .game-button:disabled {
+  opacity: 0.72;
 }
 .workshop-install .game-button-soft {
   flex: 0 0 30%;
 }
-@media (max-height: 520px), (max-width: 580px) {
-  .workshop-screen .garasi-detail {
-    padding-top: max(12px, env(safe-area-inset-top));
-    gap: 9px;
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+
+.workshop-rail {
+  grid-area: rail;
+  min-width: 0;
+  background: var(--cream);
+  box-shadow: var(--elevation);
+  border-radius: 22px;
+  padding: 12px;
+}
+.workshop-model,
+.workshop-track,
+.workshop-rims,
+.workshop-size-head,
+.workshop-axles {
+  display: flex;
+  align-items: center;
+}
+.workshop-model,
+.workshop-size-head {
+  justify-content: space-between;
+}
+.workshop-model {
+  padding: 0 7px 9px;
+  gap: 10px;
+  font-size: 16px;
+}
+.workshop-model b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 850;
+}
+.workshop-model span {
+  flex: none;
+  color: var(--garasi-muted);
+  font-weight: 750;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.workshop-track {
+  gap: 9px;
+}
+.workshop-track > button,
+.workshop-size-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 44px;
+  min-width: 44px;
+  background: #f2e7db;
+  border-radius: 50%;
+  color: var(--garasi-ink);
+}
+.workshop-rims {
+  position: relative;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  flex: 1;
+}
+.workshop-rims button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 clamp(72px, 6.2vw, 102px);
+  aspect-ratio: 1.12;
+  max-height: 96px;
+  min-width: 44px;
+  min-height: 44px;
+  scroll-snap-align: center;
+  border-radius: 15px;
+  background: #34464f;
+  border: 2px solid transparent;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px;
+  gap: 2px;
+}
+.workshop-rims img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px #0008);
+}
+.workshop-rims button:first-child {
+  background: #f2e7db;
+  color: var(--garasi-ink);
+}
+.workshop-rims button[aria-pressed="true"] {
+  border-color: #ffa415;
+  box-shadow: inset 0 0 0 1px white;
+}
+.workshop-rims button span {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  background: #ffb635;
+  color: #523007;
+  border-radius: 50%;
+  padding: 2px;
+}
+.workshop-screen .workshop-rims button:focus-visible {
+  outline-offset: -4px;
+  outline-color: #39bedc;
+}
+.workshop-size-head button {
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 0 12px;
+  border-radius: 22px;
+}
+.workshop-size-head button:disabled {
+  opacity: 0.6;
+}
+.workshop-axles {
+  padding: 4px;
+  border-radius: 18px;
+  margin: 12px 0;
+  background: #f2e7db;
+}
+.workshop-axles button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 56px;
+  border-radius: 14px;
+  color: var(--garasi-muted);
+  font-size: 13px;
+  font-weight: 800;
+  border: 2px solid transparent;
+}
+.workshop-axles button[aria-pressed="true"] {
+  color: var(--teal);
+  background: var(--cream);
+  border-color: #167489;
+  box-shadow: 0 2px 4px #593d3124;
+}
+.workshop-dimensions {
+  display: grid;
+  gap: 8px;
+}
+.workshop-measure .workshop-setting b {
+  font-size: 16px;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.workshop-measure .workshop-slider {
+  margin: 2px 0 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .workshop-screen
+    :is(.workshop-height, .workshop-kits, .workshop-size, .workshop-rims)
+    button:enabled:hover:not([aria-pressed="true"]) {
+    border-color: #26afc7;
   }
-  .workshop-screen .garasi-detail > div:first-child {
-    padding-right: 48px;
+  .workshop-slider button:enabled:hover,
+  .workshop-track > button:enabled:hover,
+  .workshop-size-head button:enabled:hover {
+    background: #e0f5f5;
+    color: var(--teal);
   }
-  .workshop-services[data-mods="true"] button {
-    min-height: 44px;
-    font-size: 12px;
+}
+.workshop-measure input::-webkit-slider-thumb {
+  width: 25px;
+  height: 25px;
+  background: radial-gradient(circle, #fff 0 3px, #116477 3.5px 7px, #fff 7.5px);
+  border: 2px solid #116477;
+}
+.workshop-screen .workshop-height h3,
+.workshop-screen .workshop-kit h3 {
+  margin-bottom: 16px;
+}
+.workshop-screen .workshop-install {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: 1px;
+  background: var(--cream);
+}
+@media (max-height: 708px), (max-width: 580px) {
+  .workshop-screen .garasi-detail:has(.workshop-size) {
+    gap: 8px;
+    padding-block: 12px;
   }
-  .workshop-screen .workshop-setting {
-    font-size: 13px;
+  .workshop-dimensions {
+    gap: 3px;
+  }
+  .workshop-axles {
+    margin: 6px 0;
+  }
+  .workshop-axles button {
+    min-height: 48px;
+  }
+  .workshop-measure .workshop-setting b {
+    font-size: 14px;
+  }
+  .workshop-install {
+    padding-top: 8px;
+    gap: 5px;
+  }
+  .workshop-screen .workshop-height h3,
+  .workshop-screen .workshop-kit h3 {
+    margin-bottom: 8px;
   }
   .workshop-screen .workshop-brakes {
     margin-top: 4px;
     gap: 4px 2px;
   }
   .workshop-screen .workshop-brakes button {
-    height: 54px;
+    height: 50px;
     font-size: 11px;
-    gap: 4px;
+    gap: 3px;
   }
   .workshop-screen .workshop-brakes span {
-    height: 28px;
-    width: 28px;
+    width: 24px;
+    height: 24px;
+  }
+  .workshop-kits {
+    margin: 0 0 4px;
+  }
+  .workshop-kits button {
+    min-height: 44px;
+    padding: 2px;
+    flex-direction: row;
+    font-size: 12px;
+  }
+  .workshop-kits img {
+    width: 31px;
+    height: 31px;
+  }
+}
+@media (max-height: 620px), (max-width: 580px) {
+  .workshop-rail {
+    padding: 7px;
+    border-radius: 16px;
   }
   .workshop-rims {
-    margin-top: 4px;
+    gap: 5px;
   }
   .workshop-rims button {
-    max-height: 58px;
+    flex-basis: 54px;
+    border-radius: 11px;
+    aspect-ratio: 1;
+    max-height: 62px;
+    font-size: 10px;
+    padding: 2px;
+  }
+  .workshop-model {
+    padding: 0 4px 4px;
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .workshop-model span {
+    font-size: 11px;
+  }
+  .workshop-track {
+    gap: 4px;
+  }
+  .workshop-screen .garasi-detail:has(.workshop-size) {
+    gap: 5px;
+    padding-block: 10px;
+  }
+  .workshop-size {
+    display: grid;
+    grid-template-columns: 1fr 44px;
+    gap: 6px;
+  }
+  .workshop-size-head {
+    display: contents;
+  }
+  .workshop-size-head h3,
+  .workshop-size-head span {
+    display: none;
+  }
+  .workshop-size-head button {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 0;
+  }
+  .workshop-axles {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+  }
+  .workshop-axles button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .workshop-axles svg {
+    display: none;
+  }
+  .workshop-dimensions {
+    grid-column: 1/-1;
+    gap: 0;
+  }
+  .workshop-measure {
+    display: grid;
+    grid-template-columns: 106px 1fr;
+    align-items: center;
+    gap: 5px;
+  }
+  .workshop-measure .workshop-setting {
+    flex-direction: column;
+    align-items: start;
+    gap: 1px;
+    font-size: 12px;
+  }
+  .workshop-measure .workshop-setting b {
+    font-size: 13px;
+    margin-left: 0;
+  }
+  .workshop-measure .workshop-slider {
+    margin: 0;
+    gap: 6px;
+  }
+  .workshop-measure .workshop-slider button {
+    background: transparent;
   }
   .workshop-screen .wheel-colors {
     margin-top: 0;
   }
-  .workshop-install {
-    padding-top: 8px;
-    gap: 7px;
-  }
-  .workshop-install [role="status"] {
-    font-size: 12px;
-  }
-  .workshop-slider {
-    margin-block: 8px;
-  }
-}
-@media (max-height: 380px) {
-  .workshop-screen .garasi-detail > div:first-child .garasi-kind {
+  .workshop-screen .workshop-height h3,
+  .workshop-screen .workshop-kit h3 {
     display: none;
   }
-  .workshop-screen .garasi-detail {
-    gap: 6px;
+  .workshop-rail .workshop-rims button span {
+    padding: 0;
+  }
+  .workshop-screen .workshop-setting {
+    font-size: 12px;
   }
 }
-@media (max-width: 700px) {
-  .workshop-camera {
-    padding: 0 10px;
+@media (max-height: 500px), (max-width: 580px) {
+  .workshop-rail {
+    padding: 6px;
+    border-radius: 14px;
+  }
+  .workshop-model {
+    font-size: 11px;
+    line-height: 15px;
+    padding-bottom: 3px;
+  }
+  .workshop-model span {
+    font-size: 10px;
+  }
+  .workshop-rims button {
+    flex-basis: 48px;
+    max-height: 50px;
+  }
+  .workshop-screen .workshop-kits {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .workshop-screen .workshop-kits button {
+    gap: 3px;
+    font-size: 11px;
+    border-radius: 12px;
+  }
+  .workshop-kits img {
+    width: 24px;
+    height: 24px;
+  }
+  .workshop-screen .workshop-brake-reset {
+    padding-inline: 9px;
+    font-size: 11px;
+  }
+  .workshop-screen .workshop-brakes {
+    gap: 0 2px;
+  }
+  .workshop-screen .workshop-brakes span {
+    width: 22px;
+    height: 22px;
+  }
+  .workshop-screen .workshop-setting,
+  .workshop-screen .workshop-axles button,
+  .workshop-screen .workshop-measure .workshop-setting {
+    font-size: 11px;
+  }
+  .workshop-measure {
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 2px;
+  }
+  .workshop-measure .workshop-setting b {
     font-size: 12px;
+  }
+  .workshop-measure .workshop-slider {
+    gap: 1px;
+  }
+  .workshop-height .workshop-slider {
+    margin-block: 8px;
+  }
+  .workshop-height .workshop-setting b {
+    font-size: 18px;
+  }
+  .workshop-height .workshop-presets button {
+    font-size: 12px;
+    min-height: 48px;
+  }
+  .workshop-screen .garasi-detail:has(.workshop-size) {
+    padding-block: 8px;
+    gap: 2px;
+  }
+  .workshop-size {
+    row-gap: 0;
+  }
+  .workshop-wheel-color .workshop-setting {
+    display: none;
+  }
+  .workshop-screen .workshop-install {
+    padding-top: 2px;
+    gap: 2px;
+    border-top: 0;
+  }
+  .workshop-screen .workshop-brakes button {
+    height: 44px;
+    font-size: 10px;
+    gap: 2px;
   }
 }

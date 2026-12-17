@@ -31,9 +31,13 @@ import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
 import { CrashCamera } from "./crash-camera";
-import { bikeModel, rideAnimation } from "@/game/vehicles/model";
+import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
+import { bikeModel, rideAnimation, vehicleTransitioning } from "@/game/vehicles/model";
+import { boardingDoor, transitionProgress } from "@/game/vehicles/boarding";
+import { BoardingCamera } from "./boarding-camera";
 import { mobilityNow } from "@/game/mobility/store";
 import {
+  boardingOrigin,
   renderedVehicleMotion,
   cancelVehicle,
   cancelVehicleBoarding,
@@ -44,6 +48,8 @@ import {
 } from "@/game/vehicles/runtime";
 import {
   ownVehicle,
+  syncCarDriver,
+  vehicleEngineOn,
   leaveVehicle,
   useVehicleInput,
   renderedVehicles,
@@ -241,6 +247,7 @@ export function Player() {
   // Engine audio: speed from frame-to-frame motion (the truck pose has no speed field).
   const rideMotion = useRef<{ x: number; z: number; speed: number } | null>(null);
   useEffect(() => () => updateRideAudio(null, 0), []);
+  const reverse = useRef({ held: 0 });
   const truckBrakeUntil = useRef(0);
   const suppressedTruck = useRef("");
   const [spawn] = useState(() => {
@@ -272,6 +279,16 @@ export function Player() {
   const camera = useThree((s) => s.camera);
   const clock = useThree((s) => s.clock);
   const canvas = useThree((s) => s.gl.domElement);
+  const boardingCamera = useMemo(() => new BoardingCamera(), []);
+  const atCarDoor = useMobility((state) =>
+    state.vehicles?.some(
+      (v) =>
+        !!boardingDoor(
+          v,
+          v.occupants.find((s) => s.connectionId === connectionId),
+        ),
+    ),
+  );
   const crashCamera = useMemo(() => new CrashCamera(), []);
   const kioskCamera = useMemo(() => new KioskCameraFocus(), []);
   const storeEntryCamera = useMemo(() => new StoreEntryCamera(), []);
@@ -507,6 +524,8 @@ export function Player() {
     const delta = Math.min(rawDelta, 0.05);
     const rb = body.current;
     if (!rb) return;
+    const ridingVehicle = ownVehicle();
+    syncCarDriver(ridingVehicle);
     const service = useWorkshop.getState().service;
     if (service && !useGame.getState().pendingTeleport) {
       if (rideMotion.current) {
@@ -619,7 +638,6 @@ export function Player() {
     )
       void miniCommand("jump");
     const mobility = useMobility.getState();
-    const ridingVehicle = ownVehicle();
     const car = ridingVehicle && carBlueprint(ridingVehicle.model);
     if (
       (!car || reducedCameraMotion.current) &&
@@ -1023,11 +1041,13 @@ export function Player() {
       const entering = !lastTruck.current && !lastVehicle.current;
       lastTruck.current = drivingTruck;
       const k = keys.current;
+      const pedals = ridingVehicle && !bikeModel(ridingVehicle.model);
       const touch = drivingTruck ? getTouchDrive() : useTouchDrive.getState();
       const brakeTap = useControls.getState().consumeJump();
       if (brakeTap) truckBrakeUntil.current = clock.elapsedTime + 0.65;
-      const paused = overlayLocked || sheetLocked || !useChannels.getState().playing;
-      const stick = touch.active ? stickDrive(touch.moveX, touch.moveY) : null;
+      const paused =
+        overlayLocked || sheetLocked || !useChannels.getState().playing || document.hidden;
+      const stick = !pedals && touch.active ? stickDrive(touch.moveX, touch.moveY) : null;
       const input = {
         throttle: paused ? 0 : stick ? stick.throttle : Number(k.forward) - Number(k.back),
         steer: paused
@@ -1046,17 +1066,27 @@ export function Player() {
           ? { ...drivingTruck, ...renderedTruck }
           : drivingTruck
         : (renderedVehicles.get(ridingVehicle!.id) ?? ridingVehicle!.pose);
+      const seat = ridingVehicle?.occupants.find((s) => s.connectionId === playerId);
+      const drives = !!drivingTruck || seat?.seat === 0;
+      const engineOn = !ridingVehicle || vehicleEngineOn(ridingVehicle);
       if (drivingTruck) sendTruckInput(input);
-      else {
-        const driver = ridingVehicle!.occupants.some(
-          (s) => s.seat === 0 && s.connectionId === playerId,
-        );
-        // Pull back (stick or S) to brake while rolling forward, then reverse once stopped. Space brakes too.
+      else if (pedals) {
+        const wheel = useCarControls.getState();
+        if (paused || !drives || vehicleTransitioning(ridingVehicle)) {
+          wheel.release();
+          reverse.current.held = 0;
+          useVehicleInput.setState({ throttle: 0, steer: 0, brake: true });
+        } else {
+          useVehicleInput.setState(
+            carDriveInput(wheel, k, t.speed, engineOn, reverse.current, delta),
+          );
+        }
+      } else {
         const backBrake = input.throttle < 0 && t.speed > 0.08;
         useVehicleInput.setState({
-          throttle: driver && !backBrake ? input.throttle : 0,
-          steer: paused || !driver ? 0 : stick ? stick.steer : Number(k.right) - Number(k.left),
-          brake: paused || !driver || k.jump || backBrake,
+          throttle: drives && !backBrake ? input.throttle : 0,
+          steer: paused || !drives ? 0 : stick ? stick.steer : Number(k.right) - Number(k.left),
+          brake: paused || !drives || k.jump || backBrake,
         });
       }
       const motion = rideMotion.current;
@@ -1072,44 +1102,60 @@ export function Player() {
       const accel = motion && delta > 0 ? (speed - motion.speed) / delta : 0;
       rideMotion.current = { x: t.x, z: t.z, speed };
       rideTelemetry.speed = speed;
-      const controls = ridingVehicle ? useVehicleInput.getState() : input;
-      const drives =
-        drivingTruck ||
-        ridingVehicle!.occupants.some((s) => s.seat === 0 && s.connectionId === playerId);
-      const engineKind = rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model);
       const vehicleMotion = ridingVehicle ? renderedVehicleMotion.get(ridingVehicle.id) : undefined;
-      const gearbox = updateRideAudio(
-        {
-          id: ridingVehicle ? ridingVehicle.id : "delivery-truck",
-          kind: engineKind,
-          speed,
-          // Passengers hear the driver's gas through the acceleration they feel.
-          throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
-          brake: drives ? controls.brake : accel < -6,
-          slip: vehicleMotion?.slip,
-          gearbox: vehicleMotion?.gearbox,
-        },
-        delta,
-      );
-      rideTelemetry.gear =
-        (t.speed ?? 0) < -0.2
-          ? "R"
-          : speed < 0.3
-            ? "N"
-            : rideEngineVoice(engineKind).gears
-              ? String(gearbox.gear + 1)
-              : "D";
-      rideTelemetry.rpm = gearbox.rpm;
+      if (!engineOn) {
+        updateRideAudio(null, delta);
+        rideTelemetry.gear = "N";
+        rideTelemetry.rpm = 0;
+      } else {
+        const controls = ridingVehicle ? useVehicleInput.getState() : input;
+        const engineKind = rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model);
+        const gearbox = updateRideAudio(
+          {
+            id: ridingVehicle ? ridingVehicle.id : "delivery-truck",
+            kind: engineKind,
+            model: ridingVehicle?.model,
+            speed,
+            // Passengers hear the driver's gas through the acceleration they feel.
+            throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
+            brake: drives ? controls.brake : accel < -6,
+            slip: vehicleMotion?.slip,
+            gearbox: vehicleMotion?.gearbox,
+          },
+          delta,
+        );
+        rideTelemetry.gear =
+          (t.speed ?? 0) < -0.2
+            ? "R"
+            : speed < 0.3
+              ? "N"
+              : rideEngineVoice(engineKind).gears
+                ? String(gearbox.gear + 1)
+                : "D";
+        rideTelemetry.rpm = gearbox.rpm;
+      }
+      const door = ridingVehicle && boardingDoor(ridingVehicle, seat);
+      const rideTime = mobilityNow();
+      if (entering && door && seat?.transition?.phase === "entering") {
+        const start = rb.translation();
+        boardingOrigin.current = {
+          x: start.x,
+          y: start.y,
+          z: start.z,
+          ry: visual.current?.rotation.y ?? t.yaw,
+        };
+      } else if (!door || seat?.transition?.phase !== "entering")
+        boardingOrigin.current = undefined;
+      const exit = seat?.transition?.phase === "exiting" ? seat.transition.to : undefined;
+      // Door access points leave clearance under the capsule. Return to standing
+      // height before restoring gravity so walking away never triggers a fall.
+      const settle = door && exit ? door.door[1] - STAND_Y : 0;
       if (ridingVehicle)
         lastVehicle.current = {
           ...ridingVehicle.pose,
           ...t,
           id: ridingVehicle.id,
-          exit:
-            ridingVehicle.occupants.find((s) => s.connectionId === playerId)?.transition?.phase ===
-            "exiting"
-              ? ridingVehicle.occupants.find((s) => s.connectionId === playerId)!.transition!.to
-              : undefined,
+          exit: exit && settle ? [exit[0], exit[1] - settle, exit[2]] : exit,
           room: useChannels.getState().lease?.channel ?? "",
         };
       const anchor = ridingVehicle
@@ -1117,10 +1163,14 @@ export function Player() {
             ridingVehicle,
             t as RidePose,
             playerId,
-            mobilityNow(),
-            renderedVehicleMotion.get(ridingVehicle.id),
+            rideTime,
+            vehicleMotion,
+            boardingOrigin.current,
           )
         : vehicleSeatAnchor("truck", t, 0, renderedVehicleMotion.get("delivery-truck"));
+      if (settle && seat)
+        anchor.y -=
+          settle * THREE.MathUtils.smoothstep(transitionProgress(seat, rideTime), 0.72, 0.96);
       rb.collider(0).setCollisionGroups(interactionGroups(1, []));
       rb.setGravityScale(0, true);
       rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -1131,7 +1181,7 @@ export function Player() {
         visual.current.visible = true;
       }
       avatarAnimation.current = ridingVehicle
-        ? rideAnimation(ridingVehicle, playerId, mobilityNow())
+        ? rideAnimation(ridingVehicle, playerId, rideTime)
         : "RideDrive";
       setLocalNetAnim(avatarAnimation.current);
       gait.current = avatarAnimation.current === "Walk" ? 2.5 : 0;
@@ -1179,7 +1229,33 @@ export function Player() {
       }
       // Keep the chase camera's trailing distance stable above 120 km/h.
       const followDt = delta * Math.max(1, speed / (120 / 3.6));
-      camPos.current.lerp(desired, 1 - Math.exp(-9 * followDt));
+      const boarding =
+        ridingVehicle &&
+        door &&
+        !jumped &&
+        !reducedCameraMotion.current &&
+        boardingCamera.update(
+          ridingVehicle,
+          seat,
+          t as RidePose,
+          rideTime,
+          camPos.current,
+          lookAt.current,
+          desired,
+          focus,
+          size.width / size.height,
+        );
+      if (boarding) {
+        // Sweep from the actual shot target, including on the very first frame.
+        focus.copy(lookAt.current);
+        if (seat?.transition?.phase === "exiting") {
+          // Hand the same shoulder to the on-foot camera when authority releases the seat.
+          yaw.current = Math.atan2(camPos.current.x - focus.x, camPos.current.z - focus.z);
+        }
+      } else {
+        boardingCamera.reset();
+        camPos.current.lerp(desired, 1 - Math.exp(-9 * followDt));
+      }
       const dir = v.toCam.copy(camPos.current).sub(focus),
         distance = dir.length();
       dir.normalize();
@@ -1224,7 +1300,7 @@ export function Player() {
         lookAt.current.z += Math.cos(t.yaw) * lead * delta;
       }
       camera.lookAt(lookAt.current);
-      if (pitch.current < 0) camera.rotateX(-pitch.current);
+      if (!boarding && pitch.current < 0) camera.rotateX(-pitch.current);
       if (car && !reducedCameraMotion.current && camera instanceof THREE.PerspectiveCamera) {
         driveLens.current ??= camera.fov;
         const fov = driveLens.current + Math.min(6, speed * 0.21);
@@ -1233,7 +1309,7 @@ export function Player() {
           camera.updateProjectionMatrix();
         }
       }
-      if (jumped || paused || reducedCameraMotion.current) impactCamera.at = -Infinity;
+      if (jumped || paused || boarding || reducedCameraMotion.current) impactCamera.at = -Infinity;
       if (
         ridingVehicle &&
         drives &&
@@ -1253,7 +1329,7 @@ export function Player() {
       syncTimer.current += delta;
       if (syncTimer.current > 0.1) {
         syncTimer.current = 0;
-        game.setPlayerPos([anchor.x, anchor.y, anchor.z], false, t.yaw);
+        game.setPlayerPos([anchor.x, anchor.y, anchor.z], false, anchor.ry);
       }
       return;
     }
@@ -1261,6 +1337,8 @@ export function Player() {
     rideMotion.current = null;
     updateRideAudio(null, delta);
     if (lastVehicle.current) {
+      boardingCamera.reset();
+      boardingOrigin.current = undefined;
       const old = lastVehicle.current;
       lastVehicle.current = null;
       if (visual.current) visual.current.rotation.set(0, visual.current.rotation.y, 0, "XYZ");
@@ -2319,7 +2397,7 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      {!inMatch && miniResult === undefined && (
+      {!atCarDoor && !inMatch && miniResult === undefined && (
         <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
       )}
       <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />

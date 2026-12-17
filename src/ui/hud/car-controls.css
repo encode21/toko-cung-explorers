@@ -1,0 +1,228 @@
+/* The car's two thumb zones share a baseline. Leave the centre clear for the road. */
+.vehicle-drive-controls.car-drive-controls {
+  --car-bottom: max(clamp(16px, 6vh, 44px), env(safe-area-inset-bottom));
+  --car-inset: clamp(20px, 4vw, 72px);
+  --car-wheel: clamp(116px, min(19vw, 37vh), 208px);
+  --car-gauge: clamp(80px, min(12vw, 24vh), 144px);
+  --car-left: max(var(--car-inset), env(safe-area-inset-left));
+  --vehicle-action-size: clamp(44px, 12vh, 56px);
+  --vehicle-nos-size: clamp(50px, 14vh, 68px);
+  inset: 0;
+  display: block;
+}
+.car-drive-controls .vehicle-gauge {
+  position: absolute;
+  left: calc(var(--car-left) + var(--car-wheel) + 12px);
+  bottom: var(--car-bottom);
+  width: var(--car-gauge);
+}
+.car-drive-controls .vehicle-drive-buttons {
+  position: absolute;
+  right: max(var(--car-inset), env(safe-area-inset-right));
+  bottom: var(--car-bottom);
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 0.86fr;
+  grid-template-areas: "exit horn nos" "key brake gas";
+  align-items: center;
+  justify-items: center;
+  gap: 12px;
+  width: clamp(208px, min(30vw, 58vh), 288px);
+}
+.car-drive-controls [data-vehicle-drive-action="horn"] {
+  grid-area: horn;
+}
+.car-drive-controls [data-vehicle-drive-action="exit"] {
+  grid-area: exit;
+}
+.car-drive-controls .vehicle-drive-nos {
+  grid-area: nos;
+}
+.car-drive-controls button {
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 100ms ease-out,
+    background-color 100ms ease-out;
+}
+.car-drive-controls button:disabled {
+  cursor: default;
+}
+.car-drive-controls button:not(:focus-visible) {
+  outline: none;
+}
+.car-drive-controls :is(.car-wheel, .car-ignition, .car-pedal) {
+  pointer-events: auto;
+  padding: 0;
+  color: #fffef5;
+}
+.world-viewport:has(.mmo-touch-surface) .car-drive-controls button {
+  pointer-events: none;
+}
+.car-drive-controls .car-wheel {
+  position: absolute;
+  left: var(--car-left);
+  bottom: var(--car-bottom);
+  width: var(--car-wheel);
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: grab;
+}
+.car-wheel svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 3px 4px #101a2859);
+  transition: transform 110ms ease-out;
+  pointer-events: none;
+}
+.car-drive-controls .car-wheel:active {
+  cursor: grabbing;
+}
+.car-drive-controls .vehicle-drive-action {
+  background-color: #152a39a6;
+  border: 1.5px solid #fffef591;
+  color: #fffef5;
+}
+.car-drive-controls .vehicle-drive-action:disabled {
+  opacity: 0.6;
+}
+.car-drive-controls .vehicle-drive-action[data-boost-state="active"] {
+  background-color: #ff9c18;
+}
+.car-ignition {
+  grid-area: key;
+  display: grid;
+  justify-items: center;
+  align-self: end;
+  width: 100%;
+  gap: 4px;
+  border: none;
+  background: transparent;
+}
+.car-ignition > span {
+  display: grid;
+  place-items: center;
+  width: var(--vehicle-nos-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #79410d;
+  border: 2px solid #fffef5;
+  background: #ffc047;
+  box-shadow:
+    0 3px 5px #172f3b45,
+    inset 0 -4px 0 #ee961c;
+}
+.car-ignition svg {
+  width: 52%;
+  height: 52%;
+}
+.car-ignition[aria-pressed="true"] > span {
+  color: white;
+  background: #39bedc;
+  box-shadow:
+    0 3px 5px #172f3b45,
+    inset 0 -4px 0 #148da8;
+}
+.car-ignition .mmo-side-label {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  font-size: 12px;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px #4a2c18;
+  text-shadow: 0 2px 0 #331c0e;
+}
+.car-drive-controls .car-pedal {
+  width: 100%;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  border: 2px solid #fffef5e6;
+  border-radius: 16px;
+  background: #152a39bd;
+  box-shadow:
+    0 3px 6px #101c283b,
+    inset 0 -5px 0 #0b1a2273;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1;
+  padding-bottom: 4px;
+}
+.car-brake {
+  grid-area: brake;
+  height: clamp(62px, 17vh, 82px);
+}
+.car-gas {
+  grid-area: gas;
+  height: clamp(86px, 24vh, 120px);
+}
+.car-pedal span {
+  display: block;
+  color: #fffef5c9;
+  border-radius: 4px;
+  width: 60%;
+  height: 18px;
+  background: repeating-linear-gradient(0deg, currentColor 0 3px, transparent 3px 7px);
+}
+.car-gas span {
+  width: 24px;
+  height: 46%;
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px);
+}
+.car-pedal:disabled {
+  opacity: 0.6;
+}
+.car-drive-controls :is(.car-pedal, .car-ignition)[data-pressed="true"],
+.car-ignition:active {
+  transform: scale(0.94);
+}
+.car-brake[data-pressed="true"] {
+  background-color: #ba4c36;
+}
+.car-gas[data-pressed="true"] {
+  background-color: #087f99;
+}
+@media (max-width: 740px), (max-height: 350px) {
+  .vehicle-drive-controls.car-drive-controls {
+    --car-inset: 16px;
+    --vehicle-action-size: 44px;
+    --vehicle-nos-size: 50px;
+  }
+  .car-drive-controls .vehicle-drive-buttons {
+    width: 198px;
+    gap: 8px;
+  }
+  .car-drive-controls .vehicle-gauge {
+    left: calc(var(--car-left) + var(--car-wheel) + 8px);
+  }
+}
+@media (max-width: 600px) and (orientation: portrait), (max-width: 460px) {
+  .vehicle-drive-controls.car-drive-controls {
+    --car-inset: 10px;
+  }
+  .car-drive-controls .vehicle-gauge {
+    left: calc(var(--car-left) + (var(--car-wheel) - var(--car-gauge)) / 2);
+    bottom: calc(var(--car-bottom) + var(--car-wheel) + 8px);
+  }
+  .car-drive-controls .vehicle-drive-buttons {
+    width: min(198px, 54vw);
+  }
+}
+@media (max-width: 355px) {
+  .vehicle-drive-controls.car-drive-controls {
+    --car-wheel: 100px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .car-drive-controls button,
+  .car-wheel svg {
+    transition: none;
+  }
+}

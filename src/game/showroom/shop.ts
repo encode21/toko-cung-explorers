@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { playCashRegister } from "@/game/audio/workshop-sounds";
 import { garasiCommand, type GarasiKind } from "@/game/garasi/store";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { mobilityCommand } from "@/game/mobility/store";
@@ -9,6 +10,7 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useTravelScene } from "@/ui/hud/travel-loader";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
+import { isMotorcycle } from "@/game/vehicles/motorcycles";
 import { SHOWROOM_GEAR_ANCHOR } from "./gear-display";
 import { isShowroomRoom, SHOWROOM_ROOM } from "./layout";
 import { SHOWROOM_EXHIBITS, type ShowroomExhibitId } from "./models";
@@ -87,6 +89,7 @@ export async function purchaseShowroomItem(
       : await garasiCommand("buy", { kind, itemId, requestId });
   if (!snapshot?.garasi.owned.some((item) => item.kind === kind && item.itemId === itemId))
     return false;
+  if (kind === "car" || (kind === "showroom" && !isMotorcycle(itemId))) playCashRegister();
   void warungCommand("read");
   return true;
 }

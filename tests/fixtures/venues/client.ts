@@ -1,16 +1,41 @@
 import { BUS_TIMETABLE } from "@/game/world/bus-timetable";
+import type { RideVehicle } from "@/game/vehicles/model";
 import { worldRequest as request } from "../hud/client";
 export { WorldApiError, onAccountExpired } from "../hud/client";
-const paints = [
-  ["merah-cabai", "Merah Cabai", "#c8312c", 15000],
-  ["hijau-daun", "Hijau Daun", "#1f8a4c", 15000],
-  ["biru-langit", "Biru Langit", "#3b7dd8", 15000],
-  ["kuning-kunyit", "Kuning Kunyit", "#e0a92a", 15000],
-  ["pink-jambu", "Pink Jambu", "#e07a9a", 20000],
-  ["hitam-doff", "Hitam Doff", "#23262a", 25000],
-].map(([id, name, color, price]) => ({ id, name, color, price }));
-export async function worldRequest(action: string, body: any) {
-  const shop = (window as any).serviceTest;
+
+type VenueRequest = Record<string, unknown>;
+type VenueWindow = Window & {
+  serviceTest?: {
+    vehicle: RideVehicle & { stockColor: string };
+    owned: string[];
+    payments: unknown[][];
+    paintOrders: unknown[][];
+    tuneOrders: unknown[][];
+    failPayment?: boolean;
+    failInstall?: boolean;
+    stopped?: unknown;
+  };
+  gateTest?: {
+    requests: string[];
+    ready?: boolean;
+    position?: unknown;
+    visit?: unknown;
+    ticket?: VenueRequest;
+  };
+};
+const paints = (
+  [
+    ["merah-cabai", "Merah Cabai", "#c8312c", 15000],
+    ["hijau-daun", "Hijau Daun", "#1f8a4c", 15000],
+    ["biru-langit", "Biru Langit", "#3b7dd8", 15000],
+    ["kuning-kunyit", "Kuning Kunyit", "#e0a92a", 15000],
+    ["pink-jambu", "Pink Jambu", "#e07a9a", 20000],
+    ["hitam-doff", "Hitam Doff", "#23262a", 25000],
+    ["putih", "Putih", "#ffffff", 15000],
+  ] as const
+).map(([id, name, color, price]) => ({ id, name, color, price }));
+export async function worldRequest(action: string, body: VenueRequest) {
+  const shop = (window as VenueWindow).serviceTest;
   if (shop && action === "garasi") {
     const id = shop.vehicle.model === "sedan" ? "bima" : "kancil";
     return {
@@ -24,6 +49,7 @@ export async function worldRequest(action: string, body: any) {
           },
         ],
         paint: paints,
+        rgbPaintPrice: 15000,
         jacket: [],
         helmet: [],
       },
@@ -43,7 +69,7 @@ export async function worldRequest(action: string, body: any) {
   if (shop && action === "warung" && body.action === "read") return { warung: { cash: 16035104 } };
   if (shop && action === "mobility" && body.action === "read") {
     shop.stopped = body.vehiclePose;
-    shop.vehicle = { ...shop.vehicle, pose: body.vehiclePose };
+    shop.vehicle = { ...shop.vehicle, pose: body.vehiclePose as RideVehicle["pose"] };
     return { vehicles: [shop.vehicle], carries: [], flying: false };
   }
   if (shop && action === "mobility" && body.action === "vehicle-repair") {
@@ -60,8 +86,14 @@ export async function worldRequest(action: string, body: any) {
   if (shop && action === "mobility" && body.action === "vehicle-paint") {
     if (shop.failPayment) throw Error("Kas usaha tidak cukup untuk cat.");
     const { vehicleId, previousPaintId, paintId, paintFee } = body;
+    if (typeof paintId !== "string") throw Error("Cat tidak tersedia.");
     if (previousPaintId !== (shop.vehicle.paintId ?? "stock")) throw Error("Cat berubah.");
-    const paint = paints.find((item) => item.id === paintId);
+    const paint =
+      paints.find((item) => item.id === paintId) ??
+      (/^rgb-[0-9a-f]{6}$/.test(paintId) &&
+      !paints.some((item) => item.color === "#" + paintId.slice(4))
+        ? { id: paintId, color: "#" + paintId.slice(4), price: 15000 }
+        : undefined);
     if (!paint && paintId !== "stock") throw Error("Cat tidak tersedia.");
     if (paintFee !== (shop.owned.includes(paintId) ? 0 : (paint?.price ?? 0)))
       throw Error("Biaya cat berubah.");
@@ -79,10 +111,10 @@ export async function worldRequest(action: string, body: any) {
     if (shop.failInstall) throw Error("Modifikasi gagal disimpan.");
     await new Promise((resolve) => setTimeout(resolve, 300));
     shop.tuneOrders.push([body.vehicleId, body.tuning]);
-    shop.vehicle = { ...shop.vehicle, tuning: body.tuning };
+    shop.vehicle = { ...shop.vehicle, tuning: body.tuning as NonNullable<RideVehicle["tuning"]> };
     return { vehicles: [shop.vehicle], carries: [], flying: false };
   }
-  const state = (window as any).gateTest;
+  const state = (window as VenueWindow).gateTest;
   if (!state) return request(action, body);
   state.requests.push(action);
   if (action === "mobility") {

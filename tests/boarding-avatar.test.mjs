@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { AnimationMixer, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import {
+  createExplorerRig,
+  EXPLORER_SCALE,
+  EXPLORER_URL,
+} from "../src/game/avatar/explorer-rig.ts";
+import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
+import { createRideClips } from "../src/game/avatar/ride-clips.ts";
+import { createRidePose } from "../src/game/avatar/ride-pose.ts";
+import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { boardingPose, rideAnimation } from "../src/game/vehicles/model.ts";
+
+async function load(explorer) {
+  const url = explorer ? EXPLORER_URL : "/assets/characters/base-avatar-v2.glb";
+  const bytes = await readFile(new URL("../public" + url, import.meta.url));
+  const { scene, animations } = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+  if (explorer) {
+    const rig = createExplorerRig(scene, animations);
+    rig.apply(DEFAULT_EXPLORER);
+    return rig;
+  }
+  const mixer = new AnimationMixer(scene);
+  const clips = [...animations, ...createRideClips(animations.find((c) => c.name === "Sit"))];
+  return { scene, mixer, actions: new Map(clips.map((c) => [c.name, mixer.clipAction(c)])) };
+}
+
+for (const explorer of [true, false]) {
+  test(
+    (explorer ? "Explorer" : "V2") +
+      " bends, steps over the sill and releases the handle on either side without a pose cut",
+    async () => {
+      const rig = await load(explorer);
+      const { scene, mixer, actions } = rig;
+      const scale = explorer ? EXPLORER_SCALE : 1;
+      const layer = createRidePose(scene, scale);
+      const names = explorer ? ["Left", "Right"] : ["Right", "Left"];
+      const bone = (name) => scene.getObjectByName(name);
+      const hands = names.map((s) => bone(s + (explorer ? "Wrist" : "Hand")));
+      const feet = names.map((s) => bone(s + "Foot"));
+      const head = bone("Head");
+      const positions = () =>
+        [...hands, ...feet, head].map((b) =>
+          b.getWorldPosition(new Vector3()).multiplyScalar(scale),
+        );
+      for (const [model, index] of [
+        ["sedan", 0],
+        ["family-mpv", 0],
+        ["luxury-van", 2],
+      ]) {
+        const seat = VEHICLE_DEFINITIONS[model].seats[index];
+        const outer = seat.door[0] > 0 ? 1 : 0;
+        const inner = 1 - outer;
+        for (const phase of ["entering", "exiting"]) {
+          const transition = {
+            phase,
+            startedAt: 0,
+            durationMs: 2000,
+            from: seat.door,
+            to: seat.door,
+          };
+          const person = { seat: index, connectionId: "driver", status: "active", transition };
+          const car = {
+            model,
+            id: "car",
+            occupants: [person],
+            pose: { x: 0, y: 0, z: 0, yaw: 0, speed: 0 },
+          };
+          mixer.stopAllAction();
+          let last, previous;
+          for (let now = 0; now <= 2000; now += 10) {
+            const name = rideAnimation(car, "driver", now);
+            const next = actions.get(name);
+            if (previous !== next) {
+              next.reset().play();
+              if (previous) next.crossFadeFrom(previous, 0.28, false);
+              previous = next;
+            }
+            mixer.update(0.01);
+            rig.updateProportions?.(name);
+            const sample = boardingPose(car, person, now);
+            const before = positions();
+            layer.apply(seat, sample);
+            const current = positions();
+            if (last)
+              current.forEach((point, i) =>
+                assert(
+                  point.distanceTo(last[i]) < 0.12,
+                  model + " " + phase + ": limb " + i + " snapped at " + now,
+                ),
+              );
+            last = current;
+            const p = Math.round(sample.progress * 100);
+            if (p === 10 && !seat.slide) {
+              const handle = new Vector3(...sample.handle);
+              assert(current[inner].distanceTo(handle) < 0.12, model + " wrist reaches the latch");
+              assert(
+                current[inner].distanceTo(handle) < before[inner].distanceTo(handle),
+                "reaches toward the latch",
+              );
+            }
+            if (p === 39) {
+              assert(current[inner + 2].y > current[outer + 2].y + 0.12, "inside foot leads");
+            }
+            if (p === 51) assert(current[4].y < 1.2, "head clears the roof");
+            if (sample.progress === 1 && index === 0) {
+              hands.forEach((_, i) => {
+                const grip = new Vector3(...seat.grips[i]).sub(new Vector3(...seat.cushion));
+                grip.y += 0.36;
+                assert(current[i].distanceTo(grip) < 0.1, "hands settle on wheel");
+              });
+            }
+            layer.restore();
+            if (p === 48)
+              assert.deepEqual(
+                positions(),
+                before,
+                "restores every mixed joint before the next tick",
+              );
+          }
+        }
+      }
+      rig.dispose?.();
+    },
+  );
+}

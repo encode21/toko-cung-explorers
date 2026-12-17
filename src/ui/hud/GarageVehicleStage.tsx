@@ -51,6 +51,27 @@ const lightBars = [
   box([3.9, 2.83, -6.13], [3.58, 0.12, 0.2], trim),
 ];
 
+// The service hall shares the garage shell. Mark the lift and inspection
+// lane with amber guides, storage drawers and paired vertical work lights.
+const bayDetails = [
+  ...[-1, 1].flatMap((side) => [
+    box([1.65 * side, 0.004, 0], [0.12, 0.012, 6.5], "#efae47"),
+    ...Array.from({ length: 13 }, (_, i) =>
+      box([1.65 * side, 0.012, i * 0.5 - 3], [0.124, 0.006, 0.16], trim),
+    ),
+    box([1.9 * side, 1.7, -3.85], [0.34, 3.4, 0.38], trim),
+    box([1.9 * side, 1.76, -3.62], [0.25, 3.15, 0.1], "#c47832"),
+    ...[0.45, 0.78, 2.82, 3.15].map((y) => box([1.9 * side, y, -3.55], [0.26, 0.11, 0.04], trim)),
+  ]),
+  box([-7.21, 1.06, -2.4], [0.09, 0.16, 8.12], "#eba540"),
+  box([-7.19, 0.86, -2.4], [0.09, 0.12, 8.12], trim),
+  box([-6.78, 0.5, -2], [0.83, 1.0, 1.62], "#9e3b2d"),
+  box([-6.78, 1.03, -2], [0.91, 0.1, 1.72], trim),
+  ...Array.from({ length: 5 }, (_, i) =>
+    box([-6.35, 0.22 + i * 0.16, -2], [0.04, 0.036, 1.42], "#c5d2cd"),
+  ),
+  ...[-4.7, -1.0, 1.65].map((z) => box([-7.13, 2.39, z], [0.18, 2.18, 0.21], trim)),
+];
 const shadowVertex = `
   varying vec2 shadowUv;
   void main() {
@@ -68,9 +89,11 @@ const shadowFragment = `
 `;
 
 export function GarageVehicleStage({
+  serviceBay = false,
   orbitYaw,
   footprint,
 }: {
+  serviceBay?: boolean;
   orbitYaw: number;
   footprint: [width: number, length: number] | null;
 }) {
@@ -81,6 +104,17 @@ export function GarageVehicleStage({
       <group rotation={[0, orbitYaw, 0]}>
         <StyledBatch items={workshop} />
         <StyledBatch items={lightBars} />
+        {serviceBay && (
+          <>
+            <StyledBatch items={bayDetails} />
+            {[-4.7, -1.0, 1.65].map((z) => (
+              <mesh key={z} position={[-7.02, 2.39, z]}>
+                <boxGeometry args={[0.04, 2, 0.095]} />
+                <meshBasicMaterial color="#fffbef" toneMapped={false} />
+              </mesh>
+            ))}
+          </>
+        )}
         {lightBars.map(({ p, s }) => (
           <mesh key={p[0]} position={[p[0], p[1], p[2] + s[2] / 2]}>
             <boxGeometry args={[s[0] - 0.1, s[1] * 0.42, 0.024]} />

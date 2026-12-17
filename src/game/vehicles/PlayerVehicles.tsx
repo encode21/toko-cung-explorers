@@ -31,6 +31,7 @@ import {
   type RideVehicle,
 } from "./model";
 import {
+  vehicleEngineOn,
   renderedVehicles,
   renderedVehicleMotion,
   vehicleAccess,
@@ -51,7 +52,7 @@ import { useGang } from "@/game/gang/store";
 import { driveThroughGate, isGangPosition } from "@/game/gang/store";
 
 import { boundaryDepth, approachingBoundary } from "./boundary";
-import { VEHICLE_DEFINITIONS } from "./definitions";
+import { VEHICLE_DEFINITIONS, type VehicleKind } from "./definitions";
 import { reducedMotion, rideVisual } from "./visual";
 import {
   createGearbox,
@@ -59,6 +60,7 @@ import {
   stepGearbox,
   type RideGearbox,
 } from "../audio/ride-engine-params";
+import { findSummonYaw, summonSpace } from "./summon";
 import { vehiclePerformance } from "./performance";
 import { TireEffects } from "./TireEffects";
 
@@ -146,10 +148,14 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       renderedVehicles.set(v.id, service.parked);
       renderedVehicleMotion.set(v.id, { lift: 0, roll: 0, steer: 0 });
       const traffic = trafficVehicles.get(`ride-${v.id}`);
-      if (traffic) traffic.speed = 0;
-      if (local) publishVehiclePose(v, { ...p });
+      if (traffic) {
+        traffic.speed = 0;
+        traffic.engineOn = false;
+      }
+      if (local) publishVehiclePose(v, { ...p }, false);
       return;
     }
+    const engineOn = vehicleEngineOn(v);
     const fall = bike ? bikeFall(v, mobilityNow()) : undefined;
     const previousYaw = p.yaw;
     const previousSpeed = p.speed;
@@ -177,12 +183,12 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         clock.elapsedTime < crashBrakeUntil.current;
       braking = !stopping && input.brake;
       let nos = input.boostVehicleId === v.id && input.boostUntil > performance.now();
-      if (nos && (stopping || input.brake || document.hidden)) {
+      if (nos && (!engineOn || stopping || input.brake || document.hidden)) {
         cancelVehicleBoost();
         nos = false;
       }
       steering.current = stopping ? 0 : rideSteering(steering.current, input.steer, dt, bike);
-      throttle = stopping ? 0 : input.throttle;
+      throttle = stopping || !engineOn ? 0 : input.throttle;
       const next = advanceRide(
         p,
         {
@@ -432,7 +438,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       }
       const boundaryWarning = approachingBoundary(p, bounds.half, isGangPosition);
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
-      publishVehiclePose(v, { ...p }, !!hit && Math.abs(previousSpeed - p.speed) > 2.5);
+      publishVehiclePose(v, { ...p }, engineOn, !!hit && Math.abs(previousSpeed - p.speed) > 2.5);
     } else {
       const target = remoteVehiclePose(v);
       // Keep passengers in the loaded scenery until their destination is ready.
@@ -497,6 +503,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
     }
     const steer = Math.max(-1, Math.min(1, steering.current));
     const driving =
+      engineOn &&
       visible &&
       !vehicleTransitioning(v) &&
       v.occupants.some((s) => s.seat === 0 && s.status === "active");
@@ -527,6 +534,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       speed: p.speed,
       kind: bike ? "motorcycle" : "car",
       visualKind: v.model,
+      engineOn,
     });
     vehicleAccess.set(v.id, (seat) => {
       const door = VEHICLE_DEFINITIONS[v.model].seats[seat]?.door;
@@ -644,6 +652,25 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
 const NO_VEHICLES: RideVehicle[] = [];
 
 export function PlayerVehicles() {
+  const { world, rapier } = useRapier();
+  useEffect(() => {
+    const findYaw = (model: VehicleKind) => {
+      const { playerPos, playerYaw } = useGame.getState();
+      const previous = useMobility.getState().vehicles?.find((v) => v.mine && v.personal);
+      return findSummonYaw(
+        { world, rapier },
+        model,
+        playerPos,
+        playerYaw,
+        previous?.id,
+        isGangPosition,
+      );
+    };
+    summonSpace.findYaw = findYaw;
+    return () => {
+      if (summonSpace.findYaw === findYaw) delete summonSpace.findYaw;
+    };
+  }, [world, rapier]);
   const vehicles = useMobility((s) => s.vehicles ?? NO_VEHICLES);
   useEffect(() => {
     for (const id of Object.keys(useDents.getState()))

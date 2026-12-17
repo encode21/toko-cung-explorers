@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { brtStop } from "../src/game/world/transjakarta.ts";
 import { SITES } from "../src/game/venues/layout.ts";
+import { RIMS } from "../src/game/vehicles/tuning.ts";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const server = await createServer({
@@ -562,8 +563,39 @@ try {
       ["mine", "biru-langit", "stock", 0],
       ["mine", "stock", "biru-langit", 0],
     ]);
-    console.log("PASS paint preview, cancellation, purchase, stock reset and free reuse", width);
+    await chooseWorkshop("Putih");
+    const picker = page.getByLabel("Pilih warna RGB");
+    assert.equal(await picker.inputValue(), "#ffffff");
+    await picker.fill("#12a4bc");
+    assert.equal(await page.getByLabel("Hijau (G)").inputValue(), "164");
+    await page.getByLabel("Biru (B)").fill("190");
+    assert.equal(await picker.inputValue(), "#12a4be");
+    assert.equal(await page.locator(".workshop-bill b").textContent(), "Rp15.000");
+    await shot("rgb-" + width);
+    await paint.click();
+    const savedColor = page.getByRole("button", { name: "RGB #12A4BE" });
+    await savedColor.waitFor();
+    assert.equal(await page.evaluate(() => window.serviceTest.vehicle.color), "#12a4be");
+    await chooseWorkshop("Biru Langit");
+    await chooseWorkshop("Pakai warna");
+    await page.waitForFunction(() => window.serviceTest.vehicle.paintId === "biru-langit");
+    await savedColor.click();
+    assert.equal(await page.locator(".workshop-bill b").textContent(), "Gratis");
+    await chooseWorkshop("Batal");
+    console.log(
+      "PASS paint preview, white, RGB purchase, cancellation, stock reset and free reuse",
+      width,
+    );
     await chooseWorkshop("Velg");
+    const tab = page.getByRole("button", { name: "Velg", exact: true });
+    assert(
+      await tab.evaluate(
+        (el) =>
+          !el.matches(":focus") &&
+          getComputedStyle(el).color === "rgb(255, 255, 255)" &&
+          getComputedStyle(el).backgroundColor === "rgb(85, 211, 232)",
+      ),
+    );
     const rimReady = page.locator('[data-rim-status="ready"]');
     await chooseWorkshop("BBS CI-R");
     await rimReady.waitFor();
@@ -573,21 +605,93 @@ try {
       await page.getByRole("button", { name: "Velg bawaan" }).getAttribute("aria-pressed"),
       "true",
     );
-    for (const name of ["BBS RS11", "Enkei NT03+M", "Work Meister S1 3P"]) {
+    const models = RIMS.filter(({ id }) => id !== "stock");
+    const thumbnails = page.locator(".workshop-rims img");
+    assert.equal(await thumbnails.count(), models.length);
+    await thumbnails.evaluateAll((images) => Promise.all(images.map((img) => img.decode())));
+    for (const { name } of models) {
       await chooseWorkshop(name);
       await rimReady.waitFor();
+      assert.equal(await page.locator(".workshop-model b").textContent(), name);
     }
+    const installed = index ? "bbs-rims" : "advan-gt";
+    // Start with a different model to exercise reset on model changes.
+    await chooseWorkshop("Work VS-XX");
+    await rimReady.waitFor();
+    const installedName = models.find(({ id }) => id === installed).name;
+    const selectedColor = page.locator(".wheel-colors [aria-pressed=true]");
+    await chooseWorkshop("Merah");
+    await chooseWorkshop(installedName);
+    await rimReady.waitFor();
+    assert.equal(await selectedColor.getAttribute("aria-label"), "Asli");
+    await chooseWorkshop("Biru");
+    await chooseWorkshop(installedName);
+    assert.equal(await selectedColor.getAttribute("aria-label"), "Biru");
+    await chooseWorkshop("Asli");
+    assert.equal(await selectedColor.getAttribute("aria-label"), "Asli");
     await chooseWorkshop("Perunggu");
-    await page.waitForTimeout(680);
-    await shot("velg-" + width);
-    assert(
-      await page
-        .locator(".garasi-detail")
-        .evaluate(
-          (el) => el.scrollWidth === el.clientWidth && el.scrollHeight <= el.clientHeight + 1,
-        ),
+    const dimension = (name) => page.getByRole("slider", { name, exact: true });
+    assert.equal(await dimension("Diameter roda").inputValue(), "100");
+    await chooseWorkshop("Tambah diameter roda");
+    await chooseWorkshop("Tambah diameter velg");
+    await chooseWorkshop("Tambah lebar roda");
+    await chooseWorkshop("Depan");
+    await dimension("Diameter velg").press("ArrowRight");
+    await chooseWorkshop("Belakang");
+    await chooseWorkshop("Reset ukuran roda");
+    assert.equal(await dimension("Diameter velg").inputValue(), "100");
+    await chooseWorkshop("Tambah lebar roda");
+    await chooseWorkshop("Depan");
+    assert.equal(await dimension("Diameter velg").inputValue(), "102");
+    await chooseWorkshop("Semua");
+    assert.equal(
+      await dimension("Diameter velg").getAttribute("aria-valuetext"),
+      "Belakang 100%, depan 102%",
     );
+    const wheelSizes = {
+      front: { wheelSize: 1, rimSize: 2, width: 1 },
+      rear: { wheelSize: 0, rimSize: 0, width: 1 },
+    };
+    await page.waitForTimeout(1100);
+    assert.equal(
+      await page
+        .locator(".workshop-install")
+        .getByText(/Pratinjau|Terpasang/)
+        .count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Pasang gratis" })
+        .evaluate((el) => getComputedStyle(el).color),
+      "rgb(255, 255, 255)",
+    );
+    await shot("velg-" + width);
+    const checkRimLayout = async () => {
+      const fits = await page.locator(".garasi-detail").evaluate((el) => {
+        const buttons = [...document.querySelectorAll(".workshop-rims button")];
+        return (
+          buttons.length > 0 &&
+          el.scrollWidth === el.clientWidth &&
+          el.scrollHeight <= el.clientHeight + 1 &&
+          buttons.every((button) => button.offsetWidth >= 44 && button.offsetHeight >= 44)
+        );
+      });
+      assert(fits, "rim options and install controls fit the workshop panel");
+    };
+    await checkRimLayout();
+    if (index) {
+      await page.setViewportSize({ width: 740, height: 360 });
+      await checkRimLayout();
+      await page.setViewportSize({ width, height: 390 });
+    }
     await chooseWorkshop("BBK");
+    const brakeKit = index ? "brembo" : "sport";
+    const kitName = index ? "Brembo" : "Sport";
+    await chooseWorkshop("Kuning");
+    await chooseWorkshop(kitName);
+    await rimReady.waitFor();
+    assert.equal(await page.locator(".workshop-brake-reset").getAttribute("aria-pressed"), "true");
     await chooseWorkshop("Kuning");
     await chooseWorkshop("Asli");
     await chooseWorkshop("Lime");
@@ -631,21 +735,50 @@ try {
     }
     await chooseWorkshop("Pasang gratis");
     await page.keyboard.press("x");
-    await page
-      .locator(".workshop-install")
-      .getByText(/Terpasang/)
-      .waitFor();
+    await page.waitForFunction(() => window.serviceTest.tuneOrders.length === 1);
+    const install = page.getByRole("button", { name: "Pasang gratis" });
+    await install.waitFor();
+    assert(await install.isDisabled());
+    assert.equal(
+      await page
+        .locator(".workshop-install")
+        .getByText(/Pratinjau|Terpasang/)
+        .count(),
+      0,
+    );
     assert.deepEqual(await page.evaluate(() => window.serviceTest.tuneOrders), [
-      ["mine", { rim: "work-meister", rimColor: "#bc8749", caliperColor: "#a6df29", height }],
+      [
+        "mine",
+        {
+          rim: installed,
+          rimColor: "#bc8749",
+          brakeKit,
+          caliperColor: "#a6df29",
+          height,
+          wheelSizes,
+        },
+      ],
     ]);
     assert.equal(await page.evaluate(() => window.serviceTest.vehicle.paintId), "biru-langit");
     await chooseWorkshop("Servis");
     await chooseWorkshop("Velg");
+    await chooseWorkshop("Reset ukuran roda");
+    assert.equal(await dimension("Diameter velg").inputValue(), "100");
+    await chooseWorkshop("Batal");
+    assert.equal(await dimension("Diameter velg").inputValue(), "102");
+    await chooseWorkshop("Belakang");
+    assert.equal(await dimension("Lebar roda").inputValue(), "101");
+    assert.equal(await dimension("Diameter velg").inputValue(), "100");
+    await chooseWorkshop("Semua");
     assert.equal(
       await page.getByRole("button", { name: "Perunggu" }).getAttribute("aria-pressed"),
       "true",
     );
     await chooseWorkshop("BBK");
+    assert.equal(
+      await page.getByRole("button", { name: kitName, exact: true }).getAttribute("aria-pressed"),
+      "true",
+    );
     assert.equal(
       await page.getByRole("button", { name: "Lime" }).getAttribute("aria-pressed"),
       "true",
@@ -654,7 +787,7 @@ try {
     await chooseWorkshop("Velg");
     await chooseWorkshop("BBS CI-R");
     console.log(
-      "PASS workshop wheel preview, caliper color, height, retry, save and cancel",
+      "PASS workshop wheel preview, axle sizes, reset, caliper color, height, retry, save and cancel",
       width,
     );
     if (index) await page.keyboard.press("x");
@@ -664,7 +797,9 @@ try {
     await shot("mundur-" + width);
     await parked();
     const after = await page.evaluate(() => window.serviceTest);
-    assert.equal(after.vehicle.tuning.rim, "work-meister");
+    assert.equal(after.vehicle.tuning.rim, installed);
+    assert.deepEqual(after.vehicle.tuning.wheelSizes, wheelSizes);
+    assert.equal(after.vehicle.tuning.brakeKit, brakeKit);
     assert.equal(after.vehicle.tuning.caliperColor, "#a6df29");
     assert.deepEqual(after.payments, [["mine", 10, 75000]]);
     assert.deepEqual(after.pose, state.stopped);

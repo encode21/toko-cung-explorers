@@ -23,6 +23,7 @@ import { RoadNetwork } from "@/game/world/RoadNetwork";
 import { GroundShadows } from "@/game/world/GroundShadows";
 import { VenueFronts } from "@/game/venues/VenueFronts";
 import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
+import { setCarIgnition } from "@/game/vehicles/car-controls";
 import { renderedVehicles, useVehicleInput } from "@/game/vehicles/runtime";
 import { ServiceBays } from "@/game/vehicles/ServiceBays";
 import { syncDamage, useDents } from "@/game/vehicles/damage";
@@ -366,6 +367,7 @@ function showWorkshop(index = 0, driving = false, healthy = false) {
     paintOrders: [],
     tuneOrders: [],
   };
+  setCarIgnition(driving ? vehicle.id : null);
   useMobility.setState({ vehicles: [vehicle], error: "" });
   syncDamage([vehicle]);
   root.render(

@@ -1,0 +1,157 @@
+.workshop-body-paint {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--garasi-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.workshop-body-paint > .workshop-swatches {
+  margin-inline: -5px;
+}
+
+.workshop-body-paint .workshop-swatches button[aria-label="Putih"] svg {
+  color: #116477;
+  filter: none;
+}
+
+.workshop-rgb {
+  display: grid;
+  grid-template-columns: 1.28fr repeat(3, 1fr);
+  gap: 6px;
+}
+
+.workshop-rgb label {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  background: white;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--garasi-line);
+  padding-inline: 5px 2px;
+}
+
+.workshop-rgb label:focus-within {
+  outline: 2px solid #167489;
+  outline-offset: 1px;
+}
+
+.workshop-rgb input {
+  width: 44px;
+  height: 44px;
+  text-align: center;
+  color: var(--garasi-ink);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  outline: none;
+}
+
+.workshop-rgb input::-webkit-inner-spin-button,
+.workshop-rgb input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.workshop-rgb .workshop-picker {
+  position: relative;
+  background: #f2e7db;
+  padding-inline: 4px;
+  min-height: 44px;
+}
+
+.workshop-picker span {
+  border-radius: 50%;
+  border: 5px solid transparent;
+  width: 30px;
+  height: 30px;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.workshop-picker span::before {
+  content: "";
+  display: block;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  margin: -5px;
+  background: conic-gradient(#ff3333, #ffe823, #3dd570, #2bddef, #465fff, #fe47c1, #ff3333);
+  mask: radial-gradient(transparent 9px, black 10px);
+}
+
+.workshop-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.workshop-saved {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.workshop-saved .workshop-swatches {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.workshop-saved .workshop-swatches button {
+  flex-shrink: 0;
+}
+
+@media (min-width: 360px) {
+  .workshop-body-paint > .workshop-swatches {
+    margin-inline: max(-10px, min(-5px, 50% - 176px));
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    justify-items: center;
+  }
+  .workshop-body-paint > .workshop-swatches button {
+    width: 100%;
+    max-width: 44px;
+  }
+}
+
+@media (max-width: 359px) {
+  .workshop-body-paint > .workshop-swatches {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    justify-items: center;
+  }
+}
+
+@media (max-height: 500px), (max-width: 580px) {
+  .workshop-body-paint > .workshop-swatches span {
+    width: 27px;
+    height: 27px;
+  }
+  .workshop-body-paint .workshop-rgb {
+    grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .workshop-rgb input[type="number"] {
+    font-size: 13px;
+    width: 38px;
+  }
+  .workshop-body-paint {
+    font-size: 11px;
+  }
+  .workshop-body-paint {
+    gap: 4px;
+  }
+  .workshop-screen .garasi-detail:has(.workshop-body-paint) {
+    gap: 6px;
+  }
+  .workshop-screen .garasi-detail:has(.workshop-body-paint) .workshop-bill {
+    padding-block: 5px;
+  }
+}

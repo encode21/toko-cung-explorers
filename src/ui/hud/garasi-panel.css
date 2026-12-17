@@ -12,6 +12,7 @@
 }
 
 .garasi-preview {
+  position: relative;
   min-width: 0;
   min-height: 0;
   background: #25343e;
@@ -20,6 +21,95 @@
 .garasi-preview .showroom-shop-stage {
   height: 100%;
   border-radius: 0;
+}
+
+.garasi-loader {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 24%, #4a5963, #25343e 73%);
+}
+
+.garasi-loader::before {
+  content: "";
+  width: 42px;
+  height: 42px;
+  border: 4px solid #e1f3f33d;
+  border-top-color: #74e1f3;
+  border-right-color: #74e1f3;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .garasi-loader::before {
+    animation: garasi-spin 0.8s linear infinite;
+  }
+}
+
+@keyframes garasi-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.garasi-skeleton {
+  display: grid;
+  gap: 9px;
+  padding-top: 4px;
+}
+
+.garasi-skeleton span,
+.garasi-skeleton-rail span {
+  height: 11px;
+  border-radius: 6px;
+  background: var(--garasi-line);
+}
+
+.garasi-skeleton .garasi-skeleton-kind {
+  width: 84px;
+}
+
+.garasi-skeleton .garasi-skeleton-title {
+  width: min(72%, 196px);
+  height: 21px;
+}
+
+.garasi-skeleton-specs {
+  display: grid;
+  grid-template-columns: 1fr 1.8fr 1.8fr;
+  gap: 4px;
+  max-width: 226px;
+}
+
+.garasi-skeleton-specs span {
+  height: 20px;
+  border-radius: 10px;
+}
+
+.garasi-skeleton .garasi-skeleton-description {
+  width: 92%;
+  margin-block: 3px;
+}
+
+.garasi-skeleton .garasi-skeleton-action {
+  width: 92px;
+  height: 40px;
+  margin-top: 5px;
+  border-radius: 20px;
+}
+
+.garasi-skeleton-rail {
+  display: flex;
+  flex: 1;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.garasi-skeleton-rail span {
+  flex: 0 1 88px;
+  height: 60px;
+  border-radius: 10px;
 }
 
 .garasi-side {
@@ -61,8 +151,7 @@
 .garasi-kind,
 .garasi-description,
 .garasi-detail-empty p,
-.garasi-indoor-hint,
-.garasi-loading {
+.garasi-indoor-hint {
   color: var(--garasi-muted);
   font-size: 12px;
 }

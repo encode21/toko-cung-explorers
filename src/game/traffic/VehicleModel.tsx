@@ -14,6 +14,8 @@ import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { VehicleBatch } from "../assets/cars/VehicleBatch";
 import type { AnimateCar } from "../assets/cars/GlbCar";
 import { OptionalAsset } from "../engine/OptionalAsset";
+import type { WheelSetup } from "../assets/cars/rims";
+import { wheelSizeAt } from "../assets/cars/wheel-sizing";
 import { useWheelSetup } from "../assets/cars/use-wheel-setup";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
@@ -38,13 +40,15 @@ function CarFallback({
   kind,
   color,
   animate,
+  setup,
 }: {
   kind: VehicleKind;
   color: string;
   animate: AnimateCar;
+  setup: WheelSetup | undefined;
 }) {
   const parts = useMemo(() => vehicleParts(kind, color), [kind, color]);
-  return <VehicleBatch items={parts} animate={animate} />;
+  return <VehicleBatch items={parts} animate={animate} setup={setup} />;
 }
 
 /** +Z forward. Moving parts stay in the same instanced batches as the body. */
@@ -220,11 +224,11 @@ export function VehicleModel({
       const t = seat.transition;
       if (!t || t.phase === "seated") continue;
       const key = seat.connectionId + ":" + t.startedAt;
-      const age = state.now - t.startedAt,
+      const age = state.now - (t.visualStartedAt ?? t.startedAt),
         closing = key + ":close";
       if (
         !isMotorcycle(type) &&
-        age > t.durationMs * 0.82 &&
+        age > t.durationMs * (t.phase === "entering" ? 0.936 : 0.885) &&
         age < t.durationMs &&
         !state.sounds.has(closing)
       ) {
@@ -234,6 +238,9 @@ export function VehicleModel({
           Math.max(0, 1 - state.position.distanceTo(camera.position) / 22) * 0.7,
         );
       }
+      // Start the latch as the hand reaches the panel, not at the start of the approach.
+      if (!isMotorcycle(type) && age < t.durationMs * (t.phase === "entering" ? 0.09 : 0.03))
+        continue;
       if (state.sounds.has(key)) continue;
       state.sounds.add(key);
       if (state.sounds.size > 32) state.sounds.delete(state.sounds.values().next().value!);
@@ -254,7 +261,9 @@ export function VehicleModel({
       if (p.wheel !== undefined) {
         state.pivot.set(...d.wheels[p.wheel]!);
         // Each hub sits one tire radius above the road. Front and rear tires can differ.
-        state.q.setFromAxisAngle(state.axisX, state.wheelTravel / state.pivot.y);
+        const size = wheelSizeAt(setup?.wheelSizes, state.pivot.z);
+        const radius = state.pivot.y * (1 + size.wheelSize / 100);
+        state.q.setFromAxisAngle(state.axisX, state.wheelTravel / radius);
         o.position.sub(state.pivot).applyQuaternion(state.q).add(state.pivot);
         o.quaternion.premultiply(state.q);
         if (state.pivot.z > 0) {
@@ -285,7 +294,7 @@ export function VehicleModel({
       }
       return true;
     },
-    [d, vehicle, state],
+    [d, vehicle, state, setup?.wheelSizes],
   );
   const tips = EXHAUST_TIPS[type];
   const glossy = !!vehicle && !LOW_QUALITY;
@@ -305,7 +314,12 @@ export function VehicleModel({
           key={type}
           fallback={
             glbCar && (
-              <CarFallback kind={type} color={trafficCar?.color ?? color} animate={animate} />
+              <CarFallback
+                kind={type}
+                color={trafficCar?.color ?? color}
+                animate={animate}
+                setup={setup}
+              />
             )
           }
         >

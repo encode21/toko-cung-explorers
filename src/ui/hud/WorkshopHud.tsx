@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowUpDown, CarFront, CircleCheck, Disc3, PaintBucket, Wrench } from "lucide-react";
 import { useMobility, mobilityCommand, syncMobilityPosition } from "@/game/mobility/store";
 import { garasiCommand, useGarasi } from "@/game/garasi/store";
+import { bodyPaintColor } from "@/game/garasi/paint";
 import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-sounds";
 import { showroomVehicles } from "@/game/showroom/catalog";
 import { WORKSHOPS } from "@/game/world/expansion-plan";
@@ -12,13 +13,15 @@ import { GameButton, useGamePanelLock } from "@/ui/game-ui/GamePanel";
 import { connectionId } from "@/net/channel-store";
 import { renderedVehicles } from "@/game/vehicles/runtime";
 import { truckThumbnail } from "@/game/vehicles/engkel";
-import { vehicleTransitioning, type RideVehicle } from "@/game/vehicles/model";
+import { bikeModel, vehicleTransitioning, type RideVehicle } from "@/game/vehicles/model";
 import { startService, useWorkshop, type Service } from "@/game/vehicles/workshop";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
+import { WorkshopRims } from "./WorkshopWheels";
+import { HudBalance } from "./HudBalance";
 import { WorkshopPaint } from "./WorkshopPaint";
 import { WorkshopTuning } from "./WorkshopTuning";
-import { supportsTuning, type VehicleTuning } from "@/game/vehicles/tuning";
+import { supportsTuning, type VehicleTuning, type WheelTarget } from "@/game/vehicles/tuning";
 import "./garasi-panel.css";
 import "./workshop-hud.css";
 import "./workshop-tuning.css";
@@ -60,7 +63,8 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const [receipt, setReceipt] = useState<{ fee: number; wallet: string } | null>(null);
   const [mode, setMode] = useState<WorkshopMode>("service");
   const [draft, setDraft] = useState<VehicleTuning | null>(null);
-  const [closeUp, setCloseUp] = useState(true);
+  const [closeUp, setCloseUp] = useState(false);
+  const [target, setTarget] = useState<WheelTarget>("all");
   const [previewId, setPreviewId] = useState<string | null>(null);
   const wallet = useWarung((state) =>
     !state.data ? "Kas usaha atau Tabungan" : state.data.warung ? "Kas usaha" : "Tabungan",
@@ -71,9 +75,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const tuning = canTune && (mode === "rim" || mode === "height" || mode === "brake");
   const painting = mode === "paint" && paintable;
   const previewColor =
-    previewId === "stock"
-      ? car.stockColor
-      : garage?.catalog.paint.find((item) => item.id === previewId)?.color;
+    previewId === "stock" ? car.stockColor : bodyPaintColor(garage?.catalog.paint ?? [], previewId);
   useEffect(() => {
     if (paintable) void garasiCommand("read");
   }, [paintable]);
@@ -86,6 +88,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
     garage?.catalog.car.find((v) => v.model === car.model)?.name ??
     vehicle?.name ??
     "Kendaraan";
+  const choice = draft ?? car.tuning;
   const title = WORKSHOPS.find((b) => b.lotId === service.lot.id)!.label;
   const damage = car.damage;
   const area =
@@ -136,6 +139,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
       playWorkshopSuccess();
       setReceipt({ fee: damage.fee, wallet });
       void warungCommand("read");
+      if (paintable) void garasiCommand("read");
     } else {
       setPaymentError(current.error || "Pembayaran belum dikonfirmasi. Coba lagi.");
     }
@@ -148,30 +152,25 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
       onClose={leave}
       closeDisabled={busy}
     >
-      <div className="garasi-panel">
-        <div className="garasi-preview">
-          <ShowroomVehiclePreview
-            variant="garage"
-            model={car.model}
-            name={name}
-            color={painting ? (previewColor ?? car.color) : car.color}
-            tuning={tuning && draft ? draft : car.tuning}
-            focus={!tuning ? "default" : mode === "height" ? "side" : closeUp ? "rim" : "car"}
-            stockColor={car.stockColor}
-            image={fleet && car.model === "truck" ? truckThumbnail(fleet.id) : vehicle?.image}
-            damage={damage}
-          />
-          {tuning && mode !== "height" && (
-            <button type="button" className="workshop-camera" onClick={() => setCloseUp(!closeUp)}>
-              {closeUp ? <CarFront size={18} aria-hidden /> : <Disc3 size={18} aria-hidden />}
-              {closeUp ? "Lihat mobil" : mode === "brake" ? "Detail BBK" : "Detail velg"}
-            </button>
-          )}
-        </div>
-        <section className="garasi-detail" aria-label="Detail servis">
-          <div>
-            <p className="garasi-kind">{title}</p>
-            <h3>{name}</h3>
+      <div
+        className="garasi-panel"
+        data-mode={mode}
+        onClick={(event) => {
+          // Keep keyboard focus for Enter and Space, release it after a click or tap.
+          if (event.detail > 0 && event.target instanceof Element) {
+            event.target.closest("button")?.blur();
+          }
+        }}
+      >
+        <header className="workshop-header">
+          <div className="workshop-brand">
+            <span aria-hidden>
+              <Wrench size={25} strokeWidth={2.6} />
+            </span>
+            <div>
+              <strong>{name}</strong>
+              <small>{title}</small>
+            </div>
           </div>
           {(paintable || canTune) && (
             <div
@@ -196,7 +195,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                       setMode(id);
                       setPreviewId(null);
                       if (!mod) setDraft(null);
-                      if (id === "rim" || id === "brake") setCloseUp(true);
+                      setCloseUp(id === "brake" || (id === "rim" && target !== "all"));
                     }}
                   >
                     <Icon size={18} aria-hidden /> {canTune && id === "paint" ? "Cat bodi" : label}
@@ -205,9 +204,59 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               })}
             </div>
           )}
+
+          {garage?.garasi.cash != null && <HudBalance kind="kas" value={garage.garasi.cash} />}
+        </header>
+        <div className="garasi-preview">
+          <ShowroomVehiclePreview
+            variant="workshop"
+            model={car.model}
+            name={name}
+            color={painting ? (previewColor ?? car.color) : car.color}
+            tuning={tuning && draft ? draft : car.tuning}
+            focus={
+              !tuning
+                ? "default"
+                : mode === "height"
+                  ? "side"
+                  : closeUp
+                    ? mode === "rim" && target === "rear"
+                      ? "rear-rim"
+                      : "rim"
+                    : "car"
+            }
+            stockColor={car.stockColor}
+            image={fleet && car.model === "truck" ? truckThumbnail(fleet.id) : vehicle?.image}
+            damage={damage}
+          />
+          {tuning && mode !== "height" && (
+            <button type="button" className="workshop-camera" onClick={() => setCloseUp(!closeUp)}>
+              {closeUp ? <CarFront size={18} aria-hidden /> : <Disc3 size={18} aria-hidden />}
+              {closeUp ? "Lihat mobil" : mode === "brake" ? "Detail BBK" : "Detail velg"}
+            </button>
+          )}
+        </div>
+        {mode === "rim" && choice && (
+          <WorkshopRims
+            rim={choice.rim}
+            busy={busy}
+            onSelect={(rim) => {
+              if (rim !== choice.rim) setDraft({ ...choice, rim, rimColor: "stock" });
+            }}
+          />
+        )}
+        <section className="garasi-detail" aria-label="Detail servis">
+          {mode === "service" && <h3>Servis kendaraan</h3>}
+          {painting && <h3>Cat bodi</h3>}
           {tuning && car.tuning ? (
             <WorkshopTuning
+              key={choice?.rim}
               mode={mode}
+              target={target}
+              onTarget={(next) => {
+                setTarget(next);
+                setCloseUp(next !== "all");
+              }}
               car={car}
               applied={car.tuning}
               stopped={stopped}
@@ -301,6 +350,24 @@ function ServiceSequence({ service: s }: { service: Service }) {
   );
 }
 
+// Persist the last impact across HUD remounts (e.g. opening the map).
+function DamageToast({ eventId, bike }: { eventId: string; bike: boolean }) {
+  const [visible, setVisible] = useState(() => useWorkshop.getState().lastDamageNotice !== eventId);
+  useEffect(() => {
+    if (!visible) return;
+    useWorkshop.setState({ lastDamageNotice: eventId });
+    const timer = window.setTimeout(() => setVisible(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [eventId, visible]);
+  if (!visible) return null;
+  return (
+    <div className="workshop-damage-toast" role="status" aria-atomic="true">
+      <Wrench size={16} aria-hidden />
+      {bike ? "Motor rusak" : "Mobil rusak"}
+    </div>
+  );
+}
+
 export function WorkshopHud() {
   useEffect(() => {
     useWorkshop.setState({ enabled: true });
@@ -310,7 +377,6 @@ export function WorkshopHud() {
   const car = useMobility((s) => s.vehicles?.find((v) => v.mine && v.damage));
   const busy = useMobility((s) => s.busy);
   const [x, y, z] = useGame((s) => s.playerPos);
-  const waypoint = useGame((s) => s.waypoint);
   if (service) return <ServiceSequence service={service} />;
   if (!car?.damage || car.pose.gang || Math.abs(y) >= 3) return null;
   const pose = renderedVehicles.get(car.id) ?? car.pose;
@@ -319,29 +385,26 @@ export function WorkshopHud() {
   const bay = distance(WORKSHOPS[0]) < distance(WORKSHOPS[1]) ? WORKSHOPS[0] : WORKSHOPS[1];
   const driving = car.occupants.some((o) => o.connectionId === connectionId && o.seat === 0);
   const near = distance(bay) <= 4.5 && Math.hypot(x - bay.position[0], z - bay.position[2]) <= 6.5;
-  if ((!near && !driving) || vehicleTransitioning(car)) return null;
-  if (driving && distance(bay) <= 6.5) return null;
-  const ready = near && Math.abs(pose.speed) < 0.6;
+  if (vehicleTransitioning(car)) return null;
+  if (driving) {
+    if (distance(bay) <= 6.5) return null;
+    const eventId = car.id + ":" + car.damage.at;
+    return <DamageToast key={eventId} eventId={eventId} bike={bikeModel(car.model)} />;
+  }
+  if (!near) return null;
+  const ready = Math.abs(pose.speed) < 0.6;
   return (
     <button
       type="button"
       data-hud-control
       className="workshop-action"
-      disabled={busy || (near && !ready)}
+      disabled={busy || !ready}
       onClick={() => {
-        if (!ready) return useGame.getState().setWaypoint(bay.id);
         const lot = BUILDING_LOTS.find((l) => l.id === bay.lotId)!;
         startService(car.id, lot, pose, false);
       }}
     >
-      <Wrench size={17} />{" "}
-      {ready
-        ? "Servis · " + money(car.damage.fee)
-        : near
-          ? "Berhenti untuk servis"
-          : waypoint === bay.id
-            ? "Bengkel · " + Math.ceil(distance(bay)) + " m"
-            : "Rusak · Arah ke bengkel"}
+      <Wrench size={17} /> {ready ? "Servis · " + money(car.damage.fee) : "Berhenti untuk servis"}
     </button>
   );
 }

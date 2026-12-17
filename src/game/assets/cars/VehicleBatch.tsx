@@ -1,13 +1,16 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
-import { Group } from "three";
+import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Group, Mesh, MeshStandardMaterial } from "three";
 import { StyledBatch } from "../StyledBatch";
+import { showroomTireGeometry } from "../showroom-car-geometry";
 import type { VehiclePart } from "../vehicles";
 import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions";
 import { carReflections } from "./car";
 import type { AnimateCar } from "./GlbCar";
+import { makeBrakeKit } from "./brakes";
 import { makeCalipers, makeRims, tunedWheelParts, type WheelSetup } from "./rims";
+import { fitBead, wheelDimensions } from "./wheel-sizing";
 
 type BatchProps = {
   items: VehiclePart[];
@@ -20,55 +23,94 @@ export function VehicleBatch({ setup, ...props }: BatchProps & { setup?: WheelSe
   return <TunedBatch {...props} setup={setup} />;
 }
 
+const tireGeometry = showroomTireGeometry.clone().rotateZ(Math.PI / 2);
+
 function TunedBatch({ items, animate, glossy, setup }: BatchProps & { setup: WheelSetup }) {
   const body = useMemo(() => items.filter((p) => p.wheel === undefined), [items]);
-  const tires = useMemo(() => tunedWheelParts(items, setup), [items, setup]);
-  const { model, source, color, caliper } = setup;
+  const { model, source, color, caliper, brakes, wheelSizes } = setup;
   const kit = useMemo(() => {
-    if (!source && !caliper) return null;
+    const parts = tunedWheelParts(items, { model, source, color, caliper, brakes, lift: 0 });
     const rims = source && makeRims(source, color, carReflections());
-    const brakes = makeCalipers(caliper, carReflections());
+    const upgrade = brakes && makeBrakeKit(brakes, caliper, carReflections());
+    const fallback =
+      !upgrade && (rims || caliper) ? makeCalipers(caliper, carReflections()) : undefined;
     const d = VEHICLE_DEFINITIONS[model];
+    const rubber = new MeshStandardMaterial({
+      color: parts.find((p) => p.finish === "rubber")?.color ?? "#191d21",
+      roughness: 0.96,
+    });
     const joints = d.wheels.map((p, wheel) => {
       const pivot = new Group();
       pivot.name = "rim-pivot-" + wheel;
       pivot.rotation.order = "YZX";
       pivot.position.set(...p);
       const diameter = d.wheelRadius * 1.38;
-      rims?.mount(pivot, diameter, 0.238);
-      const brake = brakes.mount(pivot, diameter);
+      rims?.mount(pivot, diameter, 0.238, !upgrade);
+      const brake = fallback?.mount(pivot, diameter) ?? new Group();
+      brake.position.copy(pivot.position);
+      upgrade?.mount(pivot, brake, diameter, 0.238);
       brake.name = "gt-caliper-" + wheel;
       const part: VehiclePart = { p, wheel, s: [1, 1, 1], color: "" };
-      return { pivot, part, brake };
+      // Keep the stock spokes in hub-local coordinates, so turning and
+      // resizing the pivot never requires rebuilding the merged geometry.
+      const metal = parts
+        .filter((item) => item.wheel === wheel && item.finish !== "rubber")
+        .map((item): VehiclePart => ({
+          ...item,
+          p: [item.p[0] - p[0], item.p[1] - p[1], item.p[2] - p[2]],
+        }));
+      const tire = new Mesh(tireGeometry, rubber);
+      tire.name = pivot.name + "-rubber";
+      tire.castShadow = tire.receiveShadow = true;
+      const width =
+        parts.find((item) => item.wheel === wheel && item.finish === "rubber")?.s[1] ?? 0.23;
+      pivot.add(tire);
+      return { pivot, part, brake, tire, width, metal };
     });
-    return { joints, rims, brakes };
-  }, [source, model, color, caliper]);
+    return { joints, rims, brakes: upgrade ?? fallback, rubber };
+  }, [items, source, model, color, caliper, brakes]);
   useEffect(
     () => () => {
-      kit?.rims?.dispose();
-      kit?.brakes.dispose();
+      kit.rims?.dispose();
+      kit.brakes?.dispose();
+      kit.rubber.dispose();
     },
     [kit],
   );
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    for (const { pivot, part, brake, tire, width } of kit.joints) {
+      const [, radius, z] = part.p;
+      const size = wheelDimensions(wheelSizes, z);
+      part.s = [size.width, size.rim, size.rim];
+      pivot.scale.set(...part.s);
+      brake.scale.copy(pivot.scale);
+      const diameter = (2 * radius * size.tire) / size.rim;
+      tire.scale.set(width, diameter, diameter);
+      fitBead(tire, size.bead);
+      pivot.position.y = brake.position.y = radius * size.tire - setup.lift;
+    }
+    invalidate();
+  }, [kit, wheelSizes, setup.lift, invalidate]);
   useFrame(() => {
-    if (!kit || !animate) return;
+    if (!animate) return;
     for (const { pivot, part, brake } of kit.joints) {
       animate(part, pivot);
+      pivot.position.y = brake.position.y;
       brake.rotation.y = pivot.rotation.y;
     }
   });
   return (
     <>
       <StyledBatch items={body} animate={animate} glossy={glossy} />
-      <group position-y={-setup.lift}>
-        <StyledBatch items={tires} animate={animate} glossy={glossy} />
-        {kit?.joints.map(({ pivot, brake }) => (
-          <group key={pivot.name}>
-            {source && <primitive object={pivot} dispose={null} />}
-            <primitive object={brake} dispose={null} />
-          </group>
-        ))}
-      </group>
+      {kit.joints.map(({ pivot, brake, metal }) => (
+        <group key={pivot.name}>
+          <primitive object={pivot} dispose={null}>
+            {metal.length > 0 && <StyledBatch items={metal} glossy={glossy} />}
+          </primitive>
+          <primitive object={brake} dispose={null} />
+        </group>
+      ))}
     </>
   );
 }

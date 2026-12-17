@@ -1,7 +1,10 @@
+import { preloadMcLarenEngine, startMcLarenEngine } from "./mclaren-engine";
+import { vehiclePerformance } from "../vehicles/performance.ts";
 import { getAudioContext } from "./audio-context";
-import { audioBus, worldAudioAudible } from "./audio-manager";
+import { audioBus, useAudioSettings, worldAudioAudible } from "./audio-manager";
 import { sharedNoise } from "./sound-palette";
-import { playTransportSound, transportSample } from "./transport-sounds";
+import { startRideStarter } from "./ride-starter";
+import { transportSample } from "./transport-sounds";
 import { engineLayers, layerWeights, shiftSample, type EngineLayer } from "./engine-layers";
 import {
   rideEngineParams,
@@ -14,6 +17,7 @@ import {
 
 export interface RideAudioState {
   id: string;
+  model?: string | undefined;
   kind: RideKind;
   speed: number;
   throttle: number;
@@ -30,6 +34,8 @@ interface Engine {
 }
 
 interface Voice {
+  starter?: ReturnType<typeof startRideStarter>;
+  race?: ReturnType<typeof startMcLarenEngine>;
   kind: RideKind;
   engine: Engine | undefined;
   recording: AudioBuffer | EngineLayer[] | undefined;
@@ -59,15 +65,14 @@ let rideId: string | null = null;
 let gear = 0;
 let fallback: { id: string; box: RideGearbox } | undefined;
 let shiftSource: AudioBufferSourceNode | undefined;
-// Cars crank on the starter (Mixkit 1561) when first driven; the engine fades in once it catches.
-const STARTER: Partial<Record<RideKind, number>> = {
-  car: 1,
-  "sport-car": 1.05,
-  diesel: 0.85,
-  truck: 0.8,
-};
-let started: string | null = null;
-let startAt = -9;
+// Only an ignition edge may crank the engine. Recreating a voice (unmute,
+// a new scene or joining a moving car) must not restart it.
+let ignition: { id: string; expires: number } | undefined;
+export function cueRideStarter(id: string | null) {
+  voice?.starter?.stop();
+  if (voice) voice.starter = undefined;
+  ignition = id ? { id, expires: performance.now() + 200 } : undefined;
+}
 
 function volume(ctx: AudioContext, level = 0) {
   const gain = ctx.createGain();
@@ -223,7 +228,7 @@ function startEngine(
   };
 }
 
-function start(ctx: AudioContext, kind: RideKind, recording?: AudioBuffer | EngineLayer[]): Voice {
+function start(ctx: AudioContext, kind: RideKind): Voice {
   const bus = audioBus("vehicle");
   const noise = (type: BiquadFilterType, frequency: number, q: number, out: GainNode) => {
     const src = ctx.createBufferSource();
@@ -256,8 +261,8 @@ function start(ctx: AudioContext, kind: RideKind, recording?: AudioBuffer | Engi
   scrapeSrc.connect(flutter).connect(drift).connect(squealFilter.frequency);
   return {
     kind,
-    engine: kind === "electric" ? undefined : startEngine(ctx, bus, kind, recording),
-    recording,
+    engine: undefined,
+    recording: undefined,
     tires,
     squeal,
     scrape,
@@ -289,7 +294,9 @@ function stop() {
   shiftSource?.stop();
   shiftSource = undefined;
   if (voice) {
+    voice.starter?.stop();
     voice.engine?.stop();
+    voice.race?.stop();
     voice.stop();
   }
   voice = null;
@@ -299,59 +306,90 @@ function stop() {
 
 if (typeof document !== "undefined")
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
+    if (document.hidden) {
+      ignition = undefined;
+      stop();
+    }
   });
 
 /** The ridden vehicle's id, so the ambient traffic loops skip it (no doubled engine). */
 export const rideAudioId = () => rideId;
+
+const MCLAREN = "cung-velocity";
+
+/** Use the door animation to load the recording without delaying boarding. */
+export function preloadRideAudio(model: string) {
+  if (model !== MCLAREN) return;
+  const ctx = getAudioContext();
+  if (ctx && worldAudioAudible()) void preloadMcLarenEngine(ctx);
+}
 
 /** Called every frame while riding; `null` (or silence/mute) tears the voice down. */
 export function updateRideAudio(state: RideAudioState, dt: number): RideGearbox;
 export function updateRideAudio(state: null, dt: number): void;
 export function updateRideAudio(state: RideAudioState | null, dt: number) {
   if (!state) {
-    started = null;
+    ignition = undefined;
     fallback = undefined;
     return stop();
   }
   // The separate delivery mission and the first frame before a ride mounts have no world gearbox.
   let box = state.gearbox;
   if (!box) {
+    // Delivery missions still start their truck automatically on boarding.
+    if (state.id === "delivery-truck" && fallback?.id !== state.id && Math.abs(state.speed) < 0.5)
+      cueRideStarter(state.id);
     if (fallback?.id !== state.id || fallback.box.kind !== state.kind)
-      fallback = { id: state.id, box: createGearbox(state.kind, state.speed) };
+      fallback = {
+        id: state.id,
+        box: createGearbox(state.kind, state.speed, vehiclePerformance(state.model).topKmh),
+      };
     box = fallback.box;
     stepGearbox(box, state.speed, state.throttle, state.brake, dt);
   } else fallback = undefined;
   const ctx = getAudioContext();
-  if (ctx && worldAudioAudible()) playRide(ctx, state, box);
-  else stop();
+  if (ctx && worldAudioAudible() && useAudioSettings.getState().vehicle > 0)
+    playRide(ctx, state, box);
+  else {
+    if (ctx?.state === "running") ignition = undefined;
+    stop();
+  }
   return box;
 }
 
 function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox) {
-  const clip = recordings[state.kind]?.clip;
-  const recording =
-    state.kind === "electric"
-      ? undefined
-      : (engineLayers(state.kind) ?? (clip ? transportSample(clip) : undefined));
-  if (!voice || voice.kind !== state.kind || rideId !== state.id) {
+  const mclaren = state.model === MCLAREN;
+  if (!voice || voice.kind !== state.kind || rideId !== state.id || !!voice.race !== mclaren) {
     stop();
-    voice = start(ctx, state.kind, recording);
+    voice = start(ctx, state.kind);
+    if (mclaren) voice.race = startMcLarenEngine(ctx, audioBus("vehicle"));
     // Joining mid-drive (unmute, tab back): start in the right gear instead of "shifting" up to it.
     gear = box.gear;
-    const starter = STARTER[state.kind];
-    startAt = -9;
-    if (starter && started !== state.id && Math.abs(state.speed) < 0.5) {
-      const out = audioBus("vehicle");
-      if (playTransportSound(ctx, out, "car-start", 0.3, { rate: starter }))
-        startAt = ctx.currentTime;
+  }
+  if (ignition) {
+    if (
+      ignition.id === state.id &&
+      performance.now() <= ignition.expires &&
+      state.kind !== "electric"
+    )
+      voice.starter = startRideStarter(
+        ctx,
+        audioBus("vehicle"),
+        state.kind,
+        state.model,
+        transportSample("car-start"),
+      );
+    ignition = undefined;
+  }
+  // Never start the stock engine under the McLaren recording, even during decoding.
+  if (state.kind !== "electric" && (!voice.race || voice.race.failed)) {
+    const clip = recordings[state.kind]?.clip;
+    const recording = engineLayers(state.kind) ?? (clip ? transportSample(clip) : undefined);
+    if (!voice.engine || voice.recording !== recording) {
+      voice.engine?.stop();
+      voice.engine = startEngine(ctx, audioBus("vehicle"), state.kind, recording);
+      voice.recording = recording;
     }
-    started = state.id;
-  } else if (voice.recording !== recording) {
-    // If the ride starts before preloading finishes, keep the revs and swap just the engine.
-    voice.engine?.stop();
-    voice.engine = startEngine(ctx, audioBus("vehicle"), state.kind, recording);
-    voice.recording = recording;
   }
   rideId = state.id;
   const now = ctx.currentTime;
@@ -360,7 +398,7 @@ function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox) {
     shiftSource = undefined;
     if (box.gear > gear && box.upshiftAge < 0.1) {
       const shift = shiftSample(state.kind);
-      if (shift && Array.isArray(voice.recording)) {
+      if (shift && (voice.race || Array.isArray(voice.recording))) {
         const source = ctx.createBufferSource();
         const level = volume(ctx);
         const duration = Math.min(shift.duration, 0.24);
@@ -380,13 +418,24 @@ function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox) {
     }
     gear = box.gear;
   }
+  if (voice.starter && now >= voice.starter.endsAt) voice.starter = undefined;
+  const flare = voice.starter?.flare(now, state.throttle !== 0 || Math.abs(state.speed) > 0.5);
+  if (flare) {
+    box = { ...box, rpm: box.rpm + (flare.rev - box.rpm) * flare.power, load: 0.55 * flare.power };
+  }
   const { lift, load, rpm } = box;
   const p = rideEngineParams(state.kind, state.speed, load, state.brake, rpm, state.slip);
   // Off-load the engine is quieter and duller.
   p.motor *= 1 - 0.65 * lift;
   p.cutoff *= 1 - 0.4 * lift;
-  // Silent while the starter cranks (~0.75 s), then the running engine fades in.
-  p.motor *= Math.min(1, Math.max(0, (now - startAt - 0.75) / 0.5));
+  if (flare) p.motor *= flare.volume;
+  if (voice.race && !voice.engine) {
+    voice.race.tune(box, state.speed, state.brake, p.motor, now);
+    if (state.brake) {
+      p.squeal *= 0.72;
+      p.scrape *= 0.72;
+    }
+  }
   voice.engine?.tune(p, load, now);
   voice.tires.gain.setTargetAtTime(p.tires, now, 0.15);
   voice.scrape.gain.setTargetAtTime(p.scrape, now, p.scrape ? 0.018 : 0.065);

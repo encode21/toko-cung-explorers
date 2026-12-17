@@ -6,7 +6,7 @@ import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { LOW_QUALITY } from "../engine/quality";
 import { useGameSettings } from "@/state/game-settings";
 import { hairTier } from "./hair-motion";
-import { driverSeat } from "../vehicles/runtime";
+import { carBoardingPose, driverSeat } from "../vehicles/runtime";
 import { isRideAnimation } from "./ride-clips";
 import { isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
@@ -140,8 +140,12 @@ export function ExplorerAvatar({
     rig.mixer.update(dt);
     rig.updateProportions(name);
     updateDrinkCup(rig.cup, rig.scene, name, next.time, true);
-    const seat = driverSeat(dancePlayerId);
-    if (seat && (requested === "RideDrive" || requested === "RideBike")) ridePose.apply(seat);
+    const boarding = carBoardingPose(dancePlayerId);
+    if (boarding) ridePose.apply(boarding.seat, boarding);
+    else if (requested === "RideDrive" || requested === "RideBike") {
+      const seat = driverSeat(dancePlayerId);
+      if (seat) ridePose.apply(seat);
+    }
     if (
       selfieCamera &&
       useHud.getState().sheet === "camera" &&

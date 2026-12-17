@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CarFront, Plus } from "lucide-react";
 import { garasiCommand, summonVehicle, useGarasi, type GarasiSnapshot } from "@/game/garasi/store";
+import { bodyPaintColor } from "@/game/garasi/paint";
 import { isShowroomRoom } from "@/game/showroom/layout";
 import { regularVehicleImage, SHOWROOM_MODELS, showroomVehicleImage } from "@/game/showroom/models";
 import { openShowroomDirections } from "@/game/showroom/navigation";
@@ -36,7 +37,7 @@ function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicle[] {
   const paint = garasi.owned.find((entry) => entry.kind === "paint" && entry.equipped);
   const paintColor = catalog.paint.find((item) => item.id === paint?.itemId)?.color;
   const bodyColor = (id: string, stock: string) =>
-    catalog.paint.find((item) => item.id === garasi.paintByVehicle?.[id])?.color ?? stock;
+    bodyPaintColor(catalog.paint, garasi.paintByVehicle?.[id]) ?? stock;
 
   return [
     ...(motor
@@ -89,41 +90,69 @@ function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicle[] {
   ];
 }
 
+function GarageDetailSkeleton() {
+  return (
+    <div className="garasi-skeleton" aria-hidden>
+      <span className="garasi-skeleton-kind" />
+      <span className="garasi-skeleton-title" />
+      <div className="garasi-skeleton-specs">
+        <span />
+        <span />
+        <span />
+      </div>
+      <span className="garasi-skeleton-description" />
+      <span className="garasi-skeleton-action" />
+    </div>
+  );
+}
+
 export function GarasiPanel() {
   const data = useGarasi((s) => s.data);
   const busy = useGarasi((s) => s.busy);
   const error = useGarasi((s) => s.error);
   const inShowroom = useGame((s) => isShowroomRoom(s.playerPos[0], s.playerPos[2]));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(true);
   useEffect(() => void garasiCommand("read"), []);
 
   const drag = useRef<{ pointer: number; start: number; left: number } | null>(null);
   const vehicles = data ? ownedVehicles(data) : [];
   const vehicle = vehicles.find(({ id }) => id === selectedId) ?? vehicles[0];
 
+  const loading = data ? !!vehicle && previewLoading : !error;
   const fee =
     vehicle &&
     data?.garasi.repairs?.[vehicle.id === "motor" ? "motor:" + data.garasi.motor?.id : vehicle.id];
-  function summon(id: string, at: "here" | "garasi") {
+  function summon({ id, model }: GarageVehicle) {
     useHud.getState().setSheet(null);
-    void summonVehicle(id, at);
+    void summonVehicle(id, "here", model);
   }
 
   return (
     <div className="garasi-panel">
       <div className="garasi-preview" aria-label="Tampilan garasi">
-        <ShowroomVehiclePreview
-          variant="garage"
-          model={vehicle?.model ?? null}
-          name={vehicle?.name ?? "Garasi kosong"}
-          color={vehicle?.color ?? "#59616a"}
-          stockColor={vehicle?.stockColor}
-          tuning={vehicle ? data?.garasi.tuningByVehicle?.[vehicle.id] : undefined}
-          image={vehicle?.image}
-        />
+        {data && (
+          <ShowroomVehiclePreview
+            variant="garage"
+            onLoadingChange={setPreviewLoading}
+            model={vehicle?.model ?? null}
+            name={vehicle?.name ?? "Garasi kosong"}
+            color={vehicle?.color ?? "#59616a"}
+            stockColor={vehicle?.stockColor}
+            tuning={vehicle ? data?.garasi.tuningByVehicle?.[vehicle.id] : undefined}
+            image={vehicle?.image}
+          />
+        )}
+        {loading && (
+          <div className="garasi-loader" role="status">
+            <span className="sr-only">
+              {vehicle ? `Memuat ${vehicle.name}…` : "Memuat garasi…"}
+            </span>
+          </div>
+        )}
       </div>
       <div className="garasi-side">
-        <section className="garasi-detail" aria-label="Detail kendaraan">
+        <section className="garasi-detail" aria-label="Detail kendaraan" aria-busy={loading}>
           {error && (
             <div className="garasi-load-error">
               <p role="alert">{error}</p>
@@ -132,7 +161,9 @@ export function GarasiPanel() {
               </GameButton>
             </div>
           )}
-          {vehicle ? (
+          {loading ? (
+            <GarageDetailSkeleton />
+          ) : vehicle ? (
             <>
               <div className="garasi-detail-copy">
                 <VehicleSpecs vehicle={vehicle} />
@@ -145,19 +176,8 @@ export function GarasiPanel() {
               </div>
               <div className="garasi-manage">
                 <div className="garasi-vehicle-actions">
-                  <GameButton
-                    disabled={busy || inShowroom}
-                    onClick={() => summon(vehicle.id, "here")}
-                  >
+                  <GameButton disabled={busy || inShowroom} onClick={() => summon(vehicle)}>
                     Panggil
-                  </GameButton>
-                  <GameButton
-                    className="game-button-soft"
-                    disabled={busy}
-                    title={`Parkir di ${data?.garasi.spotName}`}
-                    onClick={() => summon(vehicle.id, "garasi")}
-                  >
-                    Parkir
                   </GameButton>
                 </div>
                 {inShowroom && (
@@ -172,10 +192,6 @@ export function GarasiPanel() {
               <h3>Garasi masih kosong</h3>
               <p>Ketuk + untuk melihat kendaraan di Cung Motor.</p>
             </div>
-          ) : !error ? (
-            <p className="garasi-loading" role="status">
-              Memuat garasi…
-            </p>
           ) : null}
         </section>
         <section className="garasi-collection" aria-labelledby="garasi-mine-title">
@@ -210,6 +226,13 @@ export function GarasiPanel() {
                 rail.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : 1);
               }}
             >
+              {!data && !error && (
+                <div className="garasi-skeleton-rail" aria-hidden>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              )}
               {vehicles.map(({ id, name, image }) => (
                 <button
                   key={id}
@@ -217,7 +240,10 @@ export function GarasiPanel() {
                   className="garasi-vehicle-choice"
                   aria-label={name}
                   aria-pressed={vehicle?.id === id}
-                  onClick={() => setSelectedId(id)}
+                  onClick={(event) => {
+                    setSelectedId(id);
+                    event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                  }}
                 >
                   <span className="garasi-vehicle-art" aria-hidden>
                     {image ? (

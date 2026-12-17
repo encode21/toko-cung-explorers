@@ -2,6 +2,7 @@ import { pendingImpact, syncDamage } from "../vehicles/damage";
 import { siteAt } from "@/game/venues/layout";
 import { trafficEvidence, receiveTicket } from "../traffic/police";
 import { localGangId, followVehicleGang } from "@/game/gang/store";
+import { syncBoardingClocks } from "../vehicles/boarding";
 import { vehicleFor } from "@/game/vehicles/model";
 import { remoteVehiclePose } from "@/game/vehicles/runtime";
 import { RIDE_MODELS } from "../vehicles/definitions";
@@ -171,11 +172,17 @@ async function performCommand(
       ...extra,
     });
     if (ticket !== generation || useChannels.getState().lease?.channel !== lease.channel) return;
+    const previous = useMobility.getState();
+    const confirmedAt = performance.now();
+    if (previous.serverTime && result.serverTime && previous.vehicles && result.vehicles) {
+      const previousNow = previous.serverTime + confirmedAt - previous.confirmedAt;
+      syncBoardingClocks(previous.vehicles, result.vehicles, result.serverTime - previousNow);
+    }
     useMobility.setState({
       ...result,
       vehiclePoolSize: result.vehiclePoolSize ?? 2,
       ...(extra["available"] === false ? { vehicleLeaving: false } : {}),
-      confirmedAt: performance.now(),
+      confirmedAt,
       error: "",
     });
     syncDamage(result.vehicles ?? []);

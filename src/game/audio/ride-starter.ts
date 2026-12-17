@@ -1,0 +1,109 @@
+import type { RideKind } from "./ride-engine-params";
+
+// Speed of the starter motor, peak revs once combustion catches, and time back to idle.
+const profiles = {
+  regular: { rate: 1, rev: 0.34, settle: 0.59 },
+  luxury: { rate: 0.91, rev: 0.27, settle: 0.72 },
+  sport: { rate: 1.19, rev: 0.53, settle: 0.74 },
+  spider: { rate: 1.33, rev: 0.67, settle: 0.86 },
+  diesel: { rate: 0.79, rev: 0.3, settle: 0.82 },
+  truck: { rate: 0.69, rev: 0.27, settle: 0.96 },
+  light: { rate: 1.1, rev: 0.38, settle: 0.45 },
+};
+
+export function starterProfile(kind: RideKind, model?: string) {
+  switch (kind) {
+    case "car":
+      if (model === "cung-raptor" || model === "double-cabin") return profiles.diesel;
+      return model === "luxury-van" || model === "cung-imperial"
+        ? profiles.luxury
+        : profiles.regular;
+    case "sport-car":
+      return model === "cung-velocity" ? profiles.spider : profiles.sport;
+    case "diesel":
+    case "truck":
+      return profiles[kind];
+    case "bajaj":
+      return profiles.light;
+    default:
+      return undefined; // Electric drive and bikes have no ignition cue.
+  }
+}
+
+// Only needed if the local recording hasn't decoded yet. Motor whine slows under
+// each compression stroke, followed by the first few exhaust pulses.
+function crankFallback(ctx: BaseAudioContext) {
+  const sample = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.84), ctx.sampleRate);
+  const data = sample.getChannelData(0);
+  let phase = 0;
+  for (let i = 0; i < data.length; i++) {
+    const t = i / ctx.sampleRate;
+    const stroke = Math.sin(2 * Math.PI * (6 * t + 2 * t * t));
+    phase += (2 * Math.PI * (290 + 185 * Math.min(1, t * 8) - 52 * stroke)) / ctx.sampleRate;
+    const drive = Math.max(0, Math.min(1, (0.43 - t) * 18));
+    const motor = Math.sin(phase) + 0.55 * Math.sin(phase * 2) + 0.25 * Math.sin(phase * 3);
+    const fire = 2 * Math.PI * (56 * t + 45 * t * t);
+    data[i] =
+      0.12 * drive * (1 + 0.5 * stroke) * motor +
+      0.25 * (1 - drive) * (Math.sin(fire) + 0.4 * Math.sin(fire * 2));
+  }
+  return sample;
+}
+
+export function startRideStarter(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  kind: RideKind,
+  model: string | undefined,
+  recording: AudioBuffer | undefined,
+) {
+  const profile = starterProfile(kind, model);
+  if (!profile) return;
+  // The key turns at 0.71 s in car-start.mp3, and the engine catches at 1.10 s.
+  // Fade its generic tail under the actual vehicle's own engine layers.
+  const offset = recording ? 0.71 : 0;
+  const now = ctx.currentTime;
+  const catchAt = now + 0.39 / profile.rate;
+  const end = now + 0.84 / profile.rate;
+  const source = ctx.createBufferSource();
+  const level = ctx.createGain();
+  source.buffer = recording ?? crankFallback(ctx);
+  source.playbackRate.value = profile.rate;
+  level.gain.setValueAtTime(0, now);
+  level.gain.linearRampToValueAtTime(0.48, now + 0.012);
+  level.gain.setValueAtTime(0.48, catchAt - 0.05);
+  level.gain.linearRampToValueAtTime(0.19, catchAt);
+  level.gain.linearRampToValueAtTime(0, end);
+  source.connect(level).connect(output);
+  const release = () => {
+    source.onended = null;
+    source.disconnect();
+    level.disconnect();
+  };
+  source.onended = release;
+  source.start(now, offset);
+  source.stop(end);
+  let driving = false;
+  return {
+    endsAt: catchAt + profile.settle,
+    stop() {
+      if (!source.onended) return;
+      source.stop();
+      release();
+    },
+    // The flare is audio only. As soon as the player drives, real RPM takes over.
+    flare(time: number, moving: boolean) {
+      driving ||= moving;
+      if (driving) return;
+      const t = (time - catchAt) / profile.settle;
+      if (t >= 1) return;
+      const rise = Math.min(1, Math.max(0, t / 0.18));
+      const power = rise * (1 - Math.max(0, (t - 0.18) / 0.82)) ** 2;
+      return {
+        volume: Math.min(1, Math.max(0, (time - catchAt + 0.07) / 0.16)),
+        power,
+        rev: profile.rev,
+      };
+    },
+  };
+}

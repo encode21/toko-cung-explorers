@@ -7,6 +7,7 @@ type ArtworkKind =
   | "quests"
   | "explore"
   | "daily-login"
+  | "menu"
   | "phone"
   | "stop-guidance"
   | "spawn"
@@ -507,6 +508,19 @@ export function HudMenuArtwork({ kind }: { kind: ArtworkKind }) {
             fill="#ff8b9c"
             stroke="#bf5e78"
             strokeWidth="2"
+          />
+        </g>
+      )}
+      {kind === "menu" && (
+        <g stroke="#fffaf0" strokeWidth="3">
+          <rect x="6" y="6" width="23" height="23" rx="7" fill="#39bedc" />
+          <rect x="35" y="6" width="23" height="23" rx="7" fill="#ffae26" />
+          <rect x="6" y="35" width="23" height="23" rx="7" fill="#ff8098" />
+          <rect x="35" y="35" width="23" height="23" rx="7" fill="#7edcbb" />
+          <path
+            d="M12 14q0-2 2-2h6m21 2q0-2 2-2h6M12 43q0-2 2-2h6m21 2q0-2 2-2h6"
+            opacity=".68"
+            strokeLinecap="round"
           />
         </g>
       )}
