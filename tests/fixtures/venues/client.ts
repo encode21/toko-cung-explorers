@@ -19,6 +19,23 @@ export async function worldRequest(action: string, body: any) {
     state.position = body.position;
     return { vehicles: [], carries: [], flying: false };
   }
+  if (action === "flights") {
+    if (body.action === "land") return { helicopter: null };
+    if (!state.ticket) {
+      state.ticket = body;
+      throw Error("Konfirmasi belum diterima");
+    }
+    if (state.ticket.requestId !== body.requestId) throw Error("Duplicate payment");
+    return {
+      helicopter: {
+        from: body.from,
+        connectionId: body.connectionId,
+        expiresAt: Date.now() + 600000,
+      },
+      serverTime: Date.now(),
+      kas: { cash: 6500, savings: 0 },
+    };
+  }
   if (action === "bus") {
     if (body.action === "read") return { serverNow: 7000, timetable: BUS_TIMETABLE };
     state.ticket = body;

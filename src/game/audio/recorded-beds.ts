@@ -1,10 +1,11 @@
-/** Long recorded loops (BGM, city ambience) from scripts/generate-audio.mjs. Missing files keep the procedural sound. */
+/** Recorded music and ambient loops, including the CC0 shore mix documented in water/LICENSE.md. */
 const PATHS = [
   "music/bgm-day",
   "music/bgm-night",
   "ambience/city-day",
   "ambience/city-night",
   "ambience/park-birds",
+  "ambience/surf",
 ] as const;
 export type BedName = (typeof PATHS)[number];
 

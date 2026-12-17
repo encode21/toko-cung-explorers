@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { beachWash } from "@/game/swimming/shoreline";
 import { useEffect, useMemo } from "react";
 import { naturalGroundMaterial } from "../world/natural-ground";
 import * as T from "three";
@@ -64,7 +65,13 @@ export function WaterBed({ body }: { body: WaterBody }) {
     g.computeVertexNormals();
     return g;
   }, [terrain, body, bounds]);
-  const material = useMemo(() => naturalGroundMaterial(true), []);
+  const material = useMemo(
+    () =>
+      body.kind === "ocean"
+        ? beachWash(naturalGroundMaterial(true), body.surface)
+        : naturalGroundMaterial(true),
+    [body],
+  );
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   return (

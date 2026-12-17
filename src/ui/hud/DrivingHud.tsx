@@ -1,3 +1,4 @@
+import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert } from "@/game/traffic/police";
 import { useMobility } from "@/game/mobility/store";
 import { useState } from "react";
@@ -41,12 +42,15 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const [open, toggle] = useState(false);
   const setSheet = useHud((s) => s.setSheet);
   const [x, y, z] = useGame((s) => s.playerPos);
+  const pilot = useMountain((s) => s.flight?.pilot);
   const gang = useGang((s) => s.inside !== null);
   const chased = usePatrolAlert((s) => !!s.id);
   const police = useMobility((s) => s.traffic);
   const wait = police?.inspection;
   const guide = useDriveGuide();
-  const fishing = useGame((s) => s.waypoint === "venue-fishing" && !s.guidanceMuted);
+  const fishing = useGame(
+    (s) => (s.waypoint === "venue-fishing" || s.waypoint === "venue-yacht") && !s.guidanceMuted,
+  );
   const atPier =
     fishing &&
     Math.hypot(x - FISHING_ENTRANCE[0], z - FISHING_ENTRANCE[2]) <= FISHING_DROPOFF_RADIUS;
@@ -69,42 +73,50 @@ export function DrivingHud({ touch }: { touch: boolean }) {
           <Minimap follow navigation round size={touch ? 94 : 168} range={touch ? 195 : 255} />
           <b>U</b>
         </span>
-        <strong>{gang ? "Kampung" : (district?.name ?? "Jakarta")}</strong>
-        <small>{street}</small>
+        <strong>
+          {pilot?.from === "mountain"
+            ? "Gunung Cung"
+            : gang
+              ? "Kampung"
+              : (district?.name ?? "Jakarta")}
+        </strong>
+        <small>{pilot ? "Cung Air · EC 135" : street}</small>
       </button>
-      <div className="drive-nav" data-hud-control>
-        {atPier ? (
-          <>
-            <Footprints />
-            <div>
-              <strong>Jalan kaki</strong>
-              <span>Ke ujung dermaga</span>
-            </div>
-          </>
-        ) : (
-          guide.points.length > 0 && (
+      {!pilot && (
+        <div className="drive-nav" data-hud-control>
+          {atPier ? (
             <>
-              <Arrow
-                aria-label={
-                  {
-                    straight: "Lurus",
-                    left: "Belok kiri",
-                    right: "Belok kanan",
-                    back: "Putar balik",
-                  }[turn.turn]
-                }
-              />
+              <Footprints />
               <div>
-                <strong>{distance(turn.meters)}</strong>
-                <span>{turn.street}</span>
+                <strong>Jalan kaki</strong>
+                <span>Ke ujung dermaga</span>
               </div>
-              {turn.meters + 5 < guide.distance && <small>{distance(guide.distance)}</small>}
             </>
-          )
-        )}
-        <StopGuidanceButton compact />
-      </div>
-      {(chased || police?.warning || wait != null) && (
+          ) : (
+            guide.points.length > 0 && (
+              <>
+                <Arrow
+                  aria-label={
+                    {
+                      straight: "Lurus",
+                      left: "Belok kiri",
+                      right: "Belok kanan",
+                      back: "Putar balik",
+                    }[turn.turn]
+                  }
+                />
+                <div>
+                  <strong>{distance(turn.meters)}</strong>
+                  <span>{turn.street}</span>
+                </div>
+                {turn.meters + 5 < guide.distance && <small>{distance(guide.distance)}</small>}
+              </>
+            )
+          )}
+          <StopGuidanceButton compact />
+        </div>
+      )}
+      {!pilot && (chased || police?.warning || wait != null) && (
         <div role="status" className="drive-police">
           {chased && <strong>Polisi mengejar · Menepi dan berhenti 3 detik</strong>}
           {police?.warning && <strong>Batas 80 km/j · Kurangi kecepatan dalam 2 detik</strong>}

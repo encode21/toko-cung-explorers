@@ -29,6 +29,10 @@ export const MOUNTAIN_HELIPAD = {
   boarding: [1005, 4, 300],
   spawn: [1005, 4.87, 300],
 } as const;
+export const YACHT_DOCKS = {
+  city: { boarding: [-566, 0.2, -47], spawn: [-563, 1.08, -47] },
+  mountain: { boarding: [968, 2.2, 369], spawn: [966, 3.08, 368] },
+} as const;
 export const MOUNTAIN_BOUNDS = { minX: 820, maxX: 1234, minZ: -165, maxZ: 375 };
 export const MOUNTAIN_NAME = "Gunung Cung";
 export const MOUNTAIN_LOCAL_CHECKPOINTS = [

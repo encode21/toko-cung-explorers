@@ -12,6 +12,7 @@ type ModelName =
   | "court-seats"
   | "padel-tower"
   | "dugout"
+  | `gbk-${"istora" | "akuatik" | "madya"}-inside`
   | "gbk-interior"
   | "service-hall";
 export type Placement = readonly [x: number, z: number, yaw?: number];

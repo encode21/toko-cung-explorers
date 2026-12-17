@@ -1,3 +1,4 @@
+import { HI, hiDistance } from "../world/bundaran-hi.ts";
 import { onSurface, surfaceContours } from "../world/road-geometry.ts";
 import { JAKARTA_GROUND_ROADS } from "../world/jakarta.ts";
 import {
@@ -23,7 +24,10 @@ export function validRoadPose(p: VehiclePose, spawn = false) {
   for (const along of [-2.2, 2.2])
     for (const side of [-1, 1]) {
       const corner = { x: p.x + p.dx * along - p.dz * side, z: p.z + p.dz * along + p.dx * side };
+      const radius = hiDistance(corner.x, corner.z);
+      if (radius < HI.island) return false;
       if (
+        radius > HI.outer &&
         !onSurface(corner, drivable) &&
         !JAKARTA_GROUND_ROADS.some((r) => contains(r.bounds, corner))
       )

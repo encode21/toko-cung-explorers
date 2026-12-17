@@ -2,6 +2,9 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
+import { waterAt } from "@/game/swimming/model";
+import { floodSurfaceAt } from "@/game/weather/flood-surface";
+import { currentWeather } from "@/game/weather/store";
 import type { AvatarV2Props } from "./BaseAvatarV2";
 
 /** Five pooled low-poly puffs, one draw call, anchored at contact rather than following the feet. */
@@ -23,7 +26,11 @@ export function JumpPuffs({ animation }: Pick<AvatarV2Props, "animation">) {
     previous.current = name;
     if (burst) {
       root.current.getWorldPosition(scratch.anchor);
-      age.current = camera.position.distanceToSquared(scratch.anchor) < 24 * 24 ? 0 : 1;
+      const { x, y, z } = scratch.anchor;
+      const water = waterAt(x, z)?.surface ?? -Infinity;
+      const flood = floodSurfaceAt(x, z, currentWeather().flood) ?? -Infinity;
+      const dry = y > Math.max(water, flood) + 0.025;
+      age.current = dry && camera.position.distanceToSquared(scratch.anchor) < 24 * 24 ? 0 : 1;
       duration.current = name === "JumpLand" ? 0.32 : 0.25;
     }
     age.current += Math.min(delta, 0.05);

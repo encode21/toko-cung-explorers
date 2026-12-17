@@ -106,8 +106,11 @@ export function playCue(cue: SoundCue, level = 1) {
   const sample = samples.get(cue);
   const duration = sample?.duration ?? spec.duration;
   const source = spec.noise ? ctx.createBufferSource() : ctx.createOscillator();
-  if (source instanceof AudioBufferSourceNode) source.buffer = sample ?? sharedNoise(ctx);
-  else {
+  if (source instanceof AudioBufferSourceNode) {
+    source.buffer = sample ?? sharedNoise(ctx);
+    if (sample && (cue === "water-entry" || cue === "splash"))
+      source.playbackRate.value = 0.94 + Math.random() * 0.12;
+  } else {
     source.frequency.setValueAtTime(
       spec.frequency * (0.97 + Math.random() * 0.06),
       ctx.currentTime,

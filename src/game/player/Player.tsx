@@ -1,7 +1,7 @@
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
 import { basketballCamera } from "@/game/venues/basketball-motion";
-import { siteAt, SITES } from "@/game/venues/layout";
+import { siteAt, ALL_SITES } from "@/game/venues/layout";
 import {
   courtFrame,
   useSports,
@@ -133,7 +133,8 @@ import { MOUNTAIN_SEATS } from "@/game/mountain/seats";
 import { MountainSummitBoard } from "@/game/mountain/MountainSummitBoard";
 import { mountainOutfitAvatar } from "@/game/mountain/outfits";
 import { Flashlight } from "@/game/mountain/Flashlight";
-import { useMountain } from "@/game/mountain/store";
+import { fly } from "@/game/mountain/flights";
+import { landHelicopter, useMountain } from "@/game/mountain/store";
 import { warungOrigin, warungSlotAt } from "@/game/warung/model";
 import { exitWarung, useWarung } from "@/game/warung/store";
 import { WALL_H } from "@/game/warung/room-parts";
@@ -144,6 +145,7 @@ import {
 } from "@/game/warung/entrance";
 import { WARUNG_COUNTER_CAMERA, WARUNG_COUNTER_TARGET } from "@/game/warung/counter-view";
 import {
+  YACHT_DOCKS,
   CITY_HELIPAD,
   MOUNTAIN_BOUNDS,
   MOUNTAIN_RESCUE_Y,
@@ -330,6 +332,7 @@ export function Player() {
   const stepPosition = useRef<{ x: number; z: number } | null>(null);
   const strideLength = useRef(1.45);
   const heldForTravel = useRef(false);
+  const piloting = useRef(false);
   const warungRescueAt = useRef(0);
   const lastSeat = useRef<(typeof BENCH_SEATS)[number] | null>(null);
   const avatarAnimation = useRef<AvatarAnimation | undefined>(undefined);
@@ -522,6 +525,56 @@ export function Player() {
       }
       return;
     }
+    const trip = useMountain.getState().flight;
+    if (trip?.pilot && !useGame.getState().pendingTeleport) {
+      const p = trip.pilot;
+      if (!piloting.current) {
+        piloting.current = true;
+        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        rb.setEnabled(false);
+        heldForTravel.current = true;
+        setLocalNetAnim(undefined);
+      }
+      if (visual.current) visual.current.visible = false;
+      const height = (x: number, z: number) => {
+        const hit = world.castRay(
+          new rapier.Ray({ x, y: 220, z }, { x: 0, y: -1, z: 0 }),
+          230,
+          true,
+          rapier.QueryFilterFlags.ONLY_FIXED | rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+        );
+        return hit ? 220 - hit.timeOfImpact : -10;
+      };
+      const locked =
+        gameUiBlocked() || !!useHud.getState().sheet || useGame.getState().overlay !== "none";
+      if (
+        Date.now() >= p.deadline ||
+        fly(
+          p,
+          delta,
+          keys.current,
+          getTouchDrive(),
+          useMobility.getState().vertical,
+          locked,
+          height,
+        )
+      ) {
+        landHelicopter(trip);
+        return;
+      }
+      const dx = Math.sin(p.cameraYaw),
+        dz = Math.cos(p.cameraYaw);
+      camera.position.set(p.x - dx * 14, p.y + 7, p.z - dz * 14);
+      camera.lookAt(p.x + dx * 3, p.y + 0.45, p.z + dz * 3);
+      syncTimer.current += delta;
+      if (syncTimer.current > 0.08) {
+        syncTimer.current = 0;
+        useGame.getState().setPlayerPos([p.x, p.y + 0.83, p.z], false, p.yaw);
+      }
+      return;
+    }
+    const landing = piloting.current;
+    piloting.current = false;
     if (heldForTravel.current) {
       rb.setEnabled(true);
       heldForTravel.current = false;
@@ -718,7 +771,7 @@ export function Player() {
       // Warung rooms are off the city grid: snapping to the nearest city walkway drops the player in the void.
       const warungTarget = warungSlotAt(target[0], target[2]) >= 0;
       const targetSite = siteAt(target[0], target[2]);
-      const targetGate = SITES.find(
+      const targetGate = ALL_SITES.find(
         (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
       );
       if (targetSite) yaw.current = 0;
@@ -729,6 +782,9 @@ export function Player() {
       const monas = monasStop(target);
       if (monas >= 0) yaw.current = monas === 1 ? 0 : Math.PI;
       const exact =
+        landing ||
+        Math.hypot(target[0] - YACHT_DOCKS.city.spawn[0], target[2] - YACHT_DOCKS.city.spawn[2]) <
+          0.1 ||
         !!targetSite ||
         monas >= 0 ||
         !!targetGate ||
@@ -806,7 +862,10 @@ export function Player() {
         game.setSitting(false);
         lastSeat.current = null;
       }
-      if (round?.phase === "playing" || round?.phase === "finished") {
+      if (
+        visitSite.sport !== "explore" &&
+        (round?.phase === "playing" || round?.phase === "finished")
+      ) {
         const athlete = round.players.find((p) => p.id === connectionId)!;
         const field = visitSite.fields[round.court]!;
         const ox = visitSite.x + field.x,

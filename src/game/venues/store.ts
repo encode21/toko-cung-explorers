@@ -1,3 +1,4 @@
+import type { GbkArena } from "../world/gbk-layout";
 import { create } from "zustand";
 import { connectionId, renewChannel, useChannels } from "@/net/channel-store";
 import { RelayChannel } from "@/net/relay";
@@ -27,7 +28,7 @@ type State = {
 };
 const empty = { gate: null, visit: null, busy: false, error: "", request: "", board: null };
 export const useVisit = create<State>(() => empty);
-export function gateReady(site: Site) {
+export function gateReady(site: Site | GbkArena) {
   const game = useGame.getState(),
     mobility = useMobility.getState();
   return (
@@ -44,6 +45,10 @@ export function gateReady(site: Site) {
     !useFishing.getState().open &&
     useChannels.getState().lease?.channel.startsWith("CHANNEL-")
   );
+}
+export function exploreArena(site: GbkArena) {
+  if (!gateReady(site) || useVisit.getState().busy) return;
+  useGame.setState({ pendingTeleport: site.spawn, waypoint: null, nearby: null });
 }
 export function openGate(site: Site) {
   if (!gateReady(site) || useVisit.getState().busy) return;

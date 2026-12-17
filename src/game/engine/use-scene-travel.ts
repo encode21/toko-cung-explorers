@@ -49,7 +49,7 @@ function currentPlace(): TravelPlace {
   const game = useGame.getState(),
     pos = game.pendingTeleport ?? game.playerPos;
   const site = siteAt(pos[0], pos[2]);
-  if (site && useVisit.getState().visit?.venue === site.key)
+  if (site && (site.sport === "explore" || useVisit.getState().visit?.venue === site.key))
     return place("venue/" + site.key, "venue", site.label);
   if (isShowroomRoom(pos[0], pos[2]))
     return place("showroom", "showroom", `Masuk ${SHOWROOM_NAME}`);
@@ -73,8 +73,13 @@ function recoverLocation() {
     failWorldEntry();
     return;
   }
-  if (place.art === "venue") recoverVisit();
-  else if (place.art === "warung") exitWarung();
+  if (place.art === "venue") {
+    const g = useGame.getState(),
+      p = g.pendingTeleport ?? g.playerPos;
+    const site = siteAt(p[0], p[2]);
+    if (site?.sport === "explore") g.requestTeleport(site.returnPoint);
+    else recoverVisit();
+  } else if (place.art === "warung") exitWarung();
   else if (place.art === "usaha") exitUsaha();
   else if (place.art === "gang") leaveGang();
   else if (place.art === "showroom") exitShowroom();

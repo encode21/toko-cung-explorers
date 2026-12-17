@@ -1,3 +1,4 @@
+import { HI, hiDistance } from "../world/bundaran-hi.ts";
 import { roadRoute, routeSample, type RoadPoint } from "../navigation/roads.ts";
 import { JAKARTA_GROUND_ROADS } from "../world/jakarta.ts";
 import { contains } from "../world/outdoor-layout.ts";
@@ -75,6 +76,8 @@ export const patrolPose = (p: Pursuit, speed: number) => ({
 });
 
 function localPath(p: Pursuit, goal: RidePose) {
+  if (hiDistance(p.x, p.z) < HI.outer + 15 || hiDistance(goal.x, goal.z) < HI.outer + 15)
+    return null;
   const roads = JAKARTA_GROUND_ROADS.filter((r) => contains(r.bounds, p));
   const destinations = JAKARTA_GROUND_ROADS.filter((r) => contains(r.bounds, goal));
   for (const { road: a, bounds } of roads) {

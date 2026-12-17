@@ -68,7 +68,7 @@ try {
     await page.waitForFunction(() => window.mountainQA?.ready, null, { timeout: 90000 });
     const plan = await page.evaluate(() => window.plan);
     assert(
-      Math.abs((await page.evaluate(() => window.mountainQA.physicsHz)) - (mobile ? 40 : 60)) <
+      Math.abs((await page.evaluate(() => window.mountainQA.physicsHz)) - (mobile ? 30 : 60)) <
         0.01,
     );
 
@@ -178,9 +178,10 @@ try {
 
     // City details stay nested under one of the three world destinations.
     await openMap();
-    assert.equal(await page.locator("[data-map-view='world'] [data-destination]").count(), 3);
+    await page.locator("[data-world-location]").first().waitFor();
+    assert.equal(await page.locator("[data-world-location]").count(), 3);
     await page.screenshot({ path: `${output}/${label}-world-map.png` });
-    await page.getByRole("button", { name: "Lihat Pusat Kota", exact: true }).click();
+    await page.locator('[data-world-location="city"]').click();
     await page.locator("[data-map-view='city']").waitFor();
     await page.getByRole("button", { name: "Buka legenda peta" }).click();
     assert(
@@ -189,25 +190,22 @@ try {
     );
     await closeMap();
 
+    const confirmFree = async () => {
+      const button = page.locator("[data-flight-confirm]");
+      await button.waitFor();
+      assert.equal(await button.textContent(), "Terbang gratis");
+      assert.equal(await page.locator("[data-flight-rent]").textContent(), "Sewa · Rp50.000");
+      await button.click();
+    };
     // On desktop the arrival pad is tested against the complete existing city collision.
     await place(plan.city.boarding);
     await page.waitForFunction(() => window.currentAction()?.id.startsWith("helicopter:"));
     await page.screenshot({ path: `${output}/${label}-city-helipad.png` });
     if (mobile) await page.locator("[data-context-action] button").first().click();
     else await page.keyboard.press("f");
-    await page.waitForFunction(() => !!window.mountain.getState().flight);
-    const flight = await page.evaluate(() => {
-      const before = window.mountain.getState().flight.startedAt;
-      window.boardHelicopter("city");
-      window.boardHelicopter("city");
-      return {
-        before,
-        after: window.mountain.getState().flight.startedAt,
-        touchActive: window.touchDrive.getState().active,
-      };
-    });
-    assert.equal(flight.before, flight.after, "duplicate boarding cannot restart the flight");
-    assert.equal(flight.touchActive, false, "travel clears analog movement");
+    await confirmFree();
+    await page.locator("[data-flight-confirm]").waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => window.touchDrive.getState().active), false);
     await page.waitForFunction(
       () =>
         window.mountain.getState().flashlightOwned &&
@@ -367,8 +365,9 @@ try {
       window.mountainQA.overview = false;
     });
     await openMap();
-    assert.equal(await page.locator("[data-map-view='world'] [data-destination]").count(), 3);
-    await page.getByRole("button", { name: "Lihat Pegunungan", exact: true }).click();
+    await page.locator("[data-world-location]").first().waitFor();
+    assert.equal(await page.locator("[data-world-location]").count(), 3);
+    await page.locator('[data-world-location="mountain"]').click();
     await page.locator("[data-map-view='mountain']").waitFor();
     await page.screenshot({ path: `${output}/${label}-mountain-map.png` });
     await closeMap();
@@ -395,6 +394,7 @@ try {
     await page.waitForFunction(() => window.currentAction()?.id.startsWith("helicopter:"));
     if (mobile) await page.locator("[data-context-action] button").first().click();
     else await page.keyboard.press("f");
+    await confirmFree();
     await page.waitForFunction(
       () => !window.mountain.getState().flight && window.mountainQA.sample.x < 200,
       null,
@@ -406,15 +406,60 @@ try {
       for (const destination of ["mountain", "city"]) {
         if (mobile) await page.locator("[data-context-action] button").first().click();
         else await page.keyboard.press("f");
-        await page.waitForFunction(() => !!window.mountain.getState().flight);
+        await confirmFree();
         await assertArrival(destination);
       }
     }
     assert.equal(await page.evaluate(() => window.mountain.getState().flashlightOn), false);
-    await place(plan.city.boarding);
-    await page.waitForFunction(() => window.currentAction()?.id.startsWith("helicopter:"));
-    if (mobile) await page.locator("[data-context-action] button").first().click();
-    else await page.keyboard.press("f");
+    // Fly with real controls and verify that landing leaves the player on the ground.
+    await page.keyboard.press("f");
+    await page.locator("[data-flight-rent]").click();
+    await page.waitForFunction(() => window.mountain.getState().flight?.pilot?.y > 3);
+    await page.locator(".drive-map").waitFor();
+    assert.equal(await page.locator(".vehicle-gauge").count(), 1);
+    if (mobile) {
+      const b = await page.locator('[data-lift="1"]').boundingBox();
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ id: 2, x: b.x + b.width / 2, y: b.y + b.height / 2 }],
+      });
+    } else await page.keyboard.down("Space");
+    await page.waitForFunction(() => window.mountain.getState().flight?.pilot?.y > 10);
+    if (mobile) await stopWalk();
+    else await page.keyboard.up("Space");
+    await startMove(0, -1);
+    await page.waitForFunction(() => window.mountain.getState().flight?.pilot?.z > 55);
+    if (!mobile) {
+      await page.keyboard.down("d");
+      await page.waitForFunction(() => window.mountain.getState().flight?.pilot?.bank > 0.14);
+      assert(await page.evaluate(() => window.mountain.getState().flight?.pilot?.pitch > 0.1));
+    }
+    await page.screenshot({ path: output + "/" + label + "-flying.png" });
+    await stopWalk();
+    if (!mobile) await page.keyboard.up("d");
+    if (mobile) {
+      const b = await page.locator('[data-vehicle-drive-action="land"]').boundingBox();
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    } else
+      await page.evaluate(() => {
+        const p = window.mountain.getState().flight.pilot;
+        p.deadline = Date.now();
+      });
+    await page.waitForFunction(
+      () => !window.mountain.getState().flight && !window.game.getState().pendingTeleport,
+    );
+    assert(await page.evaluate(() => window.game.getState().playerPos[1] < 2));
+    await place(plan.docks.city.spawn, 0);
+    await page.waitForFunction(() => window.currentAction()?.id === "yacht:city");
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => window.currentAction()?.id === "yacht:mountain", null, {
+      timeout: 20000,
+    });
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => window.currentAction()?.id === "yacht:city", null, {
+      timeout: 20000,
+    });
+    await page.keyboard.press("f");
     await page.waitForFunction(() => !!window.mountain.getState().flight);
     await page.evaluate(() => window.channels.setState({ playing: false }));
     await page.waitForTimeout(2900);
@@ -436,6 +481,8 @@ try {
       roundTrip: true,
       repeatedRoundTrips: 3,
       stableArrivalAfterRegionRender: true,
+      rental: mobile ? "manual landing" : "expiry",
+      yachtRoundTrip: true,
       cancellation: true,
       flashlight: true,
       continuousGroundSamples: surface.samples,
@@ -475,5 +522,5 @@ try {
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
 }
 console.log(
-  `PASS mountain physics, travel, ordered CPs, rescue, flashlight, two-location map desktop/mobile; ${output}`,
+  `PASS mountain physics, travel, ordered CPs, rescue, flashlight, regional maps desktop/mobile; ${output}`,
 );

@@ -6,7 +6,7 @@
   height: 100%;
   min-height: 0;
   color: #e6edf2;
-  background: #111a24;
+  background: #fbf4e9;
   overflow: hidden;
 }
 
@@ -21,7 +21,8 @@
 .game-map-sheet:has(.location-map) > .game-panel-header [data-game-close] {
   width: 44px;
   height: 44px;
-  background: #263542;
+  background: #f2e7db;
+  color: #79584d;
 }
 .location-map-tabs {
   display: flex;
@@ -29,8 +30,8 @@
   gap: 6px;
   padding: max(6px, env(safe-area-inset-top)) calc(60px + env(safe-area-inset-right)) 6px
     max(12px, env(safe-area-inset-left));
-  background: #111a24;
-  border-bottom: 1px solid #35414d;
+  background: #fbf4e9;
+  border-bottom: 1px solid #e6dacb;
 }
 .location-map-tabs button {
   display: inline-flex;
@@ -39,24 +40,25 @@
   gap: 6px;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: 20px;
   padding: 0 16px;
-  color: #b5c3ce;
+  color: #79584d;
   min-height: 44px;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
 .location-map-tabs button:hover {
-  background: #263542;
+  background: #f2e7db;
+  color: #79584d;
 }
 .location-map-tabs button[aria-pressed="true"] {
-  background: #244445;
-  color: #72f8de;
+  background: #ffe1a3;
+  color: #795317;
 }
 .location-map-tabs .location-map-helipad {
   margin-left: auto;
-  color: #ffb368;
+  color: #286679;
 }
 .location-map-tabs button:disabled {
   opacity: 0.45;
@@ -83,151 +85,6 @@
 .location-map button:focus-visible {
   outline: 3px solid #17687b;
   outline-offset: 4px;
-}
-.mountain-map-detail {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  gap: 20px;
-  padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
-  background: #192732;
-}
-.mountain-map-info {
-  flex: 0 0 235px;
-  align-self: center;
-  max-height: 100%;
-  overflow: auto;
-  scrollbar-color: #889e6d #192732;
-}
-.mountain-map-info h3 {
-  font-size: 26px;
-  color: #ebf3fa;
-}
-.mountain-map-info p {
-  font-size: 12px;
-  line-height: 1.6;
-  color: #b2c2ce;
-}
-.mountain-map-info ol {
-  padding: 8px 0;
-  margin: 8px 0;
-  list-style: none;
-}
-.mountain-map-info li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  font-size: 13px;
-  font-weight: 750;
-}
-.mountain-map-info li > span {
-  display: grid;
-  place-items: center;
-  flex: 0 0 26px;
-  height: 26px;
-  border: 1px solid #9ca982;
-  border-radius: 50%;
-  background: #f6f1d9;
-}
-.mountain-map-info li[data-complete="true"] > span {
-  background: #46744c;
-  border-color: #46744c;
-  color: white;
-}
-.mountain-map-return {
-  padding-top: 10px;
-  border-top: 1px solid #aebd91;
-}
-.mountain-map-route {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  align-self: center;
-}
-.kampung-map-detail {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  gap: 20px;
-  padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
-  background: #192732;
-}
-.kampung-map-info {
-  flex: 0 0 220px;
-  align-self: center;
-  max-height: 100%;
-  overflow: auto;
-}
-.kampung-map-info h3 {
-  color: #ebf3fa;
-}
-.kampung-map-info p {
-  font-size: 12px;
-  line-height: 1.55;
-  color: #b2c2ce;
-}
-.kampung-map-info dl {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin: 14px 0;
-}
-.kampung-map-info dl > div {
-  padding: 9px 10px;
-  border: 1px solid #aebd91;
-  border-radius: 10px;
-  background: #f6f1d9;
-}
-.kampung-map-info dt {
-  font-size: 10px;
-  color: #60705a;
-}
-.kampung-map-info dd {
-  margin: 2px 0 0;
-  font-size: 17px;
-  font-weight: 900;
-}
-.kampung-map-info ul {
-  display: grid;
-  gap: 8px;
-  padding: 12px 0 0;
-  margin: 0;
-  border-top: 1px solid #aebd91;
-  list-style: none;
-  font-size: 11px;
-  font-weight: 750;
-}
-.kampung-map-info li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.kampung-map-info li i {
-  width: 14px;
-  height: 12px;
-  border: 2px solid #b78e69;
-  border-radius: 3px;
-  background: #f2d5bc;
-}
-.kampung-map-info li i[data-kind="mine"] {
-  border-color: #417b60;
-  background: #c2d3ad;
-}
-.kampung-map-info li i[data-kind="open"] {
-  width: 10px;
-  height: 10px;
-  border-color: #fffdf3;
-  border-radius: 50%;
-  background: #24884a;
-}
-.kampung-map-loading {
-  font-weight: 800;
-}
-.kampung-map-stage {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
 }
 .kampung-map-empty {
   display: grid;
@@ -262,80 +119,244 @@
 .kampung-map-empty button:hover {
   background: #7bd5e8;
 }
-@media (max-height: 450px) {
-  .mountain-map-detail {
-    padding: 12px 20px 12px;
-    gap: 8px;
-  }
-  .mountain-map-info {
-    flex-basis: 190px;
-  }
-  .mountain-map-info h3 {
-    font-size: 21px;
-  }
-  .mountain-map-info p {
-    margin: 5px 0;
-    font-size: 11px;
-  }
-  .mountain-map-info ol {
-    padding: 0;
-    margin: 5px 0;
-  }
-  .mountain-map-info li {
-    min-height: 30px;
-    font-size: 11px;
-  }
-  .mountain-map-info .mountain-map-return {
-    display: none;
-  }
-  .kampung-map-detail {
-    padding: 12px 20px 12px;
-    gap: 10px;
-  }
-  .kampung-map-info {
-    flex-basis: 180px;
-  }
-  .kampung-map-info h3 {
-    font-size: 20px;
-  }
-  .kampung-map-info p,
-  .kampung-map-info ul {
-    font-size: 10px;
-  }
-  .kampung-map-info dl {
-    margin: 8px 0;
-  }
+.kampung-map-detail,
+.mountain-map-detail {
+  display: grid;
+  grid-template-columns: clamp(232px, 20vw, 318px) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  background: #10202b;
 }
-@media (max-width: 550px) and (min-height: 451px) {
+.region-info {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fff;
+  color: #79584d;
+  border-right: 1px solid #e6dacb;
+  z-index: 1;
+}
+.region-title {
+  padding: 22px 20px 16px;
+  border-bottom: 1px solid #e6dacb;
+}
+.region-title > span,
+.region-foot span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.region-title > span {
+  color: #397780;
+  letter-spacing: 1.6px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.region-title h3 {
+  font-size: clamp(20px, 1.75vw, 28px);
+  margin: 8px 0 2px;
+  line-height: 1.2;
+  color: #79584d;
+}
+.region-title p,
+.region-foot {
+  margin: 0;
+  color: #79584d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.region-title progress {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  height: 6px;
+  appearance: none;
+  accent-color: #39bedc;
+}
+.region-title progress::-webkit-progress-bar {
+  background: #e6dacb;
+  border-radius: 6px;
+}
+.region-title progress::-webkit-progress-value {
+  background: #39bedc;
+  border-radius: 6px;
+}
+.region-index {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+.region-index button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  border: 1px solid transparent;
+  text-align: left;
+  gap: 10px;
+  padding: 8px 10px;
+  background: none;
+  border-radius: 10px;
+  color: #79584d;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.region-index button:hover {
+  background: #fbf4e9;
+}
+.region-index b {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #79584d;
+  background: #f2e7db;
+  font-size: 12px;
+}
+.region-index button[data-mine="true"] b,
+.region-index button[data-reached="true"] b {
+  background: #d8f3ee;
+  color: #266960;
+}
+.region-index button > span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.region-index small {
+  font-size: 12px;
+  color: #79584d;
+  font-weight: 500;
+}
+.region-index span small {
+  display: block;
+  color: #397780;
+}
+.region-index button > svg {
+  color: #aa5818;
+  flex: none;
+}
+.region-index button[aria-pressed="true"] {
+  background: #fff0ce;
+  border-color: #ffc55b;
+  color: #795317;
+}
+.region-index button[aria-pressed="true"] b {
+  background: #ffa415;
+  color: #562f19;
+}
+.region-foot {
+  border-top: 1px solid #e6dacb;
+  padding: 15px 19px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.region-foot span {
+  color: #79584d;
+  font-weight: 600;
+}
+.region-foot svg {
+  color: #397780;
+}
+.kampung-map-info .region-foot span:nth-child(2) svg {
+  color: #aa5818;
+}
+.kampung-map-stage,
+.mountain-map-stage {
+  isolation: isolate;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.mountain-map-stage {
+  background: #123745;
+}
+.mountain-map-route {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.kampung-map-stage {
+  background: #254d45;
+}
+.location-map .region-index button:focus-visible {
+  outline: 2px solid #397780;
+  outline-offset: -3px;
+}
+@media (max-width: 960px), (max-height: 560px) {
+  .kampung-map-detail,
   .mountain-map-detail {
-    flex-direction: column;
-    gap: 0;
+    grid-template-columns: clamp(152px, 23vw, 215px) minmax(0, 1fr);
   }
-  .mountain-map-info {
-    flex: 0 0 auto;
-    width: 100%;
+  .region-title {
+    padding: 11px 13px;
   }
-  .mountain-map-info ol {
+  .region-title > span,
+  .region-foot {
     display: none;
+  }
+  .region-title h3 {
+    margin: 0 0 4px;
+    font-size: 18px;
+  }
+  .region-title p {
+    font-size: 12px;
+  }
+  .region-index {
+    padding: 5px;
+  }
+  .region-index button {
+    min-height: 44px;
+    padding: 5px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .region-index button > small {
+    display: none;
+  }
+  .region-index b {
+    min-width: 22px;
+    height: 22px;
+    font-size: 11px;
   }
   .mountain-map-route {
-    min-height: 0;
-    width: 100%;
+    font-size: 16px;
   }
-  .kampung-map-detail {
-    flex-direction: column;
-    gap: 8px;
-  }
-  .kampung-map-info {
-    flex: 0 0 auto;
-    width: 100%;
-  }
-  .kampung-map-info p,
-  .kampung-map-info ul {
-    display: none;
-  }
-  .kampung-map-info dl {
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .kampung-map-detail,
+  .mountain-map-detail {
     display: flex;
-    margin: 6px 0;
+    flex-direction: column;
+  }
+  .region-info {
+    display: block;
+  }
+  .region-index {
+    display: flex;
+    overflow-x: auto;
+    touch-action: pan-x;
+  }
+  .region-index button {
+    width: auto;
+    flex: none;
+  }
+  .region-title h3,
+  .region-title p {
+    display: inline;
+    margin-right: 14px;
+  }
+  .kampung-map-stage,
+  .mountain-map-stage {
+    flex: 1;
   }
 }

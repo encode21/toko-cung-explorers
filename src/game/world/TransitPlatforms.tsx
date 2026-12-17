@@ -1,14 +1,14 @@
 /** @jsxImportSource @/game/jsx */
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
-import { BRT_LEGS, BRT_STOPS } from "./transjakarta";
+import { BridgeLights, BridgeLightingClock } from "./BridgeLights";
+import { BRT_BRIDGE, BRT_LEGS, BRT_WIDTH, BRT_PLATFORM, BRT_STOPS } from "./transjakarta";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
-import { RangeCull } from "./RangeCull";
+import { BuildingDetail } from "./BuildingDetail";
+import { Model } from "./Model";
 import { Plang } from "./Plang";
 import { ASPHALT_Y } from "./semanggi-mesh";
 
-const red: OutdoorPart[] = [],
-  rails: OutdoorPart[] = [],
-  platform: OutdoorPart[] = [];
+const red: OutdoorPart[] = [];
 for (const { path } of BRT_LEGS) {
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1]!,
@@ -17,77 +17,151 @@ for (const { path } of BRT_LEGS) {
       dz = b.z - a.z;
     const length = Math.hypot(dx, dz);
     red.push({
-      p: [a.x + dx / 2, ASPHALT_Y + 0.004 + (i % 2) * 0.0005, a.z + dz / 2],
-      s: [3.68, 0.006, length + (length < 2 ? 0.36 : 0.01)],
+      p: [a.x + dx / 2, ASPHALT_Y + 0.01 + (i % 2) * 0.0005, a.z + dz / 2],
+      s: [BRT_WIDTH, 0.006, length + (length < 2 ? 0.36 : 0.01)],
       ry: Math.atan2(dx, dz),
       color: "#973d38",
     });
   }
 }
-for (const stop of BRT_STOPS) {
-  const [x, , z] = stop.board;
-  const cos = Math.round(Math.cos(stop.yaw)),
-    sin = Math.round(Math.sin(stop.yaw));
-  const part = (
-    side: number,
-    y: number,
-    along: number,
-    w: number,
-    h: number,
-    d: number,
-    color: string,
-  ) => {
-    platform.push({
-      p: [x + cos * side + sin * along, y, z - sin * side + cos * along],
-      s: [w, h, d],
-      ry: stop.yaw,
-      color,
-    });
-  };
-  part(0, 0.14, 0, 1.62, 0.23, 13, "#a6acb2");
-  part(-0.63, 0.26, 0, 0.21, 0.015, 13, "#ffc450");
-  part(0, 3, 0, 1.82, 0.14, 12, "#f1f6fc");
-  part(-0.89, 2.84, 0, 0.08, 0.27, 12, "#1a598f");
-  for (const t of [-5.6, -2, 2, 5.6]) part(0.66, 1.55, t, 0.1, 2.85, 0.1, "#526378");
-  part(0.43, 0.67, -0.3, 0.4, 0.13, 3, "#336486");
-  for (const t of [-4, 4]) part(0.66, 1.26, t, 0.055, 1.85, 3.1, "#7ca0ac");
-  for (const side of [-1, 1])
-    rails.push({
-      p: [x + sin * side * 6.1, 0.68, z + cos * side * 6.1],
-      s: [0.09, 0.9, 0.09],
-      color: "#fbb83e",
-    });
+const { width, height, length, roof } = BRT_PLATFORM;
+const railSections = [
+  [-6.23, -0.17],
+  [1.71, 3.74],
+  [5.62, 6.23],
+] as const;
+const bridge = BRT_BRIDGE;
+const extension = (bridge.busStairsX - bridge.stairsX) / 2;
+const landing = bridge.z - bridge.halfDepth;
+
+function Flight({
+  x,
+  start,
+  y,
+  halfWidth,
+}: {
+  x: number;
+  start: number;
+  y: number;
+  halfWidth: number;
+}) {
+  const run = landing - start,
+    rise = bridge.height - y;
+  const pitch = -Math.atan2(rise, run);
+  const half = Math.hypot(rise, run) / 2;
+  // The top of the inclined box (not its centre) joins both horizontal floors.
+  return (
+    <group position={[x, y + rise / 2, start + run / 2]} rotation-x={pitch}>
+      {/* Overlap landings by 1 cm so rotated flights cannot leave a seam in Rapier. */}
+      <CuboidCollider args={[halfWidth, 0.09, half + 0.01]} position={[0, -0.09, 0]} />
+      {[-1, 1].map((side) => (
+        <CuboidCollider
+          key={side}
+          args={[0.045, 0.46, half]}
+          position={[side * (halfWidth - 0.05), 0.46, 0]}
+        />
+      ))}
+    </group>
+  );
+}
+
+// Local +Z is the bridge end. Both side flights meet the same level deck as the centre ramp.
+function PlatformColliders() {
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      <CuboidCollider args={[width / 2, height / 2, length / 2]} position={[0, height / 2, 0]} />
+      <CuboidCollider args={[1.6, 0.46, 5.225]} position={[0, roof + 0.46, 1.075]} />
+      <CuboidCollider args={[1.29, 1.5, 1.05]} position={[0, 2.14, -5.2]} />
+      <Flight x={0} start={length / 2} y={height} halfWidth={1.14} />
+      <CuboidCollider
+        args={[12.42 + extension, 0.19, bridge.halfDepth]}
+        position={[-extension, bridge.height - 0.19, bridge.z]}
+      />
+      <CuboidCollider
+        args={[12.36 + extension, 0.55, 0.05]}
+        position={[-extension, bridge.height + 0.55, bridge.z + bridge.halfDepth]}
+      />
+      {[-1, 1].map((side) => {
+        const extra = side < 0 ? 2 * extension : 0;
+        return (
+          <group key={side}>
+            <Flight
+              x={side * (bridge.stairsX + extra)}
+              start={bridge.stairStart}
+              y={bridge.floor}
+              halfWidth={0.94}
+            />
+            <CuboidCollider
+              args={[1.06, 0.042, 7.65]}
+              position={[side * (bridge.stairsX + extra), 0.042, 9.55]}
+            />
+            <CuboidCollider
+              args={[0.51, 2.65, 0.51]}
+              position={[side * (bridge.stairsX + extra), 2.7, bridge.z]}
+            />
+            <CuboidCollider
+              args={[0.06, 0.55, bridge.halfDepth]}
+              position={[side * (12.36 + extra), bridge.height + 0.55, bridge.z]}
+            />
+            <CuboidCollider
+              args={[4.72 + extra / 2, 0.55, 0.05]}
+              position={[side * (5.84 + extra / 2), bridge.height + 0.55, landing]}
+            />
+            <CuboidCollider args={[0.225, 0.26, 1.075]} position={[side * 0.94, 0.9, -3]} />
+            {railSections.map(([a, b]) => (
+              <CuboidCollider
+                key={a}
+                args={[0.08, 0.46, (b - a) / 2]}
+                position={[side * 1.405, 1.1, (a + b) / 2]}
+              />
+            ))}
+          </group>
+        );
+      })}
+    </RigidBody>
+  );
 }
 
 export function TransJakarta() {
   return (
     <group name="TransJakarta">
+      <BridgeLightingClock />
       <OutdoorBatch items={red} shadows={false} />
-      <OutdoorBatch items={platform} />
-      <OutdoorBatch items={rails} shape="round" />
-      <RigidBody type="fixed" colliders={false}>
-        {BRT_STOPS.map(({ id, board: [x, , z], yaw }) => (
-          <CuboidCollider
-            key={id}
-            args={[0.81, 0.115, 6.5]}
-            position={[x, 0.14, z]}
-            rotation={[0, yaw, 0]}
-          />
-        ))}
-      </RigidBody>
       {BRT_STOPS.map(({ id, name, line, board: [x, , z], yaw }) => (
-        <RangeCull key={id} x={x} z={z} range={110}>
-          <Plang
-            text={line + "  ·  " + name}
-            sub="TransJakarta"
-            mode="wall"
-            size={0.32}
-            board="#0a3669"
-            position={[x, 3.44, z]}
-            rotationY={yaw + Math.PI / 2}
-            twoSided
-          />
-        </RangeCull>
+        <group key={id} position={[x, 0, z]} rotation-y={yaw}>
+          <PlatformColliders />
+          <BridgeLights />
+          <BuildingDetail
+            x={x}
+            z={z}
+            fallback={<Model url="/assets/world/busway-lite.glb" groundAlign={false} />}
+          >
+            <Model url="/assets/world/busway.glb" groundAlign={false} />
+            <Plang
+              text={line + "  ·  " + name}
+              sub="TransJakarta"
+              size={0.19}
+              width={2.72}
+              board="#095185"
+              position={[0, 3.24, 6.175]}
+            />
+            <Plang
+              text="TransJakarta"
+              size={0.23}
+              width={2.72}
+              board="#095185"
+              position={[0, 3.31, -6.24]}
+              rotationY={Math.PI}
+            />
+            <Plang
+              text={line + "  ·  " + name}
+              size={0.215}
+              board="#095185"
+              position={[-1.58, 3.76, 1.08]}
+              rotationY={-Math.PI / 2}
+            />
+          </BuildingDetail>
+        </group>
       ))}
     </group>
   );

@@ -38,6 +38,7 @@ function supportedRideModels() {
   );
 }
 const empty: MobilitySnapshot = {
+  helicopter: null,
   canFly: false,
   flying: false,
   carries: [],

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { Plang } from "../world/Plang";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { useMemo } from "react";
@@ -68,25 +69,34 @@ function Front({ site: v }: { site: Site }) {
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider position={[x, h / 2, z]} args={[w / 2, h / 2, d / 2]} />
       </RigidBody>
-      <RangeCull x={x} z={z} range={230}>
-        <group position={[x, 0, z]} rotation-y={v.yaw}>
-          <OutdoorBatch items={parts} shadows={false} />
-          <group position-z={depth / 2}>
-            {v.sport === "basketball" ? <BasketballEntrance /> : <Landmarks name="clubhouse" />}
+      <RangeCull x={x} z={z} range={v.sport === "basketball" ? 350 : 230}>
+        {v.key === "tennis" ? (
+          <Plang
+            text="TENIS OUTDOOR 1"
+            position={[x + w / 2 + 0.14, 2.55, z]}
+            rotationY={v.yaw}
+            width={6}
+          />
+        ) : (
+          <group position={[x, 0, z]} rotation-y={v.yaw}>
+            <OutdoorBatch items={parts} shadows={false} />
+            <group position-z={depth / 2}>
+              {v.sport === "basketball" ? <BasketballEntrance /> : <Landmarks name="clubhouse" />}
+            </group>
+            <Text
+              position={[0, 4.38, depth / 2 + 1.56]}
+              fontSize={0.78}
+              color="#fff6df"
+              fontWeight={800}
+            >
+              {v.label}
+            </Text>
+            <mesh position={[0, 3.48, depth / 2 + 1.55]}>
+              <boxGeometry args={[span - 0.36, 0.09, 0.06]} />
+              <meshBasicMaterial color="#fff4b1" />
+            </mesh>
           </group>
-          <Text
-            position={[0, 4.38, depth / 2 + 1.56]}
-            fontSize={0.78}
-            color="#fff6df"
-            fontWeight={800}
-          >
-            {v.label}
-          </Text>
-          <mesh position={[0, 3.48, depth / 2 + 1.55]}>
-            <boxGeometry args={[span - 0.36, 0.09, 0.06]} />
-            <meshBasicMaterial color="#fff4b1" />
-          </mesh>
-        </group>
+        )}
       </RangeCull>
     </>
   );

@@ -1,5 +1,5 @@
 import { EXPANSION_DESTINATIONS, WORKSHOPS } from "@/game/world/expansion-plan";
-import { SITES } from "@/game/venues/layout";
+import { ALL_SITES } from "@/game/venues/layout";
 import { BEACH_DESTINATION } from "@/game/swimming/model";
 import { FISHING_DESTINATION } from "@/game/fishing/model";
 import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
@@ -35,8 +35,8 @@ export function ExplorePanel() {
     ...VENUE_DESTINATIONS,
     BEACH_DESTINATION,
     FISHING_DESTINATION,
-    ...SITES,
-    ...EXPANSION_DESTINATIONS.filter((d) => d.id === "venue-monas"),
+    ...ALL_SITES,
+    ...EXPANSION_DESTINATIONS.filter((d) => d.id === "venue-monas" || d.id === "venue-bundaran-hi"),
     ...WORKSHOPS,
     ...SHELVES,
   ];

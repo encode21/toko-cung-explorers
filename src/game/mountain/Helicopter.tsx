@@ -1,135 +1,105 @@
 /** @jsxImportSource @/game/jsx */
-import { useRef } from "react";
+import { Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Text } from "@react-three/drei";
+import { Text, useGLTF } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import type { Group } from "three";
-import { useMountain } from "./store";
+import { helicopterPad, useMountain } from "./store";
+import { mobilityNow, useMobility } from "../mobility/store";
+import { remoteStates } from "@/net/net-store";
+import { LodAvatar } from "../npc/LodAvatar";
 import type { MountainPoint, WorldLocation } from "./model";
 
-const RED = "#d9473f",
-  WHITE = "#fff6dd",
-  GLASS = "#193e50";
+const WHITE = "#fff6dd";
 
-/** A compact civilian helicopter. Boarding is beside the cabin, clear of the skids. */
 export function Helicopter({ location }: { location?: WorldLocation }) {
-  const rotor = useRef<Group>(null),
-    tailRotor = useRef<Group>(null),
-    cabin = useRef<Group>(null);
+  const { scene } = useGLTF("/assets/world/ec135.glb");
+  const model = useMemo(() => {
+    const body = scene.clone(true);
+    return {
+      body,
+      rotor: body.getObjectByName("MainRotor")!,
+      tail: body.getObjectByName("Fenestron")!,
+    };
+  }, [scene]);
+  const cabin = useRef<Group>(null);
+  const rental = useMobility((s) => (location ? s.helicopter : null));
+  const piloting = useMountain((s) => !!location && !!s.flight?.pilot);
   useFrame((_, delta) => {
-    if (!location) return;
-    const flight = useMountain.getState().flight;
-    const active = !!flight && flight.from === location;
-    if (rotor.current) rotor.current.rotation.y += delta * (active ? 38 : 2.2);
-    if (tailRotor.current) tailRotor.current.rotation.x += delta * (active ? 44 : 3.2);
-    if (cabin.current) {
-      const elapsed = flight ? Math.max(0, (Date.now() - flight.startedAt) / 1000) : 0;
-      cabin.current.position.y = active ? Math.min(4.5, elapsed * 1.5) : 0;
-      cabin.current.rotation.z = active ? Math.sin(elapsed * 2) * 0.025 : 0;
+    const group = cabin.current;
+    if (!location || !group) return;
+    const pilot = useMountain.getState().flight?.pilot;
+    const [x, y, z] = helicopterPad(location).position;
+    const remaining = rental ? rental.expiresAt - mobilityNow() : 0;
+    const active = !!pilot || remaining > 0;
+    model.rotor.rotation.y += delta * (active ? 38 : 2.2);
+    model.tail.rotation.x += delta * (active ? 44 : 3.2);
+    group.visible = true;
+    if (pilot) {
+      group.position.set(pilot.x - x, pilot.y - y, pilot.z - z);
+      group.rotation.set(pilot.pitch, pilot.yaw, pilot.bank, "YXZ");
+    } else if (rental && remaining > 0) {
+      if (rental.from !== location) {
+        group.visible = false;
+        return;
+      }
+      const origin = rental.returnFrom;
+      if (origin) {
+        // The relief pilot lifts clear before crossing the skyline and descending.
+        const t = Math.max(0, 1 - remaining / 12000);
+        const cruise = Math.max(0, Math.min(1, (t - 0.24) / 0.53));
+        const u = cruise * cruise * (3 - 2 * cruise);
+        const top =
+          Math.max(origin[1], y) +
+          Math.min(140, 20 + Math.hypot(origin[0] - x, origin[2] - z) * 0.45);
+        const altitude =
+          t < 0.24
+            ? origin[1] + ((top - origin[1]) * t) / 0.24
+            : top - ((top - y) * Math.max(0, t - 0.77)) / 0.23;
+        group.position.set((origin[0] - x) * (1 - u), altitude - y, (origin[2] - z) * (1 - u));
+        group.rotation.set(
+          Math.sin(cruise * Math.PI) * 0.22,
+          Math.atan2(x - origin[0], z - origin[2]) * Math.min(1, (1 - t) * 6),
+          0,
+        );
+      } else {
+        const pose = remoteStates.get(rental.connectionId!);
+        if (!pose) {
+          group.visible = false;
+          return;
+        }
+        const f = 1 - Math.exp(-delta * 10);
+        group.position.x += (pose.x - x - group.position.x) * f;
+        group.position.y += (pose.y - y - 0.83 - group.position.y) * f;
+        group.position.z += (pose.z - z - group.position.z) * f;
+        group.rotation.set(0, pose.ry, 0);
+      }
+    } else {
+      group.position.set(0, 0, 0);
+      group.rotation.set(0, 0, 0);
     }
   });
   return (
     <group name={`Helicopter-${location ?? "preview"}`}>
-      {location && (
+      {location && !rental && !piloting && (
         <RigidBody type="fixed" colliders={false}>
-          <CuboidCollider args={[1.05, 0.9, 1.7]} position={[0, 1.5, 0.25]} />
+          <CuboidCollider args={[0.76, 1.15, 2.12]} position={[0, 1.15, 0.6]} />
         </RigidBody>
       )}
       <group ref={cabin}>
-        <mesh castShadow position={[0, 1.55, 0.2]} scale={[1.3, 1.12, 2.3]}>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color={WHITE} roughness={0.48} />
-        </mesh>
-        <mesh castShadow position={[0, 1.98, -0.5]} scale={[1.15, 0.7, 1.7]}>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color={RED} roughness={0.45} />
-        </mesh>
-        <mesh position={[0, 1.78, 1.48]} scale={[1.08, 0.7, 0.85]}>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color={GLASS} metalness={0.35} roughness={0.2} />
-        </mesh>
-        <mesh position={[0, 1.78, 2.15]} rotation-x={-0.28}>
-          <boxGeometry args={[0.075, 1.05, 0.07]} />
-          <meshStandardMaterial color={WHITE} />
-        </mesh>
-        {[-1, 1].map((side) => (
-          <group key={side}>
-            <mesh castShadow position={[side * 1.15, 1.7, -0.12]}>
-              <boxGeometry args={[0.1, 1.15, 1.45]} />
-              <meshStandardMaterial color={RED} />
-            </mesh>
-            <mesh position={[side * 1.22, 1.93, -0.02]}>
-              <boxGeometry args={[0.045, 0.56, 1.04]} />
-              <meshStandardMaterial color={GLASS} metalness={0.3} roughness={0.25} />
-            </mesh>
-            <mesh position={[side * 1.25, 1.49, 0.43]}>
-              <boxGeometry args={[0.07, 0.07, 0.26]} />
-              <meshStandardMaterial color={WHITE} />
-            </mesh>
-            <mesh castShadow position={[side * 1.35, 0.28, 0.2]} rotation-x={Math.PI / 2}>
-              <cylinderGeometry args={[0.085, 0.085, 4.2, 8]} />
-              <meshStandardMaterial color="#344b55" metalness={0.4} />
-            </mesh>
-            {[-0.95, 1.15].map((z) => (
-              <mesh key={z} castShadow position={[side * 1.08, 0.67, z]} rotation-z={side * 0.5}>
-                <cylinderGeometry args={[0.07, 0.07, 0.95, 8]} />
-                <meshStandardMaterial color="#344b55" />
-              </mesh>
-            ))}
-            <mesh position={[side * 1.45, 1.35, -0.8]}>
-              <sphereGeometry args={[0.075, 8, 6]} />
-              <meshStandardMaterial
-                color={side < 0 ? "#ff6d58" : "#7ce3b0"}
-                emissive={side < 0 ? "#ff6d58" : "#7ce3b0"}
-                emissiveIntensity={0.7}
+        <primitive object={model.body} dispose={null} />
+        {rental?.returnFrom && !piloting && (
+          <Suspense fallback={null}>
+            <group name="Pilot-Ardi" position={[0.34, 0.42, 1.12]} rotation-y={Math.PI}>
+              <LodAvatar
+                lodId={`pilot-${location}`}
+                avatarId="npc-satpam"
+                animation="Sit"
+                speed={0}
               />
-            </mesh>
-          </group>
-        ))}
-        <mesh castShadow position={[0, 1.93, -3.55]} rotation-x={-Math.PI / 2}>
-          <cylinderGeometry args={[0.16, 0.53, 4.8, 8]} />
-          <meshStandardMaterial color={RED} roughness={0.5} />
-        </mesh>
-        <mesh castShadow position={[0, 2.55, -5.75]} rotation-x={-0.3}>
-          <boxGeometry args={[0.15, 1.85, 0.75]} />
-          <meshStandardMaterial color={RED} />
-        </mesh>
-        <mesh position={[0, 2.2, -4.5]}>
-          <boxGeometry args={[2.1, 0.11, 0.6]} />
-          <meshStandardMaterial color={WHITE} />
-        </mesh>
-        <mesh position={[0, 3.03, -0.3]}>
-          <cylinderGeometry args={[0.12, 0.16, 0.8, 8]} />
-          <meshStandardMaterial color="#344b55" />
-        </mesh>
-        <group ref={rotor} position={[0, 3.42, -0.3]}>
-          {[0, Math.PI / 2].map((rotation) => (
-            <group key={rotation} rotation-y={rotation}>
-              <mesh castShadow>
-                <boxGeometry args={[9.2, 0.055, 0.26]} />
-                <meshStandardMaterial color="#344b55" />
-              </mesh>
-              {[-1, 1].map((side) => (
-                <mesh key={side} position={[side * 4.3, 0.006, 0]}>
-                  <boxGeometry args={[0.5, 0.07, 0.27]} />
-                  <meshStandardMaterial color="#f4be52" />
-                </mesh>
-              ))}
             </group>
-          ))}
-          <mesh>
-            <sphereGeometry args={[0.21, 10, 6]} />
-            <meshStandardMaterial color={RED} />
-          </mesh>
-        </group>
-        <group ref={tailRotor} position={[0.24, 2.5, -5.6]}>
-          {[0, Math.PI / 2].map((rotation) => (
-            <mesh key={rotation} rotation-x={rotation}>
-              <boxGeometry args={[0.08, 1.45, 0.14]} />
-              <meshStandardMaterial color={GLASS} />
-            </mesh>
-          ))}
-        </group>
+          </Suspense>
+        )}
       </group>
     </group>
   );
@@ -203,7 +173,7 @@ export function Helipad({
           {location === "city" ? "HELIPAD · PEGUNUNGAN" : "HELIPAD · PUSAT KOTA"}
         </Text>
         <Text position={[0, 1.4, 0.085]} fontSize={0.14} color="#79584d">
-          Naik dari samping helikopter
+          CUNG AIR · EC 135
         </Text>
       </group>
     </group>

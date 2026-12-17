@@ -14,6 +14,7 @@ import { useSceneTime } from "@/game/time/scene-time";
 import { siteAt } from "@/game/venues/layout";
 import { isHomeRoom } from "@/game/home/model";
 import { isMountainPosition } from "@/game/mountain/model";
+import { surfDistance } from "@/game/swimming/model";
 import { isGangPosition } from "@/game/gang/store";
 import { useWarung } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
@@ -205,7 +206,7 @@ export function startCityAmbience() {
       last = undefined;
       return;
     }
-    const [x, , z] = useGame.getState().playerPos;
+    const [x, y, z] = useGame.getState().playerPos;
     const weather = currentWeather();
     const time = useSceneTime.getState();
     const mountain = isMountainPosition(x, z);
@@ -243,8 +244,19 @@ export function startCityAmbience() {
       nextThunder = now + rand(15000, 35000);
     }
 
-    // Recorded street bed under the procedural one-shots: day/night crossfade, outdoors only.
-    const outdoors = area === "" ? 0 : 1 - 0.5 * weather.rain;
+    // Both piers are within earshot. Ease the surf out before releasing its source.
+    const surf = input.indoor ? 0 : Math.max(0, 1 - surfDistance(x, y, z) / 46);
+    const wash = surf * surf * (3 - 2 * surf);
+    if (surf > 0) beds["ambience/surf"] ??= startBed(ctx, audioBus("ambience"), "ambience/surf");
+    const waves = beds["ambience/surf"];
+    if (waves) {
+      waves.gain.gain.setTargetAtTime(0.42 * wash, at, 0.35);
+      if (!surf && waves.gain.gain.value < 0.0004) {
+        waves.stop();
+        delete beds["ambience/surf"];
+      }
+    }
+    const outdoors = area === "" ? 0 : (1 - 0.5 * weather.rain) * (1 - 0.72 * wash);
     const morning = time.hour >= 5 && time.hour < 9;
     for (const [name, level] of [
       ["ambience/city-day", time.isNight ? 0 : 0.32],

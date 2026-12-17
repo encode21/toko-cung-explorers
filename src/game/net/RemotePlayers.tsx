@@ -49,6 +49,7 @@ import {
   refreshWorldPresence,
   remoteStates,
 } from "@/net/useWorldChannel";
+import { useMountain } from "@/game/mountain/store";
 import { useGame } from "@/state/game-store";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { AVATAR_ANIMATIONS, type AvatarAnimation } from "@/game/avatar/avatar-source";
@@ -278,6 +279,7 @@ export function RemotePlayers() {
       const game = useGame.getState();
       const localPosition = game.pendingTeleport ?? game.playerPos;
       g.visible =
+        useMobility.getState().helicopter?.connectionId !== id &&
         siteAt(s.x, s.z) === siteAt(localPosition[0], localPosition[2]) &&
         !useSports
           .getState()
@@ -408,7 +410,7 @@ export function RemotePlayers() {
     if (!channel || (typeof document !== "undefined" && document.hidden)) return;
 
     // Send the live avatar pose: `playerPos` only syncs every 0.15s, so 8Hz sends repeated or skipped steps.
-    const me = scene.getObjectByName("Player");
+    const me = useMountain.getState().flight?.pilot ? null : scene.getObjectByName("Player");
     if (me) me.getWorldPosition(tmp);
     const src = me ? [tmp.x, tmp.y, tmp.z] : playerPos;
     const yaw = me?.getObjectByName("CharacterVisual")?.parent?.rotation.y ?? playerYaw;

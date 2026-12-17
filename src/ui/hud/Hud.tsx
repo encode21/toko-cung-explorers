@@ -7,6 +7,7 @@ import { useDriving } from "@/game/navigation/drive-guide";
 import { DrivingHud } from "./DrivingHud";
 import { GangRuntime } from "@/game/gang/GangRuntime";
 import { IncidentRuntime } from "@/game/incidents/IncidentRuntime";
+import { useMountain } from "@/game/mountain/store";
 import { MountainRuntime } from "@/game/mountain/MountainRuntime";
 import { MountainHud } from "./MountainHud";
 import { BusRideCaption } from "./BusRideCaption";
@@ -85,7 +86,8 @@ export function Hud() {
       isShowroomRoom(s.playerPos[0], s.playerPos[2]) || isNiagaRoom(s.playerPos[0], s.playerPos[2]),
   );
   const dungeon = useDungeon((s) => !!s.data?.instance);
-  const driving = useDriving();
+  const piloting = useMountain((s) => !!s.flight?.pilot);
+  const driving = useDriving() || piloting;
   const { touch } = useMobileHudLayout();
   const overlay = useGame((s) => s.overlay);
   const talking = useNpcConversation();
@@ -194,7 +196,7 @@ export function Hud() {
           !inWarung &&
           !visiting &&
           (driving ? <DrivingHud touch={touch} /> : <ChatPreview />)}
-        {playing && !sheet && !dungeon && !inWarung && !visiting && (
+        {playing && !piloting && !sheet && !dungeon && !inWarung && !visiting && (
           <>
             <MobilityHud />
             <VehicleHud />

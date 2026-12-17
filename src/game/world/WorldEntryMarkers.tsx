@@ -17,7 +17,7 @@ import { useDungeon } from "@/game/dungeon/store";
 import { canStartClubDoorWalk, startClubDoorWalk } from "@/game/club/venue-actions";
 import { clubDoorLayout } from "@/game/club/door-layout";
 import { DUNGEON_ENABLED } from "@/game/dungeon/availability";
-import { CITY_HELIPAD, MOUNTAIN_HELIPAD } from "@/game/mountain/model";
+import { CITY_HELIPAD, MOUNTAIN_HELIPAD, YACHT_DOCKS } from "@/game/mountain/model";
 import { BUS_STOPS } from "./bus-routes";
 import { openBusMenu } from "./halte-actions";
 import { STORE_ENTRY_PULSE, WAREHOUSE } from "./layout";
@@ -45,11 +45,18 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
   if (area === "none") return null;
   if (area === "mountain")
     return (
-      <EntryRing
-        position={[...MOUNTAIN_HELIPAD.boarding]}
-        groundY={MOUNTAIN_HELIPAD.boarding[1]}
-        label="Naik helikopter · Kota"
-      />
+      <>
+        <EntryRing
+          position={[...YACHT_DOCKS.mountain.boarding]}
+          groundY={2.2}
+          label="Yacht ke Jakarta · Gratis"
+        />
+        <EntryRing
+          position={[...MOUNTAIN_HELIPAD.boarding]}
+          groundY={MOUNTAIN_HELIPAD.boarding[1]}
+          label="Cung Air · Naik atau sewa"
+        />
+      </>
     );
   if (area === "gang") {
     if (!gang) return null;
@@ -167,9 +174,14 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
             <EntryRing position={dungeon.entrance} groundY={0.2} label="Principal · Pilih misi" />
           )}
           <EntryRing
+            position={[...YACHT_DOCKS.city.boarding]}
+            groundY={0.2}
+            label="Yacht ke Gunung · Gratis"
+          />
+          <EntryRing
             position={[...CITY_HELIPAD.boarding]}
             groundY={CITY_HELIPAD.boarding[1]}
-            label="Naik helikopter · Gunung"
+            label="Cung Air · Naik atau sewa"
           />
         </>
       )}

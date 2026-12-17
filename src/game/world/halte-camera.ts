@@ -1,3 +1,4 @@
+import { BRT_PLATFORM, BRT_STOPS, BRT_BRIDGE, stationPoint } from "./transjakarta.ts";
 import { HALTE, JPO, MARKET_HALTE } from "./halte-jpo.ts";
 
 type Point = { x: number; y: number; z: number };
@@ -15,6 +16,33 @@ export function halteCameraCeiling(
       foot < 1.1
       ? 2.6
       : null;
+  }
+  const { height, z, halfDepth, stairStart } = BRT_BRIDGE;
+  if (foot > -0.4 && foot < height + 1.1) {
+    for (const stop of BRT_STOPS) {
+      if (Math.abs(p.x - stop.board[0]) > 22 || Math.abs(p.z - stop.board[2]) > 22) continue;
+      const { along, side, stairs } = stationPoint(stop, p.x, p.z);
+      if (
+        side < BRT_PLATFORM.width / 2 + margin &&
+        along > -BRT_PLATFORM.length / 2 - margin &&
+        along < BRT_PLATFORM.length / 2 + margin &&
+        foot < BRT_PLATFORM.height + 1.1
+      )
+        return BRT_PLATFORM.roof;
+      if (
+        Math.abs(along - z) < halfDepth + margin &&
+        side < stairs + 1.03 + margin &&
+        Math.abs(foot - height) < 0.8
+      )
+        return height + 2.6;
+      const center = side < 1.2 + margin;
+      const start = center ? BRT_PLATFORM.length / 2 : stairStart;
+      if (!center && Math.abs(side - stairs) > 1 + margin) continue;
+      if (along < start - margin || along > z - halfDepth + margin) continue;
+      const bottom = center ? BRT_PLATFORM.height : BRT_BRIDGE.floor;
+      const floor = bottom + ((height - bottom) * (along - start)) / (z - halfDepth - start);
+      if (Math.abs(foot - floor) < 0.85 + margin) return floor + 2.6;
+    }
   }
   // Start the close view before the first step. Stairs are open air: a moving floor-relative
   // ceiling would yank the camera down at entry, especially beside the low halte roof.

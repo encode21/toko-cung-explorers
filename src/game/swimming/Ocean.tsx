@@ -1,0 +1,54 @@
+/** @jsxImportSource @/game/jsx */
+import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import { AnimationMixer, type Mesh, type MeshStandardMaterial } from "three";
+import { reducedMotion } from "../vehicles/visual";
+import { WaterMaterial } from "./WaterMaterial";
+import { OCEAN_VISUAL_EXTENT, type WaterBody } from "./model";
+import { WaterEffects } from "./WaterEffects";
+import { OCEAN_SCALE, waveContacts } from "./wave-contact";
+
+/** The animated grid is authored in XY. The simulation still uses the nominal waterline. */
+export function Ocean({
+  name,
+  position,
+  body,
+  shore,
+}: {
+  name: string;
+  position: [number, number, number];
+  body: WaterBody;
+  shore?: [number, number, number, number];
+}) {
+  const { scene, animations } = useGLTF("/assets/world/plane_water_low.glb");
+  const horizon = shore ? 450 : "mountain" in body ? 500 : OCEAN_VISUAL_EXTENT;
+  const surface = useMemo(() => {
+    const mesh = (scene.getObjectByName("water") as Mesh).clone();
+    const source = mesh.material as MeshStandardMaterial;
+    mesh.frustumCulled = false;
+    const mixer = new AnimationMixer(mesh);
+    const waves = mixer.clipAction(animations[0]!);
+    return { mesh, source, mixer, waves, waveAt: waveContacts(mesh, horizon) };
+  }, [scene, animations, horizon]);
+  useEffect(() => {
+    surface.waves.play();
+    return () => {
+      surface.waves.stop();
+      surface.mixer.uncacheRoot(surface.mesh);
+    };
+  }, [surface]);
+  useFrame((_, delta) => {
+    if (!reducedMotion()) surface.mixer.update(Math.min(delta, 0.1) * 0.72);
+  });
+  return (
+    <>
+      <group name={name} position={position} rotation-x={-Math.PI / 2}>
+        <primitive object={surface.mesh} scale={OCEAN_SCALE} dispose={null}>
+          <WaterMaterial body={body} shore={shore} source={surface.source} horizon={horizon} />
+        </primitive>
+      </group>
+      <WaterEffects waveAt={surface.waveAt} renderOrder={shore ? 2 : 0} />
+    </>
+  );
+}

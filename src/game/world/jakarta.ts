@@ -1,3 +1,5 @@
+import { BRT_EDGE, BRT_SEPARATORS, brtCorridor, roadEdge } from "./transjakarta.ts";
+import { HI } from "./bundaran-hi.ts";
 import {
   BRIDGE_HALF_LENGTH,
   CARRIAGEWAY,
@@ -9,7 +11,8 @@ import {
 } from "./semanggi.ts";
 export * from "./semanggi.ts";
 import { visitorParking } from "./visitor-parking.ts";
-import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "./expansion-plan.ts";
+import { GBK_PARK } from "./gbk-layout.ts";
+import { BLOK_M, JAKARTA_LAND, PANCORAN, RAGUNAN } from "./expansion-plan.ts";
 import {
   ROAD_SEGMENTS,
   contains,
@@ -28,6 +31,7 @@ export type JakartaRoad = RoadSegment & {
   name: string;
   lanes: number;
   busway?: boolean;
+  sidewalk?: number;
   kind?: "local" | "gang";
 };
 const road = (
@@ -53,17 +57,19 @@ const road = (
   busway,
 });
 export const RASUNA_X = 380;
-export const BONJOL_Z = -1000;
+export const BONJOL_Z = HI.z;
 export const MERDEKA = { minX: -300, maxX: -20, minZ: -1530, maxZ: -1230 } as const;
 export { MONAS } from "./expansion-plan.ts";
 
-export const JAKARTA_ROADS: JakartaRoad[] = [
+// Keep the original parcel grid stable. Frontage IDs and the random sequence used
+// by other districts depend on the order and length of these streets.
+const parcelRoads: JakartaRoad[] = [
   // Starts at the town's tee stub on Jalan Lingkar Utara (outdoor-layout "mampang-stub").
   road("mampang", "Jl. Mampang Prapatan", "z", 104, -33.4, GATSU_Z, 4),
   road("gatsu", "Jl. Gatot Subroto", "x", GATSU_Z, -494.4, 612.4, 6),
   road("sudirman", "Jl. Jend. Sudirman", "z", SUDIRMAN_X, -270, BONJOL_Z, 6),
   road("rasuna", "Jl. HR Rasuna Said", "z", RASUNA_X, GATSU_Z, BONJOL_Z, 4, true),
-  road("bonjol", "Jl. Imam Bonjol", "x", BONJOL_Z, SUDIRMAN_X, 612.4, 4),
+  { ...road("bonjol", "Jl. Imam Bonjol", "x", BONJOL_Z, SUDIRMAN_X, 612.4, 4, true), sidewalk: 2 },
   road("thamrin", "Jl. MH Thamrin", "z", SUDIRMAN_X, BONJOL_Z, MERDEKA.maxZ, 6),
   road("senopati", "Jl. Senopati", "x", -326, SUDIRMAN_X, 254, 4),
   road("senayan", "Jl. Asia Afrika", "x", -270, -494.4, SUDIRMAN_X + 9.6, 4),
@@ -148,7 +154,10 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("kebon-kacang", "Jl. Kebon Kacang", "x", BONJOL_Z, -488, SUDIRMAN_X, "local"),
 
   // Setiabudi and the Mega Kuningan loop. Keep crossings clear of both Rasuna halte.
-  road("mas-mansyur", "Jl. KH Mas Mansyur", "x", -702, SUDIRMAN_X, RASUNA_X, 4),
+  {
+    ...road("mas-mansyur", "Jl. KH Mas Mansyur", "x", -702, SUDIRMAN_X, RASUNA_X, 4, true),
+    sidewalk: 2,
+  },
   road("karet-semanggi", "Jl. Karet Semanggi", "z", 69, GATSU_Z, -1000, "local"),
   road("karet-pedurenan", "Jl. Karet Pedurenan", "x", -565, 69, RASUNA_X, "local"),
   road("lingkar-kuningan", "Jl. Lingkar Mega Kuningan", "z", 222, GATSU_Z, -702, "local"),
@@ -238,7 +247,7 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
 
   // The through road to Ragunan is separate from Gerbang Kampung.
   road("taman-selatan", "Jl. Taman Selatan", "z", 72, 132, 232, "local"),
-  road("kemang", "Jl. Kemang Raya", "x", 342, -491.2, 658.4, 4),
+  { ...road("kemang", "Jl. Kemang Raya", "x", 342, -491.2, 658.4, 4, true), sidewalk: 2 },
   road("kemang-utara", "Jl. Kemang Utara", "z", -30, 107, 342, "local"),
   road("bangka-selatan", "Jl. Bangka Selatan", "x", 120, -112, 72, "local"),
   road("bangka-rumah", "Gg. Bangka III", "z", 26, 80, 120, "gang"),
@@ -246,7 +255,7 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("bangka-iv", "Gg. Bangka IV", "x", -82, -112, -30, "gang"),
   road("bangka-v", "Gg. Bangka V", "z", -72, -126, -82, "gang"),
   road("warung-jati", "Jl. Warung Jati Barat", "z", RAGUNAN.x, 232, 612, 4, true),
-  road("antasari", "Jl. Pangeran Antasari", "z", -186, 120, 542, 4),
+  { ...road("antasari", "Jl. Pangeran Antasari", "z", -186, 120, 542, 4, true), sidewalk: 2 },
   road("dharmawangsa", "Jl. Dharmawangsa", "x", 232, -498, -100, "local"),
   road("benda", "Jl. Benda", "z", -100, 232, 342, "local"),
   road("fatmawati", "Jl. RS Fatmawati", "z", -308, 232, 542, "local"),
@@ -261,12 +270,25 @@ export const JAKARTA_ROADS: JakartaRoad[] = [
   road("ampera", "Jl. Ampera Raya", "z", -62, 342, 542, "local"),
   road("jati-padang", "Gg. Jati Padang", "z", 304, 432, 542, "gang"),
   road("jeruk-purut", "Jl. Jeruk Purut", "x", 489, -308, -62, "local"),
-  road("simatupang", "Jl. TB Simatupang", "x", 542, -311.2, 400.4, 4),
+  { ...road("simatupang", "Jl. TB Simatupang", "x", 542, -311.2, 400.4, 4, true), sidewalk: 2 },
   road("harsono", "Jl. Harsono RM", "x", 612, -158, 316, 4),
   road("cilandak-kko", "Jl. Cilandak KKO", "z", -158, 542, 850, "local"),
   road("kebagusan", "Jl. Kebagusan Raya", "z", 316, 542, 850, "local"),
   road("sagu", "Jl. Sagu", "x", 850, -161.2, 319.2, "local"),
   road("kebagusan-dalam", "Gg. Kebagusan Dalam", "z", 266, 612, 850, "gang"),
+];
+
+// Cut the new streets out after assigning the original block IDs used by other venues.
+const senayanRoads = [
+  road("pintu-satu", "Jl. Pintu Satu Senayan", "x", -326, -236, SUDIRMAN_X, "local"),
+  road("gelora", "Jl. Gerbang Pemuda", "z", -340, -650, -462, "local"),
+  road("pintu-gbk", "Jl. Pintu Timur GBK", "z", -236, -387, -270, "local"),
+  road("parkir-timur", "Jl. Parkir Timur", "x", -387, -236, -215, "local"),
+  road("keluar-gbk", "Jl. Keluar Parkir Timur", "z", -215, -387, -326, "local"),
+];
+export const JAKARTA_ROADS: JakartaRoad[] = [
+  ...parcelRoads.filter((r) => !["gelora", "pintu-satu", "palmerah-dalam"].includes(r.id)),
+  ...senayanRoads,
 ];
 export const roadBounds = (r: RoadSegment): Bounds =>
   rect(r.x, r.z, r.axis === "x" ? r.length : r.width, r.axis === "z" ? r.length : r.width);
@@ -288,6 +310,22 @@ function junctionBounds(r: JakartaRoad) {
   return bounds;
 }
 export const JAKARTA_ROAD_RECTS = JAKARTA_ROADS.map(junctionBounds);
+// Add a strip only along the active side of the bus route. Keep the street axis
+// fixed so stop coordinates, junction nodes and the opposite frontage do not move.
+const shoulders = JAKARTA_ROADS.flatMap((road) => {
+  const c = brtCorridor(road.id);
+  if (!c) return [];
+  const mid = (c.start + c.end) / 2,
+    length = c.end - c.start;
+  const width = BRT_EDGE - road.width / 2;
+  const shift = c.side * (BRT_EDGE - width / 2);
+  const bounds =
+    road.axis === "x"
+      ? rect(mid, road.z + shift, length, width)
+      : rect(road.x + shift, mid, width, length);
+  return [{ road, bounds }];
+});
+
 // Keep the plan footprint for the map, but leave no fake at-grade intersection
 // or asphalt colliders underneath the elevated section of Gatot Subroto.
 const flyover = rect(SEMANGGI.x, SEMANGGI.z, 2 * BRIDGE_HALF_LENGTH, 2 * CARRIAGEWAY + 10);
@@ -295,25 +333,49 @@ export const JAKARTA_GROUND_ROADS = JAKARTA_ROADS.flatMap((road, i) =>
   (road.id === "gatsu" ? subtract(JAKARTA_ROAD_RECTS[i]!, flyover) : [JAKARTA_ROAD_RECTS[i]!]).map(
     (bounds) => ({ road, bounds }),
   ),
+).concat(shoulders);
+export const BUS_DIVIDERS = BRT_SEPARATORS.filter(
+  ({ x, z, w, d }) =>
+    Math.hypot(x - HI.x, z - HI.z) > HI.outer + 6 &&
+    !JAKARTA_GROUND_ROADS.some(
+      ({ road, bounds }) =>
+        road.axis !== (w > d ? "x" : "z") && intersects(bounds, rect(x, z, w, d), 4),
+    ),
 );
-const sidewalkWidth = (r: JakartaRoad) => (r.kind === "gang" ? 0 : r.kind === "local" ? 1.75 : 4);
+const sidewalkWidth = (r: JakartaRoad) =>
+  r.sidewalk ?? (r.kind === "gang" ? 0 : r.kind === "local" ? 1.75 : 4);
 /** Sidewalk strips along both sides, cut wherever another road crosses. Gang are shared surfaces. */
-export const JAKARTA_WALKS = JAKARTA_ROADS.flatMap((r) => {
+const originalWalks = JAKARTA_ROADS.flatMap((r) => {
   const w = sidewalkWidth(r);
   if (!w) return [];
   return [-1, 1].flatMap((side) => {
-    const strip =
-      r.axis === "x"
-        ? rect(r.x, r.z + side * (r.width / 2 + w / 2), r.length, w)
-        : rect(r.x + side * (r.width / 2 + w / 2), r.z, w, r.length);
-    return JAKARTA_GROUND_ROADS.reduce(
-      (pieces, { bounds }) => pieces.flatMap((p) => subtract(p, bounds)),
-      subtract(strip, flyover).flatMap((p) =>
-        subtract(p, rect(SEMANGGI.x, SEMANGGI.z, 28, 2 * BRIDGE_HALF_LENGTH)),
-      ),
-    ).map((bounds) => ({ bounds, axis: r.axis, side }));
+    const start = r[r.axis] - r.length / 2,
+      end = start + r.length;
+    const c = brtCorridor(r.id);
+    const cuts = c?.side === side ? [start, c.start, c.end, end] : [start, end];
+    return cuts.slice(1).flatMap((to, i) => {
+      const from = cuts[i]!,
+        len = to - from;
+      if (len < 0.01) return [];
+      const mid = (to + from) / 2;
+      const active = c?.side === side && mid >= c.start && mid <= c.end;
+      const width = active ? 4 : w;
+      const shift = side * (roadEdge(r, side, mid) + width / 2);
+      const strip =
+        r.axis === "x" ? rect(mid, r.z + shift, len, width) : rect(r.x + shift, mid, width, len);
+      return JAKARTA_GROUND_ROADS.reduce(
+        (pieces, { bounds }) => pieces.flatMap((p) => subtract(p, bounds)),
+        subtract(strip, flyover).flatMap((p) =>
+          subtract(p, rect(SEMANGGI.x, SEMANGGI.z, 28, 2 * BRIDGE_HALF_LENGTH)),
+        ),
+      ).map((bounds) => ({ bounds, axis: r.axis, side, road: r }));
+    });
   });
 });
+const roundabout = rect(HI.x, HI.z, 2 * HI.outer, 2 * HI.outer);
+export const JAKARTA_WALKS = originalWalks.flatMap((walk) =>
+  subtract(walk.bounds, roundabout).map((bounds) => ({ ...walk, bounds })),
+);
 export const JAKARTA_SIDEWALKS = JAKARTA_WALKS.map((walk) => walk.bounds);
 
 /** Sparse sidewalk spots (every 6 m) for teleports and recovery; the town keeps its dense grid. */
@@ -372,7 +434,7 @@ export const JAKARTA_OPEN: Bounds[] = [
     maxZ: MERDEKA.maxZ - 6,
   },
   rect(SEMANGGI.x, SEMANGGI.z, 280, 280),
-  rect(GBK.x, GBK.z, 132, 124),
+  GBK_PARK,
   rect(BLOK_M.x, BLOK_M.z, 36, 82),
   PANCORAN_PLAZA,
   RAGUNAN_PARK,
@@ -442,9 +504,13 @@ const onLand = (b: Bounds) =>
 function frontage(): JakartaBlock[] {
   const blocks: JakartaBlock[] = [];
   const lots: Bounds[] = [];
-  const clear = [...JAKARTA_ROAD_RECTS, ...JAKARTA_SIDEWALKS, ...JAKARTA_OPEN];
+  const clear = [
+    ...parcelRoads.map((r) => roadBounds({ ...r, width: r.width + 2 * sidewalkWidth(r) })),
+    ...JAKARTA_OPEN.filter((b) => b !== GBK_PARK),
+    rect(-414, -393, 132, 124), // former stadium reserve
+  ];
   let n = 0;
-  for (const r of JAKARTA_ROADS) {
+  for (const r of parcelRoads) {
     const residential = r.kind === "gang";
     const verge = r.width / 2 + sidewalkWidth(r);
     for (const side of [-1, 1]) {
@@ -502,7 +568,12 @@ function frontage(): JakartaBlock[] {
 /** Empty when every block sits on land, off roads, sidewalks, open ground and other blocks. */
 export function validateJakarta() {
   const errors: string[] = [];
-  const clear = [...JAKARTA_ROAD_RECTS, ...JAKARTA_SIDEWALKS, ...JAKARTA_OPEN];
+  const clear = [
+    ...JAKARTA_ROAD_RECTS,
+    ...shoulders.map((s) => s.bounds),
+    ...JAKARTA_SIDEWALKS,
+    ...JAKARTA_OPEN,
+  ];
   JAKARTA_BLOCKS.forEach((b, i) => {
     const box = rect(b.x, b.z, b.w, b.d);
     if (!onLand(box)) errors.push(`${b.id} off land`);
@@ -529,8 +600,19 @@ export const VISITOR_PARKING = visitorParking([...ROAD_SEGMENTS, ...JAKARTA_ROAD
 
 /** Built after the ramps so frontage can keep clear of them. */
 // Reserve visitor bays after lot generation so existing block identities stay stable.
+const reserved = [
+  GBK_PARK,
+  ...JAKARTA_ROAD_RECTS.slice(-senayanRoads.length),
+  ...shoulders.map((s) => s.bounds),
+  ...JAKARTA_WALKS.filter(({ road }) => senayanRoads.includes(road) || brtCorridor(road.id)).map(
+    (w) => w.bounds,
+  ),
+];
 export const JAKARTA_BLOCKS = frontage().filter((b) => {
   if (b.id === "mampang-238" || b.id === "bangka-1003") return false;
   const footprint = rect(b.x, b.z, b.w, b.d);
-  return !VISITOR_PARKING.some(({ bounds }) => intersects(footprint, bounds, 0.45));
+  return (
+    !reserved.some((bounds) => intersects(footprint, bounds, 2)) &&
+    !VISITOR_PARKING.some(({ bounds }) => intersects(footprint, bounds, 0.45))
+  );
 });

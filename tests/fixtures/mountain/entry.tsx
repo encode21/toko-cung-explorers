@@ -23,6 +23,7 @@ import { MOUNTAIN_OUTFIT_STAND } from "@/game/mountain/outfits";
 import { WORLD_GRAVITY } from "@/game/player/movement";
 import { LOW_QUALITY, renderDpr, outdoorViewDistance } from "@/game/engine/quality";
 import { AdaptiveQuality, selectBudgetTier, useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { FishingPier } from "@/game/fishing/FishingPier";
 import { OutdoorLocations } from "@/game/engine/OutdoorLocations";
 import { useMountainLocation } from "@/game/engine/location";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
@@ -37,6 +38,7 @@ import { MountainScene } from "@/game/mountain/MountainScene";
 import { CityHelipad } from "@/game/mountain/CityHelipad";
 import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
 import {
+  YACHT_DOCKS,
   CITY_HELIPAD,
   MOUNTAIN_HELIPAD,
   MOUNTAIN_CHECKPOINTS,
@@ -117,6 +119,7 @@ qa.touchDrive = useTouchDrive;
 qa.boardHelicopter = boardHelicopter;
 qa.currentAction = currentContextAction;
 qa.plan = {
+  docks: YACHT_DOCKS,
   city: CITY_HELIPAD,
   mountain: MOUNTAIN_HELIPAD,
   checkpoints: MOUNTAIN_CHECKPOINTS,
@@ -336,6 +339,7 @@ function Fixture() {
                       </mesh>
                     </RigidBody>
                   )}
+                  <FishingPier />
                   <CityHelipad />
                 </>
               }

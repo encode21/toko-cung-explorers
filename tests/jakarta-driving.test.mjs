@@ -1,16 +1,30 @@
+import { HI, onHiRoad, hiDistance } from "../src/game/world/bundaran-hi.ts";
+import { sampleRide } from "../src/game/world/bus-motion.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { roadRoute, routeSample, nextTurn } from "../src/game/navigation/roads.ts";
 import { EXPANSION_DESTINATIONS } from "../src/game/world/expansion-plan.ts";
 import {
+  BUS_DIVIDERS,
   JAKARTA_GROUND_ROADS,
   JAKARTA_ROAD_RECTS,
   JAKARTA_ROADS,
+  VISITOR_PARKING,
+  JAKARTA_BLOCKS,
+  JAKARTA_SIDEWALKS,
   SEMANGGI,
 } from "../src/game/world/jakarta.ts";
 import { ROADS, contains, rect, intersects } from "../src/game/world/outdoor-layout.ts";
 import {
+  BRT_DIVIDER,
+  BRT_WIDTH,
+  BRT_LEGS,
+  roadEdge,
+  brtCorridor,
   BRT_STOPS,
+  BRT_PLATFORM,
+  BRT_OFFSET,
+  BRT_BRIDGE,
   BRT_FLEET,
   brtWindow,
   brtPose,
@@ -18,7 +32,7 @@ import {
   brtLane,
   sameLine,
 } from "../src/game/world/transjakarta.ts";
-import { CITY_ROUTES, isPatrol } from "../src/game/traffic/city-routes.ts";
+import { CITY_ROUTES, CITY_WALKERS, isPatrol } from "../src/game/traffic/city-routes.ts";
 import {
   fixture,
   registerFixtures,
@@ -32,6 +46,7 @@ import {
 } from "../src/game/world/roadside.ts";
 
 test("GPS reaches Jakarta destinations from town, samples lane geometry and anticipates U turns", () => {
+  const surfaces = [...JAKARTA_ROAD_RECTS, ...JAKARTA_GROUND_ROADS.map((r) => r.bounds), ...ROADS];
   for (const dest of EXPANSION_DESTINATIONS) {
     const [x, , z] = dest.position;
     const points = roadRoute({ x: 0, z: 18, yaw: Math.PI / 2 }, { x, z });
@@ -39,10 +54,7 @@ test("GPS reaches Jakarta destinations from town, samples lane geometry and anti
     assert.ok(routeSample(points, 1), dest.id);
     for (const p of points) {
       if (p.name === "Simpang Semanggi") continue;
-      assert.ok(
-        [...JAKARTA_ROAD_RECTS, ...ROADS].some((b) => contains(b, p, -0.02)),
-        JSON.stringify(p),
-      );
+      assert.ok(onHiRoad(p) || surfaces.some((b) => contains(b, p, -0.02)), JSON.stringify(p));
     }
   }
   const route = roadRoute({ x: -155, z: -710, yaw: 0 }, { x: -160, z: -1380 });
@@ -84,7 +96,29 @@ test("BRT buses stay on marked lanes, board at all 12 platforms and never cross 
   assert.equal(BRT_FLEET.length, 6);
   for (const s of BRT_STOPS) {
     const vertical = Math.abs(Math.sin(s.yaw)) < 0.5;
-    const platform = rect(s.board[0], s.board[2], vertical ? 1.62 : 13, vertical ? 13 : 1.62);
+    const { width, length, ramp } = BRT_PLATFORM;
+    const [x, , z] = s.board;
+    const dx = Math.round(Math.sin(s.yaw)),
+      dz = Math.round(Math.cos(s.yaw));
+    const platform = rect(
+      x + (dx * ramp) / 2,
+      z + (dz * ramp) / 2,
+      vertical ? width : length + ramp,
+      vertical ? length + ramp : width,
+    );
+    const { road } = JAKARTA_GROUND_ROADS.find(({ bounds }) => contains(bounds, { x, z }));
+    assert.equal(vertical ? x : z, vertical ? road.x : road.z, s.id + " on road centerline");
+    assert.equal(
+      (x - s.pose.x) * dz - (z - s.pose.z) * dx,
+      BRT_OFFSET,
+      s.id + " doors face platform",
+    );
+    assert(BRT_OFFSET - 1.68 > width / 2, s.id + " mirror clears rail");
+    const section = brtCorridor(road.id);
+    const t = road.axis === "x" ? x : z;
+    const busSide = roadEdge(road, section.side, t) - BRT_DIVIDER - 0.2;
+    const opposite = roadEdge(road, -section.side, t) - width / 2;
+    assert(Math.min(busSide, opposite) - 0.38 >= 6.4, s.id + " two ordinary lanes each way");
     for (const { road, bounds } of JAKARTA_GROUND_ROADS) {
       if (road.axis === (vertical ? "x" : "z"))
         assert.ok(!intersects(platform, bounds), s.id + " obstructs " + road.name);
@@ -106,13 +140,72 @@ test("BRT buses stay on marked lanes, board at all 12 platforms and never cross 
     const poses = BRT_FLEET.map((i) => brtPose(i, t));
     poses.forEach((p, i) => {
       assert.ok(
-        JAKARTA_GROUND_ROADS.some(
-          ({ bounds, road }) => contains(bounds, p) && brtLane(road.id, p.x, p.z),
-        ),
+        onHiRoad(p) ||
+          JAKARTA_GROUND_ROADS.some(
+            ({ bounds, road }) => contains(bounds, p) && brtLane(road.id, p.x, p.z),
+          ),
         JSON.stringify(p),
       );
+      assert(hiDistance(p.x, p.z) > HI.island + 1.68, "bus clears the fountain");
       assert.ok(poses.slice(i + 1).every((q) => Math.hypot(p.x - q.x, p.z - q.z) > 12));
     });
+  }
+});
+test("only the red lane has a separator, with clear junctions and room for bus mirrors", () => {
+  const served = new Set();
+  for (const q of BUS_DIVIDERS) {
+    const axis = q.w > q.d ? "x" : "z";
+    const across = axis === "x" ? "z" : "x";
+    const r = JAKARTA_ROADS.find(
+      (r) =>
+        r.axis === axis &&
+        brtLane(r.id, q.x, q.z) &&
+        Math.abs(q[across] - r[across] - brtCorridor(r.id).side * BRT_DIVIDER) < 0.001,
+    );
+    assert(r, JSON.stringify(q));
+    served.add(r.id);
+    assert(hiDistance(q.x, q.z) > HI.outer + 5);
+    assert(
+      !JAKARTA_GROUND_ROADS.some(
+        ({ road, bounds }) => road.axis !== axis && intersects(bounds, rect(q.x, q.z, q.w, q.d), 3),
+      ),
+    );
+  }
+  assert.equal(served.size, 8);
+  assert(BRT_WIDTH / 2 >= 1.68);
+  for (const { path, length } of BRT_LEGS) {
+    for (let t = 0; t <= length; t += 0.5) {
+      const { x, z, yaw } = sampleRide(path, t);
+      const c = Math.cos(yaw),
+        s = Math.sin(yaw);
+      for (const q of BUS_DIVIDERS) {
+        const u = q.x - x,
+          v = q.z - z;
+        if (Math.abs(u) > 9 || Math.abs(v) > 9) continue;
+        const side = Math.abs(u * c - v * s) - (Math.abs(c) * q.w + Math.abs(s) * q.d) / 2;
+        const along = Math.abs(u * s + v * c) - (Math.abs(s) * q.w + Math.abs(c) * q.d) / 2;
+        assert(side > 1.68 || along > 5.5, `bus at ${x},${z} clips divider`);
+      }
+    }
+  }
+});
+test("ordinary traffic and patrols clear the concrete along their circuits", () => {
+  for (const { lane } of CITY_ROUTES) {
+    for (let i = 1; i < lane.points.length; i++) {
+      const a = lane.points[i - 1],
+        b = lane.points[i];
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let t = 0; t < length; t++) {
+        const x = a.x + ((b.x - a.x) * t) / length,
+          z = a.z + ((b.z - a.z) * t) / length;
+        assert(
+          !BUS_DIVIDERS.some(
+            (q) => Math.abs(x - q.x) < q.w / 2 + 1.1 && Math.abs(z - q.z) < q.d / 2 + 1.1,
+          ),
+          lane.id,
+        );
+      }
+    }
   }
 });
 test("two existing traffic circuits carry marked patrols", () => {
@@ -143,4 +236,63 @@ test("swept bumper, bridge clearance, break thresholds and safe recovery", (t) =
   assert.equal(restoreFixtures(122001, () => true).length, 1);
   assert.equal(restoreFixtures(122001, () => false).length, 0);
   assert.equal(sweep().item, lamp);
+});
+
+test("all median JPO landings meet sidewalks without obstructing roads, walkers or parking", () => {
+  const obstacles = [
+    ...JAKARTA_ROAD_RECTS,
+    ...JAKARTA_GROUND_ROADS.map((r) => r.bounds),
+    ...VISITOR_PARKING.map((lot) => lot.access),
+    ...JAKARTA_BLOCKS.map((b) => rect(b.x, b.z, b.w, b.d)),
+  ];
+  for (const {
+    id,
+    board: [x, , z],
+    yaw,
+  } of BRT_STOPS) {
+    const c = Math.round(Math.cos(yaw)),
+      s = Math.round(Math.sin(yaw));
+    for (const side of [-1, 1]) {
+      const cx = x + c * (side < 0 ? -BRT_BRIDGE.busStairsX : BRT_BRIDGE.stairsX) + s * 9.55,
+        cz = z - s * (side < 0 ? -BRT_BRIDGE.busStairsX : BRT_BRIDGE.stairsX) + c * 9.55;
+      const base = rect(cx, cz, c ? 2.12 : 15.3, c ? 15.3 : 2.12);
+      assert(!obstacles.some((b) => intersects(b, base, 0.02)), id);
+      assert(
+        JAKARTA_SIDEWALKS.some((w) => intersects(w, base, 0.1)),
+        id,
+      );
+      for (const {
+        from: [a, b],
+        to: [u, v],
+      } of CITY_WALKERS) {
+        const path = rect((a + u) / 2, (b + v) / 2, Math.abs(u - a) + 0.4, Math.abs(v - b) + 0.4);
+        assert(!intersects(path, base), id + " pedestrians clear stairs");
+      }
+    }
+  }
+});
+
+test("navigation follows the clockwise HI ring without crossing the pool", () => {
+  const mouths = [
+    [44, 6.8],
+    [-8, 44],
+    [-44, -1.6],
+    [4.8, -44],
+  ];
+  for (const [dx, dz] of mouths) {
+    const points = roadRoute({ x: HI.x + dx, z: HI.z + dz }, { x: HI.x - dx, z: HI.z - dz });
+    assert(points.some((p) => p.name === "Bundaran HI"));
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i];
+      const x = a.x - HI.x,
+        z = a.z - HI.z;
+      if (a.name === "Bundaran HI" && b.name === "Bundaran HI")
+        assert(x * (b.z - HI.z) - z * (b.x - HI.x) > 0);
+      for (let k = 0; k <= 10; k++)
+        assert(
+          hiDistance(a.x + ((b.x - a.x) * k) / 10, a.z + ((b.z - a.z) * k) / 10) > HI.island + 1,
+        );
+    }
+  }
 });

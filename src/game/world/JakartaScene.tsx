@@ -18,6 +18,7 @@ import {
 } from "./expansion-plan";
 import { contains, intersects, rect, subtract, type Bounds } from "./outdoor-layout";
 import {
+  BUS_DIVIDERS,
   VISITOR_PARKING,
   JAKARTA_GROUND_ROADS,
   RAGUNAN_PARK,
@@ -42,8 +43,11 @@ import { StreetLamps } from "./RoadsideProps";
 import { streetLamp, type Lamp } from "./roadside";
 import { BoulevardTrees, Shrubs } from "./BoulevardTrees";
 import { Model } from "./Model";
+import { GbkPark } from "./GbkPark";
+import { BundaranHI } from "./BundaranHI";
+import { HI, hiDistance } from "./bundaran-hi";
 import { TransJakarta } from "./TransitPlatforms";
-import { brtLane, BRT_STOPS } from "./transjakarta";
+import { BRT_DIVIDER, brtLane, brtCorridor, roadEdge, inBridgeApproach } from "./transjakarta";
 import { RangeCull } from "./RangeCull";
 
 const GROUND_Y = -0.04;
@@ -179,10 +183,15 @@ function roadParts() {
     return walk;
   });
   const marks: OutdoorPart[] = [];
-  const busDividers: OutdoorPart[] = [],
+  const busDividers: OutdoorPart[] = BUS_DIVIDERS.map(({ x, z, w, d }) => ({
+      p: [x, 0.15, z],
+      s: [w, 0.25, d],
+      color: "#d9d4c8",
+    })),
     median: OutdoorPart[] = [],
     shrubs: OutdoorPart[] = [];
   const crossing = (x: number, z: number, self: number, clearance = 2) =>
+    hiDistance(x, z) < HI.outer + clearance ||
     (JAKARTA_ROADS[self]!.id === "gatsu" && Math.abs(x - SEMANGGI.x) < BRIDGE_HALF_LENGTH + 2) ||
     JAKARTA_GROUND_ROADS.some(
       ({ road, bounds }) =>
@@ -194,14 +203,26 @@ function roadParts() {
       r.axis === "x" ? { x: r.x + t, z: r.z + off } : { x: r.x + off, z: r.z + t };
     const sized = (len: number, wide: number) =>
       (r.axis === "x" ? [len, 0.01, wide] : [wide, 0.01, len]) as [number, number, number];
+    const zebra = (at: number) => {
+      for (
+        let lane = 0.4 - roadEdge(r, -1, r[r.axis] + at);
+        lane < roadEdge(r, 1, r[r.axis] + at);
+        lane += 0.8
+      ) {
+        const p = along(at, lane);
+        marks.push({ p: [p.x, ASPHALT_Y + 0.014, p.z], s: sized(2.85, 0.4), color: "#e1dfd3" });
+      }
+    };
     const bus = r.busway ? 4 : 0;
+    const corridor = brtCorridor(r.id);
     const perSide = r.lanes / 2;
     const offsets: number[] = r.lanes === 2 ? [0] : [];
     for (let k = 1; k < perSide; k++) offsets.push(bus / 2 + k * 3.2, -(bus / 2 + k * 3.2));
     for (let t = -r.length / 2 + 2; t < r.length / 2 - 2; t += 6)
-      for (const off of offsets) {
+      for (const off of corridor && t + r[r.axis] >= corridor.start && t + r[r.axis] <= corridor.end
+        ? [corridor.side * 8.8, -corridor.side * (r.width / 2 - 3.5)]
+        : offsets) {
         const p = along(t, off);
-        if (brtLane(r.id, p.x, p.z) && Math.abs(off) < 4) continue;
         if (!crossing(p.x, p.z, i, r.kind ? 2 : 6.5))
           marks.push({ p: [p.x, ASPHALT_Y + 0.006, p.z], s: sized(3, 0.15), color: "#f2efe4" });
       }
@@ -209,13 +230,14 @@ function roadParts() {
     if (!r.kind) {
       for (const side of [-1, 0, 1]) {
         const middle = side === 0;
-        const offset = side * (r.width / 2 - 0.38);
+        const stripe = (at: number) => side * (roadEdge(r, side, at + r[r.axis]) - 0.38);
         const limit = r.length / 2;
         let start = -limit;
         for (let t = -limit; t <= limit + 1; t += 1) {
-          const p = along(t + 0.5, offset);
+          const p = along(t + 0.5, stripe(t + 0.5));
           if (
             t < limit &&
+            stripe(t + 0.5) === stripe(start + 0.5) &&
             !crossing(p.x, p.z, i, middle ? 5.5 : 2) &&
             !(middle ? brtLane(r.id, p.x, p.z) : nearSemanggiRamp(p.x, p.z, 0.8))
           )
@@ -233,7 +255,7 @@ function roadParts() {
               });
             }
           } else if (len > 1) {
-            const center = along(start + len / 2, offset);
+            const center = along(start + len / 2, stripe(start + 0.5));
             marks.push({
               p: [center.x, ASPHALT_Y + 0.006, center.z],
               s: sized(len, 0.105),
@@ -245,24 +267,22 @@ function roadParts() {
       }
       // Approach markings on both sides of major at-grade intersections.
       for (const { road: other, bounds } of JAKARTA_GROUND_ROADS) {
+        if (!contains(bounds, other) && brtCorridor(other.id)) continue;
         if (other.axis === r.axis || other.kind || !intersects(bounds, JAKARTA_ROAD_RECTS[i]!))
           continue;
         const center = r.axis === "x" ? other.x - r.x : other.z - r.z;
         for (const dir of [-1, 1]) {
-          const at = center + dir * (other.width / 2 + 2.35);
+          const at = center + dir * (roadEdge(other, dir, r[other.axis]) + 2.35);
           if (Math.abs(at) + 2.7 >= r.length / 2 || crossing(along(at, 0).x, along(at, 0).z, i))
             continue;
-          for (let lane = 0.4; lane < r.width; lane += 0.8) {
-            const p = along(at, lane - r.width / 2);
-            marks.push({ p: [p.x, ASPHALT_Y + 0.014, p.z], s: sized(2.85, 0.4), color: "#e1dfd3" });
-          }
-          const stop = along(
-            at + dir * 2.4,
-            dir * (r.axis === "x" ? 1 : -1) * (r.width / 4 + bus / 4),
-          );
+          zebra(at);
+          const side = dir * (r.axis === "x" ? 1 : -1);
+          const edge = roadEdge(r, side, at + r[r.axis]);
+          const median = edge > r.width / 2 ? BRT_DIVIDER + 0.2 : bus / 2;
+          const stop = along(at + dir * 2.4, (side * (edge + median)) / 2);
           marks.push({
             p: [stop.x, ASPHALT_Y + 0.014, stop.z],
-            s: sized(0.29, (r.width - bus) / 2 - 0.46),
+            s: sized(0.29, edge - median - 0.46),
             color: "#e1dfd3",
           });
         }
@@ -279,17 +299,7 @@ function roadParts() {
         })
       )
         continue;
-      if (brtLane(r.id, p.x, p.z)) {
-        if (BRT_STOPS.some((s) => Math.hypot(s.pose.x - p.x, s.pose.z - p.z) < 13)) continue;
-        for (const side of [-1, 1]) {
-          const q = along(t + 6, side * 2.02);
-          busDividers.push({
-            p: [q.x, 0.15, q.z],
-            s: (r.axis === "x" ? [11, 0.25, 0.4] : [0.4, 0.25, 11]) as [number, number, number],
-            color: "#d9d4c8",
-          });
-        }
-      } else if (r.lanes >= 6) {
+      if (!brtLane(r.id, p.x, p.z) && r.lanes >= 6) {
         // Low planted dividers leave a clear sight line at the openings.
         const planted = r.id !== "gatsu" && Math.abs(p.z - SEMANGGI.z) > 20;
         if (planted) {
@@ -323,14 +333,19 @@ function streetParts() {
     if (r.kind === "gang") return;
     for (const side of [-1, 1])
       for (let t = -r.length / 2 + 8, k = 0; t < r.length / 2 - 8; t += r.kind ? 32 : 15, k++) {
-        const off = side * (r.width / 2 + (r.kind ? 1.51 : k % 2 === 0 ? 0.46 : 2.8));
+        const off =
+          side *
+          (roadEdge(r, side, r[r.axis] + t) +
+            (r.kind ? 1.51 : k % 2 === 0 ? 0.46 : r.sidewalk ? 1.28 : 2.8));
         const p = r.axis === "x" ? { x: r.x + t, z: r.z + off } : { x: r.x + off, z: r.z + t };
-        if (JAKARTA_ROAD_RECTS.some((b, j) => j !== i && contains(b, p, -3))) continue;
+        if (JAKARTA_GROUND_ROADS.some(({ road, bounds }) => road !== r && contains(bounds, p, -3)))
+          continue;
         if (r.id === "gatsu" && Math.abs(p.x - SEMANGGI.x) <= BRIDGE_HALF_LENGTH + 4) continue;
         if (r.id === "sudirman" && Math.abs(p.z - SEMANGGI.z) <= 14) continue;
         if (nearSemanggiRamp(p.x, p.z, RAMP_WIDTH)) continue;
+        if (hiDistance(p.x, p.z) < HI.outer + 3 || inBridgeApproach(p.x, p.z)) continue;
         if (VISITOR_PARKING.some(({ access }) => contains(access, p, -0.8))) continue;
-        if (r.id === "pintu-satu" && Math.abs(p.x - GBK.x) < 14) continue;
+        if (r.id === "senayan" && Math.abs(p.x - GBK.x) < 9) continue;
         if (r.id === "polim" && Math.abs(p.z - BLOK_M.z) < 40) continue;
         if (r.id === "harsono" && side > 0 && Math.abs(p.x - RAGUNAN.x) < 15) continue;
         if (r.id === "haryono" && side < 0 && Math.abs(p.x - PANCORAN.x) < 22) continue;
@@ -401,13 +416,6 @@ function streetParts() {
           color: "#a2bd82",
         });
     }
-    for (let d = -44; d <= 44; d += 11)
-      trees.push({
-        p: [GBK.x + side * 61, GROUND_Y, GBK.z + d],
-        s: [1.3, 1.6, 1.3],
-        ry: d,
-        color: "#9eb877",
-      });
     for (let d = -34; d <= 4; d += 9.5)
       trees.push({
         p: [PANCORAN.x + side * 21, GROUND_Y, PANCORAN.z + d],
@@ -519,14 +527,13 @@ export function Jakarta() {
         <Model url="/assets/world/ragunan.glb" position={[RAGUNAN.x, 0, RAGUNAN.z]} />
       </RangeCull>
       <OutdoorBatch items={squarePaths} shadows={false} />
-      <RangeCull {...GBK} range={350}>
-        <Model url="/assets/world/gbk.glb" position={[GBK.x, 0, GBK.z]} />
-      </RangeCull>
+      <GbkPark />
       <RangeCull {...MONAS} range={360}>
         <Model url="/assets/world/monas.glb" position={[MONAS.x, 0, MONAS.z]} />
       </RangeCull>
       <Monas />
       <Semanggi />
+      <BundaranHI />
       <TransJakarta />
       <RigidBody type="fixed" colliders={false} name="JakartaGround">
         {roads.busDividers.map(({ p, s }, i) => (
@@ -565,8 +572,12 @@ export function Jakarta() {
         {stands.map((angle) => (
           <CuboidCollider
             key={angle}
-            args={[4, 7, 8.8]}
-            position={[GBK.x + 40.5 * Math.sin(angle), 7, GBK.z + 46 * Math.cos(angle)]}
+            args={[4 * GBK.scale, 7 * GBK.scale, 8.8 * GBK.scale]}
+            position={[
+              GBK.x + 40.5 * GBK.scale * Math.sin(angle),
+              7 * GBK.scale,
+              GBK.z + 46 * GBK.scale * Math.cos(angle),
+            ]}
             rotation={[0, angle, 0]}
           />
         ))}

@@ -13,6 +13,8 @@ import { Zoo } from "./Zoo";
 import { BasketballArena } from "./BasketballArena";
 import { SportsGround } from "./SportsGround";
 import { type Site } from "./layout";
+import type { GbkArena } from "../world/gbk-layout";
+import { GbkInterior } from "./GbkInterior";
 import { VenueSound } from "./VenueSound";
 
 function Reception({ site: v }: { site: Site }) {
@@ -47,7 +49,8 @@ function Reception({ site: v }: { site: Site }) {
     </>
   );
 }
-export default function VenueScene({ site: v }: { site: Site }) {
+export default function VenueScene({ site: v }: { site: Site | GbkArena }) {
+  if (v.sport === "explore") return <GbkInterior site={v} />;
   const w = v.width / 2,
     d = v.depth / 2,
     zoo = v.sport === "zoo",

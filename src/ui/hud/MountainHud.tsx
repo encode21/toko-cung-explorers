@@ -1,7 +1,8 @@
+import { FlightPicker, PilotHud } from "./FlightPicker";
 import { MOUNTAIN_CHECKPOINT_COUNT } from "@/game/mountain/model";
 import { MountainCompletion } from "./MountainCompletion";
 import { nearMountainOutfits } from "@/game/mountain/outfits";
-import { Flag, Shirt } from "lucide-react";
+import { Flag, Shirt, Ship } from "lucide-react";
 import { useMountain } from "@/game/mountain/store";
 import { isMountainPosition } from "@/game/mountain/model";
 import { useGame } from "@/state/game-store";
@@ -23,28 +24,16 @@ export function MountainHud() {
   const editor = useWorldEditor((s) => s.mode !== "PLAYER");
   const talking = useNpcConversation();
   if (!playing || editor) return null;
+  if (state.boarding) return <FlightPicker from={state.boarding.from} />;
+  if (state.flight?.pilot) return sheet ? null : <PilotHud pilot={state.flight.pilot} />;
   if (state.flight)
     return (
-      <div className="mountain-flight" data-helicopter-flight role="status" aria-live="polite">
+      <div className="mountain-flight" data-yacht-crossing role="status" aria-live="polite">
         <div className="mountain-flight-card">
-          <svg viewBox="0 0 120 65" aria-hidden="true">
-            <path
-              d="M26 9h64M60 9v9M29 52h60M38 43v9M78 43v9"
-              fill="none"
-              stroke="#516456"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <path d="M29 20h44c22 0 32 18 12 23H34Z" fill="#c65d4d" />
-            <path d="M32 23 7 15v14l25 7" fill="#e1d8c1" />
-            <path d="M66 21h10c12 0 18 8 18 13H66Z" fill="#b9e3e7" />
-          </svg>
-          <strong>Terbang ke {state.flight.to === "mountain" ? "Pegunungan" : "Pusat Kota"}</strong>
-          <span>
-            {state.flight.to === "mountain"
-              ? "Mendarat di basecamp pendakian"
-              : "Kembali ke helipad kota"}
-          </span>
+          <Ship size={56} />
+          <strong>
+            Berlayar ke {state.flight.to === "mountain" ? "Gunung Cung" : "Dermaga Cung"}
+          </strong>
         </div>
       </div>
     );

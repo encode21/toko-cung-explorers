@@ -1,3 +1,10 @@
+import { WorldMap } from "@/ui/minimap/WorldMap";
+import { useGang } from "@/game/gang/store";
+import type { GangData } from "@/game/gang/model";
+import { GameModal } from "@/ui/game-ui/GamePanel";
+import { MountainHud } from "@/ui/hud/MountainHud";
+import { boardHelicopter, landHelicopter, useMountain } from "@/game/mountain/store";
+import { CITY_HELIPAD, MOUNTAIN_HELIPAD, type WorldLocation } from "@/game/mountain/model";
 import { useWarung } from "@/game/warung/store";
 import { BusTravelPanel } from "@/ui/hud/BusTravelPanel";
 import { syncBusService } from "@/game/world/bus-service";
@@ -52,6 +59,7 @@ import "@/ui/hud/mobile-controls.css";
 import VenueScene from "@/game/venues/VenueScene";
 import { basketballCamera } from "@/game/venues/basketball-motion";
 import { SITES } from "@/game/venues/layout";
+import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { sportMessage, useSports } from "@/game/venues/sports";
 import { footballCamera } from "@/game/venues/football-motion";
 import { connectionId } from "@/net/channel-store";
@@ -412,9 +420,7 @@ async function travelCheck() {
   root.render(<TravelProbe />);
   for (let i = 0; i < 20 && !useTravelScene.getState().mounted; i++) await waitFrame();
   if (useTravelScene.getState().mounted?.art !== "kota") throw Error("Expected Jakarta");
-  for (const art of ["venue", "kota"]) {
-    if (art === "venue") arrive({ venue: "ragunan", visitId: "fixture", courts: 0 });
-    else recoverVisit();
+  async function travel(art: "venue" | "kota") {
     let released = false;
     for (let i = 0; i < 200; i++) {
       await waitFrame();
@@ -434,9 +440,109 @@ async function travelCheck() {
     if (!released || useLoader.getState().loader || useTravelScene.getState().mounted?.art !== art)
       throw Error("Travel failure " + art);
   }
+  arrive({ venue: "ragunan", visitId: "fixture", courts: 0 });
+  await travel("venue");
+  recoverVisit();
+  await travel("kota");
+  for (const v of GBK_ARENAS) {
+    useGame.setState({ playerPos: v.returnPoint, pendingTeleport: null, overlay: "none" });
+    const enter = contextActions().find((a) => a.id === v.id);
+    if (!enter) throw Error("Missing door " + v.key);
+    enter.execute();
+    if (
+      useGame.getState().pendingTeleport !== v.spawn ||
+      useVisit.getState().visit ||
+      useVisit.getState().gate
+    )
+      throw Error("Exploration cannot open a ticket " + v.key);
+    await travel("venue");
+    useGame.setState({ playerPos: [v.x, 0.83, v.z + v.depth / 2 - 2] });
+    const exit = contextActions().find((a) => a.id === "visit:exit");
+    if (!exit) throw Error("Missing exit " + v.key);
+    exit.execute();
+    if (useGame.getState().pendingTeleport !== v.returnPoint) throw Error("Wrong exit " + v.key);
+    await travel("kota");
+  }
 }
 Object.assign(window, {
   travelCheck,
+  showRegions: () => {
+    const names = [
+      "Dina",
+      "Bagas",
+      "Yuni",
+      "Rizki",
+      "Nadia",
+      "Budi",
+      "Damar",
+      "Ratih",
+      "Arief",
+      "Tari",
+    ];
+    useGang.setState({
+      inside: null,
+      data: {
+        gang: 1,
+        home: { gang: 1, number: 1 },
+        layout: {
+          origin: [0, 0, 0],
+          house_spacing: 24,
+          house_offset: 18,
+          gate: { x: -12, z: 100 },
+        },
+        text: {
+          gang: "Gang :gang",
+          gate: "Gerbang Kampung",
+          empty: "Kosong",
+          address: "Gang :gang No. :house",
+        },
+        houses: names.map((name, i) => ({
+          number: i + 1,
+          ownerName: name,
+          mine: i === 0,
+          warung: { name: "Warung " + name, open: i % 3 === 0 },
+        })),
+      } as GangData,
+    });
+    useGame.setState({ playerPos: [65, 0.87, 49], pendingTeleport: null, overlay: "none" });
+    root.render(
+      <div
+        className="game-ui world-viewport"
+        data-game-ui-root
+        style={{ height: "100dvh", width: "100vw" }}
+      >
+        <GameModal
+          title="Peta Dunia"
+          className="game-map-sheet"
+          bodyClassName="game-scroll-flush"
+          onClose={() => root.render(null)}
+        >
+          <WorldMap />
+        </GameModal>
+      </div>,
+    );
+  },
+  showFlight: (from: WorldLocation) => {
+    Object.assign(window, { gateTest: { ready: true, requests: [] } });
+    const pad = from === "city" ? CITY_HELIPAD : MOUNTAIN_HELIPAD;
+    useGame.setState({ playerPos: [...pad.spawn], pendingTeleport: null, overlay: "none" });
+    useMobility.setState({ vehicles: [], helicopter: null });
+    boardHelicopter(from);
+    if (!useMountain.getState().boarding) throw Error("Boarding failed");
+    root.render(
+      <div
+        className="game-ui world-viewport"
+        data-game-ui-root
+        style={{ height: "100dvh", width: "100vw" }}
+      >
+        <MountainHud />
+      </div>,
+    );
+  },
+  landFlight: () => {
+    landHelicopter(useMountain.getState().flight!);
+    return useGame.getState().pendingTeleport;
+  },
   showMonas,
   resumeAudioContext,
   expireVisit,

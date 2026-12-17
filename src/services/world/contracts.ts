@@ -57,6 +57,7 @@ export type WorldOperation =
   | "energy"
   | "jobs"
   | "events"
+  | "flights"
   | "bus"
   | "missions"
   | "pasar"

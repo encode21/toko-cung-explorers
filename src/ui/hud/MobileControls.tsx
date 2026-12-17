@@ -49,11 +49,11 @@ function touchById(list: TouchList, id: number) {
  */
 export function MobileControls() {
   const sport = useSports(playingSport);
-  const travelling = useMountain((s) => !!s.flight);
+  const piloting = useMountain((s) => !!s.flight?.pilot);
+  const travelling = useMountain((s) => !!s.flight && !s.flight.pilot);
   const riding = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
-  const drivingRide = !!riding?.occupants.some(
-    (s) => s.connectionId === connectionId && s.seat === 0,
-  );
+  const drivingRide =
+    piloting || !!riding?.occupants.some((s) => s.connectionId === connectionId && s.seat === 0);
   const drivingTruck = useMissions((s) => s.session.active?.truck?.driver === playerId);
   const flying = useMobility((s) => s.flying);
   const carried = useMobility((s) =>
@@ -252,7 +252,7 @@ export function MobileControls() {
         const moveRect = moveZone.current?.getBoundingClientRect();
         const lookRect = lookZone.current?.getBoundingClientRect();
 
-        if (actionRef.current.riding && viewport) {
+        if ((actionRef.current.riding || useMountain.getState().flight?.pilot) && viewport) {
           // Route the HUD touch through the same target as the analog so a second
           // finger can honk, boost, or exit without interrupting steering.
           const buttons = viewport.querySelectorAll<HTMLButtonElement>(
@@ -264,7 +264,11 @@ export function MobileControls() {
           if (button) {
             if (!button.disabled) {
               button.dataset["pressed"] = "true";
-              button.click();
+              const lift = button.dataset["lift"];
+              if (lift) {
+                flyId.current = t.identifier;
+                useMobility.setState({ vertical: Number(lift) });
+              } else button.click();
               window.setTimeout(() => delete button.dataset["pressed"], 140);
             }
             continue;
@@ -548,7 +552,7 @@ export function MobileControls() {
           className="mobile-action-disc pointer-events-none absolute z-40 inline-flex items-center justify-center touch-none"
           style={{
             opacity: jumpDisabled ? 0.5 : 1,
-            display: riding || sport ? "none" : undefined,
+            display: riding || sport || piloting ? "none" : undefined,
           }}
         >
           {drivingTruck ? (

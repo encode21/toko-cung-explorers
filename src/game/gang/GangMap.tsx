@@ -1,3 +1,4 @@
+import { BusFront, Store } from "lucide-react";
 import { useDriveGuide } from "../navigation/drive-guide";
 import { useGame } from "@/state/game-store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
@@ -9,11 +10,14 @@ export function GangMap({
   height,
   compact = false,
   overview = false,
+  highlight,
+  onHighlight,
 }: {
   size?: number;
   height?: number;
   compact?: boolean;
-  /** Read-only regional detail shown from the three-location world map. */
+  highlight?: number | null;
+  onHighlight?: (value: number | null) => void;
   overview?: boolean;
 }) {
   const data = useGang((s) => s.data);
@@ -46,6 +50,45 @@ export function GangMap({
         </header>
       )}
       <div className="gang-map-plan">
+        {!compact && (
+          <svg
+            className="kampung-land"
+            viewBox="0 0 900 540"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <g id="kampung-tree">
+                <ellipse cy="6" rx="13" ry="12" fill="#153e3d" />
+                <circle r="12" fill="#28624e" />
+                <circle cx="-2" cy="-3" r="9" fill="#408665" />
+                <circle cx="-4" cy="-5" r="5" fill="#539d71" />
+              </g>
+              <pattern id="kampung-grid" width="30" height="30" patternUnits="userSpaceOnUse">
+                <path d="M0 30V0H30" fill="none" stroke="#8cc7a6" strokeOpacity=".1" />
+              </pattern>
+            </defs>
+            <rect width="900" height="540" fill="url(#kampung-grid)" />
+            {[0, 1].map((side) => (
+              <g key={side} transform={side ? "translate(900 0) scale(-1 1)" : ""}>
+                <path d="M0 0H254Q146 49 95 166T104 421Q160 478 265 540H0Z" fill="#1e5148" />
+                <path
+                  d="M32 -20Q140 80 44 206T79 580"
+                  stroke="#78aa82"
+                  strokeOpacity=".22"
+                  strokeWidth="22"
+                  fill="none"
+                />
+                {Array.from({ length: 25 }, (_, i) => (
+                  <use key={i} href="#kampung-tree" x={12 + ((i * 43) % 75)} y={12 + i * 22} />
+                ))}
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <use key={i} href="#kampung-tree" x={355} y={i * 90 - 43} />
+                ))}
+              </g>
+            ))}
+          </svg>
+        )}
         <div className="gang-map-road" />
         {inside === data.gang && route && route.length >= 2 && (
           <svg
@@ -74,21 +117,53 @@ export function GangMap({
         )}
         {data.houses.map((house) => {
           const p = housePose(house.number, data.layout);
+          const selected = highlight === house.number;
+          const Lot = onHighlight ? "button" : "div";
           return (
-            <div
+            <Lot
               key={house.number}
+              data-side={p.x < 0 ? "west" : "east"}
+              data-selected={selected}
+              {...(onHighlight
+                ? {
+                    type: "button" as const,
+                    "aria-pressed": selected,
+                    onClick: () => onHighlight(selected ? null : house.number),
+                  }
+                : {})}
               className={`gang-map-house ${house.mine ? "is-mine" : ""} ${house.warung?.open ? "is-open" : ""}`}
               style={{ left: `${px(p.x)}%`, top: `${py(p.z)}%` }}
               title={house.ownerName ?? data.text["empty"]}
             >
+              {!compact && (
+                <svg className="gang-house-roof" viewBox="0 0 86 62" aria-hidden="true">
+                  <rect y="7" x="4" width="81" height="54" rx="6" fill="#102c32" opacity=".7" />
+                  <path d="M2 3H80V55H2Z" fill={house.mine ? "#27bdaa" : "#c56851"} />
+                  <path d="M2 3H80L59 27H23Z" fill={house.mine ? "#76efce" : "#f3ad7b"} />
+                  <path d="M2 55L23 27H59L80 55Z" fill={house.mine ? "#16887f" : "#9e4a43"} />
+                  <path
+                    d="M2 3L23 27H59L80 3M2 55L23 27M59 27L80 55"
+                    fill="none"
+                    stroke="#ffefd3"
+                    opacity=".6"
+                    strokeWidth="2"
+                  />
+                  {house.warung?.open && (
+                    <path d="M27 53H62" stroke="#fff" strokeWidth="10" strokeDasharray="5 5" />
+                  )}
+                </svg>
+              )}
               <strong>{house.number}</strong>
               {!compact && (
                 <span>
                   {house.ownerName ?? data.text["empty"]}
-                  <small>{house.warung?.name}</small>
+                  <small>
+                    {house.warung?.open && <Store size={12} />}
+                    {house.warung?.name}
+                  </small>
                 </span>
               )}
-            </div>
+            </Lot>
           );
         })}
         {inside === data.gang && (
@@ -107,7 +182,7 @@ export function GangMap({
           title="Halte Kampung"
           aria-label="Halte Kampung"
         >
-          H
+          {compact ? "H" : <BusFront size={16} />}
         </span>
         <span className="gang-map-exit">{data.text["gate"]}</span>
       </div>

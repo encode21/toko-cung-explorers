@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { driveGuide, clearGuide } from "../navigation/drive-guide";
 import { routeSample } from "../navigation/roads";
+import { YACHT_DOCKS } from "@/game/mountain/model";
 import { gateApproach } from "@/game/gang/model";
 import { beachApproach, waterAt } from "@/game/swimming/model";
 import {
@@ -192,6 +193,7 @@ export function QuestGuidance() {
       waypoint === "venue-fishing" &&
       target.position[0] === FISHING_SPOT[0] &&
       target.position[2] === FISHING_SPOT[2];
+    const yacht = waypoint === "venue-yacht" && target.position[0] === YACHT_DOCKS.city.boarding[0];
     let position = target.position;
     if (resolved)
       position =
@@ -199,7 +201,11 @@ export function QuestGuidance() {
           ? worldLandmarkFor(resolved.target, resolved.position)
           : resolved.position;
     else if (waypoint === "venue-beach") position = beachApproach(playerPos);
-    else if (fishing) position = fishingApproach(playerPos);
+    else if (
+      fishing ||
+      (yacht && (playerPos[0] > -550 || playerPos[2] < -54 || playerPos[2] > -40))
+    )
+      position = fishingApproach(playerPos);
     else if (waypoint === "gang-gate" || waypoint === "prolog-gate")
       position = gateApproach(playerPos, target.position);
     const valid = position?.length === 3 && position.every(Number.isFinite);
@@ -231,9 +237,9 @@ export function QuestGuidance() {
     const dz = position[2] - feet.current.position.z;
     const route = canRoute
       ? driveGuide(
-          fishing ? FISHING_ENTRANCE : position,
+          fishing || yacht ? FISHING_ENTRANCE : position,
           clock.elapsedTime,
-          fishing ? FISHING_DROPOFF_RADIUS : 0,
+          fishing || yacht ? FISHING_DROPOFF_RADIUS : 0,
           target.objective || target.activityId || target.townEvent ? null : waypoint,
         )
       : null;
@@ -298,7 +304,7 @@ export function QuestGuidance() {
     }
     initialized.current = true;
 
-    const goal = fishing ? FISHING_SPOT : position;
+    const goal = fishing || yacht ? target.position : position;
     halo.current.position.set(goal[0], guidanceGroundY(goal[1]), goal[2]);
     // Continuous sine pulse has no expanding-ring reset/pop.
     const breath = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.8);

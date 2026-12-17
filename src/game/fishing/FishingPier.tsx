@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { Yacht } from "../mountain/Yacht";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { DoubleSide, Shape } from "three";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { CityBench } from "@/game/world/props/CityBench";
 import { Plang } from "@/game/world/Plang";
@@ -33,46 +33,11 @@ for (const [x0, z0, x1, z1] of FISHING_RAILS) {
       color: "#dfcc9e",
     });
 }
-const sail = new Shape();
-sail.moveTo(0, 0);
-sail.lineTo(0, 5.3);
-sail.lineTo(3.2, 0.3);
-sail.closePath();
-
-function Sailboat({ x, z, color }: { x: number; z: number; color: string }) {
-  return (
-    <group name="MooredSailboat" position={[x, -1.1, z]}>
-      <mesh scale={[1.25, 0.65, 3.3]} castShadow>
-        <sphereGeometry args={[1, 12, 8]} />
-        <meshStandardMaterial color={color} roughness={0.75} />
-      </mesh>
-      <mesh position={[0, 0.4, 0]} scale={[1.1, 0.12, 2.8]}>
-        <sphereGeometry args={[1, 12, 6]} />
-        <meshStandardMaterial color="#e8d8b9" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.75, 0.75]} castShadow>
-        <boxGeometry args={[1.4, 0.65, 1.7]} />
-        <meshStandardMaterial color="#f4ead5" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.86, 1.61]}>
-        <boxGeometry args={[1.1, 0.3, 0.025]} />
-        <meshStandardMaterial color="#345766" roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 3.2, -0.5]} castShadow>
-        <cylinderGeometry args={[0.04, 0.065, 6.2, 8]} />
-        <meshStandardMaterial color="#796451" roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.8, -0.45]} rotation-y={-Math.PI / 2} castShadow>
-        <shapeGeometry args={[sail]} />
-        <meshStandardMaterial color="#fff2d4" roughness={1} side={DoubleSide} />
-      </mesh>
-    </group>
-  );
-}
 
 export function FishingPier() {
   return (
     <group name="CoastalFishingPier">
+      <Yacht location="city" />
       <OutdoorBatch items={boards} />
       <OutdoorBatch items={piles} shape="round" />
       <OutdoorBatch items={ropes} shadows={false} />
@@ -109,12 +74,10 @@ export function FishingPier() {
           ))}
         </group>
       ))}
-      <Sailboat x={-570} z={-61} color="#4a8f9d" />
-      <Sailboat x={-546} z={-61} color="#b86449" />
       <Plang
         mode="post"
         text="DERMAGA CUNG"
-        sub="MEMANCING · DI UJUNG DERMAGA"
+        sub="YACHT KE GUNUNG · MEMANCING"
         position={[-553, 0.2, -50.5]}
         size={0.36}
         board="#27616b"

@@ -7,9 +7,12 @@ import { createExplorerRig } from "../src/game/avatar/explorer-rig.ts";
 import { createAvatarSource } from "../src/game/avatar/avatar-source.ts";
 import { createSwimClips } from "../src/game/avatar/swim-clips.ts";
 import { GANG_SHORE, LAND_HALF } from "../src/game/gang/beach.ts";
+import { waveContacts } from "../src/game/swimming/wave-contact.ts";
+import { MOUNTAIN_COAST, YACHT_DOCKS } from "../src/game/mountain/model.ts";
 import {
   WATER_BODIES,
   coastDistance,
+  surfDistance,
   waterFloorY,
   beachApproach,
   BEACH,
@@ -201,6 +204,16 @@ test("the former bay and every approach to the gate are dry, with open sea at th
   }
   assert.equal(waterAt(-660, 0), null, "outside western wall");
 });
+test("the headland curves around both seaward corners without flooding the approach", () => {
+  const { minX, maxX, minZ, maxZ } = CITY_BEACH_BOUNDS;
+  for (const z of [minZ, maxZ]) {
+    assert(coastDistance(minX, z) > 0);
+    assert(coastDistance(minX, z) < CITY_WATERLINE);
+    assert.equal(coastDistance(minX + 7, z), 0);
+    assert.equal(coastDistance(maxX, z), 0);
+    assert(beachFloorY(minX - 1, z) < BEACH.surface);
+  }
+});
 test("the west coast and headland slope gradually into the sea", () => {
   for (const [x, z, dx, dz] of [
     [-540, -74, -1, 0],
@@ -223,6 +236,31 @@ test("the city sea does not extend past its play walls into far-off maps", () =>
   assert.equal(waterAt(6040, 3060), null, "Gang beach is not city ocean");
   assert.notEqual(waterAt(-565, -42), null);
 });
+test("surf is near both piers but distant at altitude, inland seams, and the city pond", () => {
+  assert(surfDistance(-570 - CITY_WATERLINE, BEACH.surface, -8) < 0.001);
+  assert.equal(surfDistance(1000, 0, MOUNTAIN_COAST.shoreZ), 0);
+  for (const { boarding } of Object.values(YACHT_DOCKS)) assert(surfDistance(...boarding) < 30);
+  assert(surfDistance(0, 0, -310) > 46);
+  assert(surfDistance(106, 0, 88) > 46);
+  assert(surfDistance(1000, 64, MOUNTAIN_COAST.shoreZ) > 46);
+});
+test("a ripple follows the animated ocean triangle while flood and pond contacts stay flat", () => {
+  const grid = new T.PlaneGeometry(1000, 1000);
+  grid.morphTargetsRelative = true;
+  grid.morphAttributes.position = [
+    new T.Float32BufferAttribute([0, 0, 0, 0, 0, 10, 0, 0, 20, 0, 0, 30], 3),
+  ];
+  const mesh = new T.Mesh(grid);
+  const ocean = new T.Group();
+  ocean.position.set(-567, -1.2, -42);
+  ocean.add(mesh);
+  const bind = waveContacts(mesh, 500);
+  const height = bind(-567, -1.175, -42);
+  assert.equal(height(), 0);
+  mesh.morphTargetInfluences[0] = 1;
+  assert(Math.abs(height() - 0.045) < 1e-6);
+  assert.equal(bind(-567, 0.1, -42), undefined);
+});
 test("Gang ankle-deep water emits contacts without triggering city swimming, and clears on exit", () => {
   const origin = [6000, 0, 3000];
   const waterline = origin[0] + LAND_HALF + GANG_SHORE;
@@ -230,6 +268,7 @@ test("Gang ankle-deep water emits contacts without triggering city swimming, and
   const z = origin[2] + 60;
   setGangCoast({ origin, end: 130 });
   try {
+    assert(surfDistance(waterline, 0, z) < 2);
     assert.equal(waterAt(waterline - 1, z), null, "sand above sea remains dry");
     const water = waterAt(wetX, z);
     assert(water.depth > 0.1 && water.depth < 0.3);
@@ -244,6 +283,7 @@ test("Gang ankle-deep water emits contacts without triggering city swimming, and
     clearSplashes();
   }
   assert.equal(waterAt(wetX, z), null, "unmounted Gang has no phantom water");
+  assert(surfDistance(waterline, 0, z) > 46);
 });
 test("water entries retain impact strength and the shared effect queue stays bounded", () => {
   clearSplashes();

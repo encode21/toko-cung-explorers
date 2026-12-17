@@ -12,8 +12,43 @@ const output = process.env.LANDMARKS_QA_OUTPUT || root + "/docs/qa/landmarks";
 await mkdir(output, { recursive: true });
 const mosqueFront = "106,12,104,106,5.8,132";
 const SHOTS = {
+  "yacht-shore": ["-581,5,-20,-572,-1,-8", "12:00"],
+  "yacht-beach": ["1004,4,370,989,0,362", "13:00"],
+  "yacht-wide": ["-583,12,-74,-559,0,-55", "13:00"],
+  "yacht-water": ["-566,1.75,-49,-571,0,-44", "16:00"],
+  "yacht-city": ["-555,6,-36,-570,1,-46", "12:00"],
+  "yacht-mountain": ["987,6,387,971,1.8,373", "13:00"],
+  "ec135-east": ["67,2.2,50,60,1.6,48", "12:00"],
+  "ec135-west": ["53,2.4,46,60,1.6,48", "13:00"],
+  "ec135-front": ["65,2.9,55,60,1.5,49", "13:00"],
+  "gbk-wide": ["-360,186,-309,-360,0,-371", "12:00"],
+  "gbk-istora": ["-2998,5,2726,-3000,5,2690", "12:00"],
+  "gbk-akuatik": ["-2985,5,3030,-3002,3,2990", "12:00"],
+  "gbk-madya": ["-2990,6,3345,-3000,1,3290", "15:00"],
+  "gbk-east": ["-323,3,-358,-272,5,-366", "12:00"],
+  "summit-flag": ["988,100,-101,993,102,-107", "12:00"],
+  "gbk-flags": ["-370.5,5.1,-293.6,-374.5,6.1,-298", "12:00"],
+  "gbk-flight": ["-362,3,-342,-387,5,-367", "12:00"],
+  "gbk-stadium": ["-2993,3,2121,-3020,6,2082", "12:00"],
+  "gbk-entry": ["-367,3,-279,-367,4,-350", "16:00"],
+  "gbk-night": ["-338,9,-301,-353,6,-357", "21:00"],
+  "gbk-aerial": ["-353,147,-219,-363,0,-363", "15:30"],
+  "gbk-walk-mobile": ["-319,3,-372,-283,4,-352", "16:00"],
+  "hi-approach": ["-77,3.2,-992.8,-160,2,-995", "12:00"],
+  "gbk-mobile": ["-255,24,-311,-374,6,-367", "18:25"],
+  "hi-lanes": ["-160,8,-909,-160,1,-947", "12:00"],
+  "hi-driver": ["-117,3.3,-992.9,-160,2,-1000", "15:00"],
   "club-night": ["22,2.6,19,22,4,35", "21:00"],
   "club-day": ["16,3,21,22,3.5,35", "12:00"],
+  "hi-day": ["-134,16,-976,-160,6,-1000", "12:00"],
+  "hi-street": ["-161,7,-1026,-160,9,-1000", "15:00"],
+  "hi-wide": ["-160,43,-952,-126,1,-1000", "12:00"],
+  "busway-stairs": ["-162,8.45,-831.45,-160,3,-841", "21:00"],
+  "busway-dusk": ["-169,7,-818,-159.3,4.8,-833", "18:20"],
+  "busway-night": ["-165,5.8,-813,-160,4.7,-835", "21:00"],
+  "busway-corner": ["-167.5,7.1,-863,-160,3.2,-844", "12:00"],
+  "busway-front": ["-160,3.6,-815,-160,4.9,-836", "12:00"],
+  "busway-inside": ["-160,2.7,-840.8,-160,1.3,-846", "12:00"],
   "mosque-front": [mosqueFront, "12:00"],
   "mosque-corner": ["123,13,112,106,6.5,132", "15:00"],
   "mosque-night": [mosqueFront, "21:00"],
@@ -60,14 +95,48 @@ try {
   for (const [name, [cam, time]] of Object.entries(SHOTS)) {
     if (only.length && !only.includes(name)) continue;
     const page = await browser.newPage({
-      hasTouch: name === "mosque-mobile",
-      viewport:
-        name === "mosque-mobile" ? { width: 740, height: 360 } : { width: 1100, height: 700 },
+      hasTouch: name.endsWith("-mobile"),
+      viewport: name.endsWith("-mobile")
+        ? { width: 740, height: 360 }
+        : { width: 1100, height: 700 },
+    });
+    const models = [];
+    page.on("response", (response) => {
+      const path = new URL(response.url()).pathname;
+      if (response.ok() && /\/gbk(-interior(-lite)?)?\.glb$/.test(path)) models.push(path);
     });
     page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
-    await page.goto(`http://127.0.0.1:4275/?cam=${cam}&worldTime=${time}`);
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && msg.text().includes("Shader Error")) {
+        errors.push(`${name}: ${msg.text()}`);
+      }
+    });
+    const benchmark = process.env.LANDMARKS_BENCHMARK ? "&benchmark" : "";
+    const flags = name === "gbk-flags" || name === "summit-flag" ? "&flags" : "";
+    await page.goto(`http://127.0.0.1:4275/?cam=${cam}&worldTime=${time}${benchmark}${flags}`);
     await page.waitForFunction(() => window.landmarksReady, null, { timeout: 60000 });
     await page.waitForTimeout(2500);
+    if (name.startsWith("yacht-")) {
+      await page.waitForFunction(() => window.yachtReady && window.waveFrame >= 0);
+      const frame = await page.evaluate(() => window.waveFrame);
+      await page.waitForFunction(
+        (previous) => window.waveFrame >= 0 && window.waveFrame !== previous,
+        frame,
+      );
+    }
+    if (name.startsWith("ec135-")) await page.waitForFunction(() => window.ec135Ready);
+    if (name.startsWith("hi-")) await page.waitForFunction(() => window.hiReady);
+    if (name.startsWith("busway-")) {
+      await page.waitForFunction(() => window.stationQA?.detailed && window.stationQA.meshes > 0);
+      if (name === "busway-inside") await page.waitForFunction(() => window.stationQA.meshes > 1);
+      const qa = await page.evaluate(() => window.stationQA);
+      assert.equal(qa.connections, 12, JSON.stringify(qa));
+      assert(Math.abs(qa.floor - 2.36) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.ramp - 1.83) < 0.01, JSON.stringify(qa));
+      assert(Math.abs(qa.span - 2.3) < 0.01, JSON.stringify(qa));
+      for (const stair of qa.stairs) assert(Math.abs(stair - 2.108) < 0.01, JSON.stringify(qa));
+      console.log("PASS platform, ramp and bridge", name, qa);
+    }
     if (name.startsWith("mosque-")) {
       await page.waitForFunction(
         () => window.mosqueQA?.floor !== null && window.mosqueQA?.floor !== undefined,
@@ -84,7 +153,55 @@ try {
       assert(qa.meshes < 25 && qa.instances < 200, JSON.stringify(qa));
       console.log("PASS mosque geometry, approach, colliders and render budget", name, qa);
     }
+    if (flags) {
+      const count = name === "gbk-flags" ? 6 : 1;
+      await page.waitForFunction((n) => window.folds?.length === n, count);
+      const start = await page.evaluate(() => window.folds);
+      await page.waitForFunction(
+        (initial) =>
+          window.folds.every(
+            ([pin, edge], i) => Math.abs(pin) < 1e-6 && Math.abs(edge - initial[i][1]) > 0.001,
+          ),
+        start,
+      );
+      console.log("PASS waving flags with fixed hoist edges", name, count);
+    }
+    if (name.startsWith("gbk-")) {
+      if (name === "gbk-stadium" || name === "gbk-flight") {
+        if (name === "gbk-flight") {
+          await page.waitForFunction(() => window.drawQA?.calls > 30);
+          assert.deepEqual(models, ["/assets/world/gbk.glb"]);
+        } else {
+          await page.waitForFunction(() => window.arenaQA?.floor != null);
+          assert.equal(models.length, 1);
+          assert.match(models[0], /^\/assets\/world\/gbk-interior(-lite)?\.glb$/);
+        }
+        console.log("PASS stadium model", name, models);
+      } else if (+cam.split(",")[0] < -2900) {
+        await page.waitForFunction(() => window.arenaQA?.exit != null);
+        const { floor, exit, roof, indoor } = await page.evaluate(() => window.arenaQA);
+        assert(Math.abs(floor - 1) < 0.02 && Math.abs(exit - 1) < 0.02);
+        assert(indoor ? roof > 10 : roof === null);
+      } else await page.waitForFunction(() => window.drawQA?.calls > 30);
+    }
+    if (benchmark) console.log(name, await page.evaluate(() => window.drawQA));
+    if (name === "yacht-shore") {
+      await page.screenshot({ path: `${output}/${name}-before.png` });
+      await page.waitForTimeout(1800);
+    }
     await page.screenshot({ path: `${output}/${name}.png` });
+    if (flags) {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const folds = await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => resolve(window.folds))),
+      );
+      await page.waitForTimeout(350);
+      assert.deepEqual(
+        await page.evaluate(() => window.folds),
+        folds,
+        "reduced motion holds the folds",
+      );
+    }
     await page.close();
   }
   assert.deepEqual(errors, []);

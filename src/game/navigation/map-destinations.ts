@@ -1,7 +1,7 @@
 import { prologDestination } from "@/game/prolog/guidance";
 import { useGang, cityShopTarget } from "@/game/gang/store";
 import { gangText, homeAddress } from "@/game/gang/model";
-import { CITY_HELIPAD } from "@/game/mountain/model";
+import { CITY_HELIPAD, YACHT_DOCKS } from "@/game/mountain/model";
 import { EXPANSION_DESTINATIONS } from "../world/expansion-plan";
 import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
 import { BEACH_DESTINATION } from "@/game/swimming/model";
@@ -53,6 +53,7 @@ export type WaypointId =
   | BrtId
   | ShelfId
   | (typeof EXPANSION_DESTINATIONS)[number]["id"]
+  | "venue-yacht"
   | "venue-helicopter"
   | "venue-club"
   | typeof SHOWROOM_WAYPOINT
@@ -116,6 +117,9 @@ const CITY_LANDMARK_ICONS = {
   "venue-cawang": "plaza",
   "venue-ragunan": "park",
   "venue-gbk": "stadium",
+  "venue-istora": "stadium",
+  "venue-madya": "stadium",
+  "venue-akuatik": "stadium",
   "venue-republic": "racket",
   "venue-kemang": "racket",
   "venue-sva": "racket",
@@ -128,6 +132,7 @@ const CITY_LANDMARK_ICONS = {
   "venue-semanggi": "plaza",
   "venue-kuningan": "plaza",
   "venue-monas": "monas",
+  "venue-bundaran-hi": "plaza",
 } as const satisfies Record<(typeof EXPANSION_DESTINATIONS)[number]["id"], MapIconKind>;
 
 /** One registry for map details, ground arrows and the destination beacon. */
@@ -135,10 +140,17 @@ export const MAP_DESTINATIONS: MapDestination[] = [
   {
     id: "venue-helicopter",
     label: "Helipad Kota",
-    detail: "Naik helikopter menuju basecamp Pegunungan. Dekati pintu helikopter untuk berangkat.",
+    detail: "Cung Air · Gratis ke Gunung Cung atau sewa EC 135 seharga Rp50.000 untuk 10 menit.",
     icon: "helipad",
     position: CITY_HELIPAD.boarding,
     marker: [CITY_HELIPAD.position[0], CITY_HELIPAD.position[2]],
+  },
+  {
+    id: "venue-yacht",
+    label: "Dermaga Cung",
+    detail: "Naik yacht gratis ke pantai Gunung Cung.",
+    icon: "beach",
+    position: YACHT_DOCKS.city.boarding,
   },
   ...BRT_STOPS.map((s): MapDestination => ({
     id: s.id,

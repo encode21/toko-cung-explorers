@@ -1,5 +1,11 @@
 import { CITY_LAKE, JAKARTA_LAND, playOutside, WEST_COAST_X } from "../world/expansion-plan.ts";
-import { gangBeachY, gangCoastContains, GANG_SEA_Y } from "../gang/beach.ts";
+import {
+  edgeDistance,
+  gangBeachY,
+  gangCoastContains,
+  GANG_SEA_Y,
+  GANG_SHORE,
+} from "../gang/beach.ts";
 import {
   MOUNTAIN_COAST,
   MOUNTAIN_BOUNDS,
@@ -34,8 +40,16 @@ export type WaterBody = (typeof WATER_BODIES)[number];
 /** Positive offshore, negative inland. */
 export function coastDistance(x: number, z: number) {
   let d = Infinity;
-  for (const b of CITY_LAND)
-    d = Math.min(d, Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ));
+  for (const b of CITY_LAND) {
+    const dx = Math.max(b.minX - x, x - b.maxX),
+      dz = Math.max(b.minZ - z, z - b.maxZ);
+    // Round the exposed headland while keeping the street and approach level.
+    const coast =
+      b === CITY_BEACH_BOUNDS && x < b.minX + 7 && dz > -7
+        ? Math.hypot(dx + 7, dz + 7) - 7
+        : Math.max(dx, dz);
+    d = Math.min(d, coast);
+  }
   return d;
 }
 export const waterRadius = (x: number, z: number, body: WaterBody) =>
@@ -75,6 +89,27 @@ let gangCoast: { origin: [number, number, number]; end: number } | null = null;
 /** Only the currently mounted Gang has water; never treat all far-away rooms as city ocean. */
 export function setGangCoast(coast: typeof gangCoast) {
   gangCoast = coast;
+}
+/** Distance to breaking waves on either side of the waterline, including altitude. */
+export function surfDistance(x: number, y: number, z: number) {
+  if (gangCoast) {
+    const { origin, end } = gangCoast;
+    const edge = edgeDistance(x - origin[0], z - origin[2], end);
+    return Math.hypot(edge - GANG_SHORE, y - origin[1] - GANG_SEA_Y);
+  }
+  if (isMountainPosition(x, z)) {
+    const { minX, maxX, shoreZ, waterLevel } = MOUNTAIN_COAST;
+    return Math.hypot(Math.max(0, minX - x, x - maxX), z - shoreZ, y - waterLevel);
+  }
+  // Only the western beach has breaking surf. Inland parcel boundaries aren't beaches.
+  const shoreZ = Math.max(BEACH_BOUNDS.minZ, Math.min(BEACH_BOUNDS.maxZ, z));
+  const shoreX = Math.min(x, WEST_COAST_X);
+  return Math.hypot(
+    coastDistance(shoreX, shoreZ) - CITY_WATERLINE,
+    x - shoreX,
+    z - shoreZ,
+    y - BEACH.surface,
+  );
 }
 export function waterAt(x: number, z: number): WaterSample | null {
   if (gangCoast) {

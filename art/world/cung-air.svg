@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1536" viewBox="0 0 2048 1536" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <defs><g id="hull">
+  <rect width="2048" height="768" fill="#fffefa"/>
+  <path fill="#ce172b" d="M0 218Q490 100 889 242L1400 395L2048 184V0H0Z"/>
+  <path fill="#ed263c" d="M0 635 Q596 610 1024 412T2048 174V768H0Z"/>
+  <path fill="#a10d29" d="M0 694 Q724 632 993 457T2048 265V768H0Z"/>
+  <path fill="#ffced1" d="M0 661 Q606 627 1058 406Q630 638 0 670Z"/>
+  <path fill="#fff" d="M1730 68h119v80h-119z"/>
+  <path fill="#e11a28" d="M1733 71h113v37h-113z"/>
+  <path fill="#fff" d="M1794 364l90-33-55 40 25 17-68 8-36-16z"/>
+  <path fill="#fff" d="M1920 30h128v63h-128z"/>
+ </g>
+ <g id="logo" transform="translate(-32 -37)">
+   <path fill="#cb152d" d="M298 562h76l-16 10h-45zm19 16h35l-13 10h-9z"/>
+   <text x="380" y="594" font-size="53" fill="#142942">CUNG <tspan fill="#ce172b">AIR</tspan></text>
+ </g>
+ <text id="registration" x="1215" y="397" font-size="45" fill="white">PK-CNG</text>
+ </defs>
+ <use xlink:href="#hull"/><use xlink:href="#hull" y="768"/>
+ <g font-family="Helvetica,Arial,sans-serif" font-style="italic" font-weight="bold" letter-spacing="2">
+   <use xlink:href="#logo"/><use xlink:href="#registration"/>
+   <use xlink:href="#logo" transform="translate(890 768) scale(-1 1)"/>
+   <use xlink:href="#registration" transform="translate(2620 768) scale(-1 1)"/>
+ </g>
+</svg>

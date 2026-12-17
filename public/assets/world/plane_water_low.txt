@@ -1,0 +1,5 @@
+Plane_Water_low by DonikXD (https://sketchfab.com/DonikXD)
+https://sketchfab.com/3d-models/plane-water-low-041babee8ae24ecd8b11fddeed2f32fc
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Original GLB. The game scales the animated surface, extends its edges to the
+horizon and blends the water textures with local depth, foam and lighting.

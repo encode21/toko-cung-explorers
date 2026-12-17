@@ -1,8 +1,10 @@
 /** @jsxImportSource @/game/jsx */
+import { surfShader, tideTime } from "./shoreline";
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import { CITY_LAND, CITY_WATERLINE, type WaterBody } from "./model";
+import { OCEAN_SCALE } from "./wave-contact";
 import { MOUNTAIN_COAST } from "../mountain/model";
 import { reducedMotion } from "../vehicles/visual";
 /** Analytic depth matches the existing shore/pond beds; no reflection or fluid simulation. */
@@ -11,9 +13,13 @@ export function WaterMaterial({
   body,
   shore,
   colors,
+  source,
+  horizon = 0,
 }: {
+  horizon?: number;
+  source?: T.MeshStandardMaterial;
   body: WaterBody;
-  shore?: [number, number, number, number];
+  shore?: [number, number, number, number] | undefined;
   /** [shallow, deep] tint; defaults to the clear sea/lake blue-green. */
   colors?: [string, string];
 }) {
@@ -21,18 +27,24 @@ export function WaterMaterial({
     const ocean = body.kind === "ocean";
     const m = new T.MeshStandardMaterial({
       color: "#ffffff",
-      roughness: 0.32,
+      roughness: source?.normalMap ? 0.19 : 0.32,
       metalness: 0.06,
       transparent: !ocean,
       opacity: ocean ? 1 : 0.88,
       depthWrite: ocean,
     });
     const time = { value: 0 };
-    m.name = "CartoonWater";
+    m.name = source ? "OceanWaves" : "CartoonWater";
     m.userData["time"] = time;
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         waterTime: time,
+        tideTime,
+        oceanReach: {
+          value: horizon / OCEAN_SCALE[0],
+        },
+        seaNormal: { value: source?.normalMap },
+        seaColor: { value: source?.map },
         waterCenter: { value: new T.Vector2(body.x, body.z) },
         waterRadius: { value: new T.Vector2(ocean ? 12 : body.rx, ocean ? 12 : body.rz) },
         waterDepth: { value: body.depth },
@@ -46,14 +58,29 @@ export function WaterMaterial({
         },
         // City coast is dry sand until the waterline; foam and depth start there.
         waterCoastShift: { value: ocean && !shore && !("mountain" in body) ? CITY_WATERLINE : 0 },
-        waterShallow: { value: new T.Color(colors?.[0] ?? "#8bd4c1") },
-        waterDeep: { value: new T.Color(colors?.[1] ?? "#358fae") },
+        waterShallow: { value: new T.Color(colors?.[0] ?? (source ? "#74d8c4" : "#8bd4c1")) },
+        waterDeep: { value: new T.Color(colors?.[1] ?? (source ? "#12587a" : "#358fae")) },
       });
       shader.vertexShader = "varying vec2 waterXZ;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace(
         "#include <begin_vertex>",
         "#include <begin_vertex>\nwaterXZ=(modelMatrix*vec4(transformed,1.)).xz;",
       );
+      if (source) {
+        shader.vertexShader = "uniform float oceanReach;\n" + shader.vertexShader;
+        // Keep the original 32x32 waves near the pier. Stretch only the outer
+        // rows to the horizon so there is no second plane or seam in the sea.
+        shader.vertexShader = shader.vertexShader.replace(
+          "#include <morphtarget_vertex>",
+          `
+          #include <morphtarget_vertex>
+          vec2 edge=smoothstep(vec2(8200.,14200.),vec2(11000.,19000.),abs(transformed.xy));
+          transformed.xy+=sign(transformed.xy)*edge*edge*oceanReach;
+          transformed.z*=1.-max(edge.x,edge.y);
+          waterXZ=(modelMatrix*vec4(transformed,1.)).xz;
+        `,
+        );
+      }
       shader.fragmentShader =
         `varying vec2 waterXZ;
     uniform float waterTime; uniform vec2 waterCenter; uniform vec2 waterRadius; uniform vec4 waterLand[${CITY_LAND.length}];
@@ -65,7 +92,10 @@ export function WaterMaterial({
     float coast=10000.;
     for(int i=0;i<${CITY_LAND.length};i++){
       vec4 b=waterLand[i];
-      coast=min(coast,max(max(b.x-waterXZ.x,waterXZ.x-b.y),max(b.z-waterXZ.y,waterXZ.y-b.w)));
+      vec2 edge=max(b.xz-waterXZ,waterXZ-b.yw);
+      float dist=max(edge.x,edge.y);
+      if(i==${CITY_LAND.length - 1} && waterXZ.x<b.x+7. && edge.y> -7.) dist=length(edge+7.)-7.;
+      coast=min(coast,dist);
     }
     if(waterMountain>.5) coast=waterXZ.y-waterShoreZ;
     if(waterShoreOn>.5) coast=max(max(waterShoreRect.x-waterXZ.x,waterXZ.x-waterShoreRect.y),max(waterShoreRect.z-waterXZ.y,waterXZ.y-waterShoreRect.w));
@@ -85,13 +115,45 @@ export function WaterMaterial({
         "#include <normal_fragment_begin>",
         "#include <normal_fragment_begin>\nnormal=normalize(normal+vec3(cos(waterXZ.x*.74+waterXZ.y*1.18+waterTime*.8)*.075,cos(-waterXZ.x*1.31+waterXZ.y*.44-waterTime*1.05)*.055,0.));\nfloat waterFresnel=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.75,.8),waterFresnel*.22);",
       );
+      if (source) {
+        // Both maps are packed in the lower-right corner of the source atlas.
+        shader.fragmentShader =
+          `
+          ${surfShader}
+          uniform sampler2D seaNormal;
+          uniform sampler2D seaColor;
+          vec2 seaUV(vec2 p){return vec2(.707,.832)+abs(fract(p)*2.-1.)*vec2(.288,.162);}
+        ` +
+          shader.fragmentShader.replace(
+            "#include <normal_fragment_maps>",
+            `
+          #include <normal_fragment_maps>
+          vec2 uvA=seaUV(waterXZ/vec2(32.,21.)+waterTime*vec2(.009,.014));
+          vec2 uvB=seaUV(vec2(.8*waterXZ.x+.6*waterXZ.y,.6*waterXZ.x-.8*waterXZ.y)/vec2(19.,12.)-waterTime*vec2(.017,.013));
+          vec2 ripples=(texture2D(seaNormal,uvA).rg+texture2D(seaNormal,uvB).rg-vec2(1.004))*4.6;
+          normal=normalize(normal+mat3(viewMatrix)*vec3(ripples.x,0.,ripples.y));
+          vec3 tint=texture2D(seaColor,uvA).rgb;
+          float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+          diffuseColor.rgb*=.76+tint.g*.84;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.51,.76,.87),fresnel*.52);
+          float bed=waterMountain>.5 ? -3.*smoothstep(0.,1.,slope)
+                    : waterShoreOn>.5 ? -3.*coast/14. : -(waterDepth+.04)*(coast-waterCoastShift)/12.;
+          if(bed> -1.6){
+            normal=normalize(mix(viewMatrix[1].xyz,normal,smoothstep(.06,.45,-bed)));
+            vec3 surge=shoreWash(diffuseColor.rgb,waterXZ,bed);
+            diffuseColor.rgb=mix(diffuseColor.rgb,surge,smoothstep(-1.6,-.55,bed));
+          }
+        `,
+          );
+      }
     };
-    m.customProgramCacheKey = () => "cartoon-water-v3";
+    m.customProgramCacheKey = () => (source ? "ocean-glb" : "cartoon-water-v3");
     return { m, time };
-  }, [body, shore, colors]);
+  }, [body, shore, colors, source, horizon]);
   useEffect(() => () => value.m.dispose(), [value]);
   useFrame(({ clock }) => {
     value.time.value = reducedMotion() ? 0 : clock.elapsedTime;
+    if (source) tideTime.value = value.time.value;
   });
   return <primitive object={value.m} attach="material" />;
 }

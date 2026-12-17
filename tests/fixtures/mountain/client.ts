@@ -17,6 +17,27 @@ export async function worldRequest(operation: string, data: unknown) {
     data: structuredClone(data),
     at: performance.now(),
   });
+  if (operation === "mobility") return { vehicles: [], carries: [], flying: false };
+  if (operation === "flights") {
+    const request = data as {
+      action: string;
+      from: string;
+      connectionId: string;
+      position: number[];
+    };
+    if (request.action === "shuttle") return { free: true };
+    const now = Date.now();
+    const returning = request.action === "land";
+    return {
+      serverTime: now,
+      kas: { cash: 50000, savings: 0 },
+      helicopter: {
+        from: request.from,
+        ...(returning ? { returnFrom: request.position } : { connectionId: request.connectionId }),
+        expiresAt: now + (returning ? 12000 : 600000),
+      },
+    };
+  }
   if (operation === "mountain") {
     const request = data as { action: string; runId?: string; position?: [number, number, number] };
     if (request.action === "step" && fixture.mountainStepDelayMs)

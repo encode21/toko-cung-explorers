@@ -3,10 +3,9 @@ import { Plang } from "@/game/world/Plang";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
-import { WaterMaterial } from "./WaterMaterial";
-import { WaterEffects } from "./WaterEffects";
+import { Ocean } from "./Ocean";
 import { Trees } from "@/game/world/Foliage";
-import { BEACH, WATER_BODIES, OCEAN_VISUAL_EXTENT, beachFloorY } from "./model";
+import { BEACH, WATER_BODIES, beachFloorY } from "./model";
 const box = (p: OutdoorPart["p"], s: OutdoorPart["s"], color: string): OutdoorPart => ({
   p,
   s,
@@ -32,16 +31,12 @@ const palms = [
 /** The open sea reaches the fog horizon; dry land occludes the water. */
 function BeachWater() {
   return (
-    <mesh name="OpenOcean" position={[0, BEACH.surface, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[OCEAN_VISUAL_EXTENT * 2, OCEAN_VISUAL_EXTENT * 2]} />
-      <WaterMaterial body={WATER_BODIES[0]!} />
-    </mesh>
+    <Ocean name="OpenOcean" position={[BEACH.x, BEACH.surface, BEACH.z]} body={WATER_BODIES[0]!} />
   );
 }
 export function SwimmingBeach() {
   return (
     <group name="SwimmingBeach">
-      <WaterEffects />
       <OutdoorBatch items={parts} />
       <BeachWater />
       <RigidBody

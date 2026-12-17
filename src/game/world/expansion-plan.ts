@@ -1,4 +1,5 @@
-import { SITES } from "../venues/layout.ts";
+import { HI } from "./bundaran-hi.ts";
+import { ALL_SITES } from "../venues/layout.ts";
 /** Additive east-town parcels; the original town and quest coordinates stay fixed. */
 export const DISTRICTS = [
   { id: "market", name: "Pasar & Alun-alun", minX: 60, maxX: 148, minZ: -32, maxZ: 56 },
@@ -40,7 +41,7 @@ export const CITY_LAKE = {
   depth: 2.2,
   bounds: { minX: 92, maxX: 120, minZ: 77, maxZ: 99 },
 };
-export const GBK = { x: -414, z: -393 } as const;
+export { GBK } from "./gbk-layout.ts";
 export const MONAS = { x: -160, z: -1380 } as const;
 // The enclosed museum shares its x/z footprint with both open observation decks.
 export function inMonasMuseum([x, y, z]: readonly [number, number, number]) {
@@ -67,7 +68,7 @@ export const WORKSHOPS = [
 ] as const;
 export const EXPANSION_DESTINATIONS = [
   ...WORKSHOPS,
-  ...SITES,
+  ...ALL_SITES,
   {
     id: "venue-mampang",
     label: "Mampang",
@@ -129,6 +130,14 @@ export const EXPANSION_DESTINATIONS = [
     label: "Kuningan",
     detail: "Jalan HR Rasuna Said",
     position: [380, 0, -740],
+  },
+  {
+    id: "venue-bundaran-hi",
+    label: "Bundaran HI",
+    detail:
+      "Monumen Selamat Datang dan air mancur di simpang Thamrin–Sudirman, dekat halte TransJakarta.",
+    position: [HI.x + 27, 0.085, HI.z + 9.5],
+    marker: [HI.x, HI.z],
   },
   {
     id: "venue-monas",

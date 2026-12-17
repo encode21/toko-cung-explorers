@@ -1,3 +1,4 @@
+import { GBK_ARENAS, GBK_GATES, type GbkArena } from "../world/gbk-layout.ts";
 type Sport = "padel" | "tennis" | "football" | "basketball" | "zoo";
 type XZ = readonly [number, number];
 
@@ -140,9 +141,9 @@ export const SITES = [
     "Jl. Pintu Satu Senayan",
     "tennis",
     1,
-    [-378, -317],
-    [-378, -299],
-    [36, 30],
+    GBK_GATES.tennis.door,
+    GBK_GATES.tennis.center,
+    GBK_GATES.tennis.size,
     "#306c54",
     6,
   ),
@@ -152,8 +153,8 @@ export const SITES = [
     "Gelora Bung Karno · Jl. Pintu Satu Senayan",
     "football",
     1,
-    [-414, -332],
-    [-414, -393],
+    GBK_GATES.football.door,
+    GBK_GATES.football.center,
     [0, 0],
     "#b33b38",
     7,
@@ -164,21 +165,22 @@ export const SITES = [
     "Gelora Bung Karno · Jl. Gerbang Pemuda, Senayan",
     "basketball",
     1,
-    [-333, -302],
-    [-315, -302],
-    [26, 32],
+    GBK_GATES.basketball.door,
+    GBK_GATES.basketball.center,
+    GBK_GATES.basketball.size,
     "#204677",
     8,
   ),
 ] as const;
 export type Site = (typeof SITES)[number];
 export const siteByKey = (key?: string) => SITES.find((s) => s.key === key);
+export const ALL_SITES = [...SITES, ...GBK_ARENAS];
 export function siteAt(x: number, z: number) {
   if (Math.abs(x + 3000) > 85) return;
-  const site = SITES[Math.round(z / 300)];
+  const site = ALL_SITES[Math.round(z / 300)];
   return site && Math.abs(z - site.z) < 90 ? site : undefined;
 }
-export const atGate = (site: Site, p: readonly number[]) =>
+export const atGate = (site: Site | GbkArena, p: readonly number[]) =>
   Math.abs(p[1]! - 0.83) < 1.8 &&
   Math.hypot(p[0]! - site.position[0], p[2]! - site.position[2]) <= 2.8;
 export const HABITATS = [

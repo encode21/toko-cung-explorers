@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { siteByKey } from "@/game/venues/layout";
+import { ALL_SITES } from "@/game/venues/layout";
 import { ServiceBays } from "@/game/vehicles/ServiceBays";
 import { VenueFronts } from "@/game/venues/VenueFronts";
 import { GangGate, GangScene } from "@/game/gang/GangScene";
@@ -166,7 +166,10 @@ export function GameCanvas() {
   const warung = place?.art === "warung";
   const usaha = place?.art === "usaha";
   const city = place?.art === "kota";
-  const site = place?.art === "venue" ? siteByKey(place.key.split("/").pop()) : undefined;
+  const site =
+    place?.art === "venue"
+      ? ALL_SITES.find((s) => s.key === place.key.split("/").pop())
+      : undefined;
   const museum = useGame((s) => inMonasMuseum(s.playerPos));
   const hall = site?.sport === "basketball";
   const outdoors = (city && !museum) || mountain || gang || (!!site && !site.indoor);

@@ -1,3 +1,7 @@
+import { pilotAt, RENTAL_FEE, type HelicopterLease, type Pilot } from "./flights";
+import { worldRequest } from "@/services/world/client";
+import { useWarung } from "@/game/warung/store";
+import { createId } from "@/lib/id";
 import { SHOWROOM_WAYPOINT } from "@/game/showroom/layout";
 import { MOUNTAIN_OUTFITS, nearMountainOutfits, type MountainOutfitId } from "./outfits";
 import { recordSummitVisit, resetSummitTracking, useSummitLeaderboard } from "./leaderboard";
@@ -10,7 +14,7 @@ import { useControls } from "@/game/player/control-state";
 import { useTouchDrive } from "@/game/player/touch-drive";
 import { useDungeon } from "@/game/dungeon/store";
 import { useClub } from "@/game/club/store";
-import { useMobility } from "@/game/mobility/store";
+import { mobilityNow, syncMobilityPosition, useMobility } from "@/game/mobility/store";
 import { useFishing } from "@/game/fishing/store";
 import { useMissions } from "@/game/missions/store";
 import { useRecovery } from "@/game/player/recovery";
@@ -21,6 +25,7 @@ import { advanceMountainProgress, emptyMountainProgress, type MountainProgress }
 import {
   CITY_HELIPAD,
   MOUNTAIN_HELIPAD,
+  YACHT_DOCKS,
   MOUNTAIN_CHECKPOINTS,
   isMountainPosition,
   mountainRespawn,
@@ -28,10 +33,11 @@ import {
 } from "./model";
 import { playMountainCue } from "./audio";
 
-export const HELICOPTER_FLIGHT_MS = 2600;
+export const CROSSING_MS = 2600;
 export interface MountainFlight {
   from: WorldLocation;
   to: WorldLocation;
+  pilot?: Pilot;
   startedAt: number;
   room: string | null;
 }
@@ -40,6 +46,7 @@ interface MountainState extends MountainProgress {
   summitOpen: boolean;
   returnToBasecamp: () => void;
   flight: MountainFlight | null;
+  boarding: { from: WorldLocation; requestId: string; busy: boolean; error: string } | null;
   outfit: MountainOutfitId | null;
   chooseOutfit: (outfit: MountainOutfitId | null) => void;
   summitBoardEquipped: boolean;
@@ -56,9 +63,9 @@ interface MountainState extends MountainProgress {
 export function helicopterPad(location: WorldLocation) {
   return location === "city" ? CITY_HELIPAD : MOUNTAIN_HELIPAD;
 }
-export function nearHelicopter(location: WorldLocation) {
+export function nearHelicopter(location: WorldLocation, yacht = false) {
   const p = useGame.getState().playerPos;
-  const b = helicopterPad(location).boarding;
+  const b = yacht ? YACHT_DOCKS[location].boarding : helicopterPad(location).boarding;
   return Math.hypot(p[0] - b[0], p[2] - b[2]) <= 3.5 && Math.abs(p[1] - 0.83 - b[1]) <= 1.5;
 }
 // atArrival: the player was locked in flight, so a background mobility request (e.g. auto vehicle-spawn) is not an activity.
@@ -128,6 +135,7 @@ export const useMountain = create<MountainState>((set, get) => ({
     game.requestTeleport([...MOUNTAIN_HELIPAD.spawn]);
     game.setToast("Kembali ke basecamp. Siap mendaki lagi!");
   },
+  boarding: null,
   flight: null,
   outfit: null,
   chooseOutfit: (outfit) => {
@@ -229,39 +237,121 @@ export function toggleSummitBoardItem() {
 
 /** Called by the shared F/touch action resolver; distance and activity are rechecked here. */
 export function boardHelicopter(from: WorldLocation) {
-  if (!available() || useMountain.getState().flight || !nearHelicopter(from)) return;
-  const blocked = activityBlock();
-  if (blocked) {
-    useGame.getState().setToast(blocked);
+  if (
+    !available() ||
+    useMountain.getState().flight ||
+    useMountain.getState().boarding ||
+    !nearHelicopter(from)
+  )
     return;
+  const blocked = activityBlock();
+  if (blocked) return useGame.getState().setToast(blocked);
+  useMountain.setState({ boarding: { from, requestId: createId(), busy: false, error: "" } });
+}
+
+type Receipt = {
+  helicopter: HelicopterLease;
+  serverTime: number;
+  kas: { cash: number | null; savings: number };
+};
+export async function bookFlight(action: "shuttle" | "rent") {
+  const order = useMountain.getState().boarding;
+  if (!order || order.busy || useMountain.getState().flight) return;
+  const { from, requestId } = order;
+  const ticket = { ...order, busy: true, error: "" };
+  useMountain.setState({ boarding: ticket });
+  try {
+    const session = await syncMobilityPosition();
+    if (useMountain.getState().boarding !== ticket) return;
+    if (!session || activityBlock() || !nearHelicopter(from))
+      throw new Error("Dekati pintu helikopter dan pastikan koneksi aktif.");
+    const receipt = await worldRequest<Receipt>("flights", {
+      ...session,
+      action,
+      from,
+      requestId,
+      ...(action === "rent" ? { fare: RENTAL_FEE } : {}),
+    });
+    if (
+      useMountain.getState().boarding !== ticket ||
+      session.channel !== useChannels.getState().lease?.channel
+    )
+      return;
+    if (action === "shuttle") {
+      depart(from, false);
+      return;
+    }
+    const { cash, savings } = receipt.kas;
+    const lease = receipt.helicopter;
+    useWarung.setState(({ data }) =>
+      data
+        ? {
+            data: {
+              ...data,
+              savings,
+              warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
+            },
+          }
+        : {},
+    );
+    useMobility.setState({ helicopter: lease, vertical: 0 });
+    const pilot = pilotAt(from, requestId, lease.expiresAt - receipt.serverTime);
+    resetSummitTracking();
+    resetControls();
+    useGame.getState().setNearby(null);
+    useMountain.setState({
+      boarding: null,
+      flight: { from, to: from, pilot, startedAt: Date.now(), room: session.channel },
+    });
+  } catch (e) {
+    if (useMountain.getState().boarding === ticket)
+      useMountain.setState({
+        boarding: { ...order, error: e instanceof Error ? e.message : "Sewa belum terkonfirmasi." },
+      });
   }
+}
+
+function resetControls() {
   useTouchDrive.getState().reset();
   useControls.setState({ jumpQueued: false });
   useMountain.getState().stowFlashlight();
-  useMountain.setState({
-    summitBoardEquipped: false,
-    flight: {
-      from,
-      to: from === "city" ? "mountain" : "city",
-      startedAt: Date.now(),
-      room: useChannels.getState().lease?.channel ?? null,
-    },
-  });
-  playMountainCue("flight", HELICOPTER_FLIGHT_MS / 1000);
+  useMountain.setState({ summitBoardEquipped: false });
 }
-export function finishHelicopterFlight(flight: MountainFlight) {
-  if (useMountain.getState().flight !== flight) return;
-  const blocked =
+
+export function boardYacht(from: WorldLocation) {
+  if (!available() || useMountain.getState().flight || !nearHelicopter(from, true)) return;
+  const reason = activityBlock();
+  if (reason) return useGame.getState().setToast(reason);
+  depart(from, true);
+}
+
+function depart(from: WorldLocation, yacht: boolean) {
+  resetControls();
+  const trip: MountainFlight = {
+    from,
+    to: from === "city" ? "mountain" : "city",
+    startedAt: Date.now(),
+    room: useChannels.getState().lease?.channel ?? null,
+  };
+  useMountain.setState({ boarding: null, flight: trip });
+  if (!yacht) {
+    playMountainCue("flight", 1);
+    finishCrossing(trip, false);
+  }
+}
+
+export function finishCrossing(flight: MountainFlight, yacht = true) {
+  if (useMountain.getState().flight !== flight || flight.pilot) return;
+  const game = useGame.getState();
+  if (
     !useChannels.getState().playing ||
-    (useChannels.getState().lease?.channel ?? null) !== flight.room
-      ? "Channel berganti saat terbang."
-      : !nearHelicopter(flight.from)
-        ? "Kamu bergeser dari helipad."
-        : (activityBlock(true) ??
-          (useGame.getState().pendingTeleport ? "Perpindahan lain sedang berjalan." : null));
-  if (blocked) {
+    (useChannels.getState().lease?.channel ?? null) !== flight.room ||
+    !nearHelicopter(flight.from, yacht) ||
+    activityBlock(true) ||
+    game.pendingTeleport
+  ) {
     useMountain.setState({ flight: null });
-    useGame.getState().setToast(`Penerbangan dibatalkan. ${blocked}`);
+    game.setToast("Perjalanan dibatalkan. Coba lagi di titik keberangkatan.");
     return;
   }
   resetSummitTracking();
@@ -271,18 +361,52 @@ export function finishHelicopterFlight(flight: MountainFlight) {
       ? { ...emptyMountainProgress(), pulseAt: 0, summitOpen: false, flashlightOwned: true }
       : { outfit: null, summitBoardEquipped: false }),
   });
-  useTouchDrive.getState().reset();
-  useControls.setState({ jumpQueued: false });
-  const game = useGame.getState();
   if (flight.to !== "city" || game.waypoint !== SHOWROOM_WAYPOINT) game.setWaypoint(null);
-  game.requestTeleport([...helicopterPad(flight.to).spawn]);
-  useGame
-    .getState()
-    .setToast(
-      flight.to === "mountain"
-        ? "Tiba di pantai Gunung Cung. Pilih outfit pendaki di basecamp, lalu ikuti jalur ke CP 1."
-        : "Tiba di Pusat Kota. Selamat datang kembali!",
-    );
+  const destination = yacht ? YACHT_DOCKS[flight.to] : helicopterPad(flight.to);
+  game.requestTeleport([...destination.spawn]);
+  game.setToast(
+    flight.to === "mountain"
+      ? "Tiba di pantai Gunung Cung. Mulai pendakian di basecamp."
+      : yacht
+        ? "Tiba di Dermaga Cung."
+        : "Tiba di Helipad Kota.",
+  );
+}
+
+export function landHelicopter(flight: MountainFlight) {
+  const p = flight.pilot;
+  if (!p || useMountain.getState().flight !== flight) return;
+  useMountain.setState({ flight: null });
+  resetControls();
+  const game = useGame.getState();
+  const [x, y, z] = p.safe;
+  game.setPlayerPos([x, y, z], false, p.yaw);
+  game.requestTeleport([x, y, z]);
+  game.setToast("Pilot Ardi • Sewa selesai. Saya bawa helikopter kembali ke helipad.");
+  const position: [number, number, number] = [p.x, p.y, p.z];
+  useMobility.setState({
+    vertical: 0,
+    helicopter: { from: p.from, returnFrom: position, expiresAt: mobilityNow() + 12000 },
+  });
+  const release = (attempt: number) =>
+    void worldRequest<{ helicopter: HelicopterLease | null }>("flights", {
+      action: "land",
+      from: p.from,
+      position,
+      channel: flight.room,
+      connectionId,
+      requestId: p.requestId,
+    })
+      .then(({ helicopter }) => {
+        if (useChannels.getState().lease?.channel === flight.room)
+          useMobility.setState({ helicopter });
+      })
+      .catch(() => {
+        if (useChannels.getState().lease?.channel !== flight.room) return;
+        if (attempt < 3) window.setTimeout(() => release(attempt + 1), 2000 * (attempt + 1));
+        else game.setToast("Koneksi ke helipad terputus. Sewa akan berakhir otomatis.");
+      });
+  release(0);
 }
 export function resetMountainSession() {
   resetSummitTracking(true);
@@ -290,6 +414,7 @@ export function resetMountainSession() {
     ...emptyMountainProgress(),
     pulseAt: 0,
     summitOpen: false,
+    boarding: null,
     flight: null,
     outfit: null,
     summitBoardEquipped: false,

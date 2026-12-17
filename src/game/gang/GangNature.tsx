@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { beachWash } from "@/game/swimming/shoreline";
 import { useEffect, useMemo } from "react";
 import * as T from "three";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
@@ -7,9 +8,8 @@ import { LOW_QUALITY } from "@/game/engine/quality";
 import { grassGeometry } from "@/game/world/natural-grass-geometry";
 import { naturalGroundMaterial } from "@/game/world/natural-ground";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
-import { WaterMaterial } from "@/game/swimming/WaterMaterial";
+import { Ocean } from "@/game/swimming/Ocean";
 import { WATER_BODIES, setGangCoast } from "@/game/swimming/model";
-import { WaterEffects } from "@/game/swimming/WaterEffects";
 import { housePose, type GangData } from "./model";
 import {
   LAND_HALF,
@@ -43,7 +43,7 @@ export function GangBeach({ end }: { end: number }) {
     g.computeVertexNormals();
     return g;
   }, [terrain]);
-  const material = useMemo(() => naturalGroundMaterial(true), []);
+  const material = useMemo(() => beachWash(naturalGroundMaterial(true), GANG_SEA_Y), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   return (
@@ -73,17 +73,12 @@ export function GangSea({ data, end }: { data: GangData; end: number }) {
     [ox, oz, end],
   );
   return (
-    <>
-      <WaterEffects renderOrder={2} />
-      <mesh
-        name="GangSea"
-        position={[ox, GANG_SEA_Y, oz + (LAND_START + end) / 2]}
-        rotation-x={-Math.PI / 2}
-      >
-        <planeGeometry args={[900, 900]} />
-        <WaterMaterial body={WATER_BODIES[0]!} shore={shore} />
-      </mesh>
-    </>
+    <Ocean
+      name="GangSea"
+      position={[ox, GANG_SEA_Y, oz + (LAND_START + end) / 2]}
+      body={WATER_BODIES[0]!}
+      shore={shore}
+    />
   );
 }
 

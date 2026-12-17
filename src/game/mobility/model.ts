@@ -10,6 +10,7 @@ export interface CarryPair {
   status: "pending" | "active";
 }
 export interface MobilitySnapshot {
+  helicopter?: import("../mountain/flights").HelicopterLease | null;
   traffic?: {
     warning: boolean;
     inspection: number | null;

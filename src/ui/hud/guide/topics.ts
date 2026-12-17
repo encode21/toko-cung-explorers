@@ -161,7 +161,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Lewati checkpoint sampai ke puncak.",
     steps: [
       {
-        text: "Buka Peta Dunia dan pilih Petunjuk ke helipad. Datangi helipad kota, lalu naik helikopter menuju basecamp Pegunungan.",
+        text: "Di Helipad Kota, pilih Terbang gratis ke Gunung Cung. Saat helikopter disewa, naik yacht gratis di Dermaga Cung, dekat tempat memancing.",
         action: { waypoint: "venue-helicopter", sheet: "map" },
       },
       {

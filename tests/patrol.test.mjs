@@ -1,3 +1,4 @@
+import { onHiRoad } from "../src/game/world/bundaran-hi.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Patrol, reportBump, patrolBumps, chaseTarget } from "../src/game/traffic/pursuit.ts";
@@ -79,7 +80,7 @@ test("patrol stays on asphalt when a moving driver turns near a ramp or a side s
       const car = patrol.state;
       assert.ok(car?.driver && Math.hypot(car.x - goal.x, car.z - goal.z) < 60, lane.id);
       assert.ok(
-        JAKARTA_GROUND_ROADS.some((r) => contains(r.bounds, car)),
+        onHiRoad(car) || JAKARTA_GROUND_ROADS.some((r) => contains(r.bounds, car)),
         lane.id,
       );
     }

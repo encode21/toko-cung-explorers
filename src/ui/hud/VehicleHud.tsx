@@ -1,3 +1,4 @@
+import type { Pilot } from "@/game/mountain/flights";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { Car, Flame, Megaphone, Users } from "lucide-react";
@@ -277,7 +278,7 @@ const arc = (from: number, to: number, r: number) => {
 };
 
 /** Needle and reading follow ride telemetry without rendering React every frame. */
-function Speedometer() {
+export function Speedometer({ pilot }: { pilot?: Pilot }) {
   const needle = useRef<SVGGElement>(null);
   const value = useRef<SVGTextElement>(null);
   const gear = useRef<SVGTextElement>(null);
@@ -286,24 +287,34 @@ function Speedometer() {
     let shown = -1;
     let eased = 0;
     const tick = () => {
-      const target = Math.abs(rideTelemetry.speed) * 3.6;
-      eased += (rideTelemetry.rpm * DIAL_MAX - eased) * 0.25; // a little needle inertia
+      const target = Math.abs(pilot?.speed ?? rideTelemetry.speed) * 3.6;
+      eased += ((pilot ? target / 20 : rideTelemetry.rpm * DIAL_MAX) - eased) * 0.25; // a little needle inertia
       const kmh = Math.round(target);
       if (needle.current) needle.current.style.transform = `rotate(${angle(eased)}deg)`;
       if (kmh !== shown && value.current) {
         shown = kmh;
         value.current.textContent = String(kmh).padStart(3, "0");
       }
-      if (gear.current && gear.current.textContent !== rideTelemetry.gear)
-        gear.current.textContent = rideTelemetry.gear;
+      const mode = pilot
+        ? pilot.climb > 1
+          ? "↑"
+          : pilot.climb < -1
+            ? "↓"
+            : "H"
+        : rideTelemetry.gear;
+      if (gear.current && gear.current.textContent !== mode) gear.current.textContent = mode;
       frame = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [pilot]);
   return (
     <div className="vehicle-gauge">
-      <svg viewBox="0 0 120 120" role="img" aria-label="Takometer dan kecepatan">
+      <svg
+        viewBox="0 0 120 120"
+        role="img"
+        aria-label={pilot ? "Kecepatan helikopter" : "Takometer dan kecepatan"}
+      >
         <circle cx="60" cy="60" r="58" fill="#090f19df" stroke="#b0c0d255" strokeWidth="1" />
         <circle cx="60" cy="60" r="51" fill="#11192388" />
         <path d={arc(0, DIAL_MAX, 46)} stroke="#fffef544" strokeWidth="4" fill="none" />
@@ -330,7 +341,7 @@ function Speedometer() {
               />
               {major && k % 2 === 0 && (
                 <text x={tx} y={ty + 3} textAnchor="middle" className="vehicle-gauge-num">
-                  {k}
+                  {pilot ? k * 20 : k}
                 </text>
               )}
             </g>

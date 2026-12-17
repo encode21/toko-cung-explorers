@@ -1,3 +1,5 @@
+import { brtCorridor, roadEdge } from "../world/transjakarta.ts";
+import { HI } from "../world/bundaran-hi.ts";
 import { TOWN_PARKING } from "../world/visitor-parking.ts";
 import {
   PARKING,
@@ -76,16 +78,37 @@ for (const r of ramps)
     cut[i]!.add(t);
   }
 for (let d = -BRIDGE_HALF_LENGTH; d <= BRIDGE_HALF_LENGTH; d += 4) cut[gatsu]!.add(SEMANGGI.x + d);
+cut[sudirman]!.add(-730).add(-770);
+// Stop each of the four radial roads at its mouth. In X/Z, increasing angle is clockwise.
+const arms = ["bonjol", "sudirman", "kebon-kacang", "thamrin"].map((id, quadrant) => {
+  const i = roads.findIndex((r) => r.id === id);
+  const center = HI[roads[i]!.axis];
+  const t = center + (quadrant < 2 ? HI.outer : -HI.outer);
+  cut[i]!.delete(center);
+  cut[i]!.add(t);
+  return { i, t, quadrant };
+});
 const tracks = roads.map((r, i) => {
   const positions = new Map<number, number[]>();
   // Keep arrows in the kerb lane, or the middle lane on six-lane boulevards.
   const offset = r.kind === "gang" ? 0 : r.lanes === 6 ? r.width / 4 : r.width / 2 - 1.6;
+  const section = brtCorridor(r.id);
+  if (section) {
+    for (const t of [section.start, section.start + 18, section.end - 18, section.end])
+      if (range(r, t) && (!arms.some((a) => a.i === i) || Math.abs(t - HI[r.axis]) >= HI.outer))
+        cut[i]!.add(t);
+  }
   let prev: number[] | undefined;
   for (const t of [...cut[i]!].sort((a, b) => a - b)) {
-    const pair = [-1, 1].map((dir) =>
-      add({
-        x: r.axis === "x" ? t : r.x + dir * offset,
-        z: r.axis === "z" ? t : r.z - dir * offset,
+    // Move into the kerb lane north of Semanggi before passing the Sudirman platform.
+    const lane = i === sudirman && t < -730 ? r.width / 2 - 1.6 : offset;
+    const pair = [-1, 1].map((dir) => {
+      const side = r.axis === "x" ? -dir : dir;
+      const widened = section && t > section.start && t < section.end && side === section.side;
+      const travel = widened ? roadEdge(r, side, t) - 1.6 : lane;
+      return add({
+        x: r.axis === "x" ? t : r.x + dir * travel,
+        z: r.axis === "z" ? t : r.z - dir * travel,
         y: i === gatsu ? bridgeY(t - SEMANGGI.x) : 0,
         name:
           r.name ??
@@ -96,8 +119,8 @@ const tracks = roads.map((r, i) => {
                 /(^|-)(\w)/g,
                 (_, space: string, c: string) => (space ? " " : "") + c.toUpperCase(),
               ),
-      }),
-    );
+      });
+    });
     positions.set(t, pair);
     if (prev) {
       join(prev[1]!, pair[1]!, true);
@@ -107,7 +130,24 @@ const tracks = roads.map((r, i) => {
   }
   return positions;
 });
+const circle = Array.from({ length: 32 }, (_, i) => {
+  const angle = (i * Math.PI) / 16;
+  return add({
+    x: HI.x + 17.8 * Math.cos(angle),
+    z: HI.z + 17.8 * Math.sin(angle),
+    y: 0,
+    name: "Bundaran HI",
+  });
+});
+circle.forEach((n, i) => join(n, circle[(i + 1) % 32]!, true));
+for (const { i, t, quadrant } of arms) {
+  const pair = tracks[i]!.get(t)!;
+  const incoming = quadrant < 2 ? 0 : 1;
+  join(pair[incoming]!, circle[quadrant * 8 + 2]!, true);
+  join(circle[(quadrant * 8 + 30) % 32]!, pair[1 - incoming]!, true);
+}
 for (const [i, j, t, u] of junctions) {
+  if (!tracks[i]!.has(t) || !tracks[j]!.has(u)) continue;
   const a = tracks[i]!.get(t)!,
     b = tracks[j]!.get(u)!;
   for (const x of a)
@@ -121,6 +161,7 @@ for (const [i, track] of tracks.entries()) {
   // Turn around at an intersection or at the end of a street, never mid-viaduct.
   for (const [t, pair] of track)
     if (
+      !arms.some((arm) => arm.i === i && arm.t === t) &&
       (i !== gatsu || Math.abs(t - SEMANGGI.x) >= BRIDGE_HALF_LENGTH) &&
       (i !== sudirman || Math.abs(t - SEMANGGI.z) > 140) &&
       (links[pair[0]!]!.length !== 1 || links[pair[1]!]!.length !== 1)

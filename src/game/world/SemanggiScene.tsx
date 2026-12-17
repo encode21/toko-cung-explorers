@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { RangeCull } from "./RangeCull";
 import { bridgeY, nearSemanggiRamp, SEMANGGI } from "./semanggi";
+import { GBK_PARK } from "./gbk-layout";
+import { contains } from "./outdoor-layout";
 import { buildSemanggi } from "./semanggi-mesh";
 import { pavingMaterial } from "./PavingMaterial";
 import { StreetLamps } from "./RoadsideProps";
@@ -67,6 +69,7 @@ function landscape(piers: Deck["piers"]) {
       continue;
     const h = 2.4 + random() * 3.2,
       w = 5 + random() * 4.5;
+    if (contains(GBK_PARK, { x, z }, -3) || (x < -206 && z > -394)) continue;
     trees.push({
       p: [x, 0, z],
       s: [w / 6.8, (h + 3.9) / 7, w / 7.4],

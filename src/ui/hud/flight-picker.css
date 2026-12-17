@@ -1,0 +1,161 @@
+.game-panel.game-modal.flight-picker {
+  --world-panel: #fff;
+  --world-panel-foreground: #79584d;
+  --world-muted: #8b7665;
+  --world-outline: #e6dacb;
+  width: min(624px, 95vw);
+  height: auto;
+  max-height: 94dvh;
+  background: white;
+  border: 4px solid white;
+  border-radius: 27px;
+  box-shadow: 0 12px 32px #55311c38;
+  color: #79584d;
+}
+.flight-picker .game-panel-header {
+  background: #fbf4e9;
+  border: 0;
+  padding: 12px 20px;
+}
+.flight-picker .game-panel-header h2 {
+  font-size: 23px;
+  color: #79584d;
+  font-weight: 800;
+}
+.flight-picker .game-panel-header p {
+  color: #785f51;
+  font-weight: 600;
+}
+.flight-picker .game-panel-header [data-game-close] {
+  background: #f2e7db;
+  color: #79584d;
+  border: 0;
+  border-radius: 50%;
+}
+.flight-picker .flight-picker-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #79584d;
+}
+.flight-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.flight-choices section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 17px;
+  border-radius: 20px;
+  background: #f4f8ed;
+}
+.flight-choices section + section {
+  background: #fbf4e9;
+}
+.flight-choices svg {
+  color: #397780;
+}
+.flight-choices section + section svg {
+  color: #bd4836;
+}
+.flight-choices h3 {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0;
+}
+.flight-picker p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.flight-choices p {
+  flex: 1;
+}
+.flight-picker .game-button {
+  border: 0;
+  background: #39bedc;
+  color: #103f50;
+  border-radius: 24px;
+  min-height: 44px;
+  padding: 0 16px;
+  box-shadow: 0 3px 0 #207e9a40;
+  font-weight: 800;
+  font-size: 14px;
+  touch-action: none;
+}
+.flight-picker .game-button:disabled {
+  opacity: 0.65;
+  background: #e6dacb;
+  color: #79584d;
+}
+.flight-warning {
+  border-radius: 12px;
+  background: #fbe4d8;
+  color: #98573a;
+  padding: 8px 14px;
+}
+.flight-harbor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.flight-harbor {
+  border-radius: 16px;
+  background: #e1f3f3;
+  color: #315f68;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.flight-harbor svg {
+  flex: none;
+}
+.flight-harbor .game-button {
+  background: white;
+  margin-left: auto;
+}
+.flight-instruments {
+  padding-right: 14px;
+}
+.flight-controls .vehicle-drive-action:disabled {
+  opacity: 0.5;
+}
+@media (max-height: 520px) {
+  .flight-picker .game-panel-header {
+    padding: 4px 14px;
+  }
+  .flight-picker .game-panel-header h2 {
+    font-size: 19px;
+    display: inline;
+  }
+  .flight-picker .game-panel-header p {
+    display: inline;
+    margin-left: 10px;
+  }
+  .flight-picker .flight-picker-body {
+    padding: 9px;
+    gap: 8px;
+  }
+  .flight-choices section {
+    padding: 10px 14px;
+    gap: 5px;
+  }
+  .flight-choices svg {
+    width: 26px;
+    height: 26px;
+  }
+  .flight-choices h3 {
+    font-size: 16px;
+  }
+  .flight-harbor {
+    padding: 4px 12px;
+  }
+}
+@media (max-width: 500px) {
+  .flight-choices {
+    grid-template-columns: 1fr;
+  }
+}

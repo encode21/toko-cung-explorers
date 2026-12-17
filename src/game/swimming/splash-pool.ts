@@ -5,7 +5,7 @@ export interface SplashEvent {
   y: number;
   z: number;
   strength: number;
-  kind: "ripple" | "step" | "entry" | "plunge";
+  kind: "ripple" | "step" | "entry" | "plunge" | "stroke" | "wake";
 }
 const pending: SplashEvent[] = [];
 /** One bounded queue for local/remote feet, fishing and actual shallow-water tyre contacts. */

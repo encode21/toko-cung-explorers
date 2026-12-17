@@ -1,10 +1,12 @@
 /** @jsxImportSource @/game/jsx */
+import { beachWash } from "@/game/swimming/shoreline";
 import { useEffect, useMemo } from "react";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as THREE from "three";
 import { mountainTexture, mountainTriplanar } from "./MountainTextures";
 import { MountainBridge } from "./MountainBridge";
 import {
+  MOUNTAIN_COAST,
   mountainGroundHeight,
   nearestMountainTrail,
   MOUNTAIN_PATH_WIDTH,
@@ -138,7 +140,7 @@ export function MountainTerrain() {
     geometry.setAttribute("trailWear", new THREE.BufferAttribute(appearance.wear, 1));
     geometry.setIndex(new THREE.BufferAttribute(mesh.triangles, 1));
     geometry.computeVertexNormals();
-    return { ...mesh, geometry, material: groundMaterial() };
+    return { ...mesh, geometry, material: beachWash(groundMaterial(), MOUNTAIN_COAST.waterLevel) };
   }, []);
   useEffect(
     () => () => {

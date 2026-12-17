@@ -2,8 +2,9 @@ import { tickSummitTracking } from "./leaderboard";
 import { useEffect } from "react";
 import { useChannels } from "@/net/channel-store";
 import {
-  HELICOPTER_FLIGHT_MS,
-  finishHelicopterFlight,
+  CROSSING_MS,
+  finishCrossing,
+  landHelicopter,
   resetMountainSession,
   useMountain,
 } from "./store";
@@ -20,8 +21,8 @@ export function MountainRuntime() {
   useEffect(() => {
     if (!flight || !playing) return;
     const timer = window.setTimeout(
-      () => finishHelicopterFlight(flight),
-      Math.max(0, HELICOPTER_FLIGHT_MS - (Date.now() - flight.startedAt)),
+      () => (flight.pilot ? landHelicopter(flight) : finishCrossing(flight)),
+      Math.max(0, (flight.pilot?.deadline ?? flight.startedAt + CROSSING_MS) - Date.now()),
     );
     return () => window.clearTimeout(timer);
   }, [flight, playing]);

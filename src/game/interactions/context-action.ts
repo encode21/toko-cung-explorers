@@ -1,6 +1,7 @@
+import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { monasStop, MONAS_LEVELS, useLift, visitMonas } from "@/game/venues/monas-lift";
 import { SITES, siteAt, HABITATS, boardX } from "@/game/venues/layout";
-import { useVisit, openGate, gateReady, visitCommand } from "@/game/venues/store";
+import { useVisit, exploreArena, openGate, gateReady, visitCommand } from "@/game/venues/store";
 import { useSports, ownMatch } from "@/game/venues/sports";
 import { prologContextActions } from "@/game/prolog/guidance";
 import { useProlog } from "@/game/prolog/store";
@@ -21,6 +22,7 @@ import { boardVehicle } from "@/game/vehicles/runtime";
 import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/game/warung/store";
 import {
   boardHelicopter,
+  boardYacht,
   nearHelicopter,
   helicopterBlockReason,
   useMountain,
@@ -298,7 +300,7 @@ export function contextActions(): ContextAction[] {
     const exit = [site.x, 0, site.z + site.depth / 2 - 2];
     if (near(exit))
       add("visit:exit", "Keluar", site.label, exit, 1, useVisit.getState().busy, () =>
-        visitCommand("exit"),
+        site.sport === "explore" ? g.requestTeleport(site.returnPoint) : visitCommand("exit"),
       );
     if (site.sport === "zoo")
       HABITATS.forEach((b, index) => {
@@ -322,6 +324,8 @@ export function contextActions(): ContextAction[] {
       () => (floor ? useLift.setState({ level: floor }) : visitMonas(1)),
     );
   }
+  for (const v of GBK_ARENAS)
+    if (gateReady(v)) add(v.id, "Masuk", v.label, v.position, 2, false, () => exploreArena(v));
   for (const v of SITES)
     if (gateReady(v))
       add(v.id, "Beli tiket", v.label, v.position, 2, useVisit.getState().busy, () => openGate(v));
@@ -623,12 +627,25 @@ export function contextActions(): ContextAction[] {
   }
   if (!d.data?.instance && !useClub.getState().inside) {
     for (const from of ["city", "mountain"] as const) {
+      if (nearHelicopter(from, true)) {
+        const reason = helicopterBlockReason();
+        actions.push({
+          id: "yacht:" + from,
+          label: "Naik Yacht",
+          title: from === "city" ? "Gunung Cung · Gratis" : "Dermaga Cung · Gratis",
+          priority: 1,
+          distance: 0,
+          busy: false,
+          ...(reason ? { error: reason } : {}),
+          execute: () => boardYacht(from),
+        });
+      }
       if (!nearHelicopter(from)) continue;
       const reason = helicopterBlockReason();
       actions.push({
         id: `helicopter:${from}`,
         label: "Naik Helikopter",
-        title: from === "city" ? "Ke Pegunungan" : "Ke Pusat Kota",
+        title: "Cung Air · Naik atau sewa",
         priority: 1,
         distance: 0,
         busy: false,

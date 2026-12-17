@@ -1,4 +1,6 @@
-import { SITES } from "@/game/venues/layout";
+import { HI } from "@/game/world/bundaran-hi";
+import { GBK_FIELDS, GBK_WALKS } from "@/game/world/gbk-layout";
+import { ALL_SITES } from "@/game/venues/layout";
 import { BRT_LEGS, BRT_STOPS } from "@/game/world/transjakarta";
 import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "@/game/world/expansion-plan";
 import {
@@ -23,7 +25,7 @@ import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
 
 const blocks = [
   ...JAKARTA_BLOCKS.map((b) => rect(b.x, b.z, b.w, b.d)),
-  ...SITES.filter((s) => s.size[0]).map((s) =>
+  ...ALL_SITES.filter((s) => s.size[0]).map((s) =>
     rect(s.marker[0], s.marker[1], s.size[0], s.size[1]),
   ),
 ];
@@ -136,11 +138,24 @@ export function drawJakartaMap(
   ctx.strokeStyle = MAP.sand;
   ctx.stroke();
   fill(JAKARTA_OPEN, MAP.green);
+  for (const [x, z, w, d] of GBK_WALKS) fill([rect(x, z, w, d)], MAP.walk);
+  for (const [kind, x, z, w, d] of GBK_FIELDS)
+    fill([rect(x, z, w, d)], kind === "hoki" ? "#4888b4" : "#5e9e54");
   fill(blocks, MAP.store);
   fill(JAKARTA_SIDEWALKS, MAP.walk);
   fill(alleys, MAP.pedestrian);
   fill(sideStreets, MAP.driveway);
   fill(arterials, MAP.road);
+  for (const [r, color] of [
+    [HI.outer, MAP.road],
+    [HI.island, MAP.walk],
+    [9.1, MAP.water],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(HI.x, HI.z, r, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
   if (intersects(view, junction)) drawInterchange(ctx, k, MAP);
   if (MAP === DRIVE_PALETTE) {
     // The same centre lines as the red pavement, including the bends at each junction.
@@ -215,6 +230,14 @@ export function drawJakartaMap(
   fill([station], MAP.walk, 1);
   fill([rect(BLOK_M.x, BLOK_M.z, 6, 72)], "#9eafa8");
   if (intersects(view, stadium)) {
+    ctx.save();
+    ctx.translate(GBK.x, GBK.z);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, GBK.rx + 1.85, GBK.rz + 1.85, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 3.3;
+    ctx.strokeStyle = "#be654c";
+    ctx.stroke();
+    ctx.scale(GBK.scale, GBK.scale);
     for (const [rx, rz, color] of [
       [56, 59, "#a99f8c"],
       [54, 57, MAP.walk],
@@ -222,13 +245,14 @@ export function drawJakartaMap(
       [26, 32, "#80a954"],
     ] as const) {
       ctx.beginPath();
-      ctx.ellipse(GBK.x, GBK.z, rx, rz, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, rx, rz, 0, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
     }
     ctx.strokeStyle = MAP.crosswalk;
     ctx.lineWidth = 0.8;
-    ctx.strokeRect(GBK.x - 17, GBK.z - 29, 34, 58);
+    ctx.strokeRect(-17, -29, 34, 58);
+    ctx.restore();
   }
   if (intersects(view, RAGUNAN_PARK)) {
     fill([RAGUNAN_PARK], "#89b36e");

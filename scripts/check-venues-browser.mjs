@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { brtStop } from "../src/game/world/transjakarta.ts";
 import { SITES } from "../src/game/venues/layout.ts";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
@@ -347,7 +348,7 @@ try {
   await kemang.waitFor({ state: "hidden", timeout: 2500 });
   const bus = await page.evaluate(() => window.finishBus());
   assert.deepEqual(bus.requests, ["bus", "mobility", "mobility", "bus"]);
-  assert.deepEqual(bus.position, [-183.35, 1.06, 456]);
+  assert.deepEqual(bus.position, brtStop("tj-antasari").board);
   assert.equal(bus.ticket.from, "tj-antasari");
   assert.equal(bus.ticket.to, "tj-kemang");
   assert.equal(bus.ticket.channel, "CHANNEL-01");
@@ -431,7 +432,60 @@ try {
   assert.equal(await repair.count(), 0);
   console.log("PASS workshop shutter, entry, quote, cancel, payment, repaired exit");
   await page.evaluate(() => window.travelCheck());
-  console.log("PASS TravelLoader city → Ragunan → city");
+  console.log("PASS TravelLoader round trips at Ragunan, Istora, Akuatik and Madya");
+  await page.evaluate(() => window.showRegions());
+  const takeShot = async (name) => {
+    if (!process.env.VENUE_SHOTS) return;
+    await page.waitForTimeout(320);
+    await page.screenshot({ path: process.env.VENUE_SHOTS + "/" + name + ".png" });
+  };
+  for (const [width, height] of [
+    [1440, 810],
+    [740, 360],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.locator('[data-world-location="kampung"]').click();
+    if (width === 1440) await page.locator(".region-index button").nth(3).click();
+    assert.equal(
+      await page.locator(".gang-map-house[data-selected=true] strong").textContent(),
+      "4",
+    );
+    await takeShot("kampung-" + width);
+    await page.locator('[data-world-location="mountain"]').click();
+    await page.locator(".region-index button").nth(2).click();
+    assert.equal(
+      await page.locator(".region-index button[aria-pressed=true] span").textContent(),
+      "Pos Jembatan",
+    );
+    await takeShot("pegunungan-" + width);
+  }
+  await page.evaluate(() => window.closeGarage());
+  await page.locator(".location-map").waitFor({ state: "detached" });
+  for (const [from, width, height] of [
+    ["city", 1440, 810],
+    ["mountain", 740, 360],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((origin) => window.showFlight(origin), from);
+    const rent = page.locator("[data-flight-rent]");
+    await rent.waitFor({ timeout: 5000 });
+    assert.equal(await page.locator("[data-flight-confirm]").textContent(), "Terbang gratis");
+    assert.equal(await rent.textContent(), "Sewa · Rp50.000");
+    await takeShot("cung-air-" + width);
+    await rent.click();
+    await page.getByText("Konfirmasi belum diterima").waitFor({ timeout: 5000 });
+    await rent.click();
+    await page.locator(".flight-instruments").waitFor({ timeout: 5000 });
+    const ticket = await page.evaluate(() => window.gateTest.ticket);
+    assert.equal(ticket.action, "rent");
+    assert.equal(ticket.fare, 50000);
+    assert.equal(ticket.from, from);
+    assert.deepEqual(
+      await page.evaluate(() => window.landFlight()),
+      from === "city" ? [65, 0.91, 49] : [1005, 4.87, 300],
+    );
+  }
+  console.log("PASS regional maps, EC 135 rental at both pads, idempotent retry, landing");
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

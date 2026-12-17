@@ -3,13 +3,20 @@ import { useChannels } from "@/net/channel-store";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
-import { takeSplashes, clearSplashes } from "./splash-pool";
+import { takeSplashes, clearSplashes, type SplashEvent } from "./splash-pool";
 import { playCue, preloadWaterSounds } from "../audio/sound-palette";
+import type { waveContacts } from "./wave-contact";
 import { reducedMotion } from "../vehicles/visual";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 const MAX_DROPS = 64,
   MAX_RINGS = 12;
-export function WaterEffects({ renderOrder = 0 }: { renderOrder?: number }) {
+export function WaterEffects({
+  waveAt,
+  renderOrder,
+}: {
+  waveAt: ReturnType<typeof waveContacts>;
+  renderOrder: number;
+}) {
   const room = useChannels((s) => s.lease?.channel);
   const drops = useRef<T.InstancedMesh>(null),
     rings = useRef<T.InstancedMesh>(null);
@@ -19,6 +26,7 @@ export function WaterEffects({ renderOrder = 0 }: { renderOrder?: number }) {
         x: 0,
         y: 0,
         z: 0,
+        size: 0,
         vx: 0,
         vy: 0,
         vz: 0,
@@ -32,6 +40,8 @@ export function WaterEffects({ renderOrder = 0 }: { renderOrder?: number }) {
         age: 2,
         strength: 1,
         crown: false,
+        kind: "ripple" as SplashEvent["kind"],
+        wave: undefined as (() => number) | undefined,
       })),
       drop: 0,
       ring: 0,
@@ -40,13 +50,13 @@ export function WaterEffects({ renderOrder = 0 }: { renderOrder?: number }) {
       up: new T.Vector3(0, 1, 0),
       velocity: new T.Vector3(),
       color: new T.Color(),
-      foam: new T.Color("#d8f5e8"),
+      foam: new T.Color("#ffffff"),
       water: new T.Color("#78bfc2"),
     }),
     [],
   );
   const ringVisual = useMemo(() => {
-    const geometry = new T.RingGeometry(0.9, 1, 128, 2);
+    const geometry = new T.RingGeometry(0.9, 1, 96, 5);
     const fade = new T.InstancedBufferAttribute(new Float32Array(MAX_RINGS), 1);
     const crest = new T.InstancedBufferAttribute(new Float32Array(MAX_RINGS), 1);
     fade.setUsage(T.DynamicDrawUsage);
@@ -54,35 +64,42 @@ export function WaterEffects({ renderOrder = 0 }: { renderOrder?: number }) {
     geometry.setAttribute("splashOpacity", fade);
     geometry.setAttribute("crestHeight", crest);
     const material = new T.MeshBasicMaterial({
-      color: "#d8f5e8",
+      color: "#f3fffe",
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.92,
       side: T.DoubleSide,
       forceSinglePass: true,
       depthWrite: false,
     });
     material.onBeforeCompile = (shader) => {
       shader.vertexShader =
-        "attribute float splashOpacity, crestHeight; varying float splashFade;\n" +
+        "attribute float splashOpacity, crestHeight; varying float splashFade, trough;\n" +
         shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
         splashFade = splashOpacity;
-        // Lift the outer edge into a broken sheet of foam. Local Z points up after rotation.
+        trough = 0.;
+        float a = atan(position.y, position.x);
+        float rim = clamp(10.*(length(position.xy)-.9), 0., 1.);
+        float lobe = sin(8.*a + 1.1*sin(3.*a));
+        float froth = .5 + .25*lobe + .25*sin(17.*a+2.*sin(5.*a));
+        // Local Z points up after rotation. Scattered foam thins out at the tips.
         if (crestHeight > 0.) {
-          float a = atan(position.y, position.x);
-          float rim = clamp(10.*(length(position.xy)-.9), 0., 1.);
-          float peak = .5 + .5 * sin(8.*a + 1.1*sin(3.*a));
-          transformed.xy *= mix(.48, 1. + .07*sin(7.*a) + .045*cos(13.*a), rim*rim);
-          transformed.z = rim*(2.-rim) * crestHeight * (.21 + .28*peak + .09*cos(13.*a) + .09*sin(5.*a));
-          splashFade *= .18 + .82*rim*rim*rim;
+          transformed.xy *= mix(.45, 1. + .18*lobe + .09*cos(13.*a), rim);
+          transformed.z = rim*(1.6-.6*rim)*crestHeight*(.035+.32*froth*froth);
+          splashFade *= sin(3.14159*rim) * (.14+.76*froth);
+        } else {
+          // A darker inner slope keeps small disturbances visible against white sand.
+          transformed.xy *= .72+.36*rim+.04*lobe+.045*cos(5.*a);
+          trough = 1.-smoothstep(.28,.52,rim);
+          splashFade *= sin(3.14159*rim)*smoothstep(.05,.55,froth);
         }`,
       );
-      shader.fragmentShader = "varying float splashFade;\n" + shader.fragmentShader;
+      shader.fragmentShader = "varying float splashFade, trough;\n" + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\ndiffuseColor.a*=splashFade;",
+        "#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.025,.24,.28),trough);\ndiffuseColor.a*=splashFade*(1.-.48*trough);",
       );
     };
     return { geometry, material, fade, crest };
@@ -111,34 +128,45 @@ export function WaterEffects({ renderOrder = 0 }: { renderOrder?: number }) {
         camera.position.z - e.z,
       );
       if (distance > 32) continue;
-      Object.assign(state.rings[state.ring++ % MAX_RINGS]!, e, { age: 0, crown: false });
+      const wave = waveAt(e.x, e.y, e.z);
+      Object.assign(state.rings[state.ring++ % MAX_RINGS]!, e, { wave, age: 0, crown: false });
       const plunge = e.kind === "plunge";
       if (plunge) {
         Object.assign(state.rings[state.ring++ % MAX_RINGS]!, e, {
+          wave,
           age: -0.14,
           strength: e.strength * 0.75,
           crown: false,
         });
         if (!reduced)
-          Object.assign(state.rings[state.ring++ % MAX_RINGS]!, e, { age: 0, crown: true });
+          Object.assign(state.rings[state.ring++ % MAX_RINGS]!, e, { wave, age: 0, crown: true });
       }
+      if (e.kind === "wake") continue;
+      const launch = e.y + (wave?.() ?? 0);
+      const small = e.kind === "step" || e.kind === "stroke";
       const startAngle = state.drop * 0.7;
       if (!reduced)
         for (let i = 0; i < (plunge ? (low ? 14 : 26) : low ? 3 : 5); i++) {
           const angle = i * 2.4 + startAngle;
           const speed = e.strength * (1.2 + 0.58 * Math.sin(i * 1.7));
           Object.assign(state.drops[state.drop++ % (low ? 32 : MAX_DROPS)]!, e, {
-            age: 0,
+            age: -0.012 * (i % 5),
+            y: launch,
             x: e.x + (plunge ? Math.cos(angle) * 0.26 : 0),
             z: e.z + (plunge ? Math.sin(angle) * 0.26 : 0),
             vx: Math.cos(angle) * speed,
-            vy: (2.55 + Math.cos(i * 1.13) * 0.85) * e.strength,
+            vy: (2.4 + Math.cos(i * 1.13) * 0.8) * e.strength,
+            size: small ? 0.038 : 0.026,
             vz: Math.sin(angle) * speed,
           });
         }
       if (e.kind === "entry" || e.kind === "plunge" || clock.elapsedTime > state.soundAt) {
         playCue(
-          e.kind === "plunge" ? "water-plunge" : e.kind === "ripple" ? "splash" : "water-entry",
+          plunge
+            ? "water-plunge"
+            : e.kind === "ripple" || e.kind === "stroke"
+              ? "splash"
+              : "water-entry",
           (1 - distance / 32) * Math.min(1, plunge ? e.strength / 1.5 : e.strength),
         );
         state.soundAt = clock.elapsedTime + 0.22;
@@ -154,23 +182,29 @@ export function WaterEffects({ renderOrder = 0 }: { renderOrder?: number }) {
       state.o.position.set(p.x + p.vx * p.age, p.y + rise, p.z + p.vz * p.age);
       state.velocity.set(p.vx, p.vy - 9.8 * p.age, p.vz).normalize();
       state.o.quaternion.setFromUnitVectors(state.up, state.velocity);
-      const size = 0.045 * p.strength * Math.max(0, 1 - t);
+      const size = p.size * p.strength * (1 - t * t);
       state.o.scale.set(size, size * (1 + Math.abs(1 - 2 * t) * 1.8), size);
       state.o.updateMatrix();
       drops.current.setMatrixAt(liveDrops++, state.o.matrix);
     }
     for (const p of state.rings) {
       p.age += dt;
-      const t = p.age / (p.crown ? 0.54 : 1.2);
+      const step = p.kind === "step";
+      const t = p.age / (p.crown ? 0.54 : step ? 0.68 : 1.2);
       if (t < 0 || t >= 1 || (p.crown && reduced)) continue;
-      state.o.position.set(p.x, p.y, p.z);
-      state.o.rotation.set(-Math.PI / 2, 0, 0);
-      const radius = p.crown ? 0.32 + t * p.strength : 0.18 + t * 1.35 * p.strength;
-      state.o.scale.set(radius, radius, 1);
+      state.o.position.set(p.x, p.y + (p.wave?.() ?? 0), p.z);
+      state.o.rotation.set(-Math.PI / 2, 0, p.x * 7 + p.z);
+      const radius = p.crown
+        ? 0.32 + t * p.strength
+        : (step ? 0.065 : 0.15) + (step ? 0.94 : 1.4) * (1 - (1 - t) ** 2) * p.strength;
+      state.o.scale.set(radius, radius * 0.94, 1);
       state.o.updateMatrix();
       rings.current.setMatrixAt(liveRings, state.o.matrix);
       ringVisual.crest.setX(liveRings, p.crown ? Math.sin(Math.PI * Math.sqrt(t)) * p.strength : 0);
-      ringVisual.fade.setX(liveRings, p.crown ? 1 - t * t : 0.75 * (1 - t) * (1 - t));
+      ringVisual.fade.setX(
+        liveRings,
+        p.crown ? 1 - t * t : (p.kind === "wake" ? 0.76 : 1) * (1 - t),
+      );
       rings.current.setColorAt(liveRings++, state.color.copy(state.foam).lerp(state.water, t));
     }
     drops.current.count = liveDrops;

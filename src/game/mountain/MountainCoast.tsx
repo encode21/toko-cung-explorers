@@ -1,9 +1,10 @@
 /** @jsxImportSource @/game/jsx */
+import { Yacht } from "../mountain/Yacht";
 import { useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { Trees } from "@/game/world/Foliage";
-import { WaterMaterial } from "@/game/swimming/WaterMaterial";
+import { Ocean } from "@/game/swimming/Ocean";
 import { MOUNTAIN_WATER } from "@/game/swimming/model";
 import { mountainGroundHeight } from "./model";
 import { MountainLantern } from "./MountainLantern";
@@ -87,11 +88,13 @@ export function MountainCoast() {
   );
   return (
     <group name="MountainCoastalBasecamp">
-      <mesh name="MountainOcean" position={[1000, 0, 300]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[1000, 1100]} />
-        <WaterMaterial body={MOUNTAIN_WATER} />
-      </mesh>
+      <Ocean
+        name="MountainOcean"
+        position={[1000, MOUNTAIN_WATER.surface, 370]}
+        body={MOUNTAIN_WATER}
+      />
       <Trees spots={palms} />
+      <Yacht location="mountain" />
       <Pier x={966} />
       <Pier x={1037} />
     </group>

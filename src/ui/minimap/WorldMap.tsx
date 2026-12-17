@@ -1,26 +1,16 @@
 import { useEffect, useState } from "react";
-import { BusFront, Check, Flag, MapPin, Navigation } from "lucide-react";
+import { BusFront, MapPin, Navigation, House, Store, Trees } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useProfile } from "@/identity/profile-store";
 import { markMapAnnouncementSeen } from "@/ui/hud/announcements";
 import { useDungeon } from "@/game/dungeon/store";
-import { useMountain } from "@/game/mountain/store";
+import { MountainMap } from "./MountainMap";
 import { useHome } from "@/game/home/store";
 import { GangMap } from "@/game/gang/GangMap";
 import { gangName } from "@/game/gang/model";
 import { gangCommand, useGang } from "@/game/gang/store";
-import {
-  isMountainPosition,
-  MOUNTAIN_BOUNDS,
-  MOUNTAIN_CHECKPOINTS,
-  MOUNTAIN_CHECKPOINT_COUNT,
-  MOUNTAIN_NAME,
-  MOUNTAIN_HELIPAD,
-  MOUNTAIN_SUMMIT,
-  MOUNTAIN_TRAIL,
-  type WorldLocation,
-} from "@/game/mountain/model";
+import { isMountainPosition, type WorldLocation } from "@/game/mountain/model";
 import { CityMap } from "./CityMap";
 import { useMapFocus } from "./map-focus";
 import "./location-map.css";
@@ -32,6 +22,7 @@ export function WorldMap() {
   const [chosen, setView] = useState<WorldMapRegion | null>(() =>
     useMapFocus.getState().lots ? "city" : null,
   );
+  const [highlight, setHighlight] = useState<number | null>(null);
   const uid = useProfile((s) => s.profile?.id);
   useEffect(() => markMapAnnouncementSeen(uid), [uid]);
   const position = useGame((s) => s.playerPos);
@@ -103,40 +94,56 @@ export function WorldMap() {
         <CityMap forceCity />
       ) : view === "kampung" ? (
         <div className="kampung-map-detail" data-kampung-map-detail>
-          <aside className="kampung-map-info">
-            <h3>{kampung ? gangName(kampung) : "Kampung"}</h3>
-            <p>Denah rumah warga, warung, jalan utama, gerbang, dan halte Kampung.</p>
-            {kampung ? (
-              <dl>
-                <div>
-                  <dt>Rumah</dt>
-                  <dd>{kampung.houses.length}</dd>
-                </div>
-                <div>
-                  <dt>Warung buka</dt>
-                  <dd>{openWarungs}</dd>
-                </div>
-              </dl>
-            ) : (
-              <p className="kampung-map-loading">
-                {gangBusy ? "Memuat denah Kampung…" : "Denah Kampung belum tersambung."}
-              </p>
+          <aside className="region-info kampung-map-info">
+            <div className="region-title">
+              <span>
+                <Trees size={16} />
+                Kampung
+              </span>
+              <h3>{kampung ? gangName(kampung) : "Rumah warga"}</h3>
+              {kampung ? (
+                <p>
+                  {kampung.houses.length} rumah · {openWarungs} warung buka
+                </p>
+              ) : (
+                <p>{gangBusy ? "Memuat denah…" : "Denah belum tersambung."}</p>
+              )}
+            </div>
+            {kampung && (
+              <div className="region-index" aria-label="Daftar rumah">
+                {kampung.houses.map((h) => (
+                  <button
+                    key={h.number}
+                    type="button"
+                    data-mine={h.mine}
+                    aria-pressed={highlight === h.number}
+                    onClick={() => setHighlight(highlight === h.number ? null : h.number)}
+                  >
+                    <b>{h.number}</b>
+                    <span>
+                      {h.ownerName ?? kampung.text["empty"]}
+                      {h.mine && <small>Rumahmu</small>}
+                    </span>
+                    {h.warung?.open && <Store size={16} aria-label="Warung buka" />}
+                  </button>
+                ))}
+              </div>
             )}
-            <ul aria-label="Legenda peta Kampung">
-              <li>
-                <i data-kind="home" /> Rumah warga
-              </li>
-              <li>
-                <i data-kind="mine" /> Rumahmu
-              </li>
-              <li>
-                <i data-kind="open" /> Warung buka
-              </li>
-            </ul>
+            <div className="region-foot" aria-label="Legenda peta Kampung">
+              <span>
+                <House size={15} /> Rumahmu
+              </span>
+              <span>
+                <Store size={15} /> Warung buka
+              </span>
+              <span>
+                <BusFront size={15} /> Halte Kampung
+              </span>
+            </div>
           </aside>
           <div className="kampung-map-stage">
             {kampung ? (
-              <GangMap overview />
+              <GangMap overview highlight={highlight} onHighlight={setHighlight} />
             ) : (
               <div className="kampung-map-empty" role="status">
                 <BusFront aria-hidden size={36} />
@@ -155,153 +162,5 @@ export function WorldMap() {
         <MountainMap current={current} />
       )}
     </section>
-  );
-}
-
-function MountainMap({ current }: { current: WorldMapRegion }) {
-  const checkpoint = useMountain((s) => s.checkpoint);
-  const completed = useMountain((s) => s.completed);
-  const position = useGame((s) => s.playerPos);
-  const point = (p: readonly number[]) => ({
-    x: 50 + ((p[0]! - MOUNTAIN_BOUNDS.minX) / (MOUNTAIN_BOUNDS.maxX - MOUNTAIN_BOUNDS.minX)) * 660,
-    y: 35 + ((p[2]! - MOUNTAIN_BOUNDS.minZ) / (MOUNTAIN_BOUNDS.maxZ - MOUNTAIN_BOUNDS.minZ)) * 430,
-  });
-  const base = point(MOUNTAIN_HELIPAD.position),
-    summit = point(MOUNTAIN_SUMMIT.position),
-    me = point(position);
-  return (
-    <div className="mountain-map-detail">
-      <div className="mountain-map-info">
-        <h3>{MOUNTAIN_NAME}</h3>
-        <p>Dari basecamp, ikuti jalur hingga puncak. Sentuh setiap CP secara berurutan.</p>
-        <ol>
-          {MOUNTAIN_CHECKPOINTS.map((cp) => (
-            <li key={cp.id} data-complete={checkpoint >= cp.id}>
-              <span>{checkpoint >= cp.id ? <Check aria-label="Aktif" size={17} /> : cp.id}</span>
-              {cp.name}
-            </li>
-          ))}
-          <li data-complete={completed}>
-            <span>
-              <Flag aria-hidden size={16} />
-            </span>
-            Puncak{completed ? " tercapai" : ""}
-          </li>
-        </ol>
-        <p className="mountain-map-return">
-          Untuk pulang ke kota, naik helikopter di helipad basecamp.
-        </p>
-      </div>
-      <svg
-        viewBox="0 0 760 500"
-        className="mountain-map-route"
-        role="img"
-        aria-label={`Jalur dari helipad basecamp melewati ${MOUNTAIN_CHECKPOINT_COUNT} checkpoint menuju puncak ${MOUNTAIN_NAME}`}
-      >
-        <path
-          d="M70 398Q-5 276 85 155Q170 14 361 22Q606-15 701 179Q789 346 624 454Q306 543 70 398Z"
-          fill="#a7bd7f"
-        />
-        {[0, 1, 2, 3].map((i) => (
-          <ellipse
-            key={i}
-            cx="368"
-            cy={210 - i * 19}
-            rx={245 - i * 42}
-            ry={175 - i * 30}
-            fill="none"
-            stroke="#78975f"
-            strokeWidth="2"
-            opacity=".5"
-          />
-        ))}
-        <polyline
-          points={MOUNTAIN_TRAIL.map((p) => {
-            const v = point(p);
-            return `${v.x},${v.y}`;
-          }).join(" ")}
-          fill="none"
-          stroke="#b9965e"
-          strokeWidth="15"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        <polyline
-          points={MOUNTAIN_TRAIL.map((p) => {
-            const v = point(p);
-            return `${v.x},${v.y}`;
-          }).join(" ")}
-          fill="none"
-          stroke="#fff0ce"
-          strokeWidth="9"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        <g transform={`translate(${base.x} ${base.y})`}>
-          <circle r="18" fill="#fff5da" stroke="#ad8738" strokeWidth="3" />
-          <text textAnchor="middle" y="7" fill="#79584d" fontSize="22" fontWeight="800">
-            H
-          </text>
-          <text textAnchor="middle" y="43" fill="#40583a" fontSize="19" fontWeight="800">
-            Basecamp
-          </text>
-        </g>
-        {MOUNTAIN_CHECKPOINTS.map((cp) => {
-          const p = point(cp.position);
-          return (
-            <g key={cp.id} transform={`translate(${p.x} ${p.y})`}>
-              <circle
-                r="17"
-                fill={checkpoint >= cp.id ? "#46744c" : "#fff5da"}
-                stroke="#fff9e9"
-                strokeWidth="4"
-              />
-              <text
-                textAnchor="middle"
-                y="7"
-                fill={checkpoint >= cp.id ? "white" : "#79584d"}
-                fontSize="20"
-                fontWeight="800"
-              >
-                {cp.id}
-              </text>
-              <text
-                x={cp.id % 2 ? -27 : 27}
-                y="7"
-                textAnchor={cp.id % 2 ? "end" : "start"}
-                fill="#344f32"
-                fontSize="18"
-                fontWeight="800"
-              >
-                {cp.name}
-              </text>
-            </g>
-          );
-        })}
-        <g transform={`translate(${summit.x} ${summit.y})`}>
-          <path d="M0 6V-25H25V-10H0" stroke="#8b4c39" strokeWidth="3" fill="#d9654c" />
-          <text x="37" y="0" fill="#344f32" fontSize="20" fontWeight="800">
-            Puncak
-          </text>
-        </g>
-        {current === "mountain" && (
-          <g transform={`translate(${me.x} ${me.y})`}>
-            <circle r="11" fill="#2485a3" stroke="#fff" strokeWidth="4" />
-            <text
-              x="17"
-              y="-14"
-              fontSize="16"
-              fontWeight="800"
-              fill="#134e63"
-              stroke="#fff9e9"
-              strokeWidth="4"
-              paintOrder="stroke"
-            >
-              Kamu
-            </text>
-          </g>
-        )}
-      </svg>
-    </div>
   );
 }

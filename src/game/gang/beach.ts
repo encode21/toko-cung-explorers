@@ -21,7 +21,7 @@ export function gangCoastContains(x: number, z: number, end: number) {
 }
 
 /** Positive outside the grass plot, negative inside. */
-const edgeDistance = (x: number, z: number, end: number) =>
+export const edgeDistance = (x: number, z: number, end: number) =>
   Math.max(Math.abs(x) - LAND_HALF, LAND_START - z, z - end);
 
 /** Grass→sand blend over ~8 m with a wavy (not ruler-straight) edge, like the mountain coast. */
