@@ -16,6 +16,7 @@ import {
 } from "../src/game/club/venue-layout.ts";
 import {
   activeBooking,
+  CLUB_ROSTER,
   companionAtSeat,
   companionPose,
   PERFORMERS,
@@ -137,6 +138,16 @@ test("all paired armchairs are reachable from the side and rear aisles", (t) => 
   visitRow("club-gallery-right-");
 });
 
+test("the camera cannot pass through the low ceiling above either balcony landing", (t) => {
+  const world = club(t);
+  for (const side of [-1, 1]) {
+    const origin = { x: side * 14.45, y: main + 1.5 + feet, z: -16.4 };
+    const ray = new RAPIER.Ray(origin, { x: 0, y: 1, z: 0 });
+    const hit = world.castRay(ray, 3, true);
+    assert.ok(hit && Math.abs(origin.y + hit.timeOfImpact - (upper - 0.34)) < 0.01);
+  }
+});
+
 for (const side of [-1, 1]) {
   test(`side ${side} stairs connect the pit, gallery and upstairs bar both ways`, (t) => {
     const walk = walker(t, 30);
@@ -174,6 +185,13 @@ test("drinks and companion positions cover the club seats and exclude concert se
       canDrink({ sitting: true, sittingBenchId: seat.id, playerPos: seat.position }),
       false,
     );
+});
+
+test("only Sari and Alya are in the club while the other chibi performers are paused", () => {
+  assert.deepEqual(
+    CLUB_ROSTER.map((p) => p.id),
+    ["sari", "alya"],
+  );
 });
 
 test("a booking is visible only during an active member's paid time", () => {

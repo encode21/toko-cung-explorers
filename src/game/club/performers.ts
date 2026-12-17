@@ -59,6 +59,12 @@ export const PERFORMERS = [
 }[];
 export type Performer = (typeof PERFORMERS)[number];
 export type PerformerId = Performer["id"];
+
+// Keep Mika and the dancers off the floor and out of bookings until their chibi rigs are replaced.
+export const CLUB_ROSTER: readonly Performer[] = PERFORMERS.filter(
+  (p) => p.service !== "dance" && p.id !== "mika",
+);
+
 export interface Booking {
   performer: PerformerId;
   service: ClubService;

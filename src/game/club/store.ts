@@ -14,7 +14,7 @@ import { DEFAULT_MIKA_FOOTWEAR, type MikaFootwear } from "./companion-appearance
 import {
   activeBooking,
   companionAtSeat,
-  PERFORMERS,
+  CLUB_ROSTER,
   type PerformerId,
   type ClubService,
 } from "./performers";
@@ -112,6 +112,9 @@ export function clubCommand(action: string, extra: Record<string, unknown> = {})
         !state.inside ||
         state.outdoor ||
         !state.performersReady ||
+        !CLUB_ROSTER.some(
+          (p) => p.id === payload["performer"] && p.service === payload["service"],
+        ) ||
         game.pendingTeleport ||
         (payload["service"] === "cheers" &&
           (!game.sitting || game.sittingBenchId !== payload["seatId"]))
@@ -205,7 +208,6 @@ export async function hirePerformer(performer: PerformerId, service: ClubService
     !Number.isSafeInteger(price) ||
     price <= 0 ||
     price !== s.data?.performerRates?.[service] ||
-    !PERFORMERS.some((p) => p.id === performer && p.service === service) ||
     activeBooking(s.data, performer, now) ||
     (service === "cheers" &&
       (!game.sitting || !isClubSeat(seatId) || companionAtSeat(s.data, seatId, now)))

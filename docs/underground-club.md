@@ -8,7 +8,9 @@ Approach the street entrance at `(22, 0, 30.6)`. Each world channel shares one b
 
 The lounge has 40 player seats across the dance floor, gallery and balcony. Use the interaction prompt to sit and jump to stand. **Minum es jeruk** is available while seated or standing at either bar. The drink action is free and keeps the seat reserved during the sip.
 
-**Kru klub** offers three dancers and three drinking companions. Select a performer and confirm the Kas amount. The default rate for a 60-second booking is Rp10.000 for a dance and Rp5.000 for a companion. The companion stays at the booked seat if the player moves. Leaving the room ends the session early. The concert has no bookings.
+Drag to look up or down as in the city. The camera follows closer on both stairways to the balcony.
+
+**Kru klub** offers Sari and Alya as drinking companions. Mika and the three NPC dancers are temporarily unavailable. Select a companion and confirm the Kas amount. The default rate is Rp5.000 for 60 seconds. The companion stays at the booked seat if the player moves. Leaving the room ends the session early. The concert has no bookings.
 
 ## Booking backend
 

@@ -2090,12 +2090,12 @@ export function Player() {
     if (halteCeiling !== null && pitch.current > 0.12 && !look.y)
       pitch.current = THREE.MathUtils.damp(pitch.current, 0.12, 5, delta);
     inHalteCamera.current = halteCeiling !== null;
-    const indoor =
-      halteCeiling !== null ||
-      inside ||
-      inShowroom ||
-      isDungeonRoom() ||
-      (useClub.getState().inside && !useClub.getState().outdoor);
+    const club = useClub.getState();
+    const inClub = club.inside && !club.outdoor;
+    const indoor = halteCeiling !== null || inside || inShowroom || isDungeonRoom() || inClub;
+    // Both balcony stairwells turn back on themselves. Close in before the doorway.
+    const clubStairs = inClub && Math.abs(p.x) > 10.6 && p.z < -8.5;
+    const cameraBias = clubStairs ? 0.06 : CAM_COLLIDE_BIAS;
     const cameraCeiling =
       halteCeiling !== null
         ? halteCeiling - 0.25
@@ -2106,23 +2106,28 @@ export function Player() {
             : indoor
               ? STORE.wallHeight - 0.25
               : Infinity;
+    const closeUp = clubSeat || clubStairs;
     const targetDist =
-      (clubSeat ? 2.6 : saluting ? 3.35 : isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) *
+      (closeUp ? 2.6 : saluting ? 3.35 : isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) *
       useCameraZoom.getState().distance;
     camDist.current = faceStorefront
       ? targetDist
       : THREE.MathUtils.lerp(camDist.current, targetDist, 1 - Math.exp(-4 * delta));
 
     // Keep the whole body visible when construction collision shortens the camera boom.
-    const targetLift = isDungeonRoom() ? 1.1 : indoor ? 0.55 : 0.42;
+    const targetLift = isDungeonRoom() ? 1.1 : clubStairs ? 0.32 : indoor ? 0.55 : 0.42;
     focusLift.current = faceStorefront
       ? targetLift
       : THREE.MathUtils.damp(focusLift.current, targetLift, 5, delta);
     const focusY = p.y + focusLift.current;
     const focus = v.focus.set(p.x, focusY, p.z);
     // Below the horizon, tilt the lens instead of pushing the camera through the ground.
-    if (indoor) pitch.current = Math.max(0.12, pitch.current);
-    const orbitPitch = Math.max(0, pitch.current);
+    if (indoor && !inClub) pitch.current = Math.max(0.12, pitch.current);
+    // Raise the camera on the uphill side of each flight, keeping it low under the landing.
+    const divider = Math.abs(p.x) - 13.22;
+    const uphill = divider < 0 ? forward.z : -forward.z;
+    const viewPitch = pitch.current + (clubStairs ? 0.38 * Math.max(0, uphill) : 0);
+    const orbitPitch = Math.max(0, viewPitch);
     const cosPitch = Math.cos(orbitPitch);
     const sinPitch = Math.sin(orbitPitch);
     const ideal = v.ideal.set(
@@ -2153,17 +2158,17 @@ export function Player() {
           !(collider.parent()?.userData as { cameraPassThrough?: boolean } | undefined)
             ?.cameraPassThrough,
       );
-      if (hit) finalDist = Math.max(CAM_MIN_DIST, hit.time_of_impact - CAM_COLLIDE_BIAS);
+      if (hit) finalDist = Math.max(CAM_MIN_DIST, hit.time_of_impact - cameraBias);
     }
 
     // Lift the view over a pier when it blocks the splash or the swimmer.
     const byPier = water && water.depth > 1 && (swimming || (airborne && !flying)) && finalDist < 4;
-    if (byPier || (indoor && !isDungeonRoom() && finalDist < 1.8)) {
+    if (byPier || (indoor && !clubStairs && !isDungeonRoom() && finalDist < 1.8)) {
       const reach = byPier ? 3.4 : 2.1;
       for (const turn of byPier ? [0] : [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
         const candidate = v.safeDir.set(
           Math.sin(yaw.current + turn) * reach,
-          byPier ? 3.9 : Math.max(0.5, cameraCeiling - 0.2 - focusY),
+          byPier ? 3.9 : inClub ? 1.6 : Math.max(0.5, cameraCeiling - 0.2 - focusY),
           Math.cos(yaw.current + turn) * reach,
         );
         const length = candidate.length();
@@ -2183,7 +2188,7 @@ export function Player() {
           (collider) =>
             !(collider.parent()?.userData as { cameraPassThrough?: boolean })?.cameraPassThrough,
         );
-        const clear = hit ? Math.max(CAM_MIN_DIST, hit.time_of_impact - CAM_COLLIDE_BIAS) : length;
+        const clear = hit ? Math.max(CAM_MIN_DIST, hit.time_of_impact - cameraBias) : length;
         if (clear > finalDist + 0.4) {
           toCam.copy(candidate);
           idealLen = length;
@@ -2196,9 +2201,15 @@ export function Player() {
       idealLen > 0.001
         ? v.desired.copy(focus).addScaledVector(toCam, finalDist)
         : v.desired.copy(ideal);
+    // At the switchback, lift over the shoulder instead of swinging to the opposite flight.
+    if (clubStairs) {
+      const turning = p.z < -15.2 && Math.abs(divider) < 0.85;
+      if (turning) desired.z = Math.min(desired.z, -15.5);
+      if (turning || finalDist < 1.8) desired.y = Math.max(desired.y, focusY + 1.3);
+    }
 
-    const follow = 1 - Math.exp(-7 * delta);
-    const lookFollow = 1 - Math.exp(-9 * delta);
+    const follow = 1 - Math.exp((clubStairs ? -12 : -7) * delta);
+    const lookFollow = clubStairs ? follow : 1 - Math.exp(-9 * delta);
     // The exit cover has masked the turn. Start on the street side of the wall.
     if (faceStorefront) camPos.current.copy(desired);
     else camPos.current.lerp(desired, follow);
@@ -2206,7 +2217,7 @@ export function Player() {
     // Skip when already at the cast-safe ideal (no lerp travel through geometry).
     const safeDir = v.safeDir.copy(camPos.current).sub(focus);
     const safeLen = safeDir.length();
-    if (safeLen > 0.001 && Math.abs(safeLen - finalDist) > 0.02) {
+    if (safeLen > 0.001 && (clubStairs || Math.abs(safeLen - finalDist) > 0.02)) {
       safeDir.divideScalar(safeLen);
       const hit = world.castShape(
         focus,
@@ -2227,7 +2238,7 @@ export function Player() {
       if (hit)
         camPos.current
           .copy(focus)
-          .addScaledVector(safeDir, Math.max(CAM_MIN_DIST, hit.time_of_impact - CAM_COLLIDE_BIAS));
+          .addScaledVector(safeDir, Math.max(CAM_MIN_DIST, hit.time_of_impact - cameraBias));
     }
     if (gallery)
       camPos.current.z = Math.min(
@@ -2246,7 +2257,7 @@ export function Player() {
     else lookAt.current.lerp(focus, lookFollow);
     camera.position.copy(camPos.current);
     camera.lookAt(lookAt.current);
-    if (pitch.current < 0) camera.rotateX(-pitch.current);
+    if (viewPitch < 0) camera.rotateX(-viewPitch);
     if (visual.current)
       visual.current.visible = camera.position.distanceTo(v.focus.set(p.x, p.y + 0.6, p.z)) > 0.85;
     if (hitAge < 0.23) {

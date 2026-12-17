@@ -14,7 +14,7 @@ import { CompanionLooksContext } from "./companion-appearance";
 import {
   activeBooking,
   companionPose,
-  PERFORMERS,
+  CLUB_ROSTER,
   type Booking,
   type Performer,
 } from "./performers";
@@ -186,7 +186,7 @@ function Roster() {
   const data = useClub((s) => s.data);
   const [, refresh] = useState(0);
   const now = clubNow();
-  const roster = PERFORMERS.map((style) => ({
+  const roster = CLUB_ROSTER.map((style) => ({
     style,
     booking: activeBooking(data, style.id, now),
   }));

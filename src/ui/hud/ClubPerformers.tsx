@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MIKA_FOOTWEAR } from "@/game/club/companion-appearance";
 import { DANCE_LABELS } from "@/game/club/model";
 import {
-  PERFORMERS,
+  CLUB_ROSTER,
   activeBooking,
   companionAtSeat,
   type ClubService,
@@ -23,7 +23,8 @@ import { ClubMusicIcon } from "./ClubMusicIcon";
 import { WarungKasBalance } from "./WarungKasBalance";
 import "./club-performers.css";
 
-const services = ["dance", "cheers"] as const;
+const services = [...new Set(CLUB_ROSTER.map((p) => p.service))];
+const showMikaFootwear = CLUB_ROSTER.some((p) => p.id === "mika");
 const labels: Record<ClubService, string> = { dance: "Dance", cheers: "Teman minum" };
 
 function CrewIcon({ color = "currentColor" }: { color?: string }) {
@@ -104,11 +105,13 @@ function CrewPicker({ now, onClose }: { now: number; onClose: () => void }) {
   const rates = data?.performerRates;
   const member = data?.members[connectionId];
   const mine = member?.booking;
-  const active = mine && mine.endsAt > now ? PERFORMERS.find((p) => p.id === mine.performer) : null;
-  const selected = PERFORMERS.find((p) => p.id === order?.id);
+  const active =
+    mine && mine.endsAt > now ? CLUB_ROSTER.find((p) => p.id === mine.performer) : null;
+  const selected = CLUB_ROSTER.find((p) => p.id === order?.id);
   function bookingNotice() {
     if (!connected) return "Koneksi terputus. Menunggu tersambung kembali…";
     if (!member || member.expiresAt <= now) return "Menunggu data klub…";
+    if (mine && mine.endsAt > now && !active) return "Sesi kru sebelumnya masih aktif.";
     if (!rates) return "Pemesanan kru belum tersedia di server ini.";
     if (!performersReady) return "Menyiapkan kru klub…";
     if (!wallet) return walletError || "Memuat saldo Kas…";
@@ -191,7 +194,7 @@ function CrewPicker({ now, onClose }: { now: number; onClose: () => void }) {
               {rate != null && <span>{rupiah(rate)}</span>}
             </h3>
             <div className="club-crew-list">
-              {PERFORMERS.filter((p) => p.service === service).map((p) => {
+              {CLUB_ROSTER.filter((p) => p.service === service).map((p) => {
                 const until = activeBooking(data, p.id, now)?.endsAt;
                 const picked = (active?.id ?? selected?.id) === p.id;
                 return (
@@ -226,17 +229,19 @@ function CrewPicker({ now, onClose }: { now: number; onClose: () => void }) {
           </section>
         );
       })}
-      <section className="club-crew-footwear">
-        <h3>
-          Alas kaki Mika <small>Hanya terlihat olehmu</small>
-        </h3>
-        <GameChoice
-          label="Alas kaki Mika"
-          options={MIKA_FOOTWEAR}
-          value={mikaFootwear}
-          onChange={(footwear) => useClub.setState({ mikaFootwear: footwear })}
-        />
-      </section>
+      {showMikaFootwear && (
+        <section className="club-crew-footwear">
+          <h3>
+            Alas kaki Mika <small>Hanya terlihat olehmu</small>
+          </h3>
+          <GameChoice
+            label="Alas kaki Mika"
+            options={MIKA_FOOTWEAR}
+            value={mikaFootwear}
+            onChange={(footwear) => useClub.setState({ mikaFootwear: footwear })}
+          />
+        </section>
+      )}
     </GameModal>
   );
 }

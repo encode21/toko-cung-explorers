@@ -126,7 +126,8 @@ for (const side of [-1, 1]) {
   box(side * 12, -11.23, 2.4, 0.18, main, upper - 0.13);
   box(side * 10.65, -14.4, 0.24, 6.65, main, 10.56);
   box(side * 13.24, -17.76, 5.1, 0.24, main, 10.56);
-  box(side * 14.48, -13.25, 2.6, 4.1, upper - 0.34, upper);
+  // The low ceiling above the outer flight continues over the landing to the back wall.
+  box(side * 14.42, -14.4, 2.56, 6.54, upper - 0.34, upper);
   box(side * 14.48, -11.23, 2.6, 0.2, main + 3, 10.56);
   box(side * 12, -11.23, 2.4, 0.18, upper + 3, 10.56);
   // Booth seating and the round tables along the sunken lounge.
