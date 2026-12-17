@@ -1,6 +1,6 @@
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
-import { siteAt, SITES } from "@/game/venues/layout";
+import { basketballCamera, siteAt, SITES } from "@/game/venues/layout";
 import {
   footballFrame,
   useSports,
@@ -715,15 +715,20 @@ export function Player() {
       // Warung rooms are off the city grid: snapping to the nearest city walkway drops the player in the void.
       const warungTarget = warungSlotAt(target[0], target[2]) >= 0;
       const targetSite = siteAt(target[0], target[2]);
+      const targetGate = SITES.find(
+        (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
+      );
       if (targetSite) yaw.current = 0;
+      if (targetGate && isHomeRoom(position.x, position.z)) {
+        yaw.current = targetGate.yaw;
+        if (visual.current) visual.current.rotation.y = yaw.current + Math.PI;
+      }
       const monas = monasStop(target);
       if (monas >= 0) yaw.current = monas === 1 ? 0 : Math.PI;
       const exact =
         !!targetSite ||
         monas >= 0 ||
-        SITES.some(
-          (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
-        ) ||
+        !!targetGate ||
         elevated ||
         mountainTarget ||
         helipadTarget ||
@@ -801,7 +806,7 @@ export function Player() {
       if (round?.phase === "playing") {
         const athlete = round.players.find((p) => p.id === connectionId)!;
         const field = visitSite.fields[round.court]!;
-        const sign = athlete.team === 0 ? 1 : -1;
+        const sign = (round.basket ? round.serve : athlete.team) === 0 ? 1 : -1;
         const pad = getTouchDrive(),
           key = keys.current;
         const x = pad.active ? pad.moveX : Number(key.right) - Number(key.left);
@@ -816,7 +821,9 @@ export function Player() {
         rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
         rb.setTranslation(target, true);
         if (visual.current) visual.current.visible = false;
-        if (round.football) {
+        if (round.basket) {
+          basketballCamera(camera, ox, oz, sign);
+        } else if (round.football) {
           const frame = footballFrame(round, clock.elapsedTime);
           const self = frame.players.find((p) => p.id === connectionId)!;
           const view = footballCamera(self, frame.ball, sign, size.width / size.height);

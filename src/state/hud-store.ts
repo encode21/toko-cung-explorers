@@ -28,6 +28,7 @@ export type HudSheet =
   | "inventory"
   | "phone"
   | "home-computer"
+  | "home-games"
   | "warung"
   | "grosir"
   | "warung-community"

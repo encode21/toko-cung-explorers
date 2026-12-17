@@ -37,6 +37,7 @@ export type MapIconKind =
   | "market"
   | "plaza"
   | "stadium"
+  | "basketball"
   | "racket"
   | "workshop"
   | "monas"
@@ -121,6 +122,7 @@ const CITY_LANDMARK_ICONS = {
   "venue-fork": "racket",
   "venue-station": "racket",
   "venue-tennis": "racket",
+  "venue-basketball": "basketball",
 
   "venue-scbd": "plaza",
   "venue-semanggi": "plaza",

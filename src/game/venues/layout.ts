@@ -1,4 +1,12 @@
-type Sport = "padel" | "tennis" | "football" | "zoo";
+import type { Camera } from "three";
+
+// Keep both the shot clock and shooter between the score strip and timing meter.
+export function basketballCamera(camera: Camera, x: number, z: number, side: number) {
+  camera.position.set(x + side * 2.85, 2.22, z - side * 1.85);
+  camera.lookAt(x + side * 0.23, 1.58, z - side * 10.8);
+}
+
+type Sport = "padel" | "tennis" | "football" | "basketball" | "zoo";
 type XZ = readonly [number, number];
 
 function site<T extends string>(
@@ -16,10 +24,12 @@ function site<T extends string>(
   const price = sport === "zoo" ? 5000 : sport === "football" ? 150000 : 100000;
   const columns = Math.min(3, courts);
   const rows = courts ? Math.ceil(courts / columns) : 0;
-  const width =
-    sport === "zoo" ? 132 : sport === "football" ? 66 : sport === "tennis" ? 32 : columns * 16 + 8;
+  const singleCourt = sport === "tennis" || sport === "basketball";
+  const width = { basketball: 42, zoo: 132, football: 66, tennis: 32, padel: columns * 16 + 8 }[
+    sport
+  ];
   const depth =
-    sport === "zoo" ? 146 : sport === "football" ? 94 : sport === "tennis" ? 52 : rows * 29 + 16;
+    sport === "zoo" ? 146 : sport === "football" ? 94 : singleCourt ? 52 : rows * 29 + 16;
   const z = index * 300;
   const yaw = Math.atan2(gate[0] - center[0], gate[1] - center[1]);
   const fee = "Rp" + price.toLocaleString("id-ID");
@@ -28,6 +38,7 @@ function site<T extends string>(
     key,
     label,
     sport,
+    indoor: sport === "basketball" || sport === "padel",
     courts,
     price,
     fee,
@@ -47,10 +58,14 @@ function site<T extends string>(
     z,
     width,
     depth,
-    spawn: [-3000, 0.83, z + depth / 2 - 6] as [number, number, number],
+    spawn: [sport === "basketball" ? -2995 : -3000, 0.83, z + depth / 2 - 6] as [
+      number,
+      number,
+      number,
+    ],
     fields: Array.from({ length: courts }, (_, i) => ({
       x: ((i % columns) - (columns - 1) / 2) * 16,
-      z: (Math.floor(i / columns) - (rows - 1) / 2) * 29 - 4,
+      z: sport === "basketball" ? 0 : (Math.floor(i / columns) - (rows - 1) / 2) * 29 - 4,
     })),
   };
 }
@@ -150,6 +165,18 @@ export const SITES = [
     [0, 0],
     "#b33b38",
     7,
+  ),
+  site(
+    "basketball",
+    "Hall Basket GBK",
+    "Gelora Bung Karno · Jl. Gerbang Pemuda, Senayan",
+    "basketball",
+    1,
+    [-333, -302],
+    [-315, -302],
+    [26, 32],
+    "#204677",
+    8,
   ),
 ] as const;
 export type Site = (typeof SITES)[number];

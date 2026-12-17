@@ -552,7 +552,14 @@ Saat memilih **Naik** dari sisi yang jauh, karakter berjalan ke pintu kursinya l
 - Setiap pengeluaran yang sudah dikonfirmasi server muncul di `SpendingNotice` dengan ikon uang, nama dompet, tanda minus dan nominal penuh. Tampilkan jenis pengeluaran dari jurnal atau alasan tilang di atas nominal. Bila rincian kas belum tersedia, arahkan pemain ke Catatan kas. Notifikasi tidak menyerap sentuhan, menunggu layar perjalanan selesai dan menghormati pengaturan pengurangan gerakan.
 - **Rekap harian** memakai kartu putih krem, ilustrasi warung, teks cokelat dan tombol utama cyan. Tunda kartu selama notifikasi pengeluaran atau panel lain masih tampil.
 - **Bangku padel dan Ragunan** memakai aksi Duduk dan Berdiri yang sama dengan bangku kota. Pohon di sisi jalan dan jalur pengunjung memakai batang bercabang dan gugus daun. Semak median memakai helaian daun.
-- Di Ragunan tampilkan peta habitat. Di klub dan stadion tampilkan pemilih lapangan, lalu ganti dengan papan skor dan kontrol pertandingan selama bermain. Monas memakai pintu dan pemilih lantai lift di lokasi.
+- Di Ragunan tampilkan peta habitat. Monas memakai pintu dan pemilih lantai lift di lokasi.
+- Di klub padel, lapangan tenis, arena basket, dan stadion, kartu krem kiri atas berisi ilustrasi olahraga, nama tempat, dan aksi cyan **Pilih lapangan**. **Foto**, **Chat**, dan **Keluar** memakai ikon berwarna dan label pendek seperti HUD warung di kanan atas. **Handphone** tetap di kolom kanan pada posisi dan ukuran yang sama seperti di kota, saat berjalan maupun bertanding. Saat bertanding, pertahankan **Keluar** di kanan atas. Tampilkan skor kedua tim, penanda **Kamu**, nomor lapangan, serta giliran servis atau waktu tersisa. Sejajarkan tombol aksi dengan analog dan tampilkan pintasan keyboard di desktop.
+
+### Main Game di rumah
+
+- Tampilkan pintasan **Main Game** di samping cuaca selama pemain berada di rumah. Gunakan `GameModal` dengan kartu putih membulat, pratinjau arena, tombol info, **Panggil** kuning, dan empat gambar pilihan dengan centang hijau.
+- Untuk Padel, Tenis, Sepak Bola, dan Basket, gunakan tombol biru cyan dengan ikon uang `KasMoneyIcon` di kiri dan nominal tiket lokasi terpilih berwarna putih. Mengetuk harga mengantar pemain ke gerbang untuk konfirmasi pembayaran. **Panggil** menyiapkan draf ajakan di chat Dunia. Pemain sendiri yang mengirimnya.
+- Gunakan tampilan hall tertutup untuk pratinjau Basket. Di **Hall Basket GBK**, pemain bisa berkeliling dan memilih lawan bot atau teman. Saat duel, kamera mengikuti penembak. Tampilkan giliran, waktu, skor, dan zona hijau untuk tombol **Lempar** atau Spasi. Setiap pemain mendapat lima lemparan bebas.
 
 ### Garasi dan showroom Cung Motor
 

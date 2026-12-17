@@ -38,11 +38,18 @@ test("Monas shelters the full gallery, excluding the entrance, grounds and viewi
   assert.ok(!inMonasMuseum([MONAS.x, 4.83, MONAS.z + 34.5]));
 });
 
-test("eight gates, separate interiors, walkable returns and room for every court", () => {
-  assert.equal(new Set(SITES.map((v) => v.key)).size, 8);
+test("basketball and padel are sheltered, the other sports stay outdoors", () => {
+  const basket = SITES.find((s) => s.key === "basketball");
+  assert.equal(basket.label, "Hall Basket GBK");
+  assert.deepEqual(basket.fields, [{ x: 0, z: 0 }]);
+  for (const site of SITES) assert.equal(site.indoor, ["padel", "basketball"].includes(site.sport));
+});
+
+test("nine gates, separate interiors, walkable returns and room for every court", () => {
+  assert.equal(new Set(SITES.map((v) => v.key)).size, 9);
   assert.deepEqual(
     SITES.map((v) => v.courts),
-    [0, 9, 6, 3, 2, 2, 1, 1],
+    [0, 9, 6, 3, 2, 2, 1, 1, 1],
   );
   for (const site of SITES) {
     assert.equal(
@@ -53,8 +60,15 @@ test("eight gates, separate interiors, walkable returns and room for every court
     assert.equal(siteAt(site.returnPoint[0], site.returnPoint[2]), undefined);
     assert.ok(atGate(site, site.returnPoint));
     assert.ok(!atGate(site, site.spawn));
-    const w = site.sport === "football" ? 16 : 5.49;
-    const d = site.sport === "football" ? 25 : site.sport === "tennis" ? 11.9 : 10;
+    const w = site.sport === "football" ? 16 : site.sport === "basketball" ? 7.5 : 5.49;
+    const d =
+      site.sport === "football"
+        ? 25
+        : site.sport === "basketball"
+          ? 14
+          : site.sport === "tennis"
+            ? 11.9
+            : 10;
     for (const f of site.fields) {
       assert.ok(Math.abs(f.x) + w < site.width / 2 && Math.abs(f.z) + d < site.depth / 2);
       for (const g of site.fields)

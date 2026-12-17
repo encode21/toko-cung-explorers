@@ -22,6 +22,7 @@ import { ExplorePanel } from "./ExplorePanel";
 import { HelpPanel } from "./HelpPanel";
 import { PhoneAppScreen, PhonePanel } from "./PhonePanel";
 import { HomeComputerPanel } from "./HomeComputerPanel";
+import { HomeGamePanel } from "./HomeGamePanel";
 import { MissionsPanel } from "./MissionsPanel";
 import { CalendarApp } from "./CalendarApp";
 import { WeatherForecastPanel } from "./WeatherForecastPanel";
@@ -76,6 +77,10 @@ export function HudSheetHost() {
   const setSheet = useHud((s) => s.setSheet);
   if (!sheet || sheet === "club" || sheet === "dance") return null;
   if (sheet === "home-computer") return <HomeComputerPanel />;
+  if (sheet === "home-games")
+    return (
+      <HomeGamePanel onCloseAutoFocus={(event) => restoreHudFocus(event, "[data-home-games]")} />
+    );
   if (sheet === "grosir") return <GrosirDrawer />;
   if (sheet === "delivery")
     return (

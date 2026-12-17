@@ -168,7 +168,8 @@ export function GameCanvas() {
   const city = place?.art === "kota";
   const site = place?.art === "venue" ? siteByKey(place.key.split("/").pop()) : undefined;
   const museum = useGame((s) => inMonasMuseum(s.playerPos));
-  const outdoors = (city && !museum) || mountain || gang || (!!site && site.sport !== "padel");
+  const hall = site?.sport === "basketball";
+  const outdoors = (city && !museum) || mountain || gang || (!!site && !site.indoor);
   const runtime = editor.mode === "PLAYER";
   const tier = useRenderBudget(selectBudgetTier);
   const sharp = useRenderBudget((s) => s.sharp);
@@ -197,14 +198,19 @@ export function GameCanvas() {
         <color attach="background" args={[SKY]} />
         <fog attach="fog" args={[SKY, view.fogNear, view.fogFar]} />
 
-        {place && !dungeon && !club && <SceneEnvironment outdoor={outdoors} />}
+        {place && !dungeon && !club && (
+          // Keep the world clock running while the hall uses its own fixed floodlights.
+          <group visible={!hall}>
+            <SceneEnvironment outdoor={outdoors} />
+          </group>
+        )}
         {outdoors && (
           <>
             <Rain />
             <Rainbow />
           </>
         )}
-        {!low && (
+        {!low && !hall && (
           <Environment>
             <Lightformer
               intensity={1.6}

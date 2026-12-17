@@ -10,6 +10,7 @@ import { useProfile } from "@/identity/profile-store";
 import { avatarFromSeed } from "@/identity/avatar";
 import { connectionId } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
+import { Basketball } from "./Basketball";
 import { footballFrame, useSports } from "./sports";
 import { type Site } from "./layout";
 
@@ -53,6 +54,7 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
     speed = useRef(0);
   const hand = useMemo(() => new Vector3(), []);
   const foot = site.sport === "football";
+  const basket = site.sport === "basketball";
   useFrame(({ clock }, dt) => {
     const g = root.current;
     if (!a || !g) return;
@@ -84,6 +86,14 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
     );
     const phase = 1 - remaining / 10,
       reach = remaining > 0 ? Math.sin(phase * Math.PI) : 0;
+    if (basket) {
+      const holding = a.stroke !== "shot";
+      const lift = holding ? 1.18 : 0.16 + Math.min(1, remaining / 9) * 2.53;
+      arm?.rotation.set(-lift, sign * 0.26, sign * 0.07);
+      left?.rotation.set(-lift, -sign * 0.26, -sign * 0.07);
+      elbow?.rotation.set(holding ? -0.52 : 0, 0, 0);
+      return;
+    }
     if (foot) {
       if (!reach) return;
       if (a.keeper) {
@@ -121,7 +131,7 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
   return (
     <group ref={root}>
       <BaseAvatarV2 playerAvatar={!!a.id} avatar={avatar} speed={speed} sportPose={sportPose} />
-      {!foot && (
+      {!foot && !basket && (
         <group ref={racket} position={[0.33, 0.9, 0.15]}>
           <Racket tennis={site.sport === "tennis"} />
         </group>
@@ -130,7 +140,7 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
         <ringGeometry args={[0.42, self ? 0.65 : 0.53, 24]} />
         <meshBasicMaterial color={self ? "#ffe13b" : tint} />
       </mesh>
-      {a.id && (
+      {a.id && !basket && (
         <Billboard position={[0, 2.18, 0]}>
           <Text fontSize={0.32} color="white" outlineWidth={0.044} outlineColor={tint}>
             {self ? "Kamu" : (remote?.name ?? "Pemain")}
@@ -148,6 +158,7 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
     spin = useRef<Group>(null),
     shadow = useRef<Mesh>(null);
   const foot = site.sport === "football";
+  const basket = site.sport === "basketball";
   useFrame(({ clock }, dt) => {
     const match = useSports.getState().matches.find((m) => m.court === court);
     if (!match || !ball.current || !spin.current || !shadow.current) return;
@@ -171,22 +182,28 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
       ))}
       <group ref={ball}>
         <group ref={spin}>
-          <Model
-            groundAlign={false}
-            url={foot ? "/assets/world/football.glb" : "/assets/world/tennis-ball.glb"}
-          />
-        </group>
-        <Billboard>
-          <mesh renderOrder={5}>
-            <ringGeometry args={foot ? [0.27, 0.36, 24] : [0.15, 0.205, 24]} />
-            <meshBasicMaterial
-              color={foot ? "#fffbe5" : "#e6ff49"}
-              transparent
-              depthTest={false}
-              depthWrite={false}
+          {basket ? (
+            <Basketball />
+          ) : (
+            <Model
+              groundAlign={false}
+              url={foot ? "/assets/world/football.glb" : "/assets/world/tennis-ball.glb"}
             />
-          </mesh>
-        </Billboard>
+          )}
+        </group>
+        {!basket && (
+          <Billboard>
+            <mesh renderOrder={5}>
+              <ringGeometry args={foot ? [0.27, 0.36, 24] : [0.15, 0.205, 24]} />
+              <meshBasicMaterial
+                color={foot ? "#fffbe5" : "#e6ff49"}
+                transparent
+                depthTest={false}
+                depthWrite={false}
+              />
+            </mesh>
+          </Billboard>
+        )}
       </group>
       <mesh ref={shadow} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[0.22, 16]} />

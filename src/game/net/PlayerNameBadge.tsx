@@ -7,6 +7,7 @@ import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { useClub } from "@/game/club/store";
 import { useHome } from "@/game/home/store";
+import { playingSport, useSports } from "@/game/venues/sports";
 import { useWarung } from "@/game/warung/store";
 import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
@@ -252,13 +253,15 @@ function MeshPlayerNameBadge({
 
 export function LocalPlayerNameBadge({ height }: { height: number }) {
   const driving = useDriving();
+  const inMatch = useSports(playingSport);
   const profileName = useProfile((state) => state.profile?.displayName);
   const name = useNet((state) => state.name);
   const inWarung = useWarung((state) => !!state.inside);
   const inHome = useHome((state) => state.inside);
   const inShowroom = useGame((s) => isShowroomRoom(s.playerPos[0], s.playerPos[2]));
   const showroomIntro = useGameUi((s) => s.showroomIntro);
-  if (driving || inWarung || showroomIntro) return null;
+  // MatchView already labels the controlled athlete "Kamu".
+  if (driving || inWarung || showroomIntro || inMatch) return null;
   return (
     <PlayerNameBadge
       name={profileName || name || "Pengunjung"}

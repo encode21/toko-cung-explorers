@@ -104,6 +104,15 @@
   --side-menu-top: calc(max(12px, env(safe-area-inset-top, 0px)) + 88px);
   right: var(--side-menu-right-inset);
 }
+.mmo-phone-only {
+  top: min(
+    calc(
+      var(--side-menu-top) + var(--phone-slot) * (var(--side-button-height) + var(--side-menu-gap))
+    ),
+    calc(100% - var(--side-button-height) - var(--hud-bottom))
+  );
+  overflow: visible;
+}
 
 .mmo-side-menu::-webkit-scrollbar {
   display: none;

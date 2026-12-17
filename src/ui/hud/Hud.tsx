@@ -52,6 +52,7 @@ import { EnergyRuntime } from "@/game/energy/EnergyRuntime";
 import { PlayerStatus } from "./PlayerStatus";
 import { UtilityBar } from "@/ui/hud/UtilityBar";
 import { WeatherShortcut } from "./WeatherShortcut";
+import { HomeGameShortcut } from "./HomeGamePanel";
 import { ActionDock } from "@/ui/hud/ActionDock";
 import { useFeedSources } from "@/ui/hud/EventFeed";
 import { HudSheetHost } from "@/ui/hud/HudSheet";
@@ -149,6 +150,7 @@ export function Hud() {
               <>
                 {!dungeon && <ClubMusicControls />}
                 <div className="mmo-map-controls">
+                  {inHome && !visiting && !dungeon && <HomeGameShortcut />}
                   <WeatherShortcut />
                   {!inHome && !inShowroom && (
                     <span className="relative shrink-0">

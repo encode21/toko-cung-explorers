@@ -122,3 +122,58 @@ test("turning back and releasing movement keeps the ball on the facing side", ()
   assert.ok(m.ball.x < p.x);
   assert.equal(m.ball.z, p.z);
 });
+
+test("basketball alternates five throws apiece and only counts a hit at the rim once", () => {
+  const m = newMatch("basketball", 0, 2);
+  assert.equal(m.players.length, 2);
+  m.phase = "playing";
+  m.players[0].id = "blue";
+  m.players[1].id = "red";
+  const inputs = new Map([
+    ["blue", {}],
+    ["red", {}],
+  ]);
+  for (let turn = 0; turn < 10; turn++) {
+    assert.equal(m.serve, turn % 2);
+    assert.equal(m.basket.round, Math.floor(turn / 2) + 1);
+    assert.equal(m.basket.flight, 0);
+    assert.equal(m.basket.result, null);
+    const blue = m.serve === 0;
+    const first = m.score.slice();
+    const shooter = blue ? "blue" : "red";
+    inputs.get(blue ? "red" : "blue").action = "hit";
+    step(m, inputs);
+    assert.equal(m.basket.flight, 0);
+    if (blue) for (let i = 1; i < 23; i++) step(m, inputs);
+    for (let i = 1; i <= 62; i++) {
+      inputs.get(shooter).action = "hit";
+      step(m, inputs);
+      if (i < 32) assert.deepEqual(m.score, first);
+      if (i === 32) {
+        assert.equal(m.basket.result, blue ? "in" : "miss");
+        assert.equal(m.ball.y, 3.05);
+        assert.equal(Math.abs(m.ball.z), 12.425);
+      }
+    }
+    assert.deepEqual(m.score, [Math.floor(turn / 2) + 1, 0]);
+  }
+  assert.equal(m.phase, "finished");
+});
+
+test("basketball skips idle shooters, can draw, and bots play to completion", () => {
+  for (const bots of [false, true]) {
+    const m = newMatch("basketball", 0, 1);
+    if (!bots)
+      m.players.forEach((p) => {
+        p.id = String(p.team);
+      });
+    m.phase = "playing";
+    for (let i = 0; i < 3000 && m.phase === "playing"; i++) {
+      step(m, new Map());
+      if (i === 239 && !bots) assert.equal(m.basket.result, "timeout");
+    }
+    assert.equal(m.phase, "finished");
+    if (bots) assert.ok(m.score.some((n) => n > 0));
+    else assert.deepEqual(m.score, [0, 0]);
+  }
+});

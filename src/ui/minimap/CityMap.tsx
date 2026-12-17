@@ -158,7 +158,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     .filter(
       (s) =>
         !compact ||
-        (s.icon === "racket" && pixelsPerMeter >= 0.82) ||
+        ((s.icon === "racket" || s.icon === "basketball") && pixelsPerMeter >= 0.82) ||
         s.id === waypoint ||
         s.id === "active-quest" ||
         CITY_PINS.has(s.id) ||

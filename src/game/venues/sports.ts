@@ -22,6 +22,13 @@ export type Match = {
   size: number;
   phase: "lobby" | "playing" | "finished";
   football: boolean;
+  basket?: {
+    round: number;
+    aim: number;
+    target: number;
+    flight: number;
+    result: "in" | "miss" | "timeout" | null;
+  };
   score: [number, number];
   seconds: number;
   players: Athlete[];

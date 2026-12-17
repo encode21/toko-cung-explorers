@@ -173,6 +173,12 @@ try {
 
   for (const width of [1792, 844]) {
     await page.setViewportSize({ width, height: width === 844 ? 390 : 880 });
+    await page.evaluate(() => window.showVenue("city-dock"));
+    const phone = page.locator('[data-side-menu="right"] [data-side-action="phone"]');
+    // On resize the previous match phone can still be mounted until React commits the city HUD.
+    await page.locator('[data-side-menu="right"] [data-side-action="explore"]').waitFor();
+    const cityPhone = await phone.boundingBox();
+    assert(cityPhone);
     for (const site of SITES) {
       await page.evaluate((k) => window.showVenue(k, "ticket"), site.key);
       await page
@@ -213,12 +219,50 @@ try {
       await page.waitForFunction((k) => document.body.dataset.ready === k, site.key, {
         timeout: 17000,
       });
+      if (site.sport === "basketball") {
+        assert.equal(
+          await page.locator("body").getAttribute("data-hall"),
+          "covered",
+          "indoor court",
+        );
+      }
       if (site.courts) {
+        const menu = page.getByRole("navigation", { name: "Menu lapangan" });
+        await menu.getByText(site.label, { exact: true }).waitFor();
+        assert.deepEqual(await phone.boundingBox(), cityPhone, "phone stays in the city slot");
+        for (const name of ["Pilih lapangan", "Ambil foto", "Chat", "Handphone", "Keluar"]) {
+          const button = menu.getByRole("button", { name, exact: true });
+          const box = await button.boundingBox();
+          assert(box && box.width >= 44 && box.height >= 44, name + " must be touch-sized");
+          await button.click({ trial: true, timeout: 3000 });
+        }
         await page.getByRole("button", { name: "Pilih lapangan" }).click();
         await page.getByRole("button", { name: "Lawan Bot" }).waitFor();
+        assert.equal(
+          await page.locator(".visit-grid button").count(),
+          site.courts > 1 ? site.courts : 0,
+        );
+        await page.getByRole("button", { name: "Tim Merah" }).click();
+        assert.equal(
+          await page.getByRole("button", { name: "Tim Merah" }).getAttribute("aria-pressed"),
+          "true",
+        );
         await page.keyboard.press("Escape");
         await page.evaluate((k) => window.showVenue(k, "match"), site.key);
-        await page.locator(".visit-score").waitFor();
+        await page.locator(".visit-score").getByText("Kamu", { exact: true }).waitFor();
+        const basket = site.sport === "basketball";
+        assert.equal(await page.locator(".visit-actions button").count(), basket ? 1 : 2);
+        if (basket) {
+          await page.getByText("Bola 1 / 5").waitFor();
+          await page
+            .locator(".basket-aim")
+            .getByText(/Giliran kamu/)
+            .waitFor();
+          await page.getByRole("button", { name: "Lempar", exact: true }).click();
+        }
+        assert.deepEqual(await phone.boundingBox(), cityPhone, "phone stays put during play");
+        await phone.click({ trial: true, timeout: 3000 });
+        await page.getByRole("button", { name: "Keluar pertandingan" }).waitFor();
       }
       assert(
         await page.evaluate(() =>

@@ -19,12 +19,86 @@ type ArtworkKind =
   | "warung-work"
   | "warung-shop"
   | "warung-closed"
+  | "padel"
+  | "tennis"
+  | "basketball"
+  | "football"
   | "calendar";
 
 /** Small, local illustrations stay sharp at every HUD scale without image downloads. */
 export function HudMenuArtwork({ kind }: { kind: ArtworkKind }) {
   return (
     <svg className="mmo-menu-artwork" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      {(kind === "padel" || kind === "tennis") && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <g transform="rotate(38 30 32)">
+            <path d="M22 33l8 15 8-15" stroke="#226476" strokeWidth="4" />
+            <rect
+              x="26"
+              y="42"
+              width="8"
+              height="20"
+              rx="3"
+              fill="#f08666"
+              stroke="#984c34"
+              strokeWidth="2"
+            />
+            <path d="m28 49 4-2m-4 8 4-2" stroke="#ffdb9e" strokeWidth="2.5" />
+            <ellipse
+              cx="30"
+              cy="23"
+              rx="16"
+              ry="19"
+              fill="#2c8fa4"
+              stroke="#236278"
+              strokeWidth="2.5"
+            />
+            <ellipse
+              cx="30"
+              cy="23"
+              rx="12"
+              ry="15"
+              fill={kind === "padel" ? "#64d2dc" : "#fff8df"}
+            />
+            {kind === "padel" ? (
+              <path
+                d="M27 14h.1m6 0h.1M24 20h.1m6 0h.1m6 0h.1M24 26h.1m6 0h.1m6 0h.1M27 32h.1m6 0h.1"
+                stroke="#236278"
+                strokeWidth="3.5"
+              />
+            ) : (
+              <path
+                d="M24 11v24m6-26v28m6-26v24M21 15h18m-20 5h22m-22 6h22m-20 5h18"
+                stroke="#60b5b7"
+                strokeWidth="1.6"
+              />
+            )}
+            <path d="M17 21q1-10 10-14" stroke="#d7fcfd" strokeWidth="2.5" />
+          </g>
+          <circle cx="47" cy="47" r="10.5" fill="#d9ef64" stroke="#fff8df" strokeWidth="4" />
+          <circle cx="47" cy="47" r="10.5" stroke="#7f9d45" strokeWidth="2" />
+          <path d="M38 44q10 1 10 12m-2-18q1 8 10 10" stroke="#fffdf1" strokeWidth="2.5" />
+        </g>
+      )}
+      {kind === "basketball" && (
+        <g transform="rotate(-26 32 32)" stroke="#793519" strokeWidth="3">
+          <circle cx="32" cy="32" r="26" fill="#ff8734" />
+          <path d="M8 42Q34 56 56 23A25 25 0 0 1 8 42" fill="#e75524" stroke="none" />
+          <path d="M32 6v52M6 32h52M13 14Q32 32 13 50M51 14Q32 32 51 50" />
+          <path d="M18 16Q23 11 28 11" stroke="#ffda84" strokeLinecap="round" />
+        </g>
+      )}
+      {kind === "football" && (
+        <g stroke="#334e61" strokeLinejoin="round" strokeWidth="2.5" transform="rotate(-13 32 32)">
+          <circle cx="32" cy="32" r="26" fill="#fffdf2" />
+          <path d="M10 39a26 26 0 0 0 47-11q-9 25-47 11Z" fill="#cae5eb" stroke="none" />
+          <path
+            d="m32 21 11 8-4 13H25l-4-13ZM22 9l10 5 10-5Q32 4 22 9ZM6 30l8-9-1-6Q7 21 6 30Zm52 0-8-9 1-6q6 6 7 15ZM12 48l10 3 3 6q-9-3-13-9Zm40 0-10 3-3 6q9-3 13-9Z"
+            fill="#334e61"
+          />
+          <path d="M32 21v-7M21 29l-7-8m29 8 7-8M25 42l-3 9m17-9 3 9" />
+        </g>
+      )}
       {kind === "kulakan-book" && (
         <g strokeLinecap="round" strokeLinejoin="round">
           <circle cx="32" cy="32" r="29" fill="#f9d58b" />

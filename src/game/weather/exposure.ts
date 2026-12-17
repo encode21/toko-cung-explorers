@@ -1,4 +1,5 @@
 import { useGame } from "@/state/game-store";
+import { siteAt } from "@/game/venues/layout";
 import { isHomeRoom } from "@/game/home/model";
 import { useWarung } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
@@ -9,6 +10,7 @@ export function weatherSheltered() {
   const [x, , z] = useGame.getState().playerPos;
   const club = useClub.getState();
   return (
+    siteAt(x, z)?.indoor ||
     isHomeRoom(x, z) ||
     ["retail", "cashier", "warehouse"].includes(audioZoneAt(x, z)) ||
     !!useWarung.getState().inside ||

@@ -11,6 +11,7 @@ import { setAmbientRainDuck } from "./ambient-music";
 import { currentWeather } from "@/game/weather/store";
 import { useGame } from "@/state/game-store";
 import { useSceneTime } from "@/game/time/scene-time";
+import { siteAt } from "@/game/venues/layout";
 import { isHomeRoom } from "@/game/home/model";
 import { isMountainPosition } from "@/game/mountain/model";
 import { isGangPosition } from "@/game/gang/store";
@@ -154,6 +155,7 @@ function isIndoors(x: number, z: number) {
   const zone = audioZoneAt(x, z);
   const club = useClub.getState();
   return (
+    siteAt(x, z)?.indoor ||
     isHomeRoom(x, z) ||
     !!useWarung.getState().inside ||
     !!useUsaha.getState().inside ||

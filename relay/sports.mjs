@@ -37,16 +37,17 @@ function reset(m, team) {
 }
 export function newMatch(venue, court, size) {
   const football = venue === "gbk";
+  const basketball = venue === "basketball";
   const m = {
     venue,
     court,
     football,
     tennis: venue === "tennis",
-    size: football ? 5 : size,
+    size: football ? 5 : basketball ? 1 : size,
     phase: "lobby",
     host: null,
-    width: football ? 16 : venue === "tennis" ? (size === 1 ? 4.12 : 5.49) : 5,
-    length: football ? 25 : venue === "tennis" ? 11.9 : 10,
+    width: football ? 16 : basketball ? 7.5 : venue === "tennis" ? (size === 1 ? 4.12 : 5.49) : 5,
+    length: football ? 25 : basketball ? 14 : venue === "tennis" ? 11.9 : 10,
     tick: 0,
     ready: 0,
     score: [0, 0],
@@ -58,7 +59,84 @@ export function newMatch(venue, court, size) {
     for (let i = 0; i < m.size; i++)
       m.players.push({ id: null, team, slot: i, keeper: football && i === 4 });
   reset(m, 0);
+  if (basketball) {
+    m.basket = { round: 1, aim: -1, target: 0.28, flight: 0, result: null };
+    for (const p of m.players) p.z = -side(p.team) * 7.85;
+    prepareThrow(m, 0);
+  }
   return m;
+}
+// Each shooter faces the hoop at their end. Only the relay advances the meter
+// and decides where the ball crosses the rim, including on a disconnected turn.
+function prepareThrow(m, team) {
+  m.serve = team;
+  m.ready = m.tick;
+  m.seconds = 8;
+  m.players[team].stroke = null;
+  Object.assign(m.basket, { aim: -1, flight: 0, result: null });
+  Object.assign(m.ball, { x: 0, y: 1.13, z: -side(team) * 8.25 });
+}
+
+function freeThrow(m, inputs) {
+  const shot = m.basket,
+    shooter = m.players[m.serve],
+    b = m.ball;
+  const dir = -side(m.serve);
+  const hit = inputs.get(shooter.id)?.action === "hit";
+  for (const p of m.players) {
+    const input = inputs.get(p.id);
+    if (input) input.action = null;
+    if (p.swing) p.swing--;
+  }
+  if (!shot.flight) {
+    const elapsed = m.tick - m.ready;
+    m.seconds = Math.ceil((240 - elapsed) / 30);
+    shot.aim = 1 - Math.abs((elapsed % 96) - 48) / 24;
+    const botTick = 24 + Math.round(10 * Math.sin(m.ready + 3 * shot.round + m.serve));
+    if (elapsed >= 240) {
+      shot.result = "timeout";
+      shot.flight = 32;
+      return;
+    }
+    if (shooter.id ? !hit : elapsed < botTick) return;
+    shooter.stroke = "shot";
+    shooter.swing = 26;
+  }
+
+  const frame = ++shot.flight;
+  if (frame <= 32) {
+    // 32 ticks to the hoop at 3.05 m. The release starts at the shooter's hands.
+    const t = frame / 32;
+    b.x = shot.aim * 0.4 * t;
+    b.y = 1.58 + 1.47 * t + 5.58 * t * (1 - t);
+    b.z = dir * (8.25 + 4.175 * t);
+    if (frame === 32) {
+      const scored = Math.abs(shot.aim) <= shot.target;
+      if (scored) m.score[m.serve]++;
+      shot.result = scored ? "in" : "miss";
+      b.vx = scored ? 0 : Math.sign(b.x) * 2.3;
+      b.vy = scored ? -3.85 : 1.05;
+      b.vz = dir * (scored ? 0.24 : -1.7);
+    }
+  } else if (shot.result !== "timeout") {
+    b.x += b.vx * dt;
+    b.z += b.vz * dt;
+    b.y += b.vy * dt - 4.905 * dt * dt;
+    b.vy -= 9.81 * dt;
+    if (b.y < 0.22) {
+      b.y = 0.22;
+      b.vy *= -0.58;
+    }
+  }
+  if (frame < 62) return;
+  if (m.serve === 1) {
+    if (shot.round === 5) {
+      m.phase = "finished";
+      return;
+    }
+    shot.round++;
+  }
+  prepareThrow(m, 1 - m.serve);
 }
 function point(m, team) {
   m.score[team]++;
@@ -265,6 +343,7 @@ function football(m, inputs) {
 export function step(m, inputs) {
   if (m.phase !== "playing") return;
   m.tick++;
+  if (m.basket) return freeThrow(m, inputs);
   if (m.football) {
     m.seconds = Math.ceil((9000 - m.tick) / 30);
     if (m.tick >= 9000) {

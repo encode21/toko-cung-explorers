@@ -6,6 +6,7 @@ import { slab } from "./parts";
 import { OutdoorBatch } from "@/game/world/OutdoorBatch";
 import { RangeCull } from "@/game/world/RangeCull";
 import { EntryRing } from "@/game/home/EntryRing";
+import { BasketballEntrance } from "./Basketball";
 import { Landmarks } from "./Landmarks";
 import { SITES, type Site } from "./layout";
 
@@ -28,6 +29,38 @@ function Front({ site: v }: { site: Site }) {
       if (Math.abs(i) > 2.2) a.push(slab([i, h / 2, depth / 2 + 0.12], [0.22, h, 0.42], "#81694b"));
     for (let y = 6; y < h; y += 3.6)
       a.push(slab([0, y + 0.5, depth / 2], [span - 0.9, 2.45, 0.18], "#4e7381"));
+    if (v.sport === "basketball") {
+      const ridge = 3.4,
+        pitch = Math.atan2(ridge, span / 2);
+      // Recess the gable behind the roof trim and repeat the hall's steel ribs.
+      for (let i = 0; i < 16; i++) {
+        a.push(
+          slab(
+            [0, h + ((i + 0.5) * ridge) / 16, 0],
+            [span * (1 - i / 16), ridge / 16, depth],
+            "#364a64",
+          ),
+        );
+      }
+      for (const s of [-1, 1]) {
+        const length = Math.hypot(span / 2, ridge) + 0.85;
+        a.push({
+          ...slab([(s * span) / 4, h + ridge / 2 + 0.23, 0], [length, 0.5, depth + 1.2], "#1d3048"),
+          rz: -s * pitch,
+        });
+        for (let i = 0; i < 8; i++) {
+          const u = (i + 0.5) / 8;
+          const rise = ridge * (1 - u);
+          a.push(
+            slab(
+              [(s * u * span) / 2, h + rise / 2, depth / 2 + 0.13],
+              [0.16, rise, 0.29],
+              "#17293c",
+            ),
+          );
+        }
+      }
+    }
     return a;
   }, [span, depth, h, v]);
   return (
@@ -39,7 +72,7 @@ function Front({ site: v }: { site: Site }) {
         <group position={[x, 0, z]} rotation-y={v.yaw}>
           <OutdoorBatch items={parts} shadows={false} />
           <group position-z={depth / 2}>
-            <Landmarks name="clubhouse" />
+            {v.sport === "basketball" ? <BasketballEntrance /> : <Landmarks name="clubhouse" />}
           </group>
           <Text
             position={[0, 4.38, depth / 2 + 1.56]}
@@ -68,7 +101,8 @@ export function VenueFronts() {
         <EntryRing
           key={v.key}
           position={[...v.position]}
-          labelMinCameraDistance={7}
+          groundY={v.sport === "basketball" ? 0.036 : 0}
+          labelMinCameraDistance={v.sport === "basketball" ? 15 : 7}
           label={v.label + " · " + v.fee}
         />
       ))}

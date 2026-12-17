@@ -47,8 +47,10 @@ import { showSpending } from "@/state/spending";
 import { receiveTicket } from "@/game/traffic/police";
 import { useVisit, arrive, recoverVisit } from "@/game/venues/store";
 import { VenueHud } from "@/ui/hud/VenueHud";
+import { ActionDock } from "@/ui/hud/ActionDock";
+import "@/ui/hud/mobile-controls.css";
 import VenueScene from "@/game/venues/VenueScene";
-import { SITES } from "@/game/venues/layout";
+import { basketballCamera, SITES } from "@/game/venues/layout";
 import { useSports } from "@/game/venues/sports";
 import { footballCamera } from "@/game/venues/football-motion";
 import { connectionId } from "@/net/channel-store";
@@ -82,25 +84,39 @@ useChannels.setState({ playing: true, lease: { channel: "CHANNEL-01", connection
 const root = createRoot(document.querySelector("#root")!);
 function PhysicsCheck({ v }) {
   const { world, rapier } = useRapier();
-  useFrame(({ camera }) => {
+  useFrame(({ camera, scene }) => {
     if (useSports.getState().matches.length) {
       const f = v.fields[0];
       const { players, ball } = useSports.getState().matches[0];
       const view = v.key === "gbk" ? footballCamera(players[0], ball, 1, camera.aspect) : null;
       const cx = v.x + f.x + (view?.x ?? 0);
       const cz = v.z + f.z + (view?.z ?? 0);
-      camera.position.set(cx, view?.height ?? 11.5, cz + (view?.offset ?? 19));
-      camera.lookAt(cx, 0, cz);
+      if (v.sport === "basketball") basketballCamera(camera, cx, cz, 1);
+      else {
+        camera.position.set(cx, view?.height ?? 11.5, cz + (view?.offset ?? 19));
+        camera.lookAt(cx, 0, cz);
+      }
     }
+    if (document.body.dataset.ready === v.key) return;
     const [x, , z] = v.spawn;
     const hit = world.castRay(new rapier.Ray({ x, y: 1, z }, { x: 0, y: -1, z: 0 }), 2, true);
-    if (hit && Math.abs(hit.timeOfImpact - 1) < 0.1) document.body.dataset.ready = v.key;
+    if (!hit || Math.abs(hit.timeOfImpact - 1) >= 0.1) return;
+    if (v.sport === "basketball" && scene.getObjectByName("BasketballHall")) {
+      const ceiling = world.castRay(
+        new rapier.Ray({ x: v.x, y: 1, z: v.z }, { x: 0, y: 1, z: 0 }),
+        20,
+        true,
+      );
+      if (ceiling && ceiling.timeOfImpact > 6) document.body.dataset.hall = "covered";
+    }
+    document.body.dataset.ready = v.key;
   });
   return null;
 }
 function render(key: string, mode = "scene") {
   const v = SITES.find((s) => s.key === key);
   document.body.dataset.ready = "";
+  delete document.body.dataset.hall;
   if (v) {
     if (mode === "ticket") {
       const prev = SITES.find((s) => s.key === useVisit.getState().visit?.venue);
@@ -128,6 +144,7 @@ function render(key: string, mode = "scene") {
   root.render(
     <div
       className="world-viewport game-ui"
+      data-compact={window.innerHeight < 500}
       data-game-ui-root
       style={{ width: "100vw", height: "100dvh", position: "relative" }}
     >
@@ -144,8 +161,12 @@ function render(key: string, mode = "scene") {
               }}
             >
               <color attach="background" args={["#9cd6ff"]} />
-              <hemisphereLight intensity={1.6} />
-              <directionalLight position={[5, 10, -2]} intensity={1.4} />
+              {v.sport !== "basketball" && (
+                <>
+                  <hemisphereLight intensity={1.6} />
+                  <directionalLight position={[5, 10, -2]} intensity={1.4} />
+                </>
+              )}
               <Suspense fallback={null}>
                 <Physics>
                   <VenueScene site={v} />
@@ -154,8 +175,14 @@ function render(key: string, mode = "scene") {
               </Suspense>
             </Canvas>
           )}
-          <VenueHud />
+          <div className="mmo-hud pointer-events-none absolute inset-0">
+            <VenueHud />
+          </div>
         </>
+      ) : key === "city-dock" ? (
+        <div className="mmo-hud pointer-events-none absolute inset-0">
+          <ActionDock inHome={false} />
+        </div>
       ) : (
         <VehicleCollectionScreen title="Garasi" className="game-garasi-sheet" onClose={() => {}}>
           <GarasiPanel />

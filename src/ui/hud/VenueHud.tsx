@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Ticket as TicketIcon,
   Wallet,
@@ -6,9 +6,16 @@ import {
   LogOut,
   MessagesSquare,
   Map as MapIcon,
-  Trophy,
+  Bot,
+  Check,
+  ChevronRight,
+  MoveUpRight,
+  Shirt,
+  UsersRound,
+  Zap,
 } from "lucide-react";
 import { GameModal, GameButton } from "@/ui/game-ui/GamePanel";
+import { useTouchControls } from "@/hooks/use-touch";
 import { useVisit, visitCommand, recoverVisit } from "@/game/venues/store";
 import { siteByKey, HABITATS, type Site } from "@/game/venues/layout";
 import { ownMatch, useSports, sendSport, strike, type Match } from "@/game/venues/sports";
@@ -17,6 +24,11 @@ import { useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { connectionId, useChannels } from "@/net/channel-store";
+import { BasketballControls } from "./BasketballGame";
+import { HudMenuArtwork } from "./HudMenuArtwork";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { CityPhoneDock } from "./ActionDock";
+import "./side-menus.css";
 import "./venue-hud.css";
 
 const money = (n: number) => "Rp" + n.toLocaleString("id-ID");
@@ -116,18 +128,48 @@ function ZooMap({ large = false }: { large?: boolean }) {
     </svg>
   );
 }
-function Board({ match }: { match: Match }) {
+function CourtShortcuts({
+  children,
+  onExit,
+  busy,
+  match,
+}: {
+  children?: ReactNode;
+  onExit: () => void;
+  busy?: boolean;
+  match?: boolean;
+}) {
+  return (
+    <div className="court-shortcuts">
+      {children}
+      <button
+        type="button"
+        className="mmo-side-button"
+        aria-label={match ? "Keluar pertandingan" : "Keluar"}
+        aria-haspopup={match ? undefined : "dialog"}
+        disabled={busy}
+        onClick={onExit}
+      >
+        <HudMenuArtwork kind="warung-exit" />
+        <span className="mmo-side-label">Keluar</span>
+      </button>
+    </div>
+  );
+}
+
+function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "zoo"> }) {
   const me = match.players.find((p) => p.id === connectionId)!;
   const host = match.host === connectionId;
   const roster = useNet((s) => s.roster);
   const football = match.football;
+  const basketball = !!match.basket;
   const playing = match.phase === "playing";
   const leave = () => sendSport("leave");
   useEffect(() => {
     if (!playing) return;
     const key = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.code === "KeyE") strike(football ? "pass" : "power");
+      if (!basketball && e.code === "KeyE") strike(football ? "pass" : "power");
       if (e.code === "Space") {
         e.preventDefault();
         e.stopPropagation();
@@ -136,7 +178,7 @@ function Board({ match }: { match: Match }) {
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [football, playing]);
+  }, [basketball, football, playing]);
   const score = match.score.join(" – ");
   if (!playing) {
     const done = match.phase === "finished";
@@ -152,10 +194,12 @@ function Board({ match }: { match: Match }) {
         title={title}
         subtitle={"Lapangan " + (match.court + 1) + " · Tim " + teamName[me.team]}
         onClose={leave}
-        className="game-light visit-modal"
+        className="game-light visit-modal court-modal"
         footer={
           <>
-            <GameButton onClick={leave}>Kembali ke lapangan</GameButton>
+            <GameButton className={host ? "game-button-soft" : ""} onClick={leave}>
+              Kembali ke lapangan
+            </GameButton>
             {host && (
               <GameButton onClick={() => sendSport(done ? "replay" : "start")}>
                 {done ? "Main lagi" : "Mulai"}
@@ -165,10 +209,13 @@ function Board({ match }: { match: Match }) {
         }
       >
         <div className="visit-content">
-          <div className="visit-row">
+          <div className="visit-row court-roster">
             {teamName.map((t, i) => (
-              <div key={t}>
-                <strong>{t}</strong>
+              <div key={t} data-team={i}>
+                <strong>
+                  <Shirt aria-hidden size={18} />
+                  {t}
+                </strong>
                 {match.players
                   .filter((p) => p.team === i)
                   .map((p) => (
@@ -193,42 +240,63 @@ function Board({ match }: { match: Match }) {
     );
   }
   const serving = match.serve === me.team && me.slot === 0;
+  const status = match.basket
+    ? "Bola " + match.basket.round + " / 5"
+    : football
+      ? Math.floor(match.seconds / 60) + ":" + String(match.seconds % 60).padStart(2, "0")
+      : serving
+        ? "Servis kamu"
+        : match.serve >= 0
+          ? "Servis " + teamName[match.serve]
+          : "7 poin";
+  const PowerIcon = football ? MoveUpRight : Zap;
   return (
     <>
-      <header className="visit-score">
-        <strong>{score}</strong>
-        <span>
-          {teamName[me.team]} ·{" "}
-          {football
-            ? Math.floor(match.seconds / 60) + ":" + String(match.seconds % 60).padStart(2, "0")
-            : serving
-              ? "Servis kamu"
-              : match.serve >= 0
-                ? "Servis " + teamName[match.serve]
-                : "7 poin"}
-        </span>
-        <button onClick={leave} aria-label="Keluar pertandingan">
-          <LogOut size={17} />
-        </button>
+      <header className="visit-score court-score" aria-label="Skor pertandingan">
+        {teamName.map((name, team) => (
+          <div key={name} className="court-score-team" data-team={team}>
+            <span>
+              {name}
+              {me.team === team && <small>Kamu</small>}
+            </span>
+            <strong>{match.score[team]}</strong>
+          </div>
+        ))}
+        <div className="court-score-info">
+          <span>Lapangan {match.court + 1}</span>
+          <strong>{status}</strong>
+        </div>
       </header>
-      <div className="visit-actions">
-        <button
-          onPointerDown={() => strike(football ? "pass" : "power")}
-          onClick={(e) => {
-            if (!e.detail) strike(football ? "pass" : "power");
-          }}
-        >
-          {football ? "Oper" : "Smash"} <small>E</small>
-        </button>
-        <button
-          onPointerDown={() => strike(football ? "power" : "hit")}
-          onClick={(e) => {
-            if (!e.detail) strike(football ? "power" : "hit");
-          }}
-        >
-          {football ? "Tembak" : serving ? "Servis" : "Pukul"} <small>Spasi</small>
-        </button>
-      </div>
+      <CourtShortcuts onExit={leave} match />
+      <CityPhoneDock />
+      {match.basket ? (
+        <BasketballControls shot={match.basket} seconds={match.seconds} turn={serving} />
+      ) : (
+        <div className="visit-actions" role="group" aria-label="Aksi pertandingan">
+          <button
+            type="button"
+            aria-keyshortcuts="E"
+            onPointerDown={() => strike(football ? "pass" : "power")}
+            onClick={(e) => {
+              if (!e.detail) strike(football ? "pass" : "power");
+            }}
+          >
+            <PowerIcon aria-hidden strokeWidth={2.5} />
+            {football ? "Oper" : "Smash"} <kbd aria-hidden>E</kbd>
+          </button>
+          <button
+            type="button"
+            aria-keyshortcuts="Space"
+            onPointerDown={() => strike(football ? "power" : "hit")}
+            onClick={(e) => {
+              if (!e.detail) strike(football ? "power" : "hit");
+            }}
+          >
+            <HudMenuArtwork kind={sport} />
+            {football ? "Tembak" : serving ? "Servis" : "Pukul"} <kbd aria-hidden>Spasi</kbd>
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -240,13 +308,31 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
     ready = useSports((s) => s.venue === site.key);
   const m = list.find((r) => r.court === court);
   const football = site.sport === "football";
+  const touch = useTouchControls();
+  const basketball = site.sport === "basketball";
+  const instructions = basketball
+    ? (touch ? "Ketuk Lempar" : "Tekan Spasi") +
+      " saat penanda ada di zona hijau. Kamu punya 8 detik per giliran. Tiap bola masuk bernilai 1 poin."
+    : football
+      ? touch
+        ? "Dekati bola untuk menggiring atau merebutnya. Arahkan dengan joystick, lalu ketuk Oper atau Tembak."
+        : "Dekati bola untuk menggiring atau merebutnya. Arahkan dengan WASD, tekan E untuk mengoper atau Spasi untuk menembak."
+      : touch
+        ? "Arahkan dengan joystick. Ketuk Servis atau Pukul. Gunakan Smash saat bola tinggi."
+        : "Arahkan dengan WASD. Tekan Spasi untuk servis atau memukul, E untuk smash saat bola tinggi.";
   const enter = (action: string) => sendSport(action, { court, size, team });
   return (
     <GameModal
       title={site.label}
-      subtitle={football ? "5 lawan 5 · 5 menit atau 5 gol" : "Tim pertama meraih 7 poin menang"}
+      subtitle={
+        basketball
+          ? "1 lawan 1 · 5 lemparan bebas per pemain"
+          : football
+            ? "5 lawan 5 · 5 menit atau 5 gol"
+            : "Tim pertama meraih 7 poin menang"
+      }
       onClose={close}
-      className="game-light visit-modal"
+      className="game-light visit-modal court-modal"
       footer={
         m?.phase === "playing" ? (
           <GameButton onClick={close}>Tonton di tepi lapangan</GameButton>
@@ -256,30 +342,37 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
           </GameButton>
         ) : (
           <>
-            <GameButton disabled={!ready} onClick={() => enter("solo")}>
-              Lawan Bot
+            <GameButton
+              className="game-button-soft"
+              disabled={!ready}
+              onClick={() => enter("solo")}
+            >
+              <Bot size={19} aria-hidden /> Lawan Bot
             </GameButton>
             <GameButton disabled={!ready} onClick={() => enter("create")}>
-              Main Bareng
+              <UsersRound size={18} aria-hidden /> Main Bareng
             </GameButton>
           </>
         )
       }
     >
-      <div className="visit-content">
+      <div className="visit-content court-options">
         {!ready && <p role="status">Menunggu koneksi pertandingan…</p>}
         {site.courts > 1 && (
-          <div className="visit-grid">
+          <div className="visit-grid" role="group" aria-label="Lapangan">
             {site.fields.map((_, i) => {
               const current = list.find((r) => r.court === i);
+              const pink = site.key === "kemang" && i === 5;
               return (
                 <button key={i} aria-pressed={court === i} onClick={() => choose(i)}>
-                  #{i + 1}{" "}
+                  <span className="court-number" data-pink={pink || undefined}>
+                    {i + 1}
+                  </span>
                   {current
                     ? current.phase === "lobby"
                       ? "Gabung"
                       : current.score.join(" – ")
-                    : site.key === "kemang" && i === 5
+                    : pink
                       ? "Pink"
                       : "Kosong"}
                 </button>
@@ -287,39 +380,40 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
             })}
           </div>
         )}
-        {!football &&
-          (!m ? (
-            <div className="visit-row">
-              {["Tunggal", "Ganda"].map((t, i) => (
-                <button key={t} aria-pressed={size === i + 1} onClick={() => format(i + 1)}>
-                  {t}
+        <div className="court-settings">
+          {!football &&
+            !basketball &&
+            (!m ? (
+              <div className="visit-row" role="group" aria-label="Format pertandingan">
+                {["Tunggal", "Ganda"].map((t, i) => (
+                  <button key={t} aria-pressed={size === i + 1} onClick={() => format(i + 1)}>
+                    {size === i + 1 && <Check size={16} strokeWidth={3} aria-hidden />}
+                    {t}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <b>
+                {m.size === 2 ? "Ganda" : "Tunggal"} · {m.score.join(" – ")}
+              </b>
+            ))}
+          {(!m || m.phase === "lobby") && (
+            <div className="visit-row" role="group" aria-label="Pilih tim">
+              {teamName.map((t, i) => (
+                <button key={t} data-team={i} aria-pressed={team === i} onClick={() => pick(i)}>
+                  <Shirt size={18} aria-hidden />
+                  Tim {t}{" "}
+                  {m &&
+                    "· " +
+                      m.players.filter((p) => p.team === i && p.id).length +
+                      "/" +
+                      (football ? 4 : m.size)}
                 </button>
               ))}
             </div>
-          ) : (
-            <b>
-              {m.size === 2 ? "Ganda" : "Tunggal"} · {m.score.join(" – ")}
-            </b>
-          ))}
-        {(!m || m.phase === "lobby") && (
-          <div className="visit-row">
-            {teamName.map((t, i) => (
-              <button key={t} aria-pressed={team === i} onClick={() => pick(i)}>
-                Tim {t}{" "}
-                {m &&
-                  "· " +
-                    m.players.filter((p) => p.team === i && p.id).length +
-                    "/" +
-                    (football ? 4 : m.size)}
-              </button>
-            ))}
-          </div>
-        )}
-        <p>
-          {football
-            ? "Dekati bola untuk menggiring atau merebutnya. Arahkan dengan joystick atau WASD. E mengoper, Spasi menembak."
-            : "Arahkan dengan joystick atau WASD. Spasi untuk servis dan pukulan, E untuk smash saat bola tinggi."}
-        </p>
+          )}
+          <p>{instructions}</p>
+        </div>
       </div>
     </GameModal>
   );
@@ -331,7 +425,6 @@ function Inside({ site }: { site: Site }) {
   const match = useSports(ownMatch);
   const [panel, open] = useState<"map" | "exit" | "play" | null>(null);
   const close = () => open(null);
-  const zoo = site.sport === "zoo";
   const photo = () => {
     useVisit.setState({ board: null });
     useHud.getState().setSheet("camera");
@@ -360,10 +453,10 @@ function Inside({ site }: { site: Site }) {
   }, [match]);
   if (sheet) return null;
   if (!connected) return <div className="visit-score">Menyambungkan kembali…</div>;
-  if (match)
+  if (match && site.sport !== "zoo")
     return (
-      <section data-hud-control className="visit-hud">
-        <Board match={match} />
+      <section data-hud-control className="visit-hud court-hud">
+        <Board match={match} sport={site.sport} />
       </section>
     );
   if (board !== null) {
@@ -414,20 +507,56 @@ function Inside({ site }: { site: Site }) {
         </div>
       </GameModal>
     );
+  if (site.sport !== "zoo")
+    return (
+      <nav className="visit-hud court-hud" data-hud-control aria-label="Menu lapangan">
+        <div className="court-tools">
+          <button
+            type="button"
+            className="court-picker"
+            aria-label="Pilih lapangan"
+            aria-description={site.label}
+            aria-haspopup="dialog"
+            onClick={() => open("play")}
+          >
+            <HudMenuArtwork kind={site.sport} />
+            <span>
+              <strong>{site.label}</strong>
+              <span className="court-picker-action">
+                Pilih lapangan <ChevronRight size={14} strokeWidth={3} aria-hidden />
+              </span>
+            </span>
+          </button>
+          <CourtShortcuts onExit={() => open("exit")} busy={busy}>
+            <button
+              type="button"
+              className="mmo-side-button"
+              aria-label="Ambil foto"
+              onClick={photo}
+            >
+              <PhoneAppArtwork kind="camera" />
+              <span className="mmo-side-label">Foto</span>
+            </button>
+            <button
+              type="button"
+              className="mmo-side-button court-chat"
+              onClick={() => useHud.getState().setSheet("chat")}
+            >
+              <PhoneAppArtwork kind="cungchat" />
+              <span className="mmo-side-label">Chat</span>
+            </button>
+          </CourtShortcuts>
+        </div>
+        <CityPhoneDock />
+      </nav>
+    );
   return (
     <section className="visit-hud" data-hud-control>
       <nav className="visit-bar">
-        {zoo ? (
-          <button aria-label="Peta Ragunan" onClick={() => open("map")}>
-            <MapIcon size={18} />
-            Ragunan
-          </button>
-        ) : (
-          <button onClick={() => open("play")}>
-            <Trophy size={18} />
-            Pilih lapangan
-          </button>
-        )}
+        <button aria-label="Peta Ragunan" onClick={() => open("map")}>
+          <MapIcon size={18} />
+          Ragunan
+        </button>
         <button aria-label="Ambil foto" onClick={photo}>
           <Camera size={19} />
         </button>
@@ -439,15 +568,9 @@ function Inside({ site }: { site: Site }) {
           Keluar
         </button>
       </nav>
-      {zoo && (
-        <button
-          className="visit-mini"
-          onClick={() => open("map")}
-          aria-label="Perbesar peta habitat"
-        >
-          <ZooMap />
-        </button>
-      )}
+      <button className="visit-mini" onClick={() => open("map")} aria-label="Perbesar peta habitat">
+        <ZooMap />
+      </button>
     </section>
   );
 }

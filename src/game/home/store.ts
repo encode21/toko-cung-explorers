@@ -5,6 +5,7 @@ import { enterGang, useGang } from "@/game/gang/store";
 import { useProlog } from "@/game/prolog/store";
 import { canLeaveHome, HOME_SPOTS, homeWorld } from "./model";
 import { CITY_GANG_GATE, cityHalteArrival } from "@/game/gang/model";
+import type { Site } from "@/game/venues/layout";
 import {
   beginTravelRequest,
   travelRequestCurrent,
@@ -31,6 +32,18 @@ export function enterHome() {
   useGame.setState({ waypoint: null, pendingTeleport: homeWorld(HOME_SPOTS.spawn) });
   finishTravelRequest(request);
 }
+/** Stop outside the venue. The regular gate interaction still handles ticket payment and entry. */
+export function travelToCourt(site: Site) {
+  const home = useHome.getState();
+  if (!home.inside || home.leaving || !site.courts || !canLeaveHome(useProlog.getState().data))
+    return;
+  const request = beginTravelRequest("Menuju " + site.label, "Beli tiket di gerbang", "kota", 900);
+  useHud.getState().setSheet(null);
+  useHome.setState({ inside: false });
+  useGame.setState({ waypoint: null, pendingTeleport: site.returnPoint, nearby: null });
+  finishTravelRequest(request);
+}
+
 /** The door opens onto the player's own teras (gang arrival defaults to the own house). */
 export async function leaveHome() {
   if (useHome.getState().leaving) return;

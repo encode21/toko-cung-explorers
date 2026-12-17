@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useAccount } from "@/auth/useSession";
 import { useProlog } from "@/game/prolog/store";
 import { DeliveryShortcut } from "./DeliveryShortcut";
@@ -34,14 +34,37 @@ const MENUS = {
   ],
 } as const;
 
+function useCityMenu() {
+  const inProlog = useProlog((s) => !!s.data && !s.data.completedAt);
+  const mountain = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
+  const right = MENUS.right.filter(
+    ({ id }) => (!inProlog || id !== "daily-login") && (!mountain || id !== "explore"),
+  );
+  return { inProlog, right };
+}
+
+/** Keep the phone in its city slot without mounting the other city actions. */
+export function CityPhoneDock() {
+  const { right } = useCityMenu();
+  const slot = right.findIndex(({ id }) => id === "phone");
+  return (
+    <div
+      className="mmo-side-menu mmo-side-menu-right mmo-phone-only"
+      data-side-menu="right"
+      style={{ "--phone-slot": slot } as CSSProperties}
+    >
+      <PhoneShortcut onClick={() => useHud.getState().setSheet("phone")} />
+    </div>
+  );
+}
+
 /** Floating side shortcuts leave the centre of the world and movement controls clear. */
 export function ActionDock({ inHome }: { inHome: boolean }) {
   const dungeon = useDungeon((s) => !!s.data?.instance);
-  const mountain = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
+  const { inProlog, right } = useCityMenu();
   const sheet = useHud((s) => s.sheet);
   const accountId = useAccount((s) => s.user?.id ?? null);
   const hintId = useId();
-  const inProlog = useProlog((s) => !!s.data && !s.data.completedAt);
   const fishing = useFishing((s) => s.open);
   const harvesting = useEasyJobs((s) => !!s.harvest);
   const eligibleHint =
@@ -94,11 +117,9 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
               {!sheet && <StopGuidanceButton />}
             </>
           )}
-          {MENUS[side]
+          {(side === "right" ? right : MENUS.left)
             .filter(
               ({ id }) =>
-                (!inProlog || id !== "daily-login") &&
-                (!mountain || id !== "explore") &&
                 (!inHome || id === "daily-missions" || id === "phone") &&
                 (!dungeon || id === "phone") &&
                 (!driving || side === "left" || id === "phone"),

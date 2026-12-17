@@ -37,11 +37,8 @@
   gap: 14px;
   white-space: nowrap;
 }
-.visit-score strong {
-  font-size: 21px;
-}
-.visit-hud button,
-.visit-modal .visit-content button {
+.visit-bar button,
+.visit-hud .visit-mini {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -64,27 +61,250 @@
   color: white;
   box-shadow: inset 0 -3px #0a5162;
 }
+
+/* The court name and its action share one target. Gaps stay open to camera gestures. */
+.court-hud {
+  --court-top: max(10px, var(--game-edge-top));
+  --court-right: max(14px, var(--game-edge-right));
+  color: #6b4a33;
+  pointer-events: none;
+}
+.court-tools,
+.court-shortcuts {
+  --side-artwork-size: clamp(42px, 5.3vw, 54px);
+  --side-menu-width: clamp(52px, 6.5vw, 68px);
+  --side-button-height: calc(var(--side-artwork-size) + 10px);
+}
+.court-tools {
+  position: absolute;
+  top: var(--court-top);
+  left: max(14px, var(--game-edge-left));
+  right: var(--court-right);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.court-picker,
+.court-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  background: #fbf4e9;
+  border: 2px solid #fffaf0;
+  box-shadow: 0 3px 8px #38291930;
+}
+.court-picker {
+  min-width: 0;
+  min-height: 52px;
+  padding-right: 16px;
+  border-radius: 36px 18px 18px 36px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  text-align: left;
+}
+.court-picker .mmo-menu-artwork {
+  width: var(--side-artwork-size);
+  height: var(--side-artwork-size);
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffe1a3;
+  filter: none;
+}
+.court-picker > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  min-width: 0;
+  gap: 3px;
+}
+.court-picker strong {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(13px, 1.5vw, 15px);
+  line-height: 1.25;
+}
+.court-picker-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px 3px 9px;
+  border-radius: 12px;
+  background: #39bedc;
+  color: #103f50;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.court-picker:hover .court-picker-action {
+  background: #67d0e6;
+}
+.court-shortcuts {
+  display: flex;
+  flex: none;
+}
+.court-shortcuts .mmo-side-button {
+  flex: 0 0 var(--side-menu-width);
+  justify-content: flex-start;
+  height: var(--side-button-height);
+  touch-action: manipulation;
+}
+.court-hud .phone-app-artwork {
+  flex: none;
+  width: var(--side-artwork-size);
+  height: var(--side-artwork-size);
+  padding: 3px;
+  border-radius: 50%;
+  background: #ffe1a3;
+  filter: drop-shadow(0 3px 1px #21394c80);
+}
+.court-chat .phone-app-artwork {
+  background: #e7d7f7;
+}
+.court-shortcuts .mmo-side-button .mmo-side-label {
+  min-height: 0;
+  max-width: none;
+  margin-top: -5px;
+  font-size: 11px;
+  line-height: 1.1;
+  color: white;
+  -webkit-text-stroke: 4px #4a2c18;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 #331c0e;
+  position: relative;
+}
+.court-hud button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.court-hud button:focus-visible,
+.court-modal button:focus-visible {
+  outline: 3px solid #12768c;
+  outline-offset: 2px;
+}
+.court-picker:active,
+.visit-actions button:active {
+  transform: translateY(2px);
+}
+
+/* Keep the scoreboard clear of the movement and match controls. */
+.court-score + .court-shortcuts {
+  position: absolute;
+  top: var(--court-top);
+  right: var(--court-right);
+}
+.court-score {
+  top: var(--court-top);
+  border-radius: 20px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.15;
+}
+.court-hud [data-team="0"],
+.court-modal [data-team="0"] {
+  --team-bg: #d7f1fb;
+  --team-ink: #21598c;
+  --team-shirt: #51a9e3;
+}
+.court-hud [data-team="1"],
+.court-modal [data-team="1"] {
+  --team-bg: #fbe4d8;
+  --team-ink: #8f493b;
+  --team-shirt: #f67867;
+}
+.court-score-team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 80px;
+  min-height: 42px;
+  padding: 4px 10px;
+  color: var(--team-ink);
+  background: var(--team-bg);
+  border-radius: 14px;
+  font-size: 12px;
+}
+.court-score-team[data-team="1"] {
+  order: 1;
+  flex-direction: row-reverse;
+}
+.court-score-team strong {
+  font-size: 23px;
+}
+.court-score-team small,
+.court-score-info span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+}
+.court-score-info {
+  min-width: 90px;
+}
+.court-score-info strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
 .visit-actions {
-  bottom: max(46px, env(safe-area-inset-bottom));
-  right: max(36px, env(safe-area-inset-right));
-  gap: 16px;
+  top: var(--mobile-control-center, 75%);
+  transform: translateY(-50%);
+  right: max(6%, var(--game-edge-right));
+  gap: 14px;
+  pointer-events: none;
 }
 .visit-actions button {
-  height: 78px;
-  width: 78px;
+  position: relative;
+  display: flex;
   flex-direction: column;
-  border: 3px solid white;
-  box-shadow: 0 4px #8d523c;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 62px;
+  height: 62px;
+  border: 3px solid #e1f3f3;
+  box-shadow: 0 3px 0 #21768b;
   border-radius: 50%;
-  color: white;
-  background: #158aa9;
+  background: #86deee;
+  color: #103f50;
+  font-size: 11px;
+  line-height: 1.1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
 }
 .visit-actions button:last-child {
-  background: #eb772e;
-  color: white;
+  width: 78px;
+  height: 78px;
+  background: #ffe08a;
+  color: #795020;
+  border-color: #fff4cf;
+  box-shadow: 0 3px 0 #8c703b;
+  font-size: 12px;
 }
-.visit-actions button:active {
-  transform: translateY(3px);
+.visit-actions .mmo-menu-artwork {
+  width: 36px;
+  height: 36px;
+  filter: none;
+}
+.visit-actions kbd {
+  position: absolute;
+  top: -6px;
+  right: -3px;
+  border-radius: 5px;
+  padding: 3px 5px;
+  color: #795020;
+  background: #fff8e5;
+  font: inherit;
+  font-size: 10px;
+}
+.mmo-hud[data-touch="true"] .visit-actions kbd {
+  display: none;
 }
 .visit-content {
   display: grid;
@@ -112,13 +332,91 @@
   font-variant-numeric: tabular-nums;
   justify-content: space-between;
 }
-.visit-modal .visit-content button[aria-pressed="true"] {
-  background: #fff0ce;
+.court-modal.game-light > .game-panel-header {
+  background: #e9d8b7;
+  border-bottom: 1px solid #e6dacb;
+}
+.court-modal.game-light .game-panel-header :is(h2, p, [data-game-close]) {
+  color: #6b4a33;
+  text-shadow: none;
+}
+.court-modal .game-panel-footer .game-button {
+  flex: 1;
+}
+.game-panel.court-modal button {
+  min-height: 44px;
+}
+.court-settings {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.court-settings p {
+  line-height: 1.5;
+  font-size: 12px;
+}
+.court-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  min-width: 0;
+  border-radius: 14px;
+  background: #fbf4e9;
   color: #79584d;
+  cursor: pointer;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.court-options button:hover {
+  background: #f2e7db;
+}
+.court-options button[aria-pressed="true"] {
+  background: #fff0ce;
   box-shadow: inset 0 0 0 2px #ffa415;
 }
+.court-options .court-number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: #fff;
+  color: #6b4a33;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+.court-options .court-number[data-pink] {
+  background: #f9cfdf;
+}
+.court-options [aria-pressed="true"] .court-number {
+  background: #ffe1a3;
+}
+.court-options [data-team] svg,
+.court-roster svg {
+  color: var(--team-ink);
+  fill: var(--team-shirt);
+  flex: none;
+}
+.court-roster {
+  align-items: stretch;
+}
+.court-roster > div {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--team-bg);
+  overflow-wrap: anywhere;
+}
+.court-roster [data-team] strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--team-ink);
+}
 .game-light.visit-modal .game-panel-footer .game-button:not(:disabled):not(.game-button-soft) {
-  color: #103f50;
+  color: #fff;
 }
 .visit-row > * {
   flex: 1;
@@ -130,7 +428,8 @@
 }
 .visit-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
 }
 .visit-modal .game-panel-footer {
   display: flex;
@@ -153,10 +452,142 @@
     height: 32px;
     flex-basis: 32px;
   }
-  .visit-actions {
-    bottom: 24px;
-  }
   .visit-hud .visit-bar button {
     padding: 5px 9px;
+  }
+}
+@media (min-width: 540px) and (max-height: 540px) {
+  .game-panel.court-modal:has(.visit-grid) {
+    width: min(690px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  }
+  .court-options:has(.visit-grid) {
+    grid-template-columns: 1.1fr 1fr;
+    gap: clamp(8px, 2vw, 16px);
+  }
+  .court-options [role="status"] {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 659px) {
+  .visit-grid {
+    gap: 4px;
+  }
+  .court-options button {
+    font-size: 12px;
+    gap: 3px;
+    padding-inline: 3px;
+  }
+  .court-options .court-number {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-height: 540px) {
+  .visit-actions {
+    right: max(6%, var(--mobile-side-clearance, var(--game-edge-right)));
+  }
+}
+@media (max-width: 520px) {
+  .court-hud {
+    --court-right: var(--game-edge-right);
+  }
+  .court-tools,
+  .court-shortcuts {
+    --side-menu-width: 46px;
+    --side-artwork-size: 36px;
+  }
+  .court-tools {
+    left: var(--game-edge-left);
+    gap: 6px;
+  }
+  .court-picker {
+    gap: 4px;
+    padding-right: 8px;
+  }
+  .court-picker-action {
+    font-size: 10px;
+  }
+  .court-score {
+    left: var(--game-edge-left);
+    transform: none;
+    gap: 4px;
+  }
+  .court-score-team {
+    min-width: 68px;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
+@media (max-width: 440px), (max-width: 660px) and (max-height: 540px) {
+  .visit-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+@media (max-width: 440px) and (min-height: 541px) {
+  .visit-actions {
+    right: var(--court-right);
+  }
+}
+
+.basket-aim {
+  position: absolute;
+  bottom: max(var(--game-edge-bottom), 5%);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, 43vw);
+  border: 3px solid white;
+  border-radius: 20px;
+  padding: 7px 14px 11px;
+  background: #fff8e8;
+  box-shadow:
+    0 4px 0 #d6bfa6,
+    0 6px 12px #52382129;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(11px, 2.3vw, 15px);
+  pointer-events: none;
+}
+.basket-aim > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.basket-aim span {
+  color: #116781;
+}
+.basket-aim[data-result="in"] span {
+  color: #237349;
+}
+.basket-aim[data-result="timeout"] span,
+.basket-aim[data-result="miss"] span {
+  color: #aa472c;
+}
+.basket-track {
+  position: relative;
+  height: 14px;
+  margin-top: 7px;
+  border-radius: 8px;
+  background: #f8ac70;
+  box-shadow: inset 0 2px #bd633c57;
+}
+.basket-track i {
+  margin: auto;
+  height: 100%;
+  background: #40c47c;
+  border-inline: 2px solid white;
+}
+.basket-track b {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 24px;
+  border-radius: 6px;
+  border: 2px solid white;
+  background: #643b28;
+  box-shadow: 0 2px 3px #55260855;
+}
+@media (max-width: 520px) {
+  .basket-aim {
+    width: min(260px, 80vw);
   }
 }

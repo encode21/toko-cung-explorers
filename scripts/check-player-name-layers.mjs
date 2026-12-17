@@ -110,6 +110,7 @@ const react = {
 let profileName = "Nama Profil";
 let networkName = "Nama Jaringan";
 const club = { inside: true, outdoor: false };
+const sports = { playing: false };
 const Html = "mock-drei-html";
 const badges = await load("game/net/PlayerNameBadge.tsx", {
   react,
@@ -120,6 +121,17 @@ const badges = await load("game/net/PlayerNameBadge.tsx", {
   },
   "@/game/engine/world-html-layers": layers,
   "@/game/club/store": { useClub: (select) => select(club) },
+  "@/game/home/store": { useHome: (select) => select({ inside: false }) },
+  "@/game/warung/store": { useWarung: (select) => select({ inside: false }) },
+  "@/game/venues/sports": {
+    useSports: (select) => select(sports),
+    playingSport: (state) => state.playing,
+  },
+  "@/state/hud-store": { useHud: (select) => select({ sheet: null }) },
+  "@/state/game-store": { useGame: (select) => select({ playerPos: [0, 0, 0] }) },
+  "@/state/game-ui-store": { useGameUi: (select) => select({ showroomIntro: false }) },
+  "@/game/showroom/layout": { isShowroomRoom: () => false },
+  "../navigation/drive-guide": { useDriving: () => false },
   "@/identity/profile-store": {
     useProfile: (select) => select({ profile: { displayName: profileName } }),
   },
@@ -269,6 +281,11 @@ for (const [profile, network, expected] of [
   assert.equal(local.props.local, true);
   assert.equal(local.props.height, 2.6);
 }
+
+sports.playing = true;
+assert.equal(badges.LocalPlayerNameBadge({ height: 2.6 }), null, "only the match label is visible");
+sports.playing = false;
+assert.ok(badges.LocalPlayerNameBadge({ height: 2.6 }), "the name returns after the match");
 
 const remote = ts.createSourceFile(
   "RemotePlayers.tsx",

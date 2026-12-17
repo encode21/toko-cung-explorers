@@ -153,7 +153,7 @@ test("Laravel GM chat endpoint broadcasts only to the token's room", async () =>
   p.ch.close();
 });
 
-test("GBK only accepts paid peers from the same channel, reserves both keepers and replaces disconnected players", async (t) => {
+function sportsVisitors(t) {
   const clients = [];
   t.after(() => clients.forEach(({ ch }) => ch.close()));
   async function visitor(id, venue = "gbk", channel = "stadium") {
@@ -179,6 +179,41 @@ test("GBK only accepts paid peers from the same channel, reserves both keepers a
     });
     return client;
   }
+  return visitor;
+}
+
+test("Basketball shares the court and server score with a ticketed opponent", async (t) => {
+  const visitor = sportsVisitors(t);
+  const blue = await visitor("shooter", "basketball", "senayan");
+  const red = await visitor("opponent", "basketball", "senayan");
+  const outside = await visitor("visitor", "tennis", "senayan");
+  const until = async (client, condition) => {
+    for (let i = 0; i < 100; i++) {
+      const m = client.matches[0];
+      if (m && condition(m)) return;
+      await wait(25);
+    }
+    assert.fail("Expected basketball state was not broadcast");
+  };
+  await blue.send("create", { court: 0, team: 0, size: 1 });
+  await until(red, (m) => m.phase === "lobby");
+  await red.send("join", { court: 0, team: 1 });
+  await until(blue, (m) => m.players[1].id === "opponent");
+  await blue.send("start");
+  await until(red, (m) => m.phase === "playing");
+  await red.send("input", { x: 0, z: 0, hit: "hit" });
+  await until(blue, (m) => m.basket.aim >= -0.13 && !m.basket.flight);
+  await blue.send("input", { x: 0, z: 0, hit: "hit" });
+  await until(red, (m) => m.basket.result === "in");
+  assert.deepEqual(red.matches[0].score, [1, 0]);
+  await until(blue, (m) => m.serve === 1);
+  assert.deepEqual(blue.matches[0].score, [1, 0]);
+  assert.equal(blue.matches[0].basket.flight, 0);
+  assert.equal(outside.matches.length, 0);
+});
+
+test("GBK only accepts paid peers from the same channel, reserves both keepers and replaces disconnected players", async (t) => {
+  const visitor = sportsVisitors(t);
   const host = await visitor("host");
   const peer = await visitor("peer");
   const others = [
