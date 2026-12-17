@@ -63,3 +63,5 @@ Rollback: kosongkan `VITE_REALTIME_URL`, rebuild `web`, dan kembalikan
 3. Build dan rilis web dengan `VITE_REALTIME_URL` mengarah ke relay. Mode bot juga memakai simulasi relay. Saat relay tidak tersambung, pembelian tiket olahraga diblokir. Tiket berlaku sampai keluar atau ganti channel. Pemain dapat memulihkan kunjungan di channel yang sama selama lima menit sejak perpanjangan terakhir.
 
 Jalankan `npm run test:relay` untuk menguji socket, akses bertiket, kapasitas tim dan aturan pertandingan. Jalankan `node scripts/check-venues-browser.mjs` untuk memeriksa gerbang, tampilan dan kontrol permainan di Chromium lokal.
+
+Jika chat tersambung tetapi lapangan terus menunggu, periksa `curl -fsS http://127.0.0.1:8091/health`. Relay yang mendukung pertandingan mengembalikan `"sports":true`. Untuk memperbarui relay saja, jalankan `docker compose up -d --build --no-deps realtime` saat tidak ada pertandingan aktif. Sambungan pemain akan dibuka ulang. Tombol **Coba lagi** memperbarui sesi kunjungan tanpa membeli tiket kedua.

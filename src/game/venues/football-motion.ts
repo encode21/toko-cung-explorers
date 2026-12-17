@@ -33,19 +33,27 @@ export function footballTransition(previous: Match | undefined, next: Match, at:
   };
 }
 
+// From the touchline, right is downfield and up is away from the camera.
+// Mirror the entire view for red so both teams attack to screen right.
+export function footballInput(right: number, down: number, sign: number) {
+  return { x: sign * down, z: -sign * right };
+}
+
 export function footballCamera(
   player: { x: number; z: number },
   ball: Match["ball"],
   sign: number,
   aspect: number,
 ) {
-  const span = Math.abs(player.z - ball.z);
-  // Bias the focus towards the near end to compensate for perspective on long passes.
-  const x = (player.x + ball.x) / 2;
-  const z = (player.z + ball.z) / 2 + sign * span * 0.16;
-  const width = Math.abs(player.x - ball.x) / aspect;
-  const zoom = Math.max(1, span / 25, (width + span * 0.23) / 19);
-  // Keep the lens inside the roof opening on narrow screens.
-  const offset = sign * Math.min(15 * zoom, 38 - sign * z);
-  return { x, z, height: Math.max(16 * zoom, width), offset };
+  // Stay inside the oval roof. Favour the near touchline to offset perspective.
+  const depth = Math.abs(player.x - ball.x);
+  const focusX = Math.max(-11, Math.min(11, (player.x + ball.x) / 2 + sign * depth * 0.14));
+  // Lead the play towards the ball, leaving space beyond the goal on a shot.
+  const lead = Math.max(-2, Math.min(2, (ball.z - player.z) * 0.16));
+  const z = Math.max(-17, Math.min(17, (player.z + ball.z) / 2 + lead));
+  const width = Math.max(Math.abs(player.z - z), Math.abs(ball.z - z)) / aspect;
+  const height = Math.max(9.8, 1 + depth * 0.75, 1 + width * 2.18 + depth * 0.16);
+  // Pull back as well as up on long passes to retain the sideline angle.
+  const x = sign * Math.min(23, height + 3.75 + sign * focusX);
+  return { x, z, height, focusX };
 }

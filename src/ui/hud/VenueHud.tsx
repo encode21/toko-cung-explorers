@@ -23,8 +23,10 @@ import { useNet } from "@/net/net-store";
 import { useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
-import { connectionId, useChannels } from "@/net/channel-store";
+import { connectionId, renewChannel, useChannels } from "@/net/channel-store";
 import { basketballTime } from "@/game/venues/basketball-motion";
+import { MatchResult } from "./MatchResult";
+import { winningTeam } from "@/game/venues/celebration";
 import { BasketballControls } from "./BasketballGame";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
@@ -180,34 +182,52 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [basketball, football, playing]);
-  const score = match.score.join(" – ");
+  const resultAt = useSports((s) => s.resultAt);
   if (!playing) {
     const done = match.phase === "finished";
-    const title = done
-      ? (match.score[0] === match.score[1]
-          ? "Seri"
-          : teamName[match.score[0] > match.score[1] ? 0 : 1] + " menang") +
-        " · " +
-        score
-      : "Ruang pertandingan";
+    const subtitle = "Lapangan " + (match.court + 1) + " · Tim " + teamName[me.team];
+    const footer = (
+      <>
+        <GameButton className={host ? "game-button-soft" : ""} onClick={leave}>
+          Kembali ke lapangan
+        </GameButton>
+        {host && (
+          <GameButton onClick={() => sendSport(done ? "replay" : "start")}>
+            {done ? "Main lagi" : "Mulai"}
+          </GameButton>
+        )}
+      </>
+    );
+    if (done) {
+      const winner = winningTeam(match.score);
+      return (
+        <MatchResult
+          started={resultAt ?? 0}
+          won={winner === me.team}
+          title={winner === null ? "Hasil seri" : "Tim " + teamName[winner] + " menang!"}
+          subtitle={subtitle}
+          close={leave}
+          footer={footer}
+        >
+          <div className="match-final-score" aria-label="Skor akhir">
+            {teamName.map((name, i) => (
+              <div key={name} data-team={i}>
+                Tim {name}
+                {i === me.team && " · Kamu"}
+                <strong>{match.score[i]}</strong>
+              </div>
+            ))}
+          </div>
+        </MatchResult>
+      );
+    }
     return (
       <GameModal
-        title={title}
-        subtitle={"Lapangan " + (match.court + 1) + " · Tim " + teamName[me.team]}
+        title="Ruang pertandingan"
+        subtitle={subtitle}
         onClose={leave}
         className="game-light visit-modal court-modal"
-        footer={
-          <>
-            <GameButton className={host ? "game-button-soft" : ""} onClick={leave}>
-              Kembali ke lapangan
-            </GameButton>
-            {host && (
-              <GameButton onClick={() => sendSport(done ? "replay" : "start")}>
-                {done ? "Main lagi" : "Mulai"}
-              </GameButton>
-            )}
-          </>
-        }
+        footer={footer}
       >
         <div className="visit-content">
           <div className="visit-row court-roster">
@@ -321,10 +341,32 @@ function Board({ match, sport }: { match: Match; sport: Exclude<Site["sport"], "
 function Courts({ site, close }: { site: Site; close: () => void }) {
   const [court, choose] = useState(0),
     [size, format] = useState(1),
-    [team, pick] = useState(0);
+    [team, pick] = useState<number | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
   const list = useSports((s) => s.matches),
     ready = useSports((s) => s.venue === site.key);
-  const m = list.find((r) => r.court === court);
+  useEffect(() => {
+    if (ready || timedOut) return;
+    const retry = window.setTimeout(() => sendSport("state"), 1500);
+    const timeout = window.setTimeout(() => setTimedOut(true), 5000);
+    return () => {
+      window.clearTimeout(retry);
+      window.clearTimeout(timeout);
+    };
+  }, [ready, timedOut]);
+  const reconnect = async () => {
+    setTimedOut(false);
+    const visit = useVisit.getState().visit;
+    // Refresh the signed visit without submitting a second ticket purchase.
+    if ((await renewChannel()) && useVisit.getState().visit === visit) sendSport("state");
+  };
+  const m = ready ? list.find((r) => r.court === court) : undefined;
+  const teams = teamName.map((name, i) => {
+    const slots = m?.players.filter((p) => p.team === i && !p.keeper);
+    const free = slots?.filter((p) => !p.id).length;
+    return { name, free };
+  });
+  const chosen = team !== null && teams[team]?.free !== 0 ? team : null;
   const football = site.sport === "football";
   const touch = useTouchControls();
   const basketball = site.sport === "basketball";
@@ -341,7 +383,10 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
       : touch
         ? "Arahkan dengan joystick. Ketuk Servis atau Pukul. Gunakan Smash saat bola tinggi."
         : "Arahkan dengan WASD. Tekan Spasi untuk servis atau memukul, E untuk smash saat bola tinggi.";
-  const enter = (action: string) => sendSport(action, { court, size: basketball ? 3 : size, team });
+  const enter = (action: string) => {
+    if (ready && chosen !== null)
+      sendSport(action, { court, size: basketball ? 3 : size, team: chosen });
+  };
   return (
     <GameModal
       title={site.label}
@@ -355,34 +400,49 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
       onClose={close}
       className="game-light visit-modal court-modal"
       footer={
-        m?.phase === "playing" ? (
+        !ready && timedOut ? (
+          <GameButton onClick={reconnect}>Coba lagi</GameButton>
+        ) : m?.phase === "playing" ? (
           <GameButton onClick={close}>Tonton di tepi lapangan</GameButton>
         ) : m ? (
-          <GameButton disabled={m.phase !== "lobby"} onClick={() => enter("join")}>
-            {m.phase === "lobby" ? "Gabung tim " + teamName[team] : "Menunggu ronde baru"}
+          <GameButton
+            disabled={m.phase !== "lobby" || chosen === null}
+            onClick={() => enter("join")}
+          >
+            {m.phase !== "lobby"
+              ? "Menunggu ronde baru"
+              : chosen === null
+                ? "Gabung tim"
+                : "Gabung Tim " + teamName[chosen]}
           </GameButton>
         ) : (
           <>
             <GameButton
               className="game-button-soft"
-              disabled={!ready}
+              disabled={!ready || chosen === null}
               onClick={() => enter("solo")}
             >
               <Bot size={19} aria-hidden /> Lawan Bot
             </GameButton>
-            <GameButton disabled={!ready} onClick={() => enter("create")}>
-              <UsersRound size={18} aria-hidden /> Main Bareng
+            <GameButton disabled={!ready || chosen === null} onClick={() => enter("create")}>
+              <UsersRound size={18} aria-hidden /> Buat Ruang
             </GameButton>
           </>
         )
       }
     >
       <div className="visit-content court-options">
-        {!ready && <p role="status">Menunggu koneksi pertandingan…</p>}
+        {!ready && (
+          <p role="status">
+            {timedOut
+              ? "Server pertandingan belum merespons. Coba lagi tanpa membeli tiket baru."
+              : "Menghubungkan ke pertandingan…"}
+          </p>
+        )}
         {site.courts > 1 && (
           <div className="visit-grid" role="group" aria-label="Lapangan">
             {site.fields.map((_, i) => {
-              const current = list.find((r) => r.court === i);
+              const current = ready ? list.find((r) => r.court === i) : undefined;
               const pink = site.key === "kemang" && i === 5;
               return (
                 <button key={i} aria-pressed={court === i} onClick={() => choose(i)}>
@@ -419,21 +479,41 @@ function Courts({ site, close }: { site: Site; close: () => void }) {
               </b>
             ))}
           {(!m || m.phase === "lobby") && (
-            <div className="visit-row" role="group" aria-label="Pilih tim">
-              {teamName.map((t, i) => (
-                <button key={t} data-team={i} aria-pressed={team === i} onClick={() => pick(i)}>
-                  <Shirt size={18} aria-hidden />
-                  Tim {t}{" "}
-                  {m &&
-                    "· " +
-                      m.players.filter((p) => p.team === i && p.id).length +
-                      "/" +
-                      (football ? 4 : m.size)}
-                </button>
-              ))}
+            <div className="court-teams" role="group" aria-label="Pilih tim">
+              <div className="court-team-title">
+                <strong>Pilih tim kamu</strong>
+                <span>
+                  {teams.every((t) => t.free === 0) ? "Kedua tim penuh" : "Slot kosong diisi bot"}
+                </span>
+              </div>
+              <div className="visit-row">
+                {teams.map(({ name, free }, i) => (
+                  <button
+                    key={name}
+                    data-team={i}
+                    aria-pressed={chosen === i}
+                    disabled={free === 0}
+                    onClick={() => pick(i)}
+                  >
+                    <Shirt size={26} aria-hidden />
+                    <span>
+                      Tim {name}
+                      {free !== undefined && (
+                        <small>{free ? free + " slot tersisa" : "Tim penuh"}</small>
+                      )}
+                    </span>
+                    <span className="court-check" aria-hidden>
+                      {chosen === i && <Check size={15} strokeWidth={3.5} />}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-          <p>{instructions}</p>
+          <p>
+            {football && <strong>Serang ke kanan. </strong>}
+            {instructions}
+          </p>
         </div>
       </div>
     </GameModal>

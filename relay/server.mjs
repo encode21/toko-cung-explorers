@@ -178,7 +178,7 @@ export function createRelay({
       res.end(JSON.stringify(body));
     };
     if (req.method === "GET" && (req.url === "/health" || req.url === "/realtime/health")) {
-      return reply(200, { ok: true, rooms: rooms.size });
+      return reply(200, { ok: true, rooms: rooms.size, sports: true });
     }
     if (req.method === "POST" && req.url === "/realtime/v1/api/broadcast") {
       const claims = verifyToken((req.headers.authorization ?? "").replace(/^Bearer /, ""), secret);

@@ -7,6 +7,7 @@ import { useNet } from "@/net/net-store";
 import { useMobility, mobilityAvailable } from "@/game/mobility/store";
 import { useGame } from "@/state/game-store";
 import { isMountainPosition } from "@/game/mountain/model";
+import { MatchResult } from "./MatchResult";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import "./minigames-hud.css";
 export function MinigamesHud() {
@@ -36,6 +37,55 @@ export function MinigamesHud() {
   const name = (id: string) =>
     id === connectionId ? "Kamu" : (roster.find((p) => p.id === id)?.name ?? "Pemain");
   const done = r?.phase === "finished" || r?.phase === "cancelled";
+  if (done && dismissed === schedule.id) return null;
+  const winners = r?.winners.length
+    ? r.winners.map(name).join(", ") + " menang!"
+    : "Belum ada pemenang.";
+  const close = () => {
+    dismiss(schedule.id);
+    useMinigames.setState({ resultAt: undefined });
+    void miniCommand("leave");
+  };
+  const scores = r && own && (
+    <ol className="minigames-scores">
+      {[...r.players]
+        .sort((a, b) => b.score - a.score)
+        .map((p) => (
+          <li key={p.connectionId}>
+            <span>
+              {name(p.connectionId)}
+              {p.left ? " · keluar" : p.eliminated ? " · gugur" : ""}
+            </span>
+            <b>
+              {p.score}
+              {r.game === "SACK" ? "/12" : ""}
+            </b>
+          </li>
+        ))}
+    </ol>
+  );
+  if (r?.phase === "finished" && own && s.resultAt !== undefined) {
+    const won = r.winners.includes(connectionId);
+    return (
+      <MatchResult
+        key={r.id}
+        started={s.resultAt}
+        won={won}
+        title={won ? "Kamu menang!" : "Ronde selesai"}
+        subtitle={MINI_NAMES[r.game]}
+        close={close}
+        footer={<GameButton onClick={close}>Selesai</GameButton>}
+      >
+        <div className="visit-content">
+          {(!won || r.winners.length > 1) && <p>{winners}</p>}
+          {scores}
+          {won && (
+            <strong>Badge tersimpan · {BADGE_NAMES[`alun-${r.game.toLowerCase()}-winner`]}</strong>
+          )}
+        </div>
+      </MatchResult>
+    );
+  }
   const seconds = r ? Math.max(0, Math.ceil((r.deadline - miniNow()) / 1000)) : 0;
   const count = r?.players.filter((p) => !p.left).length ?? 0;
   return (
@@ -112,33 +162,10 @@ export function MinigamesHud() {
       {r?.phase === "cancelled" && <p>Ronde dibatalkan: pemain aktif kurang dari dua.</p>}
       {r?.phase === "finished" && (
         <p>
-          <Trophy size={15} />{" "}
-          {r.winners.length ? r.winners.map(name).join(", ") + " menang!" : "Belum ada pemenang."}
-          {r.winners.includes(connectionId) && (
-            <strong className="minigames-reward">
-              Badge tersimpan: {BADGE_NAMES[`alun-${r.game.toLowerCase()}-winner`]}
-            </strong>
-          )}
+          <Trophy size={15} /> {winners}
         </p>
       )}
-      {r && own && (
-        <ol className="minigames-scores">
-          {[...r.players]
-            .sort((a, b) => b.score - a.score)
-            .map((p) => (
-              <li key={p.connectionId}>
-                <span>
-                  {name(p.connectionId)}
-                  {p.left ? " · keluar" : p.eliminated ? " · gugur" : ""}
-                </span>
-                <b>
-                  {p.score}
-                  {r.game === "SACK" ? "/12" : ""}
-                </b>
-              </li>
-            ))}
-        </ol>
-      )}
+      {scores}
       <footer>
         {!own && near && r && ["lobby", "countdown"].includes(r.phase) && (
           <GameButton disabled={s.busy} onClick={() => void miniCommand("join")}>
@@ -150,16 +177,7 @@ export function MinigamesHud() {
             Keluar ronde
           </GameButton>
         )}
-        {done && own && (
-          <GameButton
-            onClick={() => {
-              void miniCommand("leave");
-              dismiss(schedule.id);
-            }}
-          >
-            Selesai
-          </GameButton>
-        )}
+        {done && own && <GameButton onClick={close}>Selesai</GameButton>}
         <small title={s.badges.map((b) => BADGE_NAMES[b]).join(", ")}>
           Hadiah badge · {s.badges.length} terkumpul
         </small>

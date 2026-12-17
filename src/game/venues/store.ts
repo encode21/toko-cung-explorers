@@ -51,7 +51,7 @@ export function openGate(site: Site) {
 }
 export function resetVisit() {
   useVisit.setState(empty);
-  useSports.setState({ matches: [], venue: "", at: 0 });
+  useSports.setState({ matches: [], venue: "", at: 0, resultAt: undefined });
 }
 export function arrive(visit: Visit) {
   const site = siteByKey(visit.venue);

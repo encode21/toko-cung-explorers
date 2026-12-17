@@ -7,10 +7,13 @@ import { useGame } from "@/state/game-store";
 import { useClub } from "@/game/club/store";
 import { useDungeon } from "@/game/dungeon/store";
 import { useWorldEditor } from "@/game/editor/store";
+import { resultStart } from "@/game/venues/celebration";
 import { MINI_NAMES, type MiniSnapshot } from "./model";
 
-const empty: MiniSnapshot = { serverNow: 0, schedule: null, round: null, badges: [] };
-export const useMinigames = create<MiniSnapshot & { receivedAt: number; busy: boolean }>(() => ({
+const empty = { resultAt: undefined, serverNow: 0, schedule: null, round: null, badges: [] };
+export const useMinigames = create<
+  MiniSnapshot & { receivedAt: number; busy: boolean; resultAt: number | undefined }
+>(() => ({
   ...empty,
   receivedAt: 0,
   busy: false,
@@ -107,7 +110,15 @@ export async function miniCommand(
         ...extra,
       });
       if (ticket !== generation || lease.channel !== useChannels.getState().lease?.channel) return;
-      useMinigames.setState({ ...s, receivedAt: performance.now() });
+      const receivedAt = performance.now();
+      const resultAt =
+        s.round?.phase === "finished" &&
+        s.round.players.some((p) => p.connectionId === connectionId && !p.left)
+          ? old.round?.id === s.round.id && old.round.phase === "finished"
+            ? old.resultAt
+            : resultStart(receivedAt)
+          : undefined;
+      useMinigames.setState({ ...s, receivedAt, resultAt });
       if (
         s.schedule &&
         s.schedule.id !== old.schedule?.id &&
@@ -159,7 +170,7 @@ export function startMinigames() {
     else if (own || Math.hypot(p[0] - 104, p[2] - 35) < 40 || ticks++ % 5 === 0)
       void miniCommand("read");
     if (!useNet.getState().connected || (s.receivedAt && performance.now() - s.receivedAt > 5000))
-      useMinigames.setState({ round: null });
+      useMinigames.setState({ round: null, resultAt: undefined });
   };
   tick();
   const timer = window.setInterval(tick, 1000);

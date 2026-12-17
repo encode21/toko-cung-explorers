@@ -147,7 +147,9 @@ test("Laravel GM chat endpoint broadcasts only to the token's room", async () =>
   assert.equal((await post(token("ch-5", "gm"), "world:ch-5")).status, 202);
   assert.equal((await post(token("ch-5", "gm"), "world:ch-6")).status, 403);
   assert.equal((await post("bad", "world:ch-5")).status, 401);
-  assert.equal((await fetch(`${base}/health`)).status, 200);
+  const health = await fetch(`${base}/health`);
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).sports, true);
   await wait(100);
   assert.deepEqual(got, [{ text: "halo" }]);
   p.ch.close();
@@ -215,14 +217,13 @@ test("Basketball shares the court and server score with a ticketed opponent", as
   await until(wing, (m) => m.carrier === 1);
   assert.deepEqual(wing.matches[0].score, [0, 0]);
   await wing.send("input", { x: 0, z: 0, hit: "shoot" });
-  await until(red, (m) => m.basket.state === "shot");
-  await until(
-    blue,
-    (m) => m.basket.event === "miss" || m.basket.event === "three" || m.basket.event === "two",
-  );
-  const { score, tick } = blue.matches[0];
+  // A defender can block the release between two relay snapshots.
+  await until(red, (m) => m.basket.state === "shot" || m.basket.event === "block");
+  const points = { miss: 0, block: 0, two: 2, three: 3 };
+  await until(blue, (m) => Object.hasOwn(points, m.basket.event));
+  const { score, tick, basket } = blue.matches[0];
+  assert.deepEqual(score, [points[basket.event], 0]);
   await until(red, (m) => m.tick >= tick && m.score.join() === score.join());
-  assert.equal(score[1], 0);
   wing.ch.close();
   await until(blue, (m) => m.players[1].id === null);
   assert.equal(blue.matches[0].players.length, 6);

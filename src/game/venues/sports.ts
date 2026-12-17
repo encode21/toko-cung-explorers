@@ -3,6 +3,7 @@ import { connectionId } from "@/net/channel-store";
 import { getActiveChannel } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { siteAt } from "./layout";
+import { resultStart } from "./celebration";
 import { footballTransition } from "./football-motion";
 
 export type Athlete = {
@@ -69,11 +70,20 @@ export type Match = {
   tick: number;
   pause: number;
 };
-type Feed = { venue: string; matches: Match[]; at: number; error?: string };
+type Feed = {
+  venue: string;
+  matches: Match[];
+  at: number;
+  error?: string;
+  resultAt?: number | undefined;
+};
 export const useSports = create<Feed>(() => ({ venue: "", matches: [], at: 0 }));
 export const ownMatch = (s: Feed) =>
   s.matches.find((m) => m.players.some((p) => p.id === connectionId));
-export const playingSport = (s: Feed) => ownMatch(s)?.phase === "playing";
+export function playingSport(s: Feed) {
+  const phase = ownMatch(s)?.phase;
+  return phase === "playing" || phase === "finished";
+}
 let transition: ReturnType<typeof footballTransition>;
 let rendered: Match | undefined;
 let renderedAt = -1;
@@ -106,9 +116,12 @@ export function sportMessage(d: Feed) {
       ? footballTransition(transition?.(at) ?? last, next, at)
       : undefined;
   rendered = undefined;
-  useSports.setState({ venue: d.venue, matches: d.matches, at });
-  if (prev?.phase !== "playing" || !playingSport(d)) hit = "";
-  if (prev?.phase === "playing" && !playingSport(d)) {
+  const current = ownMatch(d);
+  // Other courts keep broadcasting after our final whistle. Keep one local clock.
+  const resultAt = current?.phase === "finished" ? (state.resultAt ?? resultStart(at)) : undefined;
+  useSports.setState({ venue: d.venue, matches: d.matches, at, resultAt });
+  if (prev?.phase !== "playing" || current?.phase !== "playing") hit = "";
+  if (playingSport(state) && !playingSport(d)) {
     const g = useGame.getState(),
       site = siteAt(g.playerPos[0], g.playerPos[2]);
     if (!g.pendingTeleport && site) g.requestTeleport(site.spawn);

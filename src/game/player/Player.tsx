@@ -10,7 +10,8 @@ import {
   sportInput,
   strike,
 } from "@/game/venues/sports";
-import { footballCamera } from "@/game/venues/football-motion";
+import { footballCamera, footballInput } from "@/game/venues/football-motion";
+import { celebrationCamera, FINAL_PLAY, RESULT_DELAY } from "@/game/venues/celebration";
 import { halteCameraCeiling } from "@/game/world/halte-camera";
 import { useGang, localGangId } from "@/game/gang/store";
 import { sameGang } from "@/game/gang/model";
@@ -188,7 +189,7 @@ const WALKABLE = [...WALKABLE_POINTS, ...JAKARTA_WALKABLE];
 
 const STAND_Y = PLAYER_VISUAL_DROP;
 const EXPLORER_BED_LIE_Y = -0.14;
-const CAM_DIST = 10.5;
+const CAM_DIST = 5.6;
 const CAM_DIST_IN = 4.4;
 const CAM_PITCH = 0.18;
 const CAM_MIN_DIST = 0.15;
@@ -226,6 +227,7 @@ function playerInsideStore({ x, y, z }: { x: number; y: number; z: number }) {
 
 export function Player() {
   const inMatch = useSports(playingSport);
+  const miniResult = useMinigames((s) => s.resultAt);
   const trackingMatch = useRef(false);
   const mountainSupport = useRef<number | null>(null);
   const lastVehicle = useRef<
@@ -804,17 +806,9 @@ export function Player() {
         game.setSitting(false);
         lastSeat.current = null;
       }
-      if (round?.phase === "playing") {
+      if (round?.phase === "playing" || round?.phase === "finished") {
         const athlete = round.players.find((p) => p.id === connectionId)!;
         const field = visitSite.fields[round.court]!;
-        const sign = round.basket || athlete.team === 0 ? 1 : -1;
-        const pad = getTouchDrive(),
-          key = keys.current;
-        const x = pad.active ? pad.moveX : Number(key.right) - Number(key.left);
-        const z = pad.active ? pad.moveY : Number(key.back) - Number(key.forward);
-        if (useControls.getState().consumeJump() && !locked && !round.basket)
-          strike(round.football ? "power" : "hit");
-        sportInput(locked ? 0 : sign * x, locked ? 0 : sign * z, locked);
         const ox = visitSite.x + field.x,
           oz = visitSite.z + field.z;
         const target = { x: ox + athlete.x, y: 0.83, z: oz + athlete.z };
@@ -822,6 +816,29 @@ export function Player() {
         rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
         rb.setTranslation(target, true);
         if (visual.current) visual.current.visible = false;
+        if (round.phase === "finished") {
+          trackingMatch.current = false;
+          const ms = performance.now() - (useSports.getState().resultAt ?? 0);
+          if (ms >= FINAL_PLAY) {
+            const view = celebrationCamera(
+              round,
+              (ms - FINAL_PLAY) / 1000,
+              size.width / size.height,
+            );
+            camera.position.set(ox + view.x, view.y, oz + view.z);
+            camera.lookAt(ox + view.focusX, 1.02, oz + view.focusZ);
+          }
+          return;
+        }
+        const sign = round.basket || athlete.team === 0 ? 1 : -1;
+        const pad = getTouchDrive(),
+          key = keys.current;
+        const x = pad.active ? pad.moveX : Number(key.right) - Number(key.left);
+        const z = pad.active ? pad.moveY : Number(key.back) - Number(key.forward);
+        if (useControls.getState().consumeJump() && !locked && !round.basket)
+          strike(round.football ? "power" : "hit");
+        const move = round.football ? footballInput(x, z, sign) : { x: sign * x, z: sign * z };
+        sportInput(locked ? 0 : move.x, locked ? 0 : move.z, locked);
         if (round.basket) {
           const frame = courtFrame(round, clock.elapsedTime);
           const self = frame.players.find((p) => p.id === connectionId) ?? athlete;
@@ -836,10 +853,10 @@ export function Player() {
           const frame = courtFrame(round, clock.elapsedTime);
           const self = frame.players.find((p) => p.id === connectionId)!;
           const view = footballCamera(self, frame.ball, sign, size.width / size.height);
-          const t = trackingMatch.current ? 1 - Math.exp(-12 * delta) : 1;
+          const t = trackingMatch.current ? 1 - Math.exp(-7 * delta) : 1;
           const goal = scratch.current.ideal;
-          camera.position.lerp(goal.set(ox + view.x, view.height, oz + view.z + view.offset), t);
-          lookAt.current.lerp(goal.set(ox + view.x, 0, oz + view.z), t);
+          camera.position.lerp(goal.set(ox + view.x, view.height, oz + view.z), t);
+          lookAt.current.lerp(goal.set(ox + view.focusX, 0, oz + view.z), t);
           camera.lookAt(lookAt.current);
           trackingMatch.current = true;
         } else {
@@ -1703,6 +1720,16 @@ export function Player() {
     if (carried) avatarAnimation.current = "Piggyback";
     else if (flying) avatarAnimation.current = flightAnimation(move.length(), flightVertical);
     if (race) avatarAnimation.current = race.hopping ? "Jump" : "Idle";
+    const saluting = miniResult !== undefined && performance.now() - miniResult < RESULT_DELAY;
+    if (saluting && visual.current) {
+      avatarAnimation.current = "Wave";
+      visual.current.rotation.y +=
+        Math.atan2(
+          Math.sin(yaw.current - visual.current.rotation.y),
+          Math.cos(yaw.current - visual.current.rotation.y),
+        ) *
+        (1 - Math.exp(-6 * delta));
+    }
     const trophy = !avatarAnimation.current && !recovering && !fishing.open ? fishing.trophy : null;
     if (trophy) avatarAnimation.current = "CarryBox";
     setLocalNetAnim(avatarAnimation.current, trophy);
@@ -1910,7 +1937,8 @@ export function Player() {
               ? STORE.wallHeight - 0.25
               : Infinity;
     const targetDist =
-      (isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) * useCameraZoom.getState().distance;
+      (saluting ? 3.35 : isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) *
+      useCameraZoom.getState().distance;
     camDist.current = faceStorefront
       ? targetDist
       : THREE.MathUtils.lerp(camDist.current, targetDist, 1 - Math.exp(-4 * delta));
@@ -2191,7 +2219,9 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      {!inMatch && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
+      {!inMatch && miniResult === undefined && (
+        <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
+      )}
       <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
       <group ref={visual} position={[0, -0.83, 0]}>
         {!isDungeonRoom() && <MissionParcel />}

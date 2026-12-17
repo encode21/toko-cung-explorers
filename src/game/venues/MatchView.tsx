@@ -13,7 +13,8 @@ import { avatarFromSeed } from "@/identity/avatar";
 import { connectionId } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
 import { Basketball } from "./Basketball";
-import { courtFrame, useSports } from "./sports";
+import { celebrationPose, FINAL_PLAY } from "./celebration";
+import { courtFrame, ownMatch, useSports } from "./sports";
 import { type Site } from "./layout";
 
 export function Racket({ tennis }: { tennis: boolean }) {
@@ -34,16 +35,29 @@ function joints(scene: Object3D) {
     arm: scene.getObjectByName(explorer ? "RightArm" : "RightUpperArm"),
     elbow: scene.getObjectByName(explorer ? "RightElbow" : "RightLowerArm"),
     left: scene.getObjectByName(explorer ? "LeftArm" : "LeftUpperArm"),
+    otherElbow: scene.getObjectByName(explorer ? "LeftElbow" : "LeftLowerArm"),
+    head: scene.getObjectByName("Head"),
     leg: scene.getObjectByName(explorer ? "RightLeg" : "RightUpperLeg"),
     knee: scene.getObjectByName(explorer ? "RightKnee" : "RightLowerLeg"),
   };
 }
-function AthleteView({ court, index, site }: { court: number; index: number; site: Site }) {
+function AthleteView({
+  court,
+  index,
+  site,
+  resultAt,
+}: {
+  court: number;
+  index: number;
+  site: Site;
+  resultAt: number | undefined;
+}) {
   const a = useSports((s) => s.matches.find((m) => m.court === court)?.players[index]);
   const self = a?.id === connectionId;
   const own = useProfile((s) => s.appearanceDraft ?? s.profile?.avatar);
   const remote = useNet((s) => s.roster.find((p) => p.id === a?.id));
-  const tint = a?.team ? "#de4b3d" : "#1766c4";
+  const tint = a?.keeper ? "#f0b529" : a?.team ? "#de4b3d" : "#1766c4";
+  const foot = site.sport === "football";
   const basket = site.sport === "basketball";
   const carrying = useSports(
     (s) => basket && s.matches.find((m) => m.court === court)?.carrier === index,
@@ -56,8 +70,9 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
   const avatar = useMemo(() => {
     const base =
       (self ? own : remote?.avatar) ??
-      avatarFromSeed(basket ? "court-" + index * 19 + "hoop" : "sport" + index);
-    if (!basket) return { ...base, outfitColor: a?.keeper ? "#f0b529" : tint };
+      avatarFromSeed(
+        basket ? "court-" + index * 19 + "hoop" : (foot ? "gbk-" : "racket-") + index * 19 + "-kit",
+      );
     // Use the same court kit on drafted, remote and bot avatars, without persisting it.
     const look = base.explorer ?? DEFAULT_EXPLORER;
     return {
@@ -69,6 +84,7 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
         bottom: "shorts",
         footwear: "sneakers",
         back: "none",
+        aura: "none",
         headwear: "none",
         neck: "none",
         colors: {
@@ -82,15 +98,34 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
         },
       },
     };
-  }, [index, tint, self, own, remote?.avatar, a?.keeper, basket]);
+  }, [index, tint, self, own, remote?.avatar, foot, basket]);
   const root = useRef<Group>(null),
     racket = useRef<Group>(null),
     speed = useRef(0);
+  const ceremony = useRef<ReturnType<typeof celebrationPose> | null>(null);
   const hand = useMemo(() => new Vector3(), []);
-  const foot = site.sport === "football";
   useFrame(({ clock }, dt) => {
     const g = root.current;
     if (!a || !g) return;
+    if (resultAt !== undefined && body.current) {
+      speed.current = 0;
+      const ms = performance.now() - resultAt - FINAL_PLAY;
+      if (ms < 0) return;
+      const match = ownMatch(useSports.getState());
+      if (!match) return;
+      const pose = celebrationPose(match, a, ms / 1000);
+      ceremony.current = pose;
+      g.position.set(pose.x, 0, pose.z);
+      g.rotation.y = 0;
+      body.current.position.y = pose.lift;
+      body.current.rotation.y = pose.yaw;
+      return;
+    }
+    if (ceremony.current && body.current) {
+      ceremony.current = null;
+      body.current.position.y = 0;
+      body.current.rotation.y = 0;
+    }
     const match = (foot || basket) && useSports.getState().matches.find((m) => m.court === court);
     const frame = match ? courtFrame(match, clock.elapsedTime) : undefined;
     const pose = frame?.players[index] ?? a;
@@ -117,6 +152,19 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
     if (!a || !g) return;
     if (skeleton.current?.scene !== scene) skeleton.current = joints(scene);
     const { arm, elbow, left, leg, knee, chest, sign } = skeleton.current;
+    if (resultAt !== undefined) {
+      const pose = ceremony.current;
+      if (!pose) return;
+      const { raise, clap, hands, greet, bow } = pose;
+      const applause = clap * (0.1 + hands * 0.55);
+      arm?.rotation.set(-clap - greet * 0.64, -sign * applause, sign * (raise - greet * 0.34));
+      left?.rotation.set(-clap, sign * applause, -sign * raise);
+      elbow?.rotation.set(-0.86 * (clap + greet), 0, -sign * greet * 0.46);
+      skeleton.current.otherElbow?.rotation.set(-0.86 * clap, 0, 0);
+      if (chest) chest.rotation.x = bow * 0.39;
+      if (skeleton.current.head) skeleton.current.head.rotation.x = bow * 0.18;
+      return;
+    }
     const remaining = Math.max(
       0,
       Math.abs(a.swing) - (performance.now() - useSports.getState().at) * 0.03,
@@ -198,14 +246,9 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
   return (
     <group ref={root}>
       <group ref={body}>
-        <BaseAvatarV2
-          playerAvatar={basket || !!a.id}
-          avatar={avatar}
-          speed={speed}
-          sportPose={sportPose}
-        />
+        <BaseAvatarV2 playerAvatar avatar={avatar} speed={speed} sportPose={sportPose} />
       </group>
-      {basket && (
+      {resultAt === undefined && basket && (
         <>
           <mesh position-y={0.062} rotation-x={-Math.PI / 2}>
             <circleGeometry args={[0.46, 24]} />
@@ -226,18 +269,23 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
           )}
         </>
       )}
-      {!foot && !basket && (
+      {resultAt === undefined && !foot && !basket && (
         <group ref={racket} position={[0.33, 0.9, 0.15]}>
           <Racket tennis={site.sport === "tennis"} />
         </group>
       )}
-      <mesh rotation-x={-Math.PI / 2} position-y={0.084}>
+      <mesh visible={resultAt === undefined} rotation-x={-Math.PI / 2} position-y={0.084}>
         <ringGeometry args={[0.42, self ? 0.65 : 0.53, 36]} />
         <meshBasicMaterial color={self ? "#ffe13b" : tint} />
       </mesh>
-      {a.id && !basket && (
-        <Billboard position={[0, 2.18, 0]}>
-          <Text fontSize={0.32} color="white" outlineWidth={0.044} outlineColor={tint}>
+      {resultAt === undefined && a.id && !basket && (
+        <Billboard position={[0, foot ? 2.5 : 2.18, 0]}>
+          <Text
+            fontSize={foot ? 0.49 : 0.32}
+            color={foot && self ? "#ffe13b" : "white"}
+            outlineWidth={foot ? 0.075 : 0.044}
+            outlineColor={foot && self ? "#142543" : tint}
+          >
             {self ? "Kamu" : (remote?.name ?? "Pemain")}
           </Text>
         </Billboard>
@@ -246,8 +294,11 @@ function AthleteView({ court, index, site }: { court: number; index: number; sit
   );
 }
 export function MatchView({ court, site }: { court: number; site: Site }) {
+  const resultAt = useSports((s) => (ownMatch(s)?.court === court ? s.resultAt : undefined));
   const count = useSports(
-    (s) => s.matches.find((m) => m.court === court && m.phase === "playing")?.players.length ?? 0,
+    (s) =>
+      s.matches.find((m) => m.court === court && (m.phase === "playing" || resultAt !== undefined))
+        ?.players.length ?? 0,
   );
   const ball = useRef<Group>(null),
     spin = useRef<Group>(null),
@@ -256,7 +307,7 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
   const basket = site.sport === "basketball";
   useFrame(({ clock }, dt) => {
     const match = useSports.getState().matches.find((m) => m.court === court);
-    if (!match || !ball.current || !spin.current || !shadow.current) return;
+    if (match?.phase !== "playing" || !ball.current || !spin.current || !shadow.current) return;
     const b = (foot || basket ? courtFrame(match, clock.elapsedTime) : match).ball;
     const p = ball.current.position,
       t = foot || basket || Math.hypot(p.x - b.x, p.z - b.z) > 3 ? 1 : 1 - Math.exp(-26 * dt);
@@ -273,9 +324,9 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
   return (
     <>
       {Array.from({ length: count }, (_, i) => (
-        <AthleteView key={i} index={i} court={court} site={site} />
+        <AthleteView key={i} index={i} court={court} site={site} resultAt={resultAt} />
       ))}
-      <group ref={ball}>
+      <group ref={ball} visible={resultAt === undefined}>
         <group ref={spin}>
           {basket ? (
             <Basketball />
@@ -300,7 +351,7 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
           </Billboard>
         )}
       </group>
-      <mesh ref={shadow} rotation-x={-Math.PI / 2}>
+      <mesh ref={shadow} visible={resultAt === undefined} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[0.22, 16]} />
         <meshBasicMaterial color="#172832" transparent opacity={0.55} />
       </mesh>

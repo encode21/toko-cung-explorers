@@ -73,7 +73,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: production
+      target: realtime
     container_name: explorers-realtime
     command: ["node", "relay/server.mjs"]
     ports:
@@ -83,7 +83,7 @@ services:
       # Must equal Laravel WORLD_REALTIME_JWT_SECRET (signs the channel lease token).
       WORLD_REALTIME_JWT_SECRET: ${WORLD_REALTIME_JWT_SECRET:-}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then(r=>r.json()).then(s=>process.exit(s.ok&&s.sports?0:1)).catch(()=>process.exit(1))"]
       interval: 20s
       timeout: 5s
       retries: 3

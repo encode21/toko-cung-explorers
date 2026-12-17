@@ -242,11 +242,39 @@ try {
           await page.locator(".visit-grid button").count(),
           site.courts > 1 ? site.courts : 0,
         );
-        await page.getByRole("button", { name: "Tim Merah" }).click();
-        assert.equal(
-          await page.getByRole("button", { name: "Tim Merah" }).getAttribute("aria-pressed"),
-          "true",
-        );
+        const solo = page.getByRole("button", { name: "Lawan Bot" });
+        const create = page.getByRole("button", { name: "Buat Ruang" });
+        const red = page.getByRole("button", { name: "Tim Merah" });
+        const blue = page.getByRole("button", { name: "Tim Biru" });
+        assert((await solo.isDisabled()) && (await create.isDisabled()));
+        await blue.click();
+        assert.equal(await blue.getAttribute("aria-pressed"), "true");
+        await red.click();
+        assert.equal(await red.getAttribute("aria-pressed"), "true");
+        assert.equal(await blue.getAttribute("aria-pressed"), "false");
+        assert((await solo.isEnabled()) && (await create.isEnabled()));
+        if (process.env.VENUE_SHOTS && ["gbk", "basketball"].includes(site.key))
+          await page.screenshot({
+            path: process.env.VENUE_SHOTS + "/" + width + "-" + site.key + "-teams.png",
+          });
+        if (site.key === "basketball") {
+          if (width === 844) {
+            await page.evaluate(() => window.showWaitingCourt());
+            const retry = page.getByRole("button", { name: "Coba lagi" });
+            await retry.waitFor({ timeout: 7500 });
+            await retry.click();
+            await page.getByText("Menghubungkan ke pertandingan…").waitFor();
+            assert.deepEqual(await page.evaluate(() => window.gateTest.requests), ["join"]);
+          }
+          await page.evaluate(() => window.showFullTeam());
+          await page.getByText("Tim penuh").waitFor();
+          assert(await red.isDisabled());
+          assert(await page.getByRole("button", { name: "Gabung tim" }).isDisabled());
+          await blue.click();
+          assert(await page.getByRole("button", { name: "Gabung Tim Biru" }).isEnabled());
+          if (process.env.VENUE_SHOTS)
+            await page.screenshot({ path: process.env.VENUE_SHOTS + "/" + width + "-lobby.png" });
+        }
         await page.keyboard.press("Escape");
         await page.evaluate((k) => window.showVenue(k, "match"), site.key);
         await page.locator(".visit-score").getByText("Kamu", { exact: true }).waitFor();
@@ -279,6 +307,29 @@ try {
         await page.screenshot({
           path: process.env.VENUE_SHOTS + "/" + width + "-" + site.key + ".png",
         });
+      if (site.key === "basketball" && width === 844) {
+        const started = await page.evaluate(() => window.finishCourt([12, 10]));
+        await page.locator(".match-finale").waitFor({ timeout: 3000 });
+        assert.equal(await page.locator(".match-result, .quest-confetti").count(), 0);
+        assert.equal(await page.evaluate(() => window.finishCourt([12, 10])), started);
+        await page.locator(".match-result").waitFor({ timeout: 7000 });
+        await page.locator(".quest-confetti").waitFor({ timeout: 2000 });
+        assert.deepEqual(await page.locator(".match-final-score strong").allTextContents(), [
+          "12",
+          "10",
+        ]);
+        await page.evaluate(() => window.showVenue("basketball", "match"));
+        await page.locator(".visit-score").waitFor();
+        assert.equal(await page.locator(".match-result, .quest-confetti").count(), 0);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.evaluate(() => window.finishCourt([10, 10]));
+        await page.getByText("Hasil seri").waitFor({ timeout: 2000 });
+        assert.equal(await page.locator(".match-finale, .quest-confetti").count(), 0);
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.evaluate(() => window.showVenue("basketball", "match"));
+        await page.locator(".visit-score").waitFor();
+        console.log("PASS celebration before score, confetti, replay and reduced-motion draw");
+      }
       console.log("PASS", width, site.label, site.fee);
     }
   }

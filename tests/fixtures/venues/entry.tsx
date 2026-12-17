@@ -52,7 +52,7 @@ import "@/ui/hud/mobile-controls.css";
 import VenueScene from "@/game/venues/VenueScene";
 import { basketballCamera } from "@/game/venues/basketball-motion";
 import { SITES } from "@/game/venues/layout";
-import { useSports } from "@/game/venues/sports";
+import { sportMessage, useSports } from "@/game/venues/sports";
 import { footballCamera } from "@/game/venues/football-motion";
 import { connectionId } from "@/net/channel-store";
 import { newMatch, step } from "../../../relay/sports.mjs";
@@ -97,8 +97,8 @@ function PhysicsCheck({ v }) {
         camera.position.set(cx + view.x, view.height, cz + view.z);
         camera.lookAt(cx + view.focusX, view.focusY, cz - 7.8);
       } else {
-        camera.position.set(cx, view?.height ?? 11.5, cz + (view?.offset ?? 19));
-        camera.lookAt(cx, 0, cz);
+        camera.position.set(cx, view?.height ?? 11.5, view ? cz : cz + 19);
+        camera.lookAt(v.x + f.x + (view?.focusX ?? 0), 0, cz);
       }
     }
     if (document.body.dataset.ready === v.key) return;
@@ -143,7 +143,7 @@ function render(key: string, mode = "scene") {
     m.host = connectionId;
     m.players[0].id = connectionId;
     if (mode === "match") step(m, new Map());
-    useSports.setState({ venue: v.key, matches: mode === "match" ? [m] : [] });
+    useSports.setState({ venue: v.key, matches: mode === "match" ? [m] : [], resultAt: undefined });
   }
   root.render(
     <div
@@ -202,7 +202,7 @@ function expireVisit() {
   if (!place) throw new Error("Missing visit");
   const lease = useChannels.getState().lease;
   useChannels.setState({ lease: { ...lease, visit } });
-  useChannels.setState({ lease });
+  useChannels.setState({ lease: { ...lease, visit: null } });
   if (
     useVisit.getState().visit ||
     useSports.getState().matches.length ||
@@ -447,6 +447,25 @@ Object.assign(window, {
   showWorkshop,
   showFront,
   showVenue: render,
+  finishCourt: (score: [number, number]) => {
+    const { venue, matches } = useSports.getState();
+    sportMessage({
+      venue,
+      at: performance.now(),
+      matches: [{ ...matches[0], phase: "finished", score }],
+    });
+    if (useGame.getState().pendingTeleport) throw new Error("Teleported during final score");
+    return useSports.getState().resultAt;
+  },
+  showWaitingCourt: () => {
+    Object.assign(window, { gateTest: { requests: [], visit: useVisit.getState().visit } });
+    useSports.setState({ venue: "", matches: [] });
+  },
+  showFullTeam: () => {
+    const m = newMatch("basketball", 0, 3);
+    for (const p of m.players) if (p.team === 1) p.id = "red-" + p.slot;
+    useSports.setState({ venue: "basketball", matches: [m] });
+  },
   showCity: () => {
     useGame.setState({ playerPos: [154, 0.83, -388], pendingTeleport: null });
     root.render(
