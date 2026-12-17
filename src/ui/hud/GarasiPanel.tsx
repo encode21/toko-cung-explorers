@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CarFront, Plus, Users } from "lucide-react";
+import { CarFront, Plus } from "lucide-react";
 import { garasiCommand, summonVehicle, useGarasi, type GarasiSnapshot } from "@/game/garasi/store";
 import { isShowroomRoom } from "@/game/showroom/layout";
 import { regularVehicleImage, SHOWROOM_MODELS, showroomVehicleImage } from "@/game/showroom/models";
@@ -11,6 +11,7 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { GameButton, GameIconButton } from "@/ui/game-ui/GamePanel";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
+import { VehicleSpecs } from "./VehicleSpecs";
 import "./garasi-panel.css";
 
 type GarageVehicle = {
@@ -134,11 +135,7 @@ export function GarasiPanel() {
           {vehicle ? (
             <>
               <div className="garasi-detail-copy">
-                <p className="garasi-kind">{vehicle.category}</p>
-                <h3>{vehicle.name}</h3>
-                <p className="garasi-seats">
-                  {VEHICLE_DEFINITIONS[vehicle.model].seats.length} kursi
-                </p>
+                <VehicleSpecs vehicle={vehicle} />
                 {!!fee && (
                   <p className="garasi-damage">
                     Rusak · Servis di Bengkel Jaya Rp{fee.toLocaleString("id-ID")}

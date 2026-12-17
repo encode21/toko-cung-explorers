@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useGame } from "@/state/game-store";
+import { venueAt } from "@/game/showroom/layout";
 import { inMonasMuseum } from "@/game/world/expansion-plan";
 import { useMusic } from "./music-store";
 import { getAudioContext } from "./audio-context";
@@ -14,6 +15,15 @@ import { useTravelScene } from "@/ui/hud/travel-loader";
 import { useClub } from "@/game/club/store";
 import { useClubYoutubeUi } from "@/game/club/youtube-host";
 
+// The player and the scene can change on different frames during a door transition.
+function quietLocation({ playerPos, pendingTeleport }: ReturnType<typeof useGame.getState>) {
+  return (
+    inMonasMuseum(playerPos) ||
+    venueAt(playerPos[0], playerPos[2]) !== null ||
+    (pendingTeleport !== null && venueAt(pendingTeleport[0], pendingTeleport[2]) !== null)
+  );
+}
+
 /** Shared gesture unlock, route cleanup and mobile/background suspension. */
 export function AmbientMusic() {
   useEffect(() => {
@@ -21,8 +31,10 @@ export function AmbientMusic() {
       const club = useClub.getState();
       const travel = useTravelScene.getState();
       const quiet =
-        inMonasMuseum(useGame.getState().playerPos) ||
-        ["venue", "showroom"].includes((travel.mounted ?? travel.target)?.art ?? "");
+        quietLocation(useGame.getState()) ||
+        travel.target?.art === "showroom" ||
+        travel.mounted?.art === "showroom" ||
+        (travel.mounted ?? travel.target)?.art === "venue";
       setWorldAudioQuiet(quiet);
       if (quiet) stopTransportSounds();
       setAmbientDucked(
@@ -30,10 +42,11 @@ export function AmbientMusic() {
       );
     };
     syncVenueMute();
-    const unsubscribeMuseum = useGame.subscribe((state, previous) => {
+    const unsubscribePosition = useGame.subscribe((state, previous) => {
       if (
-        state.playerPos !== previous.playerPos &&
-        inMonasMuseum(state.playerPos) !== inMonasMuseum(previous.playerPos)
+        (state.playerPos !== previous.playerPos ||
+          state.pendingTeleport !== previous.pendingTeleport) &&
+        quietLocation(state) !== quietLocation(previous)
       )
         syncVenueMute();
     });
@@ -47,7 +60,7 @@ export function AmbientMusic() {
       if (state.mounted !== previous.mounted || state.target !== previous.target) syncVenueMute();
     });
     return () => {
-      unsubscribeMuseum();
+      unsubscribePosition();
       unsubscribeScene();
       unsubscribeClub();
       unsubscribeMute();

@@ -6,8 +6,10 @@ https://creativecommons.org/licenses/by-nc/4.0/
 
 Adaptasi untuk Toko Cung World
 Ukuran disesuaikan secara seragam dan orientasi diputar agar sesuai dengan dunia game.
-Semua bidang eksterior dan delapan tekstur bawaan dipertahankan. Material disesuaikan
-untuk pantulan serta pencahayaan. Dua pintu, empat roda, kaliper, lampu depan, dan
+Lekukan eksterior dan delapan tekstur bawaan dipertahankan. Panel tengah bumper belakang
+mengikuti warna bodi. Bingkai gelap, reflektor merah, sensor parkir, dudukan pelat, dan
+kisi bawah ditambahkan pada kedua versi. Material disesuaikan untuk pantulan
+serta pencahayaan. Dua pintu, empat roda, kaliper, lampu depan, dan
 lampu rem siap dianimasikan. Kabin empat kursi dengan kemudi kanan ditambahkan.
 Versi game dikompresi dengan Meshopt. Versi lalu lintas memakai geometri dan
 tekstur yang diringankan serta kaca yang lebih bening agar pengemudi terlihat.

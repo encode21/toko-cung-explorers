@@ -96,29 +96,36 @@ export async function equipShowroomGear(kind: Exclude<GarasiKind, "car">, itemId
   return Boolean(await garasiCommand("equip", { kind, itemId }));
 }
 
+const VEHICLE_REACH = 4.3;
+
 export function showroomVehicleContextActions(): ContextAction[] {
   if (!showroomLocation()) return [];
   const [x, y, z] = useGame.getState().playerPos;
   const [ox, oy, oz] = SHOWROOM_ROOM.origin;
   if (Math.abs(y - oy - 0.83) > 1.8) return [];
-  const actions = SHOWROOM_EXHIBITS.map(
-    ({ id, model, name, x: standX, z: standZ }): ContextAction => {
-      const px = ox + standX;
-      const pz = oz + standZ;
-      const distance = Math.hypot(x - px, z - pz);
-      return {
-        id: `showroom:vehicle:${id}`,
-        label: "Lihat kendaraan",
-        title: name,
-        priority: 4,
-        distance,
-        shortcut: distance <= 4.3,
-        busy: false,
-        anchor: () => [px, oy + VEHICLE_DEFINITIONS[model].size[1] + 0.85, pz],
-        execute: () => openShowroomCatalog(id),
-      };
-    },
-  );
+  const actions: ContextAction[] = [];
+  let closest: (typeof SHOWROOM_EXHIBITS)[number] | undefined;
+  let distance = Infinity;
+  for (const exhibit of SHOWROOM_EXHIBITS) {
+    const d = Math.hypot(x - (ox + exhibit.x), z - (oz + exhibit.z));
+    if (d <= VEHICLE_REACH && d < distance) {
+      closest = exhibit;
+      distance = d;
+    }
+  }
+  if (closest) {
+    const { id, model, name, x: standX, z: standZ } = closest;
+    actions.push({
+      id: `showroom:vehicle:${id}`,
+      label: "Lihat kendaraan",
+      title: name,
+      priority: 4,
+      distance,
+      busy: false,
+      anchor: () => [ox + standX, oy + VEHICLE_DEFINITIONS[model].size[1] + 0.85, oz + standZ],
+      execute: () => openShowroomCatalog(id),
+    });
+  }
   const [gearX, , gearZ] = SHOWROOM_GEAR_ANCHOR;
   const gearDistance = Math.hypot(x - gearX, z - gearZ);
   if (gearDistance <= 3.4) {

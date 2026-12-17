@@ -692,6 +692,7 @@ try {
   console.log("PASS healthy car can leave without payment");
   await page.evaluate(() => window.travelCheck());
   console.log("PASS TravelLoader round trips at Ragunan, Istora, Akuatik and Madya");
+  console.log("PASS Cung Motor and Cung Niaga isolate city audio until exit");
   await page.evaluate(() => window.showRegions());
   const takeShot = async (name) => {
     if (!process.env.VENUE_SHOTS) return;

@@ -1,3 +1,4 @@
+import { vehiclePerformance } from "./performance.ts";
 import { bikeFall, fallAnimation, thrownRider } from "./bike-fall.ts";
 import { vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
 import type { RiderStyle } from "../garasi/rider-gear";
@@ -155,8 +156,9 @@ export function rideSeatPose(
     rz: visual.roll * seated,
   };
 }
-export const RIDE_TOP_SPEED = 100 / 3.6; // m/s, 100 km/h (backend WorldMobility allows up to 35 m/s)
-export const RIDE_NOS_SPEED = 115 / 3.6;
+export const BASE_BRAKE_RATE = 18;
+export const RIDE_TOP_SPEED = vehiclePerformance().topKmh / 3.6;
+export const RIDE_NOS_SPEED = vehiclePerformance().nosKmh / 3.6;
 
 /** Smooth the driver's input locally; the network pose contains only the resulting motion. */
 export function rideSteering(current: number, input: number, dt: number, bike: boolean) {
@@ -168,8 +170,8 @@ export function rideSteering(current: number, input: number, dt: number, bike: b
 }
 
 /** Full lock stays useful for parking, but the same input describes a wider arc at speed. */
-export const rideCurvature = (steer: number, speed: number, bike: boolean) =>
-  Math.max(-1, Math.min(1, steer)) / ((bike ? 3.6 : 5.1) + 0.021 * speed * speed);
+export const rideCurvature = (steer: number, speed: number, bike: boolean, sport = false) =>
+  Math.max(-1, Math.min(1, steer)) / ((bike ? 3.6 : 5.1) + (sport ? 0.015 : 0.021) * speed * speed);
 
 /** A shared 0..1 tire load for sound, rubber marks and smoke. */
 export function rideTireSlip(speed: number, braking: boolean, curvature: number) {
@@ -184,18 +186,21 @@ export function advanceRide(
   dt: number,
   nos = false,
   bike = false,
+  spec = vehiclePerformance(),
 ): RidePose {
   dt = Math.min(0.05, Math.max(0, dt));
   const throttle = Math.max(-1, Math.min(1, input.throttle));
   const boosted = nos && throttle > 0 && !input.brake;
-  const topSpeed = boosted ? RIDE_NOS_SPEED : RIDE_TOP_SPEED;
+  const topSpeed = (boosted ? spec.nosKmh : spec.topKmh) / 3.6;
   const target = input.brake ? 0 : throttle * (throttle < 0 ? 3 : topSpeed);
-  const acceleration = boosted ? 7 : 4.5; // 0–100 km/h in ~10 s with the fade below
+  const acceleration = spec.acceleration + (boosted ? 2.5 : 0);
   // Pull fades toward top speed (drag, taller gears) instead of a constant shove up to the cap.
   const fade = target > p.speed && p.speed > 0 ? 1 - 0.7 * (p.speed / topSpeed) ** 2 : 1;
-  const step = (input.brake ? 18 : target === 0 ? 4 : acceleration * fade) * dt;
+  // Extra stopping power above 90 km/h without changing parking or motorcycle controls.
+  const brakeRate = BASE_BRAKE_RATE + (bike ? 0 : Math.max(0, p.speed - 25) * 0.5);
+  const step = (input.brake ? brakeRate : target === 0 ? 4 : acceleration * fade) * dt;
   let speed = p.speed + Math.max(-step, Math.min(step, target - p.speed));
-  const curvature = rideCurvature(input.steer, speed, bike);
+  const curvature = rideCurvature(input.steer, speed, bike, spec.sport);
   // Tire scrub bleeds speed under sustained cornering, without slowing small corrections.
   const lateral = speed * speed * Math.abs(curvature);
   speed -= Math.sign(speed) * Math.min(8, Math.max(0, lateral - 7.5) * 0.4) * dt;

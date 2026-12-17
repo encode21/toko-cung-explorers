@@ -17,12 +17,15 @@ const imports = {
   "./audio-manager": `export const audioBus = () => globalThis.probe.ctx.destination;
     export const worldAudioAudible = () => globalThis.probe.audible;`,
   "./sound-palette": "export const sharedNoise = () => globalThis.probe.noise;",
-  "./transport-sounds": `export const playTransportSound = () => false;
+  "./transport-sounds": `export const playTransportSound = () => { globalThis.probe.starts++; return false; };
     export const transportSample = () => undefined;`,
   "./engine-layers": `export { layerWeights } from '${layers}';
     export const engineLayers = () => globalThis.probe.layers;
     export const shiftSample = () => globalThis.probe.shift;`,
-  "./ride-engine-params": await compile("ride-engine-params"),
+  "./ride-engine-params": (await compile("ride-engine-params")).replace(
+    "../vehicles/performance.ts",
+    moduleUrl(await compile("../vehicles/performance")),
+  ),
 };
 const engineUrl = moduleUrl(
   (await compile("ride-engine")).replace(
@@ -36,7 +39,15 @@ try {
   const results = await page.evaluate(async (url) => {
     const { updateRideAudio } = await import(url);
     const results = [];
-    for (const mode of ["driving", "exit", "mute", "change-car", "downshift", "tires"]) {
+    for (const mode of [
+      "driving",
+      "exit",
+      "mute",
+      "change-car",
+      "downshift",
+      "tires",
+      "electric",
+    ]) {
       const ctx = new OfflineAudioContext(1, 24000 * 4, 24000);
       const silence = ctx.createBuffer(1, 24000, 24000);
       const shift = ctx.createBuffer(1, 24000 * 0.8, 24000);
@@ -57,9 +68,11 @@ try {
         noise,
         shift,
         audible: true,
+        starts: 0,
         layers: [0, 0.33, 0.66, 1].map((rev) => ({ rev, buffer: silence })),
       };
       const cues = [];
+      let motorLoops = 0;
       const createSource = ctx.createBufferSource.bind(ctx);
       ctx.createBufferSource = () => {
         const source = createSource();
@@ -67,6 +80,7 @@ try {
         const stop = source.stop.bind(source);
         let cue;
         source.start = (when = ctx.currentTime, offset = 0, duration) => {
+          if (source.buffer === silence) motorLoops++;
           if (source.buffer === shift) {
             cue = { start: when, end: when + (duration ?? shift.duration) };
             cues.push(cue);
@@ -80,7 +94,13 @@ try {
         return source;
       };
       let cancelledAt;
-      const state = { id: "car-1", kind: "car", speed: tires ? 19 : 0, throttle: 1, brake: false };
+      const state = {
+        id: "car-1",
+        kind: mode === "electric" ? "electric" : "car",
+        speed: tires ? 19 : 0,
+        throttle: 1,
+        brake: false,
+      };
       updateRideAudio(state, 0.02);
       const frames = [];
       for (let frame = 1; frame < 200; frame++) {
@@ -124,11 +144,27 @@ try {
           brake: rms(2, 2.5),
           tail: rms(3.5, 3.95),
         });
-      } else results.push({ mode, cues, peak, tail, cancelledAt });
+      } else
+        results.push({
+          mode,
+          cues,
+          peak,
+          tail,
+          cancelledAt,
+          starts: globalThis.probe.starts,
+          motorLoops,
+        });
     }
     return results;
   }, engineUrl);
   for (const result of results) {
+    if (result.mode === "electric") {
+      assert.equal(result.motorLoops, 0, "Air ev never starts a combustion loop");
+      assert.equal(result.starts, 0, "Air ev has no starter");
+      assert.equal(result.cues.length, 0, "Air ev has no shift cue");
+      assert.equal(result.peak, 0, "silent without tire noise");
+      continue;
+    }
     if (result.mode === "tires") {
       assert(result.slide > result.roll * 2, "first visible marks are audible without braking");
       assert(result.brake > result.slide * 2, "hard braking rises above a light slide");

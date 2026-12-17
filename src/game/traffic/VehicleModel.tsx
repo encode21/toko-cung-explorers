@@ -26,6 +26,9 @@ import { renderedVehicleMotion, renderedVehicles } from "../vehicles/runtime";
 import { useWorkshop } from "../vehicles/workshop";
 import { reducedMotion, rideVisual } from "../vehicles/visual";
 import { playCue, playVehicleDoor } from "../audio/sound-palette";
+import { rideSpeedLimit } from "../vehicles/performance";
+import { EXHAUST_TIPS } from "../vehicles/exhaust-tips";
+import { ShiftFlame } from "../vehicles/ShiftFlame";
 import { crumple } from "../vehicles/crumple";
 import { useDents } from "../vehicles/damage";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
@@ -75,6 +78,7 @@ export function VehicleModel({
   const type = kind ?? (van ? "van" : "car"),
     d = VEHICLE_DEFINITIONS[type];
   const blueprint = carBlueprint(type);
+  const wheelSpeedLimit = vehicle ? rideSpeedLimit(type) * 1.15 : 0;
   const setup = useWheelSetup(type, vehicle?.tuning);
   const shadowId = useId();
   const shadow = useMemo(
@@ -181,7 +185,9 @@ export function VehicleModel({
         : vehicle
           ? Math.sign(renderedVehicles.get(vehicle.id)?.speed ?? 1)
           : 1;
-    state.wheelTravel += (distance < 1 ? distance : 0) * direction;
+    // Allow full NOS travel at low frame rates, but ignore portal jumps.
+    const stepLimit = Math.max(1, wheelSpeedLimit * Math.min(dt, 0.1));
+    state.wheelTravel += (distance < stepLimit ? distance : 0) * direction;
     if (speed > 0.3 && clock.elapsedTime > state.splashAt) {
       state.splashAt = clock.elapsedTime + 0.28;
       root.current.getWorldQuaternion(state.rotation);
@@ -281,6 +287,7 @@ export function VehicleModel({
     },
     [d, vehicle, state],
   );
+  const tips = EXHAUST_TIPS[type];
   const glossy = !!vehicle && !LOW_QUALITY;
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>

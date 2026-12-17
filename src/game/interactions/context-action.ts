@@ -84,7 +84,7 @@ export type ContextAction = {
   distance: number;
   busy: boolean;
   vehicleIcon?: "car" | "motorcycle";
-  /** Distant showroom displays can be clicked without taking over the nearby shortcut. */
+  /** Set to false for tap-only actions that should not take over the F shortcut. */
   shortcut?: boolean | undefined;
   error?: string | undefined;
   execute: () => unknown;

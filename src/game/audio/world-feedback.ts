@@ -1,3 +1,4 @@
+import { vehiclePerformance } from "../vehicles/performance";
 import { vehicleSound } from "./vehicle-sound";
 import { getAudioContext } from "./audio-context";
 import { audioBus, worldAudioAudible } from "./audio-manager";
@@ -198,7 +199,7 @@ export function startWorldFeedback() {
       if (!selected.some((v) => v.id === id)) {
         engine.motor.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
         engine.tires.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
-        if (engine.motor.gain.gain.value < 0.0002) {
+        if (Math.max(engine.motor.gain.gain.value, engine.tires.gain.gain.value) < 0.0002) {
           engine.motor.stop();
           engine.tires.stop();
           engines.delete(id);
@@ -207,7 +208,7 @@ export function startWorldFeedback() {
     }
     const crowdGain = 1 / Math.sqrt(Math.max(1, selected.length));
     for (const { id, v, distance } of selected) {
-      const sound = vehicleSound(v.speed, v.kind);
+      const sound = vehicleSound(v.speed, v.kind, vehiclePerformance(v.visualKind).electric);
       const level = distanceGain(distance, 36) * (inside ? 0.18 : 1) * crowdGain;
       let engine = engines.get(id);
       if (!engine && engines.size < 3) {

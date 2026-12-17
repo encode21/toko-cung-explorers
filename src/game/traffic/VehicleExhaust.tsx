@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
+import { vehiclePerformance } from "../vehicles/performance";
 import { trafficVehicles } from "./traffic-runtime";
 
 const CAPACITY = LOW_QUALITY ? 24 : 48;
@@ -83,7 +84,7 @@ export function VehicleExhaust() {
       const nearby = [...trafficVehicles.values()]
         .filter(
           (v) =>
-            v.visualKind !== "city-car" &&
+            !vehiclePerformance(v.visualKind).electric &&
             Math.hypot(v.x - x, v.z - z) < (LOW_QUALITY ? 22 : 30),
         )
         .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))

@@ -1,22 +1,25 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { Box3, MeshStandardMaterial, Texture, Vector3 } from "three";
+import { Box3, Color, MeshStandardMaterial, Raycaster, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { CAR_ASSETS, carDoors, makeCar } from "../src/game/assets/cars/car.ts";
+import { carPath, carDoors, makeCar } from "../src/game/assets/cars/car.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 
 const model = "city-car";
 const spec = VEHICLE_DEFINITIONS[model];
-const bytes = await readFile(new URL("../public" + CAR_ASSETS[model], import.meta.url));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // Use the real compressed meshes. Only the browser fixture decodes the embedded bitmaps.
 loader.register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
-const { scene, parser } = await loader.parseAsync(
-  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-  "",
-);
+async function loadWuling(lite) {
+  const bytes = await readFile(new URL("../public" + carPath(model, lite), import.meta.url));
+  return loader.parseAsync(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    "",
+  );
+}
+const { scene, parser } = await loadWuling(false);
 const center = (mesh) => new Box3().setFromObject(mesh, true).getCenter(new Vector3());
 
 test("the Air ev keeps the source dimensions, eight textures and rolling radius", () => {
@@ -83,3 +86,43 @@ test("old Kancil saves use the embedded yellow paint and independent driving lig
   lamps.front.dispose();
   lamps.rear.dispose();
 });
+
+for (const lite of [false, true]) {
+  test(`Air ev ${lite ? "traffic" : "full"} rear bumper follows body paint with dark trim and red reflectors`, async () => {
+    const source = lite ? (await loadWuling(true)).scene : scene;
+    const car = makeCar(source, model, "#009359");
+    car.root.updateMatrixWorld(true);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, 0, 1));
+    function rear(x, y) {
+      ray.ray.origin.set(x, y, -3);
+      const [hit] = ray.intersectObject(car.root);
+      assert(hit && hit.point.z < -1.75, `Expected rear surface at ${x}, ${y}`);
+      return hit;
+    }
+    const paint = car.root.getObjectByName("gt-body-paint").material;
+    assert.equal(paint.color.getHexString(), "009359");
+    // Check the visible surface, including the return below the number plate recess.
+    for (const [x, y] of [
+      [0, 0.48],
+      [-0.62, 0.5],
+      [0.62, 0.5],
+      [0.25, 0.23],
+    ]) {
+      assert.equal(rear(x, y).object.material, paint);
+    }
+    function trimColor(x, y) {
+      const { object, face } = rear(x, y);
+      assert.notEqual(object.material, paint);
+      return new Color().fromBufferAttribute(object.geometry.attributes.color, face.a);
+    }
+    for (const x of [-0.75, 0, 0.75]) {
+      const { r, g, b } = trimColor(x, x === 0 ? 0.67 : 0.48);
+      assert(Math.max(r, g, b) < 0.12);
+    }
+    for (const x of [-0.833, 0.831]) {
+      const { r, g, b } = trimColor(x, 0.487);
+      assert(r > 0.3 && g < 0.05 && b < 0.05);
+    }
+    car.dispose();
+  });
+}

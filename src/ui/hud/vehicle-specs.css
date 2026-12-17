@@ -1,0 +1,29 @@
+.vehicle-specs-kind {
+  margin: 0;
+  color: #755c51;
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.vehicle-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vehicle-specs span {
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: #e1f3f3;
+  color: #205763;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.vehicle-specs .vehicle-specs-sport {
+  background: #ffe1a3;
+  color: #895716;
+}

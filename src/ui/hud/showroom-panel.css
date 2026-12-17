@@ -76,26 +76,10 @@
 }
 
 .showroom-shop .showroom-shop-info h3 {
-  margin: 0;
+  margin: 4px 0 0;
   font-size: clamp(20px, 2.4vw, 20px);
   font-weight: 850;
   line-height: 1.13;
-}
-
-.showroom-shop-specs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 8px;
-}
-
-.showroom-shop-specs span {
-  border-radius: 8px;
-  background: #e1f3f3;
-  color: #205763;
-  font-size: 11px;
-  font-weight: 750;
-  padding: 1px 10px;
 }
 
 .showroom-shop-blurb,

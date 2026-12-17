@@ -9,7 +9,7 @@ async function moduleUrl(url) {
   for (const match of [...outputText.matchAll(/from ["'](\.[^"']+)["']/g)])
     outputText = outputText.replace(
       match[0],
-      `from "${await moduleUrl(new URL(`${match[1]}.ts`, url))}"`,
+      `from "${await moduleUrl(new URL(match[1].endsWith(".ts") ? match[1] : `${match[1]}.ts`, url))}"`,
     );
   return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
 }
@@ -43,6 +43,11 @@ console.log(
   "PASS route zones, floor surfaces, distance attenuation, grounded displacement and teleport guards",
 );
 const { vehicleSound } = await load("../src/game/audio/vehicle-sound.ts");
+const { vehiclePerformance } = await load("../src/game/vehicles/performance.ts");
+const wuling = vehicleSound(6.5, "car", vehiclePerformance("city-car").electric);
+assert.equal(wuling.motor, 0);
+assert.equal(wuling.tires, vehicleSound(6.5, "car").tires);
+assert(vehicleSound(6.5, "car", vehiclePerformance("baja-ev").electric).motor > 0);
 for (const kind of ["car", "truck", "motorcycle"]) {
   const idle = vehicleSound(0, kind),
     creep = vehicleSound(0.2, kind),

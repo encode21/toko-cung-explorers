@@ -2,7 +2,7 @@ import type { RideKind } from "./ride-engine-params";
 
 /** Steady-rpm engine loops (public/assets/audio/engine, from scripts/generate-audio.mjs). */
 export type EngineFamily = "car" | "bike" | "truck";
-const FAMILY: Record<RideKind, EngineFamily> = {
+const FAMILY: Record<Exclude<RideKind, "electric">, EngineFamily> = {
   bebek: "bike",
   matic: "bike",
   sporty: "bike",
@@ -67,8 +67,10 @@ export function preloadEngineLayers(ctx: AudioContext) {
   ]).then(() => {}));
 }
 
-export const engineLayers = (kind: RideKind) => loaded.get(FAMILY[kind]);
+export const engineLayers = (kind: RideKind) =>
+  kind === "electric" ? undefined : loaded.get(FAMILY[kind]);
 export const shiftSample = (kind: RideKind) => {
+  if (kind === "electric") return undefined;
   const family = FAMILY[kind];
   return family === "truck" ? shifts.get("car") : shifts.get(family);
 };

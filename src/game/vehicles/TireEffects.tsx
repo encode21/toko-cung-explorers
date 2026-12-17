@@ -172,7 +172,9 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
         }
         point.y = (ramp ?? 0) + ASPHALT_Y + 0.022;
         previous.set(key, point);
-        if (!last || point.distanceTo(last) > 2.5) continue;
+        // At 20 fps a car on NOS can travel over three metres between frames.
+        const maxStep = Math.max(2.5, Math.abs(p.speed) * Math.min(dt, 0.1) * 1.2);
+        if (!last || point.distanceTo(last) > maxStep) continue;
         const mark = tracks.emit(slip);
         mark.position.lerpVectors(last, point, 0.5);
         mark.rotation.set(

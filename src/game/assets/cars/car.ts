@@ -18,7 +18,7 @@ export const CAR_ASSETS = {
   "cung-raptor": "/assets/vehicles/showroom/ford-f150-raptor.glb",
   angkot: "/assets/vehicles/fleet/mikrotrans.glb",
   truck: "/assets/vehicles/fleet/engkel.glb",
-  "city-car": "/assets/vehicles/garage/wuling-air-ev.glb",
+  "city-car": "/assets/vehicles/garage/wuling-air-ev.glb?v=2",
   "luxury-van": "/assets/vehicles/garage/toyota-alphard-2025.glb",
   sedan: "/assets/vehicles/garage/civic-type-r.glb",
   sport: "/assets/vehicles/garage/gtr-r34.glb",
@@ -46,7 +46,7 @@ export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
   sedan: CIVIC_LITE,
   "baja-ev": "/assets/vehicles/garage/mazda-3-hatchback-2020-lite.glb",
   "family-mpv": "/assets/vehicles/garage/toyota-innova-zenix-2023-lite.glb",
-  "city-car": "/assets/vehicles/garage/wuling-air-ev-lite.glb",
+  "city-car": "/assets/vehicles/garage/wuling-air-ev-lite.glb?v=2",
   "luxury-van": "/assets/vehicles/garage/toyota-alphard-2025-lite.glb",
 };
 

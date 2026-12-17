@@ -1,3 +1,5 @@
+import { rideSpeedLimit } from "./performance";
+import type { RideGearbox } from "../audio/ride-engine-params";
 import { topple, type Fall } from "../world/roadside";
 import { reportBump } from "../traffic/pursuit";
 import { witnessContact } from "../traffic/police";
@@ -305,7 +307,12 @@ export function handleVehicleCrash(raw: unknown) {
 export const vehicleExits = new Map<string, () => [number, number, number] | null>();
 export const renderedVehicleMotion = new Map<
   string,
-  SeatMotion & { steer: number; slip?: number; braking?: boolean }
+  SeatMotion & {
+    steer: number;
+    slip?: number;
+    braking?: boolean;
+    gearbox?: RideGearbox | undefined;
+  }
 >();
 export const vehicleAccess = new Map<string, (seat: number) => ApproachPoint | null>();
 export const vehicleWalkClear = new Map<string, ClearVehiclePath>();
@@ -387,7 +394,7 @@ export function handleVehiclePose(raw: unknown) {
     pose.y > 20 ||
     Math.abs(pose.yaw) > Math.PI ||
     pose.speed < -4 ||
-    pose.speed > 35 ||
+    pose.speed > rideSpeedLimit(v.model) ||
     (pose.gang != null && (!Number.isSafeInteger(pose.gang) || pose.gang === 0))
   )
     return;

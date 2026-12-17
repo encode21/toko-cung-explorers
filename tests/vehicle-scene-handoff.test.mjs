@@ -1,3 +1,9 @@
+import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
+import {
+  createGearbox,
+  rideEngineKind,
+  stepGearbox,
+} from "../src/game/audio/ride-engine-params.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -83,6 +89,10 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     exports,
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
+    createGearbox,
+    rideEngineKind,
+    stepGearbox,
+    vehiclePerformance,
     useWorkshop,
     servicePose,
     ...collision,
@@ -124,6 +134,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     useGang,
     useVehicleInput,
     connectionId: "me",
+    performance: { now: () => 0 },
+    document: { hidden: false },
     useGame: { getState: () => ({ playerPos: [0, 0, 0] }) },
     useMobility: { getState: () => ({ vehicleLeaving: false }) },
     ROADS: [],
@@ -340,15 +352,18 @@ for (const direction of [-1, 1]) {
         return null;
       },
     });
-    const v = driver({
-      x: SUDIRMAN_X - direction * (BRIDGE_HALF_LENGTH + 3),
-      y: 0,
-      z: GATSU_Z - direction * 4.8,
-      yaw: (direction * Math.PI) / 2,
-      speed: model.RIDE_TOP_SPEED,
-    });
+    const v = driver(
+      {
+        x: SUDIRMAN_X - direction * (BRIDGE_HALF_LENGTH + 3),
+        y: 0,
+        z: GATSU_Z - direction * 4.8,
+        yaw: (direction * Math.PI) / 2,
+        speed: model.RIDE_TOP_SPEED,
+      },
+      "cung-imperial",
+    );
     const scene = s.mount(v);
-    s.useVehicleInput.setState({ throttle: 1 });
+    s.useVehicleInput.setState({ throttle: 100 / vehiclePerformance(v.model).topKmh });
     let peak = 0;
     for (let i = 0; i < 220; i++) {
       scene.frame(0.05);
@@ -419,7 +434,8 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
     );
   world.step();
 
-  const routes = [...SEMANGGI_RAMPS.filter((r) => r.kind !== "ring"), ...SEMANGGI_FLYOVERS];
+  const bends = [...SEMANGGI_RAMPS.filter((r) => r.kind !== "ring"), ...SEMANGGI_FLYOVERS];
+  const routes = [...bends];
   const { points, heights } = SEMANGGI_BRIDGE;
   for (const lane of [-8, -4.8, -1.6, 1.6, 4.8, 8]) {
     const along = (x) => (x - SUDIRMAN_X) * Math.sign(lane);
@@ -442,14 +458,24 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
   assert.equal(s.renderedVehicles.get("ride").z, start);
   parked.unmount();
 
-  // Aim three samples ahead and let the controller limit the steering at each merge.
-  for (const kind of ["motorcycle", "car", "truck"]) {
-    for (const speed of [15, 27]) {
-      for (const { points, heights } of routes) {
+  // Look farther ahead above 100 km/h so the simulated driver steers before the bend.
+  for (const kind of ["motorcycle", "car", "truck", "cung-velocity"]) {
+    const top = vehiclePerformance(kind).topKmh / 3.6;
+    for (const route of routes) {
+      const { points, heights } = route;
+      // Test the full straight-line top speed on every lane. Slow down for tight ramps.
+      const limit = bends.includes(route)
+        ? Math.min(top, (kind === "cung-velocity" ? 115 : 100) / 3.6)
+        : top;
+      const speeds = new Set([15, Math.min(27, limit), limit]);
+      if (kind === "cung-velocity" && !bends.includes(route)) speeds.add(220 / 3.6);
+      for (const speed of speeds) {
+        const lookAhead = speed > 100 / 3.6 ? 5 : 3;
         const [x, z] = points[0];
         const yaw = Math.atan2(points[1][0] - x, points[1][1] - z);
         const v = driver({ x, y: heights[0], z, yaw, speed }, kind);
         const scene = s.mount(v);
+        s.useVehicleInput.setState({ boostVehicleId: speed > top ? v.id : null, boostUntil: 2200 });
         let index = 0;
         for (let frame = 0; frame < 850; frame++) {
           const p = s.renderedVehicles.get(v.id) ?? v.pose;
@@ -461,10 +487,10 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
             `stays on grade ${JSON.stringify({ kind, speed, points: points[0], frame, index, p, y: heights[index] })}`,
           );
           if (index === points.length - 1) break;
-          const [tx, tz] = points[Math.min(index + 3, points.length - 1)];
+          const [tx, tz] = points[Math.min(index + lookAhead, points.length - 1)];
           const turn = Math.atan2(tx - p.x, tz - p.z) - p.yaw;
           s.useVehicleInput.setState({
-            throttle: speed / model.RIDE_TOP_SPEED,
+            throttle: Math.min(1, speed / top),
             steer: -Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.12,
           });
           scene.frame(0.05);
@@ -478,6 +504,28 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
       }
     }
   }
+});
+
+test("a Spider at 220 km/h stops on the near side of a thin barrier at 20 fps", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  world.expectCrash = true;
+  const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, 0));
+  world.createCollider(rapier.ColliderDesc.cuboid(10, 1, 0.05), wall);
+  world.step();
+  const s = setup(null, world);
+  const model = "cung-velocity";
+  const front = VEHICLE_DEFINITIONS[model].collision.half[2];
+  const v = driver({ x: 0, y: 0, z: -front - 2.9, yaw: 0, speed: 220 / 3.6 }, model);
+  const scene = s.mount(v);
+  s.useVehicleInput.setState({ throttle: 1, boostVehicleId: v.id, boostUntil: 2200 });
+  scene.frame(0.05);
+  const p = s.renderedVehicles.get(v.id);
+  assert.equal(s.effects[0], "crash");
+  assert(p.z + front <= -0.05 && p.z > -front - 2.9);
+  assert(p.speed <= 0 && p.speed >= -4);
+  scene.unmount();
 });
 
 test("a gentle tap on a patrol car sends a pursuit contact even below dent speed", async (t) => {
@@ -565,7 +613,15 @@ test("a pedestrian hit uses the pedestrian reaction and carries speed to the dri
   assert.ok(hit.speed >= collision.HARD_IMPACT);
   assert.equal(hit.dents.length, 1);
   assert.equal(s.renderedVehicles.get("ride").speed, 9.5);
+  assert.equal(hit.npc.vz, 19 * 0.8);
   scene.unmount();
+
+  const fast = s.mount(driver({ ...city, yaw: 0.8, speed: 220 / 3.6 }, "cung-velocity"));
+  fast.frame();
+  const { vx, vz } = s.effects.at(-1).npc;
+  assert(Math.hypot(vx, vz) <= 30, "impact must pass the remote impulse check");
+  assert(Math.abs(Math.atan2(vx, vz) - 0.8) < 0.001);
+  fast.unmount();
 });
 
 test("a bike hitting a wall throws the driver and any pillion onto clear ground on this side", async (t) => {
@@ -597,4 +653,74 @@ test("a bike hitting a wall throws the driver and any pillion onto clear ground 
     }
     scene.unmount();
   }
+});
+
+test("the mounted driver's physics and gearbox follow the model and factory trim", () => {
+  for (const [kind, stockColor] of [
+    ["cung-velocity"],
+    ["city-car"],
+    ["sedan"],
+    ["truck", "#d6c471"],
+    ["pickup", "#d9dee0"],
+  ]) {
+    const spec = vehiclePerformance(kind, stockColor);
+    const s = setup(null);
+    const v = { ...driver(city, kind), color: "#ff0000", stockColor };
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ throttle: 1 });
+    const speed = () => s.renderedVehicles.get(v.id).speed * 3.6;
+    const shifts = [];
+    for (let i = 0; i < 300; i++) {
+      scene.frame(0.05);
+      const box = s.renderedVehicleMotion.get(v.id).gearbox;
+      if (box.upshiftAge === 0) shifts.push(box.gear + 1);
+    }
+    assert(Math.abs(speed() - spec.topKmh) < 0.001, kind);
+    if (spec.sport) assert.deepEqual(shifts, [2, 3, 4]);
+    if (spec.electric) assert.deepEqual(shifts, []);
+    s.useVehicleInput.setState({ boostVehicleId: v.id, boostUntil: 2200 });
+    for (let i = 0; i < 44; i++) scene.frame(0.05);
+    assert(Math.abs(speed() - spec.nosKmh) < 0.001, kind);
+    scene.unmount();
+  }
+});
+
+test("remote sport shifts follow rising packets without a burst on join or teleport", () => {
+  const s = setup(null);
+  const top = vehiclePerformance("sport").topKmh / 3.6;
+  const initial = top * 0.25;
+  const v = driver({ ...city, speed: initial }, "sport");
+  v.occupants[0].connectionId = "remote";
+  const scene = s.mount(v);
+  const box = () => s.renderedVehicleMotion.get(v.id).gearbox;
+  scene.frame();
+  assert.equal(box().upshiftAge, Infinity);
+  let shifts = 0;
+  for (let i = 0; i < 42; i++) {
+    s.driverPoses.set(v.id, { ...city, speed: initial + Math.floor(i / 6) });
+    scene.frame();
+    if (box().upshiftAge === 0) shifts++;
+  }
+  assert.equal(shifts, 1);
+  s.driverPoses.set(v.id, { ...city, x: city.x + 55, speed: top });
+  scene.frame();
+  assert.equal(box().upshiftAge, Infinity);
+  assert.equal(box().gear, 3);
+  scene.unmount();
+});
+
+test("two packets of NOS travel are smoothed while a real teleport snaps", () => {
+  const s = setup(null);
+  const v = driver({ ...city, speed: 220 / 3.6 }, "cung-velocity");
+  v.occupants[0].connectionId = "remote";
+  const scene = s.mount(v);
+  scene.frame();
+  s.driverPoses.set(v.id, { ...v.pose, z: city.z + 12 });
+  scene.frame();
+  const { z } = s.renderedVehicles.get(v.id);
+  assert(z > city.z && z < city.z + 12);
+  s.driverPoses.set(v.id, { ...v.pose, z: city.z + 55 });
+  scene.frame();
+  assert.equal(s.renderedVehicles.get(v.id).z, city.z + 55);
+  scene.unmount();
 });

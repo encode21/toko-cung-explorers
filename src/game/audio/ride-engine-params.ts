@@ -1,6 +1,8 @@
-/** Pure engine curves for the vehicle the local player rides (no imports: unit-testable). */
+import { vehiclePerformance } from "../vehicles/performance.ts";
+
+/** Engine and transmission curves, shared by the dashboard, exhaust and audio. */
 export type RideKind =
-  "bebek" | "matic" | "car" | "sport-car" | "sporty" | "diesel" | "bajaj" | "truck";
+  "electric" | "bebek" | "matic" | "car" | "sport-car" | "sporty" | "diesel" | "bajaj" | "truck";
 
 interface EngineSpec {
   idle: number;
@@ -19,6 +21,7 @@ interface EngineSpec {
 // Pitches sit above ~45 Hz fundamentals plus an octave harmonic so phone speakers carry them.
 // prettier-ignore
 const SPEC: Record<RideKind, EngineSpec> = {
+  electric: { idle: 0, top: 0, cut: [0, 0], gears: 0, wave: "sine", harm: 0, chug: 0, fire: 0, vol: 0 },
   bebek: { idle: 95, top: 360, cut: [1000, 3400], gears: 3, wave: "sawtooth", harm: 0.3, chug: 0.35, fire: 0.5, vol: 1 },
   matic: { idle: 85, top: 260, cut: [700, 2200], gears: 0, wave: "triangle", harm: 0.25, chug: 0.12, fire: 0.5, vol: 0.85 },
   car: { idle: 60, top: 200, cut: [600, 2000], gears: 4, wave: "sawtooth", harm: 0.3, chug: 0.1, fire: 1, vol: 1 },
@@ -32,10 +35,6 @@ const MODEL_KIND: Record<string, RideKind> = {
   motorcycle: "matic",
   "sport-bike": "sporty",
   scooter: "matic",
-  convertible: "sport-car",
-  "cung-velocity": "sport-car",
-  "cung-raptor": "sport-car",
-  "cung-m4-csl": "sport-car",
   "cung-eclipse": "sporty",
   pickup: "diesel",
   angkot: "diesel",
@@ -44,15 +43,20 @@ const MODEL_KIND: Record<string, RideKind> = {
   viar: "bajaj",
   truck: "truck",
 };
-const TOP_SPEED = 100 / 3.6; // m/s, advanceRide's forward target (RIDE_TOP_SPEED)
+const REFERENCE_SPEED = 100 / 3.6; // m/s for the original gear curves and tire volume
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
 
 /** Engine character for a ride model (car/mpv/van and unknown models sound like a car). */
-export const rideEngineKind = (model: string): RideKind => MODEL_KIND[model] ?? "car";
+export function rideEngineKind(model: string): RideKind {
+  const spec = vehiclePerformance(model);
+  if (spec.electric) return "electric";
+  return spec.sport ? "sport-car" : (MODEL_KIND[model] ?? "car");
+}
 export const rideEngineVoice = (kind: RideKind) => SPEC[kind];
 
-const pace = (speed: number) => clamp01(Math.abs(Number.isFinite(speed) ? speed : 0) / TOP_SPEED);
+const pace = (speed: number) =>
+  clamp01(Math.abs(Number.isFinite(speed) ? speed : 0) / REFERENCE_SPEED);
 
 // Gear ratios as the top-speed fraction that would hit redline in each gear: short low gears,
 // a long top gear that cruises at ~70% revs at top speed instead of screaming on the limiter.
@@ -103,8 +107,61 @@ export function rideRpmTarget(
 ) {
   const { gears } = SPEC[kind],
     load = clamp01(Math.abs(throttle));
+  if (kind === "electric") return 0.8 * pace(speed);
   if (!gears) return clamp01(0.45 * load + 0.4 * pace(speed));
   return clamp01(0.1 + 0.8 * Math.min(1, pace(speed) / reach(kind, gear)) + 0.1 * load);
+}
+
+/** Seed at the current pace when joining a moving car. No synthetic shift on mount. */
+export function createGearbox(kind: RideKind, speed: number, topKmh = 100) {
+  const scale = 100 / topKmh;
+  const gear = rideGear(kind, speed * scale);
+  return {
+    kind,
+    scale,
+    gear,
+    rpm: rideRpmTarget(kind, speed * scale, 0, gear),
+    load: 0,
+    lift: 0,
+    upshiftAge: Infinity,
+  };
+}
+export type RideGearbox = ReturnType<typeof createGearbox>;
+
+/** Step once per simulation frame, even with audio muted. Use the normal final drive
+ * during NOS as well, so pressing boost never moves the gear thresholds. */
+export function stepGearbox(
+  box: RideGearbox,
+  speed: number,
+  throttle: number,
+  brake: boolean,
+  dt: number,
+) {
+  const { kind, gear } = box;
+  const v = speed * box.scale;
+  box.upshiftAge += dt;
+  const held = holdRideGear(kind, v, gear);
+  if (held < gear && (held === 0 || box.upshiftAge > 0.55)) {
+    box.gear = held;
+    box.upshiftAge = Infinity;
+  } else if (
+    held > gear &&
+    box.rpm >= RIDE_REDLINE &&
+    box.upshiftAge > 0.55 &&
+    throttle > 0 &&
+    !brake &&
+    speed > 0
+  ) {
+    box.gear = held;
+    box.upshiftAge = 0;
+  }
+  // Brief throttle lift, then ease power back in under the shift sound.
+  const age = box.upshiftAge;
+  box.lift = age < 0.07 ? age / 0.07 : age < 0.4 ? 1 - ((age - 0.07) / 0.33) ** 2 : 0;
+  box.load = rideLoad(v, brake ? 0 : throttle) * (1 - box.lift);
+  const target = rideRpmTarget(kind, v, box.load, box.gear);
+  const rate = box.lift > 0 ? 6 : target > box.rpm ? 8 : throttle > 0 ? 6 : 1.8;
+  box.rpm += (target - box.rpm) * (1 - Math.exp(-rate * dt));
 }
 
 export function rideEngineParams(
@@ -118,7 +175,7 @@ export function rideEngineParams(
   const s = SPEC[kind],
     r = clamp01(rpm),
     load = clamp01(Math.abs(throttle)),
-    pace = clamp01(Math.abs(speed) / TOP_SPEED),
+    pace = clamp01(Math.abs(speed) / REFERENCE_SPEED),
     fast = Math.abs(Number.isFinite(speed) ? speed : 0),
     skid = clamp01(slip ?? (brake ? (fast - 4) / 14 : 0)),
     pitch = s.idle + (s.top - s.idle) * r;

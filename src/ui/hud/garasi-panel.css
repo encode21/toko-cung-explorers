@@ -71,19 +71,6 @@
   font-weight: 720;
 }
 
-.garasi-detail .garasi-seats {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  padding: 1px 10px;
-  border-radius: 10px;
-  background: #e1f3f3;
-  color: #205763;
-  font-size: 11px;
-  font-weight: 750;
-}
-
 .garasi-detail .garasi-description,
 .garasi-detail-empty p,
 .garasi-detail .garasi-indoor-hint {
@@ -231,6 +218,12 @@
   .garasi-collection {
     min-width: 0;
     padding-block: 5px;
+  }
+}
+
+@media (max-width: 780px) {
+  .game-garasi-sheet .garasi-detail {
+    padding-inline: 12px;
   }
 }
 

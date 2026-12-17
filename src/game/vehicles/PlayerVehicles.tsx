@@ -53,6 +53,13 @@ import { driveThroughGate, isGangPosition } from "@/game/gang/store";
 import { boundaryDepth, approachingBoundary } from "./boundary";
 import { VEHICLE_DEFINITIONS } from "./definitions";
 import { reducedMotion, rideVisual } from "./visual";
+import {
+  createGearbox,
+  rideEngineKind,
+  stepGearbox,
+  type RideGearbox,
+} from "../audio/ride-engine-params";
+import { vehiclePerformance } from "./performance";
 import { TireEffects } from "./TireEffects";
 
 /** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
@@ -83,6 +90,10 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
   const pose = useRef({ ...spawn.current });
   const steering = useRef(0);
   const remoteBrake = useRef(0);
+  const gearbox = useRef<RideGearbox | undefined>(undefined);
+  const remoteGas = useRef(0);
+  const stockColor = v.stockColor ?? v.color;
+  const spec = vehiclePerformance(v.model, stockColor);
   const scrapeAt = useRef(-Infinity);
   const patrolAt = useRef(-Infinity);
   const crashBrakeUntil = useRef(0);
@@ -130,6 +141,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       visual.current?.position.set(preview.x, preview.y, preview.z);
       visual.current?.rotation.set(0, preview.yaw, 0);
       p.speed = 0;
+      gearbox.current = undefined;
       steering.current = 0;
       renderedVehicles.set(v.id, service.parked);
       renderedVehicleMotion.set(v.id, { lift: 0, roll: 0, steer: 0 });
@@ -142,6 +154,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
     const previousYaw = p.yaw;
     const previousSpeed = p.speed;
     let braking = false;
+    let throttle = 0;
     if (local) {
       remoteBrake.current = 0;
       const jump = vehicleJumps.get(v.id);
@@ -150,6 +163,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         vehicleJumps.delete(v.id);
         recoilAt.current = -Infinity;
         Object.assign(p, jump);
+        gearbox.current = undefined;
         steering.current = 0;
       }
       // Older poses followed the seabed even on asphalt, leaving the body buried in the road.
@@ -168,16 +182,18 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         nos = false;
       }
       steering.current = stopping ? 0 : rideSteering(steering.current, input.steer, dt, bike);
+      throttle = stopping ? 0 : input.throttle;
       const next = advanceRide(
         p,
         {
-          throttle: stopping ? 0 : input.throttle,
+          throttle,
           steer: steering.current,
           brake: stopping || input.brake,
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
         nos,
         bike,
+        spec,
       );
       if (transitioning) {
         next.x = p.x;
@@ -250,8 +266,6 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
             z: p.z + fz * bounds.half[2],
           };
         const motion = contactMotion(p, hit?.normal1 ?? { x: -fx, z: -fz }, other);
-        const vx = fx * speed * 0.8,
-          vz = fz * speed * 0.8;
         const at = mobilityNow();
         const dent = (force: number) =>
           dentAt(`ride-${v.id}`, p, p.yaw, bounds.half, point, force, at);
@@ -301,6 +315,10 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           p.speed = fall ? p.speed * (obstacle.item.kind === "tree" ? 0.32 : 0.58) : 0;
         } else if (data?.npcId) {
           // A disabled or recovering pedestrian must never fall through to a solid crash.
+          // Keep the impulse within the 30 m/s network bound even after rounding.
+          const impulse = Math.min(29.99, speed * 0.8);
+          const vx = fx * impulse,
+            vz = fz * impulse;
           if (speed > 1.5 && npcKnocks.get(data.npcId)?.(vx, vz)) {
             const power = npcKnockPower(vx, vz);
             playNpcHitSfx(speed);
@@ -410,6 +428,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         steering.current = 0;
         vehicleJumps.set(v.id, through);
         Object.assign(p, through);
+        gearbox.current = undefined;
       }
       const boundaryWarning = approachingBoundary(p, bounds.half, isGangPosition);
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
@@ -422,7 +441,10 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
         v.occupants.some((s) => s.connectionId === connectionId && s.status === "active")
       )
         return;
-      const alpha = Math.hypot(target.x - p.x, target.z - p.z) > 8 ? 1 : 1 - Math.exp(-14 * dt);
+      // Allow two 10 Hz packets of travel at full speed before snapping to a new scene.
+      const snapDistance = Math.max(8, Math.abs(target.speed) * 0.2);
+      const alpha =
+        Math.hypot(target.x - p.x, target.z - p.z) > snapDistance ? 1 : 1 - Math.exp(-14 * dt);
       p.x += (target.x - p.x) * alpha;
       p.y += (target.y - p.y) * alpha;
       p.z += (target.z - p.z) * alpha;
@@ -438,6 +460,15 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
             ? 0.16
             : Math.max(0, remoteBrake.current - rawDt);
       braking = remoteBrake.current > 0;
+      // Remote poses arrive at 10 Hz without throttle. Hold the last acceleration across packets.
+      if (alpha === 1 || Math.abs(target.speed - p.speed) > 6) gearbox.current = undefined;
+      remoteGas.current =
+        !gearbox.current || target.speed < p.speed
+          ? 0
+          : target.speed > p.speed
+            ? 0.22
+            : Math.max(0, remoteGas.current - rawDt);
+      throttle = remoteGas.current > 0 ? 1 : 0;
       p.speed = target.speed;
       p.gang = target.gang ?? null;
     }
@@ -455,7 +486,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
     visual.current?.position.set(p.x, p.y + lift, p.z);
     visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
     renderedVehicles.set(v.id, { ...p });
-    const maxCurve = rideCurvature(1, p.speed, bike);
+    const maxCurve = rideCurvature(1, p.speed, bike, spec.sport);
     if (!local) {
       const yawDelta = Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw));
       const turn =
@@ -465,7 +496,21 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       steering.current += (turn - steering.current) * (1 - Math.exp(-9 * dt));
     }
     const steer = Math.max(-1, Math.min(1, steering.current));
+    const driving =
+      visible &&
+      !vehicleTransitioning(v) &&
+      v.occupants.some((s) => s.seat === 0 && s.status === "active");
+    if (!driving) gearbox.current = undefined;
+    else {
+      const box = (gearbox.current ??= createGearbox(
+        rideEngineKind(v.model),
+        p.speed,
+        spec.topKmh,
+      ));
+      stepGearbox(box, p.speed, throttle, braking, rawDt);
+    }
     renderedVehicleMotion.set(v.id, {
+      gearbox: gearbox.current,
       ...rideVisual(p, clock.elapsedTime, bike, steer, reducedMotion()),
       pitch,
       steer: Math.atan(steer * maxCurve * wheelbase),

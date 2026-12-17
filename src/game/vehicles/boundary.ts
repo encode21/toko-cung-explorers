@@ -1,6 +1,6 @@
 import { coastDistance, waterAt } from "../swimming/model";
 import { playOutside } from "../world/expansion-plan";
-import type { RidePose } from "./model";
+import { BASE_BRAKE_RATE, type RidePose } from "./model";
 
 /** Positive outside the driveable area; check the footprint, not only its centre. */
 /** `allowed` marks extra driveable ground off the city grid (the gang scene). */
@@ -38,7 +38,12 @@ export function approachingBoundary(
   allowed?: (x: number, z: number) => boolean,
 ) {
   const direction = p.speed < -0.1 ? -1 : 1;
-  for (let distance = 0; distance <= 10; distance += 2) {
+  // Keep dense checks near the bumper and look up to one braking distance ahead.
+  // The base brake rate leaves a margin as braking gets stronger at speed.
+  const horizon = Math.max(10, (p.speed * p.speed) / (2 * BASE_BRAKE_RATE));
+  const steps = horizon > 10 ? 11 : 5;
+  for (let i = 0; i <= steps; i++) {
+    const distance = i <= 5 ? i * 2 : 10 + ((i - 5) / 6) * (horizon - 10);
     if (
       boundaryDepth(
         {

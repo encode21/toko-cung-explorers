@@ -173,7 +173,7 @@ import { JAKARTA_WALKABLE } from "@/game/world/jakarta";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
-import { rideShownGear, rideShownRpm, updateRideAudio } from "@/game/audio/ride-engine";
+import { updateRideAudio } from "@/game/audio/ride-engine";
 import { useBusRide } from "@/game/world/bus-ride";
 import { rideEngineKind, rideEngineVoice } from "@/game/audio/ride-engine-params";
 import { playerId, remoteStates } from "@/net/useWorldChannel";
@@ -1064,7 +1064,11 @@ export function Player() {
       const jumped = !!motion && Math.hypot(t.x - motion.x, t.z - motion.z) > 50;
       const moved =
         motion && delta > 0 && !jumped ? Math.hypot(t.x - motion.x, t.z - motion.z) / delta : 0;
-      const speed = motion ? motion.speed + (moved - motion.speed) * (1 - Math.exp(-8 * delta)) : 0;
+      // Network position corrections and frame drops must not inflate the speedometer.
+      const actual = ridingVehicle && t.speed != null ? Math.abs(t.speed) : moved;
+      const speed = motion
+        ? motion.speed + (actual - motion.speed) * (1 - Math.exp(-8 * delta))
+        : actual;
       const accel = motion && delta > 0 ? (speed - motion.speed) / delta : 0;
       rideMotion.current = { x: t.x, z: t.z, speed };
       rideTelemetry.speed = speed;
@@ -1073,15 +1077,8 @@ export function Player() {
         drivingTruck ||
         ridingVehicle!.occupants.some((s) => s.seat === 0 && s.connectionId === playerId);
       const engineKind = rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model);
-      rideTelemetry.gear =
-        (t.speed ?? 0) < -0.2
-          ? "R"
-          : speed < 0.3
-            ? "N"
-            : rideEngineVoice(engineKind).gears
-              ? String(rideShownGear(engineKind, speed) + 1)
-              : "D";
-      updateRideAudio(
+      const vehicleMotion = ridingVehicle ? renderedVehicleMotion.get(ridingVehicle.id) : undefined;
+      const gearbox = updateRideAudio(
         {
           id: ridingVehicle ? ridingVehicle.id : "delivery-truck",
           kind: engineKind,
@@ -1089,15 +1086,20 @@ export function Player() {
           // Passengers hear the driver's gas through the acceleration they feel.
           throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
           brake: drives ? controls.brake : accel < -6,
-          slip: ridingVehicle ? renderedVehicleMotion.get(ridingVehicle.id)?.slip : undefined,
+          slip: vehicleMotion?.slip,
+          gearbox: vehicleMotion?.gearbox,
         },
         delta,
       );
-      rideTelemetry.rpm = rideShownRpm(
-        engineKind,
-        speed,
-        drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
-      );
+      rideTelemetry.gear =
+        (t.speed ?? 0) < -0.2
+          ? "R"
+          : speed < 0.3
+            ? "N"
+            : rideEngineVoice(engineKind).gears
+              ? String(gearbox.gear + 1)
+              : "D";
+      rideTelemetry.rpm = gearbox.rpm;
       if (ridingVehicle)
         lastVehicle.current = {
           ...ridingVehicle.pose,
@@ -1175,7 +1177,9 @@ export function Player() {
         camPos.current.copy(desired);
         lookAt.current.copy(focus);
       }
-      camPos.current.lerp(desired, 1 - Math.exp(-9 * delta));
+      // Keep the chase camera's trailing distance stable above 120 km/h.
+      const followDt = delta * Math.max(1, speed / (120 / 3.6));
+      camPos.current.lerp(desired, 1 - Math.exp(-9 * followDt));
       const dir = v.toCam.copy(camPos.current).sub(focus),
         distance = dir.length();
       dir.normalize();
@@ -1204,7 +1208,7 @@ export function Player() {
         return hit ? Math.max(0.3, hit.time_of_impact - 0.28) : range;
       };
       camPos.current.copy(focus).addScaledVector(dir, clearance(focus, dir, distance));
-      lookAt.current.lerp(focus, 1 - Math.exp(-10 * delta));
+      lookAt.current.lerp(focus, 1 - Math.exp(-10 * followDt));
       camera.position.copy(camPos.current);
       // Crash shake: a decaying jitter on the rendered camera only (the follow state stays smooth).
       if (rideJolt.level > 0.01 && !reducedCameraMotion.current) {

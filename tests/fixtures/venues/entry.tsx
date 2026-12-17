@@ -28,6 +28,7 @@ import { ServiceBays } from "@/game/vehicles/ServiceBays";
 import { syncDamage, useDents } from "@/game/vehicles/damage";
 import { workshopCamera, useWorkshop } from "@/game/vehicles/workshop";
 import { WorkshopHud } from "@/ui/hud/WorkshopHud";
+import { SHOWROOM_VENUES } from "@/game/showroom/layout";
 import { AmbientMusic } from "@/game/audio/AmbientMusic";
 import { worldAudioAudible, audioAudible } from "@/game/audio/audio-manager";
 import { resumeAudioContext } from "@/game/audio/audio-context";
@@ -460,15 +461,22 @@ function showFront() {
 
 function TravelProbe() {
   useSceneTravel();
-  return null;
+  return <AmbientMusic />;
 }
 async function travelCheck() {
   const waitFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   useMobility.setState({ vehicles: [] });
-  root.render(<TravelProbe />);
+  // Keep the game viewport mounted across trips so subsequent HUD portals have a host.
+  root.render(
+    <div className="game-ui world-viewport" data-game-ui-root>
+      <TravelProbe />
+    </div>,
+  );
   for (let i = 0; i < 20 && !useTravelScene.getState().mounted; i++) await waitFrame();
   if (useTravelScene.getState().mounted?.art !== "kota") throw Error("Expected Jakarta");
-  async function travel(art: "venue" | "kota") {
+  // The workshop fixture otherwise puts the player back in the driver's seat on every read.
+  delete (window as any).serviceTest;
+  async function travel(art: "venue" | "kota" | "showroom") {
     let released = false;
     for (let i = 0; i < 200; i++) {
       await waitFrame();
@@ -510,6 +518,16 @@ async function travelCheck() {
     exit.execute();
     if (useGame.getState().pendingTeleport !== v.returnPoint) throw Error("Wrong exit " + v.key);
     await travel("kota");
+  }
+  await resumeAudioContext();
+  for (const venue of SHOWROOM_VENUES) {
+    useGame.getState().requestTeleport(venue.roomSpawn);
+    if (worldAudioAudible()) throw Error("Outdoor audio during entry " + venue.name);
+    await travel("showroom");
+    if (!audioAudible() || worldAudioAudible()) throw Error("Audio inside " + venue.name);
+    useGame.getState().requestTeleport(venue.cityReturn);
+    await travel("kota");
+    if (!worldAudioAudible()) throw Error("Missing outdoor audio after " + venue.name);
   }
 }
 Object.assign(window, {

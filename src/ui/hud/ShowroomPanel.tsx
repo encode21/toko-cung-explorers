@@ -13,7 +13,6 @@ import {
   purchaseShowroomItem,
   useShowroomShop,
 } from "@/game/showroom/shop";
-import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { rupiah } from "@/game/warung/model";
 import { createId } from "@/lib/id";
 import { useHud } from "@/state/hud-store";
@@ -23,6 +22,7 @@ import { HudBalance } from "./HudBalance";
 import { ShowroomGearCatalog, type ShowroomGearKind } from "./ShowroomGearCatalog";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
+import { VehicleSpecs } from "./VehicleSpecs";
 import "./showroom-panel.css";
 
 type Purchase = {
@@ -297,13 +297,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
             </div>
             <section className="showroom-shop-detail" aria-label={vehicle.name}>
               <div className="showroom-shop-info">
-                <h3>{vehicle.name}</h3>
-                <div className="showroom-shop-specs">
-                  <span>{vehicle.category}</span>
-                  {vehicle.model !== "bus" && vehicle.model !== "helicopter" && (
-                    <span>{VEHICLE_DEFINITIONS[vehicle.model].seats.length} kursi</span>
-                  )}
-                </div>
+                <VehicleSpecs vehicle={vehicle} />
                 {offer?.blurb && <p className="showroom-shop-blurb">{offer.blurb}</p>}
               </div>
               {status}
