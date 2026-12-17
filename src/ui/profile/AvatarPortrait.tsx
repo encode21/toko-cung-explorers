@@ -88,6 +88,24 @@ function HairPreview({ style, color }: { style: AvatarConfig["hair"]; color: str
         />
       </>
     );
+  if (style === "twintails" || style === "braids") {
+    const tails = style === "twintails";
+    return (
+      <>
+        <span
+          className="absolute inset-x-[-4%] top-[-9%] h-[40%] rounded-t-full"
+          style={{ backgroundColor: color }}
+        />
+        {["-left-[13%]", "-right-[13%]"].map((side) => (
+          <span
+            key={side}
+            className={`absolute rounded-full ${side} ${tails ? "top-0 h-[94%] w-[22%]" : "top-[30%] h-[78%] w-[15%]"}`}
+            style={{ backgroundColor: color }}
+          />
+        ))}
+      </>
+    );
+  }
   if (style === "buns")
     return (
       <>
@@ -122,7 +140,7 @@ function HairPreview({ style, color }: { style: AvatarConfig["hair"]; color: str
         />
       </>
     );
-  if (style === "bob")
+  if (style === "bob" || style === "waves")
     return (
       <span
         className="absolute inset-x-[-9%] top-[-9%] h-[70%] rounded-t-full"

@@ -4,7 +4,10 @@ import { Euler, Quaternion, type Object3D } from "three";
 export function createSelfiePose(scene: Object3D) {
   const explorer = !!scene.getObjectByName("RightElbow");
   const joints = [
-    { name: explorer ? "RightArm" : "RightUpperArm", angle: [-1.05, 0, explorer ? 0.22 : -0.22] },
+    {
+      name: explorer ? "RightArm" : "RightUpperArm",
+      angle: [explorer ? -1.22 : -1.05, 0, explorer ? 0.22 : -0.22],
+    },
     { name: explorer ? "RightElbow" : "RightLowerArm", angle: [-0.38, 0, 0] },
     { name: explorer ? "RightWrist" : "RightHand", angle: [0, 0, 0] },
   ].map(({ name, angle }) => ({

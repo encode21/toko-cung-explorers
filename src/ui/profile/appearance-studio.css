@@ -505,6 +505,10 @@
   background: #e8e4cd;
   padding: 3px;
 }
+.appearance-wardrobe-options .appearance-item[aria-pressed="true"] {
+  background: transparent;
+  color: #644b2e;
+}
 .appearance-wardrobe-options .appearance-item[aria-pressed="true"] img {
   background: #b5e27b;
   outline: 3px solid #8fc94b;
@@ -612,6 +616,12 @@
   font-weight: 750;
   margin-bottom: 12px;
 }
+.appearance-wardrobe-options .wardrobe-colors output {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #79634a;
+}
 .appearance-wardrobe-options .wardrobe-colors button {
   box-sizing: border-box;
   flex: 0 0 44px;
@@ -625,8 +635,36 @@
   box-shadow: 0 1px 3px #8c775e33;
 }
 .appearance-wardrobe-options .wardrobe-colors fieldset > div {
-  gap: 12px;
+  gap: 9px;
   padding: 3px;
+  flex-wrap: wrap;
+}
+.wardrobe-pick {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: conic-gradient(#eb7079, #ffc14a, #68cc82, #53cbe9, #a478ed, #eb7079);
+}
+.wardrobe-pick input[type="color"] {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 3px solid #fffaf1;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+}
+.wardrobe-pick input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.wardrobe-pick input::-webkit-color-swatch {
+  border: 0;
 }
 .appearance-emotes {
   padding: 24px 18px;

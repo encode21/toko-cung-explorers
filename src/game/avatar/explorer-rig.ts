@@ -1,13 +1,19 @@
 import type { AvatarConfig } from "../../identity/avatar.ts";
+import { applyHairColor } from "./hair-motion.ts";
+import { createWardrobeEffects } from "./wardrobe-effects.ts";
 import { createExplorerLook } from "./explorer-look.ts";
 import { buildWardrobe } from "./wardrobe-meshes.ts";
 import { CROWN_HATS } from "../../identity/wardrobe.ts";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
-import { normalizeExplorer, type ExplorerAppearance } from "../../identity/explorer.ts";
+import {
+  DEFAULT_EXPLORER,
+  normalizeExplorer,
+  type ExplorerAppearance,
+} from "../../identity/explorer.ts";
 
-export const EXPLORER_URL = "/assets/characters/social-avatar-v3-customizable.glb";
+export const EXPLORER_URL = "/assets/characters/chibi-v4.glb";
 export const EXPLORER_SCALE = 1.74 / 2.45;
 /** Inspected GLB nodes, not material-based equipment guesses. */
 export const ORIGINAL_EQUIPMENT = {
@@ -225,13 +231,17 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   const prepared =
     source.getObjectByName("Explorer")?.userData["avatarVisual"] === "social-avatar-v3-full-body";
   const scene = prepared ? cloneSkeleton(source) : template(source).clone(true);
+  // Rigid V2/V3 sources predate the extra cuts. Keep their base garments
+  // visible when comparing a new profile on those rigs.
+  const legacyCuts = scene.getObjectByName("Socket_aura") ? null : new Set<string>();
   const materials = new Map<string, T.MeshStandardMaterial>();
   scene.traverse((o) => {
+    if (legacyCuts && o.userData["wardrobeId"]) legacyCuts.add(o.userData["wardrobeId"]);
     if (!(o instanceof T.Mesh)) return;
     const original = o.material as T.MeshStandardMaterial;
     if (!materials.has(original.name)) materials.set(original.name, original.clone());
     o.material = materials.get(original.name)!;
-    o.castShadow = true;
+    o.castShadow = o.userData["hairFlow"] !== "wisps" && !o.userData["effect"];
     o.receiveShadow = false;
     if (o instanceof T.SkinnedMesh) {
       // Shared broad animation bounds avoid stale rest-pose culling during jumps/dances.
@@ -249,20 +259,40 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   const look = prepared ? createExplorerLook(scene) : null;
   const mixer = new T.AnimationMixer(scene);
   const actions = new Map(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
+  const effects = createWardrobeEffects(scene);
   function apply(
     raw: ExplorerAppearance,
     silhouette = false,
     identity?: Pick<AvatarConfig, "hair" | "expression">,
   ) {
     const config = normalizeExplorer(raw);
+    if (legacyCuts) {
+      for (const slot of ["top", "bottom", "footwear"] as const)
+        if (!legacyCuts.has(config[slot])) config[slot] = DEFAULT_EXPLORER[slot];
+    }
     for (const [name, material] of materials) {
       material.userData["originalColor"] ??= material.color.getHex();
       material.color.set(
         silhouette
           ? "#131b24"
-          : (config.colors[name as keyof typeof config.colors] ??
+          : (config.colors[(material.userData["dye"] ?? name) as keyof typeof config.colors] ??
               material.userData["originalColor"]),
       );
+
+      // Soft fill keeps small faces readable in the shadow of city buildings.
+      if (prepared && material.isMeshStandardMaterial)
+        material.emissive
+          .copy(material.color)
+          .multiplyScalar(
+            silhouette
+              ? 0
+              : name === "glow" || name === "WingGlow"
+                ? 0.96
+                : name === "skin"
+                  ? 0.28
+                  : 0.12,
+          );
+      if (material.userData["hairFiber"]) applyHairColor(material, config.colors.hair, silhouette);
     }
     const fringe = scene.getObjectByName("fringe");
     if (fringe) fringe.visible = !CROWN_HATS.includes(config.headwear);
@@ -271,9 +301,11 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
       const slot = o.userData["wardrobeSlot"] as "top" | "bottom" | "footwear" | undefined;
       if (slot)
         o.visible =
-          o.userData["wardrobeId"] === config[slot] &&
-          (!o.userData["builtinNeck"] || config.neck === "none");
+          (o.userData["wardrobeId"] === config[slot] ||
+            o.userData["wardrobeVariants"]?.includes(config[slot]) === true) &&
+          (!o.userData["builtinNeck"] || (config.neck === "none" && identity?.hair !== "hijab"));
     });
+
     for (const slot of [
       "headwear",
       "hairDecoration",
@@ -287,6 +319,11 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
         item.visible = item.name === config[slot];
       });
     }
+    effects.apply(
+      scene.getObjectByName("Socket_back")?.getObjectByName(config.back),
+      silhouette ? "none" : config.aura,
+      config.colors.glow,
+    );
   }
   return {
     scene,
@@ -294,8 +331,11 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
     actions,
     materials,
     apply,
+    updateHair: look?.updateHair,
+    updateEffects: effects.update,
     updateProportions: (animation: string) => look?.pose(animation),
     dispose() {
+      effects.dispose();
       cup.geometry.dispose();
       cup.material.dispose();
       // No uncacheRoot: StrictMode re-runs effects on the same memoized rig, and uncached actions crash on play(). The mixer is GC'd with the rig.

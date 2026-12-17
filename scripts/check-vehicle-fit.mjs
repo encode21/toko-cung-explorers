@@ -45,6 +45,7 @@ for (const isExplorer of [false, true]) {
         .reset()
         .play();
       mixer.update(0.25);
+      rig?.updateProportions(name);
       scene.updateMatrixWorld(true);
       if (index === 0) layer.apply(seat);
       scene.updateMatrixWorld(true);
@@ -54,6 +55,7 @@ for (const isExplorer of [false, true]) {
         : [null];
       for (const hat of hats) {
         if (rig) rig.apply({ ...DEFAULT_EXPLORER, headwear: hat });
+        rig?.updateProportions(name);
         scene.updateMatrixWorld(true);
         scene.traverseVisible((mesh) => {
           if (!mesh.isMesh) return;

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { createHairMotion } from "./hair-motion.ts";
 import type { AvatarConfig } from "../../identity/avatar.ts";
 import type { ExplorerAppearance } from "../../identity/explorer.ts";
 import { CROWN_HATS } from "../../identity/wardrobe.ts";
@@ -7,6 +8,9 @@ import { CROWN_HATS } from "../../identity/wardrobe.ts";
 export function createExplorerLook(scene: T.Object3D) {
   const body = scene.getObjectByName("Body")!;
   const head = scene.getObjectByName("Head")!;
+  const adultHead = head.scale.x;
+  const motion = createHairMotion(head);
+  const clips = head.getObjectByName("Socket_hairDecoration");
   const hip = scene.getObjectByName("LeftLeg")!;
   const frame = new T.Group();
   frame.name = "VisualAge";
@@ -19,9 +23,9 @@ export function createExplorerLook(scene: T.Object3D) {
       const expression = identity?.expression ?? "smile";
       // Covering hats swap the full locks for the set that fits under a brim.
       const hat = CROWN_HATS.includes(config.headwear) && config.headwear !== "mini-crown";
-      frame.scale.setScalar(config.age === "child" ? 0.8 : 1);
+      frame.scale.setScalar(config.age === "child" ? 0.75 : 0.88);
       frame.position.set(0, 0, 0);
-      head.scale.setScalar(config.age === "child" ? 1.14 : 0.88);
+      head.scale.setScalar(config.age === "child" ? 1.16 : adultHead);
       scene.traverse((object) => {
         const data = object.userData;
         if (data["hairStyle"]) object.visible = data["hairStyle"] === hair;
@@ -45,7 +49,16 @@ export function createExplorerLook(scene: T.Object3D) {
               name === config.build || (name === "female" && config.gender === "female") ? 1 : 0;
         }
       });
+      motion.select(hair, hat);
+      // Angle the barrette along the temple and seat it on the outer fringe.
+      if (clips) {
+        const fringe = !hat && hair !== "buzz" && hair !== "hijab";
+        clips.rotation.y = fringe ? -0.54 : 0;
+        if (fringe) clips.position.set(0.1, 0.01, hair === "spiky" ? 0.205 : 0.22);
+        else clips.position.set(0, 0, 0);
+      }
     },
+    updateHair: motion.update,
     pose(animation: string) {
       frame.position.set(0, 0, 0);
       if (/^(Sit|Ride|Piggyback|Swim)/.test(animation) && frame.scale.y !== 1) {

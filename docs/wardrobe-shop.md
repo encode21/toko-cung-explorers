@@ -2,6 +2,10 @@
 
 Implemented on `feat/explorer-kit` in the frontend and adjacent Laravel `toko-cung` repository. The current rounded Explorer face, proportions, root transform and original Idle/Walk remain intact. NPCs and collectible characters retain their existing renderer/editor. This is a working server-backed implementation, not browser-storage currency; browser QA uses a clearly isolated mock transport.
 
+## Current chibi collection
+
+The V4 catalog has 100 individual items and 10 sets. Select a bag or wings under **Tas & sayap** and combine it with one of six effects under **Aura**. Clothing and accessories are available on either avatar. Under **Warna**, custom colors can be chosen separately for garment trim, bottom accents, shoe details, ornaments, wings and light. The complete inventory and point prices are defined in [the catalog](../src/identity/wardrobe-catalog.json). See the [Blender build instructions](../art/characters/chibi-v4/README.md) for authoring, thumbnails and compatibility. The original inventory below documents the initial release.
+
 ## What changed
 
 - The active Profile customizer routes Explorer into **Penampilan / Lemari / Toko**. One large rotatable preview canvas on the left; static item thumbnails, search, category/ownership filters, status and prices on the right. Camera reset, balance and Save stay accessible. Short landscape screens use horizontal compact cards with readable names/status; opaque panels preserve contrast.
@@ -79,7 +83,7 @@ Use `node scripts/sync-wardrobe-catalog.mjs` to check parity or `--write` to pub
 | `sling-bag` | back | Sling bag | 100 |
 | `mini-pack` | back | Backpack mini | 90 |
 | `animal-pack` | back | Tas beruang | 140 |
-| `small-wings` | back | Sayap kecil | 180 |
+| `small-wings` | back | Sayap Merpati Mawar | 180 |
 | `back-stars` | back | Dekorasi bintang | 150 |
 | `set-explorer` | set | Set Explorer | 0 |
 | `set-streetwear` | set | Set Streetwear | 270 |

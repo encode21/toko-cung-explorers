@@ -2,7 +2,18 @@ import { normalizeExplorer, type ExplorerAppearance } from "./explorer.ts";
 import { normalizeEquipment, type EquippedCosmetics } from "./cosmetics.ts";
 /** Shared V2 appearance configuration. Existing saved profiles remain valid. */
 export type HairStyle =
-  "short" | "spiky" | "bob" | "buns" | "cap" | "buzz" | "sidepart" | "ponytail" | "hijab";
+  | "short"
+  | "spiky"
+  | "bob"
+  | "buns"
+  | "cap"
+  | "buzz"
+  | "sidepart"
+  | "ponytail"
+  | "hijab"
+  | "twintails"
+  | "waves"
+  | "braids";
 export type Expression = "smile" | "grin" | "wink" | "calm";
 export type OutfitId = "casual" | "smart" | "cashier" | "warehouse" | "driver";
 export type Accessory = "none" | "glasses" | "headset" | "scarf";
@@ -34,8 +45,18 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
   { id: "sidepart", label: "Belah samping" },
   { id: "ponytail", label: "Kuncir" },
   { id: "hijab", label: "Hijab" },
+  { id: "twintails", label: "Kuncir dua" },
+  { id: "waves", label: "Bergelombang" },
+  { id: "braids", label: "Kepang" },
 ];
 export const HAIR_COLORS = ["#1f1a17", "#4a2f22", "#8a5a34", "#d9b26a", "#b7413a", "#3b4f8a"];
+// Each ombré swatch persists as the root color in the existing profile palette.
+export const HAIR_GRADIENTS: Record<string, { label: string; tip: string }> = {
+  "#21233f": { label: "Biru malam", tip: "#71beff" },
+  "#194553": { label: "Laguna", tip: "#68efcf" },
+  "#673951": { label: "Sakura", tip: "#ffacc3" },
+  "#62477a": { label: "Lavender", tip: "#f4e1ff" },
+};
 export const SKIN_TONES = ["#f6d7bd", "#eac09a", "#d9a47a", "#b97f57", "#8d5a3b"];
 export const EXPRESSIONS: { id: Expression; label: string }[] = [
   { id: "smile", label: "Senyum" },

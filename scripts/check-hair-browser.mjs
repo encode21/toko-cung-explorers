@@ -7,7 +7,19 @@ const root = new URL("..", import.meta.url).pathname;
 const output = process.env.HAIR_QA_OUTPUT || root + "docs/qa/social-avatar-v3/hair";
 await mkdir(output, { recursive: true });
 const catalog = JSON.parse(await readFile(root + "src/identity/wardrobe-catalog.json", "utf8"));
-const styles = ["short", "spiky", "bob", "buns", "buzz", "sidepart", "ponytail", "hijab"];
+const styles = [
+  "short",
+  "spiky",
+  "bob",
+  "buns",
+  "buzz",
+  "sidepart",
+  "ponytail",
+  "twintails",
+  "waves",
+  "braids",
+  "hijab",
+];
 const hats = catalog.filter((i) => i.slot === "headwear").map((i) => i.id);
 const server = await createServer({
   configFile: false,
@@ -58,19 +70,65 @@ try {
       .map((i) => ({ hair: "bob", [i.slot]: i.id, angle: 25, height: 0.1 })),
     6,
   );
-  // WARDROBE_THUMBS=id,id writes shop thumbnails for new accessories.
-  for (const id of (process.env.WARDROBE_THUMBS || "").split(",").filter(Boolean)) {
-    const item = catalog.find((i) => i.id === id);
+  // Render the actual equipped cut at shop scale. Reuse one rig and WebGL context.
+  const ids = (process.env.WARDROBE_THUMBS || "").split(",").filter(Boolean);
+  if (ids.length) {
     const page = await browser.newPage({ viewport: { width: 320, height: 320 } });
+    page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(server.resolvedUrls.local[0] + "hair.html");
     await page.waitForFunction(() => window.hairSheet?.ready);
-    await page.evaluate((cell) => window.hairSheet.render([cell], 1, "#dde5e9"), {
-      hair: "short",
-      [item.slot]: id,
-      angle: 20,
-      height: 0.15,
-    });
-    await page.screenshot({ path: `${root}public/assets/wardrobe/${id}.png` });
+    const framing = {
+      top: [1.155, 1.57, 8],
+      bottom: [0.59, 1.71, 11],
+      footwear: [0.19, 1.16, 27],
+      back: [1.23, 3.91, 177],
+      aura: [0.49, 3.06, 12],
+      set: [1.13, 4.69, 9],
+      neck: [1.24, 1.27, 13],
+      hairDecoration: [1.86, 1.48, -27],
+    };
+    const sets = catalog.filter((v) => v.preset);
+    for (const id of ids) {
+      const item = catalog.find((i) => i.id === id);
+      assert(item, `Missing item ${id}`);
+      const back = item.preset?.back ?? (item.slot === "back" ? id : null);
+      const wide = catalog.some((v) => v.wing && v.id === back);
+      const [focus, distance, angle] = wide
+        ? item.preset
+          ? [1.22, 8.57, 6]
+          : [1.26, 8.86, 179]
+        : (framing[item.slot] ?? [1.82, 2.4, 20]);
+      const matching = sets.find((v) => v.preset[item.slot] === id);
+      const palette = item.colors ??
+        matching?.colors ?? {
+          jacket: "#604789",
+          trim: "#ffca74",
+          pants: "#394a72",
+          hem: "#f2ae76",
+          shoes: "#683c5b",
+          laces: "#ffdb8c",
+          accessory: "#fda847",
+          backpack: "#6748a4",
+          glow: "#57e8f7",
+        };
+      const cell = {
+        top: "tshirt",
+        bottom: "shorts",
+        footwear: "sneakers",
+        hair: "short",
+        ...(item.preset ?? { [item.slot]: id }),
+        palette,
+        angle,
+        focus,
+        distance,
+        height: item.slot === "footwear" ? 0.21 : 0.07,
+      };
+      await page.evaluate(
+        (cell) => window.hairSheet.render([cell], 1, cell.aura ? "#554e71" : "#c3dde1"),
+        cell,
+      );
+      await page.screenshot({ path: `${root}public/assets/wardrobe/${id}.png` });
+    }
     await page.close();
   }
   assert.deepEqual(errors, []);

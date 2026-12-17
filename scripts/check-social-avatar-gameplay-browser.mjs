@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 const root = new URL("..", import.meta.url).pathname;
-const output = root + "docs/qa/social-avatar-v3";
+const output = process.env.AVATAR_QA_OUTPUT || root + "docs/qa/chibi-v4";
 await mkdir(output, { recursive: true });
 const server = await createServer({
   configFile: false,

@@ -33,17 +33,21 @@ import {
   type WardrobeItem,
   type WardrobeSlot,
 } from "@/identity/wardrobe";
-import { HAIR_COLORS, SKIN_TONES, OUTFIT_COLORS } from "@/identity/avatar";
+import { HAIR_COLORS, HAIR_GRADIENTS, SKIN_TONES, OUTFIT_COLORS } from "@/identity/avatar";
 import { Button } from "@/components/ui/button";
 const AvatarPreview = lazy(() => import("@/game/avatar/AvatarPreview"));
 const colorLabels = {
   skin: "Warna kulit",
   hair: "Warna rambut",
   jacket: "Warna atasan",
-  trim: "Detail",
+  trim: "Aksen atasan",
   pants: "Warna bawahan",
+  hem: "Aksen bawahan",
   shoes: "Warna alas kaki",
-  backpack: "Warna tas",
+  laces: "Tali & detail sepatu",
+  accessory: "Ornamen & perhiasan",
+  backpack: "Tas & sayap",
+  glow: "Cahaya & aura",
 };
 function tryItem(appearance: ExplorerAppearance, item: WardrobeItem): ExplorerAppearance {
   return item.preset
@@ -106,6 +110,13 @@ export function ExplorerWardrobe({
   if (!profile || !draft) return null;
   const appearance = normalizeExplorer(draft.explorer ?? DEFAULT_EXPLORER);
   const set = (a: ExplorerAppearance) => useProfile.getState().updateAppearance("explorer", a);
+  const chooseColor = (key: keyof typeof colorLabels, color: string) => {
+    equipped.current = {
+      ...equipped.current,
+      colors: { ...equipped.current.colors, [key]: color },
+    };
+    set({ ...appearance, colors: { ...appearance.colors, [key]: color } });
+  };
   const cancel = () => {
     useProfile.getState().endAppearanceEdit();
     onBack();
@@ -381,7 +392,12 @@ export function ExplorerWardrobe({
                 <div className="wardrobe-colors">
                   {Object.entries(colorLabels).map(([key, label]) => (
                     <fieldset key={key}>
-                      <legend>{label}</legend>
+                      <legend>
+                        {label}
+                        <output>
+                          {appearance.colors[key as keyof typeof colorLabels].toUpperCase()}
+                        </output>
+                      </legend>
                       <div>
                         {[
                           ...new Set([
@@ -389,27 +405,39 @@ export function ExplorerWardrobe({
                             ...(key === "skin"
                               ? SKIN_TONES
                               : key === "hair"
-                                ? HAIR_COLORS
-                                : OUTFIT_COLORS),
+                                ? [...HAIR_COLORS, ...Object.keys(HAIR_GRADIENTS)]
+                                : [...OUTFIT_COLORS, "#272436", "#9a71d5", "#f7cbd7", "#82ddeb"]),
                           ]),
-                        ].map((color) => (
-                          <button
-                            key={color}
-                            aria-label={`${label} ${color}`}
-                            aria-pressed={
-                              appearance.colors[key as keyof typeof colorLabels] === color
-                            }
-                            style={{ background: color }}
-                            onClick={() => {
-                              const next = {
-                                ...equipped.current,
-                                colors: { ...equipped.current.colors, [key]: color },
-                              };
-                              equipped.current = next;
-                              set(next);
-                            }}
-                          />
-                        ))}
+                        ].map((color) => {
+                          const dye = key === "hair" ? HAIR_GRADIENTS[color] : undefined;
+                          return (
+                            <button
+                              key={color}
+                              aria-label={`${label} ${dye?.label ?? color}`}
+                              aria-pressed={
+                                appearance.colors[key as keyof typeof colorLabels] === color
+                              }
+                              style={{
+                                background: dye
+                                  ? `linear-gradient(${color} 30%, ${dye.tip})`
+                                  : color,
+                              }}
+                              onClick={() => chooseColor(key as keyof typeof colorLabels, color)}
+                            />
+                          );
+                        })}
+                        {key !== "skin" && (
+                          <label className="wardrobe-pick" title="Warna bebas">
+                            <input
+                              type="color"
+                              aria-label={`${label} bebas`}
+                              value={appearance.colors[key as keyof typeof colorLabels]}
+                              onChange={(e) =>
+                                chooseColor(key as keyof typeof colorLabels, e.currentTarget.value)
+                              }
+                            />
+                          </label>
+                        )}
                       </div>
                     </fieldset>
                   ))}

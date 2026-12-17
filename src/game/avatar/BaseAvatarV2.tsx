@@ -129,6 +129,13 @@ function Rig({
   dance: choreography,
 }: AvatarV2Props & { asset: { scene: T.Group; animations: T.AnimationClip[] } }) {
   const avatar = useMemo(() => resolveAppearance(config), [config]);
+  // Legacy V2 has only the original hair meshes.
+  const legacyHair =
+    avatar.hair === "twintails"
+      ? "buns"
+      : avatar.hair === "waves" || avatar.hair === "braids"
+        ? "bob"
+        : avatar.hair;
   const equippedMeshes = useMemo(() => cosmeticMeshes(config), [config]);
   const supportsDance = !!(dancePlayerId || choreography);
   const rig = useMemo(() => {
@@ -395,7 +402,7 @@ function Rig({
     for (const m of rig.meshes) {
       let visible = true;
       if (m.name.startsWith("Hair_"))
-        visible = m.name === `Hair_${character === "koko-cung" ? "buns" : avatar.hair}`;
+        visible = m.name === `Hair_${character === "koko-cung" ? "buns" : legacyHair}`;
       else if (m.name.startsWith("Outfit_")) visible = m.name === `Outfit_${avatar.outfit}`;
       else if (m.name.startsWith("Accessory_"))
         visible =

@@ -81,30 +81,61 @@ try {
     await sideTabs.getByRole("button", { name: "Penampilan", exact: true }).click();
     const lookTabs = page.getByRole("navigation", { name: "Kategori penampilan" });
     await lookTabs.getByRole("button", { name: "Rambut", exact: true }).click();
+    for (const [name, id] of [
+      ["Kuncir dua", "twintails"],
+      ["Bergelombang", "waves"],
+      ["Kepang", "braids"],
+    ]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      assert.equal(await page.evaluate(() => window.profile.getState().appearanceDraft.hair), id);
+    }
     await page.getByRole("button", { name: "Kuncir", exact: true }).click();
-    assert.equal(await page.evaluate(() => window.profile.getState().appearanceDraft.hair), "ponytail");
-    assert.equal(await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.headwear), "none");
+    assert.equal(
+      await page.evaluate(() => window.profile.getState().appearanceDraft.hair),
+      "ponytail",
+    );
+    assert.equal(
+      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.headwear),
+      "none",
+    );
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${output}/hair-${width}x${height}.png` });
     await lookTabs.getByRole("button", { name: "Wajah", exact: true }).click();
     await page.getByRole("button", { name: "Ceria", exact: true }).click();
     await page.screenshot({ path: `${output}/face-${width}x${height}.png` });
     await lookTabs.getByRole("button", { name: "Tubuh", exact: true }).click();
-    for (const label of ["Perempuan", "Anak-anak", "Gemuk"]) await page.getByRole("button", { name: label, exact: true }).click();
+    for (const label of ["Perempuan", "Anak-anak", "Gemuk"])
+      await page.getByRole("button", { name: label, exact: true }).click();
     const custom = await page.evaluate(() => window.profile.getState().appearanceDraft);
     assert.equal(custom.expression, "grin");
     assert.equal(custom.explorer.gender, "female");
     assert.equal(custom.explorer.age, "child");
     assert.equal(custom.explorer.build, "heavy");
-    const targets = await page.locator(".explorer-look-grid button").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().height));
-    assert(targets.every(height => height >= 44), "appearance choices have touch targets");
+    const targets = await page
+      .locator(".explorer-look-grid button")
+      .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
+    assert(
+      targets.every((height) => height >= 44),
+      "appearance choices have touch targets",
+    );
     await page.screenshot({ path: `${output}/body-${width}x${height}.png` });
     await lookTabs.getByRole("button", { name: "Warna", exact: true }).click();
+    const dye = page.getByRole("button", { name: "Warna rambut Biru malam", exact: true });
+    await dye.click();
+    assert.equal(await dye.getAttribute("aria-pressed"), "true");
+    await page.screenshot({ path: `${output}/dye-${width}x${height}.png` });
     const swatch = await page.locator(".wardrobe-colors button").first().boundingBox();
     assert(
       Math.abs(swatch.width - swatch.height) < 1 && swatch.width === 44,
       `compact swatches remain circular: ${JSON.stringify(swatch)}`,
     );
+    const glow = page.getByLabel("Cahaya & aura bebas");
+    await glow.fill("#cc66ee");
+    assert.equal(
+      await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.colors.glow),
+      "#cc66ee",
+    );
+    await page.screenshot({ path: `${output}/colors-${width}x${height}.png` });
     const beforeEmote = await page.evaluate(() => window.profile.getState().appearanceDraft);
     await sideTabs.getByRole("button", { name: "Emote", exact: true }).click();
     await page.getByRole("button", { name: "Duduk", exact: true }).click();
@@ -213,7 +244,9 @@ try {
     );
     const persisted = await page.evaluate(() => window.profile.getState().profile.avatar);
     assert.equal(persisted.hair, "ponytail");
+    assert.equal(persisted.explorer.colors.hair, "#21233f");
     assert.equal(persisted.expression, "grin");
+    assert.equal(persisted.explorer.colors.glow, "#cc66ee");
     assert.equal(persisted.explorer.gender, "female");
     assert.equal(persisted.explorer.age, "child");
     assert.equal(persisted.explorer.build, "heavy");
@@ -271,7 +304,20 @@ try {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${output}/closet-${width}x${height}.png` });
     await page.getByRole("button", { name: "Toko", exact: true }).click();
+    await page.getByRole("button", { name: "Tas & sayap", exact: true }).click();
+    await page.getByRole("button", { name: "Coba Sayap Serafim", exact: true }).click();
+    await page.waitForTimeout(350);
+    const wing = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
+    assert.equal(wing.back, "seraph");
+    assert.equal(wing.colors.backpack, "#fbfcff");
+    await page.screenshot({ path: `${output}/wings-${width}x${height}.png` });
     await page.getByRole("button", { name: "Set outfit", exact: true }).click();
+    await page.getByRole("button", { name: "Coba Set Festival Sakura", exact: true }).click();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: `${output}/festival-${width}x${height}.png` });
+    const preview = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
+    assert.equal(preview.aura, "sakura-rain");
+    assert.equal(preview.back, "monarch");
     await page.getByRole("button", { name: "Coba Set Streetwear", exact: true }).click();
     await buy.click();
     await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).click();

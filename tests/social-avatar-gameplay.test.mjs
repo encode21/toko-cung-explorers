@@ -6,15 +6,16 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createExplorerRig, EXPLORER_URL } from "../src/game/avatar/explorer-rig.ts";
 import { explorerClips } from "../src/game/avatar/explorer-clips.ts";
+import { hairTier } from "../src/game/avatar/hair-motion.ts";
 import { DEFAULT_EXPLORER, normalizeExplorer, equipExplorer } from "../src/identity/explorer.ts";
+import { HAIR_STYLES, normalizeAvatar } from "../src/identity/avatar.ts";
 import { WARDROBE } from "../src/identity/wardrobe.ts";
 
 async function load(path) {
   const data = await readFile(new URL("../public" + path, import.meta.url));
-  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
-    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
-    "",
-  );
+  return new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), "");
 }
 const [old, social, base] = await Promise.all([
   load("/assets/characters/toko-cung-explorer.glb"),
@@ -37,12 +38,15 @@ function feetY(scene) {
   return y;
 }
 
-test("V3 replaces the whole body with new proportions, sculpted torso/hands/shoes and skinned limbs", () => {
+test("semi-chibi avatar keeps the V3 wardrobe rig, with sculpted hands and expressive eyes", () => {
   assert.equal(
     social.scene.getObjectByName("Explorer").userData.avatarVisual,
     "social-avatar-v3-full-body",
   );
   assert(after.scene.getObjectByName("Head_V3_Eye_whites"));
+  after.apply(DEFAULT_EXPLORER);
+  assert(after.scene.getObjectByName("Head").scale.x > 1);
+  assert(after.scene.getObjectByName("Eyelids"));
   const hipBefore = before.scene.getObjectByName("LeftLeg").position;
   const hipAfter = after.scene.getObjectByName("LeftLeg").position;
   assert(
@@ -64,7 +68,11 @@ test("V3 replaces the whole body with new proportions, sculpted torso/hands/shoe
   assert(after.scene.getObjectByName("Wardrobe_bottom_cargo_Body_V3Trousers").isSkinnedMesh);
   after.scene.traverse((o) => {
     if (!o.isMesh || o.name === "DrinkCup") return;
-    assert(o.castShadow, `${o.name}: player shadows remain enabled`);
+    assert.equal(
+      o.castShadow,
+      o.userData.hairFlow !== "wisps" && !o.userData.effect,
+      `${o.name}: shadow budget`,
+    );
     if (!o.isSkinnedMesh) return;
     const weights = o.geometry.attributes.skinWeight;
     for (let i = 0; i < weights.count; i++)
@@ -75,7 +83,9 @@ test("V3 replaces the whole body with new proportions, sculpted torso/hands/shoe
   });
 });
 
-test("44 retargeted clips preserve choreography, foot/seat contact and the canonical root", () => {
+const newMotion = /^(?:Wave|(?:Carry)?(?:Idle|Walk|Run))$/;
+
+test("retargeted clips preserve choreography, foot/seat contact and the canonical root", () => {
   before.apply(DEFAULT_EXPLORER);
   after.apply(DEFAULT_EXPLORER);
   assert.deepEqual([...after.actions.keys()], [...before.actions.keys()]);
@@ -87,6 +97,7 @@ test("44 retargeted clips preserve choreography, foot/seat contact and the canon
   console.warn = (...args) => warnings.push(args.join(" "));
   try {
     for (const clip of clips) {
+      if (newMotion.test(clip.name)) continue;
       assert(clip.validate(), clip.name);
       for (const rig of [before, after]) {
         rig.mixer.stopAllAction();
@@ -96,6 +107,7 @@ test("44 retargeted clips preserve choreography, foot/seat contact and the canon
       for (let frame = 0; frame < 24; frame++) {
         for (const rig of [before, after]) {
           rig.mixer.update(clip.duration / 24);
+          rig.updateProportions(clip.name);
           rig.scene.updateMatrixWorld(true);
           assert.deepEqual(rig.scene.position.toArray(), [0, 0, 0]);
           assert.deepEqual(rig.scene.scale.toArray(), [1, 1, 1]);
@@ -105,7 +117,8 @@ test("44 retargeted clips preserve choreography, foot/seat contact and the canon
           const a = before.scene.getObjectByName(name).quaternion;
           const b = after.scene.getObjectByName(name).quaternion;
           assert(
-            a.clone().normalize().angleTo(b.clone().normalize()) < 1e-5,
+            // EXT_meshopt_compression stores rotations as normalized 16-bit values.
+            a.clone().normalize().angleTo(b.clone().normalize()) < 0.0002,
             `${clip.name}: ${name} choreography changed`,
           );
         }
@@ -115,7 +128,7 @@ test("44 retargeted clips preserve choreography, foot/seat contact and the canon
           : feetY(before.scene);
         const newY = seated
           ? after.scene.getObjectByName("LeftLeg").getWorldPosition(new T.Vector3()).y
-          : feetY(after.scene);
+          : feetY(after.scene) / after.scene.getObjectByName("VisualAge").scale.y;
         assert(
           Math.abs(oldY - newY) < 0.012,
           `${clip.name}: ${seated ? "seat" : "foot"} contact changed ${oldY} / ${newY}`,
@@ -123,12 +136,101 @@ test("44 retargeted clips preserve choreography, foot/seat contact and the canon
       }
     }
     assert.deepEqual(warnings, []);
-    console.log(
-      `Verified ${clips.length} clips including locomotion, carry, jump, swim, ride, flight, emotes and dances`,
-    );
   } finally {
     console.warn = warn;
   }
+});
+
+test("Blender motion keeps planted feet, rolling ankles, seamless strides and a fixed player root", () => {
+  const rig = createExplorerRig(social.scene, social.animations);
+  rig.apply(DEFAULT_EXPLORER);
+  for (const [name, action] of rig.actions) {
+    if (!newMotion.test(name)) continue;
+    const clip = action.getClip();
+    assert(clip.validate(), name);
+    const gait = name.replace(/^Carry/, "");
+    assert.equal(clip.duration, rig.actions.get(gait).getClip().duration);
+    if (name !== "Wave") {
+      for (const track of clip.tracks) {
+        const size = track.getValueSize();
+        for (let i = 0; i < size; i++)
+          assert(
+            Math.abs(track.values[i] - track.values.at(i - size)) < 0.001,
+            `${name}: ${track.name} loop`,
+          );
+      }
+    }
+    rig.mixer.stopAllAction();
+    action.reset().play();
+    const soles = [],
+      ankles = [],
+      wrist = [];
+    for (let i = 0; i < 60; i++) {
+      rig.mixer.setTime((clip.duration * i) / 60);
+      rig.scene.updateMatrixWorld(true);
+      assert.deepEqual(rig.scene.position.toArray(), [0, 0, 0]);
+      assert.deepEqual(rig.scene.scale.toArray(), [1, 1, 1]);
+      soles.push(feetY(rig.scene));
+      ankles.push(rig.scene.getObjectByName("LeftFoot").rotation.x);
+      wrist.push(rig.scene.getObjectByName("RightWrist").getWorldPosition(new T.Vector3()).y);
+    }
+    assert(Math.abs(Math.min(...soles)) < 0.005, `${name} ground contact`);
+    if (gait === "Run") assert(Math.max(...soles) > 0.04 && Math.max(...soles) < 0.18);
+    else assert(Math.max(...soles) < 0.005, `${name} floating`);
+    if (gait === "Walk" || gait === "Run") assert(Math.max(...ankles) - Math.min(...ankles) > 0.2);
+    if (name === "Wave")
+      assert(Math.max(...wrist) > 1.8 * rig.scene.getObjectByName("VisualAge").scale.y);
+  }
+  rig.dispose();
+});
+
+test("the hijab blends into the shoulders and replaces the jacket scarf", () => {
+  const rig = createExplorerRig(social.scene, social.animations);
+  const config = { ...DEFAULT_EXPLORER, top: "explorer-jacket", headwear: "none", neck: "none" };
+  rig.apply(config, false, { hair: "hijab", expression: "smile" });
+  const cloth = rig.scene.getObjectByName("HairCrown_hijab");
+  const { skinIndex, skinWeight } = cloth.geometry.attributes;
+  let blended = false;
+  for (let i = 0; i < skinIndex.count && !blended; i++) {
+    const joints = new Set();
+    for (let j = 0; j < 4; j++) {
+      if (skinWeight.getComponent(i, j) < 0.1) continue;
+      joints.add(cloth.skeleton.bones[skinIndex.getComponent(i, j)].name);
+    }
+    blended = joints.has("Head") && joints.has("Body");
+  }
+  assert(blended, "the drape needs a soft transition beneath the chin");
+  const jacketScarf = rig.scene.getObjectByName("Wardrobe_top_explorer-jacket_BodyScarf");
+  assert.equal(jacketScarf.visible, false);
+  rig.apply(config, false, { hair: "short", expression: "smile" });
+  assert.equal(jacketScarf.visible, true);
+  rig.dispose();
+});
+
+test("all shoes land on the ground and cuffs stay on the wrists through motion", () => {
+  const rig = createExplorerRig(social.scene, social.animations);
+  const find = (name) => rig.scene.getObjectByName(name);
+  for (const { id: footwear } of WARDROBE.filter((o) => o.slot === "footwear")) {
+    rig.apply({ ...DEFAULT_EXPLORER, top: "hoodie", bottom: "shorts", footwear });
+    for (const name of ["Idle", "Walk", "Run", "Wave"]) {
+      rig.mixer.stopAllAction();
+      const action = rig.actions.get(name);
+      action.reset().play();
+      for (let i = 0; i < 12; i++) {
+        rig.mixer.setTime((action.getClip().duration * i) / 12);
+        rig.scene.updateMatrixWorld(true);
+        const y = feetY(rig.scene);
+        assert(y > -0.006 && (name === "Run" || y < 0.006), `${name} ${footwear} height ${y}`);
+        for (const side of ["Left", "Right"]) {
+          const cuff = find(`Wardrobe_top_hoodie_${side}Elbow_SculptedCuff`);
+          const center = new T.Box3().setFromObject(cuff, true).getCenter(new T.Vector3());
+          const wrist = find(side + "Wrist").getWorldPosition(new T.Vector3());
+          assert(center.distanceTo(wrist) < 0.065, `${name} ${side} cuff`);
+        }
+      }
+    }
+  }
+  rig.dispose();
 });
 
 test("all wardrobe choices and profile colors survive the V3 adaptation independently", () => {
@@ -138,13 +240,14 @@ test("all wardrobe choices and profile colors survive the V3 adaptation independ
     const result = [];
     rig.scene.traverseVisible((o) => {
       if (
-        o.userData.wardrobeSlot ||
+        (!o.isMesh && o.userData.wardrobeSlot) ||
         (o.parent?.name.startsWith("Socket_") && o.parent.name !== "Socket_hair")
       )
         result.push(o.name);
     });
     return result.sort();
   }
+  let compared = 0;
   for (const item of WARDROBE) {
     const config = item.preset
       ? normalizeExplorer({
@@ -155,7 +258,13 @@ test("all wardrobe choices and profile colors survive the V3 adaptation independ
       : equipExplorer(DEFAULT_EXPLORER, item.slot, item.id);
     before.apply(config);
     after.apply(config);
-    assert.deepEqual(visibleItems(after), visibleItems(before), item.id);
+    const legacy = visibleItems(before);
+    const slot = item.preset ? "top" : item.slot;
+    const id = config[slot];
+    if (legacy.some((name) => name === id || name.startsWith(`Wardrobe_${slot}_${id}_`))) {
+      assert.deepEqual(visibleItems(after), legacy, item.id);
+      compared++;
+    }
     for (const [name, color] of Object.entries(config.colors))
       assert.equal(
         after.materials.get(name).color.getHexString(),
@@ -166,6 +275,7 @@ test("all wardrobe choices and profile colors survive the V3 adaptation independ
   after.apply(DEFAULT_EXPLORER, true);
   assert([...after.materials.values()].every((m) => m.color.getHexString() === "131b24"));
   after.apply(DEFAULT_EXPLORER);
+  assert.equal(compared, 48, "all original V3 catalog entries");
   assert.equal(after.materials.get("V3_Eye_whites").color.getHexString(), "fff6e7");
   const second = createExplorerRig(social.scene, social.animations);
   second.apply(DEFAULT_EXPLORER);
@@ -188,6 +298,107 @@ test("all wardrobe choices and profile colors survive the V3 adaptation independ
   before.dispose();
 });
 
+test("hair scales with the mobile frame budget, graphics preference and camera distance", () => {
+  const budget = { tier: "LOW", fps: 30, sharp: true };
+  const mobile = (fps, capable = true) => hairTier("AUTO", { ...budget, fps }, true, capable, 4);
+  assert.equal(mobile(0), "LOW");
+  assert.equal(mobile(26), "LOW");
+  assert.equal(mobile(27), "MEDIUM");
+  assert.equal(mobile(30, false), "MEDIUM");
+  assert.equal(mobile(30), "HIGH");
+  assert.equal(hairTier("AUTO", { ...budget, sharp: false }, true, true, 4), "LOW");
+  assert.equal(hairTier("AUTO", budget, false, true, 4), "LOW");
+  assert.equal(hairTier("LOW", budget, true, true, 4), "LOW");
+  assert.equal(hairTier("HIGH", budget, true, false, 4), "HIGH");
+  assert.equal(hairTier("HIGH", budget, true, true, 9 ** 2), "MEDIUM");
+  assert.equal(hairTier("HIGH", budget, true, true, 15 ** 2), "LOW");
+});
+
+test("optimized hair stays rooted, moves per avatar and drops fine strands on lower tiers", () => {
+  const rig = createExplorerRig(social.scene, social.animations);
+  const config = { ...DEFAULT_EXPLORER, headwear: "none" };
+  const visible = () => {
+    const meshes = [];
+    rig.scene.traverseVisible((o) => {
+      if (o.userData.hairFlow) meshes.push(o);
+    });
+    return meshes;
+  };
+  for (const { id: hair } of HAIR_STYLES) {
+    if (["buzz", "cap", "hijab"].includes(hair)) continue;
+    rig.apply(config, false, { hair });
+    rig.updateHair(1 / 30, 0, "HIGH");
+    const parts = visible();
+    assert.deepEqual(parts.map((o) => o.name).sort(), [
+      `HairLocks_${hair}`,
+      `HairLocks_${hair}_Wisps`,
+    ]);
+    for (const { geometry } of parts) {
+      for (const delta of geometry.morphAttributes.position) {
+        let tips = 0;
+        for (let i = 0; i < delta.count; i++) {
+          const shift = Math.hypot(delta.getX(i), delta.getY(i), delta.getZ(i));
+          if (geometry.attributes.uv.getY(i) === 0) assert(shift < 0.0002, hair);
+          else if (shift > 0) tips++;
+        }
+        assert(tips > 0, hair);
+      }
+    }
+  }
+  rig.apply(config, false, { hair: "ponytail" });
+  rig.updateHair(1 / 30, 0, "HIGH");
+  const locks = rig.scene.getObjectByName("HairLocks_ponytail");
+  const other = after.scene.getObjectByName(locks.name);
+  const original = [...other.morphTargetInfluences];
+  rig.scene.rotation.y = 0.5;
+  rig.updateHair(1 / 30, 7.4, "MEDIUM");
+  assert.deepEqual(visible(), [locks]);
+  const [swing, trail] = locks.morphTargetInfluences;
+  assert(swing > 0.03 && trail > 0.1);
+  assert.deepEqual(other.morphTargetInfluences, original);
+  rig.updateHair(1 / 30, 7.4, "LOW");
+  assert.deepEqual(locks.morphTargetInfluences, [0, 0]);
+  rig.apply({ ...config, headwear: "beret" }, false, { hair: "bob" });
+  rig.updateHair(1 / 30, 0, "HIGH");
+  assert.deepEqual(
+    visible()
+      .map((o) => o.name)
+      .sort(),
+    ["HairHat_bob", "HairHat_bob_Wisps"],
+  );
+  for (const hair of ["buzz", "hijab"]) {
+    rig.apply(config, false, { hair });
+    rig.updateHair(1 / 30, 7.4, "HIGH");
+    assert.equal(visible().length, 0);
+  }
+});
+
+test("ombré dye follows the live draft and the double buns tuck under a full hat", () => {
+  const rig = createExplorerRig(social.scene, social.animations);
+  const dye = (hair, headwear = "none") => {
+    const colors = { ...DEFAULT_EXPLORER.colors, hair };
+    rig.apply({ ...DEFAULT_EXPLORER, colors, headwear }, false, { hair: "buns" });
+    rig.updateHair(1 / 30, 0, "HIGH");
+    return rig.materials.get("HairFiber").map;
+  };
+  const original = dye("#4a2f22");
+  const blue = dye("#21233f");
+  assert.notEqual(original, blue);
+  assert.equal(rig.materials.get("HairWisps").map, blue);
+  assert.notEqual(dye("#673951"), blue);
+  assert.equal(dye("#21233f", "beret"), blue);
+  assert.equal(rig.scene.getObjectByName("HairLocks_buns").visible, false);
+  assert.equal(rig.scene.getObjectByName("HairHat_buns").visible, true);
+  const brim = rig.scene.getObjectByName("HairHat_buns");
+  const point = new T.Vector3();
+  for (let i = 0; i < brim.geometry.attributes.position.count; i++) {
+    brim.getVertexPosition(i, point).applyMatrix4(brim.matrix);
+    assert(point.y <= 0.23, "the under-brim mesh excludes both buns");
+  }
+  assert.equal(dye("#4a2f22"), original);
+  rig.dispose();
+});
+
 test("hair, expressions and every body preset survive normalization and keep independent rig state", () => {
   assert.equal(normalizeExplorer({ version: 1 }).age, "adult");
   for (const key of ["gender", "age", "build"])
@@ -198,7 +409,9 @@ test("hair, expressions and every body preset survive normalization and keep ind
   const rig = createExplorerRig(social.scene, social.animations);
   const other = createExplorerRig(social.scene, social.animations);
   const config = { ...DEFAULT_EXPLORER, headwear: "none" };
-  for (const hair of ["short", "spiky", "bob", "buns", "buzz", "sidepart", "ponytail", "hijab"]) {
+  for (const { id: hair } of HAIR_STYLES) {
+    if (hair === "cap") continue;
+    assert.equal(normalizeAvatar({ hair }).hair, hair);
     rig.apply(config, false, { hair, expression: "smile" });
     const visible = [];
     rig.scene.traverseVisible((o) => {
@@ -208,7 +421,9 @@ test("hair, expressions and every body preset survive normalization and keep ind
     rig.scene.updateMatrixWorld(true);
     const head = rig.scene.getObjectByName("Head"),
       face = rig.scene.getObjectByName("Head_skin"),
-      crown = rig.scene.getObjectByName(`HairCrown_${hair}`);
+      crown = rig.scene.getObjectByName(hair === "hijab" ? "HairCrown_hijab" : `HairLocks_${hair}`);
+    if (hair !== "hijab")
+      assert.equal(rig.scene.getObjectByName(`HairCrown_${hair}`), undefined, "no filler mesh");
     for (const source of [
       [0, 0.8, 0],
       [0.6, 0.35, 0],
@@ -220,14 +435,16 @@ test("hair, expressions and every body preset survive normalization and keep ind
         [face, crown],
         false,
       );
-      assert.equal(hits[0]?.object, crown, `${hair}: scalp covers skin at ${source}`);
+      assert.equal(hits[0]?.object, crown, `${hair}: hair covers skin at ${source}`);
     }
   }
   rig.apply({ ...config, headwear: "mini-crown" });
-  assert(rig.scene.getObjectByName("HairCrown_short").visible, "mini crown keeps the scalp covered");
+  assert(rig.scene.getObjectByName("HairLocks_short").visible, "mini crown keeps the full cut");
   rig.apply({ ...config, headwear: "beanie" });
-  assert(rig.scene.getObjectByName("HairCrown_short").visible, "full hats never expose a bald scalp");
-  assert(!rig.scene.getObjectByName("HairLocks_short").visible, "full hats hide the locks that would clip");
+  assert(
+    !rig.scene.getObjectByName("HairLocks_short").visible,
+    "full hats hide the locks that would clip",
+  );
   assert(rig.scene.getObjectByName("HairHat_short").visible, "full hats show the under-brim locks");
   for (const expression of ["smile", "grin", "wink", "calm"]) {
     rig.apply(config, false, { hair: "short", expression });
@@ -299,7 +516,9 @@ test("child and adult drivers keep reachable steering grips", async () => {
       layer.restore();
       rig.mixer.stopAllAction();
       rig.apply({ ...DEFAULT_EXPLORER, age });
-      const name = ["motorcycle", "scooter", "sport-bike"].includes(kind) ? "RideBike" : "RideDrive";
+      const name = ["motorcycle", "scooter", "sport-bike"].includes(kind)
+        ? "RideBike"
+        : "RideDrive";
       rig.actions.get(name).reset().play();
       rig.mixer.update(0.2);
       rig.updateProportions(name);

@@ -54,6 +54,11 @@ test("all equipment replacements are exclusive, scalp covered, independent and s
   console.log({ original, optimizedDefault: merged });
   assert.ok(merged.meshes < original.meshes);
   const count = a.scene.getObjectByName("Socket_back").children.length;
+  const originalCuts = new Set();
+  a.scene.traverse((o) => {
+    if (o.userData.wardrobeId) originalCuts.add(o.userData.wardrobeId);
+  });
+  assert.equal(originalCuts.size, 12, "all original rigid garments");
   for (let i = 0; i < 30; i++)
     for (const [slot, options] of Object.entries(EXPLORER_ITEMS))
       for (const item of options) {
@@ -66,15 +71,20 @@ test("all equipment replacements are exclusive, scalp covered, independent and s
               if (o.userData.wardrobeSlot === key && o.visible) visible.push(o.userData.wardrobeId);
             });
             assert.ok(visible.length > 0);
-            assert.ok(visible.every((id) => id === cfg[key]));
-          } else
+            const expected = originalCuts.has(cfg[key]) ? cfg[key] : DEFAULT_EXPLORER[key];
+            assert.ok(visible.every((id) => id === expected));
+          } else {
+            const socket = a.scene.getObjectByName(`Socket_${key}`);
+            if (key === "aura") {
+              assert.equal(socket, undefined, "legacy mesh predates aura effects");
+              continue;
+            }
+            const available = socket.children.some((o) => o.name === cfg[key]);
             assert.deepEqual(
-              a.scene
-                .getObjectByName(`Socket_${key}`)
-                .children.filter((o) => o.visible)
-                .map((o) => o.name),
-              cfg[key] === "none" ? [] : [cfg[key]],
+              socket.children.filter((o) => o.visible).map((o) => o.name),
+              available ? [cfg[key]] : [],
             );
+          }
         }
       }
   assert.equal(a.scene.getObjectByName("Socket_back").children.length, count);

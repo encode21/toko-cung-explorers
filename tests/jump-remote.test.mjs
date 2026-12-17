@@ -37,9 +37,14 @@ function harness() {
     three: THREE,
     "@react-three/fiber": { useFrame: (callback) => frames.push(callback) },
     "@/net/net-store": { useNet: (select) => select(net) },
-    "@/net/local-pose": { getLocalNetAnim: () => localAnim },
+    "@/net/local-pose": { getLocalNetAnim: () => localAnim, getLocalTrophy: () => null },
+    "@/game/mountain/network-gear": {
+      localMountainGear: () => ({ mountainOutfit: null, summitBoard: false }),
+    },
+    "@/game/gang/store": { localGangId: () => null },
     "@/net/useWorldChannel": {
       playerId: "local",
+      refreshWorldPresence: () => {},
       remoteStates,
       getActiveChannel: () => ({
         send: (event) => {
@@ -99,7 +104,7 @@ test("production remote broadcast sends all four jump phase edges before its nor
   let elapsedTime = 0;
   const tick = () => {
     elapsedTime += 1 / 60;
-    frame({ clock: { elapsedTime } }, 1 / 60);
+    frame({ scene: new THREE.Scene(), clock: { elapsedTime } }, 1 / 60);
   };
   for (const phase of JUMP_ANIMATIONS) {
     const before = h.sent.length;
@@ -158,7 +163,7 @@ test("swim states reuse immediate broadcast and override stale remote social pos
   h.exports.RemotePlayers();
   for (const [i, phase] of SWIM_ANIMATIONS.entries()) {
     h.setAnim(phase);
-    h.frames[0]({ clock: { elapsedTime: (i + 1) / 60 } }, 1 / 60);
+    h.frames[0]({ scene: new THREE.Scene(), clock: { elapsedTime: (i + 1) / 60 } }, 1 / 60);
     assert.equal(h.sent.at(-1).payload.anim, phase);
   }
   const speedRef = { current: 0 },
@@ -211,7 +216,7 @@ test("flight poses reach peers immediately and override stale social emotes", ()
   h.setSocial("Wave");
   for (const [i, phase] of FLIGHT_ANIMATIONS.entries()) {
     h.setAnim(phase);
-    h.frames[0]({ clock: { elapsedTime: (i + 1) / 60 } }, 1 / 60);
+    h.frames[0]({ scene: new THREE.Scene(), clock: { elapsedTime: (i + 1) / 60 } }, 1 / 60);
     assert.equal(h.sent.at(-1).payload.anim, phase);
     h.remoteStates.set("gm", { anim: phase });
     h.frames[1]({ scene }, 1 / 60);

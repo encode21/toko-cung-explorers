@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import * as T from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import ts from "typescript";
 import { createExplorerRig, EXPLORER_SCALE, EXPLORER_URL } from "../src/game/avatar/explorer-rig.ts";
@@ -76,11 +77,12 @@ function mount(node, parent) {
 for (const explorer of [true, false]) {
   const file = explorer ? EXPLORER_URL.split("/").pop().replace(".glb", "") : "base-avatar-v2";
   const bytes = await readFile(new URL(`../public/assets/characters/${file}.glb`, import.meta.url));
-  const asset = await new GLTFLoader().parseAsync(
+  const asset = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     "",
   );
   const rig = explorer ? createExplorerRig(asset.scene, []) : null;
+  rig?.apply();
   const scene = rig?.scene ?? asset.scene;
   const parent = new T.Group(),
     character = new T.Group();

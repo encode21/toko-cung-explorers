@@ -103,8 +103,25 @@ rig.apply(DEFAULT_EXPLORER);
 rig.scene.getObjectByName("DrinkCup").removeFromParent();
 const before = rig.scene.clone(true);
 sculptFullBody(rig, social.scene);
-const animations = retargetBodyClips(before, rig.scene, clips);
-customizeHead(rig.scene, rig.materials);
+let animations;
+const motion = process.argv[2];
+if (motion) {
+  const bake = JSON.parse(await readFile(motion, "utf8"));
+  const { bakedGeometry } = await import("../chibi-v4/body.mjs");
+  const { chibi, fitBody } = await import("../chibi-v4/model.mjs");
+  const { groom } = await import("../chibi-v4/hair.mjs");
+  customizeHead(
+    rig.scene,
+    rig.materials,
+    groom.bind(null, bake.head.hair),
+    bakedGeometry(bake.head.skin),
+  );
+  const feet = fitBody(rig, bake);
+  animations = chibi(rig, retargetBodyClips(before, rig.scene, clips), bake.clips, feet);
+} else {
+  animations = retargetBodyClips(before, rig.scene, clips);
+  customizeHead(rig.scene, rig.materials);
+}
 customizeBody(rig.scene);
 
 globalThis.FileReader = class {
@@ -126,7 +143,8 @@ const binary = await new GLTFExporter().parseAsync(rig.scene, {
   animations,
   onlyVisible: false,
 });
-await writeFile(new URL("social-avatar-v3-customizable.glb", directory), Buffer.from(binary));
+const file = motion ? "chibi-v4.glb" : "social-avatar-v3-customizable.glb";
+await writeFile(new URL(file, directory), Buffer.from(binary));
 console.log(
-  `Full-body V3: ${binary.byteLength} bytes; ${animations.length} retargeted clips and complete wardrobe`,
+  `${file}: ${binary.byteLength} bytes; ${animations.length} clips and complete wardrobe`,
 );

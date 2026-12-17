@@ -21,7 +21,7 @@ function select(geometry, accept) {
   return mergeVertices(result);
 }
 
-export function customizeHead(root, materials) {
+export function customizeHead(root, materials, groom, skull) {
   const head = root.getObjectByName("Head");
   const headphoneShell = root.getObjectByName("headphones_shoes");
   if (headphoneShell) {
@@ -53,27 +53,29 @@ export function customizeHead(root, materials) {
     );
   for (const name of ["scalp", "fringe", "Head_hair"])
     root.getObjectByName(name)?.removeFromParent();
-  // The source ear is a separate sphere surface; shrink it without touching the face.
-  const face = head.getObjectByName("Head_skin"),
-    g = face.geometry.clone(),
-    p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i);
-    const d =
-      ((Math.abs(x) - 0.3402) / 0.063) ** 2 +
-      ((y - 0.0106) / 0.0938) ** 2 +
-      ((z + 0.0098) / 0.0532) ** 2;
-    if (Math.abs(d - 1) < 0.03)
-      p.setXYZ(
-        i,
-        Math.sign(x) * (0.337 + (Math.abs(x) - 0.3402) * 0.65),
-        0.01 + (y - 0.0106) * 0.65,
-        -0.012 + (z + 0.0098) * 0.6,
-      );
+  const face = head.getObjectByName("Head_skin");
+  const g = skull ?? face.geometry.clone();
+  if (!skull) {
+    // The V3 ear is a separate sphere surface. Shrink it without touching the face.
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i),
+        z = p.getZ(i);
+      const d =
+        ((Math.abs(x) - 0.3402) / 0.063) ** 2 +
+        ((y - 0.0106) / 0.0938) ** 2 +
+        ((z + 0.0098) / 0.0532) ** 2;
+      if (Math.abs(d - 1) < 0.03)
+        p.setXYZ(
+          i,
+          Math.sign(x) * (0.337 + (Math.abs(x) - 0.3402) * 0.65),
+          0.01 + (y - 0.0106) * 0.65,
+          -0.012 + (z + 0.0098) * 0.6,
+        );
+    }
+    g.computeVertexNormals();
   }
-  g.computeVertexNormals();
   face.geometry = g;
   const inset = head.getObjectByName("Head_V3_Ear_inset");
   inset.geometry = select(inset.geometry, (p, i) => Math.abs(p.getX(i)) < 0.3);
@@ -82,11 +84,12 @@ export function customizeHead(root, materials) {
     add(
       head,
       `EarFold_${side}`,
-      ellipsoid([side * 0.359, 0.009, 0.015], [0.012, 0.025, 0.009]),
+      ellipsoid([side * 0.359, 0.009, skull ? 0.03 : 0.015], [0.012, 0.025, 0.009]),
       skin,
     );
 
-  buildHair(head, g, hair, materials.get("trim"));
+  if (groom) groom(head, hair);
+  else buildHair(head, g, hair, materials.get("trim"));
 
   // Small, shallow cartoon eyes follow the supplied social-game reference.
   for (const name of [
@@ -196,8 +199,10 @@ export function customizeBody(root) {
   const shapes = ["slim", "heavy", "muscular", "female"];
   root.traverse((mesh) => {
     if (!mesh.isMesh) return;
-    for (let parent = mesh; parent; parent = parent.parent) if (parent.name === "Head") return;
-    if (/Wrist|footwear/.test(mesh.name)) return;
+    const scarf = mesh.name === "HairCrown_hijab";
+    for (let parent = mesh; parent; parent = parent.parent)
+      if (!scarf && parent.name === "Head") return;
+    if (mesh.userData.effect || /Wrist|footwear/.test(mesh.name)) return;
     const geometry = mesh.geometry.clone(),
       base = geometry.attributes.position;
     const inverse = mesh.matrixWorld.clone().invert();
@@ -230,7 +235,9 @@ export function customizeBody(root) {
           x = upper ? 0.95 : 0.88 + hip * 0.18;
           z = 0.96;
         }
-        const taper = T.MathUtils.smoothstep(v.y, 0.25, 0.7);
+        const taper = scarf
+          ? 1 - T.MathUtils.smoothstep(v.y, 1.555, 1.676)
+          : T.MathUtils.smoothstep(v.y, 0.25, 0.7);
         v.x = center + (v.x - center) * T.MathUtils.lerp(1, x, taper);
         v.z *= T.MathUtils.lerp(1, z, taper);
         v.applyMatrix4(inverse);

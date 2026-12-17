@@ -8,12 +8,14 @@ export type WardrobeSlot =
   | "eyewear"
   | "audio"
   | "neck"
-  | "back";
+  | "back"
+  | "aura";
 export interface WardrobeItem {
   id: string;
   slot: WardrobeSlot | "set";
   label: string;
   price: number;
+  wing?: boolean;
   colors?: Record<string, string>;
   preset?: Partial<Record<WardrobeSlot, string>>;
 }
@@ -27,7 +29,8 @@ export const SLOT_LABELS: Record<WardrobeSlot | "set", string> = {
   eyewear: "Kacamata",
   audio: "Telinga & audio",
   neck: "Leher",
-  back: "Punggung",
+  back: "Tas & sayap",
+  aura: "Aura",
   set: "Set outfit",
 };
 export const WARDROBE_SLOTS = Object.keys(SLOT_LABELS).filter((s) => s !== "set") as WardrobeSlot[];

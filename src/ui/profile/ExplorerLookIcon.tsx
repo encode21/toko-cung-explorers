@@ -53,6 +53,9 @@ export function ExplorerLookIcon({
     buzz: "M17 32Q17 11 40 11Q63 11 63 32L55 27H25Z",
     sidepart: "M16 40Q8 13 37 10Q69 10 64 39L55 25Q36 42 20 31Z",
     ponytail: "M17 38Q11 13 40 12Q65 13 64 37L54 26 43 29 31 25 23 34Z",
+    twintails: "M18 38Q8 24 14 20Q39 0 66 20Q72 24 62 38L53 27 47 34 39 28 30 34 23 27Z",
+    waves: "M14 68Q4 60 12 42Q14 8 40 10Q68 8 68 42Q76 60 66 68L56 62Q63 41 40 22Q17 41 24 62Z",
+    braids: "M15 39Q10 10 40 10Q70 10 65 39L53 30 41 23 31 31 25 29Z",
     hijab:
       "M12 62V35Q12 7 40 7Q68 7 68 35V62L40 74Z M24 36Q22 23 40 22Q58 23 56 36V49Q40 70 24 49Z",
   };
@@ -60,6 +63,21 @@ export function ExplorerLookIcon({
     <svg viewBox="0 0 80 80" aria-hidden>
       {kind === "hair" && id === "ponytail" && (
         <ellipse cx="64" cy="41" rx="10" ry="23" fill={hair} />
+      )}
+      {kind === "hair" && id === "twintails" && (
+        <path
+          d="M20 16Q1 6 7 45L11 65Q24 52 20 16M60 16Q79 6 73 45L69 65Q56 52 60 16"
+          fill={hair}
+        />
+      )}
+      {kind === "hair" && id === "braids" && (
+        <path
+          d="M16 36V68M64 36V68"
+          stroke={hair}
+          strokeWidth="12"
+          strokeLinecap="round"
+          strokeDasharray="1 7"
+        />
       )}
       {kind === "hair" && id === "buns" && (
         <g fill={hair}>

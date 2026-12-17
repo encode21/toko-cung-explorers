@@ -309,7 +309,7 @@ export const NPC_AVATARS: Record<string, AvatarConfig> = {
 export const isFemaleLook = (look: Pick<AvatarConfig, "hair" | "explorer">) =>
   look.explorer?.gender
     ? look.explorer.gender === "female"
-    : ["bob", "buns", "ponytail", "hijab"].includes(look.hair);
+    : ["bob", "buns", "ponytail", "hijab", "twintails", "waves", "braids"].includes(look.hair);
 
 const LOD_TOP: Record<OutfitId, string> = {
   casual: "tshirt",

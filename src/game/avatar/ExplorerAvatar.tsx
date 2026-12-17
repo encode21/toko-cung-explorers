@@ -2,6 +2,10 @@
 import { attachMountainOutfit } from "@/game/mountain/outfit-meshes";
 import { attachRiderGear, useRiderGear } from "@/game/garasi/rider-gear";
 import { createRidePose } from "./ride-pose";
+import { useRenderBudget } from "../engine/AdaptiveQuality";
+import { LOW_QUALITY } from "../engine/quality";
+import { useGameSettings } from "@/state/game-settings";
+import { hairTier } from "./hair-motion";
 import { driverSeat } from "../vehicles/runtime";
 import { isRideAnimation } from "./ride-clips";
 import { isFlightAnimation } from "./flight-clips";
@@ -21,6 +25,11 @@ import { avatarSurfaceY } from "./grounding";
 import { clubNow, danceFor } from "../club/store";
 import { isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 
+const capablePhone =
+  typeof navigator !== "undefined" &&
+  (navigator.hardwareConcurrency ?? 8) >= 4 &&
+  ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) > 4;
+
 export function ExplorerAvatar({
   mountainOutfit,
   selfieCamera = false,
@@ -34,13 +43,13 @@ export function ExplorerAvatar({
   dance: choreography,
 }: AvatarV2Props) {
   const asset = useGLTF(EXPLORER_URL);
-  // V3 ships every gameplay clip, so the base-avatar-v2 poses are never read (rollback would need them again).
   const clips = useMemo(() => explorerClips(asset.animations, []), [asset]);
   const rig = useMemo(() => createExplorerRig(asset.scene, clips), [asset, clips]);
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene, EXPLORER_SCALE), [rig]);
   const root = useRef<T.Group>(null),
-    placement = useRef<T.Group>(null);
+    placement = useRef<T.Group>(null),
+    contact = useRef<T.Mesh>(null);
   const world = useMemo(() => new T.Vector3(), []);
   const active = useRef<T.AnimationAction | null>(null),
     velocity = useRef(0),
@@ -66,7 +75,7 @@ export function ExplorerAvatar({
       rig.actions.clear();
     };
   }, [rig, clips]);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     selfiePose.restore();
     ridePose.restore();
     const dt = Math.min(delta, 0.1);
@@ -94,8 +103,17 @@ export function ExplorerAvatar({
     const next = rig.actions.get(name) ?? rig.actions.get(locomotion)!;
     if (active.current !== next) {
       const previousName = active.current?.getClip().name;
-      const strideTime =
+      let strideTime =
         ["Walk", "Run", "Idle"].includes(name) && isJumpAnimation(previousName) ? next.time : 0;
+      // Keep the same foot forward when changing pace or picking up a box.
+      if (
+        active.current &&
+        previousName &&
+        /^(Carry)?(Walk|Run)$/.test(previousName) &&
+        /^(Carry)?(Walk|Run)$/.test(name)
+      )
+        strideTime =
+          (active.current.time / active.current.getClip().duration) * next.getClip().duration;
       next.reset().setEffectiveWeight(1).play();
       next.time = strideTime;
       const once =
@@ -128,8 +146,17 @@ export function ExplorerAvatar({
       selfiePose.apply();
     sportPose?.(rig.scene);
     root.current?.getWorldPosition(world);
-    if (placement.current)
-      placement.current.position.y =
+    const tier = hairTier(
+      useGameSettings.getState().graphics,
+      useRenderBudget.getState(),
+      LOW_QUALITY,
+      capablePhone,
+      world.distanceToSquared(camera.position),
+    );
+    rig.updateHair?.(dt, velocity.current, tier);
+    rig.updateEffects(dt, tier);
+    if (placement.current) {
+      const grounded =
         groundToWorld &&
         world.y > -5 &&
         requested !== "Sit" &&
@@ -137,9 +164,11 @@ export function ExplorerAvatar({
         requested !== "Piggyback" &&
         !isJumpAnimation(requested) &&
         !isSwimAnimation(requested) &&
-        !isFlightAnimation(requested)
-          ? Math.max(0, avatarSurfaceY(world) - world.y)
-          : 0;
+        !isFlightAnimation(requested);
+      placement.current.position.y = grounded ? Math.max(0, avatarSurfaceY(world) - world.y) : 0;
+      if (contact.current)
+        contact.current.visible = !!grounded && /^(Carry)?(Idle|Walk|Run)$|^Wave$/.test(name);
+    }
   });
   return (
     <group ref={root}>
@@ -147,6 +176,12 @@ export function ExplorerAvatar({
         <group scale={EXPLORER_SCALE}>
           <primitive object={rig.scene} dispose={null} />
         </group>
+        {groundToWorld && (
+          <mesh ref={contact} rotation-x={-Math.PI / 2} position-y={0.028} scale={[1, 0.65, 1]}>
+            <circleGeometry args={[0.29, 24]} />
+            <meshBasicMaterial color="#252c35" transparent opacity={0.14} depthWrite={false} />
+          </mesh>
+        )}
       </group>
     </group>
   );

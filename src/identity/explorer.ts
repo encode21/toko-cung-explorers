@@ -29,7 +29,20 @@ export type ExplorerAppearance = {
   gender: (typeof EXPLORER_GENDERS)[number]["id"];
   age: (typeof EXPLORER_AGES)[number]["id"];
   build: (typeof EXPLORER_BUILDS)[number]["id"];
-  colors: Record<"skin" | "hair" | "jacket" | "trim" | "pants" | "shoes" | "backpack", string>;
+  colors: Record<
+    | "skin"
+    | "hair"
+    | "jacket"
+    | "trim"
+    | "pants"
+    | "shoes"
+    | "backpack"
+    | "hem"
+    | "laces"
+    | "accessory"
+    | "glow",
+    string
+  >;
 } & Record<ExplorerSlot, string>;
 export const DEFAULT_EXPLORER: ExplorerAppearance = {
   version: 2,
@@ -45,6 +58,7 @@ export const DEFAULT_EXPLORER: ExplorerAppearance = {
   eyewear: "none",
   audio: "none",
   back: "explorer-pack",
+  aura: "none",
   colors: {
     skin: "#c88a5f",
     hair: "#302720",
@@ -53,6 +67,10 @@ export const DEFAULT_EXPLORER: ExplorerAppearance = {
     pants: "#384947",
     shoes: "#42352d",
     backpack: "#687b61",
+    hem: "#f4d494",
+    laces: "#ffffff",
+    accessory: "#efb555",
+    glow: "#6de1ff",
   },
 };
 export function normalizeExplorer(raw: unknown): ExplorerAppearance {
@@ -83,9 +101,14 @@ export function normalizeExplorer(raw: unknown): ExplorerAppearance {
   return result;
 }
 export function equipExplorer(appearance: ExplorerAppearance, slot: ExplorerSlot, id: string) {
+  const tint =
+    slot === "back" && id !== appearance.back
+      ? WARDROBE.find((item) => item.id === id && item.slot === slot)?.colors?.["backpack"]
+      : undefined;
   return normalizeExplorer({
     ...appearance,
     [slot]: id,
+    ...(tint ? { colors: { ...appearance.colors, backpack: tint } } : {}),
     ...(slot === "headwear" && id !== "none"
       ? { audio: appearance.audio === "headphones" ? "none" : appearance.audio }
       : {}),

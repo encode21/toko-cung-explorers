@@ -254,8 +254,12 @@
   {
     "id": "small-wings",
     "slot": "back",
-    "label": "Sayap kecil",
-    "price": 180
+    "label": "Sayap Merpati Mawar",
+    "price": 180,
+    "colors": {
+      "backpack": "#ffc5da"
+    },
+    "wing": true
   },
   {
     "id": "back-stars",
@@ -277,7 +281,8 @@
       "eyewear": "none",
       "audio": "none",
       "neck": "none",
-      "back": "explorer-pack"
+      "back": "explorer-pack",
+      "aura": "none"
     }
   },
   {
@@ -294,7 +299,8 @@
       "eyewear": "none",
       "audio": "none",
       "neck": "none",
-      "back": "sling-bag"
+      "back": "sling-bag",
+      "aura": "none"
     },
     "colors": {
       "jacket": "#596b82",
@@ -317,7 +323,8 @@
       "eyewear": "sunglasses",
       "audio": "headphones",
       "neck": "none",
-      "back": "back-stars"
+      "back": "back-stars",
+      "aura": "none"
     },
     "colors": {
       "jacket": "#302857",
@@ -341,13 +348,552 @@
       "eyewear": "none",
       "audio": "none",
       "neck": "none",
-      "back": "mini-pack"
+      "back": "mini-pack",
+      "aura": "none"
     },
     "colors": {
       "jacket": "#b92025",
       "trim": "#efc665",
       "pants": "#273347",
       "shoes": "#42352d"
+    }
+  },
+  {
+    "id": "sailor",
+    "slot": "top",
+    "label": "Blus Pelaut",
+    "price": 130
+  },
+  {
+    "id": "academy",
+    "slot": "top",
+    "label": "Blazer Akademi",
+    "price": 140
+  },
+  {
+    "id": "idol",
+    "slot": "top",
+    "label": "Panggung Bintang",
+    "price": 150
+  },
+  {
+    "id": "racer",
+    "slot": "top",
+    "label": "Jaket Balap",
+    "price": 160
+  },
+  {
+    "id": "heart-tee",
+    "slot": "top",
+    "label": "Kaus Cinta",
+    "price": 130
+  },
+  {
+    "id": "storm",
+    "slot": "top",
+    "label": "Bomber Petir",
+    "price": 140
+  },
+  {
+    "id": "baseball",
+    "slot": "top",
+    "label": "Seragam Baseball",
+    "price": 150
+  },
+  {
+    "id": "argyle",
+    "slot": "top",
+    "label": "Rompi Berlian",
+    "price": 160
+  },
+  {
+    "id": "kimono",
+    "slot": "top",
+    "label": "Haori Musim Semi",
+    "price": 130
+  },
+  {
+    "id": "priest",
+    "slot": "top",
+    "label": "Jubah Peramal",
+    "price": 140
+  },
+  {
+    "id": "paladin",
+    "slot": "top",
+    "label": "Zirah Ksatria",
+    "price": 150
+  },
+  {
+    "id": "rogue",
+    "slot": "top",
+    "label": "Tunik Pengembara",
+    "price": 160
+  },
+  {
+    "id": "royal",
+    "slot": "top",
+    "label": "Jas Kerajaan",
+    "price": 130
+  },
+  {
+    "id": "mariner",
+    "slot": "top",
+    "label": "Kaus Garis Laut",
+    "price": 140
+  },
+  {
+    "id": "ribbon",
+    "slot": "top",
+    "label": "Blus Pita",
+    "price": 150
+  },
+  {
+    "id": "vinyl",
+    "slot": "top",
+    "label": "Kaus Musik",
+    "price": 160
+  },
+  {
+    "id": "tennis",
+    "slot": "bottom",
+    "label": "Rok Tenis",
+    "price": 100
+  },
+  {
+    "id": "tutu",
+    "slot": "bottom",
+    "label": "Rok Balerina",
+    "price": 110
+  },
+  {
+    "id": "starlit",
+    "slot": "bottom",
+    "label": "Rok Rasi Bintang",
+    "price": 120
+  },
+  {
+    "id": "gothic",
+    "slot": "bottom",
+    "label": "Rok Dua Lapis",
+    "price": 130
+  },
+  {
+    "id": "sakura",
+    "slot": "bottom",
+    "label": "Rok Kelopak",
+    "price": 100
+  },
+  {
+    "id": "parade",
+    "slot": "bottom",
+    "label": "Rok Parade",
+    "price": 110
+  },
+  {
+    "id": "sprint",
+    "slot": "bottom",
+    "label": "Celana Lari",
+    "price": 120
+  },
+  {
+    "id": "skater",
+    "slot": "bottom",
+    "label": "Celana Skater",
+    "price": 130
+  },
+  {
+    "id": "jogger",
+    "slot": "bottom",
+    "label": "Jogger Garis",
+    "price": 100
+  },
+  {
+    "id": "ranger",
+    "slot": "bottom",
+    "label": "Celana Penjelajah",
+    "price": 110
+  },
+  {
+    "id": "knight",
+    "slot": "bottom",
+    "label": "Pelindung Lutut",
+    "price": 120
+  },
+  {
+    "id": "flare",
+    "slot": "bottom",
+    "label": "Celana Cutbray",
+    "price": 130
+  },
+  {
+    "id": "mary-jane",
+    "slot": "footwear",
+    "label": "Mary Jane",
+    "price": 85
+  },
+  {
+    "id": "speed",
+    "slot": "footwear",
+    "label": "Pelari Kilat",
+    "price": 95
+  },
+  {
+    "id": "moon-boots",
+    "slot": "footwear",
+    "label": "Bot Bulan",
+    "price": 105
+  },
+  {
+    "id": "petal-shoes",
+    "slot": "footwear",
+    "label": "Sepatu Bunga",
+    "price": 115
+  },
+  {
+    "id": "high-tops",
+    "slot": "footwear",
+    "label": "Sepatu Basket",
+    "price": 85
+  },
+  {
+    "id": "greaves",
+    "slot": "footwear",
+    "label": "Bot Ksatria",
+    "price": 95
+  },
+  {
+    "id": "luna-pin",
+    "slot": "hairDecoration",
+    "label": "Jepit Sabit",
+    "price": 50
+  },
+  {
+    "id": "cherry-pin",
+    "slot": "hairDecoration",
+    "label": "Jepit Ceri",
+    "price": 60
+  },
+  {
+    "id": "butterfly-pin",
+    "slot": "hairDecoration",
+    "label": "Jepit Kupu-kupu",
+    "price": 70
+  },
+  {
+    "id": "bolt-pin",
+    "slot": "hairDecoration",
+    "label": "Jepit Kilat",
+    "price": 80
+  },
+  {
+    "id": "daisy-chain",
+    "slot": "hairDecoration",
+    "label": "Ronce Aster",
+    "price": 50
+  },
+  {
+    "id": "music-pin",
+    "slot": "hairDecoration",
+    "label": "Jepit Nada",
+    "price": 60
+  },
+  {
+    "id": "crystal-pendant",
+    "slot": "neck",
+    "label": "Liontin Kristal",
+    "price": 60
+  },
+  {
+    "id": "pearl-strand",
+    "slot": "neck",
+    "label": "Kalung Mutiara",
+    "price": 70
+  },
+  {
+    "id": "star-tie",
+    "slot": "neck",
+    "label": "Dasi Bintang",
+    "price": 80
+  },
+  {
+    "id": "seraph",
+    "slot": "back",
+    "label": "Sayap Serafim",
+    "price": 195,
+    "colors": {
+      "backpack": "#fbfcff"
+    },
+    "wing": true
+  },
+  {
+    "id": "nightfall",
+    "slot": "back",
+    "label": "Sayap Naga Senja",
+    "price": 205,
+    "colors": {
+      "backpack": "#6baccf"
+    },
+    "wing": true
+  },
+  {
+    "id": "monarch",
+    "slot": "back",
+    "label": "Sayap Kupu-kupu",
+    "price": 215,
+    "colors": {
+      "backpack": "#ff8ead"
+    },
+    "wing": true
+  },
+  {
+    "id": "turbo",
+    "slot": "back",
+    "label": "Sayap Embun Es",
+    "price": 225,
+    "colors": {
+      "backpack": "#85ceff"
+    },
+    "wing": true
+  },
+  {
+    "id": "sylvan",
+    "slot": "back",
+    "label": "Sayap Peri Rimba",
+    "price": 195,
+    "colors": {
+      "backpack": "#a1dfb7"
+    },
+    "wing": true
+  },
+  {
+    "id": "phoenix",
+    "slot": "back",
+    "label": "Sayap Api",
+    "price": 205,
+    "colors": {
+      "backpack": "#ffbf62"
+    },
+    "wing": true
+  },
+  {
+    "id": "prism",
+    "slot": "back",
+    "label": "Sayap Rajawali",
+    "price": 215,
+    "colors": {
+      "backpack": "#f4daba"
+    },
+    "wing": true
+  },
+  {
+    "id": "orbit",
+    "slot": "aura",
+    "label": "Aura Orbit",
+    "price": 125
+  },
+  {
+    "id": "moonrise",
+    "slot": "aura",
+    "label": "Aura Rembulan",
+    "price": 135
+  },
+  {
+    "id": "sakura-rain",
+    "slot": "aura",
+    "label": "Hujan Kelopak",
+    "price": 145
+  },
+  {
+    "id": "stardust",
+    "slot": "aura",
+    "label": "Debu Bintang",
+    "price": 155
+  },
+  {
+    "id": "tempo",
+    "slot": "aura",
+    "label": "Irama Musik",
+    "price": 125
+  },
+  {
+    "id": "frost",
+    "slot": "aura",
+    "label": "Aura Salju",
+    "price": 135
+  },
+  {
+    "id": "set-celeste",
+    "slot": "set",
+    "label": "Set Putri Langit",
+    "price": 590,
+    "preset": {
+      "top": "sailor",
+      "bottom": "tennis",
+      "footwear": "mary-jane",
+      "hairDecoration": "luna-pin",
+      "neck": "none",
+      "back": "seraph",
+      "aura": "moonrise",
+      "headwear": "none",
+      "eyewear": "none",
+      "audio": "none"
+    },
+    "colors": {
+      "jacket": "#385fa9",
+      "trim": "#fff3cc",
+      "pants": "#e3efff",
+      "hem": "#ffc076",
+      "shoes": "#4b5392",
+      "laces": "#ffc076",
+      "accessory": "#ffc076",
+      "backpack": "#fbfcff",
+      "glow": "#6bdcff"
+    }
+  },
+  {
+    "id": "set-festival",
+    "slot": "set",
+    "label": "Set Festival Sakura",
+    "price": 590,
+    "preset": {
+      "top": "kimono",
+      "bottom": "sakura",
+      "footwear": "petal-shoes",
+      "hairDecoration": "daisy-chain",
+      "neck": "none",
+      "back": "monarch",
+      "aura": "sakura-rain",
+      "headwear": "none",
+      "eyewear": "none",
+      "audio": "none"
+    },
+    "colors": {
+      "jacket": "#d44961",
+      "trim": "#ffe2b3",
+      "pants": "#752e58",
+      "hem": "#ffd9a8",
+      "shoes": "#952d52",
+      "laces": "#ffd9a8",
+      "accessory": "#ffd9a8",
+      "backpack": "#ff8ead",
+      "glow": "#ff8bac"
+    }
+  },
+  {
+    "id": "set-rush",
+    "slot": "set",
+    "label": "Set Angin Utara",
+    "price": 590,
+    "preset": {
+      "top": "racer",
+      "bottom": "jogger",
+      "footwear": "high-tops",
+      "hairDecoration": "bolt-pin",
+      "neck": "none",
+      "back": "turbo",
+      "aura": "tempo",
+      "headwear": "none",
+      "eyewear": "none",
+      "audio": "none"
+    },
+    "colors": {
+      "jacket": "#20284a",
+      "trim": "#57e9f0",
+      "pants": "#1c2744",
+      "hem": "#67e4fe",
+      "shoes": "#293452",
+      "laces": "#67e4fe",
+      "accessory": "#67e4fe",
+      "backpack": "#85ceff",
+      "glow": "#12e6fa"
+    }
+  },
+  {
+    "id": "set-dusk",
+    "slot": "set",
+    "label": "Set Penjaga Senja",
+    "price": 590,
+    "preset": {
+      "top": "paladin",
+      "bottom": "knight",
+      "footwear": "greaves",
+      "hairDecoration": "none",
+      "neck": "none",
+      "back": "phoenix",
+      "aura": "stardust",
+      "headwear": "none",
+      "eyewear": "none",
+      "audio": "none"
+    },
+    "colors": {
+      "jacket": "#633448",
+      "trim": "#ffd490",
+      "pants": "#32263d",
+      "hem": "#f7ba67",
+      "shoes": "#542c3d",
+      "laces": "#f7ba67",
+      "accessory": "#f7ba67",
+      "backpack": "#ffbf62",
+      "glow": "#ffba54"
+    }
+  },
+  {
+    "id": "set-midnight",
+    "slot": "set",
+    "label": "Set Penyihir Malam",
+    "price": 590,
+    "preset": {
+      "top": "priest",
+      "bottom": "gothic",
+      "footwear": "moon-boots",
+      "hairDecoration": "luna-pin",
+      "neck": "crystal-pendant",
+      "back": "nightfall",
+      "aura": "orbit",
+      "headwear": "none",
+      "eyewear": "none",
+      "audio": "none"
+    },
+    "colors": {
+      "jacket": "#4c3478",
+      "trim": "#ffb973",
+      "pants": "#281e4e",
+      "hem": "#edb564",
+      "shoes": "#593465",
+      "laces": "#edb564",
+      "accessory": "#edb564",
+      "backpack": "#6baccf",
+      "glow": "#c785ff"
+    }
+  },
+  {
+    "id": "set-meadow",
+    "slot": "set",
+    "label": "Set Peri Rimba",
+    "price": 590,
+    "preset": {
+      "top": "ribbon",
+      "bottom": "tutu",
+      "footwear": "mary-jane",
+      "hairDecoration": "butterfly-pin",
+      "neck": "pearl-strand",
+      "back": "sylvan",
+      "aura": "frost",
+      "headwear": "none",
+      "eyewear": "none",
+      "audio": "none"
+    },
+    "colors": {
+      "jacket": "#388983",
+      "trim": "#fff5c9",
+      "pants": "#f0d78a",
+      "hem": "#efedbd",
+      "shoes": "#397161",
+      "laces": "#efedbd",
+      "accessory": "#efedbd",
+      "backpack": "#a1dfb7",
+      "glow": "#98ffbd"
     }
   }
 ]

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
   createExplorerRig,
@@ -32,7 +33,7 @@ scene.add(key);
 const rim = new T.DirectionalLight("#d3e7ff", 0.6);
 rim.position.set(-3, 2, -2);
 scene.add(rim);
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const [old, social, base] = await Promise.all([
   loader.loadAsync("/assets/characters/toko-cung-explorer.glb"),
   loader.loadAsync(EXPLORER_URL),
@@ -97,7 +98,7 @@ Object.assign(window, {
       document.querySelector("footer")!.style.display = "none";
       seek("Idle", 0.2);
       document.querySelector("header")!.textContent =
-        "Social Avatar V3 · model dalam renderer game";
+        "Chibi V4 · model dalam renderer game";
     },
   },
 });
