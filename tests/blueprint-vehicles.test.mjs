@@ -7,42 +7,30 @@ import { blueprintGeometries } from "../src/game/assets/blueprint-geometry.ts";
 import { vehicleParts } from "../src/game/assets/vehicles.ts";
 import { VEHICLE_IDS } from "../src/game/traffic/fleet.ts";
 
-test("eleven reference silhouettes and a small shared fleet including the delivery van", () => {
-  assert.equal(Object.keys(CAR_BLUEPRINTS).length, 11);
+test("twelve reference silhouettes and a small shared fleet including the delivery van", () => {
+  assert.equal(Object.keys(CAR_BLUEPRINTS).length, 12);
   assert.equal(new Set(VEHICLE_IDS).size, 9);
   assert.ok(VEHICLE_IDS.includes("delivery"));
   assert.equal(VEHICLE_DEFINITIONS.sport.seats.length, 2);
   assert.equal(VEHICLE_DEFINITIONS["double-cabin"].seats.length, 4);
   assert.equal(VEHICLE_DEFINITIONS["city-car"].seats[2].doorSeat, 0);
-  assert.equal(VEHICLE_DEFINITIONS.sedan.seats[3].doorSeat, 1);
+  const civic = VEHICLE_DEFINITIONS.sedan;
+  assert.equal(civic.seats.length, 4);
+  assert(civic.seats.every((seat) => seat.doorSeat === undefined && seat.hinge));
+  assert.equal(new Set(civic.seats.map((seat) => seat.hinge.join(","))).size, 4);
 });
 
-test("Baja EV has its own ridge, four opening doors and continuous light bars", () => {
+test("the Mazda fallback has four moving panels and a hatchback roof", () => {
   const b = CAR_BLUEPRINTS["baja-ev"];
+  assert(b.roofEnds[0] < b.roofEnds[1]);
+  const parts = vehicleParts("baja-ev", b.color);
+  const doors = parts.filter((p) => p.shape?.includes("-door")).map((p) => p.door);
+  assert.deepEqual(doors.sort(), [0, 1, 2, 3]);
+});
+
+test("the double cabin retains the original bed clearance", () => {
   assert.deepEqual(CAR_BLUEPRINTS["double-cabin"].cabin, [-0.91, 1.54]);
   assert.deepEqual(CAR_BLUEPRINTS["double-cabin"].roofEnds, [-0.83, 0.94]);
-  assert.equal(VEHICLE_DEFINITIONS["baja-ev"].seats.length, 4);
-  const parts = vehicleParts("baja-ev", "#b1b5b8");
-  assert.deepEqual(
-    parts
-      .filter((p) => p.shape?.includes("-door"))
-      .map((p) => p.door)
-      .sort(),
-    [0, 1, 2, 3],
-  );
-  for (const section of ["windshield", "backlight"]) {
-    const points = blueprintGeometries["baja-ev-" + section].getAttribute("position");
-    const peak = Array.from({ length: points.count }, (_, i) => i).filter(
-      (i) => Math.abs(points.getY(i) - b.roof) < 1e-5,
-    );
-    assert(peak.length >= 2 && peak.every((i) => Math.abs(points.getZ(i) - b.roofEnds[0]) < 1e-5));
-  }
-  for (const section of ["daylight", "tailLed"]) {
-    const lamp = blueprintGeometries["baja-ev-" + section];
-    lamp.computeBoundingBox();
-    const size = lamp.boundingBox.getSize(new Vector3());
-    assert(size.x > 0.94 * b.width && size.y < 0.055);
-  }
 });
 
 test("the coupe rear deck is continuous with the tail, without a second raised lip", () => {

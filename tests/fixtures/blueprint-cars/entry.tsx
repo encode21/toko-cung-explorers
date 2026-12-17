@@ -2,36 +2,51 @@
 import { Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
-import { Matrix4, Quaternion, Vector3 } from "three";
+import { Matrix4, Quaternion, Vector3, type InstancedMesh, type WebGLRenderer } from "three";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { blueprintGeometries } from "@/game/assets/blueprint-geometry";
 import { CAR_BLUEPRINTS, type BlueprintModel } from "@/game/vehicles/blueprints";
 import { mobilityNow } from "@/game/mobility/store";
 import type { RideVehicle } from "@/game/vehicles/model";
 
-const qa = ((window as any).carsQA = {});
+const qa: {
+  current: BlueprintModel;
+  model?: (kind: BlueprintModel, traffic?: boolean) => void;
+  door?: (seat: number | null) => void;
+  renderer?: WebGLRenderer;
+  ready?: () => boolean;
+  view?: (rear: boolean) => void;
+  doorAngle?: () => number;
+  rearDoorZ?: () => number;
+  names?: Record<string, string>;
+} = { current: "car" };
+Object.assign(window, { carsQA: qa });
 const colors = {
   car: "#b4c4cf",
   sport: "#1847b8",
-  "luxury-van": "#263040",
+  "luxury-van": "#f4f3ee",
+  "family-mpv": "#191e26",
   convertible: "#3f9991",
-  sedan: "#40657d",
+  sedan: "#a10000",
   pickup: "#c6cec9",
   "double-cabin": "#994836",
-  "baja-ev": "#b1b5b8",
+  "baja-ev": CAR_BLUEPRINTS["baja-ev"].color,
   mpv: "#e1e6e5",
   angkot: "#318879",
-  "city-car": "#e25243",
+  "city-car": "#ddab30",
 };
-function Car() {
+export function Car() {
   const [model, setModel] = useState<BlueprintModel>("car");
   const [seat, setSeat] = useState<number | null>(null);
-  qa.model = (kind: BlueprintModel) => {
+  const [traffic, setTraffic] = useState(false);
+  qa.model = (kind: BlueprintModel, npc = false) => {
+    setTraffic(npc);
     setSeat(null);
     setModel(kind);
   };
   qa.door = setSeat;
   qa.current = model;
+  if (traffic) return <VehicleModel kind={model} color="#d7604b" rider trafficId="npc-preview" />;
   const vehicle: RideVehicle = {
     id: "preview",
     model,
@@ -81,21 +96,47 @@ createRoot(document.getElementById("root")!).render(
       qa.ready = () => {
         const car = scene.getObjectByName(`vehicle-${qa.current}`);
         if (!car?.visible || gl.info.render.calls <= 10) return false;
-        // The vehicle group mounts before Suspense resolves the R34 mesh.
-        return qa.current !== "sport" || !!car.getObjectByName("gt-body-paint")?.visible;
+        // Suspense can retain a hidden car while the next GLB loads.
+        if (
+          !["sport", "sedan", "city-car", "family-mpv", "luxury-van", "baja-ev"].includes(
+            qa.current,
+          )
+        )
+          return true;
+        let painted = false;
+        let rearDoor = false;
+        let leftDriver = false;
+        let twoTone = false;
+        car.traverseVisible((part) => {
+          if (part.name === "gt-body-paint") painted = true;
+          if (part.name === "gt-door-2") rearDoor = true;
+          if (part.name === "gt-door-0") leftDriver = part.position.x < 0;
+          if (part.name === "gt-body-roof") twoTone = true;
+        });
+        return (
+          painted &&
+          leftDriver === (qa.current === "luxury-van" || qa.current === "family-mpv") &&
+          rearDoor ===
+            (qa.current === "baja-ev" ||
+              qa.current === "sedan" ||
+              qa.current === "luxury-van" ||
+              qa.current === "family-mpv") &&
+          twoTone === (qa.current === "city-car")
+        );
       };
       qa.view = (rear: boolean) => {
         camera.position.set(6.7, 3.9, rear ? -7.8 : 7.8);
         camera.lookAt(0, 0.95, 0);
       };
+      qa.rearDoorZ = () => scene.getObjectByName("gt-door-2")!.position.z;
       qa.doorAngle = () => {
-        if (qa.current === "sport") return Math.abs(scene.getObjectByName("gt-door-0")!.rotation.y);
+        if (qa.current === "sedan") return Math.abs(scene.getObjectByName("gt-door-2")!.rotation.y);
+        if (["sport", "city-car", "luxury-van", "family-mpv", "baja-ev"].includes(qa.current))
+          return Math.abs(scene.getObjectByName("gt-door-0")!.rotation.y);
         let angle = 0;
-        scene.traverse((mesh: any) => {
-          if (
-            !mesh.isInstancedMesh ||
-            mesh.geometry !== blueprintGeometries[`${qa.current as BlueprintModel}-door0`]
-          )
+        scene.traverse((part) => {
+          const mesh = part as InstancedMesh;
+          if (!mesh.isInstancedMesh || mesh.geometry !== blueprintGeometries[`${qa.current}-door0`])
             return;
           const m = new Matrix4(),
             q = new Quaternion();

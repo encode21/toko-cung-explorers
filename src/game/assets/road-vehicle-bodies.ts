@@ -8,6 +8,7 @@ export function roadVehicleBody(
   d: VehicleDefinition,
   paint: string,
   emptyBed: boolean,
+  woodenBed = false,
 ): VehiclePart[] {
   const a: VehiclePart[] = [];
   const add = (p: Vec3, s: Vec3, color: string, extra: Partial<VehiclePart> = {}) =>
@@ -30,7 +31,7 @@ export function roadVehicleBody(
     );
   };
   const truck = kind === "truck";
-  const color = truck ? "#d6c471" : paint;
+  const color = paint;
   const dark = "#202930",
     metal = "#b7bec0",
     glass = "#9fb5bd";
@@ -261,33 +262,28 @@ export function roadVehicleBody(
   });
 
   if (truck) {
-    const cargo = "#a94337",
-      ribs = "#bd5141";
-    const bedFront = 0.82,
-      bedRear = -2.91,
-      bedLength = bedFront - bedRear,
+    // Match the near GLB's outline and paint on the far, instanced truck.
+    const height = woodenBed ? 1.98 : d.size[1],
+      bedFront = 1.125,
+      bedRear = -2.92;
+    const bedLength = bedFront - bedRear,
       center = (bedFront + bedRear) / 2;
-    add([0, 0.87, center], [2.18, 0.16, bedLength], "#75372d", { finish: "metal" });
+    if (!woodenBed) {
+      add([0, 2.62, 1.68], [2.01, 0.61, 0.88], color);
+      add([0, 2.712, 1.867], [2.028, 0.172, 1.53], color, { rx: 0.46 });
+    }
+    add([0, 0.88, center], [2.24, 0.16, bedLength], color);
+    if (!woodenBed) add([0, height - 0.05, center], [2.24, 0.1, bedLength], color);
+    const h = height - 1.06;
+    const wall = woodenBed ? "#995736" : "#f0ae12";
     for (const side of [-1, 1]) {
-      add([side * 1.065, 1.77, center], [0.085, 1.66, bedLength], cargo, { shape: "box" });
-      for (const y of [1.02, 1.75, 2.59])
-        add([side * 1.12, y, center], [0.075, 0.09, bedLength + 0.04], ribs, { shape: "box" });
-      for (let z = bedRear + 0.13; z < bedFront; z += 0.53) {
-        add([side * 1.12, 1.8, z], [0.075, 1.66, 0.09], ribs, { shape: "box" });
-        add([side * 1.12, 0.91, z], [0.065, 0.19, 0.08], dark, { finish: "metal", detail: true });
-      }
-      for (const z of [bedRear + 0.14, bedFront - 0.14])
-        add([side * 1.11, 2.51, z], [0.035, 0.06, 0.15], "#d49b42", {
-          finish: "glass",
-          detail: true,
-        });
+      add([side * 1.056, 0.96 + h / 2, center], [0.084, h, bedLength], wall);
+      for (let i = 0; i < 16; i += woodenBed ? 3 : 1)
+        add([side * 1.094, 0.96 + h / 2, bedRear + 0.16 + i * 0.247], [0.036, h, 0.099], color);
+      add([side * 0.537, 0.96 + h / 2, bedRear], [1.066, h, 0.05], wall);
+      add([side * 0.68, 0.96 + h / 2, bedRear - 0.036], [0.037, h, 0.033], metal);
     }
-    for (const z of [bedRear, bedFront]) {
-      add([0, 1.77, z], [2.17, 1.66, 0.085], cargo, { shape: "box" });
-      for (const y of [1.02, 1.75, 2.59])
-        add([0, y, z], [2.25, 0.09, 0.11], ribs, { shape: "box" });
-      for (const x of [-0.7, 0, 0.7]) add([x, 1.78, z], [0.09, 1.66, 0.11], ribs, { shape: "box" });
-    }
+    add([0, 0.96 + h / 2, bedFront], [2.17, h, 0.052], color);
     add([0, 0.5, -2.94], [2.16, 0.12, 0.1], dark, { finish: "metal" });
     add([0, 0.57, 2.91], [2.18, 0.18, 0.16], color);
     for (const side of [-1, 1]) {

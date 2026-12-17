@@ -7,14 +7,8 @@ import {
   type BlueprintModel,
 } from "../vehicles/blueprints.ts";
 
-import { bajaGeometries } from "./baja-geometry.ts";
-
 type Section =
-  | "mirror"
-  | "tread"
-  | "trim"
   | "flank"
-  | "flare"
   | "door0"
   | "door1"
   | "glass0"
@@ -156,9 +150,8 @@ function inset(bottom: number, top: number, depth: number): Point[] {
   ];
 }
 
-export const blueprintGeometries = bajaGeometries() as Record<BlueprintShape, BufferGeometry>;
+export const blueprintGeometries = {} as Record<BlueprintShape, BufferGeometry>;
 for (const model of Object.keys(CAR_BLUEPRINTS) as BlueprintModel[]) {
-  if (model === "baja-ev") continue;
   const b = CAR_BLUEPRINTS[model],
     half = b.length / 2;
   const [rear, front] = b.cabin,

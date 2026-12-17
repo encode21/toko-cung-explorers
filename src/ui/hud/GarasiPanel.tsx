@@ -4,6 +4,7 @@ import { garasiCommand, summonVehicle, useGarasi, type GarasiSnapshot } from "@/
 import { isShowroomRoom } from "@/game/showroom/layout";
 import { regularVehicleImage, SHOWROOM_MODELS, showroomVehicleImage } from "@/game/showroom/models";
 import { openShowroomDirections } from "@/game/showroom/navigation";
+import { truckThumbnail } from "@/game/vehicles/engkel";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "@/game/vehicles/definitions";
 import { MOTORCYCLES, isMotorcycle, motorThumbnail } from "@/game/vehicles/motorcycles";
 import { useGame } from "@/state/game-store";
@@ -18,6 +19,7 @@ type GarageVehicle = {
   name: string;
   category: string;
   color: string;
+  stockColor?: string;
   image?: string | undefined;
   description?: string | undefined;
 };
@@ -32,6 +34,8 @@ function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicle[] {
     motorcycles.find((model) => MOTORCYCLES[model].id === motor?.id) ?? "motorcycle";
   const paint = garasi.owned.find((entry) => entry.kind === "paint" && entry.equipped);
   const paintColor = catalog.paint.find((item) => item.id === paint?.itemId)?.color;
+  const bodyColor = (id: string, stock: string) =>
+    catalog.paint.find((item) => item.id === garasi.paintByVehicle?.[id])?.color ?? stock;
 
   return [
     ...(motor
@@ -40,6 +44,7 @@ function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicle[] {
             id: "motor",
             model: motorModel,
             color: paintColor ?? MOTORCYCLES[motorModel].color,
+            stockColor: MOTORCYCLES[motorModel].color,
             category: "Motor",
             image: motorThumbnail(motor.id),
             name: motor.name,
@@ -52,7 +57,8 @@ function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicle[] {
         id,
         name,
         model: model && Object.hasOwn(VEHICLE_DEFINITIONS, model) ? (model as VehicleKind) : "car",
-        color,
+        color: bodyColor(id, color),
+        stockColor: color,
         category: "Mobil",
         image: regularVehicleImage(id),
         description: blurb,
@@ -61,17 +67,20 @@ function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicle[] {
       id,
       name,
       model: Object.hasOwn(VEHICLE_DEFINITIONS, model) ? (model as VehicleKind) : "pickup",
-      color,
+      color: bodyColor(id, color),
+      stockColor: color,
+      image: model === "truck" ? truckThumbnail(id) : undefined,
       category: `Niaga · ${capacity} dus`,
       description: blurb,
     })),
     ...(catalog.showroom ?? [])
       .filter(({ id }) => owns("showroom", id))
-      .map(({ id, name, blurb }) => ({
+      .map(({ id, blurb }) => ({
         id,
         model: id,
-        name,
-        color: SHOWROOM_MODELS[id].color,
+        name: SHOWROOM_MODELS[id].name,
+        color: bodyColor(id, SHOWROOM_MODELS[id].color),
+        stockColor: SHOWROOM_MODELS[id].color,
         category: SHOWROOM_MODELS[id].category,
         image: showroomVehicleImage(id),
         description: blurb,
@@ -107,6 +116,8 @@ export function GarasiPanel() {
           model={vehicle?.model ?? null}
           name={vehicle?.name ?? "Garasi kosong"}
           color={vehicle?.color ?? "#59616a"}
+          stockColor={vehicle?.stockColor}
+          tuning={vehicle ? data?.garasi.tuningByVehicle?.[vehicle.id] : undefined}
           image={vehicle?.image}
         />
       </div>

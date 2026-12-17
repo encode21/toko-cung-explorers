@@ -1,3 +1,4 @@
+import { ENGKEL_YELLOW, isWoodenTruck } from "../vehicles/engkel.ts";
 import { isMotorcycle } from "../vehicles/motorcycles.ts";
 import { SHOWROOM_MODELS } from "../showroom/models.ts";
 import { motorcycleParts } from "./motorcycle-bodies.ts";
@@ -24,9 +25,6 @@ export interface StagedVehicle {
   assetUrl?: string;
 }
 export const STAGED_VEHICLES: StagedVehicle[] = [
-  { id: "customer-car", kind: "car", p: [-12.75, 0, 7.8], color: "#677f89" },
-  { id: "delivery-van", kind: "van", p: [-6, 0, -26], color: "#b93e45" },
-  { id: "logistics-pickup", kind: "pickup", p: [-10.25, 0, 7.8], color: "#738e83" },
   { id: "supplier-truck", kind: "truck", p: [6, 0, -26.5], color: "#c4c7bf" },
 ];
 /** Sculpted body profiles and sloped cabins share seat, hinge and wheel anchors. */
@@ -53,11 +51,12 @@ export function vehicleParts(
   if (isMotorcycle(kind)) return motorcycleParts(kind, color, rider);
   if (kind === "cung-velocity" || kind === "cung-imperial") {
     const definition = VEHICLE_DEFINITIONS[kind];
-    const parts = showroomCarParts(kind, definition, SHOWROOM_MODELS[kind].color);
+    const parts = showroomCarParts(kind, definition, rider ? SHOWROOM_MODELS[kind].color : color);
     if (rider) parts.push(...trafficDriverParts(definition, false));
     return parts;
   }
-  if (kind === "truck") color = "#d6c471";
+  const woodenBed = isWoodenTruck(kind, color);
+  if (kind === "truck") color = ENGKEL_YELLOW;
   const d = VEHICLE_DEFINITIONS[kind],
     model = kind,
     a: VehiclePart[] = [];
@@ -106,16 +105,9 @@ export function vehicleParts(
       const side = Math.sign(x),
         outer = x + side * 0.116;
       const sporty = isSportBody(model);
-      const aero = model === "baja-ev" || model === "city-car";
-      const rim = radius * (model === "baja-ev" ? 1.28 : sporty ? 1.55 : 1.41);
-      if (model === "baja-ev")
-        add([x, y, z], [1, 1, 1], "#212328", {
-          shape: "baja-ev-tread",
-          finish: "rubber",
-          wheel,
-          detail: true,
-        });
-      const steel = model === "baja-ev" ? "#40474e" : sporty ? "#88939f" : "#aeb9c0";
+      const aero = model === "city-car";
+      const rim = radius * (sporty ? 1.55 : 1.41);
+      const steel = sporty ? "#88939f" : "#aeb9c0";
       add([x, y, z], [rim, 0.2, rim], "#222931", {
         shape: "cylinder",
         rz: Math.PI / 2,
@@ -134,21 +126,7 @@ export function vehicleParts(
         finish: "metal",
         wheel,
       });
-      const spokes = model === "baja-ev" ? 7 : aero ? 6 : 10;
-      if (model === "baja-ev") {
-        add([outer + side * 0.012, y, z], [0.212, 0.036, 0.212], "#292d32", {
-          shape: "cylinder",
-          rz: Math.PI / 2,
-          finish: "metal",
-          wheel,
-        });
-        add([outer + side * 0.032, y, z], [0.08, 0.015, 0.08], "#858d98", {
-          shape: "cylinder",
-          rz: Math.PI / 2,
-          finish: "metal",
-          wheel,
-        });
-      }
+      const spokes = aero ? 6 : 10;
       for (let i = 0; i < spokes; i++) {
         const angle = (i * 2 * Math.PI) / spokes + (!aero && i % 2 ? -0.25 : 0);
         add(
@@ -253,7 +231,7 @@ export function vehicleParts(
   if (blueprint) {
     a.push(...blueprintBody(blueprint, d, color, emptyBed));
   } else if (kind === "mpv" || kind === "truck") {
-    a.push(...roadVehicleBody(kind, d, color, emptyBed));
+    a.push(...roadVehicleBody(kind, d, color, emptyBed, woodenBed));
   } else {
     const [rear, front] = d.cabin,
       roof = d.roof;

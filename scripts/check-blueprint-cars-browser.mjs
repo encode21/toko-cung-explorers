@@ -14,6 +14,10 @@ const server = await createServer({
   publicDir: root + "/public",
   cacheDir: "/tmp/tokocung-blueprint-vite-cache",
   plugins: [react()],
+  // Prebundle the wheel loader so the first visit can finish without a Vite reload.
+  optimizeDeps: {
+    include: ["three/addons/libs/meshopt_decoder.module.js", "three/addons/loaders/GLTFLoader.js"],
+  },
   define: {
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("https://example.supabase.co"),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("test-key"),
@@ -41,6 +45,10 @@ const errors = [],
 try {
   const page = await browser.newPage({ viewport: { width: 800, height: 520 } });
   page.on("pageerror", (e) => errors.push(e.message));
+  const loaded = new Set();
+  page.on("response", (r) => {
+    if (r.ok()) loaded.add(new URL(r.url()).pathname);
+  });
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => window.carsQA?.model);
   const names = await page.evaluate(() => window.carsQA.names);
@@ -72,6 +80,32 @@ try {
       `${model}: boarding opens the physical door, including a rear passenger's shared front door`,
     );
     doors.push({ model, angle });
+    if (model === "luxury-van") {
+      const closed = await page.evaluate(() => window.carsQA.rearDoorZ());
+      await page.evaluate(() => window.carsQA.door(2));
+      await page.waitForFunction(
+        (z) => window.carsQA.rearDoorZ() < z - 1 && window.carsQA.doorAngle() < 0.001,
+        closed,
+      );
+      await page.screenshot({ path: output + "/alphard-sliding.png" });
+      await page.evaluate(() => window.carsQA.door(null));
+      await page.waitForFunction((z) => Math.abs(window.carsQA.rearDoorZ() - z) < 0.001, closed);
+    }
+  }
+  // Traffic passes a fleet colour and no RideVehicle. Verify that this route
+  // loads each lightweight model instead of the old procedural body.
+  for (const [model, file] of [
+    ["baja-ev", "mazda-3-hatchback-2020-lite.glb"],
+    ["family-mpv", "toyota-innova-zenix-2023-lite.glb"],
+    ["city-car", "wuling-air-ev-lite.glb"],
+  ]) {
+    await page.evaluate((kind) => window.carsQA.model(kind, true), model);
+    await page.waitForFunction(
+      (kind) => window.carsQA.current === kind && window.carsQA.ready(),
+      model,
+    );
+    assert(loaded.has("/assets/vehicles/garage/" + file), model + " traffic uses the GLB");
+    await page.screenshot({ path: output + "/" + model + "-npc.png" });
   }
   assert.deepEqual(errors, []);
   await page.setViewportSize({ width: 1600, height: 850 });

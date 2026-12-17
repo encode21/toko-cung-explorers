@@ -1,0 +1,16 @@
+Wuling Air EV — AdityaEP
+https://sketchfab.com/Adityaep93
+https://sketchfab.com/3d-models/wuling-air-ev-f23fc2561d0a401495d62b3c182a3683
+Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
+https://creativecommons.org/licenses/by-nc/4.0/
+
+Adaptasi untuk Toko Cung World
+Ukuran disesuaikan secara seragam dan orientasi diputar agar sesuai dengan dunia game.
+Semua bidang eksterior dan delapan tekstur bawaan dipertahankan. Material disesuaikan
+untuk pantulan serta pencahayaan. Dua pintu, empat roda, kaliper, lampu depan, dan
+lampu rem siap dianimasikan. Kabin empat kursi dengan kemudi kanan ditambahkan.
+Versi game dikompresi dengan Meshopt. Versi lalu lintas memakai geometri dan
+tekstur yang diringankan serta kaca yang lebih bening agar pengemudi terlihat.
+
+Lisensi ini hanya mengizinkan penggunaan nonkomersial. Untuk penggunaan komersial,
+diperlukan izin lain yang mencakup penggunaan tersebut.

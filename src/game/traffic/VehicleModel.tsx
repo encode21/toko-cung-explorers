@@ -4,7 +4,8 @@ import { groundContacts } from "../world/contact-shadows";
 import { avatarSurfaceY } from "../avatar/grounding";
 import { emitSplash, tireWaterContact } from "../swimming/splash-pool";
 import { Text } from "@react-three/drei";
-import { isCoupeModel } from "../assets/coupes/coupe";
+import { trafficDriverParts } from "../assets/vehicle-driver";
+import { isGlbCar } from "../assets/cars/car";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
 import { isMotorcycle } from "../vehicles/motorcycles";
 import {
@@ -19,15 +20,17 @@ import {
 } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
-import { StyledBatch } from "../assets/StyledBatch";
+import { VehicleBatch } from "../assets/cars/VehicleBatch";
+import { useWheelSetup } from "../assets/cars/use-wheel-setup";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { VehiclePlates } from "../assets/VehiclePlates";
-import { carBlueprint } from "../vehicles/blueprints";
-import { doorAngle, type RideVehicle } from "../vehicles/model";
+import { CAR_BLUEPRINTS, carBlueprint } from "../vehicles/blueprints";
+import { doorAngle, slideDoor, type RideVehicle } from "../vehicles/model";
 import { mobilityNow } from "../mobility/store";
 import { renderedVehicleMotion, renderedVehicles } from "../vehicles/runtime";
+import { useWorkshop } from "../vehicles/workshop";
 import { reducedMotion, rideVisual } from "../vehicles/visual";
 import { playCue, playVehicleDoor } from "../audio/sound-palette";
 import { crumple } from "../vehicles/crumple";
@@ -41,6 +44,7 @@ export function VehicleModel({
   kind,
   rider = false,
   emptyBed = false,
+  cargoOpen = false,
   vehicle,
   motionKey,
   trafficId,
@@ -50,6 +54,7 @@ export function VehicleModel({
   kind?: VehicleKind;
   rider?: boolean;
   emptyBed?: boolean;
+  cargoOpen?: boolean;
   vehicle?: RideVehicle;
   motionKey?: string;
   trafficId?: string;
@@ -63,6 +68,7 @@ export function VehicleModel({
   const type = kind ?? (van ? "van" : "car"),
     d = VEHICLE_DEFINITIONS[type];
   const blueprint = carBlueprint(type);
+  const setup = useWheelSetup(type, vehicle?.tuning);
   const shadowId = useId();
   const shadow = useMemo(
     () => ({ x: 0, y: 0, z: 0, width: d.size[0] * 1.28, length: d.size[2] * 1.08, yaw: 0 }),
@@ -77,23 +83,37 @@ export function VehicleModel({
   const root = useRef<Group>(null),
     shell = useRef<Group>(null);
   const [near, setNear] = useState(false);
-  // NPC traffic keeps its inexpensive instanced blueprint.
-  const coupe = isCoupeModel(type) && (type !== "sport" || !!vehicle);
-  const parts = useMemo(
-    () =>
-      coupe ? [] : vehicleParts(type, color, rider, emptyBed).filter((p) => near || !p.detail),
-    [type, color, rider, emptyBed, near, coupe],
-  );
+  // Keep the same silhouette and factory finish at every traffic distance.
+  // Owned cars use their saved paint. Only the Mikrotrans has a fixed-door rig.
+  const trafficCar =
+    !vehicle && (type === "family-mpv" || type === "city-car" || type === "baja-ev")
+      ? CAR_BLUEPRINTS[type]
+      : null;
+  const glbCar =
+    type === "angkot"
+      ? !vehicle
+      : isGlbCar(type) &&
+        (trafficCar !== null ||
+          type === "cung-raptor" ||
+          type === "cung-imperial" ||
+          type === "cung-m4-csl" ||
+          type === "cung-velocity" ||
+          !!vehicle ||
+          (type === "truck" && (near || cargoOpen)));
+  const parts = useMemo(() => {
+    if (glbCar) return rider && near && type !== "angkot" ? trafficDriverParts(d, false) : [];
+    return vehicleParts(type, color, rider, emptyBed).filter((p) => near || !p.detail);
+  }, [type, color, rider, emptyBed, near, glbCar, d]);
   const id = vehicle ? `ride-${vehicle.id}` : trafficId;
   const dent = useDents((s) => (id ? s[id] : undefined));
   useLayoutEffect(() => {
     if (dent && shell.current && (!isMotorcycle(type) || vehicle?.personal))
       return crumple(shell.current, d, dent);
     return undefined;
-  }, [dent, d, type, parts, vehicle?.personal]);
+  }, [dent, d, type, parts, vehicle?.personal, setup]);
   const state = useMemo(
     () => ({
-      spin: 0,
+      wheelTravel: 0,
       steer: 0,
       now: 0,
       check: 0,
@@ -145,15 +165,22 @@ export function VehicleModel({
       );
       state.yaw = yaw;
     } else state.steer *= Math.exp(-8 * dt);
-    state.spin +=
-      ((distance < 1 ? distance : 0) / d.wheelRadius) *
-      (vehicle ? Math.sign(renderedVehicles.get(vehicle.id)?.speed ?? 1) : 1);
+    const service = vehicle && useWorkshop.getState().service;
+    const direction =
+      vehicle && service?.id === vehicle.id
+        ? service.phase === "exit"
+          ? -1
+          : 1
+        : vehicle
+          ? Math.sign(renderedVehicles.get(vehicle.id)?.speed ?? 1)
+          : 1;
+    state.wheelTravel += (distance < 1 ? distance : 0) * direction;
     if (speed > 0.3 && clock.elapsedTime > state.splashAt) {
       state.splashAt = clock.elapsedTime + 0.28;
       root.current.getWorldQuaternion(state.rotation);
       for (const wheel of d.wheels) {
         state.wheelWorld
-          .set(wheel[0], wheel[1] - d.wheelRadius, wheel[2])
+          .set(wheel[0], 0, wheel[2])
           .applyQuaternion(state.rotation)
           .add(state.position);
         const w = state.wheelWorld;
@@ -174,7 +201,7 @@ export function VehicleModel({
         reducedMotion(),
       );
     if (motionKey) renderedVehicleMotion.set(motionKey, { ...v, steer: state.steer });
-    shell.current.position.y = v.lift;
+    shell.current.position.y = v.lift + (setup?.lift ?? 0);
     shell.current.rotation.z = v.roll;
     for (const seat of vehicle?.occupants ?? []) {
       const t = seat.transition;
@@ -213,7 +240,8 @@ export function VehicleModel({
       o.rotation.set(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0);
       if (p.wheel !== undefined) {
         state.pivot.set(...d.wheels[p.wheel]!);
-        state.q.setFromAxisAngle(state.axisX, state.spin);
+        // Each hub sits one tire radius above the road. Front and rear tires can differ.
+        state.q.setFromAxisAngle(state.axisX, state.wheelTravel / state.pivot.y);
         o.position.sub(state.pivot).applyQuaternion(state.q).add(state.pivot);
         o.quaternion.premultiply(state.q);
         if (state.pivot.z > 0) {
@@ -224,19 +252,20 @@ export function VehicleModel({
       } else {
         const seat = d.seats[p.door!]!,
           side = seat.hinge![0] > 0 ? 1 : -1;
+        const occupant = vehicle?.occupants.find(
+          (s) =>
+            (d.seats[s.seat]?.doorSeat ?? s.seat) === p.door &&
+            s.transition &&
+            s.transition.phase !== "seated",
+        );
+        if (seat.slide) {
+          slideDoor(o.position, seat.slide, occupant, state.now);
+          return true;
+        }
         state.pivot.set(...seat.hinge!);
         state.q.setFromAxisAngle(
           seat.hingeAxis ? state.hingeAxis.set(...seat.hingeAxis).normalize() : state.axisY,
-          -side *
-            doorAngle(
-              vehicle?.occupants.find(
-                (s) =>
-                  (d.seats[s.seat]?.doorSeat ?? s.seat) === p.door &&
-                  s.transition &&
-                  s.transition.phase !== "seated",
-              ),
-              state.now,
-            ),
+          -side * doorAngle(occupant, state.now),
         );
         o.position.sub(state.pivot).applyQuaternion(state.q).add(state.pivot);
         o.quaternion.premultiply(state.q);
@@ -251,32 +280,27 @@ export function VehicleModel({
       <RoadBeams kind={type} />
       <group ref={shell}>
         <Suspense fallback={null}>
-          {!coupe && <StyledBatch items={parts} animate={animate} glossy={glossy} />}
+          {parts.length > 0 && (
+            <VehicleBatch
+              items={parts}
+              animate={animate}
+              glossy={glossy}
+              setup={glbCar ? undefined : setup}
+            />
+          )}
           <VehicleLights
-            coupeMotion={coupe ? animate : undefined}
+            cargoOpen={cargoOpen}
+            occupants={type === "angkot" && rider && near}
+            carMotion={glbCar ? animate : undefined}
             kind={type}
-            color={color}
+            color={trafficCar?.color ?? color}
+            stockColor={vehicle?.stockColor}
+            setup={setup}
             glossy={glossy}
             rideId={vehicle?.id}
           />
         </Suspense>
-        {near && blueprint && !coupe && <VehiclePlates model={blueprint} />}
-        <Suspense fallback={null}>
-          {near &&
-            type === "truck" &&
-            [1, -1].map((side) => (
-              <Text
-                key={`plate-${side}`}
-                position={[0, side > 0 ? 0.54 : 0.51, side * (d.size[2] / 2 + 0.025)]}
-                rotation-y={side < 0 ? Math.PI : 0}
-                fontSize={0.063}
-                color="#e9ece5"
-              >
-                TC 2026
-              </Text>
-            ))}
-        </Suspense>
-
+        {near && blueprint && !glbCar && <VehiclePlates model={blueprint} />}
         {near &&
           type === "van" &&
           [-1, 1].map((side) => (

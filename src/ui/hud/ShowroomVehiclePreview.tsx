@@ -13,14 +13,20 @@ import {
   type ReactNode,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { CarFront, Move, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { CarFront, Move, RotateCcw, Wrench, ZoomIn, ZoomOut } from "lucide-react";
 import { Box3, Vector3, type Group } from "three";
 import { carBlueprint } from "@/game/vehicles/blueprints";
+import type { Dent } from "@/game/vehicles/collision";
+import { crumple } from "@/game/vehicles/crumple";
 import { VehiclePlates } from "@/game/assets/VehiclePlates";
-import { SportCoupe } from "@/game/assets/coupes/SportCoupe";
-import { isCoupeModel } from "@/game/assets/coupes/coupe";
+import { isWoodenTruck } from "@/game/vehicles/engkel";
+import { GlbCar } from "@/game/assets/cars/GlbCar";
+import { isGlbCar } from "@/game/assets/cars/car";
 import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
-import { StyledBatch } from "@/game/assets/StyledBatch";
+import { VehicleBatch } from "@/game/assets/cars/VehicleBatch";
+import { useWheelSetup } from "@/game/assets/cars/use-wheel-setup";
+import type { VehicleTuning } from "@/game/vehicles/tuning";
+import { reducedMotion } from "@/game/vehicles/visual";
 import { BusModel } from "@/game/world/BusModel";
 import { Helicopter } from "@/game/mountain/Helicopter";
 import type { PreviewModel } from "@/game/showroom/catalog";
@@ -33,7 +39,7 @@ import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 type View = { yaw: number; pitch: number; zoom: number };
 type Point = { x: number; y: number };
 type PreviewVariant = "studio" | "garage";
-const initialView: View = { yaw: 0, pitch: 0, zoom: 1 };
+type Focus = "default" | "car" | "rim" | "side";
 const minZoom = 0.72;
 const maxZoom = 2.35;
 const zoomStep = 1.24;
@@ -47,6 +53,23 @@ const orbit = (view: View, yaw: number, pitch: number, variant: PreviewVariant):
       ? Math.min(0.44, Math.max(-0.17, view.pitch + pitch))
       : Math.min(1.03, Math.max(-1.22, view.pitch + pitch)),
 });
+
+// The garage rotates with the orbit, so express a workshop inspection as an
+// offset from the same three-quarter view used by the catalog thumbnails.
+function cameraOffset(model: PreviewModel | null): [number, number, number] {
+  if (model && hasMotorcycleBody(model)) return [3.6, 1.35, 3.6];
+  if (model === "cung-velocity") return [6.14, 1.58, 6.17];
+  if (model === "cung-m4-csl" || model === "sedan") return [6.54, 1.72, 5.4];
+  if (model === "baja-ev") return [6.28, 1.67, 5.85];
+  if (model === "family-mpv") return [6.7, 2.12, 7.56];
+  if (model === "luxury-van") return [6.38, 1.74, 7.48];
+  if (model === "city-car") return [4.5, 1.68, 4.92];
+  if (model === "angkot") return [-6.67, 1.91, 5.4];
+  if (model === "cung-imperial") return [7.32, 2.15, 6.18];
+  if (model === "cung-raptor") return [7.52, 2.25, 7.95];
+  if (model === "truck") return [5.7, 1.72, 7.14];
+  return [5.55, 2.59, 6.45];
+}
 
 class PreviewBoundary extends Component<
   { children: ReactNode; onError: () => void },
@@ -70,6 +93,10 @@ class PreviewBoundary extends Component<
 function VehicleScene({
   model,
   color,
+  stockColor,
+  tuning,
+  focus,
+  damage,
   view,
   variant,
   onReady,
@@ -77,16 +104,21 @@ function VehicleScene({
 }: {
   model: PreviewModel | null;
   color: string;
+  stockColor?: string | undefined;
+  tuning: VehicleTuning | undefined;
+  focus: Focus;
+  damage: Dent | null | undefined;
   view: View;
   variant: PreviewVariant;
   onReady: () => void;
   onError: () => void;
 }) {
+  const woodenBed = model !== null && isWoodenTruck(model, stockColor ?? color);
   const blueprint = model && carBlueprint(model);
   const roadModel = model === "bus" || model === "helicopter" ? null : model;
+  const setup = useWheelSetup(roadModel, tuning);
   const parts = useMemo(
-    () =>
-      roadModel && !isCoupeModel(roadModel) ? vehicleParts(roadModel, color, false, true) : [],
+    () => (roadModel && !isGlbCar(roadModel) ? vehicleParts(roadModel, color, false, true) : []),
     [roadModel, color],
   );
   const sizeInMeters = roadModel ? VEHICLE_DEFINITIONS[roadModel].size : null;
@@ -94,6 +126,18 @@ function VehicleScene({
   const vehicle = useRef<Group>(null);
   const corners = useRef<Vector3[]>([]);
   const rendered = useRef(false);
+  const framing = useRef({ focus, target: new Vector3(), eye: new Vector3(), moving: false });
+  const aim = useRef(new Vector3());
+
+  useLayoutEffect(() => {
+    if (!damage || !roadModel || !vehicle.current) return;
+    const restore = crumple(vehicle.current, VEHICLE_DEFINITIONS[roadModel], damage);
+    invalidate();
+    return () => {
+      restore();
+      invalidate();
+    };
+  }, [roadModel, color, stockColor, damage, setup, invalidate]);
 
   useLayoutEffect(() => {
     if (!vehicle.current) {
@@ -104,18 +148,23 @@ function VehicleScene({
     corners.current = [min.x, max.x].flatMap((x) =>
       [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))),
     );
-  }, [model]);
+  }, [model, woodenBed, setup?.lift]);
 
   useLayoutEffect(() => {
-    // Start at the three-quarter angle used by the catalog thumbnails.
     const bike = model !== null && hasMotorcycleBody(model);
-    const [x, y, z] = bike
-      ? [3.6, 1.35, 3.6]
-      : model === "cung-velocity"
-        ? [6.54, 1.72, 5.4]
-        : [5.55, 2.59, 6.45];
-    const targetY =
-      variant === "garage" && sizeInMeters
+    const [x, y, z] = cameraOffset(model);
+    const targetY = woodenBed
+      ? 1.14
+      : (variant === "garage" ||
+            model === "cung-velocity" ||
+            model === "baja-ev" ||
+            model === "family-mpv" ||
+            model === "luxury-van" ||
+            model === "city-car" ||
+            model === "angkot" ||
+            model === "cung-raptor" ||
+            model === "truck") &&
+          sizeInMeters
         ? sizeInMeters[1] * 0.44
         : !roadModel
           ? 1.75
@@ -144,13 +193,67 @@ function VehicleScene({
         depth + Math.abs(corner.dot(right)) / horizontalLimit,
       );
     }
-    camera.position.copy(towardCamera.multiplyScalar(distance / view.zoom));
-    camera.position.y += targetY;
-    camera.lookAt(0, targetY, 0);
+    const frame = framing.current;
+    const wheel =
+      focus === "rim" &&
+      roadModel &&
+      VEHICLE_DEFINITIONS[roadModel].wheels.find(([wx, , wz]) => wx > 0 && wz > 0);
+    if (wheel && roadModel) {
+      const radius = VEHICLE_DEFINITIONS[roadModel].wheelRadius;
+      frame.target.set(...wheel);
+      distance = (radius * 1.24) / Math.min(verticalLimit, horizontalLimit);
+    } else {
+      frame.target.set(0, targetY, 0);
+    }
+    frame.eye
+      .copy(towardCamera)
+      .multiplyScalar(distance / view.zoom)
+      .add(frame.target);
+    // Only animate a change of inspection angle. Pointer drag and zoom stay one-to-one.
+    frame.moving = frame.focus !== focus && rendered.current && !reducedMotion();
+    frame.focus = focus;
+    if (!frame.moving) {
+      aim.current.copy(frame.target);
+      camera.position.copy(frame.eye);
+      camera.lookAt(frame.target);
+    }
     invalidate();
-  }, [camera, invalidate, model, roadModel, size.height, size.width, sizeInMeters, variant, view]);
+  }, [
+    camera,
+    focus,
+    invalidate,
+    model,
+    roadModel,
+    size.height,
+    size.width,
+    sizeInMeters,
+    setup?.lift,
+    variant,
+    view,
+    woodenBed,
+  ]);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
+    const frame = framing.current;
+    if (frame.moving) {
+      const t = 1 - Math.exp(-15 * Math.min(0.04, dt));
+      const offset = camera.position.sub(aim.current);
+      const current = Math.atan2(offset.x, offset.z);
+      const end = frame.eye.clone().sub(frame.target);
+      const delta = Math.atan2(end.x, end.z) - current;
+      const angle = current + Math.atan2(Math.sin(delta), Math.cos(delta)) * t;
+      const distance = Math.hypot(offset.x, offset.z) * (1 - t) + Math.hypot(end.x, end.z) * t;
+      aim.current.lerp(frame.target, t);
+      camera.position
+        .set(Math.sin(angle) * distance, offset.y * (1 - t) + end.y * t, Math.cos(angle) * distance)
+        .add(aim.current);
+      if (camera.position.distanceToSquared(frame.eye) < 0.00001) {
+        frame.moving = false;
+        camera.position.copy(frame.eye);
+        aim.current.copy(frame.target);
+      } else invalidate();
+      camera.lookAt(aim.current);
+    }
     if (rendered.current) return;
     rendered.current = true;
     onReady();
@@ -173,22 +276,22 @@ function VehicleScene({
           footprint={sizeInMeters && [sizeInMeters[0], sizeInMeters[2]]}
         />
       )}
-      {variant === "studio" && model && isCoupeModel(model) && sizeInMeters && (
+      {variant === "studio" && model && isGlbCar(model) && sizeInMeters && (
         <VehicleContactShadow footprint={[sizeInMeters[0], sizeInMeters[2]]} />
       )}
       {model && (
-        <group key={model} ref={vehicle}>
+        <group key={model} ref={vehicle} position-y={setup?.lift ?? 0}>
           {model === "bus" ? (
             <BusModel />
           ) : model === "helicopter" ? (
             <Helicopter />
-          ) : isCoupeModel(model) ? (
-            <SportCoupe model={model} color={color} />
+          ) : isGlbCar(model) ? (
+            <GlbCar model={model} color={color} stockColor={stockColor} setup={setup} />
           ) : (
-            <StyledBatch items={parts} glossy={!!blueprint} />
+            <VehicleBatch items={parts} glossy={!!blueprint} setup={setup} />
           )}
           {hasMotorcycleBody(model) && <MotorcycleBody model={model} color={color} glossy />}
-          {blueprint && !isCoupeModel(model) && <VehiclePlates model={blueprint} />}
+          {blueprint && !isGlbCar(model) && <VehiclePlates model={blueprint} />}
         </group>
       )}
     </>
@@ -199,27 +302,76 @@ export function ShowroomVehiclePreview({
   model,
   name,
   color,
+  stockColor,
   image,
   variant = "studio",
+  damage,
+  tuning,
+  focus = "default",
 }: {
   model: PreviewModel | null;
   name: string;
   color: string;
+  stockColor?: string | undefined;
   image: string | undefined;
   variant?: PreviewVariant;
+  damage?: Dent | null | undefined;
+  tuning?: VehicleTuning | undefined;
+  focus?: Focus;
 }) {
-  const [preview, setPreview] = useState({ model, view: initialView });
+  const [x, y, z] = cameraOffset(model);
+  const baseYaw = Math.atan2(x, z);
+  const basePitch = Math.atan2(y, Math.hypot(x, z));
+  const initialView: View = {
+    yaw:
+      focus === "rim"
+        ? 1.32 - baseYaw
+        : focus === "side"
+          ? 1.51 - baseYaw
+          : focus === "default" && damage
+            ? Math.atan2(damage.x, damage.z) - baseYaw
+            : 0,
+    pitch: focus === "rim" ? 0.11 - basePitch : focus === "side" ? 0.05 - basePitch : 0,
+    zoom: 1,
+  };
+  const [preview, setPreview] = useState({ model, focus, damage, view: initialView });
   const [ready, setReady] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const instructions = useId();
 
-  if (preview.model !== model) setPreview({ model, view: initialView });
+  // Repeated mobility snapshots must not recompile the dent or reset an orbit.
+  // Keep the same angle after repair so the player can see what changed.
+  if (
+    preview.model !== model ||
+    preview.focus !== focus ||
+    preview.damage?.x !== damage?.x ||
+    preview.damage?.z !== damage?.z ||
+    preview.damage?.power !== damage?.power
+  ) {
+    setPreview({
+      model,
+      focus,
+      damage,
+      view:
+        model === preview.model && focus === preview.focus && !damage ? preview.view : initialView,
+    });
+  }
 
-  const updateView = useCallback((adjust: (view: View) => View) => {
-    setPreview((current) => ({ ...current, view: adjust(current.view) }));
-  }, []);
+  const updateView = useCallback(
+    (adjust: (view: View) => View) => {
+      setPreview((current) => {
+        const view = adjust(current.view);
+        if (current.focus === "rim") {
+          view.yaw = Math.max(0.42 - baseYaw, Math.min(2.72 - baseYaw, view.yaw));
+          view.pitch = Math.max(-0.07 - basePitch, Math.min(0.45 - basePitch, view.pitch));
+        }
+        return { ...current, view };
+      });
+    },
+    [baseYaw, basePitch],
+  );
   const zoomBy = useCallback(
     (factor: number) => updateView((view) => ({ ...view, zoom: clampZoom(view.zoom * factor) })),
     [updateView],
@@ -310,7 +462,12 @@ export function ShowroomVehiclePreview({
     <div className="showroom-shop-stage" data-preview-variant={variant}>
       {model &&
         !interactive &&
-        (image ? (
+        (damage ? (
+          <div className="workshop-preview-status" role="status">
+            <Wrench size={28} aria-hidden />
+            {unavailable ? "Pratinjau 3D tidak tersedia" : "Memuat tampilan kerusakan…"}
+          </div>
+        ) : image && (!stockColor || color === stockColor) ? (
           <img src={image} alt={name} width={640} height={360} />
         ) : (
           <CarFront className="showroom-shop-car-fallback" aria-hidden />
@@ -327,6 +484,10 @@ export function ShowroomVehiclePreview({
               <VehicleScene
                 model={model}
                 color={color}
+                stockColor={stockColor}
+                tuning={tuning}
+                focus={focus}
+                damage={preview.damage}
                 view={preview.view}
                 variant={variant}
                 onReady={onReady}

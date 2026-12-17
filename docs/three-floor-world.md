@@ -41,7 +41,7 @@ public/models/world/toko-cung/
   facade/          # red panel, window bay, sign backing
   circulation/     # canopy, lift portal, landing
   interiors/       # service desk, packing table, stock pallet
-  frontage/        # bollard, loading sign, parked delivery van
+  frontage/        # bollard, loading sign, parked supplier truck
 ```
 
 Export each module in meters with its pivot at floor level, +Y up and +Z facing outward. Share materials and repeated geometry; bake sign textures when exporting (Drei text is runtime geometry). Existing instanced batches are the rendering source, not delivered GLB files. Keep collision and trigger definitions separate from exported visuals.
@@ -64,7 +64,7 @@ The warga route stays on the sidewalk at X −11…−7, Z 11.7. The entrance an
 
 `GameCanvas.tsx` composes the existing scene. `WorldZones.tsx` exposes all eight semantic zones as named groups with metadata from `zones.ts`. `props/StreetFurniture.tsx` owns replaceable benches, trees and lamps. `props/CommercialFrontage.tsx` owns parked vehicle slots and frontage details, using the existing `VehicleModel` and separate colliders. Existing shelves remain in `Shelf.tsx` / `RetailShelf.tsx`, and moving vehicles remain under `game/traffic`.
 
-The customer court and side service path are paved in the shared outdoor layout. A parked customer car and rear delivery van ground the parking/loading spaces without introducing new model downloads. The outdoor camera frames the taller facade; indoor camera distance remains unchanged. The cashier interaction point is now on the customer side of the counter, and the warehouse passage matches its 3.2 m intended opening.
+The customer court and side service path are paved in the shared outdoor layout. Customer parking stays clear. The supplier truck remains in the rear loading yard. The outdoor camera frames the taller facade; indoor camera distance remains unchanged. The cashier interaction point is now on the customer side of the counter, and the warehouse passage matches its 3.2 m intended opening.
 
 Validation completed for this implementation:
 
@@ -95,7 +95,7 @@ Placeholders remain the small procedural props and photo-inspired neighboring fa
 The approved map and NPC logic remain intact. `TokoCung.tsx` changes only three warehouse visual slots to fixed-width stock racks, eliminating oversized bookcases near the rear doorway. No building shell, road, zone, HUD, player, NPC or traffic-controller redesign is included.
 
 - `src/game/assets/parts.ts` and `StyledBatch.tsx` provide reusable beveled boxes, cylinders, tapered cones, rings and helmet domes, grouped by geometry/material for instanced rendering. Shared finishes cover painted metal, plastic, glass, cardboard, wood, rubber, concrete and fabric. No new textures or lights.
-- `assets/vehicles.ts` defines five visual types and six staged slots: customer car, red/white branded Toko Cung van, two motorcycles with delivery boxes/helmets, small pickup, and supplier box truck. Existing car/van placements are retained; additional vehicles use free parking/loading slots. The supplier truck sits slightly deeper in its bay to retain the existing rear pedestrian approach. `traffic/VehicleModel.tsx` keeps the existing +Z orientation and car/van API; traffic motion is unchanged.
+- `assets/vehicles.ts` stages only the supplier truck at Toko Cung. `props/CommercialFrontage.tsx` uses the same list for parked models and their colliders. Player vehicles and moving traffic are managed separately.
 - `props/activity-props.ts` now builds open-frame carts/cages, ribbed crates, slatted pallets, labeled cartons, wheeled trolleys, pallet jack, tapered cones, ring-shaped tape, shopping bags, vented utility boxes and bins. `ActivityProps.tsx` batches their visuals while retaining separate colliders and optional GLB slots. A rear cage and pallet jack occupy clear staging space.
 - `RetailAccessories.tsx` replaces solid basket blocks with nested open baskets at the same anchor. `RetailFixtures.tsx` softens cashier/POS/scanner/printer shapes with shared geometry; interaction colliders remain unchanged. `RetailShelf.tsx` varies existing instanced package heights and widths without adding per-product meshes.
 - `WarehouseRack.tsx` supplies bounded metal stock racks with mixed carton sizes. Existing packing furniture and other suitable local GLBs remain reused. `StreetFurniture.tsx` upgrades slatted benches, cylindrical posts and softened, muted tree crowns without moving them. `ReferenceNeighbors.tsx` adds window frames, sill shadows, door handles and rooftop details within existing footprints.

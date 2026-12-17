@@ -116,10 +116,14 @@
   border-radius: 20px;
 }
 .garasi-vehicle-actions .game-button-soft {
-  box-shadow: inset 0 -3px 2px #c5a77a, 0 2px 5px #134e6314 !important;
+  box-shadow:
+    inset 0 -3px 2px #c5a77a,
+    0 2px 5px #134e6314 !important;
 }
 .garasi-vehicle-actions .game-button {
-  box-shadow: inset 0 -3px 2px #1599b5, 0 2px 5px #134e6314;
+  box-shadow:
+    inset 0 -3px 2px #1599b5,
+    0 2px 5px #134e6314;
 }
 .garasi-collection {
   min-width: 0;
@@ -158,9 +162,10 @@
 
 .garasi-vehicle-choice {
   display: grid;
-  flex: 0 0 82px;
+  flex: none;
   gap: 1px;
-  min-width: 0;
+  min-width: 82px;
+  max-width: 96px;
   min-height: 56px;
   padding: 2px 3px 4px;
   border: 1px solid #dbccb8;
@@ -224,7 +229,7 @@
   }
 
   .garasi-collection {
-  min-width: 0;
+    min-width: 0;
     padding-block: 5px;
   }
 }

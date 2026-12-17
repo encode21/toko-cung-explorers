@@ -28,10 +28,17 @@ export function crumple(shell: Group, definition: VehicleDefinition, dent: Dent)
     if (!copy) {
       copy = source.clone();
       copies.set(source, copy);
-      copy.onBeforeRender = () => {
+      copy.onBeforeRender = function (...args) {
         inverse.copy(shell.matrixWorld).invert();
-        // The light controller continues to update its original material.
-        if (source.isMeshStandardMaterial) copy!.emissiveIntensity = source.emissiveIntensity;
+        if (!source.isMeshStandardMaterial) return;
+        // StyledBatch attaches reflections on first draw, which can happen
+        // after a damaged preview has already cloned the paint.
+        source.onBeforeRender(...args);
+        this.emissiveIntensity = source.emissiveIntensity;
+        if (this.envMap !== source.envMap) {
+          this.envMap = source.envMap;
+          this.needsUpdate = true;
+        }
       };
       copy.onBeforeCompile = (shader) => {
         shader.uniforms["carFromWorld"] = { value: inverse };

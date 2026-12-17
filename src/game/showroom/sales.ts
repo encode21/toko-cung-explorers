@@ -1,3 +1,4 @@
+import { SALES_DESK } from "./gallery";
 import { create } from "zustand";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { DEFAULT_AVATAR, type AvatarConfig } from "@/identity/avatar";
@@ -7,7 +8,11 @@ import { isShowroomRoom, SHOWROOM_ROOM } from "./layout";
 
 export const SHOWROOM_SALES_NAME = "Nadia";
 export const SHOWROOM_SALES_ROLE = "Sales Cung Motor";
-export const SHOWROOM_SALES_LOCAL: [number, number, number] = [-10.25, 0, 10.55];
+export const SHOWROOM_SALES_LOCAL: [number, number, number] = [
+  SALES_DESK.x + 0.54,
+  0,
+  SALES_DESK.z + 1.16,
+];
 
 const [roomX, roomY, roomZ] = SHOWROOM_ROOM.origin;
 export const SHOWROOM_SALES_POSITION = [
@@ -22,7 +27,7 @@ export const SHOWROOM_SALES_AVATAR: AvatarConfig = {
   hairColor: "#31211e",
   skin: "#d9a47a",
   outfit: "smart",
-  outfitColor: "#c64e48",
+  outfitColor: "#343e52",
   pantsColor: "#26333b",
   shoesColor: "#22232a",
 };

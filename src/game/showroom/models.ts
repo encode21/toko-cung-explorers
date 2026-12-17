@@ -1,9 +1,13 @@
+import { bikeSpot, MOTOR_STANDS } from "./gallery.ts";
+import { CAR_BLUEPRINTS } from "../vehicles/blueprints.ts";
 import { MOTORCYCLES } from "../vehicles/motorcycles.ts";
 import type { VehicleKind } from "../vehicles/definitions.ts";
 
 export const SHOWROOM_MODELS = {
-  "cung-velocity": { name: "McLaren 600LT", category: "Mobil sport", color: "#75d922" },
-  "cung-imperial": { name: "Imperial GT", category: "Mobil mewah", color: "#202126" },
+  "cung-velocity": { name: "McLaren Spider", category: "Mobil sport", color: "#dc0000" },
+  "cung-raptor": { name: "Ford F-150 Raptor", category: "Pikap kabin ganda", color: "#73777c" },
+  "cung-m4-csl": { name: "BMW M4 CSL 2023", category: "Mobil sport", color: "#6b7680" },
+  "cung-imperial": { name: "Rolls-Royce Dawn 2016", category: "Mobil mewah", color: "#4f5c66" },
   "cung-eclipse": { ...MOTORCYCLES["cung-eclipse"], category: "Motor sport" },
 } as const;
 
@@ -19,20 +23,28 @@ export const SHOWROOM_EXHIBITS = [
     id: "cung-velocity",
     model: "cung-velocity",
     kind: "showroom",
-    x: -2.75,
-    z: -3.3,
-    yaw: 0.32,
-    cameraAngle: -0.77,
+    ...MOTOR_STANDS.mclaren,
+  },
+  {
+    ...SHOWROOM_MODELS["cung-raptor"],
+    id: "cung-raptor",
+    model: "cung-raptor",
+    kind: "showroom",
+    ...MOTOR_STANDS.raptor,
+  },
+  {
+    ...SHOWROOM_MODELS["cung-m4-csl"],
+    id: "cung-m4-csl",
+    model: "cung-m4-csl",
+    kind: "showroom",
+    ...MOTOR_STANDS.bmw,
   },
   {
     ...SHOWROOM_MODELS["cung-imperial"],
     id: "cung-imperial",
     model: "cung-imperial",
     kind: "showroom",
-    x: 2.75,
-    z: -3.3,
-    yaw: -0.32,
-    cameraAngle: 0.48,
+    ...MOTOR_STANDS.imperial,
   },
   ...(["motorcycle", "scooter", "sport-bike", "cung-eclipse"] as const).map((model, index) => ({
     ...MOTORCYCLES[model],
@@ -40,34 +52,25 @@ export const SHOWROOM_EXHIBITS = [
     kind: model === "cung-eclipse" ? ("showroom" as const) : ("motor" as const),
     category:
       model === "motorcycle" ? "Skuter retro" : model === "scooter" ? "Skuter maxi" : "Motor sport",
-    x: 10.7,
-    z: 1.92 + index * 1.32,
-    yaw: -1.42,
-    cameraAngle: -0.48,
+    ...bikeSpot(index),
   })),
   {
     id: "kancil",
     model: "city-car",
     kind: "car",
-    name: "Kancil Kota",
+    name: CAR_BLUEPRINTS["city-car"].name,
     category: "Mobil kota",
-    color: "#d2483a",
-    x: -10.7,
-    z: -4.8,
-    yaw: 0.58,
-    cameraAngle: 0.27,
+    color: CAR_BLUEPRINTS["city-car"].color,
+    ...MOTOR_STANDS.city,
   },
   {
     id: "bima",
     model: "sedan",
     kind: "car",
-    name: "Bima Sedan Sport",
+    name: "Honda Civic Type R",
     category: "Mobil sport",
-    color: "#1f2c47",
-    x: -10.7,
-    z: 3.9,
-    yaw: 0.58,
-    cameraAngle: 0.27,
+    color: "#a10000",
+    ...MOTOR_STANDS.civic,
   },
   {
     id: "gtr",
@@ -76,10 +79,34 @@ export const SHOWROOM_EXHIBITS = [
     name: "GT-R R34",
     category: "Mobil sport",
     color: "#1847b8",
-    x: 10.7,
-    z: -4.8,
-    yaw: -0.52,
-    cameraAngle: -0.28,
+    ...MOTOR_STANDS.gtr,
+  },
+  {
+    id: "sahabat",
+    model: "family-mpv",
+    kind: "car",
+    name: CAR_BLUEPRINTS["family-mpv"].name,
+    category: "MPV keluarga",
+    color: CAR_BLUEPRINTS["family-mpv"].color,
+    ...MOTOR_STANDS.family,
+  },
+  {
+    id: "ningrat",
+    model: "luxury-van",
+    kind: "car",
+    name: "Toyota Alphard 2025",
+    category: "MPV mewah",
+    color: "#f4f3ee",
+    ...MOTOR_STANDS.luxury,
+  },
+  {
+    id: "baja-ev",
+    model: "baja-ev",
+    kind: "car",
+    name: CAR_BLUEPRINTS["baja-ev"].name,
+    category: "Hatchback",
+    color: CAR_BLUEPRINTS["baja-ev"].color,
+    ...MOTOR_STANDS.hatchback,
   },
 ] as const satisfies readonly {
   id: string;
@@ -96,8 +123,11 @@ export const SHOWROOM_EXHIBITS = [
 
 export type ShowroomExhibitId = (typeof SHOWROOM_EXHIBITS)[number]["id"];
 
-export const showroomVehicleImage = (model: ShowroomModel) =>
-  `/assets/vehicles/showroom/${model}.webp`;
+export function showroomVehicleImage(model: ShowroomModel) {
+  // Public assets are cached as immutable. Keep a replaced model's image separate from its ownership ID.
+  const image = model === "cung-velocity" ? "mclaren-spider" : model;
+  return `/assets/vehicles/showroom/${image}.webp`;
+}
 
 export const regularVehicleImage = (id: string) =>
   ["kancil", "sahabat", "bima", "ningrat", "gtr", "baja-ev"].includes(id)

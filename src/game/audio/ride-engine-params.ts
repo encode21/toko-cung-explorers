@@ -34,6 +34,8 @@ const MODEL_KIND: Record<string, RideKind> = {
   scooter: "matic",
   convertible: "sport-car",
   "cung-velocity": "sport-car",
+  "cung-raptor": "sport-car",
+  "cung-m4-csl": "sport-car",
   "cung-eclipse": "sporty",
   pickup: "diesel",
   angkot: "diesel",

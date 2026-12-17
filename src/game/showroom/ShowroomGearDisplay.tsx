@@ -11,9 +11,9 @@ import type { Vec3 } from "@/game/world/layout";
 import { SHOWROOM_GEAR_DISPLAY } from "./gear-display";
 
 const { position, width, depth, height } = SHOWROOM_GEAR_DISPLAY;
-const frame = "#455461";
-const interior = "#a8b5b6";
-const shelf = "#e5dace";
+const frame = "#222c38";
+const interior = "#51606b";
+const shelf = "#daa569";
 const cream = "#fff1d9";
 const lining = "#25313a";
 const center = 2.03;
@@ -35,7 +35,7 @@ const frameParts = [
   ),
   ...helmetShelves.map((y) => box([center, y - 0.05, -0.02], [3.92, 0.1, 1.18], shelf)),
   box([-center, 2.49, -0.045], [3.62, 0.055, 0.055], frame),
-  box([0, 0.18, front - 0.005], [width - 0.24, 0.08, 0.018], "#e75e4c"),
+  box([0, 0.18, front - 0.005], [width - 0.24, 0.08, 0.018], "#d1a372"),
 ];
 const rackLight = new MeshBasicMaterial({ toneMapped: false });
 const strip = [box([0, 2.96, front + 0.03], [width - 0.24, 0.038, 0.03], cream)];

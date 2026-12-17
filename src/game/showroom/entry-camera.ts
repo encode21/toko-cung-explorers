@@ -38,7 +38,7 @@ export class ShowroomEntryCamera {
 
   walkSpeed(position: { z: number }, delta: number, move: Vector3) {
     if (!useGameUi.getState().showroomIntro || this.elapsed > 2.15) return 0;
-    const remaining = position.z - (roomZ + 8);
+    const remaining = position.z - (roomZ + SHOWROOM_ROOM.halfDepth - 4);
     if (remaining <= 0.03) return 0;
     move.set(0, 0, -1);
     return Math.min(1.55, remaining / Math.max(1 / 60, delta));
@@ -56,11 +56,11 @@ export class ShowroomEntryCamera {
     const push = MathUtils.smoothstep(this.elapsed, 0, HANDOVER);
     const pan = MathUtils.smoothstep(this.elapsed, 0.72, 2.7);
     this.position.set(
-      roomX + 0.45 + push * 0.45,
-      roomY + 2.5 + push * 0.7,
-      roomZ + 11.75 - push * 5.75,
+      roomX + 0.42 + push * 0.55,
+      roomY + 3.38 - push * 1.12,
+      roomZ + SHOWROOM_ROOM.halfDepth - 0.25 - push * 5.65,
     );
-    this.target.set(roomX + MathUtils.lerp(-4.5, 4.5, pan), roomY + 1.15, roomZ - 3.5);
+    this.target.set(roomX + MathUtils.lerp(-2.8, 4.45, pan), roomY + 1.63, roomZ + 1.5);
     this.look.lookAt(this.position, this.target, camera.up);
     this.rotation.setFromRotationMatrix(this.look);
 

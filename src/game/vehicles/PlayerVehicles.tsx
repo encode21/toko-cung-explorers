@@ -130,6 +130,11 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       visual.current?.position.set(preview.x, preview.y, preview.z);
       visual.current?.rotation.set(0, preview.yaw, 0);
       p.speed = 0;
+      steering.current = 0;
+      renderedVehicles.set(v.id, service.parked);
+      renderedVehicleMotion.set(v.id, { lift: 0, roll: 0, steer: 0 });
+      const traffic = trafficVehicles.get(`ride-${v.id}`);
+      if (traffic) traffic.speed = 0;
       if (local) publishVehiclePose(v, { ...p });
       return;
     }
@@ -580,6 +585,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
       </RigidBody>
       <group
         ref={visual}
+        name={`ride-visual-${v.id}`}
         position={[spawn.current.x, spawn.current.y, spawn.current.z]}
         rotation={[0, spawn.current.yaw, 0]}
       >

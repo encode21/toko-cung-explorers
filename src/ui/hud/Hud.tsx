@@ -1,5 +1,6 @@
 import { MonasLift } from "./MonasLift";
 import { WorkshopHud } from "./WorkshopHud";
+import { useWorkshop } from "@/game/vehicles/workshop";
 import { SpendingNotice } from "./SpendingNotice";
 import { VenueHud } from "./VenueHud";
 import { useVisit } from "@/game/venues/store";
@@ -88,6 +89,7 @@ export function Hud() {
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const piloting = useMountain((s) => !!s.flight?.pilot);
   const driving = useDriving() || piloting;
+  const servicing = useWorkshop((s) => !!s.service);
   const { touch } = useMobileHudLayout();
   const overlay = useGame((s) => s.overlay);
   const talking = useNpcConversation();
@@ -192,11 +194,12 @@ export function Hud() {
         </div>
         <BusRideCaption />
         {playing &&
+          !servicing &&
           !sheet &&
           !inWarung &&
           !visiting &&
           (driving ? <DrivingHud touch={touch} /> : <ChatPreview />)}
-        {playing && !piloting && !sheet && !dungeon && !inWarung && !visiting && (
+        {playing && !piloting && !servicing && !sheet && !dungeon && !inWarung && !visiting && (
           <>
             <MobilityHud />
             <VehicleHud />

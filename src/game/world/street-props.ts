@@ -147,7 +147,8 @@ const treeCandidates: { x: number; z: number; scale: number; seed: number }[] = 
     [-1, 1].map((side) => ({
       // Set this tree back into the verge, away from the Kampung ad's sightline.
       x: -30 + side * 4.85 - (z === -7 && side === -1 ? 1.8 : 0),
-      z,
+      // Keep the opposite canopy out of the chase camera as it faces Bengkel Jaya.
+      z: z === -22 && side === -1 ? -24.1 : z,
       scale: 0.85 + (i % 3) * 0.08,
       seed: 20 + i,
     })),

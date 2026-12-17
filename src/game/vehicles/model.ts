@@ -1,6 +1,7 @@
 import { bikeFall, fallAnimation, thrownRider } from "./bike-fall.ts";
 import { vehicleSeatAnchor, type SeatMotion } from "./definitions.ts";
 import type { RiderStyle } from "../garasi/rider-gear";
+import type { VehicleTuning } from "./tuning";
 export type RideModel = (typeof import("./definitions").RIDE_MODELS)[number];
 export type RidePose = {
   x: number;
@@ -18,6 +19,8 @@ export type VehicleAction =
   | "vehicle-decline"
   | "vehicle-leave"
   | "vehicle-repair"
+  | "vehicle-paint"
+  | "vehicle-tune"
   | "vehicle-summon";
 export interface SeatTransition {
   phase: "entering" | "seated" | "exiting";
@@ -38,6 +41,11 @@ export interface RideVehicle {
   id: string;
   model: RideModel;
   color: string;
+  /** Engkel stock identifies the cargo body even when another player has repainted it. */
+  stockColor?: string;
+  /** Owner-only. Null means stock paint, absent means paint service unavailable. */
+  paintId?: string | null;
+  tuning?: VehicleTuning;
   pose: RidePose;
   revision: number;
   occupants: RideSeat[];
@@ -68,6 +76,26 @@ export function doorAngle(s: RideSeat | undefined, now: number) {
   const u = transitionProgress(s, now);
   return Math.max(0, Math.min(1, (u - 0.16) / 0.16, (1 - u) / 0.18)) * 1.05;
 }
+const smooth = (n: number) => {
+  const a = Math.max(0, Math.min(1, n));
+  return a * a * (3 - 2 * a);
+};
+
+/** Apply a two-stage rail motion to a panel reset to its closed position.
+ * Leave the opening clear for the entire boarding interval (0.32–0.76). */
+export function slideDoor(
+  position: { x: number; z: number },
+  travel: { x: number; z: number },
+  occupant: RideSeat | undefined,
+  now: number,
+) {
+  if (!occupant?.transition || occupant.transition.phase === "seated") return;
+  const u = transitionProgress(occupant, now);
+  const open = Math.min((u - 0.04) / 0.28, (1 - u) / 0.24);
+  position.x += travel.x * smooth(open / 0.28);
+  position.z += travel.z * smooth((open - 0.18) / 0.82);
+}
+
 export function rideAnimation(v: RideVehicle, id: string, now: number) {
   const s = v.occupants.find((s) => s.connectionId === id)!;
   const fall = bikeFall(v, now);
@@ -91,16 +119,17 @@ export function rideSeatPose(
   visual: SeatMotion = { lift: 0, roll: 0 },
 ) {
   const occupant = v.occupants.find((s) => s.connectionId === id)!;
-  const target = vehicleSeatAnchor(v.model, p, occupant?.seat ?? 0, visual);
+  const target = vehicleSeatAnchor(
+    v.model,
+    p,
+    occupant?.seat ?? 0,
+    v.tuning?.height ? { ...visual, lift: visual.lift + v.tuning.height / 100 } : visual,
+  );
   const fall = bikeFall(v, now);
   if (occupant && fall?.exits[occupant.seat]) return thrownRider(fall, occupant.seat, target, now);
   const t = occupant?.transition;
   if (!t || t.phase === "seated") return target;
   const u = transitionProgress(occupant, now);
-  const smooth = (n: number) => {
-    const a = Math.max(0, Math.min(1, n));
-    return a * a * (3 - 2 * a);
-  };
   const outside = { x: t.to[0], y: t.to[1], z: t.to[2], ry: p.yaw, rz: 0 };
   if (t.phase === "entering" && u < 0.27) {
     const a = smooth(u / 0.27);
