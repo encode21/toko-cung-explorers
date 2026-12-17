@@ -119,8 +119,19 @@ try {
     });
     const benchmark = process.env.LANDMARKS_BENCHMARK ? "&benchmark" : "";
     const flags = name === "gbk-flags" || name === "summit-flag" ? "&flags" : "";
+    // The coast must render even if the yacht download is still pending.
+    let yacht;
+    if (name === "yacht-city")
+      await page.route("**/yacht.glb", (route) => {
+        yacht = route;
+      });
     await page.goto(`http://127.0.0.1:4275/?cam=${cam}&worldTime=${time}${benchmark}${flags}`);
     await page.waitForFunction(() => window.landmarksReady, null, { timeout: 60000 });
+    if (name === "yacht-city") {
+      await page.waitForFunction(() => window.waveFrame >= 0);
+      assert(yacht, "expected a pending yacht request");
+      await yacht.continue();
+    }
     await page.waitForTimeout(2500);
     if (name.startsWith("yacht-")) {
       await page.waitForFunction(() => window.yachtReady && window.waveFrame >= 0);

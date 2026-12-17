@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { Suspense } from "react";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { useGLTF } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { type Mesh, MeshStandardMaterial } from "three";
@@ -80,9 +80,9 @@ export function VisitorParking() {
       <OutdoorBatch items={pads} material={asphalt} shadows={false} />
       <OutdoorBatch items={lines} shadows={false} />
       <OutdoorBatch items={edges} shadows={false} />
-      <Suspense fallback={null}>
+      <OptionalAsset>
         <ParkingHardware />
-      </Suspense>
+      </OptionalAsset>
       <RigidBody type="fixed" colliders={false}>
         {pads.map(({ p, s, ry }, i) => (
           <CuboidCollider

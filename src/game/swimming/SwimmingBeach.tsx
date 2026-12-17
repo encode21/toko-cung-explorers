@@ -4,8 +4,10 @@ import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { Ocean } from "./Ocean";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
+import { WaterMaterial } from "./WaterMaterial";
 import { Trees } from "@/game/world/Foliage";
-import { BEACH, WATER_BODIES, beachFloorY } from "./model";
+import { BEACH, OCEAN_VISUAL_EXTENT, WATER_BODIES, beachFloorY } from "./model";
 const box = (p: OutdoorPart["p"], s: OutdoorPart["s"], color: string): OutdoorPart => ({
   p,
   s,
@@ -30,8 +32,20 @@ const palms = [
 ].map(([x, z], seed) => ({ x: x!, z: z!, y: beachFloorY(x!, z!), seed, palm: true }));
 /** The open sea reaches the fog horizon; dry land occludes the water. */
 function BeachWater() {
+  const position: [number, number, number] = [BEACH.x, BEACH.surface, BEACH.z];
+  const body = WATER_BODIES[0]!;
+  const width = OCEAN_VISUAL_EXTENT * 2;
   return (
-    <Ocean name="OpenOcean" position={[BEACH.x, BEACH.surface, BEACH.z]} body={WATER_BODIES[0]!} />
+    <OptionalAsset
+      fallback={
+        <mesh position={position} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[width, width]} />
+          <WaterMaterial body={body} />
+        </mesh>
+      }
+    >
+      <Ocean name="OpenOcean" position={position} body={body} />
+    </OptionalAsset>
   );
 }
 export function SwimmingBeach() {

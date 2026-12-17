@@ -9,8 +9,6 @@ import { DeliveryTruck } from "@/game/missions/DeliveryTruck";
 import { Jakarta, PlayAreaWalls } from "./JakartaScene";
 import { BeachGround } from "@/game/swimming/BeachGround";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { GAME_ASSETS } from "@/assets/game-assets";
-import { Model } from "./Model";
 import { ReferenceNeighbor } from "./ReferenceNeighbors";
 import { NEIGHBOR_SKINS } from "./neighbor-skins";
 import { BuildingLot } from "./BuildingLot";
@@ -29,7 +27,6 @@ import { CrossingSignals } from "./CrossingSignals";
 import { RoadNetwork } from "./RoadNetwork";
 import { BUILDING_LOTS, validateLots } from "./outdoor-layout";
 import { TrafficSystem } from "@/game/traffic/TrafficSystem";
-import { LOW_QUALITY, thin } from "@/game/engine/quality";
 import { NIAGA_LOT, SHOWROOM_LOT } from "@/game/showroom/layout";
 
 const lotErrors = validateLots();
@@ -74,10 +71,6 @@ export function OutdoorNeighborhood() {
         <CityHall />
         <CoastalParking />
         <MorningExerciseInstructor />
-        {!LOW_QUALITY &&
-          thin(GAME_ASSETS.skyline, 3).map((url, i) => (
-            <Model key={url} url={url} height={24 + i * 5} position={[-38 + i * 38, 0, 58]} />
-          ))}
         <TrafficSystem />
         <IncidentScene />
         <PlayerVehicles />

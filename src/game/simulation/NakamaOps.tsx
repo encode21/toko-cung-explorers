@@ -11,7 +11,7 @@ import { useRef, useState } from "react";
 import * as THREE from "three";
 import { GAME_ASSETS } from "@/assets/game-assets";
 import { LodAvatar } from "@/game/npc/LodAvatar";
-import { Model } from "@/game/world/Model";
+import { OptionalModel } from "@/game/world/Model";
 import { StoreInteriorVisibility } from "@/game/world/StoreInteriorVisibility";
 import { interactableById } from "@/game/interactions/interactables";
 import { P } from "@/game/world/palette";
@@ -395,8 +395,8 @@ export function NakamaOps() {
       {/* Truk pickup: TrafficSystem delivery van (yaw + hit terpental). */}
       {/* Meja packing */}
       <group position={[PACK_TABLE.x, 0.06, PACK_TABLE.z - 0.9]}>
-        <Model url={GAME_ASSETS.desk} height={0.8} />
-        <Model url={GAME_ASSETS.boxOpen} height={0.5} position={[0.4, 0.85, 0]} />
+        <OptionalModel url={GAME_ASSETS.desk} height={0.8} />
+        <OptionalModel url={GAME_ASSETS.boxOpen} height={0.5} position={[0.4, 0.85, 0]} />
       </group>
     </StoreInteriorVisibility>
   );

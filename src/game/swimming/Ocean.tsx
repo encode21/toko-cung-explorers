@@ -28,16 +28,16 @@ export function Ocean({
     const source = mesh.material as MeshStandardMaterial;
     mesh.frustumCulled = false;
     const mixer = new AnimationMixer(mesh);
-    const waves = mixer.clipAction(animations[0]!);
-    return { mesh, source, mixer, waves, waveAt: waveContacts(mesh, horizon) };
-  }, [scene, animations, horizon]);
+    return { mesh, source, mixer, waveAt: waveContacts(mesh, horizon) };
+  }, [scene, horizon]);
   useEffect(() => {
-    surface.waves.play();
+    // Effect replay needs a fresh action after uncacheRoot removes the previous bindings.
+    const waves = surface.mixer.clipAction(animations[0]!).play();
     return () => {
-      surface.waves.stop();
+      waves.stop();
       surface.mixer.uncacheRoot(surface.mesh);
     };
-  }, [surface]);
+  }, [surface, animations]);
   useFrame((_, delta) => {
     if (!reducedMotion()) surface.mixer.update(Math.min(delta, 0.1) * 0.72);
   });

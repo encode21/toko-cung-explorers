@@ -3,6 +3,7 @@ import { Plang } from "../world/Plang";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { useMemo } from "react";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { slab } from "./parts";
 import { OutdoorBatch } from "@/game/world/OutdoorBatch";
 import { RangeCull } from "@/game/world/RangeCull";
@@ -81,7 +82,13 @@ function Front({ site: v }: { site: Site }) {
           <group position={[x, 0, z]} rotation-y={v.yaw}>
             <OutdoorBatch items={parts} shadows={false} />
             <group position-z={depth / 2}>
-              {v.sport === "basketball" ? <BasketballEntrance /> : <Landmarks name="clubhouse" />}
+              {v.sport === "basketball" ? (
+                <BasketballEntrance />
+              ) : (
+                <OptionalAsset>
+                  <Landmarks name="clubhouse" />
+                </OptionalAsset>
+              )}
             </group>
             <Text
               position={[0, 4.38, depth / 2 + 1.56]}

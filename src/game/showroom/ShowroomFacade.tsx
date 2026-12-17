@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
-import { Suspense, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { GlbCar } from "@/game/assets/cars/GlbCar";
@@ -304,9 +305,9 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
           </mesh>
 
           <group position={[curveCenter, 12.08, 0.4]} rotation-y={-0.5} scale={0.62}>
-            <Suspense fallback={null}>
+            <OptionalAsset>
               <GlbCar model="truck" color={ENGKEL_YELLOW} />
-            </Suspense>
+            </OptionalAsset>
           </group>
           <ShowroomSign theme={theme} />
         </>
@@ -337,18 +338,18 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
             rotation-y={model === "cung-raptor" ? -0.16 : rotation}
           >
             {isGlbCar(model) ? (
-              <Suspense fallback={null}>
+              <OptionalAsset>
                 <group scale={model === "cung-raptor" ? 0.75 : 0.88}>
                   <GlbCar model={model} color={color} />
                 </group>
-              </Suspense>
+              </OptionalAsset>
             ) : (
               car && <StyledBatch items={car} />
             )}
             {hasMotorcycleBody(model) && (
-              <Suspense fallback={null}>
+              <OptionalAsset>
                 <MotorcycleBody model={model} color={color} />
-              </Suspense>
+              </OptionalAsset>
             )}
           </group>
         </group>

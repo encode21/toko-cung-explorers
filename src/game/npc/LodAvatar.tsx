@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { memo, Suspense, useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CrowdAvatar } from "./CrowdAvatar";
 import { Vector3, type Group } from "three";
@@ -7,6 +7,7 @@ import { BaseAvatarV2, type AvatarV2Props } from "@/game/avatar/BaseAvatarV2";
 import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import { NPC_AVATARS, npcExplorerLook } from "@/identity/characters";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { useGame } from "@/state/game-store";
 import { lodCap, selectNear } from "./lod";
 
@@ -55,18 +56,20 @@ export const LodAvatar = memo(function LodAvatar({ lodId, avatarId, ...rest }: P
   });
   // Mascots have bespoke bone-mounted garments and matching dialogue portraits.
   if (!look?.explorer) return <BaseAvatarV2 avatar={look} {...rest} />;
-  const light = <CrowdAvatar avatarId={avatarId} {...rest} />;
+  const light = (
+    <OptionalAsset>
+      <CrowdAvatar avatarId={avatarId} {...rest} />
+    </OptionalAsset>
+  );
   return (
     <group ref={root}>
-      <Suspense fallback={null}>
-        {isNear ? (
-          <Suspense fallback={light}>
-            <ExplorerAvatar avatar={look} {...rest} />
-          </Suspense>
-        ) : (
-          light
-        )}
-      </Suspense>
+      {isNear ? (
+        <OptionalAsset key="explorer" fallback={light}>
+          <ExplorerAvatar avatar={look} {...rest} />
+        </OptionalAsset>
+      ) : (
+        light
+      )}
     </group>
   );
 });

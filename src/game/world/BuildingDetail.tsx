@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
-import { Suspense, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
@@ -35,13 +36,13 @@ export function BuildingDetail({
     <>
       {fallback && (
         <group ref={shell}>
-          <Suspense fallback={null}>{fallback}</Suspense>
+          <OptionalAsset>{fallback}</OptionalAsset>
         </group>
       )}
       {loaded && (
-        <Suspense fallback={null}>
+        <OptionalAsset>
           <group ref={detail}>{children}</group>
-        </Suspense>
+        </OptionalAsset>
       )}
     </>
   );

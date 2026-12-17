@@ -6,7 +6,7 @@ import { ShoppingBaskets } from "@/game/assets/RetailAccessories";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { GAME_ASSETS } from "@/assets/game-assets";
-import { Model } from "./Model";
+import { OptionalModel } from "./Model";
 import { CASHIER_POS, STORE, WAREHOUSE } from "./layout";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
@@ -156,7 +156,9 @@ export function StoreInterior() {
         tone="#c8443a"
         width={1.9}
       />
-      {!LOW_QUALITY && <Model url={GAME_ASSETS.plant} height={1.1} position={[7.8, 0.06, 2.2]} />}
+      {!LOW_QUALITY && (
+        <OptionalModel url={GAME_ASSETS.plant} height={1.1} position={[7.8, 0.06, 2.2]} />
+      )}
     </group>
   );
 }

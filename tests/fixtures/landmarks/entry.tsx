@@ -68,7 +68,9 @@ function MosqueProbe() {
         .getObjectByName(city ? "OpenOcean" : "MountainOcean")
         ?.getObjectByName("water") as Mesh | undefined;
       Object.assign(window, {
-        yachtReady: !!scene.getObjectByName(city ? "Yacht-city" : "Yacht-mountain"),
+        yachtReady: !!scene
+          .getObjectByName(city ? "Yacht-city" : "Yacht-mountain")
+          ?.getObjectByProperty("isMesh", true),
         waveFrame: waves?.morphTargetInfluences?.findIndex((v) => v > 0.01),
       });
       return;

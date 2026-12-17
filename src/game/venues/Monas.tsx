@@ -5,6 +5,7 @@ import { MathUtils } from "three";
 import { useGame } from "@/state/game-store";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { useMemo } from "react";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { MONAS } from "@/game/world/expansion-plan";
 import { RangeCull } from "@/game/world/RangeCull";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
@@ -190,7 +191,9 @@ export function Monas() {
             </group>
           ))}
           {MONAS_LEVELS.map(({ y }, i) => (
-            <Portal key={y} floor={i} />
+            <OptionalAsset key={y}>
+              <Portal floor={i} />
+            </OptionalAsset>
           ))}
         </group>
       </RangeCull>

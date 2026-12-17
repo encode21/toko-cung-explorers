@@ -8,19 +8,12 @@ import { trafficDriverParts } from "../assets/vehicle-driver";
 import { isGlbCar } from "../assets/cars/car";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
 import { isMotorcycle } from "../vehicles/motorcycles";
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { VehicleBatch } from "../assets/cars/VehicleBatch";
+import type { AnimateCar } from "../assets/cars/GlbCar";
+import { OptionalAsset } from "../engine/OptionalAsset";
 import { useWheelSetup } from "../assets/cars/use-wheel-setup";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
@@ -36,6 +29,20 @@ import { playCue, playVehicleDoor } from "../audio/sound-palette";
 import { crumple } from "../vehicles/crumple";
 import { useDents } from "../vehicles/damage";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
+
+// Build the procedural body only if the downloaded one is unavailable.
+function CarFallback({
+  kind,
+  color,
+  animate,
+}: {
+  kind: VehicleKind;
+  color: string;
+  animate: AnimateCar;
+}) {
+  const parts = useMemo(() => vehicleParts(kind, color), [kind, color]);
+  return <VehicleBatch items={parts} animate={animate} />;
+}
 
 /** +Z forward. Moving parts stay in the same instanced batches as the body. */
 export function VehicleModel({
@@ -279,15 +286,22 @@ export function VehicleModel({
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       <RoadBeams kind={type} />
       <group ref={shell}>
-        <Suspense fallback={null}>
-          {parts.length > 0 && (
-            <VehicleBatch
-              items={parts}
-              animate={animate}
-              glossy={glossy}
-              setup={glbCar ? undefined : setup}
-            />
-          )}
+        {parts.length > 0 && (
+          <VehicleBatch
+            items={parts}
+            animate={animate}
+            glossy={glossy}
+            setup={glbCar ? undefined : setup}
+          />
+        )}
+        <OptionalAsset
+          key={type}
+          fallback={
+            glbCar && (
+              <CarFallback kind={type} color={trafficCar?.color ?? color} animate={animate} />
+            )
+          }
+        >
           <VehicleLights
             cargoOpen={cargoOpen}
             occupants={type === "angkot" && rider && near}
@@ -299,7 +313,7 @@ export function VehicleModel({
             glossy={glossy}
             rideId={vehicle?.id}
           />
-        </Suspense>
+        </OptionalAsset>
         {near && blueprint && !glbCar && <VehiclePlates model={blueprint} />}
         {near &&
           type === "van" &&

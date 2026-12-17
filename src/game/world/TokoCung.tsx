@@ -6,7 +6,7 @@ import { WarehouseRack } from "@/game/assets/WarehouseRack";
 import { ThreeFloorBuilding } from "./building/ThreeFloorBuilding";
 import { CommerceAccess } from "./building/CommerceAccess";
 import { GAME_ASSETS } from "@/assets/game-assets";
-import { Model } from "@/game/world/Model";
+import { OptionalModel } from "@/game/world/Model";
 import { Shelf } from "@/game/world/Shelf";
 import { CASHIERS, SHELVES, STORE, WAREHOUSE } from "@/game/world/layout";
 import { P } from "@/game/world/palette";
@@ -141,7 +141,11 @@ export function TokoCung() {
       <CommerceAccess />
 
       {/* Pintu masuk */}
-      <Model url={GAME_ASSETS.doormat} height={0.05} position={[0, 0.06, STORE.maxZ + 0.9]} />
+      <OptionalModel
+        url={GAME_ASSETS.doormat}
+        height={0.05}
+        position={[0, 0.06, STORE.maxZ + 0.9]}
+      />
       <StoreInteriorVisibility name="TokoCung-GroundFloor">
         <group userData={{ cameraObstacle: true }}>
           <OutdoorBatch items={partitionParts} shape="box" />
@@ -179,14 +183,14 @@ export function TokoCung() {
         ))}
         <CeilingDetails />
         <RetailDetails />
-        <Model url={GAME_ASSETS.plant} height={1.2} position={[-7.8, 0.06, 1.6]} />
+        <OptionalModel url={GAME_ASSETS.plant} height={1.2} position={[-7.8, 0.06, 1.6]} />
         <StoreInterior />
         <group name="TokoCung-Warehouse">
           <WarehouseRack position={[-7, 0.06, -20]} />
           <WarehouseRack position={[-2.5, 0.06, -20]} />
           <WarehouseRack position={[2, 0.06, -20]} />
           {WAREHOUSE_BOXES.map(([x, z], i) => (
-            <Model
+            <OptionalModel
               key={i}
               url={GAME_ASSETS.boxClosed}
               height={0.55}

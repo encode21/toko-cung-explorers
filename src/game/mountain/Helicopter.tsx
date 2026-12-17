@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { Text, useGLTF } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import type { Group } from "three";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { helicopterPad, useMountain } from "./store";
 import { mobilityNow, useMobility } from "../mobility/store";
 import { remoteStates } from "@/net/net-store";
@@ -81,11 +82,6 @@ export function Helicopter({ location }: { location?: WorldLocation }) {
   });
   return (
     <group name={`Helicopter-${location ?? "preview"}`}>
-      {location && !rental && !piloting && (
-        <RigidBody type="fixed" colliders={false}>
-          <CuboidCollider args={[0.76, 1.15, 2.12]} position={[0, 1.15, 0.6]} />
-        </RigidBody>
-      )}
       <group ref={cabin}>
         <primitive object={model.body} dispose={null} />
         {rental?.returnFrom && !piloting && (
@@ -112,6 +108,8 @@ export function Helipad({
   position: MountainPoint;
   location: WorldLocation;
 }) {
+  const rented = useMobility((s) => !!s.helicopter);
+  const piloting = useMountain((s) => !!s.flight?.pilot);
   return (
     <group position={[...position]} name={`Helipad-${location}`}>
       <RigidBody
@@ -153,7 +151,14 @@ export function Helipad({
           </group>
         )),
       )}
-      <Helicopter location={location} />
+      {!rented && !piloting && (
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={[0.76, 1.15, 2.12]} position={[0, 1.15, 0.6]} />
+        </RigidBody>
+      )}
+      <OptionalAsset>
+        <Helicopter location={location} />
+      </OptionalAsset>
       <group position={[-5.1, 0, 7.3]}>
         <mesh position={[0, 0.9, 0]}>
           <boxGeometry args={[0.16, 1.8, 0.16]} />

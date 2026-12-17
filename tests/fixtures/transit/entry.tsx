@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { Suspense, useRef, useState } from "react";
+import { StrictMode, Suspense, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Physics, useRapier } from "@react-three/rapier";
 import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
@@ -266,7 +266,9 @@ function Scene() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <div style={{ height: "100vh" }}>
-    <Scene />
-  </div>,
+  <StrictMode>
+    <div style={{ height: "100vh" }}>
+      <Scene />
+    </div>
+  </StrictMode>,
 );

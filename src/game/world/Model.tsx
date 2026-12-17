@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
 import { useMemo } from "react";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import * as THREE from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -14,6 +15,14 @@ interface ModelProps {
   rotationY?: number;
   /** Letakkan dasar model di y = position.y (default true). */
   groundAlign?: boolean;
+}
+
+export function OptionalModel(props: ModelProps) {
+  return (
+    <OptionalAsset key={props.url}>
+      <Model {...props} />
+    </OptionalAsset>
+  );
 }
 
 /**

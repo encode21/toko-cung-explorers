@@ -7,7 +7,7 @@ import { BuildingDetail } from "./BuildingDetail";
 import { BoulevardTrees } from "./BoulevardTrees";
 import { GBK, GBK_ARENAS, GBK_FIELDS, GBK_FLAGPOLES, GBK_WALKS } from "./gbk-layout";
 import { IndonesianFlagCloth } from "./IndonesianFlagCloth";
-import { Model } from "./Model";
+import { Model, OptionalModel } from "./Model";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { Plang } from "./Plang";
 import { RangeCull } from "./RangeCull";
@@ -106,7 +106,7 @@ export function GbkPark() {
   return (
     <group name="Gelora Bung Karno">
       <RangeCull {...GBK} range={350}>
-        <Model url="/assets/world/gbk.glb" scale={GBK.scale} position={[GBK.x, 0, GBK.z]} />
+        <OptionalModel url="/assets/world/gbk.glb" scale={GBK.scale} position={[GBK.x, 0, GBK.z]} />
         <Landmark name="park" x={GBK.x} z={GBK.z} radius={108} />
         {GBK_ARENAS.map((a) => (
           <Landmark

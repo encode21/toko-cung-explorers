@@ -43,7 +43,7 @@ import { JakartaBuildings } from "./JakartaBuildings";
 import { StreetLamps } from "./RoadsideProps";
 import { streetLamp, type Lamp } from "./roadside";
 import { BoulevardTrees, Shrubs } from "./BoulevardTrees";
-import { Model } from "./Model";
+import { OptionalModel } from "./Model";
 import { GbkPark } from "./GbkPark";
 import { BundaranHI } from "./BundaranHI";
 import { HI, hiDistance } from "./bundaran-hi";
@@ -520,19 +520,19 @@ export function Jakarta() {
         <OutdoorBatch items={rail} shadows={false} />
       </RangeCull>
       <RangeCull {...BLOK_M} range={310}>
-        <Model url="/assets/world/blok-m.glb" position={[BLOK_M.x, 0, BLOK_M.z]} />
+        <OptionalModel url="/assets/world/blok-m.glb" position={[BLOK_M.x, 0, BLOK_M.z]} />
       </RangeCull>
       <RangeCull {...PANCORAN} range={310}>
-        <Model url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
+        <OptionalModel url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
       </RangeCull>
       <RangeCull {...RAGUNAN} range={470}>
         <OutdoorBatch items={paths} shadows={false} />
-        <Model url="/assets/world/ragunan.glb" position={[RAGUNAN.x, 0, RAGUNAN.z]} />
+        <OptionalModel url="/assets/world/ragunan.glb" position={[RAGUNAN.x, 0, RAGUNAN.z]} />
       </RangeCull>
       <OutdoorBatch items={squarePaths} shadows={false} />
       <GbkPark />
       <RangeCull {...MONAS} range={360}>
-        <Model url="/assets/world/monas.glb" position={[MONAS.x, 0, MONAS.z]} />
+        <OptionalModel url="/assets/world/monas.glb" position={[MONAS.x, 0, MONAS.z]} />
       </RangeCull>
       <Monas />
       <Semanggi />
