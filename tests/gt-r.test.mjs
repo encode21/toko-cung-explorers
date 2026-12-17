@@ -4,12 +4,12 @@ import { test } from "node:test";
 import { Box3, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { makeCoupe, COUPE_ASSETS } from "../src/game/assets/coupes/coupe.ts";
+import { makeCar, CAR_ASSETS } from "../src/game/assets/cars/car.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 
 const spec = VEHICLE_DEFINITIONS.sport;
 
-const file = await readFile(new URL("../public" + COUPE_ASSETS.sport, import.meta.url));
+const file = await readFile(new URL("../public" + CAR_ASSETS.sport, import.meta.url));
 // Node has no bitmap loader. Exercise the actual compressed meshes and material
 // slots here. The browser fixture loads the textures as well.
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -21,7 +21,7 @@ const { scene } = await loader.parseAsync(
 const stock = "#1847b8";
 
 test("GT-R R34 keeps its low windshield and headroom above both seats", () => {
-  const car = makeCoupe(scene, "sport", stock);
+  const car = makeCar(scene, "sport", stock);
   car.root.updateMatrixWorld(true);
   const glass = car.root.getObjectByName("gt-body-glass");
   const attr = glass.geometry.attributes.position;
@@ -43,7 +43,7 @@ test("GT-R R34 keeps its low windshield and headroom above both seats", () => {
 });
 
 test("GT-R R34 aligns the doors and tyres with the driving rig", () => {
-  const car = makeCoupe(scene, "sport", stock);
+  const car = makeCar(scene, "sport", stock);
   assert.deepEqual(
     car.wheels.map((w) => w.position.toArray()),
     spec.wheels,
@@ -73,8 +73,8 @@ test("GT-R R34 aligns the doors and tyres with the driving rig", () => {
 test("the showroom shares the R34 mesh with player cars but keeps independent paint and lights", () => {
   const front = new MeshStandardMaterial(),
     rear = new MeshStandardMaterial();
-  const a = makeCoupe(scene, "sport", stock, { front, rear }),
-    b = makeCoupe(scene, "sport", "#bd1621");
+  const a = makeCar(scene, "sport", stock, { front, rear }),
+    b = makeCar(scene, "sport", "#bd1621");
   let draws = 0,
     triangles = 0;
   a.root.traverse((mesh) => {

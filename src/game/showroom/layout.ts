@@ -38,7 +38,11 @@ function venue(
   lot: BuildingLot,
   origin: Position,
 ): ShowroomVenue {
-  const room = { origin, halfWidth: 15, halfDepth: 12, height: 8, doorWidth: 4, doorHeight: 3.7 };
+  const dimensions =
+    id === "motor"
+      ? { halfWidth: 24, halfDepth: 17, height: 9.5 }
+      : { halfWidth: 15, halfDepth: 12, height: 8 };
+  const room = { origin, ...dimensions, doorWidth: 4, doorHeight: 3.7 };
   const front = lot.z - lot.depth / 2;
   const [roomX, roomY, roomZ] = origin;
   const roomFront = roomZ + room.halfDepth;

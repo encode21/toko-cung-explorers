@@ -1,0 +1,33 @@
+Workshop wheel models
+
+bbs-ci-r.glb / bbs-ci-r.webp
+BBS CI-R
+Author: kcnst (https://sketchfab.com/kcnst)
+Source: https://sketchfab.com/3d-models/bbs-ci-r-2e13f099eecd48899ec2031b644b0bc6
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: bbs_ci-r.glb
+Changes: Extracted a single alloy wheel, centered and aligned it along +X, adjusted depth, optimized geometry, and replaced the original finishes with recolorable paint, polished metal and trim. The thumbnail is a new render of the adapted wheel.
+
+bbs-rs11.glb / bbs-rs11.webp
+Velg BBS RS11 Ring 17 PCD
+Author: raunicilo18 (https://sketchfab.com/raunicilo18)
+Source: https://sketchfab.com/3d-models/velg-bbs-rs11-ring-17-pcd-7951025e940344df880cb7cb85a9021e
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: velg_bbs_rs11_ring_17_pcd.glb
+Changes: Extracted a single alloy wheel, centered and aligned it along +X, adjusted depth, optimized geometry, and replaced the original finishes with recolorable paint, polished metal and trim. The thumbnail is a new render of the adapted wheel.
+
+work-meister.glb / work-meister.webp
+Work Meister S1 3P Wheel
+Author: alexanderlyreo (https://sketchfab.com/alexanderlyreo)
+Source: https://sketchfab.com/3d-models/work-meister-s1-3p-wheel-7205c04f3cb24a7dbdaf6a304fb31f21
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: work_meister_s1_3p_wheel.glb
+Changes: Extracted a single alloy wheel, centered and aligned it along +X, adjusted depth, optimized geometry, and replaced the original finishes with recolorable paint, polished metal and trim. Removed the built-in brake disc and its mounting hat to clear the vehicle brakes. The thumbnail is a new render of the adapted wheel.
+
+enkei-nt03m.glb / enkei-nt03m.webp
+Enkei Nt03+m Wheels
+Author: flathat3d (https://sketchfab.com/flathat3d)
+Source: https://sketchfab.com/3d-models/enkei-nt03m-wheels-6d31c56557b945a5abd4015884461dc4
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: enkei_nt03m_wheels.glb
+Changes: Extracted a single alloy wheel, centered and aligned it along +X, adjusted depth, optimized geometry, and replaced the original finishes with recolorable paint, polished metal and trim. The thumbnail is a new render of the adapted wheel.

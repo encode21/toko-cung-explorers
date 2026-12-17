@@ -90,6 +90,17 @@ try {
     );
     await page.getByRole("button", { name: "Mobil 16", exact: true }).click();
     assert.equal(await page.locator(".garasi-detail h3").textContent(), "Mobil 16");
+    const spider = list.getByRole("button", { name: "McLaren Spider", exact: true });
+    await spider.click();
+    assert.equal(await page.locator(".garasi-detail h3").textContent(), "McLaren Spider");
+    const label = spider.locator(".garasi-vehicle-name");
+    assert(await label.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const thumbnail = spider.locator("img");
+    assert.equal(
+      await thumbnail.getAttribute("src"),
+      "/assets/vehicles/showroom/mclaren-spider.webp",
+    );
+    await thumbnail.evaluate((img) => img.decode());
     console.log("PASS garage", width);
   }
   const notice = page.locator(".spending-notice");
@@ -440,35 +451,245 @@ try {
         .click();
   }
   console.log("PASS Monas storm and outdoor audio off in museum, restored at 17 m, 115 m and exit");
-  await page.evaluate(() => window.showWorkshop());
   const repair = page.getByRole("button", { name: /Servis · Rp75.000/ });
-  const pay = page.getByRole("button", { name: "Bayar Rp75.000" });
+  const pay = page.getByRole("button", { name: "Bayar & perbaiki" });
+  const chooseWorkshop = (name) => page.getByRole("button", { name, exact: true }).click();
+  const paint = page.getByRole("button", { name: "Bayar & cat" });
+  const close = page.getByRole("button", { name: /Tutup Bengkel Jaya/ });
   const parked = () =>
     page.waitForFunction(
       () => window.serviceTest.phase === "parked" && window.serviceTest.shutter === 1,
     );
+  const shot = async (name) => {
+    if (process.env.VENUE_SHOTS)
+      await page.screenshot({ path: process.env.VENUE_SHOTS + "/bengkel-" + name + ".png" });
+  };
+  // Owners can still cancel a repair initiated on foot beside their parked car.
+  await page.evaluate(() => window.showWorkshop());
   await parked();
-  for (const purchase of [false, true]) {
-    await repair.click();
+  await shot("tampak-depan");
+  await repair.click();
+  await pay.waitFor();
+  await page.getByRole("button", { name: "Nanti" }).click();
+  await parked();
+  assert(
+    await page.evaluate(() => window.serviceTest.dented && !window.serviceTest.payments.length),
+  );
+  console.log("PASS workshop cancellation keeps the dent");
+
+  for (const index of [0, 1]) {
+    const width = index ? 844 : 1280;
+    await page.setViewportSize({ width, height: index ? 390 : 720 });
+    await page.evaluate((i) => window.showWorkshop(i, true), index);
+    await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
+    assert.equal(await page.evaluate(() => window.serviceTest.phase), "parked");
+    await shot("pintu-" + width);
+    await page.evaluate(() => window.driveToWorkshop());
     await page.getByText("Masuk bengkel…").waitFor();
     assert.equal(await pay.count(), 0);
-    if (!purchase && process.env.VENUE_SHOTS) {
-      await page.waitForTimeout(1180);
-      await page.screenshot({ path: process.env.VENUE_SHOTS + "/bengkel-masuk.png" });
-    }
+    await page.waitForFunction(() => window.serviceTest.depth < 4);
+    await shot("masuk-" + width);
     await pay.waitFor();
-    await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
-    if (purchase && process.env.VENUE_SHOTS)
-      await page.screenshot({ path: process.env.VENUE_SHOTS + "/bengkel-biaya.png" });
-    await (purchase ? pay : page.getByRole("button", { name: "Nanti" })).click();
-    await page.getByText("Keluar bengkel…").waitFor();
-    await parked();
+    await page.locator(".workshop-screen [data-showroom-preview]").waitFor();
     const state = await page.evaluate(() => window.serviceTest);
-    assert.equal(state.dented, !purchase);
-    assert.deepEqual(state.payments, purchase ? [["mine", 10, 75000]] : []);
+    assert.equal(state.stopped.speed, 0);
+    assert.deepEqual(state.stopped, state.pose);
+    assert(state.dented && state.depth < 0.1);
+    assert.equal(await page.locator(".workshop-bill b").textContent(), "Rp75.000");
+    assert(await page.locator(".garasi-panel").evaluate((el) => el.scrollWidth === el.clientWidth));
+    await shot("biaya-" + width);
+    await chooseWorkshop("Ganti warna");
+    await chooseWorkshop("Biru Langit");
+    assert.equal(await page.locator(".workshop-bill b").textContent(), "Rp15.000");
+    assert(
+      await page.evaluate(
+        () => window.serviceTest.dented && !window.serviceTest.paintOrders.length,
+      ),
+    );
+    await chooseWorkshop("Batal");
+    assert.equal(await paint.count(), 0);
+    await chooseWorkshop("Servis");
+    if (!index) {
+      await page.evaluate(() => (window.serviceTest.failPayment = true));
+      await pay.click();
+      await page.getByText(/Kas usaha tidak cukup/).waitFor();
+      assert(await page.evaluate(() => window.serviceTest.dented));
+      await page.evaluate(() => (window.serviceTest.failPayment = false));
+    }
+    await pay.click();
+    await page.keyboard.press("x");
+    await page.getByText("Perbaikan selesai").waitFor();
+    await page.waitForFunction(() => !window.serviceTest.dented);
+    assert.equal(await page.locator(".workshop-bill p").textContent(), "Kas usaha");
+    assert.equal(await pay.count(), 0);
+    assert.equal(await page.evaluate(() => window.serviceTest.phase), "quote");
+    await shot("lunas-" + width);
+    await chooseWorkshop("Ganti warna");
+    await chooseWorkshop("Biru Langit");
+    await paint.waitFor();
+    assert(
+      await page
+        .locator(".workshop-swatches")
+        .evaluate((el) => el.scrollWidth === el.clientWidth && el.clientHeight <= 46),
+    );
+    await shot("cat-" + width);
+    if (!index) {
+      await page.evaluate(() => (window.serviceTest.failPayment = true));
+      await paint.click();
+      await page.getByText(/Kas usaha tidak cukup untuk cat/).waitFor();
+      assert(
+        await page.evaluate(
+          () => !window.serviceTest.paintOrders.length && !window.serviceTest.vehicle.paintId,
+        ),
+      );
+      await page.evaluate(() => (window.serviceTest.failPayment = false));
+    }
+    await paint.click();
+    await page.keyboard.press("x");
+    await page.getByText(/Cat terpasang/).waitFor();
+    assert.equal(await page.evaluate(() => window.serviceTest.vehicle.color), "#3b7dd8");
+    assert.equal(await page.locator(".workshop-bill p").textContent(), "Lunas · Kas usaha");
+    await shot("cat-lunas-" + width);
+    await chooseWorkshop("Cat asli");
+    assert.equal(await page.locator(".workshop-bill b").textContent(), "Gratis");
+    await chooseWorkshop("Pakai warna");
+    await page.waitForFunction(() => !window.serviceTest.vehicle.paintId);
+    await chooseWorkshop("Biru Langit");
+    await chooseWorkshop("Pakai warna");
+    await page.getByText(/Cat terpasang/).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.serviceTest.paintOrders), [
+      ["mine", "stock", "biru-langit", 15000],
+      ["mine", "biru-langit", "stock", 0],
+      ["mine", "stock", "biru-langit", 0],
+    ]);
+    console.log("PASS paint preview, cancellation, purchase, stock reset and free reuse", width);
+    await chooseWorkshop("Velg");
+    const rimReady = page.locator('[data-rim-status="ready"]');
+    await chooseWorkshop("BBS CI-R");
+    await rimReady.waitFor();
+    await chooseWorkshop("Perunggu");
+    await chooseWorkshop("Batal");
+    assert.equal(
+      await page.getByRole("button", { name: "Velg bawaan" }).getAttribute("aria-pressed"),
+      "true",
+    );
+    for (const name of ["BBS RS11", "Enkei NT03+M", "Work Meister S1 3P"]) {
+      await chooseWorkshop(name);
+      await rimReady.waitFor();
+    }
+    await chooseWorkshop("Perunggu");
+    await page.waitForTimeout(680);
+    await shot("velg-" + width);
+    assert(
+      await page
+        .locator(".garasi-detail")
+        .evaluate(
+          (el) => el.scrollWidth === el.clientWidth && el.scrollHeight <= el.clientHeight + 1,
+        ),
+    );
+    await chooseWorkshop("BBK");
+    await chooseWorkshop("Kuning");
+    await chooseWorkshop("Asli");
+    await chooseWorkshop("Lime");
+    assert(
+      await page.locator(".garasi-detail").evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+    );
+    await page.waitForTimeout(200);
+    await shot("bbk-" + width);
+    await chooseWorkshop("Lihat mobil");
+    await page.waitForTimeout(650);
+    await shot("mobil-" + width);
+    await chooseWorkshop("Suspensi");
+    const slider = page.getByRole("slider", { name: "Tinggi suspensi" });
+    await chooseWorkshop("Tinggi");
+    assert.equal(await slider.inputValue(), "8");
+    await page.waitForTimeout(650);
+    await shot("tinggi-" + width);
+    await chooseWorkshop("Standar");
+    await chooseWorkshop("Naikkan 1 cm");
+    assert.equal(await slider.inputValue(), "1");
+    await chooseWorkshop("Turunkan 1 cm");
+    assert.equal(await slider.inputValue(), "0");
+    await chooseWorkshop("Ceper");
+    const height = index ? -2 : -4;
+    assert.equal(await slider.inputValue(), String(height));
+    assert(await page.getByRole("button", { name: "Turunkan 1 cm" }).isDisabled());
+    await shot("ceper-" + width);
+    assert(
+      await page.evaluate(
+        () =>
+          !window.serviceTest.tuneOrders.length &&
+          window.serviceTest.vehicle.tuning.rim === "stock",
+      ),
+    );
+    if (!index) {
+      await page.evaluate(() => (window.serviceTest.failInstall = true));
+      await chooseWorkshop("Pasang gratis");
+      await page.getByText("Modifikasi gagal disimpan.").waitFor();
+      assert(await page.evaluate(() => !window.serviceTest.tuneOrders.length));
+      await page.evaluate(() => (window.serviceTest.failInstall = false));
+    }
+    await chooseWorkshop("Pasang gratis");
+    await page.keyboard.press("x");
+    await page
+      .locator(".workshop-install")
+      .getByText(/Terpasang/)
+      .waitFor();
+    assert.deepEqual(await page.evaluate(() => window.serviceTest.tuneOrders), [
+      ["mine", { rim: "work-meister", rimColor: "#bc8749", caliperColor: "#a6df29", height }],
+    ]);
+    assert.equal(await page.evaluate(() => window.serviceTest.vehicle.paintId), "biru-langit");
+    await chooseWorkshop("Servis");
+    await chooseWorkshop("Velg");
+    assert.equal(
+      await page.getByRole("button", { name: "Perunggu" }).getAttribute("aria-pressed"),
+      "true",
+    );
+    await chooseWorkshop("BBK");
+    assert.equal(
+      await page.getByRole("button", { name: "Lime" }).getAttribute("aria-pressed"),
+      "true",
+    );
+    await chooseWorkshop("Asli");
+    await chooseWorkshop("Velg");
+    await chooseWorkshop("BBS CI-R");
+    console.log(
+      "PASS workshop wheel preview, caliper color, height, retry, save and cancel",
+      width,
+    );
+    if (index) await page.keyboard.press("x");
+    else await close.click();
+    await page.getByText("Keluar bengkel…").waitFor();
+    await page.waitForFunction(() => window.serviceTest.depth > 3);
+    await shot("mundur-" + width);
+    await parked();
+    const after = await page.evaluate(() => window.serviceTest);
+    assert.equal(after.vehicle.tuning.rim, "work-meister");
+    assert.equal(after.vehicle.tuning.caliperColor, "#a6df29");
+    assert.deepEqual(after.payments, [["mine", 10, 75000]]);
+    assert.deepEqual(after.pose, state.stopped);
+    assert(after.depth > 6);
+    assert.equal(await repair.count(), 0);
+    console.log("PASS automatic shutter, entry, stopped heartbeat, repair, X and reverse", width);
   }
-  assert.equal(await repair.count(), 0);
-  console.log("PASS workshop shutter, entry, quote, cancel, payment, repaired exit");
+  await page.evaluate(() => window.showWorkshop(0, true, true));
+  await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
+  await page.evaluate(() => window.driveToWorkshop());
+  await page.getByText("Kondisi baik").waitFor();
+  assert.equal(await pay.count(), 0);
+  await chooseWorkshop("Ganti warna");
+  await chooseWorkshop("Hitam Doff");
+  await chooseWorkshop("Pakai warna");
+  await page.getByText(/Cat terpasang/).waitFor();
+  await chooseWorkshop("Pink Jambu");
+  await close.click();
+  await parked();
+  assert.deepEqual(await page.evaluate(() => window.serviceTest.payments), []);
+  assert.deepEqual(await page.evaluate(() => window.serviceTest.paintOrders), [
+    ["mine", "stock", "hitam-doff", 0],
+  ]);
+  assert.equal(await page.evaluate(() => window.serviceTest.vehicle.color), "#23262a");
+  console.log("PASS healthy car can leave without payment");
   await page.evaluate(() => window.travelCheck());
   console.log("PASS TravelLoader round trips at Ragunan, Istora, Akuatik and Madya");
   await page.evaluate(() => window.showRegions());

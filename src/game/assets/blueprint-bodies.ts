@@ -7,7 +7,6 @@ import {
 import type { VehicleDefinition } from "../vehicles/definitions";
 import type { Vec3 } from "../world/layout";
 import type { VehiclePart } from "./vehicles";
-import { bajaBody } from "./baja-ev.ts";
 import type { BlueprintShape } from "./blueprint-geometry";
 
 /** Hollow painted shells and dark glazing, using the same material language as the city bus. */
@@ -118,7 +117,7 @@ function standardBody(
         ev ? dark : color,
       );
     for (const [row, [start, end]] of b.doors.entries()) {
-      const door = row * 2 + (side === 1 ? 0 : 1),
+      const door = row * 2 + (Math.sign(d.seats[row * 2]!.cushion[0]) === side ? 0 : 1),
         middle = (start + end) / 2;
       shape(`door${row}`, x, color, { door });
       if (!open) shape(`glass${row}`, x, glass, { finish: "autoGlass", door });
@@ -462,7 +461,7 @@ export function blueprintBody(
   color: string,
   emptyBed: boolean,
 ) {
-  const parts = model === "baja-ev" ? bajaBody(color) : standardBody(model, d, color, emptyBed);
+  const parts = standardBody(model, d, color, emptyBed);
   const b = CAR_BLUEPRINTS[model],
     front = b.cabin[1],
     sporty = isSportBody(model);
@@ -496,11 +495,10 @@ export function blueprintBody(
     finish: "rubber",
     detail: true,
   });
-  if (model !== "baja-ev")
-    for (const side of [-1, 1])
-      add([side * 0.44, b.belt + 0.04, front + 0.008], [0.53, 0.022, 0.025], dark, {
-        rz: side * 0.1,
-        detail: true,
-      });
+  for (const side of [-1, 1])
+    add([side * 0.44, b.belt + 0.04, front + 0.008], [0.53, 0.022, 0.025], dark, {
+      rz: side * 0.1,
+      detail: true,
+    });
   return parts;
 }

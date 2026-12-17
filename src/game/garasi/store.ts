@@ -4,6 +4,7 @@ import { createId } from "@/lib/id";
 import { useGame } from "@/state/game-store";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import type { ShowroomModel } from "@/game/showroom/models";
+import type { VehicleTuning } from "@/game/vehicles/tuning";
 import { isShowroomRoom } from "@/game/showroom/layout";
 
 export type GarasiKind = "car" | "paint" | "jacket" | "helmet";
@@ -26,6 +27,8 @@ export interface GarasiSnapshot {
     cash: number | null;
     motor: { id: string; name: string } | null;
     repairs?: Record<string, number>;
+    paintByVehicle?: Record<string, string>;
+    tuningByVehicle?: Record<string, VehicleTuning>;
     spotName: string;
     owned: { kind: GarasiKind | "showroom"; itemId: string; equipped: boolean }[];
     /** Kendaraan niaga yang sudah dibeli di Cung Niaga; id `niaga:<varian>` untuk dipanggil. */

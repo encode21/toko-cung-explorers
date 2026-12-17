@@ -1,15 +1,86 @@
 import { BUS_TIMETABLE } from "@/game/world/bus-timetable";
 import { worldRequest as request } from "../hud/client";
 export { WorldApiError, onAccountExpired } from "../hud/client";
+const paints = [
+  ["merah-cabai", "Merah Cabai", "#c8312c", 15000],
+  ["hijau-daun", "Hijau Daun", "#1f8a4c", 15000],
+  ["biru-langit", "Biru Langit", "#3b7dd8", 15000],
+  ["kuning-kunyit", "Kuning Kunyit", "#e0a92a", 15000],
+  ["pink-jambu", "Pink Jambu", "#e07a9a", 20000],
+  ["hitam-doff", "Hitam Doff", "#23262a", 25000],
+].map(([id, name, color, price]) => ({ id, name, color, price }));
 export async function worldRequest(action: string, body: any) {
   const shop = (window as any).serviceTest;
-  if (shop && action === "mobility" && body.action === "vehicle-repair") {
-    shop.payments.push([body.vehicleId, body.damageAt, body.repairFee]);
+  if (shop && action === "garasi") {
+    const id = shop.vehicle.model === "sedan" ? "bima" : "kancil";
     return {
-      vehicles: [{ ...shop.vehicle, damage: null, repairedAt: 11 }],
+      catalog: {
+        car: [
+          {
+            id,
+            name: id === "bima" ? "Honda Civic Type R" : "Wuling Air ev",
+            color: shop.vehicle.stockColor,
+            model: shop.vehicle.model,
+          },
+        ],
+        paint: paints,
+        jacket: [],
+        helmet: [],
+      },
+      garasi: {
+        motor: null,
+        hasWarung: true,
+        cash: 16035104,
+        owned: [
+          { kind: "car", itemId: id },
+          ...shop.owned.map((itemId: string) => ({ kind: "paint", itemId })),
+        ],
+        tuningByVehicle: { [id]: shop.vehicle.tuning },
+        paintByVehicle: shop.vehicle.paintId ? { [id]: shop.vehicle.paintId } : {},
+      },
+    };
+  }
+  if (shop && action === "warung" && body.action === "read") return { warung: { cash: 16035104 } };
+  if (shop && action === "mobility" && body.action === "read") {
+    shop.stopped = body.vehiclePose;
+    shop.vehicle = { ...shop.vehicle, pose: body.vehiclePose };
+    return { vehicles: [shop.vehicle], carries: [], flying: false };
+  }
+  if (shop && action === "mobility" && body.action === "vehicle-repair") {
+    if (shop.failPayment) throw Error("Kas usaha tidak cukup untuk servis.");
+    shop.payments.push([body.vehicleId, body.damageAt, body.repairFee]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    shop.vehicle = { ...shop.vehicle, damage: null, repairedAt: 11 };
+    return {
+      vehicles: [shop.vehicle],
       carries: [],
       flying: false,
     };
+  }
+  if (shop && action === "mobility" && body.action === "vehicle-paint") {
+    if (shop.failPayment) throw Error("Kas usaha tidak cukup untuk cat.");
+    const { vehicleId, previousPaintId, paintId, paintFee } = body;
+    if (previousPaintId !== (shop.vehicle.paintId ?? "stock")) throw Error("Cat berubah.");
+    const paint = paints.find((item) => item.id === paintId);
+    if (!paint && paintId !== "stock") throw Error("Cat tidak tersedia.");
+    if (paintFee !== (shop.owned.includes(paintId) ? 0 : (paint?.price ?? 0)))
+      throw Error("Biaya cat berubah.");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    if (paintFee) shop.owned.push(paintId);
+    shop.paintOrders.push([vehicleId, previousPaintId, paintId, paintFee]);
+    shop.vehicle = {
+      ...shop.vehicle,
+      color: paint?.color ?? shop.vehicle.stockColor,
+      paintId: paint?.id ?? null,
+    };
+    return { vehicles: [shop.vehicle], carries: [], flying: false };
+  }
+  if (shop && action === "mobility" && body.action === "vehicle-tune") {
+    if (shop.failInstall) throw Error("Modifikasi gagal disimpan.");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    shop.tuneOrders.push([body.vehicleId, body.tuning]);
+    shop.vehicle = { ...shop.vehicle, tuning: body.tuning };
+    return { vehicles: [shop.vehicle], carries: [], flying: false };
   }
   const state = (window as any).gateTest;
   if (!state) return request(action, body);

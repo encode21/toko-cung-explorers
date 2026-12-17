@@ -1,0 +1,11 @@
+Honda Civic Type R — Nieve5677
+https://sketchfab.com/niev
+https://sketchfab.com/3d-models/honda-civic-type-r-8579f726db9645d09b6f36e8391f03b3
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptasi untuk Toko Cung World
+Skala disesuaikan secara seragam. Bidang ganda dihapus, bagian dengan material sejenis
+digabung, dan material disesuaikan untuk pencahayaan game. Empat pintu, roda, kaliper,
+dan lampu disiapkan untuk animasi. Model game memakai kompresi Meshopt.
+Versi ringan untuk perangkat seluler menggunakan geometri yang disederhanakan.

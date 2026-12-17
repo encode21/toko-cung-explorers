@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
+import { engkelStock } from "../vehicles/engkel";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
@@ -26,8 +27,8 @@ function vehicleKindFor(
   return type === "motor" ? "motorcycle" : type === "viar" ? "viar" : "truck";
 }
 
-function vehicleColorFor(type: DeliveryVehicle["type"]) {
-  return type === "motor" ? "#315c46" : type === "viar" ? "#e6a817" : "#d6c471";
+function vehicleColorFor(type: DeliveryVehicle["type"], variant?: string | null) {
+  return type === "motor" ? "#315c46" : type === "viar" ? "#e6a817" : engkelStock(variant);
 }
 
 /** Box aluminium di atas bak blueprint `pickup` (bak z −2,05…0,39, lantai y 0,78). */
@@ -41,8 +42,10 @@ const PICKUP_BOX: AssetPart[] = [
 function CourierTransitVehicle({
   order,
   origin,
+  variant,
 }: {
   order: DeliveryOrder;
+  variant: string | null | undefined;
   origin: [number, number];
 }) {
   const ref = useRef<Group>(null);
@@ -61,7 +64,7 @@ function CourierTransitVehicle({
   });
 
   const kind = vehicleKindFor(order.vehicleType ?? "motor");
-  const color = vehicleColorFor(order.vehicleType ?? "motor");
+  const color = vehicleColorFor(order.vehicleType ?? "motor", variant);
   return (
     <group ref={ref} position={[origin[0], 0, origin[1]]}>
       <VehicleModel kind={kind} color={color} rider />
@@ -222,7 +225,11 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
       </RigidBody>
       {parked.map(({ v, kind, position, yaw }) => (
         <group key={v.id} position={position} rotation-y={yaw}>
-          <VehicleModel kind={kind} color={vehicleColorFor(v.type)} emptyBed={v.type !== "viar"} />
+          <VehicleModel
+            kind={kind}
+            color={vehicleColorFor(v.type, v.variant)}
+            emptyBed={v.type !== "viar"}
+          />
           {v.variant === "pickup_box" && <StyledBatch items={PICKUP_BOX} />}
         </group>
       ))}
@@ -237,7 +244,12 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
         </group>
       ))}
       {activeCourierOrders.map((order) => (
-        <CourierTransitVehicle key={order.id} order={order} origin={origin} />
+        <CourierTransitVehicle
+          key={order.id}
+          order={order}
+          origin={origin}
+          variant={delivery.vehicles.find((v) => v.id === order.vehicleId)?.variant}
+        />
       ))}
     </group>
   );

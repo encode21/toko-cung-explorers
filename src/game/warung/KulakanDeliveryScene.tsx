@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo, useRef } from "react";
+import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Quaternion, Vector3, type Group, type Mesh } from "three";
@@ -135,6 +136,7 @@ export function DeliveryTruck({
 }) {
   const root = useRef<Group>(null);
   const truck = useRef<Group>(null);
+  const [unloading, setUnloading] = useState(false);
   const porter = useRef<Group>(null);
   const carried = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
@@ -294,6 +296,7 @@ export function DeliveryTruck({
       halfLength: TRUCK_BOUNDS.half[2],
       halfWidth: TRUCK_BOUNDS.half[0],
     });
+    if (p.unloading !== unloading) setUnloading(p.unloading);
     if (porter.current) {
       porter.current.visible = p.unloading;
       porter.current.position.set(p.porter.x, 0.16, p.porter.z);
@@ -309,7 +312,7 @@ export function DeliveryTruck({
       visible={false}
     >
       <group ref={truck} position={[0, 0, roadZ]} rotation-y={Math.PI / 2} name="DeliveryVehicle">
-        <VehicleModel kind="truck" color="#e4a448" />
+        <VehicleModel kind="truck" color={ENGKEL_YELLOW} cargoOpen={unloading} />
       </group>
       <RigidBody
         ref={body}

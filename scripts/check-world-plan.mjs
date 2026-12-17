@@ -134,14 +134,10 @@ console.log(
 const { STAGED_VEHICLES, VEHICLE_SIZE, vehicleParts } = await plan(
   "../src/game/assets/vehicles.ts",
 );
-assert.deepEqual([...new Set(STAGED_VEHICLES.map((v) => v.kind))].sort(), [
-  "car",
-  "motorcycle",
-  "pickup",
-  "truck",
-  "van",
-]);
-assert.equal(STAGED_VEHICLES.filter((v) => v.kind === "motorcycle").length, 2);
+assert.deepEqual(
+  STAGED_VEHICLES.map((v) => v.kind),
+  ["truck"],
+);
 for (const vehicle of STAGED_VEHICLES) {
   const size = VEHICLE_SIZE[vehicle.kind];
   assert.ok(
@@ -186,9 +182,7 @@ for (let i = 0; i < STAGED_VEHICLES.length; i++)
       "Staged vehicles must not intersect",
     );
   }
-console.log(
-  "Asset checks passed: five vehicle types, parking separation, road and NPC clearances.",
-);
+console.log("Asset checks passed for supplier truck parking and clearance.");
 
 const { AMBIENT_PROFILES, crossingGap } = await plan("../src/game/npc/ambient-profiles.ts");
 for (const [low, count] of [

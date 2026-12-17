@@ -11,7 +11,7 @@ import { validTrafficSnapshot, VEHICLE_IDS } from "../src/game/traffic/traffic-p
 import { CITY_ROUTES } from "../src/game/traffic/city-routes.ts";
 import { crumple } from "../src/game/vehicles/crumple.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
-import { BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Texture } from "three";
 
 test("relative speed distinguishes following traffic from a head-on crash at the same speed", () => {
   const drive = { yaw: 0, speed: 16 };
@@ -58,9 +58,19 @@ test("damaged and untouched cars can share body geometry, instancing and materia
   assert.equal(body.material, door.material);
   assert.equal(healthy.material, paint);
   assert.equal(body.geometry, healthy.geometry);
+  // Garage previews can clone the damaged paint before StyledBatch's first draw.
+  const reflection = new Texture();
+  paint.onBeforeRender = () => {
+    paint.envMap = reflection;
+  };
+  paint.emissiveIntensity = 1.7;
+  body.material.onBeforeRender();
+  assert.equal(body.material.envMap, reflection);
+  assert.equal(body.material.emissiveIntensity, paint.emissiveIntensity);
   restore();
   assert.equal(body.material, paint);
   assert.equal(door.material, paint);
+  reflection.dispose();
 });
 
 test("online traffic accepts nearby circuits and both dents, rejects wrong routes, duplicates and invalid damage", () => {

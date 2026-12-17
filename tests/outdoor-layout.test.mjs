@@ -4,6 +4,7 @@ import {
   BUILDING_LOTS,
   ROADS,
   SIDEWALKS,
+  PARKING,
   PEDESTRIAN,
   validateLots,
   buildingBounds,
@@ -15,6 +16,16 @@ import {
 } from "../src/game/world/outdoor-layout.ts";
 import { JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
 import { lotFront } from "../src/game/warung/lots.ts";
+import { STAGED_VEHICLES } from "../src/game/assets/vehicles.ts";
+
+test("Toko Cung only stages the supplier truck in the loading yard", () => {
+  const yard = PARKING.find((zone) => zone.id === "loading-yard");
+  assert.equal(STAGED_VEHICLES.length, 1);
+  const [vehicle] = STAGED_VEHICLES;
+  assert.equal(vehicle.id, "supplier-truck");
+  assert.equal(vehicle.kind, "truck");
+  assert.ok(contains(yard, { x: vehicle.p[0], z: vehicle.p[2] }));
+});
 
 test("all outdoor lots are separated from roads and pedestrian infrastructure", () => {
   assert.deepEqual(validateLots(), []);

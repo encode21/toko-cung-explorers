@@ -509,6 +509,11 @@ export function Player() {
     if (!rb) return;
     const service = useWorkshop.getState().service;
     if (service && !useGame.getState().pendingTeleport) {
+      if (rideMotion.current) {
+        rideMotion.current = null;
+        Object.assign(rideTelemetry, { speed: 0, gear: "N", rpm: 0 });
+      }
+      updateRideAudio(null, delta);
       rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       if (visual.current) visual.current.visible = false;
       workshopCamera(camera, service.lot);

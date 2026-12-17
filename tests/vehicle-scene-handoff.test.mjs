@@ -525,7 +525,8 @@ test("a glancing hit slides along a Rapier wall, a frontal one crumples both car
   world.expectCrash = true;
   wall.userData = { trafficId: "city-loop" };
   s.trafficVehicles.set("city-loop", {
-    x: 1.65,
+    // Align the front bumper with the collider at x = -0.1.
+    x: VEHICLE_DEFINITIONS["city-car"].collision.half[2] - 0.1,
     z: 0,
     dx: -1,
     dz: 0,

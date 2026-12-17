@@ -128,6 +128,9 @@ export const DRIVEWAYS: Zone[] = [
   // Open the west curb where the Bangka streets join the park loop.
   { id: "taman-entry", kind: "driveway", ...rect(67.8, 80, 2, 4) },
   { id: "bangka-entry", kind: "driveway", ...rect(67.8, 120, 2, 6.4) },
+  // Open the curbs to both workshops. The last metre is the sloped door threshold.
+  { id: "bengkel-jaya", kind: "driveway", ...rect(-24.4, -20, 4.8, 4.9) },
+  { id: "bengkel-jaya-selatan", kind: "driveway", ...rect(-44, 28.45, 4.9, 4.1) },
 ];
 const sidewalkStrips = [
   ...ROAD_SEGMENTS.flatMap((r) =>

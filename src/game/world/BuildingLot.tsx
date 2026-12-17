@@ -38,7 +38,7 @@ export function BuildingLot({ lot, label = lot.label }: { lot: Lot; label?: stri
         />
       </RigidBody>
       {lot.kind === "workshop" ? (
-        <WorkshopBuilding lotId={lot.id} />
+        <WorkshopBuilding lot={lot} />
       ) : (
         <BuildingDetail
           x={lot.x}

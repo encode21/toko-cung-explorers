@@ -1,10 +1,11 @@
 /** @jsxImportSource @/game/jsx */
+import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { Suspense, useMemo } from "react";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Euler, MeshBasicMaterial, Object3D, Quaternion, Vector3 } from "three";
-import { SportCoupe } from "@/game/assets/coupes/SportCoupe";
-import { isCoupeModel } from "@/game/assets/coupes/coupe";
+import { GlbCar } from "@/game/assets/cars/GlbCar";
+import { isGlbCar } from "@/game/assets/cars/car";
 import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
 import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { StyledBatch } from "@/game/assets/StyledBatch";
@@ -13,7 +14,10 @@ import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { contactShadowMaterial } from "@/game/world/contact-shadows";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import type { Vec3 } from "@/game/world/layout";
-import { MOTOR_VENUE, SHOWROOM_ROOM, type ShowroomVenue } from "./layout";
+import { MOTOR_VENUE, NIAGA_VENUE, type ShowroomVenue } from "./layout";
+import { ShowroomStandLights } from "./ShowroomStandLights";
+import { MotorGallery } from "./MotorGallery";
+import { STAND_HEIGHT } from "./gallery";
 import { SHOWROOM_EXHIBITS } from "./models";
 import type { VehicleKind } from "@/game/vehicles/definitions";
 
@@ -25,9 +29,9 @@ interface Exhibit {
   z: number;
   yaw: number;
 }
-/** Unit pamer Cung Niaga di panggung yang sama dengan galeri Cung Motor. */
+/** Unit pamer khusus untuk galeri Cung Niaga. */
 const NIAGA_EXHIBITS: Exhibit[] = [
-  { id: "engkel", model: "truck", color: "#d6c471", x: -2.75, z: -3.3, yaw: 0.32 },
+  { id: "engkel", model: "truck", color: ENGKEL_YELLOW, x: -2.75, z: -3.3, yaw: 0.32 },
   { id: "pickup-bak", model: "pickup", color: "#f4f1ea", x: 2.75, z: -3.3, yaw: -0.32 },
   { id: "viar-150", model: "viar", color: "#e6a817", x: -10.7, z: -4.8, yaw: 0.5 },
   { id: "viar-long", model: "viar", color: "#2f6fb0", x: -10.7, z: 3.9, yaw: 0.5 },
@@ -38,11 +42,8 @@ const EXHIBITS: Record<ShowroomVenue["id"], readonly Exhibit[]> = {
   motor: SHOWROOM_EXHIBITS,
   niaga: NIAGA_EXHIBITS,
 };
-import { ShowroomGearDisplay } from "./ShowroomGearDisplay";
-import { ShowroomSalesNpc } from "./ShowroomSalesNpc";
-import { ShowroomStandLights } from "./ShowroomStandLights";
 
-const { halfWidth, halfDepth, height, doorWidth, doorHeight } = SHOWROOM_ROOM;
+const { halfWidth, halfDepth, height, doorWidth, doorHeight } = NIAGA_VENUE.room;
 const wallThickness = 0.32;
 const graphite = "#485260";
 const slate = "#5b6570";
@@ -151,14 +152,14 @@ const ceilingLights = [
 ];
 
 /** Bake all stationary vehicles into shared material batches without traffic update loops. */
-function displayVehicleParts(exhibits: readonly Exhibit[]) {
+function displayVehicleParts(exhibits: readonly Exhibit[], surface: number) {
   const position = new Vector3();
   const yAxis = new Vector3(0, 1, 0);
   const rotation = new Quaternion();
   const partRotation = new Quaternion();
   const euler = new Euler();
   return exhibits.flatMap(({ model, color, x, z, yaw }) => {
-    if (isCoupeModel(model)) return [];
+    if (isGlbCar(model)) return [];
     rotation.setFromAxisAngle(yAxis, yaw);
     return vehicleParts(model, color, false, true).map((part) => {
       position.set(...part.p).applyQuaternion(rotation);
@@ -166,7 +167,7 @@ function displayVehicleParts(exhibits: readonly Exhibit[]) {
       euler.setFromQuaternion(partRotation.premultiply(rotation));
       return {
         ...part,
-        p: [x + position.x, platformTop + position.y, z + position.z] as Vec3,
+        p: [x + position.x, surface + position.y, z + position.z] as Vec3,
         rx: euler.x,
         ry: euler.y,
         rz: euler.z,
@@ -186,21 +187,39 @@ const colliderBoxes = [
 
 export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue }) {
   const exhibits = EXHIBITS[venue.id];
-  const displayParts = useMemo(() => displayVehicleParts(exhibits), [exhibits]);
+  const motor = venue.id === "motor";
+  const surface = motor ? STAND_HEIGHT : platformTop;
+  const displayParts = useMemo(() => displayVehicleParts(exhibits, surface), [exhibits, surface]);
   const displayShadows = useMemo(
     () =>
-      exhibits.map(({ model, x, z, yaw }) => {
-        const [width, , length] = VEHICLE_DEFINITIONS[model].size;
-        return {
-          ...box(
-            [x, platformTop + 0.005, z],
-            [width * 1.18, 0.001, model === "cung-velocity" ? length * 0.96 : length * 1.16],
-            trim,
-          ),
+      exhibits.flatMap(({ model, x, z, yaw }) => {
+        const {
+          size: [width, , length],
+          wheels,
+          wheelRadius,
+        } = VEHICLE_DEFINITIONS[model];
+        const shadow = (px: number, pz: number, sx: number, sz: number) => ({
+          ...box([px, surface + 0.009, pz], [sx, 0.001, sz], trim),
           ry: yaw,
-        };
+        });
+        const body = shadow(x, z, width * 1.25, length * 1.13);
+        if (!motor) return [body];
+        const sin = Math.sin(yaw),
+          cos = Math.cos(yaw);
+        return [
+          body,
+          shadow(x, z, width * 1.08, length * 0.98),
+          ...wheels.map(([dx, , dz]) =>
+            shadow(
+              x + dx * cos + dz * sin,
+              z + dz * cos - dx * sin,
+              wheelRadius * 1.67,
+              wheelRadius * 2.12,
+            ),
+          ),
+        ];
       }),
-    [exhibits],
+    [exhibits, surface, motor],
   );
   const galleryLightTarget = useMemo(() => lightTarget(venue.room.origin), [venue]);
   return (
@@ -212,54 +231,54 @@ export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenu
         color="#fff4e3"
         intensity={1.15}
       />
-      <pointLight position={[-5, 6.1, -5]} color="#fff5e7" intensity={105} distance={24} />
-      <pointLight position={[5, 6.1, 6]} color="#edf5ff" intensity={105} distance={24} />
-      <OutdoorBatch items={shell} shadows={false} />
-      <OutdoorBatch items={fixtures} shadows={false} />
-      <OutdoorBatch items={platformBases} shape="bevel" shadows={false} />
-      <OutdoorBatch items={platformTops} shadows={false} />
-      <OutdoorBatch
-        items={[counter, counterTop, ...counterDetails]}
-        shape="bevel"
-        shadows={false}
-      />
-      <OutdoorBatch
-        items={[...ceilingLights, ...platformLights]}
-        shadows={false}
-        material={ceilingLightMaterial}
-      />
-      <ShowroomStandLights platforms={platforms} surface={platformTop} />
-      <mesh position={[0, 0.008, -1.4]} rotation-x={-Math.PI / 2} scale={[7.55, 8.32, 1]}>
-        <ringGeometry args={[0.988, 1, 64]} />
-        <meshStandardMaterial color="#8391a0" roughness={0.88} />
-      </mesh>
-      <Suspense fallback={null}>
-        <Text position={[0, 3.65, -11.28]} color={ivory} fontSize={0.93} letterSpacing={0.065}>
-          {venue.name.toUpperCase()}
-        </Text>
-      </Suspense>
+      {motor ? (
+        <MotorGallery />
+      ) : (
+        <>
+          <pointLight position={[-5, 6.1, -5]} color="#fff5e7" intensity={105} distance={24} />
+          <pointLight position={[5, 6.1, 6]} color="#edf5ff" intensity={105} distance={24} />
+          <OutdoorBatch items={shell} shadows={false} />
+          <OutdoorBatch items={fixtures} shadows={false} />
+          <OutdoorBatch items={platformBases} shape="bevel" shadows={false} />
+          <OutdoorBatch items={platformTops} shadows={false} />
+          <OutdoorBatch
+            items={[counter, counterTop, ...counterDetails]}
+            shape="bevel"
+            shadows={false}
+          />
+          <OutdoorBatch
+            items={[...ceilingLights, ...platformLights]}
+            shadows={false}
+            material={ceilingLightMaterial}
+          />
+          <ShowroomStandLights platforms={platforms} surface={platformTop} />
+          <mesh position={[0, 0.008, -1.4]} rotation-x={-Math.PI / 2} scale={[7.55, 8.32, 1]}>
+            <ringGeometry args={[0.988, 1, 64]} />
+            <meshStandardMaterial color="#8391a0" roughness={0.88} />
+          </mesh>
+          <Suspense fallback={null}>
+            <Text position={[0, 3.65, -11.28]} color={ivory} fontSize={0.93} letterSpacing={0.065}>
+              {venue.name.toUpperCase()}
+            </Text>
+          </Suspense>
+        </>
+      )}
       <OutdoorBatch items={displayShadows} material={contactShadowMaterial} shadows={false} />
       <StyledBatch items={displayParts} />
       {exhibits.map(({ id, model, color, x, z, yaw }) =>
-        isCoupeModel(model) ? (
+        isGlbCar(model) ? (
           <Suspense key={id} fallback={null}>
-            <group position={[x, platformTop, z]} rotation-y={yaw}>
-              <SportCoupe model={model} color={color} />
+            <group name={"display-" + id} position={[x, surface, z]} rotation-y={yaw}>
+              <GlbCar model={model} color={color} />
             </group>
           </Suspense>
         ) : hasMotorcycleBody(model) ? (
           <Suspense key={id} fallback={null}>
-            <group position={[x, platformTop, z]} rotation-y={yaw}>
+            <group name={"display-" + id} position={[x, surface, z]} rotation-y={yaw}>
               <MotorcycleBody model={model} color={color} glossy />
             </group>
           </Suspense>
         ) : null,
-      )}
-      {venue.id === "motor" && (
-        <>
-          <ShowroomSalesNpc />
-          <ShowroomGearDisplay />
-        </>
       )}
       {venue.id === "niaga" && (
         <Suspense fallback={null}>
@@ -269,15 +288,16 @@ export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenu
         </Suspense>
       )}
       <RigidBody type="fixed" colliders={false} name="ShowroomStructure">
-        {colliderBoxes.map(({ p, s }, index) => (
-          <CuboidCollider key={index} position={p} args={[s[0] / 2, s[1] / 2, s[2] / 2]} />
-        ))}
+        {!motor &&
+          colliderBoxes.map(({ p, s }, index) => (
+            <CuboidCollider key={index} position={p} args={[s[0] / 2, s[1] / 2, s[2] / 2]} />
+          ))}
         {exhibits.map(({ id, model, x, z, yaw }) => {
           const { half, centerY } = VEHICLE_DEFINITIONS[model].collision;
           return (
             <CuboidCollider
               key={id}
-              position={[x, platformTop + centerY, z]}
+              position={[x, surface + centerY, z]}
               rotation={[0, yaw, 0]}
               args={half}
             />

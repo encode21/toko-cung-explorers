@@ -18,8 +18,13 @@ import { MonasLift } from "@/ui/hud/MonasLift";
 import { useMobility } from "@/game/mobility/store";
 import { BUILDING_LOTS } from "@/game/world/outdoor-layout";
 import { BuildingLot } from "@/game/world/BuildingLot";
+import { StreetFurniture } from "@/game/world/props/StreetFurniture";
+import { RoadNetwork } from "@/game/world/RoadNetwork";
+import { GroundShadows } from "@/game/world/GroundShadows";
 import { VenueFronts } from "@/game/venues/VenueFronts";
 import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
+import { renderedVehicles, useVehicleInput } from "@/game/vehicles/runtime";
+import { ServiceBays } from "@/game/vehicles/ServiceBays";
 import { syncDamage, useDents } from "@/game/vehicles/damage";
 import { workshopCamera, useWorkshop } from "@/game/vehicles/workshop";
 import { WorkshopHud } from "@/ui/hud/WorkshopHud";
@@ -74,16 +79,26 @@ const cars = Array.from({ length: 16 }, (_, i) => ({
   model: "car",
   color: "#35748c",
 }));
+// The garage may receive the original catalog even after the client has replaced the car.
+const legacyMcLaren = {
+  id: "cung-velocity",
+  name: "Velocity R",
+  color: "#75d922",
+  price: 2500000,
+} as const;
 useGarasi.setState({
   busy: true,
   data: {
-    catalog: { car: cars, paint: [], jacket: [], helmet: [] },
+    catalog: { car: cars, showroom: [legacyMcLaren], paint: [], jacket: [], helmet: [] },
     garasi: {
       motor: null,
       cash: 0,
       spotName: "Tes",
       hasWarung: true,
-      owned: cars.map((c) => ({ kind: "car", itemId: c.id, equipped: true })),
+      owned: [
+        ...cars.map((c) => ({ kind: "car" as const, itemId: c.id, equipped: true })),
+        { kind: "showroom", itemId: legacyMcLaren.id, equipped: false },
+      ],
     },
   },
 });
@@ -297,39 +312,65 @@ function openLift() {
   act.execute();
 }
 function WorkshopCheck({ lot }) {
-  useFrame(({ scene }) => {
+  useFrame(({ scene, camera }) => {
     const shutter = scene.getObjectByName("shutter-" + lot.id);
     if (!shutter) return;
     const t = (window as any).serviceTest;
     t.shutter = shutter.scale.y;
     t.dented = !!useDents.getState()["ride-mine"];
     t.phase = useWorkshop.getState().service?.phase || "parked";
+    t.pose = renderedVehicles.get("mine");
+    if (t.phase === "parked" && t.pose) {
+      const dx = Math.sin(lot.rotation),
+        dz = Math.cos(lot.rotation);
+      camera.position.set(t.pose.x + 7 * dx, 3.2, t.pose.z + 7 * dz);
+      camera.lookAt(lot.x, 2.3, lot.z);
+    } else workshopCamera(camera, lot);
+    const visual = scene.getObjectByName("ride-visual-mine");
+    if (visual)
+      t.depth =
+        (visual.position.x - lot.x) * Math.sin(lot.rotation) +
+        (visual.position.z - lot.z) * Math.cos(lot.rotation);
   });
   return null;
 }
 
-function showWorkshop() {
-  const [x, , z] = WORKSHOPS[0].position;
-  const lot = BUILDING_LOTS.find((l) => l.id === WORKSHOPS[0].lotId)!;
+function showWorkshop(index = 0, driving = false, healthy = false) {
+  const bay = WORKSHOPS[index]!;
+  const lot = BUILDING_LOTS.find((l) => l.id === bay.lotId)!;
+  const x = bay.position[0] + (driving ? 4 : 0) * Math.sin(lot.rotation);
+  const z = bay.position[2] + (driving ? 4 : 0) * Math.cos(lot.rotation);
   useGame.setState({ playerPos: [x, 0.83, z], pendingTeleport: null });
+  useWarung.setState({ data: { warung: { cash: 16035104 } } });
+  useGarasi.setState({ busy: false, error: "" });
+  useVehicleInput.setState({ throttle: 0, steer: 0, brake: false });
   const vehicle = {
     id: "mine",
     mine: true,
     personal: true,
-    model: "car",
-    color: "#173460",
-    pose: { x, y: 0, z, speed: 0, yaw: 0 },
+    model: index ? "city-car" : "sedan",
+    color: index ? "#ddab30" : "#a10000",
+    stockColor: index ? "#ddab30" : "#a10000",
+    paintId: null,
+    tuning: { rim: "stock", rimColor: "stock", caliperColor: "stock", height: 0 },
+    pose: { x, y: 0, z, speed: 0, yaw: lot.rotation + Math.PI },
     revision: 1,
-    damage: { id: "ride-mine", x: -0.7, z: 1, power: 0.95, at: 10, fee: 75000 },
-    occupants: [],
+    damage: healthy ? null : { id: "ride-mine", x: -0.7, z: 1, power: 0.95, at: 10, fee: 75000 },
+    occupants: driving ? [{ seat: 0, connectionId, status: "active" }] : [],
   };
-  (window as any).serviceTest = { vehicle, payments: [] };
-  useMobility.setState({ vehicles: [vehicle] });
+  (window as any).serviceTest = {
+    vehicle,
+    payments: [],
+    owned: ["hitam-doff"],
+    paintOrders: [],
+    tuneOrders: [],
+  };
+  useMobility.setState({ vehicles: [vehicle], error: "" });
   syncDamage([vehicle]);
   root.render(
     <div className="game-ui world-viewport" data-game-ui-root>
       <Canvas
-        key="workshop"
+        key={`workshop-${index}-${driving}-${healthy}`}
         camera={{ fov: 53 }}
         onCreated={({ camera }) => workshopCamera(camera, lot)}
       >
@@ -338,11 +379,17 @@ function showWorkshop() {
         <directionalLight position={[-5, 10, 4]} intensity={1.5} />
         <mesh position={[x, -0.1, z]}>
           <boxGeometry args={[60, 0.2, 60]} />
-          <meshStandardMaterial color="#6c7074" />
+          <meshStandardMaterial color="#6e894f" />
         </mesh>
         <Suspense fallback={null}>
           <Physics>
-            <BuildingLot lot={lot} />
+            <RoadNetwork />
+            <StreetFurniture />
+            <GroundShadows />
+            {BUILDING_LOTS.filter((l) => Math.hypot(l.x - lot.x, l.z - lot.z) < 15).map((l) => (
+              <BuildingLot key={l.id} lot={l} />
+            ))}
+            <ServiceBays />
             <PlayerVehicles />
             <WorkshopCheck lot={lot} />
           </Physics>
@@ -552,6 +599,7 @@ Object.assign(window, {
   showBus,
   finishBus,
   showWorkshop,
+  driveToWorkshop: () => useVehicleInput.setState({ throttle: 1 }),
   showFront,
   showVenue: render,
   footballPossession: (index: number) => {

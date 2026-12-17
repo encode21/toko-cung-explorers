@@ -27,7 +27,7 @@ export function VehiclePlates({ model }: { model: BlueprintModel }) {
   const half = CAR_BLUEPRINTS[model].length / 2;
   return (
     <>
-      {(model === "baja-ev" ? [-1] : [1, -1]).map((side) => {
+      {[1, -1].map((side) => {
         const nose = side > 0 && sculptedNose(model);
         return (
           <mesh

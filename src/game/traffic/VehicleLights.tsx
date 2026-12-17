@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
-import { SportCoupe, type AnimateCoupe } from "../assets/coupes/SportCoupe";
-import { isCoupeModel } from "../assets/coupes/coupe";
+import { GlbCar, type AnimateCar } from "../assets/cars/GlbCar";
+import type { WheelSetup } from "../assets/cars/rims";
+import { isGlbCar } from "../assets/cars/car";
 import { MotorcycleBody } from "../assets/MotorcycleBody";
 import { hasMotorcycleBody } from "../vehicles/motorcycles";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -86,13 +87,21 @@ export function RoadBeams({ kind }: { kind: VehicleKind }) {
 export function VehicleLights({
   kind,
   color,
+  stockColor,
+  setup,
   glossy,
   rideId,
-  coupeMotion,
+  carMotion,
+  occupants = false,
+  cargoOpen = false,
 }: {
-  coupeMotion?: AnimateCoupe | undefined;
+  cargoOpen?: boolean;
+  occupants?: boolean;
+  carMotion?: AnimateCar | undefined;
   kind: VehicleKind;
   color: string;
+  stockColor?: string | undefined;
+  setup?: WheelSetup | undefined;
   glossy: boolean;
   rideId?: string | undefined;
 }) {
@@ -142,7 +151,7 @@ export function VehicleLights({
     b.speed = speed;
     rear.emissiveIntensity = sceneLighting.street * 2 + b.glow * 2.6;
   });
-  if (coupeMotion && isCoupeModel(kind)) {
+  if (carMotion && isGlbCar(kind)) {
     return (
       <>
         <group
@@ -150,7 +159,17 @@ export function VehicleLights({
           name="VehicleHeadlights"
           position={[0, kind === "sport" ? 0.765 : y, z]}
         />
-        <SportCoupe model={kind} color={color} lamps={{ front, rear }} animate={coupeMotion} />
+        <GlbCar
+          traffic={rideId === undefined}
+          cargoOpen={cargoOpen}
+          model={kind}
+          color={color}
+          stockColor={stockColor}
+          setup={setup}
+          lamps={{ front, rear }}
+          occupants={occupants}
+          animate={carMotion}
+        />
       </>
     );
   }
@@ -164,16 +183,7 @@ export function VehicleLights({
   }
   return (
     <group ref={root} name="VehicleHeadlights" position={[0, y, z]}>
-      {kind === "baja-ev" ? (
-        <>
-          <mesh geometry={blueprintGeometries["baja-ev-daylight"]} position={[0, -y, -z + 0.002]}>
-            <primitive attach="material" object={front} />
-          </mesh>
-          <mesh geometry={blueprintGeometries["baja-ev-tailLed"]} position={[0, -y, -z - 0.002]}>
-            <primitive attach="material" object={rear} />
-          </mesh>
-        </>
-      ) : showroomCar ? (
+      {showroomCar ? (
         <mesh geometry={showroomCarGeometries[`${kind}-daylight`]} position={[0, -y + 0.004, -z]}>
           <primitive attach="material" object={front} />
         </mesh>

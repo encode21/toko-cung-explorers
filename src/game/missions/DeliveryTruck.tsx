@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -165,10 +166,19 @@ export function DeliveryTruck() {
         />
       </RigidBody>
       <group ref={visual} position={[truck.x, 0, truck.z]} rotation-y={truck.yaw}>
-        <VehicleModel motionKey="delivery-truck" emptyBed kind="truck" color="#e4a448" />
-        <NpcLabel text={room.mission ? "Truk Pengiriman" : "Misi Pengiriman"} />
+        <VehicleModel
+          motionKey="delivery-truck"
+          emptyBed
+          cargoOpen={!!room.mission?.truck && !truck.driver}
+          kind="truck"
+          color={ENGKEL_YELLOW}
+        />
+        <NpcLabel
+          height={VEHICLE_DEFINITIONS.truck.size[1] + 0.35}
+          text={room.mission ? "Truk Pengiriman" : "Misi Pengiriman"}
+        />
         {Array.from({ length: Math.max(0, remaining) }, (_, n) => (
-          <Box key={n} position={[(n % 2) * 0.7 - 0.35, 1.2, -0.65 - Math.floor(n / 2) * 0.6]} />
+          <Box key={n} position={[(n % 2) * 0.7 - 0.35, 1.2, -2.44 + Math.floor(n / 2) * 0.6]} />
         ))}
       </group>
       <group position={TRUCK_PARCELS}>

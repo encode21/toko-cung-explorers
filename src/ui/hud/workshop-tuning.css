@@ -1,0 +1,306 @@
+.workshop-screen .garasi-preview {
+  position: relative;
+}
+.workshop-camera {
+  position: absolute;
+  bottom: 6px;
+  left: max(8px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #81949d;
+  border-radius: 22px;
+  background: #182830ef;
+  padding: 0 15px;
+  min-height: 44px;
+  color: white;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.workshop-services[data-mods="true"] {
+  border-radius: 20px;
+}
+.workshop-services[data-mods="true"] button {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  border-radius: 16px;
+  min-height: 54px;
+  padding: 3px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.workshop-services[data-mods="true"] button[aria-pressed="true"] {
+  background: #fffaf3;
+  color: #116477;
+}
+.workshop-setting,
+.workshop-install [role="status"] {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--garasi-muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.workshop-setting b,
+.workshop-install span {
+  margin-left: auto;
+  color: var(--garasi-ink);
+  font-weight: 800;
+}
+.workshop-rims,
+.workshop-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(4px, 0.6vw, 10px);
+  margin-top: 9px;
+}
+.workshop-rims button,
+.workshop-presets button,
+.workshop-slider button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--garasi-muted);
+  border-radius: 15px;
+  border: 2px solid transparent;
+  background: #f2e7db;
+  font-weight: 800;
+  gap: 3px;
+  min-height: 44px;
+  padding: 4px;
+}
+.workshop-rims button {
+  font-size: 11px;
+  aspect-ratio: 1;
+  max-height: 94px;
+  width: 100%;
+}
+.workshop-rims img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+  filter: drop-shadow(0 2px 2px #0008);
+}
+.workshop-rims button:has(img) {
+  background: #374750;
+}
+.workshop-rims button:has(img)[aria-pressed="true"] {
+  background: #194556;
+  border-color: #16b4cd;
+  box-shadow: inset 0 0 0 1px white;
+}
+.workshop-rims button[aria-pressed="true"],
+.workshop-presets button[aria-pressed="true"] {
+  color: #116477;
+  background: #e0f5f5;
+  border-color: #167489;
+}
+.workshop-screen :is(.workshop-rims, .workshop-height) :is(button, input):enabled {
+  cursor: pointer;
+}
+.workshop-screen :is(.workshop-rims, .workshop-height) button:enabled:hover {
+  border-color: #26afc7;
+}
+.workshop-screen :is(.workshop-rims, .workshop-height) :focus-visible,
+.workshop-camera:focus-visible {
+  outline: 3px solid #26afc7;
+  outline-offset: 2px;
+}
+.workshop-screen .wheel-colors {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  margin-top: 4px;
+}
+.workshop-screen .wheel-colors button {
+  width: 100%;
+}
+.workshop-screen .wheel-colors span {
+  width: min(78%, 34px);
+  aspect-ratio: 1;
+  height: auto;
+}
+.wheel-colors button:first-child svg {
+  color: var(--garasi-ink);
+  filter: none;
+}
+.workshop-setting:has(.workshop-brake-reset) b {
+  margin-left: 0;
+}
+.workshop-brake-reset {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 0 12px;
+  min-height: 44px;
+  border-radius: 22px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--garasi-muted);
+  background: #f2e7db;
+}
+.workshop-brake-reset:enabled {
+  cursor: pointer;
+}
+.workshop-screen .workshop-brakes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px 2px;
+  margin-top: 12px;
+}
+.workshop-screen .workshop-brakes button {
+  width: 100%;
+  height: 64px;
+  padding: 4px 0;
+  gap: 6px;
+  border-radius: 13px;
+  color: var(--garasi-muted);
+  font-weight: 700;
+  font-size: 12px;
+}
+.workshop-brake-reset[aria-pressed="true"],
+.workshop-screen .workshop-brakes button[aria-pressed="true"] {
+  background: #e0f5f5;
+  color: #116477;
+}
+.workshop-slider {
+  margin-block: 16px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 12px;
+}
+.workshop-height .workshop-setting b {
+  font-size: 23px;
+  color: #116477;
+  font-variant-numeric: tabular-nums;
+}
+.workshop-slider input {
+  width: 100%;
+  height: 44px;
+  accent-color: #11849b;
+  touch-action: pan-y;
+  appearance: none;
+  background:
+    linear-gradient(#179ebc, #179ebc) no-repeat left center,
+    linear-gradient(#eadbcb, #eadbcb) no-repeat left center;
+}
+.workshop-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: #12849d;
+  box-shadow: 0 1px 5px #0c374966;
+}
+.workshop-slider input::-moz-range-thumb {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: #12849d;
+  box-shadow: 0 1px 5px #0c374966;
+}
+.workshop-slider button {
+  border-radius: 50%;
+}
+.workshop-slider button:disabled {
+  opacity: 0.45;
+}
+.workshop-presets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.workshop-presets button {
+  font-size: 14px;
+  min-height: 58px;
+}
+.workshop-presets span {
+  font-weight: 600;
+  font-size: 12px;
+}
+.workshop-install {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--garasi-line);
+  padding-top: 14px;
+}
+.workshop-install [role="status"] {
+  font-size: 13px;
+  color: #116477;
+}
+.workshop-install .game-button:first-child {
+  flex: 1;
+}
+.workshop-install .game-button-soft {
+  flex: 0 0 30%;
+}
+@media (max-height: 520px), (max-width: 580px) {
+  .workshop-screen .garasi-detail {
+    padding-top: max(12px, env(safe-area-inset-top));
+    gap: 9px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .workshop-screen .garasi-detail > div:first-child {
+    padding-right: 48px;
+  }
+  .workshop-services[data-mods="true"] button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .workshop-screen .workshop-setting {
+    font-size: 13px;
+  }
+  .workshop-screen .workshop-brakes {
+    margin-top: 4px;
+    gap: 4px 2px;
+  }
+  .workshop-screen .workshop-brakes button {
+    height: 54px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .workshop-screen .workshop-brakes span {
+    height: 28px;
+    width: 28px;
+  }
+  .workshop-rims {
+    margin-top: 4px;
+  }
+  .workshop-rims button {
+    max-height: 58px;
+  }
+  .workshop-screen .wheel-colors {
+    margin-top: 0;
+  }
+  .workshop-install {
+    padding-top: 8px;
+    gap: 7px;
+  }
+  .workshop-install [role="status"] {
+    font-size: 12px;
+  }
+  .workshop-slider {
+    margin-block: 8px;
+  }
+}
+@media (max-height: 380px) {
+  .workshop-screen .garasi-detail > div:first-child .garasi-kind {
+    display: none;
+  }
+  .workshop-screen .garasi-detail {
+    gap: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .workshop-camera {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -179,10 +180,10 @@ export function EasyJobsScene() {
       {/* Truk logistik yang mengirim kebutuhan pasar; kuli bongkar karung dari baknya. */}
       {/* Parked nose to the west, tailgate on the pickup point facing the stalls. */}
       <group position={[KULI_TRUCK[0] - 2.2, 0, KULI_TRUCK[2]]} rotation-y={-Math.PI / 2}>
-        <VehicleModel kind="truck" emptyBed color="#3f7a4f" />
+        <VehicleModel kind="truck" emptyBed cargoOpen color={ENGKEL_YELLOW} />
         {[-0.35, 0.35].map((x) =>
-          [-0.7, -1.3].map((z) => (
-            <mesh key={`${x}:${z}`} position={[x, 1.25, z]} castShadow>
+          [-2.44, -1.84].map((z) => (
+            <mesh key={`${x}:${z}`} position={[x, 1.185, z]} castShadow>
               <boxGeometry args={[0.55, 0.45, 0.5]} />
               <meshStandardMaterial color="#c9a46a" />
             </mesh>

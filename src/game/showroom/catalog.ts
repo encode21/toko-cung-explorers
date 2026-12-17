@@ -1,3 +1,4 @@
+import { ENGKEL_YELLOW, engkelStock, truckThumbnail } from "../vehicles/engkel.ts";
 import { dealerSlot } from "../delivery/model.ts";
 import type { GarasiSnapshot } from "../garasi/store";
 import type { OjekSnapshot } from "../ojek/store";
@@ -31,20 +32,20 @@ export type VehicleOffer = {
 
 // Public fleet models can be previewed even when no server catalog offers them for sale.
 const FLEET_PREVIEWS = {
-  "family-mpv": ["Sahabat Keluarga", "#c3c8cc", "sahabat"],
-  "luxury-van": ["Ningrat Lounge", "#14171b", "ningrat"],
-  "baja-ev": ["Baja EV", "#b1b5b8", "baja-ev"],
+  "family-mpv": [CAR_BLUEPRINTS["family-mpv"].name, CAR_BLUEPRINTS["family-mpv"].color, "sahabat"],
+  "luxury-van": ["Toyota Alphard 2025", "#f4f3ee", "ningrat"],
+  "baja-ev": [CAR_BLUEPRINTS["baja-ev"].name, CAR_BLUEPRINTS["baja-ev"].color, "baja-ev"],
   car: [CAR_BLUEPRINTS.car.name, "#547faa"],
   mpv: [CAR_BLUEPRINTS.mpv.name, "#eeeae4"],
   convertible: [CAR_BLUEPRINTS.convertible.name, "#d7604b"],
   "double-cabin": [CAR_BLUEPRINTS["double-cabin"].name, "#c1c5c8"],
-  angkot: [CAR_BLUEPRINTS.angkot.name, "#399481"],
+  angkot: [CAR_BLUEPRINTS.angkot.name, "#ffffff"],
   bajaj: ["Bajaj", "#dc702c"],
   jeepney: ["Jeepney", "#cd4932"],
   van: ["Van pengantaran", "#b93e45"],
   viar: ["Viar", "#e6a817"],
   pickup: [CAR_BLUEPRINTS.pickup.name, "#f4f1ea"],
-  truck: ["Truk Engkel", "#d6c471"],
+  truck: ["Truk Engkel", ENGKEL_YELLOW],
 } as const satisfies Partial<Record<VehicleKind, [string, string, string?]>>;
 
 function knownModel(model?: string): model is VehicleKind {
@@ -112,9 +113,9 @@ export function showroomVehicles(
       kind: "niaga",
       model,
       name: item.name,
-      color: item.color ?? FLEET_PREVIEWS[model][1],
+      color: model === "truck" ? engkelStock(item.id) : (item.color ?? FLEET_PREVIEWS[model][1]),
       category: `Niaga · ${item.capacity} dus`,
-      image: `/assets/vehicles/fleet/${model}.webp`,
+      image: model === "truck" ? truckThumbnail(item.id) : `/assets/vehicles/fleet/${model}.webp`,
       item: { price: item.price, blurb: item.description },
       owned: !!quote?.garasi.niaga?.some((owned) => owned.id === id),
       blocked:

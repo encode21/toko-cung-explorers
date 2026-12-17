@@ -1,0 +1,14 @@
+Toyota Alphard (2025) — geyges
+https://sketchfab.com/geyges
+https://sketchfab.com/3d-models/toyota-alphard-2025-22ff91c22fd84ef68384a8fa388b88d6
+SKETCHFAB Standard
+https://sketchfab.com/licenses
+
+Adaptasi untuk Toko Cung World
+Model diorientasikan ke arah jalan dan diskalakan seragam sesuai ukuran karakter.
+Panel, jok, lampu dan roda dikelompokkan. Geometri dan tekstur dioptimalkan
+untuk grafis standar dan ringan dengan kompresi Meshopt. Material, pijakan
+serta pilar kabin disesuaikan untuk tampilan di dalam game.
+Dua pintu depan, dua pintu geser, empat roda, kaliper, lampu depan dan lampu
+rem dapat bergerak atau berubah sesuai kondisi mobil. Gambar katalog ningrat.webp
+dirender dari versi standar.

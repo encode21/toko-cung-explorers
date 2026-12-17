@@ -1,9 +1,10 @@
 /** @jsxImportSource @/game/jsx */
+import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { Suspense, useEffect, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { CanvasTexture, SRGBColorSpace } from "three";
-import { SportCoupe } from "@/game/assets/coupes/SportCoupe";
-import { isCoupeModel } from "@/game/assets/coupes/coupe";
+import { GlbCar } from "@/game/assets/cars/GlbCar";
+import { isGlbCar } from "@/game/assets/cars/car";
 import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
 import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { StyledBatch } from "@/game/assets/StyledBatch";
@@ -12,6 +13,7 @@ import { vehicleParts, type VehicleKind } from "@/game/assets/vehicles";
 import type { Vec3 } from "@/game/world/layout";
 import { PEDESTRIAN_PAVING_Y } from "@/game/world/outdoor-layout";
 import { MOTOR_VENUE, SHOWROOM_LOT, SHOWROOM_ROOM, type ShowroomVenue } from "./layout";
+import { MotorWordmark } from "./MotorWordmark";
 import { SHOWROOM_MODELS } from "./models";
 
 /** Identitas per dealer; bangunan, pintu dan kaca etalase memakai geometri yang sama. */
@@ -23,8 +25,8 @@ interface FacadeTheme {
 }
 const THEMES: Record<ShowroomVenue["id"], FacadeTheme> = {
   motor: {
-    accent: "#da464b",
-    accentLight: "#ff766f",
+    accent: "#b68a5e",
+    accentLight: "#ffdeb0",
     sign: {
       bg: "#26323a",
       line: "#2e3c43",
@@ -34,7 +36,7 @@ const THEMES: Record<ShowroomVenue["id"], FacadeTheme> = {
     },
     stands: [
       ["cung-velocity", SHOWROOM_MODELS["cung-velocity"].color],
-      ["cung-imperial", SHOWROOM_MODELS["cung-imperial"].color],
+      ["cung-raptor", SHOWROOM_MODELS["cung-raptor"].color],
     ],
   },
   niaga: {
@@ -124,7 +126,7 @@ const stands = (theme: FacadeTheme) =>
     return {
       ...slot,
       vehicle,
-      car: isCoupeModel(vehicle[0]) ? null : vehicleParts(...vehicle),
+      car: isGlbCar(vehicle[0]) ? null : vehicleParts(...vehicle),
     };
   });
 const standParts = (coral: string) =>
@@ -134,31 +136,70 @@ const standParts = (coral: string) =>
     panel([x, 2.05, -1.25], [3.35, 3.65, 0.2], "#849193"),
     panel([x, 3.56, 1.32], [3.05, 0.1, 5.3], "#3d4a52"),
   ]);
-const architecturalPanels = ({ accent: coral, accentLight }: FacadeTheme): AssetPart[] => [
-  ...shell,
-  ...curvePanels,
-  ...standParts(coral),
-  // Thin canopy with coral edging, brushed steel brow and structural piers.
-  panel([0, 4.3, front + 0.27], [width + 0.32, 0.42, 0.98], "#1b222b"),
-  panel([0, 4.49, front + 0.756], [width + 0.32, 0.085, 0.05], silver),
-  panel([0, 4.1, front + 0.755], [width + 0.32, 0.07, 0.055], coral, "paint"),
-  panel([0, baseHeight + 0.11, front - 0.07], [width + 0.25, 0.24, 0.46], silver),
-  ...[-1, 1].flatMap((side) => [
-    panel([side * (width / 2 - 0.13), 2.06, front + 0.04], [0.26, 4.12, 0.32], metal),
-    panel([side * 2.17, 2.0, front + 0.035], [0.3, 4.0, 0.3], coral, "paint"),
-    panel([side * windowCenter, 0.17, front + 0.015], [windowWidth, 0.16, 0.23], metal),
-    panel([side * windowCenter, 2.04, front + 0.043], [0.075, 3.79, 0.1], metal),
-    ...[0.1, 0.55, 1].map((offset) =>
-      panel([side * (width / 2 + 0.035), 4.98 + offset, -1.6], [0.08, 0.08, 5.45], "#49525b"),
-    ),
-  ]),
-  // One tall accent fin ties the entry trim to the roof ornament.
-  panel([-2.66, 7.8, front + 0.095], [0.67, 7.45, 0.35], coral, "paint"),
-  panel([-2.97, 7.8, front + 0.283], [0.075, 7.45, 0.075], accentLight, "paint"),
-  ...Array.from({ length: 13 }, (_, i) =>
-    panel([-4.34, 4.83 + i * 0.236, front + 0.05], [2.35, 0.055, 0.13], "#46515b"),
-  ),
-];
+const architecturalPanels = (theme: FacadeTheme): AssetPart[] => {
+  const { accent: coral, accentLight } = theme;
+  const motor = theme === THEMES.motor;
+  return [
+    ...shell,
+    ...(motor ? [] : curvePanels),
+    ...standParts(coral),
+    // Thin canopy with illuminated edging, brushed steel brow and structural piers.
+    panel([0, 4.3, front + 0.27], [width + 0.32, 0.42, 0.98], "#1b222b"),
+    panel([0, 4.49, front + 0.756], [width + 0.32, 0.085, 0.05], silver),
+    panel([0, 4.1, front + 0.755], [width + 0.32, 0.07, 0.055], coral, "paint"),
+    panel([0, baseHeight + 0.11, front - 0.07], [width + 0.25, 0.24, 0.46], silver),
+    ...[-1, 1].flatMap((side) => [
+      panel([side * (width / 2 - 0.13), 2.06, front + 0.04], [0.26, 4.12, 0.32], metal),
+      panel([side * 2.17, 2.0, front + 0.035], [0.3, 4.0, 0.3], coral, "paint"),
+      panel([side * windowCenter, 0.17, front + 0.015], [windowWidth, 0.16, 0.23], metal),
+      ...(motor
+        ? []
+        : [panel([side * windowCenter, 2.04, front + 0.043], [0.075, 3.79, 0.1], metal)]),
+      ...[0.1, 0.55, 1].map((offset) =>
+        panel([side * (width / 2 + 0.035), 4.98 + offset, -1.6], [0.08, 0.08, 5.45], "#49525b"),
+      ),
+    ]),
+    ...(motor
+      ? [
+          panel([0, 10.34, 0], [11.88, 3.94, 9.22], "#29323b"),
+          panel([0, 10.34, front - 0.07], [11.74, 3.66, 0.12], "#50616c", "glass"),
+          panel([0, 12.36, 0], [12.18, 0.27, 9.75], dark),
+          panel([0, 12.22, front + 0.05], [12.12, 0.08, 0.12], accentLight, "paint"),
+          panel([0, 6.52, front + 0.12], [9.1, 2.13, 0.22], "#10151b"),
+          ...Array.from({ length: 19 }, (_, i) => ({
+            ...panel(
+              [(i - 9) * 0.594, 10.31, front + 0.045],
+              [0.112, 3.74, 0.33],
+              i % 6 === 0 ? coral : metal,
+            ),
+            rz: -0.2,
+          })),
+          ...[-1, 1].flatMap((side) => [
+            panel(
+              [0, 6.52 + side * 1.1, front + 0.244],
+              [9.12, 0.044, 0.055],
+              accentLight,
+              "paint",
+            ),
+            ...Array.from({ length: 6 }, (_, i) =>
+              panel(
+                [side * (4.83 + i * 0.18), 6.5, front + 0.12],
+                [0.064, 3.6, 0.34],
+                i % 2 === 0 ? coral : metal,
+              ),
+            ),
+          ]),
+        ]
+      : [
+          // One tall accent fin ties the entry trim to the roof ornament.
+          panel([-2.66, 7.8, front + 0.095], [0.67, 7.45, 0.35], coral, "paint"),
+          panel([-2.97, 7.8, front + 0.283], [0.075, 7.45, 0.075], accentLight, "paint"),
+          ...Array.from({ length: 13 }, (_, i) =>
+            panel([-4.34, 4.83 + i * 0.236, front + 0.05], [2.35, 0.055, 0.13], "#46515b"),
+          ),
+        ]),
+  ];
+};
 
 /** A local wordmark avoids a font download during city scene loading. */
 function ShowroomSign({ theme }: { theme: FacadeTheme }) {
@@ -224,40 +265,6 @@ function ShowroomSign({ theme }: { theme: FacadeTheme }) {
   );
 }
 
-const spokeParts: AssetPart[] = Array.from({ length: 5 }, (_, i) => {
-  const angle = (i * Math.PI * 2) / 5;
-  return [-0.21, 0.21].map((offset) => {
-    const theta = angle + offset;
-    return {
-      ...panel([-Math.sin(theta) * 0.62, Math.cos(theta) * 0.62, 0.12], [0.14, 0.89, 0.15], silver),
-      rz: theta,
-    };
-  });
-}).flat();
-
-function RoofWheel() {
-  return (
-    <group name="Cung Motor Roof Wheel" position={[curveCenter, 12.98, 2.09]} rotation-y={-0.12}>
-      <mesh castShadow>
-        <torusGeometry args={[1.12, 0.3, 8, 28]} />
-        <meshStandardMaterial color="#161b22" roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 0, 0.09]}>
-        <torusGeometry args={[0.895, 0.091, 6, 24]} />
-        <meshStandardMaterial color="#a9b9bc" roughness={0.28} metalness={0.4} />
-      </mesh>
-      <mesh position={[0, 0, 0.18]}>
-        <torusGeometry args={[0.245, 0.052, 6, 18]} />
-        <meshBasicMaterial color="#fc635f" />
-      </mesh>
-      <StyledBatch items={spokeParts} />
-    </group>
-  );
-}
-
-/** Mini truk di atap Cung Niaga, pengganti roda Cung Motor. */
-const roofTruck = vehicleParts("truck", "#e9a91f");
-
 export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue }) {
   const theme = THEMES[venue.id];
   const panels = useMemo(() => architecturalPanels(theme), [theme]);
@@ -270,35 +277,53 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
       rotation-y={lot.rotation}
     >
       <StyledBatch items={panels} />
-      <mesh
-        position={[curveCenter, curveTop + 0.055, 0]}
-        scale={[1, 1, curveRadiusZ / curveRadiusX]}
-        castShadow
-      >
-        <cylinderGeometry args={[curveRadiusX + 0.2, curveRadiusX + 0.2, 0.19, curveSegments]} />
-        <meshStandardMaterial color="#293139" roughness={0.47} metalness={0.25} />
-      </mesh>
-      <mesh
-        position={[curveCenter, curveTop + 0.193, 0]}
-        scale={[1, 1, curveRadiusZ / curveRadiusX]}
-      >
-        <cylinderGeometry args={[curveRadiusX + 0.07, curveRadiusX + 0.13, 0.08, curveSegments]} />
-        <meshStandardMaterial color="#c8d1d1" roughness={0.42} metalness={0.24} />
-      </mesh>
       {venue.id === "motor" ? (
-        <RoofWheel />
-      ) : (
-        <group position={[curveCenter, 12.08, 0.4]} rotation-y={-0.5} scale={0.62}>
-          <StyledBatch items={roofTruck} />
+        <group position={[0, 6.52, front + 0.24]}>
+          <MotorWordmark width={9} />
         </group>
+      ) : (
+        <>
+          <mesh
+            position={[curveCenter, curveTop + 0.055, 0]}
+            scale={[1, 1, curveRadiusZ / curveRadiusX]}
+            castShadow
+          >
+            <cylinderGeometry
+              args={[curveRadiusX + 0.2, curveRadiusX + 0.2, 0.19, curveSegments]}
+            />
+            <meshStandardMaterial color="#293139" roughness={0.47} metalness={0.25} />
+          </mesh>
+          <mesh
+            position={[curveCenter, curveTop + 0.193, 0]}
+            scale={[1, 1, curveRadiusZ / curveRadiusX]}
+          >
+            <cylinderGeometry
+              args={[curveRadiusX + 0.07, curveRadiusX + 0.13, 0.08, curveSegments]}
+            />
+            <meshStandardMaterial color="#c8d1d1" roughness={0.42} metalness={0.24} />
+          </mesh>
+
+          <group position={[curveCenter, 12.08, 0.4]} rotation-y={-0.5} scale={0.62}>
+            <Suspense fallback={null}>
+              <GlbCar model="truck" color={ENGKEL_YELLOW} />
+            </Suspense>
+          </group>
+          <ShowroomSign theme={theme} />
+        </>
       )}
-      <ShowroomSign theme={theme} />
       {standCars.map(({ x, rotation, car, vehicle: [model, color] }) => (
         <group key={x}>
           <mesh position={[x, 2.029, front + 0.048]} renderOrder={3}>
             <planeGeometry args={[windowWidth - 0.28, 3.69]} />
             <meshStandardMaterial color="#a0c4cc" transparent opacity={0.17} depthWrite={false} />
           </mesh>
+          {venue.id === "motor" &&
+            [-1, 1].map((side) => (
+              <mesh key={side} position={[x + side * 1.59, 2.02, -1.1]}>
+                <boxGeometry args={[0.045, 3.4, 0.05]} />
+                <meshBasicMaterial color="#ffe6ba" toneMapped={false} />
+              </mesh>
+            ))}
           <mesh position={[x, 3.51, 2.05]}>
             <boxGeometry args={[2.54, 0.055, 2.25]} />
             <meshBasicMaterial color="#fff2cf" />
@@ -307,11 +332,14 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
             <boxGeometry args={[2.9, 0.048, 0.11]} />
             <meshBasicMaterial color="#fff3df" />
           </mesh>
-          <group position={[x, 0.278, 1.37]} rotation-y={rotation}>
-            {isCoupeModel(model) ? (
+          <group
+            position={[x, 0.278, 1.37]}
+            rotation-y={model === "cung-raptor" ? -0.16 : rotation}
+          >
+            {isGlbCar(model) ? (
               <Suspense fallback={null}>
-                <group scale={0.88}>
-                  <SportCoupe model={model} color={color} />
+                <group scale={model === "cung-raptor" ? 0.75 : 0.88}>
+                  <GlbCar model={model} color={color} />
                 </group>
               </Suspense>
             ) : (

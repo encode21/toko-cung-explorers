@@ -94,11 +94,25 @@ export type PropKey = keyof typeof GAME_ASSETS.props;
 /** Kredit lisensi — wajib tetap ada. */
 export const ASSET_CREDITS = [
   {
-    pack: "mc laren 600lt",
-    creator: "Tarek.Hasan1",
+    pack: "Wuling Air EV",
+    creator: "AdityaEP",
+    license: "CC BY-NC 4.0",
+    source: "https://sketchfab.com/3d-models/wuling-air-ev-f23fc2561d0a401495d62b3c182a3683",
+    attribution: "/assets/vehicles/garage/wuling-air-ev.txt",
+  },
+  {
+    pack: "Honda Civic Type R",
+    creator: "Nieve5677",
     license: "CC BY 4.0",
-    source: "https://sketchfab.com/3d-models/mc-laren-600lt-74a1bde3dd2644e995161ec1b059b5e1",
-    attribution: "/assets/vehicles/showroom/mclaren-600lt.txt",
+    source: "https://sketchfab.com/3d-models/honda-civic-type-r-8579f726db9645d09b6f36e8391f03b3",
+    attribution: "/assets/vehicles/garage/civic-type-r.txt",
+  },
+  {
+    pack: "McLaren Spider",
+    creator: "SINNIK",
+    license: "CC BY 4.0",
+    source: "https://sketchfab.com/3d-models/mclaren-spider-10b474f26b2643be82ee26417ca78a0a",
+    attribution: "/assets/vehicles/showroom/mclaren-spider.txt",
   },
   {
     pack: "GTR-r34",
