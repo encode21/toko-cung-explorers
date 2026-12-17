@@ -19,7 +19,7 @@ import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
 import { ImpactBurst, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
-import { npcAirTime, npcKnockPower } from "@/game/traffic/npc-impact";
+import { npcKnockPower } from "@/game/traffic/npc-impact";
 import {
   advanceRide,
   bikeModel,
@@ -298,7 +298,7 @@ function ParkedVehicle({ vehicle: v }: { vehicle: RideVehicle }) {
           // A disabled or recovering pedestrian must never fall through to a solid crash.
           if (speed > 1.5 && npcKnocks.get(data.npcId)?.(vx, vz)) {
             const power = npcKnockPower(vx, vz);
-            playNpcHitSfx(Math.min(1, speed / 8), npcAirTime(power));
+            playNpcHitSfx(speed);
             rideJolt.level = Math.max(rideJolt.level, 0.25 * power);
             publishImpact(v, speed, at, !bike && speed >= HARD_IMPACT ? [dent(1)] : [], {
               id: data.npcId,

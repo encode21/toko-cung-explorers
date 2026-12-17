@@ -265,12 +265,23 @@ test("all wardrobe choices and profile colors survive the V3 adaptation independ
       assert.deepEqual(visibleItems(after), legacy, item.id);
       compared++;
     }
-    for (const [name, color] of Object.entries(config.colors))
+    for (const [name, color] of Object.entries(config.colors)) {
+      if (name === "glow") {
+        const trail = after.scene.getObjectByName("MotionTrail");
+        assert.equal(!!trail, config.aura !== "none", item.id);
+        if (trail) assert.equal(trail.material.uniforms.tint.value.getHexString(), color.slice(1));
+        assert.equal(
+          after.materials.get("glow").color.getHexString(),
+          config.colors.accessory.slice(1),
+        );
+        continue;
+      }
       assert.equal(
         after.materials.get(name).color.getHexString(),
         color.slice(1),
         `${item.id} ${name}`,
       );
+    }
   }
   after.apply(DEFAULT_EXPLORER, true);
   assert([...after.materials.values()].every((m) => m.color.getHexString() === "131b24"));

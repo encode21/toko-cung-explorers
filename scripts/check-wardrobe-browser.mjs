@@ -129,7 +129,7 @@ try {
       Math.abs(swatch.width - swatch.height) < 1 && swatch.width === 44,
       `compact swatches remain circular: ${JSON.stringify(swatch)}`,
     );
-    const glow = page.getByLabel("Cahaya & aura bebas");
+    const glow = page.getByLabel("Warna trailing bebas");
     await glow.fill("#cc66ee");
     assert.equal(
       await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.colors.glow),
@@ -311,12 +311,19 @@ try {
     assert.equal(wing.back, "seraph");
     assert.equal(wing.colors.backpack, "#fbfcff");
     await page.screenshot({ path: `${output}/wings-${width}x${height}.png` });
+    await page.getByRole("button", { name: "Trailing", exact: true }).click();
+    await page.getByRole("button", { name: "Coba Hujan Kelopak", exact: true }).click();
+    await page.waitForTimeout(350);
+    const trail = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
+    assert.equal(trail.aura, "sakura-rain");
+    assert.notEqual(trail.back, "seraph");
+    await page.screenshot({ path: `${output}/trail-${width}x${height}.png` });
     await page.getByRole("button", { name: "Set outfit", exact: true }).click();
     await page.getByRole("button", { name: "Coba Set Festival Sakura", exact: true }).click();
     await page.waitForTimeout(350);
     await page.screenshot({ path: `${output}/festival-${width}x${height}.png` });
     const preview = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
-    assert.equal(preview.aura, "sakura-rain");
+    assert.equal(preview.aura, "none");
     assert.equal(preview.back, "monarch");
     await page.getByRole("button", { name: "Coba Set Streetwear", exact: true }).click();
     await buy.click();
@@ -326,11 +333,21 @@ try {
       await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.top),
       "hoodie",
     );
+    await page.getByRole("button", { name: "Trailing", exact: true }).click();
+    await page.getByRole("button", { name: "Coba Hujan Kelopak", exact: true }).click();
+    await buy.click();
+    await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).click();
+    await page.getByRole("button", { name: "Pakai", exact: true }).click();
+    await page.getByRole("button", { name: "Set outfit", exact: true }).click();
+    await page.getByRole("button", { name: "Coba Set Streetwear", exact: true }).click();
     await page.getByRole("button", { name: "Lepas", exact: true }).click();
     assert.equal(
       await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.top),
       "tshirt",
     );
+    const restored = await page.evaluate(() => window.profile.getState().appearanceDraft.explorer);
+    assert.equal(restored.aura, trail.aura);
+    assert.equal(restored.colors.glow, trail.colors.glow);
     await page.getByRole("button", { name: "Kembali ke profil", exact: true }).click();
     assert(
       (await page.evaluate(() => window.wardrobeFixture.owned)).includes("hoodie"),

@@ -102,13 +102,13 @@ export function normalizeExplorer(raw: unknown): ExplorerAppearance {
 }
 export function equipExplorer(appearance: ExplorerAppearance, slot: ExplorerSlot, id: string) {
   const tint =
-    slot === "back" && id !== appearance.back
-      ? WARDROBE.find((item) => item.id === id && item.slot === slot)?.colors?.["backpack"]
+    (slot === "back" || slot === "aura") && id !== appearance[slot]
+      ? WARDROBE.find((item) => item.id === id && item.slot === slot)?.colors
       : undefined;
   return normalizeExplorer({
     ...appearance,
     [slot]: id,
-    ...(tint ? { colors: { ...appearance.colors, backpack: tint } } : {}),
+    ...(tint ? { colors: { ...appearance.colors, ...tint } } : {}),
     ...(slot === "headwear" && id !== "none"
       ? { audio: appearance.audio === "headphones" ? "none" : appearance.audio }
       : {}),

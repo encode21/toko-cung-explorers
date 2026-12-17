@@ -539,6 +539,20 @@
   height: 72px;
   margin: 0 0 4px;
 }
+.appearance-wardrobe-options .appearance-aura-badge {
+  position: absolute;
+  top: -3px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  border-radius: 10px;
+  background: #725196;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
 .appearance-wardrobe-options .appearance-owned-ribbon {
   position: absolute;
   left: -5px;

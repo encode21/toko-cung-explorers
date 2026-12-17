@@ -45,6 +45,7 @@ export default function AvatarPreview({
         <directionalLight position={[-3, 2, -2]} intensity={0.6} />
         <BaseAvatarV2
           playerAvatar
+          previewTrail
           avatar={avatar}
           character={character}
           animation={isChatEmoteAnimation(animation) ? animation : "Idle"}

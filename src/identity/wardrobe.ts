@@ -16,6 +16,7 @@ export interface WardrobeItem {
   label: string;
   price: number;
   wing?: boolean;
+  auraColor?: string;
   colors?: Record<string, string>;
   preset?: Partial<Record<WardrobeSlot, string>>;
 }
@@ -30,7 +31,8 @@ export const SLOT_LABELS: Record<WardrobeSlot | "set", string> = {
   audio: "Telinga & audio",
   neck: "Leher",
   back: "Tas & sayap",
-  aura: "Aura",
+  // Keep the persisted slot name for existing profiles and purchases.
+  aura: "Trailing",
   set: "Set outfit",
 };
 export const WARDROBE_SLOTS = Object.keys(SLOT_LABELS).filter((s) => s !== "set") as WardrobeSlot[];

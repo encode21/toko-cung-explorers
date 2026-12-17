@@ -1,4 +1,4 @@
-"""Modular outfits, wing panels and orbit ornaments. All sizes in Y-up bind space."""
+"""Modular outfits and wing panels. All sizes in Y-up bind space."""
 
 import itertools
 import runpy
@@ -45,7 +45,6 @@ SHOES = {
 }
 PINS = ["luna-pin", "cherry-pin", "butterfly-pin", "bolt-pin", "daisy-chain", "music-pin"]
 NECK = ["crystal-pendant", "pearl-strand", "star-tie"]
-AURAS = ["orbit", "moonrise", "sakura-rain", "stardust", "tempo", "frost"]
 
 
 def collection(group, api, tube):
@@ -481,36 +480,6 @@ def collection(group, api, tube):
                         bead("shirt", *xyz, 0.017)
             if code == "crystal-pendant":
                 star("glow", 0, 1.3, 0.226, 0.068, 4)
-    # Thin paths orbit below the knees. Larger ornaments stay clear of the face.
-    for code in AURAS:
-        start(code, "aura")
-        for j in range(2 if code in ("orbit", "tempo", "moonrise") else 1):
-            r = 0.599 + 0.093 * j
-            line(
-                "glow",
-                [
-                    (r * cos(a), 0.083 + 0.034 * j + 0.035 * sin(3 * a + j * pi), r * sin(a))
-                    for a in [i * TAU / 56 for i in range(57)]
-                ],
-                0.011,
-            )
-        for i in range(12):
-            a = i * TAU / 12
-            r = 0.646 + 0.076 * sin(3 * a)
-            x, z = r * cos(a), r * sin(a)
-            y = 0.186 + 0.278 * (i % 3) + 0.117 * cos(5 * a)
-            if code == "tempo" and i % 2 == 0:
-                note("glow", x, y, z, 0.083)
-            elif code == "sakura-rain" and i % 2 == 0:
-                flower("glow", x, y, z, 0.069)
-            elif code == "moonrise" and i % 3 == 0:
-                moon("glow", x, y, z, 0.087)
-            elif code == "frost" and i % 2 == 0:
-                star("glow", x, y, z, 0.079, 6)
-            elif code == "orbit":
-                bead("glow" if i % 2 else "shirt", x, y, z, 0.024 + 0.011 * (i % 3))
-            else:
-                star("glow" if i % 3 else "shirt", x, y, z, 0.046 + 0.019 * (i % 3), 4)
     for code, row in results.items():
         c = bpy.data.collections[code]
         row["layers"] = {

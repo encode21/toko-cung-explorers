@@ -434,7 +434,7 @@ function VehicleController({
       if (speed.current > 0.2 && vehicleOverlaps(p, pose) && actor.hit(pose, now)) {
         brakeUntil.current = now + 1.1;
         target = 0;
-        trafficAudio.emit("impact", p, { kind: vehicleKind });
+        trafficAudio.emit("pedestrian", p, pose);
       }
     }
     // Host: rem + tabrak pemain remote (posisi dari net state).
@@ -468,7 +468,7 @@ function VehicleController({
               event: "traffic-hit",
               payload: { to: rid, vx: v.x, vz: v.z, vy: v.y, kind },
             });
-          trafficAudio.emit("impact", p, { kind });
+          trafficAudio.emit("pedestrian", p, pose);
         }
       }
     }
@@ -518,7 +518,8 @@ function VehicleController({
         return;
       }
     }
-    if (target === 0 && speed.current > 1) trafficAudio.emit("brake", pose);
+    if (target === 0 && speed.current > 1 && now >= brakeUntil.current)
+      trafficAudio.emit("brake", pose);
     speed.current = approachSpeed(speed.current, target, dt);
     const advance = Math.min(speed.current * dt, signalGap, junctionGap);
     if (advance >= Math.min(signalGap, junctionGap)) speed.current = 0;

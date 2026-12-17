@@ -233,7 +233,8 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   const scene = prepared ? cloneSkeleton(source) : template(source).clone(true);
   // Rigid V2/V3 sources predate the extra cuts. Keep their base garments
   // visible when comparing a new profile on those rigs.
-  const legacyCuts = scene.getObjectByName("Socket_aura") ? null : new Set<string>();
+  const legacyCuts =
+    scene.getObjectByName("Body")?.userData["wardrobeVersion"] === 4 ? null : new Set<string>();
   const materials = new Map<string, T.MeshStandardMaterial>();
   scene.traverse((o) => {
     if (legacyCuts && o.userData["wardrobeId"]) legacyCuts.add(o.userData["wardrobeId"]);
@@ -321,8 +322,8 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
     }
     effects.apply(
       scene.getObjectByName("Socket_back")?.getObjectByName(config.back),
-      silhouette ? "none" : config.aura,
-      config.colors.glow,
+      config,
+      silhouette,
     );
   }
   return {

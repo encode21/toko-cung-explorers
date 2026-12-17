@@ -53,10 +53,14 @@ Object.assign(window, {
         );
         rig.updateProportions("Idle");
         rig.updateHair?.(1 / 30, 0, "HIGH");
+        const trail = !!cell.aura && cell.aura !== "none";
+        rig.updateEffects(1 / 30, "HIGH", false, trail);
+        rig.scene.getObjectByName("VisualAge")!.visible = !trail;
         scene.updateMatrixWorld(true);
         const target = rig.scene.getObjectByName("Head")!.getWorldPosition(new T.Vector3());
         target.y += 0.06;
         if (typeof cell.focus === "number") target.set(0, cell.focus, 0);
+        if (trail) target.set(-0.55, 1.13, -0.17);
         const distance = Number(cell.distance ?? 2.4);
         const angle = (Number(cell.angle ?? 0) * Math.PI) / 180;
         camera.position

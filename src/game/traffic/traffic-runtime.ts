@@ -10,7 +10,7 @@ import {
   type VehicleKind,
   type VehiclePose,
 } from "./traffic-math";
-import { playBrakeSfx, playImpactSfx } from "@/game/audio/sfx";
+import { playBrakeSfx, playImpactSfx, playNpcHitSfx } from "@/game/audio/sfx";
 
 export interface TrafficActor {
   solid?: boolean;
@@ -50,8 +50,8 @@ export const npcKnocks = new Map<string, (vx: number, vz: number) => boolean>();
 export const vehicleBlocks = (p: TrafficPoint) =>
   [...trafficVehicles.values()].some((v) => vehicleOverlaps(p, v, 0.6));
 
-export type TrafficAudioEvent = "brake" | "impact" | "engine";
-export type TrafficAudioMeta = { kind?: VehicleKind };
+export type TrafficAudioEvent = "brake" | "impact" | "pedestrian" | "engine";
+export type TrafficAudioMeta = { kind?: VehicleKind; speed?: number };
 
 /** Adapter SFX — impact/brake via Web Audio setelah gesture unlock. */
 export const trafficAudio = {
@@ -60,6 +60,7 @@ export const trafficAudio = {
     const level = distanceGain(Math.hypot(p.x - x, p.z - z), 24);
     if (level <= 0) return;
     if (event === "impact") void playImpactSfx(meta?.kind === "truck" ? "truck" : "car", level);
+    else if (event === "pedestrian") playNpcHitSfx(meta?.speed ?? 0, level);
     else if (event === "brake") void playBrakeSfx(level);
   },
 };

@@ -38,6 +38,7 @@ export function ExplorerAvatar({
   speed = 0,
   animation,
   groundToWorld,
+  previewTrail = false,
   silhouette,
   dancePlayerId,
   dance: choreography,
@@ -146,15 +147,16 @@ export function ExplorerAvatar({
       selfiePose.apply();
     sportPose?.(rig.scene);
     root.current?.getWorldPosition(world);
+    const distanceSq = world.distanceToSquared(camera.position);
     const tier = hairTier(
       useGameSettings.getState().graphics,
       useRenderBudget.getState(),
       LOW_QUALITY,
       capablePhone,
-      world.distanceToSquared(camera.position),
+      distanceSq,
     );
     rig.updateHair?.(dt, velocity.current, tier);
-    rig.updateEffects(dt, tier);
+    const stepping = distanceSq <= 14 ** 2 && /^(Carry)?(Walk|Run)$/.test(name);
     if (placement.current) {
       const grounded =
         groundToWorld &&
@@ -169,6 +171,7 @@ export function ExplorerAvatar({
       if (contact.current)
         contact.current.visible = !!grounded && /^(Carry)?(Idle|Walk|Run)$|^Wave$/.test(name);
     }
+    rig.updateEffects(dt, tier, stepping, previewTrail);
   });
   return (
     <group ref={root}>

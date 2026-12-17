@@ -63,6 +63,7 @@ export interface AvatarV2Props {
   fallback?: boolean;
   silhouette?: boolean;
   groundToWorld?: boolean;
+  previewTrail?: boolean;
   dancePlayerId?: string;
   /** Scripted choreography for event instructors. */
   dance?: DanceState;

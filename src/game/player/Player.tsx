@@ -1840,7 +1840,14 @@ export function Player() {
     if (isHomeRoom(p.x, p.z)) {
       const seat = sittingBench ?? nearbyHomeSeat(p);
       game.setNearby(seat ? { id: seat.id, label: seat.label, kind: "bench" } : null);
-      updateRoomCamera(p, delta, HOME_CAM_BOUNDS, sittingBench?.benchId === HOME_SOFA.benchId);
+      // Rapier interpolates the displayed body between physics ticks. Following
+      // the raw translation here makes the close camera run ahead every other frame.
+      const rendered = visual.current?.parent?.position;
+      const focus =
+        rendered && !sittingBench && rendered.distanceToSquared(v.focus.set(p.x, p.y, p.z)) < 1
+          ? rendered
+          : p; // A seat change or teleport can still have the previous render pose.
+      updateRoomCamera(focus, delta, HOME_CAM_BOUNDS, sittingBench?.benchId === HOME_SOFA.benchId);
       return;
     }
     if (warungRoom) {

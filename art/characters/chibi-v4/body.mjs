@@ -32,6 +32,7 @@ export function dress(scene, materials, body, hand) {
   for (const name of ["hem", "laces", "accessory", "glow"]) {
     materials.set(name, new T.MeshStandardMaterial({ name, roughness: 0.57 }));
   }
+  materials.get("glow").userData.dye = "accessory"; // Crystal pendant
   const spine = bone("Body");
   const head = bone("Head");
 
@@ -218,7 +219,7 @@ export function dress(scene, materials, body, hand) {
   for (const [name, dye] of [
     ["WingDye", "backpack"],
     ["WingSilk", null],
-    ["WingGlow", "glow"],
+    ["WingGlow", "backpack"],
   ]) {
     const feather = new T.MeshStandardMaterial({ name, vertexColors: true, roughness: 0.69 });
     if (dye) feather.userData.dye = dye;
@@ -232,9 +233,7 @@ export function dress(scene, materials, body, hand) {
   const pleat = find("PleatedSkirt");
   pleat.userData.wardrobeSlot = "bottom";
   pleat.userData.wardrobeId = "skirt-leggings";
-  const aura = new T.Group();
-  aura.name = "Socket_aura";
-  find("Body").add(aura);
+  find("Body").userData.wardrobeVersion = 4;
   for (const [id, { slot, base, layers }] of Object.entries(body.fashion)) {
     const reusable = base === "tights" ? "skirt-leggings" : base === "trousers" ? "jeans" : base;
     for (const o of baseGroups) {
@@ -302,7 +301,7 @@ export function dress(scene, materials, body, hand) {
           if (slot === "footwear") geo.applyMatrix4(parent.matrixWorld.clone().invert());
           const mesh = new T.Mesh(geo, materials.get(mat));
           mesh.name = name;
-          if (wings || slot === "aura") mesh.userData.effect = slot;
+          if (wings) mesh.userData.effect = slot;
           parent.add(mesh);
         }
       }

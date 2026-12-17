@@ -47,7 +47,7 @@ const colorLabels = {
   laces: "Tali & detail sepatu",
   accessory: "Ornamen & perhiasan",
   backpack: "Tas & sayap",
-  glow: "Cahaya & aura",
+  glow: "Warna trailing",
 };
 function tryItem(appearance: ExplorerAppearance, item: WardrobeItem): ExplorerAppearance {
   return item.preset
@@ -122,6 +122,18 @@ export function ExplorerWardrobe({
     onBack();
   };
   const synced = store.catalog.length > 0;
+  const wingAura = (item: WardrobeItem) =>
+    item.wing
+      ? item.auraColor
+      : item.preset?.back && WARDROBE.find((w) => w.id === item.preset?.back)?.auraColor;
+  const effectHint =
+    selected?.slot === "aura"
+      ? "Jejak muncul saat berjalan atau berlari."
+      : selected?.preset && selected.auraColor
+        ? "Aura aktif dengan atasan, bawahan, dan sepatu set ini."
+        : selected && wingAura(selected)
+          ? "Aura mengikuti kepakan sayap."
+          : null;
   const owned = (item: WardrobeItem) => itemOwned(item, store.owned, store.catalog);
   const worn = (item: WardrobeItem) =>
     item.preset
@@ -149,7 +161,12 @@ export function ExplorerWardrobe({
     if (!selected) return;
     let next: ExplorerAppearance;
     if (selected.preset) {
-      next = previousSet.current ?? normalizeExplorer(DEFAULT_EXPLORER);
+      const previous = previousSet.current ?? normalizeExplorer(DEFAULT_EXPLORER);
+      next = {
+        ...previous,
+        aura: equipped.current.aura,
+        colors: { ...previous.colors, glow: equipped.current.colors.glow },
+      };
       previousSet.current = null;
     } else {
       const slot = selected.slot as WardrobeSlot;
@@ -235,11 +252,12 @@ export function ExplorerWardrobe({
         }}
         title={selected?.label ?? "Buatlah karakter yang"}
         subtitle={
-          selected
+          effectHint ??
+          (selected
             ? trial
               ? "Coba gayamu sebelum dipakai."
               : "Penampilan pilihanmu."
-            : "sesuai dengan dirimu!"
+            : "sesuai dengan dirimu!")
         }
         preview={
           <Suspense fallback={<p>Memuat karakter…</p>}>
@@ -495,6 +513,13 @@ export function ExplorerWardrobe({
                       className="wardrobe-card appearance-item"
                       key={item.id}
                       aria-label={`Coba ${item.label}`}
+                      aria-description={
+                        item.preset && item.auraColor
+                          ? "Aura set"
+                          : wingAura(item)
+                            ? "Aura sayap"
+                            : undefined
+                      }
                       aria-pressed={selected?.id === item.id}
                       onClick={() => select(item)}
                     >
@@ -504,6 +529,11 @@ export function ExplorerWardrobe({
                           src={`/assets/wardrobe/${item.id}.png`}
                           alt={item.label}
                         />
+                        {(item.auraColor || wingAura(item)) && (
+                          <span className="appearance-aura-badge">
+                            <Sparkles size={11} aria-hidden /> Aura
+                          </span>
+                        )}
                         {mode === "shop" && synced && owned(item) && (
                           <span className="appearance-owned-ribbon">Dimiliki</span>
                         )}

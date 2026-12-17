@@ -192,23 +192,18 @@ export async function playImpactSfx(kind: VehicleKind = "car", level = 1) {
   thump(ctx, out, truck ? 72 : 95, (truck ? 0.5 : 0.32) * severity, truck ? 0.35 : 0.22);
 }
 
-/**
- * Hitting a pedestrian: a soft body thud on the bumper with a cloth rustle (no metal, no glass),
- * then the body landing on the road after `airTime` seconds.
- */
-let lastNpcHitAt = 0;
-export function playNpcHitSfx(level: number, airTime: number) {
+/** A single muffled contact for people. Ignore parking-speed nudges. */
+let lastNpcHitAt = -Infinity;
+export function playNpcHitSfx(speed: number, proximity = 1) {
+  const level = clamp01((Math.abs(speed) - 1) / 7) * clamp01(proximity);
+  if (level < 0.02) return;
   const ctx = getAudioContext();
   const nowMs = performance.now();
-  if (!ctx || !worldAudioAudible() || nowMs - lastNpcHitAt < 250) return;
+  if (!ctx || !worldAudioAudible() || nowMs - lastNpcHitAt < 400) return;
   lastNpcHitAt = nowMs;
   const out = audioBus("vehicle");
-  const l = clamp01(level);
-  thump(ctx, out, 78, 0.34 * (0.5 + l * 0.5), 0.16); // body against bumper
-  noiseBurst(ctx, out, 0.09, 0.16 * (0.5 + l * 0.5), 520); // padded, muffled contact
-  noiseBurst(ctx, out, 0.22, 0.05 * l, 2600, 0.02); // clothes rustle as the body flies
-  thump(ctx, out, 62, 0.26 * (0.4 + l * 0.6), 0.2, airTime); // landing on the asphalt
-  noiseBurst(ctx, out, 0.16, 0.12 * (0.4 + l * 0.6), 900, airTime); // scuff/slide
+  thump(ctx, out, 116, 0.11 * level, 0.105);
+  noiseBurst(ctx, out, 0.075, 0.055 * level, 780);
 }
 
 /** Short road scuff for nearby ambient traffic. Ridden vehicles use continuous tire contact. */

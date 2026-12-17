@@ -82,7 +82,7 @@ try {
       bottom: [0.59, 1.71, 11],
       footwear: [0.19, 1.16, 27],
       back: [1.23, 3.91, 177],
-      aura: [0.49, 3.06, 12],
+      aura: [1.12, 3.24, -14],
       set: [1.13, 4.69, 9],
       neck: [1.24, 1.27, 13],
       hairDecoration: [1.86, 1.48, -27],
@@ -123,9 +123,10 @@ try {
         distance,
         height: item.slot === "footwear" ? 0.21 : 0.07,
       };
+      const background = item.slot === "aura" || item.preset ? "#393059" : "#c3dde1";
       await page.evaluate(
-        (cell) => window.hairSheet.render([cell], 1, cell.aura ? "#554e71" : "#c3dde1"),
-        cell,
+        ({ cell, background }) => window.hairSheet.render([cell], 1, background),
+        { cell, background },
       );
       await page.screenshot({ path: `${root}public/assets/wardrobe/${id}.png` });
     }

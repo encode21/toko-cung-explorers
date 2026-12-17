@@ -4,7 +4,7 @@ Implemented on `feat/explorer-kit` in the frontend and adjacent Laravel `toko-cu
 
 ## Current chibi collection
 
-The V4 catalog has 100 individual items and 10 sets. Select a bag or wings under **Tas & sayap** and combine it with one of six effects under **Aura**. Clothing and accessories are available on either avatar. Under **Warna**, custom colors can be chosen separately for garment trim, bottom accents, shoe details, ornaments, wings and light. The complete inventory and point prices are defined in [the catalog](../src/identity/wardrobe-catalog.json). See the [Blender build instructions](../art/characters/chibi-v4/README.md) for authoring, thumbnails and compatibility. The original inventory below documents the initial release.
+The V4 catalog has 100 individual items and 10 sets. Select a bag or wings under **Tas & sayap** and choose an independent movement effect under **Trailing**. Four wings have a built-in aura. Four sets have an outfit aura when the matching top, bottom and footwear are worn together. These effects stack with a purchased trail. The existing profile field `aura` stores the trail ID to preserve ownership and saved selections. Clothing and accessories are available on either avatar. Under **Warna**, custom colors can be chosen separately for garment trim, bottom accents, shoe details, ornaments, wings and light. The complete inventory and point prices are defined in [the catalog](../src/identity/wardrobe-catalog.json). See the [Blender build instructions](../art/characters/chibi-v4/README.md) for authoring, thumbnails and compatibility. The original inventory below documents the initial release.
 
 ## What changed
 
