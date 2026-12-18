@@ -4,9 +4,11 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode }
 import {
   QuadraticBezierCurve3,
   TubeGeometry,
+  Quaternion,
   Vector3,
   type Group,
   type Mesh,
+  type Object3D,
   type Sprite,
 } from "three";
 import { useProfile } from "@/identity/profile-store";
@@ -24,7 +26,7 @@ import { dustStrength } from "./sand-material";
 import { useBromoTrip } from "./trip";
 
 /** The rider's feet hang this far above the ground. */
-export const SADDLE = 0.92;
+export const SADDLE = 1.1;
 const PUFFS = 8;
 /** Side, hip position, how far along its step: near hind, near fore, off hind, off fore. */
 const legs = [
@@ -35,22 +37,55 @@ const legs = [
 ] as const;
 const STRIDE = 1.35;
 /** Slack lead, measured from the bridle so the other end follows the guide on slopes. */
-const hand = new Vector3(0.52, -0.68, 0.56);
+const hand = new Vector3(0.52, -0.93, 0.5);
+/** Where the rope is tied on the bridle. */
+const BRIDLE = new Vector3(0.05, 1.67, 1.4);
 const rope = new TubeGeometry(
-  new QuadraticBezierCurve3(new Vector3(), new Vector3(0.25, -0.64, 0.25), hand),
+  new QuadraticBezierCurve3(new Vector3(), new Vector3(0.25, -0.85, 0.25), hand),
   10,
   0.012,
   5,
 );
 
+/** Rest-pose frame of a bone, with the swing axis expressed in its parent's frame. */
+type Joint = { bone: Object3D; rest: Quaternion; axis: Vector3 };
+const SWING = new Vector3(-1, 0, 0);
+const UP = new Vector3(0, 1, 0);
+/** Fore legs: shoulder, knee, hoof. Hind legs: thigh, stifle, hock, hoof. */
+const limbs = [
+  ["Thigh", "Calf", "HorseLink", "Foot"],
+  ["UpperArm", "Forearm", "Hand"],
+] as const;
+const side = (name: string, s: number) => `Bip001_${s > 0 ? "L" : "R"}_${name}_`;
+const q = new Quaternion();
+
 /** A saddled pony. It walks by itself whenever the group around it moves. */
 export function Horse({ children }: { children?: ReactNode }) {
   const root = useRef<Group>(null);
   const step = useRef({ at: new Vector3(), phase: 0, speed: 0 });
+  const rig = useRef<{ legs: Joint[][]; neck: Joint[]; tail: Joint } | null>(null);
   const here = useMemo(() => new Vector3(), []);
   useFrame(({ camera }, delta) => {
     const g = root.current;
     if (!g?.parent || delta <= 0) return;
+    if (!rig.current && g.getObjectByName("Bip001_Head_08")) {
+      g.updateWorldMatrix(true, true);
+      const world = g.getWorldQuaternion(new Quaternion());
+      const joint = (name: string, swing: Vector3): Joint => {
+        // The export numbers every bone, so match on the prefix.
+        let bone!: Object3D;
+        g.traverse((o) => void (o.name.startsWith(name) && (bone ??= o)));
+        const axis = swing.clone().applyQuaternion(world);
+        axis.applyQuaternion(bone.parent!.getWorldQuaternion(q).invert());
+        return { bone, rest: bone.quaternion.clone(), axis };
+      };
+      rig.current = {
+        legs: legs.map(([s, z]) => limbs[z > 0 ? 1 : 0].map((n) => joint(side(n, s), SWING))),
+        neck: ["Bip001_Neck_", "Bip001_Neck1_"].map((n) => joint(n, SWING)),
+        tail: joint("Tail_Bone001_", UP),
+      };
+    }
+    const r = rig.current;
     const s = step.current;
     g.parent.getWorldPosition(here);
     const moved = Math.hypot(here.x - s.at.x, here.z - s.at.z);
@@ -67,29 +102,37 @@ export function Horse({ children }: { children?: ReactNode }) {
     const turn = s.phase * Math.PI * 2;
     g.position.y = s.speed * (0.025 * Math.sin(turn * 2) - 0.03);
     g.rotation.x = s.speed * 0.018 * Math.sin(turn * 2 + 1);
+    if (!r) return;
+    const pose = (j: Joint, angle: number) =>
+      j.bone.quaternion.setFromAxisAngle(j.axis, angle).multiply(j.rest);
     legs.forEach(([, , offset], i) => {
-      const thigh = g.children[i]!,
-        shin = thigh.children[1]!;
       const p = (s.phase + offset) % 1;
       // The hoof stays down for the first 62% of the step, then swings forward bent.
       const air = Math.max(0, (p - 0.62) / 0.38);
       const reach = air ? -Math.cos(Math.PI * air) : 1 - (2 * p) / 0.62;
       const bend = Math.sin(Math.PI * air);
-      thigh.rotation.x = -s.speed * (0.4 * reach + 0.25 * bend);
-      shin.rotation.x = s.speed * 0.95 * bend;
+      const [top, mid, low, hoof] = r.legs[i]!;
+      pose(top!, s.speed * (0.4 * reach + 0.25 * bend));
+      pose(mid!, -s.speed * 0.95 * bend);
+      if (hoof) {
+        pose(low!, s.speed * 0.5 * bend);
+        pose(hoof, -s.speed * 0.3 * bend);
+      } else pose(low!, -s.speed * 0.3 * bend);
     });
+    pose(r.neck[0]!, s.speed * 0.06 * Math.sin(turn * 2));
+    pose(r.neck[1]!, s.speed * 0.04 * Math.sin(turn * 2 + 1));
+    pose(r.tail, 0.25 * Math.sin(turn + 2) * (0.3 + s.speed));
   });
   return (
     <group ref={root}>
-      {legs.map(([side, z]) => (
-        <group key={side + "" + z} position={[side * 0.145, 0.92, z]}>
-          <Model url="/assets/bromo/horse-thigh.glb" groundAlign={false} />
-          <group position-y={-0.42}>
-            <Model url="/assets/bromo/horse-shin.glb" groundAlign={false} />
-          </group>
-        </group>
-      ))}
-      <Model url="/assets/bromo/horse-body.glb" groundAlign={false} />
+      {/* Nose to +z, saddle bone over the origin, hooves on y = 0. */}
+      <Model
+        url="/assets/bromo/horse-rider.glb"
+        scale={0.4}
+        rotationY={-Math.PI / 2}
+        position={[0, 0.004, -0.024]}
+        groundAlign={false}
+      />
       {children}
     </group>
   );
@@ -160,14 +203,14 @@ function Film() {
     // The guide stands upright on the path, which can steepen between pony and guide.
     const walker = guide.current!;
     walker.rotation.x = pitch;
-    walker.position.set(0.75, 0, 1.75);
+    walker.position.set(0.75, 0, 1.9);
     walker.getWorldPosition(feet);
     const lift = elevation(feet.x, feet.z) + 0.1 - feet.y;
     walker.translateY(lift);
     const grip = 0.74 + lift;
     lead.current!.scale.set(
       1,
-      (grip * Math.cos(pitch) - 1.42) / hand.y,
+      (grip * Math.cos(pitch) - BRIDLE.y) / hand.y,
       1 + (grip * Math.sin(pitch)) / hand.z,
     );
     camera.position.set(...horseRide.eye);
@@ -196,7 +239,7 @@ function Film() {
         <Rider />
       </Horse>
       {/* The handler leads on foot, rope in hand. */}
-      <mesh ref={lead} geometry={rope} position={[0.05, 1.42, 1.2]}>
+      <mesh ref={lead} geometry={rope} position={BRIDLE}>
         <meshStandardMaterial color="#d9c9a3" />
       </mesh>
       <group ref={guide}>
