@@ -1,3 +1,4 @@
+import { inBromo } from "@/game/bromo/model";
 import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert } from "@/game/traffic/police";
 import { useMobility } from "@/game/mobility/store";
@@ -69,7 +70,16 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const district = JAKARTA_DISTRICTS.find(
     (d) => x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ,
   );
-  const street = gang ? "Jalan Kampung" : (guide.points[0]?.name ?? streetAt({ x, y, z }));
+  const bromo = inBromo(x, z);
+  const street = bromo
+    ? z > 2300
+      ? "Tol Malang"
+      : z > -1800 && x < -8000
+        ? "Malang • Jemplang"
+        : "Tengger"
+    : gang
+      ? "Jalan Kampung"
+      : (guide.points[0]?.name ?? streetAt({ x, y, z }));
   return (
     <div className="drive-ui">
       <button
@@ -88,11 +98,13 @@ export function DrivingHud({ touch }: { touch: boolean }) {
             ? "Gunung Cung"
             : gang
               ? "Kampung"
-              : (district?.name ?? "Jakarta")}
+              : bromo
+                ? "Bromo"
+                : (district?.name ?? "Jakarta")}
         </strong>
         <small>{pilot ? "Cung Air · EC 135" : street}</small>
       </button>
-      {!pilot && (
+      {!pilot && !bromo && (
         <div className="drive-nav" data-hud-control>
           {atPier ? (
             <>

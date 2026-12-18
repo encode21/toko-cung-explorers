@@ -14,11 +14,16 @@ const source = ts.transpileModule(
 
 function setup({ prolog = null, dungeonSpawn = null, gangOk = true } = {}) {
   const calls = [];
-  let game = { pendingTeleport: null };
+  const SPAWN = [0, 1.2, 12];
+  let game = { playerPos: SPAWN, pendingTeleport: null, requestTeleport: p => game.pendingTeleport=p };
   const exports = {};
   vm.runInNewContext(source, {
     exports,
-    useGame: { setState: (s) => (game = { ...game, ...s }) },
+    SPAWN,
+    inBromo: (x,z) => x < -1000 && z < -400,
+    resetVisit: () => {},
+    siteAt: () => null,
+    useGame: { getState: () => game, setState: (s) => (game = { ...game, ...s }) },
     enterHome: () => calls.push("home"),
     enterGang: async () => (calls.push("gang"), gangOk),
     isGangPosition: (x) => x >= 5900 && x <= 6100,
@@ -64,4 +69,16 @@ test("unsafe or owned placements are left alone", async () => {
   const failedGang = setup({ gangOk: false });
   await failedGang.apply(lease({ scene: "gang", position: [6010, 0.83, 2990] }));
   assert.equal(failedGang.game().pendingTeleport, null, "no gang data: stay at the city spawn");
+});
+
+test("Bromo requires a matching visit when rejoining or switching channels", async () => {
+  const s = setup();
+  const position=[-8522,851,-1814];
+  await s.apply(lease({scene:"bromo",position}));
+  assert.deepEqual(s.game().pendingTeleport,position);
+  await s.apply(lease(null));
+  assert.deepEqual(s.game().pendingTeleport,[0,1.2,12]);
+  const other=setup();
+  await other.apply(lease({scene:"city",position}));
+  assert.equal(other.game().pendingTeleport,null);
 });

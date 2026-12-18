@@ -1,3 +1,5 @@
+import { useBromoTrip } from "@/game/bromo/trip";
+import { inBromo, post } from "@/game/bromo/model";
 import { siteAt } from "@/game/venues/layout";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
@@ -81,6 +83,18 @@ export async function returnToSpawn() {
     useHud.setState({ principalPanel: null });
     useGame.setState({ sitting: false, sittingBenchId: null, overlay: "none", nearby: null });
     const position = useGame.getState().playerPos;
+    if (inBromo(position[0], position[2])) {
+      const vehicleId = useBromoTrip.getState().vehicleId;
+      const p = useMobility
+        .getState()
+        .vehicles?.find((v) => v.id === vehicleId && inBromo(v.pose.x, v.pose.z))?.pose;
+      useGame
+        .getState()
+        .requestTeleport(
+          p ? [p.x + 3 * Math.cos(p.yaw), p.y + 1.5, p.z - 3 * Math.sin(p.yaw)] : [...post],
+        );
+      return;
+    }
     const site = siteAt(position[0], position[2]);
     if (site) {
       useGame.getState().requestTeleport(site.spawn);

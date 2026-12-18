@@ -1,3 +1,4 @@
+import { inBromo } from "@/game/bromo/model";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import type { ApproachOrigin } from "./boarding";
 import { rideSpeedLimit } from "./performance";
@@ -417,7 +418,7 @@ export function ownVehicle() {
 export function vehicleHeartbeat() {
   const v = ownVehicle();
   return v?.occupants.some((s) => s.seat === 0 && s.connectionId === connectionId)
-    ? renderedVehicles.get(v.id)
+    ? (vehicleJumps.get(v.id) ?? renderedVehicles.get(v.id))
     : undefined;
 }
 export function handleVehiclePose(raw: unknown) {
@@ -453,7 +454,7 @@ export function handleVehiclePose(raw: unknown) {
     Math.abs(pose.x) > 10000 ||
     Math.abs(pose.z) > 10000 ||
     pose.y < -4 ||
-    pose.y > 20 ||
+    pose.y > (inBromo(pose.x, pose.z) ? 1300 : 20) ||
     Math.abs(pose.yaw) > Math.PI ||
     pose.speed < -4 ||
     pose.speed > rideSpeedLimit(v.model) ||

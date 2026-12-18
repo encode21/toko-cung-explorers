@@ -70,6 +70,12 @@ export const EXPANSION_DESTINATIONS = [
   ...WORKSHOPS,
   ...ALL_SITES,
   {
+    id: "venue-bromo",
+    label: "Gerbang Tol Cawang",
+    detail: "Bawa mobil pribadi atau ikut teman menuju Malang dan Bromo.",
+    position: [676, 0, 17],
+  },
+  {
     id: "venue-mampang",
     label: "Mampang",
     detail: "Jl. Mampang Prapatan, pusat kota di utara Toko Cung.",

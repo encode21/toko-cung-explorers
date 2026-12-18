@@ -31,6 +31,7 @@ const fleet = {
   // Utility vehicles and older room models that can still be driven.
   viar: car(64, 3.1),
   bajaj: car(68, 3.3),
+  "bromo-jeep": car(86, 5.6),
   jeepney: car(72, 3.4),
   angkot: car(76, 3.6),
   truck: car(82, 3.5),

@@ -1,3 +1,5 @@
+import { useGame } from "@/state/game-store";
+import { inBromo } from "../bromo/model";
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { create } from "zustand";
@@ -33,6 +35,7 @@ export function AdaptiveQuality() {
   const tier = useRenderBudget((s) => s.tier);
   const camera = useThree((s) => s.camera);
   const mountain = useMountainLocation();
+  const bromo = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
   const sample = useRef({ elapsed: 0, frames: 0, lastChange: 0 });
   useEffect(() => {
     useRenderBudget.setState({
@@ -42,9 +45,9 @@ export function AdaptiveQuality() {
     sample.current = { elapsed: 0, frames: 0, lastChange: performance.now() };
   }, [quality]);
   useEffect(() => {
-    camera.far = outdoorViewDistance(mountain, tier === "LOW").far;
+    camera.far = bromo ? 28500 : outdoorViewDistance(mountain, tier === "LOW").far;
     camera.updateProjectionMatrix();
-  }, [tier, camera, mountain]);
+  }, [tier, camera, mountain, bromo]);
   useFrame(({ gl, scene, camera: view }, delta) => {
     if (document.hidden || delta > 0.5) {
       sample.current.elapsed = 0;

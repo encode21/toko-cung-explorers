@@ -1,3 +1,4 @@
+import { inBromo } from "../bromo/model";
 import { siteAt } from "@/game/venues/layout";
 import { useEffect, useRef } from "react";
 import { useProfile } from "@/identity/profile-store";
@@ -31,6 +32,7 @@ export function GameCoreRuntime() {
       if (
         useGameCore.getState().snapshot &&
         useChannels.getState().playing &&
+        !inBromo(useGame.getState().playerPos[0], useGame.getState().playerPos[2]) &&
         !siteAt(useGame.getState().playerPos[0], useGame.getState().playerPos[2]) &&
         !useGame.getState().pendingTeleport
       )

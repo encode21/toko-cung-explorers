@@ -1,3 +1,5 @@
+import { inBromo } from "@/game/bromo/model";
+import { SPAWN } from "@/game/world/layout";
 import { arrive, resetVisit } from "@/game/venues/store";
 import { siteAt } from "@/game/venues/layout";
 import type { ChannelLease } from "@/services/world/contracts";
@@ -29,7 +31,9 @@ export async function applyResume(lease: ChannelLease) {
   }
   if (previous) game.requestTeleport(previous.returnPoint);
   const r = lease.resume;
-  if (!r || resumedFor === lease.playerId) return;
+  // A Bromo rental and its vehicles belong to one channel only.
+  if (inBromo(current[0], current[2]) && r?.scene !== "bromo") game.requestTeleport([...SPAWN]);
+  if (!r || (resumedFor === lease.playerId && r.scene !== "bromo")) return;
   resumedFor = lease.playerId;
   if (useDungeon.getState().spawn) return;
   // The prolog places room and gang steps itself.
@@ -44,7 +48,11 @@ export async function applyResume(lease: ChannelLease) {
     // shortcut: a player who left while visiting another gang resumes in their own gang.
     if ((await enterGang()) && pos && isGangPosition(pos[0], pos[2]))
       useGame.setState({ pendingTeleport: pos });
-  } else if (pos && !isMountainPosition(pos[0], pos[2])) {
+  } else if (
+    pos &&
+    !isMountainPosition(pos[0], pos[2]) &&
+    inBromo(pos[0], pos[2]) === (r.scene === "bromo")
+  ) {
     useGame.setState({ waypoint: null, pendingTeleport: [pos[0], pos[1], pos[2]] });
   }
 }

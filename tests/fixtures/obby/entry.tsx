@@ -1,4 +1,7 @@
 import { createSnapshot } from "../warung/data";
+import BromoScene from "@/game/bromo/BromoScene";
+import { inBromo, loadBromo, elevation } from "@/game/bromo/model";
+import { TollGate } from "@/game/bromo/TollGate";
 import { useGang } from "@/game/gang/store";
 import { useNpcScript } from "@/game/npc/scripts";
 import { WorldEntryMarkers } from "@/game/world/WorldEntryMarkers";
@@ -43,6 +46,8 @@ import {
 } from "@react-three/rapier";
 import { Player } from "@/game/player/Player";
 import { WORLD_GRAVITY } from "@/game/player/movement";
+import { SceneEnvironment } from "@/game/time/SceneEnvironment";
+import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { FishingSpot } from "@/game/fishing/FishingSpot";
 import { EasyJobsScene } from "@/game/easyjobs/EasyJobsScene";
@@ -111,6 +116,8 @@ const showWarung = new URLSearchParams(location.search).has("warung-delivery");
 const gangLife = new URLSearchParams(location.search).has("gang-life");
 const showGang = new URLSearchParams(location.search).has("gang");
 // gang-drive: start in the city with gang data loaded (gate at the real city spot); scenes switch on useGang like GameCanvas.
+const bromoTrip = new URLSearchParams(location.search).has("bromo");
+if(bromoTrip) {await loadBromo(); qa.elevation=elevation;}
 const gangDrive = new URLSearchParams(location.search).has("gang-drive");
 if (showGang) startGangFixture();
 qa.loadCityGang = () => {
@@ -283,6 +290,7 @@ function Probe() {
 
 function Fixture() {
   const viewport = useWorldViewport();
+  const bromo=useGame(s=>bromoTrip&&inBromo(s.playerPos[0],s.playerPos[2]));
   const gangInside = useGang((s) => gangDrive && s.inside !== null);
   return (
     <main
@@ -291,18 +299,21 @@ function Fixture() {
       data-game-ui-root
       style={{ height: "100dvh" }}
     >
-      <Canvas camera={{ position: [30, 8, -7], fov: 55 }} dpr={1}>
+      <Canvas camera={{ position: [30, 8, -7], far:bromoTrip ? 28500:2000, fov: 55 }} dpr={1}>
         <color attach="background" args={["#a4dfee"]} />
-        <ambientLight intensity={1.8} />
-        <directionalLight position={[25, 35, 6]} intensity={2.2} />
+        {bromo ? <><fog attach="fog" args={["#a4dfee",800,22500]}/><SceneEnvironment outdoor/><SkyEnvironment/></> : <>
+          <ambientLight intensity={1.8} />
+          <directionalLight position={[25, 35, 6]} intensity={2.2} />
+        </>}
         <Suspense fallback={null}>
-          <Physics gravity={[0, WORLD_GRAVITY, 0]} timeStep={LOW_QUALITY ? 1 / 30 : 1 / 60}>
-            {showWarung ? <WarungScene /> : showGang || gangInside ? <><GangScene />{gangLife && <WorldEntryMarkers area="gang" />}{gangDrive && <PlayerVehicles />}</> : showWorld ? (
+          <Physics key={bromo?"bromo":"main"} gravity={[0, WORLD_GRAVITY, 0]} timeStep={LOW_QUALITY ? 1 / 30 : 1 / 60}>
+            {bromo ? <><BromoScene/><PlayerVehicles bromo/></> : showWarung ? <WarungScene /> : showGang || gangInside ? <><GangScene />{gangLife && <WorldEntryMarkers area="gang" />}{gangDrive && <PlayerVehicles />}</> : showWorld ? (
               <>
                 <OutdoorNeighborhood />
                 <HalteJpo />
                 {!truckFixture && !vehicleFixture && <TokoCung />}
                 {gangDrive && <GangGate />}
+                {bromoTrip && <TollGate city/>}
                 {(truckFixture || vehicleFixture) && <><TokoCung /><AuthoredNpcs /><Npcs /><ActivityProps /><NakamaOps /><WarehouseReceiveDock /><SupplierTempPost /><PrincipalBuilding /><ClubFacade /><ClubScene /></>}
                 {!truckFixture && <ConcertSet />}
               </>
@@ -315,7 +326,7 @@ function Fixture() {
                 </mesh>
               </RigidBody>
             )}
-            {!showGang && !showWarung && <><FishingSpot /><SwimmingBeach /></>}
+            {!bromo && !showGang && !showWarung && <><FishingSpot /><SwimmingBeach /></>}
             {new URLSearchParams(location.search).has("fishing") && <EasyJobsScene />}
             <QuestGuidance />
             <Player />

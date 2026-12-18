@@ -1,3 +1,5 @@
+import { useBromoTrip } from "@/game/bromo/trip";
+import { inBromo } from "@/game/bromo/model";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
 import { basketballCamera } from "@/game/venues/basketball-motion";
@@ -54,6 +56,8 @@ import {
   useVehicleInput,
   renderedVehicles,
   vehicleExits,
+  vehicleJumps,
+  remoteVehiclePose,
 } from "@/game/vehicles/runtime";
 import { rideSeatPose, type RidePose } from "@/game/vehicles/model";
 /** @jsxImportSource @/game/jsx */
@@ -815,6 +819,7 @@ export function Player() {
         monas >= 0 ||
         !!targetGate ||
         elevated ||
+        inBromo(target[0], target[2]) ||
         mountainTarget ||
         helipadTarget ||
         BRT_STOPS.some((s) => Math.hypot(target[0] - s.board[0], target[2] - s.board[2]) < 0.1) ||
@@ -1065,7 +1070,9 @@ export function Player() {
         ? renderedTruck.ready
           ? { ...drivingTruck, ...renderedTruck }
           : drivingTruck
-        : (renderedVehicles.get(ridingVehicle!.id) ?? ridingVehicle!.pose);
+        : (renderedVehicles.get(ridingVehicle!.id) ??
+          vehicleJumps.get(ridingVehicle!.id) ??
+          remoteVehiclePose(ridingVehicle!));
       const seat = ridingVehicle?.occupants.find((s) => s.connectionId === playerId);
       const drives = !!drivingTruck || seat?.seat === 0;
       const engineOn = !ridingVehicle || vehicleEngineOn(ridingVehicle);
@@ -1379,6 +1386,7 @@ export function Player() {
     if (
       !recovering &&
       !impact.current.recovered &&
+      !inBromo(rb.translation().x, rb.translation().z) &&
       !isMountainPosition(rb.translation().x, rb.translation().z) &&
       !(useClub.getState().inside && !useClub.getState().outdoor) &&
       warungSlotAt(rb.translation().x, rb.translation().z) < 0 &&
@@ -1503,6 +1511,7 @@ export function Player() {
       recovering ||
       (useClub.getState().inside && !useClub.getState().outdoor) ||
       isDungeonRoom() ||
+      inBromo(rb.translation().x, rb.translation().z) ||
       isGangPosition(rb.translation().x, rb.translation().z) ||
       isHomeRoom(rb.translation().x, rb.translation().z) ||
       inShowroom ||
@@ -1620,7 +1629,9 @@ export function Player() {
     if (wading) speed *= floodSpeedFactor(weather.flood);
     speed *= tiredSpeedFactor(useEnergy.getState().tired);
     const water =
-      !isDungeonRoom() && !(useClub.getState().inside && !useClub.getState().outdoor)
+      !isDungeonRoom() &&
+      !(useClub.getState().inside && !useClub.getState().outdoor) &&
+      !inBromo(wp.x, wp.z)
         ? waterAt(wp.x, wp.z)
         : null;
     const swimming =
@@ -2314,6 +2325,10 @@ export function Player() {
       if (!photo.ready) usePhoto.setState({ ready: true });
     }
 
+    if (useBromoTrip.getState().panorama && !photoActive) {
+      camera.position.set(-5590, 1263, -9620);
+      camera.lookAt(-5540, 884, -5670);
+    }
     applyPrologCamera(camera);
 
     let best: NearbyTarget | null = null;

@@ -168,11 +168,10 @@ function RemoteAvatar({
         <PlayerChatBubble senderId={id} />
         <MotionClip id={id} speedRef={gait} animRef={poseAnim} />
       </group>
-      <PersonCollider
-        target={ref}
-        escapeOverlap
-        disabled={carried || driving || riding || racing}
-      />
+      {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
+      {!riding && (
+        <PersonCollider target={ref} escapeOverlap disabled={carried || driving || racing} />
+      )}
     </>
   );
 }

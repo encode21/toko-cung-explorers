@@ -26,7 +26,10 @@ export interface ChannelLease {
   realtimeToken: string;
   visit?: { venue: string; visitId: string; courts: number } | null;
   /** Re-entry spot (null: first visit or a dungeon room). position null = the Rumah's default spot. */
-  resume?: { scene: "city" | "gang" | "home"; position: [number, number, number] | null } | null;
+  resume?: {
+    scene: "city" | "gang" | "home" | "bromo";
+    position: [number, number, number] | null;
+  } | null;
 }
 export type Json = null | string | number | boolean | Json[] | { [key: string]: Json };
 export type WorldOperation =
@@ -46,6 +49,7 @@ export type WorldOperation =
   | "buy-cosmetic"
   | "targets"
   | "save-targets"
+  | "bromo"
   | "mountain"
   | "minigames"
   | "venues"

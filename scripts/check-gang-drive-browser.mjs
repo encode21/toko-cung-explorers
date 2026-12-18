@@ -11,7 +11,8 @@ import assert from "node:assert/strict";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
 const qa = root + "/tests/fixtures/obby";
-const output = process.env.QA_OUTPUT || root + "/docs/qa/gang-drive";
+const bromo = process.argv.includes("--bromo");
+const output = process.env.QA_OUTPUT || root + (bromo ? "/docs/qa/bromo" : "/docs/qa/gang-drive");
 const backend = process.env.WORLD_QA_BACKEND;
 if (!backend) throw new Error("Set WORLD_QA_BACKEND to the local backend checkout");
 const database = (await mkdtemp(tmpdir() + "/tokocung-world-qa-")) + "/test.sqlite";
@@ -109,6 +110,9 @@ try {
     viewport: { width: 844, height: 390 },
     hasTouch: true,
   });
+  if (bromo) {
+    await (await import("./check-bromo-browser.mjs")).checkTrip(context, port, output);
+  } else {
   const page = await context.newPage();
   const rider = await context.newPage();
   rider.on("pageerror", (e) => errors.push(e.message));
@@ -233,6 +237,7 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
   console.log("PASS: through road stays clear, driver and passenger cross both portals, then the empty shared bike returns to parking");
+  }
 } finally {
   await browser?.close();
   await server.close();

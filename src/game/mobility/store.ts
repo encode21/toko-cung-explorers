@@ -28,7 +28,14 @@ import { ACTIVE_STALE_MS, IDLE_POLL_MS, IDLE_STALE_MS, mobilityPollActive } from
 
 const baseRideModels = RIDE_MODELS.filter((model) => !isShowroomModel(model));
 /** Added after the showroom models; an older server rejects every request that lists them. */
-const NEWER_MODELS: readonly string[] = ["viar", "truck", "baja-ev", "cung-raptor", "cung-m4-csl"];
+const NEWER_MODELS: readonly string[] = [
+  "bromo-jeep",
+  "viar",
+  "truck",
+  "baja-ev",
+  "cung-raptor",
+  "cung-m4-csl",
+];
 
 /** Only send models the server knows, so a frontend release ahead of the backend keeps vehicles working. */
 function supportedRideModels() {

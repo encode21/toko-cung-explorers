@@ -1,0 +1,353 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CarFront, Mountain } from "lucide-react";
+import { useChannels, connectionId } from "@/net/channel-store";
+import { worldRequest } from "@/services/world/client";
+import { useGame } from "@/state/game-store";
+import { useHud } from "@/state/hud-store";
+import { showSpending } from "@/state/spending";
+import { useWarung } from "@/game/warung/store";
+import { useBromoTrip } from "@/game/bromo/trip";
+import { atPost, canExploreBromo, inBromo, landmarks } from "@/game/bromo/model";
+import { mobilityCommand, useMobility } from "@/game/mobility/store";
+import { vehicleFor } from "@/game/vehicles/model";
+import { GameButton, GameModal } from "../game-ui/GamePanel";
+import "./bromo.css";
+
+type Person = { id: string; name: string };
+type Rental = {
+  carId: string;
+  trip: string | null;
+  revision: number;
+  price: number;
+  paid: boolean;
+  split: boolean;
+  party: (Person & { amount: number | null; me: boolean; driver: boolean })[];
+  others: Person[];
+  wait: number;
+  driverOnline: boolean;
+  cash: number | null;
+  savings: number;
+};
+const money = (amount: number) => "Rp" + amount.toLocaleString("id-ID");
+
+export function BromoHud() {
+  const room = useChannels((s) => s.lease?.channel);
+  const inside = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
+  return room && inside ? <BromoRental key={room} room={room} /> : null;
+}
+
+function BromoRental({ room }: { room: string }) {
+  const [r, set] = useState<Rental>();
+  const [open, show] = useState(false);
+  const [amount, pledge] = useState("");
+  const [busy, block] = useState(false);
+  const [error, fail] = useState("");
+  const sheet = useHud((s) => s.sheet);
+  const pos = useGame((s) => s.playerPos);
+  const here = atPost(pos[0], pos[2]);
+  const panorama = useBromoTrip((s) => s.panorama);
+  const ride = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
+  const jeep = useMobility((s) => s.vehicles?.find((v) => v.id === r?.trip));
+  const vehicleId = useMobility(
+    (s) =>
+      s.vehicles?.find(
+        (v) =>
+          v.id === (r?.paid ? r.trip : r?.carId) &&
+          canExploreBromo(v) &&
+          inBromo(v.pose.x, v.pose.z),
+      )?.id ?? null,
+  );
+  useEffect(() => {
+    useBromoTrip.setState({ vehicleId });
+  }, [vehicleId]);
+  const summit = !ride && !sheet && Math.hypot(pos[0] + 5610, pos[2] + 9650) < 45;
+  useEffect(() => {
+    if (!summit) useBromoTrip.setState({ panorama: false });
+  }, [summit]);
+  useEffect(() => () => useBromoTrip.setState({ panorama: false, vehicleId: null }), []);
+  const pending = useRef<"read" | "write" | null>(null);
+  const last = useRef<Rental | undefined>(undefined);
+  const send = useCallback(
+    async (action: string, extra: Record<string, unknown> = {}) => {
+      const read = action === "read";
+      if (pending.current === "write" || (read && pending.current)) return;
+      pending.current = read ? "read" : "write";
+      if (!read) {
+        block(true);
+        fail("");
+      }
+      try {
+        const prev = last.current;
+        const next = await worldRequest<Rental>("bromo", {
+          action,
+          room,
+          connectionId,
+          ...(prev?.trip ? { trip: prev.trip } : {}),
+          ...extra,
+        });
+        if (useChannels.getState().lease?.channel !== room || (read && pending.current !== "read"))
+          return;
+        const me = next.party.find((p) => p.me);
+        if (next.paid && (!prev?.paid || prev.trip !== next.trip)) {
+          useWarung.setState((w) => ({
+            data: w.data
+              ? {
+                  ...w.data,
+                  savings: next.savings,
+                  warung:
+                    w.data.warung && next.cash !== null
+                      ? { ...w.data.warung, cash: next.cash }
+                      : w.data.warung,
+                }
+              : w.data,
+          }));
+          if (me && !me.driver && me.amount && prev?.trip === next.trip)
+            showSpending({
+              amount: me.amount,
+              wallet: next.cash === null ? "savings" : "cash",
+              reason: "Sewa jip Bromo",
+            });
+          useGame.getState().setToast("Jip siap. Sopir naik dahulu, lalu ajak anggota rombongan.");
+          show(false);
+          void mobilityCommand("read");
+        }
+        if (next.trip !== prev?.trip) {
+          pledge("");
+          if (me && !me.driver && !next.paid) show(true);
+        }
+        if (action === "return" || action === "decline" || action === "cancel") {
+          show(false);
+          void mobilityCommand("read");
+        }
+        if (action === "takeover") void mobilityCommand("read");
+        if (!next.trip && prev?.trip) show(false);
+        last.current = next;
+        set(next);
+      } catch (e) {
+        if (!read || !last.current)
+          fail(e instanceof Error ? e.message : "Belum tersambung ke pos.");
+      } finally {
+        if (!read || pending.current === "read") {
+          pending.current = null;
+          block(false);
+        }
+      }
+    },
+    [room],
+  );
+  useEffect(() => {
+    const first = setTimeout(() => void send("read"), here ? 250 : 2500);
+    const timer = setInterval(
+      () => {
+        if (here || last.current?.trip || !last.current) void send("read");
+      },
+      here ? 2500 : 6000,
+    );
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [here, send]);
+  const me = r?.party.find((p) => p.me);
+  const due =
+    (r?.price ?? 0) - (r?.party.reduce((a, p) => a + (p.driver ? 0 : (p.amount ?? 0)), 0) ?? 0);
+  const target = landmarks.reduce((a, b) =>
+    Math.hypot(pos[0] - a[1], pos[2] - a[2]) < Math.hypot(pos[0] - b[1], pos[2] - b[2]) ? a : b,
+  );
+  const canOpen = !ride && (here || !!r?.trip);
+  if (sheet) return null;
+  return (
+    <>
+      <div className="bromo-hud" data-panorama={panorama || undefined} data-hud-control>
+        {summit && (
+          <GameButton onClick={() => useBromoTrip.setState({ panorama: !panorama })}>
+            <Mountain size={16} />
+            {panorama ? "Tutup panorama" : "Lihat panorama"}
+          </GameButton>
+        )}
+        {!panorama &&
+          (canOpen ? (
+            <GameButton
+              onClick={() => {
+                fail("");
+                show(true);
+                void send("read");
+              }}
+            >
+              <CarFront size={18} />
+              {!r?.trip
+                ? "Sewa jip"
+                : !r.paid
+                  ? "Rombongan"
+                  : me?.driver && here
+                    ? "Kembalikan jip"
+                    : "Jip Bromo"}
+            </GameButton>
+          ) : (
+            <span>
+              <Mountain size={16} />
+              {here && ride?.model === "cung-raptor" && ride.personal
+                ? "Raptor • Lanjut tanpa sewa"
+                : pos[2] > 2380
+                  ? "Tol • Malang"
+                  : target[0]}
+            </span>
+          ))}
+      </div>
+      {canOpen && open && (
+        <GameModal
+          className="game-light bromo-panel"
+          title="Jip Bromo"
+          subtitle="Pos Jemplang • Maksimal 6 orang"
+          onClose={() => {
+            if (!busy) show(false);
+          }}
+        >
+          {!r ? (
+            <p role="status">Menghubungkan ke pos…</p>
+          ) : (
+            <>
+              <div className="game-light-card bromo-total">
+                <strong>{money(r.price)} per jip</strong>
+                <span>
+                  {r.cash === null ? "Tabungan" : "Kas usaha"} kamu {money(r.cash ?? r.savings)}
+                </span>
+              </div>
+              {!r.trip ? (
+                <>
+                  <p>
+                    Sewa sampai jip dikembalikan. Kamu bisa parkir dan berjalan kaki. Teman bisa
+                    ikut dari pos ini.
+                  </p>
+                  <GameButton disabled={busy} onClick={() => void send("create", { split: false })}>
+                    Saya bayar penuh
+                  </GameButton>
+                  <GameButton disabled={busy} onClick={() => void send("create", { split: true })}>
+                    Patungan dengan teman
+                  </GameButton>
+                </>
+              ) : (
+                <>
+                  <h3>
+                    {r.paid ? "Sedang disewa" : r.split ? "Patungan" : "Sopir membayar penuh"} ·{" "}
+                    {r.party.length}/6
+                  </h3>
+                  {r.party.map((p) => (
+                    <div className="bromo-row" key={p.id}>
+                      <span>
+                        {p.name}
+                        {p.me ? " (kamu)" : ""}
+                        {p.driver ? " · Sopir" : ""}
+                      </span>
+                      <b>
+                        {p.driver && !r.paid
+                          ? money(due)
+                          : p.amount === null
+                            ? "Menunggu"
+                            : money(p.amount)}
+                      </b>
+                    </div>
+                  ))}
+                  {r.paid ? (
+                    <>
+                      {jeep && (
+                        <p>
+                          Jip oranye ·{" "}
+                          {Math.round(Math.hypot(jeep.pose.x - pos[0], jeep.pose.z - pos[2]))} m
+                          dari sini. Ikuti penanda jip di peta.
+                        </p>
+                      )}
+                      {me?.driver ? (
+                        <GameButton disabled={busy || !here} onClick={() => void send("return")}>
+                          Kembalikan jip di pos
+                        </GameButton>
+                      ) : (
+                        <GameButton
+                          disabled={busy || r.wait > 0}
+                          onClick={() => void send("takeover")}
+                        >
+                          {r.driverOnline
+                            ? "Sopir masih aktif"
+                            : r.wait
+                              ? "Tunggu sopir · " + r.wait + " dtk"
+                              : "Ambil alih kemudi"}
+                        </GameButton>
+                      )}
+                    </>
+                  ) : me?.driver ? (
+                    <>
+                      {r.party.length < 6 && (
+                        <>
+                          <h3>Ajak teman di pos</h3>
+                          {!r.others.length && <p>Belum ada teman lain di pos.</p>}
+                          {r.others.map((p) => (
+                            <GameButton
+                              disabled={busy}
+                              key={p.id}
+                              onClick={() => void send("invite", { target: p.id })}
+                            >
+                              Ajak {p.name}
+                            </GameButton>
+                          ))}
+                        </>
+                      )}
+                      <p>
+                        Setiap anggota menyetujui bagiannya. Saldo dipotong bersama saat kamu
+                        membayar.
+                      </p>
+                      <GameButton
+                        disabled={busy || !here || r.party.some((p) => p.amount === null)}
+                        onClick={() => void send("pay", { amount: due, revision: r.revision })}
+                      >
+                        Konfirmasi & bayar {money(due)}
+                      </GameButton>
+                      <GameButton disabled={busy} onClick={() => void send("cancel")}>
+                        Batalkan rombongan
+                      </GameButton>
+                    </>
+                  ) : (
+                    <>
+                      {r.split && (
+                        <label>
+                          Kontribusi kamu (Rp)
+                          <input
+                            type="number"
+                            min={0}
+                            max={due + (me?.amount ?? 0)}
+                            inputMode="numeric"
+                            value={amount}
+                            placeholder="0"
+                            onChange={(e) => pledge(e.target.value)}
+                          />
+                        </label>
+                      )}
+                      <p>
+                        Saldo dipotong saat sopir mengonfirmasi. Kamu bisa membatalkan sebelum itu.
+                      </p>
+                      <GameButton
+                        disabled={
+                          busy ||
+                          !here ||
+                          !Number.isSafeInteger(+amount) ||
+                          +amount < 0 ||
+                          +amount > due + (me?.amount ?? 0)
+                        }
+                        onClick={() => void send("agree", { amount: +amount })}
+                      >
+                        Setuju ikut · {money(+amount)}
+                      </GameButton>
+                      <GameButton disabled={busy} onClick={() => void send("decline")}>
+                        Batal ikut
+                      </GameButton>
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </GameModal>
+      )}
+    </>
+  );
+}

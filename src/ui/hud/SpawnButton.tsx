@@ -1,3 +1,5 @@
+import { useBromoTrip } from "@/game/bromo/trip";
+import { inBromo } from "@/game/bromo/model";
 import { isMountainPosition } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
 import { useRecovery, returnToSpawn } from "@/game/player/recovery";
@@ -7,6 +9,12 @@ import { HudMenuArtwork } from "./HudMenuArtwork";
 
 /** Always reachable in the world, including when stuck in geometry or being carried. */
 export function SpawnButton() {
+  const bromo = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
+  const vehicleId = useBromoTrip((s) => s.vehicleId);
+  const raptor = useMobility((s) =>
+    s.vehicles?.some((v) => v.id === vehicleId && v.model === "cung-raptor"),
+  );
+  const vehicleName = raptor ? "Raptor" : "jip";
   const mountain = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
   const checkpoint = useMountain((s) => s.checkpoint);
   const flight = useMountain((s) => !!s.flight);
@@ -19,11 +27,23 @@ export function SpawnButton() {
       className="mmo-side-button"
       data-hud-control
       data-spawn-button
-      aria-label={mountain ? "Kembali ke pos pendakian terakhir" : "Kembali ke spawn"}
+      aria-label={
+        vehicleId
+          ? "Kembali ke " + vehicleName
+          : bromo
+            ? "Kembali ke Pos Jemplang"
+            : mountain
+              ? "Kembali ke pos pendakian terakhir"
+              : "Kembali ke spawn"
+      }
       title={
-        mountain
-          ? "Tersangkut? Kembali ke checkpoint atau basecamp"
-          : "Tersangkut? Kembali ke titik spawn"
+        vehicleId
+          ? "Kembali ke " + vehicleName
+          : bromo
+            ? "Kembali ke Pos Jemplang"
+            : mountain
+              ? "Tersangkut? Kembali ke checkpoint atau basecamp"
+              : "Tersangkut? Kembali ke titik spawn"
       }
       disabled={busy || mobilityBusy || teleporting || flight}
       onClick={() => void returnToSpawn()}
@@ -32,11 +52,15 @@ export function SpawnButton() {
       <span className="mmo-side-label">
         {busy || teleporting
           ? "Memindahkan…"
-          : mountain
-            ? checkpoint
-              ? "Pos CP"
-              : "Basecamp"
-            : "Spawn"}
+          : vehicleId
+            ? "Ke " + vehicleName
+            : bromo
+              ? "Pos Jip"
+              : mountain
+                ? checkpoint
+                  ? "Pos CP"
+                  : "Basecamp"
+                : "Spawn"}
       </span>
     </button>
   );

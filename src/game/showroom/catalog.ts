@@ -41,6 +41,7 @@ const FLEET_PREVIEWS = {
   "double-cabin": [CAR_BLUEPRINTS["double-cabin"].name, "#c1c5c8"],
   angkot: [CAR_BLUEPRINTS.angkot.name, "#ffffff"],
   bajaj: ["Bajaj", "#dc702c"],
+  "bromo-jeep": ["Jip Bromo", "#df5526"],
   jeepney: ["Jeepney", "#cd4932"],
   van: ["Van pengantaran", "#b93e45"],
   viar: ["Viar", "#e6a817"],

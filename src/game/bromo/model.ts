@@ -1,0 +1,110 @@
+import roads from "./roads.json" with { type: "json" };
+import type { RidePose, RideVehicle } from "../vehicles/model";
+
+export type Point = [number, number];
+export const routes = roads as Record<"malang" | "sand" | "summit" | "walk", Point[]>;
+export const post = [-8500, 850.83, -1800] as const;
+export const landmarks = [
+  ["GT Pakis", -8500, 2300],
+  ["Tumpang", -8560, 1320],
+  ["Ngadas", -8870, -810],
+  ["Pos Jemplang", -8500, -1800],
+  ["Savana", -5730, -1770],
+  ["Bukit Teletubbies", -3640, -2110],
+  ["Pasir Berbisik", -2460, -4650],
+  ["Lautan Pasir", -4000, -6040],
+  ["Parkir Kawah", -4930, -6410],
+  ["Pura Luhur Poten", -5125, -6120],
+  ["Kawah Bromo", -5420, -5720],
+  ["Gunung Batok", -5890, -6340],
+  ["Penanjakan 1", -5610, -9650],
+] as const;
+
+export function inBromo(x: number, z: number) {
+  return x >= -9900 && x <= -900 && z >= -9900 && z <= 3600 && (z < -400 || x < -7400);
+}
+export function atPost(x: number, z: number) {
+  return Math.hypot(x - post[0], z - post[2]) <= 60;
+}
+
+let heights: Uint16Array | undefined;
+export function setHeightData(data: ArrayBuffer) {
+  if (data.byteLength !== 901 * 1351 * 2) throw new Error("Medan Bromo tidak lengkap.");
+  heights = new Uint16Array(data);
+}
+export async function loadBromo() {
+  if (heights) return;
+  const res = await fetch("/assets/bromo/height.bin");
+  if (!res.ok) throw new Error("Medan Bromo belum tersedia.");
+  setHeightData(await res.arrayBuffer());
+}
+
+// Sample the exact NW–SE triangle split used by both Rapier and the detailed terrain.
+export function elevation(x: number, z: number) {
+  if (!heights) return 370;
+  const u = Math.max(0, Math.min(900, (x + 9900) / 10)),
+    v = Math.max(0, Math.min(1350, (z + 9900) / 10));
+  const i = Math.min(899, Math.floor(u)),
+    j = Math.min(1349, Math.floor(v));
+  const k = j * 901 + i,
+    a = u - i,
+    b = v - j;
+  return (
+    (heights[k]! * (1 - Math.max(a, b)) +
+      heights[k + 902]! * Math.min(a, b) +
+      heights[k + (a > b ? 1 : 901)]! * Math.abs(a - b)) /
+    50
+  );
+}
+
+const cells = new Map<number, Point[]>();
+const key = (x: number, z: number) => Math.floor(x / 32) * 1000 + Math.floor(z / 32);
+for (const route of [routes.malang, routes.sand, routes.summit]) {
+  for (const p of route) {
+    for (const i of [-32, 0, 32])
+      for (const j of [-32, 0, 32]) {
+        const id = key(p[0] + i, p[1] + j);
+        if (!cells.has(id)) cells.set(id, []);
+        cells.get(id)!.push(p);
+      }
+  }
+}
+export function nearRoad(x: number, z: number, r: number) {
+  return !!cells.get(key(x, z))?.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < r * r);
+}
+type BromoVehicle = Pick<RideVehicle, "model" | "personal">;
+
+export function canExploreBromo(vehicle: BromoVehicle) {
+  return vehicle.model === "bromo-jeep" || (vehicle.model === "cung-raptor" && !!vehicle.personal);
+}
+
+export function drivable(x: number, z: number, vehicle: BromoVehicle) {
+  if (!inBromo(x, z) || z > 3430 || z < -9840 || x < -9840 || x > -960) return false;
+  if (atPost(x, z)) return true;
+  if (z > -1800 && x < -8000)
+    return vehicle.model !== "bromo-jeep" && nearRoad(x, z, z > 2200 ? 13 : 10);
+  if (!canExploreBromo(vehicle)) return false;
+  if (
+    nearRoad(x, z, 12) ||
+    Math.hypot(x + 4930, z + 6410) < 54 ||
+    Math.hypot(x + 5610, z + 9650) < 36
+  )
+    return true;
+  if (z > -800 || z < -8180 || (z > -6400 && Math.hypot(x + 5420, z + 5460) < 1060)) return false;
+  return (
+    Math.hypot(
+      elevation(x - 2, z) - elevation(x + 2, z),
+      elevation(x, z - 2) - elevation(x, z + 2),
+    ) < 1.25
+  );
+}
+export function tollCrossing(p: RidePose, personal: boolean): RidePose | null {
+  if (!personal) return null;
+  const vx = Math.sin(p.yaw) * p.speed,
+    vz = Math.cos(p.yaw) * p.speed;
+  if (p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
+    return { x: -8503, y: 370, z: 3340, yaw: Math.PI, speed: 0, gang: null };
+  if (p.z >= 3375 && Math.abs(p.x + 8497) < 4 && vz > 0)
+    return { x: 676, y: 0, z: 23, yaw: -Math.PI / 2, speed: 0, gang: null };
+  return null;
+}

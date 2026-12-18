@@ -1,3 +1,4 @@
+import { BromoHud } from "./BromoHud";
 import { MonasLift } from "./MonasLift";
 import { WorkshopHud } from "./WorkshopHud";
 import { useWorkshop } from "@/game/vehicles/workshop";
@@ -192,6 +193,7 @@ export function Hud() {
           <PasarHud />
           <TruckHud />
         </div>
+        {playing && !visiting && !inWarung && <BromoHud />}
         <BusRideCaption />
         {playing &&
           !servicing &&

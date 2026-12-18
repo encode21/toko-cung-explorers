@@ -1,0 +1,114 @@
+import { useBromoTrip } from "@/game/bromo/trip";
+import { useState } from "react";
+import { Navigation } from "lucide-react";
+import { useGame } from "@/state/game-store";
+import { useHud } from "@/state/hud-store";
+import { routes, landmarks } from "@/game/bromo/model";
+import { useMobility } from "@/game/mobility/store";
+import { GameButton } from "../game-ui/GamePanel";
+import "./bromo-map.css";
+
+const project = (x: number, z: number) =>
+  [500 + (x + 5400) * 0.064, 48 + (z + 9900) * 0.048] as const;
+const lines = Object.entries(routes).map(([key, path]) => (
+  <polyline
+    key={key}
+    points={path
+      .filter((_, i) => i % 5 === 0)
+      .map((p) => project(...p).join(","))
+      .join(" ")}
+    fill="none"
+    stroke={key === "walk" ? "#975634" : key === "sand" ? "#ffd475" : "#fff7dc"}
+    strokeWidth={key === "walk" ? 3 : 6}
+    strokeDasharray={key === "walk" ? "3 4" : undefined}
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  />
+));
+
+export function BromoMap({ current }: { current: string }) {
+  const [index, select] = useState(3);
+  const [label, x, z] = landmarks[index]!;
+  const player = useGame((s) => s.playerPos);
+  const vehicleId = useBromoTrip((s) => s.vehicleId);
+  const vehicle = useMobility((s) => s.vehicles?.find((v) => v.id === vehicleId));
+  const [px, pz] = project(player[0], player[2]);
+  const parked = vehicle && project(vehicle.pose.x, vehicle.pose.z);
+  return (
+    <div className="bromo-map">
+      <aside className="region-info">
+        <h3>{label}</h3>
+        <p>
+          {current === "bromo"
+            ? Math.round(Math.hypot(player[0] - x, player[2] - z)).toLocaleString("id-ID") +
+              " m dari sini"
+            : "Masuk lewat Gerbang Tol Cawang dengan mobil pribadi atau ikut teman."}
+        </p>
+        <p>
+          Ford F-150 Raptor pribadi bisa langsung ke Lautan Pasir dan Penanjakan tanpa sewa. Mobil
+          lain parkir di Jemplang untuk berganti jip. Dari parkiran kawah, lanjut jalan kaki.
+        </p>
+        {current === "city" && (
+          <GameButton
+            onClick={() => {
+              useGame.getState().setWaypoint("venue-bromo");
+              useHud.getState().setSheet(null);
+            }}
+          >
+            <Navigation size={16} /> Arah ke gerbang
+          </GameButton>
+        )}
+        <div>
+          {landmarks.map(([name], i) => (
+            <button type="button" key={name} aria-pressed={index === i} onClick={() => select(i)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <a href="/assets/bromo/LICENSE.md" target="_blank" rel="noreferrer">
+          Elevasi · Copernicus GLO-30
+        </a>
+      </aside>
+      <svg viewBox="0 0 900 730" aria-label="Peta rute Bromo">
+        <image href="/assets/bromo/relief.webp" width="900" height="730" />
+        {lines}
+        {landmarks.map(([name, a, b], i) => {
+          const [u, v] = project(a, b);
+          const dy = i === 8 ? -27 : i === 9 ? 10 : i === 10 ? 29 : -12;
+          return (
+            <g key={name} onClick={() => select(i)} style={{ cursor: "pointer" }}>
+              <circle
+                cx={u}
+                cy={v}
+                r={i === index ? 12 : 7}
+                fill={index === i ? "#ee7543" : "#4b6049"}
+                stroke="white"
+                strokeWidth="3"
+              />
+              <text
+                x={u + (i === 11 || i === 9 ? -17 : 14)}
+                y={v + dy}
+                textAnchor={i === 11 || i === 9 ? "end" : "start"}
+              >
+                {name}
+              </text>
+            </g>
+          );
+        })}
+        {parked && (
+          <rect
+            x={parked[0] - 8}
+            y={parked[1] - 6}
+            width={16}
+            height={12}
+            fill="#f47838"
+            stroke="#fff"
+          />
+        )}
+        {current === "bromo" && (
+          <circle cx={px} cy={pz} r="10" stroke="#fff" strokeWidth="4" fill="#008dd0" />
+        )}
+      </svg>
+    </div>
+  );
+}

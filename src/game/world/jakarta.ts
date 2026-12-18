@@ -224,7 +224,7 @@ const parcelRoads: JakartaRoad[] = [
   road("senopati-dalam", "Gg. Senopati Dalam", "z", -265, -194, -126, "gang"),
 
   // Eastbound from Mampang, with northbound connections back to Tebet and Gatot Subroto.
-  road("haryono", "Jl. MT Haryono", "x", 20, 152, 658.4, 4),
+  road("haryono", "Jl. MT Haryono", "x", 20, 152, 700, 4),
   road("duren-tiga-barat", "Jl. Duren Tiga Barat", "z", 248, 20, 144, "local"),
   road("duren-tiga-utara", "Jl. Duren Tiga Utara", "x", 84, 184, 394, "local"),
   road("duren-tiga-i", "Jl. Duren Tiga I", "z", 184, 20, 156, "local"),

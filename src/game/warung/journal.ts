@@ -47,6 +47,7 @@ export const JOURNAL_LABEL: Record<string, string> = {
   DELIVERY_RENT_CUT: "Potongan sewa kendaraan",
   DELIVERY_OPEX: "Biaya operasional pengiriman",
   TRAFFIC_FINE: "Denda tilang",
+  BROMO: "Sewa jip Bromo",
   FLIGHT: "Sewa helikopter",
   BUS: "Ongkos bus",
   OJEK_PAY: "Ongkos ojek ditahan",

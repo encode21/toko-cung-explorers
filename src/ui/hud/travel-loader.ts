@@ -10,6 +10,7 @@ export type LoaderArt =
   | "usaha"
   | "kota"
   | "gunung"
+  | "bromo"
   | "klub"
   | "misi"
   | "venue"

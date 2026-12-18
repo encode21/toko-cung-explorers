@@ -5,7 +5,7 @@ export async function worldApi({
 }: {
   data: { operation: string; data?: Record<string, unknown> };
 }) {
-  if (!["mobility", "minigames"].includes(data.operation))
+  if (!["mobility", "minigames","bromo"].includes(data.operation))
     return { ok: true, value: await fixtureRequest(data.operation, data.data) };
   const response = await fetch(`/mobility-api/api/world/${data.operation}`, {
     method: "POST",

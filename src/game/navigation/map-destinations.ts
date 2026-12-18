@@ -115,6 +115,7 @@ const CITY_LANDMARK_ICONS = {
   "venue-mampang": "plaza",
   "venue-blok-m": "mrt",
   "venue-pancoran": "plaza",
+  "venue-bromo": "plaza",
   "venue-cawang": "plaza",
   "venue-ragunan": "park",
   "venue-gbk": "stadium",

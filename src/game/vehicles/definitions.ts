@@ -12,6 +12,7 @@ export const RIDE_MODELS = [
   "convertible",
   "bajaj",
   "jeepney",
+  "bromo-jeep",
   "city-car",
   "family-mpv",
   "sedan",
@@ -55,6 +56,7 @@ export interface VehicleDefinition {
 }
 /** Garasi (player-owned) cars reuse a base body's seats, doors and parts with their own proportions. */
 const GARASI_BASE: Partial<Record<VehicleKind, VehicleKind>> = {
+  "bromo-jeep": "jeepney",
   "city-car": "car",
   sedan: "car",
   "family-mpv": "mpv",

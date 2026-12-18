@@ -1,0 +1,50 @@
+.bromo-map {
+  display: grid;
+  grid-template-columns: minmax(180px, 32%) 1fr;
+  min-height: 0;
+  flex: 1;
+  color: #644937;
+}
+.bromo-map aside {
+  overflow: auto;
+  padding: 12px;
+  min-height: 0;
+}
+.bromo-map aside p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 7px 0 12px;
+}
+.bromo-map aside button {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.bromo-map aside button[aria-pressed="true"] {
+  border-radius: 12px;
+  background: #ffe1a3;
+  font-weight: 800;
+}
+.bromo-map svg {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  background: #97b375;
+}
+.bromo-map text {
+  font-size: 21px;
+  fill: #523f30;
+  stroke: #fff3d4;
+  stroke-width: 5px;
+  paint-order: stroke;
+  font-weight: 800;
+}
+.location-map-tabs {
+  overflow-x: auto;
+}
+.location-map-tabs button {
+  flex-shrink: 0;
+}

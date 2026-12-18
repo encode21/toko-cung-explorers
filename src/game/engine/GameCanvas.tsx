@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { TollGate } from "../bromo/TollGate";
+import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
 import { ServiceBays } from "@/game/vehicles/ServiceBays";
 import { VenueFronts } from "@/game/venues/VenueFronts";
@@ -150,11 +152,16 @@ function LocationReady({ sceneKey }: { sceneKey: string }) {
   return null;
 }
 
+const BromoScene = lazy(async () => {
+  const [scene] = await Promise.all([import("../bromo/BromoScene"), loadBromo()]);
+  return scene;
+});
 const VenueScene = lazy(() => import("@/game/venues/VenueScene"));
 export function GameCanvas() {
   const place = useSceneTravel();
   useEffect(() => () => useChannels.setState({ sceneReady: false }), []);
   const mountain = place?.art === "gunung";
+  const bromo = place?.art === "bromo";
   const gang = place?.art === "gang";
   const gangData = useGang((s) => s.data);
   const home = place?.art === "rumah";
@@ -172,13 +179,15 @@ export function GameCanvas() {
       : undefined;
   const museum = useGame((s) => inMonasMuseum(s.playerPos));
   const hall = site?.sport === "basketball";
-  const outdoors = (city && !museum) || mountain || gang || (!!site && !site.indoor);
+  const outdoors = (city && !museum) || mountain || bromo || gang || (!!site && !site.indoor);
   const runtime = editor.mode === "PLAYER";
   const tier = useRenderBudget(selectBudgetTier);
   const sharp = useRenderBudget((s) => s.sharp);
   const low = runtime ? tier === "LOW" : LOW_QUALITY;
   const highView = useGame((s) => s.playerPos[1] > 110);
-  const view = outdoorViewDistance(mountain || (city && highView), low);
+  const view = bromo
+    ? { far: 28500, fogNear: 1000, fogFar: 21200 }
+    : outdoorViewDistance(mountain || (city && highView), low);
   const dungeon = place?.art === "misi";
 
   return (
@@ -242,7 +251,12 @@ export function GameCanvas() {
                   timeStep={LOW_QUALITY ? 1 / 30 : 1 / 60}
                 >
                   <group name={"TravelLocation-" + place.key}>
-                    {site ? (
+                    {bromo ? (
+                      <>
+                        <BromoScene />
+                        <PlayerVehicles bromo />
+                      </>
+                    ) : site ? (
                       <VenueScene site={site} />
                     ) : dungeon ? (
                       <DungeonScene />
@@ -277,6 +291,7 @@ export function GameCanvas() {
                               <OutdoorNeighborhood />
                               <HalteJpo />
                               <GangGate />
+                              <TollGate city />
                               <HiddenIndoors>
                                 <ClubScene />
                                 <WarungLots />
@@ -312,7 +327,7 @@ export function GameCanvas() {
                     )}
                     {city && runtime && <VenueFronts />}
                     {city && runtime && <ServiceBays />}
-                    {runtime && !site && (
+                    {runtime && !site && !bromo && (
                       <StoreInteriorVisibility outside name="EntryMarkers">
                         <WorldEntryMarkers
                           area={

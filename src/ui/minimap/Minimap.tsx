@@ -1,3 +1,6 @@
+import { useBromoTrip } from "@/game/bromo/trip";
+import { inBromo, landmarks, routes } from "@/game/bromo/model";
+import { useMobility } from "@/game/mobility/store";
 import { pursuingCar } from "@/game/traffic/police";
 import { drawRoute } from "./draw-route";
 import { drawJakartaMap } from "./jakarta-map";
@@ -300,7 +303,33 @@ function CityMinimap({
         }
       };
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (mountain) {
+      const bromo = inBromo(cx, cz);
+      if (bromo) {
+        ctx.fillStyle = cz < -2500 ? "#c3ab8e" : "#94b477";
+        ctx.fillRect(0, 0, size, height);
+        for (const [id, path] of Object.entries(routes)) {
+          ctx.beginPath();
+          let active = false;
+          for (const [x, z] of path) {
+            if (Math.abs(x - cx) > range + 20 || Math.abs(z - cz) > range + 20) {
+              active = false;
+              continue;
+            }
+            if (active) ctx.lineTo(X(x), Y(z));
+            else ctx.moveTo(X(x), Y(z));
+            active = true;
+          }
+          ctx.strokeStyle = id === "walk" ? "#8f6751" : id === "sand" ? "#fff1bf" : "#fffaf2";
+          ctx.lineWidth = Math.max(3, (id === "walk" ? 3 : 11) * k);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#74472a";
+        for (const [, x, z] of landmarks) ctx.fillRect(X(x) - 3, Y(z) - 3, 6, 6);
+        ctx.fillStyle = "#e76218";
+        for (const v of useMobility.getState().vehicles ?? [])
+          if (v.id === useBromoTrip.getState().vehicleId)
+            ctx.fillRect(X(v.pose.x) - 4, Y(v.pose.z) - 4, 8, 8);
+      } else if (mountain) {
         ctx.fillStyle = "#93ae76";
         ctx.fillRect(0, 0, size, height);
         // Topographic contours and paths use the same coordinates as the 3D trail.
@@ -521,7 +550,7 @@ function CityMinimap({
           ctx.fillRect(X(p.c[0]) - 3 * k, Y(p.c[1]) - 3 * k, 6 * k, 6 * k);
         }
       }
-      if (!venue && !mountain && (navigation || terrainOnly)) drawRoute(ctx, X, Y);
+      if (!bromo && !venue && !mountain && (navigation || terrainOnly)) drawRoute(ctx, X, Y);
       const patrol = (navigation || terrainOnly) && pursuingCar();
       if (patrol && !venue && !mountain) {
         ctx.save();

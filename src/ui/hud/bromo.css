@@ -1,0 +1,101 @@
+.bromo-hud {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.bromo-hud > span,
+.bromo-hud button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mmo-hud:has(.bromo-hud[data-panorama]) > :not(.bromo-hud),
+.world-viewport:has(.bromo-hud[data-panorama]) :is(.mmo-touch-controls, .mmo-touch-surface) {
+  visibility: hidden;
+}
+.bromo-hud[data-panorama] {
+  top: auto;
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
+.bromo-hud .game-button {
+  min-height: 44px;
+  border: 2px solid #fff6dc;
+  border-radius: 22px;
+  color: white;
+  background: #146786;
+  font-weight: 800;
+  padding: 6px 14px;
+}
+.bromo-hud > span {
+  background: #fff5dc;
+  color: #5f4735;
+  border-radius: 20px;
+  padding: 7px 13px;
+  font-weight: 800;
+  font-size: 13px;
+}
+.bromo-panel {
+  max-width: min(460px, 94vw);
+}
+.game-panel.bromo-panel > .game-panel-header {
+  width: 100%;
+  justify-content: space-between;
+}
+.bromo-panel .game-panel-header > div:first-child {
+  flex: 1;
+}
+.bromo-panel .game-panel-header [data-game-close] {
+  flex: 0 0 44px;
+  width: 44px;
+}
+.bromo-panel .game-panel-body p,
+.bromo-panel h3 {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.bromo-panel .game-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 7px;
+}
+.bromo-panel .bromo-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.bromo-panel .bromo-row b {
+  white-space: nowrap;
+}
+.bromo-panel .bromo-total {
+  display: grid;
+  gap: 4px;
+}
+.bromo-panel label {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+}
+.bromo-panel input {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 2px solid #e6dacb;
+  padding: 0 10px;
+  background: white;
+  font-size: 16px;
+}
+.bromo-panel [role="alert"] {
+  color: #a84026;
+}
+@media (max-width: 960px) {
+  .bromo-hud:not([data-panorama]):has(button) {
+    top: 64px;
+  }
+}

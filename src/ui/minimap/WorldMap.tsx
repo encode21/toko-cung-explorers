@@ -5,6 +5,8 @@ import { useHud } from "@/state/hud-store";
 import { useProfile } from "@/identity/profile-store";
 import { markMapAnnouncementSeen } from "@/ui/hud/announcements";
 import { useDungeon } from "@/game/dungeon/store";
+import { BromoMap } from "./BromoMap";
+import { inBromo } from "@/game/bromo/model";
 import { MountainMap } from "./MountainMap";
 import { useHome } from "@/game/home/store";
 import { GangMap } from "@/game/gang/GangMap";
@@ -15,9 +17,9 @@ import { CityMap } from "./CityMap";
 import { useMapFocus } from "./map-focus";
 import "./location-map.css";
 
-type WorldMapRegion = WorldLocation | "kampung";
+type WorldMapRegion = WorldLocation | "kampung" | "bromo";
 
-/** Three travel regions; shops, homes and checkpoints remain local landmarks. */
+/** Four travel regions; shops, homes and checkpoints remain local landmarks. */
 export function WorldMap() {
   const [chosen, setView] = useState<WorldMapRegion | null>(() =>
     useMapFocus.getState().lots ? "city" : null,
@@ -34,9 +36,11 @@ export function WorldMap() {
   const current: WorldMapRegion =
     insideGang || insideHome
       ? "kampung"
-      : isMountainPosition(position[0], position[2])
-        ? "mountain"
-        : "city";
+      : inBromo(position[0], position[2])
+        ? "bromo"
+        : isMountainPosition(position[0], position[2])
+          ? "mountain"
+          : "city";
   const view = chosen ?? current;
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const kampung = gang && (insideGang || gang.gang === gang.home.gang) ? gang : null;
@@ -63,6 +67,7 @@ export function WorldMap() {
             ["city", "Jakarta"],
             ["kampung", "Kampung"],
             ["mountain", "Pegunungan"],
+            ["bromo", "Bromo"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -77,7 +82,7 @@ export function WorldMap() {
             {label}
           </button>
         ))}
-        {current !== "mountain" && (
+        {current !== "mountain" && current !== "bromo" && (
           <button
             className="location-map-helipad"
             title="Petunjuk ke helipad"
@@ -90,7 +95,9 @@ export function WorldMap() {
           </button>
         )}
       </nav>
-      {view === "city" ? (
+      {view === "bromo" ? (
+        <BromoMap current={current} />
+      ) : view === "city" ? (
         <CityMap forceCity />
       ) : view === "kampung" ? (
         <div className="kampung-map-detail" data-kampung-map-detail>
