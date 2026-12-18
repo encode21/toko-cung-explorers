@@ -169,3 +169,5 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 - **19 Desember 2026** — Gardu tol berbayar: Cawang (ke Bromo atau Bandara), Pakis arah Jakarta dan gerbang keluar bandara masing-masing Rp50.000 dari Kas usaha atau Tabungan. Mobil pemain direm di mesin sampai server menerima pembayaran (`tollLimit(p, paid)`); penyeberangan tol dan bandara hanya berlaku untuk gardu yang sudah dibayar, lalu status bayar direset. Uji: tests/airport.test.mjs, tests/bromo.test.mjs.
 
 - **19 Desember 2026** — Gerbang Tol Pakis arah Jakarta menahan mobil di garis mesin pada kedua lajur, karena jalan dari Jemplang masuk ke lajur yang terbuka. Pintu pulang di ujung tol menerima kedua lajur setelah tol dibayar, dan mobil yang belum bayar mendapat pesan "Bayar di Gerbang Tol Pakis dahulu". Tujuan di Cawang mengikuti tombol Arah di peta (Bromo/Bandara). Uji: tests/airport.test.mjs, tests/bromo.test.mjs.
+
+- **19 Desember 2026** — Player.tsx mengenali bandara di tiga pengecekan wilayah (teleport tepat tanpa snap ke trotoar kota, pemulihan setelah benturan, dan penempatan awal). Sebelumnya turun dari mobil di bandara memindahkan pemain kembali ke kota.

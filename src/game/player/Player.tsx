@@ -1,6 +1,7 @@
 import { useBromoTrip } from "@/game/bromo/trip";
 import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
+import { inAirport } from "../airport/model";
 import { elevation, inBromo } from "@/game/bromo/model";
 import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
@@ -869,6 +870,7 @@ export function Player() {
         !!targetGate ||
         elevated ||
         inMandalika(target[0], target[2]) ||
+        inAirport(target[0], target[2]) ||
         inBromo(target[0], target[2]) ||
         mountainTarget ||
         helipadTarget ||
@@ -1451,6 +1453,7 @@ export function Player() {
       !recovering &&
       !impact.current.recovered &&
       !inMandalika(rb.translation().x, rb.translation().z) &&
+      !inAirport(rb.translation().x, rb.translation().z) &&
       !inBromo(rb.translation().x, rb.translation().z) &&
       !isMountainPosition(rb.translation().x, rb.translation().z) &&
       !(useClub.getState().inside && !useClub.getState().outdoor) &&
@@ -1602,6 +1605,7 @@ export function Player() {
       (useClub.getState().inside && !useClub.getState().outdoor) ||
       isDungeonRoom() ||
       inMandalika(rb.translation().x, rb.translation().z) ||
+      inAirport(rb.translation().x, rb.translation().z) ||
       inBromo(rb.translation().x, rb.translation().z) ||
       isGangPosition(rb.translation().x, rb.translation().z) ||
       isHomeRoom(rb.translation().x, rb.translation().z) ||
