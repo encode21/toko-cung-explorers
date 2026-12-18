@@ -1,0 +1,192 @@
+import roads from "./roads.json" with { type: "json" };
+
+type Point = [number, number];
+const sand = roads.sand as Point[];
+const summit = roads.summit as Point[];
+/** The unpaved drive: Jemplang to the crater, then west to where the asphalt starts. */
+const paved = summit.findIndex(([x, z]) => Math.hypot(x + 7621, z + 7042) < 14);
+const path: Point[] = [...sand, ...summit.slice(1, paved)];
+
+/** Places to pull over. `node` is a point of the sand road; `reach` stays free of obstacles. */
+export const stops = {
+  savana: { node: 456, side: 1, reach: 34 },
+  kemah: { node: 720, side: 1, reach: 75 },
+  berbisik: { node: 1060, side: -1, reach: 34 },
+  lautan: { node: 1284, side: 1, reach: 34 },
+} as const;
+export type StopName = keyof typeof stops;
+/** Metres along and away from the road at a stop, and the yaw that faces the road. */
+export function spot(name: StopName, along: number, across: number): [number, number, number] {
+  const { node, side } = stops[name];
+  const [x, z] = sand[node]!,
+    [a, b] = sand[node - 3]!,
+    [p, q] = sand[node + 3]!;
+  const yaw = Math.atan2(p - a, q - b);
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw);
+  return [
+    x + along * s + side * across * c,
+    z + along * c - side * across * s,
+    yaw - (side * Math.PI) / 2,
+  ];
+}
+export function atStop(x: number, z: number, margin = 0) {
+  return Object.values(stops).some(
+    ({ node, reach }) => Math.hypot(x - sand[node]![0], z - sand[node]![1]) < reach + margin,
+  );
+}
+
+const kinds = {
+  whoops: { length: 45, label: "JALUR KERITING" },
+  soft: { length: 46, label: "PASIR DALAM" },
+  hump: { length: 18, label: "GUNDUKAN" },
+  rocks: { length: 40, label: "AWAS BATU" },
+  cross: { length: 40, label: "JALUR MIRING" },
+  wet: { length: 42, label: "JALUR LICIN" },
+} as const;
+export type Obstacle = {
+  kind: keyof typeof kinds;
+  label: string;
+  length: number;
+  /** Start of the section and its heading. */
+  x: number;
+  z: number;
+  yaw: number;
+};
+/** One obstacle about every 130 m on straight road, clear of the stops and of both ends. */
+export const obstacles: Obstacle[] = (() => {
+  const order = Object.keys(kinds) as Obstacle["kind"][];
+  const list: Obstacle[] = [];
+  let free = 330,
+    travelled = 0;
+  const total = path.reduce(
+    (a, p, i) => a + (i ? Math.hypot(p[0] - path[i - 1]![0], p[1] - path[i - 1]![1]) : 0),
+    0,
+  );
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i]!,
+      [a, b] = path[i - 1]!;
+    travelled += Math.hypot(x - a, z - b);
+    if (travelled < free || total - travelled < 160) continue;
+    const kind = order[(list.length * 5 + Math.floor(list.length / 6)) % 6]!;
+    const { length, label } = kinds[kind];
+    let end = i;
+    while (end < path.length - 1 && Math.hypot(path[end]![0] - x, path[end]![1] - z) < length)
+      end++;
+    const yaw = Math.atan2(path[end]![0] - x, path[end]![1] - z);
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const bend = path
+      .slice(i, end)
+      .some(([p, q]) => Math.abs((p - x) * c - (q - z) * s) > (kind === "rocks" ? 0.28 : 0.9));
+    if (bend || atStop(x, z, 15) || atStop(x + s * length, z + c * length, 15)) continue;
+    // The crater lot lies at the joint of the two roads.
+    if (Math.hypot(x + 4930, z + 6410) < 130) continue;
+    // This slope is steep enough without humps.
+    if (Math.hypot(x + 5150, z + 6940) < 170) continue;
+    list.push({ kind, label, length, x, z, yaw });
+    free = travelled + 130;
+  }
+  return list;
+})();
+
+const CELL = 64;
+const cells = new Map<string, Obstacle[]>();
+const key = (x: number, z: number) => Math.floor(x / CELL) + "/" + Math.floor(z / CELL);
+for (const o of obstacles) {
+  const ids = new Set<string>();
+  for (let u = -4; u <= o.length + 4; u += 4)
+    for (const v of [-9, 0, 9])
+      ids.add(
+        key(
+          o.x + u * Math.sin(o.yaw) + v * Math.cos(o.yaw),
+          o.z + u * Math.cos(o.yaw) - v * Math.sin(o.yaw),
+        ),
+      );
+  for (const id of ids) cells.set(id, [...(cells.get(id) ?? []), o]);
+}
+/** The obstacle here, with metres along it and to its left. */
+function local(x: number, z: number) {
+  for (const o of cells.get(key(x, z)) ?? []) {
+    const s = Math.sin(o.yaw),
+      c = Math.cos(o.yaw);
+    const u = (x - o.x) * s + (z - o.z) * c,
+      v = (x - o.x) * c - (z - o.z) * s;
+    if (u > 0 && u < o.length && Math.abs(v) < 9) return { o, u, v };
+  }
+  return null;
+}
+const wave = (u: number, length: number) => Math.sin((Math.PI * u) / length) ** 2;
+/** 1 across the road, falling smoothly to 0 at the shoulders. */
+const across = (v: number) => {
+  const t = Math.min(1, Math.max(0, (8.5 - Math.abs(v)) / 3.5));
+  return t * t * (3 - 2 * t);
+};
+/** Height added to the terrain by humps, in metres. */
+export function bump(x: number, z: number) {
+  const at = local(x, z);
+  if (!at) return 0;
+  const { o, u, v } = at;
+  if (o.kind === "hump") return 1.15 * wave(u, o.length) * across(v);
+  if (o.kind === "whoops") return 0.5 * wave(u, 9) * across(v);
+  // Mounds on alternate sides tip the car left and right.
+  if (o.kind === "cross") {
+    const side = Math.floor(u / 10) % 2 ? 1 : -1;
+    return (
+      0.75 *
+      wave(u, 10) *
+      Math.max(0, Math.cos(((v - side * 3.6) / 4) * (Math.PI / 2))) ** 2 *
+      (Math.abs(v - side * 3.6) < 4 ? 1 : 0)
+    );
+  }
+  return 0;
+}
+/** Loose or wet ground: how much it drags, and how much it pulls at the wheel. */
+export function surface(x: number, z: number) {
+  const at = local(x, z);
+  if (!at || (at.o.kind !== "soft" && at.o.kind !== "wet")) return null;
+  const depth = Math.min(1, at.u / 5, (at.o.length - at.u) / 5) * across(at.v);
+  return at.o.kind === "soft"
+    ? { drag: 0.55 * depth, pull: 0.2 * depth }
+    : { drag: 0.12 * depth, pull: 0.5 * depth };
+}
+/** Rocks beside and between the two lanes: x, z and width. */
+export const rocks = obstacles.flatMap((o) =>
+  o.kind !== "rocks"
+    ? []
+    : (
+        [
+          [4, 4.6, 1.9],
+          [13, -4.4, 1.6],
+          [20, 0, 0.7],
+          [28, 4.5, 1.7],
+          [36, -4.7, 2],
+        ] as const
+      ).map(
+        ([u, v, w]) =>
+          [
+            o.x + u * Math.sin(o.yaw) + v * Math.cos(o.yaw),
+            o.z + u * Math.cos(o.yaw) - v * Math.sin(o.yaw),
+            w,
+          ] as const,
+      ),
+);
+
+/** Vertical speed and time off the ground of the car being driven. */
+export type Hop = { vy: number; air: number };
+const LIFT = 6;
+/** Follows the ground, but a fast car leaves the crest of a hump and lands again. */
+export function hop(state: Hop, y: number, ground: number, humps: boolean, dt: number) {
+  const vy = state.vy - 9.8 * dt;
+  if ((humps || state.air > 0) && dt > 0 && y + vy * dt > ground + 1e-4) {
+    state.vy = vy;
+    state.air += dt;
+    return { y: y + vy * dt, thud: 0 };
+  }
+  const climb = dt > 0 ? (ground - y) / dt : 0;
+  const thud = state.air > 0.15 ? Math.max(0, climb - vy) : 0;
+  // A landing leaves the car on the ground; only a climb throws it up again.
+  state.vy = state.air > 0 ? 0 : Math.max(-LIFT, Math.min(LIFT, climb));
+  state.air = 0;
+  return { y: ground, thud };
+}

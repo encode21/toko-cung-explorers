@@ -10,6 +10,7 @@ import {
   type Vec3,
 } from "@/game/world/layout";
 import { BENCH_SEATS } from "@/game/world/street-props";
+import { BROMO_SEATS } from "@/game/bromo/places";
 import { MOUNTAIN_SEATS } from "@/game/mountain/seats";
 import { useHomeDesign } from "@/game/home/design-store";
 import { homeInteractions } from "@/game/home/interaction-layout";
@@ -41,7 +42,7 @@ export const PEDESTRIAN_ROUTE: Vec3[] = [
 ];
 
 export const INTERACTABLES: Interactable[] = [
-  ...MOUNTAIN_SEATS.map((seat) => ({ ...seat, kind: "bench" as const })),
+  ...[...MOUNTAIN_SEATS, ...BROMO_SEATS].map((seat) => ({ ...seat, kind: "bench" as const })),
   {
     id: "fishing-spot",
     label: "Fishing Spot",

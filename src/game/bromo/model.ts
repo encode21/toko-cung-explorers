@@ -1,23 +1,48 @@
 import roads from "./roads.json" with { type: "json" };
+import { bump } from "./track.ts";
 import type { RidePose, RideVehicle } from "../vehicles/model";
 
 export type Point = [number, number];
-export const routes = roads as Record<"malang" | "sand" | "summit" | "walk", Point[]>;
+export const routes = roads as Record<"malang" | "sand" | "summit" | "cemoro" | "walk", Point[]>;
 export const post = [-8500, 850.83, -1800] as const;
 export const landmarks = [
   ["GT Pakis", -8500, 2300],
   ["Tumpang", -8560, 1320],
   ["Ngadas", -8870, -810],
   ["Pos Jemplang", -8500, -1800],
-  ["Savana", -5730, -1770],
-  ["Bukit Teletubbies", -3640, -2110],
-  ["Pasir Berbisik", -2460, -4650],
-  ["Lautan Pasir", -4000, -6040],
+  ["Savana", -5430, -1377],
+  ["Bukit Teletubbies", -3700, -1990],
+  ["Kemah Savana", -3602, -2311],
+  ["Pasir Berbisik", -3850, -5200],
+  ["Lautan Pasir", -4196, -6990],
+  ["Cemoro Lawang", -4069, -7740],
   ["Parkir Kawah", -4930, -6410],
-  ["Pura Luhur Poten", -5125, -6120],
-  ["Kawah Bromo", -5420, -5720],
-  ["Gunung Batok", -5890, -6340],
+  ["Pura Luhur Poten", -5281, -6465],
+  ["Kawah Bromo", -5446, -5717],
+  ["Gunung Batok", -6047, -6309],
+  ["Widodaren", -7300, -6920],
+  ["Dingklik", -7200, -8324],
+  ["Bukit Cinta", -6860, -8580],
+  ["Bukit King Kong", -5880, -9330],
   ["Penanjakan 1", -5610, -9650],
+] as const;
+
+export const poten = [-5281, 650.8, -6465] as const;
+/** Sections of the two mountain roads that still cross open sand. */
+const paved = (route: Point[], x: number, z: number) =>
+  route.findIndex((p) => Math.hypot(p[0] - x, p[1] - z) < 14);
+export const pavedFrom = {
+  summit: paved(routes.summit, -7621, -7042),
+  cemoro: paved(routes.cemoro, -3919, -7040),
+};
+/** Buildings inside open driving areas: x, z, half width, half depth. */
+const solids = [
+  [poten[0], poten[2], 47, 40],
+  [-5586, -9643, 12, 4.5], // Penanjakan terraces
+  [-5590, -9629, 9, 5.5], // Sunrise deck
+  [-5638, -9662, 4, 9.5], // Penanjakan stalls
+  [-4900, -6366, 18, 4], // Crater stalls
+  [-4975, -6393, 3.4, 17], // Waiting jeeps
 ] as const;
 
 export function inBromo(x: number, z: number) {
@@ -40,7 +65,7 @@ export async function loadBromo() {
 }
 
 // Sample the exact NW–SE triangle split used by both Rapier and the detailed terrain.
-export function elevation(x: number, z: number) {
+export function terrain(x: number, z: number) {
   if (!heights) return 370;
   const u = Math.max(0, Math.min(900, (x + 9900) / 10)),
     v = Math.max(0, Math.min(1350, (z + 9900) / 10));
@@ -57,9 +82,12 @@ export function elevation(x: number, z: number) {
   );
 }
 
+/** The surface people and cars stand on: the terrain plus the humps on the sand road. */
+export const elevation = (x: number, z: number) => terrain(x, z) + bump(x, z);
+
 const cells = new Map<number, Point[]>();
 const key = (x: number, z: number) => Math.floor(x / 32) * 1000 + Math.floor(z / 32);
-for (const route of [routes.malang, routes.sand, routes.summit]) {
+for (const route of [routes.malang, routes.sand, routes.summit, routes.cemoro]) {
   for (const p of route) {
     for (const i of [-32, 0, 32])
       for (const j of [-32, 0, 32]) {
@@ -72,7 +100,7 @@ for (const route of [routes.malang, routes.sand, routes.summit]) {
 export function nearRoad(x: number, z: number, r: number) {
   return !!cells.get(key(x, z))?.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < r * r);
 }
-type BromoVehicle = Pick<RideVehicle, "model" | "personal">;
+export type BromoVehicle = Pick<RideVehicle, "model" | "personal">;
 
 export function canExploreBromo(vehicle: BromoVehicle) {
   return vehicle.model === "bromo-jeep" || (vehicle.model === "cung-raptor" && !!vehicle.personal);
@@ -81,9 +109,11 @@ export function canExploreBromo(vehicle: BromoVehicle) {
 export function drivable(x: number, z: number, vehicle: BromoVehicle) {
   if (!inBromo(x, z) || z > 3430 || z < -9840 || x < -9840 || x > -960) return false;
   if (atPost(x, z)) return true;
-  if (z > -1800 && x < -8000)
-    return vehicle.model !== "bromo-jeep" && nearRoad(x, z, z > 2200 ? 13 : 10);
+  // The server keeps rental jeeps north of z = -1740 here.
+  if (z > -1745 && x < -8000)
+    return vehicle.model !== "bromo-jeep" && nearRoad(x, z, z > 2200 ? 13 : 12);
   if (!canExploreBromo(vehicle)) return false;
+  if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d)) return false;
   if (
     nearRoad(x, z, 12) ||
     Math.hypot(x + 4930, z + 6410) < 54 ||

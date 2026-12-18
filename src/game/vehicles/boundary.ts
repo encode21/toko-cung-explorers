@@ -1,3 +1,4 @@
+import { drivable, type BromoVehicle } from "../bromo/model";
 import { coastDistance, waterAt } from "../swimming/model";
 import { playOutside } from "../world/expansion-plan";
 import { BASE_BRAKE_RATE, type RidePose } from "./model";
@@ -30,6 +31,23 @@ export function boundaryDepth(
     }
   }
   return depth;
+}
+
+/** "closed" means other vehicles may continue here, but this one may not. */
+export type BoundaryWarning = false | "edge" | "closed";
+
+/** Mountain roads bend, so looking straight ahead a full braking distance would warn on every curve. */
+export function bromoWarning(
+  p: RidePose,
+  half: readonly number[],
+  vehicle: BromoVehicle,
+): BoundaryWarning {
+  const raptor = { model: "cung-raptor", personal: true } as const;
+  const closed = (x: number, z: number) => !drivable(x, z, vehicle) && drivable(x, z, raptor);
+  if (approachingBoundary(p, half, (x, z) => !closed(x, z))) return "closed";
+  const ahead = p.speed < -0.1 ? -1 : 1;
+  const next = { ...p, x: p.x + Math.sin(p.yaw) * ahead, z: p.z + Math.cos(p.yaw) * ahead };
+  return boundaryDepth(next, half, (x, z) => drivable(x, z, vehicle)) > 0 && "edge";
 }
 
 export function approachingBoundary(

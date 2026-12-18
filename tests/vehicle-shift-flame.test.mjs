@@ -53,6 +53,8 @@ const { ShiftFlame } = component("vehicles/ShiftFlame", {
 });
 const { Hardtop } = component("bromo/Hardtop", {
   Model: noop,
+  RoadBeams: noop,
+  VehicleLights: noop,
   VEHICLE_DEFINITIONS,
   EXHAUST_TIPS,
   ShiftFlame,
@@ -78,6 +80,34 @@ const { VehicleModel } = component("traffic/VehicleModel", {
   RoadBeams: noop,
   OptionalAsset: noop,
   VehicleLights: noop,
+});
+
+test("the rental jeep turns its front wheels the way it steers", () => {
+  const refs = [];
+  const { Hardtop: Jeep } = component("bromo/Hardtop", {
+    Model: noop,
+    RoadBeams: noop,
+    VehicleLights: noop,
+    VEHICLE_DEFINITIONS,
+    EXHAUST_TIPS,
+    ShiftFlame,
+    useRef: (current) => (refs.push({ current }), refs.at(-1)),
+    renderedVehicles: new Map([["jeep", { speed: 5 }]]),
+    renderedVehicleMotion: new Map([["jeep", { steer: 0.4 }]]),
+  });
+  Jeep({ id: "jeep" });
+  const tire = (z) => ({
+    position: { z },
+    rotation: { y: 0 },
+    children: [{ rotation: { x: 0 } }],
+  });
+  const [front, rear] = [tire(1.9), tire(-1.4)];
+  refs[0].current = { children: [front, rear] };
+  frame({}, 0.1);
+  // Steering right lowers yaw, so the wheels must turn the same way as the body.
+  assert.equal(front.rotation.y, -0.4);
+  assert.equal(rear.rotation.y, 0);
+  assert(front.children[0].rotation.x > 0);
 });
 
 test("each combustion vehicle mounts its own outlets on the moving body and fires on a real upshift", () => {

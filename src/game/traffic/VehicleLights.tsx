@@ -173,6 +173,24 @@ export function VehicleLights({
       </>
     );
   }
+  if (kind === "bromo-jeep") {
+    return (
+      <group ref={root} name="VehicleHeadlights" position={[0, y, z]}>
+        {[-1, 1].map((side) => (
+          <group key={side}>
+            <mesh position={[side * x, 0, 0.03]}>
+              <circleGeometry args={[0.12, 24]} />
+              <primitive attach="material" object={front} />
+            </mesh>
+            <mesh position={[side * 0.845, 1.1 - y, -2.28 - z]}>
+              <boxGeometry args={[0.11, 0.17, 0.13]} />
+              <primitive attach="material" object={rear} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
   if (bike) {
     return (
       <>

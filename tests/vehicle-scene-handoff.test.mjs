@@ -1,4 +1,6 @@
 import * as bromo from "../src/game/bromo/model.ts";
+import * as toll from "../src/game/bromo/toll.ts";
+import * as track from "../src/game/bromo/track.ts";
 import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import {
   createGearbox,
@@ -92,6 +94,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
     ...bromo,
+    ...toll,
+    ...track,
     Hardtop: "hardtop",
     createGearbox,
     rideEngineKind,

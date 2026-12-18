@@ -1,4 +1,5 @@
 import type { Pilot } from "@/game/mountain/flights";
+import { inBromo } from "@/game/bromo/model";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { Car, Flame, Megaphone, Users } from "lucide-react";
@@ -126,7 +127,22 @@ export function VehicleHud() {
             )}
             {ownDriver && boundaryWarning && (
               <div className="vehicle-boundary-warning" role="status">
-                <strong>Batas area kendaraan · Putar balik</strong>
+                <strong>
+                  {boundaryWarning === "closed"
+                    ? v.model === "bromo-jeep"
+                      ? "Jip sewaan hanya sampai Pos Jemplang"
+                      : "Jalur khusus jip & Ford Raptor"
+                    : inBromo(pose.x, pose.z)
+                      ? "Tepi jalur · Kembali ke jalan"
+                      : "Batas area kendaraan · Putar balik"}
+                </strong>
+                {boundaryWarning === "closed" && (
+                  <span className="vehicle-boundary-reason">
+                    {v.model === "bromo-jeep"
+                      ? "Parkir di pos untuk mengakhiri sewa, lalu lanjut dengan mobilmu."
+                      : "Mobil ini tidak bisa lewat. Parkir di Pos Jemplang, lalu sewa jip."}
+                  </span>
+                )}
                 <span className="vehicle-boundary-keyboard">Tekan S untuk mundur, lalu belok.</span>
                 <span className="vehicle-boundary-touch">
                   {bikeModel(v.model)

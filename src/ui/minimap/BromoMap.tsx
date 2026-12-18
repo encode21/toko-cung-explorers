@@ -10,6 +10,17 @@ import "./bromo-map.css";
 
 const project = (x: number, z: number) =>
   [500 + (x + 5400) * 0.064, 48 + (z + 9900) * 0.048] as const;
+const labelOffset: Record<string, [number, number, "end"?]> = {
+  "Parkir Kawah": [14, 12],
+  "Pura Luhur Poten": [-8, -15],
+  "Kawah Bromo": [-12, 22, "end"],
+  "Gunung Batok": [-14, 12, "end"],
+  "Pasir Berbisik": [14, 5],
+  "Bukit King Kong": [14, 16],
+  "Bukit Cinta": [14, 22],
+  Widodaren: [-14, 4, "end"],
+  Dingklik: [-14, 0, "end"],
+};
 const lines = Object.entries(routes).map(([key, path]) => (
   <polyline
     key={key}
@@ -66,7 +77,7 @@ export function BromoMap({ current }: { current: string }) {
           ))}
         </div>
         <a href="/assets/bromo/LICENSE.md" target="_blank" rel="noreferrer">
-          Elevasi · Copernicus GLO-30
+          Elevasi · Copernicus GLO-30 | Jalan · © OpenStreetMap contributors
         </a>
       </aside>
       <svg viewBox="0 0 900 730" aria-label="Peta rute Bromo">
@@ -74,7 +85,7 @@ export function BromoMap({ current }: { current: string }) {
         {lines}
         {landmarks.map(([name, a, b], i) => {
           const [u, v] = project(a, b);
-          const dy = i === 8 ? -27 : i === 9 ? 10 : i === 10 ? 29 : -12;
+          const [dx, dy, anchor] = labelOffset[name] ?? [14, -12];
           return (
             <g key={name} onClick={() => select(i)} style={{ cursor: "pointer" }}>
               <circle
@@ -85,11 +96,7 @@ export function BromoMap({ current }: { current: string }) {
                 stroke="white"
                 strokeWidth="3"
               />
-              <text
-                x={u + (i === 11 || i === 9 ? -17 : 14)}
-                y={v + dy}
-                textAnchor={i === 11 || i === 9 ? "end" : "start"}
-              >
+              <text x={u + dx} y={v + dy} textAnchor={anchor ?? "start"}>
                 {name}
               </text>
             </g>

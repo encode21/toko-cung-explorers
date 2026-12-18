@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CarFront, Mountain } from "lucide-react";
+import { CarFront, Mountain, Coffee, SkipForward } from "lucide-react";
 import { useChannels, connectionId } from "@/net/channel-store";
 import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { showSpending } from "@/state/spending";
-import { useWarung } from "@/game/warung/store";
+import { order, sip, syncWallet } from "@/game/bromo/actions";
+import { horseRide, RIDE_SECONDS } from "@/game/bromo/horse";
+import { rental, rentals } from "@/game/bromo/places";
+import { useSceneTime } from "@/game/time/scene-time";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { atPost, canExploreBromo, inBromo, landmarks } from "@/game/bromo/model";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
@@ -38,7 +41,17 @@ export function BromoHud() {
 
 function BromoRental({ room }: { room: string }) {
   const [r, set] = useState<Rental>();
-  const [open, show] = useState(false);
+  const panel = useBromoTrip((s) => s.panel);
+  const talk = useBromoTrip((s) => s.talk);
+  const stall = useBromoTrip((s) => s.stall);
+  const sips = useBromoTrip((s) => s.sips);
+  const open = panel === "rental";
+  const show = useCallback(
+    (on: boolean) => useBromoTrip.setState({ panel: on ? "rental" : null }),
+    [],
+  );
+  const minutes = useSceneTime((s) => Math.floor(s.minutes));
+  const [paint, choose] = useState(rentals[0]!.paint);
   const [amount, pledge] = useState("");
   const [busy, block] = useState(false);
   const [error, fail] = useState("");
@@ -46,6 +59,7 @@ function BromoRental({ room }: { room: string }) {
   const pos = useGame((s) => s.playerPos);
   const here = atPost(pos[0], pos[2]);
   const panorama = useBromoTrip((s) => s.panorama);
+  const horse = useBromoTrip((s) => s.horse);
   const ride = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const jeep = useMobility((s) => s.vehicles?.find((v) => v.id === r?.trip));
   const vehicleId = useMobility(
@@ -64,7 +78,10 @@ function BromoRental({ room }: { room: string }) {
   useEffect(() => {
     if (!summit) useBromoTrip.setState({ panorama: false });
   }, [summit]);
-  useEffect(() => () => useBromoTrip.setState({ panorama: false, vehicleId: null }), []);
+  useEffect(
+    () => () => useBromoTrip.setState({ panorama: false, vehicleId: null, panel: null }),
+    [],
+  );
   const pending = useRef<"read" | "write" | null>(null);
   const last = useRef<Rental | undefined>(undefined);
   const send = useCallback(
@@ -89,18 +106,7 @@ function BromoRental({ room }: { room: string }) {
           return;
         const me = next.party.find((p) => p.me);
         if (next.paid && (!prev?.paid || prev.trip !== next.trip)) {
-          useWarung.setState((w) => ({
-            data: w.data
-              ? {
-                  ...w.data,
-                  savings: next.savings,
-                  warung:
-                    w.data.warung && next.cash !== null
-                      ? { ...w.data.warung, cash: next.cash }
-                      : w.data.warung,
-                }
-              : w.data,
-          }));
+          syncWallet(next);
           if (me && !me.driver && me.amount && prev?.trip === next.trip)
             showSpending({
               amount: me.amount,
@@ -133,7 +139,7 @@ function BromoRental({ room }: { room: string }) {
         }
       }
     },
-    [room],
+    [room, show],
   );
   useEffect(() => {
     const first = setTimeout(() => void send("read"), here ? 250 : 2500);
@@ -156,16 +162,52 @@ function BromoRental({ room }: { room: string }) {
   );
   const canOpen = !ride && (here || !!r?.trip);
   if (sheet) return null;
+  const picker = (
+    <fieldset className="bromo-jeeps" disabled={busy}>
+      <legend>Pilih jip</legend>
+      {rentals.map((j) => (
+        <label key={j.paint}>
+          <input
+            type="radio"
+            name="bromo-jeep"
+            checked={paint === j.paint}
+            onChange={() => choose(j.paint)}
+          />
+          <img src={`/assets/bromo/rent-${j.name.toLowerCase()}.webp`} alt="" draggable={false} />
+          <b>{j.name}</b>
+          <small>{j.roof}</small>
+        </label>
+      ))}
+    </fieldset>
+  );
   return (
     <>
-      <div className="bromo-hud" data-panorama={panorama || undefined} data-hud-control>
+      {talk && (
+        <div className="bromo-talk" role="status" key={talk.id + talk.turn}>
+          <b>{talk.name}</b>
+          <p>{talk.text}</p>
+        </div>
+      )}
+      {horse && <div className="bromo-film" />}
+      <div className="bromo-hud" data-panorama={panorama || horse || undefined} data-hud-control>
+        {horse && (
+          <GameButton onClick={() => (horseRide.t = RIDE_SECONDS)}>
+            <SkipForward size={16} /> Lewati
+          </GameButton>
+        )}
         {summit && (
           <GameButton onClick={() => useBromoTrip.setState({ panorama: !panorama })}>
             <Mountain size={16} />
             {panorama ? "Tutup panorama" : "Lihat panorama"}
           </GameButton>
         )}
+        {sips > 0 && !ride && !panorama && !horse && (
+          <GameButton onClick={sip}>
+            <Coffee size={18} /> Seruput · {sips}x
+          </GameButton>
+        )}
         {!panorama &&
+          !horse &&
           (canOpen ? (
             <GameButton
               onClick={() => {
@@ -194,6 +236,54 @@ function BromoRental({ room }: { room: string }) {
             </span>
           ))}
       </div>
+      {panel === "menu" && stall && (
+        <GameModal
+          className="game-light bromo-panel"
+          title={stall.title}
+          subtitle={stall.id === "kuda" ? "Parkir Kawah" : "Menu"}
+          onClose={() => show(false)}
+        >
+          <div className="bromo-row">
+            <span>{stall.label}</span>
+            <b>{money(stall.price)}</b>
+          </div>
+          <p>Dibayar dari Kas usaha, atau Tabungan kalau belum punya warung.</p>
+          <GameButton onClick={() => void order(stall)}>
+            {stall.id === "kuda" ? "Naik" : "Beli"} · {money(stall.price)}
+          </GameButton>
+        </GameModal>
+      )}
+      {panel === "board" && (
+        <GameModal
+          className="game-light bromo-panel"
+          title="Papan Informasi"
+          subtitle="Pos Jemplang"
+          onClose={() => show(false)}
+        >
+          <div className="game-light-card bromo-total">
+            <strong>
+              Pukul {String(Math.floor(minutes / 60)).padStart(2, "0")}.
+              {String(minutes % 60).padStart(2, "0")} WIB
+            </strong>
+            <span>
+              {minutes > 150 && minutes < 510
+                ? "Kabut tebal di Lautan Pasir. Nyalakan lampu dan jaga jarak."
+                : "Kabut tipis di Lautan Pasir. Jalur terbuka."}
+            </span>
+          </div>
+          {[
+            ["Savana & Bukit Teletubbies", "±6 menit"],
+            ["Parkir Kawah & Pura Poten", "±13 menit"],
+            ["Penanjakan 1", "±24 menit"],
+          ].map(([place, time]) => (
+            <div className="bromo-row" key={place}>
+              <span>{place}</span>
+              <b>{time}</b>
+            </div>
+          ))}
+          <p>Jalur pasir khusus jip dan Ford Raptor. Tetap di lajur kiri, jip wisata juga lewat.</p>
+        </GameModal>
+      )}
       {canOpen && open && (
         <GameModal
           className="game-light bromo-panel"
@@ -219,6 +309,7 @@ function BromoRental({ room }: { room: string }) {
                     Sewa sampai jip dikembalikan. Kamu bisa parkir dan berjalan kaki. Teman bisa
                     ikut dari pos ini.
                   </p>
+                  {picker}
                   <GameButton disabled={busy} onClick={() => void send("create", { split: false })}>
                     Saya bayar penuh
                   </GameButton>
@@ -252,7 +343,7 @@ function BromoRental({ room }: { room: string }) {
                     <>
                       {jeep && (
                         <p>
-                          Jip oranye ·{" "}
+                          Rubicon {rental(jeep.color).name.toLowerCase()} ·{" "}
                           {Math.round(Math.hypot(jeep.pose.x - pos[0], jeep.pose.z - pos[2]))} m
                           dari sini. Ikuti penanda jip di peta.
                         </p>
@@ -295,9 +386,12 @@ function BromoRental({ room }: { room: string }) {
                         Setiap anggota menyetujui bagiannya. Saldo dipotong bersama saat kamu
                         membayar.
                       </p>
+                      {picker}
                       <GameButton
                         disabled={busy || !here || r.party.some((p) => p.amount === null)}
-                        onClick={() => void send("pay", { amount: due, revision: r.revision })}
+                        onClick={() =>
+                          void send("pay", { amount: due, revision: r.revision, color: paint })
+                        }
                       >
                         Konfirmasi & bayar {money(due)}
                       </GameButton>

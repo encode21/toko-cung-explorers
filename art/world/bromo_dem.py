@@ -27,21 +27,50 @@ def sample(x, z, step, w, h):
     return out
 
 
+ways = json.loads((Path(__file__).parent/'bromo_osm.json').read_text())['ways']
+
+
+def way(i, start=None, end=None):
+    """Real road in game metres, optionally cut at the points nearest start and end."""
+    e, n = utm.transform(*np.array(ways[str(i)]).T)
+    q = np.c_[e-cx-5400, cy-n-5400]
+    a, b = (default if p is None else int(np.hypot(*(q-p).T).argmin())
+            for p, default in ((start, 0), (end, len(q)-1)))
+    return q[a:b+1] if a <= b else q[b:a+1][::-1]
+
+
+def trace(*parts):
+    """Join ways, then round their corners without overshooting the hairpins."""
+    q = np.vstack(parts)
+    q = q[np.r_[True, np.linalg.norm(np.diff(q, axis=0), axis=1) > 1]]
+    d = np.r_[0, np.linalg.norm(np.diff(q, axis=0), axis=1).cumsum()]
+    s = np.linspace(0, d[-1], round(d[-1]/2))
+    q = np.c_[np.interp(s, d, q[:, 0]), np.interp(s, d, q[:, 1])]
+    # WorldBromo keeps rental jeeps north of z = -1740 until x = -8000.
+    q[:, 1] = np.where(q[:, 1] > -2000, np.minimum(q[:, 1], -1758+np.maximum(0, q[:, 0]+7970)*.6), q[:, 1])
+    ends = q[[0, -1]]
+    q = gaussian_filter1d(q, 5, axis=0, mode='nearest')
+    q[[0, -1]] = ends
+    return q
+
+
 # Distances in metres from the game's origin. Use the same samples for road paint and grading.
 roads = {
     "malang": [[-8500, 3500], [-8500, 2300], [-8520, 1960], [-8690, 1650],
                [-8560, 1320], [-8240, 1030], [-8420, 700], [-8830, 380], [-8610, 20],
                [-8150, -240], [-8470, -550], [-8870, -810], [-8680, -1020], [-8360, -1230],
                [-8500, -1570], [-8500, -1800]],
-    "sand": [[-8500, -1800], [-8500, -1910], [-8240, -2040], [-7980, -1910],
-             [-7540, -2210], [-7040, -2100], [-6530, -1920], [-5730, -1770],
-             [-4760, -1680], [-3640, -2110], [-2770, -2660], [-2280, -3650],
-             [-2460, -4650], [-2950, -5290], [-4000, -6040], [-4930, -6410]],
-    "summit": [[-4930, -6410], [-5210, -6900], [-5680, -7290], [-6600, -7630],
-               [-6910, -7980], [-6710, -8200], [-6960, -8370], [-6630, -8540],
-               [-6800, -8720], [-6460, -8890], [-6180, -8840], [-6360, -9090],
-               [-6000, -9160], [-6080, -9340], [-5760, -9410], [-5610, -9650]],
-    "walk": [[-4930, -6410], [-5100, -6120], [-5280, -5930], [-5420, -5720]],
+}
+post, parking, summit = [[-8500, -1800]], [[-4930, -6410]], [[-5610, -9650]]
+traced = {
+    "sand": trace(post, way(47487797), way(569002759), way(1590195607, None, (-3917, -6286)), way(1590195607, (-3899, -6561), (-4148, -6940)),
+                  way(1539453837, (-4216, -6915), (-4860, -6500)), parking),
+    "summit": trace(parking, way(1539453837, (-5002, -6471)), way(559382586, (-5208, -6526)),
+                    way(1540029411, (-5146, -7114)), way(169446893, (-7621, -7042), (-7214, -8315)),
+                    way(36054464, None, (-5596, -9712)), summit),
+    "cemoro": trace([[-4150, -6943]], way(1539453836), way(568678563), way(709202096, None, (-3730, -7985))),
+    "walk": trace(parking, way(315275425, (-4967, -6320), (-5192, -6061)), way(24813771),
+                  [[-5395, -5705], [-5320, -5690], [-5220, -5650]]),
 }
 z, x = np.mgrid[-9900:3601:10, -9900:-899:10]
 h = sample(-9900, -9900, 10, 901, 1351) - 1500
@@ -49,38 +78,53 @@ h = sample(-9900, -9900, 10, 901, 1351) - 1500
 south = np.clip((z+1800)/250, 0, 1)
 h += south*(850-np.clip((z+1800)/4100, 0, 1)*480
             + ((h-gaussian_filter(h, 32))*.76+32*np.sin(x/230+z/387)+29*np.sin(z/199-x/364))*np.clip((2300-z)/700, 0, 1)-h)
-for name, knots in roads.items():
-    d = np.r_[0, np.linalg.norm(np.diff(knots, axis=0), axis=1).cumsum()]
-    path = CubicSpline(d, knots, bc_type='natural')(np.linspace(0, d[-1], round(d[-1]/2)))
-    if name == 'malang':
-        path[:, 0] = -8500 + (path[:, 0]+8500)*np.clip((2300-path[:, 1])/200, 0, 1)
+d = np.r_[0, np.linalg.norm(np.diff(roads["malang"], axis=0), axis=1).cumsum()]
+malang = CubicSpline(d, roads["malang"], bc_type='natural')(np.linspace(0, d[-1], round(d[-1]/2)))
+malang[:, 0] = -8500 + (malang[:, 0]+8500)*np.clip((2300-malang[:, 1])/200, 0, 1)
+# Level ground for parking, the Poten courtyard and the Dingklik junction.
+pads = [(-8500, -1800, 68, 850), (-5610, -9650, 38, 1260), (-4930, -6410, 60, 635)]
+poten = (-5281, -6465)
+for (px, pz), radius in [(poten, 56), (way(36054464)[0], 18)]:
+    near = np.hypot(x-px, z-pz) < radius
+    pads.append((px, pz, radius, float(np.median(h[near]))))
+for name, path in {"malang": malang, **traced}.items():
     u, v = path.T
     heights = map_coordinates(h, [(v+9900)/10, (u+9900)/10], order=1)
     if name == 'malang':
         heights = 850 - np.clip((v+1800)/4100, 0, 1)*480
     else:
-        heights = gaussian_filter1d(heights, 24)
+        heights = gaussian_filter1d(heights, 5 if name == 'walk' else 20, mode='nearest')
     if name != 'walk':
-        for seq in (range(len(u)), range(len(u)-1, -1, -1)):
-            prev = seq[0]
-            for i in seq:
-                heights[i] = min(heights[i], heights[prev] + .18*np.linalg.norm(path[i]-path[prev]))
-                prev = i
+        # Cut and fill equally, so steep hairpins do not become a trench.
+        step = np.linalg.norm(np.diff(path, axis=0), axis=1)
+        cut, fill = heights.copy(), heights.copy()
+        for i in range(1, len(u)):
+            cut[i] = min(cut[i], cut[i-1]+.17*step[i-1])
+            fill[i] = max(fill[i], fill[i-1]-.17*step[i-1])
+        for i in range(len(u)-2, -1, -1):
+            cut[i] = min(cut[i], cut[i+1]+.17*step[i])
+            fill[i] = max(fill[i], fill[i+1]-.17*step[i])
+        heights = (cut+fill)/2
     # Join each level parking pad with a continuous, bounded grade on the approach.
-    for px, pz, radius, pad in [(-8500,-1800,68,850),(-5610,-9650,38,1260),
-                                (-4930,-6410,60,635),(-5100,-6120,46,664)]:
+    for px, pz, radius, pad in pads:
         run = np.maximum(0, np.hypot(u-px, v-pz)-radius)
         heights = np.clip(heights, pad-.22*run, pad+.22*run)
-    distance, ix = cKDTree(path).query(np.c_[x.ravel(), z.ravel()], distance_upper_bound=90)
-    take = np.isfinite(distance)
-    delta = heights[ix[take]] - h.ravel()[take]
-    h.ravel()[take] += delta*np.clip((80-distance[take])/60, 0, 1)
-    roads[name] = (path[:-1:4].round(1)).tolist()+[knots[-1]]
+    flat, reach = (20, 80) if name == 'malang' else (4, 14) if name == 'walk' else (13, 46)
+    near = path[::3]
+    distance, ix = cKDTree(near).query(np.c_[x.ravel(), z.ravel()], k=24, distance_upper_bound=reach+10)
+    take = np.isfinite(distance[:, 0])
+    distance, ix = distance[take], ix[take]
+    # Blend neighbouring hairpin legs instead of switching between them.
+    weight = np.where(np.isfinite(distance), 1/(distance+1)**4, 0)
+    level = (np.r_[heights[::3], 0][ix]*weight).sum(1)/weight.sum(1)
+    h.ravel()[take] += (level-h.ravel()[take])*np.clip((reach-distance[:, 0])/(reach-flat), 0, 1)
+    roads[name] = path[:-1:4].round(1).tolist()+[path[-1].round(1).tolist()]
     print(name, round(np.linalg.norm(np.diff(path, axis=0), axis=1).sum()), 'm')
-for px, pz, radius, height in [(-8500, -1800, 68, 850), (-5610,-9650,38,1260),
-                                (-4930,-6410,60,635), (-5100,-6120,46,664)]:
-    run = np.maximum(0, np.hypot(x-px,z-pz)-radius)
-    h += (np.clip(h,height-.23*run,height+.23*run)-h)*np.clip((260-run)/100,0,1)
+for px, pz, radius, height in pads:
+    run = np.maximum(0, np.hypot(x-px, z-pz)-radius)
+    edge = 100 if radius >= 38 else 30
+    h += (np.clip(h, height-.23*run, height+.23*run)-h)*np.clip((edge*1.6-run)/edge, 0, 1)
+    print('pad', round(px), round(pz), round(height, 2))
 h.astype('<f4').tofile(root/'graded.bin')
 (root/'roads.json').write_text(json.dumps(roads, separators=(',', ':')))
 horizon = sample(-16900,-16900,100,231,321)

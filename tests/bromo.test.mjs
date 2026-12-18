@@ -10,9 +10,12 @@ import {
   drivable,
   tollCrossing,
   setHeightData,
+  landmarks,
+  poten,
 } from "../src/game/bromo/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
-import { boundaryDepth } from "../src/game/vehicles/boundary.ts";
+import { atReader, TAP_SECONDS, tollCar, tollLimit } from "../src/game/bromo/toll.ts";
+import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 
 setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
 
@@ -59,7 +62,7 @@ test("Hardtop holds six. All driving centre lines support the whole vehicle and 
         id + " blocked at " + [x, z],
       );
     }
-    assert.ok(metres > 5000);
+    assert.ok(metres > (id === "cemoro" ? 1400 : 5000));
   }
   assert.equal(drivable(-4930, -6410, { model: "family-mpv", personal: true }), false);
   assert.equal(drivable(-8500, 2700, { model: "bromo-jeep", personal: true }), false);
@@ -83,7 +86,7 @@ test("only the private Ford can use both the motorway and the jeep routes", () =
     assert.equal(drivable(x, z, { model: "double-cabin", personal: true }), false);
   }
   assert.equal(drivable(-5400, -5400, raptor), false);
-  for (const path of [routes.malang, routes.sand, routes.summit]) {
+  for (const path of [routes.malang, routes.sand, routes.summit, routes.cemoro]) {
     for (let i = 1; i < path.length; i++) {
       const [x, z] = path[i],
         [px, pz] = path[i - 1];
@@ -103,6 +106,84 @@ test("only the private Ford can use both the motorway and the jeep routes", () =
       }
     }
   }
+});
+
+test("roads follow the surveyed OpenStreetMap corridor and landmarks sit beside them", () => {
+  const reaches = (road, x, z, r) =>
+    assert.ok(
+      routes[road].some(([a, b]) => Math.hypot(a - x, b - z) < r),
+      `${road} misses ${[x, z]}`,
+    );
+  for (const p of [
+    [-5430, -1377],
+    [-3593, -1885],
+    [-3845, -4460],
+    [-4196, -6950],
+  ])
+    reaches("sand", ...p, 30);
+  for (const p of [
+    [-7607, -7050],
+    [-7200, -8324],
+    [-6850, -8580],
+    [-5880, -9330],
+  ])
+    reaches("summit", ...p, 30);
+  reaches("cemoro", -4069, -7780, 30);
+  reaches("walk", -5446, -5717, 10);
+  // The road network is one connected trip: post, crater, sunrise, then the village.
+  assert.deepEqual(routes.sand[0], [-8500, -1800]);
+  assert.deepEqual(routes.sand.at(-1), routes.summit[0]);
+  assert.deepEqual(routes.summit.at(-1), [-5610, -9650]);
+  reaches("sand", ...routes.cemoro[0], 60);
+  // WorldBromo::drive rejects a jeep south of this line before x = -8000.
+  for (const [x, z] of routes.sand) assert.ok(x >= -8000 || z <= -1752, "server rejects " + [x, z]);
+  for (const [name, x, z] of landmarks) assert.ok(inBromo(x, z), name);
+  for (const model of ["bromo-jeep", "cung-raptor"])
+    assert.equal(drivable(poten[0], poten[2], { model, personal: true }), false);
+});
+
+test("boundary warnings stay quiet on winding roads and explain the closed road at Jemplang", () => {
+  const mpv = { model: "family-mpv", personal: true },
+    jeep = { model: "bromo-jeep", personal: false },
+    raptor = { model: "cung-raptor", personal: true };
+  const along = (path, i, speed) => {
+    const [x, z] = path[i],
+      [a, b] = path[i + 1];
+    return { x, z, y: elevation(x, z), speed, yaw: Math.atan2(a - x, b - z) };
+  };
+  const warn = (p, v) => bromoWarning(p, VEHICLE_DEFINITIONS[v.model].collision.half, v);
+  for (const [name, v, speed] of [
+    ["malang", mpv, 33],
+    ["sand", raptor, 33],
+    ["summit", raptor, 22],
+    ["cemoro", raptor, 22],
+    ["summit", jeep, 22],
+  ])
+    for (let i = 0; i < routes[name].length - 1; i++) {
+      const p = along(routes[name], i, speed);
+      // Jemplang itself is the one place an ordinary car should be told to stop.
+      if (p.z > 3380 || (v === mpv && Math.hypot(p.x + 8500, p.z + 1800) < 130)) continue;
+      assert.equal(warn(p, v), false, `${name} warns ${v.model} at ${[p.x, p.z]}`);
+    }
+  const exit = along(routes.sand, 6, 8);
+  assert.equal(warn(exit, mpv), "closed");
+  assert.equal(warn(exit, raptor), false);
+  const home = { ...exit, x: -8500, z: -1750, yaw: 0 };
+  assert.equal(warn(home, jeep), "closed");
+  assert.equal(warn(home, mpv), false);
+  const verge = along(routes.malang, 500, 8);
+  assert.equal(
+    warn(
+      {
+        ...verge,
+        yaw: verge.yaw + Math.PI / 2,
+        x: verge.x + 9 * Math.cos(verge.yaw),
+        z: verge.z - 9 * Math.sin(verge.yaw),
+      },
+      mpv,
+    ),
+    "edge",
+  );
 });
 
 test("family MPV reaches Pakis in 30–45 s at 125 km/h and Jemplang in 3–5 min at 80 km/h uphill", (t) => {
@@ -174,4 +255,137 @@ test("family MPV reaches Pakis in 30–45 s at 125 km/h and Jemplang in 3–5 mi
     if (!jeep) assert.ok(seconds >= 180 && seconds <= 300);
     t.diagnostic(`${name} ${Math.round(seconds)} s`);
   }
+});
+
+test("tour jeeps keep to the road in one smooth loop, clear of parked jeeps and people", async () => {
+  const { convoy, convoyAt, LOOP } = await import("../src/game/bromo/convoy.ts");
+  const { drivable } = await import("../src/game/bromo/model.ts");
+  const { parked, people, personAt } = await import("../src/game/bromo/places.ts");
+  assert.ok(convoy.length > 100);
+  for (let u = 0; u < LOOP; u += 2) {
+    const a = convoyAt(u),
+      b = convoyAt(u + 2);
+    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 3, `jump at ${u}`);
+    const turn = Math.abs(Math.atan2(Math.sin(a.yaw - b.yaw), Math.cos(a.yaw - b.yaw)));
+    assert.ok(turn < 0.6, `spin at ${u}`);
+    assert.ok(drivable(a.x, a.z, { model: "cung-raptor", personal: true }), `off road at ${u}`);
+    for (const p of parked) assert.ok(Math.hypot(p.x - a.x, p.z - a.z) > 4, `parked jeep at ${u}`);
+    for (const p of people)
+      for (const t of p.to ? [0, 10, 20, 30, 40] : [0]) {
+        const q = personAt(p, t);
+        assert.ok(Math.hypot(q.x - a.x, q.z - a.z) > 2.2, `${p.id} at ${u}`);
+      }
+  }
+});
+
+test("every car stops at the Cawang reader, taps once and then drives through", () => {
+  assert.ok(tollCar({ personal: true, model: "cung-raptor" }));
+  assert.ok(!tollCar({ personal: true, model: "truck" }));
+  assert.ok(!tollCar({ personal: false, model: "cung-raptor" }));
+  for (const fps of [20, 60])
+    for (const kmh of [10, 60, 117, 300]) {
+      const p = { x: 600, y: 0, z: 17, yaw: Math.PI / 2, speed: kmh / 3.6 };
+      let tapped = null,
+        stopped = 0,
+        t = 0;
+      for (; t < 60 && !tollCrossing(p, true); t += 1 / fps) {
+        p.speed = Math.min(kmh / 3.6, p.speed + 6 / fps);
+        p.x += p.speed / fps;
+        const limit = tollLimit(p, tapped === null ? 0 : t - tapped);
+        if (limit === 0) tapped ??= t;
+        p.speed = Math.min(p.speed, limit);
+        if (atReader(p)) stopped += 1 / fps;
+      }
+      assert.ok(t < 60, `${kmh} km/h at ${fps} fps gets through`);
+      assert.ok(stopped >= TAP_SECONDS - 0.1 && stopped < 2.5, `${kmh}/${fps}: ${stopped}`);
+    }
+  // Leaving through the return lane or reversing out is never held.
+  assert.equal(tollLimit({ x: 673, y: 0, z: 23, yaw: -Math.PI / 2, speed: 9 }, 0), Infinity);
+});
+
+test("the sand road has every kind of obstacle, spaced out and clear of the stops", async () => {
+  const { obstacles, rocks, atStop, bump, surface } = await import("../src/game/bromo/track.ts");
+  const { convoyAt, LOOP } = await import("../src/game/bromo/convoy.ts");
+  assert.ok(obstacles.length >= 60);
+  assert.equal(new Set(obstacles.map((o) => o.kind)).size, 6);
+  obstacles.forEach((o, i) => {
+    const next = obstacles[i + 1];
+    if (next) assert.ok(Math.hypot(next.x - o.x, next.z - o.z) > o.length + 10, `crowded ${i}`);
+    assert.ok(!atStop(o.x, o.z));
+    const at = (u) => [o.x + u * Math.sin(o.yaw), o.z + u * Math.cos(o.yaw)];
+    if (o.kind === "hump") assert.ok(bump(...at(o.length / 2)) > 1);
+    if (o.kind === "soft" || o.kind === "wet") assert.ok(surface(...at(o.length / 2)).drag > 0);
+    assert.equal(bump(...at(-2)), 0);
+  });
+  // Tour jeeps pass between the rocks.
+  for (let u = 0; u < LOOP; u += 2) {
+    const p = convoyAt(u);
+    for (const [x, z, w] of rocks)
+      assert.ok(Math.hypot(x - p.x, z - p.z) > w * 0.42 + 1.05, `rock ${x}`);
+  }
+});
+
+test("a slow car follows a hump, a fast one flies and always lands", async () => {
+  const { obstacles, bump, hop } = await import("../src/game/bromo/track.ts");
+  const o = obstacles.find((o) => o.kind === "hump" && o.z < -2600);
+  const drive = (speed, fps) => {
+    const at = (u) => [o.x + u * Math.sin(o.yaw), o.z + u * Math.cos(o.yaw)];
+    const state = { vy: 0, air: 0 };
+    let y = elevation(...at(-5)),
+      high = 0,
+      u = -5;
+    for (; u < 90; u += speed / fps) {
+      const ground = elevation(...at(u));
+      y = hop(state, y, ground, bump(...at(u)) > 0.05, 1 / fps).y;
+      assert.ok(y >= ground - 1e-6);
+      high = Math.max(high, y - ground);
+    }
+    assert.equal(state.air, 0);
+    return high;
+  };
+  for (const fps of [20, 60]) {
+    assert.ok(drive(6, fps) < 0.02);
+    assert.ok(drive(15, fps) > 0.2);
+    assert.ok(drive(48, fps) < 4);
+  }
+});
+
+test("savanna seats, stalls and parked jeeps stand on level ground off the road", async () => {
+  const { BROMO_SEATS, fires, tents, trackStalls, parked, stalls } =
+    await import("../src/game/bromo/places.ts");
+  for (const { position } of BROMO_SEATS)
+    if (position[2] < -1900)
+      assert.ok(Math.abs(elevation(position[0], position[2]) - position[1]) < 0.06);
+  for (const p of [...fires, ...tents, ...trackStalls])
+    assert.ok(!routes.sand.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 14));
+  for (const s of trackStalls)
+    for (const jeep of parked) assert.ok(Math.hypot(jeep.x - s.x, jeep.z - s.z) > 4.5);
+  assert.equal(new Set(stalls.map((s) => s.id)).size, stalls.length);
+});
+
+test("the pony film follows the crater path, stays above ground and ends at a standstill", async () => {
+  const { film, shots, RIDE_SECONDS } = await import("../src/game/bromo/horse.ts");
+  const { parked, people, stalls } = await import("../src/game/bromo/places.ts");
+  let last = film(0);
+  const start = stalls.find((s) => s.id === "kuda");
+  assert.ok(Math.hypot(start.x - last.pony.x, start.z - last.pony.z) < 8);
+  for (let t = 0.05; t <= RIDE_SECONDS; t += 0.05) {
+    const now = film(t);
+    const { pony, eye, look } = now;
+    assert.ok(eye[1] > elevation(eye[0], eye[2]) + 0.4, `camera in the ground at ${t}`);
+    assert.ok(Math.hypot(eye[0] - look[0], eye[2] - look[2]) > 1, `camera too close at ${t}`);
+    assert.ok(Math.abs(pony.y - elevation(pony.x, pony.z)) < 0.3);
+    assert.ok(Math.min(...routes.walk.map(([x, z]) => Math.hypot(x - pony.x, z - pony.z))) < 6);
+    for (const p of [...parked, ...people])
+      if (!p.to)
+        assert.ok(Math.hypot(p.x - pony.x, p.z - pony.z) > 2, `${p.name ?? "jeep"} at ${t}`);
+    if (now.shot === last.shot)
+      assert.ok(Math.hypot(pony.x - last.pony.x, pony.z - last.pony.z) < 3 * 0.05, `rush at ${t}`);
+    last = now;
+  }
+  assert.equal(last.shot, shots.length - 1);
+  const end = film(RIDE_SECONDS).pony,
+    before = film(RIDE_SECONDS - 1).pony;
+  assert.ok(Math.hypot(end.x - before.x, end.z - before.z) < 0.01);
+  assert.ok(Math.hypot(end.x + 5428, end.z + 5783) < 40);
 });

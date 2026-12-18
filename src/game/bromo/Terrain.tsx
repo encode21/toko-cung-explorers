@@ -4,7 +4,8 @@ import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
-import { elevation, routes, type Point } from "./model";
+import { elevation, pavedFrom, terrain, routes, type Point } from "./model";
+import { spot, stops, type StopName } from "./track";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
 
 function ground(
@@ -21,37 +22,68 @@ function ground(
   const positions = new Float32Array((gridSize + (omit ? 600 : 0)) * 3);
   const colors = new Float32Array(positions.length);
   const index: number[] = [];
-  const green = new T.Color("#697943"),
-    meadow = new T.Color("#a5ac55"),
-    sand = new T.Color("#837970"),
-    ash = new T.Color("#554b47"),
+  const green = new T.Color("#5f7340"),
+    meadow = new T.Color("#a8a556"),
+    sand = new T.Color("#7b736c"),
+    ash = new T.Color("#5b524d"),
     stone = new T.Color("#685c51"),
+    leaf = new T.Color("#4d7a3a"),
+    straw = new T.Color("#94835a"),
+    brush = new T.Color("#4b4d33"),
+    soil = new T.Color("#7a5d42"),
     c = new T.Color();
   for (let j = 0; j <= nz; j++)
     for (let i = 0; i <= nx; i++) {
       const x = x0 + i * step,
         z = z0 + j * step,
-        y = elevation(x, z);
+        y = terrain(x, z);
       const k = j * (nx + 1) + i;
       positions.set([x, y, z], 3 * k);
-      const steep = Math.hypot(elevation(x + 10, z) - y, elevation(x, z + 10) - y) / 10;
+      const steep = Math.hypot(terrain(x + 10, z) - y, terrain(x, z + 10) - y) / 10;
       const variation =
         Math.sin(0.013 * x + 0.008 * z) * 0.045 + Math.cos(0.009 * x - 0.026 * z) * 0.06;
-      const cone = Math.hypot((x + 5600) * 0.85, z + 5350) < 1510;
-      const plain = z < -2650 && y < 720 && x > -7860 && z > -8260;
+      // Bare ash around the active crater; the older cones to the south-west are overgrown.
+      const active = Math.hypot(x + 5400, z + 5400);
+      const ashen =
+        1 - T.MathUtils.smoothstep(active + 160 * Math.sin(0.011 * x + 0.007 * z), 850, 1350);
+      const plain = y < 720 && x > -7860 && z > -8260 && z < -2650;
       c.copy(green).lerp(meadow, T.MathUtils.clamp((z + 3400) / 1800 + variation, 0, 1) * 0.7);
       if (z > -1400) c.copy(green).lerp(meadow, 0.28 + 0.14 * Math.sin(x * 0.02 + z * 0.009));
-      if (plain || cone) c.lerp(sand, cone ? 1 : T.MathUtils.clamp((720 - y) / 58, 0, 1));
-      c.lerp(cone ? ash : stone, T.MathUtils.clamp((steep - 0.18) * 1.8, 0, 0.92)).multiplyScalar(
-        1 + variation,
-      );
-      const batok = Math.hypot(x + 5950, z + 6400);
-      if (batok < 680 && y > 668)
+      // Savanna grass thins out into the Sea of Sand.
+      if (plain)
         c.lerp(
-          green,
-          T.MathUtils.clamp((y - 668) / 140, 0, 0.95) *
-            (0.84 + 0.16 * Math.sin(Math.atan2(x + 5950, z + 6400) * 26)),
+          sand,
+          T.MathUtils.clamp((720 - y) / 58, 0, 1) *
+            (1 - T.MathUtils.smoothstep(z + 190 * Math.sin(0.009 * x), -4300, -2950)),
         );
+      c.lerp(sand, ashen);
+      c.lerp(
+        ashen > 0.5 ? ash : stone,
+        T.MathUtils.clamp((steep - 0.18) * 1.8, 0, ashen > 0.5 || plain ? 0.92 : 0.4),
+      ).multiplyScalar(1 + variation * (plain ? 0.35 : 1));
+      // Rain gullies run straight down both cones.
+      if (active > 330 && active < 900)
+        c.multiplyScalar(
+          1 + 0.13 * Math.min(1, steep * 2) * Math.sin(Math.atan2(x + 5400, z + 5400) * 34),
+        );
+      const batok = Math.hypot(x + 6047, z + 6309);
+      if (batok < 680 && y > 668) {
+        // Batok's ribs are dry gold with dark scrub in the gullies between them.
+        const turn = Math.atan2(x + 6047, z + 6309);
+        const rib = Math.sin(turn * 28 + 0.8 * Math.sin(turn * 9));
+        const scrubby = T.MathUtils.clamp(0.5 - 0.55 * rib + 5 * variation, 0, 1);
+        c.lerp(straw, T.MathUtils.clamp((y - 662) / 70, 0, 0.92))
+          .lerp(brush, scrubby * T.MathUtils.clamp((y - 668) / 90, 0, 0.8))
+          .multiplyScalar(1 + 0.12 * rib);
+      }
+      // Vegetable plots around Cemoro Lawang and the villages below Jemplang.
+      const farm =
+        (x > -4700 && z < -7650 && y > 690) ||
+        (z > -1300 && z < 1700 && Math.abs(x + 8500) < 800 && steep < 0.5);
+      if (farm) {
+        const plot = Math.abs(Math.sin(Math.floor(x / 60) * 12.99 + Math.floor(z / 50) * 78.23));
+        c.lerp(plot > 0.66 ? leaf : plot > 0.33 ? soil : meadow, 0.5);
+      }
       c.toArray(colors, k * 3);
       if (i === nx || j === nz) continue;
       if (
@@ -93,7 +125,7 @@ function ground(
           for (let n = 10; n < step; n += 10) {
             const u = ux + (side === 1 ? n : side === 3 ? -n : 0),
               v = uz + (side === 0 ? n : side === 2 ? -n : 0);
-            positions.set([u, elevation(u, v), v], next * 3);
+            positions.set([u, terrain(u, v), v], next * 3);
             c.toArray(colors, next * 3);
             index.push(prev, next, opposite);
             prev = next++;
@@ -124,22 +156,28 @@ function Tile({ x, z }: { x: number; z: number }) {
       shader.uniforms["earthReady"] = forest.ready;
       shader.uniforms["stoneReady"] = rock.ready;
       shader.vertexShader =
-        "varying vec3 worldPoint;\n" +
+        "varying vec3 worldPoint; varying float worldUp;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\n worldPoint=position;",
+          "#include <begin_vertex>\n worldPoint=position; worldUp=normal.y;",
         );
       shader.fragmentShader =
-        "varying vec3 worldPoint; uniform sampler2D earth,stone; uniform float earthReady,stoneReady;\n" +
+        "varying vec3 worldPoint; varying float worldUp; uniform sampler2D earth,stone; uniform float earthReady,stoneReady;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
           `#include <color_fragment>
         vec2 uvGround=worldPoint.xz*.155;
         float mineral=1.-smoothstep(.0,.026,diffuseColor.g-diffuseColor.r);
         vec3 e=texture2D(earth,uvGround).rgb;
-        vec3 r=texture2D(stone,uvGround*.6).rgb;
+        float level=smoothstep(.975,.998,worldUp);
+        // Level ground is loose sand, so most of the rock grain belongs on slopes.
+        // Two scales hide the repeat on the crater walls.
+        vec3 r=mix(mix(texture2D(stone,uvGround*.6).rgb,texture2D(stone,uvGround.yx*.13).rgb,.55),vec3(.187),level*.72);
         float grain=mix(mix(1.,.65+dot(e,vec3(1.65)),earthReady),mix(1.,.58+dot(r,vec3(.75)),stoneReady),mineral);
-        diffuseColor.rgb *= clamp(grain,.45,1.65);`,
+        diffuseColor.rgb *= clamp(grain,.45,1.65);
+        // Wind ripples on level sand, faded out before they alias.
+        float ridge=worldPoint.x*4.6+worldPoint.z*2.1+sin(worldPoint.z*.62)*1.7+sin(worldPoint.x*.21)*2.4;
+        diffuseColor.rgb *= 1.+.1*sin(ridge)*mineral*level*(1.-smoothstep(.5,1.7,fwidth(ridge)));`,
         );
     };
     return mat;
@@ -154,65 +192,211 @@ function Tile({ x, z }: { x: number; z: number }) {
   );
 }
 
-function roadMesh() {
+const roadMaterial = new T.MeshStandardMaterial({
+  side: T.DoubleSide,
+  vertexColors: true,
+  transparent: true,
+  depthWrite: false,
+  roughness: 0.95,
+});
+/** Cross-sections: offset in metres, colour, opacity. Soft edges blend into the ground. */
+type Section = [number, string, number][];
+const mirror = (half: Section): Section => [
+  ...half,
+  ...half
+    .filter(([w]) => w !== 0)
+    .reverse()
+    .map(([w, c, a]): Section[number] => [-w, c, a]),
+];
+const asphalt = (r: number) =>
+  mirror([
+    [-r - 1.1, "#8a7c69", 0],
+    [-r - 0.2, "#8a7c69", 0.9],
+    [-r, "#55554f", 1],
+    [-1.5, "#4a4b49", 1],
+    [0, "#5c5b56", 1],
+  ]);
+const sections = {
+  highway: mirror([
+    [-9, "#918e86", 1],
+    [-8.75, "#f8eed2", 1],
+    [-8.6, "#918e86", 1],
+    [-0.12, "#918e86", 1],
+    [-0.1, "#ffca5b", 1],
+  ]),
+  malang: asphalt(4.2),
+  summit: asphalt(2.9),
+  cemoro: asphalt(2.9),
+  // Two worn pairs of jeep tracks with loose sand between them.
+  sand: mirror([
+    [-5.6, "#8d8378", 0],
+    [-3.9, "#8d8378", 0.5],
+    [-3.4, "#665d55", 0.5],
+    [-2.9, "#8d8378", 0.55],
+    [-1.9, "#8d8378", 0.5],
+    [-1.4, "#5f564e", 0.65],
+    [-0.9, "#978c80", 0.6],
+  ]),
+  walk: mirror([
+    [-2.1, "#9c8d7c", 0],
+    [-1.2, "#9c8d7c", 0.85],
+  ]),
+  /** One set of wheel marks away from the main line. */
+  ruts: mirror([
+    [-1.05, "#5c534b", 0],
+    [-0.78, "#5c534b", 0.5],
+    [-0.5, "#5c534b", 0],
+    [0, "#5c534b", 0],
+  ]),
+  // Trodden ground where jeeps stop and people camp.
+  yard: mirror([
+    [-10, "#85795f", 0],
+    [-8, "#85795f", 0.75],
+    [-3, "#7a6f5a", 0.8],
+  ]),
+  lot: mirror([
+    [-10, "#8d8378", 0],
+    [-8, "#8d8378", 0.6],
+    [-3, "#80766c", 0.7],
+  ]),
+} satisfies Record<string, Section>;
+
+function ribbon(path: Point[], section: Section, seed: number, stride = 2) {
   const verts: number[] = [],
     colors: number[] = [],
     faces: number[] = [];
-  for (const [name, route] of Object.entries(routes)) {
-    const trail = name === "walk",
-      dirt = name === "sand";
-    const strip = (
-      a: Point,
-      b: Point,
-      left: number,
-      right: number,
-      color: string,
-      raise: number,
-    ) => {
-      const dx = b[0] - a[0],
-        dz = b[1] - a[1],
-        length = Math.hypot(dx, dz);
-      if (length < 0.01) return;
-      const shade = new T.Color(color);
-      const steps = Math.ceil(length / 2);
-      for (let j = 0; j <= steps; j++) {
-        const k = verts.length / 3;
-        for (const w of [left, right]) {
-          const x = a[0] + (dx * j) / steps + (dz * w) / length,
-            z = a[1] + (dz * j) / steps - (dx * w) / length;
-          verts.push(x, elevation(x, z) + raise, z);
-          colors.push(shade.r, shade.g, shade.b);
-        }
-        if (j) faces.push(k - 2, k, k + 1, k - 2, k + 1, k - 1);
-      }
+  const palette = section.map(([, c]) => new T.Color(c));
+  const n = section.length;
+  let row = 0;
+  path.forEach((a, i) => {
+    const b = path[i + 1];
+    if (!b) return;
+    const before = path[i - 1] ?? a,
+      after = path[i + 2] ?? b;
+    // Share one mitred normal at each joint, so hairpins have no gaps.
+    const angle = (p: Point, q: Point) => {
+      const length = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      return [(q[1] - p[1]) / length, (p[0] - q[0]) / length] as const;
     };
-    route.forEach((a, i) => {
-      const b = route[i + 1];
-      if (!b) return;
-      const highway = a[1] > 2300,
-        r = highway ? 9 : trail ? 2.3 : dirt ? 4.4 : 5.8;
-      strip(
-        a,
-        b,
-        -r,
-        r,
-        dirt ? "#a7957d" : trail ? "#beaa89" : highway ? "#918e86" : "#484b4b",
-        0.095,
-      );
-      if (trail) return;
-      for (const s of [-1, 1]) {
-        const w = (dirt ? 1 : r - 0.32) * s;
-        strip(a, b, w - 0.09, w + 0.09, dirt ? "#725f51" : "#f8eed2", 0.125);
-      }
-      if (!dirt && (i % 2 === 0 || highway)) strip(a, b, -0.095, 0.095, "#ffca5b", 0.13);
-    });
-  }
+    const from = angle(before, b),
+      to = angle(a, after);
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / stride));
+    for (let j = i ? 1 : 0; j <= steps; j++) {
+      const t = j / steps;
+      const x = a[0] + (b[0] - a[0]) * t,
+        z = a[1] + (b[1] - a[1]) * t;
+      const nx = from[0] + (to[0] - from[0]) * t,
+        nz = from[1] + (to[1] - from[1]) * t;
+      const worn = 1 + 0.07 * Math.sin(seed + x * 0.31 + z * 0.17) + 0.05 * Math.sin(z * 0.83);
+      section.forEach(([w, , alpha], k) => {
+        const u = x + nx * w,
+          v = z + nz * w,
+          c = palette[k]!;
+        verts.push(u, elevation(u, v) + 0.1, v);
+        colors.push(c.r * worn, c.g * worn, c.b * worn, alpha);
+        if (row && k) {
+          const q = row * n + k;
+          faces.push(q - n - 1, q - 1, q, q - n - 1, q, q - n);
+        }
+      });
+      row++;
+    }
+  });
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
-  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
   g.setIndex(faces);
   g.computeVertexNormals();
   return g;
+}
+/** Wheel marks fanning out over the sand sea, and the worn ground at each stop. */
+function wear() {
+  const parts: T.BufferGeometry[] = [];
+  const start = routes.sand.findIndex(([, z]) => z < -3300);
+  for (const [k, base] of [-46, -31, -19, -12, 12, 18, 27, 38, 54].entries()) {
+    const line = routes.sand.slice(start, -30).map(([x, z], i, all): Point => {
+      const [a, b] = all[Math.max(0, i - 4)]!,
+        [p, q] = all[Math.min(all.length - 1, i + 4)]!;
+      const yaw = Math.atan2(p - a, q - b);
+      const off = base + 5 * Math.sin(i * 0.021 + k * 1.7) + 2.5 * Math.sin(i * 0.067 + k);
+      return [x + off * Math.cos(yaw), z - off * Math.sin(yaw)];
+    });
+    for (let i = 0; i < line.length - 1; i += 90)
+      parts.push(ribbon(line.slice(i, i + 91), sections.ruts, k, 5));
+  }
+  const strips: Record<StopName, Point[][]> = {
+    kemah: [
+      [
+        [-60, 13],
+        [60, 13],
+      ],
+      [
+        [-46, 28],
+        [46, 28],
+      ],
+      [
+        [-50, 43],
+        [38, 49],
+      ],
+    ],
+    savana: [
+      [
+        [-32, 14],
+        [28, 14],
+      ],
+    ],
+    berbisik: [
+      [
+        [-32, 14],
+        [32, 14],
+      ],
+    ],
+    lautan: [
+      [
+        [-34, 14],
+        [34, 14],
+      ],
+    ],
+  };
+  for (const name of Object.keys(stops) as StopName[])
+    for (const strip of strips[name]) {
+      const line = strip.map(([along, across]): Point => {
+        const [x, z] = spot(name, along, across);
+        return [x, z];
+      });
+      const section = line[0]![1] > -2650 ? sections.yard : sections.lot;
+      const geometry = ribbon(line, section, 3);
+      // Fade out at both ends as well, so no strip stops in a straight edge.
+      const colors = geometry.getAttribute("color"),
+        rows = colors.count / section.length;
+      for (let i = 0; i < colors.count; i++) {
+        const row = Math.floor(i / section.length);
+        colors.setW(i, colors.getW(i) * Math.min(1, row / 7, (rows - 1 - row) / 7));
+      }
+      parts.push(geometry);
+    }
+  return parts;
+}
+/** Short pieces let the renderer skip the many kilometres behind the camera. */
+function roadMeshes() {
+  return Object.entries(routes).flatMap(([name, route]) => {
+    const parts: T.BufferGeometry[] = [];
+    // The first stretch can have another surface: the toll road, or sand before the asphalt.
+    const first =
+      name === "malang"
+        ? route.findIndex(([, z]) => z <= 2300)
+        : (pavedFrom[name as keyof typeof pavedFrom] ?? 0);
+    for (let i = 0; i < route.length - 1;) {
+      const end = Math.min(i + 90, i < first ? first : route.length - 1);
+      const section =
+        i < first
+          ? sections[name === "malang" ? "highway" : "sand"]
+          : sections[name as keyof typeof routes];
+      parts.push(ribbon(route.slice(i, end + 1), section, i));
+      i = end;
+    }
+    return parts;
+  });
 }
 export function Terrain() {
   const cell = (v: number) => Math.floor((v + 9900) / 500) * 500 - 9900;
@@ -223,9 +407,9 @@ export function Terrain() {
     () => ground(-9900, -9900, low ? 90 : 180, low ? 135 : 270, low ? 100 : 50, [x, z]),
     [x, z, low],
   );
-  const roads = useMemo(roadMesh, []);
+  const roads = useMemo(() => [...wear(), ...roadMeshes()], []);
   useEffect(() => () => far.geometry.dispose(), [far]);
-  useEffect(() => () => roads.dispose(), [roads]);
+  useEffect(() => () => roads.forEach((g) => g.dispose()), [roads]);
   const tiles = [];
   for (let i = x - 500; i <= x + 500; i += 500)
     for (let j = z - 500; j <= z + 500; j += 500) {
@@ -238,9 +422,9 @@ export function Terrain() {
         <meshStandardMaterial vertexColors roughness={1} />
       </mesh>
       {tiles}
-      <mesh geometry={roads} receiveShadow>
-        <meshStandardMaterial side={T.DoubleSide} vertexColors roughness={0.95} />
-      </mesh>
+      {roads.map((geometry, i) => (
+        <mesh key={i} geometry={geometry} material={roadMaterial} receiveShadow />
+      ))}
     </>
   );
 }

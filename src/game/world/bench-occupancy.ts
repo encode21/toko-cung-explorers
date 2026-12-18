@@ -1,8 +1,9 @@
 import type { RemoteState } from "../../net/net-store";
+import { BROMO_SEATS } from "../bromo/places.ts";
 import { BENCH_SEATS, benchSitPose, type BenchSpot } from "./street-props.ts";
 
 type BenchPeer = Pick<RemoteState, "id" | "x" | "y" | "z" | "anim" | "seatId">;
-const citySeats = BENCH_SEATS.filter((seat) => seat.benchId);
+const citySeats = [...BENCH_SEATS, ...BROMO_SEATS].filter((seat) => seat.benchId);
 const citySeatIds = new Set(citySeats.map((seat) => seat.id));
 const anchors = citySeats.map((seat) => ({ seat, pose: benchSitPose(seat) }));
 

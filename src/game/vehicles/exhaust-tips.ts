@@ -71,7 +71,10 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
   angkot: [{ x: -0.61, y: 0.248, z: -2.354, radius: 0.039 }],
   van: [{ x: -0.69, y: 0.311, z: -2.154, radius: 0.039 }],
   jeepney: [{ x: -0.752, y: 0.322, z: -2.54, radius: 0.041 }],
-  "bromo-jeep": [{ x: -0.71, y: 0.322, z: -2.32, radius: 0.041 }],
+  "bromo-jeep": [
+    { x: 0.52, y: 0.44, z: -2.19, radius: 0.036 },
+    { x: -0.52, y: 0.44, z: -2.19, radius: 0.036 },
+  ],
   bajaj: [{ x: -0.439, y: 0.305, z: -1.61, radius: 0.029 }],
   viar: [{ x: -0.3, y: 0.343, z: -1.561, radius: 0.028 }],
 };

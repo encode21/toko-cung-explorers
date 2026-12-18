@@ -1,3 +1,4 @@
+import type { BoundaryWarning } from "./boundary";
 import { inBromo } from "@/game/bromo/model";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import type { ApproachOrigin } from "./boarding";
@@ -50,7 +51,7 @@ export const useVehicleInput = create(() => ({
   throttle: 0,
   steer: 0,
   brake: false,
-  boundaryWarning: false,
+  boundaryWarning: false as BoundaryWarning,
   boostVehicleId: null as string | null,
   boostUntil: 0,
   boostReadyAt: 0,

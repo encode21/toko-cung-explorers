@@ -14,13 +14,27 @@
   gap: 6px;
   white-space: nowrap;
 }
-.mmo-hud:has(.bromo-hud[data-panorama]) > :not(.bromo-hud),
+.mmo-hud:has(.bromo-hud[data-panorama]) > :not(.bromo-hud, .bromo-film),
 .world-viewport:has(.bromo-hud[data-panorama]) :is(.mmo-touch-controls, .mmo-touch-surface) {
   visibility: hidden;
 }
 .bromo-hud[data-panorama] {
   top: auto;
   bottom: max(16px, env(safe-area-inset-bottom));
+}
+/* Cinema bars over the pony ride. */
+.bromo-film {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: solid #000;
+  border-width: 9vh 0;
+  animation: bromo-film 0.9s ease-out;
+}
+@keyframes bromo-film {
+  from {
+    background: #000;
+  }
 }
 .bromo-hud .game-button {
   min-height: 44px;
@@ -98,4 +112,78 @@
   .bromo-hud:not([data-panorama]):has(button) {
     top: 64px;
   }
+}
+
+/* What a driver or stall keeper says. On screen, so roofs and name tags cannot cover it. */
+.bromo-talk {
+  position: absolute;
+  z-index: 46;
+  left: 50%;
+  bottom: max(24%, 130px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(420px, 86vw);
+  padding: 10px 16px;
+  border: 2px solid #e6dacb;
+  border-radius: 18px;
+  background: #fffaf0;
+  color: #4a3527;
+  text-align: center;
+  pointer-events: none;
+}
+.bromo-talk b {
+  font-size: 12px;
+  color: #146786;
+}
+.bromo-talk p {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.bromo-jeeps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 0;
+  border: 0;
+}
+.bromo-jeeps legend {
+  margin-bottom: 6px;
+  font-weight: 800;
+}
+.bromo-panel .bromo-jeeps label {
+  position: relative;
+  display: grid;
+  gap: 0;
+  justify-items: center;
+  margin: 0;
+  padding: 4px 4px 7px;
+  border: 2px solid #e6dacb;
+  border-radius: 14px;
+  background: white;
+  cursor: pointer;
+}
+.bromo-panel .bromo-jeeps label:has(:checked) {
+  border-color: #2f9fc4;
+  background: #e8f7fc;
+}
+.bromo-panel .bromo-jeeps label:has(:focus-visible) {
+  outline: 3px solid #146786;
+}
+.bromo-panel .bromo-jeeps input {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.bromo-jeeps img {
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  object-fit: contain;
+}
+.bromo-jeeps small {
+  font-size: 11px;
 }

@@ -229,6 +229,42 @@ function raptorDefinition(): VehicleDefinition {
   };
 }
 
+// Doorless Rubicon. The last two passengers sit on the cargo floor behind the rear bench.
+function rubiconDefinition(): VehicleDefinition {
+  const radius = 0.459;
+  return {
+    size: [2.2, 1.99, 5.4],
+    roof: 1.95,
+    collision: { half: [1.1, 0.885, 2.7], centerY: 1.105 },
+    cabin: [-2.1, 0.95],
+    wheels: [-1, 1].flatMap((side) => [
+      [side * 0.934, radius, -1.396] as Vec3,
+      [side * 0.934, radius, 1.914] as Vec3,
+    ]),
+    wheelRadius: radius,
+    headlights: { x: 0.53, y: 1.12, z: 2.36, round: true },
+    seats: [
+      [0.2, 0.95],
+      [-0.82, 0.95],
+      [-1.68, 0.86],
+    ].flatMap(([z, y]: number[]) =>
+      [1, -1].map((side): VehicleSeatDefinition => {
+        const x = side * 0.42;
+        return {
+          cushion: [x, y!, z!],
+          door: [side * 1.65, 0.93, z!],
+          doorWidth: 0.95,
+          foot: [x, y! - 0.45, z! + 0.47],
+          grips: [
+            [x - 0.22, y! + 0.37, z! + 0.22],
+            [x + 0.22, y! + 0.37, z! + 0.22],
+          ],
+        };
+      }),
+    ),
+  };
+}
+
 function viarDefinition(): VehicleDefinition {
   const width = 1.4,
     height = 1.62,
@@ -264,6 +300,7 @@ function viarDefinition(): VehicleDefinition {
 
 function definition(model: VehicleKind): VehicleDefinition {
   if (model === "cung-raptor") return raptorDefinition();
+  if (model === "bromo-jeep") return rubiconDefinition();
   if (model === "viar") return viarDefinition();
   if (isMotorcycle(model)) return motorcycleDefinition(model);
   if (model === "cung-imperial") return dawnDefinition();

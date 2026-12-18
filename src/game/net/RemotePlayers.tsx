@@ -38,8 +38,11 @@ import { isStoreInterior } from "@/game/world/layout";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { DungeonParcel } from "@/game/dungeon/DungeonScene";
 import { useFrame } from "@react-three/fiber";
+import { isBromoSeat } from "@/game/bromo/places";
 import { isClubSeat } from "@/game/club/venue-layout";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { Horse, SADDLE } from "@/game/bromo/HorseRide";
+import { inBromo } from "@/game/bromo/model";
 import * as THREE from "three";
 import { useNet, type RemoteState } from "@/net/net-store";
 import { getLocalNetAnim, getLocalTrophy } from "@/net/local-pose";
@@ -158,6 +161,7 @@ function RemoteAvatar({
             groundToWorld
           />
         </group>
+        <Mount id={id} pose={poseAnim} />
         <MountainSummitBoard remoteId={id} />
         <HeldFish remoteId={id} />
         <PlayerNameBadge
@@ -174,6 +178,27 @@ function RemoteAvatar({
       )}
     </>
   );
+}
+
+/** The pony under a player who is on the Bromo ride. */
+function Mount({ id, pose }: { id: string; pose: { current: AvatarAnimation | undefined } }) {
+  const [on, set] = useState(false);
+  useFrame(() => {
+    const at = remoteStates.get(id);
+    const next =
+      pose.current === "RideBike" &&
+      !!at &&
+      inBromo(at.x, at.z) &&
+      !vehicleFor(useMobility.getState().vehicles ?? [], id);
+    if (next !== on) set(next);
+  });
+  return on ? (
+    <Suspense fallback={null}>
+      <group position-y={-SADDLE}>
+        <Horse />
+      </group>
+    </Suspense>
+  ) : null;
 }
 
 /** Pose dari net (Sit/Hit/…) + gait dari pergerakan. */
@@ -214,7 +239,10 @@ function MotionClip({
         ? netAnim
         : (social ?? netAnim);
     animRef.current =
-      pose === "Drink" && isClubSeat(remoteStates.get(id)?.seatId) ? "SitDrink" : pose;
+      pose === "Drink" &&
+      (isClubSeat(remoteStates.get(id)?.seatId) || isBromoSeat(remoteStates.get(id)?.seatId))
+        ? "SitDrink"
+        : pose;
 
     const posed =
       isFlightAnimation(pose) ||

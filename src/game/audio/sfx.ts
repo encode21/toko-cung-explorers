@@ -252,6 +252,15 @@ export function playFootstepSfx(intensity = 1, surface: FootSurface = "asphalt")
   thump(ctx, out, base + jitter, amp, 0.07);
 }
 
+/** One hoof on packed sand: a dull knock with a little grit. Fore and hind hooves differ in pitch. */
+export function playHoofSfx(level: number, fore: boolean) {
+  if (!getAudioContext() || !audioAudible() || level < 0.03) return;
+  const { ctx, bus: out } = bus();
+  const pitch = (fore ? 190 : 150) * (0.94 + Math.random() * 0.12);
+  thump(ctx, out, pitch, 0.16 * level, 0.085);
+  noiseBurst(ctx, out, 0.06, 0.07 * level, fore ? 1500 : 1100);
+}
+
 /** Short enveloped tone at `start` seconds from now (warung jingles). */
 function tone(
   ctx: AudioContext,
@@ -280,7 +289,7 @@ function tone(
   osc.stop(t + duration + 0.02);
 }
 
-export type WarungSfx = "arrive" | "cash" | "angry" | "visitor" | "thief" | "chapter";
+export type WarungSfx = "arrive" | "cash" | "angry" | "visitor" | "thief" | "chapter" | "toll";
 // [freq Hz, start s, duration s, peak, wave]
 const WARUNG_NOTES: Record<WarungSfx, [number, number, number, number, OscillatorType?][]> = {
   arrive: [
@@ -305,6 +314,10 @@ const WARUNG_NOTES: Record<WarungSfx, [number, number, number, number, Oscillato
     [660, 0.18, 0.16, 0.11, "square"],
     [880, 0.36, 0.16, 0.11, "square"],
     [660, 0.54, 0.2, 0.11, "square"],
+  ],
+  toll: [
+    [1760, 0, 0.09, 0.12, "square"],
+    [2349, 0.12, 0.18, 0.12, "square"],
   ],
   chapter: [
     [523, 0, 0.2, 0.1],

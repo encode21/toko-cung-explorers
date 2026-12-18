@@ -1,6 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { inBromo, drivable, elevation, tollCrossing } from "../bromo/model";
 import { Hardtop } from "../bromo/Hardtop";
+import { tollCar, tollLimit } from "../bromo/toll";
+import { bump, hop, surface, type Hop } from "../bromo/track";
 import { rampHeightAt } from "@/game/world/jakarta";
 import { useEffect, useMemo, useRef } from "react";
 import { servicePose, useWorkshop } from "./workshop";
@@ -53,7 +55,7 @@ import { ojekTripTarget, useOjek } from "@/game/ojek/store";
 import { useGang } from "@/game/gang/store";
 import { driveThroughGate, isGangPosition } from "@/game/gang/store";
 
-import { boundaryDepth, approachingBoundary } from "./boundary";
+import { boundaryDepth, approachingBoundary, bromoWarning } from "./boundary";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "./definitions";
 import { reducedMotion, rideVisual } from "./visual";
 import {
@@ -105,7 +107,10 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
   const scrapeAt = useRef(-Infinity);
   const patrolAt = useRef(-Infinity);
   const crashBrakeUntil = useRef(0);
+  const tollAt = useRef<number | null>(null);
   const recoilAt = useRef(-Infinity);
+  const hops = useRef<Hop>({ vy: 0, air: 0 });
+  const airPitch = useRef(0);
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
   const bike = bikeModel(v.model);
@@ -177,6 +182,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         vehicleJumps.delete(v.id);
         recoilAt.current = -Infinity;
         Object.assign(p, jump);
+        hops.current = { vy: 0, air: 0 };
         gearbox.current = undefined;
         steering.current = 0;
       }
@@ -218,7 +224,26 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       // The deck profile already has smooth grades. Damping this height again makes fast
       // vehicles sink on the way up and float on the way down.
       const ramp = roadHeight(next.x, next.z, p.y);
-      if (ramp !== null) next.y = ramp;
+      if (ramp !== null && inBromo(next.x, next.z)) {
+        const loose = surface(next.x, next.z);
+        if (loose) {
+          if (next.speed > 5) next.speed *= Math.exp(-loose.drag * dt);
+          // Ruts tug at the wheel, always the same way at the same spot.
+          next.yaw +=
+            loose.pull *
+            Math.sin(next.x * 0.31 + next.z * 0.23) *
+            Math.min(1, next.speed / 12) *
+            dt;
+        }
+        const air = hops.current;
+        if (air.air > 0) next.yaw = p.yaw;
+        const step = hop(air, p.y, ramp, bump(p.x, p.z) > 0.05, dt);
+        next.y = step.y;
+        if (step.thud > 2.5) {
+          rideJolt.level = Math.max(rideJolt.level, Math.min(0.75, step.thud / 11));
+          next.speed *= 1 - Math.min(0.3, step.thud * 0.03);
+        }
+      } else if (ramp !== null) next.y = ramp;
       else {
         const water = waterAt(next.x, next.z);
         const floor = !onRoad && water && water.depth <= 0.5 ? water.floor : 0;
@@ -441,16 +466,23 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
           if (exits) startBikeFall(v, p, ejectSpeed, exits);
         }
       } else Object.assign(p, next);
-      const through =
-        tollCrossing(p, !!v.personal && !bike && v.model !== "viar" && v.model !== "truck") ??
-        driveThroughGate(v, p, ojekTripTarget()?.gang);
+      if (tollCar(v)) {
+        const now = clock.elapsedTime;
+        const limit = tollLimit(p, tollAt.current === null ? 0 : now - tollAt.current);
+        if (limit === 0) tollAt.current ??= now;
+        else if (p.x < 660 || p.x > 700) tollAt.current = null;
+        p.speed = Math.min(p.speed, limit);
+      }
+      const through = tollCrossing(p, tollCar(v)) ?? driveThroughGate(v, p, ojekTripTarget()?.gang);
       if (through) {
         steering.current = 0;
         vehicleJumps.set(v.id, through);
         Object.assign(p, through);
         gearbox.current = undefined;
       }
-      const boundaryWarning = approachingBoundary(p, bounds.half, allowed);
+      const boundaryWarning = inBromo(p.x, p.z)
+        ? bromoWarning(p, bounds.half, v)
+        : approachingBoundary(p, bounds.half, allowed) && "edge";
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
       publishVehiclePose(v, { ...p }, engineOn, !!hit && Math.abs(previousSpeed - p.speed) > 2.5);
     } else {
@@ -496,10 +528,17 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
     rb.setNextKinematicRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) });
     // The model follows the per-frame pose like the camera and seated avatar; parenting it to the
     // fixed-step (interpolated) body made the car lag them and stutter in turns.
-    const pitch = visible ? roadPitch(p, bounds.half[2] * 0.7) : 0;
+    // In the air the nose keeps the angle it left the hump with and slowly levels out.
+    const airborne = local && hops.current.air > 0;
+    const pitch = !visible
+      ? 0
+      : airborne
+        ? airPitch.current * Math.exp(-1.5 * dt)
+        : roadPitch(p, bounds.half[2] * 0.7);
+    airPitch.current = pitch;
     const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
     const bank =
-      visible && inBromo(p.x, p.z)
+      visible && !airborne && inBromo(p.x, p.z)
         ? Math.atan2(
             elevation(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw)) -
               elevation(p.x - Math.cos(p.yaw), p.z + Math.sin(p.yaw)),
@@ -668,7 +707,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         rotation={[0, spawn.current.yaw, 0]}
       >
         {v.model === "bromo-jeep" ? (
-          <Hardtop id={v.id} />
+          <Hardtop id={v.id} color={v.color} />
         ) : (
           <VehicleModel vehicle={v} kind={v.model} color={v.color} emptyBed />
         )}

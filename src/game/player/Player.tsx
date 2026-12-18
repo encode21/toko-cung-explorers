@@ -1,4 +1,5 @@
 import { useBromoTrip } from "@/game/bromo/trip";
+import { horseRide } from "@/game/bromo/horse";
 import { inBromo } from "@/game/bromo/model";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
@@ -146,6 +147,7 @@ import { useGame, type NearbyTarget } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { usePhoto } from "@/game/photo/photo-store";
 import { SelfieStick } from "@/game/photo/SelfieStick";
+import { BROMO_SEATS, isBromoSeat } from "@/game/bromo/places";
 import { MOUNTAIN_SEATS } from "@/game/mountain/seats";
 import { MountainSummitBoard } from "@/game/mountain/MountainSummitBoard";
 import { mountainOutfitAvatar } from "@/game/mountain/outfits";
@@ -605,6 +607,24 @@ export function Player() {
       if (syncTimer.current > 0.08) {
         syncTimer.current = 0;
         useGame.getState().setPlayerPos([p.x, p.y + 0.83, p.z], false, p.yaw);
+      }
+      return;
+    }
+    // On a pony in Bromo: HorseRide films, the player follows and gets off where it stops.
+    if (useBromoTrip.getState().horse && !useGame.getState().pendingTeleport) {
+      if (!heldForTravel.current) {
+        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        rb.setEnabled(false);
+        heldForTravel.current = true;
+        cancelChatEmote();
+        setLocalNetAnim("RideBike");
+      }
+      const p = horseRide.pony;
+      rb.setTranslation({ x: p.x, y: p.y + 0.9, z: p.z }, true);
+      yaw.current = p.yaw - Math.PI;
+      if (visual.current) {
+        visual.current.visible = false;
+        visual.current.rotation.y = p.yaw;
       }
       return;
     }
@@ -1610,7 +1630,7 @@ export function Player() {
     let sittingBench = seatId
       ? inHome
         ? homeInteractions(useHomeDesign.getState()).seats.find((seat) => seat.id === seatId)
-        : (BENCH_SEATS.find((b) => b.id === seatId) ?? MOUNTAIN_SEATS.find((b) => b.id === seatId))
+        : [...BENCH_SEATS, ...MOUNTAIN_SEATS, ...BROMO_SEATS].find((b) => b.id === seatId)
       : undefined;
     if (sittingBench?.benchId && claims.has(sittingBench.id)) {
       const available = availableBenchSeat(sittingBench, claims, playerId);
@@ -1881,7 +1901,8 @@ export function Player() {
       move.lengthSq() > 0 ||
       airborne ||
       recovering ||
-      (sitting && !(clubSeat && peekLocalSocialAnim() === "Drink")) ||
+      (sitting &&
+        !((clubSeat || isBromoSeat(sittingBench?.id)) && peekLocalSocialAnim() === "Drink")) ||
       !useChannels.getState().playing ||
       useDungeon.getState().transition
     )

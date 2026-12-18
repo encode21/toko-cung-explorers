@@ -110,6 +110,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **18 Desember 2026** — Peringatan batas di Bromo tidak lagi muncul di setiap tikungan. Mobil selain jip dan Raptor mendapat alasan serta arahan parkir saat mendekati jalur tertutup di Jemplang. Uji menyusuri semua rute dengan jip, MPV dan Raptor.
+
 - **18 Desember 2026** — Jip sewaan Bromo mendapat profil geber saat diam dan satu titik api di bawah bumper belakang. Batas normal 86 km/j dan NOS 96 km/j tetap. Uji geber, api saat naik gigi, dan kesesuaian batas dengan server lulus. Simulasi MPV menuju Pakis memakan waktu 34 detik dengan target 125 km/j.
 
 - **18 Desember 2026** — Tampilan armada parkir, pembatas fisik dan tombol interaksinya di depan warung dihapus. Paket yang menunggu diangkat dan kurir yang sedang mengantar tetap muncul. Uji mencakup jalur ke kebun dan akses garasi di kedua sisi jalan.
