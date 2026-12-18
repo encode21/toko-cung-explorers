@@ -273,7 +273,7 @@ export function GameCanvas() {
                     ) : airport ? (
                       <>
                         <AirportScene />
-                        <PlayerVehicles />
+                        <PlayerVehicles airport />
                       </>
                     ) : bromo ? (
                       <>

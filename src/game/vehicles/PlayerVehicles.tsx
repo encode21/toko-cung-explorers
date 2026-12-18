@@ -92,7 +92,15 @@ function exitFloor(p: RidePose, x: number, z: number) {
   return roadHeight(x, z, p.y) ?? (p.y > 0.3 ? null : p.y);
 }
 
-function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; bromo?: boolean }) {
+function ParkedVehicle({
+  vehicle: v,
+  bromo = false,
+  airport = false,
+}: {
+  vehicle: RideVehicle;
+  bromo?: boolean;
+  airport?: boolean;
+}) {
   const body = useRef<RapierRigidBody>(null);
   const visual = useRef<Group>(null);
   const sceneGang = useRef(useGang.getState().inside);
@@ -188,7 +196,8 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       remoteLift.current = 0;
       const jump = vehicleJumps.get(v.id);
       // Keep portal jumps for the destination scene, even while the old scene still ticks.
-      if (jump && inBromo(jump.x, jump.z) !== bromo) return;
+      if (jump && (inBromo(jump.x, jump.z) !== bromo || inAirport(jump.x, jump.z) !== airport))
+        return;
       if (jump && (jump.gang === undefined || jump.gang === sceneGang.current)) {
         vehicleJumps.delete(v.id);
         recoilAt.current = -Infinity;
@@ -820,7 +829,10 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
 // Stable fallback for the zustand selector (a fresh [] per call loops React).
 const NO_VEHICLES: RideVehicle[] = [];
 
-export function PlayerVehicles({ bromo = false }: { bromo?: boolean } = {}) {
+export function PlayerVehicles({
+  bromo = false,
+  airport = false,
+}: { bromo?: boolean; airport?: boolean } = {}) {
   const { world, rapier } = useRapier();
   useEffect(() => {
     const findYaw = (model: VehicleKind) => {
@@ -859,7 +871,7 @@ export function PlayerVehicles({ bromo = false }: { bromo?: boolean } = {}) {
       {vehicles
         .filter((v) => bromo || v.model !== "bromo-jeep")
         .map((v) => (
-          <ParkedVehicle key={v.id} vehicle={v} bromo={bromo} />
+          <ParkedVehicle key={v.id} vehicle={v} bromo={bromo} airport={airport} />
         ))}
       <TireEffects vehicles={vehicles} />
       <ImpactBurst />

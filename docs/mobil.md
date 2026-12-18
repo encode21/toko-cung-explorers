@@ -171,3 +171,5 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 - **19 Desember 2026** — Gerbang Tol Pakis arah Jakarta menahan mobil di garis mesin pada kedua lajur, karena jalan dari Jemplang masuk ke lajur yang terbuka. Pintu pulang di ujung tol menerima kedua lajur setelah tol dibayar, dan mobil yang belum bayar mendapat pesan "Bayar di Gerbang Tol Pakis dahulu". Tujuan di Cawang mengikuti tombol Arah di peta (Bromo/Bandara). Uji: tests/airport.test.mjs, tests/bromo.test.mjs.
 
 - **19 Desember 2026** — Player.tsx mengenali bandara di tiga pengecekan wilayah (teleport tepat tanpa snap ke trotoar kota, pemulihan setelah benturan, dan penempatan awal). Sebelumnya turun dari mobil di bandara memindahkan pemain kembali ke kota.
+
+- **19 Desember 2026** — Lompatan mobil ke bandara disimpan untuk adegan bandara (`PlayerVehicles airport`), sama seperti Bromo. Sebelumnya adegan kota memakai lompatan itu lebih dulu, sehingga adegan bandara memuat mobil dari posisi lama di Cawang dan pemain kembali ke kota.
