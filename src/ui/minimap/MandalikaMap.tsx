@@ -1,0 +1,96 @@
+import { Flag, Navigation } from "lucide-react";
+import { MX, MZ, PIER_X } from "@/game/mandalika/model";
+import { access, circuit, coastline } from "@/game/mandalika/track";
+import { useDungeon } from "@/game/dungeon/store";
+import { useGame } from "@/state/game-store";
+import { useHud } from "@/state/hud-store";
+import { GameButton } from "@/ui/game-ui/GamePanel";
+import "./mandalika-map.css";
+
+const track = circuit.map((p) => Math.round(p.x) + "," + Math.round(p.z)).join(" ");
+const coast = coastline.map((p) => p.map((pt) => pt.join(",")).join(" "));
+const spur = access.map((p) => Math.round(p.x) + "," + Math.round(p.z)).join(" ");
+
+export function MandalikaMap({ current }: { current: string }) {
+  const [x, , z] = useGame((s) => s.playerPos);
+  const dungeon = useDungeon((s) => !!s.data?.instance);
+  const here = current === "mandalika";
+  return (
+    <div className="mandalika-map">
+      <aside className="region-info">
+        <div className="region-title">
+          <span>
+            <Flag size={16} /> Lombok
+          </span>
+          <h3>Sirkuit Mandalika</h3>
+          <p>4,3 km · Searah jarum jam</p>
+        </div>
+        <p>
+          {here
+            ? "Panggil mobil atau motor lewat Garasi setelah turun dari dermaga. Ikuti jalan ke sirkuit."
+            : "Naik yacht gratis dari Dermaga Cung di Jakarta. Pilih Mandalika sebagai tujuan."}
+        </p>
+        {here && (
+          <p>Untuk pulang, turun dari kendaraan lalu pilih Dermaga dan naik yacht ke Jakarta.</p>
+        )}
+        {current === "city" && (
+          <GameButton
+            disabled={dungeon}
+            onClick={() => {
+              if (dungeon) return;
+              useGame.getState().setGuidanceMuted(false);
+              useGame.getState().setWaypoint("venue-yacht");
+              useHud.getState().setSheet(null);
+            }}
+          >
+            <Navigation size={16} /> Arah ke dermaga
+          </GameButton>
+        )}
+        <a href="/assets/mandalika/LICENSE.md" target="_blank" rel="noreferrer">
+          Kredit aset · © OpenStreetMap
+        </a>
+      </aside>
+      <svg viewBox="-1100 -330 1940 1840" aria-label="Peta Sirkuit Mandalika">
+        {coast.map((points, i) => (
+          <polygon key={i} points={points} fill="#a5c77c" stroke="#f9e2ae" strokeWidth="16" />
+        ))}
+        <path d="M-248 -34H248 M-648 196V146" stroke="#fcf2e1" strokeWidth="32" fill="none" />
+        <polyline points={spur} stroke="#fcf2e1" strokeWidth="24" fill="none" />
+        <polyline points={track} stroke="#fff6e6" strokeWidth="44" fill="none" />
+        <polyline points={track} stroke="#425067" strokeWidth="27" fill="none" />
+        <path
+          d="M-95 -10L-75 0L-95 10 M305 -10L325 0L305 10 M-310 937l-21 15 27 3 M-241 536l-6 -20 -14 17"
+          fill="#fff"
+        />
+        <path d="M90 -24V24" stroke="#e9314b" strokeWidth="16" />
+        <circle cx={PIER_X} cy={196} r={16} fill="#006b89" stroke="#fff" strokeWidth="6" />
+        <text x="-966" y="235">
+          Dermaga
+        </text>
+        <text x="-185" y="-44">
+          Pit
+        </text>
+        <text x="90" y="-42">
+          Start / Finis
+        </text>
+        <text x="-128" y="78">
+          Tribun
+        </text>
+        <text x="-380" y="1110">
+          Bukit 360°
+        </text>
+        {here && (
+          <circle
+            cx={x - MX}
+            cy={z - MZ}
+            r={31}
+            fill="#157fff"
+            stroke="#fff"
+            strokeWidth="8"
+            aria-label="Kamu di sini"
+          />
+        )}
+      </svg>
+    </div>
+  );
+}

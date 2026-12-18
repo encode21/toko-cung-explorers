@@ -1,3 +1,5 @@
+import { inMandalika, MANDALIKA_VIEW } from "@/game/mandalika/model";
+import MandalikaScene from "@/game/mandalika/MandalikaScene";
 import { useSummitLeaderboard } from "@/game/mountain/leaderboard";
 import { useProfile } from "@/identity/profile-store";
 import { avatarFromSeed } from "@/identity/avatar";
@@ -277,7 +279,12 @@ function Fixture() {
   const lighting = new URLSearchParams(location.search).has("lighting");
   const tier = useRenderBudget(selectBudgetTier);
   const low = lighting ? tier === "LOW" : LOW_QUALITY;
-  const view = outdoorViewDistance(useMountainLocation(), low);
+  const island = useGame((s) => {
+    const p = s.pendingTeleport ?? s.playerPos;
+    return inMandalika(p[0], p[2]);
+  });
+  const mountainView = outdoorViewDistance(useMountainLocation(), low);
+  const view = island ? MANDALIKA_VIEW : mountainView;
   return (
     <main
       ref={viewport}
@@ -324,7 +331,7 @@ function Fixture() {
         )}
         <Suspense fallback={null}>
           <Physics gravity={[0, WORLD_GRAVITY, 0]} timeStep={low ? 1 / 30 : 1 / 60}>
-            <OutdoorLocations
+            {island ? <MandalikaScene /> : <OutdoorLocations
               mountain={<MountainScene />}
               city={
                 <>
@@ -343,7 +350,7 @@ function Fixture() {
                   <CityHelipad />
                 </>
               }
-            />
+            />}
             <RegionalPlayer />
             <RemotePlayers />
             <ProbeScene />

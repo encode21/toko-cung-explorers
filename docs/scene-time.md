@@ -15,7 +15,7 @@ The store exposes `currentTime`, fractional `minutes`, `hour`, `minute`, `timeOf
 - 19:00: blue evening sky, cool readable fill, warm retail/cashier/entrance and warehouse lights, mild emissive sign.
 - Street lamps fade from 17:30 to 18:15. Store fixture strength fades down between 22:00 and 22:30 without closing gameplay.
 
-The sun and moon use small unlit spheres with a disc-like appearance from every camera angle. The visible sun and directional light share the same direction. The moon is a visual marker, not another shadow-casting light. Their visibility depends on elevation; buildings can occlude them naturally, and the player may need to turn toward them.
+The opaque sky shader draws the sun, its glow and the moon together at the camera’s far plane. Buildings and distant ridges cover the corresponding pixels, so a sunrise in Bromo emerges along the actual mountain silhouette. The discs keep their angular size as the camera moves. The sun follows the directional light and dims with rain. Both discs fade with elevation. The moon is a visual marker and casts no shadows.
 
 The sky is a small gradient shader. Clouds use one instanced mesh: eight clusters / forty low-resolution puffs on desktop, four clusters / twenty puffs on mobile. A shared shader gives soft underside variation and time-dependent color. Slow bounded drift uses elapsed render time only for motion, never to determine the world clock.
 

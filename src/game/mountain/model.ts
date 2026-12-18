@@ -1,3 +1,4 @@
+import { MANDALIKA_DOCK } from "../mandalika/model.ts";
 /** Metres, shared by the terrain, physics, map and session-only hiking progress. */
 export type WorldLocation = "city" | "mountain";
 export type MountainPoint = readonly [number, number, number];
@@ -29,7 +30,9 @@ export const MOUNTAIN_HELIPAD = {
   boarding: [1005, 4, 300],
   spawn: [1005, 4.87, 300],
 } as const;
+export type YachtPort = keyof typeof YACHT_DOCKS;
 export const YACHT_DOCKS = {
+  mandalika: MANDALIKA_DOCK,
   city: { boarding: [-566, 0.2, -47], spawn: [-563, 1.08, -47] },
   mountain: { boarding: [968, 2.2, 369], spawn: [966, 3.08, 368] },
 } as const;

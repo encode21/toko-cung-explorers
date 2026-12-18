@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { MANDALIKA_VIEW } from "../mandalika/model";
 import { TollGate } from "../bromo/TollGate";
 import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
@@ -152,6 +153,7 @@ function LocationReady({ sceneKey }: { sceneKey: string }) {
   return null;
 }
 
+const MandalikaScene = lazy(() => import("../mandalika/MandalikaScene"));
 const BromoScene = lazy(async () => {
   const [scene] = await Promise.all([import("../bromo/BromoScene"), loadBromo()]);
   return scene;
@@ -161,6 +163,7 @@ export function GameCanvas() {
   const place = useSceneTravel();
   useEffect(() => () => useChannels.setState({ sceneReady: false }), []);
   const mountain = place?.art === "gunung";
+  const mandalika = place?.art === "mandalika";
   const bromo = place?.art === "bromo";
   const gang = place?.art === "gang";
   const gangData = useGang((s) => s.data);
@@ -179,15 +182,18 @@ export function GameCanvas() {
       : undefined;
   const museum = useGame((s) => inMonasMuseum(s.playerPos));
   const hall = site?.sport === "basketball";
-  const outdoors = (city && !museum) || mountain || bromo || gang || (!!site && !site.indoor);
+  const outdoors =
+    (city && !museum) || mountain || bromo || mandalika || gang || (!!site && !site.indoor);
   const runtime = editor.mode === "PLAYER";
   const tier = useRenderBudget(selectBudgetTier);
   const sharp = useRenderBudget((s) => s.sharp);
   const low = runtime ? tier === "LOW" : LOW_QUALITY;
   const highView = useGame((s) => s.playerPos[1] > 110);
-  const view = bromo
-    ? { far: 28500, fogNear: 1000, fogFar: 21200 }
-    : outdoorViewDistance(mountain || (city && highView), low);
+  const view = mandalika
+    ? MANDALIKA_VIEW
+    : bromo
+      ? { far: 28500, fogNear: 1000, fogFar: 21200 }
+      : outdoorViewDistance(mountain || (city && highView), low);
   const dungeon = place?.art === "misi";
 
   return (
@@ -251,7 +257,12 @@ export function GameCanvas() {
                   timeStep={LOW_QUALITY ? 1 / 30 : 1 / 60}
                 >
                   <group name={"TravelLocation-" + place.key}>
-                    {bromo ? (
+                    {mandalika ? (
+                      <>
+                        <MandalikaScene />
+                        <PlayerVehicles />
+                      </>
+                    ) : bromo ? (
                       <>
                         <BromoScene />
                         <PlayerVehicles bromo />
@@ -327,7 +338,7 @@ export function GameCanvas() {
                     )}
                     {city && runtime && <VenueFronts />}
                     {city && runtime && <ServiceBays />}
-                    {runtime && !site && !bromo && (
+                    {runtime && !site && !bromo && !mandalika && (
                       <StoreInteriorVisibility outside name="EntryMarkers">
                         <WorldEntryMarkers
                           area={

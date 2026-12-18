@@ -108,7 +108,17 @@ for name, path in {"malang": malang, **traced}.items():
     # Join each level parking pad with a continuous, bounded grade on the approach.
     for px, pz, radius, pad in pads:
         run = np.maximum(0, np.hypot(u-px, v-pz)-radius)
-        heights = np.clip(heights, pad-.22*run, pad+.22*run)
+        # Only roads that reach the pad. Penanjakan is across the valley and
+        # must not lift the village road at Cemoro Lawang above its own DEM.
+        if run.min() <= 100:
+            heights = np.clip(heights, pad-.22*run, pad+.22*run)
+    if name == 'cemoro':
+        # Ease the first hairpin and make room to turn around at the village end.
+        for center, radius in [((-3914, -7029), 10), (path[-1], 30)]:
+            d = np.hypot(u-center[0], v-center[1])
+            delta = .18*np.maximum(0, d-radius)
+            y = np.median(heights[d <= radius])
+            heights = np.clip(heights, y-delta, y+delta)
     flat, reach = (20, 80) if name == 'malang' else (4, 14) if name == 'walk' else (13, 46)
     near = path[::3]
     distance, ix = cKDTree(near).query(np.c_[x.ravel(), z.ravel()], k=24, distance_upper_bound=reach+10)
@@ -117,7 +127,13 @@ for name, path in {"malang": malang, **traced}.items():
     # Blend neighbouring hairpin legs instead of switching between them.
     weight = np.where(np.isfinite(distance), 1/(distance+1)**4, 0)
     level = (np.r_[heights[::3], 0][ix]*weight).sum(1)/weight.sum(1)
-    h.ravel()[take] += (level-h.ravel()[take])*np.clip((reach-distance[:, 0])/(reach-flat), 0, 1)
+    blend = np.clip((reach-distance[:, 0])/(reach-flat), 0, 1)
+    if name == 'cemoro':
+        # A triangle vertex can lie another 14 m beyond the wheels. Grade out
+        # to 24 m on asphalt, tapering back to normal at the sand junction.
+        asphalt = np.clip((-6980-z.ravel()[take])/50, 0, 1)
+        blend += asphalt*(np.clip((56-distance[:, 0])/(56-24), 0, 1)-blend)
+    h.ravel()[take] += (level-h.ravel()[take])*blend
     roads[name] = path[:-1:4].round(1).tolist()+[path[-1].round(1).tolist()]
     print(name, round(np.linalg.norm(np.diff(path, axis=0), axis=1).sum()), 'm')
 for px, pz, radius, height in pads:

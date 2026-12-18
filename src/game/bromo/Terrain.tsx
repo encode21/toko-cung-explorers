@@ -1,10 +1,23 @@
 /** @jsxImportSource @/game/jsx */
 import { useMemo, useEffect } from "react";
+import { useFrame } from "@react-three/fiber";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
-import { elevation, pavedFrom, terrain, routes, type Point } from "./model";
+import {
+  cemoroFarmland,
+  elevation,
+  onPlain,
+  pavedFrom,
+  plainSand,
+  terrain,
+  routes,
+  type Point,
+} from "./model";
+import { sandMoisture, shadeSand, shadeTrack } from "./sand-material";
+import { currentWeather } from "../weather/store";
+import { sandWetness } from "./sand-weather";
 import { stone } from "./track";
 import { spot, stops, type StopName } from "./track";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
@@ -22,6 +35,7 @@ function ground(
   let next = gridSize;
   const positions = new Float32Array((gridSize + (omit ? 600 : 0)) * 3);
   const colors = new Float32Array(positions.length);
+  const coverage = new Uint8Array(positions.length / 3);
   const index: number[] = [];
   const green = new T.Color("#5f7340"),
     meadow = new T.Color("#a8a556"),
@@ -47,16 +61,13 @@ function ground(
       const active = Math.hypot(x + 5400, z + 5400);
       const ashen =
         1 - T.MathUtils.smoothstep(active + 160 * Math.sin(0.011 * x + 0.007 * z), 850, 1350);
-      const plain = y < 720 && x > -7860 && z > -8260 && z < -2650;
+      const plain = onPlain(x, z, y);
       c.copy(green).lerp(meadow, T.MathUtils.clamp((z + 3400) / 1800 + variation, 0, 1) * 0.7);
       if (z > -1400) c.copy(green).lerp(meadow, 0.28 + 0.14 * Math.sin(x * 0.02 + z * 0.009));
       // Savanna grass thins out into the Sea of Sand.
-      if (plain)
-        c.lerp(
-          sand,
-          T.MathUtils.clamp((720 - y) / 58, 0, 1) *
-            (1 - T.MathUtils.smoothstep(z + 190 * Math.sin(0.009 * x), -4300, -2950)),
-        );
+      const loose = plainSand(x, z, y);
+      coverage[k] = Math.round(255 * loose);
+      if (plain) c.lerp(sand, loose);
       c.lerp(sand, ashen);
       c.lerp(
         ashen > 0.5 ? ash : stone,
@@ -79,7 +90,7 @@ function ground(
       }
       // Vegetable plots around Cemoro Lawang and the villages below Jemplang.
       const farm =
-        (x > -4700 && z < -7650 && y > 690) ||
+        (cemoroFarmland(x, z) && steep < 0.5) ||
         (z > -1300 && z < 1700 && Math.abs(x + 8500) < 800 && steep < 0.5);
       if (farm) {
         const plot = Math.abs(Math.sin(Math.floor(x / 60) * 12.99 + Math.floor(z / 50) * 78.23));
@@ -128,6 +139,7 @@ function ground(
               v = uz + (side === 0 ? n : side === 2 ? -n : 0);
             positions.set([u, terrain(u, v), v], next * 3);
             c.toArray(colors, next * 3);
+            coverage[next] = coverage[k]!;
             index.push(prev, next, opposite);
             prev = next++;
           }
@@ -140,6 +152,7 @@ function ground(
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.BufferAttribute(positions.subarray(0, 3 * next), 3));
   geometry.setAttribute("color", new T.BufferAttribute(colors.subarray(0, 3 * next), 3));
+  geometry.setAttribute("sandCoverage", new T.BufferAttribute(coverage.subarray(0, next), 1, true));
   const triangles = new Uint32Array(index);
   geometry.setIndex(new T.BufferAttribute(triangles, 1));
   geometry.computeVertexNormals();
@@ -156,14 +169,9 @@ function Tile({ x, z }: { x: number; z: number }) {
       shader.uniforms["stone"] = { value: rock.texture };
       shader.uniforms["earthReady"] = forest.ready;
       shader.uniforms["stoneReady"] = rock.ready;
-      shader.vertexShader =
-        "varying vec3 worldPoint; varying float worldUp;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\n worldPoint=position; worldUp=normal.y;",
-        );
+      shadeSand(shader, true);
       shader.fragmentShader =
-        "varying vec3 worldPoint; varying float worldUp; uniform sampler2D earth,stone; uniform float earthReady,stoneReady;\n" +
+        "uniform sampler2D earth,stone; uniform float earthReady,stoneReady;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
           `#include <color_fragment>
@@ -200,6 +208,8 @@ const roadMaterial = new T.MeshStandardMaterial({
   depthWrite: false,
   roughness: 0.95,
 });
+const sandMaterial = roadMaterial.clone();
+sandMaterial.onBeforeCompile = shadeTrack;
 /** Cross-sections: offset in metres, colour, opacity. Soft edges blend into the ground. */
 type Section = [number, string, number][];
 const mirror = (half: Section): Section => [
@@ -305,6 +315,8 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2) {
     }
   });
   const g = new T.BufferGeometry();
+  g.userData["sand"] =
+    section === sections.sand || section === sections.ruts || section === sections.lot;
   g.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
   g.setIndex(faces);
@@ -401,6 +413,9 @@ function roadMeshes() {
   });
 }
 export function Terrain() {
+  useFrame(() => {
+    sandMoisture.value = sandWetness(currentWeather());
+  });
   const cell = (v: number) => Math.floor((v + 9900) / 500) * 500 - 9900;
   const x = useGame((s) => cell(s.playerPos[0])),
     z = useGame((s) => cell(s.playerPos[2]));
@@ -421,11 +436,20 @@ export function Terrain() {
   return (
     <>
       <mesh geometry={far.geometry}>
-        <meshStandardMaterial vertexColors roughness={1} />
+        <meshStandardMaterial
+          vertexColors
+          roughness={1}
+          onBeforeCompile={(shader) => shadeSand(shader, true)}
+        />
       </mesh>
       {tiles}
       {roads.map((geometry, i) => (
-        <mesh key={i} geometry={geometry} material={roadMaterial} receiveShadow />
+        <mesh
+          key={i}
+          geometry={geometry}
+          material={geometry.userData["sand"] ? sandMaterial : roadMaterial}
+          receiveShadow
+        />
       ))}
     </>
   );

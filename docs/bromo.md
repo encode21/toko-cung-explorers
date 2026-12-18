@@ -20,6 +20,14 @@ Jip wisata berkonvoi bolak-balik antara Jemplang dan Penanjakan di lajur kiri. P
 
 Pembayaran memotong Kas usaha, atau Tabungan bagi pemain tanpa warung. Satu pesanan berisi lima seruput lewat tombol **Seruput**, juga saat duduk. Ucapan NPC tampil di kotak dialog layar. Data tempat, jip parkir dan pengunjung ada di `src/game/bromo/places.ts`, jalur konvoi di `convoy.ts`.
 
+## Melanjutkan kunjungan
+
+Saat masuk lagi, pemain yang masih punya kunjungan Bromo tersimpan kembali ke titik aman terakhir meskipun sudah beberapa hari. Pos Jemplang menjadi cadangan bila titik itu tidak aman. Saat pemain terakhir naik kendaraan yang masih aktif di channel yang sama, ia muncul di samping kendaraan. Jika rombongan masih aktif di channel lain, masuk lewat channel rombongan selama masa tunggu 120 detik.
+
+Posisi berjalan mengikuti sinkronisasi mobilitas. Server menyimpan posisi pemain yang menapak paling sering sekali tiap dua detik. Lompatan, terbang, gendong, teleport dan perjalanan kuda tidak mengganti titik aman. Saat masuk, game mengecek ulang ketinggian dan lereng pada medan yang sedang dimuat. Pembaruan koneksi biasa tidak memindahkan pemain.
+
+Keluar lewat tol seperti biasa atau turun di **Pos Jemplang** dan pilih **Kembali ke Jakarta** setelah rombongan selesai. Tanpa kendaraan, gunakan **Spawn** untuk mencapai pos. Mengonfirmasi kepulangan mengakhiri kunjungan. Memilih **Tetap di Bromo** mempertahankannya.
+
 ## Pratinjau dalam game
 
 [Gerbang Pakis](qa/bromo/pakis.png) · [Peta](qa/bromo/map.png) · [Patungan](qa/bromo/patungan.png) · [Jip di Lautan Pasir](qa/bromo/sand.png) · [Ford F-150 Raptor](qa/bromo/raptor.png) · [Penanjakan pukul 05.55](qa/bromo/sunrise.png) · [Pura Luhur Poten](qa/bromo/poten.png) · [Tangga kawah](qa/bromo/tangga.png) · [Savana](qa/bromo/savana.png) · [Dingklik](qa/bromo/dingklik.png) · [Cemoro Lawang](qa/bromo/cemoro-lawang.png)
@@ -61,6 +69,10 @@ done
 Blender mengekspor tinggi mesh sebagai 901 × 1.351 nilai uint16 little-endian dengan satuan 2 cm. Patch terdekat memakai segitiga yang sama untuk visual, Rapier dan pijakan ban. Objek wisata ditempatkan di `src/game/bromo/Props.tsx`. Bangunan di area terbuka juga harus didaftarkan di `solids` pada `model.ts` agar kendaraan tidak menembusnya. Aset Gunung Cung dipakai untuk pepohonan, batu, tekstur dan lentera.
 
 ## Rilis dan pengujian
+
+Perubahan penyimpanan lintas sesi memerlukan [patch Laravel](../scripts/bromo-checkpoints-laravel.patch) di repo `toko-cung`. Terapkan dengan `git apply --check` lalu `git apply` dari root Laravel. Jalankan migrasi `2026_12_27_100000_add_world_bromo_checkpoints.php` setelah tabel kunjungan tersedia, sebelum mengaktifkan kode server baru. Lalu rilis klien. Kunjungan lama yang telah kedaluwarsa tanpa titik simpan tidak diaktifkan kembali. Pada server lama, klien tetap mengikuti batas pemulihan lama.
+
+Uji login setelah beberapa hari, perpindahan channel, sewa kedaluwarsa dan keluar dari pos dengan `php vendor/bin/phpunit --filter bromo` di Laravel dan `node --import tsx --test tests/bromo-resume.test.mjs tests/resume.test.mjs` di game.
 
 Di backend `toko-cung`, jalankan migrasi `2026_12_25_100000_create_world_bromo_trips.php` sebelum mengaktifkan kode channel, mobilitas, dan `POST /api/world/bromo`. Rilis frontend setelah backend. Jangan menghapus tabel ketika masih ada sewa aktif.
 

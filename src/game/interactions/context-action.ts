@@ -27,6 +27,7 @@ import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/gam
 import {
   boardHelicopter,
   boardYacht,
+  nearYacht,
   nearHelicopter,
   helicopterBlockReason,
   useMountain,
@@ -631,13 +632,13 @@ export function contextActions(): ContextAction[] {
     }
   }
   if (!d.data?.instance && !useClub.getState().inside) {
-    for (const from of ["city", "mountain"] as const) {
-      if (nearHelicopter(from, true)) {
+    for (const from of ["city", "mountain", "mandalika"] as const) {
+      if (nearYacht(from)) {
         const reason = helicopterBlockReason();
         actions.push({
           id: "yacht:" + from,
           label: "Naik Yacht",
-          title: from === "city" ? "Gunung Cung · Gratis" : "Dermaga Cung · Gratis",
+          title: from === "city" ? "Pilih tujuan · Gratis" : "Dermaga Cung · Gratis",
           priority: 1,
           distance: 0,
           busy: false,
@@ -645,7 +646,7 @@ export function contextActions(): ContextAction[] {
           execute: () => boardYacht(from),
         });
       }
-      if (!nearHelicopter(from)) continue;
+      if (from === "mandalika" || !nearHelicopter(from)) continue;
       const reason = helicopterBlockReason();
       actions.push({
         id: `helicopter:${from}`,

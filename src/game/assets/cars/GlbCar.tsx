@@ -63,10 +63,19 @@ export function GlbCar({
     [scene, model, color, front, rear, stockColor, source, brakes, rimColor, caliper],
   );
   const invalidate = useThree((s) => s.invalidate);
+  const restY = useMemo(() => car.calipers.map((brake) => brake.position.y), [car]);
   useLayoutEffect(() => {
+    // Keep temporary suspension travel out of the workshop's stored wheel size.
+    if (model === "cung-raptor")
+      car.wheels.forEach((wheel, i) => {
+        wheel.position.y = car.calipers[i]!.position.y = restY[i]!;
+      });
     car.resizeWheels(lift, wheelSizes);
+    car.calipers.forEach((brake, i) => {
+      restY[i] = brake.position.y;
+    });
     invalidate();
-  }, [car, lift, wheelSizes, invalidate]);
+  }, [car, lift, wheelSizes, invalidate, model, restY]);
   useLayoutEffect(() => {
     if (car.occupants) car.occupants.visible = occupants;
   }, [car, occupants]);
@@ -83,7 +92,10 @@ export function GlbCar({
     for (let i = 0; i < moving.length; i++) animate(joints[i]!, moving[i]!);
     for (let i = 0; i < car.wheels.length; i++) {
       // The steering callback resets each pivot. Keep it level with its caliper.
-      if (lift || wheelSizes) car.wheels[i]!.position.y = car.calipers[i]!.position.y;
+      if (model === "cung-raptor") {
+        const travel = car.wheels[i]!.position.y - VEHICLE_DEFINITIONS[model].wheels[i]![1];
+        car.wheels[i]!.position.y = car.calipers[i]!.position.y = restY[i]! + travel;
+      } else if (lift || wheelSizes) car.wheels[i]!.position.y = car.calipers[i]!.position.y;
       car.calipers[i]!.rotation.y = car.wheels[i]!.rotation.y;
     }
   });

@@ -4,10 +4,11 @@ import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import { useEffect, useMemo } from "react";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
-import { mountainBoulderGeometry } from "../mountain/MountainMaterials";
+import { boulderGeometry, rideRocks } from "./rock-contact";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { elevation, terrain } from "./model";
-import { bump, bumpy, gravel, obstacles, path, rocks, type Obstacle } from "./track";
+import { shadeTrack } from "./sand-material";
+import { bump, bumpy, gravel, obstacles, path, type Obstacle } from "./track";
 
 const soil = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 const film = new T.MeshStandardMaterial({
@@ -18,14 +19,57 @@ const film = new T.MeshStandardMaterial({
 });
 const wetFilm = film.clone();
 wetFilm.roughness = 0.45;
-const boulder = mountainBoulderGeometry();
+soil.onBeforeCompile = film.onBeforeCompile = wetFilm.onBeforeCompile = shadeTrack;
 const boulders = () =>
-  rocks.map(([x, z, w], i) => ({
-    p: [x, terrain(x, z) + w * 0.12, z] as [number, number, number],
-    s: [w, w * 0.75, w] as [number, number, number],
-    ry: i * 2.4,
-    color: "#6a635c",
+  rideRocks.map(({ x, z, width, height, lift, yaw }) => ({
+    p: [x, terrain(x, z) + lift, z] as [number, number, number],
+    s: [width, height, width] as [number, number, number],
+    ry: yaw,
+    color: lift ? "#6a635c" : "#5d5853",
   }));
+
+// Pedestrians walk on the visible stone mesh. Cars use the tyre solver instead of
+// catching their full rectangular collider on the side of a rock.
+function RockFloor({
+  stones,
+  cx,
+  cz,
+}: {
+  stones: ReturnType<typeof boulders>;
+  cx: number;
+  cz: number;
+}) {
+  const args = useMemo(() => {
+    const vertex = boulderGeometry.getAttribute("position");
+    const nearby = stones.filter(({ p }) => Math.hypot(p[0] - cx, p[2] - cz) < 120);
+    const count = nearby.length * vertex.count;
+    const points = new Float32Array(count * 3),
+      indices = new Uint32Array(count);
+    const point = new T.Vector3();
+    let k = 0;
+    for (const { p, s, ry } of nearby) {
+      const matrix = new T.Matrix4()
+        .makeRotationY(ry)
+        .scale(new T.Vector3(...s))
+        .setPosition(...p);
+      for (let i = 0; i < vertex.count; i++) {
+        point
+          .fromBufferAttribute(vertex, i)
+          .applyMatrix4(matrix)
+          .toArray(points, k * 3);
+        indices[k] = k;
+        k++;
+      }
+    }
+    return [points, indices] as [Float32Array, Uint32Array];
+  }, [stones, cx, cz]);
+  if (!args[0].length) return null;
+  return (
+    <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true, mountainTrail: true }}>
+      <TrimeshCollider key={cx + "/" + cz} args={args} />
+    </RigidBody>
+  );
+}
 
 const pebble = new T.IcosahedronGeometry(0.56, 0);
 const greys = ["#57514b", "#6a635c", "#7d756c", "#4a443f", "#8a7f72"];
@@ -216,8 +260,9 @@ export function Obstacles() {
         .map((i) => (
           <Gravel key={i} index={i} />
         ))}
+      <RockFloor stones={stones} cx={cx} cz={cz} />
       <MountainNatureBatch
-        geometry={boulder}
+        geometry={boulderGeometry}
         items={stones}
         name="Batu jalur"
         distance={300}

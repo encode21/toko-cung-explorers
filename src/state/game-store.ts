@@ -62,6 +62,8 @@ interface GameState {
   order: OrderReceipt | null;
   toast: string | null;
   playerPos: [number, number, number];
+  /** True only for a physics sample taken while standing or walking on solid ground. */
+  playerGrounded: boolean;
   playerYaw: number;
   inside: boolean;
   /** Sedang duduk di bangku (animasi Sit). */
@@ -88,7 +90,12 @@ interface GameState {
   setNpcThinking: (v: boolean) => void;
   completeOrder: (receipt: OrderReceipt) => void;
   setToast: (msg: string | null) => void;
-  setPlayerPos: (p: [number, number, number], inside: boolean, yaw?: number) => void;
+  setPlayerPos: (
+    p: [number, number, number],
+    inside: boolean,
+    yaw?: number,
+    grounded?: boolean,
+  ) => void;
   requestTeleport: (p: [number, number, number]) => void;
 }
 
@@ -108,6 +115,7 @@ export const useGame = create<GameState>((set, get) => ({
   order: null,
   toast: null,
   playerPos: [0, 0, 12],
+  playerGrounded: false,
   playerYaw: 0,
   inside: false,
   sitting: false,
@@ -238,8 +246,13 @@ export const useGame = create<GameState>((set, get) => ({
     set({ order: receipt, overlay: "success", cart: [] });
   },
   setToast: (msg) => set({ toast: msg }),
-  setPlayerPos: (p, inside, yaw) =>
-    set({ playerPos: p, inside, ...(yaw === undefined ? {} : { playerYaw: yaw }) }),
+  setPlayerPos: (p, inside, yaw, grounded = false) =>
+    set({
+      playerPos: p,
+      playerGrounded: grounded,
+      inside,
+      ...(yaw === undefined ? {} : { playerYaw: yaw }),
+    }),
   requestTeleport: (p) => set({ pendingTeleport: p }),
 }));
 

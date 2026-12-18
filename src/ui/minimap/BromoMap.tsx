@@ -81,7 +81,7 @@ export function BromoMap({ current }: { current: string }) {
         </a>
       </aside>
       <svg viewBox="0 0 900 730" aria-label="Peta rute Bromo">
-        <image href="/assets/bromo/relief.webp" width="900" height="730" />
+        <image href="/assets/bromo/relief.webp?v=cemoro-2" width="900" height="730" />
         {lines}
         {landmarks.map(([name, a, b], i) => {
           const [u, v] = project(a, b);

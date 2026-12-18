@@ -211,7 +211,7 @@ export const rocks = obstacles.flatMap((o) =>
           ] as const,
       ),
 );
-/** Only the large ones stop a car. */
+/** Large stones flanking the convoy lanes. Off-road wheel contact handles their height. */
 export const boulders = rocks.filter(([, , w]) => w > 1);
 
 /** Vertical speed and time off the ground of the car being driven. */

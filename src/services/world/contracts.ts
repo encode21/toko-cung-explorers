@@ -29,6 +29,8 @@ export interface ChannelLease {
   resume?: {
     scene: "city" | "gang" | "home" | "bromo";
     position: [number, number, number] | null;
+    /** Bromo on foot. Recheck against the current heightmap before placing the avatar. */
+    checkpoint?: boolean;
   } | null;
 }
 export type Json = null | string | number | boolean | Json[] | { [key: string]: Json };

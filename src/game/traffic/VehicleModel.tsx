@@ -130,6 +130,7 @@ export function VehicleModel({
   const state = useMemo(
     () => ({
       wheelTravel: 0,
+      wheelOffsets: undefined as readonly number[] | undefined,
       steer: 0,
       now: 0,
       check: 0,
@@ -208,6 +209,7 @@ export function VehicleModel({
     state.previous.copy(state.position);
     state.initialized = true;
     const motion = vehicle ? renderedVehicleMotion.get(vehicle.id) : undefined;
+    state.wheelOffsets = motion?.wheelOffsets;
     if (motion) state.steer = motion.steer;
     const v =
       motion ??
@@ -272,6 +274,7 @@ export function VehicleModel({
           o.position.sub(state.pivot).applyQuaternion(state.q).add(state.pivot);
           o.quaternion.premultiply(state.q);
         }
+        o.position.y += state.wheelOffsets?.[p.wheel] ?? 0;
       } else {
         const seat = d.seats[p.door!]!,
           side = seat.hinge![0] > 0 ? 1 : -1;

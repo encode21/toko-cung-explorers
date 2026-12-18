@@ -1,4 +1,5 @@
 import { useBromoTrip } from "@/game/bromo/trip";
+import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { inBromo, post } from "@/game/bromo/model";
 import { siteAt } from "@/game/venues/layout";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
@@ -83,6 +84,10 @@ export async function returnToSpawn() {
     useHud.setState({ principalPanel: null });
     useGame.setState({ sitting: false, sittingBenchId: null, overlay: "none", nearby: null });
     const position = useGame.getState().playerPos;
+    if (inMandalika(position[0], position[2])) {
+      useGame.getState().requestTeleport([...MANDALIKA_DOCK.spawn]);
+      return;
+    }
     if (inBromo(position[0], position[2])) {
       const vehicleId = useBromoTrip.getState().vehicleId;
       const p = useMobility

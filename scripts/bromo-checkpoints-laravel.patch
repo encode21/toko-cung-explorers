@@ -1,0 +1,542 @@
+diff --git a/app/Http/Controllers/World/WorldController.php b/app/Http/Controllers/World/WorldController.php
+index 2cb7152..284bd0f 100644
+--- a/app/Http/Controllers/World/WorldController.php
++++ b/app/Http/Controllers/World/WorldController.php
+@@ -258,12 +258,14 @@ class WorldController extends Controller
+         $d = $r->validate([
+             "channel" => "required|string|max:32",
+             "connectionId" => "required|uuid",
++            "resumeBromo" => "sometimes|boolean",
+         ]);
+         return response()->json(
+             $channels->join(
+                 $r->attributes->get("world_user"),
+                 $d["channel"],
+                 $d["connectionId"],
++                (bool) ($d["resumeBromo"] ?? false),
+             ),
+         );
+     }
+diff --git a/app/Services/World/WorldBromo.php b/app/Services/World/WorldBromo.php
+index 5aa4f51..04bd940 100644
+--- a/app/Services/World/WorldBromo.php
++++ b/app/Services/World/WorldBromo.php
+@@ -13,6 +13,7 @@ class WorldBromo
+     public const JEEP = 'bromo-jeep';
+     private const PRICE = 150000;
+     private const GRACE = 120;
++    private const POST = [-8500, 850.83, -1800];
+     /** Rental paints. The game fits the matching roof (rentals in bromo/places.ts); first is the default. */
+     private const COLORS = ['#22272d','#c8321f','#2c62a8','#3b7d4b','#e5ab27','#e6e1d3'];
+     /** Stall => [x, z, item, price]. Keep in step with stalls in the game's bromo/places.ts. */
+@@ -70,6 +71,7 @@ class WorldBromo
+             if ($to) {
+                 DB::table('world_bromo_visits')->updateOrInsert(['user_id'=>$uid], [
+                     'room'=>$v->room, 'car_id'=>$v->id, 'seen_at'=>now(), 'trip_id'=>null, 'amount'=>null,
++                    'checkpoint'=>json_encode(self::POST), 'checkpoint_at'=>null, 'car_released'=>false,
+                 ]);
+             } else {
+                 $visit->where('room',$v->room)->delete();
+@@ -77,12 +79,34 @@ class WorldBromo
+         }
+     }
+
+-    /** Keep the trip alive while the player is walking or a menu hides the rental HUD. */
+-    public static function heartbeat(int $uid, string $room): void
++    /** The client checks the local terrain. The server also rejects off-map and impossible heights. */
++    private static function validCheckpoint($p): bool
+     {
+-        DB::table('world_bromo_visits')->where(['user_id'=>$uid,'room'=>$room])
+-            ->where('seen_at','>',now()->subSeconds(self::GRACE))
+-            ->where('seen_at','<',now()->subSeconds(2))->update(['seen_at'=>now()]);
++        if (!is_array($p) || count($p) !== 3 || !isset($p[0], $p[1], $p[2])) return false;
++        foreach ($p as $value) if (!is_numeric($value) || !is_finite((float)$value)) return false;
++        [$x, $y, $z] = $p;
++        return self::inside($x, $z) && $y >= 200 && $y <= 1300 && $z <= 3430
++            && $x >= -9840 && $x <= -960 && $z >= -9840 && ($x <= -7460 || $z <= -460);
++    }
++
++    /** A rental read can refresh seen_at. Throttle the safe position independently so reads never starve it. */
++    public static function heartbeat(int $uid, string $room, ?array $onFoot = null, bool $riding = false): void
++    {
++        $mine = DB::table('world_bromo_visits')->where(['user_id'=>$uid, 'room'=>$room])
++            ->where('seen_at','>',now()->subSeconds(self::GRACE));
++        $visit = (clone $mine)->first();
++        if (!$visit) return;
++        $changes = [];
++        $cutoff = now()->subSeconds(2);
++        if ($visit->seen_at <= $cutoff) $changes['seen_at'] = now();
++        // Null means a vehicle was used more recently. Retain the last safe landing if it disappears.
++        if ($riding && $visit->checkpoint_at) {
++            $changes['checkpoint_at'] = null;
++        } elseif (!$riding && self::validCheckpoint($onFoot) && (!$visit->checkpoint_at || $visit->checkpoint_at <= $cutoff)) {
++            $changes['checkpoint'] = json_encode(array_map('floatval', $onFoot));
++            $changes['checkpoint_at'] = now();
++        }
++        if ($changes) $mine->update($changes);
+     }
+
+     public static function boarding(object $v, int $uid): void
+@@ -107,7 +131,8 @@ class WorldBromo
+             return true;
+         }
+         $p = json_decode($v->pose, true);
+-        return self::inside($p['x'],$p['z']) && DB::table('world_bromo_visits')->where('car_id',$v->id)
++        return self::inside($p['x'],$p['z']) && DB::table('world_bromo_visits')
++            ->where(['room'=>$v->room, 'car_id'=>$v->id, 'car_released'=>false])
+             ->where('seen_at','>',now()->subSeconds(self::GRACE))->exists();
+     }
+
+@@ -118,25 +143,72 @@ class WorldBromo
+         DB::table('world_bromo_trips')->where('id',$id)->delete();
+     }
+
+-    public static function resume(int $uid, string $room): ?array
++    /** Explicit joins hold all channel locks. Settle the old room BEFORE refreshing any visit heartbeat. */
++    private static function restoreVisit(object $visit, string $room, bool $recent): void
++    {
++        $moving = $visit->room !== $room;
++        if ($visit->trip_id) {
++            $id = $visit->trip_id;
++            $trip = DB::table('world_bromo_trips')->where(['room'=>$visit->room, 'id'=>$id])->first();
++            $live = DB::table('world_bromo_visits')->where(['room'=>$visit->room, 'trip_id'=>$id])
++                ->where('seen_at','>',now()->subSeconds(self::GRACE));
++            $active = $trip && ($trip->paid_at ? $live->exists() :
++                ($trip->created_at > now()->subMinutes(5) && $live->where('user_id',$trip->driver_id)->exists()));
++            if (!$active) {
++                self::finish($id);
++                $visit->trip_id = null;
++            } elseif ($moving) {
++                abort_if($recent && in_array($visit->room, config('world.channels'), true), 409,
++                    "Rombongan Bromo masih aktif di {$visit->room}. Masuk lewat channel itu dulu, ya.");
++                // An absent member may move on. Do not move the jeep, cancel a live group or reuse a split quote.
++                DB::table('world_bromo_trips')->where('id',$id)->increment('revision');
++                $visit->trip_id = null;
++            }
++        }
++        $visit->room = $room;
++        $visit->car_released = true;
++        DB::table('world_bromo_visits')->where('user_id',$visit->user_id)->update([
++            'room'=>$room, 'seen_at'=>now(), 'car_released'=>true,
++            'trip_id'=>$visit->trip_id, 'amount'=>$visit->trip_id ? $visit->amount : null,
++        ]);
++    }
++
++    public static function resume(int $uid, string $room, bool $restore = false): ?array
+     {
+-        $visit = DB::table('world_bromo_visits')->where(['user_id'=>$uid,'room'=>$room])
+-            ->where('seen_at','>',now()->subSeconds(self::GRACE))->first();
++        if (!in_array($room, config('world.channels'), true)) return null;
++        $visit = DB::table('world_bromo_visits')->where('user_id',$uid)->first();
+         if (!$visit) return null;
++
++        // Old clients and lease renewals only see a live, room-local vehicle. Never revive historic visits.
++        $saved = $restore && $visit->checkpoint !== null;
++        $recent = $visit->seen_at > now()->subSeconds(self::GRACE);
++        if (!$recent || $visit->room !== $room) {
++            if (!$saved) return null;
++            self::restoreVisit($visit, $room, $recent);
++        }
++        $position = $saved ? json_decode($visit->checkpoint, true) : null;
++        $landing = ['scene'=>'bromo', 'checkpoint'=>true,
++            'position'=>self::validCheckpoint($position) ? array_map('floatval', $position) : self::POST];
++        if ($saved && $visit->checkpoint_at) return $landing;
++
+         $cars = DB::table('world_vehicles')->where('room',$room);
+-        $car = $visit->trip_id ? (clone $cars)->where('id',$visit->trip_id)->first() : null;
+-        $car ??= $cars->where('id',$visit->car_id)->first();
+-        if (!$car) return null;
+-        $p = json_decode($car->pose,true);
+-        if (!self::inside($p['x'], $p['z'])) return null;
+-        return ['scene'=>'bromo','position'=>[$p['x']+3*cos($p['yaw']),$p['y']+1.5,$p['z']-3*sin($p['yaw'])]];
++        $car = $visit->trip_id ? (clone $cars)->where('id',$visit->trip_id)->where('model',self::JEEP)->first() : null;
++        if (!$car && !$visit->car_released) $car = $cars->where('id',$visit->car_id)->first();
++        if ($car) {
++            $p = json_decode($car->pose,true);
++            $beside = [$p['x']+3*cos($p['yaw']),$p['y']+1.5,$p['z']-3*sin($p['yaw'])];
++            if (self::inside($p['x'], $p['z']) && self::inside($beside[0], $beside[2])) {
++                return ['scene'=>'bromo','position'=>$beside];
++            }
++        }
++        return $saved ? $landing : null;
+     }
+
+     public function command(object $user, array $input): array
+     {
+         $d = Validator::make($input, [
+-            'room'=>'required|string|max:32', 'connectionId'=>'required|uuid',
+-            'action'=>'required|in:read,create,invite,agree,decline,cancel,pay,return,takeover,order',
++            'room'=>'required|in:'.implode(',',config('world.channels')), 'connectionId'=>'required|uuid',
++            'action'=>'required|in:read,create,invite,agree,decline,cancel,pay,return,takeover,order,leave',
+             'split'=>'required_if:action,create|boolean', 'target'=>'required_if:action,invite|uuid',
+             'trip'=>'sometimes|uuid', 'revision'=>'required_if:action,pay|integer|min:1',
+             'amount'=>'required_if:action,agree,pay,order|integer|min:0|max:'.self::PRICE,
+@@ -153,7 +225,7 @@ class WorldBromo
+                 ->join('world_profiles as p','p.user_id','=','m.user_id')
+                 ->whereColumn('c.user_id','m.user_id')->where('c.channel_id',$room)->where('m.room',$room)
+                 ->where('c.active',true)->where('c.expires_at','>',now())->where('m.expires_at','>',now())
+-                ->where('m.available',true)->where('m.flying',false)
++                ->where('m.available',true)->where('m.flying',false)->whereNull('m.gang_no')
+                 ->get(['m.user_id','m.connection_id','m.position','p.display_name','p.public_player_id'])->keyBy('user_id');
+             abort_unless(($live[$uid]->connection_id ?? null)===$d['connectionId'],403,'Tunggu posisi tersambung.');
+             $position=json_decode($live[$uid]->position,true);
+@@ -173,20 +245,33 @@ class WorldBromo
+                 ->where('seen_at','>',now()->subSeconds(self::GRACE))->exists()) {
+                 self::finish($visitor->trip_id);
+             }
+-            $mine->update(['seen_at'=>now()]);
++            if ($visitor->seen_at <= now()->subSeconds(self::GRACE)) $visitor->car_released = true;
++            $mine->update(['seen_at'=>now(), 'car_released'=>$visitor->car_released]);
+             $current=(clone $mine)->first()->trip_id;
+             $trip=$current ? (clone $trips)->where('id',$current)->first() : null;
+             $near=$live->filter(fn($m)=>self::post(...json_decode($m->position,true)));
+             $here=isset($near[$uid]);
+             $driver=$trip && $trip->driver_id==$uid;
+             $players=fn($id)=>(clone $visits)->where('trip_id',$id);
+-            if (!in_array($action,['read','create','order'])) {
++            if (!in_array($action,['read','create','order','leave'])) {
+                 abort_unless($trip && $trip->id===($d['trip']??null),409,'Rombongan sudah berubah.');
+             }
+             if (!in_array($action,['read','decline','cancel','takeover','order'])) {
+                 abort_unless($here,422,'Dekati loket di Pos Jemplang.');
+                 abort_if(app(WorldVehicles::class)->busy($room,$d['connectionId']),409,'Turun dahulu.');
+             }
++            if ($action==='leave') {
++                abort_if($current,409,'Selesaikan sewa atau batalkan rombongan dahulu.');
++                $carrying = DB::table('world_carries')->where('room',$room)->where('expires_at','>',now())
++                    ->where(fn($q) => $q->where('carrier',$d['connectionId'])->orWhere('passenger',$d['connectionId']))->exists();
++                abort_if($carrying,409,'Selesaikan gendong dahulu.');
++                $mine->delete();
++                // Also reset the city movement origin, which can still be kilometres from Jakarta spawn.
++                DB::table('world_player_presence')->updateOrInsert(['user_id'=>$uid], [
++                    'position'=>json_encode([0,1.2,12]), 'updated_at'=>now(),
++                ]);
++                return ['left'=>true];
++            }
+             if ($action==='order') {
+                 [$x,$z,$item,$price]=self::STALLS[$d['stall']];
+                 abort_unless(hypot($position[0]-$x,$position[2]-$z)<=8,422,'Dekati warung dahulu.');
+@@ -267,7 +352,8 @@ class WorldBromo
+                 } elseif ($id!=$uid && !$v->trip_id && $here && isset($near[$id])) $others[]=$item;
+             }
+             $cash=DB::table('world_warungs')->where('user_id',$uid)->value('cash');
+-            return ['carId'=>$visitor->car_id,'trip'=>$current,'paid'=>(bool)($trip->paid_at??false),'split'=>(bool)($trip->split??false),
++            return ['carId'=>$visitor->car_released ? null : $visitor->car_id,'canLeave'=>!$current,
++                'trip'=>$current,'paid'=>(bool)($trip->paid_at??false),'split'=>(bool)($trip->split??false),
+                 'revision'=>(int)($trip->revision??0),'price'=>self::PRICE,'party'=>$party,'others'=>$others,
+                 'wait'=>$wait,'driverOnline'=>$driverOnline,'cash'=>$cash===null?null:(int)$cash,
+                 'savings'=>(int)DB::table('world_warung_savings')->where('user_id',$uid)->value('amount')];
+diff --git a/app/Services/World/WorldChannels.php b/app/Services/World/WorldChannels.php
+index 7fd7e17..5feadcd 100644
+--- a/app/Services/World/WorldChannels.php
++++ b/app/Services/World/WorldChannels.php
+@@ -29,13 +29,14 @@ class WorldChannels
+         object $user,
+         string $channel,
+         string $connection,
++        bool $resumeBromo = false,
+     ): array {
+         abort_unless(
+             config("world.realtime_secret"),
+             503,
+             "Channel belum tersedia.",
+         );
+-        $lease = DB::transaction(function () use ($user, $channel, $connection) {
++        $lease = DB::transaction(function () use ($user, $channel, $connection, $resumeBromo) {
+             DB::table("users")
+                 ->where("id", $user->id)
+                 ->lockForUpdate()
+@@ -118,7 +119,7 @@ class WorldChannels
+                 "expiresAt" => $expires->toIso8601String(),
+                 "visit" => $visit,
+                 "realtimeToken" => $this->signRealtimeToken($claims),
+-                "resume" => str_starts_with($channel, "DNG-") ? null : (WorldBromo::resume((int) $user->id, $channel) ?? WorldGame::resume((int) $user->id)),
++                "resume" => str_starts_with($channel, "DNG-") ? null : (WorldBromo::resume((int) $user->id, $channel, $resumeBromo && !$visit) ?? WorldGame::resume((int) $user->id)),
+             ];
+         }, 3);
+         WorldPlayTime::touch((int) $user->id);
+diff --git a/app/Services/World/WorldMobility.php b/app/Services/World/WorldMobility.php
+index c911995..20bd47c 100644
+--- a/app/Services/World/WorldMobility.php
++++ b/app/Services/World/WorldMobility.php
+@@ -14,6 +14,7 @@ class WorldMobility
+             'connectionId'=>'required|uuid', 'position'=>'required|array|size:3',
+             // Match world poses: gang/home/warung scenes are placed outside the city at 3000-9000.
+             'position.*'=>'required|numeric|between:-10000,10000', 'available'=>'sometimes|boolean',
++            'bromoGrounded'=>'sometimes|boolean',
+             'target'=>'required_if:action,request,vehicle-invite|uuid',
+             'vehicleId'=>'required_if:action,vehicle-mount,vehicle-invite,vehicle-accept,vehicle-decline,vehicle-repair,vehicle-paint,vehicle-tune|uuid',
+             'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes',
+@@ -98,9 +99,6 @@ class WorldMobility
+             $vehicles = app(WorldVehicles::class);
+             $vehicles->settle($room, $members);
+             $position = array_values($d['position']);
+-            if ($available && WorldBromo::inside($position[0], $position[2])) {
+-                WorldBromo::heartbeat((int)$user->id, $room);
+-            }
+             $pairs = DB::table('world_carries')->where('room',$room)->get();
+             $inPair = fn($id)=>$pairs->contains(fn($p)=>$p->carrier === $id || $p->passenger === $id);
+             if ($d['action'] === 'request') {
+@@ -136,8 +134,17 @@ class WorldMobility
+             foreach (DB::table('world_carries')->where('room',$room)->where('status','active')->get() as $pair) {
+                 DB::table('world_carries')->where('id',$pair->id)->update(['expires_at'=>min($members[$pair->carrier]->expires_at,$members[$pair->passenger]->expires_at)]);
+             }
++            $snapshot = $vehicles->command($d, $members, $inPair);
++            if ($available && !$gang && WorldBromo::inside($position[0], $position[2])) {
++                // Check actual occupants after the command, before filtering models for older builds.
++                $riding = collect($snapshot)->contains(fn($v) => collect($v['occupants'])->contains(
++                    fn($s) => $s['connectionId'] === $own && $s['status'] === 'active'));
++                $onFoot = ($d['bromoGrounded'] ?? false) && $d['action'] === 'read' && !isset($d['vehiclePose'])
++                    && !$riding && !$flying && !$inPair($own);
++                WorldBromo::heartbeat((int)$user->id, $room, $onFoot ? $position : null, $riding);
++            }
+             // Older builds never receive model names they cannot render during staged rollout.
+-            $visibleVehicles = array_values(array_filter($vehicles->command($d, $members, $inPair),
++            $visibleVehicles = array_values(array_filter($snapshot,
+                 fn($v)=>in_array($v['model'], $d['vehicleModels'] ?? WorldVehicles::LEGACY_MODELS)));
+             $traffic = isset($d['traffic']) ? app(WorldTraffic::class)->sample((int)$user->id,$d,$old,$visibleVehicles) : null;
+             // serverVehicleModels: klien hanya boleh mengirim model yang dikenal server (rilis frontend bisa mendahului backend).
+diff --git a/tests/Feature/WorldIntegrationTest.php b/tests/Feature/WorldIntegrationTest.php
+index 4048983..55cc92d 100644
+--- a/tests/Feature/WorldIntegrationTest.php
++++ b/tests/Feature/WorldIntegrationTest.php
+@@ -42,6 +42,7 @@ class WorldIntegrationTest extends TestCase
+         (require database_path("migrations/2026_12_22_100000_create_world_play_sessions.php"))->up();
+         (require database_path("migrations/2026_12_16_150000_create_world_venue_visits.php"))->up();
+         (require database_path("migrations/2026_12_25_100000_create_world_bromo_trips.php"))->up();
++        (require database_path("migrations/2026_12_27_100000_add_world_bromo_checkpoints.php"))->up();
+         (require database_path("migrations/2026_12_16_100000_add_world_profile_photo.php"))->up();
+         (require database_path("migrations/2026_10_13_160000_add_world_intro_seen_at.php"))->up();
+         (require database_path("migrations/2026_10_13_140000_create_world_cosmetic_purchases.php"))->up();
+@@ -790,6 +791,23 @@ class WorldIntegrationTest extends TestCase
+             ->assertStatus(403);
+     }
+
++    public function test_only_explicit_channel_join_can_restore_a_saved_bromo_visit(): void
++    {
++        $token = $this->token();
++        $join = ['channel'=>'CHANNEL-02', 'connectionId'=>(string) Str::uuid()];
++        $at = now()->subDays(3)->toDateTimeString();
++        DB::table('world_bromo_visits')->insert([
++            'user_id'=>1, 'room'=>'CHANNEL-01', 'seen_at'=>$at, 'car_id'=>(string) Str::uuid(),
++            'checkpoint'=>'[-4953.5,636.5,-6353]', 'checkpoint_at'=>$at,
++        ]);
++        $this->withToken($token)->postJson('/api/world/channels/join',$join)->assertOk()->assertJsonPath('resume',null);
++        $this->assertDatabaseHas('world_bromo_visits',['room'=>'CHANNEL-01','seen_at'=>$at]);
++        $this->withToken($token)->postJson('/api/world/channels/join',$join+['resumeBromo'=>true])
++            ->assertOk()->assertJsonPath('resume.scene','bromo')->assertJsonPath('resume.checkpoint',true)
++            ->assertJsonPath('resume.position',[-4953.5,636.5,-6353]);
++        $this->assertDatabaseHas('world_bromo_visits',['room'=>'CHANNEL-02','user_id'=>1,'car_released'=>true]);
++    }
++
+     public function test_join_resumes_last_scene_and_sends_long_absences_home(): void
+     {
+         $join = fn() => app(WorldChannels::class)->join($this->user, "CHANNEL-01", (string) Str::uuid())["resume"];
+diff --git a/tests/Feature/WorldMobilityTest.php b/tests/Feature/WorldMobilityTest.php
+index 83cfa89..8130cd1 100644
+--- a/tests/Feature/WorldMobilityTest.php
++++ b/tests/Feature/WorldMobilityTest.php
+@@ -1,7 +1,7 @@
+ <?php
+ namespace Tests\Feature;
+ use App\Services\World\WorldMobility;
+-use App\Services\World\{WorldGarasi, WorldVehicles};
++use App\Services\World\{WorldBromo, WorldGame, WorldGarasi, WorldVehicles};
+ use Illuminate\Support\Facades\{DB,Schema};
+ use Illuminate\Database\Schema\Blueprint;
+ use Illuminate\Support\Str;
+@@ -437,8 +437,11 @@ class WorldMobilityTest extends \Tests\TestCase
+     }
+
+     private function atJemplang(): array {
+-        foreach (['2026_11_22_120000_create_world_warung_tables','2026_11_22_130000_add_world_warung_lots_and_jobs','2026_12_25_100000_create_world_bromo_trips'] as $m)
++        foreach (['2026_11_22_120000_create_world_warung_tables','2026_11_22_130000_add_world_warung_lots_and_jobs','2026_12_25_100000_create_world_bromo_trips','2026_12_27_100000_add_world_bromo_checkpoints'] as $m)
+             (require database_path("migrations/$m.php"))->up();
++        Schema::create('world_player_presence',function(Blueprint $t){
++            $t->integer('user_id')->primary(); $t->json('position'); $t->timestamp('updated_at',6);
++        });
+         Schema::create('users',fn(Blueprint $t)=>$t->integer('id')->primary());
+         Schema::create('world_profiles',function(Blueprint $t){
+             $t->integer('user_id')->primary(); $t->string('display_name'); $t->uuid('public_player_id');
+@@ -575,6 +578,125 @@ class WorldMobilityTest extends \Tests\TestCase
+         $this->assertFalse($service::reserved($car));
+     }
+
++    public function test_bromo_safe_position_is_bound_to_a_live_visit_and_independent_of_rental_reads(): void {
++        $this->atJemplang();
++        $spot = [-4953.5,636.5,-6353];
++        $post = [-8500,850.83,-1800];
++        $save = fn($p) => $this->mobility(1,'read',['position'=>$p,'bromoGrounded'=>true]);
++        $resume = fn() => WorldBromo::resume(1,'CHANNEL-01',true);
++        $this->rejects(403,fn()=>$this->mobility(1,'read',['position'=>$spot,'bromoGrounded'=>true,'connectionId'=>$this->ids[2]]));
++        $save($spot);
++        $save($post);
++        $this->assertEquals(['scene'=>'bromo','position'=>$spot,'checkpoint'=>true],$resume());
++        $this->travel(3)->seconds();
++        foreach ([[-4953,10,-6353],[-4953,1400,-6353],[-9850,650,-6353],[0,1,12]] as $bad) $save($bad);
++        $this->mobility(1,'read',['position'=>$post,'bromoGrounded'=>true,'available'=>false]);
++        $this->mobility(1,'read',['position'=>$post,'checkpoint'=>$post]);
++        $this->assertEquals($spot,$resume()['position']);
++        $this->bromo(1);
++        $save($post);
++        $this->assertEquals($post,$resume()['position']);
++        $this->travel(121)->seconds();
++        $save($spot);
++        $this->assertNull(WorldBromo::resume(1,'CHANNEL-01'));
++        $this->assertNull(WorldBromo::resume(1,'DNG-01',true));
++        $this->assertNull(WorldBromo::resume(2,'CHANNEL-01',true)); // A pre-migration visit is not a save.
++        $this->assertEquals($post,$resume()['position']);
++        DB::table('world_bromo_visits')->where('user_id',1)->update(['checkpoint'=>'[0,1,12]']);
++        $this->assertEquals($post,$resume()['position']);
++        DB::table('world_bromo_visits')->where('user_id',1)->delete();
++        $save($spot);
++        $this->assertNull($resume());
++    }
++
++    public function test_bromo_flight_and_carry_never_replace_foot_position_or_allow_return(): void {
++        $this->atJemplang();
++        $spot = [-4953.5,636.5,-6353];
++        $post = [-8500,850.83,-1800];
++        $this->mobility(1,'read',['position'=>$spot,'bromoGrounded'=>true]);
++        $this->travel(3)->seconds();
++        DB::table('world_editor_permissions')->insert(['user_id'=>1,'permission'=>'WORLD_EDITOR']);
++        $this->mobility(1,'flight',['position'=>$post,'enabled'=>true]);
++        $this->mobility(1,'read',['position'=>$post,'bromoGrounded'=>true]);
++        $this->rejects(403,fn()=>$this->bromo(1,'leave'));
++        $this->mobility(1,'flight',['position'=>$post,'enabled'=>false]);
++        $p=$this->mobility(1,'request',['position'=>$post,'target'=>$this->ids[2]])['carries'][0];
++        $this->mobility(2,'accept',['position'=>$post,'id'=>$p['id']]);
++        $this->mobility(1,'read',['position'=>$post,'bromoGrounded'=>true]);
++        $this->rejects(409,fn()=>$this->bromo(1,'leave'));
++        $this->assertEquals($spot,WorldBromo::resume(1,'CHANNEL-01',true)['position']);
++    }
++
++    public function test_bromo_vehicle_wins_while_riding_but_an_expired_jeep_never_returns(): void {
++        $this->atJemplang();
++        $spot = [-8500,850.83,-1800];
++        $this->mobility(1,'read',['position'=>$spot,'bromoGrounded'=>true]);
++        $r = $this->bromo(1,'create',['split'=>false]);
++        $this->bromo(1,'pay',['trip'=>$r['trip'],'amount'=>150000,'revision'=>$r['revision']]);
++        $this->assertEquals($spot,WorldBromo::resume(1,'CHANNEL-01',true)['position']);
++        $this->mobility(1,'vehicle-mount',['position'=>[-8525,851,-1814],'vehicleId'=>$r['trip']]);
++        $this->travel(3)->seconds();
++        $this->mobility(1,'read',['position'=>[-8525,851,-1814],'bromoGrounded'=>true]);
++        $this->assertEquals([-8522,851.5,-1814],WorldBromo::resume(1,'CHANNEL-01',true)['position']);
++        $this->travel(3)->days();
++        $this->assertNull(WorldBromo::resume(1,'CHANNEL-01'));
++        $this->assertEquals($spot,WorldBromo::resume(1,'CHANNEL-01',true)['position']);
++        $this->assertDatabaseMissing('world_bromo_trips',['id'=>$r['trip']]);
++        $this->assertDatabaseMissing('world_vehicles',['id'=>$r['trip']]);
++        $this->assertDatabaseHas('world_bromo_visits',['user_id'=>1,'trip_id'=>null,'amount'=>null,'car_released'=>true]);
++        $this->assertSame(1,DB::table('world_warung_journal')->count());
++    }
++
++    public function test_bromo_room_transfer_keeps_live_passengers_and_releases_the_old_car(): void {
++        $ids = $this->atJemplang();
++        $post = [-8500,850.83,-1800];
++        $this->mobility(1,'read',['position'=>$post,'bromoGrounded'=>true]);
++        $trip = ['trip'=>$this->bromo(1,'create',['split'=>false])['trip']];
++        $this->bromo(1,'invite',$trip+['target'=>$ids[2]]);
++        $r = $this->bromo(2,'agree',$trip+['amount'=>0]);
++        $this->bromo(1,'pay',$trip+['amount'=>150000,'revision'=>$r['revision']]);
++        $oldCar = (object)['id'=>DB::table('world_bromo_visits')->where('user_id',1)->value('car_id'),
++            'room'=>'CHANNEL-01','model'=>'family-mpv','pose'=>'{"x":-8500,"z":-1800}'];
++        $this->assertTrue(WorldBromo::reserved($oldCar));
++        $this->travel(119)->seconds();
++        $this->mobility(2,'read',['position'=>$post]);
++        $move = fn()=>WorldBromo::resume(1,'CHANNEL-02',true);
++        $this->rejects(409,$move);
++        $this->assertNull(WorldBromo::resume(1,'CHANNEL-02'));
++        $this->travel(2)->seconds();
++        $this->assertEquals($post,$move()['position']);
++        $this->assertFalse(WorldBromo::reserved($oldCar));
++        $this->assertDatabaseHas('world_bromo_visits',['user_id'=>1,'room'=>'CHANNEL-02','trip_id'=>null,'amount'=>null]);
++        $this->assertTrue($this->bromo(2,'takeover',$trip)['paid']);
++        $this->assertDatabaseHas('world_vehicles',['id'=>$trip['trip'],'room'=>'CHANNEL-01','owner_user_id'=>2]);
++        DB::table('world_channel_connections')->where('user_id',1)->update(['channel_id'=>'CHANNEL-02']);
++        $this->mobility(1,'read',['room'=>'CHANNEL-02','position'=>$post]);
++        $state = $this->bromo(1,'read',['room'=>'CHANNEL-02']);
++        $this->assertNull($state['carId']);
++        $this->assertTrue($state['canLeave']);
++    }
++
++    public function test_bromo_return_on_foot_requires_live_free_player_at_jemplang_and_resets_city_origin(): void {
++        $this->atJemplang();
++        $post = [-8500,850.83,-1800];
++        $this->mobility(1,'read',['position'=>[-4953.5,636.5,-6353],'bromoGrounded'=>true]);
++        $this->rejects(422,fn()=>$this->bromo(1,'leave',['position'=>$post]));
++        $this->mobility(1,'read',['position'=>$post]);
++        $trip = $this->bromo(1,'create',['split'=>false]);
++        $this->assertFalse($this->bromo(1)['canLeave']);
++        $this->rejects(409,fn()=>$this->bromo(1,'leave'));
++        $this->bromo(1,'cancel',['trip'=>$trip['trip']]);
++        $this->travel(9)->seconds();
++        $this->rejects(403,fn()=>$this->bromo(1,'leave'));
++        $this->mobility(1,'read',['position'=>$post]);
++        $this->assertTrue($this->bromo(1)['canLeave']);
++        DB::table('world_player_presence')->insert(['user_id'=>1,'position'=>'[480,0.83,310]','updated_at'=>now()]);
++        $this->assertSame(['left'=>true],$this->bromo(1,'leave'));
++        $this->assertNull(WorldBromo::resume(1,'CHANNEL-01',true));
++        $this->assertEquals(['scene'=>'city','position'=>[0,1.2,12]],WorldGame::resume(1));
++        $this->rejects(403,fn()=>$this->bromo(1,'read'));
++    }
++
+     public function test_bromo_only_a_personal_car_can_enter_from_cawang_and_drive_back(): void {
+         $this->atJemplang();
+         DB::table('world_bromo_visits')->delete();
+@@ -587,6 +709,8 @@ class WorldMobilityTest extends \Tests\TestCase
+         $v->model='city-car';
+         $drive();
+         $this->assertSame(2,DB::table('world_bromo_visits')->count());
++        $this->assertEquals([-8500,850.83,-1800],WorldBromo::resume(2,'CHANNEL-01',true)['position']);
++        $this->assertNull(WorldBromo::resume(3,'CHANNEL-01',true));
+         $v->pose=json_encode($target);
+         $this->rejects(422,fn()=>\App\Services\World\WorldBromo::drive($v,['x'=>-4930,'z'=>-6410],$seats));
+         \App\Services\World\WorldBromo::drive($v,$pose,$seats);
+diff --git a/tests/Fixtures/world-social-router.php b/tests/Fixtures/world-social-router.php
+index e790a1f..51aad7b 100644
+--- a/tests/Fixtures/world-social-router.php
++++ b/tests/Fixtures/world-social-router.php
+@@ -40,8 +40,11 @@ try {
+         DB::table('world_channel_connections')->updateOrInsert(['connection_id'=>$id], ['user_id'=>$user, 'channel_id'=>'CHANNEL-01', 'active'=>true, 'expires_at'=>now()->addHour()]);
+         echo json_encode(['userId'=>$user, 'connection'=>$id, 'count'=>DB::table('world_channel_connections')->count()]);
+     } elseif ($path === '/world/qa/bromo') {
+-        foreach (['2026_11_22_120000_create_world_warung_tables','2026_11_22_130000_add_world_warung_lots_and_jobs','2026_12_25_100000_create_world_bromo_trips'] as $m)
++        foreach (['2026_11_22_120000_create_world_warung_tables','2026_11_22_130000_add_world_warung_lots_and_jobs','2026_12_25_100000_create_world_bromo_trips','2026_12_27_100000_add_world_bromo_checkpoints'] as $m)
+             (require database_path("migrations/$m.php"))->up();
++        Schema::create('world_player_presence',function(Blueprint $t){
++            $t->integer('user_id')->primary(); $t->json('position'); $t->timestamp('updated_at',6);
++        });
+         Schema::create('users',fn(Blueprint $t)=>$t->integer('id')->primary());
+         Schema::create('world_profiles',function(Blueprint $t){$t->integer('user_id')->primary();$t->uuid('public_player_id');$t->string('display_name');});
+         foreach ([1,2] as $u) {
+diff --git a/database/migrations/2026_12_27_100000_add_world_bromo_checkpoints.php b/database/migrations/2026_12_27_100000_add_world_bromo_checkpoints.php
+new file mode 100644
+index 0000000..116a49e
+--- /dev/null
++++ b/database/migrations/2026_12_27_100000_add_world_bromo_checkpoints.php
+@@ -0,0 +1,24 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration {
++    public function up(): void
++    {
++        Schema::table('world_bromo_visits', function (Blueprint $t) {
++            // Existing visits are deliberately not backfilled. A historic trip is not a saved location.
++            $t->json('checkpoint')->nullable();
++            $t->timestamp('checkpoint_at')->nullable();
++            $t->boolean('car_released')->default(false);
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('world_bromo_visits', function (Blueprint $t) {
++            $t->dropColumn(['checkpoint', 'checkpoint_at', 'car_released']);
++        });
++    }
++};

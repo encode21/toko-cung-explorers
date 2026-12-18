@@ -42,6 +42,7 @@ import { isBromoSeat } from "@/game/bromo/places";
 import { isClubSeat } from "@/game/club/venue-layout";
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Horse, SADDLE } from "@/game/bromo/HorseRide";
+import { inMandalika } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import * as THREE from "three";
 import { useNet, type RemoteState } from "@/net/net-store";
@@ -316,6 +317,7 @@ export function RemotePlayers() {
         sameGang(localGangId(), s.gangId) &&
         isShowroomRoom(s.x, s.z) === isShowroomRoom(localPosition[0], localPosition[2]) &&
         isNiagaRoom(s.x, s.z) === isNiagaRoom(localPosition[0], localPosition[2]) &&
+        inMandalika(s.x, s.z) === inMandalika(localPosition[0], localPosition[2]) &&
         isMountainPosition(s.x, s.z) === isMountainPosition(localPosition[0], localPosition[2]) &&
         s.y < -5 === (useClub.getState().inside && !useClub.getState().outdoor) &&
         warungSlotAt(s.x, s.z) === warungSlotAt(localPosition[0], localPosition[2]) &&

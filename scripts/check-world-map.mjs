@@ -52,6 +52,10 @@ const mocks = {
     useGangMap: () => gang.inside !== null,
     gangCommand: () => Promise.resolve(null),
   },
+  "@/game/home/design-store": { useHomeDesign: store(() => ({})) },
+  "@/game/kebun/store": { guideToShop: () => {} },
+  "@/ui/hud/announcements": { markMapAnnouncementSeen: () => {} },
+  "./BromoMap": { BromoMap: () => null },
   "@/game/home/store": { useHome: store(() => ({ inside: false })) },
   "@/game/gang/GangMap": { GangMap: () => null },
   "@/game/ojek/store": {
@@ -82,6 +86,7 @@ const mocks = {
 const cache = new Map();
 function load(file) {
   file = resolve(root, file);
+  if (file.endsWith(".json")) return { default: require(file) };
   if (cache.has(file)) return cache.get(file).exports;
   const mod = { exports: {} };
   cache.set(file, mod);
@@ -325,7 +330,7 @@ tree = renderLocations();
 const destinations = tree.filter((n) => n.props?.["data-world-location"]);
 assert.deepEqual(
   destinations.map((n) => n.props["data-world-location"]),
-  ["city", "kampung", "mountain"],
+  ["city", "kampung", "mountain", "bromo", "mandalika"],
 );
 assert(
   tree.some((n) => n.type === WorldMap),
@@ -337,6 +342,8 @@ assert.deepEqual(updates, [
   [0, "city"],
   [0, "kampung"],
   [0, "mountain"],
+  [0, "bromo"],
+  [0, "mandalika"],
 ]);
 assert.deepEqual(calls, [], "Selecting a world region only opens detail; no teleport or guidance");
 const guideButton = tree.find((n) => n.props?.className === "location-map-helipad");
@@ -357,6 +364,17 @@ const unavailable = tree.find((n) => n.props?.className === "location-map-helipa
 assert.equal(unavailable.props.disabled, true);
 unavailable.props.onClick();
 assert.deepEqual(calls, [], "World guidance respects an active Principal run");
+reset();
+const dock = load("src/game/mandalika/model.ts").MANDALIKA_DOCK;
+const toPier = renderLocations("mandalika").find(n => n.type === GameButton);
+toPier.props.onClick();
+assert.deepEqual(calls, [["muted",false],["waypoint","venue-yacht"],["sheet",null]]);
+reset();
+game.playerPos = [...dock.spawn];
+tree = renderLocations();
+assert(tree.some(n => n.props?.["data-map-view"] === "mandalika"));
+assert(!tree.some(n => n.props?.className === "location-map-helipad"));
+assert.deepEqual(calls, []);
 reset();
 game.playerPos = [...MOUNTAIN_HELIPAD.spawn];
 tree = renderLocations();
@@ -386,7 +404,7 @@ const cityCurrent = tree.find((n) => n.props?.["data-world-location"] === "city"
 assert(kampungCurrent.props["aria-current"] === "location", "Kampung is marked as current");
 assert(!cityCurrent.props["aria-current"], "City is not marked inside Kampung");
 console.log(
-  "PASS: three world locations, correct current region, local details, physical guidance, no map teleport",
+  "PASS: five world locations, correct current region, local details, physical guidance, no map teleport",
 );
 
 reset("map-store");

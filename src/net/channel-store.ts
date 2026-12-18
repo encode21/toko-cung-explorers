@@ -61,18 +61,32 @@ export async function joinChannel(channel: string) {
   useChannels.setState({ busy: true, playing: false, listing: false, error: "" });
   useNet.setState({ connected: false, connectionError: "" });
   try {
-    const lease = await worldRequest<ChannelLease>("join", { channel, connectionId });
+    const lease = await worldRequest<ChannelLease>("join", {
+      channel,
+      connectionId,
+      // Renewal also calls join. Only an explicit world entry may restore a saved visit.
+      ...(channel.startsWith("CHANNEL-") ? { resumeBromo: true } : {}),
+    });
     if (ticket !== generation) return;
     // Stop the old room before changing this connection's realtime authorization.
     useChannels.setState({ lease: null });
     await realtime.removeAllChannels();
     await setRealtimeToken(lease.realtimeToken);
     if (ticket !== generation) return;
+    // Resolve the terrain before publishing the lease so the city cannot briefly start
+    // playing (and publish a new position) while a Bromo checkpoint is loading.
+    if (lease.resume?.scene === "bromo" && lease.resume.checkpoint && !lease.visit) {
+      const { loadBromo } = await import("@/game/bromo/model");
+      await loadBromo();
+      if (ticket !== generation) return;
+    }
+    // Lazy: the game stores import this module (connectionId).
+    const { applyResume } = await import("@/game/player/resume");
+    if (ticket !== generation) return;
     renewedAt = Date.now();
     useNet.getState().setRoom(channel);
     useChannels.setState({ lease });
-    // Lazy: the game stores import this module (connectionId), a static import would be a cycle.
-    void import("@/game/player/resume").then((m) => m.applyResume(lease));
+    void applyResume(lease);
   } catch (e) {
     if (ticket === generation)
       useChannels.setState({

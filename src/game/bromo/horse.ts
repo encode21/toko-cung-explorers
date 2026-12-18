@@ -16,8 +16,9 @@ type Shot = {
   end?: [number, number, number];
 };
 
-/** Out of the crater parking lot and up to the last bend before the stairs. */
-const path = routes.walk.slice(8, 100);
+/** Stop just short of the first step, leaving room for the guide and lead rope. */
+const path = routes.walk.slice(8, 104);
+path.push([-5426, -5785]);
 const lengths = path.map(() => 0);
 for (let i = 1; i < path.length; i++)
   lengths[i] =
@@ -29,12 +30,12 @@ export const shots: Shot[] = [
     seconds: 7,
     from: 0,
     to: 12,
-    tripod: 13,
+    // Show the rider already in the saddle as the letterbox fades in.
     eye: [
-      [0, -3.4, 0.7],
-      [1, -3, 1.2],
+      [4.4, -3.2, 2],
+      [1.4, -4.7, 1.45],
     ],
-    look: [0, 0, 1.5],
+    look: [0.4, 0, 1.4],
   },
   {
     seconds: 7,
@@ -78,9 +79,9 @@ export const shots: Shot[] = [
   },
   {
     seconds: 9,
-    from: RIDE_LENGTH - 13,
+    from: RIDE_LENGTH - 11,
     to: RIDE_LENGTH,
-    tripod: RIDE_LENGTH - 9,
+    tripod: RIDE_LENGTH - 7,
     eye: [
       [-3, 4.5, 1.2],
       [-5, 4.8, 3],
@@ -148,8 +149,41 @@ export function film(t: number) {
   }
   return { shot: k, pony, eye, look };
 }
-export const horseRide = { t: 0, pony: rideAt(0) };
+export const horseRide = { t: 0, ...film(0), arrived: false };
 export function startRide() {
-  Object.assign(horseRide, { t: 0, pony: rideAt(0) });
-  useBromoTrip.setState({ horse: true });
+  Object.assign(horseRide, { t: 0, ...film(0), arrived: false });
+  useBromoTrip.setState({ horse: true, panorama: false });
+}
+
+/** Camera effects can be replayed while the same paid ride is still in progress.
+ * Only cancel on a real departure from the scene, including during asset loading. */
+let scene: object | null = null;
+export function attachRideScene() {
+  const owner = (scene = {});
+  return () => {
+    queueMicrotask(() => {
+      if (scene !== owner) return;
+      scene = null;
+      if (useBromoTrip.getState().horse) useBromoTrip.setState({ horse: false });
+    });
+  };
+}
+
+/** Run before the player controller. Even a skip needs one frame at the destination
+ * with the player still attached so physics resumes at the foot of the stairs. */
+export function advanceHorseRide(delta: number, teleporting: boolean) {
+  if (!useBromoTrip.getState().horse) return null;
+  if (teleporting || horseRide.arrived) {
+    useBromoTrip.setState({ horse: false });
+    return null;
+  }
+  const dt = Math.min(delta, 0.1);
+  const t = Math.min(RIDE_SECONDS, horseRide.t + dt);
+  const now = film(t);
+  const { pony, shot } = horseRide;
+  const cut = shot !== now.shot;
+  const pace = cut || !dt ? 1.7 : Math.hypot(now.pony.x - pony.x, now.pony.z - pony.z) / dt;
+  const sync = !horseRide.t || cut || t === RIDE_SECONDS;
+  Object.assign(horseRide, now, { t, arrived: t === RIDE_SECONDS });
+  return { pace, sync };
 }

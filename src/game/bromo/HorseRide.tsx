@@ -1,7 +1,14 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
-import { QuadraticBezierCurve3, TubeGeometry, Vector3, type Group, type Sprite } from "three";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  QuadraticBezierCurve3,
+  TubeGeometry,
+  Vector3,
+  type Group,
+  type Mesh,
+  type Sprite,
+} from "three";
 import { useProfile } from "@/identity/profile-store";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
@@ -10,8 +17,10 @@ import { playHoofSfx } from "../audio/sfx";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { Model } from "../world/Model";
 import { LodAvatar } from "../npc/LodAvatar";
-import { film, horseRide, RIDE_SECONDS } from "./horse";
+import { advanceHorseRide, attachRideScene, horseRide } from "./horse";
+import { elevation } from "./model";
 import { puff } from "./puff";
+import { dustStrength } from "./sand-material";
 import { useBromoTrip } from "./trip";
 
 /** The rider's feet hang this far above the ground. */
@@ -25,20 +34,17 @@ const legs = [
   [-1, 0.42, 0.75],
 ] as const;
 const STRIDE = 1.35;
-/** Slack lead from the bridle to the handler's hand. */
+/** Slack lead, measured from the bridle so the other end follows the guide uphill. */
+const hand = new Vector3(0.52, -0.68, 0.56);
 const rope = new TubeGeometry(
-  new QuadraticBezierCurve3(
-    new Vector3(0.05, 1.42, 1.2),
-    new Vector3(0.3, 0.78, 1.45),
-    new Vector3(0.57, 0.74, 1.76),
-  ),
+  new QuadraticBezierCurve3(new Vector3(), new Vector3(0.25, -0.64, 0.25), hand),
   10,
   0.012,
   5,
 );
 
 /** A saddled pony. It walks by itself whenever the group around it moves. */
-export function Horse() {
+export function Horse({ children }: { children?: ReactNode }) {
   const root = useRef<Group>(null);
   const step = useRef({ at: new Vector3(), phase: 0, speed: 0 });
   const here = useMemo(() => new Vector3(), []);
@@ -84,17 +90,19 @@ export function Horse() {
         </group>
       ))}
       <Model url="/assets/bromo/horse-body.glb" groundAlign={false} />
+      {children}
     </group>
   );
 }
 
 function Rider() {
   const profile = useProfile((s) => s.profile);
+  const draft = useProfile((s) => s.appearanceDraft);
   return (
     <group position-y={SADDLE}>
       <BaseAvatarV2
         playerAvatar
-        avatar={profile?.avatar ?? DEFAULT_AVATAR}
+        avatar={draft ?? profile?.avatar ?? DEFAULT_AVATAR}
         character={profile?.equippedCharacter}
         animation="RideBike"
       />
@@ -104,18 +112,24 @@ function Rider() {
 
 /** The paid ride to the crater stairs, filmed from six angles. */
 export function HorseRide() {
-  return useBromoTrip((s) => s.horse) ? <Film /> : null;
+  useEffect(attachRideScene, []);
+  return useBromoTrip((s) => s.horse) ? (
+    <Suspense fallback={null}>
+      <Film />
+    </Suspense>
+  ) : null;
 }
 
 function Film() {
   const camera = useThree((s) => s.camera);
   const pony = useRef<Group>(null);
   const guide = useRef<Group>(null);
+  const lead = useRef<Mesh>(null);
+  const feet = useMemo(() => new Vector3(), []);
   const dust = useRef<Group>(null);
   const pace = useRef(1.7);
   const told = useRef(0);
-  const done = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const zoom = camera.zoom;
     camera.zoom = zoom * 1.2;
     camera.updateProjectionMatrix();
@@ -124,27 +138,33 @@ function Film() {
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
       useGameUi.setState((s) => ({ panels: Math.max(0, s.panels - 1) }));
-      useBromoTrip.setState({ horse: false });
     };
   }, [camera]);
   useFrame((_, delta) => {
     const game = useGame.getState();
-    if (game.pendingTeleport || done.current) {
-      useBromoTrip.setState({ horse: false });
-      return;
-    }
-    const before = film(horseRide.t);
-    horseRide.t += Math.min(delta, 0.1);
-    const now = film(horseRide.t);
-    const { x, y, z, yaw, pitch } = (horseRide.pony = now.pony);
+    const step = advanceHorseRide(delta, !!game.pendingTeleport);
+    if (!step) return;
+    const { x, y, z, yaw, pitch } = horseRide.pony;
     const root = pony.current!;
     root.position.set(x, y, z);
     root.rotation.set(-pitch, yaw, 0, "YXZ");
-    guide.current!.rotation.x = pitch;
-    camera.position.set(...now.eye);
-    camera.lookAt(...now.look);
-    if (now.shot === before.shot && delta > 0)
-      pace.current = Math.hypot(x - before.pony.x, z - before.pony.z) / Math.min(delta, 0.1);
+    // The guide stands upright on the path, which can steepen between pony and guide.
+    const walker = guide.current!;
+    walker.rotation.x = pitch;
+    walker.position.set(0.75, 0, 1.75);
+    walker.getWorldPosition(feet);
+    const lift = elevation(feet.x, feet.z) + 0.1 - feet.y;
+    walker.translateY(lift);
+    const grip = 0.74 + lift;
+    lead.current!.scale.set(
+      1,
+      (grip * Math.cos(pitch) - 1.42) / hand.y,
+      1 + (grip * Math.sin(pitch)) / hand.z,
+    );
+    camera.position.set(...horseRide.eye);
+    camera.lookAt(...horseRide.look);
+    pace.current = step.pace;
+    const dry = dustStrength();
     dust.current!.children.forEach((child, i) => {
       const age = (horseRide.t * 0.8 + i / PUFFS) % 1;
       child.position.set(
@@ -153,25 +173,24 @@ function Film() {
         (i % 2 ? 0.4 : -0.6) - age * 1.8,
       );
       child.scale.setScalar(0.25 + age * 0.9);
-      (child as Sprite).material.opacity = 0.22 * Math.min(1, pace.current) * (1 - age);
+      (child as Sprite).material.opacity = dry * 0.22 * Math.min(1, pace.current) * (1 - age);
     });
     told.current += delta;
-    if (told.current > 0.12 || now.shot !== before.shot) {
+    if (told.current > 0.12 || step.sync) {
       told.current = 0;
       game.setPlayerPos([x, y + SADDLE + 0.83, z], false, yaw);
     }
-    // One more frame, so the player is put down at the last spot.
-    done.current = horseRide.t >= RIDE_SECONDS;
-  });
+  }, -1);
   return (
     <group ref={pony}>
-      <Horse />
-      <Rider />
+      <Horse>
+        <Rider />
+      </Horse>
       {/* The handler leads on foot, rope in hand. */}
-      <mesh geometry={rope}>
+      <mesh ref={lead} geometry={rope} position={[0.05, 1.42, 1.2]}>
         <meshStandardMaterial color="#d9c9a3" />
       </mesh>
-      <group ref={guide} position={[0.75, 0, 1.75]}>
+      <group ref={guide}>
         <LodAvatar lodId="bromo-penuntun" avatarId="npc-mang-udin" speed={pace} />
       </group>
       <group ref={dust}>

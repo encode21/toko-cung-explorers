@@ -155,7 +155,7 @@ export const MAP_DESTINATIONS: MapDestination[] = [
   {
     id: "venue-yacht",
     label: "Dermaga Cung",
-    detail: "Naik yacht gratis ke pantai Gunung Cung.",
+    detail: "Yacht gratis ke Sirkuit Mandalika atau Gunung Cung.",
     icon: "beach",
     position: YACHT_DOCKS.city.boarding,
   },

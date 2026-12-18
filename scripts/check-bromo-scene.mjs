@@ -10,6 +10,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const output = process.env.QA_OUTPUT || root + "docs/qa/bromo";
 // Eye and target: x, metres above ground, z. Optional clock, default 08:30.
 const views = {
+  "kuda-bayar": [null, 0, "07:30"],
   "kuda-1": [null, 4, "07:30"],
   "kuda-2": [null, 10.5, "07:30"],
   "kuda-3": [null, 19.5, "07:30"],
@@ -45,6 +46,7 @@ const views = {
   soft: [null, null, "08:00"],
   wet: [null, null, "08:00"],
   rocks: [null, null, "08:00"],
+  "kontak-batu": [null, null, "09:00"],
   minum: [
     [-8531.2, 1.7, -1828.6],
     [-8528.4, 0.8, -1831.4],
@@ -93,6 +95,13 @@ const views = {
     [-3866, 5, -5080],
     [-3905, 2, -5700],
   ],
+  "jejak-kering": [null, null, "09:00", "clear"],
+  "jejak-hujan": [null, null, "09:00", "storm"],
+  // Same easterly sightline just before and after the sun clears the caldera rim.
+  "poten-timur": [[-5230, 1.9, -6463], [-5155, 6, -6439], "06:03"],
+  "poten-terbit": [[-5230, 1.9, -6463], [-5155, 6, -6439], "06:45"],
+  "punggung-fajar": [[-7239.2, 3, -8586.3], [-6968, 0, -8499], "06:15"],
+  "punggung-terbit": [[-7239.2, 3, -8586.3], [-6968, 0, -8499], "06:30"],
   poten: [
     [-5232, 1.9, -6463],
     [-5262, 7.5, -6465],
@@ -130,6 +139,18 @@ const views = {
     [-5586, 2, -9650],
   ],
   "sunrise-scene": [[-5590, 4, -9622], [-5540, 300, -5670], "05:45"],
+  "cemoro-turunan": [
+    [-3987.9, 3.4, -7157.9],
+    [-3995, 0.65, -7136.4],
+  ],
+  "cemoro-tanjakan": [
+    [-3981.6, 2.8, -7109.5],
+    [-3995, 1, -7136.4],
+  ],
+  "cemoro-putar": [
+    [-3741.5, 7, -7973],
+    [-3717.8, 0.1, -7977.5],
+  ],
   "cemoro-lawang": [
     [-4146, 13, -7560],
     [-4120, 4, -7740],
@@ -148,6 +169,7 @@ const server = await createServer({
   publicDir: root + "public",
   plugins: [react(), tailwind()],
   define: {
+    __BROMO_VIEWS__: JSON.stringify(views),
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("https://example.supabase.co"),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("test-key"),
   },
@@ -185,20 +207,16 @@ try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 620 } });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
-  for (const [name, [eye, target, time = "08:30"]] of Object.entries(views)) {
+  for (const [name, [, , , weather = "clear"]] of Object.entries(views)) {
     if (wanted.length && !wanted.includes(name)) continue;
-    await page.goto(`http://127.0.0.1:4271/?worldTime=${time}`);
+    await page.goto(`http://127.0.0.1:4271/?view=${name}&weather=${weather}`);
     await page.waitForFunction(() => window.bromoDraw?.triangles > 5000, null, { timeout: 60000 });
-    if (name.startsWith("kuda")) await page.evaluate((t) => window.bromoRide(t), target);
+    if (name.startsWith("jejak-"))
+      await page.waitForFunction(() => window.bromoTrackReady, null, { timeout: 60000 });
     else
-      await page.evaluate(
-        ([a, b, name]) =>
-          window.bromoView(
-            ...(a ? [a, b] : name === "konvoi" ? window.bromoConvoy() : window.bromoObstacle(name)),
-          ),
-        [eye, target, name],
+      await page.waitForTimeout(
+        name === "kuda-bayar" ? 4000 : name.startsWith("kuda-") ? 1500 : 2500,
       );
-    await page.waitForTimeout(name.startsWith("kuda") ? 4000 : 2500);
     await page.screenshot({ path: `${output}/${name}.png` });
     console.log(name, await page.evaluate(() => window.bromoDraw));
   }

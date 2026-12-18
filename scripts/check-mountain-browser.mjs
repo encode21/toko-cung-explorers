@@ -176,10 +176,10 @@ try {
       );
     };
 
-    // City details stay nested under one of the three world destinations.
+    // City details stay nested under the Jakarta tab.
     await openMap();
     await page.locator("[data-world-location]").first().waitFor();
-    assert.equal(await page.locator("[data-world-location]").count(), 3);
+    assert.equal(await page.locator("[data-world-location]").count(), 5);
     await page.screenshot({ path: `${output}/${label}-world-map.png` });
     await page.locator('[data-world-location="city"]').click();
     await page.locator("[data-map-view='city']").waitFor();
@@ -366,7 +366,7 @@ try {
     });
     await openMap();
     await page.locator("[data-world-location]").first().waitFor();
-    assert.equal(await page.locator("[data-world-location]").count(), 3);
+    assert.equal(await page.locator("[data-world-location]").count(), 5);
     await page.locator('[data-world-location="mountain"]').click();
     await page.locator("[data-map-view='mountain']").waitFor();
     await page.screenshot({ path: `${output}/${label}-mountain-map.png` });
@@ -452,6 +452,20 @@ try {
     await place(plan.docks.city.spawn, 0);
     await page.waitForFunction(() => window.currentAction()?.id === "yacht:city");
     await page.keyboard.press("f");
+    await page.locator('[data-yacht-to="mandalika"]').click();
+    await page.waitForFunction(() => window.currentAction()?.id === "yacht:mandalika", null, {
+      timeout: 30000,
+    });
+    await openMap();
+    await page.locator("[data-map-view='mandalika']").waitFor();
+    await page.screenshot({ path: `${output}/${label}-mandalika-map.png` });
+    await closeMap();
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => window.currentAction()?.id === "yacht:city", null, {
+      timeout: 20000,
+    });
+    await page.keyboard.press("f");
+    await page.locator('[data-yacht-to="mountain"]').click();
     await page.waitForFunction(() => window.currentAction()?.id === "yacht:mountain", null, {
       timeout: 20000,
     });
@@ -460,6 +474,7 @@ try {
       timeout: 20000,
     });
     await page.keyboard.press("f");
+    await page.locator('[data-yacht-to="mandalika"]').click();
     await page.waitForFunction(() => !!window.mountain.getState().flight);
     await page.evaluate(() => window.channels.setState({ playing: false }));
     await page.waitForTimeout(2900);

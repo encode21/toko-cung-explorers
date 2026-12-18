@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { sceneLighting as light } from "@/game/time/lighting";
@@ -22,14 +22,10 @@ function cloudNoise() {
 }
 
 export function SkyEnvironment() {
-  const root = useRef<THREE.Group>(null);
-  const sun = useRef<THREE.Mesh>(null);
-  const moon = useRef<THREE.Mesh>(null);
   const noise = useMemo(cloudNoise, []);
   const resources = useMemo(
     () => ({
-      dome: new THREE.SphereGeometry(190, 24, 12),
-      disc: new THREE.SphereGeometry(1, 16, 8),
+      dome: new THREE.SphereGeometry(1, 24, 12),
       sky: new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
@@ -40,16 +36,28 @@ export function SkyEnvironment() {
           cloudColor: { value: light.cloud },
           sunDirection: { value: light.direction },
           sunColor: { value: light.sun },
+          moonColor: { value: new THREE.Color("#c4d5e8") },
+          visibility: { value: new THREE.Vector2() },
+          // Same angular radii as the previous 2.6 m and 1.9 m spheres seen from 175 m.
+          discCos: {
+            value: new THREE.Vector2(
+              Math.sqrt(1 - (2.6 / 175) ** 2),
+              Math.sqrt(1 - (1.9 / 175) ** 2),
+            ),
+          },
           drift: { value: 0 },
           noiseMap: { value: noise },
         },
         vertexShader: `varying vec3 ray;
           void main() {
             ray=position;
-            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            // The sky only follows camera rotation. All its pixels lie at the far plane.
+            vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+            gl_Position=clip.xyww;
           }`,
         fragmentShader: `varying vec3 ray;
-          uniform vec3 horizonColor,topColor,cloudColor,sunColor,sunDirection;
+          uniform vec3 horizonColor,topColor,cloudColor,sunColor,moonColor,sunDirection;
+          uniform vec2 visibility,discCos;
           uniform sampler2D noiseMap;
           uniform float drift;
           float coverage(vec2 p){
@@ -64,7 +72,8 @@ export function SkyEnvironment() {
           void main(){
             vec3 dir=normalize(ray);
             float h=max(0.,dir.y);
-            float sun=max(0.,dot(dir,sunDirection));
+            float alignment=dot(dir,sunDirection);
+            float sun=max(0.,alignment);
             float daylight=smoothstep(-.02,.12,sunDirection.y);
             vec3 sky=mix(horizonColor,topColor,smoothstep(0.,.34,h));
             sky+=sunColor*daylight*(.21*pow(sun,9.)+.86*pow(sun,115.));
@@ -78,22 +87,14 @@ export function SkyEnvironment() {
             }
             gl_FragColor=vec4(sky,1.);
             #include <tonemapping_fragment>
+            // Keep both discs in the opaque sky pass. Even a ridge kilometres away
+            // must cover the disc and its glow wherever it interrupts the horizon.
+            float edge=max(.5*fwidth(alignment),1.e-7);
+            vec2 discs=smoothstep(discCos-edge,discCos+edge,vec2(alignment,-alignment))*visibility;
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,sunColor,discs.x);
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,moonColor,discs.y);
             #include <colorspace_fragment>
           }`,
-      }),
-      sun: new THREE.MeshBasicMaterial({
-        color: "#fff1cf",
-        fog: false,
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-      moon: new THREE.MeshBasicMaterial({
-        color: "#c4d5e8",
-        fog: false,
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
       }),
     }),
     [noise],
@@ -104,35 +105,21 @@ export function SkyEnvironment() {
       Object.values(resources).forEach((resource) => resource.dispose());
     };
   }, [resources, noise]);
-  useFrame(({ camera }, delta) => {
-    if (!root.current || !sun.current || !moon.current) return;
-    root.current.position.copy(camera.position);
+  useFrame((_, delta) => {
     resources.sky.uniforms["drift"]!.value += Math.min(delta, 0.1) * 0.015;
-    sun.current.position.copy(light.direction).multiplyScalar(175);
-    sun.current.visible = light.sunVisibility > 0;
-    resources.sun.opacity = light.sunVisibility;
-    resources.sun.color.copy(light.sun);
-    moon.current.position.copy(light.direction).multiplyScalar(-175);
-    moon.current.visible = light.moonVisibility > 0;
-    resources.moon.opacity = light.moonVisibility * 0.75;
+    resources.sky.uniforms["visibility"]!.value.set(
+      light.sunVisibility,
+      light.moonVisibility * 0.75,
+    );
   });
   return (
-    <group ref={root} name="TimeOfDaySky" userData={{ ignoreCameraCollision: true }}>
-      <mesh geometry={resources.dome} material={resources.sky} renderOrder={-100} />
-      <mesh
-        ref={sun}
-        geometry={resources.disc}
-        material={resources.sun}
-        scale={2.6}
-        renderOrder={-90}
-      />
-      <mesh
-        ref={moon}
-        geometry={resources.disc}
-        material={resources.moon}
-        scale={1.9}
-        renderOrder={-90}
-      />
-    </group>
+    <mesh
+      name="TimeOfDaySky"
+      geometry={resources.dome}
+      material={resources.sky}
+      frustumCulled={false}
+      renderOrder={-100}
+      userData={{ ignoreCameraCollision: true }}
+    />
   );
 }

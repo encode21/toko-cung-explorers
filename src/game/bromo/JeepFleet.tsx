@@ -15,6 +15,7 @@ import { convoy, convoyAt, convoyTravel, LOOP } from "./convoy";
 import { elevation, inBromo } from "./model";
 import { parked, type JeepTop } from "./places";
 import { puff } from "./puff";
+import { dustStrength } from "./sand-material";
 
 const material = new T.MeshStandardMaterial({
   vertexColors: true,
@@ -189,9 +190,10 @@ export function JeepFleet() {
         );
     });
     const t = clock.elapsedTime;
+    const dry = dustStrength();
     dust.current?.children.forEach((m, i) => {
       const j = near.get(slots[Math.floor(i / 4)]!);
-      m.visible = !!j && j.z > -7050 && j.x > -8000;
+      m.visible = dry > 0 && !!j && j.z > -7050 && j.x > -8000;
       if (!j || !m.visible) return;
       const a = (t * 0.7 + i / 4) % 1,
         behind = 2 + a * 6,
@@ -202,7 +204,7 @@ export function JeepFleet() {
         j.z - Math.cos(j.yaw) * behind - Math.sin(j.yaw) * side,
       );
       m.scale.setScalar(1.2 + a * 4.4);
-      (m as T.Sprite).material.opacity = 0.4 * (1 - a);
+      (m as T.Sprite).material.opacity = dry * 0.4 * (1 - a);
     });
     const minutes = useSceneTime.getState().minutes,
       dark = minutes < 480 || minutes > 1020;

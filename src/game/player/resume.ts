@@ -1,4 +1,4 @@
-import { inBromo } from "@/game/bromo/model";
+import { inBromo, post, walkingCheckpoint } from "@/game/bromo/model";
 import { SPAWN } from "@/game/world/layout";
 import { arrive, resetVisit } from "@/game/venues/store";
 import { siteAt } from "@/game/venues/layout";
@@ -14,9 +14,8 @@ import { IN_ROOM_STEPS } from "@/game/prolog/pulang/steps";
 let resumedFor: string | null = null;
 
 /**
- * Masuk lagi: put the player back in the last scene/spot the server remembers (it already turned a long
- * absence or an unrebuildable scene into "home"). Once per account per page load; channel switches keep the
- * live position. City spots go through pendingTeleport, which snaps to the nearest walkable point.
+ * Masuk lagi: restore the scene authorized by the server. Regular channel switches keep the
+ * live position. Bromo revalidates the visit on every explicit join, even after a long absence.
  */
 export async function applyResume(lease: ChannelLease) {
   const game = useGame.getState(),
@@ -40,7 +39,9 @@ export async function applyResume(lease: ChannelLease) {
   if (p?.version === 2 && !p.completedAt && (IN_ROOM_STEPS.has(p.step) || p.step === "gang"))
     return;
   const pos = r.position;
-  if (r.scene === "home") {
+  if (r.scene === "bromo" && r.checkpoint) {
+    useGame.setState({ waypoint: null, pendingTeleport: walkingCheckpoint(pos) ?? [...post] });
+  } else if (r.scene === "home") {
     enterHome(pos);
   } else if (r.scene === "gang") {
     // shortcut: a player who left while visiting another gang resumes in their own gang.

@@ -1,4 +1,8 @@
+import { inMandalika, onCircuitLand } from "../src/game/mandalika/model.ts";
 import * as bromo from "../src/game/bromo/model.ts";
+import * as offroad from "../src/game/bromo/offroad.ts";
+import { rockContact } from "../src/game/bromo/rock-contact.ts";
+import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 import * as toll from "../src/game/bromo/toll.ts";
 import * as track from "../src/game/bromo/track.ts";
 import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
@@ -77,10 +81,12 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   let current,
     crossing = null;
   const driverPoses = new Map();
+  const playerPos = [0, 0, 0];
   const jsx = (type, props) => {
     if (type === "body")
       props.ref.current = {
         setEnabled() {},
+        setTranslation() {},
         setNextKinematicTranslation() {},
         setNextKinematicRotation() {},
       };
@@ -94,6 +100,11 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     require: () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
     ...model,
     ...bromo,
+    ...offroad,
+    rockContact,
+    bromoWarning,
+    inMandalika,
+    onCircuitLand,
     ...toll,
     ...track,
     Hardtop: "hardtop",
@@ -146,11 +157,12 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     connectionId: "me",
     performance: { now: () => 0 },
     document: { hidden: false },
-    useGame: { getState: () => ({ playerPos: [0, 0, 0] }) },
+    useGame: { getState: () => ({ playerPos, setToast: (msg) => effects.push(msg) }) },
     useMobility: { getState: () => ({ vehicleLeaving: false }) },
     ROADS: [],
     waterAt: () => null,
-    boundaryDepth: () => 0,
+    boundaryDepth: (p, half, allowed) =>
+      bromo.inBromo(p.x, p.z) ? boundaryDepth(p, half, allowed) : 0,
     approachingBoundary: () => false,
     isGangPosition: () => false,
     ojekTripTarget: () => null,
@@ -162,6 +174,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       return destination;
     },
     publishVehiclePose() {},
+    remoteRideSample: (v) => driverPoses.get(v.id),
     remoteVehiclePose: (v) => driverPoses.get(v.id) ?? v.pose,
     rideVisual: () => ({ lift: 0, roll: 0 }),
     reducedMotion: () => false,
@@ -170,6 +183,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...maps,
     effects,
     driverPoses,
+    playerPos,
     setEngine: (on) => {
       engineOn = on;
     },
@@ -183,7 +197,10 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       const render = () => {
         current = instance;
         instance.index = 0;
-        const tree = exports.ParkedVehicle({ vehicle });
+        const tree = exports.ParkedVehicle({
+          vehicle,
+          bromo: bromo.inBromo(vehicle.pose.x, vehicle.pose.z),
+        });
         instance.mounting = false;
         return tree;
       };
@@ -797,4 +814,141 @@ test("two packets of NOS travel are smoothed while a real teleport snaps", () =>
   scene.frame();
   assert.equal(s.renderedVehicles.get(v.id).z, city.z + 55);
   scene.unmount();
+});
+
+function bromoDrive(x, z, yaw, kind = "bromo-jeep", speed = 17) {
+  bromo.setHeightData(
+    readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer,
+  );
+  const s = setup(null);
+  const car = {
+    id: "trail",
+    model: kind,
+    personal: kind === "cung-raptor",
+    pose: { x, z, y: bromo.elevation(x, z), yaw, speed },
+    revision: 1,
+    occupants: [{ seat: 0, connectionId: "me", status: "active" }],
+  };
+  const scene = s.mount(car);
+  s.useVehicleInput.setState({ throttle: (speed * 3.6) / vehiclePerformance(kind).topKmh });
+  return {
+    s,
+    car,
+    frame(dt = 1 / 30) {
+      scene.frame(dt);
+      return { p: s.renderedVehicles.get(car.id), motion: s.renderedVehicleMotion.get(car.id) };
+    },
+  };
+}
+
+test("Bromo: a Jeep can clear an open shoulder, land and keep driving away from the road", () => {
+  for (const fps of [20, 30, 60]) {
+    const { s, car, frame } = bromoDrive(-5151.7, -6881.9, 1.4077);
+    let height = 0,
+      last;
+    for (let i = 0; i < fps * 3; i++) {
+      const { p } = frame(1 / fps);
+      height = Math.max(height, p.y - bromo.elevation(p.x, p.z));
+      last = p;
+    }
+    assert.ok(height > 1);
+    assert.ok(last.x - car.pose.x > 38);
+    assert.ok(last.speed > 8);
+    assert.equal(last.y, bromo.elevation(last.x, last.z));
+    assert.deepEqual(s.effects, []);
+  }
+});
+
+test("Bromo: a hazardous landing returns a stopped vehicle facing along the last road", () => {
+  const { s, car, frame } = bromoDrive(-7671.9, -7031.3, -3.15409);
+  let highest = 0,
+    last;
+  for (let i = 0; i < 200 && !s.effects.length; i++) {
+    const { p } = frame();
+    highest = Math.max(highest, p.y - bromo.elevation(p.x, p.z));
+    last = p;
+  }
+  assert.ok(highest > 1);
+  assert.equal(s.effects.length, 1);
+  assert.match(s.effects[0], /kembali ke jalan/);
+  assert.equal(last.speed, 0);
+  assert.ok(bromo.nearRoad(last.x, last.z, 1));
+  assert.ok(Math.hypot(last.x - car.pose.x, last.z - car.pose.z) < 12);
+  assert.ok(Math.abs(last.yaw) <= Math.PI);
+  assert.ok(bromo.drivable(last.x, last.z, car));
+  assert.equal(frame().p.speed, 0);
+});
+
+test("Bromo: each off-road model rolls across the marked boulder on its suspension without a crash", () => {
+  const o = track.obstacles.find((o) => o.kind === "rocks" && o.z < -4500);
+  for (const kind of ["bromo-jeep", "cung-raptor"]) {
+    const side = 4.6 - VEHICLE_DEFINITIONS[kind].wheels[3][0];
+    const { s, car, frame } = bromoDrive(
+      o.x + side * Math.cos(o.yaw),
+      o.z - side * Math.sin(o.yaw),
+      o.yaw,
+      kind,
+      4,
+    );
+    let tilt = 0,
+      clearance = 0,
+      last;
+    for (let i = 0; i < 65; i++) {
+      const { p, motion } = frame();
+      if (motion.wheelOffsets) {
+        assert.equal(motion.wheelOffsets.length, 4);
+        tilt = Math.max(tilt, Math.abs(motion.roll));
+        clearance = Math.max(clearance, p.y - bromo.elevation(p.x, p.z));
+      }
+      last = p;
+    }
+    assert.ok(tilt > 0.05 && clearance > 0.1);
+    assert.ok(Math.hypot(last.x - car.pose.x, last.z - car.pose.z) > 8);
+    assert.deepEqual(s.effects, []);
+  }
+});
+
+test("Bromo: passenger sees rock travel, the driver's airborne height, and the landing", () => {
+  const { s, car, frame } = bromoDrive(
+    -3847.81,
+    -5186.89,
+    track.obstacles.find((o) => o.kind === "rocks" && o.z < -4500).yaw,
+  );
+  car.occupants = [
+    { seat: 0, connectionId: "driver", status: "active" },
+    { seat: 1, connectionId: "me", status: "active" },
+  ];
+  s.playerPos.splice(0, 3, car.pose.x, car.pose.y, car.pose.z);
+  const stone = rockContact(car.model, car.pose);
+  s.driverPoses.set(car.id, { ...car.pose, y: stone.y });
+  const ride = frame();
+  assert.equal(ride.p.y, stone.y);
+  assert.deepEqual(ride.motion.wheelOffsets, stone.wheelOffsets);
+  const takeoff = { ...car.pose, x: -3830, z: -5140, y: bromo.elevation(-3830, -5140) };
+  s.driverPoses.set(car.id, { ...takeoff, y: takeoff.y + 2 });
+  assert.equal(frame().p.y, takeoff.y + 2);
+  s.driverPoses.set(car.id, takeoff);
+  for (let i = 0; i < 24; i++) frame();
+  assert.equal(frame().p.y, takeoff.y);
+  assert.deepEqual(s.effects, []);
+});
+
+test("Bromo: recovery ignores air time, clears a brief skid, and selects a free road segment", () => {
+  const state = { unsafe: 0 };
+  const pose = { x: -5400, z: -5400, y: 670, speed: 5, yaw: 0 };
+  const air = { air: 1, vy: -3 };
+  assert.equal(offroad.needsRecovery(state, pose, air, 1), false);
+  air.air = 0;
+  assert.equal(offroad.needsRecovery(state, pose, air, 0.3), false);
+  assert.equal(offroad.needsRecovery(state, { ...pose, x: -4958, z: -6352 }, air, 0.2), false);
+  assert.equal(state.unsafe, 0);
+  assert.equal(offroad.needsRecovery(state, pose, air, 0.5), true);
+  const jeep = { model: "bromo-jeep" };
+  let occupied;
+  const safe = offroad.recoverOnRoad(pose, jeep, (candidate) => {
+    occupied ??= candidate;
+    return Math.hypot(candidate.x - occupied.x, candidate.z - occupied.z) > 5;
+  });
+  assert.ok(safe && bromo.drivable(safe.x, safe.z, jeep));
+  assert.notEqual(safe, occupied);
 });

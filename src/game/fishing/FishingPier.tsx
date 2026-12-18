@@ -77,7 +77,7 @@ export function FishingPier() {
       <Plang
         mode="post"
         text="DERMAGA CUNG"
-        sub="YACHT KE GUNUNG · MEMANCING"
+        sub="YACHT · MANDALIKA & GUNUNG"
         position={[-553, 0.2, -50.5]}
         size={0.36}
         board="#27616b"

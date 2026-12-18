@@ -8,6 +8,8 @@ import { remoteVehiclePose } from "@/game/vehicles/runtime";
 import { RIDE_MODELS } from "../vehicles/definitions";
 import { isShowroomModel } from "@/game/showroom/models";
 import { useMountain } from "@/game/mountain/store";
+import { inBromo, walkingCheckpoint } from "../bromo/model";
+import { useBromoTrip } from "../bromo/trip";
 import { miniParticipant } from "@/game/minigames/store";
 import { isTrafficHost } from "@/game/traffic/traffic-sync";
 import { resetVehicles, vehicleHeartbeat } from "@/game/vehicles/runtime";
@@ -166,13 +168,31 @@ async function performCommand(
   if (!lease || !lease.channel.startsWith("CHANNEL-") || !useNet.getState().connected) return;
   try {
     const vehiclePose = vehicleHeartbeat();
+    const { playerPos, playerGrounded } = useGame.getState();
+    const available = mobilityAvailable();
+    const mobility = useMobility.getState();
+    // Reuse the authenticated poll. The server accepts only its own visit's live position.
+    const bromoGrounded =
+      action === "read" &&
+      available &&
+      extra["available"] !== false &&
+      playerGrounded &&
+      inBromo(playerPos[0], playerPos[2]) &&
+      !vehiclePose &&
+      !mobility.flying &&
+      !mobility.vehicleLeaving &&
+      !vehicleFor(mobility.vehicles ?? [], connectionId) &&
+      !activePair(mobility.carries, connectionId) &&
+      !useBromoTrip.getState().horse &&
+      !!walkingCheckpoint(playerPos);
     const result = await worldRequest<MobilitySnapshot>("mobility", {
       action,
       room: lease.channel,
       connectionId,
-      position: useGame.getState().playerPos,
+      position: playerPos,
+      ...(bromoGrounded ? { bromoGrounded: true } : {}),
       gang: localGangId(),
-      available: mobilityAvailable(),
+      available,
       vehiclePose,
       vehicleDent: pendingImpact(useMobility.getState().vehicles ?? []),
       traffic: vehiclePose && !vehiclePose.gang ? trafficEvidence(mobilityNow()) : undefined,

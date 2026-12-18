@@ -6,7 +6,8 @@ import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import type { Group } from "three";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { BEACH, MOUNTAIN_WATER } from "../swimming/model";
-import type { WorldLocation } from "./model";
+import type { YachtPort } from "./model";
+import { MX, MZ, PIER_X, SEA_Y } from "../mandalika/model";
 
 function Hull() {
   const { scene } = useGLTF("/assets/world/yacht.glb");
@@ -25,12 +26,18 @@ function Hull() {
   );
 }
 
-export function Yacht({ location }: { location: WorldLocation }) {
+export function Yacht({ location }: { location: YachtPort }) {
   const city = location === "city";
   return (
     <group
       name={"Yacht-" + location}
-      position={city ? [-571, BEACH.surface, -46] : [973, MOUNTAIN_WATER.surface, 374]}
+      position={
+        city
+          ? [-571, BEACH.surface, -46]
+          : location === "mandalika"
+            ? [MX + PIER_X - 6, SEA_Y, MZ + 197]
+            : [973, MOUNTAIN_WATER.surface, 374]
+      }
     >
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[1.76, 1.1, 8.2]} position={[0, 0.48, 0]} />

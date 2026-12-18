@@ -354,6 +354,7 @@ export const renderedVehicleMotion = new Map<
   string,
   SeatMotion & {
     steer: number;
+    wheelOffsets?: readonly number[] | undefined;
     slip?: number;
     braking?: boolean;
     gearbox?: RideGearbox | undefined;
@@ -484,6 +485,17 @@ export function handleVehiclePose(raw: unknown) {
     engineOn: typeof p.engineOn === "boolean" ? p.engineOn : Math.abs(pose.speed) > 0.1,
   });
   void followVehicleGang(v, pose);
+}
+/** The original coordinates are needed to distinguish a jump from extrapolation down a slope. */
+export function remoteRideSample(v: RideVehicle) {
+  const packet = packets.get(v.id);
+  if (
+    packet?.revision === v.revision &&
+    performance.now() - packet.at < 1000 &&
+    !vehicleTransitioning(v)
+  )
+    return packet.pose;
+  return undefined;
 }
 export function remoteVehiclePose(v: RideVehicle): RidePose {
   if (vehicleTransitioning(v)) return { ...v.pose, speed: 0 };

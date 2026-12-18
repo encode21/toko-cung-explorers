@@ -325,7 +325,7 @@ test("the sand road has every kind of obstacle, spaced out and clear of the stop
   }
 });
 
-test("a car rolls over the small rocks, only the large ones are walls", async () => {
+test("small stones raise the road surface and larger boulders leave the lanes clear", async () => {
   const { obstacles, rocks, boulders, bump, gravel, stone } =
     await import("../src/game/bromo/track.ts");
   const sections = obstacles.filter((o) => o.kind === "rocks");

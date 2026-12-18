@@ -1,3 +1,4 @@
+import { inMandalika, offshore, SEA_Y } from "../mandalika/model.ts";
 import { CITY_LAKE, JAKARTA_LAND, playOutside, WEST_COAST_X } from "../world/expansion-plan.ts";
 import {
   edgeDistance,
@@ -92,6 +93,7 @@ export function setGangCoast(coast: typeof gangCoast) {
 }
 /** Distance to breaking waves on either side of the waterline, including altitude. */
 export function surfDistance(x: number, y: number, z: number) {
+  if (inMandalika(x, z)) return Math.hypot(offshore(x, z), y - SEA_Y);
   if (gangCoast) {
     const { origin, end } = gangCoast;
     const edge = edgeDistance(x - origin[0], z - origin[2], end);
@@ -112,6 +114,10 @@ export function surfDistance(x: number, y: number, z: number) {
   );
 }
 export function waterAt(x: number, z: number): WaterSample | null {
+  if (inMandalika(x, z)) {
+    const depth = offshore(x, z) * 0.21;
+    return depth > 0 ? { surface: SEA_Y, floor: SEA_Y - depth, depth } : null;
+  }
   if (gangCoast) {
     const localX = x - gangCoast.origin[0],
       localZ = z - gangCoast.origin[2];

@@ -1,4 +1,4 @@
-import { FlightPicker, PilotHud } from "./FlightPicker";
+import { FlightPicker, PilotHud, YachtPicker } from "./FlightPicker";
 import { MOUNTAIN_CHECKPOINT_COUNT } from "@/game/mountain/model";
 import { MountainCompletion } from "./MountainCompletion";
 import { nearMountainOutfits } from "@/game/mountain/outfits";
@@ -24,6 +24,7 @@ export function MountainHud() {
   const editor = useWorldEditor((s) => s.mode !== "PLAYER");
   const talking = useNpcConversation();
   if (!playing || editor) return null;
+  if (state.yachtPicker) return <YachtPicker />;
   if (state.boarding) return <FlightPicker from={state.boarding.from} />;
   if (state.flight?.pilot) return sheet ? null : <PilotHud pilot={state.flight.pilot} />;
   if (state.flight)
@@ -32,7 +33,12 @@ export function MountainHud() {
         <div className="mountain-flight-card">
           <Ship size={56} />
           <strong>
-            Berlayar ke {state.flight.to === "mountain" ? "Gunung Cung" : "Dermaga Cung"}
+            Berlayar ke{" "}
+            {state.flight.to === "mandalika"
+              ? "Mandalika"
+              : state.flight.to === "mountain"
+                ? "Gunung Cung"
+                : "Dermaga Cung"}
           </strong>
         </div>
       </div>

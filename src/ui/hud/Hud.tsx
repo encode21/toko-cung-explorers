@@ -205,7 +205,8 @@ export function Hud() {
           <KebunHud />
           <TruckHud />
         </div>
-        {playing && !visiting && !inWarung && <BromoHud />}
+        {/* The guide's dialogue portals out of the hidden gameplay layer. */}
+        {overlay === "none" && !visiting && !inWarung && <BromoHud />}
         <BusRideCaption />
         {playing &&
           !servicing &&

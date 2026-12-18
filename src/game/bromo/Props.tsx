@@ -10,7 +10,7 @@ import { grassGeometry } from "../world/natural-grass-geometry";
 import { JeepFleet } from "./JeepFleet";
 import { useAsset } from "./asset";
 import { parked, postBuildings, postZ, tables, trackStalls } from "./places";
-import { atStop, boulders, spot } from "./track";
+import { atStop, spot } from "./track";
 import { elevation, nearRoad, poten, routes, type Point } from "./model";
 
 /** x, z, yaw and an optional height above the ground. */
@@ -316,10 +316,6 @@ export function BromoProps() {
         [0.8, 0.38, 0.35],
       ]),
       ...set.booths.map((p): Wall => [p, [1.6, 1.4, 1.3]]),
-      ...boulders.map(([x, z, w]): Wall => [
-        [x, z, 0],
-        [w * 0.42, w * 0.4, w * 0.42],
-      ]),
       ...potenWalls,
     ];
     return {

@@ -30,13 +30,14 @@ import {
   isMountainPosition,
   mountainRespawn,
   type WorldLocation,
+  type YachtPort,
 } from "./model";
 import { playMountainCue } from "./audio";
 
 export const CROSSING_MS = 2600;
 export interface MountainFlight {
-  from: WorldLocation;
-  to: WorldLocation;
+  from: YachtPort;
+  to: YachtPort;
   pilot?: Pilot;
   startedAt: number;
   room: string | null;
@@ -46,6 +47,7 @@ interface MountainState extends MountainProgress {
   summitOpen: boolean;
   returnToBasecamp: () => void;
   flight: MountainFlight | null;
+  yachtPicker: boolean;
   boarding: { from: WorldLocation; requestId: string; busy: boolean; error: string } | null;
   outfit: MountainOutfitId | null;
   chooseOutfit: (outfit: MountainOutfitId | null) => void;
@@ -63,9 +65,14 @@ interface MountainState extends MountainProgress {
 export function helicopterPad(location: WorldLocation) {
   return location === "city" ? CITY_HELIPAD : MOUNTAIN_HELIPAD;
 }
-export function nearHelicopter(location: WorldLocation, yacht = false) {
+export function nearHelicopter(location: WorldLocation) {
+  return nearBoarding(helicopterPad(location).boarding);
+}
+export function nearYacht(location: YachtPort) {
+  return nearBoarding(YACHT_DOCKS[location].boarding);
+}
+function nearBoarding(b: readonly [number, number, number]) {
   const p = useGame.getState().playerPos;
-  const b = yacht ? YACHT_DOCKS[location].boarding : helicopterPad(location).boarding;
   return Math.hypot(p[0] - b[0], p[2] - b[2]) <= 3.5 && Math.abs(p[1] - 0.83 - b[1]) <= 1.5;
 }
 // atArrival: the player was locked in flight, so a background mobility request (e.g. auto vehicle-spawn) is not an activity.
@@ -136,6 +143,7 @@ export const useMountain = create<MountainState>((set, get) => ({
     game.setToast("Kembali ke basecamp. Siap mendaki lagi!");
   },
   boarding: null,
+  yachtPicker: false,
   flight: null,
   outfit: null,
   chooseOutfit: (outfit) => {
@@ -318,18 +326,33 @@ function resetControls() {
   useMountain.setState({ summitBoardEquipped: false });
 }
 
-export function boardYacht(from: WorldLocation) {
-  if (!available() || useMountain.getState().flight || !nearHelicopter(from, true)) return;
+export function boardYacht(from: YachtPort) {
+  if (!available() || useMountain.getState().flight || !nearYacht(from)) return;
   const reason = activityBlock();
   if (reason) return useGame.getState().setToast(reason);
-  depart(from, true);
+  if (from === "city") useMountain.setState({ yachtPicker: true });
+  else depart(from, true);
 }
 
-function depart(from: WorldLocation, yacht: boolean) {
+export function chooseYacht(to: Exclude<YachtPort, "city">) {
+  if (!useMountain.getState().yachtPicker) return;
+  useMountain.setState({ yachtPicker: false });
+  const reason = activityBlock();
+  if (reason) return useGame.getState().setToast(reason);
+  if (!nearYacht("city") || useGame.getState().pendingTeleport || useMountain.getState().flight)
+    return;
+  depart("city", true, to);
+}
+
+function depart(
+  from: YachtPort,
+  yacht: boolean,
+  to: YachtPort = from === "city" ? "mountain" : "city",
+) {
   resetControls();
   const trip: MountainFlight = {
     from,
-    to: from === "city" ? "mountain" : "city",
+    to,
     startedAt: Date.now(),
     room: useChannels.getState().lease?.channel ?? null,
   };
@@ -346,7 +369,9 @@ export function finishCrossing(flight: MountainFlight, yacht = true) {
   if (
     !useChannels.getState().playing ||
     (useChannels.getState().lease?.channel ?? null) !== flight.room ||
-    !nearHelicopter(flight.from, yacht) ||
+    !(yacht
+      ? nearYacht(flight.from)
+      : flight.from !== "mandalika" && nearHelicopter(flight.from)) ||
     activityBlock(true) ||
     game.pendingTeleport
   ) {
@@ -362,14 +387,17 @@ export function finishCrossing(flight: MountainFlight, yacht = true) {
       : { outfit: null, summitBoardEquipped: false }),
   });
   if (flight.to !== "city" || game.waypoint !== SHOWROOM_WAYPOINT) game.setWaypoint(null);
-  const destination = yacht ? YACHT_DOCKS[flight.to] : helicopterPad(flight.to);
+  const destination =
+    yacht || flight.to === "mandalika" ? YACHT_DOCKS[flight.to] : helicopterPad(flight.to);
   game.requestTeleport([...destination.spawn]);
   game.setToast(
-    flight.to === "mountain"
-      ? "Tiba di pantai Gunung Cung. Mulai pendakian di basecamp."
-      : yacht
-        ? "Tiba di Dermaga Cung."
-        : "Tiba di Helipad Kota.",
+    flight.to === "mandalika"
+      ? "Selamat datang di Mandalika! Panggil kendaraan lewat Garasi setelah turun dari dermaga."
+      : flight.to === "mountain"
+        ? "Tiba di pantai Gunung Cung. Mulai pendakian di basecamp."
+        : yacht
+          ? "Tiba di Dermaga Cung."
+          : "Tiba di Helipad Kota.",
   );
 }
 
@@ -415,6 +443,7 @@ export function resetMountainSession() {
     pulseAt: 0,
     summitOpen: false,
     boarding: null,
+    yachtPicker: false,
     flight: null,
     outfit: null,
     summitBoardEquipped: false,

@@ -12,7 +12,7 @@ const source = ts.transpileModule(
   { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
 ).outputText;
 
-function setup({ prolog = null, dungeonSpawn = null, gangOk = true } = {}) {
+function setup({ prolog = null, dungeonSpawn = null, gangOk = true, walkingCheckpoint } = {}) {
   const calls = [];
   const SPAWN = [0, 1.2, 12];
   let game = {
@@ -24,6 +24,8 @@ function setup({ prolog = null, dungeonSpawn = null, gangOk = true } = {}) {
   vm.runInNewContext(source, {
     exports,
     SPAWN,
+    post: [-8500, 850.83, -1800],
+    walkingCheckpoint,
     inBromo: (x, z) => x < -1000 && z < -400,
     resetVisit: () => {},
     siteAt: () => null,
@@ -99,4 +101,20 @@ test("Bromo requires a matching visit when rejoining or switching channels", asy
   const other = setup();
   await other.apply(lease({ scene: "city", position }));
   assert.equal(other.game().pendingTeleport, null);
+});
+
+test("authorized walking visits use current ground or Jemplang, including same-account re-entry", async () => {
+  const safe = [-4196, 627.09, -6990];
+  const s = setup({ walkingCheckpoint: (p) => (p?.[0] === safe[0] ? safe : null) });
+  const resume = (position) => lease({ scene: "bromo", checkpoint: true, position });
+  await s.apply(resume([-4196, 627.12, -6990]));
+  assert.deepEqual(s.game().pendingTeleport, safe);
+  for (const bad of [null, [0, 1, 12], [-5420, 640, -5460]]) {
+    await s.apply(resume(bad));
+    assert.deepEqual(s.game().pendingTeleport, [-8500, 850.83, -1800]);
+  }
+  assert.deepEqual(s.calls, []);
+  const dungeon = setup({ dungeonSpawn: [4, 1, 3] });
+  await dungeon.apply(resume(safe));
+  assert.equal(dungeon.game().pendingTeleport, null);
 });

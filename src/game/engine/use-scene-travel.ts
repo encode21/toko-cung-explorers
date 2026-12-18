@@ -1,3 +1,4 @@
+import { inMandalika } from "../mandalika/model";
 import { inBromo } from "../bromo/model";
 import { siteAt } from "@/game/venues/layout";
 import { recoverVisit, useVisit } from "@/game/venues/store";
@@ -55,6 +56,8 @@ function currentPlace(): TravelPlace {
   if (isShowroomRoom(pos[0], pos[2]))
     return place("showroom", "showroom", `Masuk ${SHOWROOM_NAME}`);
   if (isNiagaRoom(pos[0], pos[2])) return place("niaga", "showroom", `Masuk ${NIAGA_NAME}`);
+  if (inMandalika(pos[0], pos[2]))
+    return place("mandalika", "mandalika", "Menuju Sirkuit Mandalika");
   if (inBromo(pos[0], pos[2])) return place("bromo", "bromo", "Menuju Bromo lewat Malang");
   if (isMountainPosition(pos[0], pos[2])) return place("mountain", "gunung", "Menuju Gunung Cung");
   return place("city", "kota", "Menuju kota");
@@ -160,6 +163,7 @@ export function useSceneTravel() {
             directTeleport = true;
           reconcile();
         } else if (
+          inMandalika(next[0], next[2]) !== inMandalika(before[0], before[2]) ||
           inBromo(next[0], next[2]) !== inBromo(before[0], before[2]) ||
           siteAt(next[0], next[2]) !== siteAt(before[0], before[2]) ||
           isMountainPosition(next[0], next[2]) !== isMountainPosition(before[0], before[2]) ||

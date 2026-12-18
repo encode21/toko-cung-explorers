@@ -59,7 +59,7 @@ export function setHeightData(data: ArrayBuffer) {
 }
 export async function loadBromo() {
   if (heights) return;
-  const res = await fetch("/assets/bromo/height.bin");
+  const res = await fetch("/assets/bromo/height.bin?v=cemoro-2");
   if (!res.ok) throw new Error("Medan Bromo belum tersedia.");
   setHeightData(await res.arrayBuffer());
 }
@@ -85,6 +85,17 @@ export function terrain(x: number, z: number) {
 /** The surface people and cars stand on: the terrain plus the humps and small rocks on the sand road. */
 export const elevation = (x: number, z: number) => terrain(x, z) + bump(x, z) + stone(x, z);
 
+export const cemoroFarmland = (x: number, z: number) => x > -4700 && z < -7650;
+export const onPlain = (x: number, z: number, y: number) =>
+  y < 720 && x > -7860 && z > -8260 && z < -2650 && !cemoroFarmland(x, z);
+
+/** Loose sand coverage, fading into savanna grass and the slopes above the plain. */
+export function plainSand(x: number, z: number, y: number) {
+  if (!onPlain(x, z, y)) return 0;
+  const t = Math.max(0, Math.min(1, (z + 190 * Math.sin(0.009 * x) + 4300) / 1350));
+  return Math.min(1, (720 - y) / 58) * (1 - t * t * (3 - 2 * t));
+}
+
 const cells = new Map<number, Point[]>();
 const key = (x: number, z: number) => Math.floor(x / 32) * 1000 + Math.floor(z / 32);
 for (const route of [routes.malang, routes.sand, routes.summit, routes.cemoro]) {
@@ -100,33 +111,83 @@ for (const route of [routes.malang, routes.sand, routes.summit, routes.cemoro]) 
 export function nearRoad(x: number, z: number, r: number) {
   return !!cells.get(key(x, z))?.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < r * r);
 }
+
+// Reuse the road cells for tyre contacts. Include the sandy approach to Cemoro Lawang
+// and exclude the paved stretches even where they cross the sand plain.
+const sandNodes = new Set([
+  ...routes.sand,
+  ...routes.summit.slice(0, pavedFrom.summit),
+  ...routes.cemoro.slice(0, pavedFrom.cemoro),
+]);
+export function onSand(x: number, z: number) {
+  if (!inBromo(x, z) || atPost(x, z)) return false;
+  let track = false;
+  for (const p of cells.get(key(x, z)) ?? []) {
+    const d2 = (p[0] - x) ** 2 + (p[1] - z) ** 2;
+    if (d2 > 7 ** 2) continue;
+    if (sandNodes.has(p)) track = true;
+    else if (d2 < 6 ** 2) return false;
+  }
+  return track || plainSand(x, z, terrain(x, z)) > 0.42;
+}
+
 export type BromoVehicle = Pick<RideVehicle, "model" | "personal">;
 
-export function canExploreBromo(vehicle: BromoVehicle) {
+export function canExploreBromo(
+  vehicle: BromoVehicle,
+): vehicle is BromoVehicle & ({ model: "bromo-jeep" } | { model: "cung-raptor"; personal: true }) {
   return vehicle.model === "bromo-jeep" || (vehicle.model === "cung-raptor" && !!vehicle.personal);
 }
 
-export function drivable(x: number, z: number, vehicle: BromoVehicle) {
-  if (!inBromo(x, z) || z > 3430 || z < -9840 || x < -9840 || x > -960) return false;
+/** Only actual barriers and access rules stop the vehicle sweep. */
+export function canTraverse(x: number, z: number, vehicle: BromoVehicle) {
+  if (!inBromo(x, z) || z > 3430) return false;
   if (atPost(x, z)) return true;
   // The server keeps rental jeeps north of z = -1740 here.
   if (z > -1745 && x < -8000)
     return vehicle.model !== "bromo-jeep" && nearRoad(x, z, z > 2200 ? 13 : 12);
   if (!canExploreBromo(vehicle)) return false;
-  if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d)) return false;
+  return !solids.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d);
+}
+
+export function outsideTerrain(x: number, z: number) {
+  // Leave room for recovery before the server/world boundary.
+  return z < -9840 || x < -9840 || x > -960 || (x > -7460 && z > -460);
+}
+
+/** Test the landing, independently of the gravel and rock suspension. */
+export function hazardousGround(x: number, z: number) {
+  if (outsideTerrain(x, z)) return true;
   if (
-    nearRoad(x, z, 12) ||
-    Math.hypot(x + 4930, z + 6410) < 54 ||
+    atPost(x, z) ||
+    nearRoad(x, z, 6) ||
+    // Include the flat sign and keeper area at the edge of the crater car park.
+    Math.hypot(x + 4930, z + 6410) < 75 ||
     Math.hypot(x + 5610, z + 9650) < 36
   )
-    return true;
-  if (z > -800 || z < -8180 || (z > -6400 && Math.hypot(x + 5420, z + 5460) < 1060)) return false;
+    return false;
+  if (z > -6400 && Math.hypot(x + 5420, z + 5460) < 1060) return true;
+  // A sustained slope steeper than about 32 degrees is unsafe.
   return (
-    Math.hypot(
-      elevation(x - 2, z) - elevation(x + 2, z),
-      elevation(x, z - 2) - elevation(x, z + 2),
-    ) < 1.25
+    Math.hypot(terrain(x - 2, z) - terrain(x + 2, z), terrain(x, z - 2) - terrain(x, z + 2)) > 2.5
   );
+}
+
+/** A walking checkpoint belongs on the current terrain, clear of walls and the crater.
+ * Never use terrain()'s placeholder height while the map is still loading. */
+export function walkingCheckpoint(
+  p: readonly [number, number, number] | null,
+): [number, number, number] | null {
+  if (!heights || !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return null;
+  const [x, y, z] = p;
+  if (!inBromo(x, z) || z > 3430 || hazardousGround(x, z)) return null;
+  if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d)) return null;
+  const standing = elevation(x, z) + 0.83;
+  return Math.abs(y - standing) <= 0.6 ? [x, standing, z] : null;
+}
+
+export function drivable(x: number, z: number, vehicle: BromoVehicle) {
+  return canTraverse(x, z, vehicle) && (!canExploreBromo(vehicle) || !hazardousGround(x, z));
 }
 export function tollCrossing(p: RidePose, personal: boolean): RidePose | null {
   if (!personal) return null;

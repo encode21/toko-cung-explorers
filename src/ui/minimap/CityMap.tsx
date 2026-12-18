@@ -1,3 +1,4 @@
+import { inMandalika } from "@/game/mandalika/model";
 import { useMapGestures, MIN_RANGE, MAX_RANGE, CLUB_MAP_RANGE } from "./use-map-gestures";
 import { GangMap } from "@/game/gang/GangMap";
 import { useGang, useGangMap } from "@/game/gang/store";
@@ -175,6 +176,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
       !p ||
       p.y < -5 !== underground ||
       isMountainPosition(p.x, p.z) ||
+      inMandalika(p.x, p.z) ||
       ![p.x, p.z].every(Number.isFinite)
     )
       return [];
@@ -209,7 +211,8 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const lotSel = selectedLot === null ? null : (lotPins.find((l) => l.lot === selectedLot) ?? null);
   const me = project(playerPos[0], playerPos[2]);
   const mountain = isMountainPosition(playerPos[0], playerPos[2]);
-  const blocked = mountain || (!!dungeon && selected?.id !== "active-quest");
+  const mandalika = inMandalika(playerPos[0], playerPos[2]);
+  const blocked = mandalika || mountain || (!!dungeon && selected?.id !== "active-quest");
   const navigate = () => {
     if (!selected || blocked) return;
     const game = useGame.getState();
@@ -508,9 +511,11 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
               </GameButton>
               {blocked && (
                 <p className="world-map-caption">
-                  {mountain
-                    ? "Kembali ke kota dengan helikopter di basecamp untuk memakai petunjuk kota."
-                    : "Petunjuk misi Principal tetap aktif selama misi berlangsung."}
+                  {mandalika
+                    ? "Naik yacht ke Jakarta untuk memakai petunjuk kota."
+                    : mountain
+                      ? "Kembali ke kota dengan helikopter di basecamp untuk memakai petunjuk kota."
+                      : "Petunjuk misi Principal tetap aktif selama misi berlangsung."}
                 </p>
               )}
             </>

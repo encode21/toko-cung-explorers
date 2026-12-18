@@ -90,6 +90,15 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 - Cocokkan batas posisi di `app/Services/World/WorldVehicles.php` pada layanan `microservices/toko-cung`. Server memakai nilai tertinggi antara 35 m/detik untuk kompatibilitas dan batas NOS model dibagi 3,6 lalu dibulatkan ke atas hingga dua desimal. Batas posisi ini tidak menaikkan kecepatan mobil di game.
 - Jalankan `WORLD_QA_BACKEND=../microservices/toko-cung npm run check:mobil` jika kedua proyek berdampingan. Uji penerimaan kecepatan NOS dan penolakan angka berlebih di `WorldMobilityTest.php`. Saat merilis kenaikan batas, terapkan validasi server lebih dahulu agar posisi kendaraan diterima.
 
+## Berkendara di Bromo
+
+- Kunjungan yang tersimpan dapat dilanjutkan setelah sewa berakhir. Posisi berjalan aman disimpan terpisah dari kendaraan. Bila terakhir berkendara, pemain masuk di samping kendaraan yang masih tersedia atau kembali ke titik aman di Bromo. **Spawn** tanpa kendaraan mengantar ke Pos Jemplang. Ikuti [urutan rilis Bromo](bromo.md#rilis-dan-pengujian) untuk migrasi penyimpanan server.
+
+- Jip sewaan dan Ford F-150 Raptor pribadi mencetak tapak sesuai posisi empat roda di pasir. Jejak memudar hingga 24 detik dan terputus saat mobil melayang, pindah tempat, atau masuk aspal. Hujan menggelapkan pasir, memunculkan genangan di bagian landai dan mengganti kepulan debu dengan cipratan pasir basah.
+- Di jalur AWAS BATU dan sekitar Lautan Pasir, [kontak roda](../src/game/bromo/rock-contact.ts) mengikuti bentuk batu yang terlihat. Roda bergerak sendiri-sendiri, bodi miring dan kolong terangkat saat melintasi puncak batu. Ukuran ban dan tinggi suspensi dari Bengkel tetap diterapkan pada Raptor.
+- Di tepi terbuka, [gerak kendaraan](../src/game/bromo/offroad.ts) mengikuti momentum dan gravitasi. Mendarat di tanah yang bisa dilalui tidak memindahkan mobil. Setelah 0,45 detik di lereng lebih dari sekitar 32° di luar jalan atau di zona kawah, mobil kembali berhenti di ruas kosong dekat jalan terakhir. Batas luar peta memicu pemulihan langsung. Bangunan, pagar pengaman dan pembatasan akses Jemplang tetap berlaku.
+- Di Cemoro Lawang, uji turunan dan tanjakan, benturan dengan pagar pada sisi lembah serta putar balik di ujung desa. Jalankan `node --import tsx --test tests/bromo*.test.mjs tests/cemoro*.test.mjs tests/vehicle-scene-handoff.test.mjs`. Pratinjau tersedia lewat `node scripts/check-bromo-scene.mjs jejak-kering jejak-hujan kontak-batu cemoro-turunan cemoro-putar`.
+
 ## Daftar uji sebelum selesai
 
 - [ ] Cocokkan [katalog](../src/game/showroom/models.ts), [kursi dan dimensi](../src/game/vehicles/definitions.ts), [performa](../src/game/vehicles/performance.ts) dan tabel di atas. Untuk model baru, tambah uji ID, pintu, titik api dan jumlah gigi. Periksa kecocokan ID serta batas kecepatan dengan server.
@@ -109,6 +118,12 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **18 Desember 2026** — Pemulihan kunjungan Bromo memakai posisi berjalan yang sudah diperiksa saat sinkronisasi mobilitas. Pos Jemplang menyediakan pilihan pulang dengan konfirmasi sesudah rombongan selesai. Batas sewa 120 detik saat rombongan tidak aktif, kepemilikan, performa dan kapasitas kendaraan tetap sama.
+
+- **18 Desember 2026** — Medan dan bahu jalan Cemoro Lawang diperbaiki. Jip dan Raptor mendapat jejak ban, cipratan pasir basah, gerak suspensi per roda di batu, lompatan dari tepi terbuka dan pemulihan di jalan. Pengemudi dan penumpang berbagi posisi bodi. ID kendaraan, sewa, kepemilikan, serta batas kecepatan biasa dan NOS tetap.
+
+- **18 Desember 2026** — Di Mandalika, Garasi dapat memanggil kendaraan milik pemain di permukaan datar sepanjang akses dermaga, pit, dan sirkuit. Batas berkendara mengikuti medan pantai. Peta berkendara menampilkan lintasan Mandalika. Kepemilikan, spesifikasi dan batas kecepatan tetap. Uji geometri ada di `tests/mandalika.test.mjs`.
 
 - **18 Desember 2026** — Peringatan batas di Bromo tidak lagi muncul di setiap tikungan. Mobil selain jip dan Raptor mendapat alasan serta arahan parkir saat mendekati jalur tertutup di Jemplang. Uji menyusuri semua rute dengan jip, MPV dan Raptor.
 

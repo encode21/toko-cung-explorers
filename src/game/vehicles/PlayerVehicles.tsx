@@ -1,5 +1,8 @@
 /** @jsxImportSource @/game/jsx */
-import { inBromo, drivable, elevation, tollCrossing } from "../bromo/model";
+import { inMandalika, onCircuitLand } from "../mandalika/model";
+import { inBromo, canExploreBromo, canTraverse, elevation, tollCrossing } from "../bromo/model";
+import { leaveEdge, needsRecovery, recoverOnRoad, type Trail } from "../bromo/offroad";
+import { rockContact } from "../bromo/rock-contact";
 import { Hardtop } from "../bromo/Hardtop";
 import { tollCar, tollLimit } from "../bromo/toll";
 import { bump, hop, surface, type Hop } from "../bromo/track";
@@ -41,6 +44,7 @@ import {
   vehicleAccess,
   vehicleWalkClear,
   remoteVehiclePose,
+  remoteRideSample,
   publishVehiclePose,
   publishImpact,
   rideCrash,
@@ -102,6 +106,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
   const remoteBrake = useRef(0);
   const gearbox = useRef<RideGearbox | undefined>(undefined);
   const remoteGas = useRef(0);
+  const remoteLift = useRef(0);
   const stockColor = v.stockColor ?? v.color;
   const spec = vehiclePerformance(v.model, stockColor);
   const scrapeAt = useRef(-Infinity);
@@ -111,6 +116,8 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
   const recoilAt = useRef(-Infinity);
   const hops = useRef<Hop>({ vy: 0, air: 0 });
   const airPitch = useRef(0);
+  const trail = useRef<Trail>({ unsafe: 0 });
+  const explorer = bromo && canExploreBromo(v) ? v.model : null;
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
   const bike = bikeModel(v.model);
@@ -173,8 +180,12 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
     let braking = false;
     let throttle = 0;
     let driverInput = false;
+    let rocks: ReturnType<typeof rockContact> = null;
+    let remoteAir = false;
+    let recovered = false;
     if (local) {
       remoteBrake.current = 0;
+      remoteLift.current = 0;
       const jump = vehicleJumps.get(v.id);
       // Keep portal jumps for the destination scene, even while the old scene still ticks.
       if (jump && inBromo(jump.x, jump.z) !== bromo) return;
@@ -183,6 +194,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         recoilAt.current = -Infinity;
         Object.assign(p, jump);
         hops.current = { vy: 0, air: 0 };
+        trail.current = { unsafe: 0 };
         gearbox.current = undefined;
         steering.current = 0;
       }
@@ -204,11 +216,12 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       }
       steering.current = stopping ? 0 : rideSteering(steering.current, input.steer, dt, bike);
       throttle = stopping || !engineOn ? 0 : input.throttle;
+      const flying = explorer && hops.current.air > 0;
       const next = advanceRide(
         p,
         {
           throttle,
-          steer: steering.current,
+          steer: flying ? 0 : steering.current,
           brake: stopping || input.brake,
         },
         dt * crashTimeScale(clock.elapsedTime - recoilAt.current),
@@ -216,6 +229,12 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         bike,
         spec,
       );
+      if (flying) {
+        // Without tyre contact neither steering nor braking can redirect a jump.
+        next.speed = p.speed;
+        next.x = p.x + Math.sin(p.yaw) * p.speed * dt;
+        next.z = p.z + Math.cos(p.yaw) * p.speed * dt;
+      }
       if (transitioning) {
         next.x = p.x;
         next.z = p.z;
@@ -226,7 +245,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       const ramp = roadHeight(next.x, next.z, p.y);
       if (ramp !== null && inBromo(next.x, next.z)) {
         const loose = surface(next.x, next.z);
-        if (loose) {
+        if (loose && !flying) {
           if (next.speed > 5) next.speed *= Math.exp(-loose.drag * dt);
           // Ruts tug at the wheel, always the same way at the same spot.
           next.yaw +=
@@ -237,7 +256,11 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         }
         const air = hops.current;
         if (air.air > 0) next.yaw = p.yaw;
-        const step = hop(air, p.y, ramp, bump(p.x, p.z) > 0.05, dt);
+        if (explorer) rocks = rockContact(explorer, next);
+        const launch =
+          bump(p.x, p.z) > 0.05 || (!!explorer && !rocks && leaveEdge(air, p, next, dt));
+        const step = hop(air, p.y, rocks?.y ?? ramp, launch, dt);
+        if (air.air > 0) rocks = null;
         next.y = step.y;
         if (step.thud > 2.5) {
           rideJolt.level = Math.max(rideJolt.level, Math.min(0.75, step.thud / 11));
@@ -286,8 +309,10 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         );
       const hit = distance > 0.0001 ? sweep(dx, dz, distance) : null;
       const allowed = inBromo(p.x, p.z)
-        ? (x: number, z: number) => drivable(x, z, v)
-        : isGangPosition;
+        ? (x: number, z: number) => canTraverse(x, z, v)
+        : inMandalika(p.x, p.z)
+          ? onCircuitLand
+          : isGangPosition;
       const nextDepth = boundaryDepth(next, bounds.half, allowed);
       const blocked = nextDepth > 0 && nextDepth >= boundaryDepth(p, bounds.half, allowed);
       // Railings have gaps at forks. Only take a raised exit if another surface continues it.
@@ -465,7 +490,48 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
           });
           if (exits) startBikeFall(v, p, ejectSpeed, exits);
         }
+        // A real impact may have shortened the step or deflected it sideways.
+        if (explorer) {
+          rocks = rockContact(explorer, p);
+          const ground = rocks?.y ?? elevation(p.x, p.z);
+          p.y = hops.current.air ? Math.max(ground, next.y) : ground;
+          if (p.y > ground) rocks = null;
+          else hops.current = { vy: 0, air: 0 };
+        }
       } else Object.assign(p, next);
+      if (explorer && needsRecovery(trail.current, p, hops.current, dt)) {
+        const safe = recoverOnRoad(trail.current.road ?? p, v, (candidate) => {
+          if (
+            boundaryDepth(candidate, bounds.half, allowed) > 0 ||
+            rockContact(explorer, candidate)
+          )
+            return false;
+          rotation.set(0, Math.sin(candidate.yaw / 2), 0, Math.cos(candidate.yaw / 2));
+          return !world.intersectionWithShape(
+            { x: candidate.x, y: candidate.y + bounds.centerY, z: candidate.z },
+            rotation,
+            shape,
+            rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+            undefined,
+            undefined,
+            rb,
+            (c) => !(c.parent()?.userData as { rampDeck?: boolean } | undefined)?.rampDeck,
+          );
+        });
+        if (safe) {
+          Object.assign(p, safe);
+          rb.setTranslation(safe, true);
+          recovered = true;
+          rocks = null;
+          hops.current = { vy: 0, air: 0 };
+          trail.current = { unsafe: 0, road: safe };
+          steering.current = 0;
+          gearbox.current = undefined;
+          crashBrakeUntil.current = clock.elapsedTime + 0.5;
+          cancelVehicleBoost();
+          useGame.getState().setToast("Medan berbahaya. Mobil kembali ke jalan.");
+        }
+      }
       if (tollCar(v)) {
         const now = clock.elapsedTime;
         const limit = tollLimit(p, tollAt.current === null ? 0 : now - tollAt.current);
@@ -482,9 +548,16 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       }
       const boundaryWarning = inBromo(p.x, p.z)
         ? bromoWarning(p, bounds.half, v)
-        : approachingBoundary(p, bounds.half, allowed) && "edge";
+        : inMandalika(p.x, p.z)
+          ? blocked && "edge"
+          : approachingBoundary(p, bounds.half, allowed) && "edge";
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
-      publishVehiclePose(v, { ...p }, engineOn, !!hit && Math.abs(previousSpeed - p.speed) > 2.5);
+      publishVehiclePose(
+        v,
+        { ...p },
+        engineOn,
+        recovered || (!!hit && Math.abs(previousSpeed - p.speed) > 2.5),
+      );
     } else {
       const target = remoteVehiclePose(v);
       // Keep passengers in the loaded scenery until their destination is ready.
@@ -501,8 +574,20 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       p.y += (target.y - p.y) * alpha;
       p.z += (target.z - p.z) * alpha;
       // Extrapolated network X/Z must stay on the same road as the reported height.
-      if (visible) p.y = roadHeight(p.x, p.z, p.y) ?? p.y;
       p.yaw += Math.atan2(Math.sin(target.yaw - p.yaw), Math.cos(target.yaw - p.yaw)) * alpha;
+      if (visible && explorer && inBromo(p.x, p.z)) {
+        rocks = rockContact(explorer, p);
+        const ground = rocks?.y ?? elevation(p.x, p.z);
+        const sample = remoteRideSample(v);
+        const offset = sample
+          ? sample.y - (rockContact(explorer, sample)?.y ?? elevation(sample.x, sample.z))
+          : 0;
+        // Interpolate altitude with the same delay as horizontal 10 Hz packets.
+        remoteLift.current += (Math.max(0, Math.min(24, offset)) - remoteLift.current) * alpha;
+        remoteAir = remoteLift.current > 0.025;
+        p.y = ground + (remoteAir ? remoteLift.current : 0);
+        if (remoteAir) rocks = null;
+      } else if (visible) p.y = roadHeight(p.x, p.z, p.y) ?? p.y;
       // A stop from 340 km/h drops just over 5 m/s per 10 Hz packet. Ignore coast and teleports.
       const drop = Math.abs(p.speed) - Math.abs(target.speed);
       remoteBrake.current =
@@ -529,21 +614,22 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
     // The model follows the per-frame pose like the camera and seated avatar; parenting it to the
     // fixed-step (interpolated) body made the car lag them and stutter in turns.
     // In the air the nose keeps the angle it left the hump with and slowly levels out.
-    const airborne = local && hops.current.air > 0;
+    const airborne = local ? hops.current.air > 0 : remoteAir;
     const pitch = !visible
       ? 0
       : airborne
         ? airPitch.current * Math.exp(-1.5 * dt)
-        : roadPitch(p, bounds.half[2] * 0.7);
+        : (rocks?.pitch ?? roadPitch(p, bounds.half[2] * 0.7));
     airPitch.current = pitch;
     const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
     const bank =
       visible && !airborne && inBromo(p.x, p.z)
-        ? Math.atan2(
+        ? (rocks?.roll ??
+          Math.atan2(
             elevation(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw)) -
               elevation(p.x - Math.cos(p.yaw), p.z + Math.sin(p.yaw)),
             2,
-          )
+          ))
         : 0;
     const roll = fall ? fallenBikeRoll(age) : bank;
     // The rear wheel kicks up around the front contact patch before the bike flops over.
@@ -551,7 +637,8 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       fall && age < 520 ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021) : 0;
     const lift = Math.sin(roll - bank) * 0.27 + Math.sin(kick) * wheelbase * 0.5;
     visual.current?.position.set(p.x, p.y + lift, p.z);
-    visual.current?.rotation.set(pitch + kick, p.yaw, roll, "YXZ");
+    // The GLB shell applies its own roll. The rental Hardtop has no inner shell.
+    visual.current?.rotation.set(pitch + kick, p.yaw, explorer === "cung-raptor" ? 0 : roll, "YXZ");
     renderedVehicles.set(v.id, { ...p });
     const maxCurve = rideCurvature(1, p.speed, bike, spec.sport);
     if (!local) {
@@ -583,6 +670,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       gearbox: gearbox.current,
       ...rideVisual(p, clock.elapsedTime, bike, steer, reducedMotion()),
       ...(bank ? { roll: bank } : {}),
+      ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,
       steer: Math.atan(steer * maxCurve * wheelbase),
       braking,
@@ -736,7 +824,7 @@ export function PlayerVehicles({ bromo = false }: { bromo?: boolean } = {}) {
         playerPos,
         heading,
         previous?.id,
-        isGangPosition,
+        inMandalika(playerPos[0], playerPos[2]) ? onCircuitLand : isGangPosition,
       );
     };
     summonSpace.findYaw = findYaw;

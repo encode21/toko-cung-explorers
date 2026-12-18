@@ -1,0 +1,222 @@
+{
+  "hash": "dc2e49bd",
+  "configHash": "61de1045",
+  "lockfileHash": "47533343",
+  "browserHash": "7475d916",
+  "optimized": {
+    "@capacitor/core": {
+      "src": "../../../node_modules/@capacitor/core/dist/index.js",
+      "file": "@capacitor_core.js",
+      "fileHash": "d792a528",
+      "needsInterop": false
+    },
+    "@radix-ui/react-dialog": {
+      "src": "../../../node_modules/@radix-ui/react-dialog/dist/index.mjs",
+      "file": "@radix-ui_react-dialog.js",
+      "fileHash": "b4053528",
+      "needsInterop": false
+    },
+    "@radix-ui/react-tabs": {
+      "src": "../../../node_modules/@radix-ui/react-tabs/dist/index.mjs",
+      "file": "@radix-ui_react-tabs.js",
+      "fileHash": "4bf5ab3c",
+      "needsInterop": false
+    },
+    "@radix-ui/react-tooltip": {
+      "src": "../../../node_modules/@radix-ui/react-tooltip/dist/index.mjs",
+      "file": "@radix-ui_react-tooltip.js",
+      "fileHash": "2774121f",
+      "needsInterop": false
+    },
+    "@react-three/drei": {
+      "src": "../../../node_modules/@react-three/drei/index.js",
+      "file": "@react-three_drei.js",
+      "fileHash": "f96ce305",
+      "needsInterop": false
+    },
+    "@react-three/fiber": {
+      "src": "../../../node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
+      "file": "@react-three_fiber.js",
+      "fileHash": "a4588fb0",
+      "needsInterop": false
+    },
+    "@react-three/rapier": {
+      "src": "../../../node_modules/@react-three/rapier/dist/react-three-rapier.esm.js",
+      "file": "@react-three_rapier.js",
+      "fileHash": "a446b52b",
+      "needsInterop": false
+    },
+    "@supabase/supabase-js": {
+      "src": "../../../node_modules/@supabase/supabase-js/dist/index.mjs",
+      "file": "@supabase_supabase-js.js",
+      "fileHash": "94b24e47",
+      "needsInterop": false
+    },
+    "firebase/app": {
+      "src": "../../../node_modules/firebase/app/dist/esm/index.esm.js",
+      "file": "firebase_app.js",
+      "fileHash": "2186c88c",
+      "needsInterop": false
+    },
+    "firebase/messaging": {
+      "src": "../../../node_modules/firebase/messaging/dist/esm/index.esm.js",
+      "file": "firebase_messaging.js",
+      "fileHash": "d3eb94bc",
+      "needsInterop": false
+    },
+    "lucide-react": {
+      "src": "../../../node_modules/lucide-react/dist/esm/lucide-react.js",
+      "file": "lucide-react.js",
+      "fileHash": "57282685",
+      "needsInterop": false
+    },
+    "react-dom": {
+      "src": "../../../node_modules/react-dom/index.js",
+      "file": "react-dom.js",
+      "fileHash": "9b22fcd9",
+      "needsInterop": true
+    },
+    "react-dom/client": {
+      "src": "../../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "14b8a727",
+      "needsInterop": true
+    },
+    "react": {
+      "src": "../../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "393d499b",
+      "needsInterop": true
+    },
+    "react/jsx-dev-runtime": {
+      "src": "../../../node_modules/react/jsx-dev-runtime.js",
+      "file": "react_jsx-dev-runtime.js",
+      "fileHash": "6e6b2417",
+      "needsInterop": true
+    },
+    "react/jsx-runtime": {
+      "src": "../../../node_modules/react/jsx-runtime.js",
+      "file": "react_jsx-runtime.js",
+      "fileHash": "13fbfa5b",
+      "needsInterop": true
+    },
+    "three": {
+      "src": "../../../node_modules/three/build/three.module.js",
+      "file": "three.js",
+      "fileHash": "abf1d312",
+      "needsInterop": false
+    },
+    "three/addons/geometries/RoundedBoxGeometry.js": {
+      "src": "../../../node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js",
+      "file": "three_addons_geometries_RoundedBoxGeometry__js.js",
+      "fileHash": "6c8bc7c6",
+      "needsInterop": false
+    },
+    "three/addons/libs/meshopt_decoder.module.js": {
+      "src": "../../../node_modules/three/examples/jsm/libs/meshopt_decoder.module.js",
+      "file": "three_addons_libs_meshopt___decoder__module__js.js",
+      "fileHash": "d2ca212a",
+      "needsInterop": false
+    },
+    "three/addons/loaders/GLTFLoader.js": {
+      "src": "../../../node_modules/three/examples/jsm/loaders/GLTFLoader.js",
+      "file": "three_addons_loaders_GLTFLoader__js.js",
+      "fileHash": "0e146574",
+      "needsInterop": false
+    },
+    "three/addons/utils/BufferGeometryUtils.js": {
+      "src": "../../../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+      "file": "three_addons_utils_BufferGeometryUtils__js.js",
+      "fileHash": "5b9f6a61",
+      "needsInterop": false
+    },
+    "three/addons/utils/SkeletonUtils.js": {
+      "src": "../../../node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+      "file": "three_addons_utils_SkeletonUtils__js.js",
+      "fileHash": "41ff64af",
+      "needsInterop": false
+    },
+    "three/examples/jsm/geometries/RoundedBoxGeometry.js": {
+      "src": "../../../node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js",
+      "file": "three_examples_jsm_geometries_RoundedBoxGeometry__js.js",
+      "fileHash": "2a18a100",
+      "needsInterop": false
+    },
+    "three/examples/jsm/utils/BufferGeometryUtils.js": {
+      "src": "../../../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+      "file": "three_examples_jsm_utils_BufferGeometryUtils__js.js",
+      "fileHash": "ba6bd14e",
+      "needsInterop": false
+    },
+    "three/examples/jsm/utils/SkeletonUtils.js": {
+      "src": "../../../node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+      "file": "three_examples_jsm_utils_SkeletonUtils__js.js",
+      "fileHash": "eca6285e",
+      "needsInterop": false
+    },
+    "zod": {
+      "src": "../../../node_modules/zod/index.js",
+      "file": "zod.js",
+      "fileHash": "920499cc",
+      "needsInterop": false
+    },
+    "zustand": {
+      "src": "../../../node_modules/zustand/esm/index.mjs",
+      "file": "zustand.js",
+      "fileHash": "6575a4e6",
+      "needsInterop": false
+    },
+    "zustand/middleware": {
+      "src": "../../../node_modules/zustand/esm/middleware.mjs",
+      "file": "zustand_middleware.js",
+      "fileHash": "6d03a9be",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "BufferGeometryUtils-OYK8b-JF": {
+      "file": "BufferGeometryUtils-OYK8b-JF.js",
+      "isDynamicEntry": false
+    },
+    "dist-ChAJOJXt": {
+      "file": "dist-ChAJOJXt.js",
+      "isDynamicEntry": false
+    },
+    "dist-DnCEtnjC": {
+      "file": "dist-DnCEtnjC.js",
+      "isDynamicEntry": false
+    },
+    "index.esm-d1Xyju0k": {
+      "file": "index.esm-d1Xyju0k.js",
+      "isDynamicEntry": false
+    },
+    "react-three-fiber.esm-DALX_T9x": {
+      "file": "react-three-fiber.esm-DALX_T9x.js",
+      "isDynamicEntry": false
+    },
+    "rolldown-runtime-DC62tzP2": {
+      "file": "rolldown-runtime-DC62tzP2.js",
+      "isDynamicEntry": false
+    },
+    "scheduler-cKeErAUA": {
+      "file": "scheduler-cKeErAUA.js",
+      "isDynamicEntry": false
+    },
+    "three.module-2I7R9NbB": {
+      "file": "three.module-2I7R9NbB.js",
+      "isDynamicEntry": false
+    },
+    "tslib.es6-B1NP4NDs": {
+      "file": "tslib.es6-B1NP4NDs.js",
+      "isDynamicEntry": false
+    },
+    "vanilla-DCS0UZ51": {
+      "file": "vanilla-DCS0UZ51.js",
+      "isDynamicEntry": false
+    },
+    "vision_bundle-DowfnE8O": {
+      "file": "vision_bundle-DowfnE8O.js",
+      "isDynamicEntry": true
+    }
+  }
+}

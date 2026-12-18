@@ -1,3 +1,4 @@
+import { inMandalika } from "@/game/mandalika/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { inBromo } from "@/game/bromo/model";
 import { isMountainPosition } from "@/game/mountain/model";
@@ -9,6 +10,7 @@ import { HudMenuArtwork } from "./HudMenuArtwork";
 
 /** Always reachable in the world, including when stuck in geometry or being carried. */
 export function SpawnButton() {
+  const mandalika = useGame((s) => inMandalika(s.playerPos[0], s.playerPos[2]));
   const bromo = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
   const vehicleId = useBromoTrip((s) => s.vehicleId);
   const raptor = useMobility((s) =>
@@ -30,20 +32,24 @@ export function SpawnButton() {
       aria-label={
         vehicleId
           ? "Kembali ke " + vehicleName
-          : bromo
-            ? "Kembali ke Pos Jemplang"
-            : mountain
-              ? "Kembali ke pos pendakian terakhir"
-              : "Kembali ke spawn"
+          : mandalika
+            ? "Kembali ke Dermaga Mandalika"
+            : bromo
+              ? "Kembali ke Pos Jemplang"
+              : mountain
+                ? "Kembali ke pos pendakian terakhir"
+                : "Kembali ke spawn"
       }
       title={
         vehicleId
           ? "Kembali ke " + vehicleName
-          : bromo
-            ? "Kembali ke Pos Jemplang"
-            : mountain
-              ? "Tersangkut? Kembali ke checkpoint atau basecamp"
-              : "Tersangkut? Kembali ke titik spawn"
+          : mandalika
+            ? "Kembali ke Dermaga Mandalika"
+            : bromo
+              ? "Kembali ke Pos Jemplang"
+              : mountain
+                ? "Tersangkut? Kembali ke checkpoint atau basecamp"
+                : "Tersangkut? Kembali ke titik spawn"
       }
       disabled={busy || mobilityBusy || teleporting || flight}
       onClick={() => void returnToSpawn()}
@@ -54,13 +60,15 @@ export function SpawnButton() {
           ? "Memindahkan…"
           : vehicleId
             ? "Ke " + vehicleName
-            : bromo
-              ? "Pos Jip"
-              : mountain
-                ? checkpoint
-                  ? "Pos CP"
-                  : "Basecamp"
-                : "Spawn"}
+            : mandalika
+              ? "Dermaga"
+              : bromo
+                ? "Pos Jip"
+                : mountain
+                  ? checkpoint
+                    ? "Pos CP"
+                    : "Basecamp"
+                  : "Spawn"}
       </span>
     </button>
   );

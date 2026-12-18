@@ -1,3 +1,5 @@
+import { inMandalika, MX, MZ, PIER_X } from "@/game/mandalika/model";
+import { access, circuit, coastline } from "@/game/mandalika/track";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { inBromo, landmarks, routes } from "@/game/bromo/model";
 import { useMobility } from "@/game/mobility/store";
@@ -304,7 +306,35 @@ function CityMinimap({
       };
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const bromo = inBromo(cx, cz);
-      if (bromo) {
+      const mandalika = inMandalika(cx, cz);
+      if (mandalika) {
+        ctx.fillStyle = MAP.water;
+        ctx.fillRect(0, 0, size, height);
+        ctx.fillStyle = "#a5c77c";
+        for (const ring of coastline) {
+          ctx.beginPath();
+          for (const [x, z] of ring) ctx.lineTo(X(MX + x!), Y(MZ + z!));
+          ctx.fill();
+        }
+        ctx.fillStyle = MAP.sand;
+        ctx.fillRect(...rect(MX - 275, MZ - 72, MX + 275, MZ - 8));
+        ctx.fillRect(...rect(MX + PIER_X - 4, MZ + 140, MX + PIER_X + 4, MZ + 201));
+        ctx.beginPath();
+        for (const { x, z } of access) ctx.lineTo(X(MX + x), Y(MZ + z));
+        ctx.strokeStyle = MAP.sand;
+        ctx.lineWidth = 12 * k;
+        ctx.stroke();
+        ctx.beginPath();
+        for (const { x, z } of circuit) ctx.lineTo(X(MX + x), Y(MZ + z));
+        ctx.strokeStyle = "#fff5df";
+        ctx.lineWidth = 21 * k;
+        ctx.stroke();
+        ctx.strokeStyle = "#425067";
+        ctx.lineWidth = 15 * k;
+        ctx.stroke();
+        ctx.fillStyle = "#ea3043";
+        ctx.fillRect(...rect(MX + 88, MZ - 9, MX + 92, MZ + 9));
+      } else if (bromo) {
         ctx.fillStyle = cz < -2500 ? "#c3ab8e" : "#94b477";
         ctx.fillRect(0, 0, size, height);
         for (const [id, path] of Object.entries(routes)) {
@@ -550,7 +580,8 @@ function CityMinimap({
           ctx.fillRect(X(p.c[0]) - 3 * k, Y(p.c[1]) - 3 * k, 6 * k, 6 * k);
         }
       }
-      if (!bromo && !venue && !mountain && (navigation || terrainOnly)) drawRoute(ctx, X, Y);
+      if (!mandalika && !bromo && !venue && !mountain && (navigation || terrainOnly))
+        drawRoute(ctx, X, Y);
       const patrol = (navigation || terrainOnly) && pursuingCar();
       if (patrol && !venue && !mountain) {
         ctx.save();

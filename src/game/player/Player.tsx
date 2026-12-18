@@ -1,5 +1,6 @@
 import { useBromoTrip } from "@/game/bromo/trip";
 import { horseRide } from "@/game/bromo/horse";
+import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
@@ -387,6 +388,7 @@ export function Player() {
     () => mountainOutfitAvatar(appearanceDraft ?? profile?.avatar ?? DEFAULT_AVATAR, activeOutfit),
     [appearanceDraft, profile?.avatar, activeOutfit],
   );
+  const onHorse = useBromoTrip((s) => s.horse);
 
   function updateRoomCamera(
     p: { x: number; y: number; z: number },
@@ -619,12 +621,28 @@ export function Player() {
         heldForTravel.current = true;
         cancelChatEmote();
         setLocalNetAnim("RideBike");
+        jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
+        stepPosition.current = null;
+        gait.current = 0;
       }
+      useControls.getState().consumeJump();
       const p = horseRide.pony;
-      rb.setTranslation({ x: p.x, y: p.y + 0.9, z: p.z }, true);
+      const y = p.y + STAND_Y;
+      rb.setTranslation({ x: p.x, y, z: p.z }, true);
+      // Seed the walking camera at each cut, including a skip. Otherwise the orbit
+      // flies in from the parking lot hundreds of metres behind the rider.
       yaw.current = p.yaw - Math.PI;
+      pitch.current = CAM_PITCH;
+      lookAt.current.set(p.x, y + focusLift.current, p.z);
+      camPos.current.set(
+        p.x - Math.sin(p.yaw) * CAM_DIST,
+        y + 1.65,
+        p.z - Math.cos(p.yaw) * CAM_DIST,
+      );
+      syncTimer.current = 1;
       if (visual.current) {
         visual.current.visible = false;
+        visual.current.parent?.position.set(p.x, y, p.z);
         visual.current.rotation.y = p.yaw;
       }
       return;
@@ -832,6 +850,10 @@ export function Player() {
         (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
       );
       if (targetSite) yaw.current = 0;
+      if (target[0] === MANDALIKA_DOCK.spawn[0] && target[2] === MANDALIKA_DOCK.spawn[2]) {
+        yaw.current = 0;
+        if (visual.current) visual.current.rotation.y = Math.PI;
+      }
       if (targetGate && isHomeRoom(position.x, position.z)) {
         yaw.current = targetGate.yaw;
         if (visual.current) visual.current.rotation.y = yaw.current + Math.PI;
@@ -846,6 +868,7 @@ export function Player() {
         monas >= 0 ||
         !!targetGate ||
         elevated ||
+        inMandalika(target[0], target[2]) ||
         inBromo(target[0], target[2]) ||
         mountainTarget ||
         helipadTarget ||
@@ -901,6 +924,7 @@ export function Player() {
       useGame.setState({
         pendingTeleport: null,
         playerPos: [safe.x, y, safe.z],
+        playerGrounded: false,
         inside: playerInsideStore({ x: safe.x, y, z: safe.z }),
         sitting: false,
         sittingBenchId: null,
@@ -1426,6 +1450,7 @@ export function Player() {
     if (
       !recovering &&
       !impact.current.recovered &&
+      !inMandalika(rb.translation().x, rb.translation().z) &&
       !inBromo(rb.translation().x, rb.translation().z) &&
       !isMountainPosition(rb.translation().x, rb.translation().z) &&
       !(useClub.getState().inside && !useClub.getState().outdoor) &&
@@ -1576,6 +1601,7 @@ export function Player() {
       recovering ||
       (useClub.getState().inside && !useClub.getState().outdoor) ||
       isDungeonRoom() ||
+      inMandalika(rb.translation().x, rb.translation().z) ||
       inBromo(rb.translation().x, rb.translation().z) ||
       isGangPosition(rb.translation().x, rb.translation().z) ||
       isHomeRoom(rb.translation().x, rb.translation().z) ||
@@ -2118,7 +2144,14 @@ export function Player() {
     const inside = playerInsideStore(p);
     if (inside !== game.inside || syncTimer.current > 0.15) {
       syncTimer.current = 0;
-      useGame.getState().setPlayerPos([p.x, p.y, p.z], inside, visual.current?.rotation.y ?? 0);
+      useGame
+        .getState()
+        .setPlayerPos(
+          [p.x, p.y, p.z],
+          inside,
+          visual.current?.rotation.y ?? 0,
+          onFoot && !carried && !flying && !recovering,
+        );
     }
     // Rumah has a close orbit entirely inside its solid shell.
     if (isHomeRoom(p.x, p.z)) {
@@ -2481,7 +2514,7 @@ export function Player() {
 
   // Apply close-up views after the gameplay orbit without changing player movement.
   useFrame(({ size }, delta) => {
-    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    if (useBromoTrip.getState().horse || !(camera instanceof THREE.PerspectiveCamera)) return;
     storeEntryCamera.apply(camera, delta);
     showroomEntryCamera.apply(camera, delta);
     const sheet = useHud.getState().sheet;
@@ -2525,10 +2558,10 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      {!atCarDoor && !inMatch && miniResult === undefined && (
+      {!onHorse && !atCarDoor && !inMatch && miniResult === undefined && (
         <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
       )}
-      <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
+      {!onHorse && <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />}
       <group ref={visual} position={[0, -0.83, 0]}>
         {!isDungeonRoom() && <MissionParcel />}
         <CarriedBoxes />

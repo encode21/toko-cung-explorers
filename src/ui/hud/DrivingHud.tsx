@@ -1,3 +1,4 @@
+import { inMandalika } from "@/game/mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert } from "@/game/traffic/police";
@@ -71,15 +72,18 @@ export function DrivingHud({ touch }: { touch: boolean }) {
     (d) => x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ,
   );
   const bromo = inBromo(x, z);
-  const street = bromo
-    ? z > 2300
-      ? "Tol Malang"
-      : z > -1800 && x < -8000
-        ? "Malang • Jemplang"
-        : "Tengger"
-    : gang
-      ? "Jalan Kampung"
-      : (guide.points[0]?.name ?? streetAt({ x, y, z }));
+  const mandalika = inMandalika(x, z);
+  const street = mandalika
+    ? "Sirkuit Mandalika"
+    : bromo
+      ? z > 2300
+        ? "Tol Malang"
+        : z > -1800 && x < -8000
+          ? "Malang • Jemplang"
+          : "Tengger"
+      : gang
+        ? "Jalan Kampung"
+        : (guide.points[0]?.name ?? streetAt({ x, y, z }));
   return (
     <div className="drive-ui">
       <button
@@ -100,11 +104,13 @@ export function DrivingHud({ touch }: { touch: boolean }) {
               ? "Kampung"
               : bromo
                 ? "Bromo"
-                : (district?.name ?? "Jakarta")}
+                : mandalika
+                  ? "Mandalika"
+                  : (district?.name ?? "Jakarta")}
         </strong>
         <small>{pilot ? "Cung Air · EC 135" : street}</small>
       </button>
-      {!pilot && !bromo && (
+      {!pilot && !bromo && !mandalika && (
         <div className="drive-nav" data-hud-control>
           {atPier ? (
             <>

@@ -12,6 +12,7 @@ import { reducedMotion } from "../vehicles/visual";
 export function WaterMaterial({
   body,
   shore,
+  depthMap,
   colors,
   source,
   horizon = 0,
@@ -20,6 +21,7 @@ export function WaterMaterial({
   source?: T.MeshStandardMaterial;
   body: WaterBody;
   shore?: [number, number, number, number] | undefined;
+  depthMap?: T.DataTexture | undefined;
   /** [shallow, deep] tint; defaults to the clear sea/lake blue-green. */
   colors?: [string, string];
 }) {
@@ -81,8 +83,10 @@ export function WaterMaterial({
         `,
         );
       }
+      if (depthMap) shader.uniforms["shoreDepth"] = { value: depthMap };
       shader.fragmentShader =
-        `varying vec2 waterXZ;
+        `${depthMap ? "uniform sampler2D shoreDepth;" : ""}
+    varying vec2 waterXZ;
     uniform float waterTime; uniform vec2 waterCenter; uniform vec2 waterRadius; uniform vec4 waterLand[${CITY_LAND.length}];
     uniform float waterDepth; uniform float waterOcean; uniform float waterMountain; uniform float waterShoreZ; uniform vec4 waterShoreRect; uniform float waterShoreOn; uniform float waterCoastShift; uniform vec3 waterShallow; uniform vec3 waterDeep;
    ` + shader.fragmentShader;
@@ -99,6 +103,16 @@ export function WaterMaterial({
     }
     if(waterMountain>.5) coast=waterXZ.y-waterShoreZ;
     if(waterShoreOn>.5) coast=max(max(waterShoreRect.x-waterXZ.x,waterXZ.x-waterShoreRect.y),max(waterShoreRect.z-waterXZ.y,waterXZ.y-waterShoreRect.w));
+    ${
+      depthMap
+        ? `
+    vec2 shoreUV = (waterXZ - waterShoreRect.xz) / (waterShoreRect.yw - waterShoreRect.xz);
+    vec2 shoreSample = texture2D(shoreDepth,shoreUV).rg;
+    coast = (shoreSample.r * 255. - 64.) * .5;
+    if(coast < -3.) discard;
+    `
+        : ""
+    }
     float slope=waterOcean>.5?(coast-waterCoastShift)/(12.-waterCoastShift):(1.-length((waterXZ-waterCenter)/waterRadius))/.6;
     float depth=clamp(slope,0.,1.);
     float swell=sin(waterXZ.x*.74+waterXZ.y*1.18+waterTime*.8);
@@ -131,11 +145,40 @@ export function WaterMaterial({
           vec2 uvA=seaUV(waterXZ/vec2(32.,21.)+waterTime*vec2(.009,.014));
           vec2 uvB=seaUV(vec2(.8*waterXZ.x+.6*waterXZ.y,.6*waterXZ.x-.8*waterXZ.y)/vec2(19.,12.)-waterTime*vec2(.017,.013));
           vec2 ripples=(texture2D(seaNormal,uvA).rg+texture2D(seaNormal,uvB).rg-vec2(1.004))*4.6;
+          ${
+            depthMap
+              ? `
+          float fade=smoothstep(40.,240.,length(vViewPosition));
+          ripples *= 1.-fade;
+          normal=normalize(mix(normal,viewMatrix[1].xyz,fade));`
+              : ""
+          }
           normal=normalize(normal+mat3(viewMatrix)*vec3(ripples.x,0.,ripples.y));
           vec3 tint=texture2D(seaColor,uvA).rgb;
           float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
           diffuseColor.rgb*=.76+tint.g*.84;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.51,.76,.87),fresnel*.52);
+          ${
+            depthMap
+              ? `
+          // Shallow shelf, broken white lines on the reef and open water beyond.
+          float shelf=shoreSample.g*510.;
+          float shelfNoise=tideNoise(waterXZ*.024);
+          float reef=shelf + 65.*tideNoise(waterXZ*.004) + 9.*shelfNoise;
+          float reefGrain=tideNoise(waterXZ*.27);
+          vec3 lagoon=mix(vec3(.004,.18,.24),vec3(.018,.34,.34),shelfNoise);
+          lagoon*=.72+.55*reefGrain;
+          vec3 sea=mix(lagoon,vec3(.001,.036,.092),smoothstep(135.,360.,reef));
+          diffuseColor.rgb=mix(diffuseColor.rgb,sea,.68+.31*fade);
+          // Southerly swell dissipates inside the sheltered bay.
+          float exposure=smoothstep(.605,.661,shoreUV.y);
+          float roll=reef+sin(tideTime*1.4+reef*.1)*3.+reefGrain*5.;
+          float crest=1.-smoothstep(1.,6.,abs(roll-150.));
+          crest+=.65*(1.-smoothstep(1.,4.,abs(roll-161.)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.98,.96),exposure*crest*smoothstep(.18,.72,shelfNoise));
+          `
+              : ""
+          }
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.51,.76,.87),fresnel*${depthMap ? ".055" : ".52"});
           float bed=waterMountain>.5 ? -3.*smoothstep(0.,1.,slope)
                     : waterShoreOn>.5 ? -3.*coast/14. : -(waterDepth+.04)*(coast-waterCoastShift)/12.;
           if(bed> -1.6){
@@ -147,9 +190,10 @@ export function WaterMaterial({
           );
       }
     };
-    m.customProgramCacheKey = () => (source ? "ocean-glb" : "cartoon-water-v3");
+    m.customProgramCacheKey = () =>
+      depthMap ? "ocean-island" : source ? "ocean-glb" : "cartoon-water-v3";
     return { m, time };
-  }, [body, shore, colors, source, horizon]);
+  }, [body, shore, depthMap, colors, source, horizon]);
   useEffect(() => () => value.m.dispose(), [value]);
   useFrame(({ clock }) => {
     value.time.value = reducedMotion() ? 0 : clock.elapsedTime;

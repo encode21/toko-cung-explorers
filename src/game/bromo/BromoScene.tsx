@@ -8,7 +8,6 @@ import { useGame } from "@/state/game-store";
 import { naturalPineGeometry } from "../world/natural-tree-geometry";
 import { MountainLantern } from "../mountain/MountainLantern";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
-import { mountainBoulderGeometry } from "../mountain/MountainMaterials";
 import { Model } from "../world/Model";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { useSceneTime } from "../time/scene-time";
@@ -30,13 +29,16 @@ import { BromoProps } from "./Props";
 import { puff } from "./puff";
 import { Steam } from "./Steam";
 import { Terrain } from "./Terrain";
+import { CemoroRoadside } from "./CemoroRoadside";
+import { SandTracks } from "./SandTracks";
+import { touchingSand } from "./tire-tracks";
+import { dustStrength } from "./sand-material";
 import { TollGate } from "./TollGate";
 import { Camp } from "./Camp";
 import { HorseRide } from "./HorseRide";
 import { Obstacles } from "./Obstacles";
 import { atStop, gravel } from "./track";
 
-const boulder = mountainBoulderGeometry();
 const pine = naturalPineGeometry();
 const farPine = new T.ConeGeometry(2.2, 5.5, 7).translate(0, 4.8, 0);
 const chip = new T.IcosahedronGeometry(0.07, 0);
@@ -53,12 +55,11 @@ const stops = [
 ] as const;
 
 function Roadside() {
-  const { trees, wood, rocks, props } = useMemo(() => {
+  const { trees, wood, props } = useMemo(() => {
     let seed = 451;
     const rng = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
     const trees: OutdoorPart[] = [],
       wood: OutdoorPart[] = [],
-      rocks: OutdoorPart[] = [],
       props: OutdoorPart[] = [];
     for (const road of [routes.malang, routes.sand, routes.summit, routes.cemoro]) {
       road.forEach(([x, z], i) => {
@@ -84,6 +85,7 @@ function Roadside() {
             v = z - side * s * Math.sin(angle);
           if (
             !sandy &&
+            road !== routes.cemoro &&
             i % 2 === 0 &&
             Math.hypot(x + 8500, z + 1800) > 70 &&
             Math.hypot(x + 5610, z + 9650) > 42
@@ -118,21 +120,25 @@ function Roadside() {
                 color: i % 3 ? "#cfc7b4" : "#bdb49f",
               });
           }
-          if (sandy && z < -2500) {
-            if (i % 2 === 0) {
-              const rx = u + s * (10 + 60 * rng()),
-                rz = v + 50 * rng();
-              const w = 0.7 + rng() * 2;
-              // Not among the parked jeeps.
-              if (Math.hypot(rx + 4930, rz + 6410) > 75)
-                rocks.push({
-                  p: [rx, elevation(rx, rz), rz],
-                  s: [w, w * 0.6, w],
-                  ry: i,
-                  color: "#5d5853",
-                });
-            }
-            continue;
+          if (sandy && z < -2500) continue;
+          if (road === routes.cemoro && !sandy && i > 50 && i < road.length - 2) {
+            // A broken line of windbreaks between the village and the caldera.
+            // Keep gaps at the ticket gate and along the valley side of the descent.
+            if (i >= 122 && i <= 130) continue;
+            if (s > 0 && !village && i % 4) continue;
+            const offset = s * (9 + 2.1 * Math.sin(i * 7.3 + s));
+            const a = x + offset * Math.cos(angle),
+              b = z - offset * Math.sin(angle);
+            const h = 8 + 3 * Math.sin(i * 4.2 + s),
+              y = elevation(a, b);
+            wood.push({ p: [a, y + h * 0.24, b], s: [1, h * 0.64, 1], color: "#58463a" });
+            trees.push({
+              p: [a, y, b],
+              s: [h / 8, h / 7, h / 8],
+              ry: i,
+              color: i % 2 ? "#2e5144" : "#416549",
+            });
+            if (village) continue;
           }
           if (sandy || village || (highway && i % 3)) continue;
           const d = 17 + rng() * 75;
@@ -154,7 +160,7 @@ function Roadside() {
         }
       });
     }
-    return { trees, wood, rocks, props };
+    return { trees, wood, props };
   }, []);
   return (
     <>
@@ -176,11 +182,9 @@ function Roadside() {
         geometry={trunk}
         items={wood}
         name="Batang"
-        minimumDistance={150}
-        distance={670}
+        distance={940}
         surface="bark"
       />
-      <MountainNatureBatch geometry={boulder} items={rocks} name="Batu vulkanik" distance={250} />
       <OutdoorBatch items={props} shadows={false} />
     </>
   );
@@ -272,7 +276,7 @@ const veil = new T.ShaderMaterial({
     uniform float mist;
     void main() {
       float haze = mix(1.0, 0.55, smoothstep(0.05, 0.7, normalize(ray).y));
-      gl_FragColor = vec4(color, smoothstep(0.0, 0.85, mist) * haze);
+      gl_FragColor = vec4(color, .85 * smoothstep(0.0, 0.85, mist) * haze);
       #include <colorspace_fragment>
     }`,
 });
@@ -321,9 +325,10 @@ function Plume() {
     });
     const car = ownVehicle();
     const p = car && canExploreBromo(car) && renderedVehicles.get(car.id);
+    const onGround = p && touchingSand(p) && !reducedMotion();
     if (chips.current) {
-      const stony = p && Math.abs(p.speed) > 3 ? gravel(p.x, p.z) : 0;
-      chips.current.visible = stony > 0.25 && !reducedMotion();
+      const stony = p && onGround && Math.abs(p.speed) > 3 ? gravel(p.x, p.z) : 0;
+      chips.current.visible = stony > 0.25;
       if (p && chips.current.visible) {
         chips.current.position.set(p.x, p.y, p.z);
         chips.current.rotation.y = p.yaw;
@@ -341,8 +346,8 @@ function Plume() {
       }
     }
     if (!dust.current) return;
-    dust.current.visible =
-      !!p && Math.abs(p.speed) > 4 && p.z < -1300 && p.x > -8000 && p.z > -7050;
+    const dry = dustStrength();
+    dust.current.visible = !!p && !!onGround && Math.abs(p.speed) > 4 && dry > 0;
     if (!p || !dust.current.visible) return;
     dust.current.position.set(p.x, p.y + 0.32, p.z);
     dust.current.rotation.y = p.yaw;
@@ -350,7 +355,7 @@ function Plume() {
       const a = (t * 1.4 + i / 10) % 1;
       m.position.set((i % 2 ? 1 : -1) * (0.84 + a * 0.65), a * 0.92, -1.52 - a * p.speed * 0.48);
       m.scale.setScalar(1 + a * 3.4);
-      (m as T.Sprite).material.opacity = 0.5 * (1 - a);
+      (m as T.Sprite).material.opacity = dry * 0.4 * (1 - a);
     });
   });
   return (
@@ -464,6 +469,8 @@ export default function BromoScene() {
   return (
     <group name="Bromo">
       <Terrain />
+      <SandTracks />
+      <CemoroRoadside />
       <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />
       <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
       <Roadside />

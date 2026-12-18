@@ -24,6 +24,11 @@ const dependencies = {
   "@/game/warung/store": { useWarung: (select) => select(state.warung) },
   "@/game/showroom/layout": { isShowroomRoom: () => false, isNiagaRoom: () => false },
   "@/game/home/store": { useHome: (select) => select({ inside: false }) },
+  "@/game/home/design-store": { useHomeDesign: (select) => select({ editing: false }) },
+  "@/game/venues/store": { useVisit: (select) => select({ visit: null }) },
+  "@/game/venues/sports": { useSports: () => null },
+  "@/game/vehicles/workshop": { useWorkshop: (select) => select({ service: null }) },
+  "@/game/navigation/drive-guide": { useDriving: () => false },
   "@/state/game-store": { useGame: (select) => select(state.game) },
   "@/state/game-ui-store": { useGameUi: (select) => select(state) },
   "@/state/hud-store": { useHud: (select) => select(state.hud) },
@@ -179,6 +184,10 @@ for (const scenario of [
   const hudLayer = layer.props.children[0];
   assert.equal(hudLayer.props.inert, scenario.hidden, `${scenario.name}: keyboard isolation`);
   assert.equal(!!hudLayer.props["aria-hidden"], scenario.hidden);
+  if (scenario.talking) {
+    assert.ok(mounted(nodes, "BromoHud"), "keep the keeper's dialogue portal mounted");
+    assert.equal(visible(nodes, "BromoHud"), false, "hide gameplay while the guide is talking");
+  }
   if (scenario.sheet === "grosir") {
     assert.ok(mounted(nodes, "HudSheetHost"), "keep the portal host mounted while shopping");
     assert.equal(HudSheetHost().type, "GrosirDrawer", "kiosk uses its focused drawer");

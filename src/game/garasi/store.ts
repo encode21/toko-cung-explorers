@@ -7,6 +7,7 @@ import type { ShowroomModel } from "@/game/showroom/models";
 import type { VehicleKind } from "@/game/vehicles/definitions";
 import { summonSpace } from "@/game/vehicles/summon";
 import type { VehicleTuning } from "@/game/vehicles/tuning";
+import { inMandalika, onCircuitLand } from "@/game/mandalika/model";
 import { isShowroomRoom } from "@/game/showroom/layout";
 
 export type GarasiKind = "car" | "paint" | "jacket" | "helmet";
@@ -84,6 +85,10 @@ export async function garasiCommand(
 /** Park the motor ("motor") or an owned car beside the player, or at the Garasi spot. */
 export async function summonVehicle(vehicle: string, at: "here" | "garasi", model?: VehicleKind) {
   const [x, , z] = useGame.getState().playerPos;
+  if (at === "here" && inMandalika(x, z) && !onCircuitLand(x, z)) {
+    useGame.getState().setToast("Panggil kendaraan di jalan dekat dermaga atau di sirkuit.");
+    return;
+  }
   if (at === "here" && isShowroomRoom(x, z)) {
     useGame.getState().setToast("Keluar ke kota untuk memanggil kendaraan.");
     return;

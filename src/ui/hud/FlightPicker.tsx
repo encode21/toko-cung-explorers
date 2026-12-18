@@ -4,6 +4,7 @@ import {
   ArrowUp,
   PlaneLanding,
   Helicopter,
+  Flag,
   MapPin,
   MountainSnow,
   Ship,
@@ -11,7 +12,7 @@ import {
 import { Speedometer } from "./VehicleHud";
 import { GameButton, GameModal } from "../game-ui/GamePanel";
 import { RENTAL_FEE, type Pilot } from "@/game/mountain/flights";
-import { useMountain, bookFlight } from "@/game/mountain/store";
+import { useMountain, bookFlight, chooseYacht } from "@/game/mountain/store";
 import { useMobility, mobilityNow } from "@/game/mobility/store";
 import { useGame } from "@/state/game-store";
 import { connectionId } from "@/net/channel-store";
@@ -21,6 +22,37 @@ import "./flight-picker.css";
 function clock(ms: number) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+export function YachtPicker() {
+  return (
+    <GameModal
+      title="Dermaga Cung"
+      subtitle="Pilih tujuan yacht · Gratis"
+      className="flight-picker"
+      bodyClassName="flight-picker-body"
+      onClose={() => useMountain.setState({ yachtPicker: false })}
+    >
+      <div className="flight-choices">
+        <section>
+          <Flag aria-hidden size={36} />
+          <h3>Mandalika</h3>
+          <p>Pacu kendaraanmu di sirkuit tepi pantai Lombok.</p>
+          <GameButton data-yacht-to="mandalika" onClick={() => chooseYacht("mandalika")}>
+            Ke Mandalika
+          </GameButton>
+        </section>
+        <section>
+          <MountainSnow aria-hidden size={36} />
+          <h3>Gunung Cung</h3>
+          <p>Mulai pendakian dari basecamp di tepi pantai.</p>
+          <GameButton data-yacht-to="mountain" onClick={() => chooseYacht("mountain")}>
+            Ke Gunung Cung
+          </GameButton>
+        </section>
+      </div>
+    </GameModal>
+  );
 }
 
 export function FlightPicker({ from }: { from: WorldLocation }) {

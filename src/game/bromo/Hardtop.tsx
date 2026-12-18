@@ -87,8 +87,10 @@ export function Hardtop({ id, color }: { id: string; color?: string | undefined 
   useFrame((_, dt) => {
     const p = renderedVehicles.get(id);
     if (!wheels.current || !p) return;
-    for (const tire of wheels.current.children) {
-      if (tire.position.z > 0) tire.rotation.y = -(renderedVehicleMotion.get(id)?.steer ?? 0);
+    const motion = renderedVehicleMotion.get(id);
+    for (const [i, tire] of wheels.current.children.entries()) {
+      tire.position.y = hubs[i]![1] + (motion?.wheelOffsets?.[i] ?? 0);
+      if (tire.position.z > 0) tire.rotation.y = -(motion?.steer ?? 0);
       tire.children[0]!.rotation.x += (p.speed * dt) / wheelRadius;
     }
   });

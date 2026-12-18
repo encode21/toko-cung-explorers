@@ -136,6 +136,7 @@ export const stalls = [
 ];
 
 export type Stall = (typeof stalls)[number];
+export const horseStall = stalls.find((s) => s.id === "kuda")!;
 
 /** Rental choices, all the same price. WorldBromo::COLORS on the server lists the same paints. */
 export const rentals: { name: string; paint: string; top: JeepTop; roof: string }[] = [
@@ -231,8 +232,18 @@ const tourist = [
   "Kabutnya keren, kayak di atas awan.",
   "Foto dulu yuk, jipnya warna-warni.",
 ];
+// Only the keeper at Parkir Kawah sells rides. The others are outside the boarding area.
+export const horseKeeper: Person = {
+  id: "bromo-penuntun-kawah",
+  avatar: "npc-mang-udin",
+  name: "Penuntun kuda",
+  x: -4958,
+  z: -6352,
+  yaw: 0.6,
+  lines: ["Mau naik kuda sampai kaki tangga kawah, Kak?"],
+};
 const rider = [
-  "Naik kuda sampai kaki tangga, Kak?",
+  "Kalau mau naik kuda ke kaki tangga, berangkatnya dari Parkir Kawah, Kak.",
   "Kudanya jinak, sudah biasa di pasir.",
   "Tangganya lumayan, istirahat dulu di atas.",
 ];
@@ -377,7 +388,6 @@ export const people: Person[] = (
     // Parkir Kawah.
     ["npc-bang-jali", "Sopir jip", -4971.6, -6401.6, 1.2, driver],
     ["npc-pak-darman", "Sopir jip", -4971.4, -6384, 1.7, driver],
-    ["npc-mang-udin", "Penuntun kuda", -4958, -6352, 0.6, rider],
     ["npc-shopper-3", "Wisatawan", -4962, -6396, 2, tourist],
     ["npc-hijab-b", "Wisatawan", -4960.7, -6396.6, -1.2, tourist],
     ["npc-pedestrian-2", "Wisatawan", -4910, -6374, 0, tourist, [-4938, -6374]],
@@ -428,6 +438,7 @@ export const people: Person[] = (
     ...(lift && { lift }),
     ...(pose && { pose }),
   }));
+people.push(horseKeeper);
 
 /** Where a person is now. Strollers rest for six seconds at either end. */
 export function personAt(p: Person, seconds: number) {

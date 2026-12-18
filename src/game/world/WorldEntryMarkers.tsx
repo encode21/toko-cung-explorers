@@ -177,7 +177,7 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
           <EntryRing
             position={[...YACHT_DOCKS.city.boarding]}
             groundY={0.2}
-            label="Yacht ke Gunung · Gratis"
+            label="Yacht · Mandalika & Gunung"
           />
           <EntryRing
             position={[...CITY_HELIPAD.boarding]}

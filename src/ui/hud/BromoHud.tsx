@@ -5,20 +5,23 @@ import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { showSpending } from "@/state/spending";
-import { order, sip, syncWallet } from "@/game/bromo/actions";
+import { declineHorse, leaveBromo, order, sip, syncWallet } from "@/game/bromo/actions";
 import { horseRide, RIDE_SECONDS } from "@/game/bromo/horse";
-import { rental, rentals } from "@/game/bromo/places";
+import { horseKeeper, horseStall, rental, rentals } from "@/game/bromo/places";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { atPost, canExploreBromo, inBromo, landmarks } from "@/game/bromo/model";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { GameButton, GameModal } from "../game-ui/GamePanel";
+import { NpcDialogueShell } from "../dialogue/NpcDialogueShell";
+import { npcAppearance } from "../dialogue/npc-appearance";
 import "./bromo.css";
 
 type Person = { id: string; name: string };
 type Rental = {
-  carId: string;
+  carId: string | null;
+  canLeave?: boolean;
   trip: string | null;
   revision: number;
   price: number;
@@ -33,6 +36,52 @@ type Rental = {
 };
 const money = (amount: number) => "Rp" + amount.toLocaleString("id-ID");
 
+function HorseOffer() {
+  const busy = useBromoTrip((s) => s.ordering);
+  const error = useBromoTrip((s) => s.horseError);
+  return (
+    <NpcDialogueShell
+      name={horseKeeper.name}
+      role="Parkir Kawah"
+      avatar={npcAppearance(horseKeeper.id, horseKeeper.avatar)}
+      onClose={declineHorse}
+      busy={busy}
+      footer={
+        <div className="npc-dialogue-actions">
+          <button
+            type="button"
+            className="npc-dialogue-secondary"
+            disabled={busy}
+            onClick={declineHorse}
+          >
+            Tidak
+          </button>
+          <button
+            type="button"
+            className="npc-dialogue-next"
+            disabled={busy}
+            onClick={() => void order(horseStall)}
+          >
+            {busy ? "Memproses…" : "Ya, naik"}
+          </button>
+        </div>
+      }
+    >
+      <p className="npc-dialogue-line">
+        {horseKeeper.lines[0]} Ongkosnya <b>{money(horseStall.price)}</b> sekali jalan.
+      </p>
+      <p className="npc-dialogue-progress">
+        Dibayar dari Kas usaha atau Tabungan kalau belum punya warung.
+      </p>
+      {error && (
+        <p className="npc-dialogue-error" role="alert">
+          {error}
+        </p>
+      )}
+    </NpcDialogueShell>
+  );
+}
+
 export function BromoHud() {
   const room = useChannels((s) => s.lease?.channel);
   const inside = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
@@ -46,10 +95,13 @@ function BromoRental({ room }: { room: string }) {
   const stall = useBromoTrip((s) => s.stall);
   const sips = useBromoTrip((s) => s.sips);
   const open = panel === "rental";
-  const show = useCallback(
-    (on: boolean) => useBromoTrip.setState({ panel: on ? "rental" : null }),
-    [],
-  );
+  const [leaving, confirmLeave] = useState(false);
+  const show = useCallback((on: boolean) => {
+    confirmLeave(false);
+    // A background rental refresh must not dismiss the guide during a purchase.
+    if (useBromoTrip.getState().panel !== "horse")
+      useBromoTrip.setState({ panel: on ? "rental" : null });
+  }, []);
   const minutes = useSceneTime((s) => Math.floor(s.minutes));
   const [paint, choose] = useState(rentals[0]!.paint);
   const [amount, pledge] = useState("");
@@ -94,6 +146,11 @@ function BromoRental({ room }: { room: string }) {
         fail("");
       }
       try {
+        if (action === "leave") {
+          await leaveBromo(room);
+          show(false);
+          return;
+        }
         const prev = last.current;
         const next = await worldRequest<Rental>("bromo", {
           action,
@@ -218,7 +275,9 @@ function BromoRental({ room }: { room: string }) {
             >
               <CarFront size={18} />
               {!r?.trip
-                ? "Sewa jip"
+                ? r?.canLeave
+                  ? "Pos Jemplang"
+                  : "Sewa jip"
                 : !r.paid
                   ? "Rombongan"
                   : me?.driver && here
@@ -236,11 +295,12 @@ function BromoRental({ room }: { room: string }) {
             </span>
           ))}
       </div>
+      {panel === "horse" && <HorseOffer />}
       {panel === "menu" && stall && (
         <GameModal
           className="game-light bromo-panel"
           title={stall.title}
-          subtitle={stall.id === "kuda" ? "Parkir Kawah" : "Menu"}
+          subtitle="Menu"
           onClose={() => show(false)}
         >
           <div className="bromo-row">
@@ -248,9 +308,7 @@ function BromoRental({ room }: { room: string }) {
             <b>{money(stall.price)}</b>
           </div>
           <p>Dibayar dari Kas usaha, atau Tabungan kalau belum punya warung.</p>
-          <GameButton onClick={() => void order(stall)}>
-            {stall.id === "kuda" ? "Naik" : "Beli"} · {money(stall.price)}
-          </GameButton>
+          <GameButton onClick={() => void order(stall)}>Beli · {money(stall.price)}</GameButton>
         </GameModal>
       )}
       {panel === "board" && (
@@ -287,14 +345,28 @@ function BromoRental({ room }: { room: string }) {
       {canOpen && open && (
         <GameModal
           className="game-light bromo-panel"
-          title="Jip Bromo"
-          subtitle="Pos Jemplang • Maksimal 6 orang"
+          title={leaving ? "Kembali ke Jakarta?" : "Jip Bromo"}
+          subtitle={leaving ? "Pos Jemplang" : "Pos Jemplang • Maksimal 6 orang"}
           onClose={() => {
             if (!busy) show(false);
           }}
         >
           {!r ? (
             <p role="status">Menghubungkan ke pos…</p>
+          ) : leaving && r.canLeave && !r.trip ? (
+            <>
+              <p>Kunjunganmu di Bromo akan selesai. Untuk ke sini lagi, masuk lewat Tol Cawang.</p>
+              <GameButton disabled={busy} onClick={() => void send("leave")}>
+                Ya, kembali ke Jakarta
+              </GameButton>
+              <GameButton
+                className="game-button-soft"
+                disabled={busy}
+                onClick={() => confirmLeave(false)}
+              >
+                Tetap di Bromo
+              </GameButton>
+            </>
           ) : (
             <>
               <div className="game-light-card bromo-total">
@@ -316,6 +388,15 @@ function BromoRental({ room }: { room: string }) {
                   <GameButton disabled={busy} onClick={() => void send("create", { split: true })}>
                     Patungan dengan teman
                   </GameButton>
+                  {here && r.canLeave && (
+                    <GameButton
+                      className="game-button-soft"
+                      disabled={busy}
+                      onClick={() => confirmLeave(true)}
+                    >
+                      Kembali ke Jakarta
+                    </GameButton>
+                  )}
                 </>
               ) : (
                 <>

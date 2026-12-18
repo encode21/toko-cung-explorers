@@ -1,5 +1,6 @@
 // Free-camera stills of Bromo: window.bromoView([x, above ground, z], [x, above ground, z])
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import type { Group } from "three";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
@@ -7,12 +8,14 @@ import { Physics } from "@react-three/rapier";
 import BromoScene from "@/game/bromo/BromoScene";
 import { elevation, inBromo, loadBromo } from "@/game/bromo/model";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
+import { Rain } from "@/game/weather/Rain";
 import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { convoy, convoyAt, convoyTravel } from "@/game/bromo/convoy";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { TollGate } from "@/game/bromo/TollGate";
-import { obstacles } from "@/game/bromo/track";
-import { horseRide, startRide } from "@/game/bromo/horse";
+import { obstacles, rocks } from "@/game/bromo/track";
+import { rockContact } from "@/game/bromo/rock-contact";
+import { film, horseRide, startRide } from "@/game/bromo/horse";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { TOLL_STOP } from "@/game/bromo/toll";
 import { BROMO_SEATS } from "@/game/bromo/places";
@@ -21,12 +24,26 @@ import { benchSitPose, PLAYER_VISUAL_DROP } from "@/game/world/street-props";
 import { Hardtop } from "@/game/bromo/Hardtop";
 import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import { avatarFromSeed } from "@/identity/avatar";
-import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
+import { VEHICLE_DEFINITIONS, vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { renderedVehicleMotion, renderedVehicles } from "@/game/vehicles/runtime";
+import { connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import "@/styles.css";
 
 type Point = [number, number, number];
+declare const __BROMO_VIEWS__: Record<
+  string,
+  [Point | null, Point | number | null, string?, string?]
+>;
+const query = new URLSearchParams(location.search);
+const name = query.get("view") ?? "";
+const preset = Object.hasOwn(__BROMO_VIEWS__, name) ? __BROMO_VIEWS__[name] : undefined;
+// Weather is read once on module load. A direct link to a tyre still needs the same query as QA.
+if (preset?.[3] && !query.has("weather")) {
+  query.set("weather", preset[3]);
+  location.replace("?" + query);
+}
+if (preset && !query.has("worldTime")) window.sceneTime?.setWorldTime(preset[2] ?? "08:30");
 const ground = ([x, y, z]: Point): Point => [x, elevation(x, z) + y, z];
 let eye: Point = [-5600, 1263, -9640],
   target: Point = [-5540, 884, -5670];
@@ -42,11 +59,66 @@ function Camera() {
   });
   return null;
 }
-// A full rental jeep steering left beside the Jemplang post.
+// Drive the same 30 m arc beside the sandy track at Pasir Berbisik in either weather.
+const driving = query.has("jejak") || name.startsWith("jejak-");
+const climbing = name === "kontak-batu";
+const paint = "#3b7d4b";
+function drivePose(t: number) {
+  const speed = 10,
+    radius = 36,
+    end = -3.04;
+  const yaw = end + ((3 - t) * speed) / radius;
+  const x = -3830 + radius * (Math.cos(yaw) - Math.cos(end));
+  const z = -5140 - radius * (Math.sin(yaw) - Math.sin(end));
+  return { x, y: elevation(x, z), z, yaw, speed };
+}
+// Park with the front tyre on the first large stone in this signed section.
+function rockView() {
+  const [rx, rz] = rocks.find(([, z, w]) => w > 1 && z < -4500)!;
+  const [side, , axle] = VEHICLE_DEFINITIONS["bromo-jeep"].wheels[3]!;
+  const yaw = obstacles.find((o) => o.kind === "rocks" && Math.hypot(o.x - rx, o.z - rz) < 10)!.yaw,
+    s = Math.sin(yaw),
+    c = Math.cos(yaw);
+  const x = rx - axle * s - side * c;
+  const z = rz - axle * c + side * s;
+  const contact = rockContact("bromo-jeep", { x, z, yaw });
+  if (!contact) throw new Error("Jip tidak menyentuh batu.");
+  renderedVehicles.set("qa", { x, y: contact.y, z, yaw, speed: 0 });
+  renderedVehicleMotion.set("qa", { ...contact, lift: 0, steer: 0 });
+  eye = [x + 6 * c + 3 * s, contact.y + 1.2, z - 6 * s + 3 * c];
+  target = [x + 0.65 * s, contact.y + 0.92, z + 0.65 * c];
+  useGame.setState({ playerPos: [x, contact.y + 0.83, z] });
+}
+// Other stills keep the full rental jeep steering left beside the Jemplang post.
 function Jeep() {
+  const jeep = useRef<Group>(null);
+  const time = useRef(0);
+  useFrame(({ setFrameloop }, delta) => {
+    if (climbing && jeep.current) {
+      const p = renderedVehicles.get("qa")!;
+      const m = renderedVehicleMotion.get("qa")!;
+      jeep.current.position.set(p.x, p.y, p.z);
+      jeep.current.rotation.set(m.pitch ?? 0, p.yaw, m.roll, "YXZ");
+    }
+    if (!driving || !jeep.current) return;
+    time.current = Math.min(3, time.current + Math.min(delta, 0.08));
+    const p = drivePose(time.current);
+    renderedVehicles.set("qa", p);
+    jeep.current.position.set(p.x, p.y, p.z);
+    jeep.current.rotation.set(-0.02, p.yaw, 0, "YXZ");
+    eye = [p.x - 10 * Math.sin(p.yaw), p.y + 4.7, p.z - 10 * Math.cos(p.yaw)];
+    target = [p.x, p.y + 0.25, p.z];
+    useGame.setState({ playerPos: [p.x, p.y, p.z] });
+    // Freeze after rendering so slow screenshots see the same turn and moving wheels.
+    if (time.current === 3)
+      requestAnimationFrame(() => {
+        setFrameloop("never");
+        Object.assign(window, { bromoTrackReady: true });
+      });
+  }, -1);
   return (
-    <group position={ground([-8480, 0, -1775])}>
-      <Hardtop id="qa" />
+    <group ref={jeep} position={ground([-8480, 0, -1775])}>
+      <Hardtop id="qa" color={driving || climbing ? paint : undefined} />
       {[0, 1, 2, 3, 4, 5].map((i) => {
         const p = vehicleSeatAnchor("bromo-jeep", { x: 0, y: 0, z: 0, yaw: 0 }, i);
         return (
@@ -68,6 +140,24 @@ renderedVehicles.set("qa", { x: 0, y: 0, z: 0, yaw: 0, speed: 0 });
 renderedVehicleMotion.set("qa", { lift: 0, roll: 0, steer: -0.45 });
 await loadBromo();
 useGame.setState({ playerPos: eye });
+if (driving) {
+  const pose = drivePose(0);
+  renderedVehicles.set("qa", pose);
+  renderedVehicleMotion.set("qa", { lift: 0, roll: 0, steer: 0.08 });
+  useGame.setState({ playerPos: [pose.x, pose.y, pose.z] });
+  useMobility.setState({
+    vehicles: [
+      {
+        id: "qa",
+        model: "bromo-jeep",
+        color: paint,
+        pose,
+        revision: 1,
+        occupants: [{ connectionId, seat: 0, status: "active" }],
+      },
+    ],
+  });
+}
 /** Stand beside the convoy jeep that is closest to the savanna bend. */
 function convoyEye(): [Point, Point] {
   const spots = convoy.map((jeep) => convoyAt(convoyTravel(jeep, mobilityNow() / 1000 + 3)));
@@ -132,9 +222,9 @@ function Tap() {
     </>
   );
 }
-Object.assign(window, {
+const qa = {
   bromoConvoy: convoyEye,
-  bromoObstacle(kind: string) {
+  bromoObstacle(kind: string): [Point, Point] {
     const o = obstacles.filter((o) => o.kind === kind).at(8)!;
     const at = (u: number, v: number, y: number): Point => [
       o.x + u * Math.sin(o.yaw) + v * Math.cos(o.yaw),
@@ -143,10 +233,15 @@ Object.assign(window, {
     ];
     return [at(-13, 2.5, 3.2), at(14, 0, 0.2)];
   },
-  /** Plays the pony ride from this second. */
+  /** Begin at the same point as a completed payment, without sending an order. */
   bromoRide(t: number) {
     startRide();
-    setTimeout(() => (horseRide.t = t), 2500);
+    horseRide.t = t;
+    const { pony, eye: from, look } = film(t);
+    horseRide.pony = pony;
+    eye = from;
+    target = look;
+    useGame.setState({ playerPos: [pony.x, pony.y + 1.75, pony.z], pendingTeleport: null });
   },
   bromoView(from: Point, to: Point) {
     // Outside Bromo the city is flat.
@@ -154,7 +249,15 @@ Object.assign(window, {
     target = inBromo(to[0], to[2]) ? ground(to) : to;
     useGame.setState({ playerPos: eye, pendingTeleport: null });
   },
-});
+};
+Object.assign(window, qa);
+if (preset && !driving) {
+  const [from, to] = preset;
+  if (climbing) rockView();
+  else if (typeof to === "number") qa.bromoRide(to);
+  else if (from && to) qa.bromoView(from, to);
+  else qa.bromoView(...(name === "konvoi" ? convoyEye() : qa.bromoObstacle(name)));
+}
 createRoot(document.getElementById("root")!).render(
   <Canvas shadows dpr={1} camera={{ fov: 58, near: 0.1, far: 28500 }}>
     <color attach="background" args={["#b8d5e8"]} />
@@ -174,5 +277,6 @@ createRoot(document.getElementById("root")!).render(
     </Suspense>
     <VehicleLightPool />
     <Camera />
+    {driving && <Rain />}
   </Canvas>,
 );
