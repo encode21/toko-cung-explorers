@@ -13,6 +13,7 @@ import { Model } from "../world/Model";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { useSceneTime } from "../time/scene-time";
 import { ownVehicle, renderedVehicles } from "../vehicles/runtime";
+import { reducedMotion } from "../vehicles/visual";
 import {
   canExploreBromo,
   elevation,
@@ -33,11 +34,13 @@ import { TollGate } from "./TollGate";
 import { Camp } from "./Camp";
 import { HorseRide } from "./HorseRide";
 import { Obstacles } from "./Obstacles";
-import { atStop } from "./track";
+import { atStop, gravel } from "./track";
 
 const boulder = mountainBoulderGeometry();
 const pine = naturalPineGeometry();
 const farPine = new T.ConeGeometry(2.2, 5.5, 7).translate(0, 4.8, 0);
+const chip = new T.IcosahedronGeometry(0.07, 0);
+const chipStone = new T.MeshStandardMaterial({ color: "#6a635c", roughness: 1 });
 const trunk = new T.CylinderGeometry(0.13, 0.31, 1, 6);
 
 /** Keep trees clear of stalls and viewpoints. */
@@ -120,12 +123,14 @@ function Roadside() {
               const rx = u + s * (10 + 60 * rng()),
                 rz = v + 50 * rng();
               const w = 0.7 + rng() * 2;
-              rocks.push({
-                p: [rx, elevation(rx, rz), rz],
-                s: [w, w * 0.6, w],
-                ry: i,
-                color: "#5d5853",
-              });
+              // Not among the parked jeeps.
+              if (Math.hypot(rx + 4930, rz + 6410) > 75)
+                rocks.push({
+                  p: [rx, elevation(rx, rz), rz],
+                  s: [w, w * 0.6, w],
+                  ry: i,
+                  color: "#5d5853",
+                });
             }
             continue;
           }
@@ -276,6 +281,7 @@ const veilDome = new T.SphereGeometry(185, 24, 12);
 function Plume() {
   const smoke = useRef<T.Group>(null);
   const dust = useRef<T.Group>(null);
+  const chips = useRef<T.Group>(null);
   const banks = useRef<T.Group>(null);
   const sky = useRef<T.Mesh>(null);
   const mist = useRef(0.5);
@@ -315,6 +321,25 @@ function Plume() {
     });
     const car = ownVehicle();
     const p = car && canExploreBromo(car) && renderedVehicles.get(car.id);
+    if (chips.current) {
+      const stony = p && Math.abs(p.speed) > 3 ? gravel(p.x, p.z) : 0;
+      chips.current.visible = stony > 0.25 && !reducedMotion();
+      if (p && chips.current.visible) {
+        chips.current.position.set(p.x, p.y, p.z);
+        chips.current.rotation.y = p.yaw;
+        const force = Math.min(1, Math.abs(p.speed) / 14);
+        chips.current.children.forEach((m, i) => {
+          const a = (t * 2.1 + i * 0.137) % 1;
+          m.visible = i < 3 + 7 * stony;
+          m.position.set(
+            (i % 2 ? 1 : -1) * (0.85 + a * (0.3 + (i % 3) * 0.5)),
+            0.12 + 4 * a * (1 - a) * (0.25 + (i % 4) * 0.16) * force,
+            (i % 4 < 2 ? -1.4 : 1.2) - a * (1.5 + (i % 5) * 0.5) * force,
+          );
+          m.rotation.set(t * 9 + i, t * 7, i);
+        });
+      }
+    }
     if (!dust.current) return;
     dust.current.visible =
       !!p && Math.abs(p.speed) > 4 && p.z < -1300 && p.x > -8000 && p.z > -7050;
@@ -351,6 +376,11 @@ function Plume() {
           <sprite key={i} scale={[90 + (i % 5) * 16, 20 + (i % 3) * 8, 1]}>
             <spriteMaterial map={puff} transparent depthWrite={false} fog={false} />
           </sprite>
+        ))}
+      </group>
+      <group ref={chips} visible={false}>
+        {Array.from({ length: 10 }, (_, i) => (
+          <mesh key={i} geometry={chip} material={chipStone} dispose={null} />
         ))}
       </group>
       <group ref={dust}>

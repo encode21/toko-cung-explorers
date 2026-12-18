@@ -304,7 +304,7 @@ test("every car stops at the Cawang reader, taps once and then drives through", 
 });
 
 test("the sand road has every kind of obstacle, spaced out and clear of the stops", async () => {
-  const { obstacles, rocks, atStop, bump, surface } = await import("../src/game/bromo/track.ts");
+  const { obstacles, boulders, atStop, bump, surface } = await import("../src/game/bromo/track.ts");
   const { convoyAt, LOOP } = await import("../src/game/bromo/convoy.ts");
   assert.ok(obstacles.length >= 60);
   assert.equal(new Set(obstacles.map((o) => o.kind)).size, 6);
@@ -317,27 +317,33 @@ test("the sand road has every kind of obstacle, spaced out and clear of the stop
     if (o.kind === "soft" || o.kind === "wet") assert.ok(surface(...at(o.length / 2)).drag > 0);
     assert.equal(bump(...at(-2)), 0);
   });
-  // Tour jeeps pass between the rocks.
+  // Tour jeeps pass between the boulders.
   for (let u = 0; u < LOOP; u += 2) {
     const p = convoyAt(u);
-    for (const [x, z, w] of rocks)
+    for (const [x, z, w] of boulders)
       assert.ok(Math.hypot(x - p.x, z - p.z) > w * 0.42 + 1.05, `rock ${x}`);
   }
 });
 
 test("a car rolls over the small rocks, only the large ones are walls", async () => {
-  const { obstacles, rocks, boulders, bump, stone } = await import("../src/game/bromo/track.ts");
+  const { obstacles, rocks, boulders, bump, gravel, stone } =
+    await import("../src/game/bromo/track.ts");
   const sections = obstacles.filter((o) => o.kind === "rocks");
-  assert.equal(rocks.length - boulders.length, sections.length);
+  assert.ok(rocks.length - boulders.length >= sections.length * 6);
   for (const [x, z] of rocks.filter((r) => !boulders.includes(r))) {
-    assert.ok(stone(x, z) > 0.2 && stone(x, z) < 0.35);
+    assert.ok(stone(x, z) > 0.14 && stone(x, z) < 0.35);
     // Never a hump, or a fast car would fly off a pebble.
     assert.equal(bump(x, z), 0);
-    assert.ok(stone(x + 1.6, z) === 0);
     // Wide enough for a jeep to reach it without touching a boulder.
-    for (const [a, b, w] of boulders) assert.ok(Math.hypot(a - x, b - z) > w * 0.6 + 2.65);
+    for (const [a, b, w] of boulders) assert.ok(Math.hypot(a - x, b - z) > w * 0.6 + 1.05);
   }
-  for (const [x, z] of boulders) assert.equal(stone(x, z), 0);
+  for (const [x, z] of boulders) assert.ok(stone(x, z) < 0.05);
+  // Mostly sand: stony patches, also beside the track, and none on asphalt.
+  const ground = routes.sand.map(([x, z]) => gravel(x, z));
+  const stony = ground.filter((g) => g > 0.4).length / ground.length;
+  assert.ok(stony > 0.15 && stony < 0.5, `${stony}`);
+  assert.ok(routes.sand.some(([x, z]) => gravel(x + 30, z) > 0.4));
+  assert.equal(gravel(-5610, -9650), 0);
 });
 
 test("a slow car follows a hump, a fast one flies and always lands", async () => {

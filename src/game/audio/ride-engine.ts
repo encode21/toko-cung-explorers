@@ -28,6 +28,8 @@ export interface RideAudioState {
   /** Omitted when the driver does not have pedal control. */
   launchControl?: boolean | undefined;
   slip?: number | undefined;
+  /** Loose stones under the wheels, 0 to 1. */
+  gravel?: number | undefined;
   gearbox?: RideGearbox | undefined;
 }
 
@@ -521,6 +523,12 @@ function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox, la
     pitch += rev.mix * (rev.pitch - 1) - 0.06 * cut;
     p.cutoff *= 1 + rev.mix * (rev.brightness - 1);
     p.motor *= 1 - 0.52 * cut;
+  }
+  if (state.gravel) {
+    const crunch = state.gravel * Math.min(1, Math.abs(state.speed) / 9);
+    p.tires += 0.05 * crunch;
+    // Uneven from frame to frame, so it crackles instead of hissing.
+    p.scrape += 0.11 * crunch * (0.35 + 1.3 * Math.random());
   }
   voice.engine?.tune(p, load, now, pitch);
   voice.tires.gain.setTargetAtTime(p.tires, now, 0.15);

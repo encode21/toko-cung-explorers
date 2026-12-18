@@ -1,6 +1,7 @@
 import { useBromoTrip } from "@/game/bromo/trip";
 import { horseRide } from "@/game/bromo/horse";
 import { inBromo } from "@/game/bromo/model";
+import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
 import { basketballCamera } from "@/game/venues/basketball-motion";
@@ -1165,6 +1166,7 @@ export function Player() {
               ? controls.brake && (k.forward || useCarControls.getState().gas)
               : undefined,
             slip: vehicleMotion?.slip,
+            gravel: inBromo(t.x, t.z) ? gravel(t.x, t.z) : 0,
             gearbox: vehicleMotion?.gearbox,
           },
           delta,

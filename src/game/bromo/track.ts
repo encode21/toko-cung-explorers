@@ -5,7 +5,7 @@ const sand = roads.sand as Point[];
 const summit = roads.summit as Point[];
 /** The unpaved drive: Jemplang to the crater, then west to where the asphalt starts. */
 const paved = summit.findIndex(([x, z]) => Math.hypot(x + 7621, z + 7042) < 14);
-const path: Point[] = [...sand, ...summit.slice(1, paved)];
+export const path: Point[] = [...sand, ...summit.slice(1, paved)];
 
 /** Places to pull over. `node` is a point of the sand road; `reach` stays free of obstacles. */
 export const stops = {
@@ -150,28 +150,59 @@ export function surface(x: number, z: number) {
     ? { drag: 0.55 * depth, pull: 0.2 * depth }
     : { drag: 0.12 * depth, pull: 0.5 * depth };
 }
-/** The one small rock of a section lies mid-road; cars roll over it. */
-const SMALL = { u: 20, v: 0, width: 0.7 };
-/** Lift over a small rock. Apart from `bump`, so that it tips the car but never launches it. */
+const FIELD = 8;
+const field = (x: number, z: number) => Math.floor(x / FIELD) * 1e5 + Math.floor(z / FIELD);
+const unpaved = new Set<number>();
+for (const [x, z] of path)
+  for (let i = -48; i <= 48; i += FIELD)
+    for (let j = -48; j <= 48; j += FIELD) unpaved.add(field(x + i, z + j));
+/**
+ * How stony the ground is, 0 to 1. Bromo is mostly sand: stones lie in patches that run across
+ * the track, most of them at the foot of Batok and Bromo and on the savanna descent.
+ */
+export function gravel(x: number, z: number) {
+  // The post is swept: cars and players appear there at a fixed height.
+  if (!unpaved.has(field(x, z)) || Math.hypot(x + 8500, z + 1800) < 75) return 0;
+  const at = local(x, z);
+  if (at?.o.kind === "rocks") return 1;
+  const zone = Math.hypot(x + 5600, z + 6200) < 1500 ? 1 : z > -2650 ? 0.75 : 0.45;
+  const n = Math.sin(x * 0.023 + 1.4 * Math.sin(z * 0.013)) + Math.sin(z * 0.027 - x * 0.009);
+  const t = Math.min(1, Math.max(0, (n + 0.3) / 1.2));
+  return zone * (0.06 + 0.94 * t * t * (3 - 2 * t)) * (at && surface(x, z) ? 0.3 : 1);
+}
+/** Small rocks of a section, metres along and to the left, and width. Cars roll over them. */
+const small = [
+  [8, -1.7, 0.5],
+  [11, 1.2, 0.6],
+  [15.5, 2.6, 0.45],
+  [17, -1, 0.55],
+  [20, 0.3, 0.7],
+  [23.5, -2.3, 0.6],
+  [25, 1.8, 0.5],
+  [31, -0.6, 0.65],
+  [33, 2, 0.45],
+] as const;
+export const bumpy = (o: Obstacle) =>
+  o.kind === "hump" || o.kind === "whoops" || o.kind === "cross";
+/** Lift over gravel and small rocks. Apart from `bump`, so that it tips the car but never launches it. */
 export function stone(x: number, z: number) {
   const at = local(x, z);
-  if (at?.o.kind !== "rocks") return 0;
-  const r = Math.hypot(at.u - SMALL.u, at.v - SMALL.v) / 1.5;
-  return r < 1 ? 0.25 * Math.cos((r * Math.PI) / 2) ** 2 : 0;
+  // Humps keep their smooth profile, or the chatter would throw cars off them.
+  if (at && bumpy(at.o)) return 0;
+  // Centimetres of chatter: enough to shake a car on stones.
+  let lift = 0.011 * gravel(x, z) * (2 + Math.sin(x * 7.1 + z * 2.3) + Math.sin(z * 5.3 - x * 3.7));
+  if (at?.o.kind !== "rocks") return lift;
+  for (const [u, v, w] of small) {
+    const r = Math.hypot(at.u - u, at.v - v) / (w * 2.1);
+    if (r < 1) lift = Math.max(lift, w * 0.36 * Math.cos((r * Math.PI) / 2) ** 2);
+  }
+  return lift;
 }
 /** Rocks beside and between the two lanes: x, z and width. */
 export const rocks = obstacles.flatMap((o) =>
   o.kind !== "rocks"
     ? []
-    : (
-        [
-          [4, 4.6, 1.9],
-          [13, -4.4, 1.6],
-          [SMALL.u, SMALL.v, SMALL.width],
-          [28, 4.5, 1.7],
-          [36, -4.7, 2],
-        ] as const
-      ).map(
+    : ([[4, 4.6, 1.9], [13, -4.4, 1.6], ...small, [28, 4.5, 1.7], [36, -4.7, 2]] as const).map(
         ([u, v, w]) =>
           [
             o.x + u * Math.sin(o.yaw) + v * Math.cos(o.yaw),
@@ -181,7 +212,7 @@ export const rocks = obstacles.flatMap((o) =>
       ),
 );
 /** Only the large ones stop a car. */
-export const boulders = rocks.filter(([, , w]) => w > SMALL.width);
+export const boulders = rocks.filter(([, , w]) => w > 1);
 
 /** Vertical speed and time off the ground of the car being driven. */
 export type Hop = { vy: number; air: number };
