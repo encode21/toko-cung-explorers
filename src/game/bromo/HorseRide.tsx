@@ -26,7 +26,7 @@ import { dustStrength } from "./sand-material";
 import { useBromoTrip } from "./trip";
 
 /** The rider's feet hang this far above the ground. */
-export const SADDLE = 1.1;
+export const SADDLE = 1.45;
 const PUFFS = 8;
 /** Side, hip position, how far along its step: near hind, near fore, off hind, off fore. */
 const legs = [

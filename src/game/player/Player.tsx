@@ -1,7 +1,7 @@
 import { useBromoTrip } from "@/game/bromo/trip";
 import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
-import { inBromo } from "@/game/bromo/model";
+import { elevation, inBromo } from "@/game/bromo/model";
 import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
@@ -2083,6 +2083,24 @@ export function Player() {
       )
         mountainSupport.current = mountainPosition.y - STAND_Y;
       if (!inMountain) mountainSupport.current = null;
+    }
+    // Bromo builds tile colliders around playerPos only, a frame after a long teleport or
+    // respawn. Until a fixed collider exists below, stand on the heightmap instead of falling.
+    if (!flying && !carried && inBromo(mountainPosition.x, mountainPosition.z)) {
+      const ground = elevation(mountainPosition.x, mountainPosition.z) + STAND_Y;
+      const below = world.castRay(
+        new rapier.Ray(
+          { ...mountainPosition, y: Math.max(mountainPosition.y, ground) + 2 },
+          { x: 0, y: -1, z: 0 },
+        ),
+        Math.max(mountainPosition.y, ground) - ground + 6,
+        true,
+        rapier.QueryFilterFlags.ONLY_FIXED | rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+      );
+      if (!below && mountainPosition.y < ground + 0.5) {
+        rb.setTranslation({ ...mountainPosition, y: ground }, true);
+        rb.setLinvel({ ...rb.linvel(), y: 0 }, true);
+      }
     }
 
     if (race) {
