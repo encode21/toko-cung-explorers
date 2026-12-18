@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { MANDALIKA_VIEW } from "../mandalika/model";
+import { AirportGate } from "../airport/AirportGate";
 import { TollGate } from "../bromo/TollGate";
 import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
@@ -153,6 +154,7 @@ function LocationReady({ sceneKey }: { sceneKey: string }) {
   return null;
 }
 
+const AirportScene = lazy(() => import("../airport/AirportScene"));
 const MandalikaScene = lazy(() => import("../mandalika/MandalikaScene"));
 const BromoScene = lazy(async () => {
   const [scene] = await Promise.all([import("../bromo/BromoScene"), loadBromo()]);
@@ -165,6 +167,7 @@ export function GameCanvas() {
   const mountain = place?.art === "gunung";
   const mandalika = place?.art === "mandalika";
   const bromo = place?.art === "bromo";
+  const airport = place?.art === "bandara";
   const gang = place?.art === "gang";
   const gangData = useGang((s) => s.data);
   const home = place?.art === "rumah";
@@ -183,7 +186,13 @@ export function GameCanvas() {
   const museum = useGame((s) => inMonasMuseum(s.playerPos));
   const hall = site?.sport === "basketball";
   const outdoors =
-    (city && !museum) || mountain || bromo || mandalika || gang || (!!site && !site.indoor);
+    (city && !museum) ||
+    mountain ||
+    bromo ||
+    mandalika ||
+    airport ||
+    gang ||
+    (!!site && !site.indoor);
   const runtime = editor.mode === "PLAYER";
   const tier = useRenderBudget(selectBudgetTier);
   const sharp = useRenderBudget((s) => s.sharp);
@@ -262,6 +271,11 @@ export function GameCanvas() {
                         <MandalikaScene />
                         <PlayerVehicles />
                       </>
+                    ) : airport ? (
+                      <>
+                        <AirportScene />
+                        <PlayerVehicles />
+                      </>
                     ) : bromo ? (
                       <>
                         <BromoScene />
@@ -303,6 +317,7 @@ export function GameCanvas() {
                               <HalteJpo />
                               <GangGate />
                               <TollGate city />
+                              <AirportGate />
                               <HiddenIndoors>
                                 <ClubScene />
                                 <WarungLots />
@@ -338,7 +353,7 @@ export function GameCanvas() {
                     )}
                     {city && runtime && <VenueFronts />}
                     {city && runtime && <ServiceBays />}
-                    {runtime && !site && !bromo && !mandalika && (
+                    {runtime && !site && !bromo && !mandalika && !airport && (
                       <StoreInteriorVisibility outside name="EntryMarkers">
                         <WorldEntryMarkers
                           area={

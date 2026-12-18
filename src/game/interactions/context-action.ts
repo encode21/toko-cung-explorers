@@ -1,3 +1,4 @@
+import { charterContextActions } from "@/game/airport/charter";
 import { bromoContextActions } from "@/game/bromo/actions";
 import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { monasStop, MONAS_LEVELS, useLift, visitMonas } from "@/game/venues/monas-lift";
@@ -209,6 +210,7 @@ export function contextActions(): ContextAction[] {
     ];
   const actions: ContextAction[] = [
     ...bromoContextActions(),
+    ...charterContextActions(),
     ...prologContextActions(),
     ...prologHomeActions(),
     ...homeContextActions(),

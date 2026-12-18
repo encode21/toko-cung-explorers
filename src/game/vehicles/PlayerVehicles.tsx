@@ -4,6 +4,7 @@ import { inBromo, canExploreBromo, canTraverse, elevation, tollCrossing } from "
 import { leaveEdge, needsRecovery, recoverOnRoad, type Trail } from "../bromo/offroad";
 import { rockContact } from "../bromo/rock-contact";
 import { Hardtop } from "../bromo/Hardtop";
+import { airportCrossing, inAirport } from "../airport/model";
 import { tollCar, tollLimit } from "../bromo/toll";
 import { bump, hop, surface, type Hop } from "../bromo/track";
 import { rampHeightAt } from "@/game/world/jakarta";
@@ -315,7 +316,9 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         ? (x: number, z: number) => canTraverse(x, z, v)
         : inMandalika(p.x, p.z)
           ? onCircuitLand
-          : isGangPosition;
+          : inAirport(p.x, p.z)
+            ? inAirport
+            : isGangPosition;
       const nextDepth = boundaryDepth(next, bounds.half, allowed);
       const blocked = nextDepth > 0 && nextDepth >= boundaryDepth(p, bounds.half, allowed);
       // Railings have gaps at forks. Only take a raised exit if another surface continues it.
@@ -542,7 +545,10 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         else if (p.x < 660 || p.x > 700) tollAt.current = null;
         p.speed = Math.min(p.speed, limit);
       }
-      const through = tollCrossing(p, tollCar(v)) ?? driveThroughGate(v, p, ojekTripTarget()?.gang);
+      const through =
+        tollCrossing(p, tollCar(v)) ??
+        airportCrossing(p, tollCar(v)) ??
+        driveThroughGate(v, p, ojekTripTarget()?.gang);
       if (through) {
         steering.current = 0;
         vehicleJumps.set(v.id, through);
@@ -551,7 +557,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       }
       const boundaryWarning = inBromo(p.x, p.z)
         ? bromoWarning(p, bounds.half, v)
-        : inMandalika(p.x, p.z)
+        : inMandalika(p.x, p.z) || inAirport(p.x, p.z)
           ? blocked && "edge"
           : approachingBoundary(p, bounds.half, allowed) && "edge";
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
@@ -827,7 +833,11 @@ export function PlayerVehicles({ bromo = false }: { bromo?: boolean } = {}) {
         playerPos,
         heading,
         previous?.id,
-        inMandalika(playerPos[0], playerPos[2]) ? onCircuitLand : isGangPosition,
+        inMandalika(playerPos[0], playerPos[2])
+          ? onCircuitLand
+          : inAirport(playerPos[0], playerPos[2])
+            ? inAirport
+            : isGangPosition,
       );
     };
     summonSpace.findYaw = findYaw;

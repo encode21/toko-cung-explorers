@@ -12,6 +12,7 @@ export type LoaderArt =
   | "gunung"
   | "bromo"
   | "mandalika"
+  | "bandara"
   | "klub"
   | "misi"
   | "venue"

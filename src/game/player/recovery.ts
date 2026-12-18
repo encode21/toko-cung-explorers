@@ -1,5 +1,6 @@
 import { useBromoTrip } from "@/game/bromo/trip";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
+import { AIRPORT_ENTRY, inAirport } from "@/game/airport/model";
 import { inBromo, post } from "@/game/bromo/model";
 import { siteAt } from "@/game/venues/layout";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
@@ -86,6 +87,10 @@ export async function returnToSpawn() {
     const position = useGame.getState().playerPos;
     if (inMandalika(position[0], position[2])) {
       useGame.getState().requestTeleport([...MANDALIKA_DOCK.spawn]);
+      return;
+    }
+    if (inAirport(position[0], position[2])) {
+      useGame.getState().requestTeleport([...AIRPORT_ENTRY]);
       return;
     }
     if (inBromo(position[0], position[2])) {

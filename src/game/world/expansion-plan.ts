@@ -76,6 +76,13 @@ export const EXPANSION_DESTINATIONS = [
     position: [676, 0, 17],
   },
   {
+    id: "venue-airport",
+    label: "Bandara Soekarno-Hatta",
+    detail:
+      "Bawa mobil pribadi lewat jalur kiri Tol Cawang, atau ikut teman. Sewa jet pribadi ke Bromo.",
+    position: [676, 0, 9.5],
+  },
+  {
     id: "venue-mampang",
     label: "Mampang",
     detail: "Jl. Mampang Prapatan, pusat kota di utara Toko Cung.",

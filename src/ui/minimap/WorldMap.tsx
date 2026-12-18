@@ -1,3 +1,4 @@
+import { inAirport } from "@/game/airport/model";
 import { inMandalika } from "@/game/mandalika/model";
 import { useEffect, useState } from "react";
 import { BusFront, MapPin, Navigation, House, Sprout, Store, Trees } from "lucide-react";
@@ -7,6 +8,7 @@ import { useHud } from "@/state/hud-store";
 import { useProfile } from "@/identity/profile-store";
 import { markMapAnnouncementSeen } from "@/ui/hud/announcements";
 import { useDungeon } from "@/game/dungeon/store";
+import { AirportMap } from "./AirportMap";
 import { MandalikaMap } from "./MandalikaMap";
 import { BromoMap } from "./BromoMap";
 import { inBromo } from "@/game/bromo/model";
@@ -20,7 +22,7 @@ import { CityMap } from "./CityMap";
 import { useMapFocus } from "./map-focus";
 import "./location-map.css";
 
-type WorldMapRegion = WorldLocation | "kampung" | "bromo" | "mandalika";
+type WorldMapRegion = WorldLocation | "kampung" | "bromo" | "mandalika" | "bandara";
 
 /** Travel regions are separate from city POIs, shops, homes and checkpoints remain local landmarks. */
 export function WorldMap() {
@@ -39,13 +41,15 @@ export function WorldMap() {
   const current: WorldMapRegion =
     insideGang || insideHome
       ? "kampung"
-      : inMandalika(position[0], position[2])
-        ? "mandalika"
-        : inBromo(position[0], position[2])
-          ? "bromo"
-          : isMountainPosition(position[0], position[2])
-            ? "mountain"
-            : "city";
+      : inAirport(position[0], position[2])
+        ? "bandara"
+        : inMandalika(position[0], position[2])
+          ? "mandalika"
+          : inBromo(position[0], position[2])
+            ? "bromo"
+            : isMountainPosition(position[0], position[2])
+              ? "mountain"
+              : "city";
   const view = chosen ?? current;
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const kampung = gang && (insideGang || gang.gang === gang.home.gang) ? gang : null;
@@ -74,6 +78,7 @@ export function WorldMap() {
             ["mountain", "Pegunungan"],
             ["bromo", "Bromo"],
             ["mandalika", "Mandalika"],
+            ["bandara", "Bandara"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -101,7 +106,9 @@ export function WorldMap() {
           </button>
         )}
       </nav>
-      {view === "mandalika" ? (
+      {view === "bandara" ? (
+        <AirportMap current={current} />
+      ) : view === "mandalika" ? (
         <MandalikaMap current={current} />
       ) : view === "bromo" ? (
         <BromoMap current={current} />

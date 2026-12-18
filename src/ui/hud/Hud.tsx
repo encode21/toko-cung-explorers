@@ -1,4 +1,5 @@
 import { BromoHud } from "./BromoHud";
+import { JetCharterPanel } from "./JetCharterPanel";
 import { MonasLift } from "./MonasLift";
 import { WorkshopHud } from "./WorkshopHud";
 import { useWorkshop } from "@/game/vehicles/workshop";
@@ -207,6 +208,7 @@ export function Hud() {
         </div>
         {/* The guide's dialogue portals out of the hidden gameplay layer. */}
         {overlay === "none" && !visiting && !inWarung && <BromoHud />}
+        {overlay === "none" && !visiting && !inWarung && <JetCharterPanel />}
         <BusRideCaption />
         {playing &&
           !servicing &&
