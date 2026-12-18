@@ -271,7 +271,7 @@ async function enterBromo(landing: BromoLanding) {
   const { loadBromo } = await import("@/game/bromo/model");
   await loadBromo();
   const { applyResume } = await import("@/game/player/resume");
-  await applyResume({ ...lease, visit: undefined, resume: landing });
+  await applyResume({ ...lease, visit: null, resume: landing });
   useHud.getState().setSheet(null);
 }
 
