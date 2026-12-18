@@ -1,4 +1,5 @@
-import { BusFront, Store } from "lucide-react";
+import { BusFront, Sprout, Store } from "lucide-react";
+import { STALL } from "@/game/kebun/model";
 import { useDriveGuide } from "../navigation/drive-guide";
 import { useGame } from "@/state/game-store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
@@ -185,6 +186,14 @@ export function GangMap({
           {compact ? "H" : <BusFront size={16} />}
         </span>
         <span className="gang-map-exit">{data.text["gate"]}</span>
+        <span
+          className="gang-map-halte gang-map-benih"
+          style={{ left: `${px(STALL[0])}%`, top: `${py(STALL[2])}%` }}
+          title="Toko Benih & Panen"
+          aria-label="Toko Benih & Panen"
+        >
+          <Sprout size={compact ? 12 : 16} />
+        </span>
       </div>
     </div>
   );

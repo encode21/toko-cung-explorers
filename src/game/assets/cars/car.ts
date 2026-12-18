@@ -16,6 +16,7 @@ export const CAR_ASSETS = {
   "baja-ev": "/assets/vehicles/garage/mazda-3-hatchback-2020.glb",
   "family-mpv": "/assets/vehicles/garage/toyota-innova-zenix-2023.glb",
   "cung-imperial": "/assets/vehicles/showroom/rolls-royce-dawn-2016.glb",
+  "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4.glb",
   "cung-m4-csl": "/assets/vehicles/showroom/bmw-m4-csl-2023.glb",
   "cung-raptor": "/assets/vehicles/showroom/ford-f150-raptor.glb",
   angkot: "/assets/vehicles/fleet/mikrotrans.glb",
@@ -32,6 +33,7 @@ const previousStock = {
   "baja-ev": "#b1b5b8",
   "cung-imperial": "#202126",
   "cung-m4-csl": null,
+  "cung-supra": null,
   "cung-raptor": null,
   angkot: null,
   truck: null,
@@ -46,6 +48,7 @@ export const CIVIC_LITE = "/assets/vehicles/garage/civic-type-r-lite.glb";
 export type GlbCarModel = keyof typeof CAR_ASSETS;
 export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
   sedan: CIVIC_LITE,
+  "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4-lite.glb",
   "baja-ev": "/assets/vehicles/garage/mazda-3-hatchback-2020-lite.glb",
   "family-mpv": "/assets/vehicles/garage/toyota-innova-zenix-2023-lite.glb",
   "city-car": "/assets/vehicles/garage/wuling-air-ev-lite.glb?v=2",

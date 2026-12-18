@@ -9,6 +9,7 @@ import { useGang, enterGang, leaveGang, openHomeShop } from "./store";
 import { openBusMenu } from "@/game/world/halte-actions";
 import { openNpcGiverDialogue } from "@/game/daily/quest-giver-dialogue";
 import { KADES_LOCAL } from "@/game/npc/quest-marker";
+import { kebunActions } from "@/game/kebun/context-action";
 
 export function gangContextActions(): ContextAction[] {
   const s = useGang.getState(),
@@ -22,6 +23,7 @@ export function gangContextActions(): ContextAction[] {
     title: string,
     at: [number, number, number],
     execute: () => unknown,
+    homeDoor?: ContextAction["homeDoor"],
   ) => {
     const distance = Math.hypot(p[0] - at[0], p[2] - at[2]);
     if (distance < 4 && Math.abs(p[1] - at[1]) < 2)
@@ -29,6 +31,7 @@ export function gangContextActions(): ContextAction[] {
         id,
         label,
         title,
+        homeDoor,
         distance,
         priority: 2,
         busy: s.busy || useBusRide.getState().riding,
@@ -45,6 +48,9 @@ export function gangContextActions(): ContextAction[] {
       () => useGang.setState({ board: true }),
     );
     return actions;
+  }
+  if (s.inside === d.gang && !s.busy && !useBusRide.getState().riding) {
+    actions.push(...kebunActions(d));
   }
   add("gang:bus", "Naik bus · pilih tujuan", gangName(d), gangHalte(d.layout), () =>
     openBusMenu("kampung"),
@@ -87,6 +93,7 @@ export function gangContextActions(): ContextAction[] {
           w.lot === null
             ? startWarungEntry(gangWarungEntrance(w.id, house.number, d.layout))
             : leaveGang(w.lot),
+        w === ownShop ? "enter" : undefined,
       );
     else if (house.mine && !w)
       add("gang:open", d.text["open_shop"]!, d.text["empty_shop"]!, at, openHomeShop);

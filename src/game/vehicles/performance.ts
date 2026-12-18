@@ -1,7 +1,8 @@
 import type { VehicleKind } from "./definitions";
 import type { MotorcycleModel } from "./motorcycles";
 
-// Arcade targets in km/h, initial pull in m/s².
+// Normal top speeds in km/h (Cung Motor references in docs/kecepatan-kendaraan.md).
+// Initial pull in m/s² remains tuned for the game.
 // Keep a 10 km/h reserve for NOS on every car, including the fastest Spider.
 function car(
   topKmh: number,
@@ -17,16 +18,17 @@ function car(
   };
 }
 const fleet = {
-  "city-car": car(105, 5.1, "electric"), // Air ev
-  "family-mpv": car(125, 4.8),
-  "luxury-van": car(135, 5.3),
-  "cung-raptor": car(142, 6.1),
-  "baja-ev": car(148, 6.4), // This garage ID now carries a Mazda 3.
-  "cung-imperial": car(155, 6.8),
-  sedan: car(170, 8.2, "sport"), // Civic Type R
-  sport: car(188, 9.8, "sport"), // GT-R R34
-  "cung-m4-csl": car(198, 10.5, "sport"),
-  "cung-velocity": car(210, 11.6, "sport"),
+  "city-car": car(100, 5.1, "electric"), // Air ev
+  "family-mpv": car(180, 4.8),
+  "luxury-van": car(170, 5.3),
+  "cung-raptor": car(174, 6.1),
+  "baja-ev": car(199, 6.4), // This garage ID now carries a Mazda 3.
+  "cung-imperial": car(250, 6.8),
+  sedan: car(272, 8.2, "sport"), // Civic Type R
+  sport: car(249, 9.8, "sport"), // GT-R R34
+  "cung-m4-csl": car(307, 10.5, "sport"),
+  "cung-supra": car(320, 11.2, "sport"),
+  "cung-velocity": car(330, 11.6, "sport"),
 
   // Utility vehicles and older room models that can still be driven.
   viar: car(64, 3.1),

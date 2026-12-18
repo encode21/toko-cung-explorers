@@ -52,11 +52,10 @@ export async function checkActivities(page, width, output) {
       },
     });
   });
-  const action = page.locator("[data-context-action] button");
-  await action.getByText("Lanjut", { exact: true }).waitFor();
+  const prompt = page.locator("[data-context-action]");
+  await prompt.getByRole("button", { name: /^Lanjut · / }).waitFor();
   await page.keyboard.press("f");
-  await action.getByText("Ambil", { exact: true }).waitFor();
-  await action.click();
+  await prompt.getByRole("button", { name: /^Ambil · / }).click();
   await page.waitForFunction(() => window.dungeon.getState().data.instance.progress[0] === 1);
   await page.locator('[data-side-action="quests"]').click();
   await page.getByRole("button", { name: "Keluar Dungeon", exact: true }).click();

@@ -169,6 +169,9 @@ useProfile.setState({
 // Test-only server persistence across reloads.
 const savedQaProfile = sessionStorage.getItem("qa-profile");
 if (savedQaProfile) useProfile.setState({ profile: JSON.parse(savedQaProfile) });
+const HomeScenePreview = React.lazy(() =>
+  import("./house-scene").then((m) => ({ default: m.HomeScenePreview })),
+);
 function Fixture() {
   useKeyboard();
   const [zoomCanvas, setZoomCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -190,6 +193,11 @@ function Fixture() {
         <canvas ref={setZoomCanvas} data-zoom-canvas className="absolute inset-0 h-full w-full" />
         {new URLSearchParams(location.search).has("guidance") && <GuidancePreview />}
         {new URLSearchParams(location.search).has("staff-farewell") && <StaffFarewellPreview />}
+        {new URLSearchParams(location.search).has("house") && (
+          <React.Suspense fallback={null}>
+            <HomeScenePreview />
+          </React.Suspense>
+        )}
         <GameplayHudLayer
           panels={
             <>

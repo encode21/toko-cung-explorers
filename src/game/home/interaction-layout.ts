@@ -1,0 +1,81 @@
+import { PLAYER_VISUAL_DROP } from "../world/street-props.ts";
+import { BUILTINS, floorArea, homeAccess, type Placement } from "./design.ts";
+import { HOME_ORIGIN, HOME_COMPUTER, HOME_SCREENS } from "./model.ts";
+import { homeSeats } from "./seats.ts";
+
+type Point = [number, number, number];
+type Layout = { placements: readonly Placement[]; level: number };
+type Builtin = "sofa" | "computer" | "tv" | "bed" | "wardrobe";
+
+/** Match Three's Y rotation. The mesh, approach areas and seat heights all start at floor level. */
+function furniturePose({ placements, level }: Layout, id: Builtin) {
+  const p =
+    placements.find((entry) => entry.itemId === id) ??
+    BUILTINS.find((entry) => entry.itemId === id)!;
+  const yaw = ((p.rotation === 3 ? -1 : p.rotation) * Math.PI) / 2;
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw);
+  const x = HOME_ORIGIN[0] + p.x,
+    y = HOME_ORIGIN[1] + floorArea(level, p.floor).y,
+    z = HOME_ORIGIN[2] + p.z;
+  return {
+    yaw,
+    position: [x, y, z] as Point,
+    point(dx: number, dy: number, dz: number): Point {
+      return [x + dx * cos + dz * sin, y + dy, z - dx * sin + dz * cos];
+    },
+    access: homeAccess(p).map<Point>(([ax, az]) => [HOME_ORIGIN[0] + ax, y, HOME_ORIGIN[2] + az]),
+  };
+}
+export type FurniturePose = ReturnType<typeof furniturePose>;
+
+/** The player pose is at the capsule centre, whereas all furniture origins are on the floor. */
+export function homeDistance(pos: readonly number[], [x, y, z]: Point) {
+  return Math.abs(pos[1]! - y - PLAYER_VISUAL_DROP) < 1.8
+    ? Math.hypot(pos[0]! - x, pos[2]! - z)
+    : Infinity;
+}
+
+function interactionLayout(layout: Layout) {
+  const bed = furniturePose(layout, "bed");
+  const wardrobe = furniturePose(layout, "wardrobe");
+  const sofa = furniturePose(layout, "sofa");
+  const computer = furniturePose(layout, "computer");
+  const tv = furniturePose(layout, "tv");
+  const [dx, dy, dz] = HOME_COMPUTER.desk;
+  const {
+    center: [mx, my, mz],
+    height,
+  } = HOME_SCREENS.computer;
+  const monitor = computer.point(dx + mx, dy + my + height / 2 + 0.23, dz + mz);
+  // Keep an over-the-shoulder view from the sofa. Only turn the camera toward the
+  // screen if the front face is visible from this floor.
+  const focus = sofa.point(0, 0, 0.4);
+  const screen = tv.point(...HOME_SCREENS.tv.center);
+  const sx = focus[0] - screen[0],
+    sz = focus[2] - screen[2];
+  const sameFloor = tv.position[1] === sofa.position[1];
+  const visible = sameFloor && sx * Math.sin(tv.yaw) + sz * Math.cos(tv.yaw) > 0;
+  return {
+    bed,
+    wardrobe: wardrobe.access[0]!,
+    monitor,
+    seats: homeSeats(sofa, computer),
+    tv: tv.point(0, 0, 0.85),
+    tvOnSofaFloor: sameFloor,
+    tvView: visible ? { focus, yaw: Math.atan2(sx, sz) } : null,
+  };
+}
+
+// Identity is significant: Player resets the camera only on arrival at a different seat.
+const layouts = new WeakMap<
+  Layout["placements"],
+  { level: number; layout: ReturnType<typeof interactionLayout> }
+>();
+export function homeInteractions(state: Layout) {
+  const cached = layouts.get(state.placements);
+  if (cached?.level === state.level) return cached.layout;
+  const layout = interactionLayout(state);
+  layouts.set(state.placements, { level: state.level, layout });
+  return layout;
+}

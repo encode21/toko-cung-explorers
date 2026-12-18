@@ -5,9 +5,12 @@ import type { Group } from "three";
 import { Model } from "../world/Model";
 import { renderedVehicles, renderedVehicleMotion } from "../vehicles/runtime";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
+import { EXHAUST_TIPS } from "../vehicles/exhaust-tips";
+import { ShiftFlame } from "../vehicles/ShiftFlame";
 
 export function Hardtop({ id }: { id: string }) {
   const wheels = useRef<Group>(null);
+  const tips = EXHAUST_TIPS["bromo-jeep"];
   useFrame((_, dt) => {
     const p = renderedVehicles.get(id);
     if (!wheels.current || !p) return;
@@ -19,6 +22,7 @@ export function Hardtop({ id }: { id: string }) {
   return (
     <group>
       <Model url="/assets/bromo/hardtop.glb" groundAlign={false} />
+      {tips && <ShiftFlame id={id} tips={tips} />}
       <group ref={wheels}>
         {VEHICLE_DEFINITIONS["bromo-jeep"].wheels.map(([x, , z], i) => (
           <group key={i} position={[x, 0.445, z]}>

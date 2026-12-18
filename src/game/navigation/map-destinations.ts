@@ -1,6 +1,7 @@
 import { prologDestination } from "@/game/prolog/guidance";
 import { useGang, cityShopTarget } from "@/game/gang/store";
 import { gangText, homeAddress } from "@/game/gang/model";
+import { shopPosition } from "@/game/kebun/model";
 import { CITY_HELIPAD, YACHT_DOCKS } from "@/game/mountain/model";
 import { EXPANSION_DESTINATIONS } from "../world/expansion-plan";
 import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
@@ -93,6 +94,7 @@ export type WaypointId =
   | "usaha-warteg"
   | "usaha-kos"
   | "gang-gate"
+  | "gang-kebun"
   | "gang-city-shop"
   | "delivery-target";
 export interface MapDestination {
@@ -289,6 +291,17 @@ export function mapDestination(id: string | null | undefined): MapDestination | 
   }
   if (id?.startsWith("prolog-")) return prologDestination(id);
   const gang = useGang.getState().data;
+  if (gang && id === "gang-kebun" && useGang.getState().inside === gang.gang) {
+    const [x, , z] = shopPosition(gang.layout);
+    return {
+      id,
+      label: "Toko Benih & Panen",
+      detail: "Di seberang halte Kampung. Beli benih atau jual hasil kebun.",
+      icon: "market",
+      position: [x, 0, z],
+      marker: [x, z],
+    };
+  }
   if (gang && id === "gang-gate")
     return {
       id,

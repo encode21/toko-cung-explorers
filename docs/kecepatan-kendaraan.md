@@ -1,29 +1,50 @@
 # Kecepatan kendaraan Toko Cung
 
-**McLaren Spider** paling cepat di Cung Motor dengan kecepatan puncak **210 km/j** dan **220 km/j saat NOS aktif**. Wuling Air ev mencapai **105 km/j** atau **115 km/j dengan NOS**. Angka ini adalah setelan permainan di jalan lurus.
+**McLaren Spider** paling cepat di Cung Motor dengan **330 km/j** saat gas penuh dan **340 km/j** saat NOS aktif. Mobil paling pelan di showroom adalah **Wuling Air ev** dengan **100 km/j** normal dan **110 km/j** dengan NOS.
 
 ## Mobil di Cung Motor
 
+Kecepatan normal mengikuti varian acuan di bawah, termasuk pembatas bawaan. Hasil konversi dari mph dibulatkan ke km/j terdekat. NOS dan waktu akselerasi adalah setelan dan hasil simulasi permainan. Mobil harus punya jalan lurus yang cukup panjang untuk mencapai angka puncak.
+
 | Model | Kelas | Normal (km/j) | NOS (km/j) | 0–60 km/j | 0–100 km/j |
 |:--|:--|--:|--:|--:|--:|
-| McLaren Spider | Sport | 210 | 220 | 1,5 dtk | 2,5 dtk |
-| BMW M4 CSL 2023 | Sport | 198 | 208 | 1,6 dtk | 2,8 dtk |
-| GT-R R34 | Sport | 188 | 198 | 1,8 dtk | 3,0 dtk |
-| Honda Civic Type R | Sport | 170 | 180 | 2,1 dtk | 3,7 dtk |
-| Rolls-Royce Dawn 2016 | Biasa | 155 | 165 | 2,5 dtk | 4,6 dtk |
-| Mazda 3 Hatchback 2020 | Biasa | 148 | 158 | 2,7 dtk | 4,9 dtk |
-| Ford F-150 Raptor | Biasa | 142 | 152 | 2,9 dtk | 5,2 dtk |
-| Toyota Alphard 2025 | Biasa | 135 | 145 | 3,3 dtk | 6,1 dtk |
-| Toyota Kijang Innova Zenix 2023 | Biasa | 125 | 135 | 3,7 dtk | 7,0 dtk |
-| Wuling Air ev | Biasa · Listrik | 105 | 115 | 3,6 dtk | 7,5 dtk |
+| McLaren Spider | Sport | 330 | 340 | 1,5 dtk | 2,5 dtk |
+| Toyota Supra MK4 1994 | Sport | 320 | 330 | 1,5 dtk | 2,6 dtk |
+| BMW M4 CSL 2023 | Sport | 307 | 317 | 1,6 dtk | 2,7 dtk |
+| Honda Civic Type R | Sport | 272 | 282 | 2,1 dtk | 3,5 dtk |
+| Rolls-Royce Dawn 2016 | Biasa | 250 | 260 | 2,5 dtk | 4,3 dtk |
+| GT-R R34 | Sport | 249 | 259 | 1,7 dtk | 3,0 dtk |
+| Mazda 3 Hatchback 2020 | Biasa | 199 | 209 | 2,7 dtk | 4,6 dtk |
+| Toyota Kijang Innova Zenix 2023 | Biasa | 180 | 190 | 3,6 dtk | 6,3 dtk |
+| Ford F-150 Raptor | Biasa | 174 | 184 | 2,8 dtk | 5,0 dtk |
+| Toyota Alphard 2025 | Biasa | 170 | 180 | 3,3 dtk | 5,8 dtk |
+| Wuling Air ev | Biasa · Listrik | 100 | 110 | 3,6 dtk | 7,9 dtk |
 
 Kolom **0–60 km/j** dan **0–100 km/j** menunjukkan waktu dari diam dengan gas penuh tanpa NOS, dibulatkan ke 0,1 detik dari simulasi 60 langkah per detik. Rem mobil bekerja lebih kuat di atas 90 km/j. Kurangi kecepatan sebelum masuk tikungan tajam. Tanda — berarti kendaraan tidak mencapai kecepatan tersebut tanpa NOS.
 
+### Acuan kecepatan normal
+
+Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencatat varian yang dipakai agar angka bisa ditinjau ulang saat model berubah.
+
+| Mobil | Varian dan dasar pemilihan |
+|:--|:--|
+| McLaren Spider | 765LT Spider dengan empat pipa knalpot di atas. [Car and Driver mencatat klaim McLaren 205 mph](https://www.caranddriver.com/reviews/a40011754/2022-mclaren-765lt-spider-drive/), setara 330 km/j. |
+| Toyota Supra MK4 1994 | Versi modifikasi terinspirasi video 986HP Toyota Supra MK4 dari pengguna. Batas 320 km/j dan transmisi enam percepatan merupakan setelan permainan. |
+| BMW M4 CSL | [BMW menetapkan pembatas elektronik 307 km/j](https://www.press.bmwgroup.com/asia/article/detail/T0406384EN/the-new-bmw-m4-csl-now-in-singapore). |
+| Honda Civic Type R | FL5 pasar Indonesia. [Honda Indonesia mencantumkan 272 km/j](https://www.honda-indonesia.com/news/all-new-honda-civic-type-r-meluncur-di-indonesia-civic-tercepat-yang-pernah-dibuat/). |
+| Rolls-Royce Dawn | Dawn standar dengan [pembatas 250 km/j menurut lembar spesifikasi Rolls-Royce](https://www.press.bmwgroup.com/slovak/article/attachment/T0233464SK/326987#page=18). |
+| Nissan GT-R R34 | Acuan pasar Inggris dengan [batas 155 mph](https://www.pistonheads.com/features/ph-buying-guides/nissan-r34-gt-r-skyline--ph-used-buying-guide/42101), setara 249 km/j. Versi Jepang punya pembatas berbeda. |
+| Mazda 3 Hatchback | SKYACTIV-G 2.0, 114 kW dan 200 Nm. [Buku panduan Mazda untuk pasar Teluk](https://owners-manual.mazda.com/gen/en/mazda3/mazda3_8hs5ee19i/contents/10020101.html) mencantumkan 199 km/j untuk hatchback dengan [daya dan torsi setara versi Indonesia](https://www.oto.com/berita-mobil/giias-2019-mazda3-generasi-terbaru-dipastikan-meluncur). |
+| Innova Zenix | Acuan regional untuk varian bensin 2.0 V CVT. [Carz Malaysia mencantumkan 180 km/j](https://carz.com.my/cars/toyota/toyota-innova-zenix). |
+| Ford F-150 Raptor | SuperCrew generasi kedua. [Car and Driver mencatat batas 108 mph](https://www.caranddriver.com/reviews/a25223618/2019-ford-f-150-raptor-by-the-numbers/), setara 174 km/j. Suara khusus Raptor di game tetap dipertahankan. |
+| Toyota Alphard | **Estimasi 170 km/j** untuk 2.5 bensin CVT. Angka dari [spesifikasi regional Alphard 2.5 Z 2025 yang dicantumkan penjual](https://www.carlist.my/recon-cars/2025-toyota-alphard-2-5-z/19136016) konsisten dengan [Vellfire 2.5 satu generasi](https://paultan.org/2023/10/23/2024-toyota-vellfire-2-5l-ah40-launched-in-malaysia/). [Toyota Indonesia](https://www.toyota.astra.co.id/corporate-information/news-promo/read/launching-di-giias-2023-ini-daftar-harga-dan-bedah-spesifikasi-all-new-alphard) mengonfirmasi mesin 2AR-FE. Angka resmi kecepatan puncak lokal belum ditemukan. |
+| Wuling Air ev | [FAQ resmi Wuling Indonesia menetapkan 100 km/j](https://wuling.id/id/faq/air-ev). |
+
 ### Perbedaan saat berkendara
 
-- **Sport** punya tarikan lebih kuat dan bisa berbelok lebih rapat pada kecepatan tinggi. Saat gigi naik dengan gas terbuka, api tipis menyala selama 0,17 detik. Setelan pengurangan gerakan menonaktifkan efek ini.
-- **Biasa** memakai akselerasi sesuai jenis kendaraan. Tidak ada api saat pindah gigi.
-- **Wuling Air ev** memakai penggerak listrik satu percepatan. Indikator menunjukkan D saat maju. Tidak ada suara mesin, starter, perpindahan gigi, atau asap knalpot. Ban, rem, klakson, dan benturan tetap terdengar.
+- **Sport** punya tarikan lebih kuat dan bisa berbelok lebih rapat pada kecepatan tinggi. **Biasa** memakai akselerasi sesuai jenis kendaraan.
+- **Transmisi** mengikuti [setelan masing-masing mobil](mobil.md). Mobil biasa, sport, dan niaga bermesin pembakaran menyemburkan api tipis selama 0,19 detik saat naik gigi dengan gas terbuka. Pengereman biasa dan mode pengurangan gerakan menonaktifkan api. Saat diam, Supra, McLaren dan GT-R juga bisa menyemburkan api ketika gas dilepas setelah geber kuat sambil menahan rem.
+- **Wuling Air ev** memakai penggerak listrik satu percepatan. Indikator menunjukkan D saat maju. Tidak ada suara mesin, starter, perpindahan gigi, api, atau asap knalpot. Ban, rem, klakson, dan benturan tetap terdengar.
 - **NOS** menambah batas mobil sebesar 10 km/j selama 2,2 detik. Isi ulang perlu 4 detik setelah dorongan selesai. Kecepatan puncak lebih mudah dicapai jika NOS dipakai saat mobil sudah mendekati batas normal.
 - **Patroli** tetap memakai batas 80 km/j. Batas kendaraan dan batas kecepatan jalan berbeda.
 

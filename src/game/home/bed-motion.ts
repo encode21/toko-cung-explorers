@@ -1,4 +1,6 @@
-import { HOME_BED, HOME_SPOTS, homeWorld } from "./model";
+import { HOME_BED } from "./model.ts";
+import { PLAYER_VISUAL_DROP } from "../world/street-props.ts";
+import type { FurniturePose } from "./interaction-layout.ts";
 
 type Position = { x: number; y: number; z: number };
 
@@ -14,18 +16,26 @@ const smooth = (t: number) => {
 };
 
 /** A short walk to the closest accessible edge, then a step up and a hold in LieDown. */
-export function createHomeBedMotion(start: Position) {
-  const [x, floor, z] = homeWorld(HOME_SPOTS.bed);
-  const mattress = { x, y: floor + HOME_BED.top + 0.01, z: z + 0.12 };
+export function createHomeBedMotion(start: Position, bed: FurniturePose) {
+  const [x, y, z] = bed.position;
+  const floor = y + PLAYER_VISUAL_DROP;
+  const [mx, , mz] = bed.point(0, 0, 0.12);
+  const mattress = { x: mx, y: floor + HOME_BED.top + 0.01, z: mz };
+  const sin = Math.sin(bed.yaw),
+    cos = Math.cos(bed.yaw);
+  const dx = (start.x - x) * cos - (start.z - z) * sin;
+  const dz = (start.x - x) * sin + (start.z - z) * cos;
   const onBed =
-    Math.abs(start.x - x) <= HOME_BED.halfWidth &&
-    Math.abs(start.z - z) <= HOME_BED.halfDepth &&
+    Math.abs(dx) <= HOME_BED.halfWidth &&
+    Math.abs(dz) <= HOME_BED.halfDepth &&
     start.y > floor + HOME_BED.top - 0.12;
-  const fromSide = Math.abs(start.x - x) >= HOME_BED.halfWidth && start.z < z + HOME_BED.halfDepth;
-  const floorEdge = fromSide
-    ? { x: x + Math.sign(start.x - x) * (HOME_BED.halfWidth + CLEARANCE), y: floor, z }
-    : { x, y: floor, z: z + HOME_BED.halfDepth + CLEARANCE };
-  const edge = onBed ? start : floorEdge;
+  const fromSide = Math.abs(dx) >= HOME_BED.halfWidth && dz < HOME_BED.halfDepth;
+  // The foot is reserved by the editor. A side approach can be next to a wall or
+  // a nightstand, so only use it for the animation, never for the wake-up pose.
+  const [fx, , fz] = bed.access[0]!;
+  const floorEdge = { x: fx, y: floor, z: fz };
+  const [sx, , sz] = bed.point(Math.sign(dx) * (HOME_BED.halfWidth + CLEARANCE), 0, 0);
+  const edge = onBed ? start : fromSide ? { x: sx, y: floor, z: sz } : floorEdge;
   const walkDistance = Math.hypot(edge.x - start.x, edge.z - start.z);
   const walkSeconds = walkDistance / WALK_SPEED;
   const walkYaw = Math.atan2(edge.x - start.x, edge.z - start.z);
@@ -60,7 +70,7 @@ export function createHomeBedMotion(start: Position) {
           y: lerp(edge.y, mattress.y, smooth(step / 0.62)),
           z: lerp(edge.z, mattress.z, across),
         },
-        yaw: step < 1 ? stepYaw : 0,
+        yaw: step < 1 ? stepYaw : bed.yaw,
         moving: step < 1,
         lying: elapsed >= lieStart,
         ready: elapsed >= lieStart + LIE_SECONDS,

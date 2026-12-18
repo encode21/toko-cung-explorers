@@ -111,6 +111,7 @@ const supported = new Set([
   "city-car",
   "sport",
   "cung-m4-csl",
+  "cung-supra",
   "cung-velocity",
   "cung-raptor",
   "family-mpv",

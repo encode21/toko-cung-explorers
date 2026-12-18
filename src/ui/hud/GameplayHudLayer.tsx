@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useNpcConversation } from "@/hooks/use-npc-conversation";
+import { useHomeDesign } from "@/game/home/design-store";
 import { useHud } from "@/state/hud-store";
 import { useGameUi } from "@/state/game-ui-store";
 
@@ -20,7 +21,8 @@ export function GameplayHudLayer({
       s.sheet === "garasi",
   );
   const arriving = useGameUi((s) => s.storeIntro || s.showroomIntro);
-  const hidden = talking || shopping || arriving;
+  const arranging = useHomeDesign((s) => s.editing);
+  const hidden = talking || shopping || arriving || arranging;
   return (
     <>
       <div

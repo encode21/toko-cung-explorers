@@ -11,7 +11,8 @@ import {
 } from "@/game/world/layout";
 import { BENCH_SEATS } from "@/game/world/street-props";
 import { MOUNTAIN_SEATS } from "@/game/mountain/seats";
-import { HOME_SEATS } from "@/game/home/seats";
+import { useHomeDesign } from "@/game/home/design-store";
+import { homeInteractions } from "@/game/home/interaction-layout";
 
 import { dynamicInteractableById } from "@/game/interactions/dynamic";
 
@@ -95,15 +96,13 @@ export const INTERACTABLES: Interactable[] = [
   ),
 ];
 
-const HOME_INTERACTABLES = HOME_SEATS.map<Interactable>((seat) => ({
-  ...seat,
-  kind: "bench",
-}));
-
-export function interactableById(id: string) {
-  return (
-    INTERACTABLES.find((i) => i.id === id) ??
-    HOME_INTERACTABLES.find((seat) => seat.id === id) ??
-    dynamicInteractableById(id)
-  );
+export function interactableById(id: string): Interactable | undefined {
+  if (id.startsWith("home-")) {
+    const design = useHomeDesign.getState();
+    if (!design.editing) {
+      const seat = homeInteractions(design).seats.find((seat) => seat.id === id);
+      if (seat) return seat;
+    }
+  }
+  return INTERACTABLES.find((i) => i.id === id) ?? dynamicInteractableById(id);
 }

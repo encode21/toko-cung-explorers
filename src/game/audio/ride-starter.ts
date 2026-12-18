@@ -5,7 +5,10 @@ const profiles = {
   regular: { rate: 1, rev: 0.34, settle: 0.59 },
   luxury: { rate: 0.91, rev: 0.27, settle: 0.72 },
   sport: { rate: 1.19, rev: 0.53, settle: 0.74 },
+  skyline: { rate: 0.66, rev: 0.36, settle: 1.16 },
+  supra: { rate: 0.96, rev: 0.42, settle: 0.93 },
   spider: { rate: 1.33, rev: 0.67, settle: 0.86 },
+  raptor: { rate: 0.75, rev: 0.225, settle: 0.88 },
   diesel: { rate: 0.79, rev: 0.3, settle: 0.82 },
   truck: { rate: 0.69, rev: 0.27, settle: 0.96 },
   light: { rate: 1.1, rev: 0.38, settle: 0.45 },
@@ -14,11 +17,14 @@ const profiles = {
 export function starterProfile(kind: RideKind, model?: string) {
   switch (kind) {
     case "car":
-      if (model === "cung-raptor" || model === "double-cabin") return profiles.diesel;
+      if (model === "cung-raptor") return profiles.raptor;
+      if (model === "double-cabin") return profiles.diesel;
       return model === "luxury-van" || model === "cung-imperial"
         ? profiles.luxury
         : profiles.regular;
     case "sport-car":
+      if (model === "cung-supra") return profiles.supra;
+      if (model === "sport") return profiles.skyline;
       return model === "cung-velocity" ? profiles.spider : profiles.sport;
     case "diesel":
     case "truck":
@@ -64,7 +70,13 @@ export function startRideStarter(
   const offset = recording ? 0.71 : 0;
   const now = ctx.currentTime;
   const catchAt = now + 0.39 / profile.rate;
-  const end = now + 0.84 / profile.rate;
+  // These cars have their own recorded idle. Keep only the key and starter motor.
+  const dedicated =
+    profile === profiles.skyline ||
+    profile === profiles.raptor ||
+    profile === profiles.spider ||
+    profile === profiles.supra;
+  const end = dedicated ? catchAt + 0.235 : now + 0.84 / profile.rate;
   const source = ctx.createBufferSource();
   const level = ctx.createGain();
   source.buffer = recording ?? crankFallback(ctx);
@@ -88,6 +100,13 @@ export function startRideStarter(
     endsAt: catchAt + profile.settle,
     stop() {
       if (!source.onended) return;
+      if (dedicated) {
+        const t = ctx.currentTime;
+        level.gain.cancelScheduledValues(t);
+        level.gain.setTargetAtTime(0, t, 0.002);
+        source.stop(t + 0.015);
+        return;
+      }
       source.stop();
       release();
     },

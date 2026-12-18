@@ -7,7 +7,14 @@ export type ExhaustTip = {
   radius: number;
   /** Radians above the rearward axis (local -Z). */
   up?: number;
+  /** Radians from local -Z toward +X for side exits. */
+  yaw?: number;
 };
+
+// The procedural rear valance has two slotted outlets 6.9 cm behind the body.
+function slotted(halfLength: number) {
+  return [-0.69, 0.69].map((x) => ({ x, y: 0.372, z: -halfLength - 0.069, radius: 0.027 }));
+}
 
 // Outlet centers and opening radii in meters, relative to the moving body shell.
 export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly ExhaustTip[]>>> = {
@@ -21,6 +28,7 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
     { x: 0.404, y: 0.445, z: -2.531, radius: 0.044 },
     { x: 0.527, y: 0.445, z: -2.531, radius: 0.044 },
   ],
+  "cung-supra": [{ x: 0.624, y: 0.371, z: -2.617, radius: 0.05 }],
   "cung-m4-csl": [
     { x: -0.433, y: 0.389, z: -2.618, radius: 0.043, up: 0.095 },
     { x: -0.304, y: 0.391, z: -2.627, radius: 0.043, up: 0.095 },
@@ -33,8 +41,37 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
     { x: 0.058, y: 0.927, z: -2.644, radius: 0.043, up: 0.434 },
     { x: 0.173, y: 0.927, z: -2.644, radius: 0.043, up: 0.434 },
   ],
-  convertible: [
-    { x: -0.69, y: 0.372, z: -2.269, radius: 0.027 },
-    { x: 0.69, y: 0.372, z: -2.269, radius: 0.027 },
+  // The Innova and Alphard have one recessed, low outlet. The Mazda retains
+  // its previous garage id even though the model now has two exhaust pipes.
+  "family-mpv": [{ x: -0.61, y: 0.364, z: -2.605, radius: 0.033, up: -0.12 }],
+  "luxury-van": [{ x: -0.792, y: 0.27, z: -2.646, radius: 0.032, up: -0.14 }],
+  "baja-ev": [
+    { x: -0.698, y: 0.317, z: -2.556, radius: 0.041 },
+    { x: 0.698, y: 0.317, z: -2.556, radius: 0.041 },
   ],
+  "cung-raptor": [
+    { x: -0.751, y: 0.568, z: -2.779, radius: 0.06 },
+    { x: 0.791, y: 0.568, z: -2.775, radius: 0.06 },
+  ],
+  // The Dawn's four tubes sit inside two chrome surrounds.
+  "cung-imperial": [
+    { x: -0.646, y: 0.395, z: -2.81, radius: 0.03 },
+    { x: -0.53, y: 0.4, z: -2.81, radius: 0.03 },
+    { x: 0.53, y: 0.4, z: -2.81, radius: 0.03 },
+    { x: 0.646, y: 0.395, z: -2.81, radius: 0.03 },
+  ],
+  // The Engkel exhaust turns sideways ahead of the rear impact bar.
+  truck: [{ x: -0.968, y: 0.314, z: -2.38, radius: 0.039, yaw: -Math.PI / 2 }],
+  convertible: slotted(2.2),
+  car: slotted(2.425),
+  mpv: slotted(2.4),
+  // Models without exposed pipe geometry vent just beneath the rear bumper.
+  pickup: [{ x: -0.65, y: 0.249, z: -2.18, radius: 0.038 }],
+  "double-cabin": [{ x: -0.71, y: 0.249, z: -2.78, radius: 0.04 }],
+  angkot: [{ x: -0.61, y: 0.248, z: -2.354, radius: 0.039 }],
+  van: [{ x: -0.69, y: 0.311, z: -2.154, radius: 0.039 }],
+  jeepney: [{ x: -0.752, y: 0.322, z: -2.54, radius: 0.041 }],
+  "bromo-jeep": [{ x: -0.71, y: 0.322, z: -2.32, radius: 0.041 }],
+  bajaj: [{ x: -0.439, y: 0.305, z: -1.61, radius: 0.029 }],
+  viar: [{ x: -0.3, y: 0.343, z: -1.561, radius: 0.028 }],
 };

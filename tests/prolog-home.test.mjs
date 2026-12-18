@@ -4,7 +4,15 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { create } from "zustand";
+import { BUILTINS, STARTER_LAYOUT, homeAccess } from "../src/game/home/design.ts";
+import { homeDistance, homeInteractions } from "../src/game/home/interaction-layout.ts";
+import { nearbyHomeSeat } from "../src/game/home/seats.ts";
+import { createHomeBedMotion } from "../src/game/home/bed-motion.ts";
 import * as travel from "../src/ui/hud/travel-loader.ts";
+const starter = { ...STARTER_LAYOUT, level: 1, editing: false };
+const { x: bedX, z: bedZ } = BUILTINS.find((p) => p.itemId === "bed");
+const bedSpot = [bedX, bedZ];
+const [wardrobeSpot] = homeAccess(BUILTINS.find((p) => p.itemId === "wardrobe"));
 afterEach(() => travel.stopTravelRuntime());
 function compiled(file) {
   return ts.transpileModule(
@@ -14,11 +22,16 @@ function compiled(file) {
 }
 function load(file, context) {
   const exports = {};
-  vm.runInNewContext(compiled(file), { exports, ...context });
+  vm.runInNewContext(compiled(file), {
+    exports,
+    useHomeDesign: create(() => starter),
+    homeDistance,
+    homeInteractions,
+    ...context,
+  });
   return exports;
 }
 const model = load("../src/game/home/model.ts", {});
-const { createHomeBedMotion } = load("../src/game/home/bed-motion.ts", model);
 const gangModel = load("../src/game/gang/model.ts", {});
 const { KIOSK } = load("../src/game/interactions/kiosk.ts", {});
 
@@ -26,7 +39,10 @@ test("home camera still publishes playerPos before it returns", () => {
   const src = readFileSync(new URL("../src/game/player/Player.tsx", import.meta.url), "utf8");
   const sync = src.indexOf("setPlayerPos([p.x, p.y, p.z]");
   const home = src.indexOf("if (isHomeRoom(p.x, p.z))");
-  assert.ok(sync > 0 && home > sync, "sleep and leave read playerPos, which the home view used to skip");
+  assert.ok(
+    sync > 0 && home > sync,
+    "sleep and leave read playerPos, which the home view used to skip",
+  );
 });
 
 test("Rumah is an off-grid private room, apart from city, warung and gang", () => {
@@ -37,24 +53,27 @@ test("Rumah is an off-grid private room, apart from city, warung and gang", () =
     [6000, 3000],
   ])
     assert.equal(model.isHomeRoom(x, z), false);
-  const bed = model.homeWorld(model.HOME_SPOTS.bed);
-  assert.equal(model.nearHomeSpot(bed, model.HOME_SPOTS.bed), true);
+  const bed = model.homeWorld(bedSpot);
+  assert.equal(model.nearHomeSpot(bed, bedSpot), true);
   assert.equal(model.nearHomeSpot(bed, model.HOME_SPOTS.door), false);
 });
 
 test("the computer chair and both TV seats resolve to separate poses with clear exits", () => {
-  const { HOME_COMPUTER_SEAT: chair, HOME_SOFA_SEATS: sofa, nearbyHomeSeat } = load(
-    "../src/game/home/seats.ts", { ...model, PLAYER_VISUAL_DROP: 0.83 },
-  );
-  for (const seat of [chair, ...sofa]) {
+  const { seats } = homeInteractions(starter);
+  const chair = seats.find((seat) => seat.id === "home-computer-chair");
+  const sofa = seats.filter((seat) => seat !== chair);
+  for (const seat of seats) {
     const [x, y, z] = seat.position;
-    assert.equal(nearbyHomeSeat({ x, y: y + 0.83, z })?.id, seat.id);
-    assert.equal(nearbyHomeSeat({ x, y: y + 4, z }), undefined);
+    assert.equal(nearbyHomeSeat({ x, y: y + 0.83, z }, seats)?.id, seat.id);
+    assert.equal(nearbyHomeSeat({ x, y: y + 4, z }, seats), undefined);
   }
-  assert.equal(chair.yaw, model.HOME_DESK_CHAIR.yaw);
-  assert.ok(chair.standPosition[0] > chair.position[0] + 0.8, "stand on the aisle side of the desk");
+  assert.equal(chair.yaw, -Math.PI / 2);
+  assert.ok(
+    chair.standPosition[0] > chair.position[0] + 0.8,
+    "stand on the aisle side of the desk",
+  );
   assert.ok(sofa.every((seat) => seat.id !== chair.id && seat.id.startsWith("home-sofa-")));
-  assert.equal(nearbyHomeSeat({ x: 0, y: 0.83, z: 12 }), undefined);
+  assert.equal(nearbyHomeSeat({ x: 0, y: 0.83, z: 12 }, seats), undefined);
 });
 
 function homeStore(enterGang, timers = { setTimeout, clearTimeout }) {
@@ -73,6 +92,9 @@ function homeStore(enterGang, timers = { setTimeout, clearTimeout }) {
     create,
     useGame,
     useHud,
+    useWarung: { getState: () => ({}) },
+    stopDesign: () => {},
+    loadHomeDesign: async () => {},
     useGang,
     enterGang: (_warungId, _target, request) => enterGang(useGang, request),
     ...model,
@@ -92,6 +114,36 @@ test("entering the Rumah leaves the gang scene and teleports to the room", () =>
   assert.equal(s.useHud.getState().sheet, null);
   assert.deepEqual(s.useGame.getState().pendingTeleport, model.homeWorld(model.HOME_SPOTS.spawn));
 });
+test("the window and door prompts follow the expanded walls and yield to Atur", () => {
+  const s = homeStore(async () => {});
+  const useHomeDesign = create(() => ({ ...starter, level: 5 }));
+  const steps = load("../src/game/prolog/pulang/steps.ts", {
+    create,
+    ...model,
+    ...s,
+    useHomeDesign,
+  });
+  s.enterHome();
+  s.useProlog.setState({ data: { version: 2, completedAt: null, step: "gang", text: {} } });
+  const room = model.homeRoom(5);
+  for (const [spot, destination] of [
+    ["window", "window"],
+    ["door", "exit"],
+  ]) {
+    const id = "pulang:" + spot;
+    const hasPrompt = () => steps.prologHomeActions().some((a) => a.id === id);
+    s.useGame.setState({ playerPos: model.homeWorld(model.HOME_SPOTS[spot]) });
+    assert.ok(!hasPrompt());
+    const [x, y, z] = model.homeWorld(room[spot]);
+    s.useGame.setState({ playerPos: [x, y, z] });
+    assert.ok(hasPrompt());
+    const marker = steps.prologHomeDestination("prolog-home-" + destination);
+    assert.deepEqual([...marker.position], [x, 0, z]);
+    useHomeDesign.setState({ editing: true });
+    assert.ok(!hasPrompt());
+    useHomeDesign.setState({ editing: false });
+  }
+});
 test("prolog keeps the door closed until the Keluar rumah step", async () => {
   let trips = 0;
   const s = homeStore(async (gang) => {
@@ -107,7 +159,11 @@ test("prolog keeps the door closed until the Keluar rumah step", async () => {
   for (const step of ["wake", "window", "box", "phone"]) {
     s.useProlog.setState({ data: { ...prolog, step } });
     assert.equal(model.canLeaveHome(s.useProlog.getState().data), false, step);
-    assert.equal(steps.prologHomeActions().some(({ id }) => id === "pulang:door"), false, step);
+    assert.equal(
+      steps.prologHomeActions().some(({ id }) => id === "pulang:door"),
+      false,
+      step,
+    );
     await s.leaveHome();
     assert.equal(s.useHome.getState().inside, true, step);
     assert.equal(s.useGame.getState().pendingTeleport, null, step);
@@ -117,7 +173,7 @@ test("prolog keeps the door closed until the Keluar rumah step", async () => {
   s.useProlog.setState({ data: { ...prolog, step: "gang" } });
   assert.equal(model.canLeaveHome(s.useProlog.getState().data), true);
   const door = steps.prologHomeActions().find(({ id }) => id === "pulang:door");
-  assert.ok(door);
+  assert.equal(door.homeDoor, "exit");
   await door.execute();
   assert.equal(s.useHome.getState().inside, false);
   assert.equal(trips, 1);
@@ -142,13 +198,21 @@ test("the door always leaves: the city gate when the gang cannot be entered", as
 });
 test("city fallback invalidates the shared gang ticket before a late response", async () => {
   let ticket, expire, respond;
-  const hung = homeStore((_gang, request) => {
-    ticket = request;
-    return new Promise((resolve) => { respond = resolve; });
-  }, {
-    setTimeout: (fn) => { expire = fn; return 0; },
-    clearTimeout: () => {},
-  });
+  const hung = homeStore(
+    (_gang, request) => {
+      ticket = request;
+      return new Promise((resolve) => {
+        respond = resolve;
+      });
+    },
+    {
+      setTimeout: (fn) => {
+        expire = fn;
+        return 0;
+      },
+      clearTimeout: () => {},
+    },
+  );
   hung.enterHome();
   const leaving = hung.leaveHome();
   assert.equal(travel.travelRequestCurrent(ticket), true);
@@ -164,10 +228,27 @@ test("city fallback invalidates the shared gang ticket before a late response", 
 });
 
 // Every prolog v2 step (config/world-prolog.php v2.steps) must have a reachable trigger in the client.
-const V2_STEPS = ["wake", "window", "box", "phone", "gang", "reveal", "map", "koko", "path", "goal", "return", "sleep"];
+const V2_STEPS = [
+  "wake",
+  "window",
+  "box",
+  "phone",
+  "gang",
+  "reveal",
+  "map",
+  "koko",
+  "path",
+  "goal",
+  "return",
+  "sleep",
+];
 test("every prolog v2 step has a client trigger", () => {
-  const src = ["../src/game/prolog/pulang/steps.ts", "../src/game/prolog/pulang/PrologHomeUI.tsx",
-    "../src/game/prolog/pulang/PrologHomeRuntime.tsx", "../src/game/prolog/PrologUI.tsx"]
+  const src = [
+    "../src/game/prolog/pulang/steps.ts",
+    "../src/game/prolog/pulang/PrologHomeUI.tsx",
+    "../src/game/prolog/pulang/PrologHomeRuntime.tsx",
+    "../src/game/prolog/PrologUI.tsx",
+  ]
     .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))
     .join("\n");
   for (const step of V2_STEPS) {
@@ -180,13 +261,14 @@ test("room tasks outside the Rumah lead home instead of asking for a missing jen
   const useHome = create(() => ({ inside: false }));
   const s = load("../src/game/prolog/pulang/steps.ts", { create, useHome, Set, Math });
   for (const step of ["window", "box", "sleep"]) assert.equal(s.needsHome(step), true, step);
-  for (const step of ["wake", "phone", "gang", "koko", "return"]) assert.equal(s.needsHome(step), false, step);
+  for (const step of ["wake", "phone", "gang", "koko", "return"])
+    assert.equal(s.needsHome(step), false, step);
   useHome.setState({ inside: true });
   assert.equal(s.needsHome("window"), false);
 });
 
 test("the sleep action starts climbing and waits for a held pose before the summary", () => {
-  const [x, y, z] = model.homeWorld(model.HOME_SPOTS.bed);
+  const [x, y, z] = model.homeWorld(bedSpot);
   const start = { x, y, z: z + model.HOME_BED.halfDepth + 0.65 };
   const useHome = create(() => ({ inside: true, leaving: false }));
   const useGame = create(() => ({ playerPos: [start.x, start.y, start.z] }));
@@ -208,7 +290,7 @@ test("the sleep action starts climbing and waits for a held pose before the summ
   assert.equal(s.usePulang.getState().sleeping, false);
   assert.equal(s.prologHomeActions().length, 0, "prevent interactions during the sequence");
 
-  const motion = createHomeBedMotion(start);
+  const motion = createHomeBedMotion(start, homeInteractions(starter).bed);
   const step = motion.update(0.35);
   assert.ok(step.position.y > start.y, "raise the character before lying down");
   assert.equal(step.lying, false);
@@ -227,15 +309,24 @@ test("the sleep action starts climbing and waits for a held pose before the summ
 
 test("ordinary sleep uses one action, waits for the pose, and cancels safely", () => {
   const useHome = create(() => ({ inside: true, leaving: false }));
-  const useGame = create(() => ({ playerPos: model.homeWorld(model.HOME_SPOTS.bed) }));
+  const useGame = create(() => ({ playerPos: model.homeWorld(bedSpot) }));
   const useProlog = create(() => ({ data: null }));
   const useEnergy = create(() => ({ enabled: true, nap: null, sleepChoice: false }));
   const useWarung = create(() => ({ data: { warung: { isOpen: false } } }));
   const s = load("../src/game/prolog/pulang/steps.ts", {
-    create, useGame, useHome, useProlog, useEnergy, useWarung, ...model,
+    create,
+    useGame,
+    useHome,
+    useProlog,
+    useEnergy,
+    useWarung,
+    ...model,
   });
   const actions = s.prologHomeActions();
-  assert.deepEqual(Array.from(actions, (action) => action.label), ["Tidur"]);
+  assert.deepEqual(
+    Array.from(actions, (action) => action.label),
+    ["Tidur"],
+  );
   actions[0].execute();
   assert.equal(s.usePulang.getState().sleepMotion, "climbing");
   assert.equal(useEnergy.getState().sleepChoice, false);
@@ -251,7 +342,7 @@ test("ordinary sleep uses one action, waits for the pose, and cancels safely", (
 
 test("a warung that is open still allows short sleep and waits for a successful wake", async () => {
   const useHome = create(() => ({ inside: true, leaving: false }));
-  const useGame = create(() => ({ playerPos: model.homeWorld(model.HOME_SPOTS.bed) }));
+  const useGame = create(() => ({ playerPos: model.homeWorld(bedSpot) }));
   const useProlog = create(() => ({ data: null }));
   const useEnergy = create(() => ({ enabled: true, nap: null, sleepChoice: false }));
   const useWarung = create(() => ({ data: { warung: { isOpen: true } } }));
@@ -318,10 +409,20 @@ test("prolog routes start on new legs, stay stopped after a poll and preserve ot
     setWaypoint: (waypoint) => set({ waypoint, ...(waypoint ? { guidanceMuted: false } : {}) }),
   }));
   const home = load("../src/game/prolog/pulang/steps.ts", {
-    create, useHome, useGang, useProlog, ...model, ...gangModel,
+    create,
+    useHome,
+    useGang,
+    useProlog,
+    ...model,
+    ...gangModel,
   });
   const guide = load("../src/game/prolog/guidance.ts", {
-    useProlog, useHome, useGang, useGame, ...home, queueMicrotask,
+    useProlog,
+    useHome,
+    useGang,
+    useGame,
+    ...home,
+    queueMicrotask,
     useChannels: create(() => ({ playing: true })),
     useOjek: create(() => ({})),
     useWarung: create(() => ({ inside: null, data: null, lots: [] })),
@@ -469,7 +570,7 @@ test("standing near the wardrobe offers Pakaian context action and opens appeara
   const useHome = create(() => ({ inside: true, leaving: false }));
   const usePulang = create(() => ({ sleepMotion: null }));
   const useProlog = create(() => ({ data: null }));
-  const useGame = create(() => ({ playerPos: model.homeWorld(model.HOME_SPOTS.wardrobe) }));
+  const useGame = create(() => ({ playerPos: model.homeWorld(wardrobeSpot) }));
   const useHud = create(() => ({
     sheet: null,
     setSheet: (sheet) => useHud.setState({ sheet }),
@@ -499,7 +600,7 @@ test("standing near the wardrobe offers Pakaian context action and opens appeara
   assert.equal(homeActions.homeContextActions().length, 0);
 
   // Standing in front of the wardrobe's left door beats bed by distance.
-  const [wx, wy, wz] = model.homeWorld(model.HOME_SPOTS.wardrobe);
+  const [wx, wy, wz] = model.homeWorld(wardrobeSpot);
   useGame.setState({ playerPos: [wx - 0.75, wy, wz] });
   const useEnergy = create(() => ({ enabled: true, nap: null }));
   const useWarung = create(() => ({ data: null }));
@@ -524,4 +625,61 @@ test("standing near the wardrobe offers Pakaian context action and opens appeara
   useHome.setState({ leaving: false });
   usePulang.setState({ sleepMotion: "climbing" });
   assert.equal(homeActions.homeContextActions().length, 0);
+});
+
+test("moved furniture offers live actions and the sleep marker only at its new floor", () => {
+  const useHome = create(() => ({ inside: true, leaving: false, tvOn: false }));
+  const useGame = create(() => ({ playerPos: model.homeWorld(bedSpot) }));
+  const useProlog = create(() => ({
+    data: { version: 2, step: "sleep", completedAt: null, text: { sleep: "Tidur" } },
+  }));
+  const useHud = create((set) => ({ sheet: null, setSheet: (sheet) => set({ sheet }) }));
+  const useHomeDesign = create(() => ({
+    ...starter,
+    level: 4,
+    placements: starter.placements.map((p) =>
+      ["bed", "wardrobe", "tv"].includes(p.itemId)
+        ? { ...p, x: { bed: -5, wardrobe: 0, tv: 5 }[p.itemId], z: -6, floor: 1, rotation: 1 }
+        : p,
+    ),
+  }));
+  const ctx = { create, useGame, useHome, useHud, useProlog, useHomeDesign, ...model };
+  const steps = load("../src/game/prolog/pulang/steps.ts", ctx);
+  const actions = load("../src/game/home/context-action.ts", {
+    ...ctx,
+    usePulang: steps.usePulang,
+  });
+  const [ox, , oz] = model.HOME_ORIGIN;
+  const y = model.homeRoom(4).loft.y;
+  const stand = (x, floor = y) => useGame.setState({ playerPos: [ox + x, floor + 0.83, oz - 6] });
+  const bed = () => steps.prologHomeActions().find((action) => action.id === "pulang:bed");
+  assert.equal(bed(), undefined, "the old bed must have no action");
+  const marker = steps.prologHomeDestination("prolog-home-bed");
+  assert.deepEqual([...marker.position], [ox - 5 + 1.55, y, oz - 6]);
+  stand(-3.45, 0);
+  assert.equal(bed(), undefined);
+  stand(-3.45);
+  bed().execute();
+  assert.equal(steps.usePulang.getState().sleepMotion, "climbing");
+  steps.endPrologSleep();
+
+  stand(0.8, 0);
+  assert.equal(actions.homeContextActions().length, 0);
+  stand(0.8);
+  actions.homeContextActions()[0].execute();
+  assert.equal(useHud.getState().sheet, "appearance");
+
+  stand(5.85, 0);
+  assert.equal(actions.homeContextActions().length, 0);
+  stand(5.85);
+  const [tv] = actions.homeContextActions();
+  assert.equal(tv.id, "home:tv");
+  tv.execute();
+  assert.ok(useHome.getState().tvOn);
+  const [off] = actions.homeContextActions();
+  assert.equal(off.label, "Matikan TV");
+  off.execute();
+  assert.equal(useHome.getState().tvOn, false);
+  useHomeDesign.setState({ editing: true });
+  assert.equal(actions.homeContextActions().length, 0);
 });

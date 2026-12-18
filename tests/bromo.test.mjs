@@ -105,16 +105,24 @@ test("only the private Ford can use both the motorway and the jeep routes", () =
   }
 });
 
-test("family MPV reaches Pakis in 30–45 s and Jemplang in 3–5 min at 80 km/h uphill", (t) => {
+test("family MPV reaches Pakis in 30–45 s at 125 km/h and Jemplang in 3–5 min at 80 km/h uphill", (t) => {
   let p = tollCrossing({ x: 683, z: 17, yaw: Math.PI / 2, speed: 10 }, true);
   const dt = 1 / 30,
     spec = vehiclePerformance("family-mpv");
   let seconds = 0;
   while (p.z > 2300 && seconds < 46) {
-    p = advanceRide(p, { throttle: 1, steer: 0, brake: false }, dt, false, false, spec);
+    p = advanceRide(
+      p,
+      { throttle: 125 / spec.topKmh, steer: 0, brake: false },
+      dt,
+      false,
+      false,
+      spec,
+    );
     seconds += dt;
   }
   assert.ok(seconds >= 30 && seconds <= 45);
+  assert.equal(Math.round(p.speed * 3.6), 125);
   t.diagnostic("Toll " + Math.round(seconds) + " s");
   for (const [name, road] of Object.entries(routes)) {
     if (name === "walk") continue;

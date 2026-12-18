@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { create } from "zustand";
+import { inBromo } from "../src/game/bromo/model.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { rideSpeedLimit } from "../src/game/vehicles/performance.ts";
 import {
@@ -110,6 +111,7 @@ function setup() {
     exports,
     create,
     ...model,
+    inBromo,
     useCarControls,
     setCarIgnition,
     cueRideStarter: (id) => ignition.push(id),

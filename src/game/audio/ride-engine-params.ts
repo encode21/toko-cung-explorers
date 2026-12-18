@@ -1,3 +1,5 @@
+import type { VehicleKind } from "../vehicles/definitions";
+import type { MotorcycleModel } from "../vehicles/motorcycles";
 import { vehiclePerformance } from "../vehicles/performance.ts";
 
 /** Engine and transmission curves, shared by the dashboard, exhaust and audio. */
@@ -8,8 +10,6 @@ interface EngineSpec {
   idle: number;
   top: number;
   cut: [number, number];
-  /** Gear count; 0 = CVT (matic): rpm follows the throttle instead of shifting. */
-  gears: number;
   wave: OscillatorType;
   harm: number;
   /** Firing-pulse amplitude modulation: depth, and rate as a multiple of the pitch. */
@@ -21,15 +21,15 @@ interface EngineSpec {
 // Pitches sit above ~45 Hz fundamentals plus an octave harmonic so phone speakers carry them.
 // prettier-ignore
 const SPEC: Record<RideKind, EngineSpec> = {
-  electric: { idle: 0, top: 0, cut: [0, 0], gears: 0, wave: "sine", harm: 0, chug: 0, fire: 0, vol: 0 },
-  bebek: { idle: 95, top: 360, cut: [1000, 3400], gears: 3, wave: "sawtooth", harm: 0.3, chug: 0.35, fire: 0.5, vol: 1 },
-  matic: { idle: 85, top: 260, cut: [700, 2200], gears: 0, wave: "triangle", harm: 0.25, chug: 0.12, fire: 0.5, vol: 0.85 },
-  car: { idle: 60, top: 200, cut: [600, 2000], gears: 4, wave: "sawtooth", harm: 0.3, chug: 0.1, fire: 1, vol: 1 },
-  "sport-car": { idle: 74, top: 275, cut: [750, 2850], gears: 4, wave: "sawtooth", harm: 0.38, chug: 0.08, fire: 1, vol: 1.06 },
-  sporty: { idle: 75, top: 300, cut: [900, 3200], gears: 4, wave: "sawtooth", harm: 0.5, chug: 0.05, fire: 1.5, vol: 1.1 },
-  diesel: { idle: 50, top: 150, cut: [450, 1300], gears: 3, wave: "square", harm: 0.2, chug: 0.5, fire: 0.5, vol: 1 },
-  bajaj: { idle: 120, top: 380, cut: [1500, 4200], gears: 3, wave: "square", harm: 0.45, chug: 0.55, fire: 1, vol: 0.9 },
-  truck: { idle: 45, top: 130, cut: [400, 1200], gears: 3, wave: "square", harm: 0.2, chug: 0.4, fire: 0.5, vol: 1.1 },
+  electric: { idle: 0, top: 0, cut: [0, 0], wave: "sine", harm: 0, chug: 0, fire: 0, vol: 0 },
+  bebek: { idle: 95, top: 360, cut: [1000, 3400], wave: "sawtooth", harm: 0.3, chug: 0.35, fire: 0.5, vol: 1 },
+  matic: { idle: 85, top: 260, cut: [700, 2200], wave: "triangle", harm: 0.25, chug: 0.12, fire: 0.5, vol: 0.85 },
+  car: { idle: 60, top: 200, cut: [600, 2000], wave: "sawtooth", harm: 0.3, chug: 0.1, fire: 1, vol: 1 },
+  "sport-car": { idle: 74, top: 275, cut: [750, 2850], wave: "sawtooth", harm: 0.38, chug: 0.08, fire: 1, vol: 1.06 },
+  sporty: { idle: 75, top: 300, cut: [900, 3200], wave: "sawtooth", harm: 0.5, chug: 0.05, fire: 1.5, vol: 1.1 },
+  diesel: { idle: 50, top: 150, cut: [450, 1300], wave: "square", harm: 0.2, chug: 0.5, fire: 0.5, vol: 1 },
+  bajaj: { idle: 120, top: 380, cut: [1500, 4200], wave: "square", harm: 0.45, chug: 0.55, fire: 1, vol: 0.9 },
+  truck: { idle: 45, top: 130, cut: [400, 1200], wave: "square", harm: 0.2, chug: 0.4, fire: 0.5, vol: 1.1 },
 };
 const MODEL_KIND: Record<string, RideKind> = {
   motorcycle: "matic",
@@ -58,36 +58,103 @@ export const rideEngineVoice = (kind: RideKind) => SPEC[kind];
 const pace = (speed: number) =>
   clamp01(Math.abs(Number.isFinite(speed) ? speed : 0) / REFERENCE_SPEED);
 
-// Gear ratios as the top-speed fraction that would hit redline in each gear: short low gears,
-// a long top gear that cruises at ~70% revs at top speed instead of screaming on the limiter.
-const FIRST = 0.32,
-  LAST = 1.4;
-const UPSHIFT = 0.92; // fraction of redline where the driver shifts up (needle in the orange zone)
-const DOWNSHIFT = 0.55; // the lower gear would sit below this: drop to it
-const reach = (kind: RideKind, gear: number) => {
-  const { gears } = SPEC[kind];
-  // Slightly bowed spread: even shift times despite the pull fading with speed (car: ~30/56/90 km/h).
-  return gears < 2 ? LAST : FIRST + (LAST - FIRST) * (gear / (gears - 1)) ** 1.2;
+// Full-throttle shift speeds as a fraction of the model's unboosted top speed.
+// Gear counts follow the car. Ratios and cut times are tuned for the game's
+// shorter streets. The two Toyota CVTs use simulated sequential steps.
+function transmission(cutMs: number, ...up: number[]) {
+  return { up, cut: cutMs / 1000 };
+}
+type Transmission = ReturnType<typeof transmission>;
+// Keep the original gear spread and clutch response on two-wheelers.
+function bikeTransmission(gears: number) {
+  const up = Array.from(
+    { length: gears - 1 },
+    (_, i) => 0.92 * (0.32 + 1.08 * (i / (gears - 1)) ** 1.2),
+  );
+  return transmission(400, ...up);
+}
+const bikeEngine = (kind: RideKind) => kind === "bebek" || kind === "sporty" || kind === "matic";
+const singleSpeed = transmission(0);
+const sportManual = transmission(230, 0.23, 0.41, 0.58, 0.74, 0.9);
+const automatic = transmission(200, 0.21, 0.39, 0.56, 0.73, 0.89);
+const utility = transmission(280, 0.24, 0.45, 0.67, 0.88);
+const byKind: Record<RideKind, Transmission> = {
+  electric: singleSpeed,
+  matic: singleSpeed,
+  bebek: bikeTransmission(3),
+  sporty: bikeTransmission(4),
+  bajaj: transmission(270, 0.26, 0.55, 0.86),
+  car: automatic,
+  "sport-car": sportManual,
+  diesel: utility,
+  truck: transmission(300, 0.21, 0.43, 0.65, 0.87),
 };
+// Explicit shift points in km/h keep the quick first shift independent of top
+// speed. Normalize once so the HUD, sound and flames share the same gearbox.
+function showroomBox(model: string, cutMs: number, ...kmh: number[]) {
+  const top = vehiclePerformance(model).topKmh;
+  return [model, transmission(cutMs, ...kmh.map((speed) => speed / top))] as const;
+}
+const byModel = new Map([
+  showroomBox("cung-velocity", 110, 42, 86, 136, 191, 248, 300),
+  showroomBox("cung-supra", 165, 46, 99, 156, 218, 285),
+  showroomBox("cung-m4-csl", 135, 35.6, 72, 113, 157, 202, 245, 286),
+  showroomBox("sport", 230, 43.2, 84, 131, 180, 224),
+  showroomBox("sedan", 220, 37.4, 79, 132, 189, 245),
+  showroomBox("cung-imperial", 210, 26.4, 54, 87, 122, 159, 195, 230),
+  showroomBox("baja-ev", 200, 31.1, 65, 103, 141, 177),
+  showroomBox("cung-raptor", 180, 22.7, 41, 59, 76, 94, 112, 129, 146, 162),
+  showroomBox("family-mpv", 145, 21.3, 38, 55, 73, 92, 112, 131, 150, 167),
+  showroomBox("luxury-van", 165, 27, 51, 77, 104, 130, 155),
+]);
 
-/** 0-based gear the virtual gearbox is in at `speed` (always 0 for a CVT). */
-export function rideGear(kind: RideKind, speed: number) {
-  const { gears } = SPEC[kind];
+// Neutral revs use each car's existing voice. These limits and rise rates
+// are game tuning, independent of gear ratios, acceleration and top speed.
+// GT-R, Spider and Supra have their own rev controllers. The Air ev stays silent.
+type PedalModel = Exclude<
+  VehicleKind,
+  MotorcycleModel | "sport" | "cung-velocity" | "cung-supra" | "city-car"
+>;
+function rev(limit: number, rise: number, pitch: number, brightness: number, limiterHz = 0) {
+  return { limit, rise, pitch, brightness, limiterHz };
+}
+const parkedRevs = {
+  "cung-m4-csl": rev(0.84, 2.75, 1.13, 0.86, 7),
+  sedan: rev(0.88, 3.12, 1.36, 1.18, 9),
+  "cung-imperial": rev(0.59, 1.47, 0.77, 0.28),
+  "baja-ev": rev(0.76, 2.23, 1.07, 0.83),
+  "family-mpv": rev(0.69, 1.86, 0.97, 0.65),
+  "luxury-van": rev(0.63, 1.62, 0.87, 0.43),
+  "cung-raptor": rev(0.62, 1.48, 1, 1),
+  convertible: rev(0.81, 2.52, 1.12, 1),
+  car: rev(0.72, 2.06, 1, 0.9),
+  mpv: rev(0.68, 1.76, 0.94, 0.7),
+  van: rev(0.6, 1.52, 0.9, 0.56),
+  "double-cabin": rev(0.55, 1.38, 0.81, 0.48),
+  pickup: rev(0.57, 1.37, 1.06, 0.92),
+  angkot: rev(0.53, 1.21, 0.94, 0.76),
+  jeepney: rev(0.51, 1.14, 0.84, 0.62),
+  "bromo-jeep": rev(0.56, 1.36, 0.86, 0.6),
+  truck: rev(0.48, 1.08, 0.77, 0.58),
+  bajaj: rev(0.74, 2.13, 1.11, 1),
+  viar: rev(0.67, 1.8, 0.93, 0.86),
+} satisfies Record<PedalModel, ReturnType<typeof rev>>;
+
+/** Seed at the right gear for a car that's already moving. */
+export function rideGear(kind: RideKind, speed: number, drive = byKind[kind]) {
+  const v = pace(speed);
   let gear = 0;
-  while (gear < gears - 1 && pace(speed) / reach(kind, gear) > UPSHIFT) gear++;
+  while (gear < drive.up.length && v >= drive.up[gear]!) gear++;
   return gear;
 }
 
-/**
- * Gear with hysteresis: up one gear at the shift point, down only once the lower gear would be
- * comfortable again, so speed jitter at a boundary cannot make the box hunt. Stopping drops to first.
- */
-export function holdRideGear(kind: RideKind, speed: number, current: number) {
-  const { gears } = SPEC[kind];
+/** One step at a time with a different downshift threshold to avoid hunting. */
+export function holdRideGear(kind: RideKind, speed: number, current: number, drive = byKind[kind]) {
   const v = pace(speed);
-  if (!gears || v < 0.05) return 0;
-  if (current < gears - 1 && v / reach(kind, current) > UPSHIFT) return current + 1;
-  if (current > 0 && v / reach(kind, current - 1) < DOWNSHIFT) return current - 1;
+  if (!drive.up.length || v < 0.05) return 0;
+  if (current < drive.up.length && v >= drive.up[current]!) return current + 1;
+  if (current > 0 && v < drive.up[current - 1]! * (bikeEngine(kind) ? 0.55 / 0.92 : 0.78))
+    return current - 1;
   return current;
 }
 
@@ -104,29 +171,90 @@ export function rideRpmTarget(
   speed: number,
   throttle: number,
   gear = rideGear(kind, speed),
+  drive = byKind[kind],
 ) {
-  const { gears } = SPEC[kind],
-    load = clamp01(Math.abs(throttle));
+  const load = clamp01(Math.abs(throttle));
   if (kind === "electric") return 0.8 * pace(speed);
-  if (!gears) return clamp01(0.45 * load + 0.4 * pace(speed));
-  return clamp01(0.1 + 0.8 * Math.min(1, pace(speed) / reach(kind, gear)) + 0.1 * load);
+  if (!drive.up.length) return clamp01(0.45 * load + 0.4 * pace(speed));
+  const edge = drive.up[gear];
+  const reach = edge === undefined ? 1.4 : edge / (bikeEngine(kind) ? 0.92 : 0.94);
+  return clamp01(0.1 + 0.8 * Math.min(1, pace(speed) / reach) + 0.1 * load);
 }
 
 /** Seed at the current pace when joining a moving car. No synthetic shift on mount. */
-export function createGearbox(kind: RideKind, speed: number, topKmh = 100) {
+export function createGearbox(kind: RideKind, speed: number, topKmh = 100, model?: string) {
   const scale = 100 / topKmh;
-  const gear = rideGear(kind, speed * scale);
+  const drive = byModel.get(model ?? "") ?? byKind[kind];
+  const gear = rideGear(kind, speed * scale, drive);
+  const turbo = model === "cung-velocity" || model === "cung-supra";
   return {
     kind,
+    drive,
     scale,
     gear,
-    rpm: rideRpmTarget(kind, speed * scale, 0, gear),
+    rpm: rideRpmTarget(kind, speed * scale, 0, gear, drive),
     load: 0,
     lift: 0,
     upshiftAge: Infinity,
+    parkedRev:
+      model && Object.hasOwn(parkedRevs, model)
+        ? { ...parkedRevs[model as PedalModel], mix: 0 }
+        : undefined,
+    blowOff:
+      model === "sport" || turbo
+        ? { armed: false, peak: 0, age: Infinity, limiterPhase: Infinity }
+        : undefined,
+    afterfire: turbo
+      ? {
+          age: Infinity,
+          serial: 0,
+          liftDelay: model === "cung-supra" ? 0.075 : 0,
+          delay: 0,
+          rpm: 0,
+          gasTime: 0,
+          cooldown: 0,
+          stationary: false,
+          revving: false,
+        }
+      : undefined,
   };
 }
 export type RideGearbox = ReturnType<typeof createGearbox>;
+
+/** Match the rounded HUD speed. Only an actual pedal press can arm the
+ * valve, never the starter flare, a passenger or a stationary idle. */
+export function stepStationaryRev(
+  box: RideGearbox,
+  stopped: boolean,
+  launch: boolean,
+  throttle: number,
+  dt: number,
+) {
+  const rev = box.parkedRev;
+  if (rev) {
+    // The drivetrain remains unloaded. Ease the sound back to idle with RPM.
+    if (launch) box.rpm = Math.min(rev.limit, box.rpm + rev.rise * dt);
+    rev.mix =
+      launch || (rev.mix && !throttle && stopped)
+        ? clamp01((box.rpm - 0.11) / (rev.limit - 0.11))
+        : 0;
+  }
+  const valve = box.blowOff;
+  if (!valve) return;
+  if (!launch || !stopped) valve.limiterPhase = Infinity;
+  const pressing = stopped && (launch || throttle > 0);
+  if (pressing) {
+    valve.peak = valve.armed ? Math.max(valve.peak, box.rpm) : box.rpm;
+    valve.age = Infinity;
+  } else if (!stopped || throttle < 0) {
+    valve.age = Infinity;
+  } else if (valve.armed && valve.peak > 0.15) {
+    valve.age = 0;
+  } else {
+    valve.age += dt;
+  }
+  valve.armed = pressing;
+}
 
 /** Step once per simulation frame, even with audio muted. Use the normal final drive
  * during NOS as well, so pressing boost never moves the gear thresholds. */
@@ -136,18 +264,21 @@ export function stepGearbox(
   throttle: number,
   brake: boolean,
   dt: number,
+  driverInput = true,
 ) {
-  const { kind, gear } = box;
+  const { kind, gear, drive } = box;
   const v = speed * box.scale;
   box.upshiftAge += dt;
-  const held = holdRideGear(kind, v, gear);
-  if (held < gear && (held === 0 || box.upshiftAge > 0.55)) {
+  const held = holdRideGear(kind, v, gear, drive);
+  const bike = bikeEngine(kind);
+  const ready = bike ? box.upshiftAge > 0.55 : box.upshiftAge >= drive.cut + 0.08;
+  if (held < gear && (held === 0 || (!bike && brake) || ready)) {
     box.gear = held;
     box.upshiftAge = Infinity;
   } else if (
     held > gear &&
     box.rpm >= RIDE_REDLINE &&
-    box.upshiftAge > 0.55 &&
+    ready &&
     throttle > 0 &&
     !brake &&
     speed > 0
@@ -155,12 +286,54 @@ export function stepGearbox(
     box.gear = held;
     box.upshiftAge = 0;
   }
-  // Brief throttle lift, then ease power back in under the shift sound.
+  // Cut immediately so a short shift is audible even at 20 fps. The engine
+  // settles at the next ratio before the clutch finishes engaging.
   const age = box.upshiftAge;
-  box.lift = age < 0.07 ? age / 0.07 : age < 0.4 ? 1 - ((age - 0.07) / 0.33) ** 2 : 0;
+  const release = bike ? 0.07 : drive.cut * 0.3;
+  box.lift =
+    age >= drive.cut
+      ? 0
+      : bike && age < release
+        ? age / release
+        : 1 - (Math.max(0, age - release) / (drive.cut - release)) ** 2;
   box.load = rideLoad(v, brake ? 0 : throttle) * (1 - box.lift);
-  const target = rideRpmTarget(kind, v, box.load, box.gear);
-  const rate = box.lift > 0 ? 6 : target > box.rpm ? 8 : throttle > 0 ? 6 : 1.8;
+  const target = rideRpmTarget(kind, v, box.load, box.gear, drive);
+  const fire = box.afterfire;
+  if (fire) {
+    // A shift also cuts engine load. Only a sustained pedal press followed by
+    // a real lift can start another burst.
+    const forward = driverInput && !brake && speed > 0.3 && box.gear === gear;
+    const coast = forward && throttle === 0 && age >= 0.19;
+    // Only the explicit stationary rev controller may arm a burst under brake.
+    fire.stationary =
+      fire.stationary &&
+      driverInput &&
+      Math.abs(speed) < 0.3 &&
+      throttle === 0 &&
+      fire.age < 0.5 + fire.delay;
+    fire.age = coast || fire.stationary ? fire.age + dt : Infinity;
+    fire.cooldown = Math.max(0, fire.cooldown - dt);
+    if (
+      coast &&
+      dt > 0 &&
+      fire.gasTime >= 0.1 &&
+      !fire.cooldown &&
+      box.rpm > 0.5 &&
+      target < box.rpm
+    ) {
+      fire.rpm = box.rpm;
+      fire.delay = fire.liftDelay;
+      fire.serial++;
+      fire.age = 0;
+      fire.cooldown = 0.5;
+    }
+    fire.gasTime = forward && throttle >= 0.5 ? fire.gasTime + Math.min(dt, 0.05) : 0;
+  }
+  if (age === 0 && !bike) return; // Preserve the redline on the shift frame even at low FPS.
+  let rate = 1.8;
+  if (box.lift > 0) rate = bike ? 6 : 3 / drive.cut;
+  else if (target > box.rpm) rate = bike ? 8 : 15;
+  else if (throttle > 0) rate = bike ? 6 : 8;
   box.rpm += (target - box.rpm) * (1 - Math.exp(-rate * dt));
 }
 

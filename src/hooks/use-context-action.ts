@@ -1,5 +1,7 @@
 import { useGang } from "@/game/gang/store";
+import { useKebun } from "@/game/kebun/store";
 import { useHome } from "@/game/home/store";
+import { useHomeDesign } from "@/game/home/design-store";
 import { useProlog } from "@/game/prolog/store";
 import { usePulang } from "@/game/prolog/pulang/steps";
 import { useWarung } from "@/game/warung/store";
@@ -32,7 +34,9 @@ import {
 // Subscribe without allocating an unstable snapshot on every React render.
 const stores = [
   useGang,
+  useKebun,
   useHome,
+  useHomeDesign,
   useProlog,
   usePulang,
   useWarung,

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { GANG_HALTE_LOCAL, gangName, housePose, sameGang } from "@/game/gang/model";
 import { KALI, LAND_HALF, LAND_START } from "@/game/gang/beach";
 import { useGang } from "@/game/gang/store";
+import { STALL } from "@/game/kebun/model";
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
@@ -136,6 +137,20 @@ export function GangMinimap({
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText("H", x(halteX), y(halteZ) + 0.5);
+
+      const [sx, , sz] = STALL;
+      context.fillStyle = "#28684a";
+      context.strokeStyle = "#ffffda";
+      context.beginPath();
+      context.arc(x(sx), y(sz), 6, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+      context.fillStyle = "#d2f78f";
+      context.beginPath();
+      context.ellipse(x(sx) - 2, y(sz), 2.7, 1.5, 0.65, 0, Math.PI * 2);
+      context.ellipse(x(sx) + 2, y(sz) - 1, 2.8, 1.6, -0.8, 0, Math.PI * 2);
+      context.fill();
+      context.fillRect(x(sx) - 0.6, y(sz), 1.2, 3.5);
 
       context.fillStyle = MAP.remote;
       for (const remote of remoteStates.values()) {

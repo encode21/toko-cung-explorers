@@ -39,7 +39,7 @@ export function gangArchitecture(
   const shift = fit ? 0.3 : 2;
   const front = depth / 2;
   const out = enclosedTeras
-    ? shopBody(bodyWidth, depth, height, level, h.style)
+    ? shopBody(bodyWidth, depth, height, level, h.style, !fit)
     : cityArchitecture({
         id: `gang-house-${h.number}`,
         kind: level === 5 ? "workshop" : "house",
@@ -124,12 +124,15 @@ export function gangArchitecture(
       h.style.roof.color,
     );
   }
-  if (h.style.fence.id !== "none")
-    for (const x of [-width / 2 - 0.45, width / 2 + 0.45]) {
+  if (h.style.fence.id !== "none") {
+    // A wide shop shares its side wall with the garage lane and garden path.
+    const edge = width / 2 + (!fit && level === 5 ? 0.14 : 0.45);
+    for (const x of [-edge, edge]) {
       for (const y of [0.45, 1.1]) add("trim", [x, y, 5], [0.09, 0.09, 5], h.style.fence.color);
       for (let z = 2.6; z <= 7.5; z += 0.38)
         add("trim", [x, 0.75, z], [0.07, 1.35, 0.08], h.style.fence.color);
     }
+  }
   if (h.style.plants.id !== "none")
     for (const x of [-4.4, 4.4]) add("trim", [x, 0.3, 6.7], [0.7, 0.6, 0.7], "#a77f65");
   if (h.style.lamp.id !== "none")
@@ -156,6 +159,7 @@ function shopBody(
   height: number,
   level: number,
   style: GangHouse["style"],
+  kampung: boolean,
 ) {
   const out: CityArchitecture = { masonry: [], trim: [], glazing: [], signs: [] };
   const box: Add = (group, p, s, color, extra) => out[group].push({ p, s, color, ...extra });
@@ -169,7 +173,23 @@ function shopBody(
     box("trim", [side * (width / 2 + 0.03), 2.05, -depth * 0.15], [0.08, 1.35, 1.65], "#796c56");
     box("glazing", [side * (width / 2 + 0.08), 2.05, -depth * 0.15], [0.04, 1.17, 1.46], "#536d73");
   }
-  if (level === 3) {
+  if (kampung && level === 5) {
+    // A broad, double-height glass wholesale hall under a flat cantilever.
+    box("trim", [0, height + 0.12, 0], [width + 0.5, 0.26, depth + 0.6], roof);
+    box("trim", [0, height + 0.23, front + 0.48], [width + 0.6, 0.47, 1.18], "#21565a");
+    box("trim", [0, height + 0.42, front + 1.09], [width + 0.65, 0.15, 0.13], "#ffedc8");
+    box("trim", [0, 5.43, front + 0.1], [width - 0.4, 2.14, 0.2], "#21565a");
+    const bay = (width - 0.7) / 9;
+    for (let i = -4; i <= 4; i++) {
+      box(
+        "glazing",
+        [bay * i, 5.43, front + 0.21],
+        [bay - 0.09, 1.91, 0.06],
+        i % 2 ? "#477681" : "#5a8b99",
+      );
+      box("trim", [bay * i, 6, front + 0.27], [bay - 0.09, 0.06, 0.07], "#ffedc8");
+    }
+  } else if (level === 3) {
     // Raised commercial parapet with a recessed row of clerestory windows.
     box("trim", [0, height + 0.07, 0], [width + 0.35, 0.2, depth + 0.35], roof);
     box("masonry", [0, height + 0.28, front - 0.1], [width + 0.18, 0.56, 0.28], paint);
@@ -178,7 +198,7 @@ function shopBody(
   } else {
     // Front-facing kampung gable at lower levels, shallow large-span shed at wholesale levels.
     const domestic = level < 3,
-      rise = domestic ? 2.1 : 1.12;
+      rise = kampung && level === 2 ? 2.65 : domestic ? 2.1 : 1.12;
     const eave = height,
       run = width / 2 + 0.25;
     const slope = Math.atan2(rise, run),
@@ -194,14 +214,14 @@ function shopBody(
       box(
         "trim",
         [(side * run) / 2, eave + rise / 2, 0],
-        [length + 0.08, 0.14, depth + 0.55],
+        [length + 0.08, kampung ? 0.25 : 0.14, depth + 0.55],
         roof,
         { rz: -side * slope },
       );
       box(
         "trim",
         [(side * run) / 2, eave + rise / 2, front + 0.29],
-        [length + 0.12, 0.2, 0.1],
+        [length + 0.12, kampung ? 0.26 : 0.2, 0.1],
         domestic ? "#885641" : accent,
         { rz: -side * slope },
       );
@@ -209,14 +229,21 @@ function shopBody(
         for (let i = 1; i <= 4; i++)
           box(
             "trim",
-            [(side * run * i) / 5, eave + rise * (1 - i / 5) + 0.09, 0],
+            [(side * run * i) / 5, eave + rise * (1 - i / 5) + (kampung ? 0.16 : 0.09), 0],
             [0.1, 0.09, depth + 0.51],
             roof,
             { rz: -side * slope },
           );
     }
     box("trim", [0, eave + rise + 0.06, 0], [0.22, 0.14, depth + 0.62], domestic ? roof : accent);
-    if (domestic) {
+    if (kampung && level === 2) {
+      // A timber-framed light well above the second shop.
+      box("trim", [0, height + 1.24, front + 0.08], [3.34, 0.99, 0.22], "#70432b");
+      box("glazing", [0, height + 1.24, front + 0.21], [3.12, 0.8, 0.09], "#568089");
+      for (let i = -3; i <= 3; i++)
+        box("trim", [i * 0.42, height + 1.24, front + 0.28], [0.075, 0.82, 0.05], "#ffedc8");
+      box("trim", [0, height + 0.74, front + 0.29], [3.58, 0.12, 0.63], "#985a38");
+    } else if (domestic) {
       box("trim", [0, eave + 1.0, front + 0.05], [0.72, 0.6, 0.14], "#cba984");
       for (const x of [-0.15, 0.15])
         box("trim", [x, eave + 1.0, front + 0.13], [0.17, 0.38, 0.04], "#67533f");
@@ -233,7 +260,7 @@ function shopBody(
         );
     }
   }
-  if (level >= 3) {
+  if (level >= 3 && !(kampung && level === 5)) {
     for (const x of [-width * 0.31, 0, width * 0.31]) {
       box("trim", [x, 5.67, front + 0.07], [width * 0.23, 0.71, 0.14], "#eee4cf");
       box("glazing", [x, 5.67, front + 0.16], [width * 0.23 - 0.13, 0.55, 0.05], "#465f68");
@@ -241,6 +268,26 @@ function shopBody(
     if (level === 4)
       for (const side of [-1, 1])
         box("trim", [side * (width / 2 - 0.19), 4.9, front + 0.11], [0.38, 2.45, 0.25], accent);
+  }
+  if (kampung) {
+    const frame = level < 3 ? "#70432b" : "#21565a";
+    if (level === 4) {
+      for (let i = 0; i < 3; i++)
+        box("trim", [0, height + 0.15 + 0.2 * i, front + 0.08], [3.75 - i, 0.11, 0.16], frame);
+    }
+    // Face the side path with framed windows and a belt course between floors.
+    for (const side of [-1, 1]) {
+      const x = side * (width / 2 + 0.05);
+      box("trim", [x, 2.05, -depth * 0.15], [0.17, 1.23, 0.06], "#ffedc8");
+      box("trim", [x, 2.76, -depth * 0.15], [0.31, 0.1, 1.87], frame);
+      if (level < 3) continue;
+      box("trim", [x, 3.33, 0], [0.15, 0.27, depth], frame);
+      for (const z of [-depth * 0.26, depth * 0.23]) {
+        box("trim", [x, 4.93, z], [0.12, 1.71, 3.13], frame);
+        box("glazing", [x + side * 0.085, 4.93, z], [0.06, 1.52, 2.95], "#568089");
+        box("trim", [x + side * 0.14, 4.93, z], [0.07, 1.55, 0.085], "#ffedc8");
+      }
+    }
   }
   return out;
 }
@@ -268,14 +315,23 @@ function rencengan(add: Add, x0: number, x1: number, z: number, top: number, see
   }
 }
 /** Dress the solid display bays in front of their glazing, outside the swinging door leaves. */
-function shopDisplay(box: Add, x: number, width: number, front: number, level: number, t: number) {
+function shopDisplay(
+  box: Add,
+  x: number,
+  width: number,
+  front: number,
+  level: number,
+  fit?: HouseFit,
+) {
+  const t = fit?.teras ?? 1;
   const z = front + 0.37 * t,
     depth = 0.58 * t,
     face = z + depth / 2;
   const timber = "#a87947",
     steel = "#61747a";
   if (level >= 4) {
-    if (level === 5 && x > 0) {
+    // In Kampung the only roller door belongs to the functional residential garage.
+    if (level === 5 && x > 0 && fit) {
       box("trim", [x, 1.66, front + 0.17], [width, 3.15, 0.14], "#485259");
       box("trim", [x, 1.6, front + 0.26], [width - 0.16, 2.97, 0.06], "#919b9b");
       for (let y = 0.28; y < 3.08; y += 0.23)
@@ -355,6 +411,7 @@ function warungStorefront(
     wood = "#a5825b",
     accent = LEVEL_LOOK[Math.min(level, 5) - 1]!.awning;
   const box: Add = (group, p, s, color, extra = {}) => out[group].push({ p, s, color, ...extra });
+  const frame = level < 3 ? "#70432b" : "#21565a";
 
   // Full-height pilasters, timber siding and two shaded display windows flank the doors.
   for (const { x, width: span } of warungFacadePanels(width)) {
@@ -364,7 +421,7 @@ function warungStorefront(
     for (const y of [0.97, 3.13])
       box("trim", [x, y, front + 0.12], [span - 0.18, 0.09, 0.12], cream);
     box("trim", [x, 2.05, front + 0.12], [0.065, 2.1, 0.1], cream);
-    shopDisplay(box, x, span - 0.16, front, level, t);
+    shopDisplay(box, x, span - 0.16, front, level, fit);
     if (level === 2) {
       for (const y of [2.67, 3.0]) box("trim", [x, y, front + 0.17], [span, 0.09, 0.11], wood);
       for (let i = 0; i < 5; i++)
@@ -421,8 +478,9 @@ function warungStorefront(
       color,
       { rx: slope },
     );
-    box("trim", [x, 3.58, envelope.roofEdge], [stripe + 0.01, 0.33, 0.075], color);
-    if (level <= 2) box("trim", [x, 3.4, envelope.roofEdge], [stripe * 0.74, 0.1, 0.075], color);
+    const hem = !fit && level <= 2 && i % 2 && awning === "awning-level" ? cream : color;
+    box("trim", [x, 3.58, envelope.roofEdge], [stripe + 0.01, 0.33, 0.075], hem);
+    if (level <= 2) box("trim", [x, 3.4, envelope.roofEdge], [stripe * 0.74, 0.1, 0.075], hem);
   }
 
   // Raise the name board above the awning rather than covering the doorway.
@@ -433,6 +491,61 @@ function warungStorefront(
   box("trim", [0, WARUNG_SIGN.centerY, boardZ], [boardWidth, 1.12, 0.19], cream);
   box("trim", [0, WARUNG_SIGN.centerY, boardZ + 0.11], [boardWidth - 0.16, 0.96, 0.045], accent);
   box("trim", [0, WARUNG_SIGN.centerY, boardZ + 0.14], [boardWidth - 0.25, 0.87, 0.03], "#f5e7cb");
+  if (fit) return;
+
+  const edge = envelope.roofEdge;
+  if (level === 1) {
+    // Two timber braces beneath the small fabric canopy.
+    for (const side of [-1, 1])
+      box("trim", [side * half, 3.16, front + 0.74], [0.16, 0.16, 1.59], frame, { rx: -0.78 });
+  } else if (level === 2) {
+    // Cedar shutters and the warm pair of lamps over the bench.
+    box("trim", [0, 5.24, boardZ], [boardWidth + 0.34, 0.14, 0.43], frame);
+    for (const side of [-1, 1]) {
+      const x = side * (half - 0.28);
+      box("trim", [x, 3.26, front + 0.99], [0.06, 0.97, 0.06], frame);
+      box("trim", [x, 2.89, front + 0.99], [0.27, 0.39, 0.27], "#ffe099");
+      for (const y of [2.67, 3.11]) box("trim", [x, y, front + 0.99], [0.35, 0.07, 0.35], frame);
+      for (let i = 0; i < 3; i++)
+        box(
+          "trim",
+          [side * (half + 0.18 + i * 0.14), 1.83, front],
+          [0.11, 3.34, 0.2],
+          i % 2 ? wood : frame,
+        );
+    }
+  } else {
+    // The minimarket gains a slim light strip. The larger stores have a deeper fascia.
+    box("trim", [0, 3.41, edge], [canopyWidth + 0.04, 0.13, 0.16], cream);
+    box("trim", [0, 3.77, edge], [canopyWidth + 0.04, 0.12, 0.14], frame);
+    for (const side of [-1, 1]) {
+      const x = side * half;
+      box("trim", [x, 1.81, front + 0.15], [0.32, 3.5, 0.24], frame);
+      box("trim", [x, 3.04, front + 0.29], [0.21, 0.6, 0.07], "#ffe099");
+      if (level === 4) {
+        // Red steel loading braces and a dock guard flank the stacked cartons.
+        box("trim", [x, 3.11, front + 0.77], [0.2, 0.2, 1.58], accent, { rx: -0.8 });
+        for (const y of [0.29, 0.66])
+          box("trim", [x, y, front + 0.19], [0.38, 0.14, 0.29], "#ffc355");
+      }
+      if (level === 5) {
+        const bay = side * (width / 2 - 1.41);
+        box("trim", [bay, 1.95, back + 0.21], [2.12, 3.21, 0.25], frame);
+        box("glazing", [bay, 1.95, back + 0.37], [1.91, 2.99, 0.09], "#5a8b99");
+        for (const y of [0.99, 1.56, 2.92])
+          box("trim", [bay, y, back + 0.45], [2, 0.08, 0.075], cream);
+        const pier = side * (boardWidth / 2 + 0.54);
+        box("trim", [pier, 4.55, boardZ - 0.05], [1.16, 1.51, 0.22], frame);
+        for (let i = -1; i <= 1; i++)
+          box(
+            "trim",
+            [pier + i * 0.26, 4.57, boardZ + 0.1],
+            [0.13, i === 0 ? 0.92 : 0.52, 0.08],
+            "#ffc355",
+          );
+      }
+    }
+  }
 }
 export function gateParts(height = 7.6): OutdoorPart[] {
   const out: OutdoorPart[] = [];

@@ -47,9 +47,10 @@ export interface GarasiSnapshot {
 
 export const useGarasi = create<{
   data: GarasiSnapshot | null;
+  featured: string | null;
   busy: boolean;
   error: string | null;
-}>(() => ({ data: null, busy: false, error: null }));
+}>(() => ({ data: null, featured: null, busy: false, error: null }));
 
 /** Kas usaha purchases (idempotent requestId) and free equip/take-off of owned style. */
 export async function garasiCommand(

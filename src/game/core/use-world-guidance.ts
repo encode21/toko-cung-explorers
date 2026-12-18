@@ -18,6 +18,7 @@ import { DUNGEON_ENABLED } from "@/game/dungeon/availability";
 import { useOjek } from "@/game/ojek/store";
 import { useGang } from "@/game/gang/store";
 import { useHome } from "@/game/home/store";
+import { useHomeDesign } from "@/game/home/design-store";
 import { useMobility } from "@/game/mobility/store";
 import { useWarung } from "@/game/warung/store";
 import { gangExitGuide } from "@/game/gang/model";
@@ -66,6 +67,9 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
   const inGang = useGang((s) => s.inside !== null);
   const gangLayout = useGang((s) => s.data?.layout);
   const inHome = useHome((s) => s.inside);
+  // The active waypoint ID survives loading or rearranging the house.
+  useHomeDesign((s) => (inHome && waypoint?.startsWith("prolog-home-") ? s.level : null));
+  useHomeDesign((s) => (inHome && waypoint === "prolog-home-bed" ? s.placements : null));
   const showroomFromMountain = useGame(
     (s) => s.waypoint === SHOWROOM_WAYPOINT && isMountainPosition(s.playerPos[0], s.playerPos[2]),
   );
@@ -131,7 +135,10 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
   if (questOnly) return townEvent ?? questTarget;
   // In the kampung city quest targets are a world away: an explicit city waypoint (Cari/Tagih debtor)
   // points at the halte back to town; otherwise only event points are guided.
-  if (inGang && (waypoint === "ojek-pickup" || waypoint === "ojek-dropoff"))
+  if (
+    inGang &&
+    (waypoint === "ojek-pickup" || waypoint === "ojek-dropoff" || waypoint === "gang-kebun")
+  )
     return exploreWaypointTarget(waypoint);
   if (inGang) return gangExitGuide(!!exploreWaypointTarget(waypoint), gangLayout) ?? townEvent;
   return exploreWaypointTarget(waypoint) ?? townEvent ?? questTarget;

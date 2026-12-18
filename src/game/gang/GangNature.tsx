@@ -89,15 +89,20 @@ function makeGangGrass(data: GangData, end: number) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const houses = data.houses.map((h) => housePose(h.number, data.layout));
+  const houses = data.houses.map((h) => ({
+    ...housePose(h.number, data.layout),
+    occupied: !!h.ownerId || h.mine,
+  }));
   const blocked = (x: number, z: number) =>
     Math.abs(x) < 6 ||
+    (x > 0 && x < 13.3 && Math.abs(z + 7) < (x > 7.9 ? 3.9 : 2)) ||
     (Math.abs(x) < 9 && (z < LAND_START + 9 || z > end - 9)) ||
     houses.some(
       (p) =>
         Math.sign(p.x) === Math.sign(x) &&
-        Math.abs(z - p.z) < (Math.abs(x) < 11 ? 2.6 : 8) &&
-        Math.abs(x) < Math.abs(p.x) + 8,
+        (p.occupied
+          ? z - p.z > -8.9 && z - p.z < 12 && Math.abs(x) < Math.abs(p.x) + 28.6
+          : Math.abs(z - p.z) < (Math.abs(x) < 11 ? 2.6 : 8) && Math.abs(x) < Math.abs(p.x) + 8),
     );
   const [ox, , oz] = data.layout.origin;
   const items: OutdoorPart[] = [];

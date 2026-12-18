@@ -187,8 +187,11 @@ try {
       );
     };
     await place(2.8, 5.5);
-    const action = page.locator("[data-context-action] button");
-    await action.getByText("Terima Daily", { exact: true }).waitFor();
+    const prompt = page.locator("[data-context-action]");
+    const action = prompt.getByRole("button");
+    await prompt.getByRole("button", { name: /^Terima Daily · / }).waitFor();
+    assert.equal(await action.textContent(), "", "only the action icon is visible");
+    assert.equal(await action.getAttribute("aria-keyshortcuts"), "F");
     const bounds = await action.boundingBox();
     assert(
       bounds.width >= 44 &&
@@ -207,7 +210,7 @@ try {
     assert.equal(await page.locator("[data-hud-trackers]").count(), 0, "no side tracker host");
     assert.equal(await page.locator("[data-daily-mission-tip]").count(), 0);
     await place(10, 0);
-    await action.getByText("Bicara", { exact: true }).waitFor();
+    await prompt.getByRole("button", { name: /^Lanjut Kerja Sambilan · / }).waitFor();
     await page.screenshot({ path: `${output}/action-${width}.png` });
     await page.evaluate(() => {
       const s = window.core.getState().snapshot;
@@ -321,7 +324,7 @@ try {
       window.core.setState({ snapshot: { ...s } });
       window.game.setState({ playerPos: [0, 0.83, 0], nearby: null });
     });
-    await action.getByText("Selidiki", { exact: true }).waitFor();
+    await prompt.getByRole("button", { name: /^Selidiki · / }).waitFor();
     const secretId = await page.evaluate(() => window.contextAction().id);
     assert(secretId.startsWith("quest:"));
     await action.click();

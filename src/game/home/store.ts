@@ -2,8 +2,12 @@ import { create } from "zustand";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { enterGang, useGang } from "@/game/gang/store";
+import { BACK_DOOR_Z, hasGarden, yardPosition } from "@/game/kebun/model";
 import { useProlog } from "@/game/prolog/store";
-import { canLeaveHome, HOME_SPOTS, homeWorld } from "./model";
+import { canLeaveHome, HOME_SPOTS, homeRoom, homeWorld, insideHomeBounds } from "./model";
+import { useWarung } from "@/game/warung/store";
+import { loadHomeDesign, useHomeDesign, stopDesign } from "./design-store";
+import { blockedByPlayer } from "./design";
 import { CITY_GANG_GATE, cityHalteArrival } from "@/game/gang/model";
 import type { Site } from "@/game/venues/layout";
 import {
@@ -13,13 +17,14 @@ import {
   cancelTravelRequest,
 } from "@/ui/hud/travel-loader";
 
-export const useHome = create<{ inside: boolean; windowOpen: boolean; leaving: boolean }>(() => ({
+export const useHome = create(() => ({
   inside: false,
   windowOpen: false,
+  tvOn: false,
   leaving: false,
 }));
 
-export function enterHome() {
+export function enterHome(resume?: [number, number, number] | null) {
   const request = beginTravelRequest(
     "Masuk rumah",
     "Pulang dulu, istirahat sebentar",
@@ -28,9 +33,30 @@ export function enterHome() {
   );
   useHud.getState().setSheet(null);
   useGang.setState({ inside: null, customize: false, board: false });
-  useHome.setState({ inside: true });
+  const level =
+    useWarung.getState().data?.warung?.level ?? useGang.getState().ownHouse?.warung?.level ?? 1;
+  stopDesign();
+  const loaded = loadHomeDesign(level);
+  useHome.setState({ inside: true, tvOn: false });
   useGame.setState({ waypoint: null, pendingTeleport: homeWorld(HOME_SPOTS.spawn) });
-  finishTravelRequest(request);
+  if (!resume) {
+    finishTravelRequest(request);
+    return;
+  }
+  // Don't teleport onto a missing loft or inside a newly placed piece on reconnect.
+  const timeout = setTimeout(() => finishTravelRequest(request), 2500);
+  void loaded.then(() => {
+    clearTimeout(timeout);
+    if (!travelRequestCurrent(request)) return;
+    const s = useHomeDesign.getState();
+    if (
+      s.ready &&
+      insideHomeBounds(resume, homeRoom(s.level)) &&
+      !s.placements.some((p) => blockedByPlayer(p, resume, s.level))
+    )
+      useGame.setState({ pendingTeleport: resume });
+    finishTravelRequest(request);
+  });
 }
 /** Stop outside the venue. The regular gate interaction still handles ticket payment and entry. */
 export function travelToCourt(site: Site) {
@@ -45,14 +71,19 @@ export function travelToCourt(site: Site) {
 }
 
 /** The door opens onto the player's own teras (gang arrival defaults to the own house). */
-export async function leaveHome() {
+export async function leaveHome(destination: "front" | "garden" = "front") {
   if (useHome.getState().leaving) return;
   if (!canLeaveHome(useProlog.getState().data)) {
     useGame.getState().setToast("Selesaikan tugas prolog sebelum keluar rumah.");
     return;
   }
   useHome.setState({ leaving: true });
-  let request = beginTravelRequest("Keluar rumah", "Menuju gang kampung", "gang", 900);
+  let request = beginTravelRequest(
+    "Keluar rumah",
+    destination === "garden" ? "Menuju kebun belakang" : "Menuju gang kampung",
+    "gang",
+    900,
+  );
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     // Ignore a late destination response after the eight-second city fallback.
@@ -65,6 +96,10 @@ export async function leaveHome() {
     clearTimeout(timer);
     if (!travelRequestCurrent(request)) return;
     if (entered && useGang.getState().inside !== null) {
+      const data = useGang.getState().data;
+      if (destination === "garden" && data && hasGarden(data)) {
+        useGame.setState({ pendingTeleport: yardPosition(data, 0, BACK_DOOR_Z - 1.1) });
+      }
       useHome.setState({ inside: false });
     } else {
       cancelTravelRequest(request);

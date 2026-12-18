@@ -1,49 +1,48 @@
 import { PLAYER_VISUAL_DROP, type BenchSpot } from "../world/street-props.ts";
-import { HOME_DESK_CHAIR, HOME_ORIGIN, HOME_SOFA } from "./model.ts";
+import { HOME_COMPUTER, HOME_DESK_CHAIR, HOME_SOFA } from "./model.ts";
+import type { FurniturePose } from "./interaction-layout.ts";
 
-function sofaPoint(x: number, z: number): [number, number, number] {
-  const { position, yaw } = HOME_SOFA;
-  return [
-    HOME_ORIGIN[0] + position[0] + x * Math.cos(yaw) + z * Math.sin(yaw),
-    HOME_ORIGIN[1] + position[1],
-    HOME_ORIGIN[2] + position[2] - x * Math.sin(yaw) + z * Math.cos(yaw),
-  ];
-}
+// Stable IDs are also used by the HUD and the private screen playback controls.
+export const HOME_SOFA_SEATS = (["left", "right"] as const).map((side) => ({
+  id: `home-sofa-${side}`,
+  label: "Sofa kamar",
+  benchId: HOME_SOFA.benchId,
+  seatHeight: HOME_SOFA.seatHeight,
+  radius: 1.65,
+}));
 
-/** Private seats use the normal bench pose; city occupancy tracks only public bench IDs. */
-export const HOME_SOFA_SEATS: BenchSpot[] = (["left", "right"] as const).map((side) => {
-  const direction = side === "left" ? -1 : 1;
-  return {
-    id: `home-sofa-${side}`,
-    label: "Sofa kamar",
-    benchId: HOME_SOFA.benchId,
-    position: sofaPoint(direction * 0.5, 0.04),
-    yaw: HOME_SOFA.yaw,
-    seatHeight: HOME_SOFA.seatHeight,
-    radius: 1.65,
-    // The coffee table takes up the center aisle. Stand at the same end of the sofa as the seat.
-    standPosition: sofaPoint(direction * 1.62, 0.55),
-  };
-});
-
-const [chairX, , chairZ] = HOME_DESK_CHAIR.position;
-export const HOME_COMPUTER_SEAT: BenchSpot = {
+export const HOME_COMPUTER_SEAT = {
   id: "home-computer-chair",
   benchId: "home-computer-chair",
   label: "Komputer rumah",
-  position: [HOME_ORIGIN[0] + chairX, HOME_ORIGIN[1], HOME_ORIGIN[2] + chairZ],
-  yaw: HOME_DESK_CHAIR.yaw,
   seatHeight: HOME_DESK_CHAIR.seatHeight,
   radius: 1.55,
-  // Dismount behind the chair, on the open floor rather than into the desk.
-  standPosition: [HOME_ORIGIN[0] + chairX + 1, HOME_ORIGIN[1], HOME_ORIGIN[2] + chairZ],
 };
-export const HOME_SEATS = [...HOME_SOFA_SEATS, HOME_COMPUTER_SEAT];
+type HomeSeat = BenchSpot & { kind: "bench" };
 
-export function nearbyHomeSeat(player: { x: number; y: number; z: number }) {
+/** Both dismount points are reserved by the same clearance rules as the editor. */
+export function homeSeats(sofa: FurniturePose, computer: FurniturePose): HomeSeat[] {
+  const seats = HOME_SOFA_SEATS.map<HomeSeat>((seat, i) => ({
+    ...seat,
+    kind: "bench",
+    position: sofa.point(i === 0 ? -0.5 : 0.5, 0, 0.04),
+    yaw: sofa.yaw,
+    standPosition: sofa.access[i]!,
+  }));
+  seats.push({
+    ...HOME_COMPUTER_SEAT,
+    kind: "bench",
+    position: computer.point(...HOME_COMPUTER.chair),
+    yaw: computer.yaw - HOME_COMPUTER.chairYaw,
+    standPosition: computer.access[0]!,
+  });
+  return seats;
+}
+
+export function nearbyHomeSeat(player: { x: number; y: number; z: number }, seats: HomeSeat[]) {
   let closest: BenchSpot | undefined;
   let distance = Infinity;
-  for (const seat of HOME_SEATS) {
+  for (const seat of seats) {
     const [x, y, z] = seat.position;
     if (Math.abs(player.y - y - PLAYER_VISUAL_DROP) > 1.8) continue;
     const gap = Math.hypot(player.x - x, player.z - z);

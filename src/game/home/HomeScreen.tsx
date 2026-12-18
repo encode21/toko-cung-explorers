@@ -6,6 +6,9 @@ import { useGame } from "@/state/game-store";
 import { HOME_CARTOON } from "./cartoon";
 import { HOME_SCREENS } from "./model";
 import { HOME_COMPUTER_SEAT, HOME_SOFA_SEATS } from "./seats";
+import { useHome } from "./store";
+import { useHomeDesign } from "./design-store";
+import { homeInteractions } from "./interaction-layout";
 
 type Display = keyof typeof HOME_SCREENS;
 
@@ -83,14 +86,16 @@ function ScreenPicture({ display }: { display: Display }) {
 }
 
 export function HomeScreen({ display }: { display: Display }) {
+  const tvOn = useHome((s) => display === "tv" && s.tvOn);
+  const autoPlay = useHomeDesign((s) => display === "tv" && homeInteractions(s).tvOnSofaFloor);
   const on = useGame(
     (s) =>
       s.sitting &&
       (display === "tv"
-        ? HOME_SOFA_SEATS.some((seat) => seat.id === s.sittingBenchId)
+        ? autoPlay && HOME_SOFA_SEATS.some((seat) => seat.id === s.sittingBenchId)
         : s.sittingBenchId === HOME_COMPUTER_SEAT.id),
   );
-  return on ? (
+  return tvOn || on ? (
     <Suspense fallback={null}>
       <ScreenPicture display={display} />
     </Suspense>

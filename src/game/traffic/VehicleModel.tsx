@@ -112,6 +112,7 @@ export function VehicleModel({
           type === "cung-raptor" ||
           type === "cung-imperial" ||
           type === "cung-m4-csl" ||
+          type === "cung-supra" ||
           type === "cung-velocity" ||
           !!vehicle ||
           (type === "truck" && (near || cargoOpen)));
@@ -302,6 +303,7 @@ export function VehicleModel({
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       <RoadBeams kind={type} />
       <group ref={shell}>
+        {vehicle && tips && <ShiftFlame id={vehicle.id} tips={tips} />}
         {parts.length > 0 && (
           <VehicleBatch
             items={parts}

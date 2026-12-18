@@ -1,94 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { CarFront, Plus } from "lucide-react";
-import { garasiCommand, summonVehicle, useGarasi, type GarasiSnapshot } from "@/game/garasi/store";
-import { bodyPaintColor } from "@/game/garasi/paint";
+import { garasiCommand, summonVehicle, useGarasi } from "@/game/garasi/store";
+import { ownedVehicles, type GarageVehicle } from "@/game/garasi/collection";
 import { isShowroomRoom } from "@/game/showroom/layout";
-import { regularVehicleImage, SHOWROOM_MODELS, showroomVehicleImage } from "@/game/showroom/models";
 import { openShowroomDirections } from "@/game/showroom/navigation";
-import { truckThumbnail } from "@/game/vehicles/engkel";
-import { VEHICLE_DEFINITIONS, type VehicleKind } from "@/game/vehicles/definitions";
-import { MOTORCYCLES, isMotorcycle, motorThumbnail } from "@/game/vehicles/motorcycles";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { GameButton, GameIconButton } from "@/ui/game-ui/GamePanel";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleSpecs } from "./VehicleSpecs";
 import "./garasi-panel.css";
-
-type GarageVehicle = {
-  id: string;
-  model: VehicleKind;
-  name: string;
-  category: string;
-  color: string;
-  stockColor?: string;
-  image?: string | undefined;
-  description?: string | undefined;
-};
-
-const motorcycles = Object.keys(MOTORCYCLES).filter(isMotorcycle);
-
-function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicle[] {
-  const owns = (kind: "car" | "showroom", id: string) =>
-    garasi.owned.some((entry) => entry.kind === kind && entry.itemId === id);
-  const motor = garasi.motor;
-  const motorModel =
-    motorcycles.find((model) => MOTORCYCLES[model].id === motor?.id) ?? "motorcycle";
-  const paint = garasi.owned.find((entry) => entry.kind === "paint" && entry.equipped);
-  const paintColor = catalog.paint.find((item) => item.id === paint?.itemId)?.color;
-  const bodyColor = (id: string, stock: string) =>
-    bodyPaintColor(catalog.paint, garasi.paintByVehicle?.[id]) ?? stock;
-
-  return [
-    ...(motor
-      ? [
-          {
-            id: "motor",
-            model: motorModel,
-            color: paintColor ?? MOTORCYCLES[motorModel].color,
-            stockColor: MOTORCYCLES[motorModel].color,
-            category: "Motor",
-            image: motorThumbnail(motor.id),
-            name: motor.name,
-          },
-        ]
-      : []),
-    ...catalog.car
-      .filter(({ id }) => owns("car", id))
-      .map(({ id, name, model, color, blurb }): GarageVehicle => ({
-        id,
-        name,
-        model: model && Object.hasOwn(VEHICLE_DEFINITIONS, model) ? (model as VehicleKind) : "car",
-        color: bodyColor(id, color),
-        stockColor: color,
-        category: "Mobil",
-        image: regularVehicleImage(id),
-        description: blurb,
-      })),
-    ...(garasi.niaga ?? []).map(({ id, name, model, color, capacity, blurb }): GarageVehicle => ({
-      id,
-      name,
-      model: Object.hasOwn(VEHICLE_DEFINITIONS, model) ? (model as VehicleKind) : "pickup",
-      color: bodyColor(id, color),
-      stockColor: color,
-      image: model === "truck" ? truckThumbnail(id) : undefined,
-      category: `Niaga · ${capacity} dus`,
-      description: blurb,
-    })),
-    ...(catalog.showroom ?? [])
-      .filter(({ id }) => owns("showroom", id))
-      .map(({ id, blurb }) => ({
-        id,
-        model: id,
-        name: SHOWROOM_MODELS[id].name,
-        color: bodyColor(id, SHOWROOM_MODELS[id].color),
-        stockColor: SHOWROOM_MODELS[id].color,
-        category: SHOWROOM_MODELS[id].category,
-        image: showroomVehicleImage(id),
-        description: blurb,
-      })),
-  ];
-}
 
 function GarageDetailSkeleton() {
   return (
@@ -111,7 +32,7 @@ export function GarasiPanel() {
   const busy = useGarasi((s) => s.busy);
   const error = useGarasi((s) => s.error);
   const inShowroom = useGame((s) => isShowroomRoom(s.playerPos[0], s.playerPos[2]));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedId = useGarasi((s) => s.featured);
   const [previewLoading, setPreviewLoading] = useState(true);
   useEffect(() => void garasiCommand("read"), []);
 
@@ -241,7 +162,7 @@ export function GarasiPanel() {
                   aria-label={name}
                   aria-pressed={vehicle?.id === id}
                   onClick={(event) => {
-                    setSelectedId(id);
+                    useGarasi.setState({ featured: id });
                     event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                   }}
                 >

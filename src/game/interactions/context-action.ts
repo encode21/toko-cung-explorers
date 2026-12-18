@@ -8,12 +8,14 @@ import { useProlog } from "@/game/prolog/store";
 import { prologHomeActions } from "@/game/prolog/pulang/steps";
 import { homeContextActions } from "@/game/home/context-action";
 import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
+import { useHomeDesign } from "@/game/home/design-store";
+import { homeInteractions } from "@/game/home/interaction-layout";
 import { gangContextActions } from "@/game/gang/context-action";
 import { easyJobsContextActions } from "@/game/easyjobs/actions";
 import { townEventContextActions } from "@/game/town-events/actions";
 import { halteContextActions } from "@/game/world/halte-actions";
 import { niagaContextActions } from "@/game/delivery/niaga";
-import { deliveryPileActions, fleetContextActions } from "@/game/delivery/fleet-actions";
+import { deliveryPileActions } from "@/game/delivery/fleet-actions";
 import { showroomSalesContextActions, useShowroomSales } from "@/game/showroom/sales";
 import { showroomVehicleContextActions } from "@/game/showroom/shop";
 import { useNpcScript } from "@/game/npc/scripts";
@@ -85,6 +87,7 @@ export type ContextAction = {
   distance: number;
   busy: boolean;
   vehicleIcon?: "car" | "motorcycle";
+  homeDoor?: "enter" | "exit" | undefined;
   /** Set to false for tap-only actions that should not take over the F shortcut. */
   shortcut?: boolean | undefined;
   error?: string | undefined;
@@ -109,6 +112,7 @@ export function contextActions(): ContextAction[] {
     !useChannels.getState().playing ||
     g.overlay !== "none" ||
     g.pendingTeleport ||
+    useHomeDesign.getState().editing ||
     !!useMountain.getState().flight ||
     gameUiBlocked() ||
     h.sheet ||
@@ -159,7 +163,6 @@ export function contextActions(): ContextAction[] {
       },
     ];
     if (seat.id === HOME_COMPUTER_SEAT.id) {
-      const [x, y, z] = HOME_COMPUTER_SEAT.position;
       actions.push({
         id: "home:computer",
         label: "Pakai PC",
@@ -168,7 +171,7 @@ export function contextActions(): ContextAction[] {
         distance: 0,
         shortcut: false,
         busy: false,
-        anchor: () => [x - 1, y + 1.74, z],
+        anchor: () => homeInteractions(useHomeDesign.getState()).monitor,
         execute: () => useHud.getState().setSheet("home-computer"),
       });
     }
@@ -211,7 +214,6 @@ export function contextActions(): ContextAction[] {
     ...townEventContextActions(),
     ...halteContextActions(),
     ...niagaContextActions(),
-    ...fleetContextActions(),
     ...deliveryPileActions(),
     ...showroomSalesContextActions(),
     ...showroomVehicleContextActions(),
@@ -607,7 +609,7 @@ export function contextActions(): ContextAction[] {
                 : (labels[target.kind] ?? "Interaksi"),
           kulakKiosk ? "Belanja sekaligus" : target.label,
           p,
-          target.id === HOME_COMPUTER_SEAT.id ? 0 : 4,
+          target.kind === "bench" && target.id.startsWith("home-") ? 0 : 4,
           w.busy && (kulakShelf || kulakPay),
           () =>
             kulakShelf

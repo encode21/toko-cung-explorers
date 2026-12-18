@@ -62,6 +62,7 @@ import {
   stepGearbox,
   type RideGearbox,
 } from "../audio/ride-engine-params";
+import { homeBay, inBay } from "@/game/garasi/home-bay";
 import { findSummonYaw, summonSpace } from "./summon";
 import { vehiclePerformance } from "./performance";
 import { TireEffects } from "./TireEffects";
@@ -166,6 +167,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
     const previousSpeed = p.speed;
     let braking = false;
     let throttle = 0;
+    let driverInput = false;
     if (local) {
       remoteBrake.current = 0;
       const jump = vehicleJumps.get(v.id);
@@ -187,6 +189,7 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         useMobility.getState().vehicleLeaving ||
         transitioning ||
         clock.elapsedTime < crashBrakeUntil.current;
+      driverInput = !stopping;
       braking = !stopping && input.brake;
       let nos = input.boostVehicleId === v.id && input.boostUntil > performance.now();
       if (nos && (!engineOn || stopping || input.brake || document.hidden)) {
@@ -468,12 +471,12 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
       // Extrapolated network X/Z must stay on the same road as the reported height.
       if (visible) p.y = roadHeight(p.x, p.z, p.y) ?? p.y;
       p.yaw += Math.atan2(Math.sin(target.yaw - p.yaw), Math.cos(target.yaw - p.yaw)) * alpha;
-      // Poses arrive at 10 Hz. Hold the brake across packets, ignoring coast-down and teleports.
+      // A stop from 340 km/h drops just over 5 m/s per 10 Hz packet. Ignore coast and teleports.
       const drop = Math.abs(p.speed) - Math.abs(target.speed);
       remoteBrake.current =
         alpha === 1 || drop < 0 || Math.abs(target.speed) < 0.1
           ? 0
-          : drop > 1 && drop < 5
+          : drop > 1 && drop <= 6
             ? 0.16
             : Math.max(0, remoteBrake.current - rawDt);
       braking = remoteBrake.current > 0;
@@ -532,8 +535,10 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         rideEngineKind(v.model),
         p.speed,
         spec.topKmh,
+        v.model,
       ));
-      stepGearbox(box, p.speed, throttle, braking, rawDt);
+      // Remote throttle is inferred from pose packets, not a real pedal release.
+      stepGearbox(box, p.speed, throttle, braking, rawDt, driverInput);
     }
     renderedVehicleMotion.set(v.id, {
       gearbox: gearbox.current,
@@ -681,11 +686,16 @@ export function PlayerVehicles({ bromo = false }: { bromo?: boolean } = {}) {
     const findYaw = (model: VehicleKind) => {
       const { playerPos, playerYaw } = useGame.getState();
       const previous = useMobility.getState().vehicles?.find((v) => v.mine && v.personal);
+      // Align the vehicle with the narrow garage aisle, even if the player faces a side wall.
+      const { inside, data } = useGang.getState();
+      const bay = inside !== null && data ? homeBay(data) : null;
+      const heading =
+        bay && inBay(bay, playerPos[0], playerPos[2], 2.25) ? (bay.sign * Math.PI) / 2 : playerYaw;
       return findSummonYaw(
         { world, rapier },
         model,
         playerPos,
-        playerYaw,
+        heading,
         previous?.id,
         isGangPosition,
       );

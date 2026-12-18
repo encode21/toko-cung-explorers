@@ -1,27 +1,38 @@
-/* The house keeps the weather control and the phone in their usual positions. */
+/* Use the compact warung toolbar's icon and slot sizes only in the house. */
+.mmo-map-controls[data-home] {
+  --side-artwork-size: 38px;
+  --side-menu-width: 64px;
+  gap: 0;
+}
+.mmo-map-controls[data-home] .mmo-weather-button {
+  align-items: start;
+}
+.mmo-map-controls[data-home] .mmo-weather-icon,
+.home-game-shortcut svg {
+  width: var(--side-artwork-size);
+  height: var(--side-artwork-size);
+}
 .home-game-shortcut {
   display: grid;
   justify-items: center;
-  width: 62px;
+  width: var(--side-menu-width);
+  min-height: 44px;
   pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
   color: #fff;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
   line-height: 1.15;
   text-align: center;
-  -webkit-text-stroke: 3.5px #573526;
+  -webkit-text-stroke: 4px #4a2c18;
   paint-order: stroke fill;
   filter: drop-shadow(0 2px 1px #38211042);
-}
-.home-game-shortcut svg {
-  width: 50px;
-  -webkit-text-stroke: 0;
 }
 .home-game-shortcut span {
   margin-top: -5px;
   white-space: nowrap;
+  text-shadow: 0 2px 0 #331c0e;
 }
 .home-game-shortcut:hover svg {
   filter: brightness(1.09);
@@ -31,6 +42,12 @@
     position: absolute;
     top: 68px;
     right: 78px;
+  }
+  .home-game-shortcut.house-shortcut {
+    right: calc(78px + var(--side-menu-width));
+  }
+  .home-game-shortcut.garden-shortcut {
+    right: calc(78px + 2 * var(--side-menu-width));
   }
 }
 

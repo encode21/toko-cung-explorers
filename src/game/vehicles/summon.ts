@@ -38,7 +38,10 @@ export function findSummonYaw(
       undefined,
       (collider) => {
         // The server removes the owner's old personal vehicle on a successful call.
-        const data = collider.parent()?.userData as { rideId?: string } | undefined;
+        const data = collider.parent()?.userData as
+          { rideId?: string; garageDisplay?: boolean } | undefined;
+        // The walk-in collection withdraws when the summoned ride takes the bay.
+        if (data?.garageDisplay) return false;
         return !replacedRide || data?.rideId !== replacedRide;
       },
     );

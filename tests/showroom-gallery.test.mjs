@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SHOWROOM_GEAR_DISPLAY } from "../src/game/showroom/gear-display.ts";
-import { MOTOR_STANDS, RESERVED_BAYS, SALES_DESK } from "../src/game/showroom/gallery.ts";
+import { MOTOR_STANDS, SALES_DESK } from "../src/game/showroom/gallery.ts";
 import { MOTOR_VENUE, NIAGA_VENUE, venueAt } from "../src/game/showroom/layout.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
@@ -27,10 +27,12 @@ test("the larger Cung Motor room keeps its entrance, exit and wings independent 
   assert.equal(venueAt(room.origin[0] + SALES_DESK.x, room.origin[2] + SALES_DESK.z), MOTOR_VENUE);
 });
 
-test("the gallery keeps the central approach open and reserves one front bay after adding the BMW", () => {
-  assert.equal(RESERVED_BAYS.length, 1);
+test("the Supra fills the last front bay opposite the BMW without blocking the aisle", () => {
+  const supra = SHOWROOM_EXHIBITS.find((v) => v.model === "cung-supra");
+  assert.equal(supra.x, -MOTOR_STANDS.bmw.x);
+  assert.equal(supra.z, MOTOR_STANDS.bmw.z);
   const cabinet = SHOWROOM_GEAR_DISPLAY;
-  const all = stands.concat(RESERVED_BAYS, [
+  const all = stands.concat([
     {
       x: cabinet.position[0],
       z: cabinet.position[2],

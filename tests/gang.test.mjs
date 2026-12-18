@@ -188,6 +188,36 @@ test("only the home owner gets the shared-home destination, even while their sho
   );
 });
 
+test("only the owner's shared entrance uses the enter-house icon", () => {
+  const data = {
+    gang: 1,
+    home: { gang: 1, number: 1 },
+    houses: [{ ...house, mine: true, warung: { id: 7, lot: null, name: "Toko" } }],
+    layout,
+    text: { visit_shop: "Kunjungi" },
+    neighbors: {},
+  };
+  const actions = {};
+  const store = (state) => ({ getState: () => state });
+  compile("../src/game/gang/context-action.ts", actions, {
+    ...model,
+    useGang: store({ inside: 1, data }),
+    useGame: store({ playerPos: model.houseFront(1, layout) }),
+    useWarung: store({}),
+    useUsaha: store({}),
+    useBusRide: store({}),
+    kebunActions: () => [],
+    KADES_LOCAL: [0, 0, 0],
+  });
+  const door = () => actions.gangContextActions().find(({ id }) => id === "gang:shop:7");
+  assert.equal(door().homeDoor, "enter");
+  data.houses[0].mine = false;
+  assert.equal(door().homeDoor, undefined);
+  data.houses[0].mine = true;
+  data.houses[0].warung.lot = 0;
+  assert.equal(door().homeDoor, undefined);
+});
+
 const ambient = {};
 compile("../src/game/gang/ambient.ts", ambient);
 test("ambient residents honor the mobile cap and cull distant actors", () => {

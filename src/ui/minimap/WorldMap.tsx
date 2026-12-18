@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BusFront, MapPin, Navigation, House, Store, Trees } from "lucide-react";
+import { BusFront, MapPin, Navigation, House, Sprout, Store, Trees } from "lucide-react";
+import { guideToShop } from "@/game/kebun/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useProfile } from "@/identity/profile-store";
@@ -118,6 +119,23 @@ export function WorldMap() {
             </div>
             {kampung && (
               <div className="region-index" aria-label="Daftar rumah">
+                {insideGang && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      useHud.getState().setSheet(null);
+                      guideToShop();
+                    }}
+                  >
+                    <b>
+                      <Sprout size={16} />
+                    </b>
+                    <span>
+                      Toko Benih &amp; Panen<small>Seberang halte</small>
+                    </span>
+                    <Navigation size={16} aria-label="Tunjukkan arah" />
+                  </button>
+                )}
                 {kampung.houses.map((h) => (
                   <button
                     key={h.number}

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 import {
+  RIDE_REDLINE,
   createGearbox,
   rideEngineKind,
   rideEngineParams,
@@ -48,21 +50,21 @@ test("each road model and cargo variant reaches its own normal and NOS limits", 
     assert(!seen.has(topKmh), model);
     seen.add(topKmh);
     assert.equal(nosKmh, topKmh + 10);
-    assert(nosKmh <= 220);
+    assert(nosKmh <= 340);
     assert(nosKmh / 3.6 <= rideSpeedLimit(model));
     if (nosKmh > 126) assert((nosKmh + 1) / 3.6 > rideSpeedLimit(model));
-    assert.equal(sport, Boolean(EXHAUST_TIPS[model]), model);
+    assert.equal(Boolean(EXHAUST_TIPS[model]?.length), !perf.electric, model);
     assert.equal(sport, rideEngineKind(model) === "sport-car");
     for (const hz of [20, 60, 120]) {
       let p = start;
       const tick = (boost, controls = gas) => advanceRide(p, controls, 1 / hz, boost, false, perf);
-      for (let i = 0; i < 15 * hz; i++) p = tick(false);
+      for (let i = 0; i < 17 * hz; i++) p = tick(false);
       assert(Math.abs(p.speed * 3.6 - topKmh) < 0.001, model);
       for (let i = 0; i < 2.2 * hz; i++) p = tick(true);
       assert(Math.abs(p.speed * 3.6 - nosKmh) < 0.001, model);
       for (let i = 0; i < 2 * hz; i++) p = tick(false);
       assert(Math.abs(p.speed * 3.6 - topKmh) < 0.001, model);
-      const stopTime = topKmh <= 126 ? 2 : 3;
+      const stopTime = topKmh <= 126 ? 2 : topKmh <= 220 ? 3 : 4;
       for (let i = 0; i < stopTime * hz; i++) p = tick(true, { ...gas, brake: true });
       assert.equal(p.speed, 0);
       for (let i = 0; i < 2 * hz; i++) p = tick(true, { ...gas, throttle: -1 });
@@ -71,25 +73,61 @@ test("each road model and cargo variant reaches its own normal and NOS limits", 
   }
 });
 
-test("the Spider runs at 210 km/h and can stop from 220 km/h with NOS", () => {
+test("the Spider reaches 330 km/h and brakes safely from both the old and new NOS limits", () => {
   const spec = vehiclePerformance("cung-velocity");
-  assert.equal(spec.topKmh, 210);
-  assert.equal(spec.nosKmh, 220);
-  for (const hz of [20, 60, 120]) {
-    let p = { ...start, speed: 220 / 3.6 };
-    for (let i = 0; i < 3 * hz; i++)
-      p = advanceRide(p, { ...gas, brake: true }, 1 / hz, true, false, spec);
-    assert.equal(p.speed, 0);
-    assert(p.z > 0 && p.z < 80, String(p.z));
+  assert.equal(spec.topKmh, 330);
+  assert.equal(spec.nosKmh, 340);
+  for (const [kmh, seconds, distance] of [
+    [220, 3, 80],
+    [spec.nosKmh, 4, 140],
+  ]) {
+    for (const hz of [20, 60, 120]) {
+      let p = { ...start, speed: kmh / 3.6 };
+      for (let i = 0; i < seconds * hz; i++)
+        p = advanceRide(p, { ...gas, brake: true }, 1 / hz, true, false, spec);
+      assert.equal(p.speed, 0);
+      assert(p.z > 0 && p.z < distance, String(p.z));
+    }
   }
 });
+
+test(
+  "server and client agree on every model's network speed limit",
+  { skip: !process.env.WORLD_QA_BACKEND },
+  () => {
+    const server = JSON.parse(
+      execFileSync(
+        "php",
+        [
+          "-r",
+          String.raw`
+    require 'app/Services/World/WorldVehicles.php';
+    $class = App\Services\World\WorldVehicles::class;
+    $limits = [];
+    foreach (array_keys($class::CAPACITY) as $model) $limits[$model] = $class::maxPoseSpeed($model);
+    echo json_encode($limits);
+  `,
+        ],
+        { cwd: process.env.WORLD_QA_BACKEND, encoding: "utf8" },
+      ),
+    );
+    for (const model of RIDE_MODELS) assert.equal(rideSpeedLimit(model), server[model], model);
+  },
+);
 
 test("the city edge warning gives more room to brake at high speed", () => {
   const car = { ...start, x: 650, yaw: Math.PI / 2 };
   const half = VEHICLE_DEFINITIONS["cung-velocity"].collision.half;
   assert(!approachingBoundary({ ...car, speed: 20 }, half));
-  assert(approachingBoundary({ ...car, speed: 220 / 3.6 }, half));
-  assert(!approachingBoundary({ ...car, speed: 220 / 3.6, yaw: -Math.PI / 2 }, half));
+  assert(
+    approachingBoundary({ ...car, speed: vehiclePerformance("cung-velocity").nosKmh / 3.6 }, half),
+  );
+  assert(
+    !approachingBoundary(
+      { ...car, speed: vehiclePerformance("cung-velocity").nosKmh / 3.6, yaw: -Math.PI / 2 },
+      half,
+    ),
+  );
 });
 
 test("published limits and sport classification match Cung Motor", () => {
@@ -100,9 +138,17 @@ test("published limits and sport classification match Cung Motor", () => {
   for (const v of cars) {
     const spec = vehiclePerformance(v.model);
     assert.equal(spec.sport, v.category === "Mobil sport", v.name);
+    let pose = start;
+    const times = [];
+    for (let frame = 1; frame <= 60 * 17 && times.length < 2; frame++) {
+      pose = advanceRide(pose, gas, 1 / 60, false, false, spec);
+      if (pose.speed * 3.6 >= (times.length ? 100 : 60) - 1e-6)
+        times.push((Math.round(frame / 6) / 10).toFixed(1).replace(".", ",") + " dtk");
+    }
+    assert.equal(times.length, 2, v.name);
     const label = spec.electric ? "Biasa · Listrik" : spec.sport ? "Sport" : "Biasa";
     assert(
-      doc.includes(["", v.name, label, spec.topKmh, spec.nosKmh, ""].join(" | ").trim()),
+      doc.includes(["", v.name, label, spec.topKmh, spec.nosKmh, ...times, ""].join(" | ").trim()),
       v.name,
     );
     (spec.sport ? sport : ordinary).push(spec.acceleration);
@@ -112,31 +158,157 @@ test("published limits and sport classification match Cung Motor", () => {
   assert.equal(rideCurvature(1, 0, false, true), rideCurvature(1, 0, false));
 });
 
-test("every sports gearbox signals one short upshift per gear, independent of Web Audio", () => {
-  for (const model of Object.keys(EXHAUST_TIPS)) {
-    const perf = vehiclePerformance(model);
+// In a working copy, catch asset/audio changes even when no speed or seat
+// changed. An exported source tree still runs the data and behavior tests.
+test("local car changes include an update to docs/mobil.md", () => {
+  const root = new URL("../", import.meta.url);
+  if (!existsSync(new URL(".git", root))) return;
+  const result = spawnSync(
+    "git",
+    [
+      "status",
+      "--porcelain=v1",
+      "--no-renames",
+      "-z",
+      "--untracked-files=all",
+      "--",
+      "docs/mobil.md",
+      "src/game/assets/cars/",
+      "src/game/showroom/models.ts",
+      "src/game/vehicles/",
+      "src/game/traffic/VehicleModel.tsx",
+      "src/game/traffic/VehicleExhaust.tsx",
+      "src/game/audio/*-engine*.ts",
+      "src/game/audio/ride-starter.ts",
+      "src/ui/hud/CarControls*",
+      "src/ui/hud/car-*",
+      "src/ui/hud/workshop-*",
+      "src/ui/hud/garasi-*",
+      "src/ui/hud/VehicleHud*",
+      "src/ui/hud/GarageVehicle*",
+      "src/ui/hud/ShowroomVehicle*",
+      "src/ui/hud/Workshop*",
+      "src/ui/hud/GarasiPanel*",
+      "src/ui/hud/VehicleSpecs*",
+      "public/assets/vehicles/garage/",
+      "public/assets/vehicles/showroom/",
+      "public/assets/vehicles/rims/",
+      "public/assets/vehicles/brakes/",
+      "public/assets/audio/engine/",
+    ],
+    { cwd: root, encoding: "utf8" },
+  );
+  if (result.error?.code === "ENOENT") return;
+  assert.equal(result.status, 0, result.stderr);
+  const files = result.stdout
+    .split("\0")
+    .filter(Boolean)
+    .map((entry) => entry.slice(3));
+  const car = files.find(
+    (path) => !/\/(?:mobil\.md|motorcycles\.ts|bike-fall\.ts|cung-eclipse\.[^/]+)$/.test(path),
+  );
+  if (car)
+    assert(
+      files.includes("docs/mobil.md"),
+      "Baca dan perbarui docs/mobil.md untuk perubahan di " + car,
+    );
+});
+
+test("docs/mobil.md matches every showroom ID, seat count, speed, gear and exhaust outlet", () => {
+  const doc = readFileSync(new URL("../docs/mobil.md", import.meta.url), "utf8");
+  const rows = doc
+    .split("## Mobil di Cung Motor")[1]
+    .split("###")[0]
+    .split("\n")
+    .filter((line) => line.startsWith("| ") && !line.startsWith("| ---"))
+    .slice(1)
+    .map((line) =>
+      line
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim().replaceAll("`", "")),
+    );
+  const cars = SHOWROOM_EXHIBITS.filter((v) => !bikeModel(v.model));
+  assert.equal(
+    rows.length,
+    cars.length,
+    "check for missing cars or obsolete entries in docs/mobil.md",
+  );
+  for (const { id, model, name } of cars) {
+    const spec = vehiclePerformance(model);
+    const { drive } = createGearbox(rideEngineKind(model), 0, spec.topKmh, model);
+    const first = Math.round(drive.up[0] * spec.topKmh * 10) / 10;
+    for (const [i, threshold] of drive.up.entries()) {
+      assert(threshold > (drive.up[i - 1] ?? 0) && threshold < 1, name);
+    }
+    const expected = [
+      name,
+      id,
+      model,
+      VEHICLE_DEFINITIONS[model].seats.length,
+      spec.topKmh,
+      spec.nosKmh,
+      spec.electric ? "D" : drive.up.length + 1,
+      spec.electric ? "—" : drive.cut * 1000,
+      spec.electric ? "—" : String(first).replace(".", ","),
+      EXHAUST_TIPS[model]?.length ?? 0,
+    ];
+    assert.deepEqual(
+      rows.find((row) => row[1] === id),
+      expected.map(String),
+      name,
+    );
+  }
+});
+
+test("all combustion cars shift earlier, once per gear, independent of Web Audio", () => {
+  for (const [model, stock] of variants) {
+    const perf = vehiclePerformance(model, stock);
+    if (perf.electric) continue;
     for (const hz of [20, 60, 120]) {
-      const box = createGearbox(rideEngineKind(model), 0, perf.topKmh);
+      const box = createGearbox(rideEngineKind(model), 0, perf.topKmh, model);
+      assert(box.drive.cut >= 0.11 && box.drive.cut <= 0.3, model);
       let p = start;
       const pulses = [];
-      for (let i = 0; i < hz * 12; i++) {
+      for (let i = 0; i < hz * 17; i++) {
         p = advanceRide(p, gas, 1 / hz, false, false, perf);
-        const before = box.gear;
+        const { gear, rpm } = box;
         stepGearbox(box, p.speed, 1, false, 1 / hz);
         if (box.upshiftAge === 0) {
-          assert.equal(box.gear, before + 1);
+          assert.equal(box.gear, gear + 1);
+          assert(rpm >= RIDE_REDLINE && box.load === 0, model);
+          if (gear === 0) assert(p.speed * 3.6 < 0.275 * perf.topKmh, model);
           pulses.push(box.gear);
         }
       }
-      assert.deepEqual(pulses, [1, 2, 3], model);
+      assert(box.drive.up.length >= 3, model);
+      assert.deepEqual(
+        pulses,
+        box.drive.up.map((_, i) => i + 1),
+        model,
+      );
+      const joining = createGearbox(box.kind, p.speed, perf.topKmh, model);
+      assert.equal(joining.upshiftAge, Infinity);
+      assert.equal(joining.gear, box.drive.up.length);
       for (const speed of [p.speed, 14, 6, 0, -3]) {
         stepGearbox(box, speed, 0, true, 1 / hz);
-        assert(box.upshiftAge > 0.17);
+        assert(box.upshiftAge > 0.19);
       }
-      const joining = createGearbox(box.kind, p.speed, perf.topKmh);
-      assert.equal(joining.upshiftAge, Infinity);
-      assert.equal(joining.gear, 3);
+      assert.equal(box.gear, 0);
     }
+  }
+});
+
+test("coasting, braking and reversing never trigger an upshift even at redline", () => {
+  for (const [speed, throttle, brake] of [
+    [20, 0, false],
+    [20, 1, true],
+    [-20, 1, false],
+  ]) {
+    const box = createGearbox("car", 0);
+    for (let i = 0; i < 120; i++) stepGearbox(box, speed, throttle, brake, 1 / 60);
+    assert.equal(box.gear, 0);
+    assert.equal(box.upshiftAge, Infinity);
   }
 });
 

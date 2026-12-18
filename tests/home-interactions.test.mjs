@@ -1,0 +1,130 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { BUILTINS, STARTER_LAYOUT, placementIssue } from "../src/game/home/design.ts";
+import { HOME_ORIGIN, HOME_BED, HOME_SCREENS, homeRoom } from "../src/game/home/model.ts";
+import { homeDistance, homeInteractions } from "../src/game/home/interaction-layout.ts";
+import { nearbyHomeSeat } from "../src/game/home/seats.ts";
+import { createHomeBedMotion } from "../src/game/home/bed-motion.ts";
+import { benchSitPose, PLAYER_VISUAL_DROP } from "../src/game/world/street-props.ts";
+
+const level = 5;
+const upstairs = homeRoom(level).loft.y;
+const [ox, , oz] = HOME_ORIGIN;
+const starter = homeInteractions({ ...STARTER_LAYOUT, level });
+const point = ([x, y, z]) => ({ x, y, z });
+const standing = ([x, y, z]) => [x, y + PLAYER_VISUAL_DROP, z];
+function check(actual, expected) {
+  for (let i = 0; i < 3; i++)
+    assert.ok(Math.abs(actual[i] - expected[i]) < 1e-7, `${actual} != ${expected}`);
+}
+
+function moved(itemId, rotation) {
+  const placements = STARTER_LAYOUT.placements.map((p) =>
+    p.itemId === itemId ? { ...p, rotation, x: 2, z: -6, floor: 1 } : p,
+  );
+  const movedItem = placements.find((p) => p.itemId === itemId);
+  assert.equal(placementIssue(movedItem, level, placements), "");
+  return { level, placements };
+}
+
+test("all four rotations carry the chair, sofa seats, exits and monitor prompt upstairs", () => {
+  // Expected local +Z directions in room coordinates.
+  for (const [turn, [fx, fz]] of [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ].entries()) {
+    const at = (x, z, h = 0) => [ox + 2 + x * fz + z * fx, upstairs + h, oz - 6 - x * fx + z * fz];
+    const sofa = homeInteractions(moved("sofa", turn));
+    const pc = homeInteractions(moved("computer", turn));
+    for (const [i, sign] of [-1, 1].entries()) {
+      const seat = sofa.seats[i];
+      check(seat.position, at(sign * 0.5, 0.04));
+      check(seat.standPosition, at(sign * 1.62, 0.55));
+      check([Math.sin(seat.yaw), 0, Math.cos(seat.yaw)], [fx, 0, fz]);
+      assert.equal(nearbyHomeSeat(point(standing(seat.standPosition)), sofa.seats), seat);
+    }
+    const chair = pc.seats.find((s) => s.id === "home-computer-chair");
+    check(chair.position, at(0.14, 0.45));
+    check(chair.standPosition, at(0.14, 1.45));
+    check([Math.sin(chair.yaw), 0, Math.cos(chair.yaw)], [-fx, 0, -fz]);
+    const monitor = HOME_SCREENS.computer;
+    check(
+      pc.monitor,
+      at(
+        monitor.center[0],
+        monitor.center[2] - 0.45,
+        monitor.center[1] + monitor.height / 2 + 0.23,
+      ),
+    );
+    assert.equal(nearbyHomeSeat(point(standing(chair.standPosition)), pc.seats), chair);
+    assert.equal(
+      nearbyHomeSeat(point(standing([chair.position[0], 0, chair.position[2]])), pc.seats),
+      undefined,
+    );
+    for (const rig of ["explorer", "base"]) {
+      const pose = benchSitPose(chair, rig);
+      assert.equal(nearbyHomeSeat(pose, pc.seats), chair);
+      assert.ok(pose.y > upstairs + PLAYER_VISUAL_DROP);
+    }
+  }
+});
+
+test("the sleeper lies towards the pillow and wakes at a reserved exit after turning the bed", () => {
+  const { bed } = homeInteractions(moved("bed", 1));
+  check(bed.position, [ox + 2, upstairs, oz - 6]);
+  assert.equal(homeDistance(standing(starter.bed.position), bed.position), Infinity);
+  for (const [x, z] of [
+    [2, -4.5],
+    [2, -7.5],
+    [3.6, -6],
+  ]) {
+    const motion = createHomeBedMotion(
+      { x: ox + x, y: upstairs + PLAYER_VISUAL_DROP, z: oz + z },
+      bed,
+    );
+    const pose = motion.update(6);
+    assert.equal(pose.lying && pose.ready, true);
+    assert.equal(pose.yaw, Math.PI / 2);
+    assert.ok(homeDistance(Object.values(pose.position), bed.position) < 0.13);
+    check(Object.values(pose.position), [
+      ox + 2.12,
+      upstairs + PLAYER_VISUAL_DROP + HOME_BED.top + 0.01,
+      oz - 6,
+    ]);
+    check(Object.values(motion.floorEdge), [ox + 3.55, upstairs + PLAYER_VISUAL_DROP, oz - 6]);
+  }
+});
+
+test("changing floors separates the TV from the sofa, and a new layout refreshes the camera once", () => {
+  const state = moved("tv", 2);
+  const first = homeInteractions(state);
+  assert.equal(first.tvOnSofaFloor, false);
+  assert.equal(first.tvView, null);
+  assert.equal(homeInteractions({ ...state }).seats[0], first.seats[0]);
+  check(first.tv, [ox + 2, upstairs, oz - 6.85]);
+  const paired = homeInteractions({
+    level,
+    placements: state.placements.map((p) =>
+      p.itemId === "sofa" ? { ...p, floor: 1, rotation: 0, x: 1, z: -8.5 } : p,
+    ),
+  });
+  assert.equal(paired.tvOnSofaFloor, true);
+  assert.notEqual(paired.seats[0], first.seats[0]);
+  check(paired.tvView.focus, [ox + 1, upstairs, oz - 8.1]);
+  const angle = Math.atan2(-1, -2.1 + HOME_SCREENS.tv.center[2]);
+  assert.ok(Math.abs(paired.tvView.yaw - angle) < 1e-7);
+  assert.equal(starter.tvView.yaw, Math.PI / 2);
+});
+
+test("a pre-upgrade layout resolves all default private interactions", () => {
+  const legacy = homeInteractions({
+    level: 1,
+    placements: STARTER_LAYOUT.placements.filter((p) => !BUILTINS.includes(p)),
+  });
+  assert.deepEqual(legacy.seats, starter.seats);
+  assert.deepEqual(legacy.wardrobe, starter.wardrobe);
+  assert.deepEqual(legacy.bed.position, starter.bed.position);
+  assert.deepEqual(legacy.tv, starter.tv);
+});

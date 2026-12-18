@@ -28,6 +28,7 @@ import {
 import { avatarSurfaceY } from "@/game/avatar/grounding";
 import { ROAD_STYLE } from "@/game/world/road-surfaces";
 import { PLAYER_VISUAL_DROP } from "@/game/world/street-props";
+import { isHomeRoom } from "@/game/home/model";
 import { useGame } from "@/state/game-store";
 import { resolveObjective } from "@/game/editor/resolve";
 import { worldLandmarkFor } from "@/game/world/landmarks";
@@ -220,11 +221,12 @@ export function QuestGuidance() {
     if (player.current) player.current.getWorldPosition(livePosition);
     else livePosition.fromArray(useGame.getState().playerPos);
     // A ground-level marker floats over the swimmer's head below street level.
-    const water = target.realm === "WORLD" ? waterAt(livePosition.x, livePosition.z) : null;
+    const outdoors = target.realm === "WORLD" && !isHomeRoom(livePosition.x, livePosition.z);
+    const water = outdoors ? waterAt(livePosition.x, livePosition.z) : null;
     const inWater = water && livePosition.y - PLAYER_VISUAL_DROP < water.surface;
     livePosition.y = inWater
       ? water.surface + 0.025
-      : guidanceGroundY(target.realm === "WORLD" ? 0 : livePosition.y - PLAYER_VISUAL_DROP);
+      : guidanceGroundY(outdoors ? 0 : livePosition.y - PLAYER_VISUAL_DROP);
     const delta = Math.min(rawDelta, 0.05);
     // Teleports/realm changes must not leave a trail across the world.
     const reset =
@@ -276,7 +278,7 @@ export function QuestGuidance() {
         groundPoint.z = feet.current.position.z + cos * along;
         // Include raised crosswalk / loading-bay paint as well as the paving itself.
         const y =
-          target.realm === "WORLD" && !inWater
+          outdoors && !inWater
             ? Math.max(0.13, avatarSurfaceY(groundPoint) + 0.025) - feet.current.position.y
             : 0;
         const p = route && routeSample(route.points, along * 2);

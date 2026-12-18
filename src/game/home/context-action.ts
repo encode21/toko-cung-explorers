@@ -3,30 +3,44 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useProlog } from "@/game/prolog/store";
 import { usePulang } from "@/game/prolog/pulang/steps";
-import { HOME_SPOTS, homeWorld, nearHomeSpot } from "./model";
+import { useHomeDesign } from "./design-store";
+import { homeDistance, homeInteractions } from "./interaction-layout";
 import { useHome } from "./store";
 
 const PROLOG_HOME_PRIORITY_STEPS = new Set(["window", "box", "sleep"]);
 
-/** Interactive actions on non-prolog home furniture, such as the bedroom wardrobe. */
+/** The television can also be used independently of the sofa, even on a separate storey. */
 export function homeContextActions(): ContextAction[] {
   const home = useHome.getState();
-  if (!home.inside || home.leaving || usePulang.getState().sleepMotion) return [];
+  const design = useHomeDesign.getState();
+  if (!home.inside || home.leaving || design.editing || usePulang.getState().sleepMotion) return [];
   const pos = useGame.getState().playerPos;
-  if (!nearHomeSpot(pos, HOME_SPOTS.wardrobe, 1.65)) return [];
-  const [wx, , wz] = homeWorld(HOME_SPOTS.wardrobe);
+  const { wardrobe, tv } = homeInteractions(design);
   const prolog = useProlog.getState().data;
   const priorityStep =
     prolog?.version === 2 && !prolog.completedAt && PROLOG_HOME_PRIORITY_STEPS.has(prolog.step);
-  return [
-    {
+  const actions: ContextAction[] = [];
+  const wardrobeDistance = homeDistance(pos, wardrobe);
+  if (wardrobeDistance <= 1.65)
+    actions.push({
       id: "home:wardrobe",
       label: "Pakaian",
       title: "Lemari",
       priority: priorityStep ? 1 : 0,
-      distance: Math.hypot(pos[0] - wx, pos[2] - wz),
+      distance: wardrobeDistance,
       busy: false,
       execute: () => useHud.getState().setSheet("appearance"),
-    },
-  ];
+    });
+  const tvDistance = homeDistance(pos, tv);
+  if (tvDistance <= 1.5)
+    actions.push({
+      id: "home:tv",
+      label: home.tvOn ? "Matikan TV" : "Nyalakan TV",
+      title: "Televisi",
+      priority: priorityStep ? 1 : 0,
+      distance: tvDistance,
+      busy: false,
+      execute: () => useHome.setState((s) => ({ tvOn: !s.tvOn })),
+    });
+  return actions;
 }

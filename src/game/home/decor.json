@@ -1,0 +1,47 @@
+{
+  "items": [
+    {"id":"lounge","label":"Kursi Terakota","category":"furniture","mount":"floor","price":85,"size":[1,0.95,1],"starter":1},
+    {"id":"bench","label":"Sofa Matcha","category":"furniture","mount":"floor","price":160,"size":[2,0.95,0.95]},
+    {"id":"table","label":"Meja Bistro","category":"furniture","mount":"floor","price":80,"size":[1.15,0.8,0.78]},
+    {"id":"bookcase","label":"Rak Pustaka","category":"furniture","mount":"floor","price":120,"size":[1.25,0.45,1.9]},
+    {"id":"coffee","label":"Meja Kopi","category":"furniture","mount":"floor","price":55,"size":[0.92,0.47,0.46],"starter":1},
+    {"id":"nightstand","label":"Nakas Senja","category":"furniture","mount":"floor","price":65,"size":[0.65,0.6,1.12],"starter":1},
+    {"id":"palm","label":"Palem Tropis","category":"decor","mount":"floor","price":45,"size":[0.85,0.85,1.5],"starter":1},
+    {"id":"vase","label":"Vas Ilalang","category":"decor","mount":"floor","price":35,"size":[0.6,0.6,1.05],"starter":1},
+    {"id":"lamp","label":"Lampu Madu","category":"decor","mount":"floor","price":60,"size":[0.6,0.6,1.7]},
+    {"id":"stereo","label":"Stereo Retro","category":"electronics","mount":"floor","price":175,"size":[1.4,0.55,0.95]},
+    {"id":"fridge","label":"Kulkas Mint","category":"electronics","mount":"floor","price":190,"size":[0.85,0.8,1.85]},
+    {"id":"fan","label":"Kipas Angin","category":"electronics","mount":"floor","price":70,"size":[0.6,0.6,1.3]},
+    {"id":"towel","label":"Rak Handuk","category":"decor","mount":"wall","mountHeight":1.1,"price":65,"size":[1,0.28,0.64],"starter":1},
+    {"id":"sink","label":"Wastafel","category":"furniture","mount":"wall","mountHeight":0.5,"price":110,"size":[0.86,0.52,0.64]},
+    {"id":"painting","label":"Lukisan Senja","category":"decor","mount":"wall","mountHeight":1.3,"price":95,"size":[1.24,0.08,0.86],"starter":1},
+    {"id":"plaster","label":"Krem Hangat","category":"wall","mount":"paint","price":0,"color":"#f3e8d6","starter":1},
+    {"id":"sage","label":"Hijau Sage","category":"wall","mount":"paint","price":70,"color":"#95b9aa"},
+    {"id":"blush","label":"Persik","category":"wall","mount":"paint","price":70,"color":"#e8b6a1"},
+    {"id":"blue","label":"Biru Teduh","category":"wall","mount":"paint","price":70,"color":"#819bb7"},
+    {"id":"honey","label":"Kuning Madu","category":"wall","mount":"paint","price":70,"color":"#e7c47f"},
+    {"id":"oak","label":"Parket Oak","category":"floor","mount":"flooring","price":0,"starter":1},
+    {"id":"walnut","label":"Kayu Kenari","category":"floor","mount":"flooring","price":110},
+    {"id":"chess","label":"Ubin Catur","category":"floor","mount":"flooring","price":90},
+    {"id":"porcelain","label":"Marmer Putih","category":"floor","mount":"flooring","price":130},
+    {"id":"bed","label":"Kasur","category":"furniture","mount":"floor","price":0,"size":[2,2.2,1.4],"starter":1,"builtin":true,"access":[[0,1.55,0.84,0.84]]},
+    {"id":"wardrobe","label":"Lemari","category":"furniture","mount":"floor","price":0,"size":[1.72,0.84,2.56],"starter":1,"builtin":true,"access":[[0,0.745,0.84,0.84]]},
+    {"id":"sofa","label":"Sofa TV","category":"furniture","mount":"floor","price":0,"size":[2.24,0.98,0.96],"starter":1,"builtin":true,"access":[[-1.62,0.55,0.84,0.84],[1.62,0.55,0.84,0.84]]},
+    {"id":"tv","label":"Televisi","category":"electronics","mount":"floor","price":0,"size":[2.35,0.71,1.46],"starter":1,"builtin":true,"access":[[0.96,0.85,0.84,0.84]]},
+    {"id":"computer","label":"Komputer","category":"electronics","mount":"floor","price":0,"size":[2.02,1.8,1.51],"starter":1,"builtin":true,"access":[[0.14,1.45,0.84,0.84]]}
+  ],
+  "reserved": [
+    [4.6,-3.6,1,1],
+    [1.2,1.6,1.4,1.4]
+  ],
+  "initial": [
+    {"id":"00000000-0000-4000-8000-000000000001","itemId":"coffee","x":-4.53,"z":0.72,"floor":0,"rotation":1},
+    {"id":"00000000-0000-4000-8000-000000000002","itemId":"nightstand","x":-1.38,"z":-4.15,"floor":0,"rotation":0},
+    {"id":"00000000-0000-4000-8000-000000000003","itemId":"palm","x":5.5,"z":-1.55,"floor":0,"rotation":0},
+    {"id":"00000000-0000-4000-8000-000000000004","itemId":"bed","x":0.2,"z":-3.4,"floor":0,"rotation":0},
+    {"id":"00000000-0000-4000-8000-000000000005","itemId":"wardrobe","x":2.61,"z":-4.53,"floor":0,"rotation":0},
+    {"id":"00000000-0000-4000-8000-000000000006","itemId":"sofa","x":-3.27,"z":0.72,"floor":0,"rotation":3},
+    {"id":"00000000-0000-4000-8000-000000000007","itemId":"tv","x":-5.5,"z":0.72,"floor":0,"rotation":1},
+    {"id":"00000000-0000-4000-8000-000000000008","itemId":"computer","x":-5.02,"z":-2.72,"floor":0,"rotation":1}
+  ]
+}

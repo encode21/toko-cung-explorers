@@ -23,6 +23,7 @@ export const RIDE_MODELS = [
   "cung-velocity",
   "cung-raptor",
   "cung-m4-csl",
+  "cung-supra",
   "cung-imperial",
   "cung-eclipse",
   // Kendaraan niaga Cung Niaga, dipanggil dari Garasi setelah dibeli.
@@ -66,6 +67,9 @@ export const vehicleBase = (kind: VehicleKind) => GARASI_BASE[kind] ?? kind;
 const SHOWROOM_CAR_SPECS = {
   "cung-velocity": {
     size: [2.32, 1.4035, 5.508],
+    roof: 0,
+    hinge: [0.94, 0.9, 1.135],
+    grip: [0.19, 0.831, 0.485],
     wheelRadius: 0.4278,
     track: 1.0105,
     front: { track: 1.0192, radius: 0.4046 },
@@ -75,8 +79,25 @@ const SHOWROOM_CAR_SPECS = {
     doorWidth: 1.736,
     lights: { x: 0.886, y: 0.72, z: 2.094, round: false },
   },
+  "cung-supra": {
+    size: [2.135, 1.503, 5.326],
+    roof: 1.459,
+    hinge: [0.985, 0, 0.742],
+    grip: [0.172, 0.842, 0.13],
+    wheelRadius: 0.3845,
+    track: 0.90078,
+    front: { track: 0.89488, radius: 0.3845 },
+    axles: [-1.46662, 1.52928],
+    cushion: [0.405, 0.378, -0.046],
+    cabin: [-0.85, 0.895],
+    doorWidth: 1.59,
+    lights: { x: 0.685, y: 0.707, z: 2.463, round: false },
+  },
   "cung-m4-csl": {
     size: [2.1, 1.676, 5.36],
+    roof: 1.603,
+    hinge: [0.974, 0, 0.883],
+    grip: [0.22, 0.8, 0.125],
     wheelRadius: 0.411,
     track: 0.866,
     axles: [-1.478, 1.706],
@@ -89,6 +110,9 @@ const SHOWROOM_CAR_SPECS = {
   string,
   {
     size: Vec3;
+    roof: number;
+    hinge: Vec3;
+    grip: Vec3;
     wheelRadius: number;
     track: number;
     front?: { track: number; radius: number };
@@ -106,10 +130,11 @@ function showroomCarDefinition(model: keyof typeof SHOWROOM_CAR_SPECS): VehicleD
   const [width, height, length] = size;
   const [halfSeat, y, z] = spec.cushion;
   const dihedral = model === "cung-velocity";
+  const [gripX, gripY, gripZ] = spec.grip;
   const front = "front" in spec ? spec.front : { track, radius: wheelRadius };
   return {
     size,
-    roof: dihedral ? 0 : 1.603,
+    roof: spec.roof,
     collision: { half: [width / 2, (height - 0.22) / 2, length / 2], centerY: (height + 0.22) / 2 },
     cabin,
     wheels: [-1, 1].flatMap((side) => [
@@ -123,19 +148,14 @@ function showroomCarDefinition(model: keyof typeof SHOWROOM_CAR_SPECS): VehicleD
       return {
         cushion: [x, y, z],
         door: [side * (width / 2 + 0.67), 0.93, z],
-        hinge: dihedral ? [side * 0.94, 0.9, 1.135] : [side * 0.974, 0, 0.883],
+        hinge: [side * spec.hinge[0], spec.hinge[1], spec.hinge[2]],
         ...(dihedral && { hingeAxis: [-side * 0.85, 0.5, 0.13] as Vec3 }),
         doorWidth,
         foot: [x, y - 0.45, z + 0.47],
-        grips: dihedral
-          ? [
-              [x - 0.19, 0.831, 0.485],
-              [x + 0.19, 0.831, 0.485],
-            ]
-          : [
-              [x - 0.22, y + 0.37, z + 0.22],
-              [x + 0.22, y + 0.37, z + 0.22],
-            ],
+        grips: [
+          [x - gripX, gripY, gripZ],
+          [x + gripX, gripY, gripZ],
+        ],
       };
     }),
   };
@@ -247,7 +267,8 @@ function definition(model: VehicleKind): VehicleDefinition {
   if (model === "viar") return viarDefinition();
   if (isMotorcycle(model)) return motorcycleDefinition(model);
   if (model === "cung-imperial") return dawnDefinition();
-  if (model === "cung-velocity" || model === "cung-m4-csl") return showroomCarDefinition(model);
+  if (model === "cung-velocity" || model === "cung-m4-csl" || model === "cung-supra")
+    return showroomCarDefinition(model);
   const blueprint = carBlueprint(model);
   if (blueprint) return blueprintDefinition(blueprint);
   const kind = vehicleBase(model);

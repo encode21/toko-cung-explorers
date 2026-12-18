@@ -511,7 +511,8 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
         ? Math.min(top, (kind === "cung-velocity" ? 115 : 100) / 3.6)
         : top;
       const speeds = new Set([15, Math.min(27, limit), limit]);
-      if (kind === "cung-velocity" && !bends.includes(route)) speeds.add(220 / 3.6);
+      if (kind === "cung-velocity" && !bends.includes(route))
+        speeds.add(vehiclePerformance("cung-velocity").nosKmh / 3.6);
       for (const speed of speeds) {
         const lookAhead = speed > 100 / 3.6 ? 5 : 3;
         const [x, z] = points[0];
@@ -549,7 +550,7 @@ test("Semanggi: ride through all ramps and both roads with real Rapier railings 
   }
 });
 
-test("a Spider at 220 km/h stops on the near side of a thin barrier at 20 fps", async (t) => {
+test("a Spider at maximum NOS speed stops on the near side of a thin barrier at 20 fps", async (t) => {
   await rapier.init();
   const world = new rapier.World({ x: 0, y: 0, z: 0 });
   t.after(() => world.free());
@@ -560,7 +561,16 @@ test("a Spider at 220 km/h stops on the near side of a thin barrier at 20 fps", 
   const s = setup(null, world);
   const model = "cung-velocity";
   const front = VEHICLE_DEFINITIONS[model].collision.half[2];
-  const v = driver({ x: 0, y: 0, z: -front - 2.9, yaw: 0, speed: 220 / 3.6 }, model);
+  const v = driver(
+    {
+      x: 0,
+      y: 0,
+      z: -front - 2.9,
+      yaw: 0,
+      speed: vehiclePerformance("cung-velocity").nosKmh / 3.6,
+    },
+    model,
+  );
   const scene = s.mount(v);
   s.useVehicleInput.setState({ throttle: 1, boostVehicleId: v.id, boostUntil: 2200 });
   scene.frame(0.05);
@@ -659,7 +669,12 @@ test("a pedestrian hit uses the pedestrian reaction and carries speed to the dri
   assert.equal(hit.npc.vz, 19 * 0.8);
   scene.unmount();
 
-  const fast = s.mount(driver({ ...city, yaw: 0.8, speed: 220 / 3.6 }, "cung-velocity"));
+  const fast = s.mount(
+    driver(
+      { ...city, yaw: 0.8, speed: vehiclePerformance("cung-velocity").nosKmh / 3.6 },
+      "cung-velocity",
+    ),
+  );
   fast.frame();
   const { vx, vz } = s.effects.at(-1).npc;
   assert(Math.hypot(vx, vz) <= 30, "impact must pass the remote impulse check");
@@ -699,12 +714,12 @@ test("a bike hitting a wall throws the driver and any pillion onto clear ground 
 });
 
 test("the mounted driver's physics and gearbox follow the model and factory trim", () => {
-  for (const [kind, stockColor] of [
-    ["cung-velocity"],
-    ["city-car"],
-    ["sedan"],
-    ["truck", "#d6c471"],
-    ["pickup", "#d9dee0"],
+  for (const [kind, stockColor, expectedShifts] of [
+    ["cung-velocity", undefined, [2, 3, 4, 5, 6, 7]],
+    ["city-car", undefined, []],
+    ["sedan", undefined, [2, 3, 4, 5, 6]],
+    ["truck", "#d6c471", [2, 3, 4, 5]],
+    ["pickup", "#d9dee0", [2, 3, 4, 5]],
   ]) {
     const spec = vehiclePerformance(kind, stockColor);
     const s = setup(null);
@@ -719,8 +734,7 @@ test("the mounted driver's physics and gearbox follow the model and factory trim
       if (box.upshiftAge === 0) shifts.push(box.gear + 1);
     }
     assert(Math.abs(speed() - spec.topKmh) < 0.001, kind);
-    if (spec.sport) assert.deepEqual(shifts, [2, 3, 4]);
-    if (spec.electric) assert.deepEqual(shifts, []);
+    assert.deepEqual(shifts, expectedShifts, kind);
     s.useVehicleInput.setState({ boostVehicleId: v.id, boostUntil: 2200 });
     for (let i = 0; i < 44; i++) scene.frame(0.05);
     assert(Math.abs(speed() - spec.nosKmh) < 0.001, kind);
@@ -731,7 +745,7 @@ test("the mounted driver's physics and gearbox follow the model and factory trim
 test("remote sport shifts follow rising packets without a burst on join or teleport", () => {
   const s = setup(null);
   const top = vehiclePerformance("sport").topKmh / 3.6;
-  const initial = top * 0.25;
+  const initial = 43.2 / 3.6 - 3; // 3 m/s below the GT-R’s first upshift.
   const v = driver({ ...city, speed: initial }, "sport");
   v.occupants[0].connectionId = "remote";
   const scene = s.mount(v);
@@ -748,20 +762,33 @@ test("remote sport shifts follow rising packets without a burst on join or telep
   s.driverPoses.set(v.id, { ...city, x: city.x + 55, speed: top });
   scene.frame();
   assert.equal(box().upshiftAge, Infinity);
-  assert.equal(box().gear, 3);
+  assert.equal(box().gear, 5);
   scene.unmount();
 });
 
 test("two packets of NOS travel are smoothed while a real teleport snaps", () => {
   const s = setup(null);
-  const v = driver({ ...city, speed: 220 / 3.6 }, "cung-velocity");
+  const v = driver(
+    { ...city, speed: vehiclePerformance("cung-velocity").nosKmh / 3.6 },
+    "cung-velocity",
+  );
   v.occupants[0].connectionId = "remote";
   const scene = s.mount(v);
   scene.frame();
-  s.driverPoses.set(v.id, { ...v.pose, z: city.z + 12 });
+  const travel = v.pose.speed * 0.2;
+  s.driverPoses.set(v.id, { ...v.pose, z: city.z + travel });
   scene.frame();
   const { z } = s.renderedVehicles.get(v.id);
-  assert(z > city.z && z < city.z + 12);
+  assert(z > city.z && z < city.z + travel);
+  // Let the remaining frames of the 10 Hz interval elapse before the next packet.
+  for (let i = 1; i < 6; i++) scene.frame();
+  let pose = { ...v.pose, z: city.z + travel };
+  for (let i = 0; i < 2; i++) {
+    pose = model.advanceRide(pose, { throttle: 0, brake: true, steer: 0 }, 0.05);
+  }
+  s.driverPoses.set(v.id, pose);
+  scene.frame();
+  assert(s.renderedVehicleMotion.get(v.id).braking, "remote brake lights at full NOS speed");
   s.driverPoses.set(v.id, { ...v.pose, z: city.z + 55 });
   scene.frame();
   assert.equal(s.renderedVehicles.get(v.id).z, city.z + 55);

@@ -24,6 +24,8 @@ import { MobilityHud } from "./MobilityHud";
 import { FishingHud } from "./FishingHud";
 import { EasyJobsHud } from "./EasyJobsHud";
 import { PasarHud } from "./PasarHud";
+import { KebunHud } from "./KebunHud";
+import { GardenShortcut, KebunRuntime } from "./GardenShortcut";
 import { StaffRuntime } from "@/game/staff/StaffRuntime";
 import { DisasterAlert } from "./DisasterAlert";
 import { DailyRecapCard } from "./DailyRecapCard";
@@ -55,6 +57,7 @@ import { EnergyRuntime } from "@/game/energy/EnergyRuntime";
 import { PlayerStatus } from "./PlayerStatus";
 import { UtilityBar } from "@/ui/hud/UtilityBar";
 import { WeatherShortcut } from "./WeatherShortcut";
+import { HomeEditor, HomeEditShortcut } from "./HomeEditor";
 import { HomeGameShortcut } from "./HomeGamePanel";
 import { ActionDock } from "@/ui/hud/ActionDock";
 import { useFeedSources } from "@/ui/hud/EventFeed";
@@ -111,6 +114,7 @@ export function Hud() {
   return (
     <>
       {/* Keep dungeon transitions and completion effects mounted independently of detail panels. */}
+      <HomeEditor />
       <SpendingNotice />
       <DungeonHud />
       <MountainRuntime />
@@ -154,8 +158,14 @@ export function Hud() {
             {playing && !sheet && !inWarung && (
               <>
                 {!dungeon && <ClubMusicControls />}
-                <div className="mmo-map-controls">
-                  {inHome && !visiting && !dungeon && <HomeGameShortcut />}
+                <div className="mmo-map-controls" data-home={inHome || undefined}>
+                  {inHome && !visiting && !dungeon && (
+                    <>
+                      <HomeEditShortcut />
+                      <GardenShortcut />
+                      <HomeGameShortcut />
+                    </>
+                  )}
                   <WeatherShortcut />
                   {!inHome && !inShowroom && (
                     <span className="relative shrink-0">
@@ -191,6 +201,8 @@ export function Hud() {
           <FishingHud />
           <EasyJobsHud />
           <PasarHud />
+          <KebunRuntime />
+          <KebunHud />
           <TruckHud />
         </div>
         {playing && !visiting && !inWarung && <BromoHud />}

@@ -7,6 +7,7 @@ export const SHOWROOM_MODELS = {
   "cung-velocity": { name: "McLaren Spider", category: "Mobil sport", color: "#dc0000" },
   "cung-raptor": { name: "Ford F-150 Raptor", category: "Pikap kabin ganda", color: "#73777c" },
   "cung-m4-csl": { name: "BMW M4 CSL 2023", category: "Mobil sport", color: "#6b7680" },
+  "cung-supra": { name: "Toyota Supra MK4 1994", category: "Mobil sport", color: "#b51d28" },
   "cung-imperial": { name: "Rolls-Royce Dawn 2016", category: "Mobil mewah", color: "#4f5c66" },
   "cung-eclipse": { ...MOTORCYCLES["cung-eclipse"], category: "Motor sport" },
 } as const;
@@ -38,6 +39,13 @@ export const SHOWROOM_EXHIBITS = [
     model: "cung-m4-csl",
     kind: "showroom",
     ...MOTOR_STANDS.bmw,
+  },
+  {
+    ...SHOWROOM_MODELS["cung-supra"],
+    id: "cung-supra",
+    model: "cung-supra",
+    kind: "showroom",
+    ...MOTOR_STANDS.supra,
   },
   {
     ...SHOWROOM_MODELS["cung-imperial"],

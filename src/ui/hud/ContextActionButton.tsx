@@ -3,6 +3,9 @@ import {
   BedDouble,
   Bike,
   CarFront,
+  ShoppingBasket,
+  Sprout,
+  Timer,
   Hand,
   LoaderCircle,
   Monitor,
@@ -11,6 +14,7 @@ import {
   Shirt,
   ShoppingCart,
   Store,
+  Tv,
 } from "lucide-react";
 import { useContextActions } from "@/hooks/use-context-action";
 import { useVehicleBoarding } from "@/game/vehicles/runtime";
@@ -22,6 +26,7 @@ import {
   type ContextAction,
 } from "@/game/interactions/context-action";
 import { WorldActionAnchor } from "./WorldActionAnchor";
+import { SeedControls } from "./SeedControls";
 import { ContextPanel } from "./ContextPanel";
 import { NpcQuestionIcon } from "./NpcQuestionIcon";
 import { useTouchControls } from "@/hooks/use-touch";
@@ -68,10 +73,14 @@ function OverheadAction({
           >
             {busy ? (
               <LoaderCircle className="animate-spin" aria-hidden />
+            ) : action.id === "kebun:shop" ? (
+              <Sprout aria-hidden />
             ) : action.label === "Bicara" ? (
               <NpcQuestionIcon />
             ) : action.id === "home:computer" ? (
               <Monitor aria-hidden />
+            ) : action.id === "home:tv" ? (
+              <Tv aria-hidden />
             ) : vehicle || action.id === "showroom:gear" ? (
               <ShoppingCart aria-hidden />
             ) : (
@@ -91,7 +100,24 @@ function OverheadAction({
   );
 }
 
-function ContextObjectIcon({ id, label, vehicleIcon }: ContextAction) {
+function ContextObjectIcon({ id, label, vehicleIcon, homeDoor }: ContextAction) {
+  if (homeDoor) {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M4 10.5 14 3a1.7 1.7 0 0 1 2 0l10 7.5M23.5 9v14a2 2 0 0 1-2 2H8" />
+        <path d={homeDoor === "enter" ? "M2 17h15m-4-4 4 4-4 4" : "M17 17H2m4-4-4 4 4 4"} />
+      </svg>
+    );
+  }
   if (id === "pulang:window") {
     const opening = label === "Buka";
     return (
@@ -118,6 +144,10 @@ function ContextObjectIcon({ id, label, vehicleIcon }: ContextAction) {
     );
   }
   if (id === "pulang:box") return <PackageOpen aria-hidden />;
+  if (id === "kebun:garage") return <CarFront aria-hidden />;
+  if (id.startsWith("kebun:plant:")) return <Sprout aria-hidden />;
+  if (id.startsWith("kebun:grow:")) return <Timer aria-hidden />;
+  if (id.startsWith("kebun:harvest:")) return <ShoppingBasket aria-hidden />;
   if (id === "pulang:bed") return <BedDouble aria-hidden />;
   if (id === "vehicle:mount")
     return vehicleIcon === "motorcycle" ? <Bike aria-hidden /> : <CarFront aria-hidden />;
@@ -126,6 +156,7 @@ function ContextObjectIcon({ id, label, vehicleIcon }: ContextAction) {
   if (id === `world:bench:${HOME_COMPUTER_SEAT.id}`) return <Monitor aria-hidden />;
   if (id.startsWith("world:bench:")) return <Armchair aria-hidden />;
   if (id === "home:wardrobe") return <Shirt aria-hidden />;
+  if (id === "home:tv") return <Tv aria-hidden />;
   return <Hand aria-hidden />;
 }
 
@@ -161,35 +192,38 @@ export function ContextActionButton() {
           touch={touch}
         />
       ))}
-      {action && !action.anchor && (
-        <div
-          className="context-action"
-          data-context-action
-          data-vehicle-context-exit={action.id === "vehicle:exit" || undefined}
-          data-hud-control
-        >
-          <button
-            type="button"
-            className="context-action-button"
-            disabled={busy}
-            aria-label={`${label} · ${action.title}`}
-            onClick={() => void performContextAction(action.id)}
+      {action?.id.startsWith("kebun:seed:") ? (
+        <SeedControls action={action} busy={!!busy} />
+      ) : (
+        action &&
+        !action.anchor && (
+          <div
+            className="context-action"
+            data-context-action
+            data-vehicle-context-exit={action.id === "vehicle:exit" || undefined}
+            data-hud-control
           >
-            {busy ? (
-              <LoaderCircle className="animate-spin" aria-hidden />
-            ) : (
-              <ContextObjectIcon {...action} />
+            <button
+              type="button"
+              className="context-action-button"
+              disabled={busy}
+              aria-label={`${label} · ${action.title}`}
+              aria-keyshortcuts="F"
+              onClick={() => void performContextAction(action.id)}
+            >
+              {busy ? (
+                <LoaderCircle className="animate-spin" aria-hidden />
+              ) : (
+                <ContextObjectIcon {...action} />
+              )}
+            </button>
+            {action.error && (
+              <span role="status" className="context-action-error">
+                {action.error}
+              </span>
             )}
-            <span>{label}</span>
-            <kbd>F</kbd>
-          </button>
-          {/* <span className="context-action-target">{action.title}</span> */}
-          {action.error && (
-            <span role="status" className="context-action-error">
-              {action.error}
-            </span>
-          )}
-        </div>
+          </div>
+        )
       )}
     </>
   );

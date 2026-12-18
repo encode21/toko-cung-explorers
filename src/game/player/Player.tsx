@@ -14,6 +14,7 @@ import {
 } from "@/game/venues/sports";
 import { footballCamera, footballInput, footballKeys } from "@/game/venues/football-motion";
 import { celebrationCamera, FINAL_PLAY, RESULT_DELAY } from "@/game/venues/celebration";
+import { homeBay, inBay } from "@/game/garasi/home-bay";
 import { halteCameraCeiling } from "@/game/world/halte-camera";
 import { useGang, localGangId } from "@/game/gang/store";
 import { sameGang } from "@/game/gang/model";
@@ -26,8 +27,12 @@ import { isGangPosition, gangFacingAt } from "@/game/gang/store";
 import { currentWeather } from "@/game/weather/store";
 import { floodSpeedFactor } from "@/game/weather/cycle";
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
-import { HOME_ORIGIN, HOME_ROOM, HOME_SOFA, isHomeRoom } from "@/game/home/model";
-import { HOME_SEATS, nearbyHomeSeat } from "@/game/home/seats";
+import { useHomeDesign, changeFloor } from "@/game/home/design-store";
+import { useEditView } from "@/game/home/edit-view";
+import { stairVelocity } from "@/game/home/loft";
+import { HOME_ORIGIN, homeRoom, HOME_SOFA, isHomeRoom } from "@/game/home/model";
+import { nearbyHomeSeat } from "@/game/home/seats";
+import { homeInteractions } from "@/game/home/interaction-layout";
 import { createHomeBedMotion } from "@/game/home/bed-motion";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
@@ -95,7 +100,7 @@ import { isShowroomDoorReturn, isShowroomRoom, isNiagaRoom, venueAt } from "@/ga
 import { cancelShowroomWalk, showroomWalkSpeed } from "@/game/showroom/passage";
 import { KIOSK } from "@/game/interactions/kiosk";
 import { useKioskView } from "@/game/warung/kiosk-view";
-import { gameUiBlocked } from "@/state/game-ui-store";
+import { gameUiBlocked, useGameUi } from "@/state/game-ui-store";
 import { useDungeon, isDungeonRoom } from "@/game/dungeon/store";
 import { DungeonParcel } from "@/game/dungeon/DungeonScene";
 import { useChannels } from "@/net/channel-store";
@@ -185,7 +190,7 @@ import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
 import { updateRideAudio } from "@/game/audio/ride-engine";
 import { useBusRide } from "@/game/world/bus-ride";
-import { rideEngineKind, rideEngineVoice } from "@/game/audio/ride-engine-params";
+import { rideEngineKind } from "@/game/audio/ride-engine-params";
 import { playerId, remoteStates } from "@/net/useWorldChannel";
 import { setLocalNetAnim } from "@/net/local-pose";
 import {
@@ -215,24 +220,9 @@ const CAM_COLLIDE_BIAS = 0.28;
 const HOME_CAM_YAW = 0.42;
 const ROOM_CAM_PITCH = 0.24;
 const ROOM_CAM_DISTANCE = 3.1;
-// Look over the inside shoulder from either cushion, keeping the TV clear of the avatar.
-const TV_FOCUS_X = HOME_ORIGIN[0] + HOME_SOFA.position[0] + 0.4 * Math.sin(HOME_SOFA.yaw);
-const TV_FOCUS_Z = HOME_ORIGIN[2] + HOME_SOFA.position[2] + 0.4 * Math.cos(HOME_SOFA.yaw);
 const ROOM_PITCH_MIN = -0.15;
 const ROOM_PITCH_MAX = 0.68;
 const ROOM_CAM_INSET = 0.24;
-const HOME_CAM_BOUNDS = new THREE.Box3(
-  new THREE.Vector3(
-    HOME_ORIGIN[0] - HOME_ROOM.w / 2 + ROOM_CAM_INSET,
-    HOME_ORIGIN[1] + ROOM_CAM_INSET,
-    HOME_ORIGIN[2] - HOME_ROOM.d / 2 + ROOM_CAM_INSET,
-  ),
-  new THREE.Vector3(
-    HOME_ORIGIN[0] + HOME_ROOM.w / 2 - ROOM_CAM_INSET,
-    HOME_ORIGIN[1] + HOME_ROOM.h - ROOM_CAM_INSET,
-    HOME_ORIGIN[2] + HOME_ROOM.d / 2 - ROOM_CAM_INSET,
-  ),
-);
 
 function playerInsideStore({ x, y, z }: { x: number; y: number; z: number }) {
   const club = useClub.getState();
@@ -328,6 +318,25 @@ export function Player() {
   const rideLookAt = useRef(0);
   const pitch = useRef(isDungeonRoom() ? 0.3 : CAM_PITCH);
   const roomOrbit = useRef({ pitch: ROOM_CAM_PITCH, distance: null as number | null });
+  const room = useHomeDesign((s) => homeRoom(s.level));
+  const editFloor = useHomeDesign((s) => (s.editing ? s.floor : null));
+  const homeCameraBounds = useMemo(
+    () =>
+      new THREE.Box3(
+        new THREE.Vector3(
+          HOME_ORIGIN[0] - room.w / 2 + ROOM_CAM_INSET,
+          HOME_ORIGIN[1] + ROOM_CAM_INSET,
+          HOME_ORIGIN[2] - room.d / 2 + ROOM_CAM_INSET,
+        ),
+        new THREE.Vector3(
+          HOME_ORIGIN[0] + room.w / 2 - ROOM_CAM_INSET,
+          HOME_ORIGIN[1] + room.h - ROOM_CAM_INSET,
+          HOME_ORIGIN[2] + room.d / 2 - ROOM_CAM_INSET,
+        ),
+      ),
+    [room],
+  );
+
   const warungCameraBounds = useRef(new THREE.Box3());
   const inHalteCamera = useRef(false);
   const halteReframe = useRef(false);
@@ -380,17 +389,13 @@ export function Player() {
     p: { x: number; y: number; z: number },
     delta: number,
     bounds: THREE.Box3,
-    watchingTv = false,
+    tvFocus?: readonly [number, number, number],
   ) {
     const orbit = roomOrbit.current;
     const v = scratch.current;
     const follow = orbit.distance === null ? 1 : 1 - Math.exp(-10 * delta);
     const height = THREE.MathUtils.lerp(lookAt.current.y, p.y + 0.55, follow);
-    const focus = lookAt.current.set(
-      watchingTv ? TV_FOCUS_X : p.x,
-      height,
-      watchingTv ? TV_FOCUS_Z : p.z,
-    );
+    const focus = lookAt.current.set(tvFocus?.[0] ?? p.x, height, tvFocus?.[2] ?? p.z);
     bounds.clampPoint(focus, focus);
     const horizontal = Math.cos(orbit.pitch);
     const direction = v.toCam.set(
@@ -402,7 +407,7 @@ export function Player() {
     // Keep the near plane inside the room even at the door opening, then sweep against furniture.
     const boundary = v.roomRay.set(focus, direction).intersectBox(bounds, v.ideal);
     const distance = Math.min(
-      (watchingTv ? 2.05 : ROOM_CAM_DISTANCE) * useCameraZoom.getState().distance,
+      (tvFocus ? 2.05 : ROOM_CAM_DISTANCE) * useCameraZoom.getState().distance,
       boundary ? focus.distanceTo(boundary) : 0,
     );
     const hit =
@@ -766,6 +771,7 @@ export function Player() {
       !useChannels.getState().playing ||
       useDungeon.getState().transition ||
       overlayLocked ||
+      editFloor !== null ||
       sheetLocked ||
       (warungRoom !== null && serviceView) ||
       recovering ||
@@ -987,7 +993,10 @@ export function Player() {
       const inRoom = isHomeRoom(position.x, position.z);
       if (sleep.sleepMotion && inRoom && useChannels.getState().playing) {
         if (!bedMotion.current) {
-          bedMotion.current = createHomeBedMotion(position);
+          bedMotion.current = createHomeBedMotion(
+            position,
+            homeInteractions(useHomeDesign.getState()).bed,
+          );
           resetTouchDrive();
           cancelChatEmote();
           stopDanceOnMove();
@@ -1024,7 +1033,7 @@ export function Player() {
           const { x, y, z } = pose.position;
           game.setPlayerPos([x, y, z], false, visual.current?.rotation.y ?? 0);
         }
-        updateRoomCamera(pose.position, delta, HOME_CAM_BOUNDS);
+        updateRoomCamera(pose.position, delta, homeCameraBounds);
         if (pose.lying && sleep.sleepMotion !== "lying")
           usePulang.setState({ sleepMotion: "lying" });
         if (pose.ready && !sleep.sleeping) completeHomeSleepMotion();
@@ -1117,6 +1126,12 @@ export function Player() {
       } else {
         const controls = ridingVehicle ? useVehicleInput.getState() : input;
         const engineKind = rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model);
+        const canRev =
+          pedals &&
+          drives &&
+          !paused &&
+          engineKind !== "electric" &&
+          !vehicleTransitioning(ridingVehicle);
         const gearbox = updateRideAudio(
           {
             id: ridingVehicle ? ridingVehicle.id : "delivery-truck",
@@ -1126,6 +1141,9 @@ export function Player() {
             // Passengers hear the driver's gas through the acceleration they feel.
             throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
             brake: drives ? controls.brake : accel < -6,
+            launchControl: canRev
+              ? controls.brake && (k.forward || useCarControls.getState().gas)
+              : undefined,
             slip: vehicleMotion?.slip,
             gearbox: vehicleMotion?.gearbox,
           },
@@ -1136,7 +1154,7 @@ export function Player() {
             ? "R"
             : speed < 0.3
               ? "N"
-              : rideEngineVoice(engineKind).gears
+              : gearbox.drive.up.length
                 ? String(gearbox.gear + 1)
                 : "D";
         rideTelemetry.rpm = gearbox.rpm;
@@ -1482,6 +1500,31 @@ export function Player() {
       }
     }
 
+    // The editor owns its joystick and consumes all normal gameplay shortcuts.
+    const design = editFloor === null ? null : useHomeDesign.getState();
+    const ui = useGameUi.getState();
+    const editorWalk = !!(
+      design &&
+      inHome &&
+      design.ready &&
+      !design.panel &&
+      !design.moving &&
+      !design.busy &&
+      !design.conflict &&
+      !design.error &&
+      ui.panels === 1 &&
+      !ui.portrait &&
+      !ui.traveling &&
+      !sheetLocked &&
+      !recovering &&
+      game.overlay === "none" &&
+      useChannels.getState().playing
+    );
+    if (editorWalk) {
+      const { walkX, walkZ } = useEditView.getState();
+      move.set(walkX, 0, walkZ);
+    }
+
     const manualBoardingInput = move.lengthSq() > 0.01 || useControls.getState().jumpQueued;
 
     if (!locked && useFishing.getState().open && useControls.getState().consumeJump())
@@ -1566,7 +1609,7 @@ export function Player() {
     const seatId = useGame.getState().sittingBenchId;
     let sittingBench = seatId
       ? inHome
-        ? HOME_SEATS.find((seat) => seat.id === seatId)
+        ? homeInteractions(useHomeDesign.getState()).seats.find((seat) => seat.id === seatId)
         : (BENCH_SEATS.find((b) => b.id === seatId) ?? MOUNTAIN_SEATS.find((b) => b.id === seatId))
       : undefined;
     if (sittingBench?.benchId && claims.has(sittingBench.id)) {
@@ -1603,9 +1646,13 @@ export function Player() {
       yaw.current = clubSeat.yaw + angle;
       pitch.current = sofa ? 0.33 : 0.22;
     }
+    const tvView =
+      inHome && sittingBench?.benchId === HOME_SOFA.benchId
+        ? homeInteractions(useHomeDesign.getState()).tvView
+        : null;
     if (inHome && sittingBench && lastSeat.current !== sittingBench) {
       // Face the screen on arrival, then let the normal room orbit take over again.
-      yaw.current = sittingBench.yaw + Math.PI;
+      yaw.current = tvView?.yaw ?? sittingBench.yaw + Math.PI;
       roomOrbit.current.pitch = ROOM_CAM_PITCH;
     }
     lastSeat.current = sittingBench ?? null;
@@ -1662,9 +1709,11 @@ export function Player() {
     const vel = rb.linvel();
     // One Rapier support query works on streets, elevated platforms and indoor floors.
     // Exclude people and sensors; contact must be close to the capsule sole, not the jump apex.
+    const sole = STAND_Y + 0.075;
     const floor = world.castRayAndGetNormal(
-      new rapier.Ray(rb.translation(), { x: 0, y: -1, z: 0 }),
-      STAND_Y + 0.075,
+      new rapier.Ray(wp, { x: 0, y: -1, z: 0 }),
+      // The capsule toe touches the landing before the center ray reaches the stair ramp.
+      inHome && room.loft ? STAND_Y + 0.2 : sole,
       true,
       rapier.QueryFilterFlags.EXCLUDE_SENSORS,
       interactionGroups(1, [0]),
@@ -1677,15 +1726,18 @@ export function Player() {
     );
     // A capsule gains vertical velocity while walking uphill. Compare with the
     // support plane so ramps remain walkable/jumpable instead of playing free-fall.
-    const floorIsMountainTrail = !!(
-      floor?.collider.parent()?.userData as { mountainTrail?: boolean } | undefined
-    )?.mountainTrail;
+    const terrain = floor?.collider.parent()?.userData as
+      { mountainTrail?: boolean; homeStairs?: boolean } | undefined;
     const slopeVelocity =
-      floorIsMountainTrail && floor && floor.normal.y > 0.5
+      (terrain?.mountainTrail || terrain?.homeStairs) && floor && floor.normal.y > 0.5
         ? -(vel.x * floor.normal.x + vel.z * floor.normal.z) / floor.normal.y
         : 0;
     const supportedRiseLimit = Math.max(0.6, slopeVelocity + 0.6);
-    const grounded = !recovering && !!floor && vel.y <= supportedRiseLimit;
+    const grounded =
+      !recovering &&
+      !!floor &&
+      (floor.timeOfImpact <= sole || terrain?.homeStairs === true) &&
+      vel.y <= supportedRiseLimit;
     const supportBody = grounded ? floor?.collider.parent() : null;
     const mountainGround = supportBody?.userData as
       { mountainTrail?: boolean; mountainCheckpoint?: number } | undefined;
@@ -1694,12 +1746,12 @@ export function Player() {
       const checkpoint = checkpointAt(p.x, p.y - STAND_Y, p.z);
       if (checkpoint !== null) useMountain.getState().reach(checkpoint, [p.x, p.y, p.z]);
     }
-    if (sitting || locked) {
+    if (sitting || (locked && !editorWalk)) {
       useControls.getState().consumeJump();
       jump.current.anticipation = 0;
     }
     if (
-      !locked &&
+      (!locked || editorWalk) &&
       grounded &&
       !swimming &&
       !sitting &&
@@ -1734,6 +1786,7 @@ export function Player() {
     jump.current.wasAirborne = airborne;
 
     const onFoot = grounded && !airborne && !sitting && !swimming;
+    const stairs = onFoot && terrain?.homeStairs ? room.loft : null;
     const guidedWalkSpeed =
       warungEntryWalkSpeed(wp, rawDelta, move, onFoot) ||
       clubDoorWalkSpeed(wp, rawDelta, move, onFoot) ||
@@ -1790,7 +1843,7 @@ export function Player() {
       rb.setLinvel(
         {
           x: move.x,
-          y: rb.linvel().y,
+          y: stairs ? stairVelocity(stairs, wp.y - STAND_Y, move.z, world.timestep) : rb.linvel().y,
           z: move.z,
         },
         true,
@@ -1804,7 +1857,7 @@ export function Player() {
         visual.current.rotation.y += diff * (1 - Math.exp(-14 * delta));
       }
     } else {
-      rb.setLinvel({ x: 0, y: rb.linvel().y, z: 0 }, true);
+      rb.setLinvel({ x: 0, y: stairs ? 0 : rb.linvel().y, z: 0 }, true);
     }
 
     if (swimming && water) {
@@ -1931,7 +1984,7 @@ export function Player() {
         !airborne &&
         !sitting &&
         !recovering &&
-        (!locked || guidedWalkSpeed > 0),
+        (!locked || editorWalk || guidedWalkSpeed > 0),
     );
     stepPosition.current = { x: footPos.x, z: footPos.z };
     if (travel > 0) {
@@ -1947,7 +2000,7 @@ export function Player() {
       !moving ||
       !grounded ||
       recovering ||
-      (locked && guidedWalkSpeed === 0) ||
+      (locked && !editorWalk && guidedWalkSpeed === 0) ||
       delta >= 0.15
     ) {
       stepPhase.current = 0;
@@ -2046,7 +2099,23 @@ export function Player() {
     }
     // Rumah has a close orbit entirely inside its solid shell.
     if (isHomeRoom(p.x, p.z)) {
-      const seat = sittingBench ?? nearbyHomeSeat(p);
+      if (editFloor !== null) {
+        game.setNearby(null);
+        if (visual.current) visual.current.visible = true;
+        if (editorWalk && move.lengthSq() > 0) {
+          const floor = room.loft && p.y >= room.loft.y ? 1 : 0;
+          if (floor !== editFloor) changeFloor(floor);
+          const pos = visual.current?.parent?.position ?? p;
+          useEditView.setState({
+            x: pos.x - HOME_ORIGIN[0],
+            z: pos.z - HOME_ORIGIN[2],
+            y: Math.max(0.9, pos.y - (floor ? room.loft!.y : 0)),
+          });
+        }
+        return;
+      }
+      const seat =
+        sittingBench ?? nearbyHomeSeat(p, homeInteractions(useHomeDesign.getState()).seats);
       game.setNearby(seat ? { id: seat.id, label: seat.label, kind: "bench" } : null);
       // Rapier interpolates the displayed body between physics ticks. Following
       // the raw translation here makes the close camera run ahead every other frame.
@@ -2055,7 +2124,7 @@ export function Player() {
         rendered && !sittingBench && rendered.distanceToSquared(v.focus.set(p.x, p.y, p.z)) < 1
           ? rendered
           : p; // A seat change or teleport can still have the previous render pose.
-      updateRoomCamera(focus, delta, HOME_CAM_BOUNDS, sittingBench?.benchId === HOME_SOFA.benchId);
+      updateRoomCamera(focus, delta, homeCameraBounds, tvView?.focus);
       return;
     }
     if (warungRoom) {
@@ -2103,20 +2172,30 @@ export function Player() {
     inHalteCamera.current = halteCeiling !== null;
     const club = useClub.getState();
     const inClub = club.inside && !club.outdoor;
-    const indoor = halteCeiling !== null || inside || inShowroom || isDungeonRoom() || inClub;
+    const bay = gangScene.inside !== null && gangScene.data ? homeBay(gangScene.data) : null;
+    const garageRoof = bay && p.y < bay.roof && inBay(bay, p.x, p.z, 1.6) ? bay.roof : null;
+    const indoor =
+      garageRoof !== null ||
+      halteCeiling !== null ||
+      inside ||
+      inShowroom ||
+      isDungeonRoom() ||
+      inClub;
     // Both balcony stairwells turn back on themselves. Close in before the doorway.
     const clubStairs = inClub && Math.abs(p.x) > 10.6 && p.z < -8.5;
     const cameraBias = clubStairs ? 0.06 : CAM_COLLIDE_BIAS;
     const cameraCeiling =
-      halteCeiling !== null
-        ? halteCeiling - 0.25
-        : isDungeonRoom()
-          ? 11
-          : inShowroom
-            ? gallery.room.height - 0.25
-            : indoor
-              ? STORE.wallHeight - 0.25
-              : Infinity;
+      garageRoof !== null
+        ? garageRoof - 0.62
+        : halteCeiling !== null
+          ? halteCeiling - 0.25
+          : isDungeonRoom()
+            ? 11
+            : inShowroom
+              ? gallery.room.height - 0.25
+              : indoor
+                ? STORE.wallHeight - 0.25
+                : Infinity;
     const closeUp = clubSeat || clubStairs;
     const targetDist =
       (closeUp ? 2.6 : saluting ? 3.35 : isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) *

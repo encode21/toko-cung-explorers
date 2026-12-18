@@ -1,0 +1,327 @@
+import type { RideGearbox } from "./ride-engine-params";
+
+// Both banks share the first 11.64 s of the timeline. Each has its own recordings, engine
+// speed curve and free-rev response. The first nine regions are seamless loops.
+const STARTS = [0, 1.5, 2.3, 2.8, 3.8, 4.8, 5.8, 6.8, 7.8] as const;
+interface TurboProfile {
+  url: string;
+  hz: readonly number[] & { length: typeof STARTS.length };
+  sweep: number;
+  limit: number;
+  rise: number;
+  delay: number;
+  coast: number;
+  flutter?: { shortEnd: number; end: number; spoolEnd: number };
+}
+export const spider = turboEngine({
+  url: "/assets/audio/engine/mclaren-spider.wav?v=720s-rev",
+  hz: [92 / 1.5, 100, 168, 232, 304, 394, 436, 502, 550],
+  sweep: 596,
+  limit: 0.82,
+  rise: 2.7,
+  delay: 0.13,
+  coast: 0.32,
+});
+export const supra = turboEngine({
+  url: "/assets/audio/engine/toyota-supra-mk4.wav?v=jz-revo",
+  hz: [46, 85, 144, 186, 228, 288, 330, 366, 410],
+  sweep: 452,
+  limit: 0.9,
+  rise: 2.9,
+  delay: 0.105,
+  coast: 0.49,
+  flutter: { shortEnd: 12.03, end: 12.3, spoolEnd: 13.08 },
+});
+
+const COAST = 8.4;
+const REV = 9.4;
+const SHIFT = 9.8;
+const VALVE = 10;
+const DOUBLE = 10.4;
+const BURST = 10.7;
+const PARKED_VALVE = 11.31; // 16.11 s in the Spider video, immediately after the blip
+const FLUTTER = 11.64; // Supra only. The short cut ends in the gap after pulse three.
+const unit = (n: number) => Math.min(1, Math.max(0, n));
+function turboEngine(profile: TurboProfile) {
+  const bands = STARTS.map((start, i) => ({ start, hz: profile.hz[i]! }));
+  let bank: AudioBuffer | undefined;
+  let loading: Promise<void> | undefined;
+
+  async function load(ctx: AudioContext) {
+    try {
+      const response = await fetch(profile.url);
+      if (!response.ok) return;
+      const decoded = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (Math.abs(decoded.duration - (profile.flutter?.spoolEnd ?? FLUTTER)) < 0.001)
+        bank = decoded;
+    } catch {
+      // Only a failed load needs the fallback. A later drive can retry.
+    } finally {
+      loading = undefined;
+    }
+  }
+
+  function preload(ctx: AudioContext) {
+    if (!bank) loading ??= load(ctx);
+    return loading;
+  }
+
+  /** Both pedals hold the wheels at rest. Change the shared tach even on mute,
+   * keeping the drive load and transmission untouched. */
+  function stepRev(
+    box: RideGearbox,
+    revving: boolean,
+    speed: number | undefined,
+    throttle: number,
+    dt: number,
+  ) {
+    const fire = box.afterfire;
+    if (!fire) return;
+    const stopped = speed !== undefined && Math.round(Math.abs(speed) * 3.6) === 0;
+    const active = revving && stopped;
+    if (active) {
+      box.rpm = Math.min(profile.limit, box.rpm + profile.rise * dt);
+      fire.age = Infinity;
+      fire.stationary = false;
+      fire.rpm = box.rpm;
+    } else if (fire.revving && stopped && throttle === 0 && fire.rpm > 0.5 && !fire.cooldown) {
+      // Releasing the brake to drive away must not sound like a throttle lift.
+      fire.serial++;
+      // In the opening revs the turbo vents first, followed by the exhaust cracks.
+      fire.delay = profile.delay;
+      fire.stationary = true;
+      fire.age = 0;
+      fire.cooldown = 0.5;
+    }
+    fire.revving = active;
+  }
+
+  const mixAt = (box: RideGearbox, speed: number, brake: boolean) =>
+    engineMix(profile, box, speed, brake);
+  function start(ctx: AudioContext, output: AudioNode) {
+    void preload(ctx);
+    let voice: ReturnType<typeof recordedVoice> | undefined;
+    return {
+      profile,
+      get failed() {
+        return !bank && !loading;
+      },
+      tune(box: RideGearbox, speed: number, brake: boolean, motor: number, now: number) {
+        if (!bank) return;
+        voice ??= recordedVoice(
+          profile,
+          bands,
+          ctx,
+          output,
+          bank,
+          now,
+          mixAt(box, speed, brake).rate,
+        );
+        voice.tune(box, speed, brake, motor, now);
+      },
+      stop(keyOff = false) {
+        voice?.stop(keyOff);
+      },
+    };
+  }
+
+  return { profile, preload, start, stepRev, mixAt };
+}
+function recordedVoice(
+  profile: TurboProfile,
+  bands: { start: number; hz: number }[],
+  ctx: AudioContext,
+  output: AudioNode,
+  sample: AudioBuffer,
+  now: number,
+  hz: number,
+) {
+  const bus = ctx.createGain();
+  bus.connect(output);
+  function source(start: number, end: number, rate: number, gain: number, loop = false) {
+    const node = ctx.createBufferSource();
+    const volume = ctx.createGain();
+    node.buffer = sample;
+    node.playbackRate.value = rate;
+    volume.gain.value = gain;
+    node.connect(volume).connect(bus);
+    if (loop) {
+      node.loop = true;
+      node.loopStart = start;
+      node.loopEnd = end;
+      node.start(now, start);
+    }
+    return { node, gain: volume.gain };
+  }
+  const loops = bands.map((band, i) =>
+    source(band.start, bands[i + 1]?.start ?? COAST, hz / band.hz, 0, true),
+  );
+  const coast = source(COAST, REV, 1, 0, true);
+  const shots = new Set<ReturnType<typeof source>>();
+  let pops: ReturnType<typeof source> | undefined;
+  let rev: ReturnType<typeof source> | undefined;
+  let lastRev = -Infinity;
+  let lastVent = -Infinity;
+  let flutter: ReturnType<typeof source> | undefined;
+  let spool: ReturnType<typeof source> | undefined;
+  let loadedRpm = 0;
+  // Leave room for the pressure pulses over the hiss and exhaust transients.
+  const transientGain = profile.flutter ? 0.32 : 1;
+  let shiftAt = -Infinity;
+  let downshiftAt = -Infinity;
+  let gear: number | undefined;
+  let serial: number | undefined;
+  let revving = false;
+
+  function shot(t: number, from: number, to: number, level: number, rate = 1) {
+    const cue = source(from, to, rate, level);
+    shots.add(cue);
+    cue.node.onended = () => {
+      shots.delete(cue);
+      cue.node.disconnect();
+    };
+    cue.node.start(t, from, to - from);
+    return cue;
+  }
+
+  function playFlutter(t: number, rpm: number, shift = false) {
+    const clip = profile.flutter;
+    if (!clip) return;
+    if (shift) shiftAt = t;
+    if (flutter && shots.has(flutter)) flutter.gain.setTargetAtTime(0, t, 0.008);
+    const end = shift || rpm < 0.5 ? clip.shortEnd : clip.end;
+    const rate = (shift ? 0.94 : 0.81) + 0.16 * rpm;
+    const level = (shift ? 0.12 : 0.26) + 0.27 * rpm;
+    flutter = shot(t, FLUTTER, end, level, rate);
+  }
+
+  return {
+    tune(box: RideGearbox, speed: number, brake: boolean, motor: number, t: number) {
+      const fire = box.afterfire;
+      const holding = !!fire?.revving;
+      // The clutch cut temporarily zeroes load even with the pedal down.
+      if (spool && (gear !== box.gear || brake || (!box.lift && !box.load))) {
+        spool.gain.setTargetAtTime(0, t, 0.018);
+        spool = undefined;
+      }
+      // Never replay events on mount, unmute or late decode. All cues belong
+      // to the shared gearbox; the normal upshift cut isn't a pedal release.
+      if (gear !== undefined && box.gear > gear && box.upshiftAge < 0.1 && !brake) {
+        const rate = 1.045 - 0.014 * box.gear;
+        shot(t, SHIFT, VALVE, 0.48 * transientGain, rate);
+        playFlutter(t, box.rpm, true);
+        if (profile.flutter) {
+          const { end, spoolEnd } = profile.flutter;
+          spool = shot(t + 0.29, end, spoolEnd, 0.22, rate);
+        }
+      } else if (gear !== undefined && box.gear < gear && speed > 4) {
+        if (brake) downshiftAt = t;
+        playFlutter(t, box.rpm, true);
+      } else if (
+        gear === box.gear &&
+        speed > 0.3 &&
+        box.upshiftAge >= 0.19 &&
+        box.load === 0 &&
+        loadedRpm > 0.25 &&
+        box.rpm < loadedRpm
+      ) {
+        // A real lift can vent below the threshold for exhaust pops.
+        playFlutter(t, loadedRpm);
+      }
+      loadedRpm = fire && fire.gasTime >= 0.1 ? box.rpm : 0;
+      if (holding && !revving && box.rpm < 0.48) {
+        rev = shot(t, REV, SHIFT, 0.52);
+        lastRev = t;
+      }
+      if (!holding && rev && shots.has(rev)) {
+        rev.gain.setTargetAtTime(0, t, 0.014);
+        rev = undefined;
+      }
+      if (!holding) lastRev = -Infinity;
+      // Short blips vent too, even below the threshold for exhaust flames.
+      if (box.blowOff?.age === 0 && gear !== undefined && t - lastVent > 0.15) {
+        const peak = box.blowOff.peak;
+        shot(t, PARKED_VALVE, FLUTTER, (0.22 + 0.31 * peak) * transientGain, 1.12 - 0.16 * peak);
+        playFlutter(t, peak);
+        lastVent = t;
+      }
+      if (fire && serial !== undefined && fire.serial !== serial && fire.age < 0.1) {
+        const hard = fire.rpm >= 0.72;
+        if (!fire.stationary)
+          shot(t, VALVE, DOUBLE, (0.105 + 0.16 * fire.rpm) * transientGain, 0.94 + 0.09 * fire.rpm);
+        // The first transient is 12–25 ms into the sample. The flame pulses
+        // on the same event's simulation clock, even if audio is muted.
+        pops = shot(
+          t + fire.delay + 0.012,
+          hard ? BURST : DOUBLE,
+          hard ? PARKED_VALVE : BURST,
+          (0.54 + 0.26 * fire.rpm) * transientGain,
+        );
+      }
+      if (pops && shots.has(pops) && !Number.isFinite(fire?.age)) {
+        pops.gain.setTargetAtTime(0, t, 0.008);
+        pops = undefined;
+      }
+      gear = box.gear;
+      serial = fire?.serial;
+      revving = holding;
+
+      const mix = engineMix(profile, box, speed, brake);
+      const blip = brake ? Math.max(0, 1 - (t - downshiftAt) / 0.18) : 0;
+      // A light limiter pulse uses the same bands when both pedals stay down.
+      const cut =
+        holding && box.rpm >= profile.limit - 0.01 ? (0.5 + 0.5 * Math.sin(t * 48)) ** 2 : 0;
+      const pitch = mix.rate + 42 * blip - 17 * cut;
+      const roll = unit((box.rpm - 0.16) / 0.38);
+      const trail = (1 - roll * 0.85) * mix.coast;
+      const attack = holding ? unit((t - lastRev) / 0.37) : 1;
+      const drive =
+        (holding ? motor * (1.52 - 0.61 * cut) : motor) *
+        (3.3 * mix.pull + 3.1 * mix.high + 10.6 * trail + 0.88 * blip) *
+        attack;
+      // Coast through the short cut and ease into the next gear on the Supra.
+      const shifting = t - shiftAt < box.drive.cut + 0.08;
+      const pitchTime = shifting ? 0.06 : 0.019;
+      const gainTime = shifting ? 0.046 : box.lift > 0 ? 0.009 : 0.02;
+      // Keep the pulls in phase even when silent. Only the two adjacent
+      // recordings contribute at a given RPM.
+      for (let i = 0; i < loops.length; i++) {
+        const { node, gain } = loops[i]!;
+        const base = bands[i]!.hz;
+        const next = bands[pitch < base ? i - 1 : i + 1]?.hz;
+        const distance = next === undefined ? 0 : unit((pitch - base) / (next - base));
+        const weight = distance === 1 ? 0 : Math.cos((distance * Math.PI) / 2);
+        node.playbackRate.setTargetAtTime(pitch / base, t, pitchTime);
+        gain.setTargetAtTime(weight * drive, t, gainTime);
+      }
+      coast.node.playbackRate.setTargetAtTime(0.52 + 0.72 * box.rpm, t, 0.04);
+      coast.gain.setTargetAtTime(1.7 * motor * mix.coast * roll, t, 0.019);
+    },
+    stop(keyOff: boolean) {
+      const t = ctx.currentTime;
+      const end = t + (keyOff ? 0.19 : 0.015);
+      bus.gain.setTargetAtTime(0, t, keyOff ? 0.036 : 0.002);
+      coast.node.onended = () => bus.disconnect();
+      for (const { node } of [...loops, coast, ...shots]) {
+        if (keyOff && node.loop) node.playbackRate.setTargetAtTime(0.12, t, 0.092);
+        node.stop(end);
+      }
+    },
+  };
+}
+
+function engineMix(profile: TurboProfile, box: RideGearbox, speed: number, brake: boolean) {
+  const rpm = unit(box.rpm);
+  // At cruising speed a wide open throttle only gives 0.4 load.
+  const power = box.afterfire?.revving ? 1 : brake ? 0 : unit(box.load / 0.4) * (1 - box.lift);
+  const high = unit((rpm - 0.57) / 0.25);
+  const coast =
+    profile.coast +
+    unit(Math.abs(speed) / 4) * (brake ? 0.7 - profile.coast : 0.63 - profile.coast);
+  return {
+    rate: profile.hz[0]! + profile.sweep * Math.max(0, rpm - 0.1),
+    pull: power * (1 - high),
+    high: power * high,
+    coast: (1 - power) * coast,
+  };
+}

@@ -17,13 +17,12 @@ function wing(side: -1 | 1, row: number) {
   };
 }
 
-export const RESERVED_BAYS = [wing(1, 3)];
-
 export const MOTOR_STANDS = {
   mclaren: { x: -5.65, z: 2.25, yaw: 0.73, cameraAngle: 0.42, radius: 3.94 },
   raptor: { x: 5.65, z: 2.25, yaw: -0.73, cameraAngle: -0.42, radius: 3.94 },
   gtr: { x: 0, z: -10.6, yaw: 0.36, cameraAngle: 0.46, radius: 3.76 },
   bmw: wing(-1, 3),
+  supra: wing(1, 3),
   city: wing(-1, 2),
   civic: wing(-1, 1),
   family: wing(-1, 0),

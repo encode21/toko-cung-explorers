@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlarmClock, BedDouble, MoonStar } from "lucide-react";
 import { useGame } from "@/state/game-store";
-import { HOME_SPOTS, nearHomeSpot } from "@/game/home/model";
+import { useHomeDesign } from "@/game/home/design-store";
+import { homeDistance, homeInteractions } from "@/game/home/interaction-layout";
 import { useHome } from "@/game/home/store";
 import { napEnergy, type Nap } from "./model";
 import { useAccount } from "@/auth/useSession";
@@ -130,7 +131,11 @@ function NapPanel({ nap }: { nap: Nap }) {
     return () => window.clearInterval(t);
   }, []);
   const offBed =
-    !useHome.getState().inside || !nearHomeSpot(useGame.getState().playerPos, HOME_SPOTS.bed, 2.6);
+    !useHome.getState().inside ||
+    homeDistance(
+      useGame.getState().playerPos,
+      homeInteractions(useHomeDesign.getState()).bed.position,
+    ) > 2.6;
   const finished = value >= energy.max && energy.value < energy.max;
   useEffect(() => {
     if (finished || offBed) void wake();

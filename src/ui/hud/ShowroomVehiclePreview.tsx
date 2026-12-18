@@ -6,7 +6,6 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -16,22 +15,17 @@ import {
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CarFront, Move, RotateCcw, Wrench, ZoomIn, ZoomOut } from "lucide-react";
 import { Box3, Vector3, type Group } from "three";
-import { carBlueprint } from "@/game/vehicles/blueprints";
 import type { Dent } from "@/game/vehicles/collision";
 import { crumple } from "@/game/vehicles/crumple";
-import { VehiclePlates } from "@/game/assets/VehiclePlates";
 import { isWoodenTruck } from "@/game/vehicles/engkel";
-import { GlbCar } from "@/game/assets/cars/GlbCar";
+import { DisplayVehicle } from "@/game/garasi/DisplayVehicle";
 import { isGlbCar } from "@/game/assets/cars/car";
-import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
-import { VehicleBatch } from "@/game/assets/cars/VehicleBatch";
 import { useWheelSetup } from "@/game/assets/cars/use-wheel-setup";
 import type { VehicleTuning } from "@/game/vehicles/tuning";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { BusModel } from "@/game/world/BusModel";
 import { Helicopter } from "@/game/mountain/Helicopter";
 import type { PreviewModel } from "@/game/showroom/catalog";
-import { vehicleParts } from "@/game/assets/vehicles";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
@@ -59,6 +53,7 @@ const orbit = (view: View, yaw: number, pitch: number, variant: PreviewVariant):
 // offset from the same three-quarter view used by the catalog thumbnails.
 function cameraOffset(model: PreviewModel | null): [number, number, number] {
   if (model && hasMotorcycleBody(model)) return [3.6, 1.35, 3.6];
+  if (model === "cung-supra") return [6.32, 1.54, 5.75];
   if (model === "cung-velocity") return [6.14, 1.58, 6.17];
   if (model === "cung-m4-csl" || model === "sedan") return [6.54, 1.72, 5.4];
   if (model === "baja-ev") return [6.28, 1.67, 5.85];
@@ -115,13 +110,8 @@ function VehicleScene({
   onError: () => void;
 }) {
   const woodenBed = model !== null && isWoodenTruck(model, stockColor ?? color);
-  const blueprint = model && carBlueprint(model);
   const roadModel = model === "bus" || model === "helicopter" ? null : model;
   const setup = useWheelSetup(roadModel, tuning);
-  const parts = useMemo(
-    () => (roadModel && !isGlbCar(roadModel) ? vehicleParts(roadModel, color, false, true) : []),
-    [roadModel, color],
-  );
   const sizeInMeters = roadModel ? VEHICLE_DEFINITIONS[roadModel].size : null;
   const { camera, gl, invalidate, size } = useThree();
   // The workshop canvas extends behind the HUD. Frame the vehicle in the
@@ -340,13 +330,9 @@ function VehicleScene({
             <BusModel />
           ) : model === "helicopter" ? (
             <Helicopter />
-          ) : isGlbCar(model) ? (
-            <GlbCar model={model} color={color} stockColor={stockColor} setup={setup} />
           ) : (
-            <VehicleBatch items={parts} glossy={!!blueprint} setup={setup} />
+            <DisplayVehicle model={model} color={color} stockColor={stockColor} setup={setup} />
           )}
-          {hasMotorcycleBody(model) && <MotorcycleBody model={model} color={color} glossy />}
-          {blueprint && !isGlbCar(model) && <VehiclePlates model={blueprint} />}
         </group>
       )}
     </>

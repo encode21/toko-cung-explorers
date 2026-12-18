@@ -35,6 +35,7 @@ const NEWER_MODELS: readonly string[] = [
   "baja-ev",
   "cung-raptor",
   "cung-m4-csl",
+  "cung-supra",
 ];
 
 /** Only send models the server knows, so a frontend release ahead of the backend keeps vehicles working. */

@@ -6,7 +6,6 @@ import type { ChannelLease } from "@/services/world/contracts";
 import { useGame } from "@/state/game-store";
 import { enterGang, isGangPosition } from "@/game/gang/store";
 import { enterHome } from "@/game/home/store";
-import { isHomeRoom } from "@/game/home/model";
 import { isMountainPosition } from "@/game/mountain/model";
 import { useDungeon } from "@/game/dungeon/store";
 import { useProlog } from "@/game/prolog/store";
@@ -42,8 +41,7 @@ export async function applyResume(lease: ChannelLease) {
     return;
   const pos = r.position;
   if (r.scene === "home") {
-    enterHome();
-    if (pos && isHomeRoom(pos[0], pos[2])) useGame.setState({ pendingTeleport: pos });
+    enterHome(pos);
   } else if (r.scene === "gang") {
     // shortcut: a player who left while visiting another gang resumes in their own gang.
     if ((await enterGang()) && pos && isGangPosition(pos[0], pos[2]))

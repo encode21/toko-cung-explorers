@@ -80,9 +80,9 @@ function controlledVehicle(vehicle: RideVehicle) {
   return current;
 }
 
-function changeIgnition(id: string | null) {
+function changeIgnition(id: string | null, keyOff = false) {
   setCarIgnition(id);
-  cueRideStarter(id);
+  cueRideStarter(id, keyOff);
   useVehicleInput.setState({
     throttle: 0,
     steer: 0,
@@ -95,7 +95,8 @@ function changeIgnition(id: string | null) {
 export function toggleCarEngine(vehicle: RideVehicle) {
   const current = controlledVehicle(vehicle);
   if (!current || bikeModel(current.model)) return;
-  changeIgnition(useCarControls.getState().vehicleId === current.id ? null : current.id);
+  const keyOff = useCarControls.getState().vehicleId === current.id;
+  changeIgnition(keyOff ? null : current.id, keyOff);
 }
 
 /** Losing the driver's seat clears the key, even if the same car is boarded again. */

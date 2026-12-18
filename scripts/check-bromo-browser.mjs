@@ -110,10 +110,13 @@ export async function checkTrip(context, port, output) {
       });
       await page.screenshot({ path: output + "/pakis.png" });
       await page.waitForFunction(() => window.game.getState().playerPos[2] < 2292);
+      const kmh = await page.evaluate((id) => Math.round(window.ridePose(id).speed * 3.6), id);
       await page.keyboard.up("w");
       const seconds = (Date.now() - start) / 1000;
-      console.log("Motorway time", seconds);
-      assert.ok(seconds >= 30 && seconds <= 45);
+      console.log("Motorway time", seconds, "at", kmh, "km/h");
+      // Full throttle now reaches Pakis in about 27 s. The unit test covers cruising at 125 km/h.
+      assert.equal(kmh, 180);
+      assert.ok(seconds >= 25 && seconds <= 40);
     }
     // Skip the long approach, but use the production driver, seats, heartbeat and floor.
     await page.evaluate(

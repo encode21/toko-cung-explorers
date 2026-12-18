@@ -382,12 +382,18 @@
   font-weight: 750;
   background: #162e34;
   color: #fef6d8;
-  left: calc(50% + 23px);
+  left: 82%;
   top: 3.3%;
   padding: 5px 10px;
   border: 1px solid #e9cc90;
   border-radius: 7px;
   z-index: 1;
+}
+.gang-map:not(.is-compact) .gang-map-benih,
+.gang-map .gang-map-benih {
+  background: #28684a;
+  border-color: #faffcf;
+  color: #d2f78f;
 }
 .gang-map:not(.is-compact) .gang-map-self {
   width: 22px;

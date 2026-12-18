@@ -29,6 +29,10 @@ import {
 import { gangArchitecture, gateParts } from "./architecture";
 import { GangResidents } from "./GangResidents";
 import { PakKades } from "./PakKades";
+import { SeedStall } from "@/game/kebun/SeedStall";
+import { STALL } from "@/game/kebun/model";
+import { Yard } from "@/game/kebun/Yard";
+import { addHomestead } from "@/game/kebun/homestead";
 import { MbahSign, PartyDecor } from "./GangFinale";
 import { GangPrologNpcs } from "@/game/prolog/pulang/GangPrologNpcs";
 import { useGang } from "./store";
@@ -75,10 +79,11 @@ function House({
       ? (s.data.warung.style ?? house.warung.style)
       : house.warung?.style,
   );
-  const parts = useMemo(
-    () => gangArchitecture(house, undefined, prologHome, finish),
-    [house, prologHome, finish],
-  );
+  const parts = useMemo(() => {
+    const architecture = gangArchitecture(house, undefined, prologHome, finish);
+    if (house.ownerId || house.mine) addHomestead(architecture, house);
+    return architecture;
+  }, [house, prologHome, finish]);
   const hasShop = !!house.ownerId && house.warung?.lot === null;
   const level = hasShop ? house.warung!.level : prologHome ? 1 : 0;
   const enclosedTeras = hasShop || prologHome;
@@ -90,6 +95,7 @@ function House({
       <ArchitectureBatch items={parts.masonry} surface="masonry" />
       <ArchitectureBatch items={parts.trim} surface="trim" />
       <ArchitectureBatch items={parts.glazing} surface="glazing" />
+      {(house.ownerId || house.mine) && <Yard data={data} house={house} />}
       {house.style.lamp.id !== "none" && <TimedLampHeads positions={[[0, 2.7, 2.8]]} />}
       {enclosedTeras && (
         <WarungEntranceDoor
@@ -333,9 +339,9 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
       const p = housePose(h.number, data.layout);
       result.push({
         x: data.layout.origin[0] + Math.sign(p.x) * 7.3,
-        z: data.layout.origin[2] + p.z + 8,
+        z: data.layout.origin[2] + p.z - (h.ownerId || h.mine ? 10.9 : 5.6),
         y: 0,
-        scale: 0.65,
+        scale: h.ownerId || h.mine ? 0.5 : 0.65,
         seed: h.number,
       });
       if (h.style.plants.id !== "none")
@@ -355,6 +361,9 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
       <group position={data.layout.origin}>
         <GangResidents data={data} />
         <PakKades />
+        <group position={STALL} rotation-y={-Math.PI / 2}>
+          <SeedStall />
+        </group>
         {/* Inset so GangBeach's blended rim (not a hard box edge) meets the sand. */}
         <mesh position={[0, -0.1, (end + LAND_START) / 2]} material={lawn} receiveShadow>
           <boxGeometry

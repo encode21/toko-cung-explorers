@@ -1,17 +1,17 @@
 /** @jsxImportSource @/game/jsx */
+import type { ReactNode } from "react";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, interactionGroups } from "@react-three/rapier";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
 import {
   HOME_BED,
-  HOME_DESK_CHAIR,
+  HOME_COMPUTER,
   HOME_SCREENS,
   HOME_SOFA,
   HOME_SPOTS,
   HOME_WARDROBE,
 } from "./model";
-import { HomeScreen } from "./HomeScreen";
 
 type Vec3 = AssetPart["p"];
 
@@ -26,46 +26,38 @@ const saffron = "#dca95a";
 const deskWhite = "#fbf6e9";
 const graphite = "#333d46";
 
-const [bedX, bedZ] = HOME_SPOTS.bed;
-const [boxX, boxZ] = HOME_SPOTS.box;
-const desk: Vec3 = [-5.47, 0, -2.72];
-const consoleTable: Vec3 = [-5.5, 0, 0.72];
-const coffeeTable: Vec3 = [-4.53, 0, 0.72];
-const nightstand: Vec3 = [-1.38, 0, -4.15];
-
-function collider(id: string, [x, , z]: Vec3, width: number, depth: number, height: number) {
+// Local-space collision shapes keep seats passable while sitting and the bed walkable
+// at mattress height. The editor uses the full visual bounds for picking and clearance.
+function collider(
+  width: number,
+  depth: number,
+  height: number,
+  [x, , z]: Vec3 = [0, 0, 0],
+  seat = false,
+) {
   const halfExtents: Vec3 = [width / 2, height / 2, depth / 2];
   const position: Vec3 = [x, height / 2, z];
-  return { id, position, halfExtents };
+  return { position, halfExtents, seat };
 }
 
-const furnitureColliders = [
-  collider("bed", [bedX, 0, bedZ], HOME_BED.halfWidth * 2, HOME_BED.halfDepth * 2, HOME_BED.top),
-  collider("box", [boxX, 0, boxZ], 0.89, 0.82, 0.55),
-  collider(
-    "wardrobe",
-    HOME_WARDROBE.position,
-    HOME_WARDROBE.width,
-    HOME_WARDROBE.depth,
-    HOME_WARDROBE.height,
-  ),
-  collider("desk", desk, 0.89, 2.02, 0.86),
-  collider("desk-chair", HOME_DESK_CHAIR.position, 0.73, 0.73, 1.04),
-  collider("media-console", consoleTable, 0.64, 2.35, 0.52),
-  collider("coffee-table", coffeeTable, 0.47, 0.92, 0.35),
-  collider("sofa", HOME_SOFA.position, 0.94, 2.24, 0.93),
-  collider("nightstand", nightstand, 0.65, 0.58, 0.52),
-];
+const colliders: Record<string, ReturnType<typeof collider>[]> = {
+  bed: [collider(HOME_BED.halfWidth * 2, HOME_BED.halfDepth * 2, HOME_BED.top)],
+  wardrobe: [collider(HOME_WARDROBE.width, HOME_WARDROBE.depth, HOME_WARDROBE.height)],
+  computer: [
+    collider(2.02, 0.89, 0.86, HOME_COMPUTER.desk),
+    collider(0.73, 0.73, 1.04, HOME_COMPUTER.chair, true),
+  ],
+  tv: [collider(2.35, 0.64, 0.52)],
+  sofa: [collider(2.24, 0.94, 0.93, [0, 0, 0], true)],
+};
 
-export function HomeFurnitureColliders() {
-  return furnitureColliders.map(({ id, position, halfExtents }) => (
+export function BuiltinColliders({ itemId }: { itemId: string }) {
+  return colliders[itemId]?.map(({ position, halfExtents, seat }, index) => (
     <CuboidCollider
-      key={id}
+      key={index}
       args={halfExtents}
       position={position}
-      {...(id === "sofa" || id === "desk-chair"
-        ? { collisionGroups: interactionGroups(0, [0, 1]) }
-        : {})}
+      {...(seat ? { collisionGroups: interactionGroups(0, [0, 1]) } : {})}
     />
   ));
 }
@@ -111,19 +103,9 @@ const wardrobeParts: AssetPart[] = [
   ...[-1, 1].flatMap((side) => [
     part([side * 0.403, 1.42, 0.355], [0.785, 1.99, 0.07], ivory),
     part([side * 0.403, 0.99, 0.395], [0.75, 0.025, 0.012], "#dfc8ab"),
-    part([side * 0.092, 1.42, 0.414], [0.032, 0.3, 0.052], deepOak),
+    part([side * 0.092, 1.42, 0.394], [0.032, 0.3, 0.052], deepOak),
   ]),
   part([0, 2.51, 0], [1.71, 0.055, 0.75], deepOak),
-];
-
-const nightstandParts: AssetPart[] = [
-  ...feet(0.51, 0.44, 0.05, 0.1, deepOak),
-  part([0, 0.3, 0], [0.63, 0.39, 0.56], oak),
-  part([0, 0.33, 0.286], [0.55, 0.24, 0.032], ivory),
-  part([0, 0.35, 0.31], [0.15, 0.026, 0.028], deepOak),
-  part([-0.063, 0.53, -0.03], [0.26, 0.055, 0.26], ink, "metal", "cylinder"),
-  part([-0.063, 0.75, -0.03], [0.045, 0.41, 0.045], deepOak, "metal", "cylinder"),
-  part([-0.063, 0.98, -0.03], [0.34, 0.27, 0.34], saffron, "fabric", "dome"),
 ];
 
 const sofaParts: AssetPart[] = [
@@ -149,14 +131,6 @@ const sofaParts: AssetPart[] = [
     rx: -0.24,
     rz: 0.2,
   }),
-];
-
-const coffeeTableParts: AssetPart[] = [
-  ...feet(0.62, 0.32, 0.15, 0.3, deepOak),
-  part([0, 0.315, 0], [0.92, 0.075, 0.47], oak, "wood", "coach"),
-  part([-0.19, 0.36, 0.06], [0.25, 0.025, 0.17], seaGlass, "wood", "bevel", { ry: 0.13 }),
-  part([0.2, 0.37, -0.028], [0.18, 0.036, 0.18], ivory, "plastic", "cylinder"),
-  part([0.2, 0.415, -0.028], [0.079, 0.08, 0.079], saffron, "plastic", "cylinder"),
 ];
 
 function screen(
@@ -201,7 +175,7 @@ const deskParts: AssetPart[] = [
     part([-0.67, y + 0.077, 0.373], [0.133, 0.028, 0.025], graphite, "metal"),
   ]),
   ...[-0.29, 0.29].map((z) =>
-    part([0.86, 0.381, z], [0.077, 0.776, 0.078], graphite, "metal", "bevel", { rz: 0.1 }),
+    part([0.86, 0.385, z], [0.077, 0.767, 0.078], graphite, "metal", "bevel", { rz: 0.1 }),
   ),
   part([0.86, 0.106, 0], [0.075, 0.065, 0.67], graphite, "metal"),
   part([0.28, 0.865, 0.23], [0.94, 0.021, 0.31], "#585967", "fabric"),
@@ -290,41 +264,54 @@ const boxParts: AssetPart[] = [
   part([0, 0.273, 0.363], [0.55, 0.148, 0.014], ivory, "cardboard", "bevel"),
 ];
 
-export function HomeFurniture() {
+// Only the game supplies live screen content. Inventory renders use the same models
+// with the screens off, without opening a video or subscribing to player state.
+export function HomeFurniture({ itemId, children }: { itemId: string; children?: ReactNode }) {
+  switch (itemId) {
+    case "bed":
+      return <StyledBatch items={bedParts} />;
+    case "wardrobe":
+      return <StyledBatch items={wardrobeParts} />;
+    case "sofa":
+      return <StyledBatch items={sofaParts} />;
+    case "tv":
+      return (
+        <>
+          <StyledBatch items={mediaParts} />
+          {children}
+        </>
+      );
+    case "computer":
+      return (
+        <>
+          <group name="Meja" position={HOME_COMPUTER.desk}>
+            <StyledBatch items={deskParts} />
+            <group name="Monitor desktop">
+              <StyledBatch items={monitorParts} />
+              {children}
+            </group>
+            <group name="Casing PC">
+              <StyledBatch items={towerParts} />
+            </group>
+          </group>
+          <group
+            name="Kursi meja"
+            position={HOME_COMPUTER.chair}
+            rotation-y={HOME_COMPUTER.chairYaw}
+          >
+            <StyledBatch items={chairParts} />
+          </group>
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+export function HomeBox() {
+  const [boxX, boxZ] = HOME_SPOTS.box;
   return (
     <group name="HomeFurniture">
-      <group name="Kasur" position={[bedX, 0, bedZ]}>
-        <StyledBatch items={bedParts} />
-      </group>
-      <group name="Lemari" position={HOME_WARDROBE.position}>
-        <StyledBatch items={wardrobeParts} />
-      </group>
-      <group name="Nakas" position={nightstand}>
-        <StyledBatch items={nightstandParts} />
-      </group>
-      <group name="Meja" position={desk} rotation-y={Math.PI / 2}>
-        <StyledBatch items={deskParts} />
-        <group name="Monitor desktop">
-          <StyledBatch items={monitorParts} />
-          <HomeScreen display="computer" />
-        </group>
-        <group name="Casing PC">
-          <StyledBatch items={towerParts} />
-        </group>
-      </group>
-      <group name="Kursi meja" position={HOME_DESK_CHAIR.position} rotation-y={HOME_DESK_CHAIR.yaw}>
-        <StyledBatch items={chairParts} />
-      </group>
-      <group name="Meja TV" position={consoleTable} rotation-y={Math.PI / 2}>
-        <StyledBatch items={mediaParts} />
-        <HomeScreen display="tv" />
-      </group>
-      <group name="Meja sofa" position={coffeeTable} rotation-y={Math.PI / 2}>
-        <StyledBatch items={coffeeTableParts} />
-      </group>
-      <group name="Sofa" position={HOME_SOFA.position} rotation-y={HOME_SOFA.yaw}>
-        <StyledBatch items={sofaParts} />
-      </group>
       <group name="Kardus Barang Mbah" position={[boxX, 0, boxZ]} rotation-y={0.12}>
         <StyledBatch items={boxParts} />
         <Text position={[0, 0.273, 0.376]} fontSize={0.07} fontWeight={700} color="#62432c">

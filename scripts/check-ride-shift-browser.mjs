@@ -14,7 +14,12 @@ const compile = async (name) =>
 const layers = moduleUrl(await compile("engine-layers"));
 const imports = {
   "./ride-starter": await compile("ride-starter"),
-  "./mclaren-engine": await compile("mclaren-engine"),
+  "./gtr-engine": (await compile("gtr-engine")).replace(
+    "./gtr-recording",
+    moduleUrl(await compile("gtr-recording")),
+  ),
+  "./turbo-engine": await compile("turbo-engine"),
+  "./raptor-engine": await compile("raptor-engine"),
   "../vehicles/performance.ts": await compile("../vehicles/performance"),
   "./audio-context": "export const getAudioContext = () => globalThis.probe.ctx;",
   "./audio-manager": `export const audioBus = () => globalThis.probe.ctx.destination;
@@ -22,7 +27,7 @@ const imports = {
     export const worldAudioAudible = () => globalThis.probe.audible;`,
   "./sound-palette": "export const sharedNoise = () => globalThis.probe.noise;",
   "./transport-sounds": `export const transportSample = clip => {
-    if (clip === "car-start") globalThis.probe.starts++;
+    if (clip === "car-start") { globalThis.probe.starts++; return globalThis.probe.starter; }
   };`,
   "./engine-layers": `export { layerWeights } from '${layers}';
     export const engineLayers = () => globalThis.probe.layers;
@@ -191,120 +196,711 @@ try {
       assert.equal(result.tail, 0, `${result.mode}: no lingering shift audio`);
     }
   }
-  // Real recording with silent stock layers. An unrelated sports car, mute or
-  // dismount must never leave any part of the McLaren sound in the mix.
-  const bank = await readFile(
-    new URL("../public/assets/audio/engine/mclaren-spider.wav", import.meta.url),
-  );
-  const race = await page.evaluate(
-    async ({ url, sample }) => {
-      const { updateRideAudio, preloadRideAudio } = await import(url);
-      const ctx = new OfflineAudioContext(1, 48000 * 4, 48000);
-      const silence = ctx.createBuffer(1, 48000, 48000);
-      const stock = ctx.createBuffer(1, 48000, 48000);
-      const createSource = ctx.createBufferSource.bind(ctx);
-      let stockLoops = 0;
-      ctx.createBufferSource = () => {
-        const source = createSource();
-        const start = source.start.bind(source);
-        source.start = (...args) => {
-          if (source.buffer === stock) stockLoops++;
-          start(...args);
+  // Test the actual banks on one page so a shared cache cannot silently swap cars.
+  const { vehiclePerformance } = await import(moduleUrl(imports["../vehicles/performance.ts"]));
+  for (const [model, file, revLimit, shifts, duration] of [
+    ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
+    ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
+  ]) {
+    const bank = await readFile(
+      new URL("../public/assets/audio/engine/" + file.split("?")[0], import.meta.url),
+    );
+    const race = await page.evaluate(
+      async ({ url, sample, model }) => {
+        const { updateRideAudio, preloadRideAudio } = await import(url);
+        const ctx = new OfflineAudioContext(1, 48000 * 4, 48000);
+        const silence = ctx.createBuffer(1, 48000, 48000);
+        const stock = ctx.createBuffer(1, 48000, 48000);
+        const createSource = ctx.createBufferSource.bind(ctx);
+        let stockLoops = 0;
+        ctx.createBufferSource = () => {
+          const source = createSource();
+          const start = source.start.bind(source);
+          source.start = (...args) => {
+            if (source.buffer === stock) stockLoops++;
+            start(...args);
+          };
+          return source;
         };
-        return source;
-      };
-      globalThis.probe = {
-        ctx,
-        noise: silence,
-        audible: true,
-        starts: 0,
-        layers: [0, 1].map((rev) => ({ rev, buffer: stock })),
-      };
-      const requests = [];
-      const decoded = Promise.withResolvers();
-      const decode = ctx.decodeAudioData.bind(ctx);
-      ctx.decodeAudioData = async (bytes) => {
-        const value = await decode(bytes);
-        decoded.resolve(value.duration);
-        return value;
-      };
-      globalThis.fetch = async (path) => {
-        requests.push(path);
-        return new Response(Uint8Array.from(atob(sample), (c) => c.charCodeAt(0)));
-      };
-      const tick = (model, speed = 52) =>
-        updateRideAudio(
-          {
-            id: model,
-            model,
-            kind: "sport-car",
-            speed,
-            throttle: 1,
-            brake: false,
+        globalThis.probe = {
+          ctx,
+          noise: silence,
+          audible: true,
+          starts: 0,
+          layers: [0, 1].map((rev) => ({ rev, buffer: stock })),
+        };
+        const requests = [];
+        const decoded = Promise.withResolvers();
+        const decode = ctx.decodeAudioData.bind(ctx);
+        ctx.decodeAudioData = async (bytes) => {
+          const value = await decode(bytes);
+          decoded.resolve(value);
+          return value;
+        };
+        globalThis.fetch = async (path) => {
+          requests.push(path);
+          return new Response(Uint8Array.from(atob(sample), (c) => c.charCodeAt(0)));
+        };
+        const tick = (model, speed = 52) =>
+          updateRideAudio(
+            {
+              id: model,
+              model,
+              kind: "sport-car",
+              speed,
+              throttle: 1,
+              brake: false,
+            },
+            0.02,
+          );
+        preloadRideAudio("sedan");
+        tick("sedan");
+        const before = requests.length;
+        preloadRideAudio(model);
+        const boarding = requests.length;
+        tick(model, 0);
+        updateRideAudio(null, 0);
+        const recording = await Promise.race([
+          decoded.promise,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error(model + " sample did not decode")), 5000),
+          ),
+        ]);
+        // Count distinct pressure pulses in the decoded tail, not just scheduled starts.
+        const tail = recording
+          .getChannelData(0)
+          .subarray(Math.round(11.64 * ctx.sampleRate), Math.round(12.3 * ctx.sampleRate));
+        const block = Math.round(ctx.sampleRate / 100);
+        let pulses = 0;
+        let quiet = true;
+        for (let i = 0; i + block <= tail.length; i += block) {
+          const slice = tail.subarray(i, i + block);
+          const rms = Math.sqrt(slice.reduce((sum, x) => sum + x * x, 0) / block);
+          // The last three pulses after the short cut are progressively softer.
+          const threshold = i < 0.39 * ctx.sampleRate ? 0.05 : 0.018;
+          if (quiet && rms > threshold) {
+            pulses++;
+            quiet = false;
+          } else if (rms < 0.45 * threshold) quiet = true;
+        }
+        const frames = [];
+        for (let i = 1; i < 200; i++) {
+          frames.push(
+            ctx.suspend(i / 50).then(() => {
+              globalThis.probe.audible = i < 125 || i >= 150;
+              if (i >= 175) updateRideAudio(null, 0);
+              else if (i >= 25 && i < 75) tick(model, i < 50 ? 0 : 3);
+              else if (i >= 75) tick(i < 100 ? "sedan" : model);
+              void ctx.resume();
+            }),
+          );
+        }
+        const rendered = await ctx.startRendering();
+        await Promise.all(frames);
+        const signal = rendered.getChannelData(0);
+        const launch = signal.subarray(0.52 * ctx.sampleRate, 0.56 * ctx.sampleRate);
+        const levels = Array.from({ length: 8 }, (_, i) => {
+          const part = signal.subarray(i * 24000 + 3000, (i + 1) * 24000 - 3000);
+          return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
+        });
+        return {
+          requests,
+          before,
+          boarding,
+          starts: globalThis.probe.starts,
+          stockLoops,
+          launchPeak: launch.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
+          duration: recording.duration,
+          pulses,
+          levels,
+          peak: signal.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
+        };
+      },
+      { url: engineUrl, model, sample: bank.toString("base64") },
+    );
+    assert.equal(race.before, 0);
+    assert.equal(race.boarding, 1, "preload when boarding " + model);
+    assert.equal(race.starts, 0, "no generic starter on a cold or warm launch");
+    assert.equal(race.stockLoops, 4, "only the two other sports car mounts use stock layers");
+    assert(race.launchPeak > 0.02, "recording audible 20–60 ms after first gas at zero speed");
+    assert.deepEqual(race.requests, ["/assets/audio/engine/" + file]);
+    assert(Math.abs(race.duration - duration) < 0.001, "complete engine bank");
+    assert.equal(race.pulses, model === "cung-supra" ? 6 : 0, "distinct turbo pulses");
+    assert(race.peak < 1);
+    assert.deepEqual(
+      race.levels.map((level) => level > 0.01),
+      [false, true, true, false, true, false, true, false],
+    );
+    // Reuse the warm bank. Rev against the brake, let go, then reach top gear.
+    // Mute mid-burst and rejoin before the same release event has expired.
+    // Brake back to first, then lift below the threshold for afterfire.
+    const speedLimit = vehiclePerformance(model).topKmh / 3.6;
+    const drive = await page.evaluate(
+      async ({ url, model, speedLimit }) => {
+        const { updateRideAudio } = await import(url);
+        const rate = 48000;
+        const ctx = new OfflineAudioContext(1, 14 * rate, rate);
+        let lastGear = 0,
+          clicks = 0,
+          parkedGear = 0,
+          rev = 0,
+          frame = 0;
+        const probe = (globalThis.probe = {
+          ctx,
+          noise: ctx.createBuffer(1, rate, rate),
+          get shift() {
+            clicks++;
+            return undefined;
           },
-          0.02,
-        );
-      preloadRideAudio("sport");
-      tick("sport");
-      const before = requests.length;
-      preloadRideAudio("cung-velocity");
-      const boarding = requests.length;
-      tick("cung-velocity", 0);
-      updateRideAudio(null, 0);
-      const duration = await Promise.race([
-        decoded.promise,
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("McLaren sample did not decode")), 5000),
-        ),
-      ]);
-      const frames = [];
-      for (let i = 1; i < 200; i++) {
-        frames.push(
-          ctx.suspend(i / 50).then(() => {
-            globalThis.probe.audible = i < 125 || i >= 150;
-            if (i >= 175) updateRideAudio(null, 0);
-            else if (i >= 25 && i < 75) tick("cung-velocity", i < 50 ? 0 : 3);
-            else if (i >= 75) tick(i < 100 ? "sport" : "cung-velocity");
+        });
+        const shots = [],
+          shifts = [],
+          downshifts = [],
+          releases = [];
+        const create = ctx.createBufferSource.bind(ctx);
+        ctx.createBufferSource = () => {
+          const source = create();
+          const start = source.start.bind(source);
+          source.start = (when = ctx.currentTime, offset = 0, ...rest) => {
+            if (!source.loop) shots.push([frame, offset, rest[0]]);
+            start(when, offset, ...rest);
+          };
+          return source;
+        };
+        const tick = (i) => {
+          frame = i;
+          probe.audible = (i < 40 || i >= 48) && (i < 455 || i >= 465);
+          const box = updateRideAudio(
+            {
+              id: model,
+              model,
+              kind: "sport-car",
+              speed:
+                i < 500
+                  ? speedLimit * Math.max(0, Math.min(1, (i - 100) / 310))
+                  : Math.max(3, (speedLimit * (650 - i)) / 150),
+              throttle: (i >= 100 && i < 450) || (i >= 650 && i < 670) ? 1 : 0,
+              brake: i < 100 || (i >= 500 && i < 650),
+              launchControl: i >= 10 && i < 60,
+            },
+            0.02,
+          );
+          if (i < 100) {
+            parkedGear = Math.max(parkedGear, box.gear);
+            rev = Math.max(rev, box.rpm);
+          }
+          if (box.upshiftAge === 0) shifts.push(i);
+          if (box.gear < lastGear) downshifts.push(i);
+          lastGear = box.gear;
+          if (box.afterfire.age === 0) releases.push([i, box.afterfire.stationary]);
+        };
+        tick(0);
+        const frames = Array.from({ length: 699 }, (_, i) =>
+          ctx.suspend((i + 1) / 50).then(() => {
+            tick(i + 1);
             void ctx.resume();
           }),
         );
-      }
-      const rendered = await ctx.startRendering();
-      await Promise.all(frames);
-      const signal = rendered.getChannelData(0);
-      const launch = signal.subarray(0.52 * ctx.sampleRate, 0.56 * ctx.sampleRate);
-      const levels = Array.from({ length: 8 }, (_, i) => {
-        const part = signal.subarray(i * 24000 + 3000, (i + 1) * 24000 - 3000);
-        return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
-      });
-      return {
-        requests,
-        before,
-        boarding,
-        starts: globalThis.probe.starts,
-        stockLoops,
-        launchPeak: launch.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
-        duration,
-        levels,
-        peak: signal.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
-      };
-    },
-    { url: engineUrl, sample: bank.toString("base64") },
+        const rendered = await ctx.startRendering();
+        await Promise.all(frames);
+        updateRideAudio(null, 0);
+        const signal = rendered.getChannelData(0);
+        const peak = (a, b) =>
+          signal.subarray(a * rate, b * rate).reduce((v, x) => Math.max(v, Math.abs(x)), 0);
+        const rms = (start, end) => {
+          const part = signal.subarray(start * rate, end * rate);
+          return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
+        };
+        const shiftLevels = shifts.map((frame) => {
+          const at = frame / 50;
+          const full = Math.max(rms(at - 0.1, at), rms(at + 0.24, at + 0.34));
+          return rms(at + 0.04, at + 0.13) / full;
+        });
+        return {
+          parkedGear,
+          rev,
+          clicks,
+          shiftLevels,
+          shifts,
+          downshifts,
+          releases,
+          shots,
+          peak: peak(0, 14),
+          muted: peak(9.2, 9.28),
+          resumed: peak(9.5, 9.9),
+        };
+      },
+      { url: engineUrl, model, speedLimit },
+    );
+    const played = (offset) => drive.shots.filter(([, start]) => start === offset).map(([i]) => i);
+    assert.equal(drive.parkedGear, 0, "revving in place cannot shift the transmission");
+    assert.equal(drive.rev, revLimit);
+    assert.deepEqual(played(9.4), [10], "one rev attack when gas joins the brake");
+    assert.equal(drive.clicks, 0, "dedicated recording bypasses stock shifts");
+    assert.equal(drive.shifts.length, shifts);
+    assert.deepEqual(played(9.8), drive.shifts, "one shift transient per upshift");
+    assert.deepEqual(
+      played(12.3),
+      model === "cung-supra" ? drive.shifts : [],
+      "spool on upshift only",
+    );
+    if (model === "cung-supra") {
+      assert(
+        drive.shiftLevels.every((ratio) => ratio > 0.08 && ratio < 0.9),
+        "the engine dips audibly without going silent or spiking between gears",
+      );
+    }
+    assert.deepEqual(drive.releases, [
+      [60, true],
+      [450, false],
+    ]);
+    assert.deepEqual(played(11.31), [60], "vents once with the dedicated parked sample");
+    assert.deepEqual(played(10.7), [60], "high-RPM burst after revving in place");
+    assert.deepEqual(played(10.4), [450], "double pop on the top-gear lift");
+    assert.deepEqual(played(10), [450], "one hiss on the moving lift");
+    assert.equal(drive.downshifts.length, shifts);
+    const flutter = drive.shots.filter(([, start]) => start === 11.64);
+    assert.deepEqual(
+      played(11.64),
+      model === "cung-supra" ? [60, ...drive.shifts, 450, ...drive.downshifts, 670] : [],
+      "only the Supra flutters once per shift or lift, including a lift without exhaust pops",
+    );
+    for (const [frame, , duration] of flutter) {
+      const full = frame === 60 || frame === 450;
+      assert(Math.abs(duration - (full ? 0.66 : 0.39)) < 0.001, "flutter cut between pulses");
+    }
+    assert(
+      drive.shots.every(([i]) => i < 455 || i >= 500),
+      "no one-shot replay on unmute",
+    );
+    assert(drive.peak < 1 && drive.muted < 0.0001 && drive.resumed > 0.001);
+    console.log(
+      `PASS: ${model} first gas, stationary revs, ${shifts} shifts each way, ${race.pulses} flutter pulses, afterfire, mute and exit.`,
+    );
+  }
+  // Run the GT-R on a separate context with real starter audio. Switch to a
+  // silent sedan without changing ride id to catch any leaked model-specific voice.
+  const starter = await readFile(
+    new URL("../public/assets/audio/transport/car-start.mp3", import.meta.url),
   );
-  assert.equal(race.before, 0);
-  assert.equal(race.boarding, 1, "preload when boarding the McLaren");
-  assert.equal(race.starts, 0, "no generic starter on a cold or warm McLaren launch");
-  assert.equal(race.stockLoops, 4, "only the two other sports car mounts use stock layers");
-  assert(race.launchPeak > 0.02, "recording audible 20–60 ms after first gas at zero speed");
-  assert.deepEqual(race.requests, ["/assets/audio/engine/mclaren-spider.wav"]);
-  assert.equal(race.duration, 6);
-  assert(race.peak < 1);
-  assert.deepEqual(
-    race.levels.map((level) => level > 0.01),
-    [false, true, true, false, true, false, true, false],
+  const skyline = await readFile(
+    new URL("../public/assets/audio/engine/gtr-r34.wav", import.meta.url),
   );
+  // Fail once before exercising a warm start. No previously decoded bank
+  // should mask a missing recording or retrigger the starter on a retry.
+  for (const recorded of [false, true]) {
+    const gtr = await page.evaluate(
+      async ({ url, sample, bank, gtrUrl }) => {
+        const { cueRideStarter, updateRideAudio, preloadRideAudio } = await import(url);
+        const rate = bank ? 48000 : 24000;
+        const ctx = new OfflineAudioContext(1, 7 * rate, rate);
+        const noise = ctx.createBuffer(1, rate, rate);
+        let seed = 42;
+        noise.getChannelData(0).forEach((_, i, data) => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          data[i] = seed / 2147483648 - 1;
+        });
+        const silence = ctx.createBuffer(1, rate, rate);
+        let stock = 0,
+          clicks = 0,
+          shifts = 0,
+          launch = 0;
+        globalThis.probe = {
+          ctx,
+          noise,
+          starts: 0,
+          starter: await ctx.decodeAudioData(
+            Uint8Array.from(atob(sample), (c) => c.charCodeAt(0)).buffer,
+          ),
+          get layers() {
+            stock++;
+            return [0, 1].map((rev) => ({ rev, buffer: silence }));
+          },
+          get shift() {
+            clicks++;
+            return silence;
+          },
+        };
+        const requests = [];
+        const shots = [];
+        let decoded;
+        let loops = 0;
+        const decode = ctx.decodeAudioData.bind(ctx);
+        ctx.decodeAudioData = async (bytes) => (decoded = await decode(bytes));
+        globalThis.fetch = async (path) => {
+          requests.push(path);
+          if (!bank) return new Response(null, { status: 404 });
+          return new Response(Uint8Array.from(atob(bank), (c) => c.charCodeAt(0)));
+        };
+        const create = ctx.createBufferSource.bind(ctx);
+        ctx.createBufferSource = () => {
+          const source = create();
+          const start = source.start.bind(source);
+          source.start = (time = ctx.currentTime, offset = 0, ...rest) => {
+            if (decoded && source.buffer === decoded) {
+              if (source.loop) loops++;
+              else shots.push({ time, offset });
+            }
+            start(time, offset, ...rest);
+          };
+          return source;
+        };
+        globalThis.probe.audible = true;
+        const { preloadGtrEngine } = await import(gtrUrl);
+        preloadRideAudio("sport");
+        const boarding = requests.length;
+        await preloadGtrEngine(ctx);
+        let shiftAt, launchBox;
+        const tick = (i) => {
+          globalThis.probe.audible = i < 250 || i >= 267;
+          if (i === 0) cueRideStarter("ride");
+          if (i === 300) cueRideStarter(null, true);
+          if (i >= 300 && i < 318) return updateRideAudio(null, 0.02);
+          const staged = i >= 98 && i < 140;
+          const box = updateRideAudio(
+            {
+              id: "ride",
+              kind: "sport-car",
+              model: i < 330 ? "sport" : "sedan",
+              speed: Math.max(0, Math.min(20, (i - 140) / 5)),
+              // Let off under boost shortly before mute and again before key-off.
+              throttle: i >= 140 && (i < 246 || (i >= 267 && i < 295) || i >= 318) ? 1 : 0,
+              brake: staged,
+              launchControl: staged,
+              // The shared world gearbox can be a frame behind the pedals
+              // on brake release. Holding gas must not fire the turbo.
+              gearbox: i === 140 ? launchBox : undefined,
+            },
+            0.02,
+          );
+          if (staged) {
+            launchBox = box;
+            launch = Math.max(launch, box.rpm);
+          }
+          if (box.upshiftAge === 0) {
+            shifts++;
+            shiftAt = ctx.currentTime;
+          }
+        };
+        tick(0);
+        const frames = Array.from({ length: 349 }, (_, i) =>
+          ctx.suspend((i + 1) / 50).then(() => {
+            tick(i + 1);
+            void ctx.resume();
+          }),
+        );
+        const audio = await ctx.startRendering();
+        await Promise.all(frames);
+        updateRideAudio(null, 0);
+        const signal = audio.getChannelData(0);
+        const rms = (a, b) => {
+          const part = signal.subarray(a * rate, b * rate);
+          return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
+        };
+        return {
+          peak: signal.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
+          starts: globalThis.probe.starts,
+          stock,
+          clicks,
+          requests,
+          boarding,
+          shots,
+          loops,
+          shiftAt,
+          shifts,
+          launch,
+          crank: rms(0.1, 0.4),
+          idle: rms(1.7, 1.9),
+          pull: rms(3.5, 4.2),
+          muted: rms(5.04, 5.3),
+          resumed: rms(5.4, 5.8),
+          tail: rms(6.01, 6.08),
+          off: rms(6.26, 6.34),
+          sedan: rms(6.64, 6.99),
+        };
+      },
+      {
+        url: engineUrl,
+        sample: starter.toString("base64"),
+        gtrUrl: moduleUrl(imports["./gtr-engine"]),
+        bank: recorded ? skyline.toString("base64") : null,
+      },
+    );
+    assert.equal(gtr.starts, 1, "unmute and joining a moving GT-R never replay the key");
+    assert.equal(gtr.stock, 20, "only the last 20 frames in the sedan use stock layers");
+    assert.equal(gtr.clicks, 0, "the GT-R bypasses the generic gearbox click");
+    assert.equal(gtr.shifts, 1);
+    assert.equal(gtr.launch, 0.58);
+    assert(gtr.crank > 0.01 && gtr.idle > 0.01 && gtr.pull > 2 * gtr.idle);
+    assert(gtr.peak < 1 && gtr.resumed > 0.04 && gtr.tail > 0.005);
+    assert(gtr.muted === 0 && gtr.off === 0 && gtr.sedan < 0.012);
+    assert.equal(gtr.boarding, 1);
+    assert(gtr.requests.every((path) => path === "/assets/audio/engine/gtr-r34.wav"));
+    if (recorded) {
+      assert.equal(gtr.requests.length, 1, "cache the GT-R bank through an unmute and remount");
+      assert(gtr.loops > 0, "recorded exhaust active");
+      assert.equal(
+        gtr.shots.length,
+        3,
+        "one upshift and two abrupt lifts, no duplicate on unmute or rejoin",
+      );
+      assert(gtr.shots.every(({ offset }) => offset === 6.3));
+      assert.equal(gtr.shots[0].time, gtr.shiftAt);
+      assert(Math.abs(gtr.shots[1].time - 4.92) < 0.01 && Math.abs(gtr.shots[2].time - 5.9) < 0.01);
+    } else {
+      assert.equal(gtr.loops, 0);
+      assert.deepEqual(gtr.shots, []);
+    }
+  }
   console.log(
-    "PASS: McLaren audio starts on first gas without stock layers, follows the active car, mute and exit; shift cues, skids and brakes verified.",
+    "PASS: GT-R sampled exhaust, turbo timing, fallback, crank, launch, mute, key-off, headroom and vehicle switching.",
+  );
+
+  // Fail the first load before filling the shared cache. Silence the road and
+  // stock clips so only the fallback oscillator or the Ford bank can be heard.
+  const ford = await readFile(
+    new URL("../public/assets/audio/engine/ford-raptor.wav", import.meta.url),
+  );
+  const fordTop = vehiclePerformance("cung-raptor").topKmh / 3.6;
+  for (const recorded of [false, true]) {
+    const result = await page.evaluate(
+      async ({ url, raptorUrl, sample, bank, fordTop }) => {
+        const { cueRideStarter, preloadRideAudio, updateRideAudio } = await import(url);
+        const { preloadRaptorEngine } = await import(raptorUrl);
+        const rate = 44100;
+        const seconds = bank ? 13 : 1;
+        const ctx = new OfflineAudioContext(1, rate * seconds, rate);
+        const bytes = (data) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        const stock = ctx.createBuffer(1, rate, rate);
+        let clicks = 0;
+        const probe = (globalThis.probe = {
+          ctx,
+          audible: true,
+          starts: 0,
+          noise: ctx.createBuffer(1, rate, rate),
+          starter: await ctx.decodeAudioData(bytes(sample).buffer),
+          layers: [0, 1].map((rev) => ({ rev, buffer: stock })),
+          get shift() {
+            clicks++;
+            return undefined;
+          },
+        });
+        const requests = [];
+        globalThis.fetch = async (path) => {
+          requests.push(path);
+          return bank ? new Response(bytes(bank)) : new Response(null, { status: 404 });
+        };
+        let decoded;
+        const decode = ctx.decodeAudioData.bind(ctx);
+        ctx.decodeAudioData = async (data) => (decoded = await decode(data));
+        preloadRideAudio("cung-raptor");
+        const boarding = requests.length;
+        await preloadRaptorEngine(ctx);
+
+        let frame = 0;
+        const loops = new Set();
+        let stockAt, crankRate;
+        const shifts = [],
+          shots = [];
+        const create = ctx.createBufferSource.bind(ctx);
+        ctx.createBufferSource = () => {
+          const source = create();
+          const start = source.start.bind(source);
+          source.start = (when = ctx.currentTime, offset = 0, ...rest) => {
+            if (source.buffer === stock) stockAt ??= frame;
+            if (source.buffer === probe.starter) crankRate = source.playbackRate.value;
+            if (decoded && source.buffer === decoded) {
+              if (source.loop) loops.add(source.loopStart);
+              else shots.push([frame, offset]);
+            }
+            start(when, offset, ...rest);
+          };
+          return source;
+        };
+        // Accelerate through all ten gears, then rejoin at speed after each
+        // interruption. Change models without changing the vehicle ID or kind.
+        const tick = (i) => {
+          frame = i;
+          const t = i / 50;
+          if (bank && i === 0) cueRideStarter("pickup");
+          probe.audible = t < 9.1 || t >= 9.5;
+          if (i === 500) cueRideStarter(null, true);
+          if ((t >= 10 && t < 10.5) || (t >= 11 && t < 11.5)) return updateRideAudio(null, 0.02);
+          const box = updateRideAudio(
+            {
+              id: "pickup",
+              kind: "car",
+              model: t < 12 ? "cung-raptor" : "double-cabin",
+              speed: fordTop * Math.min(1, Math.max(0, t - 2) / 6.5),
+              throttle: t >= 2 && (t < 9 || t >= 9.5) ? 1 : 0,
+              brake: false,
+            },
+            0.02,
+          );
+          if (box.upshiftAge === 0) shifts.push(i);
+        };
+        tick(0);
+        const frames = Array.from({ length: seconds * 50 - 1 }, (_, i) =>
+          ctx.suspend((i + 1) / 50).then(() => {
+            tick(i + 1);
+            void ctx.resume();
+          }),
+        );
+        const rendered = await ctx.startRendering();
+        await Promise.all(frames);
+        updateRideAudio(null, 0);
+        const signal = rendered.getChannelData(0);
+        const rms = (a, b) => {
+          const part = signal.subarray(a * rate, b * rate);
+          return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
+        };
+        return {
+          requests,
+          boarding,
+          stockAt,
+          crankRate,
+          shifts,
+          shots,
+          clicks,
+          loops: loops.size,
+          starts: probe.starts,
+          peak: signal.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
+          idle: bank ? rms(1.8, 2) : rms(0.5, 0.9),
+          pull: bank && rms(2.55, 2.95),
+          resumed: bank && [9.7, 10.7, 11.7].map((t) => rms(t, t + 0.2)),
+          quiet: bank && [9.3, 10.35, 11.3, 12.3].map((t) => rms(t, t + 0.1)),
+        };
+      },
+      {
+        url: engineUrl,
+        raptorUrl: moduleUrl(imports["./raptor-engine"]),
+        fordTop,
+        sample: starter.toString("base64"),
+        bank: recorded ? ford.toString("base64") : null,
+      },
+    );
+    assert.equal(result.boarding, 1, "preload the Raptor when boarding");
+    assert(result.requests.every((path) => path === "/assets/audio/engine/ford-raptor.wav"));
+    assert(result.peak < 1 && result.idle > 0.001, "audible Raptor idle with headroom");
+    if (!recorded) {
+      assert.equal(result.stockAt, undefined, "missing Raptor bank uses procedural fallback");
+      continue;
+    }
+    assert.equal(result.requests.length, 1, "reuse the bank after mute and remount");
+    assert.equal(result.starts, 1, "only the key turn cranks the Raptor");
+    const { starterProfile } = await import(moduleUrl(imports["./ride-starter"]));
+    assert.equal(result.crankRate, Math.fround(starterProfile("car", "cung-raptor").rate));
+    assert.notEqual(result.crankRate, Math.fround(starterProfile("car", "double-cabin").rate));
+    assert(result.loops >= 7 && result.pull > result.idle, "recorded exhaust responds to gas");
+    assert.equal(result.clicks, 0, "no generic shift click on the Raptor");
+    assert.equal(result.shifts.length, 9);
+    assert.deepEqual(
+      result.shots,
+      [[100, 9.2], ...result.shifts.map((frame) => [frame, 9.6]), [450, 9.76]],
+      "one launch, one pulse per upshift and one lift, none on rejoin",
+    );
+    assert(
+      result.resumed.every((rms) => rms > 0.001),
+      "each moving rejoin restores the engine",
+    );
+    assert(
+      result.quiet.every((rms) => rms < 0.0001),
+      "no leaks on mute, key-off, exit or switch",
+    );
+    assert.equal(result.stockAt, 600, "stock layers only start on the older double-cabin");
+  }
+  console.log(
+    "PASS: Raptor fallback, launch, nine upshifts, mute, key-off, exit and model switch.",
+  );
+  // With all recordings warm, tap both pedals, hold them, then release
+  // the brake while keeping gas down. Only the first two lifts should vent.
+  for (const model of ["sport", "cung-velocity", "cung-supra", "cung-raptor"]) {
+    const parked = await page.evaluate(
+      async ({ url, model }) => {
+        const { updateRideAudio } = await import(url);
+        const ctx = new OfflineAudioContext(1, 44100 * 4, 44100);
+        globalThis.probe = { ctx, audible: true, noise: ctx.createBuffer(1, 44100, 44100) };
+        const shots = [];
+        const limiter = [];
+        const create = ctx.createBufferSource.bind(ctx);
+        ctx.createBufferSource = () => {
+          const source = create();
+          const start = source.start.bind(source);
+          source.start = (when, offset, ...rest) => {
+            if (!source.loop) shots.push([Math.round(ctx.currentTime * 50), offset]);
+            start(when, offset, ...rest);
+          };
+          return source;
+        };
+        const tick = (i) => {
+          const box = updateRideAudio(
+            {
+              id: model,
+              model,
+              kind: model === "cung-raptor" ? "car" : "sport-car",
+              speed: i > 175 ? 3 : 0,
+              launchControl: (i >= 5 && i < 11) || (i >= 56 && i < 90) || (i >= 140 && i < 175),
+              throttle: i >= 175 ? 1 : 0,
+              brake: i < 175,
+            },
+            0.02,
+          );
+          if (i < 175 && (box.load || box.gear)) throw new Error("Rev moved the transmission");
+          if (model === "sport") {
+            const phase = box.blowOff.limiterPhase;
+            if (Number.isFinite(phase)) limiter.push([ctx.currentTime, phase, box.rpm, i]);
+          }
+        };
+        tick(0);
+        const frames = Array.from({ length: 199 }, (_, i) =>
+          ctx.suspend((i + 1) / 50).then(() => {
+            try {
+              tick(i + 1);
+            } finally {
+              void ctx.resume();
+            }
+          }),
+        );
+        const signal = (await ctx.startRendering()).getChannelData(0);
+        await Promise.all(frames);
+        updateRideAudio(null, 0);
+        return { shots, limiter, peak: signal.reduce((p, x) => Math.max(p, Math.abs(x)), 0) };
+      },
+      { url: engineUrl, model },
+    );
+    const cues = (offset) => parked.shots.filter(([, from]) => from === offset).map(([i]) => i);
+    assert(parked.peak > 0.05 && parked.peak < 1, model);
+    if (model === "sport") {
+      assert(
+        parked.limiter.every(
+          ([, , rpm, i]) => rpm >= 0.57 && ((i >= 56 && i < 90) || (i >= 140 && i < 175)),
+        ),
+        "no two-step outside a held GT-R limiter",
+      );
+      // The loop starts on tick zero. These three attacks in its second
+      // pass must each start a new flame, within one 20 ms update.
+      for (const attack of [1.528, 1.598, 1.727]) {
+        const hit = parked.limiter.find(([time]) => time >= attack);
+        assert(
+          hit && hit[0] - attack < 0.02 && hit[1] >= 0 && hit[1] < 0.26,
+          "GT-R flame at " + attack,
+        );
+      }
+      assert(
+        parked.limiter.some(([, phase]) => phase >= 1),
+        "dark gap between GT-R cuts",
+      );
+    }
+    assert.deepEqual(cues(11.64), model === "cung-supra" ? [11, 90] : [], "no flutter on launch");
+    if (model === "cung-raptor") {
+      assert.deepEqual(cues(9.2), [5, 56, 140], "three diesel barks without a fourth on launch");
+      assert.deepEqual(cues(9.76), [90], "diesel overrun on a strong lift");
+    } else {
+      assert.deepEqual(cues(model === "sport" ? 6.3 : 11.31), [11, 90], model);
+    }
+  }
+  console.log(
+    "PASS: GT-R cuts synced to the recording, parked releases on taps and long revs, no false vent on launch.",
   );
 } finally {
   await browser.close();

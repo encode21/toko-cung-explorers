@@ -9,7 +9,9 @@ import { useGang, leaveGang } from "@/game/gang/store";
 import { useEnergy, energyCommand } from "@/game/energy/store";
 import { useWarung, warungCommand } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
-import { canLeaveHome, HOME_SPOTS, homeWorld, nearHomeSpot } from "@/game/home/model";
+import { canLeaveHome, HOME_SPOTS, homeRoom, homeWorld, nearHomeSpot } from "@/game/home/model";
+import { useHomeDesign } from "@/game/home/design-store";
+import { homeDistance, homeInteractions } from "@/game/home/interaction-layout";
 import { leaveHome, useHome } from "@/game/home/store";
 import { prologCommand, useProlog } from "../store";
 import type { PrologData, PrologStep } from "../types";
@@ -238,10 +240,12 @@ export function prologHomeActions(): ContextAction[] {
       execute,
     });
   if (inHome) {
-    if (usePulang.getState().sleepMotion) return actions;
-    if (!home.leaving && nearHomeSpot(pos, HOME_SPOTS.window)) {
+    const design = useHomeDesign.getState();
+    if (design.editing || usePulang.getState().sleepMotion) return actions;
+    const room = homeRoom(design.level);
+    if (!home.leaving && nearHomeSpot(pos, room.window)) {
       const opening = !home.windowOpen;
-      const [wx, , wz] = homeWorld(HOME_SPOTS.window);
+      const [wx, , wz] = homeWorld(room.window);
       actions.push({
         id: "pulang:window",
         label: opening ? "Buka" : "Tutup",
@@ -259,30 +263,31 @@ export function prologHomeActions(): ContextAction[] {
     }
     if (step === "box" && nearHomeSpot(pos, HOME_SPOTS.box))
       add("box", "Buka", t["box_title"] || "Barang Mbah", () => usePulang.setState({ box: true }));
-    if (!home.leaving && nearHomeSpot(pos, HOME_SPOTS.bed, 2.2)) {
+    const bedDistance = homeDistance(pos, homeInteractions(design).bed.position);
+    if (!home.leaving && bedDistance <= 2.2) {
       if (step === "sleep") add("bed", t["sleep"]!, t["place"]!, () => startHomeSleep("prolog"));
       else {
         const { enabled, nap } = useEnergy.getState();
         const shopOpen = useWarung.getState().data?.warung?.isOpen;
         if (!nap && !usePulang.getState().fading && (enabled || !shopOpen)) {
-          const [bx, , bz] = homeWorld(HOME_SPOTS.bed);
           actions.push({
             id: "pulang:bed",
             label: "Tidur",
             title: "Kasur",
             priority: 0,
-            distance: Math.hypot(pos[0] - bx, pos[2] - bz),
+            distance: bedDistance,
             busy: false,
             execute: () => startHomeSleep("regular"),
           });
         }
       }
     }
-    if (canLeaveHome(d) && !home.leaving && nearHomeSpot(pos, HOME_SPOTS.door))
+    if (canLeaveHome(d) && !home.leaving && nearHomeSpot(pos, room.door))
       actions.push({
         id: "pulang:door",
+        homeDoor: "exit",
         label: t["leave_home"] ?? "Keluar",
-        title: t["place"] ?? "",
+        title: t["place"] ?? "Rumah",
         priority: 0,
         distance: 0,
         busy: false,
@@ -311,20 +316,25 @@ export function prologHomeDestination(id: string): MapDestination | undefined {
     id === "prolog-home-exit"
   ) {
     if (!useHome.getState().inside) return;
+    const design = useHomeDesign.getState();
+    const room = homeRoom(design.level);
+    const ground = (spot: [number, number]) => {
+      const [x, , z] = homeWorld(spot);
+      return [x, 0, z] as [number, number, number];
+    };
     const markers = {
-      "prolog-home-window": [HOME_SPOTS.window, "window", "window_hint", "Jendela"],
-      "prolog-home-box": [HOME_SPOTS.box, "box", "box_title", "Kardus"],
-      "prolog-home-bed": [HOME_SPOTS.bed, "sleep", "sleep_hint", "Kasur"],
-      "prolog-home-exit": [HOME_SPOTS.door, "leave_home", "gang", "Keluar rumah"],
+      "prolog-home-window": [ground(room.window), "window", "window_hint", "Jendela"],
+      "prolog-home-box": [ground(HOME_SPOTS.box), "box", "box_title", "Kardus"],
+      "prolog-home-bed": [homeInteractions(design).bed.access[0]!, "sleep", "sleep_hint", "Kasur"],
+      "prolog-home-exit": [ground(room.door), "leave_home", "gang", "Keluar rumah"],
     } as const;
-    const [spot, label, hint, fallback] = markers[id];
-    const [x, , z] = homeWorld(spot);
+    const [position, label, hint, fallback] = markers[id];
     return {
       id,
       label: d.text[label] ?? fallback,
       detail: d.text[hint] ?? "",
       icon: "quest",
-      position: [x, 0, z],
+      position,
     };
   }
   const { data, inside } = useGang.getState();

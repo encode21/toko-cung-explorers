@@ -15,26 +15,34 @@ const source = ts.transpileModule(
 function setup({ prolog = null, dungeonSpawn = null, gangOk = true } = {}) {
   const calls = [];
   const SPAWN = [0, 1.2, 12];
-  let game = { playerPos: SPAWN, pendingTeleport: null, requestTeleport: p => game.pendingTeleport=p };
+  let game = {
+    playerPos: SPAWN,
+    pendingTeleport: null,
+    requestTeleport: (p) => (game.pendingTeleport = p),
+  };
   const exports = {};
   vm.runInNewContext(source, {
     exports,
     SPAWN,
-    inBromo: (x,z) => x < -1000 && z < -400,
+    inBromo: (x, z) => x < -1000 && z < -400,
     resetVisit: () => {},
     siteAt: () => null,
     useGame: { getState: () => game, setState: (s) => (game = { ...game, ...s }) },
-    enterHome: () => calls.push("home"),
+    enterHome: (pos) => calls.push(["home", pos]),
     enterGang: async () => (calls.push("gang"), gangOk),
     isGangPosition: (x) => x >= 5900 && x <= 6100,
-    isHomeRoom: (x) => Math.abs(x - 9000) < 20,
     isMountainPosition: (x) => x > 400,
     useDungeon: { getState: () => ({ spawn: dungeonSpawn }) },
     useProlog: { getState: () => ({ data: prolog }) },
     IN_ROOM_STEPS: new Set(["wake", "window", "box", "phone", "sleep"]),
   });
   // JSON round-trip: arrays built inside the vm realm fail deepEqual on prototype.
-  return { apply: exports.applyResume, calls, game: () => JSON.parse(JSON.stringify(game)), raw: () => game };
+  return {
+    apply: exports.applyResume,
+    calls,
+    game: () => JSON.parse(JSON.stringify(game)),
+    raw: () => game,
+  };
 }
 const lease = (resume, playerId = "p1") => ({ playerId, resume });
 
@@ -53,7 +61,17 @@ test("gang and home rebuild the scene first, then return to the exact spot", asy
   assert.deepEqual([g.calls, g.game().pendingTeleport], [["gang"], [6010, 0.83, 2990]]);
   const h = setup();
   await h.apply(lease({ scene: "home", position: null }));
-  assert.deepEqual([h.calls, h.game().pendingTeleport], [["home"], null], "away too long: Rumah default spot");
+  assert.deepEqual(h.calls, [["home", null]]);
+  assert.equal(h.game().pendingTeleport, null, "enterHome chooses the default room spot");
+  const returning = setup();
+  const upstairs = [9004, 5.33, 2996];
+  await returning.apply(lease({ scene: "home", position: upstairs }));
+  assert.deepEqual(returning.calls, [["home", upstairs]]);
+  assert.equal(
+    returning.game().pendingTeleport,
+    null,
+    "enterHome validates against the loaded room first",
+  );
 });
 
 test("unsafe or owned placements are left alone", async () => {
@@ -73,12 +91,12 @@ test("unsafe or owned placements are left alone", async () => {
 
 test("Bromo requires a matching visit when rejoining or switching channels", async () => {
   const s = setup();
-  const position=[-8522,851,-1814];
-  await s.apply(lease({scene:"bromo",position}));
-  assert.deepEqual(s.game().pendingTeleport,position);
+  const position = [-8522, 851, -1814];
+  await s.apply(lease({ scene: "bromo", position }));
+  assert.deepEqual(s.game().pendingTeleport, position);
   await s.apply(lease(null));
-  assert.deepEqual(s.game().pendingTeleport,[0,1.2,12]);
-  const other=setup();
-  await other.apply(lease({scene:"city",position}));
-  assert.equal(other.game().pendingTeleport,null);
+  assert.deepEqual(s.game().pendingTeleport, [0, 1.2, 12]);
+  const other = setup();
+  await other.apply(lease({ scene: "city", position }));
+  assert.equal(other.game().pendingTeleport, null);
 });

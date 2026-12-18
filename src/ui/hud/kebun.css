@@ -1,0 +1,226 @@
+/* The kiosk shares the Pasar shell, catalog and checkout button. */
+.kebun-modal .kebun-tabs,
+.kebun-modal .kebun-quantity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+}
+
+.game-panel.kebun-modal .game-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.kebun-modal .kebun-tabs .game-button {
+  flex: 1;
+  padding: 4px;
+  background: #fffaf1;
+  color: #68483b;
+  border-radius: 999px;
+}
+
+.kebun-modal .kebun-tabs [aria-pressed="true"] {
+  background: #ffdb68;
+  box-shadow: inset 0 0 0 2px #f4ad22;
+}
+
+.kebun-modal .kebun-quantity .game-icon-button {
+  background: #e1f3f3;
+  color: #103f50;
+}
+
+.kebun-modal .kebun-quantity output {
+  min-width: 36px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kebun-modal .pasar-art-stage {
+  margin: 0;
+  min-height: 0;
+}
+
+.kebun-modal .pasar-hero-art {
+  width: 100%;
+  height: 100%;
+  max-height: 156px;
+  max-width: 156px;
+}
+
+.kebun-modal .pasar-detail-scroll {
+  gap: 8px;
+}
+
+.kebun-modal .pasar-detail-scroll > :not(.pasar-art-stage) {
+  flex-shrink: 0;
+}
+
+.kebun-modal .game-button.pasar-primary-action {
+  min-height: 44px;
+  color: #103f50;
+}
+
+.kebun-modal .game-button.pasar-primary-action:disabled {
+  background: #f2e7db;
+  color: #79584d;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.kebun-modal .kebun-error,
+.kebun-modal .kebun-success {
+  margin: 0;
+  padding: 6px 10px;
+  background: #edf4df;
+  color: #52663b;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.kebun-modal .kebun-error {
+  background: #fbe4d8;
+  color: #98573a;
+}
+
+.kebun-modal .kebun-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  flex: 1;
+  gap: 12px;
+  padding: 16px;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .kebun-modal .kebun-tabs,
+  .kebun-modal .kebun-quantity {
+    padding: 4px 8px;
+  }
+
+  .kebun-modal .pasar-list-item {
+    grid-template-columns: 44px minmax(0, 1fr) 9px;
+    min-height: 50px;
+    padding: 2px 6px;
+  }
+
+  .kebun-modal .pasar-list-item .pasar-item-art {
+    width: 44px;
+    height: 44px;
+  }
+
+  .kebun-modal .pasar-detail-scroll {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(68px, 13vw, 106px);
+    grid-template-rows: 1fr;
+    align-items: center;
+    padding: 8px 12px 12px;
+    gap: 4px;
+  }
+
+  .kebun-modal .pasar-detail-scroll > :not(.pasar-detail-heading, .pasar-art-stage) {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .kebun-modal .pasar-art-stage {
+    aspect-ratio: 1;
+  }
+
+  .kebun-modal .pasar-detail-heading h3 {
+    font-size: 17px;
+  }
+
+  .kebun-modal .pasar-detail-heading p {
+    margin: 2px 0 0;
+  }
+}
+
+@media (max-width: 620px) and (orientation: landscape) {
+  .kebun-modal .pasar-catalog {
+    grid-template-columns: minmax(198px, 40%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .kebun-modal .pasar-catalog-list {
+    max-height: none;
+  }
+
+  .kebun-modal .pasar-list-scroll {
+    display: block;
+    overflow: auto;
+    padding: 0 5px 8px;
+  }
+
+  .kebun-modal .pasar-list-group {
+    display: grid;
+    gap: 3px;
+  }
+}
+
+/* Reserve the thumb arc beside jump while a packet is in hand. */
+.kebun-hand.context-action {
+  --seed-size: clamp(60px, 17vh, 84px);
+  width: var(--seed-size);
+  transform: translate(8%, calc(-1 * var(--seed-size) - 6px));
+  pointer-events: none;
+}
+.kebun-hand button {
+  display: grid;
+  position: relative;
+  place-items: center;
+  color: white;
+  background: rgba(29, 19, 14, 0.6);
+  border-radius: 50%;
+  touch-action: manipulation;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.kebun-seed-button {
+  width: var(--seed-size);
+  height: var(--seed-size);
+  border: 2px solid transparent;
+}
+.kebun-seed-button[data-ready="true"] {
+  border-color: #ffe69a;
+  box-shadow: 0 3px 0 #41271566;
+}
+.kebun-hand .kebun-seed-button .pasar-item-art {
+  width: 91%;
+  height: 91%;
+  transform: translateY(-8%);
+  filter: drop-shadow(0 1px 2px #1a0d087d);
+  pointer-events: none;
+}
+.kebun-seed-button .pasar-item-art > circle {
+  display: none;
+}
+.kebun-seed-button strong {
+  position: absolute;
+  bottom: -3px;
+  color: white;
+  font-size: calc(var(--seed-size) * 0.32);
+  font-weight: 1000;
+  line-height: 1.1;
+  -webkit-text-stroke: 4px #372115;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 1px #291d14;
+  pointer-events: none;
+}
+.kebun-hand .kebun-put-away {
+  position: absolute;
+  right: 50%;
+  top: calc(100% + 9px);
+  width: max(44px, var(--mobile-action-size, 52px));
+  aspect-ratio: 1;
+}
+.kebun-hand button:focus-visible {
+  outline: 3px solid #6bffdc;
+}
+.kebun-hand button:active {
+  transform: scale(0.95);
+}

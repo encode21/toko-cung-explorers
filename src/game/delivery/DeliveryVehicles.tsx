@@ -5,38 +5,23 @@ import type { Group } from "three";
 import { engkelStock } from "../vehicles/engkel";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { StyledBatch } from "@/game/assets/StyledBatch";
-import type { AssetPart } from "@/game/assets/parts";
 import { useWarung } from "@/game/warung/store";
 import { WARUNG_LOTS } from "@/game/warung/lots";
 import { useGang } from "@/game/gang/store";
 import { GANG_SIDEWALK_EDGE, housePose } from "@/game/gang/model";
-import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { useMobility } from "@/game/mobility/store";
-import { VEHICLE_DEFINITIONS, VEHICLE_SIZE, type VehicleKind } from "@/game/vehicles/definitions";
+import type { VehicleKind } from "@/game/vehicles/definitions";
 import { Billboard, Text } from "@react-three/drei";
 import { boxStack } from "@/game/warung/KulakanDeliveryScene";
-import { setDeliveryPiles, setParkedFleet } from "./fleet-actions";
-import type { DealerCatalogItem, DeliveryOrder, DeliveryVehicle } from "./model";
+import { setDeliveryPiles } from "./fleet-actions";
+import type { DeliveryOrder, DeliveryVehicle } from "./model";
 
-function vehicleKindFor(
-  type: DeliveryVehicle["type"],
-  category?: DealerCatalogItem["category"],
-): VehicleKind {
-  if (category === "pickup") return "pickup";
-  if (category === "engkel") return "truck";
+function vehicleKindFor(type: DeliveryVehicle["type"]): VehicleKind {
   return type === "motor" ? "motorcycle" : type === "viar" ? "viar" : "truck";
 }
 
 function vehicleColorFor(type: DeliveryVehicle["type"], variant?: string | null) {
   return type === "motor" ? "#315c46" : type === "viar" ? "#e6a817" : engkelStock(variant);
 }
-
-/** Box aluminium di atas bak blueprint `pickup` (bak z −2,05…0,39, lantai y 0,78). */
-const PICKUP_BOX: AssetPart[] = [
-  { p: [0, 1.52, -0.83], s: [1.84, 1.37, 2.44], color: "#d9dee0", shape: "bevel", finish: "metal" },
-  { p: [0, 1.52, -2.06], s: [0.03, 1.2, 0.02], color: "#8d979b", finish: "metal" },
-  { p: [0, 2.08, -0.83], s: [1.6, 0.18, 0.02], color: "#2f6fb0", finish: "paint" },
-];
 
 /** Animates an NPC courier vehicle moving toward the customer's house along a simple lerp. */
 function CourierTransitVehicle({
@@ -75,7 +60,7 @@ function CourierTransitVehicle({
 type Frame = { x: number; z: number; yaw: number; front: number; side: 1 | -1 };
 
 /** Lokasi warung pemain: kavling kota (lots/lotMarket seperti "Warungku" di peta) atau rumah di kampung. */
-function useFleetFrame(area: "city" | "gang"): Frame | null {
+function useDeliveryFrame(area: "city" | "gang"): Frame | null {
   const warungId = useWarung((s) => s.data?.warung?.id ?? null);
   const cityLot = useWarung((s) => {
     const id = s.data?.warung?.id;
@@ -95,7 +80,7 @@ function useFleetFrame(area: "city" | "gang"): Frame | null {
     );
     if (!gang || !house) return null;
     const p = housePose(house.number, gang.layout);
-    // Halaman depan: di dalam tepi trotoar, sisi seberang papan nama (papan di sisi datang).
+    // Posisi paket dihitung dari tepi trotoar di depan rumah.
     return {
       x: gang.layout.origin[0] + p.x,
       z: gang.layout.origin[2] + p.z,
@@ -106,67 +91,10 @@ function useFleetFrame(area: "city" | "gang"): Frame | null {
   }, [area, warungId, cityLot, gang]);
 }
 
-/**
- * Armada pengantaran warung (Motor, Viar/Pickup, Truk) parkir sejajar jalan di depan warung pemain,
- * di kota atau di kampung; plus kurir NPC yang sedang mengantar (kota saja, tujuan pesanan di peta kota).
- */
+/** Paket antar sendiri di halaman warung dan kurir yang sedang mengantar di kota. */
 export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) {
   const delivery = useWarung((s) => s.data?.delivery);
-  const frame = useFleetFrame(area);
-  // Kendaraan niaga yang sedang dipanggil dari Garasi: pajangan statisnya disembunyikan.
-  const summoned = useMobility((s) => s.vehicles?.find((v) => v.personal && v.mine)?.model ?? null);
-
-  const parked = useMemo(() => {
-    // Kavling kota sempit: armada tidak dipajang (meluber ke kavling tetangga); panggil lewat Garasi.
-    if (area === "city" || !frame || !delivery?.unlocked) return [];
-    const idle = delivery.vehicles.filter((v) => v.status !== "BUSY");
-    const cos = Math.cos(frame.yaw);
-    const sin = Math.sin(frame.yaw);
-    let cursor = 2;
-    let hidden = false;
-    return idle.flatMap((v) => {
-      const category = delivery.dealerCatalog?.find((c) => c.id === v.variant)?.category;
-      const kind = vehicleKindFor(v.type, category);
-      const length = VEHICLE_SIZE[kind][2];
-      const lx = frame.side * (cursor + length / 2);
-      cursor += length + 0.7;
-      if (!hidden && v.ownership === "owned" && v.variant && kind === summoned) {
-        hidden = true;
-        return [];
-      }
-      // Lokal → dunia: rotasi yaw lot/rumah, lalu kendaraan diputar sejajar jalan.
-      return [
-        {
-          v,
-          kind,
-          position: [
-            frame.x + lx * cos + frame.front * sin,
-            0,
-            frame.z - lx * sin + frame.front * cos,
-          ] as [number, number, number],
-          yaw: frame.yaw + Math.PI / 2,
-        },
-      ];
-    });
-  }, [area, frame, delivery, summoned]);
-
-  useEffect(() => {
-    setParkedFleet(
-      area,
-      parked.map(({ v, kind, position }) => ({
-        label: v.label,
-        type: v.type,
-        owned: v.ownership === "owned" && !!v.variant,
-        variant: v.variant,
-        x: position[0],
-        z: position[2],
-        reach: VEHICLE_SIZE[kind][2] / 2 + 1.4,
-      })),
-    );
-    return () => setParkedFleet(area, []);
-  }, [area, parked]);
-
-  // Paket antar sendiri menunggu diangkat di halaman depan, sisi seberang armada.
+  const frame = useDeliveryFrame(area);
   const piles = useMemo(() => {
     if (!frame || !delivery?.unlocked) return [];
     const cos = Math.cos(frame.yaw);
@@ -208,31 +136,9 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
       ? delivery.orders.filter((o) => !o.assignedSelf && o.status === "IN_TRANSIT" && o.etaAt)
       : [];
 
+  if (!piles.length && !activeCourierOrders.length) return null;
   return (
     <group>
-      <RigidBody type="fixed" colliders={false}>
-        {parked.map(({ v, kind, position, yaw }) => {
-          const { half, centerY } = VEHICLE_DEFINITIONS[kind].collision;
-          return (
-            <CuboidCollider
-              key={v.id}
-              args={half}
-              position={[position[0], centerY, position[2]]}
-              rotation={[0, yaw, 0]}
-            />
-          );
-        })}
-      </RigidBody>
-      {parked.map(({ v, kind, position, yaw }) => (
-        <group key={v.id} position={position} rotation-y={yaw}>
-          <VehicleModel
-            kind={kind}
-            color={vehicleColorFor(v.type, v.variant)}
-            emptyBed={v.type !== "viar"}
-          />
-          {v.variant === "pickup_box" && <StyledBatch items={PICKUP_BOX} />}
-        </group>
-      ))}
       {piles.map(({ order, x, z }) => (
         <group key={`pile-${order.id}`} position={[x, 0, z]} rotation-y={frame.yaw}>
           <StyledBatch items={boxStack(order.boxes, -0.27, 0)} />

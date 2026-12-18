@@ -433,7 +433,7 @@ export function exitNotice(locked: boolean, guard: boolean | null) {
   if (guard)
     return "🧑‍💼 Penjaga warung jaga toko: jualan jalan terus selagi kamu pergi, maling nggak berani masuk.";
   const lock = locked
-    ? "🔒 Warung dikunci rapat. Aman dari pencuri!"
+    ? "Warung dikunci rapat. Aman dari pencuri!"
     : "🔓 Warung tidak dikunci! Hati-hati maling kalau ditinggal lama.";
   return guard === false
     ? `${lock} Tanpa penjaga, warung tidak jualan selama kamu pergi. Rekrut Penjaga warung di menu Karyawan.`

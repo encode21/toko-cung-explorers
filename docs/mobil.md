@@ -1,0 +1,129 @@
+# Panduan mobil Toko Cung World
+
+**Setiap kali menambah atau mengubah mobil, baca panduan ini sebelum menyunting dan perbarui dalam perubahan yang sama.** Ini berlaku juga untuk aset, fisika, suara, efek, HUD, Garasi, Bengkel, dan validasi server.
+
+1. Cari ID dan model yang terdampak, lalu periksa fitur lama dan data pemilik yang harus dipertahankan.
+2. Perbarui tabel, aturan fitur, dan pengujian yang terpengaruh. Jika perubahan hanya menyentuh implementasi, tulis singkat bagian yang diubah dan hasil pengujiannya di bagian riwayat.
+3. Jalankan `npm run check:mobil` dan uji alur terkait di bawah. Pada salinan Git lokal, pemeriksaan juga mendeteksi perubahan yang belum dikomit di berkas khusus mobil tanpa pembaruan panduan. Pemeriksaan tabel dan efek api tetap berjalan pada salinan tanpa Git. Semua pemeriksaan ini berjalan sebelum `npm run build`. Periksa hasilnya sebelum menandai pekerjaan selesai.
+
+[Kecepatan, akselerasi, dan NOS](kecepatan-kendaraan.md) · [Tampilan dan interaksi](../style-game.md) · [Daftar uji sebelum selesai](#daftar-uji-sebelum-selesai)
+
+## Mobil di Cung Motor
+
+**ID** menghubungkan mobil dengan koleksi pemain. **Model** menentukan bentuk, kursi, mesin, dan titik knalpot. Jangan menyimpulkan jenis mesin dari nama ID. Contohnya, `baja-ev` sekarang adalah Mazda 3 bermesin bensin.
+
+| Mobil | ID | Model | Kursi | Normal (km/j) | NOS (km/j) | Gigi | Jeda gas (ms) | 1 → 2 (km/j) | Titik api |
+|:--|:--|:--|--:|--:|--:|--:|--:|--:|--:|
+| McLaren Spider | `cung-velocity` | `cung-velocity` | 2 | 330 | 340 | 7 | 110 | 42 | 4 |
+| Toyota Supra MK4 1994 | `cung-supra` | `cung-supra` | 2 | 320 | 330 | 6 | 165 | 46 | 1 |
+| BMW M4 CSL 2023 | `cung-m4-csl` | `cung-m4-csl` | 2 | 307 | 317 | 8 | 135 | 35,6 | 4 |
+| Honda Civic Type R | `bima` | `sedan` | 4 | 272 | 282 | 6 | 220 | 37,4 | 3 |
+| Rolls-Royce Dawn 2016 | `cung-imperial` | `cung-imperial` | 4 | 250 | 260 | 8 | 210 | 26,4 | 4 |
+| GT-R R34 | `gtr` | `sport` | 2 | 249 | 259 | 6 | 230 | 43,2 | 2 |
+| Mazda 3 Hatchback 2020 | `baja-ev` | `baja-ev` | 4 | 199 | 209 | 6 | 200 | 31,1 | 2 |
+| Toyota Kijang Innova Zenix 2023 | `sahabat` | `family-mpv` | 4 | 180 | 190 | 10 | 145 | 21,3 | 1 |
+| Ford F-150 Raptor | `cung-raptor` | `cung-raptor` | 4 | 174 | 184 | 10 | 180 | 22,7 | 2 |
+| Toyota Alphard 2025 | `ningrat` | `luxury-van` | 4 | 170 | 180 | 7 | 165 | 27 | 1 |
+| Wuling Air ev | `kancil` | `city-car` | 4 | 100 | 110 | D | — | — | 0 |
+
+Lihat [sumber dan varian acuan](kecepatan-kendaraan.md#acuan-kecepatan-normal) untuk tiap mobil. Angka Alphard merupakan estimasi. GT-R memakai versi Inggris. NOS menambah 10 km/j di atas batas normal selama 2,2 detik.
+
+Kecepatan **1 → 2** adalah ambang naik gigi pertama saat gas penuh. Perpindahan menunggu jarum masuk zona merah sehingga hasil per frame bisa sedikit lebih tinggi. **Jeda gas** adalah waktu sampai suara mesin kembali mengikuti beban penuh. Kedua angka merupakan setelan permainan untuk jalan di kota. Ambang gigi mobil showroom diatur dalam km/j. Saat mengubah batas maksimum, pertahankan respons awal dan pastikan semua gigi bisa dicapai sebelum NOS aktif.
+
+Jumlah gigi mengacu pada [McLaren 765LT Spider](https://cars.mclaren.com/gl_en/legacy/765lt-spider), [BMW M4 CSL](https://www.press.bmwgroup.com/ireland/article/detail/T0392614EN/the-new-bmw-m4-csl), [Skyline GT-R R34](https://u-car.nissan.co.jp/article/skyline/), [Civic Type R](https://global.honda/en/newsroom/news/2022/4220721eng.html), [Dawn](https://www.press.bmwgroup.com/slovak/article/attachment/T0233464SK/326987#page=17), [Mazda 3](https://news.mazdausa.com/vehicles-2020-mazda3) dan [F-150 Raptor](https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2021/f150/raptor/pdf/2021-Ford-F-150-Raptor-Tech-Specs.pdf#page=2). Game mengganti gigi secara otomatis, termasuk pada mobil yang acuannya bertransmisi manual.
+
+**Dua Toyota memakai tahap virtual CVT.** Innova mengikuti [10 tahap simulasi Zenix bensin](https://pressroom.toyota.astra.co.id/cheating-mode-bikin-mobil-matik-lebih-responsif-transmisi-otomatis-kijang-innova-zenix-punya-fitur). Untuk [Alphard bertransmisi CVT](https://www.toyota.astra.co.id/corporate-information/news-promo/read/launching-di-giias-2023-ini-daftar-harga-dan-bedah-spesifikasi-all-new-alphard), game memakai tujuh tahap dengan acuan [mode sekuensial generasi sebelumnya](https://global.toyota/en/newsroom/toyota/23310520.html).
+
+### Kendaraan niaga, jip sewaan dan model lama
+
+| Model | Gigi | Jeda gas (ms) |
+|:--|--:|--:|
+| `truck` | 5 | 300 |
+| `pickup`, `angkot`, `jeepney` | 5 | 280 |
+| `bajaj`, `viar` | 4 | 270 |
+| `convertible` | 6 | 230 |
+| `car`, `mpv`, `van`, `double-cabin`, `bromo-jeep` | 6 | 200 |
+
+Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat pilihan pemain tidak boleh mengubah performanya. Kendaraan NPC dan truk misi memakai alur gerak sendiri.
+
+## Fitur yang perlu dijaga
+
+### Garasi, model dan pintu
+
+- Garasi di ponsel tetap tersedia di semua level. Di Kampung, garasi fisik mengikuti level warung pemilik, termasuk saat usaha pindah ke kota. Level 1–2 tanpa garasi, level 3 satu tempat, level 4–5 dua tempat berjajar ke belakang. Halaman depan tetap kosong saat armada pengantaran menganggur. Pemain tetap bisa memanggil kendaraan niaga miliknya lewat Garasi.
+- Pintu gulung terbuka saat pemilik mendekat. Lampu hijau menandai akses yang sudah terbuka. Pemilik bisa berjalan masuk, membuka koleksi lewat ikon mobil, memilih kendaraan lalu menutup panel untuk melihatnya di tempat depan. Pilihan tampilan berlaku selama sesi. Model panggung memakai koleksi, warna dan komponen bengkel dari server. Ketika kendaraan sungguhan masuk, jalurnya dikosongkan.
+- Periksa jalur pemain di kedua sisi jalan dan ruang di antara mobil terpanjang. **Panggil** tetap memeriksa ruang dan kepemilikan. Di dalam garasi, berdiri di samping tempat parkir agar pintu pengemudi muat dan sejajar dengan jalur keluar.
+
+- Pertahankan ID, kepemilikan, warna asli, cat pilihan, setelan bengkel, kerusakan, dan posisi kursi saat model diganti. Periksa GLB standar dan ringan, gambar katalog, material, kredit aset, dan nama file untuk cache. Cocokkan tampilan di showroom, Garasi, Bengkel, dan jalan.
+- Saat model dimuat, tampilkan loader di area mobil dan skeleton di panel kanan. **X** tetap aktif. **Panggil** menempatkan pintu pengemudi di dekat karakter dengan ruang untuk naik. Jika terhalang, cari arah aman. Jangan munculkan tombol **Parkir** atau pemuatan ulang profil.
+- Saat naik dan turun, sinkronkan tangan, kaki, pintu, kursi, kamera dan suara pintu. Sembunyikan label nama dan pesan “Sedang naik/turun”. Hormati pengurangan gerakan. Pertahankan ukuran karakter.
+- Uji pintu ke atas McLaren, engsel belakang Dawn dan akses penumpangnya, pintu geser belakang Alphard, serta kemudi kanan Alphard dan Innova. Kap karbon GT-R dan trim asli harus tetap terlihat setelah pengecatan.
+
+### Mengemudi, suara dan api
+
+- Setiap kali pengemudi masuk, mesin mati. Kunci atau **K** menyalakan starter sesuai mobil. Gas dan NOS menunggu mesin aktif. Penumpang tidak mendapat kontrol pengemudi. Di HP, setir dan speedometer berada di kiri, pedal dan kunci di kanan. Tahan rem 0,35 detik setelah berhenti untuk mundur.
+- [PlayerVehicles](../src/game/vehicles/PlayerVehicles.tsx) menghitung satu transmisi per kendaraan. Kirim model dan batas normal ke [createGearbox](../src/game/audio/ride-engine-params.ts). HUD, suara mesin dan api membaca gigi yang sama. Pertahankan indikator N, R, D dan gigi 1 sampai 10. NOS tidak menggeser ambang gigi.
+- **Geber saat diam** berlaku untuk semua mobil bermesin pembakaran yang dikendalikan dengan pedal, termasuk kendaraan niaga dan model lama. Nyalakan mesin, lalu tahan **Gas + Rem** atau **W + Spasi**. RPM naik sementara indikator tetap N dan kecepatan tetap 0 km/j. Lepas rem sambil menahan gas untuk melaju. Lepas gas untuk kembali ke langsam. Di layar sentuh, lepaskan juga rem sebelum 0,35 detik jika tidak ingin mundur.
+- [Setelan geber](../src/game/audio/ride-engine-params.ts) mengatur batas dan laju kenaikan RPM, nada serta warna suara menurut model. Mobil dengan sampel dasar bersama tetap memakai suara keluarga mesinnya. GT-R, Supra, McLaren dan Raptor memakai rekaman masing-masing. Geber tidak memberi tenaga ke roda, menggeser gigi, atau mengubah akselerasi. Sepeda motor dan truk misi memakai kontrol terpisah.
+- **Api knalpot** menyala 0,19 detik pada setiap kenaikan gigi saat maju dengan gas terbuka, untuk mobil biasa, sport dan niaga bermesin pembakaran. Tetap tampil saat audio dimatikan. Langsam, pengereman biasa, turun gigi, mundur, masuk sesi, dan teleport tidak memicu semburan. Saat geber di tempat, McLaren, Supra dan GT-R punya pemicu api tersendiri yang tetap aktif meski rem ditekan. Pengaturan pengurangan gerakan menyembunyikan semua api.
+- Pasang [ShiftFlame](../src/game/vehicles/ShiftFlame.tsx) di dalam grup `shell` pada [VehicleModel](../src/game/traffic/VehicleModel.tsx) supaya api mengikuti suspensi. Jip sewaan Bromo memakai bodi [Hardtop](../src/game/bromo/Hardtop.tsx) sendiri, jadi pasang efek di sana. Ukur ulang [titik knalpot](../src/game/vehicles/exhaust-tips.ts) dalam meter setelah mengganti GLB. Depan mobil mengarah ke +Z. Periksa satu pipa kiri Supra, empat pipa atas McLaren, tiga pipa tengah Civic, dua pipa satu sisi GT-R dan pipa samping truk. Delapan model tanpa pipa terbuka memakai titik di bawah bumper.
+- **Toyota Supra MK4 1994** (`cung-supra`) menempati podium kanan depan Cung Motor. Harga awal Rp3.500.000 mengikuti penawaran server. [GLB dan kredit](../public/assets/vehicles/showroom/toyota-supra-mk4.txt) memakai dua pintu dan kemudi kanan. Versi standar dan ringan memakai titik knalpot yang sama.
+- [Suara Supra](../public/assets/audio/engine/toyota-supra-mk4.wav) memakai sembilan lapisan mesin dari video 986HP Toyota Supra MK4. Suara turbo mengacu pada video Revolusound MOD kiriman pengguna. Saat gigi berpindah, nada dan volume beralih bertahap dengan tiga ketukan lembut “stututu”. Saat naik gigi, siulan turbo menyusul jika gas tetap diinjak. Lepas gas atau tekan rem untuk meredakannya. Lepas gas dari RPM tinggi menghasilkan enam ketukan yang makin pelan.
+- Untuk menggeber Supra saat diam, tahan rem dan gas hingga 90% skala. Saat gas dilepas, desis turbo mendahului dua atau tiga letupan dan kilatan di pipa kiri. Jeda awal 105 ms saat diam dan 75 ms ketika melaju. Saat diam, satu kilatan awal menyertai desis, termasuk setelah geber singkat di bawah setengah skala. Uji kembali saat suara dimatikan dan setelah berganti mobil.
+- **McLaren Spider** (`cung-velocity`) memakai [sampel dari video McLaren 720S Spider](../public/assets/audio/engine/mclaren-spider.wav) yang diberikan pengguna. Setelah bunyi kunci dan starter lokal, [pemutar mesin turbo](../src/game/audio/turbo-engine.ts) memadukan suara langsam dan knalpot mengikuti RPM. Setiap kenaikan gigi memicu satu hentakan. Saat pengemudi melepas gas dari putaran sedang atau tinggi, desis turbo dan letupan diikuti dua atau tiga kilatan api di empat pipa atas. Gas yang dibuka lagi menghentikan rangkaian letupan.
+- Saat pengemudi menaikkan RPM sementara speedometer menampilkan **000**, McLaren, Supra dan GT-R memicu satu desis *blow-off* saat gas dilepas, termasuk setelah geber singkat. Melepas rem sambil tetap menekan gas tidak memicu desis. Pada McLaren, keempat pipa langsung menyala selama 0,16 detik bersama desis dari detik ke-16 video saat RPM mulai turun. Setelah geber kuat, letupan tambahan menyusul sekitar 0,13 detik kemudian. Saat mobil melaju, desis tetap memakai sampel terpisah.
+- **GT-R** punya starter, rekaman mesin, turbo dan pelepasan tekanan sendiri. Saat diam, gas dan rem bersamaan mengaktifkan two-step tanpa memindahkan gigi. Tahan kedua pedal hingga sekitar 4.600 RPM untuk melihat kilatan di kedua pipa pada tiap bunyi “tak tak”. Waktunya mengikuti sepuluh ketukan utama dalam putaran rekaman sepanjang 1,2 detik. Saat suara dimatikan, kilatan mengikuti irama mesin sintetis. Pelepasan gas dari putaran tinggi memicu satu kilatan terakhir. Pertahankan efek suara khusus tiap mobil saat mengganti mesin umum.
+- **Ford F-150 Raptor** (`cung-raptor`) memakai starter mekanis lokal yang disetel khusus. Sampel [suara diesel](../public/assets/audio/engine/ford-raptor.wav) berasal dari video Ranger Raptor yang dilampirkan pengguna. Ketukan langsam diambil dari awal video dan suara knalpot saat melaju terutama dari bagian setelah menit 5:35. Saat pemain menginjak gas dari putaran rendah, hentakan awal menyatu dengan suara mesin yang mengikuti RPM. Setiap kenaikan gigi memicu satu hentakan pendek yang melembut di gigi tinggi. [Pemutar Raptor](../src/game/audio/raptor-engine.ts) memakai suara deselerasi saat gas dilepas. Geber dua pedal memakai tarikan diesel yang sama dengan saat mobil melaju. Melepas rem sambil menahan gas tidak mengulang hentakan awal. Jika rekaman belum tersedia, game memakai suara diesel sintetis. Model `double-cabin` dan `pickup` tetap memakai suara masing-masing.
+- **Wuling Air ev** tetap satu percepatan dengan indikator D. Gas dan rem bersamaan saat diam tetap senyap dan jarum RPM tetap nol. Tanpa suara mesin, starter, gas buang, api, atau perpindahan gigi. Ban, rem, klakson dan benturan tetap terdengar.
+
+### Kerusakan dan Bengkel Jaya
+
+- Tampilkan toast kerusakan sekali di tengah atas selama tiga detik lalu geser keluar ke atas. Jangan tutupi kontrol dengan petunjuk bengkel permanen.
+- Kedua cabang harus mudah dikenali dan aksesnya bebas pohon atau tiang. Pintu membuka saat mobil mendekat. Maju ke jalur servis untuk masuk otomatis. Tampilkan mobil yang bisa diputar, fokus penyok, biaya server, dan sumber dana. Bayar untuk memperbaiki, **Nanti** untuk batal, **X** untuk mundur keluar. Pertahankan suara alat servis, cat, dan konfirmasi transaksi.
+- **Cat bodi** mendukung putih, RGB, warna tersimpan, dan kembali ke cat asli. Cat tidak menghilangkan penyok. **Velg** memakai material dan tekstur GLB asli sampai diwarnai. Uji ukuran roda, diameter velg dan lebar untuk depan, belakang dan semua roda. Reset ukuran hanya memengaruhi roda yang dipilih.
+- **BBK** menyediakan rem bawaan, Sport dan Brembo. Kaliper punya warna sendiri dan mengikuti kemudi, cakram berputar bersama roda. Saat tinggi **Suspensi** berubah, ban tetap menyentuh jalan. Modifikasi visual tidak mengubah performa.
+- **Pasang gratis** menyimpan modifikasi velg, BBK dan suspensi bersama. Batal atau keluar membuang perubahan yang belum dipasang. Buka kembali mobil untuk mengecek hasil tersimpan. Jaga HUD ringkas dan target sentuh 44 px tanpa status “Pratinjau” atau “Terpasang”.
+
+## Saat kecepatan berubah
+
+- Perbarui `fleet` di [performance.ts](../src/game/vehicles/performance.ts), `showroomBox` di [ride-engine-params.ts](../src/game/audio/ride-engine-params.ts) serta kedua tabel Markdown. Ukur kembali 0–60 dan 0–100 dengan gas penuh pada 60 langkah per detik. Pastikan HUD dan kedua katalog membaca nilai yang sama.
+- Cocokkan batas posisi di `app/Services/World/WorldVehicles.php` pada layanan `microservices/toko-cung`. Server memakai nilai tertinggi antara 35 m/detik untuk kompatibilitas dan batas NOS model dibagi 3,6 lalu dibulatkan ke atas hingga dua desimal. Batas posisi ini tidak menaikkan kecepatan mobil di game.
+- Jalankan `WORLD_QA_BACKEND=../microservices/toko-cung npm run check:mobil` jika kedua proyek berdampingan. Uji penerimaan kecepatan NOS dan penolakan angka berlebih di `WorldMobilityTest.php`. Saat merilis kenaikan batas, terapkan validasi server lebih dahulu agar posisi kendaraan diterima.
+
+## Daftar uji sebelum selesai
+
+- [ ] Cocokkan [katalog](../src/game/showroom/models.ts), [kursi dan dimensi](../src/game/vehicles/definitions.ts), [performa](../src/game/vehicles/performance.ts) dan tabel di atas. Untuk model baru, tambah uji ID, pintu, titik api dan jumlah gigi. Periksa kecocokan ID serta batas kecepatan dengan server.
+- [ ] Coba panggil, naik, starter, gas penuh sampai gigi terakhir, NOS, rem, mundur, matikan mesin, lalu turun. Ulangi pada mobil biasa, sport, listrik, dan kendaraan yang diubah. Amati kamera belakang pada layar HP.
+- [ ] Periksa pengemudi dan penumpang, termasuk saat pemain lain menyambung kembali di tengah perjalanan. Coba audio senyap dan pengurangan gerakan secara terpisah.
+- [ ] Uji servis, ganti komponen, batal, simpan, keluar otomatis, panggil ulang dan cek lagi setelah memuat ulang game.
+
+Jalankan dari akar proyek. Tes tabel mendeteksi ketidaksesuaian antara dokumen dan kode. Tes efek memeriksa bahwa komponen api terpasang pada bodi dan bereaksi saat transmisi naik gigi. Uji suara memakai Chrome lokal.
+
+```sh
+node --import tsx --test tests/vehicle-*.test.mjs tests/ride-*.test.mjs tests/car-*.test.mjs tests/boarding*.test.mjs tests/workshop*.test.mjs
+node scripts/check-ride-shift-browser.mjs
+npm run build
+```
+
+Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-vehicle-fit.mjs` dan tes khusus model bersangkutan. Lihat [kode model GLB](../src/game/assets/cars/), [kontrol mobil](../src/ui/hud/CarControls.tsx), [Garasi](../src/ui/hud/GarasiPanel.tsx), dan [Bengkel](../src/ui/hud/WorkshopHud.tsx).
+
+
+## Riwayat perubahan
+
+- **18 Desember 2026** — Jip sewaan Bromo mendapat profil geber saat diam dan satu titik api di bawah bumper belakang. Batas normal 86 km/j dan NOS 96 km/j tetap. Uji geber, api saat naik gigi, dan kesesuaian batas dengan server lulus. Simulasi MPV menuju Pakis memakan waktu 34 detik dengan target 125 km/j.
+
+- **18 Desember 2026** — Tampilan armada parkir, pembatas fisik dan tombol interaksinya di depan warung dihapus. Paket yang menunggu diangkat dan kurir yang sedang mengantar tetap muncul. Uji mencakup jalur ke kebun dan akses garasi di kedua sisi jalan.
+
+- **18 Desember 2026** — Garasi fisik level 3–5 mendapat pintu gulung otomatis, pembatas fisik, kamera dalam ruangan, dan tampilan koleksi 3D. Panel dan ruang garasi memakai sumber kendaraan serta model yang sama. Tes mencakup level, ukuran kendaraan, pilihan koleksi dan akses pintu di kedua sisi jalan.
+
+- **18 Desember 2026** — Garasi rumah terhubung ke panel koleksi kendaraan dan aksi panggil yang sudah ada. Lokasinya mengikuti sisi jalan rumah di setiap Kampung.
+
+- **18 Desember 2026** — Desis, siulan dan ketukan turbo Supra disetel ulang dari cuplikan Revolusound MOD sekitar detik 4,94, 6,71 dan 8,16. Sampel pendek berhenti setelah tiga ketukan dan siulan menempati detik 12,30–13,08 di berkas WAV. Uji Web Audio memeriksa penurunan volume di kelima perpindahan gigi. Setelan transmisi, akselerasi dan waktu nyala api tetap sama.
+- **18 Desember 2026** — Suara turbo Supra diolah dari cuplikan sekitar 01:39 dan 09:56 pada video 986HP. Rekaman tambahan pada detik 11,64–12,30 memakai empat ketukan pertama untuk versi pendek. Uji Chrome memeriksa jumlah ketukan, lima perpindahan gigi ke kedua arah, lepas gas dengan dan tanpa letupan, geber di tempat, serta mode senyap.
+- **18 Desember 2026** — Saat diam, McLaren menyemburkan api sejak gas dilepas setelah geber singkat. GT-R menyemburkan api berulang selama two-step. Uji mencakup sinkronisasi dengan rekaman, kedua urutan pelepasan pedal dan tampilan 3D dengan keyboard serta layar sentuh.
+- **18 Desember 2026** — Toyota Supra MK4 1994 masuk Cung Motor. Uji mencakup pembelian, pemanggilan, dua kursi, geber saat diam, lima perpindahan naik, desis turbo dan api knalpot.
+
+- **18 Desember 2026** — Geber dua pedal untuk semua mobil bermesin pembakaran. Uji 3D mencakup 19 model bermesin pembakaran dan Wuling Air ev. Uji Web Audio memeriksa desis McLaren, Supra dan GT-R, tarikan diesel Raptor, serta kedua urutan pelepasan pedal.
+- **18 Desember 2026** — Suara McLaren Spider mengikuti rekaman 720S Spider. Pengemudi bisa menggeber dengan dua pedal. Uji di Chrome mencakup geber saat diam, enam perpindahan gigi, letupan saat gas dilepas, api knalpot dan mode senyap.
+
+- **18 Desember 2026** — Kecepatan normal 10 mobil Cung Motor diselaraskan dengan varian acuan. Ambang pertama dan jeda gas tetap. Gigi berikutnya menjangkau kecepatan baru. Uji meliputi perpindahan gigi, api, audio khusus, NOS, tabrakan, lampu rem pemain lain dan batas posisi server. Motor, Cung Niaga, dan kendaraan lama mempertahankan batas sebelumnya.

@@ -1,6 +1,12 @@
 import { test } from "node:test";
+import { RIDE_MODELS } from "../src/game/vehicles/definitions.ts";
+import { bikeModel } from "../src/game/vehicles/model.ts";
+import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import assert from "node:assert/strict";
 import {
+  createGearbox,
+  stepGearbox,
+  stepStationaryRev,
   rideEngineKind,
   rideEngineParams,
   holdRideGear,
@@ -73,7 +79,7 @@ test("gearbox climbs one gear at a time with speed; CVT stays in 0", () => {
     assert(g === last || g === last + 1, `no skipped gear at ${v}`);
     last = g;
   }
-  assert.equal(last, 3, "tops out in 4th");
+  assert.equal(last, 5, "default sport gearbox tops out in 6th");
   assert.equal(rideGear("sport-car", -6), rideGear("sport-car", 6), "reverse uses |speed|");
   assert.equal(rideGear("matic", 9), 0);
 });
@@ -93,9 +99,82 @@ test("held gear does not hunt when speed jitters around a shift point", () => {
 test("engine layers crossfade with equal power between neighbouring loops", async () => {
   const { layerWeights } = await import("../src/game/audio/engine-layers.ts");
   const revs = [0, 0.33, 0.66, 1];
-  assert.deepEqual(layerWeights(revs, 0).map((w) => +w.toFixed(3)), [1, 0, 0, 0]);
-  assert.deepEqual(layerWeights(revs, 1).map((w) => +w.toFixed(3)), [0, 0, 0, 1]);
+  assert.deepEqual(
+    layerWeights(revs, 0).map((w) => +w.toFixed(3)),
+    [1, 0, 0, 0],
+  );
+  assert.deepEqual(
+    layerWeights(revs, 1).map((w) => +w.toFixed(3)),
+    [0, 0, 0, 1],
+  );
   const mid = layerWeights(revs, 0.495);
   assert(Math.abs(mid[1] ** 2 + mid[2] ** 2 - 1) < 1e-9, "constant power");
   assert.equal(mid[0] + mid[3], 0, "only the two neighbours play");
+});
+
+test("parked revs follow each pedal car's voice with no drive load or gear change", () => {
+  for (const hz of [20, 60, 120]) {
+    const dt = 1 / hz;
+    const profiles = new Set();
+    for (const model of RIDE_MODELS) {
+      const spec = vehiclePerformance(model);
+      const box = createGearbox(rideEngineKind(model), 0, spec.topKmh, model);
+      if (bikeModel(model) || spec.electric) {
+        assert(!box.parkedRev && !box.blowOff, model);
+        continue;
+      }
+      if (model === "sport" || model === "cung-velocity" || model === "cung-supra") {
+        assert(box.blowOff && !box.parkedRev, model);
+        continue;
+      }
+      const rev = box.parkedRev;
+      assert(rev && !box.blowOff, model);
+      const voice = [rev.limit, rev.rise, rev.pitch, rev.brightness].join();
+      assert(!profiles.has(voice), model);
+      profiles.add(voice);
+      for (let i = 0; i < 2 * hz; i++) {
+        stepGearbox(box, 0, 0, true, dt);
+        stepStationaryRev(box, true, true, 0, dt);
+        assert.equal(box.load, 0);
+        assert.equal(box.gear, 0);
+        assert.equal(box.upshiftAge, Infinity);
+      }
+      assert.equal(box.rpm, rev.limit, model);
+      assert.equal(rev.mix, 1);
+      for (let i = 0; i < 3 * hz; i++) {
+        const last = box.rpm;
+        stepGearbox(box, 0, 0, true, dt);
+        stepStationaryRev(box, true, false, 0, dt);
+        assert(box.rpm <= last);
+      }
+      assert(box.rpm < 0.11);
+      assert.equal(rev.mix, 0);
+    }
+  }
+});
+
+test("a turbo car vents once per neutral lift and never when leaving the line on gas", () => {
+  for (const model of ["sport", "cung-velocity", "cung-supra"]) {
+    const box = createGearbox("sport-car", 0, vehiclePerformance(model).topKmh, model);
+    const valve = box.blowOff;
+    const pedals = (stopped, launch, throttle = 0) =>
+      stepStationaryRev(box, stopped, launch, throttle, 0.02);
+    pedals(true, false);
+    assert.equal(valve.age, Infinity);
+    box.rpm = 0.28;
+    pedals(true, true);
+    pedals(true, false);
+    assert.equal(valve.age, 0);
+    pedals(true, false);
+    assert.equal(valve.age, 0.02);
+    pedals(true, true);
+    pedals(true, false, 1);
+    pedals(false, false, 1);
+    pedals(false, false);
+    assert.equal(valve.age, Infinity);
+    // Rising RPM with the dashboard still reading zero also counts as a blip.
+    pedals(true, false, 1);
+    pedals(true, false);
+    assert.equal(valve.age, 0);
+  }
 });

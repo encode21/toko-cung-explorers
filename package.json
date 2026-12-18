@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "check:mobil": "node --import tsx --test tests/vehicle-performance.test.mjs tests/vehicle-shift-flame.test.mjs",
+    "prebuild": "npm run check:mobil",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",

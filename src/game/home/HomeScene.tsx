@@ -1,17 +1,28 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierCollider } from "@react-three/rapier";
 import * as THREE from "three";
 import { useGame } from "@/state/game-store";
 import { useProlog } from "@/game/prolog/store";
-import { canLeaveHome, HOME_ORIGIN, HOME_ROOM, HOME_SPOTS, nearHomeSpot } from "./model";
+import {
+  canLeaveHome,
+  HOME_ORIGIN,
+  homeRoom,
+  HOME_SPOTS,
+  nearHomeSpot,
+  type HomeRoom,
+} from "./model";
 import { leaveHome, useHome } from "./store";
 import { EntryRing } from "./EntryRing";
-import { HomeFurniture, HomeFurnitureColliders } from "./HomeFurniture";
+import { HomeBox } from "./HomeFurniture";
 import { HomeMountainYard } from "./HomeMountainYard";
+import { useHomeDesign } from "./design-store";
+import { homeItem } from "./design";
+import { HomeFloor } from "./HomeFloor";
+import { HomeMezzanine } from "./HomeMezzanine";
+import { HomePlacements } from "./HomePlacements";
 
-const { w, d, h } = HOME_ROOM;
 const [doorX] = HOME_SPOTS.door;
 const [windowX] = HOME_SPOTS.window;
 const DOOR_W = 1.3;
@@ -24,30 +35,29 @@ const WINDOW_Y = 2.55;
 const PLASTER = "#f3e8d6";
 const FRAME = "#2e454f";
 const BASEBOARD = "#f9f2e6";
-const BACK_Z = -d / 2;
-const FRONT_Z = d / 2;
-const LEFT_X = -w / 2;
-const RIGHT_X = w / 2;
 const LEFT_JAMB = doorX - DOOR_W / 2;
 const RIGHT_JAMB = doorX + DOOR_W / 2;
-const PLANT_X = RIGHT_X - 0.48;
-const PLANT_Z = -1.55;
-
 type Vec3 = [number, number, number];
 
-const WALL_FOOTPRINTS: { p: Vec3; s: Vec3 }[] = [
-  { p: [0, 0, BACK_Z - WALL_DEPTH / 2], s: [w + WALL_DEPTH * 2, h, WALL_DEPTH] },
-  { p: [LEFT_X - WALL_DEPTH / 2, 0, 0], s: [WALL_DEPTH, h, d] },
-  { p: [RIGHT_X + WALL_DEPTH / 2, 0, 0], s: [WALL_DEPTH, h, d] },
-  {
-    p: [(LEFT_X + LEFT_JAMB) / 2, 0, FRONT_Z + WALL_DEPTH / 2],
-    s: [LEFT_JAMB - LEFT_X, h, WALL_DEPTH],
-  },
-  {
-    p: [(RIGHT_X + RIGHT_JAMB) / 2, 0, FRONT_Z + WALL_DEPTH / 2],
-    s: [RIGHT_X - RIGHT_JAMB, h, WALL_DEPTH],
-  },
-];
+function wallFootprints({ w, d, h }: HomeRoom): { p: Vec3; s: Vec3 }[] {
+  const backZ = -d / 2,
+    frontZ = d / 2,
+    leftX = -w / 2,
+    rightX = w / 2;
+  return [
+    { p: [0, 0, backZ - WALL_DEPTH / 2], s: [w + WALL_DEPTH * 2, h, WALL_DEPTH] },
+    { p: [leftX - WALL_DEPTH / 2, 0, 0], s: [WALL_DEPTH, h, d] },
+    { p: [rightX + WALL_DEPTH / 2, 0, 0], s: [WALL_DEPTH, h, d] },
+    {
+      p: [(leftX + LEFT_JAMB) / 2, 0, frontZ + WALL_DEPTH / 2],
+      s: [LEFT_JAMB - leftX, h, WALL_DEPTH],
+    },
+    {
+      p: [(rightX + RIGHT_JAMB) / 2, 0, frontZ + WALL_DEPTH / 2],
+      s: [rightX - RIGHT_JAMB, h, WALL_DEPTH],
+    },
+  ];
+}
 
 function Block({
   p,
@@ -68,47 +78,8 @@ function Block({
   );
 }
 
-function useRoomTexture(
-  draw: (ctx: CanvasRenderingContext2D) => void,
-  width: number,
-  height: number,
-) {
-  const texture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    draw(canvas.getContext("2d")!);
-    const result = new THREE.CanvasTexture(canvas);
-    result.colorSpace = THREE.SRGBColorSpace;
-    result.anisotropy = 4;
-    return result;
-  }, [draw, height, width]);
-  useEffect(() => () => texture.dispose(), [texture]);
-  return texture;
-}
-
-function drawOak(ctx: CanvasRenderingContext2D) {
-  const { width, height } = ctx.canvas;
-  const plankWidth = width / 30;
-  const plankLength = height / 6;
-  const oak = ["#c9a57f", "#d8b58f", "#d0ae85", "#ddbd97", "#d4b48d"];
-  ctx.fillStyle = "#b39876";
-  ctx.fillRect(0, 0, width, height);
-  for (let column = 0; column < 30; column += 1) {
-    const x = column * plankWidth;
-    for (let row = -1; row < 6; row += 1) {
-      const y = row * plankLength + (column % 3) * (plankLength / 3);
-      ctx.fillStyle = oak[(column * 11 + (row + 1) * 7) % oak.length]!;
-      ctx.fillRect(x + 1.5, y + 1.5, plankWidth - 2, plankLength - 2);
-      ctx.fillStyle = "#fff4d81e";
-      ctx.fillRect(x + 3, y + 4, 1.5, plankLength - 9);
-      ctx.fillStyle = "#8d694619";
-      ctx.fillRect(x + 8, y + ((column * 47) % 72), 1, 32 + ((column * 13) % 40));
-    }
-  }
-}
-
-function HomeExitDoor() {
+function HomeExitDoor({ room, editing }: { room: HomeRoom; editing: boolean }) {
+  const frontZ = room.d / 2;
   const hinge = useRef<THREE.Group>(null);
   const backdrop = useRef<THREE.Mesh>(null);
   const barrier = useRef<RapierCollider>(null);
@@ -116,7 +87,7 @@ function HomeExitDoor() {
   const width = DOOR_W - 0.09;
   const height = DOOR_H - 0.08;
   const depth = 0.095;
-  const doorZ = FRONT_Z + WALL_DEPTH - 0.065;
+  const doorZ = frontZ + WALL_DEPTH - 0.065;
 
   useFrame((_, delta) => {
     const { playerPos, pendingTeleport } = useGame.getState();
@@ -125,13 +96,14 @@ function HomeExitDoor() {
     const localZ = playerPos[2] - HOME_ORIGIN[2];
     // Keep a short buffer on the threshold so the panel cannot close on a crossing player.
     const crossing =
-      Math.abs(localX) < DOOR_W / 2 && localZ >= FRONT_Z - 0.25 && localZ < FRONT_Z + 0.9;
+      Math.abs(localX) < DOOR_W / 2 && localZ >= frontZ - 0.25 && localZ < frontZ + 0.9;
     const exitAllowed = canLeaveHome(useProlog.getState().data);
     const shouldOpen =
       exitAllowed &&
+      !editing &&
       inside &&
       !pendingTeleport &&
-      (leaving || crossing || nearHomeSpot(playerPos, HOME_SPOTS.door, open.current ? 2.02 : 1.8));
+      (leaving || crossing || nearHomeSpot(playerPos, room.door, open.current ? 2.02 : 1.8));
     open.current = shouldOpen;
     if (barrier.current?.isEnabled() === shouldOpen) barrier.current.setEnabled(!shouldOpen);
     if (hinge.current) {
@@ -143,7 +115,7 @@ function HomeExitDoor() {
       );
       if (backdrop.current) backdrop.current.visible = Math.abs(hinge.current.rotation.y) > 0.04;
     }
-    if (shouldOpen && !leaving && crossing && localZ > FRONT_Z + 0.35) void leaveHome();
+    if (shouldOpen && !leaving && crossing && localZ > frontZ + 0.35) void leaveHome();
   });
 
   return (
@@ -152,7 +124,7 @@ function HomeExitDoor() {
         ref={backdrop}
         name="HomeExitWhiteBackdrop"
         visible={false}
-        position={[doorX, DOOR_H / 2, FRONT_Z + WALL_DEPTH + 0.015]}
+        position={[doorX, DOOR_H / 2, frontZ + WALL_DEPTH + 0.015]}
         rotation-y={Math.PI}
       >
         <planeGeometry args={[DOOR_W + 0.24, DOOR_H + 0.14]} />
@@ -197,7 +169,7 @@ function HomeExitDoor() {
   );
 }
 
-function SolidWall({ length, color = PLASTER }: { length: number; color?: string }) {
+function SolidWall({ length, h, color }: { length: number; h: number; color: string }) {
   return (
     <>
       <Block p={[0, h / 2, -WALL_DEPTH / 2]} s={[length, h, WALL_DEPTH]} color={color} />
@@ -229,34 +201,6 @@ function WallPrint({
       <Block p={[0, -0.115, 0.088]} s={[0.49, 0.026, 0.012]} color="#e4c49a" />
       <Block p={[0, -0.227, 0.088]} s={[0.33, 0.026, 0.012]} color="#94bcac" />
       <Block p={[0, -0.339, 0.088]} s={[0.21, 0.026, 0.012]} color="#e4c49a" />
-    </group>
-  );
-}
-
-function CornerPlant() {
-  return (
-    <group position={[PLANT_X, 0, PLANT_Z]} name="HomeCornerPlant">
-      <mesh position={[0, 0.185, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.29, 0.22, 0.37, 12]} />
-        <meshStandardMaterial color="#ca8867" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.359, 0]}>
-        <cylinderGeometry args={[0.255, 0.255, 0.025, 12]} />
-        <meshStandardMaterial color="#695545" />
-      </mesh>
-      {[0.3, 1.65, 2.95, 4.2, 5.3].map((angle, index) => (
-        <group key={angle} rotation-y={angle}>
-          <mesh
-            position={[0.17, 0.64 + (index % 2) * 0.08, 0]}
-            rotation-z={-0.53}
-            scale={[0.18, 0.63, 0.11]}
-            castShadow
-          >
-            <sphereGeometry args={[0.5, 7, 5]} />
-            <meshStandardMaterial color={index % 2 ? "#69916d" : "#497765"} roughness={0.83} />
-          </mesh>
-        </group>
-      ))}
     </group>
   );
 }
@@ -315,34 +259,44 @@ function Panorama({ open }: { open: boolean }) {
   );
 }
 
-function BackWall({ windowOpen }: { windowOpen: boolean }) {
+function BackWall({
+  w,
+  h,
+  color,
+  windowOpen,
+}: {
+  w: number;
+  h: number;
+  color: string;
+  windowOpen: boolean;
+}) {
   const windowLeft = windowX - WINDOW_W / 2;
   const windowRight = windowX + WINDOW_W / 2;
-  const left = LEFT_X - WALL_DEPTH;
-  const right = RIGHT_X + WALL_DEPTH;
+  const left = -w / 2 - WALL_DEPTH;
+  const right = w / 2 + WALL_DEPTH;
   const sill = WINDOW_Y - WINDOW_H / 2;
   const head = WINDOW_Y + WINDOW_H / 2;
   return (
-    <group position={[0, 0, BACK_Z]}>
+    <>
       <Block
         p={[(left + windowLeft) / 2, h / 2, -WALL_DEPTH / 2]}
         s={[windowLeft - left, h, WALL_DEPTH]}
-        color={PLASTER}
+        color={color}
       />
       <Block
         p={[(right + windowRight) / 2, h / 2, -WALL_DEPTH / 2]}
         s={[right - windowRight, h, WALL_DEPTH]}
-        color={PLASTER}
+        color={color}
       />
       <Block
         p={[windowX, sill / 2, -WALL_DEPTH / 2]}
         s={[WINDOW_W, sill, WALL_DEPTH]}
-        color={PLASTER}
+        color={color}
       />
       <Block
         p={[windowX, (h + head) / 2, -WALL_DEPTH / 2]}
         s={[WINDOW_W, h - head, WALL_DEPTH]}
-        color={PLASTER}
+        color={color}
       />
       <Block p={[0, BASEBOARD_Y, 0.025]} s={[w, 0.08, 0.06]} color={BASEBOARD} />
       <Block p={[0, h - 0.16, 0.028]} s={[w, 0.12, 0.07]} color={BASEBOARD} />
@@ -358,24 +312,27 @@ function BackWall({ windowOpen }: { windowOpen: boolean }) {
           />
         ))}
       </group>
-    </group>
+    </>
   );
 }
 
-function FrontWall() {
+function FrontWall({ room: { w, d, h }, color }: { room: HomeRoom; color: string }) {
+  const leftX = -w / 2,
+    rightX = w / 2,
+    frontZ = d / 2;
   return (
-    <group position={[0, 0, FRONT_Z]} rotation-y={Math.PI}>
-      <group position={[-(LEFT_X + LEFT_JAMB) / 2, 0, 0]}>
-        <SolidWall length={LEFT_JAMB - LEFT_X} />
+    <group position={[0, 0, frontZ]} rotation-y={Math.PI}>
+      <group position={[-(leftX + LEFT_JAMB) / 2, 0, 0]}>
+        <SolidWall h={h} color={color} length={LEFT_JAMB - leftX} />
       </group>
-      <group position={[-(RIGHT_X + RIGHT_JAMB) / 2, 0, 0]}>
-        <SolidWall length={RIGHT_X - RIGHT_JAMB} />
+      <group position={[-(rightX + RIGHT_JAMB) / 2, 0, 0]}>
+        <SolidWall h={h} color={color} length={rightX - RIGHT_JAMB} />
       </group>
       <group position={[-doorX, 0, 0]}>
         <Block
           p={[0, (h + DOOR_H) / 2, -WALL_DEPTH / 2]}
           s={[DOOR_W, h - DOOR_H, WALL_DEPTH]}
-          color={PLASTER}
+          color={color}
         />
         <Block p={[0, DOOR_H, 0.015]} s={[DOOR_W + 0.22, 0.14, 0.33]} color={BASEBOARD} />
         {[-1, 1].map((side) => (
@@ -391,7 +348,7 @@ function FrontWall() {
   );
 }
 
-function Ceiling() {
+function Ceiling({ w, d, h }: HomeRoom) {
   return (
     <group name="HomeCeiling" position={[0, h, 0]}>
       <Block p={[0, 0.13, 0]} s={[w + WALL_DEPTH * 2, 0.26, d + WALL_DEPTH * 2]} color="#f4ecdc" />
@@ -414,17 +371,13 @@ function Ceiling() {
   );
 }
 
-function FloorFinish() {
-  const oak = useRoomTexture(drawOak, 1024, 1024);
+function FloorTrim({ w, d }: HomeRoom) {
+  const frontZ = d / 2;
   return (
     <>
       <Block p={[0, -0.2, 0]} s={[w + 0.65, 0.32, d + 0.65]} color="#a38264" />
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial map={oak} roughness={0.91} />
-      </mesh>
-      <Block p={[doorX, -0.07, FRONT_Z + 0.74]} s={[2.3, 0.13, 1.8]} color="#af8970" />
-      <Block p={[doorX, 0.014, FRONT_Z - 0.73]} s={[1.46, 0.028, 0.55]} color="#52716f" />
+      <Block p={[doorX, -0.07, frontZ + 0.74]} s={[2.3, 0.13, 1.8]} color="#af8970" />
+      <Block p={[doorX, 0.014, frontZ - 0.73]} s={[1.46, 0.028, 0.55]} color="#52716f" />
       <group position={[-3.85, 0, 0.7]} name="HomeRug">
         <Block p={[0, 0.014, 0]} s={[3.85, 0.028, 3.8]} color="#b57b54" />
         <Block p={[0, 0.026, 0]} s={[3.68, 0.012, 3.63]} color="#f3ddbc" />
@@ -447,64 +400,98 @@ function FloorFinish() {
 }
 
 export function HomeScene() {
+  const room = useHomeDesign((s) => homeRoom(s.level));
+  const editing = useHomeDesign((s) => s.editing);
+  const wall = useHomeDesign((s) => s.previewWall ?? s.wall);
+  const paint = wall === "plaster" ? undefined : homeItem(wall)?.color;
+  const flooring = useHomeDesign((s) => s.previewFloor ?? s.flooring);
+  const { w, d, h, loft } = room;
+  const leftX = -w / 2,
+    rightX = w / 2,
+    frontZ = d / 2,
+    backZ = -d / 2;
   const windowOpen = useHome((s) => s.windowOpen);
   const exitAllowed = useProlog((s) => canLeaveHome(s.data));
   return (
     <>
-      {exitAllowed && (
+      {exitAllowed && !editing && (
         <EntryRing
-          position={[HOME_ORIGIN[0] + doorX, 0, HOME_ORIGIN[2] + FRONT_Z - 0.6]}
+          position={[HOME_ORIGIN[0] + doorX, 0, HOME_ORIGIN[2] + room.door[1]]}
           label="Keluar rumah"
         />
       )}
       <group position={HOME_ORIGIN} name="HomeScene">
-        <HomeMountainYard />
-        <HomeExitDoor />
-        <FloorFinish />
-        <Ceiling />
-        <group name="HomeWall-back">
-          <BackWall windowOpen={windowOpen} />
+        <HomeMountainYard room={room} />
+        <HomeExitDoor key={d} room={room} editing={editing} />
+        <FloorTrim {...room} />
+        <HomeFloor room={room} flooring={flooring} />
+        {loft && <HomeMezzanine key={`loft-${w}`} w={w} d={d} loft={loft} />}
+        <Ceiling {...room} />
+        <group name="HomeWall-back" position={[0, 0, backZ]}>
+          <BackWall w={w} h={loft?.y ?? h} color={paint ?? PLASTER} windowOpen={windowOpen} />
+          {loft && (
+            <group position={[0, loft.y, 0]}>
+              <BackWall w={w} h={h - loft.y} color={paint ?? PLASTER} windowOpen={false} />
+            </group>
+          )}
         </group>
         <group name="HomeWall-left">
-          <group position={[LEFT_X, 0, 0]} rotation-y={Math.PI / 2}>
-            <SolidWall length={d} color="#f0e1cd" />
-            <WallPrint position={[-1.08, 2.45, 0.025]} color="#9ab2a5" />
-            <WallPrint position={[-0.08, 2.38, 0.025]} color="#d79e83" scale={0.77} />
-            <WallPrint position={[2.6, 2.34, 0.025]} color="#82a7b7" scale={0.75} />
+          <group position={[leftX, 0, 0]} rotation-y={Math.PI / 2}>
+            <SolidWall length={d} h={h} color={paint ?? "#f0e1cd"} />
+            <group>
+              <WallPrint position={[-1.08, 2.45, 0.025]} color="#9ab2a5" />
+              <WallPrint position={[-0.08, 2.38, 0.025]} color="#d79e83" scale={0.77} />
+              <WallPrint position={[2.6, 2.34, 0.025]} color="#82a7b7" scale={0.75} />
+            </group>
           </group>
         </group>
         <group name="HomeWall-right">
-          <group position={[RIGHT_X, 0, 0]} rotation-y={-Math.PI / 2}>
-            <SolidWall length={d} color="#e3e8da" />
+          <group position={[rightX, 0, 0]} rotation-y={-Math.PI / 2}>
+            <SolidWall length={d} h={h} color={paint ?? "#e3e8da"} />
           </group>
         </group>
         <group name="HomeWall-front">
-          <FrontWall />
+          <FrontWall room={room} color={paint ?? PLASTER} />
         </group>
-        <HomeFurniture />
-        <CornerPlant />
-        <RigidBody type="fixed" colliders={false}>
+        <HomeBox />
+        <HomePlacements />
+        <RigidBody key={w} type="fixed" colliders={false}>
           <CuboidCollider args={[w / 2, 0.05, d / 2]} position={[0, -0.05, 0]} />
-          <CuboidCollider args={[2, 0.05, 1.5]} position={[doorX, -0.05, FRONT_Z + 1]} />
+          <CuboidCollider args={[2, 0.05, 1.5]} position={[doorX, -0.05, frontZ + 1]} />
           <CuboidCollider args={[w / 2, 0.05, d / 2]} position={[0, h + 0.05, 0]} />
-          <CuboidCollider args={[0.28, 0.18, 0.28]} position={[PLANT_X, 0.18, PLANT_Z]} />
           <CuboidCollider
             args={[DOOR_W / 2, (h - DOOR_H) / 2, WALL_DEPTH / 2]}
-            position={[doorX, (h + DOOR_H) / 2, FRONT_Z + WALL_DEPTH / 2]}
+            position={[doorX, (h + DOOR_H) / 2, frontZ + WALL_DEPTH / 2]}
           />
-          {WALL_FOOTPRINTS.map(({ p, s }, index) => (
+          {wallFootprints(room).map(({ p, s }, index) => (
             <CuboidCollider
               key={index}
               args={[s[0] / 2, s[1] / 2, s[2] / 2]}
               position={[p[0], h / 2, p[2]]}
             />
           ))}
-          <HomeFurnitureColliders />
+          <CuboidCollider
+            args={[0.445, 0.275, 0.41]}
+            position={[HOME_SPOTS.box[0], 0.275, HOME_SPOTS.box[1]]}
+          />
         </RigidBody>
         <hemisphereLight color="#fff1d6" groundColor="#aa8b81" intensity={0.7} />
-        <pointLight position={[0, h - 0.42, 0]} intensity={20} distance={12} color="#ffe7c6" />
         <pointLight
-          position={[windowX, 2.85, BACK_Z + 1.2]}
+          position={[0, (loft?.y ?? h) - 0.42, 0]}
+          intensity={(20 * w) / 12}
+          distance={w}
+          color="#ffe7c6"
+        />
+        {loft && (
+          <pointLight
+            position={[1, h - 0.5, -d / 4]}
+            intensity={36}
+            distance={14}
+            color="#ffe7c6"
+          />
+        )}
+        <pointLight
+          position={[windowX, 2.85, backZ + 1.2]}
           intensity={windowOpen ? 22 : 9}
           distance={11}
           color="#e1f6ff"
