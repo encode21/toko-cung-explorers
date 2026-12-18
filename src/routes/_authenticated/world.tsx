@@ -16,7 +16,7 @@ import { TravelLoader } from "@/ui/hud/TravelLoader";
 import { useNet } from "@/net/net-store";
 import { useProfile } from "@/identity/profile-store";
 import { useSession, logoutAccount } from "@/auth/useSession";
-import { useChannels, renewChannel, leaveChannel, joinChannel } from "@/net/channel-store";
+import { useChannels, renewIfDue, leaveChannel, joinChannel } from "@/net/channel-store";
 import { pageMeta } from "@/lib/site-meta";
 import { WorldLobby } from "@/ui/entry/WorldLobby";
 import { EntryTitleScreen } from "@/ui/entry/EntryTitleScreen";
@@ -94,9 +94,11 @@ function WorldPage() {
     return () => clearTimeout(timer);
   }, [channelId, playing]);
   useEffect(() => {
-    const timer = setInterval(() => void renewChannel(), 25000);
+    const timer = setInterval(renewIfDue, 5000);
+    document.addEventListener("visibilitychange", renewIfDue);
     return () => {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", renewIfDue);
       void leaveChannel();
     };
   }, []);

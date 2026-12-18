@@ -260,8 +260,9 @@ function joinRoom(room: string) {
       if (!dungeon) maybePublishTraffic(performance.now(), true);
       if (!dungeon) publishBus(true);
     })
-    .subscribe((status) => {
+    .subscribe((status, err) => {
       if (activeChannel !== channel) return;
+      if (status !== "SUBSCRIBED") console.warn("[multiplayer]", status, err?.message);
       useNet.setState({
         connected: status === "SUBSCRIBED",
         connectionError:
@@ -271,7 +272,7 @@ function joinRoom(room: string) {
               ? "Multiplayer belum tersedia. Coba sambungkan ulang."
               : status === "TIMED_OUT"
                 ? "Sambungan multiplayer terlalu lama. Coba lagi."
-                : "Koneksi multiplayer terputus. Menyambungkan kembali…",
+                : `Koneksi multiplayer terputus${err ? ` (${err.message})` : ""}. Menyambungkan kembali…`,
       });
       if (status === "SUBSCRIBED") {
         activeRecovery?.connected();
@@ -295,7 +296,7 @@ function joinRoom(room: string) {
         resetBusSync();
         resetVehicles();
         // CLOSED does not auto-rejoin. Error/timeout give the SDK time to recover first.
-        activeRecovery?.schedule(status === "CLOSED" ? 1500 : 8000);
+        activeRecovery?.schedule(status === "CLOSED" ? 0 : 8000);
       }
     });
 

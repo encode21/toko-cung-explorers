@@ -84,7 +84,7 @@ export class RelayChannel {
         else finish("CHANNEL_ERROR", err);
       }
     };
-    ws.onclose = (e) => finish("CLOSED", e.reason ? new Error(e.reason) : undefined);
+    ws.onclose = (e) => finish("CLOSED", new Error(e.reason || String(e.code)));
     return this;
   }
 

@@ -21,7 +21,8 @@ export function createRoomRecovery(options: {
         timer = undefined;
         void run();
       },
-      Math.max(minimumDelay, Math.min(30000, 2000 * 2 ** Math.min(attempts, 4))),
+      // The first retry is quick: most drops are a single closed socket.
+      Math.max(minimumDelay, attempts ? Math.min(30000, 2000 * 2 ** Math.min(attempts, 4)) : 300),
     );
   };
   const run = async () => {

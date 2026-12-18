@@ -122,11 +122,18 @@ export function getSyncedVehicle(id: string) {
 export function getTrafficHandoff(id: string) {
   return latest?.vehicles.find((v) => v.id === id) ?? null;
 }
+/** The relay closes a socket on messages over 32 KB; full-precision numbers could reach that. */
+const short = (n: number) => Math.round(n * 1000) / 1000;
 export function maybePublishTraffic(nowMs: number, force = false) {
   if (!isTrafficHost()) return;
   const channel = getActiveChannel();
   if (!channel) return;
-  const vehicles = [...trafficDistances].map(([id, v]) => ({ id, ...v }));
+  const vehicles = [...trafficDistances].map(([id, v]) => ({
+    id,
+    ...v,
+    distance: short(v.distance),
+    speed: short(v.speed),
+  }));
   if (!VEHICLE_IDS.every((id) => trafficDistances.has(id))) return;
   const nextSignature = JSON.stringify([
     useOps.getState().truck,
@@ -150,7 +157,12 @@ export function maybePublishTraffic(nowMs: number, force = false) {
   };
   if (nowMs - lastDamageSync >= 1000) {
     lastDamageSync = nowMs;
-    payload.dents = Object.values(useDents.getState());
+    payload.dents = Object.values(useDents.getState()).map((d) => ({
+      ...d,
+      x: short(d.x),
+      z: short(d.z),
+      power: short(d.power),
+    }));
     payload.fallen = restoreFixtures(mobilityNow(), (p) => {
       const [x, , z] = useGame.getState().playerPos;
       if (Math.hypot(x - p.x, z - p.z) < 12) return true;

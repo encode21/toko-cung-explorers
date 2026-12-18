@@ -29,6 +29,8 @@ export const useChannels = create<ChannelState>(() => ({
   error: "",
 }));
 let generation = 0;
+/** Wall clock, so time spent asleep counts. */
+let renewedAt = 0;
 /** Invalidate an in-flight renewal before an authority-directed room handoff. */
 export function beginChannelHandoff() {
   generation++;
@@ -66,6 +68,7 @@ export async function joinChannel(channel: string) {
     await realtime.removeAllChannels();
     await setRealtimeToken(lease.realtimeToken);
     if (ticket !== generation) return;
+    renewedAt = Date.now();
     useNet.getState().setRoom(channel);
     useChannels.setState({ lease });
     // Lazy: the game stores import this module (connectionId), a static import would be a cycle.
@@ -79,6 +82,10 @@ export async function joinChannel(channel: string) {
   } finally {
     if (ticket === generation) useChannels.setState({ busy: false });
   }
+}
+/** Called often: the 90 s lease is renewed at 25 s, and a failed renewal is tried again soon. */
+export function renewIfDue() {
+  if (Date.now() - renewedAt >= 25000) void renewChannel();
 }
 let renewal: { generation: number; task: Promise<boolean> } | null = null;
 export function renewChannel(): Promise<boolean> {
@@ -103,6 +110,7 @@ async function refreshChannel(current: ChannelLease, ticket: number): Promise<bo
     if (ticket !== generation) return false;
     await setRealtimeToken(lease.realtimeToken);
     if (ticket !== generation) return false;
+    renewedAt = Date.now();
     useChannels.setState({ lease, error: "" });
     return true;
   } catch (e) {

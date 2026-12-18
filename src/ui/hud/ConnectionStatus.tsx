@@ -1,12 +1,21 @@
 import { useChannels } from "@/net/channel-store";
 import { reconnectWorldChannel } from "@/net/useWorldChannel";
 import { useNet } from "@/net/net-store";
+import { useEffect, useState } from "react";
 export function ConnectionStatus() {
   const lease = useChannels((s) => s.lease);
   const busy = useChannels((s) => s.busy);
   const connected = useNet((s) => s.connected);
   const error = useNet((s) => s.connectionError);
-  if (!lease || connected) return null;
+  // Most drops heal within a second or two; only a longer one is worth a banner.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (connected) return;
+    const timer = setTimeout(() => setLate(true), 4000);
+    return () => clearTimeout(timer);
+  }, [connected]);
+  if (!lease || connected || !late) return null;
   return (
     <div
       role="status"
