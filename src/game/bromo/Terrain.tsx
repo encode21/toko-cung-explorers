@@ -5,6 +5,7 @@ import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
 import { elevation, pavedFrom, terrain, routes, type Point } from "./model";
+import { stone } from "./track";
 import { spot, stops, type StopName } from "./track";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
 
@@ -292,7 +293,8 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2) {
         const u = x + nx * w,
           v = z + nz * w,
           c = palette[k]!;
-        verts.push(u, elevation(u, v) + 0.1, v);
+        // The lift over a small rock is for wheels, not for the painted track.
+        verts.push(u, elevation(u, v) - stone(u, v) + 0.1, v);
         colors.push(c.r * worn, c.g * worn, c.b * worn, alpha);
         if (row && k) {
           const q = row * n + k;

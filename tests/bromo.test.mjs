@@ -325,6 +325,21 @@ test("the sand road has every kind of obstacle, spaced out and clear of the stop
   }
 });
 
+test("a car rolls over the small rocks, only the large ones are walls", async () => {
+  const { obstacles, rocks, boulders, bump, stone } = await import("../src/game/bromo/track.ts");
+  const sections = obstacles.filter((o) => o.kind === "rocks");
+  assert.equal(rocks.length - boulders.length, sections.length);
+  for (const [x, z] of rocks.filter((r) => !boulders.includes(r))) {
+    assert.ok(stone(x, z) > 0.2 && stone(x, z) < 0.35);
+    // Never a hump, or a fast car would fly off a pebble.
+    assert.equal(bump(x, z), 0);
+    assert.ok(stone(x + 1.6, z) === 0);
+    // Wide enough for a jeep to reach it without touching a boulder.
+    for (const [a, b, w] of boulders) assert.ok(Math.hypot(a - x, b - z) > w * 0.6 + 2.65);
+  }
+  for (const [x, z] of boulders) assert.equal(stone(x, z), 0);
+});
+
 test("a slow car follows a hump, a fast one flies and always lands", async () => {
   const { obstacles, bump, hop } = await import("../src/game/bromo/track.ts");
   const o = obstacles.find((o) => o.kind === "hump" && o.z < -2600);

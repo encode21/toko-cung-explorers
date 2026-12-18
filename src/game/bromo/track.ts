@@ -150,6 +150,15 @@ export function surface(x: number, z: number) {
     ? { drag: 0.55 * depth, pull: 0.2 * depth }
     : { drag: 0.12 * depth, pull: 0.5 * depth };
 }
+/** The one small rock of a section lies mid-road; cars roll over it. */
+const SMALL = { u: 20, v: 0, width: 0.7 };
+/** Lift over a small rock. Apart from `bump`, so that it tips the car but never launches it. */
+export function stone(x: number, z: number) {
+  const at = local(x, z);
+  if (at?.o.kind !== "rocks") return 0;
+  const r = Math.hypot(at.u - SMALL.u, at.v - SMALL.v) / 1.5;
+  return r < 1 ? 0.25 * Math.cos((r * Math.PI) / 2) ** 2 : 0;
+}
 /** Rocks beside and between the two lanes: x, z and width. */
 export const rocks = obstacles.flatMap((o) =>
   o.kind !== "rocks"
@@ -158,7 +167,7 @@ export const rocks = obstacles.flatMap((o) =>
         [
           [4, 4.6, 1.9],
           [13, -4.4, 1.6],
-          [20, 0, 0.7],
+          [SMALL.u, SMALL.v, SMALL.width],
           [28, 4.5, 1.7],
           [36, -4.7, 2],
         ] as const
@@ -171,6 +180,8 @@ export const rocks = obstacles.flatMap((o) =>
           ] as const,
       ),
 );
+/** Only the large ones stop a car. */
+export const boulders = rocks.filter(([, , w]) => w > SMALL.width);
 
 /** Vertical speed and time off the ground of the car being driven. */
 export type Hop = { vy: number; air: number };

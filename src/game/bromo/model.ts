@@ -1,5 +1,5 @@
 import roads from "./roads.json" with { type: "json" };
-import { bump } from "./track.ts";
+import { bump, stone } from "./track.ts";
 import type { RidePose, RideVehicle } from "../vehicles/model";
 
 export type Point = [number, number];
@@ -82,8 +82,8 @@ export function terrain(x: number, z: number) {
   );
 }
 
-/** The surface people and cars stand on: the terrain plus the humps on the sand road. */
-export const elevation = (x: number, z: number) => terrain(x, z) + bump(x, z);
+/** The surface people and cars stand on: the terrain plus the humps and small rocks on the sand road. */
+export const elevation = (x: number, z: number) => terrain(x, z) + bump(x, z) + stone(x, z);
 
 const cells = new Map<number, Point[]>();
 const key = (x: number, z: number) => Math.floor(x / 32) * 1000 + Math.floor(z / 32);

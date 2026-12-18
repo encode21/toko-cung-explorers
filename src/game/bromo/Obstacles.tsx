@@ -6,7 +6,7 @@ import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { mountainBoulderGeometry } from "../mountain/MountainMaterials";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
-import { elevation } from "./model";
+import { elevation, terrain } from "./model";
 import { bump, obstacles, rocks, type Obstacle } from "./track";
 
 const soil = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -21,7 +21,7 @@ wetFilm.roughness = 0.45;
 const boulder = mountainBoulderGeometry();
 const boulders = () =>
   rocks.map(([x, z, w], i) => ({
-    p: [x, elevation(x, z) + w * 0.12, z] as [number, number, number],
+    p: [x, terrain(x, z) + w * 0.12, z] as [number, number, number],
     s: [w, w * 0.75, w] as [number, number, number],
     ry: i * 2.4,
     color: "#6a635c",

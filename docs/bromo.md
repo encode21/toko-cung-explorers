@@ -16,7 +16,7 @@ Jip wisata berkonvoi bolak-balik antara Jemplang dan Penanjakan di lajur kiri. P
 
 **Naik kuda.** Di Parkir Kawah, "Naik kuda" (Rp50.000, warung `kuda` di `STALLS`) memutar adegan 44 detik menuju kaki tangga: enam sudut kamera di `shots` (`horse.ts`), bisa dilewati. Kudanya (`horse-body`, `horse-thigh`, `horse-shin` dari `bromo.py`) melangkah sesuai jarak tempuh, dan pemain lain ikut melihatnya. Cek gambar: `node scripts/check-bromo-scene.mjs kuda-1` sampai `kuda-7`.
 
-**Rintangan jalur pasir.** `track.ts` menyebar enam jenis rintangan kira-kira setiap 130 m: gundukan, jalur keriting, jalur miring, pasir dalam, jalur licin dan batu. Papan kuning memberi tanda di kedua arah. Mobil yang terlalu kencang melayang di gundukan dan kehilangan laju saat mendarat. `terrain()` adalah medan asli, `elevation()` adalah medan ditambah gundukan.
+**Rintangan jalur pasir.** `track.ts` menyebar enam jenis rintangan kira-kira setiap 130 m: gundukan, jalur keriting, jalur miring, pasir dalam, jalur licin dan batu. Papan kuning memberi tanda di kedua arah. Mobil yang terlalu kencang melayang di gundukan dan kehilangan laju saat mendarat. Batu kecil di tengah jalur bisa dilindas (`stone()`); hanya batu besar yang menahan mobil. `terrain()` adalah medan asli, `elevation()` adalah medan ditambah gundukan.
 
 Pembayaran memotong Kas usaha, atau Tabungan bagi pemain tanpa warung. Satu pesanan berisi lima seruput lewat tombol **Seruput**, juga saat duduk. Ucapan NPC tampil di kotak dialog layar. Data tempat, jip parkir dan pengunjung ada di `src/game/bromo/places.ts`, jalur konvoi di `convoy.ts`.
 
