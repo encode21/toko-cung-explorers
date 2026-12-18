@@ -220,7 +220,7 @@ function VehicleDriveControls({
       data-hud-control
     >
       {car && <CarWheel />}
-      {driver && <Speedometer />}
+      {driver && <Speedometer rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1} />}
       <div className="vehicle-drive-buttons">
         {driver && (
           <>
@@ -305,7 +305,7 @@ const arc = (from: number, to: number, r: number) => {
 };
 
 /** Needle and reading follow ride telemetry without rendering React every frame. */
-export function Speedometer({ pilot }: { pilot?: Pilot }) {
+export function Speedometer({ pilot, rpmScale = 1 }: { pilot?: Pilot; rpmScale?: number }) {
   const needle = useRef<SVGGElement>(null);
   const value = useRef<SVGTextElement>(null);
   const gear = useRef<SVGTextElement>(null);
@@ -368,7 +368,7 @@ export function Speedometer({ pilot }: { pilot?: Pilot }) {
               />
               {major && k % 2 === 0 && (
                 <text x={tx} y={ty + 3} textAnchor="middle" className="vehicle-gauge-num">
-                  {pilot ? k * 20 : k}
+                  {k * (pilot ? 20 : rpmScale)}
                 </text>
               )}
             </g>

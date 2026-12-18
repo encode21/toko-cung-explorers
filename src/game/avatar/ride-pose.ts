@@ -18,6 +18,20 @@ export function createRidePose(scene: Object3D, scale = 1) {
     toward = new Vector3(),
     q = new Quaternion(),
     parent = new Quaternion();
+  const back = scene.getObjectByName(explorer ? "Body" : "Spine");
+  const head = scene.getObjectByName("Head");
+  const backRest = new Quaternion(),
+    headRest = new Quaternion();
+  const legs = ["Left", "Right"].map((side) => ({
+    bone: scene.getObjectByName(side + (explorer ? "Leg" : "UpperLeg"))!,
+    knee: scene.getObjectByName(side + (explorer ? "Knee" : "LowerLeg"))!,
+    foot: scene.getObjectByName(side + "Foot")!,
+    rest: new Quaternion(),
+    kneeRest: new Quaternion(),
+    footRest: new Quaternion(),
+  }));
+  const backPosition = new Vector3();
+  let leaning = false;
   let applied = false;
   let boarding: ReturnType<typeof createBoardingPose> | undefined;
   return {
@@ -27,11 +41,56 @@ export function createRidePose(scene: Object3D, scale = 1) {
         a.upper.quaternion.copy(a.saved[0]!);
         a.lower.quaternion.copy(a.saved[1]!);
       }
+      if (leaning && back) {
+        back.quaternion.copy(backRest);
+        back.position.copy(backPosition);
+        for (const { bone, rest, knee, kneeRest, foot, footRest } of legs) {
+          bone.quaternion.copy(rest);
+          knee.quaternion.copy(kneeRest);
+          foot.quaternion.copy(footRest);
+        }
+        head?.quaternion.copy(headRest);
+        leaning = false;
+      }
       boarding?.restore();
       applied = false;
     },
     apply(seat: VehicleSeatDefinition, pose?: CarBoardingPose) {
       if (applied || arms.some((a) => !a.upper || !a.lower || !a.hand)) return;
+      // Lean from the hips before solving the wrists, keeping the gaze level.
+      if (seat.lean && back && legs.every(({ bone, knee, foot }) => bone && knee && foot)) {
+        backRest.copy(back.quaternion);
+        backPosition.copy(back.position);
+        back.rotateX(seat.lean);
+        q.copy(back.quaternion).invert().multiply(backRest);
+        // Explorer's legs share the torso root. Hold the hip pivot in place.
+        if (explorer) {
+          origin
+            .copy(legs[0]!.bone.position)
+            .lerp(legs[1]!.bone.position, 0.5)
+            .multiply(back.scale);
+          back.position
+            .add(end.copy(origin).applyQuaternion(backRest))
+            .sub(origin.applyQuaternion(back.quaternion));
+        }
+        // Grip the tank with knees apart and tuck the boots back over the pegs.
+        for (const { bone, rest, knee, kneeRest, foot, footRest } of legs) {
+          rest.copy(bone.quaternion);
+          kneeRest.copy(knee.quaternion);
+          footRest.copy(foot.quaternion);
+          const side = Math.sign(bone.position.x);
+          bone.rotation.set(-1.1, 0, side * (explorer ? 0.84 : 0.64));
+          knee.rotation.set(0.78, 0, side * 0.025);
+          foot.rotateX(-0.58);
+          knee.quaternion.premultiply(parent.copy(bone.quaternion).invert());
+          if (explorer) bone.quaternion.premultiply(q);
+        }
+        if (head) {
+          headRest.copy(head.quaternion);
+          head.quaternion.premultiply(q);
+        }
+        leaning = true;
+      }
       if (pose) {
         boarding ??= createBoardingPose(scene, explorer);
         boarding.apply(pose);

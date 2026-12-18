@@ -66,7 +66,18 @@ export function ExplorerAvatar({
   }, [rig, avatar?.explorer, avatar?.hair, avatar?.expression, silhouette]);
   useEffect(() => attachMountainOutfit(rig.scene, mountainOutfit, true), [rig, mountainOutfit]);
   const riderGear = useRiderGear(dancePlayerId);
-  useEffect(() => attachRiderGear(rig.scene, riderGear, true), [rig, riderGear]);
+  useEffect(
+    () => attachRiderGear(rig.scene, riderGear, true),
+    [
+      rig,
+      riderGear,
+      mountainOutfit,
+      avatar?.explorer,
+      avatar?.hair,
+      avatar?.expression,
+      silhouette,
+    ],
+  );
   useEffect(() => {
     active.current = null;
     // Effect replay reuses the rig after cleanup uncached its mixer bindings.

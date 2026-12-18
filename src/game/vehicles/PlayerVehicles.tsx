@@ -297,12 +297,15 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
                   playerConnection?: string;
                   rampDeck?: boolean;
                   roadsideTree?: boolean;
+                  sidewalk?: boolean;
                 }
               | undefined;
             return (
               data?.rideId !== v.id &&
               data?.playerConnection !== connectionId &&
               !data?.rampDeck &&
+              // Filter the surface during both sweeps so a wall behind the curb is still hit.
+              !(bike && data?.sidewalk) &&
               !data?.roadsideTree
             );
           },

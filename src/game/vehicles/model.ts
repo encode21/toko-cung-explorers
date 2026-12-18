@@ -218,8 +218,8 @@ export function advanceRide(
   const acceleration = spec.acceleration + (boosted ? 2.5 : 0);
   // Pull fades toward top speed (drag, taller gears) instead of a constant shove up to the cap.
   const fade = target > p.speed && p.speed > 0 ? 1 - 0.7 * (p.speed / topSpeed) ** 2 : 1;
-  // Extra stopping power above 90 km/h without changing parking or motorcycle controls.
-  const brakeRate = BASE_BRAKE_RATE + (bike ? 0 : Math.max(0, p.speed - 25) * 0.5);
+  // High-speed braking also applies to the superbike. Keep the ojek controls unchanged.
+  const brakeRate = BASE_BRAKE_RATE + (bike && !spec.sport ? 0 : Math.max(0, p.speed - 25) * 0.5);
   const step = (input.brake ? brakeRate : target === 0 ? 4 : acceleration * fade) * dt;
   let speed = p.speed + Math.max(-step, Math.min(step, target - p.speed));
   const curvature = rideCurvature(input.steer, speed, bike, spec.sport);

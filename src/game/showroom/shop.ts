@@ -11,6 +11,7 @@ import { useHud } from "@/state/hud-store";
 import { useTravelScene } from "@/ui/hud/travel-loader";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { isMotorcycle } from "@/game/vehicles/motorcycles";
+import type { GearKind } from "@/game/garasi/racing-livery";
 import { SHOWROOM_GEAR_ANCHOR } from "./gear-display";
 import { isShowroomRoom, SHOWROOM_ROOM } from "./layout";
 import { SHOWROOM_EXHIBITS, type ShowroomExhibitId } from "./models";
@@ -94,7 +95,7 @@ export async function purchaseShowroomItem(
   return true;
 }
 
-export async function equipShowroomGear(kind: Exclude<GarasiKind, "car">, itemId: string) {
+export async function equipShowroomGear(kind: GearKind, itemId: string) {
   if (!showroomLocation()) return false;
   return Boolean(await garasiCommand("equip", { kind, itemId }));
 }

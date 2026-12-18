@@ -538,6 +538,20 @@ export function Jakarta() {
       <Semanggi />
       <BundaranHI />
       <TransJakarta />
+      <RigidBody
+        type="fixed"
+        colliders={false}
+        name="JakartaSidewalks"
+        userData={{ sidewalk: true }}
+      >
+        {JAKARTA_SIDEWALKS.map((b, i) => (
+          <CuboidCollider
+            key={`s${i}`}
+            args={[(b.maxX - b.minX) / 2, (SIDEWALK_Y - GROUND_Y) / 2, (b.maxZ - b.minZ) / 2]}
+            position={[(b.minX + b.maxX) / 2, (SIDEWALK_Y + GROUND_Y) / 2, (b.minZ + b.maxZ) / 2]}
+          />
+        ))}
+      </RigidBody>
       <RigidBody type="fixed" colliders={false} name="JakartaGround">
         {roads.busDividers.map(({ p, s }, i) => (
           <CuboidCollider key={"bus-" + i} args={[s[0] / 2, s[1] / 2, s[2] / 2]} position={p} />
@@ -554,13 +568,6 @@ export function Jakarta() {
             key={`r${i}`}
             args={[(b.maxX - b.minX) / 2, (ASPHALT_Y - GROUND_Y) / 2, (b.maxZ - b.minZ) / 2]}
             position={[(b.minX + b.maxX) / 2, (ASPHALT_Y + GROUND_Y) / 2, (b.minZ + b.maxZ) / 2]}
-          />
-        ))}
-        {JAKARTA_SIDEWALKS.map((b, i) => (
-          <CuboidCollider
-            key={`s${i}`}
-            args={[(b.maxX - b.minX) / 2, (SIDEWALK_Y - GROUND_Y) / 2, (b.maxZ - b.minZ) / 2]}
-            position={[(b.minX + b.maxX) / 2, (SIDEWALK_Y + GROUND_Y) / 2, (b.minZ + b.maxZ) / 2]}
           />
         ))}
         <CuboidCollider args={[6.5, 0.72, 8]} position={[PANCORAN.x, 0.7, PANCORAN.z]} />

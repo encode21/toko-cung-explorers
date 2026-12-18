@@ -61,6 +61,7 @@ export const SHOWROOM_EXHIBITS = [
     category:
       model === "motorcycle" ? "Skuter retro" : model === "scooter" ? "Skuter maxi" : "Motor sport",
     ...bikeSpot(index),
+    ...(model === "cung-eclipse" && { cameraAngle: -0.62 }),
   })),
   {
     id: "kancil",
@@ -133,6 +134,7 @@ export type ShowroomExhibitId = (typeof SHOWROOM_EXHIBITS)[number]["id"];
 
 export function showroomVehicleImage(model: ShowroomModel) {
   // Public assets are cached as immutable. Keep a replaced model's image separate from its ownership ID.
+  if (model === "cung-eclipse") return "/assets/vehicles/showroom/ducati-v4r.webp";
   const image = model === "cung-velocity" ? "mclaren-spider" : model;
   return `/assets/vehicles/showroom/${image}.webp`;
 }

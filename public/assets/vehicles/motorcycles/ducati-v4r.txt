@@ -1,0 +1,14 @@
+Ducati v4r
+Jonrss (https://sketchfab.com/huy14320000006)
+https://sketchfab.com/3d-models/ducati-v4r-76701e23fbcb408dae5c892594199a52
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptasi untuk Toko Cung World dari ducati_v4r.glb yang diberikan pengguna.
+Skala, orientasi, material, cat bodi, lampu, posisi setang dan poros animasi roda disesuaikan. Cakram rem diberi detail lubang.
+Geometri disederhanakan dan dikompresi dengan Meshopt dalam dua tingkat detail.
+Gambar katalog dirender dari model hasil adaptasi.
+
+ducati-v4r.glb
+ducati-v4r-lite.glb
+../showroom/ducati-v4r.webp

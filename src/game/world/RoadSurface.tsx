@@ -13,6 +13,7 @@ export function RoadSurface({
   name,
   colliders = true,
   visible = true,
+  sidewalk = false,
 }: {
   contours: Point[][];
   height: number;
@@ -20,6 +21,7 @@ export function RoadSurface({
   name: string;
   colliders?: boolean;
   visible?: boolean;
+  sidewalk?: boolean;
 }) {
   const geometry = useMemo(() => {
     const path = new ShapePath();
@@ -43,6 +45,7 @@ export function RoadSurface({
       type="fixed"
       colliders={colliders ? "trimesh" : false}
       position-y={height}
+      userData={{ sidewalk }}
     >
       {/* Roads extending beyond the coast remain solid above the ocean. */}
       <mesh visible={visible} name={name} geometry={geometry} material={material} receiveShadow />

@@ -140,12 +140,27 @@ function streetReflections() {
   panorama.mapping = T.EquirectangularReflectionMapping;
   return panorama;
 }
-export function VehiclePaint({ color, glossy }: { color: string; glossy: boolean }) {
+export function VehiclePaint({
+  color,
+  glossy,
+  solid = false,
+}: {
+  color: string;
+  glossy: boolean;
+  solid?: boolean;
+}) {
   const material = useMemo(() => {
     const paint = (glossy ? glossyPaint : materials.autoPaint).clone();
     paint.color.set(color);
+    // Solid fairings reflect the room through the clearcoat, not a metallic base.
+    if (solid) {
+      paint.metalness = 0.055;
+      paint.roughness = 0.28;
+      paint.envMapIntensity = 0.45;
+      if (paint instanceof T.MeshPhysicalMaterial) paint.clearcoat = 0.38;
+    }
     return paint;
-  }, [color, glossy]);
+  }, [color, glossy, solid]);
   useLayoutEffect(() => {
     if (!glossy) return;
     if (!glossyPaint.envMap) enableReflections();

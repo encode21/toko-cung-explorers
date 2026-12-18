@@ -1,5 +1,5 @@
 import { preloadRaptorEngine, startRaptorEngine } from "./raptor-engine";
-import { spider, supra } from "./turbo-engine";
+import { panigale, spider, supra } from "./turbo-engine";
 import { preloadGtrEngine, revGtrAtRest, startGtrEngine } from "./gtr-engine";
 import { vehiclePerformance } from "../vehicles/performance.ts";
 import { getAudioContext } from "./audio-context";
@@ -339,7 +339,8 @@ if (typeof document !== "undefined")
 export const rideAudioId = () => rideId;
 
 const RAPTOR = "cung-raptor";
-function turboFor(model?: string | undefined) {
+function bankFor(model?: string | undefined) {
+  if (model === "cung-eclipse") return panigale;
   if (model === "cung-velocity") return spider;
   if (model === "cung-supra") return supra;
   return undefined;
@@ -347,13 +348,13 @@ function turboFor(model?: string | undefined) {
 
 /** Use the door animation to load the recording without delaying boarding. */
 export function preloadRideAudio(model: string) {
-  const turbo = turboFor(model);
-  if (!turbo && model !== RAPTOR && model !== "sport") return;
+  const bank = bankFor(model);
+  if (!bank && model !== RAPTOR && model !== "sport") return;
   const ctx = getAudioContext();
   if (!ctx || !worldAudioAudible()) return;
   if (model === "sport") void preloadGtrEngine(ctx);
   else if (model === RAPTOR) void preloadRaptorEngine(ctx);
-  else void turbo?.preload(ctx);
+  else void bank?.preload(ctx);
 }
 
 /** Called every frame while riding; `null` (or silence/mute) tears the voice down. */
@@ -397,8 +398,8 @@ export function updateRideAudio(state: RideAudioState | null, dt: number) {
     state.brake &&
     (box.parkedRev || box.blowOff)
   );
-  const turbo = turboFor(state.model);
-  if (turbo) turbo.stepRev(box, launch, speed, state.throttle, dt);
+  const bank = bankFor(state.model);
+  if (bank) bank.stepRev(box, launch, speed, state.throttle, dt);
   else if (launch && state.model === "sport") revGtrAtRest(box, dt);
   stepStationaryRev(box, stopped, launch, state.throttle, dt);
   const ctx = getAudioContext();
@@ -412,20 +413,20 @@ export function updateRideAudio(state: RideAudioState | null, dt: number) {
 }
 
 function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox, launch: boolean) {
-  const turbo = turboFor(state.model);
+  const bank = bankFor(state.model);
   const raptor = state.model === RAPTOR && state.kind === "car";
   const gtr = state.model === "sport" && state.kind === "sport-car";
   if (
     !voice ||
     voice.kind !== state.kind ||
     rideId !== state.id ||
-    voice.race?.profile !== turbo?.profile ||
+    voice.race?.profile !== bank?.profile ||
     !!voice.raptor !== raptor ||
     !!voice.gtr !== gtr
   ) {
     stop();
     voice = start(ctx, state.kind);
-    if (turbo) voice.race = turbo.start(ctx, audioBus("vehicle"));
+    if (bank) voice.race = bank.start(ctx, audioBus("vehicle"));
     if (raptor) voice.raptor = startRaptorEngine(ctx, audioBus("vehicle"));
     if (gtr) voice.gtr = startGtrEngine(ctx, audioBus("vehicle"), sharedNoise(ctx));
     // Joining mid-drive (unmute, tab back): start in the right gear instead of "shifting" up to it.

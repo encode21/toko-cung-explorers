@@ -11,17 +11,12 @@ export function motorcycleParts(
   rider: boolean,
 ): VehiclePart[] {
   const d = VEHICLE_DEFINITIONS[model];
+  // The Panigale carries its complete wheel meshes in the GLB.
+  if (model === "cung-eclipse") return rider ? trafficDriverParts(d, true) : [];
   const parts: VehiclePart[] = [];
   const retro = model === "motorcycle";
   const sport = model === "sport-bike";
-  const rim =
-    model === "cung-eclipse"
-      ? "#cc3048"
-      : model === "scooter"
-        ? "#ae9065"
-        : retro
-          ? "#bfc7c9"
-          : "#536373";
+  const rim = model === "scooter" ? "#ae9065" : retro ? "#bfc7c9" : "#536373";
   const r = d.wheelRadius;
   d.wheels.forEach(([x, y, z], wheel) => {
     const add = (p: Vec3, s: Vec3, c: string, extra: Partial<VehiclePart>) =>

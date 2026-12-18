@@ -44,6 +44,7 @@ export function DistrictRoadColliders({ district = "core" }: { district?: Distri
             key={i}
             name={`road-physics-${district}-${i}`}
             contours={c}
+            sidewalk={parcels[i] === SIDEWALKS}
             height={[ROAD_STYLE.asphaltY, ROAD_STYLE.sidewalkY, 0.0495][i]!}
             color="#515b60"
             visible={false}

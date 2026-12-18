@@ -4,7 +4,7 @@ export const MOTORCYCLES = {
   motorcycle: { id: "bebek", name: "Skupi", color: "#315c46" },
   scooter: { id: "matic", name: "PCX", color: "#992a37" },
   "sport-bike": { id: "touring", name: "Sport", color: "#29343e" },
-  "cung-eclipse": { id: "cung-eclipse", name: "Eclipse RS", color: "#e7e3ef" },
+  "cung-eclipse": { id: "cung-eclipse", name: "Ducati Panigale V4 R", color: "#cf1122" },
 } as const;
 export type MotorcycleModel = keyof typeof MOTORCYCLES;
 export const isMotorcycle = (model: string): model is MotorcycleModel =>
@@ -16,9 +16,46 @@ export const motorThumbnail = (id: string) =>
   ["bebek", "matic", "touring"].includes(id) ? `/assets/vehicles/dealer/${id}.png` : undefined;
 
 export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition {
+  // The ownership ID predates the Panigale. Its GLB includes both wheel pivots.
+  if (model === "cung-eclipse") {
+    return {
+      size: [0.88, 1.29, 2.35],
+      roof: 0,
+      collision: { half: [0.44, 0.62, 1.175], centerY: 0.76 },
+      cabin: [-0.88, 0.5],
+      wheelRadius: 0.36774,
+      wheels: [
+        [0, 0.36774, -0.80793],
+        [0, 0.33039, 0.80793],
+      ],
+      headlights: { x: 0.13, y: 0.81, z: 0.8, round: false },
+      seats: [
+        {
+          lean: 0.91,
+          cushion: [0, 0.935, -0.115],
+          door: [1.03, 0.93, -0.21],
+          doorWidth: 0.7,
+          foot: [0, 0.435, -0.19],
+          grips: [
+            [-0.312, 0.984, 0.343],
+            [0.312, 0.984, 0.343],
+          ],
+        },
+        {
+          cushion: [0, 1.14, -0.77],
+          door: [-1.03, 0.93, -0.77],
+          doorWidth: 0.7,
+          foot: [0, 0.65, -0.4],
+          grips: [
+            [-0.23, 1.26, -0.38],
+            [0.23, 1.26, -0.38],
+          ],
+        },
+      ],
+    };
+  }
   const sport = model === "sport-bike",
-    eclipse = model === "cung-eclipse",
-    maxi = model === "scooter" || eclipse;
+    maxi = model === "scooter";
   const radius = sport ? 0.34 : 0.31;
   const axle = sport || maxi ? 0.87 : 0.79;
   const seatY = sport ? 0.91 : maxi ? 0.87 : 0.83;
@@ -33,10 +70,10 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
       [0, radius, axle],
     ],
     headlights: {
-      x: model === "motorcycle" || eclipse ? 0 : 0.18,
-      y: model === "motorcycle" || eclipse ? 0.99 : 1.02,
+      x: model === "motorcycle" ? 0 : 0.18,
+      y: model === "motorcycle" ? 0.99 : 1.02,
       z: model === "motorcycle" ? 0.795 : maxi ? 1.025 : 1.1,
-      round: eclipse,
+      round: false,
     },
     seats: [0.02, -0.64].map((z, i) => ({
       cushion: [0, seatY + (i === 1 && (maxi || sport) ? 0.06 : 0), z],

@@ -31,7 +31,7 @@ import { createJumpClips, isJumpAnimation, jumpBlendSeconds } from "./jump-clips
 import { attachMascotDetails } from "./mascot-details";
 import { ExplorerAvatar } from "./ExplorerAvatar";
 import { attachMountainOutfit } from "@/game/mountain/outfit-meshes";
-import { attachRiderGear, useRiderGear } from "@/game/garasi/rider-gear";
+import { attachRiderGear, useRiderGear, type RiderStyle } from "@/game/garasi/rider-gear";
 import type { MountainOutfitId } from "@/game/mountain/outfits";
 import { WaterSplash } from "./WaterSplash";
 import { JumpPuffs } from "./JumpPuffs";
@@ -212,7 +212,11 @@ function Rig({
   useEffect(() => attachMascotDetails(rig.scene, config), [rig, config]);
   useEffect(() => attachMountainOutfit(rig.scene, mountainOutfit), [rig, mountainOutfit]);
   const riderGear = useRiderGear(dancePlayerId);
-  useEffect(() => attachRiderGear(rig.scene, riderGear), [rig, riderGear]);
+  const riding = useMemo(
+    () => (riderGear ? (JSON.parse(riderGear) as RiderStyle) : null),
+    [riderGear],
+  );
+  useEffect(() => attachRiderGear(rig.scene, riderGear), [rig, riderGear, mountainOutfit, config]);
   const active = useRef<T.AnimationAction | null>(null),
     age = useRef(Math.random() * 3);
   const smoothedSpeed = useRef(0);
@@ -430,6 +434,21 @@ function Rig({
             (m.name === "Smile"
               ? target !== "Talk" && target !== "Laugh"
               : target === "Talk" || target === "Laugh" || avatar.expression === "grin"));
+      if (
+        riding?.helmet?.shape === "full" &&
+        (m.name.startsWith("Hair_") ||
+          m.name === "Accessory_glasses" ||
+          m.name === "Accessory_headset")
+      )
+        visible = false;
+      if (
+        riding?.jacket &&
+        (m.name === "BodyTop" ||
+          m.name.startsWith("Outfit_") ||
+          m.name === "Badge" ||
+          m.name === "Accessory_scarf")
+      )
+        visible = false;
       m.visible = visible;
       m.castShadow = distance < 18;
     }

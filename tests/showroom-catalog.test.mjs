@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { ownedVehicles } from "../src/game/garasi/collection.ts";
 import { showroomVehicles } from "../src/game/showroom/catalog.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
@@ -40,7 +41,7 @@ test("every road model and public transport has a preview, even without a delive
     assert.equal(SHOWROOM_EXHIBITS.filter((v) => v.id === id).length, 1);
 });
 
-test("the ojek upgrade uses the server quote and stays separate from Eclipse ownership", () => {
+test("the ojek upgrade uses the server quote and stays separate from Ducati ownership", () => {
   const motors = ["bebek", "matic", "touring"].map((id, index) => ({
     id,
     price: (index + 1) * 100,
@@ -54,10 +55,21 @@ test("the ojek upgrade uses the server quote and stays separate from Eclipse own
   assert.equal(sport.item.price, 300);
   assert.equal(sport.blocked, undefined);
   assert.equal(sport.replaces, "PCX");
-  const eclipse = choices.find((v) => v.id === "cung-eclipse");
-  assert.equal(eclipse.kind, "showroom");
-  assert.equal(eclipse.item.price, 1234);
-  assert.ok(!eclipse.owned);
+  const ducati = choices.find((v) => v.id === "cung-eclipse");
+  assert.equal(ducati.kind, "showroom");
+  assert.equal(ducati.name, "Ducati Panigale V4 R");
+  assert.equal(ducati.image, "/assets/vehicles/showroom/ducati-v4r.webp");
+  assert.equal(ducati.item.price, 1234);
+  assert.ok(!ducati.owned);
+  const saved = {
+    catalog: { ...quote.catalog, paint: [] },
+    garasi: { ...quote.garasi, owned: [{ kind: "showroom", itemId: "cung-eclipse" }] },
+  };
+  assert(showroomVehicles(saved, { motors }, null).find((v) => v.id === ducati.id).owned);
+  const bike = ownedVehicles(saved).find((v) => v.id === ducati.id);
+  assert.equal(bike.name, ducati.name);
+  assert.equal(bike.image, ducati.image);
+  assert.equal(bike.color, "#cf1122");
 });
 
 test("niaga variants replace the generic preview and respect level, slot status and ownership", () => {

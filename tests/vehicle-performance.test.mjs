@@ -73,6 +73,36 @@ test("each road model and cargo variant reaches its own normal and NOS limits", 
   }
 });
 
+test("the Panigale uses six gears, the stock top speed and a separate NOS limit", () => {
+  const model = "cung-eclipse";
+  const spec = vehiclePerformance(model);
+  assert.equal(spec.topKmh, 318.4);
+  assert.equal(spec.nosKmh, 328.4);
+  assert.equal(rideSpeedLimit(model), 91.23);
+  assert.equal(rideEngineKind(model), "sporty");
+  for (const hz of [20, 60, 120]) {
+    const box = createGearbox(rideEngineKind(model), 0, spec.topKmh, model);
+    let p = start;
+    const shifts = [];
+    for (let i = 0; i < 15 * hz; i++) {
+      p = advanceRide(p, gas, 1 / hz, false, true, spec);
+      stepGearbox(box, p.speed, 1, false, 1 / hz);
+      if (box.upshiftAge === 0) shifts.push(box.gear + 1);
+    }
+    assert.deepEqual(shifts, [2, 3, 4, 5, 6]);
+    assert(Math.abs(p.speed * 3.6 - spec.topKmh) < 0.001);
+    for (let i = 0; i < 2 * hz; i++) p = advanceRide(p, gas, 1 / hz, true, true, spec);
+    assert(Math.abs(p.speed * 3.6 - spec.nosKmh) < 0.001);
+    for (let i = 0; i < 4 * hz; i++)
+      p = advanceRide(p, { ...gas, brake: true }, 1 / hz, false, true, spec);
+    assert.equal(p.speed, 0);
+  }
+  for (const other of ["motorcycle", "scooter", "sport-bike"]) {
+    assert.equal(vehiclePerformance(other).topKmh, 100);
+    assert.equal(vehiclePerformance(other).nosKmh, 115);
+  }
+});
+
 test("the Spider reaches 330 km/h and brakes safely from both the old and new NOS limits", () => {
   const spec = vehiclePerformance("cung-velocity");
   assert.equal(spec.topKmh, 330);

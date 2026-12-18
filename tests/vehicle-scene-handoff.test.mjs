@@ -703,6 +703,51 @@ test("a pedestrian hit uses the pedestrian reaction and carries speed to the dri
   fast.unmount();
 });
 
+test("motorcycles cross a sidewalk without impact and still detect solid obstacles", () => {
+  for (const kind of ["motorcycle", "scooter", "sport-bike", "cung-eclipse", "car"]) {
+    let swept = false;
+    const s = setup(null, {
+      castShape: (...args) => {
+        swept = true;
+        const filter = args.at(-1);
+        const collider = (userData) => ({ parent: () => ({ userData }) });
+        assert.equal(filter(collider({ sidewalk: true })), kind === "car");
+        for (const obstacle of [{}, { trafficId: "traffic" }, { rideId: "other" }, { npcId: "person" }])
+          assert.equal(filter(collider(obstacle)), true);
+        return null;
+      },
+    });
+    const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 16 }, kind));
+    scene.frame(0.05);
+    assert.ok(swept);
+    assert.ok(s.renderedVehicles.get("ride").z > 0);
+    assert.deepEqual(s.effects, []);
+    scene.unmount();
+  }
+});
+
+test("Rapier keeps the wall behind a low sidewalk in the Ducati sweep", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  world.expectCrash = true;
+  const paving = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 0, 1));
+  paving.userData = { sidewalk: true };
+  world.createCollider(rapier.ColliderDesc.cuboid(4, 0.085, 1), paving);
+  const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, 1.1));
+  world.createCollider(rapier.ColliderDesc.cuboid(4, 1, 0.05), wall);
+  world.step();
+  const s = setup(null, world);
+  const v = driver({ x: 0, y: 0, z: -1.5, yaw: 0, speed: 17 }, "cung-eclipse");
+  const scene = s.mount(v);
+  scene.frame(0.05);
+  assert.deepEqual(s.effects, []);
+  assert.ok(s.renderedVehicles.get(v.id).z > -1);
+  scene.frame(0.05);
+  assert.equal(s.effects[0], "crash");
+  scene.unmount();
+});
+
 test("a bike hitting a wall throws the driver and any pillion onto clear ground on this side", async (t) => {
   await rapier.init();
   const world = new rapier.World({ x: 0, y: 0, z: 0 });

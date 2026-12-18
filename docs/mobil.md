@@ -34,6 +34,21 @@ Jumlah gigi mengacu pada [McLaren 765LT Spider](https://cars.mclaren.com/gl_en/l
 
 **Dua Toyota memakai tahap virtual CVT.** Innova mengikuti [10 tahap simulasi Zenix bensin](https://pressroom.toyota.astra.co.id/cheating-mode-bikin-mobil-matik-lebih-responsif-transmisi-otomatis-kijang-innova-zenix-punya-fitur). Untuk [Alphard bertransmisi CVT](https://www.toyota.astra.co.id/corporate-information/news-promo/read/launching-di-giias-2023-ini-daftar-harga-dan-bedah-spesifikasi-all-new-alphard), game memakai tujuh tahap dengan acuan [mode sekuensial generasi sebelumnya](https://global.toyota/en/newsroom/toyota/23310520.html).
 
+### Motor di Cung Motor
+
+**Ducati Panigale V4 R** menggantikan Eclipse RS pada ID dan model `cung-eclipse` di kategori `showroom`. Harga awal Rp1.200.000 mengikuti penawaran server. Pertahankan koleksi, dua kursi, perlengkapan pengendara dan aturan jatuh. Motor yang masih berada di ruangan dengan warna pabrik lama memakai merah Ducati. Batasan cat dan modifikasi roda di bengkel tetap berlaku. Pembelian ini terpisah dari tiga tingkat motor ojek.
+
+- [Bodi dan roda](../src/game/assets/MotorcycleBody.tsx) memakai [GLB standar](../public/assets/vehicles/motorcycles/ducati-v4r.glb) atau [versi ringan](../public/assets/vehicles/motorcycles/ducati-v4r-lite.glb). [Kredit model](../public/assets/vehicles/motorcycles/ducati-v4r.txt). Kedua berkas menyertakan lampu, cat dan poros roda `RearWheel` serta `FrontWheel`. Gunakan pusat dan radius per roda dari [definisi motor](../src/game/vehicles/motorcycles.ts). Hindari roda prosedural rangkap. Posisi badan pengendara mengikuti setang rendah dan pijakan kaki belakang. Katalog menampilkan sudut tiga perempat dengan pantulan cat merah solid. [Gambar katalog](../public/assets/vehicles/showroom/ducati-v4r.webp) dipakai di Cung Motor dan Garasi.
+- [Suara V4](../public/assets/audio/engine/ducati-v4r.wav) disintesis dengan pola [Twin Pulse Ducati](https://www.ducati.com/au/en/bikes/panigale/panigale-v4-r-2024/engine) pada 0°, 90°, 290° dan 380° setiap dua putaran. [Pemutar audio](../src/game/audio/turbo-engine.ts) memadukan sembilan rentang putaran, deselerasi, lepas gas dan perpindahan gigi. Takometer memakai skala hingga 16.000 rpm. Bank V4 hanya memakai sepuluh detik pertama dari susunan audio bersama. Mesin hidup otomatis saat motor dikendarai. Efek turbo dan api mobil tetap terpisah.
+- [Transmisi enam percepatan](../src/game/audio/ride-engine-params.ts) naik gigi saat gas penuh pada 110, 161, 207, 246 dan 282 km/j dengan jeda 120 ms. [Performa](kecepatan-kendaraan.md#motor-di-cung-motor) 318,4 km/j normal dan 328,4 km/j dengan NOS. Batas posisi server 91,23 m/detik. Saat rilis, perbarui katalog dan validasi server sebelum klien.
+
+#### Perlengkapan dan kontak trotoar
+
+- Skupi, PCX, Sport, dan Ducati mengabaikan permukaan bertanda `sidewalk` saat maju, mundur, dan bergeser. [Trotoar kota dan distrik](../src/game/world/DistrictRoadColliders.tsx) serta [trotoar Jakarta](../src/game/world/JakartaScene.tsx) tidak memicu benturan, biaya kerusakan, atau pengendara jatuh. Objek di atasnya tetap padat. Jangan menandai pembatas bus atau bangunan sebagai trotoar.
+- Etalase **Helm dan Jaket** membuka dua kategori. [Model 3D](../src/game/garasi/racing-gear.ts) dan [corak](../src/game/garasi/racing-livery.ts) dipakai di etalase, pratinjau putar, serta avatar pengemudi dan penumpang. Saat corak berubah, perbarui juga [gambar katalog](../public/assets/vehicles/gear/) dari sudut awal pratinjau.
+- Empat helm memakai ID lama `hijau-ojol`, `retro-krem`, `merah-sporty`, dan `hitam-kaca`. Empat jaket memakai `hijau-ojol`, `hitam-hijau`, `oranye-kilat`, dan `biru-kurir`. Gunakan pasangan kategori dan ID untuk mencari kepemilikan. Harga dan saldo tetap mengikuti server. Pembelian langsung memasang barang setelah konfirmasi. **Helm standar** dan **Lepas jaket** mengembalikan pilihan bawaan. Cat tetap tersimpan di Garasi dan bisa diatur di Bengkel.
+- Rilis konfigurasi `world-garasi.php` dan `WorldGarasi::style` bersama klien. ID perlengkapan ikut dikirim lewat data kursi. Data sesi lama tanpa ID tetap bisa dibaca. Tidak perlu migrasi basis data atau perubahan batas kecepatan.
+
 ### Kendaraan niaga, jip sewaan dan model lama
 
 | Model | Gigi | Jeda gas (ms) |
@@ -109,7 +124,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 Jalankan dari akar proyek. Tes tabel mendeteksi ketidaksesuaian antara dokumen dan kode. Tes efek memeriksa bahwa komponen api terpasang pada bodi dan bereaksi saat transmisi naik gigi. Uji suara memakai Chrome lokal.
 
 ```sh
-node --import tsx --test tests/vehicle-*.test.mjs tests/ride-*.test.mjs tests/car-*.test.mjs tests/boarding*.test.mjs tests/workshop*.test.mjs
+node --import tsx --test tests/vehicle-*.test.mjs tests/ride-*.test.mjs tests/car-*.test.mjs tests/boarding*.test.mjs tests/workshop*.test.mjs tests/motorcycle*.test.mjs tests/showroom*.test.mjs
 node scripts/check-ride-shift-browser.mjs
 npm run build
 ```
@@ -118,6 +133,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **18 Desember 2026** — Motor melintasi trotoar tanpa kerusakan. Katalog Perlengkapan menampilkan helm full-face dan jaket balap atau motocross. Uji mencakup sapuan Rapier hingga dinding, pemakaian dan pelepasan pada kedua avatar, serta beli dan ganti perlengkapan tanpa mengubah kepemilikan lama.
+
+- **18 Desember 2026** — Ducati Panigale V4 R menggantikan Eclipse RS. Uji mencakup kepemilikan lama, dua versi GLB, posisi tangan, spesifikasi, enam gigi, suara dan kesesuaian batas kecepatan klien dengan server. Jalankan juga `tests/motorcycles.test.mjs`, `tests/showroom-catalog.test.mjs`, `WorldGarasiTest` dan `WorldMobilityTest`.
 
 - **18 Desember 2026** — Pemulihan kunjungan Bromo memakai posisi berjalan yang sudah diperiksa saat sinkronisasi mobilitas. Pos Jemplang menyediakan pilihan pulang dengan konfirmasi sesudah rombongan selesai. Batas sewa 120 detik saat rombongan tidak aktif, kepemilikan, performa dan kapasitas kendaraan tetap sama.
 

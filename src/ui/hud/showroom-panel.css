@@ -212,22 +212,6 @@
   color: #fffaf3;
 }
 
-.showroom-shop-gear-page {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  color: #55382e;
-}
-
-.showroom-shop-gear-page > .showroom-shop-status,
-.showroom-shop-gear-footer {
-  padding: 4px 14px 14px;
-}
-
-.showroom-shop-gear-footer .showroom-shop-feedback {
-  margin-bottom: 8px;
-}
-
 .showroom-shop-stage {
   position: relative;
   display: grid;
@@ -314,62 +298,6 @@
   border-color: #61727b;
   background: #25343e;
   color: #a6b5be;
-}
-
-.showroom-gear-catalog {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 214px), 1fr));
-  gap: 10px;
-  padding: 10px 14px 12px;
-  background: #fffaf3;
-}
-
-.showroom-gear-group {
-  min-width: 0;
-}
-
-.showroom-gear-group h3 {
-  margin: 2px 0 5px;
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.showroom-gear-offer {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 0;
-  border-top: 1px solid #e6dacb;
-}
-
-.showroom-gear-offer strong,
-.showroom-gear-offer small {
-  display: block;
-  line-height: 1.3;
-}
-
-.showroom-gear-offer strong {
-  font-size: 12px;
-}
-
-.showroom-gear-offer small {
-  color: #715347;
-}
-
-.showroom-gear-swatch {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f0e6d9;
-  color: #403b32;
-}
-
-.showroom-gear-offer .game-button {
-  min-width: 49px;
-  padding-inline: 8px;
 }
 
 @media (max-height: 420px) {

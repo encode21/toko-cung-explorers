@@ -10,11 +10,15 @@ export function VehicleSpecs({
   vehicle: Pick<VehicleOffer, "model" | "name" | "category" | "color"> & { stockColor?: string };
 }) {
   const road = model !== "bus" && model !== "helicopter";
-  const spec = road && !isMotorcycle(model) ? vehiclePerformance(model, stockColor ?? color) : null;
+  const bike = isMotorcycle(model);
+  const spec =
+    road && (!bike || model === "cung-eclipse")
+      ? vehiclePerformance(model, stockColor ?? color)
+      : null;
   return (
     <>
       <p className="vehicle-specs-kind">
-        {spec?.sport ? "Mobil" : category}
+        {spec?.sport ? (bike ? "Motor" : "Mobil") : category}
         {spec?.electric && " · Listrik"}
         {road && ` · ${VEHICLE_DEFINITIONS[model].seats.length} kursi`}
       </p>
@@ -24,8 +28,8 @@ export function VehicleSpecs({
           <span className={spec.sport ? "vehicle-specs-sport" : undefined}>
             {spec.sport ? "Sport" : "Biasa"}
           </span>
-          <span>Maks. {spec.topKmh} km/j</span>
-          <span>NOS {spec.nosKmh} km/j</span>
+          <span>Maks. {spec.topKmh.toLocaleString("id-ID")} km/j</span>
+          <span>NOS {spec.nosKmh.toLocaleString("id-ID")} km/j</span>
         </div>
       )}
     </>

@@ -199,6 +199,7 @@ try {
   // Test the actual banks on one page so a shared cache cannot silently swap cars.
   const { vehiclePerformance } = await import(moduleUrl(imports["../vehicles/performance.ts"]));
   for (const [model, file, revLimit, shifts, duration] of [
+    ["cung-eclipse", "ducati-v4r.wav", 0.1, 5, 10],
     ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
     ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
   ]) {
@@ -246,7 +247,7 @@ try {
             {
               id: model,
               model,
-              kind: "sport-car",
+              kind: model === "cung-eclipse" ? "sporty" : "sport-car",
               speed,
               throttle: 1,
               brake: false,
@@ -374,7 +375,7 @@ try {
             {
               id: model,
               model,
-              kind: "sport-car",
+              kind: model === "cung-eclipse" ? "sporty" : "sport-car",
               speed:
                 i < 500
                   ? speedLimit * Math.max(0, Math.min(1, (i - 100) / 310))
@@ -392,7 +393,7 @@ try {
           if (box.upshiftAge === 0) shifts.push(i);
           if (box.gear < lastGear) downshifts.push(i);
           lastGear = box.gear;
-          if (box.afterfire.age === 0) releases.push([i, box.afterfire.stationary]);
+          if (box.afterfire?.age === 0) releases.push([i, box.afterfire.stationary]);
         };
         tick(0);
         const frames = Array.from({ length: 699 }, (_, i) =>
@@ -425,6 +426,8 @@ try {
           downshifts,
           releases,
           shots,
+          idle: rms(1.25, 1.95),
+          pulling: rms(5, 8.9),
           peak: peak(0, 14),
           muted: peak(9.2, 9.28),
           resumed: peak(9.5, 9.9),
@@ -435,10 +438,25 @@ try {
     const played = (offset) => drive.shots.filter(([, start]) => start === offset).map(([i]) => i);
     assert.equal(drive.parkedGear, 0, "revving in place cannot shift the transmission");
     assert.equal(drive.rev, revLimit);
-    assert.deepEqual(played(9.4), [10], "one rev attack when gas joins the brake");
+
     assert.equal(drive.clicks, 0, "dedicated recording bypasses stock shifts");
     assert.equal(drive.shifts.length, shifts);
     assert.deepEqual(played(9.8), drive.shifts, "one shift transient per upshift");
+    if (model === "cung-eclipse") {
+      assert(drive.idle > 0.01 && drive.pulling > 1.5 * drive.idle);
+      assert.deepEqual(played(9.4), [450], "one overrun on throttle release, none on shift");
+      assert(
+        drive.shots.every(([, offset]) => offset < 10),
+        "no turbo effects on the V4",
+      );
+      assert.equal(drive.downshifts.length, shifts);
+      assert(drive.peak < 1 && drive.muted < 0.0001 && drive.resumed > 0.001);
+      console.log(
+        "PASS: Ducati V4 idle, acceleration, shifts through six gears, overrun, mute and exit.",
+      );
+      continue;
+    }
+    assert.deepEqual(played(9.4), [10], "one rev attack when gas joins the brake");
     assert.deepEqual(
       played(12.3),
       model === "cung-supra" ? drive.shifts : [],

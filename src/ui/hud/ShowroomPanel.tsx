@@ -326,15 +326,21 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
               data={quote}
               busy={pending || !!order}
               onBuy={startPurchase}
+              onSelect={() => setNotice("")}
+              status={status}
+              notice={notice}
+              actions={order || !quote.garasi.hasWarung ? actions : null}
               onEquip={(kind, id) => {
                 setNotice("");
                 void equipShowroomGear(kind, id);
               }}
             />
           )}
-          {status}
-          {(order || feedback || !quote?.garasi.hasWarung) && (
-            <div className="showroom-shop-gear-footer">{actions}</div>
+          {!quote && (
+            <div className="showroom-shop-gear-footer">
+              {status}
+              {actions}
+            </div>
           )}
         </div>
       )}

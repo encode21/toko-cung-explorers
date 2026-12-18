@@ -51,7 +51,7 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 
 export function rideEngineKind(model: string): RideKind {
   const spec = vehiclePerformance(model);
   if (spec.electric) return "electric";
-  return spec.sport ? "sport-car" : (MODEL_KIND[model] ?? "car");
+  return MODEL_KIND[model] ?? (spec.sport ? "sport-car" : "car");
 }
 export const rideEngineVoice = (kind: RideKind) => SPEC[kind];
 
@@ -96,6 +96,7 @@ function showroomBox(model: string, cutMs: number, ...kmh: number[]) {
   return [model, transmission(cutMs, ...kmh.map((speed) => speed / top))] as const;
 }
 const byModel = new Map([
+  showroomBox("cung-eclipse", 120, 110, 161, 207, 246, 282),
   showroomBox("cung-velocity", 110, 42, 86, 136, 191, 248, 300),
   showroomBox("cung-supra", 165, 46, 99, 156, 218, 285),
   showroomBox("cung-m4-csl", 135, 35.6, 72, 113, 157, 202, 245, 286),
@@ -107,6 +108,7 @@ const byModel = new Map([
   showroomBox("family-mpv", 145, 21.3, 38, 55, 73, 92, 112, 131, 150, 167),
   showroomBox("luxury-van", 165, 27, 51, 77, 104, 130, 155),
 ]);
+const v4Transmission = byModel.get("cung-eclipse");
 
 // Neutral revs use each car's existing voice. These limits and rise rates
 // are game tuning, independent of gear ratios, acceleration and top speed.
@@ -153,8 +155,8 @@ export function holdRideGear(kind: RideKind, speed: number, current: number, dri
   const v = pace(speed);
   if (!drive.up.length || v < 0.05) return 0;
   if (current < drive.up.length && v >= drive.up[current]!) return current + 1;
-  if (current > 0 && v < drive.up[current - 1]! * (bikeEngine(kind) ? 0.55 / 0.92 : 0.78))
-    return current - 1;
+  const downshift = drive === v4Transmission ? 0.83 : bikeEngine(kind) ? 0.55 / 0.92 : 0.78;
+  if (current > 0 && v < drive.up[current - 1]! * downshift) return current - 1;
   return current;
 }
 
@@ -177,7 +179,9 @@ export function rideRpmTarget(
   if (kind === "electric") return 0.8 * pace(speed);
   if (!drive.up.length) return clamp01(0.45 * load + 0.4 * pace(speed));
   const edge = drive.up[gear];
-  const reach = edge === undefined ? 1.4 : edge / (bikeEngine(kind) ? 0.92 : 0.94);
+  // Keep sixth close to fifth on the V4, including the transition to full speed.
+  const topReach = drive === v4Transmission ? 1.16 : 1.4;
+  const reach = edge === undefined ? topReach : edge / (bikeEngine(kind) ? 0.92 : 0.94);
   return clamp01(0.1 + 0.8 * Math.min(1, pace(speed) / reach) + 0.1 * load);
 }
 

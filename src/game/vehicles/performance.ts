@@ -45,13 +45,16 @@ const fleet = {
   convertible: car(178, 8.9, "sport"),
 } satisfies Record<Exclude<VehicleKind, MotorcycleModel>, ReturnType<typeof car>>;
 
-// The existing two-wheel controller and callers without a model retain their limits.
+// Standard road configuration. Keep the showroom ID for existing owners.
+const panigale = car(318.4, 10.35, "sport");
+// The ojek bikes and callers without a model retain their original limits.
 const standardRide = { ...car(100, 4.5), nosKmh: 115 };
 // Dealer variants share a network model. Use the factory finish, never the selected paint.
 const longBed = car(60, 2.9);
 const pickupBox = car(92, 4);
 const woodenTruck = car(85, 3.8);
 export function vehiclePerformance(model?: string, stockColor?: string) {
+  if (model === "cung-eclipse") return panigale;
   if (model === "viar" && stockColor === "#2f6fb0") return longBed;
   if (model === "pickup" && stockColor === "#d9dee0") return pickupBox;
   if (model === "truck" && stockColor === "#d6c471") return woodenTruck;

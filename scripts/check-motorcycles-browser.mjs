@@ -68,7 +68,7 @@ try {
         return canvas.toDataURL("image/webp", 0.94).split(",")[1];
       }, buffer.toString("base64"));
       await writeFile(
-        `${root}/public/assets/vehicles/showroom/${model}.webp`,
+        `${root}/public/assets/vehicles/showroom/ducati-v4r.webp`,
         Buffer.from(webp, "base64"),
       );
     } else {

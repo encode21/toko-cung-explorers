@@ -1,36 +1,39 @@
 import type { RideGearbox } from "./ride-engine-params";
 
-// Both banks share the first 11.64 s of the timeline. Each has its own recordings, engine
-// speed curve and free-rev response. The first nine regions are seamless loops.
+// The first 10 s are common to all banks: nine seamless bands, coast,
+// rev (overrun on the V4), and shift. Only turbo cars have valve and exhaust tails.
 const STARTS = [0, 1.5, 2.3, 2.8, 3.8, 4.8, 5.8, 6.8, 7.8] as const;
-interface TurboProfile {
+interface EngineProfile {
   url: string;
   hz: readonly number[] & { length: typeof STARTS.length };
   sweep: number;
-  limit: number;
-  rise: number;
-  delay: number;
+  turbo?: { limit: number; rise: number; delay: number };
   coast: number;
   flutter?: { shortEnd: number; end: number; spoolEnd: number };
 }
-export const spider = turboEngine({
+export const spider = multiBandEngine({
   url: "/assets/audio/engine/mclaren-spider.wav?v=720s-rev",
   hz: [92 / 1.5, 100, 168, 232, 304, 394, 436, 502, 550],
   sweep: 596,
-  limit: 0.82,
-  rise: 2.7,
-  delay: 0.13,
+  turbo: { limit: 0.82, rise: 2.7, delay: 0.13 },
   coast: 0.32,
 });
-export const supra = turboEngine({
+export const supra = multiBandEngine({
   url: "/assets/audio/engine/toyota-supra-mk4.wav?v=jz-revo",
   hz: [46, 85, 144, 186, 228, 288, 330, 366, 410],
   sweep: 452,
-  limit: 0.9,
-  rise: 2.9,
-  delay: 0.105,
+  turbo: { limit: 0.9, rise: 2.9, delay: 0.105 },
   coast: 0.49,
   flutter: { shortEnd: 12.03, end: 12.3, spoolEnd: 13.08 },
+});
+
+// Twin Pulse: each cycle spans two crank revolutions. The synthesized
+// four-stroke bank runs from 1,440 rpm to 16,000 rpm with a short clutch cut.
+export const panigale = multiBandEngine({
+  url: "/assets/audio/engine/ducati-v4r.wav",
+  hz: [12, 25, 38, 54, 70, 86, 102, 118, 80 / 0.6],
+  sweep: 154,
+  coast: 0.39,
 });
 
 const COAST = 8.4;
@@ -42,7 +45,7 @@ const BURST = 10.7;
 const PARKED_VALVE = 11.31; // 16.11 s in the Spider video, immediately after the blip
 const FLUTTER = 11.64; // Supra only. The short cut ends in the gap after pulse three.
 const unit = (n: number) => Math.min(1, Math.max(0, n));
-function turboEngine(profile: TurboProfile) {
+function multiBandEngine(profile: EngineProfile) {
   const bands = STARTS.map((start, i) => ({ start, hz: profile.hz[i]! }));
   let bank: AudioBuffer | undefined;
   let loading: Promise<void> | undefined;
@@ -52,8 +55,8 @@ function turboEngine(profile: TurboProfile) {
       const response = await fetch(profile.url);
       if (!response.ok) return;
       const decoded = await ctx.decodeAudioData(await response.arrayBuffer());
-      if (Math.abs(decoded.duration - (profile.flutter?.spoolEnd ?? FLUTTER)) < 0.001)
-        bank = decoded;
+      const end = profile.turbo ? (profile.flutter?.spoolEnd ?? FLUTTER) : VALVE;
+      if (Math.abs(decoded.duration - end) < 0.001) bank = decoded;
     } catch {
       // Only a failed load needs the fallback. A later drive can retry.
     } finally {
@@ -76,11 +79,11 @@ function turboEngine(profile: TurboProfile) {
     dt: number,
   ) {
     const fire = box.afterfire;
-    if (!fire) return;
+    if (!fire || !profile.turbo) return;
     const stopped = speed !== undefined && Math.round(Math.abs(speed) * 3.6) === 0;
     const active = revving && stopped;
     if (active) {
-      box.rpm = Math.min(profile.limit, box.rpm + profile.rise * dt);
+      box.rpm = Math.min(profile.turbo.limit, box.rpm + profile.turbo.rise * dt);
       fire.age = Infinity;
       fire.stationary = false;
       fire.rpm = box.rpm;
@@ -88,7 +91,7 @@ function turboEngine(profile: TurboProfile) {
       // Releasing the brake to drive away must not sound like a throttle lift.
       fire.serial++;
       // In the opening revs the turbo vents first, followed by the exhaust cracks.
-      fire.delay = profile.delay;
+      fire.delay = profile.turbo.delay;
       fire.stationary = true;
       fire.age = 0;
       fire.cooldown = 0.5;
@@ -128,7 +131,7 @@ function turboEngine(profile: TurboProfile) {
   return { profile, preload, start, stepRev, mixAt };
 }
 function recordedVoice(
-  profile: TurboProfile,
+  profile: EngineProfile,
   bands: { start: number; hz: number }[],
   ctx: AudioContext,
   output: AudioNode,
@@ -197,8 +200,21 @@ function recordedVoice(
 
   return {
     tune(box: RideGearbox, speed: number, brake: boolean, motor: number, t: number) {
-      const fire = box.afterfire;
+      const fire = profile.turbo && box.afterfire;
       const holding = !!fire?.revving;
+      // On the naturally aspirated bike, play one exhaust burble on a real
+      // throttle release. The quickshifter's brief cut must not retrigger it.
+      if (
+        !profile.turbo &&
+        gear === box.gear &&
+        loadedRpm > 0.36 &&
+        !box.load &&
+        box.upshiftAge > 0.18 &&
+        t - lastRev > 0.38
+      ) {
+        shot(t, REV, SHIFT, 0.24 * loadedRpm, 0.76 + 0.4 * loadedRpm);
+        lastRev = t;
+      }
       // The clutch cut temporarily zeroes load even with the pedal down.
       if (spool && (gear !== box.gear || brake || (!box.lift && !box.load))) {
         spool.gain.setTargetAtTime(0, t, 0.018);
@@ -208,6 +224,7 @@ function recordedVoice(
       // to the shared gearbox; the normal upshift cut isn't a pedal release.
       if (gear !== undefined && box.gear > gear && box.upshiftAge < 0.1 && !brake) {
         const rate = 1.045 - 0.014 * box.gear;
+        if (!profile.turbo) shiftAt = t;
         shot(t, SHIFT, VALVE, 0.48 * transientGain, rate);
         playFlutter(t, box.rpm, true);
         if (profile.flutter) {
@@ -228,7 +245,7 @@ function recordedVoice(
         // A real lift can vent below the threshold for exhaust pops.
         playFlutter(t, loadedRpm);
       }
-      loadedRpm = fire && fire.gasTime >= 0.1 ? box.rpm : 0;
+      loadedRpm = (fire ? fire.gasTime >= 0.1 : box.load > 0 && !box.lift) ? box.rpm : 0;
       if (holding && !revving && box.rpm < 0.48) {
         rev = shot(t, REV, SHIFT, 0.52);
         lastRev = t;
@@ -237,9 +254,9 @@ function recordedVoice(
         rev.gain.setTargetAtTime(0, t, 0.014);
         rev = undefined;
       }
-      if (!holding) lastRev = -Infinity;
+      if (!holding && profile.turbo) lastRev = -Infinity;
       // Short blips vent too, even below the threshold for exhaust flames.
-      if (box.blowOff?.age === 0 && gear !== undefined && t - lastVent > 0.15) {
+      if (profile.turbo && box.blowOff?.age === 0 && gear !== undefined && t - lastVent > 0.15) {
         const peak = box.blowOff.peak;
         shot(t, PARKED_VALVE, FLUTTER, (0.22 + 0.31 * peak) * transientGain, 1.12 - 0.16 * peak);
         playFlutter(t, peak);
@@ -270,19 +287,23 @@ function recordedVoice(
       const blip = brake ? Math.max(0, 1 - (t - downshiftAt) / 0.18) : 0;
       // A light limiter pulse uses the same bands when both pedals stay down.
       const cut =
-        holding && box.rpm >= profile.limit - 0.01 ? (0.5 + 0.5 * Math.sin(t * 48)) ** 2 : 0;
-      const pitch = mix.rate + 42 * blip - 17 * cut;
+        holding && profile.turbo && box.rpm >= profile.turbo.limit - 0.01
+          ? (0.5 + 0.5 * Math.sin(t * 48)) ** 2
+          : 0;
+      const pitch = mix.rate + (profile.turbo ? 42 : 10) * blip - 17 * cut;
       const roll = unit((box.rpm - 0.16) / 0.38);
-      const trail = (1 - roll * 0.85) * mix.coast;
+      // Retain the pitched exhaust on the V4 during engine braking.
+      const trail = (1 - roll * (profile.turbo ? 0.85 : 0.67)) * mix.coast;
       const attack = holding ? unit((t - lastRev) / 0.37) : 1;
       const drive =
         (holding ? motor * (1.52 - 0.61 * cut) : motor) *
         (3.3 * mix.pull + 3.1 * mix.high + 10.6 * trail + 0.88 * blip) *
         attack;
-      // Coast through the short cut and ease into the next gear on the Supra.
+      // Coast through the short cut and ease into the next gear.
       const shifting = t - shiftAt < box.drive.cut + 0.08;
       const pitchTime = shifting ? 0.06 : 0.019;
-      const gainTime = shifting ? 0.046 : box.lift > 0 ? 0.009 : 0.02;
+      const gainTime =
+        shifting || (!profile.turbo && mix.coast > 0) ? 0.046 : box.lift > 0 ? 0.009 : 0.02;
       // Keep the pulls in phase even when silent. Only the two adjacent
       // recordings contribute at a given RPM.
       for (let i = 0; i < loops.length; i++) {
@@ -295,7 +316,7 @@ function recordedVoice(
         gain.setTargetAtTime(weight * drive, t, gainTime);
       }
       coast.node.playbackRate.setTargetAtTime(0.52 + 0.72 * box.rpm, t, 0.04);
-      coast.gain.setTargetAtTime(1.7 * motor * mix.coast * roll, t, 0.019);
+      coast.gain.setTargetAtTime((profile.turbo ? 1.7 : 0.92) * motor * mix.coast * roll, t, 0.019);
     },
     stop(keyOff: boolean) {
       const t = ctx.currentTime;
@@ -310,7 +331,7 @@ function recordedVoice(
   };
 }
 
-function engineMix(profile: TurboProfile, box: RideGearbox, speed: number, brake: boolean) {
+function engineMix(profile: EngineProfile, box: RideGearbox, speed: number, brake: boolean) {
   const rpm = unit(box.rpm);
   // At cruising speed a wide open throttle only gives 0.4 load.
   const power = box.afterfire?.revving ? 1 : brake ? 0 : unit(box.load / 0.4) * (1 - box.lift);

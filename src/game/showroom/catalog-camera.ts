@@ -70,7 +70,8 @@ export class ShowroomCatalogCamera {
     const xFov = yFov * camera.aspect;
     const silhouette = width * Math.abs(Math.cos(angle)) + length * Math.abs(Math.sin(angle));
     const fit = silhouette / (2 * xFov * Math.max(widthFraction, 0.3) * 0.76) + length * 0.35;
-    const distance = MathUtils.clamp(fit, isMotorcycle(model) ? 3.6 : 5.1, 9.6);
+    const minDistance = model === "cung-eclipse" ? 3.15 : isMotorcycle(model) ? 3.6 : 5.1;
+    const distance = MathUtils.clamp(fit, minDistance, 9.6);
     this.center.set(roomX + exhibit.x, roomY + STAND_HEIGHT + height * 0.46, roomZ + exhibit.z);
     this.targetPosition.set(
       this.center.x + Math.sin(heading) * distance,

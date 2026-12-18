@@ -331,7 +331,7 @@ export function VehicleModel({
           <VehicleLights
             cargoOpen={cargoOpen}
             occupants={type === "angkot" && rider && near}
-            carMotion={glbCar ? animate : undefined}
+            carMotion={glbCar || type === "cung-eclipse" ? animate : undefined}
             kind={type}
             color={trafficCar?.color ?? color}
             stockColor={vehicle?.stockColor}

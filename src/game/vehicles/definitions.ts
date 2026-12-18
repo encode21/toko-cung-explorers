@@ -33,6 +33,8 @@ export const RIDE_MODELS = [
 export type VehicleKind = (typeof RIDE_MODELS)[number] | "van";
 export interface VehicleSeatDefinition {
   cushion: Vec3;
+  /** Forward riding angle for low clip-on handlebars, in radians. */
+  lean?: number;
   door: Vec3;
   hinge?: Vec3;
   /** Override the vertical axis for dihedral or rear-hinged doors. */

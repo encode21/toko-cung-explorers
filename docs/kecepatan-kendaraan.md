@@ -48,6 +48,14 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 - **NOS** menambah batas mobil sebesar 10 km/j selama 2,2 detik. Isi ulang perlu 4 detik setelah dorongan selesai. Kecepatan puncak lebih mudah dicapai jika NOS dipakai saat mobil sudah mendekati batas normal.
 - **Patroli** tetap memakai batas 80 km/j. Batas kendaraan dan batas kecepatan jalan berbeda.
 
+## Motor di Cung Motor
+
+| Model | Kelas | Normal (km/j) | NOS (km/j) | 0–60 km/j | 0–100 km/j |
+|:--|:--|--:|--:|--:|--:|
+| Ducati Panigale V4 R | Sport | 318,4 | 328,4 | 1,6 dtk | 2,8 dtk |
+
+Acuannya [Panigale V4 R standar model 2026 menurut Ducati](https://www.ducati.com/gb/en/news/new-panigale-v4-r-the-maximum-expression-of-ducati-racing-technology). Tambahan 10 km/j saat NOS aktif dan waktu akselerasi di atas mengikuti simulasi game. Untuk ID `cung-eclipse`, server membulatkan batas NOS ke atas menjadi 91,23 m/detik. Skupi, PCX dan Sport tetap dibatasi 100 km/j normal dan 115 km/j dengan NOS.
+
 ## Kendaraan Cung Niaga
 
 | Model | Kelas | Normal (km/j) | NOS (km/j) | 0–60 km/j | 0–100 km/j |
@@ -74,6 +82,6 @@ Bentuk bak memengaruhi setelan. Mengganti warna, velg, kaliper, atau tinggi susp
 | Jeepney | Biasa | 72 | 82 | 6,1 dtk | — |
 | Bajaj | Biasa | 68 | 78 | 6,5 dtk | — |
 
-Tabel terakhir mencakup model lama dan model yang dapat muncul sebagai pratinjau. Ketersediaan kendaraan mengikuti katalog. Kendaraan lalu lintas otomatis dan truk khusus misi pengantaran mengikuti aturan rutenya sendiri. Motor roda dua tetap memakai batas sebelumnya, 100 km/j normal dan 115 km/j dengan NOS.
+Tabel terakhir mencakup model lama dan model yang dapat muncul sebagai pratinjau. Ketersediaan kendaraan mengikuti katalog. Kendaraan lalu lintas otomatis dan truk khusus misi pengantaran mengikuti aturan rutenya sendiri.
 
 [Setelan tiap model](../src/game/vehicles/performance.ts) · [Simulasi gerak](../src/game/vehicles/model.ts) · [Perpindahan gigi](../src/game/audio/ride-engine-params.ts)

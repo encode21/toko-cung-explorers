@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { Box3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { MOTORCYCLES, isMotorcycle, motorThumbnail } from "../src/game/vehicles/motorcycles.ts";
@@ -49,6 +50,7 @@ test("the dealer and actual game models agree, preserving saved tier IDs", () =>
 test("Blender shells expose paint and lamp meshes and leave wheels to the game", async () => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (const model of [...Object.keys(MOTORCYCLES), "viar"]) {
+    if (model === "cung-eclipse") continue;
     const file = new URL(`../public/assets/vehicles/motorcycles/${model}.glb`, import.meta.url);
     const bytes = readFileSync(file);
     const { scene } = await loader.parseAsync(
@@ -62,13 +64,35 @@ test("Blender shells expose paint and lamp meshes and leave wheels to the game",
   }
 });
 
+test("both Panigale meshes keep paint, working lenses and original wheels grounded on their axles", async () => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const def = VEHICLE_DEFINITIONS["cung-eclipse"];
+  assert.equal(def.seats.length, 2);
+  for (const suffix of ["", "-lite"]) {
+    const file = new URL(
+      `../public/assets/vehicles/motorcycles/ducati-v4r${suffix}.glb`,
+      import.meta.url,
+    );
+    const { scene } = await loader.parseAsync(new Uint8Array(readFileSync(file)).buffer, "");
+    const materials = scene.children.map((p) => p.material?.name);
+    for (const name of ["Paint.cung-eclipse", "Headlight", "TailLight"])
+      assert(materials.includes(name), name);
+    for (const [index, name] of ["RearWheel", "FrontWheel"].entries()) {
+      const hub = scene.getObjectByName(name);
+      assert(hub.children.some((part) => part.material.name === "Rubber"));
+      assert.deepEqual(hub.position.toArray(), def.wheels[index]);
+      assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.005);
+    }
+  }
+});
+
 test("bike bodies have animated wheels, no duplicate parked rider, and finite geometry", () => {
   for (const model of Object.keys(MOTORCYCLES)) {
     const parts = vehicleParts(model, "#ffffff");
     assert(!parts.some((p) => p.npc));
     assert.deepEqual(
       [...new Set(parts.filter((p) => p.wheel !== undefined).map((p) => p.wheel))].sort(),
-      [0, 1],
+      model === "cung-eclipse" ? [] : [0, 1],
     );
     assert(
       parts.every(
