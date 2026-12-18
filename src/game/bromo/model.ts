@@ -205,7 +205,7 @@ export function tollCrossing(
     vz = Math.cos(p.yaw) * p.speed;
   if (paid === "cawang" && p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
     return { x: -8503, y: 370, z: 3340, yaw: Math.PI, speed: 0, gang: null };
-  if (paid === "pakis" && p.z >= 3375 && Math.abs(p.x + 8497) < 4 && vz > 0)
+  if (paid === "pakis" && p.z >= 3375 && Math.abs(p.x + 8500) < 7 && vz > 0)
     return { x: 676, y: 0, z: 23, yaw: -Math.PI / 2, speed: 0, gang: null };
   return null;
 }

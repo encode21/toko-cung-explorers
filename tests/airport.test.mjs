@@ -65,4 +65,6 @@ test("each booth stops its paid lane at the reader the server checks", () => {
     assert.equal(tollLimit(stopped, true), Infinity, id);
     assert.equal(tollLane({ ...stopped, yaw: yaw + Math.PI }), null, `${id} other way`);
   }
+  // Drivers from Jemplang arrive in the open lane; Pakis still stops them at the reader line.
+  assert.ok(atReader({ x: -8503, y: 370, z: 2293.7, yaw: 0, speed: 0, gang: null }));
 });

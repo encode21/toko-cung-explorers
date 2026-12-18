@@ -1,4 +1,5 @@
 import { Navigation, Plane } from "lucide-react";
+import { useTollRoute } from "@/game/airport/model";
 import { useDungeon } from "@/game/dungeon/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -32,6 +33,7 @@ export function AirportMap({ current }: { current: string }) {
               if (dungeon) return;
               useGame.getState().setGuidanceMuted(false);
               useGame.getState().setWaypoint("venue-airport");
+              useTollRoute.setState({ airport: true });
               useHud.getState().setSheet(null);
             }}
           >

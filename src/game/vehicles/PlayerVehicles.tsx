@@ -550,6 +550,14 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         vehicleJumps.set(v.id, through);
         Object.assign(p, through);
         gearbox.current = undefined;
+      } else if (
+        tollCar(v) &&
+        p.z >= 3375 &&
+        Math.cos(p.yaw) * p.speed > 0 &&
+        inBromo(p.x, p.z) &&
+        !useGame.getState().toast
+      ) {
+        useGame.getState().setToast("Bayar di Gerbang Tol Pakis dahulu untuk kembali ke Jakarta.");
       }
       const boundaryWarning = inBromo(p.x, p.z)
         ? bromoWarning(p, bounds.half, v)

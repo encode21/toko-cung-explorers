@@ -22,6 +22,7 @@ import {
 } from "./places";
 import { useBromoTrip } from "./trip";
 import { TOLL_FARE, useToll, type BoothId } from "./toll";
+import { useTollRoute } from "@/game/airport/model";
 
 type Wallet = { cash: number | null; savings: number };
 /** Show the balance the server returned after a Bromo payment. */
@@ -54,8 +55,14 @@ export async function payToll(booth: BoothId) {
     });
     syncWallet(r.kas);
     useToll.setState({ paid: booth });
+    const to =
+      booth !== "cawang"
+        ? "Jakarta"
+        : useTollRoute.getState().airport
+          ? "Bandara Soekarno-Hatta"
+          : "Malang · Bromo";
     toast(
-      `Tol Rp${TOLL_FARE.toLocaleString("id-ID")} dibayar dari ${r.kas.cash === null ? "Tabungan" : "Kas usaha"}. Selamat jalan!`,
+      `Tol Rp${TOLL_FARE.toLocaleString("id-ID")} dibayar dari ${r.kas.cash === null ? "Tabungan" : "Kas usaha"}. Tujuan: ${to}.`,
     );
   } catch (e) {
     toast(e instanceof Error ? e.message : "Pembayaran tol gagal. Mundur lalu coba lagi.");

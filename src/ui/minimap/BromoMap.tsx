@@ -1,4 +1,5 @@
 import { useBromoTrip } from "@/game/bromo/trip";
+import { useTollRoute } from "@/game/airport/model";
 import { useEffect, useState } from "react";
 import { Navigation } from "lucide-react";
 import { useGame } from "@/state/game-store";
@@ -79,6 +80,7 @@ export function BromoMap({ current }: { current: string }) {
           <GameButton
             onClick={() => {
               useGame.getState().setWaypoint("venue-bromo");
+              useTollRoute.setState({ airport: false });
               useHud.getState().setSheet(null);
             }}
           >

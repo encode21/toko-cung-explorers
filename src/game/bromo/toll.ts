@@ -7,10 +7,13 @@ export const TOLL_FARE = 50000;
  * Toll plazas. In each frame the paid lane is local x -3 and cars drive towards local -z,
  * stopping at the reader (local z READ_AT). Keep the readers in step with WorldFlights::TOLL_GATES.
  */
-export const BOOTHS: Record<BoothId, { x: number; y: number; z: number; yaw: number }> = {
+export const BOOTHS: Record<
+  BoothId,
+  { x: number; y: number; z: number; yaw: number; wide?: boolean }
+> = {
   cawang: { x: 680, y: 0, z: 20, yaw: -Math.PI / 2 },
-  // The return lane towards Jakarta; the lane into Bromo stays open.
-  pakis: { x: -8500, y: 370, z: 2300, yaw: Math.PI },
+  // Towards Jakarta. The road from Jemplang meets the open lane, so both lanes stop at the reader line.
+  pakis: { x: -8500, y: 370, z: 2300, yaw: Math.PI, wide: true },
   airport: { x: 2950, y: 0, z: -3053, yaw: Math.PI / 2 },
 };
 const READ_AT = 6.3;
@@ -39,7 +42,12 @@ export function tollLane(p: RidePose) {
     const lx = dx * c - dz * s,
       lz = dx * s + dz * c;
     const ahead = -(Math.sin(p.yaw) * s + Math.cos(p.yaw) * c);
-    if (Math.abs(lx + 3) < 3.1 && ahead > 0.7 && lz > -25 && lz < 100)
+    if (
+      Math.abs(b.wide ? lx : lx + 3) < (b.wide ? 6.1 : 3.1) &&
+      ahead > 0.7 &&
+      lz > -25 &&
+      lz < 100
+    )
       return { id, lx, lz, left: lz - READ_AT };
   }
   return null;

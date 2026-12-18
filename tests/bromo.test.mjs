@@ -40,6 +40,7 @@ test("Bromo is separate from existing worlds and the gate keeps the incoming lan
   const back = tollCrossing(home, true, "pakis");
   assert.equal(inBromo(back.x, back.z), false);
   assert.equal(tollCrossing(back, true, "pakis"), null);
+  assert.ok(tollCrossing({ ...home, x: -8503 }, true, "pakis"), "either lane leaves for Jakarta");
 });
 
 test("Hardtop holds six. All driving centre lines support the whole vehicle and use the Blender grid", () => {
