@@ -18,6 +18,9 @@ const views = {
   "kuda-5": [null, 31, "07:30"],
   "kuda-6": [null, 36.5, "07:30"],
   "kuda-7": [null, 40, "07:30"],
+  "kuda-turun": [null, 0, "07:30"],
+  "kuda-turun-lereng": [null, 10.5, "07:30"],
+  "kuda-turun-parkir": [null, 36.5, "07:30"],
   kemah: [
     [-3585, 9, -2262],
     [-3638, 0, -2290],

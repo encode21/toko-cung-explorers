@@ -34,7 +34,7 @@ const legs = [
   [-1, 0.42, 0.75],
 ] as const;
 const STRIDE = 1.35;
-/** Slack lead, measured from the bridle so the other end follows the guide uphill. */
+/** Slack lead, measured from the bridle so the other end follows the guide on slopes. */
 const hand = new Vector3(0.52, -0.68, 0.56);
 const rope = new TubeGeometry(
   new QuadraticBezierCurve3(new Vector3(), new Vector3(0.25, -0.64, 0.25), hand),
@@ -98,19 +98,28 @@ export function Horse({ children }: { children?: ReactNode }) {
 function Rider() {
   const profile = useProfile((s) => s.profile);
   const draft = useProfile((s) => s.appearanceDraft);
+  const seat = useRef<Group>(null);
+  const seatHeight = 1.4;
+  useFrame(() => {
+    // On the descent, lean back from the hips to keep the rider over the saddle.
+    if (seat.current)
+      seat.current.rotation.x = horseRide.downhill ? Math.min(0, horseRide.pony.pitch) * 0.75 : 0;
+  });
   return (
-    <group position-y={SADDLE}>
-      <BaseAvatarV2
-        playerAvatar
-        avatar={draft ?? profile?.avatar ?? DEFAULT_AVATAR}
-        character={profile?.equippedCharacter}
-        animation="RideBike"
-      />
+    <group ref={seat} position-y={seatHeight}>
+      <group position-y={SADDLE - seatHeight}>
+        <BaseAvatarV2
+          playerAvatar
+          avatar={draft ?? profile?.avatar ?? DEFAULT_AVATAR}
+          character={profile?.equippedCharacter}
+          animation="RideBike"
+        />
+      </group>
     </group>
   );
 }
 
-/** The paid ride to the crater stairs, filmed from six angles. */
+/** The paid ride between Parkir Kawah and the crater stairs. */
 export function HorseRide() {
   useEffect(attachRideScene, []);
   return useBromoTrip((s) => s.horse) ? (

@@ -5,6 +5,7 @@ import type { RidePose, RideVehicle } from "../vehicles/model";
 export type Point = [number, number];
 export const routes = roads as Record<"malang" | "sand" | "summit" | "cemoro" | "walk", Point[]>;
 export const post = [-8500, 850.83, -1800] as const;
+export const stairsGuide = { x: -5417.8, z: -5799 } as const;
 export const landmarks = [
   ["GT Pakis", -8500, 2300],
   ["Tumpang", -8560, 1320],
@@ -156,7 +157,7 @@ export function outsideTerrain(x: number, z: number) {
 }
 
 /** Test the landing, independently of the gravel and rock suspension. */
-export function hazardousGround(x: number, z: number) {
+export function hazardousGround(x: number, z: number, onFoot = false) {
   if (outsideTerrain(x, z)) return true;
   if (
     atPost(x, z) ||
@@ -166,7 +167,10 @@ export function hazardousGround(x: number, z: number) {
     Math.hypot(x + 5610, z + 9650) < 36
   )
     return false;
-  if (z > -6400 && Math.hypot(x + 5420, z + 5460) < 1060) return true;
+  // The guide and the uphill dismount are in the vehicle exclusion zone.
+  // Allow walking saves here only, still subject to the slope check below.
+  const byGuide = onFoot && Math.hypot(x - stairsGuide.x, z - stairsGuide.z) <= 16;
+  if (!byGuide && z > -6400 && Math.hypot(x + 5420, z + 5460) < 1060) return true;
   // A sustained slope steeper than about 32 degrees is unsafe.
   return (
     Math.hypot(terrain(x - 2, z) - terrain(x + 2, z), terrain(x, z - 2) - terrain(x, z + 2)) > 2.5
@@ -180,7 +184,7 @@ export function walkingCheckpoint(
 ): [number, number, number] | null {
   if (!heights || !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return null;
   const [x, y, z] = p;
-  if (!inBromo(x, z) || z > 3430 || hazardousGround(x, z)) return null;
+  if (!inBromo(x, z) || z > 3430 || hazardousGround(x, z, true)) return null;
   if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d)) return null;
   const standing = elevation(x, z) + 0.83;
   return Math.abs(y - standing) <= 0.6 ? [x, standing, z] : null;

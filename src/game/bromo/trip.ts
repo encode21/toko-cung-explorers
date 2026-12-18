@@ -10,7 +10,7 @@ export const useBromoTrip = create(() => ({
   sips: 0,
   ordering: false,
   horseError: "",
-  /** Watching the filmed pony ride to the crater stairs. */
+  /** Watching the ride between the parking area and the crater stairs. */
   horse: false,
   stall: null as Stall | null,
 }));

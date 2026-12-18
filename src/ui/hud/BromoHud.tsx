@@ -7,7 +7,7 @@ import { useHud } from "@/state/hud-store";
 import { showSpending } from "@/state/spending";
 import { declineHorse, leaveBromo, order, sip, syncWallet } from "@/game/bromo/actions";
 import { horseRide, RIDE_SECONDS } from "@/game/bromo/horse";
-import { horseKeeper, horseStall, rental, rentals } from "@/game/bromo/places";
+import { horseRoutes, rental, rentals } from "@/game/bromo/places";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { atPost, canExploreBromo, inBromo, landmarks } from "@/game/bromo/model";
@@ -39,11 +39,14 @@ const money = (amount: number) => "Rp" + amount.toLocaleString("id-ID");
 function HorseOffer() {
   const busy = useBromoTrip((s) => s.ordering);
   const error = useBromoTrip((s) => s.horseError);
+  const route = useBromoTrip((s) => horseRoutes.find((r) => r.stall === s.stall));
+  if (!route) return null;
+  const { keeper, stall, origin, downhill } = route;
   return (
     <NpcDialogueShell
-      name={horseKeeper.name}
-      role="Parkir Kawah"
-      avatar={npcAppearance(horseKeeper.id, horseKeeper.avatar)}
+      name={keeper.name}
+      role={origin}
+      avatar={npcAppearance(keeper.id, keeper.avatar)}
       onClose={declineHorse}
       busy={busy}
       footer={
@@ -60,15 +63,15 @@ function HorseOffer() {
             type="button"
             className="npc-dialogue-next"
             disabled={busy}
-            onClick={() => void order(horseStall)}
+            onClick={() => void order(stall)}
           >
-            {busy ? "Memproses…" : "Ya, naik"}
+            {busy ? "Memproses…" : downhill ? "Ya, turun" : "Ya, naik"}
           </button>
         </div>
       }
     >
       <p className="npc-dialogue-line">
-        {horseKeeper.lines[0]} Ongkosnya <b>{money(horseStall.price)}</b> sekali jalan.
+        {keeper.lines[0]} Ongkosnya <b>{money(stall.price)}</b> sekali jalan.
       </p>
       <p className="npc-dialogue-progress">
         Dibayar dari Kas usaha atau Tabungan kalau belum punya warung.

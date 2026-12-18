@@ -129,3 +129,73 @@ test("a stale position or rejected fare never starts the ride", async () => {
   assert.equal(state.horseError, "Kas tidak cukup.");
   assert.equal(s.wallet.getState().data.warung.cash, 70000);
 });
+
+test("the stairs guide and hand both offer the return journey without generic chat or food", async () => {
+  const s = setup();
+  const { keeper, stall } = places.horseRoutes.find((r) => r.downhill);
+  const actions = s.stand(keeper);
+  const talk = actions.find((a) => a.id === "bromo:" + keeper.id);
+  const hand = actions.find((a) => a.id === "bromo:kuda-turun");
+  assert.equal(hand.label, "Turun ke parkiran");
+  assert.equal(talk.label, "Bicara");
+  assert.equal(talk.anchor()[2], keeper.z);
+  assert.equal(
+    actions.some((a) => ["Ngobrol", "Lihat menu"].includes(a.label)),
+    false,
+  );
+  hand.execute();
+  assert.equal(useBromoTrip.getState().stall, stall);
+  s.declineHorse();
+  await s.order(stall);
+  assert.equal(s.requests.length, 0);
+
+  talk.execute();
+  await s.order(horseStall); // a click left over from the other end must never buy an uphill ride
+  assert.equal(s.requests.length, 0);
+  const pending = s.order(stall);
+  await s.order(stall);
+  assert.deepEqual(s.requests, [
+    {
+      op: "bromo",
+      action: "order",
+      room: "CHANNEL-1",
+      connectionId: "rider",
+      stall: "kuda-turun",
+      amount: 50000,
+    },
+  ]);
+  assert.equal(useBromoTrip.getState().horse, false);
+  s.payment.resolve({ cash: 20000, savings: 0 });
+  await pending;
+  assert.equal(useBromoTrip.getState().sips, 0);
+  assert.equal(useBromoTrip.getState().horse, true);
+  assert.equal(horse.horseRide.downhill, true);
+  assert.deepEqual(horse.horseRide.pony, horse.film(0, true).pony);
+  assert.equal(s.wallet.getState().data.warung.cash, 20000);
+});
+
+test("moving away from the stairs while syncing cancels the downhill fare", async () => {
+  const sync = Promise.withResolvers();
+  const s = setup(() => sync.promise);
+  const { keeper, stall } = places.horseRoutes.find((r) => r.downhill);
+  s.stand(keeper)
+    .find((a) => a.anchor)
+    .execute();
+  const pending = s.order(stall);
+  s.stand(horseKeeper);
+  sync.resolve({ channel: "CHANNEL-1" });
+  await pending;
+  assert.equal(s.requests.length, 0);
+  assert.equal(useBromoTrip.getState().horse, false);
+  assert.match(useBromoTrip.getState().horseError, /tangga/);
+});
+
+test("the stairs guide and dismount are valid walking saves inside the vehicle exclusion zone", () => {
+  const { keeper } = places.horseRoutes.find((r) => r.downhill);
+  for (const { x, z } of [keeper, horse.film(horse.RIDE_SECONDS).pony]) {
+    assert.equal(model.hazardousGround(x, z), true);
+    const position = [x, model.elevation(x, z) + 0.83, z];
+    assert.deepEqual(model.walkingCheckpoint(position), position);
+  }
+  assert.equal(model.walkingCheckpoint([-5420, model.elevation(-5420, -5460) + 0.83, -5460]), null);
+});

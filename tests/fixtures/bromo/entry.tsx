@@ -234,10 +234,10 @@ const qa = {
     return [at(-13, 2.5, 3.2), at(14, 0, 0.2)];
   },
   /** Begin at the same point as a completed payment, without sending an order. */
-  bromoRide(t: number) {
-    startRide();
+  bromoRide(t: number, downhill = false) {
+    startRide(downhill);
     horseRide.t = t;
-    const { pony, eye: from, look } = film(t);
+    const { pony, eye: from, look } = film(t, downhill);
     horseRide.pony = pony;
     eye = from;
     target = look;
@@ -254,7 +254,7 @@ Object.assign(window, qa);
 if (preset && !driving) {
   const [from, to] = preset;
   if (climbing) rockView();
-  else if (typeof to === "number") qa.bromoRide(to);
+  else if (typeof to === "number") qa.bromoRide(to, name.startsWith("kuda-turun"));
   else if (from && to) qa.bromoView(from, to);
   else qa.bromoView(...(name === "konvoi" ? convoyEye() : qa.bromoObstacle(name)));
 }

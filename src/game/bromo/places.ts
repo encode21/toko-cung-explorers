@@ -1,5 +1,5 @@
 import type { BenchSpot } from "@/game/world/street-props";
-import { elevation, nearRoad } from "./model";
+import { elevation, nearRoad, stairsGuide } from "./model";
 import { spot, type StopName } from "./track";
 
 /** Buildings along the south side of the Jemplang lot, counters facing north (+z). */
@@ -126,6 +126,14 @@ export const stalls = [
     price: 50000,
     toast: "Pegangan, ya. Kudanya jalan pelan-pelan!",
   },
+  {
+    id: "kuda-turun",
+    title: "Turun ke Parkir Kawah",
+    ...stairsGuide,
+    label: "Dituntun kembali ke Parkir Kawah",
+    price: 50000,
+    toast: "Pegangan, ya. Kita turun ke Parkir Kawah!",
+  },
   { id: "savana-mi", title: "Warung Savana", ...trackStalls[0]!.front, ...mi },
   { id: "savana-kopi", title: "Kopi Savana", ...trackStalls[1]!.front, ...kopi },
   { id: "savana-jagung", title: "Jagung Bakar Savana", ...trackStalls[2]!.front, ...jagung },
@@ -137,6 +145,7 @@ export const stalls = [
 
 export type Stall = (typeof stalls)[number];
 export const horseStall = stalls.find((s) => s.id === "kuda")!;
+export const returnHorseStall = stalls.find((s) => s.id === "kuda-turun")!;
 
 /** Rental choices, all the same price. WorldBromo::COLORS on the server lists the same paints. */
 export const rentals: { name: string; paint: string; top: JeepTop; roof: string }[] = [
@@ -232,7 +241,7 @@ const tourist = [
   "Kabutnya keren, kayak di atas awan.",
   "Foto dulu yuk, jipnya warna-warni.",
 ];
-// Only the keeper at Parkir Kawah sells rides. The others are outside the boarding area.
+// The parking keeper stands a few metres away from the sign.
 export const horseKeeper: Person = {
   id: "bromo-penuntun-kawah",
   avatar: "npc-mang-udin",
@@ -394,7 +403,14 @@ export const people: Person[] = (
     ["npc-shopper-1", "Wisatawan", -4888, -6396, 0, tourist, [-4904, -6375]],
     ["npc-shopper-2", "Wisatawan", -4965, -6372, 0, tourist, [-4963, -6404]],
     // Kaki tangga, bibir kawah, dan Pura Poten.
-    ["npc-mang-udin", "Penuntun kuda", -5417.8, -5799, 0.8, rider],
+    [
+      "npc-mang-udin",
+      "Penuntun kuda",
+      returnHorseStall.x,
+      returnHorseStall.z,
+      0.8,
+      ["Mau turun ke Parkir Kawah dengan kuda, Kak?"],
+    ],
     ["npc-shopper-3", "Wisatawan", -5441, -5715, 0.2, tourist],
     ["npc-pedestrian-1", "Wisatawan", -5402, -5704, 0.1, tourist],
     ["npc-hijab-b", "Wisatawan", -5246, -6461, -1.5, tourist],
@@ -439,6 +455,16 @@ export const people: Person[] = (
     ...(pose && { pose }),
   }));
 people.push(horseKeeper);
+
+export const horseRoutes = [
+  { stall: horseStall, keeper: horseKeeper, origin: "Parkir Kawah", downhill: false },
+  {
+    stall: returnHorseStall,
+    keeper: people.find((p) => p.x === returnHorseStall.x && p.z === returnHorseStall.z)!,
+    origin: "Kaki tangga kawah",
+    downhill: true,
+  },
+] as const;
 
 /** Where a person is now. Strollers rest for six seconds at either end. */
 export function personAt(p: Person, seconds: number) {
