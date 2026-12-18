@@ -1,21 +1,57 @@
+import { create } from "zustand";
 import { bikeModel, type RidePose, type RideVehicle } from "../vehicles/model";
 
-/** Where the car stops for the card reader at Gerbang Tol Cawang, and how long the tap takes. */
-export const TOLL_STOP = 673.7;
+export type BoothId = "cawang" | "pakis" | "airport";
+export const TOLL_FARE = 50000;
+/**
+ * Toll plazas. In each frame the paid lane is local x -3 and cars drive towards local -z,
+ * stopping at the reader (local z READ_AT). Keep the readers in step with WorldFlights::TOLL_GATES.
+ */
+export const BOOTHS: Record<BoothId, { x: number; y: number; z: number; yaw: number }> = {
+  cawang: { x: 680, y: 0, z: 20, yaw: -Math.PI / 2 },
+  // The return lane towards Jakarta; the lane into Bromo stays open.
+  pakis: { x: -8500, y: 370, z: 2300, yaw: Math.PI },
+  airport: { x: 2950, y: 0, z: -3053, yaw: Math.PI / 2 },
+};
+const READ_AT = 6.3;
+/** Where the car stops for the card reader at Gerbang Tol Cawang (world x), and how long the tap takes. */
+export const TOLL_STOP = BOOTHS.cawang.x - READ_AT;
 export const TAP_SECONDS = 1.4;
-/** The reader beeps and the bar starts to rise. */
+/** The reader beeps, the driver pays, and the bar starts to rise. */
 export const TAP_BEEP = 0.75;
+
+/** The booth the driver paid at, consumed by the crossing behind it. */
+export const useToll = create<{ paid: BoothId | null; requestId: string }>(() => ({
+  paid: null,
+  requestId: crypto.randomUUID(),
+}));
 
 export const tollCar = (v: Pick<RideVehicle, "personal" | "model">) =>
   !!v.personal && !bikeModel(v.model) && v.model !== "truck" && v.model !== "viar";
 
-const inLane = (p: RidePose) => Math.abs(p.z - 17) < 3.1 && Math.sin(p.yaw) > 0.7;
-export const atReader = (p: RidePose) =>
-  inLane(p) && Math.abs(p.x - TOLL_STOP) < 1 && Math.abs(p.speed) < 0.5;
+/** The booth whose paid lane the car is in, heading for the bar, with its local position. */
+export function tollLane(p: RidePose) {
+  for (const [id, b] of Object.entries(BOOTHS) as [BoothId, (typeof BOOTHS)[BoothId]][]) {
+    const dx = p.x - b.x,
+      dz = p.z - b.z,
+      c = Math.cos(b.yaw),
+      s = Math.sin(b.yaw);
+    const lx = dx * c - dz * s,
+      lz = dx * s + dz * c;
+    const ahead = -(Math.sin(p.yaw) * s + Math.cos(p.yaw) * c);
+    if (Math.abs(lx + 3) < 3.1 && ahead > 0.7 && lz > -25 && lz < 100)
+      return { id, lx, lz, left: lz - READ_AT };
+  }
+  return null;
+}
+export const atReader = (p: RidePose) => {
+  const lane = tollLane(p);
+  return !!lane && Math.abs(lane.left) < 1 && Math.abs(p.speed) < 0.5;
+};
 
-/** Highest speed towards the gate. It brakes the car to a stop beside the reader until it has tapped. */
-export function tollLimit(p: RidePose, waited: number) {
-  const left = TOLL_STOP - p.x;
-  if (!inLane(p) || left > 44 || left < -2 || waited >= TAP_SECONDS) return Infinity;
-  return left < 0.1 ? 0 : Math.sqrt(24 * left);
+/** Highest speed towards the gate. It brakes the car to a stop beside the reader until the toll is paid. */
+export function tollLimit(p: RidePose, paid: boolean) {
+  const lane = tollLane(p);
+  if (!lane || paid || lane.left > 44 || lane.left < -2) return Infinity;
+  return lane.left < 0.1 ? 0 : Math.sqrt(24 * lane.left);
 }

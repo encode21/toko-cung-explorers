@@ -474,7 +474,7 @@ export default function BromoScene() {
       <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />
       <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
       <Roadside />
-      <TollGate />
+      <TollGate booth="pakis" />
       <group position={[-5590, 1260, -9629]}>
         <mesh position-y={-0.03}>
           <boxGeometry args={[16, 0.2, 9]} />

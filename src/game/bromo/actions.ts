@@ -21,6 +21,7 @@ import {
   type Stall,
 } from "./places";
 import { useBromoTrip } from "./trip";
+import { TOLL_FARE, useToll, type BoothId } from "./toll";
 
 type Wallet = { cash: number | null; savings: number };
 /** Show the balance the server returned after a Bromo payment. */
@@ -32,6 +33,35 @@ export function syncWallet({ cash, savings }: Wallet) {
       warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
     },
   }));
+}
+
+let paying = false;
+/** The driver pays the toll at the reader from Kas usaha, or Tabungan without a warung. */
+export async function payToll(booth: BoothId) {
+  if (paying || useToll.getState().paid === booth) return;
+  paying = true;
+  const toast = useGame.getState().setToast;
+  try {
+    const session = await syncMobilityPosition();
+    if (!session) throw new Error("Posisi belum tersambung. Mundur sedikit lalu coba lagi.");
+    const { requestId } = useToll.getState();
+    const r = await worldRequest<{ kas: Wallet }>("flights", {
+      ...session,
+      action: "toll",
+      gate: booth,
+      fare: TOLL_FARE,
+      requestId,
+    });
+    syncWallet(r.kas);
+    useToll.setState({ paid: booth });
+    toast(
+      `Tol Rp${TOLL_FARE.toLocaleString("id-ID")} dibayar dari ${r.kas.cash === null ? "Tabungan" : "Kas usaha"}. Selamat jalan!`,
+    );
+  } catch (e) {
+    toast(e instanceof Error ? e.message : "Pembayaran tol gagal. Mundur lalu coba lagi.");
+  } finally {
+    paying = false;
+  }
 }
 
 export function sip() {

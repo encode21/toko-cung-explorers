@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTollRoute } from "@/game/airport/model";
-import { TOLL_STOP, tollCar } from "@/game/bromo/toll";
+import { tollCar, tollLane } from "@/game/bromo/toll";
 import { connectionId } from "@/net/channel-store";
 import { ownVehicle, renderedVehicles } from "@/game/vehicles/runtime";
 import { GameButton } from "../game-ui/GamePanel";
@@ -15,9 +15,8 @@ export function TollRoutePicker() {
       const v = ownVehicle();
       const p = v && renderedVehicles.get(v.id);
       const driving = !!v?.occupants.some((s) => s.seat === 0 && s.connectionId === connectionId);
-      setNear(
-        !!p && driving && tollCar(v) && p.x > TOLL_STOP - 80 && p.x < 682 && Math.abs(p.z - 17) < 6,
-      );
+      const lane = p && tollLane(p);
+      setNear(!!lane && driving && tollCar(v) && lane.id === "cawang" && lane.left > -1);
     }, 200);
     return () => clearInterval(timer);
   }, []);

@@ -5,7 +5,7 @@ import { leaveEdge, needsRecovery, recoverOnRoad, type Trail } from "../bromo/of
 import { rockContact } from "../bromo/rock-contact";
 import { Hardtop } from "../bromo/Hardtop";
 import { airportCrossing, inAirport } from "../airport/model";
-import { tollCar, tollLimit } from "../bromo/toll";
+import { tollCar, tollLane, tollLimit, useToll } from "../bromo/toll";
 import { bump, hop, surface, type Hop } from "../bromo/track";
 import { rampHeightAt } from "@/game/world/jakarta";
 import { useEffect, useMemo, useRef } from "react";
@@ -113,7 +113,6 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
   const scrapeAt = useRef(-Infinity);
   const patrolAt = useRef(-Infinity);
   const crashBrakeUntil = useRef(0);
-  const tollAt = useRef<number | null>(null);
   const recoilAt = useRef(-Infinity);
   const hops = useRef<Hop>({ vy: 0, air: 0 });
   const airPitch = useRef(0);
@@ -538,18 +537,15 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
           useGame.getState().setToast("Medan berbahaya. Mobil kembali ke jalan.");
         }
       }
-      if (tollCar(v)) {
-        const now = clock.elapsedTime;
-        const limit = tollLimit(p, tollAt.current === null ? 0 : now - tollAt.current);
-        if (limit === 0) tollAt.current ??= now;
-        else if (p.x < 660 || p.x > 700) tollAt.current = null;
-        p.speed = Math.min(p.speed, limit);
-      }
+      if (tollCar(v))
+        p.speed = Math.min(p.speed, tollLimit(p, useToll.getState().paid === tollLane(p)?.id));
       const through =
         airportCrossing(p, tollCar(v)) ??
         tollCrossing(p, tollCar(v)) ??
         driveThroughGate(v, p, ojekTripTarget()?.gang);
       if (through) {
+        // The paid toll is spent on this crossing.
+        useToll.setState({ paid: null, requestId: crypto.randomUUID() });
         steering.current = 0;
         vehicleJumps.set(v.id, through);
         Object.assign(p, through);

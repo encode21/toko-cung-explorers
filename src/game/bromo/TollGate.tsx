@@ -10,7 +10,19 @@ import { playWarungSfx } from "../audio/sfx";
 import { useMobility } from "../mobility/store";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { ownVehicle, renderedVehicles } from "../vehicles/runtime";
-import { atReader, TAP_BEEP, TAP_SECONDS, TOLL_STOP, tollCar } from "./toll";
+import { connectionId } from "@/net/channel-store";
+import { payToll } from "./actions";
+import {
+  atReader,
+  BOOTHS,
+  TAP_BEEP,
+  TAP_SECONDS,
+  TOLL_FARE,
+  tollCar,
+  tollLane,
+  useToll,
+  type BoothId,
+} from "./toll";
 
 const supports: OutdoorPart[] = [];
 for (const x of [-6, 0, 6]) {
@@ -38,61 +50,72 @@ const reader: OutdoorPart[] = [
 ];
 const READER = [-5.56, 1.27, 5.9] as const;
 
-export function TollGate({ city = false }: { city?: boolean }) {
+const SIGNS: Record<BoothId, [string, string]> = {
+  cawang: ["GERBANG TOL CAWANG", "BROMO    •    BANDARA"],
+  pakis: ["GERBANG TOL PAKIS", "JAKARTA"],
+  airport: ["GERBANG TOL BANDARA", "JAKARTA"],
+};
+const FARE = "Rp" + TOLL_FARE.toLocaleString("id-ID");
+
+export function TollGate({ booth }: { booth: BoothId }) {
   const bar = useRef<Group>(null);
   const card = useRef<Group>(null);
   const lamp = useRef<MeshBasicMaterial>(null);
   const tap = useRef({ id: "", t: 0 });
   const [accepted, accept] = useState(false);
+  const paid = useToll((s) => s.paid === booth);
+  const at = BOOTHS[booth];
   useFrame((_, dt) => {
     if (!bar.current) return;
-    let open = !city;
-    if (city) {
-      const s = tap.current;
-      const cars = (useMobility.getState().vehicles ?? []).filter(tollCar);
-      const car = cars.find((v) => {
-        const p = renderedVehicles.get(v.id);
-        return p && atReader(p);
-      });
-      if (car) {
-        if (s.id !== car.id) Object.assign(s, { id: car.id, t: 0 });
-        const before = s.t;
-        s.t += dt;
-        if (before < TAP_BEEP && s.t >= TAP_BEEP) {
-          const [x, , z] = useGame.getState().playerPos;
-          if (Math.hypot(x - 674, z - 17) < 30) playWarungSfx("toll");
-          if (ownVehicle()?.id === car.id)
-            useGame.getState().setToast("E-money terbaca · Rp0. Selamat jalan!");
-        }
+    const s = tap.current;
+    const cars = (useMobility.getState().vehicles ?? []).filter(tollCar);
+    const car = cars.find((v) => {
+      const p = renderedVehicles.get(v.id);
+      return p && atReader(p) && tollLane(p)?.id === booth;
+    });
+    const mine = !!car && ownVehicle()?.id === car.id;
+    if (car) {
+      if (s.id !== car.id) Object.assign(s, { id: car.id, t: 0 });
+      const before = s.t;
+      s.t += dt;
+      if (before < TAP_BEEP && s.t >= TAP_BEEP) {
+        const [x, , z] = useGame.getState().playerPos;
+        if (Math.hypot(x - at.x, z - at.z) < 30) playWarungSfx("toll");
+        // Only the driver pays; passengers ride through on the same tap.
+        const driver = car.occupants.some((o) => o.seat === 0 && o.connectionId === connectionId);
+        if (mine && driver) void payToll(booth);
       }
-      const p = renderedVehicles.get(s.id);
-      // Keep the bar up until the car has left the lane, then be ready for the next one.
-      const near = !!p && p.x > TOLL_STOP - 1 && p.x < 690 && Math.abs(p.z - 17) < 3.1;
-      if (s.id && !near) Object.assign(s, { id: "", t: 0 });
-      open = s.t >= TAP_BEEP;
-      if (open !== accepted) accept(open);
-      lamp.current?.color.set(open ? "#37e07a" : s.id ? "#ffc53d" : "#ff4d3d");
-      const vehicle = car && cars.find((v) => v.id === s.id);
-      if (card.current) {
-        card.current.visible = !!vehicle && !!p && s.t < TAP_SECONDS;
-        if (vehicle && p) {
-          // Out of the driver's window to the reader, a short hold, and back.
-          const spec = VEHICLE_DEFINITIONS[vehicle.model];
-          const reach = MathUtils.smoothstep(s.t, 0.1, TAP_BEEP - 0.1);
-          const back = MathUtils.smoothstep(s.t, TAP_BEEP + 0.2, TAP_SECONDS);
-          const from = [p.z - 20 - spec.collision.half[0] * 0.8, 1.2, 680 - p.x - 0.25] as const;
-          card.current.position.set(
-            ...(READER.map((to, i) =>
-              MathUtils.lerp(from[i]!, to + (i ? 0 : 0.05), reach * (1 - back)),
-            ) as [number, number, number]),
-          );
-        }
+    }
+    const p = renderedVehicles.get(s.id);
+    const lane = p && tollLane(p);
+    // Keep the bar up until the car has left the lane, then be ready for the next one.
+    const near = lane?.id === booth && lane.left > -1 && lane.left < 10;
+    if (s.id && !near) Object.assign(s, { id: "", t: 0 });
+    // Our own car waits for the server; other drivers' bars follow their tap.
+    const own = !!s.id && ownVehicle()?.id === s.id;
+    const open = s.t >= TAP_BEEP && (!own || useToll.getState().paid === booth);
+    if (open !== accepted) accept(open);
+    lamp.current?.color.set(open ? "#37e07a" : s.id ? "#ffc53d" : "#ff4d3d");
+    const vehicle = car && cars.find((v) => v.id === s.id);
+    if (card.current) {
+      card.current.visible = !!vehicle && !!lane && s.t < TAP_SECONDS;
+      if (vehicle && lane) {
+        // Out of the driver's window to the reader, a short hold, and back.
+        const spec = VEHICLE_DEFINITIONS[vehicle.model];
+        const reach = MathUtils.smoothstep(s.t, 0.1, TAP_BEEP - 0.1);
+        const back = MathUtils.smoothstep(s.t, TAP_BEEP + 0.2, TAP_SECONDS);
+        const from = [lane.lx - spec.collision.half[0] * 0.8, 1.2, lane.lz - 0.25] as const;
+        card.current.position.set(
+          ...(READER.map((to, i) =>
+            MathUtils.lerp(from[i]!, to + (i ? 0 : 0.05), reach * (1 - back)),
+          ) as [number, number, number]),
+        );
       }
     }
     bar.current.rotation.z += ((open ? 1.53 : 0) - bar.current.rotation.z) * Math.min(dt * 6, 1);
   });
   return (
-    <group position={city ? [680, 0, 20] : [-8500, 370, 2300]} rotation-y={city ? -Math.PI / 2 : 0}>
+    <group position={[at.x, at.y, at.z]} rotation-y={at.yaw}>
       <OutdoorBatch items={supports} />
       <RigidBody type="fixed" colliders={false}>
         {[-6, 0, 6].map((x) => (
@@ -100,43 +123,39 @@ export function TollGate({ city = false }: { city?: boolean }) {
         ))}
       </RigidBody>
       <Text fontSize={0.66} color="white" position={[0, 6.3, 3.1]}>
-        {city ? "GERBANG TOL CAWANG" : "GERBANG TOL PAKIS"}
+        {SIGNS[booth][0]}
       </Text>
       <Text fontSize={0.48} color="#ffffff" position={[0, 5.62, 3.23]}>
-        {city ? "BROMO    •    BANDARA" : "TUMPANG    •    BROMO"}
+        {SIGNS[booth][1]}
       </Text>
-      {city && (
-        <>
-          <OutdoorBatch items={reader} />
-          <mesh position={[-5.78, 1.74, 5.9]}>
-            <sphereGeometry args={[0.09, 12, 8]} />
-            <meshBasicMaterial ref={lamp} color="#ff4d3d" />
-          </mesh>
-          <Text
-            position={[-6.1, 2.65, 5.67]}
-            fontSize={0.23}
-            color={accepted ? "#5dff9b" : "#ffd23e"}
-            textAlign="center"
-          >
-            {accepted ? "BERHASIL\nRp0" : "TEMPEL\nE-MONEY"}
-          </Text>
-          <group ref={card} visible={false}>
-            <mesh>
-              <boxGeometry args={[0.03, 0.22, 0.34]} />
-              <meshStandardMaterial color="#1f6fd0" />
-            </mesh>
-            <mesh position={[0.016, 0.02, 0]}>
-              <boxGeometry args={[0.004, 0.05, 0.32]} />
-              <meshStandardMaterial color="#ffd23e" />
-            </mesh>
-            {/* The "tongtol": a stick that brings the card to the reader. */}
-            <mesh position={[0.45, -0.04, 0]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.02, 0.02, 0.9, 8]} />
-              <meshStandardMaterial color="#22282e" />
-            </mesh>
-          </group>
-        </>
-      )}
+      <OutdoorBatch items={reader} />
+      <mesh position={[-5.78, 1.74, 5.9]}>
+        <sphereGeometry args={[0.09, 12, 8]} />
+        <meshBasicMaterial ref={lamp} color="#ff4d3d" />
+      </mesh>
+      <Text
+        position={[-6.1, 2.65, 5.67]}
+        fontSize={0.23}
+        color={accepted ? "#5dff9b" : "#ffd23e"}
+        textAlign="center"
+      >
+        {accepted || paid ? `BERHASIL\n${FARE}` : `TEMPEL\nE-MONEY\n${FARE}`}
+      </Text>
+      <group ref={card} visible={false}>
+        <mesh>
+          <boxGeometry args={[0.03, 0.22, 0.34]} />
+          <meshStandardMaterial color="#1f6fd0" />
+        </mesh>
+        <mesh position={[0.016, 0.02, 0]}>
+          <boxGeometry args={[0.004, 0.05, 0.32]} />
+          <meshStandardMaterial color="#ffd23e" />
+        </mesh>
+        {/* The "tongtol": a stick that brings the card to the reader. */}
+        <mesh position={[0.45, -0.04, 0]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.02, 0.02, 0.9, 8]} />
+          <meshStandardMaterial color="#22282e" />
+        </mesh>
+      </group>
       <group ref={bar} position={[-5.51, 1.09, 2.6]}>
         <mesh position-x={2.46}>
           <boxGeometry args={[4.92, 0.14, 0.12]} />

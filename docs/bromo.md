@@ -2,7 +2,7 @@
 
 ## Perjalanan
 
-Pilih Bromo di Peta Dunia lalu pilih **Arah ke gerbang**. Masuk dari jalur kiri Gerbang Tol Cawang di ujung Jl. MT Haryono dengan mobil pribadi. Pemain tanpa mobil bisa menerima ajakan penumpang. Mobil berhenti sekitar 1,4 detik di mesin, kartu e-money ditempel, lalu palang terbuka. Tarifnya Rp0 dan saldo pemain tidak berubah. Jalur sebaliknya di ujung tol mengantar rombongan kembali ke Jakarta.
+Pilih Bromo di Peta Dunia lalu pilih **Arah ke gerbang**. Masuk dari jalur kiri Gerbang Tol Cawang di ujung Jl. MT Haryono dengan mobil pribadi. Pemain tanpa mobil bisa menerima ajakan penumpang. Mobil berhenti di mesin, kartu e-money ditempel, dan pengemudi membayar Rp50.000 dari Kas usaha (atau Tabungan tanpa warung) lewat `POST flights` `action=toll`. Palang baru terbuka setelah server menerima pembayaran; bila gagal, mundur lalu berhenti lagi di mesin. Untuk pulang, jalur arah Jakarta di Gerbang Tol Pakis menagih Rp50.000 yang sama sebelum rombongan kembali ke Jakarta. Tarif dan posisi mesin tercatat di `bromo/toll.ts` dan `WorldFlights.php`; ubah keduanya bersamaan dan rilis backend lebih dulu.
 
 Dari titik masuk ada 1.040 m tol menuju Pakis dan sekitar 5,67 km jalan pegunungan lewat Tumpang dan Ngadas. Waktu berkendara bergantung pada kendaraan dan kecepatan pemain. Ford F-150 Raptor pribadi (\`cung-raptor\`) dapat melanjutkan dari Jemplang ke Lautan Pasir dan Penanjakan tanpa sewa. Kapasitas tetap empat orang termasuk pemilik yang menyetir. Setelah berjalan kaki, pilih **Ke Raptor** untuk kembali ke mobil.
 

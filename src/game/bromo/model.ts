@@ -1,6 +1,7 @@
 import roads from "./roads.json" with { type: "json" };
 import { bump, stone } from "./track.ts";
 import type { RidePose, RideVehicle } from "../vehicles/model";
+import { useToll, type BoothId } from "./toll.ts";
 
 export type Point = [number, number];
 export const routes = roads as Record<"malang" | "sand" | "summit" | "cemoro" | "walk", Point[]>;
@@ -193,13 +194,18 @@ export function walkingCheckpoint(
 export function drivable(x: number, z: number, vehicle: BromoVehicle) {
   return canTraverse(x, z, vehicle) && (!canExploreBromo(vehicle) || !hazardousGround(x, z));
 }
-export function tollCrossing(p: RidePose, personal: boolean): RidePose | null {
+/** Only a car whose driver paid at the booth behind it crosses: Cawang one way, Pakis the other. */
+export function tollCrossing(
+  p: RidePose,
+  personal: boolean,
+  paid: BoothId | null = useToll.getState().paid,
+): RidePose | null {
   if (!personal) return null;
   const vx = Math.sin(p.yaw) * p.speed,
     vz = Math.cos(p.yaw) * p.speed;
-  if (p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
+  if (paid === "cawang" && p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
     return { x: -8503, y: 370, z: 3340, yaw: Math.PI, speed: 0, gang: null };
-  if (p.z >= 3375 && Math.abs(p.x + 8497) < 4 && vz > 0)
+  if (paid === "pakis" && p.z >= 3375 && Math.abs(p.x + 8497) < 4 && vz > 0)
     return { x: 676, y: 0, z: 23, yaw: -Math.PI / 2, speed: 0, gang: null };
   return null;
 }

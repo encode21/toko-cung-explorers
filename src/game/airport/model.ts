@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { RidePose } from "../vehicles/model";
+import { useToll, type BoothId } from "../bromo/toll";
 
 /** Bandara Soekarno-Hatta: a separate scene east of the city. Must match WorldCharters::AIRPORT_STAIRS. */
 export const AIRPORT_STAIRS = [3060, 0.83, -3000] as const;
@@ -22,12 +23,19 @@ export function airportCrossing(
   p: RidePose,
   personal: boolean,
   airport = useTollRoute.getState().airport,
+  paid: BoothId | null = useToll.getState().paid,
 ): RidePose | null {
   if (!personal) return null;
   const vx = Math.sin(p.yaw) * p.speed;
-  if (airport && p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
+  if (airport && paid === "cawang" && p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
     return { ...ENTRY_CAR };
-  if (inAirport(p.x, p.z) && p.x <= EXIT_X && Math.abs(p.z + 3050) < 6 && vx < 0)
+  if (
+    paid === "airport" &&
+    inAirport(p.x, p.z) &&
+    p.x <= EXIT_X &&
+    Math.abs(p.z + 3050) < 6 &&
+    vx < 0
+  )
     return { x: 676, y: 0, z: 23, yaw: -Math.PI / 2, speed: 0, gang: null };
   return null;
 }

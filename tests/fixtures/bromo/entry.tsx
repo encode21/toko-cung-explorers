@@ -211,7 +211,7 @@ function Tap() {
   });
   return (
     <>
-      <TollGate city />
+      <TollGate booth="cawang" />
       <mesh position={[670, -0.02, 20]} rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[80, 30]} />
         <meshStandardMaterial color="#5d6064" />

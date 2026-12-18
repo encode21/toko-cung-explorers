@@ -7,6 +7,7 @@ import {
   nearStairs,
 } from "../src/game/airport/model.ts";
 import { inBromo } from "../src/game/bromo/model.ts";
+import { atReader, tollLane, tollLimit } from "../src/game/bromo/toll.ts";
 import { inMandalika } from "../src/game/mandalika/model.ts";
 import { isMountainPosition } from "../src/game/mountain/model.ts";
 import { siteAt } from "../src/game/venues/layout.ts";
@@ -34,14 +35,34 @@ test("the airport region overlaps no other scene", () => {
 
 test("the Cawang toll lane enters the airport only when Bandara is picked", () => {
   const lane = car(690, 17, Math.PI / 2);
-  const into = airportCrossing(lane, true, true);
+  const into = airportCrossing(lane, true, true, "cawang");
   assert.ok(into && inAirport(into.x, into.z) && into.speed === 0);
-  assert.equal(airportCrossing(lane, false, true), null);
-  assert.equal(airportCrossing(lane, true, false), null, "Bromo stays the default");
-  assert.equal(airportCrossing(car(690, 17, -Math.PI / 2), true, true), null);
-  const out = airportCrossing(car(2935, -3050, -Math.PI / 2), true);
+  assert.equal(airportCrossing(lane, false, true, "cawang"), null);
+  assert.equal(airportCrossing(lane, true, true, null), null, "the Cawang toll is paid first");
+  assert.equal(airportCrossing(lane, true, false, "cawang"), null, "Bromo stays the default");
+  assert.equal(airportCrossing(car(690, 17, -Math.PI / 2), true, true, "cawang"), null);
+  const exit = car(2935, -3050, -Math.PI / 2);
+  assert.equal(airportCrossing(exit, true, false, null), null, "the airport toll is paid first");
+  const out = airportCrossing(exit, true, false, "airport");
   assert.ok(out && !inAirport(out.x, out.z) && out.x < 700);
-  assert.equal(airportCrossing(car(2935, -3050, Math.PI / 2), true), null);
+  assert.equal(airportCrossing(car(2935, -3050, Math.PI / 2), true, false, "airport"), null);
   // The arrival lane does not trip the exit gate.
-  assert.equal(airportCrossing(car(into.x, into.z, -Math.PI / 2), true), null);
+  assert.equal(airportCrossing(car(into.x, into.z, -Math.PI / 2), true, false, "airport"), null);
+});
+
+test("each booth stops its paid lane at the reader the server checks", () => {
+  // WorldFlights::TOLL_GATES
+  const readers = {
+    cawang: [673.7, 17, Math.PI / 2],
+    pakis: [-8497, 2293.7, 0],
+    airport: [2956.3, -3050, -Math.PI / 2],
+  };
+  for (const [id, [x, z, yaw]] of Object.entries(readers)) {
+    const stopped = { x, y: 0, z, yaw, speed: 0, gang: null };
+    assert.equal(tollLane(stopped)?.id, id);
+    assert.ok(atReader(stopped), id);
+    assert.equal(tollLimit(stopped, false), 0, id);
+    assert.equal(tollLimit(stopped, true), Infinity, id);
+    assert.equal(tollLane({ ...stopped, yaw: yaw + Math.PI }), null, `${id} other way`);
+  }
 });

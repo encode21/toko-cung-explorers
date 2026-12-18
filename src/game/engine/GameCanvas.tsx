@@ -315,7 +315,7 @@ export function GameCanvas() {
                               <OutdoorNeighborhood />
                               <HalteJpo />
                               <GangGate />
-                              <TollGate city />
+                              <TollGate booth="cawang" />
                               <HiddenIndoors>
                                 <ClubScene />
                                 <WarungLots />

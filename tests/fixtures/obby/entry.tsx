@@ -313,7 +313,7 @@ function Fixture() {
                 <HalteJpo />
                 {!truckFixture && !vehicleFixture && <TokoCung />}
                 {gangDrive && <GangGate />}
-                {bromoTrip && <TollGate city/>}
+                {bromoTrip && <TollGate booth="cawang" />}
                 {(truckFixture || vehicleFixture) && <><TokoCung /><AuthoredNpcs /><Npcs /><ActivityProps /><NakamaOps /><WarehouseReceiveDock /><SupplierTempPost /><PrincipalBuilding /><ClubFacade /><ClubScene /></>}
                 {!truckFixture && <ConcertSet />}
               </>

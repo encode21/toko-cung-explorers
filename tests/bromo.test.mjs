@@ -29,14 +29,17 @@ test("Bromo is separate from existing worlds and the gate keeps the incoming lan
   ])
     assert.equal(inBromo(...p), false);
   const car = { x: 683, y: 0, z: 17, yaw: Math.PI / 2, speed: 10 };
-  assert.equal(tollCrossing(car, false), null);
-  const to = tollCrossing(car, true);
+  assert.equal(tollCrossing(car, false, "cawang"), null);
+  assert.equal(tollCrossing(car, true, null), null, "unpaid cars stay in Jakarta");
+  const to = tollCrossing(car, true, "cawang");
   assert.ok(inBromo(to.x, to.z));
   assert.equal(elevation(to.x, to.z), to.y);
-  assert.equal(tollCrossing(to, true), null);
-  const back = tollCrossing({ ...to, x: -8497, z: 3376, yaw: 0, speed: 10 }, true);
+  assert.equal(tollCrossing(to, true, "cawang"), null);
+  const home = { ...to, x: -8497, z: 3376, yaw: 0, speed: 10 };
+  assert.equal(tollCrossing(home, true, "cawang"), null, "the way home is paid at Pakis");
+  const back = tollCrossing(home, true, "pakis");
   assert.equal(inBromo(back.x, back.z), false);
-  assert.equal(tollCrossing(back, true), null);
+  assert.equal(tollCrossing(back, true, "pakis"), null);
 });
 
 test("Hardtop holds six. All driving centre lines support the whole vehicle and use the Blender grid", () => {
@@ -187,7 +190,7 @@ test("boundary warnings stay quiet on winding roads and explain the closed road 
 });
 
 test("family MPV reaches Pakis in 30–45 s at 125 km/h and Jemplang in 3–5 min at 80 km/h uphill", (t) => {
-  let p = tollCrossing({ x: 683, z: 17, yaw: Math.PI / 2, speed: 10 }, true);
+  let p = tollCrossing({ x: 683, z: 17, yaw: Math.PI / 2, speed: 10 }, true, "cawang");
   const dt = 1 / 30,
     spec = vehiclePerformance("family-mpv");
   let seconds = 0;
@@ -288,10 +291,11 @@ test("every car stops at the Cawang reader, taps once and then drives through", 
       let tapped = null,
         stopped = 0,
         t = 0;
-      for (; t < 60 && !tollCrossing(p, true); t += 1 / fps) {
+      for (; t < 60 && !tollCrossing(p, true, "cawang"); t += 1 / fps) {
         p.speed = Math.min(kmh / 3.6, p.speed + 6 / fps);
         p.x += p.speed / fps;
-        const limit = tollLimit(p, tapped === null ? 0 : t - tapped);
+        // The server answers once the tap is done.
+        const limit = tollLimit(p, tapped !== null && t - tapped >= TAP_SECONDS);
         if (limit === 0) tapped ??= t;
         p.speed = Math.min(p.speed, limit);
         if (atReader(p)) stopped += 1 / fps;
@@ -300,7 +304,7 @@ test("every car stops at the Cawang reader, taps once and then drives through", 
       assert.ok(stopped >= TAP_SECONDS - 0.1 && stopped < 2.5, `${kmh}/${fps}: ${stopped}`);
     }
   // Leaving through the return lane or reversing out is never held.
-  assert.equal(tollLimit({ x: 673, y: 0, z: 23, yaw: -Math.PI / 2, speed: 9 }, 0), Infinity);
+  assert.equal(tollLimit({ x: 673, y: 0, z: 23, yaw: -Math.PI / 2, speed: 9 }, false), Infinity);
 });
 
 test("the sand road has every kind of obstacle, spaced out and clear of the stops", async () => {

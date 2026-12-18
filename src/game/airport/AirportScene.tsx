@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { Text } from "@react-three/drei";
+import { TollGate } from "../bromo/TollGate";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Suspense, type ReactNode } from "react";
 import { AIRPORT_STAIRS, JET_PARK } from "./model";
@@ -51,27 +51,6 @@ function Ground({ children }: { children?: ReactNode }) {
   );
 }
 
-/** The lane that takes cars back to Jakarta, and the sign above it. */
-function ExitGate() {
-  return (
-    <group position={[2940, 0, -3050]}>
-      {[-6, 6].map((z) => (
-        <mesh key={z} position={[0, 3, z]} castShadow>
-          <boxGeometry args={[0.6, 6, 0.6]} />
-          <meshStandardMaterial color="#e5dfca" />
-        </mesh>
-      ))}
-      <mesh position={[0, 6.4, 0]}>
-        <boxGeometry args={[0.5, 1.8, 14]} />
-        <meshStandardMaterial color="#164873" />
-      </mesh>
-      <Text position={[-0.3, 6.4, 0]} rotation-y={-Math.PI / 2} fontSize={0.7} color="white">
-        KELUAR · KE JAKARTA
-      </Text>
-    </group>
-  );
-}
-
 export default function AirportScene() {
   const film = useCharter((s) => !!s.film);
   return (
@@ -109,7 +88,7 @@ export default function AirportScene() {
           ))}
         </group>
       </Suspense>
-      <ExitGate />
+      <TollGate booth="airport" />
       <JetFilm />
     </group>
   );
