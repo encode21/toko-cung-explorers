@@ -265,7 +265,12 @@ function WarungDamageNotice({
       <p className="warung-hint">
         Subsidi berupa potongan biaya. Tagihan tetap berjalan selama warung rusak.
       </p>
-      {w.renovation ? (
+      {w.renovation && w.damage.status === "damaged" ? (
+        <p className="warung-hint">
+          Renovasi naik level masih berjalan. Perbaikan bisa dimulai ±
+          {renovationMinutesLeft(w.renovation)} menit lagi.
+        </p>
+      ) : w.renovation ? (
         <>
           <p className="warung-hint">
             {(
