@@ -1,6 +1,5 @@
 /** @jsxImportSource @/game/jsx */
 import { MANDALIKA_VIEW } from "../mandalika/model";
-import { AirportGate } from "../airport/AirportGate";
 import { TollGate } from "../bromo/TollGate";
 import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
@@ -317,7 +316,6 @@ export function GameCanvas() {
                               <HalteJpo />
                               <GangGate />
                               <TollGate city />
-                              <AirportGate />
                               <HiddenIndoors>
                                 <ClubScene />
                                 <WarungLots />

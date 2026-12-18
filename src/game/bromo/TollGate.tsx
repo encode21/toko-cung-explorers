@@ -103,7 +103,7 @@ export function TollGate({ city = false }: { city?: boolean }) {
         {city ? "GERBANG TOL CAWANG" : "GERBANG TOL PAKIS"}
       </Text>
       <Text fontSize={0.48} color="#ffffff" position={[0, 5.62, 3.23]}>
-        {city ? "MALANG    •    BROMO" : "TUMPANG    •    BROMO"}
+        {city ? "BROMO    •    BANDARA" : "TUMPANG    •    BROMO"}
       </Text>
       {city && (
         <>

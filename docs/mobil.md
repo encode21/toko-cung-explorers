@@ -164,4 +164,4 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 - **18 Desember 2026** — Kecepatan normal 10 mobil Cung Motor diselaraskan dengan varian acuan. Ambang pertama dan jeda gas tetap. Gigi berikutnya menjangkau kecepatan baru. Uji meliputi perpindahan gigi, api, audio khusus, NOS, tabrakan, lampu rem pemain lain dan batas posisi server. Motor, Cung Niaga, dan kendaraan lama mempertahankan batas sebelumnya.
 
-- **18 Desember 2026** — Bandara Soekarno-Hatta menjadi adegan terpisah. Mobil pribadi masuk lewat jalur kiri Gerbang Tol Cawang dan keluar lewat gerbang barat bandara. Batas kendaraan, ringkasan peringatan tepi dan panggil mobil memakai area bandara. Uji: tests/airport.test.mjs.
+- **18 Desember 2026** — Bandara Soekarno-Hatta menjadi adegan terpisah. Mobil pribadi masuk lewat gardu Gerbang Tol Cawang (pengemudi memilih Bromo atau Bandara sebelum gardu) dan keluar lewat gerbang barat bandara. Batas kendaraan, ringkasan peringatan tepi dan panggil mobil memakai area bandara. Uji: tests/airport.test.mjs.

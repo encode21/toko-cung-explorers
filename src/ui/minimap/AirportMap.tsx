@@ -18,8 +18,9 @@ export function AirportMap({ current }: { current: string }) {
           <p>Jet pribadi ke Bromo · Rp500.000</p>
         </div>
         <p>
-          Masuk lewat jalur kiri Gerbang Tol Cawang dengan mobil pribadi, atau ikut teman sebagai
-          penumpang. Pemilik jet membayar dari kas dan mengajak teman di tangga pesawat.
+          Masuk lewat Gerbang Tol Cawang dengan mobil pribadi, pilih Bandara sebelum gardu, atau
+          ikut teman sebagai penumpang. Pemilik jet membayar dari kas dan mengajak teman di tangga
+          pesawat.
         </p>
         {current === "bandara" && (
           <p>Untuk pulang, keluar lewat gerbang di sisi barat bandara dengan mobil pribadi.</p>

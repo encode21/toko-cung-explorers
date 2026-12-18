@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   AIRPORT_STAIRS,
-  AIRPORT_LANE_Z,
   airportCrossing,
   inAirport,
   nearStairs,
@@ -33,16 +32,13 @@ test("the airport region overlaps no other scene", () => {
   assert.deepEqual([...AIRPORT_STAIRS], [3060, 0.83, -3000]);
 });
 
-test("the Cawang slip lane enters the airport and the west gate returns to Jakarta", () => {
-  const into = airportCrossing(car(690, AIRPORT_LANE_Z, Math.PI / 2), true);
+test("the Cawang toll lane enters the airport only when Bandara is picked", () => {
+  const lane = car(690, 17, Math.PI / 2);
+  const into = airportCrossing(lane, true, true);
   assert.ok(into && inAirport(into.x, into.z) && into.speed === 0);
-  assert.equal(airportCrossing(car(690, AIRPORT_LANE_Z, Math.PI / 2), false), null);
-  assert.equal(
-    airportCrossing(car(690, 17, Math.PI / 2), true),
-    null,
-    "the Bromo lane is separate",
-  );
-  assert.equal(airportCrossing(car(690, AIRPORT_LANE_Z, -Math.PI / 2), true), null);
+  assert.equal(airportCrossing(lane, false, true), null);
+  assert.equal(airportCrossing(lane, true, false), null, "Bromo stays the default");
+  assert.equal(airportCrossing(car(690, 17, -Math.PI / 2), true, true), null);
   const out = airportCrossing(car(2935, -3050, -Math.PI / 2), true);
   assert.ok(out && !inAirport(out.x, out.z) && out.x < 700);
   assert.equal(airportCrossing(car(2935, -3050, Math.PI / 2), true), null);

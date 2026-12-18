@@ -546,8 +546,8 @@ function ParkedVehicle({ vehicle: v, bromo = false }: { vehicle: RideVehicle; br
         p.speed = Math.min(p.speed, limit);
       }
       const through =
-        tollCrossing(p, tollCar(v)) ??
         airportCrossing(p, tollCar(v)) ??
+        tollCrossing(p, tollCar(v)) ??
         driveThroughGate(v, p, ojekTripTarget()?.gang);
       if (through) {
         steering.current = 0;

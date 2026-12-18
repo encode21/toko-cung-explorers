@@ -1,3 +1,4 @@
+import { create } from "zustand";
 import type { RidePose } from "../vehicles/model";
 
 /** Bandara Soekarno-Hatta: a separate scene east of the city. Must match WorldCharters::AIRPORT_STAIRS. */
@@ -12,14 +13,19 @@ export function inAirport(x: number, z: number) {
   return Math.abs(x - 3000) <= 600 && Math.abs(z + 3000) <= 700;
 }
 
-/** Cawang slip lane (eastbound, left of the Bromo toll lane), and the matching exit lane. */
-export const AIRPORT_LANE_Z = 9.5;
+/** The driver picks the destination at the single Cawang toll lane (z 17): Bromo by default. */
+export const useTollRoute = create<{ airport: boolean }>(() => ({ airport: false }));
 const ENTRY_CAR = { x: 2960, y: 0, z: -3030, yaw: Math.PI / 2, speed: 0, gang: null } as const;
 const EXIT_X = 2940;
-export function airportCrossing(p: RidePose, personal: boolean): RidePose | null {
+/** Checked before the Bromo crossing, so the Bromo lane carries on to Pakis unless Bandara is picked. */
+export function airportCrossing(
+  p: RidePose,
+  personal: boolean,
+  airport = useTollRoute.getState().airport,
+): RidePose | null {
   if (!personal) return null;
   const vx = Math.sin(p.yaw) * p.speed;
-  if (p.x >= 682 && p.x < 700 && Math.abs(p.z - AIRPORT_LANE_Z) < 2.8 && vx > 0)
+  if (airport && p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
     return { ...ENTRY_CAR };
   if (inAirport(p.x, p.z) && p.x <= EXIT_X && Math.abs(p.z + 3050) < 6 && vx < 0)
     return { x: 676, y: 0, z: 23, yaw: -Math.PI / 2, speed: 0, gang: null };
