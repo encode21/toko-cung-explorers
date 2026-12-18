@@ -1,10 +1,13 @@
 import { useBromoTrip } from "@/game/bromo/trip";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigation } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { routes, landmarks } from "@/game/bromo/model";
 import { useMobility } from "@/game/mobility/store";
+import { resumeBromo } from "@/game/mountain/store";
+import { connectionId, useChannels } from "@/net/channel-store";
+import { worldRequest } from "@/services/world/client";
 import { GameButton } from "../game-ui/GamePanel";
 import "./bromo-map.css";
 
@@ -43,6 +46,19 @@ export function BromoMap({ current }: { current: string }) {
   const player = useGame((s) => s.playerPos);
   const vehicleId = useBromoTrip((s) => s.vehicleId);
   const vehicle = useMobility((s) => s.vehicles?.find((v) => v.id === vehicleId));
+  const room = useChannels((s) => s.lease?.channel);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (current !== "city" || !room) return;
+    let live = true;
+    worldRequest<{ saved: boolean }>("bromo", { action: "saved", room, connectionId })
+      .then((r) => live && setSaved(r.saved))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [current, room]);
   const [px, pz] = project(player[0], player[2]);
   const parked = vehicle && project(vehicle.pose.x, vehicle.pose.z);
   return (
@@ -67,6 +83,23 @@ export function BromoMap({ current }: { current: string }) {
             }}
           >
             <Navigation size={16} /> Arah ke gerbang
+          </GameButton>
+        )}
+        {current === "city" && saved && (
+          <GameButton
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              resumeBromo()
+                .catch((e) =>
+                  useGame
+                    .getState()
+                    .setToast(e instanceof Error ? e.message : "Belum bisa lanjut ke Bromo."),
+                )
+                .finally(() => setBusy(false));
+            }}
+          >
+            <Navigation size={16} /> Lanjut ke Bromo
           </GameButton>
         )}
         <div>

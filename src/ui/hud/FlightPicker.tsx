@@ -12,7 +12,7 @@ import {
 import { Speedometer } from "./VehicleHud";
 import { GameButton, GameModal } from "../game-ui/GamePanel";
 import { RENTAL_FEE, type Pilot } from "@/game/mountain/flights";
-import { useMountain, bookFlight, chooseYacht } from "@/game/mountain/store";
+import { useMountain, bookFlight, chooseYacht, BROMO_FARE } from "@/game/mountain/store";
 import { useMobility, mobilityNow } from "@/game/mobility/store";
 import { useGame } from "@/state/game-store";
 import { connectionId } from "@/net/channel-store";
@@ -112,6 +112,16 @@ export function FlightPicker({ from }: { from: WorldLocation }) {
             Sewa · Rp{RENTAL_FEE.toLocaleString("id-ID")}
           </GameButton>
         </section>
+        {city && (
+          <section>
+            <MountainSnow aria-hidden size={36} />
+            <h3>Pos Jemplang, Bromo</h3>
+            <p>Terbang langsung ke Pos Jemplang di kaki Bromo.</p>
+            <GameButton data-flight-bromo disabled={busy} onClick={() => void bookFlight("bromo")}>
+              Terbang · Rp{BROMO_FARE.toLocaleString("id-ID")}
+            </GameButton>
+          </section>
+        )}
       </div>
       {busy && <p role="status">Menghubungi helipad…</p>}
       {error && (

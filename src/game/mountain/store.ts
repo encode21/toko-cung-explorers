@@ -262,7 +262,35 @@ type Receipt = {
   serverTime: number;
   kas: { cash: number | null; savings: number };
 };
-export async function bookFlight(action: "shuttle" | "rent") {
+type BromoLanding = { scene: "bromo"; checkpoint: true; position: [number, number, number] };
+export const BROMO_FARE = 200000;
+/** Load the Bromo scene and place the player at the server-authorized landing. */
+async function enterBromo(landing: BromoLanding) {
+  const lease = useChannels.getState().lease;
+  if (!lease) return;
+  const { loadBromo } = await import("@/game/bromo/model");
+  await loadBromo();
+  const { applyResume } = await import("@/game/player/resume");
+  await applyResume({ ...lease, visit: undefined, resume: landing });
+  useHud.getState().setSheet(null);
+}
+
+/** "Lanjut ke Bromo": resume the saved Bromo trip from Jakarta. */
+export async function resumeBromo() {
+  const session = await syncMobilityPosition();
+  const blocked = activityBlock();
+  if (!session || blocked) throw new Error(blocked ?? "Tunggu posisi tersambung, lalu coba lagi.");
+  const { landing } = await worldRequest<{ landing: BromoLanding }>("bromo", {
+    action: "resume",
+    room: session.channel,
+    connectionId: session.connectionId,
+  });
+  if (session.channel !== useChannels.getState().lease?.channel) return;
+  await enterBromo(landing);
+  useGame.getState().setToast("Lanjut ke Bromo.");
+}
+
+export async function bookFlight(action: "shuttle" | "rent" | "bromo") {
   const order = useMountain.getState().boarding;
   if (!order || order.busy || useMountain.getState().flight) return;
   const { from, requestId } = order;
@@ -273,12 +301,16 @@ export async function bookFlight(action: "shuttle" | "rent") {
     if (useMountain.getState().boarding !== ticket) return;
     if (!session || activityBlock() || !nearHelicopter(from))
       throw new Error("Dekati pintu helikopter dan pastikan koneksi aktif.");
-    const receipt = await worldRequest<Receipt>("flights", {
+    const receipt = await worldRequest<Receipt & { landing: BromoLanding }>("flights", {
       ...session,
       action,
       from,
       requestId,
-      ...(action === "rent" ? { fare: RENTAL_FEE } : {}),
+      ...(action === "rent"
+        ? { fare: RENTAL_FEE }
+        : action === "bromo"
+          ? { fare: BROMO_FARE }
+          : {}),
     });
     if (
       useMountain.getState().boarding !== ticket ||
@@ -302,6 +334,12 @@ export async function bookFlight(action: "shuttle" | "rent") {
           }
         : {},
     );
+    if (action === "bromo") {
+      useMountain.setState({ boarding: null });
+      playMountainCue("flight", 1);
+      await enterBromo(receipt.landing);
+      return;
+    }
     useMobility.setState({ helicopter: lease, vertical: 0 });
     const pilot = pilotAt(from, requestId, lease.expiresAt - receipt.serverTime);
     resetSummitTracking();
