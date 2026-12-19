@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import { batchCuller, gridCells } from "../src/game/world/batch-culler.ts";
+
+const parts = Array.from({ length: 1200 }, (_, i) => ({
+  p: [(i % 40) * 30 - 600, 1, Math.floor(i / 40) * 40 - 600],
+  s: [i % 7 === 0 ? 60 : 1, 2, 1],
+  i,
+}));
+function setup(castShadow) {
+  const cells = gridCells(parts, 64);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), undefined, parts.length);
+  mesh.castShadow = castShadow;
+  const o = new THREE.Object3D();
+  cells.flat().forEach((part, n) => {
+    o.position.set(...part.p);
+    o.scale.set(...part.s);
+    o.updateMatrix();
+    mesh.setMatrixAt(n, o.matrix);
+    mesh.setColorAt(n, new THREE.Color(part.i, 0, 0));
+  });
+  return { mesh, cull: batchCuller(mesh, cells, Math.sqrt(3) / 2) };
+}
+/** Part index -> drawn position, read back from the buffers the GPU gets. */
+function drawn(mesh) {
+  const found = new Map();
+  for (let n = 0; n < mesh.count; n++) {
+    const at = mesh.instanceMatrix.array.slice(n * 16 + 12, n * 16 + 15);
+    found.set(mesh.instanceColor.array[n * 3], [...at]);
+  }
+  return found;
+}
+
+test("culled batches keep every part the camera can see, with its own place and colour", () => {
+  const { mesh, cull } = setup(false);
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 420);
+  const frustum = new THREE.Frustum();
+  const box = new THREE.Box3();
+  for (let step = 0; step < 24; step++) {
+    camera.position.set(step * 40 - 480, 4, step * 13 - 100);
+    camera.rotation.y = step * 0.9;
+    cull(camera);
+    const shown = drawn(mesh);
+    assert.equal(shown.size, mesh.count, "no part drawn twice");
+    assert.ok(mesh.count < parts.length / 2, `still draws ${mesh.count} of ${parts.length}`);
+    for (const [i, at] of shown) assert.deepEqual(at, parts[i].p);
+    frustum.setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    for (const { p, s, i } of parts) {
+      box.setFromCenterAndSize(new THREE.Vector3(...p), new THREE.Vector3(...s));
+      if (frustum.intersectsBox(box)) assert.ok(shown.has(i), `part ${i} vanished from view`);
+    }
+  }
+});
+
+test("shadow casters near the camera stay drawn when they are behind it", () => {
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 420);
+  const { mesh, cull } = setup(true);
+  cull(camera);
+  const shown = drawn(mesh);
+  for (const { p, i } of parts)
+    if (Math.hypot(p[0], p[2]) < 80) assert.ok(shown.has(i), `caster ${i} lost its shadow`);
+});
+
+test("a still camera does not upload the buffers again", () => {
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 420);
+  const { mesh, cull } = setup(false);
+  cull(camera);
+  const version = mesh.instanceMatrix.version;
+  cull(camera);
+  assert.equal(mesh.instanceMatrix.version, version);
+});

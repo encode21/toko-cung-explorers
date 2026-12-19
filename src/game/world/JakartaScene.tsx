@@ -5,7 +5,7 @@ import { Monas } from "@/game/venues/Monas";
 import { useEffect, useMemo } from "react";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import * as THREE from "three";
-import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { naturalGroundMaterial } from "./natural-ground";
 import {
   BLOK_M,
@@ -496,6 +496,8 @@ export function Jakarta() {
   const ground = useMemo(() => naturalGroundMaterial(), []);
   const roads = useMemo(roadParts, []);
   const street = useMemo(streetParts, []);
+  // Same box, material and shadows: one batch instead of two.
+  const kerbside = useMemo(() => roads.median.concat(street.poles), [roads, street]);
   const groundParts = useMemo(
     () => GROUND.map((b) => flat(b, GROUND_Y - 0.4, GROUND_Y, "#ffffff")),
     [],
@@ -508,11 +510,10 @@ export function Jakarta() {
       <OutdoorBatch items={roads.asphalt} material={asphaltMaterial} shadows={false} />
       <OutdoorBatch items={roads.walks} material={walkMaterial} shadows={false} />
       <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
-      <OutdoorBatch items={roads.marks} shadows={false} />
-      <OutdoorBatch items={roads.median} />
+      <CulledOutdoorBatch items={roads.marks} shadows={false} />
       <VisitorParking />
       <Shrubs items={roads.shrubs} />
-      <OutdoorBatch items={street.poles} />
+      <CulledOutdoorBatch items={kerbside} />
       <StreetLamps lamps={street.lamps} />
       <BoulevardTrees items={street.trees} />
       <JakartaBuildings />

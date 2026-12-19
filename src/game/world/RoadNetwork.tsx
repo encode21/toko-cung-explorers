@@ -9,7 +9,7 @@ import { ASPHALT_CONTOURS, WALK_CONTOURS, DRIVE_CONTOURS, ROAD_STYLE } from "./r
 import { contourEdges } from "./road-geometry";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import {
   ROADS,
   ROAD_SEGMENTS,
@@ -195,7 +195,7 @@ export function RoadNetwork() {
       </RigidBody>
       <OutdoorBatch items={surfaces} shadows={false} />
       <OutdoorBatch items={markings} shadows={false} />
-      <OutdoorBatch items={curbs} shape="bevel" shadows={false} />
+      <CulledOutdoorBatch items={curbs} shape="bevel" shadows={false} />
       {debug && <OutdoorBatch items={debugParts} shadows={false} />}
       <Text position={[-9, 0.075, 9.7]} rotation-x={-Math.PI / 2} fontSize={0.48} color="#fff1d4">
         PARKIR

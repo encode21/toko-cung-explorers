@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { mobilityNow } from "../mobility/store";
 import { registerFixtures, useFalls, type Fall, type Fixture, type Lamp } from "./roadside";
-import { OutdoorBatch } from "./OutdoorBatch";
+import { CulledOutdoorBatch, OutdoorBatch } from "./OutdoorBatch";
 
 export function Falling({
   base,
@@ -45,7 +45,7 @@ export function StreetLamps({ lamps }: { lamps: Lamp[] }) {
   );
   return (
     <>
-      <OutdoorBatch items={parts} />
+      <CulledOutdoorBatch items={parts} />
       {lamps
         .filter((l) => byId.has(l.base.id))
         .map(({ base, parts }) => (

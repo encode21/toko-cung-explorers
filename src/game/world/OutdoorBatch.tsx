@@ -1,8 +1,10 @@
 /** @jsxImportSource @/game/jsx */
 import { useOwnedInstancedMesh } from "@/game/engine/use-owned-instanced-mesh";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { createBeveledBox } from "../assets/bevel-geometry";
 import * as THREE from "three";
+import { batchCuller, gridCells } from "./batch-culler";
 export type OutdoorPart = {
   p: [number, number, number];
   s: [number, number, number];
@@ -68,5 +70,30 @@ export function OutdoorBatch({
       receiveShadow
       dispose={null}
     />
+  );
+}
+
+/** City-wide batch: still one draw call, but cells outside the view are not drawn. */
+export function CulledOutdoorBatch({
+  items,
+  cell = 64,
+  ...batch
+}: Parameters<typeof OutdoorBatch>[0] & { cell?: number }) {
+  const group = useRef<THREE.Group>(null);
+  const cull = useRef<ReturnType<typeof batchCuller>>(null);
+  const cells = useMemo(() => gridCells(items, cell), [items, cell]);
+  const sorted = useMemo(() => cells.flat(), [cells]);
+  // Child layout effects run first, so the batch already holds every instance here.
+  useLayoutEffect(() => {
+    const mesh = group.current!.children[0] as THREE.InstancedMesh;
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    const { center, radius } = mesh.geometry.boundingSphere!;
+    cull.current = batchCuller(mesh, cells, center.length() + radius);
+  }, [cells]);
+  useFrame(({ camera }) => cull.current?.(camera));
+  return (
+    <group ref={group}>
+      <OutdoorBatch items={sorted} {...batch} />
+    </group>
   );
 }
