@@ -1,6 +1,4 @@
 /** @jsxImportSource @/game/jsx */
-import { SHOP_WALK_Z } from "../world/halte-jpo";
-import { CITY_WALKERS } from "../traffic/city-routes";
 import { mobilityNow } from "@/game/mobility/store";
 import { PersonCollider } from "@/game/physics/PersonCollider";
 import { useNpcImpact } from "@/game/traffic/useNpcImpact";
@@ -111,69 +109,6 @@ export function Passers({
   );
 }
 
-// Seconds on the shared mobility clock keep positions consistent across clients and LOD remounts.
-const walkers: Passer[] = [
-  {
-    id: "street-west",
-    avatar: "npc-pedestrian-1",
-    from: [-76, 12.5],
-    to: [-36, 12.5],
-    speed: 1.25,
-    offset: 5,
-  },
-  {
-    id: "street-shop",
-    avatar: "npc-shopper-2",
-    from: [-9, SHOP_WALK_Z],
-    to: [12, SHOP_WALK_Z],
-    speed: 1.1,
-    offset: 9,
-  },
-  {
-    id: "street-south",
-    avatar: "npc-hijab-a",
-    from: [-21, 27.5],
-    to: [10, 27.5],
-    speed: 1.35,
-    offset: 14,
-  },
-  {
-    id: "street-east",
-    avatar: "npc-pedestrian-2",
-    from: [28, 12.5],
-    to: [65, 12.5],
-    speed: 1.2,
-    offset: 19,
-  },
-  {
-    id: "street-market",
-    avatar: "npc-shopper-1",
-    from: [79, 12.5],
-    to: [130, 12.5],
-    speed: 1.3,
-    offset: 12,
-  },
-  // Start during the pedestrian phase at 61s, cross in ten seconds and wait for the next cycle.
-  {
-    id: "street-crossing",
-    avatar: "npc-courier",
-    from: [15, 12.5],
-    to: [15, 27.5],
-    speed: 1.5,
-    offset: 26,
-    pause: 77,
-  },
-  {
-    id: "market-crossing",
-    avatar: "npc-hijab-b",
-    from: [104, 27.5],
-    to: [104, 12.5],
-    speed: 1.5,
-    offset: 24,
-    pause: 77,
-  },
-];
-
 const posts: Passer[] = [
   [-149, -665],
   [-408, -42],
@@ -188,16 +123,16 @@ const posts: Passer[] = [
   street: true,
   yaw: i === 0 ? -2.1 : 1.6,
 }));
-const streetRoutes = [...posts, ...walkers.map((p) => ({ ...p, street: true })), ...CITY_WALKERS];
 
-export function StreetPedestrians() {
+/** Police at their posts. Ordinary walkers were removed from the streets on purpose. */
+export function StreetPolice() {
   const [near, setNear] = useState<Passer[]>([]);
   const checkAt = useRef(0);
   useFrame(({ clock }) => {
     if (clock.elapsedTime < checkAt.current) return;
     checkAt.current = clock.elapsedTime + 0.4;
     const [x, , z] = useGame.getState().playerPos;
-    const next = streetRoutes.filter((p) => {
+    const next = posts.filter((p) => {
       const dx = x - (p.from[0] + p.to[0]) / 2;
       const dz = z - (p.from[1] + p.to[1]) / 2;
       return dx * dx + dz * dz < 78 * 78;

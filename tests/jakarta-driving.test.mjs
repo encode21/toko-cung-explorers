@@ -32,7 +32,7 @@ import {
   brtLane,
   sameLine,
 } from "../src/game/world/transjakarta.ts";
-import { CITY_ROUTES, CITY_WALKERS, isPatrol } from "../src/game/traffic/city-routes.ts";
+import { CITY_ROUTES, isPatrol } from "../src/game/traffic/city-routes.ts";
 import {
   fixture,
   registerFixtures,
@@ -261,13 +261,6 @@ test("all median JPO landings meet sidewalks without obstructing roads, walkers 
         JAKARTA_SIDEWALKS.some((w) => intersects(w, base, 0.1)),
         id,
       );
-      for (const {
-        from: [a, b],
-        to: [u, v],
-      } of CITY_WALKERS) {
-        const path = rect((a + u) / 2, (b + v) / 2, Math.abs(u - a) + 0.4, Math.abs(v - b) + 0.4);
-        assert(!intersects(path, base), id + " pedestrians clear stairs");
-      }
     }
   }
 });

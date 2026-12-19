@@ -17,6 +17,8 @@ import { Rainbow } from "@/game/weather/Rainbow";
 import { useGang } from "@/game/gang/store";
 import { HomeScene } from "@/game/home/HomeScene";
 import { OutdoorLocations } from "./OutdoorLocations";
+import { VehicleWarmup } from "@/game/assets/cars/VehicleWarmup";
+import { cityVehiclesWarm, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { failWorldEntry, useSceneTravel } from "./use-scene-travel";
 import {
   markLocationReady,
@@ -138,14 +140,22 @@ function ReleasedLocation() {
   }, [id]);
   return null;
 }
-function LocationReady({ sceneKey }: { sceneKey: string }) {
+/** A slow download must not lock players out: the cars then load on the road as before. */
+const WARMUP_LIMIT_MS = 20_000;
+function LocationReady({ sceneKey, city }: { sceneKey: string; city: boolean }) {
   const stepped = useRef(false);
+  const readyAt = useRef(0);
   useAfterPhysicsStep(() => {
     stepped.current = true;
   });
   useFrame(() => {
     if (!stepped.current || !markLocationReady(sceneKey)) return;
-    if (!useChannels.getState().sceneReady) useChannels.setState({ sceneReady: true });
+    if (city && !useVehicleWarmup.getState().scene) useVehicleWarmup.setState({ scene: true });
+    if (!useChannels.getState().sceneReady) {
+      readyAt.current ||= performance.now();
+      if (!city || cityVehiclesWarm() || performance.now() - readyAt.current > WARMUP_LIMIT_MS)
+        useChannels.setState({ sceneReady: true });
+    }
     const loader = useLoader.getState().loader;
     if (loader?.mode === "scene")
       sceneRendered(loader.id, sceneKey, Boolean(useGame.getState().pendingTeleport));
@@ -373,7 +383,7 @@ export function GameCanvas() {
                         <TownEventMarkers />
                       </StoreInteriorVisibility>
                     )}
-                    <LocationReady sceneKey={place.key} />
+                    <LocationReady sceneKey={place.key} city={city} />
                   </group>
                   <Player />
                   {(city || gang) && <BusCollider />}
@@ -407,6 +417,7 @@ export function GameCanvas() {
             </>
           )}
         </Suspense>
+        <VehicleWarmup />
         <BusRide
           service={
             !runtime || !(city || gang)

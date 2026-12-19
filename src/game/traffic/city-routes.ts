@@ -1,9 +1,8 @@
 import { roadEdge } from "../world/transjakarta.ts";
 import { HI } from "../world/bundaran-hi.ts";
-import { JAKARTA_ROADS, JAKARTA_WALKS } from "../world/jakarta.ts";
+import { JAKARTA_ROADS } from "../world/jakarta.ts";
 import { pathLength, type TrafficLane } from "../world/outdoor-layout.ts";
 import { smoothRoadPath } from "../world/road-path.ts";
-import type { Passer } from "../npc/Passers";
 
 // West, north, east, south streets. Four left turns keep traffic in the kerb lane,
 // clear of the busway and the elevated stretch of Gatot Subroto over Sudirman.
@@ -92,39 +91,3 @@ export function nearCircuit(r: (typeof CITY_ROUTES)[number], x: number, z: numbe
     Math.min(x - r.left, r.right - x, z - r.top, r.bottom - z) < margin
   );
 }
-
-// Sidewalk bounds are already split at junctions and flyovers. Leave both ends clear.
-const looks = [
-  "npc-shopper-1",
-  "npc-pedestrian-2",
-  "npc-hijab-a",
-  "npc-shopper-2",
-  "npc-pedestrian-1",
-  "npc-hijab-b",
-];
-export const CITY_WALKERS: Passer[] = JAKARTA_WALKS.flatMap(
-  ({ bounds: b, axis, side, road }, i) => {
-    const alongX = axis === "x";
-    const length = alongX ? b.maxX - b.minX : b.maxZ - b.minZ;
-    const width = alongX ? b.maxZ - b.minZ : b.maxX - b.minX;
-    if (length < 22 || width < 1.5) return [];
-    const count = Math.ceil(length / 72);
-    const mid = alongX ? (b.minX + b.maxX) / 2 : (b.minZ + b.maxZ) / 2;
-    const stairs = road.id === "sudirman" || roadEdge(road, side, mid) > road.width / 2;
-    const point = (t: number): [number, number] => {
-      const shift = side * (stairs ? 1.38 : width > 3 ? -0.4 : -0.17);
-      return alongX
-        ? [b.minX + t, (b.minZ + b.maxZ) / 2 + shift]
-        : [(b.minX + b.maxX) / 2 + shift, b.minZ + t];
-    };
-    return Array.from({ length: count }, (_, k) => ({
-      id: `walk-${i}-${k}`,
-      street: true,
-      avatar: looks[(i * 5 + k) % looks.length]!,
-      from: point((length * k) / count + 2),
-      to: point((length * (k + 1)) / count - 2),
-      speed: 1.05 + ((i + 3 * k) % 6) * 0.09,
-      offset: i * 13 + k * 7,
-    }));
-  },
-);

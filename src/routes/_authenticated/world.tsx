@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { EXPLORER_URL } from "@/game/avatar/explorer-rig";
+import { CITY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { GameCanvas } from "@/game/engine/GameCanvas";
 import { GameUi } from "@/ui/GameUi";
 import { TravelLoader } from "@/ui/hud/TravelLoader";
@@ -33,9 +34,10 @@ export const Route = createFileRoute("/_authenticated/world")({
   component: WorldPage,
 });
 function WorldPage() {
-  // Start the player avatar download during intro/lobby so it is cached when the world opens.
+  // Start the player avatar and city vehicle downloads during intro/lobby so they are cached when the world opens.
   useEffect(() => {
     useGLTF.preload(EXPLORER_URL);
+    for (const { url } of CITY_VEHICLES) useGLTF.preload(url, false);
   }, []);
   const studioSplashActive = useStudioSplashActive();
   const introDismissed = useIntro((s) => s.dismissed);
@@ -60,6 +62,8 @@ function WorldPage() {
   const lease = useChannels((s) => s.lease);
   const playing = useChannels((s) => s.playing);
   const sceneReady = useChannels((s) => s.sceneReady);
+  const warming = useVehicleWarmup((s) => s.scene);
+  const warmed = useVehicleWarmup((s) => s.done);
   const connectionError = useNet((s) => s.connectionError);
   const joining = useChannels((s) => s.busy);
   const profile = useProfile((s) => s.profile);
@@ -150,10 +154,24 @@ function WorldPage() {
                     ? "Menyiapkan profil…"
                     : lease.channel.startsWith("DNG-")
                       ? "Memasuki Principal Dungeon…"
-                      : "Memuat dunia…"
+                      : warming
+                        ? `Menyiapkan kendaraan ${warmed}/${CITY_VEHICLES.length}…`
+                        : "Memuat dunia…"
                 }
                 error={connectionError}
               >
+                {warming && (
+                  <div
+                    className="entry-progress"
+                    role="progressbar"
+                    aria-label="Menyiapkan kendaraan"
+                    aria-valuemin={0}
+                    aria-valuemax={CITY_VEHICLES.length}
+                    aria-valuenow={warmed}
+                  >
+                    <span style={{ width: `${(warmed / CITY_VEHICLES.length) * 100}%` }} />
+                  </div>
+                )}
                 {(slow || connectionError) && (
                   <div className="entry-start-actions">
                     {connectionError && (

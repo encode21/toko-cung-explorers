@@ -6,7 +6,7 @@ import { PoliceCheckpoint, PoliceTrim } from "./PoliceScene";
 import { CITY_ROUTES, isPatrol, nearCircuit } from "./city-routes";
 import { AMBIENT_FLEET } from "./fleet";
 import { repairVehicle, useDents } from "../vehicles/damage";
-import { StreetPedestrians } from "../npc/Passers";
+import { StreetPolice } from "../npc/Passers";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { mobilityNow, useMobility } from "../mobility/store";
 import { crossingStopGap } from "./crossing-stop";
@@ -674,7 +674,7 @@ export function TrafficSystem() {
   return (
     <>
       <TrafficPublisher />
-      <StreetPedestrians />
+      <StreetPolice />
       <PoliceCheckpoint />
       <CityTraffic />
       {AMBIENT_FLEET.map(({ lane, ...car }) => (

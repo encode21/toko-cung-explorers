@@ -33,6 +33,7 @@ const compiled = ts.transpileModule(source, {
 // and Three mixer; control only React lifecycle and unrelated world services.
 function harness() {
   const effects = [],
+    layoutEffects = [],
     frames = [];
   const animation = { current: undefined },
     speed = { current: 0 };
@@ -45,6 +46,7 @@ function harness() {
       useRef: (current) => ({ current }),
       useMemo: (factory) => factory(),
       useEffect: (effect) => effects.push(effect),
+      useLayoutEffect: (effect) => layoutEffects.push(effect),
     },
     three: T,
     "@react-three/drei": { useGLTF: () => asset },
@@ -93,8 +95,10 @@ function harness() {
     animation,
     speed,
     mount: () => {
-      cleanups = effects.map((effect) => effect());
+      cleanups = [...layoutEffects, ...effects].map((effect) => effect());
     },
+    /** What React guarantees before the first frame is drawn. */
+    layout: () => layoutEffects.forEach((effect) => effect()),
     cleanup: () => {
       for (const cleanup of cleanups) cleanup?.();
     },
@@ -146,4 +150,15 @@ test("an equipped wing pair follows the live vehicle animation through a remount
     }
     h.cleanup();
   }
+});
+
+test("only the equipped back item is visible on the first drawn frame", () => {
+  const h = harness();
+  const items = h.rig.scene.getObjectByName("Socket_back").children;
+  assert.ok(items.filter((item) => item.visible).length > 1, "the GLB ships every item visible");
+  h.layout();
+  assert.deepEqual(
+    items.filter((item) => item.visible).map((item) => item.name),
+    items.map((item) => item.name).filter((name) => name === DEFAULT_EXPLORER.back),
+  );
 });

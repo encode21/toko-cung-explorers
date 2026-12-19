@@ -13,7 +13,7 @@ import { createSelfiePose } from "@/game/photo/selfie-pose";
 import { usePhoto } from "@/game/photo/photo-store";
 import { useHud } from "@/state/hud-store";
 import { isSwimAnimation } from "./swim-clips";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as T from "three";
@@ -58,15 +58,19 @@ export function ExplorerAvatar({
     velocity = useRef(0),
     walking = useRef(false),
     running = useRef(false);
-  useEffect(() => {
+  // The GLB ships every wardrobe item visible: dress the rig before its first frame is drawn.
+  useLayoutEffect(() => {
     rig.apply(avatar?.explorer ?? DEFAULT_EXPLORER, silhouette, {
       hair: avatar?.hair ?? "short",
       expression: avatar?.expression ?? "smile",
     });
   }, [rig, avatar?.explorer, avatar?.hair, avatar?.expression, silhouette]);
-  useEffect(() => attachMountainOutfit(rig.scene, mountainOutfit, true), [rig, mountainOutfit]);
+  useLayoutEffect(
+    () => attachMountainOutfit(rig.scene, mountainOutfit, true),
+    [rig, mountainOutfit],
+  );
   const riderGear = useRiderGear(dancePlayerId);
-  useEffect(
+  useLayoutEffect(
     () => attachRiderGear(rig.scene, riderGear, true),
     [
       rig,

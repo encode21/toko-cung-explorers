@@ -237,6 +237,25 @@
   margin-top: 12px;
 }
 
+.entry-progress {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #102b3a99;
+}
+
+.entry-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #ffa415;
+  transition: width 240ms ease-out;
+}
+
+.entry-title-menu > .entry-progress + .entry-start-actions {
+  margin-top: 12px;
+}
+
 .entry-loading-overlay {
   position: absolute;
   inset: 0;
