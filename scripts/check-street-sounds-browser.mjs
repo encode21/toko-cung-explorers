@@ -18,13 +18,10 @@ try {
   const results = await page.evaluate(async (url) => {
     const { createStreetSounds } = await import(url);
     const results = [];
-    for (const cue of ["carPass", "horn", "chatter"]) {
+    for (const cue of ["chatter"]) {
       for (const stopped of [false, true]) {
         const ctx = new OfflineAudioContext(2, 24000 * 7, 24000);
-        const noise = ctx.createBuffer(1, 24000 * 7, 24000);
-        const data = noise.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-        const sounds = createStreetSounds(ctx, ctx.destination, noise);
+        const sounds = createStreetSounds(ctx, ctx.destination);
         sounds[cue]();
         if (stopped) sounds.stop();
         const rendered = await ctx.startRendering();
@@ -54,11 +51,11 @@ try {
       assert(result.energy > 0.01, `${result.cue}: audible output`);
       assert(result.peak < 0.6, `${result.cue}: headroom for the ambience mix`);
       assert(result.tail < 0.00001, `${result.cue}: voice ends without a stuck source`);
-      if (result.cue !== "horn") assert(result.stereo > 0.001, `${result.cue}: spatial separation`);
+      assert(result.stereo > 0.001, `${result.cue}: spatial separation`);
     }
   }
   console.log(
-    "PASS: cars, horns and chatter produce finite stereo audio, keep mix headroom, end cleanly, and cancel on area changes (6 renders).",
+    "PASS: chatter produces finite stereo audio, keeps mix headroom, ends cleanly, and cancels on area changes (2 renders).",
   );
 } finally {
   await browser.close();

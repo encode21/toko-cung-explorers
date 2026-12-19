@@ -93,3 +93,7 @@ Semua jip memakai model Jeep Wrangler Rubicon dari Vecarz (CC BY-NC-SA 4.0, **no
 ```bash
 npx gltf-transform optimize in.glb out.glb --compress meshopt --simplify true --simplify-ratio 0.3 --simplify-error 0.0006 --texture-compress webp --texture-size 512 --palette false
 ```
+
+**Lalu lintas tol.** `toll-cars.ts` menjalankan mobil NPC dari arah Jakarta ke Jemplang lalu kembali, mengikuti jam bersama. Kecepatan 72 km/jam di tol, 18 km/jam di Gerbang Tol Pakis, dan 40 km/jam di jalan gunung. `TollCars.tsx` hanya menggambar mobil terdekat (12, atau 6 di HP) dan menahannya bila ada pemain atau kendaraan di depan. Marka dan tekstur aspal dibuat di `shadeRoad()` (`sand-material.ts`). Uji gambar: `node scripts/check-bromo-scene.mjs tol-aspal mobil-tol mobil-gunung`.
+
+**Suara.** Angin, gemuruh kawah, burung di ladang dan jangkrik malam diatur di `audio/city-ambience.ts`; daftar suara per lokasi ada di `PLACE_SOUND` (`audio/ambience-levels.ts`).

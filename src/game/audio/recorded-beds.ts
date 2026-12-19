@@ -1,4 +1,4 @@
-/** Recorded music and ambient loops, including the CC0 shore mix documented in water/LICENSE.md. */
+/** Recorded music and ambient loops. CC0 sources: water/LICENSE.md and ambience/LICENSE.md. */
 const PATHS = [
   "music/bgm-day",
   "music/bgm-night",
@@ -7,22 +7,36 @@ const PATHS = [
   "ambience/park-birds",
   "ambience/surf",
 ] as const;
-export type BedName = (typeof PATHS)[number];
+/** Loops for one kind of place, fetched on the first visit. */
+export type PlaceBed =
+  | "ambience/lrt-cabin"
+  | "ambience/crowd"
+  | "ambience/padel"
+  | "ambience/zoo"
+  | "ambience/airport"
+  | "ambience/bromo-wind";
+export type BedName = (typeof PATHS)[number] | PlaceBed;
 
 const buffers = new Map<BedName, AudioBuffer>();
 let loading: Promise<void> | undefined;
 
 export function preloadRecordedBeds(ctx: BaseAudioContext) {
-  return (loading ??= Promise.all(
-    PATHS.map(async (path) => {
-      try {
-        const response = await fetch(`/assets/audio/${path}.mp3`);
-        if (response.ok) buffers.set(path, await ctx.decodeAudioData(await response.arrayBuffer()));
-      } catch {
-        /* Optional. */
-      }
-    }),
-  ).then(() => {}));
+  return (loading ??= Promise.all(PATHS.map((path) => load(ctx, path))).then(() => {}));
+}
+async function load(ctx: BaseAudioContext, path: BedName) {
+  try {
+    const response = await fetch(`/assets/audio/${path}.mp3`);
+    if (response.ok) buffers.set(path, await ctx.decodeAudioData(await response.arrayBuffer()));
+  } catch {
+    /* Optional. */
+  }
+}
+const requested = new Set<BedName>();
+/** Starts the download once; the bed can start as soon as `hasBed` says so. */
+export function requestBed(ctx: BaseAudioContext, path: PlaceBed) {
+  if (requested.has(path)) return;
+  requested.add(path);
+  void load(ctx, path);
 }
 
 export const hasBed = (name: BedName) => buffers.has(name);

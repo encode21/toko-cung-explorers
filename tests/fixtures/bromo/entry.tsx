@@ -11,6 +11,7 @@ import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { Rain } from "@/game/weather/Rain";
 import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { convoy, convoyAt, convoyTravel } from "@/game/bromo/convoy";
+import { tollCarAt, tollCars, tollTravel } from "@/game/bromo/toll-cars";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { TollGate } from "@/game/bromo/TollGate";
 import { obstacles, rocks } from "@/game/bromo/track";
@@ -171,6 +172,17 @@ function convoyEye(): [Point, Point] {
   ];
   return [at(9, 5.5, 2.4), at(0, 0, 1.2)];
 }
+/** Stand ahead of the toll car that will be closest to `z` when the still is taken. */
+function tollEye(z: number): [Point, Point] {
+  const spots = tollCars.map((c) => tollCarAt(tollTravel(c, mobilityNow() / 1000 + 5), c.inner));
+  const p = spots.reduce((a, b) => (Math.abs(a.z - z) < Math.abs(b.z - z) ? a : b));
+  const at = (ahead: number, side: number, up: number): Point => [
+    p.x + ahead * Math.sin(p.yaw) + side * Math.cos(p.yaw),
+    up,
+    p.z + ahead * Math.cos(p.yaw) - side * Math.sin(p.yaw),
+  ];
+  return [at(16, 3.4, 3), at(0, 0, 0.8)];
+}
 // Someone on the kopi bench, drinking, and someone just sitting.
 function Guests() {
   return [0, 3].map((i) => {
@@ -256,6 +268,7 @@ if (preset && !driving) {
   if (climbing) rockView();
   else if (typeof to === "number") qa.bromoRide(to, name.startsWith("kuda-turun"));
   else if (from && to) qa.bromoView(from, to);
+  else if (name.startsWith("mobil-")) qa.bromoView(...tollEye(name === "mobil-tol" ? 2800 : 900));
   else qa.bromoView(...(name === "konvoi" ? convoyEye() : qa.bromoObstacle(name)));
 }
 createRoot(document.getElementById("root")!).render(

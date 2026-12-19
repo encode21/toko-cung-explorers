@@ -2,7 +2,7 @@
 import { Text } from "@react-three/drei";
 import { useBromoTrip } from "./trip";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { naturalPineGeometry } from "../world/natural-tree-geometry";
@@ -30,6 +30,7 @@ import { puff } from "./puff";
 import { Steam } from "./Steam";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
+import { TollCars } from "./TollCars";
 import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
 import { touchingSand } from "./tire-tracks";
@@ -471,6 +472,9 @@ export default function BromoScene() {
       <SandTracks />
       <CemoroRoadside />
       <TollRails />
+      <Suspense fallback={null}>
+        <TollCars />
+      </Suspense>
       <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />
       <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
       <Roadside />

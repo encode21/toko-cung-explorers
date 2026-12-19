@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ambienceLevels, birdIntervalMs } from "../src/game/audio/ambience-levels.ts";
+import { existsSync } from "node:fs";
+import { ambienceLevels, birdIntervalMs, PLACE_SOUND } from "../src/game/audio/ambience-levels.ts";
 
-const base = { rain: 0, indoor: false, hour: 12, gang: false };
+const base = { rain: 0, indoor: false, hour: 12, place: "city" };
 
 test("rain scales gain, drizzle is brighter-thinner than heavy", () => {
   const dry = ambienceLevels(base);
@@ -27,7 +28,7 @@ test("indoors rain is muffled and everything else is silent", () => {
 test("birds and crickets belong to the kampung, never the city", () => {
   assert.equal(birdIntervalMs(base), Infinity);
   assert.equal(ambienceLevels({ ...base, hour: 23 }).cricketGain, 0);
-  const gang = { ...base, gang: true };
+  const gang = { ...base, place: "gang" };
   assert(birdIntervalMs(gang) <= 3500);
   assert(birdIntervalMs({ ...gang, hour: 7 }) < birdIntervalMs(gang));
   assert.equal(birdIntervalMs({ ...gang, hour: 23 }), Infinity);
@@ -37,31 +38,37 @@ test("birds and crickets belong to the kampung, never the city", () => {
   assert.equal(ambienceLevels(gang).cricketGain, 0);
 });
 
-test("city has traffic, passing cars, horns and wind; kampung has conversations", () => {
+test("city has traffic and wind; kampung has conversations", () => {
   const city = ambienceLevels(base);
-  const gang = ambienceLevels({ ...base, gang: true });
+  const gang = ambienceLevels({ ...base, place: "gang" });
   assert(city.trafficGain > 0 && city.windGain > 0);
-  assert(Number.isFinite(city.carIntervalMs) && Number.isFinite(city.hornIntervalMs));
   assert.equal(city.chatterIntervalMs, Infinity);
   assert.equal(gang.trafficGain, 0);
   assert.equal(gang.windGain, 0);
-  assert.equal(gang.carIntervalMs, Infinity);
-  assert.equal(gang.hornIntervalMs, Infinity);
   assert(gang.chatterIntervalMs < 6000);
 });
 
 test("indoor areas stop street voices, nights reduce traffic and quiet the kampung", () => {
-  for (const gang of [false, true]) {
-    const inside = ambienceLevels({ ...base, gang, indoor: true });
+  for (const place of ["city", "gang"]) {
+    const inside = ambienceLevels({ ...base, place, indoor: true });
     assert.equal(inside.windGain, 0);
-    assert.equal(inside.carIntervalMs, Infinity);
-    assert.equal(inside.hornIntervalMs, Infinity);
     assert.equal(inside.chatterIntervalMs, Infinity);
   }
   const day = ambienceLevels(base),
     night = ambienceLevels({ ...base, hour: 23 });
   assert(night.trafficGain < day.trafficGain);
-  assert(night.carIntervalMs > day.carIntervalMs);
-  assert(night.hornIntervalMs > day.hornIntervalMs);
-  assert.equal(ambienceLevels({ ...base, hour: 23, gang: true }).chatterIntervalMs, Infinity);
+  assert.equal(ambienceLevels({ ...base, hour: 23, place: "gang" }).chatterIntervalMs, Infinity);
+});
+
+test("each place has its own recording, and only city places hear the city", () => {
+  for (const place of ["padel", "arena", "zoo", "airport", "bromo", "cabin"]) {
+    const { bed, level, city } = PLACE_SOUND[place];
+    assert(existsSync(new URL(`../public/assets/audio/${bed}.mp3`, import.meta.url)), bed);
+    assert(level > 0.2 && city === 0);
+    assert.equal(ambienceLevels({ ...base, place }).trafficGain, 0);
+  }
+  const station = ambienceLevels({ ...base, place: "station" }).trafficGain;
+  assert(station > 0 && station < ambienceLevels(base).trafficGain);
+  assert(birdIntervalMs({ ...base, place: "bromo" }) < Infinity);
+  assert.equal(ambienceLevels({ ...base, hour: 23, place: "bromo" }).cricketGain, 1);
 });

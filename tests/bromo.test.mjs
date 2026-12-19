@@ -282,6 +282,31 @@ test("tour jeeps keep to the road in one smooth loop, clear of parked jeeps and 
   }
 });
 
+test("toll traffic keeps its lanes from Jakarta to Jemplang and back", async () => {
+  const { TOLL_LOOP, tollCars, tollCarAt, tollTravel } =
+    await import("../src/game/bromo/toll-cars.ts");
+  const { drivable } = await import("../src/game/bromo/model.ts");
+  const { parked } = await import("../src/game/bromo/places.ts");
+  assert.ok(tollCars.length > 60);
+  for (const inner of [false, true])
+    for (let t = 0; t < TOLL_LOOP - 0.5; t += 0.25) {
+      const a = tollCarAt(t, inner),
+        b = tollCarAt(t + 0.25, inner);
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 5.6, `jump at ${t}`);
+      const turn = Math.abs(Math.atan2(Math.sin(a.yaw - b.yaw), Math.cos(a.yaw - b.yaw)));
+      assert.ok(turn < 0.6, `spin at ${t}`);
+      if (a.z > 2330) {
+        // Left of the barrier in the driving direction, inside the painted edge.
+        const side = (a.x + 8500) * Math.cos(a.yaw);
+        assert.ok(side > 1.8 && side < 7.1, `lane ${side} at ${t}`);
+      } else if (a.z < 3400)
+        assert.ok(drivable(a.x, a.z, { model: "cung-raptor", personal: true }), `off road at ${t}`);
+      for (const p of parked) assert.ok(Math.hypot(p.x - a.x, p.z - a.z) > 4, `parked at ${t}`);
+    }
+  const times = tollCars.map((c) => tollTravel(c, 4321)).sort((a, b) => a - b);
+  times.forEach((t, i) => i && assert.ok(t - times[i - 1] > 5, "cars bunched together"));
+});
+
 test("every car stops at the Cawang reader, taps once and then drives through", () => {
   assert.ok(tollCar({ personal: true, model: "cung-raptor" }));
   assert.ok(!tollCar({ personal: true, model: "truck" }));

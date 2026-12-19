@@ -1,12 +1,11 @@
-import { hasBed, startBed, type Bed, type BedName } from "./recorded-beds";
+import { hasBed, requestBed, startBed, type Bed, type BedName } from "./recorded-beds";
 import { getAudioContext } from "./audio-context";
 import { audioBus, worldAudioAudible } from "./audio-manager";
 import { sharedNoise } from "./sound-palette";
 import { audioZoneAt } from "./world-acoustics";
 import { playWildlife } from "./mountain-ambience";
-import { ambienceLevels, birdIntervalMs } from "./ambience-levels";
+import { ambienceLevels, birdIntervalMs, PLACE_SOUND, type AmbiencePlace } from "./ambience-levels";
 import { createStreetSounds } from "./street-sounds";
-import { transportSample } from "./transport-sounds";
 import { setAmbientRainDuck } from "./ambient-music";
 import { currentWeather } from "@/game/weather/store";
 import { useGame } from "@/state/game-store";
@@ -19,6 +18,13 @@ import { isGangPosition } from "@/game/gang/store";
 import { useWarung } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
 import { useClub } from "@/game/club/store";
+import { busNow } from "@/game/world/bus-service";
+import { LRT, lrtPose } from "@/game/world/lrt";
+import { inLrtStation } from "@/game/world/lrt-layout";
+import { BRT_STOPS } from "@/game/world/transjakarta";
+import { inAirport } from "@/game/airport/model";
+import { inBromo } from "@/game/bromo/model";
+import { useLrtRide } from "@/game/world/lrt-ride";
 
 interface NoiseLoop {
   gain: GainNode;
@@ -167,6 +173,31 @@ function isIndoors(x: number, z: number) {
   );
 }
 
+/** Under an LRT roof (ticket hall or platform), or on a TransJakarta platform. */
+const atStation = (x: number, y: number, z: number) =>
+  (y > LRT.concourse && inLrtStation(x, z)) ||
+  BRT_STOPS.some(({ board }) => Math.hypot(x - board[0], z - board[2]) < 9);
+
+function placeAt(x: number, y: number, z: number): AmbiencePlace {
+  const { trip, view } = useLrtRide.getState();
+  // The body waits on the platform during a ride; outside shots hear the city.
+  if (trip) return view === "cabin" ? "cabin" : "city";
+  if (isMountainPosition(x, z)) return "mountain";
+  if (isGangPosition(x, z)) return "gang";
+  if (inBromo(x, z)) return "bromo";
+  if (inAirport(x, z)) return "airport";
+  const site = siteAt(x, z);
+  if (site)
+    return "sport" in site && site.sport === "zoo"
+      ? "zoo"
+      : "sport" in site && (site.sport === "padel" || site.sport === "tennis")
+        ? "padel"
+        : "arena";
+  return atStation(x, y, z) ? "station" : "city";
+}
+const PLACE_BEDS = [...new Set(Object.values(PLACE_SOUND).flatMap((s) => (s.bed ? [s.bed] : [])))];
+const CRATER = { x: -5423, z: -5499 };
+
 /** Rain, birds, crickets, traffic and gang extras. One 250 ms observer; no per-frame nodes. */
 export function startCityAmbience() {
   let rainLoop: NoiseLoop | undefined;
@@ -176,8 +207,7 @@ export function startCityAmbience() {
   const beds: Partial<Record<BedName, Bed | undefined>> = {};
   let street: ReturnType<typeof createStreetSounds> | undefined;
   let streetArea = "";
-  let nextCar = 0;
-  let nextHorn = 0;
+  let rumble: NoiseLoop | undefined;
   let nextBird = 0;
   let nextThunder = 0;
   let nextRooster = 0;
@@ -190,6 +220,8 @@ export function startCityAmbience() {
     cricketLoop?.stop();
     trafficLoop?.stop();
     windLoop?.stop();
+    rumble?.stop();
+    rumble = undefined;
     for (const name of Object.keys(beds) as BedName[]) {
       beds[name]?.stop();
       delete beds[name];
@@ -209,20 +241,25 @@ export function startCityAmbience() {
     const [x, y, z] = useGame.getState().playerPos;
     const weather = currentWeather();
     const time = useSceneTime.getState();
-    const mountain = isMountainPosition(x, z);
-    const gang = isGangPosition(x, z);
-    const input = { rain: weather.rain, indoor: isIndoors(x, z), hour: time.hour, gang };
+    const place = placeAt(x, y, z);
+    const mountain = place === "mountain",
+      gang = place === "gang";
+    const sound = PLACE_SOUND[place];
+    const input = {
+      rain: weather.rain,
+      indoor: place === "cabin" || isIndoors(x, z),
+      hour: time.hour,
+      place,
+    };
     const lv = ambienceLevels(input);
     const now = performance.now();
     const at = ctx.currentTime;
     setAmbientRainDuck(lv.bgmDuck);
-    const area = mountain || input.indoor ? "" : gang ? "gang" : "city";
+    const area = input.indoor || !sound.city ? "" : gang ? "gang" : "city";
     if (streetArea !== area) {
       street?.stop();
-      street = area ? createStreetSounds(ctx, audioBus("ambience"), sharedNoise(ctx)) : undefined;
+      street = area ? createStreetSounds(ctx, audioBus("ambience")) : undefined;
       streetArea = area;
-      nextCar = now + 500;
-      nextHorn = now + 1800;
       nextChatter = now + 700;
       nextBird = now + 1000;
     }
@@ -256,10 +293,41 @@ export function startCityAmbience() {
         delete beds["ambience/surf"];
       }
     }
-    const outdoors = area === "" ? 0 : (1 - 0.5 * weather.rain) * (1 - 0.72 * wash);
+    const outdoors = area === "" ? 0 : sound.city * (1 - 0.5 * weather.rain) * (1 - 0.72 * wash);
     const morning = time.hour >= 5 && time.hour < 9;
+    for (const name of PLACE_BEDS) {
+      let target = sound.bed === name ? sound.level : 0;
+      const { trip } = useLrtRide.getState();
+      // Quieter while the doors are open, full at line speed; gusts pick up on the open sand.
+      if (place === "cabin" && trip)
+        target *= 0.4 + 0.6 * Math.min(1, lrtPose(trip.direction, trip.shift, busNow()).speed / 12);
+      if (place === "bromo" && z > -1700) target *= 0.55;
+      if (target) requestBed(ctx, name);
+      if (target && hasBed(name)) beds[name] ??= startBed(ctx, audioBus("ambience"), name);
+      const bed = beds[name];
+      if (!bed) continue;
+      bed.gain.gain.setTargetAtTime(target, at, 0.6);
+      if (!target && bed.gain.gain.value < 0.0004) {
+        bed.stop();
+        delete beds[name];
+      }
+    }
+    // The crater growls from far down.
+    const crater = place === "bromo" ? Math.hypot(x - CRATER.x, z - CRATER.z) : Infinity;
+    if (crater < 1400) {
+      if (!rumble) {
+        rumble = noiseLoop();
+        rumble.high.frequency.value = 30;
+        rumble.low.frequency.value = 130;
+      }
+      const growl = 0.75 + 0.25 * Math.sin(now / 3100) * Math.sin(now / 1300);
+      rumble.gain.gain.setTargetAtTime(0.16 * (1 - crater / 1400) ** 2 * growl, at, 0.5);
+    } else if (rumble) {
+      rumble.stop();
+      rumble = undefined;
+    }
     for (const [name, level] of [
-      ["ambience/city-day", time.isNight ? 0 : 0.32],
+      ["ambience/city-day", time.isNight ? 0 : 0.24],
       ["ambience/city-night", time.isNight ? 0.18 : 0],
       ["ambience/park-birds", morning ? 0.18 : 0],
     ] as const) {
@@ -312,21 +380,14 @@ export function startCityAmbience() {
       windLoop.stop();
       windLoop = undefined;
     }
-    if (lv.carIntervalMs !== Infinity && now > nextCar) {
-      street?.carPass();
-      nextCar = now + lv.carIntervalMs * rand(0.75, 1.3);
-    }
-    if (lv.hornIntervalMs !== Infinity && now > nextHorn) {
-      street?.horn(transportSample("horn"));
-      nextHorn = now + lv.hornIntervalMs * rand(0.65, 1.5);
-    }
     if (lv.chatterIntervalMs !== Infinity && now > nextChatter) {
       street?.chatter();
       nextChatter = now + lv.chatterIntervalMs * rand(0.75, 1.3);
     }
 
     const birdEvery = birdIntervalMs(input);
-    if (birdEvery !== Infinity && now > nextBird) {
+    // No trees, so no birds, on the Sea of Sand.
+    if (birdEvery !== Infinity && now > nextBird && (gang || z > -2650)) {
       if (nextBird) playWildlife(Math.random() < 0.6 ? "trill" : "whistle", rand(0.4, 0.8));
       nextBird = now + birdEvery * rand(0.5, 1.5);
     }

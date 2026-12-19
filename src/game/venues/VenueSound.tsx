@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { audioAudible, audioBus } from "@/game/audio/audio-manager";
 import { getAudioContext } from "@/game/audio/audio-context";
-import { startBed } from "@/game/audio/recorded-beds";
 import { useGame } from "@/state/game-store";
 import { HABITATS, type Site } from "./layout";
 import { useSports } from "./sports";
@@ -32,9 +31,6 @@ function note(
 export function VenueSound({ site }: { site: Site }) {
   useEffect(() => {
     if (site.sport === "zoo") {
-      const ctx = getAudioContext();
-      const bed = ctx ? startBed(ctx, audioBus("sfx"), "ambience/park-birds") : undefined;
-      if (bed) bed.gain.gain.value = 0.24;
       const call = setInterval(() => {
         const [x, , z] = useGame.getState().playerPos;
         const i = HABITATS.findIndex((h) => Math.hypot(h.x + site.x - x, h.z + site.z - z) < 29);
@@ -55,10 +51,7 @@ export function VenueSound({ site }: { site: Site }) {
             i === 2 ? "sawtooth" : "triangle",
           );
       }, 4200);
-      return () => {
-        clearInterval(call);
-        bed?.stop();
-      };
+      return () => clearInterval(call);
     }
     return useSports.subscribe((s, before) => {
       for (const m of s.matches) {

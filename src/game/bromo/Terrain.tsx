@@ -15,7 +15,7 @@ import {
   routes,
   type Point,
 } from "./model";
-import { sandMoisture, shadeSand, shadeTrack } from "./sand-material";
+import { sandMoisture, shadeRoad, shadeSand, shadeTrack } from "./sand-material";
 import { currentWeather } from "../weather/store";
 import { sandWetness } from "./sand-weather";
 import { stone } from "./track";
@@ -219,21 +219,28 @@ const mirror = (half: Section): Section => [
     .reverse()
     .map(([w, c, a]): Section[number] => [-w, c, a]),
 ];
+/** Fresh asphalt with lane paint. `uv` holds metres across and along the road. */
+function pavedMaterial(paint: string) {
+  const material = roadMaterial.clone();
+  material.roughness = 0.9;
+  material.onBeforeCompile = (shader) => shadeRoad(shader, paint);
+  // Each paint is its own program; three.js keys them by the callback's source otherwise.
+  material.customProgramCacheKey = () => paint;
+  return material;
+}
 const asphalt = (r: number) =>
   mirror([
     [-r - 1.1, "#8a7c69", 0],
     [-r - 0.2, "#8a7c69", 0.9],
-    [-r, "#55554f", 1],
-    [-1.5, "#4a4b49", 1],
-    [0, "#5c5b56", 1],
+    [-r, "#454644", 1],
+    [0, "#464745", 1],
   ]);
 const sections = {
   highway: mirror([
-    [-9, "#918e86", 1],
-    [-8.75, "#f8eed2", 1],
-    [-8.6, "#918e86", 1],
-    [-0.12, "#918e86", 1],
-    [-0.1, "#ffca5b", 1],
+    [-9.8, "#8a7c69", 0],
+    [-9.1, "#8a7c69", 0.9],
+    [-9, "#3f4143", 1],
+    [0, "#3f4143", 1],
   ]),
   malang: asphalt(4.2),
   summit: asphalt(2.9),
@@ -272,10 +279,27 @@ const sections = {
   ]),
 } satisfies Record<string, Section>;
 
-function ribbon(path: Point[], section: Section, seed: number, stride = 2) {
+/** The mountain road opens out to the full plaza at Gerbang Tol Pakis. */
+const flare = (z: number) => 1 + (9 / 4.2 - 1) * T.MathUtils.smoothstep(z, 2215, 2296);
+
+const paved = {
+  // Yellow beside the barrier, dashes between two lanes, white along the hard shoulder.
+  toll: pavedMaterial(`
+    paint=stripe(w-.85,.07);
+    white=max(stripe(w-4.3,.065)*dash(13.,5.),stripe(w-7.45,.075));
+    tracks=max(wheel(w,2.6),wheel(w,5.9));`),
+  mountain: pavedMaterial(`
+    white=max(stripe(w,.06)*dash(8.,3.),stripe(w-3.85,.06));
+    tracks=wheel(w,1.95);`),
+  lane: pavedMaterial(`tracks=wheel(w,1.4);`),
+};
+
+function ribbon(path: Point[], section: Section, seed: number, stride = 2, start = 0) {
   const verts: number[] = [],
     colors: number[] = [],
+    uvs: number[] = [],
     faces: number[] = [];
+  let length = start;
   const palette = section.map(([, c]) => new T.Color(c));
   const n = section.length;
   let row = 0;
@@ -300,12 +324,14 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2) {
         nz = from[1] + (to[1] - from[1]) * t;
       const worn = 1 + 0.07 * Math.sin(seed + x * 0.31 + z * 0.17) + 0.05 * Math.sin(z * 0.83);
       section.forEach(([w, , alpha], k) => {
-        const u = x + nx * w,
-          v = z + nz * w,
+        const wide = section === sections.malang ? w * flare(z) : w;
+        const u = x + nx * wide,
+          v = z + nz * wide,
           c = palette[k]!;
         // The lift over a small rock is for wheels, not for the painted track.
         verts.push(u, elevation(u, v) - stone(u, v) + 0.1, v);
         colors.push(c.r * worn, c.g * worn, c.b * worn, alpha);
+        uvs.push(w, length + t * Math.hypot(b[0] - a[0], b[1] - a[1]));
         if (row && k) {
           const q = row * n + k;
           faces.push(q - n - 1, q - 1, q, q - n - 1, q, q - n);
@@ -313,12 +339,14 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2) {
       });
       row++;
     }
+    length += Math.hypot(b[0] - a[0], b[1] - a[1]);
   });
   const g = new T.BufferGeometry();
   g.userData["sand"] =
     section === sections.sand || section === sections.ruts || section === sections.lot;
   g.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   g.setIndex(faces);
   g.computeVertexNormals();
   return g;
@@ -400,13 +428,20 @@ function roadMeshes() {
       name === "malang"
         ? route.findIndex(([, z]) => z <= 2300)
         : (pavedFrom[name as keyof typeof pavedFrom] ?? 0);
+    let start = 0;
     for (let i = 0; i < route.length - 1;) {
       const end = Math.min(i + 90, i < first ? first : route.length - 1);
       const section =
         i < first
           ? sections[name === "malang" ? "highway" : "sand"]
           : sections[name as keyof typeof routes];
-      parts.push(ribbon(route.slice(i, end + 1), section, i));
+      const piece = ribbon(route.slice(i, end + 1), section, i, 2, start);
+      if (section !== sections.sand && section !== sections.walk)
+        piece.userData["paved"] =
+          section === sections.highway ? "toll" : section === sections.malang ? "mountain" : "lane";
+      parts.push(piece);
+      for (let k = i; k < end; k++)
+        start += Math.hypot(route[k + 1]![0] - route[k]![0], route[k + 1]![1] - route[k]![1]);
       i = end;
     }
     return parts;
@@ -447,7 +482,11 @@ export function Terrain() {
         <mesh
           key={i}
           geometry={geometry}
-          material={geometry.userData["sand"] ? sandMaterial : roadMaterial}
+          material={
+            geometry.userData["sand"]
+              ? sandMaterial
+              : (paved[geometry.userData["paved"] as keyof typeof paved] ?? roadMaterial)
+          }
           receiveShadow
         />
       ))}

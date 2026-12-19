@@ -12,6 +12,7 @@ import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { ownVehicle, renderedVehicles } from "../vehicles/runtime";
 import { connectionId } from "@/net/channel-store";
 import { payToll } from "./actions";
+import { pakisBar } from "./toll-cars";
 import {
   atReader,
   BOOTHS,
@@ -112,7 +113,8 @@ export function TollGate({ booth }: { booth: BoothId }) {
         );
       }
     }
-    bar.current.rotation.z += ((open ? 1.53 : 0) - bar.current.rotation.z) * Math.min(dt * 6, 1);
+    const up = open || (booth === "pakis" && pakisBar.npc);
+    bar.current.rotation.z += ((up ? 1.53 : 0) - bar.current.rotation.z) * Math.min(dt * 6, 1);
   });
   return (
     <group position={[at.x, at.y, at.z]} rotation-y={at.yaw}>
