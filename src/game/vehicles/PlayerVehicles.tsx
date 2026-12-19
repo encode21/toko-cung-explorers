@@ -106,10 +106,12 @@ function ParkedVehicle({
   vehicle: v,
   bromo = false,
   airport = false,
+  cabin = false,
 }: {
   vehicle: RideVehicle;
   bromo?: boolean;
   airport?: boolean;
+  cabin?: boolean;
 }) {
   const body = useRef<RapierRigidBody>(null);
   const visual = useRef<Group>(null);
@@ -763,6 +765,7 @@ function ParkedVehicle({
       ...(bank ? { roll: bank } : {}),
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,
+      steeringInput: steer,
       steer: Math.atan(steer * maxCurve * wheelbase),
       braking,
       slip:
@@ -885,9 +888,9 @@ function ParkedVehicle({
         rotation={[0, spawn.current.yaw, 0]}
       >
         {v.model === "bromo-jeep" ? (
-          <Hardtop id={v.id} color={v.color} />
+          <Hardtop id={v.id} color={v.color} cabin={cabin} />
         ) : (
-          <VehicleModel vehicle={v} kind={v.model} color={v.color} emptyBed />
+          <VehicleModel vehicle={v} kind={v.model} color={v.color} emptyBed cabin={cabin} />
         )}
       </group>
     </>
@@ -930,6 +933,8 @@ export function PlayerVehicles({
     };
   }, [world, rapier]);
   const vehicles = useMobility((s) => s.vehicles ?? NO_VEHICLES);
+  const cabinId = useVehicleInput((s) => s.cabinVehicleId);
+  const servicing = useWorkshop((s) => s.service?.id);
   useEffect(() => {
     for (const id of Object.keys(useDents.getState()))
       if (id.startsWith("ride-") && !vehicles.some((v) => id === `ride-${v.id}`)) repairVehicle(id);
@@ -939,7 +944,13 @@ export function PlayerVehicles({
       {vehicles
         .filter((v) => bromo || v.model !== "bromo-jeep")
         .map((v) => (
-          <ParkedVehicle key={v.id} vehicle={v} bromo={bromo} airport={airport} />
+          <ParkedVehicle
+            key={v.id}
+            vehicle={v}
+            bromo={bromo}
+            airport={airport}
+            cabin={v.id === cabinId && servicing !== v.id}
+          />
         ))}
       <TireEffects vehicles={vehicles} />
       <ImpactBurst />

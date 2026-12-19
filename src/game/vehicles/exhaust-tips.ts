@@ -29,6 +29,10 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
     { x: 0.527, y: 0.445, z: -2.531, radius: 0.044 },
   ],
   "cung-supra": [{ x: 0.624, y: 0.371, z: -2.617, radius: 0.05 }],
+  "cung-rx7": [
+    { x: -0.6515, y: 0.365, z: -2.471, radius: 0.035, up: 0.18 },
+    { x: -0.5663, y: 0.365, z: -2.471, radius: 0.035, up: 0.18 },
+  ],
   "cung-m4-csl": [
     { x: -0.433, y: 0.389, z: -2.618, radius: 0.043, up: 0.095 },
     { x: -0.304, y: 0.391, z: -2.627, radius: 0.043, up: 0.095 },

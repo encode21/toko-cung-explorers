@@ -1,8 +1,8 @@
 import { useEffect, useMemo, type PointerEvent } from "react";
-import { useCarControls } from "../../game/vehicles/car-controls.ts";
+import { LOCK_DEGREES, useCarControls } from "../../game/vehicles/car-controls.ts";
 import { useGameSettings } from "../../state/game-settings.ts";
 
-export const LOCK_DEGREES = 105;
+export { LOCK_DEGREES };
 
 /** A thumb starting on the rim rotates it. Near the hub a sideways drag
  * steers without needing a precise circular gesture on a small screen. */

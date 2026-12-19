@@ -28,6 +28,7 @@ const fleet = {
   sport: car(249, 9.8, "sport"), // GT-R R34
   "cung-m4-csl": car(307, 10.5, "sport"),
   "cung-supra": car(320, 11.2, "sport"),
+  "cung-rx7": car(255, 10.4, "sport"),
   "cung-velocity": car(330, 11.6, "sport"),
 
   // Utility vehicles and older room models that can still be driven.

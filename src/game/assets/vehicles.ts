@@ -16,6 +16,8 @@ export interface VehiclePart extends AssetPart {
   door?: number;
   detail?: boolean;
   npc?: boolean;
+  /** Exterior LOD replaced with a steering wheel and instruments in the cabin. */
+  simpleCockpit?: boolean;
 }
 export interface StagedVehicle {
   id: string;
@@ -351,11 +353,13 @@ export function vehicleParts(
     if (!bajaj) {
       add([driver.cushion[0], driver.grips[0][1], driver.grips[0][2]], [0.59, 0.59, 0.59], dark, {
         shape: "ring",
+        simpleCockpit: true,
         rx: -0.38,
         finish: "rubber",
         detail: true,
       });
       add([driver.cushion[0], 1.2, front - 0.37], [0.36, 0.13, 0.03], "#83b6c4", {
+        simpleCockpit: true,
         finish: "glass",
         detail: true,
       });

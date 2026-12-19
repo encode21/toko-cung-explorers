@@ -98,6 +98,7 @@ function showroomBox(model: string, cutMs: number, ...kmh: number[]) {
 const byModel = new Map([
   showroomBox("cung-eclipse", 120, 110, 161, 207, 246, 282),
   showroomBox("cung-velocity", 110, 42, 86, 136, 191, 248, 300),
+  showroomBox("cung-rx7", 150, 44, 93, 148, 205),
   showroomBox("cung-supra", 165, 46, 99, 156, 218, 285),
   showroomBox("cung-m4-csl", 135, 35.6, 72, 113, 157, 202, 245, 286),
   showroomBox("sport", 230, 43.2, 84, 131, 180, 224),
@@ -112,10 +113,10 @@ const v4Transmission = byModel.get("cung-eclipse");
 
 // Neutral revs use each car's existing voice. These limits and rise rates
 // are game tuning, independent of gear ratios, acceleration and top speed.
-// GT-R, Spider and Supra have their own rev controllers. The Air ev stays silent.
+// GT-R, Spider, Supra and RX-7 have their own rev controllers. The Air ev stays silent.
 type PedalModel = Exclude<
   VehicleKind,
-  MotorcycleModel | "sport" | "cung-velocity" | "cung-supra" | "city-car"
+  MotorcycleModel | "sport" | "cung-velocity" | "cung-supra" | "cung-rx7" | "city-car"
 >;
 function rev(limit: number, rise: number, pitch: number, brightness: number, limiterHz = 0) {
   return { limit, rise, pitch, brightness, limiterHz };
@@ -190,7 +191,7 @@ export function createGearbox(kind: RideKind, speed: number, topKmh = 100, model
   const scale = 100 / topKmh;
   const drive = byModel.get(model ?? "") ?? byKind[kind];
   const gear = rideGear(kind, speed * scale, drive);
-  const turbo = model === "cung-velocity" || model === "cung-supra";
+  const turbo = model === "cung-velocity" || model === "cung-supra" || model === "cung-rx7";
   return {
     kind,
     drive,
@@ -212,7 +213,7 @@ export function createGearbox(kind: RideKind, speed: number, topKmh = 100, model
       ? {
           age: Infinity,
           serial: 0,
-          liftDelay: model === "cung-supra" ? 0.075 : 0,
+          liftDelay: model === "cung-supra" ? 0.075 : model === "cung-rx7" ? 0.068 : 0,
           delay: 0,
           rpm: 0,
           gasTime: 0,

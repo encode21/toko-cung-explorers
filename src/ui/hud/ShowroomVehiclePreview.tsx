@@ -54,6 +54,7 @@ const orbit = (view: View, yaw: number, pitch: number, variant: PreviewVariant):
 function cameraOffset(model: PreviewModel | null): [number, number, number] {
   if (model && hasMotorcycleBody(model)) return [3.6, 1.35, 3.6];
   if (model === "cung-supra") return [6.32, 1.54, 5.75];
+  if (model === "cung-rx7") return [6.24, 1.53, 5.7];
   if (model === "cung-velocity") return [6.14, 1.58, 6.17];
   if (model === "cung-m4-csl" || model === "sedan") return [6.54, 1.72, 5.4];
   if (model === "baja-ev") return [6.28, 1.67, 5.85];

@@ -491,6 +491,7 @@ export function blueprintBody(
   });
   add([driver.cushion[0], driver.grips[0][1], driver.grips[0][2]], [0.59, 0.59, 0.59], dark, {
     shape: "ring",
+    simpleCockpit: true,
     rx: -0.38,
     finish: "rubber",
     detail: true,

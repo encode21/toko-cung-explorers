@@ -74,6 +74,9 @@ export interface RideVehicle {
 }
 export { isMotorcycle as bikeModel } from "./motorcycles.ts";
 import { isMotorcycle as bikeModel } from "./motorcycles.ts";
+export function hasCabin(model: RideModel) {
+  return !bikeModel(model) && model !== "viar" && model !== "bajaj";
+}
 export function vehicleFor(vehicles: RideVehicle[], id: string) {
   return vehicles.find((v) =>
     v.occupants.some((s) => s.connectionId === id && s.status === "active"),

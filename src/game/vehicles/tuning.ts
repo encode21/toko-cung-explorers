@@ -112,6 +112,7 @@ const supported = new Set([
   "sport",
   "cung-m4-csl",
   "cung-supra",
+  "cung-rx7",
   "cung-velocity",
   "cung-raptor",
   "family-mpv",

@@ -12,6 +12,7 @@ Kecepatan normal mengikuti varian acuan di bawah, termasuk pembatas bawaan. Hasi
 | Toyota Supra MK4 1994 | Sport | 320 | 330 | 1,5 dtk | 2,6 dtk |
 | BMW M4 CSL 2023 | Sport | 307 | 317 | 1,6 dtk | 2,7 dtk |
 | Honda Civic Type R | Sport | 272 | 282 | 2,1 dtk | 3,5 dtk |
+| Mazda RX-7 Spirit R Type A 2002 | Sport | 255 | 265 | 1,6 dtk | 2,8 dtk |
 | Rolls-Royce Dawn 2016 | Biasa | 250 | 260 | 2,5 dtk | 4,3 dtk |
 | GT-R R34 | Sport | 249 | 259 | 1,7 dtk | 3,0 dtk |
 | Mazda 3 Hatchback 2020 | Biasa | 199 | 209 | 2,7 dtk | 4,6 dtk |
@@ -32,6 +33,7 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 | Toyota Supra MK4 1994 | Versi modifikasi terinspirasi video 986HP Toyota Supra MK4 dari pengguna. Batas 320 km/j dan transmisi enam percepatan merupakan setelan permainan. |
 | BMW M4 CSL | [BMW menetapkan pembatas elektronik 307 km/j](https://www.press.bmwgroup.com/asia/article/detail/T0406384EN/the-new-bmw-m4-csl-now-in-singapore). |
 | Honda Civic Type R | FL5 pasar Indonesia. [Honda Indonesia mencantumkan 272 km/j](https://www.honda-indonesia.com/news/all-new-honda-civic-type-r-meluncur-di-indonesia-civic-tercepat-yang-pernah-dibuat/). |
+| Mazda RX-7 Spirit R Type A 2002 | Versi modifikasi dengan kabin VeilSide. Batas 255 km/j dipilih untuk permainan. [Spesifikasi Mazda](https://newsroom.mazda.com/en/publicity/release/2002/200203/0325e.html) menjadi acuan mesin 13B-REW, dua kursi dan lima gigi. |
 | Rolls-Royce Dawn | Dawn standar dengan [pembatas 250 km/j menurut lembar spesifikasi Rolls-Royce](https://www.press.bmwgroup.com/slovak/article/attachment/T0233464SK/326987#page=18). |
 | Nissan GT-R R34 | Acuan pasar Inggris dengan [batas 155 mph](https://www.pistonheads.com/features/ph-buying-guides/nissan-r34-gt-r-skyline--ph-used-buying-guide/42101), setara 249 km/j. Versi Jepang punya pembatas berbeda. |
 | Mazda 3 Hatchback | SKYACTIV-G 2.0, 114 kW dan 200 Nm. [Buku panduan Mazda untuk pasar Teluk](https://owners-manual.mazda.com/gen/en/mazda3/mazda3_8hs5ee19i/contents/10020101.html) mencantumkan 199 km/j untuk hatchback dengan [daya dan torsi setara versi Indonesia](https://www.oto.com/berita-mobil/giias-2019-mazda3-generasi-terbaru-dipastikan-meluncur). |

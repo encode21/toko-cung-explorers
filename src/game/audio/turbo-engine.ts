@@ -7,15 +7,16 @@ interface EngineProfile {
   url: string;
   hz: readonly number[] & { length: typeof STARTS.length };
   sweep: number;
-  turbo?: { limit: number; rise: number; delay: number };
+  turbo?: { limit: number; rise: number; delay: number; abruptShift?: boolean };
   coast: number;
+  starter?: { offset: number; end: number };
   flutter?: { shortEnd: number; end: number; spoolEnd: number };
 }
 export const spider = multiBandEngine({
   url: "/assets/audio/engine/mclaren-spider.wav?v=720s-rev",
   hz: [92 / 1.5, 100, 168, 232, 304, 394, 436, 502, 550],
   sweep: 596,
-  turbo: { limit: 0.82, rise: 2.7, delay: 0.13 },
+  turbo: { limit: 0.82, rise: 2.7, delay: 0.13, abruptShift: true },
   coast: 0.32,
 });
 export const supra = multiBandEngine({
@@ -25,6 +26,17 @@ export const supra = multiBandEngine({
   turbo: { limit: 0.9, rise: 2.9, delay: 0.105 },
   coast: 0.49,
   flutter: { shortEnd: 12.03, end: 12.3, spoolEnd: 13.08 },
+});
+
+// Spirit R: the rotary idle and free rev come from the exhaust recording.
+// The road pulls, shifts and ignition share one download with those samples.
+export const rx7 = multiBandEngine({
+  url: "/assets/audio/engine/mazda-rx7.wav",
+  hz: [74, 100, 116, 130, 146, 166, 184, 202, 220],
+  sweep: 173,
+  turbo: { limit: 0.92, rise: 2.65, delay: 0.108 },
+  coast: 0.44,
+  starter: { offset: 11.64, end: 13.67 },
 });
 
 // Twin Pulse: each cycle spans two crank revolutions. The synthesized
@@ -55,7 +67,8 @@ function multiBandEngine(profile: EngineProfile) {
       const response = await fetch(profile.url);
       if (!response.ok) return;
       const decoded = await ctx.decodeAudioData(await response.arrayBuffer());
-      const end = profile.turbo ? (profile.flutter?.spoolEnd ?? FLUTTER) : VALVE;
+      const end =
+        profile.starter?.end ?? (profile.turbo ? (profile.flutter?.spoolEnd ?? FLUTTER) : VALVE);
       if (Math.abs(decoded.duration - end) < 0.001) bank = decoded;
     } catch {
       // Only a failed load needs the fallback. A later drive can retry.
@@ -128,7 +141,16 @@ function multiBandEngine(profile: EngineProfile) {
     };
   }
 
-  return { profile, preload, start, stepRev, mixAt };
+  return {
+    profile,
+    preload,
+    start,
+    stepRev,
+    mixAt,
+    get starter() {
+      return bank && profile.starter ? { bank, ...profile.starter } : undefined;
+    },
+  };
 }
 function recordedVoice(
   profile: EngineProfile,
@@ -190,7 +212,6 @@ function recordedVoice(
   function playFlutter(t: number, rpm: number, shift = false) {
     const clip = profile.flutter;
     if (!clip) return;
-    if (shift) shiftAt = t;
     if (flutter && shots.has(flutter)) flutter.gain.setTargetAtTime(0, t, 0.008);
     const end = shift || rpm < 0.5 ? clip.shortEnd : clip.end;
     const rate = (shift ? 0.94 : 0.81) + 0.16 * rpm;
@@ -224,7 +245,7 @@ function recordedVoice(
       // to the shared gearbox; the normal upshift cut isn't a pedal release.
       if (gear !== undefined && box.gear > gear && box.upshiftAge < 0.1 && !brake) {
         const rate = 1.045 - 0.014 * box.gear;
-        if (!profile.turbo) shiftAt = t;
+        if (!profile.turbo?.abruptShift) shiftAt = t;
         shot(t, SHIFT, VALVE, 0.48 * transientGain, rate);
         playFlutter(t, box.rpm, true);
         if (profile.flutter) {

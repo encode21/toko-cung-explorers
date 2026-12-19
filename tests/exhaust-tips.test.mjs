@@ -17,6 +17,7 @@ for (const [model, count, material] of [
   ["sport", 2, "alloy"],
   ["cung-m4-csl", 4, "trim"],
   ["cung-supra", 1, "chrome"],
+  ["cung-rx7", 2, "chrome"],
   ["cung-velocity", 4, "trim"],
 ]) {
   for (const path of [CAR_ASSETS[model], LITE_CAR_ASSETS[model]].filter(Boolean)) {

@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { Group, MathUtils, PerspectiveCamera, Raycaster, Texture, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { CAR_ASSETS, ENGKEL_BAK, LITE_CAR_ASSETS } from "../src/game/assets/cars/car.ts";
+import { createDriverHands } from "../src/game/assets/cars/driver-hands.ts";
+import { attachSteeringWheel, COLUMNS } from "../src/game/assets/cars/steering-wheel.ts";
+import { CabinCamera } from "../src/game/player/cabin-camera.ts";
+import { LOCK_DEGREES } from "../src/game/vehicles/car-controls.ts";
+import { rideSteering } from "../src/game/vehicles/model.ts";
+
+test("both grips stay on their rim points through full lock, reversal and release", () => {
+  const radius = 0.215;
+  const hands = createDriverHands(radius, "#ce9860", "#446595");
+  const grips = ["left-grip", "right-grip"].map((name) => hands.root.getObjectByName(name));
+  hands.pose(0);
+  const neutral = grips.map((hand) => hand.position.clone());
+  const z = new Vector3(0, 0, 1);
+  let steering = 0;
+  for (const target of [1, -1, 0]) {
+    for (let frame = 0; frame < 120; frame++) {
+      steering = rideSteering(steering, target, 1 / 60, false);
+      const rotation = hands.pose(steering);
+      assert.equal(rotation, steering * MathUtils.degToRad(LOCK_DEGREES));
+      for (const [i, hand] of grips.entries()) {
+        assert(hand.position.distanceTo(neutral[i].clone().applyAxisAngle(z, rotation)) < 1e-6);
+        assert(Math.abs(hand.quaternion.length() - 1) < 1e-6);
+      }
+    }
+    assert(Math.abs(target - steering) < 1e-4);
+    if (target) assert(grips[target > 0 ? 0 : 1].position.y > 0.1, "opposite hand climbs");
+  }
+  hands.dispose();
+});
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+for (const name of ["textureSlots", "EXT_texture_webp"])
+  loader.register(() => ({ name, loadTexture: async () => new Texture() }));
+
+for (const [model, column] of Object.entries(COLUMNS)) {
+  const paths =
+    model === "bromo-jeep"
+      ? ["/assets/bromo/rubicon.glb"]
+      : [CAR_ASSETS[model], LITE_CAR_ASSETS[model], model === "truck" && ENGKEL_BAK].filter(
+          Boolean,
+        );
+  for (const path of paths)
+    test(
+      path + " turns the actual rim under both hands without editing the shared body",
+      async () => {
+        const file = await readFile(new URL("../public" + path, import.meta.url));
+        const { scene } = await loader.parseAsync(
+          file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+          "",
+        );
+        const body = scene.clone();
+        body.position.set(117, 12, 66);
+        body.rotation.set(0.08, -1.3, 0.02);
+        const originals = new Map();
+        body.traverse((m) => {
+          if (m.isMesh) originals.set(m, m.geometry);
+        });
+        const wheel = new Group();
+        const detach = attachSteeringWheel(body, wheel, column);
+        const count = (g) => g.index.count;
+        const moved = wheel.children.reduce((n, m) => n + count(m.geometry), 0);
+        let removed = 0;
+        for (const [m, g] of originals)
+          if (m.geometry !== g) {
+            assert.equal(scene.getObjectByName(m.name).geometry, g);
+            removed += count(g) - count(m.geometry);
+          }
+        assert(moved > 0);
+        assert.equal(moved, removed);
+        wheel.updateMatrixWorld(true);
+        const hands = createDriverHands(column.radius, "#c88a5f", "#314868");
+        hands.pose(0);
+        const axis = new Group();
+        axis.position.set(...column.hub);
+        axis.rotation.x = column.tilt;
+        axis.updateMatrixWorld();
+        for (const name of ["left-grip", "right-grip"]) {
+          const grip = hands.root.getObjectByName(name).position;
+          const near = grip.clone().multiplyScalar(0.92);
+          const far = grip.clone().multiplyScalar(1.08);
+          const through = new Vector3(0, 0, 1);
+          assert(
+            [grip, near, far].some((point) => {
+              const start = point.clone().setZ(-0.08);
+              return new Raycaster(start, through, 0, 0.145).intersectObject(wheel).length > 0;
+            }),
+            name + " misses the rim",
+          );
+          for (const aspect of [844 / 390, 390 / 844]) {
+            const camera = new PerspectiveCamera(60, aspect, 0.04, 600);
+            new CabinCamera().apply(camera, new Group(), model, 0, 0, 0, 0.016);
+            camera.updateMatrixWorld();
+            const screen = axis.localToWorld(grip.clone()).project(camera);
+            assert(
+              Math.abs(screen.x) < 1 && Math.abs(screen.y) < 1,
+              name + " out of view " + screen.toArray(),
+            );
+          }
+        }
+        hands.dispose();
+        detach();
+        assert.equal(wheel.children.length, 0);
+        for (const [m, g] of originals) assert.equal(m.geometry, g);
+      },
+    );
+}

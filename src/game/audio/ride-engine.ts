@@ -1,5 +1,5 @@
 import { preloadRaptorEngine, startRaptorEngine } from "./raptor-engine";
-import { panigale, spider, supra } from "./turbo-engine";
+import { panigale, rx7, spider, supra } from "./turbo-engine";
 import { preloadGtrEngine, revGtrAtRest, startGtrEngine } from "./gtr-engine";
 import { vehiclePerformance } from "../vehicles/performance.ts";
 import { getAudioContext } from "./audio-context";
@@ -343,6 +343,7 @@ function bankFor(model?: string | undefined) {
   if (model === "cung-eclipse") return panigale;
   if (model === "cung-velocity") return spider;
   if (model === "cung-supra") return supra;
+  if (model === "cung-rx7") return rx7;
   return undefined;
 }
 
@@ -443,7 +444,7 @@ function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox, la
         audioBus("vehicle"),
         state.kind,
         state.model,
-        transportSample("car-start"),
+        bank?.starter ?? transportSample("car-start"),
       );
     ignition = undefined;
   }

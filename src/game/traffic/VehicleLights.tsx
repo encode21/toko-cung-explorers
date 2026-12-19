@@ -92,12 +92,14 @@ export function VehicleLights({
   glossy,
   rideId,
   carMotion,
+  cabin = false,
   occupants = false,
   cargoOpen = false,
 }: {
   cargoOpen?: boolean;
   occupants?: boolean;
   carMotion?: AnimateCar | undefined;
+  cabin?: boolean;
   kind: VehicleKind;
   color: string;
   stockColor?: string | undefined;
@@ -160,6 +162,7 @@ export function VehicleLights({
           position={[0, kind === "sport" ? 0.765 : y, z]}
         />
         <GlbCar
+          cabin={cabin}
           traffic={rideId === undefined}
           cargoOpen={cargoOpen}
           model={kind}

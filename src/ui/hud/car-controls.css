@@ -16,6 +16,33 @@
   bottom: var(--car-bottom);
   width: var(--car-gauge);
 }
+.car-drive-controls .car-camera {
+  position: absolute;
+  left: calc(var(--car-left) + var(--car-wheel) + 12px);
+  bottom: calc(var(--car-bottom) + var(--car-gauge) + 8px);
+}
+.car-camera kbd {
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  border-radius: 5px;
+  padding: 2px 5px;
+  color: #795020;
+  background: #fff8e5;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+}
+@media (pointer: coarse) {
+  .car-camera kbd {
+    display: none;
+  }
+}
+.car-drive-controls .car-camera[aria-pressed="true"] {
+  color: #fff;
+  background-color: #087e9a;
+  border-color: #a2edff;
+}
 .car-drive-controls .vehicle-drive-buttons {
   position: absolute;
   right: max(var(--car-inset), env(safe-area-inset-right));
@@ -211,6 +238,10 @@
   .car-drive-controls .vehicle-gauge {
     left: calc(var(--car-left) + (var(--car-wheel) - var(--car-gauge)) / 2);
     bottom: calc(var(--car-bottom) + var(--car-wheel) + 8px);
+  }
+  .car-drive-controls .car-camera {
+    left: calc(var(--car-left) + (var(--car-wheel) - var(--vehicle-action-size)) / 2);
+    bottom: calc(var(--car-bottom) + var(--car-wheel) + var(--car-gauge) + 16px);
   }
   .car-drive-controls .vehicle-drive-buttons {
     width: min(198px, 54vw);

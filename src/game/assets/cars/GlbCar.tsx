@@ -7,6 +7,8 @@ import { useGLTF } from "@react-three/drei";
 import { sceneLighting } from "../../time/lighting";
 import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions";
 import { isWoodenTruck } from "../../vehicles/engkel";
+import { CabinSteering } from "./CabinSteering";
+import { clearCabinGlass } from "../../player/cabin-camera";
 import { LOW_QUALITY } from "../../engine/quality";
 import type { WheelSetup } from "./rims";
 import { ENGKEL_BAK, carPath, carDoors, makeCar, type Lamps, type GlbCarModel } from "./car";
@@ -27,6 +29,7 @@ export function GlbCar({
   setup,
   animate,
   traffic = false,
+  cabin = false,
   occupants = false,
   cargoOpen = false,
   lamps,
@@ -36,6 +39,7 @@ export function GlbCar({
   stockColor?: string | undefined;
   setup?: WheelSetup | undefined;
   traffic?: boolean;
+  cabin?: boolean;
   occupants?: boolean;
   animate?: AnimateCar;
   cargoOpen?: boolean;
@@ -62,6 +66,7 @@ export function GlbCar({
       }),
     [scene, model, color, front, rear, stockColor, source, brakes, rimColor, caliper],
   );
+  useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
   const invalidate = useThree((s) => s.invalidate);
   const restY = useMemo(() => car.calipers.map((brake) => brake.position.y), [car]);
   useLayoutEffect(() => {
@@ -100,5 +105,10 @@ export function GlbCar({
     }
   });
   useEffect(() => () => car.dispose(), [car]);
-  return <primitive object={car.root} dispose={null} />;
+  return (
+    <>
+      <primitive object={car.root} dispose={null} />
+      {cabin && model !== "angkot" && <CabinSteering model={model} body={car.root} />}
+    </>
+  );
 }

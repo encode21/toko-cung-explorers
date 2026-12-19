@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { KeyState } from "../player/useKeyboard";
 
+export const LOCK_DEGREES = 105;
 const idle = { steer: 0, gas: false, brake: false };
 type Pedals = typeof idle;
 type CarControls = Pedals & {

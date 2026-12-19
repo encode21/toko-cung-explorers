@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { BufferAttribute, BufferGeometry, Quaternion, Vector3 } from "three";
 import ts from "typescript";
 import { revGtrAtRest } from "../src/game/audio/gtr-engine.ts";
-import { spider as spiderEngine, supra } from "../src/game/audio/turbo-engine.ts";
+import { spider as spiderEngine, supra, rx7 } from "../src/game/audio/turbo-engine.ts";
 import {
   createGearbox,
   rideEngineKind,
@@ -37,6 +37,7 @@ function component(file, bindings) {
     exports,
     require: () => ({ jsx, jsxs: jsx }),
     useMemo: (fn) => fn(),
+    useLayoutEffect: (fn) => fn(),
     useRef: (current) => ({ current }),
     useFrame: (fn) => {
       frame = fn;
@@ -83,7 +84,6 @@ const { VehicleModel } = component("traffic/VehicleModel", {
 });
 
 test("the rental jeep turns its front wheels the way it steers", () => {
-  const refs = [];
   const { Hardtop: Jeep } = component("bromo/Hardtop", {
     Model: noop,
     RoadBeams: noop,
@@ -91,18 +91,18 @@ test("the rental jeep turns its front wheels the way it steers", () => {
     VEHICLE_DEFINITIONS,
     EXHAUST_TIPS,
     ShiftFlame,
-    useRef: (current) => (refs.push({ current }), refs.at(-1)),
     renderedVehicles: new Map([["jeep", { speed: 5 }]]),
     renderedVehicleMotion: new Map([["jeep", { steer: 0.4 }]]),
   });
-  Jeep({ id: "jeep" });
+  const jeep = Jeep({ id: "jeep" });
+  const wheels = jeep.props.children.find((child) => child?.type === "group");
   const tire = (z) => ({
     position: { z },
     rotation: { y: 0 },
     children: [{ rotation: { x: 0 } }],
   });
   const [front, rear] = [tire(1.9), tire(-1.4)];
-  refs[0].current = { children: [front, rear] };
+  wheels.props.ref.current = { children: [front, rear] };
   frame({}, 0.1);
   // Steering right lowers yaw, so the wheels must turn the same way as the body.
   assert.equal(front.rotation.y, -0.4);
@@ -131,7 +131,7 @@ test("each combustion vehicle mounts its own outlets on the moving body and fire
     const points = { visible: props.visible, material: props.children.props };
     props.ref.current = points;
     const gearbox = createGearbox(rideEngineKind(kind), 0, spec.topKmh, kind);
-    if (kind !== "cung-velocity" && kind !== "cung-supra")
+    if (kind !== "cung-velocity" && kind !== "cung-supra" && kind !== "cung-rx7")
       assert.equal(gearbox.afterfire, undefined, kind);
     const motion = { gearbox, braking: false };
     const visible = () => {
@@ -348,39 +348,42 @@ test("McLaren responds to rising RPM at 000 without a brake signal", (t) => {
   assert.equal(tick(false, false), 0);
 });
 
-test("Supra vents and fires three exhaust pulses at the single outlet, parked or rolling", (t) => {
-  const model = "cung-supra";
-  const dt = 1 / 60;
-  for (const parked of [true, false]) {
-    const speed = parked ? 0 : 10;
-    const box = createGearbox("sport-car", speed, vehiclePerformance(model).topKmh, model);
-    const strength = watchFlame(t, box, parked, model);
-    const tick = (gas) => {
-      const throttle = gas && !parked ? 1 : 0;
-      stepGearbox(box, speed, throttle, parked, dt);
-      supra.stepRev(box, parked && gas, speed, throttle, dt);
-      stepStationaryRev(box, parked, parked && gas, throttle, dt);
-    };
-    for (let i = 0; i < 60; i++) tick(true);
-    assert.equal(strength(), 0);
-    assert.equal(box.gear, 0);
-    const peak = box.rpm;
-    assert(peak > 0.72);
-    tick(false);
-    assert(box.rpm < peak);
-    assert.equal(box.afterfire.age, 0);
-    assert.equal(box.afterfire.stationary, parked);
-    if (parked) assert.equal(box.blowOff.age, 0);
-    const pulses = [];
-    let last = 0;
-    for (let i = 0; i < 60; i++) {
-      const value = strength();
-      if (i === 0) assert.equal(value > 0, parked, "a stationary vent flashes immediately");
-      if (value && !last) pulses.push(value);
-      last = value;
+for (const [model, engine] of [
+  ["cung-supra", supra],
+  ["cung-rx7", rx7],
+])
+  test(model + " vents and fires three exhaust pulses, parked or rolling", (t) => {
+    const dt = 1 / 60;
+    for (const parked of [true, false]) {
+      const speed = parked ? 0 : 10;
+      const box = createGearbox("sport-car", speed, vehiclePerformance(model).topKmh, model);
+      const strength = watchFlame(t, box, parked, model);
+      const tick = (gas) => {
+        const throttle = gas && !parked ? 1 : 0;
+        stepGearbox(box, speed, throttle, parked, dt);
+        engine.stepRev(box, parked && gas, speed, throttle, dt);
+        stepStationaryRev(box, parked, parked && gas, throttle, dt);
+      };
+      for (let i = 0; i < 60; i++) tick(true);
+      assert.equal(strength(), 0);
+      assert.equal(box.gear, 0);
+      const peak = box.rpm;
+      assert(peak > 0.72);
       tick(false);
+      assert(box.rpm < peak);
+      assert.equal(box.afterfire.age, 0);
+      assert.equal(box.afterfire.stationary, parked);
+      if (parked) assert.equal(box.blowOff.age, 0);
+      const pulses = [];
+      let last = 0;
+      for (let i = 0; i < 60; i++) {
+        const value = strength();
+        if (i === 0) assert.equal(value > 0, parked, "a stationary vent flashes immediately");
+        if (value && !last) pulses.push(value);
+        last = value;
+        tick(false);
+      }
+      assert.deepEqual(parked ? pulses.slice(1) : pulses, parked ? [0.68, 0.5] : [0.9, 0.68, 0.5]);
+      assert.equal(box.afterfire.serial, 1);
     }
-    assert.deepEqual(parked ? pulses.slice(1) : pulses, parked ? [0.68, 0.5] : [0.9, 0.68, 0.5]);
-    assert.equal(box.afterfire.serial, 1);
-  }
-});
+  });

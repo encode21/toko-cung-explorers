@@ -40,6 +40,7 @@ import {
 } from "./boarding-path";
 import {
   bikeModel,
+  hasCabin,
   boardingPose,
   vehicleFor,
   vehicleTransitioning,
@@ -54,6 +55,7 @@ export const useVehicleInput = create(() => ({
   boundaryWarning: false as BoundaryWarning,
   /** The vehicle fell into the water. "dark" hides its return to the road. */
   submerged: false as false | "sinking" | "dark",
+  cabinVehicleId: null as string | null,
   boostVehicleId: null as string | null,
   boostUntil: 0,
   boostReadyAt: 0,
@@ -102,11 +104,24 @@ export function toggleCarEngine(vehicle: RideVehicle) {
   changeIgnition(keyOff ? null : current.id, keyOff);
 }
 
-/** Losing the driver's seat clears the key, even if the same car is boarded again. */
+/** The view belongs to the local driver's seat, independent of ignition and network pose. */
+export function toggleCabinCamera(vehicle: RideVehicle) {
+  const current = controlledVehicle(vehicle);
+  if (!current || !hasCabin(current.model)) return;
+  useVehicleInput.setState(({ cabinVehicleId }) => ({
+    cabinVehicleId: cabinVehicleId === current.id ? null : current.id,
+  }));
+}
+
+/** Losing the driver's seat clears the key and view, even when reboarding the same car. */
 export function syncCarDriver(v: RideVehicle | undefined) {
   const id = useCarControls.getState().vehicleId;
-  if (id && (v?.id !== id || seatedDriver(v) !== connectionId || bikeModel(v.model)))
-    changeIgnition(null);
+  const cabin = useVehicleInput.getState().cabinVehicleId;
+  if (!id && !cabin) return;
+  const driver = v && seatedDriver(v) === connectionId;
+  if (id && (!driver || v.id !== id || bikeModel(v.model))) changeIgnition(null);
+  if (cabin && (!driver || v.id !== cabin || !hasCabin(v.model)))
+    useVehicleInput.setState({ cabinVehicleId: null });
 }
 
 export function activateVehicleBoost(vehicle: RideVehicle) {
@@ -356,6 +371,8 @@ export const renderedVehicleMotion = new Map<
   string,
   SeatMotion & {
     steer: number;
+    /** Smoothed lock before the speed-dependent front wheel limit. */
+    steeringInput?: number;
     wheelOffsets?: readonly number[] | undefined;
     slip?: number;
     braking?: boolean;
@@ -412,6 +429,7 @@ export function resetVehicles() {
     brake: false,
     boundaryWarning: false,
     submerged: false,
+    cabinVehicleId: null,
     boostVehicleId: null,
     boostUntil: 0,
     boostReadyAt: 0,
@@ -789,6 +807,7 @@ export function cancelVehicle() {
     throttle: 0,
     steer: 0,
     brake: true,
+    cabinVehicleId: null,
     boostVehicleId: null,
     boostUntil: 0,
   });

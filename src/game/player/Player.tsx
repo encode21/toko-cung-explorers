@@ -41,6 +41,7 @@ import { createHomeBedMotion } from "@/game/home/bed-motion";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
+import { CabinCamera, cabinBody } from "./cabin-camera";
 import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
 import { bikeModel, rideAnimation, vehicleTransitioning } from "@/game/vehicles/model";
@@ -289,6 +290,8 @@ export function Player() {
         ),
     ),
   );
+  const driveLens = useRef<number | null>(null);
+  const cabinCamera = useMemo(() => new CabinCamera(), []);
   const crashCamera = useMemo(() => new CrashCamera(), []);
   const kioskCamera = useMemo(() => new KioskCameraFocus(), []);
   const storeEntryCamera = useMemo(() => new StoreEntryCamera(), []);
@@ -314,7 +317,14 @@ export function Player() {
       media.removeEventListener("change", update);
       crashCamera.reset();
       crashCamera.matte.dispose();
-      if (camera instanceof THREE.PerspectiveCamera) kioskCamera.reset(camera);
+      if (camera instanceof THREE.PerspectiveCamera) {
+        if (driveLens.current !== null) {
+          camera.fov = driveLens.current;
+          camera.updateProjectionMatrix();
+          driveLens.current = null;
+        }
+        kioskCamera.reset(camera);
+      }
     };
   }, [camera, crashCamera, kioskCamera]);
 
@@ -348,7 +358,6 @@ export function Player() {
   const halteReframe = useRef(false);
   const camDist = useRef(CAM_DIST);
   const focusLift = useRef(0.42);
-  const driveLens = useRef<number | null>(null);
   const camPos = useRef(new THREE.Vector3(spawn[0], spawn[1] + 3.4, spawn[2] + CAM_DIST));
   const lookAt = useRef(new THREE.Vector3(...spawn));
   // Reused each frame — avoid `new Vector3` / `.clone()` GC pressure on long mobile sessions.
@@ -543,6 +552,22 @@ export function Player() {
     const ridingVehicle = ownVehicle();
     syncCarDriver(ridingVehicle);
     const service = useWorkshop.getState().service;
+    const cabin =
+      !service && ridingVehicle && useVehicleInput.getState().cabinVehicleId === ridingVehicle.id
+        ? cabinBody(ridingVehicle.id)
+        : undefined;
+    if (!cabin) cabinCamera.reset();
+    const car = ridingVehicle && carBlueprint(ridingVehicle.model);
+    if (
+      !cabin &&
+      (!car || service || reducedCameraMotion.current) &&
+      driveLens.current !== null &&
+      camera instanceof THREE.PerspectiveCamera
+    ) {
+      camera.fov = driveLens.current;
+      camera.updateProjectionMatrix();
+      driveLens.current = null;
+    }
     if (service && !useGame.getState().pendingTeleport) {
       if (rideMotion.current) {
         rideMotion.current = null;
@@ -691,16 +716,6 @@ export function Player() {
     )
       void miniCommand("jump");
     const mobility = useMobility.getState();
-    const car = ridingVehicle && carBlueprint(ridingVehicle.model);
-    if (
-      (!car || reducedCameraMotion.current) &&
-      driveLens.current !== null &&
-      camera instanceof THREE.PerspectiveCamera
-    ) {
-      camera.fov = driveLens.current;
-      camera.updateProjectionMatrix();
-      driveLens.current = null;
-    }
     const pair = activePair(mobility.carries, playerId);
     const carrierState = pair?.passenger === playerId ? remoteStates.get(pair.carrier) : undefined;
     const carrier =
@@ -1256,7 +1271,7 @@ export function Player() {
       visual.current?.parent?.position.set(anchor.x, anchor.y, anchor.z);
       if (visual.current) {
         visual.current.rotation.set(anchor.rx, anchor.ry, anchor.rz, "YXZ");
-        visual.current.visible = true;
+        visual.current.visible = !cabin;
       }
       avatarAnimation.current = ridingVehicle
         ? rideAnimation(ridingVehicle, playerId, rideTime)
@@ -1268,27 +1283,32 @@ export function Player() {
       stepPosition.current = null;
       cancelChatEmote();
       useGame.getState().setNearby(null);
+      syncTimer.current += delta;
+      if (syncTimer.current > 0.1) {
+        syncTimer.current = 0;
+        game.setPlayerPos([anchor.x, anchor.y, anchor.z], false, anchor.ry);
+      }
       const desiredYaw = t.yaw + Math.PI;
       const look = consumeTouchLook();
       // Desktop right-drag orbits like on foot; the keyboard still owns throttle and steering.
       const mouse = paused || !drive.current.active ? { turn: 0, throttle: 0 } : drive.current;
       const now = performance.now();
-      if (look.x || look.y || mouse.turn || mouse.throttle) rideLookAt.current = now;
-      if (entering) {
+      const turn = mouse.turn * delta * 2.4 - look.x * LOOK_YAW_SENS;
+      const tilt = mouse.throttle * delta - look.y * LOOK_PITCH_SENS;
+      if (cabin || entering) {
         yaw.current = desiredYaw;
         pitch.current = 0.13;
       }
-      // Let a look drag hold the view for a moment before easing back behind the vehicle.
-      else if (now - rideLookAt.current > 2000)
-        yaw.current +=
-          Math.atan2(Math.sin(desiredYaw - yaw.current), Math.cos(desiredYaw - yaw.current)) *
-          (1 - Math.exp(-3 * delta));
-      yaw.current += mouse.turn * delta * 2.4 - look.x * LOOK_YAW_SENS;
-      pitch.current = THREE.MathUtils.clamp(
-        pitch.current + look.y * LOOK_PITCH_SENS - mouse.throttle * delta,
-        PITCH_MIN,
-        PITCH_MAX,
-      );
+      if (!cabin) {
+        if (turn || tilt) rideLookAt.current = now;
+        // Let a look drag hold the view for a moment before easing back behind the vehicle.
+        if (now - rideLookAt.current > 2000)
+          yaw.current +=
+            Math.atan2(Math.sin(desiredYaw - yaw.current), Math.cos(desiredYaw - yaw.current)) *
+            (1 - Math.exp(-3 * delta));
+        yaw.current += turn;
+        pitch.current = THREE.MathUtils.clamp(pitch.current - tilt, PITCH_MIN, PITCH_MAX);
+      }
       const v = scratch.current;
       const rideY = ridingVehicle ? (t as RidePose).y : 0;
       const focus = v.focus.set(t.x, rideY + (car ? 1.95 : 2.3), t.z);
@@ -1301,9 +1321,19 @@ export function Player() {
         t.z + Math.cos(yaw.current) * length * Math.cos(orbit),
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
-      if (jumped) {
+      if (jumped || cabin) {
         camPos.current.copy(desired);
         lookAt.current.copy(focus);
+      }
+      // Keep a current chase pose for an immediate cut back. Never sweep or shake
+      // the driver's eyes through the windscreen, even during a collision.
+      if (cabin && ridingVehicle && camera instanceof THREE.PerspectiveCamera) {
+        boardingCamera.reset();
+        impactCamera.at = -Infinity;
+        rideJolt.level = 0;
+        driveLens.current ??= camera.fov;
+        cabinCamera.apply(camera, cabin, ridingVehicle.model, turn, tilt, now, delta);
+        return;
       }
       // Keep the chase camera's trailing distance stable above 120 km/h.
       const followDt = delta * Math.max(1, speed / (120 / 3.6));
@@ -1404,11 +1434,6 @@ export function Player() {
           bikeModel(ridingVehicle.model) ? anchor : undefined,
           bikeFalls.get(ridingVehicle.id)?.exits[1],
         );
-      syncTimer.current += delta;
-      if (syncTimer.current > 0.1) {
-        syncTimer.current = 0;
-        game.setPlayerPos([anchor.x, anchor.y, anchor.z], false, anchor.ry);
-      }
       return;
     }
     if (rideMotion.current) pitch.current = CAM_PITCH;

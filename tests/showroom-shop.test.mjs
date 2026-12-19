@@ -66,6 +66,7 @@ test("opening the showroom waits for an older poll and registers the new locatio
 test("the register rings once after the server confirms the exact car in either catalog", async () => {
   for (const [kind, itemId] of [
     ["showroom", "cung-raptor"],
+    ["showroom", "cung-rx7"],
     ["car", "kancil"],
   ]) {
     let rings = 0;
@@ -149,6 +150,24 @@ test("only the nearest vehicle gets a cart and shortcut, even on shared bike sta
     cart.execute();
     assert.equal(s.sheet(), "showroom");
     assert.equal(s.useShowroomShop.getState().selected, id);
+  }
+});
+
+test("the RX-7 and apparel cabinet share one shortcut in the aisle", () => {
+  const s = setup();
+  const car = SHOWROOM_EXHIBITS.find(({ id }) => id === "cung-rx7");
+  const [gx, , gz] = SHOWROOM_GEAR_ANCHOR;
+  const x = ox + car.x;
+  const z = oz + car.z;
+  for (const [t, id] of [
+    [0.45, "showroom:vehicle:cung-rx7"],
+    [0.55, "showroom:gear"],
+  ]) {
+    s.useGame.setState({ playerPos: [x + t * (gx - x), oy + 0.83, z + t * (gz - z)] });
+    assert.deepEqual(
+      Array.from(s.showroomVehicleContextActions(), (action) => action.id),
+      [id],
+    );
   }
 });
 

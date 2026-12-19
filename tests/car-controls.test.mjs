@@ -137,6 +137,45 @@ function setup() {
   };
 }
 
+test("only the local seated car driver can toggle the cabin, including with the engine off", () => {
+  const { api, car, ignition } = setup();
+  const seat = car.occupants[0];
+  const cabin = () => api.useVehicleInput.getState().cabinVehicleId;
+  for (const model of ["motorcycle", "cung-eclipse", "bajaj", "viar"]) {
+    car.model = model;
+    api.toggleCabinCamera(car);
+    assert.equal(cabin(), null);
+  }
+  car.model = "family-mpv";
+  seat.seat = 1;
+  api.toggleCabinCamera(car);
+  assert.equal(cabin(), null);
+  seat.seat = 0;
+  seat.transition = { phase: "entering" };
+  api.toggleCabinCamera(car);
+  assert.equal(cabin(), null);
+  seat.transition = { phase: "seated" };
+  api.toggleCabinCamera(car);
+  assert.equal(cabin(), car.id);
+  assert.deepEqual(ignition, []);
+  api.toggleCarEngine(car);
+  controls().setGas(true);
+  api.toggleCabinCamera(car);
+  assert.equal(cabin(), null);
+  assert.equal(controls().gas, true);
+  api.toggleCabinCamera(car);
+  api.toggleCarEngine(car);
+  api.syncCarDriver(car);
+  assert.equal(cabin(), car.id);
+  seat.transition = { phase: "exiting" };
+  api.syncCarDriver(car);
+  assert.equal(cabin(), null);
+  seat.transition = { phase: "seated" };
+  api.toggleCabinCamera(car);
+  api.syncCarDriver(undefined);
+  assert.equal(cabin(), null);
+});
+
 test("only a seated driver can turn the car on and boost, and exit always removes the key", () => {
   const { api, car, ignition } = setup();
   const driver = car.occupants[0];

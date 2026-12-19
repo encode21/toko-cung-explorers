@@ -24,6 +24,7 @@ export const RIDE_MODELS = [
   "cung-raptor",
   "cung-m4-csl",
   "cung-supra",
+  "cung-rx7",
   "cung-imperial",
   "cung-eclipse",
   // Kendaraan niaga Cung Niaga, dipanggil dari Garasi setelah dibeli.
@@ -80,6 +81,20 @@ const SHOWROOM_CAR_SPECS = {
     cabin: [-0.58, 1.38],
     doorWidth: 1.736,
     lights: { x: 0.886, y: 0.72, z: 2.094, round: false },
+  },
+  "cung-rx7": {
+    size: [2.135, 1.506, 5.209],
+    roof: 1.47,
+    hinge: [0.975, 0, 0.684],
+    grip: [0.126, 0.8, 0.143],
+    wheelRadius: 0.39446,
+    track: 0.8875,
+    front: { track: 0.8821, radius: 0.39446 },
+    axles: [-1.35218, 1.62624],
+    cushion: [0.438, 0.38, -0.055],
+    cabin: [-0.92, 0.9],
+    doorWidth: 1.55,
+    lights: { x: 0.74, y: 0.62, z: 2.48, round: false },
   },
   "cung-supra": {
     size: [2.135, 1.503, 5.326],
@@ -145,7 +160,7 @@ function showroomCarDefinition(model: keyof typeof SHOWROOM_CAR_SPECS): VehicleD
     ]),
     wheelRadius,
     headlights: lights,
-    seats: [1, -1].map((side) => {
+    seats: (model === "cung-rx7" ? [-1, 1] : [1, -1]).map((side) => {
       const x = side * halfSeat;
       return {
         cushion: [x, y, z],
@@ -306,7 +321,12 @@ function definition(model: VehicleKind): VehicleDefinition {
   if (model === "viar") return viarDefinition();
   if (isMotorcycle(model)) return motorcycleDefinition(model);
   if (model === "cung-imperial") return dawnDefinition();
-  if (model === "cung-velocity" || model === "cung-m4-csl" || model === "cung-supra")
+  if (
+    model === "cung-velocity" ||
+    model === "cung-m4-csl" ||
+    model === "cung-supra" ||
+    model === "cung-rx7"
+  )
     return showroomCarDefinition(model);
   const blueprint = carBlueprint(model);
   if (blueprint) return blueprintDefinition(blueprint);

@@ -2,16 +2,17 @@ import type { Pilot } from "@/game/mountain/flights";
 import { inBromo } from "@/game/bromo/model";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
-import { Car, Flame, Megaphone, Users } from "lucide-react";
+import { Car, Flame, Megaphone, SwitchCamera, Users } from "lucide-react";
 import { useMobility, mobilityCommand } from "@/game/mobility/store";
 import { useCarControls } from "@/game/vehicles/car-controls";
 import { CarPedals, CarWheel, IgnitionKey } from "./CarControls";
 import { useCarPointers } from "./car-gestures";
-import { bikeModel, vehicleFor } from "@/game/vehicles/model";
+import { bikeModel, hasCabin, vehicleFor } from "@/game/vehicles/model";
 import { RIDE_REDLINE } from "@/game/audio/ride-engine-params";
 import {
   activateVehicleBoost,
   toggleCarEngine,
+  toggleCabinCamera,
   boardVehicle,
   honk,
   renderedVehicles,
@@ -172,6 +173,9 @@ function VehicleDriveControls({
   busy: boolean;
 }) {
   const car = driver && !bikeModel(vehicle.model);
+  const cabinAvailable = driver && hasCabin(vehicle.model);
+  const inCabin = useVehicleInput((s) => s.cabinVehicleId === vehicle.id);
+  const cameraLabel = inCabin ? "Kamera luar (V)" : "Kamera kabin (V)";
   const pointers = useCarPointers(car);
   const running = useCarControls((s) => s.vehicleId === vehicle.id);
   const submitting = useContextActionState((s) => s.busy);
@@ -201,10 +205,11 @@ function VehicleDriveControls({
         return;
       if (event.code === "KeyH") honk(vehicle);
       if (car && event.code === "KeyK") toggleCarEngine(vehicle);
+      if (cabinAvailable && event.code === "KeyV") toggleCabinCamera(vehicle);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [driver, vehicle, car]);
+  }, [driver, vehicle, car, cabinAvailable]);
 
   const bike = bikeModel(vehicle.model);
   const boostLabel =
@@ -224,6 +229,21 @@ function VehicleDriveControls({
       data-hud-control
     >
       {car && <CarWheel />}
+      {cabinAvailable && (
+        <button
+          type="button"
+          className="mobile-action-disc vehicle-drive-action car-camera"
+          data-vehicle-drive-action="camera"
+          aria-label="Kamera kabin (V)"
+          aria-pressed={inCabin}
+          aria-keyshortcuts="V"
+          title={cameraLabel}
+          onClick={() => toggleCabinCamera(vehicle)}
+        >
+          <SwitchCamera aria-hidden />
+          <kbd aria-hidden>V</kbd>
+        </button>
+      )}
       {driver && <Speedometer rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1} />}
       <div className="vehicle-drive-buttons">
         {driver && (

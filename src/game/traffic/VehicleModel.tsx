@@ -11,6 +11,7 @@ import { isMotorcycle } from "../vehicles/motorcycles";
 import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
+import { LegacyCabin } from "../assets/cars/LegacyCabin";
 import { VehicleBatch } from "../assets/cars/VehicleBatch";
 import type { AnimateCar } from "../assets/cars/GlbCar";
 import { OptionalAsset } from "../engine/OptionalAsset";
@@ -24,6 +25,7 @@ import { VehiclePlates } from "../assets/VehiclePlates";
 import { CAR_BLUEPRINTS, carBlueprint } from "../vehicles/blueprints";
 import { doorAngle, slideDoor, type RideVehicle } from "../vehicles/model";
 import { mobilityNow } from "../mobility/store";
+import { bindCabin } from "../player/cabin-camera";
 import { renderedVehicleMotion, renderedVehicles } from "../vehicles/runtime";
 import { useWorkshop } from "../vehicles/workshop";
 import { reducedMotion, rideVisual } from "../vehicles/visual";
@@ -35,20 +37,32 @@ import { crumple } from "../vehicles/crumple";
 import { useDents } from "../vehicles/damage";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 
+const isPane = (part: VehiclePart) => part.finish === "window" || part.finish === "autoGlass";
+
 // Build the procedural body only if the downloaded one is unavailable.
 function CarFallback({
   kind,
   color,
   animate,
   setup,
+  cabin,
 }: {
+  cabin: boolean;
   kind: VehicleKind;
   color: string;
   animate: AnimateCar;
   setup: WheelSetup | undefined;
 }) {
-  const parts = useMemo(() => vehicleParts(kind, color), [kind, color]);
-  return <VehicleBatch items={parts} animate={animate} setup={setup} />;
+  const parts = useMemo(
+    () => vehicleParts(kind, color).filter((p) => !cabin || (!isPane(p) && !p.simpleCockpit)),
+    [kind, color, cabin],
+  );
+  return (
+    <>
+      {cabin && <LegacyCabin model={kind} />}
+      <VehicleBatch items={parts} animate={animate} setup={setup} />
+    </>
+  );
 }
 
 /** +Z forward. Moving parts stay in the same instanced batches as the body. */
@@ -59,6 +73,7 @@ export function VehicleModel({
   rider = false,
   emptyBed = false,
   cargoOpen = false,
+  cabin = false,
   vehicle,
   motionKey,
   trafficId,
@@ -69,6 +84,7 @@ export function VehicleModel({
   rider?: boolean;
   emptyBed?: boolean;
   cargoOpen?: boolean;
+  cabin?: boolean;
   vehicle?: RideVehicle;
   motionKey?: string;
   trafficId?: string;
@@ -98,6 +114,11 @@ export function VehicleModel({
   const root = useRef<Group>(null),
     shell = useRef<Group>(null);
   const [near, setNear] = useState(false);
+  const rideId = vehicle?.id;
+  useLayoutEffect(
+    () => (cabin && rideId && shell.current ? bindCabin(rideId, shell.current) : undefined),
+    [rideId, cabin],
+  );
   // Keep the same silhouette and factory finish at every traffic distance.
   // Owned cars use their saved paint. Only the Mikrotrans has a fixed-door rig.
   const trafficCar =
@@ -113,13 +134,16 @@ export function VehicleModel({
           type === "cung-imperial" ||
           type === "cung-m4-csl" ||
           type === "cung-supra" ||
+          type === "cung-rx7" ||
           type === "cung-velocity" ||
           !!vehicle ||
           (type === "truck" && (near || cargoOpen)));
   const parts = useMemo(() => {
     if (glbCar) return rider && near && type !== "angkot" ? trafficDriverParts(d, false) : [];
-    return vehicleParts(type, color, rider, emptyBed).filter((p) => near || !p.detail);
-  }, [type, color, rider, emptyBed, near, glbCar, d]);
+    return vehicleParts(type, color, rider, emptyBed).filter(
+      (p) => (near || !p.detail) && (!cabin || (!isPane(p) && !p.simpleCockpit)),
+    );
+  }, [type, color, rider, emptyBed, near, glbCar, d, cabin]);
   const id = vehicle ? `ride-${vehicle.id}` : trafficId;
   const dent = useDents((s) => (id ? s[id] : undefined));
   useLayoutEffect(() => {
@@ -306,6 +330,7 @@ export function VehicleModel({
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       <RoadBeams kind={type} />
       <group ref={shell}>
+        {cabin && !glbCar && <LegacyCabin model={type} />}
         {vehicle && tips && <ShiftFlame id={vehicle.id} tips={tips} />}
         {parts.length > 0 && (
           <VehicleBatch
@@ -320,6 +345,7 @@ export function VehicleModel({
           fallback={
             glbCar && (
               <CarFallback
+                cabin={cabin}
                 kind={type}
                 color={trafficCar?.color ?? color}
                 animate={animate}
@@ -329,6 +355,7 @@ export function VehicleModel({
           }
         >
           <VehicleLights
+            cabin={cabin}
             cargoOpen={cargoOpen}
             occupants={type === "angkot" && rider && near}
             carMotion={glbCar || type === "cung-eclipse" ? animate : undefined}

@@ -91,7 +91,7 @@ export function ShiftFlame({ id, tips }: { id: string; tips: readonly ExhaustTip
       phase = valve.limiterPhase;
       parked = true;
     } else if (valve && fire && valve.age < 0.16) {
-      // Spider and Supra: show the initial vent on every stationary blip, including
+      // Spider, Supra and RX-7: show the initial vent on every stationary blip, including
       // lifts below the RPM threshold for the later exhaust cracks.
       phase = valve.age / 0.16;
       strength = 0.72 + 0.32 * valve.peak;

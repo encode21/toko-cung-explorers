@@ -202,6 +202,7 @@ try {
     ["cung-eclipse", "ducati-v4r.wav", 0.1, 5, 10],
     ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
     ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
+    ["cung-rx7", "mazda-rx7.wav", 0.92, 4, 13.67],
   ]) {
     const bank = await readFile(
       new URL("../public/assets/audio/engine/" + file.split("?")[0], import.meta.url),
@@ -268,6 +269,7 @@ try {
           ),
         ]);
         // Count distinct pressure pulses in the decoded tail, not just scheduled starts.
+        // The RX-7 stores the starter here instead of a flutter recording.
         const tail = recording
           .getChannelData(0)
           .subarray(Math.round(11.64 * ctx.sampleRate), Math.round(12.3 * ctx.sampleRate));
@@ -326,12 +328,62 @@ try {
     assert(race.launchPeak > 0.02, "recording audible 20–60 ms after first gas at zero speed");
     assert.deepEqual(race.requests, ["/assets/audio/engine/" + file]);
     assert(Math.abs(race.duration - duration) < 0.001, "complete engine bank");
-    assert.equal(race.pulses, model === "cung-supra" ? 6 : 0, "distinct turbo pulses");
+    if (model !== "cung-rx7")
+      assert.equal(race.pulses, model === "cung-supra" ? 6 : 0, "distinct turbo pulses");
     assert(race.peak < 1);
     assert.deepEqual(
       race.levels.map((level) => level > 0.01),
       [false, true, true, false, true, false, true, false],
     );
+    if (model === "cung-rx7") {
+      const ignition = await page.evaluate(
+        async ({ url, model }) => {
+          const { cueRideStarter, updateRideAudio } = await import(url);
+          const ctx = new OfflineAudioContext(1, 48000 * 3, 48000);
+          const probe = (globalThis.probe = {
+            ctx,
+            audible: true,
+            starts: 0,
+            noise: ctx.createBuffer(1, 48000, 48000),
+          });
+          const shots = [];
+          const create = ctx.createBufferSource.bind(ctx);
+          ctx.createBufferSource = () => {
+            const source = create();
+            const start = source.start.bind(source);
+            source.start = (...args) => {
+              if (!source.loop) shots.push(args[1]);
+              start(...args);
+            };
+            return source;
+          };
+          const tick = () =>
+            updateRideAudio(
+              { id: model, model, kind: "sport-car", speed: 0, throttle: 0, brake: false },
+              0.02,
+            );
+          cueRideStarter(model);
+          tick();
+          const frames = Array.from({ length: 149 }, (_, i) =>
+            ctx.suspend((i + 1) / 50).then(() => {
+              tick();
+              void ctx.resume();
+            }),
+          );
+          const rendered = await ctx.startRendering();
+          await Promise.all(frames);
+          updateRideAudio(null, 0);
+          const signal = rendered.getChannelData(0);
+          const peak = (a, b) =>
+            signal.subarray(a * 48000, b * 48000).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+          return { shots, generic: probe.starts, crank: peak(0, 0.6), idle: peak(2.2, 3) };
+        },
+        { url: engineUrl, model },
+      );
+      assert.equal(ignition.generic, 0);
+      assert.deepEqual(ignition.shots, [11.64], "one key turn plays the recorded RX-7 ignition");
+      assert(ignition.crank > 0.02 && ignition.idle > 0.01);
+    }
     // Reuse the warm bank. Rev against the brake, let go, then reach top gear.
     // Mute mid-burst and rejoin before the same release event has expired.
     // Brake back to first, then lift below the threshold for afterfire.
@@ -492,8 +544,9 @@ try {
       "no one-shot replay on unmute",
     );
     assert(drive.peak < 1 && drive.muted < 0.0001 && drive.resumed > 0.001);
+    const custom = model === "cung-rx7" ? "recorded ignition" : `${race.pulses} flutter pulses`;
     console.log(
-      `PASS: ${model} first gas, stationary revs, ${shifts} shifts each way, ${race.pulses} flutter pulses, afterfire, mute and exit.`,
+      `PASS: ${model} first gas, stationary revs, ${shifts} shifts each way, ${custom}, afterfire, mute and exit.`,
     );
   }
   // Run the GT-R on a separate context with real starter audio. Switch to a
@@ -832,7 +885,7 @@ try {
   );
   // With all recordings warm, tap both pedals, hold them, then release
   // the brake while keeping gas down. Only the first two lifts should vent.
-  for (const model of ["sport", "cung-velocity", "cung-supra", "cung-raptor"]) {
+  for (const model of ["sport", "cung-velocity", "cung-supra", "cung-rx7", "cung-raptor"]) {
     const parked = await page.evaluate(
       async ({ url, model }) => {
         const { updateRideAudio } = await import(url);

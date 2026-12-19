@@ -107,7 +107,6 @@ export function showroomVehicleContextActions(): ContextAction[] {
   const [x, y, z] = useGame.getState().playerPos;
   const [ox, oy, oz] = SHOWROOM_ROOM.origin;
   if (Math.abs(y - oy - 0.83) > 1.8) return [];
-  const actions: ContextAction[] = [];
   let closest: (typeof SHOWROOM_EXHIBITS)[number] | undefined;
   let distance = Infinity;
   for (const exhibit of SHOWROOM_EXHIBITS) {
@@ -117,32 +116,37 @@ export function showroomVehicleContextActions(): ContextAction[] {
       distance = d;
     }
   }
-  if (closest) {
-    const { id, model, name, x: standX, z: standZ } = closest;
-    actions.push({
-      id: `showroom:vehicle:${id}`,
-      label: "Lihat kendaraan",
-      title: name,
-      priority: 4,
-      distance,
-      busy: false,
-      anchor: () => [ox + standX, oy + VEHICLE_DEFINITIONS[model].size[1] + 0.85, oz + standZ],
-      execute: () => openShowroomCatalog(id),
-    });
-  }
   const [gearX, , gearZ] = SHOWROOM_GEAR_ANCHOR;
   const gearDistance = Math.hypot(x - gearX, z - gearZ);
-  if (gearDistance <= 3.4) {
-    actions.push({
-      id: "showroom:gear",
-      label: "Lihat perlengkapan",
-      title: "Helm dan Jaket",
-      priority: 4,
-      distance: gearDistance,
-      busy: false,
-      anchor: () => [...SHOWROOM_GEAR_ANCHOR],
-      execute: openShowroomGearCatalog,
-    });
+  // The RX-7 and the apparel cabinet share an aisle. Offer one shortcut.
+  if (gearDistance <= 3.4 && gearDistance < distance) {
+    return [
+      {
+        id: "showroom:gear",
+        label: "Lihat perlengkapan",
+        title: "Helm dan Jaket",
+        priority: 4,
+        distance: gearDistance,
+        busy: false,
+        anchor: () => [...SHOWROOM_GEAR_ANCHOR],
+        execute: openShowroomGearCatalog,
+      },
+    ];
   }
-  return actions;
+  if (closest) {
+    const { id, model, name, x: standX, z: standZ } = closest;
+    return [
+      {
+        id: `showroom:vehicle:${id}`,
+        label: "Lihat kendaraan",
+        title: name,
+        priority: 4,
+        distance,
+        busy: false,
+        anchor: () => [ox + standX, oy + VEHICLE_DEFINITIONS[model].size[1] + 0.85, oz + standZ],
+        execute: () => openShowroomCatalog(id),
+      },
+    ];
+  }
+  return [];
 }

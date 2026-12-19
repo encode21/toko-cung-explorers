@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useGLTF } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
@@ -16,13 +16,15 @@ import { puff } from "./puff";
 import { usePaintable } from "./asset";
 import { rental, type JeepTop } from "./places";
 import { Model } from "../world/Model";
+import { CabinSteering } from "../assets/cars/CabinSteering";
+import { bindCabin, clearCabinGlass } from "../player/cabin-camera";
 import { renderedVehicles, renderedVehicleMotion } from "../vehicles/runtime";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { EXHAUST_TIPS } from "../vehicles/exhaust-tips";
 import { ShiftFlame } from "../vehicles/ShiftFlame";
 
 /** The Rubicon's paint and roof follow the choice made at the counter. */
-function Body({ color }: { color?: string | undefined }) {
+function Body({ color, cabin }: { color?: string | undefined; cabin: boolean }) {
   const { paint, top } = rental(color);
   const { scene } = useGLTF("/assets/bromo/rubicon.glb");
   const body = useMemo(() => {
@@ -37,9 +39,11 @@ function Body({ color }: { color?: string | undefined }) {
     });
     return copy;
   }, [scene, paint]);
+  useLayoutEffect(() => (cabin ? clearCabinGlass(body) : undefined), [body, cabin]);
   return (
     <>
       <primitive object={body} dispose={null} />
+      {cabin && <CabinSteering model="bromo-jeep" body={body} />}
       {top !== "open" && <Roof top={top} paint={paint} />}
     </>
   );
@@ -80,7 +84,20 @@ function Glow() {
   );
 }
 
-export function Hardtop({ id, color }: { id: string; color?: string | undefined }) {
+export function Hardtop({
+  id,
+  color,
+  cabin = false,
+}: {
+  id: string;
+  color?: string | undefined;
+  cabin?: boolean;
+}) {
+  const shell = useRef<Group>(null);
+  useLayoutEffect(
+    () => (cabin && shell.current ? bindCabin(id, shell.current) : undefined),
+    [id, cabin],
+  );
   const wheels = useRef<Group>(null);
   const tips = EXHAUST_TIPS["bromo-jeep"];
   const { wheels: hubs, wheelRadius } = VEHICLE_DEFINITIONS["bromo-jeep"];
@@ -95,8 +112,8 @@ export function Hardtop({ id, color }: { id: string; color?: string | undefined 
     }
   });
   return (
-    <group>
-      <Body color={color} />
+    <group ref={shell}>
+      <Body color={color} cabin={cabin} />
       <RoadBeams kind="bromo-jeep" />
       <VehicleLights kind="bromo-jeep" color="" glossy={false} rideId={id} />
       <Glow />
