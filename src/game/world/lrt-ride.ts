@@ -3,6 +3,8 @@ import type { ContextAction } from "@/game/interactions/context-action";
 import { useGang } from "@/game/gang/store";
 import { syncMobilityPosition } from "@/game/mobility/store";
 import { createId } from "@/lib/id";
+import { remoteStates } from "@/net/useWorldChannel";
+import { useProfile } from "@/identity/profile-store";
 import { useGame } from "@/state/game-store";
 import { busNow, useBusService } from "./bus-service";
 import { payRide } from "./halte-actions";
@@ -21,19 +23,14 @@ import {
   type LrtId,
 } from "./lrt";
 import { LRT_STATIONS, lrtLifts } from "./lrt-layout";
-
-/** Places in the middle car: [x, eye height above the rail, z, initial look]. Local +Z is forward. */
-export const LRT_SEATS = [
-  { label: "Duduk kanan", at: [-0.86, 2.2, 1], yaw: Math.PI / 2 },
-  { label: "Duduk kiri", at: [0.86, 2.2, 1], yaw: -Math.PI / 2 },
-  { label: "Berdiri", at: [0.12, 2.64, -5.4], yaw: 0 },
-] as const;
+import { freeLrtSlot, lrtRiderId, lrtRiderPose } from "./lrt-riders";
 
 export type LrtTrip = {
   from: LrtId;
   to: LrtId;
   direction: LrtDirection;
   shift: number;
+  slot: number;
   arriveAt: number;
 };
 export type LrtView = "cabin" | "cinema";
@@ -115,6 +112,11 @@ export async function rideLrt(to: LrtId) {
         to,
         direction,
         shift: w.shift,
+        slot: freeLrtSlot(
+          [...remoteStates.values()].map((p) => p.seatId),
+          direction,
+          w.shift,
+        ),
         arriveAt: lrtArrival(from, to, direction, w.arrivalAt) + 900,
       },
     });
@@ -123,6 +125,15 @@ export async function rideLrt(to: LrtId) {
   } finally {
     useLrtRide.setState({ busy: false });
   }
+}
+/** What other players should see while this player rides; null when not on the LRT. */
+export function localLrtRider() {
+  const { trip, seat } = useLrtRide.getState();
+  if (!trip) return null;
+  const seatId = lrtRiderId(trip.direction, trip.shift, seat, trip.slot);
+  const rig = useProfile.getState().profile?.equippedCharacter ? "base" : "explorer";
+  const { x, y, z, ry, sit } = lrtRiderPose(seatId, busNow(), rig)!;
+  return { x, y, z, ry, seatId, anim: sit ? "Sit" : undefined };
 }
 /** Step off at the destination; also used by "Lewati". */
 export function leaveLrt() {

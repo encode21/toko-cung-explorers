@@ -1,3 +1,6 @@
+import { busNow } from "@/game/world/bus-service";
+import { localLrtRider } from "@/game/world/lrt-ride";
+import { lrtRiderPose, parseLrtRider } from "@/game/world/lrt-riders";
 import { siteAt } from "@/game/venues/layout";
 import { useSports } from "@/game/venues/sports";
 import { localGangId } from "@/game/gang/store";
@@ -102,6 +105,7 @@ function RemoteAvatar({
   const gait = useRef(0);
   const poseAnim = useRef<AvatarAnimation | undefined>(undefined);
   const [outfit, setOutfit] = useState<MountainOutfitId | null>(null);
+  const [onLrt, setOnLrt] = useState(false);
   const renderedOutfit = useRef<MountainOutfitId | null>(null);
   const appearance = useMemo(
     () => mountainOutfitAvatar(avatar ?? avatarFromSeed(id), outfit),
@@ -114,6 +118,8 @@ function RemoteAvatar({
       renderedOutfit.current = next;
       setOutfit(next);
     }
+    const lrt = !!parseLrtRider(pose?.seatId);
+    if (lrt !== onLrt) setOnLrt(lrt);
   });
   const roleDef = roleById(role);
   const carried = useMobility((s) =>
@@ -175,7 +181,11 @@ function RemoteAvatar({
       </group>
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
       {!riding && (
-        <PersonCollider target={ref} escapeOverlap disabled={carried || driving || racing} />
+        <PersonCollider
+          target={ref}
+          escapeOverlap
+          disabled={carried || driving || racing || onLrt}
+        />
       )}
     </>
   );
@@ -245,7 +255,9 @@ function MotionClip({
         ? "SitDrink"
         : pose;
 
+    // Riders are carried by the train: its speed is not their own walk.
     const posed =
+      !!parseLrtRider(remoteStates.get(id)?.seatId) ||
       isFlightAnimation(pose) ||
       isChatEmoteAnimation(pose) ||
       isRideAnimation(pose) ||
@@ -303,11 +315,13 @@ export function RemotePlayers() {
     for (const id of mounts.current.keys())
       if (!activeCarries.some((p) => p.id === id)) mounts.current.delete(id);
 
+    const rider = localLrtRider();
     for (const [id, s] of remoteStates) {
       const g = groups.current.get(id);
       if (!g) continue;
       const game = useGame.getState();
-      const localPosition = game.pendingTeleport ?? game.playerPos;
+      const localPosition =
+        game.pendingTeleport ?? (rider ? [rider.x, rider.y, rider.z] : game.playerPos);
       g.visible =
         useMobility.getState().helicopter?.connectionId !== id &&
         siteAt(s.x, s.z) === siteAt(localPosition[0], localPosition[2]) &&
@@ -336,6 +350,18 @@ export function RemotePlayers() {
       if (race) {
         g.position.set(race.x, race.y - 0.83, race.z);
         g.rotation.set(0, race.ry, 0, "XYZ");
+        continue;
+      }
+      const aboard =
+        s.seatId?.startsWith("lrt:") &&
+        lrtRiderPose(
+          s.seatId,
+          busNow(),
+          useNet.getState().roster.find((p) => p.id === id)?.character ? "base" : "explorer",
+        );
+      if (aboard) {
+        g.position.set(aboard.x, aboard.y - 0.83, aboard.z);
+        g.rotation.set(0, aboard.ry, 0, "XYZ");
         continue;
       }
       const ride = vehicleFor(useMobility.getState().vehicles ?? [], id);
@@ -422,10 +448,10 @@ export function RemotePlayers() {
       }
     }
     acc.current += delta;
-    const anim = getLocalNetAnim();
+    const anim = rider ? rider.anim : getLocalNetAnim();
     const animChanged = (anim ?? "") !== (last.current.anim ?? "");
     const { sittingBenchId, playerPos, playerYaw } = useGame.getState();
-    const seatId = sittingBenchId ?? null;
+    const seatId = rider?.seatId ?? sittingBenchId ?? null;
     const seatChanged = seatId !== lastSeatId.current;
     const gear = {
       ...localMountainGear(playerPos),
@@ -443,8 +469,9 @@ export function RemotePlayers() {
     // Send the live avatar pose: `playerPos` only syncs every 0.15s, so 8Hz sends repeated or skipped steps.
     const me = useMountain.getState().flight?.pilot ? null : scene.getObjectByName("Player");
     if (me) me.getWorldPosition(tmp);
-    const src = me ? [tmp.x, tmp.y, tmp.z] : playerPos;
-    const yaw = me?.getObjectByName("CharacterVisual")?.parent?.rotation.y ?? playerYaw;
+    const src = rider ? [rider.x, rider.y, rider.z] : me ? [tmp.x, tmp.y, tmp.z] : playerPos;
+    const yaw =
+      rider?.ry ?? me?.getObjectByName("CharacterVisual")?.parent?.rotation.y ?? playerYaw;
     const x = Math.round(src[0]! * 100) / 100;
     const y = Math.round(src[1]! * 100) / 100;
     const z = Math.round(src[2]! * 100) / 100;

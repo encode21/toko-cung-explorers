@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import * as L from "../src/game/world/lrt.ts";
+import * as R from "../src/game/world/lrt-riders.ts";
 import * as P from "../src/game/world/lrt-layout.ts";
 import { BRT_BRIDGE, BRT_STOPS, stationPoint } from "../src/game/world/transjakarta.ts";
 import {
@@ -159,6 +160,33 @@ test("traffic circuits around Corridor 3 stay on asphalt", () => {
     for (let d = 0; d < pathLength(points); d++)
       assert(validRoadPose({ ...samplePath(points, d), speed: 0 }), `${id} at ${d}`);
   }
+});
+
+test("riders share the moving car without overlapping, and bad seat ids are ignored", () => {
+  for (const now of [0, 21000, 333000]) {
+    const car = L.lrtCars(0, L.lrtPose(0, 2, now).s)[1];
+    for (const seat of [0, 1, 2]) {
+      const spots = Array.from({ length: R.LRT_SLOTS }, (_, slot) =>
+        R.lrtRiderPose(R.lrtRiderId(0, 2, seat, slot), now, "explorer"),
+      );
+      spots.forEach((p, i) => {
+        assert(Math.hypot(p.x - car.x, p.z - car.z) < 6.2, "inside the middle car");
+        for (const q of spots.slice(i + 1)) assert(Math.hypot(p.x - q.x, p.z - q.z) > 0.65);
+      });
+    }
+  }
+  for (const id of [
+    null,
+    "",
+    "bench-1",
+    "lrt:2:0:0:0",
+    "lrt:0:9:0:0",
+    "lrt:0:0:3:0",
+    "lrt:0:0:0:8",
+  ])
+    assert.equal(R.lrtRiderPose(id, 0, "base"), null);
+  const taken = [0, 1, 2, 3, 4, 5, 7].map((slot) => R.lrtRiderId(1, 4, 0, slot));
+  assert.equal(R.freeLrtSlot(taken, 1, 4), 6);
 });
 
 test("the backend mirrors stops, fare and schedule", (t) => {

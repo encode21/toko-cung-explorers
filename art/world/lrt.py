@@ -245,8 +245,9 @@ def bridge(m):
 
 def cabin(m):
     """Interior of one car, rail top at y 0. Windows are real openings."""
-    half, top, end = 1.24, 3.14, 7.2
-    span(m, -half, half, 0.96, FLOOR, -end, end, "8b9296")
+    # The hull tapers to 1.229 m above the windows; the 5 cm walls must stay inside it.
+    half, top, end = 1.17, 3.14, 7.2
+    span(m, -1.24, 1.24, 0.96, FLOOR, -end, end, "8b9296")
     span(m, -half, half, top, top + 0.05, -end, end, white)
     for s in (-1, 1):
         x0, x1 = sorted((s * half, s * (half + 0.05)))
@@ -275,7 +276,7 @@ def cabin(m):
                 z = a + (b - a) * (i + 0.5) / n
                 w = (b - a) / n - 0.03
                 m.block(s * 0.98, FLOOR + 0.43, z, 0.46, 0.09, w, red, 0.03)
-                m.block(s * 1.19, FLOOR + 0.69, z, 0.07, 0.42, w, red, 0.025)
+                m.block(s * 1.14, FLOOR + 0.69, z, 0.07, 0.42, w, red, 0.025)
             span(m, min(s * 0.85, s * 1.2), max(s * 0.85, s * 1.2), FLOOR, FLOOR + 0.36, a, b, grey)
         for z in (-3.98, 3.98):
             span(m, min(s * 0.76, s * 1.24), max(s * 0.76, s * 1.24), FLOOR + 0.35, 2.3, z - 0.015, z + 0.015, glass)
@@ -338,14 +339,17 @@ def train(source, out):
         bm = bmesh.new()
         bm.from_mesh(data)
         groups = {}
-        for f in bm.faces:
-            c = f.calc_center_median()
-            near = min((-5.02, 5.02), key=lambda d: abs(-c.y - d))
-            ys = [abs(-v.co.y - near) for v in f.verts]
-            zs = [v.co.z for v in f.verts]
-            # Faces of the two leaves only: the hull around them stays in place.
-            if abs(c.x) > 1.15 and max(ys) < 0.93 and min(zs) > 1.0 and max(zs) < 2.95:
+        for near in (-5.02, 5.02):
+            # Faces of the door only: the hull around it stays in place.
+            door = [f for f in bm.faces if abs(f.calc_center_median().x) > 1.15 and all(
+                abs(-v.co.y - near) < 0.93 and 1.0 < v.co.z < 2.95 for v in f.verts)]
+            # The source door is one panel; cut it down the middle into two straight leaves.
+            geom = {*door, *(e for f in door for e in f.edges), *(v for f in door for v in f.verts)}
+            cut = bmesh.ops.bisect_plane(bm, geom=list(geom), plane_co=(0, -near, 0), plane_no=(0, 1, 0))
+            for f in (g for g in cut["geom"] if isinstance(g, bmesh.types.BMFace)):
+                c = f.calc_center_median()
                 groups.setdefault((c.x > 0, -c.y > near), []).append(f)
+        bm.faces.index_update()
         print(name, {k: len(v) for k, v in groups.items()})
         for (right, fore), faces in groups.items():
             part = bm.copy()

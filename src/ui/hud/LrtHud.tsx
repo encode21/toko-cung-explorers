@@ -3,7 +3,6 @@ import { TrainFront } from "lucide-react";
 import { busNow, useBusService } from "@/game/world/bus-service";
 import { LRT_DWELL_MS, LRT_FARE, LRT_LEG_MS, lrtPose, lrtStop } from "@/game/world/lrt";
 import {
-  LRT_SEATS,
   closeLrtMenu,
   leaveLrt,
   lrtDeparture,
@@ -11,6 +10,7 @@ import {
   rideLrt,
   useLrtRide,
 } from "@/game/world/lrt-ride";
+import { LRT_SEATS } from "@/game/world/lrt-riders";
 import { brtStop } from "@/game/world/transjakarta";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 

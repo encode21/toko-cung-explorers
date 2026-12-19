@@ -1,4 +1,5 @@
 import { inBromo } from "@/game/bromo/model";
+import { localLrtRider } from "@/game/world/lrt-ride";
 import { siteAt } from "@/game/venues/layout";
 import { sportMessage } from "@/game/venues/sports";
 import { RelayChannel } from "./relay";
@@ -114,6 +115,7 @@ function presencePayload() {
       anim: getLocalNetAnim(),
       trophy: getLocalTrophy(),
       seatId: sittingBenchId,
+      ...localLrtRider(),
       ...localMountainGear(playerPos),
       gangId: localGangId(),
     },

@@ -8,7 +8,8 @@ import { busNow } from "./bus-service";
 import { PANCORAN } from "./expansion-plan";
 import { JAKARTA_BLOCKS } from "./jakarta";
 import { LRT, lrtCars, lrtCentre, lrtPose, lrtSpread, lrtTrack, type LrtDirection } from "./lrt";
-import { LRT_SEATS, leaveLrt, useLrtRide } from "./lrt-ride";
+import { leaveLrt, useLrtRide } from "./lrt-ride";
+import { LRT_SEATS, lrtPlace } from "./lrt-riders";
 import { contains, rect } from "./outdoor-layout";
 
 type V3 = [number, number, number];
@@ -85,7 +86,7 @@ export function LrtRide() {
         orbit.current.yaw -= look.x * 0.0045;
         orbit.current.pitch = Math.max(-0.7, Math.min(0.6, orbit.current.pitch - look.y * 0.0035));
       }
-      const [x, y, z] = LRT_SEATS[state.seat]!.at;
+      const { x, eye: y, z } = lrtPlace(state.seat, state.trip.slot);
       const sin = Math.sin(car.yaw),
         cos = Math.cos(car.yaw);
       // A barely visible sway keeps the cabin from feeling bolted to the world.

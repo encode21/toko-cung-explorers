@@ -1,3 +1,4 @@
+import { lrtRiderPose, parseLrtRider } from "../src/game/world/lrt-riders.ts";
 import { FLIGHT_ANIMATIONS, isFlightAnimation } from "../src/game/avatar/flight-clips.ts";
 import { activePair, passengerPose } from "../src/game/mobility/model.ts";
 import test from "node:test";
@@ -58,6 +59,9 @@ function harness() {
     },
     "@/game/mobility/store": { useMobility: { getState: () => mobility } },
     "@/game/mobility/model": { activePair, passengerPose },
+    "@/game/world/bus-service": { busNow: () => 0 },
+    "@/game/world/lrt-ride": { localLrtRider: () => null },
+    "@/game/world/lrt-riders": { lrtRiderPose, parseLrtRider },
     "@/game/mobility/render-pose": renderPose,
     "@/game/missions/truck-state": { useTruckRoom: { getState: () => ({ mission: null }) } },
     "@/game/vehicles/model": { vehicleFor: () => undefined },
