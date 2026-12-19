@@ -52,6 +52,8 @@ export const useVehicleInput = create(() => ({
   steer: 0,
   brake: false,
   boundaryWarning: false as BoundaryWarning,
+  /** The vehicle fell into the water. "dark" hides its return to the road. */
+  submerged: false as false | "sinking" | "dark",
   boostVehicleId: null as string | null,
   boostUntil: 0,
   boostReadyAt: 0,
@@ -409,6 +411,7 @@ export function resetVehicles() {
     steer: 0,
     brake: false,
     boundaryWarning: false,
+    submerged: false,
     boostVehicleId: null,
     boostUntil: 0,
     boostReadyAt: 0,

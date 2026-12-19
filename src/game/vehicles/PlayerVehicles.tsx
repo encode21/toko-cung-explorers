@@ -61,6 +61,16 @@ import { useGang } from "@/game/gang/store";
 import { driveThroughGate, isGangPosition } from "@/game/gang/store";
 
 import { boundaryDepth, approachingBoundary, bromoWarning } from "./boundary";
+import {
+  leaveWater,
+  overCityWater,
+  startPlunge,
+  stepPlunge,
+  tooDeep,
+  trackRoad,
+  type Plunge,
+} from "./plunge";
+import { emitSurfaceSplash } from "@/game/swimming/splash-pool";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "./definitions";
 import { reducedMotion, rideVisual } from "./visual";
 import {
@@ -125,6 +135,8 @@ function ParkedVehicle({
   const hops = useRef<Hop>({ vy: 0, air: 0 });
   const airPitch = useRef(0);
   const trail = useRef<Trail>({ unsafe: 0 });
+  const plunge = useRef<Plunge | null>(null);
+  const roadTrail = useRef<RidePose[]>([]);
   const explorer = bromo && canExploreBromo(v) ? v.model : null;
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
@@ -142,6 +154,7 @@ function ParkedVehicle({
       vehicleWalkClear.delete(v.id);
       trafficVehicles.delete(`ride-${v.id}`);
       vehicleExits.delete(v.id);
+      if (plunge.current) useVehicleInput.setState({ submerged: false });
     },
     [v.id],
   );
@@ -181,7 +194,13 @@ function ParkedVehicle({
       if (local) publishVehiclePose(v, { ...p }, false);
       return;
     }
-    const engineOn = vehicleEngineOn(v);
+    if (!local || vehicleJumps.has(v.id)) plunge.current = null;
+    else if (!plunge.current && !vehicleTransitioning(v) && overCityWater(p.x, p.z)) {
+      plunge.current = startPlunge(p);
+      cancelVehicleBoost();
+      useVehicleInput.setState({ submerged: "sinking", boundaryWarning: false });
+    }
+    const engineOn = vehicleEngineOn(v) && !plunge.current;
     const fall = bike ? bikeFall(v, mobilityNow()) : undefined;
     const previousYaw = p.yaw;
     const previousSpeed = p.speed;
@@ -191,7 +210,44 @@ function ParkedVehicle({
     let rocks: ReturnType<typeof rockContact> = null;
     let remoteAir = false;
     let recovered = false;
-    if (local) {
+    const vacant = (at: RidePose) => {
+      rotation.set(0, Math.sin(at.yaw / 2), 0, Math.cos(at.yaw / 2));
+      return !world.intersectionWithShape(
+        { x: at.x, y: at.y + bounds.centerY, z: at.z },
+        rotation,
+        shape,
+        rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+        undefined,
+        undefined,
+        rb,
+        (c) => !(c.parent()?.userData as { rampDeck?: boolean } | undefined)?.rampDeck,
+      );
+    };
+    if (plunge.current) {
+      const { splash, dark, done } = stepPlunge(plunge.current, p, dt);
+      steering.current = 0;
+      if (splash)
+        for (const offset of [-1, 0, 1])
+          emitSurfaceSplash(
+            p.x + offset * Math.sin(p.yaw),
+            plunge.current.surface,
+            p.z + offset * Math.cos(p.yaw),
+            1.5,
+            "plunge",
+          );
+      if (dark && useVehicleInput.getState().submerged !== "dark")
+        useVehicleInput.setState({ submerged: "dark" });
+      if (done) {
+        Object.assign(p, leaveWater(roadTrail.current, p, vacant));
+        rb.setTranslation(p, true);
+        recovered = true;
+        plunge.current = null;
+        crashBrakeUntil.current = clock.elapsedTime + 0.5;
+        useVehicleInput.setState({ submerged: false });
+        useGame.getState().setToast(`${bike ? "Motor" : "Mobil"} diangkat kembali ke jalan.`);
+      }
+      publishVehiclePose(v, { ...p }, false, recovered);
+    } else if (local) {
       remoteBrake.current = 0;
       remoteLift.current = 0;
       const jump = vehicleJumps.get(v.id);
@@ -277,8 +333,18 @@ function ParkedVehicle({
         }
       } else if (ramp !== null) next.y = ramp;
       else {
-        const water = waterAt(next.x, next.z);
-        const floor = !onRoad && water && water.depth <= 0.5 ? water.floor : 0;
+        // Both ends must clear the slope, or the tail would sink into the sand.
+        const floor = onRoad
+          ? 0
+          : Math.max(
+              ...[-1, 0, 1].map((end) => {
+                const water = waterAt(
+                  next.x + end * bounds.half[2] * Math.sin(next.yaw),
+                  next.z + end * bounds.half[2] * Math.cos(next.yaw),
+                );
+                return water ? Math.max(water.floor, water.surface - 0.5) : 0;
+              }),
+            );
         next.y = p.y + (floor - p.y) * (1 - Math.exp(-10 * dt));
       }
       rotation.set(0, Math.sin(next.yaw / 2), 0, Math.cos(next.yaw / 2));
@@ -307,12 +373,15 @@ function ParkedVehicle({
                   rampDeck?: boolean;
                   roadsideTree?: boolean;
                   sidewalk?: boolean;
+                  worldBounds?: boolean;
                 }
               | undefined;
             return (
               data?.rideId !== v.id &&
               data?.playerConnection !== connectionId &&
               !data?.rampDeck &&
+              // Walkers stop at the sea. Vehicles go over the edge.
+              !data?.worldBounds &&
               // Filter the surface during both sweeps so a wall behind the curb is still hit.
               !(bike && data?.sidewalk) &&
               !data?.roadsideTree
@@ -327,8 +396,16 @@ function ParkedVehicle({
           : inAirport(p.x, p.z)
             ? inAirport
             : isGangPosition;
-      const nextDepth = boundaryDepth(next, bounds.half, allowed);
-      const blocked = nextDepth > 0 && nextDepth >= boundaryDepth(p, bounds.half, allowed);
+      // Only water surrounds the city, so nothing invisible stops a vehicle there.
+      const city =
+        !inBromo(p.x, p.z) &&
+        !inMandalika(p.x, p.z) &&
+        !inAirport(p.x, p.z) &&
+        !isGangPosition(p.x, p.z);
+      if (city) trackRoad(roadTrail.current, p);
+      const depth = (at: RidePose) => (city ? -1 : boundaryDepth(at, bounds.half, allowed));
+      const nextDepth = depth(next);
+      const blocked = nextDepth > 0 && nextDepth >= depth(p);
       // Railings have gaps at forks. Only take a raised exit if another surface continues it.
       const leavesDeck = ramp === null && p.y > 0.3 && roadHeight(p.x, p.z, p.y) !== null;
       const contact =
@@ -421,7 +498,7 @@ function ParkedVehicle({
           const slide = { ...next, x: p.x + sx, z: p.z + sz };
           if (
             !sweep(sx, sz, Math.hypot(sx, sz)) &&
-            boundaryDepth(slide, bounds.half, allowed) <= 0 &&
+            depth(slide) <= 0 &&
             (p.y <= 0.3 || roadHeight(slide.x, slide.z, p.y) !== null)
           ) {
             slide.speed =
@@ -477,7 +554,7 @@ function ParkedVehicle({
             useOjek.getState().picked !== null;
           const exits = bikeLandings(p, passenger, (x, z) => {
             const floor = exitFloor(p, x, z);
-            if (floor === null || (waterAt(x, z)?.depth ?? 0) > 0.5) return null;
+            if (floor === null || tooDeep(x, z)) return null;
             const d = Math.hypot(x - p.x, z - p.z);
             const obstacle = world.castShape(
               { x: p.x, y: p.y + 0.93, z: p.z },
@@ -520,17 +597,7 @@ function ParkedVehicle({
             rockContact(explorer, candidate)
           )
             return false;
-          rotation.set(0, Math.sin(candidate.yaw / 2), 0, Math.cos(candidate.yaw / 2));
-          return !world.intersectionWithShape(
-            { x: candidate.x, y: candidate.y + bounds.centerY, z: candidate.z },
-            rotation,
-            shape,
-            rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-            undefined,
-            undefined,
-            rb,
-            (c) => !(c.parent()?.userData as { rampDeck?: boolean } | undefined)?.rampDeck,
-          );
+          return vacant(candidate);
         });
         if (safe) {
           Object.assign(p, safe);
@@ -572,7 +639,7 @@ function ParkedVehicle({
         ? bromoWarning(p, bounds.half, v)
         : inMandalika(p.x, p.z) || inAirport(p.x, p.z)
           ? blocked && "edge"
-          : approachingBoundary(p, bounds.half, allowed) && "edge";
+          : approachingBoundary(p, bounds.half, allowed) && (city ? "water" : "edge");
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
       publishVehiclePose(
         v,
@@ -639,9 +706,11 @@ function ParkedVehicle({
     const airborne = local ? hops.current.air > 0 : remoteAir;
     const pitch = !visible
       ? 0
-      : airborne
-        ? airPitch.current * Math.exp(-1.5 * dt)
-        : (rocks?.pitch ?? roadPitch(p, bounds.half[2] * 0.7));
+      : plunge.current
+        ? plunge.current.pitch
+        : airborne
+          ? airPitch.current * Math.exp(-1.5 * dt)
+          : (rocks?.pitch ?? roadPitch(p, bounds.half[2] * 0.7));
     airPitch.current = pitch;
     const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
     const bank =
@@ -733,7 +802,7 @@ function ParkedVehicle({
           (c.parent()?.userData as { playerConnection?: string })?.playerConnection !==
           connectionId,
       );
-      if (blocked || (waterAt(point.x, point.z)?.depth ?? 0) > 0.5) return null;
+      if (blocked || tooDeep(point.x, point.z)) return null;
       return [point.x, point.y, point.z];
     });
     vehicleWalkClear.set(v.id, (from, to) => {
@@ -791,8 +860,7 @@ function ParkedVehicle({
           undefined,
           rb,
         );
-        if (!blocked && (waterAt(x, z)?.depth ?? 0) < 0.5)
-          return [x, candidate.y, z] as [number, number, number];
+        if (!blocked && !tooDeep(x, z)) return [x, candidate.y, z] as [number, number, number];
       }
       return null;
     });

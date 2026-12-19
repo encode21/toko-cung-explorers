@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { OutdoorPart } from "../world/OutdoorBatch";
+import { between, post, railBuilder, type Post } from "./guardrail.ts";
 import { elevation, routes } from "./model.ts";
 
 const road = routes.cemoro;
@@ -10,15 +11,6 @@ const [cx, cz] = road[end]!;
 const [px, pz] = road[end - 1]!;
 const heading = Math.atan2(cx - px, cz - pz);
 
-// Outward normal, shared at each joint even on the tight bends.
-function post(x: number, z: number, yaw: number, offset: number) {
-  const nx = Math.cos(yaw),
-    nz = -Math.sin(yaw);
-  x += offset * nx;
-  z += offset * nz;
-  return { x, z, y: elevation(x, z), nx, nz, yaw };
-}
-type Post = ReturnType<typeof post>;
 function verge(i: number, side: number) {
   const [a, b] = road[i - 1]!,
     [p, q] = road[i + 1]!;
@@ -70,62 +62,13 @@ function turningBay() {
 }
 
 export function cemoroBarriers() {
-  // A ribbed steel section for rendering, and one smooth vertical face for Rapier
-  // so a glancing blow slides past the posts rather than catching each one.
-  const profile = [
-    [0, 0.5],
-    [-0.085, 0.56],
-    [-0.085, 0.62],
-    [0, 0.68],
-    [-0.085, 0.74],
-    [-0.085, 0.8],
-    [0, 0.86],
-  ] as const;
-  const vertices: number[] = [],
-    indices: number[] = [],
-    wall: number[] = [],
-    faces: number[] = [];
-  const parts: OutdoorPart[] = [];
-  function rail(path: Post[]) {
-    path.forEach(({ x, y, z, nx, nz, yaw }, i) => {
-      const k = wall.length / 3;
-      wall.push(x, y - 0.15, z, x, y + 0.86, z);
-      if (i) faces.push(k - 2, k, k + 1, k - 2, k + 1, k - 1);
-      for (const [j, [offset, lift]] of profile.entries()) {
-        const b = vertices.length / 3,
-          a = b - profile.length;
-        vertices.push(x + nx * offset, y + lift, z + nz * offset);
-        if (i && j) indices.push(a - 1, b - 1, b, a - 1, b, a);
-      }
-      parts.push({
-        p: [x + 0.065 * nx, y + 0.35, z + 0.065 * nz],
-        s: [0.13, 1.04, 0.12],
-        ry: yaw,
-        color: "#707978",
-      });
-      if (i % 2 === 0 || i === path.length - 1)
-        parts.push({
-          p: [x + 0.05 * nx, y + 0.91, z + 0.05 * nz],
-          s: [0.115, 0.12, 0.056],
-          ry: yaw,
-          color: "#ffad20",
-        });
-    });
-  }
+  const { rail, parts, build } = railBuilder();
   // The outer edge above the caldera. Leave the entrance and ticket booth open.
   const path: Post[] = [];
   for (let i = 47; i <= 122; i++) {
     const p = verge(i, 1),
       previous = path.at(-1);
-    if (previous)
-      path.push(
-        post(
-          (previous.x + p.x) / 2,
-          (previous.z + p.z) / 2,
-          Math.atan2(-p.nz - previous.nz, p.nx + previous.nx),
-          0,
-        ),
-      );
+    if (previous) path.push(between(previous, p));
     path.push(p);
   }
   rail(path);
@@ -153,14 +96,5 @@ export function cemoroBarriers() {
       color: "#292921",
     });
 
-  const beam = new T.BufferGeometry();
-  beam.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-  beam.setIndex(indices);
-  return {
-    beam,
-    parts,
-    pad: turningBay(),
-    vertices: new Float32Array(wall),
-    indices: new Uint32Array(faces),
-  };
+  return { ...build(), pad: turningBay() };
 }

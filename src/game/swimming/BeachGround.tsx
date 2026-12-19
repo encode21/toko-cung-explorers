@@ -98,7 +98,7 @@ export function WaterBed({ body }: { body: WaterBody }) {
 /** Every water parcel uses the same visible and physical bed, with sloped exits. */
 export function BeachGround() {
   return (
-    <RigidBody type="fixed" colliders={false} name="WorldGround">
+    <RigidBody type="fixed" colliders={false} name="WorldGround" userData={{ rampDeck: true }}>
       <CuboidCollider
         args={[OCEAN_VISUAL_EXTENT, 0.2, OCEAN_VISUAL_EXTENT]}
         position={[0, -BEACH.depth - 0.28, 0]}

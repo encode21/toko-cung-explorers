@@ -39,6 +39,9 @@ import {
   rampHeightAt,
 } from "../src/game/world/semanggi.ts";
 
+import * as plunge from "../src/game/vehicles/plunge.ts";
+import * as airport from "../src/game/airport/model.ts";
+
 const source = readFileSync(
   new URL("../src/game/vehicles/PlayerVehicles.tsx", import.meta.url),
   "utf8",
@@ -101,6 +104,10 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...model,
     ...bromo,
     ...offroad,
+    ...plunge,
+    ...airport,
+    crypto,
+    emitSurfaceSplash: () => effects.push("splash"),
     rockContact,
     bromoWarning,
     inMandalika,
@@ -398,6 +405,38 @@ function driver(pose, kind = "car") {
     revision: 1,
     occupants: [{ seat: 0, connectionId: "me", status: "active" }],
   };
+}
+
+for (const kind of ["car", "motorcycle"]) {
+  test(`${kind}: driving off the city edge splashes once and returns to the road`, () => {
+    const walls = [];
+    const s = setup(null, {
+      intersectionWithShape: () => null,
+      castShape: (...args) => {
+        const wall = { parent: () => ({ userData: { worldBounds: true } }) };
+        walls.push(args.at(-1)(wall));
+        return null;
+      },
+    });
+    const v = driver({ x: 660, y: 0, z: 18, yaw: Math.PI / 2, speed: 20, gang: null }, kind);
+    const scene = s.mount(v);
+    s.useVehicleInput.setState({ throttle: 1 });
+    const pose = () => s.renderedVehicles.get(v.id);
+    let deepest = 0,
+      frames = 0;
+    do {
+      scene.frame();
+      deepest = Math.min(deepest, pose().y);
+      assert(++frames < 900, "returns within 15 seconds");
+    } while (!s.effects.some((e) => /kembali ke jalan/.test(e)));
+    assert(walls.length && walls.every((stops) => !stops), "the walkers' wall lets vehicles pass");
+    assert(deepest < -2.5 && deepest >= -4);
+    assert.equal(s.effects.filter((e) => e === "splash").length, 3);
+    assert.equal(s.effects.length, 4, "no crash or damage");
+    assert(pose().x < 724 - 12 && pose().y === 0 && pose().speed === 0);
+    assert.equal(s.useVehicleInput.getState().submerged, false);
+    scene.unmount();
+  });
 }
 
 for (const direction of [-1, 1]) {
@@ -712,7 +751,12 @@ test("motorcycles cross a sidewalk without impact and still detect solid obstacl
         const filter = args.at(-1);
         const collider = (userData) => ({ parent: () => ({ userData }) });
         assert.equal(filter(collider({ sidewalk: true })), kind === "car");
-        for (const obstacle of [{}, { trafficId: "traffic" }, { rideId: "other" }, { npcId: "person" }])
+        for (const obstacle of [
+          {},
+          { trafficId: "traffic" },
+          { rideId: "other" },
+          { npcId: "person" },
+        ])
           assert.equal(filter(collider(obstacle)), true);
         return null;
       },
@@ -789,7 +833,8 @@ test("the mounted driver's physics and gearbox follow the model and factory trim
   ]) {
     const spec = vehiclePerformance(kind, stockColor);
     const s = setup(null);
-    const v = { ...driver(city, kind), color: "#ff0000", stockColor };
+    // Long enough for the fastest car to reach top speed before the southern shore.
+    const v = { ...driver({ ...city, x: 500, z: -1550 }, kind), color: "#ff0000", stockColor };
     const scene = s.mount(v);
     s.useVehicleInput.setState({ throttle: 1 });
     const speed = () => s.renderedVehicles.get(v.id).speed * 3.6;

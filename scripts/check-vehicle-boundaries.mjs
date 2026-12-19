@@ -57,8 +57,6 @@ try {
     const load = (path) => import(`/@fs${root}src/${path}`);
     window.boundaryQA = {
       ...(await load("game/vehicles/runtime.ts")),
-      ...(await load("game/vehicles/boundary.ts")),
-      ...(await load("game/vehicles/definitions.ts")),
       ...(await load("game/mobility/store.ts")),
       ...(await load("net/channel-store.ts")),
     };
@@ -115,46 +113,46 @@ try {
       const wheel = await control("steering").boundingBox();
       assert(warning.y + warning.height < wheel.y, "warning must leave the wheel clear");
     }
-    await page.waitForFunction(
-      ({ name, axis, sign, start }) => {
-        const p = window.boundaryQA.renderedVehicles.get(name);
-        return (p[axis] - start) * sign > 5 && p.speed === 0;
-      },
-      { name, axis, sign, start: axis === "x" ? x : z },
-      { timeout: 15000 },
+    // Nothing stops the car at the edge: it falls, sinks and comes back to a road.
+    const submerged = (value) =>
+      page.waitForFunction(
+        (value) => window.boundaryQA.useVehicleInput.getState().submerged === value,
+        value,
+        { timeout: 20000 },
+      );
+    await submerged("sinking");
+    const left = await page.evaluate(
+      (name) => ({ ...window.boundaryQA.renderedVehicles.get(name) }),
+      name,
     );
-    if (name === "east") await page.waitForTimeout(2000);
+    await page.waitForFunction(
+      (name) => window.boundaryQA.renderedVehicles.get(name).y < -0.5,
+      name,
+    );
+    await page.screenshot({ path: output + `/fall-${name}.png` });
+    await page.waitForFunction(
+      (name) => window.boundaryQA.renderedVehicles.get(name).y < -1.6,
+      name,
+    );
+    await page.screenshot({ path: output + `/splash-${name}.png` });
+    await submerged("dark");
     await page.keyboard.up("w");
-    const stopped = await page.evaluate((name) => {
-      const q = window.boundaryQA,
-        p = q.renderedVehicles.get(name);
-      return { ...p, depth: q.boundaryDepth(p, q.VEHICLE_DEFINITIONS.car.collision.half) };
-    }, name);
-    if (name === "east") await page.screenshot({ path: output + "/road-limit.png" });
-    assert(stopped.depth <= 0, `${name}: entire footprint stops before water`);
-    // Hold the brake pedal at a standstill to reverse away from the boundary.
-    const cdp = await page.context().newCDPSession(page);
-    const pedal = await control("brake").boundingBox();
-    assert(pedal);
-    const touch = { x: pedal.x + pedal.width / 2, y: pedal.y + pedal.height / 2, id: 1 };
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] });
-    await page.waitForFunction(() => window.boundaryQA.useVehicleInput.getState().throttle < -0.8);
-    await page.waitForFunction(
-      ({ name, axis, sign, start }) => {
-        const p = window.boundaryQA.renderedVehicles.get(name);
-        return (start - p[axis]) * sign > 2;
-      },
-      { name, axis, sign, start: stopped[axis] },
-      { timeout: 10000 },
+    await submerged(false);
+    const returned = await page.evaluate(
+      (name) => ({ ...window.boundaryQA.renderedVehicles.get(name) }),
+      name,
     );
-    await page.waitForFunction(() => !window.boundaryQA.useVehicleInput.getState().boundaryWarning);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
-    await page.waitForFunction(() => {
-      const { throttle, steer } = window.boundaryQA.useVehicleInput.getState();
-      return throttle === 0 && steer === 0;
-    });
-    await cdp.detach();
-    report.push({ name, stopped, reversed: true });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: output + `/returned-${name}.png` });
+    assert(Math.abs(returned.y) < 0.01 && returned.speed === 0, name);
+    assert((left[axis] - returned[axis]) * sign > 10, `${name}: back on land`);
+    assert(returned.speed === 0 && Math.abs(returned.yaw - yaw) > 1, `${name}: faces inland`);
+    const player = await page.evaluate(async (root) => {
+      const { useGame } = await import(`/@fs${root}src/state/game-store.ts`);
+      return useGame.getState().playerPos;
+    }, root);
+    assert(Math.hypot(player[0] - returned.x, player[2] - returned.z) < 3, `${name}: driver too`);
+    report.push({ name, left, returned });
   }
   await page.evaluate(() => {
     const q = window.boundaryQA;
@@ -192,7 +190,6 @@ try {
   assert(recovered.door, "driver can leave after reversing to land");
   report.push({ legacyRecovery: recovered });
   await page.setViewportSize({ width: 1024, height: 768 });
-  const { x, y, z, yaw } = report[0].stopped;
   await page.evaluate(
     (pose) => {
       const q = window.boundaryQA;
@@ -209,7 +206,7 @@ try {
         ],
       });
     },
-    { x, y, z, yaw, speed: 0 },
+    { x: 712, y: 0, z: 20, yaw: Math.PI / 2, speed: 0 },
   );
   await page.locator(".vehicle-boundary-warning").waitFor({ state: "visible" });
   await page.waitForTimeout(1500);
@@ -258,7 +255,7 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
   console.log(
-    "PASS: no Finish test button; four road limits warn and withstand held gas; touch reverse; old sunken convertible reverses from deep ocean and can exit; three touch viewport sizes",
+    "PASS: no Finish test button; four city edges warn, drop the car in the sea and return it to the road; old sunken convertible reverses from deep ocean and can exit; three touch viewport sizes",
   );
 } catch (error) {
   console.log(

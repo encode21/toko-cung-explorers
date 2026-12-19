@@ -35,6 +35,7 @@ export function VehicleHud() {
   const state = useMobility();
   const boardingVehicleId = useVehicleBoarding((s) => s.vehicleId);
   const boundaryWarning = useVehicleInput((s) => s.boundaryWarning);
+  const submerged = useVehicleInput((s) => s.submerged);
   const roster = useNet((s) => s.roster);
   const [selected, setSelected] = useState("");
   // NPC ojol passenger on the back seat (client-side only, not a vehicle occupant).
@@ -72,6 +73,7 @@ export function VehicleHud() {
   const plainDriving = ownDriver && !ojekOrder && seated;
   return (
     <>
+      <div className="vehicle-submerged" data-dark={submerged === "dark"} aria-hidden />
       {seated && <VehicleDriveControls vehicle={v} driver={ownDriver} busy={state.busy} />}
       {(!plainDriving || (ownDriver && target && free) || (ownDriver && boundaryWarning)) && (
         <div className="mobility-hud vehicle-hud" data-hud-control>
@@ -128,13 +130,15 @@ export function VehicleHud() {
             {ownDriver && boundaryWarning && (
               <div className="vehicle-boundary-warning" role="status">
                 <strong>
-                  {boundaryWarning === "closed"
-                    ? v.model === "bromo-jeep"
-                      ? "Jip sewaan hanya sampai Pos Jemplang"
-                      : "Jalur khusus jip & Ford Raptor"
-                    : inBromo(pose.x, pose.z)
-                      ? "Tepi jalur · Kembali ke jalan"
-                      : "Batas area kendaraan · Putar balik"}
+                  {boundaryWarning === "water"
+                    ? "Awas, tepi air di depan"
+                    : boundaryWarning === "closed"
+                      ? v.model === "bromo-jeep"
+                        ? "Jip sewaan hanya sampai Pos Jemplang"
+                        : "Jalur khusus jip & Ford Raptor"
+                      : inBromo(pose.x, pose.z)
+                        ? "Tepi jalur · Kembali ke jalan"
+                        : "Batas area kendaraan · Putar balik"}
                 </strong>
                 {boundaryWarning === "closed" && (
                   <span className="vehicle-boundary-reason">

@@ -33,8 +33,8 @@ export function boundaryDepth(
   return depth;
 }
 
-/** "closed" means other vehicles may continue here, but this one may not. */
-export type BoundaryWarning = false | "edge" | "closed";
+/** "closed" means other vehicles may continue here, but this one may not. "water" does not stop it. */
+export type BoundaryWarning = false | "edge" | "closed" | "water";
 
 /** Mountain roads bend, so looking straight ahead a full braking distance would warn on every curve. */
 export function bromoWarning(

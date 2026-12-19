@@ -111,7 +111,12 @@ export function PlayAreaWalls() {
     [],
   );
   return (
-    <RigidBody type="fixed" colliders={false} name="WorldBounds">
+    <RigidBody
+      type="fixed"
+      colliders={false}
+      name="WorldBounds"
+      userData={{ worldBounds: true, cameraPassThrough: true }}
+    >
       {walls.map((w, i) => (
         <CuboidCollider
           key={i}

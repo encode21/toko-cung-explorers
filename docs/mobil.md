@@ -71,6 +71,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 - Pertahankan ID, kepemilikan, warna asli, cat pilihan, setelan bengkel, kerusakan, dan posisi kursi saat model diganti. Periksa GLB standar dan ringan, gambar katalog, material, kredit aset, dan nama file untuk cache. Cocokkan tampilan di showroom, Garasi, Bengkel, dan jalan.
 - Saat model dimuat, tampilkan loader di area mobil dan skeleton di panel kanan. **X** tetap aktif. **Panggil** menempatkan pintu pengemudi di dekat karakter dengan ruang untuk naik. Jika terhalang, cari arah aman. Jangan munculkan tombol **Parkir** atau pemuatan ulang profil.
+- Mobil yang rutin ada di kota dipanaskan sebelum pemain masuk: unduh, kompilasi shader, dan unggah ke GPU di balik layar "Menyiapkan kendaraan". Daftarnya ada di [vehicle-warmup.ts](../src/game/assets/cars/vehicle-warmup.ts). Model GLB baru di lalu lintas, parkiran, atau misi kota harus ikut ditambahkan; jika tidak, kemunculan pertamanya bisa menahan frame setengah detik atau lebih. Mobil yang dipakai pemain di channel dipanaskan di latar, satu mesh per frame. Masuk tidak menunggu lebih dari 20 detik, dan file yang gagal diunduh dilewati. Ukur dengan `node scripts/check-vehicle-warmup-browser.mjs`.
 - Saat naik dan turun, sinkronkan tangan, kaki, pintu, kursi, kamera dan suara pintu. Sembunyikan label nama dan pesan “Sedang naik/turun”. Hormati pengurangan gerakan. Pertahankan ukuran karakter.
 - Uji pintu ke atas McLaren, engsel belakang Dawn dan akses penumpangnya, pintu geser belakang Alphard, serta kemudi kanan Alphard dan Innova. Kap karbon GT-R dan trim asli harus tetap terlihat setelah pengecatan.
 
@@ -112,6 +113,14 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 - Jip sewaan dan Ford F-150 Raptor pribadi mencetak tapak sesuai posisi empat roda di pasir. Jejak memudar hingga 24 detik dan terputus saat mobil melayang, pindah tempat, atau masuk aspal. Hujan menggelapkan pasir, memunculkan genangan di bagian landai dan mengganti kepulan debu dengan cipratan pasir basah.
 - Di jalur AWAS BATU dan sekitar Lautan Pasir, [kontak roda](../src/game/bromo/rock-contact.ts) mengikuti bentuk batu yang terlihat. Roda bergerak sendiri-sendiri, bodi miring dan kolong terangkat saat melintasi puncak batu. Ukuran ban dan tinggi suspensi dari Bengkel tetap diterapkan pada Raptor.
 - Di tepi terbuka, [gerak kendaraan](../src/game/bromo/offroad.ts) mengikuti momentum dan gravitasi. Mendarat di tanah yang bisa dilalui tidak memindahkan mobil. Setelah 0,45 detik di lereng lebih dari sekitar 32° di luar jalan atau di zona kawah, mobil kembali berhenti di ruas kosong dekat jalan terakhir. Batas luar peta memicu pemulihan langsung. Bangunan, pagar pengaman dan pembatasan akses Jemplang tetap berlaku.
+- Jalan tol dan jalan gunung sampai Jemplang dipagari [guardrail](../src/game/bromo/guardrail.ts) di kedua sisi, di dalam batas `canTraverse`. Batas tanpa penghalang yang terlihat jangan dipakai sebagai penahan. Uji: `tests/toll-rails.test.mjs`.
+
+## Tepi air kota
+
+- Di kota tidak ada dinding tak terlihat untuk kendaraan. Melewati tepi laut atau danau taman membuat kendaraan [jatuh dan tenggelam](../src/game/vehicles/plunge.ts), layar gelap sebentar, lalu kendaraan berdiri diam di tempat aman terakhir di jalan, menjauhi air. Gratis dan tanpa penyok. Jika belum pernah lewat jalan, dipakai jalan kosong terdekat.
+- Dinding `WorldBounds` hanya menahan pejalan kaki. Tinggi kendaraan tidak boleh di bawah -4 karena server dan pemain lain menolaknya.
+- Mandalika, bandara dan kampung masih memakai batas berhenti lama.
+- Uji: `tests/vehicle-plunge.test.mjs`, `tests/vehicle-scene-handoff.test.mjs`, `node scripts/check-vehicle-boundaries.mjs`.
 - Di Cemoro Lawang, uji turunan dan tanjakan, benturan dengan pagar pada sisi lembah serta putar balik di ujung desa. Jalankan `node --import tsx --test tests/bromo*.test.mjs tests/cemoro*.test.mjs tests/vehicle-scene-handoff.test.mjs`. Pratinjau tersedia lewat `node scripts/check-bromo-scene.mjs jejak-kering jejak-hujan kontak-batu cemoro-turunan cemoro-putar`.
 
 ## Daftar uji sebelum selesai
@@ -133,6 +142,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **19 Desember 2026** — Kendaraan kota dipanaskan sebelum masuk dunia, dengan progress bar di layar memuat. Kemunculan pertama di Mac M3 turun dari 485–1.306 ms per frame (lite: 88–586 ms) menjadi 17–70 ms. Uji: `scripts/check-vehicle-warmup-browser.mjs`, `tests/explorer-lifecycle.test.mjs`.
 
 - **18 Desember 2026** — Motor melintasi trotoar tanpa kerusakan. Katalog Perlengkapan menampilkan helm full-face dan jaket balap atau motocross. Uji mencakup sapuan Rapier hingga dinding, pemakaian dan pelepasan pada kedua avatar, serta beli dan ganti perlengkapan tanpa mengubah kepemilikan lama.
 
@@ -173,3 +184,5 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 - **19 Desember 2026** — Player.tsx mengenali bandara di tiga pengecekan wilayah (teleport tepat tanpa snap ke trotoar kota, pemulihan setelah benturan, dan penempatan awal). Sebelumnya turun dari mobil di bandara memindahkan pemain kembali ke kota.
 
 - **19 Desember 2026** — Lompatan mobil ke bandara disimpan untuk adegan bandara (`PlayerVehicles airport`), sama seperti Bromo. Sebelumnya adegan kota memakai lompatan itu lebih dulu, sehingga adegan bandara memuat mobil dari posisi lama di Cawang dan pemain kembali ke kota.
+
+- **19 Desember 2026** — Kendaraan bisa jatuh ke laut dan danau kota lalu kembali ke jalan. Guardrail dipasang di jalan tol dan jalan gunung Bromo. Kepemilikan, kerusakan, performa dan batas server tetap. Uji: tes di bagian Tepi air kota dan `tests/toll-rails.test.mjs`.

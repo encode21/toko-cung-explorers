@@ -2,6 +2,18 @@
   background: #fff8ee;
 }
 
+.vehicle-submerged {
+  position: fixed;
+  inset: 0;
+  background: #06202a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.vehicle-submerged[data-dark="true"] {
+  opacity: 1;
+}
+
 .vehicle-boundary-warning {
   width: 100%;
   padding: 8px 12px;

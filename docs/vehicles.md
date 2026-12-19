@@ -8,7 +8,7 @@ Approach an empty parked vehicle and choose **Naik** or press F/E. Skupi, PZX an
 
 Keyboard: W/S accelerate/reverse, A/D steer, Space brake, F/E exit. Touch: existing joystick steers, GAS, REM and MUNDUR form a spaced pedal row at the bottom right, the horn sits above gas, the speedometer above the other pedals, and Turun sits to the left of the group. Hold MUNDUR to reverse while steering; pressing GAS and MUNDUR together brakes. All driving fingers use the existing multitouch surface. Cancel, blur, UI blocking, exit and disconnection clear held controls. Exits search for a clear position beside the vehicle; obstructed exits use the existing safe walkable recovery path.
 
-Vehicles are limited to 10 m/s forward, 3 m/s reverse. A Rapier kinematic body sweeps its footprint before movement and stops at people, traffic, buildings, deep water and outer bounds. It never calls the NPC traffic impact/ragdoll path. Other legacy pedestrian/NPC-traffic impact behaviour is unchanged.
+Vehicles are limited to 10 m/s forward, 3 m/s reverse. A Rapier kinematic body sweeps its footprint before movement and stops at people, traffic, buildings. City water drops it in and returns it to the road ([mobil.md](mobil.md#tepi-air-kota)). It never calls the NPC traffic impact/ragdoll path. Other legacy pedestrian/NPC-traffic impact behaviour is unchanged.
 
 ## Where to find a vehicle
 

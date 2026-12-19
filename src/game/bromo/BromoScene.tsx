@@ -30,6 +30,7 @@ import { puff } from "./puff";
 import { Steam } from "./Steam";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
+import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
 import { touchingSand } from "./tire-tracks";
 import { dustStrength } from "./sand-material";
@@ -80,14 +81,12 @@ function Roadside() {
           }
         }
         for (const s of [-1, 1]) {
-          const side = highway ? 10 : 6.2;
-          const u = x + side * s * Math.cos(angle),
-            v = z - side * s * Math.sin(angle);
+          const u = x + 6.2 * s * Math.cos(angle),
+            v = z - 6.2 * s * Math.sin(angle);
           if (
+            road === routes.summit &&
             !sandy &&
-            road !== routes.cemoro &&
             i % 2 === 0 &&
-            Math.hypot(x + 8500, z + 1800) > 70 &&
             Math.hypot(x + 5610, z + 9650) > 42
           )
             props.push({
@@ -471,6 +470,7 @@ export default function BromoScene() {
       <Terrain />
       <SandTracks />
       <CemoroRoadside />
+      <TollRails />
       <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />
       <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
       <Roadside />
