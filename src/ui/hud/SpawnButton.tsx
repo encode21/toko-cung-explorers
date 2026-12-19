@@ -14,11 +14,6 @@ export function SpawnButton() {
   const mandalika = useGame((s) => inMandalika(s.playerPos[0], s.playerPos[2]));
   const airport = useGame((s) => inAirport(s.playerPos[0], s.playerPos[2]));
   const bromo = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
-  const vehicleId = useBromoTrip((s) => s.vehicleId);
-  const raptor = useMobility((s) =>
-    s.vehicles?.some((v) => v.id === vehicleId && v.model === "cung-raptor"),
-  );
-  const vehicleName = raptor ? "Raptor" : "jip";
   const mountain = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
   const checkpoint = useMountain((s) => s.checkpoint);
   const flight = useMountain((s) => !!s.flight);
@@ -32,51 +27,47 @@ export function SpawnButton() {
       data-hud-control
       data-spawn-button
       aria-label={
-        vehicleId
-          ? "Kembali ke " + vehicleName
-          : mandalika
-            ? "Kembali ke Dermaga Mandalika"
-            : airport
-              ? "Kembali ke pintu bandara"
-              : bromo
-                ? "Kembali ke Pos Jemplang"
-                : mountain
-                  ? "Kembali ke pos pendakian terakhir"
-                  : "Kembali ke spawn"
+        mandalika
+          ? "Kembali ke Dermaga Mandalika"
+          : airport
+            ? "Kembali ke pintu bandara"
+            : bromo
+              ? "Pilih checkpoint Bromo"
+              : mountain
+                ? "Kembali ke pos pendakian terakhir"
+                : "Kembali ke spawn"
       }
       title={
-        vehicleId
-          ? "Kembali ke " + vehicleName
-          : mandalika
-            ? "Kembali ke Dermaga Mandalika"
-            : airport
-              ? "Kembali ke pintu bandara"
-              : bromo
-                ? "Kembali ke Pos Jemplang"
-                : mountain
-                  ? "Tersangkut? Kembali ke checkpoint atau basecamp"
-                  : "Tersangkut? Kembali ke titik spawn"
+        mandalika
+          ? "Kembali ke Dermaga Mandalika"
+          : airport
+            ? "Kembali ke pintu bandara"
+            : bromo
+              ? "Pilih checkpoint Bromo"
+              : mountain
+                ? "Tersangkut? Kembali ke checkpoint atau basecamp"
+                : "Tersangkut? Kembali ke titik spawn"
       }
       disabled={busy || mobilityBusy || teleporting || flight}
-      onClick={() => void returnToSpawn()}
+      onClick={() =>
+        bromo ? useBromoTrip.setState({ panel: "checkpoint" }) : void returnToSpawn()
+      }
     >
       <HudMenuArtwork kind="spawn" />
       <span className="mmo-side-label">
         {busy || teleporting
           ? "Memindahkan…"
-          : vehicleId
-            ? "Ke " + vehicleName
-            : mandalika
-              ? "Dermaga"
-              : airport
-                ? "Pintu"
-                : bromo
-                  ? "Pos Jip"
-                  : mountain
-                    ? checkpoint
-                      ? "Pos CP"
-                      : "Basecamp"
-                    : "Spawn"}
+          : mandalika
+            ? "Dermaga"
+            : airport
+              ? "Pintu"
+              : bromo
+                ? "Checkpoint"
+                : mountain
+                  ? checkpoint
+                    ? "Pos CP"
+                    : "Basecamp"
+                  : "Spawn"}
       </span>
     </button>
   );

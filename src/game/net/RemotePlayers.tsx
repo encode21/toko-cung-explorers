@@ -257,6 +257,7 @@ function MotionClip({
 
     // Riders are carried by the train: its speed is not their own walk.
     const posed =
+      !!ride ||
       !!parseLrtRider(remoteStates.get(id)?.seatId) ||
       isFlightAnimation(pose) ||
       isChatEmoteAnimation(pose) ||

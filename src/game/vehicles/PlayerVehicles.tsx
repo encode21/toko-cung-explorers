@@ -1,6 +1,13 @@
 /** @jsxImportSource @/game/jsx */
 import { inMandalika, onCircuitLand } from "../mandalika/model";
-import { inBromo, canExploreBromo, canTraverse, elevation, tollCrossing } from "../bromo/model";
+import {
+  inBromo,
+  canExploreBromo,
+  canTraverse,
+  canSummon,
+  elevation,
+  tollCrossing,
+} from "../bromo/model";
 import { leaveEdge, needsRecovery, recoverOnRoad, type Trail } from "../bromo/offroad";
 import { rockContact } from "../bromo/rock-contact";
 import { Hardtop } from "../bromo/Hardtop";
@@ -615,11 +622,12 @@ function ParkedVehicle({
           useGame.getState().setToast("Medan berbahaya. Mobil kembali ke jalan.");
         }
       }
-      if (tollCar(v))
+      const pays = tollCar(v, bromo);
+      if (pays)
         p.speed = Math.min(p.speed, tollLimit(p, useToll.getState().paid === tollLane(p)?.id));
       const through =
-        airportCrossing(p, tollCar(v)) ??
-        tollCrossing(p, tollCar(v)) ??
+        airportCrossing(p, pays) ??
+        tollCrossing(p, pays) ??
         driveThroughGate(v, p, ojekTripTarget()?.gang);
       if (through) {
         // The paid toll is spent on this crossing.
@@ -629,7 +637,7 @@ function ParkedVehicle({
         Object.assign(p, through);
         gearbox.current = undefined;
       } else if (
-        tollCar(v) &&
+        pays &&
         p.z >= 3375 &&
         Math.cos(p.yaw) * p.speed > 0 &&
         inBromo(p.x, p.z) &&
@@ -924,7 +932,10 @@ export function PlayerVehicles({
           ? onCircuitLand
           : inAirport(playerPos[0], playerPos[2])
             ? inAirport
-            : isGangPosition,
+            : inBromo(playerPos[0], playerPos[2])
+              ? (x, z) => canSummon(x, z, model)
+              : isGangPosition,
+        inBromo(playerPos[0], playerPos[2]) ? elevation : undefined,
       );
     };
     summonSpace.findYaw = findYaw;

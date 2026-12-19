@@ -451,6 +451,7 @@ export function confirmLeaveOjek(): boolean {
 /** Panggil motorku: the server parks the player's own motor beside them in this room. */
 export async function summonMotor() {
   await mobilityCommand("vehicle-summon");
+  if (useMobility.getState().error) return; // The mobility store already toasted the reason.
   toast("Motormu sudah parkir di sebelahmu. Tekan Naik.");
 }
 

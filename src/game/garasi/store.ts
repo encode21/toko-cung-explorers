@@ -5,6 +5,7 @@ import { useGame } from "@/state/game-store";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import type { ShowroomModel } from "@/game/showroom/models";
 import type { VehicleKind } from "@/game/vehicles/definitions";
+import { canSummon, inBromo } from "@/game/bromo/model";
 import { summonSpace } from "@/game/vehicles/summon";
 import type { VehicleTuning } from "@/game/vehicles/tuning";
 import { inMandalika, onCircuitLand } from "@/game/mandalika/model";
@@ -87,6 +88,13 @@ export async function summonVehicle(vehicle: string, at: "here" | "garasi", mode
   const [x, , z] = useGame.getState().playerPos;
   if (at === "here" && inMandalika(x, z) && !onCircuitLand(x, z)) {
     useGame.getState().setToast("Panggil kendaraan di jalan dekat dermaga atau di sirkuit.");
+    return;
+  }
+  // Off the road every vehicle is refused; past Jemplang only the Raptor is accepted.
+  if (inBromo(x, z) && !canSummon(x, z, model ?? "motorcycle")) {
+    useGame
+      .getState()
+      .setToast("Panggil di jalan antara tol dan Pos Jemplang. Jalur pasir khusus jip dan Raptor.");
     return;
   }
   if (at === "here" && isShowroomRoom(x, z)) {

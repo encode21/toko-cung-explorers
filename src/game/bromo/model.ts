@@ -29,6 +29,27 @@ export const landmarks = [
   ["Penanjakan 1", -5610, -9650],
 ] as const;
 
+/** Places a visitor can return to once reached. Keep in step with WorldBromo::CHECKPOINTS. */
+export const checkpoints: Record<string, readonly [string, number, number, number]> = {
+  tol: ["Tol Malang", -8504, 370.83, 3342.5],
+  pakis: ["GT Pakis", -8502.3, 378.54, 2233.7],
+  tumpang: ["Tumpang", -8560.3, 485.65, 1320.3],
+  ngadas: ["Ngadas", -8870, 734.85, -809.6],
+  jemplang: ["Pos Jemplang", ...post],
+  savana: ["Savana", -5434.7, 778.2, -1368.8],
+  teletubbies: ["Bukit Teletubbies", -3705.5, 599.57, -1858.9],
+  kemah: ["Kemah Savana", -3601.9, 583.13, -2311.4],
+  berbisik: ["Pasir Berbisik", -3846, 616.89, -5201.2],
+  lautan: ["Lautan Pasir", -4182.3, 627.09, -6992.4],
+  cemoro: ["Cemoro Lawang", -4087.7, 710.58, -7753.6],
+  kawah: ["Parkir Kawah", -4930, 635.83, -6410],
+  widodaren: ["Widodaren", -7292.9, 643.77, -6942.4],
+  dingklik: ["Dingklik", -7201.8, 940.79, -8322.7],
+  cinta: ["Bukit Cinta", -6858.2, 1016.47, -8588.1],
+  kingkong: ["Bukit King Kong", -5872.1, 1177.8, -9328.3],
+  penanjakan: ["Penanjakan 1", -5610, 1260.83, -9650],
+};
+
 export const poten = [-5281, 650.8, -6465] as const;
 /** Sections of the two mountain roads that still cross open sand. */
 const paved = (route: Point[], x: number, z: number) =>
@@ -194,6 +215,9 @@ export function walkingCheckpoint(
 export function drivable(x: number, z: number, vehicle: BromoVehicle) {
   return canTraverse(x, z, vehicle) && (!canExploreBromo(vehicle) || !hazardousGround(x, z));
 }
+/** Any personal vehicle can be called up to Jemplang, and only the Raptor beyond it. */
+export const canSummon = (x: number, z: number, model: string) =>
+  drivable(x, z, { model: model as BromoVehicle["model"], personal: true });
 /** Only a car whose driver paid at the booth behind it crosses: Cawang one way, Pakis the other. */
 export function tollCrossing(
   p: RidePose,

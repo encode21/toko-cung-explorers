@@ -1,9 +1,14 @@
-/** Idle players poll every 3 s: the server drops a mobility connection 8 s after its last read. */
+/** Idle players poll every 3 s: the server drops a mobility connection 8 s after its last read, 20 s in a vehicle. */
 export const IDLE_POLL_MS = 3000;
-/** Stale authority: 5 s while riding/carrying, a little over the server's 8 s TTL otherwise. */
+/** Stale authority: 5 s while carrying, a little over the server's 8 s TTL otherwise. */
 export const ACTIVE_STALE_MS = 5000;
 export const IDLE_STALE_MS = 9000;
+const SEAT_TTL_MS = 20000;
 const NEAR_VEHICLE_M = 25;
+
+/** A seat lasts as long here as on the server. Dropping it on a short break would eject the whole party. */
+export const mobilityStale = (age: number, connected: boolean, active: boolean, seated: boolean) =>
+  seated ? age > SEAT_TTL_MS : !connected || age > (active ? ACTIVE_STALE_MS : IDLE_STALE_MS);
 
 type PollState = {
   flying: boolean;

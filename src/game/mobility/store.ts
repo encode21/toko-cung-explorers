@@ -26,7 +26,7 @@ import { useFishing } from "@/game/fishing/store";
 import { useDungeon } from "@/game/dungeon/store";
 import { useWorldEditor } from "@/game/editor/store";
 import { activePair, publicBikeCount, type MobilitySnapshot } from "./model";
-import { ACTIVE_STALE_MS, IDLE_POLL_MS, IDLE_STALE_MS, mobilityPollActive } from "./poll";
+import { IDLE_POLL_MS, mobilityPollActive, mobilityStale } from "./poll";
 
 const baseRideModels = RIDE_MODELS.filter((model) => !isShowroomModel(model));
 /** Added after the showroom models; an older server rejects every request that lists them. */
@@ -245,8 +245,12 @@ export function startMobility() {
     const now = performance.now();
     const active = mobilityPollActive(state, connectionId, useGame.getState().playerPos);
     if (
-      !useNet.getState().connected ||
-      (state.confirmedAt && now - state.confirmedAt > (active ? ACTIVE_STALE_MS : IDLE_STALE_MS))
+      mobilityStale(
+        state.confirmedAt ? now - state.confirmedAt : 0,
+        useNet.getState().connected,
+        active,
+        !!vehicleFor(state.vehicles ?? [], connectionId),
+      )
     ) {
       // Stop movement on stale authority, but keep the known capability/button visible.
       // Account/room teardown still fully clears it via resetMobility().

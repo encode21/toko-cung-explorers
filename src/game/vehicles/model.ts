@@ -77,6 +77,13 @@ import { isMotorcycle as bikeModel } from "./motorcycles.ts";
 export function hasCabin(model: RideModel) {
   return !bikeModel(model) && model !== "viar" && model !== "bajaj";
 }
+/** Rental paints sold without a roof, see `rentals`. */
+const OPEN_JEEPS = ["#22272d", "#e5ab27"];
+/** The flat deck behind an open jeep's roll bar is for standing; its closed versions keep the seats. */
+export const standsInJeep = (v: Pick<RideVehicle, "model" | "color">, seat: number) =>
+  v.model === "bromo-jeep" && seat >= 4 && OPEN_JEEPS.includes(v.color);
+/** From the seated root to the deck 0.85 m above the ground. */
+const JEEP_DECK_LIFT = 0.35;
 export function vehicleFor(vehicles: RideVehicle[], id: string) {
   return vehicles.find((v) =>
     v.occupants.some((s) => s.connectionId === id && s.status === "active"),
@@ -87,6 +94,7 @@ export function vehicleTransitioning(v: RideVehicle) {
 }
 export function rideAnimation(v: RideVehicle, id: string, now: number) {
   const s = v.occupants.find((s) => s.connectionId === id)!;
+  const passenger = standsInJeep(v, s.seat) ? ("Idle" as const) : ("RidePassenger" as const);
   const fall = bikeFall(v, now);
   if (fall?.exits[s.seat]) return fallAnimation(now - fall.at);
   if (boardingDoor(v, s)) {
@@ -104,7 +112,7 @@ export function rideAnimation(v: RideVehicle, id: string, now: number) {
     ? ("RideBike" as const)
     : s.seat === 0
       ? ("RideDrive" as const)
-      : ("RidePassenger" as const);
+      : passenger;
 }
 function rideLift(v: RideVehicle) {
   if (!v.tuning) return 0;
@@ -147,7 +155,11 @@ export function rideSeatPose(
     v.model,
     p,
     occupant?.seat ?? 0,
-    v.tuning ? { ...visual, lift: visual.lift + rideLift(v) } : visual,
+    occupant && standsInJeep(v, occupant.seat)
+      ? { ...visual, lift: visual.lift + JEEP_DECK_LIFT }
+      : v.tuning
+        ? { ...visual, lift: visual.lift + rideLift(v) }
+        : visual,
   );
   const fall = bikeFall(v, now);
   if (occupant && fall?.exits[occupant.seat]) return thrownRider(fall, occupant.seat, target, now);

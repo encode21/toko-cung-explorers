@@ -26,13 +26,26 @@ export async function checkTrip(context, port, output) {
       () => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length,
     );
     const raptor = process.argv.includes("--raptor");
-    const { vehicle: id } = await page.evaluate(
+    let { vehicle: id } = await page.evaluate(
       (raptor) =>
         fetch("/mobility-api/qa/bromo", { method: "POST", body: JSON.stringify({ raptor }) }).then(
           (r) => r.json(),
         ),
       raptor,
     );
+    // The fixture has no wallet for tolls, so mark the booth as paid.
+    const source = (file) => "/@fs" + new URL("../src/game/" + file, import.meta.url).pathname;
+    const payToll = (booth) =>
+      page.evaluate(
+        async ([path, paid]) => (await import(path)).useToll.setState({ paid }),
+        [source("bromo/toll.ts"), booth],
+      );
+    // Chrome draws no frames for a tab behind another one.
+    const riderSees = async (check) => {
+      await rider.bringToFront();
+      await rider.waitForFunction(check);
+      await page.bringToFront();
+    };
     async function approach(p, id, seat) {
       await p.waitForFunction((id) => window.obbyQA?.ready && window.ridePose?.(id), id);
       await p.evaluate((id) => {
@@ -59,7 +72,18 @@ export async function checkTrip(context, port, output) {
     async function boardParty(id) {
       await approach(page, id, 0);
       await page.keyboard.press("KeyF");
+      // Everyone on a rental picks a seat. The second rider stands at the back of the open jeep.
+      const jeep = page.getByRole("button", { name: "Sopir", exact: true });
+      if (!raptor) await jeep.click();
       await seated(id, 1);
+      if (!raptor) {
+        await approach(rider, id, 4);
+        await rider.keyboard.press("KeyF");
+        await rider.getByRole("button", { name: "Belakang kiri (berdiri)", exact: true }).click();
+        await seated(id, 2);
+        await page.bringToFront();
+        return;
+      }
       await approach(rider, id, 1);
       await page.getByRole("button", { name: "Ajak ikut", exact: true }).click();
       await rider.getByRole("button", { name: "Terima", exact: true }).click();
@@ -79,10 +103,11 @@ export async function checkTrip(context, port, output) {
     await page.bringToFront();
     await page.keyboard.press("KeyK");
     await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="true"]').waitFor();
+    await payToll("cawang");
     await page.keyboard.down("w");
     await page.waitForFunction(() => window.game.getState().playerPos[0] < -8000);
     await page.keyboard.up("w");
-    await rider.waitForFunction(() => window.game.getState().playerPos[0] < -8000);
+    await riderSees(() => window.game.getState().playerPos[0] < -8000);
     await page.waitForFunction(
       (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.x < -8000,
       id,
@@ -91,6 +116,16 @@ export async function checkTrip(context, port, output) {
     assert.equal(await page.locator(".drive-map strong").innerText(), "Bromo");
     await page.screenshot({ path: output + "/tol.png" });
     console.log("Through gate");
+    // A phone can freeze this long while it builds the mountain. The passenger stays seated.
+    await rider.bringToFront();
+    await rider.evaluate(() => {
+      const until = performance.now() + 10000;
+      while (performance.now() < until);
+    });
+    await rider.waitForTimeout(3000);
+    await page.bringToFront();
+    await seated(id, 2);
+    console.log("Passenger kept the seat through a 10 s freeze");
     if (!raptor) {
       await page.evaluate(() => window.hud.getState().setSheet("map"));
       await page.locator('[data-map-view="bromo"]').waitFor();
@@ -123,7 +158,7 @@ export async function checkTrip(context, port, output) {
       (id) => window.vehicleJumps.set(id, { x: -8500, y: 850, z: -1798, speed: 0, yaw: Math.PI }),
       id,
     );
-    await rider.waitForFunction(() => window.game.getState().playerPos[2] < -1780);
+    await riderSees(() => window.game.getState().playerPos[2] < -1780);
     console.log("Arrived at post");
     await page.waitForTimeout(1500);
     let offroad = id;
@@ -170,7 +205,7 @@ export async function checkTrip(context, port, output) {
         yaw: -1.96,
       });
     }, offroad);
-    await rider.waitForFunction(() => window.game.getState().playerPos[0] > -4300);
+    await riderSees(() => window.game.getState().playerPos[0] > -4300);
     if (await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="false"]').count())
       await page.keyboard.press("KeyK");
     await page.keyboard.down("w");
@@ -195,7 +230,7 @@ export async function checkTrip(context, port, output) {
     const fps = ((await page.evaluate(() => window.obbyQA.frames)) - frames) / 3;
     console.log("Penanjakan FPS", fps);
     assert.ok(fps >= 30);
-    await rider.waitForFunction(() => window.game.getState().playerPos[1] > 1250);
+    await riderSees(() => window.game.getState().playerPos[1] > 1250);
     await page.keyboard.press("KeyF");
     await seated(offroad, 0);
     await page.getByRole("button", { name: "Lihat panorama" }).click();
@@ -203,8 +238,38 @@ export async function checkTrip(context, port, output) {
     await page.screenshot({ path: output + "/sunrise.png" });
     await page.getByRole("button", { name: "Tutup panorama" }).click();
     if (raptor) {
-      await page.getByRole("button", { name: "Kembali ke Raptor" }).waitFor();
-      await rider.getByRole("button", { name: "Kembali ke Raptor" }).waitFor();
+      // Both explorers can choose any checkpoint they drove past, or return to the car.
+      for (const p of [page, rider]) {
+        await p.bringToFront();
+        await p.getByRole("button", { name: "Pilih checkpoint Bromo" }).click();
+        await p.getByRole("button", { name: "Di samping Raptor" }).waitFor();
+        await p.getByRole("button", { name: /^Tol Malang/ }).waitFor();
+      }
+      await rider.screenshot({ path: output + "/checkpoint.png" });
+      await rider.getByRole("button", { name: /^Pos Jemplang/ }).click();
+      await riderSees(() => Math.abs(window.game.getState().playerPos[2] + 1800) < 3);
+      await page.getByRole("button", { name: /^Tol Malang/ }).click();
+      await page.waitForFunction(() => window.game.getState().playerPos[2] > 3300);
+      await page.waitForFunction(() => window.syncMobilityPosition(), null, { polling: 350 });
+      // Left 15 km behind, the Ford can be called to the road again.
+      await page.evaluate(
+        async (path) => {
+          const { summonVehicle } = await import(path);
+          await summonVehicle("cung-raptor", "here", "cung-raptor");
+        },
+        "/@fs" + new URL("../src/game/garasi/store.ts", import.meta.url).pathname,
+      );
+      id = await page
+        .waitForFunction(() => {
+          const v = window.mobility.getState().vehicles.find((v) => v.mine && v.personal);
+          return v && v.pose.z > 3300 && v.id;
+        })
+        .then((v) => v.jsonValue());
+      offroad = id;
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: output + "/summon.png" });
+      await rider.evaluate(() => window.obbyQA.place(-8500, 371.5, 3339));
+      console.log("Checkpoints chosen, Ford called at the toll road");
       assert.equal(
         await page.evaluate(() =>
           window.mobility.getState().vehicles.some((v) => v.model === "bromo-jeep"),
@@ -219,7 +284,7 @@ export async function checkTrip(context, port, output) {
         (id) => window.vehicleJumps.set(id, { x: -8525, y: 850, z: -1814, speed: 0, yaw: 0 }),
         offroad,
       );
-      await rider.waitForFunction(() => window.game.getState().playerPos[2] > -1820);
+      await riderSees(() => window.game.getState().playerPos[2] > -1820);
       await page.waitForTimeout(1400);
       await page.waitForFunction(
         (id) => !!window.vehicleDoor(id, 0) && !!window.vehicleDoor(id, 1),
@@ -245,10 +310,11 @@ export async function checkTrip(context, port, output) {
     );
     if (await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="false"]').count())
       await page.keyboard.press("KeyK");
+    await payToll("pakis");
     await page.keyboard.down("w");
     await page.waitForFunction(() => window.game.getState().playerPos[0] > 600);
     await page.keyboard.up("w");
-    await rider.waitForFunction(() => window.game.getState().playerPos[0] > 600);
+    await riderSees(() => window.game.getState().playerPos[0] > 600);
     await page.waitForFunction(
       (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.x > 600,
       id,
@@ -256,6 +322,24 @@ export async function checkTrip(context, port, output) {
     console.log("Returned to Jakarta");
     assert.deepEqual(errors, []);
   } catch (e) {
+    await rider.screenshot({ path: output + "/failure-rider.png" }).catch(() => {});
+    console.log(
+      "Rider",
+      await rider.evaluate(() => ({
+        pos: window.game?.getState().playerPos,
+        pending: window.game?.getState().pendingTeleport,
+        frames: window.obbyQA?.frames,
+        error: window.mobility?.getState().error,
+        rides: window.mobility
+          ?.getState()
+          .vehicles?.filter((v) => v.personal)
+          .map((v) => [
+            JSON.stringify(v.pose),
+            JSON.stringify(window.ridePose(v.id)),
+            v.occupants.length,
+          ]),
+      })),
+    );
     console.log(
       await page.evaluate(() => ({
         jumps: window.vehicleJumps?.size,

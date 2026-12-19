@@ -16,12 +16,12 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useControls } from "./control-state";
 import { useTouchDrive } from "./touch-drive";
-import { SPAWN } from "@/game/world/layout";
+import { SPAWN, type Vec3 } from "@/game/world/layout";
 
 export const useRecovery = create(() => ({ busy: false }));
 
 /** World recovery keeps the existing lease and asks the server to release shared activities first. */
-export async function returnToSpawn() {
+export async function returnToSpawn(bromoCheckpoint?: Vec3) {
   if (
     useRecovery.getState().busy ||
     !!useMountain.getState().flight ||
@@ -101,7 +101,11 @@ export async function returnToSpawn() {
       useGame
         .getState()
         .requestTeleport(
-          p ? [p.x + 3 * Math.cos(p.yaw), p.y + 1.5, p.z - 3 * Math.sin(p.yaw)] : [...post],
+          bromoCheckpoint
+            ? bromoCheckpoint
+            : p
+              ? [p.x + 3 * Math.cos(p.yaw), p.y + 1.5, p.z - 3 * Math.sin(p.yaw)]
+              : [...post],
         );
       return;
     }

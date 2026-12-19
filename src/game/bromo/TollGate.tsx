@@ -69,7 +69,9 @@ export function TollGate({ booth }: { booth: BoothId }) {
   useFrame((_, dt) => {
     if (!bar.current) return;
     const s = tap.current;
-    const cars = (useMobility.getState().vehicles ?? []).filter(tollCar);
+    const cars = (useMobility.getState().vehicles ?? []).filter((v) =>
+      tollCar(v, booth === "pakis"),
+    );
     const car = cars.find((v) => {
       const p = renderedVehicles.get(v.id);
       return p && atReader(p) && tollLane(p)?.id === booth;

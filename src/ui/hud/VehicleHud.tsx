@@ -1,5 +1,6 @@
 import type { Pilot } from "@/game/mountain/flights";
 import { inBromo } from "@/game/bromo/model";
+import { useBromoTrip } from "@/game/bromo/trip";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { Car, Flame, Megaphone, SwitchCamera, Users } from "lucide-react";
@@ -71,12 +72,17 @@ export function VehicleHud() {
   const capacity = VEHICLE_DEFINITIONS[v.model].seats.length;
   const free = v.occupants.length + (ojekOrder ? 1 : 0) < capacity;
   // Mengemudi biasa tanpa info lain: tidak perlu kartu status (layar sudah ramai).
+  // Trip members board the rented jeep by themselves.
+  const jeep = v.model === "bromo-jeep";
   const plainDriving = ownDriver && !ojekOrder && seated;
   return (
     <>
       <div className="vehicle-submerged" data-dark={submerged === "dark"} aria-hidden />
       {seated && <VehicleDriveControls vehicle={v} driver={ownDriver} busy={state.busy} />}
-      {(!plainDriving || (ownDriver && target && free) || (ownDriver && boundaryWarning)) && (
+      {(!plainDriving ||
+        jeep ||
+        (ownDriver && target && free) ||
+        (ownDriver && boundaryWarning)) && (
         <div className="mobility-hud vehicle-hud" data-hud-control>
           <div className="mobility-card" role="status">
             {!plainDriving &&
@@ -89,7 +95,9 @@ export function VehicleHud() {
                     ? `${name(driver!)} mengajakmu ${bikeModel(v.model) ? "bonceng" : "ikut"}`
                     : ownDriver && ojekOrder
                       ? `Ojol · antar ke ${ojekOrder.dropoff.name}`
-                      : `Menumpang bersama ${name(driver!)}`}
+                      : driver
+                        ? `Menumpang bersama ${name(driver)}`
+                        : "Belum ada sopir"}
               </span>
             )}
             {invitation && (
@@ -108,7 +116,15 @@ export function VehicleHud() {
                 </GameButton>
               </>
             )}
-            {ownDriver && target && free && (
+            {jeep && seated && (
+              <GameButton
+                disabled={state.busy || Math.abs(pose.speed) >= 0.8}
+                onClick={() => useBromoTrip.setState({ panel: "seats" })}
+              >
+                Pindah kursi
+              </GameButton>
+            )}
+            {ownDriver && !jeep && target && free && (
               <>
                 {available.length > 1 && (
                   <GameChoice

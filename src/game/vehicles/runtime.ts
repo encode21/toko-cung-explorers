@@ -1,5 +1,6 @@
 import type { BoundaryWarning } from "./boundary";
 import { inBromo } from "@/game/bromo/model";
+import { useBromoTrip } from "@/game/bromo/trip";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import type { ApproachOrigin } from "./boarding";
 import { rideSpeedLimit } from "./performance";
@@ -523,6 +524,8 @@ export function remoteVehiclePose(v: RideVehicle): RidePose {
   const packet = packets.get(v.id);
   if (!packet || packet.revision !== v.revision) return v.pose;
   const age = (performance.now() - packet.at) / 1000;
+  // A driver still loading the next region sends nothing. The server already has the new place.
+  if (age > 2) return v.pose;
   const t = Math.min(age, 0.2);
   return {
     ...packet.pose,
@@ -575,7 +578,9 @@ export async function leaveVehicle() {
   });
   const exits: Record<number, [number, number, number]> = {};
   for (const other of v.occupants.filter(
-    (s) => s.status === "active" && (seat.seat === 0 || s.seat === seat.seat),
+    (s) =>
+      s.status === "active" &&
+      ((seat.seat === 0 && v.model !== "bromo-jeep") || s.seat === seat.seat),
   )) {
     const point = vehicleAccess.get(v.id)?.(other.seat);
     if (!point) {
@@ -609,7 +614,13 @@ export function cancelVehicleBoarding() {
   useVehicleBoarding.setState({ vehicleId: null });
 }
 
-function boardingSeat(vehicle: RideVehicle, action: BoardingAction) {
+/** The rented jeep belongs to everyone who agreed to the trip. */
+const sharedJeep = (v: RideVehicle) =>
+  v.model === "bromo-jeep" && v.id === useBromoTrip.getState().vehicleId;
+
+function boardingSeat(vehicle: RideVehicle, action: BoardingAction, wanted: number) {
+  if (action === "vehicle-mount" && sharedJeep(vehicle))
+    return vehicle.occupants.some((s) => s.seat === wanted) ? undefined : wanted;
   if (action === "vehicle-mount")
     return !vehicle.occupants.length && (!vehicle.personal || vehicle.mine) ? 0 : undefined;
   return vehicle.occupants.find(
@@ -631,10 +642,20 @@ function boardingAvailable() {
   );
 }
 
-export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction) {
+/** Swap drivers or seats without getting out of the stopped jeep. */
+export async function changeSeat(vehicle: RideVehicle, seat: number) {
+  useVehicleInput.setState({ throttle: 0, steer: 0, brake: true });
+  cancelVehicleBoost();
+  await mobilityCommand("vehicle-mount", { vehicleId: vehicle.id, seat });
+  if (ownVehicle()?.occupants.some((s) => s.connectionId === connectionId && s.seat === 0)) return;
+  setCarIgnition(null);
+  useVehicleInput.setState({ cabinVehicleId: null });
+}
+
+export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction, wanted = 0) {
   if (boarding || useMobility.getState().busy || !boardingAvailable()) return;
-  const seat = boardingSeat(vehicle, action);
-  if (seat === undefined || vehicleTransitioning(vehicle)) return;
+  const seat = boardingSeat(vehicle, action, wanted);
+  if (seat === undefined || (vehicleTransitioning(vehicle) && !sharedJeep(vehicle))) return;
   const pose = renderedVehicles.get(vehicle.id) ?? vehicle.pose;
   if (Math.abs(pose.speed) >= 0.8) {
     useGame.getState().setToast("Tunggu kendaraan berhenti.");
@@ -664,7 +685,7 @@ export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction)
   const seats = VEHICLE_DEFINITIONS[vehicle.model].seats;
   const reach = seats[seats[seat]?.doorSeat ?? seat]?.hinge ? 0.45 : 2;
   if (path.length === 1 && approachDistance(from, door) <= reach) {
-    await mobilityCommand(action, { vehicleId: vehicle.id, vehicleAccess: door });
+    await mobilityCommand(action, { vehicleId: vehicle.id, vehicleAccess: door, seat });
     return;
   }
   boarding = { id: vehicle.id, action, seat, path, remaining: BOARDING_TIMEOUT };
@@ -692,8 +713,8 @@ export function vehicleBoardingWalkSpeed(
     !pose ||
     (pose.gang ?? null) !== useGang.getState().inside ||
     Math.abs(pose.speed) >= 0.8 ||
-    vehicleTransitioning(vehicle) ||
-    boardingSeat(vehicle, action) !== seat
+    (vehicleTransitioning(vehicle) && !sharedJeep(vehicle)) ||
+    boardingSeat(vehicle, action, seat) !== seat
   ) {
     cancelVehicleBoarding();
     return 0;
@@ -735,7 +756,7 @@ export function vehicleBoardingWalkSpeed(
     const yaw = Math.atan2(pose.x - position.x, pose.z - position.z);
     game.setPlayerPos(from, game.inside, yaw);
     cancelVehicleBoarding();
-    void mobilityCommand(action, { vehicleId: id, vehicleAccess: door });
+    void mobilityCommand(action, { vehicleId: id, vehicleAccess: door, seat });
     return 0;
   }
   direction.set(goal[0] - position.x, 0, goal[2] - position.z);
@@ -755,8 +776,9 @@ export function nearestParkedVehicle() {
   return (useMobility.getState().vehicles ?? [])
     .filter(
       (v) =>
-        !v.occupants.length &&
-        (!v.personal || v.mine) &&
+        (sharedJeep(v)
+          ? v.occupants.length < VEHICLE_DEFINITIONS[v.model].seats.length
+          : !v.occupants.length && v.model !== "bromo-jeep" && (!v.personal || v.mine)) &&
         (v.pose.gang ?? null) === useGang.getState().inside,
     )
     .map((v) => ({ v, d: Math.hypot(v.pose.x - p[0], v.pose.y - p[1], v.pose.z - p[2]) }))
@@ -770,6 +792,10 @@ export function vehicleContextAction(): boolean {
   }
   const v = nearestParkedVehicle();
   if (!v) return false;
+  if (sharedJeep(v)) {
+    useBromoTrip.setState({ panel: "seats" });
+    return true;
+  }
   void boardVehicle(v, "vehicle-mount");
   return true;
 }

@@ -29,8 +29,9 @@ export const useToll = create<{ paid: BoothId | null; requestId: string }>(() =>
   requestId: crypto.randomUUID(),
 }));
 
-export const tollCar = (v: Pick<RideVehicle, "personal" | "model">) =>
-  !!v.personal && !bikeModel(v.model) && v.model !== "truck" && v.model !== "viar";
+/** Only cars may enter the toll road. Any personal ride called in Bromo may leave through Pakis. */
+export const tollCar = (v: Pick<RideVehicle, "personal" | "model">, leaving = false) =>
+  !!v.personal && (leaving || (!bikeModel(v.model) && v.model !== "truck" && v.model !== "viar"));
 
 /** The booth whose paid lane the car is in, heading for the bar, with its local position. */
 export function tollLane(p: RidePose) {

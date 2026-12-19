@@ -4,7 +4,7 @@ import type { Stall } from "./places";
 export const useBromoTrip = create(() => ({
   vehicleId: null as string | null,
   panorama: false,
-  panel: null as "rental" | "board" | "menu" | "horse" | null,
+  panel: null as "rental" | "board" | "menu" | "horse" | "checkpoint" | "seats" | null,
   talk: null as { id: string; name: string; turn: number; text: string } | null,
   /** Sips left in the mug that the player bought. */
   sips: 0,

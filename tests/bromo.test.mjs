@@ -1,4 +1,11 @@
-import { advanceRide, rideSteering } from "../src/game/vehicles/model.ts";
+import {
+  advanceRide,
+  rideAnimation,
+  rideSeatPose,
+  rideSteering,
+  standsInJeep,
+} from "../src/game/vehicles/model.ts";
+import { rentals } from "../src/game/bromo/places.ts";
 import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -41,6 +48,28 @@ test("Bromo is separate from existing worlds and the gate keeps the incoming lan
   assert.equal(inBromo(back.x, back.z), false);
   assert.equal(tollCrossing(back, true, "pakis"), null);
   assert.ok(tollCrossing({ ...home, x: -8503 }, true, "pakis"), "either lane leaves for Jakarta");
+});
+
+test("only the back row of an open jeep is for standing", () => {
+  for (const { paint, top } of rentals)
+    for (const seat of [0, 1, 2, 3, 4, 5])
+      assert.equal(
+        standsInJeep({ model: "bromo-jeep", color: paint }, seat),
+        top === "open" && seat >= 4,
+      );
+  const ride = (color) => ({
+    model: "bromo-jeep",
+    color,
+    occupants: [{ connectionId: "me", seat: 4, status: "active" }],
+  });
+  const p = { x: 0, y: 850, z: 0, yaw: 0 };
+  const open = ride("#22272d");
+  const hard = ride("#c8321f");
+  assert.equal(rideAnimation(open, "me", 0), "Idle");
+  assert.equal(rideAnimation(hard, "me", 0), "RidePassenger");
+  // Feet rest on the deck, 0.85 m above the ground.
+  assert.ok(Math.abs(rideSeatPose(open, p, "me").y - 0.83 - 850.85) < 1e-6);
+  assert.ok(rideSeatPose(hard, p, "me").y < rideSeatPose(open, p, "me").y);
 });
 
 test("Hardtop holds six. All driving centre lines support the whole vehicle and use the Blender grid", () => {
@@ -310,6 +339,12 @@ test("toll traffic keeps its lanes from Jakarta to Jemplang and back", async () 
 test("every car stops at the Cawang reader, taps once and then drives through", () => {
   assert.ok(tollCar({ personal: true, model: "cung-raptor" }));
   assert.ok(!tollCar({ personal: true, model: "truck" }));
+  for (const model of ["truck", "motorcycle"]) {
+    assert.ok(tollCar({ personal: true, model }, true), "called in Bromo, it can drive home");
+    const ride = { model, personal: true };
+    assert.ok(drivable(-8504, 3342.5, ride) && drivable(...[-8500, -1800], ride));
+    assert.ok(!drivable(-4930, -6410, ride), "the sand stays closed");
+  }
   assert.ok(!tollCar({ personal: false, model: "cung-raptor" }));
   for (const fps of [20, 60])
     for (const kmh of [10, 60, 117, 300]) {

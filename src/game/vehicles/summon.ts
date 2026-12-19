@@ -15,6 +15,8 @@ export function findSummonYaw(
   heading: number,
   replacedRide: string | undefined,
   inGang: (x: number, z: number) => boolean,
+  /** Height of open mountain ground. Its own collider does not block the space. */
+  ground?: (x: number, z: number) => number,
 ) {
   const { seats, collision } = VEHICLE_DEFINITIONS[model];
   const [dx, , dz] = seats[0]!.door;
@@ -29,7 +31,7 @@ export function findSummonYaw(
     const z = pz + dx * sin - dz * cos;
     if (boundaryDepth({ x, y: 0, z, yaw, speed: 0 }, collision.half, inGang) > 0) continue;
     const blocked = world.intersectionWithShape(
-      { x, y: collision.centerY, z },
+      { x, y: (ground?.(x, z) ?? 0) + collision.centerY, z },
       { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
       shape,
       rapier.QueryFilterFlags.EXCLUDE_SENSORS,
@@ -39,9 +41,9 @@ export function findSummonYaw(
       (collider) => {
         // The server removes the owner's old personal vehicle on a successful call.
         const data = collider.parent()?.userData as
-          { rideId?: string; garageDisplay?: boolean } | undefined;
+          { rideId?: string; garageDisplay?: boolean; rampDeck?: boolean } | undefined;
         // The walk-in collection withdraws when the summoned ride takes the bay.
-        if (data?.garageDisplay) return false;
+        if (data?.garageDisplay || (ground && data?.rampDeck)) return false;
         return !replacedRide || data?.rideId !== replacedRide;
       },
     );

@@ -88,3 +88,20 @@ test(
     }
   },
 );
+
+test("the mountain terrain itself does not block a called Raptor, but a wall does", async (t) => {
+  const scene = await physics(t);
+  const { world } = scene;
+  const at = [-4930, 635.83, -6410];
+  const ground = () => 635;
+  const open = () => true;
+  const terrain = world.createRigidBody(
+    rapier.RigidBodyDesc.fixed().setTranslation(-4930, 635, -6410).setUserData({ rampDeck: true }),
+  );
+  world.createCollider(rapier.ColliderDesc.cuboid(50, 0.6, 50), terrain);
+  world.step();
+  assert.equal(findSummonYaw(scene, "cung-raptor", at, 0, undefined, open, ground), 0);
+  world.createCollider(rapier.ColliderDesc.cuboid(20, 3, 20).setTranslation(-4930, 636, -6410));
+  world.step();
+  assert.equal(findSummonYaw(scene, "cung-raptor", at, 0, undefined, open, ground), null);
+});

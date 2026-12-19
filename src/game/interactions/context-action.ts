@@ -24,7 +24,7 @@ import { showroomVehicleContextActions } from "@/game/showroom/shop";
 import { useNpcScript } from "@/game/npc/scripts";
 import { vehicleTransitioning } from "@/game/vehicles/model";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
-import { boardVehicle } from "@/game/vehicles/runtime";
+import { vehicleContextAction } from "@/game/vehicles/runtime";
 import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/game/warung/store";
 import {
   boardHelicopter,
@@ -263,13 +263,15 @@ export function contextActions(): ContextAction[] {
         ? parked.mine
           ? "Motormu"
           : `Motor juragan · ${MOTORCYCLES[parked.model].name}`
-        : parked.mine
+        : parked.mine && parked.model !== "bromo-jeep"
           ? "Mobilmu"
-          : "Kendaraan parkir",
+          : parked.model === "bromo-jeep"
+            ? "Jip rombongan"
+            : "Kendaraan parkir",
       priority: 1,
       distance: Math.hypot(parked.pose.x - g.playerPos[0], parked.pose.z - g.playerPos[2]),
       busy: useMobility.getState().busy,
-      execute: () => boardVehicle(parked, "vehicle-mount"),
+      execute: () => vehicleContextAction(),
     });
   const prolog = useProlog.getState().data;
   const inProlog = !!prolog && !prolog.completedAt;

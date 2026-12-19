@@ -38,6 +38,13 @@ test("a walking save needs real terrain, valid coordinates and a safe landing", 
   }
 });
 
+test("every checkpoint is safe ground where a Raptor can also be called", () => {
+  for (const [id, [, ...p]] of Object.entries(model.checkpoints)) {
+    assert(model.walkingCheckpoint(p), id);
+    assert(model.drivable(p[0], p[2], { model: "cung-raptor", personal: true }), id);
+  }
+});
+
 function channelFixture(terrain) {
   const calls = [];
   const placements = [];

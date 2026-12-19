@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CarFront, Mountain, Coffee, SkipForward } from "lucide-react";
 import { useChannels, connectionId } from "@/net/channel-store";
 import { worldRequest } from "@/services/world/client";
@@ -10,9 +11,13 @@ import { horseRide, RIDE_SECONDS } from "@/game/bromo/horse";
 import { horseRoutes, rental, rentals } from "@/game/bromo/places";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useBromoTrip } from "@/game/bromo/trip";
-import { atPost, canExploreBromo, inBromo, landmarks } from "@/game/bromo/model";
+import { atPost, canExploreBromo, checkpoints, inBromo, landmarks } from "@/game/bromo/model";
+import { returnToSpawn } from "@/game/player/recovery";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
-import { vehicleFor } from "@/game/vehicles/model";
+import { standsInJeep, vehicleFor } from "@/game/vehicles/model";
+import { boardVehicle, changeSeat } from "@/game/vehicles/runtime";
+import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
+import { useNet } from "@/net/net-store";
 import { GameButton, GameModal } from "../game-ui/GamePanel";
 import { NpcDialogueShell } from "../dialogue/NpcDialogueShell";
 import { npcAppearance } from "../dialogue/npc-appearance";
@@ -85,6 +90,120 @@ function HorseOffer() {
   );
 }
 
+/** Every checkpoint reached on this visit, nearest first. */
+function CheckpointPicker({ room }: { room: string }) {
+  const [passed, setPassed] = useState<string[]>();
+  const pos = useGame((s) => s.playerPos);
+  const vehicleId = useBromoTrip((s) => s.vehicleId);
+  const raptor = useMobility((s) =>
+    s.vehicles?.some((v) => v.id === vehicleId && v.model === "cung-raptor"),
+  );
+  useEffect(() => {
+    let live = true;
+    worldRequest<{ passed?: string[] }>("bromo", { action: "saved", room, connectionId })
+      .then((r) => r.passed ?? [])
+      .catch(() => [])
+      .then((ids) => live && setPassed(ids));
+    return () => {
+      live = false;
+    };
+  }, [room]);
+  const close = () => useBromoTrip.setState({ panel: null });
+  const known = (passed ?? []).filter((id) => id in checkpoints);
+  const distance = (id: string) =>
+    Math.hypot(pos[0] - checkpoints[id]![1], pos[2] - checkpoints[id]![3]);
+  return (
+    <GameModal
+      className="game-light bromo-panel"
+      title="Pilih Checkpoint"
+      subtitle="Pulang ke Jakarta lewat Pos Jemplang"
+      onClose={close}
+    >
+      {vehicleId && (
+        <GameButton
+          onClick={() => {
+            close();
+            void returnToSpawn();
+          }}
+        >
+          Di samping {raptor ? "Raptor" : "jip"}
+        </GameButton>
+      )}
+      {!passed ? (
+        <p role="status">Memuat checkpoint…</p>
+      ) : (
+        // The post is always offered: a stranded player can end the visit there without a vehicle.
+        [...new Set([...known, "jemplang"])]
+          .sort((a, b) => distance(a) - distance(b))
+          .map((id) => {
+            const [name, x, y, z] = checkpoints[id]!;
+            return (
+              <GameButton
+                key={id}
+                className="game-button-soft"
+                onClick={() => {
+                  close();
+                  void returnToSpawn([x, y, z]);
+                }}
+              >
+                {name} ·{" "}
+                {(distance(id) / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} km
+              </GameButton>
+            );
+          })
+      )}
+    </GameModal>
+  );
+}
+
+const JEEP_SEATS = [
+  "Sopir",
+  "Samping sopir",
+  "Tengah kiri",
+  "Tengah kanan",
+  "Belakang kiri",
+  "Belakang kanan",
+];
+
+/** Anyone who agreed to the trip takes any free seat, the wheel included. */
+function JeepSeats() {
+  const id = useBromoTrip((s) => s.vehicleId);
+  const jeep = useMobility((s) => s.vehicles?.find((v) => v.id === id && v.model === "bromo-jeep"));
+  const busy = useMobility((s) => s.busy);
+  const roster = useNet((s) => s.roster);
+  const close = () => useBromoTrip.setState({ panel: null });
+  if (!jeep) return null;
+  const aboard = jeep.occupants.some((s) => s.connectionId === connectionId);
+  return (
+    <GameModal
+      className="game-light bromo-panel"
+      title="Pilih Kursi"
+      subtitle="Gantian menyetir saat jip berhenti"
+      onClose={close}
+    >
+      {VEHICLE_DEFINITIONS["bromo-jeep"].seats.map((_, seat) => {
+        const taken = jeep.occupants.find((s) => s.seat === seat)?.connectionId;
+        return (
+          <GameButton
+            key={seat}
+            disabled={busy || !!taken}
+            onClick={() => {
+              // An open panel blocks the walk to the door.
+              flushSync(close);
+              void (aboard ? changeSeat(jeep, seat) : boardVehicle(jeep, "vehicle-mount", seat));
+            }}
+          >
+            {JEEP_SEATS[seat]}
+            {standsInJeep(jeep, seat) && " (berdiri)"}
+            {taken &&
+              ` · ${taken === connectionId ? "Kamu" : (roster.find((r) => r.id === taken)?.name ?? "Terisi")}`}
+          </GameButton>
+        );
+      })}
+    </GameModal>
+  );
+}
+
 export function BromoHud() {
   const room = useChannels((s) => s.lease?.channel);
   const inside = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
@@ -102,7 +221,8 @@ function BromoRental({ room }: { room: string }) {
   const show = useCallback((on: boolean) => {
     confirmLeave(false);
     // A background rental refresh must not dismiss the guide during a purchase.
-    if (useBromoTrip.getState().panel !== "horse")
+    const current = useBromoTrip.getState().panel;
+    if (current !== "horse" && current !== "checkpoint" && current !== "seats")
       useBromoTrip.setState({ panel: on ? "rental" : null });
   }, []);
   const minutes = useSceneTime((s) => Math.floor(s.minutes));
@@ -121,7 +241,8 @@ function BromoRental({ room }: { room: string }) {
     (s) =>
       s.vehicles?.find(
         (v) =>
-          v.id === (r?.paid ? r.trip : r?.carId) &&
+          // A Raptor called from the garage is ours before the next visit refresh.
+          (v.id === (r?.paid ? r.trip : r?.carId) || (!r?.paid && v.mine && v.personal)) &&
           canExploreBromo(v) &&
           inBromo(v.pose.x, v.pose.z),
       )?.id ?? null,
@@ -173,7 +294,7 @@ function BromoRental({ room }: { room: string }) {
               wallet: next.cash === null ? "savings" : "cash",
               reason: "Sewa jip Bromo",
             });
-          useGame.getState().setToast("Jip siap. Sopir naik dahulu, lalu ajak anggota rombongan.");
+          useGame.getState().setToast("Jip siap. Semua anggota rombongan bisa langsung naik.");
           show(false);
           void mobilityCommand("read");
         }
@@ -299,6 +420,8 @@ function BromoRental({ room }: { room: string }) {
           ))}
       </div>
       {panel === "horse" && <HorseOffer />}
+      {panel === "checkpoint" && <CheckpointPicker room={room} />}
+      {panel === "seats" && <JeepSeats />}
       {panel === "menu" && stall && (
         <GameModal
           className="game-light bromo-panel"
@@ -412,7 +535,7 @@ function BromoRental({ room }: { room: string }) {
                       <span>
                         {p.name}
                         {p.me ? " (kamu)" : ""}
-                        {p.driver ? " · Sopir" : ""}
+                        {p.driver ? (r.paid ? " · Penyewa" : " · Sopir") : ""}
                       </span>
                       <b>
                         {p.driver && !r.paid
@@ -442,10 +565,10 @@ function BromoRental({ room }: { room: string }) {
                           onClick={() => void send("takeover")}
                         >
                           {r.driverOnline
-                            ? "Sopir masih aktif"
+                            ? "Penyewa masih aktif"
                             : r.wait
-                              ? "Tunggu sopir · " + r.wait + " dtk"
-                              : "Ambil alih kemudi"}
+                              ? "Tunggu penyewa · " + r.wait + " dtk"
+                              : "Ambil alih sewa"}
                         </GameButton>
                       )}
                     </>
