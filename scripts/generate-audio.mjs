@@ -31,6 +31,8 @@ export const ASSETS = {
   "ambience/city-day.mp3": loop("Seamless loop of a busy Jakarta city street in the daytime: distant traffic, motorbikes passing, occasional soft horns, crowd murmur, no music, no speech.", 22),
   "ambience/city-night.mp3": loop("Seamless loop of distant sparse road traffic in central Jakarta late at night, soft low urban hum and faint tyre noise far away, quiet and subdued, no crickets, no insects, no birds, no horns, no crowd, no music, no speech.", 22),
   "ambience/park-birds.mp3": loop("Seamless loop of a tropical city park in the morning: birdsong, leaves rustling, distant traffic, no music, no speech.", 22),
+  // The shipped file is a CC0 recording (see ambience/LICENSE.md); move it away first to replace it.
+  "ambience/lrt-cabin.mp3": loop("Seamless loop recorded inside a modern electric light rail train carriage at steady cruising speed: smooth low wheel rumble on elevated track, soft electric motor hum, gentle air conditioning hiss, faint rail joints, no announcements, no horns, no speech, no music.", 18),
   "music/bgm-day.mp3": music(
     "Warm, uplifting chill city-pop / lo-fi instrumental for a cozy life-simulation game set in modern Jakarta: soft electric piano, mellow guitar, light funky bass, gentle drums, optimistic and inspiring, loopable, no vocals.",
     150000,
