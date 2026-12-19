@@ -7,8 +7,9 @@ import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
 import { BusModel } from "./BusModel";
+import { LrtFleet } from "./LrtFleet";
 import { busNow, busTimetable, useBusService } from "./bus-service";
-import { BRT_FLEET, brtPose } from "./transjakarta";
+import { BRT_FLEET, brtLineOf, brtPose } from "./transjakarta";
 import { useBusRide } from "./bus-ride";
 import { CITY_FLEET, fleetPose } from "./bus-fleet";
 
@@ -76,7 +77,7 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
         <BusModel
           riding
           pose={wheels.current}
-          line={id.startsWith("tj-") ? (shift >= 4 ? 2 : 1) : undefined}
+          line={id.startsWith("tj-") ? brtLineOf(shift) : undefined}
         />
       </group>
     </>
@@ -93,6 +94,7 @@ export function CityBusFleet() {
       {CITY_FLEET.map((bus) => (
         <FleetBus key={bus.id} id={bus.id} shift={bus.shift} />
       ))}
+      <LrtFleet />
     </>
   );
 }

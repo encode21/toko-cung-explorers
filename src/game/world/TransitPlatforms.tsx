@@ -6,6 +6,7 @@ import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { BuildingDetail } from "./BuildingDetail";
 import { Model } from "./Model";
 import { Plang } from "./Plang";
+import { LRT_LINK, LRT_STOPS } from "./lrt";
 import { ASPHALT_Y } from "./semanggi-mesh";
 
 const red: OutdoorPart[] = [];
@@ -24,6 +25,7 @@ for (const { path } of BRT_LEGS) {
     });
   }
 }
+const linked = (id: string) => LRT_STOPS.some((s) => s.linked && s.halte === id);
 const { width, height, length, roof } = BRT_PLATFORM;
 const railSections = [
   [-6.23, -0.17],
@@ -66,7 +68,7 @@ function Flight({
 }
 
 // Local +Z is the bridge end. Both side flights meet the same level deck as the centre ramp.
-function PlatformColliders() {
+function PlatformColliders({ linked }: { linked: boolean }) {
   return (
     <RigidBody type="fixed" colliders={false}>
       <CuboidCollider args={[width / 2, height / 2, length / 2]} position={[0, height / 2, 0]} />
@@ -103,10 +105,20 @@ function PlatformColliders() {
               args={[0.06, 0.55, bridge.halfDepth]}
               position={[side * (12.36 + extra), bridge.height + 0.55, bridge.z]}
             />
-            <CuboidCollider
-              args={[4.72 + extra / 2, 0.55, 0.05]}
-              position={[side * (5.84 + extra / 2), bridge.height + 0.55, landing]}
-            />
+            {(linked && side > 0
+              ? // The LRT interchange stairs come down through this railing.
+                [
+                  [1.12, LRT_LINK.x - LRT_LINK.half],
+                  [LRT_LINK.x + LRT_LINK.half, 10.56],
+                ]
+              : [[1.12, 10.56 + extra]]
+            ).map(([a, b]) => (
+              <CuboidCollider
+                key={a}
+                args={[(b! - a!) / 2, 0.55, 0.05]}
+                position={[(side * (a! + b!)) / 2, bridge.height + 0.55, landing]}
+              />
+            ))}
             <CuboidCollider args={[0.225, 0.26, 1.075]} position={[side * 0.94, 0.9, -3]} />
             {railSections.map(([a, b]) => (
               <CuboidCollider
@@ -129,14 +141,22 @@ export function TransJakarta() {
       <OutdoorBatch items={red} shadows={false} />
       {BRT_STOPS.map(({ id, name, line, board: [x, , z], yaw }) => (
         <group key={id} position={[x, 0, z]} rotation-y={yaw}>
-          <PlatformColliders />
-          <BridgeLights />
+          <PlatformColliders linked={linked(id)} />
+          <BridgeLights linked={linked(id)} />
           <BuildingDetail
             x={x}
             z={z}
-            fallback={<Model url="/assets/world/busway-lite.glb" groundAlign={false} />}
+            fallback={
+              <Model
+                url={`/assets/world/busway${linked(id) ? "-link" : ""}-lite.glb`}
+                groundAlign={false}
+              />
+            }
           >
-            <Model url="/assets/world/busway.glb" groundAlign={false} />
+            <Model
+              url={`/assets/world/busway${linked(id) ? "-link" : ""}.glb`}
+              groundAlign={false}
+            />
             <Plang
               text={line + "  ·  " + name}
               sub="TransJakarta"

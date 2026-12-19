@@ -1,0 +1,5 @@
+LRT train body adapted from "LRT Palembang" by meshd.
+https://sketchfab.com/3d-models/lrt-palembang-32e7701806d34510a8239200e4997f9b
+License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: recoloured stripes, metal-rough material, separated sliding doors, metre scale.
+The cabin (lrt-cabin), station, footbridge and street tower are original work, see art/world/lrt.py.

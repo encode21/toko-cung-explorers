@@ -16,6 +16,7 @@ import { gangContextActions } from "@/game/gang/context-action";
 import { easyJobsContextActions } from "@/game/easyjobs/actions";
 import { townEventContextActions } from "@/game/town-events/actions";
 import { halteContextActions } from "@/game/world/halte-actions";
+import { lrtContextActions } from "@/game/world/lrt-ride";
 import { niagaContextActions } from "@/game/delivery/niaga";
 import { deliveryPileActions } from "@/game/delivery/fleet-actions";
 import { showroomSalesContextActions, useShowroomSales } from "@/game/showroom/sales";
@@ -218,6 +219,7 @@ export function contextActions(): ContextAction[] {
     ...easyJobsContextActions(),
     ...townEventContextActions(),
     ...halteContextActions(),
+    ...lrtContextActions(),
     ...niagaContextActions(),
     ...deliveryPileActions(),
     ...showroomSalesContextActions(),

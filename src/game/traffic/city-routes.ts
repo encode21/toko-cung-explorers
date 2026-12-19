@@ -36,9 +36,12 @@ const models = ["sedan", "family-mpv", "city-car", "sport", "double-cabin", "ang
 export const CITY_ROUTES = blocks
   .filter(([, ...ids]) => ids.every((id) => roads.has(id)))
   .map(([id, west, north, east, south], index) => {
-    const midX = (street(west).x + street(east).x) / 2;
-    const left = street(west).x + inset(west, 1, street(south).z),
-      right = street(east).x - inset(east, -1, street(south).z);
+    const midX = (street(west).x + street(east).x) / 2,
+      legZ = [street(south).z, (street(north).z + street(south).z) / 2];
+    // A bus corridor may widen only part of a leg; the kerb lane keeps to its narrowest edge.
+    const kerb = (id: string, side: number) => Math.min(...legZ.map((z) => inset(id, side, z)));
+    const left = street(west).x + kerb(west, 1),
+      right = street(east).x - kerb(east, -1);
     const top = street(north).z + inset(north, 1, midX),
       bottom = street(south).z - inset(south, -1, midX);
     const start = { x: left, z: (top + bottom) / 2 };

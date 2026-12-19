@@ -1,4 +1,7 @@
 /** @jsxImportSource @/game/jsx */
+import { LrtLine } from "./LrtLine";
+import { LrtStations } from "./LrtStation";
+import { inLrtStation, nearLrtPier } from "./lrt-layout";
 import { CATHEDRAL, CIVIC_TERRACES, MOSQUE_SITE } from "./civic-layout";
 import { VisitorParking } from "./VisitorParking";
 import { Monas } from "@/game/venues/Monas";
@@ -8,7 +11,6 @@ import * as THREE from "three";
 import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { naturalGroundMaterial } from "./natural-ground";
 import {
-  BLOK_M,
   CITY_LAKE,
   GBK,
   JAKARTA_LAND,
@@ -227,7 +229,7 @@ function roadParts() {
     for (let k = 1; k < perSide; k++) offsets.push(bus / 2 + k * 3.2, -(bus / 2 + k * 3.2));
     for (let t = -r.length / 2 + 2; t < r.length / 2 - 2; t += 6)
       for (const off of corridor && t + r[r.axis] >= corridor.start && t + r[r.axis] <= corridor.end
-        ? [corridor.side * 8.8, -corridor.side * (r.width / 2 - 3.5)]
+        ? [corridor.side * 8.8, -corridor.side * (roadEdge(r, -corridor.side, t + r[r.axis]) - 3.5)]
         : offsets) {
         const p = along(t, off);
         if (!crossing(p.x, p.z, i, r.kind ? 2 : 6.5))
@@ -285,7 +287,8 @@ function roadParts() {
           zebra(at);
           const side = dir * (r.axis === "x" ? 1 : -1);
           const edge = roadEdge(r, side, at + r[r.axis]);
-          const median = edge > r.width / 2 ? BRT_DIVIDER + 0.2 : bus / 2;
+          const median =
+            corridor?.side === side && edge > r.width / 2 ? BRT_DIVIDER + 0.2 : bus / 2;
           const stop = along(at + dir * 2.4, (side * (edge + median)) / 2);
           marks.push({
             p: [stop.x, ASPHALT_Y + 0.014, stop.z],
@@ -354,7 +357,7 @@ function streetParts() {
         if (VISITOR_PARKING.some(({ access }) => contains(access, p, -0.8))) continue;
         if (CIVIC_TERRACES.some(({ bounds }) => contains(bounds, p, -1.5))) continue;
         if (r.id === "senayan" && Math.abs(p.x - GBK.x) < 9) continue;
-        if (r.id === "polim" && Math.abs(p.z - BLOK_M.z) < 40) continue;
+        if (inLrtStation(p.x, p.z, 0.6) || nearLrtPier(p.x, p.z)) continue;
         if (r.id === "harsono" && side > 0 && Math.abs(p.x - RAGUNAN.x) < 15) continue;
         if (r.id === "haryono" && side < 0 && Math.abs(p.x - PANCORAN.x) < 22) continue;
         if (k % 2 === 0) {
@@ -470,32 +473,6 @@ const paths: OutdoorPart[] = RAGUNAN_PATHS.flatMap((path, index) =>
     };
   }),
 );
-const rail: OutdoorPart[] = [];
-const supports: OutdoorPart[] = [];
-for (const side of [-1, 1]) {
-  const x = BLOK_M.x + side * 3.25;
-  rail.push({ p: [x, 12, 0], s: [5.4, 1.6, 486], color: "#afa99c" });
-  for (const offset of [-1.8, 1.8])
-    rail.push({ p: [x + offset, 13.1, 0], s: [0.24, 0.62, 486], color: "#88867f" });
-  for (const dz of [-31, -15, 0, 15, 31])
-    supports.push({
-      p: [BLOK_M.x + side * 10.95, 3.79, BLOK_M.z + dz],
-      s: [1.16, 7.58, 1.6],
-      color: "#b3ab97",
-    });
-}
-for (let z = -234; z <= 238; z += 26) {
-  if (
-    Math.abs(z - BLOK_M.z) < 48 ||
-    JAKARTA_ROADS.some(
-      (r, i) => r.axis === "x" && contains(JAKARTA_ROAD_RECTS[i]!, { x: BLOK_M.x, z }, -4),
-    )
-  )
-    continue;
-  const pillar: OutdoorPart = { p: [BLOK_M.x, 5.5, z], s: [1.35, 11, 2.1], color: "#b3ab97" };
-  supports.push(pillar);
-  rail.push(pillar, { p: [BLOK_M.x, 10.6, z], s: [10.6, 1.3, 2.2], color: "#b3ab97" });
-}
 
 export function Jakarta() {
   const ground = useMemo(() => naturalGroundMaterial(), []);
@@ -522,12 +499,6 @@ export function Jakarta() {
       <StreetLamps lamps={street.lamps} />
       <BoulevardTrees items={street.trees} />
       <JakartaBuildings />
-      <RangeCull x={BLOK_M.x} z={0} range={510}>
-        <OutdoorBatch items={rail} shadows={false} />
-      </RangeCull>
-      <RangeCull {...BLOK_M} range={310}>
-        <OptionalModel url="/assets/world/blok-m.glb" position={[BLOK_M.x, 0, BLOK_M.z]} />
-      </RangeCull>
       <RangeCull {...PANCORAN} range={310}>
         <OptionalModel url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
       </RangeCull>
@@ -544,6 +515,8 @@ export function Jakarta() {
       <Semanggi />
       <BundaranHI />
       <TransJakarta />
+      <LrtLine />
+      <LrtStations />
       <RigidBody
         type="fixed"
         colliders={false}
@@ -598,13 +571,6 @@ export function Jakarta() {
           />
         ))}
         <CuboidCollider args={[30, 0.58, 30]} position={[MONAS.x, 0.58, MONAS.z]} />
-        {supports.map((b, i) => (
-          <CuboidCollider
-            key={`b${i}`}
-            args={[b.s[0] / 2, b.s[1] / 2, b.s[2] / 2]}
-            position={b.p}
-          />
-        ))}
         <CuboidCollider args={[4.2, 60, 4.2]} position={[MONAS.x, 70, MONAS.z]} />
       </RigidBody>
     </group>

@@ -237,6 +237,20 @@
   font-weight: 800;
   cursor: pointer;
 }
+/* Clear of the chat bar: LRT trips are long enough to keep chatting. */
+.lrt-ride-caption {
+  bottom: 76px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  gap: 8px;
+}
+.lrt-ride-caption > div {
+  min-width: 0;
+}
+.lrt-ride-caption button {
+  white-space: nowrap;
+}
 .bus-ride-fade {
   position: fixed;
   inset: 0;

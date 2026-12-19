@@ -91,9 +91,9 @@ test("Semanggi stays grade-separated and Bangka joins the local loop", () => {
     );
   }
 });
-test("BRT buses stay on marked lanes, board at all 12 platforms and never cross lines", () => {
-  assert.equal(BRT_STOPS.length, 12);
-  assert.equal(BRT_FLEET.length, 6);
+test("BRT buses stay on marked lanes, board at all 16 platforms and never cross lines", () => {
+  assert.equal(BRT_STOPS.length, 16);
+  assert.equal(BRT_FLEET.length, 8);
   for (const s of BRT_STOPS) {
     const vertical = Math.abs(Math.sin(s.yaw)) < 0.5;
     const { width, length, ramp } = BRT_PLATFORM;
@@ -171,7 +171,7 @@ test("only the red lane has a separator, with clear junctions and room for bus m
       ),
     );
   }
-  assert.equal(served.size, 8);
+  assert.equal(served.size, 12);
   assert(BRT_WIDTH / 2 >= 1.68);
   for (const { path, length } of BRT_LEGS) {
     for (let t = 0; t <= length; t += 0.5) {

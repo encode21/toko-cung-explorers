@@ -100,6 +100,26 @@ function intoGang(gang?: number): BusLeg {
     },
   };
 }
+/** One fare for bus and LRT: the server debits Kas usaha or savings once per request id. */
+export async function payRide(ticket: object) {
+  const {
+    kas: { cash, savings },
+  } = await worldRequest<{ kas: { cash: number | null; savings: number } }>("bus", {
+    action: "ride",
+    ...ticket,
+  });
+  useWarung.setState(({ data }) =>
+    data
+      ? {
+          data: {
+            ...data,
+            savings,
+            warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
+          },
+        }
+      : {},
+  );
+}
 // Retain the id if a payment response is lost during this departure.
 let fare: { from: StopId; departureAt: number; requestId: string } | undefined;
 async function payFare(
@@ -124,10 +144,7 @@ async function payFare(
     throw new Error("Bus sudah berangkat. Tunggu bus berikutnya.");
   if (fare?.from !== from || fare.departureAt !== departureAt)
     fare = { from, departureAt, requestId: createId() };
-  const {
-    kas: { cash, savings },
-  } = await worldRequest<{ kas: { cash: number | null; savings: number } }>("bus", {
-    action: "ride",
+  await payRide({
     ...session,
     ...fare,
     to,
@@ -135,17 +152,6 @@ async function payFare(
     ...(to === "gang" && gang ? { gang } : {}),
   });
   fare = undefined;
-  useWarung.setState(({ data }) =>
-    data
-      ? {
-          data: {
-            ...data,
-            savings,
-            warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
-          },
-        }
-      : {},
-  );
 }
 
 /** `gang`: which kampung to ride to (to === "gang"); omitted = the rider's own kampung. */

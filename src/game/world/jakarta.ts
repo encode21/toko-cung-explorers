@@ -1,4 +1,4 @@
-import { BRT_EDGE, BRT_SEPARATORS, brtCorridor, roadEdge } from "./transjakarta.ts";
+import { BRT_SEPARATORS, brtCorridor, roadEdge } from "./transjakarta.ts";
 import { HI } from "./bundaran-hi.ts";
 import {
   BRIDGE_HALF_LENGTH,
@@ -323,13 +323,17 @@ const shoulders = JAKARTA_ROADS.flatMap((road) => {
   if (!c) return [];
   const mid = (c.start + c.end) / 2,
     length = c.end - c.start;
-  const width = BRT_EDGE - road.width / 2;
-  const shift = c.side * (BRT_EDGE - width / 2);
-  const bounds =
-    road.axis === "x"
-      ? rect(mid, road.z + shift, length, width)
-      : rect(road.x + shift, mid, width, length);
-  return [{ road, bounds }];
+  return [c.side, -c.side].flatMap((side) => {
+    const edge = roadEdge(road, side, mid),
+      width = edge - road.width / 2;
+    if (width < 0.01) return [];
+    const shift = side * (edge - width / 2);
+    const bounds =
+      road.axis === "x"
+        ? rect(mid, road.z + shift, length, width)
+        : rect(road.x + shift, mid, width, length);
+    return [{ road, bounds }];
+  });
 });
 
 // Keep the plan footprint for the map, but leave no fake at-grade intersection
@@ -358,14 +362,15 @@ const originalWalks = JAKARTA_ROADS.flatMap((r) => {
     const start = r[r.axis] - r.length / 2,
       end = start + r.length;
     const c = brtCorridor(r.id);
-    const cuts = c?.side === side ? [start, c.start, c.end, end] : [start, end];
+    const widened = c && roadEdge(r, side, (c.start + c.end) / 2) > r.width / 2;
+    const cuts = c && widened ? [start, c.start, c.end, end] : [start, end];
     return cuts.slice(1).flatMap((to, i) => {
       const from = cuts[i]!,
         len = to - from;
       if (len < 0.01) return [];
       const mid = (to + from) / 2;
-      const active = c?.side === side && mid >= c.start && mid <= c.end;
-      const width = active ? 4 : w;
+      const active = c && widened && mid >= c.start && mid <= c.end;
+      const width = active ? (c.side === side ? 4 : 2) : w;
       const shift = side * (roadEdge(r, side, mid) + width / 2);
       const strip =
         r.axis === "x" ? rect(mid, r.z + shift, len, width) : rect(r.x + shift, mid, width, len);

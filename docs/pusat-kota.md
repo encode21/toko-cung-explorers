@@ -14,6 +14,13 @@ Pembaruan 12 November 2026. Kode lokal tersedia; dokumen ini tidak menandakan pe
 
 Tiga plang arah di trotoar depan area permainan (Proyek Langit, Fishing Spot, dan Pantai Cung) telah dihapus; papan nama di lokasi tujuan dan akses kegiatan tetap tersedia.
 
+## LRT dan Koridor 3 (19 Desember 2026)
+
+- LRT layang dua arah mengelilingi kota lewat 12 stasiun. `src/game/world/lrt.ts` memegang rute, tinggi rel, tarif, dan jadwal; `lrt-layout.ts` memegang pilar, menara tangga/lift, dan jembatan ke halte. Stop, tarif, dan jadwal harus sama dengan blok `lrt` di `config/world-bus.php` backend; `tests/lrt.test.mjs` memeriksanya.
+- Dukuh Atas, Rasuna Said, Cawang, dan Kemang tersambung ke JPO halte TransJakarta.
+- Koridor 3 TransJakarta melayani Cawang, Pasar Minggu, Dewi Sartika, dan Cawang Sentral. Koridor baru ditambahkan di akhir daftar `plans` dan `LINES` di `transjakarta.ts`.
+- Model dibuat ulang dengan `art/world/lrt.py` dan `art/world/busway_link.py`. Badan kereta memakai model CC-BY 4.0; kreditnya di `public/assets/world/lrt-train.txt` wajib ikut terbit.
+
 ## Mengelola gambar iklan
 
 Cara utama adalah membuat atau mengubah banner pada pengelolaan Banner Toko Cung, memilih tipe `popup`, mengaktifkan statusnya, dan mengatur `sort_order`. API publik hanya mengembalikan banner berstatus aktif; frontend memilih tipe `popup` dan hanya menerima URL gambar HTTPS. Perubahan tampil saat dunia dimuat kembali tanpa build frontend baru.

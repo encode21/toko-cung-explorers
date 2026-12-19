@@ -140,7 +140,15 @@ export function busLivery(face: "left" | "right" | "front" | "rear", line?: numb
     ctx.font = "bold 20px monospace";
     ctx.textAlign = "center";
     ctx.fillText(
-      line === 2 ? "2  KEMANG" : line === 1 ? "1  RASUNA" : front ? "1  TOKO CUNG" : "1  KOTA",
+      line === 3
+        ? "3  CAWANG"
+        : line === 2
+          ? "2  KEMANG"
+          : line === 1
+            ? "1  RASUNA"
+            : front
+              ? "1  TOKO CUNG"
+              : "1  KOTA",
       125,
       47,
     );

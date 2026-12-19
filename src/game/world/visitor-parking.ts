@@ -84,6 +84,10 @@ const plan: [string, number, -1 | 1, number, ...string[]][] = [
   ["kemang", -26, 1, 3, "tj-kemang"],
   ["antasari", 442, -1, 3, "tj-antasari"],
   ["simatupang", -49, -1, 3, "tj-simatupang"],
+  ["haryono", 590, 1, 3, "tj-cawang"],
+  ["pasar-minggu", 50, 1, 3, "tj-pasar-minggu"],
+  ["dewi-sartika", 505, -1, 3, "tj-dewi-sartika"],
+  ["sutoyo", 90, -1, 3, "tj-cawang-sentral"],
   ["lingkar-selatan", 91, 1, 4, "venue-park"],
   ["gudang", 20, -1, 2, "map-warehouse"],
 ];

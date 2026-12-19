@@ -39,7 +39,7 @@ test("claim availability retains daily, guest and Warung requirements", () => {
   assert.equal(storyPageState({}, { progress: { done: false } }), "unfinished");
 });
 
-test("all twelve help topics have illustrations and use only local browser read markers", () => {
+test("all thirteen help topics have illustrations and use only local browser read markers", () => {
   let stored = null;
   const h = load("../src/ui/hud/guide/topics.ts", {
     localStorage: {
@@ -49,8 +49,8 @@ test("all twelve help topics have illustrations and use only local browser read 
       },
     },
   });
-  assert.equal(h.GUIDE_TOPICS.length, 12);
-  assert.equal(new Set(h.GUIDE_TOPICS.map((t) => t.id)).size, 12);
+  assert.equal(h.GUIDE_TOPICS.length, 13);
+  assert.equal(new Set(h.GUIDE_TOPICS.map((t) => t.id)).size, 13);
   for (const topic of h.GUIDE_TOPICS) {
     assert.ok(topic.steps.length >= 3);
     assert.ok(
@@ -83,7 +83,7 @@ test("help remains readable when localStorage is blocked or missing", () => {
     },
   ]) {
     const h = load("../src/ui/hud/guide/topics.ts", globals);
-    assert.equal(h.GUIDE_TOPICS.length, 12);
+    assert.equal(h.GUIDE_TOPICS.length, 13);
     assert.equal(h.readSeenTopics().length, 0);
     assert.doesNotThrow(() => h.markTopicSeen("mancing"));
   }

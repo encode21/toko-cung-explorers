@@ -195,6 +195,7 @@ import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
 import { updateRideAudio } from "@/game/audio/ride-engine";
 import { useBusRide } from "@/game/world/bus-ride";
+import { isLrtLanding, useLrtRide } from "@/game/world/lrt-ride";
 import { rideEngineKind } from "@/game/audio/ride-engine-params";
 import { playerId, remoteStates } from "@/net/useWorldChannel";
 import { setLocalNetAnim } from "@/net/local-pose";
@@ -665,8 +666,11 @@ export function Player() {
       rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       return;
     }
-    // Seated in the bus: the chase camera owns the view until the drop-off teleport.
-    if (useBusRide.getState().riding && !useGame.getState().pendingTeleport) {
+    // Seated in the bus or LRT: its own camera has the view until the drop-off teleport.
+    if (
+      (useBusRide.getState().riding || useLrtRide.getState().trip) &&
+      !useGame.getState().pendingTeleport
+    ) {
       storeEntryCamera.interrupt();
       cancelWarungEntry();
       cancelClubDoorWalk();
@@ -875,6 +879,7 @@ export function Player() {
         mountainTarget ||
         helipadTarget ||
         BRT_STOPS.some((s) => Math.hypot(target[0] - s.board[0], target[2] - s.board[2]) < 0.1) ||
+        isLrtLanding(target[0], target[2]) ||
         warungTarget ||
         isGangPosition(target[0], target[2]) ||
         isShowroomRoom(target[0], target[2]) ||

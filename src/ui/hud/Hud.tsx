@@ -15,6 +15,7 @@ import { useMountain } from "@/game/mountain/store";
 import { MountainRuntime } from "@/game/mountain/MountainRuntime";
 import { MountainHud } from "./MountainHud";
 import { BusRideCaption } from "./BusRideCaption";
+import { LrtHud } from "./LrtHud";
 import { MinigamesHud } from "./MinigamesHud";
 import { OjekBidCard } from "./OjekBidCard";
 import { PhoneWorldNotices } from "./PhoneWorldNotices";
@@ -212,6 +213,7 @@ export function Hud() {
         {overlay === "none" && !visiting && !inWarung && <JetCharterPanel />}
         {overlay === "none" && !visiting && !inWarung && <TollRoutePicker />}
         <BusRideCaption />
+        <LrtHud />
         {playing &&
           !servicing &&
           !sheet &&

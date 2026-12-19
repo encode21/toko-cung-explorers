@@ -1,5 +1,6 @@
 import { useBusService, busBoarding } from "@/game/world/bus-service";
 import { busStopAt, openBusMenu, useBusTravel } from "@/game/world/halte-actions";
+import { brtLineOf } from "@/game/world/transjakarta";
 import { useGame } from "@/state/game-store";
 import { BusTravelPanel } from "./BusTravelPanel";
 import { skipBusRide, useBusRide } from "@/game/world/bus-ride";
@@ -59,7 +60,7 @@ export function BusRideCaption() {
                     ? `${waiting} penumpang naik · berangkat ${departureIn} detik lagi`
                     : `Berangkat ${departureIn} detik lagi`
                   : scheduled != null
-                    ? `Koridor ${scheduled >= 4 ? 2 : 1} · Jalur khusus`
+                    ? `Koridor ${brtLineOf(scheduled)} · Jalur khusus`
                     : `${boarded} penumpang naik sepanjang rute`}
             </small>
           </div>

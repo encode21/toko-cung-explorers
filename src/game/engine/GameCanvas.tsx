@@ -10,6 +10,7 @@ import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
 import { HalteJpo } from "@/game/world/HalteJpo";
 import { WorldEntryMarkers } from "@/game/world/WorldEntryMarkers";
 import { BusRide } from "@/game/world/BusRide";
+import { LrtRide } from "@/game/world/LrtRide";
 import { BusCollider } from "@/game/world/BusCollider";
 import { CityBusFleet } from "@/game/world/CityBusFleet";
 import { Rain } from "@/game/weather/Rain";
@@ -418,6 +419,7 @@ export function GameCanvas() {
           )}
         </Suspense>
         <VehicleWarmup />
+        {city && <LrtRide />}
         <BusRide
           service={
             !runtime || !(city || gang)

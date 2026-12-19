@@ -5,7 +5,7 @@ import { sampleRide, pathLength } from "./bus-motion.ts";
 // One-way median service. The schedule and boarding points are mirrored in world-bus.php.
 export const BRT_LEG_MS = 32000,
   BRT_DWELL_MS = 12000;
-export const BRT_FLEET = [0, 1, 2, 3, 4, 5];
+export const BRT_FLEET = [0, 1, 2, 3, 4, 5, 6, 7];
 const plans = [
   ["tj-rasuna", "Rasuna Said", 380, -850, Math.PI],
   ["tj-menteng", "Menteng", 310, -1000, -Math.PI / 2],
@@ -19,8 +19,19 @@ const plans = [
   ["tj-kemang", "Kemang", -40, 342, -Math.PI / 2],
   ["tj-antasari", "Antasari", -186, 456, 0],
   ["tj-simatupang", "Simatupang", -35, 542, Math.PI / 2],
+  ["tj-cawang", "Cawang", 566, 20, -Math.PI / 2],
+  ["tj-pasar-minggu", "Pasar Minggu", 394, 100, 0],
+  ["tj-dewi-sartika", "Dewi Sartika", 523, 144, Math.PI / 2],
+  ["tj-cawang-sentral", "Cawang Sentral", 652, 64, Math.PI],
 ] as const;
 export type BrtId = (typeof plans)[number][0];
+// First stop and first bus of each corridor. New corridors go at the end of both lists.
+const LINES = [
+  { stop: 0, bus: 0 },
+  { stop: 8, bus: 4 },
+  { stop: 12, bus: 6 },
+];
+export const brtLineOf = (shift: number) => LINES.filter((l) => shift >= l.bus).length;
 export const BRT_PLATFORM = { width: 3, length: 12.6, height: 0.64, ramp: 8.5, roof: 3.55 };
 export const BRT_BRIDGE = {
   height: 5.7,
@@ -32,9 +43,9 @@ export const BRT_BRIDGE = {
   floor: 0.084,
 };
 export const BRT_OFFSET = 3.25;
-export const BRT_STOPS = plans.map(([id, label, x, z, yaw]) => ({
+export const BRT_STOPS = plans.map(([id, label, x, z, yaw], index) => ({
   id,
-  line: z > 0 ? 2 : 1,
+  line: LINES.filter((l) => index >= l.stop).length,
   name: "Halte " + label,
   // The passenger island sits on the centreline. The bus opens its local +X doors toward it.
   pose: {
@@ -65,10 +76,10 @@ export function inBridgeApproach(x: number, z: number) {
 }
 export const isBrt = (id: string): id is BrtId => BRT_STOPS.some((s) => s.id === id);
 export const brtStop = (id: BrtId) => BRT_STOPS.find((s) => s.id === id)!;
-const lines = [BRT_STOPS.slice(0, 8), BRT_STOPS.slice(8)];
+const lines = LINES.map((_, i) => BRT_STOPS.filter((s) => s.line === i + 1));
 export const sameLine = (a: BrtId, b: BrtId) => brtStop(a).line === brtStop(b).line;
-export const BRT_LEGS = BRT_STOPS.map(({ id, pose: a, yaw }, i) => {
-  const b = BRT_STOPS[i === 7 ? 0 : i === 11 ? 8 : i + 1]!.pose;
+export const BRT_LEGS = BRT_STOPS.map(({ id, pose: a, yaw, line }, i) => {
+  const b = (BRT_STOPS[i + 1]?.line === line ? BRT_STOPS[i + 1]! : lines[line - 1]![0]!).pose;
   const corner = Math.abs(Math.sin(yaw)) < 0.5 ? { x: a.x, z: b.z } : { x: b.x, z: a.z };
   // From Imam Bonjol, follow the southeast quadrant clockwise into Sudirman.
   const path =
@@ -94,10 +105,13 @@ export const BRT_LEGS = BRT_STOPS.map(({ id, pose: a, yaw }, i) => {
 export const BRT_WIDTH = 3.5;
 export const BRT_DIVIDER = BRT_OFFSET + BRT_WIDTH / 2 + 0.35;
 export const BRT_EDGE = 12.4;
+// Two ordinary lanes still have to fit past a platform on the opposite half of the street.
+export const BRT_OPPOSITE = 8.4;
 const corridors = new Map<string, { start: number; end: number; side: number; axis: "x" | "z" }>();
 for (const [line, ids] of [
   [lines[0]!, ["rasuna", "bonjol", "sudirman", "mas-mansyur"]],
   [lines[1]!, ["warung-jati", "kemang", "antasari", "simatupang"]],
+  [lines[2]!, ["sutoyo", "haryono", "pasar-minggu", "dewi-sartika"]],
 ] as const) {
   const xs = line.map((s) => s.board[0]),
     zs = line.map((s) => s.board[2]);
@@ -121,7 +135,8 @@ export function brtLane(id: string, x: number, z: number) {
 }
 export function roadEdge(road: { id: string; width: number }, side: number, at: number) {
   const c = corridors.get(road.id);
-  return c && c.side === side && at >= c.start && at <= c.end ? BRT_EDGE : road.width / 2;
+  if (!c || at < c.start || at > c.end) return road.width / 2;
+  return c.side === side ? BRT_EDGE : Math.max(BRT_OPPOSITE, road.width / 2);
 }
 
 // Only long, straight lengths of the actual red path can carry concrete.
@@ -158,14 +173,14 @@ export function brtWindow(id: BrtId, now: number) {
   let arrivalAt = Math.floor((now - offset) / interval) * interval + offset;
   if (now >= arrivalAt + BRT_DWELL_MS) arrivalAt += interval;
   const shift =
-    ((((arrivalAt - offset) % cycle) + cycle) % cycle) / interval + (stop.line === 2 ? 4 : 0);
+    ((((arrivalAt - offset) % cycle) + cycle) % cycle) / interval + LINES[stop.line - 1]!.bus;
   return { arrivalAt, departureAt: arrivalAt + BRT_DWELL_MS, shift };
 }
 export function brtPose(shift: number, now: number) {
-  const south = shift >= 4;
-  const cycle = lines[south ? 1 : 0]!.length * BRT_LEG_MS;
+  const line = brtLineOf(shift) - 1;
+  const cycle = lines[line]!.length * BRT_LEG_MS;
   const t = (((now - shift * interval) % cycle) + cycle) % cycle;
-  const index = Math.floor(t / BRT_LEG_MS) + (south ? 8 : 0);
+  const index = Math.floor(t / BRT_LEG_MS) + LINES[line]!.stop;
   const { path, length } = BRT_LEGS[index]!;
   const age = t % BRT_LEG_MS;
   const sec = Math.max(0, age - BRT_DWELL_MS) / 1000;

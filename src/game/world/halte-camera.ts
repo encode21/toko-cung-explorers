@@ -1,5 +1,6 @@
 import { BRT_PLATFORM, BRT_STOPS, BRT_BRIDGE, stationPoint } from "./transjakarta.ts";
 import { HALTE, JPO, MARKET_HALTE } from "./halte-jpo.ts";
+import { lrtCeiling } from "./lrt-layout.ts";
 
 type Point = { x: number; y: number; z: number };
 /** Roof height for the close trailing camera; checking height keeps traffic under the JPO outdoors. */
@@ -17,6 +18,8 @@ export function halteCameraCeiling(
       ? 2.6
       : null;
   }
+  const station = foot > 1 ? lrtCeiling(p.x, p.z, foot, margin) : null;
+  if (station !== null) return station;
   const { height, z, halfDepth, stairStart } = BRT_BRIDGE;
   if (foot > -0.4 && foot < height + 1.1) {
     for (const stop of BRT_STOPS) {

@@ -91,7 +91,7 @@ export const EXPANSION_DESTINATIONS = [
   {
     id: "venue-blok-m",
     label: "Blok M",
-    detail: "Stasiun layang Blok M di Jl. Panglima Polim, dekat pertokoan Melawai.",
+    detail: "Pertokoan Melawai di Jl. Panglima Polim, dekat Stasiun LRT Blok M.",
     position: [BLOK_M.x + 8.4, 0, BLOK_M.z],
     marker: [BLOK_M.x, BLOK_M.z],
   },

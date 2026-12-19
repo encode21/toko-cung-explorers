@@ -26,7 +26,9 @@ import { ojekTarget } from "@/game/ojek/store";
 import { USAHA_LOTS, usahaOpen } from "@/game/usaha/model";
 import { WARUNG_LOTS, lotFront } from "@/game/warung/lots";
 
-import { BRT_STOPS, type BrtId } from "../world/transjakarta";
+import { BRT_STOPS, brtStop, type BrtId } from "../world/transjakarta";
+import type { LrtId } from "../world/lrt";
+import { LRT_STATIONS, lrtEntrance } from "../world/lrt-layout";
 export type MapIconKind =
   | "store"
   | "warehouse"
@@ -54,6 +56,7 @@ export type MapIconKind =
   | "quest";
 export type WaypointId =
   | BrtId
+  | LrtId
   | ShelfId
   | (typeof EXPANSION_DESTINATIONS)[number]["id"]
   | "venue-yacht"
@@ -115,7 +118,7 @@ const CITY_LANDMARK_ICONS = {
   "bengkel-jaya": "workshop",
   "bengkel-jaya-selatan": "workshop",
   "venue-mampang": "plaza",
-  "venue-blok-m": "mrt",
+  "venue-blok-m": "plaza",
   "venue-pancoran": "plaza",
   "venue-bromo": "plaza",
   "venue-airport": "gate",
@@ -169,6 +172,18 @@ export const MAP_DESTINATIONS: MapDestination[] = [
       "TransJakarta · Koridor " +
       s.line +
       ". Dekati peron untuk melihat jadwal dan memilih tujuan.",
+  })),
+  ...LRT_STATIONS.map((plan): MapDestination => ({
+    id: plan.stop.id,
+    label: plan.stop.name,
+    icon: "mrt",
+    position: lrtEntrance(plan),
+    marker: [plan.stop.x, plan.stop.z],
+    detail:
+      "LRT layang keliling Jakarta · Rp5.000 sekali jalan. Naik tangga atau lift dari trotoar ke concourse, lalu ke peron." +
+      (plan.stop.halte
+        ? ` Transit: ${brtStop(plan.stop.halte).name}${plan.stop.linked ? " lewat jembatan" : " (jalan kaki)"}.`
+        : ""),
   })),
   ...EXPANSION_DESTINATIONS.map((v): MapDestination => ({ ...v, icon: CITY_LANDMARK_ICONS[v.id] })),
   {

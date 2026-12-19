@@ -2,6 +2,7 @@ import { HI } from "@/game/world/bundaran-hi";
 import { GBK_FIELDS, GBK_WALKS } from "@/game/world/gbk-layout";
 import { ALL_SITES } from "@/game/venues/layout";
 import { BRT_LEGS, BRT_STOPS } from "@/game/world/transjakarta";
+import { LRT_PATH } from "@/game/world/lrt";
 import { BLOK_M, GBK, JAKARTA_LAND, PANCORAN, RAGUNAN } from "@/game/world/expansion-plan";
 import {
   BRIDGE_HALF_LENGTH,
@@ -168,6 +169,17 @@ export function drawJakartaMap(
     ctx.strokeStyle = "#b66560";
     ctx.stroke();
   }
+  // The elevated loop reads as a rail line: dark casing with light sleepers.
+  ctx.beginPath();
+  LRT_PATH.forEach((p, i) => (i ? ctx.lineTo(p.x, p.z) : ctx.moveTo(p.x, p.z)));
+  ctx.lineWidth = Math.max(3 / k, 2.6);
+  ctx.strokeStyle = "#8f2430";
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1.3 / k, 1.1);
+  ctx.strokeStyle = "#ffe9df";
+  ctx.setLineDash([7 / k, 6 / k]);
+  ctx.stroke();
+  ctx.setLineDash([]);
   for (const { bounds, x, z } of VISITOR_PARKING) {
     if (!intersects(bounds, view)) continue;
     fill([bounds], MAP.parking);

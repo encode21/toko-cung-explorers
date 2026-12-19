@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { addTouchLook } from "./touch-drive";
 import { useBusRide } from "../world/bus-ride";
+import { useLrtRide } from "../world/lrt-ride";
 import { gameUiBlocked } from "@/state/game-ui-store";
 import { skipStoreIntro } from "./store-entry-camera";
 
@@ -46,7 +47,8 @@ export function useMouseDrive() {
         e.button === 0 &&
         e.pointerType === "mouse" &&
         !gameUiBlocked() &&
-        !useBusRide.getState().riding
+        !useBusRide.getState().riding &&
+        !useLrtRide.getState().trip
       ) {
         const el = e.target as HTMLElement | null;
         if (

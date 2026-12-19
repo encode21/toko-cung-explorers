@@ -9,6 +9,7 @@ import { sharedNoise } from "@/game/audio/sound-palette";
 import { createBusSound } from "@/game/audio/bus-sound";
 import { playTransportSound } from "@/game/audio/transport-sounds";
 import { BusModel } from "./BusModel";
+import { brtLineOf } from "./transjakarta";
 import { busPose, tickBusRide, useBusRide } from "./bus-ride";
 import { useGame } from "@/state/game-store";
 import { tickBusService, type BusServiceScene } from "./bus-service";
@@ -176,7 +177,7 @@ export function BusRide({ service = null }: { service?: BusServiceScene }) {
         <BusModel
           compact={compact}
           riding
-          line={scheduled == null ? undefined : scheduled >= 4 ? 2 : 1}
+          line={scheduled == null ? undefined : brtLineOf(scheduled)}
         />
       </group>
     </>

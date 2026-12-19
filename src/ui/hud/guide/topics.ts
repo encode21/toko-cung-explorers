@@ -226,6 +226,26 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
     ],
   },
+  {
+    id: "lrt",
+    title: "LRT keliling Jakarta",
+    summary: "Naik kereta layang dan lihat kota dari kabin.",
+    steps: [
+      {
+        text: "Cari ikon stasiun LRT di peta. Dari trotoar, naik tangga atau lift ke concourse, lewati gerbang, lalu naik ke peron. Peron 1 dan Peron 2 berjalan ke arah berlawanan.",
+        action: { sheet: "map" },
+      },
+      {
+        text: "Saat kereta berhenti dan pintu terbuka, pilih Naik LRT lalu stasiun tujuan. Tarifnya Rp5.000 sekali jalan ke stasiun mana pun.",
+      },
+      {
+        text: "Selama perjalanan, geser layar untuk menoleh, ganti tempat duduk atau berdiri, atau pilih Sinematik untuk melihat kereta dari luar. Lewati membawamu langsung ke stasiun tujuan.",
+      },
+      {
+        text: "Stasiun Dukuh Atas, Rasuna Said, Cawang, dan Kemang punya jembatan langsung ke halte TransJakarta.",
+      },
+    ],
+  },
 ];
 
 const SEEN_KEY = "tokocung:beginner-guide:seen:v1";
