@@ -275,6 +275,7 @@ export function PhonePanel() {
   const dungeon = useDungeon((state) => !!state.data?.instance);
   const sky = phoneSky(timeOfDay, minutes);
   const invites = useCommunity((s) => s.inbox.invitations.some((i) => !i.sent && !i.active));
+  const convoy = useCommunity((s) => !!s.inbox.convoy || !!s.ride);
   const missionsDot = useWorldMissions((s) => missionsReady(s.board));
   useEffect(() => void loadMissions(), []);
 
@@ -283,6 +284,7 @@ export function PhonePanel() {
     if (id === "community") {
       const { visit, inbox } = useCommunity.getState();
       if (invites || visit) return openCommunity("people");
+      if (convoy) return openCommunity("club");
       return openCommunity(inbox.duel && !inbox.duel.result ? "board" : "calendar");
     }
     if (id === "quest") {

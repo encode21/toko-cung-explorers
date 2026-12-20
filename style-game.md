@@ -391,6 +391,7 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 
 - Handphone → Bareng, Kalender dan CungChat membuka panel yang sama. Pertahankan tab Festival, Teman, Klub mobil dan Duel di atas area gulir. Dahulukan kegiatan hari ini, undangan dan kunjungan yang sedang berlangsung.
 - Gunakan waktu WIB untuk jadwal dan periode hadiah. Tampilkan channel, sisa waktu duel, serta tombol Pulang selama bertamu. Saat berkendara, tampilkan titik konvoi berikutnya di area navigasi HUD. Gaya khusus berada di `src/ui/hud/community/community.css`.
+- Bedakan anggota klub, peserta konvoi dan pengemudi yang sudah siap. Tampilkan tombol **Ikut konvoi** langsung di HUD pengemudi satu klub dan satu channel. Menutup ajakan tetap memungkinkan pemain ikut dari tab Klub mobil.
 
 ## 9. Aturan implementasi dan perubahan
 

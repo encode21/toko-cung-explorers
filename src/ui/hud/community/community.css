@@ -148,6 +148,37 @@
   font-weight: 800;
   color: #397780;
 }
+.community .bareng-convoy .ad-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.community .convoy-steps {
+  display: grid;
+  gap: 7px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.community .convoy-steps li::marker {
+  font-weight: 800;
+  color: #197783;
+}
+.community .convoy-members {
+  gap: 7px;
+}
+.community .convoy-members .ad-row {
+  margin-top: 0;
+}
+.community .convoy-member {
+  font-size: 12px;
+  font-weight: 800;
+}
+.community .convoy-member[data-ready="true"] {
+  background: #d7f3e3;
+  color: #1e694a;
+  padding: 4px 10px;
+  border-radius: 12px;
+}
 .community .bareng-route {
   display: flex;
   flex-wrap: wrap;
@@ -181,6 +212,7 @@
 }
 .drive-nav .convoy-status {
   display: grid;
+  flex-shrink: 0;
   min-height: 44px;
   padding: 5px 10px;
   border-radius: 15px;
@@ -188,6 +220,10 @@
   color: #895716;
   font-size: 12px;
   font-weight: 800;
+}
+.drive-nav .convoy-join {
+  background: #36c1de;
+  color: #123f56;
 }
 .phone-app-screen button.bareng-link {
   display: flex;
@@ -224,6 +260,9 @@
   .community .bareng-route li {
     padding: 2px 5px;
     font-size: 11px;
+  }
+  .community .convoy-members {
+    gap: 5px;
   }
   .community .bareng-feature h3 {
     font-size: 18px;

@@ -19,6 +19,7 @@ export type Inbox = {
   invitations: Invitation[];
   peers: Record<string, string>;
   visits: string[];
+  convoy?: { id: string; room: string } | null;
   duel?: { id: string; name: string; result: string | null } | null;
 };
 export type Convoy = {
@@ -29,6 +30,8 @@ export type Convoy = {
   route: [string, number, number][];
   gate: number | null;
   ready: boolean;
+  readyCount: number;
+  reason: "sync" | "car" | "approach" | "stop";
   count: number;
   finished: number;
 };
@@ -39,6 +42,7 @@ export const useCommunity = create(() => ({
   inbox: emptyInbox,
   visit: null as { id: string; shop: number | null } | null,
   ride: null as Convoy | null,
+  dismissedRide: null as string | null,
 }));
 
 export function openCommunity(tab: CommunityTab) {
@@ -65,7 +69,20 @@ let version = 0;
 export async function refreshInbox() {
   const ticket = ++version;
   const inbox = await community<Inbox>("inbox");
+  if (inbox.convoy?.id === useCommunity.getState().dismissedRide) inbox.convoy = null;
   if (ticket === version) useCommunity.setState({ inbox });
+}
+
+export async function enterConvoy(id?: string) {
+  await community(id ? "joinRide" : "startRide", id ? { id } : {});
+  const { club } = await community<{ club: { ride: Convoy | null } | null }>("club");
+  const ride = club?.ride;
+  if (!ride || ride.gate == null) throw new Error("Konvoi sudah berakhir.");
+  useCommunity.setState((s) => ({
+    ride,
+    dismissedRide: null,
+    inbox: { ...s.inbox, convoy: null },
+  }));
 }
 
 export function visibleAtHome(id: string) {

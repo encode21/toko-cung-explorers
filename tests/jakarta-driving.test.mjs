@@ -2,6 +2,7 @@ import { HI, onHiRoad, hiDistance } from "../src/game/world/bundaran-hi.ts";
 import { sampleRide } from "../src/game/world/bus-motion.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { roadRoute, routeSample, nextTurn } from "../src/game/navigation/roads.ts";
 import { EXPANSION_DESTINATIONS } from "../src/game/world/expansion-plan.ts";
 import {
@@ -44,6 +45,50 @@ import {
   breakSpeed,
   validFall,
 } from "../src/game/world/roadside.ts";
+
+test(
+  "the club convoy follows connected Jakarta streets back to Jalan Utama",
+  {
+    skip: !process.env.WORLD_QA_BACKEND,
+  },
+  () => {
+    const gates = JSON.parse(
+      execFileSync(
+        "php",
+        [
+          "-r",
+          String.raw`
+    require "app/Services/World/WorldCarClub.php";
+    $club = new ReflectionClass(App\Services\World\WorldCarClub::class);
+    echo json_encode($club->getConstant('ROUTE'));`,
+        ],
+        { cwd: process.env.WORLD_QA_BACKEND, encoding: "utf8" },
+      ),
+    );
+    assert.deepEqual(gates.at(-1), gates[0]);
+    const surfaces = [
+      ...JAKARTA_ROAD_RECTS,
+      ...JAKARTA_GROUND_ROADS.map((r) => r.bounds),
+      ...ROADS,
+    ];
+    let from = { x: gates[0][1], z: gates[0][2], yaw: Math.PI / 2 };
+    let distance = 0;
+    for (const [name, x, z] of gates.slice(1)) {
+      const points = roadRoute(from, { x, z }, 13);
+      assert.ok(points.length > 1, name);
+      for (const [i, p] of points.entries()) {
+        assert.ok(Math.abs(p.y) < 1.5, `${name} must stay at street level for WorldRacing::driver`);
+        assert.ok(onHiRoad(p) || surfaces.some((b) => contains(b, p, -0.02)), name);
+        if (i) distance += Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z);
+      }
+      const end = points.at(-1),
+        prev = points.at(-2);
+      assert.ok(Math.hypot(x - end.x, z - end.z) <= 13, name);
+      from = { ...end, yaw: Math.atan2(end.x - prev.x, end.z - prev.z) };
+    }
+    assert.ok(distance > 6000 && distance < 8000);
+  },
+);
 
 test("GPS reaches Jakarta destinations from town, samples lane geometry and anticipates U turns", () => {
   const surfaces = [...JAKARTA_ROAD_RECTS, ...JAKARTA_GROUND_ROADS.map((r) => r.bounds), ...ROADS];

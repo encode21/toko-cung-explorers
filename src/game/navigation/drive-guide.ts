@@ -53,6 +53,8 @@ export function driveGuide(
   if (now - last >= 0.16 || now < last) {
     last = now;
     const [x, , z] = position as [number, number, number];
+    // Either lane reaches the convoy gate. Avoid routing drivers back across the road.
+    if (waypoint?.startsWith("convoy-")) arrivalRadius = 13;
     const gang = useGang.getState();
     const layout = gang.inside !== null && gang.data?.layout;
     const points = layout

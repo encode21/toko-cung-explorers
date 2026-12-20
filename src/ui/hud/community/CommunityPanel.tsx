@@ -23,6 +23,7 @@ export type Run = (action: () => unknown, success?: string) => void;
 export function CommunityPanel() {
   const tab = useCommunity((s) => s.tab);
   const playing = useCommunity((s) => !!s.inbox.duel && !s.inbox.duel.result);
+  const convoy = useCommunity((s) => !!s.inbox.convoy);
   const invites = useCommunity(
     (s) => s.inbox.invitations.filter((i) => !i.sent && !i.active).length,
   );
@@ -46,6 +47,7 @@ export function CommunityPanel() {
             <Icon size={17} aria-hidden />
             {label}
             {id === "people" && invites > 0 && <b>{invites}</b>}
+            {id === "club" && convoy && <b>1</b>}
             {id === "board" && playing && <b>Aktif</b>}
           </button>
         ))}

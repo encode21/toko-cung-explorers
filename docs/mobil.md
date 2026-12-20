@@ -161,7 +161,11 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Konvoi klub mobil
 
-Buka **Handphone → Bareng → Klub mobil**. Ketua mengundang teman yang sudah saling menerima. Anggota bisa membuka konvoi atau pindah ke channel rombongan. Panggil mobil pribadi kelas Jalan atau Sport dan berhenti di Jalan Utama. Dua pengemudi yang siap memulai perjalanan melewati Alun-alun, Lingkar Timur, Taman Kota dan Lingkar Barat. Ketuk progres di petunjuk jalan untuk melihat anggota, kembali ke rute atau keluar.
+Buka **Handphone → Bareng → Klub mobil**. Ketua mengundang teman ke klub. Satu anggota menekan **Buka konvoi**. Anggota lain masuk ke channel yang sama dan menekan **Ikut konvoi** di HUD saat menyetir atau di tab Klub mobil. Setiap pengemudi memakai mobil pribadi kelas Jalan atau Sport. Berhenti dalam radius 13 m dari penanda Jalan Utama. Panel membedakan anggota klub, peserta konvoi dan mobil siap. Saat dua pengemudi siap bersamaan, konvoi mulai otomatis.
+
+Ikuti panah satu putaran Jakarta dari Jalan Utama lewat Ragunan, Pancoran, Tebet, Bundaran HI, Monas, Slipi dan Blok M. Finis di Jalan Utama. Hanya titik kumpul yang mengharuskan mobil berhenti. Ketuk progres di petunjuk jalan untuk melihat anggota, kembali ke rute atau keluar.
+
+Uji rute dari konfigurasi server dengan `WORLD_QA_BACKEND=../toko-cung node --import tsx --test tests/jakarta-driving.test.mjs`.
 
 Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan. Jika berganti kendaraan atau jeda posisi melebihi lima detik, mulai lagi dari titik kumpul. Setelah 20 detik tanpa kabar, peserta yang belum finis perlu bergabung lagi. Konvoi berakhir setelah 20 menit atau saat ditutup ketua. Jalankan migrasi Laravel `2026_12_31_110000_create_world_community` sesudah migrasi Tahap 1 dan uji `WorldCommunityTest`, `WorldAdventureTest` dan `WorldMobilityTest`.
 
@@ -216,6 +220,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 ## Riwayat perubahan
 
 - **21 Desember 2026** — [Taycan](../public/assets/vehicles/showroom/taycan.txt) dan [Cooper S Facelift](../public/assets/vehicles/showroom/mini-cooper-s.txt) masuk Cung Motor di antara podium bundar dan motor. Harga awal dari server Rp3.250.000 dan Rp1.850.000 dari Kas usaha. Keduanya memakai ID baru kategori `showroom`, empat kursi, kemudi kiri, GLB standar dan ringan, serta modifikasi Bengkel. Taycan memiliki empat pintu dan penggerak listrik senyap dengan indikator D. Penumpang belakang Cooper S memakai pintu depan di sisinya. Kedua knalpot di tengah menyala saat naik gigi. Rilis katalog, batas kecepatan dan validasi server bersama dukungan Bengkel sebelum klien. Uji `tests/showroom-cars.test.mjs`, `WorldGarasiTest` dan `WorldMobilityTest`.
+
+- **21 Desember 2026** — Konvoi keliling Jakarta memakai delapan titik sesudah start. HUD menawarkan tombol ikut, menampilkan jumlah mobil siap dan langkah berikutnya. Server juga memeriksa lintasan antara dua pembaruan posisi agar mobil yang melintas tetap terhitung. ID dan batas kecepatan tetap.
 
 - **20 Desember 2026** — Kamera penumpang mendukung video lokal dengan suara game dan mikrofon opsional, termasuk saat kendaraan bergerak. Pengemudi tetap mengendalikan kendaraan. Joystick kamera dan WASD hanya untuk pemain yang berjalan. Uji `node scripts/check-photo-camera.mjs` dan `npm run check:mobil`. Tidak ada perubahan server.
 

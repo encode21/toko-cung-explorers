@@ -3,6 +3,7 @@ import { useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useHome } from "@/game/home/store";
+import { useDriving } from "@/game/navigation/drive-guide";
 import { exitWarung, useWarung } from "@/game/warung/store";
 import { emptyInbox, useCommunity, refreshInbox } from "@/game/social/community";
 
@@ -18,12 +19,13 @@ export function CommunityRuntime() {
   const friendsOpen = useCommunity((s) => open && s.tab === "people");
   const gate = useCommunity((s) => s.ride?.gate);
   const finish = useCommunity((s) => s.ride?.route.length);
+  const driving = useDriving();
 
   useEffect(() => {
     if (!room?.startsWith("CHANNEL-") || !player) return;
     return () => {
       const closingShop = useCommunity.getState().visit?.shop;
-      useCommunity.setState({ inbox: emptyInbox, ride: null, visit: null });
+      useCommunity.setState({ inbox: emptyInbox, ride: null, visit: null, dismissedRide: null });
       if (closingShop && useWarung.getState().inside?.id === closingShop) exitWarung();
       if (useHome.getState().guest) {
         useHome.setState({ inside: false, guest: null });
@@ -49,6 +51,14 @@ export function CommunityRuntime() {
         );
         if (next && !open)
           useGame.getState().setToast(`Undangan dari ${next.name} · Handphone → Bareng`);
+        if (!open && inbox.convoy && inbox.convoy.id !== before.convoy?.id)
+          useGame
+            .getState()
+            .setToast(
+              driving && inbox.convoy.room === room
+                ? "Teman satu klub menunggu di Jalan Utama."
+                : "Konvoi klub dibuka! Buka Bareng → Klub mobil.",
+            );
         const duel = inbox.duel;
         if (duel && !duel.result && duel.id !== before.duel?.id)
           useGame.getState().setToast(`Duel dengan ${duel.name} dimulai! Ayo ke dermaga.`);
@@ -61,14 +71,14 @@ export function CommunityRuntime() {
       } catch {
         if (live && visit && ++failures >= 3) returnFromVisit();
       }
-      if (live) timer = setTimeout(poll, open || visit || home ? 4000 : 15000);
+      if (live) timer = setTimeout(poll, open || visit || home || driving ? 4000 : 15000);
     }
     void poll();
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [room, player, open, friendsOpen, visit, home]);
+  }, [room, player, open, friendsOpen, visit, home, driving]);
 
   useEffect(() => {
     if (!visit || (visit.shop ? visit.shop === shop : home)) return;
@@ -79,7 +89,7 @@ export function CommunityRuntime() {
     const game = useGame.getState();
     if (gate != null && gate !== finish) {
       game.setWaypoint(`convoy-${gate}`);
-      if (gate === 1) game.setToast("Konvoi mulai! Ikuti petunjuk jalan.");
+      if (gate === 1) game.setToast("Konvoi mulai! Ikuti panah ke titik pertama.");
     } else {
       if (game.waypoint?.startsWith("convoy-")) game.setWaypoint(null);
       if (gate != null) game.setToast("Finis! Lihat rombongan di Bareng → Klub.");

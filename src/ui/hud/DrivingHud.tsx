@@ -1,4 +1,11 @@
-import { useCommunity, openCommunity } from "@/game/social/community";
+import {
+  useCommunity,
+  openCommunity,
+  enterConvoy,
+  refreshInbox,
+  type Convoy,
+} from "@/game/social/community";
+import { useChannels } from "@/net/channel-store";
 import { RaceHud } from "./adventure/Racing";
 import { inMandalika } from "@/game/mandalika/model";
 import { inBromo } from "@/game/bromo/model";
@@ -6,7 +13,7 @@ import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert } from "@/game/traffic/police";
 import { useMobility } from "@/game/mobility/store";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, CornerUpLeft, CornerUpRight, Footprints, Undo2 } from "lucide-react";
+import { ArrowUp, CornerUpLeft, CornerUpRight, Footprints, Undo2, X } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useDriveGuide } from "@/game/navigation/drive-guide";
@@ -37,6 +44,14 @@ const links = [
 const distance = (m: number) =>
   m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
 
+function convoyHint(ride: Convoy) {
+  if (ride.gate) return ride.route[ride.gate]?.[0] ?? `${ride.finished}/${ride.count} tiba`;
+  if (ride.ready) return ride.count < 2 ? "Teman belum ikut" : "Tunggu di sini";
+  if (ride.reason === "stop") return "Berhenti di sini";
+  if (ride.reason === "car") return "Cek mobilmu";
+  return "Ke Jalan Utama";
+}
+
 export function DrivingHud({ touch }: { touch: boolean }) {
   const [open, toggle] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -63,6 +78,22 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const police = useMobility((s) => s.traffic);
   const wait = police?.inspection;
   const ride = useCommunity((s) => s.ride);
+  const offer = useCommunity((s) => s.inbox.convoy);
+  const channel = useChannels((s) => s.lease?.channel);
+  const showOffer = !ride && !gang && offer && offer.room === channel;
+  const [joining, setJoining] = useState(false);
+  async function join() {
+    if (!offer || joining) return;
+    setJoining(true);
+    try {
+      await enterConvoy(offer.id);
+    } catch (error) {
+      useGame.getState().setToast(error instanceof Error ? error.message : "Gagal ikut konvoi.");
+      void refreshInbox().catch(() => {});
+    } finally {
+      setJoining(false);
+    }
+  }
   const guide = useDriveGuide();
   const fishing = useGame(
     (s) => (s.waypoint === "venue-fishing" || s.waypoint === "venue-yacht") && !s.guidanceMuted,
@@ -150,19 +181,46 @@ export function DrivingHud({ touch }: { touch: boolean }) {
               </>
             )
           )}
+          {showOffer && (
+            <button
+              type="button"
+              className="convoy-status convoy-join"
+              disabled={joining}
+              onClick={join}
+            >
+              {joining ? "Bergabung…" : "Ikut konvoi"}
+              <span>Keliling Jakarta</span>
+            </button>
+          )}
           {ride && ride.gate !== null && !gang && (
             <button className="convoy-status" type="button" onClick={() => openCommunity("club")}>
               {ride.gate === ride.route.length
                 ? "Finis"
                 : ride.gate
                   ? `Konvoi ${ride.gate}/${ride.route.length - 1}`
-                  : ride.ready
-                    ? "Tunggu teman"
-                    : "Titik kumpul"}
-              <span>{ride.route[ride.gate]?.[0] ?? `${ride.finished}/${ride.count} tiba`}</span>
+                  : ride.started
+                    ? "Ke titik awal"
+                    : `${ride.readyCount}/2 mobil siap`}
+              <span>{convoyHint(ride)}</span>
             </button>
           )}
-          <StopGuidanceButton compact />
+          {showOffer ? (
+            <button
+              type="button"
+              className="drive-stop"
+              aria-label="Sembunyikan ajakan konvoi"
+              onClick={() =>
+                useCommunity.setState((s) => ({
+                  dismissedRide: offer.id,
+                  inbox: { ...s.inbox, convoy: null },
+                }))
+              }
+            >
+              <X size={18} />
+            </button>
+          ) : (
+            <StopGuidanceButton compact />
+          )}
         </div>
       )}
       {!pilot && (chased || police?.warning || wait != null) && (
