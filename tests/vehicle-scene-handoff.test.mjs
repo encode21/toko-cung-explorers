@@ -6,6 +6,7 @@ import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 import * as toll from "../src/game/bromo/toll.ts";
 import * as track from "../src/game/bromo/track.ts";
 import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
+import { panigaleVisual } from "../src/game/vehicles/visual.ts";
 import {
   createGearbox,
   rideEngineKind,
@@ -186,6 +187,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     remoteEngineRpm: () => undefined,
     remoteVehiclePose: (v) => driverPoses.get(v.id) ?? v.pose,
     rideVisual: () => ({ lift: 0, roll: 0 }),
+    panigaleVisual,
     reducedMotion: () => false,
   });
   return {
@@ -258,6 +260,37 @@ test("the simulator rejects stale gas and NOS while off but still coasts and bra
   s.useVehicleInput.setState({ throttle: -1, brake: true });
   for (let i = 0; i < 90; i++) scene.frame();
   assert.equal(speed(), 0);
+  scene.unmount();
+});
+
+test("a remote Ducati and both riders lean into a bend and straighten on exit", () => {
+  const s = setup(null);
+  const v = driver({ ...city, speed: 38 }, "cung-eclipse");
+  v.occupants = ["driver", "passenger"].map((connectionId, seat) => ({
+    connectionId,
+    seat,
+    status: "active",
+  }));
+  const scene = s.mount(v);
+  const motion = () => s.renderedVehicleMotion.get(v.id);
+  for (let i = 0; i < 48; i++) {
+    if (i % 6 === 0) s.driverPoses.set(v.id, { ...v.pose, yaw: -0.02 * i });
+    scene.frame();
+  }
+  assert(motion().roll > 0.5);
+  for (const seat of v.occupants) {
+    const anchor = model.rideSeatPose(
+      v,
+      s.renderedVehicles.get(v.id),
+      seat.connectionId,
+      1000,
+      motion(),
+    );
+    assert.equal(anchor.rz, motion().roll);
+    assert.equal(anchor.rx, motion().pitch);
+  }
+  for (let i = 0; i < 60; i++) scene.frame();
+  assert(Math.abs(motion().roll) < 0.01);
   scene.unmount();
 });
 

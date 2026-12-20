@@ -83,7 +83,7 @@ import {
 } from "./plunge";
 import { emitSurfaceSplash } from "@/game/swimming/splash-pool";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "./definitions";
-import { reducedMotion, rideVisual } from "./visual";
+import { panigaleVisual, reducedMotion, rideVisual } from "./visual";
 import {
   createGearbox,
   rideEngineKind,
@@ -135,6 +135,7 @@ function ParkedVehicle({
   );
   const pose = useRef({ ...spawn.current });
   const steering = useRef(0);
+  const lean = useRef(0);
   const remoteBrake = useRef(0);
   const gearbox = useRef<RideGearbox | undefined>(undefined);
   const remoteGas = useRef(0);
@@ -197,6 +198,7 @@ function ParkedVehicle({
       p.speed = 0;
       gearbox.current = undefined;
       steering.current = 0;
+      lean.current = 0;
       renderedVehicles.set(v.id, service.parked);
       renderedVehicleMotion.set(v.id, { lift: 0, roll: 0, steer: 0 });
       const traffic = trafficVehicles.get(`ride-${v.id}`);
@@ -727,14 +729,14 @@ function ParkedVehicle({
     // fixed-step (interpolated) body made the car lag them and stutter in turns.
     // In the air the nose keeps the angle it left the hump with and slowly levels out.
     const airborne = local ? hops.current.air > 0 : remoteAir;
-    const pitch = !visible
+    const roadAngle = !visible
       ? 0
       : plunge.current
         ? plunge.current.pitch
         : airborne
           ? airPitch.current * Math.exp(-1.5 * dt)
           : (rocks?.pitch ?? roadPitch(p, bounds.half[2] * 0.7));
-    airPitch.current = pitch;
+    airPitch.current = roadAngle;
     const age = fall ? Math.max(0, mobilityNow() - fall.at) : 0;
     const bank =
       visible && !airborne && inBromo(p.x, p.z)
@@ -751,8 +753,6 @@ function ParkedVehicle({
       fall && age < 520 ? Math.sin((Math.PI * age) / 520) * Math.min(0.43, fall.speed * 0.021) : 0;
     const lift = Math.sin(roll - bank) * 0.27 + Math.sin(kick) * wheelbase * 0.5;
     visual.current?.position.set(p.x, p.y + lift, p.z);
-    // The GLB shell applies its own roll. The rental Hardtop has no inner shell.
-    visual.current?.rotation.set(pitch + kick, p.yaw, explorer === "cung-raptor" ? 0 : roll, "YXZ");
     renderedVehicles.set(v.id, { ...p });
     const maxCurve = rideCurvature(1, p.speed, bike, spec.sportHandling);
     if (!local) {
@@ -781,10 +781,26 @@ function ParkedVehicle({
       stepGearbox(box, p.speed, throttle, braking, rawDt, driverInput);
       if (!local) box.rpm = remoteEngineRpm(v) ?? box.rpm;
     }
+    const reduced = reducedMotion();
+    const panigale =
+      v.model === "cung-eclipse"
+        ? panigaleVisual(
+            driving && !fall && !reduced && !airborne ? p.speed : 0,
+            steer,
+            lean.current,
+            dt,
+            wheelbase,
+          )
+        : undefined;
+    lean.current = panigale?.roll ?? 0;
+    const pitch = roadAngle + (panigale?.pitch ?? 0);
+    // The shell and both seats share the bank. A crash rotates the whole bike instead.
+    const shellRoll = explorer === "cung-raptor" || (panigale && !fall);
+    visual.current?.rotation.set(pitch + kick, p.yaw, shellRoll ? 0 : roll, "YXZ");
     renderedVehicleMotion.set(v.id, {
       gearbox: gearbox.current,
-      ...rideVisual(p, clock.elapsedTime, bike, steer, reducedMotion()),
-      ...(bank ? { roll: bank } : {}),
+      ...(panigale ?? rideVisual(p, clock.elapsedTime, bike, steer, reduced)),
+      ...(bank ? { roll: bank + lean.current } : {}),
       ...(rocks ? { lift: 0, roll: rocks.roll, wheelOffsets: rocks.wheelOffsets } : {}),
       pitch,
       steeringInput: steer,

@@ -16,6 +16,29 @@ import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehicleParts, STAGED_VEHICLES } from "../src/game/assets/vehicles.ts";
 import { motorcycleGeometries } from "../src/game/assets/motorcycle-geometry.ts";
 import { rideAnimation } from "../src/game/vehicles/model.ts";
+import { panigaleVisual } from "../src/game/vehicles/visual.ts";
+
+test("the Panigale banks progressively, unwinds through centre and stays upright in reverse", () => {
+  const step = (speed, steer, roll = 0, dt = 1 / 60) =>
+    panigaleVisual(speed, steer, roll, dt, 1.61586).roll;
+  const hold = (speed, steer, hz = 60) => {
+    let roll = 0;
+    for (let i = 0; i < hz; i++) roll = step(speed, steer, roll, 1 / hz);
+    return roll;
+  };
+  const fast = hold(55, 1);
+  assert(fast > Math.PI / 4 && fast < (50 * Math.PI) / 180);
+  assert.equal(hold(55, -1), -fast);
+  assert(hold(4, 1) < 0.1 && hold(15, 1) < fast);
+  assert(hold(55, 0.25) < fast / 2);
+  assert(Math.abs(hold(55, 1, 30) - fast) < 1e-6);
+  assert(step(55, -1, fast) > 0);
+  let roll = fast;
+  for (let i = 0; i < 30; i++) roll = step(55, 0, roll);
+  assert(Math.abs(roll) < 0.01);
+  assert.equal(step(0, 1, fast), 0);
+  assert.equal(step(-4, 1, fast), 0);
+});
 
 test("the dealer and actual game models agree, preserving saved tier IDs", () => {
   const backend =
@@ -92,6 +115,16 @@ test("both Panigale meshes keep paint, working lenses and original wheels ground
       assert(hub.children.some((part) => part.material.name === "Rubber"));
       assert.deepEqual(hub.position.toArray(), def.wheels[index]);
       assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.005);
+      for (const steer of [-1, -0.5, 0.5, 1]) {
+        const bank = panigaleVisual(88, steer, 0, 1, def.wheels[1][2] - def.wheels[0][2]);
+        scene.position.y = bank.lift;
+        scene.rotation.set(bank.pitch, 0, bank.roll, "YXZ");
+        scene.updateMatrixWorld(true);
+        assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.006, name);
+      }
+      scene.position.y = 0;
+      scene.rotation.set(0, 0, 0);
+      scene.updateMatrixWorld(true);
     }
   }
 });
