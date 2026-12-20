@@ -10,8 +10,6 @@ import { carBoardingPose, driverSeat } from "../vehicles/runtime";
 import { isRideAnimation } from "./ride-clips";
 import { isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
-import { usePhoto } from "@/game/photo/photo-store";
-import { useHud } from "@/state/hud-store";
 import { isSwimAnimation } from "./swim-clips";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -161,12 +159,7 @@ export function ExplorerAvatar({
       const seat = driverSeat(dancePlayerId);
       if (seat) ridePose.apply(seat);
     }
-    if (
-      selfieCamera &&
-      useHud.getState().sheet === "camera" &&
-      usePhoto.getState().mode === "selfie"
-    )
-      selfiePose.apply();
+    if (selfieCamera) selfiePose.apply();
     sportPose?.(rig.scene);
     root.current?.getWorldPosition(world);
     const distanceSq = world.distanceToSquared(camera.position);

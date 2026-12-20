@@ -25,7 +25,7 @@ export function ownedVehicles({ catalog, garasi }: GarasiSnapshot): GarageVehicl
   const motorModel =
     motorcycles.find((model) => MOTORCYCLES[model].id === motor?.id) ?? "motorcycle";
   const paint = garasi.owned.find((entry) => entry.kind === "paint" && entry.equipped);
-  const paintColor = catalog.paint.find((item) => item.id === paint?.itemId)?.color;
+  const paintColor = bodyPaintColor(catalog.paint, paint?.itemId);
   const bodyColor = (id: string, stock: string) =>
     bodyPaintColor(catalog.paint, garasi.paintByVehicle?.[id]) ?? stock;
 

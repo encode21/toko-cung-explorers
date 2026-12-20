@@ -173,6 +173,13 @@ export const SITES = [
   ),
 ] as const;
 export type Site = (typeof SITES)[number];
+// Padel's first row sits 18.5 m from the hall posts. Tennis has more
+// clearance and allows players to run two metres beyond the baseline.
+export function racketCamera(sport: Site["sport"], sign: number) {
+  const tennis = sport === "tennis";
+  return { height: 11.5, z: sign * (tennis ? 20.75 : 17.25), focusZ: sign * (tennis ? 3 : 0.75) };
+}
+
 export const siteByKey = (key?: string) => SITES.find((s) => s.key === key);
 export const ALL_SITES = [...SITES, ...GBK_ARENAS];
 export function siteAt(x: number, z: number) {

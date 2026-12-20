@@ -5,7 +5,7 @@ import { garasiCommand, useGarasi } from "@/game/garasi/store";
 import { bodyPaintId, changeChannel, rgbPaint } from "@/game/garasi/paint";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
-import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
+import { WorkshopColorWheel, WheelButton } from "./WorkshopColorWheel";
 import type { RideVehicle } from "@/game/vehicles/model";
 import { warungCommand } from "@/game/warung/store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
@@ -73,6 +73,7 @@ export function WorkshopPaint({
   const { data, error, busy: loading } = useGarasi();
   const busy = useMobility((s) => s.busy);
   const syncError = useMobility((s) => s.error);
+  const [wheel, setWheel] = useState(false);
   const [message, setMessage] = useState("");
   const [receipt, setReceipt] = useState<{ id: string; fee: number; wallet: string } | null>(null);
   if (error || !data) {
@@ -92,7 +93,7 @@ export function WorkshopPaint({
     price: 0,
   };
   const paints = [stock, ...data.catalog.paint];
-  const rgbPrice = hasMotorcycleBody(car.model) ? undefined : data.catalog.rgbPaintPrice;
+  const rgbPrice = data.catalog.rgbPaintPrice;
   const saved = data.garasi.owned.flatMap(({ kind, itemId }) => {
     const paint = kind === "paint" && rgbPaint(itemId, rgbPrice);
     return paint ? [paint] : [];
@@ -100,6 +101,7 @@ export function WorkshopPaint({
   const appliedId = car.paintId ?? "stock";
   const id = previewId ?? appliedId;
   const selected = paints.find((item) => item.id === id) ?? rgbPaint(id, rgbPrice) ?? stock;
+  const pick = (color: string) => choose(bodyPaintId(paints, color));
   const applied = selected.id === appliedId;
   const owned = data.garasi.owned.some(
     (item) => item.kind === "paint" && item.itemId === selected.id,
@@ -159,17 +161,30 @@ export function WorkshopPaint({
   return (
     <>
       <div className="workshop-body-paint">
-        <div className="workshop-swatches" role="group" aria-label="Pilihan cat">
-          {paints.map(swatch)}
-        </div>
-        {rgbPrice !== undefined && (
-          <RgbPicker
+        {wheel ? (
+          <WorkshopColorWheel
             color={selected.color}
             disabled={busy}
-            onPick={(color) => choose(bodyPaintId(paints, color))}
+            onPick={pick}
+            onBack={() => setWheel(false)}
           />
+        ) : (
+          <>
+            <div className="workshop-color-heading">
+              <h3>Cat bodi</h3>
+              {rgbPrice !== undefined && (
+                <WheelButton disabled={busy} onClick={() => setWheel(true)} />
+              )}
+            </div>
+            <div className="workshop-swatches" role="group" aria-label="Pilihan cat">
+              {paints.map(swatch)}
+            </div>
+          </>
         )}
-        {saved.length > 0 && (
+        {rgbPrice !== undefined && (
+          <RgbPicker color={selected.color} disabled={busy} onPick={pick} />
+        )}
+        {!wheel && saved.length > 0 && (
           <div className="workshop-saved">
             RGB saya
             <div className="workshop-swatches" role="group" aria-label="RGB saya">

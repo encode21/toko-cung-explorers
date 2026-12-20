@@ -2,12 +2,17 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Vector3 } from "three";
-import { useHud } from "@/state/hud-store";
 import { readParachuteGrip } from "@/game/avatar/hand-grip";
-import { usePhoto } from "./photo-store";
+import type { SelfieAim } from "./photo-camera";
 
 /** Anchored to the animated palm, not the canonical physics/player transform. */
-export function SelfieStick() {
+export function SelfieStick({
+  aim,
+  side = 0,
+}: {
+  aim: { current: SelfieAim | null };
+  side?: number;
+}) {
   const root = useRef<Group>(null);
   const scratch = useMemo(
     () => ({
@@ -21,20 +26,19 @@ export function SelfieStick() {
   useFrame(() => {
     const group = root.current;
     if (!group) return;
-    const photo = usePhoto.getState();
     group.visible = false;
-    if (useHud.getState().sheet !== "camera" || photo.mode !== "selfie") return;
+    if (!aim.current) return;
     const character = group.parent?.getObjectByName("CharacterVisual");
     if (!character || !group.parent) return;
     // Read in the parent's space so our last frame's translation cannot feed back into the grip.
     if (!readParachuteGrip(character, "Right", group.parent, scratch.palm)) return;
-    const side = scratch.palm.x < 0 ? -1 : 1;
+    const hand = scratch.palm.x < 0 ? -1 : 1;
     // Keep the phone beside the face. The pole follows the selected selfie angle gently.
-    const angle = photo.yaw * 0.35;
+    const angle = aim.current[0] * 0.35 + side * 1.05;
     scratch.end.set(
-      scratch.palm.x + side * 0.26 + Math.sin(angle) * 0.45,
-      scratch.palm.y + 0.34 + photo.pitch * 0.12,
-      scratch.palm.z + 1.05,
+      scratch.palm.x + (side ? Math.sin(angle) : hand * 0.26 + Math.sin(angle) * 0.45),
+      scratch.palm.y + 0.34 + aim.current[1] * 0.12,
+      scratch.palm.z + (side ? Math.cos(angle) : 1.05),
     );
     scratch.direction.subVectors(scratch.end, scratch.palm).normalize();
     group.position.copy(scratch.palm);

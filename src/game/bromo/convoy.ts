@@ -1,5 +1,5 @@
 import { routes, type Point } from "./model";
-import { parkingStop } from "./jemplang-parking";
+import { jeepBays, parkingQueue, parkingStop } from "./jemplang-parking";
 import { jeepLook, type Jeep } from "./places";
 
 /**
@@ -31,13 +31,14 @@ export const convoy: ConvoyJeep[] = (() => {
       const look = jeepLook(jeeps.length);
       jeeps.push({
         ...look,
-        bay: k,
-        offset: (g * LOOP) / groups - k * 22,
+        bay: (g + k) % jeepBays.length,
+        offset: (g * LOOP) / groups - k * 32,
         waving: look.top === "open",
       });
     }
   return jeeps;
 })();
+export const jeepParking = () => parkingQueue(jeepBays, convoy, ROAD, LOOP, CONVOY_SPEED);
 
 function centre(s: number): Point {
   let low = 0,

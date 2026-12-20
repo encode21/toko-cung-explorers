@@ -25,8 +25,7 @@ const at = ([x, z, ry, lift = 0]: Place, scale = 1): OutdoorPart => ({
   color: "#fff",
 });
 
-useGLTF.preload(HORSE_URL);
-for (const name of [
+const models = [
   "booth",
   "edelweiss",
   "gate",
@@ -52,8 +51,15 @@ for (const name of [
   "tower",
   "tribune",
   "warung",
-])
-  useGLTF.preload(`/assets/bromo/${name}.glb`);
+];
+export function BromoProps() {
+  const nearby = useGame((s) => s.playerPos[2] < 2450);
+  useEffect(() => {
+    useGLTF.preload(HORSE_URL);
+    for (const name of models) useGLTF.preload(`/assets/bromo/${name}.glb`);
+  }, []);
+  return nearby ? <VillageModels /> : null;
+}
 function Copies({
   asset,
   items,
@@ -133,7 +139,7 @@ function layout() {
     if (taken.some(([p, q]) => Math.hypot(p - u, q - v) < 9)) return;
     if (atStop(u, v, 4)) return;
     // Pos Jemplang: its lot and buildings.
-    if (u > -8546 && u < -8462 && v > -1846 && v < -1774) return;
+    if (u > -8546 && u < -8457 && v > -1846 && v < -1758) return;
     const s = size * (0.7 + 0.6 * rng());
     list.push({ p: [u, elevation(u, v) - 0.04, v], s: [s, s, s], ry: a, color: c });
   };
@@ -315,7 +321,7 @@ function WaitingHorses({ places }: { places: Place[] }) {
   });
 }
 
-export function BromoProps() {
+function VillageModels() {
   const set = useMemo(layout, []);
   const placed = useMemo(() => {
     const list = (places: Place[]) => places.map((p) => at(p));

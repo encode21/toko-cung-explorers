@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { convoy, convoyAt, convoyTravel, CONVOY_SPEED, LOOP } from "../src/game/bromo/convoy.ts";
-import { carBays, jeepBays } from "../src/game/bromo/jemplang-parking.ts";
-import { post } from "../src/game/bromo/model.ts";
+import {
+  carBays,
+  jeepBays,
+  parkingQueue,
+  visitorBays,
+} from "../src/game/bromo/jemplang-parking.ts";
+import { atPost, post } from "../src/game/bromo/model.ts";
 import { parked, people, personAt } from "../src/game/bromo/places.ts";
 import { TOLL_LOOP, tollCars, tollCarAt, tollTravel } from "../src/game/bromo/toll-cars.ts";
 import { vehiclesOverlap } from "../src/game/traffic/traffic-math.ts";
@@ -16,6 +21,7 @@ function box(p, kind) {
 const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 const centre = { x: post[0], z: post[2] };
 const local = (p) => distance(p, centre) < 75;
+const world = (bay) => ({ ...bay, x: centre.x + bay.x, z: centre.z + bay.z });
 const parkedJeeps = [
   ...parked.filter(local),
   // All eleven rental slots from WorldBromo::rent occupied at once.
@@ -25,10 +31,42 @@ const walkers = people
   .filter(local)
   .flatMap((p) => (p.to ? Array.from({ length: 50 }, (_, i) => personAt(p, i)) : [p]));
 
+test("the new visitor row stays clear of both NPC routes and the rental row", () => {
+  assert.equal(visitorBays.length, 7);
+  const visitors = visitorBays.map((bay) => box(world(bay), "cung-raptor"));
+  for (const car of visitors) {
+    assert.ok(atPost(car.x, car.z));
+    assert.ok(
+      [...visitors, ...parkedJeeps].every((p) => p === car || !vehiclesOverlap(p, car, 0.6)),
+    );
+  }
+  assert.equal(carBays.length + jeepBays.length, 9);
+});
+
 for (const [kind, bays, pose] of [
   ["bromo-jeep", jeepBays, (t, bay) => convoyAt(LOOP + (t - 60) * CONVOY_SPEED, bay)],
   ["family-mpv", carBays, (t, bay) => tollCarAt(TOLL_LOOP / 2 + t - 30, false, bay)],
 ]) {
+  test(`${kind} reserves other bays around a player and queues outside a full lot`, () => {
+    const fleet = bays.map((_, bay) => ({ bay }));
+    const lag = new Float64Array(fleet.length);
+    const park = parkingQueue(bays, fleet, 100, 150);
+    const progress = new Map([
+      [0, 110],
+      [1, 106],
+    ]);
+    const assigned = park(progress, [world(bays[0])], lag);
+    assert.ok(assigned.get(0) > 0 && assigned.get(1) > 0);
+    assert.notEqual(assigned.get(0), assigned.get(1));
+    const first = assigned.get(0);
+    assert.equal(park(progress, [], lag).get(0), first, "no jumping to a newly released spot");
+    park(new Map(), [], lag);
+    const full = park(progress, bays.map(world), lag);
+    assert.deepEqual([...full.values()], [-1, -1]);
+    assert.ok(progress.get(0) < 100 && progress.get(0) - progress.get(1) > 3);
+    assert.equal(park(progress, bays.slice(1).map(world), lag).get(0), 0, "enter when clear");
+  });
+
   test(`${kind} slows into each Jemplang bay, stays parked and drives out forwards`, () => {
     for (const [slot, bay] of bays.entries()) {
       const stopped = [];
@@ -40,6 +78,12 @@ for (const [kind, bays, pose] of [
         const angle = next.yaw - p.yaw;
         assert.ok(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < 0.25, "no spin");
         const body = box(p, kind);
+        for (const other of [...visitorBays, ...bays])
+          if (other !== bay)
+            assert.ok(
+              !vehiclesOverlap(body, box(world(other), "cung-raptor"), 0.15),
+              "parked player",
+            );
         assert.ok((next.x - p.x) * body.dx + (next.z - p.z) * body.dz >= -0.001, "forward");
         assert.ok(distance(p, centre) > 5, "leave spawn clear");
         assert.ok(

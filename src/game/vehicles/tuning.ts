@@ -1,5 +1,8 @@
+import { hasMotorcycleBody } from "./motorcycles.ts";
+
 export const RIMS = [
   { id: "stock", name: "Velg bawaan" },
+  { id: "love", name: "Love" },
   { id: "bbs-ci-r", name: "BBS CI-R" },
   { id: "bbs-rs11", name: "BBS RS11" },
   { id: "work-meister", name: "Work Meister S1 3P" },
@@ -122,6 +125,8 @@ const supported = new Set([
   "pickup",
 ]);
 export const supportsTuning = (model: string) => supported.has(model);
+export const supportsRims = (model: string) =>
+  supportsTuning(model) || hasMotorcycleBody(model) || model === "truck";
 // Public assets are cached as immutable. Keep the model and thumbnail in sync.
 export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
   `/assets/vehicles/rims/${id}.${format}?v=2`;

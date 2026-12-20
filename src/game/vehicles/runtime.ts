@@ -29,6 +29,7 @@ import { useGame } from "@/state/game-store";
 import { gameUiBlocked } from "@/state/game-ui-store";
 import { confirmLeaveOjek } from "@/game/ojek/store";
 import { getActiveChannel } from "@/net/useWorldChannel";
+import { hornModel } from "@/game/audio/vehicle-horns";
 import { playHornSfx, playImpactSfx } from "@/game/audio/sfx";
 import { cueRideStarter, preloadRideAudio } from "@/game/audio/ride-engine";
 import { distanceGain } from "@/game/audio/world-acoustics";
@@ -298,15 +299,21 @@ export function honk(v: RideVehicle) {
   lastHornAt = now;
   const p = renderedVehicles.get(v.id) ?? v.pose;
   const bike = bikeModel(v.model);
-  playHornSfx(bike);
+  playHornSfx(v.model);
   void getActiveChannel()?.send({
     type: "broadcast",
     event: "horn",
-    payload: { x: p.x, z: p.z, bike, room: useChannels.getState().lease?.channel },
+    payload: { x: p.x, z: p.z, model: v.model, bike, room: useChannels.getState().lease?.channel },
   });
 }
 export function handleHorn(raw: unknown) {
-  const h = raw as { x?: unknown; z?: unknown; bike?: unknown; room?: unknown } | null;
+  const h = raw as {
+    x?: unknown;
+    z?: unknown;
+    model?: unknown;
+    bike?: unknown;
+    room?: unknown;
+  } | null;
   if (typeof h?.x !== "number" || typeof h.z !== "number") return;
   if (h.room !== useChannels.getState().lease?.channel) return;
   // Shared throttle: a spamming peer cannot stack horns.
@@ -316,7 +323,7 @@ export function handleHorn(raw: unknown) {
   const level = distanceGain(Math.hypot(h.x - x, h.z - z), HORN_RANGE);
   if (level <= 0.01) return;
   lastHeardHornAt = now;
-  playHornSfx(h.bike === true, level);
+  playHornSfx(hornModel(h.model, h.bike), level);
 }
 export function rideCrash(speed: number) {
   const severity = Math.min(1, speed / HARD_IMPACT);
@@ -387,6 +394,12 @@ export const vehicleWalkClear = new Map<string, ClearVehiclePath>();
 // Share the captured local pose with the wrist solver during the first step.
 export const boardingOrigin = { current: undefined as ApproachOrigin | undefined };
 export const renderedVehicles = new Map<string, RidePose>();
+/** Include the server snapshot on the first frame, before parked cars register their transforms. */
+export function bromoVehicles() {
+  return (useMobility.getState().vehicles ?? [])
+    .map((v) => renderedVehicles.get(v.id) ?? v.pose)
+    .filter((p) => p && inBromo(p.x, p.z));
+}
 /** Driver-side jumps: portal destinations persist until their scene mounts and ticks. */
 export const vehicleJumps = new Map<string, RidePose>();
 const packets = new Map<

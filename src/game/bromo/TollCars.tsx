@@ -7,12 +7,13 @@ import { useGame } from "@/state/game-store";
 import { LOW_QUALITY } from "../engine/quality";
 import { mobilityNow } from "../mobility/store";
 import { trafficVehicles } from "../traffic/traffic-runtime";
+import { driverClearance, trafficDelay } from "../traffic/traffic-math";
 import { VehicleModel } from "../traffic/VehicleModel";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
-import { renderedVehicles } from "../vehicles/runtime";
-import { BAY_HEADWAY, nearLot } from "./jemplang-parking";
-import { elevation, inBromo } from "./model";
-import { pakisBar, TOLL_LOOP, tollCarAt, tollCars, tollTravel } from "./toll-cars";
+import { bromoVehicles } from "../vehicles/runtime";
+import { nearLot } from "./jemplang-parking";
+import { elevation } from "./model";
+import { carParking, pakisBar, TOLL_LOOP, tollCarAt, tollCars, tollTravel } from "./toll-cars";
 
 const SLOTS = LOW_QUALITY ? 6 : 12;
 const REACH = LOW_QUALITY ? 170 : 340;
@@ -24,7 +25,16 @@ const near = new Map<number, Moving>();
 /** Everyday cars on the toll road to Pakis and the mountain road to Jemplang. */
 export function TollCars() {
   const [slots, setSlots] = useState<(number | undefined)[]>([]);
-  const state = useMemo(() => ({ scan: 0, lag: new Float32Array(tollCars.length) }), []);
+  const state = useMemo(
+    () => ({
+      scan: 0,
+      last: 0,
+      lag: new Float64Array(tollCars.length),
+      park: carParking(),
+      holds: tollCars.map(() => ({ until: 0 })),
+    }),
+    [],
+  );
   useEffect(
     () => () => {
       near.clear();
@@ -32,10 +42,11 @@ export function TollCars() {
     },
     [],
   );
-  useFrame(({ clock }, delta) => {
-    const dt = Math.min(delta, 0.1),
-      now = mobilityNow() / 1000,
+  useFrame(({ clock }) => {
+    const next = mobilityNow() / 1000,
+      now = state.last || next,
       { lag } = state;
+    state.last = next;
     const [px, , pz] = useGame.getState().playerPos;
     const travel = (i: number) => tollTravel(tollCars[i]!, now - lag[i]!);
     if (clock.elapsedTime >= state.scan) {
@@ -56,21 +67,29 @@ export function TollCars() {
       for (const i of closest) if (!next.includes(i)) next[next.indexOf(undefined)] = i;
       if (next.some((i, k) => i !== slots[k])) setSlots(next);
     }
-    const blockers = [
-      { x: px, z: pz },
-      ...[...renderedVehicles.values()].filter((p) => inBromo(p.x, p.z)),
-    ];
+    const blockers = [{ x: px, z: pz }, ...bromoVehicles()];
     near.clear();
     pakisBar.npc = false;
     const shown = slots.filter((i) => i !== undefined);
+    const progress = new Map(shown.map((i) => [i, travel(i)]));
+    const assigned = state.park(progress, blockers, lag);
     for (const i of shown) {
-      const { inner, bay } = tollCars[i]!;
-      const t = travel(i),
-        p = tollCarAt(t, inner, bay);
+      const { inner, kind } = tollCars[i]!;
+      const bay = assigned.get(i) ?? tollCars[i]!.bay;
+      const t = progress.get(i)!,
+        p = tollCarAt(t, inner, Math.max(0, bay));
       const parking = nearLot(p);
       const fx = Math.sin(p.yaw),
         fz = Math.cos(p.yaw);
-      let pace = 1;
+      const half = VEHICLE_DEFINITIONS[kind].collision.half;
+      const room = driverClearance(
+        { ...p, y: elevation(p.x, p.z), dx: fx, dz: fz, halfWidth: half[0], halfLength: half[2] },
+        trafficVehicles,
+        state.holds[i]!,
+        clock.elapsedTime,
+        parking,
+      );
+      let pace = bay < 0 ? 0 : Math.min(1, room / (4 + p.speed * 1.6));
       for (const b of blockers) {
         const ahead = (b.x - p.x) * fx + (b.z - p.z) * fz,
           across = Math.abs((b.x - p.x) * fz - (b.z - p.z) * fx);
@@ -80,12 +99,11 @@ export function TollCars() {
       // Keep two seconds behind the car in front once it has been held up.
       for (const j of shown)
         if (j !== i) {
-          const gap = (travel(j) - t + TOLL_LOOP) % TOLL_LOOP;
-          const headway = parking ? (bay === tollCars[j]!.bay ? BAY_HEADWAY : 6) : 2.2;
+          const gap = (progress.get(j)! - t + TOLL_LOOP) % TOLL_LOOP;
+          const headway = parking ? 6 : 2.2;
           if (gap < headway) pace = 0;
         }
-      if (pace < 1) lag[i] = lag[i]! + (1 - pace) * dt;
-      else if (!parking) lag[i] = Math.max(0, lag[i]! - 0.12 * dt);
+      lag[i] = trafficDelay(lag[i]!, next - now, pace, parking ? 0 : 0.12);
       const front = elevation(p.x + fx * 1.4, p.z + fz * 1.4),
         rear = elevation(p.x - fx * 1.4, p.z - fz * 1.4);
       near.set(i, {

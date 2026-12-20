@@ -236,3 +236,26 @@ test("Toyota Alphard 2025 keeps one offer and existing Ningrat ownership", () =>
   assert.equal(car.owned, true);
   assert.equal(VEHICLE_DEFINITIONS[car.model].seats.length, 4);
 });
+
+test("Vespa is offered to new buyers and keeps the old garage ID and custom paint", () => {
+  const offer = { id: "bebek", name: "Vespa LX 125", price: 250000, fare_percent: 100 };
+  const garasi = { ...quote.garasi, motor: null };
+  const vespa = showroomVehicles({ ...quote, garasi }, { motors: [offer] }, null).find(
+    (v) => v.id === offer.id,
+  );
+  assert.equal(vespa.model, "motorcycle");
+  assert.equal(vespa.item.price, offer.price);
+  assert.equal(vespa.owned, false);
+  assert.equal(vespa.blocked, undefined);
+  const [bike] = ownedVehicles({
+    catalog: { ...quote.catalog, paint: [] },
+    garasi: {
+      ...garasi,
+      motor: offer,
+      owned: [{ kind: "paint", itemId: "rgb-01a20b", equipped: true }],
+    },
+  });
+  assert.equal(bike.id, "motor");
+  assert.equal(bike.color, "#01a20b");
+  assert.equal(bike.image, vespa.image);
+});

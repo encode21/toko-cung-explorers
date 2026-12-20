@@ -8,11 +8,8 @@ import ts from "typescript";
 import { createExplorerRig, EXPLORER_SCALE, EXPLORER_URL } from "../src/game/avatar/explorer-rig.ts";
 import { createSelfiePose } from "../src/game/photo/selfie-pose.ts";
 import { readParachuteGrip } from "../src/game/avatar/hand-grip.ts";
-let frame,
-  sheet = "camera",
-  mode = "selfie",
-  yaw = 0,
-  pitch = 0;
+let frame;
+const aim = { current: null };
 const jsx = (type, props) => ({ type, props });
 const dependencies = {
   react: { useRef: (current) => ({ current }), useMemo: (fn) => fn() },
@@ -23,8 +20,6 @@ const dependencies = {
     },
   },
   "@/game/jsx/jsx-runtime": { jsx, jsxs: jsx },
-  "@/state/hud-store": { useHud: { getState: () => ({ sheet }) } },
-  "./photo-store": { usePhoto: { getState: () => ({ mode, yaw, pitch }) } },
   "@/game/avatar/hand-grip": { readParachuteGrip },
 };
 const source = await readFile(
@@ -98,16 +93,13 @@ for (const explorer of [true, false]) {
   layer.apply();
   assert(upper.quaternion.angleTo(upperBefore) > 0.5, `${file}: arm reaches forward`);
   assert(left.quaternion.angleTo(leftBefore) < 1e-6, "other arm stays in its original animation");
-  mount(mod.exports.SelfieStick(), parent);
+  mount(mod.exports.SelfieStick({ aim }), parent);
   const stick = parent.getObjectByName("SelfieStick");
   for (const heading of [0, 0.8, Math.PI]) {
     parent.position.set(12, 9, -4);
     parent.rotation.y = heading;
     for (const angle of [-1, 0, 1]) {
-      sheet = "camera";
-      mode = "selfie";
-      yaw = angle;
-      pitch = angle * 0.4;
+      aim.current = [angle, angle * 0.4];
       frame();
       assert(stick.visible);
       const palm = new T.Vector3();
@@ -122,11 +114,7 @@ for (const explorer of [true, false]) {
       assert(Math.abs(tip.x) > 0.3, "phone stays clear of the face");
     }
   }
-  mode = "rear";
-  frame();
-  assert.equal(stick.visible, false);
-  mode = "selfie";
-  sheet = "phone";
+  aim.current = null;
   frame();
   assert.equal(stick.visible, false);
   layer.restore();

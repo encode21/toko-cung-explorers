@@ -1,40 +1,66 @@
 /** @jsxImportSource @/game/jsx */
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { LOW_QUALITY } from "../engine/quality";
 import type { AnimateCar } from "./cars/GlbCar";
 import type { VehiclePart } from "./vehicles";
-import type { MotorcycleModel } from "../vehicles/motorcycles";
+import { motorcycleAsset, type MotorcycleModel } from "../vehicles/motorcycles";
+import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
+import { carReflections } from "./cars/car";
+import { makeRims, type WheelSetup } from "./cars/rims";
 import { VehiclePaint } from "./StyledBatch";
 
 // Each vehicle needs independent pivots. The GLB cache still owns the meshes' resources.
 function BikeWheel({
   source,
+  model,
+  setup,
   wheel,
   animate,
 }: {
-  source: Object3D;
+  source?: Object3D;
+  model: MotorcycleModel | "viar";
+  setup?: WheelSetup | undefined;
   wheel: number;
   animate?: AnimateCar | undefined;
 }) {
-  const hub = useMemo(() => {
-    const copy = source.clone();
-    copy.traverse((part) => {
-      if (part instanceof Mesh) part.castShadow = part.receiveShadow = true;
+  const p = VEHICLE_DEFINITIONS[model].wheels[wheel]!;
+  const { hub, dispose } = useMemo(() => {
+    const hub = source?.clone() ?? new Group();
+    hub.position.set(...p);
+    const rims = setup?.source && makeRims(setup.source, setup.color, carReflections());
+    let paint: MeshStandardMaterial | undefined;
+    hub.traverse((part) => {
+      if (!(part instanceof Mesh)) return;
+      part.castShadow = part.receiveShadow = true;
+      if (part.material.name !== "Wheel") return;
+      if (rims) part.visible = false;
+      else if (setup?.color) {
+        paint = (part.material as MeshStandardMaterial).clone();
+        paint.color.set(setup.color);
+        paint.map = null;
+        part.material = paint;
+      }
     });
-    return copy;
-  }, [source]);
-  const joint = useMemo<VehiclePart>(
-    () => ({
-      wheel,
-      p: source.position.toArray(),
-      s: [1, 1, 1],
-      color: "",
-    }),
-    [source, wheel],
-  );
+    // The Ducati has equal metal rim diameters but different tyre radii.
+    if (rims) {
+      const diameter = source ? 0.512 : p[1] * 1.44;
+      const width = source ? (wheel === 0 ? 0.21 : 0.166) : 0.13;
+      const rim = rims.mount(hub, diameter, width, false);
+      if (!source && !p[0]) rim.rotation.y = Math.PI;
+    }
+    return {
+      hub,
+      dispose: () => {
+        paint?.dispose();
+        rims?.dispose();
+      },
+    };
+  }, [p, source, setup, wheel]);
+  useEffect(() => dispose, [dispose]);
+  const joint = useMemo<VehiclePart>(() => ({ wheel, p, s: [1, 1, 1], color: "" }), [wheel, p]);
   useFrame(() => {
     animate?.(joint, hub);
   });
@@ -45,6 +71,7 @@ export function MotorcycleBody({
   model,
   color,
   glossy = false,
+  setup,
   lights,
   animate,
 }: {
@@ -52,18 +79,25 @@ export function MotorcycleBody({
   model: MotorcycleModel | "viar";
   color: string;
   glossy?: boolean;
+  setup?: WheelSetup | undefined;
   lights?: { front: MeshStandardMaterial; rear: MeshStandardMaterial };
 }) {
-  const file = model === "cung-eclipse" ? (LOW_QUALITY ? "ducati-v4r-lite" : "ducati-v4r") : model;
-  const { scene } = useGLTF(`/assets/vehicles/motorcycles/${file}.glb`, false);
+  const { scene } = useGLTF(motorcycleAsset(model, LOW_QUALITY), false);
 
   return (
     <group name={`body-${model}`} dispose={null}>
+      {setup?.source &&
+        model !== "cung-eclipse" &&
+        VEHICLE_DEFINITIONS[model].wheels.map((_, wheel) => (
+          <BikeWheel key={wheel} model={model} setup={setup} wheel={wheel} animate={animate} />
+        ))}
       {scene.children.map((part) => {
         if (part.name === "RearWheel" || part.name === "FrontWheel")
           return (
             <BikeWheel
               key={part.uuid}
+              model={model}
+              setup={setup}
               source={part}
               wheel={part.name === "FrontWheel" ? 1 : 0}
               animate={animate}
@@ -89,7 +123,11 @@ export function MotorcycleBody({
             receiveShadow
           >
             {source.name.startsWith("Paint.") && (
-              <VehiclePaint color={color} glossy={glossy} solid={model === "cung-eclipse"} />
+              <VehiclePaint
+                color={color}
+                glossy={glossy}
+                solid={model === "cung-eclipse" || model === "motorcycle"}
+              />
             )}
           </mesh>
         );

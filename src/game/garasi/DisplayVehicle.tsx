@@ -38,7 +38,7 @@ export function DisplayVehicle({
         <VehicleBatch items={parts} glossy={!!blueprint} setup={setup} />
       )}
       {!fallback && hasMotorcycleBody(model) && (
-        <MotorcycleBody model={model} color={color} glossy />
+        <MotorcycleBody setup={setup} model={model} color={color} glossy />
       )}
       {blueprint && !isGlbCar(model) && <VehiclePlates model={blueprint} />}
     </>

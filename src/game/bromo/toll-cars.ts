@@ -1,4 +1,4 @@
-import { carBays, parkingStop } from "./jemplang-parking";
+import { carBays, parkingQueue, parkingStop } from "./jemplang-parking";
 import { routes, type Point } from "./model.ts";
 
 /**
@@ -65,6 +65,7 @@ export const tollCars = (() => {
   }));
 })();
 export type TollCar = (typeof tollCars)[number];
+export const carParking = () => parkingQueue(carBays, tollCars, OUTBOUND, TOLL_LOOP - OUTBOUND);
 export const tollTravel = (car: TollCar, seconds: number) =>
   (((seconds + car.offset) % TOLL_LOOP) + TOLL_LOOP) % TOLL_LOOP;
 
@@ -90,7 +91,9 @@ function roadPose(s: number, back: boolean, inner: boolean) {
     b = centre(s + 5);
   const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) + (back ? Math.PI : 0);
   // Two lanes each way on the toll road, the booth's single lane, then the mountain road.
-  const toll = mix(3, inner ? 2.7 : 5.9, smooth(z, 2325, 2400));
+  // Keep the inbound inner lane free while players emerge from the tunnel.
+  const overtake = inner && !back ? smooth(z, 2800, 2900) : 0;
+  const toll = mix(3, inner ? mix(2.7, 5.9, overtake) : 5.9, smooth(z, 2325, 2400));
   const lane = mix(1.95, toll, smooth(z, 2235, 2285));
   return {
     x: x + lane * Math.cos(yaw),

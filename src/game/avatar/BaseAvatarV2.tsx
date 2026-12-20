@@ -4,8 +4,6 @@ import { carBoardingPose, driverSeat } from "../vehicles/runtime";
 import { createRideClips, isRideAnimation } from "./ride-clips";
 import { createFlightClips, isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
-import { usePhoto } from "@/game/photo/photo-store";
-import { useHud } from "@/state/hud-store";
 import { createPiggybackClip } from "./piggyback-clip";
 import { createSwimClips, isSwimAnimation } from "./swim-clips";
 import { createRunClip } from "./run-clips";
@@ -358,12 +356,7 @@ function Rig({
       const seat = driverSeat(dancePlayerId);
       if (seat) ridePose.apply(seat);
     }
-    if (
-      selfieCamera &&
-      useHud.getState().sheet === "camera" &&
-      usePhoto.getState().mode === "selfie"
-    )
-      selfiePose.apply();
+    if (selfieCamera) selfiePose.apply();
     sportPose?.(rig.scene);
     // Plant soles for standing loco only — Sit/Jump/Fall lift the whole mesh if planted.
     // Skip on LOW_QUALITY and beyond near range: bone transforms × remotes/NPCs heat phones.

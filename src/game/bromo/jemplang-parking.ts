@@ -4,12 +4,62 @@ import { post, type Point } from "./model";
 type Pose = { x: number; z: number; yaw: number };
 
 // Local metres from the centre of the Jemplang lot. Keep the rental row at z = -14 free.
-export const carBays = [-24, -20, -16].map((x) => ({ x, z: 16, yaw: Math.PI }));
-export const jeepBays = [1, 5, 9].map((z) => ({ x: 19, z, yaw: -Math.PI / 2 }));
+export const carBays = [-28, -24, -20, -16, -12].map((x) => ({ x, z: 16, yaw: Math.PI }));
+export const jeepBays = [1, 5, 9, 13].map((z) => ({ x: 19, z, yaw: -Math.PI / 2 }));
+export const visitorBays = [12, 16, 20, 24, 28, 32, 36].map((x) => ({ x, z: 36, yaw: Math.PI }));
 const DWELL = 24;
-// A delayed vehicle must leave room for the next one assigned to the same bay.
-export const BAY_HEADWAY = DWELL + 10;
 export const nearLot = (p: Pose) => Math.hypot(p.x - post[0], p.z - post[2]) < 85;
+
+/** One reservation per vehicle. Pick before the paths split and keep the same curve until exit. */
+export function parkingQueue(
+  bays: Pose[],
+  fleet: { bay: number }[],
+  start: number,
+  end: number,
+  rate = 1,
+) {
+  const assigned = new Map<number, number>();
+  return (
+    progress: Map<number, number>,
+    obstacles: { x: number; z: number }[],
+    lag: Float64Array,
+  ) => {
+    const arriving = [...progress].filter(([, t]) => t >= start - rate && t < end);
+    for (const i of assigned.keys()) {
+      const t = progress.get(i);
+      if (t === undefined || t < start || t >= end) assigned.delete(i);
+    }
+    if (!arriving.length) return assigned;
+    const taken = new Set(assigned.values());
+    bays.forEach((bay, slot) => {
+      if (
+        obstacles.some((p) => {
+          const dx = Math.abs(p.x - post[0] - bay.x),
+            dz = Math.abs(p.z - post[2] - bay.z);
+          return bay.yaw === Math.PI ? dx < 3.2 && dz < 6 : dz < 3.2 && dx < 6;
+        })
+      )
+        taken.add(slot);
+    });
+    let tail = start - rate;
+    for (const [i, t] of arriving.sort((a, b) => b[1] - a[1])) {
+      if (assigned.has(i)) continue;
+      let slot = fleet[i]!.bay;
+      if (taken.has(slot)) slot = bays.findIndex((_, j) => !taken.has(j));
+      assigned.set(i, slot);
+      if (slot >= 0) taken.add(slot);
+      else {
+        // On first loading a full lot, join the queue outside instead of appearing in a parked car.
+        if (t >= start) {
+          lag[i] = lag[i]! + (t - tail) / rate;
+          progress.set(i, tail);
+        }
+        tail -= 3.2 * rate;
+      }
+    }
+    return assigned;
+  };
+}
 
 const local = ([x, z]: Point) => new Vector3(post[0] + x, 0, post[2] + z);
 const anchor = ({ x, z, yaw }: Pose, offset = 0) =>
@@ -46,7 +96,7 @@ export function parkingStop(
           // Round the end of the row, joining the exit aisle at z = -8.
           ...Array.from({ length: 9 }, (_, i): Point => {
             const a = (Math.PI * i) / 8;
-            return [14 - radius * Math.sin(a), z - radius * (1 - Math.cos(a))];
+            return [16 - radius * Math.sin(a), z - radius * (1 - Math.cos(a))];
           }),
           [24, -8],
           [29, -10],
@@ -55,8 +105,15 @@ export function parkingStop(
         ]
       : [
           [x, 11],
-          [x + 4, 6],
-          [-6, 7],
+          ...((x === -12
+            ? [
+                [-8, 8],
+                [-4, 9],
+              ]
+            : [
+                [x + 4, 6],
+                [-6, 7],
+              ]) as Point[]),
           [-1, 17],
           [-3, 34],
         ];

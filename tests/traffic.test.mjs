@@ -7,7 +7,57 @@ import {
   canImpact,
   approachSpeed,
   hitDurationFor,
+  driverClearance,
+  trafficDelay,
 } from "../src/game/traffic/traffic-math.ts";
+
+test("NPC waits for a driver backing away after contact, including a pause to steer", () => {
+  const npc = { x: 0, z: 0, dx: 0, dz: 1, speed: 0, halfLength: 2.6 };
+  const car = { ...npc, dz: -1, z: 5.3 };
+  const cars = new Map([["ride-player", car]]);
+  const hold = { until: 0 };
+  const room = (now) => driverClearance(npc, cars, hold, now);
+  assert.equal(room(0), 0);
+  car.speed = -1;
+  for (let t = 1; t <= 8; t++) {
+    car.z += 1;
+    assert.equal(room(t), 0, "do not follow the reversing car");
+  }
+  Object.assign(car, { speed: 0, x: 4, dx: 1, dz: 0 });
+  assert.equal(room(10), 0);
+  assert.equal(room(11), Infinity, "resume when the turn is complete");
+});
+
+test("NPC leaves reversing space behind a stopped car and respects separate lanes and decks", () => {
+  const npc = { x: 0, z: 0, dx: 1, dz: 0, speed: 10, halfLength: 2 };
+  const car = { ...npc, speed: 0, halfLength: 3, x: 14 };
+  const cars = new Map([
+    ["ride-a", car],
+    ["npc", { ...npc, x: 5 }],
+  ]);
+  const clearance = () => driverClearance(npc, cars, { until: 0 }, 1);
+  assert.equal(clearance(), 3);
+  car.speed = -2;
+  assert.equal(clearance(), 1);
+  car.x -= 1;
+  assert.equal(clearance(), 0);
+  car.z = 3.2;
+  assert.equal(clearance(), Infinity);
+  Object.assign(car, { z: 0, y: 5 });
+  assert.equal(clearance(), Infinity);
+});
+
+test("Malang traffic stays stopped through slow frames and clock corrections, then resumes gradually", () => {
+  let time = 500,
+    lag = 0;
+  for (const elapsed of [0.02, 0.5, -0.08, 0.15, 2, 0.016]) {
+    time += elapsed;
+    lag = trafficDelay(lag, elapsed, 0, 0.12);
+    assert.ok(Math.abs(time - lag - 500) < 1e-8);
+  }
+  const resumed = time + 0.05 - trafficDelay(lag, 0.05, 1, 0.12);
+  assert.ok(resumed > 500 && resumed < 500.06);
+});
 
 test("car impact is moderate fall-knock; truck launches farther", () => {
   const pose = { x: 0, z: 0, dx: 1, dz: 0, speed: 6 };

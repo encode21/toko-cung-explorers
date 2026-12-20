@@ -37,7 +37,11 @@ Jumlah gigi mengacu pada [McLaren 765LT Spider](https://cars.mclaren.com/gl_en/l
 
 ### Motor di Cung Motor
 
-**Ducati Panigale V4 R** menggantikan Eclipse RS pada ID dan model `cung-eclipse` di kategori `showroom`. Harga awal Rp1.200.000 mengikuti penawaran server. Pertahankan koleksi, dua kursi, perlengkapan pengendara dan aturan jatuh. Motor yang masih berada di ruangan dengan warna pabrik lama memakai merah Ducati. Batasan cat dan modifikasi roda di bengkel tetap berlaku. Pembelian ini terpisah dari tiga tingkat motor ojek.
+**Vespa LX 125** menggantikan Skupi di panggung skuter retro. ID kepemilikan `bebek` dan model `motorcycle` tetap, sedangkan `scooter` tetap PCX. Pemain membeli lewat Cung Motor seharga Rp250.000 dari Kas usaha. Motor ojek tetap mengikuti urutan peningkatan. Pemilik lama langsung memakai Vespa dengan cat tersimpan. Pertahankan dua kursi, ongkos 100%, transmisi otomatis dan batas 100 km/j tanpa NOS.
+
+- [Bodi standar](../public/assets/vehicles/motorcycles/vespa-lx.glb) dan [ringan](../public/assets/vehicles/motorcycles/vespa-lx-lite.glb) memakai panel hasil adaptasi [model AXL Visual & Design](../public/assets/vehicles/motorcycles/vespa-lx.txt). Jok, lampu dan lis terpisah dari cat. Roda tetap memakai poros game. [Gambar katalog](../public/assets/vehicles/dealer/vespa-lx.png) dipakai di showroom, Ojek dan Garasi.
+
+**Ducati Panigale V4 R** menggantikan Eclipse RS pada ID dan model `cung-eclipse` di kategori `showroom`. Harga awal Rp1.200.000 mengikuti penawaran server. Pertahankan koleksi, dua kursi, perlengkapan pengendara dan aturan jatuh. Motor yang masih berada di ruangan dengan warna pabrik lama memakai merah Ducati. Cat bodi, model dan cat velg tersedia di bengkel. Pembelian ini terpisah dari tiga tingkat motor ojek.
 
 - [Bodi dan roda](../src/game/assets/MotorcycleBody.tsx) memakai [GLB standar](../public/assets/vehicles/motorcycles/ducati-v4r.glb) atau [versi ringan](../public/assets/vehicles/motorcycles/ducati-v4r-lite.glb). [Kredit model](../public/assets/vehicles/motorcycles/ducati-v4r.txt). Kedua berkas menyertakan lampu, cat dan poros roda `RearWheel` serta `FrontWheel`. Gunakan pusat dan radius per roda dari [definisi motor](../src/game/vehicles/motorcycles.ts). Hindari roda prosedural rangkap. Posisi badan pengendara mengikuti setang rendah dan pijakan kaki belakang. Katalog menampilkan sudut tiga perempat dengan pantulan cat merah solid. [Gambar katalog](../public/assets/vehicles/showroom/ducati-v4r.webp) dipakai di Cung Motor dan Garasi.
 - [Suara V4](../public/assets/audio/engine/ducati-v4r.wav) disintesis dengan pola [Twin Pulse Ducati](https://www.ducati.com/au/en/bikes/panigale/panigale-v4-r-2024/engine) pada 0°, 90°, 290° dan 380° setiap dua putaran. [Pemutar audio](../src/game/audio/turbo-engine.ts) memadukan sembilan rentang putaran, deselerasi, lepas gas dan perpindahan gigi. Takometer memakai skala hingga 16.000 rpm. Bank V4 hanya memakai sepuluh detik pertama dari susunan audio bersama. Mesin hidup otomatis saat motor dikendarai. Efek turbo dan api mobil tetap terpisah.
@@ -45,7 +49,7 @@ Jumlah gigi mengacu pada [McLaren 765LT Spider](https://cars.mclaren.com/gl_en/l
 
 #### Perlengkapan dan kontak trotoar
 
-- Skupi, PCX, Sport, dan Ducati mengabaikan permukaan bertanda `sidewalk` saat maju, mundur, dan bergeser. [Trotoar kota dan distrik](../src/game/world/DistrictRoadColliders.tsx) serta [trotoar Jakarta](../src/game/world/JakartaScene.tsx) tidak memicu benturan, biaya kerusakan, atau pengendara jatuh. Objek di atasnya tetap padat. Jangan menandai pembatas bus atau bangunan sebagai trotoar.
+- Vespa, PCX, Sport, dan Ducati mengabaikan permukaan bertanda `sidewalk` saat maju, mundur, dan bergeser. [Trotoar kota dan distrik](../src/game/world/DistrictRoadColliders.tsx) serta [trotoar Jakarta](../src/game/world/JakartaScene.tsx) tidak memicu benturan, biaya kerusakan, atau pengendara jatuh. Objek di atasnya tetap padat. Jangan menandai pembatas bus atau bangunan sebagai trotoar.
 - Etalase **Helm dan Jaket** membuka dua kategori. [Model 3D](../src/game/garasi/racing-gear.ts) dan [corak](../src/game/garasi/racing-livery.ts) dipakai di etalase, pratinjau putar, serta avatar pengemudi dan penumpang. Saat corak berubah, perbarui juga [gambar katalog](../public/assets/vehicles/gear/) dari sudut awal pratinjau.
 - Empat helm memakai ID lama `hijau-ojol`, `retro-krem`, `merah-sporty`, dan `hitam-kaca`. Empat jaket memakai `hijau-ojol`, `hitam-hijau`, `oranye-kilat`, dan `biru-kurir`. Gunakan pasangan kategori dan ID untuk mencari kepemilikan. Harga dan saldo tetap mengikuti server. Pembelian langsung memasang barang setelah konfirmasi. **Helm standar** dan **Lepas jaket** mengembalikan pilihan bawaan. Cat tetap tersimpan di Garasi dan bisa diatur di Bengkel.
 - Rilis konfigurasi `world-garasi.php` dan `WorldGarasi::style` bersama klien. ID perlengkapan ikut dikirim lewat data kursi. Data sesi lama tanpa ID tetap bisa dibaca. Tidak perlu migrasi basis data atau perubahan batas kecepatan.
@@ -82,6 +86,8 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 - [Jarum RX-7](../src/game/assets/cars/rx7-gauges.ts) berputar bersama pemberatnya pada `vs-speed-pivot` dan `vs-tach-pivot`. Jarum kecepatan berhenti pada angka terakhir di muka meter, 180 km/j. HUD tetap menunjukkan kecepatan penuh. Saat geber di tempat, hanya jarum RPM yang bergerak. Saat keluar dari kamera kabin, kedua jarum kembali ke posisi awal.
 
 ### Mengemudi, suara dan api
+
+- **Klakson** memakai [profil per model](../src/game/audio/vehicle-horns.ts) untuk nada, resonansi dan durasi. Pemain sekitar dalam radius 40 m mendengar profil yang sama lewat siaran `horn`. Paket lama tetap memakai penanda motor atau mobil. Uji tombol H dan sentuh, mode senyap dan jarak.
 
 - [Mesin pemain sekitar](../src/game/audio/nearby-engines.ts) memakai maksimum tiga suara terdekat dalam 60 m, terpisah dari lalu lintas NPC. Volume mengikuti jarak tiga dimensi dan meredup di dalam ruangan. Stereo mengikuti arah kamera. Pengemudi dan penumpang tetap memakai suara kabin. Kendaraan listrik, mesin mati, kendaraan parkir tanpa pengemudi dan paket kedaluwarsa tidak menghasilkan suara mesin sekitar.
 - RPM 0–1 ikut dalam siaran posisi pengemudi untuk menyinkronkan geber saat diam. Hanya terima paket dari pengemudi, kanal dan revisi aktif selama satu detik. Gunakan perkiraan transmisi untuk klien lama. Data kosmetik ini tidak masuk ke posisi server.
@@ -134,6 +140,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 - Samakan [posisi servis Jakarta](../src/game/world/expansion-plan.ts) dan [pit Mandalika](../src/game/mandalika/model.ts) dengan `WorldWorkshop::BAYS` di backend. Koordinat `(x, z)` ketiga cabang adalah `(-24, -20)`, `(-126, -1221.5)` dan `(-5214, 4975.5)`. Pertahankan ID peta `bengkel-jaya-selatan` untuk cabang Monas. Uji kesesuaian posisi dengan `WORLD_QA_BACKEND=../microservices/toko-cung node --import tsx --test tests/workshop.test.mjs`.
 - Tampilkan toast kerusakan sekali di tengah atas selama tiga detik lalu geser keluar ke atas. Jangan tutupi kontrol dengan petunjuk bengkel permanen.
 - Semua cabang harus mudah dikenali dan aksesnya bebas pohon atau tiang. Pintu membuka saat mobil mendekat. Maju ke jalur servis untuk masuk otomatis. Tampilkan mobil yang bisa diputar, fokus pada bagian yang terkena benturan, biaya server, dan sumber dana. Bayar untuk memperbaiki, **Nanti** untuk batal, **X** untuk mundur keluar. Pertahankan suara alat servis, cat, dan konfirmasi transaksi.
+- **Roda warna** di Cat bodi dan Velg memilih rona dan saturasi lewat posisi lingkaran serta kecerahan lewat penggeser. **Palet** menampilkan warna cepat. Cat bodi RGB mengikuti harga dan kepemilikan server, termasuk motor. Velg gratis dan menyimpan `stock` atau warna `#rrggbb` per kendaraan. **Love** memakai lima bukaan hati dan tutup tengah berbentuk hati. Pada motor, Viar dan Engkel hanya model dan warna velg yang dapat diubah di antara opsi roda, rem dan suspensi.
 - **Cat bodi** mendukung putih, RGB, warna tersimpan, dan kembali ke cat asli. Cat tidak menghilangkan penyok. **Velg** memakai material dan tekstur GLB asli sampai diwarnai. Uji ukuran roda, diameter velg dan lebar untuk depan, belakang dan semua roda. Reset ukuran hanya memengaruhi roda yang dipilih.
 - **BBK** menyediakan rem bawaan, Sport dan Brembo. Kaliper punya warna sendiri dan mengikuti kemudi, cakram berputar bersama roda. Saat tinggi **Suspensi** berubah, ban tetap menyentuh jalan. Modifikasi visual tidak mengubah performa.
 - **Pasang gratis** menyimpan modifikasi velg, BBK dan suspensi bersama. Batal atau keluar membuang perubahan yang belum dipasang. Buka kembali mobil untuk mengecek hasil tersimpan. Jaga HUD ringkas dan target sentuh 44 px tanpa status “Pratinjau” atau “Terpasang”.
@@ -163,9 +170,9 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 
 ## Berkendara di Bromo
 
-- Saat melintas antara Cawang dan Malang, pengemudi dan penumpang melihat terowongan selama perpindahan lokasi. Tujuan Bandara tetap memakai transisi sendiri. Lihat [perjalanan Bromo](bromo.md#perjalanan).
+- Saat melintas antara Cawang dan Malang, pengemudi dan penumpang melihat terowongan selama perpindahan lokasi. Saat tiba di Malang, server memilih posisi kosong dengan jarak minimal 8 m antar pusat kendaraan di lajur masuk. Satu kendaraan beserta seluruh penumpangnya memakai hasil yang sama. Tujuan Bandara tetap memakai transisi sendiri. Lihat [perjalanan Bromo](bromo.md#perjalanan).
 
-- Di Pos Jemplang, mobil NPC dari tol memakai tiga petak di sisi barat dan konvoi jip memakai tiga petak di sisi timur. Kendaraan melambat, parkir selama 24 detik, lalu keluar lewat jalur terpisah saat aman. [Jalur parkir dan posisi marka](../src/game/bromo/jemplang-parking.ts) menyisakan ruang untuk pejalan kaki, titik kedatangan pemain dan sebelas petak sewa.
+- Di Pos Jemplang, mobil NPC dari tol memilih di antara lima petak sisi barat dan konvoi jip di antara empat petak sisi timur. NPC melewati petak yang sudah dipakai pemain dan menunggu bila semua terisi. Tujuh petak pengunjung tambahan bebas dari rute parkir NPC. Kendaraan melambat, parkir selama 24 detik, lalu keluar lewat jalur terpisah saat aman. [Jalur parkir dan posisi marka](../src/game/bromo/jemplang-parking.ts) menyisakan ruang untuk pejalan kaki, titik kedatangan pemain dan sebelas petak sewa.
 
 - Kunjungan yang tersimpan dapat dilanjutkan setelah sewa berakhir. Posisi berjalan aman disimpan terpisah dari kendaraan. Bila terakhir berkendara, pemain masuk di samping kendaraan yang masih tersedia atau kembali ke titik aman di Bromo. **Pulang** di HUD dan peta mengarahkan pengendara pribadi ke Tol Pakis. Saat berjalan kaki, pilih **Ke Pos Jemplang** atau gunakan **Checkpoint**. Selesaikan rombongan atau sewa sebelum mengonfirmasi kepulangan di pos. Ikuti [urutan rilis Bromo](bromo.md#rilis-dan-pengujian) untuk migrasi penyimpanan server.
 
@@ -204,6 +211,11 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **20 Desember 2026** — Tombol kamera penumpang mengikuti posisi kursi, termasuk tempat berdiri di belakang jip. HP dan tongsis hanya tampil bagi pemain lain saat Selfie. Lihat [panduan kamera](../style-game.md). Uji dengan `node scripts/check-photo-camera.mjs`, `node --import tsx scripts/check-selfie-stick.mjs` dan perjalanan dua pemain.
+- **20 Desember 2026** — Pemuatan Bromo bertahap, alokasi kedatangan Malang oleh WorldVehicles dan WorldBromo, parkir Jemplang bertambah dari 6 ke 16 petak di luar sewa. NPC jalan kota, tol dan konvoi jip memberi ruang saat pemain mundur dan menunggu setelah kontak. Rilis backend sebelum klien. Uji `tests/traffic.test.mjs`, `tests/bromo-parking.test.mjs`, `WorldMobilityTest` dan `node scripts/check-gang-drive-browser.mjs --bromo --toll`.
+
+- **20 Desember 2026** — Vespa LX 125, klakson tiap model, roda warna dan velg Love. Uji pembelian, pemanggilan ulang, cat, velg dan reset dengan `WorldOjekTest` dan `WorldMobilityTest`. Rilis konfigurasi Ojek, WorldGarasi dan WorldWorkshop sebelum klien. Tidak perlu migrasi. ID dan performa tetap.
 
 - **20 Desember 2026** — Panduan dan penanda Mandalika, alasan pendaftaran, deretan mobil Car Meet dan kesempatan kembali ke lintasan saat Time Trial. Terowongan Cawang–Malang dua arah memakai pemuat lokasi yang sama. Tarif, ID, kecepatan kendaraan dan akses bengkel tetap.
 

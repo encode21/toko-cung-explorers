@@ -56,7 +56,7 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 |:--|:--|--:|--:|--:|--:|
 | Ducati Panigale V4 R | Sport | 318,4 | 328,4 | 1,6 dtk | 2,8 dtk |
 
-Acuannya [Panigale V4 R standar model 2026 menurut Ducati](https://www.ducati.com/gb/en/news/new-panigale-v4-r-the-maximum-expression-of-ducati-racing-technology). Tambahan 10 km/j saat NOS aktif dan waktu akselerasi di atas mengikuti simulasi game. Untuk ID `cung-eclipse`, server membulatkan batas NOS ke atas menjadi 91,23 m/detik. Motor Sport (`sport-bike`) tetap dibatasi 100 km/j normal dan 115 km/j dengan NOS. Skupi dan PCX memiliki batas 100 km/j tanpa NOS.
+Acuannya [Panigale V4 R standar model 2026 menurut Ducati](https://www.ducati.com/gb/en/news/new-panigale-v4-r-the-maximum-expression-of-ducati-racing-technology). Tambahan 10 km/j saat NOS aktif dan waktu akselerasi di atas mengikuti simulasi game. Untuk ID `cung-eclipse`, server membulatkan batas NOS ke atas menjadi 91,23 m/detik. Motor Sport (`sport-bike`) tetap dibatasi 100 km/j normal dan 115 km/j dengan NOS. Vespa LX 125 dan PCX memiliki batas 100 km/j tanpa NOS.
 
 ## Kendaraan Cung Niaga
 

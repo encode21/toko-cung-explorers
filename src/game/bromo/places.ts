@@ -199,9 +199,9 @@ export const parked: (Jeep & { x: number; z: number; yaw: number })[] = (() => {
     for (let i = 0; i < n; i++) rows.push([x + dx * i, z + dz * i, yaw + 0.05 * Math.sin(i * 9)]);
   };
   // Pos Jemplang keeps its middle free for rentals and passing cars.
-  row(3, -8536, -1783, 3.9, 0, Math.PI);
+  row(3, -8540, -1783, 3.9, 0, Math.PI);
   row(5, -8536, -1806, 4.2, 0, 0);
-  row(5, -8484, -1783, 3.9, 0, Math.PI);
+  row(5, -8484, -1780, 3.9, 0, Math.PI);
   // The crater lot: two ranks and a looser group on the open sand.
   row(8, -4975, -6408, 0, 4.4, Math.PI / 2);
   row(8, -4989, -6410, 0, 4.4, -Math.PI / 2);
@@ -403,13 +403,13 @@ export const people: Person[] = (
       ],
     ],
     // Drivers beside their jeeps and travellers around Pos Jemplang.
-    ["npc-bang-jali", "Sopir jip", -8533.9, -1787, 0.4, driver],
-    ["npc-pak-darman", "Sopir jip", -8530.2, -1786.8, -0.5, driver],
-    ["npc-shopper-1", "Wisatawan", -8530, -1798, 1.4, tourist],
-    ["npc-shopper-2", "Wisatawan", -8528.6, -1797.7, -1.6, tourist],
+    ["npc-bang-jali", "Sopir jip", -8537.9, -1787, 0.4, driver],
+    ["npc-pak-darman", "Sopir jip", -8534.2, -1786.8, -0.5, driver],
+    ["npc-shopper-1", "Wisatawan", -8536, -1798, 1.4, tourist],
+    ["npc-shopper-2", "Wisatawan", -8534.6, -1797.7, -1.6, tourist],
     ["npc-hijab-a", "Wisatawan", -8520, -1826, 0, tourist, [-8536, -1826]],
     ["npc-pedestrian-1", "Wisatawan", -8496, -1824, 0, tourist, [-8496, -1819]],
-    ["npc-tukang", "Montir", -8480.1, -1786.6, 2.8, driver],
+    ["npc-tukang", "Montir", -8480.1, -1776.6, 2.8, driver],
     // Parkir Kawah.
     ["npc-bang-jali", "Sopir jip", -4971.6, -6401.6, 1.2, driver],
     ["npc-pak-darman", "Sopir jip", -4971.4, -6384, 1.7, driver],

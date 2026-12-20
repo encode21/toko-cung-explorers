@@ -17,7 +17,15 @@ import { mobilityNow } from "@/game/mobility/store";
 import { renderedVehicleMotion } from "@/game/vehicles/runtime";
 import { isRideAnimation } from "@/game/avatar/ride-clips";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
-import { vehicleFor, rideSeatPose, rideAnimation } from "@/game/vehicles/model";
+import {
+  vehicleFor,
+  passengerCameraSide,
+  rideSeatPose,
+  rideAnimation,
+} from "@/game/vehicles/model";
+import { SelfieStick } from "@/game/photo/SelfieStick";
+import { validSelfieAim, type SelfieAim } from "@/game/photo/photo-camera";
+import { localSelfie } from "@/game/photo/photo-store";
 import { renderedVehicles } from "@/game/vehicles/runtime";
 /** @jsxImportSource @/game/jsx */
 import { FLIGHT_ANIMATIONS, isFlightAnimation } from "@/game/avatar/flight-clips";
@@ -111,7 +119,13 @@ function RemoteAvatar({
   const poseAnim = useRef<AvatarAnimation | undefined>(undefined);
   const [outfit, setOutfit] = useState<MountainOutfitId | null>(null);
   const [onLrt, setOnLrt] = useState(false);
-  const riding = useMobility((s) => !!vehicleFor(s.vehicles ?? [], id));
+  const side = useMobility((s) => {
+    const vehicle = vehicleFor(s.vehicles ?? [], id);
+    return vehicle ? passengerCameraSide(vehicle, id) : null;
+  });
+  const riding = side !== null;
+  const aim = useRef<SelfieAim | null>(null);
+  const [selfie, setSelfie] = useState(false);
   const [mounted, setMounted] = useState(false);
   const mount = useRef<THREE.Group>(null);
   const renderedOutfit = useRef<MountainOutfitId | null>(null);
@@ -121,6 +135,8 @@ function RemoteAvatar({
   );
   useFrame(() => {
     const pose = remoteStates.get(id);
+    aim.current = side !== 0 && validSelfieAim(pose?.selfie) ? pose.selfie : null;
+    if (!!aim.current !== selfie) setSelfie(!!aim.current);
     const next = pose ? sanitizeMountainGear(pose, pose.x, pose.z).mountainOutfit : null;
     if (next !== renderedOutfit.current) {
       renderedOutfit.current = next;
@@ -190,11 +206,13 @@ function RemoteAvatar({
               character={character}
               speed={gait}
               animation={poseAnim}
+              selfieCamera={selfie}
               dancePlayerId={id}
               groundToWorld
             />
           )}
         </group>
+        {selfie && <SelfieStick aim={aim} side={side ?? 0} />}
         <MountainSummitBoard remoteId={id} />
         <HeldFish remoteId={id} />
         <group position-y={mounted ? 1.1 : 0}>
@@ -304,6 +322,7 @@ export function RemotePlayers() {
   const acc = useRef(0);
   const last = useRef({ x: 0, y: 0, z: 0, ry: 0, anim: "" as string | undefined, at: -1 });
   const lastGear = useRef("");
+  const lastSelfie = useRef<SelfieAim | null>(null);
   const lastSeatId = useRef<string | null>(null);
 
   const register = useCallback((id: string, g: THREE.Group | null) => {
@@ -469,9 +488,12 @@ export function RemotePlayers() {
       ...localMountainGear(playerPos),
       gangId: localGangId(),
       trophy: getLocalTrophy(),
+      selfie: localSelfie(),
     };
     const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.trophy?.proof ?? ""}`;
     const gearChanged = gearKey !== lastGear.current;
+    const selfieChanged =
+      gear.selfie?.[0] !== lastSelfie.current?.[0] || gear.selfie?.[1] !== lastSelfie.current?.[1];
     // The 60ms anticipation is shorter than an 8Hz tick; transmit pose edges immediately.
     if (acc.current < NET_TICK && !animChanged && !gearChanged && !seatChanged) return;
     acc.current = 0;
@@ -492,12 +514,14 @@ export function RemotePlayers() {
     const moved =
       Math.abs(x - l.x) + Math.abs(y - l.y) + Math.abs(z - l.z) + Math.abs(ry - l.ry) > 0.01;
     const stale = clock.elapsedTime - l.at > 1;
-    if (!moved && !animChanged && !gearChanged && !seatChanged && !stale) return;
+    if (!moved && !animChanged && !gearChanged && !seatChanged && !selfieChanged && !stale) return;
 
     last.current = { x, y, z, ry, anim, at: clock.elapsedTime };
     lastGear.current = gearKey;
     lastSeatId.current = seatId;
-    if (seatChanged || gearChanged) refreshWorldPresence();
+    if (seatChanged || gearChanged || !!gear.selfie !== !!lastSelfie.current)
+      refreshWorldPresence();
+    lastSelfie.current = gear.selfie;
     void channel.send({
       type: "broadcast",
       event: "state",

@@ -82,8 +82,14 @@ export function setHeightData(data: ArrayBuffer) {
   heights = new Uint16Array(data.slice(0));
   detailCrater(heights);
 }
-export async function loadBromo() {
-  if (heights) return;
+let loading: Promise<void> | undefined;
+export function loadBromo() {
+  if (heights) return Promise.resolve();
+  return (loading ??= fetchTerrain().finally(() => {
+    loading = undefined;
+  }));
+}
+async function fetchTerrain() {
   const res = await fetch("/assets/bromo/height.bin?v=cemoro-2");
   if (!res.ok) throw new Error("Medan Bromo belum tersedia.");
   setHeightData(await res.arrayBuffer());
@@ -220,6 +226,15 @@ export function drivable(x: number, z: number, vehicle: BromoVehicle) {
 /** Any personal vehicle can be called up to Jemplang, and only the Raptor beyond it. */
 export const canSummon = (x: number, z: number, model: string) =>
   drivable(x, z, { model: model as BromoVehicle["model"], personal: true });
+/** Pending portal destination. The first mobility reply assigns the car its free lane position. */
+export const MALANG_ENTRY: RidePose = Object.freeze({
+  x: -8503,
+  y: 370,
+  z: 3340,
+  yaw: Math.PI,
+  speed: 0,
+  gang: null,
+});
 /** Only a car whose driver paid at the booth behind it crosses: Cawang one way, Pakis the other. */
 export function tollCrossing(
   p: RidePose,
@@ -230,7 +245,7 @@ export function tollCrossing(
   const vx = Math.sin(p.yaw) * p.speed,
     vz = Math.cos(p.yaw) * p.speed;
   if (paid === "cawang" && p.x >= 682 && p.x < 700 && Math.abs(p.z - 17) < 3.1 && vx > 0)
-    return { x: -8503, y: 370, z: 3340, yaw: Math.PI, speed: 0, gang: null };
+    return MALANG_ENTRY;
   if (paid === "pakis" && p.z >= 3375 && Math.abs(p.x + 8500) < 7 && vz > 0)
     return { x: 676, y: 0, z: 23, yaw: -Math.PI / 2, speed: 0, gang: null };
   return null;

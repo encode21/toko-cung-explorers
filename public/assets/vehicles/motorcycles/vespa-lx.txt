@@ -1,0 +1,9 @@
+Scooter Piaggio Vespa 125 lx — AXL Visual & Design
+https://sketchfab.com/axlvisual
+https://sketchfab.com/3d-models/scooter-piaggio-vespa-125-lx-c2f8e53e5ce54c2786e7b95e4ee93f58
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Adapted from the supplied GLB for Toko Cung World. Smoothed and mirrored
+bodywork, split paint, trim, saddle and lights, rebuilt steering, mirrors,
+mudguard and drivetrain, replaced scanned wheels with game wheels.
+Two levels of detail with Meshopt compression. Includes the dealer render.

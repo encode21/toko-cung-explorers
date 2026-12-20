@@ -4,6 +4,7 @@ import { connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { useNet } from "@/net/net-store";
 import { avatarFromSeed } from "@/identity/avatar";
+import { localSelfie } from "@/game/photo/photo-store";
 import { getLocalNetAnim } from "@/net/local-pose";
 import { bus } from "./channel";
 import { renderedVehicles, useVehicleInput, vehicleAccess, vehicleJumps } from "@/game/vehicles/runtime";
@@ -24,7 +25,7 @@ export async function startMobilityFixture() {
   qa.net = useNet;
   const transport = setInterval(() => {
     const g = useGame.getState();
-    bus.postMessage({ event: "state", payload: { id: connectionId, name, joinedAt, x: g.playerPos[0], y: g.playerPos[1], z: g.playerPos[2], ry: g.playerYaw, anim: getLocalNetAnim() } });
+    bus.postMessage({ event: "state", payload: { id: connectionId, name, joinedAt, x: g.playerPos[0], y: g.playerPos[1], z: g.playerPos[2], ry: g.playerYaw, anim: getLocalNetAnim(), selfie: localSelfie() } });
   }, 100);
   if (new URLSearchParams(location.search).has("minigames")) {
     qa.minigames=useMinigames; qa.miniCommand=miniCommand; qa.stopMinigames=startMinigames();

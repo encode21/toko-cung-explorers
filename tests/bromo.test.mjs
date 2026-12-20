@@ -1,5 +1,6 @@
 import {
   advanceRide,
+  passengerCameraSide,
   rideAnimation,
   rideSeatPose,
   rideSteering,
@@ -30,6 +31,7 @@ test("only the Cawang–Malang vehicle crossing uses the tunnel in either direct
   const cawang = [681, 1, 17];
   const malang = [-8503, 371, 3340];
   assert.equal(tollTunnel(cawang, malang), "Malang");
+  assert.equal(tollTunnel(cawang, [-8503, 371, 3148]), "Malang", "a queue of 24 stopped cars");
   assert.equal(tollTunnel([-8497, 371, 3376], [676, 1, 23]), "Jakarta");
   assert.equal(tollTunnel(cawang, [2960, 1, -3030]), undefined);
   assert.equal(tollTunnel([2950, 1, -3050], [676, 1, 23]), undefined);
@@ -81,6 +83,19 @@ test("only the back row of an open jeep is for standing", () => {
   // Feet rest on the deck, 0.85 m above the ground.
   assert.ok(Math.abs(rideSeatPose(open, p, "me").y - 0.83 - 850.85) < 1e-6);
   assert.ok(rideSeatPose(hard, p, "me").y < rideSeatPose(open, p, "me").y);
+});
+
+test("jeep selfie follows the occupied side, excluding driver and seat transitions", () => {
+  const rider = { connectionId: "me", status: "active", seat: 0 };
+  const jeep = { model: "bromo-jeep", color: "#22272d", occupants: [rider] };
+  assert.equal(passengerCameraSide(jeep, "me"), 0);
+  for (const seat of [1, 2, 3, 4, 5]) {
+    rider.seat = seat;
+    assert.equal(passengerCameraSide(jeep, "me"), seat % 2 ? -1 : 1);
+  }
+  rider.transition = { phase: "exiting" };
+  assert.equal(passengerCameraSide(jeep, "me"), 0);
+  assert.equal(passengerCameraSide(jeep, "other"), 0);
 });
 
 test("Hardtop holds six. All driving centre lines support the whole vehicle and use the Blender grid", () => {
@@ -336,6 +351,8 @@ test("toll traffic keeps its lanes from Jakarta to Jemplang and back", async () 
       const turn = Math.abs(Math.atan2(Math.sin(a.yaw - b.yaw), Math.cos(a.yaw - b.yaw)));
       assert.ok(turn < 0.6, `spin at ${t}`);
       if (a.z > 2330) {
+        if (a.z >= 2900 && Math.cos(a.yaw) < 0)
+          assert.ok(a.x < -8505.5, "NPCs keep the arrival lane clear");
         // Left of the barrier in the driving direction, inside the painted edge.
         const side = (a.x + 8500) * Math.cos(a.yaw);
         assert.ok(side > 1.8 && side < 7.1, `lane ${side} at ${t}`);

@@ -72,6 +72,36 @@ export function vehicleGapAhead(a: VehiclePose, b: VehiclePose) {
     return Infinity;
   return Math.max(0, r.along - vehicleHalfLength(a) - projectedExtent(b, a.dx, a.dz));
 }
+/** Free travel before an NPC would crowd a player. Keep the brake on through a three-point turn. */
+export function driverClearance(
+  npc: VehiclePose,
+  vehicles: ReadonlyMap<string, VehiclePose>,
+  hold: { until: number },
+  now: number,
+  parking = false,
+) {
+  let free = Infinity;
+  for (const [id, car] of vehicles) {
+    if (!id.startsWith("ride-")) continue;
+    // In the lot, use the aisle's short stop distance to pass parked cars on a curve.
+    if (parking && Math.abs(car.speed) < 0.05) continue;
+    const gap = vehicleGapAhead(npc, car);
+    if (!Number.isFinite(gap)) continue;
+    const reversing = car.speed < -0.05;
+    const approaching = car.speed * (car.dx * npc.dx + car.dz * npc.dz) < -0.1;
+    if (gap < 1 || (reversing && gap < 9)) hold.until = now + 2.5;
+    const buffer = reversing || approaching ? 8 : car.speed < 1 ? 6 : 4;
+    free = Math.min(free, Math.max(0, gap - buffer));
+  }
+  return now < hold.until ? 0 : free;
+}
+
+/** Subtract the whole clock step while stopped, even on slow frames or a server clock correction. */
+export function trafficDelay(lag: number, elapsed: number, pace: number, catchUp: number) {
+  const dt = Math.min(0.1, Math.max(0, elapsed));
+  const extra = pace === 1 ? Math.min(Math.max(0, lag), dt * catchUp) : 0;
+  return lag + elapsed - dt * pace - extra;
+}
 /** Checks the intervening poses too, including remote traffic catching up after a network update. */
 export function vehicleSweepOverlaps(from: VehiclePose, to: VehiclePose, obstacle: VehiclePose) {
   const yaw = Math.atan2(from.dx, from.dz);

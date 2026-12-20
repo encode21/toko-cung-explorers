@@ -83,7 +83,7 @@ function load(path) {
   );
   return mod.exports;
 }
-const { photoCameraPose, photoCrop } = load("src/game/photo/photo-camera.ts");
+const { photoCameraPose, photoCrop, validSelfieAim } = load("src/game/photo/photo-camera.ts");
 const player = { x: 10, y: 0.83, z: 20 };
 const position = {},
   target = {};
@@ -129,7 +129,24 @@ const large = photoCrop(
 assert.equal(large.outputWidth, 1920);
 assert.equal(large.outputHeight, 960);
 
-const { usePhoto } = load("src/game/photo/photo-store.ts");
+for (const side of [-1, 1]) {
+  const position = {}, target = {};
+  photoCameraPose(player, 0, "selfie", 0, 0, position, target, side);
+  assert.ok((position.x - player.x) * side > 2);
+  assert.equal(target.x, player.x);
+  assert.equal(target.z, player.z);
+  for (const yaw of [-1.15, 0, 1.15]) {
+    photoCameraPose(player, 0, "selfie", yaw, 0, position, target, side, true);
+    assert.ok((position.x - player.x) * side < 0.3, "lens stays inside the window");
+    assert.ok(position.z > player.z + 0.55 && position.z < player.z + 0.8);
+  }
+}
+for (const invalid of [null, "pose", [1], [NaN, 0], [0, Infinity], [0, 1], [-2, 0]]) {
+  assert.equal(validSelfieAim(invalid), false);
+}
+const { usePhoto, localSelfie } = load("src/game/photo/photo-store.ts");
+assert.deepEqual(localSelfie(), [0, 0]);
+assert.ok(validSelfieAim(localSelfie()));
 const state = () => usePhoto.getState();
 const urls = [],
   revoked = [];
@@ -256,6 +273,7 @@ modes[0].props.onClick();
 assert.equal(state().mode, "selfie");
 modes[1].props.onClick();
 assert.equal(state().mode, "rear");
+assert.equal(localSelfie(), null);
 const zooms = children(nodes.find((n) => n.props?.className === "photo-camera-zoom")).filter(
   (n) => n.type === "button",
 );
@@ -280,6 +298,8 @@ focusFrame.props.onKeyDown({ key: "ArrowLeft", preventDefault() {}, stopPropagat
 assert.equal(state().yaw, 0.08);
 panel.props.onClose();
 assert.equal(sheet, "phone");
+PhotoCameraPanel({ passenger: true }).props.onClose();
+assert.equal(sheet, null);
 const disposePanel = effects[0]();
 disposePanel();
 assert.equal(state().ready, false);

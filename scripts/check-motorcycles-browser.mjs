@@ -72,7 +72,7 @@ try {
         Buffer.from(webp, "base64"),
       );
     } else {
-      await writeFile(`${thumbnails}/${motor.id}.png`, buffer);
+      await writeFile(`${thumbnails}/${model === "motorcycle" ? "vespa-lx" : motor.id}.png`, buffer);
     }
     images.push({ ...motor, data: buffer.toString("base64") });
     await page.evaluate(() => window.motorsQA.view(true));

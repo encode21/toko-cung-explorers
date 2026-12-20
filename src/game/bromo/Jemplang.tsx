@@ -3,7 +3,7 @@ import { Text } from "@react-three/drei";
 import { MeshStandardMaterial, PlaneGeometry } from "three";
 import { MountainLantern } from "../mountain/MountainLantern";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
-import { carBays, jeepBays } from "./jemplang-parking";
+import { carBays, jeepBays, visitorBays } from "./jemplang-parking";
 import { post } from "./model";
 import { contactShadowMaterial } from "../world/contact-shadows";
 import { postBuildings, postZ, stalls, tables } from "./places";
@@ -17,7 +17,7 @@ function surface(width: number, depth: number) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * width, (1 - uv.getY(i)) * depth);
   return g;
 }
-const lot = surface(82, 48),
+const lot = surface(82, 64),
   terrace = surface(66, 12);
 const asphalt = new MeshStandardMaterial({ color: "#575655", roughness: 0.95 });
 asphalt.onBeforeCompile = (shader) =>
@@ -25,7 +25,7 @@ asphalt.onBeforeCompile = (shader) =>
     shader,
     `
   vec2 lot = roadAt - vec2(43.,24.);
-  float edge = min(41.-abs(lot.x+2.),24.-abs(lot.y));
+  float edge = min(41.-abs(lot.x+2.),32.-abs(lot.y-8.));
   diffuseColor.rgb += vec3(.062,.043,.023)*(1.-smoothstep(.0,3.,edge));
   tracks = max(wheel(lot.x+3.,1.9),wheel(lot.y-5.,1.8));
   // Pedestrian crossing from the rental row to the counter.
@@ -61,7 +61,12 @@ const contacts: OutdoorPart[] = tables.map(([x, z]) => ({
 }));
 const paint: OutdoorPart[] = [],
   trim: OutdoorPart[] = [];
-for (const row of [carBays, jeepBays]) {
+trim.push(
+  { p: [24, 1.4, 40], s: [0.16, 2.8, 0.16], color: "#545951" },
+  { p: [24, 2.9, 40], s: [6, 1.25, 0.14], color: "#ede9d9" },
+  { p: [24, 2.9, 40], s: [5.86, 1.11, 0.16], color: "#155447" },
+);
+for (const row of [carBays, jeepBays, visitorBays]) {
   row.forEach(({ x, z, yaw }, i) => {
     for (const side of i ? [2] : [-2, 2])
       paint.push({
@@ -138,7 +143,7 @@ export function Jemplang() {
   return (
     <group name="Pos Jemplang" position={[post[0], 850, post[2]]}>
       <mesh
-        position={[-2, 0.054, 0]}
+        position={[-2, 0.054, 8]}
         rotation-x={-Math.PI / 2}
         material={asphalt}
         geometry={lot}
@@ -161,6 +166,9 @@ export function Jemplang() {
       />
       <OutdoorBatch items={paint} shadows={false} />
       <OutdoorBatch items={trim} />
+      <Text position={[24, 2.9, 39.9]} rotation-y={Math.PI} fontSize={0.51} color="#fffef5">
+        P · Pengunjung
+      </Text>
       <Text position={[3.55, 3.55, 24.88]} rotation-y={Math.PI} fontSize={0.57} color="#fffef5">
         Jakarta via GT Pakis
       </Text>

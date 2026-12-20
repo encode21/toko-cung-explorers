@@ -7,13 +7,15 @@ import { useGame } from "@/state/game-store";
 import { LodAvatar } from "../npc/LodAvatar";
 import { useRenderBudget } from "../engine/AdaptiveQuality";
 import { mobilityNow } from "../mobility/store";
+import { driverClearance, trafficDelay } from "../traffic/traffic-math";
+import { trafficVehicles } from "../traffic/traffic-runtime";
 import { useSceneTime } from "../time/scene-time";
 import { VEHICLE_DEFINITIONS, vehicleSeatAnchor } from "../vehicles/definitions";
-import { renderedVehicles } from "../vehicles/runtime";
+import { bromoVehicles } from "../vehicles/runtime";
 import { useAsset, usePaintable } from "./asset";
-import { convoy, convoyAt, convoyTravel, LOOP, CONVOY_SPEED } from "./convoy";
-import { BAY_HEADWAY, nearLot } from "./jemplang-parking";
-import { elevation, inBromo } from "./model";
+import { convoy, convoyAt, convoyTravel, jeepParking, LOOP, CONVOY_SPEED } from "./convoy";
+import { nearLot } from "./jemplang-parking";
+import { elevation } from "./model";
 import { parked, type JeepTop } from "./places";
 import { puff } from "./puff";
 import { dustStrength } from "./sand-material";
@@ -78,7 +80,10 @@ export function JeepFleet() {
       scan: 0,
       near: [] as number[],
       still: [] as number[],
-      lag: new Float32Array(convoy.length),
+      last: 0,
+      park: jeepParking(),
+      lag: new Float64Array(convoy.length),
+      holds: convoy.map(() => ({ until: 0 })),
       roll: new Float32Array(convoy.length),
       jeep: new T.Object3D(),
       wheel: new T.Object3D(),
@@ -91,14 +96,16 @@ export function JeepFleet() {
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.1);
     const s = state,
-      now = mobilityNow() / 1000;
+      next = mobilityNow() / 1000,
+      now = s.last || next;
+    s.last = next;
     const [px, , pz] = useGame.getState().playerPos;
     const reach = useRenderBudget.getState().tier === "LOW" ? 380 : 700;
     if (clock.elapsedTime >= s.scan) {
       s.scan = clock.elapsedTime + 0.5;
       s.near = convoy
         .map((jeep, i) => {
-          const p = convoyAt(convoyTravel(jeep, now) - s.lag[i]!, jeep.bay);
+          const p = convoyAt(convoyTravel(jeep, now - s.lag[i]!), jeep.bay);
           return [i, Math.hypot(p.x - px, p.z - pz)] as const;
         })
         .filter(([, d]) => d < reach)
@@ -107,10 +114,7 @@ export function JeepFleet() {
         .map(([i]) => i);
       s.still = parked.flatMap((p, i) => (Math.hypot(p.x - px, p.z - pz) < reach ? [i] : []));
     }
-    const blockers = [
-      { x: px, z: pz },
-      ...[...renderedVehicles.values()].filter((p) => inBromo(p.x, p.z)),
-    ];
+    const blockers = [{ x: px, z: pz }, ...bromoVehicles()];
     const batches = [body, far, hard, soft, rack, wheels];
     for (const mesh of batches) mesh.count = 0;
     const add = (mesh: T.InstancedMesh) => {
@@ -142,16 +146,19 @@ export function JeepFleet() {
       draw(p.top, p.paint, 0);
     }
     near.clear();
-    const ahead = new Map(s.near.map((i) => [i, convoyTravel(convoy[i]!, now) - s.lag[i]!]));
+    const ahead = new Map(s.near.map((i) => [i, convoyTravel(convoy[i]!, now - s.lag[i]!)]));
+    const assigned = s.park(ahead, blockers, s.lag);
     for (const i of s.near) {
       const jeep = convoy[i]!;
       const travel = ahead.get(i)!;
-      const p = convoyAt(travel, jeep.bay);
+      const bay = assigned.get(i) ?? jeep.bay;
+      const p = convoyAt(travel, Math.max(0, bay));
       const parking = nearLot(p);
       const fx = Math.sin(p.yaw),
         fz = Math.cos(p.yaw);
       // Wait for people and cars in the way, and for the jeep in front.
       const waits =
+        bay < 0 ||
         blockers.some((b) => {
           const along = (b.x - p.x) * fx + (b.z - p.z) * fz,
             across = Math.abs((b.x - p.x) * fz - (b.z - p.z) * fx);
@@ -160,19 +167,26 @@ export function JeepFleet() {
         [...ahead].some(([j, u]) => {
           if (j === i) return false;
           const gap = (((u - travel) % LOOP) + LOOP) % LOOP;
-          const headway = parking ? (jeep.bay === convoy[j]!.bay ? BAY_HEADWAY : 2.1) : 1.3;
+          const headway = parking ? 3.1 : 1.3;
           return gap < headway * CONVOY_SPEED;
         });
-      if (waits) s.lag[i] = s.lag[i]! + CONVOY_SPEED * dt;
-      else if (!parking) s.lag[i] = Math.max(0, s.lag[i]! - 3 * dt);
+      const room = driverClearance(
+        { ...p, y: elevation(p.x, p.z), dx: fx, dz: fz, halfWidth: 1.05, halfLength: 2.65 },
+        trafficVehicles,
+        s.holds[i]!,
+        clock.elapsedTime,
+        parking,
+      );
+      const pace = waits ? 0 : Math.min(1, room / 12);
+      s.lag[i] = trafficDelay(s.lag[i]!, next - now, pace, parking ? 0 : 0.3);
       const front = elevation(p.x + fx * 1.7, p.z + fz * 1.7),
         back = elevation(p.x - fx * 1.7, p.z - fz * 1.7);
       const pitch = -Math.atan2(front - back, 3.4),
         y = (front + back) / 2;
       s.jeep.position.set(p.x, y, p.z);
       s.jeep.rotation.set(pitch, p.yaw, 0);
-      const moving = !waits && p.speed > 0;
-      if (moving) s.roll[i] = (s.roll[i]! + (p.speed * dt) / RADIUS) % (Math.PI * 2);
+      const moving = pace > 0 && p.speed > 0;
+      if (moving) s.roll[i] = (s.roll[i]! + (p.speed * dt * pace) / RADIUS) % (Math.PI * 2);
       draw(jeep.top, jeep.paint, s.roll[i]!);
       near.set(i, { x: p.x, y, z: p.z, yaw: p.yaw, pitch, moving });
     }

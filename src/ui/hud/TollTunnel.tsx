@@ -17,12 +17,18 @@ export function TollTunnel({
   const exit = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ready || !exit.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const fade = exit.current.animate([{ transform: "scale(1)" }, { transform: "scale(25)" }], {
-      duration: 430,
-      easing: "ease-in",
-      fill: "forwards",
-      delay: Math.max(0, since + minMs - Date.now() - 450),
-    });
+    const fade = exit.current.animate(
+      [
+        { transform: "scale(0.18)", opacity: 0 },
+        { transform: "scale(1)", opacity: 1 },
+      ],
+      {
+        duration: 430,
+        easing: "ease-in",
+        fill: "forwards",
+        delay: Math.max(0, since + minMs - Date.now() - 450),
+      },
+    );
     return () => fade.cancel();
   }, [ready, since, minMs]);
   return (
@@ -56,33 +62,38 @@ export function TollTunnel({
           <use href="#toll-side" />
           <use href="#toll-side" transform="translate(240) scale(-1 1)" />
         </svg>
-        {Array.from({ length: 16 }, (_, i) => (
-          <svg
-            key={i}
-            viewBox="0 0 240 120"
-            className="toll-rib"
-            style={{ animationDelay: `-${i * 0.4}s` }}
-          >
-            <path
-              d="M26 95V26L56 4H184L214 26V95"
-              fill="none"
-              stroke="#121d2c"
-              strokeWidth="2.5"
-              opacity=".54"
+        <svg viewBox="0 0 240 120" className="toll-ribs">
+          <defs>
+            <g id="toll-rib">
+              <path
+                d="M26 95V26L56 4H184L214 26V95"
+                fill="none"
+                stroke="#121d2c"
+                strokeWidth="2.5"
+                opacity=".54"
+              />
+              <path
+                d="M27 95V27L56 6H184L213 27V95"
+                fill="none"
+                stroke="#e6ffff"
+                strokeWidth=".55"
+                opacity=".34"
+              />
+              <path d="M51 11H69M171 11H189" stroke="#b0f1ff" strokeWidth="7" opacity=".16" />
+              <path d="M51 11H69M171 11H189" stroke="#fffbe7" strokeWidth="2.6" />
+              <path d="M30 71L45 69M210 71L195 69" stroke="#bbfff5" strokeWidth="2.4" />
+              <path d="M119 88H121L121.6 99H118.4Z" fill="#eaf0f2" />
+            </g>
+          </defs>
+          {/* A single moving layer. After one interval each arch takes its neighbour's place. */}
+          {Array.from({ length: 8 }, (_, i) => (
+            <use
+              key={i}
+              href="#toll-rib"
+              transform={`translate(120 60) scale(${1.9 / 1.65 ** i}) translate(-120 -60)`}
             />
-            <path
-              d="M27 95V27L56 6H184L213 27V95"
-              fill="none"
-              stroke="#e6ffff"
-              strokeWidth=".55"
-              opacity=".34"
-            />
-            <path d="M51 11H69M171 11H189" stroke="#b0f1ff" strokeWidth="7" opacity=".16" />
-            <path d="M51 11H69M171 11H189" stroke="#fffbe7" strokeWidth="2.6" />
-            <path d="M30 71L45 69M210 71L195 69" stroke="#bbfff5" strokeWidth="2.4" />
-            <path d="M119 88H121L121.6 99H118.4Z" fill="#eaf0f2" />
-          </svg>
-        ))}
+          ))}
+        </svg>
       </div>
       <div role="status" className="toll-destination">
         <ArrowUp strokeWidth={3} />
@@ -92,7 +103,8 @@ export function TollTunnel({
         </div>
         <ArrowUp strokeWidth={3} />
       </div>
-      <div ref={exit} className="toll-daylight" aria-hidden="true" />
+      <div className="toll-daylight" aria-hidden="true" />
+      <div ref={exit} className="toll-exit" aria-hidden="true" />
     </>
   );
 }

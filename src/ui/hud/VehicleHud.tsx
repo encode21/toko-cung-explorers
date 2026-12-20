@@ -3,7 +3,8 @@ import { inBromo } from "@/game/bromo/model";
 import { vehiclePerformance } from "@/game/vehicles/performance";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
-import { Car, Flame, KeyRound, Megaphone, SwitchCamera, Users } from "lucide-react";
+import { useHud } from "@/state/hud-store";
+import { Camera, Car, Flame, KeyRound, Megaphone, SwitchCamera, Users } from "lucide-react";
 import { useMobility, mobilityCommand } from "@/game/mobility/store";
 import { useCarControls } from "@/game/vehicles/car-controls";
 import { CarPedals, CarWheel, IgnitionKey, SteeringButtons } from "./CarControls";
@@ -237,10 +238,8 @@ function VehicleDriveControls({
   const exitLabel = bike ? "Turun dari motor (F)" : "Buka pintu dan turun (F)";
   const gauge = driver && <Speedometer rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1} />;
 
-  // Keep the keyboard listener and the instruments on desktop. The touch
-  // controls should not be focusable or take mouse input there.
-  if (!touch) {
-    if (!driver) return null;
+  // Drivers use the keyboard on desktop. Passengers have the same photo and exit actions on both.
+  if (!touch && driver) {
     return (
       <div className="vehicle-instruments">
         {gauge}
@@ -302,6 +301,17 @@ function VehicleDriveControls({
         </div>
       )}
       <div className="vehicle-drive-buttons">
+        {!driver && (
+          <button
+            type="button"
+            className="mobile-action-disc vehicle-drive-action vehicle-selfie"
+            aria-label="Selfie penumpang"
+            title="Selfie"
+            onClick={() => useHud.getState().setSheet("camera")}
+          >
+            <Camera aria-hidden />
+          </button>
+        )}
         {sport && (
           <button
             type="button"

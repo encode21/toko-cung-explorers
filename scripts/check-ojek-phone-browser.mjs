@@ -63,7 +63,7 @@ try {
       });
       window.ojekServer = {
         motors: [
-          { id: "bebek", name: "Skupi", price: 250000, fare_percent: 100 },
+          { id: "bebek", name: "Vespa LX 125", price: 250000, fare_percent: 100 },
           { id: "matic", name: "PCX", price: 500000, fare_percent: 120 },
           { id: "touring", name: "Sport", price: 1200000, fare_percent: 145 },
         ],
@@ -181,7 +181,7 @@ try {
         await page.getByRole("button", {name:"Motor", exact:true}).click();
         const dealer = page.getByRole("region", {name:"Dealer Motor"});
         await dealer.waitFor();
-        for (const name of ["Skupi", "PCX", "Sport"]) {
+        for (const name of ["Vespa LX 125", "PCX", "Sport"]) {
           const img = dealer.getByAltText(`Model ${name} di game`);
           await img.scrollIntoViewIfNeeded();
           await img.evaluate(img => img.decode());

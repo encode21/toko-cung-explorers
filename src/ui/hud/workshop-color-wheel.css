@@ -1,0 +1,97 @@
+.workshop-color-heading,
+.workshop-color-wheel,
+.workshop-rim-palette {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.workshop-rim-palette .wheel-colors {
+  flex: 1;
+}
+.workshop-wheel-button,
+.workshop-color-wheel > div button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #116477;
+  background: #e0f5f5;
+}
+.workshop-color-heading .workshop-wheel-button {
+  padding: 0 12px;
+}
+.workshop-wheel-button i,
+.workshop-color-wheel .workshop-spectrum {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, white, transparent),
+    conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  box-shadow:
+    0 0 0 2px white,
+    0 1px 5px #79584d40;
+}
+.workshop-wheel-button i {
+  width: 25px;
+  height: 25px;
+}
+.workshop-color-wheel {
+  gap: 16px;
+  padding: 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.workshop-color-wheel .workshop-spectrum {
+  position: relative;
+  width: min(54%, 34dvh, 202px);
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: crosshair;
+}
+.workshop-spectrum span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  border: 3px solid white;
+  box-shadow:
+    0 0 0 1px #35190ca8,
+    0 2px 5px #35190c80;
+}
+.workshop-color-wheel > div {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.workshop-color-wheel input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  background: transparent center / 100% 12px no-repeat;
+  accent-color: #167489;
+  appearance: none;
+}
+.workshop-color-wheel input::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 24px;
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 1px 4px #35190c80;
+}
+@media (max-height: 500px) {
+  .workshop-color-wheel {
+    padding: 6px;
+  }
+  .workshop-screen .garasi-detail:has(.workshop-color-wheel) {
+    gap: 4px;
+    padding-block: 8px;
+  }
+}

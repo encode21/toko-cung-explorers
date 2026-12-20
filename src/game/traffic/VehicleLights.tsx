@@ -199,6 +199,7 @@ export function VehicleLights({
       <>
         <group ref={root} name="VehicleHeadlights" position={[0, y, z]} />
         <MotorcycleBody
+          setup={setup}
           animate={carMotion}
           model={kind}
           color={color}

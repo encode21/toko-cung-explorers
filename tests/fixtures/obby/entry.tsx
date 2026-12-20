@@ -62,6 +62,7 @@ import { ActionProjection } from "@/game/interactions/ActionProjection";
 import { QuestGuidance } from "@/game/core/QuestGuidance";
 import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
 import { ConcertSet } from "@/game/club/VenueSet";
+import { PhotoCapture } from "@/game/photo/PhotoCapture";
 import { Hud } from "@/ui/hud/Hud";
 import { MobileControls } from "@/ui/hud/MobileControls";
 import { GameplayHudLayer } from "@/ui/hud/GameplayHudLayer";
@@ -336,6 +337,7 @@ function Fixture() {
           </Physics>
         </Suspense>
         <ActionProjection />
+        {mobilityFixture && <PhotoCapture />}
       </Canvas>
       {bromoTrip && new URLSearchParams(location.search).has("toll") && <TollPreview />}
       <GameplayHudLayer panels={<QuestCompleteOverlay />}>

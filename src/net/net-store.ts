@@ -5,6 +5,7 @@ import type { AvatarConfig } from "@/identity/avatar";
 import type { FishTrophy } from "@/game/fishing/model";
 
 export interface RemoteState {
+  selfie?: import("@/game/photo/photo-camera").SelfieAim | null;
   gangId?: number | null;
   mountainOutfit?: MountainOutfitId | null;
   summitBoard?: boolean;

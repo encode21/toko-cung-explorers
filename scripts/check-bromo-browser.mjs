@@ -35,6 +35,28 @@ export async function checkTrip(context, port, output) {
     );
     const raptor = process.argv.includes("--raptor");
     const jemplang = process.argv.includes("--jemplang");
+    async function checkSelfie(name) {
+      await rider.bringToFront();
+      const button = rider.getByRole("button", { name: "Selfie penumpang" });
+      await button.click();
+      const shutter = rider.locator(".photo-shutter:enabled");
+      await shutter.waitFor();
+      await rider.screenshot({ path: output + "/selfie-" + name + ".png" });
+      assert.ok(await rider.evaluate(() => {
+        const player = window.three.scene.getObjectByName("Player");
+        return player && !player.getObjectByName("SelfieStick");
+      }));
+      await page.bringToFront();
+      await page.waitForFunction(() => window.three.scene.getObjectByName("SelfieStick")?.visible);
+      await page.screenshot({ path: output + "/tongsis-" + name + ".png" });
+      await rider.bringToFront();
+      await shutter.click();
+      await rider.locator("[data-photo-frame] img").waitFor();
+      await rider.getByRole("button", { name: "Tutup kamera" }).click();
+      await button.waitFor();
+      await page.bringToFront();
+      await page.waitForFunction(() => !window.three.scene.getObjectByName("SelfieStick"));
+    }
     async function checkButtonSize(buttons) {
       const sizes = await buttons.evaluateAll((items) =>
         items.map((b) => [b.offsetWidth, b.offsetHeight]),
@@ -55,11 +77,11 @@ export async function checkTrip(context, port, output) {
       await checkButtonSize(p.locator(".bromo-trip button"));
     }
     let { vehicle: id } = await page.evaluate(
-      (raptor) =>
-        fetch("/mobility-api/qa/bromo", { method: "POST", body: JSON.stringify({ raptor }) }).then(
+      (options) =>
+        fetch("/mobility-api/qa/bromo", { method: "POST", body: JSON.stringify(options) }).then(
           (r) => r.json(),
         ),
-      raptor,
+      { raptor, blocked: toll },
     );
     // The fixture has no wallet for tolls, so mark the booth as paid.
     const source = (file) => "/@fs" + new URL("../src/game/" + file, import.meta.url).pathname;
@@ -118,6 +140,7 @@ export async function checkTrip(context, port, output) {
         await rider.getByRole("button", { name: "Belakang kiri (berdiri)", exact: true }).click();
         await seated(id, 2);
         if (checkSeats) {
+          await checkSelfie("jip");
           await rider.bringToFront();
           await rider.locator(".vehicle-passenger").waitFor();
           const input = await context.newCDPSession(rider);
@@ -218,7 +241,18 @@ export async function checkTrip(context, port, output) {
       for (const p of [page, rider]) {
         await p.locator("[data-travel-loader]").waitFor({ state: "hidden" });
         assert.deepEqual(await p.evaluate(() => window.crossings), ["Malang"]);
+        const arrival = await p.evaluate((id) => {
+          const vehicles = window.mobility.getState().vehicles;
+          const car = vehicles.find((v) => v.id === id);
+          const parked = vehicles.find((v) => v.id !== id && v.pose.x === -8503);
+          return [car.pose.z, parked?.pose.z, car.occupants.length, window.game.getState().playerPos[2]];
+        }, id);
+        assert.equal(arrival[1], 3340);
+        assert.ok(arrival[0] <= arrival[1] - 8, "Free arrival ahead of the stopped car");
+        assert.equal(arrival[2], 2);
+        assert.ok(Math.abs(arrival[3] - arrival[0]) < 3, "Both seats use the server arrival");
       }
+      await checkSelfie("tol");
       await returnDrive();
       for (const p of [page, rider]) {
         await p.locator("[data-travel-loader]").waitFor({ state: "hidden" });

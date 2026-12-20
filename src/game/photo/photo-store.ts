@@ -1,5 +1,14 @@
 import { create } from "zustand";
-import type { PhotoMode } from "./photo-camera";
+import { useHud } from "@/state/hud-store";
+import type { PhotoMode, SelfieAim } from "./photo-camera";
+
+/** Cosmetic pose only. Images and capture state stay on the photographer's device. */
+export function localSelfie(): SelfieAim | null {
+  const { mode, yaw, pitch } = usePhoto.getState();
+  return useHud.getState().sheet === "camera" && mode === "selfie"
+    ? [Math.round(yaw * 100) / 100, Math.round(pitch * 100) / 100]
+    : null;
+}
 
 interface PhotoState {
   mode: PhotoMode;

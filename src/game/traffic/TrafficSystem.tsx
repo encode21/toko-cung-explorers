@@ -41,6 +41,8 @@ import {
   atTrafficHeight,
   impactVelocity,
   canImpact,
+  driverClearance,
+  vehicleGapAhead,
 } from "./traffic-math";
 import {
   trafficActors,
@@ -49,7 +51,6 @@ import {
   incidentTrafficZones,
   solidTrafficBlocked,
 } from "./traffic-runtime";
-import { vehicleGapAhead } from "./traffic-math";
 import {
   followDistance,
   getSyncedVehicle,
@@ -108,6 +109,7 @@ function VehicleController({
   const pendingSpawn = useRef(true);
   const retryAt = useRef(0);
   const watch = useRef({ x: initial.x, z: initial.z, seconds: 0 });
+  const yieldToDriver = useRef({ until: 0 });
   const distance = useRef(offset),
     speed = useRef(0),
     brakeUntil = useRef(0),
@@ -290,9 +292,16 @@ function VehicleController({
       const previousDistance = distance.current;
       distance.current = followDistance(distance.current, synced.distance, total, dt);
       speed.current = synced.speed;
+      const from = {
+        ...samplePath(route.points, previousDistance),
+        speed: speed.current,
+        ...footprint,
+      };
+      const room = driverClearance(from, trafficVehicles, yieldToDriver.current, now);
       if (
+        distance.current - previousDistance > room ||
         solidTrafficBlocked(
-          { ...samplePath(route.points, previousDistance), speed: speed.current, ...footprint },
+          from,
           { ...samplePath(route.points, distance.current), speed: speed.current, ...footprint },
           id,
         )
@@ -405,8 +414,14 @@ function VehicleController({
     }
     if (delivery && phase === "loading") target = 0;
     if (now < brakeUntil.current) target = 0;
+    const room = driverClearance(pose, trafficVehicles, yieldToDriver.current, now);
+    const driverLimit = Math.sqrt(12 * room);
+    if (driverLimit < target) {
+      target = driverLimit;
+      queueHold = true;
+    }
     for (const [otherId, v] of trafficVehicles) {
-      if (otherId === id) continue;
+      if (otherId === id || otherId.startsWith("ride-")) continue;
       const limit = Math.sqrt(12 * Math.max(0, vehicleGapAhead(pose, v) - 0.8));
       if (limit < target) {
         target = limit;
@@ -521,8 +536,9 @@ function VehicleController({
     if (target === 0 && speed.current > 1 && now >= brakeUntil.current)
       trafficAudio.emit("brake", pose);
     speed.current = approachSpeed(speed.current, target, dt);
-    const advance = Math.min(speed.current * dt, signalGap, junctionGap);
-    if (advance >= Math.min(signalGap, junctionGap)) speed.current = 0;
+    const stop = Math.min(signalGap, junctionGap, room);
+    const advance = Math.min(speed.current * dt, stop);
+    if (advance >= stop) speed.current = 0;
     const nextDistance = Math.min(total, distance.current + advance);
     if (
       solidTrafficBlocked(

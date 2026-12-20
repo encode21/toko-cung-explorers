@@ -9,7 +9,7 @@ import {
   BRAKE_KITS,
   brakePath,
   STOCK_TUNING,
-  supportsTuning,
+  supportsRims,
   getWheelSizes,
   sameWheelSize,
   STOCK_SIZE,
@@ -62,7 +62,7 @@ export function useWheelSetup(
   model: VehicleKind | null,
   tuning?: VehicleTuning,
 ): WheelSetup | undefined {
-  const choice = model && tuning && supportsTuning(model) ? tuning : STOCK_TUNING;
+  const choice = model && tuning && supportsRims(model) ? tuning : STOCK_TUNING;
   const { rim, rimColor, caliperColor, brakeKit, height } = choice;
   const { front, rear } = getWheelSizes(choice);
   const { source } = useRim(rim);

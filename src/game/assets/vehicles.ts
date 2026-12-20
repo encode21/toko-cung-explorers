@@ -13,6 +13,7 @@ import { VEHICLE_DEFINITIONS, vehicleBase, type VehicleKind } from "../vehicles/
 export { VEHICLE_SIZE, type VehicleKind } from "../vehicles/definitions.ts";
 export interface VehiclePart extends AssetPart {
   wheel?: number;
+  rim?: boolean;
   door?: number;
   detail?: boolean;
   npc?: boolean;

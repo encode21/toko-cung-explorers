@@ -234,7 +234,7 @@ test("Equipping or cancelling never consumes seed. Sowing uses one per empty plo
 test("Walk-in display uses owned vehicles, respects saved paint and rotates the collection", () => {
   const data = {
     garasi: {
-      motor: { id: "bebek", name: "Skupi" },
+      motor: { id: "bebek", name: "Vespa LX 125" },
       owned: [
         { kind: "car", itemId: "gtr" },
         { kind: "showroom", itemId: "cung-velocity" },

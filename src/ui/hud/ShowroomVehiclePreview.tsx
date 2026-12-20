@@ -236,10 +236,10 @@ function VehicleScene({
       (focus === "rim" || focus === "rear-rim") &&
       roadModel &&
       VEHICLE_DEFINITIONS[roadModel].wheels.find(
-        ([wx, , wz]) => wx > 0 && (focus === "rear-rim" ? wz < 0 : wz > 0),
+        ([wx, , wz]) => wx >= 0 && (focus === "rear-rim" ? wz < 0 : wz > 0),
       );
     if (wheel && roadModel) {
-      const radius = VEHICLE_DEFINITIONS[roadModel].wheelRadius;
+      const radius = wheel[1];
       frame.target.set(...wheel);
       frame.target.y +=
         (radius * (setup?.wheelSizes?.[focus === "rear-rim" ? "rear" : "front"].wheelSize ?? 0)) /
@@ -365,19 +365,21 @@ export function ShowroomVehiclePreview({
 }) {
   const [x, y, z] = cameraOffset(model);
   const baseYaw = Math.atan2(x, z);
+  // The generated front brake sits on +X. Inspect the unobstructed face.
+  const rimSide = model && hasMotorcycleBody(model) && model !== "cung-eclipse" ? -1 : 1;
   const basePitch = Math.atan2(y, Math.hypot(x, z));
   const initialView: View = {
     yaw:
       focus === "rear-rim"
         ? 1.82 - baseYaw
         : focus === "rim"
-          ? 1.32 - baseYaw
+          ? rimSide * 1.32 - baseYaw
           : focus === "side"
             ? 1.51 - baseYaw
             : focus === "default" && damage
               ? Math.atan2(damage.x, damage.z) - baseYaw
               : variant === "workshop" && focus === "car"
-                ? 1.04 - baseYaw
+                ? rimSide * 1.04 - baseYaw
                 : 0,
     pitch:
       focus === "rim" || focus === "rear-rim"
@@ -428,13 +430,14 @@ export function ShowroomVehiclePreview({
       setPreview((current) => {
         const view = adjust(current.view);
         if (current.focus === "rim" || current.focus === "rear-rim") {
-          view.yaw = Math.max(0.42 - baseYaw, Math.min(2.72 - baseYaw, view.yaw));
+          const angle = (view.yaw + baseYaw) * rimSide;
+          view.yaw = rimSide * Math.max(0.42, Math.min(2.72, angle)) - baseYaw;
           view.pitch = Math.max(-0.07 - basePitch, Math.min(0.45 - basePitch, view.pitch));
         }
         return { ...current, view };
       });
     },
-    [baseYaw, basePitch],
+    [baseYaw, basePitch, rimSide],
   );
   const zoomBy = useCallback(
     (factor: number) => updateView((view) => ({ ...view, zoom: clampZoom(view.zoom * factor) })),

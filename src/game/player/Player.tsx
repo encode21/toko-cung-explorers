@@ -9,7 +9,7 @@ import { gravel } from "@/game/bromo/track";
 import { useWorkshop, workshopCamera } from "@/game/vehicles/workshop";
 import { monasStop } from "@/game/venues/monas-lift";
 import { basketballCamera } from "@/game/venues/basketball-motion";
-import { siteAt, ALL_SITES } from "@/game/venues/layout";
+import { racketCamera, siteAt, ALL_SITES } from "@/game/venues/layout";
 import {
   courtFrame,
   useSports,
@@ -48,7 +48,13 @@ import { CHASE_PITCH, chaseCarSize, setChaseView } from "./chase-camera";
 import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
 import { useGameSettings } from "@/state/game-settings";
-import { bikeModel, rideAnimation, vehicleTransitioning } from "@/game/vehicles/model";
+import {
+  bikeModel,
+  hasCabin,
+  rideAnimation,
+  standsInJeep,
+  vehicleTransitioning,
+} from "@/game/vehicles/model";
 import { boardingDoor, transitionProgress } from "@/game/vehicles/boarding";
 import { BoardingCamera } from "./boarding-camera";
 import { mobilityNow } from "@/game/mobility/store";
@@ -73,7 +79,7 @@ import {
   vehicleJumps,
   remoteVehiclePose,
 } from "@/game/vehicles/runtime";
-import { rideSeatPose, type RidePose } from "@/game/vehicles/model";
+import { passengerCameraSide, rideSeatPose, type RidePose } from "@/game/vehicles/model";
 /** @jsxImportSource @/game/jsx */
 import { sendTruckInput, requestMission } from "@/game/missions/runtime";
 import { truckPhysics, renderedTruck } from "@/game/missions/truck-state";
@@ -153,7 +159,6 @@ import { useControls } from "@/game/player/control-state";
 import { useGame, type NearbyTarget } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { usePhoto } from "@/game/photo/photo-store";
-import { SelfieStick } from "@/game/photo/SelfieStick";
 import { BROMO_SEATS, isBromoSeat } from "@/game/bromo/places";
 import { MOUNTAIN_SEATS } from "@/game/mountain/seats";
 import { MountainSummitBoard } from "@/game/mountain/MountainSummitBoard";
@@ -548,6 +553,65 @@ export function Player() {
   }, [clock, drive, keys]);
 
   const gaze = useMemo(createCraterGaze, []);
+  const cameraOpen = useHud((s) => s.sheet === "camera");
+  const selfieMode = usePhoto((s) => s.mode === "selfie");
+  function aimPhoto(
+    p: { x: number; y: number; z: number },
+    heading: number,
+    side = 0,
+    rideId?: string,
+    inCabin = false,
+  ) {
+    const photo = usePhoto.getState();
+    const v = scratch.current;
+    if (visual.current) visual.current.visible = photo.mode === "selfie";
+    photoCameraPose(
+      p,
+      heading,
+      photo.mode,
+      photo.yaw,
+      photo.pitch,
+      v.ideal,
+      v.focus,
+      side,
+      inCabin,
+    );
+    // Selfie uses the same collision hull as the gameplay orbit camera.
+    if (photo.mode === "selfie" && !inCabin) {
+      v.toCam.copy(v.ideal).sub(v.focus);
+      const distance = v.toCam.length();
+      v.toCam.normalize();
+      const obstruction = world.castShape(
+        v.focus,
+        cameraRotation,
+        v.toCam,
+        cameraShape,
+        0,
+        distance,
+        true,
+        undefined,
+        undefined,
+        undefined,
+        body.current ?? undefined,
+        (collider) => {
+          const data = collider.parent()?.userData as
+            { cameraPassThrough?: boolean; rideId?: string } | undefined;
+          return !data?.cameraPassThrough && (!rideId || data?.rideId !== rideId);
+        },
+      );
+      if (obstruction)
+        v.ideal
+          .copy(v.focus)
+          .addScaledVector(
+            v.toCam,
+            Math.max(CAM_MIN_DIST, obstruction.time_of_impact - CAM_COLLIDE_BIAS),
+          );
+    }
+    camera.position.copy(v.ideal);
+    camera.lookAt(v.focus);
+    if (!photo.ready) usePhoto.setState({ ready: true });
+  }
+
   useFrame(gaze.restore, -2);
   useFrame(({ clock, size }, rawDelta) => {
     gaze.set(0, 0);
@@ -1029,8 +1093,9 @@ export function Player() {
           camera.lookAt(lookAt.current);
           trackingMatch.current = true;
         } else {
-          camera.position.set(ox, 11.5, oz + sign * 19);
-          camera.lookAt(ox, 0, oz);
+          const view = racketCamera(visitSite.sport, sign);
+          camera.position.set(ox, view.height, oz + view.z);
+          camera.lookAt(ox, 0, oz + view.focusZ);
         }
         syncTimer.current += delta;
         if (syncTimer.current > 0.12) {
@@ -1342,6 +1407,7 @@ export function Player() {
       }
       // Keep a current chase pose for an immediate cut back. Never sweep or shake
       // the driver's eyes through the windscreen, even during a collision.
+      if (drives && useHud.getState().sheet === "camera") useHud.getState().setSheet(null);
       if (cabin && ridingVehicle && camera instanceof THREE.PerspectiveCamera) {
         boardingCamera.reset();
         impactCamera.at = -Infinity;
@@ -1456,12 +1522,20 @@ export function Player() {
           bikeModel(ridingVehicle.model) ? anchor : undefined,
           bikeFalls.get(ridingVehicle.id)?.exits[1],
         );
+      if (ridingVehicle && useHud.getState().sheet === "camera") {
+        const side = passengerCameraSide(ridingVehicle, playerId);
+        if (side && seat) {
+          const inCabin = hasCabin(ridingVehicle.model) && !standsInJeep(ridingVehicle, seat.seat);
+          aimPhoto(anchor, anchor.ry, side, ridingVehicle.id, inCabin);
+        } else useHud.getState().setSheet(null);
+      }
       return;
     }
     if (rideMotion.current) pitch.current = CAM_PITCH;
     rideMotion.current = null;
     updateRideAudio(null, delta);
     if (lastVehicle.current) {
+      if (useHud.getState().sheet === "camera") useHud.getState().setSheet(null);
       boardingCamera.reset();
       boardingOrigin.current = undefined;
       const old = lastVehicle.current;
@@ -2505,51 +2579,7 @@ export function Player() {
     const photoActive = useHud.getState().sheet === "camera";
     if (crater && !locked && !photoActive && !avatarAnimation.current && !danceFor(connectionId))
       gaze.set(viewPitch, crater);
-    const photo = usePhoto.getState();
-    if (visual.current) visual.current.visible = !(photoActive && photo.mode === "rear");
-    if (photoActive) {
-      photoCameraPose(
-        p,
-        visual.current?.rotation.y ?? 0,
-        photo.mode,
-        photo.yaw,
-        photo.pitch,
-        v.ideal,
-        v.focus,
-      );
-      // Selfie uses the same collision hull as the gameplay orbit camera.
-      if (photo.mode === "selfie") {
-        v.toCam.copy(v.ideal).sub(v.focus);
-        const distance = v.toCam.length();
-        v.toCam.normalize();
-        const obstruction = world.castShape(
-          v.focus,
-          cameraRotation,
-          v.toCam,
-          cameraShape,
-          0,
-          distance,
-          true,
-          undefined,
-          undefined,
-          undefined,
-          rb,
-          (collider) =>
-            !(collider.parent()?.userData as { cameraPassThrough?: boolean } | undefined)
-              ?.cameraPassThrough,
-        );
-        if (obstruction)
-          v.ideal
-            .copy(v.focus)
-            .addScaledVector(
-              v.toCam,
-              Math.max(CAM_MIN_DIST, obstruction.time_of_impact - CAM_COLLIDE_BIAS),
-            );
-      }
-      camera.position.copy(v.ideal);
-      camera.lookAt(v.focus);
-      if (!photo.ready) usePhoto.setState({ ready: true });
-    }
+    if (photoActive) aimPhoto(p, visual.current?.rotation.y ?? 0);
 
     if (useBromoTrip.getState().panorama && !photoActive) {
       camera.position.set(-5590, 1263, -9620);
@@ -2660,7 +2690,7 @@ export function Player() {
         <group name="CharacterVisual" ref={avatarVisual} scale={1}>
           <BaseAvatarV2
             playerAvatar
-            selfieCamera
+            selfieCamera={cameraOpen && selfieMode}
             sportPose={gaze.apply}
             avatar={avatar}
             mountainOutfit={activeOutfit}
@@ -2671,7 +2701,6 @@ export function Player() {
             groundToWorld
           />
         </group>
-        <SelfieStick />
         <Flashlight />
         <MountainSummitBoard />
         <HeldFish />

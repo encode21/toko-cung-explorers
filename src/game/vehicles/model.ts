@@ -92,6 +92,12 @@ export function vehicleFor(vehicles: RideVehicle[], id: string) {
 export function vehicleTransitioning(v: RideVehicle) {
   return v.occupants.some((s) => s.transition && s.transition.phase !== "seated");
 }
+/** A passenger shoots out of their own window. Centre-line pillions use the right side. */
+export function passengerCameraSide(v: RideVehicle, id: string) {
+  const seat = v.occupants.find((s) => s.connectionId === id && s.status === "active");
+  if (!seat || !seat.seat || (seat.transition && seat.transition.phase !== "seated")) return 0;
+  return VEHICLE_DEFINITIONS[v.model].seats[seat.seat]!.cushion[0] < 0 ? -1 : 1;
+}
 export function rideAnimation(v: RideVehicle, id: string, now: number) {
   const s = v.occupants.find((s) => s.connectionId === id)!;
   const passenger = standsInJeep(v, s.seat) ? ("Idle" as const) : ("RidePassenger" as const);

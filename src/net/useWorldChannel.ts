@@ -38,6 +38,7 @@ import { useProfile } from "@/identity/profile-store";
 import { refreshRemoteProfile } from "./profile-sync";
 import { useGame } from "@/state/game-store";
 import { getLocalNetAnim, getLocalTrophy } from "./local-pose";
+import { localSelfie } from "@/game/photo/photo-store";
 import type { PlayerProfile } from "@/identity/profile-store";
 import {
   handleSocialAction,
@@ -113,6 +114,7 @@ function presencePayload() {
       z: playerPos[2],
       ry: playerYaw,
       anim: getLocalNetAnim(),
+      selfie: localSelfie(),
       trophy: getLocalTrophy(),
       seatId: sittingBenchId,
       ...localLrtRider(),

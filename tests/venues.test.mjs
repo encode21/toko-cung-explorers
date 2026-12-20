@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SITES, siteAt, atGate, HABITATS } from "../src/game/venues/layout.ts";
+import { PerspectiveCamera, Vector3 } from "three";
+import { racketCamera, SITES, siteAt, atGate, HABITATS } from "../src/game/venues/layout.ts";
 import { servicePose } from "../src/game/vehicles/workshop.ts";
 import { BUILDING_LOTS } from "../src/game/world/outdoor-layout.ts";
 import { MONAS, inMonasMuseum, WORKSHOPS } from "../src/game/world/expansion-plan.ts";
@@ -96,4 +97,27 @@ test("six animated Ragunan habitats work in both detail settings and pause witho
         rig.dispose();
       }
     }
+});
+
+test("both PvP cameras clear the back posts and frame the full playable area", () => {
+  for (const site of SITES.filter((s) => ["padel", "tennis"].includes(s.sport))) {
+    const tennis = site.sport === "tennis";
+    for (const side of [-1, 1]) {
+      const view = racketCamera(site.sport, side);
+      for (const field of site.fields)
+        assert(Math.abs(field.z + view.z) < site.depth / 2 - 1, site.key);
+      const camera = new PerspectiveCamera(58, 4 / 3, 0.1, 100);
+      camera.position.set(0, view.height, view.z);
+      camera.lookAt(0, 0, view.focusZ);
+      camera.updateMatrixWorld();
+      for (const z of [-1, 1]) {
+        for (const y of [0, 1.9]) {
+          const point = new Vector3(tennis ? 6.99 : 4.68, y, z * (tennis ? 13.9 : 9.65)).project(
+            camera,
+          );
+          assert(Math.abs(point.x) < 1 && point.y > -1 && point.y < 0.66, site.key);
+        }
+      }
+    }
+  }
 });

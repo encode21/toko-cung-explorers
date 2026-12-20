@@ -4,7 +4,7 @@ Nine parked vehicles per room on the current client (six on legacy builds) use t
 
 ## Play
 
-Approach an empty parked vehicle and choose **Naik** or press F/E. Skupi, PZX and Kawazaki ZX20 have one passenger seat; hatchback, MPV, pickup and angkot have three. The driver selects a nearby player and sends **Ajak bonceng / Ajak ikut**; the passenger must accept. Invitations reserve capacity for 20 seconds. Only stopped vehicles can board. Either player can leave; leaving as driver releases all passenger seats.
+Approach an empty parked vehicle and choose **Naik** or press F/E. Vespa LX 125, PZX and Kawazaki ZX20 have one passenger seat; hatchback, MPV, pickup and angkot have three. The driver selects a nearby player and sends **Ajak bonceng / Ajak ikut**; the passenger must accept. Invitations reserve capacity for 20 seconds. Only stopped vehicles can board. Either player can leave; leaving as driver releases all passenger seats.
 
 Keyboard: W/S accelerate/reverse, A/D steer, Space brake, F/E exit. Touch: existing joystick steers, GAS, REM and MUNDUR form a spaced pedal row at the bottom right, the horn sits above gas, the speedometer above the other pedals, and Turun sits to the left of the group. Hold MUNDUR to reverse while steering; pressing GAS and MUNDUR together brakes. All driving fingers use the existing multitouch surface. Cancel, blur, UI blocking, exit and disconnection clear held controls. Exits search for a clear position beside the vehicle; obstructed exits use the existing safe walkable recovery path.
 
@@ -110,7 +110,7 @@ The approved car designs stay as they are. Motorcycles now share three distinct 
 
 | Saved tier | Dealer / Motorku | Visual model | Price | Fare |
 | --- | --- | --- | --- | --- |
-| `bebek` | Skupi | `motorcycle` | Rp250.000 | 100% |
+| `bebek` | Vespa LX 125 | `motorcycle` | Rp250.000 | 100% |
 | `matic` | PZX | `scooter` | Rp500.000 | 120% |
 | `touring` | Kawazaki ZX20 | `sport-bike` | Rp1.200.000 | 145% |
 
@@ -118,14 +118,14 @@ Saved IDs, ownership, upgrade order, paint overrides, pricing and setoran are pr
 
 The shop now has **two playable public motorcycles**, at `(11, 5.7)` and `(13.3, 5.7)`, with two wider painted bays. Two decorative bikes and their fixed colliders were removed. The second shared bike reuses slot 3 from the city park; the shared pool stays at 11. Existing rooms rehome that slot once: an empty bike still at the old home moves immediately, while an occupied or borrowed bike keeps its pose and returns to the new home through normal idle handling. The right access stays clear of the delivery truck at `(16.2, 8.8)`.
 
-`node scripts/check-motorcycles-browser.mjs` regenerates `public/assets/vehicles/dealer/{bebek,matic,touring}.png` directly from `VehicleModel`, and front/rear evidence in `docs/qa/motorcycles`. The phone uses these static renders, avoiding three additional WebGL canvases. `QA_DEALER_ONLY=1 node scripts/check-ojek-phone-browser.mjs` checks all names, owned/skipped statuses, loaded thumbnails and overflow at three phone sizes. The vehicle browser script additionally boards, carries a consenting passenger, drives and exits both real shop bays, then tests the new sports bike with touch controls.
+`node scripts/check-motorcycles-browser.mjs` regenerates `public/assets/vehicles/dealer/{vespa-lx,matic,touring}.png` directly from `VehicleModel`, and front/rear evidence in `docs/qa/motorcycles`. The phone uses these static renders, avoiding three additional WebGL canvases. `QA_DEALER_ONLY=1 node scripts/check-ojek-phone-browser.mjs` checks all names, owned/skipped statuses, loaded thumbnails and overflow at three phone sizes. The vehicle browser script additionally boards, carries a consenting passenger, drives and exits both real shop bays, then tests the new sports bike with touch controls.
 
 Roll out backend/config before frontend; no new database migration. Refresh the backend configuration cache with the normal release procedure. Local QA uses a disposable database and synthetic identities; production and physical phones are separate checks.
 
 
 ### Photo reference and simultaneous touch follow-up
 
-Skupi now uses green bodywork, a brown continuous saddle and an oval headlamp in its front apron; PZX uses red angular panels and a tall curved windscreen; ZX20 uses graphite full fairings and a sculpted tank/tail. Shared geometry includes fenders with proper width, five-spoke rims, perforated brake discs, suspension springs, CVT/engine housings and muffler shields. Default colors follow the supplied photos; equipped custom paint still wins.
+Vespa LX 125 now uses green bodywork, a brown continuous saddle and a round handlebar headlamp; PZX uses red angular panels and a tall curved windscreen; ZX20 uses graphite full fairings and a sculpted tank/tail. Shared geometry includes fenders with proper width, five-spoke rims, perforated brake discs, suspension springs, CVT/engine housings and muffler shields. Default colors follow the supplied photos; equipped custom paint still wins.
 
 `MobileControls` owns throttle, brake, reverse and horn on the existing single multitouch surface. A map from touch identifier to action preserves every held finger; ending a horn touch or one of two touches on the same pedal does not release the other input. Driving hit regions match the visible buttons (no expanded brake region swallowing a neighbour). Horn uses the production honk/broadcast function immediately on touch down; its separate desktop button and H remain available. Brake retains priority over gas/reverse. The gauge is display-only and has no overlapping horn button.
 

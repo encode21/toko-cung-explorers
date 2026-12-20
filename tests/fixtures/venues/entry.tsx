@@ -65,7 +65,7 @@ import { ActionDock } from "@/ui/hud/ActionDock";
 import "@/ui/hud/mobile-controls.css";
 import VenueScene from "@/game/venues/VenueScene";
 import { basketballCamera } from "@/game/venues/basketball-motion";
-import { SITES } from "@/game/venues/layout";
+import { SITES, racketCamera } from "@/game/venues/layout";
 import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { sportMessage, useSports } from "@/game/venues/sports";
 import { footballCamera } from "@/game/venues/football-motion";
@@ -121,8 +121,13 @@ function PhysicsCheck({ v }) {
         const view = basketballCamera(players, players[0], ball, camera.aspect);
         camera.position.set(cx + view.x, view.height, cz + view.z);
         camera.lookAt(cx + view.focusX, view.focusY, cz - 7.8);
+      } else if (v.sport === "padel" || v.sport === "tennis") {
+        const team = players.find((p) => p.id === connectionId)?.team;
+        const frame = racketCamera(v.sport, team ? -1 : 1);
+        camera.position.set(cx, frame.height, cz + frame.z);
+        camera.lookAt(cx, 0, cz + frame.focusZ);
       } else {
-        camera.position.set(cx, view?.height ?? 11.5, view ? cz : cz + 19);
+        camera.position.set(cx, view.height, cz);
         camera.lookAt(v.x + f.x + (view?.focusX ?? 0), 0, cz);
       }
     }
@@ -163,11 +168,16 @@ function render(key: string, mode = "scene") {
       if (useGame.getState().pendingTeleport !== v.spawn) throw new Error("Wrong spawn");
       useGame.setState({ playerPos: v.spawn, pendingTeleport: null });
     }
-    const m = newMatch(v.key, 0, 2);
+    const pvp = mode === "home" || mode === "away";
+    const m = newMatch(v.key, 0, pvp ? 1 : 2);
     m.phase = "playing";
     m.host = mode === "watch" ? "peer" : connectionId;
     m.players[0].id = m.host;
-    const live = mode === "match" || mode === "watch";
+    if (pvp) {
+      m.players[0].id = m.host = mode === "away" ? "peer" : connectionId;
+      m.players[1].id = mode === "away" ? connectionId : "peer";
+    }
+    const live = pvp || mode === "match" || mode === "watch";
     if (live) step(m, new Map());
     useSports.setState({ venue: v.key, matches: live ? [m] : [], resultAt: undefined });
   }

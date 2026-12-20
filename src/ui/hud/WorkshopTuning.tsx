@@ -13,6 +13,7 @@ import {
   minHeight,
   type WheelTarget,
   sameTuning,
+  supportsTuning,
   type VehicleTuning,
 } from "@/game/vehicles/tuning";
 import { GameButton } from "@/ui/game-ui/GamePanel";
@@ -75,6 +76,7 @@ export function WorkshopTuning({
     <>
       {mode === "rim" ? (
         <WorkshopWheels
+          resizable={supportsTuning(car.model)}
           choice={choice}
           target={target}
           busy={busy}

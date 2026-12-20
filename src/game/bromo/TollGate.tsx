@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useRef, useState } from "react";
-import { Text } from "@react-three/drei";
+import { Text, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { MathUtils, MeshBasicMaterial, type Group } from "three";
@@ -12,6 +12,8 @@ import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { ownVehicle, renderedVehicles } from "../vehicles/runtime";
 import { connectionId } from "@/net/channel-store";
 import { payToll } from "./actions";
+import { useTollRoute } from "../airport/model";
+import { loadBromo } from "./model";
 import { pakisBar } from "./toll-cars";
 import {
   atReader,
@@ -105,7 +107,16 @@ export function TollGate({ booth }: { booth: BoothId }) {
     });
     const mine = !!car && ownVehicle()?.id === car.id;
     if (car) {
-      if (s.id !== car.id) Object.assign(s, { id: car.id, t: 0 });
+      if (s.id !== car.id) {
+        Object.assign(s, { id: car.id, t: 0 });
+        // Use the card tap to start fetching the destination for everyone in this car.
+        if (mine && booth === "cawang" && !useTollRoute.getState().airport) {
+          void loadBromo().catch(() => {}); // The scene retries a failed prefetch.
+          useGLTF.preload("/assets/bromo/horizon-0.glb");
+          useGLTF.preload("/assets/bromo/horizon-1.glb");
+          void import("./BromoScene").catch(() => {});
+        }
+      }
       const before = s.t;
       s.t += dt;
       if (before < TAP_BEEP && s.t >= TAP_BEEP) {

@@ -23,7 +23,12 @@ import { WorkshopRims } from "./WorkshopWheels";
 import { HudBalance } from "./HudBalance";
 import { WorkshopPaint } from "./WorkshopPaint";
 import { WorkshopTuning } from "./WorkshopTuning";
-import { supportsTuning, type VehicleTuning, type WheelTarget } from "@/game/vehicles/tuning";
+import {
+  supportsRims,
+  supportsTuning,
+  type VehicleTuning,
+  type WheelTarget,
+} from "@/game/vehicles/tuning";
 import "./garasi-panel.css";
 import "./workshop-hud.css";
 import "./workshop-tuning.css";
@@ -73,7 +78,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   );
   const garage = useGarasi((state) => state.data);
   const paintable = !!car.stockColor && car.paintId !== undefined;
-  const canTune = !!car.tuning && supportsTuning(car.model);
+  const canTune = !!car.tuning && supportsRims(car.model);
   const tuning = canTune && (mode === "rim" || mode === "height" || mode === "brake");
   const painting = mode === "paint" && paintable;
   const previewColor =
@@ -183,6 +188,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
             >
               {services.map(([id, label, Icon]) => {
                 const mod = id === "rim" || id === "height" || id === "brake";
+                if ((id === "height" || id === "brake") && !supportsTuning(car.model)) return null;
                 if (id === "brake" && car.tuning?.caliperColor === undefined) return null;
                 if ((mod && !canTune) || (id === "paint" && !paintable)) return null;
                 return (
@@ -234,7 +240,13 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
           {tuning && mode !== "height" && (
             <button type="button" className="workshop-camera" onClick={() => setCloseUp(!closeUp)}>
               {closeUp ? <CarFront size={18} aria-hidden /> : <Disc3 size={18} aria-hidden />}
-              {closeUp ? "Lihat mobil" : mode === "brake" ? "Detail BBK" : "Detail velg"}
+              {closeUp
+                ? supportsTuning(car.model)
+                  ? "Lihat mobil"
+                  : "Lihat kendaraan"
+                : mode === "brake"
+                  ? "Detail BBK"
+                  : "Detail velg"}
             </button>
           )}
         </div>
@@ -249,7 +261,6 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
         )}
         <section className="garasi-detail" aria-label="Detail servis">
           {mode === "service" && <h3>Servis kendaraan</h3>}
-          {painting && <h3>Cat bodi</h3>}
           {tuning && car.tuning ? (
             <WorkshopTuning
               key={choice?.rim}

@@ -95,3 +95,6 @@ Source: https://sketchfab.com/3d-models/yokohama-advan-racing-gt-4cc5cdb1a9314b3
 License: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
 User-provided file: yokohama_advan_racing_gt.glb
 Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometry. Retained source PBR finishes and embedded textures, with a separate paint mask for optional recoloring. Omitted the built-in brake assembly and tyre. Adapted wheel and preview under the same CC BY-NC-SA 4.0 license. The thumbnail is a new render of the adapted wheel.
+
+love.glb / love.webp
+Love — original Toko Cung World wheel with five heart-shaped openings, heart center cap, polished lip and hardware. Rendered from the same model.

@@ -20,7 +20,7 @@ export function motorcycleParts(
   const r = d.wheelRadius;
   d.wheels.forEach(([x, y, z], wheel) => {
     const add = (p: Vec3, s: Vec3, c: string, extra: Partial<VehiclePart>) =>
-      parts.push({ p, s, color: c, finish: "metal", wheel, ...extra });
+      parts.push({ p, s, color: c, finish: "metal", wheel, rim: c === rim, ...extra });
     const tire: Vec3 = [r * 2, r * 2, sport && wheel === 0 ? 0.91 : 0.74];
     add([x, y, z], tire, "#292e32", { shape: "motoTire", ry: Math.PI / 2, finish: "rubber" });
     add([x, y, z], tire, "#101317", {
@@ -36,6 +36,7 @@ export function motorcycleParts(
       add([x + side * 0.068, y, z], [r * 0.91, 0.022, r * 0.91], "#242f3a", {
         shape: "cylinder",
         rz: Math.PI / 2,
+        rim: true,
       });
       add([x + side * 0.084, y, z], [0.121, 0.031, 0.121], "#bac5c6", {
         shape: "cylinder",
@@ -62,6 +63,7 @@ export function motorcycleParts(
         shape: "motoRim",
         ry: Math.PI / 2,
         detail: true,
+        rim: true,
       });
       const diameter = r * (z > 0 ? 1.06 : 0.84);
       add([0.091 + side * 0.003, y, z], [diameter, diameter, 1], "#afb6b9", {

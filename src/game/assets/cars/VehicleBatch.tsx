@@ -6,6 +6,7 @@ import { StyledBatch } from "../StyledBatch";
 import { showroomTireGeometry } from "../showroom-car-geometry";
 import type { VehiclePart } from "../vehicles";
 import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions";
+import { hasMotorcycleBody } from "../../vehicles/motorcycles";
 import { carReflections } from "./car";
 import type { AnimateCar } from "./GlbCar";
 import { makeBrakeKit } from "./brakes";
@@ -20,7 +21,19 @@ type BatchProps = {
 
 export function VehicleBatch({ setup, ...props }: BatchProps & { setup?: WheelSetup | undefined }) {
   if (!setup) return <StyledBatch {...props} />;
+  if (hasMotorcycleBody(setup.model)) return <BikeBatch {...props} setup={setup} />;
   return <TunedBatch {...props} setup={setup} />;
+}
+
+function BikeBatch({ items, setup, ...props }: BatchProps & { setup: WheelSetup }) {
+  const parts = useMemo(
+    () =>
+      setup.source
+        ? items.filter((part) => !part.rim)
+        : items.map((part) => (part.rim && setup.color ? { ...part, color: setup.color } : part)),
+    [items, setup],
+  );
+  return <StyledBatch items={parts} {...props} />;
 }
 
 const tireGeometry = showroomTireGeometry.clone().rotateZ(Math.PI / 2);

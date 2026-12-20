@@ -195,7 +195,7 @@
 .vehicle-drive-nos[data-boost-state="charging"] svg {
   opacity: 0.45;
 }
-.world-viewport:has(.mmo-touch-surface) .vehicle-drive-action {
+.world-viewport:has(.mmo-touch-surface) .vehicle-drive-action:not(.vehicle-selfie) {
   /* Leave both driving fingers on the same native touch target. */
   pointer-events: none;
 }

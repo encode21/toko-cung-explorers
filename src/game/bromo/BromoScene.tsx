@@ -163,7 +163,7 @@ function Roadside() {
     // Windbreaks behind the counters and beyond the parking aisles.
     for (let i = 0; i < 68; i++) {
       const x = -8500 + (i < 32 ? -58 + 3 * i : i < 50 ? -49 - rng() * 20 : -52 + rng() * 94);
-      const z = -1800 + (i < 32 ? -47 - rng() * 20 : i < 50 ? -38 + (i - 32) * 4 : 32 + rng() * 28);
+      const z = -1800 + (i < 32 ? -47 - rng() * 20 : i < 50 ? -38 + (i - 32) * 4 : 44 + rng() * 16);
       if (nearRoad(x, z, 16) || (z > -1770 && Math.abs(x + 8508) < 21)) continue;
       const y = elevation(x, z),
         scale = 0.95 + rng() * 1.35;
@@ -405,6 +405,9 @@ function Sign({ x, z, label, yaw = 0 }: { x: number; z: number; label: string; y
 }
 export default function BromoScene() {
   const panorama = useBromoTrip((s) => s.panorama);
+  // Leave the tunnel's first frames for the highway. Fetch village models on the way to Pakis.
+  const approachingPakis = useGame((s) => s.playerPos[2] < 2950);
+  const highlands = useGame((s) => s.playerPos[2] < -300);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     if (!panorama) return;
@@ -436,14 +439,16 @@ export default function BromoScene() {
   return (
     <group name="Bromo">
       <Terrain />
-      <SandTracks />
-      <CemoroRoadside />
+      {highlands && <SandTracks />}
+      {highlands && <CemoroRoadside />}
       <TollRails />
       <Suspense fallback={null}>
         <TollCars />
       </Suspense>
-      <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />
-      <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
+      <Suspense fallback={null}>
+        <Model url="/assets/bromo/horizon-0.glb" groundAlign={false} />
+        <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
+      </Suspense>
       <Roadside />
       <TollGate booth="pakis" />
       <group position={[-5590, 1260, -9629]}>
@@ -484,16 +489,16 @@ export default function BromoScene() {
       {signed.map(([label, x, z]) => (
         <Sign key={label} x={signX(x, z)} z={z} label={label} />
       ))}
-      <BromoProps />
-      <CraterTrail />
+      {approachingPakis && <BromoProps />}
+      {highlands && <CraterTrail />}
       <Plume />
-      <Jemplang />
+      {highlands && <Jemplang />}
       <BromoPeople />
-      <Steam />
-      <Camp />
+      {highlands && <Steam />}
+      {highlands && <Camp />}
       <HorseRide />
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
-      <Obstacles />
+      {highlands && <Obstacles />}
       <group position={[-5610, elevation(-5610, -9650) + 0.054, -9650]}>
         <mesh rotation-x={-Math.PI / 2}>
           <planeGeometry args={[76, 46]} />

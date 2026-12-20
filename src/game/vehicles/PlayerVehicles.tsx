@@ -2,6 +2,7 @@
 import { inMandalika, onCircuitLand } from "../mandalika/model";
 import {
   inBromo,
+  MALANG_ENTRY,
   canExploreBromo,
   canTraverse,
   canSummon,
@@ -265,7 +266,10 @@ function ParkedVehicle({
       remoteLift.current = 0;
       const jump = vehicleJumps.get(v.id);
       // Keep portal jumps for the destination scene, even while the old scene still ticks.
-      if (jump && (inBromo(jump.x, jump.z) !== bromo || inAirport(jump.x, jump.z) !== airport))
+      if (
+        jump === MALANG_ENTRY ||
+        (jump && (inBromo(jump.x, jump.z) !== bromo || inAirport(jump.x, jump.z) !== airport))
+      )
         return;
       if (jump && (jump.gang === undefined || jump.gang === sceneGang.current)) {
         vehicleJumps.delete(v.id);
@@ -658,12 +662,14 @@ function ParkedVehicle({
           ? blocked && "edge"
           : approachingBoundary(p, bounds.half, allowed) && (city ? "water" : "edge");
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
-      publishVehiclePose(
-        v,
-        { ...p },
-        engineOn,
-        recovered || (!!hit && Math.abs(previousSpeed - p.speed) > 2.5),
-      );
+      // Never broadcast the shared entry point to passengers or nearby cars.
+      if (through !== MALANG_ENTRY)
+        publishVehiclePose(
+          v,
+          { ...p },
+          engineOn,
+          recovered || (!!hit && Math.abs(previousSpeed - p.speed) > 2.5),
+        );
     } else {
       const target = remoteVehiclePose(v);
       // Keep passengers in the loaded scenery until their destination is ready.
@@ -797,6 +803,8 @@ function ParkedVehicle({
       speed: p.speed,
       kind: bike ? "motorcycle" : "car",
       visualKind: v.model,
+      halfWidth: bounds.half[0],
+      halfLength: bounds.half[2],
       engineOn,
     });
     vehicleAccess.set(v.id, (seat) => {

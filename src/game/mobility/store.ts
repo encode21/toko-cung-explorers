@@ -6,11 +6,11 @@ import { trafficEvidence, receiveTicket } from "../traffic/police";
 import { localGangId, followVehicleGang } from "@/game/gang/store";
 import { syncBoardingClocks } from "../vehicles/boarding";
 import { vehicleFor } from "@/game/vehicles/model";
-import { remoteVehiclePose } from "@/game/vehicles/runtime";
+import { remoteVehiclePose, vehicleJumps } from "@/game/vehicles/runtime";
 import { RIDE_MODELS } from "../vehicles/definitions";
 import { isShowroomModel } from "@/game/showroom/models";
 import { useMountain } from "@/game/mountain/store";
-import { inBromo, walkingCheckpoint } from "../bromo/model";
+import { inBromo, MALANG_ENTRY, walkingCheckpoint } from "../bromo/model";
 import { useBromoTrip } from "../bromo/trip";
 import { miniParticipant } from "@/game/minigames/store";
 import { isTrafficHost } from "@/game/traffic/traffic-sync";
@@ -237,6 +237,14 @@ async function performCommand(
     syncDamage(result.vehicles ?? []);
     if (result.traffic) receiveTicket(result.traffic.ticket);
     const ride = vehicleFor(result.vehicles ?? [], connectionId);
+    if (
+      vehiclePose === MALANG_ENTRY &&
+      ride &&
+      vehicleJumps.get(ride.id) === MALANG_ENTRY &&
+      inBromo(ride.pose.x, ride.pose.z)
+    ) {
+      vehicleJumps.set(ride.id, ride.pose);
+    }
     if (ride) void followVehicleGang(ride, remoteVehiclePose(ride));
     if (action === "request") useGame.getState().setToast("Undangan gendong terkirim.");
   } catch (error) {

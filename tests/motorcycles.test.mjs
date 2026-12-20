@@ -6,7 +6,12 @@ import { fileURLToPath } from "node:url";
 import { Box3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { MOTORCYCLES, isMotorcycle, motorThumbnail } from "../src/game/vehicles/motorcycles.ts";
+import {
+  MOTORCYCLES,
+  isMotorcycle,
+  motorcycleAsset,
+  motorThumbnail,
+} from "../src/game/vehicles/motorcycles.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehicleParts, STAGED_VEHICLES } from "../src/game/assets/vehicles.ts";
 import { motorcycleGeometries } from "../src/game/assets/motorcycle-geometry.ts";
@@ -34,7 +39,10 @@ test("the dealer and actual game models agree, preserving saved tier IDs", () =>
     assert.equal(config.motors.find((m) => m.id === motor.id).name, motor.name);
     assert.equal(config.vehicle_models[motor.id], model);
     assert.equal(config.vehicle_colors[motor.id], motor.color);
-    assert.equal(motorThumbnail(motor.id), `/assets/vehicles/dealer/${motor.id}.png`);
+    assert.equal(
+      motorThumbnail(motor.id),
+      `/assets/vehicles/dealer/${model === "motorcycle" ? "vespa-lx" : motor.id}.png`,
+    );
     assert.equal(VEHICLE_DEFINITIONS[model].seats.length, 2);
     assert.equal(
       rideAnimation(
@@ -51,16 +59,18 @@ test("Blender shells expose paint and lamp meshes and leave wheels to the game",
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (const model of [...Object.keys(MOTORCYCLES), "viar"]) {
     if (model === "cung-eclipse") continue;
-    const file = new URL(`../public/assets/vehicles/motorcycles/${model}.glb`, import.meta.url);
-    const bytes = readFileSync(file);
-    const { scene } = await loader.parseAsync(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      "",
-    );
-    const finishes = scene.children.map((part) => part.material.name);
-    for (const finish of [`Paint.${model}`, "Headlight", "TailLight"])
-      assert.ok(finishes.includes(finish), `${model} needs ${finish}`);
-    assert.ok(scene.children.every((part) => !part.name.includes("_Wheels")));
+    for (const lite of model === "motorcycle" ? [false, true] : [false]) {
+      const file = new URL(`../public${motorcycleAsset(model, lite)}`, import.meta.url);
+      const bytes = readFileSync(file);
+      const { scene } = await loader.parseAsync(
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+        "",
+      );
+      const finishes = scene.children.map((part) => part.material.name);
+      for (const finish of [`Paint.${model}`, "Headlight", "TailLight"])
+        assert.ok(finishes.includes(finish), `${model} needs ${finish}`);
+      assert.ok(scene.children.every((part) => !part.name.includes("_Wheels")));
+    }
   }
 });
 

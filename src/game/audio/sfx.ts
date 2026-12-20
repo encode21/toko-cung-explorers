@@ -8,6 +8,7 @@ import { playTransportSound } from "./transport-sounds";
 import type { FootSurface } from "./world-acoustics";
 import { ensureAudioContext, getAudioContext } from "./audio-context";
 import type { VehicleKind } from "@/game/traffic/traffic-math";
+import { HORNS } from "./vehicle-horns";
 import { crashBuffers } from "./crash-synth";
 
 const VOLUME_KEY = "tokocung-explorers-sfx-volume";
@@ -340,31 +341,33 @@ export function playWarungSfx(kind: WarungSfx) {
   if (kind === "cash") noiseBurst(ctx, out, 0.06, 0.05, 5000);
 }
 
-/** Klakson: motor "tin" tipis bernada tinggi, mobil/truk dua nada lebih berat. */
-export function playHornSfx(bike: boolean, level = 1) {
+export function playHornSfx(model: keyof typeof HORNS, level = 1) {
   const ctx = getAudioContext();
   if (!ctx || !worldAudioAudible() || level <= 0.01) return;
   const out = audioBus("vehicle");
-  const rate = bike ? 1.35 : 1;
-  if (playTransportSound(ctx, out, "horn", 0.23 * level, { rate })) return;
+  const [tones, resonance, duration] = HORNS[model];
+  // Keep the mechanical attack from the recording underneath the tuned notes.
+  playTransportSound(ctx, out, "horn", 0.08 * level, { rate: tones[0]! / 349, maxSeconds: 0.09 });
   const now = ctx.currentTime;
   const g = ctx.createGain();
   const f = ctx.createBiquadFilter();
   f.type = "bandpass";
-  f.frequency.value = bike ? 1500 : 900;
-  f.Q.value = 1.2;
+  f.frequency.value = resonance;
+  f.Q.value = 1.1;
+  const peak = (tones.length === 1 ? 0.22 : 0.15) * level;
   g.gain.setValueAtTime(0, now);
-  g.gain.linearRampToValueAtTime(0.16 * level, now + 0.02);
-  g.gain.setValueAtTime(0.16 * level, now + 0.3);
-  g.gain.linearRampToValueAtTime(0, now + 0.36);
+  g.gain.linearRampToValueAtTime(peak, now + 0.015);
+  g.gain.setValueAtTime(peak, now + duration - 0.05);
+  g.gain.linearRampToValueAtTime(0, now + duration);
   f.connect(g).connect(out);
-  const oscs = (bike ? [440, 446] : [349, 440]).map((hz) => {
+  const oscs = tones.map((hz) => {
     const o = ctx.createOscillator();
     o.type = "square";
-    o.frequency.value = hz;
+    o.frequency.setValueAtTime(hz * 0.96, now);
+    o.frequency.linearRampToValueAtTime(hz, now + 0.025);
     o.connect(f);
     o.start(now);
-    o.stop(now + 0.38);
+    o.stop(now + duration);
     return o;
   });
   oscs[0]!.onended = () => {

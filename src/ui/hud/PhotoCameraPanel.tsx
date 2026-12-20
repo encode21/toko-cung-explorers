@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, House, RotateCcw, SwitchCamera } from "lucide-react";
+import { Download, House, RotateCcw, SwitchCamera, X } from "lucide-react";
 import { GameButton, GameIconButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { useHud } from "@/state/hud-store";
 import { usePhoto } from "@/game/photo/photo-store";
 import "./photo-camera.css";
 
-export function PhotoCameraPanel() {
+export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } = {}) {
   const photo = usePhoto();
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const [saveError, setSaveError] = useState(false);
@@ -18,13 +18,14 @@ export function PhotoCameraPanel() {
       title="Kamera"
       className="game-photo-sheet"
       bodyClassName="photo-camera-body"
-      onClose={() => useHud.getState().setSheet("phone")}
-      closeLabel="Home handphone"
-      closeIcon={<House aria-hidden />}
+      onClose={() => useHud.getState().setSheet(passenger ? null : "phone")}
+      closeLabel={passenger ? "Tutup kamera" : "Home handphone"}
+      closeIcon={passenger ? <X aria-hidden /> : <House aria-hidden />}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         requestAnimationFrame(() => {
           (
+            document.querySelector<HTMLElement>('[aria-label="Selfie penumpang"]') ??
             document.querySelector<HTMLElement>('[data-phone-app="camera"]') ??
             document.querySelector<HTMLElement>('[data-side-action="phone"]')
           )?.focus();
