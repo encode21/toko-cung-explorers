@@ -97,7 +97,7 @@ export async function worldRequest(operation: string, data: any) {
     if (operation === "cosmetics" && w.failCatalog)
       throw new Error("Permintaan tidak dapat diproses.");
     w.wardrobeFixture ??= JSON.parse(sessionStorage.getItem("qa-wardrobe") || "null") ?? {
-      balance: 1250,
+      balance: 1250000,
       owned: [],
       receipts: {},
       calls: 0,
@@ -107,12 +107,14 @@ export async function worldRequest(operation: string, data: any) {
       state.calls++;
       await new Promise((resolve) => setTimeout(resolve, 100));
       const item = WARDROBE.find((i) => i.id === data.itemId)!;
+      if (data.expectedPrice !== item.price || data.wallet !== (w.noWarung ? "savings" : "cash"))
+        throw new Error("Harga atau sumber dana berubah.");
       if (state.failBefore) {
         state.failBefore = false;
         throw new Error("Koneksi terputus");
       }
       if (!state.receipts[data.requestId] && !itemOwned(item, state.owned)) {
-        if (state.balance < item.price) throw new Error("Poin Tidak Cukup");
+        if (state.balance < item.price) throw new Error("Kas tidak cukup.");
         state.balance -= item.price;
         state.owned.push(
           item.id,
@@ -126,7 +128,13 @@ export async function worldRequest(operation: string, data: any) {
         throw new Error("Respons terputus. Coba lagi.");
       }
     }
-    return { catalog: WARDROBE, owned: [...state.owned], balance: state.balance };
+    return {
+      catalog: WARDROBE,
+      owned: [...state.owned],
+      kas: w.noWarung
+        ? { cash: null, savings: state.balance }
+        : { cash: state.balance, savings: 0 },
+    };
   }
   if (operation === "channels")
     return Array.from({ length: w.lobbyChannelCount ?? 3 }, (_, n) => ({

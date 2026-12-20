@@ -344,11 +344,11 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 - **Pakaian** di handphone membuka **halaman penuh** appearance (`AppearancePage`) langsung di tab **Sesuaikan** (bukan halaman Profil). **Infoku** tetap membuka Profil.
 - Halaman penuh: model karakter besar di kiri, katalog di kanan, tab atas **Sesuaikan** dan **Toko**.
 - Sidebar kiri katalog: **Penampilan, Lemari, Emote**, ikon filled tanpa teks visual; nama tetap tersedia bagi pembaca layar.
-- Saldo Point berada di header dekat tab Toko, memakai koin yang sama dengan HUD dan kapsul bernuansa katalog.
+- Saldo di dekat tab **Toko** memakai [HudBalance](src/ui/hud/HudBalance.tsx). Pemilik warung memakai Kas usaha. Pemain tanpa warung memakai Tabungan modal. Jika Kas usaha habis, pembelian tetap terkunci.
 - Lemari tidak memiliki input search. Toko tidak memiliki input search atau filter kepemilikan lama.
 - Item menggunakan ukuran pratinjau dan gap yang konsisten. Swatch warna tetap bulat (`aspect-ratio: 1`) dan tidak meregang oleh isi grid.
 - Ribbon **Dimiliki** hanya tampil di Toko. Tab Sesuaikan tidak menampilkan ribbon tersebut.
-- Harga ditampilkan sebagai SVG Point + nominal. Aksi pembelian menggunakan SVG Point + **Beli**.
+- Harga item penampilan dan tombol **Beli** memakai [KasMoneyIcon](src/ui/game-ui/KasMoneyIcon.tsx). Tampilkan nominal Rupiah penuh pada harga dan konfirmasi, termasuk sumber dana, saldo awal dan sisa. Tunjukkan jumlah kekurangan jika saldo terlalu rendah.
 - **Sesuaikan:** aksi item (**Coba / Pakai / Lepas**) di footer katalog yang fixed. **Simpan** (commit seluruh look) di area pratinjau karakter, di bawah teks “Geser karakter untuk memutar” — jangan campur dengan CTA item.
 - Reset membuka modal konfirmasi **Kembali**, penjelasan singkat, tombol **Tidak** orange dan **Iya** cyan. Reset baru dijalankan setelah konfirmasi.
 - Pertahankan satu draft penampilan, preview karakter yang sama, dan validasi kepemilikan/saldo dari server.

@@ -1,14 +1,17 @@
 import { create } from "zustand";
 import { worldRequest } from "@/services/world/client";
 import { useProfile } from "./profile-store";
-import { useGameCore } from "@/game/core/store";
+import { useWarung } from "@/game/warung/store";
+import { useOjek } from "@/game/ojek/store";
+import { useUsaha } from "@/game/usaha/store";
 import type { WardrobeItem } from "./wardrobe";
 export interface WardrobeSnapshot {
   catalog: WardrobeItem[];
   owned: string[];
-  balance: number;
+  kas: { cash: number | null; savings: number };
 }
-interface WardrobeState extends WardrobeSnapshot {
+interface WardrobeState extends Omit<WardrobeSnapshot, "kas"> {
+  kas: WardrobeSnapshot["kas"] | null;
   account: string | null;
   loading: boolean;
   busy: boolean;
@@ -17,22 +20,28 @@ interface WardrobeState extends WardrobeSnapshot {
   buy: (item: WardrobeItem, requestId: string) => Promise<boolean>;
 }
 let generation = 0;
-function publish(snapshot: WardrobeSnapshot) {
-  useGameCore.setState((s) =>
-    s.snapshot
+function publish({ cash, savings }: WardrobeSnapshot["kas"]) {
+  useWarung.setState(({ data }) =>
+    data
       ? {
-          snapshot: {
-            ...s.snapshot,
-            wallet: { ...s.snapshot.wallet, current_balance: snapshot.balance },
+          data: {
+            ...data,
+            savings,
+            warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
           },
         }
       : {},
   );
+  useOjek.setState(({ data }) =>
+    data ? { data: { ...data, ojek: { ...data.ojek, cash, savings } } } : {},
+  );
+  if (cash !== null)
+    useUsaha.setState(({ data }) => (data ? { data: { ...data, kas: cash } } : {}));
 }
 export const useWardrobe = create<WardrobeState>((set, get) => ({
   catalog: [],
   owned: [],
-  balance: 0,
+  kas: null,
   account: null,
   loading: false,
   busy: false,
@@ -43,21 +52,22 @@ export const useWardrobe = create<WardrobeState>((set, get) => ({
     set({
       loading: true,
       error: null,
-      ...(account !== get().account ? { account, catalog: [], owned: [], balance: 0 } : {}),
+      ...(account !== get().account ? { account, catalog: [], owned: [], kas: null } : {}),
     });
     try {
-      const snapshot = await worldRequest<WardrobeSnapshot>("cosmetics");
+      const { catalog, owned, kas } = await worldRequest<WardrobeSnapshot>("cosmetics");
       if (ticket !== generation || account !== useProfile.getState().profile?.id) return;
-      set({ ...snapshot, loading: false });
-      publish(snapshot);
+      if (!kas) throw new Error("Pembayaran Kas belum tersedia.");
+      set({ catalog, owned, kas, loading: false });
+      publish(kas);
     } catch (e) {
       if (ticket === generation)
         set({ loading: false, error: e instanceof Error ? e.message : "Katalog belum tersedia." });
     }
   },
   buy: async (item, requestId) => {
-    if (get().busy) return false;
-    const account = get().account;
+    const { account, busy, kas } = get();
+    if (busy || !kas) return false;
     ++generation;
     set({ busy: true, error: null });
     try {
@@ -65,10 +75,11 @@ export const useWardrobe = create<WardrobeState>((set, get) => ({
         itemId: item.id,
         requestId,
         expectedPrice: item.price,
+        wallet: kas.cash === null ? "savings" : "cash",
       });
       if (account !== useProfile.getState().profile?.id) return false;
       set({ ...snapshot, loading: false });
-      publish(snapshot);
+      publish(snapshot.kas);
       return true;
     } catch (e) {
       if (account !== useProfile.getState().profile?.id) return false;
@@ -91,7 +102,7 @@ useProfile.subscribe((state, previous) => {
       account: null,
       catalog: [],
       owned: [],
-      balance: 0,
+      kas: null,
       error: null,
       loading: false,
       busy: false,

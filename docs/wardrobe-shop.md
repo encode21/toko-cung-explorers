@@ -1,10 +1,10 @@
-# Explorer wardrobe and point shop
+# Explorer wardrobe and Kas shop
 
 Implemented on `feat/explorer-kit` in the frontend and adjacent Laravel `toko-cung` repository. The current rounded Explorer face, proportions, root transform and original Idle/Walk remain intact. NPCs and collectible characters retain their existing renderer/editor. This is a working server-backed implementation, not browser-storage currency; browser QA uses a clearly isolated mock transport.
 
 ## Current chibi collection
 
-The V4 catalog has 100 individual items and 10 sets. Select a bag or wings under **Tas & sayap** and choose an independent movement effect under **Trailing**. Four wings have a built-in aura. Four sets have an outfit aura when the matching top, bottom and footwear are worn together. These effects stack with a purchased trail. The existing profile field `aura` stores the trail ID to preserve ownership and saved selections. Clothing and accessories are available on either avatar. Under **Warna**, custom colors can be chosen separately for garment trim, bottom accents, shoe details, ornaments, wings and light. The complete inventory and point prices are defined in [the catalog](../src/identity/wardrobe-catalog.json). See the [Blender build instructions](../art/characters/chibi-v4/README.md) for authoring, thumbnails and compatibility. The original inventory below documents the initial release.
+The V4 catalog has 100 individual items and 10 sets. Select a bag or wings under **Tas & sayap** and choose an independent movement effect under **Trailing**. Four wings have a built-in aura. Four sets have an outfit aura when the matching top, bottom and footwear are worn together. These effects stack with a purchased trail. The existing profile field `aura` stores the trail ID to preserve ownership and saved selections. Clothing and accessories are available on either avatar. Under **Warna**, custom colors can be chosen separately for garment trim, bottom accents, shoe details, ornaments, wings and light. The complete inventory and Kas prices are defined in [the catalog](../src/identity/wardrobe-catalog.json). See the [Blender build instructions](../art/characters/chibi-v4/README.md) for authoring, thumbnails and compatibility. The original inventory below documents the initial release.
 
 ## What changed
 
@@ -18,7 +18,7 @@ The V4 catalog has 100 individual items and 10 sets. Select a bag or wings under
 
 1. **Coba** updates the existing shared `appearanceDraft` and local preview/world only. No balance mutation, ownership grant or remote broadcast.
 2. **Beli** opens confirmation with item, price, balance before and after. The backend price is authoritative; a changed quote is rejected for reconfirmation.
-3. A successful purchase adds ownership and updates the existing World point wallet. It does not implicitly equip or save the item. **Pakai** stages an owned item; **Lepas** restores the base garment or clears the accessory slot.
+3. A successful purchase adds ownership and updates Kas usaha. Players without a warung spend Tabungan modal. A player with a warung cannot use savings to cover a shortfall. It does not implicitly equip or save the item. **Pakai** stages an owned item; **Lepas** restores the base garment or clears the accessory slot.
 4. **Simpan** submits only equipped draft items through the existing revision-checked profile endpoint. A trial that has not been equipped is not saved; the footer explains this.
 5. **Batal**, closing the editor, or navigating away discards unsaved appearance edits. Completed purchases stay owned. **Reset** changes only the draft appearance; it never removes ownership, receipts or balance.
 
@@ -26,69 +26,67 @@ The existing account-authoritative profile refresh synchronizes saved appearance
 
 ## Backend and rollout
 
-New authenticated operations use the existing World gateway: `GET /api/world/cosmetics` and `POST /api/world/cosmetics/buy`. Purchases accept `itemId`, `requestId` and `expectedPrice`; the price is checked against server configuration, not taken as an amount to charge.
+The wardrobe uses the authenticated World gateway at `GET /api/world/cosmetics` and `POST /api/world/cosmetics/buy`. The catalog returns `kas.cash` and `kas.savings`. A null cash balance means the player has no warung. Purchases send `itemId`, `requestId`, `expectedPrice` in rupiah and the confirmed `wallet` (`cash` or `savings`). The server checks both the price and the eligible wallet. Older Point clients cannot submit a purchase without the wallet field.
 
 `WorldCosmetics` locks the same **users row → wallet row** ordering used by World quest/profile mutations. Wallet deduction, ownership grants and receipt insertion share one database transaction with deadlock retries. Unique account/request and account/item constraints plus receipt replay prevent double charges. A different item using the same request ID returns 409. Insufficient funds cannot make the unsigned balance negative. Profile saves verify ownership again under the account lock.
 
-The old `world_point_ledger` has mandatory quest/campaign foreign keys and is append-only. Therefore purchase debits have an additional append-only `world_cosmetic_purchases` journal, but they deduct **the same `world_point_wallets.current_balance`**, not a second currency. Reward history and earned-today totals remain untouched. Both MySQL and SQLite journal triggers reject updates/deletes.
+Kas usaha debits use the `COSMETIC` entry in the warung journal. Each append-only receipt in `world_cosmetic_purchases` records its wallet. Existing receipts keep their original Point values and all owned items remain available. World Point and reward totals are unchanged.
 
-Before deploying the frontend, apply the new backend migration:
+Apply the wallet migration in Laravel before enabling the new backend and catalog together. Release the client after the API returns Kas.
 
 ```sh
-php artisan migrate --path=database/migrations/2026_10_13_140000_create_world_cosmetic_purchases.php
+php artisan migrate --path=database/migrations/2026_12_30_110000_add_wallet_to_world_cosmetic_purchases.php
 ```
-
-This migration creates `world_cosmetic_ownership` and `world_cosmetic_purchases`. It was tested against isolated SQLite fixtures; no live database migration or deployment was performed. Financial-history rollback requires deliberate archival, matching the existing World ledger convention. Existing unrelated shipping-voucher migration edits were not modified.
 
 ## Catalog / prices
 
-All entries below have actual geometry and static PNG thumbnails rendered from that geometry. Prices are initial **example configuration**, editable in `src/identity/wardrobe-catalog.json`, then published to Laravel's `config/world-cosmetics.json`. Runtime UI prices always come from the server. Keep the compatibility starter items free; do not retroactively revoke them by changing their price without an ownership migration.
+All entries below have actual geometry and static PNG thumbnails rendered from that geometry. Paid items now cost 1,000 rupiah of game cash per former Point. The catalog stores final rupiah amounts, editable in `src/identity/wardrobe-catalog.json`, then published to Laravel's `config/world-cosmetics.json`. Runtime UI prices always come from the server. Keep the compatibility starter items free; do not retroactively revoke them by changing their price without an ownership migration.
 
 Use `node scripts/sync-wardrobe-catalog.mjs` to check parity or `--write` to publish frontend catalog changes to the adjacent backend; `WARDROBE_BACKEND_ROOT` overrides its location. Neither command contacts production.
 
-| ID | Category | Item | Points |
+| ID | Category | Item | Kas (Rp) |
 | --- | --- | --- | ---: |
 | `explorer-jacket` | top | Jaket Explorer | 0 |
-| `tshirt` | top | Kaus Cung | 80 |
-| `cat-band` | headwear | Bando kucing | 60 |
-| `hoodie` | top | Hoodie | 140 |
-| `varsity` | top | Varsity jacket | 180 |
-| `overshirt` | top | Overshirt | 120 |
+| `tshirt` | top | Kaus Cung | 80.000 |
+| `cat-band` | headwear | Bando kucing | 60.000 |
+| `hoodie` | top | Hoodie | 140.000 |
+| `varsity` | top | Varsity jacket | 180.000 |
+| `overshirt` | top | Overshirt | 120.000 |
 | `jeans` | bottom | Jeans | 0 |
-| `cargo` | bottom | Cargo | 100 |
-| `shorts` | bottom | Celana pendek | 70 |
-| `skirt-leggings` | bottom | Rok & legging | 130 |
+| `cargo` | bottom | Cargo | 100.000 |
+| `shorts` | bottom | Celana pendek | 70.000 |
+| `skirt-leggings` | bottom | Rok & legging | 130.000 |
 | `boots` | footwear | Boots | 0 |
-| `sneakers` | footwear | Sneakers | 90 |
-| `slip-on` | footwear | Slip-on | 60 |
+| `sneakers` | footwear | Sneakers | 90.000 |
+| `slip-on` | footwear | Slip-on | 60.000 |
 | `explorer-cap` | headwear | Topi Explorer | 0 |
 | `baseball-cap` | headwear | Topi baseball | 0 |
-| `rabbit-band` | headwear | Bando kelinci | 80 |
-| `bear-band` | headwear | Bando beruang | 70 |
-| `star-band` | headwear | Bando bintang | 80 |
-| `bucket-hat` | headwear | Bucket hat | 90 |
-| `beanie` | headwear | Beanie | 75 |
-| `mini-crown` | headwear | Mahkota mini | 150 |
-| `hair-bow` | hairDecoration | Pita rambut | 60 |
-| `star-clip` | hairDecoration | Jepit bintang | 45 |
-| `flower-clip` | hairDecoration | Jepit bunga | 50 |
+| `rabbit-band` | headwear | Bando kelinci | 80.000 |
+| `bear-band` | headwear | Bando beruang | 70.000 |
+| `star-band` | headwear | Bando bintang | 80.000 |
+| `bucket-hat` | headwear | Bucket hat | 90.000 |
+| `beanie` | headwear | Beanie | 75.000 |
+| `mini-crown` | headwear | Mahkota mini | 150.000 |
+| `hair-bow` | hairDecoration | Pita rambut | 60.000 |
+| `star-clip` | hairDecoration | Jepit bintang | 45.000 |
+| `flower-clip` | hairDecoration | Jepit bunga | 50.000 |
 | `round-glasses` | eyewear | Kacamata bulat | 0 |
 | `sunglasses` | eyewear | Sunglasses | 0 |
-| `heart-glasses` | eyewear | Kacamata hati | 90 |
+| `heart-glasses` | eyewear | Kacamata hati | 90.000 |
 | `headphones` | audio | Headphone | 0 |
-| `earrings` | audio | Anting | 55 |
-| `neck-scarf` | neck | Syal pendek | 65 |
+| `earrings` | audio | Anting | 55.000 |
+| `neck-scarf` | neck | Syal pendek | 65.000 |
 | `explorer-pack` | back | Tas Explorer | 0 |
 | `urban-pack` | back | Tas urban | 0 |
-| `sling-bag` | back | Sling bag | 100 |
-| `mini-pack` | back | Backpack mini | 90 |
-| `animal-pack` | back | Tas beruang | 140 |
-| `small-wings` | back | Sayap Merpati Mawar | 180 |
-| `back-stars` | back | Dekorasi bintang | 150 |
+| `sling-bag` | back | Sling bag | 100.000 |
+| `mini-pack` | back | Backpack mini | 90.000 |
+| `animal-pack` | back | Tas beruang | 140.000 |
+| `small-wings` | back | Sayap Merpati Mawar | 180.000 |
+| `back-stars` | back | Dekorasi bintang | 150.000 |
 | `set-explorer` | set | Set Explorer | 0 |
-| `set-streetwear` | set | Set Streetwear | 270 |
-| `set-dj-neon` | set | Set DJ Neon | 300 |
-| `set-crew` | set | Set Crew Toko Cung | 220 |
+| `set-streetwear` | set | Set Streetwear | 270.000 |
+| `set-dj-neon` | set | Set DJ Neon | 380.000 |
+| `set-crew` | set | Set Crew Toko Cung | 220.000 |
 
 ## Files and extension points
 

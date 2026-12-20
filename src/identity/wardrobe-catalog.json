@@ -9,31 +9,31 @@
     "id": "tshirt",
     "slot": "top",
     "label": "Kaus Cung",
-    "price": 80
+    "price": 80000
   },
   {
     "id": "cat-band",
     "slot": "headwear",
     "label": "Bando kucing",
-    "price": 60
+    "price": 60000
   },
   {
     "id": "hoodie",
     "slot": "top",
     "label": "Hoodie",
-    "price": 140
+    "price": 140000
   },
   {
     "id": "varsity",
     "slot": "top",
     "label": "Varsity jacket",
-    "price": 180
+    "price": 180000
   },
   {
     "id": "overshirt",
     "slot": "top",
     "label": "Overshirt",
-    "price": 120
+    "price": 120000
   },
   {
     "id": "jeans",
@@ -45,19 +45,19 @@
     "id": "cargo",
     "slot": "bottom",
     "label": "Cargo",
-    "price": 100
+    "price": 100000
   },
   {
     "id": "shorts",
     "slot": "bottom",
     "label": "Celana pendek",
-    "price": 70
+    "price": 70000
   },
   {
     "id": "skirt-leggings",
     "slot": "bottom",
     "label": "Rok & legging",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "boots",
@@ -69,13 +69,13 @@
     "id": "sneakers",
     "slot": "footwear",
     "label": "Sneakers",
-    "price": 90
+    "price": 90000
   },
   {
     "id": "slip-on",
     "slot": "footwear",
     "label": "Slip-on",
-    "price": 60
+    "price": 60000
   },
   {
     "id": "explorer-cap",
@@ -93,85 +93,85 @@
     "id": "rabbit-band",
     "slot": "headwear",
     "label": "Bando kelinci",
-    "price": 80
+    "price": 80000
   },
   {
     "id": "bear-band",
     "slot": "headwear",
     "label": "Bando beruang",
-    "price": 70
+    "price": 70000
   },
   {
     "id": "star-band",
     "slot": "headwear",
     "label": "Bando bintang",
-    "price": 80
+    "price": 80000
   },
   {
     "id": "bucket-hat",
     "slot": "headwear",
     "label": "Bucket hat",
-    "price": 90
+    "price": 90000
   },
   {
     "id": "beanie",
     "slot": "headwear",
     "label": "Beanie",
-    "price": 75
+    "price": 75000
   },
   {
     "id": "mini-crown",
     "slot": "headwear",
     "label": "Mahkota mini",
-    "price": 150
+    "price": 150000
   },
   {
     "id": "devil-horns",
     "slot": "headwear",
     "label": "Bando tanduk",
-    "price": 90
+    "price": 90000
   },
   {
     "id": "straw-hat",
     "slot": "headwear",
     "label": "Topi jerami",
-    "price": 85
+    "price": 85000
   },
   {
     "id": "beret",
     "slot": "headwear",
     "label": "Baret",
-    "price": 80
+    "price": 80000
   },
   {
     "id": "halo",
     "slot": "headwear",
     "label": "Halo",
-    "price": 120
+    "price": 120000
   },
   {
     "id": "flower-crown",
     "slot": "headwear",
     "label": "Mahkota bunga",
-    "price": 100
+    "price": 100000
   },
   {
     "id": "hair-bow",
     "slot": "hairDecoration",
     "label": "Pita rambut",
-    "price": 60
+    "price": 60000
   },
   {
     "id": "star-clip",
     "slot": "hairDecoration",
     "label": "Jepit bintang",
-    "price": 45
+    "price": 45000
   },
   {
     "id": "flower-clip",
     "slot": "hairDecoration",
     "label": "Jepit bunga",
-    "price": 50
+    "price": 50000
   },
   {
     "id": "round-glasses",
@@ -189,13 +189,13 @@
     "id": "heart-glasses",
     "slot": "eyewear",
     "label": "Kacamata hati",
-    "price": 90
+    "price": 90000
   },
   {
     "id": "star-glasses",
     "slot": "eyewear",
     "label": "Kacamata bintang",
-    "price": 85
+    "price": 85000
   },
   {
     "id": "headphones",
@@ -207,19 +207,19 @@
     "id": "earrings",
     "slot": "audio",
     "label": "Anting",
-    "price": 55
+    "price": 55000
   },
   {
     "id": "neck-scarf",
     "slot": "neck",
     "label": "Syal pendek",
-    "price": 65
+    "price": 65000
   },
   {
     "id": "bow-tie",
     "slot": "neck",
     "label": "Dasi kupu-kupu",
-    "price": 55
+    "price": 55000
   },
   {
     "id": "explorer-pack",
@@ -237,25 +237,25 @@
     "id": "sling-bag",
     "slot": "back",
     "label": "Sling bag",
-    "price": 100
+    "price": 100000
   },
   {
     "id": "mini-pack",
     "slot": "back",
     "label": "Backpack mini",
-    "price": 90
+    "price": 90000
   },
   {
     "id": "animal-pack",
     "slot": "back",
     "label": "Tas beruang",
-    "price": 140
+    "price": 140000
   },
   {
     "id": "small-wings",
     "slot": "back",
     "label": "Sayap Merpati Mawar",
-    "price": 180,
+    "price": 180000,
     "colors": {
       "backpack": "#ffc5da"
     },
@@ -265,7 +265,7 @@
     "id": "back-stars",
     "slot": "back",
     "label": "Dekorasi bintang",
-    "price": 150
+    "price": 150000
   },
   {
     "id": "set-explorer",
@@ -288,7 +288,7 @@
     "id": "set-streetwear",
     "slot": "set",
     "label": "Set Streetwear",
-    "price": 270,
+    "price": 270000,
     "preset": {
       "top": "hoodie",
       "bottom": "cargo",
@@ -311,7 +311,7 @@
     "id": "set-dj-neon",
     "slot": "set",
     "label": "Set DJ Neon",
-    "price": 380,
+    "price": 380000,
     "preset": {
       "top": "varsity",
       "bottom": "shorts",
@@ -336,7 +336,7 @@
     "id": "set-crew",
     "slot": "set",
     "label": "Set Crew Toko Cung",
-    "price": 220,
+    "price": 220000,
     "preset": {
       "top": "overshirt",
       "bottom": "cargo",
@@ -359,265 +359,265 @@
     "id": "sailor",
     "slot": "top",
     "label": "Blus Pelaut",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "academy",
     "slot": "top",
     "label": "Blazer Akademi",
-    "price": 140
+    "price": 140000
   },
   {
     "id": "idol",
     "slot": "top",
     "label": "Panggung Bintang",
-    "price": 150
+    "price": 150000
   },
   {
     "id": "racer",
     "slot": "top",
     "label": "Jaket Balap",
-    "price": 160
+    "price": 160000
   },
   {
     "id": "heart-tee",
     "slot": "top",
     "label": "Kaus Cinta",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "storm",
     "slot": "top",
     "label": "Bomber Petir",
-    "price": 140
+    "price": 140000
   },
   {
     "id": "baseball",
     "slot": "top",
     "label": "Seragam Baseball",
-    "price": 150
+    "price": 150000
   },
   {
     "id": "argyle",
     "slot": "top",
     "label": "Rompi Berlian",
-    "price": 160
+    "price": 160000
   },
   {
     "id": "kimono",
     "slot": "top",
     "label": "Haori Musim Semi",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "priest",
     "slot": "top",
     "label": "Jubah Peramal",
-    "price": 140
+    "price": 140000
   },
   {
     "id": "paladin",
     "slot": "top",
     "label": "Zirah Ksatria",
-    "price": 150
+    "price": 150000
   },
   {
     "id": "rogue",
     "slot": "top",
     "label": "Tunik Pengembara",
-    "price": 160
+    "price": 160000
   },
   {
     "id": "royal",
     "slot": "top",
     "label": "Jas Kerajaan",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "mariner",
     "slot": "top",
     "label": "Kaus Garis Laut",
-    "price": 140
+    "price": 140000
   },
   {
     "id": "ribbon",
     "slot": "top",
     "label": "Blus Pita",
-    "price": 150
+    "price": 150000
   },
   {
     "id": "vinyl",
     "slot": "top",
     "label": "Kaus Musik",
-    "price": 160
+    "price": 160000
   },
   {
     "id": "tennis",
     "slot": "bottom",
     "label": "Rok Tenis",
-    "price": 100
+    "price": 100000
   },
   {
     "id": "tutu",
     "slot": "bottom",
     "label": "Rok Balerina",
-    "price": 110
+    "price": 110000
   },
   {
     "id": "starlit",
     "slot": "bottom",
     "label": "Rok Rasi Bintang",
-    "price": 120
+    "price": 120000
   },
   {
     "id": "gothic",
     "slot": "bottom",
     "label": "Rok Dua Lapis",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "sakura",
     "slot": "bottom",
     "label": "Rok Kelopak",
-    "price": 100
+    "price": 100000
   },
   {
     "id": "parade",
     "slot": "bottom",
     "label": "Rok Parade",
-    "price": 110
+    "price": 110000
   },
   {
     "id": "sprint",
     "slot": "bottom",
     "label": "Celana Lari",
-    "price": 120
+    "price": 120000
   },
   {
     "id": "skater",
     "slot": "bottom",
     "label": "Celana Skater",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "jogger",
     "slot": "bottom",
     "label": "Jogger Garis",
-    "price": 100
+    "price": 100000
   },
   {
     "id": "ranger",
     "slot": "bottom",
     "label": "Celana Penjelajah",
-    "price": 110
+    "price": 110000
   },
   {
     "id": "knight",
     "slot": "bottom",
     "label": "Pelindung Lutut",
-    "price": 120
+    "price": 120000
   },
   {
     "id": "flare",
     "slot": "bottom",
     "label": "Celana Cutbray",
-    "price": 130
+    "price": 130000
   },
   {
     "id": "mary-jane",
     "slot": "footwear",
     "label": "Mary Jane",
-    "price": 85
+    "price": 85000
   },
   {
     "id": "speed",
     "slot": "footwear",
     "label": "Pelari Kilat",
-    "price": 95
+    "price": 95000
   },
   {
     "id": "moon-boots",
     "slot": "footwear",
     "label": "Bot Bulan",
-    "price": 105
+    "price": 105000
   },
   {
     "id": "petal-shoes",
     "slot": "footwear",
     "label": "Sepatu Bunga",
-    "price": 115
+    "price": 115000
   },
   {
     "id": "high-tops",
     "slot": "footwear",
     "label": "Sepatu Basket",
-    "price": 85
+    "price": 85000
   },
   {
     "id": "greaves",
     "slot": "footwear",
     "label": "Bot Ksatria",
-    "price": 95
+    "price": 95000
   },
   {
     "id": "luna-pin",
     "slot": "hairDecoration",
     "label": "Jepit Sabit",
-    "price": 50
+    "price": 50000
   },
   {
     "id": "cherry-pin",
     "slot": "hairDecoration",
     "label": "Jepit Ceri",
-    "price": 60
+    "price": 60000
   },
   {
     "id": "butterfly-pin",
     "slot": "hairDecoration",
     "label": "Jepit Kupu-kupu",
-    "price": 70
+    "price": 70000
   },
   {
     "id": "bolt-pin",
     "slot": "hairDecoration",
     "label": "Jepit Kilat",
-    "price": 80
+    "price": 80000
   },
   {
     "id": "daisy-chain",
     "slot": "hairDecoration",
     "label": "Ronce Aster",
-    "price": 50
+    "price": 50000
   },
   {
     "id": "music-pin",
     "slot": "hairDecoration",
     "label": "Jepit Nada",
-    "price": 60
+    "price": 60000
   },
   {
     "id": "crystal-pendant",
     "slot": "neck",
     "label": "Liontin Kristal",
-    "price": 60
+    "price": 60000
   },
   {
     "id": "pearl-strand",
     "slot": "neck",
     "label": "Kalung Mutiara",
-    "price": 70
+    "price": 70000
   },
   {
     "id": "star-tie",
     "slot": "neck",
     "label": "Dasi Bintang",
-    "price": 80
+    "price": 80000
   },
   {
     "id": "seraph",
     "slot": "back",
     "label": "Sayap Serafim",
-    "price": 275,
+    "price": 275000,
     "colors": {
       "backpack": "#fbfcff"
     },
@@ -628,7 +628,7 @@
     "id": "nightfall",
     "slot": "back",
     "label": "Sayap Naga Senja",
-    "price": 285,
+    "price": 285000,
     "colors": {
       "backpack": "#6baccf"
     },
@@ -639,7 +639,7 @@
     "id": "monarch",
     "slot": "back",
     "label": "Sayap Kupu-kupu",
-    "price": 215,
+    "price": 215000,
     "colors": {
       "backpack": "#ff8ead"
     },
@@ -649,7 +649,7 @@
     "id": "turbo",
     "slot": "back",
     "label": "Sayap Embun Es",
-    "price": 305,
+    "price": 305000,
     "colors": {
       "backpack": "#85ceff"
     },
@@ -660,7 +660,7 @@
     "id": "sylvan",
     "slot": "back",
     "label": "Sayap Peri Rimba",
-    "price": 195,
+    "price": 195000,
     "colors": {
       "backpack": "#a1dfb7"
     },
@@ -670,7 +670,7 @@
     "id": "phoenix",
     "slot": "back",
     "label": "Sayap Api",
-    "price": 285,
+    "price": 285000,
     "colors": {
       "backpack": "#ffbf62"
     },
@@ -681,7 +681,7 @@
     "id": "prism",
     "slot": "back",
     "label": "Sayap Rajawali",
-    "price": 215,
+    "price": 215000,
     "colors": {
       "backpack": "#f4daba"
     },
@@ -691,7 +691,7 @@
     "id": "orbit",
     "slot": "aura",
     "label": "Orbit",
-    "price": 125,
+    "price": 125000,
     "colors": {
       "glow": "#bb86ff"
     }
@@ -700,7 +700,7 @@
     "id": "moonrise",
     "slot": "aura",
     "label": "Rembulan",
-    "price": 135,
+    "price": 135000,
     "colors": {
       "glow": "#79deff"
     }
@@ -709,7 +709,7 @@
     "id": "sakura-rain",
     "slot": "aura",
     "label": "Hujan Kelopak",
-    "price": 145,
+    "price": 145000,
     "colors": {
       "glow": "#ff76a9"
     }
@@ -718,7 +718,7 @@
     "id": "stardust",
     "slot": "aura",
     "label": "Debu Bintang",
-    "price": 155,
+    "price": 155000,
     "colors": {
       "glow": "#ffc75a"
     }
@@ -727,7 +727,7 @@
     "id": "tempo",
     "slot": "aura",
     "label": "Irama Musik",
-    "price": 125,
+    "price": 125000,
     "colors": {
       "glow": "#1ce4ff"
     }
@@ -736,7 +736,7 @@
     "id": "frost",
     "slot": "aura",
     "label": "Salju",
-    "price": 135,
+    "price": 135000,
     "colors": {
       "glow": "#95ffec"
     }
@@ -745,7 +745,7 @@
     "id": "set-celeste",
     "slot": "set",
     "label": "Set Putri Langit",
-    "price": 570,
+    "price": 570000,
     "preset": {
       "top": "sailor",
       "bottom": "tennis",
@@ -772,7 +772,7 @@
     "id": "set-festival",
     "slot": "set",
     "label": "Set Festival Sakura",
-    "price": 570,
+    "price": 570000,
     "preset": {
       "top": "kimono",
       "bottom": "sakura",
@@ -800,7 +800,7 @@
     "id": "set-rush",
     "slot": "set",
     "label": "Set Angin Utara",
-    "price": 570,
+    "price": 570000,
     "preset": {
       "top": "racer",
       "bottom": "jogger",
@@ -827,7 +827,7 @@
     "id": "set-dusk",
     "slot": "set",
     "label": "Set Penjaga Senja",
-    "price": 570,
+    "price": 570000,
     "preset": {
       "top": "paladin",
       "bottom": "knight",
@@ -854,7 +854,7 @@
     "id": "set-midnight",
     "slot": "set",
     "label": "Set Penyihir Malam",
-    "price": 650,
+    "price": 650000,
     "preset": {
       "top": "priest",
       "bottom": "gothic",
@@ -882,7 +882,7 @@
     "id": "set-meadow",
     "slot": "set",
     "label": "Set Peri Rimba",
-    "price": 570,
+    "price": 570000,
     "preset": {
       "top": "ribbon",
       "bottom": "tutu",

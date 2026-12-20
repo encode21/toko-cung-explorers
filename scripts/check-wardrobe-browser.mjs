@@ -43,6 +43,9 @@ try {
     [1280, 720],
   ]) {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1280 });
+    const savings = width === 740;
+    const walletName = savings ? "Tabungan modal" : "Kas usaha";
+    await page.addInitScript((value) => (window.noWarung = value), savings);
     page.on("pageerror", (e) => {
       errors.push(e.message);
       console.error(e.message);
@@ -57,19 +60,16 @@ try {
     const topTabs = page.getByRole("navigation", { name: "Kustomisasi", exact: true });
     const buy = page.getByRole("button", { name: "Beli", exact: true });
     assert(await buy.isDisabled(), "buy requires an item selection");
-    assert.equal(await buy.locator("svg").count(), 1, "buy uses the Point coin icon");
+    assert.equal(await buy.locator(".appearance-buy-money").count(), 1);
     assert.equal(await page.getByRole("button", { name: "Simpan", exact: true }).count(), 0);
     assert.deepEqual(await topTabs.getByRole("button").allTextContents(), ["Sesuaikan", "Toko"]);
-    const wallet = page.locator("[data-appearance-point]");
-    assert.equal(await wallet.getAttribute("aria-label"), "1.250 Point");
+    const wallet = page.locator(".appearance-catalog-header [data-hud-resource]");
+    assert.equal(await wallet.getAttribute("aria-label"), `${walletName} Rp1.250.000`);
     const walletBounds = await wallet.boundingBox();
     const shopTabBounds = await topTabs
       .getByRole("button", { name: "Toko", exact: true })
       .boundingBox();
-    assert(
-      walletBounds.x >= shopTabBounds.x + shopTabBounds.width,
-      "Point sits beside the shop tab",
-    );
+    assert(walletBounds.x >= shopTabBounds.x + shopTabBounds.width, "Kas sits beside the shop tab");
     const sideTabs = page.getByRole("navigation", { name: "Bagian penampilan", exact: true });
     assert.deepEqual(await sideTabs.getByRole("button").allTextContents(), ["", "", ""]);
     assert.deepEqual(
@@ -187,19 +187,22 @@ try {
     assert(await buy.isDisabled(), "owned starter items cannot be purchased");
     const tshirt = page.getByRole("button", { name: "Coba Kaus Cung", exact: true });
     assert.equal(
-      await tshirt.locator(".appearance-point-price svg").count(),
+      await tshirt.locator(".appearance-kas-price svg").count(),
       1,
-      "item prices use the Point coin icon",
+      "item prices use the Kas banknote icon",
     );
-    assert.equal((await tshirt.locator(".appearance-point-price").innerText()).trim(), "80");
+    assert.equal((await tshirt.locator(".appearance-kas-price").innerText()).trim(), "Rp80.000");
     assert.equal(await tshirt.locator(".appearance-owned-ribbon").count(), 0);
     await tshirt.click();
     assert.equal(
       await page.evaluate(() => window.profile.getState().appearanceDraft.explorer.top),
       "tshirt",
     );
-    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250);
+    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000);
     await buy.click();
+    const dialog = page.locator(".appearance-purchase-modal");
+    assert((await dialog.innerText()).includes(`${walletName} Rp1.250.000 → Sisa Rp1.170.000`));
+    await page.screenshot({ path: `${output}/purchase-${width}x${height}.png` });
     await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).evaluate((el) => {
       el.click();
       el.click();
@@ -207,10 +210,14 @@ try {
     await tshirt.locator(".appearance-owned-ribbon").waitFor();
     assert(await buy.isDisabled(), "successful purchase prevents buying the owned item again");
     await page.getByRole("button", { name: "Pakai", exact: true }).click();
-    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1170);
+    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1170000);
+    assert.equal(
+      await page.evaluate(() => window.core.getState().snapshot.wallet.current_balance),
+      1250,
+    );
     assert.equal(
       await wallet.getAttribute("aria-label"),
-      "1.170 Point",
+      `${walletName} Rp1.170.000`,
       "header follows the confirmed purchase balance",
     );
     assert.equal(
@@ -228,7 +235,7 @@ try {
     await page.getByRole("alert").waitFor();
     await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).click();
     await page.getByRole("button", { name: "Pakai", exact: true }).click();
-    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1110);
+    assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1110000);
     await topTabs.getByRole("button", { name: "Sesuaikan", exact: true }).click();
     assert.equal(await buy.count(), 0, "customize keeps Save instead of Buy");
     await page.getByRole("button", { name: "Simpan", exact: true }).click();
@@ -361,6 +368,10 @@ try {
     await page.getByRole("button", { name: "Topi & bando", exact: true }).click();
     await page.getByRole("button", { name: "Coba Mahkota mini", exact: true }).click();
     assert(await buy.isDisabled(), "insufficient balance disables the shop purchase button");
+    assert.equal(
+      await page.locator("#appearance-purchase-hint").innerText(),
+      `${walletName} kurang Rp150.000.`,
+    );
     await page.close();
   }
   const offline = await browser.newPage({ viewport: { width: 740, height: 360 }, hasTouch: true });
@@ -373,9 +384,11 @@ try {
   await offline.getByRole("button", { name: "Toko", exact: true }).click();
   await offline.getByRole("button", { name: "Coba Kaus Cung", exact: true }).click();
   assert.equal(
-    await offline.locator("[data-appearance-point]").getAttribute("aria-label"),
-    "1.250 Point",
-    "known game balance stays visible when catalog loading fails",
+    await offline
+      .locator(".appearance-catalog-header [data-hud-resource]")
+      .getAttribute("aria-label"),
+    "Kas usaha belum tersedia",
+    "a missing Kas balance must never fall back to Point",
   );
   assert(await offline.getByRole("button", { name: "Beli", exact: true }).isDisabled());
   await offline.getByRole("button", { name: "Sesuaikan", exact: true }).click();

@@ -1,19 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { RotateCcw, Scan, X } from "lucide-react";
 import { GameModal } from "@/ui/game-ui/GamePanel";
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
-import { useGameCore } from "@/game/core/store";
+import { WarungKasBalance } from "@/ui/hud/WarungKasBalance";
 import "./appearance-studio.css";
-
-const compactPoint = new Intl.NumberFormat("id-ID", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
 
 /** Shared page frame for both avatar systems; each editor retains its own live draft. */
 export function AppearanceStudio({
   preview,
   navigation,
+  balance,
   sideNavigation,
   children,
   footer,
@@ -27,6 +22,7 @@ export function AppearanceStudio({
 }: {
   preview: ReactNode;
   navigation: ReactNode;
+  balance?: ReactNode;
   sideNavigation?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
@@ -39,9 +35,6 @@ export function AppearanceStudio({
   title?: string;
   subtitle?: string;
 }) {
-  const points = useGameCore((state) => state.snapshot?.wallet.current_balance);
-  const pointLabel =
-    points == null ? "Point belum tersedia" : `${points.toLocaleString("id-ID")} Point`;
   const [resetOpen, setResetOpen] = useState(false);
   const [camera, setCamera] = useState(0);
   return (
@@ -83,16 +76,7 @@ export function AppearanceStudio({
         {sideNavigation && <div className="appearance-side-navigation">{sideNavigation}</div>}
         <header className="appearance-catalog-header">
           {navigation}
-          <div
-            className="appearance-point-balance"
-            data-appearance-point
-            role="img"
-            aria-label={pointLabel}
-            title={pointLabel}
-          >
-            <PointCoinIcon className="appearance-point-coin" />
-            <span>{points == null ? "—" : compactPoint.format(points)}</span>
-          </div>
+          {balance ?? <WarungKasBalance />}
           <button
             type="button"
             className="appearance-back"

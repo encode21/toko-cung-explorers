@@ -3,7 +3,9 @@ import { AppearanceSectionIcon } from "./AppearanceSectionIcon";
 import { ExplorerLookControls } from "./ExplorerLookControls";
 import { AppearanceEmotes } from "./AppearanceEmotes";
 import { GameModal } from "@/ui/game-ui/GamePanel";
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
+import { HudBalance } from "@/ui/hud/HudBalance";
+import { rupiah } from "@/game/warung/model";
 import {
   Grid2X2,
   Shirt,
@@ -58,15 +60,11 @@ function tryItem(appearance: ExplorerAppearance, item: WardrobeItem): ExplorerAp
       })
     : equipExplorer(appearance, item.slot as WardrobeSlot, item.id);
 }
-function PointPrice({ amount }: { amount: number }) {
+function KasPrice({ amount }: { amount: number }) {
   return (
-    <span
-      className="appearance-point-price"
-      role="img"
-      aria-label={`${amount.toLocaleString("id-ID")} Point`}
-    >
-      <PointCoinIcon />
-      <span>{amount.toLocaleString("id-ID")}</span>
+    <span className="appearance-kas-price">
+      <KasMoneyIcon />
+      <span>{rupiah(amount)}</span>
     </span>
   );
 }
@@ -121,7 +119,10 @@ export function ExplorerWardrobe({
     useProfile.getState().endAppearanceEdit();
     onBack();
   };
-  const synced = store.catalog.length > 0;
+  const balance = store.kas?.cash ?? store.kas?.savings;
+  const savings = store.kas?.cash === null;
+  const walletName = savings ? "Tabungan modal" : "Kas usaha";
+  const synced = store.catalog.length > 0 && balance != null;
   const wingAura = (item: WardrobeItem) =>
     item.wing
       ? item.auraColor
@@ -213,24 +214,25 @@ export function ExplorerWardrobe({
     saving ||
     store.busy ||
     owned(selected) ||
-    store.balance < selected.price;
+    balance < selected.price;
   const purchaseHint = !selected
     ? "Pilih item yang ingin dibeli."
     : !synced || store.loading || store.error
       ? "Menunggu katalog dan saldo tersambung."
       : owned(selected)
         ? "Sudah dimiliki. Simpan penampilan melalui tab Sesuaikan."
-        : store.balance < selected.price
-          ? "Point belum cukup untuk item ini."
+        : balance < selected.price
+          ? `${walletName} kurang ${rupiah(selected.price - balance)}.`
           : `${selected.label} siap dibeli.`;
   const requestPurchase = () => {
     if (purchaseUnavailable || !selected) return;
-    setConfirm({ item: selected, requestId: crypto.randomUUID(), balance: store.balance });
+    setConfirm({ item: selected, requestId: crypto.randomUUID(), balance });
   };
   const trial = JSON.stringify(appearance) !== JSON.stringify(equipped.current);
   return (
     <>
       <AppearanceStudio
+        balance={<HudBalance kind={savings ? "savings" : "kas"} value={balance} />}
         onBack={cancel}
         backLabel={
           initialSection === "shop"
@@ -359,7 +361,7 @@ export function ExplorerWardrobe({
                   onClick={requestPurchase}
                   disabled={purchaseUnavailable}
                 >
-                  <PointCoinIcon className="appearance-buy-coin" />
+                  <KasMoneyIcon className="appearance-buy-money" />
                   Beli
                 </Button>
               </div>
@@ -544,7 +546,7 @@ export function ExplorerWardrobe({
                       ) : owned(item) ? (
                         worn(item) && <span className="appearance-item-status">Dipakai</span>
                       ) : (
-                        <PointPrice amount={item.price} />
+                        <KasPrice amount={item.price} />
                       )}
                     </button>
                   ))
@@ -580,11 +582,11 @@ export function ExplorerWardrobe({
           <div>
             <h3>Beli {confirm.item.label}?</h3>
             <p>
-              Harga: <PointPrice amount={confirm.item.price} />
+              Harga <KasPrice amount={confirm.item.price} />
             </p>
             <p>
-              Saldo sekarang: {confirm.balance} P → Setelah pembelian:{" "}
-              {confirm.balance - confirm.item.price} P
+              {walletName} {rupiah(confirm.balance)} → Sisa{" "}
+              {rupiah(confirm.balance - confirm.item.price)}
             </p>
             <p>Pembelian tetap masuk koleksi meskipun penampilan dibatalkan.</p>
             {store.error && (
