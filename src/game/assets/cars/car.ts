@@ -17,7 +17,7 @@ export const CAR_ASSETS = {
   "family-mpv": "/assets/vehicles/garage/toyota-innova-zenix-2023.glb",
   "cung-imperial": "/assets/vehicles/showroom/rolls-royce-dawn-2016.glb",
   "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4.glb",
-  "cung-rx7": "/assets/vehicles/showroom/mazda-rx7.glb",
+  "cung-rx7": "/assets/vehicles/showroom/mazda-rx7.glb?v=2",
   "cung-m4-csl": "/assets/vehicles/showroom/bmw-m4-csl-2023.glb",
   "cung-raptor": "/assets/vehicles/showroom/ford-f150-raptor.glb",
   angkot: "/assets/vehicles/fleet/mikrotrans.glb",
@@ -51,7 +51,7 @@ export type GlbCarModel = keyof typeof CAR_ASSETS;
 export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
   sedan: CIVIC_LITE,
   "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4-lite.glb",
-  "cung-rx7": "/assets/vehicles/showroom/mazda-rx7-lite.glb",
+  "cung-rx7": "/assets/vehicles/showroom/mazda-rx7-lite.glb?v=2",
   "baja-ev": "/assets/vehicles/garage/mazda-3-hatchback-2020-lite.glb",
   "family-mpv": "/assets/vehicles/garage/toyota-innova-zenix-2023-lite.glb",
   "city-car": "/assets/vehicles/garage/wuling-air-ev-lite.glb?v=2",
@@ -161,6 +161,11 @@ export function makeCar(
         }
       }
       if (from.name === "rubber" || from.name === "trim") finish.envMapIntensity = 0.16;
+      if (model === "cung-rx7" && from.name.startsWith("vs-")) {
+        // Soften the studio strips inside the cabin without washing out printed controls.
+        finish.envMapIntensity = from.name === "vs-carbonblack" ? 0.76 : finish.map ? 0.31 : 0.54;
+        if (finish.map) finish.map.anisotropy = 4;
+      }
       if (from.name === "rim") finish.envMapIntensity = 0.48;
       const wheelPaint =
         from.name === "caliper"

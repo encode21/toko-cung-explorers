@@ -147,6 +147,7 @@ export type ShowroomExhibitId = (typeof SHOWROOM_EXHIBITS)[number]["id"];
 export function showroomVehicleImage(model: ShowroomModel) {
   // Public assets are cached as immutable. Keep a replaced model's image separate from its ownership ID.
   if (model === "cung-eclipse") return "/assets/vehicles/showroom/ducati-v4r.webp";
+  if (model === "cung-rx7") return "/assets/vehicles/showroom/cung-rx7.webp?v=2";
   const image = model === "cung-velocity" ? "mclaren-spider" : model;
   return `/assets/vehicles/showroom/${image}.webp`;
 }

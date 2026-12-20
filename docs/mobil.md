@@ -78,6 +78,8 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 - **Mazda RX-7 Spirit R Type A 2002** memakai ID baru `cung-rx7` dan podium dekat etalase perlengkapan. Harga awal Rp3.150.000 berasal dari katalog server. Di lorong antara podium dan etalase, hanya pintasan ke objek terdekat yang muncul. Gunakan ID yang sama untuk pembelian, [gambar katalog](../public/assets/vehicles/showroom/cung-rx7.webp), panggilan dari Garasi, cat, velg, rem dan suspensi di Bengkel.
 - [GLB utama](../public/assets/vehicles/showroom/mazda-rx7.glb) dan [versi ringan](../public/assets/vehicles/showroom/mazda-rx7-lite.glb) menggabungkan bodi Spirit R dan kabin VeilSide dari [dua model berlisensi CC BY 4.0](../public/assets/vehicles/showroom/mazda-rx7.txt). Kursi nol berada di kanan, sejajar dengan setir MOMO. Koordinat pintu pengemudi di server adalah X −1,7375 dan Z −0,055. Periksa kedua pintu dan genggaman tangan dengan kedua avatar.
+- **Kabin VeilSide RX-7** memakai dasbor, panel AC, radio, setir MOMO karbon, kluster instrumen dan kedua jok dari model VeilSide. Pertahankan juga bagian dasbor dan panel pintu yang memakai material `ext_smooth_plastic` di model sumber. Peta normal, tangen dan pengulangan tekstur menjaga detail anyaman dan kain pada kedua versi GLB. Lis `gt-body-vs-seal` menyambung tepi kaca Spirit R ke lapisan dalam. Panel kanan dan kiri harus ikut berputar dengan pintu masing-masing.
+- [Jarum RX-7](../src/game/assets/cars/rx7-gauges.ts) berputar bersama pemberatnya pada `vs-speed-pivot` dan `vs-tach-pivot`. Jarum kecepatan berhenti pada angka terakhir di muka meter, 180 km/j. HUD tetap menunjukkan kecepatan penuh. Saat geber di tempat, hanya jarum RPM yang bergerak. Saat keluar dari kamera kabin, kedua jarum kembali ke posisi awal.
 
 ### Mengemudi, suara dan api
 
@@ -154,6 +156,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **20 Desember 2026** — Kedua GLB RX-7 memakai kabin VeilSide yang diperbarui (`?v=2`). Kamera, pusat setir dan sambungan kaca disesuaikan. Jalankan `tests/mazda-rx7.test.mjs`, `tests/ride-cabin.test.mjs` dan `tests/ride-cabin-steering.test.mjs` untuk memeriksa material, jarum, celah di pilar depan, pintu dan genggaman tangan. Pembaruan kabin mempertahankan ID `cung-rx7`, harga, suara, api knalpot, performa, Garasi, Bengkel dan data server.
 
 - **19 Desember 2026** — RX-7 masuk Cung Motor. Uji pembelian, pencegahan tagihan ganda, pemanggilan, Bengkel, kapasitas dua kursi dan validasi posisi pada 255 km/j atau 265 km/j dengan NOS di `WorldGarasiTest` dan `WorldMobilityTest`. Jalankan juga `tests/mazda-rx7.test.mjs`, tes kamera, tes titik knalpot dan `scripts/check-ride-shift-browser.mjs`.
 

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Box3, MeshStandardMaterial, Texture, Vector3 } from "three";
+import { Box3, MeshStandardMaterial, Raycaster, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { CAR_ASSETS, LITE_CAR_ASSETS, carDoors, makeCar } from "../src/game/assets/cars/car.ts";
+import { rx7Gauges } from "../src/game/assets/cars/rx7-gauges.ts";
 import { ownedVehicles } from "../src/game/garasi/collection.ts";
 import { supportsTuning } from "../src/game/vehicles/tuning.ts";
 import { showroomVehicles } from "../src/game/showroom/catalog.ts";
@@ -37,7 +38,7 @@ test("RX-7 uses a single showroom offer and switches to owned after purchase", a
 });
 
 for (const path of [CAR_ASSETS[model], LITE_CAR_ASSETS[model]]) {
-  test(path + " matches the seats, doors, running gear and lamps", async () => {
+  test(path + " matches the cabin, doors and running gear", async (t) => {
     const bytes = await asset(path);
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     loader.register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
@@ -46,11 +47,66 @@ for (const path of [CAR_ASSETS[model], LITE_CAR_ASSETS[model]]) {
       "",
     );
     assert.match(parser.json.asset.copyright, /vecarz.*VTDAT23/);
-    assert(scene.getObjectByName("gt-body-vs-gauge_cluster"));
-    assert(scene.getObjectByName("gt-body-vs-momohorn"));
-    assert(scene.getObjectByName("gt-body-vs-seat_leather"));
     const lamps = { front: new MeshStandardMaterial(), rear: new MeshStandardMaterial() };
     const car = makeCar(scene, model, SHOWROOM_MODELS[model].color, lamps);
+    await t.test("VeilSide materials and windscreen seals", () => {
+      const part = (name) => car.root.getObjectByName("gt-body-vs-" + name);
+      for (const name of [
+        "gauge_cluster",
+        "momohorn",
+        "seat_decal",
+        "airbag",
+        "buttons",
+        "carrozzeria_display",
+      ]) {
+        assert(part(name).material.map, name + " keeps its original artwork");
+      }
+      for (const name of ["dash", "carbonblack", "seat_leather"]) {
+        assert(part(name).material.normalMap, name + " keeps its surface detail");
+        assert(part(name).geometry.hasAttribute("tangent"));
+      }
+      assert.equal(part("carbonblack").material.metalness, 1);
+      assert.equal(part("carbonblack").material.roughness, 0.258954);
+      assert.equal(part("carbonblack").material.normalMap.repeat.x, 128);
+      assert.equal(part("seat_leather").material.normalMap.repeat.x, 36.1);
+      assert(part("cluster-lens").material.transparent);
+      assert(part("cluster-lens").material.opacity < 0.5);
+      // Previously open seams along the inner windscreen rim and each A-pillar.
+      car.root.updateMatrixWorld(true);
+      for (const side of [-1, 1]) {
+        for (const [y, z, dx, dy, dz] of [
+          [1.09, -0.43, 0.601, 0.363, 0.712],
+          [1.12, 0.285, 0.979, 0.098, 0.18],
+          [1.12, 0.285, 0.882, 0.421, -0.21],
+        ]) {
+          const ray = new Raycaster(
+            new Vector3(0, y, z),
+            new Vector3(side * dx, dy, dz).normalize(),
+          );
+          assert.equal(ray.intersectObject(car.root)[0]?.object.name, "gt-body-vs-seal");
+        }
+      }
+    });
+    await t.test("speed and tach needles follow the current driver only", () => {
+      const gauges = rx7Gauges(car.root);
+      const tach = car.root.getObjectByName("vs-tach-pivot");
+      const speedometer = car.root.getObjectByName("vs-speed-pivot");
+      for (const pivot of [tach, speedometer]) {
+        assert(pivot.children.some((piece) => piece.material.name === "vs-needles"));
+        assert(pivot.children.some((piece) => piece.material.name === "vs-trim"));
+      }
+      gauges(0, 0.75);
+      assert(Math.abs(tach.rotation.z - Math.PI) < 1e-6, "6,000 rpm points up");
+      assert.equal(speedometer.rotation.z, 0, "stationary rev leaves road speed at zero");
+      gauges(25, 0.5);
+      assert(Math.abs(speedometer.rotation.z - (129 * Math.PI) / 180) < 1e-6);
+      gauges(265 / 3.6, 1);
+      assert(Math.abs(speedometer.rotation.z - (258 * Math.PI) / 180) < 1e-6);
+      assert.equal(scene.getObjectByName(tach.name).rotation.z, 0, "cached GLB stays at rest");
+      gauges(0, 0);
+      assert.equal(tach.rotation.z, 0);
+      assert.equal(speedometer.rotation.z, 0);
+    });
     const bounds = (part) => new Box3().setFromObject(part, true);
     const size = bounds(car.root).getSize(new Vector3());
     assert(Math.abs(size.y - spec.size[1]) < 0.005 && Math.abs(size.z - spec.size[2]) < 0.005);
@@ -76,6 +132,7 @@ for (const path of [CAR_ASSETS[model], LITE_CAR_ASSETS[model]]) {
       assert.deepEqual(door.position.toArray(), spec.seats[i].hinge);
       const side = Math.sign(door.position.x);
       assert(door.getObjectByName(door.name + "-vs-trim"));
+      assert(door.getObjectByName(door.name + "-vs-dash").material.normalMap);
       const panel = door.getObjectByName(door.name + "-paint");
       const closed = bounds(panel).getCenter(new Vector3());
       door.rotation.y = -side * 1.05;

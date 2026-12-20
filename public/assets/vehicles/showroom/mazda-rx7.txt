@@ -8,4 +8,4 @@ VTDAT23 (https://sketchfab.com/VTDAT23)
 https://sketchfab.com/3d-models/1997-veilside-fortune-mazda-rx-7-fd-tokyo-drift-25c8f83edab0404db891436c537d7087
 CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
-Toko Cung World adaptation: Spirit R body and running gear combined with the VeilSide interior. Adjusted proportions, materials, door and wheel pivots, reduced geometry and textures for two detail levels and rendered a catalog image.
+Toko Cung World adaptation: Spirit R body and running gear combined with the VeilSide interior. Retained the VeilSide instrument panel, trim, MOMO wheel, carbon weave and seat materials. Fitted cabin to body, separated hinged doors and running gear, optimized two levels of detail and rendered a catalog image.

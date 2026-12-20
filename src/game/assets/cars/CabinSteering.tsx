@@ -5,8 +5,9 @@ import type { Group } from "three";
 import { DEFAULT_AVATAR, OUTFIT_UNIFORM } from "@/identity/avatar";
 import { resolveAppearance } from "@/identity/cosmetics";
 import { useProfile } from "@/identity/profile-store";
-import { renderedVehicleMotion, useVehicleInput } from "../../vehicles/runtime";
+import { renderedVehicleMotion, rideTelemetry, useVehicleInput } from "../../vehicles/runtime";
 import { attachSteeringWheel, COLUMNS } from "./steering-wheel";
+import { rx7Gauges } from "./rx7-gauges";
 import { createDriverHands } from "./driver-hands";
 
 type Props =
@@ -24,6 +25,8 @@ export function CabinSteering({ model, body, children }: Props) {
   const radius = column?.radius ?? 0.215;
   const hands = useMemo(() => createDriverHands(radius, skin, sleeve), [radius, skin, sleeve]);
   useEffect(() => () => hands.dispose(), [hands]);
+  const gauges = useMemo(() => (model === "cung-rx7" ? rx7Gauges(body) : undefined), [model, body]);
+  useLayoutEffect(() => () => gauges?.(0, 0), [gauges]);
   useLayoutEffect(() => {
     return body && column && wheel.current
       ? attachSteeringWheel(body, wheel.current, column)
@@ -32,6 +35,7 @@ export function CabinSteering({ model, body, children }: Props) {
   useFrame(() => {
     const id = useVehicleInput.getState().cabinVehicleId;
     const input = id ? renderedVehicleMotion.get(id)?.steeringInput : 0;
+    if (id) gauges?.(rideTelemetry.speed, rideTelemetry.rpm);
     if (wheel.current) wheel.current.rotation.z = hands.pose(input ?? 0);
   });
   return (
