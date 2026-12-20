@@ -15,7 +15,7 @@ import {
   type KomoditasItem,
   type KomoditasSnapshot,
 } from "@/game/komoditas/model";
-import { closePasar } from "@/game/pasar/store";
+import { closePasar, tradeConnection } from "@/game/pasar/store";
 import { GAME_DAY_MS } from "@/game/time/model";
 import { rupiah } from "@/game/warung/model";
 import { useWarung } from "@/game/warung/store";
@@ -56,7 +56,7 @@ export function KomoditasPanel() {
     try {
       const next = await worldRequest<KomoditasSnapshot>(
         "komoditas",
-        trade ? retry.current!.payload : { action: "read" },
+        trade ? { ...retry.current!.payload, ...tradeConnection() } : { action: "read" },
       );
       if (trade) retry.current = null;
       setData(next);

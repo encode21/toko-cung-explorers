@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { takeEnergy } from "@/game/energy/store";
 import { createId } from "@/lib/id";
+import { connectionId, useChannels } from "@/net/channel-store";
+import { useNet } from "@/net/net-store";
 import { worldRequest } from "@/services/world/client";
 import { setLocalSocialAnim } from "@/game/social/social-actions";
 import { useGame } from "@/state/game-store";
@@ -19,6 +21,15 @@ export const usePasar = create<PasarState>(() => ({ open: null, busy: false, bar
 export const openPasar = (id: KioskId) => usePasar.setState({ open: id });
 export const closePasar = () => usePasar.setState({ open: null });
 
+/** Tells the server which live tab stands at the stall; its quest pose gets stuck after flying or driving far. */
+export function tradeConnection() {
+  const channel = useChannels.getState().lease?.channel;
+  // Offline from the room there is no live position yet, so the server falls back to the quest pose.
+  return useNet.getState().connected && channel?.startsWith("CHANNEL-")
+    ? { channel, connectionId }
+    : {};
+}
+
 interface PasarResponse {
   energy: { value: number };
   spent: number;
@@ -36,6 +47,7 @@ export async function buyFood(kioskId: KioskId, item: MenuItem, qty = 1) {
       kiosk: kioskId,
       item: item.id,
       qty,
+      ...tradeConnection(),
     });
     takeEnergy(r);
     const { cash } = r.kas;

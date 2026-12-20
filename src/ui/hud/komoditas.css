@@ -76,3 +76,10 @@
 .komoditas-modal .kebun-quantity {
   padding: 4px 8px;
 }
+
+/* News, messages and stock can outgrow the panel; the trade button stays in reach. */
+.komoditas-modal .game-button.pasar-primary-action {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
