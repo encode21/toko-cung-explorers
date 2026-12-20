@@ -252,7 +252,8 @@ try {
     ["cung-eclipse", "ducati-v4r.wav", 0.1, 5, 10],
     ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
     ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
-    ["cung-rx7", "mazda-rx7.wav", 0.92, 4, 13.67, 11.64],
+    ["cung-nsx", "honda-nsx-r.wav", 0.92, 4, 13.4, 11.64],
+    ["cung-rx7", "mazda-rx7.wav?v=rotary-idle-2", 0.92, 4, 13.67, 11.64],
     ["cung-m4-csl", "bmw-m4-csl.wav", 0.84, 7, 15.97, 11.57],
   ]) {
     const bank = await readFile(
@@ -320,7 +321,7 @@ try {
           ),
         ]);
         // Count distinct pressure pulses in the decoded tail, not just scheduled starts.
-        // The RX-7 and M4 store their starters here instead of a flutter recording.
+        // The NSX-R, RX-7 and M4 store their starters here instead of a flutter recording.
         const tail = recording
           .getChannelData(0)
           .subarray(Math.round(11.64 * ctx.sampleRate), Math.round(12.3 * ctx.sampleRate));
@@ -427,6 +428,26 @@ try {
           const signal = rendered.getChannelData(0);
           const peak = (a, b) =>
             signal.subarray(a * 48000, b * 48000).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+          if (model === "cung-rx7") {
+            // After the starter, keep the rotary pulse but avoid identical short repeats.
+            const idle = signal.subarray(3 * ctx.sampleRate);
+            const correlation = (seconds) => {
+              const lag = Math.round(seconds * ctx.sampleRate);
+              let product = 0,
+                a = 0,
+                b = 0;
+              for (let i = lag; i < idle.length; i++) {
+                product += idle[i] * idle[i - lag];
+                a += idle[i] ** 2;
+                b += idle[i - lag] ** 2;
+              }
+              return product / Math.sqrt(a * b);
+            };
+            if (!(correlation(0.014) > 0.45)) throw new Error("RX-7 idle lost its rotary pulse");
+            for (const lag of [1.5, 4.5]) {
+              if (correlation(lag) > 0.75) throw new Error("RX-7 idle repeats every " + lag + "s");
+            }
+          }
           return {
             shots,
             generic: probe.starts,
@@ -434,7 +455,11 @@ try {
             idle: peak(seconds - 0.8, seconds),
           };
         },
-        { url: engineUrl, model, seconds: Math.ceil(duration - starterOffset) + 1 },
+        {
+          url: engineUrl,
+          model,
+          seconds: model === "cung-rx7" ? 13 : Math.ceil(duration - starterOffset) + 1,
+        },
       );
       assert.equal(ignition.generic, 0);
       assert.deepEqual(ignition.shots, [starterOffset], "one key turn plays the recorded ignition");
@@ -622,7 +647,8 @@ try {
       "no one-shot replay on unmute",
     );
     assert(drive.peak < 1 && drive.muted < 0.0001 && drive.resumed > 0.001);
-    const custom = model === "cung-rx7" ? "recorded ignition" : `${race.pulses} flutter pulses`;
+    const custom =
+      starterOffset !== undefined ? "recorded ignition" : `${race.pulses} flutter pulses`;
     console.log(
       `PASS: ${model} first gas, stationary revs, ${shifts} shifts each way, ${custom}, afterfire, mute and exit.`,
     );
@@ -967,6 +993,7 @@ try {
     "sport",
     "cung-velocity",
     "cung-supra",
+    "cung-nsx",
     "cung-rx7",
     "cung-raptor",
     "cung-m4-csl",

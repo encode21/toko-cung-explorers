@@ -55,7 +55,7 @@ import {
   standsInJeep,
   vehicleTransitioning,
 } from "@/game/vehicles/model";
-import { boardingDoor, transitionProgress } from "@/game/vehicles/boarding";
+import { boardingAccess, transitionProgress } from "@/game/vehicles/boarding";
 import { BoardingCamera } from "./boarding-camera";
 import { mobilityNow } from "@/game/mobility/store";
 import {
@@ -114,6 +114,7 @@ import { isShowroomDoorReturn, isShowroomRoom, isNiagaRoom, venueAt } from "@/ga
 import { cancelShowroomWalk, showroomWalkSpeed } from "@/game/showroom/passage";
 import { KIOSK } from "@/game/interactions/kiosk";
 import { useKioskView } from "@/game/warung/kiosk-view";
+import { garageAudio } from "../garasi/garage-audio";
 import { gameUiBlocked, useGameUi } from "@/state/game-ui-store";
 import { useDungeon, isDungeonRoom } from "@/game/dungeon/store";
 import { DungeonParcel } from "@/game/dungeon/DungeonScene";
@@ -154,7 +155,7 @@ import {
   resetTouchDrive,
   useTouchDrive,
 } from "@/game/player/touch-drive";
-import { stickDrive } from "@/game/player/stick-drive";
+import { truckStickDrive } from "@/game/player/stick-drive";
 import { useControls } from "@/game/player/control-state";
 import { useGame, type NearbyTarget } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -289,10 +290,10 @@ export function Player() {
   const clock = useThree((s) => s.clock);
   const canvas = useThree((s) => s.gl.domElement);
   const boardingCamera = useMemo(() => new BoardingCamera(), []);
-  const atCarDoor = useMobility((state) =>
+  const atVehicleSide = useMobility((state) =>
     state.vehicles?.some(
       (v) =>
-        !!boardingDoor(
+        !!boardingAccess(
           v,
           v.occupants.find((s) => s.connectionId === connectionId),
         ),
@@ -1203,18 +1204,15 @@ export function Player() {
       const entering = !lastTruck.current && !lastVehicle.current;
       lastTruck.current = drivingTruck;
       const k = keys.current;
-      const pedals = ridingVehicle && !bikeModel(ridingVehicle.model);
+      const car = ridingVehicle && !bikeModel(ridingVehicle.model);
       const touch = drivingTruck ? getTouchDrive() : useTouchDrive.getState();
       const brakeTap = useControls.getState().consumeJump();
       if (brakeTap) truckBrakeUntil.current = clock.elapsedTime + 0.65;
       const paused =
         overlayLocked || sheetLocked || !useChannels.getState().playing || document.hidden;
       const settings = useGameSettings.getState();
-      const steering = pedals ? settings.carSteering : settings.bikeSteering;
-      const stick =
-        touch.active && (drivingTruck || steering === "analog")
-          ? stickDrive(touch.moveX, touch.moveY)
-          : null;
+      const steering = car ? settings.carSteering : settings.bikeSteering;
+      const stick = drivingTruck && touch.active ? truckStickDrive(touch.moveX, touch.moveY) : null;
       const input = {
         throttle: paused ? 0 : stick ? stick.throttle : Number(k.forward) - Number(k.back),
         steer: paused
@@ -1239,24 +1237,18 @@ export function Player() {
       const drives = !!drivingTruck || seat?.seat === 0;
       const engineOn = !ridingVehicle || vehicleEngineOn(ridingVehicle);
       if (drivingTruck) sendTruckInput(input);
-      else if (ridingVehicle && (pedals || steering !== "analog")) {
+      else if (ridingVehicle) {
         const wheel = useCarControls.getState();
         if (paused || !drives || vehicleTransitioning(ridingVehicle)) {
           wheel.release();
           reverse.current.held = 0;
           useVehicleInput.setState({ throttle: 0, steer: 0, brake: true });
         } else {
+          const steer = steering === "analog" && touch.active ? touch.moveX : 0;
           useVehicleInput.setState(
-            carDriveInput(wheel, k, t.speed, engineOn, reverse.current, delta, stick),
+            carDriveInput(wheel, k, t.speed, engineOn, reverse.current, delta, steer),
           );
         }
-      } else {
-        const backBrake = input.throttle < 0 && t.speed > 0.08;
-        useVehicleInput.setState({
-          throttle: drives && !backBrake ? input.throttle : 0,
-          steer: !drives ? 0 : input.steer,
-          brake: paused || !drives || k.jump || backBrake,
-        });
       }
       const rideY = ridingVehicle ? (t as RidePose).y : 0;
       const motion = rideMotion.current;
@@ -1281,26 +1273,34 @@ export function Player() {
         const controls = ridingVehicle ? useVehicleInput.getState() : input;
         const engineKind = rideEngineKind(drivingTruck ? "truck" : ridingVehicle!.model);
         const canRev =
-          pedals &&
+          car &&
           drives &&
           !paused &&
           engineKind !== "electric" &&
           !vehicleTransitioning(ridingVehicle);
+        const departure =
+          drives && ridingVehicle && useHud.getState().sheet === "home-garage"
+            ? garageAudio.speed
+            : 0;
         const gearbox = updateRideAudio(
           {
             id: ridingVehicle ? ridingVehicle.id : "delivery-truck",
             kind: engineKind,
             model: ridingVehicle?.model,
-            speed,
+            speed: departure || speed,
             // Passengers hear the driver's gas through the acceleration they feel.
-            throttle: drives ? controls.throttle : Math.max(0, Math.min(1, accel / 5)),
-            brake: drives ? controls.brake : accel < -6,
+            throttle: departure
+              ? Math.min(0.44, departure / 9)
+              : drives
+                ? controls.throttle
+                : Math.max(0, Math.min(1, accel / 5)),
+            brake: departure ? false : drives ? controls.brake : accel < -6,
             launchControl: canRev
               ? controls.brake && (k.forward || useCarControls.getState().gas)
               : undefined,
             slip: vehicleMotion?.slip,
             gravel: inBromo(t.x, t.z) ? gravel(t.x, t.z) : 0,
-            gearbox: vehicleMotion?.gearbox,
+            gearbox: departure ? undefined : vehicleMotion?.gearbox,
           },
           delta,
         );
@@ -1314,7 +1314,7 @@ export function Player() {
                 : "D";
         rideTelemetry.rpm = gearbox.rpm;
       }
-      const door = ridingVehicle && boardingDoor(ridingVehicle, seat);
+      const door = ridingVehicle && boardingAccess(ridingVehicle, seat);
       const rideTime = mobilityNow();
       if (entering && door && seat?.transition?.phase === "entering") {
         const start = rb.translation();
@@ -2703,7 +2703,7 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      {!onHorse && !atCarDoor && !inMatch && miniResult === undefined && (
+      {!onHorse && !atVehicleSide && !inMatch && miniResult === undefined && (
         <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
       )}
       {!onHorse && <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />}

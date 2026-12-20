@@ -98,6 +98,7 @@ function showroomBox(model: string, cutMs: number, ...kmh: number[]) {
 const byModel = new Map([
   showroomBox("cung-eclipse", 120, 110, 161, 207, 246, 282),
   showroomBox("cung-velocity", 110, 42, 86, 136, 191, 248, 300),
+  showroomBox("cung-nsx", 145, 46, 98, 155, 214),
   showroomBox("cung-rx7", 150, 44, 93, 148, 205),
   showroomBox("cung-mini", 160, 36, 73, 112, 152, 190, 218),
   showroomBox("cung-supra", 165, 46, 99, 156, 218, 285),
@@ -114,16 +115,18 @@ const v4Transmission = byModel.get("cung-eclipse");
 
 // Neutral revs use each car's existing voice. These limits and rise rates
 // are game tuning, independent of gear ratios, acceleration and top speed.
-// GT-R, Spider, Supra and RX-7 have their own rev controllers. Electric cars stay silent.
+// These cars share the lift controller. A zero delay still enables afterfire.
+const liftDelays = {
+  "cung-velocity": 0,
+  "cung-supra": 0.075,
+  "cung-rx7": 0.068,
+  "cung-nsx": 0.085,
+} satisfies Partial<Record<VehicleKind, number>>;
+
+// The GT-R has a separate two-step controller. Electric cars stay silent.
 type PedalModel = Exclude<
   VehicleKind,
-  | MotorcycleModel
-  | "sport"
-  | "cung-velocity"
-  | "cung-supra"
-  | "cung-rx7"
-  | "city-car"
-  | "cung-taycan"
+  MotorcycleModel | "sport" | keyof typeof liftDelays | "city-car" | "cung-taycan"
 >;
 function rev(limit: number, rise: number, pitch: number, brightness: number, limiterHz = 0) {
   return { limit, rise, pitch, brightness, limiterHz };
@@ -199,7 +202,10 @@ export function createGearbox(kind: RideKind, speed: number, topKmh = 100, model
   const scale = 100 / topKmh;
   const drive = byModel.get(model ?? "") ?? byKind[kind];
   const gear = rideGear(kind, speed * scale, drive);
-  const turbo = model === "cung-velocity" || model === "cung-supra" || model === "cung-rx7";
+  const liftDelay =
+    model && Object.hasOwn(liftDelays, model)
+      ? liftDelays[model as keyof typeof liftDelays]
+      : undefined;
   return {
     kind,
     drive,
@@ -214,22 +220,23 @@ export function createGearbox(kind: RideKind, speed: number, topKmh = 100, model
         ? { ...parkedRevs[model as PedalModel], mix: 0 }
         : undefined,
     blowOff:
-      model === "sport" || turbo
+      model === "sport" || liftDelay !== undefined
         ? { armed: false, peak: 0, age: Infinity, limiterPhase: Infinity }
         : undefined,
-    afterfire: turbo
-      ? {
-          age: Infinity,
-          serial: 0,
-          liftDelay: model === "cung-supra" ? 0.075 : model === "cung-rx7" ? 0.068 : 0,
-          delay: 0,
-          rpm: 0,
-          gasTime: 0,
-          cooldown: 0,
-          stationary: false,
-          revving: false,
-        }
-      : undefined,
+    afterfire:
+      liftDelay !== undefined
+        ? {
+            age: Infinity,
+            serial: 0,
+            liftDelay,
+            delay: 0,
+            rpm: 0,
+            gasTime: 0,
+            cooldown: 0,
+            stationary: false,
+            revving: false,
+          }
+        : undefined,
   };
 }
 export type RideGearbox = ReturnType<typeof createGearbox>;

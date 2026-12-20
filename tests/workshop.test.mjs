@@ -15,7 +15,7 @@ import {
   intersects,
   rect,
 } from "../src/game/world/outdoor-layout.ts";
-import { servicePose, workshopApproach } from "../src/game/vehicles/workshop.ts";
+import { servicePose, workshopApproach, workshopStop } from "../src/game/vehicles/workshop.ts";
 
 test("only the second branch moves, with a clear approach from Medan Merdeka Selatan", () => {
   assert.equal(WORKSHOPS.length, 2);
@@ -87,6 +87,12 @@ for (const {
   }
   test(`${label} opens ahead of arrival and ignores passing traffic`, () => {
     const p = approach(3.5);
+    const stop = { ...p, speed: 0 };
+    assert(workshopStop(stop));
+    assert(!workshopStop(p));
+    assert(!workshopStop({ ...stop, gang: 1 }));
+    assert(!workshopStop({ ...stop, y: 2 }));
+    assert(!workshopStop({ ...stop, x: x + 5 }));
     assert.equal(workshopApproach(lot, approach(10)), "away");
     assert.equal(workshopApproach(lot, approach(8)), "near");
     assert.equal(workshopApproach(lot, approach(3.5, 2.1)), "near");

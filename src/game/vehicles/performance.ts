@@ -31,6 +31,7 @@ const fleet = {
   sport: car(249, 9.8, "sport"), // GT-R R34
   "cung-m4-csl": car(307, 10.5, "sport"),
   "cung-supra": car(320, 11.2, "sport"),
+  "cung-nsx": car(270, 9.8, "sport"),
   "cung-rx7": car(255, 10.4, "sport"),
   "cung-velocity": car(330, 11.6, "sport"),
 
@@ -50,18 +51,15 @@ const fleet = {
 } satisfies Record<Exclude<VehicleKind, MotorcycleModel>, ReturnType<typeof car>>;
 
 // Standard road configuration. Keep the showroom ID for existing owners.
-const panigale = car(318.4, 10.35, "sport");
+// Keep the Panigale's handling and stock speed independent of car-only NOS.
+const panigale = { ...car(318.4, 10.35), sportHandling: true };
 const standardRide = car(100, 4.5);
-// Cung Motor lists the touring bike as Motor sport. Keep its existing
-// steering, braking and 115 km/h boost limit separate from the Panigale.
-const touring = { ...standardRide, sport: true, nosKmh: 115 };
 // Dealer variants share a network model. Use the factory finish, never the selected paint.
 const longBed = car(60, 2.9);
 const pickupBox = car(92, 4);
 const woodenTruck = car(85, 3.8);
 export function vehiclePerformance(model?: string, stockColor?: string) {
   if (model === "cung-eclipse") return panigale;
-  if (model === "sport-bike") return touring;
   if (model === "viar" && stockColor === "#2f6fb0") return longBed;
   if (model === "pickup" && stockColor === "#d9dee0") return pickupBox;
   if (model === "truck" && stockColor === "#d6c471") return woodenTruck;

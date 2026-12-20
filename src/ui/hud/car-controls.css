@@ -1,6 +1,6 @@
 /* The car's two thumb zones share a baseline. Leave the centre clear for the road. */
 .vehicle-drive-controls.car-drive-controls,
-.mmo-touch-controls[data-vehicle-stick="car"] {
+.mmo-touch-controls[data-vehicle-stick] {
   --car-bottom: max(clamp(16px, 6vh, 44px), env(safe-area-inset-bottom));
   --car-inset: clamp(20px, 4vw, 72px);
   --car-wheel: clamp(116px, min(19vw, 37vh), 208px);
@@ -13,7 +13,7 @@
   inset: 0;
   display: block;
 }
-.world-viewport .mmo-touch-controls[data-vehicle-stick="car"] [data-mobile-move-zone] {
+.world-viewport .mmo-touch-controls[data-vehicle-stick] [data-mobile-move-zone] {
   top: auto;
   left: var(--car-left);
   bottom: var(--car-bottom);
@@ -76,7 +76,7 @@
 .car-drive-controls button:not(:focus-visible) {
   outline: none;
 }
-.car-drive-controls :is(.car-wheel, .car-ignition, .car-pedal, .car-arrows button) {
+.car-drive-controls :is(.car-wheel, .car-ignition, .car-pedal, .bike-grip, .car-arrows button) {
   pointer-events: auto;
   padding: 0;
   color: #fffef5;
@@ -245,7 +245,7 @@
 }
 @media (max-width: 740px), (max-height: 350px) {
   .vehicle-drive-controls.car-drive-controls,
-  .mmo-touch-controls[data-vehicle-stick="car"] {
+  .mmo-touch-controls[data-vehicle-stick] {
     --car-inset: 16px;
     --vehicle-action-size: 44px;
     --vehicle-nos-size: 50px;
@@ -272,7 +272,7 @@
 }
 @media (max-width: 540px) and (orientation: landscape) {
   .vehicle-drive-controls.car-drive-controls,
-  .mmo-touch-controls[data-vehicle-stick="car"] {
+  .mmo-touch-controls[data-vehicle-stick] {
     --car-inset: 10px;
     --car-wheel: 96px;
     --car-gauge: 66px;
@@ -292,5 +292,72 @@
   .car-drive-controls button,
   .car-wheel svg {
     transition: none;
+  }
+}
+
+/* Thumb controls on a bike: brake lever on the left and twist grip on the right. */
+.car-drive-controls[data-motorcycle] .vehicle-drive-buttons {
+  grid-template-columns: auto auto;
+  grid-template-areas: ". exit" "brake gas";
+  width: auto;
+  gap: clamp(8px, 2vh, 14px) clamp(10px, 1.65vw, 22px);
+}
+.car-drive-controls .bike-grip {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  align-self: end;
+  width: clamp(65px, min(10vw, 19vh), 98px);
+  aspect-ratio: 1;
+  gap: 2px;
+  border: 2px solid #fffef5df;
+  border-radius: 50%;
+  background: #152a39d6;
+  box-shadow:
+    inset 0 -4px #0b1a2266,
+    0 3px 6px #101c283b;
+  font-size: clamp(11px, 2.85vh, 14px);
+  font-weight: 850;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.bike-grip svg {
+  display: block;
+  width: 56%;
+  margin-bottom: 1px;
+}
+.bike-brake {
+  grid-area: brake;
+  --bike-accent: #ffa589;
+  --bike-pressed: #b54432;
+}
+.car-drive-controls .bike-gas {
+  grid-area: gas;
+  width: clamp(76px, min(12vw, 23vh), 114px);
+  --bike-accent: #69f1e0;
+  --bike-pressed: #087f99;
+}
+.bike-hint {
+  stroke: var(--bike-accent);
+  stroke-width: 3;
+}
+.bike-lever {
+  transform-origin: 9px 15px;
+}
+.bike-grip[data-pressed="true"] {
+  background: var(--bike-pressed);
+  transform: scale(0.95);
+  box-shadow: inset 0 0 0 3px var(--bike-accent);
+}
+.bike-brake[data-pressed="true"] .bike-lever {
+  transform: rotate(10deg);
+}
+.bike-gas[data-pressed="true"] svg {
+  transform: rotate(12deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bike-lever,
+  .bike-grip svg {
+    transition: transform 110ms ease;
   }
 }

@@ -69,7 +69,8 @@ export async function worldRequest(action: string, body: VenueRequest) {
   if (shop && action === "warung" && body.action === "read") return { warung: { cash: 16035104 } };
   if (shop && action === "mobility" && body.action === "read") {
     shop.stopped = body.vehiclePose;
-    shop.vehicle = { ...shop.vehicle, pose: body.vehiclePose as RideVehicle["pose"] };
+    if (body.vehiclePose)
+      shop.vehicle = { ...shop.vehicle, pose: body.vehiclePose as RideVehicle["pose"] };
     return { vehicles: [shop.vehicle], carries: [], flying: false };
   }
   if (shop && action === "mobility" && body.action === "vehicle-repair") {

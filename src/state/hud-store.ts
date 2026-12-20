@@ -40,6 +40,7 @@ export type HudSheet =
   | "warung-decor"
   | "ojek"
   | "garasi"
+  | "home-garage"
   | "showroom"
   | "showroom-gear"
   | "usaha"

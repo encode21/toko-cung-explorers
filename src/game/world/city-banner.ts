@@ -27,6 +27,22 @@ function publicImageUrl(value: string) {
   return /^https:\/\//i.test(url) ? url : null;
 }
 
+/** WebGL needs an anonymous CORS response. Use the media endpoint for the public banner bucket. */
+export function campaignTextureUrl(url: string) {
+  const prefix = "https://storage.googleapis.com/niflheim/banner/";
+  if (!url.startsWith(prefix) || /[?#]/.test(url)) return url;
+  try {
+    const key = encodeURIComponent(decodeURIComponent(url.slice(prefix.length)));
+    return (
+      "https://storage.googleapis.com/download/storage/v1/b/niflheim/o/banner%2F" +
+      key +
+      "?alt=media"
+    );
+  } catch {
+    return url;
+  }
+}
+
 /** The public API already applies status=active; the world additionally selects popup banners only. */
 export function parseActivePopupBanners(value: unknown): CityPopupBanner[] {
   const parsed = BannerEnvelope.safeParse(value);
@@ -36,7 +52,14 @@ export function parseActivePopupBanners(value: unknown): CityPopupBanner[] {
     .flatMap((banner) => {
       const imageUrl = publicImageUrl(banner.image);
       return imageUrl
-        ? [{ id: banner.id, name: banner.name, imageUrl, sortOrder: banner.sort_order }]
+        ? [
+            {
+              id: banner.id,
+              name: banner.name,
+              imageUrl,
+              sortOrder: banner.sort_order,
+            },
+          ]
         : [];
     })
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);

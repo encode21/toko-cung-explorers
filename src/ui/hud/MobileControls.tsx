@@ -56,11 +56,13 @@ export function MobileControls() {
   const riding = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const bike = !!riding && bikeModel(riding.model);
   const steering = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
-  const drivingRide =
-    piloting || !!riding?.occupants.some((s) => s.connectionId === connectionId && s.seat === 0);
-  const driverId = drivingRide ? riding?.id : undefined;
+  const seat = riding?.occupants.find((s) => s.connectionId === connectionId);
+  const drivingRide = piloting || seat?.seat === 0;
+  const driverId =
+    seat?.seat === 0 && (!seat.transition || seat.transition.phase === "seated")
+      ? riding?.id
+      : undefined;
   const vehicleStick = !!driverId && steering === "analog";
-  const carStick = vehicleStick && !bike;
   const drivingTruck = useMissions((s) => s.session.active?.truck?.driver === playerId);
   const flying = useMobility((s) => s.flying);
   const carried = useMobility((s) =>
@@ -184,7 +186,7 @@ export function MobileControls() {
       const center = stickCenter.current;
       if (!center) return;
       const rawX = clientX - center.x;
-      const rawY = clientY - center.y;
+      const rawY = vehicleStick ? 0 : clientY - center.y;
       const length = Math.hypot(rawX, rawY) || 1;
       const scale = length > RADIUS ? RADIUS / length : 1;
       const x = rawX * scale;
@@ -443,7 +445,7 @@ export function MobileControls() {
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onBlur);
     };
-  }, [gameplayReady, driverId, bike, steering]);
+  }, [gameplayReady, driverId, bike, steering, vehicleStick]);
 
   if (!gameplayReady) return null;
 
@@ -483,22 +485,28 @@ export function MobileControls() {
                 origin
                   ? { left: origin.x, top: origin.y, transform: "translate(-50%, -50%)" }
                   : {
-                      left: carStick
+                      left: vehicleStick
                         ? "50%"
                         : "max(calc(36.36% - 12px), calc(env(safe-area-inset-left, 0px) + var(--mobile-joystick-rest-left, 140px)))",
                       top: "50%",
                       transform: "translate(-50%, -50%)",
                     }
               }
-              aria-label={drivingRide ? "Analog gas dan setir" : "Analog gerak"}
+              aria-label={
+                vehicleStick
+                  ? "Analog belok kiri dan kanan"
+                  : drivingRide
+                    ? "Analog gas dan setir"
+                    : "Analog gerak"
+              }
             >
               <div className="mmo-joystick-disc" aria-hidden>
                 <svg className="mmo-joystick-ring" viewBox="0 0 120 120" aria-hidden>
                   <circle className="mmo-joystick-rim" cx="60" cy="60" r="52" />
                   <g className="mmo-joystick-cardinals">
-                    <path d="M60 16 52 27 68 27Z" />
+                    {!vehicleStick && <path d="M60 16 52 27 68 27Z" />}
                     <path d="M104 60 93 52 93 68Z" />
-                    <path d="M60 104 52 93 68 93Z" />
+                    {!vehicleStick && <path d="M60 104 52 93 68 93Z" />}
                     <path d="M16 60 27 52 27 68Z" />
                   </g>
                 </svg>

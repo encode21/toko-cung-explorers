@@ -66,6 +66,7 @@ test("opening the showroom waits for an older poll and registers the new locatio
 test("the register rings once after the server confirms the exact car in either catalog", async () => {
   for (const [kind, itemId] of [
     ["showroom", "cung-raptor"],
+    ["showroom", "cung-nsx"],
     ["showroom", "cung-rx7"],
     ["showroom", "cung-taycan"],
     ["showroom", "cung-mini"],

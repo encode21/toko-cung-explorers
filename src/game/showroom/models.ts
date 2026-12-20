@@ -8,6 +8,7 @@ export const SHOWROOM_MODELS = {
   "cung-raptor": { name: "Ford F-150 Raptor", category: "Pikap kabin ganda", color: "#73777c" },
   "cung-m4-csl": { name: "BMW M4 CSL 2023", category: "Mobil sport", color: "#6b7680" },
   "cung-supra": { name: "Toyota Supra MK4 1994", category: "Mobil sport", color: "#b51d28" },
+  "cung-nsx": { name: "Honda NSX-R 1992", category: "Mobil sport", color: "#f2f2f2" },
   "cung-rx7": {
     name: "Mazda RX-7 Spirit R Type A 2002",
     category: "Mobil sport",
@@ -53,6 +54,13 @@ export const SHOWROOM_EXHIBITS = [
     model: "cung-supra",
     kind: "showroom",
     ...MOTOR_STANDS.supra,
+  },
+  {
+    ...SHOWROOM_MODELS["cung-nsx"],
+    id: "cung-nsx",
+    model: "cung-nsx",
+    kind: "showroom",
+    ...MOTOR_STANDS.nsx,
   },
   {
     ...SHOWROOM_MODELS["cung-rx7"],
@@ -170,5 +178,5 @@ export function showroomVehicleImage(model: ShowroomModel) {
 
 export const regularVehicleImage = (id: string) =>
   ["kancil", "sahabat", "bima", "ningrat", "gtr", "baja-ev"].includes(id)
-    ? `/assets/vehicles/garage/${id}.webp`
+    ? `/assets/vehicles/garage/${id}.webp${id === "gtr" ? "?v=vspec-3" : ""}`
     : undefined;

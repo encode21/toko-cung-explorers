@@ -1,5 +1,8 @@
 import {
   boardingAnchor,
+  boardingAccess,
+  motorcycleAnchor,
+  motorcycleGrips,
   boardingDoor,
   boardingProgress,
   doorGrip,
@@ -71,9 +74,14 @@ export interface RideVehicle {
   repairedAt?: number;
   personal?: boolean;
   mine?: boolean;
+  /** Live owner connection, including a repair started after getting out. */
+  workshopBy?: string;
 }
 export { isMotorcycle as bikeModel } from "./motorcycles.ts";
 import { isMotorcycle as bikeModel } from "./motorcycles.ts";
+export function hasDriverCamera(model: RideModel) {
+  return hasCabin(model) || bikeModel(model);
+}
 export function hasCabin(model: RideModel) {
   return !bikeModel(model) && model !== "viar" && model !== "bajaj";
 }
@@ -89,6 +97,11 @@ export function vehicleFor(vehicles: RideVehicle[], id: string) {
     v.occupants.some((s) => s.connectionId === id && s.status === "active"),
   );
 }
+export function vehicleInvitationFor(vehicles: RideVehicle[], id: string) {
+  return vehicles.find((v) =>
+    v.occupants.some((s) => s.connectionId === id && s.status === "pending"),
+  );
+}
 export function vehicleTransitioning(v: RideVehicle) {
   return v.occupants.some((s) => s.transition && s.transition.phase !== "seated");
 }
@@ -98,11 +111,23 @@ export function passengerCameraSide(v: RideVehicle, id: string) {
   if (!seat || !seat.seat || (seat.transition && seat.transition.phase !== "seated")) return 0;
   return VEHICLE_DEFINITIONS[v.model].seats[seat.seat]!.cushion[0] < 0 ? -1 : 1;
 }
+/** Only the driver's own transition matters for ignition and exterior lights. */
+export function seatedDriver(v: RideVehicle) {
+  return v.occupants.find(
+    (s) =>
+      s.seat === 0 && s.status === "active" && (!s.transition || s.transition.phase === "seated"),
+  )?.connectionId;
+}
 export function rideAnimation(v: RideVehicle, id: string, now: number) {
   const s = v.occupants.find((s) => s.connectionId === id)!;
   const passenger = standsInJeep(v, s.seat) ? ("Idle" as const) : ("RidePassenger" as const);
   const fall = bikeFall(v, now);
   if (fall?.exits[s.seat]) return fallAnimation(now - fall.at);
+  if (bikeModel(v.model)) {
+    const p = boardingProgress(s, now);
+    if (p < 0.22) return s.transition?.phase === "entering" ? ("Walk" as const) : ("Idle" as const);
+    return p < 0.74 ? ("RideMount" as const) : ("RideBike" as const);
+  }
   if (boardingDoor(v, s)) {
     const p = boardingProgress(s, now);
     if (p < 0.22) return s.transition?.phase === "entering" ? ("Walk" as const) : ("Idle" as const);
@@ -113,12 +138,8 @@ export function rideAnimation(v: RideVehicle, id: string, now: number) {
   if (s.transition?.phase === "entering" && u < 0.27) return "Walk" as const;
   if (s.transition?.phase === "exiting" && u > 0.76) return "Idle" as const;
   if (s.transition && s.transition.phase !== "seated" && u > 0.27 && u < 0.78)
-    return bikeModel(v.model) ? ("RideMount" as const) : ("RideBoard" as const);
-  return bikeModel(v.model)
-    ? ("RideBike" as const)
-    : s.seat === 0
-      ? ("RideDrive" as const)
-      : passenger;
+    return "RideBoard" as const;
+  return s.seat === 0 ? ("RideDrive" as const) : passenger;
 }
 function rideLift(v: RideVehicle) {
   if (!v.tuning) return 0;
@@ -133,18 +154,30 @@ export function boardingPose(
   visual: SeatMotion = { lift: 0, roll: 0 },
   origin?: ApproachOrigin,
 ): CarBoardingPose | undefined {
-  const door = boardingDoor(v, s);
+  const door = boardingAccess(v, s);
   if (!door) return;
   const anchor = rideSeatPose(v, pose, s.connectionId, now, visual, origin);
   const progress = boardingProgress(s, now);
-  return {
+  const lift = visual.lift + rideLift(v);
+  const common = {
     progress,
     exiting: s.transition!.phase === "exiting",
     side: Math.sign(door.door[0]),
     seat: VEHICLE_DEFINITIONS[v.model].seats[s.seat]!,
     driver: s.seat === 0,
+  };
+  if (bikeModel(v.model)) {
+    return {
+      ...common,
+      open: 0,
+      handle: [0, 0, 0],
+      bikeGrips: motorcycleGrips(door, pose, anchor, lift),
+    };
+  }
+  return {
+    ...common,
     open: doorOpening(door, progress),
-    handle: doorGrip(door, s, now, pose, anchor, visual.lift + rideLift(v)),
+    handle: doorGrip(door, s, now, pose, anchor, lift),
   };
 }
 
@@ -171,6 +204,10 @@ export function rideSeatPose(
   if (occupant && fall?.exits[occupant.seat]) return thrownRider(fall, occupant.seat, target, now);
   const t = occupant?.transition;
   if (!t || t.phase === "seated") return target;
+  if (bikeModel(v.model)) {
+    const seat = VEHICLE_DEFINITIONS[v.model].seats[occupant.seat]!;
+    return motorcycleAnchor(p, t, seat, target, boardingProgress(occupant, now), origin);
+  }
   const door = boardingDoor(v, occupant);
   if (door) return boardingAnchor(p, t, door, target, boardingProgress(occupant, now), origin);
   const u = transitionProgress(occupant, now);

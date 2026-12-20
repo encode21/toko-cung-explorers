@@ -4,6 +4,8 @@
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv, type Plugin } from "vite";
 
@@ -23,9 +25,28 @@ function serverEnvFromDotenv(): Plugin {
   };
 }
 
+// Files in public/ bypass Vite's asset hashing. Give each catalog render a
+// stable revision, including models that kept the old vehicle's ownership ID.
+function vehicleThumbnailRevisions() {
+  const revisions: Record<string, string> = {};
+  for (const group of ["dealer", "fleet", "garage", "showroom"]) {
+    const dir = `/assets/vehicles/${group}/`;
+    for (const file of readdirSync("public" + dir)) {
+      if (!/\.(webp|png)$/.test(file)) continue;
+      const path = dir + file;
+      revisions[path] = createHash("sha256")
+        .update(readFileSync("public" + path))
+        .digest("hex")
+        .slice(0, 12);
+    }
+  }
+  return revisions;
+}
+
 export default defineConfig({
   vite: {
     plugins: [serverEnvFromDotenv()],
+    define: { __VEHICLE_THUMBNAIL_REVISIONS__: JSON.stringify(vehicleThumbnailRevisions()) },
   },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).

@@ -107,8 +107,8 @@
 }
 
 .garasi-skeleton-rail span {
-  flex: 0 1 88px;
-  height: 60px;
+  flex: 0 1 98px;
+  height: 72px;
   border-radius: 10px;
 }
 
@@ -143,7 +143,7 @@
 
 .game-garasi-sheet .garasi-detail h3 {
   margin-top: 4px;
-  font-size: clamp(20px, 2.4vw, 20px);
+  font-size: 18px;
   font-weight: 850;
   line-height: 1.12;
 }
@@ -231,7 +231,7 @@
   padding: 2px;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
-  touch-action: pan-y;
+  touch-action: pan-x;
   user-select: none;
   scrollbar-width: thin;
 }
@@ -240,9 +240,9 @@
   display: grid;
   flex: none;
   gap: 1px;
-  min-width: 82px;
-  max-width: 96px;
-  min-height: 56px;
+  grid-template-columns: minmax(0, 1fr);
+  width: clamp(96px, 11.5vw, 112px);
+  touch-action: pan-x;
   padding: 2px 3px 4px;
   border: 1px solid #dbccb8;
   border-radius: 10px;
@@ -264,15 +264,16 @@
 
 .garasi-vehicle-art {
   display: grid;
-  height: 36px;
+  height: 50px;
   place-items: center;
   color: #79584d;
 }
 
 .garasi-vehicle-art img {
   width: 100%;
-  height: 36px;
+  height: 100%;
   object-fit: contain;
+  pointer-events: none;
 }
 
 .garasi-vehicle-name {
@@ -298,15 +299,33 @@
   background: #ceecef;
 }
 
+.garasi-detail-copy {
+  line-height: 1.38;
+}
+
+.garasi-detail-copy .vehicle-specs-kind,
+.garasi-detail-copy .garasi-description {
+  font-size: 11px;
+}
+
+.garasi-detail-copy .vehicle-specs,
+.garasi-detail-copy .garasi-description {
+  margin-top: 6px;
+}
+
 @media (max-height: 430px) {
-  .garasi-detail {
-    gap: 10px;
-    padding-bottom: 10px;
+  .garasi-side .garasi-detail {
+    gap: 8px;
+    padding-block: max(48px, calc(env(safe-area-inset-top, 0px) + 44px)) 8px;
+  }
+
+  .garasi-detail-copy .vehicle-specs-kind {
+    padding-right: 40px;
   }
 
   .garasi-collection {
     min-width: 0;
-    padding-block: 5px;
+    padding-block: 5px max(5px, env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -316,7 +335,7 @@
   }
 }
 
-@media (max-width: 580px) {
+@media (max-width: 580px) and (orientation: portrait) {
   .game-garasi-sheet .vehicle-collection-close {
     right: max(8px, env(safe-area-inset-right, 0px));
   }
@@ -334,7 +353,7 @@
 }
 .garasi-detail .garasi-damage {
   color: #a53321;
-  margin-top: 8px;
+  margin-top: 6px;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12px;
 }

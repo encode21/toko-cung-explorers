@@ -18,7 +18,8 @@ export function GameplayHudLayer({
       s.sheet === "grosir" ||
       s.sheet === "showroom" ||
       s.sheet === "showroom-gear" ||
-      s.sheet === "garasi",
+      s.sheet === "garasi" ||
+      s.sheet === "home-garage",
   );
   const arriving = useGameUi((s) => s.storeIntro || s.showroomIntro);
   const arranging = useHomeDesign((s) => s.editing);

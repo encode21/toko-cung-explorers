@@ -34,7 +34,7 @@ async function load(explorer) {
 for (const explorer of [true, false]) {
   test(
     (explorer ? "Explorer" : "V2") +
-      " bends, steps over the sill and releases the handle on either side without a pose cut",
+      " boards cars and swings a leg over the saddle without a pose cut",
     async () => {
       const rig = await load(explorer);
       const { scene, mixer, actions } = rig;
@@ -53,6 +53,8 @@ for (const explorer of [true, false]) {
         ["sedan", 0],
         ["family-mpv", 0],
         ["luxury-van", 2],
+        ["cung-eclipse", 0],
+        ["scooter", 1],
       ]) {
         const seat = VEHICLE_DEFINITIONS[model].seats[index];
         const outer = seat.door[0] > 0 ? 1 : 0;
@@ -97,7 +99,7 @@ for (const explorer of [true, false]) {
               );
             last = current;
             const p = Math.round(sample.progress * 100);
-            if (p === 10 && !seat.slide) {
+            if (p === 10 && !seat.slide && !sample.bikeGrips) {
               const handle = new Vector3(...sample.handle);
               assert(current[inner].distanceTo(handle) < 0.12, model + " wrist reaches the latch");
               assert(
@@ -108,7 +110,7 @@ for (const explorer of [true, false]) {
             if (p === 39) {
               assert(current[inner + 2].y > current[outer + 2].y + 0.12, "inside foot leads");
             }
-            if (p === 51) assert(current[4].y < 1.2, "head clears the roof");
+            if (p === 51 && !sample.bikeGrips) assert(current[4].y < 1.2, "head clears the roof");
             if (sample.progress === 1 && index === 0) {
               hands.forEach((_, i) => {
                 const grip = new Vector3(...seat.grips[i]).sub(new Vector3(...seat.cushion));
@@ -117,7 +119,7 @@ for (const explorer of [true, false]) {
               });
             }
             layer.restore();
-            if (p === 48)
+            if (p === 48 || p === 89)
               assert.deepEqual(
                 positions(),
                 before,

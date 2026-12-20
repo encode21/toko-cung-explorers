@@ -6,6 +6,7 @@ import ts from "typescript";
 import { create } from "zustand";
 import { inBromo } from "../src/game/bromo/model.ts";
 import * as model from "../src/game/vehicles/model.ts";
+import { workshopObserver, workshopStop } from "../src/game/vehicles/workshop.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import {
   carDriveInput,
@@ -25,30 +26,32 @@ const keys = {
 const idle = { throttle: 0, steer: 0, brake: false };
 const controls = useCarControls.getState;
 
-test("analog drive respects ignition and pedals can override throttle without losing steering", () => {
-  const reverse = { held: 0 };
-  const stick = { steer: -0.4, throttle: 0.6 };
-  const drive = (speed, engineOn = true, held = keys) =>
-    carDriveInput(controls(), held, speed, engineOn, reverse, 0.1, stick);
-  setCarIgnition(null);
-  assert.deepEqual(drive(0, false), { ...idle, steer: stick.steer });
-  setCarIgnition("test");
-  assert.deepEqual(drive(0), { ...stick, brake: false });
-  controls().setGas(true);
-  assert.deepEqual(drive(1), { ...stick, throttle: 1, brake: false });
-  controls().setBrake(true);
-  assert.deepEqual(drive(1), { ...stick, throttle: 0, brake: true });
-  controls().setGas(false);
-  assert.equal(drive(1).brake, true);
-  controls().release();
-  assert.equal(drive(1, true, { ...keys, jump: true }).brake, true);
-  stick.throttle = -0.6;
-  assert.equal(drive(1).brake, true);
-  for (let i = 0; i < 3; i++) assert.equal(drive(0).brake, true);
-  assert.equal(drive(0).throttle, -0.6);
-  assert.equal(drive(-1).throttle, -0.6);
-  assert.equal(drive(0, true, { ...keys, forward: true }).throttle, 1);
-  assert.equal(reverse.held, 0);
+test("car and bike sticks steer independently of gas, braking and reverse", () => {
+  for (const bike of [true, false]) {
+    const reverse = { held: 0 };
+    const drive = (speed, steer, held = keys) =>
+      carDriveInput(controls(), held, speed, true, reverse, 0.1, steer);
+    setCarIgnition(bike ? null : "car");
+    for (const steer of [-1, -0.4, 0, 0.6, 1]) {
+      assert.deepEqual(drive(0, steer), { ...idle, steer });
+      assert.deepEqual(drive(7, steer), { ...idle, steer });
+    }
+    controls().setGas(true, bike);
+    assert.deepEqual(drive(0, -0.4), { throttle: 1, steer: -0.4, brake: false });
+    assert.deepEqual(drive(1, 1), { throttle: 1, steer: 1, brake: false });
+    controls().setBrake(true);
+    assert.deepEqual(drive(1, 0.7), { throttle: 0, steer: 0.7, brake: true });
+    controls().setGas(false);
+    for (let i = 0; i < 3; i++) assert.equal(drive(0, -1).brake, true);
+    assert.equal(drive(0, -1).throttle, -1);
+    controls().release();
+    assert.deepEqual(drive(0, -1, { ...keys, forward: true }), {
+      throttle: 1,
+      steer: -1,
+      brake: false,
+    });
+    assert.equal(reverse.held, 0);
+  }
   setCarIgnition(null);
 });
 
@@ -131,6 +134,7 @@ function setup() {
     occupants: [{ seat: 0, connectionId: "me", status: "active" }],
   };
   const packets = [];
+  const workshop = { service: null };
   const ignition = [];
   const exports = {};
   let now = 1000;
@@ -138,6 +142,9 @@ function setup() {
     exports,
     create,
     ...model,
+    workshopObserver,
+    workshopStop,
+    useWorkshop: { getState: () => workshop },
     inBromo,
     useCarControls,
     setCarIgnition,
@@ -159,17 +166,71 @@ function setup() {
     ignition,
     car,
     packets,
+    workshop,
     tick: () => {
       now += 1001;
     },
   };
 }
 
-test("only the local seated car driver can toggle the cabin, including with the engine off", () => {
+test("workshop visibility follows a valid driver's packets, then falls back to the lease", () => {
+  const { api, car, workshop, packets, tick } = setup();
+  car.personal = true;
+  car.pose = { ...car.pose, x: -24, z: -20 };
+  workshop.service = { id: car.id };
+  api.publishVehiclePose(car, car.pose, false);
+  assert.equal(packets[0].inWorkshop, true);
+  assert(!("inWorkshop" in packets[0].pose));
+  workshop.service = null;
+  tick();
+  api.publishVehiclePose(car, car.pose, false);
+  assert.equal(packets[1].inWorkshop, false);
+
+  car.occupants[0].connectionId = "driver";
+  const entry = { ...packets[0], driver: "driver", seq: 1 };
+  const hidden = () => api.hiddenAtWorkshop(car);
+  for (const bad of [{ room: "wrong" }, { driver: "stranger" }, { revision: 7 }]) {
+    api.handleVehiclePose({ ...entry, ...bad });
+    assert.equal(hidden(), false);
+  }
+  api.handleVehiclePose(entry);
+  assert(hidden());
+  car.occupants.push({ connectionId: "me", seat: 1, status: "active" });
+  assert.equal(hidden(), false, "the passenger keeps the vehicle");
+  car.occupants.pop();
+  tick();
+  assert.equal(hidden(), false, "no stale packet can leave a hidden car");
+  car.workshopBy = "driver";
+  assert(hidden(), "the mobility snapshot covers a late join");
+  api.handleVehiclePose({ ...packets[1], driver: "driver", seq: 2 });
+  assert.equal(hidden(), false, "exit is immediate, even before the next poll");
+  delete car.workshopBy;
+  api.handleVehiclePose(entry);
+  assert.equal(hidden(), false, "an out-of-order entry cannot hide it again");
+  api.handleVehiclePose({ ...entry, seq: 3, pose: { ...car.pose, speed: 10 } });
+  assert.equal(hidden(), false);
+  api.handleVehiclePose({ ...entry, seq: 4, pose: { ...car.pose, z: 170 } });
+  assert.equal(hidden(), false);
+});
+
+test("only the local seated driver can switch to a cabin or rider camera", () => {
   const { api, car, ignition } = setup();
   const seat = car.occupants[0];
   const cabin = () => api.useVehicleInput.getState().cabinVehicleId;
-  for (const model of ["motorcycle", "cung-eclipse", "bajaj", "viar"]) {
+  for (const model of ["motorcycle", "scooter", "cung-eclipse", "sport-bike"]) {
+    car.model = model;
+    api.toggleCabinCamera(car);
+    api.syncCarDriver(car);
+    assert.equal(cabin(), car.id);
+    api.activateVehicleBoost(car);
+    assert.equal(api.useVehicleInput.getState().boostVehicleId, null);
+    seat.seat = 1;
+    api.syncCarDriver(car);
+    api.toggleCabinCamera(car);
+    assert.equal(cabin(), null);
+    seat.seat = 0;
+  }
+  for (const model of ["bajaj", "viar"]) {
     car.model = model;
     api.toggleCabinCamera(car);
     assert.equal(cabin(), null);

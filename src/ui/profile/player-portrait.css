@@ -1,0 +1,23 @@
+.player-portrait {
+  --world-panel: transparent;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--portrait-size, 36px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(145deg, #91dfed, #40bfe4);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #a5d9de;
+}
+
+.player-portrait > [role="img"] {
+  border-radius: 0;
+}
+
+.player-portrait > svg {
+  width: 60%;
+  height: 60%;
+}

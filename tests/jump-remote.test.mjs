@@ -39,6 +39,8 @@ function harness() {
     "@react-three/fiber": { useFrame: (callback) => frames.push(callback) },
     "@/net/net-store": { useNet: (select) => select(net) },
     "@/net/local-pose": { getLocalNetAnim: () => localAnim, getLocalTrophy: () => null },
+    "@/game/photo/photo-store": { localSelfie: () => null },
+    "@/game/mountain/store": { useMountain: { getState: () => ({ flight: null }) } },
     "@/game/mountain/network-gear": {
       localMountainGear: () => ({ mountainOutfit: null, summitBoard: false }),
     },

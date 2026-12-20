@@ -1,4 +1,6 @@
 import { Vector3 } from "three";
+import { isMotorcycle } from "./motorcycles.ts";
+import { bikeFalls } from "./bike-fall.ts";
 import { VEHICLE_DEFINITIONS, type VehicleSeatDefinition } from "./definitions.ts";
 import type { RidePose, RideSeat, RideVehicle, SeatTransition } from "./model.ts";
 
@@ -18,7 +20,7 @@ export function syncBoardingClocks(
   for (const v of next) {
     for (const s of v.occupants) {
       const t = s.transition;
-      if (!t || !boardingDoor(v, s)) continue;
+      if (!t || !boardingAccess(v, s)) continue;
       const old = previous
         .find((o) => o.id === v.id)
         ?.occupants.find((o) => o.connectionId === s.connectionId && o.seat === s.seat)?.transition;
@@ -53,6 +55,14 @@ export function boardingDoor(v: RideVehicle, s: RideSeat | undefined) {
   return door?.hinge ? door : undefined;
 }
 
+// Motorcycles have a side approach and share the boarding clock, but never a door.
+export function boardingAccess(v: RideVehicle, s: RideSeat | undefined) {
+  if (!isMotorcycle(v.model)) return boardingDoor(v, s);
+  if (!s?.transition || s.transition.phase === "seated") return;
+  if (s.transition.phase === "exiting" && bikeFalls.get(v.id)?.exits[s.seat]) return;
+  return VEHICLE_DEFINITIONS[v.model].seats[s.seat];
+}
+
 const swing = (p: number) => ease(0.09, 0.34, p) * (1 - ease(0.76, 0.97, p));
 const rail = (p: number) => Math.min((p - 0.04) / 0.28, (1 - p) / 0.24);
 const SWING_ANGLE = 1.05;
@@ -80,6 +90,38 @@ export function slideDoor(
 
 export type ApproachOrigin = { x: number; y: number; z: number; ry: number };
 type SeatAnchor = ApproachOrigin & { rx: number; rz: number };
+
+/** Walk up to the near peg, rise over the saddle and settle. Reverse on dismount. */
+export function motorcycleAnchor(
+  pose: RidePose,
+  t: SeatTransition,
+  seat: VehicleSeatDefinition,
+  target: SeatAnchor,
+  p: number,
+  origin?: ApproachOrigin,
+): SeatAnchor {
+  if (p >= 0.88) return target;
+  const entering = t.phase === "entering";
+  const [x, y, z] = entering ? t.from : t.to;
+  const start = entering && origin ? origin : { x, y, z, ry: pose.yaw };
+  const turn = start.ry - pose.yaw;
+  const side = Math.sign(seat.door[0]);
+  const approach = ease(0, 0.34, p);
+  const transfer = ease(0.34, 0.73, p);
+  const rise = ease(0.24, 0.65, p);
+  const over = rise * (1 - ease(0.65, 0.88, p));
+  const step = side * 0.41 * approach * (1 - transfer);
+  const inward = ease(0, 0.28, p) * (1 - ease(0.28, 0.65, p));
+  return {
+    x: target.x + (start.x - target.x) * (1 - approach) + Math.cos(pose.yaw) * step,
+    y: start.y + (target.y - start.y) * rise + 0.095 * over,
+    z: target.z + (start.z - target.z) * (1 - approach) - Math.sin(pose.yaw) * step,
+    rx: target.rx * rise,
+    ry:
+      pose.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - approach) - side * 0.57 * inward,
+    rz: target.rz * rise,
+  };
+}
 
 export function boardingAnchor(
   pose: RidePose,
@@ -155,12 +197,31 @@ export interface CarBoardingPose {
   seat: VehicleSeatDefinition;
   driver: boolean;
   open: number;
+  /** Grip targets move relative to the avatar while stepping across the bike. */
+  bikeGrips?: VehicleSeatDefinition["grips"];
   /** Grip in avatar-local metres, before any rig-specific scale. */
   handle: readonly [number, number, number];
 }
 
 const grip = new Vector3(),
   axis = new Vector3();
+export function motorcycleGrips(
+  seat: VehicleSeatDefinition,
+  pose: RidePose,
+  anchor: SeatAnchor,
+  lift: number,
+): VehicleSeatDefinition["grips"] {
+  const local = (point: VehicleSeatDefinition["grips"][number]) => {
+    axis.set(0, 1, 0);
+    grip.set(...point).applyAxisAngle(axis, pose.yaw);
+    grip.x += pose.x - anchor.x;
+    grip.y += pose.y + 0.83 + lift - anchor.y;
+    grip.z += pose.z - anchor.z;
+    return grip.applyAxisAngle(axis, -anchor.ry).toArray();
+  };
+  return [local(seat.grips[0]), local(seat.grips[1])];
+}
+
 export function doorGrip(
   door: VehicleSeatDefinition,
   s: RideSeat,

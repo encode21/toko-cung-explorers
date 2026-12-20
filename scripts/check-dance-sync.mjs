@@ -124,7 +124,14 @@ for (const path of [
   assert(!/\b(?:act|clubCommand)\("sync"/.test(code), `${path}: sync no longer lives in menus`);
 }
 const context = await readFile(new URL("../src/ui/hud/ContextPanel.tsx", import.meta.url), "utf8");
-assert(context.includes("<WorldActionAnchor"));
+const actions = await readFile(
+  new URL("../src/ui/hud/ContextActionButton.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(
+  actions,
+  /<WorldActionAnchor\b.*?world:player:.*?<ContextPanel \/>.*?<\/WorldActionAnchor>/s,
+);
 assert(context.includes("<DanceSyncButton playerId={target.id} name={target.label} />"));
 console.log(
   "PASS overhead dance sync: shared player action row, target/expiry/connection guards, pending lock, and removal from menus; no browser/network.",

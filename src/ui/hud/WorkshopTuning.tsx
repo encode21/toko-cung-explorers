@@ -7,6 +7,8 @@ import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import type { RideVehicle } from "@/game/vehicles/model";
 import {
   MAX_HEIGHT,
+  R34_PARTS,
+  type BodyView,
   CALIPER_COLORS,
   BRAKE_KITS,
   brakePath,
@@ -30,6 +32,7 @@ export function WorkshopTuning({
   mode,
   target,
   onTarget,
+  onBodyView,
   stopped,
 }: {
   car: RideVehicle;
@@ -38,7 +41,8 @@ export function WorkshopTuning({
   onChange: (draft: VehicleTuning | null) => void;
   target: WheelTarget;
   onTarget: (target: WheelTarget) => void;
-  mode: "rim" | "brake" | "height";
+  mode: "rim" | "brake" | "height" | "body";
+  onBodyView: (view: BodyView) => void;
   stopped: boolean;
 }) {
   const busy = useMobility((s) => s.busy);
@@ -74,7 +78,46 @@ export function WorkshopTuning({
 
   return (
     <>
-      {mode === "rim" ? (
+      {mode === "body" ? (
+        <div className="workshop-body" role="group" aria-label="Bodykit GT-R">
+          <div className="workshop-setting">
+            <h3>Bodykit</h3>
+            <button
+              type="button"
+              className="workshop-brake-reset"
+              disabled={busy || !choice.bodyKit}
+              onClick={() => update({ bodyKit: 0 })}
+            >
+              <RotateCcw size={14} aria-hidden /> Bawaan
+            </button>
+          </div>
+          {R34_PARTS.map(({ id, label, variant, bit, view }) => {
+            const selected = !!((choice.bodyKit ?? 0) & bit);
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={busy}
+                aria-pressed={selected}
+                onClick={() => {
+                  onBodyView(view);
+                  update({ bodyKit: (choice.bodyKit ?? 0) ^ bit });
+                }}
+              >
+                <span>
+                  {label}
+                  <small>{variant}</small>
+                </span>
+                {selected ? (
+                  <Check size={20} strokeWidth={3} aria-hidden />
+                ) : (
+                  <Plus size={20} aria-hidden />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ) : mode === "rim" ? (
         <WorkshopWheels
           resizable={supportsTuning(car.model)}
           choice={choice}

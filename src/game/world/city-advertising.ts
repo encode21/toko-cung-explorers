@@ -17,8 +17,9 @@ export interface CityAdSlot {
 export const CITY_AD_SLOTS: readonly CityAdSlot[] = [
   {
     id: "pusat-01",
-    label: "Depan Toko Cung",
-    position: [12.5, 0, 29.3],
+    label: "Timur Toko Cung",
+    // Clear the East crossing lights and the tree canopies on both approaches.
+    position: [36.6, 0, 27.6],
     yaw: Math.PI / 2,
     imageUrl: "/ads/promo-abc.png",
   },

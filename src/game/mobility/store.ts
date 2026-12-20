@@ -7,6 +7,7 @@ import { localGangId, followVehicleGang } from "@/game/gang/store";
 import { syncBoardingClocks } from "../vehicles/boarding";
 import { vehicleFor } from "@/game/vehicles/model";
 import { remoteVehiclePose, vehicleJumps } from "@/game/vehicles/runtime";
+import { useWorkshop } from "../vehicles/workshop";
 import { RIDE_MODELS } from "../vehicles/definitions";
 import { isShowroomModel } from "@/game/showroom/models";
 import { useMountain } from "@/game/mountain/store";
@@ -40,6 +41,7 @@ const NEWER_MODELS: readonly string[] = [
   "cung-raptor",
   "cung-m4-csl",
   "cung-supra",
+  "cung-nsx",
   "cung-rx7",
   "cung-taycan",
   "cung-mini",
@@ -201,6 +203,7 @@ async function performCommand(
       gang: localGangId(),
       available,
       vehiclePose,
+      workshopVehicleId: useWorkshop.getState().service?.id,
       passport: action === "read" && available && !vehiclePose,
       ...(convoy ? { convoy } : {}),
       raceWatch: watching(mobility.race),

@@ -1,8 +1,31 @@
 import { create } from "zustand";
 import type { Camera } from "three";
-import type { RidePose } from "./model";
+import type { RidePose, RideVehicle } from "./model";
+import { PIT_BAY } from "../mandalika/model.ts";
+import { WORKSHOPS } from "../world/expansion-plan.ts";
 import type { BuildingLot } from "../world/outdoor-layout";
 import { reducedMotion } from "./visual.ts";
+
+const bays = [...WORKSHOPS, PIT_BAY];
+
+/** Same stop as WorldWorkshop::atServiceBay. Never hide a car just for being near a door. */
+export function workshopStop(p: RidePose) {
+  return (
+    !p.gang &&
+    Math.abs(p.y) < 1.5 &&
+    Math.abs(p.speed) < 0.6 &&
+    bays.some(({ position: [x, , z] }) => Math.hypot(p.x - x, p.z - z) <= 4.5)
+  );
+}
+
+export function workshopObserver(v: RideVehicle, viewer: string, live?: boolean) {
+  return (
+    (live ?? !!v.workshopBy) &&
+    !!v.personal &&
+    !v.mine &&
+    !v.occupants.some((o) => o.connectionId === viewer && o.status === "active")
+  );
+}
 
 export type Service = {
   id: string;
@@ -59,7 +82,7 @@ function ease(t: number) {
   return t * t * (3 - 2 * t);
 }
 
-// Reverse the same path back to the server's reserved parking position on exit.
+// Reverse the same path back to the confirmed stop on exit.
 export function serviceProgress(s: Service, now = performance.now()) {
   const t = Math.min(1, Math.max(0, (now - s.start) / s.duration));
   return s.phase === "quote" ? 1 : s.phase === "enter" ? t : 1 - t;

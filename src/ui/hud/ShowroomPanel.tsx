@@ -22,6 +22,7 @@ import { HudBalance } from "./HudBalance";
 import { ShowroomGearCatalog, type ShowroomGearKind } from "./ShowroomGearCatalog";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
+import { VehicleThumbnail } from "./VehicleThumbnail";
 import { VehicleSpecs } from "./VehicleSpecs";
 import "./showroom-panel.css";
 
@@ -158,7 +159,13 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
         }}
       >
         {item.image ? (
-          <img src={item.image} alt="" width={108} height={64} />
+          <VehicleThumbnail
+            vehicle={item.personal}
+            src={item.image}
+            alt=""
+            width={108}
+            height={64}
+          />
         ) : (
           <CarFront
             className="showroom-shop-list-car"
@@ -275,7 +282,10 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
             {!live && (
               <ShowroomVehiclePreview
                 model={vehicle.model}
-                color={vehicle.color}
+                color={vehicle.personal?.color ?? vehicle.color}
+                stockColor={vehicle.personal?.stockColor}
+                tuning={vehicle.personal?.tuning}
+                appearance={vehicle.personal}
                 name={vehicle.name}
                 image={vehicle.image}
               />

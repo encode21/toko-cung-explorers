@@ -10,6 +10,7 @@ import {
   MeshStandardMaterial,
   Vector3,
 } from "three";
+import type { VehicleSeatDefinition } from "../../vehicles/definitions";
 import { LOCK_DEGREES } from "../../vehicles/car-controls";
 
 // Loft elliptical sections along the palm and curled fingers. Millimetres in a
@@ -204,6 +205,24 @@ export function createDriverHands(radius: number, skin: string, sleeve: string) 
         arm.quaternion.setFromUnitVectors(forward, direction.normalize());
       }
       return lock;
+    },
+    holdBars(grips: VehicleSeatDefinition["grips"], throttle: number) {
+      for (const { side, hand, arm } of arms) {
+        // The bike faces +Z. Only the rider's right wrist twists about its grip.
+        hand.position.fromArray(grips[side < 0 ? 0 : 1]);
+        hand.rotation.set(
+          side < 0 ? -0.32 * throttle : 0,
+          side * 0.16,
+          (side * Math.PI) / 2,
+          "YXZ",
+        );
+        arm.position
+          .set(side * 0.037, -0.04, -0.087)
+          .applyQuaternion(hand.quaternion)
+          .add(hand.position);
+        direction.set(side * 0.41, hand.position.y - 0.14, hand.position.z - 0.5).sub(arm.position);
+        arm.quaternion.setFromUnitVectors(forward, direction.normalize());
+      }
     },
     dispose() {
       grip.dispose();

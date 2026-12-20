@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { BufferAttribute, BufferGeometry, Quaternion, Vector3 } from "three";
 import ts from "typescript";
 import { revGtrAtRest } from "../src/game/audio/gtr-engine.ts";
-import { spider as spiderEngine, supra, rx7 } from "../src/game/audio/turbo-engine.ts";
+import { spider as spiderEngine, supra, nsx, rx7 } from "../src/game/audio/turbo-engine.ts";
 import {
   createGearbox,
   rideEngineKind,
@@ -13,7 +13,7 @@ import {
   stepStationaryRev,
 } from "../src/game/audio/ride-engine-params.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
-import { EXHAUST_TIPS } from "../src/game/vehicles/exhaust-tips.ts";
+import { EXHAUST_TIPS, exhaustTipsFor } from "../src/game/vehicles/exhaust-tips.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
 
 // Execute the production components without WebGL. A gearbox-only test cannot
@@ -62,7 +62,7 @@ const { Hardtop } = component("bromo/Hardtop", {
 });
 const { VehicleModel } = component("traffic/VehicleModel", {
   ShiftFlame,
-  EXHAUST_TIPS,
+  exhaustTipsFor,
   VEHICLE_DEFINITIONS,
   rideSpeedLimit,
   Quaternion,
@@ -71,7 +71,7 @@ const { VehicleModel } = component("traffic/VehicleModel", {
   useEffect: noop,
   useLayoutEffect: noop,
   useId: noop,
-  useWheelSetup: noop,
+  useWheelSetup: (_, tuning) => tuning,
   useDents: noop,
   useState: (initial) => [initial, noop],
   carBlueprint: noop,
@@ -81,6 +81,19 @@ const { VehicleModel } = component("traffic/VehicleModel", {
   RoadBeams: noop,
   OptionalAsset: noop,
   VehicleLights: noop,
+});
+
+test("the R34 switches its flame emitters with the installed bumper only", () => {
+  for (const bodyKit of [0, 15, 16, 31, 0]) {
+    const vehicle = { id: "gtr", tuning: { bodyKit } };
+    const shell = VehicleModel({ kind: "sport", vehicle }).props.children.find(
+      (child) => child.type === "group",
+    );
+    const flame = shell.props.children.find((child) => child?.type === ShiftFlame);
+    assert.equal(flame.props.tips.length, bodyKit & 16 ? 1 : 2);
+    assert.equal(flame.props.tips, exhaustTipsFor("sport", bodyKit));
+  }
+  assert.equal(exhaustTipsFor("cung-supra", 16), EXHAUST_TIPS["cung-supra"]);
 });
 
 test("the rental jeep turns its front wheels the way it steers", () => {
@@ -131,7 +144,12 @@ test("each combustion vehicle mounts its own outlets on the moving body and fire
     const points = { visible: props.visible, material: props.children.props };
     props.ref.current = points;
     const gearbox = createGearbox(rideEngineKind(kind), 0, spec.topKmh, kind);
-    if (kind !== "cung-velocity" && kind !== "cung-supra" && kind !== "cung-rx7")
+    if (
+      kind !== "cung-velocity" &&
+      kind !== "cung-supra" &&
+      kind !== "cung-nsx" &&
+      kind !== "cung-rx7"
+    )
       assert.equal(gearbox.afterfire, undefined, kind);
     const motion = { gearbox, braking: false };
     const visible = () => {
@@ -165,7 +183,7 @@ test("each combustion vehicle mounts its own outlets on the moving body and fire
 });
 
 test("a NOS jet follows the active ride, fades and stops on braking or reduced motion", (t) => {
-  for (const model of ["cung-velocity", "cung-rx7", "cung-eclipse", "sport-bike"]) {
+  for (const model of ["cung-velocity", "cung-nsx", "cung-rx7", "cung-m4-csl", "cung-supra"]) {
     const { props } = ShiftFlame({ id: model, tips: EXHAUST_TIPS[model] });
     const points = { visible: false, material: props.children.props };
     props.ref.current = points;
@@ -383,6 +401,7 @@ test("McLaren responds to rising RPM at 000 without a brake signal", (t) => {
 
 for (const [model, engine] of [
   ["cung-supra", supra],
+  ["cung-nsx", nsx],
   ["cung-rx7", rx7],
 ])
   test(model + " vents and fires three exhaust pulses, parked or rolling", (t) => {

@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { Bike, MapPin, Wrench } from "lucide-react";
 import { ojekCommand, orderRide, summonMotor, useOjek } from "@/game/ojek/store";
+import { ownedMotor } from "@/game/garasi/collection";
+import { garasiCommand, useGarasi } from "@/game/garasi/store";
+import { vehicleThumbnail } from "@/game/vehicles/thumbnails";
+import { VehicleThumbnail } from "./VehicleThumbnail";
 import { useHud } from "@/state/hud-store";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { OjekDriverView } from "./OjekDriverView";
 import { OjekRouteMap } from "./OjekRouteMap";
 import { OjekDestinationPicker } from "./OjekDestinationPicker";
 import "./ojek-panel.css";
-
-import { motorThumbnail } from "@/game/vehicles/motorcycles";
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 type OjekTab = "drive" | "ride" | "motor";
@@ -27,6 +29,7 @@ function RouteStop({ label, name }: { label: string; name: string }) {
 
 /** Phone app: driving, requesting a ride and choosing a motor. Money is Kas usaha. */
 export function OjekPanel() {
+  const garage = useGarasi((s) => s.data);
   const data = useOjek((s) => s.data);
   const busy = useOjek((s) => s.busy);
   const error = useOjek((s) => s.error);
@@ -41,6 +44,10 @@ export function OjekPanel() {
   }, [offerId, tripId]);
 
   useEffect(() => void ojekCommand("read"), []);
+  const motorId = data?.ojek.motor?.id;
+  useEffect(() => {
+    if (tab === "motor" && motorId) void garasiCommand("read");
+  }, [tab, motorId]);
   // Drivers see fresh player orders while the app is open.
   useEffect(() => {
     if (!canDrive) return;
@@ -63,6 +70,10 @@ export function OjekPanel() {
   const { ojek, motors, spots } = data;
   const { ride } = ojek;
   const current = ojek.motor;
+  const motor =
+    tab === "motor" && garage && current && garage.garasi.motor?.id === current.id
+      ? ownedMotor(garage)
+      : undefined;
   const destination = spots.find((spot) => spot.id === dropoff);
   const activeTab = tab === "ride" && !ojek.hasWarung ? "drive" : tab;
   const callMotor = () => {
@@ -132,7 +143,12 @@ export function OjekPanel() {
             <>
               {current ? (
                 <div className="ojek-current-motor">
-                  <img className="ojek-motor-thumb" src={motorThumbnail(current.id)} alt="" />
+                  <VehicleThumbnail
+                    vehicle={motor}
+                    className="ojek-motor-thumb"
+                    src={vehicleThumbnail(current.id)}
+                    alt=""
+                  />
                   <span>
                     <small>Motorku</small>
                     <strong>{current.name}</strong>
@@ -158,9 +174,10 @@ export function OjekPanel() {
                     const affordable = (ojek.cash ?? 0) >= m.price;
                     return (
                       <li key={m.id}>
-                        <img
+                        <VehicleThumbnail
+                          vehicle={owned ? motor : undefined}
                           className="ojek-motor-thumb"
-                          src={motorThumbnail(m.id)}
+                          src={vehicleThumbnail(m.id)}
                           alt={`Model ${m.name} di game`}
                           loading="lazy"
                         />

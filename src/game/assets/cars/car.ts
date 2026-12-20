@@ -8,6 +8,7 @@ import {
   RGBAFormat,
 } from "three";
 import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions.ts";
+import { R34_PARTS } from "../../vehicles/tuning.ts";
 import { wheelFitting } from "./wheel-sizing.ts";
 import { makeBrakeKit } from "./brakes.ts";
 import { fitGlbWheels, isVehicleMesh, makeRims, type WheelSetup } from "./rims.ts";
@@ -17,6 +18,7 @@ export const CAR_ASSETS = {
   "family-mpv": "/assets/vehicles/garage/toyota-innova-zenix-2023.glb",
   "cung-imperial": "/assets/vehicles/showroom/rolls-royce-dawn-2016.glb",
   "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4.glb",
+  "cung-nsx": "/assets/vehicles/showroom/honda-nsx-r.glb",
   "cung-rx7": "/assets/vehicles/showroom/mazda-rx7.glb?v=2",
   "cung-taycan": "/assets/vehicles/showroom/taycan.glb",
   "cung-mini": "/assets/vehicles/showroom/mini-cooper-s.glb",
@@ -27,7 +29,7 @@ export const CAR_ASSETS = {
   "city-car": "/assets/vehicles/garage/wuling-air-ev.glb?v=2",
   "luxury-van": "/assets/vehicles/garage/toyota-alphard-2025.glb",
   sedan: "/assets/vehicles/garage/civic-type-r.glb",
-  sport: "/assets/vehicles/garage/gtr-r34.glb",
+  sport: "/assets/vehicles/garage/gtr-r34.glb?v=vspec-3",
   "cung-velocity": "/assets/vehicles/showroom/mclaren-spider.glb",
 } as const;
 
@@ -37,6 +39,7 @@ const previousStock = {
   "cung-imperial": "#202126",
   "cung-m4-csl": null,
   "cung-supra": null,
+  "cung-nsx": null,
   "cung-rx7": null,
   "cung-taycan": null,
   "cung-mini": null,
@@ -53,8 +56,10 @@ export const ENGKEL_BAK = "/assets/vehicles/fleet/engkel-bak.glb";
 export const CIVIC_LITE = "/assets/vehicles/garage/civic-type-r-lite.glb";
 export type GlbCarModel = keyof typeof CAR_ASSETS;
 export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
+  sport: "/assets/vehicles/garage/gtr-r34-lite.glb?v=vspec-3",
   sedan: CIVIC_LITE,
   "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4-lite.glb",
+  "cung-nsx": "/assets/vehicles/showroom/honda-nsx-r-lite.glb",
   "cung-rx7": "/assets/vehicles/showroom/mazda-rx7-lite.glb?v=2",
   "cung-taycan": "/assets/vehicles/showroom/taycan-lite.glb",
   "cung-mini": "/assets/vehicles/showroom/mini-cooper-s-lite.glb",
@@ -141,6 +146,13 @@ export function makeCar(
   // Stock trucks use the GLB's yellow. A job colour alone is not a repaint.
   const stockTruck = model === "truck" && (!stockColor || selected === stockColor.toLowerCase());
   const root = source.clone(true);
+  if (model === "sport") {
+    // Remove inactive alternatives from this clone before fitting materials or applying damage.
+    for (const { id, bit } of R34_PARTS) {
+      const inactive = (setup?.bodyKit ?? 0) & bit ? "stock" : "kit";
+      root.getObjectByName(`r34-${inactive}-${id}`)?.removeFromParent();
+    }
+  }
   const materials = new Map<MeshStandardMaterial, MeshStandardMaterial>();
   const reflections = carReflections();
   root.traverse((obj) => {
@@ -157,6 +169,8 @@ export function makeCar(
       finish = from.clone();
       finish.envMap = reflections;
       if (finish.transparent) finish.depthWrite = false;
+      // Only the R34 cabin panes. The gauge cover and V-Spec lenses keep their own finish.
+      if (model === "sport" && from.name === "glass") finish.opacity = 0.3;
       // Old saves still carry the stock colours of the replaced cars.
       if (from.name === "paint" && !stockTruck) {
         const bakedColor = from.userData["bakedColor"];
@@ -167,7 +181,11 @@ export function makeCar(
         }
       }
       if (from.name === "rubber" || from.name === "trim") finish.envMapIntensity = 0.16;
-      if (model === "cung-rx7" && from.name.startsWith("vs-")) {
+      if (
+        (model === "cung-nsx" && from.name.startsWith("nsx-")) ||
+        (model === "cung-rx7" && from.name.startsWith("vs-")) ||
+        (model === "sport" && from.name.startsWith("r34-"))
+      ) {
         // Soften the studio strips inside the cabin without washing out printed controls.
         finish.envMapIntensity = from.name === "vs-carbonblack" ? 0.76 : finish.map ? 0.31 : 0.54;
         if (finish.map) finish.map.anisotropy = 4;

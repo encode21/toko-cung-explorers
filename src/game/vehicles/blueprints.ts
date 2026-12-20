@@ -99,11 +99,24 @@ export const CAR_BLUEPRINTS = {
     doors: [[-0.78, 0.78]],
   },
   sport: {
-    name: "Sedan Sport Spoiler",
+    name: "GT-R R34",
+    rig: {
+      seatX: 0.435,
+      boarding: [[1.72, -0.05]],
+      driverZ: 0.07,
+      grips: [
+        [-0.565, 0.946, 0.318],
+        [-0.305, 0.946, 0.318],
+      ],
+      height: 1.8,
+      wheelX: 0.95,
+      stagger: 0,
+      headlights: { x: 0.685, y: 0.765, z: 2.532, round: false },
+    },
     width: 2.14,
     length: 5.1,
     roof: 1.72,
-    seat: 0.52,
+    seat: 0.6,
     belt: 1.13,
     radius: 0.39,
     axles: [-1.58, 1.59],
@@ -284,12 +297,12 @@ export function blueprintDefinition(model: BlueprintModel): VehicleDefinition {
   const rig = "rig" in b ? b.rig : undefined;
   const seatX = rig?.seatX ?? (model === "convertible" ? 0.49 : 0.47);
   const alphard = model === "luxury-van";
-  const zenix = model === "family-mpv";
+  const rightHandDrive = alphard || model === "family-mpv" || model === "sport";
   // The GLB anchors describe the steering rim and the outside approach [abs(x), z] for each row.
   const anchors = rig && "boarding" in rig ? rig : undefined;
   const seats: VehicleSeatDefinition[] = b.rows.flatMap((rowZ, row) =>
-    // The steering wheel of both Toyota MPVs is on -X. Keep the rear seat IDs unchanged.
-    ((alphard || zenix) && row === 0 ? [-1, 1] : [1, -1]).map((side, column) => {
+    // Right-hand-drive models have the steering wheel at -X. Keep rear seat IDs unchanged.
+    (rightHandDrive && row === 0 ? [-1, 1] : [1, -1]).map((side, column) => {
       const bed = model === "pickup" && row === 1;
       const doorRow = Math.min(row, b.doors.length - 1);
       const [rear, front] = b.doors[doorRow]!;
@@ -340,7 +353,7 @@ export function blueprintDefinition(model: BlueprintModel): VehicleDefinition {
     wheelRadius: b.radius,
     headlights: rig?.headlights ?? {
       x: b.width * 0.32,
-      y: model === "sport" ? 0.68 : b.belt - 0.36,
+      y: b.belt - 0.36,
       z: b.length / 2 - 0.018,
       round: model === "pickup",
     },

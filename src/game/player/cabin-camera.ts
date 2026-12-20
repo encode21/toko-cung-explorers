@@ -7,16 +7,23 @@ import type { RideModel } from "../vehicles/model";
 type Eye = [height: number, back: number, downwardPitch: number];
 const standard: Eye = [0.772, 0.192, 0.2];
 const eyes: Partial<Record<RideModel, Eye>> = {
+  // The rider looks past the bars. The Panigale's low clip-ons require a tuck.
+  // The Vespa grips sit lower relative to the saddle than the PCX grips.
+  motorcycle: [0.6, 0.22, 0.28],
+  scooter: [0.72, 0.22, 0.28],
+  "sport-bike": [0.68, 0.22, 0.28],
+  "cung-eclipse": [0.57, 0.225, 0.27],
   "city-car": [0.76, 0.16, 0.21],
   "family-mpv": [0.82, 0.12, 0.18],
   "luxury-van": [0.76, 0.124, 0.19],
   sedan: [0.86, 0.1, 0.18],
-  sport: [0.798, 0.22, 0.195],
+  sport: [0.77, 0.245, 0.212],
   "baja-ev": [0.85, 0.14, 0.18],
   "cung-velocity": [0.74, 0.1, 0.19],
   "cung-raptor": [0.88, -0.04, 0.18],
   "cung-m4-csl": [0.91, -0.04, 0.17],
   "cung-supra": [0.84, 0.12, 0.18],
+  "cung-nsx": [0.786, 0.245, 0.179],
   "cung-rx7": [0.78, 0.24, 0.12],
   "cung-taycan": [0.81, 0.13, 0.2],
   "cung-mini": [0.79, 0.16, 0.19],

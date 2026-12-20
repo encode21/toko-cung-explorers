@@ -1,9 +1,21 @@
 GTR-r34 — ARjun.JS
 https://sketchfab.com/ARjun.JS
 https://sketchfab.com/3d-models/gtr-r34-f040d64eefbb41fc9766aef2fd1f0f0a
+
+Nissan Skyline GTR R34 V-Spec — VTDAT23
+https://sketchfab.com/VTDAT23
+https://sketchfab.com/3d-models/nissan-skyline-gtr-r34-v-spec-f9092ec88b334fbcb0f99e1523271aca
+
+Lisensi kedua model
 Creative Commons Attribution 4.0 International (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
 
 Adaptasi untuk Toko Cung World
 Geometri dan tekstur dioptimalkan. Skala dan posisi kemudi disesuaikan dengan karakter.
 Pintu, roda, kaliper rem, material kaca, cat, serta lampu disesuaikan untuk animasi di game.
+Kabin V-Spec, setir, panel pintu dan instrumen dipasangkan ke bodi ARjun.JS.
+Emblem dan relief SKYLINE mengikuti lengkung bagasi. Kap bawaan memakai cat bodi.
+Lip karbon dan bumper belakang V-Spec lengkap dengan lampu, emblem, diffuser
+dan kait derek disesuaikan sebagai pengganti komponen bawaan di Bengkel Jaya.
+Tepi bumper diselaraskan dengan bodi dan knalpot tunggal V-Spec dipasang bersama panel.
+Kredit berlaku untuk GLB standar, GLB ringan dan pratinjau katalog.

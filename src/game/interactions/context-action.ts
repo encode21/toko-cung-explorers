@@ -22,7 +22,7 @@ import { deliveryPileActions } from "@/game/delivery/fleet-actions";
 import { showroomSalesContextActions, useShowroomSales } from "@/game/showroom/sales";
 import { showroomVehicleContextActions } from "@/game/showroom/shop";
 import { useNpcScript } from "@/game/npc/scripts";
-import { vehicleTransitioning } from "@/game/vehicles/model";
+import { vehicleInvitationFor, vehicleTransitioning } from "@/game/vehicles/model";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
 import { vehicleContextAction } from "@/game/vehicles/runtime";
 import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/game/warung/store";
@@ -589,7 +589,13 @@ export function contextActions(): ContextAction[] {
         );
     }
     const target = g.nearby;
-    if (target && target.kind !== "mission" && nearbyActionAvailable(target)) {
+    // A nearby driver's greeting and carry buttons can otherwise intercept the invitation.
+    const invitingDriver =
+      target?.kind === "player" &&
+      vehicleInvitationFor(useMobility.getState().vehicles ?? [], playerId)?.occupants.some(
+        (s) => s.seat === 0 && s.connectionId === target.id,
+      );
+    if (target && target.kind !== "mission" && !invitingDriver && nearbyActionAvailable(target)) {
       const p = nearbyActionPosition(target);
       const labels: Record<string, string> = {
         npc: "Bicara",

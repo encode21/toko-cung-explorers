@@ -79,11 +79,18 @@ test("showroom cars fit while cornering and zooming on landscape phones and tabl
   }
 });
 
-test("the close view follows slopes and leaves bikes, three-wheelers and trucks on the wide orbit", () => {
+test("the close view follows slopes and leaves three-wheelers and trucks on the wide orbit", () => {
   const level = chase("cung-rx7");
   assert(chase("cung-rx7", { slope: -0.22 }).position.y < level.position.y);
   assert(chase("cung-rx7", { slope: 0.22 }).position.y > level.position.y);
-  for (const model of ["motorcycle", "cung-eclipse", "bajaj", "viar", "truck"]) {
+  for (const model of ["motorcycle", "scooter", "sport-bike", "cung-eclipse"]) {
+    const camera = chase(model);
+    assert(camera.position.z < -3.8 && camera.position.z > -5, model);
+    const tire = new Vector3(0, 0, -0.87).project(camera);
+    const helmet = new Vector3(0, 2.1, 0).project(camera);
+    assert(tire.y > -0.97 && helmet.y < 0.65 && helmet.y - tire.y > 0.8, model);
+  }
+  for (const model of ["bajaj", "viar", "truck"]) {
     const view = chase(model, { zoom: 0.8 });
     assert(Math.abs(view.position.z + 8.8 * Math.cos(CHASE_PITCH)) < 1e-6, model);
     assert(Math.abs(view.position.y - 2.8 - 8.8 * Math.sin(CHASE_PITCH)) < 1e-6, model);

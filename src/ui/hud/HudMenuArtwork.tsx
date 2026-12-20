@@ -17,6 +17,7 @@ type ArtworkKind =
   | "warung-lock"
   | "warung-sealed"
   | "warung-exit"
+  | "vehicle-collection"
   | "warung-work"
   | "warung-shop"
   | "warung-closed"
@@ -30,6 +31,61 @@ type ArtworkKind =
 export function HudMenuArtwork({ kind }: { kind: ArtworkKind }) {
   return (
     <svg className="mmo-menu-artwork" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      {kind === "vehicle-collection" && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <rect
+            x="13"
+            y="7"
+            width="44"
+            height="41"
+            rx="7"
+            transform="rotate(11 35 28)"
+            fill="#ffbf59"
+            stroke="#fff8df"
+            strokeWidth="4"
+          />
+          <rect
+            x="13"
+            y="7"
+            width="44"
+            height="41"
+            rx="7"
+            transform="rotate(11 35 28)"
+            stroke="#b77645"
+            strokeWidth="2"
+          />
+          <g transform="rotate(-7 28 35)">
+            <rect
+              x="5"
+              y="13"
+              width="47"
+              height="42"
+              rx="7"
+              fill="#79d8df"
+              stroke="#fff8df"
+              strokeWidth="4"
+            />
+            <rect x="5" y="13" width="47" height="42" rx="7" stroke="#357e94" strokeWidth="2" />
+            <path d="M9 42h39v6q0 4-4 4H13q-4 0-4-4Z" fill="#4caaba" />
+            <path d="M15 40v6h5v-6m17 0v6h5v-6" fill="#384e62" stroke="#384e62" strokeWidth="2.5" />
+            <path
+              d="m13 33 3-2 4-9h17l4 9 3 2v9H13Z"
+              fill="#ff8060"
+              stroke="#914b40"
+              strokeWidth="2"
+            />
+            <path d="m22 24-3 7h19l-3-7Z" fill="#fff6ce" />
+            <path d="M16 36h4m17 0h4" stroke="#fff9d5" strokeWidth="3" />
+            <path d="M25 39h7" stroke="#80493e" strokeWidth="2" />
+          </g>
+          <path
+            d="m50 29 2.8 6 6.5 1-4.6 4.8 1 6.6-5.7-3.1-5.9 3.1 1.2-6.6-4.8-4.8 6.6-1Z"
+            fill="#ffcf52"
+            stroke="#fff8df"
+            strokeWidth="2.5"
+          />
+        </g>
+      )}
       {(kind === "padel" || kind === "tennis") && (
         <g strokeLinecap="round" strokeLinejoin="round">
           <g transform="rotate(38 30 32)">

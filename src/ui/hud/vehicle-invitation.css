@@ -1,0 +1,162 @@
+.vehicle-invitation {
+  --world-panel: #fbf4e9;
+  --world-panel-foreground: #79584d;
+  --world-muted: #8b7665;
+  --world-outline: #e6dacb;
+  position: absolute;
+  z-index: 27;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - var(--game-edge-left) - var(--game-edge-right));
+  padding: 4px 4px 4px 8px;
+  background: var(--world-panel);
+  color: var(--world-panel-foreground);
+  border: 2px solid #fff;
+  border-radius: 28px 18px 18px 28px;
+  box-shadow:
+    0 3px 0 #79584d38,
+    0 4px 12px #36251530;
+  font-size: 12px;
+  line-height: 1.25;
+  pointer-events: auto;
+}
+
+.vehicle-invite-driver {
+  top: calc(max(12px, env(safe-area-inset-top)) + var(--side-button-height) + 8px);
+  right: max(12px, env(safe-area-inset-right));
+}
+
+/* The passenger still sees the on-foot HUD. Leave the map and shortcuts free. */
+.vehicle-invite-rider {
+  /* Remain tappable when an unrelated world marker crosses the card. */
+  z-index: 33;
+  top: var(--side-menu-top);
+  right: calc(var(--side-menu-right-inset) + var(--side-menu-width) + 10px);
+}
+
+.mmo-hud:has(.drive-actions nav) .vehicle-invite-driver {
+  display: none;
+}
+
+.vehicle-invitation strong {
+  display: block;
+  min-width: 0;
+  max-width: clamp(84px, 14vw, 148px);
+  color: #573e34;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vehicle-invite-info {
+  min-width: 0;
+  margin-right: 3px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.vehicle-invite-info strong {
+  max-width: 132px;
+  margin-bottom: 2px;
+}
+
+.vehicle-invite-select {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  background: #f2e7db;
+  border-radius: 12px;
+}
+
+.vehicle-invite-select svg {
+  flex: none;
+  stroke-width: 3;
+}
+
+.vehicle-invite-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.vehicle-invite-select:focus-within {
+  outline: 2px solid #087f99;
+}
+
+.vehicle-invitation .game-button {
+  flex: none;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #39bedc;
+  color: #103f50;
+  box-shadow: inset 0 -3px #087f994d;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+
+.vehicle-invitation .game-button-soft {
+  background: #f2e7db;
+  color: #79584d;
+  box-shadow: inset 0 -3px #79584d24;
+}
+
+.vehicle-invitation .game-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+@media (max-height: 500px) {
+  .vehicle-invitation {
+    --portrait-size: 32px;
+    padding-block: 3px;
+  }
+
+  .vehicle-invite-rider {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    right: calc(max(16px, env(safe-area-inset-right)) + 84px);
+  }
+}
+
+@media (max-width: 600px) {
+  .vehicle-invitation {
+    gap: 5px;
+  }
+
+  .vehicle-invitation .game-button {
+    padding-inline: 9px;
+  }
+
+  .vehicle-invite-rider {
+    top: calc(max(8px, env(safe-area-inset-top)) + 62px);
+  }
+
+  .vehicle-invite-driver {
+    --invite-inset: calc(max(12px, env(safe-area-inset-right)) + 162px);
+    right: var(--invite-inset);
+    max-width: calc(100% - var(--invite-inset) - max(12px, env(safe-area-inset-left)) - 102px);
+  }
+
+  .vehicle-invite-driver strong {
+    max-width: 76px;
+  }
+}
+
+/* Leave room for the analog tachometer on low screens. */
+@media (min-width: 601px) and (max-height: 350px) {
+  .vehicle-drive-controls:not(.car-drive-controls) ~ .vehicle-invite-driver {
+    right: calc(max(18px, env(safe-area-inset-right)) + 138px);
+  }
+}

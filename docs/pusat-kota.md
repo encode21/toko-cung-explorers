@@ -39,12 +39,12 @@ imageUrl: "/ads/promo-november.webp",
 
 Slot tersedia:
 
-- `pusat-01` — depan Toko Cung, posisi `[3.5, 0, 24.15]`, cadangan `imageUrl: "/ads/promo-abc.png"`.
-- `pusat-02` — simpang barat, posisi `[-48, 0, 24.15]`, `imageUrl: ""`.
+- `pusat-01` — sebelah timur Toko Cung, posisi `[36.6, 0, 27.6]`, cadangan `imageUrl: "/ads/promo-abc.png"`.
+- `pusat-02` — simpang barat, posisi `[-48, 0, 29.3]`, `imageUrl: ""`.
 - `kampung-01` — jalan kampung, posisi `[-34.15, 0, -13]`, `imageUrl: ""`.
-- `pasar-01` — depan pasar, posisi `[96, 0, 24.15]`, `imageUrl: ""`.
+- `pasar-01` — depan pasar, posisi `[96, 0, 29.3]`, `imageUrl: ""`.
 
-Satu banner atau `imageUrl` mengisi kedua sisi papan. Mengosongkan cadangan (`""`) mengembalikan poster bawaan saat tidak ada banner API. Gambar ditampilkan utuh di dalam panel 2:3 dengan perilaku `contain`: tidak dipotong atau diregangkan. Jika rasionya berbeda, ada ruang kosong pada sisi yang tersisa. Setelah perubahan banner, periksa kedua sisi papan di dalam game.
+Kedua sisi papan berbagi satu tekstur 3D. Gambar harus mengizinkan CORS agar bisa dimuat sebagai tekstur. Objek yang lebih dekat ke kamera menutupi bagian poster yang terhalang. Mengosongkan cadangan (`""`) mengembalikan poster bawaan saat tidak ada banner API. Gambar ditampilkan utuh di dalam panel 2:3 dengan perilaku `contain`: tidak dipotong atau diregangkan. Jika rasionya berbeda, ada ruang kosong pada sisi yang tersisa. Setelah perubahan banner, periksa kedua sisi papan di dalam game.
 
 ## Batas pemeliharaan
 

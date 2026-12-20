@@ -1,0 +1,190 @@
+.garage-fleet {
+  --fleet-top: calc(max(12px, env(safe-area-inset-top)) + 86px);
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  top: var(--fleet-top);
+  display: flex;
+  flex-direction: column;
+  width: min(344px, 48%);
+  max-height: calc(100% - var(--fleet-top) - max(12px, env(safe-area-inset-bottom)));
+  background: #fbf4e9;
+  border: 2px solid #fffaf0;
+  border-radius: 20px;
+  color: #79584d;
+  box-shadow: 0 5px 16px #38291940;
+  padding: 6px;
+  line-height: 1.25;
+}
+.garage-fleet header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 3px 6px 9px;
+  gap: 5px;
+}
+.garage-fleet header strong {
+  font-size: 15px;
+  font-weight: 850;
+  color: #6b4a33;
+}
+.garage-fleet .game-button {
+  min-width: 74px;
+}
+.garage-fleet small {
+  display: block;
+  margin-top: 2px;
+  color: #805f4a;
+  font-size: 11px;
+  font-weight: 650;
+}
+.garage-fleet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c7ae96 transparent;
+  border-radius: 13px;
+}
+.garage-fleet-list p {
+  padding: 12px;
+  font-weight: 750;
+}
+.garage-fleet-item {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 62px;
+  padding: 0 10px;
+  border: 2px solid transparent;
+  border-radius: 13px;
+  background: #fffdf9;
+  color: #6b4a33;
+  font-size: 13px;
+  text-align: left;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .garage-fleet-list[data-sorting] .garage-fleet-item:not([data-dragging]) {
+    transition: transform 130ms ease-out;
+  }
+}
+.garage-fleet-item[aria-pressed="true"] {
+  background: #fff0ce;
+  border-color: #f4c477;
+}
+.garage-fleet-item[data-empty] {
+  background: transparent;
+  border: 2px dashed #dac6ad;
+}
+.garage-fleet-item:focus-visible,
+.garage-fleet-item:hover {
+  border-color: #32b9c7;
+  outline: none;
+}
+.garage-fleet-grip {
+  flex: 0 0 44px;
+  height: 100%;
+  margin: 0 -10px;
+  display: grid;
+  place-items: center;
+  color: #99775d;
+  touch-action: none;
+  cursor: grab;
+}
+.garage-fleet-item[data-empty] .garage-fleet-grip {
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.garage-fleet-photo {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 44px;
+  pointer-events: none;
+}
+.garage-fleet-photo img {
+  width: 100%;
+  height: 44px;
+  object-fit: contain;
+}
+.garage-fleet-info {
+  min-width: 0;
+  flex: 1;
+}
+.garage-fleet-info strong,
+.garage-fleet-info small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.garage-fleet-info strong {
+  font-weight: 800;
+}
+.garage-fleet-item > svg {
+  flex: none;
+  color: #168075;
+}
+.garage-fleet-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 44px;
+  padding: 4px 5px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  background: #def2e6;
+  border-radius: 99px;
+  color: #166650;
+}
+.garage-fleet-item[data-empty] .garage-fleet-number {
+  color: #79584d;
+  background: #efe5d7;
+}
+.garage-fleet-item[data-dragging] {
+  z-index: 1;
+  border-color: #31bbd4;
+  box-shadow: 0 4px 10px #41331d40;
+  background: #e6fbff;
+  transition: none;
+}
+.garage-fleet-item[data-dragging],
+.garage-fleet-item[data-dragging] .garage-fleet-grip {
+  cursor: grabbing;
+}
+@media (max-width: 900px), (max-height: 550px) {
+  .garage-fleet {
+    --fleet-top: calc(max(7px, env(safe-area-inset-top)) + 67px);
+    right: max(10px, env(safe-area-inset-right));
+    width: min(322px, 47%);
+  }
+  .garage-fleet-item {
+    height: 54px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .garage-fleet-photo {
+    width: 52px;
+  }
+  .garage-fleet small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 620px) {
+  .garage-fleet {
+    width: min(285px, 50%);
+  }
+  .garage-fleet-photo {
+    width: 40px;
+  }
+}

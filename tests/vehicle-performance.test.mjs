@@ -73,11 +73,11 @@ test("each road model and cargo variant reaches its own normal and NOS limits", 
   }
 });
 
-test("NOS eligibility matches the Cung Motor categories including both Sport motorcycles", () => {
+test("NOS is exclusive to Sport cars, even on sport motorcycles", () => {
   for (const exhibit of SHOWROOM_EXHIBITS) {
     assert.equal(
       vehiclePerformance(exhibit.model).sport,
-      ["Mobil sport", "Motor sport"].includes(exhibit.category),
+      exhibit.category === "Mobil sport",
       exhibit.model,
     );
   }
@@ -92,12 +92,13 @@ test("only Sport models gain acceleration from a forced NOS input", () => {
   }
 });
 
-test("the Panigale uses six gears, the stock top speed and a separate NOS limit", () => {
+test("the Panigale uses six gears, sport handling and the stock top speed even on forced NOS", () => {
   const model = "cung-eclipse";
   const spec = vehiclePerformance(model);
   assert.equal(spec.topKmh, 318.4);
-  assert.equal(spec.nosKmh, 328.4);
-  assert.equal(rideSpeedLimit(model), 91.23);
+  assert.equal(spec.nosKmh, 318.4);
+  assert.equal(spec.sportHandling, true);
+  assert.equal(rideSpeedLimit(model), 88.45);
   assert.equal(rideEngineKind(model), "sporty");
   for (const hz of [20, 60, 120]) {
     const box = createGearbox(rideEngineKind(model), 0, spec.topKmh, model);
@@ -116,8 +117,7 @@ test("the Panigale uses six gears, the stock top speed and a separate NOS limit"
       p = advanceRide(p, { ...gas, brake: true }, 1 / hz, false, true, spec);
     assert.equal(p.speed, 0);
   }
-  assert.equal(vehiclePerformance("sport-bike").nosKmh, 115);
-  for (const other of ["motorcycle", "scooter"]) {
+  for (const other of ["motorcycle", "scooter", "sport-bike"]) {
     assert.equal(vehiclePerformance(other).topKmh, 100);
     assert.equal(vehiclePerformance(other).nosKmh, 100);
   }

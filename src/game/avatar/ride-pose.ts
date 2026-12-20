@@ -41,6 +41,7 @@ export function createRidePose(scene: Object3D, scale = 1) {
         a.upper.quaternion.copy(a.saved[0]!);
         a.lower.quaternion.copy(a.saved[1]!);
       }
+      boarding?.restore();
       if (leaning && back) {
         back.quaternion.copy(backRest);
         back.position.copy(backPosition);
@@ -52,13 +53,17 @@ export function createRidePose(scene: Object3D, scale = 1) {
         head?.quaternion.copy(headRest);
         leaning = false;
       }
-      boarding?.restore();
       applied = false;
     },
     apply(seat: VehicleSeatDefinition, pose?: CarBoardingPose) {
       if (applied || arms.some((a) => !a.upper || !a.lower || !a.hand)) return;
       // Lean from the hips before solving the wrists, keeping the gaze level.
-      if (seat.lean && back && legs.every(({ bone, knee, foot }) => bone && knee && foot)) {
+      if (
+        seat.lean &&
+        (!pose?.bikeGrips || pose.progress > 0.6) &&
+        back &&
+        legs.every(({ bone, knee, foot }) => bone && knee && foot)
+      ) {
         backRest.copy(back.quaternion);
         backPosition.copy(back.position);
         back.rotateX(seat.lean);
@@ -100,11 +105,13 @@ export function createRidePose(scene: Object3D, scale = 1) {
         a.saved[1]!.copy(a.lower.quaternion);
         const sign = Math.sign(a.upper.position.x);
         const outer = sign === pose?.side;
-        const door = pose ? handWeight(pose, outer) : 0;
+        const door = pose && !pose.bikeGrips ? handWeight(pose, outer) : 0;
         const wheel = !pose
           ? 1
           : pose.driver
-            ? MathUtils.smoothstep(pose.progress, outer ? 0.88 : 0.61, outer ? 1 : 0.81)
+            ? pose.bikeGrips
+              ? MathUtils.smoothstep(pose.progress, outer ? 0.16 : 0.29, outer ? 0.4 : 0.6)
+              : MathUtils.smoothstep(pose.progress, outer ? 0.88 : 0.61, outer ? 1 : 0.81)
             : 0;
         const weight = Math.min(1, door + wheel);
         if (!weight) continue;
@@ -114,7 +121,8 @@ export function createRidePose(scene: Object3D, scale = 1) {
           grip[1] - seat.cushion[1] + 0.36,
           grip[2] - seat.cushion[2],
         );
-        if (pose && door) {
+        if (pose?.bikeGrips) target.fromArray(pose.bikeGrips[sign < 0 ? 0 : 1]);
+        else if (pose && door) {
           origin.fromArray(pose.handle);
           target.lerp(origin, door / (door + wheel));
         }

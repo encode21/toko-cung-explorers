@@ -1,28 +1,30 @@
 /** @jsxImportSource @/game/jsx */
 import { useMemo } from "react";
-import { isGlbCar } from "@/game/assets/cars/car";
+import { isGlbCar, type Lamps } from "@/game/assets/cars/car";
 import type { WheelSetup } from "@/game/assets/cars/rims";
 import type { VehicleKind } from "@/game/vehicles/definitions";
 import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { carBlueprint } from "@/game/vehicles/blueprints";
 import { VehiclePlates } from "@/game/assets/VehiclePlates";
-import { GlbCar } from "@/game/assets/cars/GlbCar";
+import { GlbCar, type AnimateCar } from "@/game/assets/cars/GlbCar";
 import { MotorcycleBody } from "@/game/assets/MotorcycleBody";
 import { VehicleBatch } from "@/game/assets/cars/VehicleBatch";
 import { vehicleParts } from "@/game/assets/vehicles";
 
-/** The showroom, Garasi preview and walk-in garage share the exact same static model. */
+/** The showroom, Garasi preview and walk-in garage share the exact same model. */
 export function DisplayVehicle({
   model,
   color,
   stockColor,
   setup,
+  motion,
   fallback = false,
 }: {
   model: VehicleKind;
   color: string;
   stockColor?: string | undefined;
   setup: WheelSetup | undefined;
+  motion?: { animate: AnimateCar; lamps: Lamps };
   fallback?: boolean;
 }) {
   const blueprint = carBlueprint(model);
@@ -33,12 +35,18 @@ export function DisplayVehicle({
   return (
     <>
       {!fallback && isGlbCar(model) ? (
-        <GlbCar model={model} color={color} stockColor={stockColor} setup={setup} />
+        <GlbCar {...motion} model={model} color={color} stockColor={stockColor} setup={setup} />
       ) : (
-        <VehicleBatch items={parts} glossy={!!blueprint} setup={setup} />
+        <VehicleBatch animate={motion?.animate} items={parts} glossy={!!blueprint} setup={setup} />
       )}
       {!fallback && hasMotorcycleBody(model) && (
-        <MotorcycleBody setup={setup} model={model} color={color} glossy />
+        <MotorcycleBody
+          {...(motion && { animate: motion.animate, lights: motion.lamps })}
+          setup={setup}
+          model={model}
+          color={color}
+          glossy
+        />
       )}
       {blueprint && !isGlbCar(model) && <VehiclePlates model={blueprint} />}
     </>

@@ -9,7 +9,28 @@ import { createDriverHands } from "../src/game/assets/cars/driver-hands.ts";
 import { attachSteeringWheel, COLUMNS } from "../src/game/assets/cars/steering-wheel.ts";
 import { CabinCamera } from "../src/game/player/cabin-camera.ts";
 import { LOCK_DEGREES } from "../src/game/vehicles/car-controls.ts";
-import { rideSteering } from "../src/game/vehicles/model.ts";
+import { RIDE_MODELS, VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { bikeModel, rideSteering } from "../src/game/vehicles/model.ts";
+
+test("motorcycle hands hold the authored grips and only the throttle wrist rotates", () => {
+  const hands = createDriverHands(0, "#ce9860", "#446595");
+  const left = hands.root.getObjectByName("left-grip");
+  const right = hands.root.getObjectByName("right-grip");
+  for (const model of RIDE_MODELS.filter(bikeModel)) {
+    const { grips } = VEHICLE_DEFINITIONS[model].seats[0];
+    hands.holdBars(grips, 0);
+    const relaxed = right.quaternion.clone();
+    const fixed = left.quaternion.clone();
+    hands.holdBars(grips, 1);
+    assert.deepEqual(right.position.toArray(), grips[0]);
+    assert.deepEqual(left.position.toArray(), grips[1]);
+    assert(right.quaternion.angleTo(relaxed) > 0.25);
+    assert(left.quaternion.equals(fixed));
+    hands.holdBars(grips, 0);
+    assert(right.quaternion.equals(relaxed));
+  }
+  hands.dispose();
+});
 
 test("both grips stay on their rim points through full lock, reversal and release", () => {
   const radius = 0.215;

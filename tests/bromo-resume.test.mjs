@@ -159,6 +159,8 @@ test("mobility only marks a safe, available, grounded walking sample", async () 
     zustand: { create },
     "../bromo/model": model,
     "../bromo/trip": { useBromoTrip },
+    "../social/community": { useCommunity: idle },
+    "../vehicles/workshop": { useWorkshop: idle },
     "../mandalika/racing": { watching: () => false },
     "../social/community": { useCommunity: idle },
     "./model": { activePair: (pairs) => pairs[0] },
@@ -194,6 +196,7 @@ test("mobility only marks a safe, available, grounded walking sample", async () 
     assert.equal(useMobility.getState().error, "");
     const body = requests.shift();
     assert.equal(body.bromoGrounded, expected);
+    assert.equal(body.workshopVehicleId, undefined);
     assert.equal(body.position, useGame.getState().playerPos);
   }
   await poll(true);

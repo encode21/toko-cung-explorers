@@ -14,7 +14,7 @@ const modes = [
   {
     value: "analog",
     label: "Analog",
-    hint: "Dorong untuk maju, geser untuk belok, tarik ke bawah untuk mundur.",
+    hint: "Geser ke kiri atau kanan untuk belok. Gunakan Gas untuk maju dan tahan Rem untuk mundur.",
   },
   {
     value: "buttons",
@@ -45,7 +45,7 @@ function ModeIcon({ mode }: { mode: SteeringMode }) {
       ) : mode === "analog" ? (
         <>
           <circle cx="24" cy="18" r="15" fill="#b3edf2" />
-          <path d="m22 9 2-2 2 2m0 18-2 2-2-2m-7-7-2-2 2-2m18 0 2 2-2 2" />
+          <path d="M15 15l-3 3 3 3m18-6 3 3-3 3" />
           <circle cx="24" cy="18" r="6.2" fill="#fffef5" />
           <circle cx="24" cy="18" r="3.2" fill="#ffb52e" stroke="none" />
         </>
@@ -100,7 +100,7 @@ export function DrivingSettings() {
       <p className="settings-note" aria-live="polite">
         {touch
           ? modes.find((mode) => mode.value === current)?.hint
-          : "Pilihan ini untuk layar sentuh. Di desktop, gunakan WASD untuk berkendara dan Shift untuk NOS khusus Sport."}
+          : "Pilihan ini untuk layar sentuh. Di desktop, gunakan WASD untuk berkendara dan V untuk mengganti kamera. NOS (Shift) khusus mobil Sport."}
       </p>
     </section>
   );

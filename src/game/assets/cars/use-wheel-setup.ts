@@ -62,11 +62,17 @@ export function useWheelSetup(
   model: VehicleKind | null,
   tuning?: VehicleTuning,
 ): WheelSetup | undefined {
+  return useWheelSetupState(model, tuning).setup;
+}
+
+// A live preview may show stock wheels mid-download. A still should wait for both parts.
+export function useWheelSetupState(model: VehicleKind | null, tuning?: VehicleTuning) {
   const choice = model && tuning && supportsRims(model) ? tuning : STOCK_TUNING;
   const { rim, rimColor, caliperColor, brakeKit, height } = choice;
+  const bodyKit = model === "sport" ? choice.bodyKit : undefined;
   const { front, rear } = getWheelSizes(choice);
-  const { source } = useRim(rim);
-  const { source: brakes } = useBrakeKit(brakeKit);
+  const { source, status: rimStatus } = useRim(rim);
+  const { source: brakes, status: brakeStatus } = useBrakeKit(brakeKit);
   // Network snapshots can replace tuning objects without changing any values.
   const { wheelSize: fw, rimSize: fr, width: fx } = front;
   const { wheelSize: rw, rimSize: rr, width: rx } = rear;
@@ -77,14 +83,21 @@ export function useWheelSetup(
       ? undefined
       : { front, rear };
   }, [fw, fr, fx, rw, rr, rx]);
-  return useMemo(() => {
+  const setup = useMemo(() => {
     if (!model) return undefined;
     const hex = /^#[0-9a-f]{6}$/i;
     const color = hex.test(rimColor) ? rimColor : undefined;
     const caliper = caliperColor && hex.test(caliperColor) ? caliperColor : undefined;
     const lift = chassisLift(model, height, wheelSizes);
-    return source || brakes || color || caliper || lift || wheelSizes
-      ? { model, lift, color, caliper, source, brakes, wheelSizes }
+    return source || brakes || color || caliper || lift || wheelSizes || bodyKit
+      ? { model, bodyKit, lift, color, caliper, source, brakes, wheelSizes }
       : undefined;
-  }, [model, source, brakes, rimColor, caliperColor, height, wheelSizes]);
+  }, [model, bodyKit, source, brakes, rimColor, caliperColor, height, wheelSizes]);
+  const status =
+    rimStatus === "error" || brakeStatus === "error"
+      ? "error"
+      : rimStatus === "ready" && brakeStatus === "ready"
+        ? "ready"
+        : "loading";
+  return { setup, status };
 }

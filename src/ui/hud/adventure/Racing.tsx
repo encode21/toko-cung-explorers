@@ -22,12 +22,10 @@ import {
   type RaceMode,
 } from "@/game/mandalika/racing";
 import { vehicleFor, type RideModel } from "@/game/vehicles/model";
-import {
-  isShowroomModel,
-  regularVehicleImage,
-  SHOWROOM_EXHIBITS,
-  showroomVehicleImage,
-} from "@/game/showroom/models";
+import { SHOWROOM_EXHIBITS } from "@/game/showroom/models";
+import { VehicleThumbnail } from "../VehicleThumbnail";
+import { isWoodenTruck } from "@/game/vehicles/engkel";
+import { vehicleThumbnail } from "@/game/vehicles/thumbnails";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { ShowroomVehiclePreview } from "../ShowroomVehiclePreview";
 import "./adventure.css";
@@ -64,10 +62,6 @@ const instructions = {
 const classes: RaceClass[] = ["Jalan", "Sport", "Motor"];
 const exhibit = (model: RideModel) => SHOWROOM_EXHIBITS.find((e) => e.model === model);
 const vehicleName = (model: RideModel) => exhibit(model)?.name ?? model;
-const picture = (model: RideModel) =>
-  isShowroomModel(model)
-    ? showroomVehicleImage(model)
-    : regularVehicleImage(exhibit(model)?.id ?? "");
 function result(r: Race) {
   if (r.status === "invalid") return r.error;
   if (r.status === "waiting") return "Menunggu lawan finis";
@@ -225,7 +219,10 @@ export function Racing() {
   }
   const drag = tab === "drag";
   const model = vehicle?.model ?? (drag ? "cung-eclipse" : "cung-rx7");
-  const image = picture(model);
+  const image = vehicleThumbnail(
+    model,
+    vehicle && isWoodenTruck(model, vehicle.stockColor ?? vehicle.color) ? "engkel_bak" : undefined,
+  );
   const selected = board?.entries.find((e) => e.id === preview);
   const startDisabled = busy || !here || !driver || active;
   const registered = !!board?.entries.some((e) => !!e.mine);
@@ -337,7 +334,7 @@ export function Racing() {
             <div className="ad-grid">
               <div className="ad-poster">
                 <span className="ad-tag">{drag ? "400 m · Dua lajur" : "4,3 km · 16 gerbang"}</span>
-                {image && <img src={image} alt="" />}
+                {image && <VehicleThumbnail vehicle={vehicle ?? undefined} src={image} alt="" />}
                 <strong>{vehicle ? vehicleName(model) : "Sirkuit Mandalika"}</strong>
               </div>
               <div className="ad-instructions">
@@ -461,7 +458,8 @@ export function Racing() {
               name={vehicleName(selected.model)}
               color={selected.color}
               tuning={selected.tuning ?? undefined}
-              image={picture(selected.model)}
+              appearance={selected}
+              image={vehicleThumbnail(selected.model)}
             />
           </>
         )}
@@ -494,7 +492,7 @@ export function Racing() {
                   aria-label={"Lihat 3D " + e.name}
                   onClick={() => inspect(e.id)}
                 >
-                  {picture(e.model) && <img src={picture(e.model)} alt="" />}
+                  <VehicleThumbnail vehicle={e} src={vehicleThumbnail(e.model)} alt="" />
                   <span>
                     <strong>{vehicleName(e.model)}</strong>
                     <small>

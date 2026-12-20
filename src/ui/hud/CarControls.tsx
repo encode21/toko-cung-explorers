@@ -116,14 +116,45 @@ export function IgnitionKey({ running, onToggle }: { running: boolean; onToggle:
   );
 }
 
-export function CarPedals({ running, bike }: { running: boolean; bike: boolean }) {
+function MotorcycleGrip({ brake = false }: { brake?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 48 34"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {brake ? (
+        <>
+          <path d="M5 24h7m0-5h4v10h-4zM16 21h23q4 0 4 5v1H16" />
+          <g className="bike-lever">
+            <path d="M9 21v-6q0-6 7-6l23 4" />
+            <circle cx="41" cy="13" r="2" fill="currentColor" />
+          </g>
+          <path d="M26 3v11m-4-4 4 4 4-4" className="bike-hint" />
+        </>
+      ) : (
+        <>
+          <path d="M3 22h6m0-8h5v16H9zM14 17h26l4 3v5l-4 2H14M36 17v10" />
+          <path d="M19 20v4m5-4v4m5-4v4" />
+          <path d="M17 13c0-12 13-13 13-1m-4-3 4 4 4-4" className="bike-hint" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+export function DrivePedals({ running, bike }: { running: boolean; bike: boolean }) {
   const gas = useVehicleInput((s) => s.throttle > 0);
   const brake = useVehicleInput((s) => s.brake || s.throttle < 0);
   return (
     <>
       <button
         type="button"
-        className="car-pedal car-brake"
+        className={bike ? "bike-grip bike-brake" : "car-pedal car-brake"}
         data-vehicle-drive-action="brake"
         aria-label="Rem, tahan untuk mundur"
         title="Rem (Spasi) atau tahan untuk mundur (S)"
@@ -137,12 +168,12 @@ export function CarPedals({ running, bike }: { running: boolean; bike: boolean }
         }}
         onBlur={() => useCarControls.getState().setBrake(false)}
       >
-        <span aria-hidden />
+        {bike ? <MotorcycleGrip brake /> : <span aria-hidden />}
         Rem
       </button>
       <button
         type="button"
-        className="car-pedal car-gas"
+        className={bike ? "bike-grip bike-gas" : "car-pedal car-gas"}
         data-vehicle-drive-action="gas"
         aria-label="Gas"
         title={running ? "Gas (W)" : "Nyalakan mesin dahulu (K)"}
@@ -157,7 +188,7 @@ export function CarPedals({ running, bike }: { running: boolean; bike: boolean }
         }}
         onBlur={() => useCarControls.getState().setGas(false)}
       >
-        <span aria-hidden />
+        {bike ? <MotorcycleGrip /> : <span aria-hidden />}
         Gas
       </button>
     </>

@@ -39,23 +39,20 @@ export function carDriveInput(
   engineOn: boolean,
   reverse: { held: number },
   dt: number,
-  stick?: { steer: number; throttle: number } | null,
+  analogSteer = 0,
 ) {
-  // A pedal or keyboard command takes over the longitudinal axis. The thumb
-  // can still steer while braking, reversing or revving on the spot.
-  const analog =
-    touch.gas || touch.brake || keys.forward || keys.back || keys.jump ? 0 : (stick?.throttle ?? 0);
-  const forward = touch.gas || keys.forward || analog > 0;
-  const holdBrake = touch.brake || analog < 0;
+  // The stick has no longitudinal axis, even when dragged diagonally.
+  const forward = touch.gas || keys.forward;
+  const holdBrake = touch.brake;
   const back = holdBrake || keys.back;
   const steer =
     touch.steer ||
-    stick?.steer ||
+    analogSteer ||
     Number(keys.right || keys.yawRight) - Number(keys.left || keys.yawLeft);
   const stop = keys.jump || (forward && back);
   reverse.held = engineOn && !stop && holdBrake && speed === 0 ? reverse.held + dt : 0;
   const reversing = back && (keys.back || speed < 0 || reverse.held >= 0.35);
   const brake = stop || (back && (!engineOn || speed > 0 || !reversing)) || (forward && speed < 0);
-  const throttle = engineOn && !brake ? analog || Number(forward) - Number(reversing) : 0;
+  const throttle = engineOn && !brake ? Number(forward) - Number(reversing) : 0;
   return { throttle, steer, brake };
 }

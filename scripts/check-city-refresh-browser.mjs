@@ -20,12 +20,17 @@ const server = await createServer({
   },
   resolve: {
     alias: [
-      { find: "@tanstack/react-start", replacement: root + "/tests/fixtures/hud/server-fn.ts" },
-      { find: "@/services/world/client", replacement: root + "/tests/fixtures/hud/client.ts" },
-      { find: "@/game/core/api.functions", replacement: root + "/tests/fixtures/hud/core-api.ts" },
       {
-        find: "@/game/world/city-banner.functions",
-        replacement: root + "/tests/fixtures/city-refresh/banner-functions.ts",
+        find: "@tanstack/react-start",
+        replacement: root + "/tests/fixtures/hud/server-fn.ts",
+      },
+      {
+        find: "@/services/world/client",
+        replacement: root + "/tests/fixtures/hud/client.ts",
+      },
+      {
+        find: "@/game/core/api.functions",
+        replacement: root + "/tests/fixtures/hud/core-api.ts",
       },
       { find: "@", replacement: root + "/src" },
     ],
@@ -62,8 +67,37 @@ try {
     page.on("console", (m) => {
       if (/Shader Error|VALIDATE_STATUS|program not valid/.test(m.text())) errors.push(m.text());
     });
+    const headers = { "Access-Control-Allow-Origin": "*" };
+    await page.route("https://cashier.tokocung.com/api/banner", (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          status: true,
+          data: [
+            {
+              id: 701,
+              name: "Promo QA",
+              type: "popup",
+              sort_order: 1,
+              image: "https://storage.googleapis.com/niflheim/banner/test.png",
+            },
+          ],
+        },
+      }),
+    );
+    await page.route(
+      "https://storage.googleapis.com/download/storage/v1/b/niflheim/o/banner%2Ftest.png?alt=media",
+      (route) =>
+        route.fulfill({
+          headers,
+          path: root + "/public/ads/promo-abc.png",
+          contentType: "image/png",
+        }),
+    );
     await page.goto(`http://127.0.0.1:${port}/?worldTime=14:30`);
-    await page.waitForFunction(() => window.cityQA?.frames > 15, null, { timeout: 90000 });
+    await page.waitForFunction(() => window.cityQA?.frames > 15, null, {
+      timeout: 90000,
+    });
     await page.waitForTimeout(1800);
     assert.equal(
       await page.evaluate(() => !!window.cityQA.scene.getObjectByName("CityAdvertising")),
@@ -74,20 +108,38 @@ try {
       true,
     );
     await page.waitForFunction(() =>
-      ["pusat-01", "pusat-02", "kampung-01", "pasar-01"].every(
-        (id) => window.cityQA.scene.getObjectByName(`city-ad-${id}`)?.userData.campaignId === 701,
-      ),
+      ["pusat-01", "pusat-02", "kampung-01", "pasar-01"].every((id) => {
+        const board = window.cityQA.scene.getObjectByName(`city-ad-${id}`);
+        return board?.userData.campaignId === 701 && board.userData.imageLoaded;
+      }),
     );
+    const faces = await page.evaluate(() => {
+      const board = window.cityQA.scene.getObjectByName("city-ad-pusat-01");
+      const meshes = board.children.filter((m) => m.isMesh && m.material.map);
+      return (
+        meshes.length === 2 &&
+        meshes[0].material.map === meshes[1].material.map &&
+        meshes.every(
+          (m) =>
+            m.material.map.image.src.includes("banner%2Ftest.png") &&
+            m.material.depthTest &&
+            m.material.depthWrite &&
+            !m.material.transparent,
+        )
+      );
+    });
+    assert(faces, "Both faces use the campaign texture and respect objects in front");
+    assert.equal(await page.locator('img[alt="Promo QA"]').count(), 0);
     const shots = [
       ["overview", "city", [-58, 38, 56], [-3, 2, -3]],
       ["street", "city", [-46, 3.2, 18.3], [27, 3.2, 21]],
       ["ruko", "city", [-6, 4.1, 18], [-11, 3.5, 35]],
       ["houses", "city", [-31, 3.2, -8], [-44, 2.3, -7]],
-      ["advertising", "city", [12.5, 2.7, 22.8], [3.5, 3.35, 24.15]],
-      ["advertising-reverse", "city", [-5.5, 2.7, 22.8], [3.5, 3.35, 24.15]],
-      ["advertising-west", "city", [-39, 2.7, 22.8], [-48, 3.35, 24.15]],
+      ["advertising", "city", [43.6, 2.7, 22.5], [36.6, 3.9, 27.6]],
+      ["advertising-reverse", "city", [29.6, 2.7, 22.5], [36.6, 3.9, 27.6]],
+      ["advertising-west", "city", [-39, 2.7, 22.8], [-48, 4, 29.3]],
       ["advertising-kampung", "city", [-32.7, 2.7, -4], [-34.15, 3.35, -13]],
-      ["advertising-pasar", "city", [105, 2.7, 22.8], [96, 3.35, 24.15]],
+      ["advertising-pasar", "city", [105, 2.7, 22.8], [96, 4, 29.3]],
       ["cleared-signs", "city", [20, 3.3, 3], [27.5, 1.8, -8.5]],
       ["truck", "truck", [7, 3.5, 8], [0, 1.25, 0]],
       ["truck-side", "truck", [10, 2.5, 0], [0, 1.3, 0]],
@@ -147,13 +199,15 @@ try {
       window.cityQA.mode("city");
       window.cityQA.view([0, 5, 25], [0, 1, 20]);
     });
-    await page.waitForTimeout(1300);
-    const ground = await page.evaluate(() =>
-      [-40, -15, 0, 10, 40].map((x) => window.cityQA.ground(x, 20)),
-    );
-    assert(
-      ground.every((y) => y !== null && Math.abs(y - 0.042) < 0.05),
-      "continuous asphalt collision",
+    const samples = [-40, -15, 0, 10, 40];
+    await page.waitForFunction(
+      (xs) =>
+        xs.every((x) => {
+          const height = window.cityQA.ground(x, 20);
+          return height !== null && Math.abs(height - 0.042) < 0.05;
+        }),
+      samples,
+      { timeout: 30000 },
     );
     assert.deepEqual(errors, []);
     console.log(
@@ -164,7 +218,10 @@ try {
   await writeFile(
     output + "/results.json",
     JSON.stringify(
-      { environment: "Chrome headless SwiftShader; not a physical phone FPS benchmark", results },
+      {
+        environment: "Chrome headless SwiftShader; not a physical phone FPS benchmark",
+        results,
+      },
       null,
       2,
     ),

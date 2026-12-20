@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createId } from "@/lib/id";
 import { worldRequest } from "@/services/world/client";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
@@ -9,7 +9,9 @@ import "./gang.css";
 export function VisitHomeButton({
   playerId,
   onVisit,
+  children,
 }: {
+  children?: ReactNode;
   playerId: string | undefined;
   onVisit: () => void;
 }) {
@@ -18,13 +20,14 @@ export function VisitHomeButton({
   if (!data || !playerId) return null;
   return (
     <GameButton
+      aria-label={data.text["visit_home"]}
       disabled={busy}
       onClick={() => {
         onVisit();
         void enterGang(undefined, { playerId });
       }}
     >
-      {data.text["visit_home"]}
+      {children ?? data.text["visit_home"]}
     </GameButton>
   );
 }

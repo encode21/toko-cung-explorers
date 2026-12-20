@@ -4,18 +4,22 @@ import { vehiclePerformance } from "@/game/vehicles/performance";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { useHud } from "@/state/hud-store";
-import { Camera, Car, Flame, KeyRound, Megaphone, SwitchCamera, Users } from "lucide-react";
-import { useMobility, mobilityCommand } from "@/game/mobility/store";
+import { Camera, Car, Motorbike, Flame, KeyRound, Megaphone, SwitchCamera } from "lucide-react";
+import { useMobility } from "@/game/mobility/store";
 import { useCarControls } from "@/game/vehicles/car-controls";
-import { CarPedals, CarWheel, IgnitionKey, SteeringButtons } from "./CarControls";
+import { DrivePedals, CarWheel, IgnitionKey, SteeringButtons } from "./CarControls";
 import { useGameSettings } from "@/state/game-settings";
-import { bikeModel, hasCabin, vehicleFor } from "@/game/vehicles/model";
+import {
+  bikeModel,
+  hasDriverCamera,
+  vehicleFor,
+  vehicleInvitationFor,
+} from "@/game/vehicles/model";
 import { RIDE_REDLINE } from "@/game/audio/ride-engine-params";
 import {
   activateVehicleBoost,
   toggleCarEngine,
   toggleCabinCamera,
-  boardVehicle,
   honk,
   renderedVehicles,
   rideTelemetry,
@@ -25,10 +29,8 @@ import {
 import { performContextAction, useContextActionState } from "@/game/interactions/context-action";
 import type { RideVehicle } from "@/game/vehicles/model";
 import { connectionId } from "@/net/channel-store";
-import { remoteStates } from "@/net/useWorldChannel";
 import { useNet } from "@/net/net-store";
-import { GameButton } from "@/ui/game-ui/GamePanel";
-import { GameChoice } from "@/ui/game-ui/GamePrimitives";
+import { InvitePassenger, PassengerInvitation } from "./VehicleInvitation";
 import { useOjek } from "@/game/ojek/store";
 import "./mobility-hud.css";
 import "./mobile-controls.css";
@@ -40,16 +42,12 @@ export function VehicleHud({ touch }: { touch: boolean }) {
   const boundaryWarning = useVehicleInput((s) => s.boundaryWarning);
   const submerged = useVehicleInput((s) => s.submerged);
   const roster = useNet((s) => s.roster);
-  const [selected, setSelected] = useState("");
-  const bikeSteering = useGameSettings((s) => s.bikeSteering);
   // NPC ojol passenger on the back seat (client-side only, not a vehicle occupant).
   const ojekOrder = useOjek((s) =>
     s.data?.ojek.order && s.picked === s.data.ojek.order.id ? s.data.ojek.order : null,
   );
   const vehicles = state.vehicles ?? [];
-  const invitation = vehicles.find((v) =>
-    v.occupants.some((s) => s.connectionId === connectionId && s.status === "pending"),
-  );
+  const invitation = vehicleInvitationFor(vehicles, connectionId);
   const ride = vehicleFor(vehicles, connectionId);
   const v = invitation ?? ride;
   if (!v || state.vehicleLeaving) return null;
@@ -61,22 +59,12 @@ export function VehicleHud({ touch }: { touch: boolean }) {
   const seated = !invitation;
   const name = (id: string) => roster.find((r) => r.id === id)?.name ?? "Pemain";
   const pose = renderedVehicles.get(v.id) ?? v.pose;
-  const available = roster.filter((r) => {
-    const p = remoteStates.get(r.id);
-    return (
-      r.id !== connectionId &&
-      p &&
-      !vehicles.some((v) => v.occupants.some((s) => s.connectionId === r.id)) &&
-      Math.hypot(p.x - pose.x, p.y - pose.y, p.z - pose.z) < 4
-    );
-  });
-  const target = available.some((r) => r.id === selected) ? selected : available[0]?.id;
   const capacity = VEHICLE_DEFINITIONS[v.model].seats.length;
   const free = v.occupants.length + (ojekOrder ? 1 : 0) < capacity;
   // Trip members board the rented jeep by themselves.
   const jeep = v.model === "bromo-jeep";
   const passenger = seated && !ownDriver;
-  const canInvite = ownDriver && !jeep && target && free;
+  const canInvite = ownDriver && !jeep && free;
   return (
     <>
       <div className="vehicle-submerged" data-dark={submerged === "dark"} aria-hidden />
@@ -85,62 +73,31 @@ export function VehicleHud({ touch }: { touch: boolean }) {
       )}
       {passenger && (
         <div className="vehicle-passenger" role="status">
-          <Car size={15} aria-hidden />
+          {bikeModel(v.model) ? <Motorbike size={15} aria-hidden /> : <Car size={15} aria-hidden />}
           <span>{driver ? `Sopir · ${name(driver)}` : "Belum ada sopir"}</span>
         </div>
       )}
-      {(invitation || (ownDriver && (ojekOrder || canInvite || boundaryWarning))) && (
+      {invitation && (
+        <PassengerInvitation
+          vehicle={v}
+          driver={roster.find((r) => r.id === driver)}
+          busy={state.busy}
+          approachingDoor={approachingDoor}
+        />
+      )}
+      {canInvite && (
+        <InvitePassenger vehicle={v} busy={state.busy} vehicles={vehicles} roster={roster} />
+      )}
+      {ownDriver && (ojekOrder || boundaryWarning) && (
         <div className="mobility-hud vehicle-hud" data-hud-control>
           <div className="mobility-card" role="status">
-            {ownDriver && ojekOrder && (
+            {ojekOrder && (
               <>
                 <Car size={18} aria-hidden />
                 <span>Ojol · antar ke {ojekOrder.dropoff.name}</span>
               </>
             )}
-            {invitation && (
-              <>
-                <Users size={18} aria-hidden />
-                <span>
-                  {approachingDoor
-                    ? "Menuju pintu kendaraan…"
-                    : `${name(driver!)} mengajakmu ${bikeModel(v.model) ? "bonceng" : "ikut"}`}
-                </span>
-                <GameButton
-                  disabled={state.busy || approachingDoor}
-                  onClick={() => void boardVehicle(v, "vehicle-accept")}
-                >
-                  Terima
-                </GameButton>
-                <GameButton
-                  disabled={state.busy}
-                  onClick={() => void mobilityCommand("vehicle-decline", { vehicleId: v.id })}
-                >
-                  Tolak
-                </GameButton>
-              </>
-            )}
-            {canInvite && (
-              <>
-                {available.length > 1 && (
-                  <GameChoice
-                    label="Pilih penumpang"
-                    options={available.map((r) => ({ value: r.id, label: r.name }))}
-                    value={target}
-                    onChange={setSelected}
-                  />
-                )}
-                <GameButton
-                  disabled={state.busy || Math.abs(pose.speed) >= 0.8}
-                  onClick={() =>
-                    void mobilityCommand("vehicle-invite", { vehicleId: v.id, target })
-                  }
-                >
-                  {bikeModel(v.model) ? "Ajak bonceng" : "Ajak ikut"}
-                </GameButton>
-              </>
-            )}
-            {ownDriver && boundaryWarning && (
+            {boundaryWarning && (
               <div className="vehicle-boundary-warning" role="status">
                 <strong>
                   {boundaryWarning === "water"
@@ -161,11 +118,7 @@ export function VehicleHud({ touch }: { touch: boolean }) {
                   </span>
                 )}
                 <span className="vehicle-boundary-keyboard">Tekan S untuk mundur, lalu belok.</span>
-                <span className="vehicle-boundary-touch">
-                  {bikeModel(v.model) && bikeSteering === "analog"
-                    ? "Tarik analog ke bawah, lalu belok."
-                    : "Tahan rem untuk mundur, lalu belok."}
-                </span>
+                <span className="vehicle-boundary-touch">Tahan rem untuk mundur, lalu belok.</span>
               </div>
             )}
           </div>
@@ -188,12 +141,15 @@ function VehicleDriveControls({
 }) {
   const bike = bikeModel(vehicle.model);
   const car = driver && !bike;
-  const sport = driver && vehiclePerformance(vehicle.model).sport;
+  const sport = car && vehiclePerformance(vehicle.model).sport;
   const mode = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
-  const pedals = driver && (!bike || mode !== "analog");
-  const cabinAvailable = driver && hasCabin(vehicle.model);
+  const cabinAvailable = driver && hasDriverCamera(vehicle.model);
   const inCabin = useVehicleInput((s) => s.cabinVehicleId === vehicle.id);
-  const cameraLabel = inCabin ? "Kamera luar (V)" : "Kamera kabin (V)";
+  const cameraLabel = inCabin
+    ? "Kamera luar (V)"
+    : bike
+      ? "Kamera pengendara (V)"
+      : "Kamera kabin (V)";
   const running = useCarControls((s) => s.vehicleId === vehicle.id);
   const submitting = useContextActionState((s) => s.busy);
   const boostUntil = useVehicleInput((s) => (s.boostVehicleId === vehicle.id ? s.boostUntil : 0));
@@ -221,13 +177,14 @@ function VehicleDriveControls({
       )
         return;
       if (event.code === "KeyH") honk(vehicle);
-      if (event.code === "ShiftLeft" || event.code === "ShiftRight") activateVehicleBoost(vehicle);
+      if (sport && (event.code === "ShiftLeft" || event.code === "ShiftRight"))
+        activateVehicleBoost(vehicle);
       if (car && event.code === "KeyK") toggleCarEngine(vehicle);
       if (cabinAvailable && event.code === "KeyV") toggleCabinCamera(vehicle);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [driver, vehicle, car, cabinAvailable]);
+  }, [driver, vehicle, car, sport, cabinAvailable]);
 
   const boostLabel =
     boostState === "active"
@@ -263,7 +220,8 @@ function VehicleDriveControls({
 
   return (
     <div
-      className={pedals ? "vehicle-drive-controls car-drive-controls" : "vehicle-drive-controls"}
+      className={driver ? "vehicle-drive-controls car-drive-controls" : "vehicle-drive-controls"}
+      data-motorcycle={bike || undefined}
       role="group"
       aria-label="Kontrol kendaraan"
       data-hud-control
@@ -336,12 +294,31 @@ function VehicleDriveControls({
           disabled={busy || submitting}
           onClick={() => void performContextAction("vehicle:exit")}
         >
-          <VehicleExitIcon />
+          {bike ? <BikeExitIcon /> : <VehicleExitIcon />}
         </button>
         {car && <IgnitionKey running={running} onToggle={() => toggleCarEngine(vehicle)} />}
-        {pedals && <CarPedals bike={bike} running={bike || running} />}
+        {driver && <DrivePedals bike={bike} running={bike || running} />}
       </div>
     </div>
+  );
+}
+
+function BikeExitIcon() {
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M4 7h10m-4-4 4 4-4 4" />
+      <circle cx="6" cy="20" r="4" />
+      <circle cx="22" cy="20" r="4" />
+      <path d="m22 20-4-11h-1m-14 5h6l3 2 3-3h4M6 20h8l5-6" />
+    </svg>
   );
 }
 

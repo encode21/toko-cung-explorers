@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from "three";
-import { boardingDoor, ease, transitionProgress } from "../vehicles/boarding.ts";
+import { boardingAccess, ease, transitionProgress } from "../vehicles/boarding.ts";
+import { isMotorcycle } from "../vehicles/motorcycles.ts";
 import type { RidePose, RideSeat, RideVehicle } from "../vehicles/model.ts";
 
 const { lerp } = MathUtils;
@@ -34,15 +35,16 @@ export class BoardingCamera {
     chaseFocus: Vector3,
     aspect = 16 / 9,
   ) {
-    const door = boardingDoor(vehicle, seat);
+    const door = boardingAccess(vehicle, seat);
     if (!door || !seat?.transition) {
       this.reset();
       return false;
     }
     const t = seat.transition;
     const side = Math.sign(door.door[0]);
+    const bike = isMotorcycle(vehicle.model);
     const rearHinge = (door.hingeAxis?.[1] ?? 1) < 0;
-    const baseYaw = pose.yaw + Math.PI - side * (rearHinge ? 1.95 : 0.61);
+    const baseYaw = pose.yaw + Math.PI - side * (bike ? 1.14 : rearHinge ? 1.95 : 0.61);
     if (this.id !== vehicle.id || this.start !== t.startedAt || this.phase !== t.phase) {
       this.id = vehicle.id;
       this.start = t.startedAt;
@@ -63,9 +65,9 @@ export class BoardingCamera {
     const release = exiting ? ease(0.7, 1, u) : 0;
     const cos = Math.cos(pose.yaw),
       sin = Math.sin(pose.yaw);
-    const aimX = door.door[0] - side * (0.19 + 0.43 * sit);
-    const aimZ = door.door[2] - 0.18 + 0.13 * sit;
-    const aimY = Math.max(0.9, door.cushion[1] + 0.32) + 0.12 * release;
+    const aimX = bike ? side * 0.32 * (1 - sit) : door.door[0] - side * (0.19 + 0.43 * sit);
+    const aimZ = bike ? door.cushion[2] : door.door[2] - 0.18 + 0.13 * sit;
+    const aimY = Math.max(0.9, door.cushion[1] + (bike ? 0.17 : 0.32)) + 0.12 * release;
     focus.set(
       lerp(this.from.x, pose.x + cos * aimX + sin * aimZ, intoShot),
       lerp(this.from.y, pose.y + aimY, intoShot),

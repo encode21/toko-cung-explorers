@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CarFront, Plus } from "lucide-react";
 import { garasiCommand, summonVehicle, useGarasi } from "@/game/garasi/store";
 import { ownedVehicles, type GarageVehicle } from "@/game/garasi/collection";
@@ -8,7 +8,9 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { GameButton, GameIconButton } from "@/ui/game-ui/GamePanel";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
+import { VehicleThumbnail } from "./VehicleThumbnail";
 import { VehicleSpecs } from "./VehicleSpecs";
+import { useHorizontalRail } from "./use-horizontal-rail";
 import "./garasi-panel.css";
 
 function GarageDetailSkeleton() {
@@ -36,9 +38,10 @@ export function GarasiPanel() {
   const [previewLoading, setPreviewLoading] = useState(true);
   useEffect(() => void garasiCommand("read"), []);
 
-  const drag = useRef<{ pointer: number; start: number; left: number } | null>(null);
   const vehicles = data ? ownedVehicles(data) : [];
   const vehicle = vehicles.find(({ id }) => id === selectedId) ?? vehicles[0];
+
+  const rail = useHorizontalRail<HTMLElement>(vehicle?.id);
 
   const loading = data ? !!vehicle && previewLoading : !error;
   const fee =
@@ -60,7 +63,8 @@ export function GarasiPanel() {
             name={vehicle?.name ?? "Garasi kosong"}
             color={vehicle?.color ?? "#59616a"}
             stockColor={vehicle?.stockColor}
-            tuning={vehicle ? data?.garasi.tuningByVehicle?.[vehicle.id] : undefined}
+            tuning={vehicle?.tuning}
+            appearance={vehicle}
             image={vehicle?.image}
           />
         )}
@@ -118,35 +122,7 @@ export function GarasiPanel() {
         <section className="garasi-collection" aria-labelledby="garasi-mine-title">
           <h4 id="garasi-mine-title">Kendaraanku</h4>
           <div className="garasi-rail">
-            <nav
-              className="garasi-vehicles"
-              aria-label="Kendaraanku"
-              onDragStart={(event) => event.preventDefault()}
-              onPointerDown={(event) => {
-                if (event.button !== 0 || !event.isPrimary) return;
-                drag.current = {
-                  pointer: event.pointerId,
-                  start: event.clientX,
-                  left: event.currentTarget.scrollLeft,
-                };
-              }}
-              onPointerMove={(event) => {
-                const origin = drag.current;
-                if (!origin || origin.pointer !== event.pointerId) return;
-                const dx = event.clientX - origin.start;
-                const rail = event.currentTarget;
-                if (Math.abs(dx) < 6 && !rail.hasPointerCapture(event.pointerId)) return;
-                rail.setPointerCapture(event.pointerId);
-                rail.scrollLeft = origin.left - dx;
-              }}
-              onPointerUp={() => (drag.current = null)}
-              onPointerCancel={() => (drag.current = null)}
-              onWheel={(event) => {
-                if (event.ctrlKey || event.shiftKey || event.deltaX) return;
-                const rail = event.currentTarget;
-                rail.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : 1);
-              }}
-            >
+            <nav className="garasi-vehicles" aria-label="Kendaraanku" {...rail}>
               {!data && !error && (
                 <div className="garasi-skeleton-rail" aria-hidden>
                   <span />
@@ -154,26 +130,31 @@ export function GarasiPanel() {
                   <span />
                 </div>
               )}
-              {vehicles.map(({ id, name, image }) => (
+              {vehicles.map((entry) => (
                 <button
-                  key={id}
+                  key={entry.id}
                   type="button"
                   className="garasi-vehicle-choice"
-                  aria-label={name}
-                  aria-pressed={vehicle?.id === id}
-                  onClick={(event) => {
-                    useGarasi.setState({ featured: id });
-                    event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-                  }}
+                  aria-label={entry.name}
+                  aria-pressed={vehicle?.id === entry.id}
+                  onClick={() => useGarasi.setState({ featured: entry.id })}
                 >
                   <span className="garasi-vehicle-art" aria-hidden>
-                    {image ? (
-                      <img src={image} alt="" width={78} height={49} decoding="async" />
+                    {entry.image ? (
+                      <VehicleThumbnail
+                        vehicle={entry}
+                        src={entry.image}
+                        alt=""
+                        width={96}
+                        height={50}
+                        decoding="async"
+                        draggable={false}
+                      />
                     ) : (
                       <CarFront size={25} strokeWidth={1.6} />
                     )}
                   </span>
-                  <span className="garasi-vehicle-name">{name}</span>
+                  <span className="garasi-vehicle-name">{entry.name}</span>
                 </button>
               ))}
             </nav>

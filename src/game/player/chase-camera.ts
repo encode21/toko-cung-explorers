@@ -1,13 +1,26 @@
 import type { Vector3 } from "three";
-import { VEHICLE_DEFINITIONS, type VehicleDefinition } from "../vehicles/definitions.ts";
-import { hasCabin, type RideModel } from "../vehicles/model.ts";
+import {
+  RIDE_MODELS,
+  VEHICLE_DEFINITIONS,
+  type VehicleDefinition,
+} from "../vehicles/definitions.ts";
+import { hasCabin, bikeModel, type RideModel } from "../vehicles/model.ts";
 
 export const CHASE_PITCH = 0.13;
 
 type CarSize = VehicleDefinition["size"];
 
+// Aim at shoulder height, leaving the rear tire clear of the camera and horn.
+const bikeSizes = new Map<RideModel, CarSize>();
+for (const model of RIDE_MODELS) {
+  if (!bikeModel(model)) continue;
+  const { size, seats } = VEHICLE_DEFINITIONS[model];
+  bikeSizes.set(model, [size[0], seats[0]!.cushion[1] + 0.39, size[2]]);
+}
+
 // Showroom GLBs don't all have a procedural blueprint. The cargo truck needs the wide view.
 export function chaseCarSize(model: RideModel) {
+  if (bikeModel(model)) return bikeSizes.get(model);
   return model !== "truck" && hasCabin(model) ? VEHICLE_DEFINITIONS[model].size : undefined;
 }
 

@@ -2,8 +2,8 @@ import type { ContextAction } from "@/game/interactions/context-action";
 import type { GangData } from "@/game/gang/model";
 import { enterHome } from "@/game/home/store";
 import { useGame } from "@/state/game-store";
-import { homeBay, inBay } from "@/game/garasi/home-bay";
-import { useHud } from "@/state/hud-store";
+import { atGarageDoor, homeBay } from "@/game/garasi/home-bay";
+import { requestGarageEntry } from "@/game/garasi/entrance";
 import {
   BACK_DOOR_Z,
   SHOP_REACH,
@@ -40,16 +40,16 @@ export function kebunActions(gang: GangData): ContextAction[] {
     ];
   if (!hasGarden(gang)) return [];
   const bay = homeBay(gang);
-  if (bay && inBay(bay, pos[0], pos[2], 2.25))
+  if (bay && atGarageDoor(bay, pos, true))
     return [
       {
         id: "kebun:garage",
-        label: "Lihat koleksi kendaraan",
-        title: "Kendaraanku",
+        label: "Masuk garasi",
+        title: "Garasi rumah",
         priority: 3,
         distance: Math.abs(pos[2] - bay.z),
         busy: false,
-        execute: () => useHud.getState().setSheet("garasi"),
+        execute: requestGarageEntry,
       },
     ];
   const bed = nearestPlot(gang, pos, data);

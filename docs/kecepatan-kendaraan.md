@@ -12,6 +12,7 @@ Kecepatan normal mengikuti varian acuan di bawah, termasuk pembatas bawaan. Hasi
 | Toyota Supra MK4 1994 | Sport | 320 | 330 | 1,5 dtk | 2,6 dtk |
 | BMW M4 CSL 2023 | Sport | 307 | 317 | 1,6 dtk | 2,7 dtk |
 | Honda Civic Type R | Sport | 272 | 282 | 2,1 dtk | 3,5 dtk |
+| Honda NSX-R 1992 | Sport | 270 | 280 | 1,7 dtk | 2,9 dtk |
 | Taycan | Biasa · Listrik | 260 | — | 2,1 dtk | 3,6 dtk |
 | Mazda RX-7 Spirit R Type A 2002 | Sport | 255 | 265 | 1,6 dtk | 2,8 dtk |
 | Rolls-Royce Dawn 2016 | Biasa | 250 | — | 2,5 dtk | 4,3 dtk |
@@ -35,6 +36,7 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 | Toyota Supra MK4 1994 | Versi modifikasi terinspirasi video 986HP Toyota Supra MK4 dari pengguna. Batas 320 km/j dan transmisi enam percepatan merupakan setelan permainan. |
 | BMW M4 CSL | [BMW menetapkan pembatas elektronik 307 km/j](https://www.press.bmwgroup.com/asia/article/detail/T0406384EN/the-new-bmw-m4-csl-now-in-singapore). |
 | Honda Civic Type R | FL5 pasar Indonesia. [Honda Indonesia mencantumkan 272 km/j](https://www.honda-indonesia.com/news/all-new-honda-civic-type-r-meluncur-di-indonesia-civic-tercepat-yang-pernah-dibuat/). |
+| Honda NSX-R 1992 | Acuan [NSX Type R 1992 dari Honda](https://global.honda/jp/news/1992/4921126.html) dan [spesifikasi Honda NSX](https://www.honda.co.jp/sportscar/NSX_35th/). Batas 270 km/j dipilih untuk versi modifikasi dalam permainan. |
 | Taycan | Kecepatan mengikuti [Taycan Turbo S, 260 km/j](https://newsroom.porsche.com/en_AU/products/taycan/powertrain-18555.html). Game memakai mode D kendaraan listrik. |
 | Mazda RX-7 Spirit R Type A 2002 | Versi modifikasi dengan kabin VeilSide. Batas 255 km/j dipilih untuk permainan. [Spesifikasi Mazda](https://newsroom.mazda.com/en/publicity/release/2002/200203/0325e.html) menjadi acuan mesin 13B-REW, dua kursi dan lima gigi. |
 | Rolls-Royce Dawn | Dawn standar dengan [pembatas 250 km/j menurut lembar spesifikasi Rolls-Royce](https://www.press.bmwgroup.com/slovak/article/attachment/T0233464SK/326987#page=18). |
@@ -49,18 +51,18 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 ### Perbedaan saat berkendara
 
 - **Sport** punya tarikan lebih kuat dan bisa berbelok lebih rapat pada kecepatan tinggi. **Biasa** memakai akselerasi sesuai jenis kendaraan.
-- **Transmisi** mengikuti [setelan masing-masing mobil](mobil.md). Mobil biasa, sport, dan niaga bermesin pembakaran menyemburkan api tipis selama 0,19 detik saat naik gigi dengan gas terbuka. Pengereman biasa dan mode pengurangan gerakan menonaktifkan api. Saat diam, Supra, McLaren dan GT-R juga bisa menyemburkan api ketika gas dilepas setelah geber kuat sambil menahan rem.
+- **Transmisi** mengikuti [setelan masing-masing mobil](mobil.md). Mobil biasa, sport, dan niaga bermesin pembakaran menyemburkan api tipis selama 0,19 detik saat naik gigi dengan gas terbuka. Pengereman biasa dan mode pengurangan gerakan menonaktifkan api. Saat diam, Supra, McLaren, NSX-R, RX-7 dan GT-R juga bisa menyemburkan api ketika gas dilepas setelah geber kuat sambil menahan rem.
 - **Wuling Air ev dan Taycan** memakai simulasi penggerak listrik satu percepatan. Indikator menunjukkan D saat maju. Tidak ada suara mesin, starter, perpindahan gigi, api, atau asap knalpot. Ban, rem, klakson, dan benturan tetap terdengar.
-- **NOS** hanya untuk kelas **Sport**. Pada mobil Sport dan Ducati, dorongan menambah batas kecepatan sebesar 10 km/j selama 2,2 detik. Isi ulang perlu 4 detik setelah dorongan selesai. Kecepatan puncak lebih mudah dicapai jika NOS dipakai saat mobil sudah mendekati batas normal.
+- **NOS** hanya untuk mobil **Sport**. Dorongan menambah batas kecepatan sebesar 10 km/j selama 2,2 detik. Isi ulang perlu 4 detik setelah dorongan selesai. Kecepatan puncak lebih mudah dicapai jika NOS dipakai saat mobil sudah mendekati batas normal.
 - **Patroli** tetap memakai batas 80 km/j. Batas kendaraan dan batas kecepatan jalan berbeda.
 
 ## Motor di Cung Motor
 
 | Model | Kelas | Normal (km/j) | NOS (km/j) | 0–60 km/j | 0–100 km/j |
 |:--|:--|--:|--:|--:|--:|
-| Ducati Panigale V4 R | Sport | 318,4 | 328,4 | 1,6 dtk | 2,8 dtk |
+| Ducati Panigale V4 R | Sport | 318,4 | — | 1,6 dtk | 2,8 dtk |
 
-Acuannya [Panigale V4 R standar model 2026 menurut Ducati](https://www.ducati.com/gb/en/news/new-panigale-v4-r-the-maximum-expression-of-ducati-racing-technology). Tambahan 10 km/j saat NOS aktif dan waktu akselerasi di atas mengikuti simulasi game. Untuk ID `cung-eclipse`, server membulatkan batas NOS ke atas menjadi 91,23 m/detik. Motor Sport (`sport-bike`) tetap dibatasi 100 km/j normal dan 115 km/j dengan NOS. Vespa LX 125 dan PCX memiliki batas 100 km/j tanpa NOS.
+Acuannya [Panigale V4 R standar model 2026 menurut Ducati](https://www.ducati.com/gb/en/news/new-panigale-v4-r-the-maximum-expression-of-ducati-racing-technology). Waktu akselerasi di atas mengikuti simulasi game. Semua motor berjalan tanpa NOS. Server membulatkan batas posisi Ducati (`cung-eclipse`) ke atas menjadi 88,45 m/detik. Vespa LX 125, PCX dan Sport (`sport-bike`) dibatasi 100 km/j di jalan dan saat balapan. Toleransi validasi posisi untuk model lama tetap 35 m/detik.
 
 ## Kendaraan Cung Niaga
 

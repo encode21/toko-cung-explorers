@@ -86,6 +86,7 @@ export function RoadBeams({ kind }: { kind: VehicleKind }) {
 /** Lens geometry follows the same +Z-forward contract as every existing traffic vehicle. */
 export function VehicleLights({
   kind,
+  enabled,
   color,
   stockColor,
   setup,
@@ -96,6 +97,7 @@ export function VehicleLights({
   occupants = false,
   cargoOpen = false,
 }: {
+  enabled: boolean;
   cargoOpen?: boolean;
   occupants?: boolean;
   carMotion?: AnimateCar | undefined;
@@ -135,13 +137,21 @@ export function VehicleLights({
   const d = VEHICLE_DEFINITIONS[kind];
   const { x, y, z, round } = d.headlights;
   useLayoutEffect(() => {
+    // Keep the lenses and car mounted, but release both pooled spotlights
+    // and clear brake afterglow as soon as the driver starts getting out.
+    if (!enabled) {
+      front.emissiveIntensity = rear.emissiveIntensity = 0;
+      brake.current.speed = brake.current.glow = 0;
+      return;
+    }
     const node = root.current!;
     vehicles.set(node, bike ? 0 : x);
     return () => {
       vehicles.delete(node);
     };
-  }, [bike, x]);
+  }, [enabled, bike, x, front, rear]);
   useFrame((_, dt) => {
+    if (!enabled) return;
     front.emissiveIntensity = sceneLighting.street * 3;
     // Brake lights: player rides glow while slowing hard (works for remote drivers too).
     const b = brake.current;

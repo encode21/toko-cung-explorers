@@ -4,6 +4,7 @@ import { useBromoTrip } from "@/game/bromo/trip";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import type { ApproachOrigin } from "./boarding";
 import { rideSpeedLimit, vehiclePerformance } from "./performance";
+import { useWorkshop, workshopObserver, workshopStop } from "./workshop";
 import type { RideGearbox } from "../audio/ride-engine-params";
 import { topple, type Fall } from "../world/roadside";
 import { reportBump } from "../traffic/pursuit";
@@ -42,8 +43,9 @@ import {
 } from "./boarding-path";
 import {
   bikeModel,
-  hasCabin,
+  hasDriverCamera,
   boardingPose,
+  seatedDriver,
   vehicleFor,
   vehicleTransitioning,
   type RidePose,
@@ -65,13 +67,6 @@ export const useVehicleInput = create(() => ({
 const NOS_DURATION_MS = 2200;
 const NOS_RECHARGE_MS = 4000;
 
-function seatedDriver(v: RideVehicle) {
-  return v.occupants.find(
-    (s) =>
-      s.seat === 0 && s.status === "active" && (!s.transition || s.transition.phase === "seated"),
-  )?.connectionId;
-}
-
 function controlledVehicle(vehicle: RideVehicle) {
   const current = ownVehicle();
   if (
@@ -87,7 +82,7 @@ function controlledVehicle(vehicle: RideVehicle) {
   return current;
 }
 
-function changeIgnition(id: string | null, keyOff = false) {
+export function changeIgnition(id: string | null, keyOff = false) {
   setCarIgnition(id);
   cueRideStarter(id, keyOff);
   useVehicleInput.setState({
@@ -109,7 +104,7 @@ export function toggleCarEngine(vehicle: RideVehicle) {
 /** The view belongs to the local driver's seat, independent of ignition and network pose. */
 export function toggleCabinCamera(vehicle: RideVehicle) {
   const current = controlledVehicle(vehicle);
-  if (!current || !hasCabin(current.model)) return;
+  if (!current || !hasDriverCamera(current.model)) return;
   useVehicleInput.setState(({ cabinVehicleId }) => ({
     cabinVehicleId: cabinVehicleId === current.id ? null : current.id,
   }));
@@ -122,7 +117,7 @@ export function syncCarDriver(v: RideVehicle | undefined) {
   if (!id && !cabin) return;
   const driver = v && seatedDriver(v) === connectionId;
   if (id && (!driver || v.id !== id || bikeModel(v.model))) changeIgnition(null);
-  if (cabin && (!driver || v.id !== cabin || !hasCabin(v.model)))
+  if (cabin && (!driver || v.id !== cabin || !hasDriverCamera(v.model)))
     useVehicleInput.setState({ cabinVehicleId: null });
 }
 
@@ -404,7 +399,15 @@ export function bromoVehicles() {
 export const vehicleJumps = new Map<string, RidePose>();
 const packets = new Map<
   string,
-  { pose: RidePose; seq: number; revision: number; at: number; engineOn: boolean; rpm?: number }
+  {
+    pose: RidePose;
+    seq: number;
+    revision: number;
+    at: number;
+    engineOn: boolean;
+    rpm?: number;
+    inWorkshop: boolean;
+  }
 >();
 
 export function vehicleEngineOn(v: RideVehicle) {
@@ -471,6 +474,7 @@ export function handleVehiclePose(raw: unknown) {
     seq: number;
     engineOn?: boolean;
     rpm?: number;
+    inWorkshop?: boolean;
     pose: RidePose;
   };
   const v = (useMobility.getState().vehicles ?? []).find((v) => v.id === p.id);
@@ -519,6 +523,7 @@ export function handleVehiclePose(raw: unknown) {
     seq: p.seq,
     revision: v.revision,
     at: performance.now(),
+    inWorkshop: p.inWorkshop === true && workshopStop(pose),
     // Older drivers only send motion. Never assume a parked engine is on.
     engineOn: typeof p.engineOn === "boolean" ? p.engineOn : Math.abs(pose.speed) > 0.1,
     ...(typeof p.rpm === "number" && p.rpm >= 0 && p.rpm <= 1 ? { rpm: p.rpm } : {}),
@@ -538,6 +543,10 @@ function freshPacket(v: RideVehicle) {
 /** The original coordinates are needed to distinguish a jump from extrapolation down a slope. */
 export function remoteRideSample(v: RideVehicle) {
   return freshPacket(v)?.pose;
+}
+/** Use the driver stream between polls. Late arrivals and parked cars use the server lease. */
+export function hiddenAtWorkshop(v: RideVehicle) {
+  return workshopObserver(v, connectionId, freshPacket(v)?.inWorkshop);
 }
 export function remoteEngineRpm(v: RideVehicle, estimated?: number) {
   const packet = freshPacket(v);
@@ -579,6 +588,7 @@ export function publishVehiclePose(
       revision: v.revision,
       seq: (seq = Math.max(seq + 1, Date.now())),
       // Cosmetic peer hint only. The server pose still contains movement alone.
+      inWorkshop: useWorkshop.getState().service?.id === v.id,
       engineOn,
       rpm: engineOn ? renderedVehicleMotion.get(v.id)?.gearbox?.rpm : undefined,
       pose,
@@ -706,9 +716,9 @@ export async function boardVehicle(vehicle: RideVehicle, action: BoardingAction,
     return;
   }
   preloadRideAudio(vehicle.model);
-  // Walk to the handle before the timed gesture. Open seats retain the normal mount range.
+  // Walk up to the handle or the side of the saddle before starting the timed gesture.
   const seats = VEHICLE_DEFINITIONS[vehicle.model].seats;
-  const reach = seats[seats[seat]?.doorSeat ?? seat]?.hinge ? 0.45 : 2;
+  const reach = bikeModel(vehicle.model) || seats[seats[seat]?.doorSeat ?? seat]?.hinge ? 0.45 : 2;
   if (path.length === 1 && approachDistance(from, door) <= reach) {
     await mobilityCommand(action, { vehicleId: vehicle.id, vehicleAccess: door, seat });
     return;

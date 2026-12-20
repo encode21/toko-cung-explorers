@@ -39,6 +39,7 @@ for (const [model, path, stockColor] of [
   ["family-mpv", CAR_ASSETS["family-mpv"]],
   ["family-mpv", LITE_CAR_ASSETS["family-mpv"]],
   ["sport", CAR_ASSETS.sport],
+  ["sport", LITE_CAR_ASSETS.sport],
   ["cung-imperial", CAR_ASSETS["cung-imperial"]],
   ["cung-velocity", CAR_ASSETS["cung-velocity"]],
   ["truck", CAR_ASSETS.truck, "#c4c7bf"],
@@ -46,7 +47,9 @@ for (const [model, path, stockColor] of [
 ]) {
   test(path + " accepts workshop paint without tinting trim or the cached model", async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    loader.register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
+    for (const name of ["textureSlots", "EXT_texture_webp"]) {
+      loader.register(() => ({ name, loadTexture: async () => new Texture() }));
+    }
     const bytes = await readFile(new URL("../public" + path, import.meta.url));
     const { scene } = await loader.parseAsync(
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),

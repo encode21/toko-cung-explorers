@@ -53,11 +53,27 @@ try {
     if (m.type() === "error") console.error(m.text().slice(0, 200));
   });
   await page.goto(server.resolvedUrls.local[0] + "?weather=storm");
+  const touchSession = await page.context().newCDPSession(page);
+  async function swipeLeft(box) {
+    const touch = (type, x) =>
+      touchSession.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y: box.y + 24 }],
+      });
+    const start = box.x + box.width - 18;
+    await touch("touchStart", start);
+    for (let j = 1; j <= 6; j++) {
+      await touch("touchMove", start - ((box.width - 36) * j) / 6);
+    }
+    await touch("touchEnd");
+  }
   const list = page.locator(".garasi-vehicles");
   await list.waitFor({ timeout: 25000 });
   for (const width of [1792, 844]) {
     if (width === 844) await page.setViewportSize({ width, height: 390 });
     await list.evaluate((el) => (el.scrollLeft = 0));
+    const selected = list.locator('[aria-pressed="true"]');
+    const before = await selected.getAttribute("aria-label");
     const box = await list.boundingBox();
     assert(box.x + box.width < width - 40);
     assert(await page.locator(".garasi-panel").evaluate((el) => el.scrollWidth === el.clientWidth));
@@ -65,17 +81,8 @@ try {
       await list.hover();
       await page.mouse.wheel(0, 2000);
     } else {
-      const c = await page.context().newCDPSession(page);
       for (let n = 0; n < 12; n++) {
-        const touch = (type, x) =>
-          c.send("Input.dispatchTouchEvent", {
-            type,
-            touchPoints: type === "touchEnd" ? [] : [{ x, y: box.y + 24 }],
-          });
-        await touch("touchStart", box.x + box.width - 10);
-        for (let j = 1; j <= 6; j++)
-          await touch("touchMove", box.x + box.width - 10 - ((box.width - 24) * j) / 6);
-        await touch("touchEnd");
+        await swipeLeft(box);
         await page.waitForTimeout(90);
         if (await list.evaluate((el) => el.scrollLeft + el.clientWidth >= el.scrollWidth - 2))
           break;
@@ -88,6 +95,11 @@ try {
       },
       null,
       { timeout: 4000 },
+    );
+    assert.equal(
+      await selected.getAttribute("aria-label"),
+      before,
+      "a swipe must not pick another car",
     );
     await page.getByRole("button", { name: "Mobil 16", exact: true }).click();
     assert.equal(await page.locator(".garasi-detail h3").textContent(), "Mobil 16");
@@ -102,6 +114,7 @@ try {
       "/assets/vehicles/showroom/mclaren-spider.webp",
     );
     await thumbnail.evaluate((img) => img.decode());
+    assert((await thumbnail.boundingBox()).height >= 46);
     console.log("PASS garage", width);
   }
   const notice = page.locator(".spending-notice");
@@ -454,9 +467,15 @@ try {
   console.log("PASS Monas storm and outdoor audio off in museum, restored at 17 m, 115 m and exit");
   const repair = page.getByRole("button", { name: /Servis · Rp75.000/ });
   const pay = page.getByRole("button", { name: "Bayar & perbaiki" });
-  const chooseWorkshop = (name) => page.getByRole("button", { name, exact: true }).click();
+  const chooseWorkshop = async (name) => {
+    const button = page.getByRole("button", { name, exact: true });
+    if (RIMS.some((rim) => rim.name === name)) {
+      await button.evaluate((el) => el.scrollIntoView({ inline: "nearest", block: "nearest" }));
+    }
+    await button.click();
+  };
   const paint = page.getByRole("button", { name: "Bayar & cat" });
-  const close = page.getByRole("button", { name: /Tutup Bengkel Jaya/ });
+  const close = page.getByRole("button", { name: /Keluar Bengkel Jaya/ });
   const parked = () =>
     page.waitForFunction(
       () => window.serviceTest.phase === "parked" && window.serviceTest.shutter === 1,
@@ -586,7 +605,7 @@ try {
       "PASS paint preview, white, RGB purchase, cancellation, stock reset and free reuse",
       width,
     );
-    await chooseWorkshop("Velg");
+    await chooseWorkshop("Kaki-kaki");
     const tab = page.getByRole("button", { name: "Velg", exact: true });
     assert(
       await tab.evaluate(
@@ -596,6 +615,36 @@ try {
           getComputedStyle(el).backgroundColor === "rgb(85, 211, 232)",
       ),
     );
+    const track = page.locator(".workshop-rims");
+    const prev = page.getByRole("button", { name: "Velg sebelumnya" });
+    const next = page.getByRole("button", { name: "Velg berikutnya" });
+    await next.waitFor();
+    assert(!(await prev.isVisible()));
+    const box = await track.boundingBox();
+    const start = await track.locator("button").first().boundingBox();
+    const edge = await page.locator(".workshop-track").boundingBox();
+    assert(Math.abs(start.x - edge.x) <= 1, "Bawaan starts at the left edge");
+    const exit = await close.boundingBox();
+    const services = await page.locator(".workshop-services").boundingBox();
+    assert(exit.width >= 44 && exit.height >= 44 && exit.x + exit.width <= services.x);
+    assert.equal(await page.locator(".workshop-screen .vehicle-collection-close").count(), 0);
+    if (index) await swipeLeft({ ...box, width: box.width - 55 });
+    else {
+      await page.mouse.move(box.x + 150, box.y + 24);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 30, box.y + 24, { steps: 6 });
+      await page.mouse.up();
+    }
+    await prev.waitFor();
+    if (await next.isVisible()) await next.click();
+    await next.waitFor({ state: "hidden" });
+    assert(await prev.isVisible());
+    const end = await track.locator("button").last().boundingBox();
+    assert(Math.abs(end.x + end.width - edge.x - edge.width) <= 1);
+    await prev.click();
+    await prev.waitFor({ state: "hidden" });
+    assert(await next.isVisible());
+    assert.equal(await page.locator(".workshop-model b").textContent(), "Velg bawaan");
     const rimReady = page.locator('[data-rim-status="ready"]');
     await chooseWorkshop("BBS CI-R");
     await rimReady.waitFor();
@@ -682,10 +731,21 @@ try {
     await checkRimLayout();
     if (index) {
       await page.setViewportSize({ width: 740, height: 360 });
+      await page.waitForFunction(() => {
+        const rail = document.querySelector(".workshop-rims");
+        const card = rail.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+        const view = rail.getBoundingClientRect();
+        return card.left >= view.left - 1 && card.right <= view.right + 1;
+      });
       await checkRimLayout();
       await page.setViewportSize({ width, height: 390 });
     }
     await chooseWorkshop("BBK");
+    assert.equal(
+      await page.getByRole("button", { name: "Kaki-kaki" }).getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(await page.locator(".workshop-model b").textContent(), installedName);
     const brakeKit = index ? "brembo" : "sport";
     const kitName = index ? "Brembo" : "Sport";
     await chooseWorkshop("Kuning");
@@ -761,7 +821,7 @@ try {
     ]);
     assert.equal(await page.evaluate(() => window.serviceTest.vehicle.paintId), "biru-langit");
     await chooseWorkshop("Servis");
-    await chooseWorkshop("Velg");
+    await chooseWorkshop("Kaki-kaki");
     await chooseWorkshop("Reset ukuran roda");
     assert.equal(await dimension("Diameter velg").inputValue(), "100");
     await chooseWorkshop("Batal");
@@ -805,7 +865,34 @@ try {
     assert.deepEqual(after.pose, state.stopped);
     assert(after.depth > 6);
     assert.equal(await repair.count(), 0);
-    console.log("PASS automatic shutter, entry, stopped heartbeat, repair, X and reverse", width);
+    console.log(
+      "PASS automatic shutter, entry, stopped heartbeat, repair, exit and reverse",
+      width,
+    );
+
+    // Reopen the phone after discarding the last preview. The fixture returns the
+    // confirmed vehicle paint, rims and brakes from the workshop transaction.
+    await page.evaluate(() => window.showVenue("garage"));
+    const saved = page.locator('.garasi-vehicles img[src^="data:image/"]');
+    await saved.waitFor();
+    assert(
+      await saved.evaluate(async (img) => {
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, 100, 54);
+        const pixels = ctx.getImageData(0, 0, 100, 54).data;
+        let blue = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] > 200 && pixels[i + 2] > pixels[i] + 45) blue++;
+        }
+        return blue > 100 && pixels[3] === 0;
+      }),
+      "confirmed blue paint is visible on a transparent thumbnail",
+    );
+    await shot("garasi-" + width);
+    await page.evaluate(() => window.closeGarage());
+    await list.waitFor({ state: "hidden" });
   }
   await page.evaluate(() => window.showWorkshop(0, true, true));
   await page.waitForFunction(() => window.serviceTest.shutter < 0.04);

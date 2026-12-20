@@ -15,6 +15,7 @@ export const HORNS: Record<RideModel, Horn> = {
   "luxury-van": [[330, 410], 820, 0.38],
   sport: [[375, 470], 1480, 0.29],
   "cung-supra": [[390, 490], 1510, 0.26],
+  "cung-nsx": [[424, 530], 1380, 0.27],
   "cung-rx7": [[440, 550], 1300, 0.25],
   "cung-taycan": [[385, 480], 1120, 0.28],
   "cung-mini": [[420, 525], 1390, 0.26],

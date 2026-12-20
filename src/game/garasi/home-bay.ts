@@ -11,10 +11,12 @@ export function hasGarage(house: GangHouse) {
 export function bayPlan(level: number) {
   const back = level >= 4 ? -11.9 : -5.75;
   return {
+    level,
     back,
     depth: BAY_FRONT - back,
     center: (BAY_FRONT + back) / 2,
     roof: level === 5 ? 4.42 : level === 4 ? 4.22 : 4.05,
+    // Stripes and light strips on the exterior approach. The room has its own parking plan.
     spaces: level >= 4 ? [-0.28, -7.82] : [-1],
   };
 }
@@ -36,6 +38,22 @@ export type Bay = NonNullable<ReturnType<typeof homeBay>>;
 export function inBay(bay: Bay, x: number, z: number, approach = 0) {
   const local = (x - bay.x) * bay.sign;
   return Math.abs(z - bay.z) < BAY_WIDTH / 2 && local >= bay.back && local <= BAY_FRONT + approach;
+}
+
+/** The action is available on the apron. Walking through only triggers past the jamb. */
+export function atGarageDoor(
+  bay: Bay,
+  [x, y, z]: readonly [number, number, number],
+  manual: boolean,
+) {
+  const distance = (x - bay.x) * bay.sign - BAY_FRONT;
+  return (
+    y >= 0.35 &&
+    y <= 1.65 &&
+    distance >= -2.55 &&
+    distance <= (manual ? 2.25 : -0.16) &&
+    Math.abs(z - bay.z) <= (manual ? BAY_WIDTH / 2 : 1.75)
+  );
 }
 
 export function shouldOpen(bay: Bay, x: number, y: number, z: number, open: boolean) {

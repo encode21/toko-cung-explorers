@@ -88,10 +88,12 @@ export function Hardtop({
   id,
   color,
   cabin = false,
+  lightsEnabled = true,
 }: {
   id: string;
   color?: string | undefined;
   cabin?: boolean;
+  lightsEnabled?: boolean;
 }) {
   const shell = useRef<Group>(null);
   useLayoutEffect(
@@ -114,9 +116,15 @@ export function Hardtop({
   return (
     <group ref={shell}>
       <Body color={color} cabin={cabin} />
-      <RoadBeams kind="bromo-jeep" />
-      <VehicleLights kind="bromo-jeep" color="" glossy={false} rideId={id} />
-      <Glow />
+      {lightsEnabled && <RoadBeams kind="bromo-jeep" />}
+      <VehicleLights
+        kind="bromo-jeep"
+        color=""
+        glossy={false}
+        rideId={id}
+        enabled={lightsEnabled}
+      />
+      {lightsEnabled && <Glow />}
       {tips && <ShiftFlame id={id} tips={tips} />}
       <group ref={wheels}>
         {hubs.map((hub, i) => (

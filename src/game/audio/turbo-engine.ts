@@ -6,6 +6,7 @@ const STARTS = [0, 1.5, 2.3, 2.8, 3.8, 4.8, 5.8, 6.8, 7.8] as const;
 interface EngineProfile {
   url: string;
   hz: readonly number[] & { length: typeof STARTS.length };
+  idleRate?: (time: number) => number;
   sweep: number;
   turbo?: { limit: number; rise: number; delay: number; abruptShift?: boolean };
   coast: number;
@@ -44,10 +45,25 @@ export const m4 = multiBandEngine({
   starter: { offset: 11.57, end: 15.97 },
 });
 
+// NSX-R: the modified exhaust uses the same lift events as the two flame emitters.
+export const nsx = multiBandEngine({
+  url: "/assets/audio/engine/honda-nsx-r.wav",
+  hz: [48, 82.5, 132, 180, 228, 282, 330, 372, 410],
+  idleRate: (t) => 1 + 0.006 * Math.sin(2.12 * t) + 0.004 * Math.sin(3.27 * t),
+  sweep: 423,
+  turbo: { limit: 0.92, rise: 2.7, delay: 0.11 },
+  coast: 0.45,
+  coastHz: 312,
+  starter: { offset: 11.64, end: 13.4 },
+});
+
 // Spirit R: the rotary idle and free rev come from the exhaust recording.
 // The road pulls, shifts and ignition share one download with those samples.
 export const rx7 = multiBandEngine({
-  url: "/assets/audio/engine/mazda-rx7.wav",
+  url: "/assets/audio/engine/mazda-rx7.wav?v=rotary-idle-2",
+  // 26 matched pairs of rotary pulses occupy 4.5 s, stored at 3x in the
+  // shared 1.5 s idle slot. Let the idle wander slightly across loop wraps.
+  idleRate: (t) => (1 + 0.007 * Math.sin(1.63 * t) + 0.004 * Math.sin(3.81 * t)) / 3,
   hz: [74, 100, 116, 130, 146, 166, 184, 202, 220],
   sweep: 173,
   turbo: { limit: 0.92, rise: 2.65, delay: 0.108 },
@@ -201,8 +217,12 @@ function recordedVoice(
     }
     return { node, gain: volume.gain };
   }
+  function bandRate(i: number, pitch: number, t: number) {
+    const rate = pitch / bands[i]!.hz;
+    return i === 0 && profile.idleRate ? rate * profile.idleRate(t) : rate;
+  }
   const loops = bands.map((band, i) =>
-    source(band.start, bands[i + 1]?.start ?? COAST, hz / band.hz, 0, true),
+    source(band.start, bands[i + 1]?.start ?? COAST, bandRate(i, hz, now), 0, true),
   );
   const coast = source(COAST, REV, 1, 0, true);
   const limiter = profile.limiter && source(profile.limiter.start, profile.limiter.end, 1, 0, true);
@@ -388,7 +408,7 @@ function recordedVoice(
         const next = bands[pitch < base ? i - 1 : i + 1]?.hz;
         const distance = next === undefined ? 0 : unit((pitch - base) / (next - base));
         const weight = distance === 1 ? 0 : Math.cos((distance * Math.PI) / 2);
-        node.playbackRate.setTargetAtTime(pitch / base, t, pitchTime);
+        node.playbackRate.setTargetAtTime(bandRate(i, pitch, t), t, pitchTime);
         gain.setTargetAtTime(weight * drive, t, gainTime);
       }
       const coastRate = profile.coastHz ? pitch / profile.coastHz : 0.52 + 0.72 * box.rpm;

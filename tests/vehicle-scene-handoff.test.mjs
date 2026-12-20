@@ -26,7 +26,7 @@ import * as roadside from "../src/game/world/roadside.ts";
 import * as npcImpact from "../src/game/traffic/npc-impact.ts";
 import * as bikeCrash from "../src/game/vehicles/bike-fall.ts";
 import * as collision from "../src/game/vehicles/collision.ts";
-import { servicePose, useWorkshop } from "../src/game/vehicles/workshop.ts";
+import { servicePose, useWorkshop, workshopObserver } from "../src/game/vehicles/workshop.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import {
@@ -85,11 +85,22 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   let current,
     crossing = null;
   const driverPoses = new Map();
+  const rides = [];
   const playerPos = [0, 0, 0];
   const jsx = (type, props) => {
     if (type === "body")
       props.ref.current = {
-        setEnabled() {},
+        enabled: true,
+        sensor: false,
+        isEnabled() {
+          return this.enabled;
+        },
+        collider() {
+          return { setSensor: (sensor) => (this.sensor = sensor) };
+        },
+        setEnabled(enabled) {
+          this.enabled = enabled;
+        },
         setTranslation() {},
         setNextKinematicTranslation() {},
         setNextKinematicRotation() {},
@@ -184,6 +195,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     },
     publishVehiclePose() {},
     remoteRideSample: (v) => driverPoses.get(v.id),
+    hiddenAtWorkshop: (v) => workshopObserver(v, "me"),
+    ownVehicle: () => model.vehicleFor(rides, "me"),
     remoteEngineRpm: () => undefined,
     remoteVehiclePose: (v) => driverPoses.get(v.id) ?? v.pose,
     rideVisual: () => ({ lift: 0, roll: 0 }),
@@ -204,6 +217,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       crossing = pose;
     },
     mount(vehicle) {
+      rides.push(vehicle);
       const instance = { refs: [], cleanups: [], index: 0, mounting: true };
       const render = () => {
         current = instance;
@@ -228,6 +242,92 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
 
 const city = { x: -34.4, y: 0, z: 18, yaw: 0, speed: 0, gang: null };
 const gang = { x: 6000, y: 0, z: 2997, yaw: 0, speed: 0, gang: 1 };
+
+test("a private workshop releases the street, including physics, traffic and door access", () => {
+  for (const parked of [false, true]) {
+    const s = setup(null);
+    const v = driver({ ...city, x: -24, z: -20 }, "sport");
+    v.personal = true;
+    v.occupants[0].connectionId = "owner";
+    if (parked) v.occupants = [];
+    const scene = s.mount(v);
+    const [body, visual] = scene.tree.props.children.map((c) => c.props.ref.current);
+    function check(visible) {
+      scene.frame();
+      assert.equal(visual.visible, visible);
+      assert.equal(body.enabled, visible);
+      assert.equal(body.sensor, !visible, "vehicle sweeps exclude the service collider");
+      assert.equal(s.trafficVehicles.has("ride-" + v.id), visible);
+      for (const map of [
+        s.renderedVehicles,
+        s.renderedVehicleMotion,
+        s.vehicleAccess,
+        s.vehicleWalkClear,
+        s.vehicleExits,
+      ])
+        assert.equal(map.has(v.id), visible);
+    }
+    check(true);
+    v.workshopBy = "owner";
+    check(false);
+    check(false);
+    v.mine = true;
+    check(true);
+    v.mine = false;
+    check(false);
+    delete v.workshopBy;
+    check(true);
+    scene.unmount();
+  }
+});
+
+test("visitors reversing to the same workshop stop can separate without a crash", () => {
+  const s = setup(null);
+  const me = driver({ ...city, x: -24, z: -20 }, "sedan");
+  s.mount(me).frame();
+  const v = driver({ ...me.pose }, "sport");
+  v.id = "other";
+  v.personal = true;
+  v.occupants[0].connectionId = v.workshopBy = "owner";
+  const scene = s.mount(v);
+  scene.frame();
+  delete v.workshopBy;
+  scene.frame();
+  assert(!s.renderedVehicles.has(v.id));
+  assert(!s.trafficVehicles.has("ride-" + v.id));
+  s.renderedVehicles.set(me.id, { ...me.pose, z: -27 });
+  scene.frame();
+  assert(s.renderedVehicles.has(v.id));
+  assert.equal(scene.tree.props.children[0].props.ref.current.sensor, false);
+  s.renderedVehicles.set(me.id, me.pose);
+  scene.frame();
+  assert(s.renderedVehicles.has(v.id), "normal collisions resume after separating");
+});
+
+test("car lights follow the seated driver, independently of passengers and ownership", () => {
+  for (const kind of ["car", "cung-rx7", "city-car", "bromo-jeep"]) {
+    const s = setup(null);
+    const driver = { seat: 0, connectionId: kind === "car" ? "me" : "other", status: "active" };
+    const passenger = { seat: 1, connectionId: "guest", status: "active" };
+    const v = { id: kind, model: kind, pose: { ...city }, revision: 1, occupants: [] };
+    const scene = s.mount(v);
+    const lights = () => scene.render().props.children[1].props.children.props.lightsEnabled;
+    assert.equal(lights(), false, "parked");
+    v.occupants = [{ ...driver, transition: { phase: "entering" } }];
+    assert.equal(lights(), false, "boarding");
+    v.occupants = [driver, { ...passenger, transition: { phase: "exiting" } }];
+    assert.equal(lights(), true, "passenger leaving");
+    v.occupants = [passenger, { ...driver, transition: { phase: "exiting" } }];
+    assert.equal(lights(), false, "driver leaving");
+    v.occupants = [passenger];
+    assert.equal(lights(), false, "passenger only");
+    v.occupants = [{ ...driver, status: "pending" }];
+    assert.equal(lights(), false, "reserved");
+    v.occupants = [{ ...driver, transition: { phase: "seated" } }];
+    assert.equal(lights(), true, "driver returns");
+    scene.unmount();
+  }
+});
 
 test("the simulator rejects stale gas and NOS while off but still coasts and brakes", () => {
   const s = setup(null);

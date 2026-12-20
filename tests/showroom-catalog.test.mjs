@@ -5,6 +5,7 @@ import { ownedVehicles } from "../src/game/garasi/collection.ts";
 import { showroomVehicles } from "../src/game/showroom/catalog.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { vehicleThumbnail } from "../src/game/vehicles/thumbnails.ts";
 import { MOTORCYCLES } from "../src/game/vehicles/motorcycles.ts";
 
 const quote = {
@@ -39,6 +40,59 @@ test("every road model and public transport has a preview, even without a delive
   }
   for (const { id } of Object.values(MOTORCYCLES))
     assert.equal(SHOWROOM_EXHIBITS.filter((v) => v.id === id).length, 1);
+});
+
+test("the same thumbnail follows each owned ID, model and fleet variant across screens", () => {
+  const offers = showroomVehicles(null, null, null);
+  for (const item of offers) {
+    assert.equal(vehicleThumbnail(item.model), item.image, item.model);
+    if (item.kind !== "display") assert.equal(vehicleThumbnail(item.id), item.image, item.id);
+  }
+
+  const car = offers.filter((item) => item.kind === "car");
+  const showroom = offers.filter((item) => item.kind === "showroom");
+  const niaga = [
+    { id: "niaga:viar", model: "viar" },
+    { id: "niaga:pickup", model: "pickup" },
+    { id: "niaga:engkel_bak", model: "truck" },
+    { id: "niaga:engkel_box", model: "truck" },
+  ];
+  const owned = [...car, ...showroom].map(({ id, kind }) => ({ itemId: id, kind }));
+  const data = {
+    catalog: { car, showroom, paint: [] },
+    garasi: { ...quote.garasi, owned, niaga, paintByVehicle: { kancil: "rgb-00ab72" } },
+  };
+  const fleet = ownedVehicles(data);
+  for (const entry of fleet) {
+    assert.ok(entry.image, entry.id);
+    assert.equal(entry.image, vehicleThumbnail(entry.model, entry.id), entry.id);
+    assert.ok(existsSync(new URL("../public" + entry.image, import.meta.url)), entry.id);
+  }
+  assert.equal(fleet.find((v) => v.id === "kancil").color, "#00ab72");
+  assert.equal(vehicleThumbnail("truck", "engkel_bak"), vehicleThumbnail("truck", niaga[2].id));
+  assert.notEqual(vehicleThumbnail("truck", "engkel_bak"), vehicleThumbnail("truck", "engkel_box"));
+  assert.equal(vehicleThumbnail("unknown"), undefined);
+});
+
+test("a new catalog render invalidates cached art without losing the model version", (t) => {
+  const revisions = {
+    "/assets/vehicles/garage/kancil.webp": "291be97faa19",
+    "/assets/vehicles/garage/gtr.webp": "5081b06c7782",
+  };
+  globalThis.__VEHICLE_THUMBNAIL_REVISIONS__ = revisions;
+  t.after(() => delete globalThis.__VEHICLE_THUMBNAIL_REVISIONS__);
+  const offers = showroomVehicles(quote, null, null);
+  const garage = ownedVehicles({
+    catalog: { ...quote.catalog, paint: [] },
+    garasi: { owned: [{ kind: "car", itemId: "kancil" }] },
+  });
+  const image = offers.find((v) => v.id === "kancil").image;
+  assert.equal(image, garage[0].image);
+  assert.equal(image, "/assets/vehicles/garage/kancil.webp?rev=291be97faa19");
+  assert.equal(
+    vehicleThumbnail("sport"),
+    "/assets/vehicles/garage/gtr.webp?v=vspec-3&rev=5081b06c7782",
+  );
 });
 
 test("the ojek upgrade uses the server quote and stays separate from Ducati ownership", () => {

@@ -1,0 +1,196 @@
+.game-panel.game-light.vehicle-collection-screen.home-garage-room {
+  background: #171715;
+  padding: 0;
+  overflow: hidden;
+  color: #fff8e6;
+  isolation: isolate;
+  user-select: none;
+}
+.garage-viewport,
+.garage-controls,
+.garage-letterbox,
+.garage-fade {
+  position: absolute;
+  inset: 0;
+}
+.garage-viewport {
+  touch-action: none;
+  cursor: grab;
+}
+.garage-viewport:active {
+  cursor: grabbing;
+}
+.garage-controls,
+.garage-letterbox {
+  pointer-events: none;
+}
+.garage-controls button,
+.garage-fleet,
+.garage-skip {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.garage-skip,
+.garage-message,
+.garage-board span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: rgb(24 21 19 / 83%);
+  color: #fff7e3;
+  border: 1px solid #fff2ce3d;
+  border-radius: 22px;
+  padding: 6px 15px;
+  font-weight: 800;
+  font-size: 14px;
+  box-shadow: 0 3px 8px #08060130;
+}
+.garage-skip {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  min-height: 44px;
+}
+.garage-controls .warung-hud-bar--glass {
+  overflow: visible;
+}
+.game-ui.garage-controls .warung-counter-hud .warung-hud-pills {
+  width: auto;
+  flex-wrap: nowrap;
+}
+.game-ui.garage-controls .warung-counter-hud .garage-summary {
+  max-width: min(380px, 50%);
+}
+.garage-controls .garage-capacity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #79584d;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.garage-controls .garage-capacity span {
+  color: inherit;
+  font-size: inherit;
+}
+.garage-controls .garage-fleet-toggle[aria-expanded="true"] {
+  background: #fff0ce40;
+  outline: 2px solid #ffe1a3;
+}
+@media (max-width: 900px), (max-height: 550px) {
+  .garage-controls .garage-capacity {
+    font-size: 10px;
+    gap: 5px;
+  }
+}
+.garage-stick,
+.garage-board {
+  position: absolute;
+  bottom: max(13%, env(safe-area-inset-bottom));
+}
+.garage-stick {
+  left: max(9%, env(safe-area-inset-left));
+  width: clamp(86px, 23vh, 118px);
+  aspect-ratio: 1;
+  background: radial-gradient(#100e0b55, #20181170);
+  border: 2px solid #fff6e446;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.garage-stick span {
+  width: 49%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff9e96b;
+  border: 2px solid #fffbe677;
+}
+.garage-board {
+  --action-size: clamp(56px, 15vh, 72px);
+  right: max(7%, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.garage-board span {
+  font-size: 13px;
+  max-width: min(270px, calc(43vw - 2 * var(--action-size) - 46px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.garage-board .context-action-button {
+  width: var(--action-size);
+  height: auto;
+  aspect-ratio: 1;
+}
+.garage-board .garage-edit {
+  background: #55d2e2;
+  border-color: #e1fcff;
+  color: #12596b;
+  box-shadow: 0 3px 0 #22758e;
+}
+.garage-board .context-action-button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+@media (max-width: 900px) {
+  .garage-board span {
+    padding-inline: 11px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 780px) {
+  .garage-board {
+    gap: 7px;
+  }
+  .garage-board span {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    max-width: 40vw;
+    width: max-content;
+  }
+}
+.garage-message {
+  position: absolute;
+  bottom: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 45%;
+  text-align: center;
+  font-size: 13px;
+}
+.garage-message button {
+  background: #ffcb65;
+  color: #382516;
+  border-radius: 20px;
+  padding: 6px 14px;
+  border: 0;
+  white-space: nowrap;
+}
+.garage-letterbox {
+  border-block: 6vh solid black;
+}
+.garage-skip {
+  right: max(14px, env(safe-area-inset-right));
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+.garage-fade {
+  background: black;
+  animation: garage-out 0.25s ease-out both;
+}
+@keyframes garage-out {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

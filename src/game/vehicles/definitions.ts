@@ -24,6 +24,7 @@ export const RIDE_MODELS = [
   "cung-raptor",
   "cung-m4-csl",
   "cung-supra",
+  "cung-nsx",
   "cung-rx7",
   "cung-taycan",
   "cung-mini",
@@ -110,6 +111,20 @@ const SHOWROOM_CAR_SPECS = {
     doorWidth: 1.19,
     lights: { x: 0.8, y: 0.84, z: 2.277, round: false },
   },
+  "cung-nsx": {
+    size: [2.28, 1.419, 5.486],
+    roof: 1.408,
+    hinge: [1.023, 0, 0.98],
+    grip: [0.158, 0.756, 0.396],
+    wheelRadius: 0.39046,
+    track: 0.98365,
+    front: { track: 0.95494, radius: 0.36272 },
+    axles: [-1.57462, 1.56475],
+    cushion: [0.409, 0.33, 0.208],
+    cabin: [-0.69, 1.015],
+    doorWidth: 1.72,
+    lights: { x: 0.712, y: 0.601, z: 2.24, round: false },
+  },
   "cung-rx7": {
     size: [2.135, 1.506, 5.209],
     roof: 1.47,
@@ -177,7 +192,7 @@ function showroomCarDefinition(model: keyof typeof SHOWROOM_CAR_SPECS): VehicleD
   const dihedral = model === "cung-velocity";
   const [gripX, gripY, gripZ] = spec.grip;
   const front = "front" in spec ? spec.front : { track, radius: wheelRadius };
-  const sides = model === "cung-rx7" ? [-1, 1] : [1, -1];
+  const sides = model === "cung-nsx" || model === "cung-rx7" ? [-1, 1] : [1, -1];
   if (model === "cung-taycan" || model === "cung-mini") sides.push(1, -1);
   return {
     size,
@@ -372,6 +387,7 @@ function definition(model: VehicleKind): VehicleDefinition {
     model === "cung-velocity" ||
     model === "cung-m4-csl" ||
     model === "cung-supra" ||
+    model === "cung-nsx" ||
     model === "cung-rx7" ||
     model === "cung-mini" ||
     model === "cung-taycan"

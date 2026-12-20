@@ -101,6 +101,34 @@ test("a long toll crossing keeps the tunnel up until the destination renders, th
   assert.equal(gameUiBlocked(), false);
 });
 
+test("private garage waits for the collection, then reuses Kampung and waits for landing", async (t) => {
+  const tick = clock(t);
+  const gang = { key: "0/gang:1", art: "gang", title: "Kampung", revision: 0 };
+  startTravelRuntime(gang);
+  markLocationReady(gang.key);
+  const ticket = beginTravelRequest("Masuk garasi", "", "garasi");
+  tick(1400);
+  assert.equal(gameUiBlocked(), true);
+  assert.equal(mounted(), gang);
+  finishTravelRequest(ticket);
+  await Promise.resolve();
+  tick(1);
+  assert.equal(gameUiBlocked(), false);
+  prepareScene({ ...gang, title: "Kembali ke Kampung" }, () => assert.fail("unexpected recovery"));
+  const id = loader().id;
+  tick();
+  tick();
+  assert.equal(mounted(), gang);
+  sceneRendered(id, gang.key, true);
+  sceneRendered(id, gang.key, true);
+  tick(900);
+  assert.equal(gameUiBlocked(), true);
+  assert.equal(travelBlocksTeleport(), false);
+  sceneRendered(id, gang.key, false);
+  tick(1);
+  assert.equal(loader(), null);
+});
+
 test("travel within one scene reuses the scenery and respects the minimum cover duration", (t) => {
   const tick = clock(t);
   prepareScene(city, () => assert.fail("unexpected recovery"));

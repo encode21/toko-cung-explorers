@@ -127,6 +127,7 @@ test("parked revs follow each pedal car's voice with no drive load or gear chang
         model === "sport" ||
         model === "cung-velocity" ||
         model === "cung-supra" ||
+        model === "cung-nsx" ||
         model === "cung-rx7"
       ) {
         assert(box.blowOff && !box.parkedRev, model);
@@ -159,7 +160,7 @@ test("parked revs follow each pedal car's voice with no drive load or gear chang
 });
 
 test("a turbo car vents once per neutral lift and never when leaving the line on gas", () => {
-  for (const model of ["sport", "cung-velocity", "cung-supra", "cung-rx7"]) {
+  for (const model of ["sport", "cung-velocity", "cung-supra", "cung-nsx", "cung-rx7"]) {
     const box = createGearbox("sport-car", 0, vehiclePerformance(model).topKmh, model);
     const valve = box.blowOff;
     const pedals = (stopped, launch, throttle = 0) =>

@@ -44,18 +44,21 @@ import {
   rideCurvature,
   rideSteering,
   rideTireSlip,
+  seatedDriver,
   vehicleTransitioning,
   type RidePose,
   type RideVehicle,
 } from "./model";
 import {
   vehicleEngineOn,
+  ownVehicle,
   renderedVehicles,
   renderedVehicleMotion,
   vehicleAccess,
   vehicleWalkClear,
   remoteVehiclePose,
   remoteRideSample,
+  hiddenAtWorkshop,
   remoteEngineRpm,
   publishVehiclePose,
   publishImpact,
@@ -113,6 +116,46 @@ function exitFloor(p: RidePose, x: number, z: number) {
   return roadHeight(x, z, p.y) ?? (p.y > 0.3 ? null : p.y);
 }
 
+function setRideSolid(rb: RapierRigidBody, solid: boolean) {
+  if (rb.isEnabled() === solid) return;
+  // Rapier sweeps can still hit a disabled kinematic body at its last position.
+  // Vehicle and pedestrian queries explicitly exclude sensors.
+  rb.collider(0).setSensor(!solid);
+  rb.setEnabled(solid);
+}
+
+// Two visitors can reverse to the same stop. Keep the returning car out of
+// the local scene until the two footprints separate, even if one is still in preview.
+function workshopExitOccupied(v: RideVehicle, p: RidePose) {
+  const mine = ownVehicle();
+  if (!mine || mine.id === v.id || v.mine) return false;
+  const at = renderedVehicles.get(mine.id) ?? mine.pose;
+  const a = VEHICLE_DEFINITIONS[mine.model].collision.half;
+  const b = VEHICLE_DEFINITIONS[v.model].collision.half;
+  const dx = at.x - p.x,
+    dz = at.z - p.z;
+  const c = Math.abs(Math.cos(at.yaw - p.yaw)),
+    s = Math.abs(Math.sin(at.yaw - p.yaw));
+  function separated(yaw: number, half: typeof a, other: typeof b) {
+    const cos = Math.cos(yaw),
+      sin = Math.sin(yaw);
+    return (
+      Math.abs(dx * cos - dz * sin) > half[0] + c * other[0] + s * other[2] + 0.1 ||
+      Math.abs(dx * sin + dz * cos) > half[2] + s * other[0] + c * other[2] + 0.1
+    );
+  }
+  return !separated(at.yaw, a, b) && !separated(p.yaw, b, a);
+}
+
+function clearStreetVehicle(id: string) {
+  renderedVehicles.delete(id);
+  renderedVehicleMotion.delete(id);
+  trafficVehicles.delete(`ride-${id}`);
+  vehicleAccess.delete(id);
+  vehicleWalkClear.delete(id);
+  vehicleExits.delete(id);
+}
+
 function ParkedVehicle({
   vehicle: v,
   bromo = false,
@@ -134,6 +177,7 @@ function ParkedVehicle({
       : remoteVehiclePose(v),
   );
   const pose = useRef({ ...spawn.current });
+  const offStreet = useRef(false);
   const steering = useRef(0);
   const lean = useRef(0);
   const remoteBrake = useRef(0);
@@ -155,6 +199,7 @@ function ParkedVehicle({
   const revision = useRef(v.revision);
   const { world, rapier } = useRapier();
   const bike = bikeModel(v.model);
+  const lightsEnabled = bike || seatedDriver(v) !== undefined;
   const bounds = VEHICLE_DEFINITIONS[v.model].collision;
   const wheels = VEHICLE_DEFINITIONS[v.model].wheels;
   const wheelbase = wheels[wheels.length - 1]![2] - wheels[0]![2];
@@ -162,12 +207,7 @@ function ParkedVehicle({
   const rotation = useMemo(() => new Quaternion(), []);
   useEffect(
     () => () => {
-      renderedVehicles.delete(v.id);
-      renderedVehicleMotion.delete(v.id);
-      vehicleAccess.delete(v.id);
-      vehicleWalkClear.delete(v.id);
-      trafficVehicles.delete(`ride-${v.id}`);
-      vehicleExits.delete(v.id);
+      clearStreetVehicle(v.id);
       if (plunge.current) useVehicleInput.setState({ submerged: false });
     },
     [v.id],
@@ -178,20 +218,35 @@ function ParkedVehicle({
     const dt = Math.min(rawDt, 0.05),
       p = pose.current;
     const local = v.occupants.some((s) => s.seat === 0 && s.connectionId === connectionId);
+    if (offStreet.current && !local) Object.assign(p, remoteRideSample(v) ?? v.pose);
+    if (!local && (hiddenAtWorkshop(v) || (offStreet.current && workshopExitOccupied(v, p)))) {
+      offStreet.current = true;
+      setRideSolid(rb, false);
+      if (visual.current) visual.current.visible = false;
+      if (renderedVehicles.has(v.id)) clearStreetVehicle(v.id);
+      p.speed = 0;
+      gearbox.current = undefined;
+      steering.current = remoteBrake.current = remoteGas.current = 0;
+      return;
+    }
+    if (offStreet.current) {
+      offStreet.current = false;
+      rb.setTranslation(p, true);
+    }
     const me = useGame.getState().playerPos;
     const visible =
       local ||
       ((p.gang ?? null) === useGang.getState().inside && Math.hypot(p.x - me[0], p.z - me[2]) < 65);
-    rb.setEnabled(visible);
+    const service = useWorkshop.getState().service;
+    setRideSolid(rb, visible && service?.id !== v.id);
     if (visual.current) visual.current.visible = visible;
     if (revision.current !== v.revision) {
       // Door transitions use the same frozen server anchor for every occupant.
       if (!v.occupants.length || vehicleTransitioning(v)) Object.assign(p, v.pose);
       revision.current = v.revision;
     }
-    const service = useWorkshop.getState().service;
     if (service?.id === v.id) {
-      // The repair is local choreography. Keep the stationary server pose and collider reserved.
+      // Keep the stopped heartbeat for validation while only the preview moves.
       const preview = servicePose(service);
       visual.current?.position.set(preview.x, preview.y, preview.z);
       visual.current?.rotation.set(0, preview.yaw, 0);
@@ -201,11 +256,7 @@ function ParkedVehicle({
       lean.current = 0;
       renderedVehicles.set(v.id, service.parked);
       renderedVehicleMotion.set(v.id, { lift: 0, roll: 0, steer: 0 });
-      const traffic = trafficVehicles.get(`ride-${v.id}`);
-      if (traffic) {
-        traffic.speed = 0;
-        traffic.engineOn = false;
-      }
+      trafficVehicles.delete(`ride-${v.id}`);
       if (local) publishVehiclePose(v, { ...p }, false);
       return;
     }
@@ -929,9 +980,16 @@ function ParkedVehicle({
         rotation={[0, spawn.current.yaw, 0]}
       >
         {v.model === "bromo-jeep" ? (
-          <Hardtop id={v.id} color={v.color} cabin={cabin} />
+          <Hardtop id={v.id} color={v.color} cabin={cabin} lightsEnabled={lightsEnabled} />
         ) : (
-          <VehicleModel vehicle={v} kind={v.model} color={v.color} emptyBed cabin={cabin} />
+          <VehicleModel
+            vehicle={v}
+            kind={v.model}
+            color={v.color}
+            emptyBed
+            cabin={cabin}
+            lightsEnabled={lightsEnabled}
+          />
         )}
       </group>
     </>

@@ -1,23 +1,18 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierCollider } from "@react-three/rapier";
-import { MeshBasicMaterial, type Group } from "three";
+import { MeshBasicMaterial, type Group, type Mesh } from "three";
 import type { GangData, GangHouse } from "../gang/model";
 import { houseLevel } from "../kebun/model";
 import { useGame } from "@/state/game-store";
 import { useMobility } from "../mobility/store";
-import { renderedVehicles, ownVehicle } from "../vehicles/runtime";
+import { renderedVehicles } from "../vehicles/runtime";
 import { reducedMotion } from "../vehicles/visual";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
-import type { VehicleTuning } from "../vehicles/tuning";
-import { useWheelSetup } from "../assets/cars/use-wheel-setup";
 import { OutdoorBatch } from "../world/OutdoorBatch";
-import { OptionalAsset } from "../engine/OptionalAsset";
-import { garasiCommand, useGarasi } from "./store";
-import { exhibition, type GarageVehicle } from "./collection";
-import { DisplayVehicle } from "./DisplayVehicle";
+import { checkGarageEntry } from "./entrance";
 import {
   BAY_FRONT,
   BAY_WIDTH,
@@ -32,59 +27,6 @@ import {
 import { bayParts, signals, slats } from "./bay-parts";
 
 const luminous = new MeshBasicMaterial({ toneMapped: false });
-
-function ParkedModel({ car, tuning }: { car: GarageVehicle; tuning: VehicleTuning | undefined }) {
-  const setup = useWheelSetup(car.model, tuning);
-  return (
-    <group position-y={0.082 + (setup?.lift ?? 0)}>
-      <OptionalAsset fallback={<DisplayVehicle {...car} setup={undefined} fallback />}>
-        <DisplayVehicle {...car} setup={setup} />
-      </OptionalAsset>
-    </group>
-  );
-}
-
-function Collection({ bay }: { bay: Bay }) {
-  const { data, featured, error } = useGarasi();
-  const cars = useMemo(
-    () => (data ? exhibition(data, featured, bay.spaces.length) : []),
-    [data, featured, bay.spaces.length],
-  );
-  if (!cars.length)
-    return (
-      <Text
-        position={[0, 2.87, 0]}
-        color="#fff4db"
-        outlineColor="#19343a"
-        outlineWidth={0.028}
-        fontSize={0.22}
-      >
-        {error
-          ? "Buka Garasi untuk memuat ulang"
-          : data
-            ? "Garasi masih kosong"
-            : "Memuat koleksi…"}
-      </Text>
-    );
-  return (
-    <>
-      {cars.map((car, i) => {
-        const [w, h, d] = VEHICLE_DEFINITIONS[car.model].size;
-        return (
-          <group key={i + ":" + car.id} name={"Pajangan-" + car.id} position-z={bay.spaces[i]!}>
-            <ParkedModel car={car} tuning={data?.garasi.tuningByVehicle?.[car.id]} />
-            <RigidBody type="fixed" colliders={false} userData={{ garageDisplay: true }}>
-              <CuboidCollider
-                args={[w / 2 - 0.045, h / 2, d / 2 - 0.055]}
-                position={[0, h / 2, 0]}
-              />
-            </RigidBody>
-          </group>
-        );
-      })}
-    </>
-  );
-}
 
 function busyBay(bay: Bay, gang: number) {
   for (const ride of useMobility.getState().vehicles ?? []) {
@@ -102,13 +44,10 @@ function Shutter({ bay, gang }: { bay: Bay | null; gang: number }) {
   const signal = useMemo(() => new MeshBasicMaterial({ color: "#ffac35", toneMapped: false }), []);
   useEffect(() => () => signal.dispose(), [signal]);
   const hold = useRef(0);
-  const [exhibit, setExhibit] = useState(false);
-  const loaded = useRef(false);
+  const backdrop = useRef<Mesh>(null);
   useFrame((_, delta) => {
     if (!bay || !roller.current) return;
     const [x, y, z] = useGame.getState().playerPos;
-    const local = (x - bay.x) * bay.sign;
-    const near = local > bay.back - 2 && local < BAY_FRONT + 9 && Math.abs(z - bay.z) < 5;
     const occupied = busyBay(bay, gang);
     const approaching = shouldOpen(bay, x, y, z, hold.current > 0);
     const dt = Math.min(0.1, delta);
@@ -124,14 +63,8 @@ function Shutter({ bay, gang }: { bay: Bay | null; gang: number }) {
     if (block.current?.isValid() && block.current.isEnabled() === clear)
       block.current.setEnabled(!clear);
     signal.color.setHex(clear ? 0x52fab4 : 0xffac35);
-    if (!near) loaded.current = false;
-    if (approaching && !loaded.current) {
-      loaded.current = true;
-      void garasiCommand("read");
-    }
-    // A summoned or driven vehicle takes precedence over static collection models.
-    const show = (approaching || scale.y < 1) && !occupied && !ownVehicle();
-    if (show !== exhibit) setExhibit(show);
+    if (backdrop.current) backdrop.current.visible = scale.y < 1;
+    if (approaching) checkGarageEntry(bay, gang, clear, occupied);
   });
   return (
     <>
@@ -145,8 +78,20 @@ function Shutter({ bay, gang }: { bay: Bay | null; gang: number }) {
       <group ref={roller} name="PintuGarasi" position={[0, SHUTTER_HEIGHT, BAY_FRONT]}>
         <OutdoorBatch items={slats} shadows={false} />
       </group>
+      {bay && (
+        <mesh
+          ref={backdrop}
+          name="GarageDoorWhiteBackdrop"
+          visible={false}
+          position={[0, SHUTTER_HEIGHT / 2, BAY_FRONT - 0.09]}
+          raycast={() => null}
+          userData={{ ignoreCameraCollision: true }}
+        >
+          <planeGeometry args={[3.84, SHUTTER_HEIGHT]} />
+          <meshBasicMaterial color="#ffffff" toneMapped={false} fog={false} />
+        </mesh>
+      )}
       <OutdoorBatch items={signals} material={signal} shadows={false} />
-      {bay && exhibit && <Collection bay={bay} />}
     </>
   );
 }

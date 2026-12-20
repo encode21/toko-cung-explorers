@@ -1,0 +1,13 @@
+1992 Honda NSX-R by OUTPISTON
+https://sketchfab.com/outpiston
+https://sketchfab.com/3d-models/1992-honda-nsx-r-dca96b4f975b443c803d963fd3a9add7
+
+Source model and these adaptations (honda-nsx-r.glb, honda-nsx-r-lite.glb
+and the rendered preview cung-nsx.webp) are licensed under
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Adapted for Toko Cung World from 1992_honda_nsx-r.glb.
+Uniform scaling, animation pivots for doors, wheels, calipers and instruments,
+lighting and material mapping, WebP textures, Meshopt compression and
+a lower-detail exterior for the lite model. No endorsement implied.

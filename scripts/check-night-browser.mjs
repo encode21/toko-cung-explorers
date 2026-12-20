@@ -45,6 +45,7 @@ try {
   await page.waitForTimeout(1800);
   const inspect = () => {
     const scene = window.three.scene;
+    const car = scene.getObjectByName("vehicle-car");
     const road = [];
     const lenses = [];
     scene.traverse((o) => {
@@ -61,14 +62,38 @@ try {
           if (m.material?.emissiveIntensity) lenses.push(m.material.emissiveIntensity);
         });
     });
-    return { fill: scene.getObjectByName("NightVisibilityFill").intensity, road, lenses };
+    const beams = !!car.getObjectByName("TwinRoadBeams");
+    return { fill: scene.getObjectByName("NightVisibilityFill").intensity, road, lenses, beams };
   };
   const night = await page.evaluate(inspect);
   assert(night.fill > 0.7);
   assert(night.lenses.length >= 3);
   assert(night.road.length <= 2 && night.road.some((l) => l.intensity > 0));
   assert(night.road.every((l) => !l.shadows));
+  assert(night.beams);
   await page.screenshot({ path: output + "/night-visibility.png" });
+  const changeDriver = async (active) => {
+    await page.evaluate((value) => window.setNightDriver(value), active);
+    await page.waitForFunction(
+      (value) =>
+        !!window.three.scene.getObjectByName("vehicle-car").getObjectByName("TwinRoadBeams") ===
+        value,
+      active,
+    );
+    // The light pool and the brake materials update on the next frame.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    return page.evaluate(inspect);
+  };
+  const parked = await changeDriver(false);
+  assert.equal(parked.lenses.length, 0, "front and rear lamps off");
+  assert.equal(
+    parked.road.filter((l) => l.intensity > 0).length,
+    1,
+    "motorcycle alone lights the road",
+  );
+  const back = await changeDriver(true);
+  assert.equal(back.lenses.length, night.lenses.length);
+  assert(back.road.every((l) => l.intensity > 0));
   await page.evaluate(() => window.sceneTime.setWorldTime("12:00"));
   await page.waitForTimeout(400);
   const day = await page.evaluate(inspect);
@@ -78,7 +103,7 @@ try {
   await page.screenshot({ path: output + "/day-visibility.png" });
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: night venue lighting, bounded headlights, daytime lights off, mobile render",
+    "PASS: night venue lighting, driver exit and return, daytime lights off, mobile render",
     JSON.stringify(night),
   );
 } finally {

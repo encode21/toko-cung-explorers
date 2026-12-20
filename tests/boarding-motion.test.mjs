@@ -113,8 +113,39 @@ test("a near-opposite orbit keeps its direction as the door opens and snapshots 
   }
 });
 
-test("motorcycles and seated riders leave the current camera untouched", () => {
-  for (const car of [ride("motorcycle", 0, "entering"), ride("sedan", 0, "seated")]) {
+test("riders step up from either side without a door and return along the same arc", () => {
+  for (const model of ["motorcycle", "scooter", "sport-bike", "cung-eclipse"]) {
+    for (const index of [0, 1]) {
+      const enter = ride(model, index, "entering");
+      const leave = ride(model, index, "exiting");
+      const seat = enter.occupants[0];
+      assert.equal(boardingDoor(enter, seat), undefined);
+      const view = shot(enter);
+      assert(view.tick(1000));
+      assert(view.eye.distanceTo(chaseEye) > 1);
+      let last = point(rideSeatPose(enter, pose, "me", 0));
+      assert(last.distanceTo(new Vector3(...seat.transition.from)) < 1e-8);
+      for (let ms = 0; ms <= 2000; ms += 10) {
+        const a = rideSeatPose(enter, pose, "me", ms);
+        const b = rideSeatPose(leave, pose, "me", 2000 - ms);
+        assert(point(a).distanceTo(point(b)) < 1e-8);
+        assert(Math.abs(a.ry - b.ry) < 1e-8);
+        assert(point(a).distanceTo(last) < 0.035);
+        last = point(a);
+      }
+      assert.deepEqual(last, point(vehicleSeatAnchor(model, pose, index)));
+      const snapshot = structuredClone(enter);
+      syncBoardingClocks([enter], [snapshot], -120);
+      assert.deepEqual(
+        rideSeatPose(snapshot, pose, "me", 880),
+        rideSeatPose(enter, pose, "me", 1000),
+      );
+    }
+  }
+});
+
+test("seated riders leave the current camera untouched", () => {
+  for (const car of [ride("motorcycle", 0, "seated"), ride("sedan", 0, "seated")]) {
     const view = shot(car);
     assert.equal(view.tick(1000), false);
     assert.deepEqual(view.eye, chaseEye);

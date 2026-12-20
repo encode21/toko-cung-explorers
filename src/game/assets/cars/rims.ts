@@ -20,6 +20,7 @@ import type { VehiclePart } from "../vehicles";
 
 export interface WheelSetup {
   model: VehicleKind;
+  bodyKit?: number | undefined;
   wheelSizes?: WheelSizes | undefined;
   lift: number;
   color: string | undefined;

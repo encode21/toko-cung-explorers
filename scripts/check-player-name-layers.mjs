@@ -120,6 +120,7 @@ const badges = await load("game/net/PlayerNameBadge.tsx", {
     useThree: (select) => select({ camera: badgeCamera }),
   },
   "@/game/engine/world-html-layers": layers,
+  "@/game/club/venue-layout": { isClubSeat: () => false },
   "@/game/club/store": { useClub: (select) => select(club) },
   "@/game/home/store": { useHome: (select) => select({ inside: false }) },
   "@/game/warung/store": { useWarung: (select) => select({ inside: false }) },

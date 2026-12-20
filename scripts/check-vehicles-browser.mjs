@@ -368,13 +368,15 @@ try {
   }, firstBike);
   await driver.bringToFront();
   const actions = Object.fromEntries(
-    ["nos", "horn", "exit"].map((action) => [
+    ["gas", "brake", "horn", "camera", "exit"].map((action) => [
       action,
       driver.locator(`[data-vehicle-drive-action="${action}"]`),
     ]),
   );
   const bounds = {
-    nos: await actions.nos.boundingBox(),
+    gas: await actions.gas.boundingBox(),
+    brake: await actions.brake.boundingBox(),
+    camera: await actions.camera.boundingBox(),
     horn: await actions.horn.boundingBox(),
     exit: await actions.exit.boundingBox(),
     gauge: await driver.locator(".vehicle-gauge").boundingBox(),
@@ -388,9 +390,19 @@ try {
     for (const [other, peer] of Object.entries(bounds))
       if (name !== other && peer) assert(!overlaps(box, peer), `${name}/${other} do not overlap`);
   }
-  for (const action of ["nos", "horn", "exit"])
+  for (const action of ["gas", "brake", "horn", "camera", "exit"])
     assert(bounds[action].width >= 44 && bounds[action].height >= 44, `${action} meets touch size`);
-  assert.equal(await driver.locator("[data-mobile-gas], [data-mobile-brake], [data-mobile-reverse]").count(), 0);
+  assert.equal(await driver.locator('[data-vehicle-drive-action="nos"]').count(), 0);
+  assert.equal(await rider.locator('[data-vehicle-drive-action="camera"]').count(), 0);
+  // The shared touch surface forwards gestures by hit-testing the HUD buttons.
+  const camera = bounds.camera;
+  await driver.touchscreen.tap(camera.x + camera.width / 2, camera.y + camera.height / 2);
+  await driver.waitForFunction(id => window.vehicleInput.getState().cabinVehicleId === id, bike.id);
+  await driver.screenshot({ path: output + "/motorcycle-rider.png" });
+  await driver.keyboard.press("KeyV");
+  await driver.waitForFunction(() => !window.vehicleInput.getState().cabinVehicleId);
+  await driver.keyboard.press("Shift");
+  assert.equal(await driver.evaluate(() => window.vehicleInput.getState().boostVehicleId), null);
 
   await driver.evaluate((id) => {
     window.vehicleJumps.set(id, { ...window.ridePose(id), x: 84, z: 19, yaw: Math.PI / 2, speed: 0 });
@@ -406,12 +418,18 @@ try {
   const center = (box, id) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, id });
   const stick = center(bounds.stick, 1);
   const horn = center(bounds.horn, 2);
-  const nos = center(bounds.nos, 3);
-  const gas = { ...stick, y: stick.y - 54 };
+  const gas = center(bounds.gas, 3);
+  const brake = center(bounds.brake, 4);
+  const right = { ...stick, y: stick.y - 54, x: stick.x + 21 };
   const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
 
   await touch("touchStart", stick);
-  await touch("touchMove", { ...gas, x: gas.x + 21 });
+  await touch("touchMove", right);
+  await driver.waitForFunction(() => {
+    const { throttle, steer, brake } = window.vehicleInput.getState();
+    return throttle === 0 && !brake && steer > 0.2;
+  });
+  await touch("touchStart", right, gas);
   await driver.waitForFunction(() => {
     const { throttle, steer } = window.vehicleInput.getState();
     return throttle > 0.7 && steer > 0.2;
@@ -420,22 +438,18 @@ try {
     id: bike.id,
     yaw: beforeBike.yaw,
   });
-  await touch("touchMove", { ...gas, x: gas.x - 21 });
+  await touch("touchMove", { ...stick, x: stick.x - 21, y: stick.y + 48 }, gas);
   await driver.waitForFunction(() => window.vehicleInput.getState().steer < -0.2);
-  await touch("touchMove", gas);
-  await touch("touchStart", gas, horn, nos);
+  await touch("touchMove", stick, gas);
+  await touch("touchStart", stick, gas, horn);
   await driver.waitForFunction(() => {
-    const { throttle, boostUntil } = window.vehicleInput.getState();
-    return throttle > 0.9 && boostUntil > performance.now() && window.qaHornCount > 0;
+    const { throttle, boostVehicleId } = window.vehicleInput.getState();
+    return throttle > 0.9 && !boostVehicleId && window.qaHornCount > 0;
   });
-  await driver.waitForFunction((id) => window.ridePose(id).speed > 10.15, bike.id);
-  const boostedBike = await driver.evaluate((id) => window.ridePose(id), bike.id);
-  assert(boostedBike.speed <= 11.8, "NOS stays within server speed limits");
-  assert(await actions.nos.isDisabled(), "NOS cannot stack while active or recharging");
+  await driver.waitForFunction((id) => window.ridePose(id).speed > 3, bike.id);
   await touch("touchEnd");
   await driver.waitForFunction(() => window.vehicleInput.getState().throttle === 0);
-  await touch("touchStart", stick);
-  await touch("touchMove", { ...stick, y: stick.y + 54 });
+  await touch("touchStart", brake);
   await driver.waitForFunction(() => window.vehicleInput.getState().brake);
   await driver.waitForFunction((id) => window.ridePose(id).speed < -0.2, bike.id);
   const afterBike = await driver.evaluate((id) => window.ridePose(id), bike.id);
@@ -446,9 +460,7 @@ try {
     return throttle === 0 && steer === 0;
   });
   await touch("touchCancel");
-  await actions.nos.waitFor({ state: "visible" });
-  await driver.waitForFunction(() => !document.querySelector('[data-vehicle-drive-action="nos"]').disabled);
-  report.multitouch = { analog: true, hornWithThrottle: true, nos: true, reverse: true, blur: true };
+  report.multitouch = { steeringOnly: true, hornWithThrottle: true, nos: false, reverse: true, blur: true, camera: true };
   await driver.screenshot({ path: output + "/motorcycle-touch.png" });
   await driver.evaluate(async () => {
     window.stopMobility();
@@ -465,11 +477,11 @@ try {
   );
   await rider.waitForTimeout(700);
   await rider.screenshot({ path: output + "/driver-disconnected.png" });
-  report.bike = { beforeBike, boostedBike, afterBike, controls: bounds, disconnectEjected: true };
+  report.bike = { beforeBike, afterBike, controls: bounds, disconnectEjected: true };
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
   console.log(
-    "PASS: server consent, synchronized passenger, analog steering, NOS, horn, braking and reverse",
+    "PASS: server consent, synchronized passenger, analog steering, rider camera, horn, braking and reverse",
   );
 } finally {
   await browser?.close();

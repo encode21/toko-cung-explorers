@@ -168,6 +168,7 @@ export function DeliveryTruck() {
       <group ref={visual} position={[truck.x, 0, truck.z]} rotation-y={truck.yaw}>
         <VehicleModel
           motionKey="delivery-truck"
+          lightsEnabled={!!truck.driver}
           emptyBed
           cargoOpen={!!room.mission?.truck && !truck.driver}
           kind="truck"

@@ -25,13 +25,14 @@ import { VehiclePlates } from "../assets/VehiclePlates";
 import { CAR_BLUEPRINTS, carBlueprint } from "../vehicles/blueprints";
 import { doorAngle, slideDoor, type RideVehicle } from "../vehicles/model";
 import { mobilityNow } from "../mobility/store";
+import { RiderCockpit } from "../assets/RiderCockpit";
 import { bindCabin } from "../player/cabin-camera";
 import { renderedVehicleMotion, renderedVehicles } from "../vehicles/runtime";
 import { useWorkshop } from "../vehicles/workshop";
 import { reducedMotion, rideVisual } from "../vehicles/visual";
 import { playCue, playVehicleDoor } from "../audio/sound-palette";
 import { rideSpeedLimit } from "../vehicles/performance";
-import { EXHAUST_TIPS } from "../vehicles/exhaust-tips";
+import { exhaustTipsFor } from "../vehicles/exhaust-tips";
 import { ShiftFlame } from "../vehicles/ShiftFlame";
 import { crumple } from "../vehicles/crumple";
 import { useDents } from "../vehicles/damage";
@@ -74,6 +75,7 @@ export function VehicleModel({
   emptyBed = false,
   cargoOpen = false,
   cabin = false,
+  lightsEnabled = true,
   vehicle,
   motionKey,
   trafficId,
@@ -85,6 +87,7 @@ export function VehicleModel({
   emptyBed?: boolean;
   cargoOpen?: boolean;
   cabin?: boolean;
+  lightsEnabled?: boolean;
   vehicle?: RideVehicle;
   motionKey?: string;
   trafficId?: string;
@@ -134,6 +137,7 @@ export function VehicleModel({
           type === "cung-imperial" ||
           type === "cung-m4-csl" ||
           type === "cung-supra" ||
+          type === "cung-nsx" ||
           type === "cung-rx7" ||
           type === "cung-taycan" ||
           type === "cung-mini" ||
@@ -181,6 +185,13 @@ export function VehicleModel({
   );
   useFrame(({ camera, clock }, dt) => {
     if (!root.current || !shell.current) return;
+    // Contact shadows are drawn outside the car group, even when its visual is hidden.
+    if (vehicle && root.current.parent?.visible === false) {
+      groundContacts.delete(shadowId);
+      state.initialized = false;
+      return;
+    }
+    if (vehicle && !groundContacts.has(shadowId)) groundContacts.set(shadowId, [shadow]);
     root.current.getWorldPosition(state.position);
     root.current.getWorldQuaternion(state.rotation);
     state.wheelWorld.set(0, 0, 1).applyQuaternion(state.rotation);
@@ -329,13 +340,22 @@ export function VehicleModel({
     },
     [d, vehicle, state, setup?.wheelSizes],
   );
-  const tips = EXHAUST_TIPS[type];
+  const tips = exhaustTipsFor(type, setup?.bodyKit);
   const glossy = !!vehicle && !LOW_QUALITY;
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
-      <RoadBeams kind={type} />
+      {lightsEnabled && <RoadBeams kind={type} />}
       <group ref={shell}>
-        {cabin && !glbCar && <LegacyCabin model={type} />}
+        {cabin &&
+          !glbCar &&
+          (isMotorcycle(type) ? (
+            <RiderCockpit
+              model={type}
+              jacket={vehicle?.occupants.find((o) => o.seat === 0)?.style?.jacket?.color}
+            />
+          ) : (
+            <LegacyCabin model={type} />
+          ))}
         {vehicle && tips && <ShiftFlame id={vehicle.id} tips={tips} />}
         {parts.length > 0 && (
           <VehicleBatch
@@ -361,6 +381,7 @@ export function VehicleModel({
         >
           <group ref={dent ? setLoadedBody : null}>
             <VehicleLights
+              enabled={lightsEnabled}
               cabin={cabin}
               cargoOpen={cargoOpen}
               occupants={type === "angkot" && rider && near}

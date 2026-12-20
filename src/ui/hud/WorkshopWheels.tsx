@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, RotateCcw } from "lucide-react";
 import {
   editWheels,
@@ -16,6 +16,7 @@ import {
 } from "@/game/vehicles/tuning";
 import { WorkshopColorWheel, WheelButton } from "./WorkshopColorWheel";
 import { reducedMotion } from "@/game/vehicles/visual";
+import { useHorizontalRail } from "./use-horizontal-rail";
 
 export function WorkshopRims({
   rim,
@@ -27,25 +28,27 @@ export function WorkshopRims({
   onSelect: (id: RimId) => void;
 }) {
   const index = RIMS.findIndex((r) => r.id === rim);
-  const rail = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = rail.current;
-    if (!el) return;
-    const reveal = () => {
-      const item = el.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-      if (!item) return;
-      el.scrollTo({
-        left: item.offsetLeft - (el.clientWidth - item.offsetWidth) / 2,
-        behavior: reducedMotion() ? "instant" : "smooth",
-      });
-    };
-    const observer = new ResizeObserver(reveal);
-    observer.observe(el);
-    reveal();
-    return () => observer.disconnect();
-  }, [rim]);
+  const [edges, setEdges] = useState({ previous: false, next: false });
+  const measure = useCallback((el: HTMLDivElement) => {
+    const previous = el.scrollLeft > 1;
+    const next = el.scrollWidth - el.clientWidth - el.scrollLeft > 1;
+    setEdges((old) => (old.previous === previous && old.next === next ? old : { previous, next }));
+  }, []);
+  const rail = useHorizontalRail(rim, measure);
+
   function advance(direction: number) {
-    onSelect(RIMS[(index + direction + RIMS.length) % RIMS.length]!.id);
+    const el = rail.ref.current;
+    if (!el) return;
+    // Keep one thumbnail in view between pages. Browsing never changes the draft.
+    const stride =
+      el.children[1] instanceof HTMLElement ? el.children[1].offsetLeft : el.clientWidth;
+    if (stride <= 0) return;
+    const gutter = parseFloat(getComputedStyle(el).scrollPaddingLeft) || 0;
+    const count = Math.max(1, Math.floor((el.clientWidth - 2 * gutter) / stride) - 1);
+    el.scrollBy({
+      left: direction * count * stride,
+      behavior: reducedMotion() ? "instant" : "smooth",
+    });
   }
   return (
     <section className="workshop-rail" aria-label="Katalog velg">
@@ -58,21 +61,14 @@ export function WorkshopRims({
       <div className="workshop-track">
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !edges.previous}
+          aria-hidden={!edges.previous}
           aria-label="Velg sebelumnya"
           onClick={() => advance(-1)}
         >
           <ChevronLeft />
         </button>
-        <div
-          ref={rail}
-          className="workshop-rims"
-          role="group"
-          aria-label="Model velg"
-          onWheel={(e) => {
-            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
-          }}
-        >
+        <div className="workshop-rims" role="group" aria-label="Model velg" {...rail}>
           {RIMS.map(({ id, name }) => (
             <button
               key={id}
@@ -101,7 +97,8 @@ export function WorkshopRims({
         </div>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !edges.next}
+          aria-hidden={!edges.next}
           aria-label="Velg berikutnya"
           onClick={() => advance(1)}
         >

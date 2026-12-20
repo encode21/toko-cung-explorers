@@ -21,20 +21,29 @@ import { isWoodenTruck } from "@/game/vehicles/engkel";
 import { DisplayVehicle } from "@/game/garasi/DisplayVehicle";
 import { isGlbCar } from "@/game/assets/cars/car";
 import { useWheelSetup } from "@/game/assets/cars/use-wheel-setup";
-import type { VehicleTuning } from "@/game/vehicles/tuning";
+import type { BodyView, VehicleTuning } from "@/game/vehicles/tuning";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { BusModel } from "@/game/world/BusModel";
 import { Helicopter } from "@/game/mountain/Helicopter";
+import type { VehicleAppearance } from "@/game/vehicles/thumbnails";
 import type { PreviewModel } from "@/game/showroom/catalog";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
+import { VehicleThumbnail } from "./VehicleThumbnail";
 import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 
 type View = { yaw: number; pitch: number; zoom: number };
 type Point = { x: number; y: number };
 type PreviewVariant = "studio" | "garage" | "workshop";
-type Focus = "default" | "car" | "rim" | "rear-rim" | "side";
+type Focus = "default" | "car" | "rim" | "rear-rim" | BodyView;
+
+const bodyAngles: Partial<Record<Focus, readonly [number, number]>> = {
+  hood: [0.43, 0.46],
+  rear: [2.68, 0.104],
+  front: [0.58, 0.104],
+  side: [1.51, 0.05],
+};
 const minZoom = 0.72;
 const maxZoom = 2.35;
 const zoomStep = 1.24;
@@ -54,6 +63,7 @@ const orbit = (view: View, yaw: number, pitch: number, variant: PreviewVariant):
 function cameraOffset(model: PreviewModel | null): [number, number, number] {
   if (model && hasMotorcycleBody(model)) return [3.6, 1.35, 3.6];
   if (model === "cung-supra") return [6.32, 1.54, 5.75];
+  if (model === "cung-nsx") return [6.35, 1.53, 5.85];
   if (model === "cung-rx7") return [6.24, 1.53, 5.7];
   if (model === "cung-taycan") return [6.65, 1.74, 5.96];
   if (model === "cung-mini") return [5.85, 1.72, 5.48];
@@ -348,6 +358,7 @@ export function ShowroomVehiclePreview({
   color,
   stockColor,
   image,
+  appearance,
   variant = "studio",
   damage,
   tuning,
@@ -359,6 +370,7 @@ export function ShowroomVehiclePreview({
   color: string;
   stockColor?: string | undefined;
   image: string | undefined;
+  appearance?: VehicleAppearance | undefined;
   variant?: PreviewVariant;
   damage?: Dent | null | undefined;
   tuning?: VehicleTuning | undefined;
@@ -370,14 +382,15 @@ export function ShowroomVehiclePreview({
   // The generated front brake sits on +X. Inspect the unobstructed face.
   const rimSide = model && hasMotorcycleBody(model) && model !== "cung-eclipse" ? -1 : 1;
   const basePitch = Math.atan2(y, Math.hypot(x, z));
+  const bodyAngle = bodyAngles[focus];
   const initialView: View = {
     yaw:
       focus === "rear-rim"
         ? 1.82 - baseYaw
         : focus === "rim"
           ? rimSide * 1.32 - baseYaw
-          : focus === "side"
-            ? 1.51 - baseYaw
+          : bodyAngle
+            ? bodyAngle[0] - baseYaw
             : focus === "default" && damage
               ? Math.atan2(damage.x, damage.z) - baseYaw
               : variant === "workshop" && focus === "car"
@@ -386,8 +399,8 @@ export function ShowroomVehiclePreview({
     pitch:
       focus === "rim" || focus === "rear-rim"
         ? 0.11 - basePitch
-        : focus === "side"
-          ? 0.05 - basePitch
+        : bodyAngle
+          ? bodyAngle[1] - basePitch
           : 0,
     zoom: 1,
   };
@@ -547,8 +560,8 @@ export function ShowroomVehiclePreview({
             <Wrench size={28} aria-hidden />
             {unavailable ? "Pratinjau 3D tidak tersedia" : "Memuat tampilan kerusakan…"}
           </div>
-        ) : image && (!stockColor || color === stockColor) ? (
-          <img src={image} alt={name} width={640} height={360} />
+        ) : image ? (
+          <VehicleThumbnail vehicle={appearance} src={image} alt={name} width={640} height={360} />
         ) : (
           <CarFront className="showroom-shop-car-fallback" aria-hidden />
         ))}

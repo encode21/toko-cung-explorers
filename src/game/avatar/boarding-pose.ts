@@ -51,21 +51,25 @@ export function createBoardingPose(scene: Object3D, explorer: boolean) {
       hips!.position.copy(saved);
       weight = 0;
     },
-    apply({ progress: p, side, driver, open }: CarBoardingPose) {
+    apply({ progress: p, side, driver, open, bikeGrips, seat }: CarBoardingPose) {
       if (!hips || !spine || !head || weight) return;
-      weight = pulse(p, 0, 0.1, 0.87, 1);
+      const bike = !!bikeGrips;
+      weight = bike ? pulse(p, 0.06, 0.25, 0.74, 0.98) : pulse(p, 0, 0.1, 0.87, 1);
       if (!weight) return;
       for (const { bone, original } of keys) original.copy(bone.quaternion);
       saved.copy(hips.position);
 
-      const sit = smoothstep(p, 0.36, 0.74);
-      const duck = pulse(p, 0.29, 0.49, 0.54, 0.77);
-      const reach = pulse(p, 0, 0.1, 0.17, 0.32);
-      const pull = pulse(p, 0.56, 0.71, 0.81, 0.96);
+      const sit = bike ? smoothstep(p, 0.24, 0.65) : smoothstep(p, 0.36, 0.74);
+      const duck = bike ? pulse(p, 0.18, 0.4, 0.53, 0.72) : pulse(p, 0.29, 0.49, 0.54, 0.77);
+      const reach = bike ? 0 : pulse(p, 0, 0.1, 0.17, 0.32);
+      const pull = bike ? 0 : pulse(p, 0.56, 0.71, 0.81, 0.96);
       const steady = pulse(p, 0.18, 0.28, 0.38, 0.5);
-      const pitch = 0.31 * reach + 0.65 * duck + 0.26 * pull - 0.18 * sit;
-      const twist = side * (0.31 * pull - 0.12 * reach);
-      const lean = side * (0.21 * reach + 0.31 * duck - 0.46 * pull - 0.22 * steady);
+      const pitch = bike
+        ? 0.44 * duck + ((seat.lean ?? 0) - 0.18) * smoothstep(p, 0.4, 0.77)
+        : 0.31 * reach + 0.65 * duck + 0.26 * pull - 0.18 * sit;
+      const twist = side * (bike ? -0.2 * steady : 0.31 * pull - 0.12 * reach);
+      const lean =
+        side * (bike ? 0.27 * steady : 0.21 * reach + 0.31 * duck - 0.46 * pull - 0.22 * steady);
       if (explorer) {
         // Body pivots at the feet on this rig. Counter-translate its rotation
         // about the hips and keep both knees independent of the upper body.
@@ -96,6 +100,26 @@ export function createBoardingPose(scene: Object3D, explorer: boolean) {
       turn(head, 0.17 * reach - 0.19 * duck, side * (0.26 * pull - 0.22 * duck), -lean * 0.45);
 
       for (const { sign, thigh, knee, ankle, upper, lower } of limbs) {
+        if (bike) {
+          // Brace on the near leg while the far boot sweeps back over the saddle.
+          // The support foot leaves the ground last and returns first on dismount.
+          const planted = sign === side;
+          const swing = planted ? 0 : pulse(p, 0.21, 0.43, 0.51, 0.71);
+          const tuck = planted ? smoothstep(p, 0.55, 0.82) : smoothstep(p, 0.5, 0.76);
+          const spread = planted ? 0.46 * pulse(p, 0.35, 0.57, 0.63, 0.8) : 1.71 * swing;
+          turn(
+            thigh,
+            0.73 * swing - (seat.lean ? 1.1 : 1.55) * tuck,
+            -sign * 0.24 * swing,
+            sign * (0.08 + spread + (seat.lean ? 0.59 : 0.26) * tuck),
+            explorer,
+          );
+          turn(knee, 0.12 + 0.75 * swing + (seat.lean ? 1.76 : 1.43) * tuck);
+          turn(ankle, -0.33 * swing - (seat.lean ? 0.58 : 0) * tuck);
+          turn(upper, -0.6 * duck - (driver ? 0.95 : 0.38) * sit, 0, sign * 0.2);
+          turn(lower, -0.25 - 0.25 * sit);
+          continue;
+        }
         // Lead with the inside knee. The other foot clears the sill last
         // on entry and finds the pavement first when stepping out.
         const outer = sign === side;

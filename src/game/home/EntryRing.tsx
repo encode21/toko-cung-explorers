@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Mesh, MeshBasicMaterial } from "three";
@@ -21,6 +21,7 @@ export function EntryRing({
   canEnter,
   groundY = 0,
   labelMinCameraDistance = 0,
+  localPlayer,
 }: {
   position: [number, number, number];
   label: string;
@@ -28,6 +29,8 @@ export function EntryRing({
   canEnter?: () => boolean;
   groundY?: number;
   labelMinCameraDistance?: number;
+  /** Indoor previews have a floor-relative avatar independent of the outdoor player. */
+  localPlayer?: RefObject<{ x: number; z: number }>;
 }) {
   const root = useRef<Group>(null);
   const pulse = useRef<Mesh>(null);
@@ -46,9 +49,9 @@ export function EntryRing({
     }
     if (column.current) column.current.position.y = 0.05 * Math.sin(t * 2);
     // Keep the marker above the same water that the player wades through.
-    const weather = currentWeather();
-    const surface = floodSurfaceAt(position[0], position[2], weather.flood);
-    const flood = surface === null ? 0 : weather.flood;
+    const water = localPlayer ? 0 : currentWeather().flood;
+    const surface = localPlayer ? null : floodSurfaceAt(position[0], position[2], water);
+    const flood = surface === null ? 0 : water;
     if (root.current) {
       root.current.position.y = Math.max(groundY, surface ?? groundY) + 0.03;
       root.current.renderOrder = flood > 0 ? 2 : 0;
@@ -63,15 +66,17 @@ export function EntryRing({
     }
     if (disc.current) disc.current.opacity = 0.25 + flood * 0.45;
     if (glow.current) glow.current.opacity = 0.12 + flood * 0.33;
-    const p = useGame.getState().playerPos;
-    const d = Math.hypot(p[0] - position[0], p[2] - position[2]);
+    const game = useGame.getState();
+    const x = localPlayer?.current.x ?? game.playerPos[0];
+    const z = localPlayer?.current.z ?? game.playerPos[2];
+    const d = Math.hypot(x - position[0], z - position[2]);
     if (root.current) root.current.visible = d < 85;
     if (!onEnter) return;
     const last = lastPosition.current;
-    lastPosition.current = [p[0], p[2]];
+    lastPosition.current = [x, z];
     if (
-      useGame.getState().pendingTeleport ||
-      (last && Math.hypot(p[0] - last[0], p[2] - last[1]) > 8)
+      (!localPlayer && game.pendingTeleport) ||
+      (last && Math.hypot(x - last[0], z - last[1]) > 8)
     ) {
       armed.current = false;
       return;
@@ -79,10 +84,9 @@ export function EntryRing({
     if (d > REARM_R) armed.current = true;
     else if (
       d < ENTER_R &&
-      Math.abs(p[1] - groundY - 0.83) < 1.5 &&
+      (localPlayer || Math.abs(game.playerPos[1] - groundY - 0.83) < 1.5) &&
       armed.current &&
-      (!canEnter || canEnter()) &&
-      !useGame.getState().pendingTeleport
+      (!canEnter || canEnter())
     ) {
       armed.current = false;
       void onEnter();

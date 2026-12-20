@@ -14,27 +14,51 @@ import { useWarung, warungCommand } from "@/game/warung/store";
 import { GameButton, useGamePanelLock } from "@/ui/game-ui/GamePanel";
 import { connectionId } from "@/net/channel-store";
 import { renderedVehicles } from "@/game/vehicles/runtime";
-import { truckThumbnail } from "@/game/vehicles/engkel";
+import { vehicleThumbnail } from "@/game/vehicles/thumbnails";
 import { bikeModel, vehicleTransitioning, type RideVehicle } from "@/game/vehicles/model";
 import { startService, useWorkshop, type Service } from "@/game/vehicles/workshop";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
 import { WorkshopRims } from "./WorkshopWheels";
+import { HudMenuArtwork } from "./HudMenuArtwork";
 import { HudBalance } from "./HudBalance";
 import { WorkshopPaint } from "./WorkshopPaint";
 import { WorkshopTuning } from "./WorkshopTuning";
 import {
   supportsRims,
   supportsTuning,
+  type BodyView,
   type VehicleTuning,
   type WheelTarget,
 } from "@/game/vehicles/tuning";
+import "./side-menus.css";
+import "./warung-service.css";
 import "./garasi-panel.css";
 import "./workshop-hud.css";
 import "./workshop-tuning.css";
 
 const money = (n: number) => "Rp" + n.toLocaleString("id-ID");
 const models = showroomVehicles(null, null, null);
+function BodykitIcon({ size }: { size: number }) {
+  return (
+    <svg
+      aria-hidden
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 15.5v-5l4-1 3-3h5l4 4 3 1 1 4h-2M4 15.5H2m7 0h6M2 5h4M4 5v5m5 0h9M1 19h22" />
+      <circle cx="6.5" cy="15" r="2.4" />
+      <circle cx="17.5" cy="15" r="2.4" />
+    </svg>
+  );
+}
+
 function BrakeIcon({ size }: { size: number }) {
   return (
     <svg
@@ -57,11 +81,15 @@ function BrakeIcon({ size }: { size: number }) {
 const services = [
   ["service", "Servis", Wrench],
   ["paint", "Ganti warna", PaintBucket],
-  ["rim", "Velg", Disc3],
-  ["brake", "BBK", BrakeIcon],
+  ["body", "Bodykit", BodykitIcon],
+  ["rim", "Kaki-kaki", Disc3],
   ["height", "Suspensi", ArrowUpDown],
 ] as const;
-type WorkshopMode = (typeof services)[number][0];
+const wheelTabs = [
+  ["rim", "Velg", Disc3],
+  ["brake", "BBK", BrakeIcon],
+] as const;
+type WorkshopMode = (typeof services)[number][0] | (typeof wheelTabs)[number][0];
 
 function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle }) {
   const busy = useMobility((state) => state.busy);
@@ -72,6 +100,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const [draft, setDraft] = useState<VehicleTuning | null>(null);
   const [closeUp, setCloseUp] = useState(false);
   const [target, setTarget] = useState<WheelTarget>("all");
+  const [bodyView, setBodyView] = useState<BodyView>("hood");
   const [previewId, setPreviewId] = useState<string | null>(null);
   const wallet = useWarung((state) =>
     !state.data ? "Kas usaha atau Tabungan" : state.data.warung ? "Kas usaha" : "Tabungan",
@@ -79,7 +108,9 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const garage = useGarasi((state) => state.data);
   const paintable = !!car.stockColor && car.paintId !== undefined;
   const canTune = !!car.tuning && supportsRims(car.model);
-  const tuning = canTune && (mode === "rim" || mode === "height" || mode === "brake");
+  const fullTuning = supportsTuning(car.model);
+  const wheels = mode === "rim" || mode === "brake";
+  const tuning = canTune && (wheels || mode === "height" || mode === "body");
   const painting = mode === "paint" && paintable;
   const previewColor =
     previewId === "stock" ? car.stockColor : bodyPaintColor(garage?.catalog.paint ?? [], previewId);
@@ -158,6 +189,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
       className="game-garasi-sheet workshop-screen"
       onClose={leave}
       closeDisabled={busy}
+      showCloseButton={false}
     >
       <div
         className="garasi-panel"
@@ -179,40 +211,55 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               <small>{title}</small>
             </div>
           </div>
-          {(paintable || canTune) && (
-            <div
-              className="workshop-services"
-              data-mods={canTune}
-              role="group"
-              aria-label="Layanan bengkel"
+          <div className="workshop-nav warung-counter-hud">
+            <button
+              className="mmo-side-button warung-toolbar-button"
+              type="button"
+              aria-label={`Keluar ${title}`}
+              disabled={busy}
+              data-game-close
+              onClick={leave}
             >
-              {services.map(([id, label, Icon]) => {
-                const mod = id === "rim" || id === "height" || id === "brake";
-                if ((id === "height" || id === "brake") && !supportsTuning(car.model)) return null;
-                if (id === "brake" && car.tuning?.caliperColor === undefined) return null;
-                if ((mod && !canTune) || (id === "paint" && !paintable)) return null;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-label={label}
-                    aria-pressed={mode === id}
-                    disabled={busy}
-                    onClick={() => {
-                      if (mode === id) return;
-                      setMode(id);
-                      setPreviewId(null);
-                      if (!mod) setDraft(null);
-                      setCloseUp(id === "brake" || (id === "rim" && target !== "all"));
-                    }}
-                  >
-                    <Icon size={18} aria-hidden /> {canTune && id === "paint" ? "Cat bodi" : label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
+              <HudMenuArtwork kind="warung-exit" />
+              <span className="mmo-side-label">Keluar</span>
+            </button>
+            {(paintable || canTune) && (
+              <div
+                className="workshop-services"
+                data-mods={canTune}
+                role="group"
+                aria-label="Layanan bengkel"
+              >
+                {services.map(([id, serviceLabel, Icon]) => {
+                  const mod = id !== "service" && id !== "paint";
+                  if (id === "body" && car.model !== "sport") return null;
+                  if (id === "height" && !fullTuning) return null;
+                  const label = id === "rim" && !fullTuning ? "Velg" : serviceLabel;
+                  const active = id === "rim" ? wheels : mode === id;
+                  if ((mod && !canTune) || (id === "paint" && !paintable)) return null;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={label}
+                      aria-pressed={active}
+                      disabled={busy}
+                      onClick={() => {
+                        if (active) return;
+                        setMode(id);
+                        setPreviewId(null);
+                        if (!mod) setDraft(null);
+                        setCloseUp(id === "rim" && target !== "all");
+                      }}
+                    >
+                      <Icon size={18} aria-hidden />{" "}
+                      {canTune && id === "paint" ? "Cat bodi" : label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           {garage?.garasi.cash != null && <HudBalance kind="kas" value={garage.garasi.cash} />}
         </header>
         <div className="garasi-preview">
@@ -225,23 +272,26 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
             focus={
               !tuning
                 ? "default"
-                : mode === "height"
-                  ? "side"
-                  : closeUp
-                    ? mode === "rim" && target === "rear"
-                      ? "rear-rim"
-                      : "rim"
-                    : "car"
+                : mode === "body"
+                  ? bodyView
+                  : mode === "height"
+                    ? "side"
+                    : closeUp
+                      ? mode === "rim" && target === "rear"
+                        ? "rear-rim"
+                        : "rim"
+                      : "car"
             }
             stockColor={car.stockColor}
-            image={fleet && car.model === "truck" ? truckThumbnail(fleet.id) : vehicle?.image}
+            appearance={car}
+            image={vehicleThumbnail(car.model, fleet?.id)}
             damage={damage}
           />
-          {tuning && mode !== "height" && (
+          {tuning && wheels && (
             <button type="button" className="workshop-camera" onClick={() => setCloseUp(!closeUp)}>
               {closeUp ? <CarFront size={18} aria-hidden /> : <Disc3 size={18} aria-hidden />}
               {closeUp
-                ? supportsTuning(car.model)
+                ? fullTuning
                   ? "Lihat mobil"
                   : "Lihat kendaraan"
                 : mode === "brake"
@@ -250,7 +300,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
             </button>
           )}
         </div>
-        {mode === "rim" && choice && (
+        {tuning && wheels && choice && (
           <WorkshopRims
             rim={choice.rim}
             busy={busy}
@@ -260,11 +310,31 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
           />
         )}
         <section className="garasi-detail" aria-label="Detail servis">
+          {tuning && wheels && fullTuning && car.tuning?.caliperColor !== undefined && (
+            <div className="workshop-wheel-tabs" role="group" aria-label="Pengaturan kaki-kaki">
+              {wheelTabs.map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={mode === id}
+                  disabled={busy}
+                  onClick={() => {
+                    if (mode === id) return;
+                    setMode(id);
+                    setCloseUp(id === "brake" || target !== "all");
+                  }}
+                >
+                  <Icon size={17} aria-hidden /> {label}
+                </button>
+              ))}
+            </div>
+          )}
           {mode === "service" && <h3>Servis kendaraan</h3>}
           {tuning && car.tuning ? (
             <WorkshopTuning
               key={choice?.rim}
               mode={mode}
+              onBodyView={setBodyView}
               target={target}
               onTarget={(next) => {
                 setTarget(next);
@@ -347,11 +417,12 @@ function ServiceSequence({ service: s }: { service: Service }) {
       return;
     }
     if (s.phase === "quote") return;
-    if (s.phase === "enter" && s.automatic) void syncMobilityPosition();
+    if (s.phase === "enter") void syncMobilityPosition();
     const timer = window.setTimeout(
       () => {
         if (useWorkshop.getState().service !== s) return;
         useWorkshop.setState({ service: s.phase === "enter" ? { ...s, phase: "quote" } : null });
+        if (s.phase === "exit") void syncMobilityPosition();
       },
       Math.max(0, s.start + s.duration - performance.now()),
     );

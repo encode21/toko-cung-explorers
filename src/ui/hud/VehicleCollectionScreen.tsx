@@ -10,15 +10,17 @@ export function VehicleCollectionScreen({
   children,
   onClose,
   closeDisabled = false,
+  showCloseButton = true,
 }: {
   title: string;
   className: string;
   children: ReactNode;
   onClose: () => void;
   closeDisabled?: boolean;
+  showCloseButton?: boolean;
 }) {
   useGamePanelLock();
-  const close = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const container =
     typeof document === "undefined"
@@ -31,6 +33,7 @@ export function VehicleCollectionScreen({
     <Dialog.Root open onOpenChange={(open) => !open && !closeDisabled && onClose()}>
       <Dialog.Portal {...(container ? { container } : {})}>
         <Dialog.Content
+          ref={panel}
           className={`game-panel game-light vehicle-collection-screen ${className}`}
           aria-describedby={undefined}
           data-game-panel
@@ -40,7 +43,7 @@ export function VehicleCollectionScreen({
             event.preventDefault();
             const focused = document.activeElement;
             opener.current = focused instanceof HTMLElement ? focused : null;
-            close.current?.querySelector("button")?.focus();
+            panel.current?.querySelector<HTMLElement>("[data-game-close]")?.focus();
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -59,13 +62,15 @@ export function VehicleCollectionScreen({
           }}
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>
-          <div className="vehicle-collection-close" ref={close}>
-            <Dialog.Close asChild>
-              <GameIconButton label={`Tutup ${title}`} disabled={closeDisabled} data-game-close>
-                <X aria-hidden />
-              </GameIconButton>
-            </Dialog.Close>
-          </div>
+          {showCloseButton && (
+            <div className="vehicle-collection-close">
+              <Dialog.Close asChild>
+                <GameIconButton label={`Tutup ${title}`} disabled={closeDisabled} data-game-close>
+                  <X aria-hidden />
+                </GameIconButton>
+              </Dialog.Close>
+            </div>
+          )}
           {children}
         </Dialog.Content>
       </Dialog.Portal>

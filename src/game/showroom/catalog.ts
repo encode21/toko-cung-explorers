@@ -1,17 +1,13 @@
-import { ENGKEL_YELLOW, engkelStock, truckThumbnail } from "../vehicles/engkel.ts";
+import { ENGKEL_YELLOW, engkelStock } from "../vehicles/engkel.ts";
 import { dealerSlot } from "../delivery/model.ts";
+import { ownedVehicles, type GarageVehicle } from "../garasi/collection.ts";
 import type { GarasiSnapshot } from "../garasi/store";
 import type { OjekSnapshot } from "../ojek/store";
 import type { WarungSnapshot } from "../warung/model";
 import { CAR_BLUEPRINTS } from "../vehicles/blueprints.ts";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "../vehicles/definitions.ts";
-import { motorThumbnail } from "../vehicles/motorcycles.ts";
-import {
-  isShowroomModel,
-  regularVehicleImage,
-  showroomVehicleImage,
-  SHOWROOM_EXHIBITS,
-} from "./models.ts";
+import { vehicleThumbnail } from "../vehicles/thumbnails.ts";
+import { SHOWROOM_EXHIBITS } from "./models.ts";
 
 export type PreviewModel = VehicleKind | "bus" | "helicopter";
 
@@ -25,6 +21,7 @@ export type VehicleOffer = {
   image?: string | undefined;
   item?: { price: number; blurb?: string } | undefined;
   owned: boolean;
+  personal?: GarageVehicle;
   blocked?: string | undefined;
   slot?: number | undefined;
   replaces?: string | undefined;
@@ -64,13 +61,12 @@ export function showroomVehicles(
   const currentTier = ojek?.motors.find((motor) => motor.id === current?.id);
   const vehicles = SHOWROOM_EXHIBITS.map<VehicleOffer>(
     ({ id, kind, model, name, category, color }) => {
-      const base = { id, kind, model, name, category, color };
+      const base = { id, kind, model, name, category, color, image: vehicleThumbnail(model) };
       if (kind === "motor") {
         const motor = quote && ojek?.motors.find((motor) => motor.id === id);
         return {
           ...base,
           name: motor?.name ?? name,
-          image: motorThumbnail(id),
           item: motor
             ? { price: motor.price, blurb: `Ongkos ojek ${motor.fare_percent}%. Tanpa setoran.` }
             : undefined,
@@ -84,7 +80,6 @@ export function showroomVehicles(
       }
       return {
         ...base,
-        image: isShowroomModel(id) ? showroomVehicleImage(id) : regularVehicleImage(id),
         item: quote?.catalog[kind]?.find((item) => item.id === id),
         owned: owns(kind, id),
       };
@@ -99,7 +94,7 @@ export function showroomVehicles(
       name: car.name,
       color: car.color,
       category: "Mobil",
-      image: regularVehicleImage(car.id),
+      image: vehicleThumbnail(car.id) ?? vehicleThumbnail(car.model),
       item: car,
       owned: owns("car", car.id),
     });
@@ -116,7 +111,7 @@ export function showroomVehicles(
       name: item.name,
       color: model === "truck" ? engkelStock(item.id) : (item.color ?? FLEET_PREVIEWS[model][1]),
       category: `Niaga · ${item.capacity} dus`,
-      image: model === "truck" ? truckThumbnail(item.id) : `/assets/vehicles/fleet/${model}.webp`,
+      image: vehicleThumbnail(model, item.id),
       item: { price: item.price, blurb: item.description },
       owned: !!quote?.garasi.niaga?.some((owned) => owned.id === id),
       blocked:
@@ -138,7 +133,7 @@ export function showroomVehicles(
       color,
       name,
       category: carId ? "Mobil" : "Armada kota",
-      image: carId ? regularVehicleImage(carId) : `/assets/vehicles/fleet/${model}.webp`,
+      image: vehicleThumbnail(model),
       owned: false,
     });
   }
@@ -153,9 +148,17 @@ export function showroomVehicles(
       color,
       name,
       category: "Transportasi umum",
-      image: `/assets/vehicles/fleet/${model}.webp`,
+      image: vehicleThumbnail(model),
       owned: false,
     });
+  }
+  if (quote) {
+    const collection = new Map(ownedVehicles(quote).map((vehicle) => [vehicle.id, vehicle]));
+    for (const offer of vehicles) {
+      if (!offer.owned) continue;
+      const personal = collection.get(offer.kind === "motor" ? "motor" : offer.id);
+      if (personal?.model === offer.model) offer.personal = personal;
+    }
   }
   return vehicles.sort((a, b) => Number(b.owned) - Number(a.owned));
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import ts from "typescript";
+import { tsImport } from "tsx/esm/api";
 const require = createRequire(import.meta.url);
 const THREE = require("three");
 
@@ -196,19 +197,14 @@ assert.equal(reopenedCalls, 1, "component unmount removes its projection callbac
 const npc = { position: [1, 0, 2] };
 const remotes = new Map([["peer", { x: 3, y: 0.83, z: 4 }]]);
 let mission = { id: "parcel", position: [7, 0, 9] };
+const door = { position: [5, -14, 7] };
 const positions = await load("../src/game/interactions/action-position.ts", {
   "@/state/game-store": { useGame: { getState: () => ({ playerPos: [0, 0.83, 0] }) } },
-  "./interactables": { interactableById: (id) => (id === "npc" ? npc : null) },
+  "./interactables": { interactableById: (id) => ({ npc, door })[id] },
+  "@/game/world/layout": { isStoreInterior: () => false },
   "@/net/useWorldChannel": { remoteStates: remotes },
   "@/game/missions/runtime": { missionInteraction: () => mission },
-  "@/game/editor/store": {
-    useWorldEditor: {
-      getState: () => ({
-        targets: [{ id: "door", active: true, position: { x: 5, y: -14, z: 7 } }],
-      }),
-    },
-  },
-  "@/game/world/street-props": { BENCHES: [{ id: "seat", position: [2, -14, 3] }] },
+  "@/game/world/street-props": { BENCH_SEATS: [{ id: "seat", position: [2, -14, 3] }] },
 });
 const position = (id, kind) => positions.nearbyActionPosition({ id, kind, label: id });
 assert.deepEqual(position("npc", "npc"), [1, 2.25, 2]);
@@ -223,7 +219,7 @@ assert.deepEqual(
   [2, -12.8, 3],
   "seat anchor respects underground floor",
 );
-assert.deepEqual(position("door", "door"), [5, -12, 7]);
+assert.deepEqual(position("door", "world"), [5, -12.1, 7]);
 assert.deepEqual(position("peer", "player"), [3, 2.33, 4]);
 assert.deepEqual(position("parcel", "mission"), [7, 1.6, 9]);
 mission = { id: "next-parcel", position: [0, 0, 0] };
@@ -255,15 +251,53 @@ let invoked = null,
 const daily = { data: null, tracked: null };
 let dailyInRange = true;
 const core = { busy: false };
+const noActions = () => [];
+const mobility = { carries: [], vehicles: [] };
 const mocks = {
+  "@/game/airport/charter": { charterContextActions: noActions },
+  "@/game/bromo/actions": { bromoContextActions: noActions },
+  "@/game/world/gbk-layout": { GBK_ARENAS: [] },
+  "@/game/venues/monas-lift": { monasStop: () => -1 },
+  "@/game/venues/layout": { siteAt: () => null, SITES: [] },
+  "@/game/venues/store": {},
+  "@/game/venues/sports": {},
+  "@/game/prolog/guidance": { prologContextActions: noActions },
+  "@/game/prolog/store": { useProlog: store({ data: null }) },
+  "@/game/prolog/pulang/steps": { prologHomeActions: noActions },
+  "@/game/home/context-action": { homeContextActions: noActions },
+  "@/game/home/seats": { HOME_COMPUTER_SEAT: { id: "pc" } },
+  "@/game/home/design-store": { useHomeDesign: store({ editing: false }) },
+  "@/game/home/interaction-layout": {},
+  "@/game/gang/context-action": { gangContextActions: noActions },
+  "@/game/easyjobs/actions": { easyJobsContextActions: noActions },
+  "@/game/town-events/actions": { townEventContextActions: noActions },
+  "@/game/world/halte-actions": { halteContextActions: noActions },
+  "@/game/world/lrt-ride": { lrtContextActions: noActions },
+  "@/game/delivery/niaga": { niagaContextActions: noActions },
+  "@/game/delivery/fleet-actions": { deliveryPileActions: noActions },
+  "@/game/showroom/sales": {
+    showroomSalesContextActions: noActions,
+    useShowroomSales: store({ open: false }),
+  },
+  "@/game/showroom/shop": { showroomVehicleContextActions: noActions },
+  "@/game/npc/scripts": { useNpcScript: store({ id: null }) },
+  "@/game/npc/population": { NPC_CONFIG: [] },
+  "@/game/vehicles/model": await tsImport("../src/game/vehicles/model.ts", import.meta.url),
+  "@/game/vehicles/bike-fall": { bikeFalls: new Map() },
+  "@/game/vehicles/motorcycles": {},
+  "@/game/dungeon/availability": { DUNGEON_ENABLED: false },
   zustand: require("zustand"),
   "@/game/vehicles/runtime": {
     ownVehicle: () => null,
     nearestParkedVehicle: () => null,
   },
-  "@/game/warung/store": { useWarung: store({ data: null, basket: [], busy: false }) },
+  "@/game/warung/store": {
+    thiefInReach: () => null,
+    useWarung: store({ data: null, basket: [], busy: false }),
+  },
   "@/game/mountain/store": {
     useMountain: store({ flight: null }),
+    nearYacht: () => false,
     nearHelicopter: () => false,
   },
   "@/game/minigames/model": { inMiniArena: () => false },
@@ -274,7 +308,7 @@ const mocks = {
   "@/game/ojek/store": {},
   "@/game/missions/truck-model": {},
   "@/game/missions/truck-state": { useTruckRoom: store({}) },
-  "@/game/mobility/store": { useMobility: store({ carries: [] }) },
+  "@/game/mobility/store": { useMobility: store(mobility) },
   "@/net/useWorldChannel": { playerId: "local" },
   "@/game/daily/talk": {
     startDailyTalk: () => {
@@ -337,6 +371,9 @@ const { ContextActionButton } = await load("../src/ui/hud/ContextActionButton.ts
     ...resolver,
     useContextActionState: store({ busy: false }),
   },
+  "@/game/vehicles/runtime": { useVehicleBoarding: store({ vehicleId: null }) },
+  "@/game/home/seats": mocks["@/game/home/seats"],
+  "./SeedControls": { SeedControls: () => null },
   "./WorldActionAnchor": { WorldActionAnchor: Anchor },
   "./ContextPanel": { ContextPanel: Extras },
   "./NpcQuestionIcon": { NpcQuestionIcon: "NpcIcon" },
@@ -353,13 +390,13 @@ const flatten = (raw) => {
     ? [node, ...[node.props?.children].flat(Infinity).flatMap(flatten)]
     : [];
 };
-const npcControl = expand(ContextActionButton());
+const npcControl = flatten(ContextActionButton()).find((n) => n.type === Anchor);
 assert.equal(npcControl.type, Anchor);
 await resolver.performContextAction("world:npc:npc");
 assert.equal(invoked, "talk");
 game.nearby = { id: "peer", kind: "player", label: "Teman" };
 remotes.set("peer", { x: 1, y: 0.83, z: 1 });
-const greeting = expand(ContextActionButton());
+const greeting = flatten(ContextActionButton()).find((n) => n.type === Anchor);
 assert.equal(greeting.type, Anchor);
 assert.equal(npcControl.props.position(), null, "old target hides after selection changes");
 assert(
@@ -373,6 +410,22 @@ await resolver.performContextAction("world:npc:npc");
 assert.equal(invoked, "talk", "stale button cannot act on replacement target");
 await resolver.performContextAction("world:player:peer");
 assert.equal(invoked, "wave");
+// An invitation replaces only that driver's overhead actions, including stale clicks.
+mobility.vehicles = [
+  {
+    occupants: [
+      { seat: 0, connectionId: "peer", status: "active" },
+      { seat: 1, connectionId: "local", status: "pending" },
+    ],
+  },
+];
+assert.equal(greeting.props.position(), null);
+invoked = null;
+await resolver.performContextAction("world:player:peer");
+assert.equal(invoked, null);
+mobility.vehicles[0].occupants[0].connectionId = "another";
+assert.deepEqual(greeting.props.position(), [2, 2.33, 1], "Other players are still reachable");
+mobility.vehicles = [];
 quest = {
   run: { id: "run" },
   index: 0,
@@ -387,7 +440,7 @@ assert.equal(
 );
 const questView = flatten(ContextActionButton());
 assert(questView.some((n) => n.props?.className === "context-action"));
-assert(questView.some((n) => n.props?.["aria-label"] === "Lanjut Quest · Quest NPC"));
+assert(questView.some((n) => n.props?.["aria-label"] === "Lanjut Kerja Sambilan · Quest NPC"));
 assert.equal(
   questView.filter((n) => n.props?.["data-context-action"]).length,
   1,

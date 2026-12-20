@@ -14,7 +14,7 @@ import { localMountainGear, sanitizeMountainGear } from "@/game/mountain/network
 import { mountainOutfitAvatar, type MountainOutfitId } from "@/game/mountain/outfits";
 import { MountainSummitBoard } from "@/game/mountain/MountainSummitBoard";
 import { mobilityNow } from "@/game/mobility/store";
-import { renderedVehicleMotion } from "@/game/vehicles/runtime";
+import { renderedVehicleMotion, renderedVehicles } from "@/game/vehicles/runtime";
 import { isRideAnimation } from "@/game/avatar/ride-clips";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import {
@@ -26,7 +26,6 @@ import {
 import { SelfieStick } from "@/game/photo/SelfieStick";
 import { validSelfieAim, type SelfieAim } from "@/game/photo/photo-camera";
 import { localSelfie } from "@/game/photo/photo-store";
-import { renderedVehicles } from "@/game/vehicles/runtime";
 /** @jsxImportSource @/game/jsx */
 import { FLIGHT_ANIMATIONS, isFlightAnimation } from "@/game/avatar/flight-clips";
 import { useMobility } from "@/game/mobility/store";
@@ -124,6 +123,7 @@ function RemoteAvatar({
     return vehicle ? passengerCameraSide(vehicle, id) : null;
   });
   const riding = side !== null;
+  const servicing = useMobility((s) => s.vehicles?.some((v) => v.workshopBy === id));
   const aim = useRef<SelfieAim | null>(null);
   const [selfie, setSelfie] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -230,7 +230,7 @@ function RemoteAvatar({
         <MotionClip id={id} speedRef={gait} animRef={poseAnim} />
       </group>
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
-      {!riding && (
+      {!riding && !servicing && (
         <PersonCollider
           target={ref}
           escapeOverlap
@@ -395,7 +395,17 @@ export function RemotePlayers() {
         g.rotation.set(0, aboard.ry, 0, "XYZ");
         continue;
       }
-      const ride = vehicleFor(useMobility.getState().vehicles ?? [], id);
+      const vehicles = useMobility.getState().vehicles ?? [];
+      const ride = vehicleFor(vehicles, id);
+      // The owner's avatar may also be on foot when opening a repair.
+      if (
+        ride
+          ? ride.personal && !renderedVehicles.has(ride.id)
+          : vehicles.some((v) => v.workshopBy === id)
+      ) {
+        g.visible = false;
+        continue;
+      }
       if (ride) {
         const seat = rideSeatPose(
           ride,

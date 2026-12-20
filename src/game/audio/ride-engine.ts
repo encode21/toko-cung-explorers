@@ -1,5 +1,5 @@
 import { preloadRaptorEngine, startRaptorEngine } from "./raptor-engine";
-import { m4, panigale, rx7, spider, supra } from "./turbo-engine";
+import { m4, nsx, panigale, rx7, spider, supra } from "./turbo-engine";
 import { preloadGtrEngine, revGtrAtRest, startGtrEngine } from "./gtr-engine";
 import { vehiclePerformance } from "../vehicles/performance.ts";
 import { getAudioContext } from "./audio-context";
@@ -344,6 +344,7 @@ function bankFor(model?: string | undefined) {
   if (model === "cung-m4-csl") return m4;
   if (model === "cung-velocity") return spider;
   if (model === "cung-supra") return supra;
+  if (model === "cung-nsx") return nsx;
   if (model === "cung-rx7") return rx7;
   return undefined;
 }

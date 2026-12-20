@@ -9,7 +9,7 @@ import {
 } from "../src/game/player/cabin-camera.ts";
 import { VEHICLE_DEFINITIONS, RIDE_MODELS } from "../src/game/vehicles/definitions.ts";
 import { vehicleParts } from "../src/game/assets/vehicles.ts";
-import { hasCabin } from "../src/game/vehicles/model.ts";
+import { bikeModel, hasCabin, hasDriverCamera } from "../src/game/vehicles/model.ts";
 
 test("driver eyes stay over seat zero and follow the rendered slope, bank and suspension", () => {
   const rig = new CabinCamera();
@@ -31,6 +31,29 @@ test("driver eyes stay over seat zero and follow the rendered slope, bank and su
       assert(eye.y > y + 0.6 && (!roof || eye.y < roof - 0.1), model);
       const forward = new Vector3(0, 0, 1).transformDirection(shell.matrixWorld);
       assert(camera.getWorldDirection(new Vector3()).dot(forward) > 0.97, model);
+    }
+  }
+});
+
+test("motorcycle rider view follows the bank with both grips in the landscape frame", () => {
+  const shell = new Group();
+  const shot = new CabinCamera();
+  for (const model of RIDE_MODELS.filter(bikeModel)) {
+    assert(hasDriverCamera(model) && !hasCabin(model));
+    const { grips } = VEHICLE_DEFINITIONS[model].seats[0];
+    for (const aspect of [4 / 3, 16 / 9, 844 / 390]) {
+      const camera = new PerspectiveCamera(58, aspect, 0.05, 400);
+      for (const roll of [-0.16, 0, 0.16]) {
+        shell.rotation.set(0.08, -1.26, roll, "YXZ");
+        shot.apply(camera, shell, model, 0, 0, 0, 1 / 60);
+        camera.updateMatrixWorld();
+        const forward = new Vector3(0, 0, 1).transformDirection(shell.matrixWorld);
+        assert(camera.getWorldDirection(new Vector3()).dot(forward) > 0.95);
+        for (const grip of grips) {
+          const p = shell.localToWorld(new Vector3(...grip)).project(camera);
+          assert(Math.abs(p.x) < 1 && p.y < 0 && p.y > -1, model);
+        }
+      }
     }
   }
 });

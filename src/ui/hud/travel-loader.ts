@@ -5,6 +5,7 @@ export type LoaderArt =
   | "bus"
   | "rumah"
   | "gang"
+  | "garasi"
   | "warung"
   | "grosir"
   | "usaha"

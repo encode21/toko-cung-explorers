@@ -24,9 +24,26 @@ export const BRAKE_KITS = [
   { id: "brembo", name: "Brembo" },
 ] as const;
 export type BrakeKit = (typeof BRAKE_KITS)[number]["id"];
+// Persisted per GT-R. The bits are stable even if the workshop changes its display order.
+export const R34_BUMPER_BIT = 16;
+export const R34_PARTS = [
+  { id: "hood", bit: 1, label: "Kap mesin", variant: "Karbon V-Spec", view: "hood" },
+  { id: "spoiler", bit: 2, label: "Spoiler", variant: "Voltex", view: "rear" },
+  { id: "skirts", bit: 4, label: "Side skirt", variant: "Karbon", view: "side" },
+  { id: "lip", bit: 8, label: "Lip depan", variant: "Splitter karbon", view: "front" },
+  {
+    id: "bumper",
+    bit: R34_BUMPER_BIT,
+    label: "Bumper belakang",
+    variant: "Panel + knalpot V-Spec",
+    view: "rear",
+  },
+] as const;
+export type BodyView = (typeof R34_PARTS)[number]["view"];
 export const brakePath = (id: BrakeKit, format: "glb" | "webp" = "glb") =>
   `/assets/vehicles/brakes/${id}.${format}`;
 export type VehicleTuning = {
+  bodyKit?: number;
   rim: RimId;
   rimColor: string;
   caliperColor?: string;
@@ -115,6 +132,7 @@ const supported = new Set([
   "sport",
   "cung-m4-csl",
   "cung-supra",
+  "cung-nsx",
   "cung-rx7",
   "cung-taycan",
   "cung-mini",
@@ -133,6 +151,7 @@ export const supportsRims = (model: string) =>
 export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
   `/assets/vehicles/rims/${id}.${format}?v=2`;
 export const sameTuning = (a: VehicleTuning, b: VehicleTuning) =>
+  (a.bodyKit ?? 0) === (b.bodyKit ?? 0) &&
   a.rim === b.rim &&
   a.rimColor === b.rimColor &&
   a.height === b.height &&

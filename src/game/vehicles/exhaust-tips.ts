@@ -1,4 +1,5 @@
 import type { VehicleKind } from "./definitions";
+import { R34_BUMPER_BIT } from "./tuning";
 
 export type ExhaustTip = {
   x: number;
@@ -32,13 +33,17 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
     { x: -0.001, y: 0.329, z: -2.691, radius: 0.058 },
     { x: 0.138, y: 0.329, z: -2.69, radius: 0.046 },
   ],
-  // Both R34 outlets are on the same side.
+  // The factory R34 has two outlets on the same side.
   sport: [
     { x: 0.404, y: 0.445, z: -2.531, radius: 0.044 },
     { x: 0.527, y: 0.445, z: -2.531, radius: 0.044 },
   ],
   "cung-supra": [{ x: 0.624, y: 0.371, z: -2.617, radius: 0.05 }],
   "cung-mini": [-0.064, 0.063].map((x) => ({ x, y: 0.348, z: -2.274, radius: 0.048 })),
+  "cung-nsx": [
+    { x: -0.7018, y: 0.2968, z: -2.652, radius: 0.046 },
+    { x: 0.7018, y: 0.2968, z: -2.652, radius: 0.046 },
+  ],
   "cung-rx7": [
     { x: -0.6515, y: 0.365, z: -2.471, radius: 0.035, up: 0.18 },
     { x: -0.5663, y: 0.365, z: -2.471, radius: 0.035, up: 0.18 },
@@ -92,3 +97,12 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
   bajaj: [{ x: -0.439, y: 0.305, z: -1.61, radius: 0.029 }],
   viar: [{ x: -0.3, y: 0.343, z: -1.561, radius: 0.028 }],
 };
+
+// Centre of the V-Spec bore. Follow the pipe axis through its slanted rim.
+const R34_VSPEC_TIPS: readonly ExhaustTip[] = [
+  { x: 0.4906, y: 0.4667, z: -2.5611, radius: 0.057, up: 0.071, yaw: 0.108 },
+];
+
+export function exhaustTipsFor(kind: VehicleKind, bodyKit = 0) {
+  return kind === "sport" && (bodyKit & R34_BUMPER_BIT) !== 0 ? R34_VSPEC_TIPS : EXHAUST_TIPS[kind];
+}

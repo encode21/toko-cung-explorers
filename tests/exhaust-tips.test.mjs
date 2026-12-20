@@ -5,25 +5,29 @@ import { Raycaster, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { blueprintBody } from "../src/game/assets/blueprint-bodies.ts";
-import { CAR_ASSETS, LITE_CAR_ASSETS } from "../src/game/assets/cars/car.ts";
+import { CAR_ASSETS, LITE_CAR_ASSETS, makeCar } from "../src/game/assets/cars/car.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
-import { EXHAUST_TIPS } from "../src/game/vehicles/exhaust-tips.ts";
+import { EXHAUST_TIPS, exhaustTipsFor } from "../src/game/vehicles/exhaust-tips.ts";
+import { R34_BUMPER_BIT } from "../src/game/vehicles/tuning.ts";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-loader.register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
+for (const name of ["textureSlots", "EXT_texture_webp"])
+  loader.register(() => ({ name, loadTexture: async () => new Texture() }));
 
-for (const [model, count, material] of [
-  ["sedan", 3, "alloy"],
-  ["sport", 2, "alloy"],
-  ["cung-m4-csl", 4, "trim"],
-  ["cung-supra", 1, "chrome"],
-  ["cung-rx7", 2, "chrome"],
-  ["cung-mini", 2, "chrome"],
-  ["cung-velocity", 4, "trim"],
+for (const [model, count, meshName, bodyKit = 0] of [
+  ["sedan", 3, "gt-body-alloy"],
+  ["sport", 2, "r34-stock-bumper-alloy"],
+  ["sport", 1, "r34-kit-bumper-exhaust", R34_BUMPER_BIT],
+  ["cung-m4-csl", 4, "gt-body-trim"],
+  ["cung-supra", 1, "gt-body-chrome"],
+  ["cung-nsx", 2, "gt-body-chrome"],
+  ["cung-rx7", 2, "gt-body-chrome"],
+  ["cung-mini", 2, "gt-body-chrome"],
+  ["cung-velocity", 4, "gt-body-trim"],
 ]) {
   for (const path of [CAR_ASSETS[model], LITE_CAR_ASSETS[model]].filter(Boolean)) {
-    test(path + " has a clear exhaust path through each tip", async () => {
-      const tips = EXHAUST_TIPS[model];
+    test(path + " has a clear exhaust path through " + meshName, async (t) => {
+      const tips = exhaustTipsFor(model, bodyKit);
       assert.equal(tips.length, count);
       assert.equal(new Set(tips.map((t) => t.x)).size, count);
       const file = await readFile(new URL("../public" + path, import.meta.url));
@@ -31,25 +35,39 @@ for (const [model, count, material] of [
         file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
         "",
       );
-      scene.updateMatrixWorld(true);
-      const mesh = scene.getObjectByName("gt-body-" + material);
+      const car =
+        model === "sport"
+          ? makeCar(scene, model, "#1847b8", undefined, undefined, { bodyKit })
+          : null;
+      if (car) t.after(() => car.dispose());
+      const root = car?.root ?? scene;
+      root.updateMatrixWorld(true);
+      const mesh = root.getObjectByName(meshName);
+      assert(mesh, meshName);
       const vertices = mesh.geometry.attributes.position;
       const p = new Vector3();
-      for (const { x, y, z, radius, up = 0 } of tips) {
+      for (const { x, y, z, radius, up = 0, yaw = 0 } of tips) {
         const origin = new Vector3(x, y, z);
-        const direction = new Vector3(0, Math.sin(up), -Math.cos(up));
+        const direction = new Vector3(
+          Math.sin(yaw) * Math.cos(up),
+          Math.sin(up),
+          -Math.cos(yaw) * Math.cos(up),
+        );
+        const across = new Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+        const vertical = new Vector3().crossVectors(across, direction);
         const ray = new Raycaster(origin, direction);
-        assert.equal(ray.intersectObject(scene).length, 0, "flame hits the body");
+        assert.equal(ray.intersectObject(root).length, 0, "flame hits the body");
         // The end of the pipe must surround the emitter on all sides, even
         // where the M4 has a slash-cut lip or the Spider points upwards.
         const sectors = new Set();
         for (let i = 0; i < vertices.count; i++) {
           p.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld).sub(origin);
           if (Math.abs(p.dot(direction)) > 0.026) continue;
-          const v = p.y * Math.cos(up) + p.z * Math.sin(up);
-          const r = Math.hypot(p.x, v);
+          const u = p.dot(across),
+            v = p.dot(vertical);
+          const r = Math.hypot(u, v);
           if (Math.abs(r - radius) < 0.009)
-            sectors.add(Math.floor(Math.atan2(v, p.x) / (Math.PI / 4)));
+            sectors.add(Math.floor(Math.atan2(v, u) / (Math.PI / 4)));
         }
         assert.equal(sectors.size, 8, "emitter must be centered on the pipe opening");
       }

@@ -27,6 +27,7 @@ export const COLUMNS = {
   "cung-m4-csl": { hub: [0.417, 1.024, 0.39], tilt: 0.373, radius: 0.186 },
   "cung-raptor": { hub: [0.475, 1.473, 0.938], tilt: 0.308, radius: 0.161 },
   "cung-supra": { hub: [0.402, 0.928, 0.144], tilt: 0.308, radius: 0.19 },
+  "cung-nsx": { hub: [-0.4093, 0.849, 0.4693], tilt: 0.409, radius: 0.201, depth: 0.084 },
   "cung-rx7": { hub: [-0.431, 0.915, 0.185], tilt: 0.364, radius: 0.176 },
   "cung-taycan": { hub: [0.544, 1.019, 0.639], tilt: 0.406, radius: 0.186 },
   "cung-mini": { hub: [0.401, 1.053, 0.18], tilt: 0.29, radius: 0.205, depth: 0.075 },
@@ -34,7 +35,7 @@ export const COLUMNS = {
   "family-mpv": { hub: [-0.414, 1.348, 0.635], tilt: 0.431, radius: 0.201 },
   "luxury-van": { hub: [-0.44, 1.301, 0.722], tilt: 0.434, radius: 0.182 },
   sedan: { hub: [0.427, 1.058, 0.465], tilt: 0.324, radius: 0.204 },
-  sport: { hub: [0.466, 0.911, 0.112], tilt: 0.163, radius: 0.207 },
+  sport: { hub: [-0.43458, 1.075, 0.36855], tilt: 0.372, radius: 0.19, depth: 0.18 },
   truck: { hub: [0.49, 1.45, 2.16], tilt: 0.776, radius: 0.221, depth: 0.06 },
 } satisfies Record<Exclude<GlbCarModel, "angkot"> | "bromo-jeep", Column>;
 
@@ -121,7 +122,9 @@ export function attachSteeringWheel(body: Object3D, wheel: Group, column: Column
   const depth = column.depth ?? 0.118;
   const volume = new Box3(new Vector3(-extent, -extent, -0.08), new Vector3(extent, extent, depth));
   const bounds = new Box3();
-  body.traverse((mesh) => {
+  // The R34 has a dedicated wheel assembly, including the centre badge and release.
+  const assembly = body.getObjectByName("r34-steering") ?? body;
+  assembly.traverse((mesh) => {
     if (!(mesh instanceof Mesh)) return;
     const original: BufferGeometry = mesh.geometry;
     const transform = new Matrix4().multiplyMatrices(toHub, mesh.matrixWorld);

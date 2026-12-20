@@ -1,5 +1,7 @@
 import { ContextActionButton } from "@/ui/hud/ContextActionButton";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
+import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
+import { useMobility } from "@/game/mobility/store";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { StreetFurniture } from "@/game/world/props/StreetFurniture";
 import { WorldEntryMarkers } from "@/game/world/WorldEntryMarkers";
@@ -55,6 +57,23 @@ function ClubEntryMarkers() {
   return <WorldEntryMarkers area={inside ? "club" : "city"} />;
 }
 const nightOnly = new URLSearchParams(location.search).has("night");
+if (nightOnly) {
+  let revision = 0;
+  window.setNightDriver = (active: boolean) =>
+    useMobility.setState({
+      vehicles: [
+        {
+          id: "night-car",
+          model: "car",
+          color: "#b86552",
+          revision: ++revision,
+          pose: { x: 35, y: 0, z: 8, yaw: 0, speed: 0 },
+          occupants: active ? [{ seat: 0, status: "active", connectionId: "driver" }] : [],
+        },
+      ],
+    });
+  window.setNightDriver(true);
+}
 const mapOnly = new URLSearchParams(location.search).has("map");
 const cityGround = new URLSearchParams(location.search).has("cityGround");
 createRoot(document.getElementById("root")).render(
@@ -78,9 +97,7 @@ createRoot(document.getElementById("root")).render(
               <>
                 <SceneEnvironment />
                 <StreetFurniture />
-                <group position={[35, 0, 8]}>
-                  <VehicleModel kind="car" />
-                </group>
+                <PlayerVehicles />
                 <group position={[46, 0, 9]}>
                   <VehicleModel kind="motorcycle" />
                 </group>
