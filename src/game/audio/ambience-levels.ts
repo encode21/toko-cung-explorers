@@ -57,7 +57,7 @@ export function ambienceLevels(input: AmbienceInput) {
     cricketGain:
       outdoor && (gang || place === "bromo") && isNightHour(input.hour) && rain < 0.5 ? 1 : 0,
     trafficGain: outdoor && !gang ? 0.038 * city * (isDaylight(input.hour) ? 1 : 0.65) : 0,
-    windGain: outdoor && !gang ? 0.018 + rain * 0.012 : 0,
+    windGain: outdoor && !gang && place !== "bromo" ? 0.018 + rain * 0.012 : 0,
     chatterIntervalMs:
       outdoor && gang && input.hour >= 6 && input.hour < 20 ? 4800 * (1 + rain) : Infinity,
     thunder: rain > 0.8,

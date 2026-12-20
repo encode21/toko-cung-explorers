@@ -60,6 +60,17 @@ test("indoor areas stop street voices, nights reduce traffic and quiet the kampu
   assert.equal(ambienceLevels({ ...base, hour: 23, place: "gang" }).chatterIntervalMs, Infinity);
 });
 
+test("Bromo uses only its recorded wind in dry and rainy weather", () => {
+  assert.equal(PLACE_SOUND.bromo.bed, "ambience/bromo-wind");
+  for (const rain of [0, 1]) {
+    const bromo = ambienceLevels({ ...base, place: "bromo", rain });
+    const city = ambienceLevels({ ...base, rain });
+    assert.equal(bromo.windGain, 0);
+    assert(city.windGain > 0);
+    assert.equal(bromo.rainGain, city.rainGain);
+  }
+});
+
 test("each place has its own recording, and only city places hear the city", () => {
   for (const place of ["padel", "arena", "zoo", "airport", "bromo", "cabin"]) {
     const { bed, level, city } = PLACE_SOUND[place];

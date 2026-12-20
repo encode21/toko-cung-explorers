@@ -118,4 +118,4 @@ npx gltf-transform optimize in.glb out.glb --compress meshopt --simplify true --
 
 **Lalu lintas tol.** `toll-cars.ts` menjalankan mobil NPC dari arah Jakarta ke petak parkir Jemplang. Mobil mengikuti jam bersama untuk perjalanan masuk dan keluar pos. Kecepatan 72 km/jam di tol, 18 km/jam di Gerbang Tol Pakis, dan 40 km/jam di jalan gunung. `TollCars.tsx` hanya menggambar mobil terdekat (12, atau 6 di HP) dan menahannya bila ada pemain atau kendaraan di depan. Marka dan tekstur aspal dibuat di `shadeRoad()` (`sand-material.ts`). Uji gambar: `node scripts/check-bromo-scene.mjs tol-aspal mobil-tol mobil-gunung`.
 
-**Suara.** Angin, gemuruh kawah, burung di ladang dan jangkrik malam diatur di `audio/city-ambience.ts`; daftar suara per lokasi ada di `PLACE_SOUND` (`audio/ambience-levels.ts`).
+**Suara.** Bromo hanya memakai rekaman angin gunung `ambience/bromo-wind`. Efek angin umum dinonaktifkan di Bromo, termasuk saat hujan. Gemuruh kawah, burung di ladang dan jangkrik malam diatur di `audio/city-ambience.ts`. Daftar suara per lokasi ada di `PLACE_SOUND` (`audio/ambience-levels.ts`).
