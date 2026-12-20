@@ -38,6 +38,7 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
     { x: 0.527, y: 0.445, z: -2.531, radius: 0.044 },
   ],
   "cung-supra": [{ x: 0.624, y: 0.371, z: -2.617, radius: 0.05 }],
+  "cung-mini": [-0.064, 0.063].map((x) => ({ x, y: 0.348, z: -2.274, radius: 0.048 })),
   "cung-rx7": [
     { x: -0.6515, y: 0.365, z: -2.471, radius: 0.035, up: 0.18 },
     { x: -0.5663, y: 0.365, z: -2.471, radius: 0.035, up: 0.18 },

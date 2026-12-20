@@ -13,6 +13,8 @@ export const SHOWROOM_MODELS = {
     category: "Mobil sport",
     color: "#ffc324",
   },
+  "cung-taycan": { name: "Taycan", category: "Sedan", color: "#bed6df" },
+  "cung-mini": { name: "Cooper S Facelift", category: "Hatchback", color: "#11705b" },
   "cung-imperial": { name: "Rolls-Royce Dawn 2016", category: "Mobil mewah", color: "#4f5c66" },
   "cung-eclipse": { ...MOTORCYCLES["cung-eclipse"], category: "Motor sport" },
 } as const;
@@ -58,6 +60,20 @@ export const SHOWROOM_EXHIBITS = [
     model: "cung-rx7",
     kind: "showroom",
     ...MOTOR_STANDS.rx7,
+  },
+  {
+    ...SHOWROOM_MODELS["cung-taycan"],
+    id: "cung-taycan",
+    model: "cung-taycan",
+    kind: "showroom",
+    ...MOTOR_STANDS.taycan,
+  },
+  {
+    ...SHOWROOM_MODELS["cung-mini"],
+    id: "cung-mini",
+    model: "cung-mini",
+    kind: "showroom",
+    ...MOTOR_STANDS.mini,
   },
   {
     ...SHOWROOM_MODELS["cung-imperial"],

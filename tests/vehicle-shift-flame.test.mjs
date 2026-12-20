@@ -111,7 +111,7 @@ test("the rental jeep turns its front wheels the way it steers", () => {
 });
 
 test("each combustion vehicle mounts its own outlets on the moving body and fires on a real upshift", () => {
-  for (const kind of [...Object.keys(EXHAUST_TIPS), "city-car"]) {
+  for (const kind of [...Object.keys(EXHAUST_TIPS), "city-car", "cung-taycan"]) {
     const id = "ride-" + kind;
     const body =
       kind === "bromo-jeep"

@@ -25,6 +25,8 @@ const fleet = {
   "cung-raptor": car(174, 6.1),
   "baja-ev": car(199, 6.4), // This garage ID now carries a Mazda 3.
   "cung-imperial": car(250, 6.8),
+  "cung-taycan": car(260, 8, "electric"),
+  "cung-mini": car(235, 7.1),
   sedan: car(272, 8.2, "sport"), // Civic Type R
   sport: car(249, 9.8, "sport"), // GT-R R34
   "cung-m4-csl": car(307, 10.5, "sport"),

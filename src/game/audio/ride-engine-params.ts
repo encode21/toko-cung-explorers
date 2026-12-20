@@ -99,6 +99,7 @@ const byModel = new Map([
   showroomBox("cung-eclipse", 120, 110, 161, 207, 246, 282),
   showroomBox("cung-velocity", 110, 42, 86, 136, 191, 248, 300),
   showroomBox("cung-rx7", 150, 44, 93, 148, 205),
+  showroomBox("cung-mini", 160, 36, 73, 112, 152, 190, 218),
   showroomBox("cung-supra", 165, 46, 99, 156, 218, 285),
   showroomBox("cung-m4-csl", 135, 35.6, 72, 113, 157, 202, 245, 286),
   showroomBox("sport", 230, 43.2, 84, 131, 180, 224),
@@ -113,15 +114,22 @@ const v4Transmission = byModel.get("cung-eclipse");
 
 // Neutral revs use each car's existing voice. These limits and rise rates
 // are game tuning, independent of gear ratios, acceleration and top speed.
-// GT-R, Spider, Supra and RX-7 have their own rev controllers. The Air ev stays silent.
+// GT-R, Spider, Supra and RX-7 have their own rev controllers. Electric cars stay silent.
 type PedalModel = Exclude<
   VehicleKind,
-  MotorcycleModel | "sport" | "cung-velocity" | "cung-supra" | "cung-rx7" | "city-car"
+  | MotorcycleModel
+  | "sport"
+  | "cung-velocity"
+  | "cung-supra"
+  | "cung-rx7"
+  | "city-car"
+  | "cung-taycan"
 >;
 function rev(limit: number, rise: number, pitch: number, brightness: number, limiterHz = 0) {
   return { limit, rise, pitch, brightness, limiterHz };
 }
 const parkedRevs = {
+  "cung-mini": rev(0.81, 2.74, 1.16, 0.96, 8),
   "cung-m4-csl": rev(0.84, 2.75, 1.13, 0.86, 7),
   sedan: rev(0.88, 3.12, 1.36, 1.18, 9),
   "cung-imperial": rev(0.59, 1.47, 0.77, 0.28),

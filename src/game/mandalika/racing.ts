@@ -41,6 +41,8 @@ export function meetReason(
     !vehiclePerformance(vehicle.model).sport &&
     ![
       "city-car",
+      "cung-taycan",
+      "cung-mini",
       "family-mpv",
       "luxury-van",
       "cung-raptor",

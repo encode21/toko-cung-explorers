@@ -67,6 +67,8 @@ test("the register rings once after the server confirms the exact car in either 
   for (const [kind, itemId] of [
     ["showroom", "cung-raptor"],
     ["showroom", "cung-rx7"],
+    ["showroom", "cung-taycan"],
+    ["showroom", "cung-mini"],
     ["car", "kancil"],
   ]) {
     let rings = 0;

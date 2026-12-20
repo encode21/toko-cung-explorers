@@ -366,22 +366,24 @@ test("coasting, braking and reversing never trigger an upshift even at redline",
   }
 });
 
-test("only the Wuling has a silent single-speed drive, including ambient traffic", () => {
+test("the Wuling and Taycan use a silent single-speed drive, including ambient traffic", () => {
   assert.deepEqual(
     RIDE_MODELS.filter((m) => vehiclePerformance(m).electric),
-    ["city-car"],
+    ["city-car", "cung-taycan"],
   );
-  assert.equal(rideEngineKind("city-car"), "electric");
   assert.equal(rideEngineKind("baja-ev"), "car");
-  const spec = vehiclePerformance("city-car");
-  const box = createGearbox("electric", 0, spec.topKmh);
-  for (let speed = 0; speed <= spec.nosKmh / 3.6; speed += 0.25) {
-    stepGearbox(box, speed, 1, false, 0.05);
-    assert.equal(box.gear, 0);
-    assert.equal(box.upshiftAge, Infinity);
-    assert.equal(rideEngineParams(box.kind, speed, 1, false, box.rpm).motor, 0);
-    assert.equal(vehicleSound(speed, "car", true).motor, 0);
+  for (const model of ["city-car", "cung-taycan"]) {
+    assert.equal(rideEngineKind(model), "electric");
+    const spec = vehiclePerformance(model);
+    const box = createGearbox("electric", 0, spec.topKmh, model);
+    for (let speed = 0; speed <= spec.nosKmh / 3.6; speed += 0.25) {
+      stepGearbox(box, speed, 1, false, 0.05);
+      assert.equal(box.gear, 0);
+      assert.equal(box.upshiftAge, Infinity);
+      assert.equal(rideEngineParams(box.kind, speed, 1, false, box.rpm).motor, 0);
+      assert.equal(vehicleSound(speed, "car", true).motor, 0);
+    }
+    assert(vehicleSound(10, "car", true).tires > 0);
+    assert(rideEngineParams("electric", 15, 0, true, box.rpm).squeal > 0);
   }
-  assert(vehicleSound(10, "car", true).tires > 0);
-  assert(rideEngineParams("electric", 15, 0, true, box.rpm).squeal > 0);
 });

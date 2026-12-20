@@ -12,9 +12,11 @@ Kecepatan normal mengikuti varian acuan di bawah, termasuk pembatas bawaan. Hasi
 | Toyota Supra MK4 1994 | Sport | 320 | 330 | 1,5 dtk | 2,6 dtk |
 | BMW M4 CSL 2023 | Sport | 307 | 317 | 1,6 dtk | 2,7 dtk |
 | Honda Civic Type R | Sport | 272 | 282 | 2,1 dtk | 3,5 dtk |
+| Taycan | Biasa · Listrik | 260 | — | 2,1 dtk | 3,6 dtk |
 | Mazda RX-7 Spirit R Type A 2002 | Sport | 255 | 265 | 1,6 dtk | 2,8 dtk |
 | Rolls-Royce Dawn 2016 | Biasa | 250 | — | 2,5 dtk | 4,3 dtk |
 | GT-R R34 | Sport | 249 | 259 | 1,7 dtk | 3,0 dtk |
+| Cooper S Facelift | Biasa | 235 | — | 2,4 dtk | 4,1 dtk |
 | Mazda 3 Hatchback 2020 | Biasa | 199 | — | 2,7 dtk | 4,6 dtk |
 | Toyota Kijang Innova Zenix 2023 | Biasa | 180 | — | 3,6 dtk | 6,3 dtk |
 | Ford F-150 Raptor | Biasa | 174 | — | 2,8 dtk | 5,0 dtk |
@@ -33,9 +35,11 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 | Toyota Supra MK4 1994 | Versi modifikasi terinspirasi video 986HP Toyota Supra MK4 dari pengguna. Batas 320 km/j dan transmisi enam percepatan merupakan setelan permainan. |
 | BMW M4 CSL | [BMW menetapkan pembatas elektronik 307 km/j](https://www.press.bmwgroup.com/asia/article/detail/T0406384EN/the-new-bmw-m4-csl-now-in-singapore). |
 | Honda Civic Type R | FL5 pasar Indonesia. [Honda Indonesia mencantumkan 272 km/j](https://www.honda-indonesia.com/news/all-new-honda-civic-type-r-meluncur-di-indonesia-civic-tercepat-yang-pernah-dibuat/). |
+| Taycan | Kecepatan mengikuti [Taycan Turbo S, 260 km/j](https://newsroom.porsche.com/en_AU/products/taycan/powertrain-18555.html). Game memakai mode D kendaraan listrik. |
 | Mazda RX-7 Spirit R Type A 2002 | Versi modifikasi dengan kabin VeilSide. Batas 255 km/j dipilih untuk permainan. [Spesifikasi Mazda](https://newsroom.mazda.com/en/publicity/release/2002/200203/0325e.html) menjadi acuan mesin 13B-REW, dua kursi dan lima gigi. |
 | Rolls-Royce Dawn | Dawn standar dengan [pembatas 250 km/j menurut lembar spesifikasi Rolls-Royce](https://www.press.bmwgroup.com/slovak/article/attachment/T0233464SK/326987#page=18). |
 | Nissan GT-R R34 | Acuan pasar Inggris dengan [batas 155 mph](https://www.pistonheads.com/features/ph-buying-guides/nissan-r34-gt-r-skyline--ph-used-buying-guide/42101), setara 249 km/j. Versi Jepang punya pembatas berbeda. |
+| Cooper S Facelift | [MINI Cooper S tiga pintu dengan Steptronic tujuh percepatan](https://www.press.bmwgroup.com/asia/article/detail/T0334813EN/the-original-%E2%80%93-new-every-time%3A-the-mini-3-door-the-mini-5-door-the-mini-convertible-the-mini-electric?language=en) dengan batas 235 km/j. |
 | Mazda 3 Hatchback | SKYACTIV-G 2.0, 114 kW dan 200 Nm. [Buku panduan Mazda untuk pasar Teluk](https://owners-manual.mazda.com/gen/en/mazda3/mazda3_8hs5ee19i/contents/10020101.html) mencantumkan 199 km/j untuk hatchback dengan [daya dan torsi setara versi Indonesia](https://www.oto.com/berita-mobil/giias-2019-mazda3-generasi-terbaru-dipastikan-meluncur). |
 | Innova Zenix | Acuan regional untuk varian bensin 2.0 V CVT. [Carz Malaysia mencantumkan 180 km/j](https://carz.com.my/cars/toyota/toyota-innova-zenix). |
 | Ford F-150 Raptor | SuperCrew generasi kedua. [Car and Driver mencatat batas 108 mph](https://www.caranddriver.com/reviews/a25223618/2019-ford-f-150-raptor-by-the-numbers/), setara 174 km/j. Suara khusus Raptor di game tetap dipertahankan. |
@@ -46,7 +50,7 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 
 - **Sport** punya tarikan lebih kuat dan bisa berbelok lebih rapat pada kecepatan tinggi. **Biasa** memakai akselerasi sesuai jenis kendaraan.
 - **Transmisi** mengikuti [setelan masing-masing mobil](mobil.md). Mobil biasa, sport, dan niaga bermesin pembakaran menyemburkan api tipis selama 0,19 detik saat naik gigi dengan gas terbuka. Pengereman biasa dan mode pengurangan gerakan menonaktifkan api. Saat diam, Supra, McLaren dan GT-R juga bisa menyemburkan api ketika gas dilepas setelah geber kuat sambil menahan rem.
-- **Wuling Air ev** memakai penggerak listrik satu percepatan. Indikator menunjukkan D saat maju. Tidak ada suara mesin, starter, perpindahan gigi, api, atau asap knalpot. Ban, rem, klakson, dan benturan tetap terdengar.
+- **Wuling Air ev dan Taycan** memakai simulasi penggerak listrik satu percepatan. Indikator menunjukkan D saat maju. Tidak ada suara mesin, starter, perpindahan gigi, api, atau asap knalpot. Ban, rem, klakson, dan benturan tetap terdengar.
 - **NOS** hanya untuk kelas **Sport**. Pada mobil Sport dan Ducati, dorongan menambah batas kecepatan sebesar 10 km/j selama 2,2 detik. Isi ulang perlu 4 detik setelah dorongan selesai. Kecepatan puncak lebih mudah dicapai jika NOS dipakai saat mobil sudah mendekati batas normal.
 - **Patroli** tetap memakai batas 80 km/j. Batas kendaraan dan batas kecepatan jalan berbeda.
 

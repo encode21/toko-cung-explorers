@@ -1,0 +1,4 @@
+Porshe Taycan by Mikhail Hamanovich (https://sketchfab.com/mihailhamanovich)
+https://sketchfab.com/3d-models/porshe-taycan-c6004141452e4d3ab048bf0fee52666d
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adapted for Toko Cung World. Rescaled and simplified, adjusted cabin and finishes, rebuilt tyres and rotors, rigged wheels, brakes and doors. Includes standard and lightweight GLBs and the catalog render.

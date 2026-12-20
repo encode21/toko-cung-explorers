@@ -23,6 +23,8 @@ export const MOTOR_STANDS = {
   gtr: { x: 0, z: -10.6, yaw: 0.36, cameraAngle: 0.46, radius: 3.76 },
   bmw: wing(-1, 3),
   supra: wing(1, 3),
+  taycan: { x: -8.65, z: -5.05, yaw: 1.46, cameraAngle: 0.43, width: 6.5, depth: 3.9 },
+  mini: { x: 8.65, z: -5.05, yaw: -1.46, cameraAngle: -0.43, width: 6.5, depth: 3.9 },
   rx7: { x: 5.75, z: 10.24, yaw: -1.1, cameraAngle: -0.42, width: 7, depth: 5 },
   city: wing(-1, 2),
   civic: wing(-1, 1),

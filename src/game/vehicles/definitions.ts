@@ -25,6 +25,8 @@ export const RIDE_MODELS = [
   "cung-m4-csl",
   "cung-supra",
   "cung-rx7",
+  "cung-taycan",
+  "cung-mini",
   "cung-imperial",
   "cung-eclipse",
   // Kendaraan niaga Cung Niaga, dipanggil dari Garasi setelah dibeli.
@@ -81,6 +83,32 @@ const SHOWROOM_CAR_SPECS = {
     cabin: [-0.58, 1.38],
     doorWidth: 1.736,
     lights: { x: 0.886, y: 0.72, z: 2.094, round: false },
+  },
+  "cung-mini": {
+    size: [2.086, 1.715, 4.651],
+    roof: 1.658,
+    hinge: [0.967, 0, 0.707],
+    grip: [0.185, 0.95, 0.115],
+    wheelRadius: 0.369475,
+    track: 0.886535,
+    axles: [-1.58346, 1.40195],
+    cushion: [0.401, 0.528, -0.11],
+    cabin: [-1.36, 1.06],
+    doorWidth: 1.49,
+    lights: { x: 0.756, y: 0.908, z: 1.966, round: true },
+  },
+  "cung-taycan": {
+    size: [2.32, 1.586, 5.452],
+    roof: 1.55,
+    hinge: [1.039, 0, 0.9],
+    grip: [0.17, 0.887, 0.472],
+    wheelRadius: 0.4334,
+    track: 0.94985,
+    axles: [-1.565, 1.6409],
+    cushion: [0.544, 0.47, 0.26],
+    cabin: [-1.38, 1.17],
+    doorWidth: 1.19,
+    lights: { x: 0.8, y: 0.84, z: 2.277, round: false },
   },
   "cung-rx7": {
     size: [2.135, 1.506, 5.209],
@@ -149,6 +177,8 @@ function showroomCarDefinition(model: keyof typeof SHOWROOM_CAR_SPECS): VehicleD
   const dihedral = model === "cung-velocity";
   const [gripX, gripY, gripZ] = spec.grip;
   const front = "front" in spec ? spec.front : { track, radius: wheelRadius };
+  const sides = model === "cung-rx7" ? [-1, 1] : [1, -1];
+  if (model === "cung-taycan" || model === "cung-mini") sides.push(1, -1);
   return {
     size,
     roof: spec.roof,
@@ -160,7 +190,24 @@ function showroomCarDefinition(model: keyof typeof SHOWROOM_CAR_SPECS): VehicleD
     ]),
     wheelRadius,
     headlights: lights,
-    seats: (model === "cung-rx7" ? [-1, 1] : [1, -1]).map((side) => {
+    seats: sides.map((side, column): VehicleSeatDefinition => {
+      if (column >= 2) {
+        const mini = model === "cung-mini";
+        const x = side * (mini ? 0.39 : 0.48);
+        const rearY = mini ? 0.526 : 0.414;
+        const rearZ = mini ? -1.019 : -0.816;
+        return {
+          cushion: [x, rearY, rearZ],
+          door: [side * (width / 2 + 0.67), 0.93, mini ? z : rearZ],
+          ...(mini ? { doorSeat: column - 2 } : { hinge: [side * 1.047, 0, -0.254] as Vec3 }),
+          doorWidth: mini ? doorWidth : 1.12,
+          foot: [x, rearY - 0.45, rearZ + 0.47],
+          grips: [
+            [x - 0.18, rearY + 0.35, rearZ + 0.27],
+            [x + 0.18, rearY + 0.35, rearZ + 0.27],
+          ],
+        };
+      }
       const x = side * halfSeat;
       return {
         cushion: [x, y, z],
@@ -325,7 +372,9 @@ function definition(model: VehicleKind): VehicleDefinition {
     model === "cung-velocity" ||
     model === "cung-m4-csl" ||
     model === "cung-supra" ||
-    model === "cung-rx7"
+    model === "cung-rx7" ||
+    model === "cung-mini" ||
+    model === "cung-taycan"
   )
     return showroomCarDefinition(model);
   const blueprint = carBlueprint(model);

@@ -135,6 +135,8 @@ export function VehicleModel({
           type === "cung-m4-csl" ||
           type === "cung-supra" ||
           type === "cung-rx7" ||
+          type === "cung-taycan" ||
+          type === "cung-mini" ||
           type === "cung-velocity" ||
           !!vehicle ||
           (type === "truck" && (near || cargoOpen)));

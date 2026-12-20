@@ -18,9 +18,11 @@
 | Toyota Supra MK4 1994 | `cung-supra` | `cung-supra` | 2 | 320 | 330 | 6 | 165 | 46 | 1 |
 | BMW M4 CSL 2023 | `cung-m4-csl` | `cung-m4-csl` | 2 | 307 | 317 | 8 | 135 | 35,6 | 4 |
 | Honda Civic Type R | `bima` | `sedan` | 4 | 272 | 282 | 6 | 220 | 37,4 | 3 |
+| Taycan | `cung-taycan` | `cung-taycan` | 4 | 260 | — | D | — | — | 0 |
 | Mazda RX-7 Spirit R Type A 2002 | `cung-rx7` | `cung-rx7` | 2 | 255 | 265 | 5 | 150 | 44 | 2 |
 | Rolls-Royce Dawn 2016 | `cung-imperial` | `cung-imperial` | 4 | 250 | — | 8 | 210 | 26,4 | 4 |
 | GT-R R34 | `gtr` | `sport` | 2 | 249 | 259 | 6 | 230 | 43,2 | 2 |
+| Cooper S Facelift | `cung-mini` | `cung-mini` | 4 | 235 | — | 7 | 160 | 36 | 2 |
 | Mazda 3 Hatchback 2020 | `baja-ev` | `baja-ev` | 4 | 199 | — | 6 | 200 | 31,1 | 2 |
 | Toyota Kijang Innova Zenix 2023 | `sahabat` | `family-mpv` | 4 | 180 | — | 10 | 145 | 21,3 | 1 |
 | Ford F-150 Raptor | `cung-raptor` | `cung-raptor` | 4 | 174 | — | 10 | 180 | 22,7 | 2 |
@@ -212,6 +214,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **21 Desember 2026** — [Taycan](../public/assets/vehicles/showroom/taycan.txt) dan [Cooper S Facelift](../public/assets/vehicles/showroom/mini-cooper-s.txt) masuk Cung Motor di antara podium bundar dan motor. Harga awal dari server Rp3.250.000 dan Rp1.850.000 dari Kas usaha. Keduanya memakai ID baru kategori `showroom`, empat kursi, kemudi kiri, GLB standar dan ringan, serta modifikasi Bengkel. Taycan memiliki empat pintu dan penggerak listrik senyap dengan indikator D. Penumpang belakang Cooper S memakai pintu depan di sisinya. Kedua knalpot di tengah menyala saat naik gigi. Rilis katalog, batas kecepatan dan validasi server bersama dukungan Bengkel sebelum klien. Uji `tests/showroom-cars.test.mjs`, `WorldGarasiTest` dan `WorldMobilityTest`.
 
 - **20 Desember 2026** — Kamera penumpang mendukung video lokal dengan suara game dan mikrofon opsional, termasuk saat kendaraan bergerak. Pengemudi tetap mengendalikan kendaraan. Joystick kamera dan WASD hanya untuk pemain yang berjalan. Uji `node scripts/check-photo-camera.mjs` dan `npm run check:mobil`. Tidak ada perubahan server.
 
