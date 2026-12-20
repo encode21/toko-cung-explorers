@@ -6,7 +6,6 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { naturalPineGeometry } from "../world/natural-tree-geometry";
-import { MountainLantern } from "../mountain/MountainLantern";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { Model } from "../world/Model";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
@@ -25,13 +24,12 @@ import {
 import { vent } from "./crater-relief";
 import { CraterTrail } from "./CraterTrail";
 import { BromoPeople } from "./People";
-import { postBuildings, postZ } from "./places";
+import { Jemplang } from "./Jemplang";
 import { BromoProps } from "./Props";
 import { puff } from "./puff";
 import { Steam } from "./Steam";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
-import { carBays, jeepBays } from "./jemplang-parking";
 import { TollCars } from "./TollCars";
 import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
@@ -162,16 +160,19 @@ function Roadside() {
         }
       });
     }
-    // Mark the actual through bays and keep the aisles clear for arrivals and departures.
-    for (const row of [carBays, jeepBays]) {
-      row.forEach(({ x, z, yaw }, i) => {
-        for (const side of i ? [2] : [-2, 2])
-          props.push({
-            p: [-8500 + x - side * Math.cos(yaw), 850.072, -1800 + z - side * Math.sin(yaw)],
-            s: [0.13, 0.025, 7],
-            ry: yaw,
-            color: "#f1e6bf",
-          });
+    // Windbreaks behind the counters and beyond the parking aisles.
+    for (let i = 0; i < 68; i++) {
+      const x = -8500 + (i < 32 ? -58 + 3 * i : i < 50 ? -49 - rng() * 20 : -52 + rng() * 94);
+      const z = -1800 + (i < 32 ? -47 - rng() * 20 : i < 50 ? -38 + (i - 32) * 4 : 32 + rng() * 28);
+      if (nearRoad(x, z, 16) || (z > -1770 && Math.abs(x + 8508) < 21)) continue;
+      const y = elevation(x, z),
+        scale = 0.95 + rng() * 1.35;
+      wood.push({ p: [x, y + 1.8 * scale, z], s: [scale, 4.7 * scale, scale], color: "#604637" });
+      trees.push({
+        p: [x, y, z],
+        s: [scale, scale, scale],
+        ry: i,
+        color: ["#315743", "#52714d", "#396345"][i % 3]!,
       });
     }
     return { trees, wood, props };
@@ -365,6 +366,7 @@ function Plume() {
 }
 const signed = landmarks
   .slice(1)
+  .filter(([label]) => label !== "Pos Jemplang")
   .map(([label, x, z]) =>
     label === "Pura Luhur Poten" ? ([label, x + 44, z - 33] as const) : ([label, x, z] as const),
   );
@@ -485,38 +487,25 @@ export default function BromoScene() {
       <BromoProps />
       <CraterTrail />
       <Plume />
-      {postBuildings.map(([id, name, x]) => (
-        <group key={id} position={[x, 850, postZ]}>
-          <Text fontSize={0.5} position={[0, 3.62, 5.43]} color="#fff6dc">
-            {name}
-          </Text>
-          <MountainLantern position={[5.6, 0, 5.9]} active />
-        </group>
-      ))}
+      <Jemplang />
       <BromoPeople />
       <Steam />
       <Camp />
       <HorseRide />
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
       <Obstacles />
-      {[-8500, -5610].map((x, i) => {
-        const z = [-1800, -9650][i]!;
-        return (
-          <group key={x} position={[x, elevation(x, z) + 0.054, z]}>
-            <mesh rotation-x={-Math.PI / 2}>
-              <planeGeometry args={[76, 46]} />
-              <meshStandardMaterial color="#887e6e" />
-            </mesh>
-            {i === 1 &&
-              Array.from({ length: 13 }, (_, j) => (
-                <mesh key={j} position={[-30 + j * 5, 0.018, 14]}>
-                  <boxGeometry args={[0.13, 0.025, 7]} />
-                  <meshStandardMaterial color="#f1e6bf" />
-                </mesh>
-              ))}
-          </group>
-        );
-      })}
+      <group position={[-5610, elevation(-5610, -9650) + 0.054, -9650]}>
+        <mesh rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[76, 46]} />
+          <meshStandardMaterial color="#887e6e" />
+        </mesh>
+        {Array.from({ length: 13 }, (_, j) => (
+          <mesh key={j} position={[-30 + j * 5, 0.018, 14]}>
+            <boxGeometry args={[0.13, 0.025, 7]} />
+            <meshStandardMaterial color="#f1e6bf" />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }

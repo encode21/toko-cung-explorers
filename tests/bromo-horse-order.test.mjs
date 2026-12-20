@@ -126,7 +126,7 @@ test("a stale position or rejected fare never starts the ride", async () => {
   assert.equal(state.horse, false);
   assert.equal(state.ordering, false);
   assert.equal(state.panel, "horse");
-  assert.equal(state.horseError, "Kas tidak cukup.");
+  assert.equal(state.orderError, "Kas tidak cukup.");
   assert.equal(s.wallet.getState().data.warung.cash, 70000);
 });
 
@@ -187,7 +187,7 @@ test("moving away from the stairs while syncing cancels the downhill fare", asyn
   await pending;
   assert.equal(s.requests.length, 0);
   assert.equal(useBromoTrip.getState().horse, false);
-  assert.match(useBromoTrip.getState().horseError, /tangga/);
+  assert.match(useBromoTrip.getState().orderError, /tangga/);
 });
 
 test("the stairs guide and dismount are valid walking saves inside the vehicle exclusion zone", () => {
@@ -198,4 +198,23 @@ test("the stairs guide and dismount are valid walking saves inside the vehicle e
     assert.deepEqual(model.walkingCheckpoint(position), position);
   }
   assert.equal(model.walkingCheckpoint([-5420, model.elevation(-5420, -5460) + 0.83, -5460]), null);
+});
+
+test("a coffee order stays visible while pending and can be retried after a rejection", async () => {
+  const s = setup();
+  const stall = places.stalls.find((item) => item.id === "kopi");
+  s.stand(stall)
+    .find((a) => a.id === "bromo:kopi")
+    .execute();
+  const pending = s.order(stall);
+  await s.order(stall);
+  assert.equal(useBromoTrip.getState().panel, "menu");
+  assert.equal(useBromoTrip.getState().ordering, true);
+  s.payment.reject(new Error("Tabungan tidak cukup."));
+  await pending;
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.requests[0].amount, stall.price);
+  assert.equal(useBromoTrip.getState().orderError, "Tabungan tidak cukup.");
+  assert.equal(useBromoTrip.getState().ordering, false);
+  assert.equal(useBromoTrip.getState().sips, 0);
 });

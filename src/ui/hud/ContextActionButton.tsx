@@ -3,6 +3,9 @@ import {
   BedDouble,
   Bike,
   CarFront,
+  Coffee,
+  MapPinned,
+  Utensils,
   ShoppingBasket,
   Sprout,
   Timer,
@@ -100,7 +103,7 @@ function OverheadAction({
   );
 }
 
-function ContextObjectIcon({ id, label, vehicleIcon, homeDoor }: ContextAction) {
+function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextAction) {
   if (homeDoor) {
     return (
       <svg
@@ -143,6 +146,10 @@ function ContextObjectIcon({ id, label, vehicleIcon, homeDoor }: ContextAction) 
       </svg>
     );
   }
+  if (id === "bromo:loket") return <CarFront aria-hidden />;
+  if (id === "bromo:papan") return <MapPinned aria-hidden />;
+  if (id.startsWith("bromo:") && label === "Lihat menu")
+    return title.startsWith("Kopi") ? <Coffee aria-hidden /> : <Utensils aria-hidden />;
   if (id === "pulang:box") return <PackageOpen aria-hidden />;
   if (id === "kebun:garage") return <CarFront aria-hidden />;
   if (id.startsWith("kebun:plant:")) return <Sprout aria-hidden />;

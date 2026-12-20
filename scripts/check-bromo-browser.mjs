@@ -26,6 +26,26 @@ export async function checkTrip(context, port, output) {
       () => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length,
     );
     const raptor = process.argv.includes("--raptor");
+    const jemplang = process.argv.includes("--jemplang");
+    async function checkButtonSize(buttons) {
+      const sizes = await buttons.evaluateAll((items) =>
+        items.map((b) => [b.offsetWidth, b.offsetHeight]),
+      );
+      assert.ok(sizes.length > 0 && sizes[0].every((size) => size >= 44));
+      for (const size of sizes) assert.deepEqual(size, sizes[0]);
+    }
+    async function checkBar(p, name) {
+      await p.getByRole("button", { name: "Pulang ke Jakarta" }).click({ trial: true });
+      const fits = await p.locator(".bromo-trip").evaluate((bar) => {
+        const box = bar.getBoundingClientRect();
+        const left = document.querySelector(".mmo-player-cluster").getBoundingClientRect();
+        const right = document.querySelector(".mmo-utilities").getBoundingClientRect();
+        return box.bottom <= 60 && box.left > left.right && box.right < right.left;
+      });
+      await p.screenshot({ path: output + "/" + name + ".png" });
+      assert.ok(fits, "Trip controls must fit between profile and map: " + name);
+      await checkButtonSize(p.locator(".bromo-trip button"));
+    }
     let { vehicle: id } = await page.evaluate(
       (raptor) =>
         fetch("/mobility-api/qa/bromo", { method: "POST", body: JSON.stringify({ raptor }) }).then(
@@ -69,18 +89,54 @@ export async function checkTrip(context, port, output) {
         },
         [id, n],
       );
-    async function boardParty(id) {
+    async function boardParty(id, checkSeats = false) {
       await approach(page, id, 0);
       await page.keyboard.press("KeyF");
       // Everyone on a rental picks a seat. The second rider stands at the back of the open jeep.
       const jeep = page.getByRole("button", { name: "Sopir", exact: true });
-      if (!raptor) await jeep.click();
+      if (!raptor) {
+        await jeep.waitFor();
+        await page.screenshot({ path: output + "/kursi.png" });
+        await jeep.click();
+      }
       await seated(id, 1);
       if (!raptor) {
         await approach(rider, id, 4);
         await rider.keyboard.press("KeyF");
         await rider.getByRole("button", { name: "Belakang kiri (berdiri)", exact: true }).click();
         await seated(id, 2);
+        if (checkSeats) {
+          await rider.bringToFront();
+          await rider.locator(".vehicle-passenger").waitFor();
+          const input = await context.newCDPSession(rider);
+          for (const [width, height] of [
+            [1366, 768],
+            [568, 320],
+            [844, 390],
+          ]) {
+            const touch = width < 1000;
+            await input.send("Emulation.setTouchEmulationEnabled", { enabled: touch });
+            await rider.setViewportSize({ width, height });
+            await rider.locator(`.mmo-hud[data-touch="${touch}"]`).waitFor();
+            await checkBar(rider, "penumpang-" + width);
+            if (touch) {
+              await rider
+                .getByRole("button", { name: "Pilih checkpoint Bromo" })
+                .click({ trial: true });
+            }
+            await rider.getByRole("button", { name: "Pindah kursi" }).click();
+            const panel = rider.getByRole("dialog", { name: "Pilih kursi jip" });
+            await panel.getByText("Kamu").waitFor();
+            await rider.screenshot({ path: output + "/kursi-" + width + ".png" });
+            const box = await panel.boundingBox();
+            assert.ok(box.x > width / 2 && box.y >= 0 && box.y + box.height <= height);
+            await checkButtonSize(panel.locator(".bromo-seats button"));
+            await rider
+              .getByRole("button", { name: "Tengah kanan", exact: true })
+              .click({ trial: true });
+            await rider.keyboard.press("Escape");
+          }
+        }
         await page.bringToFront();
         return;
       }
@@ -126,7 +182,7 @@ export async function checkTrip(context, port, output) {
     await page.bringToFront();
     await seated(id, 2);
     console.log("Passenger kept the seat through a 10 s freeze");
-    if (!raptor) {
+    if (!raptor && !jemplang) {
       await page.evaluate(() => window.hud.getState().setSheet("map"));
       await page.locator('[data-map-view="bromo"]').waitFor();
       await page.getByRole("button", { name: "Kawah Bromo", exact: true }).click();
@@ -178,13 +234,39 @@ export async function checkTrip(context, port, output) {
     } else {
       await page.keyboard.press("KeyF");
       await seated(id, 0);
+      const home = page.getByRole("button", { name: "Pulang ke Jakarta" });
+      await home.click();
+      await page.getByRole("button", { name: "Ya, kembali ke Jakarta" }).waitFor();
+      await page.screenshot({ path: output + "/pulang.png" });
+      await page.getByRole("button", { name: "Tetap di Bromo" }).click();
+      await page.evaluate(() => window.obbyQA.place(-8526, 850.83, -1834));
+      await page.waitForFunction(() => window.syncMobilityPosition(), null, { polling: 350 });
+      await page.getByRole("button", { name: /Lihat menu.*Kopi Tengger/ }).click();
+      await page.screenshot({ path: output + "/kopi.png" });
+      await page.getByRole("button", { name: /Beli.*10.000/ }).click();
+      await page.getByRole("button", { name: /Seruput/ }).waitFor();
+      await checkBar(page, "hud-pos");
+      if (jemplang) {
+        await page.setViewportSize({ width: 568, height: 320 });
+        await checkBar(page, "hud-kecil");
+        await page.setViewportSize({ width: 844, height: 390 });
+      }
       await page.getByRole("button", { name: "Sewa jip", exact: true }).click();
+      await page.getByRole("radio", { name: /Hitam/ }).waitFor();
+      assert.equal(await page.getByRole("radio").count(), 6);
+      await page.screenshot({ path: output + "/sewa.png" });
       await page.getByRole("button", { name: "Patungan dengan teman" }).click();
       await page.getByRole("button", { name: "Ajak Explorer 2" }).click();
       await rider.getByRole("spinbutton").fill("50000");
       await rider.getByRole("button", { name: /Setuju ikut/ }).click();
-      await page.getByRole("button", { name: /Konfirmasi.*100.000/ }).scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: /Konfirmasi.*100.000/ }).waitFor();
+      await page.getByText("Rp190.000", { exact: true }).waitFor();
       await page.screenshot({ path: output + "/patungan.png" });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.waitForFunction(() => window.innerWidth === 1024 && window.innerHeight === 768);
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: output + "/patungan-tablet.png" });
+      await page.setViewportSize({ width: 844, height: 390 });
       await page.getByRole("button", { name: /Konfirmasi.*100.000/ }).click();
       await page.waitForFunction(() =>
         window.mobility.getState().vehicles.some((v) => v.model === "bromo-jeep"),
@@ -192,7 +274,7 @@ export async function checkTrip(context, port, output) {
       offroad = await page.evaluate(
         () => window.mobility.getState().vehicles.find((v) => v.model === "bromo-jeep").id,
       );
-      await boardParty(offroad);
+      await boardParty(offroad, jemplang);
       console.log("Jip boarded");
     }
     await page.evaluate((id) => {
@@ -213,6 +295,7 @@ export async function checkTrip(context, port, output) {
       const p = window.mobility.getState().vehicles.find((v) => v.id === id)?.pose;
       return p && p.x < -4025 && p.z < -6040;
     }, offroad);
+    await page.getByRole("button", { name: "Pulang ke Jakarta" }).click({ trial: true });
     await page.screenshot({ path: output + (raptor ? "/raptor.png" : "/sand.png") });
     await page.keyboard.up("w");
     await seated(offroad, 2);
@@ -231,8 +314,25 @@ export async function checkTrip(context, port, output) {
     console.log("Penanjakan FPS", fps);
     assert.ok(fps >= 30);
     await riderSees(() => window.game.getState().playerPos[1] > 1250);
+    if (!raptor) {
+      // The rental stays active when the driver gets out. Both members dismount.
+      await rider.bringToFront();
+      if (jemplang) {
+        // The shared touch surface handles exit by hit testing, not a direct mouse click.
+        await rider.setViewportSize({ width: 568, height: 320 });
+        const exit = await rider.locator('[data-vehicle-drive-action="exit"]').boundingBox();
+        await rider.touchscreen.tap(exit.x + exit.width / 2, exit.y + exit.height / 2);
+      } else await rider.keyboard.press("KeyF");
+      await page.bringToFront();
+      await seated(offroad, 1);
+    }
     await page.keyboard.press("KeyF");
     await seated(offroad, 0);
+    if (jemplang) {
+      await page.setViewportSize({ width: 568, height: 320 });
+      await checkBar(page, "hud-puncak");
+      await page.setViewportSize({ width: 844, height: 390 });
+    }
     await page.getByRole("button", { name: "Lihat panorama" }).click();
     await page.waitForTimeout(500);
     await page.screenshot({ path: output + "/sunrise.png" });
@@ -290,6 +390,10 @@ export async function checkTrip(context, port, output) {
         (id) => !!window.vehicleDoor(id, 0) && !!window.vehicleDoor(id, 1),
         offroad,
       );
+      await rider.bringToFront();
+      await rider.keyboard.press("KeyF");
+      await page.bringToFront();
+      await seated(offroad, 1);
       await page.keyboard.press("KeyF");
       await seated(offroad, 0);
       await page.getByRole("button", { name: "Kembalikan jip", exact: true }).click();
@@ -298,6 +402,18 @@ export async function checkTrip(context, port, output) {
         () => !window.mobility.getState().vehicles.some((v) => v.model === "bromo-jeep"),
       );
       console.log("Jip returned");
+      if (jemplang) {
+        await page.evaluate(() => window.obbyQA.place(-5610, 1260.83, -9650));
+        await page.getByRole("button", { name: "Lihat panorama" }).waitFor();
+        await page.getByRole("button", { name: "Perbesar peta" }).click();
+        await page.locator(".bromo-map-home").click();
+        await page.getByRole("button", { name: "Ke Pos Jemplang" }).click();
+        await page.getByRole("button", { name: "Ya, kembali ke Jakarta" }).click();
+        await page.waitForFunction(() => Math.abs(window.game.getState().playerPos[0]) < 5);
+        assert.deepEqual(errors, []);
+        console.log("Returned on foot through Jemplang");
+        return;
+      }
       await boardParty(id);
     }
     await page.evaluate(

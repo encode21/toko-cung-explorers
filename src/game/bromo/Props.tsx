@@ -181,6 +181,14 @@ function layout() {
       return [x, z, yaw + i * 2];
     }),
   ];
+  // Low scrub closes the gaps between the post and the surrounding tree line.
+  for (let i = 0; i < 48; i++) {
+    const x = i < 28 ? -8550 + i * 2.6 : -8547 - rng() * 4;
+    const z = i < 28 ? -1842 - rng() * 5 : -1835 + (i - 28) * 3;
+    const p: Place = [x, z, i, -0.12];
+    scrub.push(at(p, 1.3 + rng() * 1.5));
+    if (i % 3 === 0) flowers.push(at([x + 0.6, z + 0.9, i], 1.5));
+  }
   const kiosks: Place[] = [
     [-5638, -9662, Math.PI / 2],
     beside(routes.summit, -5880, -9330, 16),

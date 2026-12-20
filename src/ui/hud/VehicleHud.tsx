@@ -1,6 +1,5 @@
 import type { Pilot } from "@/game/mountain/flights";
 import { inBromo } from "@/game/bromo/model";
-import { useBromoTrip } from "@/game/bromo/trip";
 import { vehiclePerformance } from "@/game/vehicles/performance";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
@@ -73,39 +72,39 @@ export function VehicleHud({ touch }: { touch: boolean }) {
   const target = available.some((r) => r.id === selected) ? selected : available[0]?.id;
   const capacity = VEHICLE_DEFINITIONS[v.model].seats.length;
   const free = v.occupants.length + (ojekOrder ? 1 : 0) < capacity;
-  // Mengemudi biasa tanpa info lain: tidak perlu kartu status (layar sudah ramai).
   // Trip members board the rented jeep by themselves.
   const jeep = v.model === "bromo-jeep";
-  const plainDriving = ownDriver && !ojekOrder && seated;
+  const passenger = seated && !ownDriver;
+  const canInvite = ownDriver && !jeep && target && free;
   return (
     <>
       <div className="vehicle-submerged" data-dark={submerged === "dark"} aria-hidden />
       {seated && (
         <VehicleDriveControls vehicle={v} driver={ownDriver} busy={state.busy} touch={touch} />
       )}
-      {(!plainDriving ||
-        jeep ||
-        (ownDriver && target && free) ||
-        (ownDriver && boundaryWarning)) && (
+      {passenger && (
+        <div className="vehicle-passenger" role="status">
+          <Car size={15} aria-hidden />
+          <span>{driver ? `Sopir · ${name(driver)}` : "Belum ada sopir"}</span>
+        </div>
+      )}
+      {(invitation || (ownDriver && (ojekOrder || canInvite || boundaryWarning))) && (
         <div className="mobility-hud vehicle-hud" data-hud-control>
           <div className="mobility-card" role="status">
-            {!plainDriving &&
-              (invitation ? <Users size={18} aria-hidden /> : <Car size={18} aria-hidden />)}
-            {!plainDriving && (
-              <span>
-                {approachingDoor
-                  ? "Menuju pintu kendaraan…"
-                  : invitation
-                    ? `${name(driver!)} mengajakmu ${bikeModel(v.model) ? "bonceng" : "ikut"}`
-                    : ownDriver && ojekOrder
-                      ? `Ojol · antar ke ${ojekOrder.dropoff.name}`
-                      : driver
-                        ? `Menumpang bersama ${name(driver)}`
-                        : "Belum ada sopir"}
-              </span>
+            {ownDriver && ojekOrder && (
+              <>
+                <Car size={18} aria-hidden />
+                <span>Ojol · antar ke {ojekOrder.dropoff.name}</span>
+              </>
             )}
             {invitation && (
               <>
+                <Users size={18} aria-hidden />
+                <span>
+                  {approachingDoor
+                    ? "Menuju pintu kendaraan…"
+                    : `${name(driver!)} mengajakmu ${bikeModel(v.model) ? "bonceng" : "ikut"}`}
+                </span>
                 <GameButton
                   disabled={state.busy || approachingDoor}
                   onClick={() => void boardVehicle(v, "vehicle-accept")}
@@ -120,15 +119,7 @@ export function VehicleHud({ touch }: { touch: boolean }) {
                 </GameButton>
               </>
             )}
-            {jeep && seated && (
-              <GameButton
-                disabled={state.busy || Math.abs(pose.speed) >= 0.8}
-                onClick={() => useBromoTrip.setState({ panel: "seats" })}
-              >
-                Pindah kursi
-              </GameButton>
-            )}
-            {ownDriver && !jeep && target && free && (
+            {canInvite && (
               <>
                 {available.length > 1 && (
                   <GameChoice

@@ -92,24 +92,11 @@
   display: grid;
   gap: 4px;
 }
-.bromo-panel label {
-  display: grid;
-  gap: 5px;
-  margin-top: 10px;
-}
-.bromo-panel input {
-  min-height: 44px;
-  border-radius: 12px;
-  border: 2px solid #e6dacb;
-  padding: 0 10px;
-  background: white;
-  font-size: 16px;
-}
 .bromo-panel [role="alert"] {
   color: #a84026;
 }
 @media (max-width: 960px) {
-  .bromo-hud:not([data-panorama]):has(button) {
+  .bromo-hud:not(.bromo-trip, [data-panorama]):has(button) {
     top: 64px;
   }
 }
@@ -141,49 +128,465 @@
   font-weight: 700;
   line-height: 1.35;
 }
-.bromo-jeeps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 10px 0 4px;
-  padding: 0;
-  border: 0;
+
+/* Keep the trip controls on the same row as the map. The clear border is tappable. */
+.bromo-trip {
+  align-items: center;
+  gap: 4px;
 }
+.bromo-trip:not([data-panorama]) {
+  top: max(8px, env(safe-area-inset-top));
+  left: auto;
+  right: calc(max(16px, env(safe-area-inset-right)) + 142px);
+  transform: none;
+}
+.mmo-hud:has(.drive-ui) .bromo-trip:not([data-panorama]) {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.bromo-trip .bromo-location,
+.bromo-trip .game-button {
+  gap: 5px;
+  padding: 0 11px;
+  height: 44px;
+  min-width: 44px;
+  border: 5px solid transparent;
+  border-inline-width: 0;
+  border-radius: 24px;
+  background: #153746e6 padding-box;
+  color: #fffef5;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px #fff5;
+}
+.bromo-trip:not([data-panorama]) .game-button {
+  flex: none;
+  width: 108px;
+  padding-inline: 0;
+}
+.bromo-trip svg {
+  stroke-width: 2.5;
+  color: #91e5ed;
+}
+.bromo-trip .bromo-home {
+  background-color: #ffbd4f;
+  color: #563010;
+}
+.bromo-home svg {
+  color: inherit;
+  fill: #fff4cf;
+}
+.bromo-trip .game-button:active {
+  transform: translateY(2px);
+}
+.bromo-dialog {
+  --game-text: 13px;
+  --game-pad: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.game-panel.bromo-wide {
+  width: min(700px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+}
+.bromo-dialog > .game-panel-header > div:first-child {
+  flex: 1;
+}
+.bromo-dialog .game-panel-header [data-game-close] {
+  flex: 0 0 44px;
+}
+.bromo-capacity,
+.bromo-route,
+.bromo-balance,
+.bromo-list > div,
+.bromo-dialog h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.bromo-capacity {
+  font-weight: 800;
+  border-radius: 16px;
+  background: #125d973d;
+  padding: 5px 10px;
+}
+.bromo-dialog .game-scroll {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 12px;
+}
+.bromo-dialog .game-scroll > * {
+  flex-shrink: 0;
+}
+.bromo-dialog .game-panel-footer {
+  padding: 10px var(--game-pad);
+}
+.bromo-dialog .game-button:not([data-game-close]) {
+  min-height: 44px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.bromo-dialog .game-panel-footer .game-button {
+  flex: 1;
+}
+.bromo-dialog .game-panel-footer .game-button:last-child {
+  flex-grow: 1.6;
+}
+.bromo-dialog .game-button:not(.game-button-soft, [data-game-close], :disabled) {
+  color: #103f50;
+  box-shadow: inset 0 -3px #137d9729;
+}
+.bromo-dialog .game-button:focus-visible,
+.bromo-jeeps label:has(:focus-visible) {
+  outline: 3px solid #146786;
+  outline-offset: -3px;
+}
+.bromo-dialog h3,
+.bromo-dialog p {
+  margin: 0;
+}
+.bromo-dialog h3,
 .bromo-jeeps legend {
-  margin-bottom: 6px;
+  font-size: 16px;
   font-weight: 800;
 }
-.bromo-panel .bromo-jeeps label {
+.bromo-dialog small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+}
+.bromo-dialog svg {
+  flex-shrink: 0;
+}
+.bromo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bromo-grid .game-button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 12px;
+}
+.bromo-grid .bromo-post {
+  grid-column: 1/-1;
+  padding: 12px;
+}
+.bromo-post span,
+.bromo-list span {
+  flex: 1;
+}
+/* The vehicle stays visible beside the seat map while the modal owns input. */
+.game-modal-backdrop:has(+ .bromo-seat-picker) {
+  background: #02081526;
+}
+.world-viewport:has(.bromo-seat-picker) :is(.mmo-hud, .mmo-touch-controls) {
+  visibility: hidden;
+}
+.game-panel.game-light.bromo-seat-picker {
+  --game-pad: 10px;
+  left: auto;
+  right: var(--game-edge-right);
+  transform: translateY(-50%);
+  width: min(300px, 36vw);
+  border-radius: 20px;
+}
+.game-light.bromo-seat-picker > .game-panel-header {
+  padding: 0 6px 0 14px;
+  min-height: 46px;
+}
+.game-light.bromo-seat-picker > .game-panel-header h2 {
+  font-size: 18px;
+}
+.bromo-seat-picker .game-scroll,
+.bromo-seat-picker .bromo-seats {
+  gap: 6px;
+}
+.bromo-seat-picker p {
+  text-align: center;
+  font-size: 12px;
+}
+.bromo-seats {
+  grid-auto-rows: 1fr;
+}
+.bromo-seats .game-button {
+  padding: 5px 4px;
+  gap: 4px;
+}
+.bromo-seats span {
+  min-width: 0;
+}
+.bromo-seats small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bromo-dialog .bromo-seats .game-button:disabled {
+  color: #79584d;
+  opacity: 1;
+  background: #f2e7db;
+}
+.bromo-dialog .bromo-seats .game-button[aria-current] {
+  color: #643a1e;
+  background: #ffdfa1;
+}
+.bromo-hint,
+.bromo-price,
+.bromo-dialog [role="alert"],
+.bromo-vehicle,
+.bromo-dish {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #fbf4e9;
+}
+.bromo-hint {
+  color: #305f67;
+  background: #e1f3f3;
+}
+.bromo-dialog [role="alert"] {
+  color: #923e25;
+  background: #fbe4d8;
+}
+.bromo-route {
+  justify-content: center;
+  border-radius: 15px;
+  background: #fff0ce;
+  padding: 16px 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.bromo-vehicle,
+.bromo-dish {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.bromo-dish > svg,
+.bromo-vehicle img {
+  width: 100px;
+  height: auto;
+}
+.bromo-dish h3 {
+  font-size: 19px;
+  margin-bottom: 3px;
+}
+.bromo-balance {
+  font-size: 12px;
+  font-weight: 600;
+}
+.bromo-balance b {
+  margin-left: auto;
+  font-weight: 800;
+}
+.bromo-booking,
+.bromo-summary {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.bromo-wide .bromo-booking {
+  grid-template-columns: 1.25fr 1fr;
+  gap: 16px;
+}
+.bromo-summary {
+  min-width: 0;
+}
+.bromo-price strong {
+  display: block;
+  font-size: 21px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.bromo-price small {
+  display: inline;
+  font-size: 13px;
+}
+.bromo-list > div {
+  padding: 6px 0;
+}
+.bromo-list > div + div {
+  border-top: 1px solid #e6dacb;
+}
+.bromo-list b {
+  white-space: nowrap;
+}
+.bromo-pledge {
+  display: grid;
+  gap: 5px;
+  font-weight: 800;
+}
+.bromo-pledge input {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 2px solid #e6dacb;
+  padding: 0 10px;
+  font-size: 16px;
+}
+.bromo-pledge input[aria-invalid="true"] {
+  border-color: #b74d2b;
+}
+.bromo-jeeps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  align-self: start;
+}
+.bromo-jeeps legend {
+  margin-bottom: 8px;
+}
+.bromo-jeeps label {
   position: relative;
   display: grid;
-  gap: 0;
   justify-items: center;
-  margin: 0;
-  padding: 4px 4px 7px;
-  border: 2px solid #e6dacb;
-  border-radius: 14px;
-  background: white;
+  padding: 6px 4px;
+  border: 2px solid #f2e7db;
+  border-radius: 16px;
+  line-height: 1.25;
+  background: #fcf8f2;
   cursor: pointer;
 }
-.bromo-panel .bromo-jeeps label:has(:checked) {
-  border-color: #2f9fc4;
-  background: #e8f7fc;
+.bromo-jeeps label:has(:checked) {
+  border-color: #ffa415;
+  background: #fff0ce;
 }
-.bromo-panel .bromo-jeeps label:has(:focus-visible) {
-  outline: 3px solid #146786;
-}
-.bromo-panel .bromo-jeeps input {
+.bromo-jeeps input {
   position: absolute;
   inset: 0;
-  min-height: 0;
   opacity: 0;
   cursor: pointer;
 }
+.bromo-jeeps svg {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  padding: 2px;
+  border-radius: 50%;
+  stroke-width: 4;
+  color: #673c12;
+  background: #ffb432;
+}
 .bromo-jeeps img {
   width: 100%;
-  aspect-ratio: 8 / 5;
+  height: clamp(54px, 15vh, 80px);
   object-fit: contain;
 }
-.bromo-jeeps small {
-  font-size: 11px;
+@media (max-height: 500px) {
+  .bromo-dialog {
+    --game-pad: 12px;
+  }
+  .bromo-dialog .game-scroll,
+  .bromo-summary {
+    gap: 8px;
+  }
+  .bromo-dialog .game-panel-footer {
+    padding-block: 7px;
+  }
+  .bromo-jeeps legend {
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+  .bromo-price,
+  .bromo-dish {
+    padding-block: 8px;
+  }
+  .bromo-jeeps label {
+    padding-block: 4px;
+  }
+}
+.mmo-hud:has(.bromo-trip) .vehicle-hud {
+  width: max-content;
+  max-width: 56vw;
+  top: max(64px, calc(env(safe-area-inset-top) + 52px));
+}
+.bromo-trip ~ .hud-notifications .game-toast {
+  border: 1px solid #fff4;
+  border-radius: 16px;
+  background: #153746e6;
+  color: #fffef5;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 54vw;
+}
+.mmo-hud:not(:has(.drive-ui)) .bromo-trip ~ .hud-notifications {
+  top: auto;
+  bottom: calc(var(--dock-clearance, 56px) + 4px);
+}
+@media (max-width: 1100px) {
+  .mmo-hud:has(.bromo-trip) .mmo-topbar .mmo-utilitybar {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .bromo-trip .game-button,
+  .bromo-trip .bromo-location {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .bromo-trip:not([data-panorama]) .game-button {
+    width: 96px;
+  }
+}
+@media (max-width: 800px) {
+  .bromo-trip:has(.bromo-switch) .bromo-location,
+  .bromo-seats .game-button svg {
+    display: none;
+  }
+  .bromo-seats .game-button {
+    justify-content: center;
+    text-align: center;
+    padding: 4px;
+  }
+  .mmo-hud:has(.bromo-trip) .mmo-topbar .mmo-player {
+    flex-basis: 148px;
+    width: 148px;
+  }
+}
+@media (max-width: 920px) {
+  .bromo-trip .bromo-sip span {
+    display: none;
+  }
+  .bromo-trip:not([data-panorama]) .game-button {
+    width: 58px;
+    flex-direction: column;
+    border-width: 0;
+    border-radius: 14px;
+    gap: 3px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .bromo-trip .bromo-location {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .mmo-hud:has(.bromo-trip) .mmo-topbar .mmo-player {
+    flex-basis: 110px;
+    width: 110px;
+  }
+  .mmo-hud:has(.bromo-trip > :nth-child(4)) .mmo-topbar .mmo-player {
+    flex-basis: 48px;
+    width: 48px;
+  }
+  .mmo-hud:has(.bromo-trip > :nth-child(4)) .mmo-portrait + span {
+    display: none;
+  }
+  .bromo-seat-picker .bromo-seats .game-button {
+    font-size: 12px;
+  }
+  .bromo-wide .bromo-booking {
+    grid-template-columns: 1.1fr 1fr;
+    gap: 8px;
+  }
+  .bromo-jeeps {
+    gap: 4px;
+  }
+  .bromo-jeeps label {
+    font-size: 12px;
+  }
 }

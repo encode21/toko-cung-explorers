@@ -98,18 +98,30 @@ export const BROMO_SEATS: BenchSpot[] = [
 export const isBromoSeat = (id: string | null | undefined) => !!id?.startsWith("bromo-bench-");
 
 /** Food stalls. WorldBromo::STALLS on the server holds the same spots and prices. */
-const mi = { label: "Mi & teh", price: 20000, toast: "Mi rebus dan teh jahe. Selamat makan!" };
+const mi = {
+  label: "Mi & teh",
+  description: "Mi rebus dan segelas teh jahe hangat.",
+  price: 20000,
+  toast: "Mi rebus dan teh jahe siap!",
+};
 const kopi = {
   label: "Kopi",
+  description: "Kopi Tengger yang baru diseduh.",
   price: 10000,
-  toast: "Kopi Tengger panas. Pas untuk udara Bromo!",
+  toast: "Kopi Tengger siap diminum!",
 };
 const jagung = {
   label: "Jagung bakar & wedang",
+  description: "Jagung manis pedas dan wedang jahe.",
   price: 15000,
-  toast: "Jagung bakar manis pedas dan wedang jahe hangat!",
+  toast: "Jagung bakar dan wedang jahe siap!",
 };
-const bakso = { label: "Bakso & teh", price: 25000, toast: "Bakso panas, pas buat cuaca dingin!" };
+const bakso = {
+  label: "Bakso & teh",
+  description: "Bakso kuah panas dan segelas teh.",
+  price: 25000,
+  toast: "Bakso dan teh hangat siap!",
+};
 export const stalls = [
   { id: "warung", title: "Warung Jemplang", x: -8539, z: postZ + 3.5, ...mi },
   { id: "kopi", title: "Kopi Tengger", x: -8526, z: postZ + 3.5, ...kopi },
@@ -384,7 +396,11 @@ export const people: Person[] = (
       -8485,
       -1833.2,
       0.3,
-      ["Patuhi papan, ya. Jalur pasir hanya untuk jip dan Raptor."],
+      [
+        "Mau ke Jakarta? Turun di pos ini, kembalikan jip kalau menyewa, lalu pilih Pulang.",
+        "Kalau bawa kendaraan pribadi, ikuti jalan Malang ke Gerbang Tol Pakis.",
+        "Jalur pasir hanya untuk jip dan Raptor.",
+      ],
     ],
     // Drivers beside their jeeps and travellers around Pos Jemplang.
     ["npc-bang-jali", "Sopir jip", -8533.9, -1787, 0.4, driver],

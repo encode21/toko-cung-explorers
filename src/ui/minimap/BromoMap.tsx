@@ -1,7 +1,7 @@
 import { useBromoTrip } from "@/game/bromo/trip";
 import { useTollRoute } from "@/game/airport/model";
 import { useEffect, useState } from "react";
-import { Navigation } from "lucide-react";
+import { House, Navigation } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { routes, landmarks } from "@/game/bromo/model";
@@ -72,6 +72,17 @@ export function BromoMap({ current }: { current: string }) {
               " m dari sini"
             : "Masuk lewat Gerbang Tol Cawang dengan mobil pribadi atau ikut teman."}
         </p>
+        {current === "bromo" && (
+          <GameButton
+            className="bromo-map-home"
+            onClick={() => {
+              useHud.getState().setSheet(null);
+              useBromoTrip.setState({ panel: "home", talk: null });
+            }}
+          >
+            <House size={16} aria-hidden /> Pulang ke Jakarta
+          </GameButton>
+        )}
         <p>
           Ford F-150 Raptor pribadi bisa langsung ke Lautan Pasir dan Penanjakan tanpa sewa. Mobil
           lain parkir di Jemplang untuk berganti jip. Dari parkiran kawah, lanjut jalan kaki.

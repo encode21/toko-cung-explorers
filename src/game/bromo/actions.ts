@@ -115,7 +115,7 @@ function canBoardHorse(stall: Stall) {
 export function declineHorse() {
   const { ordering, panel } = useBromoTrip.getState();
   if (panel === "horse" && !ordering)
-    useBromoTrip.setState({ panel: null, stall: null, horseError: "" });
+    useBromoTrip.setState({ panel: null, stall: null, orderError: "" });
 }
 
 /** Keep the rider at the guide until the server confirms the fare. */
@@ -123,9 +123,9 @@ export async function order(stall: Stall) {
   const room = useChannels.getState().lease?.channel;
   const { ordering, horse, panel, stall: selected } = useBromoTrip.getState();
   const ride = horseRoutes.find((route) => route.stall.id === stall.id);
-  if (!room || ordering || horse || (ride && (panel !== "horse" || selected !== ride.stall)))
+  if (!room || ordering || horse || selected !== stall || panel !== (ride ? "horse" : "menu"))
     return;
-  useBromoTrip.setState({ ordering: true, panel: ride ? "horse" : null, horseError: "" });
+  useBromoTrip.setState({ ordering: true, orderError: "" });
   try {
     if (ride) {
       const synced = await syncMobilityPosition();
@@ -144,8 +144,8 @@ export async function order(stall: Stall) {
     });
     if (useChannels.getState().lease?.channel !== room) return;
     syncWallet(wallet);
+    useBromoTrip.setState({ panel: null, stall: null });
     if (ride) {
-      useBromoTrip.setState({ panel: null, stall: null });
       startRide(ride.downhill);
     } else {
       useBromoTrip.setState({ sips: 5 });
@@ -155,8 +155,7 @@ export async function order(stall: Stall) {
     useGame.getState().setToast(stall.toast);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Pesanan belum berhasil.";
-    if (ride) useBromoTrip.setState({ horseError: message });
-    else useGame.getState().setToast(message);
+    useBromoTrip.setState({ orderError: message });
   } finally {
     useBromoTrip.setState({ ordering: false });
   }
@@ -189,7 +188,7 @@ export function bromoContextActions(): ContextAction[] {
       distance: Math.hypot(x - keeper.x, z - keeper.z),
       priority: 2,
       busy: ordering,
-      execute: () => useBromoTrip.setState({ panel: "horse", stall, talk: null, horseError: "" }),
+      execute: () => useBromoTrip.setState({ panel: "horse", stall, talk: null, orderError: "" }),
     };
     // The hand stays reachable when the camera cannot see the keeper's overhead prompt.
     actions.push(
@@ -206,7 +205,7 @@ export function bromoContextActions(): ContextAction[] {
   for (const s of stalls) {
     if (horseRoutes.some((route) => route.stall === s)) continue;
     add("bromo:" + s.id, "Lihat menu", s.title, s, 2.8, () =>
-      useBromoTrip.setState({ panel: "menu", stall: s }),
+      useBromoTrip.setState({ panel: "menu", stall: s, talk: null, orderError: "" }),
     );
   }
   for (const [i, t] of tents.entries())

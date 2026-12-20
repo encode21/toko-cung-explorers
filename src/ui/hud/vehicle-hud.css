@@ -1,6 +1,37 @@
 .vehicle-hud .mobility-card {
   background: #fff8ee;
 }
+.vehicle-passenger {
+  position: absolute;
+  top: calc(var(--side-menu-top) - 24px);
+  left: max(16px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: min(216px, 36vw);
+  padding: 3px 9px;
+  border-radius: 14px;
+  background: #153746dd;
+  color: #fffef5;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  pointer-events: none;
+}
+.vehicle-passenger svg {
+  flex: none;
+  color: #91e5ed;
+}
+.vehicle-passenger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-height: 600px) {
+  .vehicle-drive-controls:has(+ .vehicle-passenger) {
+    right: calc(var(--side-menu-right-inset) + var(--side-menu-width) + 10px);
+  }
+}
 
 .vehicle-submerged {
   position: fixed;

@@ -11,6 +11,7 @@ import {
   onPlain,
   pavedFrom,
   plainSand,
+  post,
   terrain,
   routes,
   type Point,
@@ -327,6 +328,11 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2, start
       const nx = from[0] + (to[0] - from[0]) * t,
         nz = from[1] + (to[1] - from[1]) * t;
       const worn = 1 + 0.07 * Math.sin(seed + x * 0.31 + z * 0.17) + 0.05 * Math.sin(z * 0.83);
+      // Fade the two road ends into the shared parking surface at Jemplang.
+      const opacity =
+        section === sections.malang || section === sections.sand
+          ? T.MathUtils.smoothstep(Math.hypot(x - post[0], z - post[2]), 5, 23)
+          : 1;
       section.forEach(([w, , alpha], k) => {
         const wide = section === sections.malang ? w * flare(z) : w;
         const u = x + nx * wide,
@@ -334,7 +340,7 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2, start
           c = palette[k]!;
         // The lift over a small rock is for wheels, not for the painted track.
         verts.push(u, elevation(u, v) - stone(u, v) + 0.1, v);
-        colors.push(c.r * worn, c.g * worn, c.b * worn, alpha);
+        colors.push(c.r * worn, c.g * worn, c.b * worn, alpha * opacity);
         uvs.push(w, length + t * Math.hypot(b[0] - a[0], b[1] - a[1]));
         if (row && k) {
           const q = row * n + k;

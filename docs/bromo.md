@@ -8,7 +8,7 @@ Dari titik masuk ada 1.040 m tol menuju Pakis dan sekitar 5,67 km jalan pegunung
 
 Mobil lain parkir di Pos Jemplang. Papan di awal jalur pasir dan kartu di layar menjelaskan bahwa jalur itu khusus jip dan Ford Raptor. Untuk menyewa jip, turun lalu undang maksimal lima teman di pos. Setiap teman menyetujui bagiannya, termasuk Rp0 bila ditraktir. Sopir memeriksa daftar dan mengonfirmasi sisa Rp150.000 dikurangi kontribusi. Biaya dipotong bersama dari Kas usaha masing-masing, atau Tabungan bagi pemain tanpa warung. Satu sewa berlaku untuk satu rombongan dan satu channel. Sopir memilih satu dari enam jip (warna dan atap berbeda, harga sama). Harga warung dan warna jip tercatat di `places.ts` dan `WorldBromo.php`; ubah keduanya bersamaan dan rilis backend lebih dulu. Lampu depan dan belakang jip menyala otomatis saat gelap.
 
-Setelah dibayar, setiap anggota rombongan bisa langsung naik tanpa ajakan dan memilih kursi yang kosong, termasuk kursi sopir. Saat jip berhenti, **Pindah kursi** dipakai untuk gantian menyetir. Sopir yang turun atau terputus tidak mengeluarkan penumpang. Baris belakang jip beratap terbuka (Hitam dan Kuning) untuk berdiri. Hanya penyewa yang mengembalikan jip. Jalur pasir melewati savana, Bukit Teletubbies dan Pasir Berbisik mengikuti jalur jip asli. Dari parkiran kawah, jalur jalan kaki menuju tangga beton 68 m dan bibir kawah. Pura Luhur Poten berada di barat parkiran. Jalan ke Penanjakan menyeberangi pasir ke kaki Widodaren, lalu naik lewat Dingklik, Bukit Cinta dan Bukit King Kong. Cabang lain naik ke desa Cemoro Lawang. Turun di puncak dan pilih **Lihat panorama**. Waktu mengikuti Jakarta. **Ke jip** mengembalikan pemain yang berjalan kaki ke dekat kendaraan. Parkir dan kosongkan jip di Jemplang untuk mengakhiri sewa. Jika sopir terputus, anggota yang tersisa bisa mengambil alih setelah 120 detik tanpa membayar lagi. Saat seluruh rombongan tidak aktif selama 120 detik, sewa dibersihkan saat aktivitas channel berikutnya.
+Setelah dibayar, setiap anggota rombongan bisa langsung naik tanpa ajakan dan memilih kursi yang kosong, termasuk kursi sopir. Saat jip berhenti, tekan **Kursi** di atas layar untuk gantian menyetir. Panel di kanan menampilkan tiga baris kursi. Kursimu ditandai **Kamu**. Nama sopir terlihat di bawah profil penumpang. Sopir yang turun atau terputus tidak mengeluarkan penumpang. Baris belakang jip beratap terbuka (Hitam dan Kuning) untuk berdiri. Hanya penyewa yang mengembalikan jip. Jalur pasir melewati savana, Bukit Teletubbies dan Pasir Berbisik mengikuti jalur jip asli. Dari parkiran kawah, jalur jalan kaki menuju tangga beton 68 m dan bibir kawah. Pura Luhur Poten berada di barat parkiran. Jalan ke Penanjakan menyeberangi pasir ke kaki Widodaren, lalu naik lewat Dingklik, Bukit Cinta dan Bukit King Kong. Cabang lain naik ke desa Cemoro Lawang. Turun di puncak dan pilih **Lihat panorama**. Waktu mengikuti Jakarta. **Ke jip** mengembalikan pemain yang berjalan kaki ke dekat kendaraan. Parkir dan kosongkan jip di Jemplang untuk mengakhiri sewa. Jika sopir terputus, anggota yang tersisa bisa mengambil alih setelah 120 detik tanpa membayar lagi. Saat seluruh rombongan tidak aktif selama 120 detik, sewa dibersihkan saat aktivitas channel berikutnya.
 
 Jip wisata berkonvoi di lajur kiri antara Jemplang dan Penanjakan. Di Jemplang, jip wisata masuk ke tiga petak sisi timur dan mobil NPC dari tol ke tiga petak sisi barat. Mereka berhenti selama 24 detik lalu keluar lewat jalur terpisah saat aman. Posisinya mengikuti jam bersama, jadi semua pemain bertemu jip yang sama. Konvoi berhenti bila ada pemain atau kendaraan di depannya. Kabut paling tebal di Lautan Pasir sekitar pukul 04.30–08.30 dan hilang di Penanjakan. Di Pos Jemplang pemain bisa membeli kopi (Rp10.000) atau mi & teh (Rp20.000), duduk di bangku, menyewa jip di loket dan membaca papan informasi. Sopir dan wisatawan bisa diajak mengobrol. Warung di kawah dan Penanjakan menjual menu yang sama.
 
@@ -32,7 +32,13 @@ Saat masuk lagi, pemain yang masih punya kunjungan Bromo tersimpan kembali ke ti
 
 Posisi berjalan mengikuti sinkronisasi mobilitas. Server menyimpan posisi pemain yang menapak paling sering sekali tiap dua detik. Lompatan, terbang, gendong, teleport dan perjalanan kuda tidak mengganti titik aman. Saat masuk, game mengecek ulang ketinggian dan lereng pada medan yang sedang dimuat. Pembaruan koneksi biasa tidak memindahkan pemain.
 
-Keluar lewat tol seperti biasa atau turun di **Pos Jemplang** dan pilih **Kembali ke Jakarta** setelah rombongan selesai. Tanpa kendaraan, gunakan **Spawn** untuk mencapai pos. Mengonfirmasi kepulangan mengakhiri kunjungan. Memilih **Tetap di Bromo** mempertahankannya.
+### Pulang ke Jakarta
+
+Pilih **Pulang** di atas layar atau **Pulang ke Jakarta** di peta Bromo.
+
+- Saat berjalan kaki, pilih **Ke Pos Jemplang**. Setelah tiba di pos, pilih **Ya, kembali ke Jakarta** untuk mengakhiri kunjungan. **Tetap di Bromo** membatalkan kepulangan. Pos juga selalu tersedia di **Checkpoint**.
+- Kalau belum membayar sewa, batalkan rombongan atau keikutsertaanmu dulu. Untuk sewa aktif, bawa jip kembali ke pos dan turun bersama semua penumpang. Penyewa memilih **Kembalikan jip di pos**. Setiap anggota bisa mengonfirmasi kepulangannya sendiri.
+- Dengan kendaraan pribadi, ikuti papan **Jakarta via GT Pakis** dan jalan ke Malang hingga Gerbang Tol Pakis arah Jakarta. Jika ingin pulang tanpa kendaraan, turun di pos dan pilih **Pulang**.
 
 ## Pratinjau dalam game
 
@@ -87,12 +93,13 @@ Di backend `toko-cung`, jalankan migrasi `2026_12_25_100000_create_world_bromo_t
 ```sh
 node --import tsx --test tests/bromo*.test.mjs tests/resume.test.mjs tests/vehicle-scene-handoff.test.mjs
 WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-browser node scripts/check-gang-drive-browser.mjs --bromo
+WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-pos node scripts/check-gang-drive-browser.mjs --bromo --jemplang
 WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-ford node scripts/check-gang-drive-browser.mjs --bromo --raptor
 QA_OUTPUT=/tmp/bromo-foto node scripts/check-bromo-scene.mjs   # foto tiap landmark
 (cd ../toko-cung && vendor/bin/phpunit --filter WorldMobilityTest tests/Feature/WorldMobilityTest.php)
 ```
 
-Skenario dua pemain menggunakan database SQLite sementara. Ada lompatan posisi untuk mempersingkat pengujian jalan pegunungan, area wisata dan jalur pulang. Pengujian geometri memeriksa ketinggian, kemiringan dan lebar kendaraan sepanjang setiap rute. Simulasi 30 langkah per detik memakai kemudi dan akselerasi game. Dengan target 80 km/jam untuk MPV dan 54 km/jam untuk jip, durasinya sekitar 256 detik dari Pakis ke Jemplang, 762 detik dari pos ke parkiran kawah, 653 detik dari parkiran ke Penanjakan dan 106 detik ke Cemoro Lawang.
+Skenario dua pemain menggunakan database SQLite sementara. Opsi `--jemplang` menguji pembelian kopi, saldo, patungan, kursi jip, ukuran tombol, akses ke tombol turun dan Checkpoint, pengembalian dan kepulangan melalui peta dari Penanjakan. Skenario ini melewati pengukuran kecepatan tol. Ada lompatan posisi untuk mempersingkat pengujian jalan pegunungan, area wisata dan jalur pulang. Pengujian geometri memeriksa ketinggian, kemiringan dan lebar kendaraan sepanjang setiap rute. Simulasi 30 langkah per detik memakai kemudi dan akselerasi game. Dengan target 80 km/jam untuk MPV dan 54 km/jam untuk jip, durasinya sekitar 256 detik dari Pakis ke Jemplang, 762 detik dari pos ke parkiran kawah, 653 detik dari parkiran ke Penanjakan dan 106 detik ke Cemoro Lawang.
 
 ### Jip
 

@@ -23,12 +23,18 @@
   justify-content: center;
   min-height: 44px;
 }
+.bromo-map aside .bromo-map-home {
+  background: #ffe1a3;
+  color: #79584d;
+  font-weight: 800;
+  border-radius: 14px;
+}
 .bromo-map aside button[aria-pressed="true"] {
   border-radius: 12px;
   background: #ffe1a3;
   font-weight: 800;
 }
-.bromo-map svg {
+.bromo-map > svg {
   height: 100%;
   width: 100%;
   min-height: 0;
