@@ -149,7 +149,7 @@ export const supportsRims = (model: string) =>
   supportsTuning(model) || hasMotorcycleBody(model) || model === "truck";
 // Public assets are cached as immutable. Keep the model and thumbnail in sync.
 export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
-  `/assets/vehicles/rims/${id}.${format}?v=2`;
+  `/assets/vehicles/rims/${id}.${format}?v=${id === "love" ? 3 : 2}`;
 export const sameTuning = (a: VehicleTuning, b: VehicleTuning) =>
   (a.bodyKit ?? 0) === (b.bodyKit ?? 0) &&
   a.rim === b.rim &&

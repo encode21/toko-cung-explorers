@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { Box3, Group, Texture, Vector3 } from "three";
+import { Box3, Group, Raycaster, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { CAR_ASSETS, LITE_CAR_ASSETS, makeCar } from "../src/game/assets/cars/car.ts";
@@ -52,6 +52,27 @@ test("every catalog rim is centered, fits the shared axle and can be repainted",
     assert(box.getSize(new Vector3()).distanceTo(new Vector3(0.34, 1, 1)) < 0.0001, id);
     assert(finish(source, "paint"), id);
   }
+});
+
+test("Love has five open heart spokes and keeps its machined faces when painted", async () => {
+  const source = await load(rimPath("love"));
+  const rims = makeRims(source, gold, new Texture());
+  const wheel = rims.mount(new Group(), 1, 0.34, false);
+  wheel.updateMatrixWorld(true);
+  const face = (angle, radius) => {
+    const origin = new Vector3(1, radius * Math.cos(angle), radius * Math.sin(angle));
+    return new Raycaster(origin, new Vector3(-1, 0, 0)).intersectObject(wheel)[0]?.object.material;
+  };
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * 2 * Math.PI) / 5;
+    assert.equal(face(angle, 0.148)?.name, "chrome");
+    assert.equal(face(angle, 0.29), undefined, "opening inside the heart");
+    assert.equal(face(angle + Math.PI / 5, 0.29), undefined, "gap between hearts");
+  }
+  assert.equal(finish(wheel, "paint").color.getHexString(), gold.slice(1));
+  for (const name of ["chrome", "cap", "titanium"])
+    assert(finish(wheel, name).color.equals(finish(source, name).color));
+  rims.dispose();
 });
 
 test("original rim finishes survive paint, reset and reuse on a second car", async () => {
