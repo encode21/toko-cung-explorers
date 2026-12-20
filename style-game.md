@@ -74,14 +74,22 @@ Untuk panel bertema terang, tetapkan `--world-panel`, `--world-panel-foreground`
 ## 4. Peta komponen acuan
 
 **Kamera handphone** memakai `PhotoCameraPanel` / `photo-camera.css` di atas fondasi `GameModal`.
-Hanya ada dua mode: **Selfie** dan **Kamera Belakang**. Bingkai sudut putih menyisakan dunia
+Pilih lensa **Selfie** atau **Kamera Belakang**. Bingkai sudut putih menyisakan dunia
 terlihat, area luar diredupkan, pilihan mode memakai kapsul krem/orange, dan shutter berupa
 lingkaran putih besar. Pilihan zoom **0,5× / 1× / 2×** berada di bawah bingkai dengan target sentuh 44 px: 0,5× memperluas pemandangan, 2× mendekatkan. Zoom berlaku pada Selfie dan Kamera Belakang, ikut tersimpan dalam foto, dan kamera permainan dipulihkan saat ditutup. Geser bingkai atau gunakan tombol panah untuk mengatur sudut; setelah
 jepret tampilkan pratinjau dengan **Simpan foto** cyan dan **Ambil ulang**. Sembunyikan HUD,
 nama dan balon chat saat memotret. Saat berjalan kaki, tutup kamera untuk kembali ke handphone. Foto PNG mengikuti
-area bingkai, disimpan lokal atas aksi pemain, tanpa kamera perangkat, unggahan, atau mode video.
+area bingkai dan disimpan di perangkat atas aksi pemain. Saat kamera aktif, gunakan WASD
+atau joystick kiri untuk berjalan. Pratinjau menahan gerak. Penumpang mengikuti kendaraannya.
+
+**Rekam** memulai video dari bingkai yang sama. Tampilkan durasi, tombol **Stop**, dan
+pilihan lensa serta zoom selama merekam. Mikrofon awalnya mati dan hanya diminta jika pemain
+mengaktifkannya sebelum merekam. Suara game mengikuti pengaturan volume. Setelah berhenti,
+sediakan pemutar, **Simpan video** (MP4 atau WebM sesuai peramban) dan **Ambil ulang**.
+Tidak ada unggahan otomatis atau akses kamera perangkat. Hentikan rekaman saat halaman
+disembunyikan dan lepaskan mikrofon saat selesai atau keluar.
 Renderer mengambil frame WebGL setelah render; layar video eksternal berbasis iframe tidak
-termasuk berkas foto. Jangan mengaktifkan `preserveDrawingBuffer` secara global. Saat tutup,
+termasuk berkas foto atau video. Jangan mengaktifkan `preserveDrawingBuffer` secara global. Saat tutup,
 pulihkan avatar/kamera permainan dan bebaskan URL pratinjau.
 Untuk penumpang, letakkan tombol **Selfie penumpang** di sebelah tombol turun. Kamera mengikuti
 kursi atau posisi berdiri di belakang jip. Tutup kamera untuk kembali ke perjalanan. Pengemudi

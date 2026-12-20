@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { addAfterEffect, useFrame, useThree } from "@react-three/fiber";
 import { useHud } from "@/state/hud-store";
 import { usePhoto } from "./photo-store";
+import { cancelVideo, recordVideoFrame } from "./video";
 import { photoCrop } from "./photo-camera";
 
 /** Copy immediately after rendering, without retaining every WebGL drawing buffer. */
@@ -24,13 +25,9 @@ export function PhotoCapture() {
     let handled = -1;
     const dispose = addAfterEffect(() => {
       const state = usePhoto.getState();
-      if (
-        useHud.getState().sheet !== "camera" ||
-        !state.ready ||
-        !state.busy ||
-        handled === state.request
-      )
-        return;
+      if (useHud.getState().sheet !== "camera" || !state.ready) return;
+      if (state.recorder) return recordVideoFrame(gl.domElement);
+      if (!state.busy || handled === state.request) return;
       handled = state.request;
       const request = state.request;
       const finish = (blob: Blob | null) => {
@@ -70,6 +67,7 @@ export function PhotoCapture() {
     });
     return () => {
       dispose();
+      cancelVideo();
       if (originalZoom.current !== null) {
         camera.zoom = originalZoom.current;
         camera.updateProjectionMatrix();

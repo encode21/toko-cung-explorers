@@ -120,7 +120,8 @@
   background: #1a262b;
   cursor: default;
 }
-.photo-camera-frame img {
+.photo-camera-frame img,
+.photo-camera-frame video {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -135,7 +136,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
 }
 .photo-camera-actions .game-button {
   display: flex;
@@ -154,6 +155,72 @@
 .game-photo-sheet .photo-camera-actions .photo-save {
   background: #39bedc;
   color: #134e63;
+}
+.photo-walk {
+  position: absolute;
+  z-index: 2;
+  left: max(env(safe-area-inset-left), 3%);
+  bottom: max(env(safe-area-inset-bottom), 14%);
+  display: grid;
+  place-items: center;
+  width: clamp(86px, 24vh, 120px);
+  aspect-ratio: 1;
+  padding: 0;
+  color: #fffdf5;
+  background: #10273366;
+  border: 2px solid #fffdf5aa;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+}
+.photo-walk span {
+  display: grid;
+  place-items: center;
+  width: 45%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #102733aa;
+  border: 2px solid #fffdf5;
+  pointer-events: none;
+}
+.game-photo-sheet .photo-mic[aria-pressed="true"] {
+  background: #ffa415;
+  color: #573b1f;
+}
+.photo-duration,
+.photo-video {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  background: #b92338;
+  border: 2px solid #fffdf5;
+  border-radius: 24px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 800;
+  min-height: 44px;
+}
+.photo-video[data-recording="true"] {
+  min-height: 58px;
+}
+.photo-duration {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  background: #131b20c9;
+  border: 0;
+  min-height: 28px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.photo-duration::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: #ff445d;
+  border-radius: 50%;
 }
 .photo-shutter {
   display: grid;
@@ -212,6 +279,16 @@
   }
   .photo-camera-hint {
     font-size: 10px;
+  }
+}
+@media (max-height: 340px) {
+  .photo-camera-actions {
+    gap: 6px;
+    top: 53%;
+  }
+  .photo-shutter {
+    width: 56px;
+    height: 56px;
   }
 }
 @media (max-width: 600px) {

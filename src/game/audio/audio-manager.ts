@@ -84,6 +84,23 @@ export function audioBus(category: AudioCategory) {
   }
   return bus;
 }
+/** Tap the post-volume mix for local clips. Narration never goes to the speakers. */
+export function videoAudio(mic?: MediaStream) {
+  const ctx = ensureAudioContext();
+  audioBus("sfx");
+  const output = ctx.createMediaStreamDestination();
+  const voice = mic && ctx.createMediaStreamSource(mic);
+  master!.connect(output);
+  voice?.connect(output);
+  return {
+    track: output.stream.getAudioTracks()[0]!,
+    disconnect() {
+      master!.disconnect(output);
+      voice?.disconnect();
+    },
+  };
+}
+
 /** Temporarily isolate the showroom from outdoor audio without changing saved settings. */
 export function setWorldAudioQuiet(quiet: boolean) {
   if (worldQuiet === quiet) return;

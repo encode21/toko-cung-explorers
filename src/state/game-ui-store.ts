@@ -28,11 +28,11 @@ export const doorWalkActive = () => {
   const s = useGameUi.getState();
   return s.storeWalk || s.warungWalk || s.clubWalk || s.showroomWalk !== null;
 };
-export const gameUiBlocked = () => {
+export const gameUiBlocked = (allowedPanels = 0) => {
   const s = useGameUi.getState();
   return (
     s.portrait ||
-    s.panels > 0 ||
+    s.panels > allowedPanels ||
     s.traveling ||
     s.storeIntro ||
     s.storeWalk ||

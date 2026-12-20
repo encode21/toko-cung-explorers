@@ -158,7 +158,7 @@ import { stickDrive } from "@/game/player/stick-drive";
 import { useControls } from "@/game/player/control-state";
 import { useGame, type NearbyTarget } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
-import { usePhoto } from "@/game/photo/photo-store";
+import { usePhoto, usePhotoWalk } from "@/game/photo/photo-store";
 import { BROMO_SEATS, isBromoSeat } from "@/game/bromo/places";
 import { MOUNTAIN_SEATS } from "@/game/mountain/seats";
 import { MountainSummitBoard } from "@/game/mountain/MountainSummitBoard";
@@ -896,17 +896,27 @@ export function Player() {
     }
     const { inside: warungRoom, serviceView } = useWarung.getState();
     const overlayLocked = gameUiBlocked() || game.overlay !== "none";
-    const locked =
+    const movementBlocked =
       !useChannels.getState().playing ||
       useDungeon.getState().transition ||
-      overlayLocked ||
       editFloor !== null ||
-      sheetLocked ||
       (warungRoom !== null && serviceView) ||
       recovering ||
       !!useMountain.getState().flight ||
       carried ||
       !!race;
+    const locked = movementBlocked || overlayLocked || sheetLocked;
+    // Only the camera's own stick can bypass its modal lock. All normal shortcuts stay blocked.
+    const photoWalk =
+      !movementBlocked &&
+      !flying &&
+      !game.sitting &&
+      game.overlay === "none" &&
+      useHud.getState().sheet === "camera" &&
+      !useHud.getState().principalPanel &&
+      !gameUiBlocked(1) &&
+      !usePhoto.getState().preview &&
+      !usePhoto.getState().busy;
     // DEV/world teleports must move the rigidbody — zustand playerPos alone is display sync.
     if (game.pendingTeleport) {
       cancelSocialPoseOnMove();
@@ -1676,6 +1686,11 @@ export function Player() {
       }
     }
 
+    if (photoWalk) {
+      const stick = usePhotoWalk.getState();
+      move.addScaledVector(right, stick.x).addScaledVector(forward, stick.y);
+    }
+
     // The editor owns its joystick and consumes all normal gameplay shortcuts.
     const design = editFloor === null ? null : useHomeDesign.getState();
     const ui = useGameUi.getState();
@@ -1840,11 +1855,12 @@ export function Player() {
       : mouse.active
         ? Math.abs(mouse.throttle)
         : 0;
-    const analog =
-      move.lengthSq() > 0 && !k.forward && !k.back && !k.left && !k.right
+    const analog = photoWalk
+      ? Math.min(1, move.length())
+      : move.lengthSq() > 0 && !k.forward && !k.back && !k.left && !k.right
         ? Math.min(1, dragIntensity)
         : 1;
-    const running = k.run || (touch.active && touch.running);
+    const running = !photoWalk && (k.run || (touch.active && touch.running));
     let speed =
       (running ? RUN : WALK) * (touch.active && touch.running ? 1 : Math.max(0.25, analog));
     const wp = rb.translation();
@@ -2172,7 +2188,7 @@ export function Player() {
         !airborne &&
         !sitting &&
         !recovering &&
-        (!locked || editorWalk || guidedWalkSpeed > 0),
+        (!locked || editorWalk || photoWalk || guidedWalkSpeed > 0),
     );
     stepPosition.current = { x: footPos.x, z: footPos.z };
     if (travel > 0) {
@@ -2188,7 +2204,7 @@ export function Player() {
       !moving ||
       !grounded ||
       recovering ||
-      (locked && !editorWalk && guidedWalkSpeed === 0) ||
+      (locked && !editorWalk && !photoWalk && guidedWalkSpeed === 0) ||
       delta >= 0.15
     ) {
       stepPhase.current = 0;
@@ -2310,6 +2326,7 @@ export function Player() {
           onFoot && !carried && !flying && !recovering,
         );
     }
+    const photoActive = useHud.getState().sheet === "camera";
     // Rumah has a close orbit entirely inside its solid shell.
     if (isHomeRoom(p.x, p.z)) {
       if (editFloor !== null) {
@@ -2338,6 +2355,7 @@ export function Player() {
           ? rendered
           : p; // A seat change or teleport can still have the previous render pose.
       updateRoomCamera(focus, delta, homeCameraBounds, tvView?.focus);
+      if (photoActive) aimPhoto(focus, visual.current?.rotation.y ?? 0);
       return;
     }
     if (warungRoom) {
@@ -2361,6 +2379,7 @@ export function Player() {
         return;
       }
       updateRoomCamera(p, delta, warungCameraBounds.current);
+      if (photoActive) aimPhoto(p, visual.current?.rotation.y ?? 0);
       return;
     }
 
@@ -2576,16 +2595,21 @@ export function Player() {
       camera.rotateX(Math.cos(hitAge * 80) * amount * 0.5);
     }
 
-    const photoActive = useHud.getState().sheet === "camera";
     if (crater && !locked && !photoActive && !avatarAnimation.current && !danceFor(connectionId))
       gaze.set(viewPitch, crater);
-    if (photoActive) aimPhoto(p, visual.current?.rotation.y ?? 0);
 
     if (useBromoTrip.getState().panorama && !photoActive) {
       camera.position.set(-5590, 1263, -9620);
       camera.lookAt(-5540, 884, -5670);
     }
     applyPrologCamera(camera);
+    if (photoActive) {
+      // Track the rendered avatar between physics steps, keeping the orbit ready for close.
+      const rendered = visual.current?.parent?.position;
+      const origin =
+        rendered && rendered.distanceToSquared(v.focus.set(p.x, p.y, p.z)) < 1 ? rendered : p;
+      aimPhoto(origin, visual.current?.rotation.y ?? 0);
+    }
 
     let best: NearbyTarget | null = null;
     let bestDist = Infinity;

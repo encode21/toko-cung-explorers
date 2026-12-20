@@ -10,6 +10,9 @@ export function localSelfie(): SelfieAim | null {
     : null;
 }
 
+// Keep stick updates off the camera panel's render path.
+export const usePhotoWalk = create(() => ({ x: 0, y: 0 }));
+
 interface PhotoState {
   mode: PhotoMode;
   zoom: number;
@@ -19,7 +22,9 @@ interface PhotoState {
   ready: boolean;
   busy: boolean;
   request: number;
-  image: string | null;
+  preview: string | null;
+  format: "png" | "mp4" | "webm";
+  recorder: "starting" | "recording" | "stopping" | null;
   error: string | null;
   reset: () => void;
   setMode: (mode: PhotoMode) => void;
@@ -39,10 +44,12 @@ export const usePhoto = create<PhotoState>((set, get) => ({
   ready: false,
   busy: false,
   request: 0,
-  image: null,
+  preview: null,
+  format: "png",
+  recorder: null,
   error: null,
   reset: () => {
-    revoke(get().image);
+    revoke(get().preview);
     set({
       mode: "selfie",
       zoom: 1,
@@ -50,22 +57,24 @@ export const usePhoto = create<PhotoState>((set, get) => ({
       pitch: 0,
       ready: false,
       busy: false,
-      image: null,
+      preview: null,
+      format: "png",
+      recorder: null,
       error: null,
       request: get().request + 1,
     });
   },
   setMode: (mode) => {
-    if (get().busy || get().image) return;
+    if (get().busy || get().preview) return;
     set({ mode, yaw: 0, pitch: 0, ready: false, error: null });
   },
   setZoom: (zoom) => {
-    if (get().busy || get().image || !Number.isFinite(zoom)) return;
+    if (get().busy || get().preview || !Number.isFinite(zoom)) return;
     set({ zoom: Math.max(0.5, Math.min(2, zoom)), ready: false });
   },
   aim: (x, y) => {
     const s = get();
-    if (s.busy || s.image) return;
+    if (s.busy || s.preview) return;
     const limit = s.mode === "selfie" ? 1.15 : Math.PI;
     set({
       yaw: Math.max(-limit, Math.min(limit, s.yaw + x)),
@@ -75,19 +84,19 @@ export const usePhoto = create<PhotoState>((set, get) => ({
   },
   shoot: () => {
     const s = get();
-    if (!s.ready || s.busy || s.image) return;
+    if (!s.ready || s.busy || s.preview || s.recorder) return;
     set({ busy: true, error: null, request: s.request + 1 });
   },
   finish: (request, blob) => {
     if (!get().busy || get().request !== request) return;
     set({
       busy: false,
-      image: blob ? URL.createObjectURL(blob) : null,
+      preview: blob ? URL.createObjectURL(blob) : null,
       error: blob ? null : "Foto belum berhasil diambil. Coba lagi, ya.",
     });
   },
   retake: () => {
-    revoke(get().image);
-    set({ image: null, error: null, ready: false });
+    revoke(get().preview);
+    set({ preview: null, format: "png", error: null, ready: false });
   },
 }));

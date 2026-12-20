@@ -212,6 +212,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **20 Desember 2026** — Kamera penumpang mendukung video lokal dengan suara game dan mikrofon opsional, termasuk saat kendaraan bergerak. Pengemudi tetap mengendalikan kendaraan. Joystick kamera dan WASD hanya untuk pemain yang berjalan. Uji `node scripts/check-photo-camera.mjs` dan `npm run check:mobil`. Tidak ada perubahan server.
+
 - **20 Desember 2026** — Tombol kamera penumpang mengikuti posisi kursi, termasuk tempat berdiri di belakang jip. HP dan tongsis hanya tampil bagi pemain lain saat Selfie. Lihat [panduan kamera](../style-game.md). Uji dengan `node scripts/check-photo-camera.mjs`, `node --import tsx scripts/check-selfie-stick.mjs` dan perjalanan dua pemain.
 - **20 Desember 2026** — Pemuatan Bromo bertahap, alokasi kedatangan Malang oleh WorldVehicles dan WorldBromo, parkir Jemplang bertambah dari 6 ke 16 petak di luar sewa. NPC jalan kota, tol dan konvoi jip memberi ruang saat pemain mundur dan menunggu setelah kontak. Rilis backend sebelum klien. Uji `tests/traffic.test.mjs`, `tests/bromo-parking.test.mjs`, `WorldMobilityTest` dan `node scripts/check-gang-drive-browser.mjs --bromo --toll`.
 

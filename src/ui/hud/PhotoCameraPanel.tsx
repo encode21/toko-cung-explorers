@@ -1,26 +1,96 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, House, RotateCcw, SwitchCamera, X } from "lucide-react";
+import {
+  Download,
+  House,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Square,
+  SwitchCamera,
+  Video,
+  X,
+} from "lucide-react";
 import { GameButton, GameIconButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { useHud } from "@/state/hud-store";
 import { usePhoto } from "@/game/photo/photo-store";
+import { cancelVideo, startVideo, stopVideo } from "@/game/photo/video";
+import { PhotoWalk } from "./PhotoWalk";
 import "./photo-camera.css";
+
+function RecordingTime() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    const timer = window.setInterval(
+      () => setSeconds(Math.floor((performance.now() - start) / 1000)),
+      500,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span className="photo-duration">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
+}
 
 export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } = {}) {
   const photo = usePhoto();
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const [saveError, setSaveError] = useState(false);
+  const [mic, setMic] = useState(false);
+  const video = photo.format !== "png";
+  const recording = photo.recorder === "recording";
+  const pending = photo.recorder === "starting" || photo.recorder === "stopping";
   useEffect(() => {
     usePhoto.getState().reset();
-    return () => usePhoto.getState().reset();
+    const hide = () => {
+      if (!document.hidden) return;
+      if (usePhoto.getState().recorder === "starting") cancelVideo();
+      else stopVideo();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      cancelVideo();
+      usePhoto.getState().reset();
+    };
   }, []);
+  let hint = passenger
+    ? "Geser bingkai untuk mengatur sudut kamera"
+    : "Joystick atau WASD untuk jalan · Geser bingkai untuk membidik";
+  if (saveError) hint = "Belum tersimpan. Coba simpan lagi.";
+  else if (photo.error) hint = photo.error;
+  else if (photo.preview)
+    hint = video ? "Video siap diputar atau disimpan." : "Foto siap! Simpan momenmu.";
+  else if (photo.recorder === "starting") hint = "Menyiapkan rekaman…";
+  else if (photo.recorder === "stopping") hint = "Memproses video…";
+  else if (photo.busy) hint = "Memproses foto…";
+  else if (recording) hint = mic ? "Merekam dengan mikrofon" : "Merekam suara game";
   return (
     <GameModal
       title="Kamera"
       className="game-photo-sheet"
       bodyClassName="photo-camera-body"
-      onClose={() => useHud.getState().setSheet(passenger ? null : "phone")}
-      closeLabel={passenger ? "Tutup kamera" : "Home handphone"}
-      closeIcon={passenger ? <X aria-hidden /> : <House aria-hidden />}
+      headerAccessory={
+        !photo.preview && (
+          <GameIconButton
+            label={mic ? "Matikan mikrofon untuk video" : "Pakai mikrofon untuk video"}
+            aria-pressed={mic}
+            className="photo-mic"
+            disabled={!!photo.recorder || photo.busy}
+            onClick={() => setMic(!mic)}
+          >
+            {mic ? <Mic aria-hidden /> : <MicOff aria-hidden />}
+          </GameIconButton>
+        )
+      }
+      onClose={() => {
+        if (recording) return stopVideo();
+        if (photo.recorder !== "stopping") useHud.getState().setSheet(passenger ? null : "phone");
+      }}
+      closeLabel={recording ? "Selesai merekam" : passenger ? "Tutup kamera" : "Home handphone"}
+      closeIcon={passenger || recording ? <X aria-hidden /> : <House aria-hidden />}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         requestAnimationFrame(() => {
@@ -36,7 +106,7 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
         <button
           type="button"
           aria-pressed={photo.mode === "selfie"}
-          disabled={photo.busy || !!photo.image}
+          disabled={photo.busy || pending || !!photo.preview}
           onClick={() => photo.setMode("selfie")}
         >
           Selfie
@@ -44,20 +114,20 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
         <button
           type="button"
           aria-pressed={photo.mode === "rear"}
-          disabled={photo.busy || !!photo.image}
+          disabled={photo.busy || pending || !!photo.preview}
           onClick={() => photo.setMode("rear")}
         >
           Kamera Belakang
         </button>
       </div>
       <div
-        className={`photo-camera-frame ${photo.image ? "has-photo" : ""}`}
+        className={`photo-camera-frame ${photo.preview ? "has-photo" : ""}`}
         data-photo-frame
         role="group"
-        tabIndex={photo.image ? -1 : 0}
+        tabIndex={photo.preview ? -1 : 0}
         aria-label="Bingkai foto. Geser atau gunakan tombol panah untuk mengatur arah kamera."
         onPointerDown={(e) => {
-          if (photo.image || photo.busy || e.button !== 0) return;
+          if (photo.preview || photo.busy || e.button !== 0 || drag.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         }}
@@ -94,13 +164,20 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
           photo.aim(...step);
         }}
       >
-        {photo.image && <img src={photo.image} alt="Hasil foto di Toko Cung" />}
+        {photo.preview &&
+          (video ? (
+            <video src={photo.preview} aria-label="Pratinjau video" controls playsInline />
+          ) : (
+            <img src={photo.preview} alt="Hasil foto di Toko Cung" />
+          ))}
+        {recording && <RecordingTime />}
         <i />
         <i />
         <i />
         <i />
       </div>
-      {!photo.image && (
+      {!passenger && !photo.preview && <PhotoWalk />}
+      {!photo.preview && (
         <div className="photo-camera-zoom" role="group" aria-label="Zoom kamera">
           {[0.5, 1, 2].map((zoom) => (
             <button
@@ -117,15 +194,15 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
         </div>
       )}
       <div className="photo-camera-actions">
-        {photo.image ? (
+        {photo.preview ? (
           <>
             <GameButton
               className="photo-save"
               onClick={() => {
                 try {
                   const link = document.createElement("a");
-                  link.href = photo.image!;
-                  link.download = `toko-cung-${photo.mode}-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+                  link.href = photo.preview!;
+                  link.download = `toko-cung-${photo.mode}-${new Date().toISOString().replace(/[:.]/g, "-")}.${photo.format}`;
                   document.body.appendChild(link);
                   link.click();
                   link.remove();
@@ -135,7 +212,7 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
               }}
             >
               <Download aria-hidden />
-              Simpan foto
+              {video ? "Simpan video" : "Simpan foto"}
             </GameButton>
             <GameButton
               onClick={() => {
@@ -151,32 +228,42 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
           <>
             <GameIconButton
               label={photo.mode === "selfie" ? "Ganti ke kamera belakang" : "Ganti ke selfie"}
-              disabled={photo.busy}
+              disabled={photo.busy || pending}
               onClick={() => photo.setMode(photo.mode === "selfie" ? "rear" : "selfie")}
             >
               <SwitchCamera aria-hidden />
             </GameIconButton>
+            {!photo.recorder && (
+              <button
+                type="button"
+                className="photo-shutter"
+                aria-label="Ambil foto"
+                disabled={!photo.ready || photo.busy}
+                onClick={photo.shoot}
+              >
+                <span />
+              </button>
+            )}
             <button
               type="button"
-              className="photo-shutter"
-              aria-label="Ambil foto"
-              disabled={!photo.ready || photo.busy}
-              onClick={photo.shoot}
+              className="photo-video"
+              data-recording={recording}
+              aria-label={recording ? "Hentikan rekaman" : "Rekam video"}
+              disabled={pending || (!recording && (!photo.ready || photo.busy))}
+              onClick={() => (recording ? stopVideo() : void startVideo(mic))}
             >
-              <span />
+              {recording ? (
+                <Square fill="currentColor" size={16} aria-hidden />
+              ) : (
+                <Video size={18} aria-hidden />
+              )}
+              {recording ? "Stop" : "Rekam"}
             </button>
           </>
         )}
       </div>
       <p className="photo-camera-hint" role="status" aria-live="polite">
-        {saveError
-          ? "Foto belum tersimpan. Coba tombol Simpan foto lagi."
-          : (photo.error ??
-            (photo.image
-              ? "Foto siap! Simpan momenmu."
-              : photo.busy
-                ? "Memproses foto…"
-                : "Geser untuk mengatur sudut · Pilih 0,5× untuk foto lebih luas"))}
+        {hint}
       </p>
     </GameModal>
   );
