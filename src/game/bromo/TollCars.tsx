@@ -10,6 +10,7 @@ import { trafficVehicles } from "../traffic/traffic-runtime";
 import { VehicleModel } from "../traffic/VehicleModel";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { renderedVehicles } from "../vehicles/runtime";
+import { BAY_HEADWAY, nearLot } from "./jemplang-parking";
 import { elevation, inBromo } from "./model";
 import { pakisBar, TOLL_LOOP, tollCarAt, tollCars, tollTravel } from "./toll-cars";
 
@@ -41,7 +42,7 @@ export function TollCars() {
       state.scan = clock.elapsedTime + 0.5;
       const closest = tollCars
         .map((car, i) => {
-          const p = tollCarAt(travel(i), car.inner);
+          const p = tollCarAt(travel(i), car.inner, car.bay);
           return [i, Math.hypot(p.x - px, p.z - pz)] as const;
         })
         .filter(([, d]) => d < REACH)
@@ -63,9 +64,10 @@ export function TollCars() {
     pakisBar.npc = false;
     const shown = slots.filter((i) => i !== undefined);
     for (const i of shown) {
-      const { inner } = tollCars[i]!;
+      const { inner, bay } = tollCars[i]!;
       const t = travel(i),
-        p = tollCarAt(t, inner);
+        p = tollCarAt(t, inner, bay);
+      const parking = nearLot(p);
       const fx = Math.sin(p.yaw),
         fz = Math.cos(p.yaw);
       let pace = 1;
@@ -79,9 +81,11 @@ export function TollCars() {
       for (const j of shown)
         if (j !== i) {
           const gap = (travel(j) - t + TOLL_LOOP) % TOLL_LOOP;
-          if (gap < 2.2) pace = 0;
+          const headway = parking ? (bay === tollCars[j]!.bay ? BAY_HEADWAY : 6) : 2.2;
+          if (gap < headway) pace = 0;
         }
-      lag[i] = pace < 1 ? lag[i]! + (1 - pace) * dt : Math.max(0, lag[i]! - 0.12 * dt);
+      if (pace < 1) lag[i] = lag[i]! + (1 - pace) * dt;
+      else if (!parking) lag[i] = Math.max(0, lag[i]! - 0.12 * dt);
       const front = elevation(p.x + fx * 1.4, p.z + fz * 1.4),
         rear = elevation(p.x - fx * 1.4, p.z - fz * 1.4);
       near.set(i, {

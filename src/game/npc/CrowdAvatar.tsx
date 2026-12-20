@@ -25,7 +25,10 @@ export function CrowdAvatar({
   speed,
   dance,
   groundToWorld,
-}: Pick<AvatarV2Props, "animation" | "speed" | "dance" | "groundToWorld"> & { avatarId: string }) {
+  sportPose,
+}: Pick<AvatarV2Props, "animation" | "speed" | "dance" | "groundToWorld" | "sportPose"> & {
+  avatarId: string;
+}) {
   const asset = useGLTF(URL);
   const rig = useMemo(() => {
     const scene = new Group();
@@ -69,6 +72,7 @@ export function CrowdAvatar({
     }
     active.current.timeScale = name.endsWith("Walk") ? Math.max(0.7, pace / 4.2) : 1;
     rig.mixer.update(step);
+    sportPose?.(rig.scene);
     rig.scene.position.y =
       groundToWorld && rig.world.y > -5 && name !== "Sit"
         ? Math.max(0, avatarSurfaceY(rig.world) - rig.world.y)

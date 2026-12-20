@@ -2,4 +2,4 @@ Horse | LostBoyz2078
 https://sketchfab.com/3d-models/horse-771b557e626e46eeb15ddd5f168498e7
 CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
 
-Toko Cung World · Skala 0,4, tekstur 512 px, tanpa normal map, kompresi meshopt. horse-rider.glb tetap berskeleton untuk tunggangan; horse.glb dan horse-grey.glb adalah pose diam dengan warna vertex untuk kuda yang menunggu. Tetap berlisensi CC BY-NC 4.0 (nonkomersial).
+Toko Cung World · Skala 0,4, tekstur 512 px, tanpa normal map, kompresi meshopt. Kuda pajangan, tunggangan pemain dan tunggangan wisatawan NPC memakai horse-rider.glb dengan rangka dan tekstur yang sama. horse.glb dan horse-grey.glb adalah salinan pose diam dengan warna vertex yang tidak lagi ditampilkan. Tetap berlisensi CC BY-NC 4.0 (nonkomersial).

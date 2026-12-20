@@ -8,6 +8,9 @@ import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import type { OutdoorPart } from "../world/OutdoorBatch";
 import { grassGeometry } from "../world/natural-grass-geometry";
 import { JeepFleet } from "./JeepFleet";
+import { Horse } from "./HorseRide";
+import { horseGround } from "./horse";
+import { HORSE_URL } from "./saddle";
 import { useAsset } from "./asset";
 import { parked, postBuildings, postZ, tables, trackStalls } from "./places";
 import { atStop, spot } from "./track";
@@ -22,14 +25,12 @@ const at = ([x, z, ry, lift = 0]: Place, scale = 1): OutdoorPart => ({
   color: "#fff",
 });
 
+useGLTF.preload(HORSE_URL);
 for (const name of [
   "booth",
   "edelweiss",
   "gate",
   "homestay",
-  "horse",
-  "horse-grey",
-  "horse-rider",
   "house",
   "house-blue",
   "jeep",
@@ -291,6 +292,21 @@ const building = Object.fromEntries(
     [{ p: [x, 850, postZ], s: [1, 1, 1], color: "#fff" }] as OutdoorPart[],
   ]),
 ) as Record<(typeof postBuildings)[number][0], OutdoorPart[]>;
+/** Keep the very same textured tack and coat as the paid ride. */
+function WaitingHorses({ places }: { places: Place[] }) {
+  const cx = useGame((s) => Math.round(s.playerPos[0] / 50) * 50),
+    cz = useGame((s) => Math.round(s.playerPos[2] / 50) * 50);
+  return places.map(([x, z, yaw], i) => {
+    if (Math.hypot(x - cx, z - cz) > 160) return null;
+    const { y, pitch } = horseGround(x, z, yaw, 0);
+    return (
+      <group key={i} position={[x, y, z]} rotation={new T.Euler(-pitch, yaw, 0, "YXZ")}>
+        <Horse />
+      </group>
+    );
+  });
+}
+
 export function BromoProps() {
   const set = useMemo(layout, []);
   const placed = useMemo(() => {
@@ -321,8 +337,6 @@ export function BromoProps() {
       homes: set.homes.map(list),
       stalls: list(set.stalls),
       orange: list(set.orange),
-      bays: list(set.ponies.filter((_, i) => i % 3)),
-      greys: list(set.ponies.filter((_, i) => i % 3 === 0)),
       kiosks: list(set.kiosks),
       gates: list(set.gates),
       booths: list(set.booths),
@@ -352,8 +366,7 @@ export function BromoProps() {
           <Copies key={name} asset={name} items={building[name]} />
         ))}
         <JeepFleet />
-        <Copies asset="horse" items={placed.bays} distance={350} />
-        <Copies asset="horse-grey" items={placed.greys} distance={350} />
+        <WaitingHorses places={set.ponies} />
         <Copies asset="scrub" items={set.scrub} distance={190} />
         <Copies asset="edelweiss" items={set.flowers} distance={110} />
         <MountainNatureBatch

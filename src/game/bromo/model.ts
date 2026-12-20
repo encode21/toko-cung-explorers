@@ -1,4 +1,5 @@
 import roads from "./roads.json" with { type: "json" };
+import { detailCrater } from "./crater-relief.ts";
 import { bump, stone } from "./track.ts";
 import type { RidePose, RideVehicle } from "../vehicles/model";
 import { useToll, type BoothId } from "./toll.ts";
@@ -78,7 +79,8 @@ export function atPost(x: number, z: number) {
 let heights: Uint16Array | undefined;
 export function setHeightData(data: ArrayBuffer) {
   if (data.byteLength !== 901 * 1351 * 2) throw new Error("Medan Bromo tidak lengkap.");
-  heights = new Uint16Array(data);
+  heights = new Uint16Array(data.slice(0));
+  detailCrater(heights);
 }
 export async function loadBromo() {
   if (heights) return;

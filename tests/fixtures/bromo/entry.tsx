@@ -1,6 +1,10 @@
 // Free-camera stills of Bromo: window.bromoView([x, above ground, z], [x, above ground, z])
-import { Suspense, useEffect, useRef, useState } from "react";
-import type { Group } from "three";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Vector3, type Group } from "three";
+import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
+import { vent } from "@/game/bromo/crater-relief";
+import { useMouseDrive } from "@/game/player/useMouseDrive";
+import { consumeTouchLook } from "@/game/player/touch-drive";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
@@ -16,7 +20,7 @@ import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { TollGate } from "@/game/bromo/TollGate";
 import { obstacles, rocks } from "@/game/bromo/track";
 import { rockContact } from "@/game/bromo/rock-contact";
-import { film, horseRide, startRide } from "@/game/bromo/horse";
+import { film, horseRide, startRide, touristAt } from "@/game/bromo/horse";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { TOLL_STOP } from "@/game/bromo/toll";
 import { BROMO_SEATS } from "@/game/bromo/places";
@@ -48,9 +52,41 @@ if (preset && !query.has("worldTime")) window.sceneTime?.setWorldTime(preset[2] 
 const ground = ([x, y, z]: Point): Point => [x, elevation(x, z) + y, z];
 let eye: Point = [-5600, 1263, -9640],
   target: Point = [-5540, 884, -5670];
+const lookout = name === "tengok-kawah" || name === "menengadah";
+const visitor: Point = [-5446, 0, -5713];
+// Same input, orbit and head pose as walking, with a fixed stance at the safe side of the fence.
+function Lookout() {
+  useMouseDrive();
+  const [x, y, z] = ground(visitor);
+  const back = useMemo(() => new Vector3(x - vent.x, 0, z - vent.z).normalize(), [x, z]);
+  const focus = useMemo(() => new Vector3(), []);
+  const gaze = useMemo(createCraterGaze, []);
+  const pitch = useRef(name === "menengadah" ? -0.8 : 1.13);
+  useFrame(gaze.restore, -2);
+  useFrame(({ camera }) => {
+    const strength = craterLook(x, z);
+    pitch.current = craterPitch(pitch.current + 0.0042 * consumeTouchLook().y, strength);
+    const peek = craterOrbit(
+      camera.position,
+      focus.set(x, y + 1.25, z),
+      back,
+      pitch.current,
+      5.6,
+      strength,
+    );
+    camera.lookAt(focus.addScaledVector(back, -peek));
+    if (pitch.current < 0) camera.rotateX(-pitch.current);
+    gaze.set(pitch.current, strength);
+  }, -1);
+  return (
+    <group position={[x, y, z]} rotation-y={Math.atan2(-back.x, -back.z)}>
+      <ExplorerAvatar config={avatarFromSeed("lookout")} sportPose={gaze.apply} />
+    </group>
+  );
+}
 function Camera() {
   useFrame(({ camera, gl }) => {
-    if (!useBromoTrip.getState().horse) {
+    if (!lookout && !useBromoTrip.getState().horse) {
       camera.position.set(...eye);
       camera.lookAt(...target);
     }
@@ -161,7 +197,9 @@ if (driving) {
 }
 /** Stand beside the convoy jeep that is closest to the savanna bend. */
 function convoyEye(): [Point, Point] {
-  const spots = convoy.map((jeep) => convoyAt(convoyTravel(jeep, mobilityNow() / 1000 + 3)));
+  const spots = convoy.map((jeep) =>
+    convoyAt(convoyTravel(jeep, mobilityNow() / 1000 + 3), jeep.bay),
+  );
   const p = spots.reduce((a, b) =>
     Math.hypot(a.x + 3900, a.z + 4500) < Math.hypot(b.x + 3900, b.z + 4500) ? a : b,
   );
@@ -174,7 +212,9 @@ function convoyEye(): [Point, Point] {
 }
 /** Stand ahead of the toll car that will be closest to `z` when the still is taken. */
 function tollEye(z: number): [Point, Point] {
-  const spots = tollCars.map((c) => tollCarAt(tollTravel(c, mobilityNow() / 1000 + 5), c.inner));
+  const spots = tollCars.map((c) =>
+    tollCarAt(tollTravel(c, mobilityNow() / 1000 + 5), c.inner, c.bay),
+  );
   const p = spots.reduce((a, b) => (Math.abs(a.z - z) < Math.abs(b.z - z) ? a : b));
   const at = (ahead: number, side: number, up: number): Point => [
     p.x + ahead * Math.sin(p.yaw) + side * Math.cos(p.yaw),
@@ -265,14 +305,18 @@ const qa = {
 Object.assign(window, qa);
 if (preset && !driving) {
   const [from, to] = preset;
-  if (climbing) rockView();
+  if (lookout) useGame.setState({ playerPos: ground(visitor), pendingTeleport: null });
+  else if (name === "kuda-wisata") {
+    const { x, z, yaw } = touristAt(0, mobilityNow() / 1000 + 3);
+    qa.bromoView([x + 6 * Math.cos(yaw), 1.7, z - 6 * Math.sin(yaw)], [x, 1.35, z]);
+  } else if (climbing) rockView();
   else if (typeof to === "number") qa.bromoRide(to, name.startsWith("kuda-turun"));
   else if (from && to) qa.bromoView(from, to);
   else if (name.startsWith("mobil-")) qa.bromoView(...tollEye(name === "mobil-tol" ? 2800 : 900));
   else qa.bromoView(...(name === "konvoi" ? convoyEye() : qa.bromoObstacle(name)));
 }
 createRoot(document.getElementById("root")!).render(
-  <Canvas shadows dpr={1} camera={{ fov: 58, near: 0.1, far: 28500 }}>
+  <Canvas className="world-viewport" shadows dpr={1} camera={{ fov: 58, near: 0.1, far: 28500 }}>
     <color attach="background" args={["#b8d5e8"]} />
     <fog attach="fog" args={["#b8d5e8", 1000, 21200]} />
     <SceneEnvironment outdoor />
@@ -283,6 +327,7 @@ createRoot(document.getElementById("root")!).render(
     <Suspense fallback={null}>
       <Physics paused>
         <BromoScene />
+        {lookout && <Lookout />}
         <Jeep />
         <Tap />
         <Guests />

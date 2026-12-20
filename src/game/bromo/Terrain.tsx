@@ -15,6 +15,7 @@ import {
   routes,
   type Point,
 } from "./model";
+import { volcanicAsh } from "./crater-relief";
 import { sandMoisture, shadeRoad, shadeSand, shadeTrack } from "./sand-material";
 import { currentWeather } from "../weather/store";
 import { sandWetness } from "./sand-weather";
@@ -162,6 +163,7 @@ function Tile({ x, z }: { x: number; z: number }) {
   const tile = useMemo(() => ground(x, z, 50, 50, 10), [x, z]);
   const forest = mountainTexture("ground"),
     rock = mountainTexture("rock");
+  const byCrater = Math.hypot(x + 5660, z + 5680) < 870;
   const material = useMemo(() => {
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 });
     mat.onBeforeCompile = (shader) => {
@@ -184,13 +186,15 @@ function Tile({ x, z }: { x: number; z: number }) {
         vec3 r=mix(mix(texture2D(stone,uvGround*.6).rgb,texture2D(stone,uvGround.yx*.13).rgb,.55),vec3(.187),level*.72);
         float grain=mix(mix(1.,.65+dot(e,vec3(1.65)),earthReady),mix(1.,.58+dot(r,vec3(.75)),stoneReady),mineral);
         diffuseColor.rgb *= clamp(grain,.45,1.65);
+        ${byCrater ? volcanicAsh : ""}
         // Wind ripples on level sand, faded out before they alias.
         float ridge=worldPoint.x*4.6+worldPoint.z*2.1+sin(worldPoint.z*.62)*1.7+sin(worldPoint.x*.21)*2.4;
         diffuseColor.rgb *= 1.+.1*sin(ridge)*mineral*level*(1.-smoothstep(.5,1.7,fwidth(ridge)));`,
         );
     };
+    mat.customProgramCacheKey = () => (byCrater ? "bromo-crater" : "bromo-terrain");
     return mat;
-  }, [forest, rock]);
+  }, [forest, rock, byCrater]);
   useEffect(() => () => tile.geometry.dispose(), [tile]);
   useEffect(() => () => material.dispose(), [material]);
   return (

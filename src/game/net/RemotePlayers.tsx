@@ -44,7 +44,9 @@ import { useFrame } from "@react-three/fiber";
 import { isBromoSeat } from "@/game/bromo/places";
 import { isClubSeat } from "@/game/club/venue-layout";
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
-import { Horse, SADDLE } from "@/game/bromo/HorseRide";
+import { Horse } from "@/game/bromo/HorseRide";
+import { sitOnHorse } from "@/game/bromo/saddle";
+import { alignRemoteHorse } from "@/game/bromo/horse";
 import { inMandalika } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import * as THREE from "three";
@@ -106,6 +108,9 @@ function RemoteAvatar({
   const poseAnim = useRef<AvatarAnimation | undefined>(undefined);
   const [outfit, setOutfit] = useState<MountainOutfitId | null>(null);
   const [onLrt, setOnLrt] = useState(false);
+  const riding = useMobility((s) => !!vehicleFor(s.vehicles ?? [], id));
+  const [mounted, setMounted] = useState(false);
+  const mount = useRef<THREE.Group>(null);
   const renderedOutfit = useRef<MountainOutfitId | null>(null);
   const appearance = useMemo(
     () => mountainOutfitAvatar(avatar ?? avatarFromSeed(id), outfit),
@@ -120,6 +125,9 @@ function RemoteAvatar({
     }
     const lrt = !!parseLrtRider(pose?.seatId);
     if (lrt !== onLrt) setOnLrt(lrt);
+    const horse = pose?.anim === "RideBike" && inBromo(pose.x, pose.z) && !riding;
+    if (horse !== mounted) setMounted(horse);
+    if (horse && mount.current && ref.current) alignRemoteHorse(mount.current, ref.current);
   });
   const roleDef = roleById(role);
   const carried = useMobility((s) =>
@@ -131,7 +139,6 @@ function RemoteAvatar({
       ["countdown", "running"].includes(s.round.phase) &&
       s.round.players.some((p) => p.connectionId === id && !p.left),
   );
-  const riding = useMobility((s) => !!vehicleFor(s.vehicles ?? [], id));
   const activeDj = useClub((s) => s.data?.activeDjId === id);
   const driving = useTruckRoom((s) => s.mission?.truck?.driver === id);
   const attach = useCallback(
@@ -157,26 +164,44 @@ function RemoteAvatar({
       >
         {userId && <DungeonParcel playerId={userId} />}
         <group name="CharacterVisual">
-          <BaseAvatarV2
-            playerAvatar
-            avatar={appearance}
-            mountainOutfit={outfit}
-            character={character}
-            speed={gait}
-            animation={poseAnim}
-            dancePlayerId={id}
-            groundToWorld
-          />
+          {mounted ? (
+            <Suspense fallback={null}>
+              <group ref={mount}>
+                <Horse>
+                  <BaseAvatarV2
+                    playerAvatar
+                    avatar={appearance}
+                    character={character}
+                    animation="RideBike"
+                    sportPose={sitOnHorse}
+                    dancePlayerId={id}
+                  />
+                </Horse>
+              </group>
+            </Suspense>
+          ) : (
+            <BaseAvatarV2
+              playerAvatar
+              avatar={appearance}
+              mountainOutfit={outfit}
+              character={character}
+              speed={gait}
+              animation={poseAnim}
+              dancePlayerId={id}
+              groundToWorld
+            />
+          )}
         </group>
-        <Mount id={id} pose={poseAnim} />
         <MountainSummitBoard remoteId={id} />
         <HeldFish remoteId={id} />
-        <PlayerNameBadge
-          name={name}
-          seed={userId ?? id}
-          subtitle={activeDj ? "🎧 DJ · Cung Underground" : `${roleDef.icon} ${roleDef.name}`}
-        />
-        <PlayerChatBubble senderId={id} />
+        <group position-y={mounted ? 1.1 : 0}>
+          <PlayerNameBadge
+            name={name}
+            seed={userId ?? id}
+            subtitle={activeDj ? "🎧 DJ · Cung Underground" : `${roleDef.icon} ${roleDef.name}`}
+          />
+          <PlayerChatBubble senderId={id} />
+        </group>
         <MotionClip id={id} speedRef={gait} animRef={poseAnim} />
       </group>
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
@@ -189,27 +214,6 @@ function RemoteAvatar({
       )}
     </>
   );
-}
-
-/** The pony under a player who is on the Bromo ride. */
-function Mount({ id, pose }: { id: string; pose: { current: AvatarAnimation | undefined } }) {
-  const [on, set] = useState(false);
-  useFrame(() => {
-    const at = remoteStates.get(id);
-    const next =
-      pose.current === "RideBike" &&
-      !!at &&
-      inBromo(at.x, at.z) &&
-      !vehicleFor(useMobility.getState().vehicles ?? [], id);
-    if (next !== on) set(next);
-  });
-  return on ? (
-    <Suspense fallback={null}>
-      <group position-y={-SADDLE}>
-        <Horse />
-      </group>
-    </Suspense>
-  ) : null;
 }
 
 /** Pose dari net (Sit/Hit/…) + gait dari pergerakan. */

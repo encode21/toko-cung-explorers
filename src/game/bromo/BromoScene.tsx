@@ -21,8 +21,9 @@ import {
   nearRoad,
   pavedFrom,
   inBromo,
-  type Point,
 } from "./model";
+import { vent } from "./crater-relief";
+import { CraterTrail } from "./CraterTrail";
 import { BromoPeople } from "./People";
 import { postBuildings, postZ } from "./places";
 import { BromoProps } from "./Props";
@@ -30,6 +31,7 @@ import { puff } from "./puff";
 import { Steam } from "./Steam";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
+import { carBays, jeepBays } from "./jemplang-parking";
 import { TollCars } from "./TollCars";
 import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
@@ -96,7 +98,7 @@ function Roadside() {
               ry: angle,
               color: i % 4 ? "#e5bd52" : "#f4f1e1",
             });
-          if (sandy && atStop(u, v)) continue;
+          if (sandy && (atStop(u, v) || Math.hypot(x + 8500, z + 1800) < 70)) continue;
           if (sandy && i % 6 === 0)
             props.push({
               p: [u, elevation(u, v) + 0.6, v],
@@ -160,6 +162,18 @@ function Roadside() {
         }
       });
     }
+    // Mark the actual through bays and keep the aisles clear for arrivals and departures.
+    for (const row of [carBays, jeepBays]) {
+      row.forEach(({ x, z, yaw }, i) => {
+        for (const side of i ? [2] : [-2, 2])
+          props.push({
+            p: [-8500 + x - side * Math.cos(yaw), 850.072, -1800 + z - side * Math.sin(yaw)],
+            s: [0.13, 0.025, 7],
+            ry: yaw,
+            color: "#f1e6bf",
+          });
+      });
+    }
     return { trees, wood, props };
   }, []);
   return (
@@ -188,63 +202,6 @@ function Roadside() {
       <OutdoorBatch items={props} shadows={false} />
     </>
   );
-}
-
-/** The 68 m concrete stairway to the crater and the railing along its rim. */
-function Trail() {
-  const details = useMemo(() => {
-    const parts: OutdoorPart[] = [];
-    const rail = (a: Point, b: Point, side: number, color: string) => {
-      const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
-      const spot = (t: number): [number, number, number] => {
-        const x = a[0] + (b[0] - a[0]) * t + side * Math.cos(yaw),
-          z = a[1] + (b[1] - a[1]) * t - side * Math.sin(yaw);
-        return [x, elevation(x, z), z];
-      };
-      const n = Math.max(1, Math.round(length / 2));
-      for (let i = 0; i < n; i++) {
-        const p = spot(i / n),
-          q = spot((i + 1) / n);
-        const run = length / n,
-          rise = q[1] - p[1];
-        parts.push({ p: [p[0], p[1] + 0.45, p[2]], s: [0.13, 1.3, 0.13], color });
-        for (const h of [0.6, 1.05])
-          parts.push({
-            p: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + h, (p[2] + q[2]) / 2],
-            s: [0.07, 0.07, Math.hypot(run, rise) + 0.05],
-            ry: yaw,
-            rx: -Math.atan2(rise, run),
-            color,
-          });
-      }
-    };
-    const top = routes.walk.reduce((best, p, i) => {
-      const d = (q: Point) => Math.hypot(q[0] + 5446, q[1] + 5717);
-      return d(p) < d(routes.walk[best]!) ? i : best;
-    }, 0);
-    const foot: Point = [-5428, -5783],
-      head: Point = [-5446, -5717];
-    const yaw = Math.atan2(head[0] - foot[0], head[1] - foot[1]),
-      length = Math.hypot(head[0] - foot[0], head[1] - foot[1]);
-    const count = Math.round(length / 0.36);
-    for (let i = 0; i < count; i++) {
-      const x = foot[0] + ((head[0] - foot[0]) * i) / count,
-        z = foot[1] + ((head[1] - foot[1]) * i) / count;
-      parts.push({
-        p: [x, elevation(x, z) - 0.12, z],
-        s: [4.2, 0.42, 0.37],
-        ry: yaw,
-        color: i % 2 ? "#a9a39a" : "#9b958c",
-      });
-    }
-    for (const side of [-2.15, 0, 2.15]) rail(foot, head, side, "#d8b44c");
-    // Stay on the crater side (south) of the rim path.
-    for (let i = top + 1; i < routes.walk.length - 1; i++)
-      rail(routes.walk[i]!, routes.walk[i + 1]!, 2.4, "#b9b4aa");
-    return parts;
-  }, []);
-  return <OutdoorBatch items={details} shadows={false} />;
 }
 
 /** How thick the valley mist is here, 0 to 1: thickest at dawn, drifting in banks. */
@@ -318,10 +275,18 @@ function Plume() {
       if (scene.fog) (m as T.Sprite).material.color.copy(scene.fog.color).offsetHSL(0, 0, 0.1);
     });
     smoke.current?.children.forEach((m, i) => {
-      const a = (t * 0.046 + i / 18) % 1;
-      m.position.set(210 * a * a, 360 * a, 24 * Math.sin(a * 5 + i));
-      m.scale.setScalar(90 + 250 * a);
-      (m as T.Sprite).material.opacity = 0.62 * Math.min(1, a * 8) * (1 - a);
+      // Steam rises in overlapping billows. Spread the base across the
+      // vent and let the thinner upper plume drift away from the lookout.
+      const a = (t * 0.034 + i / 18) % 1;
+      const curl = t * 0.35 + i * 2.4;
+      const width = 8 + a * 28;
+      m.position.set(
+        235 * a * a + width * Math.sin(curl),
+        374 * a,
+        width * Math.cos(curl) + a * 38,
+      );
+      m.scale.setScalar((54 + 142 * a) * (1 + 0.18 * Math.cos(curl)));
+      (m as T.Sprite).material.opacity = 0.68 * Math.min(1, a * 14) * (1 - a) ** 1.65;
     });
     const car = ownVehicle();
     const p = car && canExploreBromo(car) && renderedVehicles.get(car.id);
@@ -360,7 +325,7 @@ function Plume() {
   });
   return (
     <>
-      <group ref={smoke} position={[-5423, 645, -5499]}>
+      <group ref={smoke} position={[vent.x, elevation(vent.x, vent.z) + 3, vent.z]}>
         {Array.from({ length: 18 }, (_, i) => (
           <sprite key={i}>
             <spriteMaterial map={puff} transparent depthWrite={false} color="#f1ece5" />
@@ -518,7 +483,7 @@ export default function BromoScene() {
         <Sign key={label} x={signX(x, z)} z={z} label={label} />
       ))}
       <BromoProps />
-      <Trail />
+      <CraterTrail />
       <Plume />
       {postBuildings.map(([id, name, x]) => (
         <group key={id} position={[x, 850, postZ]}>
@@ -542,12 +507,13 @@ export default function BromoScene() {
               <planeGeometry args={[76, 46]} />
               <meshStandardMaterial color="#887e6e" />
             </mesh>
-            {Array.from({ length: 13 }, (_, j) => (
-              <mesh key={j} position={[-30 + j * 5, 0.018, 14]}>
-                <boxGeometry args={[0.13, 0.025, 7]} />
-                <meshStandardMaterial color="#f1e6bf" />
-              </mesh>
-            ))}
+            {i === 1 &&
+              Array.from({ length: 13 }, (_, j) => (
+                <mesh key={j} position={[-30 + j * 5, 0.018, 14]}>
+                  <boxGeometry args={[0.13, 0.025, 7]} />
+                  <meshStandardMaterial color="#f1e6bf" />
+                </mesh>
+              ))}
           </group>
         );
       })}

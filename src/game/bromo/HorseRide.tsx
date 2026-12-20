@@ -18,15 +18,15 @@ import { DEFAULT_AVATAR } from "@/identity/avatar";
 import { playHoofSfx } from "../audio/sfx";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { Model } from "../world/Model";
+import { PLAYER_VISUAL_DROP } from "../world/street-props";
 import { LodAvatar } from "../npc/LodAvatar";
 import { advanceHorseRide, attachRideScene, horseRide } from "./horse";
 import { elevation } from "./model";
 import { puff } from "./puff";
 import { dustStrength } from "./sand-material";
 import { useBromoTrip } from "./trip";
+import { HORSE_URL, SADDLE, sitOnHorse } from "./saddle";
 
-/** The rider's feet hang this far above the ground. */
-export const SADDLE = 1.45;
 const PUFFS = 8;
 /** Side, hip position, how far along its step: near hind, near fore, off hind, off fore. */
 const legs = [
@@ -58,14 +58,17 @@ const limbs = [
 ] as const;
 const side = (name: string, s: number) => `Bip001_${s > 0 ? "L" : "R"}_${name}_`;
 const q = new Quaternion();
+const pose = (j: Joint, angle: number) =>
+  j.bone.quaternion.setFromAxisAngle(j.axis, angle).multiply(j.rest);
 
 /** A saddled pony. It walks by itself whenever the group around it moves. */
 export function Horse({ children }: { children?: ReactNode }) {
   const root = useRef<Group>(null);
+  const seat = useRef<Group>(null);
   const step = useRef({ at: new Vector3(), phase: 0, speed: 0 });
   const rig = useRef<{ legs: Joint[][]; neck: Joint[]; tail: Joint } | null>(null);
   const here = useMemo(() => new Vector3(), []);
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     const g = root.current;
     if (!g?.parent || delta <= 0) return;
     if (!rig.current && g.getObjectByName("Bip001_Head_08")) {
@@ -88,6 +91,14 @@ export function Horse({ children }: { children?: ReactNode }) {
     const r = rig.current;
     const s = step.current;
     g.parent.getWorldPosition(here);
+    if (!children && r) {
+      // Resting horses keep their feet planted, with occasional independent
+      // nods and tail swings. No gait or audio processing at the hitching posts.
+      const idle = clock.elapsedTime + here.x + here.z;
+      pose(r.neck[0]!, 0.03 * Math.sin(idle));
+      pose(r.tail, 0.15 * Math.sin(1.7 * idle));
+      return;
+    }
     const moved = Math.hypot(here.x - s.at.x, here.z - s.at.z);
     s.at.copy(here);
     if (moved < 1) {
@@ -102,9 +113,10 @@ export function Horse({ children }: { children?: ReactNode }) {
     const turn = s.phase * Math.PI * 2;
     g.position.y = s.speed * (0.025 * Math.sin(turn * 2) - 0.03);
     g.rotation.x = s.speed * 0.018 * Math.sin(turn * 2 + 1);
+    // The hips follow the saddle through every stride. Counter the grade
+    // around this contact point so the rider stays balanced in both directions.
+    if (seat.current) seat.current.rotation.x = -0.75 * (g.parent.rotation.x + g.rotation.x);
     if (!r) return;
-    const pose = (j: Joint, angle: number) =>
-      j.bone.quaternion.setFromAxisAngle(j.axis, angle).multiply(j.rest);
     legs.forEach(([, , offset], i) => {
       const p = (s.phase + offset) % 1;
       // The hoof stays down for the first 62% of the step, then swings forward bent.
@@ -127,13 +139,17 @@ export function Horse({ children }: { children?: ReactNode }) {
     <group ref={root}>
       {/* Nose to +z, saddle bone over the origin, hooves on y = 0. */}
       <Model
-        url="/assets/bromo/horse-rider.glb"
+        url={HORSE_URL}
         scale={0.4}
         rotationY={-Math.PI / 2}
         position={[0, 0.004, -0.024]}
         groundAlign={false}
       />
-      {children}
+      {children && (
+        <group ref={seat} position-y={SADDLE}>
+          {children}
+        </group>
+      )}
     </group>
   );
 }
@@ -141,24 +157,14 @@ export function Horse({ children }: { children?: ReactNode }) {
 function Rider() {
   const profile = useProfile((s) => s.profile);
   const draft = useProfile((s) => s.appearanceDraft);
-  const seat = useRef<Group>(null);
-  const seatHeight = 1.4;
-  useFrame(() => {
-    // On the descent, lean back from the hips to keep the rider over the saddle.
-    if (seat.current)
-      seat.current.rotation.x = horseRide.downhill ? Math.min(0, horseRide.pony.pitch) * 0.75 : 0;
-  });
   return (
-    <group ref={seat} position-y={seatHeight}>
-      <group position-y={SADDLE - seatHeight}>
-        <BaseAvatarV2
-          playerAvatar
-          avatar={draft ?? profile?.avatar ?? DEFAULT_AVATAR}
-          character={profile?.equippedCharacter}
-          animation="RideBike"
-        />
-      </group>
-    </group>
+    <BaseAvatarV2
+      playerAvatar
+      avatar={draft ?? profile?.avatar ?? DEFAULT_AVATAR}
+      character={profile?.equippedCharacter}
+      animation="RideBike"
+      sportPose={sitOnHorse}
+    />
   );
 }
 
@@ -230,7 +236,9 @@ function Film() {
     told.current += delta;
     if (told.current > 0.12 || step.sync) {
       told.current = 0;
-      game.setPlayerPos([x, y + SADDLE + 0.83, z], false, yaw);
+      // The hidden Player body and live packets stay at standing height.
+      // Saddle lift belongs only to the mounted visuals, including remote ones.
+      game.setPlayerPos([x, y + PLAYER_VISUAL_DROP, z], false, yaw);
     }
   }, -1);
   return (

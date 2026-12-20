@@ -120,6 +120,8 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ## Berkendara di Bromo
 
+- Di Pos Jemplang, mobil NPC dari tol memakai tiga petak di sisi barat dan konvoi jip memakai tiga petak di sisi timur. Kendaraan melambat, parkir selama 24 detik, lalu keluar lewat jalur terpisah saat aman. [Jalur parkir dan posisi marka](../src/game/bromo/jemplang-parking.ts) menyisakan ruang untuk pejalan kaki, titik kedatangan pemain dan sebelas petak sewa.
+
 - Kunjungan yang tersimpan dapat dilanjutkan setelah sewa berakhir. Posisi berjalan aman disimpan terpisah dari kendaraan. Bila terakhir berkendara, pemain masuk di samping kendaraan yang masih tersedia atau kembali ke titik aman di Bromo. **Spawn** tanpa kendaraan mengantar ke Pos Jemplang. Ikuti [urutan rilis Bromo](bromo.md#rilis-dan-pengujian) untuk migrasi penyimpanan server.
 
 - Jip sewaan dan Ford F-150 Raptor pribadi mencetak tapak sesuai posisi empat roda di pasir. Jejak memudar hingga 24 detik dan terputus saat mobil melayang, pindah tempat, atau masuk aspal. Hujan menggelapkan pasir, memunculkan genangan di bagian landai dan mengganti kepulan debu dengan cipratan pasir basah.
@@ -156,6 +158,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **20 Desember 2026** — Jip wisata dan mobil NPC dari Pakis kini parkir di Jemplang. Manuver di Penanjakan, sewa, kepemilikan, performa kendaraan pemain dan batas server tetap sama. Uji [parkir Jemplang](../tests/bromo-parking.test.mjs) lulus untuk enam petak, termasuk empat menit simulasi kedatangan dan keberangkatan bersamaan serta pemeriksaan jalur saat semua petak sewa terisi.
 
 - **20 Desember 2026** — Kedua GLB RX-7 memakai kabin VeilSide yang diperbarui (`?v=2`). Kamera, pusat setir dan sambungan kaca disesuaikan. Jalankan `tests/mazda-rx7.test.mjs`, `tests/ride-cabin.test.mjs` dan `tests/ride-cabin-steering.test.mjs` untuk memeriksa material, jarum, celah di pilar depan, pintu dan genggaman tangan. Pembaruan kabin mempertahankan ID `cung-rx7`, harga, suara, api knalpot, performa, Garasi, Bengkel dan data server.
 

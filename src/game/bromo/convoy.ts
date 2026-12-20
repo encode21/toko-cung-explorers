@@ -1,11 +1,12 @@
 import { routes, type Point } from "./model";
+import { parkingStop } from "./jemplang-parking";
 import { jeepLook, type Jeep } from "./places";
 
 /**
- * Tour jeeps run one closed loop: out to Penanjakan on the left-hand lane and back on the other.
+ * Tour jeeps drive to Penanjakan and back, parking at Jemplang between excursions.
  * Positions come from the shared clock, so every player meets the same jeeps.
  */
-const SPEED = 10;
+export const CONVOY_SPEED = 10;
 const TURN = 6;
 const path = [...routes.sand, ...routes.summit.slice(1)];
 const along = [0];
@@ -13,13 +14,15 @@ for (let i = 1; i < path.length; i++)
   along.push(
     along[i - 1]! + Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]),
   );
-// Turn round clear of the rental bays at Jemplang and of the terraces at Penanjakan.
-const START = 110,
+// Meet the parking aisles before Jemplang and turn clear of the terraces at Penanjakan.
+const START = 70,
   LENGTH = along.at(-1)! - 120 - START;
 const ARC = Math.PI * TURN;
-export const LOOP = 2 * (LENGTH + ARC);
+const ROAD = 2 * LENGTH + ARC;
+const stop = parkingStop("jeep", roadPose(ROAD), roadPose(0), CONVOY_SPEED);
+export const LOOP = ROAD + CONVOY_SPEED * stop.duration;
 
-export type ConvoyJeep = Jeep & { offset: number; waving: boolean };
+export type ConvoyJeep = Jeep & { offset: number; waving: boolean; bay: number };
 export const convoy: ConvoyJeep[] = (() => {
   const jeeps: ConvoyJeep[] = [];
   const groups = Math.floor(LOOP / 400);
@@ -28,6 +31,7 @@ export const convoy: ConvoyJeep[] = (() => {
       const look = jeepLook(jeeps.length);
       jeeps.push({
         ...look,
+        bay: k,
         offset: (g * LOOP) / groups - k * 22,
         waving: look.top === "open",
       });
@@ -55,10 +59,14 @@ function heading(s: number) {
 }
 
 export const convoyTravel = (jeep: ConvoyJeep, seconds: number) =>
-  (((seconds * SPEED + jeep.offset) % LOOP) + LOOP) % LOOP;
+  (((seconds * CONVOY_SPEED + jeep.offset) % LOOP) + LOOP) % LOOP;
 
-export function convoyAt(u: number) {
+export function convoyAt(u: number, bay = 0) {
   u = ((u % LOOP) + LOOP) % LOOP;
+  return u >= ROAD ? stop.at((u - ROAD) / CONVOY_SPEED, bay) : roadPose(u);
+}
+
+function roadPose(u: number) {
   const back = u >= LENGTH + ARC;
   const run = back ? u - LENGTH - ARC : u;
   const turn = Math.max(0, run - LENGTH) / TURN;
@@ -66,8 +74,8 @@ export function convoyAt(u: number) {
   const s = START + (back ? LENGTH - d : d);
   const [x, z] = centre(s);
   const yaw = heading(s) + (back ? Math.PI : 0);
-  // Swing wide near both ends so the turn joins the two lanes.
-  const end = Math.max(0, 1 - Math.min(d, LENGTH - d) / 45);
+  // Only the Penanjakan end needs a turnaround.
+  const end = Math.max(0, 1 - (back ? d : LENGTH - d) / 45);
   const lane = 1.7 + (TURN - 1.7) * end * end * (3 - 2 * end);
   const side = lane * Math.cos(turn),
     ahead = lane * Math.sin(turn);
@@ -75,5 +83,6 @@ export function convoyAt(u: number) {
     x: x + side * Math.cos(yaw) + ahead * Math.sin(yaw),
     z: z - side * Math.sin(yaw) + ahead * Math.cos(yaw),
     yaw: yaw - turn,
+    speed: CONVOY_SPEED,
   };
 }

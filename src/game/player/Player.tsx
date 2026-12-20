@@ -1,4 +1,6 @@
 import { useBromoTrip } from "@/game/bromo/trip";
+import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
+import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
 import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { inAirport } from "../airport/model";
@@ -124,7 +126,7 @@ import {
 } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { isClubDoorReturn, useClub, stopDanceOnMove } from "@/game/club/store";
+import { danceFor, isClubDoorReturn, useClub, stopDanceOnMove } from "@/game/club/store";
 import { cancelClubDoorWalk, clubDoorWalkSpeed } from "@/game/club/venue-actions";
 import { companionPose } from "@/game/club/performers";
 import { clubSeatById } from "@/game/club/venue-layout";
@@ -544,7 +546,10 @@ export function Player() {
     };
   }, [clock, drive, keys]);
 
+  const gaze = useMemo(createCraterGaze, []);
+  useFrame(gaze.restore, -2);
   useFrame(({ clock, size }, rawDelta) => {
+    gaze.set(0, 0);
     crashCamera.reset();
     const delta = Math.min(rawDelta, 0.05);
     const rb = body.current;
@@ -1537,6 +1542,7 @@ export function Player() {
 
     const mouse = drive.current;
     const look = locked ? { x: 0, y: 0 } : consumeTouchLook();
+    const crater = craterLook(position.x, position.z);
     if (!locked) {
       if (k.yawLeft) yaw.current += delta * 2;
       if (k.yawRight) yaw.current -= delta * 2;
@@ -1550,11 +1556,10 @@ export function Player() {
           ROOM_PITCH_MAX,
         );
       } else {
-        pitch.current = THREE.MathUtils.clamp(
-          pitch.current + look.y * LOOK_PITCH_SENS,
-          PITCH_MIN,
-          PITCH_MAX,
-        );
+        const nextPitch = pitch.current + look.y * LOOK_PITCH_SENS;
+        pitch.current = crater
+          ? craterPitch(nextPitch, crater)
+          : THREE.MathUtils.clamp(nextPitch, PITCH_MIN, PITCH_MAX);
       }
     }
 
@@ -1795,7 +1800,7 @@ export function Player() {
     const floor = world.castRayAndGetNormal(
       new rapier.Ray(wp, { x: 0, y: -1, z: 0 }),
       // The capsule toe touches the landing before the center ray reaches the stair ramp.
-      inHome && room.loft ? STAND_Y + 0.2 : sole,
+      crater ? STAND_Y + CRATER_SUPPORT_MARGIN : inHome && room.loft ? STAND_Y + 0.2 : sole,
       true,
       rapier.QueryFilterFlags.EXCLUDE_SENSORS,
       interactionGroups(1, [0]),
@@ -1809,16 +1814,20 @@ export function Player() {
     // A capsule gains vertical velocity while walking uphill. Compare with the
     // support plane so ramps remain walkable/jumpable instead of playing free-fall.
     const terrain = floor?.collider.parent()?.userData as
-      { mountainTrail?: boolean; homeStairs?: boolean } | undefined;
+      { mountainTrail?: boolean; homeStairs?: boolean; bromoStairs?: boolean } | undefined;
     const slopeVelocity =
       (terrain?.mountainTrail || terrain?.homeStairs) && floor && floor.normal.y > 0.5
         ? -(vel.x * floor.normal.x + vel.z * floor.normal.z) / floor.normal.y
         : 0;
-    const supportedRiseLimit = Math.max(0.6, slopeVelocity + 0.6);
+    const supportedRiseLimit = terrain?.bromoStairs
+      ? CRATER_RISE_LIMIT
+      : Math.max(0.6, slopeVelocity + 0.6);
     const grounded =
       !recovering &&
       !!floor &&
-      (floor.timeOfImpact <= sole || terrain?.homeStairs === true) &&
+      (floor.timeOfImpact <= sole ||
+        terrain?.homeStairs === true ||
+        terrain?.bromoStairs === true) &&
       vel.y <= supportedRiseLimit;
     const supportBody = grounded ? floor?.collider.parent() : null;
     const mountainGround = supportBody?.userData as
@@ -1869,6 +1878,7 @@ export function Player() {
 
     const onFoot = grounded && !airborne && !sitting && !swimming;
     const stairs = onFoot && terrain?.homeStairs ? room.loft : null;
+    const craterDeck = onFoot && terrain?.bromoStairs && floor;
     const guidedWalkSpeed =
       warungEntryWalkSpeed(wp, rawDelta, move, onFoot) ||
       clubDoorWalkSpeed(wp, rawDelta, move, onFoot) ||
@@ -1925,7 +1935,11 @@ export function Player() {
       rb.setLinvel(
         {
           x: move.x,
-          y: stairs ? stairVelocity(stairs, wp.y - STAND_Y, move.z, world.timestep) : rb.linvel().y,
+          y: stairs
+            ? stairVelocity(stairs, wp.y - STAND_Y, move.z, world.timestep)
+            : craterDeck
+              ? craterStairVelocity(craterDeck.normal, move)
+              : rb.linvel().y,
           z: move.z,
         },
         true,
@@ -1939,7 +1953,7 @@ export function Player() {
         visual.current.rotation.y += diff * (1 - Math.exp(-14 * delta));
       }
     } else {
-      rb.setLinvel({ x: 0, y: stairs ? 0 : rb.linvel().y, z: 0 }, true);
+      rb.setLinvel({ x: 0, y: stairs || craterDeck ? 0 : rb.linvel().y, z: 0 }, true);
     }
 
     if (swimming && water) {
@@ -2325,14 +2339,19 @@ export function Player() {
     const divider = Math.abs(p.x) - 13.22;
     const uphill = divider < 0 ? forward.z : -forward.z;
     const viewPitch = pitch.current + (clubStairs ? 0.38 * Math.max(0, uphill) : 0);
-    const orbitPitch = Math.max(0, viewPitch);
-    const cosPitch = Math.cos(orbitPitch);
-    const sinPitch = Math.sin(orbitPitch);
-    const ideal = v.ideal.set(
-      p.x + Math.sin(yaw.current) * camDist.current * cosPitch,
-      Math.min(cameraCeiling, focusY + camDist.current * sinPitch * 0.85 + 0.35),
-      p.z + Math.cos(yaw.current) * camDist.current * cosPitch,
-    );
+    const ideal = v.ideal;
+    let lookAhead = 0;
+    if (crater) {
+      lookAhead = craterOrbit(ideal, focus, forward, viewPitch, camDist.current, crater);
+    } else {
+      const orbitPitch = Math.max(0, viewPitch);
+      const reach = camDist.current * Math.cos(orbitPitch);
+      ideal.set(
+        p.x + Math.sin(yaw.current) * reach,
+        Math.min(cameraCeiling, focusY + camDist.current * Math.sin(orbitPitch) * 0.85 + 0.35),
+        p.z + Math.cos(yaw.current) * reach,
+      );
+    }
 
     const toCam = v.toCam.copy(ideal).sub(focus);
     let idealLen = toCam.length();
@@ -2451,6 +2470,7 @@ export function Player() {
       focus.x += (guest.x - p.x) * 0.45;
       focus.z += (guest.z - p.z) * 0.45;
     }
+    if (lookAhead) focus.addScaledVector(forward, -lookAhead);
     if (faceStorefront) lookAt.current.copy(focus);
     else lookAt.current.lerp(focus, lookFollow);
     camera.position.copy(camPos.current);
@@ -2466,6 +2486,8 @@ export function Player() {
     }
 
     const photoActive = useHud.getState().sheet === "camera";
+    if (crater && !locked && !photoActive && !avatarAnimation.current && !danceFor(connectionId))
+      gaze.set(viewPitch, crater);
     const photo = usePhoto.getState();
     if (visual.current) visual.current.visible = !(photoActive && photo.mode === "rear");
     if (photoActive) {
@@ -2622,6 +2644,7 @@ export function Player() {
           <BaseAvatarV2
             playerAvatar
             selfieCamera
+            sportPose={gaze.apply}
             avatar={avatar}
             mountainOutfit={activeOutfit}
             character={profile?.equippedCharacter}

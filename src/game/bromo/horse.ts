@@ -1,3 +1,4 @@
+import type { Group } from "three";
 import { elevation, routes } from "./model";
 import { useBromoTrip } from "./trip";
 
@@ -164,22 +165,70 @@ const along = (d: number): [number, number] => {
   return [a + (p - a) * t, b + (q - b) * t];
 };
 /** Where the ride is after so many metres, with the corners of the path rounded off. */
-export function rideAt(d: number, downhill = false) {
+function trailAt(d: number, downhill = false) {
   const offset = downhill ? -3 : 3;
   const [a, b] = along(d - offset),
     [p, q] = along(d + offset);
   const x = (a + p) / 2,
     z = (b + q) / 2;
   const yaw = Math.atan2(p - a, q - b);
+  return { x, z, yaw };
+}
+
+/** Match front and back hoof heights even when the horse is off the path. */
+export function horseGround(x: number, z: number, yaw: number, lift = 0.1) {
   const ground = (ahead: number) => elevation(x + ahead * Math.sin(yaw), z + ahead * Math.cos(yaw));
+  const front = ground(0.6),
+    back = ground(-0.6);
   return {
     x,
-    y: (ground(0.6) + ground(-0.6)) / 2 + 0.1,
+    y: (front + back) / 2 + lift,
     z,
     yaw,
-    pitch: Math.atan2(ground(0.6) - ground(-0.6), 1.2),
+    pitch: Math.atan2(front - back, 1.2),
   };
 }
+
+/** Network packets track the standing capsule. Reconstruct only the visual
+ * mount from the observer's interpolated position, keeping the player root intact. */
+export function alignRemoteHorse(mount: Group, player: Group) {
+  const { position, rotation } = player;
+  const ground = horseGround(position.x, position.z, rotation.y);
+  mount.position.y = ground.y - position.y;
+  mount.rotation.x = -ground.pitch;
+}
+
+export function rideAt(d: number, downhill = false) {
+  const { x, z, yaw } = trailAt(d, downhill);
+  return horseGround(x, z, yaw);
+}
+
+// Leave both boarding areas free. Two lanes flank the paid ride, joined
+// by semicircles so tourist horses never snap to face the other direction.
+const start = 9,
+  end = RIDE_LENGTH - 26,
+  lane = 1.75;
+const span = end - start,
+  halfLoop = span + Math.PI * lane;
+export const TOUR_RIDERS = 16;
+export const TOUR_SECONDS = (2 * halfLoop) / 1.55;
+export function touristAt(index: number, seconds: number) {
+  const phase = (seconds / TOUR_SECONDS + index / TOUR_RIDERS) % 1;
+  const back = phase >= 0.5;
+  const along = ((phase * 2) % 1) * halfLoop;
+  const run = Math.min(span, along);
+  const { x, z, yaw } = trailAt(back ? end - run : start + run, back);
+  const turn = (along - run) / lane;
+  // The painted path is raised by 10 cm, fading into bare ground at ±2.1 m.
+  // Let the hooves sink through its translucent edge rather than hover above the sand.
+  return horseGround(
+    x + lane * Math.cos(yaw - turn),
+    z - lane * Math.sin(yaw - turn),
+    yaw - turn,
+    0.05,
+  );
+}
+
 type Frame = ReturnType<typeof rideAt>;
 const from = (f: Frame, [ahead, left, up]: Spot): [number, number, number] => [
   f.x + ahead * Math.sin(f.yaw) + left * Math.cos(f.yaw),

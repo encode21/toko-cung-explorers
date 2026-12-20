@@ -27,7 +27,10 @@ function step(now: number) {
   near = selectNear({ x: px, z: pz }, candidates, near, lodCap(useRenderBudget.getState().tier));
 }
 
-type Props = Pick<AvatarV2Props, "speed" | "animation" | "groundToWorld" | "dance"> & {
+type Props = Pick<
+  AvatarV2Props,
+  "speed" | "animation" | "groundToWorld" | "dance" | "sportPose"
+> & {
   /** Unique across all LodAvatars (scene-prefix it). */
   lodId?: string;
   /** Key into NPC_AVATARS. */
