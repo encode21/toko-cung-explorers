@@ -246,6 +246,7 @@ try {
     [844, 390],
     [932, 430],
     [1024, 500],
+    [1024, 600],
     [1024, 768],
     [1280, 720],
   ]) {
@@ -285,6 +286,30 @@ try {
     });
     assert.deepEqual(squeezed, [], `${width}x${height}: inputs clipped beside keypad`);
     await page.screenshot({ path: `${output}/${width}x${height}-login-keypad.png` });
+    if (width > height && width !== 1280) {
+      const pin = page.getByLabel("PIN game", { exact: true });
+      assert.equal(await pin.getAttribute("type"), "password");
+      const smallTargets = await page.locator(".entry-keypad-key, .entry-pin-toggle").evaluateAll(
+        (buttons) =>
+          buttons.filter((button) => {
+            const r = button.getBoundingClientRect();
+            return r.width < 44 || r.height < 44 || r.top < 0 || r.bottom > innerHeight;
+          }).length,
+      );
+      assert.equal(
+        smallTargets,
+        0,
+        `${width}x${height}: keypad or eye target too small or clipped`,
+      );
+      await page.getByRole("button", { name: "Tampilkan PIN game", exact: true }).tap();
+      assert.equal(await pin.getAttribute("type"), "text");
+      assert.equal(await pin.inputValue(), "123456");
+      await page.getByRole("button", { name: "Hapus", exact: true }).tap();
+      await page.getByRole("button", { name: "7", exact: true }).tap();
+      assert.equal(await pin.inputValue(), "123457");
+      await page.getByRole("button", { name: "Sembunyikan PIN game", exact: true }).tap();
+      assert.equal(await pin.getAttribute("type"), "password");
+    }
     await page.locator("button[type=submit]").click();
     await page.getByRole("alert").filter({ hasText: "Nomor atau PIN" }).waitFor();
     await page.getByRole("button", { name: "Daftar baru", exact: true }).click();
@@ -326,6 +351,24 @@ try {
     await page.getByRole("button", { name: "Lupa PIN game?" }).click();
     await checkAuth(page, "reset phone", ["Nomor telepon"]);
     await page.screenshot({ path: `${output}/${width}x${height}-reset.png` });
+    await page.getByRole("button", { name: "Pakai kode admin" }).click();
+    await checkAuth(page, "admin reset", [
+      "Kode verifikasi",
+      "PIN game baru",
+      "Konfirmasi PIN game",
+    ]);
+    assert.equal(await page.getByRole("button", { name: /Kirim ulang/ }).count(), 0);
+    await page.getByRole("button", { name: "Tampilkan Konfirmasi PIN game" }).click();
+    assert.equal(
+      await page.getByLabel("Konfirmasi PIN game", { exact: true }).getAttribute("type"),
+      "text",
+    );
+    assert.equal(
+      await page.getByLabel("PIN game baru", { exact: true }).getAttribute("type"),
+      "password",
+    );
+    await page.getByRole("button", { name: "Ubah nomor" }).click();
+    await checkAuth(page, "return to reset phone", ["Nomor telepon"]);
     // A fresh route avoids carrying the fixture's setup resend cooldown into reset.
     await page.goto("http://127.0.0.1:4223/auth");
     await page.getByRole("button", { name: "Lupa PIN game?" }).click();
@@ -374,13 +417,13 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  for (const mode of ["login", "register", "link", "reset"]) {
+  for (const mode of ["login", "register", "link", "reset", "admin"]) {
     await page.goto("http://127.0.0.1:4223/auth?session=auth-success");
     await page.getByLabel("Nomor telepon", { exact: true }).waitFor();
     if (mode === "register") {
       await page.getByRole("button", { name: "Daftar baru", exact: true }).click();
       await page.getByLabel("Nama pemain", { exact: true }).fill("Pemain uji");
-    } else if (mode === "link" || mode === "reset") {
+    } else if (mode !== "login") {
       await page
         .getByRole("button", {
           name: mode === "link" ? "Punya akun App? Buat PIN game" : "Lupa PIN game?",
@@ -389,9 +432,10 @@ try {
         .click();
     }
     await typeDigits(page, "Nomor telepon", "081234567890");
-    if (mode === "link" || mode === "reset") {
-      await requestPinCode(page);
-      await typeDigits(page, "Kode verifikasi", "123456");
+    if (mode === "link" || mode === "reset" || mode === "admin") {
+      if (mode === "admin") await page.getByRole("button", { name: "Pakai kode admin" }).click();
+      else await requestPinCode(page);
+      await typeDigits(page, "Kode verifikasi", "012345");
     }
     await typeDigits(page, mode === "login" ? "PIN game" : "PIN game baru", "123456");
     if (mode !== "login") await typeDigits(page, "Konfirmasi PIN game", "123456");
@@ -416,8 +460,7 @@ try {
   await checkAuth(page, "pin delivery error", ["Nomor telepon"]);
   assert(await page.getByRole("button", { name: "Kirim kode ke App", exact: true }).isEnabled());
   // Support-issued recovery tokens must remain usable when App notification delivery fails.
-  await page.getByText("Tidak bisa membuka App?", { exact: true }).click();
-  await page.getByRole("button", { name: "Sudah punya kode pemulihan", exact: true }).click();
+  await page.getByRole("button", { name: "Pakai kode admin", exact: true }).click();
   await checkAuth(page, "support recovery", [
     "Kode verifikasi",
     "PIN game baru",

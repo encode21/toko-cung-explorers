@@ -127,6 +127,36 @@
   cursor: text;
   user-select: none;
   caret-color: transparent;
+  touch-action: manipulation;
+}
+
+.entry-account-shell .entry-pin {
+  position: relative;
+}
+
+.game-ui .entry-account-shell .entry-pin .entry-input {
+  padding-right: 48px;
+}
+
+.entry-account-shell .entry-pin .entry-input:not(:placeholder-shown) {
+  letter-spacing: 0.12em;
+}
+
+.entry-account-shell .entry-pin-toggle {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 46px;
+  display: grid;
+  place-items: center;
+  color: #397780;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  touch-action: manipulation;
+}
+
+.entry-account-shell .entry-pin-toggle:active {
+  background: #e1f3f3;
 }
 
 .game-ui .entry-account-shell .entry-input:focus {
@@ -274,11 +304,11 @@
 .entry-account-shell .entry-keypad {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .game-ui .entry-account-shell .entry-keypad-key {
-  min-height: 44px;
+  min-height: 50px;
   padding: 6px;
   border: 1px solid #dfd1bf;
   border-radius: 10px;
@@ -314,7 +344,7 @@
   background: #bcecf6;
 }
 
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 720px) {
   .game-ui .entry-account-shell .adventure-content {
     padding-block: max(12px, env(safe-area-inset-top, 0px))
       max(12px, env(safe-area-inset-bottom, 0px));
@@ -352,7 +382,6 @@
   }
 
   .game-ui .entry-account-shell .entry-input {
-    min-height: 44px;
     padding-block: 7px;
   }
 
@@ -375,6 +404,10 @@
     grid-area: keypad;
     min-height: 0;
     padding: 6px 20px 12px 4px;
+  }
+
+  .game-ui .entry-account-shell .entry-keypad-key {
+    min-height: clamp(44px, 25dvh - 39px, 60px);
   }
 
   .entry-account-shell .entry-form-footer {

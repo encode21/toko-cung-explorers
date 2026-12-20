@@ -5,7 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ClipboardEvent, type FocusEvent } from "react";
 import { createGamePin, loginAccount, registerAccount, useSession } from "@/auth/useSession";
 import { worldRequest, WorldApiError } from "@/services/world/client";
-import { X } from "lucide-react";
+import { Eye, EyeOff, X } from "lucide-react";
 import "./auth.css";
 
 type Mode = "login" | "register" | "link" | "reset";
@@ -28,6 +28,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [visiblePin, setVisiblePin] = useState<"pin" | "confirmation" | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -35,7 +36,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
   const [notice, setNotice] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [activeField, setActiveField] = useState<ActiveField>(null);
-  const [verificationRequested, setVerificationRequested] = useState(false);
+  const [codeSource, setCodeSource] = useState<"app" | "admin" | null>(null);
   const pending = useRef(false);
   const messageRef = useRef<HTMLParagraphElement>(null);
   const creating = mode !== "login";
@@ -52,7 +53,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
           ? "Atur ulang PIN"
           : "Masuk";
   const label = verifying
-    ? verificationRequested
+    ? codeSource
       ? "Simpan PIN"
       : "Kirim kode ke App"
     : mode === "register"
@@ -74,13 +75,25 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
 
   const changeMode = (next: Mode) => {
     setMode(next);
-    setVerificationRequested(false);
+    setCodeSource(null);
+    setVisiblePin(null);
     setPin("");
     setConfirmation("");
     setCode("");
     setError("");
     setNotice("");
     setActiveField(null);
+  };
+
+  const enterAdminCode = () => {
+    if (!phoneValid) {
+      setError("Masukkan nomor telepon yang valid, 9–16 angka.");
+      return;
+    }
+    setCodeSource("admin");
+    setActiveField(null);
+    setError("");
+    setNotice("");
   };
 
   const requestCode = async () => {
@@ -100,7 +113,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
       });
       setNotice(result.message);
       setCooldown(result.retryAfter);
-      setVerificationRequested(true);
+      setCodeSource("app");
       setActiveField(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Kode belum terkirim. Coba lagi.");
@@ -242,6 +255,37 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
     },
   });
 
+  const pinField = (field: "pin" | "confirmation", label: string) => {
+    const visible = visiblePin === field;
+    return (
+      <div className="entry-field">
+        <label htmlFor={`entry-${field}`}>{label}</label>
+        <div className="entry-pin">
+          <input
+            id={`entry-${field}`}
+            autoComplete={creating ? "new-password" : "current-password"}
+            type={visible ? "text" : "password"}
+            value={values[field]}
+            required
+            minLength={6}
+            maxLength={6}
+            placeholder={field === "pin" ? "6 angka" : "Ulangi PIN"}
+            {...numericProps(field)}
+          />
+          <button
+            type="button"
+            className="entry-pin-toggle"
+            aria-label={`${visible ? "Sembunyikan" : "Tampilkan"} ${label}`}
+            disabled={locked}
+            onClick={() => setVisiblePin(visible ? null : field)}
+          >
+            {visible ? <EyeOff aria-hidden size={21} /> : <Eye aria-hidden size={21} />}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <AdventureShell chapter="" entry allowPortrait chrome={false} className="entry-account-shell">
       <section
@@ -276,7 +320,8 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
             e.preventDefault();
             if (locked || pending.current) return;
             setActiveField(null);
-            if (verifying && !verificationRequested) {
+            setVisiblePin(null);
+            if (verifying && !codeSource) {
               await requestCode();
               return;
             }
@@ -291,7 +336,15 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
               return;
             }
             if (verifying && !/^(?:[0-9]{6}|[a-f0-9]{48})$/.test(code.trim())) {
-              setError("Masukkan kode verifikasi dari notifikasi App.");
+              setError(
+                codeSource === "admin"
+                  ? "Masukkan kode dari admin."
+                  : "Masukkan kode verifikasi dari notifikasi App.",
+              );
+              return;
+            }
+            if (mode === "reset" && pin === code) {
+              setError("Pilih PIN baru yang berbeda dari kode verifikasi.");
               return;
             }
             if (!/^[0-9]{6}$/.test(pin)) {
@@ -315,7 +368,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
             } catch (e) {
               if (mode === "register" && e instanceof WorldApiError && e.status === 409) {
                 setMode("link");
-                setVerificationRequested(false);
+                setCodeSource(null);
                 setActiveField(null);
                 setCode("");
                 setNotice(
@@ -332,26 +385,18 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
             {verifying && (
               <div className="entry-auth-context">
                 <p>
-                  {verificationRequested
-                    ? "Masukkan kode dari notifikasi App atau dukungan Toko Cung."
-                    : "Kode dikirim ke notifikasi Toko Cung App dan berlaku 5 menit."}
+                  {codeSource === "admin"
+                    ? "Masukkan kode dari admin. Rahasiakan PIN barumu, termasuk dari admin."
+                    : codeSource === "app"
+                      ? "Masukkan kode dari notifikasi Toko Cung App."
+                      : mode === "reset"
+                        ? "Kode dari Toko Cung App berlaku 5 menit. Tanpa App, hubungi admin untuk verifikasi akun dan minta kode."
+                        : "Kode dikirim ke notifikasi Toko Cung App dan berlaku 5 menit."}
                 </p>
-                {verificationRequested && (
+                {codeSource && (
                   <div className="entry-verified-phone">
                     <span>{phone}</span>
-                    <button
-                      type="button"
-                      disabled={locked}
-                      onClick={() => {
-                        setVerificationRequested(false);
-                        setCode("");
-                        setPin("");
-                        setConfirmation("");
-                        setNotice("");
-                        setError("");
-                        setActiveField(null);
-                      }}
-                    >
+                    <button type="button" disabled={locked} onClick={() => changeMode(mode)}>
                       Ubah nomor
                     </button>
                   </div>
@@ -374,7 +419,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                   />
                 </label>
               )}
-              {(!verifying || !verificationRequested) && (
+              {(!verifying || !codeSource) && (
                 <label className="entry-field">
                   Nomor telepon
                   <input
@@ -388,7 +433,17 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                   />
                 </label>
               )}
-              {verifying && verificationRequested && (
+              {mode === "reset" && !codeSource && (
+                <button
+                  type="button"
+                  className="entry-recovery-code"
+                  disabled={locked}
+                  onClick={enterAdminCode}
+                >
+                  Pakai kode admin
+                </button>
+              )}
+              {verifying && codeSource && (
                 <label className="entry-field">
                   Kode verifikasi
                   <input
@@ -398,41 +453,17 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                     required
                     maxLength={48}
                     autoCapitalize="none"
-                    placeholder="Kode dari notifikasi App"
+                    placeholder={
+                      codeSource === "admin" ? "Kode dari admin" : "Kode dari notifikasi App"
+                    }
                     {...numericProps("code")}
                   />
                 </label>
               )}
-              {(!verifying || verificationRequested) && (
+              {(!verifying || codeSource) && (
                 <>
-                  <label className="entry-field">
-                    {creating ? "PIN game baru" : "PIN game"}
-                    <input
-                      autoComplete={creating ? "new-password" : "current-password"}
-                      type="password"
-                      value={pin}
-                      required
-                      minLength={6}
-                      maxLength={6}
-                      placeholder="6 angka"
-                      {...numericProps("pin")}
-                    />
-                  </label>
-                  {creating && (
-                    <label className="entry-field">
-                      Konfirmasi PIN game
-                      <input
-                        autoComplete="new-password"
-                        type="password"
-                        value={confirmation}
-                        required
-                        minLength={6}
-                        maxLength={6}
-                        placeholder="Ulangi PIN"
-                        {...numericProps("confirmation")}
-                      />
-                    </label>
-                  )}
+                  {pinField("pin", creating ? "PIN game baru" : "PIN game")}
+                  {creating && pinField("confirmation", "Konfirmasi PIN game")}
                 </>
               )}
             </div>
@@ -446,7 +477,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                 Lupa PIN game?
               </button>
             )}
-            {verifying && verificationRequested && (
+            {codeSource === "app" && (
               <button
                 type="button"
                 className="entry-resend-code"
@@ -461,7 +492,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                 {error || session.error || notice}
               </p>
             )}
-            {verifying && !verificationRequested && (
+            {mode === "link" && !codeSource && (
               <details className="entry-recovery-help">
                 <summary>Tidak bisa membuka App?</summary>
                 <p>Hubungi dukungan Toko Cung untuk pemulihan akun.</p>
@@ -469,16 +500,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                   type="button"
                   className="entry-recovery-code"
                   disabled={locked}
-                  onClick={() => {
-                    if (!phoneValid) {
-                      setError("Masukkan nomor telepon yang valid, 9–16 angka.");
-                      return;
-                    }
-                    setVerificationRequested(true);
-                    setActiveField(null);
-                    setError("");
-                    setNotice("");
-                  }}
+                  onClick={enterAdminCode}
                 >
                   Sudah punya kode pemulihan
                 </button>
@@ -519,12 +541,12 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                         ? "Mendaftar…"
                         : "Menyimpan PIN…"
               }
-              disabled={verifying && !verificationRequested && cooldown > 0}
+              disabled={verifying && !codeSource && cooldown > 0}
               outcome={error ? "error" : undefined}
               showIcon={false}
               className="entry-submit w-full"
             >
-              {verifying && !verificationRequested && cooldown > 0
+              {verifying && !codeSource && cooldown > 0
                 ? `Kirim ulang dalam ${cooldown} dtk`
                 : label}
             </ActionButton>

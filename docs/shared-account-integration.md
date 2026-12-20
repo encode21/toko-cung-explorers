@@ -33,13 +33,17 @@ App accounts without a game PIN are enrolled on first handoff with an unusable P
 
 ### Push verification and recovery
 
-`POST /api/world/pin/request` takes phone and `purpose=setup|reset`. `WorldPinDelivery` uses the existing Kreait/Firebase configuration and `users.fcm_token`, including the App's Android notification channel and APNs sound. It sends a notification directly and does not write the secret into notification history or application logs. A token shared by multiple users is rejected. Codes never appear in HTTP responses. Push delivery is to a registered App **device**, not SMS delivery to the phone number.
+`POST /api/world/pin/request` takes phone and `purpose=setup|reset`. `WorldPinDelivery` uses the existing Kreait/Firebase configuration and `users.fcm_token`, including the App's Android notification channel and APNs sound. It sends a notification directly and does not write the secret into notification history or application logs. A token shared by multiple users is rejected. Push codes never appear in HTTP responses. Push delivery is to a registered App **device**, not SMS delivery to the phone number.
 
 Set the existing server-only `FIREBASE_CREDENTIALS` for the correct App Firebase project. Existing users must have a current device token and notification access. If none exists, the UI explains how to open the App/register a device or recover through support; it never falsely reports a delivered code. SMS/WhatsApp fallback is not implemented. A new World-only customer without an App device can use operator-assisted recovery after ownership verification.
 
 Push codes expire in five minutes, are single-use and account/purpose-bound, and are stored as HMAC digests using APP_KEY. Resend cooldown is 60 seconds, with three sends per 15 minutes per phone. Redemption/login allow five attempts per five minutes per phone. Replacements invalidate earlier codes; delivery failures invalidate the issued code. Credential changes and consumption are transactional under the user lock. Codes are not accepted as game PINs. Setup cannot overwrite a PIN; use recovery instead.
 
-For support or local fixtures **only**, an operator can issue a 15-minute high-entropy fallback code after verifying the owner:
+**Recovery without the App.** In **World → Pemain** (`/world-admin/players`), find the player and verify ownership independently before selecting **Reset PIN game → Buat kode sekali pakai**. Only the `admin` role can issue a code. Share it privately with the verified owner. The six-digit code appears only in the uncached admin response, expires after five minutes and replaces earlier codes. The audit entry records the admin and player without the code. Issuing a code leaves the current PIN and sessions intact.
+
+The player selects **Lupa PIN game?**, enters the registered phone number and chooses **Pakai kode admin**. Enter the code, choose a different six-digit PIN, confirm it and select **Simpan PIN**. The normal reset endpoint consumes the code and invalidates old game sessions. No App notification or database migration is required.
+
+For support or local fixtures **only**, an operator can also issue a 15-minute high-entropy fallback code after verifying the owner:
 
 ```sh
 php artisan world:pin-code          # existing account's first game PIN
