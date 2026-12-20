@@ -2,6 +2,7 @@ import { PhoneBusinessArtwork } from "./PhoneBusinessArtwork";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 
 export type PhoneAppKind =
+  | "community"
   | "passport"
   | "racing"
   | "camera"
@@ -30,6 +31,7 @@ export type PhoneAppKind =
   | "help";
 
 const SHARED_ARTWORK = {
+  community: "warung-community",
   quest: "quests",
   "daily-missions": "daily-missions",
   shop: "shop",

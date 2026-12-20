@@ -10,6 +10,7 @@ export interface CarryPair {
   status: "pending" | "active";
 }
 export interface MobilitySnapshot {
+  convoy?: import("../social/community").Convoy | null;
   race?: import("../mandalika/racing").Race | null;
   stamp?: string | null;
   helicopter?: import("../mountain/flights").HelicopterLease | null;

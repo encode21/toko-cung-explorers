@@ -264,7 +264,7 @@ export function prologHomeActions(): ContextAction[] {
     if (step === "box" && nearHomeSpot(pos, HOME_SPOTS.box))
       add("box", "Buka", t["box_title"] || "Barang Mbah", () => usePulang.setState({ box: true }));
     const bedDistance = homeDistance(pos, homeInteractions(design).bed.position);
-    if (!home.leaving && bedDistance <= 2.2) {
+    if (!home.guest && !home.leaving && bedDistance <= 2.2) {
       if (step === "sleep") add("bed", t["sleep"]!, t["place"]!, () => startHomeSleep("prolog"));
       else {
         const { enabled, nap } = useEnergy.getState();

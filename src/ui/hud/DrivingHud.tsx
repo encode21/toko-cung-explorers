@@ -1,3 +1,4 @@
+import { useCommunity, openCommunity } from "@/game/social/community";
 import { RaceHud } from "./adventure/Racing";
 import { inMandalika } from "@/game/mandalika/model";
 import { inBromo } from "@/game/bromo/model";
@@ -61,6 +62,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const chased = usePatrolAlert((s) => !!s.id);
   const police = useMobility((s) => s.traffic);
   const wait = police?.inspection;
+  const ride = useCommunity((s) => s.ride);
   const guide = useDriveGuide();
   const fishing = useGame(
     (s) => (s.waypoint === "venue-fishing" || s.waypoint === "venue-yacht") && !s.guidanceMuted,
@@ -147,6 +149,18 @@ export function DrivingHud({ touch }: { touch: boolean }) {
                 {turn.meters + 5 < guide.distance && <small>{distance(guide.distance)}</small>}
               </>
             )
+          )}
+          {ride && ride.gate !== null && !gang && (
+            <button className="convoy-status" type="button" onClick={() => openCommunity("club")}>
+              {ride.gate === ride.route.length
+                ? "Finis"
+                : ride.gate
+                  ? `Konvoi ${ride.gate}/${ride.route.length - 1}`
+                  : ride.ready
+                    ? "Tunggu teman"
+                    : "Titik kumpul"}
+              <span>{ride.route[ride.gate]?.[0] ?? `${ride.finished}/${ride.count} tiba`}</span>
+            </button>
           )}
           <StopGuidanceButton compact />
         </div>

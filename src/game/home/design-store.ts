@@ -128,6 +128,11 @@ export async function loadHomeDesign(level = read().level) {
   }
 }
 
+export function showGuestLayout(layout: Layout & { level: number }) {
+  generation++;
+  set({ ...initial, ...layout, saved: layout, ready: true });
+}
+
 export function beginDesign() {
   const loft = homeRoom(read().level).loft;
   const floor = loft && useGame.getState().playerPos[1] >= loft.y ? 1 : 0;

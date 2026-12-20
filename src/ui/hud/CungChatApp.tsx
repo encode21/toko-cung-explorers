@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useHud } from "@/state/hud-store";
-import { ArrowLeft, ChevronRight, Search } from "lucide-react";
+import { openCommunity } from "@/game/social/community";
+import { ArrowLeft, ChevronRight, Search, Users } from "lucide-react";
 import { staffCommand, useStaff } from "@/game/staff/store";
 import { loadContacts, useWarung, warungCommand } from "@/game/warung/store";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
@@ -103,9 +104,10 @@ export function CungChatApp() {
   const inbox = useRef<HTMLDivElement>(null);
   const inboxScroll = useRef(0);
   useEffect(() => {
-    if (!useWarung.getState().data) void warungCommand("read");
+    const current = useWarung.getState().data;
+    if (!current) void warungCommand("read");
+    else if (current.warung) void loadContacts();
     void staffCommand("state");
-    void loadContacts();
   }, []);
   useEffect(() => {
     const contact = contacts?.find((c) => c.id === requestedContact);
@@ -138,9 +140,15 @@ export function CungChatApp() {
     }
   }, [open]);
 
+  const friends = (
+    <button type="button" className="bareng-link" onClick={() => openCommunity("people")}>
+      <Users size={18} /> Teman dan undangan
+    </button>
+  );
   if (!data)
     return (
       <div className="cung-chat-empty" role={error ? "alert" : "status"}>
+        {friends}
         <p>{error || "Memuat percakapan…"}</p>
         {error && (
           <button type="button" onClick={() => void warungCommand("read")}>
@@ -150,7 +158,12 @@ export function CungChatApp() {
       </div>
     );
   if (!data.warung)
-    return <p className="cung-chat-empty">Buka warung dulu di aplikasi Warungku.</p>;
+    return (
+      <div className="cung-chat-empty">
+        {friends}
+        <p>Buka warung untuk mengobrol dengan pelanggan.</p>
+      </div>
+    );
   const rent = data.rent;
   const conversations: Conversation[] = [
     {
@@ -406,6 +419,7 @@ export function CungChatApp() {
                 />
               </label>
             </div>
+            {friends}
             {[
               { label: "Percakapan", rows: visible.filter((c) => c.kind !== "npc") },
               { label: "Kontak pelanggan", rows: visible.filter((c) => c.kind === "npc") },

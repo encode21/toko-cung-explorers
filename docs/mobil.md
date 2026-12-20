@@ -149,6 +149,12 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 - **Car Meet** di pit menerima satu mobil milik sendiri dan satu suara untuk pemain lain setiap pekan. Ketuk mobil peserta untuk memutar dan memperbesar model 3D dengan warna serta setelan saat mendaftar. Lencana Paspor bisa dipasang setelah sepuluh putaran, menang drag atau mengumpulkan tiga suara pada satu mobil.
 - Rilis migrasi Laravel `2026_12_31_100000_create_world_adventure` dan backend sebelum klien. [Geometri](../src/game/mandalika/track.ts) harus sesuai dengan 1.075 titik di `config/world-mandalika.json` mulai indeks 111, titik pertama tepat di garis x lokal 90,5. Uji dengan `WORLD_QA_BACKEND=../toko-cung node --import tsx --test tests/racing.test.mjs tests/mandalika.test.mjs tests/workshop.test.mjs`, `node scripts/check-adventure-browser.mjs` dan `WorldAdventureTest` serta `WorldMobilityTest`.
 
+### Konvoi klub mobil
+
+Buka **Handphone → Bareng → Klub mobil**. Ketua mengundang teman yang sudah saling menerima. Anggota bisa membuka konvoi atau pindah ke channel rombongan. Panggil mobil pribadi kelas Jalan atau Sport dan berhenti di Jalan Utama. Dua pengemudi yang siap memulai perjalanan melewati Alun-alun, Lingkar Timur, Taman Kota dan Lingkar Barat. Ketuk progres di petunjuk jalan untuk melihat anggota, kembali ke rute atau keluar.
+
+Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan. Jika berganti kendaraan atau jeda posisi melebihi lima detik, mulai lagi dari titik kumpul. Setelah 20 detik tanpa kabar, peserta yang belum finis perlu bergabung lagi. Konvoi berakhir setelah 20 menit atau saat ditutup ketua. Jalankan migrasi Laravel `2026_12_31_110000_create_world_community` sesudah migrasi Tahap 1 dan uji `WorldCommunityTest`, `WorldAdventureTest` dan `WorldMobilityTest`.
+
 ## Saat kecepatan berubah
 
 - Perbarui `fleet` di [performance.ts](../src/game/vehicles/performance.ts), `showroomBox` di [ride-engine-params.ts](../src/game/audio/ride-engine-params.ts) serta kedua tabel Markdown. Ukur kembali 0–60 dan 0–100 dengan gas penuh pada 60 langkah per detik. Pastikan HUD dan kedua katalog membaca nilai yang sama.
@@ -200,6 +206,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 ## Riwayat perubahan
 
 - **20 Desember 2026** — Panduan dan penanda Mandalika, alasan pendaftaran, deretan mobil Car Meet dan kesempatan kembali ke lintasan saat Time Trial. Terowongan Cawang–Malang dua arah memakai pemuat lokasi yang sama. Tarif, ID, kecepatan kendaraan dan akses bengkel tetap.
+
+- **20 Desember 2026** — Konvoi klub memakai posisi kendaraan dan pengecekan kursi Mandalika yang sama. HUD menampilkan titik berikutnya dan jumlah finis. ID kendaraan, performa dan NOS tetap.
 
 - **20 Desember 2026** — Mandalika Racing menambahkan grid drag, gerbang, jam HUD, replay ghost, peringkat mingguan dan Car Meet. Server memakai lease, kursi, model, waktu dan posisi lintasan. ID, performa, NOS dan jalur servis tetap.
 

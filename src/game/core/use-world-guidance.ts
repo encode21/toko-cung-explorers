@@ -137,7 +137,10 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
   // points at the halte back to town; otherwise only event points are guided.
   if (
     inGang &&
-    (waypoint === "ojek-pickup" || waypoint === "ojek-dropoff" || waypoint === "gang-kebun")
+    (waypoint === "festival-kades" ||
+      waypoint === "ojek-pickup" ||
+      waypoint === "ojek-dropoff" ||
+      waypoint === "gang-kebun")
   )
     return exploreWaypointTarget(waypoint);
   if (inGang) return gangExitGuide(!!exploreWaypointTarget(waypoint), gangLayout) ?? townEvent;

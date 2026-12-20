@@ -1,0 +1,262 @@
+.game-panel.community {
+  width: min(720px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  height: min(526px, calc(100% - var(--game-edge-top) - var(--game-edge-bottom)));
+}
+.game-panel.community > .game-panel-header {
+  background: #248e97;
+}
+.community .ad-picks {
+  flex-shrink: 0;
+  background: #fbf4e9;
+  padding: 6px 12px;
+}
+.community .ad-picks button {
+  flex: 1;
+  white-space: nowrap;
+}
+.community .ad-picks b {
+  background: #c44440;
+  color: white;
+  padding: 1px 6px;
+  border-radius: 20px;
+}
+.community .ad-body {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.community fieldset,
+.community section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.community .bareng-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.community .bareng-feature,
+.community .bareng-form,
+.community .bareng-board {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.community .bareng-feature {
+  position: relative;
+  padding: 18px;
+  background: #e1f3f3;
+  color: #285965;
+  border-radius: 19px;
+}
+.community .bareng-feature .phone-app-artwork {
+  width: 76px;
+  height: 76px;
+  margin: 4px 0;
+}
+.community .bareng-feature h3 {
+  font-size: 23px;
+}
+.community .bareng-feature strong,
+.community h4 {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.community h4,
+.community label {
+  font-size: 16px;
+  font-weight: 800;
+}
+.community .bareng-week p {
+  margin-bottom: 8px;
+}
+.community .bareng-week > div {
+  display: grid;
+  grid-template-columns: 31% 1fr;
+  align-items: center;
+  min-height: 40px;
+  padding: 5px 12px;
+  border-bottom: 1px solid #f2e7db;
+}
+.community .bareng-week [aria-current],
+.community .bareng-route [aria-current] {
+  border-radius: 12px;
+  color: #895716;
+  font-weight: 800;
+  background: #fff0ce;
+}
+.community .bareng-week [aria-current] strong::after {
+  content: " • Hari ini";
+  font-size: 11px;
+}
+.community .bareng-actions,
+.community .bareng-friends form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.game-panel.community input,
+.game-panel.community select {
+  height: 44px;
+  background: white;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid #e6dacb;
+  border-radius: 12px;
+  font: inherit;
+}
+.community .bareng-friends input {
+  flex: 1;
+}
+.community .bareng-friends select {
+  width: auto;
+  max-width: 100%;
+}
+.community .bareng-friends > .bareng-grid {
+  margin-bottom: 18px;
+}
+.community .bareng-friends section,
+.community .bareng-friend {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.community .bareng-friends > .ad-row {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.community .bareng-friends .ad-row > :last-child {
+  max-width: 100%;
+}
+.community .bareng-friend {
+  background: #fbf4e9;
+  padding: 6px 10px;
+  border-radius: 15px;
+}
+.community .bareng-friend > button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+}
+.community .bareng-friend > button span:last-child {
+  margin-left: auto;
+  font-weight: 800;
+  color: #397780;
+}
+.community .bareng-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.community .bareng-route li {
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 12px;
+}
+.community .bareng-score {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+}
+.community .bareng-score span {
+  flex: 1;
+  border-radius: 14px;
+  background: white;
+  padding: 10px;
+}
+.community .bareng-score b {
+  display: block;
+  font-size: 17px;
+}
+.community .bareng-notice {
+  padding: 8px 16px;
+  background: #edf4df;
+  color: #52663b;
+}
+.drive-nav .convoy-status {
+  display: grid;
+  min-height: 44px;
+  padding: 5px 10px;
+  border-radius: 15px;
+  background: #fff0ce;
+  color: #895716;
+  font-size: 12px;
+  font-weight: 800;
+}
+.phone-app-screen button.bareng-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin: 6px auto;
+  padding: 4px 12px;
+  background: #e1f3f3;
+  border-radius: 15px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #285965;
+}
+@media (max-height: 500px) {
+  .community .ad-body {
+    padding: 10px 14px;
+  }
+  .community .bareng-feature {
+    padding: 10px 12px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .community .bareng-feature .phone-app-artwork {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    width: 50px;
+    height: 50px;
+  }
+  .community .bareng-route li {
+    padding: 2px 5px;
+    font-size: 11px;
+  }
+  .community .bareng-feature h3 {
+    font-size: 18px;
+  }
+  .community .bareng-score span {
+    padding: 5px 9px;
+  }
+  .community .bareng-week > div {
+    min-height: 26px;
+    padding: 4px 8px;
+  }
+  .community .bareng-week p {
+    margin: 0;
+  }
+  .community .bareng-week {
+    font-size: 12px;
+  }
+  .drive-nav:has(.convoy-status) {
+    max-width: 46vw;
+    gap: 4px;
+  }
+  .drive-nav:has(.convoy-status) small {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .community .ad-picks button {
+    padding-inline: 5px;
+  }
+  .community .ad-picks svg {
+    display: none;
+  }
+  .community .bareng-grid {
+    grid-template-columns: 1fr;
+  }
+}

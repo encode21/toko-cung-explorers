@@ -1,3 +1,4 @@
+import { openCommunity, useCommunity } from "@/game/social/community";
 import { loadMissions, missionsReady, useWorldMissions } from "@/game/world-missions/store";
 import { MissionDot } from "./MissionNotifications";
 import { usePhoneNotices } from "./use-phone-notices";
@@ -34,6 +35,12 @@ const APPS = [
     label: "Chat",
     accessible: "Chat: Koko Cung & pelanggan",
     color: "#a6dfbe",
+  },
+  {
+    id: "community",
+    label: "Bareng",
+    accessible: "Bareng, teman, klub mobil, festival dan duel",
+    color: "#69d4c6",
   },
   {
     id: "calendar",
@@ -104,6 +111,7 @@ const APPS = [
   },
 ] as const;
 const WORLD_APPS = new Set<string>([
+  "community",
   "racing",
   "map",
   "daily-missions",
@@ -266,11 +274,17 @@ export function PhonePanel() {
   const minutes = useSceneTime((state) => state.minutes);
   const dungeon = useDungeon((state) => !!state.data?.instance);
   const sky = phoneSky(timeOfDay, minutes);
+  const invites = useCommunity((s) => s.inbox.invitations.some((i) => !i.sent && !i.active));
   const missionsDot = useWorldMissions((s) => missionsReady(s.board));
   useEffect(() => void loadMissions(), []);
 
   const openApp = (id: PhoneAppKind) => {
     if (useDungeon.getState().data?.instance && WORLD_APPS.has(id)) return;
+    if (id === "community") {
+      const { visit, inbox } = useCommunity.getState();
+      if (invites || visit) return openCommunity("people");
+      return openCommunity(inbox.duel && !inbox.duel.result ? "board" : "calendar");
+    }
     if (id === "quest") {
       setSheet("quests");
       return;
@@ -329,6 +343,9 @@ export function PhonePanel() {
               >
                 <span className="phone-app-icon">
                   <PhoneAppArtwork kind={id} />
+                  {id === "community" && invites && (
+                    <span className="quest-notification-dot" role="img" aria-label="Ada undangan" />
+                  )}
                   {id === "inventory" && <MissionDot scope="inventory" />}
                   {(id === "quest" || id === "daily-missions") && missionsDot && (
                     <span

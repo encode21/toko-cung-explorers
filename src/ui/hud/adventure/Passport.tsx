@@ -12,6 +12,7 @@ import {
   Plane,
   Sunrise,
   TreePalm,
+  Trophy,
   Zap,
 } from "lucide-react";
 import { useProfile } from "@/identity/profile-store";
@@ -31,6 +32,7 @@ const icons = {
   beach: TreePalm,
   airport: Plane,
   fish: Fish,
+  angler: Trophy,
   drag: Zap,
   meet: Heart,
 };

@@ -1,3 +1,4 @@
+import { CommunityPanel } from "./community/CommunityPanel";
 import { Passport } from "./adventure/Passport";
 import { Racing } from "./adventure/Racing";
 import { DeliveryDetailsPanel } from "./DeliveryDetailsPanel";
@@ -80,6 +81,7 @@ export function HudSheetHost() {
   if (!sheet || sheet === "club" || sheet === "dance") return null;
   if (sheet === "welcome") return null;
   if (sheet === "passport" || sheet === "levels") return <Passport levels={sheet === "levels"} />;
+  if (sheet === "community") return <CommunityPanel />;
   if (sheet === "racing") return <Racing />;
   if (sheet === "home-computer") return <HomeComputerPanel />;
   if (sheet === "home-games")

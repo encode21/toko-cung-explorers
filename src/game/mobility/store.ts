@@ -1,3 +1,4 @@
+import { useCommunity } from "../social/community";
 import { watching } from "../mandalika/racing";
 import { pendingImpact, syncDamage } from "../vehicles/damage";
 import { siteAt } from "@/game/venues/layout";
@@ -188,6 +189,7 @@ async function performCommand(
       !activePair(mobility.carries, connectionId) &&
       !useBromoTrip.getState().horse &&
       !!walkingCheckpoint(playerPos);
+    const convoy = useCommunity.getState().ride?.id;
     const result = await worldRequest<MobilitySnapshot>("mobility", {
       action,
       room: lease.channel,
@@ -198,6 +200,7 @@ async function performCommand(
       available,
       vehiclePose,
       passport: action === "read" && available && !vehiclePose,
+      ...(convoy ? { convoy } : {}),
       raceWatch: watching(mobility.race),
       vehicleDent: pendingImpact(useMobility.getState().vehicles ?? []),
       traffic: vehiclePose && !vehiclePose.gang ? trafficEvidence(mobilityNow()) : undefined,
@@ -206,6 +209,8 @@ async function performCommand(
     });
     if (ticket !== generation || useChannels.getState().lease?.channel !== lease.channel) return;
     const previous = useMobility.getState();
+    if (convoy && convoy === useCommunity.getState().ride?.id)
+      useCommunity.setState({ ride: result.convoy ?? null });
     if (result.stamp) useGame.getState().setToast("Stempel baru di Paspor Petualangan!");
     // The best replay is only sent once, when the server arms a new lap.
     if (

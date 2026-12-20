@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { useCommunity } from "@/game/social/community";
 import { useProlog } from "@/game/prolog/store";
 import { useHud } from "@/state/hud-store";
 import { HudMenuArtwork } from "./HudMenuArtwork";
@@ -24,7 +25,8 @@ export function PhoneShortcut({
   const { accountKey, unreadKeys } = usePhoneNotices();
   const hintId = useId();
   const [hint, setHint] = useState<{ account: string; key: string } | null>(null);
-  const unread = unreadKeys.length > 0;
+  const incoming = useCommunity((s) => s.inbox.invitations.some((i) => !i.sent && !i.active));
+  const unread = incoming || unreadKeys.length > 0;
   const showing = !sheet && hint?.account === accountKey && unreadKeys.includes(hint.key);
 
   useEffect(() => {

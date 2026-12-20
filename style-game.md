@@ -376,6 +376,11 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 - Mandalika memakai kepala panel merah bermotif kotak, tab tetap terjangkau dan pratinjau kendaraan dari Garasi. Saat berkendara, jam balap dan gerbang berikutnya berbagi satu tombol di atas tengah. Sisakan ruang untuk lintasan, spion, kemudi dan pedal. Gunakan pratinjau 3D Showroom untuk memutar mobil peserta Car Meet.
 - Ringkasan kembali menunggu dialog lain selesai. Tampilkan waktu kunjungan terakhir dalam WIB, baris yang memiliki data dan satu tombol menuju tujuan berikutnya. Pada ponsel lanskap, tempatkan salam di samping rincian dan biarkan isi panjang bisa digulir.
 
+### Main Bareng
+
+- Handphone → Bareng, Kalender dan CungChat membuka panel yang sama. Pertahankan tab Festival, Teman, Klub mobil dan Duel di atas area gulir. Dahulukan kegiatan hari ini, undangan dan kunjungan yang sedang berlangsung.
+- Gunakan waktu WIB untuk jadwal dan periode hadiah. Tampilkan channel, sisa waktu duel, serta tombol Pulang selama bertamu. Saat berkendara, tampilkan titik konvoi berikutnya di area navigasi HUD. Gaya khusus berada di `src/ui/hud/community/community.css`.
+
 ## 9. Aturan implementasi dan perubahan
 
 1. Baca dokumen ini dan komponen acuan area yang diubah.

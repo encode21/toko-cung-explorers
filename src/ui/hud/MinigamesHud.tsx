@@ -22,6 +22,9 @@ export function MinigamesHud() {
     const t = setInterval(() => refresh((v) => v + 1), 500);
     return () => clearInterval(t);
   }, []);
+  useEffect(() => {
+    if (!near && dismissed.startsWith("festival-")) dismiss("");
+  }, [near, dismissed]);
   const r = s.round,
     schedule = s.schedule;
   if (
@@ -33,6 +36,8 @@ export function MinigamesHud() {
   )
     return null;
   const own = r?.players.find((p) => p.connectionId === connectionId && !p.left);
+  const festival = schedule.id.startsWith("festival-");
+  if (festival && !own && !near) return null;
   if (!own && (dismissed === schedule.id || !mobilityAvailable())) return null;
   const name = (id: string) =>
     id === connectionId ? "Kamu" : (roster.find((p) => p.id === id)?.name ?? "Pemain");

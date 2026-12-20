@@ -1,0 +1,134 @@
+import { useEffect, useState } from "react";
+import { CalendarDays, CarFront, Fish, Users } from "lucide-react";
+import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
+import { useHud } from "@/state/hud-store";
+import { useChannels } from "@/net/channel-store";
+import { community, useCommunity, type CommunityTab } from "@/game/social/community";
+import { Festival, Duel, type Calendar, type Board } from "./Festival";
+import { Friends, type People } from "./Friends";
+import { CarClub, type Club } from "./CarClub";
+import "../adventure/adventure.css";
+import "./community.css";
+
+const sections = [
+  ["calendar", "Festival", CalendarDays],
+  ["people", "Teman", Users],
+  ["club", "Klub mobil", CarFront],
+  ["board", "Duel", Fish],
+] as const;
+
+type Data = { calendar: Calendar; people: People; club: { club: Club | null }; board: Board };
+export type Run = (action: () => unknown, success?: string) => void;
+
+export function CommunityPanel() {
+  const tab = useCommunity((s) => s.tab);
+  const playing = useCommunity((s) => !!s.inbox.duel && !s.inbox.duel.result);
+  const invites = useCommunity(
+    (s) => s.inbox.invitations.filter((i) => !i.sent && !i.active).length,
+  );
+  const room = useChannels((s) => s.lease?.channel);
+  return (
+    <GameModal
+      title="Main Bareng"
+      className="game-light adventure community"
+      headerAccessory={<span className="ad-tag">{room?.replace("CHANNEL-", "Channel ")}</span>}
+      onClose={() => useHud.getState().setSheet(null)}
+      bodyClassName="game-scroll-flush"
+    >
+      <nav className="ad-picks" aria-label="Main Bareng">
+        {sections.map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={tab === id}
+            onClick={() => useCommunity.setState({ tab: id })}
+          >
+            <Icon size={17} aria-hidden />
+            {label}
+            {id === "people" && invites > 0 && <b>{invites}</b>}
+            {id === "board" && playing && <b>Aktif</b>}
+          </button>
+        ))}
+      </nav>
+      <Section key={tab} tab={tab} />
+    </GameModal>
+  );
+}
+
+function Section({ tab }: { tab: CommunityTab }) {
+  const [data, setData] = useState<Partial<Data>>({});
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [revision, reload] = useState(0);
+  const report = (e: unknown) => setError(e instanceof Error ? e.message : "Gagal terhubung.");
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let live = true;
+    async function load() {
+      try {
+        const result = await community<Data[typeof tab]>(tab, search ? { search } : {});
+        if (!live) return;
+        setData({ [tab]: result });
+      } catch (e) {
+        if (live) report(e);
+      }
+      if (live)
+        timer = setTimeout(load, tab === "calendar" ? 30000 : tab === "people" ? 12000 : 4000);
+    }
+    void load();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [tab, search, revision]);
+
+  const run: Run = async (action, success) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      await action();
+      if (success) setMessage(success);
+      reload((v) => v + 1);
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {error ? (
+        <div role="alert" className="ad-error ad-line">
+          {error}
+          <GameButton
+            onClick={() => {
+              setError("");
+              reload((v) => v + 1);
+            }}
+          >
+            Muat ulang
+          </GameButton>
+        </div>
+      ) : (
+        message && (
+          <div className="bareng-notice" role="status">
+            {message}
+          </div>
+        )
+      )}
+      <div className="ad-body">
+        {!data[tab] && !error && <p role="status">Memuat kegiatan…</p>}
+        <fieldset disabled={busy} aria-busy={busy}>
+          {data.calendar && <Festival data={data.calendar} run={run} />}
+          {data.people && <Friends data={data.people} run={run} search={setSearch} />}
+          {data.club && <CarClub club={data.club.club} run={run} />}
+          {data.board && <Duel data={data.board} run={run} />}
+        </fieldset>
+      </div>
+    </>
+  );
+}

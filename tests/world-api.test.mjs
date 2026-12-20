@@ -47,6 +47,14 @@ test("prolog passes the server validator and reaches its authenticated backend r
   assert.equal((await handle({ data })).ok, true);
   assert.deepEqual(calls[0], ["prolog", "POST", data.data]);
 });
+test("community actions use the authenticated POST route with the current channel", async () => {
+  const data = validate({
+    operation: "community",
+    data: { action: "inbox", room: "CHANNEL-01", connectionId: "fixture" },
+  });
+  assert.equal((await handle({ data })).ok, true);
+  assert.deepEqual(calls.at(-1), ["community", "POST", data.data]);
+});
 test("every client operation is accepted, while unknown operations remain rejected", () => {
   const contracts = readFileSync(
     new URL("../src/services/world/contracts.ts", import.meta.url),

@@ -1,3 +1,4 @@
+import { CommunityRuntime } from "./community/CommunityRuntime";
 import { BromoHud } from "./BromoHud";
 import { JetCharterPanel } from "./JetCharterPanel";
 import { TollRoutePicker } from "./TollRoutePicker";
@@ -88,6 +89,7 @@ function Toast() {
 export function Hud() {
   const visiting = useVisit((s) => !!s.visit);
   const inWarung = useWarung((s) => !!s.inside);
+  const guest = useHome((s) => !!s.guest);
   const inHome = useHome((s) => s.inside);
   const inShowroom = useGame(
     (s) =>
@@ -137,6 +139,7 @@ export function Hud() {
         <StoryRuntime />
         <StaffRuntime />
         <GangRuntime />
+        <CommunityRuntime />
         <EnergyRuntime />
         <MissionNotifications />
         <ClubHud />
@@ -162,7 +165,7 @@ export function Hud() {
               <>
                 {!dungeon && <ClubMusicControls />}
                 <div className="mmo-map-controls" data-home={inHome || undefined}>
-                  {inHome && !visiting && !dungeon && (
+                  {inHome && !guest && !visiting && !dungeon && (
                     <>
                       <HomeEditShortcut />
                       <GardenShortcut />

@@ -1,3 +1,5 @@
+import { useCommunity } from "@/game/social/community";
+import { KADES_LOCAL } from "@/game/npc/quest-marker";
 import { prologDestination } from "@/game/prolog/guidance";
 import { useGang, cityShopTarget } from "@/game/gang/store";
 import { gangText, homeAddress } from "@/game/gang/model";
@@ -59,6 +61,8 @@ export type WaypointId =
   | LrtId
   | ShelfId
   | (typeof EXPANSION_DESTINATIONS)[number]["id"]
+  | `convoy-${number}`
+  | "festival-kades"
   | "venue-yacht"
   | "venue-helicopter"
   | "venue-club"
@@ -307,6 +311,28 @@ export function mapDestination(id: string | null | undefined): MapDestination | 
   }
   if (id?.startsWith("prolog-")) return prologDestination(id);
   const gang = useGang.getState().data;
+  if (id?.startsWith("convoy-")) {
+    const gate = Number(id.slice(7));
+    const target = useCommunity.getState().ride?.route[gate];
+    if (target)
+      return {
+        id: `convoy-${gate}`,
+        label: target[0],
+        detail: "Konvoi",
+        icon: "gate",
+        position: [target[1], 0, target[2]],
+      };
+  }
+  if (gang && id === "festival-kades") {
+    const [x, , z] = gang.layout.origin;
+    return {
+      id,
+      label: "Pak Kades",
+      detail: "Acara kampung",
+      icon: "quest",
+      position: [x + KADES_LOCAL[0], 0, z + KADES_LOCAL[2]],
+    };
+  }
   if (gang && id === "gang-kebun" && useGang.getState().inside === gang.gang) {
     const [x, , z] = shopPosition(gang.layout);
     return {

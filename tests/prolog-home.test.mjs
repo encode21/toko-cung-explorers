@@ -37,7 +37,7 @@ const { KIOSK } = load("../src/game/interactions/kiosk.ts", {});
 
 test("home camera still publishes playerPos before it returns", () => {
   const src = readFileSync(new URL("../src/game/player/Player.tsx", import.meta.url), "utf8");
-  const sync = src.indexOf("setPlayerPos([p.x, p.y, p.z]");
+  const sync = src.search(/setPlayerPos\(\s*\[p\.x, p\.y, p\.z\]/);
   const home = src.indexOf("if (isHomeRoom(p.x, p.z))");
   assert.ok(
     sync > 0 && home > sync,

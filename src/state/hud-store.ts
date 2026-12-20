@@ -29,6 +29,7 @@ export type HudSheet =
   | "phone"
   | "passport"
   | "levels"
+  | "community"
   | "racing"
   | "welcome"
   | "home-computer"
