@@ -1,5 +1,5 @@
 export type V3 = [number, number, number];
-export type KioskId = "gorengan" | "martabak" | "buah" | "ikan";
+export type KioskId = "gorengan" | "martabak" | "buah" | "ikan" | "komoditas";
 export interface MenuItem {
   id: string;
   name: string;
@@ -11,6 +11,8 @@ export interface Kiosk {
   name: string;
   vendorId: string;
   vendor: string;
+  /** Look to borrow when the vendor has no mesh of their own in crowd.glb. */
+  avatar?: string;
   /** Customer spot in the lane (matches world-pasar.php `at`, as [x, 0, z]). */
   at: V3;
   /** Table centre; the vendor stands behind it. */
@@ -81,6 +83,19 @@ export const KIOSKS: Kiosk[] = [
       { id: "pecel-lele", name: "Pecel lele", price: 8000, energy: 18 },
     ],
   },
+  // No food: its sheet is KomoditasPanel, prices come from the server (world-komoditas.php).
+  {
+    id: "komoditas",
+    name: "Komoditas Pak Harjo",
+    vendorId: "npc-pak-harjo",
+    vendor: "Pak Harjo",
+    avatar: "npc-tukang",
+    at: [107, 0, 9.2],
+    table: [107, 11],
+    facing: Math.PI,
+    barks: [],
+    menu: [],
+  },
 ];
 
 /** Plain stalls that fill out the rows (no vendor service); kuli drop stalls sit in the north row. */
@@ -95,7 +110,6 @@ export const EXTRA_STALLS: {
   { x: 113, z: 3, facing: 0, label: "KIOS 2 · SAYUR", goods: "sayur" },
   { x: 119, z: 3, facing: 0, label: "KIOS 3 · BERAS", goods: "beras" },
   { x: 95, z: 11, facing: Math.PI, label: "SAYUR MAYUR", goods: "sayur" },
-  { x: 107, z: 11, facing: Math.PI, label: "BUMBU DAPUR", goods: "bumbu" },
   { x: 119, z: 11, facing: Math.PI, label: "SEMBAKO", goods: "beras" },
 ];
 

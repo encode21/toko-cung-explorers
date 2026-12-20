@@ -7,6 +7,7 @@ import { rupiah } from "@/game/warung/model";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { FishIcon } from "./FishIcon";
+import { KomoditasPanel } from "./KomoditasPanel";
 import { PasarItemArt } from "./PasarItemArt";
 import { WarungKasBalance } from "./WarungKasBalance";
 import "./pasar.css";
@@ -29,6 +30,7 @@ export function PasarHud() {
   const purchaseBusy = usePasar((state) => state.busy);
   const kiosk = open ? kioskById(open) : null;
   if (!kiosk) return null;
+  if (kiosk.id === "komoditas") return <KomoditasPanel />;
 
   return <PasarCatalog key={kiosk.id} kiosk={kiosk} purchaseBusy={purchaseBusy} />;
 }

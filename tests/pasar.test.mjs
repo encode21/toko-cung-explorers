@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { KIOSKS, EXTRA_STALLS, eatToast, kioskById, kioskNear } from "../src/game/pasar/model.ts";
 import { KULI_STALLS, FRUIT_STALL, FISH_STALL } from "../src/game/easyjobs/model.ts";
 
@@ -39,4 +40,11 @@ test("eat toast shows energy gain", () => {
     eatToast({ id: "bakwan", name: "Bakwan", price: 1000, energy: 4 }, 1),
     "Nyam! Bakwan · ⚡ +4",
   );
+});
+
+test("every vendor has a far-distance mesh in crowd.glb", async () => {
+  const glb = await readFile(new URL("../public/assets/characters/crowd.glb", import.meta.url));
+  const { nodes } = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  const meshes = new Set(nodes.map((n) => n.name));
+  for (const k of KIOSKS) assert.ok(meshes.has(k.avatar ?? k.vendorId), k.id);
 });

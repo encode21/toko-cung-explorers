@@ -70,6 +70,7 @@ export type WorldOperation =
   | "missions"
   | "pasar"
   | "kebun"
+  | "komoditas"
   | "garasi"
   | "usaha"
   | "staff"

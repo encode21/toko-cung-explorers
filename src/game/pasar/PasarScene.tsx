@@ -137,7 +137,7 @@ function goods(kind: string): Parts {
           Box([x, 0.22, 0], [0.6, 0.44, 0.4], ["#e6d8b4", "#d8c79a", "#efe3c4"][i]!, 0.1 * i),
         ),
       );
-    case "bumbu":
+    case "komoditas":
       return add(T, [
         ...Basket([-0.9, 0, 0], "#d8413a"),
         ...Basket([-0.2, 0, 0], "#7aa63a"),
@@ -218,7 +218,7 @@ function Vendor({ k }: { k: Kiosk }) {
   return (
     <group position={[k.table[0], 0, k.table[1] + dz]} rotation-y={k.facing}>
       {/* Light model from afar, Explorer twin up close (the pasar is in view from Toko Cung). */}
-      <LodAvatar lodId={`pasar-${k.id}`} avatarId={k.vendorId} animation={animation} />
+      <LodAvatar lodId={`pasar-${k.id}`} avatarId={k.avatar ?? k.vendorId} animation={animation} />
       <NpcLabel text={k.name} />
       {say && <SpeechBubble senderId={k.vendorId} text={say} height={2.3} />}
     </group>

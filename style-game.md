@@ -592,6 +592,10 @@ Petak terdekat diberi garis emas. Ikon tunas membuka **Pilih benih**. Tombol **P
 
 **Toko Benih & Panen** berada di seberang halte tiap Kampung. Ikon tunas muncul di peta dan di atas kios. Panel mengikuti katalog Pasar dengan tab **Beli benih** dan **Jual panen**, stok, saldo, pilihan jumlah, dan total. Benih habis menyediakan **Arah ke toko**. Harga, persediaan, saldo, dan waktu panen berasal dari server.
 
+### Komoditas Pak Harjo
+
+Lapak di Pasar memakai panel katalog Pasar dengan tab **Beli** dan **Jual** dari Toko Benih & Panen. Detail memuat grafik 10 harga terakhir, waktu harga baru, sisa modal hari ini, dan kabar pasar yang selalu ditandai belum tentu benar. Hasil jual menyebut **Untung** atau **Rugi** dengan kata, bukan warna saja. Pada landscape pendek, grafik berada di samping judul supaya tombol transaksi tetap terlihat. Harga, stok, kabar, dan batas modal berasal dari server.
+
 ### Atur rumah
 
 - Luas dan tinggi plafon rumah mengikuti level warung pemain dari 1 hingga 5 tanpa biaya tambahan. Mulai level 4, tangga menghubungkan ruang utama ke lantai mezanin.

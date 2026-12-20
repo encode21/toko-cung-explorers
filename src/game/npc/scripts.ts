@@ -388,6 +388,26 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
       ["Satu ikan bakar, Pak", "Siap, tunggu sebentar ya."],
     ],
   ),
+  "npc-pak-harjo": s(
+    "Pak Harjo",
+    "Juragan komoditas",
+    [
+      "Cabai, bawang, beras. Harganya bisa melonjak, bisa juga anjlok.",
+      "Dulu saya kaya dari cabai, lalu habis juga gara-gara cabai. Hati-hati, ya.",
+    ],
+    [
+      [
+        "Kapan waktu belinya, Pak?",
+        "Dengar kabar pasar dulu. Seringnya benar, tapi kadang cuma gosip.",
+      ],
+      [
+        "Kok bisa rugi, Pak?",
+        "Kelamaan ditahan, barangnya busuk. Cabai paling cepat, beras paling awet.",
+      ],
+      ["Modal semua, Pak!", "Waduh, jangan! Sisakan buat makan dan bayar tagihan."],
+    ],
+    { avatar: "npc-tukang" },
+  ),
   // Kampung residents
   "gang-child-a": s(
     "Dek Bima",

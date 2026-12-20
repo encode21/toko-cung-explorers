@@ -26,6 +26,35 @@ export function PasarItemArt({
 
 function Artwork({ id }: { id: string }) {
   switch (id) {
+    case "cabai":
+      return (
+        <g stroke={OUTLINE} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+          <path d="M38 40c-12 18-10 38 10 52-2-18 0-32 8-46Z" fill="#d8413a" />
+          <path d="M78 36c14 18 10 42-16 58 6-18 4-36-2-50Z" fill="#e2503f" />
+          <path d="M36 42c4-8 16-8 21 3M59 44c2-10 14-14 20-7" fill="#6fa544" />
+          <path d="M47 37c0-7 3-11 8-13M69 36c0-6-2-9-6-12" fill="none" />
+        </g>
+      );
+    case "bawang":
+      return (
+        <g stroke={OUTLINE} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+          <path d="M72 38c2 10 22 16 20 34-1 14-34 16-38 2-4-16 14-24 18-36Z" fill="#b65a86" />
+          <path d="M46 32c2 12 24 20 22 42-2 18-42 18-44 0-2-20 18-30 22-42Z" fill="#a3416f" />
+          <path d="M46 46c-8 12-10 26-5 40M47 46c7 12 9 26 4 40" fill="none" stroke="#d48aad" />
+        </g>
+      );
+    case "beras":
+      return (
+        <g stroke={OUTLINE} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+          <path d="M34 46c-8 14-10 34-4 46 16 6 44 6 60 0 6-12 4-32-4-46Z" fill="#e6d3a6" />
+          <path d="M34 46c4-16 14-20 26-20s22 4 26 20c-14 8-38 8-52 0Z" fill="#fffaf0" />
+          <path
+            d="M60 60v22M60 66l-8-5M60 66l8-5M60 75l-8-5M60 75l8-5"
+            fill="none"
+            stroke="#b98a3a"
+          />
+        </g>
+      );
     case "bakwan":
       return (
         <g>

@@ -1,0 +1,78 @@
+.komoditas-modal .pasar-art-stage.komoditas-chart {
+  align-content: center;
+  min-height: 96px;
+  margin: 8px 0;
+  background: #fbf0de;
+}
+
+.komoditas-chart svg {
+  width: 100%;
+  max-height: 68px;
+}
+
+.komoditas-chart polyline {
+  fill: none;
+  stroke: #1999ba;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.komoditas-chart circle {
+  fill: #f4ad22;
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.komoditas-chart figcaption {
+  color: #86695a;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.komoditas-news {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: #68483b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.komoditas-news li {
+  display: flex;
+  gap: 7px;
+}
+
+.komoditas-news svg {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  color: #b86b25;
+}
+
+/* Short landscape: chart sits beside the heading instead of pushing the buy button down. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .komoditas-modal .pasar-detail-scroll {
+    grid-template-columns: minmax(0, 1fr) 38%;
+    grid-template-rows: auto;
+  }
+
+  .komoditas-modal .pasar-art-stage.komoditas-chart {
+    aspect-ratio: auto;
+    min-height: 72px;
+    margin: 0;
+  }
+
+  .komoditas-modal .komoditas-news {
+    justify-self: stretch;
+    margin: 0;
+  }
+}
+
+.komoditas-modal .kebun-quantity {
+  padding: 4px 8px;
+}
