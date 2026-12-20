@@ -68,7 +68,7 @@ Reset only clears an active instance's objective/carry state. It does not erase 
 2. Apply `database/migrations/2026_10_10_180000_create_principal_dungeons.php` in the Laravel repository using the normal reviewed migration procedure. The migration retains financial history and intentionally has no destructive down path.
 3. Keep the Laravel scheduler active for `world:dungeons-sweep`.
 4. Deploy the frontend. The existing `20261010130000_laravel_identity_realtime.sql` topic-scoped policies already permit a signed dungeon room; no additional Supabase migration is needed. Public realtime channels must remain disabled as required by that existing migration.
-5. Verify live Supabase room authorization, two-device presence removal/reconnect, a solo completion and a real portrait device after deployment.
+5. Verify live Supabase room authorization, two-device presence removal/reconnect, a solo completion and gameplay on a real device in [landscape](tampilan-landscape.md) after deployment.
 
 ## Verification
 

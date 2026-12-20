@@ -1,10 +1,70 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { parkingFor, parkingRoute } from "../src/game/navigation/roads.ts";
 import { CITY_LAMP_POSITIONS } from "../src/game/world/city-street-fixtures.ts";
-import { WORKSHOPS } from "../src/game/world/expansion-plan.ts";
+import { MONAS, WORKSHOPS } from "../src/game/world/expansion-plan.ts";
 import { TREE_SPOTS } from "../src/game/world/street-props.ts";
-import { BUILDING_LOTS } from "../src/game/world/outdoor-layout.ts";
+import { JAKARTA_BLOCKS, JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
+import {
+  BUILDING_LOTS,
+  DRIVEWAYS,
+  buildingBounds,
+  contains,
+  intersects,
+  rect,
+} from "../src/game/world/outdoor-layout.ts";
 import { servicePose, workshopApproach } from "../src/game/vehicles/workshop.ts";
+
+test("only the second branch moves, with a clear approach from Medan Merdeka Selatan", () => {
+  assert.equal(WORKSHOPS.length, 2);
+  assert.deepEqual(WORKSHOPS[0].position, [-24, 0, -20]);
+  assert.equal(BUILDING_LOTS.find((l) => l.id === "partner-7").kind, "ruko");
+  assert.equal(BUILDING_LOTS.filter((l) => l.kind === "workshop").length, 2);
+  assert.ok(!DRIVEWAYS.some((d) => contains(d, { x: -44, z: 28 })));
+
+  const {
+    id,
+    lotId,
+    position: [x, , z],
+  } = WORKSHOPS[1];
+  const bay = { x, z };
+  assert.ok(Math.hypot(x - MONAS.x, z - MONAS.z) < 180);
+  const lot = BUILDING_LOTS.find((l) => l.id === lotId);
+  const drive = DRIVEWAYS.find((d) => d.id === id);
+  assert.ok(contains(drive, bay));
+  assert.equal(workshopApproach(lot, { x, y: 0, z, yaw: 0, speed: 2 }), "entry");
+  assert.ok(!JAKARTA_SIDEWALKS.some((s) => intersects(s, drive)));
+  const bounds = buildingBounds(lot);
+  assert.ok(!JAKARTA_BLOCKS.some((b) => intersects(bounds, rect(b.x, b.z, b.w, b.d))));
+  const parking = parkingFor(id, bay);
+  assert.ok(Math.hypot(parking.x - x, parking.z - z) < 20);
+  assert.ok(!intersects(parking.access, drive));
+  const end = parkingRoute({ x: 0, z: 15.2, yaw: Math.PI / 2 }, bay, id).at(-1);
+  assert.equal(end.name, "Jl. Medan Merdeka Selatan");
+  assert.ok(Math.abs(end.x - x) < 1 && Math.abs(end.z - z) < 5);
+});
+
+test(
+  "the server validates the same two service bays as the game",
+  {
+    skip: !process.env.WORLD_QA_BACKEND,
+  },
+  () => {
+    const bays = execFileSync(
+      "php",
+      [
+        "-r",
+        String.raw`require 'app/Services/World/WorldWorkshop.php'; echo json_encode((new ReflectionClass(App\Services\World\WorldWorkshop::class))->getConstant("BAYS"));`,
+      ],
+      { cwd: process.env.WORLD_QA_BACKEND, encoding: "utf8" },
+    );
+    assert.deepEqual(
+      JSON.parse(bays),
+      WORKSHOPS.map(({ position: [x, , z] }) => [x, z]),
+    );
+  },
+);
 
 for (const {
   label,

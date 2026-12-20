@@ -5,6 +5,7 @@ export function drawRoute(
   x: (n: number) => number,
   z: (n: number) => number,
   gang = false,
+  width = 4,
 ) {
   const guide = useDriveGuide.getState();
   if (guide.gang !== gang || !guide.points.length) return;
@@ -14,10 +15,10 @@ export function drawRoute(
   ctx.beginPath();
   for (const p of guide.points) ctx.lineTo(x(p.x), z(p.z));
   ctx.strokeStyle = "#0c292e";
-  ctx.lineWidth = 7;
+  ctx.lineWidth = width + 3;
   ctx.stroke();
   ctx.strokeStyle = "#43ead8";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = width;
   ctx.stroke();
   const end = guide.points.at(-1)!;
   ctx.beginPath();

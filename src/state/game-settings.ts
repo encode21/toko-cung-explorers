@@ -2,8 +2,11 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type GraphicsQuality = "AUTO" | "LOW" | "MEDIUM" | "HIGH";
+export type SteeringMode = "wheel" | "analog" | "buttons";
 export interface GameSettings {
   graphics: GraphicsQuality;
+  carSteering: SteeringMode;
+  bikeSteering: SteeringMode;
   cameraSensitivity: number;
   joystickSensitivity: number;
   uiSize: "compact" | "comfortable";
@@ -16,6 +19,8 @@ export const useGameSettings = create<
   persist(
     (set) => ({
       graphics: "AUTO",
+      carSteering: "wheel",
+      bikeSteering: "analog",
       cameraSensitivity: 1,
       joystickSensitivity: 1,
       uiSize: "compact",

@@ -12,6 +12,7 @@ import { useFishingPhase } from "@/game/fishing/use-fishing-phase";
 import { useCameraZoom } from "@/game/player/camera-zoom";
 import { RUN_AT } from "@/game/player/analog-run";
 import { useGameUi } from "@/state/game-ui-store";
+import { useGameSettings } from "@/state/game-settings";
 import { useEffect, useRef, useState } from "react";
 import { ArrowBigUp, HandFist, Fish } from "lucide-react";
 import {
@@ -53,9 +54,13 @@ export function MobileControls() {
   const piloting = useMountain((s) => !!s.flight?.pilot);
   const travelling = useMountain((s) => !!s.flight && !s.flight.pilot);
   const riding = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
-  const carId = riding && !bikeModel(riding.model) ? riding.id : undefined;
+  const bike = !!riding && bikeModel(riding.model);
+  const steering = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
   const drivingRide =
     piloting || !!riding?.occupants.some((s) => s.connectionId === connectionId && s.seat === 0);
+  const driverId = drivingRide ? riding?.id : undefined;
+  const vehicleStick = !!driverId && steering === "analog";
+  const carStick = vehicleStick && !bike;
   const drivingTruck = useMissions((s) => s.session.active?.truck?.driver === playerId);
   const flying = useMobility((s) => s.flying);
   const carried = useMobility((s) =>
@@ -166,7 +171,7 @@ export function MobileControls() {
     setOrigin(null);
     if (knobEl.current) knobEl.current.style.transform = "translate(-50%, -50%)";
     resetTouchMove();
-  }, [drivingRide, carId]);
+  }, [drivingRide, driverId, steering]);
 
   useEffect(() => {
     if (!gameplayReady) return;
@@ -174,7 +179,7 @@ export function MobileControls() {
     if (!el) return;
 
     const viewport = el.closest(".world-viewport");
-    const pedals = carId ? createCarGestures() : null;
+    const pedals = driverId ? createCarGestures(bike) : null;
     const applyStick = (clientX: number, clientY: number) => {
       const center = stickCenter.current;
       if (!center) return;
@@ -438,7 +443,7 @@ export function MobileControls() {
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onBlur);
     };
-  }, [gameplayReady, carId]);
+  }, [gameplayReady, driverId, bike, steering]);
 
   if (!gameplayReady) return null;
 
@@ -457,14 +462,15 @@ export function MobileControls() {
       <div
         className="mmo-touch-controls pointer-events-none absolute inset-0 z-[30]"
         data-driving={drivingRide || undefined}
+        data-vehicle-stick={vehicleStick ? (bike ? "bike" : "car") : undefined}
         aria-label="Kontrol sentuh"
       >
-        {!carId && (
+        {(!riding || vehicleStick) && (
           <div
             ref={moveZone}
             data-mobile-move-zone
             className="pointer-events-none absolute left-0 w-[44%] touch-none"
-            aria-label="Area analog gerak"
+            aria-label={vehicleStick ? "Area kemudi analog" : "Area analog gerak"}
           >
             <div
               ref={base}
@@ -477,7 +483,9 @@ export function MobileControls() {
                 origin
                   ? { left: origin.x, top: origin.y, transform: "translate(-50%, -50%)" }
                   : {
-                      left: "max(calc(36.36% - 12px), calc(env(safe-area-inset-left, 0px) + var(--mobile-joystick-rest-left, 140px)))",
+                      left: carStick
+                        ? "50%"
+                        : "max(calc(36.36% - 12px), calc(env(safe-area-inset-left, 0px) + var(--mobile-joystick-rest-left, 140px)))",
                       top: "50%",
                       transform: "translate(-50%, -50%)",
                     }

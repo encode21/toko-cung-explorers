@@ -274,6 +274,80 @@
 .settings-ui-size {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.settings-driving-heading,
+.settings-driving-heading [role="group"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.settings-driving-heading {
+  margin: -6px 0 8px;
+}
+.settings-driving .settings-driving-heading .settings-card-title {
+  margin: 0;
+}
+.settings-driving button {
+  border-radius: 13px;
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #79584d;
+  cursor: pointer;
+}
+.settings-driving-heading button {
+  min-width: 44px;
+  padding: 0 clamp(6px, 1.1vw, 12px);
+  border: 0;
+  background: transparent;
+}
+.settings-driving-heading button[aria-pressed="true"] {
+  color: #103f50;
+  background: #fffef5;
+  box-shadow: 0 2px #decbb5;
+}
+.settings-steering {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.settings-steering button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 9px 0 7px;
+  background: #fffaf4;
+  border: 2px solid transparent;
+  box-shadow: 0 2px #decbb5;
+}
+.settings-steering button[aria-pressed="true"] {
+  background: #fff0ce;
+  color: #79410d;
+  border-color: #ffa415;
+  box-shadow: 0 2px #e59216;
+}
+.settings-steering svg {
+  width: 44px;
+  height: 33px;
+}
+.settings-steering .steering-check {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  color: #79410d;
+  background: #ffb52e;
+  border-radius: 50%;
+}
+.settings-driving .settings-note {
+  color: #79584d;
+  line-height: 1.4;
+  min-height: 2.8em;
+  font-weight: 650;
+}
 .settings-shortcuts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

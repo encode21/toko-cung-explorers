@@ -223,7 +223,7 @@ export function Hud() {
         {playing && !piloting && !servicing && !sheet && !dungeon && !inWarung && !visiting && (
           <>
             <MobilityHud />
-            <VehicleHud />
+            <VehicleHud touch={touch} />
             <OjekBidCard floating />
             <MinigamesHud />
             {!driving && <RekamButton />}

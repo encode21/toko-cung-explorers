@@ -44,9 +44,41 @@
   }
 }
 
-/* One action dock for mouse/keyboard and the mobile multitouch router. */
-.world-viewport:has(.vehicle-drive-controls) [data-vehicle-context-exit] {
+/* F still resolves the context action even when its shortcut is hidden. */
+.world-viewport:has(.vehicle-drive-controls, .vehicle-instruments) [data-vehicle-context-exit] {
   display: none;
+}
+.vehicle-instruments {
+  position: absolute;
+  right: max(clamp(20px, 3vw, 48px), env(safe-area-inset-right));
+  bottom: max(clamp(16px, 4vh, 40px), env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.vehicle-indicator {
+  color: #fffef5;
+  background: #153746dc;
+  padding: 4px 10px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.vehicle-indicator svg {
+  width: 15px;
+  height: 15px;
+  color: #61f4d8;
+}
+.vehicle-indicator[data-state="active"] svg,
+.vehicle-indicator[data-state="off"] svg {
+  color: #ffc047;
+}
+.vehicle-indicator[data-state="charging"] svg {
+  color: #fffef5a6;
 }
 .vehicle-drive-controls {
   --vehicle-action-size: 56px;
@@ -85,6 +117,38 @@
 }
 .vehicle-drive-action:disabled {
   cursor: default;
+}
+/* Both thumb layouts share the viewport centre, including the bike stick. */
+.vehicle-drive-tools {
+  position: fixed;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+}
+.vehicle-drive-tools .vehicle-tool {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 5px solid transparent;
+  border-radius: 50%;
+  color: #fffef5;
+  background: #102733aa padding-box;
+  box-shadow: inset 0 0 0 1px #fffef5ad;
+}
+.vehicle-drive-tools .vehicle-tool svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-height: 350px) {
+  .vehicle-drive-tools {
+    bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+.vehicle-drive-tools .vehicle-tool:is([aria-pressed="true"], [data-pressed="true"], :active) {
+  background-color: #087f99;
+  box-shadow: inset 0 0 0 1.5px #b8f5ff;
 }
 .vehicle-drive-nos {
   width: var(--vehicle-nos-size);

@@ -3,7 +3,25 @@ import type { RidePose } from "./model";
 
 type Planar = { x: number; z: number };
 export type Dent = { id: string; x: number; z: number; power: number; at: number };
-export const HARD_IMPACT = 12; // m/s into the surface, not speed along it
+// Relative speed into the surface in m/s. Sliding along it only scuffs the paint.
+export const MIN_IMPACT = 18 / 3.6;
+const DENT_IMPACT = 50 / 3.6;
+export const HARD_IMPACT = 90 / 3.6;
+// Keep heavy damage compatible with traffic recovery and existing saves.
+export const CRUSH_POWER = 0.7;
+
+// Stay in the existing workshop's lowest fee band for cosmetic damage.
+export function impactPower(speed: number) {
+  if (speed < MIN_IMPACT) return 0;
+  if (speed < DENT_IMPACT) return 0.06 + 0.12 * ((speed - MIN_IMPACT) / (DENT_IMPACT - MIN_IMPACT));
+  if (speed < HARD_IMPACT)
+    return 0.21 + 0.34 * ((speed - DENT_IMPACT) / (HARD_IMPACT - DENT_IMPACT));
+  return Math.min(1, CRUSH_POWER + (speed - HARD_IMPACT) / 80);
+}
+
+export function damageStage(power: number) {
+  return power <= 0.2 ? "lecet" : power < CRUSH_POWER ? "penyok" : "remuk";
+}
 
 /** Rapier normal1 points out of the obstacle in world space. */
 export function contactMotion(p: RidePose, normal: Planar, other?: VehiclePose) {
@@ -16,7 +34,7 @@ export function contactMotion(p: RidePose, normal: Planar, other?: VehiclePose) 
     nz = normal.z / length;
   const closing = Math.max(0, -(vx * nx + vz * nz));
   const along = Math.abs(vx * nz - vz * nx);
-  const scrape = along > 2.5 && closing < Math.min(7, along * 0.45);
+  const scrape = along > 2.5 && closing < along * 0.45;
   const inward = Math.min(0, x * nx + z * nz);
   return { closing, scrape, slideX: x - inward * nx, slideZ: z - inward * nz };
 }
@@ -38,10 +56,7 @@ export function dentAt(
     id,
     x: clamp((dx * Math.cos(yaw) - dz * Math.sin(yaw)) / half[0]!),
     z: clamp((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / half[2]!),
-    power:
-      speed >= HARD_IMPACT
-        ? Math.min(1, 0.74 + (speed - HARD_IMPACT) / 32)
-        : Math.min(0.56, speed / 20),
+    power: impactPower(speed),
     at,
   };
 }

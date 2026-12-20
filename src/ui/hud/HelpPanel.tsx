@@ -13,12 +13,18 @@ export function HelpPanel() {
           detail: "Putar kamera; bisa bersamaan dengan analog",
         },
         { title: "Tombol tangan", detail: "Interaksi lewat panel konteks" },
+        { title: "Berkendara", detail: "Pilih Setir, Analog, atau Kiri-kanan di Pengaturan." },
+        { title: "Kunci mobil", detail: "Ketuk untuk menyalakan atau mematikan mesin." },
+        { title: "Gas dan Rem", detail: "Tahan Rem setelah berhenti untuk mundur." },
       ]
     : [
         { title: "Klik kanan + geser", detail: "Jalan dan putar arah sekaligus" },
         { title: "WASD · Shift", detail: "Jalan dan lari" },
         { title: "Q / E", detail: "Putar kamera" },
         { title: "F · Esc", detail: "Interaksi dan tutup panel" },
+        { title: "K · V", detail: "Nyalakan atau matikan mesin mobil dan ganti kamera" },
+        { title: "WASD · Spasi", detail: "Gas, belok, mundur dan rem saat berkendara" },
+        { title: "Shift · H · F", detail: "NOS khusus Sport, klakson dan turun" },
       ];
 
   return (

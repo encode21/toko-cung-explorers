@@ -1,7 +1,7 @@
 import type { RideGearbox } from "./ride-engine-params";
 
 // The first 10 s are common to all banks: nine seamless bands, coast,
-// rev (overrun on the V4), and shift. Only turbo cars have valve and exhaust tails.
+// rev (overrun on the V4), and shift. Additional cues are specific to each recording.
 const STARTS = [0, 1.5, 2.3, 2.8, 3.8, 4.8, 5.8, 6.8, 7.8] as const;
 interface EngineProfile {
   url: string;
@@ -9,6 +9,9 @@ interface EngineProfile {
   sweep: number;
   turbo?: { limit: number; rise: number; delay: number; abruptShift?: boolean };
   coast: number;
+  coastHz?: number;
+  limiter?: { start: number; end: number; releaseEnd: number };
+  downshift?: { offset: number; end: number };
   starter?: { offset: number; end: number };
   flutter?: { shortEnd: number; end: number; spoolEnd: number };
 }
@@ -26,6 +29,19 @@ export const supra = multiBandEngine({
   turbo: { limit: 0.9, rise: 2.9, delay: 0.105 },
   coast: 0.49,
   flutter: { shortEnd: 12.03, end: 12.3, spoolEnd: 13.08 },
+});
+
+// M4 CSL: the neutral limiter and the whistle on lift are separate from the
+// on-road straight-six pulls. Keep the shared eight-speed box and parked RPM.
+export const m4 = multiBandEngine({
+  url: "/assets/audio/engine/bmw-m4-csl.wav",
+  hz: [66, 105, 144, 174, 204, 234, 270, 306, 350],
+  sweep: 345,
+  coast: 0.44,
+  coastHz: 294,
+  limiter: { start: 10, end: 10.8, releaseEnd: 11.25 },
+  downshift: { offset: 11.25, end: 11.57 },
+  starter: { offset: 11.57, end: 15.97 },
 });
 
 // Spirit R: the rotary idle and free rev come from the exhaust recording.
@@ -112,8 +128,8 @@ function multiBandEngine(profile: EngineProfile) {
     fire.revving = active;
   }
 
-  const mixAt = (box: RideGearbox, speed: number, brake: boolean) =>
-    engineMix(profile, box, speed, brake);
+  const mixAt = (box: RideGearbox, speed: number, brake: boolean, launch = false) =>
+    engineMix(profile, box, speed, brake, launch);
   function start(ctx: AudioContext, output: AudioNode) {
     void preload(ctx);
     let voice: ReturnType<typeof recordedVoice> | undefined;
@@ -122,7 +138,14 @@ function multiBandEngine(profile: EngineProfile) {
       get failed() {
         return !bank && !loading;
       },
-      tune(box: RideGearbox, speed: number, brake: boolean, motor: number, now: number) {
+      tune(
+        box: RideGearbox,
+        speed: number,
+        brake: boolean,
+        motor: number,
+        now: number,
+        launch = false,
+      ) {
         if (!bank) return;
         voice ??= recordedVoice(
           profile,
@@ -133,7 +156,7 @@ function multiBandEngine(profile: EngineProfile) {
           now,
           mixAt(box, speed, brake).rate,
         );
-        voice.tune(box, speed, brake, motor, now);
+        voice.tune(box, speed, brake, motor, now, launch);
       },
       stop(keyOff = false) {
         voice?.stop(keyOff);
@@ -182,8 +205,11 @@ function recordedVoice(
     source(band.start, bands[i + 1]?.start ?? COAST, hz / band.hz, 0, true),
   );
   const coast = source(COAST, REV, 1, 0, true);
+  const limiter = profile.limiter && source(profile.limiter.start, profile.limiter.end, 1, 0, true);
   const shots = new Set<ReturnType<typeof source>>();
   let pops: ReturnType<typeof source> | undefined;
+  let downshift: ReturnType<typeof source> | undefined;
+  let release: ReturnType<typeof source> | undefined;
   let rev: ReturnType<typeof source> | undefined;
   let lastRev = -Infinity;
   let lastVent = -Infinity;
@@ -220,19 +246,36 @@ function recordedVoice(
   }
 
   return {
-    tune(box: RideGearbox, speed: number, brake: boolean, motor: number, t: number) {
+    tune(
+      box: RideGearbox,
+      speed: number,
+      brake: boolean,
+      motor: number,
+      t: number,
+      launch: boolean,
+    ) {
       const fire = profile.turbo && box.afterfire;
-      const holding = !!fire?.revving;
-      // On the naturally aspirated bike, play one exhaust burble on a real
-      // throttle release. The quickshifter's brief cut must not retrigger it.
-      if (
-        !profile.turbo &&
-        gear === box.gear &&
-        loadedRpm > 0.36 &&
-        !box.load &&
-        box.upshiftAge > 0.18 &&
-        t - lastRev > 0.38
-      ) {
+      const holding = !!fire?.revving || (!!limiter && launch);
+      // A clutch cut is not a throttle lift. In neutral the parked mix
+      // stays active on release of the gas, but clears on a drive-away.
+      const lift = gear === box.gear && loadedRpm > 0.36 && !box.load && box.upshiftAge > 0.18;
+      if (profile.limiter) {
+        const parkedLift = revving && !holding && box.parkedRev?.mix;
+        if (release && (holding || box.load)) {
+          release.gain.setTargetAtTime(0, t, 0.018);
+          release = undefined;
+        }
+        if ((parkedLift && box.rpm > 0.15) || (lift && speed > 0.3 && !brake)) {
+          const peak = parkedLift ? box.rpm : loadedRpm;
+          release = shot(
+            t,
+            profile.limiter.end,
+            profile.limiter.releaseEnd,
+            0.46 * peak,
+            0.84 + 0.2 * peak,
+          );
+        }
+      } else if (!profile.turbo && lift && t - lastRev > 0.38) {
         shot(t, REV, SHIFT, 0.24 * loadedRpm, 0.76 + 0.4 * loadedRpm);
         lastRev = t;
       }
@@ -240,6 +283,10 @@ function recordedVoice(
       if (spool && (gear !== box.gear || brake || (!box.lift && !box.load))) {
         spool.gain.setTargetAtTime(0, t, 0.018);
         spool = undefined;
+      }
+      if (downshift && (gear !== box.gear || box.load || speed < 1)) {
+        downshift.gain.setTargetAtTime(0, t, 0.012);
+        downshift = undefined;
       }
       // Never replay events on mount, unmute or late decode. All cues belong
       // to the shared gearbox; the normal upshift cut isn't a pedal release.
@@ -253,7 +300,10 @@ function recordedVoice(
           spool = shot(t + 0.29, end, spoolEnd, 0.22, rate);
         }
       } else if (gear !== undefined && box.gear < gear && speed > 4) {
-        if (brake) downshiftAt = t;
+        if (profile.downshift && !box.load) {
+          const { offset, end } = profile.downshift;
+          downshift = shot(t, offset, end, 0.18 + 0.26 * box.rpm, 0.72 + 0.49 * box.rpm);
+        } else if (brake) downshiftAt = t;
         playFlutter(t, box.rpm, true);
       } else if (
         gear === box.gear &&
@@ -275,7 +325,7 @@ function recordedVoice(
         rev.gain.setTargetAtTime(0, t, 0.014);
         rev = undefined;
       }
-      if (!holding && profile.turbo) lastRev = -Infinity;
+      if (!holding && (profile.turbo || limiter)) lastRev = -Infinity;
       // Short blips vent too, even below the threshold for exhaust flames.
       if (profile.turbo && box.blowOff?.age === 0 && gear !== undefined && t - lastVent > 0.15) {
         const peak = box.blowOff.peak;
@@ -304,7 +354,7 @@ function recordedVoice(
       serial = fire?.serial;
       revving = holding;
 
-      const mix = engineMix(profile, box, speed, brake);
+      const mix = engineMix(profile, box, speed, brake, launch);
       const blip = brake ? Math.max(0, 1 - (t - downshiftAt) / 0.18) : 0;
       // A light limiter pulse uses the same bands when both pedals stay down.
       const cut =
@@ -316,10 +366,15 @@ function recordedVoice(
       // Retain the pitched exhaust on the V4 during engine braking.
       const trail = (1 - roll * (profile.turbo ? 0.85 : 0.67)) * mix.coast;
       const attack = holding ? unit((t - lastRev) / 0.37) : 1;
+      const limiting =
+        limiter && holding && box.parkedRev
+          ? unit(1 - (box.parkedRev.limit - box.rpm) / 0.055) * attack
+          : 0;
+      limiter?.gain.setTargetAtTime(4.5 * motor * limiting, t, 0.024);
       const drive =
         (holding ? motor * (1.52 - 0.61 * cut) : motor) *
         (3.3 * mix.pull + 3.1 * mix.high + 10.6 * trail + 0.88 * blip) *
-        attack;
+        (attack - limiting);
       // Coast through the short cut and ease into the next gear.
       const shifting = t - shiftAt < box.drive.cut + 0.08;
       const pitchTime = shifting ? 0.06 : 0.019;
@@ -336,7 +391,8 @@ function recordedVoice(
         node.playbackRate.setTargetAtTime(pitch / base, t, pitchTime);
         gain.setTargetAtTime(weight * drive, t, gainTime);
       }
-      coast.node.playbackRate.setTargetAtTime(0.52 + 0.72 * box.rpm, t, 0.04);
+      const coastRate = profile.coastHz ? pitch / profile.coastHz : 0.52 + 0.72 * box.rpm;
+      coast.node.playbackRate.setTargetAtTime(coastRate, t, 0.04);
       coast.gain.setTargetAtTime((profile.turbo ? 1.7 : 0.92) * motor * mix.coast * roll, t, 0.019);
     },
     stop(keyOff: boolean) {
@@ -344,6 +400,7 @@ function recordedVoice(
       const end = t + (keyOff ? 0.19 : 0.015);
       bus.gain.setTargetAtTime(0, t, keyOff ? 0.036 : 0.002);
       coast.node.onended = () => bus.disconnect();
+      limiter?.node.stop(end);
       for (const { node } of [...loops, coast, ...shots]) {
         if (keyOff && node.loop) node.playbackRate.setTargetAtTime(0.12, t, 0.092);
         node.stop(end);
@@ -352,10 +409,17 @@ function recordedVoice(
   };
 }
 
-function engineMix(profile: EngineProfile, box: RideGearbox, speed: number, brake: boolean) {
+function engineMix(
+  profile: EngineProfile,
+  box: RideGearbox,
+  speed: number,
+  brake: boolean,
+  launch: boolean,
+) {
   const rpm = unit(box.rpm);
   // At cruising speed a wide open throttle only gives 0.4 load.
-  const power = box.afterfire?.revving ? 1 : brake ? 0 : unit(box.load / 0.4) * (1 - box.lift);
+  const revving = box.afterfire?.revving || (profile.limiter && launch);
+  const power = revving ? 1 : brake ? 0 : unit(box.load / 0.4) * (1 - box.lift);
   const high = unit((rpm - 0.57) / 0.25);
   const coast =
     profile.coast +

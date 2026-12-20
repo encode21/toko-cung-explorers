@@ -13,6 +13,7 @@
 }
 .drive-map {
   position: absolute;
+  z-index: 26;
   left: var(--drive-left);
   top: var(--drive-top);
   display: grid;
@@ -42,6 +43,44 @@
   background: #285965;
   padding: 1px 4px;
   border-radius: 50%;
+}
+.driving-minimap {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #153746ba, #15374699 55%, #15374652 86%, #15374636);
+  box-shadow:
+    inset 0 0 0 1.5px #fffef5a6,
+    inset 0 0 18px #15374642,
+    0 2px 6px #16303935;
+}
+.mmo-hud[data-touch="false"] .drive-ui[data-road] {
+  --drive-map-width: clamp(132px, min(24vh, 19vw), 214px);
+}
+.mmo-hud[data-touch="false"] .drive-ui[data-road] .drive-map {
+  top: auto;
+  bottom: max(clamp(16px, 4vh, 40px), env(safe-area-inset-bottom));
+  left: max(clamp(20px, 3vw, 48px), env(safe-area-inset-left));
+}
+.mmo-hud[data-touch="false"] .drive-ui[data-road] > .mmo-utilitybar {
+  left: var(--drive-left);
+}
+.mmo-hud[data-touch="true"] .drive-ui[data-road] {
+  --drive-map-width: clamp(94px, min(28vh, 15vw), 138px);
+}
+.drive-map > .driving-minimap + strong {
+  margin-top: 2px;
+}
+.drive-ui[data-road] .drive-map {
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 28px;
+}
+.drive-ui[data-road] .drive-map :is(strong, small) {
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
+  padding: 1px 3px 3px;
 }
 .drive-map strong,
 .drive-map small,
@@ -169,6 +208,7 @@
 }
 .drive-nav {
   display: flex;
+  z-index: 26;
   align-items: center;
   position: absolute;
   pointer-events: auto;
@@ -192,6 +232,9 @@
 }
 .drive-nav span {
   font-weight: 700;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.2;
 }
 .drive-nav small {
   color: #895716;

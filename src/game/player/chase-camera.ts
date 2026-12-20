@@ -1,0 +1,55 @@
+import type { Vector3 } from "three";
+import { VEHICLE_DEFINITIONS, type VehicleDefinition } from "../vehicles/definitions.ts";
+import { hasCabin, type RideModel } from "../vehicles/model.ts";
+
+export const CHASE_PITCH = 0.13;
+
+type CarSize = VehicleDefinition["size"];
+
+// Showroom GLBs don't all have a procedural blueprint. The cargo truck needs the wide view.
+export function chaseCarSize(model: RideModel) {
+  return model !== "truck" && hasCabin(model) ? VEHICLE_DEFINITIONS[model].size : undefined;
+}
+
+/** Start focus at the centre of the vehicle on the road. Reuse the player's scratch vectors. */
+export function setChaseView(
+  eye: Vector3,
+  focus: Vector3,
+  car: CarSize | undefined,
+  yaw: number,
+  pitch: number,
+  zoom: number,
+  aspect: number,
+  rearYaw: number,
+  slope = 0,
+) {
+  let distance = 11 * zoom;
+  let orbit = Math.max(0, pitch);
+  if (car) {
+    const [width, height, length] = car;
+    // Measure from the bumper. Reserve room for the controls on 4:3 screens
+    // and for the long side of the car when the player orbits around it.
+    const offset = yaw - rearYaw;
+    const span = Math.max(width * 2.45, width + length * 0.75 * Math.abs(Math.sin(offset)));
+    const gap = Math.max(3.25, height * 2.15, span / Math.max(1, aspect));
+    distance = zoom < 1 ? length / 2 + gap * (1 + (zoom - 1) * 0.16) : (length / 2 + gap) * zoom;
+
+    // Pull back and lower the aim when looking down to keep the bumper in frame.
+    const tilt = Math.max(0, orbit - CHASE_PITCH);
+    distance += tilt;
+    focus.y += height * (1 - tilt * 0.7);
+
+    // On climbs, the rising tail would otherwise sit too close to the lens.
+    const grade = Math.max(-0.35, Math.min(0.35, slope)) * Math.cos(offset);
+    orbit += grade;
+    distance += Math.max(0, -grade) * height;
+  } else {
+    focus.y += 2.3;
+  }
+  const radius = distance * Math.cos(orbit);
+  eye.set(
+    focus.x + Math.sin(yaw) * radius,
+    focus.y + (car ? 0 : 0.5) + distance * Math.sin(orbit),
+    focus.z + Math.cos(yaw) * radius,
+  );
+}

@@ -1,5 +1,5 @@
 import { preloadRaptorEngine, startRaptorEngine } from "./raptor-engine";
-import { panigale, rx7, spider, supra } from "./turbo-engine";
+import { m4, panigale, rx7, spider, supra } from "./turbo-engine";
 import { preloadGtrEngine, revGtrAtRest, startGtrEngine } from "./gtr-engine";
 import { vehiclePerformance } from "../vehicles/performance.ts";
 import { getAudioContext } from "./audio-context";
@@ -341,6 +341,7 @@ export const rideAudioId = () => rideId;
 const RAPTOR = "cung-raptor";
 function bankFor(model?: string | undefined) {
   if (model === "cung-eclipse") return panigale;
+  if (model === "cung-m4-csl") return m4;
   if (model === "cung-velocity") return spider;
   if (model === "cung-supra") return supra;
   if (model === "cung-rx7") return rx7;
@@ -510,7 +511,7 @@ function playRide(ctx: AudioContext, state: RideAudioState, box: RideGearbox, la
   voice.raptor?.tune(box, state.throttle, p.motor, now, launch);
   voice.gtr?.tune(box, launch, state.throttle, p.motor, now);
   if (voice.race && !voice.engine) {
-    voice.race.tune(box, state.speed, state.brake, p.motor, now);
+    voice.race.tune(box, state.speed, state.brake, p.motor, now, launch);
     if (state.brake) {
       p.squeal *= 0.72;
       p.scrape *= 0.72;

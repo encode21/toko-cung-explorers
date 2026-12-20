@@ -3,7 +3,7 @@ import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { setCarIgnition, useCarControls } from "./car-controls";
 import type { ApproachOrigin } from "./boarding";
-import { rideSpeedLimit } from "./performance";
+import { rideSpeedLimit, vehiclePerformance } from "./performance";
 import type { RideGearbox } from "../audio/ride-engine-params";
 import { topple, type Fall } from "../world/roadside";
 import { reportBump } from "../traffic/pursuit";
@@ -127,7 +127,7 @@ export function syncCarDriver(v: RideVehicle | undefined) {
 
 export function activateVehicleBoost(vehicle: RideVehicle) {
   const current = controlledVehicle(vehicle);
-  if (!current || !vehicleEngineOn(current)) return;
+  if (!current || !vehicleEngineOn(current) || !vehiclePerformance(current.model).sport) return;
 
   const now = performance.now();
   const input = useVehicleInput.getState();
@@ -319,8 +319,9 @@ export function handleHorn(raw: unknown) {
   playHornSfx(h.bike === true, level);
 }
 export function rideCrash(speed: number) {
-  void playImpactSfx("car", Math.min(1, speed / 8));
-  rideJolt.level = Math.max(rideJolt.level, Math.min(1, speed / 8));
+  const severity = Math.min(1, speed / HARD_IMPACT);
+  void playImpactSfx("car", severity);
+  rideJolt.level = Math.max(rideJolt.level, severity * severity);
 }
 
 // One driver command releases both seats. The broadcast only animates the fall.
@@ -377,6 +378,7 @@ export const renderedVehicleMotion = new Map<
     wheelOffsets?: readonly number[] | undefined;
     slip?: number;
     braking?: boolean;
+    nitro?: number;
     gearbox?: RideGearbox | undefined;
   }
 >();

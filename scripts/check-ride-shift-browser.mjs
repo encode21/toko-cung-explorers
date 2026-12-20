@@ -198,11 +198,12 @@ try {
   }
   // Test the actual banks on one page so a shared cache cannot silently swap cars.
   const { vehiclePerformance } = await import(moduleUrl(imports["../vehicles/performance.ts"]));
-  for (const [model, file, revLimit, shifts, duration] of [
+  for (const [model, file, revLimit, shifts, duration, starterOffset] of [
     ["cung-eclipse", "ducati-v4r.wav", 0.1, 5, 10],
     ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
     ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
-    ["cung-rx7", "mazda-rx7.wav", 0.92, 4, 13.67],
+    ["cung-rx7", "mazda-rx7.wav", 0.92, 4, 13.67, 11.64],
+    ["cung-m4-csl", "bmw-m4-csl.wav", 0.84, 7, 15.97, 11.57],
   ]) {
     const bank = await readFile(
       new URL("../public/assets/audio/engine/" + file.split("?")[0], import.meta.url),
@@ -269,7 +270,7 @@ try {
           ),
         ]);
         // Count distinct pressure pulses in the decoded tail, not just scheduled starts.
-        // The RX-7 stores the starter here instead of a flutter recording.
+        // The RX-7 and M4 store their starters here instead of a flutter recording.
         const tail = recording
           .getChannelData(0)
           .subarray(Math.round(11.64 * ctx.sampleRate), Math.round(12.3 * ctx.sampleRate));
@@ -328,18 +329,18 @@ try {
     assert(race.launchPeak > 0.02, "recording audible 20–60 ms after first gas at zero speed");
     assert.deepEqual(race.requests, ["/assets/audio/engine/" + file]);
     assert(Math.abs(race.duration - duration) < 0.001, "complete engine bank");
-    if (model !== "cung-rx7")
+    if (starterOffset === undefined)
       assert.equal(race.pulses, model === "cung-supra" ? 6 : 0, "distinct turbo pulses");
     assert(race.peak < 1);
     assert.deepEqual(
       race.levels.map((level) => level > 0.01),
       [false, true, true, false, true, false, true, false],
     );
-    if (model === "cung-rx7") {
+    if (starterOffset !== undefined) {
       const ignition = await page.evaluate(
-        async ({ url, model }) => {
+        async ({ url, model, seconds }) => {
           const { cueRideStarter, updateRideAudio } = await import(url);
-          const ctx = new OfflineAudioContext(1, 48000 * 3, 48000);
+          const ctx = new OfflineAudioContext(1, 48000 * seconds, 48000);
           const probe = (globalThis.probe = {
             ctx,
             audible: true,
@@ -364,7 +365,7 @@ try {
             );
           cueRideStarter(model);
           tick();
-          const frames = Array.from({ length: 149 }, (_, i) =>
+          const frames = Array.from({ length: seconds * 50 - 1 }, (_, i) =>
             ctx.suspend((i + 1) / 50).then(() => {
               tick();
               void ctx.resume();
@@ -376,12 +377,17 @@ try {
           const signal = rendered.getChannelData(0);
           const peak = (a, b) =>
             signal.subarray(a * 48000, b * 48000).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
-          return { shots, generic: probe.starts, crank: peak(0, 0.6), idle: peak(2.2, 3) };
+          return {
+            shots,
+            generic: probe.starts,
+            crank: peak(0, 0.6),
+            idle: peak(seconds - 0.8, seconds),
+          };
         },
-        { url: engineUrl, model },
+        { url: engineUrl, model, seconds: Math.ceil(duration - starterOffset) + 1 },
       );
       assert.equal(ignition.generic, 0);
-      assert.deepEqual(ignition.shots, [11.64], "one key turn plays the recorded RX-7 ignition");
+      assert.deepEqual(ignition.shots, [starterOffset], "one key turn plays the recorded ignition");
       assert(ignition.crank > 0.02 && ignition.idle > 0.01);
     }
     // Reuse the warm bank. Rev against the brake, let go, then reach top gear.
@@ -479,6 +485,8 @@ try {
           releases,
           shots,
           idle: rms(1.25, 1.95),
+          limiter: rms(0.65, 0.78),
+          topGear: rms(8.4, 8.95),
           pulling: rms(5, 8.9),
           peak: peak(0, 14),
           muted: peak(9.2, 9.28),
@@ -494,6 +502,26 @@ try {
     assert.equal(drive.clicks, 0, "dedicated recording bypasses stock shifts");
     assert.equal(drive.shifts.length, shifts);
     assert.deepEqual(played(9.8), drive.shifts, "one shift transient per upshift");
+    if (model === "cung-m4-csl") {
+      assert.deepEqual(played(9.4), [10], "one rev attack, no retrigger on unmute");
+      assert.deepEqual(
+        played(10.8),
+        [60, 450, 670],
+        "lift at rest and on the road, never on shift",
+      );
+      assert.equal(drive.downshifts.length, shifts);
+      assert.deepEqual(played(11.25), drive.downshifts, "one downshift blip per gear");
+      assert(drive.limiter > 0.05 && drive.topGear > 0.05);
+      assert(
+        drive.shiftLevels.every((ratio) => ratio > 0.1 && ratio < 0.98),
+        "smooth shift cuts",
+      );
+      assert(drive.peak < 1 && drive.muted < 0.0001 && drive.resumed > 0.001);
+      console.log(
+        "PASS: BMW M4 CSL ignition, idle, stationary limiter, eight gears, lifts and mute.",
+      );
+      continue;
+    }
     if (model === "cung-eclipse") {
       assert(drive.idle > 0.01 && drive.pulling > 1.5 * drive.idle);
       assert.deepEqual(played(9.4), [450], "one overrun on throttle release, none on shift");
@@ -885,7 +913,14 @@ try {
   );
   // With all recordings warm, tap both pedals, hold them, then release
   // the brake while keeping gas down. Only the first two lifts should vent.
-  for (const model of ["sport", "cung-velocity", "cung-supra", "cung-rx7", "cung-raptor"]) {
+  for (const model of [
+    "sport",
+    "cung-velocity",
+    "cung-supra",
+    "cung-rx7",
+    "cung-raptor",
+    "cung-m4-csl",
+  ]) {
     const parked = await page.evaluate(
       async ({ url, model }) => {
         const { updateRideAudio } = await import(url);
@@ -963,7 +998,10 @@ try {
       );
     }
     assert.deepEqual(cues(11.64), model === "cung-supra" ? [11, 90] : [], "no flutter on launch");
-    if (model === "cung-raptor") {
+    if (model === "cung-m4-csl") {
+      assert.deepEqual(cues(9.4), [5, 56, 140], "one attack per pedal press");
+      assert.deepEqual(cues(10.8), [11, 90], "no M4 lift on drive-away");
+    } else if (model === "cung-raptor") {
       assert.deepEqual(cues(9.2), [5, 56, 140], "three diesel barks without a fourth on launch");
       assert.deepEqual(cues(9.76), [90], "diesel overrun on a strong lift");
     } else {

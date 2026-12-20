@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { rideEngineKind } from "../src/game/audio/ride-engine-params.ts";
 import { starterProfile, startRideStarter } from "../src/game/audio/ride-starter.ts";
+import { m4 } from "../src/game/audio/turbo-engine.ts";
 import { RIDE_MODELS } from "../src/game/vehicles/definitions.ts";
 import { bikeModel } from "../src/game/vehicles/model.ts";
 import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
@@ -12,6 +13,7 @@ test("starter follows the installed engine, including the Mazda on the old EV id
     assert.equal(!!profile(model), !bikeModel(model) && !vehiclePerformance(model).electric, model);
   assert.equal(profile("city-car"), undefined);
   assert.equal(profile("baja-ev"), profile("family-mpv"));
+  assert.notDeepEqual(profile("cung-m4-csl"), profile("sedan"));
   assert.ok(profile("cung-velocity").rev > profile("sedan").rev);
   assert.ok(profile("sedan").rate > profile("family-mpv").rate);
   assert.ok(profile("luxury-van").rev < profile("family-mpv").rev);
@@ -45,7 +47,16 @@ function audio() {
     },
     createBufferSource: () => source,
     createGain: () => ({
-      gain: { setValueAtTime() {}, linearRampToValueAtTime() {} },
+      gain: {
+        setValueAtTime() {},
+        linearRampToValueAtTime() {},
+        cancelScheduledValues(time) {
+          events.push(["cancel", time]);
+        },
+        setTargetAtTime(value, time, fade) {
+          events.push(["fade", value, time, fade]);
+        },
+      },
       connect() {},
       disconnect() {},
     }),
@@ -69,6 +80,23 @@ test("the key skips the quiet lead, hands off to throttle and can cut the sound 
   start.stop();
   start.stop();
   assert.deepEqual(events.slice(2), [["stop"], ["release"]]);
+});
+
+test("M4 plays the recorded ignition at native pitch and yields immediately to the pedals", () => {
+  const { ctx, source, events } = audio();
+  const sample = { bank: {}, ...m4.profile.starter };
+  const start = startRideStarter(ctx, {}, rideEngineKind("cung-m4-csl"), "cung-m4-csl", sample);
+  assert.equal(source.buffer, sample.bank);
+  assert.equal(source.playbackRate.value, 1);
+  assert.deepEqual(events[0], ["start", 2, sample.offset]);
+  assert.ok(Math.abs(start.endsAt - 6.4) < 0.001);
+  assert.deepEqual(start.flare(3, false), { volume: 0, power: 0, rev: 0 });
+  assert.equal(start.flare(3.1, true), undefined);
+  assert.equal(start.flare(3.2, false), undefined);
+  assert.deepEqual(events.slice(2), [
+    ["cancel", 3.1],
+    ["fade", 0, 3.1, 0.035],
+  ]);
 });
 
 test("electric drive creates no source and a missing recording still cranks on time", () => {

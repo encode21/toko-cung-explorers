@@ -1,4 +1,3 @@
-import { useEffect, useMemo, type PointerEvent } from "react";
 import { LOCK_DEGREES, useCarControls } from "../../game/vehicles/car-controls.ts";
 import { useGameSettings } from "../../state/game-settings.ts";
 
@@ -24,10 +23,11 @@ function wheelDrag(rect: DOMRect, x: number, y: number) {
   };
 }
 
-/** Both the shared native touch surface and desktop pointer capture use
- * these bindings. Releasing one pedal must not cancel another finger. */
-export function createCarGestures() {
+/** The shared touch surface routes each finger independently, including two
+ * overlapping direction presses while changing from one side to the other. */
+export function createCarGestures(bike = false) {
   let wheel: { id: number; drag: ReturnType<typeof wheelDrag> } | null = null;
+  const arrows = new Map<number, number>();
   let gas: number | null = null;
   let brake: number | null = null;
   return {
@@ -37,10 +37,17 @@ export function createCarGestures() {
         case "steering":
           if (!wheel) wheel = { id, drag: wheelDrag(button.getBoundingClientRect(), x, y) };
           break;
+        case "left":
+        case "right": {
+          const direction = button.dataset["vehicleDriveAction"] === "left" ? -1 : 1;
+          arrows.set(id, direction);
+          controls.setSteer(direction);
+          break;
+        }
         case "gas":
           if (gas === null) {
             gas = id;
-            controls.setGas(true);
+            controls.setGas(true, bike);
           }
           break;
         case "brake":
@@ -59,6 +66,7 @@ export function createCarGestures() {
     },
     end(id: number) {
       const controls = useCarControls.getState();
+      if (arrows.delete(id)) controls.setSteer([...arrows.values()].at(-1) ?? 0);
       if (id === wheel?.id) {
         wheel = null;
         controls.setSteer(0);
@@ -73,42 +81,9 @@ export function createCarGestures() {
       }
     },
     reset() {
+      arrows.clear();
       wheel = gas = brake = null;
       useCarControls.getState().release();
     },
-  };
-}
-
-/** Touch devices route through MobileControls. Capture mouse/pen drags on
- * the physical control so moving beyond the rim cannot leave it stuck. */
-export function useCarPointers(enabled: boolean) {
-  const inputs = useMemo(createCarGestures, []);
-  useEffect(() => {
-    if (!enabled) return;
-    window.addEventListener("blur", inputs.reset);
-    document.addEventListener("visibilitychange", inputs.reset);
-    return () => {
-      window.removeEventListener("blur", inputs.reset);
-      document.removeEventListener("visibilitychange", inputs.reset);
-      inputs.reset();
-    };
-  }, [enabled, inputs]);
-  if (!enabled) return;
-  const release = (e: PointerEvent) => inputs.end(e.pointerId);
-  return {
-    onPointerDown(e: PointerEvent<HTMLDivElement>) {
-      const button = (e.target as Element).closest("button");
-      if (!button || button.disabled || e.button !== 0) return;
-      e.preventDefault();
-      if (inputs.start(button, e.pointerId, e.clientX, e.clientY)) {
-        button.setPointerCapture(e.pointerId);
-      }
-    },
-    onPointerMove(e: PointerEvent) {
-      inputs.move(e.pointerId, e.clientX, e.clientY);
-    },
-    onPointerUp: release,
-    onPointerCancel: release,
-    onLostPointerCapture: release,
   };
 }

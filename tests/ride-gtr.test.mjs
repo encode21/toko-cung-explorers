@@ -17,7 +17,7 @@ test("GT-R has its own cranking, catch and idle, with no boost at rest", () => {
   const profile = (model) => starterProfile(rideEngineKind(model), model);
   assert.notDeepEqual(profile("sport"), profile("sedan"));
   assert.notDeepEqual(profile("sport"), profile("cung-velocity"));
-  assert.equal(profile("sedan"), profile("cung-m4-csl"));
+  assert.notDeepEqual(profile("sport"), profile("cung-m4-csl"));
   const idle = gtrMix(gearbox(), false, 0, 1);
   assert.equal(idle.cycle * 6, 40, "three firings per turn at 800 rpm");
   assert.equal(idle.pull + idle.boost + idle.vent, 0);

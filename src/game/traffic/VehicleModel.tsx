@@ -146,11 +146,14 @@ export function VehicleModel({
   }, [type, color, rider, emptyBed, near, glbCar, d, cabin]);
   const id = vehicle ? `ride-${vehicle.id}` : trafficId;
   const dent = useDents((s) => (id ? s[id] : undefined));
+  // Suspense can replace the fallback after a saved dent was already applied.
+  // Rebind the materials once the model is mounted, even if the hit hasn't changed.
+  const [loadedBody, setLoadedBody] = useState<Group | null>(null);
   useLayoutEffect(() => {
     if (dent && shell.current && (!isMotorcycle(type) || vehicle?.personal))
       return crumple(shell.current, d, dent);
     return undefined;
-  }, [dent, d, type, parts, vehicle?.personal, setup]);
+  }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody]);
   const state = useMemo(
     () => ({
       wheelTravel: 0,
@@ -354,18 +357,20 @@ export function VehicleModel({
             )
           }
         >
-          <VehicleLights
-            cabin={cabin}
-            cargoOpen={cargoOpen}
-            occupants={type === "angkot" && rider && near}
-            carMotion={glbCar || type === "cung-eclipse" ? animate : undefined}
-            kind={type}
-            color={trafficCar?.color ?? color}
-            stockColor={vehicle?.stockColor}
-            setup={setup}
-            glossy={glossy}
-            rideId={vehicle?.id}
-          />
+          <group ref={dent ? setLoadedBody : null}>
+            <VehicleLights
+              cabin={cabin}
+              cargoOpen={cargoOpen}
+              occupants={type === "angkot" && rider && near}
+              carMotion={glbCar || type === "cung-eclipse" ? animate : undefined}
+              kind={type}
+              color={trafficCar?.color ?? color}
+              stockColor={vehicle?.stockColor}
+              setup={setup}
+              glossy={glossy}
+              rideId={vehicle?.id}
+            />
+          </group>
         </OptionalAsset>
         {near && blueprint && !glbCar && <VehiclePlates model={blueprint} />}
         {near &&

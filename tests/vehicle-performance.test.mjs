@@ -49,7 +49,7 @@ test("each road model and cargo variant reaches its own normal and NOS limits", 
     const { topKmh, nosKmh, sport } = perf;
     assert(!seen.has(topKmh), model);
     seen.add(topKmh);
-    assert.equal(nosKmh, topKmh + 10);
+    assert.equal(nosKmh, topKmh + (sport ? 10 : 0));
     assert(nosKmh <= 340);
     assert(nosKmh / 3.6 <= rideSpeedLimit(model));
     if (nosKmh > 126) assert((nosKmh + 1) / 3.6 > rideSpeedLimit(model));
@@ -70,6 +70,25 @@ test("each road model and cargo variant reaches its own normal and NOS limits", 
       for (let i = 0; i < 2 * hz; i++) p = tick(true, { ...gas, throttle: -1 });
       assert.equal(p.speed, -3);
     }
+  }
+});
+
+test("NOS eligibility matches the Cung Motor categories including both Sport motorcycles", () => {
+  for (const exhibit of SHOWROOM_EXHIBITS) {
+    assert.equal(
+      vehiclePerformance(exhibit.model).sport,
+      ["Mobil sport", "Motor sport"].includes(exhibit.category),
+      exhibit.model,
+    );
+  }
+});
+
+test("only Sport models gain acceleration from a forced NOS input", () => {
+  for (const model of [...RIDE_MODELS, "unknown"]) {
+    const spec = vehiclePerformance(model);
+    const tick = (nos) => advanceRide(start, gas, 1 / 60, nos, bikeModel(model), spec).speed;
+    assert.equal(tick(true) > tick(false), spec.sport, model);
+    if (spec.sport) assert(EXHAUST_TIPS[model]?.length, model);
   }
 });
 
@@ -97,9 +116,10 @@ test("the Panigale uses six gears, the stock top speed and a separate NOS limit"
       p = advanceRide(p, { ...gas, brake: true }, 1 / hz, false, true, spec);
     assert.equal(p.speed, 0);
   }
-  for (const other of ["motorcycle", "scooter", "sport-bike"]) {
+  assert.equal(vehiclePerformance("sport-bike").nosKmh, 115);
+  for (const other of ["motorcycle", "scooter"]) {
     assert.equal(vehiclePerformance(other).topKmh, 100);
-    assert.equal(vehiclePerformance(other).nosKmh, 115);
+    assert.equal(vehiclePerformance(other).nosKmh, 100);
   }
 });
 
@@ -178,7 +198,11 @@ test("published limits and sport classification match Cung Motor", () => {
     assert.equal(times.length, 2, v.name);
     const label = spec.electric ? "Biasa · Listrik" : spec.sport ? "Sport" : "Biasa";
     assert(
-      doc.includes(["", v.name, label, spec.topKmh, spec.nosKmh, ...times, ""].join(" | ").trim()),
+      doc.includes(
+        ["", v.name, label, spec.topKmh, spec.sport ? spec.nosKmh : "—", ...times, ""]
+          .join(" | ")
+          .trim(),
+      ),
       v.name,
     );
     (spec.sport ? sport : ordinary).push(spec.acceleration);
@@ -277,7 +301,7 @@ test("docs/mobil.md matches every showroom ID, seat count, speed, gear and exhau
       model,
       VEHICLE_DEFINITIONS[model].seats.length,
       spec.topKmh,
-      spec.nosKmh,
+      spec.sport ? spec.nosKmh : "—",
       spec.electric ? "D" : drive.up.length + 1,
       spec.electric ? "—" : drive.cut * 1000,
       spec.electric ? "—" : String(first).replace(".", ","),

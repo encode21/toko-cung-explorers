@@ -44,8 +44,10 @@ import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
 import { CabinCamera, cabinBody } from "./cabin-camera";
+import { CHASE_PITCH, chaseCarSize, setChaseView } from "./chase-camera";
 import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
+import { useGameSettings } from "@/state/game-settings";
 import { bikeModel, rideAnimation, vehicleTransitioning } from "@/game/vehicles/model";
 import { boardingDoor, transitionProgress } from "@/game/vehicles/boarding";
 import { BoardingCamera } from "./boarding-camera";
@@ -97,7 +99,6 @@ import { WALKABLE_POINTS } from "@/game/world/outdoor-layout";
 import { PlayerChatBubble } from "@/game/net/PlayerChatBubble";
 import { LocalPlayerNameBadge } from "@/game/net/PlayerNameBadge";
 import { useGameplayZoom } from "./useGameplayZoom";
-import { carBlueprint } from "../vehicles/blueprints";
 import { useCameraZoom } from "./camera-zoom";
 import { KioskCameraFocus } from "./kiosk-camera";
 import { StoreEntryCamera } from "./store-entry-camera";
@@ -247,8 +248,8 @@ export function Player() {
     (RidePose & { id: string; room: string; exit: [number, number, number] | undefined }) | null
   >(null);
   const lastTruck = useRef<TruckState | null>(null);
-  // Engine audio: speed from frame-to-frame motion (the truck pose has no speed field).
-  const rideMotion = useRef<{ x: number; z: number; speed: number } | null>(null);
+  // Previous rendered pose for camera tracking and engine audio (mission trucks lack speed).
+  const rideMotion = useRef<{ x: number; y: number; z: number; speed: number } | null>(null);
   useEffect(() => () => updateRideAudio(null, 0), []);
   const reverse = useRef({ held: 0 });
   const truckBrakeUntil = useRef(0);
@@ -562,10 +563,10 @@ export function Player() {
         ? cabinBody(ridingVehicle.id)
         : undefined;
     if (!cabin) cabinCamera.reset();
-    const car = ridingVehicle && carBlueprint(ridingVehicle.model);
+    const carSize = ridingVehicle && chaseCarSize(ridingVehicle.model);
     if (
       !cabin &&
-      (!car || service || reducedCameraMotion.current) &&
+      (!carSize || service || reducedCameraMotion.current) &&
       driveLens.current !== null &&
       camera instanceof THREE.PerspectiveCamera
     ) {
@@ -1133,7 +1134,12 @@ export function Player() {
       if (brakeTap) truckBrakeUntil.current = clock.elapsedTime + 0.65;
       const paused =
         overlayLocked || sheetLocked || !useChannels.getState().playing || document.hidden;
-      const stick = !pedals && touch.active ? stickDrive(touch.moveX, touch.moveY) : null;
+      const settings = useGameSettings.getState();
+      const steering = pedals ? settings.carSteering : settings.bikeSteering;
+      const stick =
+        touch.active && (drivingTruck || steering === "analog")
+          ? stickDrive(touch.moveX, touch.moveY)
+          : null;
       const input = {
         throttle: paused ? 0 : stick ? stick.throttle : Number(k.forward) - Number(k.back),
         steer: paused
@@ -1158,7 +1164,7 @@ export function Player() {
       const drives = !!drivingTruck || seat?.seat === 0;
       const engineOn = !ridingVehicle || vehicleEngineOn(ridingVehicle);
       if (drivingTruck) sendTruckInput(input);
-      else if (pedals) {
+      else if (ridingVehicle && (pedals || steering !== "analog")) {
         const wheel = useCarControls.getState();
         if (paused || !drives || vehicleTransitioning(ridingVehicle)) {
           wheel.release();
@@ -1166,17 +1172,18 @@ export function Player() {
           useVehicleInput.setState({ throttle: 0, steer: 0, brake: true });
         } else {
           useVehicleInput.setState(
-            carDriveInput(wheel, k, t.speed, engineOn, reverse.current, delta),
+            carDriveInput(wheel, k, t.speed, engineOn, reverse.current, delta, stick),
           );
         }
       } else {
         const backBrake = input.throttle < 0 && t.speed > 0.08;
         useVehicleInput.setState({
           throttle: drives && !backBrake ? input.throttle : 0,
-          steer: paused || !drives ? 0 : stick ? stick.steer : Number(k.right) - Number(k.left),
+          steer: !drives ? 0 : input.steer,
           brake: paused || !drives || k.jump || backBrake,
         });
       }
+      const rideY = ridingVehicle ? (t as RidePose).y : 0;
       const motion = rideMotion.current;
       // A gate crossing moves the ride to another scene in one frame: snap the camera, not a swoop.
       const jumped = !!motion && Math.hypot(t.x - motion.x, t.z - motion.z) > 50;
@@ -1188,7 +1195,7 @@ export function Player() {
         ? motion.speed + (actual - motion.speed) * (1 - Math.exp(-8 * delta))
         : actual;
       const accel = motion && delta > 0 ? (speed - motion.speed) / delta : 0;
-      rideMotion.current = { x: t.x, z: t.z, speed };
+      rideMotion.current = { x: t.x, y: rideY, z: t.z, speed };
       rideTelemetry.speed = speed;
       const vehicleMotion = ridingVehicle ? renderedVehicleMotion.get(ridingVehicle.id) : undefined;
       if (!engineOn) {
@@ -1302,7 +1309,7 @@ export function Player() {
       const tilt = mouse.throttle * delta - look.y * LOOK_PITCH_SENS;
       if (cabin || entering) {
         yaw.current = desiredYaw;
-        pitch.current = 0.13;
+        pitch.current = CHASE_PITCH;
       }
       if (!cabin) {
         if (turn || tilt) rideLookAt.current = now;
@@ -1315,15 +1322,18 @@ export function Player() {
         pitch.current = THREE.MathUtils.clamp(pitch.current - tilt, PITCH_MIN, PITCH_MAX);
       }
       const v = scratch.current;
-      const rideY = ridingVehicle ? (t as RidePose).y : 0;
-      const focus = v.focus.set(t.x, rideY + (car ? 1.95 : 2.3), t.z);
-      const zoom = useCameraZoom.getState().distance;
-      const length = car ? Math.max(5.35, 6.85 * zoom) : 11 * zoom;
-      const orbit = Math.max(0, pitch.current);
-      const desired = v.desired.set(
-        t.x + Math.sin(yaw.current) * length * Math.cos(orbit),
-        rideY + (car ? 1.8 : 2.8) + length * Math.sin(orbit),
-        t.z + Math.cos(yaw.current) * length * Math.cos(orbit),
+      const focus = v.focus.set(t.x, rideY, t.z);
+      const desired = v.desired;
+      setChaseView(
+        desired,
+        focus,
+        carSize,
+        yaw.current,
+        pitch.current,
+        useCameraZoom.getState().distance,
+        size.width / size.height,
+        desiredYaw,
+        vehicleMotion?.pitch,
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
       if (jumped || cabin) {
@@ -1340,7 +1350,7 @@ export function Player() {
         cabinCamera.apply(camera, cabin, ridingVehicle.model, turn, tilt, now, delta);
         return;
       }
-      // Keep the chase camera's trailing distance stable above 120 km/h.
+      // Reduce orbit lag at high speed while retaining smooth turns.
       const followDt = delta * Math.max(1, speed / (120 / 3.6));
       const boarding =
         ridingVehicle &&
@@ -1367,6 +1377,13 @@ export function Player() {
         }
       } else {
         boardingCamera.reset();
+        // Follow the car's translation immediately. Damping the world position alone
+        // adds several metres of lag at speed and pushes the camera into the car in reverse.
+        if (carSize && motion && !jumped) {
+          const travel = v.move.set(t.x - motion.x, rideY - motion.y, t.z - motion.z);
+          camPos.current.add(travel);
+          lookAt.current.add(travel);
+        }
         camPos.current.lerp(desired, 1 - Math.exp(-9 * followDt));
       }
       const dir = v.toCam.copy(camPos.current).sub(focus),
@@ -1407,14 +1424,14 @@ export function Player() {
         camera.position.z += (Math.random() - 0.5) * s;
       }
       rideJolt.level *= Math.exp(-6 * delta);
-      if (car && now - rideLookAt.current > 2000) {
+      if (carSize && now - rideLookAt.current > 2000) {
         const lead = Math.min(3, speed * 0.12);
         lookAt.current.x += Math.sin(t.yaw) * lead * delta;
         lookAt.current.z += Math.cos(t.yaw) * lead * delta;
       }
       camera.lookAt(lookAt.current);
       if (!boarding && pitch.current < 0) camera.rotateX(-pitch.current);
-      if (car && !reducedCameraMotion.current && camera instanceof THREE.PerspectiveCamera) {
+      if (carSize && !reducedCameraMotion.current && camera instanceof THREE.PerspectiveCamera) {
         driveLens.current ??= camera.fov;
         const fov = driveLens.current + Math.min(6, speed * 0.21);
         if (camera.fov !== fov) {

@@ -1,4 +1,4 @@
-import { KeyRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, KeyRound } from "lucide-react";
 import { useCarControls } from "@/game/vehicles/car-controls";
 import { useVehicleInput } from "@/game/vehicles/runtime";
 import { LOCK_DEGREES } from "./car-gestures";
@@ -12,7 +12,7 @@ export function CarWheel() {
       className="car-wheel"
       role="slider"
       data-vehicle-drive-action="steering"
-      aria-label="Setir mobil"
+      aria-label="Setir kendaraan"
       aria-keyshortcuts="A D ArrowLeft ArrowRight"
       aria-valuemin={-100}
       aria-valuemax={100}
@@ -70,6 +70,30 @@ export function CarWheel() {
   );
 }
 
+export function SteeringButtons() {
+  const turn = useCarControls((s) => Math.sign(s.steer));
+  return (
+    <div className="car-arrows">
+      {(["left", "right"] as const).map((side) => {
+        const left = side === "left";
+        const Arrow = left ? ChevronLeft : ChevronRight;
+        return (
+          <button
+            type="button"
+            key={side}
+            data-vehicle-drive-action={side}
+            aria-label={left ? "Belok kiri" : "Belok kanan"}
+            aria-keyshortcuts={left ? "A ArrowLeft" : "D ArrowRight"}
+            aria-pressed={turn === (left ? -1 : 1)}
+          >
+            <Arrow aria-hidden strokeWidth={3.5} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function IgnitionKey({ running, onToggle }: { running: boolean; onToggle: () => void }) {
   const action = running ? "Matikan" : "Nyalakan";
   const label = action + " mesin (K)";
@@ -92,7 +116,7 @@ export function IgnitionKey({ running, onToggle }: { running: boolean; onToggle:
   );
 }
 
-export function CarPedals({ running }: { running: boolean }) {
+export function CarPedals({ running, bike }: { running: boolean; bike: boolean }) {
   const gas = useVehicleInput((s) => s.throttle > 0);
   const brake = useVehicleInput((s) => s.brake || s.throttle < 0);
   return (
@@ -126,7 +150,7 @@ export function CarPedals({ running }: { running: boolean }) {
         disabled={!running}
         data-pressed={gas}
         onKeyDown={(e) => {
-          if (e.key === "Enter") useCarControls.getState().setGas(true);
+          if (e.key === "Enter") useCarControls.getState().setGas(true, bike);
         }}
         onKeyUp={(e) => {
           if (e.key === "Enter") useCarControls.getState().setGas(false);

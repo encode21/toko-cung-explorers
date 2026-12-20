@@ -15,6 +15,7 @@ import { visitorParking } from "./visitor-parking.ts";
 import { GBK_PARK } from "./gbk-layout.ts";
 import { BLOK_M, JAKARTA_LAND, PANCORAN, RAGUNAN } from "./expansion-plan.ts";
 import {
+  MONAS_WORKSHOP_DRIVE,
   ROAD_SEGMENTS,
   contains,
   intersects,
@@ -385,7 +386,9 @@ const originalWalks = JAKARTA_ROADS.flatMap((r) => {
 });
 const roundabout = rect(HI.x, HI.z, 2 * HI.outer, 2 * HI.outer);
 export const JAKARTA_WALKS = originalWalks.flatMap((walk) =>
-  subtract(walk.bounds, roundabout).map((bounds) => ({ ...walk, bounds })),
+  subtract(walk.bounds, roundabout)
+    .flatMap((p) => subtract(p, MONAS_WORKSHOP_DRIVE))
+    .map((bounds) => ({ ...walk, bounds })),
 );
 export const JAKARTA_SIDEWALKS = JAKARTA_WALKS.map((walk) => walk.bounds);
 

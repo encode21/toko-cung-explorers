@@ -19,7 +19,14 @@ import {
   RAGUNAN,
   playOutside,
 } from "./expansion-plan";
-import { contains, intersects, rect, subtract, type Bounds } from "./outdoor-layout";
+import {
+  MONAS_WORKSHOP_DRIVE,
+  contains,
+  intersects,
+  rect,
+  subtract,
+  type Bounds,
+} from "./outdoor-layout";
 import {
   BUS_DIVIDERS,
   VISITOR_PARKING,
@@ -354,6 +361,8 @@ function streetParts() {
         if (r.id === "sudirman" && Math.abs(p.z - SEMANGGI.z) <= 14) continue;
         if (nearSemanggiRamp(p.x, p.z, RAMP_WIDTH)) continue;
         if (hiDistance(p.x, p.z) < HI.outer + 3 || inBridgeApproach(p.x, p.z)) continue;
+        // Leave the driveway open and keep the canopy clear of the workshop sign.
+        if (contains(MONAS_WORKSHOP_DRIVE, p, k % 2 === 0 ? -0.8 : -6)) continue;
         if (VISITOR_PARKING.some(({ access }) => contains(access, p, -0.8))) continue;
         if (CIVIC_TERRACES.some(({ bounds }) => contains(bounds, p, -1.5))) continue;
         if (r.id === "senayan" && Math.abs(p.x - GBK.x) < 9) continue;

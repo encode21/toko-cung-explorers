@@ -9,6 +9,38 @@ const button = (action) => ({
   getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
 });
 
+test("the most recent direction wins without dropping the other thumb's gas", () => {
+  setCarIgnition("car");
+  const input = createCarGestures();
+  input.start(button("gas"), 0, 0, 0);
+  input.start(button("left"), 1, 0, 0);
+  assert.equal(controls().steer, -1);
+  input.start(button("right"), 2, 0, 0);
+  assert.equal(controls().steer, 1);
+  input.end(2);
+  assert.equal(controls().steer, -1);
+  assert.ok(controls().gas);
+  input.reset();
+  assert.equal(controls().steer, 0);
+  assert.equal(controls().gas, false);
+  input.start(button("right"), 3, 0, 0);
+  input.end(3);
+  assert.equal(controls().steer, 0);
+  setCarIgnition(null);
+});
+
+test("bike pedals work without starting a car engine", () => {
+  setCarIgnition(null);
+  const bike = createCarGestures(true);
+  bike.start(button("gas"), 1, 0, 0);
+  assert.equal(controls().gas, true);
+  bike.end(1);
+  assert.equal(controls().gas, false);
+  assert.equal(controls().vehicleId, null);
+  createCarGestures().start(button("gas"), 1, 0, 0);
+  assert.equal(controls().gas, false);
+});
+
 test("a steering drag and pedals track separate fingers until release or cancel", () => {
   setCarIgnition("car");
   const gestures = createCarGestures();

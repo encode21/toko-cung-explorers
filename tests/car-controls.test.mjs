@@ -6,7 +6,7 @@ import ts from "typescript";
 import { create } from "zustand";
 import { inBromo } from "../src/game/bromo/model.ts";
 import * as model from "../src/game/vehicles/model.ts";
-import { rideSpeedLimit } from "../src/game/vehicles/performance.ts";
+import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import {
   carDriveInput,
   setCarIgnition,
@@ -24,6 +24,33 @@ const keys = {
 };
 const idle = { throttle: 0, steer: 0, brake: false };
 const controls = useCarControls.getState;
+
+test("analog drive respects ignition and pedals can override throttle without losing steering", () => {
+  const reverse = { held: 0 };
+  const stick = { steer: -0.4, throttle: 0.6 };
+  const drive = (speed, engineOn = true, held = keys) =>
+    carDriveInput(controls(), held, speed, engineOn, reverse, 0.1, stick);
+  setCarIgnition(null);
+  assert.deepEqual(drive(0, false), { ...idle, steer: stick.steer });
+  setCarIgnition("test");
+  assert.deepEqual(drive(0), { ...stick, brake: false });
+  controls().setGas(true);
+  assert.deepEqual(drive(1), { ...stick, throttle: 1, brake: false });
+  controls().setBrake(true);
+  assert.deepEqual(drive(1), { ...stick, throttle: 0, brake: true });
+  controls().setGas(false);
+  assert.equal(drive(1).brake, true);
+  controls().release();
+  assert.equal(drive(1, true, { ...keys, jump: true }).brake, true);
+  stick.throttle = -0.6;
+  assert.equal(drive(1).brake, true);
+  for (let i = 0; i < 3; i++) assert.equal(drive(0).brake, true);
+  assert.equal(drive(0).throttle, -0.6);
+  assert.equal(drive(-1).throttle, -0.6);
+  assert.equal(drive(0, true, { ...keys, forward: true }).throttle, 1);
+  assert.equal(reverse.held, 0);
+  setCarIgnition(null);
+});
 
 test("the wheel and pedals are independent and the key discards old input", () => {
   setCarIgnition(null);
@@ -116,6 +143,7 @@ function setup() {
     setCarIgnition,
     cueRideStarter: (id) => ignition.push(id),
     rideSpeedLimit,
+    vehiclePerformance,
     connectionId: "me",
     document: { hidden: false },
     performance: { now: () => now },
@@ -174,6 +202,17 @@ test("only the local seated car driver can toggle the cabin, including with the 
   api.toggleCabinCamera(car);
   api.syncCarDriver(undefined);
   assert.equal(cabin(), null);
+});
+
+test("an ordinary vehicle cannot consume NOS even with a spoofed Sport input", () => {
+  const { api, car } = setup();
+  car.model = "family-mpv";
+  api.toggleCarEngine(car);
+  assert.equal(api.vehicleEngineOn(car), true);
+  api.activateVehicleBoost({ ...car, model: "sport" });
+  assert.equal(api.useVehicleInput.getState().boostVehicleId, null);
+  assert.equal(api.useVehicleInput.getState().boostReadyAt, 0);
+  api.toggleCarEngine(car);
 });
 
 test("only a seated driver can turn the car on and boost, and exit always removes the key", () => {

@@ -4,12 +4,14 @@ import {
   contactMotion,
   crashTimeScale,
   dentAt,
+  damageStage,
+  impactPower,
   HARD_IMPACT,
 } from "../src/game/vehicles/collision.ts";
 import { recordDent, repairVehicle, useDents } from "../src/game/vehicles/damage.ts";
 import { validTrafficSnapshot, VEHICLE_IDS } from "../src/game/traffic/traffic-protocol.ts";
 import { CITY_ROUTES } from "../src/game/traffic/city-routes.ts";
-import { crumple } from "../src/game/vehicles/crumple.ts";
+import { crumple, panelCompression } from "../src/game/vehicles/crumple.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Texture } from "three";
 
@@ -20,6 +22,28 @@ test("relative speed distinguishes following traffic from a head-on crash at the
   assert.equal(contactMotion(drive, normal, vehicle).closing, 2);
   assert.equal(contactMotion(drive, normal, { ...vehicle, dz: -1 }).closing, 30);
   assert.equal(contactMotion({ yaw: 0, speed: -3 }, { x: 0, z: 1 }).closing, 3);
+});
+
+test("paint, dents and crumpling follow relative impact speed and do not stack", () => {
+  const hit = (kmh) => impactPower(kmh / 3.6);
+  assert.equal(hit(17.99), 0);
+  for (const speed of [18, 30, 49.99]) {
+    assert.equal(damageStage(hit(speed)), "lecet");
+    assert.equal(panelCompression(hit(speed)), 0);
+  }
+  for (const speed of [50, 70, 89.99]) {
+    assert.equal(damageStage(hit(speed)), "penyok");
+    assert(panelCompression(hit(speed)) > 0 && panelCompression(hit(speed)) < 0.2);
+  }
+  assert.equal(damageStage(hit(90)), "remuk");
+  assert(hit(130) > hit(90));
+  assert.equal(hit(340), 1);
+  const id = "ride-repeat";
+  for (let i = 1; i <= 50; i++) recordDent({ id, at: i, x: 0, z: 1, power: hit(35) });
+  assert.equal(useDents.getState()[id].power, hit(35));
+  repairVehicle(id);
+  const slide = contactMotion({ yaw: 0.31, speed: 90 }, { x: -1, z: 0 });
+  assert(slide.closing > HARD_IMPACT && slide.scrape);
 });
 
 test("the local recoil and spark clock ramps from slow motion to real time", () => {

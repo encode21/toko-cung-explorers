@@ -21,7 +21,8 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
 import { bikeFall, bikeLandings, fallenBikeRoll, THROW_SPEED } from "./bike-fall";
-import { contactMotion, crashTimeScale, dentAt, HARD_IMPACT } from "./collision";
+import { contactMotion, crashTimeScale, dentAt, HARD_IMPACT, MIN_IMPACT } from "./collision";
+import { NitroTrails } from "./NitroTrails";
 import { repairVehicle, useDents } from "./damage";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { connectionId } from "@/net/channel-store";
@@ -214,6 +215,7 @@ function ParkedVehicle({
     const previousYaw = p.yaw;
     const previousSpeed = p.speed;
     let braking = false;
+    let nitro = 0;
     let throttle = 0;
     let driverInput = false;
     let rocks: ReturnType<typeof rockContact> = null;
@@ -283,13 +285,15 @@ function ParkedVehicle({
         clock.elapsedTime < crashBrakeUntil.current;
       driverInput = !stopping;
       braking = !stopping && input.brake;
-      let nos = input.boostVehicleId === v.id && input.boostUntil > performance.now();
-      if (nos && (!engineOn || stopping || input.brake || document.hidden)) {
+      const boostLeft = input.boostUntil - performance.now();
+      let nos = input.boostVehicleId === v.id && boostLeft > 0;
+      if (nos && (!spec.sport || !engineOn || stopping || input.brake || document.hidden)) {
         cancelVehicleBoost();
         nos = false;
       }
       steering.current = stopping ? 0 : rideSteering(steering.current, input.steer, dt, bike);
       throttle = stopping || !engineOn ? 0 : input.throttle;
+      if (nos && throttle >= 0) nitro = Math.min(1, boostLeft / 180);
       const flying = explorer && hops.current.air > 0;
       const next = advanceRide(
         p,
@@ -437,6 +441,21 @@ function ParkedVehicle({
         const at = mobilityNow();
         const dent = (force: number) =>
           dentAt(`ride-${v.id}`, p, p.yaw, bounds.half, point, force, at);
+        const impactFx = (force: number, height: number, slow = false) => {
+          rideCrash(force);
+          if (force < MIN_IMPACT) return;
+          spawnImpactBurst(
+            point.x,
+            p.y + height,
+            point.z,
+            fx,
+            fz,
+            Math.min(1, force / HARD_IMPACT),
+            p.y,
+            force < HARD_IMPACT,
+            slow,
+          );
+        };
         // Report even a paint scrape or a low-speed tap that produces no dent.
         let patrol =
           !obstacle &&
@@ -459,23 +478,14 @@ function ParkedVehicle({
               : undefined;
           if (fall) topple(fall, p);
           if (force > 2.5) {
-            rideCrash(force);
+            const bodyForce = force * 0.62;
+            impactFx(bodyForce, 0.45);
             ejectSpeed = force;
-            spawnImpactBurst(
-              point.x,
-              p.y + 0.45,
-              point.z,
-              fx,
-              fz,
-              Math.min(1, force / 14),
-              p.y,
-              false,
-            );
             publishImpact(
               v,
-              force,
+              bike ? force : bodyForce,
               at,
-              bike && !v.mine ? [] : [dent(force * 0.62)],
+              (bike && !v.mine) || bodyForce < MIN_IMPACT ? [] : [dent(bodyForce)],
               undefined,
               fall,
             );
@@ -491,7 +501,8 @@ function ParkedVehicle({
             const power = npcKnockPower(vx, vz);
             playNpcHitSfx(speed);
             rideJolt.level = Math.max(rideJolt.level, 0.25 * power);
-            publishImpact(v, speed, at, !bike && speed >= HARD_IMPACT ? [dent(1)] : [], {
+            const marks = !bike && speed >= HARD_IMPACT ? [{ ...dent(speed), power: 0.05 }] : [];
+            publishImpact(v, speed, at, marks, {
               id: data.npcId,
               vx,
               vz,
@@ -519,6 +530,11 @@ function ParkedVehicle({
             playScrapeSfx(Math.min(1, speed / 12));
             rideJolt.level = Math.max(rideJolt.level, 0.14);
             spawnImpactBurst(point.x, p.y + 0.42, point.z, fx, fz, 0.25, p.y, true);
+            // Only mark intact paint. Do not resend a hit every frame of a slide.
+            if (speed >= MIN_IMPACT && (!bike || v.mine) && !useDents.getState()[`ride-${v.id}`]) {
+              publishImpact(v, MIN_IMPACT, at, [dent(MIN_IMPACT)], undefined, undefined, patrol);
+              patrol = undefined;
+            }
           }
         } else if (motion.closing > 2.5) {
           const force = motion.closing;
@@ -526,22 +542,11 @@ function ParkedVehicle({
             p.x += (dx * hit.time_of_impact) / distance;
             p.z += (dz * hit.time_of_impact) / distance;
           }
-          rideCrash(force);
           if (hit) ejectSpeed = force;
           const slow = !!hit && force >= (bike ? THROW_SPEED : HARD_IMPACT) && !reducedMotion();
           if (slow) recoilAt.current = clock.elapsedTime;
-          spawnImpactBurst(
-            point.x,
-            p.y + bounds.centerY,
-            point.z,
-            fx,
-            fz,
-            Math.min(1, force / 14),
-            p.y,
-            false,
-            slow,
-          );
-          if (hit && force >= 5) {
+          impactFx(force, bounds.centerY, slow);
+          if (hit && force >= MIN_IMPACT) {
             const dents = bike && !v.mine ? [] : [dent(force)];
             if (other?.visualKind && targetId && !bikeModel(other.visualKind)) {
               const half = VEHICLE_DEFINITIONS[other.visualKind].collision.half;
@@ -741,7 +746,7 @@ function ParkedVehicle({
     // The GLB shell applies its own roll. The rental Hardtop has no inner shell.
     visual.current?.rotation.set(pitch + kick, p.yaw, explorer === "cung-raptor" ? 0 : roll, "YXZ");
     renderedVehicles.set(v.id, { ...p });
-    const maxCurve = rideCurvature(1, p.speed, bike, spec.sport);
+    const maxCurve = rideCurvature(1, p.speed, bike, spec.sportHandling);
     if (!local) {
       const yawDelta = Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw));
       const turn =
@@ -776,6 +781,7 @@ function ParkedVehicle({
       steeringInput: steer,
       steer: Math.atan(steer * maxCurve * wheelbase),
       braking,
+      nitro: p.speed >= 0 ? nitro : 0,
       slip:
         visible && !vehicleTransitioning(v) ? rideTireSlip(p.speed, braking, steer * maxCurve) : 0,
     });
@@ -964,6 +970,7 @@ export function PlayerVehicles({
           />
         ))}
       <TireEffects vehicles={vehicles} />
+      <NitroTrails />
       <ImpactBurst />
     </>
   );

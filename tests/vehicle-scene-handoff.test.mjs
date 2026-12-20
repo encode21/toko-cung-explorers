@@ -122,6 +122,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     useWorkshop,
     servicePose,
     ...collision,
+    useDents: { getState: () => ({}) },
     ...bikeCrash,
     ...npcImpact,
     ...roadside,
@@ -666,6 +667,32 @@ test("a gentle tap on a patrol car sends a pursuit contact even below dent speed
   }
 });
 
+test("light and moderate impacts do not scatter debris or crush the body", () => {
+  for (const [kmh, stage] of [
+    [16, null],
+    [28, "lecet"],
+    [65, "penyok"],
+    [92, "remuk"],
+  ]) {
+    const s = setup(null, {
+      expectCrash: true,
+      castShape: () => ({
+        collider: { parent: () => ({ userData: {} }) },
+        time_of_impact: 0.01,
+        normal1: { x: 0, z: -1 },
+        witness1: { x: 0, z: 2.3 },
+      }),
+    });
+    const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: kmh / 3.6 }));
+    scene.frame();
+    assert.equal(s.effects.includes("debris"), stage === "remuk");
+    const hit = s.effects.find((item) => item.dents);
+    if (!stage) assert.equal(hit, undefined);
+    else assert.equal(collision.damageStage(hit.dents[0].power), stage);
+    scene.unmount();
+  }
+});
+
 test("a glancing hit slides along a Rapier wall, a frontal one crumples both cars", async (t) => {
   await rapier.init();
   const world = new rapier.World({ x: 0, y: 0, z: 0 });
@@ -679,7 +706,9 @@ test("a glancing hit slides along a Rapier wall, a frontal one crumples both car
   const x = -0.1 - half[0] * Math.cos(yaw) - half[2] * Math.sin(yaw) - 0.12;
   const scene = s.mount(driver({ x, y: 0, z: 0, yaw, speed: 22 }));
   scene.frame(0.05);
-  assert.deepEqual(s.effects, ["scrape", "sparks"]);
+  assert.deepEqual(s.effects.slice(0, 2), ["scrape", "sparks"]);
+  assert.equal(collision.damageStage(s.effects[2].dents[0].power), "lecet");
+  s.effects.length = 0;
   const p = s.renderedVehicles.get("ride");
   assert.ok(p.speed > 19 && p.z > 0.9 && p.x <= x);
   scene.unmount();
@@ -694,11 +723,11 @@ test("a glancing hit slides along a Rapier wall, a frontal one crumples both car
     speed: 5,
     visualKind: "city-car",
   });
-  const frontal = s.mount(driver({ x: -half[2] - 0.5, y: 0, z: 0, yaw: Math.PI / 2, speed: 18 }));
+  const frontal = s.mount(driver({ x: -half[2] - 0.5, y: 0, z: 0, yaw: Math.PI / 2, speed: 27 }));
   frontal.frame(0.05);
-  assert.deepEqual(s.effects.slice(2, 4), ["crash", "debris"]);
+  assert.deepEqual(s.effects.slice(0, 2), ["crash", "debris"]);
   const result = s.effects.at(-1);
-  assert.ok(Math.abs(result.speed - 23) < 0.0001);
+  assert.ok(Math.abs(result.speed - 32) < 0.0001);
   assert.deepEqual(
     Array.from(result.dents, (d) => d.id),
     ["ride-ride", "city-loop"],
@@ -717,7 +746,7 @@ test("a pedestrian hit uses the pedestrian reaction and carries speed to the dri
     }),
   });
   s.npcKnocks.set("crossing", () => true);
-  const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 19 }));
+  const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 26 }));
   scene.frame();
   assert.equal(s.effects[0], "pedestrian");
   const hit = s.effects[1];
@@ -725,8 +754,8 @@ test("a pedestrian hit uses the pedestrian reaction and carries speed to the dri
   assert.equal(hit.dents[0].power, 0.05);
   assert.ok(hit.speed >= collision.HARD_IMPACT);
   assert.equal(hit.dents.length, 1);
-  assert.equal(s.renderedVehicles.get("ride").speed, 9.5);
-  assert.equal(hit.npc.vz, 19 * 0.8);
+  assert.equal(s.renderedVehicles.get("ride").speed, 13);
+  assert.equal(hit.npc.vz, 26 * 0.8);
   scene.unmount();
 
   const fast = s.mount(
@@ -849,6 +878,11 @@ test("the mounted driver's physics and gearbox follow the model and factory trim
     s.useVehicleInput.setState({ boostVehicleId: v.id, boostUntil: 2200 });
     for (let i = 0; i < 44; i++) scene.frame(0.05);
     assert(Math.abs(speed() - spec.nosKmh) < 0.001, kind);
+    assert.equal(s.renderedVehicleMotion.get(v.id).nitro > 0, spec.sport, kind);
+    if (!spec.sport) assert.equal(s.useVehicleInput.getState().boostVehicleId, null);
+    s.useVehicleInput.setState({ brake: true });
+    scene.frame(0.05);
+    assert.equal(s.renderedVehicleMotion.get(v.id).nitro, 0, kind);
     scene.unmount();
   }
 });

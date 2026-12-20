@@ -104,6 +104,13 @@ try {
     const box = await key.boundingBox();
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="true"]').waitFor();
+    if (name === "east") {
+      await page.keyboard.press("ShiftLeft");
+      assert.equal(
+        await page.evaluate(() => window.boundaryQA.useVehicleInput.getState().boostVehicleId),
+        null,
+      );
+    }
     await page.keyboard.down("w");
     await page.waitForFunction(() => window.boundaryQA.useVehicleInput.getState().boundaryWarning);
     await page.locator(".vehicle-boundary-warning").waitFor({ state: "visible" });
@@ -172,6 +179,7 @@ try {
   await page.waitForFunction(() => window.boundaryQA.renderedVehicles.has("legacy-ocean"));
   await page.keyboard.press("KeyK");
   assert.equal(await key.getAttribute("aria-pressed"), "true");
+  assert.equal(await control("nos").count(), 1, "Sport roadster has NOS");
   await page.keyboard.down("s");
   await page.waitForFunction(
     () => window.boundaryQA.renderedVehicles.get("legacy-ocean").x > -534,
@@ -215,11 +223,13 @@ try {
     [844, 390],
     [740, 360],
     [640, 320],
+    [480, 270],
   ]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(200);
     const controls = [];
-    for (const action of ["nos", "horn", "exit", "ignition", "steering", "gas", "brake"]) {
+    assert.equal(await control("nos").count(), 0, "ordinary cars have no NOS");
+    for (const action of ["camera", "horn", "exit", "ignition", "steering", "gas", "brake"]) {
       const b = await control(action).boundingBox();
       assert(
         b &&
@@ -232,6 +242,9 @@ try {
       );
       controls.push(b);
     }
+    const [camera, horn] = controls;
+    assert(Math.abs(camera.x + horn.x + horn.width - width) < 1, "tools centred together");
+    assert(camera.y === horn.y && camera.y + camera.height >= height - 10);
     controls.push(await page.locator(".vehicle-hud").boundingBox());
     assert.equal(await page.locator("[data-mobile-joystick]:visible").count(), 0);
     for (let i = 0; i < controls.length; i++)
@@ -255,7 +268,7 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
   console.log(
-    "PASS: no Finish test button; four city edges warn, drop the car in the sea and return it to the road; old sunken convertible reverses from deep ocean and can exit; three touch viewport sizes",
+    "PASS: no Finish test button; four city edges warn, drop the car in the sea and return it to the road; old sunken convertible reverses from deep ocean and can exit; four touch viewport sizes",
   );
 } catch (error) {
   console.log(

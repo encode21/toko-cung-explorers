@@ -1,13 +1,14 @@
 import type { Pilot } from "@/game/mountain/flights";
 import { inBromo } from "@/game/bromo/model";
 import { useBromoTrip } from "@/game/bromo/trip";
+import { vehiclePerformance } from "@/game/vehicles/performance";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
-import { Car, Flame, Megaphone, SwitchCamera, Users } from "lucide-react";
+import { Car, Flame, KeyRound, Megaphone, SwitchCamera, Users } from "lucide-react";
 import { useMobility, mobilityCommand } from "@/game/mobility/store";
 import { useCarControls } from "@/game/vehicles/car-controls";
-import { CarPedals, CarWheel, IgnitionKey } from "./CarControls";
-import { useCarPointers } from "./car-gestures";
+import { CarPedals, CarWheel, IgnitionKey, SteeringButtons } from "./CarControls";
+import { useGameSettings } from "@/state/game-settings";
 import { bikeModel, hasCabin, vehicleFor } from "@/game/vehicles/model";
 import { RIDE_REDLINE } from "@/game/audio/ride-engine-params";
 import {
@@ -33,13 +34,14 @@ import "./mobility-hud.css";
 import "./mobile-controls.css";
 import "./vehicle-hud.css";
 
-export function VehicleHud() {
+export function VehicleHud({ touch }: { touch: boolean }) {
   const state = useMobility();
   const boardingVehicleId = useVehicleBoarding((s) => s.vehicleId);
   const boundaryWarning = useVehicleInput((s) => s.boundaryWarning);
   const submerged = useVehicleInput((s) => s.submerged);
   const roster = useNet((s) => s.roster);
   const [selected, setSelected] = useState("");
+  const bikeSteering = useGameSettings((s) => s.bikeSteering);
   // NPC ojol passenger on the back seat (client-side only, not a vehicle occupant).
   const ojekOrder = useOjek((s) =>
     s.data?.ojek.order && s.picked === s.data.ojek.order.id ? s.data.ojek.order : null,
@@ -78,7 +80,9 @@ export function VehicleHud() {
   return (
     <>
       <div className="vehicle-submerged" data-dark={submerged === "dark"} aria-hidden />
-      {seated && <VehicleDriveControls vehicle={v} driver={ownDriver} busy={state.busy} />}
+      {seated && (
+        <VehicleDriveControls vehicle={v} driver={ownDriver} busy={state.busy} touch={touch} />
+      )}
       {(!plainDriving ||
         jeep ||
         (ownDriver && target && free) ||
@@ -166,7 +170,7 @@ export function VehicleHud() {
                 )}
                 <span className="vehicle-boundary-keyboard">Tekan S untuk mundur, lalu belok.</span>
                 <span className="vehicle-boundary-touch">
-                  {bikeModel(v.model)
+                  {bikeModel(v.model) && bikeSteering === "analog"
                     ? "Tarik analog ke bawah, lalu belok."
                     : "Tahan rem untuk mundur, lalu belok."}
                 </span>
@@ -183,22 +187,27 @@ function VehicleDriveControls({
   vehicle,
   driver,
   busy,
+  touch,
 }: {
   vehicle: RideVehicle;
   driver: boolean;
   busy: boolean;
+  touch: boolean;
 }) {
-  const car = driver && !bikeModel(vehicle.model);
+  const bike = bikeModel(vehicle.model);
+  const car = driver && !bike;
+  const sport = driver && vehiclePerformance(vehicle.model).sport;
+  const mode = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
+  const pedals = driver && (!bike || mode !== "analog");
   const cabinAvailable = driver && hasCabin(vehicle.model);
   const inCabin = useVehicleInput((s) => s.cabinVehicleId === vehicle.id);
   const cameraLabel = inCabin ? "Kamera luar (V)" : "Kamera kabin (V)";
-  const pointers = useCarPointers(car);
   const running = useCarControls((s) => s.vehicleId === vehicle.id);
   const submitting = useContextActionState((s) => s.busy);
-  const boostUntil = useVehicleInput((s) => s.boostUntil);
+  const boostUntil = useVehicleInput((s) => (s.boostVehicleId === vehicle.id ? s.boostUntil : 0));
   const boostReadyAt = useVehicleInput((s) => s.boostReadyAt);
   const [now, setNow] = useState(() => performance.now());
-  const boosting = boostUntil > now;
+  const boosting = sport && boostUntil > now;
   const boostState = boosting ? "active" : boostReadyAt > now ? "charging" : "ready";
   const nextUpdate = boosting ? boostUntil : boostReadyAt;
   useEffect(() => {
@@ -220,6 +229,7 @@ function VehicleDriveControls({
       )
         return;
       if (event.code === "KeyH") honk(vehicle);
+      if (event.code === "ShiftLeft" || event.code === "ShiftRight") activateVehicleBoost(vehicle);
       if (car && event.code === "KeyK") toggleCarEngine(vehicle);
       if (cabinAvailable && event.code === "KeyV") toggleCabinCamera(vehicle);
     };
@@ -227,7 +237,6 @@ function VehicleDriveControls({
     return () => window.removeEventListener("keydown", key);
   }, [driver, vehicle, car, cabinAvailable]);
 
-  const bike = bikeModel(vehicle.model);
   const boostLabel =
     boostState === "active"
       ? "NOS aktif"
@@ -235,58 +244,87 @@ function VehicleDriveControls({
         ? "NOS sedang mengisi ulang"
         : "NOS";
   const exitLabel = bike ? "Turun dari motor (F)" : "Buka pintu dan turun (F)";
+  const gauge = driver && <Speedometer rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1} />;
+
+  // Keep the keyboard listener and the instruments on desktop. The touch
+  // controls should not be focusable or take mouse input there.
+  if (!touch) {
+    if (!driver) return null;
+    return (
+      <div className="vehicle-instruments">
+        {gauge}
+        {(sport || (car && !running)) && (
+          <span className="vehicle-indicator" data-state={car && !running ? "off" : boostState}>
+            {car && !running ? (
+              <>
+                <KeyRound aria-hidden />K · Nyalakan mesin
+              </>
+            ) : (
+              <>
+                <Flame aria-hidden />
+                {boosting ? "NOS aktif" : boostState === "charging" ? "Mengisi NOS" : "NOS siap"}
+              </>
+            )}
+          </span>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
-      {...pointers}
-      className={car ? "vehicle-drive-controls car-drive-controls" : "vehicle-drive-controls"}
+      className={pedals ? "vehicle-drive-controls car-drive-controls" : "vehicle-drive-controls"}
       role="group"
       aria-label="Kontrol kendaraan"
       data-hud-control
     >
-      {car && <CarWheel />}
-      {cabinAvailable && (
-        <button
-          type="button"
-          className="mobile-action-disc vehicle-drive-action car-camera"
-          data-vehicle-drive-action="camera"
-          aria-label="Kamera kabin (V)"
-          aria-pressed={inCabin}
-          aria-keyshortcuts="V"
-          title={cameraLabel}
-          onClick={() => toggleCabinCamera(vehicle)}
-        >
-          <SwitchCamera aria-hidden />
-          <kbd aria-hidden>V</kbd>
-        </button>
+      {driver && mode === "wheel" && <CarWheel />}
+      {driver && mode === "buttons" && <SteeringButtons />}
+      {gauge}
+      {driver && (
+        <div className="vehicle-drive-tools">
+          {cabinAvailable && (
+            <button
+              type="button"
+              className="vehicle-drive-action vehicle-tool"
+              data-vehicle-drive-action="camera"
+              aria-label={cameraLabel}
+              aria-pressed={inCabin}
+              aria-keyshortcuts="V"
+              title={cameraLabel}
+              onClick={() => toggleCabinCamera(vehicle)}
+            >
+              <SwitchCamera aria-hidden />
+            </button>
+          )}
+          <button
+            type="button"
+            className="vehicle-drive-action vehicle-tool"
+            data-vehicle-drive-action="horn"
+            aria-label="Klakson (H)"
+            aria-keyshortcuts="H"
+            title="Klakson (H)"
+            onClick={() => honk(vehicle)}
+          >
+            <Megaphone aria-hidden />
+          </button>
+        </div>
       )}
-      {driver && <Speedometer rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1} />}
       <div className="vehicle-drive-buttons">
-        {driver && (
-          <>
-            <button
-              type="button"
-              className="mobile-action-disc vehicle-drive-action"
-              data-vehicle-drive-action="horn"
-              aria-label="Klakson (H)"
-              title="Klakson (H)"
-              onClick={() => honk(vehicle)}
-            >
-              <Megaphone aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="mobile-action-disc vehicle-drive-action vehicle-drive-nos"
-              data-vehicle-drive-action="nos"
-              data-boost-state={boostState}
-              aria-label={boostLabel}
-              title={boostLabel}
-              disabled={(car && !running) || boostState !== "ready"}
-              onClick={() => activateVehicleBoost(vehicle)}
-            >
-              <Flame aria-hidden />
-            </button>
-          </>
+        {sport && (
+          <button
+            type="button"
+            className="mobile-action-disc vehicle-drive-action vehicle-drive-nos"
+            data-vehicle-drive-action="nos"
+            aria-keyshortcuts="Shift"
+            data-boost-state={boostState}
+            aria-label={boostLabel}
+            title={boostLabel}
+            disabled={(car && !running) || boostState !== "ready"}
+            onClick={() => activateVehicleBoost(vehicle)}
+          >
+            <Flame aria-hidden />
+          </button>
         )}
         <button
           type="button"
@@ -299,12 +337,8 @@ function VehicleDriveControls({
         >
           <VehicleExitIcon />
         </button>
-        {car && (
-          <>
-            <IgnitionKey running={running} onToggle={() => toggleCarEngine(vehicle)} />
-            <CarPedals running={running} />
-          </>
-        )}
+        {car && <IgnitionKey running={running} onToggle={() => toggleCarEngine(vehicle)} />}
+        {pedals && <CarPedals bike={bike} running={bike || running} />}
       </div>
     </div>
   );

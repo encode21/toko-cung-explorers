@@ -3,7 +3,7 @@ import type { MotorcycleModel } from "./motorcycles";
 
 // Normal top speeds in km/h (Cung Motor references in docs/kecepatan-kendaraan.md).
 // Initial pull in m/s² remains tuned for the game.
-// Keep a 10 km/h reserve for NOS on every car, including the fastest Spider.
+// Only Sport cars have a 10 km/h reserve for NOS.
 function car(
   topKmh: number,
   acceleration: number,
@@ -11,9 +11,10 @@ function car(
 ) {
   return {
     topKmh,
-    nosKmh: topKmh + 10,
+    nosKmh: topKmh + (type === "sport" ? 10 : 0),
     acceleration,
     sport: type === "sport",
+    sportHandling: type === "sport",
     electric: type === "electric",
   };
 }
@@ -48,14 +49,17 @@ const fleet = {
 
 // Standard road configuration. Keep the showroom ID for existing owners.
 const panigale = car(318.4, 10.35, "sport");
-// The ojek bikes and callers without a model retain their original limits.
-const standardRide = { ...car(100, 4.5), nosKmh: 115 };
+const standardRide = car(100, 4.5);
+// Cung Motor lists the touring bike as Motor sport. Keep its existing
+// steering, braking and 115 km/h boost limit separate from the Panigale.
+const touring = { ...standardRide, sport: true, nosKmh: 115 };
 // Dealer variants share a network model. Use the factory finish, never the selected paint.
 const longBed = car(60, 2.9);
 const pickupBox = car(92, 4);
 const woodenTruck = car(85, 3.8);
 export function vehiclePerformance(model?: string, stockColor?: string) {
   if (model === "cung-eclipse") return panigale;
+  if (model === "sport-bike") return touring;
   if (model === "viar" && stockColor === "#2f6fb0") return longBed;
   if (model === "pickup" && stockColor === "#d9dee0") return pickupBox;
   if (model === "truck" && stockColor === "#d6c471") return woodenTruck;

@@ -19,15 +19,15 @@
 | BMW M4 CSL 2023 | `cung-m4-csl` | `cung-m4-csl` | 2 | 307 | 317 | 8 | 135 | 35,6 | 4 |
 | Honda Civic Type R | `bima` | `sedan` | 4 | 272 | 282 | 6 | 220 | 37,4 | 3 |
 | Mazda RX-7 Spirit R Type A 2002 | `cung-rx7` | `cung-rx7` | 2 | 255 | 265 | 5 | 150 | 44 | 2 |
-| Rolls-Royce Dawn 2016 | `cung-imperial` | `cung-imperial` | 4 | 250 | 260 | 8 | 210 | 26,4 | 4 |
+| Rolls-Royce Dawn 2016 | `cung-imperial` | `cung-imperial` | 4 | 250 | — | 8 | 210 | 26,4 | 4 |
 | GT-R R34 | `gtr` | `sport` | 2 | 249 | 259 | 6 | 230 | 43,2 | 2 |
-| Mazda 3 Hatchback 2020 | `baja-ev` | `baja-ev` | 4 | 199 | 209 | 6 | 200 | 31,1 | 2 |
-| Toyota Kijang Innova Zenix 2023 | `sahabat` | `family-mpv` | 4 | 180 | 190 | 10 | 145 | 21,3 | 1 |
-| Ford F-150 Raptor | `cung-raptor` | `cung-raptor` | 4 | 174 | 184 | 10 | 180 | 22,7 | 2 |
-| Toyota Alphard 2025 | `ningrat` | `luxury-van` | 4 | 170 | 180 | 7 | 165 | 27 | 1 |
-| Wuling Air ev | `kancil` | `city-car` | 4 | 100 | 110 | D | — | — | 0 |
+| Mazda 3 Hatchback 2020 | `baja-ev` | `baja-ev` | 4 | 199 | — | 6 | 200 | 31,1 | 2 |
+| Toyota Kijang Innova Zenix 2023 | `sahabat` | `family-mpv` | 4 | 180 | — | 10 | 145 | 21,3 | 1 |
+| Ford F-150 Raptor | `cung-raptor` | `cung-raptor` | 4 | 174 | — | 10 | 180 | 22,7 | 2 |
+| Toyota Alphard 2025 | `ningrat` | `luxury-van` | 4 | 170 | — | 7 | 165 | 27 | 1 |
+| Wuling Air ev | `kancil` | `city-car` | 4 | 100 | — | D | — | — | 0 |
 
-Lihat [sumber dan varian acuan](kecepatan-kendaraan.md#acuan-kecepatan-normal) untuk tiap mobil. Angka Alphard merupakan estimasi. GT-R memakai versi Inggris. NOS menambah 10 km/j di atas batas normal selama 2,2 detik.
+Lihat [sumber dan varian acuan](kecepatan-kendaraan.md#acuan-kecepatan-normal) untuk tiap mobil. Angka Alphard merupakan estimasi. GT-R memakai versi Inggris. Hanya kendaraan kelas **Sport** yang mendapat NOS. Tanda — di kolom NOS berarti fitur ini tidak tersedia.
 
 Kecepatan **1 → 2** adalah ambang naik gigi pertama saat gas penuh. Perpindahan menunggu jarum masuk zona merah sehingga hasil per frame bisa sedikit lebih tinggi. **Jeda gas** adalah waktu sampai suara mesin kembali mengikuti beban penuh. Kedua angka merupakan setelan permainan untuk jalan di kota. Ambang gigi mobil showroom diatur dalam km/j. Saat mengubah batas maksimum, pertahankan respons awal dan pastikan semua gigi bisa dicapai sebelum NOS aktif.
 
@@ -83,16 +83,25 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Mengemudi, suara dan api
 
+- **Kamera belakang mobil** mengikuti [ukuran bodi](../src/game/player/chase-camera.ts), termasuk mobil showroom yang memakai GLB. Pada layar 855 × 401 dengan zoom bawaan dan jalan datar, kamera RX-7 berada sekitar 3,2 m di belakang bumper dan 2,26 m di atas jalan. Jarak menyesuaikan ukuran mobil dan rasio layar agar bumper terlihat di antara kontrol sentuh. Saat melaju atau mundur, kamera mengikuti perpindahan mobil langsung dan menghaluskan perubahan sudut. Kamera motor, kendaraan roda tiga dan truk mempertahankan jarak semula.
 - **Kamera kabin** tersedia setelah pengemudi duduk di mobil, termasuk truk Garasi dan jip sewaan Bromo. Tekan **V** atau ketuk ikon kamera untuk berpindah antara pandangan luar dan kursi pengemudi. Geser layar atau tahan klik kanan sambil menggeser mouse untuk menoleh. Setelah dilepas, pandangan kembali ke depan. Mesin boleh mati. Turun atau kehilangan kursi pengemudi mengembalikan kamera luar.
 - [Kamera kabin](../src/game/player/cabin-camera.ts) mengikuti bodi yang dirender, termasuk suspensi dan perubahan tinggi dari Bengkel. Saat mengubah model, ukur posisi mata dari bantalan kursi 0 dan cek kaca depan pada GLB biasa dan versi ringan. Hanya kaca kabin pada salinan lokal dan avatar pengemudi lokal yang disembunyikan. Model lama tanpa GLB memakai [setir dan panel instrumen](../src/game/assets/cars/LegacyCabin.tsx) saat dilihat dari dalam. Tandai komponen sederhana yang digantikan dengan `simpleCockpit`.
-- Di kamera kabin, gunakan **A/D**, tombol panah atau setir sentuh. [Tangan pengemudi](../src/game/assets/cars/driver-hands.ts) dan setir memakai nilai kemudi yang sama sebelum pembatas sudut roda depan berdasarkan kecepatan. Pergelangan berputar saat tangan naik. Warna kulit dan lengan mengikuti tampilan avatar. Kamera luar tetap memakai pose avatar biasa.
+- Di kamera kabin, gunakan **A/D**, tombol panah atau mode kemudi sentuh yang dipilih di Pengaturan. [Tangan pengemudi](../src/game/assets/cars/driver-hands.ts) dan setir memakai nilai kemudi yang sama sebelum pembatas sudut roda depan berdasarkan kecepatan. Pergelangan berputar saat tangan naik. Warna kulit dan lengan mengikuti tampilan avatar. Kamera luar tetap memakai pose avatar biasa.
 - Saat mengganti GLB, ukur pusat lingkar setir, kemiringan sumbu dan jari-jarinya di [COLUMNS](../src/game/assets/cars/steering-wheel.ts) dalam meter dan radian. Pastikan kedua versi GLB memiliki geometri setir yang terpisah dari kolom di dalam mesh bodi. Sesuaikan batas kedalaman jika panel ikut berputar. [CabinSteering](../src/game/assets/cars/CabinSteering.tsx) memisahkan setir pada salinan kabin lokal dan memulihkan geometri saat kembali ke kamera luar.
-- Setiap kali pengemudi masuk, mesin mati. Kunci atau **K** menyalakan starter sesuai mobil. Gas dan NOS menunggu mesin aktif. Penumpang tidak mendapat kontrol pengemudi. Di HP, setir dan speedometer berada di kiri, pedal dan kunci di kanan. Tahan rem 0,35 detik setelah berhenti untuk mundur.
+- Setiap kali pengemudi masuk mobil, mesin mati. Kunci atau **K** menyalakan starter sesuai mobil. Gas dan NOS menunggu mesin aktif. Penumpang tidak mendapat kontrol pengemudi.
+- **Desktop** menampilkan speedometer dan status mesin atau NOS di kanan bawah. Gunakan **WASD** atau tombol panah untuk mengemudi, **Spasi** untuk rem, **K** untuk mesin, **V** untuk kamera, **H** untuk klakson, **Shift** untuk NOS khusus Sport dan **F** untuk turun. Kontrol sentuh hanya muncul pada perangkat sentuh.
+- **Menu → Pengaturan → Berkendara** menyimpan [mode kemudi](../src/ui/game-ui/DrivingSettings.tsx) di perangkat untuk mobil dan motor secara terpisah. **Setir** adalah bawaan mobil, **Analog** adalah bawaan motor. **Kiri-kanan** memakai dua tombol. Jika keduanya ditekan, arah terakhir berlaku sampai jari diangkat. Analog memakai gerakan yang sama seperti saat berjalan. Dorong untuk maju, geser untuk berbelok dan tarik ke bawah untuk mundur.
+- Pada mobil, kemudi dan speedometer berada di kiri, pedal dan kunci di kanan. Kamera dan klakson berjajar di tengah bawah. Masing-masing memakai ikon 18 px, lingkaran 34 px dan area sentuh 44 × 44 px. Jika kendaraan tidak punya kamera kabin, klakson berdiri sendiri. Tahan rem atau tarik analog ke bawah selama 0,35 detik setelah berhenti untuk mundur. Pedal mengambil alih gas dan rem tanpa memutus kemudi analog. Motor memakai pedal pada mode Setir dan Kiri-kanan. Truk misi dan helikopter tetap memakai kontrol masing-masing.
+- [Minimap berkendara](../src/ui/minimap/DrivingMinimap.tsx) berada di kiri bawah pada desktop dan kiri atas pada layar sentuh. Peta berputar mengikuti arah kendaraan, termasuk saat kamera menoleh. Panah tetap menghadap ke atas, penanda utara bergerak di tepi dan jangkauan bertambah saat kendaraan melaju. Ketuk peta untuk membuka peta lengkap.
 - [PlayerVehicles](../src/game/vehicles/PlayerVehicles.tsx) menghitung satu transmisi per kendaraan. Kirim model dan batas normal ke [createGearbox](../src/game/audio/ride-engine-params.ts). HUD, suara mesin dan api membaca gigi yang sama. Pertahankan indikator N, R, D dan gigi 1 sampai 10. NOS tidak menggeser ambang gigi.
 - **Geber saat diam** berlaku untuk semua mobil bermesin pembakaran yang dikendalikan dengan pedal, termasuk kendaraan niaga dan model lama. Nyalakan mesin, lalu tahan **Gas + Rem** atau **W + Spasi**. RPM naik sementara indikator tetap N dan kecepatan tetap 0 km/j. Lepas rem sambil menahan gas untuk melaju. Lepas gas untuk kembali ke langsam. Di layar sentuh, lepaskan juga rem sebelum 0,35 detik jika tidak ingin mundur.
-- [Setelan geber](../src/game/audio/ride-engine-params.ts) mengatur batas dan laju kenaikan RPM, nada serta warna suara menurut model. Mobil dengan sampel dasar bersama tetap memakai suara keluarga mesinnya. GT-R, Supra, RX-7, McLaren dan Raptor memakai rekaman masing-masing. Geber tidak memberi tenaga ke roda, menggeser gigi, atau mengubah akselerasi. Sepeda motor dan truk misi memakai kontrol terpisah.
+- [Setelan geber](../src/game/audio/ride-engine-params.ts) mengatur batas dan laju kenaikan RPM, nada serta warna suara menurut model. Mobil dengan sampel dasar bersama tetap memakai suara keluarga mesinnya. BMW M4 CSL, GT-R, Supra, RX-7, McLaren dan Raptor memakai rekaman masing-masing. Geber tidak memberi tenaga ke roda, menggeser gigi, atau mengubah akselerasi. Sepeda motor dan truk misi memakai kontrol terpisah.
+- **NOS** mengikuti `vehiclePerformance(model).sport`, termasuk Roadster, Ducati Panigale V4 R dan motor Sport (`sport-bike`). Sembunyikan tombol, indikator dan spesifikasi NOS untuk kendaraan lain. Periksa juga aktivasi keyboard dan simulasi fisika. Saat gas ditekan, NOS menambah tarikan 2,5 m/detik² selama 2,2 detik. Batas kecepatan naik 10 km/j pada mobil Sport dan Ducati, serta 15 km/j pada motor Sport lama. Isi ulang berlangsung 4 detik.
+- Saat NOS aktif, semburan biru dengan ujung jingga mengikuti posisi knalpot. [Garis kecepatan](../src/game/vehicles/NitroTrails.tsx) bergerak di tepi layar saat melaju. Intensitas mengikuti laju kendaraan. Rem, mesin mati atau turun menghentikan dorongan. Pengurangan gerakan menyembunyikan kedua efek.
 - **Api knalpot** menyala 0,19 detik pada setiap kenaikan gigi saat maju dengan gas terbuka, untuk mobil biasa, sport dan niaga bermesin pembakaran. Tetap tampil saat audio dimatikan. Langsam, pengereman biasa, turun gigi, mundur, masuk sesi, dan teleport tidak memicu semburan. Saat geber di tempat, McLaren, Supra, RX-7 dan GT-R punya pemicu api tersendiri yang tetap aktif meski rem ditekan. Pengaturan pengurangan gerakan menyembunyikan semua api.
 - Pasang [ShiftFlame](../src/game/vehicles/ShiftFlame.tsx) di dalam grup `shell` pada [VehicleModel](../src/game/traffic/VehicleModel.tsx) supaya api mengikuti suspensi. Jip sewaan Bromo memakai bodi [Hardtop](../src/game/bromo/Hardtop.tsx) sendiri, jadi pasang efek di sana. Ukur ulang [titik knalpot](../src/game/vehicles/exhaust-tips.ts) dalam meter setelah mengganti GLB. Depan mobil mengarah ke +Z. Periksa satu pipa kiri Supra, empat pipa atas McLaren, tiga pipa tengah Civic, dua pipa satu sisi GT-R dan pipa samping truk. Delapan model tanpa pipa terbuka memakai titik di bawah bumper.
+- **BMW M4 CSL 2023** (`cung-m4-csl`) memakai [rekaman mesin M4](../public/assets/audio/engine/bmw-m4-csl.wav) dari video *The Crew Motorfest – 2023 BMW M4 CSL* kiriman pengguna. [Pemutar](../src/game/audio/ride-engine.ts) mulai memuat rekaman saat pemain menuju pintu. Saat mesin dinyalakan, starter dari detik 121,40–125,80 video beralih ke langsam. Menekan gas atau menggeber lebih awal memudarkan starter dan langsung mengikuti pedal.
+- [Sembilan lapisan suara BMW](../src/game/audio/turbo-engine.ts) mengikuti RPM dan beban mesin. Geber saat diam memakai bagian detik 141,68–143,51, termasuk ketukan di batas 84% dan desis saat gas dilepas. Lepas rem sambil menahan gas untuk melaju tanpa desis. Tarikan dan suara lepas gas di jalan memakai bagian detik 152–225. Hentakan naik gigi berasal dari detik 162,16 dan 207,45, sedangkan geber singkat saat turun gigi berasal dari detik 483,86. Delapan gigi dan jeda 135 ms tetap mengikuti transmisi yang dipakai HUD.
 - [Suara RX-7](../public/assets/audio/engine/mazda-rx7.wav) memakai idle, geber dan letupan dari `rx-7 idle + geber.mp3`. Video 600BHP Mazda RX7 memasok starter (1,65–3,68 detik), akselerasi, perpindahan gigi dan desis turbo. Starter disimpan di detik 11,64–13,67 dalam berkas audio dan diputar sekali saat kunci dinyalakan. Sembilan lapisan mengikuti RPM. Tahan rem dan gas saat diam hingga 92% skala lalu lepas gas untuk mendengar desis dan letupan pada kedua pipa.
 - HUD, suara dan nyala knalpot RX-7 mengikuti satu transmisi lima gigi dengan perpindahan pada 44, 93, 148 dan 205 km/j. Saat gas dilepas dari RPM tinggi, desis mendahului letupan sekitar 0,11 detik ketika diam dan 0,07 detik ketika melaju. Titik api mengikuti kedua ujung knalpot yang bersebelahan.
 - **Toyota Supra MK4 1994** (`cung-supra`) menempati podium kanan depan Cung Motor. Harga awal Rp3.500.000 mengikuti penawaran server. [GLB dan kredit](../public/assets/vehicles/showroom/toyota-supra-mk4.txt) memakai dua pintu dan kemudi kanan. Versi standar dan ringan memakai titik knalpot yang sama.
@@ -106,8 +115,21 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Kerusakan dan Bengkel Jaya
 
+[Kerusakan](../src/game/vehicles/collision.ts) mengikuti kecepatan relatif tegak lurus permukaan. Saat bergesekan menyamping, kendaraan yang melaju minimal 18 km/j hanya mendapat lecet. Benda yang dapat roboh menyerap sebagian benturan. Kontak dengan pejalan kaki paling jauh meninggalkan goresan ringan.
+
+| Kecepatan benturan | Efek pada bodi |
+|:--|:--|
+| Di bawah 18 km/j | Bodi utuh |
+| 18 sampai kurang dari 50 km/j | Cat lecet tanpa perubahan bentuk |
+| 50 sampai kurang dari 90 km/j | Panel penyok bertahap |
+| Mulai 90 km/j | Panel bisa remuk dan kamera benturan mobil aktif |
+
+[Efek bodi](../src/game/vehicles/crumple.ts) dan notifikasi bengkel menggunakan nilai `power` yang sama. Hingga 0,2 berarti lecet, mulai 0,7 berarti remuk dan nilai di antaranya berarti penyok. Pecahan dan guncangan terkuat hanya muncul pada benturan keras. Simpan benturan terkuat tanpa menjumlahkan sentuhan kecil. Saat kendaraan dipanggil ulang, terapkan bekas benturan juga setelah GLB selesai dimuat. Servis menghilangkan goresan dan mengembalikan bentuk bodi. Ambang jatuh pengendara motor tetap terpisah.
+
+- **Bengkel Jaya** tetap di barat Toko Cung. **Bengkel Jaya Monas** berada di sisi selatan Jl. Medan Merdeka Selatan, di sebelah timur simpang Thamrin. Pintu menghadap Monas. Navigasi mobil mengarah ke pintu servis. Dua petak parkir pengunjung berada di sebelah timurnya.
+- Samakan [posisi servis](../src/game/world/expansion-plan.ts) dengan `WorldWorkshop::BAYS` di backend. Koordinat `(x, z)` kedua cabang adalah `(-24, -20)` dan `(-126, -1221.5)`. Pertahankan ID peta `bengkel-jaya-selatan` untuk cabang Monas. Uji kesesuaian posisi dengan `WORLD_QA_BACKEND=../microservices/toko-cung node --import tsx --test tests/workshop.test.mjs`.
 - Tampilkan toast kerusakan sekali di tengah atas selama tiga detik lalu geser keluar ke atas. Jangan tutupi kontrol dengan petunjuk bengkel permanen.
-- Kedua cabang harus mudah dikenali dan aksesnya bebas pohon atau tiang. Pintu membuka saat mobil mendekat. Maju ke jalur servis untuk masuk otomatis. Tampilkan mobil yang bisa diputar, fokus penyok, biaya server, dan sumber dana. Bayar untuk memperbaiki, **Nanti** untuk batal, **X** untuk mundur keluar. Pertahankan suara alat servis, cat, dan konfirmasi transaksi.
+- Kedua cabang harus mudah dikenali dan aksesnya bebas pohon atau tiang. Pintu membuka saat mobil mendekat. Maju ke jalur servis untuk masuk otomatis. Tampilkan mobil yang bisa diputar, fokus pada bagian yang terkena benturan, biaya server, dan sumber dana. Bayar untuk memperbaiki, **Nanti** untuk batal, **X** untuk mundur keluar. Pertahankan suara alat servis, cat, dan konfirmasi transaksi.
 - **Cat bodi** mendukung putih, RGB, warna tersimpan, dan kembali ke cat asli. Cat tidak menghilangkan penyok. **Velg** memakai material dan tekstur GLB asli sampai diwarnai. Uji ukuran roda, diameter velg dan lebar untuk depan, belakang dan semua roda. Reset ukuran hanya memengaruhi roda yang dipilih.
 - **BBK** menyediakan rem bawaan, Sport dan Brembo. Kaliper punya warna sendiri dan mengikuti kemudi, cakram berputar bersama roda. Saat tinggi **Suspensi** berubah, ban tetap menyentuh jalan. Modifikasi visual tidak mengubah performa.
 - **Pasang gratis** menyimpan modifikasi velg, BBK dan suspensi bersama. Batal atau keluar membuang perubahan yang belum dipasang. Buka kembali mobil untuk mengecek hasil tersimpan. Jaga HUD ringkas dan target sentuh 44 px tanpa status “Pratinjau” atau “Terpasang”.
@@ -115,7 +137,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 ## Saat kecepatan berubah
 
 - Perbarui `fleet` di [performance.ts](../src/game/vehicles/performance.ts), `showroomBox` di [ride-engine-params.ts](../src/game/audio/ride-engine-params.ts) serta kedua tabel Markdown. Ukur kembali 0–60 dan 0–100 dengan gas penuh pada 60 langkah per detik. Pastikan HUD dan kedua katalog membaca nilai yang sama.
-- Cocokkan batas posisi di `app/Services/World/WorldVehicles.php` pada layanan `microservices/toko-cung`. Server memakai nilai tertinggi antara 35 m/detik untuk kompatibilitas dan batas NOS model dibagi 3,6 lalu dibulatkan ke atas hingga dua desimal. Batas posisi ini tidak menaikkan kecepatan mobil di game.
+- Cocokkan batas posisi di `app/Services/World/WorldVehicles.php` pada layanan `microservices/toko-cung`. Server memakai nilai tertinggi antara 35 m/detik untuk kompatibilitas dan kecepatan maksimum model (termasuk tambahan NOS hanya untuk `SPORT_MODELS`) dibagi 3,6 lalu dibulatkan ke atas hingga dua desimal. Batas posisi ini tidak menaikkan kecepatan mobil di game.
 - Jalankan `WORLD_QA_BACKEND=../microservices/toko-cung npm run check:mobil` jika kedua proyek berdampingan. Uji penerimaan kecepatan NOS dan penolakan angka berlebih di `WorldMobilityTest.php`. Saat merilis kenaikan batas, terapkan validasi server lebih dahulu agar posisi kendaraan diterima.
 
 ## Berkendara di Bromo
@@ -140,16 +162,17 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 ## Daftar uji sebelum selesai
 
 - [ ] Cocokkan [katalog](../src/game/showroom/models.ts), [kursi dan dimensi](../src/game/vehicles/definitions.ts), [performa](../src/game/vehicles/performance.ts) dan tabel di atas. Untuk model baru, tambah uji ID, pintu, titik api dan jumlah gigi. Periksa kecocokan ID serta batas kecepatan dengan server.
-- [ ] Coba panggil, naik, starter, gas penuh sampai gigi terakhir, NOS, rem, mundur, matikan mesin, lalu turun. Ulangi pada mobil biasa, sport, listrik, dan kendaraan yang diubah. Amati kamera belakang pada layar HP.
-- [ ] Uji ikon kamera dan **V** saat berhenti dan melaju. Cek setir kiri dan kanan, pandangan samping, tanjakan, kamera luar saat servis, serta pemulihan kaca, avatar dan sudut pandang saat turun.
-- [ ] Belok kiri dan kanan sejauh mungkin saat berhenti dan melaju, lalu lepas kontrol. Periksa posisi jari, putaran logo, panel yang tetap diam serta setir kembali lurus. Uji layar tegak dan mendatar. Jalankan `node --import tsx --test tests/ride-cabin-steering.test.mjs` untuk memeriksa titik genggaman pada model standar dan ringan.
+- [ ] Coba panggil, naik, starter, gas penuh sampai gigi terakhir, NOS khusus Sport, rem, mundur, matikan mesin, lalu turun. Ulangi pada mobil biasa, sport, listrik, dan kendaraan yang diubah. Amati kamera belakang pada layar HP.
+- [ ] Periksa HUD desktop tanpa tombol sentuh. Di HP, uji ketiga mode untuk mobil dan motor, termasuk menahan gas saat berganti arah, membuka panel saat membelok, dan memuat ulang pilihan. Cocokkan arah panah, utara dan rute saat berbelok. Periksa tombol untuk membuka peta lengkap.
+- [ ] Uji ikon kamera di layar sentuh dan **V** di desktop saat berhenti dan melaju. Cek setir kiri dan kanan, pandangan samping, tanjakan, kamera luar saat servis, serta pemulihan kaca, avatar dan sudut pandang saat turun.
+- [ ] Belok kiri dan kanan sejauh mungkin saat berhenti dan melaju, lalu lepas kontrol. Periksa posisi jari, putaran logo, panel yang tetap diam serta setir kembali lurus. Ikuti [panduan pengujian landscape](tampilan-landscape.md). Jalankan `node --import tsx --test tests/ride-cabin-steering.test.mjs` untuk memeriksa titik genggaman pada model standar dan ringan.
 - [ ] Periksa pengemudi dan penumpang, termasuk saat pemain lain menyambung kembali di tengah perjalanan. Coba audio senyap dan pengurangan gerakan secara terpisah.
 - [ ] Uji servis, ganti komponen, batal, simpan, keluar otomatis, panggil ulang dan cek lagi setelah memuat ulang game.
 
 Jalankan dari akar proyek. Tes tabel mendeteksi ketidaksesuaian antara dokumen dan kode. Tes efek memeriksa bahwa komponen api terpasang pada bodi dan bereaksi saat transmisi naik gigi. Uji suara memakai Chrome lokal.
 
 ```sh
-node --import tsx --test tests/vehicle-*.test.mjs tests/ride-*.test.mjs tests/car-*.test.mjs tests/boarding*.test.mjs tests/workshop*.test.mjs tests/motorcycle*.test.mjs tests/showroom*.test.mjs
+node --import tsx --test tests/vehicle-*.test.mjs tests/ride-*.test.mjs tests/car-*.test.mjs tests/boarding*.test.mjs tests/workshop*.test.mjs tests/motorcycle*.test.mjs tests/showroom*.test.mjs tests/stick-drive.test.mjs tests/driving-view.test.mjs
 node scripts/check-ride-shift-browser.mjs
 npm run build
 ```
@@ -158,6 +181,16 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **20 Desember 2026** — BMW M4 CSL mendapat rekaman khusus untuk starter, langsam, geber, akselerasi dan perpindahan gigi. Uji Web Audio di Chrome lulus untuk tujuh kali naik dan turun gigi, melepas pedal, mengganti mobil dan mode senyap. Uji starter memeriksa peralihan ke gas sebelum starter selesai. ID, kecepatan, rasio gigi, api knalpot dan data server tetap sama.
+
+- **20 Desember 2026** — Kamera dan klakson pindah ke tengah bawah di layar sentuh. NOS beserta api dan garis kecepatan hanya untuk Sport. Batas server dan katalog mengikuti kategori yang sama. Benturan ringan meninggalkan lecet, benturan sedang membuat penyok, dan remuk mulai 90 km/j. Uji peralihan tahap, servis dan kontrol beberapa jari.
+
+- **20 Desember 2026** — HUD desktop memakai keyboard dan indikator mesin atau NOS. Pengaturan berkendara menyediakan Setir, Analog dan Kiri-kanan. Minimap mengikuti arah kendaraan dan mempertahankan rute aktif. Perubahan ini mempertahankan ID kepemilikan, performa, Garasi, Bengkel dan data server.
+
+- **20 Desember 2026** — Bengkel Jaya Selatan pindah ke seberang Monas. Lot `partner-7` kembali menjadi ruko. Cabang Monas memakai lot `workshop-monas`, dengan akses mobil di antara dua bagian trotoar. Rilis game dan backend bersama agar lokasi servis, cat dan modifikasi cocok. Tidak perlu migrasi data. Uji `WorldMobilityTest` memastikan lokasi lama tidak lagi menerima layanan.
+
+- **20 Desember 2026** — Kamera luar mobil didekatkan dan mengikuti kemiringan jalan. Uji `tests/ride-camera.test.mjs` mencakup tampilan RX-7 pada 855 × 401, bodi mobil showroom, zoom, belokan dan tanjakan dalam orientasi landscape. Kamera kabin, kepemilikan, performa dan data server tetap sama.
 
 - **20 Desember 2026** — Jip wisata dan mobil NPC dari Pakis kini parkir di Jemplang. Manuver di Penanjakan, sewa, kepemilikan, performa kendaraan pemain dan batas server tetap sama. Uji [parkir Jemplang](../tests/bromo-parking.test.mjs) lulus untuk enam petak, termasuk empat menit simulasi kedatangan dan keberangkatan bersamaan serta pemeriksaan jalur saat semua petak sewa terisi.
 

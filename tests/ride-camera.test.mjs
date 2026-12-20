@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PerspectiveCamera, Vector3 } from "three";
+import { CHASE_PITCH, chaseCarSize, setChaseView } from "../src/game/player/chase-camera.ts";
+import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
+import { bikeModel } from "../src/game/vehicles/model.ts";
 import { CrashCamera } from "../src/game/player/crash-camera.ts";
 import { CRASH_CAMERA_MS } from "../src/game/vehicles/collision.ts";
 
@@ -17,6 +20,74 @@ test("vehicle camera orbits from touch look and desktop right-drag", () => {
     /now - rideLookAt\.current > 2000/,
     "camera still eases back behind the vehicle",
   );
+});
+
+function chase(
+  model,
+  { aspect = 855 / 401, zoom = 1, yaw = 0, pitch = CHASE_PITCH, slope = 0 } = {},
+) {
+  const camera = new PerspectiveCamera(58, aspect, 0.1, 400);
+  const target = new Vector3();
+  setChaseView(
+    camera.position,
+    target,
+    chaseCarSize(model),
+    Math.PI + yaw,
+    pitch,
+    zoom,
+    aspect,
+    Math.PI,
+    slope,
+  );
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+test("the RX-7 fills the lower centre of a landscape phone and keeps the road visible", () => {
+  const view = chase("cung-rx7");
+  const [width, height, length] = chaseCarSize("cung-rx7");
+  const gap = -view.position.z - length / 2;
+  assert(gap > 3 && gap < 3.5);
+  assert(view.position.y > height + 0.5 && view.position.y < 2.5);
+  const roof = new Vector3(0, height, 0).project(view);
+  const bumper = new Vector3(width * 0.42, 0.3, -length * 0.48).project(view);
+  assert(Math.abs(roof.y) < 0.05 && bumper.y < -0.65 && bumper.y > -0.93);
+  assert(Math.abs(bumper.x) > 0.18 && Math.abs(bumper.x) < 0.26);
+  assert(new Vector3(0, 0, 25).project(view).y > roof.y);
+});
+
+test("showroom cars fit while cornering and zooming on landscape phones and tablets", () => {
+  for (const { model } of SHOWROOM_EXHIBITS) {
+    if (bikeModel(model)) continue;
+    const [width, , length] = chaseCarSize(model);
+    const normal = chase(model);
+    const close = chase(model, { zoom: 0.5 });
+    const wide = chase(model, { zoom: 1.6 });
+    assert(-normal.position.z < 8.5 && -normal.position.z > length / 2, model);
+    assert(close.position.z > normal.position.z && wide.position.z < normal.position.z, model);
+    const rear = new Vector3(width * 0.42, 0.21, -length * 0.49);
+    assert(rear.clone().project(close).y > -0.96, model);
+    for (const aspect of [844 / 390, 1024 / 768]) {
+      for (const yaw of [0, -0.45, 0.45, Math.PI / 2]) {
+        const corner = rear.clone().project(chase(model, { aspect, yaw }));
+        assert(Math.abs(corner.x) < 0.95 && corner.y > -0.97, model);
+        // Keep the rear bumper between the speedometer and pedal controls.
+        if (yaw === 0) assert(Math.abs(corner.x) < 0.3, model);
+      }
+    }
+  }
+});
+
+test("the close view follows slopes and leaves bikes, three-wheelers and trucks on the wide orbit", () => {
+  const level = chase("cung-rx7");
+  assert(chase("cung-rx7", { slope: -0.22 }).position.y < level.position.y);
+  assert(chase("cung-rx7", { slope: 0.22 }).position.y > level.position.y);
+  for (const model of ["motorcycle", "cung-eclipse", "bajaj", "viar", "truck"]) {
+    const view = chase(model, { zoom: 0.8 });
+    assert(Math.abs(view.position.z + 8.8 * Math.cos(CHASE_PITCH)) < 1e-6, model);
+    assert(Math.abs(view.position.y - 2.8 - 8.8 * Math.sin(CHASE_PITCH)) < 1e-6, model);
+  }
 });
 
 const impact = { id: "car", at: 100, side: 1, depth: 2.5, strength: 1 };

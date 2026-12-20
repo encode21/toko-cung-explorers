@@ -1,5 +1,5 @@
 import { CATHEDRAL, CITY_HALL, COASTAL_PARKING, MOSQUE_SITE } from "./civic-layout.ts";
-import { PARK_GATE, type DistrictId } from "./expansion-plan.ts";
+import { MONAS_WORKSHOP, PARK_GATE, WORKSHOPS, type DistrictId } from "./expansion-plan.ts";
 import { smoothRoadPath } from "./road-path.ts";
 import { NIAGA_LOT, NIAGA_VENUE, SHOWROOM_ENTRY, SHOWROOM_LOT } from "../showroom/layout.ts";
 /** Shared meter-based plan: renderers, traffic, minimap and validation consume this data. */
@@ -114,6 +114,12 @@ export const CROSSWALKS = [
   { id: "timur", ...rect(15, 20, 3, 12.8) },
   { id: "gang", ...rect(-30, 12, 6.4, 3) },
 ];
+// Four metres across the sidewalk plus 0.6 m to the shutter ramp.
+export const MONAS_WORKSHOP_DRIVE: Zone = {
+  id: WORKSHOPS[1].id,
+  kind: "driveway",
+  ...rect(MONAS_WORKSHOP.x, MONAS_WORKSHOP.z - MONAS_WORKSHOP.depth / 2 - 3.3, 4.9, 4.6),
+};
 export const DRIVEWAYS: Zone[] = [
   ...[92, 112].map((z): Zone => ({
     id: `coastal-parking-${z}`,
@@ -130,7 +136,7 @@ export const DRIVEWAYS: Zone[] = [
   { id: "bangka-entry", kind: "driveway", ...rect(67.8, 120, 2, 6.4) },
   // Open the curbs to both workshops. The last metre is the sloped door threshold.
   { id: "bengkel-jaya", kind: "driveway", ...rect(-24.4, -20, 4.8, 4.9) },
-  { id: "bengkel-jaya-selatan", kind: "driveway", ...rect(-44, 28.45, 4.9, 4.1) },
+  MONAS_WORKSHOP_DRIVE,
 ];
 const sidewalkStrips = [
   ...ROAD_SEGMENTS.flatMap((r) =>
@@ -292,10 +298,10 @@ export const BUILDING_LOTS: BuildingLot[] = [
                   z,
                   width: i === 3 ? 8 : 10.6,
                   depth: 7,
-                  height: i === 3 ? 5.4 : i === 7 ? 6.4 : 8.7 + (i % 3) * 0.4,
+                  height: i === 3 ? 5.4 : 8.7 + (i % 3) * 0.4,
                   rotation: i === 6 ? 0 : Math.PI,
                 }),
-            kind: i === 7 ? "workshop" : "ruko",
+            kind: "ruko",
             label: [
               "Rumah Makan Minang",
               "Cung Elektronik",
@@ -304,12 +310,13 @@ export const BUILDING_LOTS: BuildingLot[] = [
               "Masjid Istiqlal",
               "Mie Ayam & Bakso",
               "Konveksi Nusantara",
-              "Bengkel Jaya",
+              "Ruko Disewakan",
             ][i]!,
             color: ["#e6d9bd", "#d2ded6", "#dfc9b5"][i % 3]!,
           },
         ],
   ),
+  { ...MONAS_WORKSHOP, kind: "workshop", label: WORKSHOPS[1].label, color: "#d2ded6" },
   ...[-20, -7, 6].flatMap((z, i): BuildingLot[] => [
     {
       id: `residential-west-${i}`,

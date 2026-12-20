@@ -50,6 +50,16 @@ export function inMonasMuseum([x, y, z]: readonly [number, number, number]) {
 export const PANCORAN = { x: 448, z: -8 } as const;
 export const BLOK_M = { x: -416, z: -42 } as const;
 export const RAGUNAN = { x: 72, z: 632 } as const;
+// South side of Medan Merdeka Selatan, facing Monas across the road.
+export const MONAS_WORKSHOP = {
+  id: "workshop-monas",
+  x: -126,
+  z: -1214.5,
+  width: 10.6,
+  depth: 7,
+  height: 6.4,
+  rotation: Math.PI,
+} as const;
 export const WORKSHOPS = [
   {
     id: "bengkel-jaya",
@@ -60,10 +70,10 @@ export const WORKSHOPS = [
   },
   {
     id: "bengkel-jaya-selatan",
-    lotId: "partner-7",
-    label: "Bengkel Jaya Selatan",
-    detail: "Servis motor dan mobil · Selatan Toko Cung",
-    position: [-44, 0, 28],
+    lotId: MONAS_WORKSHOP.id,
+    label: "Bengkel Jaya Monas",
+    detail: "Servis motor dan mobil · Jl. Medan Merdeka Selatan",
+    position: [MONAS_WORKSHOP.x, 0, MONAS_WORKSHOP.z - MONAS_WORKSHOP.depth / 2 - 3.5],
   },
 ] as const;
 export const EXPANSION_DESTINATIONS = [

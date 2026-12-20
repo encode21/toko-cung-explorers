@@ -81,7 +81,7 @@ test("tracks follow all four hubs and configured tyre widths in turns and revers
   }
 });
 
-test("ruts follow humps, soft sand and wet strips even at Raptor NOS speed", () => {
+test("ruts follow humps, soft sand and wet strips even beyond the Raptor speed limit", () => {
   for (const kind of ["hump", "soft", "wet"]) {
     const o = obstacles.find((o) => o.kind === kind);
     const tracks = createTireTracks();

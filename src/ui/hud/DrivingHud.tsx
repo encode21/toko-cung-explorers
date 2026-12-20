@@ -13,6 +13,7 @@ import { nextTurn, streetAt } from "@/game/navigation/roads";
 import { JAKARTA_DISTRICTS } from "@/game/world/jakarta";
 import { useGang } from "@/game/gang/store";
 import { Minimap } from "@/ui/minimap/Minimap";
+import { DrivingMinimap } from "@/ui/minimap/DrivingMinimap";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { PhoneShortcut } from "./PhoneShortcut";
@@ -85,7 +86,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         ? "Jalan Kampung"
         : (guide.points[0]?.name ?? streetAt({ x, y, z }));
   return (
-    <div className="drive-ui">
+    <div className="drive-ui" data-road={!pilot || undefined}>
       <button
         className="drive-map"
         type="button"
@@ -93,10 +94,14 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         aria-label="Perbesar peta"
         onClick={() => setSheet("map")}
       >
-        <span>
-          <Minimap follow navigation round size={touch ? 94 : 168} range={touch ? 195 : 255} />
-          <b>U</b>
-        </span>
+        {pilot ? (
+          <span>
+            <Minimap follow navigation round size={touch ? 94 : 168} range={touch ? 195 : 255} />
+            <b>U</b>
+          </span>
+        ) : (
+          <DrivingMinimap touch={touch} />
+        )}
         <strong>
           {pilot?.from === "mountain"
             ? "Gunung Cung"

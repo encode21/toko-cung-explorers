@@ -11,10 +11,8 @@ export function VehicleSpecs({
 }) {
   const road = model !== "bus" && model !== "helicopter";
   const bike = isMotorcycle(model);
-  const spec =
-    road && (!bike || model === "cung-eclipse")
-      ? vehiclePerformance(model, stockColor ?? color)
-      : null;
+  const performance = vehiclePerformance(model, stockColor ?? color);
+  const spec = road && (!bike || performance.sport) ? performance : null;
   return (
     <>
       <p className="vehicle-specs-kind">
@@ -29,7 +27,7 @@ export function VehicleSpecs({
             {spec.sport ? "Sport" : "Biasa"}
           </span>
           <span>Maks. {spec.topKmh.toLocaleString("id-ID")} km/j</span>
-          <span>NOS {spec.nosKmh.toLocaleString("id-ID")} km/j</span>
+          {spec.sport && <span>NOS {spec.nosKmh.toLocaleString("id-ID")} km/j</span>}
         </div>
       )}
     </>

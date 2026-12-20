@@ -164,6 +164,39 @@ test("each combustion vehicle mounts its own outlets on the moving body and fire
   }
 });
 
+test("a NOS jet follows the active ride, fades and stops on braking or reduced motion", (t) => {
+  for (const model of ["cung-velocity", "cung-rx7", "cung-eclipse", "sport-bike"]) {
+    const { props } = ShiftFlame({ id: model, tips: EXHAUST_TIPS[model] });
+    const points = { visible: false, material: props.children.props };
+    props.ref.current = points;
+    const motion = { nitro: 1, braking: false };
+    renderedVehicleMotion.set(model, motion);
+    t.after(() => {
+      reduced = false;
+      renderedVehicleMotion.delete(model);
+      props.geometry.dispose();
+    });
+    const draw = (elapsedTime) => {
+      frame({ size: { height: 390 }, gl: { getPixelRatio: () => 2 }, clock: { elapsedTime } });
+      return points.visible;
+    };
+    assert(draw(1));
+    assert(draw(1.8), "a sustained jet lasts longer than the shift pulse");
+    assert.equal(points.material.uniforms.age.value, 1.8);
+    motion.nitro = 0.4;
+    assert(draw(2.08));
+    assert.equal(points.material.uniforms.boost.value, 0.4);
+    motion.braking = true;
+    assert(!draw(2.12));
+    motion.braking = false;
+    reduced = true;
+    assert(!draw(2.14));
+    reduced = false;
+    motion.nitro = 0;
+    assert(!draw(2.2));
+  }
+});
+
 const spider = "cung-velocity";
 function accelerate(speed, hz = 60, driverInput = true) {
   const box = createGearbox("sport-car", speed, vehiclePerformance(spider).topKmh, spider);

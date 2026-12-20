@@ -6,6 +6,7 @@ import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGameSettings, type GraphicsQuality } from "@/state/game-settings";
 import { useHud } from "@/state/hud-store";
 import { FullscreenController } from "./FullscreenController";
+import { DrivingSettings } from "./DrivingSettings";
 import { useAccount } from "@/auth/useSession";
 import { disablePush, enablePush, pushEnabled, pushSupported } from "@/lib/push";
 import "./game-settings.css";
@@ -268,6 +269,7 @@ export function GameSettingsPanel() {
         </section>
       </div>
       <div className="game-settings-column">
+        <DrivingSettings />
         <section className="settings-card" aria-label="Pemain">
           <h3 className="settings-card-title">Pemain</h3>
           <div className="settings-copy-row">

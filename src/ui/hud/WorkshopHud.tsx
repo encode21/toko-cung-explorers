@@ -1,3 +1,4 @@
+import { damageStage } from "@/game/vehicles/collision";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpDown, CarFront, CircleCheck, Disc3, PaintBucket, Wrench } from "lucide-react";
 import { useMobility, mobilityCommand, syncMobilityPosition } from "@/game/mobility/store";
@@ -281,7 +282,11 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                   ) : (
                     <CircleCheck size={16} aria-hidden />
                   )}
-                  {damage ? `Bodi ${area} penyok` : receipt ? "Perbaikan selesai" : "Kondisi baik"}
+                  {damage
+                    ? `Bodi ${area} ${damageStage(damage.power)}`
+                    : receipt
+                      ? "Perbaikan selesai"
+                      : "Kondisi baik"}
                 </p>
               </div>
               <div className="workshop-bill">
@@ -351,7 +356,7 @@ function ServiceSequence({ service: s }: { service: Service }) {
 }
 
 // Persist the last impact across HUD remounts (e.g. opening the map).
-function DamageToast({ eventId, bike }: { eventId: string; bike: boolean }) {
+function DamageToast({ eventId, bike, power }: { eventId: string; bike: boolean; power: number }) {
   const [visible, setVisible] = useState(() => useWorkshop.getState().lastDamageNotice !== eventId);
   useEffect(() => {
     if (!visible) return;
@@ -363,7 +368,7 @@ function DamageToast({ eventId, bike }: { eventId: string; bike: boolean }) {
   return (
     <div className="workshop-damage-toast" role="status" aria-atomic="true">
       <Wrench size={16} aria-hidden />
-      {bike ? "Motor rusak" : "Mobil rusak"}
+      {bike ? "Motor" : "Mobil"} {damageStage(power)}
     </div>
   );
 }
@@ -389,7 +394,14 @@ export function WorkshopHud() {
   if (driving) {
     if (distance(bay) <= 6.5) return null;
     const eventId = car.id + ":" + car.damage.at;
-    return <DamageToast key={eventId} eventId={eventId} bike={bikeModel(car.model)} />;
+    return (
+      <DamageToast
+        key={eventId}
+        eventId={eventId}
+        bike={bikeModel(car.model)}
+        power={car.damage.power}
+      />
+    );
   }
   if (!near) return null;
   const ready = Math.abs(pose.speed) < 0.6;

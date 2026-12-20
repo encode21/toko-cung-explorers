@@ -5,6 +5,7 @@ const profiles = {
   regular: { rate: 1, rev: 0.34, settle: 0.59 },
   luxury: { rate: 0.91, rev: 0.27, settle: 0.72 },
   sport: { rate: 1.19, rev: 0.53, settle: 0.74 },
+  m4: { rate: 1, rev: 0.54, settle: 1.65 },
   skyline: { rate: 0.66, rev: 0.36, settle: 1.16 },
   rotary: { rate: 1, rev: 0.4, settle: 1.32 },
   supra: { rate: 0.96, rev: 0.42, settle: 0.93 },
@@ -24,6 +25,7 @@ export function starterProfile(kind: RideKind, model?: string) {
         ? profiles.luxury
         : profiles.regular;
     case "sport-car":
+      if (model === "cung-m4-csl") return profiles.m4;
       if (model === "cung-rx7") return profiles.rotary;
       if (model === "cung-supra") return profiles.supra;
       if (model === "sport") return profiles.skyline;
@@ -77,6 +79,7 @@ export function startRideStarter(
   const catchAt = now + 0.39 / profile.rate;
   // These cars have their own recorded idle. Keep only the key and starter motor.
   const dedicated =
+    profile === profiles.m4 ||
     profile === profiles.skyline ||
     profile === profiles.raptor ||
     profile === profiles.spider ||

@@ -2,6 +2,8 @@
 
 Scope: Toko Cung World player routes and runtime only. Retail checkout, the Laravel CMS, and World Editor are separate applications/interfaces. No account permissions, ownership checks, networking protocol, or quest reward rules are replaced by this UI.
 
+For new or changed game visuals, follow the [landscape guide](tampilan-landscape.md). Only landscape layouts need review and screenshots. The existing rotation test protects session continuity.
+
 ## Shared system
 
 `src/ui/game-ui` owns the landscape tokens and reusable GameButton, GameIconButton, GamePanel, GameModal, GameTabs, GameDropdown, GameTooltip, GameToast, GameDialog, GameInventoryGrid, and GameScrollArea. Defaults: 12px content, 15px titles, 44px main targets, 10px padding/radius. Comfortable mode uses 13px/16px text. This changes layout and component sizing, not a transform applied to the entire interface.

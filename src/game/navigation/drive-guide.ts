@@ -5,7 +5,7 @@ import { useGang } from "../gang/store";
 import { useMobility } from "../mobility/store";
 import { useTruckRoom, renderedTruck } from "../missions/truck-state";
 import { renderedVehicles } from "../vehicles/runtime";
-import { bikeModel, vehicleFor } from "../vehicles/model";
+import { bikeModel, vehicleFor, type RideVehicle } from "../vehicles/model";
 import { parkingRoute, roadRoute, type RoadPoint } from "./roads";
 
 export const useDriveGuide = create(() => ({
@@ -30,6 +30,14 @@ export function clearGuide() {
   if (useDriveGuide.getState().points.length) useDriveGuide.setState({ points: [], distance: 0 });
   last = -Infinity;
 }
+/** Sample the visible chassis rather than the driver's seat or camera angle. */
+export function drivingPose(ride: RideVehicle | undefined) {
+  if (ride) return renderedVehicles.get(ride.id) ?? ride.pose;
+  const truck = useTruckRoom.getState().mission?.truck;
+  return truck && truck.driver === playerId
+    ? { ...(renderedTruck.ready ? renderedTruck : truck), y: 0 }
+    : null;
+}
 export function driveGuide(
   position: number[],
   now: number,
@@ -37,12 +45,7 @@ export function driveGuide(
   waypoint?: string | null,
 ) {
   const ride = vehicleFor(useMobility.getState().vehicles ?? [], connectionId);
-  const truck = useTruckRoom.getState().mission?.truck;
-  const from = ride
-    ? (renderedVehicles.get(ride.id) ?? ride.pose)
-    : truck && truck.driver === playerId
-      ? { ...(renderedTruck.ready ? renderedTruck : truck), y: 0 }
-      : null;
+  const from = drivingPose(ride);
   if (!from) {
     clearGuide();
     return null;

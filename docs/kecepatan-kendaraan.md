@@ -1,6 +1,6 @@
 # Kecepatan kendaraan Toko Cung
 
-**McLaren Spider** paling cepat di Cung Motor dengan **330 km/j** saat gas penuh dan **340 km/j** saat NOS aktif. Mobil paling pelan di showroom adalah **Wuling Air ev** dengan **100 km/j** normal dan **110 km/j** dengan NOS.
+**McLaren Spider** paling cepat di Cung Motor dengan **330 km/j** saat gas penuh dan **340 km/j** saat NOS aktif. Mobil paling pelan di showroom adalah **Wuling Air ev** dengan **100 km/j** tanpa NOS.
 
 ## Mobil di Cung Motor
 
@@ -13,15 +13,15 @@ Kecepatan normal mengikuti varian acuan di bawah, termasuk pembatas bawaan. Hasi
 | BMW M4 CSL 2023 | Sport | 307 | 317 | 1,6 dtk | 2,7 dtk |
 | Honda Civic Type R | Sport | 272 | 282 | 2,1 dtk | 3,5 dtk |
 | Mazda RX-7 Spirit R Type A 2002 | Sport | 255 | 265 | 1,6 dtk | 2,8 dtk |
-| Rolls-Royce Dawn 2016 | Biasa | 250 | 260 | 2,5 dtk | 4,3 dtk |
+| Rolls-Royce Dawn 2016 | Biasa | 250 | — | 2,5 dtk | 4,3 dtk |
 | GT-R R34 | Sport | 249 | 259 | 1,7 dtk | 3,0 dtk |
-| Mazda 3 Hatchback 2020 | Biasa | 199 | 209 | 2,7 dtk | 4,6 dtk |
-| Toyota Kijang Innova Zenix 2023 | Biasa | 180 | 190 | 3,6 dtk | 6,3 dtk |
-| Ford F-150 Raptor | Biasa | 174 | 184 | 2,8 dtk | 5,0 dtk |
-| Toyota Alphard 2025 | Biasa | 170 | 180 | 3,3 dtk | 5,8 dtk |
-| Wuling Air ev | Biasa · Listrik | 100 | 110 | 3,6 dtk | 7,9 dtk |
+| Mazda 3 Hatchback 2020 | Biasa | 199 | — | 2,7 dtk | 4,6 dtk |
+| Toyota Kijang Innova Zenix 2023 | Biasa | 180 | — | 3,6 dtk | 6,3 dtk |
+| Ford F-150 Raptor | Biasa | 174 | — | 2,8 dtk | 5,0 dtk |
+| Toyota Alphard 2025 | Biasa | 170 | — | 3,3 dtk | 5,8 dtk |
+| Wuling Air ev | Biasa · Listrik | 100 | — | 3,6 dtk | 7,9 dtk |
 
-Kolom **0–60 km/j** dan **0–100 km/j** menunjukkan waktu dari diam dengan gas penuh tanpa NOS, dibulatkan ke 0,1 detik dari simulasi 60 langkah per detik. Rem mobil bekerja lebih kuat di atas 90 km/j. Kurangi kecepatan sebelum masuk tikungan tajam. Tanda — berarti kendaraan tidak mencapai kecepatan tersebut tanpa NOS.
+Kolom **0–60 km/j** dan **0–100 km/j** menunjukkan waktu dari diam dengan gas penuh tanpa NOS, dibulatkan ke 0,1 detik dari simulasi 60 langkah per detik. Rem mobil bekerja lebih kuat di atas 90 km/j. Kurangi kecepatan sebelum masuk tikungan tajam. Tanda — di kolom NOS berarti fitur tidak tersedia. Di kolom akselerasi, tanda ini berarti kendaraan tidak mencapai kecepatan tersebut.
 
 ### Acuan kecepatan normal
 
@@ -47,7 +47,7 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 - **Sport** punya tarikan lebih kuat dan bisa berbelok lebih rapat pada kecepatan tinggi. **Biasa** memakai akselerasi sesuai jenis kendaraan.
 - **Transmisi** mengikuti [setelan masing-masing mobil](mobil.md). Mobil biasa, sport, dan niaga bermesin pembakaran menyemburkan api tipis selama 0,19 detik saat naik gigi dengan gas terbuka. Pengereman biasa dan mode pengurangan gerakan menonaktifkan api. Saat diam, Supra, McLaren dan GT-R juga bisa menyemburkan api ketika gas dilepas setelah geber kuat sambil menahan rem.
 - **Wuling Air ev** memakai penggerak listrik satu percepatan. Indikator menunjukkan D saat maju. Tidak ada suara mesin, starter, perpindahan gigi, api, atau asap knalpot. Ban, rem, klakson, dan benturan tetap terdengar.
-- **NOS** menambah batas mobil sebesar 10 km/j selama 2,2 detik. Isi ulang perlu 4 detik setelah dorongan selesai. Kecepatan puncak lebih mudah dicapai jika NOS dipakai saat mobil sudah mendekati batas normal.
+- **NOS** hanya untuk kelas **Sport**. Pada mobil Sport dan Ducati, dorongan menambah batas kecepatan sebesar 10 km/j selama 2,2 detik. Isi ulang perlu 4 detik setelah dorongan selesai. Kecepatan puncak lebih mudah dicapai jika NOS dipakai saat mobil sudah mendekati batas normal.
 - **Patroli** tetap memakai batas 80 km/j. Batas kendaraan dan batas kecepatan jalan berbeda.
 
 ## Motor di Cung Motor
@@ -56,18 +56,18 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 |:--|:--|--:|--:|--:|--:|
 | Ducati Panigale V4 R | Sport | 318,4 | 328,4 | 1,6 dtk | 2,8 dtk |
 
-Acuannya [Panigale V4 R standar model 2026 menurut Ducati](https://www.ducati.com/gb/en/news/new-panigale-v4-r-the-maximum-expression-of-ducati-racing-technology). Tambahan 10 km/j saat NOS aktif dan waktu akselerasi di atas mengikuti simulasi game. Untuk ID `cung-eclipse`, server membulatkan batas NOS ke atas menjadi 91,23 m/detik. Skupi, PCX dan Sport tetap dibatasi 100 km/j normal dan 115 km/j dengan NOS.
+Acuannya [Panigale V4 R standar model 2026 menurut Ducati](https://www.ducati.com/gb/en/news/new-panigale-v4-r-the-maximum-expression-of-ducati-racing-technology). Tambahan 10 km/j saat NOS aktif dan waktu akselerasi di atas mengikuti simulasi game. Untuk ID `cung-eclipse`, server membulatkan batas NOS ke atas menjadi 91,23 m/detik. Motor Sport (`sport-bike`) tetap dibatasi 100 km/j normal dan 115 km/j dengan NOS. Skupi dan PCX memiliki batas 100 km/j tanpa NOS.
 
 ## Kendaraan Cung Niaga
 
 | Model | Kelas | Normal (km/j) | NOS (km/j) | 0–60 km/j | 0–100 km/j |
 |:--|:--|--:|--:|--:|--:|
-| Pickup Bak Terbuka | Biasa | 95 | 105 | 4,4 dtk | — |
-| Pickup Box Tertutup | Biasa | 92 | 102 | 4,7 dtk | — |
-| Truk Engkel Bak Kayu | Biasa | 85 | 95 | 5,0 dtk | — |
-| Truk Engkel Box Logistik | Biasa | 82 | 92 | 5,5 dtk | — |
-| Viar Karya 150 | Biasa | 64 | 74 | 7,3 dtk | — |
-| Viar Karya Long Bak | Biasa | 60 | 70 | 8,3 dtk | — |
+| Pickup Bak Terbuka | Biasa | 95 | — | 4,4 dtk | — |
+| Pickup Box Tertutup | Biasa | 92 | — | 4,7 dtk | — |
+| Truk Engkel Bak Kayu | Biasa | 85 | — | 5,0 dtk | — |
+| Truk Engkel Box Logistik | Biasa | 82 | — | 5,5 dtk | — |
+| Viar Karya 150 | Biasa | 64 | — | 7,3 dtk | — |
+| Viar Karya Long Bak | Biasa | 60 | — | 8,3 dtk | — |
 
 Bentuk bak memengaruhi setelan. Mengganti warna, velg, kaliper, atau tinggi suspensi tidak mengubah kecepatan puncak.
 
@@ -76,13 +76,13 @@ Bentuk bak memengaruhi setelan. Mengganti warna, velg, kaliper, atau tinggi susp
 | Model | Kelas | Normal (km/j) | NOS (km/j) | 0–60 km/j | 0–100 km/j |
 |:--|:--|--:|--:|--:|--:|
 | Roadster | Sport | 178 | 188 | 1,9 dtk | 3,4 dtk |
-| Sedan | Biasa | 120 | 130 | 3,4 dtk | 6,6 dtk |
-| MPV | Biasa | 112 | 122 | 4,1 dtk | 8,2 dtk |
-| Pickup Double Cabin | Biasa | 116 | 126 | 3,6 dtk | 7,2 dtk |
-| Van pengantaran | Biasa | 88 | 98 | 4,9 dtk | — |
-| Angkot | Biasa | 76 | 86 | 5,6 dtk | — |
-| Jeepney | Biasa | 72 | 82 | 6,1 dtk | — |
-| Bajaj | Biasa | 68 | 78 | 6,5 dtk | — |
+| Sedan | Biasa | 120 | — | 3,4 dtk | 6,6 dtk |
+| MPV | Biasa | 112 | — | 4,1 dtk | 8,2 dtk |
+| Pickup Double Cabin | Biasa | 116 | — | 3,6 dtk | 7,2 dtk |
+| Van pengantaran | Biasa | 88 | — | 4,9 dtk | — |
+| Angkot | Biasa | 76 | — | 5,6 dtk | — |
+| Jeepney | Biasa | 72 | — | 6,1 dtk | — |
+| Bajaj | Biasa | 68 | — | 6,5 dtk | — |
 
 Tabel terakhir mencakup model lama dan model yang dapat muncul sebagai pratinjau. Ketersediaan kendaraan mengikuti katalog. Kendaraan lalu lintas otomatis dan truk khusus misi pengantaran mengikuti aturan rutenya sendiri.
 
