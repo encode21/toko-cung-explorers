@@ -86,6 +86,8 @@ const views = {
     [668.6, 3, 12],
     [674.6, 1.2, 15.4],
   ],
+  "terowongan-cawang": [[671, 3.5, 17], [693, 2.2, 17]],
+  "terowongan-malang": [[-8497, 3.2, 3329], [-8500, 2, 3364]],
   // The convoy moves, so its camera is worked out in the page.
   konvoi: [null, null, "06:30"],
   "pos-jemplang": [

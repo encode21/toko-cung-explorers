@@ -20,6 +20,8 @@ import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { Plang } from "../world/Plang";
 import { MANDALIKA_DOCK, MX, MZ, PIER_X, SEA_Y, GRID, PIT_WORKSHOP, setCoastalGrid } from "./model";
 import { RaceMarkers } from "./RaceMarkers";
+import { CarMeet } from "./CarMeet";
+import { meetBays } from "./racing";
 import { circuitSurface, landscape } from "./surfaces";
 
 const shore: [number, number, number, number] = [
@@ -47,8 +49,13 @@ for (let i = 0; i < 30; i++) {
   for (const side of [-1, 1])
     grid.push({ p: [x - 0.8, 0.04, z + side * 1.45], s: [1.6, 0.01, 0.1], color: "#fffefa" });
 }
-for (let i = 0; i < 57; i++)
-  grid.push({ p: [-196 + i * 7, 0.026, -21], s: [0.14, 0.012, 6], color: "#f8dc69" });
+for (let i = 0; i <= meetBays.count; i++) {
+  const x = (i - meetBays.count / 2) * meetBays.pitch;
+  grid.push(
+    { p: [x, 0.026, -20], s: [0.14, 0.012, 4], color: "#f8dc69" },
+    { p: [x, 0.17, meetBays.z], s: [0.1, 0.012, 5.8], color: "#f8dc69" },
+  );
+}
 for (const x of flags) poles.push({ p: [x, 5, -63], s: [0.17, 10, 0.17], color: "#e1ecef" });
 for (let i = 0; i < 101; i++)
   pier.push({
@@ -171,6 +178,7 @@ function Circuit() {
           <meshStandardMaterial color="#c6b8a3" />
         </mesh>
         <RaceMarkers />
+        <CarMeet />
         <OutdoorBatch items={grid} shadows={false} material={markings} />
         <RigidBody type="fixed" colliders={false}>
           <TrimeshCollider

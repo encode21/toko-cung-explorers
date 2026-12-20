@@ -23,6 +23,17 @@ export const TAP_SECONDS = 1.4;
 /** The reader beeps, the driver pays, and the bar starts to rise. */
 export const TAP_BEEP = 0.75;
 
+/** Match both ends of the vehicle jump, including passenger seats either side of the driver. */
+export function tollTunnel(from: readonly number[], to: readonly number[]) {
+  const cawang = (p: readonly number[]) =>
+    Math.abs(p[0]! - BOOTHS.cawang.x) < 30 && Math.abs(p[2]! - BOOTHS.cawang.z) < 10;
+  const malang = (p: readonly number[]) =>
+    Math.abs(p[0]! - BOOTHS.pakis.x) < 12 && Math.abs(p[2]! - 3360) < 55;
+  if (cawang(from) && malang(to)) return "Malang";
+  if (malang(from) && cawang(to)) return "Jakarta";
+  return undefined;
+}
+
 /** The booth the driver paid at, consumed by the crossing behind it. */
 export const useToll = create<{ paid: BoothId | null; requestId: string }>(() => ({
   paid: null,

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { MathUtils, type Group, type MeshBasicMaterial } from "three";
+import { MathUtils, MeshBasicMaterial, type Group } from "three";
 import { useGame } from "@/state/game-store";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { playWarungSfx } from "../audio/sfx";
@@ -26,6 +26,33 @@ import {
 } from "./toll";
 
 const supports: OutdoorPart[] = [];
+const tunnelLights = new MeshBasicMaterial({ toneMapped: false });
+const tunnel: OutdoorPart[] = [
+  { p: [0, 7.4, -22], s: [19, 1, 44], color: "#444d58" },
+  { p: [0, 7.7, 0], s: [20, 2, 1.5], color: "#bac3c4" },
+  { p: [0, 7.05, 0.8], s: [20, 0.35, 0.2], color: "#0c696c" },
+  { p: [0, 3.4, -44], s: [18, 7, 0.2], color: "#151e2b" },
+  { p: [0, 0, -22], s: [16, 0.04, 44], color: "#343d4e" },
+];
+const lights: OutdoorPart[] = [];
+for (const side of [-1, 1]) {
+  tunnel.push(
+    { p: [side * 8.6, 3.5, -22], s: [1.4, 7, 44], color: "#536678" },
+    { p: [side * 6.9, 5.95, -22], s: [3.5, 0.6, 44], rz: -side * 0.7, color: "#333f50" },
+    { p: [side * 8.9, 3.5, 0], s: [2.2, 7, 1.5], color: "#adb9be" },
+    { p: [side * 7.7, 0.6, -22], s: [0.5, 1.2, 44], color: "#26364a" },
+  );
+  lights.push(
+    { p: [side * 7.4, 1, -22], s: [0.12, 0.15, 44], color: "#ffbf37" },
+    { p: [side * 7.84, 2.1, -22], s: [0.16, 0.16, 44], color: "#63eeed" },
+  );
+  for (let i = 0; i < 9; i++) {
+    lights.push(
+      { p: [side * 5.1, 6.65, -2 - i * 5], s: [1.85, 0.15, 1.5], color: "#fffbe4" },
+      { p: [side * 6.4, 0.034, -2 - i * 5], s: [0.13, 0.02, 4.9], color: "#ffcf54" },
+    );
+  }
+}
 for (const x of [-6, 0, 6]) {
   supports.push(
     { p: [x, 0.25, 0], s: [1, 0.5, 8], color: "#e2bb50" },
@@ -120,6 +147,17 @@ export function TollGate({ booth }: { booth: BoothId }) {
   });
   return (
     <group position={[at.x, at.y, at.z]} rotation-y={at.yaw}>
+      {booth !== "airport" && (
+        <group position-z={booth === "cawang" ? -5 : -1054} scale-x={booth === "pakis" ? 1.27 : 1}>
+          <OutdoorBatch items={tunnel} />
+          <OutdoorBatch items={lights} material={tunnelLights} shadows={false} />
+          {booth === "pakis" && (
+            <Text position={[0, 7.85, 0.8]} fontSize={0.87} color="#123853" letterSpacing={0.12}>
+              JAKARTA · CAWANG
+            </Text>
+          )}
+        </group>
+      )}
       <OutdoorBatch items={supports} />
       <RigidBody type="fixed" colliders={false}>
         {[-6, 0, 6].map((x) => (

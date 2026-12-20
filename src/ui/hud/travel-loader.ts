@@ -19,6 +19,7 @@ export type LoaderArt =
   | "showroom";
 export type TravelPhase = "cover" | "releasing" | "mounting" | "ready";
 type Loader = {
+  tunnel?: "Malang" | "Jakarta" | undefined;
   id: number;
   title: string;
   subtitle: string;
@@ -116,6 +117,7 @@ function begin(
   minMs: number,
   mode: Loader["mode"],
   since = Date.now(),
+  tunnel?: Loader["tunnel"],
 ) {
   cancelScheduled();
   const loader: Loader = {
@@ -127,6 +129,7 @@ function begin(
     since,
     phase: "cover",
     mode,
+    tunnel,
   };
   useLoader.setState({ loader });
   return loader;
@@ -135,7 +138,7 @@ function finishAfterMinimum(loader: Loader) {
   clearTimeout(completion);
   completion = setTimeout(
     () => dismiss(loader.id),
-    Math.max(0, loader.minMs - (Date.now() - loader.since)),
+    Math.max(loader.tunnel ? 450 : 0, loader.minMs - (Date.now() - loader.since)),
   );
 }
 /** Timed narrative card (sleep/wake). An actual location change adopts it during the same action. */
@@ -210,7 +213,7 @@ export function stopTravelRuntime() {
   useTravelScene.setState({ mounted: null, target: null, ready: false, revision: 0 });
 }
 
-export function prepareScene(place: TravelPlace, recover: () => void) {
+export function prepareScene(place: TravelPlace, recover: () => void, tunnel?: Loader["tunnel"]) {
   const { mounted } = useTravelScene.getState();
   const previous = committedRequest ?? useLoader.getState().loader;
   committedRequest = null;
@@ -219,9 +222,10 @@ export function prepareScene(place: TravelPlace, recover: () => void) {
     adopt ? previous.title : place.title,
     adopt ? previous.subtitle : "",
     place.art,
-    adopt ? previous.minMs : 650,
+    tunnel ? 2200 : adopt ? previous.minMs : 650,
     "scene",
     adopt ? previous.since : Date.now(),
+    tunnel,
   );
   useTravelScene.setState({ target: place });
   fault = () => {

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import RAPIER from "@dimforge/rapier3d-compat";
+import { meetBays, meetParking } from "../src/game/mandalika/racing.ts";
 import {
   MX,
   MZ,
@@ -45,6 +46,14 @@ test("a car fits along the whole lap, the pit lane and the road from the pier", 
   world.createCollider(
     RAPIER.ColliderDesc.trimesh(walls.getAttribute("position").array, walls.index.array),
   );
+  const parked = VEHICLE_DEFINITIONS["cung-raptor"].collision;
+  for (const { x } of meetParking(Array(56).fill({ model: "cung-raptor" }), 0)) {
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(...parked.half)
+        .setTranslation(x, parked.centerY + 0.17, meetBays.z)
+        .setRotation({ x: 0, y: Math.sin(meetBays.yaw / 2), z: 0, w: Math.cos(meetBays.yaw / 2) }),
+    );
+  }
   world.step();
   const { half, centerY } = VEHICLE_DEFINITIONS["cung-supra"].collision;
   const car = new RAPIER.Cuboid(...half);

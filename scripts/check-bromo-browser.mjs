@@ -5,8 +5,16 @@ export async function checkTrip(context, port, output) {
   const page = await context.newPage(),
     rider = await context.newPage();
   const errors = [];
-  const url = "http://127.0.0.1:" + port + "/?world&vehicles&mobility&bromo&name=";
+  const toll = process.argv.includes("--toll");
+  const url = "http://127.0.0.1:" + port + "/?world&vehicles&mobility&bromo&" + (toll ? "toll&" : "") + "name=";
   for (const p of [page, rider]) {
+    if (toll) await p.addInitScript(() => {
+      window.crossings = [];
+      new MutationObserver(() => {
+        const to = document.querySelector(".toll-destination strong")?.textContent;
+        if (to && to !== window.crossings.at(-1)) window.crossings.push(to);
+      }).observe(document, { childList: true, subtree: true });
+    });
     p.on("pageerror", (e) => {
       console.log("pageerror", e.message);
       errors.push(e.message);
@@ -94,13 +102,17 @@ export async function checkTrip(context, port, output) {
       await page.keyboard.press("KeyF");
       // Everyone on a rental picks a seat. The second rider stands at the back of the open jeep.
       const jeep = page.getByRole("button", { name: "Sopir", exact: true });
-      if (!raptor) {
+      const rental = await page.evaluate(
+        (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.model === "bromo-jeep",
+        id,
+      );
+      if (rental) {
         await jeep.waitFor();
         await page.screenshot({ path: output + "/kursi.png" });
         await jeep.click();
       }
       await seated(id, 1);
-      if (!raptor) {
+      if (rental) {
         await approach(rider, id, 4);
         await rider.keyboard.press("KeyF");
         await rider.getByRole("button", { name: "Belakang kiri (berdiri)", exact: true }).click();
@@ -157,6 +169,14 @@ export async function checkTrip(context, port, output) {
     await seated(id, 2);
     console.log("Passenger seated");
     await page.bringToFront();
+    if (!toll && !raptor && !jemplang) {
+      // Measure the MPV's 180 km/h run on a clear road. NPCs queue at 18 km/h
+      // in the same Pakis lane. The two-way --toll check keeps normal traffic.
+      for (const p of [page, rider])
+        await p.evaluate(async (path) => {
+          (await import(path)).tollCars.length = 0;
+        }, source("bromo/toll-cars.ts"));
+    }
     await page.keyboard.press("KeyK");
     await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="true"]').waitFor();
     await payToll("cawang");
@@ -172,6 +192,42 @@ export async function checkTrip(context, port, output) {
     assert.equal(await page.locator(".drive-map strong").innerText(), "Bromo");
     await page.screenshot({ path: output + "/tol.png" });
     console.log("Through gate");
+    async function returnDrive() {
+      await page.evaluate(
+        (id) => window.vehicleJumps.set(id, { x: -8497, y: 370, z: 3360, speed: 0, yaw: 0 }),
+        id,
+      );
+      await page.waitForFunction(
+        (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.z > 3350,
+        id,
+      );
+      if (await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="false"]').count())
+        await page.keyboard.press("KeyK");
+      await payToll("pakis");
+      await page.keyboard.down("w");
+      await page.waitForFunction(() => window.game.getState().playerPos[0] > 600);
+      await page.keyboard.up("w");
+      await riderSees(() => window.game.getState().playerPos[0] > 600);
+      await page.waitForFunction(
+        (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.x > 600,
+        id,
+      );
+      console.log("Returned to Jakarta");
+    }
+    if (toll) {
+      for (const p of [page, rider]) {
+        await p.locator("[data-travel-loader]").waitFor({ state: "hidden" });
+        assert.deepEqual(await p.evaluate(() => window.crossings), ["Malang"]);
+      }
+      await returnDrive();
+      for (const p of [page, rider]) {
+        await p.locator("[data-travel-loader]").waitFor({ state: "hidden" });
+        assert.deepEqual(await p.evaluate(() => window.crossings), ["Malang", "Jakarta"]);
+      }
+      assert.deepEqual(errors, []);
+      console.log("Driver and passenger saw both tunnels");
+      return;
+    }
     // A phone can freeze this long while it builds the mountain. The passenger stays seated.
     await rider.bringToFront();
     await rider.evaluate(() => {
@@ -416,26 +472,7 @@ export async function checkTrip(context, port, output) {
       }
       await boardParty(id);
     }
-    await page.evaluate(
-      (id) => window.vehicleJumps.set(id, { x: -8497, y: 370, z: 3360, speed: 0, yaw: 0 }),
-      id,
-    );
-    await page.waitForFunction(
-      (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.z > 3350,
-      id,
-    );
-    if (await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="false"]').count())
-      await page.keyboard.press("KeyK");
-    await payToll("pakis");
-    await page.keyboard.down("w");
-    await page.waitForFunction(() => window.game.getState().playerPos[0] > 600);
-    await page.keyboard.up("w");
-    await riderSees(() => window.game.getState().playerPos[0] > 600);
-    await page.waitForFunction(
-      (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.x > 600,
-      id,
-    );
-    console.log("Returned to Jakarta");
+    await returnDrive();
     assert.deepEqual(errors, []);
   } catch (e) {
     await rider.screenshot({ path: output + "/failure-rider.png" }).catch(() => {});

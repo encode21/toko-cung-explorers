@@ -2,6 +2,7 @@ import { OjekCollisionPreview } from "./ojek-collision";
 import { useOjek, ojekCommand, ojekTick, setOnBid } from "@/game/ojek/store";
 import { useWarung, receiveOfflineSales } from "@/game/warung/store";
 import { useMobility } from "@/game/mobility/store";
+import { TollPreview } from "../TollPreview";
 import { renderedVehicles } from "@/game/vehicles/runtime";
 import { useFishing } from "@/game/fishing/store";
 import { currentContextAction, performContextAction } from "@/game/interactions/context-action";
@@ -189,6 +190,7 @@ function Fixture() {
       style={{ background: "linear-gradient(150deg, #738e89, #344e58 60%, #192936)" }}
     >
       <LandscapeOrientationGuard>
+        {new URLSearchParams(location.search).has("toll") && <TollPreview />}
         {!new URLSearchParams(location.search).has("guidance") && <ActionCameraFixture />}
         {new URLSearchParams(location.search).has("ojek-collision") && <OjekCollisionPreview />}
         <canvas ref={setZoomCanvas} data-zoom-canvas className="absolute inset-0 h-full w-full" />

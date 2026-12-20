@@ -1,10 +1,61 @@
-import type { RideModel } from "../vehicles/model";
+import type { RideModel, RideVehicle } from "../vehicles/model";
 import { vehiclePerformance } from "../vehicles/performance";
 import { isMotorcycle } from "../vehicles/motorcycles";
-import { MX, MZ } from "./model";
+import { inMandalika, MX, MZ } from "./model";
 
 export type RaceClass = "Jalan" | "Sport" | "Motor";
 export type RaceMode = "lap" | "drag";
+// Local metres from the centre of the main straight. The pit entrance is west of the divider.
+export const racePins = {
+  lap: { x: 80, z: 0, name: "Start", color: "#c73b31" },
+  drag: { x: -110, z: 0, name: "Drag 400 m", color: "#995107" },
+  meet: { x: -175, z: -21, name: "Pit Car Meet", color: "#006e78" },
+};
+export type RacePin = keyof typeof racePins;
+export const inMeetPit = (x: number, z: number) =>
+  Math.abs(x - MX) <= 230 && Math.abs(z - MZ + 21) <= 12;
+
+export function meetReason(
+  x: number,
+  z: number,
+  vehicle: RideVehicle | undefined,
+  connection: string,
+  registered: boolean,
+  active: boolean,
+  busy: boolean,
+) {
+  if (registered) return "Mobilmu dipajang di pit. Kamu bisa daftar lagi Senin pukul 00.00 WIB.";
+  if (active) return "Selesaikan atau batalkan balapan dulu.";
+  if (!inMandalika(x, z)) return "Naik yacht dari Dermaga Cung ke Mandalika dulu.";
+  if (!vehicle) return "Panggil mobil lewat Garasi dan duduk di kursi pengemudi.";
+  if (!vehicle.mine) return "Gunakan mobil milikmu sendiri dari Garasi.";
+  const driver = vehicle.occupants.find(
+    (s) => s.connectionId === connection && s.seat === 0 && s.status === "active",
+  );
+  if (!driver) return "Kamu harus duduk di kursi pengemudi.";
+  if (driver.transition && driver.transition.phase !== "seated")
+    return "Tunggu sampai kamu duduk di kursi pengemudi.";
+  if (isMotorcycle(vehicle.model))
+    return "Motor tidak bisa didaftarkan. Pilih mobil pribadi di Garasi.";
+  if (
+    !vehiclePerformance(vehicle.model).sport &&
+    ![
+      "city-car",
+      "family-mpv",
+      "luxury-van",
+      "cung-raptor",
+      "baja-ev",
+      "cung-imperial",
+      "car",
+    ].includes(vehicle.model)
+  )
+    return "Gunakan mobil pribadi kelas Jalan atau Sport.";
+  if (!inMeetPit(x, z))
+    return "Masuk ke pit di depan paddock. Cari garis parkir kuning di dekat Bengkel Jaya.";
+  if (Math.abs(vehicle.pose.speed) >= 0.8)
+    return "Berhenti sampai 0 km/jam dan tetap di kursi pengemudi.";
+  return busy ? "Menunggu konfirmasi server…" : "";
+}
 export type RaceAction = "lap" | "open" | "join" | "enter" | "vote" | "cancel";
 export type Sample = [ms: number, x: number, z: number, yaw: number];
 export interface Race {
@@ -15,6 +66,7 @@ export interface Race {
   start: number | null;
   gate: number;
   position: number;
+  recovering?: boolean;
   ghost?: Sample[];
   ghostModel?: RideModel;
   error?: string;
@@ -38,6 +90,17 @@ export type RaceBoard = {
     mine: number;
   }[];
 };
+// 56 bays between the painted yellow lines in front of the paddock.
+export const meetBays = { count: 56, pitch: 7, z: -24.8, yaw: -1.03, refreshMs: 30000 };
+export function meetParking(entries: RaceBoard["entries"], now: number) {
+  const { count, pitch } = meetBays;
+  const pages = Math.max(1, Math.ceil(entries.length / count));
+  const start = (Math.floor(now / meetBays.refreshMs) % pages) * count;
+  return entries.slice(start, start + count).map((entry, i) => ({
+    entry,
+    x: (i + 0.5 - count / 2) * pitch,
+  }));
+}
 export const watching = (r?: Race | null) =>
   r?.status === "running" || r?.status === "open" || r?.status === "waiting";
 export const raceClass = (model: RideModel): RaceClass =>

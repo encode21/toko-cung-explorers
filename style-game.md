@@ -369,6 +369,8 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 
 ### Paspor, hadiah, balap dan kunjungan kembali
 
+- **Panduan** di kepala panel Mandalika mengikuti tab aktif. Tiga langkah singkat dan tombol penanda menjelaskan lokasi serta cara bermain. Tampilkan penyebab aksi terkunci di dekat tombol, termasuk pada layar sentuh. Saat keluar lintasan, gunakan kembali jam HUD untuk arah dan jarak kembali tanpa membuka dialog.
+- Terowongan tol memakai layar pemuatan lokasi yang sudah ada. Papan tujuan tetap terbaca selama animasi dan saat gerak dikurangi. Pertahankan pilihan rute, tampilan pembayaran dan aksi mengemudi.
 - Gunakan `GameModal` dan `GameButton` dari komponen bersama. Pertahankan navigasi Handphone melalui satu sheet aktif. Gaya khusus berada di `src/ui/hud/adventure/adventure.css`.
 - Paspor memakai stempel bundar dan panel detail hijau toska. Tampilkan centang untuk koleksi yang terbuka, jumlah dan cara mendapatkannya. Bedakan lencana yang sedang dipakai dari peran staf. Hadiah level memakai bilah XP biru, nominal Kas dan urutan klaim yang tersedia lebih dahulu.
 - Mandalika memakai kepala panel merah bermotif kotak, tab tetap terjangkau dan pratinjau kendaraan dari Garasi. Saat berkendara, jam balap dan gerbang berikutnya berbagi satu tombol di atas tengah. Sisakan ruang untuk lintasan, spion, kemudi dan pedal. Gunakan pratinjau 3D Showroom untuk memutar mobil peserta Car Meet.

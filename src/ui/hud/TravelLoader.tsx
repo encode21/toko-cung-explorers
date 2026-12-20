@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { LOADER_TIPS, useLoader } from "./travel-loader";
 import { HomeTravelLoader } from "./HomeTravelLoader";
+import { TollTunnel } from "./TollTunnel";
 import "./travel-loader.css";
 
 const WORLD_PHOTO = "/assets/travel/koko-world.webp";
@@ -63,9 +64,15 @@ export function TravelLoader() {
   return (
     <div
       ref={screen}
-      className={home ? "travel-loader travel-loader--home" : "travel-loader"}
+      className={
+        loader.tunnel
+          ? "travel-loader toll-tunnel"
+          : home
+            ? "travel-loader travel-loader--home"
+            : "travel-loader"
+      }
       data-travel-loader
-      data-travel-variant={home ? "home" : "world"}
+      data-travel-variant={loader.tunnel ? "tunnel" : home ? "home" : "world"}
       data-phase={loader.phase}
       tabIndex={-1}
       aria-label={home ? "Masuk rumah" : "Perpindahan lokasi"}
@@ -74,7 +81,15 @@ export function TravelLoader() {
         event.stopPropagation();
       }}
     >
-      {home ? (
+      {loader.tunnel ? (
+        <TollTunnel
+          key={loader.id}
+          destination={loader.tunnel}
+          since={loader.since}
+          minMs={loader.minMs}
+          ready={loader.phase === "ready"}
+        />
+      ) : home ? (
         <HomeTravelLoader phase={loader.phase} />
       ) : (
         <>

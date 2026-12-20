@@ -1,3 +1,4 @@
+import { TollPreview } from "../TollPreview";
 import { createSnapshot } from "../warung/data";
 import BromoScene from "@/game/bromo/BromoScene";
 import { inBromo, loadBromo, elevation } from "@/game/bromo/model";
@@ -336,6 +337,7 @@ function Fixture() {
         </Suspense>
         <ActionProjection />
       </Canvas>
+      {bromoTrip && new URLSearchParams(location.search).has("toll") && <TollPreview />}
       <GameplayHudLayer panels={<QuestCompleteOverlay />}>
         <Hud />
         <MobileControls />

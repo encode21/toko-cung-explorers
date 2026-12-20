@@ -2,6 +2,8 @@
 
 ## Perjalanan
 
+Pilih **Malang · Bromo** di Cawang. Setelah palang terbuka, mobil masuk ke terowongan dengan papan tujuan Malang. Saat pulang, ikuti ruas lurus setelah gerbang Pakis sampai terowongan bertanda Jakarta. Animasi mengikuti pemuatan lokasi untuk pengemudi dan penumpang. Saat pengurangan gerakan aktif, tampilan terowongan diam. Jalur Bandara, tarif tol dan titik kedatangan tetap.
+
 Pilih Bromo di Peta Dunia lalu pilih **Arah ke gerbang**. Masuk dari jalur kiri Gerbang Tol Cawang di ujung Jl. MT Haryono dengan mobil pribadi. Pemain tanpa mobil bisa menerima ajakan penumpang. Mobil berhenti di mesin, kartu e-money ditempel, dan pengemudi membayar Rp50.000 dari Kas usaha (atau Tabungan tanpa warung) lewat `POST flights` `action=toll`. Palang baru terbuka setelah server menerima pembayaran; bila gagal, mundur lalu berhenti lagi di mesin. Untuk pulang, jalur arah Jakarta di Gerbang Tol Pakis menagih Rp50.000 yang sama sebelum rombongan kembali ke Jakarta. Tarif dan posisi mesin tercatat di `bromo/toll.ts` dan `WorldFlights.php`; ubah keduanya bersamaan dan rilis backend lebih dulu.
 
 Dari titik masuk ada 1.040 m tol menuju Pakis dan sekitar 5,67 km jalan pegunungan lewat Tumpang dan Ngadas. Waktu berkendara bergantung pada kendaraan dan kecepatan pemain. Ford F-150 Raptor pribadi (\`cung-raptor\`) dapat melanjutkan dari Jemplang ke Lautan Pasir dan Penanjakan tanpa sewa. Kapasitas tetap empat orang termasuk pemilik yang menyetir. Setelah berjalan kaki, pilih **Ke Raptor** untuk kembali ke mobil.
@@ -92,6 +94,7 @@ Di backend `toko-cung`, jalankan migrasi `2026_12_25_100000_create_world_bromo_t
 
 ```sh
 node --import tsx --test tests/bromo*.test.mjs tests/resume.test.mjs tests/vehicle-scene-handoff.test.mjs
+WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-tol node scripts/check-gang-drive-browser.mjs --bromo --toll
 WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-browser node scripts/check-gang-drive-browser.mjs --bromo
 WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-pos node scripts/check-gang-drive-browser.mjs --bromo --jemplang
 WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-ford node scripts/check-gang-drive-browser.mjs --bromo --raptor
@@ -100,6 +103,8 @@ QA_OUTPUT=/tmp/bromo-foto node scripts/check-bromo-scene.mjs   # foto tiap landm
 ```
 
 Skenario dua pemain menggunakan database SQLite sementara. Opsi `--jemplang` menguji pembelian kopi, saldo, patungan, kursi jip, ukuran tombol, akses ke tombol turun dan Checkpoint, pengembalian dan kepulangan melalui peta dari Penanjakan. Skenario ini melewati pengukuran kecepatan tol. Ada lompatan posisi untuk mempersingkat pengujian jalan pegunungan, area wisata dan jalur pulang. Pengujian geometri memeriksa ketinggian, kemiringan dan lebar kendaraan sepanjang setiap rute. Simulasi 30 langkah per detik memakai kemudi dan akselerasi game. Dengan target 80 km/jam untuk MPV dan 54 km/jam untuk jip, durasinya sekitar 256 detik dari Pakis ke Jemplang, 762 detik dari pos ke parkiran kawah, 653 detik dari parkiran ke Penanjakan dan 106 detik ke Cemoro Lawang.
+
+Opsi `--toll` memeriksa kedua arah terowongan untuk sopir dan penumpang dengan lalu lintas biasa dan simulasi pembayaran. Skenario `--bromo` tanpa opsi tambahan mengukur kecepatan MPV di jalan kosong agar antrean NPC di Pakis tidak memengaruhi pengukuran 180 km/jam.
 
 ### Jip
 

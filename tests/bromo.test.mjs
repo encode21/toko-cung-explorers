@@ -21,10 +21,21 @@ import {
   poten,
 } from "../src/game/bromo/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
-import { atReader, TAP_SECONDS, tollCar, tollLimit } from "../src/game/bromo/toll.ts";
+import { atReader, TAP_SECONDS, tollCar, tollLimit, tollTunnel } from "../src/game/bromo/toll.ts";
 import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 
 setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
+
+test("only the Cawang–Malang vehicle crossing uses the tunnel in either direction", () => {
+  const cawang = [681, 1, 17];
+  const malang = [-8503, 371, 3340];
+  assert.equal(tollTunnel(cawang, malang), "Malang");
+  assert.equal(tollTunnel([-8497, 371, 3376], [676, 1, 23]), "Jakarta");
+  assert.equal(tollTunnel(cawang, [2960, 1, -3030]), undefined);
+  assert.equal(tollTunnel([2950, 1, -3050], [676, 1, 23]), undefined);
+  assert.equal(tollTunnel([0, 1, 12], malang), undefined);
+  assert.equal(tollTunnel(cawang, cawang), undefined);
+});
 
 test("Bromo is separate from existing worlds and the gate keeps the incoming lane clear", () => {
   for (const p of [

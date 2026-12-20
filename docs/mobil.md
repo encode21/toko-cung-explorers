@@ -140,6 +140,9 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Mandalika Racing
 
+- Buka **Panduan** di tab Time Trial, Drag 1v1, Peringkat atau Car Meet. Ketuk **Tandai** di Mandalika untuk mengikuti panah, jarak dan penanda kuning ke grid putih, dua kotak kuning atau pit. Buka kembali panduan untuk menghapus penanda.
+- Jika keluar lintasan setelah garis start Time Trial, arahkan kendaraan kembali ke penanda kuning. Waktu dan rekaman ghost tetap berjalan. Progres gerbang ditahan sampai mobil kembali ke ruas yang sah sebelum gerbang berikutnya. Batas percobaan 10 menit, pemeriksaan posisi, koneksi dan pengemudi tetap berlaku. Drag tetap memakai batas lajur.
+- Masuki jalur pit dari ujung pembatas dekat Bengkel Jaya. Berhenti di garis kuning dan tetap di kursi pengemudi. Panel menjelaskan penyebab **Daftar mobil** terkunci. Tutup panel untuk melihat pajangan mingguan di depan paddock beserta nama dan suara. Mobil pribadi tetap bisa dikendarai. [Car Meet](../src/game/mandalika/CarMeet.tsx) memuat data di sekitar pit, memperbaruinya setiap 30 detik dan menampilkan peserta bergiliran bila melebihi 56 petak.
 - Buka **Balap** di Handphone atau pintasan atas saat mengemudi di Mandalika. Mode bebas, pemanggilan dari Garasi dan akses Bengkel Jaya tetap tersedia. Hanya pengemudi kendaraan pribadi kelas Jalan, Sport atau Motor yang bisa mulai. Kendaraan niaga dan sewaan tidak ikut.
 - **Time Trial** memakai start menggelinding. Berhenti di grid putih menghadap timur, aktifkan mode, lalu lewati garis kotak-kotak. Lewati 16 gerbang searah jarum jam, termasuk finis. Ghost transparan mengikuti sampel putaran terbaik pribadi per kelas tanpa collider.
 - **Drag 1v1** memakai dua kotak kuning 200 m sebelum garis finis sirkuit. Buka atau terima tantangan di channel dan kelas yang sama dari lajur berlawanan. Jangan bergerak selama hitung mundur lima detik. Finis 400 m dari kotak. Gelar pemenang membutuhkan dua waktu sah. Peringkat memakai waktu terbaik per pemain, mode dan kelas sejak Senin 00.00 WIB.
@@ -153,6 +156,8 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 - Jalankan `WORLD_QA_BACKEND=../microservices/toko-cung npm run check:mobil` jika kedua proyek berdampingan. Uji penerimaan kecepatan NOS dan penolakan angka berlebih di `WorldMobilityTest.php`. Saat merilis kenaikan batas, terapkan validasi server lebih dahulu agar posisi kendaraan diterima.
 
 ## Berkendara di Bromo
+
+- Saat melintas antara Cawang dan Malang, pengemudi dan penumpang melihat terowongan selama perpindahan lokasi. Tujuan Bandara tetap memakai transisi sendiri. Lihat [perjalanan Bromo](bromo.md#perjalanan).
 
 - Di Pos Jemplang, mobil NPC dari tol memakai tiga petak di sisi barat dan konvoi jip memakai tiga petak di sisi timur. Kendaraan melambat, parkir selama 24 detik, lalu keluar lewat jalur terpisah saat aman. [Jalur parkir dan posisi marka](../src/game/bromo/jemplang-parking.ts) menyisakan ruang untuk pejalan kaki, titik kedatangan pemain dan sebelas petak sewa.
 
@@ -193,6 +198,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **20 Desember 2026** — Panduan dan penanda Mandalika, alasan pendaftaran, deretan mobil Car Meet dan kesempatan kembali ke lintasan saat Time Trial. Terowongan Cawang–Malang dua arah memakai pemuat lokasi yang sama. Tarif, ID, kecepatan kendaraan dan akses bengkel tetap.
 
 - **20 Desember 2026** — Mandalika Racing menambahkan grid drag, gerbang, jam HUD, replay ghost, peringkat mingguan dan Car Meet. Server memakai lease, kursi, model, waktu dan posisi lintasan. ID, performa, NOS dan jalur servis tetap.
 

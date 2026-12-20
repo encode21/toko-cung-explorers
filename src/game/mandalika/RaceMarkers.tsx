@@ -1,13 +1,17 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
+import { Billboard, Text } from "@react-three/drei";
 import { useMemo, useRef } from "react";
 import type { Group } from "three";
 import { GhostBody } from "../assets/StyledBatch";
 import { vehicleParts } from "../assets/vehicles";
 import { mobilityNow, useMobility } from "../mobility/store";
 import type { RideModel } from "../vehicles/model";
-import { replay, type Sample } from "./racing";
-import { circuit } from "./track";
+import { useHud } from "@/state/hud-store";
+import { Plang } from "../world/Plang";
+import { MX, MZ } from "./model";
+import { racePins, replay, watching, type RacePin, type Sample } from "./racing";
+import { circuit, rejoinPoint } from "./track";
 
 function Ghost({
   trace,
@@ -62,13 +66,80 @@ function Gate({ number, drag }: { number: number; drag: boolean }) {
   );
 }
 
+function Destination({ target }: { target: (typeof racePins)[RacePin] }) {
+  const { x, z, name, color } = target;
+  const marker = useRef<Group>(null);
+  useFrame(({ camera }) => {
+    if (!marker.current) return;
+    const d = Math.hypot(camera.position.x - MX - x, camera.position.z - MZ - z);
+    marker.current.scale.setScalar(Math.max(0.6, d / 32));
+  });
+  return (
+    <group position={[x, 0.1, z]} ref={marker}>
+      <Billboard>
+        <Text
+          position-y={5}
+          fontSize={1.1}
+          color="white"
+          outlineColor={color}
+          outlineWidth={0.14}
+          renderOrder={12}
+          material-depthTest={false}
+          material-depthWrite={false}
+        >
+          {name}
+        </Text>
+        <mesh position-y={3.6} rotation-z={Math.PI} renderOrder={11}>
+          <coneGeometry args={[0.73, 1.1, 4]} />
+          <meshBasicMaterial color="#ffbf25" depthTest={false} depthWrite={false} />
+        </mesh>
+      </Billboard>
+    </group>
+  );
+}
+
 export function RaceMarkers() {
   const race = useMobility((s) => s.race);
+  const pin = useHud((s) => s.racePin);
   const drag = race?.mode === "drag";
   return (
     <>
+      <Plang
+        mode="post"
+        text="START"
+        sub="TIME TRIAL"
+        position={[racePins.lap.x, 0, -9.6]}
+        board={racePins.lap.color}
+        rotationY={-Math.PI / 2}
+        width={3.6}
+        size={0.8}
+        twoSided
+      />
+      <Plang
+        mode="post"
+        text="DRAG"
+        sub="1v1  ·  400 m"
+        position={[racePins.drag.x, 0, 9.6]}
+        board={racePins.drag.color}
+        rotationY={-Math.PI / 2}
+        width={3.6}
+        size={0.8}
+        twoSided
+      />
+      <Plang
+        mode="post"
+        text="PIT"
+        sub="CAR MEET"
+        position={[-213, 0, -11]}
+        board={racePins.meet.color}
+        rotationY={-Math.PI / 2}
+        width={4}
+        size={0.85}
+        twoSided
+      />
+      {pin && !watching(race) && <Destination target={racePins[pin]} />}
       {[-1, 1].map((side) => (
-        <group key={side} position={[-110, 0.06, 3.5 * side]}>
+        <group key={side} position={[racePins.drag.x, 0.06, 3.5 * side]}>
           {[-1, 1].map((edge) => (
             <group key={edge}>
               <mesh position-z={edge * 1.65}>
@@ -85,7 +156,11 @@ export function RaceMarkers() {
       ))}
       {race?.status === "running" && (
         <>
-          <Gate number={race.start ? race.gate + 1 : 0} drag={drag} />
+          {race.recovering ? (
+            <Destination target={rejoinPoint(race.position)} />
+          ) : (
+            <Gate number={race.start ? race.gate + 1 : 0} drag={drag} />
+          )}
           {!drag && race.ghost && race.ghostModel && (
             <Ghost model={race.ghostModel} trace={race.ghost} start={race.start} />
           )}

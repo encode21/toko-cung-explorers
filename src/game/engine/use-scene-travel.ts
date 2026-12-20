@@ -1,6 +1,8 @@
 import { inMandalika } from "../mandalika/model";
 import { inAirport } from "../airport/model";
 import { inBromo } from "../bromo/model";
+import { tollTunnel } from "../bromo/toll";
+import { ownVehicle } from "../vehicles/runtime";
 import { siteAt } from "@/game/venues/layout";
 import { recoverVisit, useVisit } from "@/game/venues/store";
 import { useLayoutEffect } from "react";
@@ -109,6 +111,7 @@ export function useSceneTravel() {
     let live = true;
     let scheduled = false;
     let directTeleport = false;
+    let tunnel: ReturnType<typeof tollTunnel>;
     startTravelRuntime(currentPlace());
     function reconcile() {
       if (scheduled || !live) return;
@@ -118,11 +121,16 @@ export function useSceneTravel() {
         if (!live || !useTravelScene.getState().target || travelRequestPending()) return;
         const place = currentPlace();
         if (useTravelScene.getState().target?.key !== place.key || directTeleport) {
-          prepareScene(place, () => {
-            recoverLocation();
-            directTeleport = false;
-          });
+          prepareScene(
+            place,
+            () => {
+              recoverLocation();
+              directTeleport = false;
+            },
+            tunnel,
+          );
         }
+        tunnel = undefined;
         directTeleport = false;
       });
     }
@@ -159,6 +167,8 @@ export function useSceneTravel() {
       useGame.subscribe((s, old) => {
         const next = s.pendingTeleport ?? s.playerPos,
           before = old.pendingTeleport ?? old.playerPos;
+        if (inBromo(next[0], next[2]) !== inBromo(before[0], before[2]) && ownVehicle())
+          tunnel = tollTunnel(before, next);
         if (s.pendingTeleport && s.pendingTeleport !== old.pendingTeleport) {
           // Fast travel within a region reuses its mounted geometry. Short ground corrections
           // (steps, dismounts) are part of normal movement and do not interrupt play.

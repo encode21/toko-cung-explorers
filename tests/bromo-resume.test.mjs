@@ -159,6 +159,7 @@ test("mobility only marks a safe, available, grounded walking sample", async () 
     zustand: { create },
     "../bromo/model": model,
     "../bromo/trip": { useBromoTrip },
+    "../mandalika/racing": { watching: () => false },
     "./model": { activePair: (pairs) => pairs[0] },
     "@/game/vehicles/model": { vehicleFor: (vehicles) => vehicles[0] },
     "@/game/vehicles/runtime": { vehicleHeartbeat: () => undefined },

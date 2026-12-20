@@ -79,6 +79,28 @@ test("changing rooms paints the cover first, then waits for disposal, rendering 
   assert.equal(gameUiBlocked(), false);
 });
 
+test("a long toll crossing keeps the tunnel up until the destination renders, then clears", (t) => {
+  const tick = clock(t);
+  const bromo = { key: "bromo", art: "bromo", title: "Bromo", revision: 0 };
+  prepareScene(bromo, () => assert.fail("unexpected recovery"), "Malang");
+  const id = loader().id;
+  tick();
+  tick();
+  sceneReleased(id);
+  tick();
+  tick(3000);
+  assert.equal(loader().tunnel, "Malang");
+  assert.equal(travelBlocksTeleport(), true);
+  markLocationReady(bromo.key);
+  sceneRendered(id, bromo.key, false);
+  sceneRendered(id, bromo.key, false);
+  tick(449);
+  assert.equal(loader().phase, "ready");
+  tick(1);
+  assert.equal(loader(), null);
+  assert.equal(gameUiBlocked(), false);
+});
+
 test("travel within one scene reuses the scenery and respects the minimum cover duration", (t) => {
   const tick = clock(t);
   prepareScene(city, () => assert.fail("unexpected recovery"));

@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
-import { Flag, Heart, Medal, Timer, Users, Zap } from "lucide-react";
+import { ArrowUp, BookOpen, Flag, Heart, MapPin, Medal, Timer, Users, Zap } from "lucide-react";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { worldRequest } from "@/services/world/client";
 import { mobilityCommand, mobilityNow, useMobility } from "@/game/mobility/store";
 import { inMandalika, MX, MZ } from "@/game/mandalika/model";
+import { rejoinPoint } from "@/game/mandalika/track";
 import {
   formatTime,
   gridGuide,
+  inMeetPit,
+  meetReason,
   raceClass,
+  racePins,
   watching,
   type Race,
   type RaceClass,
@@ -35,6 +39,28 @@ const tabs = [
   ["meet", "Car Meet", Users],
 ] as const;
 type Tab = (typeof tabs)[number][0];
+const instructions = {
+  lap: [
+    "Panggil kendaraan pribadi dari Garasi. Berhenti di kotak putih menghadap timur, sebelum garis kotak-kotak.",
+    "Ketuk Mulai Time Trial. Lewati garis start, lalu ikuti 16 gerbang berurutan. Coba lagi untuk mengejar bayangan rekor pribadimu.",
+    "Kalau keluar jalur, ikuti penanda kuning untuk kembali. Gerbang yang sudah dilewati tetap tercatat dan waktu terus berjalan.",
+  ],
+  drag: [
+    "Ajak teman satu channel dengan kendaraan sekelas. Cari dua kotak kuning 200 m sebelum garis finis.",
+    "Berhenti di lajur berbeda menghadap timur. Satu pemain memilih Buka tantangan, lawannya memilih Terima.",
+    "Tahan rem selama hitung mundur 5 detik. Pacu kendaraan sejauh 400 m di lajurmu. Pemenang ditentukan setelah kalian berdua finis.",
+  ],
+  rank: [
+    "Pilih kelas Jalan, Sport atau Motor, lalu pilih Putaran atau Drag.",
+    "Sepuluh waktu tercepat pekan ini tampil di sini. Setiap pembalap diwakili waktu terbaiknya.",
+    "Peringkat dimulai lagi setiap Senin pukul 00.00 WIB. Rekor pribadi dan bayangan putaran terbaik tetap tersimpan.",
+  ],
+  meet: [
+    "Masuk dari ujung pembatas lintasan dekat Bengkel Jaya. Parkir di garis kuning depan paddock.",
+    "Tetap di kursi pengemudi lalu ketuk Daftar mobil. Mobilmu akan dipajang di depan paddock. Satu mobil per pekan.",
+    "Ketuk mobil peserta untuk melihatnya dalam 3D. Di pit, kamu bisa memilih satu mobil pemain lain per pekan. Tiga suara membuka lencana Favorit Pit.",
+  ],
+};
 const classes: RaceClass[] = ["Jalan", "Sport", "Motor"];
 const exhibit = (model: RideModel) => SHOWROOM_EXHIBITS.find((e) => e.model === model);
 const vehicleName = (model: RideModel) => exhibit(model)?.name ?? model;
@@ -76,6 +102,8 @@ function Clock({ race }: { race: Race }) {
 
 export function RaceHud() {
   const setSheet = useHud((s) => s.setSheet);
+  const pin = useHud((s) => s.racePin);
+  const yaw = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId)?.pose.yaw ?? 0);
   const race = useMobility((s) => s.race);
   const [x, , z] = useGame((s) => s.playerPos);
   const active = watching(race);
@@ -87,6 +115,13 @@ export function RaceHud() {
   }, [race, active]);
   if (!inMandalika(x, z)) return null;
   const near = Math.abs(z - MZ) < 12 && Math.abs(x - MX + 110) < 12;
+  const target = race?.recovering
+    ? rejoinPoint(race.position)
+    : !active && pin
+      ? racePins[pin]
+      : null;
+  const dx = target ? MX + target.x - x : 0,
+    dz = target ? MZ + target.z - z : 0;
   return (
     <button
       type="button"
@@ -94,13 +129,30 @@ export function RaceHud() {
       className="ad-race-clock"
       onClick={() => setSheet("racing")}
     >
-      <Flag size={17} fill="currentColor" />
-      {race && active && race.status !== "waiting" ? (
+      {target ? (
+        <ArrowUp size={19} style={{ transform: `rotate(${yaw - Math.atan2(dx, dz)}rad)` }} />
+      ) : (
+        <Flag size={17} fill="currentColor" />
+      )}
+      {race?.recovering ? (
+        <span className="ad-rejoin">
+          <span>
+            <Clock race={race} />
+          </span>
+          <span>Kembali ke jalur · {Math.round(Math.hypot(dx, dz))} m</span>
+        </span>
+      ) : race && active && race.status !== "waiting" ? (
         <Clock race={race} />
       ) : race && race !== dismissed && ["invalid", "finished", "waiting"].includes(race.status) ? (
         <>
           {result(race)} {race.elapsed ? formatTime(race.elapsed) : ""}
         </>
+      ) : target ? (
+        pin === "meet" && inMeetPit(x, z) ? (
+          "Di pit · Car Meet"
+        ) : (
+          `${target.name} · ${Math.round(Math.hypot(dx, dz))} m`
+        )
       ) : near ? (
         gridGuide(x, z, true)
       ) : (
@@ -121,9 +173,11 @@ export function Racing() {
   const current = driver ? raceClass(vehicle.model) : null;
   const race = useMobility((s) => s.race);
   const busy = useMobility((s) => s.busy);
-  const [tab, setTab] = useState<Tab>(race?.mode ?? "lap");
+  const pin = useHud((s) => s.racePin);
+  const [tab, setTab] = useState<Tab>(pin ?? race?.mode ?? "lap");
+  const [guide, setGuide] = useState(false);
   const [group, setGroup] = useState<RaceClass>(current ?? "Sport");
-  const [mode, setMode] = useState<RaceMode>(race?.mode ?? "lap");
+  const [mode, setMode] = useState<RaceMode>(tab === "drag" ? "drag" : "lap");
   const [preview, inspect] = useState("");
   const [board, setBoard] = useState<RaceBoard>();
   const [refresh, reload] = useState(0);
@@ -162,6 +216,7 @@ export function Racing() {
       setError(state.error || "Balapan belum tersambung.");
       return;
     }
+    useHud.setState({ racePin: null });
     if (state.race.status === "saved") {
       inspect("");
       setNotice(action === "enter" ? "Mobil terdaftar minggu ini." : "Suara tersimpan.");
@@ -173,9 +228,22 @@ export function Racing() {
   const image = picture(model);
   const selected = board?.entries.find((e) => e.id === preview);
   const startDisabled = busy || !here || !driver || active;
+  const registered = !!board?.entries.some((e) => !!e.mine);
+  const reason = meetReason(x, z, vehicle, connectionId, registered, active, busy);
   return (
     <GameModal
       title="Mandalika Racing"
+      headerAccessory={
+        <GameButton
+          aria-pressed={guide}
+          onClick={() => {
+            inspect("");
+            setGuide(!guide);
+          }}
+        >
+          <BookOpen size={17} /> {guide ? "Kembali" : "Panduan"}
+        </GameButton>
+      }
       className="game-light adventure ad-racing"
       onClose={() => setSheet(null)}
       bodyClassName="game-scroll-flush"
@@ -202,7 +270,32 @@ export function Racing() {
           </button>
         ))}
       </nav>
-      <div className="ad-body">
+      {guide && (
+        <div className="ad-body ad-guide" key={"guide-" + tab}>
+          <ol>
+            {instructions[tab].map((step, index) => (
+              <li key={step}>
+                <span className="ad-number">{index + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          {tab !== "rank" && (
+            <GameButton
+              className="ad-action"
+              onClick={() => {
+                if (!here) return setSheet("map");
+                useHud.setState({ racePin: pin === tab ? null : tab });
+                setSheet(null);
+              }}
+            >
+              <MapPin size={17} />{" "}
+              {!here ? "Buka peta" : pin === tab ? "Hapus penanda" : "Tandai " + racePins[tab].name}
+            </GameButton>
+          )}
+        </div>
+      )}
+      <div className="ad-body" key={tab} hidden={guide}>
         {error && (
           <div role="alert" className="ad-error">
             {error}{" "}
@@ -376,21 +469,19 @@ export function Racing() {
           <>
             <div className="ad-line ad-live">
               <div>
-                <h3>Favorit pit</h3>
-                <p>Daftar dan pilih di pit. Ketuk mobil untuk melihat 3D.</p>
+                <h3>
+                  {registered ? "Mobilmu terdaftar" : reason ? "Belum bisa daftar" : "Siap daftar"}
+                </h3>
+                <p aria-live="polite" id="meet-reason">
+                  {reason || `Siap mendaftarkan ${vehicleName(model)}. Satu mobil per pekan.`}
+                </p>
               </div>
               <GameButton
-                disabled={
-                  busy ||
-                  active ||
-                  !here ||
-                  !driver ||
-                  current === "Motor" ||
-                  board.entries.some((e) => !!e.mine)
-                }
+                aria-describedby="meet-reason"
+                disabled={!!reason}
                 onClick={() => void play("enter")}
               >
-                {board.entries.some((e) => !!e.mine) ? "Terdaftar" : "Daftar mobil"}
+                {registered ? "Terdaftar" : "Daftar mobil"}
               </GameButton>
             </div>
             {!board.entries.length && (

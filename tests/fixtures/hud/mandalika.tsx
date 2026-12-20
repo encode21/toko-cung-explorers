@@ -15,7 +15,7 @@ export default function MandalikaPreview() {
       camera={{ position: [MX + 70, 3.5, MZ + 3], fov: 65, near: 0.06, far: 4400 }}
       onCreated={({ camera, scene }) => {
         camera.lookAt(MX + 88, 1.15, MZ + 3);
-        Object.assign(window, { raceScene: scene });
+        Object.assign(window, { raceScene: scene, raceCamera: camera });
       }}
     >
       <color attach="background" args={["#a4dafc"]} />
@@ -25,7 +25,7 @@ export default function MandalikaPreview() {
       <Suspense fallback={null}>
         <Physics paused>
           <MandalikaScene />
-          <group position={[MX + 78, 0.04, MZ + 3]} rotation-y={Math.PI / 2}>
+          <group name="race-qa-car" position={[MX + 78, 0.04, MZ + 3]} rotation-y={Math.PI / 2}>
             <VehicleModel kind="cung-rx7" color="#ffc324" />
           </group>
         </Physics>

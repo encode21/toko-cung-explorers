@@ -1,6 +1,7 @@
 import { Flag, Navigation } from "lucide-react";
 import { MX, MZ, PIER_X, PIT_BAY } from "@/game/mandalika/model";
 import { access, circuit, coastline } from "@/game/mandalika/track";
+import { racePins } from "@/game/mandalika/racing";
 import { useDungeon } from "@/game/dungeon/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -75,13 +76,24 @@ export function MandalikaMap({ current }: { current: string }) {
           stroke="#fff"
           strokeWidth="6"
         />
-        <text x="-418" y="-74">
-          Bengkel · Pit
+        <text x="-650" y="-105">
+          Bengkel · Pit Car Meet
         </text>
-        <text x="90" y="-42">
+        <circle
+          cx={racePins.drag.x}
+          cy={0}
+          r={19}
+          fill="#ffc443"
+          stroke="#724321"
+          strokeWidth={6}
+        />
+        <text x="90" y="-74">
           Start / Finis
         </text>
-        <text x="-128" y="78">
+        <text x="-310" y="95">
+          Drag 1v1
+        </text>
+        <text x="90" y="95">
           Tribun
         </text>
         <text x="-380" y="1110">
