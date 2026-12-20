@@ -45,6 +45,15 @@ const geometry = {
   rim: new T.TorusGeometry(0.477, 0.023, 5, 28),
   dome: new T.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
 };
+export function GhostBody({ items }: { items: AssetPart[] }) {
+  const body = useMemo(() => mergeParts(items, (p) => geometry[p.shape ?? "bevel"]), [items]);
+  useEffect(() => () => body.dispose(), [body]);
+  return (
+    <mesh geometry={body}>
+      <meshBasicMaterial color="#66ebff" transparent opacity={0.28} depthWrite={false} />
+    </mesh>
+  );
+}
 const finishes: Record<Finish, [number, number]> = {
   autoPaint: [0.28, 0.28],
   brushedSteel: [0.32, 0.36],

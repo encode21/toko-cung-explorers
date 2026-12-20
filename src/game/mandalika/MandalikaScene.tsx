@@ -19,6 +19,7 @@ import { naturalGroundMaterial } from "../world/natural-ground";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { Plang } from "../world/Plang";
 import { MANDALIKA_DOCK, MX, MZ, PIER_X, SEA_Y, GRID, PIT_WORKSHOP, setCoastalGrid } from "./model";
+import { RaceMarkers } from "./RaceMarkers";
 import { circuitSurface, landscape } from "./surfaces";
 
 const shore: [number, number, number, number] = [
@@ -169,6 +170,7 @@ function Circuit() {
           <planeGeometry args={[14, 32]} />
           <meshStandardMaterial color="#c6b8a3" />
         </mesh>
+        <RaceMarkers />
         <OutdoorBatch items={grid} shadows={false} material={markings} />
         <RigidBody type="fixed" colliders={false}>
           <TrimeshCollider

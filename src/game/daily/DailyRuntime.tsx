@@ -1,3 +1,6 @@
+import { useDriving } from "@/game/navigation/drive-guide";
+import { useWelcome } from "@/ui/hud/adventure/use-welcome";
+import { Welcome } from "@/ui/hud/adventure/Welcome";
 import { useProlog } from "@/game/prolog/store";
 import { useEffect } from "react";
 import { useProfile } from "@/identity/profile-store";
@@ -27,6 +30,9 @@ export function DailyRuntime() {
   const panels = useGameUi((s) => s.panels);
   const talking = useNpcConversation();
   const dungeon = useDungeon((s) => !!s.data?.instance);
+  const driving = useDriving();
+  const traveling = useGameUi((s) => s.traveling || s.storeIntro || s.showroomIntro);
+  const welcome = useWelcome(id, playing && sceneReady && !dungeon && !prologPending);
   const mode = useWorldEditor((s) => s.mode);
   useEffect(() => {
     clearDailyLogin();
@@ -66,12 +72,23 @@ export function DailyRuntime() {
     ) {
       promptedFor.add(loginKey);
       useHud.getState().setSheet("daily-login");
+    } else if (
+      !traveling &&
+      !driving &&
+      welcome &&
+      !promptedFor.has(`${id}:visit:${welcome.visit}`)
+    ) {
+      promptedFor.add(`${id}:visit:${welcome.visit}`);
+      useHud.getState().setSheet("welcome");
     }
   }, [
     id,
     playing,
     sceneReady,
     login,
+    welcome,
+    driving,
+    traveling,
     sheet,
     panels,
     overlay,
@@ -121,5 +138,5 @@ export function DailyRuntime() {
     );
     return () => clearTimeout(timer);
   }, [id, resetAt]);
-  return null;
+  return sheet === "welcome" && welcome ? <Welcome data={welcome} /> : null;
 }

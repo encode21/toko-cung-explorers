@@ -91,6 +91,7 @@ function RemoteAvatar({
   name,
   userId,
   role,
+  adventureBadge,
   avatar,
   character,
   register,
@@ -99,6 +100,7 @@ function RemoteAvatar({
   name: string;
   userId?: string | undefined;
   role?: string | undefined;
+  adventureBadge?: string | null | undefined;
   avatar?: AvatarConfig | undefined;
   character?: string | null | undefined;
   register: (id: string, g: THREE.Group | null) => void;
@@ -198,7 +200,11 @@ function RemoteAvatar({
           <PlayerNameBadge
             name={name}
             seed={userId ?? id}
-            subtitle={activeDj ? "🎧 DJ · Cung Underground" : `${roleDef.icon} ${roleDef.name}`}
+            subtitle={
+              activeDj
+                ? "🎧 DJ · Cung Underground"
+                : `${roleDef.icon} ${roleDef.name}${adventureBadge ? ` · ★ ${adventureBadge}` : ""}`
+            }
           />
           <PlayerChatBubble senderId={id} />
         </group>
@@ -509,6 +515,7 @@ export function RemotePlayers() {
             name={p.name}
             userId={p.userId}
             role={p.role}
+            adventureBadge={p.adventureBadge}
             avatar={p.avatar}
             character={p.character}
             register={register}

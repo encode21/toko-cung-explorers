@@ -2,6 +2,8 @@ import { PhoneBusinessArtwork } from "./PhoneBusinessArtwork";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 
 export type PhoneAppKind =
+  | "passport"
+  | "racing"
   | "camera"
   | "inventory"
   | "warung"
@@ -57,6 +59,43 @@ export function PhoneAppArtwork({ kind }: { kind: PhoneAppKind }) {
       focusable="false"
     >
       <PhoneBusinessArtwork kind={kind} />
+      {kind === "passport" && (
+        <g transform="rotate(-10 32 32)">
+          <rect
+            x="13"
+            y="6"
+            width="39"
+            height="51"
+            rx="7"
+            fill="#206b86"
+            stroke="#fff9da"
+            strokeWidth="3"
+          />
+          <path d="M19 9v45" stroke="#45b8be" strokeWidth="2" />
+          <circle cx="34" cy="28" r="11" stroke="#ffdb71" strokeWidth="3" />
+          <path
+            d="M23 28h22M34 17q-10 11 0 22q10-11 0-22M26 46h16"
+            stroke="#ffdb71"
+            strokeWidth="2.4"
+          />
+        </g>
+      )}
+      {kind === "racing" && (
+        <g transform="rotate(10 32 32)">
+          <path d="M14 55V9h39v28H14" stroke="#fff" strokeWidth="6" />
+          <path d="M14 55V9h39v28H14" fill="#fff" stroke="#35415a" strokeWidth="3" />
+          {Array.from({ length: 6 }, (_, i) => (
+            <rect
+              key={i}
+              x={14 + 10 * ((i % 2) * 2 + (Math.floor(i / 2) % 2))}
+              y={9 + 9 * Math.floor(i / 2)}
+              width="10"
+              height="10"
+              fill="#35415a"
+            />
+          ))}
+        </g>
+      )}
       {kind === "camera" && (
         <g transform="rotate(-6 32 32)">
           <path d="M8 21h12l5-8h16l5 8h10v31H8Z" fill="#fff3cf" stroke="#fffdf5" strokeWidth="3" />

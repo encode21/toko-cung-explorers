@@ -138,6 +138,14 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 - **BBK** menyediakan rem bawaan, Sport dan Brembo. Kaliper punya warna sendiri dan mengikuti kemudi, cakram berputar bersama roda. Saat tinggi **Suspensi** berubah, ban tetap menyentuh jalan. Modifikasi visual tidak mengubah performa.
 - **Pasang gratis** menyimpan modifikasi velg, BBK dan suspensi bersama. Batal atau keluar membuang perubahan yang belum dipasang. Buka kembali mobil untuk mengecek hasil tersimpan. Jaga HUD ringkas dan target sentuh 44 px tanpa status “Pratinjau” atau “Terpasang”.
 
+### Mandalika Racing
+
+- Buka **Balap** di Handphone atau pintasan atas saat mengemudi di Mandalika. Mode bebas, pemanggilan dari Garasi dan akses Bengkel Jaya tetap tersedia. Hanya pengemudi kendaraan pribadi kelas Jalan, Sport atau Motor yang bisa mulai. Kendaraan niaga dan sewaan tidak ikut.
+- **Time Trial** memakai start menggelinding. Berhenti di grid putih menghadap timur, aktifkan mode, lalu lewati garis kotak-kotak. Lewati 16 gerbang searah jarum jam, termasuk finis. Ghost transparan mengikuti sampel putaran terbaik pribadi per kelas tanpa collider.
+- **Drag 1v1** memakai dua kotak kuning 200 m sebelum garis finis sirkuit. Buka atau terima tantangan di channel dan kelas yang sama dari lajur berlawanan. Jangan bergerak selama hitung mundur lima detik. Finis 400 m dari kotak. Gelar pemenang membutuhkan dua waktu sah. Peringkat memakai waktu terbaik per pemain, mode dan kelas sejak Senin 00.00 WIB.
+- **Car Meet** di pit menerima satu mobil milik sendiri dan satu suara untuk pemain lain setiap pekan. Ketuk mobil peserta untuk memutar dan memperbesar model 3D dengan warna serta setelan saat mendaftar. Lencana Paspor bisa dipasang setelah sepuluh putaran, menang drag atau mengumpulkan tiga suara pada satu mobil.
+- Rilis migrasi Laravel `2026_12_31_100000_create_world_adventure` dan backend sebelum klien. [Geometri](../src/game/mandalika/track.ts) harus sesuai dengan 1.075 titik di `config/world-mandalika.json` mulai indeks 111, titik pertama tepat di garis x lokal 90,5. Uji dengan `WORLD_QA_BACKEND=../toko-cung node --import tsx --test tests/racing.test.mjs tests/mandalika.test.mjs tests/workshop.test.mjs`, `node scripts/check-adventure-browser.mjs` dan `WorldAdventureTest` serta `WorldMobilityTest`.
+
 ## Saat kecepatan berubah
 
 - Perbarui `fleet` di [performance.ts](../src/game/vehicles/performance.ts), `showroomBox` di [ride-engine-params.ts](../src/game/audio/ride-engine-params.ts) serta kedua tabel Markdown. Ukur kembali 0–60 dan 0–100 dengan gas penuh pada 60 langkah per detik. Pastikan HUD dan kedua katalog membaca nilai yang sama.
@@ -185,6 +193,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **20 Desember 2026** — Mandalika Racing menambahkan grid drag, gerbang, jam HUD, replay ghost, peringkat mingguan dan Car Meet. Server memakai lease, kursi, model, waktu dan posisi lintasan. ID, performa, NOS dan jalur servis tetap.
 
 - **20 Desember 2026** — HUD Bromo memisahkan kepulangan dari sewa jip. Status penumpang berada di bawah profil. Tombol **Kursi** di baris atas membuka enam pilihan berukuran sama di kanan layar. Pada layar pendek, tombol turun penumpang berada di kiri pintasan Checkpoint. Pemilihan enam jip dan enam kursi, konfirmasi patungan serta pengembalian memakai aturan server yang sama. Pelataran Pos Jemplang mendapat marka petak sewa, jalur pejalan kaki dan papan keluar ke Jakarta. Jalur NPC, ID, tarif, performa dan kapasitas tetap. Uji dua pemain lulus untuk patungan, pilihan kursi, pengembalian jip, kepulangan lewat pos dan perjalanan pulang dengan Raptor.
 

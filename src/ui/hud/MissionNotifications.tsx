@@ -1,5 +1,5 @@
 import { useGame } from "@/state/game-store";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useProfile } from "@/identity/profile-store";
 import { useDaily } from "@/game/daily/store";
 import { useGameCore } from "@/game/core/store";
@@ -22,6 +22,15 @@ export function MissionNotifications() {
     fishing = useFishing((s) => s.data);
   const sheet = useHud((s) => s.sheet);
   const overlay = useGame((s) => s.overlay);
+  const level = core?.profile.level;
+  const previous = useRef({ account, level });
+  useEffect(() => {
+    const last = previous.current;
+    previous.current = { account, level };
+    if (account && account === last.account && last.level && level && level > last.level) {
+      useGame.getState().setToast(`Level ${level} tercapai! Buka Profil → Hadiah level.`);
+    }
+  }, [account, level]);
   const dailyKey = JSON.stringify(
     daily
       ? [

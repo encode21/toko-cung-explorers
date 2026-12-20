@@ -169,6 +169,7 @@ useProfile.setState({
 // Test-only server persistence across reloads.
 const savedQaProfile = sessionStorage.getItem("qa-profile");
 if (savedQaProfile) useProfile.setState({ profile: JSON.parse(savedQaProfile) });
+const MandalikaPreview = React.lazy(() => import("./mandalika"));
 const HomeScenePreview = React.lazy(() =>
   import("./house-scene").then((m) => ({ default: m.HomeScenePreview })),
 );
@@ -193,6 +194,9 @@ function Fixture() {
         <canvas ref={setZoomCanvas} data-zoom-canvas className="absolute inset-0 h-full w-full" />
         {new URLSearchParams(location.search).has("guidance") && <GuidancePreview />}
         {new URLSearchParams(location.search).has("staff-farewell") && <StaffFarewellPreview />}
+        {new URLSearchParams(location.search).has("mandalika") && (
+          <React.Suspense fallback={null}><MandalikaPreview /></React.Suspense>
+        )}
         {new URLSearchParams(location.search).has("house") && (
           <React.Suspense fallback={null}>
             <HomeScenePreview />

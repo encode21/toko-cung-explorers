@@ -1,3 +1,4 @@
+import { watching } from "../mandalika/racing";
 import { pendingImpact, syncDamage } from "../vehicles/damage";
 import { siteAt } from "@/game/venues/layout";
 import { trafficEvidence, receiveTicket } from "../traffic/police";
@@ -50,6 +51,7 @@ function supportedRideModels() {
   );
 }
 const empty: MobilitySnapshot = {
+  race: null,
   helicopter: null,
   canFly: false,
   flying: false,
@@ -107,7 +109,7 @@ export function mobilityAvailable(allowFishing = false) {
   );
 }
 type MobilityAction =
-  "read" | "request" | "accept" | "decline" | "release" | "flight" | VehicleAction;
+  "read" | "race" | "request" | "accept" | "decline" | "release" | "flight" | VehicleAction;
 
 /** Polls never disable controls. User actions wait behind a poll instead of disappearing. */
 export async function mobilityCommand(action: MobilityAction, extra: Record<string, unknown> = {}) {
@@ -195,6 +197,8 @@ async function performCommand(
       gang: localGangId(),
       available,
       vehiclePose,
+      passport: action === "read" && available && !vehiclePose,
+      raceWatch: watching(mobility.race),
       vehicleDent: pendingImpact(useMobility.getState().vehicles ?? []),
       traffic: vehiclePose && !vehiclePose.gang ? trafficEvidence(mobilityNow()) : undefined,
       vehicleModels: supportedRideModels(),
@@ -202,6 +206,17 @@ async function performCommand(
     });
     if (ticket !== generation || useChannels.getState().lease?.channel !== lease.channel) return;
     const previous = useMobility.getState();
+    if (result.stamp) useGame.getState().setToast("Stempel baru di Paspor Petualangan!");
+    // The best replay is only sent once, when the server arms a new lap.
+    if (
+      result.race?.status === "running" &&
+      result.race.id === previous.race?.id &&
+      previous.race?.ghost
+    ) {
+      result.race.ghost = previous.race.ghost;
+      if (previous.race.ghostModel) result.race.ghostModel = previous.race.ghostModel;
+    }
+    if (!result.race && !watching(previous.race)) result.race = previous.race ?? null;
     const confirmedAt = performance.now();
     if (previous.serverTime && result.serverTime && previous.vehicles && result.vehicles) {
       const previousNow = previous.serverTime + confirmedAt - previous.confirmedAt;
@@ -268,6 +283,7 @@ export function startMobility() {
     }
     // Idle players (no vehicle, carry or flight nearby) poll less often; reconnecting stays every second.
     if (!active && useMobility.getState().confirmedAt && now - lastPoll < IDLE_POLL_MS) return;
+    if (state.race?.status === "running" && now - lastPoll < 450) return;
     lastPoll = now;
     if (state.vehicleLeaving) void mobilityCommand("read", { available: false });
     else if (
@@ -281,8 +297,12 @@ export function startMobility() {
   };
   tick();
   const timer = window.setInterval(tick, 1000);
+  const racing = window.setInterval(() => {
+    if (useMobility.getState().race?.status === "running") tick();
+  }, 500);
   return () => {
     window.clearInterval(timer);
+    window.clearInterval(racing);
     running = false;
     resetMobility();
   };

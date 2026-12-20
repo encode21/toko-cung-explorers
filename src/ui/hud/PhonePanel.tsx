@@ -54,6 +54,13 @@ const APPS = [
     color: "#abd4ee",
   },
   {
+    id: "passport",
+    label: "Paspor",
+    accessible: "Paspor Petualangan",
+    color: "#69d4c6",
+  },
+  { id: "racing", label: "Balap", accessible: "Mandalika Racing", color: "#ff986b" },
+  {
     id: "daily-missions",
     label: "Misi Harian",
     accessible: "Misi Harian",
@@ -97,6 +104,7 @@ const APPS = [
   },
 ] as const;
 const WORLD_APPS = new Set<string>([
+  "racing",
   "map",
   "daily-missions",
   "shop",

@@ -1,3 +1,4 @@
+import { command } from "@/game/core/store";
 import { create } from "zustand";
 import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
@@ -55,6 +56,7 @@ export async function claimMission(key: string) {
   const b = await cmd("claim", { key });
   useWorldMissions.setState({ busy: false });
   if (!b?.paid) return;
+  void command("read");
   // Kas changed on the server; the warung card re-reads it on the next poll, keep the HUD in step now.
   const w = useWarung.getState().data?.warung;
   if (w && b.paid.kas)

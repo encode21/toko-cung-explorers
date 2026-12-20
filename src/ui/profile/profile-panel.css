@@ -748,3 +748,12 @@
     width: 68px;
   }
 }
+.profile-progress-card .game-button.profile-level-rewards {
+  min-height: 44px;
+  float: right;
+  border: none;
+  border-radius: 14px;
+  background: #fff0ce;
+  color: #79584d;
+  font-weight: 800;
+}

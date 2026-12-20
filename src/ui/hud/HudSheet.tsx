@@ -1,3 +1,5 @@
+import { Passport } from "./adventure/Passport";
+import { Racing } from "./adventure/Racing";
 import { DeliveryDetailsPanel } from "./DeliveryDetailsPanel";
 import { BeginnerGuidePanel } from "./BeginnerGuidePanel";
 import { KulakanBook } from "./KulakanBook";
@@ -76,6 +78,9 @@ export function HudSheetHost() {
   const sheet = useHud((s) => s.sheet);
   const setSheet = useHud((s) => s.setSheet);
   if (!sheet || sheet === "club" || sheet === "dance") return null;
+  if (sheet === "welcome") return null;
+  if (sheet === "passport" || sheet === "levels") return <Passport levels={sheet === "levels"} />;
+  if (sheet === "racing") return <Racing />;
   if (sheet === "home-computer") return <HomeComputerPanel />;
   if (sheet === "home-games")
     return (

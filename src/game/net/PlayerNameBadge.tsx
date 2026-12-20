@@ -255,6 +255,7 @@ function MeshPlayerNameBadge({
 export function LocalPlayerNameBadge({ height }: { height: number }) {
   const driving = useDriving();
   const inMatch = useSports(playingSport);
+  const badge = useProfile((state) => state.profile?.adventureBadge);
   const profileName = useProfile((state) => state.profile?.displayName);
   const name = useNet((state) => state.name);
   const inWarung = useWarung((state) => !!state.inside);
@@ -268,6 +269,7 @@ export function LocalPlayerNameBadge({ height }: { height: number }) {
     <PlayerNameBadge
       name={profileName || name || "Pengunjung"}
       seed="local"
+      {...(badge ? { subtitle: `★ ${badge}` } : {})}
       local
       compact={inHome || inShowroom}
       height={inHome ? height - 0.24 : height}

@@ -8,7 +8,7 @@ import { leaveChannel, useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { AdventureSkeleton } from "@/ui/adventure/ActionButton";
-import { GameModal } from "@/ui/game-ui/GamePanel";
+import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
 import { AvatarPortrait } from "./AvatarPortrait";
 import { CharacterDesigner } from "./CharacterDesigner";
@@ -276,7 +276,10 @@ export function ProfilePanel() {
                 <span className="profile-progress-star">
                   <Star aria-hidden />
                 </span>
-                <p>Petualanganmu</p>
+                <GameButton className="profile-level-rewards" onClick={() => setSheet("levels")}>
+                  <Trophy size={16} aria-hidden /> Hadiah level
+                </GameButton>
+                <p>{profile.adventureBadge || "Petualanganmu"}</p>
                 <h3>{snapshot?.profile.title || profile.title || role.name}</h3>
                 {snapshot ? (
                   <>

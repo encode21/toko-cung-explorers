@@ -1,3 +1,4 @@
+import { RaceHud } from "./adventure/Racing";
 import { inMandalika } from "@/game/mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import { useMountain } from "@/game/mountain/store";
@@ -115,6 +116,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         </strong>
         <small>{pilot ? "Cung Air · EC 135" : street}</small>
       </button>
+      {!pilot && mandalika && <RaceHud />}
       {!pilot && !bromo && !mandalika && (
         <div className="drive-nav" data-hud-control>
           {atPier ? (

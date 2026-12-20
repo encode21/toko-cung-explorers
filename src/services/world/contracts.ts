@@ -67,6 +67,7 @@ export type WorldOperation =
   | "flights"
   | "charters"
   | "bus"
+  | "adventure"
   | "missions"
   | "pasar"
   | "kebun"

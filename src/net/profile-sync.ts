@@ -35,6 +35,7 @@ export function refreshRemoteProfile(connection: string) {
                   avatar: normalizeAvatar(profile.avatar),
                   character: profile.equippedCharacter,
                   profileRevision: profile.updatedAt,
+                  adventureBadge: profile.adventureBadge ?? null,
                   level: profile.level ?? 1,
                   title: profile.title ?? "Pendatang",
                 },

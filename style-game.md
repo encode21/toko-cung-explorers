@@ -367,6 +367,13 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 - Link video tidak dihapus saat gagal; sukses ditampilkan setelah snapshot room terbaru mengonfirmasi perubahan. Tahan tap berulang dan nonaktifkan aksi room saat loading, offline, atau command berlangsung. Mute dan tutup tetap bisa dipakai.
 - Header/tab tetap mudah dijangkau, isi yang panjang scroll di pane masing-masing pada landscape; layar sempit memakai scroll badan panel. Target sentuh minimal 44 px, focus trap/Escape menggunakan fondasi modal bersama. Teks panjang harus wrap tanpa mendorong kontrol keluar panel.
 
+### Paspor, hadiah, balap dan kunjungan kembali
+
+- Gunakan `GameModal` dan `GameButton` dari komponen bersama. Pertahankan navigasi Handphone melalui satu sheet aktif. Gaya khusus berada di `src/ui/hud/adventure/adventure.css`.
+- Paspor memakai stempel bundar dan panel detail hijau toska. Tampilkan centang untuk koleksi yang terbuka, jumlah dan cara mendapatkannya. Bedakan lencana yang sedang dipakai dari peran staf. Hadiah level memakai bilah XP biru, nominal Kas dan urutan klaim yang tersedia lebih dahulu.
+- Mandalika memakai kepala panel merah bermotif kotak, tab tetap terjangkau dan pratinjau kendaraan dari Garasi. Saat berkendara, jam balap dan gerbang berikutnya berbagi satu tombol di atas tengah. Sisakan ruang untuk lintasan, spion, kemudi dan pedal. Gunakan pratinjau 3D Showroom untuk memutar mobil peserta Car Meet.
+- Ringkasan kembali menunggu dialog lain selesai. Tampilkan waktu kunjungan terakhir dalam WIB, baris yang memiliki data dan satu tombol menuju tujuan berikutnya. Pada ponsel lanskap, tempatkan salam di samping rincian dan biarkan isi panjang bisa digulir.
+
 ## 9. Aturan implementasi dan perubahan
 
 1. Baca dokumen ini dan komponen acuan area yang diubah.

@@ -21,6 +21,7 @@ export interface PlayerProfile {
   revision?: number;
   level?: number;
   title?: string;
+  adventureBadge?: string | null;
 }
 
 interface ProfileState {

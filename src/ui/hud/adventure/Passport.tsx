@@ -1,0 +1,286 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  Award,
+  Check,
+  Fish,
+  Flag,
+  Gift,
+  Heart,
+  Landmark,
+  LockKeyhole,
+  MountainSnow,
+  Plane,
+  Sunrise,
+  TreePalm,
+  Zap,
+} from "lucide-react";
+import { useProfile } from "@/identity/profile-store";
+import { pollWarung } from "@/game/warung/store";
+import { rupiah } from "@/game/warung/model";
+import { worldRequest } from "@/services/world/client";
+import { useHud } from "@/state/hud-store";
+import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
+import "./adventure.css";
+
+const icons = {
+  monas: Landmark,
+  summit: MountainSnow,
+  sunrise: Sunrise,
+  lap: Flag,
+  beach: TreePalm,
+  airport: Plane,
+  fish: Fish,
+  drag: Zap,
+  meet: Heart,
+};
+type Stamp = {
+  code: keyof typeof icons;
+  name: string;
+  hint: string;
+  badge: string;
+  count: number;
+  target: number;
+};
+type Level = {
+  code: string;
+  level: number;
+  xp: number;
+  title: string;
+  kas: number;
+  claimed: boolean;
+};
+type Book = {
+  level: number;
+  xp: number;
+  equipped: string | null;
+  stamps: Stamp[];
+  levels: Level[];
+  savings: boolean;
+};
+type Action =
+  { action: "read" } | { action: "level"; level: number } | { action: "equip"; code: string };
+const number = (n: number) => n.toLocaleString("id-ID");
+
+export function Passport({ levels }: { levels: boolean }) {
+  const setSheet = useHud((s) => s.setSheet);
+  const [data, setData] = useState<Book>();
+  const [selected, select] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const account = useProfile((s) => s.profile?.id);
+  const [receipt, setReceipt] = useState<number | null>(null);
+  const send = useCallback(
+    async (request: Action) => {
+      setBusy(true);
+      setError("");
+      try {
+        const book = await worldRequest<Book>("adventure", request);
+        if (useProfile.getState().profile?.id !== account) return;
+        setData(book);
+        if (request.action === "level") {
+          setReceipt(request.level);
+          void pollWarung(false);
+        }
+        if (request.action === "equip") void useProfile.getState().load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Paspor belum bisa dimuat.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [account],
+  );
+  useEffect(() => {
+    void send({ action: "read" });
+  }, [send]);
+  const stamp = data?.stamps[selected];
+  const total = data?.stamps.filter((s) => s.count >= s.target).length;
+  const next = data?.levels.find((l) => l.level > data.level);
+  const available = data?.levels.filter((l) => l.level <= data.level && !l.claimed).length;
+  const equip = (code: string, label: string) => (
+    <GameButton
+      className="ad-action"
+      disabled={busy}
+      onClick={() => void send({ action: "equip", code: data?.equipped === label ? "none" : code })}
+    >
+      {data?.equipped === label ? (
+        <>
+          <Check size={16} /> Lepas
+        </>
+      ) : (
+        "Pamerkan"
+      )}
+    </GameButton>
+  );
+  return (
+    <GameModal
+      title={levels ? "Hadiah level" : "Paspor Petualangan"}
+      className={"game-light adventure " + (levels ? "ad-levels" : "ad-passport")}
+      headerAccessory={
+        <GameButton onClick={() => setSheet(levels ? "passport" : "levels")}>
+          {levels ? (
+            <>
+              <Award size={18} /> Paspor
+            </>
+          ) : (
+            <>
+              <Gift size={18} /> Hadiah {available ? `(${available})` : ""}
+            </>
+          )}
+        </GameButton>
+      }
+      onClose={() => setSheet(null)}
+      bodyClassName="ad-body"
+    >
+      {error && (
+        <div role="alert" className="ad-error">
+          {error}{" "}
+          <GameButton disabled={busy} onClick={() => void send({ action: "read" })}>
+            Muat ulang
+          </GameButton>
+        </div>
+      )}
+      {!data && !error && <p role="status">Membuka paspor…</p>}
+      {data && stamp && !levels && (
+        <div className="ad-spread">
+          <div className="ad-stamps">
+            {data.stamps.map((s, i) => {
+              const Icon = icons[s.code],
+                earned = s.count >= s.target;
+              return (
+                <button
+                  key={s.code}
+                  type="button"
+                  aria-pressed={selected === i}
+                  data-earned={earned}
+                  onClick={() => select(i)}
+                >
+                  <span className="ad-seal">
+                    <Icon aria-hidden />
+                    {earned && <Check aria-label="Terkumpul" />}
+                  </span>
+                  {s.name}
+                </button>
+              );
+            })}
+          </div>
+          <section className="ad-stamp-info">
+            <strong className="ad-tag">
+              {total} / {data.stamps.length} stempel
+            </strong>
+            <h3>{stamp.name}</h3>
+            <p>{stamp.hint}</p>
+            <progress
+              aria-label={stamp.name}
+              value={Math.min(stamp.count, stamp.target)}
+              max={stamp.target}
+            />
+            <div className="ad-line">
+              <span>{stamp.count >= stamp.target ? "Terkumpul" : "Progres"}</span>
+              <strong>
+                {Math.min(stamp.count, stamp.target)} / {stamp.target}
+              </strong>
+            </div>
+            <div className="ad-prize">
+              <Award size={24} />
+              <strong>{stamp.badge}</strong>
+            </div>
+            {stamp.count >= stamp.target ? (
+              equip(stamp.code, stamp.badge)
+            ) : (
+              <GameButton
+                className="ad-action"
+                onClick={() =>
+                  setSheet(["lap", "drag", "meet"].includes(stamp.code) ? "racing" : "map")
+                }
+              >
+                {["lap", "drag", "meet"].includes(stamp.code) ? "Mandalika Racing" : "Buka peta"}
+              </GameButton>
+            )}
+          </section>
+        </div>
+      )}
+      {levels && data && (
+        <>
+          <div className="ad-level-hero">
+            <div className="ad-medal">
+              <span>LV</span>
+              {data.level}
+            </div>
+            <div>
+              <h3>
+                {next
+                  ? `${number(Math.max(0, next.xp - data.xp))} XP ke level ${next.level}`
+                  : "Level tertinggi"}
+              </h3>
+              <progress
+                aria-label="Progres XP"
+                value={data.xp}
+                max={next?.xp ?? Math.max(data.xp, 1)}
+              />
+              <p>
+                {number(data.xp)} XP ·{" "}
+                {next ? `Berikutnya ${next.title} +${rupiah(next.kas)}` : "Semua level tercapai"}
+              </p>
+            </div>
+          </div>
+          <p className="ad-caption" role="status">
+            {receipt ? `Hadiah level ${receipt} diterima di ` : "Hadiah masuk ke "}
+            {data.savings ? "Tabungan" : "Kas usaha"}. Pamerkan lencana di atas avatar.
+          </p>
+          <div className="ad-level-list">
+            {[...data.levels]
+              .sort(
+                (a, b) =>
+                  Number(a.level > data.level || a.claimed) -
+                  Number(b.level > data.level || b.claimed),
+              )
+              .map((l) => (
+                <div
+                  key={l.level}
+                  className="ad-row"
+                  data-ready={l.level <= data.level && !l.claimed}
+                >
+                  <span className="ad-number">{l.level}</span>
+                  <div>
+                    <strong>{l.title}</strong>
+                    <small>{number(l.xp)} XP</small>
+                  </div>
+                  <strong className="ad-money">
+                    {l.claimed ? (
+                      <>
+                        <Check size={17} />
+                        Diklaim
+                      </>
+                    ) : (
+                      <>
+                        <KasMoneyIcon />
+                        {rupiah(l.kas)}
+                      </>
+                    )}
+                  </strong>
+                  {l.claimed ? (
+                    equip(l.code, `Lv. ${l.level} · ${l.title}`)
+                  ) : (
+                    <GameButton
+                      disabled={busy || l.level > data.level}
+                      onClick={() => void send({ action: "level", level: l.level })}
+                    >
+                      {l.level > data.level ? (
+                        <>
+                          <LockKeyhole size={15} /> Terkunci
+                        </>
+                      ) : (
+                        "Klaim"
+                      )}
+                    </GameButton>
+                  )}
+                </div>
+              ))}
+          </div>
+        </>
+      )}
+    </GameModal>
+  );
+}
