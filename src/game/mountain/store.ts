@@ -20,6 +20,7 @@ import { useMissions } from "@/game/missions/store";
 import { useRecovery } from "@/game/player/recovery";
 import { useWorldEditor } from "@/game/editor/store";
 import { vehicleFor } from "@/game/vehicles/model";
+import { reducedMotion } from "@/game/vehicles/visual";
 import { miniParticipant } from "@/game/minigames/store";
 import { advanceMountainProgress, emptyMountainProgress, type MountainProgress } from "./progress";
 import {
@@ -34,10 +35,13 @@ import {
 } from "./model";
 import { playMountainCue } from "./audio";
 
-export const CROSSING_MS = 2600;
+export const CROSSING_MS = 7600;
 export interface MountainFlight {
   from: YachtPort;
   to: YachtPort;
+  mode: "yacht" | "helicopter";
+  landing?: BromoLanding;
+  arriving?: boolean;
   pilot?: Pilot;
   startedAt: number;
   room: string | null;
@@ -265,12 +269,17 @@ type Receipt = {
 type BromoLanding = { scene: "bromo"; checkpoint: true; position: [number, number, number] };
 export const BROMO_FARE = 200000;
 /** Load the Bromo scene and place the player at the server-authorized landing. */
-async function enterBromo(landing: BromoLanding) {
+async function enterBromo(landing: BromoLanding, trip?: MountainFlight) {
   const lease = useChannels.getState().lease;
-  if (!lease) return;
+  if (!lease || (trip && lease.channel !== trip.room)) return;
   const { loadBromo } = await import("@/game/bromo/model");
   await loadBromo();
   const { applyResume } = await import("@/game/player/resume");
+  if (
+    useChannels.getState().lease?.channel !== lease.channel ||
+    (trip && (!useChannels.getState().playing || useMountain.getState().flight !== trip))
+  )
+    return;
   await applyResume({ ...lease, visit: null, resume: landing });
   useHud.getState().setSheet(null);
 }
@@ -318,7 +327,7 @@ export async function bookFlight(action: "shuttle" | "rent" | "bromo") {
     )
       return;
     if (action === "shuttle") {
-      depart(from, false);
+      depart(from, "helicopter");
       return;
     }
     const { cash, savings } = receipt.kas;
@@ -335,9 +344,7 @@ export async function bookFlight(action: "shuttle" | "rent" | "bromo") {
         : {},
     );
     if (action === "bromo") {
-      useMountain.setState({ boarding: null });
-      playMountainCue("flight", 1);
-      await enterBromo(receipt.landing);
+      depart(from, "helicopter", "mountain", receipt.landing);
       return;
     }
     useMobility.setState({ helicopter: lease, vertical: 0 });
@@ -347,7 +354,14 @@ export async function bookFlight(action: "shuttle" | "rent" | "bromo") {
     useGame.getState().setNearby(null);
     useMountain.setState({
       boarding: null,
-      flight: { from, to: from, pilot, startedAt: Date.now(), room: session.channel },
+      flight: {
+        from,
+        to: from,
+        mode: "helicopter",
+        pilot,
+        startedAt: Date.now(),
+        room: session.channel,
+      },
     });
   } catch (e) {
     if (useMountain.getState().boarding === ticket)
@@ -369,7 +383,7 @@ export function boardYacht(from: YachtPort) {
   const reason = activityBlock();
   if (reason) return useGame.getState().setToast(reason);
   if (from === "city") useMountain.setState({ yachtPicker: true });
-  else depart(from, true);
+  else depart(from, "yacht");
 }
 
 export function chooseYacht(to: Exclude<YachtPort, "city">) {
@@ -379,31 +393,46 @@ export function chooseYacht(to: Exclude<YachtPort, "city">) {
   if (reason) return useGame.getState().setToast(reason);
   if (!nearYacht("city") || useGame.getState().pendingTeleport || useMountain.getState().flight)
     return;
-  depart("city", true, to);
+  depart("city", "yacht", to);
 }
 
 function depart(
   from: YachtPort,
-  yacht: boolean,
+  mode: MountainFlight["mode"],
   to: YachtPort = from === "city" ? "mountain" : "city",
+  landing?: BromoLanding,
 ) {
   resetControls();
   const trip: MountainFlight = {
     from,
     to,
+    mode,
+    ...(landing && { landing }),
     startedAt: Date.now(),
     room: useChannels.getState().lease?.channel ?? null,
   };
   useMountain.setState({ boarding: null, flight: trip });
-  if (!yacht) {
-    playMountainCue("flight", 1);
-    finishCrossing(trip, false);
-  }
+  if (reducedMotion()) finishCrossing(trip);
 }
 
-export function finishCrossing(flight: MountainFlight, yacht = true) {
-  if (useMountain.getState().flight !== flight || flight.pilot) return;
+export function finishCrossing(flight: MountainFlight) {
+  if (useMountain.getState().flight !== flight || flight.pilot || flight.arriving) return;
   const game = useGame.getState();
+  const yacht = flight.mode === "yacht";
+  // A paid charter already has a saved landing. Skipping must not repeat the booking.
+  if (flight.landing) {
+    const arriving = { ...flight, arriving: true };
+    useMountain.setState({ flight: arriving });
+    void enterBromo(flight.landing, arriving)
+      .catch(() => {
+        if (useMountain.getState().flight === arriving)
+          game.setToast("Medan belum siap. Pilih Lanjut ke Bromo untuk meneruskan perjalanan.");
+      })
+      .finally(() => {
+        if (useMountain.getState().flight === arriving) useMountain.setState({ flight: null });
+      });
+    return;
+  }
   if (
     !useChannels.getState().playing ||
     (useChannels.getState().lease?.channel ?? null) !== flight.room ||
@@ -432,7 +461,9 @@ export function finishCrossing(flight: MountainFlight, yacht = true) {
     flight.to === "mandalika"
       ? "Selamat datang di Mandalika! Panggil kendaraan lewat Garasi setelah turun dari dermaga."
       : flight.to === "mountain"
-        ? "Tiba di pantai Gunung Cung. Mulai pendakian di basecamp."
+        ? yacht
+          ? "Tiba di pantai Gunung Cung. Mulai pendakian di basecamp."
+          : "Tiba di helipad Gunung Cung."
         : yacht
           ? "Tiba di Dermaga Cung."
           : "Tiba di Helipad Kota.",

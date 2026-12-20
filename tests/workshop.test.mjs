@@ -4,6 +4,7 @@ import test from "node:test";
 import { parkingFor, parkingRoute } from "../src/game/navigation/roads.ts";
 import { CITY_LAMP_POSITIONS } from "../src/game/world/city-street-fixtures.ts";
 import { MONAS, WORKSHOPS } from "../src/game/world/expansion-plan.ts";
+import { PIT_BAY, PIT_WORKSHOP } from "../src/game/mandalika/model.ts";
 import { TREE_SPOTS } from "../src/game/world/street-props.ts";
 import { JAKARTA_BLOCKS, JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
 import {
@@ -46,7 +47,7 @@ test("only the second branch moves, with a clear approach from Medan Merdeka Sel
 });
 
 test(
-  "the server validates the same two service bays as the game",
+  "the server validates the same city and Mandalika service bays as the game",
   {
     skip: !process.env.WORLD_QA_BACKEND,
   },
@@ -61,7 +62,7 @@ test(
     );
     assert.deepEqual(
       JSON.parse(bays),
-      WORKSHOPS.map(({ position: [x, , z] }) => [x, z]),
+      [...WORKSHOPS, PIT_BAY].map(({ position: [x, , z] }) => [x, z]),
     );
   },
 );
@@ -70,8 +71,8 @@ for (const {
   label,
   lotId,
   position: [x, , z],
-} of WORKSHOPS) {
-  const lot = BUILDING_LOTS.find((building) => building.id === lotId);
+} of [...WORKSHOPS, PIT_BAY]) {
+  const lot = [...BUILDING_LOTS, PIT_WORKSHOP].find((building) => building.id === lotId);
   function approach(distance, side = 0) {
     const forward = distance + lot.depth / 2;
     const sin = Math.sin(lot.rotation);

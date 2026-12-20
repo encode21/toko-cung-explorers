@@ -7,6 +7,7 @@ import { bodyPaintColor } from "@/game/garasi/paint";
 import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-sounds";
 import { showroomVehicles } from "@/game/showroom/catalog";
 import { WORKSHOPS } from "@/game/world/expansion-plan";
+import { PIT_BAY, PIT_WORKSHOP } from "@/game/mandalika/model";
 import { BUILDING_LOTS } from "@/game/world/outdoor-layout";
 import { useGame } from "@/state/game-store";
 import { useWarung, warungCommand } from "@/game/warung/store";
@@ -90,7 +91,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
     vehicle?.name ??
     "Kendaraan";
   const choice = draft ?? car.tuning;
-  const title = WORKSHOPS.find((b) => b.lotId === service.lot.id)!.label;
+  const title = service.lot.label;
   const damage = car.damage;
   const area =
     damage && Math.abs(damage.z) >= Math.abs(damage.x)
@@ -373,6 +374,8 @@ function DamageToast({ eventId, bike, power }: { eventId: string; bike: boolean;
   );
 }
 
+const serviceBays = [...WORKSHOPS, PIT_BAY];
+
 export function WorkshopHud() {
   useEffect(() => {
     useWorkshop.setState({ enabled: true });
@@ -385,9 +388,9 @@ export function WorkshopHud() {
   if (service) return <ServiceSequence service={service} />;
   if (!car?.damage || car.pose.gang || Math.abs(y) >= 3) return null;
   const pose = renderedVehicles.get(car.id) ?? car.pose;
-  const distance = (b: (typeof WORKSHOPS)[number]) =>
+  const distance = (b: (typeof serviceBays)[number]) =>
     Math.hypot(b.position[0] - pose.x, b.position[2] - pose.z);
-  const bay = distance(WORKSHOPS[0]) < distance(WORKSHOPS[1]) ? WORKSHOPS[0] : WORKSHOPS[1];
+  const bay = serviceBays.reduce((a, b) => (distance(a) < distance(b) ? a : b));
   const driving = car.occupants.some((o) => o.connectionId === connectionId && o.seat === 0);
   const near = distance(bay) <= 4.5 && Math.hypot(x - bay.position[0], z - bay.position[2]) <= 6.5;
   if (vehicleTransitioning(car)) return null;
@@ -412,7 +415,7 @@ export function WorkshopHud() {
       className="workshop-action"
       disabled={busy || !ready}
       onClick={() => {
-        const lot = BUILDING_LOTS.find((l) => l.id === bay.lotId)!;
+        const lot = bay === PIT_BAY ? PIT_WORKSHOP : BUILDING_LOTS.find((l) => l.id === bay.lotId)!;
         startService(car.id, lot, pose, false);
       }}
     >

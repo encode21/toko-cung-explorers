@@ -13,10 +13,12 @@ import { beachWash } from "../swimming/shoreline";
 import { Trees } from "../world/Foliage";
 import { IndonesianFlagCloth } from "../world/IndonesianFlagCloth";
 import { Model } from "../world/Model";
+import { BuildingLot } from "../world/BuildingLot";
+import { ServiceBays } from "../vehicles/ServiceBays";
 import { naturalGroundMaterial } from "../world/natural-ground";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { Plang } from "../world/Plang";
-import { MANDALIKA_DOCK, MX, MZ, PIER_X, SEA_Y, GRID, setCoastalGrid } from "./model";
+import { MANDALIKA_DOCK, MX, MZ, PIER_X, SEA_Y, GRID, PIT_WORKSHOP, setCoastalGrid } from "./model";
 import { circuitSurface, landscape } from "./surfaces";
 
 const shore: [number, number, number, number] = [
@@ -279,6 +281,8 @@ export default function MandalikaScene() {
     <group name="Mandalika">
       <Circuit />
       <Paddock />
+      <BuildingLot lot={PIT_WORKSHOP} />
+      <ServiceBays mandalika />
       <Trees spots={palms} />
       <Yacht location="mandalika" />
       <EntryRing

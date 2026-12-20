@@ -1,4 +1,5 @@
-import { inMandalika, MANDALIKA_VIEW } from "@/game/mandalika/model";
+import { inMandalika, MANDALIKA_VIEW, PIT_BAY } from "@/game/mandalika/model";
+import { PlayerVehicles } from "@/game/vehicles/PlayerVehicles";
 import MandalikaScene from "@/game/mandalika/MandalikaScene";
 import { useSummitLeaderboard } from "@/game/mountain/leaderboard";
 import { useProfile } from "@/identity/profile-store";
@@ -9,6 +10,7 @@ import { usePhoto } from "@/game/photo/photo-store";
 import { Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { TravelFilm } from "@/game/mountain/TravelFilm";
 import {
   Physics,
   RigidBody,
@@ -124,6 +126,7 @@ qa.plan = {
   docks: YACHT_DOCKS,
   city: CITY_HELIPAD,
   mountain: MOUNTAIN_HELIPAD,
+  pit: PIT_BAY,
   checkpoints: MOUNTAIN_CHECKPOINTS,
   summit: MOUNTAIN_SUMMIT,
   trail: MOUNTAIN_TRAIL,
@@ -331,32 +334,40 @@ function Fixture() {
         )}
         <Suspense fallback={null}>
           <Physics gravity={[0, WORLD_GRAVITY, 0]} timeStep={low ? 1 / 30 : 1 / 60}>
-            {island ? <MandalikaScene /> : <OutdoorLocations
-              mountain={<MountainScene />}
-              city={
-                <>
-                  {cityWorld ? (
-                    <OutdoorNeighborhood />
-                  ) : (
-                    <RigidBody type="fixed" colliders={false}>
-                      <CuboidCollider args={[90, 0.2, 90]} position={[0, -0.2, 0]} />
-                      <mesh position={[0, -0.2, 0]}>
-                        <boxGeometry args={[180, 0.4, 180]} />
-                        <meshStandardMaterial color="#a8c99c" />
-                      </mesh>
-                    </RigidBody>
-                  )}
-                  <FishingPier />
-                  <CityHelipad />
-                </>
-              }
-            />}
+            {island ? (
+              <>
+                <MandalikaScene />
+                <PlayerVehicles />
+              </>
+            ) : (
+              <OutdoorLocations
+                mountain={<MountainScene />}
+                city={
+                  <>
+                    {cityWorld ? (
+                      <OutdoorNeighborhood />
+                    ) : (
+                      <RigidBody type="fixed" colliders={false}>
+                        <CuboidCollider args={[90, 0.2, 90]} position={[0, -0.2, 0]} />
+                        <mesh position={[0, -0.2, 0]}>
+                          <boxGeometry args={[180, 0.4, 180]} />
+                          <meshStandardMaterial color="#a8c99c" />
+                        </mesh>
+                      </RigidBody>
+                    )}
+                    <FishingPier />
+                    <CityHelipad />
+                  </>
+                }
+              />
+            )}
             <RegionalPlayer />
             <RemotePlayers />
             <ProbeScene />
           </Physics>
         </Suspense>
         {lighting && <AdaptiveQuality />}
+        <TravelFilm />
         <PhotoCapture />
         <ActionProjection />
       </Canvas>

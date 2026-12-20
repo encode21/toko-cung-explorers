@@ -391,7 +391,7 @@ export const renderedVehicles = new Map<string, RidePose>();
 export const vehicleJumps = new Map<string, RidePose>();
 const packets = new Map<
   string,
-  { pose: RidePose; seq: number; revision: number; at: number; engineOn: boolean }
+  { pose: RidePose; seq: number; revision: number; at: number; engineOn: boolean; rpm?: number }
 >();
 
 export function vehicleEngineOn(v: RideVehicle) {
@@ -457,6 +457,7 @@ export function handleVehiclePose(raw: unknown) {
     driver: string;
     seq: number;
     engineOn?: boolean;
+    rpm?: number;
     pose: RidePose;
   };
   const v = (useMobility.getState().vehicles ?? []).find((v) => v.id === p.id);
@@ -507,19 +508,27 @@ export function handleVehiclePose(raw: unknown) {
     at: performance.now(),
     // Older drivers only send motion. Never assume a parked engine is on.
     engineOn: typeof p.engineOn === "boolean" ? p.engineOn : Math.abs(pose.speed) > 0.1,
+    ...(typeof p.rpm === "number" && p.rpm >= 0 && p.rpm <= 1 ? { rpm: p.rpm } : {}),
   });
   void followVehicleGang(v, pose);
 }
-/** The original coordinates are needed to distinguish a jump from extrapolation down a slope. */
-export function remoteRideSample(v: RideVehicle) {
+function freshPacket(v: RideVehicle) {
   const packet = packets.get(v.id);
   if (
     packet?.revision === v.revision &&
     performance.now() - packet.at < 1000 &&
     !vehicleTransitioning(v)
   )
-    return packet.pose;
+    return packet;
   return undefined;
+}
+/** The original coordinates are needed to distinguish a jump from extrapolation down a slope. */
+export function remoteRideSample(v: RideVehicle) {
+  return freshPacket(v)?.pose;
+}
+export function remoteEngineRpm(v: RideVehicle, estimated?: number) {
+  const packet = freshPacket(v);
+  return packet?.engineOn ? (packet.rpm ?? estimated) : undefined;
 }
 export function remoteVehiclePose(v: RideVehicle): RidePose {
   if (vehicleTransitioning(v)) return { ...v.pose, speed: 0 };
@@ -558,6 +567,7 @@ export function publishVehiclePose(
       seq: (seq = Math.max(seq + 1, Date.now())),
       // Cosmetic peer hint only. The server pose still contains movement alone.
       engineOn,
+      rpm: engineOn ? renderedVehicleMotion.get(v.id)?.gearbox?.rpm : undefined,
       pose,
     },
   });

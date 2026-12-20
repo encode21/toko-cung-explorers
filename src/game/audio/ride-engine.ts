@@ -101,7 +101,7 @@ function volume(ctx: AudioContext, level = 0) {
   return gain;
 }
 
-function startEngine(
+export function startEngine(
   ctx: AudioContext,
   output: AudioNode,
   kind: RideKind,

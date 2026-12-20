@@ -183,6 +183,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     },
     publishVehiclePose() {},
     remoteRideSample: (v) => driverPoses.get(v.id),
+    remoteEngineRpm: () => undefined,
     remoteVehiclePose: (v) => driverPoses.get(v.id) ?? v.pose,
     rideVisual: () => ({ lift: 0, roll: 0 }),
     reducedMotion: () => false,

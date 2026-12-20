@@ -46,6 +46,56 @@ const engineUrl = moduleUrl(
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage();
+  const acoustics = (await compile("world-acoustics")).replace(/^import .*;$/gm, "");
+  const nearbyUrl = moduleUrl(
+    (await compile("nearby-engines")).replace(/from "([^"]+)"/g, (_, path) => {
+      if (path === "./ride-engine") return `from "${engineUrl}"`;
+      return `from "${moduleUrl(path === "./world-acoustics" ? acoustics : imports[path])}"`;
+    }),
+  );
+  const levels = await page.evaluate(async (url) => {
+    const { createNearbyEngines } = await import(url);
+    async function measure(x, kind = "car", inside = false, muted = false) {
+      const ctx = new OfflineAudioContext(2, 12000, 24000);
+      const sample = ctx.createBuffer(1, 24000, 24000);
+      sample.getChannelData(0).forEach((_, i, data) => {
+        data[i] = Math.sin(i * 0.05);
+      });
+      globalThis.probe = {
+        ctx,
+        audible: true,
+        layers: [0, 1].map((rev) => ({ rev, buffer: sample })),
+      };
+      const engines = createNearbyEngines();
+      const ride = { id: "peer", pose: { x, y: 0, z: 0, speed: 0 }, rpm: 0.8, load: 0, kind };
+      if (engines.due(0)) engines.update([ride], [0, 0, 0], [1, 0, 0], inside);
+      if (muted) {
+        globalThis.probe.audible = false;
+        engines.due(0.1);
+      }
+      const audio = await ctx.startRendering();
+      engines.stop();
+      return [0, 1].map((ch) => Math.max(...audio.getChannelData(ch).subarray(9600)));
+    }
+    return Promise.all([
+      measure(-4),
+      measure(4),
+      measure(35),
+      measure(61),
+      measure(4, "electric"),
+      measure(4, "car", true),
+      measure(4, "car", false, true),
+    ]);
+  }, nearbyUrl);
+  const [left, right, far, outside, electric, indoors, muted] = levels;
+  assert(
+    left[0] > 0.01 && left[1] < left[0] * 0.01 && right[1] > 0.01 && right[0] < right[1] * 0.01,
+  );
+  assert(far[1] > 0 && far[1] < right[1] && indoors[1] < right[1]);
+  for (const silent of [outside, electric, muted]) assert.deepEqual(silent, [0, 0]);
+  console.log(
+    "PASS: nearby engines pan, fade with distance and walls, and silence on mute or exit.",
+  );
   const results = await page.evaluate(async (url) => {
     const { cueRideStarter, updateRideAudio } = await import(url);
     const results = [];

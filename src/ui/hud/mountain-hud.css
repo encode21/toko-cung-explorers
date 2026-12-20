@@ -145,53 +145,67 @@
     height: 39px;
   }
 }
+[data-gameplay-hud]:has(.mountain-flight) {
+  visibility: hidden;
+}
 .mountain-flight {
+  visibility: visible;
   position: absolute;
   inset: 0;
   z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: #dcebe8d9;
-  pointer-events: auto;
-}
-.mountain-flight-card {
   display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 7px;
-  padding: 24px 32px;
-  border: 3px solid #fff9e9;
-  border-radius: 26px;
-  background: #fbf4e9;
-  color: #634d3b;
-  box-shadow: 0 8px 30px #40635124;
-  text-align: center;
+  align-items: end;
+  justify-content: space-between;
+  padding: 0 max(5vw, env(safe-area-inset-right)) max(8dvh, env(safe-area-inset-bottom))
+    max(5vw, env(safe-area-inset-left));
+  pointer-events: auto;
+  color: #fffef5;
+  background: linear-gradient(#071e2a 4%, transparent 4% 57%, #041d2bc9 96%, #071e2a 96%);
+  text-shadow: 0 2px 7px #002337c9;
 }
-.mountain-flight-card svg {
-  width: 120px;
-  height: 65px;
-  animation: mountain-flight-lift 1.3s ease-in-out infinite alternate;
+.mountain-flight span {
+  font-size: clamp(11px, 2vh, 15px);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
-.mountain-flight-card strong {
-  font-size: clamp(17px, 3vw, 23px);
+.mountain-flight strong {
+  display: block;
+  font-size: clamp(22px, 4.6vh, 40px);
   font-weight: 900;
+  line-height: 1.12;
 }
-.mountain-flight-card span {
-  font-size: 12px;
+.mountain-flight-progress {
+  margin-top: 10px;
+  width: clamp(140px, 23vw, 300px);
+  height: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff8;
 }
-@keyframes mountain-flight-lift {
+.mountain-flight-progress i {
+  display: block;
+  height: 100%;
+  background: #39bedc;
+  transform-origin: left;
+  animation: mountain-progress linear both;
+}
+@keyframes mountain-progress {
   from {
-    transform: translateY(2px);
-  }
-  to {
-    transform: translateY(-5px);
+    transform: scaleX(0);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .mountain-flight-card svg {
-    animation: none;
-  }
+.mountain-flight .game-button {
+  min-height: 44px;
+  gap: 8px;
+  text-shadow: none;
+  padding-inline: 16px;
+  border: 1px solid #ffffff94;
+  border-radius: 22px;
+  background: #123948aa;
+  color: #fffef5;
+  font-weight: 800;
+  box-shadow: none;
 }
 @media (max-height: 400px) {
   .mountain-hud-status {

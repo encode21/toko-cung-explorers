@@ -179,7 +179,7 @@ try {
     // City details stay nested under the Jakarta tab.
     await openMap();
     await page.locator("[data-world-location]").first().waitFor();
-    assert.equal(await page.locator("[data-world-location]").count(), 5);
+    assert.equal(await page.locator("[data-world-location]").count(), 6);
     await page.screenshot({ path: `${output}/${label}-world-map.png` });
     await page.locator('[data-world-location="city"]').click();
     await page.locator("[data-map-view='city']").waitFor();
@@ -190,12 +190,14 @@ try {
     );
     await closeMap();
 
-    const confirmFree = async () => {
+    const confirmFree = async (watch = false) => {
       const button = page.locator("[data-flight-confirm]");
       await button.waitFor();
       assert.equal(await button.textContent(), "Terbang gratis");
       assert.equal(await page.locator("[data-flight-rent]").textContent(), "Sewa · Rp50.000");
       await button.click();
+      await page.locator('[data-crossing="helicopter"]').waitFor();
+      if (!watch) await page.locator("[data-crossing-skip]").click();
     };
     // On desktop the arrival pad is tested against the complete existing city collision.
     await place(plan.city.boarding);
@@ -203,9 +205,11 @@ try {
     await page.screenshot({ path: `${output}/${label}-city-helipad.png` });
     if (mobile) await page.locator("[data-context-action] button").first().click();
     else await page.keyboard.press("f");
-    await confirmFree();
+    await confirmFree(true);
     await page.locator("[data-flight-confirm]").waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => window.touchDrive.getState().active), false);
+    await page.waitForTimeout(2400);
+    await page.screenshot({ path: `${output}/${label}-heli-film.png` });
     await page.waitForFunction(
       () =>
         window.mountain.getState().flashlightOwned &&
@@ -366,7 +370,7 @@ try {
     });
     await openMap();
     await page.locator("[data-world-location]").first().waitFor();
-    assert.equal(await page.locator("[data-world-location]").count(), 5);
+    assert.equal(await page.locator("[data-world-location]").count(), 6);
     await page.locator('[data-world-location="mountain"]').click();
     await page.locator("[data-map-view='mountain']").waitFor();
     await page.screenshot({ path: `${output}/${label}-mountain-map.png` });
@@ -453,6 +457,9 @@ try {
     await page.waitForFunction(() => window.currentAction()?.id === "yacht:city");
     await page.keyboard.press("f");
     await page.locator('[data-yacht-to="mandalika"]').click();
+    await page.locator('[data-crossing="yacht"]').waitFor();
+    await page.waitForTimeout(3600);
+    await page.screenshot({ path: `${output}/${label}-yacht-film.png` });
     await page.waitForFunction(() => window.currentAction()?.id === "yacht:mandalika", null, {
       timeout: 30000,
     });
@@ -460,19 +467,34 @@ try {
     await page.locator("[data-map-view='mandalika']").waitFor();
     await page.screenshot({ path: `${output}/${label}-mandalika-map.png` });
     await closeMap();
+    await place(plan.pit.position);
+    await page.evaluate(({ position: [x, , z] }) => {
+      window.cameraView = { position: [x - 8, 4.2, z + 9], target: [x, 2, z - 6] };
+    }, plan.pit);
+    await page.waitForFunction(
+      (id) => !!window.three.scene.getObjectByName("shutter-" + id),
+      plan.pit.lotId,
+    );
+    await page.screenshot({ path: `${output}/${label}-mandalika-workshop.png` });
+    await page.evaluate(() => delete window.cameraView);
+    await place(plan.docks.mandalika.spawn, 0);
+    await page.waitForFunction(() => window.currentAction()?.id === "yacht:mandalika");
     await page.keyboard.press("f");
     await page.waitForFunction(() => window.currentAction()?.id === "yacht:city", null, {
       timeout: 20000,
     });
     await page.keyboard.press("f");
     await page.locator('[data-yacht-to="mountain"]').click();
+    await page.locator("[data-crossing-skip]").click();
     await page.waitForFunction(() => window.currentAction()?.id === "yacht:mountain", null, {
       timeout: 20000,
     });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.keyboard.press("f");
     await page.waitForFunction(() => window.currentAction()?.id === "yacht:city", null, {
-      timeout: 20000,
+      timeout: 7000,
     });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.keyboard.press("f");
     await page.locator('[data-yacht-to="mandalika"]').click();
     await page.waitForFunction(() => !!window.mountain.getState().flight);
@@ -484,6 +506,31 @@ try {
       await page.evaluate(() => window.mountainQA.sample.x < 200),
       "leaving cancels delayed arrival",
     );
+    if (!mobile) {
+      await page.evaluate(() => window.channels.setState({ playing: true }));
+      await place(plan.city.boarding);
+      await page.waitForFunction(() => window.currentAction()?.id.startsWith("helicopter:"));
+      await page.keyboard.press("f");
+      await page.locator("[data-flight-bromo]").click();
+      await page.getByText("Pos Jemplang, Bromo", { exact: true }).waitFor();
+      // This fixture ends at the handoff to the Bromo scene.
+      await page.evaluate(() => {
+        window.game.subscribe(({ pendingTeleport }) => {
+          if (pendingTeleport?.[0] === -8500) window.charterLanding = pendingTeleport;
+        });
+      });
+      await page.locator("[data-crossing-skip]").click();
+      await page.waitForFunction(() => window.charterLanding && !window.mountain.getState().flight);
+      assert.equal(
+        await page.evaluate(
+          () =>
+            window.mountainRequests.filter(
+              (r) => r.operation === "flights" && r.data.action === "bromo",
+            ).length,
+        ),
+        1,
+      );
+    }
     assert.deepEqual(errors, []);
     report.push({
       label,

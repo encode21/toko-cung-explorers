@@ -4,6 +4,25 @@ export const MX = -5000;
 export const MZ = 5000;
 export const PIER_X = -648;
 export const SEA_Y = -1.2;
+// West end of the paddock. The shutter faces the pit lane (+Z).
+export const PIT_WORKSHOP = {
+  id: "workshop-mandalika",
+  label: "Bengkel Jaya Mandalika",
+  kind: "workshop",
+  x: MX - 214,
+  z: MZ - 31.5,
+  width: 10.6,
+  depth: 7,
+  height: 6.4,
+  rotation: 0,
+  color: "#d2ded6",
+} as const;
+export const PIT_BAY = {
+  id: "bengkel-jaya-mandalika",
+  lotId: PIT_WORKSHOP.id,
+  label: PIT_WORKSHOP.label,
+  position: [PIT_WORKSHOP.x, 0, PIT_WORKSHOP.z + PIT_WORKSHOP.depth / 2 + 3.5],
+} as const;
 export const MANDALIKA_DOCK = {
   boarding: [MX + PIER_X - 1, 0, MZ + 196],
   spawn: [MX + PIER_X, 0.88, MZ + 193],

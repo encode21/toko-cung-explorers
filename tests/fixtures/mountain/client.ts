@@ -26,6 +26,11 @@ export async function worldRequest(operation: string, data: unknown) {
       position: number[];
     };
     if (request.action === "shuttle") return { free: true };
+    if (request.action === "bromo")
+      return {
+        kas: { cash: 0, savings: 0 },
+        landing: { scene: "bromo", checkpoint: true, position: [-8500, 850.83, -1800] },
+      };
     const now = Date.now();
     const returning = request.action === "land";
     return {

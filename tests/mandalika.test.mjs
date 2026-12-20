@@ -7,6 +7,7 @@ import {
   MZ,
   GRID,
   MANDALIKA_DOCK,
+  PIT_BAY,
   offshore,
   onCircuitLand,
   setCoastalGrid,
@@ -56,7 +57,12 @@ test("a car fits along the whole lap, the pit lane and the road from the pier", 
   }
   assert.ok(hits(0, -11, Math.PI / 2));
   const pit = Array.from({ length: 121 }, (_, i) => ({ x: -240 + i * 4, z: -20 }));
-  for (const path of [circuit, access, pit]) {
+  const [bayX, , bayZ] = PIT_BAY.position;
+  const workshop = [
+    { x: bayX - MX, z: -20 },
+    { x: bayX - MX, z: bayZ - MZ },
+  ];
+  for (const path of [circuit, access, pit, workshop]) {
     path.forEach(({ x, z }, i) => {
       const a = path[i - 1] ?? path[0],
         b = path[i + 1] ?? path.at(-1);

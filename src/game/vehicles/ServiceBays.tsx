@@ -14,6 +14,7 @@ import { gameUiBlocked } from "@/state/game-ui-store";
 import type { BuildingLot } from "@/game/world/outdoor-layout";
 import { EntryRing } from "@/game/home/EntryRing";
 import { WORKSHOPS } from "@/game/world/expansion-plan";
+import { PIT_BAY } from "@/game/mandalika/model";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { RangeCull } from "@/game/world/RangeCull";
 
@@ -105,7 +106,7 @@ export function WorkshopBuilding({ lot }: { lot: BuildingLot }) {
   );
 }
 
-export function ServiceBays() {
+export function ServiceBays({ mandalika = false }: { mandalika?: boolean }) {
   const active = useWorkshop((s) => !!s.service);
   const driving = useMobility((s) =>
     s.vehicles?.some(
@@ -116,12 +117,16 @@ export function ServiceBays() {
         ),
     ),
   );
-  return WORKSHOPS.map(({ id, position: [x, , z], label }) => (
+  const bays = mandalika ? [PIT_BAY] : WORKSHOPS;
+  return bays.map(({ id, position: [x, , z], label }) => (
     <RangeCull key={id} x={x} z={z} range={90}>
       {!active && !driving && (
         <EntryRing position={[x, 0.04, z]} label={label + " · Servis"} groundY={0.05} />
       )}
-      <group position={[x, 0.057, z]} rotation-y={id === "bengkel-jaya" ? -Math.PI / 2 : Math.PI}>
+      <group
+        position={[x, 0.057, z]}
+        rotation-y={mandalika ? 0 : id === "bengkel-jaya" ? -Math.PI / 2 : Math.PI}
+      >
         <OutdoorBatch items={laneMarks} shadows={false} />
       </group>
     </RangeCull>

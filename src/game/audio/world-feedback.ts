@@ -190,9 +190,13 @@ export function startWorldFeedback() {
     // The ridden vehicle has its own per-frame engine voice (ride-engine.ts).
     const riding = rideAudioId();
     const selected = [...trafficVehicles.entries()]
-      // Silent parked cars must not occupy one of the three nearby sound slots.
-      .filter(([id, v]) => id !== `ride-${riding}` && (v.speed !== 0 || combustionRunning(v)))
-      .map(([id, v]) => ({ id, v, distance: Math.hypot(v.x - x, v.z - z) }))
+      // Player engines have separate voices. Keep their rolling tire noise here.
+      .filter(
+        ([id, v]) =>
+          id !== `ride-${riding}` &&
+          (v.speed !== 0 || (!id.startsWith("ride-") && combustionRunning(v))),
+      )
+      .map(([id, v]) => ({ id, v, distance: Math.hypot(v.x - x, (v.y ?? y) - y, v.z - z) }))
       .filter(({ distance }) => distance < 36)
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 3);
@@ -209,7 +213,11 @@ export function startWorldFeedback() {
     }
     const crowdGain = 1 / Math.sqrt(Math.max(1, selected.length));
     for (const { id, v, distance } of selected) {
-      const sound = vehicleSound(v.speed, v.kind, !combustionRunning(v));
+      const sound = vehicleSound(
+        Math.abs(v.speed),
+        v.kind,
+        id.startsWith("ride-") || !combustionRunning(v),
+      );
       const level = distanceGain(distance, 36) * (inside ? 0.18 : 1) * crowdGain;
       let engine = engines.get(id);
       if (!engine && engines.size < 3) {

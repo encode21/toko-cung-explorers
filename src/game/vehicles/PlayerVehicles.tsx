@@ -34,6 +34,7 @@ import { isPatrol } from "../traffic/city-routes";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
+import { createNearbyEngines } from "@/game/audio/nearby-engines";
 import { ImpactBurst, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
 import { npcKnockPower } from "@/game/traffic/npc-impact";
 import {
@@ -54,6 +55,7 @@ import {
   vehicleWalkClear,
   remoteVehiclePose,
   remoteRideSample,
+  remoteEngineRpm,
   publishVehiclePose,
   publishImpact,
   rideCrash,
@@ -771,6 +773,7 @@ function ParkedVehicle({
       ));
       // Remote throttle is inferred from pose packets, not a real pedal release.
       stepGearbox(box, p.speed, throttle, braking, rawDt, driverInput);
+      if (!local) box.rpm = remoteEngineRpm(v) ?? box.rpm;
     }
     renderedVehicleMotion.set(v.id, {
       gearbox: gearbox.current,
@@ -950,6 +953,26 @@ export function PlayerVehicles({
     };
   }, [world, rapier]);
   const vehicles = useMobility((s) => s.vehicles ?? NO_VEHICLES);
+  const engines = useMemo(createNearbyEngines, []);
+  useEffect(() => {
+    document.addEventListener("visibilitychange", engines.stop);
+    return () => {
+      document.removeEventListener("visibilitychange", engines.stop);
+      engines.stop();
+    };
+  }, [engines]);
+  useFrame(({ camera, clock }) => {
+    if (!engines.due(clock.elapsedTime)) return;
+    const { playerPos, inside } = useGame.getState();
+    const nearby = vehicles.flatMap((v) => {
+      const box = renderedVehicleMotion.get(v.id)?.gearbox;
+      const pose = renderedVehicles.get(v.id);
+      if (!box || !pose || v.occupants.some((s) => s.connectionId === connectionId)) return [];
+      const rpm = remoteEngineRpm(v, box.rpm);
+      return rpm === undefined ? [] : [{ id: v.id, pose, kind: box.kind, rpm, load: box.load }];
+    });
+    engines.update(nearby, playerPos, camera.matrixWorld.elements, !!inside);
+  });
   const cabinId = useVehicleInput((s) => s.cabinVehicleId);
   const servicing = useWorkshop((s) => s.service?.id);
   useEffect(() => {

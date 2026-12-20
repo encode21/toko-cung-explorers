@@ -2,8 +2,9 @@ import { FlightPicker, PilotHud, YachtPicker } from "./FlightPicker";
 import { MOUNTAIN_CHECKPOINT_COUNT } from "@/game/mountain/model";
 import { MountainCompletion } from "./MountainCompletion";
 import { nearMountainOutfits } from "@/game/mountain/outfits";
-import { Flag, Shirt, Ship } from "lucide-react";
-import { useMountain } from "@/game/mountain/store";
+import { Flag, Shirt, SkipForward } from "lucide-react";
+import { GameButton } from "../game-ui/GamePanel";
+import { CROSSING_MS, finishCrossing, useMountain } from "@/game/mountain/store";
 import { isMountainPosition } from "@/game/mountain/model";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -27,22 +28,44 @@ export function MountainHud() {
   if (state.yachtPicker) return <YachtPicker />;
   if (state.boarding) return <FlightPicker from={state.boarding.from} />;
   if (state.flight?.pilot) return sheet ? null : <PilotHud pilot={state.flight.pilot} />;
-  if (state.flight)
+  if (state.flight) {
+    const trip = state.flight;
+    const sailing = trip.mode === "yacht";
+    const destination = trip.landing
+      ? "Pos Jemplang, Bromo"
+      : trip.to === "mandalika"
+        ? "Mandalika"
+        : trip.to === "mountain"
+          ? "Gunung Cung"
+          : sailing
+            ? "Dermaga Cung"
+            : "Helipad Kota";
     return (
-      <div className="mountain-flight" data-yacht-crossing role="status" aria-live="polite">
-        <div className="mountain-flight-card">
-          <Ship size={56} />
-          <strong>
-            Berlayar ke{" "}
-            {state.flight.to === "mandalika"
-              ? "Mandalika"
-              : state.flight.to === "mountain"
-                ? "Gunung Cung"
-                : "Dermaga Cung"}
-          </strong>
+      <div
+        className="mountain-flight"
+        data-yacht-crossing={sailing || undefined}
+        data-crossing={trip.mode}
+        data-hud-control
+      >
+        <div role="status">
+          <span>{trip.arriving ? "Mendarat di" : sailing ? "Berlayar ke" : "Terbang ke"}</span>
+          <strong>{destination}</strong>
+          <div className="mountain-flight-progress">
+            <i style={{ animationDuration: CROSSING_MS + "ms" }} />
+          </div>
         </div>
+        {!trip.arriving && (
+          <GameButton
+            className="game-button-soft"
+            data-crossing-skip
+            onClick={() => finishCrossing(trip)}
+          >
+            Lewati <SkipForward size={16} />
+          </GameButton>
+        )}
       </div>
     );
+  }
   if (
     state.summitOpen &&
     !sheet &&

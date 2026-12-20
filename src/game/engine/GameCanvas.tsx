@@ -19,6 +19,7 @@ import { useGang } from "@/game/gang/store";
 import { HomeScene } from "@/game/home/HomeScene";
 import { OutdoorLocations } from "./OutdoorLocations";
 import { VehicleWarmup } from "@/game/assets/cars/VehicleWarmup";
+import { TravelFilm } from "@/game/mountain/TravelFilm";
 import { cityVehiclesWarm, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { failWorldEntry, useSceneTravel } from "./use-scene-travel";
 import {
@@ -419,6 +420,7 @@ export function GameCanvas() {
           )}
         </Suspense>
         <VehicleWarmup />
+        <TravelFilm />
         {city && <LrtRide />}
         <BusRide
           service={

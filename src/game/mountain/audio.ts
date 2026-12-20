@@ -5,18 +5,19 @@ import {
   useAudioSettings,
   worldAudioAudible,
 } from "@/game/audio/audio-manager";
-import { playTransportSound } from "@/game/audio/transport-sounds";
+import { sharedNoise } from "@/game/audio/sound-palette";
+import { transportSample } from "@/game/audio/transport-sounds";
 
-export type MountainCue = "checkpoint" | "summit" | "flashlight" | "flight";
+export type MountainCue = "checkpoint" | "summit" | "flashlight";
 let voices = 0;
 const MAX_VOICES = 8;
 
 /** Mountain actions share the game's audio preferences. */
-export function playMountainCue(cue: MountainCue, flightSeconds = 2.6) {
+export function playMountainCue(cue: MountainCue) {
   const ctx = getAudioContext();
   if (!ctx || !audioAudible()) return;
   const settings = useAudioSettings.getState();
-  if (cue === "flight" ? !worldAudioAudible() || settings.vehicle <= 0 : settings.sfx <= 0) return;
+  if (settings.sfx <= 0) return;
   const t = ctx.currentTime;
   const note = (
     frequency: number,
@@ -54,50 +55,48 @@ export function playMountainCue(cue: MountainCue, flightSeconds = 2.6) {
     note(1046.5, 0.42, 0.7, 0.035);
   } else if (cue === "flashlight") {
     note(460, 0, 0.045, 0.025, "triangle");
-  } else {
-    const output = audioBus("vehicle");
-    if (
-      playTransportSound(ctx, output, "helicopter", 0.24, {
-        maxSeconds: flightSeconds,
-        release: 0.18,
-      })
-    )
-      return;
-    if (voices >= MAX_VOICES) return;
-    const source = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-    const rotor = ctx.createOscillator();
-    const rotorGain = ctx.createGain();
-    source.type = "sawtooth";
-    source.frequency.setValueAtTime(48, t);
-    source.frequency.linearRampToValueAtTime(78, t + 1.1);
-    filter.type = "lowpass";
-    filter.frequency.value = 230;
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(0.055, t + 0.2);
-    gain.gain.setValueAtTime(0.055, t + 1.2);
-    gain.gain.linearRampToValueAtTime(0, t + 1.7);
-    rotor.frequency.setValueAtTime(14, t);
-    rotor.frequency.linearRampToValueAtTime(22, t + 1.2);
-    rotorGain.gain.setValueAtTime(0, t);
-    rotorGain.gain.linearRampToValueAtTime(0.018, t + 0.2);
-    rotorGain.gain.setValueAtTime(0.018, t + 1.2);
-    rotorGain.gain.linearRampToValueAtTime(0, t + 1.7);
-    rotor.connect(rotorGain).connect(gain.gain);
-    source.connect(filter).connect(gain).connect(output);
-    voices++;
-    source.onended = () => {
-      source.disconnect();
-      rotor.disconnect();
-      rotorGain.disconnect();
-      filter.disconnect();
-      gain.disconnect();
-      voices--;
-    };
-    source.start(t);
-    rotor.start(t);
-    source.stop(t + 1.72);
-    rotor.stop(t + 1.72);
   }
+}
+
+/** The same envelope fades out on arrival, skip or a room change. */
+export function playCrossing(mode: "yacht" | "helicopter", duration: number) {
+  const ctx = getAudioContext();
+  if (!ctx || !worldAudioAudible() || useAudioSettings.getState().vehicle <= 0) return;
+  const t = ctx.currentTime;
+  const sailing = mode === "yacht";
+  const rotor = sailing ? null : transportSample("helicopter");
+  const source = ctx.createBufferSource();
+  source.buffer = rotor ?? sharedNoise(ctx);
+  source.loop = true;
+  source.playbackRate.setValueAtTime(0.76, t);
+  source.playbackRate.linearRampToValueAtTime(1.04, t + 2.5);
+  const filter = ctx.createBiquadFilter();
+  filter.frequency.setValueAtTime(rotor ? 2400 : 320, t);
+  filter.frequency.linearRampToValueAtTime(rotor ? 7000 : sailing ? 2300 : 600, t + 3);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(rotor ? 0.24 : 0.16, t + 0.5);
+  gain.gain.setValueAtTime(rotor ? 0.24 : 0.16, t + duration - 0.6);
+  gain.gain.linearRampToValueAtTime(0, t + duration);
+  source.connect(filter).connect(gain).connect(audioBus("vehicle"));
+  const motor = rotor ? null : ctx.createOscillator();
+  if (motor) {
+    motor.type = "triangle";
+    motor.frequency.setValueAtTime(sailing ? 52 : 14, t);
+    motor.frequency.linearRampToValueAtTime(sailing ? 90 : 22, t + 2.5);
+    const level = ctx.createGain();
+    level.gain.value = sailing ? 0.22 : 0.08;
+    motor.connect(level);
+    if (sailing) level.connect(gain);
+    else level.connect(gain.gain);
+    motor.start();
+  }
+  source.start();
+  return () => {
+    const now = ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, 0.02);
+    source.stop(now + 0.1);
+    motor?.stop(now + 0.1);
+  };
 }

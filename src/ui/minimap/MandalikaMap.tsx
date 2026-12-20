@@ -1,5 +1,5 @@
 import { Flag, Navigation } from "lucide-react";
-import { MX, MZ, PIER_X } from "@/game/mandalika/model";
+import { MX, MZ, PIER_X, PIT_BAY } from "@/game/mandalika/model";
 import { access, circuit, coastline } from "@/game/mandalika/track";
 import { useDungeon } from "@/game/dungeon/store";
 import { useGame } from "@/state/game-store";
@@ -27,7 +27,7 @@ export function MandalikaMap({ current }: { current: string }) {
         </div>
         <p>
           {here
-            ? "Panggil mobil atau motor lewat Garasi setelah turun dari dermaga. Ikuti jalan ke sirkuit."
+            ? "Panggil kendaraan lewat Garasi. Bengkel Jaya ada di ujung barat jalur pit."
             : "Naik yacht gratis dari Dermaga Cung di Jakarta. Pilih Mandalika sebagai tujuan."}
         </p>
         {here && (
@@ -67,8 +67,16 @@ export function MandalikaMap({ current }: { current: string }) {
         <text x="-966" y="235">
           Dermaga
         </text>
-        <text x="-185" y="-44">
-          Pit
+        <circle
+          cx={PIT_BAY.position[0] - MX}
+          cy={PIT_BAY.position[2] - MZ}
+          r={18}
+          fill="#e5671e"
+          stroke="#fff"
+          strokeWidth="6"
+        />
+        <text x="-418" y="-74">
+          Bengkel · Pit
         </text>
         <text x="90" y="-42">
           Start / Finis

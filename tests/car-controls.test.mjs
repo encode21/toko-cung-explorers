@@ -266,8 +266,11 @@ test("passengers follow fresh validated ignition hints without changing the serv
   const { api, car, packets, tick, ignition } = setup();
   api.toggleCarEngine(car);
   api.renderedVehicles.set(car.id, car.pose);
+  api.renderedVehicleMotion.set(car.id, { gearbox: { rpm: 0.82 } });
   api.publishVehiclePose(car, car.pose, api.vehicleEngineOn(car));
   assert.equal(packets[0].engineOn, true);
+  assert.equal(packets[0].rpm, 0.82);
+  assert.equal("rpm" in api.vehicleHeartbeat(), false);
   assert.equal("engineOn" in api.vehicleHeartbeat(), false);
   car.occupants[0].connectionId = "driver";
   api.syncCarDriver(car);
@@ -275,13 +278,18 @@ test("passengers follow fresh validated ignition hints without changing the serv
   car.occupants.push({ seat: 1, connectionId: "me", status: "active" });
   const packet = { ...packets[0], driver: "driver", seq: 1 };
   api.handleVehiclePose({ ...packet, room: "elsewhere" });
+  assert.equal(api.remoteEngineRpm(car), undefined);
   assert.equal(api.vehicleEngineOn(car), false);
   api.handleVehiclePose(packet);
+  assert.equal(api.remoteEngineRpm(car), 0.82, "revving at a standstill");
   assert.equal(api.vehicleEngineOn(car), true);
   assert.deepEqual(ignition, [], "joining an already running engine is silent");
   api.handleVehiclePose({ ...packet, seq: 2, engineOn: false, pose: { ...car.pose, speed: 5 } });
+  assert.equal(api.remoteEngineRpm(car, 0.4), undefined);
   assert.equal(api.vehicleEngineOn(car), false);
-  api.handleVehiclePose({ ...packet, seq: 3 });
+  api.handleVehiclePose({ ...packet, seq: 3, rpm: 99 });
+  assert.equal(api.remoteEngineRpm(car), undefined);
+  assert.equal(api.remoteEngineRpm(car, 0.4), 0.4, "fallback for missing or invalid peer RPM");
   assert.equal(api.vehicleEngineOn(car), true);
   api.handleVehiclePose({ ...packet, seq: 4 });
   assert.deepEqual(ignition, ["car"], "one crank on a fresh off to on transition");
@@ -292,4 +300,5 @@ test("passengers follow fresh validated ignition hints without changing the serv
   assert.deepEqual(ignition, ["car"], "a reconnect does not replay the key turn");
   tick();
   assert.equal(api.vehicleEngineOn(car), false);
+  assert.equal(api.remoteEngineRpm(car), undefined);
 });
