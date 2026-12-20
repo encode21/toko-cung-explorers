@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { pathLength, sampleRide, advanceBus, busSteering } from "./bus-motion";
+import { pathLength, sampleRide, advanceBus, busSteering, type BusObstacle } from "./bus-motion";
 import type { BusStop, RidePoint } from "./bus-routes";
 export { sampleRide } from "./bus-motion";
 export type { RidePoint } from "./bus-routes";
@@ -136,10 +136,7 @@ async function advance() {
   }
 }
 /** Acceleration, braking, dwell and scene fades share one clock; no wall-clock travel timers. */
-export function tickBusRide(
-  delta: number,
-  blocked?: (pose: { x: number; z: number; yaw: number }) => boolean,
-) {
+export function tickBusRide(delta: number, blocked?: BusObstacle, speedLimit?: number) {
   const dt = Math.min(delta, 0.05);
   if (fadeOut > 0) {
     fadeOut = Math.max(0, fadeOut - dt);
@@ -207,7 +204,7 @@ export function tickBusRide(
     return;
   }
   const path = job.legs[job.index]!.path;
-  const next = advanceBus(path, distance, job.length, busPose.speed, dt, blocked);
+  const next = advanceBus(path, distance, job.length, busPose.speed, dt, blocked, speedLimit);
   distance = next.distance;
   busPose.speed = next.speed;
   const { step, pose } = next;

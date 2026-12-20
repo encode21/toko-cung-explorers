@@ -1,5 +1,5 @@
 import { HI, onHiRoad, hiDistance } from "../src/game/world/bundaran-hi.ts";
-import { sampleRide } from "../src/game/world/bus-motion.ts";
+import { angleDelta, sampleRide } from "../src/game/world/bus-motion.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -20,6 +20,8 @@ import {
   BRT_DIVIDER,
   BRT_WIDTH,
   BRT_LEGS,
+  BRT_LEG_MS,
+  BRT_DWELL_MS,
   roadEdge,
   brtCorridor,
   BRT_STOPS,
@@ -194,6 +196,25 @@ test("BRT buses stay on marked lanes, board at all 16 platforms and never cross 
       assert(hiDistance(p.x, p.z) > HI.island + 1.68, "bus clears the fountain");
       assert.ok(poses.slice(i + 1).every((q) => Math.hypot(p.x - q.x, p.z - q.z) > 12));
     });
+  }
+});
+test("all TransJakarta corridors brake before turns and arrive smoothly on the same timetable", () => {
+  for (const [index, stop] of BRT_STOPS.entries()) {
+    const { arrivalAt, shift } = brtWindow(stop.id, 0);
+    let prev = brtPose(shift, arrivalAt + BRT_DWELL_MS);
+    assert.equal(prev.speed, 0);
+    let distance = 0;
+    for (let t = BRT_DWELL_MS + 50; t <= BRT_LEG_MS; t += 50) {
+      const bus = brtPose(shift, arrivalAt + t);
+      assert(Math.abs(angleDelta(prev.yaw, bus.yaw)) < 0.06, stop.id + " turns smoothly");
+      assert(Math.abs(bus.speed - prev.speed) < 0.31, stop.id + " accelerates smoothly");
+      const step = Math.hypot(bus.x - prev.x, bus.z - prev.z);
+      assert(Math.abs(step - (prev.speed + bus.speed) * 0.025) < 0.005);
+      distance += step;
+      prev = bus;
+    }
+    assert.equal(prev.speed, 0);
+    assert(Math.abs(distance - BRT_LEGS[index].length) < 0.05);
   }
 });
 test("only the red lane has a separator, with clear junctions and room for bus mirrors", () => {

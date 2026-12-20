@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createJunctionAdmission } from "../src/game/traffic/junctions.ts";
+import { busSignal, createJunctionAdmission } from "../src/game/traffic/junctions.ts";
+import { crossingPhase } from "../src/game/traffic/crossing-signals.ts";
+import { BUS_TRAFFIC_ID } from "../src/game/world/bus-collision.ts";
 import {
   vehiclesOverlap,
   vehicleGapAhead,
   vehicleSweepOverlaps,
 } from "../src/game/traffic/traffic-math.ts";
 import { advanceBus, pathLength, sampleRide } from "../src/game/world/bus-motion.ts";
-import { cityBusLegs } from "../src/game/world/bus-routes.ts";
+import { cityBusLegs, cityBusReturn } from "../src/game/world/bus-routes.ts";
 import { INTERSECTIONS } from "../src/game/world/outdoor-layout.ts";
 const pose = (p, speed, length) => ({
   ...p,
@@ -16,6 +18,89 @@ const pose = (p, speed, length) => ({
   speed,
   halfLength: length,
   halfWidth: length > 4 ? 1.25 : 0.92,
+});
+test("a bus waiting to turn from Kampung leaves the opposite lane open for an MPV", () => {
+  const path = cityBusReturn(200);
+  const length = pathLength(path);
+  const junction = createJunctionAdmission();
+  const mpv = { ...pose({ x: -28.4, z: 26, yaw: 0 }, 0, 2.851), halfWidth: 1.104 };
+  const vehicles = new Map([["mpv", mpv]]);
+  let distance = 150,
+    speed = 7;
+  for (let frame = 0; frame < 160; frame++) {
+    const bus = pose(sampleRide(path, distance), speed, 5.5);
+    vehicles.set(BUS_TRAFFIC_ID, bus);
+    const gap = junction.clearance(BUS_TRAFFIC_ID, bus, vehicles);
+    const next = advanceBus(
+      path,
+      distance,
+      length,
+      speed,
+      0.05,
+      (p) => Math.hypot(p.x - bus.x, p.z - bus.z) >= gap,
+    );
+    distance = next.distance;
+    speed = next.speed;
+  }
+  const bus = vehicles.get(BUS_TRAFFIC_ID);
+  assert.equal(speed, 0);
+  assert(bus.z > 34 && bus.z < 36);
+  assert.equal(vehicleGapAhead(mpv, bus), Infinity, "the MPV must be able to release the junction");
+  assert(!vehicleSweepOverlaps(mpv, { ...mpv, z: 45 }, bus));
+  vehicles.set("mpv", { ...mpv, z: 45 });
+  assert.equal(junction.clearance(BUS_TRAFFIC_ID, bus, vehicles), Infinity);
+});
+
+test("the Kampung bus takes the first available eastbound green without stopping mid-turn", () => {
+  const path = cityBusReturn(200),
+    length = pathLength(path);
+  for (const start of [0, 35, 50, 61, 79]) {
+    const junction = createJunctionAdmission();
+    const vehicles = new Map();
+    let distance = 0,
+      speed = 0,
+      idle = 0;
+    for (let frame = 0; frame < 2000; frame++) {
+      const now = start * 1000 + frame * 50;
+      const bus = pose(sampleRide(path, distance), speed, 5.5);
+      vehicles.set(BUS_TRAFFIC_ID, bus);
+      if (bus.x > -18) break;
+      if (bus.z < 34) assert(speed > 0, "clear the junction in one turn");
+      if (bus.x >= -25) assert.equal(crossingPhase(now, "x").vehicle, "green");
+      const { gap, speedLimit } = busSignal(bus, now);
+      const room = Math.min(gap, junction.clearance(BUS_TRAFFIC_ID, bus, vehicles, gap));
+      const next = advanceBus(
+        path,
+        distance,
+        length,
+        speed,
+        0.05,
+        (p) => Math.hypot(p.x - bus.x, p.z - bus.z) >= room,
+        speedLimit,
+      );
+      distance = next.distance;
+      speed = next.speed;
+      if (speed === 0) idle += 0.05;
+    }
+    assert(vehicles.get(BUS_TRAFFIC_ID).x > -18, "must reach Jalan Utama");
+    assert(idle < 32, "coast towards green instead of waiting a full red at the bridge");
+  }
+});
+
+test("a waiting bus can go first on green, but cannot displace a moving car", () => {
+  for (const speed of [0, 3]) {
+    const junction = createJunctionAdmission();
+    const car = pose({ x: -18, z: 21.6, yaw: -Math.PI / 2 }, speed, 2.3);
+    const bus = pose({ x: -31.6, z: 35, yaw: Math.PI }, 0, 5.5);
+    const vehicles = new Map([
+      ["car", car],
+      [BUS_TRAFFIC_ID, bus],
+    ]);
+    assert.equal(junction.clearance("car", car, vehicles), Infinity);
+    const gap = junction.clearance(BUS_TRAFFIC_ID, bus, vehicles, busSignal(bus, 0).gap);
+    assert.equal(gap === Infinity, speed === 0);
+    assert.equal(junction.clearance("car", car, vehicles) === Infinity, speed > 0);
+  }
 });
 test("a red-light queue cannot reserve the junction ahead of green cross traffic", () => {
   const junction = createJunctionAdmission();

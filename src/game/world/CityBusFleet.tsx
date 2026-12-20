@@ -34,6 +34,7 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
     }
     const pose = brt ? brtPose(shift, busNow()) : fleetPose(shift, busNow(), busTimetable());
     wheels.current.wheelAngle = pose.distance / 0.55;
+    wheels.current.steer = pose.steer;
     wheels.current.door = pose.door;
     const rotation = { x: 0, y: Math.sin(pose.yaw / 2), z: 0, w: Math.cos(pose.yaw / 2) };
     if (rb?.isValid()) {

@@ -275,8 +275,16 @@ function initialize(scene: Exclude<BusServiceScene, null>) {
   busPose.serial++;
   useBusRide.setState({ active: true, ready: false, compact: scene !== "city", boarded: 0 });
 }
-function move(dt: number, blocked?: BusObstacle) {
-  const next = advanceBus(legs[index]!.path, distance, length, busPose.speed, dt, blocked);
+function move(dt: number, blocked?: BusObstacle, speedLimit?: number) {
+  const next = advanceBus(
+    legs[index]!.path,
+    distance,
+    length,
+    busPose.speed,
+    dt,
+    blocked,
+    speedLimit,
+  );
   busPose.steer = busSteering(busPose.yaw, next.pose.yaw, next.step);
   distance = next.distance;
   Object.assign(busPose, next.pose, { speed: next.speed });
@@ -288,6 +296,7 @@ export function tickBusService(
   blocked: BusObstacle,
   player: readonly number[],
   visible: (point: RidePoint) => boolean = () => false,
+  speedLimit?: number,
 ) {
   if (useBusRide.getState().riding) {
     sceneKey = "";
@@ -330,7 +339,7 @@ export function tickBusService(
     busPose.door = 0;
     setLeg();
   }
-  move(Math.min(delta, 0.05), blocked);
+  move(Math.min(delta, 0.05), blocked, speedLimit);
   if (distance < length - 0.025) return;
   const stop = legs[index]!.stop;
   if (!stop && scene !== "city") {

@@ -1,6 +1,6 @@
 import { HI } from "./bundaran-hi.ts";
 import { smoothRoadPath } from "./road-path.ts";
-import { sampleRide, pathLength } from "./bus-motion.ts";
+import { scheduledBusMotion, pathLength } from "./bus-motion.ts";
 
 // One-way median service. The schedule and boarding points are mirrored in world-bus.php.
 export const BRT_LEG_MS = 32000,
@@ -98,7 +98,7 @@ export const BRT_LEGS = BRT_STOPS.map(({ id, pose: a, yaw, line }, i) => {
           12,
         )
       : smoothRoadPath(a.x === b.x || a.z === b.z ? [a, b] : [a, corner, b], 9);
-  return { path, length: pathLength(path) };
+  return { path, length: pathLength(path), motion: scheduledBusMotion(path) };
 });
 // Each rectangular service loop runs on the outside of the median. The other
 // half of the street stays at its original width, including at the platforms.
@@ -181,23 +181,12 @@ export function brtPose(shift: number, now: number) {
   const cycle = lines[line]!.length * BRT_LEG_MS;
   const t = (((now - shift * interval) % cycle) + cycle) % cycle;
   const index = Math.floor(t / BRT_LEG_MS) + LINES[line]!.stop;
-  const { path, length } = BRT_LEGS[index]!;
+  const { motion } = BRT_LEGS[index]!;
   const age = t % BRT_LEG_MS;
   const sec = Math.max(0, age - BRT_DWELL_MS) / 1000;
   const duration = (BRT_LEG_MS - BRT_DWELL_MS) / 1000;
-  const ramp = 3,
-    max = length / (duration - ramp);
-  const speed = max * Math.min(1, sec / ramp, (duration - sec) / ramp);
-  const distance =
-    sec < ramp
-      ? (speed * sec) / 2
-      : sec > duration - ramp
-        ? length - (speed * (duration - sec)) / 2
-        : max * (sec - ramp / 2);
   return {
-    ...sampleRide(path, distance),
-    distance,
-    speed,
+    ...motion(sec, duration),
     door: Math.max(0, Math.min(1, age / 600, (BRT_DWELL_MS - age) / 600)),
   };
 }

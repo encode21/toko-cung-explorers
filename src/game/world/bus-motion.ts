@@ -38,11 +38,76 @@ export function sampleRide(path: readonly RidePoint[], travelled: number) {
   }
   return { ...path[0]!, yaw: 0 };
 }
+export const BUS_CRUISE_SPEED = 7;
+const cruiseAcceleration = 1;
+const maxAcceleration = 1.8;
+const plans = new WeakMap<readonly RidePoint[], { step: number; limits: number[] }>();
+
+/** Limit lateral acceleration on bends, then work backwards so braking starts
+ * on the straight. The route is immutable and shared by every frame of a leg. */
+function speedPlan(path: readonly RidePoint[], length: number) {
+  const cached = plans.get(path);
+  if (cached) return cached;
+  const count = Math.max(2, Math.ceil(length));
+  const step = length / count;
+  const limits = new Array<number>(count + 1);
+  limits[count] = 0;
+  for (let i = count - 1; i >= 0; i--) {
+    const before = sampleRide(path, i * step - 2);
+    const after = sampleRide(path, i * step + 2);
+    const curvature = Math.abs(angleDelta(before.yaw, after.yaw)) / 4;
+    limits[i] = Math.min(
+      BUS_CRUISE_SPEED,
+      Math.sqrt(1.25 / curvature),
+      Math.sqrt(limits[i + 1]! ** 2 + 2 * cruiseAcceleration * step),
+    );
+  }
+  const plan = { step, limits };
+  plans.set(path, plan);
+  return plan;
+}
+
 export function busTargetSpeed(path: readonly RidePoint[], distance: number, length: number) {
-  const here = sampleRide(path, distance),
-    ahead = sampleRide(path, Math.min(length, distance + 6));
-  const bend = Math.abs(angleDelta(here.yaw, ahead.yaw));
-  return Math.min(7, Math.sqrt(Math.max(0, 2 * 1.8 * (length - distance))), 7 / (1 + bend * 3));
+  const { step, limits } = speedPlan(path, length);
+  const at = distance / step,
+    i = Math.floor(at);
+  if (i >= limits.length - 1) return 0;
+  const f = at - i;
+  return Math.sqrt(limits[i]! ** 2 * (1 - f) + limits[i + 1]! ** 2 * f);
+}
+
+/** Scheduled buses follow the same bends, scaled to the exact server travel time. */
+export function scheduledBusMotion(path: readonly RidePoint[]) {
+  const { step, limits } = speedPlan(path, pathLength(path));
+  const speeds = [0],
+    times = [0];
+  for (let i = 1; i < limits.length; i++) {
+    const prev = speeds[i - 1]!;
+    const speed = Math.min(limits[i]!, Math.sqrt(prev ** 2 + 2 * cruiseAcceleration * step));
+    speeds.push(speed);
+    times.push(times[i - 1]! + (2 * step) / (prev + speed));
+  }
+  return (elapsed: number, duration: number) => {
+    const scale = times.at(-1)! / duration;
+    const t = elapsed * scale;
+    let lo = 0,
+      hi = times.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid]! <= t) lo = mid;
+      else hi = mid;
+    }
+    const dt = t - times[lo]!;
+    const start = speeds[lo]!;
+    const speed = start + ((speeds[hi]! - start) * dt) / (times[hi]! - times[lo]!);
+    const distance = lo * step + (start + speed) * 0.5 * dt;
+    const steer = busSteering(
+      sampleRide(path, distance - 2).yaw,
+      sampleRide(path, distance + 2).yaw,
+      4,
+    );
+    return { ...sampleRide(path, distance), speed: speed * scale, distance, steer };
+  };
 }
 
 export type BusObstacle = (pose: { x: number; z: number; yaw: number }) => boolean;
@@ -54,10 +119,11 @@ export function advanceBus(
   speed: number,
   dt: number,
   blocked?: BusObstacle,
+  speedLimit = Infinity,
 ) {
   let clearance = Infinity;
   if (blocked) {
-    const lookAhead = Math.min(length - distance, speed ** 2 / 3.6 + 2);
+    const lookAhead = Math.min(length - distance, speed ** 2 / (2 * maxAcceleration) + 2);
     for (let ahead = 0; ahead <= lookAhead + 0.25; ahead += 0.25) {
       if (blocked(sampleRide(path, distance + Math.min(ahead, lookAhead)))) {
         clearance = Math.max(0, ahead - 0.5);
@@ -66,11 +132,14 @@ export function advanceBus(
     }
   }
   const target = Math.min(
+    speedLimit,
     busTargetSpeed(path, distance, length),
     Math.sqrt(3.2 * Math.max(0, clearance - 0.5)),
   );
   const nextSpeed =
-    clearance === 0 ? 0 : speed + Math.max(-1.8 * dt, Math.min(1.8 * dt, target - speed));
+    clearance === 0
+      ? 0
+      : speed + Math.max(-maxAcceleration * dt, Math.min(maxAcceleration * dt, target - speed));
   const step = Math.min(clearance, length - distance, (speed + nextSpeed) * 0.5 * dt);
   return {
     distance: distance + step,

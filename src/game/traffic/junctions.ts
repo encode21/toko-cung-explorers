@@ -1,5 +1,32 @@
-import { INTERSECTIONS } from "../world/outdoor-layout.ts";
+import { BUS_TRAFFIC_ID } from "../world/bus-collision.ts";
+import { BUS_CRUISE_SPEED } from "../world/bus-motion.ts";
+import { INTERSECTIONS, ROAD_NODES } from "../world/outdoor-layout.ts";
+import { mainRoadWindow } from "./crossing-signals.ts";
+import { crossingStopGap } from "./crossing-stop.ts";
 import { relativeToVehicle, type VehiclePose } from "./traffic-math.ts";
+
+const JUNCTION_RADIUS = 9;
+
+/** Both northbound bus routes turn east before the Gang zebra. Wait outside
+ * the junction for enough green to reach the Barat crossing from rest. */
+export function busSignal(pose: VehiclePose & { halfLength: number }, now: number) {
+  const turn = ROAD_NODES.frontLeft;
+  if (pose.dz < -Math.SQRT1_2 && Math.abs(pose.x - turn.x) < 3.2 && pose.z > turn.z - 3.2) {
+    const distance = Math.hypot(pose.x - turn.x, pose.z - turn.z);
+    const remaining = distance - JUNCTION_RADIUS - pose.halfLength;
+    if (remaining < 0) return { gap: Infinity, speedLimit: Infinity };
+    // Jalan Utama opens at the start of each cycle. Coast towards the next
+    // green on the long bridge approach instead of racing to a red light.
+    const { green, next } = mainRoadWindow(now);
+    const turnTime = 5;
+    const canReach = remaining / BUS_CRUISE_SPEED + turnTime < green;
+    return {
+      gap: green > turnTime ? Infinity : distance,
+      speedLimit: canReach ? Infinity : Math.max(3, remaining / next),
+    };
+  }
+  return { gap: crossingStopGap(pose, now), speedLimit: Infinity };
+}
 
 /** Local host-only junction admission. Followers still consume the same traffic snapshots. */
 export function createJunctionAdmission() {
@@ -8,7 +35,7 @@ export function createJunctionAdmission() {
     const gate = point.x === -30 && point.z === -32;
     return {
       point: gate ? { x: -30, z: -43.5 } : point,
-      radius: gate ? 20.5 : 9,
+      radius: gate ? 20.5 : JUNCTION_RADIUS,
       owner: "",
       ownerEntered: false,
       waiting: new Map<string, number>(),
@@ -69,11 +96,15 @@ export function createJunctionAdmission() {
         const owner = vehicles.get(j.owner);
         if (owner && !j.ownerEntered && j.owner !== id) {
           const ahead = relativeToVehicle(pose, owner);
-          // A bus merging ahead must clear first; reserving for the car behind traps both.
+          // On green, let a waiting bus go before a stopped cross-traffic queue
+          // starts moving. Never take priority over a vehicle already inside or ahead.
+          const alignment = pose.dx * owner.dx + pose.dz * owner.dz;
           if (
-            ahead.along > 0 &&
-            Math.abs(ahead.side) < 2 &&
-            pose.dx * owner.dx + pose.dz * owner.dz > 0.7
+            (ahead.along > 0 && Math.abs(ahead.side) < 2 && alignment > 0.7) ||
+            (id === BUS_TRAFFIC_ID &&
+              Math.abs(alignment) < 0.5 &&
+              distance <= boundary + 1 &&
+              owner.speed < 0.5)
           )
             j.owner = id;
         }

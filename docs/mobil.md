@@ -254,6 +254,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **21 Desember 2026** — Bus dari Gang Kampung dan Halte Gerbang tetap di lajur kiri saat menunggu belok ke Pasar. Bus mengikuti lampu Jalan Utama di zebra Barat dan memberi ruang bagi mobil yang sedang keluar dari simpang. Bus kota dan tiga koridor TransJakarta mulai mengerem sebelum tikungan. Jadwal penumpang tetap, bus tambahan ketiga bergeser tiga detik agar tidak berpapasan di tikungan Gerbang. Uji melalui `tests/bus-junction.test.mjs`, `tests/bus-fleet.test.mjs` dan `tests/jakarta-driving.test.mjs`.
+
 - **21 Desember 2026** — Model dan gambar katalog Love mengikuti foto referensi. Versi aset `love` naik ke 3 agar pilihan tersimpan memakai bentuk baru. Ukuran dan ID tetap. Uji bukaan, bahan dan pemasangan melalui `tests/workshop-rim-models.test.mjs`.
 
 - **21 Desember 2026** — NSX-R menempati podium antara McLaren dan meja sales agar tidak bertumpuk dengan Taycan. Klakson NSX-R memakai dua nada 424 dan 530 Hz agar berbeda dari Cooper S. [Uji jarak antarpodium](../tests/showroom-gallery.test.mjs), [uji keunikan klakson](../tests/ride-horn.test.mjs) dan pemeriksaan posisi kedua avatar di semua kursi NSX-R, Taycan dan Cooper S lulus. Pemeriksaan seluruh kendaraan masih berhenti pada ruang kepala pengemudi jip Bromo.

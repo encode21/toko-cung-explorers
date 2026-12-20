@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
-import { junctionAdmission } from "@/game/traffic/junctions";
-import { crossingStopGap } from "@/game/traffic/crossing-stop";
+import { busSignal, junctionAdmission } from "@/game/traffic/junctions";
 import { mobilityNow } from "@/game/mobility/store";
 import { busPose, useBusRide } from "./bus-ride";
 import { busCollision, BUS_TRAFFIC_ID } from "./bus-collision";
@@ -15,7 +14,7 @@ export function BusCollider() {
   const compact = useBusRide((s) => s.compact);
   const ready = useBusRide((s) => s.ready);
   const body = useRef<RapierRigidBody>(null);
-  const junctionGap = useRef(Infinity);
+  const stopGap = useRef(Infinity);
   const { world, rapier } = useRapier();
   const width = compact ? 1.2 : 1.25;
   const length = compact ? 4 : 5.5;
@@ -30,7 +29,7 @@ export function BusCollider() {
     if (!active) return;
     busCollision.blocked = ({ x, z, yaw }) =>
       !body.current?.isValid() ||
-      Math.hypot(x - busPose.x, z - busPose.z) >= junctionGap.current ||
+      Math.hypot(x - busPose.x, z - busPose.z) >= stopGap.current ||
       !!world.intersectionWithShape(
         { x, y: 1.85, z },
         { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
@@ -42,6 +41,7 @@ export function BusCollider() {
       );
     return () => {
       busCollision.blocked = null;
+      busCollision.speedLimit = Infinity;
       trafficVehicles.delete(BUS_TRAFFIC_ID);
     };
   }, [world, rapier, shape, active]);
@@ -56,10 +56,12 @@ export function BusCollider() {
     else rb.setNextKinematicTranslation({ x, y: 0, z });
     rb.setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
     if (!useBusRide.getState().ready) {
+      stopGap.current = Infinity;
+      busCollision.speedLimit = Infinity;
       trafficVehicles.delete(BUS_TRAFFIC_ID);
       return;
     }
-    trafficVehicles.set(BUS_TRAFFIC_ID, {
+    const vehicle = {
       x,
       z,
       dx: Math.sin(yaw),
@@ -67,12 +69,13 @@ export function BusCollider() {
       speed,
       halfWidth: width,
       halfLength: length,
-    });
-    junctionGap.current = junctionAdmission.clearance(
-      BUS_TRAFFIC_ID,
-      trafficVehicles.get(BUS_TRAFFIC_ID)!,
-      trafficVehicles,
-      crossingStopGap(trafficVehicles.get(BUS_TRAFFIC_ID)!, mobilityNow()),
+    };
+    trafficVehicles.set(BUS_TRAFFIC_ID, vehicle);
+    const { gap, speedLimit } = busSignal(vehicle, mobilityNow());
+    busCollision.speedLimit = speedLimit;
+    stopGap.current = Math.min(
+      gap,
+      junctionAdmission.clearance(BUS_TRAFFIC_ID, vehicle, trafficVehicles, gap),
     );
   });
   if (!active) return null;

@@ -80,9 +80,10 @@ export function cityBusReturn(fromZ: number) {
   return smoothRoadPath(
     [
       { x: -31.6, z: fromZ },
-      { x: -31.6, z: 45 },
-      { x: -30.6, z: 32 },
-      { x: -30.6, z: 17.2 },
+      // Hold the northbound lane until admitted. A waiting bus must leave room
+      // for southbound traffic to exit the junction and release its reservation.
+      { x: -31.6, z: 32 },
+      { x: -29.8, z: 17.2 },
       BUS_STOPS.pasar.pose,
     ],
     6,

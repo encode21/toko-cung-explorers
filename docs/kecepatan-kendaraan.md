@@ -92,4 +92,10 @@ Bentuk bak memengaruhi setelan. Mengganti warna, velg, kaliper, atau tinggi susp
 
 Tabel terakhir mencakup model lama dan model yang dapat muncul sebagai pratinjau. Ketersediaan kendaraan mengikuti katalog. Kendaraan lalu lintas otomatis dan truk khusus misi pengantaran mengikuti aturan rutenya sendiri.
 
+## Bus kota dan TransJakarta
+
+Bus penumpang rute Kampung–kota melaju hingga 7 m/dtk (25,2 km/j). Saat mendekati simpang dari jembatan, bus menyesuaikan laju dengan lampu hijau Jalan Utama. Bus mengerem sebelum tikungan dan halte. Kendaraan yang masih berada di jalurnya tetap bisa membuat bus berhenti.
+
+[Bus terjadwal](../src/game/world/bus-motion.ts) menyesuaikan laju di setiap ruas dengan panjang lintasan dan tikungan. Di tiga koridor TransJakarta, waktu antarhalte tetap 32 detik, termasuk 12 detik untuk naik penumpang. Selang kedatangan 64 detik mengikuti pemeriksaan tiket di `WorldBus.php`.
+
 [Setelan tiap model](../src/game/vehicles/performance.ts) · [Simulasi gerak](../src/game/vehicles/model.ts) · [Perpindahan gigi](../src/game/audio/ride-engine-params.ts)
