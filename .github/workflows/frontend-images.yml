@@ -26,6 +26,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Collect player-facing notes for this release
+        run: node scripts/game-release-notes.mjs > src/lib/game-release-notes.json
+
       - name: Build web and realtime from the same revision
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
@@ -48,6 +51,8 @@ jobs:
           export WORLD_REALTIME_JWT_SECRET="$(openssl rand -hex 32)"
           docker compose up -d --no-build --pull never --wait --wait-timeout 90
           curl -fsS http://127.0.0.1:8090/og-image.jpg | cmp - public/og-image.jpg
+          curl -fsS http://127.0.0.1:8090/game-version |
+            jq -e --slurpfile expected src/lib/game-release-notes.json '.notes == $expected[0]'
           docker compose down
 
       - name: Publish revision tags and update main

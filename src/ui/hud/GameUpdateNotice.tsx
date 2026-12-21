@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { watchGameVersion } from "@/lib/game-version";
+import { watchGameVersion, type GameUpdate } from "@/lib/game-version";
 import { useGameUi } from "@/state/game-ui-store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import "./game-update-notice.css";
@@ -9,30 +9,43 @@ import "./game-update-notice.css";
 let deferredVersion: string | null = null;
 
 export function GameUpdateNotice({ visible }: { visible: boolean }) {
-  const [version, setVersion] = useState<string | null>(null);
+  const [update, setUpdate] = useState<GameUpdate | null>(null);
   const blocked = useGameUi((s) => s.traveling || s.panels > 0 || s.portrait);
   useEffect(() => {
     if (!import.meta.env.PROD) return;
-    return watchGameVersion((next) => setVersion(next === deferredVersion ? null : next));
+    return watchGameVersion((next) => setUpdate(next?.version === deferredVersion ? null : next));
   }, []);
 
-  if (!visible || blocked || !version) return null;
+  if (!visible || blocked || !update) return null;
+  const { version, notes } = update;
   return (
     <section
       className="game-update-notice game-light game-light-card"
       aria-label="Pembaruan game"
+      data-notes={notes.length > 0 || undefined}
       data-hud-control
       data-ui-panel
     >
-      <span role="status">
+      <div role="status">
         <strong>Pembaruan tersedia!</strong>
-        Muat ulang game untuk memakai versi terbaru.
-      </span>
+        {notes.length ? (
+          <ul key={version} aria-label="Perubahan di versi terbaru" tabIndex={0}>
+            {notes.map(({ kind, text }) => (
+              <li key={`${kind}:${text}`}>
+                <span data-kind={kind}>{kind === "new" ? "Baru" : "Perbaikan"}</span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          "Muat ulang game untuk memakai versi terbaru."
+        )}
+      </div>
       <GameButton
         className="game-button-soft"
         onClick={() => {
           deferredVersion = version;
-          setVersion(null);
+          setUpdate(null);
         }}
       >
         Nanti

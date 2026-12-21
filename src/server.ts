@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { GAME_BUILD_ID, GAME_VERSION_PATH } from "./lib/game-version";
+import releaseNotes from "./lib/game-release-notes.json";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -69,7 +70,7 @@ export default {
     try {
       if (request.method === "GET" && new URL(request.url).pathname === GAME_VERSION_PATH) {
         return Response.json(
-          { version: GAME_BUILD_ID },
+          { version: GAME_BUILD_ID, notes: releaseNotes },
           { headers: { "Cache-Control": "no-store" } },
         );
       }

@@ -2,8 +2,23 @@ declare const __GAME_BUILD_ID__: string;
 export const GAME_BUILD_ID = typeof __GAME_BUILD_ID__ === "string" ? __GAME_BUILD_ID__ : "";
 export const GAME_VERSION_PATH = "/game-version";
 
+type GameNote = { kind: "new" | "fix"; text: string };
+export type GameUpdate = { version: string; notes: GameNote[] };
+
+function isGameNote(note: unknown): note is GameNote {
+  return (
+    !!note &&
+    typeof note === "object" &&
+    "kind" in note &&
+    (note.kind === "new" || note.kind === "fix") &&
+    "text" in note &&
+    typeof note.text === "string" &&
+    note.text.trim().length > 0
+  );
+}
+
 /** A failed health check or a temporary proxy page is not a new release. */
-export function watchGameVersion(onVersion: (version: string | null) => void) {
+export function watchGameVersion(onVersion: (update: GameUpdate | null) => void) {
   let pending: AbortController | undefined;
   async function check() {
     if (document.hidden || pending) return;
@@ -16,9 +31,16 @@ export function watchGameVersion(onVersion: (version: string | null) => void) {
         signal: controller.signal,
       });
       if (!response.ok) return;
-      const { version } = await response.json();
+      const { version, notes } = await response.json();
       if (!controller.signal.aborted && typeof version === "string" && version)
-        onVersion(version === GAME_BUILD_ID ? null : version);
+        onVersion(
+          version === GAME_BUILD_ID
+            ? null
+            : {
+                version,
+                notes: Array.isArray(notes) ? notes.filter(isGameNote) : [],
+              },
+        );
     } catch {
       // Keep the current session running and retry on the next check.
     } finally {

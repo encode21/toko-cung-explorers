@@ -12,6 +12,19 @@ World 3D (`toko-cung-explorers`) di VPS:
 
 Di GitHub, simpan `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, dan `VITE_REALTIME_URL` sebagai **Settings → Secrets and variables → Actions → Variables**. Nilai ini masuk ke aplikasi publik saat build. Gunakan `wss://world.tokocung.com/realtime/ws` untuk relay produksi. Setelah mengganti variabel, jalankan **Run workflow** di `main`. Rahasia server hanya disimpan di `.env` VPS.
 
+### Catatan pembaruan untuk pemain
+
+Untuk perubahan yang terlihat oleh pemain, tulis satu kalimat singkat berbahasa Indonesia per baris di badan commit, setelah judul dan baris kosong. Pakai `Game-New` untuk fitur baru dan `Game-Fix` untuk perbaikan. Contoh format commit
+
+```text
+Show release notes in the game update notice
+
+Game-New: Kamu bisa membaca ringkasan perubahan sebelum memperbarui game.
+Game-Fix: Tombol pembaruan tetap terlihat saat daftar digulir.
+```
+
+GitHub Actions mengambil baris bertanda dari seluruh commit dalam satu push ke `main`, menghapus duplikat, lalu menyertakannya di `/game-version`. Tulis hanya informasi publik. Jika memakai squash, pertahankan baris ini dalam pesan commit akhir. **Run workflow** memakai commit terakhir. Tanpa catatan, pemain tetap melihat ajakan memuat ulang. Biarkan `src/lib/game-release-notes.json` berisi `[]` di Git karena workflow mengisinya saat build.
+
 ## Persiapan satu kali di VPS
 
 Gunakan akun Linux yang menjalankan Compose. Untuk paket privat, jalankan `docker login ghcr.io -u NAMA_GITHUB` lalu masukkan [token classic dengan akses read:packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) pada prompt. Pertahankan `.env` produksi yang ada. Pastikan `WORLD_ORIGIN`, `TOKO_CUNG_API_URL`, `WORLD_GATEWAY_SECRET`, `WORLD_REALTIME_JWT_SECRET`, dan konfigurasi Supabase server sudah sesuai.
