@@ -30,7 +30,7 @@ const street = (id: string) => roads.get(id)!;
 const inset = (id: string, side: number, at: number) => roadEdge(street(id), side, at) - 1.6;
 export const isPatrol = (id: string) => id === "jakarta-senayan-0" || id === "jakarta-scbd-0";
 const paint = ["#658ba8", "#ebebe5", "#a84039", "#494f58", "#b3c2c4", "#ffffff"];
-const models = ["sedan", "family-mpv", "city-car", "sport", "double-cabin", "angkot"] as const;
+const models = ["sedan", "family-mpv", "city-car", "sport", "cung-raptor", "angkot"] as const;
 
 // Only activate complete circuits on the current map, including during district rollouts.
 export const CITY_ROUTES = blocks

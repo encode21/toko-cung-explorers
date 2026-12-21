@@ -172,6 +172,8 @@ export function VehicleModel({
       : isGlbCar(type) &&
         (patrol ||
           trafficCar !== null ||
+          // NPC traffic draws the same GLB as the garage car, not the old blueprint body.
+          (!vehicle && (type === "sedan" || type === "sport")) ||
           type === "cung-raptor" ||
           type === "cung-imperial" ||
           type === "cung-m4-csl" ||

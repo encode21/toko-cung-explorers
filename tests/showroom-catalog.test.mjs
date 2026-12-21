@@ -21,18 +21,15 @@ const quote = {
   garasi: { owned: [], motor: { id: "matic", name: "PCX" } },
 };
 
-test("every road model and public transport has a preview, even without a delivery fleet", () => {
+test("the showroom only lists vehicles a player can own and drive, no display-only exhibits", () => {
   const offline = showroomVehicles(null, null, null);
   assert.ok(offline.every((v) => !v.item));
-  assert.deepEqual(
-    new Set(offline.map((v) => v.model)),
-    new Set([...Object.keys(VEHICLE_DEFINITIONS), "bus", "helicopter"]),
-  );
   const choices = showroomVehicles(quote, null, null);
-  assert.deepEqual(
-    new Set(choices.map((v) => v.model)),
-    new Set([...Object.keys(VEHICLE_DEFINITIONS), "bus", "helicopter"]),
-  );
+  for (const list of [offline, choices]) {
+    assert.ok(list.every((v) => v.kind !== "display"));
+    for (const model of ["bus", "helicopter", "viar", "bajaj", "jeepney"])
+      assert.ok(!list.some((v) => v.model === model), model);
+  }
   assert.equal(new Set(choices.map((v) => v.id)).size, choices.length);
   for (const v of choices) {
     assert.ok(v.image && existsSync(new URL("../public" + v.image, import.meta.url)), v.id);

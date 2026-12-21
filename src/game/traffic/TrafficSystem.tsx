@@ -75,6 +75,19 @@ function meshInRange(x: number, z: number) {
 
 const remoteHitAt = new Map<string, number>();
 
+/** Same 160 m sight radius the early recycle uses, for the local player, NPC actors and remote players. */
+function unseen(p: { x: number; z: number }) {
+  for (const actor of trafficActors.values()) {
+    const a = actor.position();
+    if (a && Math.hypot(a.x - p.x, a.z - p.z) <= 160) return false;
+  }
+  for (const a of remoteStates.values()) if (Math.hypot(a.x - p.x, a.z - p.z) <= 160) return false;
+  // Drivers: the player's body may not follow the car it rides.
+  for (const a of renderedVehicles.values())
+    if (Math.hypot(a.x - p.x, a.z - p.z) <= 160) return false;
+  return true;
+}
+
 function VehicleController({
   id,
   lane,
@@ -107,6 +120,8 @@ function VehicleController({
   const initial = samplePath(lane.points, offset);
   const [draw, setDraw] = useState(false);
   const pendingSpawn = useRef(true);
+  /** A recycled car may only reappear where no player can see it. */
+  const needsCover = useRef(false);
   const retryAt = useRef(0);
   const watch = useRef({ x: initial.x, z: initial.z, seconds: 0 });
   const yieldToDriver = useRef({ until: 0 });
@@ -360,6 +375,11 @@ function VehicleController({
         retryAt.current = now + 0.5;
         return;
       }
+      if (needsCover.current && !unseen(start)) {
+        retryAt.current = now + 0.5;
+        return;
+      }
+      needsCover.current = false;
       rb.setTranslation({ x: start.x, y: 0, z: start.z }, true);
       lastYaw.current = vehicleYaw(start.dx, start.dz);
       rb.setRotation(
@@ -382,6 +402,7 @@ function VehicleController({
       if (!delivery && damage.power >= 0.7 && age >= 9000) {
         hide("RECOVERING");
         pendingSpawn.current = true;
+        needsCover.current = true;
         retryAt.current = now + 1.5;
         distance.current = circuit
           ? (distance.current + window.end / 2) % window.end
@@ -527,6 +548,7 @@ function VehicleController({
           );
         hide("RECOVERING");
         pendingSpawn.current = true;
+        needsCover.current = true;
         retryAt.current = now + 1;
         distance.current = anchors[0]?.d ?? 0;
         speed.current = 0;
@@ -554,21 +576,12 @@ function VehicleController({
       speed.current = 0;
       queueHold = true;
     } else distance.current = nextDistance;
-    const unseen = (d: number) => {
-      const p = samplePath(route.points, d);
-      for (const actor of trafficActors.values()) {
-        const a = actor.position();
-        if (a && Math.hypot(a.x - p.x, a.z - p.z) <= 160) return false;
-      }
-      for (const a of remoteStates.values())
-        if (Math.hypot(a.x - p.x, a.z - p.z) <= 160) return false;
-      return true;
-    };
+    const at = (d: number) => samplePath(route.points, d);
     const recycleEarly =
       !delivery &&
       distance.current >= window.end &&
-      unseen(distance.current) &&
-      unseen(window.start);
+      unseen(at(distance.current)) &&
+      unseen(at(window.start));
     if (distance.current >= total || recycleEarly) {
       if (circuit) {
         distance.current %= total;
@@ -580,8 +593,9 @@ function VehicleController({
         // Finite routes retire; repeating routes respawn only after clearance at their anchor.
         hide();
         pendingSpawn.current = true;
+        needsCover.current = true;
         retryAt.current = lane.loop ? now + 0.25 : Infinity;
-        distance.current = unseen(window.start) ? window.start : 0;
+        distance.current = unseen(at(window.start)) ? window.start : 0;
         speed.current = 0;
         return;
       }

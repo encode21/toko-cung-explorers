@@ -27,7 +27,7 @@ export type VehicleOffer = {
   replaces?: string | undefined;
 };
 
-// Public fleet models can be previewed even when no server catalog offers them for sale.
+// Stock colours for dealer (niaga) offers without their own colour.
 const FLEET_PREVIEWS = {
   "family-mpv": [CAR_BLUEPRINTS["family-mpv"].name, CAR_BLUEPRINTS["family-mpv"].color, "sahabat"],
   "luxury-van": ["Toyota Alphard 2025", "#f4f3ee", "ningrat"],
@@ -122,34 +122,6 @@ export function showroomVehicles(
             : undefined,
       slot: slot?.id,
       replaces: slot?.label,
-    });
-  }
-  for (const [model, [name, color, carId]] of Object.entries(FLEET_PREVIEWS)) {
-    if (!knownModel(model) || vehicles.some((v) => v.model === model)) continue;
-    vehicles.push({
-      id: `display:${model}`,
-      kind: "display",
-      model,
-      color,
-      name,
-      category: carId ? "Mobil" : "Armada kota",
-      image: vehicleThumbnail(model),
-      owned: false,
-    });
-  }
-  for (const [model, name, color] of [
-    ["bus", "Bus TransCung", "#0879dc"],
-    ["helicopter", "Helikopter", "#d9473f"],
-  ] as const) {
-    vehicles.push({
-      id: `display:${model}`,
-      kind: "display",
-      model,
-      color,
-      name,
-      category: "Transportasi umum",
-      image: vehicleThumbnail(model),
-      owned: false,
     });
   }
   if (quote) {

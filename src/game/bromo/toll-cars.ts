@@ -51,7 +51,7 @@ const stop = parkingStop(
 /** Seconds for the whole round trip including the parking stop. */
 export const TOLL_LOOP = 2 * OUTBOUND + stop.duration;
 
-const KINDS = ["family-mpv", "city-car", "sedan", "double-cabin", "family-mpv", "sport"] as const;
+const KINDS = ["family-mpv", "city-car", "sedan", "cung-raptor", "family-mpv", "sport"] as const;
 const PAINT = ["#eeeae4", "#d7604b", "#547faa", "#c1c5c8", "#2f3640", "#7fbfc7", "#e4ab47"];
 export const tollCars = (() => {
   const count = Math.floor(TOLL_LOOP / 13 / carBays.length) * carBays.length;
