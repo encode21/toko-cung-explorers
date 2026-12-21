@@ -1,10 +1,10 @@
 import { roadRoute } from "@/game/navigation/roads";
-import { JAKARTA_GROUND_ROADS } from "@/game/world/jakarta";
+import { JAKARTA_BLOCKS, JAKARTA_GROUND_ROADS, JAKARTA_SIDEWALKS } from "@/game/world/jakarta";
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
 import { useEffect, useRef, useState } from "react";
 import { ojekWaypoint, type OjekSpot } from "@/game/ojek/store";
 import { CITY_LAND } from "@/game/swimming/model";
-import { JAKARTA_LAND } from "@/game/world/expansion-plan";
+import { JAKARTA_LAND, playOutside } from "@/game/world/expansion-plan";
 import { surfaceContours } from "@/game/world/road-geometry";
 import { CITY_LAKE } from "@/game/world/expansion-plan";
 import { STORE, WAREHOUSE } from "@/game/world/layout";
@@ -89,11 +89,9 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
     return () => window.clearInterval(timer);
   }, []);
 
+  // The whole Jakarta mainland (Mampang to Monas), not only the old town around Toko Cung.
   const inCity =
-    Number.isFinite(player.x) &&
-    Number.isFinite(player.z) &&
-    Math.abs(player.x) <= 305 &&
-    Math.abs(player.z) <= 305;
+    Number.isFinite(player.x) && Number.isFinite(player.z) && playOutside(player.x, player.z) <= 0;
   const from = stage === "preview" && pickup ? pickup : player;
   const target = stage === "pickup" ? pickup : stage === "idle" ? undefined : dropoff;
   const route = inCity && target ? roadRoute(from, target) : [];
@@ -122,6 +120,9 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
     width: (bounds.maxX - bounds.minX) * scale,
     height: (bounds.maxZ - bounds.minZ) * scale,
   });
+  // Jakarta has ~1,600 blocks; draw only what falls inside this view.
+  const visible = (b: Bounds) =>
+    X(b.maxX) >= 0 && X(b.minX) <= WIDTH && Y(b.maxZ) >= 0 && Y(b.minZ) <= height;
   const showPin = (spot: OjekSpot) =>
     X(spot.x) > 12 && X(spot.x) < WIDTH - 12 && Y(spot.z) > 24 && Y(spot.z) < height - 4;
   const pin = (spot: OjekSpot, kind: "pickup" | "dropoff") => (
@@ -137,10 +138,10 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
     </g>
   );
   const description = !inCity
-    ? "Peta kota tersedia saat kamu berada di Mampang."
+    ? "Peta kota tersedia saat kamu berada di daratan Jakarta."
     : target
       ? `${stage === "pickup" ? "Menuju jemput" : "Menuju tujuan"}: ${target.name}. Garis putus-putus menunjukkan arah akses titik di luar jalan.`
-      : "Posisimu di Mampang. Jalan dan bangunan sesuai dunia permainan.";
+      : "Posisimu di Jakarta. Jalan dan bangunan sesuai dunia permainan.";
 
   return (
     <div
@@ -176,6 +177,9 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
         {SIDEWALKS.map((zone) => (
           <rect key={zone.id} {...rect(zone)} fill={MAP.walk} />
         ))}
+        {JAKARTA_SIDEWALKS.filter(visible).map((zone, i) => (
+          <rect key={"jakarta-walk-" + i} {...rect(zone)} fill={MAP.walk} />
+        ))}
         {[
           ...ROADS,
           ...JAKARTA_GROUND_ROADS.map(({ bounds }, i) => ({ ...bounds, id: "jakarta-" + i })),
@@ -204,6 +208,26 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
             height={lot.depth * scale}
             transform={`rotate(${(lot.rotation * 180) / Math.PI} ${X(lot.x)} ${Y(lot.z)})`}
             fill={lot.color}
+            stroke={MAP.buildingLine}
+            strokeWidth="0.7"
+            rx="1"
+          />
+        ))}
+        {JAKARTA_BLOCKS.filter((b) =>
+          visible({
+            minX: b.x - b.w / 2,
+            maxX: b.x + b.w / 2,
+            minZ: b.z - b.d / 2,
+            maxZ: b.z + b.d / 2,
+          }),
+        ).map((b) => (
+          <rect
+            key={b.id}
+            x={X(b.x - b.w / 2)}
+            y={Y(b.z - b.d / 2)}
+            width={b.w * scale}
+            height={b.d * scale}
+            fill={b.color}
             stroke={MAP.buildingLine}
             strokeWidth="0.7"
             rx="1"
@@ -247,7 +271,7 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
             </g>
           )}
       </svg>
-      <span className="ojek-map-name">Peta Mampang</span>
+      <span className="ojek-map-name">Peta Jakarta</span>
       <span className="ojek-map-north" aria-hidden="true">
         U<span />
       </span>
@@ -267,7 +291,7 @@ export function OjekRouteMap({ pickup: pickupStop, dropoff: dropoffStop, stage }
           )}
         </div>
       ) : !inCity ? (
-        <p className="ojek-map-unavailable">Peta tersedia di Mampang</p>
+        <p className="ojek-map-unavailable">Peta tersedia di daratan Jakarta</p>
       ) : null}
     </div>
   );

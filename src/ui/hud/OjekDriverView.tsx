@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Bike, Navigation, Power, Star } from "lucide-react";
 import { connectionId } from "@/net/channel-store";
 import { useMobility } from "@/game/mobility/store";
-import { bikeModel, vehicleFor } from "@/game/vehicles/model";
+import { vehicleFor } from "@/game/vehicles/model";
 import { ojekCommand, setOnBid, useOjek, type OjekSnapshot } from "@/game/ojek/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -32,10 +32,9 @@ export function OjekDriverView({
   const vehicles = useMobility((s) => s.vehicles);
   const leaving = useMobility((s) => s.vehicleLeaving);
   const vehicle = leaving ? undefined : vehicleFor(vehicles ?? [], connectionId);
+  // Motor or GoCar: the server checks the class, the app only needs the driver seat.
   const onBike =
-    !!vehicle &&
-    bikeModel(vehicle.model) &&
-    vehicle.occupants.some((s) => s.seat === 0 && s.connectionId === connectionId);
+    !!vehicle && vehicle.occupants.some((s) => s.seat === 0 && s.connectionId === connectionId);
   const aboard = !!vehicle?.occupants.some(
     (s) => s.seat !== 0 && s.status === "active" && s.connectionId !== connectionId,
   );
@@ -198,17 +197,17 @@ export function OjekDriverView({
                   {onBid
                     ? onBike
                       ? "Mencari order"
-                      : "Naik motor untuk narik"
+                      : "Kemudikan motor atau mobil"
                     : "Kamu sedang offline"}
                 </h3>
                 <span className="ojek-trip-count">{ojek.tripsThisHour} trip</span>
               </div>
               <p className="ojek-driver-hint">
                 {onBid
-                  ? "Tetap di atas motor. Tawaran baru akan muncul di sini; HP boleh ditutup."
+                  ? "Tetap di kursi pengemudi. Tawaran baru akan muncul di sini; HP boleh ditutup."
                   : onBike
                     ? "Siap jalan? Aktifkan untuk menerima tawaran penumpang."
-                    : "Naik motor terlebih dahulu, lalu aktifkan untuk menerima order."}
+                    : "Kemudikan motor atau mobil dulu, lalu aktifkan untuk menerima order."}
               </p>
               <button type="button" className="ojek-driver-motor" onClick={onOpenMotor}>
                 <Bike aria-hidden="true" />
