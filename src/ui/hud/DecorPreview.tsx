@@ -1,3 +1,24 @@
+import kantin from "@/assets/home-decor/kantin.webp";
+import sungkai from "@/assets/home-decor/sungkai.webp";
+import teluk from "@/assets/home-decor/teluk.webp";
+import puding from "@/assets/home-decor/puding.webp";
+import tulip from "@/assets/home-decor/tulip.webp";
+import espresso from "@/assets/home-decor/espresso.webp";
+import teras from "@/assets/home-decor/teras.webp";
+import halte from "@/assets/home-decor/halte.webp";
+import studio from "@/assets/home-decor/studio.webp";
+import melati from "@/assets/home-decor/melati.webp";
+import bara from "@/assets/home-decor/bara.webp";
+import pingu from "@/assets/home-decor/pingu.webp";
+import lumut from "@/assets/home-decor/lumut.webp";
+import kelopak from "@/assets/home-decor/kelopak.webp";
+import malam from "@/assets/home-decor/malam.webp";
+import kafe from "@/assets/home-decor/kafe.webp";
+import arang from "@/assets/home-decor/arang.webp";
+import ratih from "@/assets/home-decor/ratih.webp";
+import chester from "@/assets/home-decor/chester.webp";
+import rotan from "@/assets/home-decor/rotan.webp";
+import pantry from "@/assets/home-decor/pantry.webp";
 import bed from "@/assets/home-decor/bed.webp";
 import wardrobe from "@/assets/home-decor/wardrobe.webp";
 import sofa from "@/assets/home-decor/sofa.webp";
@@ -28,6 +49,27 @@ const previews: Readonly<Record<string, string>> = {
   computer,
   lounge,
   bench,
+  kantin,
+  sungkai,
+  teluk,
+  puding,
+  tulip,
+  espresso,
+  teras,
+  halte,
+  studio,
+  melati,
+  bara,
+  pingu,
+  lumut,
+  kelopak,
+  malam,
+  kafe,
+  arang,
+  ratih,
+  chester,
+  rotan,
+  pantry,
   table,
   bookcase,
   coffee,

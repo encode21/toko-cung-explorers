@@ -55,6 +55,7 @@ export const JOURNAL_LABEL: Record<string, string> = {
   OJEK_PAY: "Ongkos ojek ditahan",
   PASAR: "Belanja di pasar",
   COSMETIC: "Belanja penampilan",
+  HOME_DECOR: "Belanja perabot rumah",
   KEBUN: "Toko Benih & Panen",
   KOMODITAS_BELI: "Beli komoditas",
   KOMODITAS_JUAL: "Jual komoditas",

@@ -1,5 +1,14 @@
 import { useLayoutEffect, useEffect, useRef, useState, type PointerEvent } from "react";
-import { Archive, ArrowDown, ArrowUp, LocateFixed, Move, RotateCcw, RotateCw } from "lucide-react";
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  LocateFixed,
+  Move,
+  RotateCcw,
+  RotateCw,
+  Trash2,
+} from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useControls } from "@/game/player/control-state";
 import { homeRoom } from "@/game/home/model";
@@ -29,8 +38,10 @@ function Handles({ item }: { item: Placement }) {
   const { level, floor, placements } = useHomeDesign();
   const view = editView(level, floor, frame);
   const [x, y] = view.center(item);
-  const vertical = clamp(frame.height * 0.119, 44, 85);
-  const horizontal = vertical * 1.35;
+  const vertical = item.pending
+    ? clamp(frame.height * 0.18, 52, 128)
+    : clamp(frame.height * 0.119, 44, 85);
+  const horizontal = Math.min(vertical * 1.35, Math.max(48, frame.width / 2 - 76));
   const canStore = !homeItem(item.itemId)?.builtin && placements.some((p) => p.id === item.id);
   const closeToEdge =
     x < frame.left || x > frame.left + frame.width || y < frame.top || y > frame.top + frame.height;
@@ -44,18 +55,18 @@ function Handles({ item }: { item: Placement }) {
     <div
       className="house-handles"
       style={{
-        left: clamp(x - frame.left, horizontal + 76, frame.width - horizontal - 86),
+        left: clamp(x - frame.left, horizontal + 76, frame.width - horizontal - 76),
         top: clamp(y - frame.top, vertical + 77, frame.height - vertical - 78),
       }}
     >
       {canStore && (
         <GameIconButton
-          label="Simpan ke inventori"
+          label={item.pending ? "Hapus dari keranjang" : "Simpan ke inventori"}
           className="house-pack"
           style={{ top: -vertical }}
           onClick={storePiece}
         >
-          <Archive />
+          {item.pending ? <Trash2 /> : <Archive />}
         </GameIconButton>
       )}
       {item.wall ? (
@@ -141,13 +152,15 @@ export function RoomInput() {
   }, [panel]);
   useLayoutEffect(resetCamera, [floor, level]);
   const preview = panel ? moving?.itemId : null;
+  const canEdit = !panel || (panel === "shop" && !!moving);
   useLayoutEffect(() => {
     if (panel || lastPanel.current) resetCamera();
     lastPanel.current = panel;
   }, [panel, preview]);
 
   function down(e: PointerEvent<HTMLDivElement>) {
-    if (panel || busy || !ready || conflict || error || (e.button !== 0 && e.button !== 2)) return;
+    if (!canEdit || busy || !ready || conflict || error || (e.button !== 0 && e.button !== 2))
+      return;
     const button = (e.target as Element).closest("button");
     if (button && !button.hasAttribute("data-move-handle")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -212,10 +225,10 @@ export function RoomInput() {
       onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
       onWheel={(e) => {
-        if (!panel) zoomTo(useEditView.getState().zoom * Math.exp(-e.deltaY * 0.0015));
+        if (canEdit) zoomTo(useEditView.getState().zoom * Math.exp(-e.deltaY * 0.0015));
       }}
     >
-      {!panel && moving && !busy && <Handles item={moving} />}
+      {canEdit && moving && !busy && <Handles item={moving} />}
     </div>
   );
 }

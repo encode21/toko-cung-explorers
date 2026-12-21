@@ -91,16 +91,34 @@ try {
             wall: "plaster",
             flooring: "oak",
             placements: catalog.initial,
-            balance: 1200,
+            kas: { cash: 1200000, savings: 0 },
           };
           window.homeTransport = async (cmd) => {
-            if (cmd.action === "buy") {
-              if (cmd.expectedPrice !== snap.prices[cmd.itemId] || cmd.expectedPrice > snap.balance)
-                throw Error("Invalid debit");
-              snap.balance -= cmd.expectedPrice;
-              snap.owned[cmd.itemId] = (snap.owned[cmd.itemId] ?? 0) + 1;
-            } else if (cmd.action === "save") {
+            if (cmd.action === "checkout" || cmd.action === "save") {
               if (cmd.revision !== snap.revision) throw Error("Stale revision");
+              if (cmd.placements.some((p) => "pending" in p || p.id === "preview"))
+                throw Error("Uncommitted placement metadata");
+              if (cmd.action === "checkout") {
+                const total = cmd.items.reduce(
+                  (sum, line) => sum + line.expectedPrice * line.quantity,
+                  0,
+                );
+                if (
+                  cmd.wallet !== "cash" ||
+                  total > snap.kas.cash ||
+                  !cmd.items.length ||
+                  cmd.items.some(
+                    (line) =>
+                      line.expectedPrice !== snap.prices[line.itemId] ||
+                      !Number.isInteger(line.quantity) ||
+                      !line.requestId,
+                  )
+                )
+                  throw Error("Invalid debit");
+                snap.kas.cash -= total;
+                for (const line of cmd.items)
+                  snap.owned[line.itemId] = (snap.owned[line.itemId] ?? 0) + line.quantity;
+              }
               Object.assign(snap, {
                 wall: cmd.wall,
                 flooring: cmd.flooring,
@@ -250,7 +268,136 @@ try {
         true,
       );
       await press("Toko Perabot");
+      assert.equal(await page.evaluate(() => window.design.getState().moving), null);
+      const prices = page.locator(".house-items .house-price");
+      assert.equal(await button("Kursi Kantin").locator(".house-price").innerText(), "38.000");
+      assert.ok(
+        await prices.evaluateAll((nodes) =>
+          nodes.every(
+            (el) =>
+              !el.textContent.includes("Rp") &&
+              el.querySelector("svg") &&
+              el.getBoundingClientRect().width <=
+                el.closest("button").getBoundingClientRect().width,
+          ),
+        ),
+        "catalogue prices fit inside each card with a cash icon",
+      );
       await shot("toko");
+      if (touch) {
+        const list = await page.locator(".house-results").boundingBox();
+        const session = await page.context().newCDPSession(page);
+        const swipe = async (type, fraction) =>
+          session.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints:
+              type === "touchEnd"
+                ? []
+                : [{ x: list.x + list.width * 0.4, y: list.y + list.height * fraction }],
+          });
+        await swipe("touchStart", 0.93);
+        for (let step = 1; step <= 8; step++) await swipe("touchMove", 0.93 - step * 0.1);
+        await swipe("touchEnd");
+        await session.detach();
+        await page.waitForFunction(() => document.querySelector(".house-results").scrollTop > 0);
+      }
+      await press("Sofa Ratih");
+      assert.ok(await page.locator(".house-results").evaluate((el) => el.scrollTop > 0));
+      await page.getByLabel("Filter tier").selectOption("epic");
+      assert.equal(await button("Kursi Kantin").count(), 0);
+      await press("Sofa Ratih");
+      await shot("epik");
+      await press("Meja");
+      await press("Meja Bistro");
+      await press("Dapur");
+      await press("Kabinet Dapur");
+      await press("Wastafel");
+      await press("Naikkan");
+      await press("Pindah dinding");
+      await shot("toko-wastafel");
+      const nextWall = await button("Pindah dinding").boundingBox();
+      for (const label of ["Turunkan", "Naikkan", "Geser barang"]) {
+        const control = await button(label).boundingBox();
+        assert.ok(
+          control.y + control.height <= nextWall.y,
+          label + " must stay clear of wall navigation",
+        );
+      }
+      const wallPreview = await page.evaluate(() => window.design.getState().moving);
+      assert.equal(wallPreview.pending, true);
+      assert.notEqual(wallPreview.wall, "back");
+      await press("Pasang");
+      await press("Urungkan");
+      assert.equal(await page.locator(".house-cart").count(), 0);
+      await press("Toko Perabot");
+      await press("Kursi & Sofa");
+      await press("Kursi Kantin");
+      const selected = await page.evaluate(() => window.design.getState().moving);
+      assert.equal(selected.itemId, "kantin");
+      await page.waitForFunction(
+        (id) => !!window.homeScene.getObjectByName("HomeItem-" + id),
+        selected.id,
+      );
+      const assertWhite = async (target) => {
+        assert.equal(
+          await target.evaluate((el) => getComputedStyle(el).color),
+          "rgb(255, 255, 255)",
+        );
+      };
+      await assertWhite(button("Pasang"));
+      await shot("pilih-kursi");
+      // Real touch and mouse drags in the portion of the 3D room next to the shop.
+      const grip = await button("Geser barang").boundingBox();
+      const x = grip.x + grip.width / 2,
+        y = grip.y + grip.height / 2;
+      const dx = -Math.round(height * 0.09);
+      if (touch) {
+        const session = await page.context().newCDPSession(page);
+        for (const [type, offset] of [
+          ["touchStart", 0],
+          ["touchMove", dx / 2],
+          ["touchMove", dx],
+          ["touchEnd", dx],
+        ])
+          await session.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints: type === "touchEnd" ? [] : [{ x: x + offset, y }],
+          });
+        await session.detach();
+      } else {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + dx, y, { steps: 4 });
+        await page.mouse.up();
+      }
+      await press("Putar kanan");
+      const shifted = await page.evaluate(() => window.design.getState().moving);
+      assert.notEqual(shifted.x, selected.x);
+      assert.equal(shifted.rotation, (selected.rotation + 3) % 4);
+      assert.equal(await page.evaluate(() => window.design.getState().panel), "shop");
+      await shot("geser-kursi");
+      await press("Pasang");
+      const cart = page.locator(".house-cart");
+      const buy = async () => (touch ? cart.tap() : cart.click());
+      await assertWhite(cart);
+      assert.match(await cart.innerText(), /38\.000/);
+      await press("Toko Perabot");
+      await press("Kursi Kantin");
+      await press("Pasang");
+      assert.equal(await cart.locator(".house-price").innerText(), "76.000");
+      assert.equal(await cart.locator(".house-cart-count").innerText(), "2");
+      assert.equal(await page.evaluate(() => window.design.getState().kas.cash), 1200000);
+      await shot("keranjang");
+      await buy();
+      await assertWhite(button("Konfirmasi beli"));
+      assert.doesNotMatch(await page.locator(".house-order-lines").innerText(), /Rp/);
+      await shot("konfirmasi-kursi");
+      await press("Batal");
+      assert.equal(await page.evaluate(() => window.design.getState().owned.kantin ?? 0), 0);
+      await press("Keluar tanpa menyimpan");
+      await press("Lanjut atur");
+      assert.equal(await cart.locator(".house-cart-count").innerText(), "2");
+      await press("Toko Perabot");
       await press("Dinding");
       await press("Hijau Sage");
       assert.equal(await page.evaluate(() => window.design.getState().previewWall), "sage");
@@ -262,22 +409,46 @@ try {
       await press("Lantai");
       await press("Ubin Catur");
       await shot("lantai");
-      await press("Beli");
-      await shot("konfirmasi");
-      await press("Konfirmasi beli");
-      await button("Selesai").waitFor();
+      await press("Pakai");
+      assert.equal(await cart.locator(".house-cart-count").innerText(), "3");
+      assert.match(await cart.innerText(), /166\.000/);
       if (level >= 4) await press("Lt. 2");
       await press("Toko Perabot");
       await press("Elektronik");
       await press("Kulkas Mint");
-      await press("Beli");
-      await press("Konfirmasi beli");
+      await press("Tutup katalog");
       await press("Pasang");
       if (level >= 4) await shot("lantai-atas");
+      assert.equal(await cart.locator(".house-cart-count").innerText(), "4");
+      assert.match(await cart.innerText(), /356\.000/);
+      await shot("keranjang-lengkap");
+      await press("Selesai");
+      await shot("konfirmasi");
+      const summary = await page.locator(".house-order-total").boundingBox();
+      const footer = await page.locator(".house-dialog .game-panel-footer").boundingBox();
+      assert.ok(
+        summary.y + summary.height < footer.y,
+        "the total is visible above the checkout buttons",
+      );
+      await press("Hapus Kulkas Mint");
+      assert.equal(await cart.locator(".house-cart-count").innerText(), "3");
+      await press("Urungkan");
+      await buy();
+      await press("Konfirmasi beli");
+      await button("Selesai").waitFor();
+      assert.equal(await cart.count(), 0);
+      assert.equal(await page.evaluate(() => window.snap.owned.kantin), 2);
+      assert.equal(await page.evaluate(() => window.snap.revision), 1);
+      const paid = await page.evaluate(
+        (id) => window.snap.placements.find((p) => p.id === id),
+        selected.id,
+      );
+      delete shifted.pending;
+      assert.deepEqual(paid, shifted);
       await press("Selesai");
       await button("Atur rumah").waitFor();
       const snap = await page.evaluate(() => window.snap);
-      assert.equal(snap.balance, 920);
+      assert.equal(snap.kas.cash, 844000);
       assert.deepEqual(
         snap.placements.find((p) => p.itemId === "towel"),
         rack,
@@ -331,7 +502,7 @@ try {
         assert.equal(beds.length, 1);
         assert.equal(beds[0].floor, 1);
         assert.equal(beds[0].rotation, 3);
-        assert.equal(await page.evaluate(() => window.snap.balance), 920);
+        assert.equal(await page.evaluate(() => window.snap.kas.cash), 844000);
       } else {
         await press("Batal");
         await press("Selesai");

@@ -1,3 +1,4 @@
+import { homeItem } from "@/game/home/design";
 import { JOURNAL_LABEL } from "@/game/warung/journal";
 import { KasbonCard } from "@/game/gang/GangEconomyCards";
 import { canFundWholesale, isCashMovement } from "@/game/gang/economy";
@@ -143,6 +144,10 @@ export function JournalList({
           ? isCashMovement(j) && j.amount > 0
           : true,
     );
+  const journalItem = (type: string, id: string) =>
+    type === "HOME_DECOR"
+      ? (homeItem(id)?.label ?? id)
+      : (staffData?.staff.find((entry) => entry.kind === id)?.name ?? itemName(data.catalog, id));
   const more = own ? own.more : filter === "all" && data.journal.length >= 30;
   if (entries.length === 0)
     return <p className="warung-hint">Belum ada catatan untuk filter ini.</p>;
@@ -158,9 +163,7 @@ export function JournalList({
                 j.label ??
                 JOURNAL_LABEL[j.type] ??
                 j.type}
-              {withItems && j.itemId
-                ? ` · ${staffData?.staff.find((e) => e.kind === j.itemId)?.name ?? itemName(data.catalog, j.itemId)} ×${j.qty}`
-                : ""}
+              {withItems && j.itemId ? ` · ${journalItem(j.type, j.itemId)} ×${j.qty}` : ""}
               {withTime && Number.isFinite(Date.parse(j.at)) && (
                 <time dateTime={j.at}>{journalTime.format(Date.parse(j.at))} WIB</time>
               )}

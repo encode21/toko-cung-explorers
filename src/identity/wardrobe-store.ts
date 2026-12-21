@@ -1,14 +1,12 @@
 import { create } from "zustand";
 import { worldRequest } from "@/services/world/client";
 import { useProfile } from "./profile-store";
-import { useWarung } from "@/game/warung/store";
-import { useOjek } from "@/game/ojek/store";
-import { useUsaha } from "@/game/usaha/store";
+import { publishKas, type KasSnapshot } from "@/game/warung/publish-kas";
 import type { WardrobeItem } from "./wardrobe";
 export interface WardrobeSnapshot {
   catalog: WardrobeItem[];
   owned: string[];
-  kas: { cash: number | null; savings: number };
+  kas: KasSnapshot;
 }
 interface WardrobeState extends Omit<WardrobeSnapshot, "kas"> {
   kas: WardrobeSnapshot["kas"] | null;
@@ -20,24 +18,6 @@ interface WardrobeState extends Omit<WardrobeSnapshot, "kas"> {
   buy: (item: WardrobeItem, requestId: string) => Promise<boolean>;
 }
 let generation = 0;
-function publish({ cash, savings }: WardrobeSnapshot["kas"]) {
-  useWarung.setState(({ data }) =>
-    data
-      ? {
-          data: {
-            ...data,
-            savings,
-            warung: data.warung && cash !== null ? { ...data.warung, cash } : data.warung,
-          },
-        }
-      : {},
-  );
-  useOjek.setState(({ data }) =>
-    data ? { data: { ...data, ojek: { ...data.ojek, cash, savings } } } : {},
-  );
-  if (cash !== null)
-    useUsaha.setState(({ data }) => (data ? { data: { ...data, kas: cash } } : {}));
-}
 export const useWardrobe = create<WardrobeState>((set, get) => ({
   catalog: [],
   owned: [],
@@ -59,7 +39,7 @@ export const useWardrobe = create<WardrobeState>((set, get) => ({
       if (ticket !== generation || account !== useProfile.getState().profile?.id) return;
       if (!kas) throw new Error("Pembayaran Kas belum tersedia.");
       set({ catalog, owned, kas, loading: false });
-      publish(kas);
+      publishKas(kas);
     } catch (e) {
       if (ticket === generation)
         set({ loading: false, error: e instanceof Error ? e.message : "Katalog belum tersedia." });
@@ -79,7 +59,7 @@ export const useWardrobe = create<WardrobeState>((set, get) => ({
       });
       if (account !== useProfile.getState().profile?.id) return false;
       set({ ...snapshot, loading: false });
-      publish(snapshot.kas);
+      publishKas(snapshot.kas);
       return true;
     } catch (e) {
       if (account !== useProfile.getState().profile?.id) return false;

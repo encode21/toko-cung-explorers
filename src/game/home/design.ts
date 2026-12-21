@@ -1,3 +1,4 @@
+import type { KasSnapshot } from "../warung/publish-kas";
 import catalog from "./decor.json" with { type: "json" };
 import { HOME_ORIGIN, homeRoom } from "./model.ts";
 import { loftPlan } from "./loft-rooms.ts";
@@ -12,6 +13,8 @@ export type Placement = {
   z: number;
   rotation: number;
   floor: 0 | 1;
+  /** Local shop preview or unpaid placement. Never part of the wire layout. */
+  pending?: true;
   wall?: HomeWall;
   /** Height of the object's bottom above its storey, only for mounted objects. */
   height?: number;
@@ -22,11 +25,13 @@ export type HomeSnapshot = Layout & {
   revision: number;
   owned: Record<string, number>;
   prices: Record<string, number>;
-  balance: number;
+  kas: KasSnapshot;
 };
 export const HOME_ITEMS = catalog.items;
 export type HomeItem = (typeof HOME_ITEMS)[number];
-export const homeItem = (id: string) => HOME_ITEMS.find((item) => item.id === id);
+// Placement search checks the catalog for every occupied footprint.
+const byId = new Map(HOME_ITEMS.map((item) => [item.id, item]));
+export const homeItem = (id: string) => byId.get(id);
 export const isWallItem = (id: string) => homeItem(id)?.mount === "wall";
 export const STARTER_LAYOUT: Layout = {
   wall: "plaster",
@@ -38,7 +43,31 @@ export const BUILTINS = STARTER_LAYOUT.placements.filter((p) => homeItem(p.itemI
 export const MAX_PLACEMENTS = 50 + BUILTINS.length;
 export const snap = (n: number) => Math.round(n * 10) / 10;
 export function inStorage(design: Layout & Pick<HomeSnapshot, "owned">, itemId: string) {
-  return (design.owned[itemId] ?? 0) - design.placements.filter((p) => p.itemId === itemId).length;
+  return (
+    (design.owned[itemId] ?? 0) -
+    design.placements.filter((p) => !p.pending && p.itemId === itemId).length
+  );
+}
+
+/** Only pieces placed from the shop cost money. Owned spares stay in storage. */
+export function homeCart(s: Layout & Pick<HomeSnapshot, "owned" | "prices">) {
+  const counts = new Map<string, number>();
+  for (const p of s.placements) {
+    if (p.pending) counts.set(p.itemId, (counts.get(p.itemId) ?? 0) + 1);
+  }
+  for (const id of [s.wall, s.flooring]) {
+    if (!s.owned[id]) counts.set(id, 1);
+  }
+  const lines = Array.from(counts, ([itemId, quantity]) => ({
+    itemId,
+    quantity,
+    expectedPrice: s.prices[itemId] ?? 0,
+  }));
+  return {
+    lines,
+    count: lines.reduce((sum, line) => sum + line.quantity, 0),
+    total: lines.reduce((sum, line) => sum + line.quantity * line.expectedPrice, 0),
+  };
 }
 
 export function footprint(p: Placement): [number, number, number] {
@@ -147,6 +176,34 @@ export function reservedSpace(level: number, floor: 0 | 1): Rect[] {
   return protectedAreas;
 }
 
+function fitsAccess(area: Rect, level: number, floor: 0 | 1, reserved: Rect[]) {
+  const [x, z, w, d] = area;
+  const bounds = floorArea(level, floor);
+  return (
+    Math.abs(x) + w / 2 <= bounds.w / 2 - EDGE + EPS &&
+    z - d / 2 >= bounds.back + EDGE - EPS &&
+    z + d / 2 <= bounds.front - EDGE + EPS &&
+    !reserved.some((obstacle) => overlaps(area, obstacle))
+  );
+}
+
+// Legacy armchairs and loveseats can face an obstruction. Preserve their saved positions
+// and only offer sitting where the avatar has room to get up again.
+export function freeSeatExit(
+  point: readonly number[],
+  floor: 0 | 1,
+  level: number,
+  placements: readonly Placement[],
+) {
+  const area: Rect = [point[0]! - HOME_ORIGIN[0], point[2]! - HOME_ORIGIN[2], 0.84, 0.84];
+  if (!fitsAccess(area, level, floor, reservedSpace(level, floor))) return false;
+  return !placements.some((p) => {
+    if (p.floor !== floor || (p.height ?? 0) >= 1.66 || !homeItem(p.itemId)?.size) return false;
+    const [w, d] = footprint(p);
+    return overlaps(area, [p.x, p.z, w, d]);
+  });
+}
+
 export function blockedByPlayer(p: Placement, player: readonly number[], level: number) {
   const [w, d, h] = footprint(p);
   const y = floorArea(level, p.floor).y + (p.height ?? 0);
@@ -200,16 +257,7 @@ export function placementIssue(
   if (reserved.some((area) => overlaps(bounds, area))) return "Sisakan ruang untuk akses jalan.";
   const access = homeAccess(p);
   const blocked = "Sisakan ruang untuk menggunakan perabot.";
-  for (const area of access) {
-    const [x, z, aw, ad] = area;
-    if (
-      Math.abs(x) + aw / 2 > w / 2 - EDGE + EPS ||
-      z - ad / 2 < back + EDGE - EPS ||
-      z + ad / 2 > front - EDGE + EPS ||
-      reserved.some((obstacle) => overlaps(area, obstacle))
-    )
-      return blocked;
-  }
+  if (access.some((area) => !fitsAccess(area, level, p.floor, reserved))) return blocked;
   const bottom = p.height ?? 0;
   for (const other of placements) {
     if (p.id === other.id) continue;

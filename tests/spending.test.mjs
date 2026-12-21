@@ -21,3 +21,13 @@ test("an incomplete breakdown never guesses a fine or changes the confirmed tota
   assert.equal(receipts[0].amount, 64500);
   assert.match(receipts[0].reason, /Catatan kas/);
 });
+
+test("decor purchases show the cash or savings receipt once for the whole order", () => {
+  for (const wallet of ["cash", "savings"]) {
+    useSpending.setState({ pending: [] });
+    showDebits(wallet, 76000, "HOME_DECOR=76000");
+    assert.deepEqual(useSpending.getState().pending, [
+      { wallet, amount: 76000, reason: "Belanja perabot rumah" },
+    ]);
+  }
+});

@@ -1,20 +1,6 @@
-import type { AssetPart, Finish, Shape } from "@/game/assets/parts";
-
-type Vec3 = AssetPart["p"];
-type Rotation = Pick<AssetPart, "rx" | "ry" | "rz">;
-
-// In metres, with the base at y=0 and front facing +Z. Wall mounts touch z=-depth/2.
-// The catalogue renderer uses these same parts, including their local rotations.
-function part(
-  p: Vec3,
-  s: Vec3,
-  color: string,
-  finish: Finish = "wood",
-  shape: Shape = "bevel",
-  rotation?: Rotation,
-): AssetPart {
-  return { p, s, color, finish, shape, ...rotation };
-}
+import type { AssetPart } from "@/game/assets/parts";
+import { part } from "./decor-part";
+import { seatingParts } from "./seating-parts";
 
 const sides = [-1, 1];
 const front = { rx: Math.PI / 2 };
@@ -415,6 +401,17 @@ const painting = [
 ];
 
 export const decorParts: Readonly<Record<string, AssetPart[]>> = {
+  ...seatingParts,
+  pantry: [
+    part([0, 0.06, 0], [1.34, 0.12, 0.58], deepOak),
+    part([0, 0.47, -0.03], [1.45, 0.76, 0.59], "#48695e"),
+    part([0, 0.87, 0], [1.49, 0.1, 0.69], ivory, "terrazzo"),
+    ...sides.flatMap((x) => [
+      part([x * 0.36, 0.47, 0.27], [0.695, 0.7, 0.06], seaGlass),
+      part([x * 0.36, 0.47, 0.307], [0.58, 0.59, 0.02], "#67938a"),
+      part([x * 0.09, 0.65, 0.328], [0.03, 0.17, 0.036], brass, "metal"),
+    ]),
+  ],
   lounge: seating(false),
   bench: seating(true),
   table,

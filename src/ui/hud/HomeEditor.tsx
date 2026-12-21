@@ -5,8 +5,9 @@ import { useGame } from "@/state/game-store";
 import { usePulang } from "@/game/prolog/pulang/steps";
 import { useHome } from "@/game/home/store";
 import { homeRoom } from "@/game/home/model";
-import { homeItem, MAX_PLACEMENTS } from "@/game/home/design";
+import { homeCart, homeItem, MAX_PLACEMENTS } from "@/game/home/design";
 import {
+  applyShopFinish,
   beginDesign,
   changeFloor,
   commitPiece,
@@ -26,7 +27,8 @@ import {
 import { focusItem, focusRoom, zoomTo, useEditView } from "@/game/home/edit-view";
 import { RoomInput, RoomJoystick } from "./HomeRoomInput";
 import { GameButton, GameIconButton, GameModal, useGamePanelLock } from "@/ui/game-ui/GamePanel";
-import { HomeCatalog } from "./HomeCatalog";
+import { HomeCatalog, Product, Tier } from "./HomeCatalog";
+import { HomeCartButton, HomeOrder } from "./HomeCart";
 import { DecorPreview } from "./DecorPreview";
 import "./home-editor.css";
 
@@ -82,9 +84,45 @@ export function HomeEditShortcut() {
   );
 }
 
+function SelectionTip() {
+  const s = useHomeDesign();
+  const { moving, previewFloor, previewWall, panel } = s;
+  const item = homeItem(moving?.itemId ?? previewFloor ?? previewWall ?? "");
+  if (!item) return null;
+  const unavailable = panel === "shop" && (moving || !s.owned[item.id]) && !s.prices[item.id];
+  const warning = unavailable ? "Harga belum tersedia." : placementWarning(s);
+  return (
+    <div className="house-item-tip" data-invalid={!!warning} role="status">
+      <div className="house-sample" data-tier={item.tier}>
+        <Product item={item} />
+      </div>
+      <div>
+        <strong>{item.label}</strong>
+        <span>
+          {warning ||
+            (moving?.wall
+              ? "Dinding · Tinggi " + (moving.height ?? 0).toLocaleString("id-ID") + " m"
+              : moving
+                ? "Lantai · Seret untuk menggeser"
+                : "Seluruh rumah")}
+        </span>
+        {panel === "shop" && !warning && (
+          <div className="house-item-details">
+            <Tier item={item} />
+            {item.seats && <b>{item.seats.length} orang</b>}
+            {item.description && <p>{item.description}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function EditControls() {
   const s = useHomeDesign();
   const { moving, busy } = s;
+  const finish = s.previewWall ?? s.previewFloor;
+  const used = finish === s.wall || finish === s.flooring;
   const warning = placementWarning(s);
   const zoom = useEditView((v) => v.zoom);
   if (s.busy || !s.ready || s.conflict || s.error)
@@ -114,7 +152,7 @@ function EditControls() {
     );
   return (
     <>
-      {!moving && (
+      {!s.panel && !moving && (
         <div className="house-actions">
           <button onClick={() => openCatalog("inventory")}>
             <svg viewBox="0 0 64 58" aria-hidden>
@@ -138,52 +176,45 @@ function EditControls() {
           </button>
         </div>
       )}
-      <RoomJoystick />
-      <div className="house-scale">
-        <GameIconButton
-          label="Pusatkan kamera"
-          onClick={() =>
-            moving ? focusItem(moving) : focusRoom(s.level, s.floor, useGame.getState().playerPos)
-          }
-        >
-          <LocateFixed />
-        </GameIconButton>
-        {moving?.wall && (
-          <button
-            className="house-next-wall"
-            onClick={() => {
-              nextWall();
-              focusItem(useHomeDesign.getState().moving!);
-            }}
-          >
-            Pindah
-            <br />
-            dinding
-          </button>
-        )}
-        <div className="house-zoom">
-          <GameIconButton
-            label="Perbesar"
-            disabled={zoom >= 2.5}
-            onClick={() => zoomTo(zoom + 0.25)}
-          >
-            <Plus />
-          </GameIconButton>
-          <GameIconButton
-            label="Perkecil"
-            disabled={zoom <= 0.65}
-            onClick={() => zoomTo(zoom - 0.25)}
-          >
-            <Minus />
-          </GameIconButton>
-        </div>
-        {!moving && (
-          <GameIconButton label="Urungkan" disabled={!s.history.length} onClick={undoDesign}>
-            <Undo2 />
-          </GameIconButton>
-        )}
-      </div>
-      {moving ? (
+      {!finish && (
+        <>
+          <RoomJoystick />
+          <div className="house-scale">
+            <GameIconButton
+              label="Pusatkan kamera"
+              onClick={() =>
+                moving
+                  ? focusItem(moving)
+                  : focusRoom(s.level, s.floor, useGame.getState().playerPos)
+              }
+            >
+              <LocateFixed />
+            </GameIconButton>
+            <div className="house-zoom">
+              <GameIconButton
+                label="Perbesar"
+                disabled={zoom >= 2.5}
+                onClick={() => zoomTo(zoom + 0.25)}
+              >
+                <Plus />
+              </GameIconButton>
+              <GameIconButton
+                label="Perkecil"
+                disabled={zoom <= 0.65}
+                onClick={() => zoomTo(zoom - 0.25)}
+              >
+                <Minus />
+              </GameIconButton>
+            </div>
+            {!moving && (
+              <GameIconButton label="Urungkan" disabled={!s.history.length} onClick={undoDesign}>
+                <Undo2 />
+              </GameIconButton>
+            )}
+          </div>
+        </>
+      )}
+      {moving || finish ? (
         <div className="house-move">
           <div className="house-move-buttons">
             <GameIconButton
@@ -193,9 +224,31 @@ function EditControls() {
             >
               <X />
             </GameIconButton>
-            <GameButton className="house-primary" disabled={!!warning} onClick={commitPiece}>
+            {moving?.wall && (
+              <button
+                className="house-next-wall"
+                onClick={() => {
+                  nextWall();
+                  focusItem(useHomeDesign.getState().moving!);
+                }}
+              >
+                Pindah
+                <br />
+                dinding
+              </button>
+            )}
+            <GameButton
+              className="house-primary"
+              disabled={
+                !!warning ||
+                used ||
+                (!!moving?.pending && !s.prices[moving.itemId]) ||
+                (!!finish && !s.owned[finish] && !s.prices[finish])
+              }
+              onClick={finish ? applyShopFinish : commitPiece}
+            >
               <Check size={20} />
-              Pasang
+              {used ? "Dipakai" : finish ? "Pakai" : "Pasang"}
             </GameButton>
           </div>
         </div>
@@ -217,6 +270,16 @@ function Editor() {
   const room = homeRoom(s.level);
   const warning = placementWarning(s);
   const [discard, setDiscard] = useState(false);
+  const [review, setReview] = useState<"buy" | "finish" | null>(null);
+  const cart = homeCart(s);
+  const showCart = s.ready && !!cart.count && !s.panel && !s.moving && !s.busy && !s.conflict;
+  const selected = s.panel !== "inventory" && !!(s.moving || s.previewWall || s.previewFloor);
+  function done() {
+    if (!s.ready) return stopDesign();
+    if (s.moving && !commitPiece()) return;
+    if (homeCart(useHomeDesign.getState()).count) setReview("finish");
+    else void finishDesign();
+  }
   const exit = () => (designChanged(useHomeDesign.getState()) ? setDiscard(true) : stopDesign());
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -230,7 +293,12 @@ function Editor() {
         else exit();
         return;
       }
-      if (state.panel || !state.moving) return;
+      if (
+        state.panel === "inventory" ||
+        !state.moving ||
+        (event.target as HTMLElement).closest?.("select")
+      )
+        return;
       const { x, z } = state.moving;
       const step = event.shiftKey ? 0.5 : 0.1;
       switch (event.key) {
@@ -279,50 +347,42 @@ function Editor() {
     >
       <section className="house-stage">
         <RoomInput />
-        <div className="house-toolbar">
-          {s.moving && !s.panel ? (
-            <div className="house-item-tip" data-invalid={!!warning} role="status">
-              <DecorPreview itemId={s.moving.itemId} />
-              <div>
-                <strong>{homeItem(s.moving.itemId)?.label}</strong>
-                <span>
-                  {warning ||
-                    (s.moving.wall
-                      ? "Dinding · Tinggi " + (s.moving.height ?? 0).toLocaleString("id-ID") + " m"
-                      : "Lantai · Seret untuk menggeser")}
-                </span>
+        <div className="house-toolbar" data-cart={showCart}>
+          <div className="house-location">
+            {selected ? (
+              <SelectionTip />
+            ) : (
+              <div className="house-title">
+                <House aria-hidden />
+                <div>
+                  <strong>Rumah Lv. {s.level}</strong>
+                  <small>
+                    {room.w} × {room.d} m · Plafon {room.h.toLocaleString("id-ID")} m
+                  </small>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="house-title">
-              <House aria-hidden />
-              <div>
-                <strong>Rumah Lv. {s.level}</strong>
-                <small>
-                  {room.w} × {room.d} m · Plafon {room.h.toLocaleString("id-ID")} m
-                </small>
+            )}
+            {!s.panel && room.loft && (
+              <div className="house-storeys" aria-label="Pilih lantai">
+                {([0, 1] as const).map((f) => (
+                  <button
+                    key={f}
+                    disabled={s.busy || s.conflict}
+                    aria-pressed={s.floor === f}
+                    onClick={() => changeFloor(f)}
+                  >
+                    Lt. {f + 1}
+                  </button>
+                ))}
               </div>
-            </div>
-          )}
-          {!s.panel && room.loft && (
-            <div className="house-storeys" aria-label="Pilih lantai">
-              {([0, 1] as const).map((f) => (
-                <button
-                  key={f}
-                  disabled={s.busy || s.conflict}
-                  aria-pressed={s.floor === f}
-                  onClick={() => changeFloor(f)}
-                >
-                  Lt. {f + 1}
-                </button>
-              ))}
-            </div>
-          )}
+            )}
+          </div>
+          {showCart && <HomeCartButton cart={cart} onClick={() => setReview("buy")} />}
           {!s.panel && (
             <div className="house-done">
               <GameButton
                 disabled={(s.busy && s.ready) || !!warning || (s.conflict && designChanged(s))}
-                onClick={() => (s.ready ? void finishDesign() : stopDesign())}
+                onClick={done}
               >
                 <Check size={20} />
                 Selesai
@@ -338,10 +398,18 @@ function Editor() {
             </div>
           )}
         </div>
-        {!s.panel && <EditControls />}
-        {s.panel && <div className="house-hint house-info">Pratinjau · Lantai {s.floor + 1}</div>}
+        {!s.panel || selected ? (
+          <EditControls />
+        ) : (
+          <div className="house-hint house-info">
+            {s.panel === "shop" ? "Pilih barang untuk dicoba" : "Pratinjau"} · Lantai {s.floor + 1}
+          </div>
+        )}
       </section>
       {s.panel && <HomeCatalog />}
+      {review && !!cart.count && (
+        <HomeOrder cart={cart} finish={review === "finish"} close={() => setReview(null)} />
+      )}
       {discard && (
         <GameModal
           title="Batalkan perubahan?"
@@ -356,7 +424,7 @@ function Editor() {
             </>
           }
         >
-          Tata letak kembali seperti semula. Barang yang dibeli tetap ada di inventori.
+          Tata letak kembali ke simpanan terakhir. Keranjang dikosongkan tanpa memotong saldo.
         </GameModal>
       )}
     </main>

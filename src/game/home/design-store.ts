@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { useProfile } from "@/identity/profile-store";
-import { useGameCore } from "@/game/core/store";
+import { publishKas } from "@/game/warung/publish-kas";
 import { useGame } from "@/state/game-store";
 import { createId } from "@/lib/id";
 import { worldRequest, WorldApiError } from "@/services/world/client";
@@ -16,6 +16,7 @@ import {
   onWall,
   blockedByPlayer,
   homeItem,
+  homeCart,
   placementIssue,
   inStorage,
   suggestPlacement,
@@ -48,7 +49,7 @@ const initial: DesignState = {
   revision: 0,
   owned: {},
   prices: {},
-  balance: 0,
+  kas: { cash: null, savings: 0 },
   saved: STARTER_LAYOUT,
   history: [],
   floor: 0,
@@ -64,22 +65,20 @@ export const useHomeDesign = create<DesignState>(() => initial);
 const { getState: read, setState: set } = useHomeDesign;
 const layout = ({ wall, flooring, placements }: Layout): Layout => ({ wall, flooring, placements });
 
+export function useHomeFunds() {
+  const kas = useHomeDesign((s) => s.kas);
+  return {
+    balance: kas.cash ?? kas.savings,
+    wallet: kas.cash === null ? "Tabungan modal" : "Kas usaha",
+  };
+}
+
 let generation = 0;
 useProfile.subscribe((current, previous) => {
   if (current.profile?.id === previous.profile?.id) return;
   generation++;
   set(initial);
 });
-
-function publish(data: HomeSnapshot) {
-  useGameCore.setState(({ snapshot }) =>
-    snapshot
-      ? {
-          snapshot: { ...snapshot, wallet: { ...snapshot.wallet, current_balance: data.balance } },
-        }
-      : {},
-  );
-}
 
 function accept(data: HomeSnapshot) {
   set({
@@ -89,7 +88,7 @@ function accept(data: HomeSnapshot) {
     revision: data.revision,
     prices: data.prices,
     owned: data.owned,
-    balance: data.balance,
+    kas: data.kas,
     saved: layout(data),
     ready: true,
     conflict: false,
@@ -98,7 +97,7 @@ function accept(data: HomeSnapshot) {
     busy: false,
     floor: homeRoom(data.level).loft ? read().floor : 0,
   });
-  publish(data);
+  publishKas(data.kas);
 }
 
 /** Ownership and price quotes always come from the signed-in player's wallet. */
@@ -111,6 +110,7 @@ export async function loadHomeDesign(level = read().level) {
     if (
       !data?.owned ||
       !data.prices ||
+      !data.kas ||
       !Array.isArray(data.placements) ||
       BUILTINS.some((b) => !data.placements.some((p) => p.id === b.id && p.itemId === b.itemId)) ||
       data.placements.some((p) => !homeItem(p.itemId)?.size) ||
@@ -188,7 +188,7 @@ export function changeFloor(floor: 0 | 1) {
     useGame.getState().setToast("Tidak ada ruang kosong di lantai itu.");
     return;
   }
-  set({ floor, moving: { ...spot, id: moving.id }, surfaceError: "", error: "" });
+  set({ floor, moving: { ...moving, ...spot, id: moving.id }, surfaceError: "", error: "" });
 }
 export function selectPlacement(moving: Placement | null) {
   if (!read().busy)
@@ -202,7 +202,7 @@ export function selectPlacement(moving: Placement | null) {
 }
 export function movePiece(x: number, z: number, turn = 0) {
   const { moving, busy, panel } = read();
-  if (!moving || busy || panel || isWallItem(moving.itemId)) return;
+  if (!moving || busy || panel === "inventory" || isWallItem(moving.itemId)) return;
   set({
     surfaceError: "",
     moving: { ...moving, x: snap(x), z: snap(z), rotation: (moving.rotation + turn + 4) % 4 },
@@ -211,17 +211,16 @@ export function movePiece(x: number, z: number, turn = 0) {
 
 export function positionPiece(surface: Surface | null) {
   const { moving: p, level, busy, panel } = read();
-  if (!p || busy || panel) return;
+  if (!p || busy || panel === "inventory") return;
   if (isWallItem(p.itemId)) {
     if (surface?.kind !== "wall") {
       set({ surfaceError: "Ketuk dinding untuk memasang barang ini." });
       return;
     }
     const bottom = surface.centerY - footprint(p)[2] / 2;
-    set({
-      surfaceError: "",
-      moving: onWall(p.itemId, p.floor, level, surface.wall, surface.along, bottom, p.id),
-    });
+    const moving = onWall(p.itemId, p.floor, level, surface.wall, surface.along, bottom, p.id);
+    if (p.pending) moving.pending = true;
+    set({ surfaceError: "", moving });
   } else if (surface?.kind === "floor") {
     movePiece(surface.x, surface.z);
   } else {
@@ -232,7 +231,7 @@ export function positionPiece(surface: Surface | null) {
 export function nextWall() {
   const s = read();
   const p = s.moving;
-  if (!p?.wall || p.height === undefined || s.panel || s.busy) return;
+  if (!p?.wall || p.height === undefined || s.panel === "inventory" || s.busy) return;
   const spot = suggestPlacement(
     p.itemId,
     p.floor,
@@ -242,10 +241,10 @@ export function nextWall() {
     (p.rotation + 1) % 4,
   );
   if (!spot || spot.wall === p.wall) return;
-  const moved = { ...spot, id: p.id, height: p.height };
+  const moved = { ...p, ...spot, id: p.id, height: p.height };
   set({
     moving: placementIssue(moved, s.level, s.placements, useGame.getState().playerPos)
-      ? { ...spot, id: p.id }
+      ? { ...p, ...spot, id: p.id }
       : moved,
     surfaceError: "",
   });
@@ -272,12 +271,33 @@ export function previewItem(item: HomeItem | null) {
     ? suggestPlacement(item.id, s.floor, s.level, s.placements, useGame.getState().playerPos)
     : null;
   set({
-    moving,
+    moving: moving && s.panel === "shop" ? { ...moving, id: createId(), pending: true } : moving,
     surfaceError: "",
     previewWall: item?.mount === "paint" ? item.id : null,
     previewFloor: item?.mount === "flooring" ? item.id : null,
     error: "",
   });
+}
+
+export function applyShopFinish() {
+  const s = read();
+  const id = s.previewWall ?? s.previewFloor;
+  if (s.busy || s.conflict || s.panel !== "shop" || !id || (!s.owned[id] && !s.prices[id])) return;
+  update({ ...layout(s), [s.previewWall ? "wall" : "flooring"]: id });
+}
+
+export function removeFromCart(itemId: string) {
+  const s = read();
+  if (s.busy || s.conflict || !homeCart(s).lines.some((line) => line.itemId === itemId)) return;
+  const next = layout(s);
+  if (itemId === s.wall || itemId === s.flooring) {
+    const key = itemId === s.wall ? "wall" : "flooring";
+    next[key] =
+      [...s.history].reverse().find((entry) => s.owned[entry[key]])?.[key] ?? s.saved[key];
+  } else {
+    next.placements = s.placements.filter((p) => !p.pending || p.itemId !== itemId);
+  }
+  update(next);
 }
 
 function update(next: Layout) {
@@ -307,7 +327,8 @@ export function applyHomeItem(item: HomeItem) {
   const s = read();
   if (s.busy || !s.ready || item.builtin || inStorage(s, item.id) < 1) return;
   if (item.size) {
-    if (s.moving?.itemId === item.id) selectPlacement({ ...s.moving, id: createId() });
+    if (s.moving?.itemId === item.id && !s.moving.pending)
+      selectPlacement({ ...s.moving, id: createId() });
   } else {
     update({ ...layout(s), [item.mount === "paint" ? "wall" : "flooring"]: item.id });
   }
@@ -325,7 +346,17 @@ export function placementWarning(s: DesignState) {
 }
 export function commitPiece() {
   const s = read();
-  if (!s.moving || s.panel || placementWarning(s)) return false;
+  if (
+    !s.moving ||
+    s.busy ||
+    !s.ready ||
+    s.conflict ||
+    s.panel === "inventory" ||
+    placementWarning(s)
+  )
+    return false;
+  if (s.panel === "shop" && !s.moving.pending) return false;
+  if (s.moving.pending && !s.prices[s.moving.itemId]) return false;
   const rest = s.placements.filter((p) => p.id !== s.moving!.id);
   update({ ...layout(s), placements: [...rest, s.moving] });
   return true;
@@ -349,24 +380,41 @@ async function submit(payload: Record<string, unknown>) {
   }
 }
 
-export async function buyHomeItem(item: HomeItem, requestId: string, expectedPrice: number) {
+export async function buyHomeItem(
+  item: HomeItem,
+  requestId: string,
+  expectedPrice: number,
+  quantity = 1,
+) {
   const s = read();
   if (
     s.busy ||
     !s.ready ||
     s.conflict ||
     item.builtin ||
-    expectedPrice > s.balance ||
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 50 ||
+    (!item.size && (quantity !== 1 || s.owned[item.id])) ||
+    expectedPrice <= 0 ||
+    expectedPrice * quantity > (s.kas.cash ?? s.kas.savings) ||
     expectedPrice !== s.prices[item.id]
   )
     return false;
-  const data = await submit({ action: "buy", itemId: item.id, expectedPrice, requestId });
+  const data = await submit({
+    action: "buy",
+    itemId: item.id,
+    expectedPrice,
+    quantity,
+    wallet: s.kas.cash === null ? "savings" : "cash",
+    requestId,
+  });
   if (!data) return false;
   // Buying does not commit edits. Keep the entire current layout draft intact.
-  publish(data);
+  publishKas(data.kas);
   const conflict = data.revision !== s.revision || data.level !== s.level;
   set({
-    balance: data.balance,
+    kas: data.kas,
     prices: data.prices,
     owned: data.owned,
     busy: false,
@@ -376,6 +424,55 @@ export async function buyHomeItem(item: HomeItem, requestId: string, expectedPri
       : "",
   });
   return !conflict;
+}
+
+/** Freeze the line receipts for every retry of the same confirmation. */
+export function quoteHomeCart() {
+  return homeCart(read()).lines.map((line) => ({ ...line, requestId: createId() }));
+}
+
+export async function checkoutHomeCart(items: ReturnType<typeof quoteHomeCart>) {
+  const s = read();
+  const { lines, total } = homeCart(s);
+  if (
+    !s.editing ||
+    !s.ready ||
+    s.busy ||
+    s.conflict ||
+    s.panel ||
+    s.moving ||
+    !lines.length ||
+    lines.length !== items.length ||
+    total > (s.kas.cash ?? s.kas.savings) ||
+    lines.some(({ itemId, quantity, expectedPrice }, i) => {
+      const quote = items[i];
+      return (
+        !quote ||
+        expectedPrice <= 0 ||
+        quote.itemId !== itemId ||
+        quote.quantity !== quantity ||
+        quote.expectedPrice !== expectedPrice
+      );
+    })
+  )
+    return false;
+  const placements = s.placements.map((piece) => {
+    const copy = { ...piece };
+    delete copy.pending;
+    return copy;
+  });
+  const data = await submit({
+    action: "checkout",
+    wallet: s.kas.cash === null ? "savings" : "cash",
+    items,
+    revision: s.revision,
+    ...layout(s),
+    placements,
+  });
+  if (!data) return false;
+  accept(data);
+  useGame.getState().setToast("Perabot dibeli dan tata letak tersimpan.");
+  return true;
 }
 
 export function designChanged(s: DesignState) {
@@ -391,7 +488,7 @@ export async function finishDesign() {
   if (s.busy || s.panel || (s.moving && !commitPiece())) return;
   const draft = read();
   if (designChanged(draft)) {
-    if (draft.conflict || !draft.ready) return;
+    if (draft.conflict || !draft.ready || homeCart(draft).count) return;
     const data = await submit({ action: "save", revision: draft.revision, ...layout(draft) });
     if (!data) return;
     accept(data);

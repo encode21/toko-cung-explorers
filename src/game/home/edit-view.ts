@@ -46,14 +46,17 @@ export function focusRoom(level: number, floor: 0 | 1, player: readonly number[]
 }
 
 export function focusItem(p: Placement) {
-  const { yaw } = useEditView.getState();
+  const { yaw, width, height } = useEditView.getState();
+  const [w, d, h] = footprint(p);
+  // Enlarge small shop previews while keeping the widest side visible beside the catalogue.
+  const shopZoom = clamp(Math.min(2.35 / h, (4 * width) / (height * Math.hypot(w, d))), 1.1, 1.95);
   useEditView.setState({
     x: p.x,
     z: p.z,
-    y: (p.height ?? 0) + footprint(p)[2] * 0.5,
+    y: (p.height ?? 0) + h * 0.5,
     yaw: p.wall ? (p.rotation * Math.PI) / 2 : yaw,
     pitch: p.wall ? 0.16 : 0.51,
-    zoom: p.wall ? 1.32 : 1.13,
+    zoom: p.pending ? shopZoom : p.wall ? 1.32 : 1.13,
   });
 }
 

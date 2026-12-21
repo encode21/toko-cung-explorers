@@ -1,5 +1,12 @@
 import { PLAYER_VISUAL_DROP } from "../world/street-props.ts";
-import { BUILTINS, floorArea, homeAccess, type Placement } from "./design.ts";
+import {
+  BUILTINS,
+  floorArea,
+  homeAccess,
+  homeItem,
+  freeSeatExit,
+  type Placement,
+} from "./design.ts";
 import { HOME_ORIGIN, HOME_COMPUTER, HOME_SCREENS } from "./model.ts";
 import { homeSeats } from "./seats.ts";
 import { loftPathBlocked } from "./loft-rooms.ts";
@@ -13,6 +20,10 @@ function furniturePose({ placements, level }: Layout, id: Builtin) {
   const p =
     placements.find((entry) => entry.itemId === id) ??
     BUILTINS.find((entry) => entry.itemId === id)!;
+  return placementPose(p, level);
+}
+
+function placementPose(p: Placement, level: number) {
   const yaw = ((p.rotation === 3 ? -1 : p.rotation) * Math.PI) / 2;
   const sin = Math.sin(yaw),
     cos = Math.cos(yaw);
@@ -35,6 +46,33 @@ export function homeDistance(pos: readonly number[], [x, y, z]: Point, level: nu
   if (Math.abs(pos[1]! - y - PLAYER_VISUAL_DROP) >= 1.8) return Infinity;
   if (y > 0 && loftPathBlocked(level, pos[0]!, pos[2]!, x, z)) return Infinity;
   return Math.hypot(pos[0]! - x, pos[2]! - z);
+}
+
+function roomSeats(layout: Layout, sofa: FurniturePose, computer: FurniturePose) {
+  const seats = homeSeats(sofa, computer);
+  for (const p of layout.placements) {
+    const item = homeItem(p.itemId);
+    if (!item?.seats || !item.seatHeight) continue;
+    const pose = placementPose(p, layout.level);
+    const benchId = "home-seat-" + p.id;
+    for (const [i, x] of item.seats.entries()) {
+      const exit = pose.access[i] ?? pose.point(x, 0, item.size![1]! / 2 + 0.47);
+      if (!pose.access[i] && !freeSeatExit(exit, p.floor, layout.level, layout.placements))
+        continue;
+      seats.push({
+        kind: "bench",
+        id: benchId + "-" + i,
+        benchId,
+        label: item.label,
+        seatHeight: item.seatHeight,
+        position: pose.point(x, 0, 0.04),
+        standPosition: exit,
+        yaw: pose.yaw,
+        radius: 1.35,
+      });
+    }
+  }
+  return seats;
 }
 
 function interactionLayout(layout: Layout) {
@@ -64,7 +102,7 @@ function interactionLayout(layout: Layout) {
     bed,
     wardrobe: wardrobe.access[0]!,
     monitor,
-    seats: homeSeats(sofa, computer),
+    seats: roomSeats(layout, sofa, computer),
     tv: tv.point(0, 0, 0.85),
     tvOnSofaFloor: clear,
     tvView: visible ? { focus, yaw: Math.atan2(sx, sz) } : null,

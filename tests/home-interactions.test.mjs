@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BUILTINS, STARTER_LAYOUT, placementIssue } from "../src/game/home/design.ts";
+import { BUILTINS, STARTER_LAYOUT, HOME_ITEMS, placementIssue } from "../src/game/home/design.ts";
 import { HOME_ORIGIN, HOME_BED, HOME_SCREENS, homeRoom } from "../src/game/home/model.ts";
 import { homeDistance, homeInteractions } from "../src/game/home/interaction-layout.ts";
 import { nearbyHomeSeat } from "../src/game/home/seats.ts";
@@ -147,4 +147,47 @@ test("an upstairs partition blocks bed, chair and TV interactions across rooms",
   });
   assert.equal(split.tvView, null);
   assert.equal(split.tvOnSofaFloor, false);
+});
+
+test("each catalog seat follows the placement, its rotation, level and exit", () => {
+  for (const item of HOME_ITEMS.filter((i) => i.seats)) {
+    for (const floor of [0, 1])
+      for (const rotation of [0, 1, 2, 3]) {
+        const placed = {
+          id: "sample",
+          itemId: item.id,
+          floor,
+          x: floor ? 0 : -2,
+          z: floor ? -7 : 0,
+          rotation,
+        };
+        assert.equal(placementIssue(placed, level, []), "", item.id);
+        const seats = homeInteractions({ level, placements: [placed] }).seats.slice(3);
+        assert.equal(seats.length, item.seats.length, item.id);
+        assert.equal(new Set(seats.map((s) => s.id)).size, seats.length);
+        const yaw = (rotation * Math.PI) / 2;
+        for (const [i, seat] of seats.entries()) {
+          const x = item.seats[i],
+            y = floor ? upstairs : 0;
+          check(seat.position, [
+            ox + placed.x + x * Math.cos(yaw) + 0.04 * Math.sin(yaw),
+            y,
+            oz + placed.z - x * Math.sin(yaw) + 0.04 * Math.cos(yaw),
+          ]);
+          assert.equal(seat.seatHeight, item.seatHeight);
+          assert.equal(nearbyHomeSeat(point(standing(seat.standPosition)), seats, level), seat);
+        }
+      }
+  }
+});
+test("new sofa exits stay clear and a blocked legacy chair is preserved but cannot trap the player", () => {
+  const piece = { id: "one", itemId: "ratih", floor: 0, x: -2, z: 0, rotation: 0 };
+  const vase = { ...piece, id: "two", itemId: "vase", z: 1 };
+  assert.equal(placementIssue(piece, level, []), "");
+  assert.match(placementIssue(vase, level, [piece]), /menggunakan perabot/);
+  assert.match(placementIssue(piece, level, [vase]), /menggunakan perabot/);
+  const old = { ...piece, itemId: "lounge" };
+  assert.equal(placementIssue(old, level, [vase]), "");
+  assert.equal(homeInteractions({ level, placements: [old, vase] }).seats.length, 3);
+  assert.equal(homeInteractions({ level, placements: [old] }).seats.length, 4);
 });

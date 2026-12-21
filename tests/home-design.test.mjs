@@ -183,14 +183,14 @@ function setup(initial = {}) {
     ...structuredClone(STARTER_LAYOUT),
     level: 4,
     revision: 3,
-    balance: 500,
+    kas: { cash: 500000, savings: 0 },
     prices: Object.fromEntries(HOME_ITEMS.map((item) => [item.id, item.price])),
     owned: Object.fromEntries(HOME_ITEMS.map((item) => [item.id, item.starter ?? 0])),
     ...initial,
   };
   const useProfile = create(() => ({ profile: { id: "one" } }));
   const useGame = create((set) => ({ playerPos: spawn, setToast: (toast) => set({ toast }) }));
-  const useGameCore = create(() => ({ snapshot: { wallet: { current_balance: 0 } } }));
+  let cash = 0;
   const requests = [],
     responses = [];
   async function worldRequest(operation, payload) {
@@ -203,7 +203,11 @@ function setup(initial = {}) {
   const modules = {
     zustand: { create },
     "@/identity/profile-store": { useProfile },
-    "@/game/core/store": { useGameCore },
+    "@/game/warung/publish-kas": {
+      publishKas: (kas) => {
+        cash = kas.cash ?? kas.savings;
+      },
+    },
     "@/state/game-store": { useGame },
     "@/lib/id": { createId },
     "@/services/world/client": { worldRequest, WorldApiError },
@@ -214,7 +218,7 @@ function setup(initial = {}) {
   return {
     ...exports,
     read: exports.useHomeDesign.getState,
-    wallet: () => useGameCore.getState().snapshot.wallet.current_balance,
+    wallet: () => cash,
     useGame,
     useProfile,
     data,
@@ -279,8 +283,154 @@ test("previewing finishes is reversible and applying them requires ownership", a
   assert.equal(s.requests.length, 1);
 });
 
-test("retrying a purchase reuses the quote and key, refreshes points and preserves the draft", async () => {
-  const s = setup({ balance: 100 });
+function placeFromShop(s, id) {
+  s.openCatalog("shop");
+  const item = homeItem(id);
+  s.previewItem(item);
+  if (item.size) assert.equal(s.commitPiece(), true, id);
+  else s.applyShopFinish();
+}
+
+test("shop previews drag in place and only placed copies count, independently of inventory", async () => {
+  const s = setup();
+  await s.loadHomeDesign();
+  s.beginDesign();
+  s.openCatalog("shop");
+  s.previewItem(homeItem("lounge"));
+  assert.equal(design.homeCart(s.read()).count, 0);
+  assert.notEqual(s.read().moving.id, "preview");
+  s.positionPiece({ kind: "floor", x: -2, z: 0 });
+  s.movePiece(-2, 0, 1);
+  assert.equal(s.read().moving.rotation, 1);
+  assert.equal(s.commitPiece(), true);
+  const first = s.read().placements.at(-1);
+  assert.equal(first.x, -2);
+  assert.equal(inStorage(s.read(), "lounge"), 1);
+  placeFromShop(s, "lounge");
+  assert.notEqual(s.read().placements.at(-1).id, first.id);
+  s.selectPlacement(first);
+  s.changeFloor(1);
+  assert.equal(s.commitPiece(), true);
+  assert.deepEqual(design.homeCart(s.read()), {
+    count: 2,
+    total: 170000,
+    lines: [{ itemId: "lounge", quantity: 2, expectedPrice: 85000 }],
+  });
+  s.selectPlacement(s.read().placements.at(-1));
+  s.storePiece();
+  assert.equal(design.homeCart(s.read()).count, 1);
+  assert.equal(inStorage(s.read(), "lounge"), 1);
+  s.undoDesign();
+  assert.equal(design.homeCart(s.read()).count, 2);
+  await s.finishDesign();
+  assert.equal(s.read().editing, true);
+  assert.equal(s.requests.length, 1, "regular save never submits unpaid pieces");
+  s.removeFromCart("lounge");
+  assert.equal(design.homeCart(s.read()).count, 0);
+  s.undoDesign();
+  s.stopDesign();
+  assert.equal(design.homeCart(s.read()).count, 0);
+  assert.equal(s.requests.length, 1);
+});
+
+test("wall previews stay in the cart on valid drags and only the final unowned finishes cost money", async () => {
+  const s = setup();
+  await s.loadHomeDesign();
+  s.beginDesign();
+  s.openCatalog("shop");
+  s.previewItem(homeItem("sink"));
+  s.positionPiece({ kind: "floor", x: 0, z: 0 });
+  assert.equal(s.commitPiece(), false);
+  s.positionPiece({ kind: "wall", wall: "back", along: 0, centerY: 1.4 });
+  s.nextWall();
+  assert.equal(s.commitPiece(), true);
+  placeFromShop(s, "sage");
+  placeFromShop(s, "blue");
+  placeFromShop(s, "chess");
+  placeFromShop(s, "walnut");
+  assert.deepEqual(
+    design.homeCart(s.read()).lines.map((l) => l.itemId),
+    ["sink", "blue", "walnut"],
+  );
+  s.removeFromCart("blue");
+  assert.equal(s.read().wall, "plaster");
+  placeFromShop(s, "oak");
+  assert.equal(design.homeCart(s.read()).total, 110000);
+  s.undoDesign();
+  assert.equal(design.homeCart(s.read()).total, 220000);
+  assert.equal(s.requests.length, 1);
+});
+
+test("checkout preserves the draft on failure, retries one receipt per line and saves clean positions", async () => {
+  const s = setup({ kas: { cash: null, savings: 200000 } });
+  await s.loadHomeDesign();
+  s.beginDesign();
+  placeFromShop(s, "kantin");
+  placeFromShop(s, "kantin");
+  const stale = s.quoteHomeCart();
+  placeFromShop(s, "chess");
+  assert.equal(await s.checkoutHomeCart(stale), false);
+  const quote = s.quoteHomeCart();
+  assert.equal(new Set(quote.map((l) => l.requestId)).size, 2);
+  assert.equal(await s.checkoutHomeCart(quote.map((l) => ({ ...l, expectedPrice: 1 }))), false);
+  assert.equal(s.requests.length, 1);
+  const paid = Promise.withResolvers();
+  s.responses.push(new WorldApiError(503, "Terputus"), paid.promise);
+  assert.equal(await s.checkoutHomeCart(quote), false);
+  assert.equal(design.homeCart(s.read()).total, 166000);
+  assert.equal(s.wallet(), 200000);
+  const retry = s.checkoutHomeCart(quote);
+  assert.equal(await s.checkoutHomeCart(quote), false);
+  const order = s.requests.at(-1);
+  assert.deepEqual(order, s.requests[1]);
+  assert.equal(order.action, "checkout");
+  assert.equal(order.revision, s.data.revision);
+  assert.equal(order.wallet, "savings");
+  assert.equal(
+    order.placements.some((p) => "pending" in p || p.id === "preview"),
+    false,
+  );
+  assert.equal(order.items[0].quantity, 2);
+  paid.resolve({
+    ...s.data,
+    revision: order.revision + 1,
+    placements: order.placements,
+    flooring: "chess",
+    owned: { ...s.data.owned, kantin: 2, chess: 1 },
+    kas: { cash: null, savings: 34000 },
+  });
+  assert.equal(await retry, true);
+  assert.equal(s.wallet(), 34000);
+  assert.equal(s.read().history.length, 0);
+  assert.equal(design.homeCart(s.read()).count, 0);
+  assert.equal(inStorage(s.read(), "kantin"), 0);
+  assert.equal(s.designChanged(s.read()), false);
+  await s.finishDesign();
+  assert.equal(s.requests.length, 3);
+});
+
+test("a short balance blocks checkout and a late cart response cannot cross accounts", async () => {
+  const s = setup({ kas: { cash: 38000, savings: 900000 } });
+  await s.loadHomeDesign();
+  s.beginDesign();
+  placeFromShop(s, "kantin");
+  placeFromShop(s, "kantin");
+  assert.equal(await s.checkoutHomeCart(s.quoteHomeCart()), false);
+  assert.equal(s.requests.length, 1);
+  s.undoDesign();
+  const paid = Promise.withResolvers();
+  s.responses.push(paid.promise);
+  const pending = s.checkoutHomeCart(s.quoteHomeCart());
+  s.useProfile.setState({ profile: { id: "another" } });
+  paid.resolve({ ...s.data, kas: { cash: 0, savings: 900000 } });
+  assert.equal(await pending, false);
+  assert.equal(s.read().editing, false);
+  assert.equal(s.read().ready, false);
+  assert.equal(s.wallet(), 38000);
+});
+
+test("retrying a purchase reuses the quote and key, refreshes kas and preserves the draft", async () => {
+  const s = setup({ kas: { cash: 100000, savings: 0 } });
   await s.loadHomeDesign();
   s.beginDesign();
   s.selectPlacement(s.read().placements[0]);
@@ -298,20 +448,26 @@ test("retrying a purchase reuses the quote and key, refreshes points and preserv
   s.responses.push(new WorldApiError(503, "Terputus"), order.promise);
   assert.equal(await s.buyHomeItem(item, key, price), false);
   assert.equal(s.read().error, "Terputus");
-  assert.equal(s.wallet(), 100);
+  assert.equal(s.wallet(), 100000);
   const retry = s.buyHomeItem(item, key, price);
   assert.equal(await s.buyHomeItem(item, key, price), false, "ignore double tap");
-  order.resolve({ ...s.data, owned: { ...s.data.owned, fan: 1 }, balance: 100 - price });
+  order.resolve({
+    ...s.data,
+    owned: { ...s.data.owned, fan: 1 },
+    kas: { cash: 100000 - price, savings: 0 },
+  });
   assert.equal(await retry, true);
   const purchase = {
     operation: "home",
     action: "buy",
     itemId: "fan",
     expectedPrice: price,
+    wallet: "cash",
+    quantity: 1,
     requestId: key,
   };
   assert.deepEqual(s.requests.slice(1), [purchase, purchase]);
-  assert.equal(s.wallet(), 100 - price);
+  assert.equal(s.wallet(), 100000 - price);
   assert.equal(s.read().error, "");
   assert.equal(s.read().placements, draft);
   assert.equal(s.read().history.length, 1);
@@ -373,6 +529,22 @@ test("a revision conflict prevents overwriting a newer layout until reloaded", a
   assert.equal(s.read().history.length, 0);
 });
 
+test("bulk furniture checks the entire quote and uses savings only before opening a warung", async () => {
+  const s = setup({ kas: { cash: null, savings: 80000 } });
+  await s.loadHomeDesign();
+  const item = homeItem("kantin"),
+    key = createId();
+  for (const n of [0, -1, 1.2, 3, 51])
+    assert.equal(await s.buyHomeItem(item, key, item.price, n), false);
+  assert.equal(await s.buyHomeItem(homeItem("sage"), key, 70000, 2), false);
+  assert.equal(s.requests.length, 1);
+  s.responses.push({ ...s.data, kas: { cash: null, savings: 4000 }, owned: { kantin: 2 } });
+  assert.equal(await s.buyHomeItem(item, key, item.price, 2), true);
+  assert.equal(s.requests.at(-1).wallet, "savings");
+  assert.equal(s.requests.at(-1).quantity, 2);
+  assert.equal(s.wallet(), 4000);
+  assert.equal(inStorage(s.read(), item.id), 2);
+});
 test("switching accounts clears drafts and ignores the former player's late receipt", async () => {
   const s = setup();
   await s.loadHomeDesign();
@@ -387,12 +559,12 @@ test("switching accounts clears drafts and ignores the former player's late rece
   assert.equal(s.read().ready, false);
   assert.equal(s.read().history.length, 0);
   assert.equal(Object.keys(s.read().owned).length, 0);
-  s.responses.push({ ...s.data, level: 2, balance: 17 });
+  s.responses.push({ ...s.data, level: 2, kas: { cash: 17000, savings: 0 } });
   await s.loadHomeDesign();
-  order.resolve({ ...s.data, owned: { fan: 1 }, balance: 430 });
+  order.resolve({ ...s.data, owned: { fan: 1 }, kas: { cash: 430000, savings: 0 } });
   assert.equal(await pending, false);
   assert.equal(s.read().level, 2);
-  assert.equal(s.wallet(), 17);
+  assert.equal(s.wallet(), 17000);
   assert.equal(inStorage(s.read(), "fan"), 0);
 });
 
@@ -438,10 +610,15 @@ test("a purchase against a changed layout updates the wallet but leaves the draf
   s.selectPlacement(s.read().placements[0]);
   s.storePiece();
   const draft = s.read().placements;
-  s.responses.push({ ...s.data, owned: { ...s.data.owned, fan: 1 }, balance: 430, revision: 4 });
+  s.responses.push({
+    ...s.data,
+    owned: { ...s.data.owned, fan: 1 },
+    kas: { cash: 430000, savings: 0 },
+    revision: 4,
+  });
   assert.equal(await s.buyHomeItem(homeItem("fan"), createId(), s.data.prices.fan), false);
   assert.equal(s.read().conflict, true);
-  assert.equal(s.wallet(), 430);
+  assert.equal(s.wallet(), 430000);
   assert.equal(inStorage(s.read(), "fan"), 1);
   assert.equal(s.read().placements, draft);
   await s.finishDesign();
@@ -601,7 +778,7 @@ test("each built-in keeps its single identity when rotated, moved upstairs, save
     assert.equal(s.requests.length, 2);
     assert.equal(s.requests[1].action, "save");
     assert.deepEqual(s.read().saved.placements.at(-1), moved);
-    assert.equal(s.wallet(), 500);
+    assert.equal(s.wallet(), 500000);
   }
 });
 
@@ -624,3 +801,36 @@ test("standing space follows all four orientations, ignores other floors and blo
   assert.match(placementIssue(wardrobe, 1, []), /menggunakan perabot/);
   assert.equal(placementIssue({ ...wardrobe, rotation: 3 }, 1, []), "");
 });
+
+test("every furnishing has a known tier and every placeable model has a rendered thumbnail", () => {
+  const ids = new Set();
+  for (const item of HOME_ITEMS) {
+    assert.ok(!ids.has(item.id), item.id);
+    ids.add(item.id);
+    assert.ok(["common", "uncommon", "rare", "epic"].includes(item.tier), item.id);
+    if (item.category === "furniture") assert.ok(item.section, item.id);
+    if (item.size)
+      assert.equal(
+        readFileSync(new URL(`../src/assets/home-decor/${item.id}.webp`, import.meta.url)).toString(
+          "ascii",
+          8,
+          12,
+        ),
+        "WEBP",
+      );
+    if (item.seats && item.access) assert.equal(item.access.length, item.seats.length);
+  }
+});
+
+test(
+  "game and API use the same home catalog, prices and placement rules",
+  { skip: !process.env.WORLD_QA_BACKEND },
+  () => {
+    const frontend = new URL("../src/game/home/decor.json", import.meta.url);
+    const backend = process.env.WORLD_QA_BACKEND + "/config/world-home.json";
+    assert.deepEqual(
+      JSON.parse(readFileSync(backend, "utf8")),
+      JSON.parse(readFileSync(frontend, "utf8")),
+    );
+  },
+);
