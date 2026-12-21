@@ -3,7 +3,7 @@ import { takeEnergy } from "@/game/energy/store";
 import { worldRequest } from "@/services/world/client";
 import { createId } from "@/lib/id";
 import { useGame } from "@/state/game-store";
-import { bikeModel, vehicleFor } from "@/game/vehicles/model";
+import { vehicleFor } from "@/game/vehicles/model";
 import { leaveVehicle, ownVehicle, vehicleHeartbeat } from "@/game/vehicles/runtime";
 import { useWarung } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
@@ -95,6 +95,7 @@ export interface OjekSnapshot {
     career?: import("@/game/fleet/store").FleetCareer;
     vehicleClass?: "motor" | "car" | null;
     motorUnits?: number;
+    motorModels?: string[];
   };
 }
 type OjekAction =
@@ -272,10 +273,9 @@ function syncWaypoint() {
     game.setWaypoint(null);
 }
 
-/** Driver pose when the local player is riding a bike as driver, else null. */
+/** Driver pose when the local player drives a motor or a GoCar; the server checks the class. */
 function bikePose() {
-  const v = ownVehicle();
-  return v && bikeModel(v.model) ? (vehicleHeartbeat() ?? null) : null;
+  return vehicleHeartbeat() ?? null;
 }
 
 const toast = (text: string) => useGame.getState().setToast(text);
@@ -441,7 +441,7 @@ function jobTick(job: OjekRide) {
 export function confirmLeaveOjek(): boolean {
   const order = useOjek.getState().data?.ojek.order;
   const v = ownVehicle();
-  if (!order || !v || !bikeModel(v.model)) return true;
+  if (!order || !v) return true;
   if (
     !window.confirm(
       "Turun sekarang akan membatalkan order ojol dan rating kamu turun. Tetap turun?",
@@ -465,7 +465,7 @@ export function canBid() {
 
 export async function setOnBid(onBid: boolean) {
   if (onBid && !canBid()) {
-    toast("Naik motor dulu untuk ON BID.");
+    toast("Kemudikan motor atau mobil dulu untuk ON BID.");
     return;
   }
   useOjek.setState({ onBid });

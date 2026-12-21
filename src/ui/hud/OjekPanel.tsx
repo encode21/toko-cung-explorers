@@ -193,7 +193,7 @@ export function OjekPanel() {
                 <ul className="ojek-app-list ojek-motor-list">
                   {motors.map((m) => {
                     // Every purchase adds a unit (same model too); it never replaces the motor you have.
-                    const owned = current?.id === m.id;
+                    const owned = ojek.motorModels?.includes(m.id) ?? current?.id === m.id;
                     const affordable =
                       (ojek.hasWarung ? (ojek.cash ?? 0) : ojek.savings) >= m.price;
                     return (
