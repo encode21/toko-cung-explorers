@@ -75,7 +75,7 @@ test('ordering in a gang keeps the passenger there and guides the driver through
   assert.equal(s.useGang.getState().inside, 7);
   assert.equal(s.useGame.getState().pendingTeleport, undefined);
   s.useGang.setState({ inside: null });
-  assert.equal(s.ojekWaypoint(pickup).x, -30);
+  assert.equal(s.ojekWaypoint(pickup).x, CITY_GANG_GATE.x);
   assert.equal(s.ojekWaypoint(pickup).z, CITY_GANG_GATE.z + 2, 'cross the southern gate toward Kampung');
   s.useGang.setState({ inside: 7 });
   assert.equal(s.ojekWaypoint(pickup), pickup);

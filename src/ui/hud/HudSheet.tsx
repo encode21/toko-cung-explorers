@@ -39,6 +39,7 @@ import { CngBankApp, NotesApp } from "./PhoneMoneyApps";
 import { CungChatApp } from "./CungChatApp";
 import { SosmedApp } from "./SosmedApp";
 import { TokoCungApp } from "./TokoCungApp";
+import { ArmadaPanel, LowonganPanel, MelautPanel } from "./JuraganPanels";
 import { UsahaListPanel } from "./UsahaListPanel";
 import { WarungPanel } from "./WarungPanel";
 import { GrosirDrawer } from "./GrosirDrawer";
@@ -209,6 +210,25 @@ export function HudSheetHost() {
             {app[1]}
           </PhoneAppScreen>
         )}
+      </GameModal>
+    );
+  }
+  if (sheet === "armada" || sheet === "lowongan" || sheet === "melaut") {
+    const [title, body] = {
+      armada: ["Armada", <ArmadaPanel key="a" />],
+      lowongan: ["Lowongan", <LowonganPanel key="l" />],
+      melaut: ["Melaut", <MelautPanel key="m" />],
+    }[sheet];
+    return (
+      <GameModal
+        key={sheet}
+        title={title as string}
+        className="game-warung-sheet"
+        bodyClassName="game-scroll-flush"
+        onClose={() => setSheet("usaha")}
+        onCloseAutoFocus={(event) => restoreHudFocus(event, `[data-usaha-row="${sheet}"] button`)}
+      >
+        {body}
       </GameModal>
     );
   }
