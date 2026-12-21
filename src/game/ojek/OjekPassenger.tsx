@@ -9,6 +9,8 @@ import { mobilityNow } from "@/game/mobility/store";
 import { bikeFall, fallAnimation, thrownRider } from "@/game/vehicles/bike-fall";
 import { bikeModel } from "@/game/vehicles/model";
 import { ownVehicle, renderedVehicles } from "@/game/vehicles/runtime";
+import { useMobility } from "@/game/mobility/store";
+import type { RideVehicle } from "@/game/vehicles/model";
 import { useNpcImpact } from "@/game/traffic/useNpcImpact";
 import { ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { NPC_KNOCK_SECONDS } from "@/game/traffic/npc-impact";
@@ -51,7 +53,7 @@ function Passenger({ order }: { order: OjekOrder }) {
     }
     const { picked, boardingUntil } = useOjek.getState();
     const v = ownVehicle();
-    const pose = v && bikeModel(v.model) ? (renderedVehicles.get(v.id) ?? v.pose) : null;
+    const pose = v ? (renderedVehicles.get(v.id) ?? v.pose) : null;
     const seat = v && pose ? vehicleSeatAnchor(v.model, pose, 1) : null;
     const aboard = picked === order.id;
     g.visible = !aboard || !!seat || !!landed.current;
@@ -74,7 +76,7 @@ function Passenger({ order }: { order: OjekOrder }) {
       // The anchor is the physics root; the avatar root sits .83 below it (as for players).
       g.position.set(seat.x, seat.y - 0.83, seat.z);
       g.rotation.set(0, seat.ry, seat.rz);
-      anim.current = "RideBike";
+      anim.current = bikeModel(v.model) ? "RideBike" : "RidePassenger";
       speed.current = 0;
     } else if (aboard && landed.current) {
       // Keep the NPC waiting here until the driver gets back on a bike.
@@ -114,6 +116,33 @@ function Passenger({ order }: { order: OjekOrder }) {
   );
 }
 
+/** Another driver's NPC passenger: sits on seat 1 of that vehicle while the server says it is aboard. */
+function RemoteRider({ vehicleId, orderId }: { vehicleId: string; orderId: number }) {
+  const ref = useRef<Group>(null);
+  const anim = useRef<AvatarAnimation | undefined>("RideBike");
+  const speed = useRef(0);
+  const avatarId = PASSENGER_AVATARS[orderId % PASSENGER_AVATARS.length]!;
+
+  useFrame(() => {
+    const g = ref.current;
+    const v = (useMobility.getState().vehicles ?? []).find((x: RideVehicle) => x.id === vehicleId);
+    if (!g) return;
+    const pose = v ? (renderedVehicles.get(v.id) ?? v.pose) : null;
+    const seat = v && pose ? vehicleSeatAnchor(v.model, pose, 1) : null;
+    g.visible = !!seat && !(v && bikeFall(v, mobilityNow()));
+    if (!seat || !v) return;
+    g.position.set(seat.x, seat.y - 0.83, seat.z);
+    g.rotation.set(0, seat.ry, seat.rz);
+    anim.current = bikeModel(v.model) ? "RideBike" : "RidePassenger";
+  });
+
+  return (
+    <group ref={ref} name="OjekRemotePassenger">
+      <LodAvatar avatarId={avatarId} animation={anim} speed={speed} groundToWorld={false} />
+    </group>
+  );
+}
+
 /** NPC passenger plus the ojek arrival/poll loops (driver ticks 2×/s, passenger polls every 4 s). */
 export function OjekPassenger() {
   const order = useOjek((s) => s.data?.ojek.order);
@@ -133,5 +162,22 @@ export function OjekPassenger() {
     return () => clearInterval(t);
   }, [riding]);
 
-  return order ? <Passenger key={order.id} order={order} /> : null;
+  // "vehicleId:orderId" pairs, as a string so mobility polls only re-render when riders change.
+  const remote = useMobility((s) =>
+    (s.vehicles ?? [])
+      .filter((v: RideVehicle) => v.npcRider && v.npcRider.orderId !== order?.id)
+      .map((v: RideVehicle) => `${v.id}:${v.npcRider!.orderId}`)
+      .join(","),
+  );
+
+  return (
+    <>
+      {order && <Passenger key={order.id} order={order} />}
+      {remote &&
+        remote.split(",").map((pair) => {
+          const [vehicleId, orderId] = pair.split(":");
+          return <RemoteRider key={pair} vehicleId={vehicleId!} orderId={Number(orderId)} />;
+        })}
+    </>
+  );
 }

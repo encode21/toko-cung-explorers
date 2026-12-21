@@ -100,6 +100,7 @@ export interface OjekSnapshot {
 }
 type OjekAction =
   | "read"
+  | "pickup"
   | "bid"
   | "decline_bid"
   | "buy_motor"
@@ -384,6 +385,8 @@ function orderTick(order: OjekOrder) {
         say(who.lines.notReady);
       } else if (Date.now() >= boardingUntil) {
         useOjek.setState({ picked: order.id, boardingUntil: null });
+        // Lets other players see the passenger on this vehicle.
+        void ojekCommand("pickup", { orderId: order.id });
         feel = { lastSpeed: 0, lastYaw: pose.yaw, slowFor: 0, quietUntil: Date.now() + 4000 };
         syncWaypoint();
         say(`${who.lines.hello} Ke ${order.dropoff.name} ya.`);

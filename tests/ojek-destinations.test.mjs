@@ -13,6 +13,11 @@ import {
   contains,
 } from "../src/game/world/outdoor-layout.ts";
 import { DISTRICTS, EXPANSION_DESTINATIONS } from "../src/game/world/expansion-plan.ts";
+import {
+  JAKARTA_BLOCKS,
+  JAKARTA_ROAD_RECTS,
+  JAKARTA_SIDEWALKS,
+} from "../src/game/world/jakarta.ts";
 
 const backend =
   process.env.WORLD_QA_BACKEND ?? fileURLToPath(new URL("../../toko-cung", import.meta.url));
@@ -27,13 +32,21 @@ const config = JSON.parse(
 test("every ojek stop is accessible and each pickup has a 100–200 m destination", () => {
   for (const spot of config.spots) {
     assert.ok(
-      !BUILDING_LOTS.some((lot) => contains(buildingBounds(lot), spot)),
+      !BUILDING_LOTS.some((lot) => contains(buildingBounds(lot), spot)) &&
+        !JAKARTA_BLOCKS.some((b) =>
+          contains(
+            { minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2 },
+            spot,
+          ),
+        ),
       `${spot.id}: inside a building`,
     );
     assert.ok(
       [...ROADS, ...SIDEWALKS, ...DRIVEWAYS, ...PARKING, ...PEDESTRIAN].some((area) =>
         contains(area, spot),
-      ),
+      ) ||
+        (JAKARTA_SIDEWALKS.some((walk) => contains(walk, spot)) &&
+          !JAKARTA_ROAD_RECTS.some((road) => contains(road, spot))),
       `${spot.id}: outside street access`,
     );
     assert.ok(
@@ -96,5 +109,4 @@ test("legacy scene stops retain the city gate fallback for rides created before 
     assert.equal(stop.scene, scene);
     assert.deepEqual([stop.x, stop.z], [x, z]);
   }
-
 });

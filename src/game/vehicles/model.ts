@@ -82,6 +82,8 @@ export interface RideVehicle {
   mine?: boolean;
   /** Live owner connection, including a repair started after getting out. */
   workshopBy?: string;
+  /** The driver's NPC ojek passenger on seat 1, shown to every player. */
+  npcRider?: { orderId: number };
 }
 export { isMotorcycle as bikeModel } from "./motorcycles.ts";
 import { isMotorcycle as bikeModel } from "./motorcycles.ts";
