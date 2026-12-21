@@ -7,9 +7,11 @@ import {
   type MeshStandardMaterial,
   RGBAFormat,
 } from "three";
-import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions.ts";
+import { VEHICLE_DEFINITIONS, visualDefinition } from "../../vehicles/definitions.ts";
 import { vehicleGlbUrl } from "../../vehicles/glb-url.ts";
-import { R34_PARTS } from "../../vehicles/tuning.ts";
+import { isWoodenTruck } from "../../vehicles/engkel.ts";
+import { isShowroomModel, SHOWROOM_MODELS } from "../../showroom/models.ts";
+import { fullKitPath, installedKit, R34_PARTS } from "../../vehicles/tuning.ts";
 import { wheelFitting } from "./wheel-sizing.ts";
 import { mattePaint } from "./paint.ts";
 import { makeBrakeKit } from "./brakes.ts";
@@ -21,6 +23,7 @@ export const CAR_ASSETS = {
   "cung-imperial": "/assets/vehicles/showroom/rolls-royce-dawn-2016.glb",
   "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4.glb",
   "cung-nsx": "/assets/vehicles/showroom/honda-nsx-r.glb",
+  "cung-eclipse-gsx": "/assets/vehicles/showroom/mitsubishi-eclipse-gsx.glb",
   "cung-rx7": "/assets/vehicles/showroom/mazda-rx7.glb?v=2",
   "cung-taycan": "/assets/vehicles/showroom/taycan.glb",
   "cung-mini": "/assets/vehicles/showroom/mini-cooper-s.glb",
@@ -42,6 +45,7 @@ const previousStock = {
   "cung-m4-csl": null,
   "cung-supra": null,
   "cung-nsx": null,
+  "cung-eclipse-gsx": null,
   "cung-rx7": null,
   "cung-taycan": null,
   "cung-mini": null,
@@ -62,6 +66,7 @@ export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
   sedan: CIVIC_LITE,
   "cung-supra": "/assets/vehicles/showroom/toyota-supra-mk4-lite.glb",
   "cung-nsx": "/assets/vehicles/showroom/honda-nsx-r-lite.glb",
+  "cung-eclipse-gsx": "/assets/vehicles/showroom/mitsubishi-eclipse-gsx-lite.glb",
   "cung-rx7": "/assets/vehicles/showroom/mazda-rx7-lite.glb?v=2",
   "cung-taycan": "/assets/vehicles/showroom/taycan-lite.glb",
   "cung-mini": "/assets/vehicles/showroom/mini-cooper-s-lite.glb",
@@ -71,7 +76,15 @@ export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
   "luxury-van": "/assets/vehicles/garage/toyota-alphard-2025-lite.glb",
 };
 
-export function carPath(model: GlbCarModel, lowQuality: boolean) {
+export function carPath(
+  model: GlbCarModel,
+  lowQuality: boolean,
+  bodyKit?: number,
+  stockColor = "",
+) {
+  if (isWoodenTruck(model, stockColor)) return ENGKEL_BAK;
+  const kit = installedKit(model, bodyKit);
+  if (kit) return vehicleGlbUrl(fullKitPath(kit.asset, "glb", lowQuality));
   return vehicleGlbUrl((lowQuality && LITE_CAR_ASSETS[model]) || CAR_ASSETS[model]);
 }
 
@@ -80,10 +93,10 @@ export function isGlbCar(model: string): model is GlbCarModel {
 }
 
 // Passengers in the second row of a two-door car use the corresponding front door.
-export function carDoors(model: GlbCarModel) {
+export function carDoors(model: GlbCarModel, spec = VEHICLE_DEFINITIONS[model]) {
   // The traffic minibus travels with the folding passenger door shut.
   if (model === "angkot") return [];
-  return VEHICLE_DEFINITIONS[model].seats.flatMap(({ hinge, doorSeat }, door) =>
+  return spec.seats.flatMap(({ hinge, doorSeat }, door) =>
     hinge && doorSeat === undefined ? [{ p: hinge, door }] : [],
   );
 }
@@ -141,13 +154,18 @@ export function makeCar(
   color: string,
   lamps?: Lamps,
   stockColor?: string,
-  setup?: WheelSetup,
+  setup?: Partial<WheelSetup>,
+  spec = visualDefinition(model, setup?.bodyKit),
   mode: "ride" | "warmup" = "ride",
 ) {
-  const spec = VEHICLE_DEFINITIONS[model];
   const selected = color.toLowerCase();
   // Stock trucks use the GLB's yellow. A job colour alone is not a repaint.
   const stockTruck = model === "truck" && (!stockColor || selected === stockColor.toLowerCase());
+  // The original paint choice preserves each full kit's own finish and graphics.
+  const stockKit =
+    installedKit(model, setup?.bodyKit) &&
+    isShowroomModel(model) &&
+    selected === (stockColor ?? SHOWROOM_MODELS[model].color).toLowerCase();
   const root = source.clone(true);
   if (model === "sport" && mode !== "warmup") {
     // Remove inactive alternatives from this clone before fitting materials or applying damage.
@@ -175,17 +193,30 @@ export function makeCar(
       // Only the R34 cabin panes. The gauge cover and V-Spec lenses keep their own finish.
       if (model === "sport" && from.name === "glass") finish.opacity = 0.3;
       // Old saves still carry the stock colours of the replaced cars.
-      if (from.name === "paint" && !stockTruck) {
+      if (from.name === "paint" && !stockTruck && !stockKit) {
         const bakedColor = from.userData["bakedColor"];
         // The Air ev's yellow is baked into the body texture. Avoid tinting it twice.
         if ((stockColor || selected !== previousStock[model]) && selected !== bakedColor) {
           if (bakedColor) finish.map = null;
           finish.color.set(color);
+          // Robocar packs the blue graphics and lettering into its lime base coat.
+          // Repaint just the green pixels, leaving the shared GLB and decals intact.
+          if (model === "cung-eclipse-gsx" && finish.map) {
+            finish.onBeforeCompile = (shader) => {
+              shader.fragmentShader = shader.fragmentShader.replace(
+                "#include <map_fragment>",
+                `vec3 livery = texture2D(map, vMapUv).rgb;
+                float paintMask = smoothstep(0.04, 0.30, livery.g - max(livery.r, livery.b));
+                diffuseColor.rgb = mix(livery, diffuseColor.rgb, paintMask);`,
+              );
+            };
+          }
         }
       }
       if (from.name === "rubber" || from.name === "trim") finish.envMapIntensity = 0.16;
       if (
         (model === "cung-nsx" && from.name.startsWith("nsx-")) ||
+        (model === "cung-eclipse-gsx" && from.name.startsWith("gsx-")) ||
         (model === "cung-rx7" && from.name.startsWith("vs-")) ||
         (model === "sport" && from.name.startsWith("r34-"))
       ) {
@@ -217,7 +248,7 @@ export function makeCar(
     }
     obj.material = finish;
   });
-  const doors = carDoors(model).map(({ door }) => root.getObjectByName("gt-door-" + door)!);
+  const doors = carDoors(model, spec).map(({ door }) => root.getObjectByName("gt-door-" + door)!);
   // The open-bed variant shares the cab rig but has no folding rear doors.
   const cargoDoors =
     model === "truck" ? root.children.filter((child) => child.name.startsWith("gt-cargo-")) : [];

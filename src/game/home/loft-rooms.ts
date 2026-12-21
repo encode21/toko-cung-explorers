@@ -30,8 +30,9 @@ function plan(level: number) {
         [(left + jambL) / 2, frontZ, jambL - left, wallDepth],
         [(right + jambR) / 2, frontZ, right - jambR, wallDepth],
       ];
-      reserved.push(side, front, [doorX, frontZ, doorClearance[0]!, doorClearance[1]!]);
-      return { door, walls, front };
+      const threshold: Rect = [doorX, frontZ, doorClearance[0]!, doorClearance[1]!];
+      reserved.push(side, front, threshold);
+      return { door, walls, front, threshold };
     });
   const y = loft?.y ?? 0;
   const height = h - y;

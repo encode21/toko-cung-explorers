@@ -1,3 +1,4 @@
+import { GSX_ROBOCAR, installedKit, isRx7Fortune } from "./tuning.ts";
 import type { Vec3 } from "../world/layout";
 import { blueprintDefinition, carBlueprint } from "./blueprints.ts";
 import { isMotorcycle, motorcycleDefinition } from "./motorcycles.ts";
@@ -25,6 +26,7 @@ export const RIDE_MODELS = [
   "cung-m4-csl",
   "cung-supra",
   "cung-nsx",
+  "cung-eclipse-gsx",
   "cung-rx7",
   "cung-taycan",
   "cung-mini",
@@ -124,6 +126,20 @@ const SHOWROOM_CAR_SPECS = {
     cabin: [-0.69, 1.015],
     doorWidth: 1.72,
     lights: { x: 0.712, y: 0.601, z: 2.24, round: false },
+  },
+  "cung-eclipse-gsx": {
+    size: [2.22, 1.536, 5.25],
+    roof: 1.49,
+    hinge: [0.97, 0, 0.823],
+    grip: [0.158, 0.815, 0.148],
+    wheelRadius: 0.385,
+    track: 0.895,
+    front: { track: 0.899, radius: 0.383 },
+    axles: [-1.5395, 1.4895],
+    cushion: [0.437, 0.386, -0.06],
+    cabin: [-0.93, 1.07],
+    doorWidth: 1.56,
+    lights: { x: 0.675, y: 0.69, z: 2.385, round: false },
   },
   "cung-rx7": {
     size: [2.135, 1.506, 5.209],
@@ -388,6 +404,7 @@ function definition(model: VehicleKind): VehicleDefinition {
     model === "cung-m4-csl" ||
     model === "cung-supra" ||
     model === "cung-nsx" ||
+    model === "cung-eclipse-gsx" ||
     model === "cung-rx7" ||
     model === "cung-mini" ||
     model === "cung-taycan"
@@ -506,6 +523,29 @@ function definition(model: VehicleKind): VehicleDefinition {
 export const VEHICLE_DEFINITIONS = Object.fromEntries(
   ([...RIDE_MODELS, "van"] as const).map((k) => [k, definition(k)]),
 ) as Record<VehicleKind, VehicleDefinition>;
+// Visual rig of the single-piece Fortune shell. Physics, seats and ownership stay on the Spirit R.
+const fortune: VehicleDefinition = {
+  ...VEHICLE_DEFINITIONS["cung-rx7"],
+  size: [2.38, 1.499, 5.239],
+  wheels: [-1, 1].flatMap((side) => [
+    [side * 0.987, 0.39446, -1.35] as Vec3,
+    [side * 0.918, 0.39446, 1.535] as Vec3,
+  ]),
+  headlights: { x: 0.72, y: 0.705, z: 2.215, round: false },
+};
+const robocar: VehicleDefinition = {
+  ...VEHICLE_DEFINITIONS["cung-eclipse-gsx"],
+  size: [2.22, 1.55, 5.277],
+  wheels: VEHICLE_DEFINITIONS["cung-eclipse-gsx"].wheels.map(([x, y, z]): Vec3 => [
+    x,
+    y,
+    z < 0 ? -1.575 : z,
+  ]),
+};
+export function visualDefinition(model: VehicleKind, bodyKit?: number) {
+  if (installedKit(model, bodyKit) === GSX_ROBOCAR) return robocar;
+  return isRx7Fortune(model, bodyKit) ? fortune : VEHICLE_DEFINITIONS[model];
+}
 export const VEHICLE_SIZE = Object.fromEntries(
   Object.entries(VEHICLE_DEFINITIONS).map(([k, v]) => [k, v.size]),
 ) as Record<VehicleKind, Vec3>;

@@ -25,10 +25,11 @@ const { outputFiles } = await build({
       function Catalogue() {
         const { gl, scene, camera } = useThree();
         useLayoutEffect(() => {
-          window.thumbnails = furniture.map(({ id, mount, size: [w,d,h] }) => {
+          window.thumbnails = furniture.map(({ id, mount, rug, size: [w,d,h] }) => {
             const group = scene.getObjectByName(id);
             group.visible = true;
-            if (mount === "wall" && d < 0.35) camera.position.set(2.1, 1.6, 8);
+            if (rug) camera.position.set(1.8, 10, 5.4);
+            else if (mount === "wall" && d < 0.35) camera.position.set(2.1, 1.6, 8);
             else camera.position.set(3.8, 3.4, 8);
             camera.lookAt(0,0,0);
             camera.updateMatrixWorld();

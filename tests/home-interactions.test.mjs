@@ -149,6 +149,37 @@ test("an upstairs partition blocks bed, chair and TV interactions across rooms",
   assert.equal(split.tvOnSofaFloor, false);
 });
 
+test("new wardrobe actions follow the front of each unit on either storey", () => {
+  const dressers = HOME_ITEMS.filter((item) => item.dressing);
+  assert.ok(dressers.some((i) => i.id === "lavender"));
+  for (const item of dressers) {
+    for (const floor of [0, 1])
+      for (const rotation of [0, 1, 2, 3]) {
+        const placed = { id: "dresser", itemId: item.id, x: 0, z: -7, floor, rotation };
+        const { dressingSpots } = homeInteractions({ level, placements: [placed] });
+        assert.equal(dressingSpots.length, 1);
+        assert.equal(dressingSpots[0].label, item.label);
+        const front = item.access[0][1],
+          yaw = (rotation * Math.PI) / 2;
+        const spot = dressingSpots[0].position;
+        check(spot, [
+          ox + front * Math.sin(yaw),
+          floor ? upstairs : 0,
+          oz - 7 + front * Math.cos(yaw),
+        ]);
+        assert.equal(homeDistance(standing(spot), spot, level), 0);
+        assert.equal(
+          homeDistance(
+            [spot[0], (floor ? 0 : upstairs) + PLAYER_VISUAL_DROP, spot[2]],
+            spot,
+            level,
+          ),
+          Infinity,
+        );
+      }
+  }
+});
+
 test("each catalog seat follows the placement, its rotation, level and exit", () => {
   for (const item of HOME_ITEMS.filter((i) => i.seats)) {
     for (const floor of [0, 1])
@@ -168,11 +199,12 @@ test("each catalog seat follows the placement, its rotation, level and exit", ()
         const yaw = (rotation * Math.PI) / 2;
         for (const [i, seat] of seats.entries()) {
           const x = item.seats[i],
+            z = item.seatZ?.[i] ?? 0.04,
             y = floor ? upstairs : 0;
           check(seat.position, [
-            ox + placed.x + x * Math.cos(yaw) + 0.04 * Math.sin(yaw),
+            ox + placed.x + x * Math.cos(yaw) + z * Math.sin(yaw),
             y,
-            oz + placed.z - x * Math.sin(yaw) + 0.04 * Math.cos(yaw),
+            oz + placed.z - x * Math.sin(yaw) + z * Math.cos(yaw),
           ]);
           assert.equal(seat.seatHeight, item.seatHeight);
           assert.equal(nearbyHomeSeat(point(standing(seat.standPosition)), seats, level), seat);

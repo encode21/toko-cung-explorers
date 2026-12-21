@@ -28,6 +28,7 @@ export const COLUMNS = {
   "cung-raptor": { hub: [0.475, 1.473, 0.938], tilt: 0.308, radius: 0.161 },
   "cung-supra": { hub: [0.402, 0.928, 0.144], tilt: 0.308, radius: 0.19 },
   "cung-nsx": { hub: [-0.4093, 0.849, 0.4693], tilt: 0.409, radius: 0.201, depth: 0.084 },
+  "cung-eclipse-gsx": { hub: [0.4368, 0.9535, 0.224], tilt: 0.398, radius: 0.193, depth: 0.083 },
   "cung-rx7": { hub: [-0.431, 0.915, 0.185], tilt: 0.364, radius: 0.176 },
   "cung-taycan": { hub: [0.544, 1.019, 0.639], tilt: 0.406, radius: 0.186 },
   "cung-mini": { hub: [0.401, 1.053, 0.18], tilt: 0.29, radius: 0.205, depth: 0.075 },

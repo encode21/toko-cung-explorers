@@ -27,6 +27,8 @@ export type Shape =
   | "box"
   | "cylinder"
   | "cone"
+  | "basin"
+  | "taper"
   | "ring"
   | "rim"
   | "dome"

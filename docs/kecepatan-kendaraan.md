@@ -17,6 +17,7 @@ Kecepatan normal mengikuti varian acuan di bawah, termasuk pembatas bawaan. Hasi
 | Mazda RX-7 Spirit R Type A 2002 | Sport | 255 | 265 | 1,6 dtk | 2,8 dtk |
 | Rolls-Royce Dawn 2016 | Biasa | 250 | — | 2,5 dtk | 4,3 dtk |
 | GT-R R34 | Sport | 249 | 259 | 1,7 dtk | 3,0 dtk |
+| Mitsubishi Eclipse GSX 1999 | Sport | 240 | 250 | 1,9 dtk | 3,2 dtk |
 | Cooper S Facelift | Biasa | 235 | — | 2,4 dtk | 4,1 dtk |
 | Mazda 3 Hatchback 2020 | Biasa | 199 | — | 2,7 dtk | 4,6 dtk |
 | Toyota Kijang Innova Zenix 2023 | Biasa | 180 | — | 3,6 dtk | 6,3 dtk |
@@ -36,6 +37,7 @@ Nama di katalog tidak selalu menyebut tahun, mesin atau pasar. Tabel ini mencata
 | Toyota Supra MK4 1994 | Versi modifikasi terinspirasi video 986HP Toyota Supra MK4 dari pengguna. Batas 320 km/j dan transmisi enam percepatan merupakan setelan permainan. |
 | BMW M4 CSL | [BMW menetapkan pembatas elektronik 307 km/j](https://www.press.bmwgroup.com/asia/article/detail/T0406384EN/the-new-bmw-m4-csl-now-in-singapore). |
 | Honda Civic Type R | FL5 pasar Indonesia. [Honda Indonesia mencantumkan 272 km/j](https://www.honda-indonesia.com/news/all-new-honda-civic-type-r-meluncur-di-indonesia-civic-tercepat-yang-pernah-dibuat/). |
+| Mitsubishi Eclipse GSX 1999 | Setelan permainan untuk GSX dan Robocar, lima gigi, batas 240 km/j dan tambahan 10 km/j saat NOS aktif. |
 | Honda NSX-R 1992 | Acuan [NSX Type R 1992 dari Honda](https://global.honda/jp/news/1992/4921126.html) dan [spesifikasi Honda NSX](https://www.honda.co.jp/sportscar/NSX_35th/). Batas 270 km/j dipilih untuk versi modifikasi dalam permainan. |
 | Taycan | Kecepatan mengikuti [Taycan Turbo S, 260 km/j](https://newsroom.porsche.com/en_AU/products/taycan/powertrain-18555.html). Game memakai mode D kendaraan listrik. |
 | Mazda RX-7 Spirit R Type A 2002 | Versi modifikasi dengan kabin VeilSide. Batas 255 km/j dipilih untuk permainan. [Spesifikasi Mazda](https://newsroom.mazda.com/en/publicity/release/2002/200203/0325e.html) menjadi acuan mesin 13B-REW, dua kursi dan lima gigi. |

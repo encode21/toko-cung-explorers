@@ -6,6 +6,7 @@ import { Box2, Group, MeshStandardMaterial, Texture, type Mesh, type WebGLRender
 import { useChannels } from "@/net/channel-store";
 import { OptionalAsset } from "../../engine/OptionalAsset";
 import { LOW_QUALITY } from "../../engine/quality";
+import { PATROL_WAGON } from "../../traffic/patrol-car";
 import { RoadBeams } from "../../traffic/VehicleLights";
 import { vehicleBodyPaint } from "../StyledBatch";
 import { makeBrakeKit } from "./brakes";
@@ -40,7 +41,7 @@ function WarmBody({ url, ...props }: WarmProps) {
   return <Upload source={scene} {...props} />;
 }
 
-function prepare(source: Group, model: WarmVehicle["model"]) {
+function prepare(source: Group, model: WarmVehicle["model"], bodyKit?: number, patrol?: boolean) {
   if (model === "rim") {
     const root = new Group();
     const rim = makeRims(source, undefined, carReflections());
@@ -56,11 +57,20 @@ function prepare(source: Group, model: WarmVehicle["model"]) {
     return { root, dispose: brakes.dispose };
   }
   const lamps = { front: new MeshStandardMaterial(), rear: new MeshStandardMaterial() };
-  // Keep both stock and optional GT-R panels on the warmup clone.
+  // Use each variant's own rig and keep both stock and optional GT-R panels.
   const made =
     model === "bike"
       ? null
-      : makeCar(source, model, "#d7604b", lamps, undefined, undefined, "warmup");
+      : makeCar(
+          source,
+          model,
+          "#d7604b",
+          lamps,
+          undefined,
+          { bodyKit },
+          patrol ? PATROL_WAGON : undefined,
+          "warmup",
+        );
   const root = made?.root ?? source.clone();
   if (!made)
     root.traverse((o) => {
@@ -120,12 +130,19 @@ function* uploadLargeMaps(gl: WebGLRenderer, meshes: Mesh[]) {
 }
 
 /** Draw each asset too small to see, with the shader variants used on the road. */
-function Upload({ model, source, keep, onDone }: Omit<WarmProps, "url"> & { source: Group }) {
+function Upload({
+  model,
+  bodyKit,
+  patrol,
+  source,
+  keep,
+  onDone,
+}: Omit<WarmProps, "url"> & { source: Group }) {
   const gl = useThree((s) => s.gl),
     scene = useThree((s) => s.scene),
     camera = useThree((s) => s.camera);
   const car = useMemo(() => {
-    const { root, dispose } = prepare(source, model);
+    const { root, dispose } = prepare(source, model, bodyKit, patrol);
     const meshes: Mesh[] = [];
     root.traverse((o) => {
       if (!isVehicleMesh(o)) return;
@@ -134,7 +151,7 @@ function Upload({ model, source, keep, onDone }: Omit<WarmProps, "url"> & { sour
       meshes.push(o);
     });
     return { root, meshes, dispose };
-  }, [source, model]);
+  }, [source, model, bodyKit, patrol]);
   const cursor = useRef(-1);
   const programs = useRef<{ isReady(): boolean }[]>([]);
   const maps = useRef<ReturnType<typeof uploadLargeMaps> | null>(null);
@@ -249,7 +266,8 @@ function WarmLane({
         if (!s.pending.includes(next)) return s;
         return {
           pending: s.pending.filter((asset) => asset !== next),
-          done: s.done + 1,
+          // Optional body kits do not count towards the city entry progress.
+          done: next.bodyKit ? s.done : s.done + 1,
           stalled: s.stalled || stalled,
         };
       });

@@ -5,7 +5,7 @@ import { useGame } from "@/state/game-store";
 import { usePulang } from "@/game/prolog/pulang/steps";
 import { useHome } from "@/game/home/store";
 import { homeRoom } from "@/game/home/model";
-import { homeCart, homeItem, MAX_PLACEMENTS } from "@/game/home/design";
+import { atRoomDoor, homeCart, homeItem, MAX_PLACEMENTS } from "@/game/home/design";
 import {
   applyShopFinish,
   beginDesign,
@@ -21,6 +21,7 @@ import {
   stopDesign,
   nudgePiece,
   nextWall,
+  nextTable,
   undoDesign,
   useHomeDesign,
 } from "@/game/home/design-store";
@@ -102,9 +103,13 @@ function SelectionTip() {
           {warning ||
             (moving?.wall
               ? "Dinding · Tinggi " + (moving.height ?? 0).toLocaleString("id-ID") + " m"
-              : moving
-                ? "Lantai · Seret untuk menggeser"
-                : "Seluruh rumah")}
+              : moving?.tableId
+                ? "Meja · Seret untuk menggeser"
+                : moving
+                  ? atRoomDoor(moving, s.level)
+                    ? "Lantai · Pas di kusen kamar"
+                    : "Lantai · Seret untuk menggeser"
+                  : "Seluruh rumah")}
         </span>
         {panel === "shop" && !warning && (
           <div className="house-item-details">
@@ -220,21 +225,22 @@ function EditControls() {
             <GameIconButton
               label="Batal"
               className="house-cancel"
-              onClick={() => selectPlacement(null)}
+              onClick={() => (s.panel === "shop" ? openCatalog("shop") : selectPlacement(null))}
             >
               <X />
             </GameIconButton>
-            {moving?.wall && (
+            {(moving?.wall || moving?.tableId) && (
               <button
                 className="house-next-wall"
                 onClick={() => {
-                  nextWall();
+                  if (moving.tableId) nextTable();
+                  else nextWall();
                   focusItem(useHomeDesign.getState().moving!);
                 }}
               >
                 Pindah
                 <br />
-                dinding
+                {moving.tableId ? "meja" : "dinding"}
               </button>
             )}
             <GameButton
@@ -272,7 +278,12 @@ function Editor() {
   const [discard, setDiscard] = useState(false);
   const [review, setReview] = useState<"buy" | "finish" | null>(null);
   const cart = homeCart(s);
-  const showCart = s.ready && !!cart.count && !s.panel && !s.moving && !s.busy && !s.conflict;
+  const showCart =
+    s.ready &&
+    !!cart.count &&
+    (s.panel === "shop" || (!s.panel && !s.moving)) &&
+    !s.busy &&
+    !s.conflict;
   const selected = s.panel !== "inventory" && !!(s.moving || s.previewWall || s.previewFloor);
   function done() {
     if (!s.ready) return stopDesign();
@@ -398,7 +409,7 @@ function Editor() {
             </div>
           )}
         </div>
-        {!s.panel || selected ? (
+        {!s.panel || selected || s.conflict ? (
           <EditControls />
         ) : (
           <div className="house-hint house-info">

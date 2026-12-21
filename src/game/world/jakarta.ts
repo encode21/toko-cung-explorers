@@ -390,6 +390,7 @@ export const JAKARTA_WALKS = originalWalks.flatMap((walk) =>
     .flatMap((p) => subtract(p, MONAS_WORKSHOP_DRIVE))
     .map((bounds) => ({ ...walk, bounds })),
 );
+export const SIDEWALK_Y = 0.085;
 export const JAKARTA_SIDEWALKS = JAKARTA_WALKS.map((walk) => walk.bounds);
 
 /** Sparse sidewalk spots (every 6 m) for teleports and recovery; the town keeps its dense grid. */

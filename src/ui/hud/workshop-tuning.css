@@ -232,6 +232,44 @@
     flex: none;
   }
 }
+/* One compact row. The full 3D preview is already beside the options. */
+.workshop-screen .workshop-body > .workshop-fortune {
+  gap: clamp(6px, 1vw, 12px);
+  min-height: 48px;
+  padding: 5px 10px;
+}
+.workshop-fortune img {
+  width: clamp(64px, 9vw, 100px);
+  height: auto;
+  flex: none;
+  filter: drop-shadow(0 2px 2px #462c202e);
+}
+.workshop-fortune span {
+  flex: 1;
+}
+.workshop-body > button .workshop-part-price {
+  color: var(--teal);
+  font-weight: 800;
+}
+.workshop-install .workshop-payment-icon {
+  width: 1.55em;
+  height: 1.55em;
+  flex: none;
+}
+.workshop-install .game-button:has(.workshop-payment-icon) {
+  gap: 0.3em;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+@media (max-height: 350px) {
+  .workshop-screen .workshop-body > button:not(.workshop-fortune) {
+    line-height: 1.05;
+    padding-block: 2px;
+  }
+  .workshop-screen .workshop-body {
+    gap: 3px;
+  }
+}
 .workshop-install {
   display: grid;
   gap: 12px;

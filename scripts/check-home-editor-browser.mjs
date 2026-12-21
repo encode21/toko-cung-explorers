@@ -6,7 +6,11 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, realpathSync } from "node:fs";
 import catalog from "../src/game/home/decor.json" with { type: "json" };
-import { checkHomeFurniture } from "../tests/fixtures/hud/check-home-furniture.mjs";
+import {
+  checkHomeFurniture,
+  checkHomeDoors,
+  checkHomeDevices,
+} from "../tests/fixtures/hud/check-home-furniture.mjs";
 import { chromium } from "playwright";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const qa = root + "/tests/fixtures/hud";
@@ -307,8 +311,271 @@ try {
       assert.equal(await button("Kursi Kantin").count(), 0);
       await press("Sofa Ratih");
       await shot("epik");
+      await press("Laci, Rak & Lemari");
+      const locationFilter = page.getByLabel("Filter letak");
+      const storageItems = page.locator(".house-items button");
+      const shelves = catalog.items.filter((i) => i.section === "storage" && i.mount === "wall");
+      await press("Lemari Lavender");
+      await button("Putar kanan").waitFor();
+      assert.equal(await button("Naikkan").count(), 0);
+      await shot("lemari");
+      assert.equal(await storageItems.locator(".house-mount-tag").count(), shelves.length);
+      await locationFilter.selectOption("wall");
+      assert.equal(await storageItems.count(), shelves.length);
+      assert.equal(await storageItems.locator(".house-mount-tag").count(), 0);
+      assert.equal(await button("Lemari Lavender").count(), 0);
+      await press("Rak Dinding Provence");
+      await shot("semua-rak-dinding");
+      await page.getByLabel("Filter tier").selectOption("rare");
+      await press("Rak Dinding Provence");
+      await button("Naikkan").waitFor();
+      assert.equal(await button("Putar kanan").count(), 0);
+      const wallHeight = await page.evaluate(() => window.design.getState().moving.height);
+      await press("Naikkan");
+      await shot("rak-dinding");
+      await press("Pasang");
+      assert.equal(await locationFilter.inputValue(), "wall");
+      assert.equal(await page.getByLabel("Filter tier").inputValue(), "rare");
+      const shelf = await page.evaluate(() => window.design.getState().placements.at(-1));
+      assert.ok(shelf.wall);
+      assert.equal(shelf.height, Math.round((wallHeight + 0.1) * 10) / 10);
+      await locationFilter.selectOption("floor");
+      assert.equal(await button("Rak Dinding Provence").count(), 0);
+      await press("Lemari Lavender");
+      await press("Putar kanan");
+      await press("Pasang");
+      assert.equal(
+        await page.evaluate(() => window.design.getState().placements.at(-1).wall),
+        undefined,
+      );
+      assert.equal(await page.locator(".house-cart-count").innerText(), "2");
+      await shot("laci-keranjang");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Urungkan");
+
+      await press("Toko Perabot");
+      await press("Elektronik");
+      for (const mount of ["floor", "wall", "table"])
+        assert.ok(await page.locator(".house-mount-tag[data-mount=" + mount + "]").count());
+      assert.equal(await button("Laci, Rak & Lemari").count(), 0);
+      await shot("katalog-elektronik");
+      await locationFilter.selectOption("wall");
+      await press("Telepon Dinding Biru");
+      await button("Naikkan").waitFor();
+      await shot("telepon-dinding");
+      await locationFilter.selectOption("floor");
+      await press("PC Full Tower Warna-Warni");
+      await button("Putar kanan").waitFor();
+      await shot("pc-lantai");
+      await locationFilter.selectOption("table");
+      assert.equal(await button("PC Full Tower Warna-Warni").count(), 0);
+      await page.getByLabel("Filter tier").selectOption("epic");
+      await press("TV Kelinci Imut");
+      await button("Pindah meja").waitFor();
+      await shot("tv-meja");
+      await press("Pasang");
+      assert.equal(await locationFilter.inputValue(), "table");
+      const tvOnTable = await page.evaluate(() => window.design.getState().placements.at(-1));
+      assert.equal(tvOnTable.tableId, catalog.initial.find((p) => p.itemId === "coffee").id);
+      assert.equal(tvOnTable.height, catalog.items.find((i) => i.id === "coffee").tabletop[2]);
+      await page.getByLabel("Filter tier").selectOption("");
+      await press("TV Mewah");
+      await button("Cari meja").waitFor();
+      await shot("perlu-meja");
+      await press("Cari meja");
+      await page.getByText("Meja yang muat").waitFor();
+      assert.equal(await button("Meja Kopi").count(), 0);
+      await press("Meja Minimalis");
+      await press("Pasang");
+      await press("Elektronik");
+      await locationFilter.selectOption("table");
+      await press("TV Mewah");
+      await button("Pindah meja").waitFor();
+      await shot("tv-mewah");
+      await press("Pasang");
+      assert.equal(await page.locator(".house-cart-count").innerText(), "3");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Urungkan");
+      await press("Urungkan");
+      await press("Toko Perabot");
       await press("Meja");
       await press("Meja Bistro");
+      await press("Dekorasi");
+      await press("Lampu");
+      for (const [mount, count] of Object.entries({ floor: 29, wall: 10, table: 15 }))
+        assert.equal(
+          await page.locator(".house-mount-tag[data-mount=" + mount + "]").count(),
+          count,
+        );
+      await shot("katalog-lampu");
+      await locationFilter.selectOption("wall");
+      assert.equal(await button("Lampu Laser").count(), 0);
+      await press("Lampu Par Atas");
+      await button("Naikkan").waitFor();
+      await shot("lampu-dinding");
+      await press("Pasang");
+      assert.ok(await page.evaluate(() => window.design.getState().placements.at(-1).wall));
+      await locationFilter.selectOption("floor");
+      await press("Lampu Laser");
+      await button("Putar kanan").waitFor();
+      await shot("lampu-lantai");
+      await press("Pasang");
+      await locationFilter.selectOption("table");
+      await press("Lampu Meja Puding");
+      await button("Pindah meja").waitFor();
+      await shot("lampu-meja");
+      await press("Pasang");
+      const pudding = await page.evaluate(() => window.design.getState().placements.at(-1));
+      assert.equal(pudding.tableId, catalog.initial.find((p) => p.itemId === "coffee").id);
+      assert.equal(await page.locator(".house-cart-count").innerText(), "3");
+      await press("Tutup katalog");
+      for (let i = 0; i < 3; i++) await press("Urungkan");
+      await press("Toko Perabot");
+      await press("Kamar Mandi");
+      assert.equal(await page.locator('.house-mount-tag[data-mount="wall"]').count(), 11);
+      assert.equal(await page.locator('.house-mount-tag[data-mount="floor"]').count(), 17);
+      assert.equal(await locationFilter.locator('option[value="table"]').count(), 0);
+      await shot("katalog-mandi");
+      await locationFilter.selectOption("wall");
+      assert.equal(await button("Bak Mandi Lavender").count(), 0);
+      await press("Rak Putih Kamar Mandi");
+      await button("Naikkan").waitFor();
+      assert.equal(await button("Putar kanan").count(), 0);
+      await shot("mandi-dinding");
+      await press("Pasang");
+      assert.ok(await page.evaluate(() => window.design.getState().placements.at(-1).wall));
+      await locationFilter.selectOption("floor");
+      assert.equal(await button("Rak Putih Kamar Mandi").count(), 0);
+      await press("Bak Mandi Lavender");
+      await button("Putar kanan").waitFor();
+      assert.equal(await button("Naikkan").count(), 0);
+      await shot("mandi-lantai");
+      await press("Pasang");
+      assert.equal(await page.locator(".house-cart-count").innerText(), "2");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Urungkan");
+      await press("Toko Perabot");
+      await press("Dapur");
+      const kitchen = catalog.items.filter((i) => i.section === "kitchen");
+      assert.equal(await page.locator(".house-mount-tag").count(), kitchen.length);
+      await shot("katalog-dapur");
+      await press("Alat Dapur");
+      assert.equal(await page.locator('.house-mount-tag[data-mount="table"]').count(), 15);
+      assert.equal(await page.locator('.house-mount-tag[data-mount="floor"]').count(), 38);
+      assert.equal(await locationFilter.locator('option[value="wall"]').count(), 0);
+      await shot("katalog-alat");
+      await locationFilter.selectOption("floor");
+      assert.equal(await button("Mesin Es Krim Restoran").count(), 0);
+      await press("Kompor Gas Vintage Kuning");
+      await button("Putar kanan").waitFor();
+      assert.equal(await button("Pindah meja").count(), 0);
+      await shot("alat-lantai");
+      await locationFilter.selectOption("table");
+      assert.equal(await button("Kulkas Mini").count(), 0);
+      await press("Mesin Kopi Toska");
+      await press("Cari meja");
+      await page.getByText("Meja yang muat").waitFor();
+      assert.equal(await button("Meja Dapur Liv").count(), 1);
+      await press("Meja Dapur Vintage Kuning");
+      await press("Pasang");
+      const support = await page.evaluate(() => window.design.getState().placements.at(-1).id);
+      await press("Alat Dapur");
+      await locationFilter.selectOption("table");
+      await press("Mesin Kopi Toska");
+      await button("Pindah meja").waitFor();
+      await shot("alat-meja");
+      await press("Pasang");
+      const machine = await page.evaluate(() => window.design.getState().placements.at(-1));
+      assert.equal(machine.tableId, support);
+      assert.equal(machine.height, 0.92);
+      assert.equal(await page.locator(".house-cart-count").innerText(), "2");
+      assert.equal(await locationFilter.inputValue(), "table");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Urungkan");
+      await press("Toko Perabot");
+      await press("Dapur");
+      await locationFilter.selectOption("floor");
+      await press("Wastafel Dapur Vintage Merah");
+      await button("Putar kanan").waitFor();
+      assert.equal(await button("Naikkan").count(), 0);
+      assert.equal(await button("Showcase Kue Manis").count(), 0);
+      await shot("dapur-vintage");
+      await press("Wastafel Besar Restoran");
+      await shot("dapur-bak");
+      await press("Display Roti");
+      await shot("dapur-display");
+      await press("Rak Pengering Roti");
+      await shot("dapur-rak");
+      await locationFilter.selectOption("table");
+      assert.equal(await page.locator(".house-items button").count(), 1);
+      assert.equal(await button("Showcase Kue Manis").count(), 1);
+      await page.getByLabel("Filter tier").selectOption("epic");
+      await press("Showcase Kue Manis");
+      await button("Cari meja").waitFor();
+      await press("Cari meja");
+      await page.getByText("Meja yang muat").waitFor();
+      assert.equal(await button("Meja Memasak Restoran (1 Slot)").count(), 0);
+      await press("Meja Dapur Toko Roti");
+      await press("Pasang");
+      const counterId = await page.evaluate(() => window.design.getState().placements.at(-1).id);
+      await press("Dapur");
+      await locationFilter.selectOption("table");
+      await press("Showcase Kue Manis");
+      await button("Pindah meja").waitFor();
+      assert.equal(await page.evaluate(() => window.design.getState().moving.tableId), counterId);
+      await shot("dapur-showcase");
+      await press("Pasang");
+      assert.equal(await page.locator(".house-cart-count").innerText(), "2");
+      assert.equal(await locationFilter.inputValue(), "table");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Urungkan");
+      await press("Toko Perabot");
+      await press("Dapur");
+      await press("Meja Memasak Restoran (2 Slot)");
+      await press("Pasang");
+      await locationFilter.selectOption("table");
+      await press("Showcase Kue Manis");
+      await shot("dapur-meja");
+      await press("Pasang");
+      await press("Elektronik");
+      await locationFilter.selectOption("table");
+      await press("Telepon Kantor");
+      await press("Pindah meja");
+      await press("Pasang");
+      const [station, display, phone] = await page.evaluate(() =>
+        window.design.getState().placements.slice(-3),
+      );
+      assert.equal(display.tableId, station.id);
+      assert.equal(phone.tableId, station.id);
+      assert.notEqual(display.x, phone.x);
+      await press("Tutup katalog");
+      for (let n = 0; n < 3; n++) await press("Urungkan");
+      await page.evaluate(() =>
+        window.design.setState({ owned: { ...window.snap.owned, showkue: 1, restodua: 1 } }),
+      );
+      await press("Inventori");
+      await press("Dapur");
+      await press("Meja Memasak Restoran (2 Slot)");
+      await press("Taruh");
+      await press("Pasang");
+      await press("Inventori");
+      await press("Dapur");
+      await locationFilter.selectOption("table");
+      await press("Showcase Kue Manis");
+      await shot("dapur-inventori");
+      await press("Taruh");
+      await button("Pindah meja").waitFor();
+      await press("Pasang");
+      assert.equal(await page.locator(".house-cart").count(), 0);
+      await press("Urungkan");
+      await press("Urungkan");
+      await page.evaluate(() => window.design.setState({ owned: { ...window.snap.owned } }));
+      await press("Toko Perabot");
       await press("Dapur");
       await press("Kabinet Dapur");
       await press("Wastafel");
@@ -327,8 +594,92 @@ try {
       assert.equal(wallPreview.pending, true);
       assert.notEqual(wallPreview.wall, "back");
       await press("Pasang");
+      assert.equal(await page.evaluate(() => window.design.getState().panel), "shop");
+      await press("Tutup katalog");
       await press("Urungkan");
       assert.equal(await page.locator(".house-cart").count(), 0);
+      await press("Toko Perabot");
+      await press("DIY");
+      await press("Partisi");
+      const partitionImages = page.locator(".house-items .home-decor-preview");
+      assert.equal(await partitionImages.count(), 106);
+      await partitionImages.evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+      assert.equal(await locationFilter.count(), 0);
+      await shot("partisi");
+      await press("Partisi Pintu Poligonal Pink");
+      await button("Putar kanan").waitFor();
+      await shot("sekat");
+      await press("Pasang");
+      assert.equal(await page.evaluate(() => window.design.getState().panel), "shop");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Toko Perabot");
+      await press("DIY");
+      await press("Pintu/Jendela");
+      const diyImages = page.locator(".house-items .home-decor-preview");
+      assert.equal(await diyImages.count(), 32);
+      await diyImages.evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+      assert.equal(await locationFilter.locator("option").count(), 3);
+      assert.equal(await page.locator('.house-mount-tag[data-mount="floor"]').count(), 12);
+      assert.equal(await page.locator('.house-mount-tag[data-mount="wall"]').count(), 20);
+      await shot("diy");
+      for (const [mount, count, name, control] of [
+        ["wall", 20, "Jendela Bunga Kaca Patri", "Pindah dinding"],
+        ["floor", 12, "Pintu Natural", "Putar kanan"],
+      ]) {
+        await locationFilter.selectOption(mount);
+        assert.equal(await diyImages.count(), count);
+        await press(name);
+        await button(control).waitFor();
+        await shot("diy-" + mount);
+        await press("Pasang");
+        const placed = await page.evaluate(() => window.design.getState().placements.at(-1));
+        assert.equal(!!placed.wall, mount === "wall");
+        assert.equal(!!placed.tableId, false);
+      }
+      assert.equal(await page.locator(".house-cart-count").innerText(), "2");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Urungkan");
+      await press("Toko Perabot");
+      await press("Dekorasi");
+      await press("Tanaman");
+      const plantImages = page.locator(".house-items .home-decor-preview");
+      assert.equal(await plantImages.count(), 88);
+      await plantImages.evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+      for (const [mount, count] of Object.entries({ floor: 59, wall: 6, table: 23 }))
+        assert.equal(
+          await page.locator(".house-mount-tag[data-mount=" + mount + "]").count(),
+          count,
+        );
+      await shot("tanaman");
+      for (const [mount, name, control] of [
+        ["floor", "Sikas", "Putar kanan"],
+        ["wall", "Ivy", "Pindah dinding"],
+        ["table", "Vas Tulip Tipe B", "Pindah meja"],
+      ]) {
+        await locationFilter.selectOption(mount);
+        assert.equal(await button("Ivy").count(), mount === "wall" ? 1 : 0);
+        await press(name);
+        await button(control).waitFor();
+        await shot("tanaman-" + mount);
+        await press("Pasang");
+        const placed = await page.evaluate(() => window.design.getState().placements.at(-1));
+        assert.equal(!!placed.wall, mount === "wall");
+        assert.equal(!!placed.tableId, mount === "table");
+        if (placed.tableId)
+          assert.equal(placed.tableId, catalog.initial.find((p) => p.itemId === "coffee").id);
+      }
+      assert.equal(await page.locator(".house-cart-count").innerText(), "3");
+      await press("Tutup katalog");
+      for (let i = 0; i < 3; i++) await press("Urungkan");
+      await press("Inventori");
+      await press("Dekorasi");
+      await press("Tanaman");
+      await locationFilter.selectOption("floor");
+      await button("Palem Tropis").waitFor();
+      await button("Vas Ilalang").waitFor();
+      await press("Tutup katalog");
       await press("Toko Perabot");
       await press("Kursi & Sofa");
       await press("Kursi Kantin");
@@ -381,8 +732,11 @@ try {
       const buy = async () => (touch ? cart.tap() : cart.click());
       await assertWhite(cart);
       assert.match(await cart.innerText(), /38\.000/);
-      await press("Toko Perabot");
+      assert.equal(await button("Kursi Kantin").getAttribute("aria-pressed"), "false");
+      assert.equal(await page.locator(".house-no-space").count(), 0);
       await press("Kursi Kantin");
+      assert.equal(await cart.locator(".house-cart-count").innerText(), "1");
+      await shot("pilih-lagi");
       await press("Pasang");
       assert.equal(await cart.locator(".house-price").innerText(), "76.000");
       assert.equal(await cart.locator(".house-cart-count").innerText(), "2");
@@ -394,6 +748,7 @@ try {
       await shot("konfirmasi-kursi");
       await press("Batal");
       assert.equal(await page.evaluate(() => window.design.getState().owned.kantin ?? 0), 0);
+      await press("Tutup katalog");
       await press("Keluar tanpa menyimpan");
       await press("Lanjut atur");
       assert.equal(await cart.locator(".house-cart-count").innerText(), "2");
@@ -412,6 +767,7 @@ try {
       await press("Pakai");
       assert.equal(await cart.locator(".house-cart-count").innerText(), "3");
       assert.match(await cart.innerText(), /166\.000/);
+      await press("Tutup katalog");
       if (level >= 4) await press("Lt. 2");
       await press("Toko Perabot");
       await press("Elektronik");
@@ -433,8 +789,44 @@ try {
       await press("Hapus Kulkas Mint");
       assert.equal(await cart.locator(".house-cart-count").innerText(), "3");
       await press("Urungkan");
+      await press("Toko Perabot");
+      await press("Meja");
+      await press("Meja Direktur");
+      await shot("meja");
+      const preview = await page.evaluate(() => window.design.getState().moving.id);
       await buy();
       await press("Konfirmasi beli");
+      await page.locator(".house-order").waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => window.design.getState().moving.id), preview);
+      assert.equal(await page.evaluate(() => window.snap.owned.direktur ?? 0), 0);
+      await press("Batal");
+      await press("Dekorasi");
+      await press("Karpet");
+      const rugs = catalog.items.filter((item) => item.rug);
+      const pictures = page.locator(".house-items .home-decor-preview");
+      assert.equal(await pictures.count(), rugs.length);
+      await pictures.evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+      await press("Karpet Target Besar");
+      await shot("koleksi-karpet");
+      await page.getByLabel("Filter tier").selectOption("epic");
+      await press("Karpet Unicorn");
+      await press("Putar kanan");
+      await shot("karpet-unicorn");
+      await press("Pasang");
+      assert.equal(await cart.locator(".house-price").innerText(), "315.000");
+      assert.equal(
+        await page.evaluate(() => window.design.getState().placements.at(-1).rotation),
+        3, // A clockwise quarter turn is -1 modulo 4.
+      );
+      await button("Karpet Unicorn").waitFor();
+      await page.getByLabel("Filter tier").selectOption("");
+      await press("Karpet Seruni");
+      await shot("karpet");
+      await press("Pasang");
+      assert.equal(await cart.locator(".house-cart-count").innerText(), "2");
+      await press("Tutup katalog");
+      await press("Urungkan");
+      await press("Urungkan");
       await button("Selesai").waitFor();
       assert.equal(await cart.count(), 0);
       assert.equal(await page.evaluate(() => window.snap.owned.kantin), 2);
@@ -460,6 +852,8 @@ try {
       await press("Atur rumah");
       await press("Inventori");
       await press("Elektronik");
+      await locationFilter.selectOption("floor");
+      await press("Kulkas Mint");
       await press("Atur · Lt. " + (level >= 4 ? 2 : 1));
       await press("Simpan ke inventori");
       if (width === 1280) {
@@ -482,6 +876,11 @@ try {
       await press("Toko Perabot");
       assert.equal(await button("Kasur").count(), 0);
       await press("Inventori");
+      await press("Laci, Rak & Lemari");
+      await page.getByLabel("Filter letak").selectOption("floor");
+      await press("Lemari");
+      await button("Atur · Lt. 1").waitFor();
+      await press("Semua");
       await press("Kasur");
       await shot("bawaan");
       await press("Atur · Lt. 1");
@@ -507,7 +906,9 @@ try {
         await press("Batal");
         await press("Selesai");
       }
+      if (level >= 4) await checkHomeDoors(page, root);
       if (width === 1280) await checkHomeFurniture(page, root);
+      if (width === 844 || width === 1280) await checkHomeDevices(page, shot, wallZ);
       console.log("OK", width, height, level);
     } catch (error) {
       await shot("error");

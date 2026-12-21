@@ -23,7 +23,7 @@ function furniturePose({ placements, level }: Layout, id: Builtin) {
   return placementPose(p, level);
 }
 
-function placementPose(p: Placement, level: number) {
+export function placementPose(p: Placement, level: number) {
   const yaw = ((p.rotation === 3 ? -1 : p.rotation) * Math.PI) / 2;
   const sin = Math.sin(yaw),
     cos = Math.cos(yaw);
@@ -65,9 +65,10 @@ function roomSeats(layout: Layout, sofa: FurniturePose, computer: FurniturePose)
         benchId,
         label: item.label,
         seatHeight: item.seatHeight,
-        position: pose.point(x, 0, 0.04),
+        position: pose.point(x, 0, item.seatZ?.[i] ?? 0.04),
         standPosition: exit,
-        yaw: pose.yaw,
+        // Picnic benches face the table on both sides.
+        yaw: pose.yaw + ((item.seatZ?.[i] ?? 0) > 0 ? Math.PI : 0),
         radius: 1.35,
       });
     }
@@ -101,8 +102,23 @@ function interactionLayout(layout: Layout) {
   return {
     bed,
     wardrobe: wardrobe.access[0]!,
+    dressingSpots: layout.placements.flatMap((p) => {
+      const item = homeItem(p.itemId);
+      if (!item?.dressing) return [];
+      const position = placementPose(p, layout.level).access[0];
+      return position ? [{ position, label: item.label }] : [];
+    }),
     monitor,
     seats: roomSeats(layout, sofa, computer),
+    devices: layout.placements.flatMap((p) => {
+      const item = homeItem(p.itemId);
+      if (!item?.device) return [];
+      const pose = placementPose(p, layout.level);
+      // Reach a high lamp at its front edge, even when it hangs over a cabinet.
+      const position =
+        p.wall && item.device === "lamp" ? pose.point(0, 0, item.size![1]! / 2) : pose.position;
+      return [{ id: p.id, device: item.device, label: item.label, position }];
+    }),
     tv: tv.point(0, 0, 0.85),
     tvOnSofaFloor: clear,
     tvView: visible ? { focus, yaw: Math.atan2(sx, sz) } : null,

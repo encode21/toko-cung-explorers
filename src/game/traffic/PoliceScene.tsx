@@ -1,52 +1,16 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { useRef, useState } from "react";
-import { Text } from "@react-three/drei";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
-import type { MeshStandardMaterial } from "three";
 import { mobilityNow } from "../mobility/store";
 import { Plang } from "../world/Plang";
 import { useGame } from "@/state/game-store";
 import { VehicleModel } from "./VehicleModel";
-import { trafficVehicles } from "./traffic-runtime";
 import { checkpointOpen } from "./police";
+import { CHECKPOINT_WAGON } from "./patrol-car";
+import { SIDEWALK_Y } from "../world/jakarta";
+import { ASPHALT_Y } from "../world/semanggi-mesh";
 import { Passers, type Passer } from "../npc/Passers";
-
-export function PoliceTrim({ id }: { id?: string }) {
-  const light = useRef<MeshStandardMaterial>(null);
-  const [still] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  useFrame(({ clock }) => {
-    if (!light.current) return;
-    const chasing = id && trafficVehicles.get(id)?.pursuing;
-    const intensity = chasing ? 3.6 : 1.6;
-    light.current.emissiveIntensity = still
-      ? intensity
-      : 0.8 + intensity * Math.pow(Math.sin(clock.elapsedTime * (chasing ? 8 : 4)), 6);
-  });
-  return (
-    <group name="Patroli">
-      <mesh position={[0, 1.96, 0]}>
-        <boxGeometry args={[1.24, 0.15, 0.28]} />
-        <meshStandardMaterial ref={light} color="#156adf" emissive="#176dff" />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <group
-          key={side}
-          position={[side * 1.055, 0.87, 0]}
-          rotation={[0, (side * Math.PI) / 2, 0]}
-        >
-          <mesh>
-            <boxGeometry args={[2.4, 0.39, 0.02]} />
-            <meshStandardMaterial color="#153e79" />
-          </mesh>
-          <Text position={[0, 0, 0.022]} fontSize={0.28} letterSpacing={0.12} color="#fff">
-            POLISI
-          </Text>
-        </group>
-      ))}
-    </group>
-  );
-}
 
 const officer: Passer[] = [
   {
@@ -75,10 +39,13 @@ export function PoliceCheckpoint() {
   return (
     <group name="Razia Semanggi">
       <Passers passers={officer} distance={86} />
-      <RigidBody type="fixed" colliders={false} position={[-149, 0, -657]}>
+      <RigidBody
+        type="fixed"
+        colliders={false}
+        position={[CHECKPOINT_WAGON.x, SIDEWALK_Y - ASPHALT_Y, CHECKPOINT_WAGON.z]}
+      >
         <CuboidCollider args={[1.05, 0.92, 2.52]} position={[0, 1, 0]} />
-        <VehicleModel kind="sedan" color="#f5f7fc" />
-        <PoliceTrim />
+        <VehicleModel kind="sedan" color="#f5f7fc" patrol />
       </RigidBody>
       <Plang
         mode="post"

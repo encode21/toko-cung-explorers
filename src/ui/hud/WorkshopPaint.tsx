@@ -4,6 +4,7 @@ import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-so
 import { garasiCommand, useGarasi } from "@/game/garasi/store";
 import { bodyPaintId, changeChannel, rgbPaint } from "@/game/garasi/paint";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
+import { installedKit } from "@/game/vehicles/tuning";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { WorkshopColorWheel, WheelButton } from "./WorkshopColorWheel";
 import type { PaintFinish } from "@/game/vehicles/tuning";
@@ -97,7 +98,10 @@ export function WorkshopPaint({
   const stock = {
     id: "stock",
     name: "Cat asli",
-    color: car.model === "truck" ? ENGKEL_YELLOW : stockColor,
+    color:
+      car.model === "truck"
+        ? ENGKEL_YELLOW
+        : (installedKit(car.model, car.tuning?.bodyKit)?.color ?? stockColor),
     price: 0,
   };
   const paints = [stock, ...data.catalog.paint];

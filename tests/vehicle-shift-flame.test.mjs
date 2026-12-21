@@ -5,14 +5,14 @@ import vm from "node:vm";
 import { BufferAttribute, BufferGeometry, Quaternion, Vector3 } from "three";
 import ts from "typescript";
 import { revGtrAtRest } from "../src/game/audio/gtr-engine.ts";
-import { spider as spiderEngine, supra, nsx, rx7 } from "../src/game/audio/turbo-engine.ts";
+import { spider as spiderEngine, supra, nsx, rx7, gsx } from "../src/game/audio/turbo-engine.ts";
 import {
   createGearbox,
   rideEngineKind,
   stepGearbox,
   stepStationaryRev,
 } from "../src/game/audio/ride-engine-params.ts";
-import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { VEHICLE_DEFINITIONS, visualDefinition } from "../src/game/vehicles/definitions.ts";
 import { EXHAUST_TIPS, exhaustTipsFor } from "../src/game/vehicles/exhaust-tips.ts";
 import { hasIntegratedBikeWheels } from "../src/game/vehicles/motorcycles.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
@@ -65,7 +65,7 @@ const { VehicleModel } = component("traffic/VehicleModel", {
   ShiftFlame,
   exhaustTipsFor,
   hasIntegratedBikeWheels,
-  VEHICLE_DEFINITIONS,
+  visualDefinition,
   rideSpeedLimit,
   Quaternion,
   Vector3,
@@ -97,6 +97,18 @@ test("the R34 switches its flame emitters with the installed bumper only", () =>
     assert.equal(flame.props.tips, exhaustTipsFor("sport", bodyKit));
   }
   assert.equal(exhaustTipsFor("cung-supra", 16), EXHAUST_TIPS["cung-supra"]);
+});
+
+test("RX-7 switches between Spirit R twin tips and the Fortune single outlet", () => {
+  for (const bodyKit of [0, 1, 0]) {
+    const vehicle = { id: "rx7", tuning: { bodyKit } };
+    const shell = VehicleModel({ kind: "cung-rx7", vehicle }).props.children.find(
+      (child) => child.type === "group",
+    );
+    const flame = shell.props.children.find((child) => child?.type === ShiftFlame);
+    assert.equal(flame.props.tips, exhaustTipsFor("cung-rx7", bodyKit));
+    assert.equal(flame.props.tips.length, bodyKit ? 1 : 2);
+  }
 });
 
 test("the rental jeep turns its front wheels the way it steers", () => {
@@ -150,6 +162,7 @@ test("each combustion vehicle mounts its own outlets on the moving body and fire
     if (
       kind !== "cung-velocity" &&
       kind !== "cung-supra" &&
+      kind !== "cung-eclipse-gsx" &&
       kind !== "cung-nsx" &&
       kind !== "cung-rx7"
     )
@@ -186,7 +199,14 @@ test("each combustion vehicle mounts its own outlets on the moving body and fire
 });
 
 test("a NOS jet follows the active ride, fades and stops on braking or reduced motion", (t) => {
-  for (const model of ["cung-velocity", "cung-nsx", "cung-rx7", "cung-m4-csl", "cung-supra"]) {
+  for (const model of [
+    "cung-velocity",
+    "cung-nsx",
+    "cung-eclipse-gsx",
+    "cung-rx7",
+    "cung-m4-csl",
+    "cung-supra",
+  ]) {
     const { props } = ShiftFlame({ id: model, tips: EXHAUST_TIPS[model] });
     const points = { visible: false, material: props.children.props };
     props.ref.current = points;
@@ -405,6 +425,7 @@ test("McLaren responds to rising RPM at 000 without a brake signal", (t) => {
 for (const [model, engine] of [
   ["cung-supra", supra],
   ["cung-nsx", nsx],
+  ["cung-eclipse-gsx", gsx],
   ["cung-rx7", rx7],
 ])
   test(model + " vents and fires three exhaust pulses, parked or rolling", (t) => {

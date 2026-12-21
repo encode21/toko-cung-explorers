@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { PATROL_WAGON, type PatrolSignal } from "./patrol-car";
 import { GlbCar, type AnimateCar } from "../assets/cars/GlbCar";
 import type { WheelSetup } from "../assets/cars/rims";
 import { isGlbCar } from "../assets/cars/car";
@@ -18,7 +19,11 @@ import {
   Vector3,
   PlaneGeometry,
 } from "three";
-import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
+import {
+  VEHICLE_DEFINITIONS,
+  visualDefinition,
+  type VehicleDefinition,
+} from "@/game/vehicles/definitions";
 import { blueprintGeometries } from "../assets/blueprint-geometry";
 import { carBlueprint, isSportBody, sculptedNose } from "../vehicles/blueprints";
 import type { VehicleKind } from "@/game/assets/vehicles";
@@ -65,8 +70,16 @@ function roadBeams() {
   return beamMaterial;
 }
 
-export function RoadBeams({ kind, warmup = false }: { kind: VehicleKind; warmup?: boolean }) {
-  const { x, z } = VEHICLE_DEFINITIONS[kind].headlights;
+export function RoadBeams({
+  kind,
+  warmup = false,
+  headlights = VEHICLE_DEFINITIONS[kind].headlights,
+}: {
+  kind: VehicleKind;
+  warmup?: boolean;
+  headlights?: VehicleDefinition["headlights"];
+}) {
+  const { x, z } = headlights;
   const mesh = useRef<Mesh<PlaneGeometry, MeshBasicMaterial>>(null);
   const position = useMemo(() => new Vector3(), []);
   useFrame(({ camera }) => {
@@ -101,6 +114,7 @@ export function VehicleLights({
   setup,
   glossy,
   rideId,
+  patrol,
   carMotion,
   cabin = false,
   occupants = false,
@@ -117,6 +131,7 @@ export function VehicleLights({
   setup?: WheelSetup | undefined;
   glossy: boolean;
   rideId?: string | undefined;
+  patrol?: PatrolSignal | undefined;
 }) {
   const root = useRef<Group>(null);
   const brake = useRef({ speed: 0, glow: 0 });
@@ -143,7 +158,7 @@ export function VehicleLights({
     [front, rear],
   );
   const bike = hasMotorcycleBody(kind);
-  const d = VEHICLE_DEFINITIONS[kind];
+  const d = patrol ? PATROL_WAGON : visualDefinition(kind, setup?.bodyKit);
   const { x, y, z, round } = d.headlights;
   useLayoutEffect(() => {
     // Keep the lenses and car mounted, but release both pooled spotlights
@@ -183,6 +198,7 @@ export function VehicleLights({
         <GlbCar
           cabin={cabin}
           traffic={rideId === undefined}
+          patrol={patrol}
           cargoOpen={cargoOpen}
           model={kind}
           color={color}

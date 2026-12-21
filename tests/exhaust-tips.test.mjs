@@ -5,7 +5,7 @@ import { Raycaster, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { blueprintBody } from "../src/game/assets/blueprint-bodies.ts";
-import { CAR_ASSETS, LITE_CAR_ASSETS, makeCar } from "../src/game/assets/cars/car.ts";
+import { carPath, makeCar } from "../src/game/assets/cars/car.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { EXHAUST_TIPS, exhaustTipsFor } from "../src/game/vehicles/exhaust-tips.ts";
 import { R34_BUMPER_BIT } from "../src/game/vehicles/tuning.ts";
@@ -21,11 +21,13 @@ for (const [model, count, meshName, bodyKit = 0] of [
   ["cung-m4-csl", 4, "gt-body-trim"],
   ["cung-supra", 1, "gt-body-chrome"],
   ["cung-nsx", 2, "gt-body-chrome"],
+  ["cung-eclipse-gsx", 2, "gt-body-exhaust"],
+  ["cung-eclipse-gsx", 1, "gt-body-exhaust", 1],
   ["cung-rx7", 2, "gt-body-chrome"],
   ["cung-mini", 2, "gt-body-chrome"],
   ["cung-velocity", 4, "gt-body-trim"],
 ]) {
-  for (const path of [CAR_ASSETS[model], LITE_CAR_ASSETS[model]].filter(Boolean)) {
+  for (const path of new Set([carPath(model, false, bodyKit), carPath(model, true, bodyKit)])) {
     test(path + " has a clear exhaust path through " + meshName, async (t) => {
       const tips = exhaustTipsFor(model, bodyKit);
       assert.equal(tips.length, count);

@@ -16,6 +16,8 @@ export type Placement = {
   /** Local shop preview or unpaid placement. Never part of the wire layout. */
   pending?: true;
   wall?: HomeWall;
+  /** Placement ID of the supporting table, never a catalogue ID. */
+  tableId?: string;
   /** Height of the object's bottom above its storey, only for mounted objects. */
   height?: number;
 };
@@ -32,6 +34,8 @@ export type HomeItem = (typeof HOME_ITEMS)[number];
 // Placement search checks the catalog for every occupied footprint.
 const byId = new Map(HOME_ITEMS.map((item) => [item.id, item]));
 export const homeItem = (id: string) => byId.get(id);
+export const isKitchenItem = (item?: HomeItem) =>
+  item?.section === "kitchen" || item?.section === "appliances";
 export const isWallItem = (id: string) => homeItem(id)?.mount === "wall";
 export const STARTER_LAYOUT: Layout = {
   wall: "plaster",
@@ -85,6 +89,163 @@ export function floorArea(level: number, floor: 0 | 1) {
 
 const EPS = 1e-5;
 const EDGE = 0.05;
+function rotated(x: number, z: number, turn: number): [number, number] {
+  switch ((turn + 4) % 4) {
+    case 1:
+      return [z, -x];
+    case 2:
+      return [-x, -z];
+    case 3:
+      return [-z, x];
+    default:
+      return [x, z];
+  }
+}
+
+/** Match both orientations when shopping for a supporting table. */
+export function tableFitsItem(table: HomeItem, item: HomeItem) {
+  if (!table.tabletop || item.mount !== "table" || !item.size) return false;
+  const [w, d] = table.tabletop;
+  const [a, b] = item.size;
+  return (a! <= w! + EPS && b! <= d! + EPS) || (a! <= d! + EPS && b! <= w! + EPS);
+}
+
+/** Usable rectangle, excluding integrated seats, lights and speakers. */
+export function tableSurface(table: Placement) {
+  const top = homeItem(table.itemId)?.tabletop;
+  if (!top) return null;
+  const [width, depth, height, dx = 0, dz = 0] = top;
+  const [x, z] = rotated(dx, dz, table.rotation);
+  const side = table.rotation % 2;
+  return {
+    x: table.x + x,
+    z: table.z + z,
+    height: height!,
+    w: (side ? depth : width)!,
+    d: (side ? width : depth)!,
+  };
+}
+
+function onSupport(p: Placement, table: Placement) {
+  const surface = tableSurface(table);
+  if (
+    !surface ||
+    table.floor !== p.floor ||
+    !Number.isFinite(p.height) ||
+    Math.abs(p.height! - surface.height) > EPS
+  )
+    return false;
+  const [w, d] = footprint(p);
+  return (
+    Math.abs(p.x - surface.x) + w / 2 <= surface.w / 2 + EPS &&
+    Math.abs(p.z - surface.z) + d / 2 <= surface.d / 2 + EPS
+  );
+}
+
+/** Use the original pose every frame so repeated rotations don't drift. */
+export function moveTableContents(next: Placement, placements: Placement[]) {
+  if (!homeItem(next.itemId)?.tabletop) return placements;
+  const from = placements.find((p) => p.id === next.id);
+  if (!from || from === next) return placements;
+  const turn = next.rotation - from.rotation;
+  return placements.map((p) => {
+    if (p.tableId !== next.id) return p;
+    const [dx, dz] = rotated(p.x - from.x, p.z - from.z, turn);
+    return {
+      ...p,
+      x: next.x + dx,
+      z: next.z + dz,
+      floor: next.floor,
+      rotation: (p.rotation + turn + 4) % 4,
+    };
+  });
+}
+
+export function placeOnTable(p: Placement, table: Placement, x: number, z: number): Placement {
+  const surface = tableSurface(table)!;
+  const [w, d] = footprint(p);
+  const align = (value: number, center: number, space: number) => {
+    const edge = Math.max(0, space / 2);
+    const delta = Math.round((value - center) * 20) / 20;
+    return center + Math.max(-edge, Math.min(edge, delta));
+  };
+  return {
+    ...p,
+    tableId: table.id,
+    height: surface.height,
+    x: align(x, surface.x, surface.w - w),
+    z: align(z, surface.z, surface.d - d),
+  };
+}
+
+// Only the restaurant prep tables have a slot limit in addition to the usable area.
+function tableFull(table: Placement, placements: Placement[], movingId?: string) {
+  const slots = homeItem(table.itemId)?.tableSlots;
+  return (
+    slots !== undefined &&
+    placements.filter((p) => p.tableId === table.id && p.id !== movingId).length >= slots
+  );
+}
+
+// Search from the centre, including the edges for tight fits beside other devices.
+function offsets(room: number) {
+  const values = [0];
+  for (let n = 1; n / 10 < room / 2 - EPS; n++) values.push(n / 10, -n / 10);
+  if (room > EPS) values.push(room / 2, -room / 2);
+  return values;
+}
+
+export function suggestTable(
+  itemId: string,
+  floor: 0 | 1,
+  level: number,
+  placements: Placement[],
+  player: readonly number[],
+  afterId?: string,
+): Placement | null {
+  const tables = placements.filter((p) => p.floor === floor && homeItem(p.itemId)?.tabletop);
+  if (isKitchenItem(homeItem(itemId))) {
+    const inKitchen = (p: Placement) => Number(isKitchenItem(homeItem(p.itemId)));
+    tables.sort((a, b) => inKitchen(b) - inKitchen(a));
+  }
+  const start = tables.findIndex((p) => p.id === afterId) + 1;
+  for (let i = 0; i < tables.length; i++) {
+    const table = tables[(start + i) % tables.length]!;
+    if (table.id === afterId || tableFull(table, placements)) continue;
+    const top = tableSurface(table)!;
+    for (let side = 0; side < 2; side++) {
+      const p = {
+        id: "preview",
+        itemId,
+        floor,
+        tableId: table.id,
+        x: top.x,
+        z: top.z,
+        height: top.height,
+        rotation: (table.rotation + side) % 4,
+      };
+      const [w, d] = footprint(p);
+      if (w > top.w + EPS || d > top.d + EPS) continue;
+      // Start in one half of an empty double counter, leaving the other half usable.
+      if (homeItem(table.itemId)?.tableSlots === 2 && !side) {
+        for (const dir of [-1, 1]) {
+          const [dx, dz] = rotated((dir * Math.max(top.w, top.d)) / 4, 0, table.rotation);
+          const spot = { ...p, x: top.x + dx, z: top.z + dz };
+          if (!placementIssue(spot, level, placements, player)) return spot;
+        }
+      }
+      const across = offsets(top.w - w);
+      for (const dz of offsets(top.d - d)) {
+        for (const dx of across) {
+          const spot = { ...p, x: top.x + dx, z: top.z + dz };
+          if (!placementIssue(spot, level, placements, player)) return spot;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export function wallHeights(itemId: string, level: number, floor: 0 | 1) {
   const { h } = floorArea(level, floor);
   // Leave space for the baseboard and for the deck or ceiling trim above.
@@ -164,6 +325,28 @@ function wallIssue(p: Placement, level: number, [width, depth, h]: [number, numb
   return "";
 }
 
+// Only a matching door, aligned exactly with the existing casing, may use the bedroom opening.
+export function atRoomDoor(p: Placement, level: number) {
+  if (p.floor !== 1 || p.rotation % 2 !== 0) return;
+  const width = homeItem(p.itemId)?.doorWidth;
+  if (!width) return;
+  return loftPlan(level).rooms.find(
+    ({ door }) =>
+      door.width === width && Math.abs(p.x - door.x) < EPS && Math.abs(p.z - door.z) < EPS,
+  );
+}
+
+export function snapToDoor(p: Placement, level: number) {
+  if (!p.floor) return p;
+  const width = homeItem(p.itemId)?.doorWidth;
+  const match =
+    width &&
+    loftPlan(level).rooms.find(
+      ({ door }) => door.width === width && Math.hypot(p.x - door.x, p.z - door.z) <= 0.65,
+    );
+  return match ? { ...p, x: match.door.x, z: match.door.z, rotation: p.rotation === 2 ? 2 : 0 } : p;
+}
+
 export function reservedSpace(level: number, floor: 0 | 1): Rect[] {
   const { d, loft } = homeRoom(level);
   if (floor) return loftPlan(level).reserved;
@@ -198,13 +381,20 @@ export function freeSeatExit(
   const area: Rect = [point[0]! - HOME_ORIGIN[0], point[2]! - HOME_ORIGIN[2], 0.84, 0.84];
   if (!fitsAccess(area, level, floor, reservedSpace(level, floor))) return false;
   return !placements.some((p) => {
-    if (p.floor !== floor || (p.height ?? 0) >= 1.66 || !homeItem(p.itemId)?.size) return false;
+    if (
+      homeItem(p.itemId)?.rug ||
+      p.floor !== floor ||
+      (p.height ?? 0) >= 1.66 ||
+      !homeItem(p.itemId)?.size
+    )
+      return false;
     const [w, d] = footprint(p);
     return overlaps(area, [p.x, p.z, w, d]);
   });
 }
 
 export function blockedByPlayer(p: Placement, player: readonly number[], level: number) {
+  if (homeItem(p.itemId)?.rug) return false;
   const [w, d, h] = footprint(p);
   const y = floorArea(level, p.floor).y + (p.height ?? 0);
   return (
@@ -225,7 +415,7 @@ export function placementIssue(
   player?: readonly number[],
 ): string {
   const item = homeItem(p.itemId);
-  if (!item?.size || (item.mount !== "wall" && item.mount !== "floor"))
+  if (!item?.size || !["wall", "floor", "table"].includes(item.mount))
     return "Barang ini tidak bisa ditempatkan.";
   if (
     (p.floor !== 0 && p.floor !== 1) ||
@@ -241,7 +431,12 @@ export function placementIssue(
   const size = footprint(p);
   const [width, depth, h] = size;
   const bounds: Rect = [p.x, p.z, width, depth];
-  if (item.mount === "wall") {
+  if (item.mount !== "table" && "tableId" in p) return "Barang ini tidak bisa ditaruh di meja.";
+  if (item.mount === "table") {
+    const table = placements.find((t) => t.id === p.tableId);
+    if ("wall" in p || !table || !onSupport(p, table)) return "Pilih meja yang cukup luas.";
+    if (tableFull(table, placements, p.id)) return "Slot meja penuh. Pilih meja lain.";
+  } else if (item.mount === "wall") {
     const issue = wallIssue(p, level, size);
     if (issue) return issue;
   } else {
@@ -253,16 +448,28 @@ export function placementIssue(
     )
       return "Geser ke dalam ruangan.";
   }
-  const reserved = reservedSpace(level, p.floor);
+  const room = atRoomDoor(p, level);
+  const obstacles = reservedSpace(level, p.floor);
+  const reserved = room
+    ? obstacles.filter((area) => area !== room.front && area !== room.threshold)
+    : obstacles;
   if (reserved.some((area) => overlaps(bounds, area))) return "Sisakan ruang untuk akses jalan.";
   const access = homeAccess(p);
   const blocked = "Sisakan ruang untuk menggunakan perabot.";
-  if (access.some((area) => !fitsAccess(area, level, p.floor, reserved))) return blocked;
+  // The existing threshold already reserves both approaches, including their corridor overlap.
+  if (!room && access.some((area) => !fitsAccess(area, level, p.floor, reserved))) return blocked;
   const bottom = p.height ?? 0;
   for (const other of placements) {
     if (p.id === other.id) continue;
     if (item.builtin && p.itemId === other.itemId) return "Perabot bawaan sudah terpasang.";
+    if (other.id === p.tableId) continue;
+    if (other.tableId === p.id) {
+      if (!onSupport(other, p)) return "Barang harus tetap di atas meja.";
+      continue;
+    }
     if (p.floor !== other.floor) continue;
+    // Textiles occupy a separate layer beneath furniture and its standing areas.
+    if (!!item.rug !== !!homeItem(other.itemId)?.rug) continue;
     const [ow, od, oh] = footprint(other);
     const otherBottom = other.height ?? 0;
     const otherBounds: Rect = [other.x, other.z, ow, od];
@@ -314,7 +521,22 @@ export function suggestPlacement(
     }
     return null;
   }
+  if (item.mount === "table") return suggestTable(itemId, floor, level, placements, player);
   if (item.mount !== "floor") return null;
+  if (floor && item.doorWidth) {
+    for (const { door } of loftPlan(level).rooms) {
+      if (door.width !== item.doorWidth) continue;
+      const p = {
+        id: "preview",
+        itemId,
+        floor,
+        x: door.x,
+        z: door.z,
+        rotation: rotation === 2 ? 2 : 0,
+      };
+      if (!placementIssue(p, level, placements, player)) return p;
+    }
+  }
   for (let r = 0; r <= w; r++) {
     for (let i = -r; i <= r; i++) {
       for (const [x, z] of [

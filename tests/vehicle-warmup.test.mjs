@@ -10,6 +10,8 @@ import {
   vehicleCacheComplete,
 } from "../src/game/assets/cars/vehicle-warmup.ts";
 import { MOTORCYCLES, motorcycleAsset } from "../src/game/vehicles/motorcycles.ts";
+import { patrolAsset } from "../src/game/traffic/patrol-car.ts";
+import { LOW_QUALITY } from "../src/game/engine/quality.ts";
 import { BRAKE_KITS, RIMS, brakePath, rimPath } from "../src/game/vehicles/tuning.ts";
 
 test("only a complete cache of the current GLB versions permits early entry", async (t) => {
@@ -61,6 +63,7 @@ test("a changed GLB invalidates only its own cache entry, preserving the model v
   assert.deepEqual(urls(true), mobile);
 
   for (const path of [
+    () => patrolAsset(true),
     () => motorcycleAsset("scooter", true),
     () => rimPath("love"),
     () => brakePath("brembo"),
@@ -72,9 +75,23 @@ test("a changed GLB invalidates only its own cache entry, preserving the model v
   }
 });
 
+test("Fortune and Robocar use the fitted body URL without blocking city entry", () => {
+  const { deferred } = useVehicleWarmup.getInitialState();
+  for (const model of ["cung-rx7", "cung-eclipse-gsx"]) {
+    const url = carPath(model, LOW_QUALITY, 1);
+    assert.notEqual(url, carPath(model, LOW_QUALITY));
+    assert.deepEqual(
+      deferred.find((a) => a.model === model),
+      { model, bodyKit: 1, url },
+    );
+    assert.ok(!CITY_VEHICLES.some((a) => a.url === url));
+  }
+});
+
 for (const lite of [false, true]) {
-  test(`entry covers every spawnable GLB once at ${lite ? "lite" : "standard"} quality`, () => {
+  test(`entry covers every base GLB once at ${lite ? "lite" : "standard"} quality`, () => {
     const expected = new Set([
+      patrolAsset(lite),
       ...Object.keys(CAR_ASSETS).map((model) => carPath(model, lite)),
       ...["city-car", "family-mpv", "baja-ev"].map((model) => carPath(model, true)),
       ENGKEL_BAK,
@@ -85,7 +102,12 @@ for (const lite of [false, true]) {
     const assets = vehicleAssets(lite);
     assert.equal(assets.length, expected.size);
     assert.deepEqual(new Set(assets.map(({ url }) => url)), expected);
-    for (const { url, model } of assets) {
+    assert.deepEqual(
+      assets.filter((asset) => asset.patrol),
+      [{ model: "sedan", url: patrolAsset(lite), patrol: true }],
+    );
+    for (const { url, model, patrol } of assets) {
+      if (patrol) continue;
       if (url.includes("/rims/")) assert.equal(model, "rim");
       else if (url.includes("/brakes/")) assert.equal(model, "brake");
       else if (url.includes("/motorcycles/")) assert.equal(model, "bike");

@@ -209,6 +209,31 @@ try {
         );
       }
       assert.deepEqual(downloads, [], "spawning and rejoining must reuse the warm GLBs");
+      // A fitted full body is optional at entry. It must use its own rig and saved finish.
+      const robocar = await page.evaluate(() => {
+        const qa = window.warmupQA;
+        const kit = qa.warm.getState().deferred.find((a) => a.model === "cung-eclipse-gsx");
+        qa.spawn("cung-eclipse-gsx");
+        return kit.url;
+      });
+      await page.waitForFunction(() => {
+        const car = window.warmupQA.scene.getObjectByName("vehicle-cung-eclipse-gsx");
+        return car?.getObjectByName("gt-body-gsx-carbon");
+      });
+      assert.deepEqual(downloads, [robocar], "only the fitted Robocar body should load");
+      assert.equal(
+        await page.evaluate(() => {
+          const qa = window.warmupQA;
+          const car = qa.scene.getObjectByName("vehicle-cung-eclipse-gsx");
+          return (
+            qa.warm.getState().done === qa.urls.length &&
+            car.getObjectByName("gt-body-paint").material.roughness === 0.78
+          );
+        }),
+        true,
+        "the optional upload preserves entry progress and matte paint",
+      );
+      console.log("PASS", device, "on-demand Robocar with Doff paint");
     }
     await page.close();
     await profile?.close();

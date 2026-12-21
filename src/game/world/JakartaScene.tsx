@@ -39,6 +39,7 @@ import {
   JAKARTA_ROADS,
   JAKARTA_ROAD_RECTS,
   JAKARTA_SIDEWALKS,
+  SIDEWALK_Y,
   JAKARTA_WALKS,
   MONAS,
   SEMANGGI,
@@ -61,7 +62,6 @@ import { BRT_DIVIDER, brtLane, brtCorridor, roadEdge, inBridgeApproach } from ".
 import { RangeCull } from "./RangeCull";
 
 const GROUND_Y = -0.04;
-const SIDEWALK_Y = 0.085;
 const asphaltMaterial = pavingMaterial("#ffffff", false, true);
 const walkMaterial = pavingMaterial("#ffffff", true, true);
 const curbMaterial = new THREE.MeshStandardMaterial({ roughness: 0.94 });

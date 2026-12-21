@@ -10,6 +10,11 @@ export const SHOWROOM_MODELS = {
   "cung-m4-csl": { name: "BMW M4 CSL 2023", category: "Mobil sport", color: "#6b7680" },
   "cung-supra": { name: "Toyota Supra MK4 1994", category: "Mobil sport", color: "#b51d28" },
   "cung-nsx": { name: "Honda NSX-R 1992", category: "Mobil sport", color: "#f2f2f2" },
+  "cung-eclipse-gsx": {
+    name: "Mitsubishi Eclipse GSX 1999",
+    category: "Mobil sport",
+    color: "#ef1017",
+  },
   "cung-rx7": {
     name: "Mazda RX-7 Spirit R Type A 2002",
     category: "Mobil sport",
@@ -69,6 +74,13 @@ export const SHOWROOM_EXHIBITS = [
     model: "cung-rx7",
     kind: "showroom",
     ...carSpot(2, "B3"),
+  },
+  {
+    ...SHOWROOM_MODELS["cung-eclipse-gsx"],
+    id: "cung-eclipse-gsx",
+    model: "cung-eclipse-gsx",
+    kind: "showroom",
+    ...carSpot(2, "A2"),
   },
   {
     ...SHOWROOM_MODELS["cung-taycan"],

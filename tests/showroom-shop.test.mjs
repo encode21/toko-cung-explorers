@@ -78,6 +78,7 @@ test("the register rings once after the server confirms the exact car in either 
   for (const [kind, itemId] of [
     ["showroom", "cung-raptor"],
     ["showroom", "cung-nsx"],
+    ["showroom", "cung-eclipse-gsx"],
     ["showroom", "cung-rx7"],
     ["showroom", "cung-taycan"],
     ["showroom", "cung-mini"],

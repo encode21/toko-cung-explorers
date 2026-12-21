@@ -25,13 +25,14 @@ function RoomView() {
 }
 
 function PhysicsProbe() {
-  const { world } = useRapier();
+  const { world, rapier } = useRapier();
   useEffect(() => {
-    Object.assign(window, { homePhysics: world });
+    Object.assign(window, { homePhysics: world, homeCapsule: new rapier.Capsule(0.45, 0.38) });
     return () => {
       Reflect.deleteProperty(window, "homePhysics");
+      Reflect.deleteProperty(window, "homeCapsule");
     };
-  }, [world]);
+  }, [world, rapier]);
   return null;
 }
 

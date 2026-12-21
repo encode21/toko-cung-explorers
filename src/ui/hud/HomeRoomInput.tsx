@@ -181,10 +181,16 @@ export function RoomInput() {
     let offset = null;
     if (hit) {
       if (!s.moving) selectPlacement(hit);
-      const [x, y] = hit.wall ? view.center(hit) : view.point(hit.x, hit.z);
+      const [x, y] = hit.wall ? view.center(hit) : view.point(hit.x, hit.z, hit.height);
       offset = { x: x - start.x, y: y - start.y };
     }
     drag.current = { start, prev: start, moved: e.button === 2, offset };
+  }
+  function dropAt(x: number, y: number) {
+    const s = useHomeDesign.getState();
+    positionPiece(
+      editView(level, floor).surface(x, y, s.moving?.tableId ? s.placements : undefined),
+    );
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const touches = points.current;
@@ -201,8 +207,7 @@ export function RoomInput() {
     if (!g) return;
     if (!g.moved && Math.hypot(point.x - g.start.x, point.y - g.start.y) < 4) return;
     g.moved = true;
-    if (g.offset)
-      positionPiece(editView(level, floor).surface(point.x + g.offset.x, point.y + g.offset.y));
+    if (g.offset) dropAt(point.x + g.offset.x, point.y + g.offset.y);
     else orbit(point.x - g.prev.x, point.y - g.prev.y);
     g.prev = point;
   }
@@ -211,7 +216,7 @@ export function RoomInput() {
     const g = drag.current;
     drag.current = null;
     if (e.type === "pointerup" && g && !g.offset && !g.moved && useHomeDesign.getState().moving)
-      positionPiece(editView(level, floor).surface(e.clientX, e.clientY));
+      dropAt(e.clientX, e.clientY);
   }
   return (
     <div

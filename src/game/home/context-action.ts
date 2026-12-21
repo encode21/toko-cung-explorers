@@ -15,17 +15,26 @@ export function homeContextActions(): ContextAction[] {
   const design = useHomeDesign.getState();
   if (!home.inside || home.leaving || design.editing || usePulang.getState().sleepMotion) return [];
   const pos = useGame.getState().playerPos;
-  const { wardrobe, tv } = homeInteractions(design);
+  const { wardrobe, dressingSpots, tv, devices } = homeInteractions(design);
   const prolog = useProlog.getState().data;
   const priorityStep =
     prolog?.version === 2 && !prolog.completedAt && PROLOG_HOME_PRIORITY_STEPS.has(prolog.step);
   const actions: ContextAction[] = [];
-  const wardrobeDistance = homeDistance(pos, wardrobe, design.level);
+  // Nearby wardrobes share a single action. Use the closest free point in front.
+  let wardrobeDistance = homeDistance(pos, wardrobe, design.level);
+  let wardrobeLabel = "Lemari";
+  for (const spot of dressingSpots) {
+    const distance = homeDistance(pos, spot.position, design.level);
+    if (distance < wardrobeDistance) {
+      wardrobeDistance = distance;
+      wardrobeLabel = spot.label;
+    }
+  }
   if (wardrobeDistance <= 1.65)
     actions.push({
       id: "home:wardrobe",
       label: "Pakaian",
-      title: "Lemari",
+      title: wardrobeLabel,
       priority: priorityStep ? 1 : 0,
       distance: wardrobeDistance,
       busy: false,
@@ -42,5 +51,26 @@ export function homeContextActions(): ContextAction[] {
       busy: false,
       execute: () => useHome.setState((s) => ({ tvOn: !s.tvOn })),
     });
+  for (const { id, device, position, label } of devices) {
+    const distance = homeDistance(pos, position, design.level);
+    if (distance > 1.55) continue;
+    const on = home.powered.has(id);
+    const title = device === "bedside" ? "Lampu " + label : label;
+    actions.push({
+      id: "home:power:" + device + ":" + id,
+      label: on ? "Matikan" : "Nyalakan",
+      title,
+      priority: priorityStep ? 1 : 0,
+      distance,
+      busy: false,
+      execute: () => {
+        const powered = new Set(useHome.getState().powered);
+        if (powered.has(id)) powered.delete(id);
+        else powered.add(id);
+        useHome.setState({ powered });
+        useGame.getState().setToast(title + (powered.has(id) ? " menyala." : " mati."));
+      },
+    });
+  }
   return actions;
 }

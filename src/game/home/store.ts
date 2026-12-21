@@ -24,6 +24,7 @@ export const useHome = create(() => ({
   guest: null as string | null,
   windowOpen: false,
   tvOn: false,
+  powered: new Set<string>(),
   leaving: false,
 }));
 
@@ -50,7 +51,7 @@ export function enterHome(
     useWarung.getState().data?.warung?.level ?? useGang.getState().ownHouse?.warung?.level ?? 1;
   stopDesign();
   const loaded = guest ? Promise.resolve(showGuestLayout(guest.layout)) : loadHomeDesign(level);
-  useHome.setState({ inside: true, guest: guest?.player ?? null, tvOn: false });
+  useHome.setState({ inside: true, guest: guest?.player ?? null, tvOn: false, powered: new Set() });
   useGame.setState({ waypoint: null, pendingTeleport: homeWorld(HOME_SPOTS.spawn) });
   if (!resume) {
     finishTravelRequest(request);

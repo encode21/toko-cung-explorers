@@ -253,6 +253,7 @@ try {
     ["cung-eclipse", "ducati-v4r.wav", 0.1, 5, 10],
     ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
     ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
+    ["cung-eclipse-gsx", "mitsubishi-eclipse-gsx.wav", 0.92, 4, 13.54, 11.64],
     ["cung-nsx", "honda-nsx-r.wav", 0.92, 4, 13.4, 11.64],
     ["cung-rx7", "mazda-rx7.wav?v=rotary-idle-2", 0.92, 4, 13.67, 11.64],
     ["cung-m4-csl", "bmw-m4-csl.wav", 0.84, 7, 15.97, 11.57],
@@ -1001,6 +1002,7 @@ try {
     "cung-supra",
     "cung-nsx",
     "cung-rx7",
+    "cung-eclipse-gsx",
     "cung-raptor",
     "cung-m4-csl",
   ]) {

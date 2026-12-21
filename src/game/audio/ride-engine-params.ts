@@ -99,6 +99,7 @@ const byModel = new Map([
   showroomBox("cung-eclipse", 120, 110, 161, 207, 246, 282),
   showroomBox("cung-velocity", 110, 42, 86, 136, 191, 248, 300),
   showroomBox("cung-nsx", 145, 46, 98, 155, 214),
+  showroomBox("cung-eclipse-gsx", 155, 43, 89, 142, 197),
   showroomBox("cung-rx7", 150, 44, 93, 148, 205),
   showroomBox("cung-mini", 160, 36, 73, 112, 152, 190, 218),
   showroomBox("cung-supra", 165, 46, 99, 156, 218, 285),
@@ -119,6 +120,7 @@ const v4Transmission = byModel.get("cung-eclipse");
 const liftDelays = {
   "cung-velocity": 0,
   "cung-supra": 0.075,
+  "cung-eclipse-gsx": 0.072,
   "cung-rx7": 0.068,
   "cung-nsx": 0.085,
 } satisfies Partial<Record<VehicleKind, number>>;

@@ -7,7 +7,7 @@ import { contains, ROADS, PARKING, DRIVEWAYS } from "../world/outdoor-layout";
 import { JAKARTA_GROUND_ROADS, VISITOR_PARKING, rampHeightAt } from "../world/jakarta";
 import { ASPHALT_Y } from "../world/semanggi-mesh";
 import { impactCamera, renderedVehicleMotion, renderedVehicles } from "./runtime";
-import { VEHICLE_DEFINITIONS } from "./definitions";
+import { visualDefinition } from "./definitions";
 import { reducedMotion } from "./visual";
 import type { RideVehicle } from "./model";
 
@@ -152,7 +152,7 @@ export function TireEffects({ vehicles }: { vehicles: RideVehicle[] }) {
       const active =
         p && slip > 0.14 && Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < 55;
       if (!active && !previous.size) continue;
-      const d = VEHICLE_DEFINITIONS[v.model];
+      const d = visualDefinition(v.model, v.tuning?.bodyKit);
       for (const [x, , z] of d.wheels) {
         if (z >= 0) continue;
         const key = v.id + ":" + x;

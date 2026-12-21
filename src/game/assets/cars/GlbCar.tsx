@@ -4,19 +4,23 @@ import { useFrame, useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
 import type { VehiclePart } from "../vehicles";
 import { useGLTF } from "@react-three/drei";
+import {
+  PATROL_WAGON,
+  patrolAsset,
+  patrolBeacons,
+  type PatrolSignal,
+} from "../../traffic/patrol-car";
 import { sceneLighting } from "../../time/lighting";
-import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions";
-import { isWoodenTruck } from "../../vehicles/engkel";
+import { visualDefinition, type VehicleDefinition } from "../../vehicles/definitions";
 import { CabinSteering } from "./CabinSteering";
 import { clearCabinGlass } from "../../player/cabin-camera";
 import { LOW_QUALITY } from "../../engine/quality";
 import type { WheelSetup } from "./rims";
-import { ENGKEL_BAK, carPath, carDoors, makeCar, type Lamps, type GlbCarModel } from "./car";
+import { carPath, carDoors, makeCar, type Lamps, type GlbCarModel } from "./car";
 
-function motionJoints(model: GlbCarModel) {
-  const spec = VEHICLE_DEFINITIONS[model];
+function motionJoints(model: GlbCarModel, spec: VehicleDefinition) {
   return [
-    ...carDoors(model).map((joint): VehiclePart => ({ ...joint, s: [1, 1, 1], color: "" })),
+    ...carDoors(model, spec).map((joint): VehiclePart => ({ ...joint, s: [1, 1, 1], color: "" })),
     ...spec.wheels.map((p, wheel): VehiclePart => ({ p, s: [1, 1, 1], color: "", wheel })),
   ];
 }
@@ -29,6 +33,7 @@ export function GlbCar({
   setup,
   animate,
   traffic = false,
+  patrol,
   cabin = false,
   occupants = false,
   cargoOpen = false,
@@ -39,17 +44,21 @@ export function GlbCar({
   stockColor?: string | undefined;
   setup?: WheelSetup | undefined;
   traffic?: boolean;
+  patrol?: PatrolSignal | undefined;
   cabin?: boolean;
   occupants?: boolean;
   animate?: AnimateCar;
   cargoOpen?: boolean;
   lamps?: Lamps;
 }) {
+  const spec = patrol ? PATROL_WAGON : visualDefinition(model, setup?.bodyKit);
   const { scene } = useGLTF(
-    isWoodenTruck(model, stockColor ?? color) ? ENGKEL_BAK : carPath(model, traffic || LOW_QUALITY),
+    patrol
+      ? patrolAsset(LOW_QUALITY)
+      : carPath(model, traffic || LOW_QUALITY, setup?.bodyKit, stockColor ?? color),
     false,
   );
-  const joints = useMemo(() => motionJoints(model), [model]);
+  const joints = useMemo(() => motionJoints(model, spec), [model, spec]);
   const front = lamps?.front,
     rear = lamps?.rear;
   // Slider changes reuse the assembled body, wheel meshes and materials.
@@ -65,18 +74,27 @@ export function GlbCar({
   } = setup ?? {};
   const car = useMemo(
     () =>
-      makeCar(scene, model, color, front && rear ? { front, rear } : undefined, stockColor, {
+      makeCar(
+        scene,
         model,
-        source,
-        brakes,
-        color: rimColor,
-        caliper,
-        lift: 0,
-        bodyKit,
-        paintFinish,
-      }),
+        color,
+        front && rear ? { front, rear } : undefined,
+        stockColor,
+        {
+          model,
+          source,
+          brakes,
+          color: rimColor,
+          caliper,
+          lift: 0,
+          bodyKit,
+          paintFinish,
+        },
+        spec,
+      ),
     [
       scene,
+      spec,
       model,
       color,
       front,
@@ -109,7 +127,11 @@ export function GlbCar({
     if (car.occupants) car.occupants.visible = occupants;
   }, [car, occupants]);
   const moving = useMemo(() => [...car.doors, ...car.wheels], [car]);
-  useFrame((_, dt) => {
+  const beacons = useMemo(() => (patrol ? patrolBeacons(car.root) : null), [car, patrol]);
+  useFrame(({ clock }, dt) => {
+    if (beacons && patrol) {
+      beacons(clock.elapsedTime, patrol.pursuing, patrol.still);
+    }
     // Fold each rear leaf against the box so the loading point stays clear.
     for (const door of car.cargoDoors) {
       const goal = cargoOpen ? -Math.sign(door.position.x) * 4.66 : 0;
@@ -122,7 +144,7 @@ export function GlbCar({
     for (let i = 0; i < car.wheels.length; i++) {
       // The steering callback resets each pivot. Keep it level with its caliper.
       if (model === "cung-raptor") {
-        const travel = car.wheels[i]!.position.y - VEHICLE_DEFINITIONS[model].wheels[i]![1];
+        const travel = car.wheels[i]!.position.y - spec.wheels[i]![1];
         car.wheels[i]!.position.y = car.calipers[i]!.position.y = restY[i]! + travel;
       } else if (lift || wheelSizes) car.wheels[i]!.position.y = car.calipers[i]!.position.y;
       car.calipers[i]!.rotation.y = car.wheels[i]!.rotation.y;

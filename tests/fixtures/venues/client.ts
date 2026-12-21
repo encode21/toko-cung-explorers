@@ -13,6 +13,7 @@ export type VenueWindow = Window & {
     armorOrders: unknown[][];
     paintOrders: unknown[][];
     tuneOrders: unknown[][];
+    bodyKitFees: number[];
     failPayment?: boolean;
     failInstall?: boolean;
     stopped?: unknown;
@@ -44,19 +45,25 @@ const paints = (
 export async function worldRequest(action: string, body: VenueRequest) {
   const shop = (window as VenueWindow).serviceTest;
   if (shop && action === "garasi") {
-    const id = shop.vehicle.model === "sedan" ? "bima" : "kancil";
+    const rx7 = shop.vehicle.model === "cung-rx7";
+    const id = rx7 ? "cung-rx7" : shop.vehicle.model === "sedan" ? "bima" : "kancil";
     return {
       catalog: {
         car: [
           {
             id,
-            name: id === "bima" ? "Honda Civic Type R" : "Wuling Air ev",
+            name: rx7
+              ? "Mazda RX-7 Spirit R Type A 2002"
+              : id === "bima"
+                ? "Honda Civic Type R"
+                : "Wuling Air ev",
             color: shop.vehicle.stockColor,
             model: shop.vehicle.model,
           },
         ],
         paint: paints,
         rgbPaintPrice: 15000,
+        bodyKitPrices: { "cung-rx7:1": 500000 },
         jacket: [],
         helmet: [],
       },
@@ -67,6 +74,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
         owned: [
           { kind: "car", itemId: id },
           ...shop.owned.map((itemId: string) => ({ kind: "paint", itemId })),
+          ...(shop.bodyKitFees.includes(500000) ? [{ kind: "bodykit", itemId: "cung-rx7:1" }] : []),
         ],
         tuningByVehicle: { [id]: shop.vehicle.tuning },
         paintByVehicle: shop.vehicle.paintId ? { [id]: shop.vehicle.paintId } : {},
@@ -150,6 +158,10 @@ export async function worldRequest(action: string, body: VenueRequest) {
   if (shop && action === "mobility" && body.action === "vehicle-tune") {
     if (shop.failInstall) throw Error("Modifikasi gagal disimpan.");
     await new Promise((resolve) => setTimeout(resolve, 300));
+    if (typeof body.bodyKitFee === "number") {
+      shop.bodyKitFees.push(body.bodyKitFee);
+      shop.cash -= body.bodyKitFee;
+    }
     shop.tuneOrders.push([body.vehicleId, body.tuning]);
     shop.vehicle = { ...shop.vehicle, tuning: body.tuning as NonNullable<RideVehicle["tuning"]> };
     return { vehicles: [shop.vehicle], carries: [], flying: false };

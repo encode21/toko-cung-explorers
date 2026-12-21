@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef } from "react";
 import { useTexture } from "@react-three/drei";
 import { MeshBasicMaterial, SRGBColorSpace, VideoTexture } from "three";
 import { useGame } from "@/state/game-store";
+import type { ScreenFace } from "./electronic-parts";
 import { HOME_CARTOON } from "./cartoon";
 import { HOME_SCREENS } from "./model";
 import { HOME_COMPUTER_SEAT, HOME_SOFA_SEATS } from "./seats";
@@ -12,31 +13,61 @@ import { homeInteractions } from "./interaction-layout";
 
 type Display = keyof typeof HOME_SCREENS;
 
-function ScreenPicture({ display }: { display: Display }) {
+// All TVs share the house programme and a single decoder, including duplicates in the shop.
+function startProgramme() {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.loop = true;
+  const film = new VideoTexture(video);
+  film.colorSpace = SRGBColorSpace;
+  const playWhenVisible = () => {
+    if (document.hidden) video.pause();
+    else
+      void video.play().catch(() => {
+        /* The poster remains if autoplay is unavailable. */
+      });
+  };
+  document.addEventListener("visibilitychange", playWhenVisible);
+  video.src = HOME_CARTOON.movie;
+  playWhenVisible();
+  return {
+    video,
+    film,
+    viewers: 0,
+    stop() {
+      document.removeEventListener("visibilitychange", playWhenVisible);
+      video.pause();
+      film.dispose();
+      video.removeAttribute("src");
+      video.load();
+    },
+  };
+}
+let programme: ReturnType<typeof startProgramme> | null = null;
+
+export function ScreenPicture({ display, face }: { display: Display; face?: ScreenFace }) {
   const material = useRef<MeshBasicMaterial>(null);
   const poster = useTexture(HOME_CARTOON.poster);
-  const {
-    center: [x, y, z],
-    width,
-    height,
-  } = HOME_SCREENS[display];
-  const screenWidth = width - 0.075,
-    screenHeight = height - 0.073;
-  // Center-crop the 16:9 artwork inside the wider physical screens.
-  const halfV = ((16 / 9) * screenHeight) / screenWidth / 2;
-  const top = 0.5 + halfV,
+  const panel = HOME_SCREENS[display];
+  const [x, y, z] = panel.center;
+  const screenWidth = face?.w ?? panel.width - 0.075;
+  const screenHeight = face?.h ?? panel.height - 0.073;
+  const scale = screenWidth / screenHeight / (16 / 9);
+  const halfU = Math.min(1, scale) / 2,
+    halfV = Math.min(1, 1 / scale) / 2;
+  const left = 0.5 - halfU,
+    right = 0.5 + halfU,
+    top = 0.5 + halfV,
     bottom = 0.5 - halfV;
 
   useEffect(() => {
     poster.colorSpace = SRGBColorSpace;
     if (display !== "tv" || !material.current) return;
     const screen = material.current;
-    const video = document.createElement("video");
-    video.muted = true;
-    video.playsInline = true;
-    video.loop = true;
-    const film = new VideoTexture(video);
-    film.colorSpace = SRGBColorSpace;
+    const active = (programme ??= startProgramme());
+    active.viewers++;
+    const { video, film } = active;
     const showFilm = () => {
       screen.map = film;
       screen.needsUpdate = true;
@@ -45,26 +76,16 @@ function ScreenPicture({ display }: { display: Display }) {
       screen.map = poster;
       screen.needsUpdate = true;
     };
-    const playWhenVisible = () => {
-      if (document.hidden) video.pause();
-      else
-        void video.play().catch(() => {
-          /* The poster stays on screen if autoplay is unavailable. */
-        });
-    };
     video.addEventListener("playing", showFilm);
     video.addEventListener("error", showPoster);
-    document.addEventListener("visibilitychange", playWhenVisible);
-    video.src = HOME_CARTOON.movie;
-    playWhenVisible();
+    if (video.readyState >= 2) showFilm();
     return () => {
-      document.removeEventListener("visibilitychange", playWhenVisible);
       video.removeEventListener("playing", showFilm);
       video.removeEventListener("error", showPoster);
-      video.pause();
-      film.dispose();
-      video.removeAttribute("src");
-      video.load();
+      if (--active.viewers === 0) {
+        active.stop();
+        programme = null;
+      }
       showPoster();
     };
   }, [display, poster]);
@@ -72,12 +93,12 @@ function ScreenPicture({ display }: { display: Display }) {
   return (
     <mesh
       name={display === "tv" ? "HomeTVPicture" : "HomeMonitorPicture"}
-      position={[x, y, z + 0.06]}
+      position={face ? [face.x, face.y, face.z + 0.002] : [x, y, z + 0.06]}
     >
       <planeGeometry args={[screenWidth, screenHeight]}>
         <float32BufferAttribute
           attach="attributes-uv"
-          args={[[0, top, 1, top, 0, bottom, 1, bottom], 2]}
+          args={[[left, top, right, top, left, bottom, right, bottom], 2]}
         />
       </planeGeometry>
       <meshBasicMaterial ref={material} map={poster} toneMapped={false} fog={false} />

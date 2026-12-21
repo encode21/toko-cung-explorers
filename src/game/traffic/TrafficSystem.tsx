@@ -2,7 +2,7 @@
 import { updatePatrolAlert } from "./police";
 import { Patrol, patrolBumps, patrolPose, chaseTarget } from "./pursuit";
 import { renderedVehicles } from "../vehicles/runtime";
-import { PoliceCheckpoint, PoliceTrim } from "./PoliceScene";
+import { PoliceCheckpoint } from "./PoliceScene";
 import { CITY_ROUTES, isPatrol, nearCircuit } from "./city-routes";
 import { AMBIENT_FLEET } from "./fleet";
 import { repairVehicle, useDents } from "../vehicles/damage";
@@ -631,10 +631,10 @@ function VehicleController({
         ]}
         collisionGroups={interactionGroups(2, [1])}
       />
-      {draw && isPatrol(id) && <PoliceTrim id={id} />}
       {draw && (
         <VehicleModel
           trafficId={id}
+          patrol={!!patrol}
           color={color}
           kind={delivery ? "van" : (variant ?? kind)}
           rider

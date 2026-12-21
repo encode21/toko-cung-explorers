@@ -351,7 +351,12 @@ function WorkshopCheck({ lot }) {
   return null;
 }
 
-function showWorkshop(index = 0, driving = false, healthy = false, legacy = false) {
+function showWorkshop(
+  index = 0,
+  driving = false,
+  healthy = false,
+  { legacy, rx7 }: { legacy?: boolean; rx7?: boolean } = {},
+) {
   const bay = WORKSHOPS[index]!;
   const lot = BUILDING_LOTS.find((l) => l.id === bay.lotId)!;
   const x = bay.position[0] + (driving ? 4 : 0) * Math.sin(lot.rotation);
@@ -364,9 +369,9 @@ function showWorkshop(index = 0, driving = false, healthy = false, legacy = fals
     id: "mine",
     mine: true,
     personal: true,
-    model: index ? "city-car" : "sedan",
-    color: index ? "#ddab30" : "#a10000",
-    stockColor: index ? "#ddab30" : "#a10000",
+    model: rx7 ? "cung-rx7" : index ? "city-car" : "sedan",
+    color: rx7 ? "#ffc324" : index ? "#ddab30" : "#a10000",
+    stockColor: rx7 ? "#ffc324" : index ? "#ddab30" : "#a10000",
     paintId: null,
     ...(legacy ? {} : { armor: false, armorPrice: 150000, paintFinishSupported: true }),
     tuning: { rim: "stock", rimColor: "stock", caliperColor: "stock", height: 0 },
@@ -383,6 +388,7 @@ function showWorkshop(index = 0, driving = false, healthy = false, legacy = fals
     owned: ["hitam-doff"],
     paintOrders: [],
     tuneOrders: [],
+    bodyKitFees: [],
   };
   setCarIgnition(driving ? vehicle.id : null);
   useMobility.setState({ vehicles: [vehicle], error: "" });
@@ -391,7 +397,7 @@ function showWorkshop(index = 0, driving = false, healthy = false, legacy = fals
     // Keep the viewport mounted when opening Garage. Game UI lives inside it.
     <div className="world-viewport" data-compact={window.innerHeight < 500}>
       <Canvas
-        key={`workshop-${index}-${driving}-${healthy}`}
+        key={`workshop-${index}-${driving}-${healthy}-${vehicle.model}`}
         camera={{ fov: 53 }}
         onCreated={({ camera }) => workshopCamera(camera, lot)}
       >

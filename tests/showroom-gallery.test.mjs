@@ -64,9 +64,9 @@ test("11 car positions per floor, spare podiums have no exhibits or duplicate oc
       [...codes, ...reserves.map((v) => v.code)].sort(),
       Object.keys({ ...MOTOR_ROUNDS[floor], ...MOTOR_BAYS }).sort(),
     );
-    assert.equal(reserves.length, floor === 1 ? 3 : 4);
+    assert.equal(reserves.length, 3);
     assert.equal(exhibits.filter((v) => v.stand in BIKE_STANDS).length, floor === 1 ? 4 : 0);
-    assert.equal(exhibits.filter((v) => v.category === "Mobil sport").length, floor === 1 ? 0 : 7);
+    assert.equal(exhibits.filter((v) => v.category === "Mobil sport").length, floor === 1 ? 0 : 8);
   }
 });
 
@@ -110,14 +110,18 @@ test("upper gallery groups classic JDM on the right, modern sport on the left an
     B3: "cung-rx7",
     B4: "cung-nsx",
   });
-  assert.deepEqual(occupants("Sport modern"), { A1: "cung-m4-csl", A3: "bima" });
+  assert.deepEqual(occupants("Sport modern"), {
+    A1: "cung-m4-csl",
+    A2: "cung-eclipse-gsx",
+    A3: "bima",
+  });
   assert.deepEqual(occupants("Hypercar"), { rear: "cung-velocity" });
   for (const [code, bay] of Object.entries(MOTOR_BAYS)) {
     assert.equal(motorZone(2, code), bay.x < 0 ? "Sport modern" : "JDM klasik");
     assert.equal(motorZone(1, code), undefined);
   }
   assert(rounds.every((stage) => motorZone(2, stage.code) === "Hypercar"));
-  assert.deepEqual(reserves.map((v) => v.code).sort(), ["A2", "A4", "left", "right"]);
+  assert.deepEqual(reserves.map((v) => v.code).sort(), ["A4", "left", "right"]);
 });
 
 test("two entrance and three upper turntables keep moving cars separate from static colliders", () => {

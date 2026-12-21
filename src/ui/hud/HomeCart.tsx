@@ -44,7 +44,7 @@ export function HomeOrder({
   finish: boolean;
   close: () => void;
 }) {
-  const { busy, error, conflict } = useHomeDesign();
+  const { busy, error, conflict, shopSelection } = useHomeDesign();
   const { balance, wallet } = useHomeFunds();
   const [quote] = useState(quoteHomeCart);
   const left = balance - cart.total;
@@ -115,7 +115,10 @@ export function HomeOrder({
         {wallet} {rupiah(balance)} · {left < 0 ? "Kurang " : "Sisa "}
         {rupiah(Math.abs(left))}
       </p>
-      <p>Tata letak rumah ikut tersimpan saat kamu membeli.</p>
+      <p>
+        Tata letak rumah ikut tersimpan saat kamu membeli.
+        {shopSelection && " Barang yang masih dicoba belum masuk total."}
+      </p>
       {error && <p role="alert">{error}</p>}
     </GameModal>
   );

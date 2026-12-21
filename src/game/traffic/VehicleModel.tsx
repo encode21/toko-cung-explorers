@@ -6,6 +6,8 @@ import { emitSplash, tireWaterContact } from "../swimming/splash-pool";
 import { Text } from "@react-three/drei";
 import { trafficDriverParts } from "../assets/vehicle-driver";
 import { isGlbCar } from "../assets/cars/car";
+import { PATROL_WAGON } from "./patrol-car";
+import { trafficVehicles } from "./traffic-runtime";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
 import { hasIntegratedBikeWheels, isMotorcycle } from "../vehicles/motorcycles";
 import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
@@ -22,7 +24,7 @@ import { usePendingCar } from "../assets/cars/vehicle-warmup";
 import { useWheelSetup } from "../assets/cars/use-wheel-setup";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
-import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
+import { visualDefinition } from "../vehicles/definitions";
 import { VehiclePlates } from "../assets/VehiclePlates";
 import { CAR_BLUEPRINTS, carBlueprint } from "../vehicles/blueprints";
 import { doorAngle, slideDoor, type RideVehicle } from "../vehicles/model";
@@ -50,8 +52,10 @@ function CarFallback({
   setup,
   cabin,
   pending,
+  patrol,
 }: {
   pending: boolean;
+  patrol: boolean;
   cabin: boolean;
   kind: VehicleKind;
   color: string;
@@ -68,10 +72,17 @@ function CarFallback({
   return (
     <>
       {cabin && <LegacyCabin model={kind} />}
+      {/* The fallback sedan cannot use the patrol wagon’s fixed doors and axles. */}
       {pending ? (
         <PendingBody items={parts} />
       ) : (
-        <VehicleBatch items={parts} animate={animate} setup={setup} />
+        <VehicleBatch items={parts} animate={patrol ? undefined : animate} setup={setup} />
+      )}
+      {patrol && (
+        <mesh position={[0, 1.82, 0]}>
+          <boxGeometry args={[1.32, 0.14, 0.29]} />
+          <meshBasicMaterial color="#1668ff" />
+        </mesh>
       )}
     </>
   );
@@ -90,6 +101,7 @@ export function VehicleModel({
   vehicle,
   motionKey,
   trafficId,
+  patrol = false,
 }: {
   color?: string;
   van?: boolean;
@@ -102,6 +114,7 @@ export function VehicleModel({
   vehicle?: RideVehicle;
   motionKey?: string;
   trafficId?: string;
+  patrol?: boolean;
 }) {
   useEffect(
     () => () => {
@@ -109,12 +122,25 @@ export function VehicleModel({
     },
     [motionKey],
   );
-  const type = kind ?? (van ? "van" : "car"),
-    d = VEHICLE_DEFINITIONS[type];
-  const blueprint = carBlueprint(type);
-  const wheelSpeedLimit = vehicle ? rideSpeedLimit(type) * 1.15 : 0;
+  const type = kind ?? (van ? "van" : "car");
   const waiting = usePendingCar(vehicle);
   const setup = useWheelSetup(type, waiting ? undefined : vehicle?.tuning);
+  const d = patrol ? PATROL_WAGON : visualDefinition(type, setup?.bodyKit);
+  // The car can switch between patrol and pursuit without a React render.
+  const signal = useMemo(() => {
+    if (!patrol) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    return {
+      get pursuing() {
+        return !!trafficId && !!trafficVehicles.get(trafficId)?.pursuing;
+      },
+      get still() {
+        return reduced.matches;
+      },
+    };
+  }, [patrol, trafficId]);
+  const blueprint = carBlueprint(type);
+  const wheelSpeedLimit = vehicle ? rideSpeedLimit(type) * 1.15 : 0;
   const shadowId = useId();
   const shadow = useMemo(
     () => ({ x: 0, y: 0, z: 0, width: d.size[0] * 1.28, length: d.size[2] * 1.08, yaw: 0 }),
@@ -135,7 +161,7 @@ export function VehicleModel({
     [rideId, cabin],
   );
   // Keep the same silhouette and factory finish at every traffic distance.
-  // Owned cars use their saved paint. Only the Mikrotrans has a fixed-door rig.
+  // Owned cars use their saved paint. The Mikrotrans and patrol wagon have fixed doors.
   const trafficCar =
     !vehicle && (type === "family-mpv" || type === "city-car" || type === "baja-ev")
       ? CAR_BLUEPRINTS[type]
@@ -144,12 +170,14 @@ export function VehicleModel({
     type === "angkot"
       ? !vehicle
       : isGlbCar(type) &&
-        (trafficCar !== null ||
+        (patrol ||
+          trafficCar !== null ||
           type === "cung-raptor" ||
           type === "cung-imperial" ||
           type === "cung-m4-csl" ||
           type === "cung-supra" ||
           type === "cung-nsx" ||
+          type === "cung-eclipse-gsx" ||
           type === "cung-rx7" ||
           type === "cung-taycan" ||
           type === "cung-mini" ||
@@ -273,7 +301,8 @@ export function VehicleModel({
         reducedMotion(),
       );
     if (motionKey) renderedVehicleMotion.set(motionKey, { ...v, steer: state.steer });
-    shell.current.position.y = v.lift + (setup?.lift ?? 0);
+    // Traffic physics uses the road datum. The wagon's GLB tyres start at local y = 0.
+    shell.current.position.y = v.lift + (setup?.lift ?? 0) + (patrol ? ASPHALT_Y : 0);
     shell.current.rotation.z = v.roll;
     for (const seat of vehicle?.occupants ?? []) {
       const t = seat.transition;
@@ -356,6 +385,7 @@ export function VehicleModel({
   const fallback = glbCar && (
     <CarFallback
       pending={waiting}
+      patrol={patrol}
       cabin={cabin}
       kind={type}
       color={trafficCar?.color ?? color}
@@ -366,7 +396,7 @@ export function VehicleModel({
   const glossy = !!vehicle && !LOW_QUALITY;
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
-      {lightsEnabled && !waiting && <RoadBeams kind={type} />}
+      {lightsEnabled && !waiting && <RoadBeams kind={type} headlights={d.headlights} />}
       <group ref={shell}>
         {cabin &&
           !glbCar &&
@@ -390,10 +420,14 @@ export function VehicleModel({
         {waiting ? (
           fallback
         ) : (
-          <OptionalAsset key={type} fallback={fallback}>
+          <OptionalAsset
+            key={patrol ? "patrol" : `${type}:${setup?.bodyKit ?? 0}`}
+            fallback={fallback}
+          >
             <group ref={dent ? setLoadedBody : null}>
               <VehicleLights
                 enabled={lightsEnabled}
+                patrol={signal}
                 cabin={cabin}
                 cargoOpen={cargoOpen}
                 occupants={type === "angkot" && rider && near}

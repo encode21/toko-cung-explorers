@@ -1,6 +1,6 @@
 import { Box3, MathUtils, PerspectiveCamera, Ray, Vector3 } from "three";
 import { create } from "zustand";
-import { floorArea, footprint, type HomeWall, type Placement } from "./design.ts";
+import { floorArea, footprint, tableSurface, type HomeWall, type Placement } from "./design.ts";
 import { HOME_ORIGIN, homeRoom } from "./model.ts";
 
 const { clamp } = MathUtils;
@@ -54,13 +54,14 @@ export function focusItem(p: Placement) {
     x: p.x,
     z: p.z,
     y: (p.height ?? 0) + h * 0.5,
-    yaw: p.wall ? (p.rotation * Math.PI) / 2 : yaw,
+    yaw: p.tableId ? (p.rotation * Math.PI) / 2 + 0.29 : p.wall ? (p.rotation * Math.PI) / 2 : yaw,
     pitch: p.wall ? 0.16 : 0.51,
     zoom: p.pending ? shopZoom : p.wall ? 1.32 : 1.13,
   });
 }
 
 export type Surface =
+  | { kind: "table"; tableId: string; x: number; z: number }
   | { kind: "floor"; x: number; z: number }
   | { kind: "wall"; wall: HomeWall; along: number; centerY: number };
 
@@ -119,12 +120,29 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
     return new Ray(eye, dest.sub(eye).normalize());
   }
   // A floor ray stops at the wall. A wall ray never extends through the floor.
-  function surface(px: number, py: number): Surface | null {
+  function surface(px: number, py: number, tables?: Placement[]): Surface | null {
     const ray = pointer(px, py);
     const { direction: d } = ray;
     const tx = d.x === 0 ? Infinity : ((d.x > 0 ? w / 2 : -w / 2) - eye.x) / d.x;
     const tz = d.z === 0 ? Infinity : ((d.z > 0 ? room.d / 2 : back) - eye.z) / d.z;
     const ground = d.y < 0 ? (y - eye.y) / d.y : Infinity;
+    if (tables && d.y < 0) {
+      let distance = Math.min(tx, tz, ground);
+      let result: Surface | null = null;
+      for (const table of tables) {
+        if (table.floor !== floor) continue;
+        const top = tableSurface(table);
+        if (!top) continue;
+        const t = (y + top.height - eye.y) / d.y;
+        if (t <= 0 || t >= distance) continue;
+        const { x, z } = ray.at(t, new Vector3());
+        if (Math.abs(x - top.x) <= top.w / 2 && Math.abs(z - top.z) <= top.d / 2) {
+          distance = t;
+          result = { kind: "table", tableId: table.id, x, z };
+        }
+      }
+      return result;
+    }
     if (ground <= Math.min(tx, tz)) {
       const pos = ray.at(ground, new Vector3());
       return pos.z <= front ? { kind: "floor", x: pos.x, z: pos.z } : null;
@@ -150,7 +168,8 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
       // A close-up can put the lens inside a tall cabinet. Its back face is not a pick target.
       if (box.containsPoint(eye) || !ray.intersectBox(box, contact)) continue;
       const range = eye.distanceToSquared(contact);
-      if (range < nearest) {
+      if (selected?.tableId === p.id) continue;
+      if (range < nearest || (p.tableId && p.tableId === selected?.id)) {
         selected = p;
         nearest = range;
       }

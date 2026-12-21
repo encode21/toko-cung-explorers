@@ -30,6 +30,7 @@ export interface GarasiSnapshot {
   catalog: Record<GarasiKind, GarasiItem[]> & {
     showroom?: ShowroomItem[];
     rgbPaintPrice?: number;
+    bodyKitPrices?: Record<string, number>;
   };
   garasi: {
     layout?: ParkingLayout | null;
@@ -41,7 +42,7 @@ export interface GarasiSnapshot {
     tuningByVehicle?: Record<string, VehicleTuning>;
     spotName: string;
     owned: {
-      kind: GarasiKind | "showroom";
+      kind: GarasiKind | "showroom" | "bodykit";
       itemId: string;
       equipped: boolean;
     }[];

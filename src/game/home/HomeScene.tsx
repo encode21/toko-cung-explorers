@@ -384,23 +384,6 @@ function FloorTrim({ w, d }: HomeRoom) {
       <Block p={[0, -0.2, 0]} s={[w + 0.65, 0.32, d + 0.65]} color="#a38264" />
       <Block p={[doorX, -0.07, frontZ + 0.74]} s={[2.3, 0.13, 1.8]} color="#af8970" />
       <Block p={[doorX, 0.014, frontZ - 0.73]} s={[1.46, 0.028, 0.55]} color="#52716f" />
-      <group position={[-3.85, 0, 0.7]} name="HomeRug">
-        <Block p={[0, 0.014, 0]} s={[3.85, 0.028, 3.8]} color="#b57b54" />
-        <Block p={[0, 0.026, 0]} s={[3.68, 0.012, 3.63]} color="#f3ddbc" />
-        <Block p={[0, 0.033, 0]} s={[3.3, 0.009, 3.26]} color="#d8b88b" />
-        <Block p={[0, 0.039, 0]} s={[3.23, 0.007, 3.19]} color="#ead0ad" />
-        {[-1, 1].map((side) => (
-          <group key={side} position={[0, 0, side * 1.36]}>
-            <Block p={[0, 0.045, 0]} s={[2.9, 0.007, 0.055]} color="#f4e2c4" />
-            {[-1.02, 0, 1.02].map((x) => (
-              <group key={x} position={[x, 0.045, 0]} rotation-y={Math.PI / 4}>
-                <Block p={[0, 0, 0]} s={[0.26, 0.012, 0.26]} color="#b97b59" />
-                <Block p={[0, 0.007, 0]} s={[0.12, 0.01, 0.12]} color="#f3ddbc" />
-              </group>
-            ))}
-          </group>
-        ))}
-      </group>
     </>
   );
 }

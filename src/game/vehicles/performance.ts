@@ -32,6 +32,7 @@ const fleet = {
   "cung-m4-csl": car(307, 10.5, "sport"),
   "cung-supra": car(320, 11.2, "sport"),
   "cung-nsx": car(270, 9.8, "sport"),
+  "cung-eclipse-gsx": car(240, 9.1, "sport"),
   "cung-rx7": car(255, 10.4, "sport"),
   "cung-velocity": car(330, 11.6, "sport"),
 

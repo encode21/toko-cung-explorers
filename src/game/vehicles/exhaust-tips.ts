@@ -1,5 +1,5 @@
 import type { VehicleKind } from "./definitions";
-import { R34_BUMPER_BIT } from "./tuning";
+import { GSX_ROBOCAR, installedKit, isRx7Fortune, R34_BUMPER_BIT } from "./tuning";
 
 export type ExhaustTip = {
   x: number;
@@ -43,6 +43,10 @@ export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly Exhaust
   "cung-nsx": [
     { x: -0.7018, y: 0.2968, z: -2.652, radius: 0.046 },
     { x: 0.7018, y: 0.2968, z: -2.652, radius: 0.046 },
+  ],
+  "cung-eclipse-gsx": [
+    { x: 0.5125, y: 0.356, z: -2.604, radius: 0.039 },
+    { x: 0.5985, y: 0.356, z: -2.604, radius: 0.039 },
   ],
   "cung-rx7": [
     { x: -0.6515, y: 0.365, z: -2.471, radius: 0.035, up: 0.18 },
@@ -103,6 +107,14 @@ const R34_VSPEC_TIPS: readonly ExhaustTip[] = [
   { x: 0.4906, y: 0.4667, z: -2.5611, radius: 0.057, up: 0.071, yaw: 0.108 },
 ];
 
+const RX7_FORTUNE_TIPS: readonly ExhaustTip[] = [
+  { x: -0.6346, y: 0.3831, z: -2.546, radius: 0.067 },
+];
+
+const ROBOCAR_TIPS: readonly ExhaustTip[] = [{ x: 0.5695, y: 0.319, z: -2.593, radius: 0.058 }];
+
 export function exhaustTipsFor(kind: VehicleKind, bodyKit = 0) {
+  if (installedKit(kind, bodyKit) === GSX_ROBOCAR) return ROBOCAR_TIPS;
+  if (isRx7Fortune(kind, bodyKit)) return RX7_FORTUNE_TIPS;
   return kind === "sport" && (bodyKit & R34_BUMPER_BIT) !== 0 ? R34_VSPEC_TIPS : EXHAUST_TIPS[kind];
 }

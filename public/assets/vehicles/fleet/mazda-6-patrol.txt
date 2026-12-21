@@ -1,0 +1,19 @@
+Toko Cung World — Mazda 6 Wagon, patroli Senayan dan SCBD serta razia Semanggi
+
+Mazda 6 Wagon by Nieve5677
+https://sketchfab.com/niev
+https://sketchfab.com/3d-models/mazda-6-wagon-8b0cf72a8feb445f95f2073170cfce8d
+
+Police Lights by KIDosn
+https://sketchfab.com/KIDosn
+https://sketchfab.com/3d-models/police-lights-54321f506475441c8f92abdaa740b2d6
+
+Both source models carry CC BY 4.0 in their supplied GLB metadata.
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for the game. Normalized scale, simplified geometry, separated
+wheel and brake pivots, adjusted glass, paint and light materials, fitted
+the lightbar to the roof rails and exported two Meshopt detail levels.
+The new livery, emblem and fictional plates are mapped onto the Mazda's
+panels. Visual reference for the patrol markings: Indonesia Police Car
+by Han66st, https://sketchfab.com/3d-models/indonesia-police-car-ac1b8f82ccd74ee5976a930e586501b3

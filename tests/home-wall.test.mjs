@@ -22,8 +22,8 @@ const mounted = HOME_ITEMS.filter((item) => isWallItem(item.id));
 test("every catalog entry has an explicit placement rule, including finishes", () => {
   assert.ok(mounted.length >= 3);
   for (const item of HOME_ITEMS) {
-    assert.ok(["floor", "wall", "paint", "flooring"].includes(item.mount), item.id);
-    assert.equal(!!item.size, ["floor", "wall"].includes(item.mount), item.id);
+    assert.ok(["floor", "wall", "table", "paint", "flooring"].includes(item.mount), item.id);
+    assert.equal(!!item.size, ["floor", "wall", "table"].includes(item.mount), item.id);
     if (item.size) continue;
     assert.equal(suggestPlacement(item.id, 0, 2, [], spawn), null);
     assert.ok(placementIssue({ ...floorItem, itemId: item.id }, 2, []));
@@ -45,15 +45,52 @@ test("every catalog entry has an explicit placement rule, including finishes", (
   }
 });
 
+test("storage distinguishes fixed shelves from freestanding furniture, including coat racks", () => {
+  const storage = HOME_ITEMS.filter((item) => item.section === "storage");
+  const shelves = new Set(["bening", "provence", "bengkel", "makrame", "ceruk"]);
+  for (const id of [
+    ...shelves,
+    "gantung",
+    "lavender",
+    "gastro",
+    "pelangi",
+    "riascahaya",
+    "lokerkuning",
+    "wardrobe",
+  ])
+    assert.ok(
+      storage.some((item) => item.id === id),
+      id,
+    );
+  for (const item of storage) {
+    const wall = shelves.has(item.id);
+    assert.equal(item.mount, wall ? "wall" : "floor", item.id);
+    const floorPiece = { ...floorItem, itemId: item.id, x: -2, z: 0 };
+    const wallPiece = onWall(item.id, 0, 3, "right", 0, item.mountHeight ?? 1);
+    assert.equal(!!placementIssue(floorPiece, 3, []), wall, item.id);
+    assert.equal(!!placementIssue(wallPiece, 3, []), !wall, item.id);
+  }
+  // A bench still needs its two dismount points clear of the spawn area.
+  assert.match(
+    placementIssue({ ...floorItem, itemId: "ombak", x: 0, z: 0 }, 3, []),
+    /ruang untuk menggunakan/,
+  );
+  const shelf = onWall("provence", 0, 1, "right", 0, 1.2);
+  const drawers = { ...floorItem, itemId: "samudra", x: 5.63, rotation: 3 };
+  assert.equal(placementIssue(shelf, 1, [drawers]), "");
+  assert.ok(placementIssue({ ...shelf, height: 0.9 }, 1, [drawers]));
+});
+
 test("wall positions snap along the surface and face into the room on every side", () => {
   for (const { id } of mounted) {
     for (const [rotation, wall] of HOME_WALLS.entries()) {
       const side = rotation % 2 === 1;
-      const p = onWall(id, 0, 3, wall, wall === "front" ? 0.21 : 3.11, 1.04);
+      // Wide stage rigs and lanterns need clearance from the slats and the fixed prints.
+      const p = onWall(id, 0, 3, wall, wall === "front" ? 0.21 : 3.61, 1.04);
       const [width, depth] = footprint(p);
       assert.equal(p.rotation, rotation);
       assert.equal(p.height, 1);
-      assert.equal(side ? p.z : p.x, wall === "front" ? 0.2 : 3.1);
+      assert.equal(side ? p.z : p.x, wall === "front" ? 0.2 : 3.6);
       const edge = side ? Math.abs(p.x) + width / 2 : Math.abs(p.z) + depth / 2;
       assert.ok(Math.abs(edge - (side ? 7.99 : 6.99)) < 1e-6);
       assert.equal(placementIssue(p, 3, []), "", wall);

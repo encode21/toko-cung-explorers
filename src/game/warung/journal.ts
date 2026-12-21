@@ -42,6 +42,7 @@ export const JOURNAL_LABEL: Record<string, string> = {
   VEHICLE_REPAIR: "Servis kendaraan",
   VEHICLE_ARMOR: "Armor cat kendaraan",
   VEHICLE_PAINT: "Cat kendaraan",
+  VEHICLE_BODYKIT: "Beli bodykit",
   VEHICLE_BUY: "Pembelian kendaraan niaga",
   COURIER_PAY: "Gaji kurir",
   COURIER_HIRE: "Perekrutan kurir",

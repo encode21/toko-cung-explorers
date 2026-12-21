@@ -1,3 +1,7 @@
+import { useGLTF } from "@react-three/drei";
+import { carPath } from "@/game/assets/cars/car";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
+import { LOW_QUALITY } from "@/game/engine/quality";
 import { damageStage } from "@/game/vehicles/collision";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -34,9 +38,13 @@ import { HudBalance } from "./HudBalance";
 import { WorkshopPaint, type PaintDraft } from "./WorkshopPaint";
 import { WorkshopTuning } from "./WorkshopTuning";
 import {
+  hasFullKit,
+  FULL_KITS,
+  type FullKitModel,
   supportsRims,
   supportsTuning,
   type BodyView,
+  bodyPartsFor,
   type VehicleTuning,
   type WheelTarget,
 } from "@/game/vehicles/tuning";
@@ -111,9 +119,13 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const [receipt, setReceipt] = useState<{ fee: number; wallet: string } | null>(null);
   const [mode, setMode] = useState<WorkshopMode>("service");
   const [draft, setDraft] = useState<VehicleTuning | null>(null);
+  const [bodyStatus, setBodyStatus] = useState<"loading" | "error" | "ready">("loading");
+  const onBodyLoad = useCallback((loading: boolean, unavailable: boolean) => {
+    setBodyStatus(unavailable ? "error" : loading ? "loading" : "ready");
+  }, []);
   const [closeUp, setCloseUp] = useState(false);
   const [target, setTarget] = useState<WheelTarget>("all");
-  const [bodyView, setBodyView] = useState<BodyView>("hood");
+  const [bodyView, setBodyView] = useState<BodyView>(bodyPartsFor(car.model)[0]?.view ?? "car");
   const [paintDraft, setPaintDraft] = useState<PaintDraft | null>(null);
   const garage = useGarasi((state) => state.data);
   const hasWarung = useWarung((state) =>
@@ -131,8 +143,8 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const previewColor =
     previewId === "stock" ? car.stockColor : bodyPaintColor(garage?.catalog.paint ?? [], previewId);
   useEffect(() => {
-    if (paintable) void garasiCommand("read");
-  }, [paintable]);
+    if (paintable || bodyPartsFor(car.model).length) void garasiCommand("read");
+  }, [paintable, car.model]);
   const vehicle = models.find((v) => v.model === car.model);
   const fleet = garage?.garasi.niaga?.find(
     (v) => v.model === car.model && v.color === (car.stockColor ?? car.color),
@@ -273,7 +285,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               >
                 {services.map(([id, serviceLabel, Icon]) => {
                   const mod = id !== "service" && id !== "paint";
-                  if (id === "body" && car.model !== "sport") return null;
+                  if (id === "body" && !bodyPartsFor(car.model).length) return null;
                   if (id === "height" && !fullTuning) return null;
                   const label = id === "rim" && !fullTuning ? "Velg" : serviceLabel;
                   const active = id === "rim" ? wheels : id === "service" ? servicing : mode === id;
@@ -306,6 +318,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
         <div className="garasi-preview">
           <ShowroomVehiclePreview
             variant="workshop"
+            onLoadingChange={hasFullKit(car.model) ? onBodyLoad : undefined}
             model={car.model}
             name={name}
             color={painting ? (previewColor ?? car.color) : car.color}
@@ -380,6 +393,11 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
             <WorkshopTuning
               key={choice?.rim}
               mode={mode}
+              bodyStatus={
+                hasFullKit(car.model) && (choice?.bodyKit ?? 0) !== (car.tuning.bodyKit ?? 0)
+                  ? bodyStatus
+                  : "ready"
+              }
               onBodyView={setBodyView}
               target={target}
               onTarget={(next) => {
@@ -388,6 +406,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               }}
               car={car}
               applied={car.tuning}
+              wallet={wallet}
               stopped={stopped}
               draft={draft}
               onChange={setDraft}
@@ -486,6 +505,13 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   );
 }
 
+// Share GlbCar's decoded GLB from entry onward. OptionalAsset clears failed
+// loads so a later tap can retry without blocking the workshop.
+function FullKitPreload({ model }: { model: FullKitModel }) {
+  useGLTF(carPath(model, LOW_QUALITY, FULL_KITS[model].bit), false);
+  return null;
+}
+
 function ServiceSequence({ service: s }: { service: Service }) {
   useGamePanelLock();
   const car = useMobility((state) => state.vehicles?.find((v) => v.id === s.id && v.mine));
@@ -509,11 +535,21 @@ function ServiceSequence({ service: s }: { service: Service }) {
   }, [s, carId]);
 
   if (!car) return null;
-  if (s.phase === "quote") return <WorkshopPreview service={s} car={car} />;
   return (
-    <div className="workshop-moving" data-hud-control role="status">
-      <span>{s.phase === "enter" ? "Masuk bengkel…" : "Keluar bengkel…"}</span>
-    </div>
+    <>
+      {hasFullKit(car.model) && s.phase !== "exit" && (
+        <OptionalAsset>
+          <FullKitPreload model={car.model} />
+        </OptionalAsset>
+      )}
+      {s.phase === "quote" ? (
+        <WorkshopPreview service={s} car={car} />
+      ) : (
+        <div className="workshop-moving" data-hud-control role="status">
+          <span>{s.phase === "enter" ? "Masuk bengkel…" : "Keluar bengkel…"}</span>
+        </div>
+      )}
+    </>
   );
 }
 

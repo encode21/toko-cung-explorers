@@ -42,6 +42,7 @@ const NEWER_MODELS: readonly string[] = [
   "cung-m4-csl",
   "cung-supra",
   "cung-nsx",
+  "cung-eclipse-gsx",
   "cung-rx7",
   "cung-taycan",
   "cung-mini",

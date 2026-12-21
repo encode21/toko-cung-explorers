@@ -44,6 +44,7 @@ import {
   isHomeRoom,
   nearHomeSpot,
 } from "@/game/home/model";
+import { settleSeat } from "./seat-motion";
 import { nearbyHomeSeat } from "@/game/home/seats";
 import { homeInteractions } from "@/game/home/interaction-layout";
 import { createHomeBedMotion } from "@/game/home/bed-motion";
@@ -2047,25 +2048,8 @@ export function Player() {
         rb.setLinvel({ x: impact.current.vx * fade, y: vel.y, z: impact.current.vz * fade }, true);
       }
     } else if (sitting && sittingBench) {
-      // Bangku collider mendorong capsule → float; matikan static saat duduk.
-      // Club hulls use Rapier's default membership (all groups, including 2).
-      // A seated capsule must not be pushed out of its own furniture each step.
-      rb.collider(0).setCollisionGroups(interactionGroups(1, clubSeat ? [] : [2]));
       const seat = benchSitPose(sittingBench, profile?.equippedCharacter ? "base" : "explorer");
-      const cur = rb.translation();
-      const settled =
-        clubSeat &&
-        Math.abs(cur.x - seat.x) + Math.abs(cur.y - seat.y) + Math.abs(cur.z - seat.z) < 0.001;
-      const t = settled ? 1 : 1 - Math.exp(-16 * delta);
-      rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      rb.setTranslation(
-        {
-          x: THREE.MathUtils.lerp(cur.x, seat.x, t),
-          y: THREE.MathUtils.lerp(cur.y, seat.y, t),
-          z: THREE.MathUtils.lerp(cur.z, seat.z, t),
-        },
-        true,
-      );
+      const t = settleSeat(rb, seat, delta, inHome || !!clubSeat);
       if (visual.current) {
         const diff = Math.atan2(
           Math.sin(seat.yaw - visual.current.rotation.y),

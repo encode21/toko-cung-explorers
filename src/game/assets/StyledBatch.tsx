@@ -41,16 +41,44 @@ const geometry = {
   bevel: new RoundedBoxGeometry(1, 1, 1, 1, 0.07),
   box: new T.BoxGeometry(1, 1, 1),
   cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 12),
+  // A single open shell for oval tubs and round washbasins. The profile
+  // runs up the outside, over the rolled rim, then down to the inner floor.
+  basin: new T.LatheGeometry(
+    [
+      new T.Vector2(0, -0.5),
+      new T.Vector2(0.341, -0.5),
+      new T.Vector2(0.387, -0.466),
+      new T.Vector2(0.429, -0.33),
+      new T.Vector2(0.499, 0.42),
+      new T.Vector2(0.5, 0.47),
+      new T.Vector2(0.485, 0.5),
+      new T.Vector2(0.455, 0.5),
+      new T.Vector2(0.445, 0.46),
+      new T.Vector2(0.376, -0.248),
+      new T.Vector2(0.325, -0.348),
+      new T.Vector2(0, -0.348),
+    ],
+    24,
+  ),
+  taper: new T.CylinderGeometry(0.5, 0.32, 1, 16),
   cone: new T.CylinderGeometry(0.12, 0.5, 1, 12),
   ring: new T.TorusGeometry(0.37, 0.13, 6, 16),
   rim: new T.TorusGeometry(0.477, 0.023, 5, 28),
   dome: new T.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
 };
-export function GhostBody({ items }: { items: AssetPart[] }) {
-  const body = useMemo(() => mergeParts(items, (p) => geometry[p.shape ?? "bevel"]), [items]);
+// Illuminated glass and preview meshes must match the original parts exactly.
+function mergeStyledParts(items: AssetPart[]) {
+  return mergeParts(items, (p) => geometry[p.shape ?? "bevel"]);
+}
+export function StyledGeometry({ items }: { items: AssetPart[] }) {
+  const body = useMemo(() => mergeStyledParts(items), [items]);
   useEffect(() => () => body.dispose(), [body]);
+  return <primitive object={body} attach="geometry" />;
+}
+export function GhostBody({ items }: { items: AssetPart[] }) {
   return (
-    <mesh geometry={body}>
+    <mesh>
+      <StyledGeometry items={items} />
       <meshBasicMaterial color="#66ebff" transparent opacity={0.28} depthWrite={false} />
     </mesh>
   );
@@ -226,7 +254,7 @@ function withVertexColors(material: T.Material) {
   return m;
 }
 function Merged({ items, material }: { items: AssetPart[]; material: T.Material }) {
-  const merged = useMemo(() => mergeParts(items, (p) => geometry[p.shape ?? "bevel"]), [items]);
+  const merged = useMemo(() => mergeStyledParts(items), [items]);
   useEffect(() => () => merged.dispose(), [merged]);
   return <mesh geometry={merged} material={withVertexColors(material)} castShadow receiveShadow />;
 }

@@ -465,6 +465,11 @@ try {
         .click();
   }
   console.log("PASS Monas storm and outdoor audio off in museum, restored at 17 m, 115 m and exit");
+  const fortuneLoads = [];
+  page.on("request", (request) => {
+    if (/\/mazda-rx7-fortune(-lite)?\.glb$/.test(new URL(request.url()).pathname))
+      fortuneLoads.push(request.url());
+  });
   const repair = page.getByRole("button", { name: /Servis · Rp75.000/ });
   const pay = page.getByRole("button", { name: "Bayar & perbaiki" });
   const chooseWorkshop = async (name) => {
@@ -516,7 +521,7 @@ try {
     );
     assert(
       Math.abs(detail.y + detail.height - preview.bottom) < 1,
-      "detail fills the available height even for a healthy vehicle",
+      "detail fills the available height for every workshop service",
     );
     assert(Math.abs(services.x - detail.x) < 1, "services align with the detail card");
     assert(Math.abs(services.width - detail.width) < 1, "services match the detail card width");
@@ -1010,7 +1015,7 @@ try {
     await list.waitFor({ state: "hidden" });
   }
   // An older backend still supports repainting without the new finish or protection fields.
-  await page.evaluate(() => window.showWorkshop(0, true, true, true));
+  await page.evaluate(() => window.showWorkshop(0, true, true, { legacy: true }));
   await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
   await page.evaluate(() => window.driveToWorkshop());
   await page.getByText("Kondisi baik").waitFor();
@@ -1031,6 +1036,48 @@ try {
   ]);
   assert.equal(await page.evaluate(() => window.serviceTest.vehicle.color), "#23262a");
   console.log("PASS healthy car can leave without payment");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(() => window.showWorkshop(0, true, true, { rx7: true }));
+  await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
+  assert.equal(
+    fortuneLoads.length,
+    0,
+    "other vehicles and approaching the bay do not load Fortune",
+  );
+  await page.evaluate(() => window.driveToWorkshop());
+  await page.getByText("Kondisi baik").waitFor();
+  assert.equal(fortuneLoads.length, 1, "RX-7 starts loading Fortune before the Bodykit tab opens");
+  await chooseWorkshop("Bodykit");
+  await checkWorkshopHeader();
+  const fortune = page.getByRole("button", { name: /VeilSide Fortune/ });
+  const card = await fortune.boundingBox();
+  assert(card.height >= 44 && card.height <= 70, "compact, touchable Fortune row");
+  await fortune.click();
+  const purchase = page.getByRole("button", { name: "Rp500.000", exact: true });
+  await purchase.waitFor();
+  assert.equal(await purchase.locator(".workshop-payment-icon").count(), 1);
+  await checkWorkshopHeader();
+  await shot("fortune");
+  await chooseWorkshop("Batal");
+  assert.deepEqual(await page.evaluate(() => window.serviceTest.tuneOrders), []);
+  await fortune.click();
+  await chooseWorkshop("Kaki-kaki");
+  await purchase.click();
+  await page.waitForFunction(() => window.serviceTest.vehicle.tuning.bodyKit === 1);
+  await chooseWorkshop("Bodykit");
+  await page.locator(".workshop-body .workshop-brake-reset").click();
+  await chooseWorkshop("Pasang");
+  await page.waitForFunction(() => window.serviceTest.vehicle.tuning.bodyKit === 0);
+  await fortune.click();
+  await chooseWorkshop("Pasang");
+  await page.waitForFunction(() => window.serviceTest.vehicle.tuning.bodyKit === 1);
+  assert.deepEqual(await page.evaluate(() => window.serviceTest.bodyKitFees), [500000, 0, 0]);
+  assert.equal(await page.evaluate(() => window.serviceTest.cash), 16035104 - 500000);
+  assert.equal(fortuneLoads.length, 1, "reuse the entry GLB after cancel, install and reset");
+  await close.click();
+  await parked();
+  console.log("PASS Fortune preload, compact offer, cancellation, single purchase and refit");
+
   await page.evaluate(() => window.travelCheck());
   console.log("PASS TravelLoader round trips at Ragunan, Istora, Akuatik and Madya");
   console.log("PASS Cung Motor and Cung Niaga isolate city audio until exit");

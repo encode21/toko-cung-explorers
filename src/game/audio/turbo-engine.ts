@@ -57,6 +57,19 @@ export const nsx = multiBandEngine({
   starter: { offset: 11.64, end: 13.4 },
 });
 
+// GSX four-cylinder. Store a three-second idle at double speed. Valve
+// flutter is part of the short lift cues, leaving the last slot for ignition.
+export const gsx = multiBandEngine({
+  url: "/assets/audio/engine/mitsubishi-eclipse-gsx.wav",
+  hz: [30, 55, 82, 112, 144, 174, 202, 226, 245],
+  idleRate: (t) => (1 + 0.009 * Math.sin(2.6 * t) + 0.006 * Math.sin(4.12 * t)) / 2,
+  sweep: 249,
+  turbo: { limit: 0.92, rise: 2.8, delay: 0.104 },
+  coast: 0.46,
+  coastHz: 204,
+  starter: { offset: 11.64, end: 13.54 },
+});
+
 // Spirit R: the rotary idle and free rev come from the exhaust recording.
 // The road pulls, shifts and ignition share one download with those samples.
 export const rx7 = multiBandEngine({

@@ -4,6 +4,7 @@ import { CanvasTexture } from "three";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
+import { atRoomDoor } from "./design";
 import { useHomeDesign } from "./design-store";
 import { loftPlan } from "./loft-rooms";
 
@@ -12,7 +13,7 @@ const WALNUT = "#78553e";
 const IVORY = "#f9f2e6";
 const BRONZE = "#805c3f";
 
-function roomParts(level: number, paint: string, cutaway: boolean) {
+function roomParts(level: number, paint: string, cutaway: boolean, fitted: number[]) {
   const { height, rooms } = loftPlan(level);
   const parts: AssetPart[] = [];
   const lamps: { x: number; z: number; center: number; centerZ: number }[] = [];
@@ -38,18 +39,22 @@ function roomParts(level: number, paint: string, cutaway: boolean) {
       add([wallX, 0.07, cz], [span + 0.055, 0.09, d + 0.055], IVORY);
       if (cutaway) add([wallX, h, cz], [span, 0.025, d], OAK, "wood");
     }
-    // The timber casing sits outside the clear opening on both faces. No threshold step.
-    for (const sign of [-1, 1]) {
-      const jambX = x + sign * (opening / 2 + 0.06);
-      const jambH = cutaway ? h + 0.04 : top;
-      add([jambX, jambH / 2, z], [0.12, jambH, depth + 0.11], WALNUT, "wood");
-      add([jambX, jambH / 2, z], [0.08, jambH, depth + 0.135], OAK, "wood");
+    // A fitted door supplies its own jambs and header. Never layer them over the timber trim.
+    if (!fitted.includes(x)) {
+      for (const sign of [-1, 1]) {
+        const jambX = x + sign * (opening / 2 + 0.06);
+        const jambH = cutaway ? h + 0.04 : top;
+        add([jambX, jambH / 2, z], [0.12, jambH, depth + 0.11], WALNUT, "wood");
+        add([jambX, jambH / 2, z], [0.08, jambH, depth + 0.135], OAK, "wood");
+      }
+      if (!cutaway) {
+        add([x, top + 0.07, z], [opening + 0.3, 0.14, depth + 0.11], WALNUT, "wood");
+        add([x, top + 0.07, z], [opening + 0.24, 0.09, depth + 0.135], OAK, "wood");
+      }
     }
     if (cutaway) continue;
     const head = top + 0.05;
     add([x, (head + height) / 2, z], [opening + 0.12, height - head, depth], paint);
-    add([x, top + 0.07, z], [opening + 0.3, 0.14, depth + 0.11], WALNUT, "wood");
-    add([x, top + 0.07, z], [opening + 0.24, 0.09, depth + 0.135], OAK, "wood");
 
     // A high vent over the lintel and matching cornices on both sides of the corner.
     add([x, top + 0.42, z], [opening + 0.16, 0.38, depth + 0.035], "#384e4b");
@@ -94,8 +99,21 @@ function lampGlow() {
 
 export function HomeLoftRooms({ level, color }: { level: number; color: string }) {
   const cutaway = useHomeDesign((s) => s.editing && s.floor === 1);
-  const { parts, lamps } = useMemo(() => roomParts(level, color, cutaway), [level, color, cutaway]);
-  const { y, height, colliders } = loftPlan(level);
+  const { y, height, colliders, rooms } = loftPlan(level);
+  const placements = useHomeDesign((s) => s.placements);
+  const selected = useHomeDesign((s) => s.moving?.id);
+  // Keep the same room reference during a drag until a door enters or leaves its frame.
+  const preview = useHomeDesign((s) => s.moving && atRoomDoor(s.moving, level));
+  const { parts, lamps } = useMemo(() => {
+    const fitted = rooms
+      .filter(
+        (room) =>
+          room === preview ||
+          placements.some((p) => p.id !== selected && atRoomDoor(p, level) === room),
+      )
+      .map((room) => room.door.x);
+    return roomParts(level, color, cutaway, fitted);
+  }, [level, color, cutaway, rooms, placements, selected, preview]);
   const glow = useMemo(lampGlow, []);
   useEffect(() => () => glow.dispose(), [glow]);
   return (

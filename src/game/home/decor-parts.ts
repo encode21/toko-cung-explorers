@@ -1,4 +1,12 @@
 import type { AssetPart } from "@/game/assets/parts";
+import { bathroomParts } from "./bath-parts";
+import { applianceParts } from "./kitchen-appliances";
+import { kitchenParts } from "./kitchen-parts";
+import { electronicParts } from "./electronic-parts";
+import { tableParts } from "./table-parts";
+import { storageParts } from "./storage-parts";
+import { lampParts } from "./lamp-parts";
+import { rugParts } from "./rug-parts";
 import { part } from "./decor-part";
 import { seatingParts } from "./seating-parts";
 
@@ -32,9 +40,12 @@ const nightstand = [
   part([-0.063, 0.98, -0.03], [0.34, 0.27, 0.34], saffron, "fabric", "dome"),
 ];
 
-const coffee = [
+export const coffeeTable = [
   ...feet(0.62, 0.32, 0.3, deepOak),
   part([0, 0.315, 0], [0.92, 0.075, 0.47], oak, "wood", "coach"),
+];
+const coffee = [
+  ...coffeeTable,
   part([-0.19, 0.36, 0.06], [0.25, 0.025, 0.17], seaGlass, "wood", "bevel", { ry: 0.13 }),
   part([0.2, 0.37, -0.028], [0.18, 0.036, 0.18], ivory, "plastic", "cylinder"),
   part([0.2, 0.415, -0.028], [0.079, 0.08, 0.079], saffron, "plastic", "cylinder"),
@@ -291,6 +302,18 @@ const fridge = [
   part([0.155, 0.934, 0.378], [0.068, 0.068, 0.04], "#e04b32", "plastic", "sphere"),
 ];
 
+export const fanBlades = Array.from({ length: 5 }, (_, i) => {
+  const a = (i * 2 * Math.PI) / 5;
+  return part(
+    [-0.156 * Math.sin(a), 0.156 * Math.cos(a), 0],
+    [0.131, 0.211, 0.035],
+    "#3b9fa7",
+    "plastic",
+    "sphere",
+    { rz: a - 0.35 },
+  );
+});
+
 const fan = [
   part([0, 0.038, 0], [0.46, 0.076, 0.46], "#487d82", "metal", "cylinder"),
   part([0, 0.084, 0], [0.32, 0.06, 0.32], ivory, "plastic", "cylinder"),
@@ -298,17 +321,6 @@ const fan = [
   part([0, 0.637, 0], [0.044, 0.438, 0.044], brass, "metal", "cylinder"),
   part([0, 0.955, 0], [0.146, 0.292, 0.141], "#487d82", "metal", "coach"),
   part([0, 1, 0], [0.235, 0.31, 0.235], ivory, "plastic", "cylinder", front),
-  ...Array.from({ length: 5 }, (_, i) => {
-    const a = (i * 2 * Math.PI) / 5;
-    return part(
-      [-0.156 * Math.sin(a), 1 + 0.156 * Math.cos(a), 0.126],
-      [0.131, 0.211, 0.035],
-      "#3b9fa7",
-      "plastic",
-      "sphere",
-      { rz: a - 0.35 },
-    );
-  }),
   ...[0.069, 0.161].map((z) => part([0, 1, z], [0.596, 0.596, 0.596], ink, "metal", "rim")),
   part([0, 1, 0.181], [0.381, 0.381, 0.381], ink, "metal", "rim"),
   ...Array.from({ length: 10 }, (_, i) =>
@@ -402,6 +414,14 @@ const painting = [
 
 export const decorParts: Readonly<Record<string, AssetPart[]>> = {
   ...seatingParts,
+  ...tableParts,
+  ...kitchenParts,
+  ...applianceParts,
+  ...bathroomParts,
+  ...electronicParts,
+  ...rugParts,
+  ...lampParts,
+  ...storageParts,
   pantry: [
     part([0, 0.06, 0], [1.34, 0.12, 0.58], deepOak),
     part([0, 0.47, -0.03], [1.45, 0.76, 0.59], "#48695e"),

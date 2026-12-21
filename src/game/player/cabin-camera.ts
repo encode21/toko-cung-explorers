@@ -24,6 +24,7 @@ const eyes: Partial<Record<RideModel, Eye>> = {
   "cung-m4-csl": [0.91, -0.04, 0.17],
   "cung-supra": [0.84, 0.12, 0.18],
   "cung-nsx": [0.786, 0.245, 0.179],
+  "cung-eclipse-gsx": [0.796, 0.231, 0.166],
   "cung-rx7": [0.78, 0.24, 0.12],
   "cung-taycan": [0.81, 0.13, 0.2],
   "cung-mini": [0.79, 0.16, 0.19],

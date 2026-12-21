@@ -12,7 +12,7 @@ export class OptionalAsset extends Component<
   }
   override componentDidCatch(error: Error) {
     // R3F caches rejected loads too. Let the next visit retry just the failed model.
-    const url = /^Could not load (\/[^:]+\.glb):/.exec(error.message)?.[1];
+    const url = /^Could not load (\/[^:]+\.glb(?:\?[^:]*)?):/.exec(error.message)?.[1];
     if (url) useGLTF.clear(url);
     this.props.onError?.();
   }

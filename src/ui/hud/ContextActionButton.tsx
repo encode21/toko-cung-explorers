@@ -4,6 +4,10 @@ import {
   Bike,
   CarFront,
   Coffee,
+  Microwave,
+  Flame,
+  Sandwich,
+  IceCreamCone,
   MapPinned,
   Utensils,
   ShoppingBasket,
@@ -11,6 +15,20 @@ import {
   Timer,
   Hand,
   LoaderCircle,
+  Lightbulb,
+  LightbulbOff,
+  Fan,
+  Refrigerator,
+  AirVent,
+  GlassWater,
+  PcCase,
+  Phone,
+  Power,
+  Printer,
+  Video,
+  WashingMachine,
+  Radio,
+  PowerOff,
   Monitor,
   PackageOpen,
   ReceiptText,
@@ -103,6 +121,29 @@ function OverheadAction({
   );
 }
 
+const applianceIcons: Record<string, typeof Radio> = {
+  ac: AirVent,
+  camera: Video,
+  copier: Printer,
+  fan: Fan,
+  fridge: Refrigerator,
+  coffee: Coffee,
+  icecream: IceCreamCone,
+  microwave: Microwave,
+  oven: Microwave,
+  stove: Flame,
+  toaster: Sandwich,
+  warmer: Utensils,
+  monitor: Monitor,
+  phone: Phone,
+  stereo: Radio,
+  timer: Timer,
+  tower: PcCase,
+  tv: Tv,
+  washer: WashingMachine,
+  water: GlassWater,
+};
+
 function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextAction) {
   if (homeDoor) {
     return (
@@ -163,6 +204,14 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
   if (id === `world:bench:${HOME_COMPUTER_SEAT.id}`) return <Monitor aria-hidden />;
   if (id.startsWith("world:bench:")) return <Armchair aria-hidden />;
   if (id === "home:wardrobe") return <Shirt aria-hidden />;
+  if (id.startsWith("home:power:")) {
+    const kind = id.split(":")[2];
+    if (kind === "lamp" || kind === "bedside")
+      return label === "Matikan" ? <LightbulbOff aria-hidden /> : <Lightbulb aria-hidden />;
+    if (label === "Matikan") return <PowerOff aria-hidden />;
+    const Icon = applianceIcons[kind ?? ""] ?? Power;
+    return <Icon aria-hidden />;
+  }
   if (id === "home:tv") return <Tv aria-hidden />;
   return <Hand aria-hidden />;
 }

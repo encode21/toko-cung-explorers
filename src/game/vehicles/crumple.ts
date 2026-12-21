@@ -99,7 +99,10 @@ export function crumple(shell: Group, definition: VehicleDefinition, dent: Dent)
           this.needsUpdate = true;
         }
       };
-      copy.onBeforeCompile = (shader) => {
+      // Three.js does not clone the paint's shader customization.
+      copy.customProgramCacheKey = () => "crumple:" + source.customProgramCacheKey();
+      copy.onBeforeCompile = (shader, renderer) => {
+        source.onBeforeCompile(shader, renderer);
         shader.uniforms["carFromWorld"] = { value: inverse };
         shader.uniforms["rearWheel"] = { value: rearWheel };
         shader.uniforms["frontWheel"] = { value: frontWheel };

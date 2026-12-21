@@ -8,6 +8,7 @@ const profiles = {
   m4: { rate: 1, rev: 0.54, settle: 1.65 },
   skyline: { rate: 0.66, rev: 0.36, settle: 1.16 },
   nsx: { rate: 1, rev: 0.47, settle: 1.24 },
+  gsx: { rate: 1, rev: 0.44, settle: 1.38 },
   rotary: { rate: 1, rev: 0.4, settle: 1.32 },
   supra: { rate: 0.96, rev: 0.42, settle: 0.93 },
   spider: { rate: 1.33, rev: 0.67, settle: 0.86 },
@@ -28,6 +29,7 @@ export function starterProfile(kind: RideKind, model?: string) {
     case "sport-car":
       if (model === "cung-m4-csl") return profiles.m4;
       if (model === "cung-nsx") return profiles.nsx;
+      if (model === "cung-eclipse-gsx") return profiles.gsx;
       if (model === "cung-rx7") return profiles.rotary;
       if (model === "cung-supra") return profiles.supra;
       if (model === "sport") return profiles.skyline;
@@ -86,6 +88,7 @@ export function startRideStarter(
     profile === profiles.raptor ||
     profile === profiles.spider ||
     profile === profiles.nsx ||
+    profile === profiles.gsx ||
     profile === profiles.rotary ||
     profile === profiles.supra;
   const end = duration ? now + duration : dedicated ? catchAt + 0.235 : now + 0.84 / profile.rate;

@@ -1,16 +1,28 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { LOW_QUALITY } from "../../engine/quality.ts";
+import { patrolAsset } from "../../traffic/patrol-car.ts";
 import { RIDE_MODELS } from "../../vehicles/definitions.ts";
-import { isWoodenTruck } from "../../vehicles/engkel.ts";
 import type { RideVehicle } from "../../vehicles/model.ts";
 import { hasMotorcycleBody, motorcycleAsset } from "../../vehicles/motorcycles.ts";
-import { BRAKE_KITS, RIMS, brakePath, rimPath } from "../../vehicles/tuning.ts";
+import {
+  BRAKE_KITS,
+  FULL_KITS,
+  RIMS,
+  brakePath,
+  hasFullKit,
+  rimPath,
+} from "../../vehicles/tuning.ts";
 import { CAR_ASSETS, ENGKEL_BAK, carPath, isGlbCar, type GlbCarModel } from "./car.ts";
 
-export type WarmVehicle = { model: GlbCarModel | "bike" | "rim" | "brake"; url: string };
+export type WarmVehicle = {
+  model: GlbCarModel | "bike" | "rim" | "brake";
+  url: string;
+  patrol?: boolean;
+  bodyKit?: number;
+};
 
-// Start traffic and mission vehicles in the lobby. Traffic always uses lite bodies.
+// Start common traffic and mission vehicles in the lobby with their lite bodies.
 export const LOBBY_VEHICLES: readonly WarmVehicle[] = [
   ...(["city-car", "family-mpv", "baja-ev", "angkot", "truck"] as const).map((model) => ({
     model,
@@ -21,17 +33,27 @@ export const LOBBY_VEHICLES: readonly WarmVehicle[] = [
 
 export function vehicleAssets(lite: boolean): WarmVehicle[] {
   // Player rides can share traffic files or require a separate full-detail body.
-  const assets = new Map(LOBBY_VEHICLES.map(({ url, model }) => [url, model]));
+  const assets = new Map(LOBBY_VEHICLES.map((asset) => [asset.url, asset]));
+  const add = (asset: WarmVehicle) => assets.set(asset.url, asset);
   for (const model of Object.keys(CAR_ASSETS).filter(isGlbCar))
-    assets.set(carPath(model, lite), model);
+    add({ model, url: carPath(model, lite) });
+  add({ model: "sedan", url: patrolAsset(lite), patrol: true });
   for (const model of RIDE_MODELS.filter(hasMotorcycleBody))
-    assets.set(motorcycleAsset(model, lite), "bike");
-  for (const { id } of RIMS) if (id !== "stock") assets.set(rimPath(id), "rim");
-  for (const { id } of BRAKE_KITS) if (id !== "stock") assets.set(brakePath(id), "brake");
-  return Array.from(assets, ([url, model]) => ({ url, model }));
+    add({ model: "bike", url: motorcycleAsset(model, lite) });
+  for (const { id } of RIMS) if (id !== "stock") add({ model: "rim", url: rimPath(id) });
+  for (const { id } of BRAKE_KITS) if (id !== "stock") add({ model: "brake", url: brakePath(id) });
+  return Array.from(assets.values());
 }
 
 export const CITY_VEHICLES = vehicleAssets(LOW_QUALITY);
+
+// Full replacement bodies load only for a fitted vehicle or a workshop preview.
+const deferredKits = Object.keys(FULL_KITS)
+  .filter(hasFullKit)
+  .map((model) => {
+    const bodyKit = FULL_KITS[model].bit;
+    return { model, bodyKit, url: carPath(model, LOW_QUALITY, bodyKit) };
+  });
 
 /** Check the exact URLs in the HTTP cache without fetching misses from the network. */
 export async function vehicleCacheComplete(signal: AbortSignal) {
@@ -57,6 +79,7 @@ export const useVehicleWarmup = create(() => ({
   done: 0,
   stalled: false,
   pending: CITY_VEHICLES,
+  deferred: deferredKits,
 }));
 
 export const cityVehiclesWarm = () => useVehicleWarmup.getState().done >= CITY_VEHICLES.length;
@@ -70,26 +93,30 @@ export function canEnterVehicleScene() {
 export function usePendingCar(vehicle?: RideVehicle) {
   const model = vehicle?.model;
   const stock = vehicle?.stockColor ?? vehicle?.color;
-  const { rim, brakeKit } = vehicle?.tuning ?? {};
+  const { rim, brakeKit, bodyKit } = vehicle?.tuning ?? {};
   const urls = useMemo(() => {
     if (!model || !isGlbCar(model) || model === "angkot") return [];
-    const body = isWoodenTruck(model, stock ?? "") ? ENGKEL_BAK : carPath(model, LOW_QUALITY);
+    const body = carPath(model, LOW_QUALITY, bodyKit, stock);
     const paths = [body];
     if (rim && rim !== "stock") paths.push(rimPath(rim));
     if (brakeKit && brakeKit !== "stock") paths.push(brakePath(brakeKit));
     return paths;
-  }, [model, stock, rim, brakeKit]);
+  }, [model, stock, rim, brakeKit, bodyKit]);
   const waiting = useVehicleWarmup(
-    (s) => s.cached === true && urls.length > 0 && s.pending.some((a) => urls.includes(a.url)),
+    (s) =>
+      s.cached === true &&
+      urls.length > 0 &&
+      (s.pending.some((a) => urls.includes(a.url)) || s.deferred.some((a) => a.url === urls[0])),
   );
   useEffect(() => {
     if (!waiting) return;
-    const { pending } = useVehicleWarmup.getState();
-    const [active, ...rest] = pending;
-    if (!active) return;
+    const { pending, deferred } = useVehicleWarmup.getState();
+    const rest = pending.slice(1);
     useVehicleWarmup.setState({
+      deferred: deferred.filter((a) => a.url !== urls[0]),
       pending: [
-        active,
+        ...pending.slice(0, 1),
+        ...deferred.filter((a) => a.url === urls[0]),
         ...rest.filter((a) => urls.includes(a.url)),
         ...rest.filter((a) => !urls.includes(a.url)),
       ],

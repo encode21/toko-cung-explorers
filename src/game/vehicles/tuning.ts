@@ -52,7 +52,48 @@ export const R34_PARTS = [
     view: "rear",
   },
 ] as const;
-export type BodyView = (typeof R34_PARTS)[number]["view"];
+// The mask belongs to the vehicle model. Fortune replaces the complete body in one step.
+export const RX7_FORTUNE = {
+  id: "fortune",
+  asset: "mazda-rx7-fortune",
+  bit: 1,
+  label: "VeilSide Fortune",
+  variant: "Bodi lengkap · Velg tetap",
+  view: "car",
+  color: "#e75a00",
+} as const;
+export const GSX_ROBOCAR = {
+  id: "robocar",
+  asset: "mitsubishi-eclipse-robocar",
+  bit: 1,
+  label: "Robocar 1995",
+  variant: "Bodi lengkap · Velg tetap",
+  view: "car",
+  color: "#63c622",
+} as const;
+
+export const FULL_KITS = {
+  "cung-rx7": RX7_FORTUNE,
+  "cung-eclipse-gsx": GSX_ROBOCAR,
+} as const;
+export type FullKitModel = keyof typeof FULL_KITS;
+export function fullKitPath(asset: string, format: "glb" | "webp", lite = false) {
+  const revision = asset === GSX_ROBOCAR.asset ? "?v=2" : "";
+  return `/assets/vehicles/showroom/${asset}${lite ? "-lite" : ""}.${format}${revision}`;
+}
+export const hasFullKit = (model: string): model is FullKitModel => Object.hasOwn(FULL_KITS, model);
+const fullKit = (model: string) => (hasFullKit(model) ? FULL_KITS[model] : undefined);
+export const installedKit = (model: string, bit?: number) => {
+  const kit = fullKit(model);
+  return kit && bit === kit.bit ? kit : undefined;
+};
+export function bodyPartsFor(model: string) {
+  const kit = fullKit(model);
+  return kit ? [kit] : model === "sport" ? R34_PARTS : [];
+}
+export const isRx7Fortune = (model: string, bodyKit?: number) =>
+  model === "cung-rx7" && bodyKit === RX7_FORTUNE.bit;
+export type BodyView = ReturnType<typeof bodyPartsFor>[number]["view"];
 export const brakePath = (id: BrakeKit, format: "glb" | "webp" = "glb") =>
   vehicleGlbUrl(`/assets/vehicles/brakes/${id}.${format}`);
 export type PaintFinish = "glossy" | "doff";
@@ -149,6 +190,7 @@ const supported = new Set([
   "cung-m4-csl",
   "cung-supra",
   "cung-nsx",
+  "cung-eclipse-gsx",
   "cung-rx7",
   "cung-taycan",
   "cung-mini",

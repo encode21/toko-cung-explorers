@@ -2,16 +2,19 @@ import { useState } from "react";
 import { useBrakeKit, useRim } from "@/game/assets/cars/use-wheel-setup";
 import { Check, Minus, Plus, RotateCcw } from "lucide-react";
 import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-sounds";
-import { garasiCommand } from "@/game/garasi/store";
+import { garasiCommand, useGarasi } from "@/game/garasi/store";
+import { bodyKitQuote } from "@/game/garasi/body-kit";
+import { warungCommand } from "@/game/warung/store";
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import type { RideVehicle } from "@/game/vehicles/model";
 import {
   MAX_HEIGHT,
-  R34_PARTS,
   type BodyView,
   CALIPER_COLORS,
   BRAKE_KITS,
   brakePath,
+  fullKitPath,
   minHeight,
   type WheelTarget,
   sameTuning,
@@ -22,6 +25,7 @@ import { GameButton } from "@/ui/game-ui/GamePanel";
 
 import { WorkshopWheels } from "./WorkshopWheels";
 
+const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 const signed = (n: number) => (n > 0 ? "+" : "") + n + " cm";
 
 export function WorkshopTuning({
@@ -33,6 +37,8 @@ export function WorkshopTuning({
   target,
   onTarget,
   onBodyView,
+  bodyStatus,
+  wallet,
   stopped,
 }: {
   car: RideVehicle;
@@ -43,12 +49,22 @@ export function WorkshopTuning({
   onTarget: (target: WheelTarget) => void;
   mode: "rim" | "brake" | "height" | "body";
   onBodyView: (view: BodyView) => void;
+  bodyStatus: "loading" | "error" | "ready";
+  wallet: string;
   stopped: boolean;
 }) {
   const busy = useMobility((s) => s.busy);
   const [error, setError] = useState("");
   const choice = draft ?? applied;
   const changed = !sameTuning(choice, applied);
+  const garage = useGarasi((s) => s.data);
+  const loadingPrices = useGarasi((s) => s.busy);
+  const previousBodyKit = applied.bodyKit ?? 0;
+  const bodyKit = choice.bodyKit ?? 0;
+  const bodyChanged = previousBodyKit !== bodyKit;
+  // A body draft is also installed when the player confirms from the wheel or suspension tab.
+  const { parts, fee } = bodyKitQuote(car.model, previousBodyKit, bodyKit, garage);
+  const waitingForPrice = bodyChanged && loadingPrices;
   const { rim, caliperColor = "stock", height } = choice;
   const kit = choice.brakeKit ?? "stock";
   const wheel = useRim(rim);
@@ -60,26 +76,55 @@ export function WorkshopTuning({
     setError("");
     onChange(patch ? { ...choice, ...patch } : null);
   }
+  function installLabel() {
+    if (bodyStatus === "loading") return "Memuat bodi…";
+    if (status === "loading") return waitingForRim ? "Memuat velg…" : "Memuat rem…";
+    if (busy) return "Memasang…";
+    if (!stopped || waitingForPrice) return "Menyinkronkan…";
+    if (fee)
+      return (
+        <>
+          <KasMoneyIcon className="workshop-payment-icon" />
+          <strong>{money(fee)}</strong>
+        </>
+      );
+    return mode === "body" || bodyChanged ? "Pasang" : "Pasang gratis";
+  }
   async function install() {
-    if (!changed || status !== "ready" || !stopped || useMobility.getState().busy) return;
+    if (
+      fee === null ||
+      (bodyChanged && useGarasi.getState().busy) ||
+      bodyStatus !== "ready" ||
+      !changed ||
+      status !== "ready" ||
+      !stopped ||
+      useMobility.getState().busy
+    )
+      return;
     setError("");
     playWorkshopStart("repair");
-    await mobilityCommand("vehicle-tune", { vehicleId: car.id, tuning: choice });
+    await mobilityCommand("vehicle-tune", {
+      vehicleId: car.id,
+      tuning: choice,
+      ...(bodyChanged ? { previousBodyKit, bodyKitFee: fee } : {}),
+    });
     const current = useMobility.getState();
     const result = current.vehicles?.find((v) => v.id === car.id && v.mine)?.tuning;
     if (!current.error && result && sameTuning(result, choice)) {
       playWorkshopSuccess();
       onChange(null);
-      void garasiCommand("read");
+      if (fee) void warungCommand("read");
     } else {
       setError(current.error || "Modifikasi belum tersimpan. Coba lagi.");
     }
+    // A rejected quote may mean the server's price or ownership has changed.
+    void garasiCommand("read");
   }
 
   return (
     <>
       {mode === "body" ? (
-        <div className="workshop-body" role="group" aria-label="Bodykit GT-R">
+        <div className="workshop-body" role="group" aria-label="Bodykit">
           <div className="workshop-setting">
             <h3>Bodykit</h3>
             <button
@@ -91,22 +136,43 @@ export function WorkshopTuning({
               <RotateCcw size={14} aria-hidden /> Bawaan
             </button>
           </div>
-          {R34_PARTS.map(({ id, label, variant, bit, view }) => {
-            const selected = !!((choice.bodyKit ?? 0) & bit);
+          {parts.map((part) => {
+            const { id, label, variant, bit, view, price } = part;
+            const asset = "asset" in part ? part.asset : undefined;
+            const selected = !!(bodyKit & bit);
             return (
               <button
                 key={id}
                 type="button"
+                className={asset ? "workshop-fortune" : undefined}
                 disabled={busy}
                 aria-pressed={selected}
                 onClick={() => {
                   onBodyView(view);
-                  update({ bodyKit: (choice.bodyKit ?? 0) ^ bit });
+                  update({ bodyKit: bodyKit ^ bit });
                 }}
               >
+                {asset && (
+                  <img
+                    alt=""
+                    draggable={false}
+                    width={680}
+                    height={314}
+                    src={fullKitPath(asset, "webp")}
+                  />
+                )}
                 <span>
                   {label}
                   <small>{variant}</small>
+                  <small className="workshop-part-price">
+                    {price === null
+                      ? loadingPrices
+                        ? "Memuat harga…"
+                        : "Harga belum tersedia"
+                      : price
+                        ? money(price)
+                        : "Dimiliki"}
+                  </small>
                 </span>
                 {selected ? (
                   <Check size={20} strokeWidth={3} aria-hidden />
@@ -244,6 +310,11 @@ export function WorkshopTuning({
         </div>
       )}
       <div className="workshop-install" data-rim-status={status}>
+        {bodyStatus === "error" && (
+          <p role="alert" className="workshop-error">
+            Bodi gagal dimuat. Batalkan pilihan lalu coba lagi.
+          </p>
+        )}
         {status === "error" && (
           <p className="workshop-error" role="alert">
             {waitingForRim ? "Velg gagal dimuat" : "Rem gagal dimuat"}
@@ -254,25 +325,31 @@ export function WorkshopTuning({
             {error}
           </p>
         )}
+        {fee !== null && fee > 0 && mode === "body" && (
+          <p className="garasi-kind">{wallet} · Beli sekali</p>
+        )}
         <div className="garasi-vehicle-actions">
           {status === "error" ? (
             <GameButton disabled={busy} onClick={retry}>
               Coba lagi
             </GameButton>
+          ) : fee === null ? (
+            <GameButton disabled={busy || loadingPrices} onClick={() => void garasiCommand("read")}>
+              {loadingPrices ? "Memuat harga…" : "Muat ulang harga"}
+            </GameButton>
           ) : (
             <GameButton
-              disabled={!changed || busy || !stopped || status !== "ready"}
+              disabled={
+                !changed ||
+                busy ||
+                !stopped ||
+                waitingForPrice ||
+                status !== "ready" ||
+                bodyStatus !== "ready"
+              }
               onClick={() => void install()}
             >
-              {status === "loading"
-                ? waitingForRim
-                  ? "Memuat velg…"
-                  : "Memuat rem…"
-                : busy
-                  ? "Memasang…"
-                  : !stopped
-                    ? "Menyinkronkan…"
-                    : "Pasang gratis"}
+              {installLabel()}
             </GameButton>
           )}
           <GameButton

@@ -14,22 +14,23 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CarFront, Move, RotateCcw, Wrench, ZoomIn, ZoomOut } from "lucide-react";
 import { Box3, Vector3, type Group } from "three";
 import type { Dent } from "@/game/vehicles/collision";
+import { OptionalAsset } from "@/game/engine/OptionalAsset";
+import { LOW_QUALITY } from "@/game/engine/quality";
 import { crumple } from "@/game/vehicles/crumple";
 import { isWoodenTruck } from "@/game/vehicles/engkel";
 import { DisplayVehicle } from "@/game/garasi/DisplayVehicle";
-import { isGlbCar } from "@/game/assets/cars/car";
+import { carPath, isGlbCar } from "@/game/assets/cars/car";
 import { useWheelSetup } from "@/game/assets/cars/use-wheel-setup";
-import type { BodyView, VehicleTuning } from "@/game/vehicles/tuning";
+import { hasFullKit, type BodyView, type VehicleTuning } from "@/game/vehicles/tuning";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { BusModel } from "@/game/world/BusModel";
 import { Helicopter } from "@/game/mountain/Helicopter";
 import type { VehicleAppearance } from "@/game/vehicles/thumbnails";
 import type { PreviewModel } from "@/game/showroom/catalog";
-import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
+import { visualDefinition } from "@/game/vehicles/definitions";
 import { hasIntegratedBikeWheels, hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
 import { VehicleThumbnail } from "./VehicleThumbnail";
-import { VehicleViewBoundary } from "./VehicleViewBoundary";
 import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 
 type View = { yaw: number; pitch: number; zoom: number };
@@ -63,7 +64,7 @@ function cameraOffset(model: PreviewModel | null): [number, number, number] {
   if (model && hasMotorcycleBody(model)) return [3.6, 1.35, 3.6];
   if (model === "cung-supra") return [6.32, 1.54, 5.75];
   if (model === "cung-nsx") return [6.35, 1.53, 5.85];
-  if (model === "cung-rx7") return [6.24, 1.53, 5.7];
+  if (model && hasFullKit(model)) return [6.24, 1.53, 5.7];
   if (model === "cung-taycan") return [6.65, 1.74, 5.96];
   if (model === "cung-mini") return [5.85, 1.72, 5.48];
   if (model === "cung-velocity") return [6.14, 1.58, 6.17];
@@ -105,7 +106,8 @@ function VehicleScene({
   const woodenBed = model !== null && isWoodenTruck(model, stockColor ?? color);
   const roadModel = model === "bus" || model === "helicopter" ? null : model;
   const setup = useWheelSetup(roadModel, tuning);
-  const sizeInMeters = roadModel ? VEHICLE_DEFINITIONS[roadModel].size : null;
+  const spec = roadModel ? visualDefinition(roadModel, setup?.bodyKit) : null;
+  const sizeInMeters = spec?.size ?? null;
   const { camera, gl, invalidate, size } = useThree();
   // The workshop canvas extends behind the HUD. Frame the vehicle in the
   // free area between the navigation, the controls and the wheel catalog.
@@ -144,14 +146,14 @@ function VehicleScene({
   const aim = useRef(new Vector3());
 
   useLayoutEffect(() => {
-    if (!damage || !roadModel || !vehicle.current) return;
-    const restore = crumple(vehicle.current, VEHICLE_DEFINITIONS[roadModel], damage);
+    if (!damage || !spec || !vehicle.current) return;
+    const restore = crumple(vehicle.current, spec, damage);
     invalidate();
     return () => {
       restore();
       invalidate();
     };
-  }, [roadModel, color, stockColor, damage, setup, invalidate]);
+  }, [spec, color, stockColor, damage, setup, invalidate]);
 
   useLayoutEffect(() => {
     if (!vehicle.current) {
@@ -162,7 +164,7 @@ function VehicleScene({
     corners.current = [min.x, max.x].flatMap((x) =>
       [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))),
     );
-  }, [model, woodenBed, setup?.lift]);
+  }, [model, woodenBed, setup?.lift, spec]);
 
   useLayoutEffect(() => {
     const bike = model !== null && hasMotorcycleBody(model);
@@ -226,10 +228,7 @@ function VehicleScene({
     const frame = framing.current;
     const wheel =
       (focus === "rim" || focus === "rear-rim") &&
-      roadModel &&
-      VEHICLE_DEFINITIONS[roadModel].wheels.find(
-        ([wx, , wz]) => wx >= 0 && (focus === "rear-rim" ? wz < 0 : wz > 0),
-      );
+      spec?.wheels.find(([wx, , wz]) => wx >= 0 && (focus === "rear-rim" ? wz < 0 : wz > 0));
     if (wheel && roadModel) {
       const radius = wheel[1];
       frame.target.set(...wheel);
@@ -262,6 +261,7 @@ function VehicleScene({
     size.height,
     size.width,
     sizeInMeters,
+    spec,
     setup?.lift,
     setup?.wheelSizes,
     windowRect,
@@ -355,7 +355,7 @@ export function ShowroomVehiclePreview({
   damage?: Dent | null | undefined;
   tuning?: VehicleTuning | undefined;
   focus?: Focus;
-  onLoadingChange?: (loading: boolean) => void;
+  onLoadingChange?: ((loading: boolean, unavailable: boolean) => void) | undefined;
 }) {
   const [x, y, z] = cameraOffset(model);
   const baseYaw = Math.atan2(x, z);
@@ -384,9 +384,11 @@ export function ShowroomVehiclePreview({
           : 0,
     zoom: 1,
   };
-  // The two trucks share a model id but load different bodies. Paint and camera
-  // changes use the same body and must not restart the preview.
-  const asset = model && isWoodenTruck(model, stockColor ?? color) ? "engkel-bak" : model;
+  // Body variants load a different GLB. Repainting or orbiting keeps the same one.
+  const asset =
+    model && isGlbCar(model)
+      ? carPath(model, LOW_QUALITY, tuning?.bodyKit, stockColor ?? color)
+      : model;
   const [preview, setPreview] = useState({
     asset,
     focus,
@@ -416,7 +418,11 @@ export function ShowroomVehiclePreview({
       ready: asset === preview.asset && ready,
       unavailable: asset === preview.asset && unavailable,
       view:
-        asset === preview.asset && focus === preview.focus && !damage ? preview.view : initialView,
+        (asset === preview.asset || (model && hasFullKit(model) && focus === "car")) &&
+        focus === preview.focus &&
+        !damage
+          ? preview.view
+          : initialView,
     });
   }
 
@@ -449,8 +455,8 @@ export function ShowroomVehiclePreview({
   const loading = model !== null && !ready && !unavailable;
   useLayoutEffect(() => {
     if (loading) pointers.current.clear();
-    onLoadingChange?.(loading);
-  }, [loading, onLoadingChange]);
+    onLoadingChange?.(loading, unavailable);
+  }, [loading, unavailable, onLoadingChange]);
   const interactive = model !== null && ready && !unavailable;
 
   useEffect(() => {
@@ -547,7 +553,7 @@ export function ShowroomVehiclePreview({
         ))}
       {!unavailable && (
         <div className="showroom-shop-canvas" aria-hidden="true">
-          <VehicleViewBoundary onError={onError}>
+          <OptionalAsset onError={onError}>
             <Canvas
               frameloop="demand"
               dpr={[1, 1.5]}
@@ -570,7 +576,7 @@ export function ShowroomVehiclePreview({
                 />
               </Suspense>
             </Canvas>
-          </VehicleViewBoundary>
+          </OptionalAsset>
         </div>
       )}
       {interactive && (

@@ -19,7 +19,12 @@ import {
   homeCart,
   placementIssue,
   inStorage,
+  atRoomDoor,
+  snapToDoor,
   suggestPlacement,
+  moveTableContents,
+  placeOnTable,
+  suggestTable,
   snap,
 } from "./design";
 import { HOME_SPOTS, homeRoom, homeWorld } from "./model";
@@ -32,6 +37,7 @@ type DesignState = HomeSnapshot & {
   panel: Panel | null;
   moving: Placement | null;
   surfaceError: string;
+  shopSelection: string | null;
   previewWall: string | null;
   previewFloor: string | null;
   history: Layout[];
@@ -41,7 +47,13 @@ type DesignState = HomeSnapshot & {
   error: string;
   conflict: boolean;
 };
-const clearSelection = { surfaceError: "", moving: null, previewWall: null, previewFloor: null };
+const clearSelection = {
+  shopSelection: null,
+  surfaceError: "",
+  moving: null,
+  previewWall: null,
+  previewFloor: null,
+};
 const initial: DesignState = {
   ...STARTER_LAYOUT,
   ...clearSelection,
@@ -180,12 +192,18 @@ export function changeFloor(floor: 0 | 1) {
     moving.itemId,
     floor,
     s.level,
-    s.placements.filter((p) => p.id !== moving.id),
+    s.placements.filter((p) => p.id !== moving.id && p.tableId !== moving.id),
     useGame.getState().playerPos,
     moving.rotation,
   );
   if (!spot) {
-    useGame.getState().setToast("Tidak ada ruang kosong di lantai itu.");
+    useGame
+      .getState()
+      .setToast(
+        moving.tableId
+          ? "Perlu meja kosong di lantai itu."
+          : "Tidak ada ruang kosong di lantai itu.",
+      );
     return;
   }
   set({ floor, moving: { ...moving, ...spot, id: moving.id }, surfaceError: "", error: "" });
@@ -203,16 +221,28 @@ export function selectPlacement(moving: Placement | null) {
 export function movePiece(x: number, z: number, turn = 0) {
   const { moving, busy, panel } = read();
   if (!moving || busy || panel === "inventory" || isWallItem(moving.itemId)) return;
-  set({
-    surfaceError: "",
-    moving: { ...moving, x: snap(x), z: snap(z), rotation: (moving.rotation + turn + 4) % 4 },
-  });
+  const angle = turn && atRoomDoor(moving, read().level) ? 2 : turn;
+  const turned = { ...moving, rotation: (moving.rotation + angle + 4) % 4 };
+  if (moving.tableId) {
+    const table = read().placements.find((t) => t.id === moving.tableId);
+    if (table) set({ surfaceError: "", moving: placeOnTable(turned, table, x, z) });
+    return;
+  }
+  set({ surfaceError: "", moving: { ...turned, x: snap(x), z: snap(z) } });
 }
 
 export function positionPiece(surface: Surface | null) {
   const { moving: p, level, busy, panel } = read();
   if (!p || busy || panel === "inventory") return;
-  if (isWallItem(p.itemId)) {
+  if (homeItem(p.itemId)?.mount === "table") {
+    if (surface?.kind !== "table") {
+      set({ surfaceError: "Ketuk permukaan meja untuk menaruh barang ini." });
+      return;
+    }
+    const table = read().placements.find((t) => t.id === surface.tableId && t.floor === p.floor);
+    if (table && homeItem(table.itemId)?.tabletop)
+      set({ surfaceError: "", moving: placeOnTable(p, table, surface.x, surface.z) });
+  } else if (isWallItem(p.itemId)) {
     if (surface?.kind !== "wall") {
       set({ surfaceError: "Ketuk dinding untuk memasang barang ini." });
       return;
@@ -222,10 +252,30 @@ export function positionPiece(surface: Surface | null) {
     if (p.pending) moving.pending = true;
     set({ surfaceError: "", moving });
   } else if (surface?.kind === "floor") {
-    movePiece(surface.x, surface.z);
+    const moved = { ...p, x: snap(surface.x), z: snap(surface.z) };
+    set({ surfaceError: "", moving: snapToDoor(moved, level) });
   } else {
     set({ surfaceError: "Ketuk lantai untuk menaruh barang ini." });
   }
+}
+
+export function nextTable() {
+  const s = read();
+  const p = s.moving;
+  if (!p?.tableId || s.panel === "inventory" || s.busy) return;
+  const spot = suggestTable(
+    p.itemId,
+    p.floor,
+    s.level,
+    s.placements.filter((other) => other.id !== p.id),
+    useGame.getState().playerPos,
+    p.tableId,
+  );
+  if (!spot) {
+    useGame.getState().setToast("Belum ada meja lain yang muat.");
+    return;
+  }
+  set({ moving: { ...p, ...spot, id: p.id }, surfaceError: "" });
 }
 
 export function nextWall() {
@@ -271,6 +321,7 @@ export function previewItem(item: HomeItem | null) {
     ? suggestPlacement(item.id, s.floor, s.level, s.placements, useGame.getState().playerPos)
     : null;
   set({
+    shopSelection: s.panel === "shop" && item ? item.id : null,
     moving: moving && s.panel === "shop" ? { ...moving, id: createId(), pending: true } : moving,
     surfaceError: "",
     previewWall: item?.mount === "paint" ? item.id : null,
@@ -286,6 +337,17 @@ export function applyShopFinish() {
   update({ ...layout(s), [s.previewWall ? "wall" : "flooring"]: id });
 }
 
+// Stored devices return to inventory. Unpaid devices leave the basket along with their table.
+function withoutPieces(placements: Placement[], remove: (p: Placement) => boolean) {
+  const removed = new Set(placements.filter(remove).map((p) => p.id));
+  const rest = placements.filter(
+    (p) => !removed.has(p.id) && !(p.tableId && removed.has(p.tableId)),
+  );
+  if (rest.length + removed.size < placements.length)
+    useGame.getState().setToast("Barang di atas meja ikut dilepas.");
+  return rest;
+}
+
 export function removeFromCart(itemId: string) {
   const s = read();
   if (s.busy || s.conflict || !homeCart(s).lines.some((line) => line.itemId === itemId)) return;
@@ -295,7 +357,7 @@ export function removeFromCart(itemId: string) {
     next[key] =
       [...s.history].reverse().find((entry) => s.owned[entry[key]])?.[key] ?? s.saved[key];
   } else {
-    next.placements = s.placements.filter((p) => !p.pending || p.itemId !== itemId);
+    next.placements = withoutPieces(s.placements, (p) => !!p.pending && p.itemId === itemId);
   }
   update(next);
 }
@@ -307,7 +369,7 @@ function update(next: Layout) {
     ...next,
     ...clearSelection,
     history: [...s.history.slice(-29), layout(s)],
-    panel: null,
+    panel: s.panel === "shop" ? "shop" : null,
     error: "",
   });
 }
@@ -336,13 +398,22 @@ export function applyHomeItem(item: HomeItem) {
 export function storePiece() {
   const s = read();
   if (s.moving && !s.panel && !homeItem(s.moving.itemId)?.builtin)
-    update({ ...layout(s), placements: s.placements.filter((p) => p.id !== s.moving!.id) });
+    update({ ...layout(s), placements: withoutPieces(s.placements, (p) => p.id === s.moving!.id) });
 }
 export function placementWarning(s: DesignState) {
-  return (
-    s.surfaceError ||
-    (s.moving ? placementIssue(s.moving, s.level, s.placements, useGame.getState().playerPos) : "")
-  );
+  if (s.surfaceError || !s.moving) return s.surfaceError;
+  const moving = s.moving;
+  const contents = moveTableContents(moving, s.placements);
+  const player = useGame.getState().playerPos;
+  const issue = placementIssue(moving, s.level, contents, player);
+  if (issue || contents === s.placements) return issue;
+  const draft = contents.map((p) => (p.id === moving.id ? moving : p));
+  for (const p of draft) {
+    if (p.tableId !== moving.id) continue;
+    const blocked = placementIssue(p, s.level, draft, player);
+    if (blocked) return homeItem(p.itemId)!.label + " · " + blocked;
+  }
+  return "";
 }
 export function commitPiece() {
   const s = read();
@@ -357,7 +428,7 @@ export function commitPiece() {
     return false;
   if (s.panel === "shop" && !s.moving.pending) return false;
   if (s.moving.pending && !s.prices[s.moving.itemId]) return false;
-  const rest = s.placements.filter((p) => p.id !== s.moving!.id);
+  const rest = moveTableContents(s.moving, s.placements).filter((p) => p.id !== s.moving!.id);
   update({ ...layout(s), placements: [...rest, s.moving] });
   return true;
 }
@@ -439,8 +510,8 @@ export async function checkoutHomeCart(items: ReturnType<typeof quoteHomeCart>) 
     !s.ready ||
     s.busy ||
     s.conflict ||
-    s.panel ||
-    s.moving ||
+    s.panel === "inventory" ||
+    (s.moving && s.panel !== "shop") ||
     !lines.length ||
     lines.length !== items.length ||
     total > (s.kas.cash ?? s.kas.savings) ||
@@ -471,6 +542,16 @@ export async function checkoutHomeCart(items: ReturnType<typeof quoteHomeCart>) 
   });
   if (!data) return false;
   accept(data);
+  // A shop preview is not part of the confirmed layout or invoice.
+  if (s.panel === "shop" && s.shopSelection && s.level === data.level) {
+    set({
+      shopSelection: s.shopSelection,
+      moving: s.moving,
+      previewWall: s.previewWall,
+      previewFloor: s.previewFloor,
+      surfaceError: s.surfaceError,
+    });
+  }
   useGame.getState().setToast("Perabot dibeli dan tata letak tersimpan.");
   return true;
 }
