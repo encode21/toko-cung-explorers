@@ -3,7 +3,7 @@ import { takeEnergy } from "@/game/energy/store";
 import { worldRequest } from "@/services/world/client";
 import { createId } from "@/lib/id";
 import { useGame } from "@/state/game-store";
-import { vehicleFor } from "@/game/vehicles/model";
+import { bikeModel, vehicleFor } from "@/game/vehicles/model";
 import { leaveVehicle, ownVehicle, vehicleHeartbeat } from "@/game/vehicles/runtime";
 import { useWarung } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
@@ -124,6 +124,10 @@ interface OjekState {
   picked: number | null;
   /** Wall clock (ms) when the NPC passenger finishes climbing on. */
   boardingUntil: number | null;
+  /** How long this boarding takes: the walk from the kerb grows with the stop radius. */
+  boardingMs: number;
+  /** The NPC who just paid: steps off the seat and walks to the kerb (client-side effect). */
+  alighting: { orderId: number; vehicleId: string; toX: number; toZ: number; at: number } | null;
   /** What the NPC passenger is saying right now (speech bubble). */
   remark: { text: string; until: number } | null;
 }
@@ -137,15 +141,26 @@ export const useOjek = create<OjekState>(() => ({
   error: null,
   picked: null,
   boardingUntil: null,
+  boardingMs: 1800,
+  alighting: null,
   remark: null,
 }));
 
 /** Within this many metres of a spot counts as arrived. */
 export const OJEK_ARRIVE_M = 4;
+/** A GoCar stops at the kerb lane, a few metres out: the passenger walks over. */
+const OJEK_CAR_ARRIVE_M = 10;
+const WALK_MPS = 1.4;
+export const ojekArriveRadius = () => {
+  const v = ownVehicle();
+  return v && !bikeModel(v.model) ? OJEK_CAR_ARRIVE_M : OJEK_ARRIVE_M;
+};
 /** Player-ride drop-off radius; the server checks 8 m on the synced bike pose. */
 const RIDE_ARRIVE_M = 6;
 const STOPPED_MPS = 0.6;
 export const BOARDING_MS = 1800;
+/** Getting in or out of seat 1 takes as long as a player's seat transition (WorldVehicles::TRANSITION_MS). */
+export const NPC_SEAT_MS = 2000;
 
 let requestSequence = 0;
 let appliedSequence = 0;
@@ -374,7 +389,8 @@ function orderTick(order: OjekOrder) {
   const pose = bikePose();
   const spot = ojekTripTarget();
   if (!pose || !spot || (spot.gang ?? null) !== useGang.getState().inside) return;
-  const near = Math.hypot(pose.x - spot.x, pose.z - spot.z) <= OJEK_ARRIVE_M;
+  const gap = Math.hypot(pose.x - spot.x, pose.z - spot.z);
+  const near = gap <= ojekArriveRadius();
   const stopped = Math.abs(pose.speed) < STOPPED_MPS;
   const who = passengerFor(order.id);
 
@@ -394,8 +410,10 @@ function orderTick(order: OjekOrder) {
       return;
     }
     if (!near) return;
-    if (stopped) useOjek.setState({ boardingUntil: Date.now() + BOARDING_MS });
-    else if (Date.now() - lastNag > 4000) {
+    if (stopped) {
+      const ms = Math.max(BOARDING_MS, (gap / WALK_MPS) * 1000 + NPC_SEAT_MS);
+      useOjek.setState({ boardingUntil: Date.now() + ms, boardingMs: ms });
+    } else if (Date.now() - lastNag > 4000) {
       lastNag = Date.now();
       toast("Berhenti dulu, penumpang mau naik.");
     }
@@ -408,8 +426,19 @@ function orderTick(order: OjekOrder) {
   if (remark.text) say(remark.text);
   if (!near || !stopped) return;
   if (Date.now() < Date.parse(order.acceptedAt) + order.minSeconds * 1000) return; // Server rejects too-fast trips.
+  const v = ownVehicle();
   void ojekCommand("complete", { orderId: order.id }).then((s) => {
     if (!s || s.ojek.order) return;
+    if (v)
+      useOjek.setState({
+        alighting: {
+          orderId: order.id,
+          vehicleId: v.id,
+          toX: order.dropoff.x,
+          toZ: order.dropoff.z,
+          at: Date.now(),
+        },
+      });
     if (s.payment) toast(`${paymentText(s.payment)} ke ${walletName(s)}.`);
   });
 }
@@ -494,6 +523,7 @@ useChannels.subscribe((state, previous) => {
     error: null,
     picked: null,
     boardingUntil: null,
+    alighting: null,
     passengerDownUntil: 0,
     remark: null,
   });

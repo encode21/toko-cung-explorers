@@ -27,7 +27,7 @@ import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehi
 import { visualDefinition } from "../vehicles/definitions";
 import { VehiclePlates } from "../assets/VehiclePlates";
 import { CAR_BLUEPRINTS, carBlueprint } from "../vehicles/blueprints";
-import { doorAngle, slideDoor, type RideVehicle } from "../vehicles/model";
+import { doorAngle, npcSeats, slideDoor, type RideVehicle } from "../vehicles/model";
 import { mobilityNow } from "../mobility/store";
 import { RiderCockpit } from "../assets/RiderCockpit";
 import { bindCabin } from "../player/cabin-camera";
@@ -359,7 +359,10 @@ export function VehicleModel({
       } else {
         const seat = d.seats[p.door!]!,
           side = seat.hinge![0] > 0 ? 1 : -1;
-        const occupant = vehicle?.occupants.find(
+        const occupant = [
+          ...(vehicle?.occupants ?? []),
+          ...(vehicle && npcSeats.has(vehicle.id) ? [npcSeats.get(vehicle.id)!] : []),
+        ].find(
           (s) =>
             (d.seats[s.seat]?.doorSeat ?? s.seat) === p.door &&
             s.transition &&

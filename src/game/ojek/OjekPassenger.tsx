@@ -7,16 +7,23 @@ import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { mobilityNow } from "@/game/mobility/store";
 import { bikeFall, fallAnimation, thrownRider } from "@/game/vehicles/bike-fall";
-import { bikeModel } from "@/game/vehicles/model";
-import { ownVehicle, renderedVehicles } from "@/game/vehicles/runtime";
+import {
+  bikeModel,
+  npcSeats,
+  rideAnimation,
+  rideSeatPose,
+  type RideSeat,
+  type RidePose,
+  type RideVehicle,
+} from "@/game/vehicles/model";
+import { ownVehicle, renderedVehicles, vehicleAccess } from "@/game/vehicles/runtime";
 import { useMobility } from "@/game/mobility/store";
-import type { RideVehicle } from "@/game/vehicles/model";
 import { useNpcImpact } from "@/game/traffic/useNpcImpact";
 import { ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { NPC_KNOCK_SECONDS } from "@/game/traffic/npc-impact";
 import { PersonCollider } from "@/game/physics/PersonCollider";
 import { OjekPassengerBubble } from "./OjekPassengerBubble";
-import { BOARDING_MS, ojekTick, passengerPoll, useOjek, type OjekOrder } from "./store";
+import { NPC_SEAT_MS, ojekTick, passengerPoll, useOjek, type OjekOrder } from "./store";
 
 const PASSENGER_AVATARS = [
   "npc-pedestrian-1",
@@ -25,19 +32,56 @@ const PASSENGER_AVATARS = [
   "npc-shopper-2",
 ];
 
+const NPC_ID = "ojek-npc";
+
+/** The kerb-side point a player would use for seat 1 (the door, or beside the bike). */
+function accessPoint(v: RideVehicle, p: RidePose): [number, number, number] {
+  const door = vehicleAccess.get(v.id)?.(1);
+  if (door) return door;
+  // Same fallback as WorldVehicles::transition for the passenger side.
+  return [p.x - 1.65 * Math.cos(p.yaw), (p.y ?? 0) + 0.93, p.z + 1.65 * Math.sin(p.yaw)];
+}
+
+/** Pose and animation of an NPC entering or leaving seat 1, using the player boarding beats. */
+function npcSeatFrame(v: RideVehicle, p: RidePose, occupant: RideSeat, now: number) {
+  const sv = { ...v, occupants: [...v.occupants.filter((s) => s.seat !== 1), occupant] };
+  return { anchor: rideSeatPose(sv, p, NPC_ID, now), anim: rideAnimation(sv, NPC_ID, now) };
+}
+
+const seatTransition = (
+  phase: "entering" | "exiting",
+  startedAt: number,
+  at: [number, number, number],
+): RideSeat => ({
+  connectionId: NPC_ID,
+  seat: 1,
+  status: "active",
+  transition: { phase, startedAt, durationMs: NPC_SEAT_MS, from: at, to: at },
+});
+
 /** The NPC passenger: waits at pickup, walks to the stopped bike, then rides on the back seat. */
 function Passenger({ order }: { order: OjekOrder }) {
   const ref = useRef<Group>(null);
   const body = useRef<Group>(null);
   const picked = useOjek((s) => s.picked);
+  // Walking into the seat (a car cabin) must not collide with or be knocked by the waiting vehicle.
+  const boarding = useOjek((s) => s.boardingUntil !== null);
   const npcId = `ojek-passenger-${order.id}`;
-  const { hit, knocked } = useNpcImpact(npcId, ref, body, picked !== order.id, () => {
+  const { hit, knocked } = useNpcImpact(npcId, ref, body, picked !== order.id && !boarding, () => {
     useOjek.setState({
       boardingUntil: null,
       passengerDownUntil: Date.now() + NPC_KNOCK_SECONDS * 1000,
     });
   });
   const speech = useRef<Group>(null);
+  const entering = useRef<{ vehicleId: string; seat: RideSeat } | null>(null);
+  useEffect(
+    () => () => {
+      const e = entering.current;
+      if (e && npcSeats.get(e.vehicleId) === e.seat) npcSeats.delete(e.vehicleId);
+    },
+    [],
+  );
   const landed = useRef<[number, number, number] | null>(null);
   const anim = useRef<AvatarAnimation | undefined>("Idle");
   const speed = useRef(0);
@@ -58,6 +102,11 @@ function Passenger({ order }: { order: OjekOrder }) {
     const aboard = picked === order.id;
     g.visible = !aboard || !!seat || !!landed.current;
     if (speech.current) speech.current.visible = true;
+    if (entering.current && (aboard || !boardingUntil)) {
+      if (npcSeats.get(entering.current.vehicleId) === entering.current.seat)
+        npcSeats.delete(entering.current.vehicleId);
+      entering.current = null;
+    }
     if (aboard && seat && v) {
       const now = mobilityNow();
       const fall = bikeFall(v, now);
@@ -84,14 +133,33 @@ function Passenger({ order }: { order: OjekOrder }) {
       g.position.set(x, y - 0.83, z);
       g.rotation.set(0, g.rotation.y, 0);
       anim.current = "Idle";
-    } else if (boardingUntil && seat) {
-      // Walk from the kerb to the back seat while the driver waits.
-      const u = Math.min(1, 1 - (boardingUntil - Date.now()) / BOARDING_MS);
-      const { x, z } = order.pickup;
-      g.position.set(x + (seat.x - x) * u, 0.06, z + (seat.z - z) * u);
-      g.rotation.set(0, Math.atan2(seat.x - x, seat.z - z), 0);
-      anim.current = "Walk";
-      speed.current = 1.4;
+    } else if (boardingUntil && seat && v && pose) {
+      // Walk from the kerb to the door (or the bike's side), then get in like a player does.
+      const left = boardingUntil - Date.now();
+      const to = accessPoint(v, pose);
+      if (left > NPC_SEAT_MS) {
+        const { boardingMs } = useOjek.getState();
+        const u = Math.min(
+          1,
+          Math.max(0, 1 - (left - NPC_SEAT_MS) / Math.max(1, boardingMs - NPC_SEAT_MS)),
+        );
+        const { x, z } = order.pickup;
+        g.position.set(x + (to[0] - x) * u, 0.06, z + (to[2] - z) * u);
+        g.rotation.set(0, Math.atan2(to[0] - x, to[2] - z), 0);
+        anim.current = "Walk";
+        speed.current = 1.4;
+      } else {
+        if (!entering.current) {
+          const seat = seatTransition("entering", mobilityNow() - (NPC_SEAT_MS - left), to);
+          entering.current = { vehicleId: v.id, seat };
+          npcSeats.set(v.id, seat);
+        }
+        const frame = npcSeatFrame(v, pose, entering.current.seat, mobilityNow());
+        g.position.set(frame.anchor.x, frame.anchor.y - 0.83, frame.anchor.z);
+        g.rotation.set(0, frame.anchor.ry, frame.anchor.rz ?? 0);
+        anim.current = frame.anim;
+        speed.current = 0;
+      }
     } else {
       g.position.set(order.pickup.x, 0.06, order.pickup.z);
       g.rotation.set(0, 0, 0);
@@ -111,8 +179,80 @@ function Passenger({ order }: { order: OjekOrder }) {
           <OjekPassengerBubble order={order} aboard={picked === order.id} />
         </group>
       </group>
-      <PersonCollider target={ref} npcId={npcId} disabled={knocked || picked === order.id} />
+      <PersonCollider
+        target={ref}
+        npcId={npcId}
+        disabled={knocked || boarding || picked === order.id}
+      />
     </>
+  );
+}
+
+/** The paid passenger gets out like a player (door, step), walks to the kerb stop and leaves. */
+function Alighting() {
+  const a = useOjek((s) => s.alighting);
+  const ref = useRef<Group>(null);
+  const anim = useRef<AvatarAnimation | undefined>("Idle");
+  const speed = useRef(0);
+  const exit = useRef<{ seat: RideSeat; to: [number, number, number] } | null>(null);
+
+  useEffect(() => {
+    exit.current = null;
+    return () => {
+      if (a && exit.current && npcSeats.get(a.vehicleId) === exit.current.seat)
+        npcSeats.delete(a.vehicleId);
+    };
+  }, [a]);
+
+  useFrame(() => {
+    const g = ref.current;
+    if (!g || !a) return;
+    const t = Date.now() - a.at;
+    const v = (useMobility.getState().vehicles ?? []).find(
+      (x: RideVehicle) => x.id === a.vehicleId,
+    );
+    const pose = v ? (renderedVehicles.get(v.id) ?? v.pose) : null;
+    if (!exit.current && v && pose) {
+      const to = accessPoint(v, pose);
+      exit.current = { seat: seatTransition("exiting", mobilityNow() - t, to), to };
+      npcSeats.set(v.id, exit.current.seat);
+    }
+    if (t < NPC_SEAT_MS && v && pose && exit.current) {
+      const frame = npcSeatFrame(v, pose, exit.current.seat, mobilityNow());
+      g.position.set(frame.anchor.x, frame.anchor.y - 0.83, frame.anchor.z);
+      g.rotation.set(0, frame.anchor.ry, frame.anchor.rz ?? 0);
+      anim.current = frame.anim;
+      speed.current = 0;
+      return;
+    }
+    if (exit.current && npcSeats.get(a.vehicleId) === exit.current.seat)
+      npcSeats.delete(a.vehicleId);
+    // Out of the vehicle: walk to the kerb stop and a step past it, then leave.
+    const [x, , z] = exit.current?.to ?? [a.toX, 0, a.toZ];
+    const dx = a.toX - x,
+      dz = a.toZ - z;
+    const len = Math.hypot(dx, dz) || 1;
+    const walk = ((t - NPC_SEAT_MS) / 1000) * 1.4;
+    if (walk >= Math.min(len + 2, 12)) {
+      useOjek.setState((s) => (s.alighting === a ? { alighting: null } : {}));
+      return;
+    }
+    g.position.set(x + (dx / len) * walk, 0.06, z + (dz / len) * walk);
+    g.rotation.set(0, Math.atan2(dx, dz), 0);
+    anim.current = "Walk";
+    speed.current = 1.4;
+  });
+
+  if (!a) return null;
+  return (
+    <group ref={ref} name="OjekAlighting">
+      <LodAvatar
+        avatarId={PASSENGER_AVATARS[a.orderId % PASSENGER_AVATARS.length]!}
+        animation={anim}
+        speed={speed}
+        groundToWorld={false}
+      />
+    </group>
   );
 }
 
@@ -173,6 +313,7 @@ export function OjekPassenger() {
   return (
     <>
       {order && <Passenger key={order.id} order={order} />}
+      <Alighting />
       {remote &&
         remote.split(",").map((pair) => {
           const [vehicleId, orderId] = pair.split(":");

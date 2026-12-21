@@ -51,6 +51,8 @@ export interface SeatTransition {
   from: [number, number, number];
   to: [number, number, number];
 }
+/** Client-only NPC occupant (ojek passenger) entering or leaving, keyed by vehicle id: opens the door like a player. */
+export const npcSeats = new Map<string, RideSeat>();
 export interface RideSeat {
   transition?: SeatTransition | null;
   connectionId: string;
