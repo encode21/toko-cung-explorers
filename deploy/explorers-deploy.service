@@ -1,0 +1,14 @@
+[Unit]
+Description=Pull and activate verified Toko Cung Explorers images
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/apps/toko-cung-explorers
+ExecStart=/usr/local/sbin/explorers-deploy
+Environment=GIT_TERMINAL_PROMPT=0
+StateDirectory=explorers-deploy
+StateDirectoryMode=0700
+TimeoutStartSec=15min

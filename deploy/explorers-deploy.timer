@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for a successful Toko Cung Explorers release
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

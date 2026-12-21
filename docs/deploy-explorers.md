@@ -16,7 +16,29 @@ Di GitHub, simpan `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SU
 
 Gunakan akun Linux yang menjalankan Compose. Untuk paket privat, jalankan `docker login ghcr.io -u NAMA_GITHUB` lalu masukkan [token classic dengan akses read:packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) pada prompt. Pertahankan `.env` produksi yang ada. Pastikan `WORLD_ORIGIN`, `TOKO_CUNG_API_URL`, `WORLD_GATEWAY_SECRET`, `WORLD_REALTIME_JWT_SECRET`, dan konfigurasi Supabase server sudah sesuai.
 
-## Deploy setelah workflow sukses
+## Pembaruan otomatis di VPS
+
+Setelah instalasi awal kedua container sehat, aktifkan timer dari checkout produksi yang bersih di `main`. Gunakan host Linux dengan systemd, Docker Compose, Buildx, Git, Python 3, curl dan flock. Akun layanan perlu akses baca ke origin, API publik GitHub dan GHCR. Perintah berikut juga dipakai saat skrip atau unit systemd berubah.
+
+```bash
+cd /root/apps/toko-cung-explorers
+install -m 0755 deploy/explorers-deploy /usr/local/sbin/explorers-deploy
+install -m 0644 deploy/explorers-deploy.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now explorers-deploy.timer
+```
+
+Setiap 30 detik VPS memeriksa digest `main`. Untuk digest baru, layanan menunggu workflow sukses untuk SHA yang sama di ujung `origin/main`. Checkout harus bersih dan bisa maju dengan fast-forward. Perubahan pada relay, Dockerfile, dependensi atau konfigurasi layanan relay ikut memperbarui `realtime`. Perubahan web biasa membiarkan relay aktif. Untuk rilis yang membutuhkan migrasi backend, selesaikan backend sebelum push frontend atau jeda timer dahulu.
+
+```bash
+systemctl list-timers explorers-deploy.timer
+journalctl -u explorers-deploy.service -n 40 --no-pager
+docker compose ps
+```
+
+Jika aktivasi atau pemeriksaan gambar share gagal, layanan mencoba memulihkan image dan konfigurasi sebelumnya. Setelah pemulihan berhasil, digest gagal ditandai di `/var/lib/explorers-deploy/rejected` agar tidak dicoba berulang kali. Kirim perbaikan melalui `main`. Jika perlu kembali ke versi tertentu secara manual, hentikan timer dengan `systemctl stop explorers-deploy.timer` dan tunggu layanan selesai. Mulai kembali dengan `systemctl start explorers-deploy.timer` saat siap mengikuti rilis terbaru.
+
+## Deploy manual setelah workflow sukses
 
 Periksa checkout VPS bersih di `main`. Perbarui checkout terlebih dahulu agar konfigurasi Compose sesuai. Untuk rilis yang mengubah kontrak API, selesaikan backend dan migrasinya dahulu.
 

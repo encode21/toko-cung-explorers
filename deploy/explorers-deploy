@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=encode21/toko-cung-explorers
+image=ghcr.io/$repo
+state=${STATE_DIRECTORY:?Run through explorers-deploy.service}
+exec 9>"$state/lock"
+flock -n 9 || exit 0
+
+digest=$(docker buildx imagetools inspect "$image:main" --format '{{.Manifest.Digest}}')
+[[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+if [[ -f "$state/rejected" && $(<"$state/rejected") == "$digest" ]]; then exit 0; fi
+old_web=$(docker inspect --format '{{.Image}}' explorers-web)
+if docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$old_web" |
+  grep -Fx "$image@$digest" >/dev/null; then exit 0; fi
+
+# The main tag can change before the last Actions step finishes.
+revision_label='{{index .Config.Labels "org.opencontainers.image.revision"}}'
+revision=$(docker buildx imagetools inspect "$image@$digest" \
+  --format '{{index .Image.Config.Labels "org.opencontainers.image.revision"}}')
+[[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+result=$(curl -fsS --max-time 20 \
+  "https://api.github.com/repos/$repo/actions/workflows/frontend-images.yml/runs?branch=main&head_sha=$revision&per_page=1" |
+  python3 -c '
+import json, sys
+for run in json.load(sys.stdin)["workflow_runs"]:
+    if (run["head_sha"] == sys.argv[1] and run["head_repository"]["full_name"] == sys.argv[2]
+            and run["event"] in ("push", "workflow_dispatch")):
+        print(run["conclusion"])
+' "$revision" "$repo")
+[[ "$result" == success ]] || exit 0
+
+git fetch --quiet origin main
+[[ $(git rev-parse origin/main) == "$revision" ]] || exit 0
+if [[ $(git branch --show-current) != main || $(git rev-parse --abbrev-ref '@{u}') != origin/main ||
+      -n $(git status --porcelain) ]] || ! git merge-base --is-ancestor HEAD "$revision"; then
+  echo "Deployment stopped: check the production branch, local changes and history." >&2
+  exit 1
+fi
+old_revision=$(docker image inspect --format "$revision_label" "$old_web")
+old_relay=$(docker inspect --format '{{.Image}}' explorers-realtime)
+relay_revision=$(docker image inspect --format "$revision_label" "$old_relay")
+[[ "$old_revision" =~ ^[a-f0-9]{40}$ && "$relay_revision" =~ ^[a-f0-9]{40}$ ]]
+git cat-file -e "$old_revision:docker-compose.yml"
+git merge --ff-only "$revision"
+docker compose config --quiet
+images=$(docker compose config --images)
+if ! grep -Fxq "$image:main" <<< "$images" || ! grep -Fxq "$image:realtime-main" <<< "$images"; then
+  echo "Automatic deployment requires the main image tags." >&2
+  exit 1
+fi
+
+# A new revision label alone should not disconnect players from the relay.
+services=(web)
+relay_hash=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.config-hash"}}' explorers-realtime)
+if [[ $(docker compose config --hash realtime) != "realtime $relay_hash" ]] ||
+   ! git diff --quiet "$relay_revision" "$revision" -- relay/ Dockerfile package.json package-lock.json; then
+  services+=(realtime)
+fi
+
+# Retain one rollback image per service. Never prune unrelated images on the VPS.
+retain_previous() {
+  if docker image inspect "$2" >/dev/null 2>&1; then
+    if [[ $(docker image inspect --format '{{.Id}}' "$2") == "$1" ]]; then return; fi
+    docker image rm "$2"
+  fi
+  docker tag "$1" "$2"
+}
+retain_previous "$old_web" "$image:auto-previous"
+if (( ${#services[@]} == 2 )); then retain_previous "$old_relay" "$image:realtime-auto-previous"; fi
+docker compose pull --quiet "${services[@]}"
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:main" |
+  grep -Fx "$image@$digest" >/dev/null
+if (( ${#services[@]} == 2 )); then
+  [[ $(docker image inspect --format "$revision_label" "$image:realtime-main") == "$revision" ]]
+fi
+[[ $(git ls-remote --exit-code origin refs/heads/main | cut -f1) == "$revision" ]] || exit 0
+
+up=(up -d --no-build --pull never --no-deps --wait --wait-timeout 90 "${services[@]}")
+echo "Activating $revision ($digest) for ${services[*]}"
+if docker compose "${up[@]}" &&
+   [[ $(docker inspect --format "$revision_label" explorers-web) == "$revision" ]] &&
+   curl -fsS --max-time 10 http://127.0.0.1:8090/og-image.jpg | cmp - public/og-image.jpg; then
+  rm -f "$state/rejected"
+  echo "Healthy release: $revision"
+else
+  echo "Release failed. Restoring $old_revision." >&2
+  docker tag "$old_web" "$image:main"
+  if (( ${#services[@]} == 2 )); then docker tag "$old_relay" "$image:realtime-main"; fi
+  git show "$old_revision:docker-compose.yml" |
+    docker compose --project-directory "$PWD" -f - "${up[@]}"
+  echo "$digest" > "$state/rejected"
+  exit 1
+fi
