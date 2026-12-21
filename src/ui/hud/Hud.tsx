@@ -6,6 +6,7 @@ import { MonasLift } from "./MonasLift";
 import { WorkshopHud } from "./WorkshopHud";
 import { useWorkshop } from "@/game/vehicles/workshop";
 import { SpendingNotice } from "./SpendingNotice";
+import { GameUpdateNotice } from "./GameUpdateNotice";
 import { VenueHud } from "./VenueHud";
 import { useVisit } from "@/game/venues/store";
 import { useDriving } from "@/game/navigation/drive-guide";
@@ -238,6 +239,7 @@ export function Hud() {
         {sheet !== "camera" && (
           <div className="hud-notifications">
             <Toast />
+            <GameUpdateNotice visible={playing && !sheet && !servicing} />
           </div>
         )}
         {sheet !== "camera" && <PerformanceDiagnostics />}

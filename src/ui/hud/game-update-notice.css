@@ -1,0 +1,41 @@
+.game-update-notice.game-light-card {
+  position: relative;
+  z-index: 34;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  flex-shrink: 0;
+  width: min(
+    470px,
+    calc(100% - 2 * var(--side-menu-width, 72px) - var(--game-edge-left) - var(--game-edge-right))
+  );
+  padding: 8px 10px;
+  border: 2px solid #fff;
+  box-shadow:
+    0 3px 0 #79584d38,
+    0 4px 12px #36251530;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+.game-update-notice strong {
+  font-size: 14px;
+  color: #573e34;
+}
+.game-update-notice.game-light .game-button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.game-update-notice.game-light .game-button:not(.game-button-soft) {
+  color: #103f50;
+}
+@media (max-width: 660px) {
+  .game-update-notice.game-light-card {
+    grid-template-columns: auto auto;
+    max-width: 318px;
+    text-align: center;
+  }
+  .game-update-notice [role="status"] {
+    grid-column: 1 / -1;
+  }
+}

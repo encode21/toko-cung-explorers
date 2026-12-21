@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { GAME_BUILD_ID, GAME_VERSION_PATH } from "./lib/game-version";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -66,6 +67,12 @@ function isAbortError(error: unknown): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (request.method === "GET" && new URL(request.url).pathname === GAME_VERSION_PATH) {
+        return Response.json(
+          { version: GAME_BUILD_ID },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

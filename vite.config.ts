@@ -4,7 +4,7 @@
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv, type Plugin } from "vite";
@@ -54,6 +54,8 @@ export default defineConfig({
     // Prebundle the dialogue with the renderer so a late import cannot load a second React URL.
     optimizeDeps: { include: ["@radix-ui/react-dialog", "lucide-react"] },
     define: {
+      // Shared by the browser and SSR builds, stable across restarts of the same image.
+      __GAME_BUILD_ID__: JSON.stringify(randomUUID()),
       __VEHICLE_THUMBNAIL_REVISIONS__: JSON.stringify(
         vehicleRevisions(["dealer", "fleet", "garage", "showroom"], /\.(webp|png)$/),
       ),
