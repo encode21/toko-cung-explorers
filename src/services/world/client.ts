@@ -27,6 +27,8 @@ export async function worldRequest<T>(
     if (import.meta.env.DEV) console.error("[world-api]", operation, e);
     throw new WorldApiError(503, UNREACHABLE_MESSAGE);
   }
+  // An empty reply (e.g. a tab from the previous build right after a deploy) is a retryable outage.
+  if (!result) throw new WorldApiError(503, UNREACHABLE_MESSAGE);
   if (!result.ok) {
     if (
       result.status === 401 &&
