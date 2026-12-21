@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { trackFunnel } from "@/lib/funnel";
 import { loginAsGuest, useSession } from "@/auth/useSession";
 import { EntryTitleScreen } from "./EntryTitleScreen";
 import { PwaInstallCard } from "./PwaInstallCard";
@@ -10,6 +11,10 @@ export function LandingScreen() {
   const [guestError, setGuestError] = useState("");
   const guestPending = useRef(false);
   const navigate = useNavigate();
+  // New visitors only: a signed-in returning player is not acquisition.
+  useEffect(() => {
+    if (!loading && !user) trackFunnel("visit");
+  }, [loading, user]);
   const tryAsGuest = async () => {
     if (loading || user || guestPending.current) return;
     guestPending.current = true;

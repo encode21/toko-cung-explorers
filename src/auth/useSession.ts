@@ -7,6 +7,7 @@ import type { WorldAccount, WorldSession } from "@/services/world/contracts";
 import { useProfile } from "@/identity/profile-store";
 import { useGameCore, clearGameCore } from "@/game/core/store";
 import { disablePush } from "@/lib/push";
+import { trackFunnel } from "@/lib/funnel";
 interface SessionState {
   loading: boolean;
   initialized: boolean;
@@ -80,12 +81,14 @@ export function restoreAccount(force = false): Promise<void> {
 export async function loginAccount(phone: string, pin: string) {
   const ticket = ++generation;
   const s = await worldRequest<WorldSession>("login", { phone, pin });
+  trackFunnel("login");
   if (ticket === generation) hydrate(s);
 }
 /** Mode tamu: play right away; register later (guest progress is not carried over). */
 export async function loginAsGuest() {
   const ticket = ++generation;
   const s = await worldRequest<WorldSession>("guest");
+  trackFunnel("guest");
   if (ticket === generation) hydrate(s);
 }
 /** Single sign-on from Toko Cung App: redeems the App's one-time handoff code. */
@@ -107,6 +110,7 @@ export async function registerAccount(
     pin,
     pin_confirmation: confirmation,
   });
+  trackFunnel("register");
   if (ticket === generation) hydrate(s);
 }
 export async function createGamePin(

@@ -55,6 +55,7 @@ export const worldApi = createServerFn({ method: "POST" })
           "login",
           "app-handoff",
           "guest",
+          "funnel",
           "register",
           "pin-request",
           "pin-setup",
@@ -95,6 +96,16 @@ export const worldApi = createServerFn({ method: "POST" })
     if (data.operation === "guest") {
       // Mode tamu: a throwaway server account; same cookie flow as login.
       return startSession(await g.backend("guest", "POST", {}, ""));
+    }
+    if (data.operation === "funnel") {
+      const request = z
+        .object({
+          visitor: z.string().uuid(),
+          source: z.string().regex(/^[a-z0-9_-]{1,32}$/),
+          step: z.enum(["visit", "guest", "register", "login", "enter", "play_1m"]),
+        })
+        .parse(data.data);
+      return g.backend("funnel", "POST", request, "");
     }
     if (data.operation === "pin-request") {
       const request = z
