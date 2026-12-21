@@ -65,7 +65,7 @@ try {
         motors: [
           { id: "bebek", name: "Vespa LX 125", price: 250000, fare_percent: 100 },
           { id: "matic", name: "PCX", price: 500000, fare_percent: 120 },
-          { id: "touring", name: "Sport", price: 1200000, fare_percent: 145 },
+          { id: "touring", name: "Trail MX", price: 1200000, fare_percent: 145 },
         ],
         spots: [pickup, dropoff],
         rides: [],
@@ -181,11 +181,14 @@ try {
         await page.getByRole("button", {name:"Motor", exact:true}).click();
         const dealer = page.getByRole("region", {name:"Dealer Motor"});
         await dealer.waitFor();
-        for (const name of ["Vespa LX 125", "PCX", "Sport"]) {
+        for (const name of ["Vespa LX 125", "PCX", "Trail MX"]) {
           const img = dealer.getByAltText(`Model ${name} di game`);
           await img.scrollIntoViewIfNeeded();
-          await img.evaluate(img => img.decode());
-          assert(await img.evaluate(img=>img.naturalWidth===640), `${name}: actual model thumbnail loaded`);
+          await img.evaluate((img) => img.decode());
+          assert.equal(await img.evaluate((img) => img.naturalWidth), 640, name);
+          if (name === "Trail MX") {
+            assert.match(await img.getAttribute("src"), /\/dealer\/trail-mx\.png/);
+          }
         }
         assert.equal(await dealer.getByRole("button",{name:"Punyamu"}).count(),1);
         assert.equal(await dealer.getByRole("button",{name:"Terlewati"}).count(),1);

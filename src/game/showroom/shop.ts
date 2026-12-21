@@ -13,8 +13,8 @@ import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { isMotorcycle } from "@/game/vehicles/motorcycles";
 import type { GearKind } from "@/game/garasi/racing-livery";
 import { SHOWROOM_GEAR_ANCHOR } from "./gear-display";
-import { isShowroomRoom, SHOWROOM_ROOM } from "./layout";
-import { SHOWROOM_EXHIBITS, type ShowroomExhibitId } from "./models";
+import { isShowroomRoom, onMotorStairs, motorFloorAt, MOTOR_FLOORS, SHOWROOM_ROOM } from "./layout";
+import { MOTOR_GALLERIES, SHOWROOM_EXHIBITS, type ShowroomExhibitId } from "./models";
 
 export const useShowroomShop = create<{ selected: ShowroomExhibitId }>(() => ({
   selected: "cung-velocity",
@@ -34,9 +34,10 @@ function showroomLocation() {
   return { room: lease.channel, connectionId };
 }
 
-export function openShowroomCatalog(selected: ShowroomExhibitId = "cung-velocity") {
+export function openShowroomCatalog(selected?: ShowroomExhibitId) {
   if (!showroomLocation()) return;
-  useShowroomShop.setState({ selected });
+  const floor = motorFloorAt(useGame.getState().playerPos[1]);
+  useShowroomShop.setState({ selected: selected ?? MOTOR_GALLERIES[floor].exhibits[0]!.id });
   useHud.getState().setSheet("showroom");
 }
 
@@ -105,11 +106,13 @@ const VEHICLE_REACH = 4.3;
 export function showroomVehicleContextActions(): ContextAction[] {
   if (!showroomLocation()) return [];
   const [x, y, z] = useGame.getState().playerPos;
-  const [ox, oy, oz] = SHOWROOM_ROOM.origin;
-  if (Math.abs(y - oy - 0.83) > 1.8) return [];
+  const [ox, , oz] = SHOWROOM_ROOM.origin;
+  const floor = motorFloorAt(y);
+  const oy = MOTOR_FLOORS[floor].y;
+  if (onMotorStairs(x, z) || Math.abs(y - oy - 0.83) > 1.65) return [];
   let closest: (typeof SHOWROOM_EXHIBITS)[number] | undefined;
   let distance = Infinity;
-  for (const exhibit of SHOWROOM_EXHIBITS) {
+  for (const exhibit of MOTOR_GALLERIES[floor].exhibits) {
     const d = Math.hypot(x - (ox + exhibit.x), z - (oz + exhibit.z));
     if (d <= VEHICLE_REACH && d < distance) {
       closest = exhibit;
@@ -118,8 +121,7 @@ export function showroomVehicleContextActions(): ContextAction[] {
   }
   const [gearX, , gearZ] = SHOWROOM_GEAR_ANCHOR;
   const gearDistance = Math.hypot(x - gearX, z - gearZ);
-  // The RX-7 and the apparel cabinet share an aisle. Offer one shortcut.
-  if (gearDistance <= 3.4 && gearDistance < distance) {
+  if (floor === 1 && gearDistance <= 3.4 && gearDistance < distance) {
     return [
       {
         id: "showroom:gear",

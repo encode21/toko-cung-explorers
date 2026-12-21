@@ -1,3 +1,4 @@
+import type { RidePose } from "../vehicles/model.ts";
 import type { GangData, GangHouse } from "../gang/model.ts";
 import { GARAGE_X, houseLevel, yardPosition } from "../kebun/model.ts";
 
@@ -53,6 +54,21 @@ export function atGarageDoor(
     distance >= -2.55 &&
     distance <= (manual ? 2.25 : -0.16) &&
     Math.abs(z - bay.z) <= (manual ? BAY_WIDTH / 2 : 1.75)
+  );
+}
+
+/** Use the chassis, not the offset seat. Either end of a car can enter the shutter. */
+export function atGarageDriveIn(bay: Bay, gang: number, pose: RidePose) {
+  const distance = (pose.x - bay.x) * bay.sign - BAY_FRONT;
+  const along = Math.sin(pose.yaw) * bay.sign;
+  return (
+    pose.gang === gang &&
+    Math.abs(pose.y) <= 0.6 &&
+    distance >= -2.55 &&
+    distance <= 0.55 &&
+    Math.abs(pose.z - bay.z) <= 1.65 &&
+    Math.abs(along) >= 0.65 &&
+    along * pose.speed <= 0
   );
 }
 

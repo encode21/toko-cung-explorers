@@ -64,7 +64,7 @@ function Shutter({ bay, gang }: { bay: Bay | null; gang: number }) {
       block.current.setEnabled(!clear);
     signal.color.setHex(clear ? 0x52fab4 : 0xffac35);
     if (backdrop.current) backdrop.current.visible = scale.y < 1;
-    if (approaching) checkGarageEntry(bay, gang, clear, occupied);
+    if (approaching || occupied) checkGarageEntry(bay, gang, clear, occupied);
   });
   return (
     <>

@@ -15,6 +15,18 @@ export const RIMS = [
   { id: "n40-ck11", name: "N40 CK11" },
   { id: "bbs-rims", name: "BBS Rims" },
   { id: "advan-gt", name: "Yokohama Advan Racing GT" },
+  { id: "advan-oni-2", name: "Advan Racing Oni 2" },
+  { id: "enkei-rs05rr", name: "Enkei RS05RR" },
+  { id: "enkei-rpf1", name: "Enkei RPF1" },
+  { id: "hrs-original", name: "HRS Original Design" },
+  { id: "melber-kreuzspeiche", name: "Melber Kreuzspeiche KBA 41795" },
+  { id: "volk-ce28", name: "Volk CE28" },
+  { id: "rays-57cr", name: "Rays Gram Lights 57CR" },
+  { id: "spoon-sw388", name: "Spoon SW388" },
+  { id: "veilside-andrew", name: "VeilSide Andrew Racing Evo V" },
+  { id: "work-meister-l1", name: "Work Meister L1 3P" },
+  { id: "hsr-rfg-arb", name: "HSR RFG ARB" },
+  { id: "work-crag-s1j", name: "Work Crag S1J" },
 ] as const;
 
 export type RimId = (typeof RIMS)[number]["id"];
@@ -149,7 +161,7 @@ export const supportsRims = (model: string) =>
   supportsTuning(model) || hasMotorcycleBody(model) || model === "truck";
 // Public assets are cached as immutable. Keep the model and thumbnail in sync.
 export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
-  `/assets/vehicles/rims/${id}.${format}?v=${id === "love" ? 3 : 2}`;
+  `/assets/vehicles/rims/${id}.${format}?v=${id === "love" || id === "enkei-rpf1" ? 3 : 2}`;
 export const sameTuning = (a: VehicleTuning, b: VehicleTuning) =>
   (a.bodyKit ?? 0) === (b.bodyKit ?? 0) &&
   a.rim === b.rim &&

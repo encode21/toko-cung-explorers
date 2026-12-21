@@ -28,6 +28,7 @@ import { repairVehicle, useDents } from "./damage";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
 import { connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
+import { useLoader } from "@/ui/hud/travel-loader";
 import { ROADS, contains } from "@/game/world/outdoor-layout";
 import { waterAt } from "@/game/swimming/model";
 import { roadsideHit, breakSpeed, topple } from "../world/roadside";
@@ -337,7 +338,9 @@ function ParkedVehicle({
       const onRoad = ROADS.some((road) => contains(road, p));
       if (onRoad && p.y < 0) p.y = 0;
       const input = useVehicleInput.getState();
-      const transitioning = vehicleTransitioning(v) || !!fall;
+      // Hold the vehicle at the shutter while the server confirms parking.
+      const transitioning =
+        vehicleTransitioning(v) || !!fall || useLoader.getState().loader?.art === "garasi";
       const stopping =
         useMobility.getState().vehicleLeaving ||
         transitioning ||

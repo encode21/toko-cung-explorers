@@ -1,9 +1,9 @@
 import { useGLTF } from "@react-three/drei";
 import { Component, Suspense, type ReactNode } from "react";
 
-/** Only wrap visuals. Physics and travel readiness must not wait for their downloads. */
+/** Only wrap visuals. World physics and travel must not depend on their downloads. */
 export class OptionalAsset extends Component<
-  { children: ReactNode; fallback?: ReactNode; onError?: () => void },
+  { children: ReactNode; fallback?: ReactNode; loading?: ReactNode; onError?: () => void },
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -17,7 +17,7 @@ export class OptionalAsset extends Component<
     this.props.onError?.();
   }
   override render() {
-    const { fallback = null, children } = this.props;
-    return this.state.failed ? fallback : <Suspense fallback={fallback}>{children}</Suspense>;
+    const { fallback = null, loading = fallback, children } = this.props;
+    return this.state.failed ? fallback : <Suspense fallback={loading}>{children}</Suspense>;
   }
 }

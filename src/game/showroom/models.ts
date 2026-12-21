@@ -1,4 +1,5 @@
-import { bikeSpot, MOTOR_STANDS } from "./gallery.ts";
+import type { MotorFloor } from "./layout.ts";
+import { bikeSpot, carSpot, MOTOR_BAYS, MOTOR_ROUNDS, rotatingStand } from "./gallery.ts";
 import { CAR_BLUEPRINTS } from "../vehicles/blueprints.ts";
 import { MOTORCYCLES } from "../vehicles/motorcycles.ts";
 import type { VehicleKind } from "../vehicles/definitions.ts";
@@ -32,70 +33,76 @@ export const SHOWROOM_EXHIBITS = [
     id: "cung-velocity",
     model: "cung-velocity",
     kind: "showroom",
-    ...MOTOR_STANDS.mclaren,
+    ...carSpot(2, "rear"),
   },
   {
     ...SHOWROOM_MODELS["cung-raptor"],
     id: "cung-raptor",
     model: "cung-raptor",
     kind: "showroom",
-    ...MOTOR_STANDS.raptor,
+    ...carSpot(1, "right"),
   },
   {
     ...SHOWROOM_MODELS["cung-m4-csl"],
     id: "cung-m4-csl",
     model: "cung-m4-csl",
     kind: "showroom",
-    ...MOTOR_STANDS.bmw,
+    ...carSpot(2, "A1"),
   },
   {
     ...SHOWROOM_MODELS["cung-supra"],
     id: "cung-supra",
     model: "cung-supra",
     kind: "showroom",
-    ...MOTOR_STANDS.supra,
+    ...carSpot(2, "B1"),
   },
   {
     ...SHOWROOM_MODELS["cung-nsx"],
     id: "cung-nsx",
     model: "cung-nsx",
     kind: "showroom",
-    ...MOTOR_STANDS.nsx,
+    ...carSpot(2, "B4"),
   },
   {
     ...SHOWROOM_MODELS["cung-rx7"],
     id: "cung-rx7",
     model: "cung-rx7",
     kind: "showroom",
-    ...MOTOR_STANDS.rx7,
+    ...carSpot(2, "B3"),
   },
   {
     ...SHOWROOM_MODELS["cung-taycan"],
     id: "cung-taycan",
     model: "cung-taycan",
     kind: "showroom",
-    ...MOTOR_STANDS.taycan,
+    ...carSpot(1, "left"),
   },
   {
     ...SHOWROOM_MODELS["cung-mini"],
     id: "cung-mini",
     model: "cung-mini",
     kind: "showroom",
-    ...MOTOR_STANDS.mini,
+    ...carSpot(1, "A1"),
   },
   {
     ...SHOWROOM_MODELS["cung-imperial"],
     id: "cung-imperial",
     model: "cung-imperial",
     kind: "showroom",
-    ...MOTOR_STANDS.imperial,
+    ...carSpot(1, "rear"),
   },
   ...(["motorcycle", "scooter", "sport-bike", "cung-eclipse"] as const).map((model, index) => ({
     ...MOTORCYCLES[model],
     model,
     kind: model === "cung-eclipse" ? ("showroom" as const) : ("motor" as const),
     category:
-      model === "motorcycle" ? "Skuter retro" : model === "scooter" ? "Skuter maxi" : "Motor sport",
+      model === "motorcycle"
+        ? "Skuter retro"
+        : model === "scooter"
+          ? "Skuter maxi"
+          : model === "sport-bike"
+            ? "Motor trail"
+            : "Motor sport",
     ...bikeSpot(index),
     ...(model === "cung-eclipse" && { cameraAngle: -0.62 }),
   })),
@@ -106,7 +113,7 @@ export const SHOWROOM_EXHIBITS = [
     name: CAR_BLUEPRINTS["city-car"].name,
     category: "Mobil kota",
     color: CAR_BLUEPRINTS["city-car"].color,
-    ...MOTOR_STANDS.city,
+    ...carSpot(1, "A2"),
   },
   {
     id: "bima",
@@ -115,7 +122,7 @@ export const SHOWROOM_EXHIBITS = [
     name: "Honda Civic Type R",
     category: "Mobil sport",
     color: "#a10000",
-    ...MOTOR_STANDS.civic,
+    ...carSpot(2, "A3"),
   },
   {
     id: "gtr",
@@ -124,7 +131,7 @@ export const SHOWROOM_EXHIBITS = [
     name: "GT-R R34",
     category: "Mobil sport",
     color: "#1847b8",
-    ...MOTOR_STANDS.gtr,
+    ...carSpot(2, "B2"),
   },
   {
     id: "sahabat",
@@ -133,7 +140,7 @@ export const SHOWROOM_EXHIBITS = [
     name: CAR_BLUEPRINTS["family-mpv"].name,
     category: "MPV keluarga",
     color: CAR_BLUEPRINTS["family-mpv"].color,
-    ...MOTOR_STANDS.family,
+    ...carSpot(1, "A3"),
   },
   {
     id: "ningrat",
@@ -142,7 +149,7 @@ export const SHOWROOM_EXHIBITS = [
     name: "Toyota Alphard 2025",
     category: "MPV mewah",
     color: "#f4f3ee",
-    ...MOTOR_STANDS.luxury,
+    ...carSpot(1, "B3"),
   },
   {
     id: "baja-ev",
@@ -151,7 +158,7 @@ export const SHOWROOM_EXHIBITS = [
     name: CAR_BLUEPRINTS["baja-ev"].name,
     category: "Hatchback",
     color: CAR_BLUEPRINTS["baja-ev"].color,
-    ...MOTOR_STANDS.hatchback,
+    ...carSpot(1, "B2"),
   },
 ] as const satisfies readonly {
   id: string;
@@ -164,9 +171,30 @@ export const SHOWROOM_EXHIBITS = [
   z: number;
   yaw: number;
   cameraAngle: number;
+  floor: MotorFloor;
+  stand: string;
 }[];
 
 export type ShowroomExhibitId = (typeof SHOWROOM_EXHIBITS)[number]["id"];
+
+function floorPlan(floor: MotorFloor) {
+  const exhibits = SHOWROOM_EXHIBITS.filter((v) => v.floor === floor);
+  const rounds = Object.entries(MOTOR_ROUNDS[floor]).map(([code, stage]) => ({
+    ...stage,
+    code,
+    rotating: rotatingStand(floor, code),
+    exhibit: exhibits.find((v) => v.stand === code),
+  }));
+  const bays = Object.entries(MOTOR_BAYS).map(([code, bay]) => ({ ...bay, code }));
+  const occupied = new Set<string>(exhibits.map((v) => v.stand));
+  const occupiedBays = bays.filter((bay) => occupied.has(bay.code));
+  const vacantBays = bays.filter((bay) => !occupied.has(bay.code));
+  const reserves = [...vacantBays, ...rounds.filter((stage) => !stage.exhibit)];
+  const fixed = exhibits.filter((v) => !rotatingStand(floor, v.stand));
+  return { exhibits, fixed, rounds, occupiedBays, vacantBays, reserves };
+}
+
+export const MOTOR_GALLERIES = { 1: floorPlan(1), 2: floorPlan(2) };
 
 export function showroomVehicleImage(model: ShowroomModel) {
   // Public assets are cached as immutable. Keep a replaced model's image separate from its ownership ID.

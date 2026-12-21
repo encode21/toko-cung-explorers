@@ -1,8 +1,8 @@
 import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { isMotorcycle } from "@/game/vehicles/motorcycles";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
-import { STAND_HEIGHT } from "./gallery";
-import { SHOWROOM_ROOM } from "./layout";
+import { rotatingStand, STAND_HEIGHT } from "./gallery";
+import { MOTOR_FLOORS, SHOWROOM_ROOM } from "./layout";
 import { SHOWROOM_EXHIBITS, type ShowroomExhibitId } from "./models";
 
 interface CatalogFrame {
@@ -31,7 +31,7 @@ export function clearShowroomCatalogFrame() {
   frame = null;
 }
 
-const [roomX, roomY, roomZ] = SHOWROOM_ROOM.origin;
+const [roomX, , roomZ] = SHOWROOM_ROOM.origin;
 
 /** Runs after the player orbit. It never changes the player transform or the camera lens. */
 export class ShowroomCatalogCamera {
@@ -65,14 +65,32 @@ export class ShowroomCatalogCamera {
 
     const { model, cameraAngle: angle } = exhibit;
     const [width, height, length] = VEHICLE_DEFINITIONS[model].size;
-    const heading = exhibit.yaw + angle;
+    const rotating = rotatingStand(exhibit.floor, exhibit.stand) && !reducedMotion;
+    const heading = rotating ? exhibit.yaw : exhibit.yaw + angle;
     const yFov = Math.tan(MathUtils.degToRad(camera.getEffectiveFOV()) / 2);
     const xFov = yFov * camera.aspect;
-    const silhouette = width * Math.abs(Math.cos(angle)) + length * Math.abs(Math.sin(angle));
+    // Fit the largest possible profile through a full revolution without chasing the turntable.
+    const silhouette = rotating
+      ? Math.hypot(width, length)
+      : width * Math.abs(Math.cos(angle)) + length * Math.abs(Math.sin(angle));
     const fit = silhouette / (2 * xFov * Math.max(widthFraction, 0.3) * 0.76) + length * 0.35;
-    const minDistance = model === "cung-eclipse" ? 3.15 : isMotorcycle(model) ? 3.6 : 5.1;
+    // Keep the nose of cars angled towards the aisle clear of the bottom-left orbit control.
+    const minDistance =
+      exhibit.floor === 2
+        ? Math.max(5.7, length * 1.1)
+        : rotating
+          ? length * 1.1
+          : model === "cung-eclipse"
+            ? 3.15
+            : isMotorcycle(model)
+              ? 3.6
+              : 5.1;
     const distance = MathUtils.clamp(fit, minDistance, 9.6);
-    this.center.set(roomX + exhibit.x, roomY + STAND_HEIGHT + height * 0.46, roomZ + exhibit.z);
+    this.center.set(
+      roomX + exhibit.x,
+      MOTOR_FLOORS[exhibit.floor].y + STAND_HEIGHT + height * 0.46,
+      roomZ + exhibit.z,
+    );
     this.targetPosition.set(
       this.center.x + Math.sin(heading) * distance,
       this.center.y + distance * 0.26,

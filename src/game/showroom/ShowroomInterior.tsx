@@ -14,11 +14,19 @@ import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { contactShadowMaterial } from "@/game/world/contact-shadows";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import type { Vec3 } from "@/game/world/layout";
-import { MOTOR_VENUE, NIAGA_VENUE, type ShowroomVenue } from "./layout";
+import {
+  MOTOR_FLOORS,
+  MOTOR_VENUE,
+  NIAGA_VENUE,
+  type MotorFloor,
+  type ShowroomVenue,
+} from "./layout";
 import { ShowroomStandLights } from "./ShowroomStandLights";
+import { MotorTurntable } from "./MotorTurntable";
+import { MotorAtrium } from "./MotorAtrium";
 import { MotorGallery } from "./MotorGallery";
 import { STAND_HEIGHT } from "./gallery";
-import { SHOWROOM_EXHIBITS } from "./models";
+import { MOTOR_GALLERIES } from "./models";
 import type { VehicleKind } from "@/game/vehicles/definitions";
 
 interface Exhibit {
@@ -38,11 +46,6 @@ const NIAGA_EXHIBITS: Exhibit[] = [
   { id: "pickup-merah", model: "pickup", color: "#b93e45", x: 10.7, z: -4.8, yaw: -0.5 },
   { id: "pickup-hijau", model: "pickup", color: "#4f7f5b", x: 10.7, z: 3.9, yaw: -0.5 },
 ];
-const EXHIBITS: Record<ShowroomVenue["id"], readonly Exhibit[]> = {
-  motor: SHOWROOM_EXHIBITS,
-  niaga: NIAGA_EXHIBITS,
-};
-
 const { halfWidth, halfDepth, height, doorWidth, doorHeight } = NIAGA_VENUE.room;
 const wallThickness = 0.32;
 const graphite = "#485260";
@@ -185,45 +188,93 @@ const colliderBoxes = [
   counterTop,
 ];
 
-export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue }) {
-  const exhibits = EXHIBITS[venue.id];
-  const motor = venue.id === "motor";
+function vehicleShadow({ model, x, z, yaw }: Exhibit, surface: number, motor: boolean) {
+  const {
+    size: [width, , length],
+    wheels,
+    wheelRadius,
+  } = VEHICLE_DEFINITIONS[model];
+  const shadow = (px: number, pz: number, sx: number, sz: number) => ({
+    ...box([px, surface + 0.009, pz], [sx, 0.001, sz], trim),
+    ry: yaw,
+  });
+  const body = shadow(x, z, width * 1.25, length * 1.13);
+  if (!motor) return [body];
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw);
+  return [
+    body,
+    shadow(x, z, width * 1.08, length * 0.98),
+    ...wheels.map(([dx, , dz]) =>
+      shadow(
+        x + dx * cos + dz * sin,
+        z + dz * cos - dx * sin,
+        wheelRadius * 1.67,
+        wheelRadius * 2.12,
+      ),
+    ),
+  ];
+}
+function rotatingDisplays(floor: MotorFloor) {
+  return MOTOR_GALLERIES[floor].rounds
+    .filter((stage) => stage.rotating)
+    .map((stage) => ({
+      ...stage,
+      shadow: stage.exhibit ? vehicleShadow({ ...stage.exhibit, x: 0, z: 0, yaw: 0 }, 0, true) : [],
+    }));
+}
+const turntables = { 1: rotatingDisplays(1), 2: rotatingDisplays(2) };
+
+function Displays({ exhibits, motor }: { exhibits: readonly Exhibit[]; motor: boolean }) {
   const surface = motor ? STAND_HEIGHT : platformTop;
   const displayParts = useMemo(() => displayVehicleParts(exhibits, surface), [exhibits, surface]);
   const displayShadows = useMemo(
-    () =>
-      exhibits.flatMap(({ model, x, z, yaw }) => {
-        const {
-          size: [width, , length],
-          wheels,
-          wheelRadius,
-        } = VEHICLE_DEFINITIONS[model];
-        const shadow = (px: number, pz: number, sx: number, sz: number) => ({
-          ...box([px, surface + 0.009, pz], [sx, 0.001, sz], trim),
-          ry: yaw,
-        });
-        const body = shadow(x, z, width * 1.25, length * 1.13);
-        if (!motor) return [body];
-        const sin = Math.sin(yaw),
-          cos = Math.cos(yaw);
-        return [
-          body,
-          shadow(x, z, width * 1.08, length * 0.98),
-          ...wheels.map(([dx, , dz]) =>
-            shadow(
-              x + dx * cos + dz * sin,
-              z + dz * cos - dx * sin,
-              wheelRadius * 1.67,
-              wheelRadius * 2.12,
-            ),
-          ),
-        ];
-      }),
+    () => exhibits.flatMap((e) => vehicleShadow(e, surface, motor)),
     [exhibits, surface, motor],
   );
-  const galleryLightTarget = useMemo(() => lightTarget(venue.room.origin), [venue]);
+
   return (
-    <group name={`${venue.id}-ShowroomInterior`} position={venue.room.origin}>
+    <>
+      <OutdoorBatch items={displayShadows} material={contactShadowMaterial} shadows={false} />
+      <StyledBatch items={displayParts} />
+      {exhibits.map(({ id, model, color, x, z, yaw }) =>
+        isGlbCar(model) ? (
+          <Suspense key={id} fallback={null}>
+            <group name={"display-" + id} position={[x, surface, z]} rotation-y={yaw}>
+              <GlbCar model={model} color={color} />
+            </group>
+          </Suspense>
+        ) : hasMotorcycleBody(model) ? (
+          <Suspense key={id} fallback={null}>
+            <group name={"display-" + id} position={[x, surface, z]} rotation-y={yaw}>
+              <MotorcycleBody model={model} color={color} glossy />
+            </group>
+          </Suspense>
+        ) : null,
+      )}
+
+      <RigidBody type="fixed" colliders={false} name="ShowroomVehicles">
+        {exhibits.map(({ id, model, x, z, yaw }) => {
+          const { half, centerY } = VEHICLE_DEFINITIONS[model].collision;
+          return (
+            <CuboidCollider
+              key={id}
+              position={[x, surface + centerY, z]}
+              rotation={[0, yaw, 0]}
+              args={half}
+            />
+          );
+        })}
+      </RigidBody>
+    </>
+  );
+}
+export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue }) {
+  const motor = venue.id === "motor";
+  const origin = venue.room.origin;
+  const galleryLightTarget = useMemo(() => lightTarget(origin), [origin]);
+  return (
+    <group name={`${venue.id}-ShowroomInterior`} position={origin}>
       <hemisphereLight args={["#fffcf4", "#c9d7e5", 1.65]} />
       <directionalLight
         position={[5, 7, 5]}
@@ -232,7 +283,43 @@ export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenu
         intensity={1.15}
       />
       {motor ? (
-        <MotorGallery />
+        <>
+          <MotorAtrium />
+          {([1, 2] as const).map((floor) => (
+            <group key={floor} name={`MotorFloor-${floor}`} position-y={MOTOR_FLOORS[floor].y}>
+              <MotorGallery floor={floor} />
+              <Displays exhibits={MOTOR_GALLERIES[floor].fixed} motor />
+              {turntables[floor].map(({ code, x, z, yaw, radius, exhibit, shadow }) => (
+                <MotorTurntable
+                  key={code}
+                  code={code}
+                  x={x}
+                  z={z}
+                  yaw={yaw}
+                  radius={radius}
+                  model={exhibit?.model}
+                >
+                  {exhibit && (
+                    <>
+                      <OutdoorBatch
+                        items={shadow}
+                        material={contactShadowMaterial}
+                        shadows={false}
+                      />
+                      <Suspense fallback={null}>
+                        <group name={"display-" + exhibit.id}>
+                          {isGlbCar(exhibit.model) && (
+                            <GlbCar model={exhibit.model} color={exhibit.color} />
+                          )}
+                        </group>
+                      </Suspense>
+                    </>
+                  )}
+                </MotorTurntable>
+              ))}
+            </group>
+          ))}
+        </>
       ) : (
         <>
           <pointLight position={[-5, 6.1, -5]} color="#fff5e7" intensity={105} distance={24} />
@@ -251,6 +338,7 @@ export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenu
             shadows={false}
             material={ceilingLightMaterial}
           />
+          <Displays exhibits={NIAGA_EXHIBITS} motor={false} />
           <ShowroomStandLights platforms={platforms} surface={platformTop} />
           <mesh position={[0, 0.008, -1.4]} rotation-x={-Math.PI / 2} scale={[7.55, 8.32, 1]}>
             <ringGeometry args={[0.988, 1, 64]} />
@@ -263,23 +351,6 @@ export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenu
           </Suspense>
         </>
       )}
-      <OutdoorBatch items={displayShadows} material={contactShadowMaterial} shadows={false} />
-      <StyledBatch items={displayParts} />
-      {exhibits.map(({ id, model, color, x, z, yaw }) =>
-        isGlbCar(model) ? (
-          <Suspense key={id} fallback={null}>
-            <group name={"display-" + id} position={[x, surface, z]} rotation-y={yaw}>
-              <GlbCar model={model} color={color} />
-            </group>
-          </Suspense>
-        ) : hasMotorcycleBody(model) ? (
-          <Suspense key={id} fallback={null}>
-            <group name={"display-" + id} position={[x, surface, z]} rotation-y={yaw}>
-              <MotorcycleBody model={model} color={color} glossy />
-            </group>
-          </Suspense>
-        ) : null,
-      )}
       {venue.id === "niaga" && (
         <Suspense fallback={null}>
           <Text position={[-10.8, 1.75, 8.68]} color={ivory} fontSize={0.26} rotation-y={Math.PI}>
@@ -287,23 +358,13 @@ export function ShowroomInterior({ venue = MOTOR_VENUE }: { venue?: ShowroomVenu
           </Text>
         </Suspense>
       )}
-      <RigidBody type="fixed" colliders={false} name="ShowroomStructure">
-        {!motor &&
-          colliderBoxes.map(({ p, s }, index) => (
+      {!motor && (
+        <RigidBody type="fixed" colliders={false} name="ShowroomStructure">
+          {colliderBoxes.map(({ p, s }, index) => (
             <CuboidCollider key={index} position={p} args={[s[0] / 2, s[1] / 2, s[2] / 2]} />
           ))}
-        {exhibits.map(({ id, model, x, z, yaw }) => {
-          const { half, centerY } = VEHICLE_DEFINITIONS[model].collision;
-          return (
-            <CuboidCollider
-              key={id}
-              position={[x, surface + centerY, z]}
-              rotation={[0, yaw, 0]}
-              args={half}
-            />
-          );
-        })}
-      </RigidBody>
+        </RigidBody>
+      )}
     </group>
   );
 }

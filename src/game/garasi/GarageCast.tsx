@@ -6,7 +6,7 @@ import { type Group, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 
 import { DEFAULT_AVATAR } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
 import type { AnimateCar } from "../assets/cars/GlbCar";
-import { useWheelSetup } from "../assets/cars/use-wheel-setup";
+import { useWheelSetupState } from "../assets/cars/use-wheel-setup";
 import { wheelSizeAt } from "../assets/cars/wheel-sizing";
 import { playCue, playVehicleDoor } from "../audio/sound-palette";
 import type { AvatarAnimation } from "../avatar/avatar-source";
@@ -26,14 +26,15 @@ import {
 } from "../vehicles/model";
 import { isMotorcycle } from "../vehicles/motorcycles";
 import { ROW_Z, BOARD_MS, type CastPose, type Parked } from "./garage-floor";
+import { GarageVehicleAsset } from "./GarageArrival";
 import { DisplayVehicle } from "./DisplayVehicle";
 import { attachRiderGear } from "./rider-gear";
 import { useGarasi, type GarasiSnapshot } from "./store";
 
 // Sample the same driver transition used on the road without registering a second world vehicle.
-function previewRide(car: Parked, data: GarasiSnapshot | null): RideVehicle {
+function previewRide(car: Parked): RideVehicle {
   const door = VEHICLE_DEFINITIONS[car.model].seats[0]!.door;
-  const tuning = data?.garasi.tuningByVehicle?.[car.id];
+  const { tuning } = car;
   const x = car.x + door[0],
     z = ROW_Z + door[2];
   return {
@@ -73,7 +74,7 @@ function BayVehicle({
 }) {
   const root = useRef<Group>(null);
   const def = VEHICLE_DEFINITIONS[car.model];
-  const setup = useWheelSetup(car.model, ride.tuning);
+  const { setup, status } = useWheelSetupState(car.model, ride.tuning);
   const lamps = useMemo(
     () => ({
       front: new MeshStandardMaterial({
@@ -152,11 +153,13 @@ function BayVehicle({
         opacity={0.79}
       />
       <group position-y={setup?.lift ?? 0}>
-        <OptionalAsset
+        <GarageVehicleAsset
+          car={car}
+          partsPending={status === "loading"}
           fallback={<DisplayVehicle {...car} setup={undefined} fallback motion={motion} />}
         >
           <DisplayVehicle {...car} setup={setup} motion={motion} />
-        </OptionalAsset>
+        </GarageVehicleAsset>
       </group>
     </group>
   );
@@ -177,7 +180,7 @@ function riderStyle(data: GarasiSnapshot | null) {
 
 export function GarageCast({ cars, pose }: { cars: Parked[]; pose: RefObject<CastPose> }) {
   const data = useGarasi((s) => s.data);
-  const rides = useMemo(() => cars.map((c) => previewRide(c, data)), [cars, data]);
+  const rides = useMemo(() => cars.map(previewRide), [cars]);
   const avatar = useProfile((s) => s.appearanceDraft ?? s.profile?.avatar ?? DEFAULT_AVATAR);
   const character = useProfile((s) => s.profile?.equippedCharacter);
   const player = useRef<Group>(null),

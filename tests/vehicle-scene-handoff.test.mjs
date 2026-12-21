@@ -63,6 +63,7 @@ const compiled = ts.transpileModule(
 // Run the production frame callback with a stub scene or the real Rapier road colliders.
 function setup(inside, world = { castShape: () => null, intersectionWithShape: () => null }) {
   const useGang = create(() => ({ inside }));
+  const useLoader = create(() => ({ loader: null }));
   let engineOn = true;
   const useVehicleInput = create(() => ({
     throttle: 0,
@@ -173,6 +174,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     vehicleEngineOn: () => engineOn,
     cancelVehicleBoost: () => useVehicleInput.setState({ boostVehicleId: null, boostUntil: 0 }),
     useGang,
+    useLoader,
     useVehicleInput,
     connectionId: "me",
     performance: { now: () => 0 },
@@ -212,6 +214,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       engineOn = on;
     },
     useGang,
+    useLoader,
     useVehicleInput,
     cross: (pose) => {
       crossing = pose;
@@ -327,6 +330,24 @@ test("car lights follow the seated driver, independently of passengers and owner
     assert.equal(lights(), true, "driver returns");
     scene.unmount();
   }
+});
+
+test("parking at home holds the chassis during loading and releases it after rejection", () => {
+  const s = setup(1);
+  const v = driver({ x: 5987.2, y: 0, z: 3019.65, gang: 1, yaw: -Math.PI / 2, speed: 8 }, "sedan");
+  const scene = s.mount(v);
+  s.useVehicleInput.setState({ throttle: 1, boostVehicleId: v.id, boostUntil: 5000 });
+  s.useLoader.setState({ loader: { art: "garasi" } });
+  for (let i = 0; i < 50; i++) scene.frame();
+  const pose = () => s.renderedVehicles.get(v.id);
+  assert.equal(pose().x, v.pose.x);
+  assert.equal(pose().z, v.pose.z);
+  assert.equal(pose().speed, 0);
+  assert.equal(s.useVehicleInput.getState().boostVehicleId, null);
+  s.useLoader.setState({ loader: null });
+  for (let i = 0; i < 20; i++) scene.frame();
+  assert(pose().x < v.pose.x);
+  scene.unmount();
 });
 
 test("the simulator rejects stale gas and NOS while off but still coasts and brakes", () => {

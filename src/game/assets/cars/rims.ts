@@ -82,6 +82,7 @@ export function makeRims(source: Group, color: string | undefined, envMap: Textu
       // A baked base color would multiply the chosen paint. The center badge
       // and hardware use separate materials, even if they share the same atlas.
       m.map = null;
+      m.vertexColors = false;
     }
     m.envMap = envMap;
     if (paint === undefined) m.envMapIntensity = m.name === "chrome" ? 0.94 : 0.63;
@@ -99,6 +100,19 @@ export function makeRims(source: Group, color: string | undefined, envMap: Textu
   });
   finishes.push(steel);
 
+  // Deep-dish rims keep their original spoke profile. Their GLB specifies
+  // how far to move the brakes inboard, as a fraction of the fitted width.
+  const inset: number = source.userData["brakeInset"] ?? 0;
+  function insetBrakes(wheel: Object3D, brake: Object3D, width: number) {
+    if (!inset) return;
+    const dx = Math.sign(wheel.position.x) * width * inset;
+    for (const part of brake.children) part.position.x -= dx;
+    for (const name of ["rotor", wheel.name + "-disc", wheel.name + "-chrome"]) {
+      const disc = wheel.getObjectByName(name);
+      if (disc) disc.position.x -= dx;
+    }
+  }
+
   function mount(wheel: Object3D, diameter: number, width: number, includeDisc = true) {
     const rim = new Group();
     rim.name = "workshop-rim";
@@ -114,14 +128,14 @@ export function makeRims(source: Group, color: string | undefined, envMap: Textu
     ) {
       const disc = new Mesh(rotor, steel);
       disc.rotation.z = Math.PI / 2;
-      disc.position.x = -0.08;
+      disc.position.x = Math.max(-0.155, -0.08 - inset * 0.34);
       rim.add(disc);
     }
     wheel.add(rim);
     return rim;
   }
 
-  return { mount, dispose: () => finishes.forEach((m) => m.dispose()) };
+  return { mount, insetBrakes, dispose: () => finishes.forEach((m) => m.dispose()) };
 }
 
 export function fitGlbWheels(
@@ -155,6 +169,7 @@ export function fitGlbWheels(
         wheel.getObjectByName(wheel.name + suffix)?.removeFromParent();
       }
       brakes.mount(wheel, brake, diameter, size.x, center);
+      rims?.insetBrakes(wheel, brake, size.x);
       continue;
     }
 
@@ -165,6 +180,7 @@ export function fitGlbWheels(
     const outer = side < 0 ? -bounds.min.x : bounds.max.x;
     const depth = outer - Math.abs(wheel.position.x + center.x) - size.x * 0.13;
     if (depth > 0) for (const mesh of brake.children) mesh.position.x -= side * depth;
+    rims?.insetBrakes(wheel, brake, size.x);
   }
 }
 

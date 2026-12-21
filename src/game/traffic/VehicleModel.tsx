@@ -7,7 +7,7 @@ import { Text } from "@react-three/drei";
 import { trafficDriverParts } from "../assets/vehicle-driver";
 import { isGlbCar } from "../assets/cars/car";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
-import { isMotorcycle } from "../vehicles/motorcycles";
+import { hasIntegratedBikeWheels, isMotorcycle } from "../vehicles/motorcycles";
 import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
@@ -385,7 +385,9 @@ export function VehicleModel({
               cabin={cabin}
               cargoOpen={cargoOpen}
               occupants={type === "angkot" && rider && near}
-              carMotion={glbCar || setup?.source || type === "cung-eclipse" ? animate : undefined}
+              carMotion={
+                glbCar || setup?.source || hasIntegratedBikeWheels(type) ? animate : undefined
+              }
               kind={type}
               color={trafficCar?.color ?? color}
               stockColor={vehicle?.stockColor}

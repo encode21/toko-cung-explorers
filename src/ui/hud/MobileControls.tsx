@@ -105,6 +105,7 @@ export function MobileControls() {
       s.panels > 0 ||
       s.storeIntro ||
       s.storeWalk ||
+      s.homeWalk ||
       s.warungWalk ||
       s.clubWalk ||
       s.showroomIntro ||

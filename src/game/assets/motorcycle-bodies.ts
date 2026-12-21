@@ -1,6 +1,6 @@
 import type { VehiclePart } from "./vehicles";
 import type { Vec3 } from "../world/layout";
-import type { MotorcycleModel } from "../vehicles/motorcycles";
+import { hasIntegratedBikeWheels, type MotorcycleModel } from "../vehicles/motorcycles.ts";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions.ts";
 import { trafficDriverParts } from "./vehicle-driver.ts";
 
@@ -11,17 +11,15 @@ export function motorcycleParts(
   rider: boolean,
 ): VehiclePart[] {
   const d = VEHICLE_DEFINITIONS[model];
-  // The Panigale carries its complete wheel meshes in the GLB.
-  if (model === "cung-eclipse") return rider ? trafficDriverParts(d, true) : [];
+  if (hasIntegratedBikeWheels(model)) return rider ? trafficDriverParts(d, true) : [];
   const parts: VehiclePart[] = [];
   const retro = model === "motorcycle";
-  const sport = model === "sport-bike";
   const rim = model === "scooter" ? "#ae9065" : retro ? "#bfc7c9" : "#536373";
   const r = d.wheelRadius;
   d.wheels.forEach(([x, y, z], wheel) => {
     const add = (p: Vec3, s: Vec3, c: string, extra: Partial<VehiclePart>) =>
       parts.push({ p, s, color: c, finish: "metal", wheel, rim: c === rim, ...extra });
-    const tire: Vec3 = [r * 2, r * 2, sport && wheel === 0 ? 0.91 : 0.74];
+    const tire: Vec3 = [r * 2, r * 2, 0.74];
     add([x, y, z], tire, "#292e32", { shape: "motoTire", ry: Math.PI / 2, finish: "rubber" });
     add([x, y, z], tire, "#101317", {
       shape: "motoTread",
@@ -44,7 +42,7 @@ export function motorcycleParts(
       });
       return;
     }
-    const count = retro ? 8 : sport ? 10 : 6;
+    const count = retro ? 8 : 6;
     for (let i = 0; i < count; i++) {
       const t = (i * Math.PI * 2) / count;
       add(
@@ -83,7 +81,7 @@ export function motorcycleParts(
     parts.push({
       p: [0.101, y + 0.05, z - 0.108],
       s: [0.046, 0.11, 0.054],
-      color: sport ? "#cb4230" : "#6c7274",
+      color: "#6c7274",
       shape: "bevel",
       finish: "metal",
     });

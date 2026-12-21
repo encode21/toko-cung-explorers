@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Matrix4, Vector3 } from "three";
 import { OBB } from "three/addons/math/OBB.js";
-import { atGarageDoor, BAY_FRONT, bayPlan } from "../src/game/garasi/home-bay.ts";
+import { atGarageDoor, atGarageDriveIn, BAY_FRONT, bayPlan } from "../src/game/garasi/home-bay.ts";
 import {
   arrangeVehicles,
   exhibition,
@@ -246,5 +246,30 @@ test("the interaction works outside either door, auto-entry only just inside a c
     assert(!atGarageDoor(bay, at(-3), true));
     // Returning to the apron on foot must not immediately reopen the room.
     assert(!atGarageDoor(bay, at(1.85), false));
+  }
+});
+
+test("cars can enter either home shutter nose or tail first, without recapturing departures", () => {
+  for (const sign of [-1, 1]) {
+    const bay = { x: 6000 - sign * 18, z: 3019.65, sign, ...bayPlan(4) };
+    const entry = {
+      x: bay.x + sign * BAY_FRONT,
+      y: 0,
+      z: bay.z,
+      gang: 1,
+      yaw: (-sign * Math.PI) / 2,
+      speed: 3,
+    };
+    const at = (overrides = {}) => atGarageDriveIn(bay, 1, { ...entry, ...overrides });
+    assert(at());
+    assert(at({ yaw: -entry.yaw, speed: -3 }));
+    assert(at({ x: entry.x - sign * 1.8, speed: 0 }));
+    assert(!at({ x: entry.x + sign * 4.1, yaw: -entry.yaw, speed: 0 }));
+    assert(!at({ speed: -2 }));
+    assert(!at({ yaw: 0 }));
+    assert(!at({ gang: 2 }));
+    assert(!at({ z: entry.z + 2 }));
+    assert(!at({ x: entry.x - sign * 3 }));
+    assert(!at({ y: 2 }));
   }
 });

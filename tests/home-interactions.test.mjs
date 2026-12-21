@@ -43,7 +43,7 @@ test("all four rotations carry the chair, sofa seats, exits and monitor prompt u
       check(seat.position, at(sign * 0.5, 0.04));
       check(seat.standPosition, at(sign * 1.62, 0.55));
       check([Math.sin(seat.yaw), 0, Math.cos(seat.yaw)], [fx, 0, fz]);
-      assert.equal(nearbyHomeSeat(point(standing(seat.standPosition)), sofa.seats), seat);
+      assert.equal(nearbyHomeSeat(point(standing(seat.standPosition)), sofa.seats, level), seat);
     }
     const chair = pc.seats.find((s) => s.id === "home-computer-chair");
     check(chair.position, at(0.14, 0.45));
@@ -58,14 +58,14 @@ test("all four rotations carry the chair, sofa seats, exits and monitor prompt u
         monitor.center[1] + monitor.height / 2 + 0.23,
       ),
     );
-    assert.equal(nearbyHomeSeat(point(standing(chair.standPosition)), pc.seats), chair);
+    assert.equal(nearbyHomeSeat(point(standing(chair.standPosition)), pc.seats, level), chair);
     assert.equal(
-      nearbyHomeSeat(point(standing([chair.position[0], 0, chair.position[2]])), pc.seats),
+      nearbyHomeSeat(point(standing([chair.position[0], 0, chair.position[2]])), pc.seats, level),
       undefined,
     );
     for (const rig of ["explorer", "base"]) {
       const pose = benchSitPose(chair, rig);
-      assert.equal(nearbyHomeSeat(pose, pc.seats), chair);
+      assert.equal(nearbyHomeSeat(pose, pc.seats, level), chair);
       assert.ok(pose.y > upstairs + PLAYER_VISUAL_DROP);
     }
   }
@@ -74,7 +74,7 @@ test("all four rotations carry the chair, sofa seats, exits and monitor prompt u
 test("the sleeper lies towards the pillow and wakes at a reserved exit after turning the bed", () => {
   const { bed } = homeInteractions(moved("bed", 1));
   check(bed.position, [ox + 2, upstairs, oz - 6]);
-  assert.equal(homeDistance(standing(starter.bed.position), bed.position), Infinity);
+  assert.equal(homeDistance(standing(starter.bed.position), bed.position, level), Infinity);
   for (const [x, z] of [
     [2, -4.5],
     [2, -7.5],
@@ -87,7 +87,7 @@ test("the sleeper lies towards the pillow and wakes at a reserved exit after tur
     const pose = motion.update(6);
     assert.equal(pose.lying && pose.ready, true);
     assert.equal(pose.yaw, Math.PI / 2);
-    assert.ok(homeDistance(Object.values(pose.position), bed.position) < 0.13);
+    assert.ok(homeDistance(Object.values(pose.position), bed.position, level) < 0.13);
     check(Object.values(pose.position), [
       ox + 2.12,
       upstairs + PLAYER_VISUAL_DROP + HOME_BED.top + 0.01,
@@ -127,4 +127,24 @@ test("a pre-upgrade layout resolves all default private interactions", () => {
   assert.deepEqual(legacy.wardrobe, starter.wardrobe);
   assert.deepEqual(legacy.bed.position, starter.bed.position);
   assert.deepEqual(legacy.tv, starter.tv);
+});
+
+test("an upstairs partition blocks bed, chair and TV interactions across rooms", () => {
+  const bed = [ox - 6.9, upstairs, oz - 6.8];
+  const otherSide = [ox - 5.1, upstairs + PLAYER_VISUAL_DROP, oz - 6.8];
+  assert.equal(homeDistance(otherSide, bed, 4), Infinity);
+  assert.ok(homeDistance(standing(bed), bed, 4) < 0.001);
+  const seat = { ...starter.seats[0], position: [ox - 6.25, upstairs, oz - 6.8] };
+  assert.equal(nearbyHomeSeat(point(otherSide), [seat], 4), undefined);
+  assert.equal(nearbyHomeSeat(point(standing(bed)), [seat], 4), seat);
+  const split = homeInteractions({
+    level: 5,
+    placements: BUILTINS.map((p) => {
+      if (p.itemId === "sofa") return { ...p, floor: 1, x: 3.4, z: -7.6, rotation: 1 };
+      if (p.itemId === "tv") return { ...p, floor: 1, x: 7.8, z: -7.6, rotation: 3 };
+      return p;
+    }),
+  });
+  assert.equal(split.tvView, null);
+  assert.equal(split.tvOnSofaFloor, false);
 });

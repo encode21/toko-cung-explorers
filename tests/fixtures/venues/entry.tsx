@@ -2,6 +2,7 @@ import { WorldMap } from "@/ui/minimap/WorldMap";
 import { useGang } from "@/game/gang/store";
 import type { GangData } from "@/game/gang/model";
 import { GameModal } from "@/ui/game-ui/GamePanel";
+import { LandscapeOrientationGuard } from "@/ui/game-ui/LandscapeOrientationGuard";
 import { MountainHud } from "@/ui/hud/MountainHud";
 import { boardHelicopter, landHelicopter, useMountain } from "@/game/mountain/store";
 import { CITY_HELIPAD, MOUNTAIN_HELIPAD, type WorldLocation } from "@/game/mountain/model";
@@ -381,7 +382,8 @@ function showWorkshop(index = 0, driving = false, healthy = false) {
   useMobility.setState({ vehicles: [vehicle], error: "" });
   syncDamage([vehicle]);
   root.render(
-    <div className="game-ui world-viewport" data-game-ui-root>
+    // Keep the viewport mounted when opening Garage. Game UI lives inside it.
+    <div className="world-viewport" data-compact={window.innerHeight < 500}>
       <Canvas
         key={`workshop-${index}-${driving}-${healthy}`}
         camera={{ fov: 53 }}
@@ -408,7 +410,9 @@ function showWorkshop(index = 0, driving = false, healthy = false) {
           </Physics>
         </Suspense>
       </Canvas>
-      <WorkshopHud />
+      <LandscapeOrientationGuard>
+        <WorkshopHud />
+      </LandscapeOrientationGuard>
     </div>,
   );
 }

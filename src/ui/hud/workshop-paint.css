@@ -155,3 +155,17 @@
     padding-block: 5px;
   }
 }
+
+@media (max-height: 365px) {
+  .workshop-screen .garasi-panel .garasi-detail:has(.workshop-body-paint) {
+    padding-block: 4px;
+    gap: 2px;
+  }
+  .workshop-body-paint {
+    gap: 2px;
+  }
+  .workshop-screen .garasi-detail:has(.workshop-body-paint) .workshop-bill {
+    padding-block: 2px;
+    line-height: 1.25;
+  }
+}

@@ -65,7 +65,7 @@ export function useWheelSetup(
   return useWheelSetupState(model, tuning).setup;
 }
 
-// A live preview may show stock wheels mid-download. A still should wait for both parts.
+// Stills and the first garage frame need both downloads to settle, even if one fails.
 export function useWheelSetupState(model: VehicleKind | null, tuning?: VehicleTuning) {
   const choice = model && tuning && supportsRims(model) ? tuning : STOCK_TUNING;
   const { rim, rimColor, caliperColor, brakeKit, height } = choice;
@@ -94,10 +94,10 @@ export function useWheelSetupState(model: VehicleKind | null, tuning?: VehicleTu
       : undefined;
   }, [model, bodyKit, source, brakes, rimColor, caliperColor, height, wheelSizes]);
   const status =
-    rimStatus === "error" || brakeStatus === "error"
-      ? "error"
-      : rimStatus === "ready" && brakeStatus === "ready"
-        ? "ready"
-        : "loading";
+    rimStatus === "loading" || brakeStatus === "loading"
+      ? "loading"
+      : rimStatus === "error" || brakeStatus === "error"
+        ? "error"
+        : "ready";
   return { setup, status };
 }

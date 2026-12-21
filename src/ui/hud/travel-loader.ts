@@ -29,6 +29,7 @@ type Loader = {
   minMs: number;
   phase: TravelPhase;
   mode: "notice" | "request" | "scene";
+  onCancel?: () => void;
 };
 export interface TravelPlace {
   key: string;
@@ -172,6 +173,24 @@ export function beginTravelRequest(title: string, subtitle: string, art: LoaderA
   requestDeadline = setTimeout(() => cancelTravelRequest(loader.id), LOADER_TIMEOUT_MS);
   return loader.id;
 }
+/** Once a private destination takes over, a slow first render must never reveal it early. */
+export function waitForTravelRender(id: number, onCancel: () => void) {
+  if (request?.id !== id) return;
+  clearTimeout(requestDeadline);
+  requestDeadline = setTimeout(() => {
+    if (request?.id !== id) return;
+    request = {
+      ...request,
+      onCancel: () => {
+        if (!travelRequestCurrent(id)) return;
+        cancelTravelRequest(id);
+        onCancel();
+      },
+    };
+    if (current(id)) useLoader.setState({ loader: request });
+  }, LOADER_TIMEOUT_MS);
+}
+
 export function travelRequestCurrent(id: number) {
   return request?.id === id;
 }

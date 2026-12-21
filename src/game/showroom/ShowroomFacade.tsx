@@ -36,7 +36,7 @@ const THEMES: Record<ShowroomVenue["id"], FacadeTheme> = {
       subtitleColor: "#efb6a5",
     },
     stands: [
-      ["cung-velocity", SHOWROOM_MODELS["cung-velocity"].color],
+      ["cung-taycan", SHOWROOM_MODELS["cung-taycan"].color],
       ["cung-raptor", SHOWROOM_MODELS["cung-raptor"].color],
     ],
   },
@@ -162,19 +162,26 @@ const architecturalPanels = (theme: FacadeTheme): AssetPart[] => {
     ]),
     ...(motor
       ? [
-          panel([0, 10.34, 0], [11.88, 3.94, 9.22], "#29323b"),
-          panel([0, 10.34, front - 0.07], [11.74, 3.66, 0.12], "#50616c", "glass"),
-          panel([0, 12.36, 0], [12.18, 0.27, 9.75], dark),
-          panel([0, 12.22, front + 0.05], [12.12, 0.08, 0.12], accentLight, "paint"),
+          // Keep the sales entrance and sidewalk. The upper floor opens onto a full-width window.
+          panel([0, 10.99, -1.64], [width, 5.1, 6.14], dark),
+          panel([0, 10.94, 1.47], [11.7, 4.95, 0.1], "#435562"),
+          panel([0, 8.68, front - 1.51], [width, 0.45, 3.12], metal),
+          panel([0, 13.69, 0], [12.4, 0.56, depth + 0.66], dark),
+          panel([0, 14.08, 0], [12.1, 0.22, depth], metal),
           panel([0, 6.52, front + 0.12], [9.1, 2.13, 0.22], "#10151b"),
-          ...Array.from({ length: 19 }, (_, i) => ({
-            ...panel(
-              [(i - 9) * 0.594, 10.31, front + 0.045],
-              [0.112, 3.74, 0.33],
-              i % 6 === 0 ? coral : metal,
-            ),
-            rz: -0.2,
-          })),
+          panel([0, 9.12, front - 1.55], [6.4, 0.45, 2.76], "#1d252f"),
+          ...[-1, 1].flatMap((side) => [
+            panel([side * 5.86, 11.14, 3.12], [0.28, 4.93, 3.44], metal),
+            panel([side * 3.38, 11.14, front + 0.05], [0.09, 4.9, 0.12], silver),
+            ...Array.from({ length: 4 }, (_, i) => ({
+              ...panel(
+                [side * (4.96 + 0.253 * i), 11.14, front + 0.04],
+                [0.097, 4.65, 0.36],
+                i % 2 ? metal : coral,
+              ),
+              rz: -0.14,
+            })),
+          ]),
           ...[-1, 1].flatMap((side) => [
             panel(
               [0, 6.52 + side * 1.1, front + 0.244],
@@ -266,6 +273,41 @@ function ShowroomSign({ theme }: { theme: FacadeTheme }) {
   );
 }
 
+/** One lightweight display behind the glass, independent of the indoor scene. */
+function SportWindow() {
+  return (
+    <group name="CungMotorSportWindow">
+      <mesh position={[0, 11.16, front + 0.015]}>
+        <planeGeometry args={[11.48, 4.49]} />
+        <meshStandardMaterial color="#aecfdb" transparent opacity={0.15} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 13.36, front + 0.35]}>
+        <boxGeometry args={[12.24, 0.075, 0.06]} />
+        <meshBasicMaterial color="#ffddab" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 9.22, front - 0.154]}>
+        <boxGeometry args={[6.4, 0.055, 0.065]} />
+        <meshBasicMaterial color="#ff704c" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 12.34, front - 1.58]} rotation-x={Math.PI / 2} scale={[1, 0.48, 1]}>
+        <torusGeometry args={[2.6, 0.075, 6, 52]} />
+        <meshBasicMaterial color="#fff3d8" toneMapped={false} />
+      </mesh>
+      <OptionalAsset>
+        <group position={[0, 9.35, front - 1.56]} rotation-y={-1.37} scale={0.92}>
+          <GlbCar model="cung-velocity" color={SHOWROOM_MODELS["cung-velocity"].color} traffic />
+        </group>
+      </OptionalAsset>
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider
+          position={[0, (baseHeight + SHOWROOM_LOT.height) / 2, 0]}
+          args={[width / 2, (SHOWROOM_LOT.height - baseHeight) / 2, depth / 2]}
+        />
+      </RigidBody>
+    </group>
+  );
+}
+
 export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue }) {
   const theme = THEMES[venue.id];
   const panels = useMemo(() => architecturalPanels(theme), [theme]);
@@ -279,9 +321,12 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
     >
       <StyledBatch items={panels} />
       {venue.id === "motor" ? (
-        <group position={[0, 6.52, front + 0.24]}>
-          <MotorWordmark width={9} />
-        </group>
+        <>
+          <SportWindow />
+          <group position={[0, 6.52, front + 0.24]}>
+            <MotorWordmark width={9} />
+          </group>
+        </>
       ) : (
         <>
           <mesh

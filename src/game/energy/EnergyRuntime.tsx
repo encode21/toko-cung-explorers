@@ -130,11 +130,13 @@ function NapPanel({ nap }: { nap: Nap }) {
     const t = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(t);
   }, []);
+  const design = useHomeDesign.getState();
   const offBed =
     !useHome.getState().inside ||
     homeDistance(
       useGame.getState().playerPos,
-      homeInteractions(useHomeDesign.getState()).bed.position,
+      homeInteractions(design).bed.position,
+      design.level,
     ) > 2.6;
   const finished = value >= energy.max && energy.value < energy.max;
   useEffect(() => {

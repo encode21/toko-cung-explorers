@@ -1,0 +1,9 @@
+MOTO by Gianmarco.Caruso1
+https://sketchfab.com/Gianmarco.Caruso1
+https://sketchfab.com/3d-models/moto-230929231f8e44db920c9be0bc55456c
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Adapted from the supplied moto.glb for Toko Cung World. Scaled and
+reoriented, grouped meshes and adjusted materials for paint and trim.
+Separated wheel pivots, added lights and an instrument mount, generated
+standard and reduced Meshopt assets and a dealer render.

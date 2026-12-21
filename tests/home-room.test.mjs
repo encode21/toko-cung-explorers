@@ -9,6 +9,8 @@ import {
   insideHomeBounds,
   nearHomeSpot,
 } from "../src/game/home/model.ts";
+import { insideLoftWall, loftPlan, loftPathBlocked } from "../src/game/home/loft-rooms.ts";
+import { onWall, placementIssue } from "../src/game/home/design.ts";
 import { loftLayout, stairVelocity } from "../src/game/home/loft.ts";
 import { WALK_SPEED, RUN_SPEED, WORLD_GRAVITY } from "../src/game/player/movement.ts";
 
@@ -37,6 +39,35 @@ test("five room footprints and ceilings grow, with wall actions on the current s
   assert.ok(!insideHomeBounds(homeWorld(homeRoom(5).door), homeRoom(1)));
 });
 
+test("upstairs rooms keep the window, hall and clear door swings accessible", () => {
+  const [ox, , oz] = HOME_ORIGIN;
+  const vase = (x, z, floor = 1) => ({ id: "v", itemId: "vase", x, z, floor, rotation: 0 });
+  for (const level of [1, 2, 3, 4, 5]) {
+    const { rooms, y } = loftPlan(level);
+    assert.equal(rooms.length, Math.max(0, level - 3));
+    for (const { door, walls } of rooms) {
+      assert.deepEqual([door.width, door.height], [1.3, 2.7]);
+      const sign = Math.sign(door.x);
+      const point = (x, z) => [ox + x, y + 0.83, oz + z];
+      assert.equal(insideLoftWall(level, point(door.x, door.z)), false);
+      assert.equal(insideLoftWall(level, point(door.x + sign, door.z)), true);
+      assert.equal(insideLoftWall(level, [ox + door.x + sign, 0.83, oz + door.z]), false);
+      assert.ok(insideLoftWall(level, [ox + door.x, y + door.height, oz + door.z]));
+      assert.equal(loftPathBlocked(level, ox + door.x, oz - 3.5, ox + door.x, oz - 6.5), false);
+      assert.equal(loftPathBlocked(level, ox, oz - 3.25, ox + 8.8, oz - 3.25), false);
+      assert.equal(loftPathBlocked(level, ox, oz - 6.8, ox + door.x, oz - 6.8), true);
+      assert.equal(placementIssue(vase(door.x, -7), level, []), "");
+      assert.equal(placementIssue(vase(door.x, door.z, 0), level, []), "");
+      for (const [x, z] of [...walls, [door.x, door.z], [door.x, -5.9], [door.x, -3.1]]) {
+        assert.match(placementIssue(vase(x, z), level, []), /akses jalan/);
+      }
+      const side = sign < 0 ? "left" : "right";
+      assert.ok(placementIssue(onWall("towel", 1, level, side, door.z, 1.5), level, []));
+      assert.equal(placementIssue(onWall("towel", 1, level, side, -7, 1.5), level, []), "");
+    }
+  }
+});
+
 await RAPIER.init();
 for (const level of [4, 5]) {
   for (const hz of [30, 60]) {
@@ -53,6 +84,12 @@ for (const level of [4, 5]) {
       const shape = RAPIER.ColliderDesc;
       const stairs = world.createCollider(shape.convexHull(ramp).setFriction(0.95), stage);
       world.createCollider(shape.cuboid(w / 2, 0.05, d / 2).setTranslation(0, -0.05, 0), stage);
+      for (const {
+        position: [cx, cy, cz],
+        args,
+      } of loftPlan(level).colliders) {
+        world.createCollider(shape.cuboid(...args).setTranslation(cx, loft.y + cy, cz), stage);
+      }
       for (const { args, position, rotation } of colliders) {
         const desc = shape.cuboid(...args).setTranslation(...position);
         if (rotation)

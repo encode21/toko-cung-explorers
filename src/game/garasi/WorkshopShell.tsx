@@ -3,13 +3,12 @@ import { useEffect, useMemo, type RefObject } from "react";
 import { MeshBasicMaterial, TorusGeometry, type Group } from "three";
 import { halfWidth } from "./garage-floor";
 import { OutdoorBatch } from "../world/OutdoorBatch";
-import { rollingShutter, villageView, workshopProps } from "./workshop-art-props";
+import { rollingShutter, workshopProps } from "./workshop-art-props";
 import { workshopSign, workshopTextures } from "./workshop-art-textures";
 
 const fittings = new MeshBasicMaterial({ toneMapped: false });
 const ring = new TorusGeometry(0.38, 0.12, 6, 14);
 const panels = rollingShutter();
-const outside = villageView();
 
 export function WorkshopShell({
   capacity,
@@ -68,15 +67,6 @@ export function WorkshopShell({
       <group ref={shutter} name="Pintu keluar" position={[0, 4.6, 12]}>
         <OutdoorBatch items={panels.metal} shadows={false} />
         <OutdoorBatch items={panels.lit} material={fittings} shadows={false} />
-      </group>
-      <group name="Kampung di luar garasi">
-        <mesh position={[0, 8, 37]} rotation-y={Math.PI}>
-          <planeGeometry args={[76, 26]} />
-          <meshBasicMaterial color="#c6e5f1" toneMapped={false} />
-        </mesh>
-        <OutdoorBatch items={outside.metal} material={fittings} shadows={false} />
-        <OutdoorBatch items={outside.round} shape="round" shadows={false} />
-        <OutdoorBatch items={outside.lit} material={fittings} shape="foliage" shadows={false} />
       </group>
     </group>
   );

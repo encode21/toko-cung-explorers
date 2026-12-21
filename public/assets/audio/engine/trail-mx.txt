@@ -1,0 +1,8 @@
+Motocross field recording by kyles, Freesound #450020
+https://freesound.org/people/kyles/sounds/450020/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Adapted for Trail MX in Toko Cung World. Excerpts from the onboard
+recording were filtered, pitch-aligned, crossfaded and level-matched.
+The 32 kHz mono file contains nine looping RPM bands (the first plays at
+half speed), coast at 8.4 s, throttle release at 9.4 s and a shift at 9.8 s.

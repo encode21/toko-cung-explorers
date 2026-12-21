@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Box, Camera, CarFront, Check } from "lucide-react";
 import { useGarasi } from "@/game/garasi/store";
-import { SHOWROOM_NAME } from "@/game/showroom/layout";
+import { useGame } from "@/state/game-store";
+import { motorFloorAt, SHOWROOM_NAME } from "@/game/showroom/layout";
 import { clearShowroomCatalogFrame, setShowroomCatalogFrame } from "@/game/showroom/catalog-camera";
+import { motorZone } from "@/game/showroom/gallery";
 import { SHOWROOM_EXHIBITS } from "@/game/showroom/models";
 import { showroomVehicles, type VehicleOffer } from "@/game/showroom/catalog";
 import { ojekCommand, useOjek } from "@/game/ojek/store";
@@ -71,7 +73,9 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
   const pending = buying || busy;
   const vehicleView = !gear;
   const exhibit = SHOWROOM_EXHIBITS.find(({ id }) => id === vehicle.id);
-  const live = vehicleView && Boolean(exhibit) && !compact && orbitVehicle !== vehicle.id;
+  const floor = useGame((s) => motorFloorAt(s.playerPos[1]));
+  const onDisplay = exhibit?.floor === floor && !compact;
+  const live = vehicleView && onDisplay && orbitVehicle !== vehicle.id;
 
   useLayoutEffect(() => {
     stage?.parentElement
@@ -290,7 +294,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
                 image={vehicle.image}
               />
             )}
-            {exhibit && !compact && (
+            {onDisplay && (
               <GameButton
                 className="game-button-soft showroom-shop-view"
                 onClick={() => setOrbitVehicle(live ? vehicle.id : null)}
@@ -302,7 +306,10 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
           </div>
           <div className="showroom-shop-sidebar">
             <div className="showroom-shop-top">
-              <strong>{SHOWROOM_NAME}</strong>
+              <strong>
+                {(exhibit && motorZone(exhibit.floor, exhibit.stand)) ?? SHOWROOM_NAME}
+                {exhibit && ` · Lt. ${exhibit.floor}`}
+              </strong>
               {cashBadge}
             </div>
             <section className="showroom-shop-detail" aria-label={vehicle.name}>

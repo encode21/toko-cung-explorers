@@ -2,6 +2,7 @@ import { PLAYER_VISUAL_DROP } from "../world/street-props.ts";
 import { BUILTINS, floorArea, homeAccess, type Placement } from "./design.ts";
 import { HOME_ORIGIN, HOME_COMPUTER, HOME_SCREENS } from "./model.ts";
 import { homeSeats } from "./seats.ts";
+import { loftPathBlocked } from "./loft-rooms.ts";
 
 type Point = [number, number, number];
 type Layout = { placements: readonly Placement[]; level: number };
@@ -30,10 +31,10 @@ function furniturePose({ placements, level }: Layout, id: Builtin) {
 export type FurniturePose = ReturnType<typeof furniturePose>;
 
 /** The player pose is at the capsule centre, whereas all furniture origins are on the floor. */
-export function homeDistance(pos: readonly number[], [x, y, z]: Point) {
-  return Math.abs(pos[1]! - y - PLAYER_VISUAL_DROP) < 1.8
-    ? Math.hypot(pos[0]! - x, pos[2]! - z)
-    : Infinity;
+export function homeDistance(pos: readonly number[], [x, y, z]: Point, level: number) {
+  if (Math.abs(pos[1]! - y - PLAYER_VISUAL_DROP) >= 1.8) return Infinity;
+  if (y > 0 && loftPathBlocked(level, pos[0]!, pos[2]!, x, z)) return Infinity;
+  return Math.hypot(pos[0]! - x, pos[2]! - z);
 }
 
 function interactionLayout(layout: Layout) {
@@ -55,14 +56,17 @@ function interactionLayout(layout: Layout) {
   const sx = focus[0] - screen[0],
     sz = focus[2] - screen[2];
   const sameFloor = tv.position[1] === sofa.position[1];
-  const visible = sameFloor && sx * Math.sin(tv.yaw) + sz * Math.cos(tv.yaw) > 0;
+  const clear =
+    sameFloor &&
+    (!sofa.position[1] || !loftPathBlocked(layout.level, focus[0], focus[2], screen[0], screen[2]));
+  const visible = clear && sx * Math.sin(tv.yaw) + sz * Math.cos(tv.yaw) > 0;
   return {
     bed,
     wardrobe: wardrobe.access[0]!,
     monitor,
     seats: homeSeats(sofa, computer),
     tv: tv.point(0, 0, 0.85),
-    tvOnSofaFloor: sameFloor,
+    tvOnSofaFloor: clear,
     tvView: visible ? { focus, yaw: Math.atan2(sx, sz) } : null,
   };
 }

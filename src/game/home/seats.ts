@@ -1,5 +1,6 @@
 import { PLAYER_VISUAL_DROP, type BenchSpot } from "../world/street-props.ts";
 import { HOME_COMPUTER, HOME_DESK_CHAIR, HOME_SOFA } from "./model.ts";
+import { loftPathBlocked } from "./loft-rooms.ts";
 import type { FurniturePose } from "./interaction-layout.ts";
 
 // Stable IDs are also used by the HUD and the private screen playback controls.
@@ -39,7 +40,11 @@ export function homeSeats(sofa: FurniturePose, computer: FurniturePose): HomeSea
   return seats;
 }
 
-export function nearbyHomeSeat(player: { x: number; y: number; z: number }, seats: HomeSeat[]) {
+export function nearbyHomeSeat(
+  player: { x: number; y: number; z: number },
+  seats: HomeSeat[],
+  level: number,
+) {
   let closest: BenchSpot | undefined;
   let distance = Infinity;
   for (const seat of seats) {
@@ -47,6 +52,7 @@ export function nearbyHomeSeat(player: { x: number; y: number; z: number }, seat
     if (Math.abs(player.y - y - PLAYER_VISUAL_DROP) > 1.8) continue;
     const gap = Math.hypot(player.x - x, player.z - z);
     if (gap >= seat.radius || gap >= distance) continue;
+    if (y > 0 && loftPathBlocked(level, player.x, player.z, x, z)) continue;
     distance = gap;
     closest = seat;
   }

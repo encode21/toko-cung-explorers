@@ -33,7 +33,7 @@ function passageAvailable(direction: Direction, venue = walkVenue) {
     !hud.sheet &&
     !hud.principalPanel &&
     (direction === "exit"
-      ? inVenueRoom(venue, game.playerPos[0], game.playerPos[2])
+      ? inVenueRoom(venue, game.playerPos[0], game.playerPos[2]) && game.playerPos[1] < 2.5
       : useTravelScene.getState().mounted?.art === "kota")
   );
 }

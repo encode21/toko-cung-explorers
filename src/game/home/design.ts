@@ -1,5 +1,6 @@
 import catalog from "./decor.json" with { type: "json" };
 import { HOME_ORIGIN, homeRoom } from "./model.ts";
+import { loftPlan } from "./loft-rooms.ts";
 
 /** Indexed by the quarter turn that points a model's +Z face into the room. */
 export const HOME_WALLS = ["back", "left", "front", "right"] as const;
@@ -136,7 +137,7 @@ function wallIssue(p: Placement, level: number, [width, depth, h]: [number, numb
 
 export function reservedSpace(level: number, floor: 0 | 1): Rect[] {
   const { d, loft } = homeRoom(level);
-  if (floor) return [[8.8, -3.4, 2.4, 2]];
+  if (floor) return loftPlan(level).reserved;
   const protectedAreas = [
     ...(catalog.reserved as Rect[]),
     [-3.6, -d / 2 + 0.75, 1, 1.5] as Rect,

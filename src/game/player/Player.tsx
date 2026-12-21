@@ -36,10 +36,18 @@ import { floodSurfaceAt } from "@/game/weather/flood-surface";
 import { useHomeDesign, changeFloor } from "@/game/home/design-store";
 import { useEditView } from "@/game/home/edit-view";
 import { stairVelocity } from "@/game/home/loft";
-import { HOME_ORIGIN, homeRoom, HOME_SOFA, isHomeRoom } from "@/game/home/model";
+import {
+  ENTRY_RING_RADIUS,
+  HOME_ORIGIN,
+  homeRoom,
+  HOME_SOFA,
+  isHomeRoom,
+  nearHomeSpot,
+} from "@/game/home/model";
 import { nearbyHomeSeat } from "@/game/home/seats";
 import { homeInteractions } from "@/game/home/interaction-layout";
 import { createHomeBedMotion } from "@/game/home/bed-motion";
+import { cancelHomeExitWalk, homeExitWalkSpeed } from "@/game/home/exit-walk";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
@@ -110,7 +118,14 @@ import { KioskCameraFocus } from "./kiosk-camera";
 import { StoreEntryCamera } from "./store-entry-camera";
 import { ShowroomEntryCamera, skipShowroomIntro } from "@/game/showroom/entry-camera";
 import { ShowroomCatalogCamera } from "@/game/showroom/catalog-camera";
-import { isShowroomDoorReturn, isShowroomRoom, isNiagaRoom, venueAt } from "@/game/showroom/layout";
+import {
+  isShowroomDoorReturn,
+  isShowroomRoom,
+  isNiagaRoom,
+  venueAt,
+  MOTOR_STAIRS,
+  onMotorStairs,
+} from "@/game/showroom/layout";
 import { cancelShowroomWalk, showroomWalkSpeed } from "@/game/showroom/passage";
 import { KIOSK } from "@/game/interactions/kiosk";
 import { useKioskView } from "@/game/warung/kiosk-view";
@@ -546,6 +561,7 @@ export function Player() {
       endHomeSleep();
       useControls.getState().consumeJump();
       useControls.getState().setPlayerReady(false);
+      cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
       cancelVehicleBoarding();
@@ -653,6 +669,7 @@ export function Player() {
     // Hold the current pose while the loader covers travel or waits for a destination.
     if (travelBlocksTeleport()) {
       storeEntryCamera.interrupt();
+      cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
       cancelVehicleBoarding();
@@ -753,6 +770,7 @@ export function Player() {
     }
     if (useWorldEditor.getState().mode === "EDITOR") {
       storeEntryCamera.interrupt();
+      cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
       cancelVehicleBoarding();
@@ -768,6 +786,7 @@ export function Player() {
       !useGame.getState().pendingTeleport
     ) {
       storeEntryCamera.interrupt();
+      cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
       cancelVehicleBoarding();
@@ -890,6 +909,7 @@ export function Player() {
       drivingTruck ||
       ridingVehicle
     ) {
+      cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
       cancelVehicleBoarding();
@@ -1904,10 +1924,15 @@ export function Player() {
     // One Rapier support query works on streets, elevated platforms and indoor floors.
     // Exclude people and sensors; contact must be close to the capsule sole, not the jump apex.
     const sole = STAND_Y + 0.075;
+    const motorStairs = gallery?.id === "motor" && onMotorStairs(wp.x, wp.z);
     const floor = world.castRayAndGetNormal(
       new rapier.Ray(wp, { x: 0, y: -1, z: 0 }),
       // The capsule toe touches the landing before the center ray reaches the stair ramp.
-      crater ? STAND_Y + CRATER_SUPPORT_MARGIN : inHome && room.loft ? STAND_Y + 0.2 : sole,
+      crater
+        ? STAND_Y + CRATER_SUPPORT_MARGIN
+        : (inHome && room.loft) || motorStairs
+          ? STAND_Y + 0.2
+          : sole,
       true,
       rapier.QueryFilterFlags.EXCLUDE_SENSORS,
       interactionGroups(1, [0]),
@@ -1921,9 +1946,20 @@ export function Player() {
     // A capsule gains vertical velocity while walking uphill. Compare with the
     // support plane so ramps remain walkable/jumpable instead of playing free-fall.
     const terrain = floor?.collider.parent()?.userData as
-      { mountainTrail?: boolean; homeStairs?: boolean; bromoStairs?: boolean } | undefined;
+      | {
+          mountainTrail?: boolean;
+          homeStairs?: boolean;
+          showroomStairs?: boolean;
+          bromoStairs?: boolean;
+        }
+      | undefined;
+    const stairSupport = terrain?.showroomStairs
+      ? MOTOR_STAIRS
+      : terrain?.homeStairs
+        ? room.loft
+        : null;
     const slopeVelocity =
-      (terrain?.mountainTrail || terrain?.homeStairs) && floor && floor.normal.y > 0.5
+      (terrain?.mountainTrail || stairSupport) && floor && floor.normal.y > 0.5
         ? -(vel.x * floor.normal.x + vel.z * floor.normal.z) / floor.normal.y
         : 0;
     const supportedRiseLimit = terrain?.bromoStairs
@@ -1932,9 +1968,7 @@ export function Player() {
     const grounded =
       !recovering &&
       !!floor &&
-      (floor.timeOfImpact <= sole ||
-        terrain?.homeStairs === true ||
-        terrain?.bromoStairs === true) &&
+      (floor.timeOfImpact <= sole || !!stairSupport || terrain?.bromoStairs === true) &&
       vel.y <= supportedRiseLimit;
     const supportBody = grounded ? floor?.collider.parent() : null;
     const mountainGround = supportBody?.userData as
@@ -1984,9 +2018,10 @@ export function Player() {
     jump.current.wasAirborne = airborne;
 
     const onFoot = grounded && !airborne && !sitting && !swimming;
-    const stairs = onFoot && terrain?.homeStairs ? room.loft : null;
+    const stairs = onFoot ? stairSupport : null;
     const craterDeck = onFoot && terrain?.bromoStairs && floor;
     const guidedWalkSpeed =
+      homeExitWalkSpeed(wp, rawDelta, move, onFoot) ||
       warungEntryWalkSpeed(wp, rawDelta, move, onFoot) ||
       clubDoorWalkSpeed(wp, rawDelta, move, onFoot) ||
       showroomWalkSpeed(wp, rawDelta, move, onFoot) ||
@@ -2315,7 +2350,14 @@ export function Player() {
     // frame, and sleep, the door ring, and "Keluar" all read this store position.
     syncTimer.current += delta;
     const inside = playerInsideStore(p);
-    if (inside !== game.inside || syncTimer.current > 0.15) {
+    // Publish the first footfall inside the ring immediately, even on a quick side approach.
+    const touchedHomeExit =
+      inHome &&
+      onFoot &&
+      !locked &&
+      nearHomeSpot([p.x, p.y, p.z], room.door, ENTRY_RING_RADIUS) &&
+      !nearHomeSpot(game.playerPos, room.door, ENTRY_RING_RADIUS);
+    if (touchedHomeExit || inside !== game.inside || syncTimer.current > 0.15) {
       syncTimer.current = 0;
       useGame
         .getState()
@@ -2344,8 +2386,8 @@ export function Player() {
         }
         return;
       }
-      const seat =
-        sittingBench ?? nearbyHomeSeat(p, homeInteractions(useHomeDesign.getState()).seats);
+      const home = useHomeDesign.getState();
+      const seat = sittingBench ?? nearbyHomeSeat(p, homeInteractions(home).seats, home.level);
       game.setNearby(seat ? { id: seat.id, label: seat.label, kind: "bench" } : null);
       // Rapier interpolates the displayed body between physics ticks. Following
       // the raw translation here makes the close camera run ahead every other frame.
@@ -2448,7 +2490,9 @@ export function Player() {
     // Raise the camera on the uphill side of each flight, keeping it low under the landing.
     const divider = Math.abs(p.x) - 13.22;
     const uphill = divider < 0 ? forward.z : -forward.z;
-    const viewPitch = pitch.current + (clubStairs ? 0.38 * Math.max(0, uphill) : 0);
+    const viewPitch =
+      pitch.current +
+      (clubStairs ? 0.38 * Math.max(0, uphill) : motorStairs ? 0.32 * Math.max(0, forward.z) : 0);
     const ideal = v.ideal;
     let lookAhead = 0;
     if (crater) {
@@ -2580,6 +2624,9 @@ export function Player() {
       focus.x += (guest.x - p.x) * 0.45;
       focus.z += (guest.z - p.z) * 0.45;
     }
+    // Frame the balcony above the cars on approach, easing back to normal past the entrance.
+    if (gallery?.id === "motor" && !motorStairs && p.y < 2.5)
+      focus.y += 0.28 * THREE.MathUtils.smoothstep(p.z - gallery.room.origin[2], 5, 11);
     if (lookAhead) focus.addScaledVector(forward, -lookAhead);
     if (faceStorefront) lookAt.current.copy(focus);
     else lookAt.current.lerp(focus, lookFollow);

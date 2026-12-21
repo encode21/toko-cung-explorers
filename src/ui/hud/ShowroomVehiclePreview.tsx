@@ -28,7 +28,7 @@ import { Helicopter } from "@/game/mountain/Helicopter";
 import type { VehicleAppearance } from "@/game/vehicles/thumbnails";
 import type { PreviewModel } from "@/game/showroom/catalog";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
-import { hasMotorcycleBody } from "@/game/vehicles/motorcycles";
+import { hasIntegratedBikeWheels, hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
 import { VehicleThumbnail } from "./VehicleThumbnail";
 import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
@@ -380,7 +380,7 @@ export function ShowroomVehiclePreview({
   const [x, y, z] = cameraOffset(model);
   const baseYaw = Math.atan2(x, z);
   // The generated front brake sits on +X. Inspect the unobstructed face.
-  const rimSide = model && hasMotorcycleBody(model) && model !== "cung-eclipse" ? -1 : 1;
+  const rimSide = model && hasMotorcycleBody(model) && !hasIntegratedBikeWheels(model) ? -1 : 1;
   const basePitch = Math.atan2(y, Math.hypot(x, z));
   const bodyAngle = bodyAngles[focus];
   const initialView: View = {

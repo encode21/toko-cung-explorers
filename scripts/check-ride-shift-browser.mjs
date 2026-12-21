@@ -249,6 +249,7 @@ try {
   // Test the actual banks on one page so a shared cache cannot silently swap cars.
   const { vehiclePerformance } = await import(moduleUrl(imports["../vehicles/performance.ts"]));
   for (const [model, file, revLimit, shifts, duration, starterOffset] of [
+    ["sport-bike", "trail-mx.wav", 0.1, 3, 10],
     ["cung-eclipse", "ducati-v4r.wav", 0.1, 5, 10],
     ["cung-velocity", "mclaren-spider.wav?v=720s-rev", 0.82, 6, 11.64],
     ["cung-supra", "toyota-supra-mk4.wav?v=jz-revo", 0.9, 5, 13.08],
@@ -300,7 +301,7 @@ try {
             {
               id: model,
               model,
-              kind: model === "cung-eclipse" ? "sporty" : "sport-car",
+              kind: model === "cung-eclipse" || model === "sport-bike" ? "sporty" : "sport-car",
               speed,
               throttle: 1,
               brake: false,
@@ -508,7 +509,7 @@ try {
             {
               id: model,
               model,
-              kind: model === "cung-eclipse" ? "sporty" : "sport-car",
+              kind: model === "cung-eclipse" || model === "sport-bike" ? "sporty" : "sport-car",
               speed:
                 i < 500
                   ? speedLimit * Math.max(0, Math.min(1, (i - 100) / 310))
@@ -597,17 +598,22 @@ try {
       );
       continue;
     }
-    if (model === "cung-eclipse") {
+    if (model === "cung-eclipse" || model === "sport-bike") {
       assert(drive.idle > 0.01 && drive.pulling > 1.5 * drive.idle);
-      assert.deepEqual(played(9.4), [450], "one overrun on throttle release, none on shift");
+      // At 3 m/s only the shorter Trail gearing reaches the lift threshold on the last blip.
+      assert.deepEqual(
+        played(9.4),
+        model === "sport-bike" ? [450, 670] : [450],
+        "one overrun per loaded throttle release, none on shift",
+      );
       assert(
         drive.shots.every(([, offset]) => offset < 10),
-        "no turbo effects on the V4",
+        "no turbo effects on bikes",
       );
       assert.equal(drive.downshifts.length, shifts);
       assert(drive.peak < 1 && drive.muted < 0.0001 && drive.resumed > 0.001);
       console.log(
-        "PASS: Ducati V4 idle, acceleration, shifts through six gears, overrun, mute and exit.",
+        `PASS: ${model} idle, acceleration, shifts through ${shifts + 1} gears, overrun, mute and exit.`,
       );
       continue;
     }

@@ -6,7 +6,11 @@ import { Group, Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { LOW_QUALITY } from "../engine/quality";
 import type { AnimateCar } from "./cars/GlbCar";
 import type { VehiclePart } from "./vehicles";
-import { motorcycleAsset, type MotorcycleModel } from "../vehicles/motorcycles";
+import {
+  hasIntegratedBikeWheels,
+  motorcycleAsset,
+  type MotorcycleModel,
+} from "../vehicles/motorcycles";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { carReflections } from "./cars/car";
 import { makeRims, type WheelSetup } from "./cars/rims";
@@ -44,10 +48,16 @@ function BikeWheel({
         part.material = paint;
       }
     });
-    // The Ducati has equal metal rim diameters but different tyre radii.
     if (rims) {
-      const diameter = source ? 0.512 : p[1] * 1.44;
-      const width = source ? (wheel === 0 ? 0.21 : 0.166) : 0.13;
+      // Match the bead and width of each original rim, not the tyre's outer diameter.
+      const [diameter, width] =
+        model === "sport-bike"
+          ? wheel === 0
+            ? [0.541, 0.088]
+            : [0.599, 0.068]
+          : model === "cung-eclipse"
+            ? [0.512, wheel === 0 ? 0.21 : 0.166]
+            : [p[1] * 1.44, 0.13];
       const rim = rims.mount(hub, diameter, width, false);
       if (!source && !p[0]) rim.rotation.y = Math.PI;
     }
@@ -58,7 +68,7 @@ function BikeWheel({
         rims?.dispose();
       },
     };
-  }, [p, source, setup, wheel]);
+  }, [model, p, source, setup, wheel]);
   useEffect(() => dispose, [dispose]);
   const joint = useMemo<VehiclePart>(() => ({ wheel, p, s: [1, 1, 1], color: "" }), [wheel, p]);
   useFrame(() => {
@@ -87,7 +97,7 @@ export function MotorcycleBody({
   return (
     <group name={`body-${model}`} dispose={null}>
       {setup?.source &&
-        model !== "cung-eclipse" &&
+        !hasIntegratedBikeWheels(model) &&
         VEHICLE_DEFINITIONS[model].wheels.map((_, wheel) => (
           <BikeWheel key={wheel} model={model} setup={setup} wheel={wheel} animate={animate} />
         ))}
@@ -126,7 +136,7 @@ export function MotorcycleBody({
               <VehiclePaint
                 color={color}
                 glossy={glossy}
-                solid={model === "cung-eclipse" || model === "motorcycle"}
+                solid={hasIntegratedBikeWheels(model) || model === "motorcycle"}
               />
             )}
           </mesh>

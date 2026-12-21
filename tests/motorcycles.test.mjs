@@ -8,6 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import {
   MOTORCYCLES,
+  hasIntegratedBikeWheels,
   isMotorcycle,
   motorcycleAsset,
   motorThumbnail,
@@ -64,7 +65,7 @@ test("the dealer and actual game models agree, preserving saved tier IDs", () =>
     assert.equal(config.vehicle_colors[motor.id], motor.color);
     assert.equal(
       motorThumbnail(motor.id),
-      `/assets/vehicles/dealer/${model === "motorcycle" ? "vespa-lx" : motor.id}.png`,
+      `/assets/vehicles/dealer/${{ bebek: "vespa-lx", matic: "matic", touring: "trail-mx" }[motor.id]}.png`,
     );
     assert.equal(VEHICLE_DEFINITIONS[model].seats.length, 2);
     assert.equal(
@@ -81,7 +82,7 @@ test("the dealer and actual game models agree, preserving saved tier IDs", () =>
 test("Blender shells expose paint and lamp meshes and leave wheels to the game", async () => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (const model of [...Object.keys(MOTORCYCLES), "viar"]) {
-    if (model === "cung-eclipse") continue;
+    if (hasIntegratedBikeWheels(model)) continue;
     for (const lite of model === "motorcycle" ? [false, true] : [false]) {
       const file = new URL(`../public${motorcycleAsset(model, lite)}`, import.meta.url);
       const bytes = readFileSync(file);
@@ -97,37 +98,45 @@ test("Blender shells expose paint and lamp meshes and leave wheels to the game",
   }
 });
 
-test("both Panigale meshes keep paint, working lenses and original wheels grounded on their axles", async () => {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const def = VEHICLE_DEFINITIONS["cung-eclipse"];
-  assert.equal(def.seats.length, 2);
-  for (const suffix of ["", "-lite"]) {
-    const file = new URL(
-      `../public/assets/vehicles/motorcycles/ducati-v4r${suffix}.glb`,
-      import.meta.url,
-    );
-    const { scene } = await loader.parseAsync(new Uint8Array(readFileSync(file)).buffer, "");
-    const materials = scene.children.map((p) => p.material?.name);
-    for (const name of ["Paint.cung-eclipse", "Headlight", "TailLight"])
-      assert(materials.includes(name), name);
-    for (const [index, name] of ["RearWheel", "FrontWheel"].entries()) {
-      const hub = scene.getObjectByName(name);
-      assert(hub.children.some((part) => part.material.name === "Rubber"));
-      assert.deepEqual(hub.position.toArray(), def.wheels[index]);
-      assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.005);
-      for (const steer of [-1, -0.5, 0.5, 1]) {
-        const bank = panigaleVisual(88, steer, 0, 1, def.wheels[1][2] - def.wheels[0][2]);
-        scene.position.y = bank.lift;
-        scene.rotation.set(bank.pitch, 0, bank.roll, "YXZ");
-        scene.updateMatrixWorld(true);
-        assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.006, name);
-      }
-      scene.position.y = 0;
-      scene.rotation.set(0, 0, 0);
-      scene.updateMatrixWorld(true);
-    }
-  }
+test("Trail MX clears the raised shop parking pad when driving away", () => {
+  const { centerY, half } = VEHICLE_DEFINITIONS["sport-bike"].collision;
+  assert.ok(centerY - half[1] >= 0.2);
 });
+
+for (const model of ["sport-bike", "cung-eclipse"]) {
+  test(`${model} keeps paint, working lenses and original wheels grounded on both LODs`, async () => {
+    assert(hasIntegratedBikeWheels(model));
+    assert.notEqual(motorcycleAsset(model, false), motorcycleAsset(model, true));
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const def = VEHICLE_DEFINITIONS[model];
+    assert.equal(def.seats.length, 2);
+    for (const lite of [false, true]) {
+      const file = new URL(`../public${motorcycleAsset(model, lite)}`, import.meta.url);
+      const { scene } = await loader.parseAsync(new Uint8Array(readFileSync(file)).buffer, "");
+      const materials = scene.children.map((p) => p.material?.name);
+      for (const name of [`Paint.${model}`, "Headlight", "TailLight"])
+        assert(materials.includes(name), name);
+      for (const [index, name] of ["RearWheel", "FrontWheel"].entries()) {
+        const hub = scene.children.find((part) => part.name === name);
+        assert(hub.children.some((part) => part.material.name === "Wheel"));
+        assert(hub.children.some((part) => part.material.name === "Rubber"));
+        assert.deepEqual(hub.position.toArray(), def.wheels[index]);
+        assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.005);
+        if (model !== "cung-eclipse") continue;
+        for (const steer of [-1, -0.5, 0.5, 1]) {
+          const bank = panigaleVisual(88, steer, 0, 1, def.wheels[1][2] - def.wheels[0][2]);
+          scene.position.y = bank.lift;
+          scene.rotation.set(bank.pitch, 0, bank.roll, "YXZ");
+          scene.updateMatrixWorld(true);
+          assert(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.006, name);
+        }
+        scene.position.y = 0;
+        scene.rotation.set(0, 0, 0);
+        scene.updateMatrixWorld(true);
+      }
+    }
+  });
+}
 
 test("bike bodies have animated wheels, no duplicate parked rider, and finite geometry", () => {
   for (const model of Object.keys(MOTORCYCLES)) {
@@ -135,7 +144,7 @@ test("bike bodies have animated wheels, no duplicate parked rider, and finite ge
     assert(!parts.some((p) => p.npc));
     assert.deepEqual(
       [...new Set(parts.filter((p) => p.wheel !== undefined).map((p) => p.wheel))].sort(),
-      model === "cung-eclipse" ? [] : [0, 1],
+      hasIntegratedBikeWheels(model) ? [] : [0, 1],
     );
     assert(
       parts.every(

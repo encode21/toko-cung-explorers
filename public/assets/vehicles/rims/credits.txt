@@ -98,3 +98,99 @@ Changes: Aligned a single wheel to +X, adjusted depth and simplified the geometr
 
 love.glb / love.webp
 Love — 3D model built for Toko Cung World from the supplied wheel reference. Five open heart spokes with polished faces, a paintable pink barrel and hub, four recessed lugs and a black center cap. Thumbnail rendered from the same model.
+
+advan-oni-2.glb / advan-oni-2.webp
+Advan Racing Oni 2
+Author: Wilbruh (https://sketchfab.com/mirz1911)
+Source: https://sketchfab.com/3d-models/advan-racing-oni-2-3f388acc47b24cf1979d7fcc46bbcebc
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: advan_racing_oni_2.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. The thumbnail is a new render of the adapted rim.
+
+enkei-rs05rr.glb / enkei-rs05rr.webp
+Enkei RS05RR
+Author: blakebella (https://sketchfab.com/blakebella)
+Source: https://sketchfab.com/3d-models/enkei-rs05rr-d44aef888c504e6b959804171adfbf4f
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: enkei_rs05rr.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Excluded tyre and rotor. Optimized dense geometry. The thumbnail is a new render of the adapted rim.
+
+enkei-rpf1.glb / enkei-rpf1.webp
+Enkie Rpf1
+Author: arafetsg (https://sketchfab.com/arafetsg)
+Source: https://sketchfab.com/3d-models/enkie-rpf1-43182083d4134e918a81f115905d5483
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: enkie_rpf1.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Excluded tyre, brake disc and caliper. Removed the rectangular decal to expose the original solid black center cap. The thumbnail is a new render of the adapted rim.
+
+hrs-original.glb / hrs-original.webp
+HRS Wheels (original design)
+Author: Yudha Mfr (https://sketchfab.com/yudhamfr)
+Source: https://sketchfab.com/3d-models/hrs-wheels-original-design-3bf26e3126a04b93a3e965723f4f5cd5
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: hrs_wheels_original_design.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Optimized dense geometry. The thumbnail is a new render of the adapted rim.
+
+melber-kreuzspeiche.glb / melber-kreuzspeiche.webp
+Melber Kreuzspeiche (KBA 41795)
+Author: rtrule (https://sketchfab.com/rtrl)
+Source: https://sketchfab.com/3d-models/melber-kreuzspeiche-kba-41795-fbb1b6cdcff54712824a0d740266f88c
+License: CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+User-provided file: melber_kreuzspeiche_kba_41795.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Optimized dense geometry. The thumbnail is a new render of the adapted rim.
+
+volk-ce28.glb / volk-ce28.webp
+Nankang Volk ce28
+Author: Aslan (https://sketchfab.com/Aslan_)
+Source: https://sketchfab.com/3d-models/nankang-volk-ce28-774ae8ee94864e6ca09e06b2af777bfd
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: nankang_volk_ce28.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Excluded tyre. The thumbnail is a new render of the adapted rim.
+
+rays-57cr.glb / rays-57cr.webp
+Rays Gramlights 57CR
+Author: ilvskf (https://sketchfab.com/ilvskf)
+Source: https://sketchfab.com/3d-models/rays-gramlights-57cr-47063c38bdaa46ebaf2d2af2079c7118
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: rays_gramlights_57cr.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Optimized dense geometry. The thumbnail is a new render of the adapted rim.
+
+spoon-sw388.glb / spoon-sw388.webp
+Spoon SW388 (Low&High Poly)
+Author: Martin Trafas (https://sketchfab.com/Bexxie)
+Source: https://sketchfab.com/3d-models/spoon-sw388-lowhigh-poly-069b86d4b4a2492e92eb3349805479f9
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: spoon_sw388_lowhigh_poly.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Used HighPolySpoon without the low-poly copy, tyres or stand. The thumbnail is a new render of the adapted rim.
+
+veilside-andrew.glb / veilside-andrew.webp
+Veilside Andrew Racing Evo V
+Author: maure (https://sketchfab.com/maure)
+Source: https://sketchfab.com/3d-models/veilside-andrew-racing-evo-v-c0cc5e2fdfaa46f8aefac6dc7b770cdf
+License: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+User-provided file: veilside_andrew_racing_evo_v.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Separated the rim from the tyre and brake assembly. Adapted rim and preview under the same CC BY-NC-SA 4.0 license. The thumbnail is a new render of the adapted rim.
+
+work-meister-l1.glb / work-meister-l1.webp
+Meister L1 3P
+Author: Wilbruh (https://sketchfab.com/mirz1911)
+Source: https://sketchfab.com/3d-models/meister-l1-3p-b4d1f40355b745049fe5990674b5910e
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: meister_l1_3p.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. The thumbnail is a new render of the adapted rim.
+
+hsr-rfg-arb.glb / hsr-rfg-arb.webp
+HSR Wheel RFG ARB
+Author: the 86 guy (https://sketchfab.com/the_86_guy)
+Source: https://sketchfab.com/3d-models/hsr-wheel-rfg-arb-41ba7e8cbd7a4103afb082fa7be1f541
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+User-provided file: hsr_wheel_rfg_arb.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Optimized dense geometry. The thumbnail is a new render of the adapted rim.
+
+work-crag-s1j.glb / work-crag-s1j.webp
+WORK Crag S1J
+Author: maure (https://sketchfab.com/maure)
+Source: https://sketchfab.com/3d-models/work-crag-s1j-fa77232803e247428268e2a1026e4db2
+License: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+User-provided file: work_crag_s1j.glb
+Changes: Aligned one rim to +X and fitted its depth to the game axle. Retained source finishes and embedded textures with optional recoloring. Excluded tyre and brake assembly. Adapted rim and preview under the same CC BY-NC-SA 4.0 license. The thumbnail is a new render of the adapted rim.

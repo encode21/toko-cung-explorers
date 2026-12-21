@@ -20,7 +20,7 @@ export function homeContextActions(): ContextAction[] {
   const priorityStep =
     prolog?.version === 2 && !prolog.completedAt && PROLOG_HOME_PRIORITY_STEPS.has(prolog.step);
   const actions: ContextAction[] = [];
-  const wardrobeDistance = homeDistance(pos, wardrobe);
+  const wardrobeDistance = homeDistance(pos, wardrobe, design.level);
   if (wardrobeDistance <= 1.65)
     actions.push({
       id: "home:wardrobe",
@@ -31,7 +31,7 @@ export function homeContextActions(): ContextAction[] {
       busy: false,
       execute: () => useHud.getState().setSheet("appearance"),
     });
-  const tvDistance = homeDistance(pos, tv);
+  const tvDistance = homeDistance(pos, tv, design.level);
   if (tvDistance <= 1.5)
     actions.push({
       id: "home:tv",

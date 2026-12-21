@@ -62,6 +62,7 @@ function TunedBatch({ items, animate, glossy, setup }: BatchProps & { setup: Whe
       const brake = fallback?.mount(pivot, diameter) ?? new Group();
       brake.position.copy(pivot.position);
       upgrade?.mount(pivot, brake, diameter, 0.238);
+      rims?.insetBrakes(pivot, brake, 0.238);
       brake.name = "gt-caliper-" + wheel;
       const part: VehiclePart = { p, wheel, s: [1, 1, 1], color: "" };
       // Keep the stock spokes in hub-local coordinates, so turning and

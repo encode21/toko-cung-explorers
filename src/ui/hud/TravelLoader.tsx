@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { GameButton } from "@/ui/game-ui/GamePanel";
 import { LOADER_TIPS, useLoader } from "./travel-loader";
 import { HomeTravelLoader } from "./HomeTravelLoader";
 import { TollTunnel } from "./TollTunnel";
@@ -77,7 +78,11 @@ export function TravelLoader() {
       tabIndex={-1}
       aria-label={home ? "Masuk rumah" : "Perpindahan lokasi"}
       onKeyDown={(event) => {
-        if (event.key === "Tab") event.preventDefault();
+        if (event.key === "Tab") {
+          event.preventDefault();
+          screen.current?.querySelector("button")?.focus();
+        }
+        if (event.key === "Escape") loader.onCancel?.();
         event.stopPropagation();
       }}
     >
@@ -117,6 +122,13 @@ export function TravelLoader() {
             <strong>{loader.title}</strong>
             <span>{status}</span>
           </div>
+          {loader.onCancel && (
+            <div className="game-light travel-loader-cancel">
+              <GameButton className="game-button-soft" onClick={loader.onCancel}>
+                Kembali ke Kampung
+              </GameButton>
+            </div>
+          )}
           <div className="travel-loader-bar" aria-hidden="true">
             <i />
           </div>

@@ -6,9 +6,7 @@ import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { useGame } from "@/state/game-store";
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
 import { currentWeather } from "@/game/weather/store";
-
-const ENTER_R = 0.9,
-  REARM_R = 1.8;
+import { ENTRY_RING_RADIUS } from "./model";
 
 /**
  * GTA-style yellow ground marker: walking into it triggers `onEnter` once; it re-arms after
@@ -19,6 +17,7 @@ export function EntryRing({
   label,
   onEnter,
   canEnter,
+  rearmRadius = 1.8,
   groundY = 0,
   labelMinCameraDistance = 0,
   localPlayer,
@@ -27,6 +26,7 @@ export function EntryRing({
   label: string;
   onEnter?: () => unknown;
   canEnter?: () => boolean;
+  rearmRadius?: number;
   groundY?: number;
   labelMinCameraDistance?: number;
   /** Indoor previews have a floor-relative avatar independent of the outdoor player. */
@@ -81,9 +81,9 @@ export function EntryRing({
       armed.current = false;
       return;
     }
-    if (d > REARM_R) armed.current = true;
+    if (d > rearmRadius) armed.current = true;
     else if (
-      d < ENTER_R &&
+      d < ENTRY_RING_RADIUS &&
       (localPlayer || Math.abs(game.playerPos[1] - groundY - 0.83) < 1.5) &&
       armed.current &&
       (!canEnter || canEnter())

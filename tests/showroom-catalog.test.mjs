@@ -105,10 +105,14 @@ test("the ojek upgrade uses the server quote and stays separate from Ducati owne
   assert.equal(choices[0].id, "matic");
   assert.ok(choices[0].owned);
   assert.ok(choices.find((v) => v.id === "bebek").blocked);
-  const sport = choices.find((v) => v.id === "touring");
-  assert.equal(sport.item.price, 300);
-  assert.equal(sport.blocked, undefined);
-  assert.equal(sport.replaces, "PCX");
+  const trail = choices.find((v) => v.id === "touring");
+  assert.equal(trail.model, "sport-bike");
+  assert.equal(trail.name, "Trail MX");
+  assert.equal(trail.category, "Motor trail");
+  assert.equal(trail.image, "/assets/vehicles/dealer/trail-mx.png");
+  assert.equal(trail.item.price, 300);
+  assert.equal(trail.blocked, undefined);
+  assert.equal(trail.replaces, "PCX");
   const ducati = choices.find((v) => v.id === "cung-eclipse");
   assert.equal(ducati.kind, "showroom");
   assert.equal(ducati.name, "Ducati Panigale V4 R");

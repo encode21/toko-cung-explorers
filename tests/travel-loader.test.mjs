@@ -15,6 +15,7 @@ import {
   stopTravelRuntime,
   travelBlocksTeleport,
   travelRequestCurrent,
+  waitForTravelRender,
   useLoader,
   useTravelScene,
 } from "../src/ui/hud/travel-loader.ts";
@@ -107,7 +108,12 @@ test("private garage waits for the collection, then reuses Kampung and waits for
   startTravelRuntime(gang);
   markLocationReady(gang.key);
   const ticket = beginTravelRequest("Masuk garasi", "", "garasi");
-  tick(1400);
+  waitForTravelRender(ticket, () => assert.fail("slow downloads should not cause an exit"));
+  tick(LOADER_TIMEOUT_MS - 1);
+  assert.equal(loader().onCancel, undefined);
+  tick(LOADER_TIMEOUT_MS);
+  assert.equal(typeof loader().onCancel, "function");
+  assert.equal(travelRequestCurrent(ticket), true);
   assert.equal(gameUiBlocked(), true);
   assert.equal(mounted(), gang);
   finishTravelRequest(ticket);
@@ -126,6 +132,28 @@ test("private garage waits for the collection, then reuses Kampung and waits for
   assert.equal(travelBlocksTeleport(), false);
   sceneRendered(id, gang.key, false);
   tick(1);
+  assert.equal(loader(), null);
+});
+
+test("a stalled private render can be cancelled without affecting a later request", (t) => {
+  const tick = clock(t);
+  let exits = 0;
+  const ticket = beginTravelRequest("Masuk garasi", "", "garasi");
+  waitForTravelRender(ticket, () => exits++);
+  tick(LOADER_TIMEOUT_MS);
+  const cancel = loader().onCancel;
+  cancel();
+  assert.equal(exits, 1);
+  assert.equal(loader(), null);
+  assert.equal(gameUiBlocked(), false);
+
+  const next = beginTravelRequest("Masuk Warung", "", "warung");
+  waitForTravelRender(ticket, () => assert.fail("stale ticket"));
+  cancel();
+  finishTravelRequest(ticket);
+  assert.equal(exits, 1);
+  assert.equal(travelRequestCurrent(next), true);
+  tick(LOADER_TIMEOUT_MS);
   assert.equal(loader(), null);
 });
 

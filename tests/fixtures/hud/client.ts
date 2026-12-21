@@ -34,6 +34,13 @@ export async function worldRequest(operation: string, data: any) {
         locked: true,
       },
     };
+  if (operation === "garasi" && w.ojekServer && data.action === "read") {
+    const { motor, hasWarung, cash } = w.ojekServer.ojek;
+    return {
+      catalog: { car: [], paint: [], jacket: [], helmet: [] },
+      garasi: { motor, hasWarung, cash, owned: [] },
+    };
+  }
   if (operation === "ojek" && w.ojekTransport) return w.ojekTransport(data);
   if (operation === "daily-login" || operation === "daily-login-claim") {
     if (w.loginTransport) return w.loginTransport(operation);

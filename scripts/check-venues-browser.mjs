@@ -476,6 +476,36 @@ try {
   };
   const paint = page.getByRole("button", { name: "Bayar & cat" });
   const close = page.getByRole("button", { name: /Keluar Bengkel Jaya/ });
+  const checkWorkshopHeader = async () => {
+    const exit = await close.boundingBox();
+    const services = await page.locator(".workshop-services").boundingBox();
+    const detail = await page.locator(".workshop-screen .garasi-detail").boundingBox();
+    const brand = await page.locator(".workshop-brand").boundingBox();
+    assert(exit.width >= 44 && exit.height >= 44 && exit.x + exit.width <= services.x);
+    assert(brand.x + brand.width <= exit.x, "vehicle name leaves room for the exit");
+    assert(
+      Math.abs(exit.y + exit.height / 2 - (services.y + services.height / 2)) < 1,
+      "exit and services share a row",
+    );
+    const header = await page.locator(".workshop-header").boundingBox();
+    const preview = await page.locator(".workshop-screen .garasi-panel").evaluate((panel) => {
+      const style = getComputedStyle(panel);
+      return {
+        gap: parseFloat(style.columnGap),
+        bottom: panel.getBoundingClientRect().bottom - parseFloat(style.paddingBottom),
+      };
+    });
+    assert(
+      Math.abs(detail.y - header.y - header.height - preview.gap) < 1,
+      "detail starts one gap below the header",
+    );
+    assert(
+      Math.abs(detail.y + detail.height - preview.bottom) < 1,
+      "detail fills the available height even for a healthy vehicle",
+    );
+    assert(Math.abs(services.x - detail.x) < 1, "services align with the detail card");
+    assert(Math.abs(services.width - detail.width) < 1, "services match the detail card width");
+  };
   const parked = () =>
     page.waitForFunction(
       () => window.serviceTest.phase === "parked" && window.serviceTest.shutter === 1,
@@ -517,8 +547,10 @@ try {
     assert(state.dented && state.depth < 0.1);
     assert.equal(await page.locator(".workshop-bill b").textContent(), "Rp75.000");
     assert(await page.locator(".garasi-panel").evaluate((el) => el.scrollWidth === el.clientWidth));
+    await checkWorkshopHeader();
     await shot("biaya-" + width);
     await chooseWorkshop("Ganti warna");
+    await checkWorkshopHeader();
     await chooseWorkshop("Biru Langit");
     assert.equal(await page.locator(".workshop-bill b").textContent(), "Rp15.000");
     assert(
@@ -600,6 +632,17 @@ try {
     await page.waitForFunction(() => window.serviceTest.vehicle.paintId === "biru-langit");
     await savedColor.click();
     assert.equal(await page.locator(".workshop-bill b").textContent(), "Gratis");
+    if (index) {
+      await page.setViewportSize({ width: 568, height: 320 });
+      await checkWorkshopHeader();
+      assert(
+        await page
+          .locator(".garasi-detail")
+          .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+        "saved RGB swatches and paint actions fit on short screens",
+      );
+      await page.setViewportSize({ width, height: 390 });
+    }
     await chooseWorkshop("Batal");
     console.log(
       "PASS paint preview, white, RGB purchase, cancellation, stock reset and free reuse",
@@ -624,9 +667,6 @@ try {
     const start = await track.locator("button").first().boundingBox();
     const edge = await page.locator(".workshop-track").boundingBox();
     assert(Math.abs(start.x - edge.x) <= 1, "Bawaan starts at the left edge");
-    const exit = await close.boundingBox();
-    const services = await page.locator(".workshop-services").boundingBox();
-    assert(exit.width >= 44 && exit.height >= 44 && exit.x + exit.width <= services.x);
     assert.equal(await page.locator(".workshop-screen .vehicle-collection-close").count(), 0);
     if (index) await swipeLeft({ ...box, width: box.width - 55 });
     else {
@@ -636,13 +676,31 @@ try {
       await page.mouse.up();
     }
     await prev.waitFor();
-    if (await next.isVisible()) await next.click();
-    await next.waitFor({ state: "hidden" });
+    // The longer rail takes several clicks. Disable smooth scrolling while
+    // testing pagination so the next click cannot interrupt the last page.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const browseToEdge = async (arrow) => {
+      const remaining = () =>
+        track.evaluate(
+          (el, forward) =>
+            forward ? el.scrollWidth - el.clientWidth - el.scrollLeft : el.scrollLeft,
+          arrow === next,
+        );
+      let distance = await remaining();
+      while (distance > 1) {
+        await arrow.click();
+        const after = await remaining();
+        assert(after < distance, "arrow advances the rim catalog");
+        distance = after;
+      }
+      await arrow.waitFor({ state: "hidden" });
+    };
+    await browseToEdge(next);
     assert(await prev.isVisible());
     const end = await track.locator("button").last().boundingBox();
     assert(Math.abs(end.x + end.width - edge.x - edge.width) <= 1);
-    await prev.click();
-    await prev.waitFor({ state: "hidden" });
+    await browseToEdge(prev);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     assert(await next.isVisible());
     assert.equal(await page.locator(".workshop-model b").textContent(), "Velg bawaan");
     const rimReady = page.locator('[data-rim-status="ready"]');
@@ -663,7 +721,7 @@ try {
       await rimReady.waitFor();
       assert.equal(await page.locator(".workshop-model b").textContent(), name);
     }
-    const installed = index ? "bbs-rims" : "advan-gt";
+    const installed = index ? "work-crag-s1j" : "work-meister-l1";
     // Start with a different model to exercise reset on model changes.
     await chooseWorkshop("Work VS-XX");
     await rimReady.waitFor();
@@ -717,6 +775,7 @@ try {
     );
     await shot("velg-" + width);
     const checkRimLayout = async () => {
+      await checkWorkshopHeader();
       const fits = await page.locator(".garasi-detail").evaluate((el) => {
         const buttons = [...document.querySelectorAll(".workshop-rims button")];
         return (
@@ -764,6 +823,7 @@ try {
     await page.waitForTimeout(650);
     await shot("mobil-" + width);
     await chooseWorkshop("Suspensi");
+    await checkWorkshopHeader();
     const slider = page.getByRole("slider", { name: "Tinggi suspensi" });
     await chooseWorkshop("Tinggi");
     assert.equal(await slider.inputValue(), "8");
@@ -898,6 +958,7 @@ try {
   await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
   await page.evaluate(() => window.driveToWorkshop());
   await page.getByText("Kondisi baik").waitFor();
+  await checkWorkshopHeader();
   assert.equal(await pay.count(), 0);
   await chooseWorkshop("Ganti warna");
   await chooseWorkshop("Hitam Doff");

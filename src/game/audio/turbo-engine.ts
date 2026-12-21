@@ -1,7 +1,7 @@
 import type { RideGearbox } from "./ride-engine-params";
 
 // The first 10 s are common to all banks: nine seamless bands, coast,
-// rev (overrun on the V4), and shift. Additional cues are specific to each recording.
+// rev (overrun on bikes), and shift. Additional cues are specific to each recording.
 const STARTS = [0, 1.5, 2.3, 2.8, 3.8, 4.8, 5.8, 6.8, 7.8] as const;
 interface EngineProfile {
   url: string;
@@ -69,6 +69,17 @@ export const rx7 = multiBandEngine({
   turbo: { limit: 0.92, rise: 2.65, delay: 0.108 },
   coast: 0.44,
   starter: { offset: 11.64, end: 13.67 },
+});
+
+// Trail MX: the dirt bike recording spans nine pulse rates. The first
+// slot stores three seconds of idle at twice the playback speed.
+export const trailMx = multiBandEngine({
+  url: "/assets/audio/engine/trail-mx.wav",
+  hz: [56 / 3, 25, 32, 36, 43, 51, 59, 67, 49 / 0.6],
+  idleRate: (t) => 0.5 + 0.004 * Math.sin(1.83 * t) + 0.002 * Math.sin(3.17 * t),
+  sweep: 76,
+  coast: 0.39,
+  coastHz: 45,
 });
 
 // Twin Pulse: each cycle spans two crank revolutions. The synthesized
@@ -383,7 +394,7 @@ function recordedVoice(
           : 0;
       const pitch = mix.rate + (profile.turbo ? 42 : 10) * blip - 17 * cut;
       const roll = unit((box.rpm - 0.16) / 0.38);
-      // Retain the pitched exhaust on the V4 during engine braking.
+      // Retain the pitched exhaust on bikes during engine braking.
       const trail = (1 - roll * (profile.turbo ? 0.85 : 0.67)) * mix.coast;
       const attack = holding ? unit((t - lastRev) / 0.37) : 1;
       const limiting =

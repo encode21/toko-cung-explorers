@@ -114,7 +114,7 @@ export function GarageScene({
   }, -2);
   return (
     <>
-      <color attach="background" args={["#f5dcaf"]} />
+      <color attach="background" args={["#ffffff"]} />
       <WorkshopShell capacity={capacity} shutter={shutter} owner={owner} />
       {showExit && (
         <Suspense fallback={null}>

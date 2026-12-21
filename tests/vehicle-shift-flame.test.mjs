@@ -14,6 +14,7 @@ import {
 } from "../src/game/audio/ride-engine-params.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { EXHAUST_TIPS, exhaustTipsFor } from "../src/game/vehicles/exhaust-tips.ts";
+import { hasIntegratedBikeWheels } from "../src/game/vehicles/motorcycles.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
 
 // Execute the production components without WebGL. A gearbox-only test cannot
@@ -63,6 +64,7 @@ const { Hardtop } = component("bromo/Hardtop", {
 const { VehicleModel } = component("traffic/VehicleModel", {
   ShiftFlame,
   exhaustTipsFor,
+  hasIntegratedBikeWheels,
   VEHICLE_DEFINITIONS,
   rideSpeedLimit,
   Quaternion,

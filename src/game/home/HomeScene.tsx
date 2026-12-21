@@ -7,6 +7,7 @@ import { useGame } from "@/state/game-store";
 import { useProlog } from "@/game/prolog/store";
 import {
   canLeaveHome,
+  ENTRY_RING_RADIUS,
   HOME_ORIGIN,
   homeRoom,
   HOME_SPOTS,
@@ -15,12 +16,14 @@ import {
 } from "./model";
 import { leaveHome, useHome } from "./store";
 import { EntryRing } from "./EntryRing";
+import { startHomeExitWalk, cancelHomeExitWalk } from "./exit-walk";
 import { HomeBox } from "./HomeFurniture";
 import { HomeMountainYard } from "./HomeMountainYard";
 import { useHomeDesign } from "./design-store";
 import { homeItem } from "./design";
 import { HomeFloor } from "./HomeFloor";
 import { HomeMezzanine } from "./HomeMezzanine";
+import { HomeLoftRooms } from "./HomeLoftRooms";
 import { HomePlacements } from "./HomePlacements";
 
 const [doorX] = HOME_SPOTS.door;
@@ -115,7 +118,10 @@ function HomeExitDoor({ room, editing }: { room: HomeRoom; editing: boolean }) {
       );
       if (backdrop.current) backdrop.current.visible = Math.abs(hinge.current.rotation.y) > 0.04;
     }
-    if (shouldOpen && !leaving && crossing && localZ > frontZ + 0.35) void leaveHome();
+    if (shouldOpen && !leaving && crossing && localZ > frontZ + 0.35) {
+      cancelHomeExitWalk();
+      void leaveHome();
+    }
   });
 
   return (
@@ -400,7 +406,8 @@ function FloorTrim({ w, d }: HomeRoom) {
 }
 
 export function HomeScene() {
-  const room = useHomeDesign((s) => homeRoom(s.level));
+  const level = useHomeDesign((s) => s.level);
+  const room = homeRoom(level);
   const editing = useHomeDesign((s) => s.editing);
   const wall = useHomeDesign((s) => s.previewWall ?? s.wall);
   const paint = wall === "plaster" ? undefined : homeItem(wall)?.color;
@@ -416,8 +423,11 @@ export function HomeScene() {
     <>
       {exitAllowed && !editing && (
         <EntryRing
+          key={d}
           position={[HOME_ORIGIN[0] + doorX, 0, HOME_ORIGIN[2] + room.door[1]]}
+          rearmRadius={ENTRY_RING_RADIUS}
           label="Keluar rumah"
+          onEnter={startHomeExitWalk}
         />
       )}
       <group position={HOME_ORIGIN} name="HomeScene">
@@ -426,6 +436,7 @@ export function HomeScene() {
         <FloorTrim {...room} />
         <HomeFloor room={room} flooring={flooring} />
         {loft && <HomeMezzanine key={`loft-${w}`} w={w} d={d} loft={loft} />}
+        {loft && <HomeLoftRooms key={level} level={level} color={paint ?? PLASTER} />}
         <Ceiling {...room} />
         <group name="HomeWall-back" position={[0, 0, backZ]}>
           <BackWall w={w} h={loft?.y ?? h} color={paint ?? PLASTER} windowOpen={windowOpen} />

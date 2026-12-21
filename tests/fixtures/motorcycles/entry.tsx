@@ -3,10 +3,11 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas } from "@react-three/fiber";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
-import { MOTORCYCLES, type MotorcycleModel } from "@/game/vehicles/motorcycles";
+import { MOTORCYCLES, motorThumbnail, type MotorcycleModel } from "@/game/vehicles/motorcycles";
 
 const qa = {
   catalog: MOTORCYCLES,
+  thumbnail: motorThumbnail,
   model: (_model: MotorcycleModel) => {},
   current: "motorcycle" as MotorcycleModel,
   ready: () => false,

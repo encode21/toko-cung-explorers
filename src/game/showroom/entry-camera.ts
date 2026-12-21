@@ -60,7 +60,11 @@ export class ShowroomEntryCamera {
       roomY + 3.38 - push * 1.12,
       roomZ + SHOWROOM_ROOM.halfDepth - 0.25 - push * 5.65,
     );
-    this.target.set(roomX + MathUtils.lerp(-2.8, 4.45, pan), roomY + 1.63, roomZ + 1.5);
+    this.target.set(
+      roomX + MathUtils.lerp(-2.8, 4.45, pan),
+      roomY + MathUtils.lerp(4.55, 2.1, push),
+      roomZ - 1.5,
+    );
     this.look.lookAt(this.position, this.target, camera.up);
     this.rotation.setFromRotationMatrix(this.look);
 

@@ -2,6 +2,7 @@ import type { PrologData, PrologStep } from "../prolog/types.ts";
 
 /** Rumah (F5): one private interior per client, off-grid like the warung (3000) and gang (6000) scenes. */
 export const HOME_ORIGIN: [number, number, number] = [9000, 0, 3000];
+export const ENTRY_RING_RADIUS = 0.9;
 export const HOME_BED = { halfWidth: 1, halfDepth: 1.1, top: 0.6 };
 export const HOME_WARDROBE = {
   width: 1.72,

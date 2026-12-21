@@ -62,8 +62,8 @@ export function PlayerNameBadge({
   subtitle?: string;
 }) {
   const videoVenue = useClub((s) => s.inside);
-  const photoActive = useHud((s) => s.sheet === "camera");
-  if (photoActive) return null;
+  const hideBadge = useHud((s) => s.sheet === "camera" || s.sheet === "showroom");
+  if (hideBadge) return null;
   const characters = Array.from(name.replace(/\s+/g, " ").trim() || "Pengunjung");
   const label =
     characters.length > 24 ? `${characters.slice(0, 23).join("")}…` : characters.join("");

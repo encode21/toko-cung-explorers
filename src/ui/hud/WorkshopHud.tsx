@@ -186,7 +186,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   return (
     <VehicleCollectionScreen
       title={title}
-      className="game-garasi-sheet workshop-screen"
+      className="game-ui game-garasi-sheet workshop-screen"
       onClose={leave}
       closeDisabled={busy}
       showCloseButton={false}
@@ -211,6 +211,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               <small>{title}</small>
             </div>
           </div>
+          {garage?.garasi.cash != null && <HudBalance kind="kas" value={garage.garasi.cash} />}
           <div className="workshop-nav warung-counter-hud">
             <button
               className="mmo-side-button warung-toolbar-button"
@@ -260,7 +261,6 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               </div>
             )}
           </div>
-          {garage?.garasi.cash != null && <HudBalance kind="kas" value={garage.garasi.cash} />}
         </header>
         <div className="garasi-preview">
           <ShowroomVehiclePreview

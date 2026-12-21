@@ -54,7 +54,7 @@
 }
 
 .showroom-shop-top > strong {
-  font-size: 16px;
+  font-size: clamp(14px, 1.75vw, 16px);
   font-weight: 850;
 }
 

@@ -36,6 +36,7 @@ export type VehicleAction =
   | "vehicle-accept"
   | "vehicle-decline"
   | "vehicle-leave"
+  | "vehicle-park-home"
   | "vehicle-repair"
   | "vehicle-paint"
   | "vehicle-tune"

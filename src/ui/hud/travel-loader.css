@@ -129,6 +129,16 @@
   background: #fff;
   content: "";
 }
+.travel-loader-cancel {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+}
+.travel-loader-cancel .game-button {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
 .travel-loader-bar {
   position: absolute;
   right: 0;

@@ -19,7 +19,7 @@ function slotted(halfLength: number) {
 
 // Outlet centers and opening radii in meters, relative to the moving body shell.
 export const EXHAUST_TIPS: Readonly<Partial<Record<VehicleKind, readonly ExhaustTip[]>>> = {
-  "sport-bike": [{ x: 0.241, y: 0.565, z: -1.047, radius: 0.044, up: 0.18 }],
+  "sport-bike": [{ x: -0.129, y: 0.938, z: -0.858, radius: 0.02, up: 0.45 }],
   // Low underbelly outlets on either side of the Panigale rear tyre.
   "cung-eclipse": [-0.207, 0.207].map((x) => ({
     x,

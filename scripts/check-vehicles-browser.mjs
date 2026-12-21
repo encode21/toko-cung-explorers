@@ -130,6 +130,15 @@ try {
       { timeout: 30000 },
     );
   }
+  async function approachBike(page, id, seat) {
+    // The other player can still be walking away from the previous bike on this client.
+    const door = await page.waitForFunction(
+      ({ id, seat }) => window.vehicleDoor(id, seat),
+      { id, seat },
+      { timeout: 5000 },
+    );
+    await page.evaluate((point) => window.obbyQA.place(...point), door);
+  }
   report.shopParking = [];
   for (const slot of [2, 3]) {
     const v = await driver.evaluate(
@@ -144,21 +153,33 @@ try {
       const ids = await driver.evaluate(()=>window.contextActionIds());
       assert.equal(ids[0], "vehicle:mount", `shop bike ${slot} at ${at}: ${JSON.stringify(ids)}`);
     }
-    for (const [page,seat] of [[driver,0],[rider,1]]) {
-      const door = await page.evaluate(({id,seat})=>window.vehicleDoor(id,seat),{id:v.id,seat});
-      assert(door, `shop bike ${slot}: seat ${seat} has clear access`);
-      await page.evaluate(p=>window.obbyQA.place(...p),door);
-    }
+    await approachBike(driver, v.id, 0);
+    await approachBike(rider, v.id, 1);
     await driver.waitForTimeout(650);
     await driver.keyboard.press("KeyF");
     await driver.waitForFunction(id=>window.mobility.getState().vehicles.find(v=>v.id===id).occupants[0]?.transition?.phase==="seated",v.id);
     await driver.getByRole("button",{name:"Ajak bonceng",exact:true}).click();
     await rider.getByRole("button",{name:"Terima",exact:true}).click();
     await driver.waitForFunction(id=>{const v=window.mobility.getState().vehicles.find(v=>v.id===id);return v.occupants.length===2&&v.occupants.every(s=>s.transition?.phase==="seated");},v.id);
+    await driver.bringToFront();
     await driver.screenshot({path:`${output}/shop-bike-${slot}-boarded.png`});
     const start=await driver.evaluate(id=>window.ridePose(id),v.id);
-    await driver.keyboard.down("KeyW"); await driver.waitForTimeout(850); await driver.keyboard.up("KeyW");
-    await driver.keyboard.down("Space"); await driver.waitForTimeout(650); await driver.keyboard.up("Space");
+    await driver.keyboard.down("KeyW");
+    await driver.waitForFunction(
+      ({ id, start }) => {
+        const p = window.ridePose(id);
+        // Clear the full parking bay so dismounting cannot obstruct the next bike.
+        return Math.hypot(p.x - start.x, p.z - start.z) > 2.4;
+      },
+      { id: v.id, start },
+      { timeout: 10000 },
+    );
+    await driver.keyboard.up("KeyW");
+    await driver.keyboard.down("Space");
+    await driver.waitForFunction((id) => Math.abs(window.ridePose(id).speed) < 0.05, v.id, {
+      timeout: 8000,
+    });
+    await driver.keyboard.up("Space");
     const end=await driver.evaluate(id=>window.ridePose(id),v.id);
     assert(Math.hypot(end.x-start.x,end.z-start.z)>.4,`shop bike drives out of its bay: ${JSON.stringify({start,end,input:await driver.evaluate(()=>window.vehicleInput.getState()),seat:await driver.evaluate(id=>window.mobility.getState().vehicles.find(v=>v.id===id).occupants,v.id)})}`);
     await driver.keyboard.press("KeyF");
@@ -340,16 +361,9 @@ try {
     (index) => window.mobility.getState().vehicles[index],
     firstBike,
   );
-  assert.equal(bike.model, "sport-bike", "touch scenario uses Sport");
-  for (const [page, seat] of [
-    [driver, 0],
-    [rider, 1],
-  ]) {
-    await page.evaluate(({ id, seat }) => window.obbyQA.place(...window.vehicleDoor(id, seat)), {
-      id: bike.id,
-      seat,
-    });
-  }
+  assert.equal(bike.model, "sport-bike", "touch scenario uses Trail MX");
+  await approachBike(driver, bike.id, 0);
+  await approachBike(rider, bike.id, 1);
   await driver.waitForTimeout(1300);
   await driver.keyboard.press("KeyF");
   await driver.waitForFunction(

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { lazy } from "react";
 
 const state = {
   talking: false,
@@ -16,6 +17,7 @@ const state = {
 const element = (type, props) => ({ type, props });
 const dependencies = {
   react: {
+    lazy,
     useEffect() {},
     useRef: (value) => ({ current: value }),
     useState: (value) => [value, () => {}],
@@ -30,6 +32,7 @@ const dependencies = {
   "@/game/vehicles/workshop": { useWorkshop: (select) => select({ service: null }) },
   "@/game/navigation/drive-guide": { useDriving: () => false },
   "@/state/game-store": { useGame: (select) => select(state.game) },
+  "@/state/game-settings": { useGameSettings: (select) => select({}) },
   "@/state/game-ui-store": { useGameUi: (select) => select(state) },
   "@/state/hud-store": { useHud: (select) => select(state.hud) },
   "@/game/dungeon/store": { useDungeon: (select) => select({ data: null }) },
@@ -162,6 +165,10 @@ state.panels = 0;
 assert.ok(MobileControls(), "visitor controls return after shopping");
 
 state.warung = { inside: null, serviceView: false };
+state.homeWalk = true;
+assert.equal(MobileControls(), null, "automatic home exit owns movement and jump");
+state.homeWalk = false;
+assert.ok(MobileControls(), "controls return after the walk");
 for (const scenario of [
   { name: "shopping", sheet: "grosir", talking: false, hidden: true },
   { name: "grosir arrival", sheet: null, talking: false, hidden: true, storeIntro: true },
@@ -194,5 +201,5 @@ for (const scenario of [
   }
 }
 console.log(
-  "Warung HUD isolation: city, owner, visitor, worker, phone, kiosk focus, close, conversation, and runtime continuity passed.",
+  "Warung HUD isolation: city, owner, visitor, worker, home exit, phone, kiosk focus, close, conversation, and runtime continuity passed.",
 );

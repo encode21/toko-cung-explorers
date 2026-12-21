@@ -75,9 +75,11 @@ export function RiderCockpit({
   const [y, z, pitch, width, height]: [number, number, number, number, number] =
     model === "cung-eclipse"
       ? [1.018, 0.687, -0.59, 0.162, 0.064]
-      : model === "motorcycle"
-        ? [1.294, 0.252, -0.7, 0.122, 0.05]
-        : [seat.cushion[1] + 0.468, 0.332, -Math.PI / 2, 0.147, 0.107];
+      : model === "sport-bike"
+        ? [1.376, 0.168, -0.77, 0.13, 0.059]
+        : model === "motorcycle"
+          ? [1.294, 0.252, -0.7, 0.122, 0.05]
+          : [seat.cushion[1] + 0.468, 0.332, -Math.PI / 2, 0.147, 0.107];
   return (
     <>
       <primitive object={hands.root} dispose={null} />

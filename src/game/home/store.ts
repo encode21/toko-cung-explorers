@@ -9,6 +9,7 @@ import { useWarung } from "@/game/warung/store";
 import type { Layout } from "./design";
 import { showGuestLayout, loadHomeDesign, useHomeDesign, stopDesign } from "./design-store";
 import { blockedByPlayer } from "./design";
+import { insideLoftWall } from "./loft-rooms";
 import { CITY_GANG_GATE, cityHalteArrival } from "@/game/gang/model";
 import type { Site } from "@/game/venues/layout";
 import {
@@ -64,6 +65,7 @@ export function enterHome(
     if (
       s.ready &&
       insideHomeBounds(resume, homeRoom(s.level)) &&
+      !insideLoftWall(s.level, resume) &&
       !s.placements.some((p) => blockedByPlayer(p, resume, s.level))
     )
       useGame.setState({ pendingTeleport: resume });

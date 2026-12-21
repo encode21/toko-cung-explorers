@@ -3,7 +3,7 @@ import type { VehicleDefinition } from "./definitions";
 export const MOTORCYCLES = {
   motorcycle: { id: "bebek", name: "Vespa LX 125", color: "#315c46" },
   scooter: { id: "matic", name: "PCX", color: "#992a37" },
-  "sport-bike": { id: "touring", name: "Sport", color: "#29343e" },
+  "sport-bike": { id: "touring", name: "Trail MX", color: "#29343e" },
   "cung-eclipse": { id: "cung-eclipse", name: "Ducati Panigale V4 R", color: "#cf1122" },
 } as const;
 export type MotorcycleModel = keyof typeof MOTORCYCLES;
@@ -12,16 +12,27 @@ export const isMotorcycle = (model: string): model is MotorcycleModel =>
 // The three-wheel cargo bike shares the artwork pipeline, but uses its own ride rules.
 export const hasMotorcycleBody = (model: string): model is MotorcycleModel | "viar" =>
   model === "viar" || isMotorcycle(model);
+// These models carry their own tyres, spokes and wheel pivots.
+export const hasIntegratedBikeWheels = (model: string) =>
+  model === "sport-bike" || model === "cung-eclipse";
+
+const bikeFiles = {
+  motorcycle: "vespa-lx",
+  "sport-bike": "trail-mx",
+  "cung-eclipse": "ducati-v4r",
+} as const;
+
 export function motorcycleAsset(model: MotorcycleModel | "viar", lite: boolean) {
-  const file = model === "motorcycle" ? "vespa-lx" : model === "cung-eclipse" ? "ducati-v4r" : null;
-  return `/assets/vehicles/motorcycles/${file ? file + (lite ? "-lite" : "") : model}.glb`;
+  const file =
+    model === "scooter" || model === "viar" ? model : bikeFiles[model] + (lite ? "-lite" : "");
+  return `/assets/vehicles/motorcycles/${file}.glb`;
 }
-export const motorThumbnail = (id: string) =>
-  id === "bebek"
-    ? "/assets/vehicles/dealer/vespa-lx.png"
-    : ["matic", "touring"].includes(id)
-      ? `/assets/vehicles/dealer/${id}.png`
-      : undefined;
+
+export function motorThumbnail(id: string) {
+  if (id === "bebek") return `/assets/vehicles/dealer/${bikeFiles.motorcycle}.png`;
+  if (id === "touring") return `/assets/vehicles/dealer/${bikeFiles["sport-bike"]}.png`;
+  return id === "matic" ? "/assets/vehicles/dealer/matic.png" : undefined;
+}
 
 export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition {
   // The ownership ID predates the Panigale. Its GLB includes both wheel pivots.
@@ -62,12 +73,49 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
       ],
     };
   }
-  const sport = model === "sport-bike",
-    maxi = model === "scooter";
-  const radius = sport ? 0.34 : maxi ? 0.31 : 0.26;
-  const axle = sport || maxi ? 0.87 : 0.744;
-  const halfLength = model === "motorcycle" ? 1.06 : axle + radius;
-  const seatY = sport ? 0.91 : maxi ? 0.87 : 0.96;
+  // The touring tier keeps its network identity and both ojek seats.
+  if (model === "sport-bike") {
+    return {
+      size: [0.92, 1.4, 2.37],
+      roof: 0,
+      collision: { half: [0.46, 0.59, 1.185], centerY: 0.81 },
+      cabin: [-0.85, 0.5],
+      wheelRadius: 0.36965,
+      wheels: [
+        [0, 0.36965, -0.8179],
+        [0, 0.3827, 0.7997],
+      ],
+      headlights: { x: 0, y: 1.081, z: 0.519, round: false },
+      seats: [
+        {
+          lean: 0.46,
+          cushion: [0, 1.05, -0.085],
+          door: [1.03, 0.93, -0.085],
+          doorWidth: 0.7,
+          foot: [0, 0.45, -0.22],
+          grips: [
+            [-0.356, 1.348, 0.235],
+            [0.356, 1.348, 0.235],
+          ],
+        },
+        {
+          cushion: [0, 1.067, -0.637],
+          door: [-1.03, 0.93, -0.637],
+          doorWidth: 0.7,
+          foot: [0, 0.56, -0.44],
+          grips: [
+            [-0.23, 1.29, -0.32],
+            [0.23, 1.29, -0.32],
+          ],
+        },
+      ],
+    };
+  }
+  const maxi = model === "scooter";
+  const radius = maxi ? 0.31 : 0.26;
+  const axle = maxi ? 0.87 : 0.744;
+  const halfLength = maxi ? axle + radius : 1.06;
+  const seatY = maxi ? 0.87 : 0.96;
   return {
     size: [0.88, 1.53, 2 * halfLength],
     roof: 0,
@@ -81,7 +129,7 @@ export function motorcycleDefinition(model: MotorcycleModel): VehicleDefinition 
     headlights: {
       x: model === "motorcycle" ? 0 : 0.18,
       y: model === "motorcycle" ? 1.22 : 1.02,
-      z: model === "motorcycle" ? 0.58 : maxi ? 1.025 : 1.1,
+      z: maxi ? 1.025 : 0.58,
       round: model === "motorcycle",
     },
     seats: [0.02, -0.64].map((z, i) => ({

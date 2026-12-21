@@ -11,7 +11,7 @@ import { useGang } from "../gang/store";
 import { mobilityAvailable, mobilityCommand, useMobility } from "../mobility/store";
 import { ownVehicle, changeIgnition } from "../vehicles/runtime";
 import { seatedDriver, bikeModel } from "../vehicles/model";
-import { BAY_FRONT, homeBay } from "./home-bay";
+import { atGarageDoor, BAY_FRONT, homeBay } from "./home-bay";
 import type { GarageVehicle } from "./collection";
 
 /** Kampung stays mounted behind the private room. Wait for the world frame and landing. */
@@ -34,8 +34,14 @@ export function leaveOnFoot() {
   const { inside, data } = useGang.getState();
   const bay = data && inside === data.gang ? homeBay(data) : null;
   const game = useGame.getState();
-  if (bay && !game.pendingTeleport && !ownVehicle()) {
-    const [x, , z] = game.playerPos;
+  // Cancelling before the first garage frame can leave the drive-in landing queued.
+  // Move that landing outside the trigger, without displacing an unrelated teleport.
+  if (
+    bay &&
+    !ownVehicle() &&
+    (!game.pendingTeleport || atGarageDoor(bay, game.pendingTeleport, false))
+  ) {
+    const [x, , z] = game.pendingTeleport ?? game.playerPos;
     if (Math.abs((x - bay.x) * bay.sign - BAY_FRONT) < 3 && Math.abs(z - bay.z) < 3) {
       game.requestTeleport([bay.x + bay.sign * (BAY_FRONT + 1.85), 0.83, bay.z]);
     }

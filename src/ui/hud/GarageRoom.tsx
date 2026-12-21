@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas } from "@react-three/fiber";
 import { CarFront, ChevronsRight, Pencil, Bike } from "lucide-react";
 import { useGang } from "@/game/gang/store";
 import { homeBay } from "@/game/garasi/home-bay";
@@ -8,6 +8,7 @@ import { arrangeVehicles, bayNumber } from "@/game/garasi/collection";
 import { parkingIds, parkingSlots } from "@/game/garasi/parking-layout";
 import { canWalk, capacityFor, nearestDisplay, parkRow } from "@/game/garasi/garage-floor";
 import { leaveOnFoot, returnToGang } from "@/game/garasi/garage-exit";
+import { GarageArrival } from "@/game/garasi/GarageArrival";
 import { GarageScene } from "@/game/garasi/GarageScene";
 import { GarageSession, type Phase } from "@/game/garasi/garage-session";
 import { isMotorcycle } from "@/game/vehicles/motorcycles";
@@ -21,15 +22,6 @@ import "./side-menus.css";
 import "./warung-panel.css";
 import "./warung-service.css";
 import "./garage-room.css";
-
-// Only signal arrival after a frame with the current collection (or its retry state).
-function GarageArrival({ ticket }: { ticket: number }) {
-  const frames = useRef(0);
-  useFrame(() => {
-    if (++frames.current === 2) finishTravelRequest(ticket);
-  });
-  return null;
-}
 
 function GarageStick({ session }: { session: GarageSession }) {
   const handle = useRef<HTMLSpanElement>(null);
@@ -101,7 +93,11 @@ export default function GarageRoom() {
         : [],
     [data, capacity, initialFeature, parkingDraft, localParking],
   );
-  const cars = useMemo(() => parkRow(slots, capacity), [slots, capacity]);
+  // Avoid starting downloads for a cached layout while the current parking row is in flight.
+  const cars = useMemo(
+    () => (readDone ? parkRow(slots, capacity) : []),
+    [readDone, slots, capacity],
+  );
   const walking = phase === "walk";
   const interactive = walking && !loading;
   const car = cars[near];
@@ -211,16 +207,22 @@ export default function GarageRoom() {
           dpr={[1, 1.5]}
           camera={{ position: [0, 3.45, 10.3], near: 0.06, far: 80, fov: 50 }}
         >
-          <GarageScene
+          <GarageArrival
             cars={cars}
-            capacity={capacity}
-            session={session}
-            owner={owner}
-            showExit={interactive && !saving}
-          />
-          {loading?.art === "garasi" && readDone && !busy && (
-            <GarageArrival key={loading.id} ticket={loading.id} />
-          )}
+            onReady={
+              loading?.art === "garasi" && readDone && !busy
+                ? () => finishTravelRequest(loading.id)
+                : undefined
+            }
+          >
+            <GarageScene
+              cars={cars}
+              capacity={capacity}
+              session={session}
+              owner={owner}
+              showExit={interactive && !saving}
+            />
+          </GarageArrival>
         </Canvas>
       </div>
       {walking ? (

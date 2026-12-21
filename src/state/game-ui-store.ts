@@ -7,6 +7,7 @@ export const useGameUi = create<{
   traveling: boolean;
   storeIntro: boolean;
   storeWalk: boolean;
+  homeWalk: boolean;
   warungWalk: boolean;
   clubWalk: boolean;
   showroomWalk: "enter" | "exit" | null;
@@ -17,17 +18,17 @@ export const useGameUi = create<{
   traveling: false,
   storeIntro: false,
   storeWalk: false,
+  homeWalk: false,
   warungWalk: false,
   clubWalk: false,
   showroomWalk: null,
   showroomIntro: false,
 }));
 
-/** Jalan otomatis lewat pintu beranimasi (Toko Cung, warung, club, dealer) sedang berjalan. */
-export const doorWalkActive = () => {
-  const s = useGameUi.getState();
-  return s.storeWalk || s.warungWalk || s.clubWalk || s.showroomWalk !== null;
-};
+/** Jalan otomatis lewat pintu beranimasi (Toko Cung, rumah, warung, club, dealer) sedang berjalan. */
+export const doorWalkActive = (s = useGameUi.getState()) =>
+  s.storeWalk || s.homeWalk || s.warungWalk || s.clubWalk || s.showroomWalk !== null;
+
 export const gameUiBlocked = (allowedPanels = 0) => {
   const s = useGameUi.getState();
   return (
@@ -35,10 +36,7 @@ export const gameUiBlocked = (allowedPanels = 0) => {
     s.panels > allowedPanels ||
     s.traveling ||
     s.storeIntro ||
-    s.storeWalk ||
-    s.warungWalk ||
-    s.clubWalk ||
-    s.showroomWalk !== null ||
+    doorWalkActive(s) ||
     s.showroomIntro
   );
 };

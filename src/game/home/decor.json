@@ -34,6 +34,18 @@
     [4.6,-3.6,1,1],
     [1.2,1.6,1.4,1.4]
   ],
+  "loftRooms": {
+    "frontZ": -4.8,
+    "wallDepth": 0.2,
+    "doorWidth": 1.3,
+    "doorHeight": 2.7,
+    "doorClearance": [1.6,2.8],
+    "corridor": [0.95,-3,18.1,1.2],
+    "rooms": [
+      {"minLevel":4,"sideX":-5.7,"doorX":-7.4},
+      {"minLevel":5,"sideX":5.7,"doorX":7.4}
+    ]
+  },
   "initial": [
     {"id":"00000000-0000-4000-8000-000000000001","itemId":"coffee","x":-4.53,"z":0.72,"floor":0,"rotation":1},
     {"id":"00000000-0000-4000-8000-000000000002","itemId":"nightstand","x":-1.38,"z":-4.15,"floor":0,"rotation":0},

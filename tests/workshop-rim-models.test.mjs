@@ -47,6 +47,8 @@ test("every catalog rim is centered, fits the shared axle and can be repainted",
   assert.equal(new Set(RIMS.map(({ id }) => id)).size, RIMS.length);
   for (const { id } of options) {
     const source = await load(rimPath(id));
+    const image = await readFile(new URL("../public" + rimPath(id, "webp"), import.meta.url));
+    assert.equal(image.toString("ascii", 8, 12), "WEBP", id);
     const box = bounds(source);
     assert(box.getCenter(new Vector3()).length() < 0.0001, id);
     assert(box.getSize(new Vector3()).distanceTo(new Vector3(0.34, 1, 1)) < 0.0001, id);
@@ -85,6 +87,18 @@ test("original rim finishes survive paint, reset and reuse on a second car", asy
     "n40-ck11": ["normalMap"],
     "bbs-rims": ["map", "normalMap", "metalnessMap", "roughnessMap"],
     "advan-gt": ["map", "normalMap", "metalnessMap", "roughnessMap"],
+    "advan-oni-2": ["map"],
+    "enkei-rs05rr": ["map"],
+    "enkei-rpf1": ["map"],
+    "hrs-original": ["map"],
+    "melber-kreuzspeiche": ["map"],
+    "volk-ce28": ["map"],
+    "rays-57cr": [],
+    "spoon-sw388": ["map", "metalnessMap", "roughnessMap"],
+    "veilside-andrew": ["map", "normalMap"],
+    "work-meister-l1": ["map"],
+    "hsr-rfg-arb": ["normalMap"],
+    "work-crag-s1j": ["map", "metalnessMap", "roughnessMap"],
   };
   const finishes = (group) => {
     const list = [];
@@ -94,6 +108,10 @@ test("original rim finishes survive paint, reset and reuse on a second car", asy
     return list;
   };
   for (const [id, slots] of Object.entries(maps)) {
+    assert(
+      options.some((rim) => rim.id === id),
+      id,
+    );
     const source = await load(rimPath(id));
     const original = finishes(source);
     const colors = original.map((m) => m.color.clone());
@@ -117,6 +135,8 @@ test("original rim finishes survive paint, reset and reuse on a second car", asy
     const stock = finishes(restored.mount(new Group(), 0.6, 0.3));
     for (const [i, m] of original.entries()) {
       const paint = m.userData.workshopPaint;
+      assert.equal(stock[i].vertexColors, m.vertexColors, id);
+      if (paint) assert.equal(custom[i].vertexColors, false, id);
       assert(m.color.equals(colors[i]) && stock[i].color.equals(colors[i]), id);
       assert.equal(
         custom[i].color.getHexString(),
@@ -129,6 +149,28 @@ test("original rim finishes survive paint, reset and reuse on a second car", asy
     }
     tinted.dispose();
     restored.dispose();
+  }
+});
+
+test("the Enkei RPF1 black center cap stays exposed with original and custom paint", async () => {
+  const source = await load(rimPath("enkei-rpf1"));
+  for (const color of [undefined, gold]) {
+    const rims = makeRims(source, color, new Texture());
+    const rim = rims.mount(new Group(), 1, 0.34, false);
+    rim.updateMatrixWorld(true);
+    // Hit the visible face, so adding a decal on top of the black cap also fails.
+    for (const y of [-0.018, 0, 0.018]) {
+      for (const z of [-0.03, 0, 0.03]) {
+        const ray = new Raycaster(new Vector3(1, y, z), new Vector3(-1, 0, 0));
+        const [hit] = ray.intersectObject(rim);
+        assert(hit, "center cap covers the hub");
+        const { material } = hit.object;
+        assert.equal(material.userData.workshopPaint, false);
+        assert.equal(material.color.getHex(), 0);
+        assert.equal(material.emissive.getHex(), 0);
+      }
+    }
+    rims.dispose();
   }
 });
 
@@ -197,6 +239,37 @@ for (const [index, [model, path]] of cars.entries()) {
     tinted.dispose();
   });
 }
+
+test("recessed rims move both brake parts inboard without changing the tyre or steering pivot", async () => {
+  const model = "sport";
+  const scene = await load(CAR_ASSETS[model]);
+  const brakes = await load(brakePath("brembo"));
+  const setup = { model, brakes, lift: 0 };
+  const base = makeCar(scene, model, gold, undefined, undefined, setup);
+  for (const id of ["advan-oni-2", "veilside-andrew", "work-meister-l1", "work-crag-s1j"]) {
+    const source = await load(rimPath(id));
+    const car = makeCar(scene, model, gold, undefined, undefined, { ...setup, source });
+    for (const [i, wheel] of car.wheels.entries()) {
+      const side = Math.sign(wheel.position.x);
+      const rotor = wheel.getObjectByName("rotor");
+      const housing = car.calipers[i].getObjectByName("caliper");
+      const shift = side * (base.wheels[i].getObjectByName("rotor").position.x - rotor.position.x);
+      assert(shift > 0, id);
+      const width = wheel.getObjectByName("workshop-rim").scale.x * 0.34;
+      assert(Math.abs(shift - width * source.userData.brakeInset) < 1e-6, id);
+      const delta = base.calipers[i].getObjectByName("caliper").position.x - housing.position.x;
+      assert(Math.abs(side * delta - shift) < 1e-6, id);
+      assert(car.calipers[i].position.equals(base.calipers[i].position), id);
+      const tyre = wheel.name + "-rubber";
+      assert(
+        bounds(wheel.getObjectByName(tyre)).equals(bounds(base.wheels[i].getObjectByName(tyre))),
+        id,
+      );
+    }
+    car.dispose();
+  }
+  base.dispose();
+});
 
 test("stock brakes match legacy saves while an aftermarket kit changes the tuning", () => {
   assert(sameTuning(STOCK_TUNING, { ...STOCK_TUNING, brakeKit: "stock" }));

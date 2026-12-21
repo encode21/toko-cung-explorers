@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { create } from "zustand";
+import { Vector3 } from "three";
+import { doorWalkActive, gameUiBlocked, useGameUi } from "../src/state/game-ui-store.ts";
+import { WALK_SPEED } from "../src/game/player/movement.ts";
 import { BUILTINS, STARTER_LAYOUT, homeAccess } from "../src/game/home/design.ts";
 import { homeDistance, homeInteractions } from "../src/game/home/interaction-layout.ts";
 import { nearbyHomeSeat } from "../src/game/home/seats.ts";
@@ -144,6 +147,78 @@ test("the window and door prompts follow the expanded walls and yield to Atur", 
     useHomeDesign.setState({ editing: false });
   }
 });
+test("the home ring takes over from the stick and clears both door jambs on every level", (t) => {
+  const s = homeStore(async () => {});
+  const useHomeDesign = create(() => starter);
+  const useControls = create(() => ({ playerReady: true, consumeJump() {} }));
+  let resets = 0;
+  const walk = load("../src/game/home/exit-walk.ts", {
+    ...model,
+    ...s,
+    useHomeDesign,
+    useGameUi,
+    gameUiBlocked,
+    useChannels: create(() => ({ playing: true })),
+    useControls,
+    resetTouchDrive: () => resets++,
+  });
+  t.after(walk.cancelHomeExitWalk);
+  s.useHome.setState({ inside: true });
+  s.useHud.getState().setSheet(null);
+  s.useGame.setState({ overlay: "none", playerGrounded: true });
+  const move = new Vector3();
+  for (const level of [1, 2, 3, 4, 5]) {
+    useHomeDesign.setState({ level });
+    const room = model.homeRoom(level);
+    const [x, y, z] = model.homeWorld(room.door);
+    const wall = model.HOME_ORIGIN[2] + room.d / 2;
+    for (const [dx, dz] of [
+      [-0.87, 0],
+      [0, -0.87],
+      [0.83, 0.17],
+    ]) {
+      const p = new Vector3(x + dx, y, z + dz);
+      s.useGame.setState({ playerPos: p.toArray() });
+      const before = resets;
+      walk.startHomeExitWalk();
+      walk.startHomeExitWalk();
+      assert.equal(resets, before + 1, "only one walk per crossing");
+      assert.ok(doorWalkActive() && gameUiBlocked());
+      for (let frame = 0; frame < 60 && p.z <= wall + 0.35; frame++) {
+        move.set(0, 0, 0);
+        const speed = walk.homeExitWalkSpeed(p, 1 / 30, move, true);
+        assert.ok(speed > 0 && speed <= WALK_SPEED);
+        p.addScaledVector(move.normalize(), speed / 30);
+        if (p.z >= wall - 0.38) assert.ok(Math.abs(p.x - x) + 0.38 < 1.3 / 2);
+      }
+      assert.ok(p.z > wall + 0.35, "the avatar crosses the existing exit threshold");
+      walk.cancelHomeExitWalk();
+      assert.equal(gameUiBlocked(), false);
+    }
+  }
+
+  for (const [store, blocked, ready] of [
+    [s.useProlog, { data: { version: 2, step: "wake" } }, { data: null }],
+    [
+      s.useGame,
+      { pendingTeleport: model.homeWorld(model.HOME_SPOTS.spawn) },
+      { pendingTeleport: null },
+    ],
+    [s.useGame, { playerGrounded: false }, { playerGrounded: true }],
+    [s.useHome, { leaving: true }, { leaving: false }],
+    [useHomeDesign, { editing: true }, { editing: false }],
+    [s.useHud, { sheet: "notes" }, { sheet: null }],
+  ]) {
+    store.setState(blocked);
+    walk.startHomeExitWalk();
+    assert.equal(doorWalkActive(), false);
+    store.setState(ready);
+  }
+  walk.startHomeExitWalk();
+  assert.equal(walk.homeExitWalkSpeed(move, 3, move, true), 0, "a blocked walk times out");
+  assert.equal(gameUiBlocked(), false);
+});
+
 test("prolog keeps the door closed until the Keluar rumah step", async () => {
   let trips = 0;
   const s = homeStore(async (gang) => {
