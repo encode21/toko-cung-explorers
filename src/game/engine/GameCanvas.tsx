@@ -20,7 +20,7 @@ import { HomeScene } from "@/game/home/HomeScene";
 import { OutdoorLocations } from "./OutdoorLocations";
 import { VehicleWarmup } from "@/game/assets/cars/VehicleWarmup";
 import { TravelFilm } from "@/game/mountain/TravelFilm";
-import { cityVehiclesWarm, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
+import { canEnterVehicleScene, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { failWorldEntry, useSceneTravel } from "./use-scene-travel";
 import {
   markLocationReady,
@@ -151,7 +151,7 @@ function LocationReady({ sceneKey, vehicles }: { sceneKey: string; vehicles: boo
     if (!stepped.current || !markLocationReady(sceneKey)) return;
     const warmup = useVehicleWarmup.getState();
     if (vehicles && !warmup.scene) useVehicleWarmup.setState({ scene: true });
-    if (!useChannels.getState().sceneReady && (!vehicles || cityVehiclesWarm() || warmup.stalled))
+    if (!useChannels.getState().sceneReady && (!vehicles || canEnterVehicleScene()))
       useChannels.setState({ sceneReady: true });
     const loader = useLoader.getState().loader;
     if (loader?.mode === "scene")

@@ -1,8 +1,8 @@
 /** @jsxImportSource @/game/jsx */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { Group, MeshStandardMaterial, type Mesh } from "three";
+import { Box2, Group, MeshStandardMaterial, Texture, type Mesh, type WebGLRenderer } from "three";
 import { useChannels } from "@/net/channel-store";
 import { OptionalAsset } from "../../engine/OptionalAsset";
 import { LOW_QUALITY } from "../../engine/quality";
@@ -16,6 +16,7 @@ import {
   CITY_VEHICLES,
   LOBBY_VEHICLES,
   useVehicleWarmup,
+  vehicleCacheComplete,
   type WarmVehicle,
 } from "./vehicle-warmup";
 
@@ -28,8 +29,9 @@ function WarmPart({ url, ...props }: WarmProps) {
   const { source, status } = useCachedPart(url) ?? {};
   const { onDone } = props;
   useEffect(() => {
-    if (status === "error") onDone();
-  }, [status, onDone]);
+    if (!status) void loadPart(url);
+    else if (status === "error") onDone();
+  }, [url, status, onDone]);
   return source ? <Upload source={source} {...props} /> : null;
 }
 
@@ -78,6 +80,45 @@ function prepare(source: Group, model: WarmVehicle["model"]) {
   };
 }
 
+// A single 4K decal can block a frame for over 100 ms, even on a one-mesh batch.
+// Allocate the original texture once and copy its pixels a strip at a time.
+function* uploadLargeMaps(gl: WebGLRenderer, meshes: Mesh[]) {
+  if (typeof ImageBitmap === "undefined") return;
+  for (const { material } of meshes) {
+    for (const map of Object.values(material)) {
+      if (!(map instanceof Texture) || gl.properties.has(map)) continue;
+      const image = map.image;
+      if (!(image instanceof ImageBitmap) || map.flipY) continue;
+      const { width, height } = image;
+      if (width * height <= 1024 ** 2 || Math.max(width, height) > gl.capabilities.maxTextureSize)
+        continue;
+      const source = new Texture(image);
+      const region = new Box2();
+      const rows = Math.floor((768 * 1024) / width);
+      const mipmaps = map.generateMipmaps;
+      let complete = false;
+      try {
+        map.source.dataReady = false;
+        gl.initTexture(map);
+        map.source.dataReady = true;
+        for (let y = 0; y < height; y += rows) {
+          region.min.set(0, y);
+          region.max.set(width, Math.min(y + rows, height));
+          map.generateMipmaps = mipmaps && region.max.y === height;
+          gl.copyTextureToTexture(source, map, region, region.min);
+          map.generateMipmaps = mipmaps;
+          complete = region.max.y === height;
+          yield;
+        }
+      } finally {
+        map.source.dataReady = true;
+        map.generateMipmaps = mipmaps;
+        if (!complete) map.needsUpdate = true;
+      }
+    }
+  }
+}
+
 /** Draw each asset too small to see, with the shader variants used on the road. */
 function Upload({ model, source, keep, onDone }: Omit<WarmProps, "url"> & { source: Group }) {
   const gl = useThree((s) => s.gl),
@@ -94,23 +135,41 @@ function Upload({ model, source, keep, onDone }: Omit<WarmProps, "url"> & { sour
     });
     return { root, meshes, dispose };
   }, [source, model]);
-  const queue = useRef<Mesh[] | null>(null);
+  const cursor = useRef(-1);
+  const programs = useRef<{ isReady(): boolean }[]>([]);
+  const maps = useRef<ReturnType<typeof uploadLargeMaps> | null>(null);
   useEffect(() => {
     keep(car.dispose);
-    // The next draw finishes compilation. Async polling can outlive a channel's WebGL context.
-    gl.compile(car.root, camera, scene);
-    queue.current = [...car.meshes];
+    // Only poll while this canvas is alive. compileAsync can outlive a channel switch.
+    const materials = gl.compile(car.root, camera, scene);
+    programs.current = [];
+    for (const material of materials) {
+      const { currentProgram } = gl.properties.get(material) as {
+        currentProgram?: { isReady(): boolean };
+      };
+      if (currentProgram) programs.current.push(currentProgram);
+    }
+    maps.current = uploadLargeMaps(gl, car.meshes);
+    cursor.current = 0;
     return () => {
-      queue.current = null;
+      maps.current?.return();
+      cursor.current = -1;
     };
   }, [car, gl, camera, scene, keep]);
   useFrame(() => {
-    if (!queue.current) return;
-    // Behind the loading screen upload at once; during play spread it over frames.
-    const count = useChannels.getState().playing ? 1 : Infinity;
-    for (const mesh of queue.current.splice(0, count)) mesh.visible = true;
-    if (!queue.current.length) {
-      queue.current = null;
+    const start = cursor.current;
+    if (start < 0) return;
+    const background = useVehicleWarmup.getState().cached || useChannels.getState().playing;
+    if (background && !start) {
+      if (!maps.current?.next().done || programs.current.some((p) => !p.isReady())) return;
+    }
+    // Hide the previous batch so the final frame never redraws the entire car.
+    const batch = 8;
+    const end = background ? Math.min(start + batch, car.meshes.length) : car.meshes.length;
+    for (let i = Math.max(0, start - batch); i < end; i++) car.meshes[i]!.visible = i >= start;
+    cursor.current = end;
+    if (end === car.meshes.length) {
+      cursor.current = -1;
       // R3F renders synchronously after useFrame. Advance after this draw, without an idle frame.
       queueMicrotask(onDone);
     }
@@ -127,9 +186,25 @@ const LANES = 4;
 
 export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
   const ready = useVehicleWarmup((s) => s.scene);
-  // Parse cached bodies while the location mounts. GPU preparation still needs its lights.
+  const cached = useVehicleWarmup((s) => s.cached);
+  const pending = useVehicleWarmup((s) => s.pending);
   useEffect(() => {
-    if (!vehicles || ready) return;
+    if (!vehicles || cached !== null) return;
+    const controller = new AbortController();
+    // A cache read must never hold up the normal loader.
+    const timer = setTimeout(() => useVehicleWarmup.setState({ cached: false }), 1500);
+    void vehicleCacheComplete(controller.signal).then((cached) => {
+      if (!controller.signal.aborted) useVehicleWarmup.setState({ cached });
+    });
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [vehicles, cached]);
+  // A cached visit already preloads the next item in WarmLane. Avoid a second
+  // stream of GLB decodes competing with the first playable frames.
+  useEffect(() => {
+    if (!vehicles || ready || cached !== false) return;
     let index = LOBBY_VEHICLES.length;
     let frame = requestAnimationFrame(function preload() {
       const asset = CITY_VEHICLES[index++];
@@ -138,7 +213,7 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
       frame = requestAnimationFrame(preload);
     });
     return () => cancelAnimationFrame(frame);
-  }, [vehicles, ready]);
+  }, [vehicles, ready, cached]);
   // three.js drops a shader with its last material, so keep them while this canvas lives.
   const kept = useRef<(() => void)[]>([]);
   const keep = useCallback<Keep>((dispose) => kept.current.push(dispose), []);
@@ -149,42 +224,52 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
       useVehicleWarmup.setState(useVehicleWarmup.getInitialState());
     };
   }, []);
-  if (!ready) return null;
-  return Array.from({ length: LANES }, (_, start) => (
-    <WarmLane key={start} start={start} keep={keep} />
-  ));
+  if (cached === null || !(cached ? vehicles : ready)) return null;
+  const lanes = cached ? 1 : LANES;
+  return pending
+    .slice(0, lanes)
+    .map((next, i) => (
+      <WarmLane key={next.url} next={next} ahead={pending[i + lanes]} keep={keep} />
+    ));
 }
 
-function WarmLane({ start, keep }: { start: number; keep: Keep }) {
-  const [index, setIndex] = useState(start);
-  const lastFinished = useRef(-1);
-  const next = CITY_VEHICLES[index];
+function WarmLane({
+  next,
+  ahead,
+  keep,
+}: {
+  next: WarmVehicle;
+  ahead: WarmVehicle | undefined;
+  keep: Keep;
+}) {
   const finish = useCallback(
     (stalled = false) => {
       // A late render and its timeout must only advance the lane once.
-      if (index <= lastFinished.current) return;
-      lastFinished.current = index;
-      useVehicleWarmup.setState((s) => ({ done: s.done + 1, stalled: s.stalled || stalled }));
-      setIndex(index + LANES);
+      useVehicleWarmup.setState((s) => {
+        if (!s.pending.includes(next)) return s;
+        return {
+          pending: s.pending.filter((asset) => asset !== next),
+          done: s.done + 1,
+          stalled: s.stalled || stalled,
+        };
+      });
     },
-    [index],
+    [next],
   );
   useEffect(() => {
-    if (!next) return;
-    const ahead = CITY_VEHICLES[index + LANES];
     if (ahead) {
       if (isPart(ahead)) void loadPart(ahead.url);
       else useGLTF.preload(ahead.url, false);
     }
+  }, [ahead]);
+  useEffect(() => {
     // A hung file must neither lock players out nor stall the rest of the queue.
     const timer = setTimeout(() => finish(true), 20_000);
     return () => clearTimeout(timer);
-  }, [index, next, finish]);
-  if (!next) return null;
+  }, [finish]);
   const Asset = isPart(next) ? WarmPart : WarmBody;
   return (
     <OptionalAsset
-      key={next.url}
       onError={() => {
         if (!isPart(next)) useGLTF.clear(next.url);
         finish();

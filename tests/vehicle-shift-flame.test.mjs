@@ -73,6 +73,7 @@ const { VehicleModel } = component("traffic/VehicleModel", {
   useEffect: noop,
   useLayoutEffect: noop,
   useId: noop,
+  usePendingCar: () => false,
   useWheelSetup: (_, tuning) => tuning,
   useDents: noop,
   useState: (initial) => [initial, noop],

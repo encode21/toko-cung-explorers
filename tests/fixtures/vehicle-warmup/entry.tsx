@@ -9,6 +9,7 @@ import { VehicleWarmup } from "@/game/assets/cars/VehicleWarmup";
 import {
   CITY_VEHICLES,
   LOBBY_VEHICLES,
+  canEnterVehicleScene,
   cityVehiclesWarm,
   useVehicleWarmup,
 } from "@/game/assets/cars/vehicle-warmup";
@@ -47,6 +48,7 @@ function Probe() {
 }
 qa.warm = useVehicleWarmup;
 qa.ready = cityVehiclesWarm;
+qa.canEnter = canEnterVehicleScene;
 qa.urls = CITY_VEHICLES.map(({ url }) => url);
 if (query.has("warm")) for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
 function Spawner() {

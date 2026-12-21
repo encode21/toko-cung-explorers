@@ -5,12 +5,29 @@ import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = fileURLToPath(new URL("..", import.meta.url));
+// Cache-only probes appear in Playwright's request events even on a miss.
+// Count GLBs that actually reach the server.
+const downloads = [];
 const server = await createServer({
   configFile: false,
   root: root + "/tests/fixtures/vehicle-warmup",
   publicDir: root + "/public",
   cacheDir: "/tmp/tokocung-vehicle-warmup-vite-cache",
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "vehicle-downloads",
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (/^\/assets\/vehicles\/.*\.glb(\?|$)/.test(req.url)) {
+            downloads.push(req.url);
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          }
+          next();
+        });
+      },
+    },
+  ],
   define: {
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("https://example.supabase.co"),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("test-key"),
@@ -35,24 +52,27 @@ const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal"] });
 const errors = [];
 const devices = { desktop: [1280, 720], mobile: [844, 390] };
+let profile;
 async function open(device, query = "") {
   const [width, height] = devices[device];
-  const page = await browser.newPage({
+  const options = {
     viewport: { width, height },
     hasTouch: device === "mobile",
     isMobile: device === "mobile",
-  });
+  };
+  // Incognito's memory cache can evict GLBs before the whole fleet has loaded.
+  if (query.startsWith("?warm"))
+    profile = await chromium.launchPersistentContext("", {
+      ...options,
+      channel: "chrome",
+      args: ["--use-angle=metal"],
+    });
+  const page = profile ? await profile.newPage() : await browser.newPage(options);
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("request", (request) => {
-    const { pathname, search } = new URL(request.url());
-    if (pathname.startsWith("/assets/vehicles/") && pathname.endsWith(".glb"))
-      downloads.push(pathname + search);
-  });
   await page.goto(url + query);
   await page.waitForFunction(() => window.warmupQA?.frames > 60, null, { timeout: 120000 });
   return page;
 }
-const downloads = [];
 const gpuResources = (page) =>
   page.evaluate(() => {
     const { programs, memory } = window.warmupQA.gl.info;
@@ -77,7 +97,12 @@ try {
     let page = await open(device, process.env.COLD ? "?worldTime=22:00" : "?warm&worldTime=22:00");
     const started = Date.now();
     if (!process.env.COLD) {
-      await page.evaluate(() => window.warmupQA.warm.setState({ scene: true }));
+      const coldEntry = await page.evaluate(() => {
+        const qa = window.warmupQA;
+        qa.warm.setState({ scene: true });
+        return qa.canEnter();
+      });
+      assert.equal(coldEntry, false, "a cold entry must wait for vehicles");
       await page.waitForFunction(() => window.warmupQA.ready(), null, { timeout: 60000 });
       assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().stalled), false);
       const urls = await page.evaluate(() => window.warmupQA.urls);
@@ -135,6 +160,40 @@ try {
     console.table(rows);
     if (!process.env.COLD) {
       for (const { kind, worstMs } of rows) assert(worstMs < 150, `${kind}: ${worstMs} ms hitch`);
+      // Reload the page to drop JS and GPU caches while retaining the GLB files.
+      await page.goto(url + "?warm&worldTime=22:00&again");
+      await page.waitForFunction(() => {
+        const qa = window.warmupQA;
+        return qa?.frames >= 10 && qa.warm.getState().cached !== null;
+      });
+      const entry = await page.evaluate(() => {
+        const qa = window.warmupQA;
+        qa.warm.setState({ scene: true });
+        qa.gaps.length = 0;
+        qa.spawn("sport");
+        return { canEnter: qa.canEnter(), done: qa.warm.getState().done };
+      });
+      assert(entry.canEnter && entry.done < 10, "a cached entry waited for the GPU");
+      await page.waitForFunction(() =>
+        window.warmupQA.scene.getObjectByName("vehicle-sport")?.getObjectByName("r34-kit-hood"),
+      );
+      const complete = await page.evaluate(() => window.warmupQA.warm.getState().done);
+      assert(complete <= entry.done + 5, "summoned GT-R and wheels were not prioritized");
+      const spawn = await stats(page);
+      await page.waitForFunction(() => window.warmupQA.ready());
+      const background = await stats(page);
+      console.log(
+        device,
+        "cache hit",
+        entry,
+        "spawn ms",
+        spawn.worstMs,
+        "background ms",
+        background.worstMs,
+      );
+      assert(background.worstMs < 100, `background hitch: ${background.worstMs} ms`);
+      assert.equal(await page.evaluate(() => window.warmupQA.gl.getContext().getError()), 0);
+      assert.deepEqual(downloads, [], "cached entry must not transfer GLBs");
       // Switch channels while the previous canvas still has shaders in flight.
       for (const interrupt of [true, false]) {
         await page.evaluate(() => window.warmupQA.rejoin());
@@ -152,6 +211,8 @@ try {
       assert.deepEqual(downloads, [], "spawning and rejoining must reuse the warm GLBs");
     }
     await page.close();
+    await profile?.close();
+    profile = undefined;
     page = await open(device, "?city");
     await page.waitForTimeout(6000);
     const city = [];
@@ -199,6 +260,7 @@ try {
   console.log("PASS: entry and remaining models survive failed and stalled vehicle files");
   if (errors.length) throw new Error(errors.join("\n"));
 } finally {
+  await profile?.close();
   await browser.close();
   await server.close();
 }

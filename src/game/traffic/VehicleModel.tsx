@@ -13,10 +13,12 @@ import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { LegacyCabin } from "../assets/cars/LegacyCabin";
 import { VehicleBatch } from "../assets/cars/VehicleBatch";
+import { PendingBody } from "../assets/StyledBatch";
 import type { AnimateCar } from "../assets/cars/GlbCar";
 import { OptionalAsset } from "../engine/OptionalAsset";
 import type { WheelSetup } from "../assets/cars/rims";
 import { wheelSizeAt } from "../assets/cars/wheel-sizing";
+import { usePendingCar } from "../assets/cars/vehicle-warmup";
 import { useWheelSetup } from "../assets/cars/use-wheel-setup";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
@@ -47,7 +49,9 @@ function CarFallback({
   animate,
   setup,
   cabin,
+  pending,
 }: {
+  pending: boolean;
   cabin: boolean;
   kind: VehicleKind;
   color: string;
@@ -55,13 +59,20 @@ function CarFallback({
   setup: WheelSetup | undefined;
 }) {
   const parts = useMemo(
-    () => vehicleParts(kind, color).filter((p) => !cabin || (!isPane(p) && !p.simpleCockpit)),
-    [kind, color, cabin],
+    () =>
+      vehicleParts(kind, color).filter(
+        (p) => (!pending || !p.detail) && (!cabin || (!isPane(p) && !p.simpleCockpit)),
+      ),
+    [kind, color, cabin, pending],
   );
   return (
     <>
       {cabin && <LegacyCabin model={kind} />}
-      <VehicleBatch items={parts} animate={animate} setup={setup} />
+      {pending ? (
+        <PendingBody items={parts} />
+      ) : (
+        <VehicleBatch items={parts} animate={animate} setup={setup} />
+      )}
     </>
   );
 }
@@ -102,7 +113,8 @@ export function VehicleModel({
     d = VEHICLE_DEFINITIONS[type];
   const blueprint = carBlueprint(type);
   const wheelSpeedLimit = vehicle ? rideSpeedLimit(type) * 1.15 : 0;
-  const setup = useWheelSetup(type, vehicle?.tuning);
+  const waiting = usePendingCar(vehicle);
+  const setup = useWheelSetup(type, waiting ? undefined : vehicle?.tuning);
   const shadowId = useId();
   const shadow = useMemo(
     () => ({ x: 0, y: 0, z: 0, width: d.size[0] * 1.28, length: d.size[2] * 1.08, yaw: 0 }),
@@ -341,10 +353,20 @@ export function VehicleModel({
     [d, vehicle, state, setup?.wheelSizes],
   );
   const tips = exhaustTipsFor(type, setup?.bodyKit);
+  const fallback = glbCar && (
+    <CarFallback
+      pending={waiting}
+      cabin={cabin}
+      kind={type}
+      color={trafficCar?.color ?? color}
+      animate={animate}
+      setup={setup}
+    />
+  );
   const glossy = !!vehicle && !LOW_QUALITY;
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
-      {lightsEnabled && <RoadBeams kind={type} />}
+      {lightsEnabled && !waiting && <RoadBeams kind={type} />}
       <group ref={shell}>
         {cabin &&
           !glbCar &&
@@ -365,38 +387,29 @@ export function VehicleModel({
             setup={glbCar ? undefined : setup}
           />
         )}
-        <OptionalAsset
-          key={type}
-          fallback={
-            glbCar && (
-              <CarFallback
+        {waiting ? (
+          fallback
+        ) : (
+          <OptionalAsset key={type} fallback={fallback}>
+            <group ref={dent ? setLoadedBody : null}>
+              <VehicleLights
+                enabled={lightsEnabled}
                 cabin={cabin}
+                cargoOpen={cargoOpen}
+                occupants={type === "angkot" && rider && near}
+                carMotion={
+                  glbCar || setup?.source || hasIntegratedBikeWheels(type) ? animate : undefined
+                }
                 kind={type}
                 color={trafficCar?.color ?? color}
-                animate={animate}
+                stockColor={vehicle?.stockColor}
                 setup={setup}
+                glossy={glossy}
+                rideId={vehicle?.id}
               />
-            )
-          }
-        >
-          <group ref={dent ? setLoadedBody : null}>
-            <VehicleLights
-              enabled={lightsEnabled}
-              cabin={cabin}
-              cargoOpen={cargoOpen}
-              occupants={type === "angkot" && rider && near}
-              carMotion={
-                glbCar || setup?.source || hasIntegratedBikeWheels(type) ? animate : undefined
-              }
-              kind={type}
-              color={trafficCar?.color ?? color}
-              stockColor={vehicle?.stockColor}
-              setup={setup}
-              glossy={glossy}
-              rideId={vehicle?.id}
-            />
-          </group>
-        </OptionalAsset>
+            </group>
+          </OptionalAsset>
+        )}
         {near && blueprint && !glbCar && <VehiclePlates model={blueprint} />}
         {near &&
           type === "van" &&

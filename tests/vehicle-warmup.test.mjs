@@ -1,9 +1,50 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CAR_ASSETS, ENGKEL_BAK, carPath } from "../src/game/assets/cars/car.ts";
-import { vehicleAssets } from "../src/game/assets/cars/vehicle-warmup.ts";
+import {
+  CITY_VEHICLES,
+  canEnterVehicleScene,
+  cityVehiclesWarm,
+  useVehicleWarmup,
+  vehicleAssets,
+  vehicleCacheComplete,
+} from "../src/game/assets/cars/vehicle-warmup.ts";
 import { MOTORCYCLES, motorcycleAsset } from "../src/game/vehicles/motorcycles.ts";
 import { BRAKE_KITS, RIMS, brakePath, rimPath } from "../src/game/vehicles/tuning.ts";
+
+test("only a complete cache of the current GLB versions permits early entry", async (t) => {
+  const { signal } = new AbortController();
+  const urls = CITY_VEHICLES.map(({ url }) => url);
+  const checked = [];
+  let missing;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    checked.push([url, options]);
+    return new Response(null, { status: url === missing ? 504 : 200 });
+  });
+  t.after(() => useVehicleWarmup.setState(useVehicleWarmup.getInitialState()));
+  useVehicleWarmup.setState({ scene: true });
+  assert.equal(canEnterVehicleScene(), false);
+  useVehicleWarmup.setState({ cached: await vehicleCacheComplete(signal) });
+  assert.deepEqual(
+    checked,
+    urls.map((url) => [url, { cache: "only-if-cached", mode: "same-origin", signal }]),
+  );
+  assert.equal(canEnterVehicleScene(), true);
+  assert.equal(cityVehiclesWarm(), false);
+
+  missing = urls.at(-1);
+  useVehicleWarmup.setState({ cached: await vehicleCacheComplete(signal) });
+  assert.equal(canEnterVehicleScene(), false);
+  useVehicleWarmup.setState({ done: urls.length });
+  assert.equal(canEnterVehicleScene(), true);
+});
+
+test("browsers rejecting cache-only reads fall back to normal loading", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("cache miss");
+  });
+  assert.equal(await vehicleCacheComplete(new AbortController().signal), false);
+});
 
 test("a changed GLB invalidates only its own cache entry, preserving the model version", (t) => {
   const urls = (lite) => vehicleAssets(lite).map(({ url }) => url);

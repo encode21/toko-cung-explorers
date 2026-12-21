@@ -230,6 +230,10 @@ function Merged({ items, material }: { items: AssetPart[]; material: T.Material 
   useEffect(() => () => merged.dispose(), [merged]);
   return <mesh geometry={merged} material={withVertexColors(material)} castShadow receiveShadow />;
 }
+// A single shared shader while the vehicle's full set of materials is being prepared.
+export function PendingBody({ items }: { items: AssetPart[] }) {
+  return <Merged items={items} material={materials.paint} />;
+}
 function Instances({
   items,
   shape,
