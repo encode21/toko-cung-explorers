@@ -44,6 +44,19 @@ test("authentication limits identify the blocked step and preserve Retry-After",
   assert.equal(rateLimitError("me", "600").message, "Lagi ramai nih. Coba lagi dalam 10 menit ya.");
 });
 
+test("boat cooldown and quota responses keep their gameplay meaning without leaking other 429s", () => {
+  for (const message of [
+    "Rapikan jaring dulu sebentar.",
+    "Jatah melaut hari ini habis. Kembali besok (hari game).",
+    "Ada awak yang jatah melautnya habis hari ini.",
+  ]) {
+    assert.deepEqual(rateLimitError("boat", null, message), { message });
+    assert.equal(rateLimitError("boat", "3", message).retryAfter, 3);
+    assert.notEqual(rateLimitError("login", null, message).message, message);
+  }
+  assert.doesNotMatch(rateLimitError("boat", null, "SQLSTATE: URL_ERROR").message, /SQL|URL/);
+});
+
 test("backendErrorMessage keeps Laravel copy but never leaks internals", () => {
   assert.equal(backendErrorMessage(422, "Nama sudah dipakai."), "Nama sudah dipakai.");
   assert.equal(

@@ -24,8 +24,20 @@ const AUTH_LIMITS: Record<string, string> = {
   "pin/reset": "Terlalu banyak percobaan verifikasi.",
 };
 
+// WorldBoat also uses 429 for gameplay rules. These three messages are safe to show as-is.
+const BOAT_LIMITS = new Set([
+  "Rapikan jaring dulu sebentar.",
+  "Jatah melaut hari ini habis. Kembali besok (hari game).",
+  "Ada awak yang jatah melautnya habis hari ini.",
+]);
+
+export function isBoatLimit(message: string) {
+  return BOAT_LIMITS.has(message.trim());
+}
+
 /** Keep Laravel's Retry-After (seconds) available to the resend button. */
-export function rateLimitError(path: string, retryAfter: string | null) {
+export function rateLimitError(path: string, retryAfter: string | null, message = "") {
+  if (path === "boat" && !retryAfter && isBoatLimit(message)) return { message: message.trim() };
   const reason = AUTH_LIMITS[path] ?? "Lagi ramai nih.";
   const seconds = Number(retryAfter);
   if (!Number.isSafeInteger(seconds) || seconds <= 0)

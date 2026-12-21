@@ -1,4 +1,4 @@
-/* Armada, Lowongan, Melaut: Warungku/Usaha family (warung-panel.css + usaha-panel.css); only the net prompt is new. */
+/* Armada, Lowongan, Melaut: Warungku/Usaha family (warung-panel.css + usaha-panel.css). */
 .juragan-panel .juragan-heading {
   margin: 6px 2px 0;
   font-size: 14px;
@@ -17,29 +17,6 @@
 .juragan-panel .juragan-actions {
   display: flex;
   gap: 8px;
-}
-
-.juragan-panel .juragan-net {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 2px solid #b9dbe6;
-  border-radius: 16px;
-  background: #eef8fb;
-  text-align: center;
-  transition:
-    border-color 150ms ease,
-    background-color 150ms ease;
-}
-
-/* The bite cue is also spelled out in text, so it is never colour-only. */
-.juragan-panel .juragan-net[data-biting] {
-  border-color: #f08a24;
-  background: #fff3e1;
-}
-
-.juragan-panel .juragan-haul {
-  min-height: 48px;
 }
 
 /* Unit rows carry two actions (lowongan + panggil/dermaga): keep both on the row. */

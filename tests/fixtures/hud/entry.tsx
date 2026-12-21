@@ -20,7 +20,13 @@ import { useCameraZoom } from "@/game/player/camera-zoom";
 import { useGameplayZoom } from "@/game/player/useGameplayZoom";
 import { useState } from "react";
 import { GuidancePreview } from "./guidance";
-import { useTownEvents, loadTownEvents, acceptTownEvent, progressTownEvent, claimTownEvent } from "@/game/town-events/store";
+import {
+  useTownEvents,
+  loadTownEvents,
+  acceptTownEvent,
+  progressTownEvent,
+  claimTownEvent,
+} from "@/game/town-events/store";
 import { useEasyJobs, startKuli, pickupKarung, dropKarung } from "@/game/easyjobs/store";
 import { ActionCameraFixture } from "./action-camera";
 import { useKeyboard } from "@/game/player/useKeyboard";
@@ -45,6 +51,7 @@ import { useWorldEditor } from "@/game/editor/store";
 import { connectionId } from "@/net/channel-store";
 import { createRoot } from "react-dom/client";
 import { Hud } from "@/ui/hud/Hud";
+import { useTravelScene } from "@/ui/hud/travel-loader";
 import { GameplayHudLayer } from "@/ui/hud/GameplayHudLayer";
 import { MobileControls } from "@/ui/hud/MobileControls";
 import { useGame } from "@/state/game-store";
@@ -67,12 +74,17 @@ useNet.setState({
 });
 useControls.setState({ playerReady: true });
 useChannels.setState({ playing: true });
+const boatPreview = new URLSearchParams(location.search).has("boat");
 useGame.setState({
   overlay: "none",
-  inside: true,
-  playerPos: [0, 0.83, 0],
-  nearby: { id: "quest-board", kind: "kiosk", label: "Quest Board" },
+  inside: !boatPreview,
+  playerPos: boatPreview ? [-564, 1.03, -66] : [0, 0.83, 0],
+  nearby: boatPreview ? null : { id: "quest-board", kind: "kiosk", label: "Quest Board" },
 });
+if (boatPreview) {
+  const city = { key: "0/city", art: "kota", title: "Menuju kota", revision: 0 } as const;
+  useTravelScene.setState({ mounted: city, target: city, ready: true });
+}
 const objective = {
   type: "FIND",
   target: "clue",
@@ -129,7 +141,17 @@ window.dailyCommand = dailyCommand;
 window.openDailyNpc = openDailyNpc;
 window.game = useGame;
 window.receiveOfflineSales = receiveOfflineSales;
-Object.assign(window, { townEvents: useTownEvents, easyJobs: useEasyJobs, loadTownEvents, acceptTownEvent, progressTownEvent, claimTownEvent, startKuli, pickupKarung, dropKarung });
+Object.assign(window, {
+  townEvents: useTownEvents,
+  easyJobs: useEasyJobs,
+  loadTownEvents,
+  acceptTownEvent,
+  progressTownEvent,
+  claimTownEvent,
+  startKuli,
+  pickupKarung,
+  dropKarung,
+});
 window.core = useGameCore;
 window.dungeon = useDungeon;
 window.missions = useMissions;
@@ -171,6 +193,7 @@ useProfile.setState({
 const savedQaProfile = sessionStorage.getItem("qa-profile");
 if (savedQaProfile) useProfile.setState({ profile: JSON.parse(savedQaProfile) });
 const MandalikaPreview = React.lazy(() => import("./mandalika"));
+const BoatPreview = React.lazy(() => import("./boat"));
 const HomeScenePreview = React.lazy(() =>
   import("./house-scene").then((m) => ({ default: m.HomeScenePreview })),
 );
@@ -183,6 +206,20 @@ function Fixture() {
   useEffect(() => {
     window.mounts++;
   }, []);
+  if (boatPreview)
+    return (
+      <main ref={ref} className="world-viewport">
+        <LandscapeOrientationGuard>
+          <React.Suspense fallback={null}>
+            <BoatPreview />
+          </React.Suspense>
+          <GameplayHudLayer>
+            <Hud />
+            <MobileControls />
+          </GameplayHudLayer>
+        </LandscapeOrientationGuard>
+      </main>
+    );
   return (
     <main
       ref={ref}
@@ -197,7 +234,9 @@ function Fixture() {
         {new URLSearchParams(location.search).has("guidance") && <GuidancePreview />}
         {new URLSearchParams(location.search).has("staff-farewell") && <StaffFarewellPreview />}
         {new URLSearchParams(location.search).has("mandalika") && (
-          <React.Suspense fallback={null}><MandalikaPreview /></React.Suspense>
+          <React.Suspense fallback={null}>
+            <MandalikaPreview />
+          </React.Suspense>
         )}
         {new URLSearchParams(location.search).has("house") && (
           <React.Suspense fallback={null}>

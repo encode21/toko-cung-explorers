@@ -33,6 +33,7 @@ import { useGame } from "@/state/game-store";
 import { inMonasMuseum } from "@/game/world/expansion-plan";
 import { CityHelipad } from "@/game/mountain/CityHelipad";
 import { SwimmingBeach } from "@/game/swimming/SwimmingBeach";
+import { BoatRide } from "@/game/fleet/BoatRide";
 import { FishingSpot } from "@/game/fishing/FishingSpot";
 import { EasyJobsScene } from "@/game/easyjobs/EasyJobsScene";
 import { WORLD_GRAVITY } from "@/game/player/movement";
@@ -417,6 +418,7 @@ export function GameCanvas() {
         </Suspense>
         <VehicleWarmup vehicles={vehicles} />
         <TravelFilm />
+        {city && runtime && <BoatRide />}
         {city && <LrtRide />}
         <BusRide
           service={

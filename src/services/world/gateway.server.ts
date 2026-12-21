@@ -82,13 +82,13 @@ export async function backend(
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       if (response.status === 401) clearAccountCookie();
+      const serverMessage = typeof body?.message === "string" ? body.message : "";
       if (response.status === 429)
         return {
           ok: false,
           status: 429,
-          ...rateLimitError(path, response.headers.get("retry-after")),
+          ...rateLimitError(path, response.headers.get("retry-after"), serverMessage),
         };
-      const serverMessage = typeof body?.message === "string" ? body.message : "";
       return {
         ok: false,
         status: response.status,

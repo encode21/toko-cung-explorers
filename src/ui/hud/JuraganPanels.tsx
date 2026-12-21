@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { boatCommand, fleetCommand, haulGrade, useFleet, type FleetUnit } from "@/game/fleet/store";
+import { boatClass } from "@/game/fleet/voyage";
+import { boatCommand, fleetCommand, useFleet, type FleetUnit } from "@/game/fleet/store";
 import { summonVehicle } from "@/game/garasi/store";
 import { rupiah } from "@/game/warung/model";
 import type { WaypointId } from "@/game/navigation/map-destinations";
@@ -25,8 +26,8 @@ function ErrorLine() {
   ) : null;
 }
 
-function Wallet() {
-  const kas = useFleet((s) => s.fleet?.kas ?? s.boat?.kas);
+function Wallet({ dock = false }: { dock?: boolean }) {
+  const kas = useFleet((s) => (dock ? s.boat?.kas : s.fleet?.kas));
   if (!kas) return null;
   return (
     <div className="warung-panel-intro">
@@ -287,44 +288,80 @@ export function LowonganPanel() {
   );
 }
 
-/** Melaut: board at the dermaga, pick a contract, cast and haul when the fish bite. */
+/** The dock handles boarding and settlement. SailingHud owns net controls at sea. */
 export function MelautPanel() {
   const boat = useFleet((s) => s.boat);
   const fleet = useFleet((s) => s.fleet);
-  const busy = useFleet((s) => s.busy);
-  const [now, setNow] = useState(Date.now());
-  const [grade, setGrade] = useState<string | null>(null);
+  const pending = useFleet((s) => s.busy);
+  const error = useFleet((s) => s.error);
+  const retryAt = useFleet((s) => s.boatRetryAt);
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    void boatCommand("read");
-    void fleetCommand("read");
-    const t = setInterval(() => void boatCommand("read"), 10000);
-    return () => clearInterval(t);
-  }, []);
-  const trip = boat?.boat.trip;
-  const netOut = !!trip?.netOut;
-  useEffect(() => {
-    if (!netOut) return;
-    const t = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(t);
-  }, [netOut]);
-  if (!boat) return <p className="warung-panel-intro">Memuat dermaga…</p>;
+    if (retryAt <= Date.now()) return;
+    setNow(Date.now());
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= retryAt) clearInterval(timer);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [retryAt]);
+  const retry = Math.ceil((retryAt - now) / 1000);
+  const busy = pending || retry > 0;
+  if (!boat)
+    return (
+      <div className="warung-panel juragan-panel" data-juragan="melaut">
+        <p className="warung-panel-intro" role="status">
+          {error || "Memuat dermaga…"}
+        </p>
+        {error && (
+          <button
+            type="button"
+            className="warung-cta"
+            disabled={busy}
+            onClick={() => void boatCommand("read")}
+          >
+            {retry > 0 ? `Coba lagi dalam ${retry} dtk` : "Coba lagi"}
+          </button>
+        )}
+      </div>
+    );
   const b = boat.boat;
+  const trip = b.trip;
+  const quotaUsed = b.tripsToday >= b.tripsPerDay;
   const myBoats = (fleet?.units ?? []).filter((u) => u.kind === "boat");
   const hiredBoats = (fleet?.vacancies ?? []).filter((u) => u.kind === "boat");
-  const biting = !!trip?.biteAt && now >= trip.biteAt - 300;
-  const haul = async () => {
-    setGrade(trip?.biteAt ? haulGrade(Date.now() - trip.biteAt) : null);
-    await boatCommand("haul");
-  };
   return (
     <div className="warung-panel usaha-list juragan-panel" data-juragan="melaut">
-      <Wallet />
-      <ErrorLine />
+      <Wallet dock />
+      {retry > 0 ? (
+        <p className="ojek-setoran" role="status">
+          Coba lagi dalam {retry} dtk
+        </p>
+      ) : (
+        <ErrorLine />
+      )}
       <div className="warung-panel-body">
         <p className="ojek-setoran" role="status">
           Rating nelayan {b.rating.toFixed(1)} · melaut {b.tripsToday}/{b.tripsPerDay} hari ini ·
           peti {rupiah(b.cratePrice)}
         </p>
+        {b.lastPayment && !trip && (
+          <p className="ojek-setoran" role="status">
+            Bukti bayar terakhir: {b.lastPayment.crates} peti senilai {rupiah(b.lastPayment.value)}{" "}
+            · kamu {b.lastPayment.sharePercent}% = {rupiah(b.lastPayment.net)}
+            {b.lastPayment.ownerCuts ? ` + setoran awak ${rupiah(b.lastPayment.ownerCuts)}` : ""}
+            {b.lastPayment.contract
+              ? b.lastPayment.contract.met
+                ? " · kontrak tercapai"
+                : " · kontrak gagal"
+              : ""}
+          </p>
+        )}
+        {quotaUsed && !trip && (
+          <p className="ojek-copy" role="status">
+            Jatah melaut hari ini habis. Kembali besok saat hari baru di game.
+          </p>
+        )}
         {!trip ? (
           <>
             <div className="warung-row">
@@ -332,13 +369,13 @@ export function MelautPanel() {
                 ⛵
               </i>
               <div>
-                <strong>Perahu umum</strong>
+                <strong>Perahu umum · Lv. 1</strong>
                 <span>Tanpa modal · kamu {b.publicPercent}% hasil tangkapan</span>
               </div>
               <button
                 type="button"
                 className="warung-cta"
-                disabled={busy}
+                disabled={busy || quotaUsed}
                 onClick={() => void boatCommand("board")}
               >
                 Naik
@@ -350,7 +387,9 @@ export function MelautPanel() {
                   🚤
                 </i>
                 <div>
-                  <strong>{u.name}</strong>
+                  <strong>
+                    {u.name} · Lv. {boatClass(u.model).level}
+                  </strong>
                   <span>
                     {u.owner
                       ? `${u.owner} · kamu ${b.workerPercent}%`
@@ -361,7 +400,7 @@ export function MelautPanel() {
                 <button
                   type="button"
                   className="warung-cta"
-                  disabled={busy}
+                  disabled={busy || quotaUsed}
                   onClick={() => void boatCommand("board", { unitId: u.id })}
                 >
                   Naik
@@ -384,7 +423,7 @@ export function MelautPanel() {
               </i>
               <div>
                 <strong>
-                  {trip.status === "boarding" ? "Menunggu berangkat" : "Sedang melaut"}
+                  {boatClass(trip.boat).name} · Lv. {boatClass(trip.boat).level}
                 </strong>
                 <span>
                   {trip.crew.length}/{trip.capacity} awak · {trip.room} · jaring {trip.casts}/
@@ -443,54 +482,11 @@ export function MelautPanel() {
               </>
             )}
             {trip.status === "sailing" && (
-              <div className="juragan-net" data-biting={biting || undefined}>
-                <p role="status">
-                  {!netOut
-                    ? trip.casts >= b.haulsPerTrip
-                      ? "Jaring selesai. Kapal kembali ke dermaga otomatis."
-                      : "Tebar jaring, lalu tarik tepat saat ikan masuk."
-                    : biting
-                      ? "Ikan masuk! Tarik sekarang!"
-                      : "Tunggu ikan masuk jaring…"}
-                  {grade && !netOut ? ` Tarikan terakhir: ${grade}.` : ""}
-                </p>
-                {netOut ? (
-                  <button
-                    type="button"
-                    className="warung-cta juragan-haul"
-                    disabled={busy}
-                    onClick={() => void haul()}
-                  >
-                    Tarik jaring
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="warung-cta"
-                    disabled={busy || trip.casts >= b.haulsPerTrip}
-                    onClick={() => {
-                      setGrade(null);
-                      void boatCommand("cast");
-                    }}
-                  >
-                    Tebar jaring
-                  </button>
-                )}
-              </div>
+              <p className="ojek-setoran" role="status">
+                Kapal sedang melaut. Buka menu Nelayan di luar ruangan di kota untuk melanjutkan.
+              </p>
             )}
           </>
-        )}
-        {b.lastPayment && !trip && (
-          <p className="ojek-setoran" role="status">
-            Bukti bayar terakhir: {b.lastPayment.crates} peti senilai {rupiah(b.lastPayment.value)}{" "}
-            · kamu {b.lastPayment.sharePercent}% = {rupiah(b.lastPayment.net)}
-            {b.lastPayment.ownerCuts ? ` + setoran awak ${rupiah(b.lastPayment.ownerCuts)}` : ""}
-            {b.lastPayment.contract
-              ? b.lastPayment.contract.met
-                ? " · kontrak tercapai"
-                : " · kontrak gagal"
-              : ""}
-          </p>
         )}
       </div>
     </div>

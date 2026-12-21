@@ -1,3 +1,5 @@
+import { BoatRuntime, useSailingView } from "@/game/fleet/use-voyage";
+import { SailingHud } from "./SailingHud";
 import type { ReactNode } from "react";
 import { useNpcConversation } from "@/hooks/use-npc-conversation";
 import { useHomeDesign } from "@/game/home/design-store";
@@ -23,7 +25,8 @@ export function GameplayHudLayer({
   );
   const arriving = useGameUi((s) => s.storeIntro || s.showroomIntro);
   const arranging = useHomeDesign((s) => s.editing);
-  const hidden = talking || shopping || arriving || arranging;
+  const sailing = useSailingView();
+  const hidden = sailing || talking || shopping || arriving || arranging;
   return (
     <>
       <div
@@ -35,6 +38,8 @@ export function GameplayHudLayer({
         {children}
       </div>
       {/* Vehicle and shopping screens portal outside this layer; other panels wait until focus ends. */}
+      <BoatRuntime />
+      {sailing && <SailingHud />}
       {!hidden && panels}
     </>
   );

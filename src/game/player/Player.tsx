@@ -1,4 +1,5 @@
 import { campSeat } from "@/game/bromo/camping";
+import { useSailingView } from "@/game/fleet/use-voyage";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
@@ -425,6 +426,7 @@ export function Player() {
     () => mountainOutfitAvatar(appearanceDraft ?? profile?.avatar ?? DEFAULT_AVATAR, activeOutfit),
     [appearanceDraft, profile?.avatar, activeOutfit],
   );
+  const sailing = useSailingView();
   const onHorse = useBromoTrip((s) => s.horse);
 
   function updateRoomCamera(
@@ -728,6 +730,19 @@ export function Player() {
         syncTimer.current = 0;
         useGame.getState().setPlayerPos([p.x, p.y + 0.83, p.z], false, p.yaw);
       }
+      return;
+    }
+    // The boat owns the camera. Keep the return point and saved position on land.
+    if (sailing && !useGame.getState().pendingTeleport) {
+      if (!heldForTravel.current) {
+        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        rb.setEnabled(false);
+        heldForTravel.current = true;
+        cancelChatEmote();
+        setLocalNetAnim(undefined);
+      }
+      useControls.getState().consumeJump();
+      if (visual.current) visual.current.visible = false;
       return;
     }
     // On a pony in Bromo: HorseRide films, the player follows and gets off where it stops.
@@ -2712,7 +2727,8 @@ export function Player() {
 
   // Apply close-up views after the gameplay orbit without changing player movement.
   useFrame(({ size }, delta) => {
-    if (useBromoTrip.getState().horse || !(camera instanceof THREE.PerspectiveCamera)) return;
+    if (sailing || useBromoTrip.getState().horse || !(camera instanceof THREE.PerspectiveCamera))
+      return;
     storeEntryCamera.apply(camera, delta);
     showroomEntryCamera.apply(camera, delta);
     const sheet = useHud.getState().sheet;
@@ -2756,10 +2772,12 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      {!onHorse && !atVehicleSide && !inMatch && miniResult === undefined && (
+      {!sailing && !onHorse && !atVehicleSide && !inMatch && miniResult === undefined && (
         <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
       )}
-      {!onHorse && <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />}
+      {!sailing && !onHorse && (
+        <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
+      )}
       <group ref={visual} position={[0, -0.83, 0]}>
         {!isDungeonRoom() && <MissionParcel />}
         <CarriedBoxes />

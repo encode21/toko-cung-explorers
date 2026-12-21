@@ -39,6 +39,7 @@ import { CngBankApp, NotesApp } from "./PhoneMoneyApps";
 import { CungChatApp } from "./CungChatApp";
 import { SosmedApp } from "./SosmedApp";
 import { TokoCungApp } from "./TokoCungApp";
+import { useSailingView } from "@/game/fleet/use-voyage";
 import { ArmadaPanel, LowonganPanel, MelautPanel } from "./JuraganPanels";
 import { UsahaListPanel } from "./UsahaListPanel";
 import { WarungPanel } from "./WarungPanel";
@@ -81,7 +82,8 @@ function restoreHudFocus(event: Event, shortcut: string, fallback = '[data-side-
 export function HudSheetHost() {
   const sheet = useHud((s) => s.sheet);
   const setSheet = useHud((s) => s.setSheet);
-  if (!sheet || sheet === "club" || sheet === "dance") return null;
+  const sailing = useSailingView();
+  if (sailing || !sheet || sheet === "club" || sheet === "dance") return null;
   if (sheet === "welcome") return null;
   if (sheet === "passport" || sheet === "levels") return <Passport levels={sheet === "levels"} />;
   if (sheet === "community") return <CommunityPanel />;

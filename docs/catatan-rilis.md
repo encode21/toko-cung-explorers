@@ -2,6 +2,16 @@
 
 ## 22 Desember 2026
 
+### Melaut dari dermaga
+
+- Game-New: Kapal sesuai kelas armada kini berlayar ke tengah laut dan kembali ke dermaga.
+- Game-New: Jaring terlihat mengembang, menyentuh air, lalu terlipat saat ditarik.
+- Game-Fix: Hitung mundur 12 detik menggantikan pesan “Lagi ramai” saat jaring belum siap ditebar lagi.
+
+Di dermaga Pantai Cung, buka Handphone, pilih Usaha lalu Nelayan. Naik perahu umum tanpa modal atau pilih kapal armada. Kamu bisa mengambil kontrak sebelum mengetuk Berangkat.
+
+Saat tiba di tengah laut, ketuk Tebar jaring. Begitu ikan masuk, ketuk Tarik jaring atau tekan Spasi. Hasil tangkapan dibayar saat kapal kembali ke dermaga. Kalau tampilan dikecilkan, buka Nelayan lagi untuk melanjutkan perjalanan.
+
 ### Riwayat di Kotak Masuk
 
 - Game-New: Catatan Pembaruan kini bisa dibaca kapan saja di Kotak Masuk.

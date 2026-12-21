@@ -1,0 +1,22 @@
+Kapal nelayan Toko Cung World
+
+level-1.glb
+“Fishing boat” oleh Pabooklas (https://sketchfab.com/Pabooklas)
+https://sketchfab.com/3d-models/fishing-boat-f4b38ccf5ffb46018aa7931c0e106654
+CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Lantai dan kedalaman lambung disesuaikan dengan permukaan laut.
+
+level-2.glb
+“Animated Sharks Circling Fishing Boat Loop” oleh LasquetiSpice (https://sketchfab.com/LasquetiSpice)
+https://sketchfab.com/3d-models/animated-sharks-circling-fishing-boat-loop-2a9677a044fd4190bb703c318dcdb668
+CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Hanya kapal yang digunakan. Jangkar dinaikkan untuk berlayar.
+
+level-3.glb
+“Fishing Boat” oleh CharlieCatling (https://sketchfab.com/charliecatling)
+https://sketchfab.com/3d-models/fishing-boat-a3f138089e164200b34bfb1bebb978c2
+Sketchfab Standard — https://sketchfab.com/licenses
+Geometri, material kaca dan jumlah objek disederhanakan.
+
+Ketiga model telah disesuaikan ukuran dan posisi titik asalnya untuk permainan.
+Geometri dikompresi dengan Meshopt dan tekstur dikonversi ke WebP.

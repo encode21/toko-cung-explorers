@@ -42,7 +42,7 @@ try {
   ]) {
     const page = await browser.newPage({ viewport: { width, height } });
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("http://127.0.0.1:4268");
+    await page.goto(`http://127.0.0.1:4268/?boat${width === 844 ? "&night" : ""}`);
     await page.waitForFunction(() => window.hud);
     await page.evaluate(() => {
       const kas = { cash: 420000, savings: 0, wallet: "cash" };
@@ -78,7 +78,7 @@ try {
         units: [
           unit(1, "motor", "Vespa LX 125", { hiring: true, busy: true, worker: "Budi" }),
           unit(2, "motor", "Vespa LX 125"),
-          unit(3, "boat", "Kapal Pukat Besar", { hiring: true }),
+          unit(3, "boat", "Kapal Pukat Besar", { model: "besar", hiring: true }),
         ],
         vacancies: [
           unit(9, "car", "Nissan GT-R", {
@@ -88,6 +88,7 @@ try {
             hiring: true,
           }),
           unit(10, "boat", "Perahu Jukung", {
+            model: "perahu",
             owner: "Pak Harjo",
             workerPercent: 75,
             taken: true,
@@ -118,22 +119,38 @@ try {
             id: 5,
             boat: "besar",
             room: "CHANNEL-02",
-            status: "sailing",
+            status: "boarding",
             capacity: 3,
             role: "owner",
             contract: "sedang",
             casts: 2,
             crates: 5,
             rare: 1,
-            netOut: true,
-            biteAt: Date.now() - 100,
-            returnsAt: new Date(Date.now() + 90000).toISOString(),
+            netOut: false,
+            biteAt: null,
+            returnsAt: null,
             crew: [{ name: "Sari", role: "owner", contract: "sedang", casts: 2, crates: 5 }],
           },
           lastPayment: null,
         },
       };
-      window.juraganTransport = async (op) => (op === "fleet" ? fleet : boat);
+      window.juraganTransport = async (op, { action }) => {
+        if (op === "fleet") return fleet;
+        const trip = boat.boat.trip;
+        if (action === "depart") {
+          trip.status = "sailing";
+          trip.returnsAt = new Date(Date.now() + 180000).toISOString();
+        } else if (action === "cast") {
+          trip.netOut = true;
+          trip.biteAt = Date.now() + 4000;
+        } else if (action === "haul") {
+          trip.netOut = false;
+          trip.biteAt = null;
+          trip.casts++;
+          trip.crates += 3;
+        }
+        return structuredClone(boat);
+      };
     });
     for (const sheet of ["armada", "lowongan", "melaut"]) {
       await page.evaluate((s) => window.hud.getState().setSheet(s), sheet);
@@ -159,6 +176,29 @@ try {
       assert.ok(await firstAction.isVisible(), `${sheet} ${width}: no visible action`);
       await page.screenshot({ path: `${output}/${sheet}-${width}x${height}.png` });
     }
+    await page.waitForFunction(() => window.boatScene?.getObjectByName("OpenOcean"));
+    await page.getByRole("button", { name: "Berangkat" }).click();
+    const hud = page.locator(".sailing-hud");
+    await page.locator('[data-phase="departing"]').first().waitFor();
+    assert.equal(await page.locator(".game-modal").count(), 0);
+    assert.equal(await hud.getByText("Tebar jaring").count(), 0);
+    await page.waitForFunction(
+      () => window.boatScene?.getObjectByName("FishingVoyage")?.position.x < -570,
+    );
+    await page.screenshot({ path: `${output}/berangkat-${width}x${height}.png` });
+    await hud.getByRole("button", { name: "Tebar jaring" }).click();
+    await page.waitForFunction(() => {
+      const net = window.boatScene?.getObjectByName("CastNet");
+      return net?.visible && net.getObjectByProperty("isLineSegments", true)?.scale.x > 2;
+    });
+    await page.screenshot({ path: `${output}/jaring-${width}x${height}.png` });
+    await hud.getByText(/Tarik sekarang/).waitFor();
+    await page.keyboard.press("Space");
+    await hud.getByText(/Merapikan jaring/).waitFor();
+    assert.ok(await hud.getByRole("button", { name: /Siap dalam/ }).isDisabled());
+    await page.waitForFunction(() => !window.boatScene.getObjectByName("CastNet")?.visible);
+    await hud.getByRole("button", { name: /Kecilkan/ }).click();
+    await page.waitForFunction(() => !window.boatScene.getObjectByName("FishingVoyage"));
     await page.close();
   }
   assert.deepEqual(errors, []);

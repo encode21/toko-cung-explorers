@@ -1,0 +1,113 @@
+.sailing-hud {
+  position: absolute;
+  inset: var(--game-edge-top, 8px) var(--game-edge-right, 8px) var(--game-edge-bottom, 8px)
+    var(--game-edge-left, 8px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  color: #79584d;
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.sailing-hud header,
+.sailing-hud .sailing-boat,
+.sailing-hud .sailing-time,
+.sailing-hud .sailing-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sailing-hud header {
+  width: 100%;
+}
+.sailing-hud .sailing-boat,
+.sailing-hud .sailing-time,
+.sailing-hud .sailing-actions,
+.sailing-hud .game-icon-button {
+  border: 2px solid #fff;
+  border-radius: 20px;
+  background: #fbf4e9;
+  box-shadow: 0 3px 10px #103f5033;
+  padding: 8px 14px;
+}
+.sailing-hud .sailing-boat {
+  margin-right: auto;
+}
+.sailing-hud .sailing-boat svg,
+.sailing-hud .sailing-time svg {
+  color: #397780;
+}
+.sailing-hud .sailing-catch {
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: #285965ec;
+  color: #fffef5;
+  font-size: 13px;
+}
+.sailing-hud .game-button {
+  pointer-events: auto;
+  min-height: 44px;
+  min-width: 44px;
+}
+.sailing-hud .game-icon-button {
+  border-radius: 50%;
+  padding: 0;
+  color: #79584d;
+}
+.sailing-hud .sailing-actions {
+  align-self: center;
+  margin-top: auto;
+  max-width: 100%;
+  padding: 6px 6px 6px 16px;
+  gap: 14px;
+}
+.sailing-hud .sailing-actions span:only-child {
+  padding: 4px 10px 4px 0;
+}
+.sailing-hud .sailing-actions .game-button {
+  flex-shrink: 0;
+  min-width: 154px;
+  border: 0;
+  border-radius: 14px;
+  background: #39bedc;
+  color: #103f50;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: inset 0 -3px #103f5026;
+}
+.sailing-hud[data-biting] .sailing-actions {
+  background: #fff0ce;
+  color: #895716;
+}
+.sailing-hud[data-biting] .sailing-actions .game-button {
+  background: #ffa415;
+  color: #51320d;
+}
+.sailing-hud .sailing-actions .game-button:disabled {
+  background: #f2e7db;
+  color: #79584d;
+  opacity: 1;
+}
+@media (max-height: 500px) {
+  .sailing-hud {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .sailing-hud .sailing-boat,
+  .sailing-hud .sailing-time {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .sailing-hud .sailing-catch {
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+  .sailing-hud .sailing-actions {
+    padding-block: 4px;
+  }
+}
