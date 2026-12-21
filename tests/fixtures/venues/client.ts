@@ -4,16 +4,23 @@ import { worldRequest as request } from "../hud/client";
 export { WorldApiError, onAccountExpired } from "../hud/client";
 
 type VenueRequest = Record<string, unknown>;
-type VenueWindow = Window & {
+export type VenueWindow = Window & {
   serviceTest?: {
     vehicle: RideVehicle & { stockColor: string };
+    cash: number;
     owned: string[];
     payments: unknown[][];
+    armorOrders: unknown[][];
     paintOrders: unknown[][];
     tuneOrders: unknown[][];
     failPayment?: boolean;
     failInstall?: boolean;
     stopped?: unknown;
+    shutter?: number;
+    dented?: boolean;
+    phase?: string;
+    pose?: RideVehicle["pose"] | undefined;
+    depth?: number;
   };
   gateTest?: {
     requests: string[];
@@ -30,7 +37,7 @@ const paints = (
     ["biru-langit", "Biru Langit", "#3b7dd8", 15000],
     ["kuning-kunyit", "Kuning Kunyit", "#e0a92a", 15000],
     ["pink-jambu", "Pink Jambu", "#e07a9a", 20000],
-    ["hitam-doff", "Hitam Doff", "#23262a", 25000],
+    ["hitam-doff", "Hitam", "#23262a", 25000],
     ["putih", "Putih", "#ffffff", 15000],
   ] as const
 ).map(([id, name, color, price]) => ({ id, name, color, price }));
@@ -56,7 +63,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
       garasi: {
         motor: null,
         hasWarung: true,
-        cash: 16035104,
+        cash: shop.cash,
         owned: [
           { kind: "car", itemId: id },
           ...shop.owned.map((itemId: string) => ({ kind: "paint", itemId })),
@@ -66,7 +73,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
       },
     };
   }
-  if (shop && action === "warung" && body.action === "read") return { warung: { cash: 16035104 } };
+  if (shop && action === "warung" && body.action === "read") return { warung: { cash: shop.cash } };
   if (shop && action === "mobility" && body.action === "read") {
     shop.stopped = body.vehiclePose;
     if (body.vehiclePose)
@@ -77,6 +84,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
     if (shop.failPayment) throw Error("Kas usaha tidak cukup untuk servis.");
     shop.payments.push([body.vehicleId, body.damageAt, body.repairFee]);
     await new Promise((resolve) => setTimeout(resolve, 300));
+    shop.cash -= shop.vehicle.damage!.fee;
     shop.vehicle = { ...shop.vehicle, damage: null, repairedAt: 11 };
     return {
       vehicles: [shop.vehicle],
@@ -84,9 +92,31 @@ export async function worldRequest(action: string, body: VenueRequest) {
       flying: false,
     };
   }
+  if (shop && action === "mobility" && body.action === "vehicle-armor") {
+    const { vehicleId, armorFee } = body;
+    const { armorPrice } = shop.vehicle;
+    if (!armorPrice || vehicleId !== shop.vehicle.id || armorFee !== armorPrice)
+      throw Error("Biaya armor berubah.");
+    if (shop.failPayment || shop.cash < armorPrice)
+      throw Error("Kas usaha tidak cukup untuk armor.");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    shop.armorOrders.push([vehicleId, armorFee]);
+    if (!shop.vehicle.armor) shop.cash -= armorPrice;
+    shop.vehicle = { ...shop.vehicle, armor: true };
+    return { vehicles: [shop.vehicle], carries: [], flying: false };
+  }
   if (shop && action === "mobility" && body.action === "vehicle-paint") {
     if (shop.failPayment) throw Error("Kas usaha tidak cukup untuk cat.");
     const { vehicleId, previousPaintId, paintId, paintFee } = body;
+    const { paintFinish, previousPaintFinish } = body;
+    if (shop.vehicle.paintFinishSupported) {
+      if (previousPaintFinish !== (shop.vehicle.tuning?.paintFinish ?? "glossy"))
+        throw Error("Finishing cat berubah.");
+      if (paintFinish !== "glossy" && paintFinish !== "doff")
+        throw Error("Finishing cat tidak tersedia.");
+    } else if (paintFinish !== undefined || previousPaintFinish !== undefined) {
+      throw Error("Server belum mendukung finishing cat.");
+    }
     if (typeof paintId !== "string") throw Error("Cat tidak tersedia.");
     if (previousPaintId !== (shop.vehicle.paintId ?? "stock")) throw Error("Cat berubah.");
     const paint =
@@ -99,13 +129,22 @@ export async function worldRequest(action: string, body: VenueRequest) {
     if (paintFee !== (shop.owned.includes(paintId) ? 0 : (paint?.price ?? 0)))
       throw Error("Biaya cat berubah.");
     await new Promise((resolve) => setTimeout(resolve, 300));
-    if (paintFee) shop.owned.push(paintId);
+    if (paintFee) {
+      shop.owned.push(paintId);
+      shop.cash -= paintFee;
+    }
     shop.paintOrders.push([vehicleId, previousPaintId, paintId, paintFee]);
     shop.vehicle = {
       ...shop.vehicle,
       color: paint?.color ?? shop.vehicle.stockColor,
       paintId: paint?.id ?? null,
     };
+    if (shop.vehicle.tuning && shop.vehicle.paintFinishSupported) {
+      const tuning = { ...shop.vehicle.tuning };
+      if (paintFinish === "doff") tuning.paintFinish = "doff";
+      else delete tuning.paintFinish;
+      shop.vehicle.tuning = tuning;
+    }
     return { vehicles: [shop.vehicle], carries: [], flying: false };
   }
   if (shop && action === "mobility" && body.action === "vehicle-tune") {

@@ -15,11 +15,12 @@ import {
 } from "three";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "../../vehicles/definitions.ts";
 import { type makeBrakeKit, removeStockRotor } from "./brakes";
-import type { WheelSizes } from "../../vehicles/tuning";
+import type { PaintFinish, WheelSizes } from "../../vehicles/tuning";
 import type { VehiclePart } from "../vehicles";
 
 export interface WheelSetup {
   model: VehicleKind;
+  paintFinish?: PaintFinish | undefined;
   bodyKit?: number | undefined;
   wheelSizes?: WheelSizes | undefined;
   lift: number;
@@ -27,6 +28,10 @@ export interface WheelSetup {
   caliper: string | undefined;
   source: Group | undefined;
   brakes?: Group | undefined;
+}
+
+export function hasWheelMods({ source, brakes, color, caliper, lift, wheelSizes }: WheelSetup) {
+  return !!(source || brakes || color || caliper || lift || wheelSizes);
 }
 
 // Vite can pre-bundle GLTFLoader separately from the main THREE module.

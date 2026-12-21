@@ -17,6 +17,7 @@ import type { AssetPart, Finish, Shape } from "./parts";
 import { BRICK_FINISH } from "./brick-finish";
 import { blueprintGeometries } from "./blueprint-geometry";
 import { mergeParts } from "./merge-parts";
+import { mattePaint } from "./cars/paint";
 
 import { motorcycleGeometries } from "./motorcycle-geometry";
 import { showroomCarGeometries, showroomTireGeometry } from "./showroom-car-geometry";
@@ -96,6 +97,11 @@ const glossyPaint = new T.MeshPhysicalMaterial({
   clearcoatRoughness: 0.18,
   envMapIntensity: 1.06,
 });
+// Only body panels receive a workshop finish or scratches. The generic
+// "paint" batch also contains details like registration plates and LEDs.
+const glossyBody = glossyPaint.clone();
+glossyBody.name = materials.autoPaint.name = "autoPaint";
+const matteBody = mattePaint(materials.autoPaint.clone());
 const brushedSteel = new T.MeshStandardMaterial({
   roughness: 0.235,
   metalness: 0.79,
@@ -113,7 +119,7 @@ const glossyGlass = new T.MeshPhysicalMaterial({
 });
 const GLOSSY: Partial<Record<Finish, T.Material>> = {
   paint: glossyPaint,
-  autoPaint: glossyPaint,
+  autoPaint: glossyBody,
   brushedSteel,
   glass: glossyGlass,
   window: glossyGlass,
@@ -152,14 +158,16 @@ function streetReflections() {
 export function VehiclePaint({
   color,
   glossy,
+  doff,
   solid = false,
 }: {
   color: string;
   glossy: boolean;
+  doff: boolean;
   solid?: boolean;
 }) {
   const material = useMemo(() => {
-    const paint = (glossy ? glossyPaint : materials.autoPaint).clone();
+    const paint = (glossy ? glossyBody : materials.autoPaint).clone();
     paint.color.set(color);
     // Solid fairings reflect the room through the clearcoat, not a metallic base.
     if (solid) {
@@ -168,8 +176,8 @@ export function VehiclePaint({
       paint.envMapIntensity = 0.45;
       if (paint instanceof T.MeshPhysicalMaterial) paint.clearcoat = 0.38;
     }
-    return paint;
-  }, [color, glossy, solid]);
+    return doff ? mattePaint(paint) : paint;
+  }, [color, glossy, doff, solid]);
   useLayoutEffect(() => {
     if (!glossy) return;
     if (!glossyPaint.envMap) enableReflections();
@@ -181,8 +189,11 @@ export function VehiclePaint({
 }
 
 function enableReflections() {
-  glossyPaint.envMap = glossyGlass.envMap = brushedSteel.envMap = streetReflections();
-  glossyPaint.needsUpdate = glossyGlass.needsUpdate = brushedSteel.needsUpdate = true;
+  const map = streetReflections();
+  for (const material of [glossyPaint, glossyBody, matteBody, glossyGlass, brushedSteel]) {
+    material.envMap = map;
+    material.needsUpdate = true;
+  }
 }
 function useGlossyReflections(enabled: boolean | undefined) {
   useLayoutEffect(() => {
@@ -216,38 +227,21 @@ function withVertexColors(material: T.Material) {
   }
   return m;
 }
-function Merged({
-  items,
-  finish,
-  glossy,
-}: {
-  items: AssetPart[];
-  finish: Finish;
-  glossy?: boolean | undefined;
-}) {
+function Merged({ items, material }: { items: AssetPart[]; material: T.Material }) {
   const merged = useMemo(() => mergeParts(items, (p) => geometry[p.shape ?? "bevel"]), [items]);
   useEffect(() => () => merged.dispose(), [merged]);
-  return (
-    <mesh
-      geometry={merged}
-      material={withVertexColors((glossy && GLOSSY[finish]) || materials[finish])}
-      castShadow
-      receiveShadow
-    />
-  );
+  return <mesh geometry={merged} material={withVertexColors(material)} castShadow receiveShadow />;
 }
 function Instances({
   items,
   shape,
-  finish,
+  material,
   animate,
-  glossy,
 }: {
   items: AssetPart[];
   shape: Shape;
-  finish: Finish;
+  material: T.Material;
   animate?: AnimatePart | undefined;
-  glossy?: boolean | undefined;
 }) {
   const [ref, attachMesh] = useOwnedInstancedMesh();
   const invalidate = useThree((state) => state.invalidate);
@@ -263,6 +257,7 @@ function Instances({
     });
     if (dirty) ref.current.instanceMatrix.needsUpdate = true;
   });
+  // R3F replaces the instanced mesh when its material argument changes.
   useLayoutEffect(() => {
     const o = new T.Object3D(),
       color = new T.Color(),
@@ -280,11 +275,11 @@ function Instances({
     mesh.computeBoundingSphere();
     // Buffer changes bypass React props; demand-rendered previews need a new frame.
     invalidate();
-  }, [items, invalidate, ref]);
+  }, [items, material, invalidate, ref]);
   return (
     <instancedMesh
       ref={attachMesh}
-      args={[geometry[shape], (glossy && GLOSSY[finish]) || materials[finish], items.length]}
+      args={[geometry[shape], material, items.length]}
       castShadow
       receiveShadow
       dispose={null}
@@ -295,12 +290,16 @@ export function StyledBatch({
   items,
   animate,
   glossy,
+  doff = false,
 }: {
   items: AssetPart[];
   animate?: AnimatePart | undefined;
   glossy?: boolean | undefined;
+  doff?: boolean;
 }) {
   useGlossyReflections(glossy);
+  const materialFor = (finish: Finish) =>
+    doff && finish === "autoPaint" ? matteBody : (glossy && GLOSSY[finish]) || materials[finish];
   const { groups, merged } = useMemo(() => {
     const map = new Map<string, { items: AssetPart[]; shape: Shape; finish: Finish }>();
     const probe = new T.Object3D();
@@ -327,10 +326,10 @@ export function StyledBatch({
   return (
     <group>
       {groups.map(([key, value]) => (
-        <Instances key={key} {...value} animate={animate} glossy={glossy} />
+        <Instances key={key} {...value} animate={animate} material={materialFor(value.finish)} />
       ))}
       {merged.map(([finish, parts]) => (
-        <Merged key={finish} items={parts} finish={finish} glossy={glossy} />
+        <Merged key={finish} items={parts} material={materialFor(finish)} />
       ))}
     </group>
   );

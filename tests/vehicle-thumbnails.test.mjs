@@ -59,6 +59,7 @@ test("normalizes factory defaults and keys every visible change, including axle 
   assert.equal(
     key({
       ...STOCK_TUNING,
+      paintFinish: "glossy",
       brakeKit: "stock",
       bodyKit: 0,
       wheelSizes: { front: STOCK_SIZE, rear: STOCK_SIZE },
@@ -67,6 +68,7 @@ test("normalizes factory defaults and keys every visible change, including axle 
   );
   assert.equal(key(tuned), key({ ...tuned, wheelSizes: { front: STOCK_SIZE, rear: STOCK_SIZE } }));
   const changes = [
+    { paintFinish: "doff" },
     { rim: "advan-gt" },
     { rimColor: "#efbd58" },
     { brakeKit: "brembo" },
@@ -83,6 +85,8 @@ test("normalizes factory defaults and keys every visible change, including axle 
   const keys = changes.map((change) => key({ ...STOCK_TUNING, ...change }));
   assert.ok(keys.every(Boolean));
   assert.equal(new Set(keys).size, keys.length);
+  assert.notEqual(key(tuned), key({ ...tuned, paintFinish: "doff" }));
+  assert.equal(key(tuned), key({ ...tuned, paintFinish: "glossy" }));
   assert.notEqual(
     thumbnailKey({ ...stock, color: "#ffffff" }),
     thumbnailKey({ ...stock, color: "#eeeeee" }),
@@ -114,6 +118,7 @@ test("saved rim changes update thumbnails on motorcycles, Viar and Engkel withou
   ]) {
     const key = thumbnailKey(vehicle);
     assert.ok(key, vehicle.model);
+    assert.notEqual(key, thumbnailKey({ ...vehicle, tuning: { ...rims, paintFinish: "doff" } }));
     assert.notEqual(key, thumbnailKey({ ...vehicle, tuning: { ...rims, rimColor: "stock" } }));
     assert.equal(thumbnailKey({ ...vehicle, tuning: STOCK_TUNING }), undefined);
   }

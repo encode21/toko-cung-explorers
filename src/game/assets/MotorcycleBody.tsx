@@ -136,6 +136,7 @@ export function MotorcycleBody({
               <VehiclePaint
                 color={color}
                 glossy={glossy}
+                doff={setup?.paintFinish === "doff"}
                 solid={hasIntegratedBikeWheels(model) || model === "motorcycle"}
               />
             )}

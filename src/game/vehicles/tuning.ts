@@ -54,7 +54,10 @@ export const R34_PARTS = [
 export type BodyView = (typeof R34_PARTS)[number]["view"];
 export const brakePath = (id: BrakeKit, format: "glb" | "webp" = "glb") =>
   `/assets/vehicles/brakes/${id}.${format}`;
+export type PaintFinish = "glossy" | "doff";
 export type VehicleTuning = {
+  /** Older vehicles use the original glossy material. */
+  paintFinish?: PaintFinish;
   bodyKit?: number;
   rim: RimId;
   rimColor: string;
@@ -163,6 +166,7 @@ export const supportsRims = (model: string) =>
 export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
   `/assets/vehicles/rims/${id}.${format}?v=${id === "love" || id === "enkei-rpf1" ? 3 : 2}`;
 export const sameTuning = (a: VehicleTuning, b: VehicleTuning) =>
+  (a.paintFinish ?? "glossy") === (b.paintFinish ?? "glossy") &&
   (a.bodyKit ?? 0) === (b.bodyKit ?? 0) &&
   a.rim === b.rim &&
   a.rimColor === b.rimColor &&

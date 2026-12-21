@@ -19,7 +19,7 @@ import {
   type VehicleTuning,
 } from "../../vehicles/tuning";
 import { chassisLift } from "./wheel-sizing";
-import type { WheelSetup } from "./rims";
+import { hasWheelMods, type WheelSetup } from "./rims";
 
 // Share immutable sources across the workshop, garage and road. A slow
 // download should never suspend the entire car or replace its stock parts.
@@ -68,7 +68,7 @@ export function useWheelSetup(
 // Stills and the first garage frame need both downloads to settle, even if one fails.
 export function useWheelSetupState(model: VehicleKind | null, tuning?: VehicleTuning) {
   const choice = model && tuning && supportsRims(model) ? tuning : STOCK_TUNING;
-  const { rim, rimColor, caliperColor, brakeKit, height } = choice;
+  const { rim, rimColor, caliperColor, brakeKit, height, paintFinish } = choice;
   const bodyKit = model === "sport" ? choice.bodyKit : undefined;
   const { front, rear } = getWheelSizes(choice);
   const { source, status: rimStatus } = useRim(rim);
@@ -89,10 +89,9 @@ export function useWheelSetupState(model: VehicleKind | null, tuning?: VehicleTu
     const color = hex.test(rimColor) ? rimColor : undefined;
     const caliper = caliperColor && hex.test(caliperColor) ? caliperColor : undefined;
     const lift = chassisLift(model, height, wheelSizes);
-    return source || brakes || color || caliper || lift || wheelSizes || bodyKit
-      ? { model, bodyKit, lift, color, caliper, source, brakes, wheelSizes }
-      : undefined;
-  }, [model, bodyKit, source, brakes, rimColor, caliperColor, height, wheelSizes]);
+    const parts = { model, paintFinish, bodyKit, lift, color, caliper, source, brakes, wheelSizes };
+    return hasWheelMods(parts) || bodyKit || paintFinish === "doff" ? parts : undefined;
+  }, [model, paintFinish, bodyKit, source, brakes, rimColor, caliperColor, height, wheelSizes]);
   const status =
     rimStatus === "loading" || brakeStatus === "loading"
       ? "loading"

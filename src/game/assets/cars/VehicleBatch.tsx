@@ -10,7 +10,7 @@ import { hasMotorcycleBody } from "../../vehicles/motorcycles";
 import { carReflections } from "./car";
 import type { AnimateCar } from "./GlbCar";
 import { makeBrakeKit } from "./brakes";
-import { makeCalipers, makeRims, tunedWheelParts, type WheelSetup } from "./rims";
+import { hasWheelMods, makeCalipers, makeRims, tunedWheelParts, type WheelSetup } from "./rims";
 import { fitBead, wheelDimensions } from "./wheel-sizing";
 
 type BatchProps = {
@@ -20,7 +20,9 @@ type BatchProps = {
 };
 
 export function VehicleBatch({ setup, ...props }: BatchProps & { setup?: WheelSetup | undefined }) {
-  if (!setup) return <StyledBatch {...props} />;
+  // Changing the finish alone must keep the stock wheel geometry and materials.
+  if (!setup || !hasWheelMods(setup))
+    return <StyledBatch {...props} doff={setup?.paintFinish === "doff"} />;
   if (hasMotorcycleBody(setup.model)) return <BikeBatch {...props} setup={setup} />;
   return <TunedBatch {...props} setup={setup} />;
 }
@@ -116,7 +118,12 @@ function TunedBatch({ items, animate, glossy, setup }: BatchProps & { setup: Whe
   });
   return (
     <>
-      <StyledBatch items={body} animate={animate} glossy={glossy} />
+      <StyledBatch
+        items={body}
+        animate={animate}
+        glossy={glossy}
+        doff={setup.paintFinish === "doff"}
+      />
       {kit.joints.map(({ pivot, brake, metal }) => (
         <group key={pivot.name}>
           <primitive object={pivot} dispose={null}>

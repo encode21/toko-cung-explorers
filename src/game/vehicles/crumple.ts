@@ -1,4 +1,12 @@
-import { Group, Matrix4, Mesh, MeshStandardMaterial, Vector4 } from "three";
+import {
+  Matrix4,
+  Vector3,
+  Vector4,
+  type Group,
+  type Mesh,
+  type MeshStandardMaterial,
+  type Object3D,
+} from "three";
 import type { VehicleDefinition } from "./definitions";
 import { CRUSH_POWER, damageStage, type Dent } from "./collision.ts";
 
@@ -11,28 +19,69 @@ export function panelCompression(power: number) {
   return 0.32 + (power - CRUSH_POWER) * 2;
 }
 
+// Workshop rims may use the same "paint" material name as the body. Exclude
+// the whole assembly, including spinning parts, stationary brakes and upgrades.
+function onWheel(node: Object3D, shell: Group) {
+  for (let part: Object3D | null = node; part && part !== shell; part = part.parent) {
+    if (
+      /^(?:gt-wheel-|gt-caliper-|rim-pivot-|workshop-rim$|FrontWheel$|RearWheel$)/.test(part.name)
+    )
+      return true;
+  }
+  return false;
+}
+
+// The CPU chooses a mark on the fender when the impact is centered on a tire.
+// The shader clips its ends to the opening, even on large procedural panels.
+function scuffHeight({ wheels, collision }: VehicleDefinition, contact: Vector4) {
+  let height = collision.half[1] * 0.96;
+  for (const [x, radius, z] of wheels) {
+    if (Math.abs(contact.x - x) > 0.35) continue;
+    const rise = (radius + 0.1) ** 2 - (contact.y - z) ** 2;
+    if (rise > 0) height = Math.max(height, radius + Math.sqrt(rise));
+  }
+  return height;
+}
+
+// Tire openings stay fixed to the body, independently of wheel travel and
+// suspension changes. Front and rear axles can have different tracks and radii.
+const wheelArches = `
+uniform vec3 rearWheel, frontWheel;
+float archClearance(vec3 p) {
+  vec3 axle = p.z > 0.0 ? frontWheel : rearWheel;
+  float lateral = max(0.0, abs(abs(p.x) - abs(axle.x)) - 0.20);
+  return length(vec3(lateral, p.yz - axle.yz)) - axle.y;
+}
+`;
+
 /** Deform in chassis space so the body, trim, lights and plates fold together, even
  * when a batch contains many differently scaled instances. Keep shared assets pristine. */
 export function crumple(shell: Group, definition: VehicleDefinition, dent: Dent) {
   const {
     collision: { half },
     wheels,
-    wheelRadius,
   } = definition;
-  const arches = new Vector4(
-    Math.abs(wheels[0]![0]),
-    wheelRadius,
-    wheels[0]![2],
-    wheels[wheels.length - 1]![2],
-  );
+  const rearWheel = new Vector3(...wheels[0]!);
+  const frontWheel = new Vector3(...wheels[wheels.length - 1]!);
   const inverse = new Matrix4();
   const contact = new Vector4(dent.x * half[0]!, dent.z * half[2]!, dent.power, half[1]!);
+  const height = scuffHeight(definition, contact);
+  const compression = panelCompression(dent.power);
   const restore: (() => void)[] = [];
   const copies = new Map<MeshStandardMaterial, MeshStandardMaterial>();
-  shell.traverse((mesh) => {
-    if (!(mesh instanceof Mesh) || Array.isArray(mesh.material) || mesh.material.isShaderMaterial)
+  shell.traverse((node) => {
+    const mesh = node as Mesh;
+    if (
+      !mesh.isMesh ||
+      Array.isArray(mesh.material) ||
+      "isShaderMaterial" in mesh.material ||
+      onWheel(mesh, shell)
+    )
       return;
     const source = mesh.material as MeshStandardMaterial;
+    const painted =
+      source.name === "paint" || source.name === "autoPaint" || source.name === "livery";
+    if (!painted && !compression) return;
     let copy = copies.get(source);
     if (!copy) {
       copy = source.clone();
@@ -44,6 +93,7 @@ export function crumple(shell: Group, definition: VehicleDefinition, dent: Dent)
         // after a damaged preview has already cloned the paint.
         source.onBeforeRender(...args);
         this.emissiveIntensity = source.emissiveIntensity;
+        this.envMapIntensity = source.envMapIntensity;
         if (this.envMap !== source.envMap) {
           this.envMap = source.envMap;
           this.needsUpdate = true;
@@ -51,14 +101,18 @@ export function crumple(shell: Group, definition: VehicleDefinition, dent: Dent)
       };
       copy.onBeforeCompile = (shader) => {
         shader.uniforms["carFromWorld"] = { value: inverse };
-        shader.uniforms["arches"] = { value: arches };
+        shader.uniforms["rearWheel"] = { value: rearWheel };
+        shader.uniforms["frontWheel"] = { value: frontWheel };
         shader.uniforms["impact"] = { value: contact };
-        shader.uniforms["compression"] = { value: panelCompression(dent.power) };
+        shader.uniforms["scuffHeight"] = { value: painted ? height : 0 };
+        shader.uniforms["compression"] = { value: compression };
         shader.vertexShader =
           `uniform mat4 carFromWorld;
-uniform vec4 impact, arches;
+${wheelArches}
+uniform vec4 impact;
 uniform float compression;
 varying vec3 panel;
+varying vec2 panelXZ;
 varying float crease;
 ` +
           shader.vertexShader.replace(
@@ -75,11 +129,10 @@ varying float crease;
           float side = dot(vec2(inward.y, -inward.x), offset);
           float falloff = 1.0 - smoothstep(0.06, 1.0, length(vec2(depth / 1.23, side / 1.64)));
           panel = vec3(side, body.y, depth);
+          panelXZ = body.xz;
           float crush = compression * falloff * falloff * smoothstep(0.08, 0.38, body.y)
             * (1.0 - smoothstep(1.55, 2.45, body.y / impact.w));
-          float axle = min(abs(body.z - arches.z), abs(body.z - arches.w));
-          float wheel = length(vec3(abs(body.x) - arches.x, body.y - arches.y, axle));
-          crush *= smoothstep(arches.y + 0.04, arches.y + 0.24, wheel);
+          crush *= smoothstep(0.04, 0.24, archClearance(body));
           float fold = sin(15.0 * depth + 4.0 * side + 6.0 * body.y) + 0.5 * sin(23.0 * side - 8.0 * depth);
           vec2 push = inward * crush * (0.54 + 0.075 * fold);
           vec3 buckle = vec3(push.x, crush * (0.10 * fold + 0.12 * smoothstep(0.45, 0.9, body.y)), push.y);
@@ -90,28 +143,36 @@ varying float crease;
         shader.fragmentShader =
           `varying float crease;
           varying vec3 panel;
+          varying vec2 panelXZ;
+          ${wheelArches}
           uniform vec4 impact;
+          uniform float scuffHeight;
           ` +
           shader.fragmentShader.replace(
             "#include <opaque_fragment>",
             `
             outgoingLight *= 1.0 - clamp(crease, 0.0, 0.85);
             // Body-space scratches meet across seams and stay put as the car moves.
-            float u = panel.x;
-            float v = panel.y - impact.w * 0.96 - u * 0.095;
-            float span = 0.36 + 0.28 * impact.z;
-            float mask = 1.0 - smoothstep(0.38, 0.88, abs(panel.z));
-            float grit = sin(71.0 * u + 312.0 * v) * sin(159.0 * u - 97.0 * v);
-            float scar = v + 0.005 * sin(24.0 * u) + 0.003 * grit;
-            float cut = min(
-              abs(scar) + 0.036 * pow(abs(u) / span, 3.0),
-              min(abs(scar + 0.057 - u * 0.052) + 0.06 * pow(abs(u + 0.09) / span, 3.0),
-                  abs(scar - 0.041 + u * 0.023) + 0.1 * pow(abs(u - 0.12) / span, 3.0))
-            );
-            float aa = clamp(fwidth(v), 0.002, 0.014);
-            float scratch = mask * (1.0 - smoothstep(0.008, 0.017 + aa, cut));
-            float chip = 1.0 - smoothstep(0.0, 0.01 + aa, cut + 0.004 * grit);
-            outgoingLight = mix(outgoingLight, mix(vec3(0.028), vec3(0.54, 0.57, 0.59), chip), scratch * 0.85);
+            if (scuffHeight > 0.0) {
+              float u = panel.x;
+              float v = panel.y - scuffHeight - u * 0.095;
+              float span = 0.36 + 0.28 * impact.z;
+              float mask = 1.0 - smoothstep(0.38, 0.88, abs(panel.z));
+              float gap = archClearance(vec3(panelXZ.x, panel.y, panelXZ.y));
+              mask *= smoothstep(0.02, 0.055, gap);
+              float grit = sin(71.0 * u + 312.0 * v) * sin(159.0 * u - 97.0 * v);
+              float scar = v + 0.005 * sin(24.0 * u) + 0.003 * grit;
+              float cut = min(
+                abs(scar) + 0.036 * pow(abs(u) / span, 3.0),
+                min(abs(scar + 0.057 - u * 0.052) + 0.06 * pow(abs(u + 0.09) / span, 3.0),
+                    abs(scar - 0.041 + u * 0.023) + 0.1 * pow(abs(u - 0.12) / span, 3.0))
+              );
+              float aa = clamp(fwidth(v), 0.002, 0.014);
+              float width = mix(0.003, 0.008, smoothstep(0.0, 0.45, impact.z));
+              float scratch = mask * (1.0 - smoothstep(width, 2.0 * width + aa, cut));
+              float chip = 1.0 - smoothstep(0.0, 0.01 + aa, cut + 0.004 * grit);
+              outgoingLight = mix(outgoingLight, mix(vec3(0.028), vec3(0.54, 0.57, 0.59), chip), scratch * 0.85);
+            }
             #include <opaque_fragment>`,
           );
       };

@@ -38,6 +38,17 @@ export function damageStage(power: number) {
   return power <= 0.2 ? "lecet" : power < CRUSH_POWER ? "penyok" : "remuk";
 }
 
+// Match WorldWorkshop::impact. Film protects paint, never the underlying structure.
+export function protectedPower(power: number) {
+  if (power <= 0.12) return 0;
+  return power <= 0.2 ? power - 0.06 : power;
+}
+
+// Sliding keeps the tangential velocity. Only the normal component cuts into the film.
+export function scrapePower(closing: number) {
+  return Math.min(0.18, impactPower(Math.max(MIN_IMPACT, closing)));
+}
+
 /** Rapier normal1 points out of the obstacle in world space. */
 export function contactMotion(p: RidePose, normal: Planar, other?: VehiclePose) {
   const x = Math.sin(p.yaw) * p.speed,

@@ -64,6 +64,7 @@ export function thumbnailKey({ model, color, stockColor, tuning }: VehicleAppear
     model,
     stock?.toLowerCase(),
     color.toLowerCase(),
+    mods.paintFinish ?? "glossy",
     mods.rim,
     mods.rimColor.toLowerCase(),
     mods.brakeKit ?? "stock",

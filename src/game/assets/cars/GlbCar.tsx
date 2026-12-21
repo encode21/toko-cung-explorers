@@ -53,7 +53,16 @@ export function GlbCar({
   const front = lamps?.front,
     rear = lamps?.rear;
   // Slider changes reuse the assembled body, wheel meshes and materials.
-  const { source, brakes, color: rimColor, caliper, lift, wheelSizes, bodyKit } = setup ?? {};
+  const {
+    source,
+    brakes,
+    color: rimColor,
+    caliper,
+    lift,
+    wheelSizes,
+    bodyKit,
+    paintFinish,
+  } = setup ?? {};
   const car = useMemo(
     () =>
       makeCar(scene, model, color, front && rear ? { front, rear } : undefined, stockColor, {
@@ -64,8 +73,22 @@ export function GlbCar({
         caliper,
         lift: 0,
         bodyKit,
+        paintFinish,
       }),
-    [scene, model, color, front, rear, stockColor, source, brakes, rimColor, caliper, bodyKit],
+    [
+      scene,
+      model,
+      color,
+      front,
+      rear,
+      stockColor,
+      source,
+      brakes,
+      rimColor,
+      caliper,
+      bodyKit,
+      paintFinish,
+    ],
   );
   useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
   const invalidate = useThree((s) => s.invalidate);

@@ -66,6 +66,10 @@ export function vehicleParts(
   }
   const woodenBed = isWoodenTruck(kind, color);
   if (kind === "truck") color = ENGKEL_YELLOW;
+  // Keep body panels distinct from fixed trim even if the player picks
+  // exactly the same RGB as a pillar, lamp or handle.
+  const bodyColor = color;
+  if (!rider) color = "currentColor";
   const d = VEHICLE_DEFINITIONS[kind],
     model = kind,
     a: VehiclePart[] = [];
@@ -455,5 +459,13 @@ export function vehicleParts(
     }
   }
   if (rider) a.push(...trafficDriverParts(d, bike));
+  else {
+    for (const part of a) {
+      if (part.color === "currentColor") {
+        part.color = bodyColor;
+        part.finish ??= "autoPaint";
+      } else if (part.finish === "autoPaint") part.finish = "paint";
+    }
+  }
   return a;
 }

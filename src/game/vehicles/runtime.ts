@@ -10,7 +10,7 @@ import { topple, type Fall } from "../world/roadside";
 import { reportBump } from "../traffic/pursuit";
 import { witnessContact } from "../traffic/police";
 import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
-import { useDents, recordDent, queueImpact } from "./damage";
+import { useDents, recordImpact, queueImpact } from "./damage";
 import { CRASH_CAMERA_MS, HARD_IMPACT, type Dent, validDent } from "./collision";
 import { CITY_CARS } from "../traffic/city-routes";
 import { VEHICLE_IDS } from "../traffic/fleet";
@@ -175,11 +175,10 @@ export function publishImpact(
       trafficVehicles.get(patrol),
       renderedVehicles.get(v.id) ?? v.pose,
     );
-  for (const dent of dents) recordDent(dent);
-  if (v.mine) {
-    const own = dents.find((d) => d.id === "ride-" + v.id);
-    if (own && useDents.getState()[own.id] === own) {
-      queueImpact({ ...own, at: Math.floor(own.at) });
+  const rides = useMobility.getState().vehicles ?? [];
+  for (const dent of dents) {
+    if (recordImpact(dent, rides) && v.mine && dent.id === "ride-" + v.id) {
+      queueImpact({ ...dent, at: Math.floor(dent.at) });
       // Persist the hit on the next heartbeat, including a leave after a bike fall.
       void mobilityCommand("read");
     }
@@ -281,7 +280,7 @@ export function handleVehicleImpact(raw: unknown) {
       from,
     );
   lastImpact.set(e.id, e.at);
-  for (const dent of e.dents) recordDent(dent);
+  for (const dent of e.dents) recordImpact(dent, rides);
   if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);
 }
 const HORN_RANGE = 40;

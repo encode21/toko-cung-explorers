@@ -115,7 +115,7 @@
 }
 .workshop-swatches button:enabled,
 .workshop-services button:enabled,
-.workshop-wheel-tabs button:enabled {
+.workshop-tabs button:enabled {
   cursor: pointer;
 }
 .workshop-screen .workshop-condition {
@@ -132,6 +132,14 @@
 .workshop-screen .workshop-condition[data-damaged="true"] {
   background: #fbe4d8;
   color: #98573a;
+}
+.workshop-armor {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.5;
 }
 .workshop-bill {
   display: flex;
@@ -322,18 +330,18 @@
   color: var(--garasi-muted);
 }
 @media (hover: hover) and (pointer: fine) {
-  :is(.workshop-services, .workshop-wheel-tabs) button[aria-pressed="false"]:enabled:hover {
+  :is(.workshop-services, .workshop-tabs) button[aria-pressed="false"]:enabled:hover {
     background: #f2e7db;
   }
 }
-.workshop-wheel-tabs {
+.workshop-tabs {
   display: flex;
   flex: none;
   background: #f2e7db;
   border-radius: 16px;
   padding: 2px;
 }
-.workshop-wheel-tabs button {
+.workshop-tabs button {
   display: inline-flex;
   flex: 1;
   gap: 6px;
@@ -345,7 +353,7 @@
   font-weight: 800;
   color: var(--garasi-muted);
 }
-:is(.workshop-services, .workshop-wheel-tabs) button[aria-pressed="true"] {
+:is(.workshop-services, .workshop-tabs) button[aria-pressed="true"] {
   color: #fff;
   background: #55d3e8;
   box-shadow: inset 0 -3px 1px #18a4c1;
@@ -441,7 +449,7 @@
     --edge: 8px;
     --workshop-detail-width: 346px;
   }
-  .workshop-screen .workshop-wheel-tabs button {
+  .workshop-screen .workshop-tabs button {
     font-size: 12px;
   }
   .workshop-screen .showroom-shop-orbit-hint {
@@ -513,7 +521,7 @@
   .workshop-screen
     :is(
       .workshop-services button,
-      .workshop-wheel-tabs button,
+      .workshop-tabs button,
       .workshop-camera,
       .game-icon-button,
       .garasi-vehicle-actions .game-button,
@@ -527,7 +535,7 @@
   .workshop-screen
     :is(
       .workshop-services button,
-      .workshop-wheel-tabs button,
+      .workshop-tabs button,
       .workshop-camera,
       .game-icon-button,
       .garasi-vehicle-actions .game-button,
@@ -568,6 +576,11 @@
   .workshop-screen .workshop-bill {
     padding-block: 6px;
     font-size: 12px;
+  }
+  .workshop-armor {
+    gap: 4px;
+    font-size: 12px;
+    line-height: 1.4;
   }
   .workshop-screen .workshop-bill b {
     font-size: 16px;

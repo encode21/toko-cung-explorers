@@ -35,6 +35,8 @@ import {
   HARD_IMPACT,
   MIN_IMPACT,
   pedestrianImpulse,
+  protectedPower,
+  scrapePower,
 } from "./collision";
 import { NitroTrails } from "./NitroTrails";
 import { repairVehicle, useDents } from "./damage";
@@ -614,8 +616,15 @@ function ParkedVehicle({
             rideJolt.level = Math.max(rideJolt.level, 0.14);
             spawnImpactBurst(point.x, p.y + 0.42, point.z, fx, fz, 0.25, p.y, true);
             // Only mark intact paint. Do not resend a hit every frame of a slide.
-            if (speed >= MIN_IMPACT && (!bike || v.mine) && !useDents.getState()[`ride-${v.id}`]) {
-              publishImpact(v, MIN_IMPACT, at, [dent(MIN_IMPACT)], undefined, undefined, patrol);
+            const power = scrapePower(motion.closing);
+            if (
+              speed >= MIN_IMPACT &&
+              (!bike || v.mine) &&
+              (!v.armor || protectedPower(power) > 0) &&
+              !useDents.getState()[`ride-${v.id}`]
+            ) {
+              const mark = { ...dent(MIN_IMPACT), power };
+              publishImpact(v, MIN_IMPACT, at, [mark], undefined, undefined, patrol);
               patrol = undefined;
             }
           }

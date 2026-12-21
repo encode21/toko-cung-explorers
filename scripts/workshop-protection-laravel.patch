@@ -1,0 +1,402 @@
+diff --git a/app/Services/World/WorldMobility.php b/app/Services/World/WorldMobility.php
+index ba9795d..deca540 100644
+--- a/app/Services/World/WorldMobility.php
++++ b/app/Services/World/WorldMobility.php
+@@ -9,7 +9,7 @@ class WorldMobility
+     public function command(object $user, array $input): array
+     {
+         $d = Validator::make($input, [
+-            'action'=>'required|in:read,race,request,accept,decline,release,flight,vehicle-spawn,vehicle-mount,vehicle-invite,vehicle-accept,vehicle-decline,vehicle-leave,vehicle-park-home,vehicle-summon,vehicle-repair,vehicle-paint,vehicle-tune',
++            'action'=>'required|in:read,race,request,accept,decline,release,flight,vehicle-spawn,vehicle-mount,vehicle-invite,vehicle-accept,vehicle-decline,vehicle-leave,vehicle-park-home,vehicle-summon,vehicle-repair,vehicle-armor,vehicle-paint,vehicle-tune',
+             'room'=>'required|in:'.implode(',', config('world.channels')),
+             'connectionId'=>'required|uuid', 'position'=>'required|array|size:3',
+             // Match world poses: gang/home/warung scenes are placed outside the city at 3000-9000.
+@@ -22,8 +22,11 @@ class WorldMobility
+             'passport'=>'sometimes|boolean',
+             'bromoGrounded'=>'sometimes|boolean',
+             'target'=>'required_if:action,request,vehicle-invite|uuid',
+-            'vehicleId'=>'required_if:action,vehicle-park-home,vehicle-mount,vehicle-invite,vehicle-accept,vehicle-decline,vehicle-repair,vehicle-paint,vehicle-tune|uuid',
+-            'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes,bodyKit',
++            'vehicleId'=>'required_if:action,vehicle-park-home,vehicle-mount,vehicle-invite,vehicle-accept,vehicle-decline,vehicle-repair,vehicle-armor,vehicle-paint,vehicle-tune|uuid',
++            'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes,bodyKit,paintFinish',
++            'armorFee'=>'required_if:action,vehicle-armor|integer|min:1',
++            'paintFinish'=>'required_with:previousPaintFinish|string|in:glossy,doff',
++            'previousPaintFinish'=>'required_with:paintFinish|string|in:glossy,doff',
+             'paintId'=>'required_if:action,vehicle-paint|string|max:30',
+             'previousPaintId'=>'required_if:action,vehicle-paint|string|max:30',
+             'paintFee'=>'required_if:action,vehicle-paint|integer|min:0',
+diff --git a/app/Services/World/WorldVehicles.php b/app/Services/World/WorldVehicles.php
+index 8f8400a..65b5ea3 100644
+--- a/app/Services/World/WorldVehicles.php
++++ b/app/Services/World/WorldVehicles.php
+@@ -168,9 +168,10 @@ class WorldVehicles
+                 if (($driver['connectionId'] ?? null) === $own) WorldWorkshop::impact($vehicle, $d['vehicleDent']);
+             }
+         }
+-        if (in_array($action, ['vehicle-repair', 'vehicle-paint', 'vehicle-tune'], true)) {
++        if (in_array($action, ['vehicle-repair', 'vehicle-armor', 'vehicle-paint', 'vehicle-tune'], true)) {
+             abort_unless(isset($members[$own]), 403);
+             if ($action === 'vehicle-tune') WorldWorkshop::tune($d, $members[$own]);
++            elseif ($action === 'vehicle-armor') WorldWorkshop::armor($d, $members[$own]);
+             elseif ($action === 'vehicle-paint') WorldWorkshop::paint($d, $members[$own]);
+             else WorldWorkshop::repair($d, $members[$own]);
+         }
+diff --git a/app/Services/World/WorldWorkshop.php b/app/Services/World/WorldWorkshop.php
+index a0212ad..890666a 100644
+--- a/app/Services/World/WorldWorkshop.php
++++ b/app/Services/World/WorldWorkshop.php
+@@ -39,6 +39,11 @@ class WorldWorkshop
+         if (!$condition || $at <= $condition->repaired_at_ms) return;
+         $current = json_decode($condition->dent ?? 'null', true);
+         $power = (float) $dent['power'];
++        // The client sends the original impact. Film protects paint, never structural damage.
++        if ($power <= 0.2 && (self::storedTuning($condition->tuning ?? null)['armor'] ?? false)) {
++            if ($power <= 0.12) return;
++            $power -= 0.06;
++        }
+         if ($current && ($current['at'] >= $at || $current['power'] > $power)) return;
+         $bike = in_array($v->model, WorldVehicles::BIKE_MODELS, true);
+         $fee = (int) ceil($power * 5) * ($bike ? 5000 : 15000);
+@@ -101,7 +106,9 @@ class WorldWorkshop
+             $stock = $offer['color'];
+             $id = $v->paint_id ?? null;
+         }
+-        return $stock ? ['stockColor' => $stock] + ($canPaint ? ['paintId' => $id] : []) : [];
++        if (!$stock) return [];
++        return ['stockColor' => $stock] + ($canPaint ? ['paintId' => $id] : [])
++            + ($canPaint && self::supportsTuning($v) ? ['paintFinishSupported' => true] : []);
+     }
+
+     private static function requireGarageOwnership(int $uid, object $v): void
+@@ -177,12 +184,30 @@ class WorldWorkshop
+         return $choice;
+     }
+
++    /** Only trust paint finish and paid armor from the locked condition or a saved snapshot. */
++    private static function storedTuning(?string $json): array
++    {
++        if (!$json) return self::STOCK;
++        $data = json_decode($json, true);
++        $choice = self::parseTuning($data) ?? self::STOCK;
++        if (($data['paintFinish'] ?? null) === 'doff') $choice['paintFinish'] = 'doff';
++        if (($data['armor'] ?? false) === true) $choice['armor'] = true;
++        return $choice;
++    }
++
+     public static function savedTuning(?string $json): ?array
+     {
+-        $choice = $json ? self::parseTuning(json_decode($json, true)) : null;
++        $choice = self::storedTuning($json);
++        unset($choice['armor']);
+         return $choice === self::STOCK ? null : $choice;
+     }
+
++    private static function saveTuning(object $v, array $choice): void
++    {
++        DB::table('world_vehicle_condition')->where('spawn_id', $v->id)
++            ->update(['tuning' => $choice === self::STOCK ? null : json_encode($choice)]);
++    }
++
+     private static function rimsOnly(?string $model): bool
+     {
+         return $model === 'truck' || $model === 'viar' || in_array($model, WorldVehicles::BIKE_MODELS, true);
+@@ -194,13 +219,41 @@ class WorldWorkshop
+             && (in_array($v->model, self::TUNABLE_MODELS, true) || self::rimsOnly($v->model));
+     }
+
++    private static function supportsArmor(object $v): bool
++    {
++        return self::supportsTuning($v) && ($v->model === 'truck' || !self::rimsOnly($v->model));
++    }
++
+     public static function tuningDetails(object $v, bool $mine): array
+     {
+         if (!self::supportsTuning($v)) return [];
+-        $choice = self::savedTuning($v->tuning);
++        $choice = self::storedTuning($v->tuning);
++        $service = $mine && config('world-garasi.enabled');
++        $details = [];
++        if (self::supportsArmor($v)) {
++            $details['armor'] = $choice['armor'] ?? false;
++            if ($service) $details['armorPrice'] = config('world-garasi.armor_price');
++        }
++        unset($choice['armor']);
+         // Stock values advertise support to the owner. Peers only need visible changes.
+-        if (!$choice && (!$mine || !config('world-garasi.enabled'))) return [];
+-        return ['tuning' => $choice ?? self::STOCK];
++        if ($service || $choice !== self::STOCK) $details['tuning'] = $choice;
++        return $details;
++    }
++
++    public static function armor(array $d, object $member): void
++    {
++        $v = self::atBay($d, $member);
++        abort_unless(self::supportsArmor($v) && config('world-garasi.enabled'), 422,
++            'Armor tidak tersedia untuk kendaraan ini.');
++        $uid = (int) $member->user_id;
++        self::requireGarageOwnership($uid, $v);
++        $choice = self::storedTuning($v->tuning);
++        if (isset($choice['armor'])) return; // Retry after a lost response.
++        $fee = config('world-garasi.armor_price');
++        abort_unless(is_int($fee) && $fee > 0 && $fee === (int) $d['armorFee'], 409,
++            'Harga armor berubah. Cek kembali harga di bengkel.');
++        self::charge($uid, $fee, 'VEHICLE_ARMOR', $v->vehicle_key);
++        self::saveTuning($v, $choice + ['armor' => true]);
+     }
+
+     public static function tune(array $d, object $member): void
+@@ -208,13 +261,13 @@ class WorldWorkshop
+         $v = self::atBay($d, $member);
+         abort_unless(self::supportsTuning($v) && config('world-garasi.enabled'), 422,
+             'Pengaturan velg, rem, dan suspensi belum tersedia untuk kendaraan ini.');
+-        $current = self::savedTuning($v->tuning) ?? self::STOCK;
++        $current = self::storedTuning($v->tuning);
+         $choice = self::parseTuning($d['tuning'], $v->model, $current);
+         abort_unless($choice, 422, 'Pilihan bodi, velg, ukuran roda, rem, warna, atau tinggi suspensi tidak tersedia.');
+         self::requireGarageOwnership((int) $member->user_id, $v);
+-        if ($choice === $current) return;
+-        DB::table('world_vehicle_condition')->where('spawn_id', $v->id)
+-            ->update(['tuning' => $choice === self::STOCK ? null : json_encode($choice)]);
++        // Free tuning may echo paintFinish, but only vehicle-paint can change it.
++        $choice += array_intersect_key($current, ['paintFinish' => true, 'armor' => true]);
++        if ($choice !== $current) self::saveTuning($v, $choice);
+     }
+
+     /** The same canonical paint ID must resolve at checkout and on each summon. */
+@@ -242,13 +295,19 @@ class WorldWorkshop
+         $paint = $id === null ? null : self::paintOption($v->model, $id);
+         abort_if($id !== null && !$paint, 422, 'Warna cat tidak tersedia.');
+         $quoted = (int) $d['paintFee'];
+-        if ($details['paintId'] === $id) {
++        $tuning = self::storedTuning($v->tuning ?? null);
++        $previous = $tuning['paintFinish'] ?? 'glossy';
++        $finish = $d['paintFinish'] ?? $previous;
++        abort_if(isset($d['paintFinish']) && empty($details['paintFinishSupported']), 422,
++            'Pilihan lapisan cat belum tersedia.');
++        if ($details['paintId'] === $id && $finish === $previous) {
+             // A retry after a successful purchase may still carry the original price.
+             abort_unless($quoted === 0 || $quoted === ($paint['price'] ?? 0), 409, 'Biaya cat berubah.');
+             return;
+         }
+-        abort_unless($d['previousPaintId'] === ($details['paintId'] ?? 'stock'), 409, 'Warna kendaraan sudah berubah.');
+-        $unlock = $id !== null && !DB::table('world_garasi_items')
++        abort_unless($d['previousPaintId'] === ($details['paintId'] ?? 'stock')
++            && ($d['previousPaintFinish'] ?? $previous) === $previous, 409, 'Cat kendaraan sudah berubah.');
++        $unlock = $id !== null && $details['paintId'] !== $id && !DB::table('world_garasi_items')
+             ->where(['user_id' => $uid, 'kind' => 'paint', 'item_id' => $id])->lockForUpdate()->first();
+         $fee = $unlock ? (int) $paint['price'] : 0;
+         abort_unless($quoted === $fee, 409, 'Biaya cat berubah. Cek kembali pilihan warna.');
+@@ -257,6 +316,12 @@ class WorldWorkshop
+             DB::table('world_garasi_items')->insert(['user_id' => $uid, 'kind' => 'paint', 'item_id' => $id,
+                 'equipped' => false, 'created_at' => now(), 'updated_at' => now()]);
+         }
++        if ($finish !== $previous) {
++            unset($tuning['paintFinish']);
++            if ($finish === 'doff') $tuning['paintFinish'] = $finish;
++            self::saveTuning($v, $tuning);
++        }
++        if ($details['paintId'] === $id) return;
+         if (str_starts_with($v->vehicle_key, 'motor:')) app(WorldGarasi::class)->equipMotorPaint($uid, $id);
+         else DB::table('world_vehicle_condition')->where('spawn_id', $v->id)->update(['paint_id' => $id]);
+         DB::table('world_vehicles')->where('id', $v->id)->update(['color' => $paint['color'] ?? $details['stockColor']]);
+diff --git a/config/world-garasi.php b/config/world-garasi.php
+index edb7107..5dd0508 100644
+--- a/config/world-garasi.php
++++ b/config/world-garasi.php
+@@ -23,6 +23,7 @@ return [
+         ['id' => 'gtr', 'name' => 'GT-R R34', 'blurb' => 'Coupé sport biru dua kursi dengan kap karbon dan sayap belakang.', 'model' => 'sport', 'color' => '#1847b8', 'price' => 3750000],
+         ['id' => 'baja-ev', 'name' => 'Mazda 3 Hatchback 2020', 'blurb' => 'Hatchback merah dengan empat kursi, empat pintu samping dan pelek palang.', 'model' => 'baja-ev', 'color' => '#bf0c02', 'price' => 4000000],
+     ],
++    'armor_price' => 150000,
+     // Cat katalog dapat dipakai ulang. Warna RGB dibeli per warna di bengkel mobil.
+     'rgb_paint_price' => 15000,
+     'paints' => [
+@@ -31,7 +32,7 @@ return [
+         ['id' => 'biru-langit', 'name' => 'Biru Langit', 'color' => '#3b7dd8', 'price' => 15000],
+         ['id' => 'kuning-kunyit', 'name' => 'Kuning Kunyit', 'color' => '#e0a92a', 'price' => 15000],
+         ['id' => 'pink-jambu', 'name' => 'Pink Jambu', 'color' => '#e07a9a', 'price' => 20000],
+-        ['id' => 'hitam-doff', 'name' => 'Hitam Doff', 'color' => '#23262a', 'price' => 25000],
++        ['id' => 'hitam-doff', 'name' => 'Hitam', 'color' => '#23262a', 'price' => 25000],
+         ['id' => 'putih', 'name' => 'Putih', 'color' => '#ffffff', 'price' => 15000],
+     ],
+     // Perlengkapan balap. ID lama tetap berlaku untuk koleksi yang sudah dibeli.
+diff --git a/tests/Feature/WorldMobilityTest.php b/tests/Feature/WorldMobilityTest.php
+index 794a0c5..1720f5a 100644
+--- a/tests/Feature/WorldMobilityTest.php
++++ b/tests/Feature/WorldMobilityTest.php
+@@ -1521,6 +1521,137 @@ class WorldMobilityTest extends \Tests\TestCase
+         $this->assertEquals($choice, $this->tuneVehicle($monas, $choice)['tuning']);
+     }
+
++    public function test_armor_is_a_single_owner_purchase_per_vehicle_key_and_survives_free_tuning(): void
++    {
++        $this->trafficDriver(true);
++        DB::table('world_vehicles')->delete();
++        DB::table('world_garasi_items')->insert([
++            ['user_id' => 1, 'kind' => 'car', 'item_id' => 'bima'],
++            ['user_id' => 1, 'kind' => 'car', 'item_id' => 'kancil'],
++            ['user_id' => 1, 'kind' => 'showroom', 'item_id' => 'cung-eclipse'],
++        ]);
++        $models = ['vehicleModels' => array_keys(WorldVehicles::CAPACITY)];
++        $summon = fn($key, $position = self::MONAS_WORKSHOP_DOOR) => $this->mobility(1, 'vehicle-summon', [
++            'summonVehicle' => $key, 'position' => $position,
++        ] + $models)['vehicles'][0];
++        $buy = fn($v, $user = 1, $fee = 150000) => $this->atVehicle($user, $v, 'vehicle-armor',
++            ['armorFee' => $fee] + $models)['vehicles'][0];
++
++        $this->rejects(422, fn() => $buy($summon('bima', [1, .83, 0])));
++        $bike = $summon('cung-eclipse');
++        $this->assertArrayNotHasKey('armorPrice', $bike);
++        $this->rejects(422, fn() => $buy($bike));
++        $car = $summon('bima');
++        $this->assertFalse($car['armor']);
++        $this->assertSame(150000, $car['armorPrice']);
++        $this->rejects(422, fn() => $buy($car)); // Insufficient cash.
++        $this->assertSame(60000, DB::table('world_warungs')->value('cash'));
++        DB::table('world_warungs')->update(['cash' => 320000]);
++        $this->rejects(403, fn() => $buy($car, 2));
++        $this->rejects(409, fn() => $buy($car, 1, 1));
++        try {
++            $this->tuneVehicle($car, self::STOCK_TUNING + ['armor' => true]);
++            $this->fail('Armor cannot be installed through free tuning.');
++        } catch (\Illuminate\Validation\ValidationException $e) {
++            $this->assertArrayHasKey('tuning', $e->errors());
++        }
++        $choice = ['rim' => 'love'] + self::STOCK_TUNING;
++        $this->assertFalse($this->tuneVehicle($car, $choice)['armor']);
++        $protected = $buy($car);
++        $this->assertTrue($protected['armor']);
++        $this->assertSame($choice, $protected['tuning']);
++        $this->assertSame($protected, $buy($car));
++        $this->assertSame(170000, DB::table('world_warungs')->value('cash'));
++        $this->assertSame(['VEHICLE_ARMOR'], DB::table('world_warung_journal')->pluck('type')->all());
++
++        $this->assertTrue($this->tuneVehicle($car, self::STOCK_TUNING)['armor']);
++        $peer = $this->mobility(2, 'read', $models)['vehicles'][0];
++        $this->assertTrue($peer['armor']);
++        $this->assertArrayNotHasKey('armorPrice', $peer);
++        $this->assertArrayNotHasKey('tuning', $peer);
++        $this->assertFalse($summon('kancil')['armor']);
++        $this->assertTrue($summon('bima')['armor']);
++    }
++
++    public function test_armor_filters_only_new_scratches_and_does_not_stack_or_prevent_dents(): void
++    {
++        $this->trafficDriver();
++        DB::table('world_vehicles')->delete();
++        DB::table('world_garasi_items')->insert(['user_id' => 1, 'kind' => 'car', 'item_id' => 'bima']);
++        DB::table('world_warung_savings')->update(['amount' => 200000]);
++        $models = ['vehicleModels' => array_keys(WorldVehicles::CAPACITY)];
++        $car = $this->mobility(1, 'vehicle-summon', ['summonVehicle' => 'bima',
++            'position' => self::MONAS_WORKSHOP_DOOR] + $models)['vehicles'][0];
++        $this->atVehicle(1, $car, 'vehicle-mount', $models);
++        $this->travel(3)->seconds();
++        $hit = function ($power) use ($car, $models) {
++            $this->travel(1)->seconds();
++            $dent = ['id' => 'ride-'.$car['id'], 'x' => -.9, 'z' => .25, 'power' => $power, 'at' => now()->getTimestampMs()];
++            return $this->atVehicle(1, $car, 'read', ['vehicleDent' => $dent] + $models)['vehicles'][0]['damage'];
++        };
++        $before = $hit(.1);
++        $this->assertSame(15000, $before['fee']);
++        $protected = $this->atVehicle(1, $car, 'vehicle-armor', ['armorFee' => 150000] + $models)['vehicles'][0];
++        $this->assertSame($before, $protected['damage']);
++        $this->assertSame(50000, DB::table('world_warung_savings')->value('amount'));
++        $fixed = $this->atVehicle(1, $car, 'vehicle-repair',
++            ['damageAt' => $before['at'], 'repairFee' => $before['fee']] + $models)['vehicles'][0];
++        $this->assertTrue($fixed['armor']);
++        $this->assertNull($hit(.12));
++        $this->assertSame(0, DB::table('world_vehicle_condition')->value('fee'));
++        $scuff = $hit(.18);
++        $this->assertEqualsWithDelta(.12, $scuff['power'], .00001);
++        $this->assertSame($scuff, $hit(.15));
++        $this->assertSame(.21, $hit(.21)['power']);
++        $this->assertSame(.85, $hit(.85)['power']);
++    }
++
++    public function test_paint_finish_is_free_per_vehicle_preserves_armor_and_survives_legacy_changes(): void
++    {
++        $this->trafficDriver(true);
++        DB::table('world_vehicles')->delete();
++        DB::table('world_warungs')->update(['cash' => 200000]);
++        DB::table('world_garasi_items')->insert(['user_id' => 1, 'kind' => 'car', 'item_id' => 'bima']);
++        $models = ['vehicleModels' => array_keys(WorldVehicles::CAPACITY)];
++        $summon = fn() => $this->mobility(1, 'vehicle-summon', ['summonVehicle' => 'bima',
++            'position' => self::MONAS_WORKSHOP_DOOR] + $models)['vehicles'][0];
++        $car = $summon();
++        $this->assertTrue($car['paintFinishSupported']);
++        $apply = fn($changes) => $this->atVehicle(1, $car, 'vehicle-paint', $changes + [
++            'paintId' => 'stock', 'paintFee' => 0, 'previousPaintId' => 'stock',
++            'paintFinish' => 'doff', 'previousPaintFinish' => 'glossy',
++        ] + $models)['vehicles'][0];
++        try {
++            $apply(['paintFinish' => 'unknown']);
++            $this->fail('Unsupported finish must not be accepted.');
++        } catch (\Illuminate\Validation\ValidationException $e) {
++            $this->assertArrayHasKey('paintFinish', $e->errors());
++        }
++        $this->assertSame('doff', $apply([])['tuning']['paintFinish']);
++        $this->atVehicle(1, $car, 'vehicle-armor', ['armorFee' => 150000] + $models);
++        $wheel = ['rim' => 'love'] + self::STOCK_TUNING;
++        $expected = $wheel + ['paintFinish' => 'doff'];
++        $this->assertSame($expected, $this->tuneVehicle($car, $wheel + ['paintFinish' => 'glossy'])['tuning']);
++        $this->assertSame($expected, $this->paintVehicle($car, 'biru-langit', 15000)['tuning']);
++        $this->assertSame($expected, $this->mobility(2, 'read', $models)['vehicles'][0]['tuning']);
++        $this->assertSame($expected,
++            app(WorldGarasi::class)->command((object) ['id' => 1], ['action' => 'read'])['garasi']['tuningByVehicle']->bima);
++        $change = ['paintId' => 'rgb-1a2b3c', 'previousPaintId' => 'biru-langit',
++            'paintFee' => 15000, 'paintFinish' => 'glossy'];
++        $this->rejects(409, fn() => $apply($change)); // Stale finish.
++        $change['previousPaintFinish'] = 'doff';
++        $glossy = $apply($change);
++        $this->assertSame($wheel, $glossy['tuning']);
++        $this->assertSame('#1a2b3c', $glossy['color']);
++        $this->assertSame($glossy, $apply($change));
++        $scoped = ['paintId' => $glossy['paintId'], 'previousPaintId' => $glossy['paintId']];
++        $this->assertSame($expected, $apply($scoped)['tuning']);
++        $this->assertSame(20000, DB::table('world_warungs')->value('cash'));
++        $again = $summon();
++        $this->assertSame($expected, $again['tuning']);
++        $this->assertTrue($again['armor']);
++    }
++
+     public function test_tuning_is_free_per_vehicle_visible_to_peers_and_independent_of_paint_and_damage(): void
+     {
+         $this->trafficDriver(true);
+@@ -1835,6 +1966,8 @@ class WorldMobilityTest extends \Tests\TestCase
+         $choice = ['rim' => 'bbs-rs11', 'rimColor' => '#3176c9', 'height' => 3, 'caliperColor' => 'stock'];
+         $this->tuneVehicle($summon('pickup_bak'), $choice);
+         $this->assertSame(self::STOCK_TUNING, $summon('pickup_box')['tuning']);
++        $this->assertSame(150000, $summon('pickup_box')['armorPrice']);
++        $this->assertArrayNotHasKey('armor', $summon('viar_standar'));
+         $this->assertSame($choice, $summon('pickup_bak')['tuning']);
+         $garage = app(WorldGarasi::class)->command((object) ['id' => 1], ['action' => 'read'])['garasi'];
+         $this->assertSame(['niaga:pickup_bak' => $choice], (array) $garage['tuningByVehicle']);
+@@ -1846,6 +1979,11 @@ class WorldMobilityTest extends \Tests\TestCase
+             $this->assertSame($love, $summon($key)['tuning']);
+             $this->rejects(422, fn() => $this->tuneVehicle($summon($key), $choice));
+         }
++        $truck = $summon('engkel_bak');
++        $this->assertSame(150000, $truck['armorPrice']);
++        $this->atVehicle(1, $truck, 'vehicle-paint', ['paintId' => 'stock', 'paintFee' => 0,
++            'previousPaintId' => 'stock', 'paintFinish' => 'doff', 'previousPaintFinish' => 'glossy']);
++        $this->assertSame($love + ['paintFinish' => 'doff'], $summon('engkel_bak')['tuning']);
+     }
+
+     private function paintVehicle(array $v, string $id, int $fee, string $previous = 'stock', int $user = 1): array
+@@ -2006,7 +2144,16 @@ class WorldMobilityTest extends \Tests\TestCase
+         $this->assertSame(['rgb-18dca0', '#18dca0', $love], [$bike['paintId'], $bike['color'], $bike['tuning']]);
+         $garage = app(WorldGarasi::class)->command((object) ['id' => 1], ['action' => 'read'])['garasi'];
+         $this->assertSame($love, $garage['tuningByVehicle']->motor);
++        $this->assertArrayNotHasKey('armorPrice', $bike);
++        $setFinish = fn($v, $paint, $from, $to) => $this->atVehicle(1, $v, 'vehicle-paint', [
++            'paintId' => $paint, 'previousPaintId' => $paint, 'paintFee' => 0,
++            'previousPaintFinish' => $from, 'paintFinish' => $to,
++        ]);
++        $setFinish($bike, 'rgb-18dca0', 'glossy', 'doff');
++        $bike = $summon();
++        $this->assertSame($love + ['paintFinish' => 'doff'], $bike['tuning']);
+         $this->assertSame('#315c46', $this->paintVehicle($bike, 'stock', 0, 'rgb-18dca0')['color']);
++        $setFinish($bike, 'stock', 'doff', 'glossy');
+         $this->tuneVehicle($bike, self::STOCK_TUNING);
+         $bike = $summon();
+         $this->assertNull($bike['paintId']);

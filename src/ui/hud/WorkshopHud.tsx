@@ -1,6 +1,15 @@
 import { damageStage } from "@/game/vehicles/collision";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpDown, CarFront, CircleCheck, Disc3, PaintBucket, Wrench } from "lucide-react";
+import {
+  ArrowUpDown,
+  CarFront,
+  CircleCheck,
+  Disc3,
+  PaintBucket,
+  Shield,
+  ShieldCheck,
+  Wrench,
+} from "lucide-react";
 import { useMobility, mobilityCommand, syncMobilityPosition } from "@/game/mobility/store";
 import { garasiCommand, useGarasi } from "@/game/garasi/store";
 import { bodyPaintColor } from "@/game/garasi/paint";
@@ -22,7 +31,7 @@ import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
 import { WorkshopRims } from "./WorkshopWheels";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { HudBalance } from "./HudBalance";
-import { WorkshopPaint } from "./WorkshopPaint";
+import { WorkshopPaint, type PaintDraft } from "./WorkshopPaint";
 import { WorkshopTuning } from "./WorkshopTuning";
 import {
   supportsRims,
@@ -89,7 +98,11 @@ const wheelTabs = [
   ["rim", "Velg", Disc3],
   ["brake", "BBK", BrakeIcon],
 ] as const;
-type WorkshopMode = (typeof services)[number][0] | (typeof wheelTabs)[number][0];
+const serviceTabs = [
+  ["service", "Perbaikan", Wrench],
+  ["armor", "Armor", Shield],
+] as const;
+type WorkshopMode = (typeof services)[number][0] | (typeof wheelTabs)[number][0] | "armor";
 
 function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle }) {
   const busy = useMobility((state) => state.busy);
@@ -101,17 +114,20 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const [closeUp, setCloseUp] = useState(false);
   const [target, setTarget] = useState<WheelTarget>("all");
   const [bodyView, setBodyView] = useState<BodyView>("hood");
-  const [previewId, setPreviewId] = useState<string | null>(null);
-  const wallet = useWarung((state) =>
-    !state.data ? "Kas usaha atau Tabungan" : state.data.warung ? "Kas usaha" : "Tabungan",
-  );
+  const [paintDraft, setPaintDraft] = useState<PaintDraft | null>(null);
   const garage = useGarasi((state) => state.data);
+  const hasWarung = useWarung((state) =>
+    state.data ? !!state.data.warung : garage?.garasi.hasWarung,
+  );
+  const wallet =
+    hasWarung === undefined ? "Kas usaha atau Tabungan" : hasWarung ? "Kas usaha" : "Tabungan";
   const paintable = !!car.stockColor && car.paintId !== undefined;
   const canTune = !!car.tuning && supportsRims(car.model);
   const fullTuning = supportsTuning(car.model);
   const wheels = mode === "rim" || mode === "brake";
   const tuning = canTune && (wheels || mode === "height" || mode === "body");
   const painting = mode === "paint" && paintable;
+  const previewId = paintDraft?.id;
   const previewColor =
     previewId === "stock" ? car.stockColor : bodyPaintColor(garage?.catalog.paint ?? [], previewId);
   useEffect(() => {
@@ -127,6 +143,22 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
     vehicle?.name ??
     "Kendaraan";
   const choice = draft ?? car.tuning;
+  const previewTuning =
+    painting && paintDraft && car.tuning
+      ? { ...car.tuning, paintFinish: paintDraft.finish }
+      : tuning
+        ? choice
+        : car.tuning;
+  const servicing = mode === "service" || mode === "armor";
+  const armorFee = car.armorPrice;
+  const offersArmor =
+    car.armor === true || (car.armor === false && armorFee !== undefined && armorFee > 0);
+  const tabs =
+    servicing && offersArmor
+      ? serviceTabs
+      : tuning && wheels && fullTuning && car.tuning?.caliperColor !== undefined
+        ? wheelTabs
+        : null;
   const title = service.lot.label;
   const damage = car.damage;
   const area =
@@ -163,21 +195,29 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   }, [leave]);
 
   async function pay() {
-    if (!damage || !stopped || useMobility.getState().busy) return;
+    if (!stopped || useMobility.getState().busy) return;
+    const armor = mode === "armor";
     setPaymentError("");
-    playWorkshopStart("repair");
-    await mobilityCommand("vehicle-repair", {
-      vehicleId: car.id,
-      damageAt: damage.at,
-      repairFee: damage.fee,
-    });
+    if (armor) {
+      if (!offersArmor || car.armor || !armorFee) return;
+      playWorkshopStart("paint");
+      await mobilityCommand("vehicle-armor", { vehicleId: car.id, armorFee });
+    } else {
+      if (!damage) return;
+      playWorkshopStart("repair");
+      await mobilityCommand("vehicle-repair", {
+        vehicleId: car.id,
+        damageAt: damage.at,
+        repairFee: damage.fee,
+      });
+    }
     const current = useMobility.getState();
     const result = current.vehicles?.find((v) => v.id === car.id && v.mine);
-    if (!current.error && result && !result.damage) {
+    if (!current.error && result && (armor ? result.armor : !result.damage)) {
       playWorkshopSuccess();
-      setReceipt({ fee: damage.fee, wallet });
+      if (!armor && damage) setReceipt({ fee: damage.fee, wallet });
       void warungCommand("read");
-      if (paintable) void garasiCommand("read");
+      if (paintable || armor) void garasiCommand("read");
     } else {
       setPaymentError(current.error || "Pembayaran belum dikonfirmasi. Coba lagi.");
     }
@@ -236,7 +276,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                   if (id === "body" && car.model !== "sport") return null;
                   if (id === "height" && !fullTuning) return null;
                   const label = id === "rim" && !fullTuning ? "Velg" : serviceLabel;
-                  const active = id === "rim" ? wheels : mode === id;
+                  const active = id === "rim" ? wheels : id === "service" ? servicing : mode === id;
                   if ((mod && !canTune) || (id === "paint" && !paintable)) return null;
                   return (
                     <button
@@ -248,7 +288,8 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                       onClick={() => {
                         if (active) return;
                         setMode(id);
-                        setPreviewId(null);
+                        setPaintDraft(null);
+                        setPaymentError("");
                         if (!mod) setDraft(null);
                         setCloseUp(id === "rim" && target !== "all");
                       }}
@@ -268,7 +309,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
             model={car.model}
             name={name}
             color={painting ? (previewColor ?? car.color) : car.color}
-            tuning={tuning && draft ? draft : car.tuning}
+            tuning={previewTuning}
             focus={
               !tuning
                 ? "default"
@@ -310,9 +351,13 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
           />
         )}
         <section className="garasi-detail" aria-label="Detail servis">
-          {tuning && wheels && fullTuning && car.tuning?.caliperColor !== undefined && (
-            <div className="workshop-wheel-tabs" role="group" aria-label="Pengaturan kaki-kaki">
-              {wheelTabs.map(([id, label, Icon]) => (
+          {tabs && (
+            <div
+              className={wheels ? "workshop-tabs workshop-wheel-tabs" : "workshop-tabs"}
+              role="group"
+              aria-label={wheels ? "Pengaturan kaki-kaki" : "Layanan servis"}
+            >
+              {tabs.map(([id, label, Icon]) => (
                 <button
                   key={id}
                   type="button"
@@ -321,7 +366,8 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                   onClick={() => {
                     if (mode === id) return;
                     setMode(id);
-                    setCloseUp(id === "brake" || target !== "all");
+                    setPaymentError("");
+                    if (wheels) setCloseUp(id === "brake" || target !== "all");
                   }}
                 >
                   <Icon size={17} aria-hidden /> {label}
@@ -329,7 +375,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               ))}
             </div>
           )}
-          {mode === "service" && <h3>Servis kendaraan</h3>}
+          {mode === "service" && !tabs && <h3>Servis kendaraan</h3>}
           {tuning && car.tuning ? (
             <WorkshopTuning
               key={choice?.rim}
@@ -352,9 +398,44 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               stockColor={car.stockColor}
               wallet={wallet}
               stopped={stopped}
-              previewId={previewId}
-              onPreview={setPreviewId}
+              draft={paintDraft}
+              onPreview={setPaintDraft}
             />
+          ) : mode === "armor" && offersArmor ? (
+            <>
+              <div className="workshop-armor">
+                {car.armor ? (
+                  <p className="workshop-condition" role="status">
+                    <ShieldCheck size={17} aria-hidden /> Armor terpasang
+                  </p>
+                ) : (
+                  <h3>Pelindung cat</h3>
+                )}
+                <p>
+                  Lapisan bening mencegah lecet ringan dan menyamarkan goresan baru. Bodi tetap bisa
+                  penyok saat terbentur keras.
+                </p>
+                {damage && (
+                  <p className="garasi-description">Kerusakan lama perlu diperbaiki terpisah.</p>
+                )}
+              </div>
+              {!car.armor && armorFee !== undefined && (
+                <>
+                  <div className="workshop-bill">
+                    <div>
+                      <strong>Armor bodi</strong>
+                      <p className="garasi-kind">{wallet} · Sekali per mobil</p>
+                    </div>
+                    <b>{money(armorFee)}</b>
+                  </div>
+                  <div className="garasi-vehicle-actions">
+                    <GameButton disabled={busy || !stopped} onClick={() => void pay()}>
+                      {!stopped ? "Menyinkronkan…" : busy ? "Memproses…" : "Beli & pasang"}
+                    </GameButton>
+                  </div>
+                </>
+              )}
+            </>
           ) : (
             <>
               <div>
@@ -381,25 +462,23 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                 <b>{money(damage?.fee ?? receipt?.fee ?? 0)}</b>
               </div>
               {damage ? (
-                <>
-                  <div className="garasi-vehicle-actions">
-                    <GameButton disabled={busy || !stopped} onClick={() => void pay()}>
-                      {!stopped ? "Menyinkronkan…" : busy ? "Memproses…" : "Bayar & perbaiki"}
-                    </GameButton>
-                    <GameButton className="game-button-soft" disabled={busy} onClick={leave}>
-                      Nanti
-                    </GameButton>
-                  </div>
-                  {(paymentError || syncError) && (
-                    <p role="alert" className="workshop-error">
-                      {paymentError || syncError}
-                    </p>
-                  )}
-                </>
+                <div className="garasi-vehicle-actions">
+                  <GameButton disabled={busy || !stopped} onClick={() => void pay()}>
+                    {!stopped ? "Menyinkronkan…" : busy ? "Memproses…" : "Bayar & perbaiki"}
+                  </GameButton>
+                  <GameButton className="game-button-soft" disabled={busy} onClick={leave}>
+                    Nanti
+                  </GameButton>
+                </div>
               ) : (
                 <p className="garasi-description">Tekan X untuk mundur keluar dari bengkel.</p>
               )}
             </>
+          )}
+          {servicing && (paymentError || (!stopped && syncError)) && (
+            <p role="alert" className="workshop-error">
+              {paymentError || syncError}
+            </p>
           )}
         </section>
       </div>

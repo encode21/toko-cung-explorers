@@ -880,6 +880,15 @@ test("a glancing hit slides along a Rapier wall, a frontal one crumples both car
   const p = s.renderedVehicles.get("ride");
   assert.ok(p.speed > 19 && p.z > 0.9 && p.x <= x);
   scene.unmount();
+  const protectedCar = s.mount({
+    ...driver({ x, y: 0, z: 0, yaw, speed: 22 }),
+    armor: true,
+  });
+  protectedCar.frame(0.05);
+  assert.deepEqual(s.effects, ["scrape", "sparks"], "film prevents only the mark");
+  assert.ok(s.renderedVehicles.get("ride").speed > 19, "film does not alter the slide");
+  protectedCar.unmount();
+  s.effects.length = 0;
   world.expectCrash = true;
   wall.userData = { trafficId: "city-loop" };
   s.trafficVehicles.set("city-loop", {

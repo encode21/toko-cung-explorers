@@ -6,9 +6,17 @@ import {
   dentAt,
   damageStage,
   impactPower,
+  protectedPower,
+  scrapePower,
   HARD_IMPACT,
 } from "../src/game/vehicles/collision.ts";
-import { recordDent, repairVehicle, useDents } from "../src/game/vehicles/damage.ts";
+import {
+  recordDent,
+  recordImpact,
+  repairVehicle,
+  syncDamage,
+  useDents,
+} from "../src/game/vehicles/damage.ts";
 import { validTrafficSnapshot, VEHICLE_IDS } from "../src/game/traffic/traffic-protocol.ts";
 import { CITY_ROUTES } from "../src/game/traffic/city-routes.ts";
 import { crumple, panelCompression } from "../src/game/vehicles/crumple.ts";
@@ -44,6 +52,47 @@ test("paint, dents and crumpling follow relative impact speed and do not stack",
   repairVehicle(id);
   const slide = contactMotion({ yaw: 0.31, speed: 90 }, { x: -1, z: 0 });
   assert(slide.closing > HARD_IMPACT && slide.scrape);
+});
+
+test("paint film absorbs light contact and reduces deep scratches without softening dents", () => {
+  const hit = (kmh) => impactPower(kmh / 3.6);
+  for (const speed of [0, 17.9, 18, 29, 34]) assert.equal(protectedPower(hit(speed)), 0);
+  for (const speed of [34.01, 40, 49.99]) {
+    const power = hit(speed);
+    assert.equal(protectedPower(power), power - 0.06);
+    assert.equal(damageStage(protectedPower(power)), "lecet");
+    assert.equal(panelCompression(protectedPower(power)), 0);
+  }
+  for (const speed of [50, 75, 90, 230]) assert.equal(protectedPower(hit(speed)), hit(speed));
+  assert.equal(protectedPower(scrapePower(0)), 0);
+  assert.equal(scrapePower(12), impactPower(12));
+  assert.equal(damageStage(scrapePower(28)), "lecet");
+});
+
+test("armor is per car and applies only once to new live impacts, never to saved marks", () => {
+  const raw = { id: "ride-coated", x: 1, z: 0.4, power: 0.17, at: 1000 };
+  const coated = { id: "coated", armor: true };
+  const plain = { id: "plain" };
+  const rides = [plain, coated];
+  assert.equal(recordImpact({ ...raw, power: 0.1 }, rides), false);
+  assert.equal(useDents.getState()[raw.id], undefined);
+  assert.equal(recordImpact(raw, rides), true);
+  assert.equal(raw.power, 0.17, "raw force is preserved for server validation and peers");
+  assert.equal(useDents.getState()[raw.id].power, raw.power - 0.06);
+  assert.equal(recordImpact({ ...raw, id: "ride-plain" }, rides), true);
+  assert.equal(useDents.getState()["ride-plain"].power, raw.power);
+  assert.equal(recordImpact({ ...raw, at: 1100, power: 0.15 }, rides), false);
+  const saved = { ...raw, at: 1250, power: 0.15 };
+  syncDamage([{ ...coated, damage: saved }]);
+  assert.equal(useDents.getState()[raw.id].power, saved.power);
+  assert.equal(recordImpact({ ...raw, at: 1300, power: 0.19 }, rides), false);
+  assert.equal(recordImpact({ ...raw, at: 1350, power: 0.21 }, rides), true);
+  assert.equal(useDents.getState()[raw.id].power, 0.21);
+  const fixed = { ...coated, repairedAt: 1400 };
+  syncDamage([fixed]);
+  assert.equal(recordImpact({ ...raw, at: 1350 }, [fixed]), false);
+  assert.equal(useDents.getState()[raw.id], undefined);
+  repairVehicle("ride-plain");
 });
 
 test("the local recoil and spark clock ramps from slow motion to real time", () => {

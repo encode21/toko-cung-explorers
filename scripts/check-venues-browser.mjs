@@ -475,6 +475,21 @@ try {
     await button.click();
   };
   const paint = page.getByRole("button", { name: "Bayar & cat" });
+  const buyArmor = page.getByRole("button", { name: "Beli & pasang", exact: true });
+  const selectedFinish = async (name) => {
+    const option = page.getByRole("button", { name, exact: true });
+    assert.equal(await option.getAttribute("aria-pressed"), "true", name + " is selected");
+  };
+  const checkDetail = async (description) => {
+    assert(
+      await page
+        .locator(".workshop-screen .garasi-detail")
+        .evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+        ),
+      description,
+    );
+  };
   const close = page.getByRole("button", { name: /Keluar Bengkel Jaya/ });
   const checkWorkshopHeader = async () => {
     const exit = await close.boundingBox();
@@ -549,8 +564,34 @@ try {
     assert(await page.locator(".garasi-panel").evaluate((el) => el.scrollWidth === el.clientWidth));
     await checkWorkshopHeader();
     await shot("biaya-" + width);
+    await chooseWorkshop("Armor");
+    await buyArmor.waitFor();
+    assert.equal(await page.locator(".workshop-bill b").textContent(), "Rp150.000");
+    assert.match(await page.locator(".workshop-bill").textContent(), /Kas usaha/);
+    await checkDetail("armor offer and purchase button fit the service card");
+    await shot("armor-" + width);
+    if (!index) {
+      await page.evaluate(() => (window.serviceTest.failPayment = true));
+      await buyArmor.click();
+      await page.getByText(/Kas usaha tidak cukup untuk armor/).waitFor();
+      assert.equal(await page.evaluate(() => window.serviceTest.vehicle.armor), false);
+      await page.evaluate(() => (window.serviceTest.failPayment = false));
+    }
+    await buyArmor.click();
+    await page.keyboard.press("x");
+    await page.getByText(/Armor terpasang/).waitFor();
+    assert.equal(await buyArmor.count(), 0);
+    const armored = await page.evaluate(() => window.serviceTest);
+    assert(armored.vehicle.armor && armored.dented, "armor does not repair existing damage");
+    assert.equal(armored.cash, state.cash - 150000);
+    assert.deepEqual(armored.armorOrders, [["mine", 150000]]);
+    console.log("PASS one armor charge, retry and original damage", width);
     await chooseWorkshop("Ganti warna");
     await checkWorkshopHeader();
+    await selectedFinish("Glossy");
+    await chooseWorkshop("Doff");
+    await selectedFinish("Doff");
+    assert.equal(await page.locator(".workshop-bill b").textContent(), "Gratis");
     await chooseWorkshop("Biru Langit");
     assert.equal(await page.locator(".workshop-bill b").textContent(), "Rp15.000");
     assert(
@@ -559,6 +600,7 @@ try {
       ),
     );
     await chooseWorkshop("Batal");
+    await selectedFinish("Glossy");
     assert.equal(await paint.count(), 0);
     await chooseWorkshop("Servis");
     if (!index) {
@@ -578,6 +620,7 @@ try {
     await shot("lunas-" + width);
     await chooseWorkshop("Ganti warna");
     await chooseWorkshop("Biru Langit");
+    await chooseWorkshop("Doff");
     await paint.waitFor();
     assert(
       await page
@@ -600,24 +643,32 @@ try {
     await page.keyboard.press("x");
     await page.getByText(/Cat terpasang/).waitFor();
     assert.equal(await page.evaluate(() => window.serviceTest.vehicle.color), "#3b7dd8");
+    assert.equal(await page.evaluate(() => window.serviceTest.vehicle.tuning.paintFinish), "doff");
     assert.equal(await page.locator(".workshop-bill p").textContent(), "Lunas · Kas usaha");
     await shot("cat-lunas-" + width);
     await chooseWorkshop("Cat asli");
     assert.equal(await page.locator(".workshop-bill b").textContent(), "Gratis");
     await chooseWorkshop("Pakai warna");
     await page.waitForFunction(() => !window.serviceTest.vehicle.paintId);
+    await selectedFinish("Doff");
+    await chooseWorkshop("Glossy");
+    await chooseWorkshop("Pakai warna");
+    await page.waitForFunction(() => window.serviceTest.vehicle.tuning.paintFinish === undefined);
+    await selectedFinish("Glossy");
     await chooseWorkshop("Biru Langit");
     await chooseWorkshop("Pakai warna");
     await page.getByText(/Cat terpasang/).waitFor();
     assert.deepEqual(await page.evaluate(() => window.serviceTest.paintOrders), [
       ["mine", "stock", "biru-langit", 15000],
       ["mine", "biru-langit", "stock", 0],
+      ["mine", "stock", "stock", 0],
       ["mine", "stock", "biru-langit", 0],
     ]);
     await chooseWorkshop("Putih");
     const picker = page.getByLabel("Pilih warna RGB");
     assert.equal(await picker.inputValue(), "#ffffff");
     await picker.fill("#12a4bc");
+    await chooseWorkshop("Doff");
     assert.equal(await page.getByLabel("Hijau (G)").inputValue(), "164");
     await page.getByLabel("Biru (B)").fill("190");
     assert.equal(await picker.inputValue(), "#12a4be");
@@ -627,25 +678,25 @@ try {
     const savedColor = page.getByRole("button", { name: "RGB #12A4BE" });
     await savedColor.waitFor();
     assert.equal(await page.evaluate(() => window.serviceTest.vehicle.color), "#12a4be");
+    assert.equal(await page.evaluate(() => window.serviceTest.vehicle.tuning.paintFinish), "doff");
     await chooseWorkshop("Biru Langit");
     await chooseWorkshop("Pakai warna");
     await page.waitForFunction(() => window.serviceTest.vehicle.paintId === "biru-langit");
     await savedColor.click();
+    await chooseWorkshop("Glossy");
+    await checkDetail("finish selection, saved RGB swatches and paint actions fit");
     assert.equal(await page.locator(".workshop-bill b").textContent(), "Gratis");
     if (index) {
       await page.setViewportSize({ width: 568, height: 320 });
       await checkWorkshopHeader();
-      assert(
-        await page
-          .locator(".garasi-detail")
-          .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
-        "saved RGB swatches and paint actions fit on short screens",
-      );
+      await checkDetail("finish, saved RGB swatches and paint actions fit on short screens");
+      await shot("rgb-568");
       await page.setViewportSize({ width, height: 390 });
     }
     await chooseWorkshop("Batal");
+    await selectedFinish("Doff");
     console.log(
-      "PASS paint preview, white, RGB purchase, cancellation, stock reset and free reuse",
+      "PASS Doff and Glossy preview, stock, RGB purchase, cancellation and free reuse",
       width,
     );
     await chooseWorkshop("Kaki-kaki");
@@ -871,6 +922,7 @@ try {
         "mine",
         {
           rim: installed,
+          paintFinish: "doff",
           rimColor: "#bc8749",
           brakeKit,
           caliperColor: "#a6df29",
@@ -918,6 +970,9 @@ try {
     await parked();
     const after = await page.evaluate(() => window.serviceTest);
     assert.equal(after.vehicle.tuning.rim, installed);
+    assert.equal(after.vehicle.tuning.paintFinish, "doff");
+    assert(after.vehicle.armor);
+    assert.equal(after.cash, state.cash - 150000 - 75000 - 2 * 15000);
     assert.deepEqual(after.vehicle.tuning.wheelSizes, wheelSizes);
     assert.equal(after.vehicle.tuning.brakeKit, brakeKit);
     assert.equal(after.vehicle.tuning.caliperColor, "#a6df29");
@@ -954,14 +1009,17 @@ try {
     await page.evaluate(() => window.closeGarage());
     await list.waitFor({ state: "hidden" });
   }
-  await page.evaluate(() => window.showWorkshop(0, true, true));
+  // An older backend still supports repainting without the new finish or protection fields.
+  await page.evaluate(() => window.showWorkshop(0, true, true, true));
   await page.waitForFunction(() => window.serviceTest.shutter < 0.04);
   await page.evaluate(() => window.driveToWorkshop());
   await page.getByText("Kondisi baik").waitFor();
   await checkWorkshopHeader();
   assert.equal(await pay.count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Armor" }).count(), 0);
   await chooseWorkshop("Ganti warna");
-  await chooseWorkshop("Hitam Doff");
+  assert.equal(await page.getByRole("button", { name: "Glossy" }).count(), 0);
+  await chooseWorkshop("Hitam");
   await chooseWorkshop("Pakai warna");
   await page.getByText(/Cat terpasang/).waitFor();
   await chooseWorkshop("Pink Jambu");

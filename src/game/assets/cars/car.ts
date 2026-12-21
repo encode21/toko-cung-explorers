@@ -10,6 +10,7 @@ import {
 import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions.ts";
 import { R34_PARTS } from "../../vehicles/tuning.ts";
 import { wheelFitting } from "./wheel-sizing.ts";
+import { mattePaint } from "./paint.ts";
 import { makeBrakeKit } from "./brakes.ts";
 import { fitGlbWheels, isVehicleMesh, makeRims, type WheelSetup } from "./rims.ts";
 
@@ -209,6 +210,7 @@ export function makeCar(
       if (model === "angkot" && (from.name === "cab" || from.name === "riders"))
         finish.envMapIntensity = 0.12;
       if (from.name === "carbon" || from.name === "paint") finish.envMapIntensity = 0.74;
+      if (from.name === "paint" && setup?.paintFinish === "doff") mattePaint(finish);
       materials.set(from, finish);
     }
     obj.material = finish;

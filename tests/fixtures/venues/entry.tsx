@@ -72,10 +72,12 @@ import { sportMessage, useSports } from "@/game/venues/sports";
 import { footballCamera } from "@/game/venues/football-motion";
 import { connectionId } from "@/net/channel-store";
 import { newMatch, step } from "../../../relay/sports.mjs";
+import type { VenueWindow } from "./client";
 import "@/styles.css";
 import "@/ui/hud/showroom-panel.css";
 import "@/ui/hud/travel-loader.css";
 
+const fixture = window as VenueWindow;
 const cars = Array.from({ length: 16 }, (_, i) => ({
   id: "test-" + i,
   name: "Mobil " + (i + 1),
@@ -328,7 +330,8 @@ function WorkshopCheck({ lot }) {
   useFrame(({ scene, camera }) => {
     const shutter = scene.getObjectByName("shutter-" + lot.id);
     if (!shutter) return;
-    const t = (window as any).serviceTest;
+    const t = fixture.serviceTest;
+    if (!t) return;
     t.shutter = shutter.scale.y;
     t.dented = !!useDents.getState()["ride-mine"];
     t.phase = useWorkshop.getState().service?.phase || "parked";
@@ -348,7 +351,7 @@ function WorkshopCheck({ lot }) {
   return null;
 }
 
-function showWorkshop(index = 0, driving = false, healthy = false) {
+function showWorkshop(index = 0, driving = false, healthy = false, legacy = false) {
   const bay = WORKSHOPS[index]!;
   const lot = BUILDING_LOTS.find((l) => l.id === bay.lotId)!;
   const x = bay.position[0] + (driving ? 4 : 0) * Math.sin(lot.rotation);
@@ -357,7 +360,7 @@ function showWorkshop(index = 0, driving = false, healthy = false) {
   useWarung.setState({ data: { warung: { cash: 16035104 } } });
   useGarasi.setState({ busy: false, error: "" });
   useVehicleInput.setState({ throttle: 0, steer: 0, brake: false });
-  const vehicle = {
+  const vehicle: NonNullable<VenueWindow["serviceTest"]>["vehicle"] = {
     id: "mine",
     mine: true,
     personal: true,
@@ -365,15 +368,18 @@ function showWorkshop(index = 0, driving = false, healthy = false) {
     color: index ? "#ddab30" : "#a10000",
     stockColor: index ? "#ddab30" : "#a10000",
     paintId: null,
+    ...(legacy ? {} : { armor: false, armorPrice: 150000, paintFinishSupported: true }),
     tuning: { rim: "stock", rimColor: "stock", caliperColor: "stock", height: 0 },
     pose: { x, y: 0, z, speed: 0, yaw: lot.rotation + Math.PI },
     revision: 1,
     damage: healthy ? null : { id: "ride-mine", x: -0.7, z: 1, power: 0.95, at: 10, fee: 75000 },
     occupants: driving ? [{ seat: 0, connectionId, status: "active" }] : [],
   };
-  (window as any).serviceTest = {
+  fixture.serviceTest = {
     vehicle,
+    cash: 16035104,
     payments: [],
+    armorOrders: [],
     owned: ["hitam-doff"],
     paintOrders: [],
     tuneOrders: [],
@@ -420,7 +426,7 @@ function showWorkshop(index = 0, driving = false, healthy = false) {
 async function showBus() {
   useGame.setState({ playerPos: brtStop("tj-antasari").board, pendingTeleport: null });
   useWarung.setState({ data: { warung: { cash: 10000 } } });
-  (window as any).gateTest = { requests: [], ready: false };
+  fixture.gateTest = { requests: [], ready: false };
   await syncBusService();
   openBusMenu("tj-antasari");
   root.render(
@@ -436,13 +442,13 @@ async function finishBus() {
     tickBusRide(1 / 60);
     await Promise.resolve();
   }
-  const t = (window as any).gateTest;
-  delete (window as any).gateTest;
+  const t = fixture.gateTest!;
+  delete fixture.gateTest;
   return {
     ...t,
     paid: useWarung.getState().data.warung.cash,
     arrived: useGame.getState().pendingTeleport === brtStop("tj-kemang").board,
-    currentTab: t.ticket.connectionId === connectionId,
+    currentTab: t.ticket?.["connectionId"] === connectionId,
   };
 }
 
@@ -491,7 +497,7 @@ async function travelCheck() {
   for (let i = 0; i < 20 && !useTravelScene.getState().mounted; i++) await waitFrame();
   if (useTravelScene.getState().mounted?.art !== "kota") throw Error("Expected Jakarta");
   // The workshop fixture otherwise puts the player back in the driver's seat on every read.
-  delete (window as any).serviceTest;
+  delete fixture.serviceTest;
   async function travel(art: "venue" | "kota" | "showroom") {
     let released = false;
     for (let i = 0; i < 200; i++) {

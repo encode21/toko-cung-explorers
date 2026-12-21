@@ -38,6 +38,7 @@ export type VehicleAction =
   | "vehicle-leave"
   | "vehicle-park-home"
   | "vehicle-repair"
+  | "vehicle-armor"
   | "vehicle-paint"
   | "vehicle-tune"
   | "vehicle-summon";
@@ -66,6 +67,10 @@ export interface RideVehicle {
   stockColor?: string;
   /** Owner-only. Null means stock paint, absent means paint service unavailable. */
   paintId?: string | null;
+  paintFinishSupported?: boolean;
+  /** Server-owned protection for this vehicle. Only its owner receives a quote. */
+  armor?: boolean;
+  armorPrice?: number;
   tuning?: VehicleTuning;
   pose: RidePose;
   revision: number;

@@ -6,11 +6,17 @@ import { bodyPaintId, changeChannel, rgbPaint } from "@/game/garasi/paint";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { WorkshopColorWheel, WheelButton } from "./WorkshopColorWheel";
+import type { PaintFinish } from "@/game/vehicles/tuning";
 import type { RideVehicle } from "@/game/vehicles/model";
 import { warungCommand } from "@/game/warung/store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import "./workshop-paint.css";
 
+export type PaintDraft = { id: string; finish: PaintFinish };
+const finishes = [
+  ["glossy", "Glossy"],
+  ["doff", "Doff"],
+] as const;
 const channels = ["Merah (R)", "Hijau (G)", "Biru (B)"];
 
 function RgbPicker({
@@ -60,22 +66,24 @@ export function WorkshopPaint({
   stockColor,
   wallet,
   stopped,
-  previewId,
+  draft,
   onPreview,
 }: {
   car: RideVehicle;
   stockColor: string;
   wallet: string;
   stopped: boolean;
-  previewId: string | null;
-  onPreview: (id: string | null) => void;
+  draft: PaintDraft | null;
+  onPreview: (draft: PaintDraft | null) => void;
 }) {
   const { data, error, busy: loading } = useGarasi();
   const busy = useMobility((s) => s.busy);
   const syncError = useMobility((s) => s.error);
   const [wheel, setWheel] = useState(false);
   const [message, setMessage] = useState("");
-  const [receipt, setReceipt] = useState<{ id: string; fee: number; wallet: string } | null>(null);
+  const [receipt, setReceipt] = useState<(PaintDraft & { fee: number; wallet: string }) | null>(
+    null,
+  );
   if (error || !data) {
     if (loading) return <p role="status">Memuat pilihan warna…</p>;
     return (
@@ -99,19 +107,25 @@ export function WorkshopPaint({
     return paint ? [paint] : [];
   });
   const appliedId = car.paintId ?? "stock";
-  const id = previewId ?? appliedId;
+  const appliedFinish = car.tuning?.paintFinish ?? "glossy";
+  const finish = draft?.finish ?? appliedFinish;
+  const id = draft?.id ?? appliedId;
   const selected = paints.find((item) => item.id === id) ?? rgbPaint(id, rgbPrice) ?? stock;
   const pick = (color: string) => choose(bodyPaintId(paints, color));
-  const applied = selected.id === appliedId;
+  const applied = selected.id === appliedId && finish === appliedFinish;
   const owned = data.garasi.owned.some(
     (item) => item.kind === "paint" && item.itemId === selected.id,
   );
-  const fee = owned ? 0 : selected.price;
-  const paid = applied && receipt?.id === selected.id ? receipt : null;
+  const fee = owned || selected.id === appliedId ? 0 : selected.price;
+  const paid = applied && receipt?.id === selected.id && receipt.finish === finish ? receipt : null;
 
-  function choose(id: string | null) {
+  function choose(id: string | null, nextFinish = finish) {
     setMessage("");
-    onPreview(id === appliedId ? null : id);
+    onPreview(
+      id === null || (id === appliedId && nextFinish === appliedFinish)
+        ? null
+        : { id, finish: nextFinish },
+    );
   }
 
   async function applyPaint() {
@@ -123,14 +137,22 @@ export function WorkshopPaint({
       previousPaintId: appliedId,
       paintId: selected.id,
       paintFee: fee,
+      ...(car.paintFinishSupported
+        ? { paintFinish: finish, previousPaintFinish: appliedFinish }
+        : {}),
     });
     const current = useMobility.getState();
     const result = current.vehicles?.find((v) => v.id === car.id && v.mine);
-    if (current.error || !result || (result.paintId ?? "stock") !== selected.id) {
-      setMessage(current.error || "Warna belum tersimpan. Coba lagi.");
+    if (
+      current.error ||
+      !result ||
+      (result.paintId ?? "stock") !== selected.id ||
+      (result.tuning?.paintFinish ?? "glossy") !== finish
+    ) {
+      setMessage(current.error || "Cat belum tersimpan. Coba lagi.");
     } else {
       playWorkshopSuccess();
-      setReceipt({ id: selected.id, fee, wallet });
+      setReceipt({ id: selected.id, finish, fee, wallet });
       onPreview(null);
       if (fee) void warungCommand("read");
     }
@@ -160,7 +182,40 @@ export function WorkshopPaint({
 
   return (
     <>
-      <div className="workshop-body-paint">
+      <div className="workshop-body-paint" data-finish={finish}>
+        {(!wheel || car.paintFinishSupported) && (
+          <div className="workshop-color-heading">
+            {car.paintFinishSupported ? (
+              <div
+                className="workshop-tabs workshop-finish"
+                role="group"
+                aria-label="Finishing cat"
+              >
+                {finishes.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={finish === value}
+                    onClick={() => choose(selected.id, value)}
+                  >
+                    <span
+                      aria-hidden
+                      data-finish={value}
+                      style={{ backgroundColor: selected.color }}
+                    />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <h3>Cat bodi</h3>
+            )}
+            {!wheel && rgbPrice !== undefined && (
+              <WheelButton disabled={busy} onClick={() => setWheel(true)} />
+            )}
+          </div>
+        )}
         {wheel ? (
           <WorkshopColorWheel
             color={selected.color}
@@ -169,17 +224,9 @@ export function WorkshopPaint({
             onBack={() => setWheel(false)}
           />
         ) : (
-          <>
-            <div className="workshop-color-heading">
-              <h3>Cat bodi</h3>
-              {rgbPrice !== undefined && (
-                <WheelButton disabled={busy} onClick={() => setWheel(true)} />
-              )}
-            </div>
-            <div className="workshop-swatches" role="group" aria-label="Pilihan cat">
-              {paints.map(swatch)}
-            </div>
-          </>
+          <div className="workshop-swatches" role="group" aria-label="Pilihan cat">
+            {paints.map(swatch)}
+          </div>
         )}
         {rgbPrice !== undefined && (
           <RgbPicker color={selected.color} disabled={busy} onPick={pick} />
@@ -203,9 +250,11 @@ export function WorkshopPaint({
                 ? "Warna saat ini"
                 : fee
                   ? wallet + " · Beli sekali"
-                  : owned
-                    ? "Sudah dimiliki"
-                    : "Warna bawaan"}
+                  : selected.id === appliedId
+                    ? "Ganti finishing"
+                    : owned
+                      ? "Sudah dimiliki"
+                      : "Warna bawaan"}
           </p>
         </div>
         {applied && !paid?.fee ? (
