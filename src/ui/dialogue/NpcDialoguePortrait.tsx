@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { Canvas } from "@react-three/fiber";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
+import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import type { AvatarConfig } from "@/identity/avatar";
 
 /** Uses the same active model and outfit as the world, framed as a transparent portrait. */
@@ -26,12 +27,16 @@ export default function NpcDialoguePortrait({
       <hemisphereLight args={["#fff7ed", "#b6a0a0", 2.2]} />
       <directionalLight position={[2, 4, 4]} intensity={2} />
       <directionalLight position={[-3, 2, 1]} intensity={0.6} />
-      <BaseAvatarV2
-        avatar={avatar}
-        character={character}
-        playerAvatar={playerAvatar}
-        animation="Talk"
-      />
+      {!playerAvatar && !character && avatar.explorer ? (
+        <ExplorerAvatar avatar={avatar} animation="Talk" />
+      ) : (
+        <BaseAvatarV2
+          avatar={avatar}
+          character={character}
+          playerAvatar={playerAvatar}
+          animation="Talk"
+        />
+      )}
     </Canvas>
   );
 }
