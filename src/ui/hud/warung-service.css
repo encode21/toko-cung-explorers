@@ -4,10 +4,10 @@
   --world-panel-foreground: #79584d;
   --world-muted: #8b7665;
   --world-outline: #e6dacb;
-  --side-menu-width: 72px;
-  --side-button-height: 80px;
-  --side-artwork-size: 54px;
-  --warung-toolbar-max-width: 392px;
+  --side-menu-width: 60px;
+  --side-button-height: 64px;
+  --side-artwork-size: 42px;
+  --warung-toolbar-max-width: 336px;
 }
 .game-ui .warung-counter-hud .warung-hud-top {
   top: max(12px, env(safe-area-inset-top, 0px));
@@ -43,10 +43,10 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: min(320px, 42%);
-  padding: 4px 16px 4px 4px;
+  max-width: min(280px, 40%);
+  padding: 4px 14px 4px 4px;
   border: 2px solid #fffaf0;
-  border-radius: 36px 18px 18px 36px;
+  border-radius: 999px 16px 16px 999px;
   background: #fbf4e9;
   box-shadow: 0 3px 8px #38291930;
 }
@@ -67,7 +67,11 @@
 }
 .game-ui .warung-counter-hud .warung-hud-id {
   min-width: 0;
-  gap: 4px;
+  gap: 2px;
+}
+.game-ui .warung-counter-hud .mmo-clock-pill {
+  min-height: 0;
+  padding-block: 0;
 }
 .game-ui .warung-counter-hud .warung-hud-title strong {
   overflow: hidden;
@@ -97,13 +101,16 @@
   max-width: var(--warung-toolbar-max-width);
   margin-left: auto;
 }
+/* Kas sits beside the info card on the left; the menu keeps the right side. */
 .game-ui .warung-counter-hud .warung-counter-balances {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  min-height: 32px;
-  padding-right: 4px;
+  align-self: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: auto;
 }
 .game-ui .warung-counter-hud .warung-counter-balances:empty {
   display: none;
@@ -127,9 +134,9 @@
   gap: 1px;
 }
 .game-ui .warung-counter-hud .mmo-side-label {
-  -webkit-text-stroke: 4px #4a2c18;
+  -webkit-text-stroke: 3px #4a2c18;
   color: #fff;
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1;
   white-space: normal;
   margin-top: -10px;
@@ -177,13 +184,31 @@
   left: 50%;
   right: auto;
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  width: min(400px, calc(100% - 32px));
+  width: min(340px, calc(100% - 32px));
   max-height: calc(100% - 100px);
   transform: translateX(-50%);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #39bedc #fffaf3;
+}
+/* Compact dock banners (stok habis, barang diantar/sampai). */
+.game-ui .warung-counter-hud .warung-hud-dock > .warung-arrived {
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 14px;
+  font-size: 12px;
+}
+.game-ui .warung-counter-hud .warung-hud-dock > .warung-arrived strong {
+  font-size: 13px;
+}
+.game-ui .warung-counter-hud .warung-hud-dock > .warung-arrived .warung-arrived-copy > span {
+  font-size: 11px;
+}
+.game-ui .warung-counter-hud .warung-hud-dock > .warung-arrived .warung-cta {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 .warung-service {
   position: absolute;
@@ -731,10 +756,10 @@
 
 @media (max-width: 900px), (max-height: 550px) {
   .game-ui .warung-counter-hud {
-    --side-menu-width: 64px;
-    --side-button-height: 62px;
-    --side-artwork-size: 38px;
-    --warung-toolbar-max-width: 344px;
+    --side-menu-width: 54px;
+    --side-button-height: 52px;
+    --side-artwork-size: 32px;
+    --warung-toolbar-max-width: 300px;
   }
   .game-ui .warung-counter-hud .warung-counter-identity {
     padding: 3px 12px 3px 3px;
@@ -764,7 +789,7 @@
 }
 @media (max-width: 600px) {
   .game-ui .warung-counter-hud {
-    --warung-toolbar-max-width: 336px;
+    --warung-toolbar-max-width: 280px;
   }
   .game-ui .warung-counter-hud .warung-counter-identity {
     max-width: 38%;

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, Flame, Minus, ShoppingBag } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, Flame, Minus, ShoppingBag, Truck } from "lucide-react";
 import { WarungStoryShell } from "./WarungStoryShell";
 import { WarungEntranceChoice } from "./WarungEntranceChoice";
 import { useChannels } from "@/net/channel-store";
@@ -78,6 +78,7 @@ import "./side-menus.css";
 import "./warung-panel.css";
 import "./warung-service.css";
 import { DeliveryPrompt } from "./KulakanDelivery";
+import { useDeliveryStatus } from "./use-delivery-status";
 import { AgenOffers } from "./agen/AgenUi";
 import { basketTotal } from "@/game/warung/agen";
 import { WarungCustomerAnchor } from "./WarungCustomerAnchor";
@@ -1175,6 +1176,17 @@ export function WarungHud() {
   );
   const shiftStockRef = useRef(shiftStock);
   shiftStockRef.current = shiftStock;
+  const delivery = useDeliveryStatus();
+  // Truck just unloaded while the owner waited inside: offer "Mulai melayani" right away.
+  const [restocked, setRestocked] = useState(false);
+  const wasDelivering = useRef(delivery.active);
+  useEffect(() => {
+    if (wasDelivering.current && !delivery.active) setRestocked(true);
+    wasDelivering.current = delivery.active;
+  }, [delivery.active]);
+  useEffect(() => {
+    if (onShift) setRestocked(false);
+  }, [onShift]);
 
   useEffect(() => {
     resetWarung();
@@ -1229,9 +1241,13 @@ export function WarungHud() {
   const hasStock = shiftStock.some((x) => x.qty > 0);
   const isWalkingIn = onShift && !!front && !order && front.leavingAt === null && !arrived;
   const hasCustomerCard = onShift && (!!order || (!!front && front.leavingAt === null && arrived));
-  const showEmptyCta = own && onShift && !hasStock && !hasCustomerCard;
+  // Racks empty but kulakan is on the truck: buyers wait for it instead of being sent to Grosir.
+  const incoming = own && !hasStock && delivery.active;
+  const showIncoming = incoming && !hasCustomerCard;
+  const showRestocked = own && restocked && hasStock && !onShift && serviceAvailable;
+  const showEmptyCta = own && onShift && !hasStock && !incoming && !hasCustomerCard;
   const showShop = !own && shopping && !serviceView;
-  const hasDock = showShop || showEmptyCta;
+  const hasDock = showShop || showEmptyCta || showIncoming || showRestocked;
 
   return (
     <div
@@ -1248,23 +1264,23 @@ export function WarungHud() {
             <div className="warung-hud-id">
               <div className="warung-hud-title">
                 <strong>{inside.name}</strong>
+                <b className="warung-counter-level" aria-label={`Level warung ${inside.level}`}>
+                  Lv. {inside.level}
+                </b>
               </div>
-              <span className="warung-hud-sub" aria-label={`Level warung ${inside.level}`}>
-                <b className="warung-counter-level">Lv. {inside.level}</b>
-              </span>
               <GameClockPill />
             </div>
           </div>
+          <div className="warung-counter-balances">
+            {feedback && <WarungSaleToast key={feedback.at} feedback={feedback} />}
+            {own && serveStreak >= 2 && (
+              <span className="warung-streak-pill" title="Combo pelayanan cepat">
+                <Flame size={17} aria-hidden /> ×{serveStreak}
+              </span>
+            )}
+            {own && cash !== undefined && <HudBalance kind="kas" value={cash} />}
+          </div>
           <div className="warung-counter-tools">
-            <div className="warung-counter-balances">
-              {feedback && <WarungSaleToast key={feedback.at} feedback={feedback} />}
-              {own && serveStreak >= 2 && (
-                <span className="warung-streak-pill" title="Combo pelayanan cepat">
-                  <Flame size={17} aria-hidden /> ×{serveStreak}
-                </span>
-              )}
-              {own && cash !== undefined && <HudBalance kind="kas" value={cash} />}
-            </div>
             <div className="warung-hud-pills" role="group" aria-label="Aksi warung">
               {showProlog && <PrologShortcut className="warung-toolbar-button" />}
               {own && closedReason && (
@@ -1335,7 +1351,10 @@ export function WarungHud() {
                   className="mmo-side-button warung-toolbar-button"
                   data-tone={onShift ? "ok" : undefined}
                   aria-pressed={onShift}
-                  disabled={busy || (!onShift && (!serviceAvailable || (!own && !hasStock)))}
+                  disabled={
+                    busy || (!onShift && (!serviceAvailable || incoming || (!own && !hasStock)))
+                  }
+                  title={incoming ? "Tunggu kiriman barang sampai dulu" : undefined}
                   onClick={() => {
                     setShopping(false);
                     if (onShift) stopWarungService();
@@ -1456,6 +1475,34 @@ export function WarungHud() {
               </div>
               <button type="button" className="warung-cta" onClick={exitWarungToTokoCung}>
                 <ShoppingBag size={19} aria-hidden /> Grosir
+              </button>
+            </section>
+          )}
+          {showIncoming && (
+            <section className="warung-arrived warung-arrived-empty" aria-label="Barang diantar">
+              <Truck size={20} className="warung-delivery-icon" aria-hidden />
+              <div className="warung-arrived-copy">
+                <strong>Barang sedang diantar</strong>
+                <span>
+                  {delivery.left > 0 ? `Tiba ± ${delivery.countdown}. ` : "Menurunkan barang… "}
+                  Pembeli dilayani setelah barang sampai.
+                </span>
+              </div>
+            </section>
+          )}
+          {showRestocked && (
+            <section className="warung-arrived" aria-label="Barang sudah sampai">
+              <div className="warung-arrived-copy">
+                <strong>Barang sudah sampai</strong>
+                <span>Rak terisi, pembeli siap dilayani.</span>
+              </div>
+              <button
+                type="button"
+                className="warung-cta"
+                disabled={busy}
+                onClick={startWarungService}
+              >
+                Mulai melayani
               </button>
             </section>
           )}
