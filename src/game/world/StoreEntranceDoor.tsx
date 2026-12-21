@@ -4,6 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { MathUtils, type Group, type Mesh } from "three";
 import { remoteStates } from "@/net/net-store";
+import { registerEntry } from "@/game/interactions/entry-action";
+import { useTouchControls } from "@/hooks/use-touch";
 import { useGame } from "@/state/game-store";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { STORE } from "./layout";
@@ -64,6 +66,20 @@ function showDoorPreview(entrance: Mesh | null, exit: Mesh | null, inside: boole
 
 /** Proximity-operated doors. A fixed threshold collider avoids sweeping players with the leaves. */
 export function StoreEntranceDoor() {
+  const touch = useTouchControls();
+  const unlocked = useRef(false);
+  useLayoutEffect(
+    () =>
+      registerEntry({
+        position: [STORE.doorX, 0, STORE.maxZ],
+        label: "Toko Cung",
+        canEnter: () => !unlocked.current,
+        onEnter: () => {
+          unlocked.current = true;
+        },
+      }),
+    [],
+  );
   const left = useRef<Group>(null);
   const right = useRef<Group>(null);
   const entranceBackdrop = useRef<Mesh>(null);
@@ -94,7 +110,9 @@ export function StoreEntranceDoor() {
       playerPos: [x, y, z],
     } = useGame.getState();
     const wasOpen = hold.current > 0;
-    let occupied = nearStoreEntrance(x, y, z, wasOpen);
+    const near = nearStoreEntrance(x, y, z, wasOpen);
+    if (!near) unlocked.current = false;
+    let occupied = near && (touch || unlocked.current);
     if (!occupied) {
       for (const peer of remoteStates.values()) {
         if (nearStoreEntrance(peer.x, peer.y, peer.z, wasOpen)) {

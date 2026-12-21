@@ -111,3 +111,42 @@
     padding-block: 4px;
   }
 }
+.sailing-haul > div {
+  width: min(34vw, 236px);
+}
+.sailing-haul .haul-gauge {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  align-items: center;
+  font-size: 12px;
+}
+.haul-gauge progress {
+  width: 100%;
+  height: 12px;
+  appearance: none;
+  background: #eadcca;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  color: #269478;
+}
+.haul-gauge progress::-webkit-progress-bar {
+  background: transparent;
+}
+.haul-gauge progress::-webkit-progress-value {
+  background: currentColor;
+}
+.haul-gauge progress::-moz-progress-bar {
+  background: currentColor;
+}
+.haul-gauge:last-child progress {
+  color: #ffa415;
+}
+.sailing-haul[data-ease] .haul-gauge:last-child progress,
+.sailing-haul[data-ease] strong {
+  color: #983e29;
+}
+.sailing-hud .sailing-haul[data-ease] .game-button {
+  background: #fbe4d8;
+  color: #983e29;
+}

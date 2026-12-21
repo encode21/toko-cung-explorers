@@ -59,7 +59,7 @@ import { inMandalika } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import * as THREE from "three";
 import { useNet, type RemoteState } from "@/net/net-store";
-import { getLocalNetAnim, getLocalTrophy } from "@/net/local-pose";
+import { getLocalNetAnim, getLocalTrophy, localBoat } from "@/net/local-pose";
 import { HeldFish } from "@/game/fishing/HeldFish";
 import {
   getActiveChannel,
@@ -322,6 +322,7 @@ export function RemotePlayers() {
   const mounts = useRef(new Map<string, ReturnType<typeof createCarryBlend>>());
   const acc = useRef(0);
   const last = useRef({ x: 0, y: 0, z: 0, ry: 0, anim: "" as string | undefined, at: -1 });
+  const lastBoat = useRef<typeof localBoat>(undefined);
   const lastGear = useRef("");
   const lastSelfie = useRef<SelfieAim | null>(null);
   const lastSeatId = useRef<string | null>(null);
@@ -355,6 +356,7 @@ export function RemotePlayers() {
       const localPosition =
         game.pendingTeleport ?? (rider ? [rider.x, rider.y, rider.z] : game.playerPos);
       g.visible =
+        !(s.boat?.end && Date.parse(s.boat.end) > Date.now()) &&
         useMobility.getState().helicopter?.connectionId !== id &&
         siteAt(s.x, s.z) === siteAt(localPosition[0], localPosition[2]) &&
         !useSports
@@ -496,13 +498,14 @@ export function RemotePlayers() {
     const seatId = rider?.seatId ?? sittingBenchId ?? null;
     const seatChanged = seatId !== lastSeatId.current;
     const gear = {
+      boat: localBoat,
       ...localMountainGear(playerPos),
       gangId: localGangId(),
       trophy: getLocalTrophy(),
       selfie: localSelfie(),
     };
     const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.trophy?.proof ?? ""}`;
-    const gearChanged = gearKey !== lastGear.current;
+    const gearChanged = gearKey !== lastGear.current || localBoat !== lastBoat.current;
     const selfieChanged =
       gear.selfie?.[0] !== lastSelfie.current?.[0] || gear.selfie?.[1] !== lastSelfie.current?.[1];
     // The 60ms anticipation is shorter than an 8Hz tick; transmit pose edges immediately.
@@ -529,6 +532,7 @@ export function RemotePlayers() {
 
     last.current = { x, y, z, ry, anim, at: clock.elapsedTime };
     lastGear.current = gearKey;
+    lastBoat.current = localBoat;
     lastSeatId.current = seatId;
     if (seatChanged || gearChanged || !!gear.selfie !== !!lastSelfie.current)
       refreshWorldPresence();

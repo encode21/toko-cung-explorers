@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
@@ -75,7 +75,9 @@ export function MountainCampTent({
 export function MountainRestFire({
   position,
   portable = false,
+  children,
 }: {
+  children?: ReactNode;
   position: MountainPoint;
   portable?: boolean;
 }) {
@@ -106,21 +108,29 @@ export function MountainRestFire({
     <group name="MountainCheckpointCampfire" position={[...position]}>
       <OutdoorBatch items={stones} shape="foliage" />
       {!portable && <OutdoorBatch items={benches} shape="round" />}
-      <OutdoorBatch
-        items={[
-          { p: [0, 0.15, 0], s: [0.22, 1.35, 0.22], rx: Math.PI / 2, color: "#49382b" },
-          { p: [0, 0.22, 0], s: [0.22, 1.35, 0.22], rz: Math.PI / 2, color: "#49382b" },
-        ]}
-        shape="round"
-      />
-      <group ref={flame} position-y={0.2}>
-        {[-1, 0, 1].map((i) => (
-          <mesh key={i} position={[i * 0.18, 0.3, 0]} scale={[0.22, i === 0 ? 0.85 : 0.55, 0.25]}>
-            <sphereGeometry args={[0.5, 6, 5]} />
-            <meshBasicMaterial color={i === 0 ? "#ffd06a" : "#f07d2b"} toneMapped={false} />
-          </mesh>
-        ))}
-      </group>
+      {children ?? (
+        <>
+          <OutdoorBatch
+            items={[
+              { p: [0, 0.15, 0], s: [0.22, 1.35, 0.22], rx: Math.PI / 2, color: "#49382b" },
+              { p: [0, 0.22, 0], s: [0.22, 1.35, 0.22], rz: Math.PI / 2, color: "#49382b" },
+            ]}
+            shape="round"
+          />
+          <group ref={flame} position-y={0.2}>
+            {[-1, 0, 1].map((i) => (
+              <mesh
+                key={i}
+                position={[i * 0.18, 0.3, 0]}
+                scale={[0.22, i === 0 ? 0.85 : 0.55, 0.25]}
+              >
+                <sphereGeometry args={[0.5, 6, 5]} />
+                <meshBasicMaterial color={i === 0 ? "#ffd06a" : "#f07d2b"} toneMapped={false} />
+              </mesh>
+            ))}
+          </group>
+        </>
+      )}
       {!portable && (
         <RigidBody type="fixed" colliders={false}>
           {[-1, 1].flatMap((side) => [

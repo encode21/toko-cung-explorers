@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Canvas } from "@react-three/fiber";
 import { CarFront, ChevronsRight, Pencil, Bike } from "lucide-react";
+import { useTouchControls } from "@/hooks/use-touch";
 import { useGang } from "@/game/gang/store";
 import { homeBay } from "@/game/garasi/home-bay";
 import { useGarasi, loadGarageParking, saveGarageParking } from "@/game/garasi/store";
@@ -83,6 +84,7 @@ export default function GarageRoom() {
 }
 
 function GarageInterior() {
+  const touch = useTouchControls();
   const owner = useProfile(
     (s) => s.profile?.username?.trim() || s.profile?.displayName?.trim() || "Saya",
   );
@@ -322,6 +324,11 @@ function GarageInterior() {
               {bay >= 0 && !busy && (
                 <div className="garage-board">
                   <span>
+                    {!touch && car && (
+                      <>
+                        <kbd>F</kbd> {rideLabel} ·{" "}
+                      </>
+                    )}
                     {bayNumber(bay)} · {slots[bay]?.name ?? "Kosong"}
                   </span>
                   <button

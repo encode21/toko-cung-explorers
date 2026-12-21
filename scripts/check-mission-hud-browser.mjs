@@ -190,7 +190,8 @@ try {
     const prompt = page.locator("[data-context-action]");
     const action = prompt.getByRole("button");
     await prompt.getByRole("button", { name: /^Terima Daily · / }).waitFor();
-    assert.equal(await action.textContent(), "", "only the action icon is visible");
+    if (width < 1000) assert.equal(await action.textContent(), "", "touch keeps the action icon");
+    else assert.match(await action.textContent(), /^FTerima Daily/);
     assert.equal(await action.getAttribute("aria-keyshortcuts"), "F");
     const bounds = await action.boundingBox();
     assert(

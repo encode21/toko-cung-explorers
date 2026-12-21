@@ -122,6 +122,34 @@ export function PhoneBusinessArtwork({ kind }: { kind: string }) {
           <path d="M7 18h13m-10 6h8" stroke="#fff7da" strokeWidth="3" />
         </g>
       );
+    case "nelayan":
+      return (
+        <g>
+          <path d="M35 33V8M44 32V15" stroke="#fff8e5" strokeWidth="5" />
+          <path d="M35 33V8M44 32V15" stroke="#7b6457" strokeWidth="2" />
+          <path d="M35 7h14l-4 4 4 4H35Z" fill="#ee7957" stroke="#b05946" strokeWidth="1.5" />
+          <path d="M16 37V23h23l6 14Z" fill="#fff2ca" stroke="#fff9df" strokeWidth="5" />
+          <path d="M16 37V23h23l6 14Z" fill="#fff2ca" stroke="#926e4a" strokeWidth="1.8" />
+          <path
+            d="M20 27h7v6h-7zm11 0h6l2 6h-8Z"
+            fill="#84d4de"
+            stroke="#4f8796"
+            strokeWidth="1.5"
+          />
+          <path d="M14 22h27" stroke="#b45036" strokeWidth="5" />
+          <path d="M14 21h27" stroke="#ff9673" strokeWidth="2.5" />
+          <path d="M6 37h28l9-4h16l-8 16-7 4H13Z" fill="#ef8662" stroke="#fffbea" strokeWidth="5" />
+          <path d="M6 37h28l9-4h16l-8 16-7 4H13Z" stroke="#905244" strokeWidth="2" />
+          <path d="m10 41 24 0 10-4h11l-2 4h-8l-10 4H12Z" fill="#ffeab9" />
+          <circle cx="22" cy="43" r="6" fill="#fff7d9" stroke="#97634a" strokeWidth="1.5" />
+          <circle cx="22" cy="43" r="3" fill="#fa8159" />
+          <path
+            d="M6 54q5 4 10 0 5 4 10 0 5 4 10 0 5 4 10 0 5 4 10 0"
+            stroke="#d4ffff"
+            strokeWidth="3"
+          />
+        </g>
+      );
     case "garasi":
       return (
         <g>

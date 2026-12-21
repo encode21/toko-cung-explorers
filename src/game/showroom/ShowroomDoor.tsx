@@ -7,6 +7,7 @@ import { remoteStates } from "@/net/net-store";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { EntryRing } from "@/game/home/EntryRing";
 import { PEDESTRIAN_PAVING_Y } from "@/game/world/outdoor-layout";
+import { useTouchControls } from "@/hooks/use-touch";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { MOTOR_VENUE, type ShowroomVenue } from "./layout";
@@ -20,6 +21,7 @@ export function ShowroomDoor({
   venue?: ShowroomVenue;
 }) {
   const { doorWidth: width, doorHeight: height } = venue.room;
+  const touch = useTouchControls();
   const hideExitRing = useGameUi((s) => exit && s.showroomIntro);
   const door = exit ? venue.exit : venue.entry;
   const [x, ground, z] = door.position;
@@ -37,7 +39,7 @@ export function ShowroomDoor({
       pz > z - 3.3 &&
       pz < z + 0.7;
     const [px, py, pz] = useGame.getState().playerPos;
-    let occupied = nearDoor(px, py, pz);
+    let occupied = nearDoor(px, py, pz) && (touch || !!useGameUi.getState().showroomWalk);
     if (!occupied) {
       for (const peer of remoteStates.values()) {
         if (nearDoor(peer.x, peer.y, peer.z)) {

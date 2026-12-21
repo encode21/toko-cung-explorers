@@ -75,8 +75,8 @@
   }
 }
 
-/* F still resolves the context action even when its shortcut is hidden. */
-.world-viewport:has(.vehicle-drive-controls, .vehicle-instruments) [data-vehicle-context-exit] {
+/* The touch drive pad owns its own exit button. */
+.world-viewport:has(.vehicle-drive-controls) [data-vehicle-context-exit]:not([data-keyboard]) {
   display: none;
 }
 .vehicle-instruments {

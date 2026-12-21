@@ -3,12 +3,13 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Group, Object3D } from "three";
 import { useGame } from "@/state/game-store";
-import { mobilityNow } from "../mobility/store";
+import { avoidCamps } from "./camping";
+import { mobilityNow, useMobility } from "../mobility/store";
 import { LodAvatar } from "../npc/LodAvatar";
 import { people, personAt, personHeight, positions, type Person } from "./places";
 import { useBromoTrip } from "./trip";
 import { Horse } from "./HorseRide";
-import { touristAt, TOUR_RIDERS } from "./horse";
+import { horseGround, touristAt, TOUR_RIDERS } from "./horse";
 import { vent } from "./crater-relief";
 import { sitOnHorse } from "./saddle";
 
@@ -73,7 +74,10 @@ function TrailRiders() {
 function TrailRider({ index }: { index: number }) {
   const mount = useRef<Group>(null);
   useFrame(() => {
-    const { x, y, z, yaw, pitch } = touristAt(index, mobilityNow() / 1000);
+    const at = touristAt(index, mobilityNow() / 1000);
+    const camps = useMobility.getState().camping?.list;
+    if (camps?.length) avoidCamps(at, camps, true);
+    const { x, y, z, yaw, pitch } = camps?.length ? horseGround(at.x, at.z, at.yaw, 0.05) : at;
     mount.current!.position.set(x, y, z);
     mount.current!.rotation.set(-pitch, yaw, 0, "YXZ");
   }, -0.5);
@@ -120,6 +124,7 @@ function Local({ person, said }: { person: Person; said: string | undefined }) {
     if (said && !seen.current) pause.current = now;
     seen.current = !!said;
     const at = personAt(person, said ? pause.current : now);
+    avoidCamps(at, useMobility.getState().camping?.list, !!person.to);
     if (lookout) {
       const target = said ? 0 : 0.15 + 0.34 * Math.sin(clock.elapsedTime * 0.46 + person.x);
       tilt.current += (target - tilt.current) * (1 - Math.exp(-5 * delta));

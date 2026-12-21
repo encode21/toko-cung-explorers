@@ -4,7 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group, PointLight, Sprite } from "three";
 import { useGame } from "@/state/game-store";
-import { MountainCampTent, MountainRestFire } from "../mountain/MountainCamps";
+import { Campfire } from "./Campfire";
+import { MountainCampTent } from "../mountain/MountainCamps";
 import { MountainLantern } from "../mountain/MountainLantern";
 import { elevation } from "./model";
 import { fires, stalls, tents, trackStalls } from "./places";
@@ -61,7 +62,7 @@ export function Camp() {
             <MountainCampTent key={x} position={[x, elevation(x, z), z]} yaw={yaw} theme={theme} />
           ))}
           {fires.map(({ x, y, z }) => (
-            <MountainRestFire key={x} position={[x, y, z]} />
+            <Campfire key={x} position={[x, y, z]} />
           ))}
           <group ref={smoke}>
             {Array.from({ length: fires.length * PUFFS }, (_, i) => (

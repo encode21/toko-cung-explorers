@@ -13,6 +13,7 @@ export interface FleetUnit {
   hiring: boolean;
   busy: boolean;
   capacity: number | null;
+  voyage?: { status: "boarding" | "sailing"; room: string; members: number };
   worker?: string | null;
   owner?: string;
   taken?: boolean;
@@ -82,6 +83,7 @@ export interface BoatSnapshot {
     }[];
     trip: {
       id: number;
+      unitId?: number | null;
       boat: string;
       room: string;
       status: "boarding" | "sailing";
@@ -95,6 +97,9 @@ export interface BoatSnapshot {
       biteAt: number | null;
       returnsAt: string | null;
       crew: {
+        me?: boolean;
+        playerId?: string | null;
+        castAt?: number | null;
         name: string;
         role: string;
         contract: string | null;
@@ -223,6 +228,8 @@ async function run<T extends FleetSnapshot | BoatSnapshot>(
     return data;
   } catch (e) {
     if (pending[op] !== ticket) return null;
+    if (action === "board" && e instanceof WorldApiError && e.status === 409)
+      void fleetCommand("read");
     if (op === "boat" && e instanceof WorldApiError && e.status === 429) {
       if (e.retryAfter || !isBoatLimit(e.message)) {
         useFleet.setState({

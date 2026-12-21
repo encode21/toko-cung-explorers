@@ -77,11 +77,13 @@ import { resolveObjective } from "@/game/editor/resolve";
 import { worldLandmarkFor } from "@/game/world/landmarks";
 import { useSecretQuest } from "@/game/secret/store";
 import { useClub } from "@/game/club/store";
+import { BOAT_STOPS } from "@/game/fishing/pier-layout";
 import { useFishing } from "@/game/fishing/store";
 import { useMissions } from "@/game/missions/store";
 import { missionInteraction, requestMission } from "@/game/missions/runtime";
 import { DEFINITIONS } from "@/game/missions/model";
 import { nearbyActionAvailable, nearbyActionPosition } from "./action-position";
+import { entryActions } from "./entry-action";
 import type { ActionPosition } from "./action-projection";
 
 export type ContextAction = {
@@ -189,7 +191,7 @@ export function contextActions(): ContextAction[] {
       {
         id: "vehicle:exit",
         label: "Turun",
-        title: "Kendaraan bersama",
+        title: isMotorcycle(ride.model) ? "Motor" : "Kendaraan",
         priority: 0,
         distance: 0,
         busy: useMobility.getState().busy,
@@ -211,6 +213,7 @@ export function contextActions(): ContextAction[] {
       },
     ];
   const actions: ContextAction[] = [
+    ...entryActions(g.playerPos),
     ...bromoContextActions(),
     ...campActions(),
     ...charterContextActions(),
@@ -607,7 +610,7 @@ export function contextActions(): ContextAction[] {
         bench: target.id === HOME_COMPUTER_SEAT.id ? "Pakai PC" : "Duduk",
         fishing: "Memancing",
         kiosk: "Lihat Kerja Sambilan",
-        world: "Masuk",
+        world: "Lihat info",
       };
       // Warung owners kulakan in the store itself: pick at a shelf, pay at the cashier.
       const w = useWarung.getState();
@@ -646,6 +649,11 @@ export function contextActions(): ContextAction[] {
     }
   }
   if (!d.data?.instance && !useClub.getState().inside) {
+    if (!g.inside) {
+      const stop = BOAT_STOPS.find((point) => near(point, 2.35));
+      if (stop)
+        add("boat:board", "Pilih kapal", "Nelayan", stop, 2, false, () => h.setSheet("melaut"));
+    }
     for (const from of ["city", "mountain", "mandalika"] as const) {
       if (nearYacht(from)) {
         const reason = helicopterBlockReason();

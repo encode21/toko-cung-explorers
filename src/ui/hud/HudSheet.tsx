@@ -41,7 +41,7 @@ import { SosmedApp } from "./SosmedApp";
 import { TokoCungApp } from "./TokoCungApp";
 import { useSailingView } from "@/game/fleet/use-voyage";
 import { ArmadaPanel, LowonganPanel, MelautPanel } from "./JuraganPanels";
-import { UsahaListPanel } from "./UsahaListPanel";
+import { UsahaBalance, UsahaListPanel } from "./UsahaListPanel";
 import { WarungPanel } from "./WarungPanel";
 import { GrosirDrawer } from "./GrosirDrawer";
 import { WarungCommunityPanel } from "./WarungCommunityPanel";
@@ -239,7 +239,8 @@ export function HudSheetHost() {
       <GameModal
         key="usaha"
         title="Usaha"
-        className="game-warung-sheet"
+        headerAccessory={<UsahaBalance />}
+        className="game-warung-sheet game-usaha-sheet"
         bodyClassName="game-scroll-flush"
         onClose={() => setSheet(null)}
         onCloseAutoFocus={(event) => restoreHudFocus(event, '[data-phone-app="usaha"]')}

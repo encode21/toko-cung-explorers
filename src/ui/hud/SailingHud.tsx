@@ -5,12 +5,16 @@ import { bitePhase, boatClass, NET_FLIGHT_MS, NET_WINDUP_MS, voyage } from "@/ga
 import { useHud } from "@/state/hud-store";
 import { gameUiBlocked } from "@/state/game-ui-store";
 import { GameButton, GameIconButton, useGamePanelLock } from "@/ui/game-ui/GamePanel";
+import { useTouchControls } from "@/hooks/use-touch";
+import { HAUL_LEAD_MS } from "@/game/fleet/haul";
+import { HaulControl } from "./HaulControl";
 import "./sailing.css";
 
 const minimize = () => useHud.getState().setSheet(null);
 
 export function SailingHud() {
   useGamePanelLock();
+  const touch = useTouchControls();
   const data = useFleet((s) => s.boat?.boat);
   const trip = data?.trip;
   const busy = useFleet((s) => s.busy);
@@ -52,17 +56,24 @@ export function SailingHud() {
   const cooldown = Math.ceil((readyAt - now) / 1000);
   const retry = Math.ceil((retryAt - now) / 1000);
   const done = trip.casts >= data.haulsPerTrip;
+  const crewDone = done && trip.crew.every((member) => member.casts >= data.haulsPerTrip);
   const bite = netOut && bitePhase(trip.biteAt, now);
   const casting = bite === "waiting" && now < landingAt;
   const docked = phase === "docked";
   const fishing = !docked && !done && (netOut || canCast);
+  const challenge = !touch && fishing && netOut && trip.biteAt !== null && bite !== "missed";
+  const pull = challenge && !casting && now >= trip.biteAt! - HAUL_LEAD_MS && !busy && retry <= 0;
   const label = docked
     ? "Cek hasil"
-    : netOut
-      ? "Tarik jaring"
-      : cooldown > 0
-        ? `Siap dalam ${cooldown} dtk`
-        : "Tebar jaring";
+    : crewDone
+      ? "Bersandar"
+      : netOut
+        ? bite === "missed"
+          ? "Angkat jaring"
+          : "Tarik jaring"
+        : cooldown > 0
+          ? `Siap dalam ${cooldown} dtk`
+          : "Tebar jaring";
   function hint() {
     if (retry > 0) return `Koneksi sibuk · coba lagi dalam ${retry} dtk`;
     if (error) return error;
@@ -72,17 +83,22 @@ export function SailingHud() {
     if (bite === "missed") return "Ikan lepas. Angkat jaringmu.";
     if (bite === "biting") return "Ikan masuk! Tarik sekarang!";
     if (netOut) return "Tunggu ikan masuk…";
+    if (crewDone) return catchText.replace(" · Merapikan jaring…", "") || "Semua jaring selesai!";
+    if (done) return "Menunggu awak lain selesai…";
     if (phase === "returning") return "Kembali ke dermaga…";
-    if (done) return "Semua jaring selesai. Hasil dibayar saat kapal merapat.";
     if (!canCast) return "Bersiap kembali ke dermaga…";
     if (cooldown > 0) return catchText || "Merapikan jaring…";
-    return "Tebar jaring, lalu tarik saat ikan masuk.";
+    return touch
+      ? "Tebar jaring, lalu tarik saat ikan masuk."
+      : "Spasi untuk menebar · Lepas saat tali tegang";
   }
 
   async function handleNet() {
     if (!trip || !data) return;
     if (docked) {
       await boatCommand("read");
+    } else if (crewDone) {
+      await boatCommand("dock", { tripId: trip.id });
     } else if (trip.netOut) {
       const next = (await boatCommand("haul"))?.boat.trip;
       if (!next || next.id !== trip.id || next.casts <= trip.casts) return;
@@ -129,20 +145,26 @@ export function SailingHud() {
         {target ? `/${target}` : ""} peti
         {trip.rare > 0 && ` · ${trip.rare} langka`}
       </div>
-      <div ref={action} className="sailing-actions">
-        <span role="status" aria-atomic="true">
-          {hint()}
-        </span>
-        {(fishing || docked) && (
-          <GameButton
-            disabled={busy || casting || retry > 0 || (!docked && !netOut && cooldown > 0)}
-            onClick={() => void handleNet()}
-          >
-            <Anchor size={18} aria-hidden />
-            {label}
-          </GameButton>
-        )}
-      </div>
+      {pull ? (
+        <HaulControl key={trip.biteAt} biteAt={trip.biteAt!} cast={trip.casts} onHaul={handleNet} />
+      ) : (
+        <div ref={action} className="sailing-actions">
+          <span role="status" aria-atomic="true">
+            {hint()}
+          </span>
+          {(fishing || docked || crewDone) && (
+            <GameButton
+              disabled={
+                busy || challenge || casting || retry > 0 || (!docked && !netOut && cooldown > 0)
+              }
+              onClick={() => void handleNet()}
+            >
+              <Anchor size={18} aria-hidden />
+              {label}
+            </GameButton>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -81,7 +81,7 @@ export function startClubDoorWalk(target: WorldTarget) {
   const door = clubDoorLayout(target);
   const [x, y, z] = useGame.getState().playerPos;
   if (
-    Math.hypot(x - door.marker[0], z - door.marker[2]) >= 1 ||
+    Math.hypot(x - door.marker[0], z - door.marker[2]) > 1.8 ||
     Math.abs(y - 0.83 - door.marker[1]) >= 1.5
   )
     return;

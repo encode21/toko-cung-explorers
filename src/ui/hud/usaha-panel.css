@@ -33,3 +33,200 @@
   background: #fff0ce;
   font-size: 16px;
 }
+
+.game-panel.game-warung-sheet.game-usaha-sheet {
+  width: min(712px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  height: auto;
+}
+.game-usaha-sheet .warung-kas-balance {
+  background: #995922;
+}
+.usaha-home .warung-panel-body {
+  padding: 14px;
+  gap: 12px;
+}
+.usaha-jobs,
+.usaha-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.usaha-jobs article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: center;
+  padding: 8px;
+  background: white;
+  border: 2px solid var(--warung-line);
+  border-radius: 19px;
+  text-align: center;
+}
+.usaha-art {
+  position: relative;
+  width: 100%;
+  height: clamp(84px, 17vh, 126px);
+  background: linear-gradient(#ffcf9d, #fff3cd 70%);
+  border-radius: 12px;
+  overflow: hidden;
+}
+[data-usaha-row="ojek"] .usaha-art {
+  background: linear-gradient(#a3e7d2, #e1f7d9 70%);
+}
+[data-usaha-row="melaut"] .usaha-art {
+  background: linear-gradient(#96dfff, #ebfbff 60%);
+}
+.usaha-art svg:first-child {
+  width: 100%;
+  height: 100%;
+}
+.usaha-art svg:last-child {
+  position: absolute;
+  inset: 6% 0 0;
+  margin: auto;
+  height: 85%;
+  width: 100%;
+  filter: drop-shadow(0 2px 1px #60331627);
+}
+.usaha-jobs h3 {
+  font-weight: 900;
+  font-size: 19px;
+  margin: 7px 0 0;
+}
+.usaha-jobs p,
+.usaha-links small {
+  display: block;
+  max-width: 100%;
+  font-weight: 650;
+  font-size: 13px;
+  color: #836553;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.usaha-jobs strong {
+  margin: 7px 0 12px;
+  background: #fff0d4;
+  color: #854716;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+[data-usaha-row="ojek"] strong {
+  color: #17684d;
+  background: #def6e9;
+}
+[data-usaha-row="melaut"] strong {
+  color: #165f75;
+  background: #def5fb;
+}
+.usaha-actions,
+.usaha-actions button,
+.usaha-next,
+.usaha-next div,
+.usaha-next button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.usaha-actions {
+  width: 100%;
+  margin-top: auto;
+}
+.usaha-actions button {
+  padding-inline: 5px;
+  min-width: 44px;
+}
+.usaha-actions .warung-cta {
+  flex: 1;
+  background: #39bedc;
+  color: #103f50;
+  box-shadow: inset 0 -3px #103f5026;
+}
+.usaha-actions .warung-cta:hover {
+  background: #58d3e9;
+}
+.usaha-actions svg,
+.usaha-next svg {
+  width: 17px;
+  height: 17px;
+}
+.usaha-links {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.usaha-links button {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 16px;
+  text-align: left;
+  border-radius: 16px;
+}
+.usaha-home .warung-secondary:hover {
+  border-color: #eea457;
+  background: #fff7e9;
+}
+.usaha-links svg:first-child {
+  width: 52px;
+  height: 52px;
+  background: #ffe7c1;
+  border-radius: 14px;
+}
+[data-usaha-row="lowongan"] svg:first-child {
+  background: #e8e0fa;
+}
+.usaha-next {
+  color: #80654e;
+  font-size: 13px;
+  font-weight: 750;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.usaha-next span {
+  font-weight: 600;
+}
+@media (max-height: 500px), (max-width: 660px) {
+  .usaha-home .warung-panel-body,
+  .usaha-links button {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .usaha-jobs,
+  .usaha-links {
+    gap: 6px;
+  }
+  .usaha-jobs article {
+    padding: 5px;
+    border-radius: 15px;
+  }
+  .usaha-art {
+    height: clamp(52px, 18vh, 85px);
+  }
+  .usaha-jobs h3 {
+    margin: 2px 0 0;
+    font-size: 16px;
+  }
+  .usaha-jobs p,
+  .usaha-links small,
+  .usaha-next {
+    font-size: 12px;
+  }
+  .usaha-jobs strong {
+    font-size: 11px;
+    padding-block: 1px;
+    margin: 3px 0 5px;
+  }
+  .usaha-actions button {
+    font-size: 13px;
+  }
+  .usaha-links svg:first-child {
+    width: 40px;
+    height: 40px;
+  }
+}

@@ -8,6 +8,7 @@ import { CITY_HELIPAD, YACHT_DOCKS } from "@/game/mountain/model";
 import { EXPANSION_DESTINATIONS } from "../world/expansion-plan";
 import { VENUE_DESTINATIONS } from "@/game/club/venue-layout";
 import { BEACH_DESTINATION } from "@/game/swimming/model";
+import { BOAT_STOPS } from "@/game/fishing/pier-layout";
 import { FISHING_DESTINATION } from "@/game/fishing/model";
 import {
   SHOWROOM_ENTRY,
@@ -69,6 +70,7 @@ export type WaypointId =
   | typeof SHOWROOM_WAYPOINT
   | typeof NIAGA_WAYPOINT
   | "venue-concert"
+  | "venue-nelayan"
   | "venue-fishing"
   | "venue-beach"
   | "prolog-koko"
@@ -294,6 +296,14 @@ export const MAP_DESTINATIONS: MapDestination[] = [
 ];
 
 export function mapDestination(id: string | null | undefined): MapDestination | undefined {
+  if (id === "venue-nelayan")
+    return {
+      id,
+      label: "Dermaga Nelayan",
+      detail: "Pilih kapal untuk melaut",
+      icon: "fishing",
+      position: BOAT_STOPS[0]!,
+    };
   if (
     id === "prolog-gate" ||
     id === "prolog-restock" ||

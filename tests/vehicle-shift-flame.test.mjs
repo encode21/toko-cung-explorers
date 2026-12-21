@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { BufferAttribute, BufferGeometry, Quaternion, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from "three";
 import ts from "typescript";
 import { revGtrAtRest } from "../src/game/audio/gtr-engine.ts";
 import { spider as spiderEngine, supra, nsx, rx7, gsx } from "../src/game/audio/turbo-engine.ts";
@@ -53,8 +61,23 @@ const { ShiftFlame } = component("vehicles/ShiftFlame", {
   renderedVehicleMotion,
   reducedMotion: () => reduced,
 });
+const rubicon = new Group();
+const wheel = new Group();
+const part = (name) =>
+  new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name, metalness: 1 }));
+rubicon.add(
+  part("vehicle_generic_smallspecmap_PRIMARY.004"),
+  part("dash_plastic01"),
+  part("headlamp"),
+);
+wheel.add(part("wheel_01_diff.001"), part("wheel_01_diff.002"));
+const jeepAssets = {
+  Mesh,
+  useGLTF: (url) => ({ scene: url.endsWith("-wheel.glb") ? wheel : rubicon }),
+  rental: (paint) => ({ paint, top: "open" }),
+};
 const { Hardtop } = component("bromo/Hardtop", {
-  Model: noop,
+  ...jeepAssets,
   RoadBeams: noop,
   VehicleLights: noop,
   VEHICLE_DEFINITIONS,
@@ -111,9 +134,28 @@ test("RX-7 switches between Spirit R twin tips and the Fortune single outlet", (
   }
 });
 
+test("rental paint and tyres catch sky light without changing cached models or lenses", () => {
+  const jeep = Hardtop({ id: "dusk", color: "#e5ab27" });
+  const body = jeep.props.children[0];
+  const [paint, trim, lamp] = body.type(body.props).props.children[0].props.object.children;
+  assert.equal(paint.material.color.getHexString(), "e5ab27");
+  assert.ok(paint.material.metalness < 0.3);
+  assert.equal(trim.material.metalness, 0);
+  assert.equal(lamp.material, rubicon.children[2].material);
+  const wheels = jeep.props.children.find((child) => child?.type === "group");
+  const tires = wheels.props.children.map(
+    (hub) => hub.props.children.props.children.props.object.children[1].material,
+  );
+  assert.equal(tires.length, 4);
+  assert.equal(new Set(tires).size, 1);
+  assert.equal(tires[0].metalness, 0);
+  assert.equal(wheel.children[1].material.metalness, 1);
+  assert.equal(rubicon.children[0].material.metalness, 1);
+});
+
 test("the rental jeep turns its front wheels the way it steers", () => {
   const { Hardtop: Jeep } = component("bromo/Hardtop", {
-    Model: noop,
+    ...jeepAssets,
     RoadBeams: noop,
     VehicleLights: noop,
     VEHICLE_DEFINITIONS,

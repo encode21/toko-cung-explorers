@@ -1,3 +1,4 @@
+import { BERTHS } from "../fishing/pier-layout";
 import type { BoatSnapshot } from "./store";
 
 export type BoatTrip = NonNullable<BoatSnapshot["boat"]["trip"]>;
@@ -31,7 +32,12 @@ const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Use the same server clock for crew, reconnects, the camera and the net button. */
-export function voyage(returnsAt: string | null, routeSeconds: number, now: number) {
+export function voyage(
+  returnsAt: string | null,
+  routeSeconds: number,
+  now: number,
+  boat?: { model: string; trip: number },
+) {
   const end = Date.parse(returnsAt ?? "");
   const remaining = Number.isFinite(end) ? Math.max(0, (end - now) / 1000) : 0;
   const leg = Math.min(12, routeSeconds / 5);
@@ -47,13 +53,23 @@ export function voyage(returnsAt: string | null, routeSeconds: number, now: numb
           : "fishing";
   // Leave the north end of the fishing pier, then curve west into open water.
   // Reverse the tangent on the way back so the bow leads in both directions.
-  const t = Math.sin((clamp(Math.min(elapsed, remaining) / leg) * Math.PI) / 2);
-  const x = -564 - 74 * t * t;
-  const z = -75 - 17 * (2 - t) * t;
+  const progress = clamp(Math.min(elapsed, remaining) / leg);
+  const straight = clamp(progress / 0.28);
+  const t = Math.sin((clamp((progress - 0.28) / 0.72) * Math.PI) / 2);
+  const berth = BERTHS.find((b) => b.model === boat?.model) ?? BERTHS[0]!;
+  // Space neighbouring trips across four rows of five spots, within the western sea.
+  const slot = boat?.trip ?? 1;
+  const lane = ((slot % 5) - 1) * 13;
+  const run = berth.x + 638 - (Math.floor(slot / 5) % 4) * 13;
+  const x = berth.x - run * t * t;
+  const mouth = berth.z + (-75 - berth.z) * straight * straight * (2 - straight);
+  const z = mouth - 17 * (2 - t) * t + lane * ease(t * t);
+  // Turn broadside while anchored so the crew and their nets face the pier.
   const yaw =
     Math.PI +
-    Math.atan2(148 * t, 34 * (1 - t)) +
-    Math.PI * ease(clamp((leg + turn - remaining) / turn));
+    Math.atan2(2 * run * t, 34 * (1 - t) - lane * 12 * t ** 3 * (1 - t * t)) +
+    (Math.PI / 2) *
+      (ease(clamp((elapsed - leg) / turn)) + ease(clamp((leg + turn - remaining) / turn)));
   return {
     x,
     z,

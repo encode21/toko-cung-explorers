@@ -3,6 +3,8 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierCollider } from "@react-three/rapier";
 import * as THREE from "three";
+import { useGameUi } from "@/state/game-ui-store";
+import { useTouchControls } from "@/hooks/use-touch";
 import { useGame } from "@/state/game-store";
 import { useProlog } from "@/game/prolog/store";
 import {
@@ -83,6 +85,7 @@ function Block({
 
 function HomeExitDoor({ room, editing }: { room: HomeRoom; editing: boolean }) {
   const frontZ = room.d / 2;
+  const touch = useTouchControls();
   const hinge = useRef<THREE.Group>(null);
   const backdrop = useRef<THREE.Mesh>(null);
   const barrier = useRef<RapierCollider>(null);
@@ -106,7 +109,9 @@ function HomeExitDoor({ room, editing }: { room: HomeRoom; editing: boolean }) {
       !editing &&
       inside &&
       !pendingTeleport &&
-      (leaving || crossing || nearHomeSpot(playerPos, room.door, open.current ? 2.02 : 1.8));
+      (leaving ||
+        useGameUi.getState().homeWalk ||
+        (touch && (crossing || nearHomeSpot(playerPos, room.door, open.current ? 2.02 : 1.8))));
     open.current = shouldOpen;
     if (barrier.current?.isEnabled() === shouldOpen) barrier.current.setEnabled(!shouldOpen);
     if (hinge.current) {

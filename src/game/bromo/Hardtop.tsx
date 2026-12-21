@@ -15,7 +15,6 @@ import { RoadBeams, VehicleLights } from "../traffic/VehicleLights";
 import { puff } from "./puff";
 import { usePaintable } from "./asset";
 import { rental, type JeepTop } from "./places";
-import { Model } from "../world/Model";
 import { CabinSteering } from "../assets/cars/CabinSteering";
 import { bindCabin, clearCabinGlass } from "../player/cabin-camera";
 import { renderedVehicles, renderedVehicleMotion } from "../vehicles/runtime";
@@ -23,22 +22,45 @@ import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { EXHAUST_TIPS } from "../vehicles/exhaust-tips";
 import { ShiftFlame } from "../vehicles/ShiftFlame";
 
-/** The Rubicon's paint and roof follow the choice made at the counter. */
-function Body({ color, cabin }: { color?: string | undefined; cabin: boolean }) {
-  const { paint, top } = rental(color);
-  const { scene } = useGLTF("/assets/bromo/rubicon.glb");
-  const body = useMemo(() => {
+// The export marks even rubber and fabric as metal. Restore diffuse shading for
+// the mountain sky and ambient lights without changing the shared GLTF cache.
+function useRubicon(url: string, paint?: string) {
+  const { scene } = useGLTF(url);
+  const { copy, finishes } = useMemo(() => {
     const copy = scene.clone();
+    const finishes: MeshStandardMaterial[] = [];
     copy.traverse((child) => {
       if (!(child instanceof Mesh)) return;
       child.castShadow = child.receiveShadow = true;
       const skin = child.material as MeshStandardMaterial;
-      if (!skin.name.startsWith("vehicle_generic_smallspecmap_PRIMARY")) return;
-      child.material = skin.clone();
-      child.material.color.set(paint);
+      const name = skin.name;
+      if (skin.transparent || name === "headlamp" || name.startsWith("t_light")) return;
+      const finish = skin.clone();
+      if (paint && name.startsWith("vehicle_generic_smallspecmap_PRIMARY")) {
+        finish.color.set(paint);
+        finish.metalness = 0.14;
+        finish.roughness = 0.4;
+      } else if (name === "wheel_01_diff.001" || name === "t_rim_d" || name === "darkgrey2") {
+        finish.metalness = 0.52;
+        finish.roughness = 0.34;
+      } else {
+        finish.metalness = 0;
+        finish.roughness = Math.max(0.58, skin.roughness);
+        if (name === "black.037") finish.color.set("#212328");
+      }
+      child.material = finish;
+      finishes.push(finish);
     });
-    return copy;
+    return { copy, finishes };
   }, [scene, paint]);
+  useLayoutEffect(() => () => finishes.forEach((m) => m.dispose()), [finishes]);
+  return copy;
+}
+
+/** The Rubicon's paint and roof follow the choice made at the counter. */
+function Body({ color, cabin }: { color?: string | undefined; cabin: boolean }) {
+  const { paint, top } = rental(color);
+  const body = useRubicon("/assets/bromo/rubicon.glb", paint);
   useLayoutEffect(() => (cabin ? clearCabinGlass(body) : undefined), [body, cabin]);
   return (
     <>
@@ -103,6 +125,8 @@ export function Hardtop({
   const wheels = useRef<Group>(null);
   const tips = EXHAUST_TIPS["bromo-jeep"];
   const { wheels: hubs, wheelRadius } = VEHICLE_DEFINITIONS["bromo-jeep"];
+  const wheel = useRubicon("/assets/bromo/rubicon-wheel.glb");
+  const tires = useMemo(() => hubs.map(() => wheel.clone()), [wheel, hubs]);
   useFrame((_, dt) => {
     const p = renderedVehicles.get(id);
     if (!wheels.current || !p) return;
@@ -129,11 +153,9 @@ export function Hardtop({
       <group ref={wheels}>
         {hubs.map((hub, i) => (
           <group key={i} position={hub}>
-            <Model
-              url="/assets/bromo/rubicon-wheel.glb"
-              rotationY={hub[0] < 0 ? Math.PI : 0}
-              groundAlign={false}
-            />
+            <group rotation-y={hub[0] < 0 ? Math.PI : 0}>
+              <primitive object={tires[i]!} dispose={null} />
+            </group>
           </group>
         ))}
       </group>

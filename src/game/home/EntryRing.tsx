@@ -1,5 +1,7 @@
 /** @jsxImportSource @/game/jsx */
-import { useRef, type RefObject } from "react";
+import { registerEntry } from "@/game/interactions/entry-action";
+import { touchControlsAvailable } from "@/hooks/use-touch";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Mesh, MeshBasicMaterial } from "three";
@@ -9,13 +11,14 @@ import { currentWeather } from "@/game/weather/store";
 import { ENTRY_RING_RADIUS } from "./model";
 
 /**
- * GTA-style yellow ground marker: walking into it triggers `onEnter` once; it re-arms after
- * the player steps away. Without onEnter it marks an entrance with its existing nearby action.
+ * Outdoor entrances use a manual action on desktop. Touch and indoor previews
+ * trigger once on entry and re-arm after the player steps away.
  */
 export function EntryRing({
   position,
   label,
   onEnter,
+  hasAction = false,
   canEnter,
   rearmRadius = 1.8,
   groundY = 0,
@@ -25,6 +28,7 @@ export function EntryRing({
   position: [number, number, number];
   label: string;
   onEnter?: () => unknown;
+  hasAction?: boolean;
   canEnter?: () => boolean;
   rearmRadius?: number;
   groundY?: number;
@@ -32,6 +36,12 @@ export function EntryRing({
   /** Indoor previews have a floor-relative avatar independent of the outdoor player. */
   localPlayer?: RefObject<{ x: number; z: number }>;
 }) {
+  // Bus stops already have their own keyboard action. The garage uses a local avatar.
+  useLayoutEffect(() => {
+    if (onEnter && !localPlayer && !hasAction)
+      return registerEntry({ position, label, onEnter, canEnter });
+    return undefined;
+  }, [position, label, onEnter, canEnter, localPlayer, hasAction]);
   const root = useRef<Group>(null);
   const pulse = useRef<Mesh>(null);
   const column = useRef<Group>(null);
@@ -86,6 +96,7 @@ export function EntryRing({
       d < ENTRY_RING_RADIUS &&
       (localPlayer || Math.abs(game.playerPos[1] - groundY - 0.83) < 1.5) &&
       armed.current &&
+      (localPlayer || touchControlsAvailable()) &&
       (!canEnter || canEnter())
     ) {
       armed.current = false;

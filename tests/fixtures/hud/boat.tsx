@@ -2,7 +2,11 @@
 import { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { FishingPier } from "@/game/fishing/FishingPier";
+import { FishingSpot } from "@/game/fishing/FishingSpot";
+import { remoteStates } from "@/net/net-store";
+import { useFleet } from "@/game/fleet/store";
+import { localBoat } from "@/net/local-pose";
+import { RemotePlayers } from "@/game/net/RemotePlayers";
 import { BoatRide } from "@/game/fleet/BoatRide";
 import { BeachGround } from "@/game/swimming/BeachGround";
 import { Ocean } from "@/game/swimming/Ocean";
@@ -21,10 +25,16 @@ export default function BoatPreview() {
       style={{ position: "absolute", inset: 0 }}
       dpr={1}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
-      camera={{ position: [-564, 3, -61], fov: 58, near: 0.1, far: 420 }}
+      camera={{ position: [-563, 4.35, -54], fov: 58, near: 0.1, far: 420 }}
       onCreated={({ camera, scene }) => {
-        camera.lookAt(-564, 0, -75);
-        Object.assign(window, { boatScene: scene, boatCamera: camera });
+        camera.lookAt(-563, 0.3, -63);
+        Object.assign(window, {
+          boatScene: scene,
+          boatCamera: camera,
+          remoteStates,
+          fleet: useFleet,
+          getBoat: () => localBoat,
+        });
       }}
     >
       <fog attach="fog" args={["#c0e2fb", 110, 335]} />
@@ -40,7 +50,8 @@ export default function BoatPreview() {
       <Suspense fallback={null}>
         <Physics paused>
           <BeachGround />
-          <FishingPier />
+          <FishingSpot />
+          <RemotePlayers />
         </Physics>
       </Suspense>
       <BoatRide />

@@ -245,7 +245,12 @@ const game = {
     invoked = "talk";
   },
 };
-const hud = { sheet: null };
+const hud = {
+  sheet: null,
+  setSheet: (sheet) => {
+    hud.sheet = sheet;
+  },
+};
 let invoked = null,
   quest = null;
 const daily = { data: null, tracked: null };
@@ -254,8 +259,14 @@ const core = { busy: false };
 const noActions = () => [];
 const mobility = { carries: [], vehicles: [] };
 const mocks = {
+  "./entry-action": { entryActions: noActions },
+  "@/game/fishing/pier-layout": await tsImport(
+    "../src/game/fishing/pier-layout.ts",
+    import.meta.url,
+  ),
   "@/game/airport/charter": { charterContextActions: noActions },
   "@/game/bromo/actions": { bromoContextActions: noActions },
+  "@/game/bromo/camp-actions": { campActions: noActions },
   "@/game/world/gbk-layout": { GBK_ARENAS: [] },
   "@/game/venues/monas-lift": { monasStop: () => -1 },
   "@/game/venues/layout": { siteAt: () => null, SITES: [] },
@@ -360,6 +371,7 @@ const resolver = await load("../src/game/interactions/context-action.ts", mocks)
 assert.deepEqual(resolver.currentContextAction().anchor(), [6, 6.25, 8]);
 const Anchor = () => null,
   Extras = () => null;
+let touch = true;
 const { ContextActionButton } = await load("../src/ui/hud/ContextActionButton.tsx", {
   "react/jsx-runtime": {
     jsx: (type, props) => ({ type, props }),
@@ -377,7 +389,7 @@ const { ContextActionButton } = await load("../src/ui/hud/ContextActionButton.ts
   "./WorldActionAnchor": { WorldActionAnchor: Anchor },
   "./ContextPanel": { ContextPanel: Extras },
   "./NpcQuestionIcon": { NpcQuestionIcon: "NpcIcon" },
-  "@/hooks/use-touch": { useTouchControls: () => true },
+  "@/hooks/use-touch": { useTouchControls: () => touch },
   "./context-actions.css": {},
 });
 const expand = (node) =>
@@ -526,6 +538,20 @@ assert.equal(
   "daily-talk",
   "completed or out-of-range quest cannot execute from stale button",
 );
+game.nearby = null;
+game.playerPos = [-564, 1.03, -61.4];
+assert.equal(resolver.currentContextAction().id, "boat:board");
+assert.ok(!flatten(ContextActionButton()).some((n) => n.type === "kbd"));
+touch = false;
+const desktop = flatten(ContextActionButton());
+assert.ok(desktop.some((n) => n.type === "kbd" && n.props.children === "F"));
+assert.ok(desktop.some((n) => n.type === "b" && n.props.children === "Pilih kapal"));
+game.playerPos = [0, 0.83, 0];
+await resolver.performContextAction("boat:board");
+assert.equal(hud.sheet, null, "moving away invalidates the dock prompt");
+game.playerPos = [-552, 1.03, -61.4];
+await resolver.performContextAction("boat:board");
+assert.equal(hud.sheet, "melaut");
 hud.sheet = "phone";
 assert.equal(ContextActionButton(), null, "opening a sheet hides every prompt");
 console.log(

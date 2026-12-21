@@ -37,7 +37,8 @@ import { useNet, remoteStates } from "@/net/net-store";
 import { useProfile } from "@/identity/profile-store";
 import { refreshRemoteProfile } from "./profile-sync";
 import { useGame } from "@/state/game-store";
-import { getLocalNetAnim, getLocalTrophy } from "./local-pose";
+import { validBoat } from "@/game/fleet/crew";
+import { getLocalNetAnim, getLocalTrophy, localBoat } from "./local-pose";
 import { localSelfie } from "@/game/photo/photo-store";
 import type { PlayerProfile } from "@/identity/profile-store";
 import {
@@ -114,6 +115,7 @@ function presencePayload() {
       z: playerPos[2],
       ry: playerYaw,
       anim: getLocalNetAnim(),
+      boat: localBoat,
       selfie: localSelfie(),
       trophy: getLocalTrophy(),
       seatId: sittingBenchId,
@@ -168,7 +170,11 @@ function joinRoom(room: string) {
     .on("broadcast", { event: "state" }, ({ payload }) => {
       const s = payload as RemoteState;
       if (validPose(s) && s.id !== playerId)
-        remoteStates.set(s.id, { ...s, ...sanitizeMountainGear(s, s.x, s.z) });
+        remoteStates.set(s.id, {
+          ...s,
+          boat: validBoat(s.boat, Date.now()) ? s.boat : undefined,
+          ...sanitizeMountainGear(s, s.x, s.z),
+        });
     })
     .on("broadcast", { event: "player_profile_updated" }, ({ payload }) => {
       const p = payload as { userId?: string };
@@ -240,6 +246,7 @@ function joinRoom(room: string) {
         if (meta?.pose && validPose(meta.pose) && !remoteStates.has(id) && id !== playerId)
           remoteStates.set(id, {
             ...meta.pose,
+            boat: validBoat(meta.pose.boat, Date.now()) ? meta.pose.boat : undefined,
             ...sanitizeMountainGear(meta.pose, meta.pose.x, meta.pose.z),
           });
         const previous = old.find((p) => p.id === id && p.userId === meta?.userId);

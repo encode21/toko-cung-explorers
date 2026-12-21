@@ -68,6 +68,7 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
           position={gangHalte(gang.layout)}
           groundY={0.2}
           label="Halte · Jadwal & tujuan bus"
+          hasAction
           onEnter={() => openBusMenu("kampung")}
         />
         {gang.houses
@@ -137,6 +138,7 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
               position={stop.board}
               groundY={0.2}
               label={`${stop.name} · Bus`}
+              hasAction
               onEnter={() => openBusMenu(stop.id)}
             />
           ))}

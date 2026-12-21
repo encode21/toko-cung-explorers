@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Armchair,
   BedDouble,
   Bike,
@@ -58,6 +59,18 @@ function isShowroomVehicleAction(action: ContextAction) {
   return action.id.startsWith("showroom:vehicle:");
 }
 
+function ActionKey({ label, title }: { label: string; title: string }) {
+  return (
+    <span className="context-key" aria-hidden>
+      <kbd>F</kbd>
+      <span>
+        <b>{label}</b>
+        {title && label !== title && <small>{title}</small>}
+      </span>
+    </span>
+  );
+}
+
 function OverheadAction({
   action,
   primary,
@@ -89,6 +102,7 @@ function OverheadAction({
             className="world-action-button"
             disabled={busy}
             aria-label={`${action.label} · ${action.title}`}
+            aria-keyshortcuts={!touch && primary ? "F" : undefined}
             title={`${action.label} · ${action.title}`}
             onClick={() => void performContextAction(action.id)}
           >
@@ -107,7 +121,7 @@ function OverheadAction({
             ) : (
               <Hand aria-hidden />
             )}
-            {!touch && primary && <kbd aria-hidden>F</kbd>}
+            {!touch && primary && <ActionKey label={action.label} title={action.title} />}
           </button>
           {action.id.startsWith("world:player:") && <ContextPanel />}
         </div>
@@ -145,6 +159,9 @@ const applianceIcons: Record<string, typeof Radio> = {
 };
 
 function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextAction) {
+  if (id.startsWith("camp-grill:"))
+    return label === "Panggang sate" ? <Flame aria-hidden /> : <Utensils aria-hidden />;
+  if (id === "boat:board") return <Anchor aria-hidden />;
   if (homeDoor) {
     return (
       <svg
@@ -234,7 +251,9 @@ export function ContextActionButton() {
   const busy = action?.busy || submitting || approachingDoor;
   const label = approachingDoor
     ? "Ke pintu"
-    : action?.label === "Bicara"
+    : action?.label === "Bicara" &&
+        !action.anchor &&
+        (touch || action.id.startsWith("quest:") || action.id.startsWith("daily:"))
       ? "Lanjut Kerja Sambilan"
       : action?.label;
   return (
@@ -249,13 +268,16 @@ export function ContextActionButton() {
         />
       ))}
       {action?.id.startsWith("kebun:seed:") ? (
-        <SeedControls action={action} busy={!!busy} />
+        <SeedControls action={action} busy={!!busy}>
+          {!touch && <ActionKey label={action.label} title={action.title} />}
+        </SeedControls>
       ) : (
         action &&
         !action.anchor && (
           <div
             className="context-action"
             data-context-action
+            data-keyboard={!touch || undefined}
             data-vehicle-context-exit={action.id === "vehicle:exit" || undefined}
             data-hud-control
           >
@@ -272,6 +294,7 @@ export function ContextActionButton() {
               ) : (
                 <ContextObjectIcon {...action} />
               )}
+              {!touch && <ActionKey label={label ?? action.label} title={action.title} />}
             </button>
             {action.error && (
               <span role="status" className="context-action-error">

@@ -2,6 +2,42 @@
 
 ## 22 Desember 2026
 
+### Kemah Bromo
+
+- Game-New: Kamu bisa memanggang sate gratis di samping tenda pemain.
+- Game-Fix: Posisi duduk dan rebahan kini mengikuti tinggi kursi dan letak kasur di tenda.
+- Game-Fix: Wisatawan berjalan memutari kemah pemain.
+- Game-Fix: Api unggun Bromo kini menampilkan kayu membara dan nyala yang bergerak.
+
+Dekati panggangan di samping tenda. Tekan F di desktop atau ketuk tombol api di HP untuk mulai. Saat muncul Balik sate, balik tusukannya. Pilih Angkat sate setelah kedua sisi matang. Kalau gosong, buang lalu coba lagi.
+
+### Jip Bromo
+
+- Game-Fix: Warna bodi, ban, dan detail kabin jip sewaan lebih jelas saat senja dan malam.
+
+Warna yang kamu pilih di Pos Jemplang tetap terlihat di sisi yang membelakangi matahari. Lampu jip tetap mengikuti waktu di Bromo.
+
+### Usaha dan awak kapal
+
+- Game-Fix: Menu Usaha kini menampilkan gambar, status, dan aksi utama tiap usaha.
+- Game-New: Di dermaga, kamu bisa memilih kapal dan melihat pemain lain melaut serta menebar jaring.
+- Game-Fix: Dermaga kini punya empat tambatan, papan kapasitas, dan lentera yang menyala saat malam.
+- Game-Fix: Menu Melaut menampilkan jumlah awak dan menandai kapal yang penuh atau sedang melaut.
+- Game-New: Tombol Bersandar muncul setelah semua awak selesai menarik jaring.
+- Game-Fix: Di desktop, tombol F kini disertai nama aksi dan sasaran terdekat.
+
+Buka Handphone → Usaha. Pilih Kelola untuk mengurus warung atau ikon pin untuk mencari jalan ke sana. Kartu Ojek menampilkan order aktif dan kartu Nelayan menunjukkan sisa perjalanan atau hasil di kapal.
+
+Di lingkaran Nelayan, tekan F di desktop atau ketuk tombol aksi di HP. Perahu umum gratis untuk satu orang. Beli kapal Lv. 2 atau Lv. 3 di Armada dengan kas usaha atau tabungan modal untuk membawa satu atau dua awak.
+
+Naik kapal lalu pilih Ajak awak untuk membuka lowongan. Teman di channel yang sama bisa memilih Cek kapal teman lalu Gabung di dermaga. Tunggu awak naik sebelum memilih Berangkat.
+
+Tiga level kapal menunjukkan kapasitas. Setiap pemain bisa memakai perahu umum sendiri. Kapal yang kamu pilih tetap bersandar sampai kamu berangkat. Selama kapal itu di laut, rombongan lain bisa memilih kapal lain dengan model yang sama.
+
+Di desktop, tekan Spasi untuk menebar. Saat petunjuk tarikan muncul, tahan Spasi atau tombol di layar. Lepas sebentar saat tali tegang, lalu tahan lagi sampai tarikan penuh. Di HP, ketuk Tarik jaring saat ikan masuk.
+
+Pilih Bersandar untuk langsung kembali dan menerima hasil. Kapal tetap pulang otomatis saat waktu habis.
+
 ### Melaut dari dermaga
 
 - Game-New: Kapal sesuai kelas armada kini berlayar ke tengah laut dan kembali ke dermaga.

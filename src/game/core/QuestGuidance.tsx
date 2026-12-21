@@ -191,9 +191,10 @@ export function QuestGuidance() {
     const resolved = target.objective ? resolveObjective(target.objective) : null;
     const { waypoint, playerPos } = useGame.getState();
     const fishing =
-      waypoint === "venue-fishing" &&
-      target.position[0] === FISHING_SPOT[0] &&
-      target.position[2] === FISHING_SPOT[2];
+      waypoint === "venue-nelayan" ||
+      (waypoint === "venue-fishing" &&
+        target.position[0] === FISHING_SPOT[0] &&
+        target.position[2] === FISHING_SPOT[2]);
     const yacht = waypoint === "venue-yacht" && target.position[0] === YACHT_DOCKS.city.boarding[0];
     let position = target.position;
     if (resolved)
@@ -205,9 +206,10 @@ export function QuestGuidance() {
     else if (
       fishing ||
       (yacht && (playerPos[0] > -550 || playerPos[2] < -54 || playerPos[2] > -40))
-    )
+    ) {
       position = fishingApproach(playerPos);
-    else if (waypoint === "gang-gate" || waypoint === "prolog-gate")
+      if (waypoint === "venue-nelayan" && position === FISHING_SPOT) position = target.position;
+    } else if (waypoint === "gang-gate" || waypoint === "prolog-gate")
       position = gateApproach(playerPos, target.position);
     const valid = position?.length === 3 && position.every(Number.isFinite);
     feet.current.visible = halo.current.visible = valid;

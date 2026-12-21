@@ -9,3 +9,8 @@ Camping in the mountains by katydid (https://sketchfab.com/Katydid.)
 https://sketchfab.com/3d-models/camping-in-the-mountains-2df6642806d449d38d413470df9c438d
 Sketchfab Standard https://sketchfab.com/licenses
 Grill and skewers extracted, repositioned and optimized for the campsite.
+
+Camp fire by Joe (https://sketchfab.com/jhepic)
+https://sketchfab.com/3d-models/camp-fire-abff5851ea734cbfa2d9a025425ae5b9
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+User-supplied camp_fire.glb, unchanged. Positioned and scaled in-game with animated flames.

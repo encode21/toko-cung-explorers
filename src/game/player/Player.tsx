@@ -1,4 +1,4 @@
-import { campSeat } from "@/game/bromo/camping";
+import { campRestPose, campSeat } from "@/game/bromo/camping";
 import { useSailingView } from "@/game/fleet/use-voyage";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
@@ -2075,16 +2075,14 @@ export function Player() {
         rb.setLinvel({ x: impact.current.vx * fade, y: vel.y, z: impact.current.vz * fade }, true);
       }
     } else if (sitting && sittingBench) {
-      const seat = benchSitPose(sittingBench, profile?.equippedCharacter ? "base" : "explorer");
-      if (camp?.using === "bed") {
-        seat.x = camp.x;
-        seat.z = camp.z;
-        seat.y =
-          sittingBench.position[1] +
-          PLAYER_VISUAL_DROP +
-          0.22 +
-          (profile?.equippedCharacter ? 0 : EXPLORER_BED_LIE_Y);
-      }
+      const rig = profile?.equippedCharacter ? "base" : "explorer";
+      const seat = camp?.using
+        ? campRestPose(
+            sittingBench,
+            camp.using,
+            rig === "base" ? rig : avatar.explorer?.age === "child" ? "child" : "adult",
+          )
+        : benchSitPose(sittingBench, rig);
       const t = settleSeat(rb, seat, delta, inHome || !!clubSeat || !!camp);
       if (visual.current) {
         const diff = Math.atan2(
@@ -2297,7 +2295,7 @@ export function Player() {
     }
     // Bromo builds tile colliders around playerPos only, a frame after a long teleport or
     // respawn. Until a fixed collider exists below, stand on the heightmap instead of falling.
-    if (!flying && !carried && inBromo(mountainPosition.x, mountainPosition.z)) {
+    if (!flying && !carried && !camp && inBromo(mountainPosition.x, mountainPosition.z)) {
       const ground = elevation(mountainPosition.x, mountainPosition.z) + STAND_Y;
       const below = world.castRay(
         new rapier.Ray(

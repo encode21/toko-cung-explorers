@@ -99,7 +99,8 @@ function Camera() {
 // Drive the same 30 m arc beside the sandy track at Pasir Berbisik in either weather.
 const driving = query.has("jejak") || name.startsWith("jejak-");
 const climbing = name === "kontak-batu";
-const paint = "#3b7d4b";
+const dusk = name === "jejak-senja";
+const paint = dusk ? "#e5ab27" : "#3b7d4b";
 function drivePose(t: number) {
   const speed = 10,
     radius = 36,
@@ -143,8 +144,10 @@ function Jeep() {
     renderedVehicles.set("qa", p);
     jeep.current.position.set(p.x, p.y, p.z);
     jeep.current.rotation.set(-0.02, p.yaw, 0, "YXZ");
-    eye = [p.x - 10 * Math.sin(p.yaw), p.y + 4.7, p.z - 10 * Math.cos(p.yaw)];
-    target = [p.x, p.y + 0.25, p.z];
+    eye = dusk
+      ? [p.x + 3.7, p.y + 2.9, p.z + 5.6]
+      : [p.x - 10 * Math.sin(p.yaw), p.y + 4.7, p.z - 10 * Math.cos(p.yaw)];
+    target = [p.x, p.y + (dusk ? 1 : 0.25), p.z];
     useGame.setState({ playerPos: [p.x, p.y, p.z] });
     // Freeze after rendering so slow screenshots see the same turn and moving wheels.
     if (time.current === 3)

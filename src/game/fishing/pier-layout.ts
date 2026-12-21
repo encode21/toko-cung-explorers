@@ -22,3 +22,17 @@ export const FISHING_RAILS: [number, number, number, number][] = [
   [-566.4, -68, -561.6, -68],
   [-554.4, -68, -549.6, -68],
 ];
+
+/** Boarding stays on the planks, clear of the rod spot at the tip of the west pier. */
+export const BOAT_STOPS: [number, number, number][] = [
+  [-564, 0.2, -61.4],
+  [-552, 0.2, -61.4],
+  [-559, 0.2, -52.2],
+];
+
+export const BERTHS = [
+  { model: "umum", x: -560.1, z: -62.4, post: -561.6, height: 0.85 },
+  { model: "perahu", x: -547.9, z: -62.4, post: -549.6, height: 0.85 },
+  { model: "sedang", x: -556.5, z: -61.5, post: -554.4, height: 1.12 },
+  { model: "besar", x: -569.3, z: -61.8, post: -566.4, height: 1.23 },
+];

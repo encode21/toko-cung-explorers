@@ -21,12 +21,17 @@ export function BoatRuntime() {
   const sailing = trip?.status === "sailing";
   const boardingCrew = open && trip?.status === "boarding" && trip.capacity > 1;
   const returnsAt = trip?.returnsAt;
+  const hauls = useFleet((s) => s.boat?.boat.haulsPerTrip);
+  const awaitingCrew = sailing && trip.crew.length > 1 && trip.casts === hauls;
 
   useEffect(() => {
-    if (!open) return;
-    void boatCommand("read");
-    if (useFleet.getState().boat?.boat.trip?.status !== "sailing") void fleetCommand("read");
+    if (open) void boatCommand("read");
   }, [open]);
+
+  // A full or sailing unit may be free again after leaving the crew or docking.
+  useEffect(() => {
+    if (open && trip?.status !== "sailing") void fleetCommand("read");
+  }, [open, trip?.status]);
 
   useEffect(() => {
     if (!sailing && !boardingCrew) return;
@@ -39,15 +44,16 @@ export function BoatRuntime() {
     const schedule = () => {
       const untilDock = end - Date.now();
       // Keep one timer. A late heartbeat must not crowd out the settlement read.
-      const delay = !sailing
-        ? 5000
-        : !Number.isFinite(end)
-          ? 20_000
-          : untilDock <= 0
-            ? 5000
-            : untilDock < 25_000
-              ? untilDock
-              : 20_000;
+      const delay =
+        !sailing || awaitingCrew
+          ? 5000
+          : !Number.isFinite(end)
+            ? 20_000
+            : untilDock <= 0
+              ? 5000
+              : untilDock < 25_000
+                ? untilDock
+                : 20_000;
       timer = setTimeout(() => {
         read();
         schedule();
@@ -59,6 +65,6 @@ export function BoatRuntime() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [sailing, boardingCrew, returnsAt]);
+  }, [sailing, boardingCrew, awaitingCrew, returnsAt]);
   return null;
 }

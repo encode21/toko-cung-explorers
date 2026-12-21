@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Quaternion, Vector3, type Camera } from "three";
+import { touchControlsAvailable } from "@/hooks/use-touch";
 import { STORE, STORE_ENTRY_PULSE, WAREHOUSE } from "@/game/world/layout";
 import { useGameUi } from "@/state/game-ui-store";
 import { showLoader, useLoader } from "@/ui/hud/travel-loader";
@@ -214,7 +215,8 @@ export class StoreEntryCamera {
       previousZ !== undefined &&
       position.z >= STORE.maxZ &&
       position.y < pulseY + 1.3 &&
-      distance < STORE_ENTRY_PULSE.radius
+      distance < STORE_ENTRY_PULSE.radius &&
+      touchControlsAvailable()
     ) {
       this.pulseArmed = false;
       this.startWalk({

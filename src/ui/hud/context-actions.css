@@ -191,3 +191,98 @@
     padding-block: 2px;
   }
 }
+
+.context-action[data-keyboard] {
+  top: auto;
+  right: 50%;
+  bottom: max(15%, calc(var(--game-edge-bottom, 8px) + 64px));
+  width: max-content;
+  transform: translateX(50%);
+}
+.context-action[data-keyboard] .context-action-button,
+.world-action-button:has(.context-key) {
+  width: max-content;
+  max-width: min(325px, 44vw);
+  height: auto;
+  min-height: 54px;
+  padding: 6px 14px 6px 8px;
+  display: flex;
+  gap: 10px;
+  background: #fffaf1;
+  border: 2px solid #fff;
+  border-radius: 17px;
+  box-shadow:
+    0 3px 0 #73584355,
+    0 4px 14px #103f5033;
+  color: #674633;
+}
+.world-action-button:has(.context-key) {
+  border-color: #34312e;
+  max-width: 200px;
+}
+.context-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.28;
+  pointer-events: none;
+}
+.context-key > span {
+  min-width: 0;
+}
+.context-key b,
+.context-key small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+}
+.context-key small {
+  color: #796355;
+  font-size: 12px;
+  font-weight: 650;
+}
+.context-key kbd,
+.world-action-button .context-key kbd,
+.garage-board kbd {
+  position: static;
+  display: grid;
+  place-items: center;
+  background: #ffce65;
+  color: #50330e;
+  border: 1px solid #d99520;
+  border-radius: 10px;
+  box-shadow: 0 3px 0 #b47723;
+  width: 36px;
+  height: 34px;
+  flex-shrink: 0;
+  margin-bottom: 3px;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 900;
+}
+.context-action[data-keyboard] .context-action-button > svg,
+.world-action-button:has(.context-key) > :first-child {
+  display: none;
+}
+.context-action[data-keyboard] .context-action-button:active,
+.world-action-button:has(.context-key):active {
+  background: #fff0ce;
+  transform: translateY(2px);
+}
+.kebun-seed-button .context-key {
+  position: absolute;
+  right: calc(100% + 8px);
+  border-radius: 16px;
+  padding: 8px 12px 8px 8px;
+  background: #fffaf1;
+  color: #674633;
+  max-width: 32vw;
+}
+.garage-board kbd {
+  display: inline-grid;
+}

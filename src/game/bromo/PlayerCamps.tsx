@@ -6,27 +6,29 @@ import { Suspense, useEffect, useMemo } from "react";
 import { Mesh, type MeshStandardMaterial, type BufferGeometry, Vector3 } from "three";
 import { useGame } from "@/state/game-store";
 import { useMobility } from "../mobility/store";
-import { MountainRestFire } from "../mountain/MountainCamps";
+import { Campfire } from "./Campfire";
+import { SatayGrill } from "./SatayGrill";
 import { MountainLantern } from "../mountain/MountainLantern";
 import { useSceneTime } from "../time/scene-time";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
-import { campPoint, type CampSite } from "./camping";
+import { campPoint, GRILL, type CampSite } from "./camping";
 import { campGroundError } from "./camping-ground";
 import { elevation } from "./model";
 import { useBromoTrip } from "./trip";
 
 const chair: OutdoorPart[] = [
-  { p: [0, 0.44, 0], s: [0.67, 0.08, 0.61], color: "#457668" },
-  { p: [0, 0.77, -0.29], s: [0.68, 0.48, 0.065], rx: -0.15, color: "#527e68" },
+  { p: [0, 0.44, 0], s: [0.8, 0.08, 0.61], color: "#457668" },
+  { p: [0, 0.77, -0.29], s: [0.8, 0.48, 0.065], rx: -0.15, color: "#527e68" },
   ...[-1, 1].flatMap((side): OutdoorPart[] => [
-    { p: [side * 0.31, 0.24, 0], s: [0.046, 0.72, 0.046], rx: 0.8, color: "#3b3831" },
-    { p: [side * 0.31, 0.24, 0], s: [0.046, 0.72, 0.046], rx: -0.8, color: "#3b3831" },
-    { p: [side * 0.31, 0.5, -0.29], s: [0.046, 1, 0.046], rx: -0.15, color: "#3b3831" },
-    { p: [side * 0.33, 0.64, 0.02], s: [0.075, 0.052, 0.64], color: "#b98557" },
+    { p: [side * 0.375, 0.24, 0], s: [0.046, 0.72, 0.046], rx: 0.8, color: "#3b3831" },
+    { p: [side * 0.375, 0.24, 0], s: [0.046, 0.72, 0.046], rx: -0.8, color: "#3b3831" },
+    { p: [side * 0.375, 0.5, -0.29], s: [0.046, 1, 0.046], rx: -0.15, color: "#3b3831" },
+    { p: [side * 0.4, 0.64, 0.02], s: [0.075, 0.052, 0.64], color: "#b98557" },
   ]),
 ];
 
-function CampModel({ site, preview }: { site: CampSite; preview?: string }) {
+function CampModel({ site, preview, id }: { site: CampSite; preview?: string; id?: string }) {
+  const satay = useBromoTrip((s) => (s.satay?.camp === id ? s.satay : null));
   const { scene } = useGLTF("/assets/bromo/player-camp.glb");
   const night = useSceneTime((s) => s.minutes < 360 || s.minutes >= 1080);
   // Keep the baked wood, bedding and grill materials shared between players.
@@ -47,6 +49,10 @@ function CampModel({ site, preview }: { site: CampSite; preview?: string }) {
   useEffect(() => {
     canvas.color.set(site.color);
   }, [canvas, site.color]);
+  useEffect(() => {
+    // Hide the baked skewers while the playable ones are on the grill.
+    for (const name of ["Grill22", "Grill39"]) model.getObjectByName(name)!.visible = !satay;
+  }, [model, satay]);
   const { x, z, yaw } = site;
   const y = elevation(x, z);
   const ground = (side: number, front: number) => campPoint(site, side, front)[1] - y;
@@ -55,8 +61,9 @@ function CampModel({ site, preview }: { site: CampSite; preview?: string }) {
   return (
     <group name={placing ? "CampPreview" : "PlayerCamp"} position={[x, y, z]} rotation-y={yaw}>
       <primitive object={model} />
+      {satay && <SatayGrill skewers={satay} />}
       <group position={[0, fire, 4.25]} scale={0.62}>
-        <MountainRestFire position={[0, 0, 0]} portable />
+        <Campfire position={[0, 0, 0]} portable />
       </group>
       {[-1, 1].map((side) => (
         <group
@@ -88,6 +95,14 @@ function CampModel({ site, preview }: { site: CampSite; preview?: string }) {
               key={side}
               args={[0.085, 0.56, 1.95]}
               position={[side * 1.37, 0.56, 0]}
+            />
+          ))}
+          <CuboidCollider args={[0.46, 0.34, 0.23]} position={[GRILL.side, 0.34, GRILL.front]} />
+          {[-1, 1].map((side) => (
+            <CuboidCollider
+              key={"chair" + side}
+              args={[0.3, 0.34, 0.43]}
+              position={[side * 1.6, ground(side * 1.6, 4.25) + 0.34, 4.25]}
             />
           ))}
           <CuboidCollider args={[0.5, 0.32, 0.5]} position={[0, fire + 0.28, 4.25]} />
@@ -142,6 +157,12 @@ export function PlayerCamps() {
   const camps = useMobility((s) => s.camping?.list);
   const [x, , z] = useGame((s) => s.playerPos);
   const preview = useBromoTrip((s) => !!s.campDraft);
+  const grill = useBromoTrip((s) => s.satay?.camp);
+  useEffect(() => {
+    if (grill && !camps?.some((c) => c.id === grill && !c.closingAt))
+      useBromoTrip.setState({ satay: null });
+  }, [grill, camps]);
+  useEffect(() => () => useBromoTrip.setState({ satay: null }), []);
   const night = useSceneTime((s) => s.minutes < 360 || s.minutes >= 1080);
   // A single stable light avoids recompiling the world shaders when tents appear.
   const nearest = camps?.reduce(
@@ -159,7 +180,9 @@ export function PlayerCamps() {
       />
       <Suspense fallback={null}>
         {preview && <Preview />}
-        {camps?.map((c) => Math.hypot(x - c.x, z - c.z) < 130 && <CampModel key={c.id} site={c} />)}
+        {camps?.map(
+          (c) => Math.hypot(x - c.x, z - c.z) < 130 && <CampModel key={c.id} id={c.id} site={c} />,
+        )}
       </Suspense>
     </>
   );

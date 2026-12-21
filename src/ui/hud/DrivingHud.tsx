@@ -80,7 +80,11 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   }
   const guide = useDriveGuide();
   const fishing = useGame(
-    (s) => (s.waypoint === "venue-fishing" || s.waypoint === "venue-yacht") && !s.guidanceMuted,
+    (s) =>
+      (s.waypoint === "venue-fishing" ||
+        s.waypoint === "venue-nelayan" ||
+        s.waypoint === "venue-yacht") &&
+      !s.guidanceMuted,
   );
   const atPier =
     fishing &&

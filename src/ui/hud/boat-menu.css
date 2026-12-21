@@ -1,0 +1,205 @@
+.game-panel.game-warung-sheet:has(.boat-menu) {
+  width: min(688px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  height: min(552px, calc(100% - var(--game-edge-top) - var(--game-edge-bottom)));
+}
+.boat-menu {
+  font-size: 13px;
+  font-weight: 700;
+}
+.boat-menu svg {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  vertical-align: -4px;
+}
+.boat-menu h3 {
+  font-size: 17px;
+  font-weight: 850;
+}
+.boat-menu small {
+  font-size: 12px;
+  color: #796355;
+}
+.boat-menu p {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+}
+.boat-stats,
+.boat-menu footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #ffefd9;
+}
+.boat-menu footer {
+  background: #fff;
+  border-top: 1px solid var(--warung-line);
+}
+.boat-menu footer button {
+  flex: 1;
+}
+.boat-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.boat-card,
+.boat-deal,
+.boat-crew,
+.boat-payment {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: white;
+  border: 2px solid var(--warung-line);
+  border-radius: 18px;
+  padding: 9px;
+}
+.boat-card,
+.boat-deal {
+  flex-direction: column;
+  text-align: center;
+  justify-content: space-between;
+}
+.boat-card strong,
+.boat-deal strong {
+  font-size: 15px;
+  font-weight: 850;
+}
+.boat-card span,
+.boat-card small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.boat-art {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 100%;
+  height: clamp(76px, 16vh, 118px);
+  background: linear-gradient(#c0e9fe, #f4fcff 61%, #7cdeea 62%, #42bfcd);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.boat-art b {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  background: #175b6e;
+  color: #fff;
+  border-radius: 15px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.boat-art img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 3px #2859654a);
+}
+.boat-card select,
+.boat-card button {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 4px;
+}
+.boat-card select {
+  font-size: 12px;
+  border-radius: 10px;
+  background: var(--warung-paper);
+}
+.boat-card button {
+  margin-top: 3px;
+}
+.boat-menu .warung-cta {
+  background: #39bedc;
+  box-shadow: inset 0 -3px #103f5026;
+  color: #103f50;
+}
+.boat-card .warung-cta:disabled {
+  background: #dcebed;
+  color: #365960;
+  opacity: 1;
+  box-shadow: none;
+}
+.boat-payment,
+.boat-crew {
+  gap: 12px;
+  padding-right: 14px;
+}
+.boat-crew .boat-art {
+  width: 30%;
+  flex-shrink: 0;
+}
+.boat-crew > div:nth-child(2),
+.boat-payment div {
+  display: grid;
+  gap: 3px;
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.boat-payment {
+  color: #285965;
+  background: #e1f3f3;
+  border: none;
+}
+.boat-payment img {
+  width: 15%;
+}
+.boat-payment div:last-child {
+  text-align: right;
+  margin: 0;
+}
+.boat-payment b {
+  font-size: 18px;
+  font-weight: 900;
+}
+.boat-deal {
+  color: var(--warung-ink);
+  cursor: pointer;
+}
+.boat-deal span:first-child svg {
+  width: 26px;
+  height: 26px;
+  fill: #ffdc91;
+  color: #a55f23;
+}
+.boat-deal b {
+  color: #246771;
+}
+.boat-deal[aria-pressed="true"] {
+  border-color: #ffa415;
+  background: #fff0ce;
+}
+.boat-deal:disabled {
+  cursor: default;
+}
+@media (max-height: 510px) {
+  .boat-menu .warung-panel-body {
+    gap: 5px;
+    padding-block: 6px;
+  }
+  .boat-menu footer,
+  .boat-stats {
+    padding-block: 4px;
+  }
+  .boat-art {
+    height: 60px;
+  }
+  .boat-menu h3,
+  .boat-card strong {
+    font-size: 14px;
+  }
+  .boat-deal,
+  .boat-card {
+    gap: 1px;
+    padding: 5px;
+  }
+  .boat-crew {
+    padding-block: 4px;
+  }
+}

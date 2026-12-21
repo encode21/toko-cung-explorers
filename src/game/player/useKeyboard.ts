@@ -85,7 +85,7 @@ export function useKeyboard() {
         return;
       }
       if (e.code === "KeyF") {
-        if (e.repeat) return;
+        if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
         void performContextAction();
         return;
       }

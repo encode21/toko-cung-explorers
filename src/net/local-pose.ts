@@ -4,6 +4,13 @@
  */
 
 import type { FishTrophy } from "@/game/fishing/model";
+import type { BoatPose } from "@/game/fleet/crew";
+
+export let localBoat: BoatPose | undefined;
+export function setLocalBoat(pose?: BoatPose) {
+  localBoat = pose;
+}
+
 let anim: string | undefined;
 let trophy: FishTrophy | null = null;
 

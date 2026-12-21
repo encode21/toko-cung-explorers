@@ -126,6 +126,7 @@ const views = {
     [-3866, 5, -5080],
     [-3905, 2, -5700],
   ],
+  "jejak-senja": [null, null, "18:00", "clear"],
   "jejak-kering": [null, null, "09:00", "clear"],
   "jejak-hujan": [null, null, "09:00", "storm"],
   // Same easterly sightline just before and after the sun clears the caldera rim.

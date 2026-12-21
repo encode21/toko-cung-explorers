@@ -253,6 +253,8 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 
 ## Berkendara di Bromo
 
+- [Jip sewaan](../src/game/bromo/Hardtop.tsx) memakai material lokal untuk bodi dan roda Rubicon. Cat menerima cahaya langit, karet dan pelapis kabin bersifat nonlogam, sementara velg tetap memantulkan cahaya. Pertahankan warna sewa, visibilitas kaca kabin serta lampu. Bandingkan jip hitam di Jemplang, kuning saat senja dan hijau di pasir dengan `node scripts/check-bromo-scene.mjs jip jip-malam-belakang jejak-senja jejak-kering`.
+
 - Saat melintas antara Cawang dan Malang, pengemudi dan penumpang melihat terowongan selama perpindahan lokasi. Saat tiba di Malang, server memilih posisi kosong dengan jarak minimal 8 m antar pusat kendaraan di lajur masuk. Satu kendaraan beserta seluruh penumpangnya memakai hasil yang sama. Tujuan Bandara tetap memakai transisi sendiri. Lihat [perjalanan Bromo](bromo.md#perjalanan).
 
 - Di Pos Jemplang, mobil NPC dari tol memilih di antara lima petak sisi barat dan konvoi jip di antara empat petak sisi timur. NPC melewati petak yang sudah dipakai pemain dan menunggu bila semua terisi. Tujuh petak pengunjung tambahan bebas dari rute parkir NPC. Kendaraan melambat, parkir selama 24 detik, lalu keluar lewat jalur terpisah saat aman. [Jalur parkir dan posisi marka](../src/game/bromo/jemplang-parking.ts) menyisakan ruang untuk pejalan kaki, titik kedatangan pemain dan sebelas petak sewa.
@@ -296,6 +298,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **22 Desember 2026** — Koreksi nilai metalik dan kekasaran material pada salinan Rubicon di [Hardtop](../src/game/bromo/Hardtop.tsx). Empat roda berbagi material per kendaraan. Tambahkan pratinjau `jejak-senja` di [uji Bromo](../scripts/check-bromo-scene.mjs). Pencahayaan dunia, model GLB, suspensi, dan batas kecepatan tetap.
+
+- **22 Desember 2026** — [Aksi desktop](../src/ui/hud/ContextActionButton.tsx) menampilkan F beserta aksi dan sasaran, termasuk untuk turun dari mobil. [Garasi](../src/ui/hud/GarageRoom.tsx) menampilkan F di dekat kendaraan dan [pintu showroom](../src/game/showroom/ShowroomDoor.tsx) menunggu aksi pemain di desktop. Petunjuk berkendara ke dermaga Nelayan mengikuti akses pantai. Kontrol sentuh dan spesifikasi kendaraan tetap. Uji dengan `npm run check:mobil`, `node scripts/check-action-anchors.mjs` dan `node scripts/check-player-interactions-browser.mjs`.
 
 - **22 Desember 2026** — [HudActionMenu](../src/ui/hud/HudActionMenu.tsx) dipakai bersama oleh HUD berkendara dan pejalan kaki di Bromo pada HP. Pengemudi tetap punya Chat, Handphone dan Menu. Saat berjalan kaki di HP, akses jip dan Pulang melalui Menu. Uji sentuh kedua menu dengan `--bromo --jemplang` dan pemasangan tenda dengan `--bromo --camping`.
 

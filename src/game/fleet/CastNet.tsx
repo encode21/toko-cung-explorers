@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { emitSurfaceSplash } from "@/game/swimming/splash-pool";
+import { haulMotion } from "./haul";
 import { bitePhase, NET_FLIGHT_MS, NET_WINDUP_MS } from "./voyage";
 
 const REACH = 4.6,
@@ -38,13 +39,23 @@ function weave() {
 type CastNetProps = {
   origin: [number, number, number];
   hand?: T.Vector3;
+  fan?: number;
+  local?: boolean;
   netOut: boolean;
   biteAt: number | null;
   reducedMotion: boolean;
 };
 
 /** Boat-local metres, Y=0 at sea level. Keep mounted until the last haul is in. */
-export function CastNet({ origin, hand, netOut, biteAt, reducedMotion }: CastNetProps) {
+export function CastNet({
+  origin,
+  hand,
+  netOut,
+  biteAt,
+  reducedMotion,
+  fan = 0,
+  local = false,
+}: CastNetProps) {
   const group = useRef<T.Group>(null),
     canopy = useRef<T.Group>(null);
   const mesh = useRef<T.LineSegments<T.BufferGeometry, T.LineBasicMaterial>>(null);
@@ -54,7 +65,14 @@ export function CastNet({ origin, hand, netOut, biteAt, reducedMotion }: CastNet
   const net = useMemo(weave, []);
   const scratch = useMemo(() => new T.Vector3(), []);
   // Rejoining an active cast should show the deployed net immediately.
-  const phase = useRef({ out: netOut, start: -Infinity, flight: 1, landed: true, bit: false });
+  const phase = useRef({
+    out: netOut,
+    start: -Infinity,
+    flight: 1,
+    landed: true,
+    bit: false,
+    pull: 0,
+  });
 
   useLayoutEffect(() => {
     const buoys = floats.current!;
@@ -73,7 +91,7 @@ export function CastNet({ origin, hand, netOut, biteAt, reducedMotion }: CastNet
     if (buoys.instanceColor) buoys.instanceColor.needsUpdate = true;
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const root = group.current!,
       head = canopy.current!,
       rope = cord.current!;
@@ -82,7 +100,10 @@ export function CastNet({ origin, hand, netOut, biteAt, reducedMotion }: CastNet
     if (p.out !== netOut) {
       p.out = netOut;
       p.start = time;
-      if (netOut) p.flight = 0;
+      if (netOut) {
+        p.flight = 0;
+        p.pull = 0;
+      }
       p.landed = false;
       p.bit = false;
     }
@@ -95,8 +116,10 @@ export function CastNet({ origin, hand, netOut, biteAt, reducedMotion }: CastNet
     // the mouth before the bundle leaves the water, even on an early haul.
     if (netOut) p.flight = clamp(inFlightMs / NET_FLIGHT_MS, 0, 1);
     const t = p.flight;
-    const gather = netOut ? 0 : smoothstep(elapsed, 0, 0.48);
-    const reel = netOut ? 0 : smoothstep(elapsed, 0.3, 1.15);
+    if (local && netOut && !reducedMotion)
+      p.pull = T.MathUtils.damp(p.pull, haulMotion.progress, 14, delta);
+    const gather = lerp(p.pull * 0.68, 1, netOut ? 0 : smoothstep(elapsed, 0, 0.48));
+    const reel = lerp(p.pull * 0.34, 1, netOut ? 0 : smoothstep(elapsed, 0.3, 1.15));
     const spread = smoothstep(t, 0, 0.9);
     const bite = netOut && bitePhase(biteAt, Date.now()) === "biting";
     const wave = reducedMotion ? 0 : Math.sin(time * (bite ? 16 : 2.6));
@@ -106,7 +129,7 @@ export function CastNet({ origin, hand, netOut, biteAt, reducedMotion }: CastNet
     const [x, y, z] = origin;
     const surface = 0.055 + wave * 0.018;
     const height = lerp(y - 0.2, surface, t) + lift + depth;
-    head.position.set(x + REACH * t * (1 - reel), lerp(height, y, reel), z);
+    head.position.set(x + REACH * t * (1 - reel), lerp(height, y, reel), z + fan * t * (1 - reel));
     head.rotation.set(0, -2.2 * (1 - t) ** 2, -0.32 * lift, "ZYX");
     mesh.current!.scale.set(radius, depth, radius);
     mesh.current!.material.color.set(bite ? "#ffdf87" : "#d0f6ec");
@@ -122,7 +145,7 @@ export function CastNet({ origin, hand, netOut, biteAt, reducedMotion }: CastNet
 
     if (!netOut || reducedMotion || t < 1) return;
     if (!p.landed || (bite && !p.bit)) {
-      root.localToWorld(scratch.set(x + REACH, 0, z));
+      root.localToWorld(scratch.set(head.position.x, 0, head.position.z));
       emitSurfaceSplash(
         scratch.x,
         scratch.y,

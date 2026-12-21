@@ -149,6 +149,7 @@ export function canInteractWithPlayer(id: string) {
   const [x, y, z] = game.playerPos;
   return (
     !!target &&
+    !(target.boat?.end && Date.parse(target.boat.end) > Date.now()) &&
     !game.pendingTeleport &&
     sameGang(localGangId(), target.gangId) &&
     Math.hypot(target.x - x, target.y - y, target.z - z) <= 3
