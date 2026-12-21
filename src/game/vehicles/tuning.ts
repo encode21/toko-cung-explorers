@@ -1,4 +1,5 @@
 import { hasMotorcycleBody } from "./motorcycles.ts";
+import { vehicleGlbUrl } from "./glb-url.ts";
 
 export const RIMS = [
   { id: "stock", name: "Velg bawaan" },
@@ -53,7 +54,7 @@ export const R34_PARTS = [
 ] as const;
 export type BodyView = (typeof R34_PARTS)[number]["view"];
 export const brakePath = (id: BrakeKit, format: "glb" | "webp" = "glb") =>
-  `/assets/vehicles/brakes/${id}.${format}`;
+  vehicleGlbUrl(`/assets/vehicles/brakes/${id}.${format}`);
 export type PaintFinish = "glossy" | "doff";
 export type VehicleTuning = {
   /** Older vehicles use the original glossy material. */
@@ -164,7 +165,9 @@ export const supportsRims = (model: string) =>
   supportsTuning(model) || hasMotorcycleBody(model) || model === "truck";
 // Public assets are cached as immutable. Keep the model and thumbnail in sync.
 export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
-  `/assets/vehicles/rims/${id}.${format}?v=${id === "love" || id === "enkei-rpf1" ? 3 : 2}`;
+  vehicleGlbUrl(
+    `/assets/vehicles/rims/${id}.${format}?v=${id === "love" || id === "enkei-rpf1" ? 3 : 2}`,
+  );
 export const sameTuning = (a: VehicleTuning, b: VehicleTuning) =>
   (a.paintFinish ?? "glossy") === (b.paintFinish ?? "glossy") &&
   (a.bodyKit ?? 0) === (b.bodyKit ?? 0) &&

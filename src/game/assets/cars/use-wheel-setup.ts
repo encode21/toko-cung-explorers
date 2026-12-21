@@ -28,7 +28,7 @@ const useParts = create<Record<string, PartState>>(() => ({
   stock: { status: "ready" },
 }));
 let loader: GLTFLoader | undefined;
-async function loadPart(path: string) {
+export async function loadPart(path: string) {
   const current = useParts.getState()[path];
   if (current && current.status !== "error") return;
   useParts.setState({ [path]: { status: "loading" } });
@@ -41,12 +41,15 @@ async function loadPart(path: string) {
   }
 }
 
+export function useCachedPart(path: string) {
+  return useParts((s) => s[path]);
+}
+
 function usePart(path: string) {
-  const state = useParts((s) => s[path]);
+  const state = useCachedPart(path);
   const retry = useCallback(() => void loadPart(path), [path]);
-  useEffect(() => {
-    if (!state) retry();
-  }, [state, retry]);
+  // A failed preload can be retried when a vehicle actually mounts this part.
+  useEffect(retry, [retry]);
   return { source: state?.source, status: state?.status ?? "loading", retry };
 }
 

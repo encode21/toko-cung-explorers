@@ -8,6 +8,7 @@ import {
   RGBAFormat,
 } from "three";
 import { VEHICLE_DEFINITIONS } from "../../vehicles/definitions.ts";
+import { vehicleGlbUrl } from "../../vehicles/glb-url.ts";
 import { R34_PARTS } from "../../vehicles/tuning.ts";
 import { wheelFitting } from "./wheel-sizing.ts";
 import { mattePaint } from "./paint.ts";
@@ -53,7 +54,7 @@ const previousStock = {
   sedan: "#1f2c47",
   "cung-velocity": "#75d922",
 };
-export const ENGKEL_BAK = "/assets/vehicles/fleet/engkel-bak.glb";
+export const ENGKEL_BAK = vehicleGlbUrl("/assets/vehicles/fleet/engkel-bak.glb");
 export const CIVIC_LITE = "/assets/vehicles/garage/civic-type-r-lite.glb";
 export type GlbCarModel = keyof typeof CAR_ASSETS;
 export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
@@ -71,7 +72,7 @@ export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
 };
 
 export function carPath(model: GlbCarModel, lowQuality: boolean) {
-  return (lowQuality && LITE_CAR_ASSETS[model]) || CAR_ASSETS[model];
+  return vehicleGlbUrl((lowQuality && LITE_CAR_ASSETS[model]) || CAR_ASSETS[model]);
 }
 
 export function isGlbCar(model: string): model is GlbCarModel {
@@ -141,13 +142,14 @@ export function makeCar(
   lamps?: Lamps,
   stockColor?: string,
   setup?: WheelSetup,
+  mode: "ride" | "warmup" = "ride",
 ) {
   const spec = VEHICLE_DEFINITIONS[model];
   const selected = color.toLowerCase();
   // Stock trucks use the GLB's yellow. A job colour alone is not a repaint.
   const stockTruck = model === "truck" && (!stockColor || selected === stockColor.toLowerCase());
   const root = source.clone(true);
-  if (model === "sport") {
+  if (model === "sport" && mode !== "warmup") {
     // Remove inactive alternatives from this clone before fitting materials or applying damage.
     for (const { id, bit } of R34_PARTS) {
       const inactive = (setup?.bodyKit ?? 0) & bit ? "stock" : "kit";

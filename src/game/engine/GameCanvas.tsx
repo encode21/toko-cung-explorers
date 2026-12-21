@@ -142,22 +142,17 @@ function ReleasedLocation() {
   }, [id]);
   return null;
 }
-/** A slow download must not lock players out: the cars then load on the road as before. */
-const WARMUP_LIMIT_MS = 20_000;
-function LocationReady({ sceneKey, city }: { sceneKey: string; city: boolean }) {
+function LocationReady({ sceneKey, vehicles }: { sceneKey: string; vehicles: boolean }) {
   const stepped = useRef(false);
-  const readyAt = useRef(0);
   useAfterPhysicsStep(() => {
     stepped.current = true;
   });
   useFrame(() => {
     if (!stepped.current || !markLocationReady(sceneKey)) return;
-    if (city && !useVehicleWarmup.getState().scene) useVehicleWarmup.setState({ scene: true });
-    if (!useChannels.getState().sceneReady) {
-      readyAt.current ||= performance.now();
-      if (!city || cityVehiclesWarm() || performance.now() - readyAt.current > WARMUP_LIMIT_MS)
-        useChannels.setState({ sceneReady: true });
-    }
+    const warmup = useVehicleWarmup.getState();
+    if (vehicles && !warmup.scene) useVehicleWarmup.setState({ scene: true });
+    if (!useChannels.getState().sceneReady && (!vehicles || cityVehiclesWarm() || warmup.stalled))
+      useChannels.setState({ sceneReady: true });
     const loader = useLoader.getState().loader;
     if (loader?.mode === "scene")
       sceneRendered(loader.id, sceneKey, Boolean(useGame.getState().pendingTeleport));
@@ -190,6 +185,7 @@ export function GameCanvas() {
   const warung = place?.art === "warung";
   const usaha = place?.art === "usaha";
   const city = place?.art === "kota";
+  const vehicles = city || gang || airport || bromo || mandalika;
   const site =
     place?.art === "venue"
       ? ALL_SITES.find((s) => s.key === place.key.split("/").pop())
@@ -385,7 +381,7 @@ export function GameCanvas() {
                         <TownEventMarkers />
                       </StoreInteriorVisibility>
                     )}
-                    <LocationReady sceneKey={place.key} city={city} />
+                    <LocationReady sceneKey={place.key} vehicles={vehicles} />
                   </group>
                   <Player />
                   {(city || gang) && <BusCollider />}
@@ -419,7 +415,7 @@ export function GameCanvas() {
             </>
           )}
         </Suspense>
-        <VehicleWarmup />
+        <VehicleWarmup vehicles={vehicles} />
         <TravelFilm />
         {city && <LrtRide />}
         <BusRide

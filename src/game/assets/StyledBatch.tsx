@@ -155,6 +155,10 @@ function streetReflections() {
   panorama.mapping = T.EquirectangularReflectionMapping;
   return panorama;
 }
+export function vehicleBodyPaint(glossy: boolean) {
+  if (glossy && !glossyPaint.envMap) enableReflections();
+  return glossy ? glossyBody : materials.autoPaint;
+}
 export function VehiclePaint({
   color,
   glossy,
@@ -167,7 +171,7 @@ export function VehiclePaint({
   solid?: boolean;
 }) {
   const material = useMemo(() => {
-    const paint = (glossy ? glossyBody : materials.autoPaint).clone();
+    const paint = vehicleBodyPaint(glossy).clone();
     paint.color.set(color);
     // Solid fairings reflect the room through the clearcoat, not a metallic base.
     if (solid) {
@@ -178,12 +182,6 @@ export function VehiclePaint({
     }
     return doff ? mattePaint(paint) : paint;
   }, [color, glossy, doff, solid]);
-  useLayoutEffect(() => {
-    if (!glossy) return;
-    if (!glossyPaint.envMap) enableReflections();
-    material.envMap = glossyPaint.envMap;
-    material.needsUpdate = true;
-  }, [material, glossy]);
   useEffect(() => () => material.dispose(), [material]);
   return <primitive attach="material" object={material} />;
 }

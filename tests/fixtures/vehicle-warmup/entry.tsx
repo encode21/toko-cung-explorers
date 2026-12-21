@@ -1,18 +1,24 @@
 /** @jsxImportSource @/game/jsx */
-import { Suspense, useState } from "react";
+import { cloneElement, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
+import { Environment, Lightformer, useGLTF } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
 import { VehicleWarmup } from "@/game/assets/cars/VehicleWarmup";
-import { useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
+import {
+  CITY_VEHICLES,
+  LOBBY_VEHICLES,
+  cityVehiclesWarm,
+  useVehicleWarmup,
+} from "@/game/assets/cars/vehicle-warmup";
 import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { LOW_QUALITY, outdoorViewDistance } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
-import type { VehicleKind } from "@/game/vehicles/definitions";
+import type { RideModel, RideVehicle } from "@/game/vehicles/model";
+import { R34_PARTS, STOCK_TUNING } from "@/game/vehicles/tuning";
 
 const query = new URLSearchParams(location.search);
 const city = query.has("city");
@@ -40,13 +46,39 @@ function Probe() {
   return null;
 }
 qa.warm = useVehicleWarmup;
+qa.ready = cityVehiclesWarm;
+qa.urls = CITY_VEHICLES.map(({ url }) => url);
+if (query.has("warm")) for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
 function Spawner() {
-  const [kind, setKind] = useState<VehicleKind | null>(null);
+  const [kind, setKind] = useState<RideModel | null>(null);
   qa.spawn = setKind;
-  return kind && <VehicleModel key={kind} kind={kind} color="#d7604b" rider cargoOpen={false} />;
+  if (!kind) return null;
+  const vehicle: RideVehicle = {
+    id: "remote",
+    model: kind,
+    color: "#d7604b",
+    personal: true,
+    pose: { x: 0, y: 0, z: 0, yaw: 0, speed: 0 },
+    revision: 1,
+    occupants: [],
+    ...(kind === "sport" && {
+      tuning: {
+        ...STOCK_TUNING,
+        rim: "enkei-rpf1",
+        brakeKit: "brembo",
+        bodyKit: R34_PARTS.reduce((mask, part) => mask | part.bit, 0),
+      },
+    }),
+  };
+  return kind === "angkot" ? (
+    <VehicleModel kind={kind} rider />
+  ) : (
+    <VehicleModel key={kind} kind={kind} color={vehicle.color} vehicle={vehicle} />
+  );
 }
 const view = outdoorViewDistance(false, LOW_QUALITY);
-createRoot(document.getElementById("root")!).render(
+const root = createRoot(document.getElementById("root")!);
+const canvas = (
   <Canvas
     shadows={!LOW_QUALITY}
     dpr={1}
@@ -84,6 +116,12 @@ createRoot(document.getElementById("root")!).render(
         <Probe />
       </Physics>
     </Suspense>
-    {query.has("warm") && <VehicleWarmup />}
-  </Canvas>,
+    {query.has("warm") && <VehicleWarmup vehicles />}
+  </Canvas>
 );
+root.render(canvas);
+let channel = 0;
+qa.rejoin = () => {
+  qa.previousRenderer = qa.gl;
+  root.render(cloneElement(canvas, { key: ++channel }));
+};

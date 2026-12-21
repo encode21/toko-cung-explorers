@@ -1,4 +1,5 @@
 import type { VehicleDefinition } from "./definitions";
+import { vehicleGlbUrl } from "./glb-url.ts";
 
 export const MOTORCYCLES = {
   motorcycle: { id: "bebek", name: "Vespa LX 125", color: "#315c46" },
@@ -25,7 +26,7 @@ const bikeFiles = {
 export function motorcycleAsset(model: MotorcycleModel | "viar", lite: boolean) {
   const file =
     model === "scooter" || model === "viar" ? model : bikeFiles[model] + (lite ? "-lite" : "");
-  return `/assets/vehicles/motorcycles/${file}.glb`;
+  return vehicleGlbUrl(`/assets/vehicles/motorcycles/${file}.glb`);
 }
 
 export function motorThumbnail(id: string) {

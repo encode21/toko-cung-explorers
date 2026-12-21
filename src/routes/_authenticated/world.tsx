@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { EXPLORER_URL } from "@/game/avatar/explorer-rig";
-import { CITY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
+import { CITY_VEHICLES, LOBBY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { GameCanvas } from "@/game/engine/GameCanvas";
 import { GameUi } from "@/ui/GameUi";
 import { TravelLoader } from "@/ui/hud/TravelLoader";
@@ -37,7 +37,7 @@ function WorldPage() {
   // Start the player avatar and city vehicle downloads during intro/lobby so they are cached when the world opens.
   useEffect(() => {
     useGLTF.preload(EXPLORER_URL);
-    for (const { url } of CITY_VEHICLES) useGLTF.preload(url, false);
+    for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
   }, []);
   const studioSplashActive = useStudioSplashActive();
   const introDismissed = useIntro((s) => s.dismissed);

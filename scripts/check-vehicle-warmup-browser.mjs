@@ -43,10 +43,21 @@ async function open(device, query = "") {
     isMobile: device === "mobile",
   });
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (request) => {
+    const { pathname, search } = new URL(request.url());
+    if (pathname.startsWith("/assets/vehicles/") && pathname.endsWith(".glb"))
+      downloads.push(pathname + search);
+  });
   await page.goto(url + query);
   await page.waitForFunction(() => window.warmupQA?.frames > 60, null, { timeout: 120000 });
   return page;
 }
+const downloads = [];
+const gpuResources = (page) =>
+  page.evaluate(() => {
+    const { programs, memory } = window.warmupQA.gl.info;
+    return { programs: programs.length, textures: memory.textures, geometries: memory.geometries };
+  });
 const stats = (page) =>
   page.evaluate(() => {
     const g = window.warmupQA.gaps.toSorted((a, b) => a - b);
@@ -62,12 +73,18 @@ const stats = (page) =>
 try {
   await (await open("desktop", "?city")).close(); // Prebundle first so Vite never reloads mid-run.
   for (const device of Object.keys(devices)) {
-    let page = await open(device, process.env.COLD ? "" : "?warm");
+    downloads.length = 0;
+    let page = await open(device, process.env.COLD ? "?worldTime=22:00" : "?warm&worldTime=22:00");
     const started = Date.now();
     if (!process.env.COLD) {
       await page.evaluate(() => window.warmupQA.warm.setState({ scene: true }));
-      await page.waitForFunction(() => window.warmupQA.warm.getState().done === 6);
-      console.log(device, "warm in ms", Date.now() - started);
+      await page.waitForFunction(() => window.warmupQA.ready(), null, { timeout: 60000 });
+      assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().stalled), false);
+      const urls = await page.evaluate(() => window.warmupQA.urls);
+      assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().done), urls.length);
+      assert.deepEqual(downloads.toSorted(), urls.toSorted());
+      console.log(device, urls.length, "GLBs warm in ms", Date.now() - started);
+      downloads.length = 0;
     }
     console.log(
       device,
@@ -81,19 +98,59 @@ try {
     );
     await page.waitForTimeout(1500);
     const rows = [];
-    for (const kind of ["city-car", "family-mpv", "baja-ev", "angkot", "truck"]) {
+    for (const kind of [
+      "city-car",
+      "family-mpv",
+      "baja-ev",
+      "angkot",
+      "truck",
+      "sport",
+      "cung-rx7",
+      "cung-eclipse",
+    ]) {
+      const before =
+        !process.env.COLD && (kind === "city-car" || kind === "sport")
+          ? await gpuResources(page)
+          : null;
       await page.evaluate((k) => {
         window.warmupQA.gaps.length = 0;
         window.warmupQA.spawn(k);
       }, kind);
       await page.waitForTimeout(3000);
       rows.push({ kind, ...(await stats(page)) });
+      if (before) {
+        const rendered = await page.evaluate((k) => {
+          const car = window.warmupQA.scene.getObjectByName("vehicle-" + k);
+          return (
+            car?.getObjectByName("TwinRoadBeams")?.visible &&
+            (k !== "sport" || !!car.getObjectByName("r34-kit-hood"))
+          );
+        }, kind);
+        assert(rendered, `${kind}: missing headlights or V-Spec hood`);
+        assert.deepEqual(await gpuResources(page), before, `${kind}: new GPU resources at spawn`);
+      }
       await page.evaluate(() => window.warmupQA.spawn(null));
       await page.waitForTimeout(400);
     }
     console.table(rows);
-    if (!process.env.COLD)
+    if (!process.env.COLD) {
       for (const { kind, worstMs } of rows) assert(worstMs < 150, `${kind}: ${worstMs} ms hitch`);
+      // Switch channels while the previous canvas still has shaders in flight.
+      for (const interrupt of [true, false]) {
+        await page.evaluate(() => window.warmupQA.rejoin());
+        await page.waitForFunction(() => {
+          const qa = window.warmupQA;
+          return qa.previousRenderer !== qa.gl && !qa.warm.getState().scene;
+        });
+        await page.evaluate(() => window.warmupQA.warm.setState({ scene: true }));
+        await page.waitForFunction(
+          (interrupt) =>
+            interrupt ? window.warmupQA.warm.getState().done >= 6 : window.warmupQA.ready(),
+          interrupt,
+        );
+      }
+      assert.deepEqual(downloads, [], "spawning and rejoining must reuse the warm GLBs");
+    }
     await page.close();
     page = await open(device, "?city");
     await page.waitForTimeout(6000);
@@ -119,14 +176,27 @@ try {
     console.table(city);
     await page.close();
   }
-  // A failed download counts as handled: entry must never wait on one broken file.
+  // A rejected file is skipped immediately. A hung file must release entry and the queue.
   const page = await browser.newPage();
   await page.route("**/mikrotrans.glb", (route) => route.abort());
+  let stuck;
+  await page.route("**/toyota-alphard-2025.glb", (route) => {
+    stuck = route;
+  });
   await page.goto(url + "?warm");
   await page.waitForFunction(() => window.warmupQA?.frames > 10);
   await page.evaluate(() => window.warmupQA.warm.setState({ scene: true }));
-  await page.waitForFunction(() => window.warmupQA.warm.getState().done === 6);
-  console.log("PASS: entry survives a blocked vehicle file");
+  await page.waitForFunction(() => window.warmupQA.warm.getState().stalled);
+  assert(stuck);
+  await page.waitForFunction(() => window.warmupQA.ready(), null, { timeout: 60000 });
+  await stuck.continue();
+  await page.waitForTimeout(500);
+  assert.equal(
+    await page.evaluate(() => window.warmupQA.warm.getState().done),
+    await page.evaluate(() => window.warmupQA.urls.length),
+    "a late download must not advance the queue twice",
+  );
+  console.log("PASS: entry and remaining models survive failed and stalled vehicle files");
   if (errors.length) throw new Error(errors.join("\n"));
 } finally {
   await browser.close();

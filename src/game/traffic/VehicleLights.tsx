@@ -16,7 +16,7 @@ import {
   Object3D,
   SpotLight,
   Vector3,
-  type PlaneGeometry,
+  PlaneGeometry,
 } from "three";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { blueprintGeometries } from "../assets/blueprint-geometry";
@@ -27,11 +27,12 @@ import { sceneLighting } from "@/game/time/lighting";
 import { renderedVehicleMotion, renderedVehicles } from "@/game/vehicles/runtime";
 
 const vehicles = new Map<Group, number>();
-let headlightMap: CanvasTexture | undefined;
+const beamGeometry = new PlaneGeometry(1, 1);
+let beamMaterial: MeshBasicMaterial | undefined;
 
 // The two pools stay visible to every observer, even when another car owns the dynamic lights.
 function roadBeams() {
-  if (headlightMap) return headlightMap;
+  if (beamMaterial) return beamMaterial;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
@@ -53,16 +54,24 @@ function roadBeams() {
     }
   }
   ctx.putImageData(pixels, 0, 0);
-  return (headlightMap = new CanvasTexture(canvas));
+  beamMaterial = new MeshBasicMaterial({
+    map: new CanvasTexture(canvas),
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    toneMapped: false,
+    color: "#fff4d7",
+  });
+  return beamMaterial;
 }
 
-export function RoadBeams({ kind }: { kind: VehicleKind }) {
+export function RoadBeams({ kind, warmup = false }: { kind: VehicleKind; warmup?: boolean }) {
   const { x, z } = VEHICLE_DEFINITIONS[kind].headlights;
   const mesh = useRef<Mesh<PlaneGeometry, MeshBasicMaterial>>(null);
   const position = useMemo(() => new Vector3(), []);
   useFrame(({ camera }) => {
     const beam = mesh.current;
-    if (!beam) return;
+    if (!beam || warmup) return;
     beam.visible =
       sceneLighting.street > 0.01 &&
       beam.getWorldPosition(position).distanceToSquared(camera.position) < 45 * 45;
@@ -70,17 +79,17 @@ export function RoadBeams({ kind }: { kind: VehicleKind }) {
   });
   if (hasMotorcycleBody(kind) || !x) return null;
   return (
-    <mesh ref={mesh} name="TwinRoadBeams" rotation-x={-Math.PI / 2} position={[0, 0.064, z + 6]}>
-      <planeGeometry args={[14 * x, 12]} />
-      <meshBasicMaterial
-        map={roadBeams()}
-        transparent
-        depthWrite={false}
-        blending={AdditiveBlending}
-        toneMapped={false}
-        color="#fff4d7"
-      />
-    </mesh>
+    <mesh
+      ref={mesh}
+      name="TwinRoadBeams"
+      rotation-x={-Math.PI / 2}
+      position={[0, 0.064, z + 6]}
+      scale={[14 * x, 12, 1]}
+      geometry={beamGeometry}
+      material={roadBeams()}
+      frustumCulled={!warmup}
+      dispose={null}
+    />
   );
 }
 /** Lens geometry follows the same +Z-forward contract as every existing traffic vehicle. */
