@@ -9,6 +9,7 @@ import { Eye, EyeOff, X } from "lucide-react";
 import "./auth.css";
 
 type Mode = "login" | "register" | "link" | "reset";
+type CodeSource = "app" | "admin" | "activation";
 type NumericField = "phone" | "pin" | "confirmation" | "code";
 type ActiveField = NumericField | "name" | null;
 
@@ -35,8 +36,9 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [cooldown, setCooldown] = useState(0);
+  const resendAt = useRef(0);
   const [activeField, setActiveField] = useState<ActiveField>(null);
-  const [codeSource, setCodeSource] = useState<"app" | "admin" | null>(null);
+  const [codeSource, setCodeSource] = useState<CodeSource | null>(null);
   const pending = useRef(false);
   const messageRef = useRef<HTMLParagraphElement>(null);
   const creating = mode !== "login";
@@ -60,11 +62,14 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
       ? "Daftar & masuk"
       : "Masuk";
   const phoneValid = /^[0-9]{9,16}$/.test(phone);
+  const resendLabel = `Kirim ulang dalam ${cooldown >= 60 ? `${Math.floor(cooldown / 60)} mnt ` : ""}${cooldown % 60} dtk`;
 
   const values: Record<NumericField, string> = { phone, pin, confirmation, code };
   const setters: Record<NumericField, (value: string) => void> = {
     phone: (value) => {
       setPhone(value);
+      setCooldown(0);
+      setError("");
       setCode("");
       setNotice("");
     },
@@ -85,15 +90,19 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
     setActiveField(null);
   };
 
-  const enterAdminCode = () => {
+  const enterCode = (source: CodeSource) => {
     if (!phoneValid) {
       setError("Masukkan nomor telepon yang valid, 9–16 angka.");
       return;
     }
-    setCodeSource("admin");
-    setActiveField(null);
-    setError("");
-    setNotice("");
+    // Player dashboard codes always belong to reset, even from the first-PIN screen.
+    changeMode(source === "admin" ? "reset" : mode);
+    setCodeSource(source);
+  };
+
+  const waitToResend = (seconds: number) => {
+    resendAt.current = Date.now() + seconds * 1000;
+    setCooldown(seconds);
   };
 
   const requestCode = async () => {
@@ -112,10 +121,17 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
         purpose: mode === "reset" ? "reset" : "setup",
       });
       setNotice(result.message);
-      setCooldown(result.retryAfter);
+      waitToResend(result.retryAfter);
       setCodeSource("app");
       setActiveField(null);
     } catch (e) {
+      if (e instanceof WorldApiError && e.status === 429 && e.retryAfter) {
+        waitToResend(e.retryAfter);
+        setError(
+          "Permintaan kode dibatasi. Gunakan kode yang masih berlaku atau tunggu hingga bisa kirim ulang.",
+        );
+        return;
+      }
       setError(e instanceof Error ? e.message : "Kode belum terkirim. Coba lagi.");
     } finally {
       pending.current = false;
@@ -152,7 +168,11 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
 
   useEffect(() => {
     if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown((n) => Math.max(0, n - 1)), 1000);
+    // A background tab can sleep while the player reads the notification.
+    const timer = window.setTimeout(
+      () => setCooldown(Math.max(0, Math.round((resendAt.current - Date.now()) / 1000))),
+      1000,
+    );
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
@@ -335,6 +355,12 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
               setError("Masukkan nomor telepon yang valid, 9–16 angka.");
               return;
             }
+            if (codeSource === "activation" && !/^[a-f0-9]{48}$/.test(code)) {
+              setError(
+                "Masukkan kode aktivasi panjang. Untuk kode 6 angka, pilih Pakai kode admin.",
+              );
+              return;
+            }
             if (verifying && !/^(?:[0-9]{6}|[a-f0-9]{48})$/.test(code.trim())) {
               setError(
                 codeSource === "admin"
@@ -387,11 +413,13 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                 <p>
                   {codeSource === "admin"
                     ? "Masukkan kode dari admin. Rahasiakan PIN barumu, termasuk dari admin."
-                    : codeSource === "app"
-                      ? "Masukkan kode dari notifikasi Toko Cung App."
-                      : mode === "reset"
-                        ? "Kode dari Toko Cung App berlaku 5 menit. Tanpa App, hubungi admin untuk verifikasi akun dan minta kode."
-                        : "Kode dikirim ke notifikasi Toko Cung App dan berlaku 5 menit."}
+                    : codeSource === "activation"
+                      ? "Masukkan kode aktivasi panjang dari dukungan Toko Cung."
+                      : codeSource === "app"
+                        ? "Masukkan kode dari notifikasi Toko Cung App."
+                        : mode === "reset"
+                          ? "Kode dari Toko Cung App berlaku 5 menit. Tanpa App, hubungi admin untuk verifikasi akun dan minta kode."
+                          : "Kode dikirim ke notifikasi Toko Cung App dan berlaku 5 menit."}
                 </p>
                 {codeSource && (
                   <div className="entry-verified-phone">
@@ -433,14 +461,24 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                   />
                 </label>
               )}
-              {mode === "reset" && !codeSource && (
+              {verifying && !codeSource && (
                 <button
                   type="button"
                   className="entry-recovery-code"
                   disabled={locked}
-                  onClick={enterAdminCode}
+                  onClick={() => enterCode("admin")}
                 >
                   Pakai kode admin
+                </button>
+              )}
+              {verifying && !codeSource && cooldown > 0 && (
+                <button
+                  type="button"
+                  className="entry-recovery-code"
+                  disabled={locked}
+                  onClick={() => enterCode("app")}
+                >
+                  Pakai kode dari App
                 </button>
               )}
               {verifying && codeSource && (
@@ -454,7 +492,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                     maxLength={48}
                     autoCapitalize="none"
                     placeholder={
-                      codeSource === "admin" ? "Kode dari admin" : "Kode dari notifikasi App"
+                      codeSource === "app" ? "Kode dari notifikasi App" : "Kode dari admin"
                     }
                     {...numericProps("code")}
                   />
@@ -484,7 +522,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                 disabled={locked || cooldown > 0}
                 onClick={() => void requestCode()}
               >
-                {cooldown > 0 ? `Kirim ulang dalam ${cooldown} dtk` : "Kirim ulang kode"}
+                {cooldown > 0 ? resendLabel : "Kirim ulang kode"}
               </button>
             )}
             {(error || session.error || notice) && (
@@ -500,9 +538,9 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
                   type="button"
                   className="entry-recovery-code"
                   disabled={locked}
-                  onClick={enterAdminCode}
+                  onClick={() => enterCode("activation")}
                 >
-                  Sudah punya kode pemulihan
+                  Pakai kode aktivasi panjang
                 </button>
               </details>
             )}
@@ -546,9 +584,7 @@ export function AuthScreen({ initialMode = "login" }: { initialMode?: "login" | 
               showIcon={false}
               className="entry-submit w-full"
             >
-              {verifying && !codeSource && cooldown > 0
-                ? `Kirim ulang dalam ${cooldown} dtk`
-                : label}
+              {verifying && !codeSource && cooldown > 0 ? resendLabel : label}
             </ActionButton>
             <nav className="entry-auth-options" aria-label="Pilihan akun">
               {mode === "login" ? (

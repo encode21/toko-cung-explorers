@@ -1,11 +1,6 @@
 import { getCookie, setCookie, deleteCookie, getRequest } from "@tanstack/react-start/server";
 import type { ApiResult } from "./contracts";
-import {
-  backendErrorMessage,
-  clientIp,
-  rateLimitMessage,
-  UNREACHABLE_MESSAGE,
-} from "./gateway-http";
+import { backendErrorMessage, clientIp, rateLimitError, UNREACHABLE_MESSAGE } from "./gateway-http";
 const cookie = import.meta.env.PROD ? "__Host-tc_world" : "tc_world";
 
 /** DEV-only: loopback or RFC1918 so LAN multi-device can reach a local Laravel HTTP API. */
@@ -91,7 +86,7 @@ export async function backend(
         return {
           ok: false,
           status: 429,
-          message: rateLimitMessage(response.headers.get("retry-after")),
+          ...rateLimitError(path, response.headers.get("retry-after")),
         };
       const serverMessage = typeof body?.message === "string" ? body.message : "";
       return {

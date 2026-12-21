@@ -2,6 +2,7 @@ export class WorldApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -18,6 +19,9 @@ export async function worldRequest<T>(
   await new Promise<void>((resolve) => window.setTimeout(resolve, 650));
   if (scenario === "pin-request-error") {
     throw new Error("Kode belum terkirim. Coba lagi.");
+  }
+  if (scenario === "pin-request-limit") {
+    throw new WorldApiError(429, "Terlalu banyak permintaan kode.", 60);
   }
   return { message: "Kode terkirim ke notifikasi App.", retryAfter: 60 } as T;
 }

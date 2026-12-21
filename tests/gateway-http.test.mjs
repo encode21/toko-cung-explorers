@@ -10,7 +10,7 @@ const source = readFileSync(
 const js = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { clientIp, rateLimitMessage, backendErrorMessage, UNREACHABLE_MESSAGE } = await import(
+const { clientIp, rateLimitError, backendErrorMessage, UNREACHABLE_MESSAGE } = await import(
   "data:text/javascript," + encodeURIComponent(js)
 );
 
@@ -30,11 +30,18 @@ test("clientIp rejects junk", () => {
   assert.equal(clientIp(new Headers({ "x-real-ip": "not-an-ip" })), null);
 });
 
-test("rateLimitMessage is Indonesian and uses Retry-After", () => {
-  assert.equal(rateLimitMessage("42"), "Lagi ramai nih. Coba lagi dalam 42 detik ya.");
-  assert.equal(rateLimitMessage("600"), "Lagi ramai nih. Coba lagi dalam 10 menit ya.");
-  assert.match(rateLimitMessage(null), /Tunggu sebentar/);
-  assert.doesNotMatch(rateLimitMessage("abc"), /Too Many/);
+test("authentication limits identify the blocked step and preserve Retry-After", () => {
+  assert.deepEqual(rateLimitError("pin/request", "42"), {
+    message: "Terlalu banyak permintaan kode. Coba lagi dalam 42 detik ya.",
+    retryAfter: 42,
+  });
+  for (const path of ["pin/setup", "pin/reset"]) {
+    assert.match(rateLimitError(path, "300").message, /verifikasi.*5 menit/);
+  }
+  assert.match(rateLimitError("login", null).message, /percobaan masuk.*Tunggu sebentar/);
+  assert.match(rateLimitError("register", "60").message, /pendaftaran.*60 detik/);
+  assert.equal(rateLimitError("pin/request", "abc").retryAfter, undefined);
+  assert.equal(rateLimitError("me", "600").message, "Lagi ramai nih. Coba lagi dalam 10 menit ya.");
 });
 
 test("backendErrorMessage keeps Laravel copy but never leaks internals", () => {

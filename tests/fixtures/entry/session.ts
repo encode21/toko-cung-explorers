@@ -46,6 +46,17 @@ export async function registerAccount(_name: string, phone: string) {
   if (phone.endsWith("01")) throw new WorldApiError(409, "Nomor sudah terdaftar");
   await authenticate("Pendaftaran belum tersedia. Coba kembali.");
 }
-export async function createGamePin() {
+export async function createGamePin(
+  _phone: string,
+  _code: string,
+  _pin: string,
+  _confirmation: string,
+  reset: boolean,
+) {
+  if (scenario === "pin-request-limit") {
+    if (!reset) throw new Error("Kode admin hanya berlaku untuk reset.");
+    useSession.setState({ user: { id: "fixture-player", displayName: "Pemain uji" } });
+    return;
+  }
   await authenticate("Kode verifikasi tidak sesuai.");
 }

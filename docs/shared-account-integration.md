@@ -41,7 +41,9 @@ Push codes expire in five minutes, are single-use and account/purpose-bound, and
 
 **Recovery without the App.** In **World → Pemain** (`/world-admin/players`), find the player and verify ownership independently before selecting **Reset PIN game → Buat kode sekali pakai**. Only the `admin` role can issue a code. Share it privately with the verified owner. The six-digit code appears only in the uncached admin response, expires after five minutes and replaces earlier codes. The audit entry records the admin and player without the code. Issuing a code leaves the current PIN and sessions intact.
 
-The player selects **Lupa PIN game?**, enters the registered phone number and chooses **Pakai kode admin**. Enter the code, choose a different six-digit PIN, confirm it and select **Simpan PIN**. The normal reset endpoint consumes the code and invalidates old game sessions. No App notification or database migration is required.
+The player selects **Lupa PIN game?**, enters the registered phone number and chooses **Pakai kode admin**. The same button on **Buat PIN game** also opens reset. Enter the code, choose a different six-digit PIN, confirm it and select **Simpan PIN**. The normal reset endpoint consumes the code and invalidates old game sessions. No App notification or database migration is required.
+
+Login, registration, code requests and code verification have separate IP limits. Setup and reset share the verification limit. A 429 response includes the remaining wait in `Retry-After` seconds. The resend countdown only blocks another App notification. During the wait, **Pakai kode dari App** accepts an existing code for the selected purpose, and **Pakai kode admin** still opens reset. A new code replaces the previous one.
 
 For support or local fixtures **only**, an operator can also issue a 15-minute high-entropy fallback code after verifying the owner:
 

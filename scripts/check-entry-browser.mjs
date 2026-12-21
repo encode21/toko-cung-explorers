@@ -32,7 +32,7 @@ if (process.argv.includes("--serve")) {
   console.log("Branded loading previews: /preparing and /loading-world");
   console.log("States: ?session=loading|active|guest-error|guest-busy");
   console.log(
-    "Auth states: /auth?session=auth-success|auth-busy|pin-request-error (default: auth errors)",
+    "Auth states: /auth?session=auth-success|auth-busy|pin-request-error|pin-request-limit (default: auth errors)",
   );
   const close = async () => {
     await server.close();
@@ -101,7 +101,7 @@ const checkLanding = async (
 ) => {
   await check(page, mode);
   const result = await page.locator(".entry-title-shell").evaluate((shell) => {
-    const controls = [...shell.querySelectorAll("a, button")].filter(
+    const controls = [...shell.querySelectorAll(".entry-start-actions :is(a, button)")].filter(
       (element) => element.getClientRects().length > 0,
     );
     return {
@@ -139,9 +139,9 @@ const checkTitleStatus = async (page, status) => {
     `${status}: nested game viewports`,
   );
   assert.equal(
-    await page.locator(".entry-title-logo img").count(),
+    await page.getByRole("heading", { name: "Toko Cung World", exact: true }).count(),
     1,
-    `${status}: missing title logo`,
+    `${status}: missing title heading`,
   );
   assert.equal(
     await page.locator(".adventure-backdrop").count(),
@@ -444,6 +444,28 @@ try {
     assert.equal(await page.getByTestId("world-destination").getAttribute("data-guest"), "false");
   }
 
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("http://127.0.0.1:4223/auth?session=pin-request-limit");
+  await page.getByRole("button", { name: "Punya akun App? Buat PIN game" }).click();
+  await typeDigits(page, "Nomor telepon", "081234567890");
+  await page.getByRole("button", { name: "Kirim kode ke App" }).click();
+  await page.getByRole("alert").filter({ hasText: "Permintaan kode dibatasi" }).waitFor();
+  assert(await page.getByRole("button", { name: /Kirim ulang dalam/ }).isDisabled());
+  await checkAuth(page, "send limit", ["Nomor telepon"]);
+  await page.screenshot({ path: `${output}/844x390-pin-limit.png` });
+  await page.getByRole("button", { name: "Pakai kode dari App" }).click();
+  await page.getByLabel("Kode verifikasi", { exact: true }).waitFor();
+  assert(await page.getByRole("button", { name: /Kirim ulang dalam/ }).isDisabled());
+  await page.getByRole("button", { name: "Ubah nomor" }).click();
+  await page.getByRole("button", { name: "Pakai kode admin" }).click();
+  await page.getByRole("heading", { name: "Atur ulang PIN" }).waitFor();
+  await typeDigits(page, "Kode verifikasi", "012345");
+  await typeDigits(page, "PIN game baru", "123456");
+  await typeDigits(page, "Konfirmasi PIN game", "123456");
+  await page.getByRole("button", { name: "Simpan PIN" }).click();
+  await page.getByTestId("world-destination").waitFor();
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await page.goto("http://127.0.0.1:4223/auth?session=auth-busy");
   await typeDigits(page, "Nomor telepon", "081234567890");
   await typeDigits(page, "PIN game", "123456");
@@ -496,7 +518,7 @@ try {
   await page.getByRole("alert").filter({ hasText: "PIN game harus berisi 6 angka" }).waitFor();
   await context.close();
   console.log(
-    "PASS auth: login/register/setup/reset success, pending login, delivery failure, support recovery, loading, readonly validation",
+    "PASS auth: login/register/setup/reset success, admin reset during App cooldown, pending login, delivery failure, support recovery, loading, readonly validation",
   );
   assert.deepEqual(errors, []);
 } finally {

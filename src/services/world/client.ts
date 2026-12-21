@@ -6,6 +6,7 @@ export class WorldApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -34,7 +35,7 @@ export async function worldRequest<T>(
       operation !== "guest"
     )
       onExpired();
-    throw new WorldApiError(result.status, result.message);
+    throw new WorldApiError(result.status, result.message, result.retryAfter);
   }
   if (result.spentCash) showDebits("cash", result.spentCash, result.cashDebits);
   if (result.spentSavings) showDebits("savings", result.spentSavings, result.savingsDebits);

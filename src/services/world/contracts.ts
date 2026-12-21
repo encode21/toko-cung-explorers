@@ -107,4 +107,4 @@ export type ApiResult =
       cashDebits?: string;
       savingsDebits?: string;
     }
-  | { ok: false; status: number; message: string };
+  | { ok: false; status: number; message: string; retryAfter?: number };

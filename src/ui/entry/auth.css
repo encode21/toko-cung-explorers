@@ -483,6 +483,10 @@
   top: 0;
 }
 
+.world-viewport[data-keyboard="true"] .entry-account-shell .entry-form-footer {
+  padding-block: 4px;
+}
+
 .world-viewport[data-keyboard="true"] .entry-account-shell .entry-auth-options,
 .world-viewport[data-keyboard="true"] .entry-account-shell .entry-keypad-dock {
   display: none;

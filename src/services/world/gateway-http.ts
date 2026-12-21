@@ -16,13 +16,22 @@ export function clientIp(headers: Headers): string | null {
   return ip && (IPV4.test(ip) || (ip.includes(":") && IPV6.test(ip))) ? ip : null;
 }
 
-/** Player-facing text for HTTP 429, using Laravel's Retry-After (seconds). */
-export function rateLimitMessage(retryAfter: string | null): string {
+const AUTH_LIMITS: Record<string, string> = {
+  login: "Terlalu banyak percobaan masuk.",
+  register: "Terlalu banyak percobaan pendaftaran.",
+  "pin/request": "Terlalu banyak permintaan kode.",
+  "pin/setup": "Terlalu banyak percobaan verifikasi.",
+  "pin/reset": "Terlalu banyak percobaan verifikasi.",
+};
+
+/** Keep Laravel's Retry-After (seconds) available to the resend button. */
+export function rateLimitError(path: string, retryAfter: string | null) {
+  const reason = AUTH_LIMITS[path] ?? "Lagi ramai nih.";
   const seconds = Number(retryAfter);
-  if (!Number.isFinite(seconds) || seconds <= 0)
-    return "Lagi ramai nih. Tunggu sebentar, lalu coba lagi ya.";
-  const wait = seconds >= 90 ? `${Math.ceil(seconds / 60)} menit` : `${Math.ceil(seconds)} detik`;
-  return `Lagi ramai nih. Coba lagi dalam ${wait} ya.`;
+  if (!Number.isSafeInteger(seconds) || seconds <= 0)
+    return { message: `${reason} Tunggu sebentar, lalu coba lagi ya.` };
+  const wait = seconds >= 90 ? `${Math.ceil(seconds / 60)} menit` : `${seconds} detik`;
+  return { message: `${reason} Coba lagi dalam ${wait} ya.`, retryAfter: seconds };
 }
 
 /** Player-facing text when the Laravel API cannot be reached; details go to server logs only. */
