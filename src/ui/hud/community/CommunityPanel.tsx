@@ -32,11 +32,13 @@ export function CommunityPanel() {
     <GameModal
       title="Main Bareng"
       className="game-light adventure community"
-      headerAccessory={<span className="ad-tag">{room?.replace("CHANNEL-", "Channel ")}</span>}
+      headerAccessory={
+        <span className="adventure-tag">{room?.replace("CHANNEL-", "Channel ")}</span>
+      }
       onClose={() => useHud.getState().setSheet(null)}
       bodyClassName="game-scroll-flush"
     >
-      <nav className="ad-picks" aria-label="Main Bareng">
+      <nav className="adventure-picks" aria-label="Main Bareng">
         {sections.map(([id, label, Icon]) => (
           <button
             key={id}
@@ -104,7 +106,7 @@ function Section({ tab }: { tab: CommunityTab }) {
   return (
     <>
       {error ? (
-        <div role="alert" className="ad-error ad-line">
+        <div role="alert" className="adventure-error adventure-line">
           {error}
           <GameButton
             onClick={() => {
@@ -122,7 +124,7 @@ function Section({ tab }: { tab: CommunityTab }) {
           </div>
         )
       )}
-      <div className="ad-body">
+      <div className="adventure-body">
         {!data[tab] && !error && <p role="status">Memuat kegiatan…</p>}
         <fieldset disabled={busy} aria-busy={busy}>
           {data.calendar && <Festival data={data.calendar} run={run} />}

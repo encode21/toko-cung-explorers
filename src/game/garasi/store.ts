@@ -73,6 +73,24 @@ export const useGarasi = create<{
   error: null,
 }));
 
+// Reject incomplete responses before publishing them to the HUD or importing
+// a legacy parking order. The garage can retry without losing the saved bays.
+function checkedGarage(data: GarasiSnapshot) {
+  const { catalog, garasi } = data ?? {};
+  const lists = [catalog?.car, catalog?.paint, catalog?.showroom, garasi?.niaga];
+  if (
+    !catalog ||
+    !Array.isArray(garasi?.owned) ||
+    garasi.owned.some((item) => !item?.itemId) ||
+    lists.some(
+      (items) => items != null && (!Array.isArray(items) || items.some((item) => !item?.id)),
+    )
+  ) {
+    throw new Error("Data koleksi belum lengkap. Coba muat ulang garasi.");
+  }
+  return data;
+}
+
 /** Kas usaha purchases (idempotent requestId) and free equip/take-off of owned style. */
 export async function garasiCommand(
   action: "read" | "buy" | "equip" | "showroom-read" | "showroom-buy",
@@ -92,7 +110,7 @@ export async function garasiCommand(
       action,
       ...(action === "buy" ? { requestId: createId() } : {}),
       ...extra,
-    });
+    }).then(checkedGarage);
     if (useProfile.getState().profile?.id !== profileId) return undefined;
     useGarasi.setState({ data });
     return data;
@@ -172,7 +190,7 @@ export async function saveGarageParking(slots: ParkingIds) {
         action: "save-layout",
         revision,
         slots: next,
-      });
+      }).then(checkedGarage);
       if (!sameAccount()) return;
       if (!saved.garasi.layout?.revision) throw new Error("Susunan garasi belum tersimpan.");
       confirmed = saved;
@@ -184,7 +202,9 @@ export async function saveGarageParking(slots: ParkingIds) {
     // A dropped reply might already have committed, or another device might have saved first.
     const fresh = await worldRequest<GarasiSnapshot>("garasi", {
       action: "read",
-    }).catch(() => null);
+    })
+      .then(checkedGarage)
+      .catch(() => null);
     if (!sameAccount()) return;
     if (fresh) confirmed = fresh;
     const current = confirmed.garasi.layout?.slots;

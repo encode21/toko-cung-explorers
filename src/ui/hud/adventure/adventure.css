@@ -17,7 +17,7 @@
   min-height: 44px;
 }
 .game-panel.adventure
-  .game-button:not([data-game-close]):not(:disabled):not(.ad-action):not(.game-button-soft) {
+  .game-button:not([data-game-close]):not(:disabled):not(.adventure-action):not(.game-button-soft) {
   color: #103f50;
 }
 .adventure .game-button {
@@ -28,11 +28,11 @@
 .adventure .game-button:enabled:hover {
   filter: brightness(1.05);
 }
-.adventure .game-button.ad-action {
+.adventure .game-button.adventure-action {
   background: #ffa415;
   color: #563721;
 }
-.adventure .ad-body {
+.adventure .adventure-body {
   padding: 16px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -42,32 +42,32 @@
   line-height: 1.2;
   font-weight: 800;
 }
-.adventure .ad-caption {
+.adventure .adventure-caption {
   padding: 10px 4px;
 }
-.adventure .ad-error {
+.adventure .adventure-error {
   padding: 6px 10px;
   margin-bottom: 8px;
   border-radius: 14px;
   background: #fbe4d8;
   color: #98573a;
 }
-.adventure .ad-line,
-.adventure .ad-row,
-.adventure .ad-prize,
-.adventure .ad-greeting,
-.adventure .ad-level-hero,
-.adventure .ad-picks,
-.adventure .ad-money,
-.adventure .ad-reward {
+.adventure .adventure-line,
+.adventure .adventure-row,
+.adventure .adventure-prize,
+.adventure .adventure-greeting,
+.adventure .adventure-level-hero,
+.adventure .adventure-picks,
+.adventure .adventure-money,
+.adventure .adventure-reward {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.adventure .ad-line {
+.adventure .adventure-line {
   justify-content: space-between;
 }
-.adventure .ad-row {
+.adventure .adventure-row {
   width: 100%;
   padding: 7px 12px;
   min-height: 52px;
@@ -76,22 +76,22 @@
   background: #fbf4e9;
   overflow-wrap: anywhere;
 }
-.adventure .ad-row + .ad-row {
+.adventure .adventure-row + .adventure-row {
   margin-top: 6px;
 }
-.adventure .ad-row > :last-child {
+.adventure .adventure-row > :last-child {
   margin-left: auto;
   flex-shrink: 0;
 }
-.adventure .ad-row small,
-.adventure .ad-instructions small {
+.adventure .adventure-row small,
+.adventure .adventure-instructions small {
   display: block;
   font-size: 12px;
 }
-.adventure .ad-row strong {
+.adventure .adventure-row strong {
   font-weight: 800;
 }
-.adventure .ad-number {
+.adventure .adventure-number {
   display: grid;
   place-items: center;
   width: 32px;
@@ -118,7 +118,7 @@
   border-radius: 12px;
   background: #39bedc;
 }
-.adventure .ad-tag {
+.adventure .adventure-tag {
   background: #fff0ce;
   color: #895716;
   border-radius: 20px;
@@ -129,20 +129,20 @@
 }
 
 /* Stamp album */
-.game-panel.ad-passport > .game-panel-header {
+.game-panel.adventure-passport > .game-panel-header {
   background: #248e97;
 }
-.ad-spread {
+.adventure-spread {
   display: grid;
   grid-template-columns: 1.55fr 1fr;
   gap: 14px;
 }
-.ad-stamps {
+.adventure-stamps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 7px;
 }
-.ad-stamps button {
+.adventure-stamps button {
   padding: 8px 1px;
   font-size: 12px;
   font-weight: 800;
@@ -154,11 +154,11 @@
   place-items: center;
   gap: 5px;
 }
-.ad-stamps button[aria-pressed="true"] {
+.adventure-stamps button[aria-pressed="true"] {
   border-color: #ffa415;
   background: #fff0ce;
 }
-.ad-seal {
+.adventure-seal {
   display: grid;
   place-items: center;
   position: relative;
@@ -172,12 +172,12 @@
   border: 2px solid;
   background: #fffdfa;
 }
-.ad-seal > svg:first-child {
+.adventure-seal > svg:first-child {
   width: 50%;
   height: 50%;
   stroke-width: 2.4;
 }
-.ad-seal > svg:nth-child(2) {
+.adventure-seal > svg:nth-child(2) {
   position: absolute;
   width: 20px;
   height: 20px;
@@ -190,63 +190,63 @@
   background: #33835e;
   transform: rotate(9deg);
 }
-.ad-stamps button[data-earned="true"] .ad-seal {
+.adventure-stamps button[data-earned="true"] .adventure-seal {
   color: #147f85;
   background: #d5f4ee;
 }
-.ad-stamps button:nth-child(3n + 2)[data-earned="true"] .ad-seal {
+.adventure-stamps button:nth-child(3n + 2)[data-earned="true"] .adventure-seal {
   color: #4970a0;
   background: #e0efff;
   transform: rotate(9deg);
 }
-.ad-stamps button:nth-child(3n)[data-earned="true"] .ad-seal {
+.adventure-stamps button:nth-child(3n)[data-earned="true"] .adventure-seal {
   color: #b85838;
   background: #ffe4cb;
 }
-.ad-stamp-info,
-.ad-instructions {
+.adventure-stamp-info,
+.adventure-instructions {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 9px;
 }
-.ad-stamp-info {
+.adventure-stamp-info {
   border-radius: 18px;
   padding: 16px;
   background: #e1f3f3;
   color: #285965;
   border-left: 2px dashed #a0c7c7;
 }
-.ad-stamp-info h3 {
+.adventure-stamp-info h3 {
   margin-top: 5px;
 }
-.ad-stamp-info progress {
+.adventure-stamp-info progress {
   margin-top: 5px;
 }
-.ad-stamp-info .ad-prize {
+.adventure-stamp-info .adventure-prize {
   border-top: 1px solid #badbd8;
   padding-top: 10px;
 }
-.ad-stamp-info .ad-action {
+.adventure-stamp-info .adventure-action {
   width: 100%;
 }
 
 /* Level rewards */
-.game-panel.ad-levels > .game-panel-header {
+.game-panel.adventure-levels > .game-panel-header {
   background: #5478bd;
 }
-.ad-level-hero {
+.adventure-level-hero {
   background: linear-gradient(115deg, #ffdc88, #fff0ce);
   border-radius: 19px;
   padding: 14px;
 }
-.ad-level-hero > div:last-child {
+.adventure-level-hero > div:last-child {
   flex: 1;
 }
-.ad-level-hero progress {
+.adventure-level-hero progress {
   margin: 7px 0;
 }
-.ad-medal {
+.adventure-medal {
   width: 72px;
   height: 72px;
   border: 4px solid #fff6d4;
@@ -261,47 +261,54 @@
   line-height: 1;
   box-shadow: 0 3px #d68931;
 }
-.ad-medal span {
+.adventure-medal span {
   font-size: 11px;
 }
-.ad-level-list .ad-row[data-ready="true"] {
+.adventure-level-list .adventure-row[data-ready="true"] {
   background: #edf4df;
 }
-.ad-level-list .ad-row .game-button {
+.adventure-level-list .adventure-row .game-button {
   min-width: 110px;
   margin-left: 4px;
 }
-.ad-level-list .ad-row > div {
+.adventure-level-list .adventure-row > div {
   flex: 1;
 }
-.ad-level-list .ad-money {
+.adventure-level-list .adventure-money {
   color: #52663b;
   gap: 4px;
 }
-.ad-money svg {
+.adventure-money svg {
   width: 24px;
 }
 
 /* Circuit */
-.game-panel.ad-racing > .game-panel-header {
+.game-panel.adventure-racing > .game-scroll {
+  flex: 1 1 auto;
+}
+.adventure-racing .adventure-body {
+  min-height: 0;
+}
+.game-panel.adventure-racing > .game-panel-header {
   background:
     linear-gradient(115deg, #da4c42 54%, transparent),
     conic-gradient(#de5049 25%, #c44440 0 50%, #de5049 0 75%, #c44440 0) 0 0/28px 28px;
 }
-.ad-racing nav,
-.ad-picks {
+.adventure-racing nav,
+.adventure-picks {
   display: flex;
   gap: 5px;
 }
-.ad-racing nav {
+.adventure-racing nav {
+  flex-shrink: 0;
   padding: 7px 12px;
   background: #fbf4e9;
 }
-.ad-guide ol {
+.adventure-guide ol {
   display: grid;
   gap: 6px;
 }
-.ad-guide li {
+.adventure-guide li {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -310,17 +317,17 @@
   border-radius: 14px;
   background: #fbf4e9;
 }
-.ad-guide .ad-number {
+.adventure-guide .adventure-number {
   flex-shrink: 0;
   background: #ffe1b3;
 }
-.ad-guide .ad-action {
+.adventure-guide .adventure-action {
   width: 100%;
   margin-top: 10px;
 }
-.ad-racing nav button,
-.ad-picks button,
-.ad-reward {
+.adventure-racing nav button,
+.adventure-picks button,
+.adventure-reward {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -331,24 +338,24 @@
   padding: 4px 12px;
   cursor: pointer;
 }
-.ad-racing nav button,
-.ad-picks span {
+.adventure-racing nav button,
+.adventure-picks span {
   flex: 1;
 }
-.ad-racing nav button[aria-pressed="true"],
-.ad-picks button[aria-pressed="true"] {
+.adventure-racing nav button[aria-pressed="true"],
+.adventure-picks button[aria-pressed="true"] {
   color: #563721;
   background: #ffbc4e;
 }
-.ad-picks button {
+.adventure-picks button {
   background: #fbf4e9;
 }
-.ad-grid {
+.adventure-grid {
   display: grid;
   grid-template-columns: 0.94fr 1.06fr;
   gap: 18px;
 }
-.ad-poster {
+.adventure-poster {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -358,53 +365,53 @@
   text-align: center;
   background: linear-gradient(155deg, #d0f2ff 0 45%, #fff 45% 47%, #d3e7ef 47% 54%, #f4f8fa 54%);
 }
-.ad-poster img {
+.adventure-poster img {
   width: 100%;
   height: 126px;
   object-fit: contain;
   filter: drop-shadow(0 7px 5px #32405038);
 }
-.ad-poster strong {
+.adventure-poster strong {
   font-weight: 800;
   color: #285965;
 }
-.ad-instructions > strong {
+.adventure-instructions > strong {
   color: #286879;
 }
-.ad-racing .ad-live {
+.adventure-racing .adventure-live {
   padding: 10px 12px;
   background: #e1f3f3;
   border-radius: 16px;
   margin-bottom: 9px;
 }
-.ad-live button {
+.adventure-live button {
   flex-shrink: 0;
 }
-.ad-entry .ad-car {
+.adventure-entry .adventure-car {
   display: flex;
   align-items: center;
   text-align: left;
   gap: 10px;
   cursor: pointer;
 }
-.ad-preview {
+.adventure-preview {
   margin-bottom: 8px;
 }
-.ad-racing .showroom-shop-orbit-tools .game-button {
+.adventure-racing .showroom-shop-orbit-tools .game-button {
   background: #fff0ce;
 }
-.ad-entry img {
+.adventure-entry img {
   width: 78px;
   height: 52px;
   object-fit: contain;
 }
-.ad-entry > strong {
+.adventure-entry > strong {
   display: flex;
   align-items: center;
   margin-left: auto;
   gap: 6px;
 }
-.ad-entry i {
+.adventure-entry i {
   display: inline-block;
   width: 12px;
   height: 12px;
@@ -412,17 +419,17 @@
   border-radius: 50%;
   vertical-align: middle;
 }
-.ad-racing .ad-entry .game-button {
+.adventure-racing .adventure-entry .game-button {
   min-width: 76px;
   margin-left: 6px;
 }
-.ad-racing .ad-reward {
+.adventure-racing .adventure-reward {
   color: #895716;
   margin: 8px auto 0;
   background: #fff0ce;
   width: 100%;
 }
-.drive-ui .ad-race-clock {
+.drive-ui .adventure-race-clock {
   position: absolute;
   top: var(--drive-top);
   left: 50%;
@@ -442,46 +449,46 @@
   font-weight: 800;
   box-shadow: 0 3px 8px #36251540;
 }
-.ad-race-clock svg {
+.adventure-race-clock svg {
   color: #da4c42;
   flex-shrink: 0;
 }
-.ad-race-clock strong {
+.adventure-race-clock strong {
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
-.ad-rejoin {
+.adventure-rejoin {
   display: grid;
   line-height: 1.3;
 }
-.ad-rejoin > :last-child {
+.adventure-rejoin > :last-child {
   color: #a04314;
 }
 
 /* Return visit */
-.game-panel.ad-welcome {
+.game-panel.adventure-welcome {
   width: min(448px, 90vw);
 }
-.ad-welcome .ad-greeting {
+.adventure-welcome .adventure-greeting {
   background: #e1f3f3;
   border-radius: 18px;
   padding: 10px;
   margin-bottom: 10px;
   color: #285965;
 }
-.ad-greeting .phone-app-artwork {
+.adventure-greeting .phone-app-artwork {
   width: 54px;
   height: 54px;
 }
-.ad-welcome .ad-action {
+.adventure-welcome .adventure-action {
   width: 100%;
   margin-top: 10px;
 }
-.ad-welcome .ad-row > svg {
+.adventure-welcome .adventure-row > svg {
   color: #b3752d;
   width: 19px;
 }
-.ad-welcome button.ad-row {
+.adventure-welcome button.adventure-row {
   cursor: pointer;
 }
 @media (max-height: 480px) {
@@ -492,60 +499,60 @@
   .game-panel.adventure > .game-panel-header h2 {
     font-size: 20px;
   }
-  .adventure .ad-body {
+  .adventure .adventure-body {
     padding: 10px 14px;
   }
-  .ad-stamps button {
+  .adventure-stamps button {
     padding: 4px 1px;
     gap: 2px;
   }
-  .ad-seal {
+  .adventure-seal {
     width: 46px;
     height: 46px;
   }
-  .ad-stamp-info,
-  .ad-instructions {
+  .adventure-stamp-info,
+  .adventure-instructions {
     gap: 5px;
   }
-  .ad-stamp-info {
+  .adventure-stamp-info {
     padding: 12px;
   }
-  .ad-level-hero {
+  .adventure-level-hero {
     padding: 9px;
   }
-  .ad-medal {
+  .adventure-medal {
     width: 56px;
     height: 56px;
     font-size: 24px;
   }
-  .ad-racing nav {
+  .adventure-racing nav {
     padding-block: 3px;
   }
-  .ad-poster {
+  .adventure-poster {
     padding: 8px;
   }
-  .ad-poster img {
+  .adventure-poster img {
     height: 94px;
   }
-  .ad-racing .ad-reward {
+  .adventure-racing .adventure-reward {
     margin-top: 6px;
   }
   .adventure h3 {
     font-size: 18px;
   }
-  .adventure .ad-row {
+  .adventure .adventure-row {
     min-height: 44px;
     padding-block: 4px;
   }
-  .game-panel.ad-welcome {
+  .game-panel.adventure-welcome {
     width: min(620px, 94vw);
   }
-  .ad-welcome .ad-body {
+  .adventure-welcome .adventure-body {
     display: grid;
     grid-template-columns: 0.78fr 1.75fr;
     gap: 5px 10px;
   }
-  .ad-welcome .ad-greeting {
+  .adventure-welcome .adventure-greeting {
     grid-row: 1/6;
     margin: 0;
     padding: 10px;
@@ -553,33 +560,33 @@
     justify-content: center;
     text-align: center;
   }
-  .ad-welcome .ad-greeting h3 {
+  .adventure-welcome .adventure-greeting h3 {
     margin-bottom: 5px;
   }
-  .ad-welcome .ad-row + .ad-row {
+  .adventure-welcome .adventure-row + .adventure-row {
     margin-top: 0;
   }
-  .ad-welcome .ad-action {
+  .adventure-welcome .adventure-action {
     grid-column: 1/-1;
     margin-top: 0;
   }
-  .ad-racing .ad-grid + .ad-row {
+  .adventure-racing .adventure-grid + .adventure-row {
     margin-top: 6px;
   }
-  .ad-racing .ad-live {
+  .adventure-racing .adventure-live {
     padding: 6px 10px;
     margin-bottom: 6px;
   }
-  .ad-racing .ad-entry img {
+  .adventure-racing .adventure-entry img {
     height: 44px;
   }
-  .ad-racing .ad-entry {
+  .adventure-racing .adventure-entry {
     padding-block: 1px;
   }
-  .ad-race-clock strong {
+  .adventure-race-clock strong {
     font-size: 14px;
   }
-  .drive-ui .ad-race-clock {
+  .drive-ui .adventure-race-clock {
     font-size: 12px;
     gap: 5px;
     padding-inline: 8px;

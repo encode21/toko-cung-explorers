@@ -53,7 +53,7 @@ try {
       await page.screenshot({ path: output + "/" + name + "-" + width + ".png" });
       const issues = await page.locator(".adventure").evaluateAll((nodes) =>
         nodes.flatMap((n) =>
-          [...n.querySelectorAll("button,.ad-body,.ad-row")]
+          [...n.querySelectorAll("button,.adventure-body,.adventure-row")]
             .filter((el) => !el.closest("[hidden]"))
             .filter(
               (el) =>
@@ -77,6 +77,10 @@ try {
       timeout: 45000,
     });
     await page.waitForFunction(() => window.hud && window.dungeon);
+    // A cosmetic filter must never hide a game panel or its primary actions.
+    await page.addStyleTag({
+      content: '.ad-body, .ad-grid, .ad-row, [class^="ad-"] { display: none !important; }',
+    });
     await page.evaluate(() => {
       localStorage.setItem("tc:seen:test:map-mountain", "1");
       window.dungeon.setState({ data: null });
@@ -199,44 +203,53 @@ try {
       window.channels.setState({ lease: { channel: "CHANNEL-01" }, sceneReady: true });
     });
     try {
-      await page.locator(".ad-welcome").waitFor();
+      await page.locator(".adventure-welcome").waitFor();
       await shot("welcome");
-      await page.locator(".ad-welcome .ad-action").click();
-      await page.locator(".ad-level-list").waitFor();
+      await page.locator(".adventure-welcome .adventure-action").click();
+      await page.locator(".adventure-level-list").waitFor();
       await shot("levels");
-      await page.locator(".ad-level-list .game-button:enabled").first().click();
+      await page.locator(".adventure-level-list .game-button:enabled").first().click();
       await page.getByText("Diklaim", { exact: true }).nth(2).waitFor();
       await page.keyboard.press("Escape");
-      await page.locator(".ad-level-list").waitFor({ state: "hidden" });
+      await page.locator(".adventure-level-list").waitFor({ state: "hidden" });
+      await page.evaluate(() => {
+        window.mobility.setState({ vehicles: [], race: null });
+        window.hud.getState().setSheet("phone");
+      });
+      await page.locator('[data-phone-app="racing"]').click();
+      await page.getByRole("heading", { name: "Pacu satu putaran" }).waitFor();
+      await page.getByRole("button", { name: "Drag 1v1" }).click();
+      await page.getByRole("heading", { name: "Tantang satu lawan" }).waitFor();
+      await page.locator(".adventure-racing [data-game-close]").click();
       await page.evaluate(() => window.hud.getState().setSheet("phone"));
       await page.locator('[data-phone-app="passport"]').click();
-      await page.locator(".ad-stamps").waitFor();
+      await page.locator(".adventure-stamps").waitFor();
       await page.getByText("Pamerkan", { exact: true }).click();
       await page.getByText("Lepas", { exact: true }).waitFor();
       await shot("passport");
-      await page.locator(".ad-stamps button").nth(3).click();
+      await page.locator(".adventure-stamps button").nth(3).click();
       await page.evaluate(() => {
         window.game.setState({ playerPos: [-4922, 1, 5003], inside: false, nearby: null });
         window.mobility.setState({ vehicles: window.testCars, confirmedAt: performance.now() });
         window.renderedVehicles.set("ride", window.testCars[0].pose);
       });
-      await page.locator(".ad-stamp-info .game-button").click();
-      await page.locator(".ad-racing").waitFor();
+      await page.locator(".adventure-stamp-info .game-button").click();
+      await page.locator(".adventure-racing").waitFor();
       await shot("racing");
-      await page.locator(".ad-racing .game-panel-header-accessory button").click();
+      await page.locator(".adventure-racing .game-panel-header-accessory button").click();
       for (const [i, name] of ["lap", "drag", "rank", "meet"].entries()) {
-        await page.locator(".ad-racing nav button").nth(i).click();
-        assert.equal(await page.locator(".ad-guide li").count(), 3);
+        await page.locator(".adventure-racing nav button").nth(i).click();
+        assert.equal(await page.locator(".adventure-guide li").count(), 3);
         await shot("guide-" + name);
       }
-      await page.locator(".ad-guide .ad-action").click();
+      await page.locator(".adventure-guide .adventure-action").click();
       await page.evaluate(() => {
         window.raceCamera.position.set(-5262, 3.9, 4993);
         window.raceCamera.lookAt(-5190, 2, 4987);
         window.game.setState({ playerPos: [-5254, 1, 4993] });
       });
       await shot("pin");
-      await page.locator(".ad-race-clock").filter({ hasText: "Pit Car Meet" }).click();
+      await page.locator(".adventure-race-clock").filter({ hasText: "Pit Car Meet" }).click();
       await page.locator("#meet-reason").waitFor();
       assert.ok(await page.getByText("Daftar mobil", { exact: true }).isDisabled());
       await shot("locked");
@@ -245,23 +258,23 @@ try {
         window.hud.setState({ racePin: null });
       });
       assert.ok(await page.getByText("Daftar mobil", { exact: true }).isEnabled());
-      await page.locator(".ad-racing nav button").first().click();
+      await page.locator(".adventure-racing nav button").first().click();
       for (const [i, name] of [
         [1, "drag"],
         [2, "rank"],
         [3, "meet"],
       ]) {
-        await page.locator(".ad-racing nav button").nth(i).click();
+        await page.locator(".adventure-racing nav button").nth(i).click();
         await shot(name);
       }
-      await page.locator(".ad-car").first().click();
+      await page.locator(".adventure-car").first().click();
       await page.locator("[data-showroom-preview]").waitFor({ timeout: 20000 });
       await shot("preview");
-      await page.locator(".ad-preview").getByText("Kembali").click();
+      await page.locator(".adventure-preview").getByText("Kembali").click();
       await page.getByText("Daftar mobil", { exact: true }).click();
       await page.getByText("Terdaftar", { exact: true }).waitFor();
       assert.ok(await page.getByText("Terdaftar", { exact: true }).isDisabled());
-      await page.locator(".ad-racing [data-game-close]").click();
+      await page.locator(".adventure-racing [data-game-close]").click();
       await page.evaluate(() => {
         window.raceCamera.position.set(-5192, 3.6, 4987);
         window.raceCamera.lookAt(-5188, 1.25, 4975);
@@ -273,15 +286,15 @@ try {
         { timeout: 30000 },
       );
       await shot("parked");
-      await page.locator(".ad-race-clock").click();
+      await page.locator(".adventure-race-clock").click();
       await page.evaluate(() => {
         window.raceCamera.position.set(-4930, 3.5, 5003);
         window.raceCamera.lookAt(-4912, 1.15, 5003);
         window.game.setState({ playerPos: [-4922, 1, 5003] });
       });
-      await page.locator(".ad-racing nav button").first().click();
+      await page.locator(".adventure-racing nav button").first().click();
       await page.getByText("Mulai Time Trial").click();
-      await page.locator(".ad-race-clock").waitFor();
+      await page.locator(".adventure-race-clock").waitFor();
       await shot("hud");
       await page.evaluate(() => {
         const car = window.raceScene.getObjectByName("race-qa-car");
@@ -296,14 +309,14 @@ try {
           race: { ...race, gate: 8, position: 600, recovering: true },
         });
       });
-      await page.locator(".ad-rejoin").filter({ hasText: "Gerbang 9/16" }).waitFor();
+      await page.locator(".adventure-rejoin").filter({ hasText: "Gerbang 9/16" }).waitFor();
       await shot("rejoin");
       await page.evaluate(() => {
         const race = window.mobility.getState().race;
         window.mobility.setState({ race: { ...race, recovering: false } });
       });
-      await page.locator(".ad-rejoin").waitFor({ state: "hidden" });
-      await page.locator(".ad-race-clock").filter({ hasText: "Gerbang 9/16" }).waitFor();
+      await page.locator(".adventure-rejoin").waitFor({ state: "hidden" });
+      await page.locator(".adventure-race-clock").filter({ hasText: "Gerbang 9/16" }).waitFor();
       await page.goto(server.resolvedUrls.local[0] + "?toll");
       await page.waitForFunction(() => window.game && window.mobility);
       await page.evaluate(() => {

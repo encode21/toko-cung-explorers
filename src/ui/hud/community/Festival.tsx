@@ -69,16 +69,16 @@ const date = (s: string) =>
 
 function Prize({ reward, run, weekly = false }: { reward: Reward; run: Run; weekly?: boolean }) {
   const amount = rupiah(reward.kas);
-  if (!reward.done) return <span className="ad-tag">Hadiah {amount}</span>;
+  if (!reward.done) return <span className="adventure-tag">Hadiah {amount}</span>;
   if (reward.claimed)
     return (
-      <span className="ad-tag">
+      <span className="adventure-tag">
         <Check size={14} className="inline" /> Sudah diambil
       </span>
     );
   return (
     <GameButton
-      className="ad-action"
+      className="adventure-action"
       onClick={() =>
         run(
           async () => {
@@ -152,7 +152,7 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
   return (
     <div className="bareng-grid">
       <section className="bareng-feature">
-        <span className="ad-tag">
+        <span className="adventure-tag">
           {days[index]}, {date(data.date)} · WIB
         </span>
         <PhoneAppArtwork kind={art[today]} />
@@ -209,7 +209,7 @@ export function Duel({ data, run }: { data: Board; run: Run }) {
   return (
     <div className="bareng-grid">
       <section className="bareng-feature">
-        <span className="ad-tag">Memancing · 1 lawan 1</span>
+        <span className="adventure-tag">Memancing · 1 lawan 1</span>
         <h3>{match ? `Lawan ${match.name}` : "Adu panjang ikan"}</h3>
         {match && (
           <>
@@ -250,8 +250,8 @@ export function Duel({ data, run }: { data: Board; run: Run }) {
         <Prize reward={reward} run={run} weekly />
         {!leaders.length && <p>Belum ada pemenang minggu ini.</p>}
         {leaders.map((p, i) => (
-          <div key={i} className="ad-row">
-            <span className="ad-number">{i + 1}</span>
+          <div key={i} className="adventure-row">
+            <span className="adventure-number">{i + 1}</span>
             <strong>{p.name}</strong>
             <b>{p.wins}×</b>
           </div>

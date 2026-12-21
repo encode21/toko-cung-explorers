@@ -91,7 +91,7 @@ export function GarasiPanel() {
           ) : vehicle ? (
             <>
               <div className="garasi-detail-copy">
-                <VehicleSpecs vehicle={vehicle} />
+                {vehicle.unavailable ? <h3>{vehicle.name}</h3> : <VehicleSpecs vehicle={vehicle} />}
                 {!!fee && (
                   <p className="garasi-damage">
                     Rusak · Servis di Bengkel Jaya Rp{fee.toLocaleString("id-ID")}
@@ -101,14 +101,21 @@ export function GarasiPanel() {
               </div>
               <div className="garasi-manage">
                 <div className="garasi-vehicle-actions">
-                  <GameButton disabled={busy || inShowroom} onClick={() => summon(vehicle)}>
+                  <GameButton
+                    disabled={busy || inShowroom || !!vehicle.unavailable}
+                    onClick={() => summon(vehicle)}
+                  >
                     Panggil
                   </GameButton>
                 </div>
-                {inShowroom && (
-                  <p className="garasi-indoor-hint">
-                    Keluar dari showroom untuk memanggil kendaraan.
-                  </p>
+                {vehicle.unavailable ? (
+                  <p className="garasi-indoor-hint">{vehicle.unavailable}</p>
+                ) : (
+                  inShowroom && (
+                    <p className="garasi-indoor-hint">
+                      Keluar dari showroom untuk memanggil kendaraan.
+                    </p>
+                  )
                 )}
               </div>
             </>

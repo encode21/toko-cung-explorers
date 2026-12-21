@@ -8,6 +8,7 @@ import { mobilityCommand, mobilityNow, useMobility } from "@/game/mobility/store
 import { inMandalika, MX, MZ } from "@/game/mandalika/model";
 import { rejoinPoint } from "@/game/mandalika/track";
 import {
+  checkedRaceBoard,
   formatTime,
   gridGuide,
   inMeetPit,
@@ -120,7 +121,7 @@ export function RaceHud() {
     <button
       type="button"
       data-hud-control
-      className="ad-race-clock"
+      className="adventure-race-clock"
       onClick={() => setSheet("racing")}
     >
       {target ? (
@@ -129,7 +130,7 @@ export function RaceHud() {
         <Flag size={17} fill="currentColor" />
       )}
       {race?.recovering ? (
-        <span className="ad-rejoin">
+        <span className="adventure-rejoin">
           <span>
             <Clock race={race} />
           </span>
@@ -168,19 +169,21 @@ export function Racing() {
   const race = useMobility((s) => s.race);
   const busy = useMobility((s) => s.busy);
   const pin = useHud((s) => s.racePin);
-  const [tab, setTab] = useState<Tab>(pin ?? race?.mode ?? "lap");
+  const [tab, setTab] = useState<Tab>(pin ?? (race?.mode === "drag" ? "drag" : "lap"));
   const [guide, setGuide] = useState(false);
   const [group, setGroup] = useState<RaceClass>(current ?? "Sport");
   const [mode, setMode] = useState<RaceMode>(tab === "drag" ? "drag" : "lap");
   const [preview, inspect] = useState("");
   const [board, setBoard] = useState<RaceBoard>();
   const [refresh, reload] = useState(0);
+  const [boardError, setBoardError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const active = watching(race);
   useEffect(() => {
     let live = true;
     setBoard(undefined);
+    setBoardError("");
     const read = async () => {
       try {
         const data = await worldRequest<RaceBoard>("adventure", {
@@ -189,9 +192,11 @@ export function Racing() {
           class: group,
           mode,
         });
-        if (live) setBoard(data);
+        if (!live) return;
+        setBoard(checkedRaceBoard(data));
+        setBoardError("");
       } catch (e) {
-        if (live) setError(e instanceof Error ? e.message : "Peringkat belum tersedia.");
+        if (live) setBoardError(e instanceof Error ? e.message : "Peringkat belum tersedia.");
       }
     };
     void read();
@@ -241,7 +246,7 @@ export function Racing() {
           <BookOpen size={17} /> {guide ? "Kembali" : "Panduan"}
         </GameButton>
       }
-      className="game-light adventure ad-racing"
+      className="game-light adventure adventure-racing"
       onClose={() => setSheet(null)}
       bodyClassName="game-scroll-flush"
     >
@@ -268,18 +273,18 @@ export function Racing() {
         ))}
       </nav>
       {guide && (
-        <div className="ad-body ad-guide" key={"guide-" + tab}>
+        <div className="adventure-body adventure-guide" key={"guide-" + tab}>
           <ol>
             {instructions[tab].map((step, index) => (
               <li key={step}>
-                <span className="ad-number">{index + 1}</span>
+                <span className="adventure-number">{index + 1}</span>
                 {step}
               </li>
             ))}
           </ol>
           {tab !== "rank" && (
             <GameButton
-              className="ad-action"
+              className="adventure-action"
               onClick={() => {
                 if (!here) return setSheet("map");
                 useHud.setState({ racePin: pin === tab ? null : tab });
@@ -292,10 +297,10 @@ export function Racing() {
           )}
         </div>
       )}
-      <div className="ad-body" key={tab} hidden={guide}>
-        {error && (
-          <div role="alert" className="ad-error">
-            {error}{" "}
+      <div className="adventure-body" key={tab} hidden={guide}>
+        {(error || boardError) && (
+          <div role="alert" className="adventure-error">
+            {error || boardError}{" "}
             <GameButton
               onClick={() => {
                 setError("");
@@ -307,12 +312,12 @@ export function Racing() {
           </div>
         )}
         {notice && (
-          <p role="status" className="ad-caption">
+          <p role="status" className="adventure-caption">
             {notice}
           </p>
         )}
         {active && (
-          <div className="ad-line ad-live">
+          <div className="adventure-line adventure-live">
             <strong>{race?.status === "open" ? "Tantangan terbuka" : "Balapan berlangsung"}</strong>
             <GameButton
               disabled={busy}
@@ -324,20 +329,22 @@ export function Racing() {
           </div>
         )}
         {race?.status === "finished" && race.mode === tab && (
-          <p className="ad-caption">
+          <p className="adventure-caption">
             {result(race)} · {formatTime(race.elapsed)}{" "}
             {race.other ? ` · Lawan ${formatTime(race.other)}` : ""}
           </p>
         )}
         {(tab === "lap" || drag) && (
           <>
-            <div className="ad-grid">
-              <div className="ad-poster">
-                <span className="ad-tag">{drag ? "400 m · Dua lajur" : "4,3 km · 16 gerbang"}</span>
+            <div className="adventure-grid">
+              <div className="adventure-poster">
+                <span className="adventure-tag">
+                  {drag ? "400 m · Dua lajur" : "4,3 km · 16 gerbang"}
+                </span>
                 {image && <VehicleThumbnail vehicle={vehicle ?? undefined} src={image} alt="" />}
                 <strong>{vehicle ? vehicleName(model) : "Sirkuit Mandalika"}</strong>
               </div>
-              <div className="ad-instructions">
+              <div className="adventure-instructions">
                 <h3>{drag ? "Tantang satu lawan" : "Pacu satu putaran"}</h3>
                 <p>
                   {!here
@@ -363,7 +370,7 @@ export function Racing() {
                   </GameButton>
                 ) : (
                   <GameButton
-                    className="ad-action"
+                    className="adventure-action"
                     disabled={startDisabled}
                     onClick={() => void play(drag ? "open" : "lap")}
                   >
@@ -375,10 +382,10 @@ export function Racing() {
             {drag &&
               board &&
               (!board.offers.length ? (
-                <p className="ad-caption">Belum ada tantangan di channel ini.</p>
+                <p className="adventure-caption">Belum ada tantangan di channel ini.</p>
               ) : (
                 board.offers.map((o) => (
-                  <div className="ad-row" key={o.id}>
+                  <div className="adventure-row" key={o.id}>
                     <Zap />
                     <div>
                       <strong>
@@ -399,7 +406,7 @@ export function Racing() {
         )}
         {tab === "rank" && (
           <>
-            <div className="ad-picks">
+            <div className="adventure-picks">
               {classes.map((c) => (
                 <button key={c} aria-pressed={c === group} onClick={() => setGroup(c)}>
                   {c}
@@ -414,7 +421,7 @@ export function Racing() {
             </div>
             {board && (
               <>
-                <p className="ad-caption">
+                <p className="adventure-caption">
                   Pekan mulai{" "}
                   {new Date(board.week).toLocaleDateString("id-ID", {
                     day: "numeric",
@@ -424,8 +431,8 @@ export function Racing() {
                 </p>
                 {board.leaders.length ? (
                   board.leaders.map((l, i) => (
-                    <div className="ad-row" key={i}>
-                      <span className="ad-number">{i + 1}</span>
+                    <div className="adventure-row" key={i}>
+                      <span className="adventure-number">{i + 1}</span>
                       <strong>{l.name}</strong>
                       <strong>{formatTime(l.time)}</strong>
                     </div>
@@ -439,7 +446,7 @@ export function Racing() {
         )}
         {tab === "meet" && selected && (
           <>
-            <div className="ad-line ad-preview">
+            <div className="adventure-line adventure-preview">
               <GameButton className="game-button-soft" onClick={() => inspect("")}>
                 Kembali
               </GameButton>
@@ -465,7 +472,7 @@ export function Racing() {
         )}
         {tab === "meet" && board && !selected && (
           <>
-            <div className="ad-line ad-live">
+            <div className="adventure-line adventure-live">
               <div>
                 <h3>
                   {registered ? "Mobilmu terdaftar" : reason ? "Belum bisa daftar" : "Siap daftar"}
@@ -483,12 +490,12 @@ export function Racing() {
               </GameButton>
             </div>
             {!board.entries.length && (
-              <p className="ad-caption">Belum ada mobil terdaftar minggu ini.</p>
+              <p className="adventure-caption">Belum ada mobil terdaftar minggu ini.</p>
             )}
             {board.entries.map((e) => (
-              <div key={e.id} className="ad-row ad-entry">
+              <div key={e.id} className="adventure-row adventure-entry">
                 <button
-                  className="ad-car"
+                  className="adventure-car"
                   aria-label={"Lihat 3D " + e.name}
                   onClick={() => inspect(e.id)}
                 >
@@ -513,9 +520,9 @@ export function Racing() {
             ))}
           </>
         )}
-        {!board && !error && <p role="status">Memuat data sirkuit…</p>}
+        {!board && !error && !boardError && <p role="status">Memuat data sirkuit…</p>}
         {!selected && (
-          <button className="ad-reward" onClick={() => setSheet("passport")}>
+          <button className="adventure-reward" onClick={() => setSheet("passport")}>
             <Medal size={18} />
             {tab === "meet"
               ? "3 suara · Favorit Pit"

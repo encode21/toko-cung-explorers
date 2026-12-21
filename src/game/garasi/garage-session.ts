@@ -55,7 +55,9 @@ export class GarageSession {
     this.change("walk");
   }
   board(cars: Parked[], capacity: number) {
-    if (this.phase !== "walk" || !cars[this.near]) return;
+    const car = cars[this.near];
+    if (this.phase !== "walk" || !car) return;
+    if (car.unavailable) return this.change("walk", car.unavailable);
     const p = this.pose.current;
     const path = approachCar(cars, capacity, [p.x, 0, p.z], this.near);
     if (!path) {
@@ -64,9 +66,9 @@ export class GarageSession {
     }
     this.stop();
     this.target = this.near;
-    this.targetId = cars[this.near]!.id;
+    this.targetId = car.id;
     this.path = path;
-    preloadRideAudio(cars[this.near]!.model);
+    preloadRideAudio(car.model);
     this.change("approach");
   }
   async depart(car: Parked) {

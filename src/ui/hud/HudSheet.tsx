@@ -1,4 +1,3 @@
-import { lazy, Suspense } from "react";
 import { CommunityPanel } from "./community/CommunityPanel";
 import { Passport } from "./adventure/Passport";
 import { Racing } from "./adventure/Racing";
@@ -33,6 +32,7 @@ import { CalendarApp } from "./CalendarApp";
 import { WeatherForecastPanel } from "./WeatherForecastPanel";
 import { OjekPanel } from "./OjekPanel";
 import { GarasiPanel } from "./GarasiPanel";
+import GarageRoom from "./GarageRoom";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
 import { ShowroomPanel } from "./ShowroomPanel";
 import { CngBankApp, NotesApp } from "./PhoneMoneyApps";
@@ -47,8 +47,6 @@ import { WarungDecorPanel } from "./WarungDecorPanel";
 import "./daily-panels.css";
 
 import { SecretArchivePanel } from "@/ui/secret/SecretArchivePanel";
-
-const GarageRoom = lazy(() => import("./GarageRoom"));
 
 const TITLES = {
   settings: "Pengaturan Game",
@@ -164,12 +162,7 @@ export function HudSheetHost() {
     );
   if (sheet === "showroom" || sheet === "showroom-gear")
     return <ShowroomPanel key={sheet} gear={sheet === "showroom-gear"} />;
-  if (sheet === "home-garage")
-    return (
-      <Suspense fallback={null}>
-        <GarageRoom />
-      </Suspense>
-    );
+  if (sheet === "home-garage") return <GarageRoom />;
   if (sheet === "garasi")
     return (
       <VehicleCollectionScreen

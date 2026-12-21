@@ -11,7 +11,7 @@ import { DisplayVehicle } from "../garasi/DisplayVehicle";
 import { mobilityNow } from "../mobility/store";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { MX, MZ } from "./model";
-import { meetBays, meetParking, type RaceBoard } from "./racing";
+import { checkedRaceBoard, meetBays, meetParking, type RaceBoard } from "./racing";
 
 type Entry = RaceBoard["entries"][number];
 const width = meetBays.count * meetBays.pitch;
@@ -74,7 +74,7 @@ export function CarMeet() {
           class: "Sport",
           mode: "lap",
         });
-        if (live) setParked(meetParking(board.entries, mobilityNow()));
+        if (live) setParked(meetParking(checkedRaceBoard(board).entries, mobilityNow()));
       } catch {
         // A failed refresh leaves the last display in place and never blocks the track.
       }

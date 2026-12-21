@@ -64,6 +64,46 @@ function device(request, legacy) {
 const first = ["gtr", null, "motor", "cung-raptor"];
 const last = ["motor", "cung-raptor", "gtr", null];
 
+test("an incomplete garage read can retry without overwriting the cached order", async () => {
+  const good = snapshot(2, last);
+  for (const invalid of [
+    { garasi: good.garasi },
+    { ...good, garasi: { owned: null } },
+    { ...good, catalog: { ...good.catalog, car: {} } },
+    { ...good, catalog: { ...good.catalog, showroom: [null] } },
+  ]) {
+    let reads = 0;
+    const d = device(async () => (reads++ ? good : invalid), first);
+    await d.loadGarageParking(4);
+    assert.equal(d.current().data, null);
+    assert.match(d.current().error, /koleksi/);
+    assert.equal(d.current().busy, false);
+    assert.deepEqual(JSON.parse(d.storage.get("tc:garage:order:player")), first);
+    await d.loadGarageParking(4);
+    assert.equal(d.current().error, null);
+    assert.deepEqual(d.current().data.garasi.layout.slots, last);
+  }
+});
+
+test("a newer showroom model keeps its bay, ownership ID and paint without breaking entry", async () => {
+  const future = "cung-next";
+  const order = ["gtr", future, "motor", "cung-raptor"];
+  const data = snapshot(1, order);
+  data.catalog.showroom.push({ id: future, name: "Mobil baru" }, { id: "not-mine" });
+  data.garasi.owned.push({ kind: "showroom", itemId: future });
+  data.garasi.paintByVehicle = { [future]: "rgb-eacdab" };
+  const d = device(async () => data);
+  await d.loadGarageParking(4);
+  const slots = parkingSlots(d.current().data, 4, null, null);
+  assert.deepEqual(parkingIds(slots), order);
+  assert.equal(slots[1].name, "Mobil baru");
+  assert.equal(slots[1].color, "#eacdab");
+  assert.equal(slots[1].model, "car");
+  assert.match(slots[1].unavailable, /Muat ulang/);
+  assert.equal(slots[3].model, "cung-raptor");
+  assert.equal(slots[3].unavailable, undefined);
+});
+
 test("a legacy order migrates once and a fresh login prefers the server over a different local order", async () => {
   let data = snapshot();
   const calls = [];

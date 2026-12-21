@@ -1,6 +1,5 @@
 /** @jsxImportSource @/game/jsx */
 import {
-  Component,
   Suspense,
   useCallback,
   useEffect,
@@ -10,7 +9,6 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
-  type ReactNode,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CarFront, Move, RotateCcw, Wrench, ZoomIn, ZoomOut } from "lucide-react";
@@ -31,6 +29,7 @@ import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { hasIntegratedBikeWheels, hasMotorcycleBody } from "@/game/vehicles/motorcycles";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
 import { VehicleThumbnail } from "./VehicleThumbnail";
+import { VehicleViewBoundary } from "./VehicleViewBoundary";
 import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 
 type View = { yaw: number; pitch: number; zoom: number };
@@ -78,25 +77,6 @@ function cameraOffset(model: PreviewModel | null): [number, number, number] {
   if (model === "cung-raptor") return [7.52, 2.25, 7.95];
   if (model === "truck") return [5.7, 1.72, 7.14];
   return [5.55, 2.59, 6.45];
-}
-
-class PreviewBoundary extends Component<
-  { children: ReactNode; onError: () => void },
-  { unavailable: boolean }
-> {
-  override state = { unavailable: false };
-
-  static getDerivedStateFromError() {
-    return { unavailable: true };
-  }
-
-  override componentDidCatch() {
-    this.props.onError();
-  }
-
-  override render() {
-    return this.state.unavailable ? null : this.props.children;
-  }
 }
 
 function VehicleScene({
@@ -567,7 +547,7 @@ export function ShowroomVehiclePreview({
         ))}
       {!unavailable && (
         <div className="showroom-shop-canvas" aria-hidden="true">
-          <PreviewBoundary onError={onError}>
+          <VehicleViewBoundary onError={onError}>
             <Canvas
               frameloop="demand"
               dpr={[1, 1.5]}
@@ -590,7 +570,7 @@ export function ShowroomVehiclePreview({
                 />
               </Suspense>
             </Canvas>
-          </PreviewBoundary>
+          </VehicleViewBoundary>
         </div>
       )}
       {interactive && (

@@ -75,7 +75,7 @@ export function checkGarageEntry(bay: Bay, gang: number, clear: boolean, occupie
   requestedUntil = 0;
   attemptedCar = car?.id;
   const ticket = beginTravelRequest("Masuk garasi", "", "garasi");
-  // Paint the cover before parking or importing the workshop and its private canvas.
+  // Paint the cover before parking or mounting the private canvas.
   requestAnimationFrame(() =>
     requestAnimationFrame(() => void enterGarage(ticket, bay, gang, car?.id)),
   );
@@ -113,7 +113,7 @@ async function enterGarage(ticket: number, bay: Bay, gang: number, carId?: strin
     // Keep the public avatar just behind the white screen, in range of both exit options.
     useGame.getState().requestTeleport([bay.x + bay.sign * (BAY_FRONT - 0.9), 0.83, bay.z]);
   }
-  // Includes the lazy room import. Only its rendered parking row can finish this ticket.
+  // Only the rendered parking row can finish this ticket.
   waitForTravelRender(ticket, leaveOnFoot);
   useHud.getState().setSheet("home-garage");
   const unsubscribe = useHud.subscribe(({ sheet }) => {

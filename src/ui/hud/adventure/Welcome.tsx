@@ -31,11 +31,11 @@ export function Welcome({ data }: { data: ReturnVisit }) {
   return (
     <GameModal
       title="Selamat datang kembali"
-      className="game-light adventure ad-welcome"
+      className="game-light adventure adventure-welcome"
       onClose={() => setSheet(null)}
-      bodyClassName="ad-body"
+      bodyClassName="adventure-body"
     >
-      <div className="ad-greeting">
+      <div className="adventure-greeting">
         <PhoneAppArtwork kind="passport" />
         <div>
           <h3>Halo, {profile?.displayName}!</h3>
@@ -43,12 +43,12 @@ export function Welcome({ data }: { data: ReturnVisit }) {
         </div>
       </div>
       {sales > 0 && (
-        <button className="ad-row" onClick={() => openWarungPanel("laporan")}>
+        <button className="adventure-row" onClick={() => openWarungPanel("laporan")}>
           <Store /> Penjualan sejak kamu pergi <strong>+{rupiah(sales)}</strong>
         </button>
       )}
       {market && (
-        <div className="ad-row">
+        <div className="adventure-row">
           <ShoppingBasket /> {market.name} / kg{" "}
           <strong>
             {rupiah(market.before)} → {rupiah(market.price)}
@@ -56,25 +56,25 @@ export function Welcome({ data }: { data: ReturnVisit }) {
         </div>
       )}
       {votes > 0 && (
-        <div className="ad-row">
+        <div className="adventure-row">
           <Heart /> Suara baru di Car Meet <strong>+{votes}</strong>
         </div>
       )}
       {missions > 0 && (
-        <div className="ad-row">
+        <div className="adventure-row">
           <Star fill="currentColor" /> Klaim misi sesi lalu <strong>{missions} misi</strong>
         </div>
       )}
       {record && (
-        <div className="ad-row">
+        <div className="adventure-row">
           <Flag /> Rekor sesi lalu · {record.class} <strong>{formatTime(record.elapsed)}</strong>
         </div>
       )}
       {!sales && !market && !votes && !missions && !record && (
-        <p className="ad-caption">Belum ada perubahan sejak sesi terakhir.</p>
+        <p className="adventure-caption">Belum ada perubahan sejak sesi terakhir.</p>
       )}
       <GameButton
-        className="ad-action"
+        className="adventure-action"
         onClick={() => setSheet(claim ? "levels" : record || votes ? "racing" : "passport")}
       >
         {claim

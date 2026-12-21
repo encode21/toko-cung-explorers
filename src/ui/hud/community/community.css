@@ -5,22 +5,22 @@
 .game-panel.community > .game-panel-header {
   background: #248e97;
 }
-.community .ad-picks {
+.community .adventure-picks {
   flex-shrink: 0;
   background: #fbf4e9;
   padding: 6px 12px;
 }
-.community .ad-picks button {
+.community .adventure-picks button {
   flex: 1;
   white-space: nowrap;
 }
-.community .ad-picks b {
+.community .adventure-picks b {
   background: #c44440;
   color: white;
   padding: 1px 6px;
   border-radius: 20px;
 }
-.community .ad-body {
+.community .adventure-body {
   min-height: 0;
   overscroll-behavior: contain;
 }
@@ -125,11 +125,11 @@
   gap: 8px;
   align-content: start;
 }
-.community .bareng-friends > .ad-row {
+.community .bareng-friends > .adventure-row {
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
-.community .bareng-friends .ad-row > :last-child {
+.community .bareng-friends .adventure-row > :last-child {
   max-width: 100%;
 }
 .community .bareng-friend {
@@ -148,7 +148,7 @@
   font-weight: 800;
   color: #397780;
 }
-.community .bareng-convoy .ad-tag {
+.community .bareng-convoy .adventure-tag {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -166,7 +166,7 @@
 .community .convoy-members {
   gap: 7px;
 }
-.community .convoy-members .ad-row {
+.community .convoy-members .adventure-row {
   margin-top: 0;
 }
 .community .convoy-member {
@@ -242,7 +242,7 @@
   color: #285965;
 }
 @media (max-height: 500px) {
-  .community .ad-body {
+  .community .adventure-body {
     padding: 10px 14px;
   }
   .community .bareng-feature {
@@ -289,10 +289,10 @@
   }
 }
 @media (max-width: 640px) {
-  .community .ad-picks button {
+  .community .adventure-picks button {
     padding-inline: 5px;
   }
-  .community .ad-picks svg {
+  .community .adventure-picks svg {
     display: none;
   }
   .community .bareng-grid {

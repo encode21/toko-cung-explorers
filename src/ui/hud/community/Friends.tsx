@@ -82,7 +82,7 @@ export function Friends({
         const travel = i.kind !== "friend" && i.kind !== "club";
         const visiting = visit?.id === i.id;
         return (
-          <div className="ad-row" key={i.id}>
+          <div className="adventure-row" key={i.id}>
             <div>
               <strong>
                 {i.name} · {labels[i.kind]} {i.club}
@@ -164,7 +164,7 @@ export function Friends({
                   confirm("");
                 }}
               >
-                <span className="ad-number">{p.name.charAt(0)}</span>
+                <span className="adventure-number">{p.name.charAt(0)}</span>
                 <strong>{p.name}</strong>
                 <span>{selected === p.id ? "Tutup" : "Ajak"}</span>
               </button>
@@ -224,7 +224,7 @@ export function Friends({
           </form>
           {!data.players.length && <p>Belum ada pemain lain. Cari nama teman dari channel lain.</p>}
           {data.players.map((p) => (
-            <div key={p.id} className="ad-row">
+            <div key={p.id} className="adventure-row">
               <div>
                 <strong>{p.name}</strong>
                 <small>ID {p.id.slice(0, 8)}</small>
@@ -240,7 +240,7 @@ export function Friends({
       </h4>
       {!data.book.length && <p>Salam dari pengunjung rumah dan warungmu akan muncul di sini.</p>}
       {data.book.map((b, i) => (
-        <div className="ad-row" key={i}>
+        <div className="adventure-row" key={i}>
           <div>
             <strong>
               {b.name} · {b.kind === "home" ? "Rumah" : "Warung"}

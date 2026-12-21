@@ -1,4 +1,5 @@
 import type { RideModel, RideVehicle } from "../vehicles/model";
+import { RIDE_MODELS } from "../vehicles/definitions";
 import { vehiclePerformance } from "../vehicles/performance";
 import { isMotorcycle } from "../vehicles/motorcycles";
 import { inMandalika, MX, MZ } from "./model";
@@ -92,6 +93,24 @@ export type RaceBoard = {
     mine: number;
   }[];
 };
+
+// Both the menu and the 3D pit read this response. Reject incomplete data in
+// the request handler, before a render can dereference a missing list or model.
+export function checkedRaceBoard(board: RaceBoard) {
+  if (
+    !board?.week ||
+    !Array.isArray(board.leaders) ||
+    !Array.isArray(board.offers) ||
+    !Array.isArray(board.entries) ||
+    board.leaders.some((leader) => !leader || typeof leader.name !== "string") ||
+    board.offers.some((offer) => !offer?.id) ||
+    board.entries.some((car) => !car?.id || !RIDE_MODELS.includes(car.model))
+  ) {
+    throw new Error("Data balap belum lengkap. Coba muat ulang.");
+  }
+  return board;
+}
+
 // 56 bays between the painted yellow lines in front of the paddock.
 export const meetBays = { count: 56, pitch: 7, z: -24.8, yaw: -1.03, refreshMs: 30000 };
 export function meetParking(entries: RaceBoard["entries"], now: number) {

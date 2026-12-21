@@ -279,6 +279,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **21 Desember 2026** — Panel Balap memakai kelas CSS `adventure-` untuk menghindari konflik dengan filter iklan. Tab tetap terlihat saat isi digulir. Jika respons data balap tidak lengkap, pemain tetap bisa membuka panduan dan memuat ulang data. [Pemeriksaan panel](../scripts/check-adventure-browser.mjs) mencakup akses lewat Handphone tanpa kendaraan dan simulasi filter. [Uji data sirkuit](../tests/racing.test.mjs) mencakup pemain baru dan respons tidak lengkap.
+
+- **21 Desember 2026** — Kode garasi rumah dimuat bersama HUD agar masuk setelah pembaruan game tidak bergantung pada berkas versi lama. Kanvas dan model tetap dibuat saat masuk. Susunan petak menunggu hasil baca terbaru. Jika data koleksi belum lengkap, tombol **Coba lagi** memuat ulang data tanpa menimpa urutan tersimpan. Mobil showroom yang belum dikenali tetap menempati petaknya dengan ID serta cat tersimpan dan baru bisa dipakai setelah game mengenali modelnya. Jika ruang gagal ditampilkan, pemain kembali ke Kampung tanpa memuat ulang sesi. Lihat [uji susunan garasi](../tests/home-garage-layout.test.mjs) dan [uji pemulihan tampilan](../tests/home-garage-arrival.test.mjs).
+
 - **21 Desember 2026** — [Patch Armor dan lapisan cat](../scripts/workshop-protection-laravel.patch) sudah diterapkan di backend Laravel lokal `toko-cung` tanpa migrasi. Seluruh 161 tes Laravel terkait dan 402 tes kendaraan lulus. Rilis backend sebelum klien.
 
 - **21 Desember 2026** — Lecet mengikuti panel dan lengkung spatbor. Bengkel menambahkan Armor serta pilihan Glossy dan Doff untuk semua warna bodi yang didukung. Uji benturan dan material di `tests/vehicle-collision.test.mjs`, `tests/vehicle-scuffs.test.mjs` dan `tests/workshop-paint-models.test.mjs`. Skenario pembelian, pembatalan dan pemasangan ulang tersedia di `scripts/check-venues-browser.mjs`. ID kepemilikan, performa dan batas kecepatan tetap. Build, `npm run check:mobil`, 402 tes kendaraan dan 161 tes backend terisolasi lulus. Playtest dilewati sesuai permintaan.

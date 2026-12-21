@@ -1,6 +1,6 @@
 import type { GarasiSnapshot } from "./store";
 import { bodyPaintColor } from "./paint.ts";
-import { SHOWROOM_MODELS } from "../showroom/models.ts";
+import { isShowroomModel, SHOWROOM_MODELS } from "../showroom/models.ts";
 import type { VehicleTuning } from "../vehicles/tuning";
 import { vehicleThumbnail } from "../vehicles/thumbnails.ts";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "../vehicles/definitions.ts";
@@ -16,6 +16,7 @@ export type GarageVehicle = {
   tuning?: VehicleTuning | undefined;
   image?: string | undefined;
   description?: string | undefined;
+  unavailable?: string;
 };
 
 const motorcycles = Object.keys(MOTORCYCLES).filter(isMotorcycle);
@@ -73,15 +74,30 @@ export function ownedVehicles(snapshot: GarasiSnapshot): GarageVehicle[] {
     })),
     ...(catalog.showroom ?? [])
       .filter(({ id }) => owns("showroom", id))
-      .map(({ id, blurb }) => ({
-        id,
-        model: id,
-        name: SHOWROOM_MODELS[id].name,
-        ...finish(id, SHOWROOM_MODELS[id].color),
-        category: SHOWROOM_MODELS[id].category,
-        image: vehicleThumbnail(id),
-        description: blurb,
-      })),
+      .map(({ id, name, color, blurb }): GarageVehicle => {
+        // A newer catalog can reach a still-open session. Keep the real ID in
+        // layout saves, but never send a placeholder to the driving simulation.
+        if (!isShowroomModel(id)) {
+          return {
+            id,
+            model: "car",
+            name: name || "Kendaraan baru",
+            category: "Showroom",
+            ...finish(id, color || "#777777"),
+            unavailable: "Muat ulang game untuk memakai kendaraan ini.",
+          };
+        }
+        const spec = SHOWROOM_MODELS[id];
+        return {
+          id,
+          model: id,
+          name: spec.name,
+          ...finish(id, spec.color),
+          category: spec.category,
+          image: vehicleThumbnail(id),
+          description: blurb,
+        };
+      }),
   ];
 }
 

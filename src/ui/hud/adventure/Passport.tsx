@@ -102,7 +102,7 @@ export function Passport({ levels }: { levels: boolean }) {
   const available = data?.levels.filter((l) => l.level <= data.level && !l.claimed).length;
   const equip = (code: string, label: string) => (
     <GameButton
-      className="ad-action"
+      className="adventure-action"
       disabled={busy}
       onClick={() => void send({ action: "equip", code: data?.equipped === label ? "none" : code })}
     >
@@ -118,7 +118,7 @@ export function Passport({ levels }: { levels: boolean }) {
   return (
     <GameModal
       title={levels ? "Hadiah level" : "Paspor Petualangan"}
-      className={"game-light adventure " + (levels ? "ad-levels" : "ad-passport")}
+      className={"game-light adventure " + (levels ? "adventure-levels" : "adventure-passport")}
       headerAccessory={
         <GameButton onClick={() => setSheet(levels ? "passport" : "levels")}>
           {levels ? (
@@ -133,10 +133,10 @@ export function Passport({ levels }: { levels: boolean }) {
         </GameButton>
       }
       onClose={() => setSheet(null)}
-      bodyClassName="ad-body"
+      bodyClassName="adventure-body"
     >
       {error && (
-        <div role="alert" className="ad-error">
+        <div role="alert" className="adventure-error">
           {error}{" "}
           <GameButton disabled={busy} onClick={() => void send({ action: "read" })}>
             Muat ulang
@@ -145,8 +145,8 @@ export function Passport({ levels }: { levels: boolean }) {
       )}
       {!data && !error && <p role="status">Membuka paspor…</p>}
       {data && stamp && !levels && (
-        <div className="ad-spread">
-          <div className="ad-stamps">
+        <div className="adventure-spread">
+          <div className="adventure-stamps">
             {data.stamps.map((s, i) => {
               const Icon = icons[s.code],
                 earned = s.count >= s.target;
@@ -158,7 +158,7 @@ export function Passport({ levels }: { levels: boolean }) {
                   data-earned={earned}
                   onClick={() => select(i)}
                 >
-                  <span className="ad-seal">
+                  <span className="adventure-seal">
                     <Icon aria-hidden />
                     {earned && <Check aria-label="Terkumpul" />}
                   </span>
@@ -167,8 +167,8 @@ export function Passport({ levels }: { levels: boolean }) {
               );
             })}
           </div>
-          <section className="ad-stamp-info">
-            <strong className="ad-tag">
+          <section className="adventure-stamp-info">
+            <strong className="adventure-tag">
               {total} / {data.stamps.length} stempel
             </strong>
             <h3>{stamp.name}</h3>
@@ -178,13 +178,13 @@ export function Passport({ levels }: { levels: boolean }) {
               value={Math.min(stamp.count, stamp.target)}
               max={stamp.target}
             />
-            <div className="ad-line">
+            <div className="adventure-line">
               <span>{stamp.count >= stamp.target ? "Terkumpul" : "Progres"}</span>
               <strong>
                 {Math.min(stamp.count, stamp.target)} / {stamp.target}
               </strong>
             </div>
-            <div className="ad-prize">
+            <div className="adventure-prize">
               <Award size={24} />
               <strong>{stamp.badge}</strong>
             </div>
@@ -192,7 +192,7 @@ export function Passport({ levels }: { levels: boolean }) {
               equip(stamp.code, stamp.badge)
             ) : (
               <GameButton
-                className="ad-action"
+                className="adventure-action"
                 onClick={() =>
                   setSheet(["lap", "drag", "meet"].includes(stamp.code) ? "racing" : "map")
                 }
@@ -205,8 +205,8 @@ export function Passport({ levels }: { levels: boolean }) {
       )}
       {levels && data && (
         <>
-          <div className="ad-level-hero">
-            <div className="ad-medal">
+          <div className="adventure-level-hero">
+            <div className="adventure-medal">
               <span>LV</span>
               {data.level}
             </div>
@@ -227,11 +227,11 @@ export function Passport({ levels }: { levels: boolean }) {
               </p>
             </div>
           </div>
-          <p className="ad-caption" role="status">
+          <p className="adventure-caption" role="status">
             {receipt ? `Hadiah level ${receipt} diterima di ` : "Hadiah masuk ke "}
             {data.savings ? "Tabungan" : "Kas usaha"}. Pamerkan lencana di atas avatar.
           </p>
-          <div className="ad-level-list">
+          <div className="adventure-level-list">
             {[...data.levels]
               .sort(
                 (a, b) =>
@@ -241,15 +241,15 @@ export function Passport({ levels }: { levels: boolean }) {
               .map((l) => (
                 <div
                   key={l.level}
-                  className="ad-row"
+                  className="adventure-row"
                   data-ready={l.level <= data.level && !l.claimed}
                 >
-                  <span className="ad-number">{l.level}</span>
+                  <span className="adventure-number">{l.level}</span>
                   <div>
                     <strong>{l.title}</strong>
                     <small>{number(l.xp)} XP</small>
                   </div>
-                  <strong className="ad-money">
+                  <strong className="adventure-money">
                     {l.claimed ? (
                       <>
                         <Check size={17} />

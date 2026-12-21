@@ -3,6 +3,47 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { act, createRoot } from "@react-three/fiber";
 import { GarageArrival, GarageVehicleAsset } from "../src/game/garasi/GarageArrival.tsx";
+import { VehicleViewBoundary } from "../src/ui/hud/VehicleViewBoundary.tsx";
+
+test("a failed garage view recovers locally and the next visit can render", async (t) => {
+  const failure = new Error("canvas unavailable");
+  const log = console.error;
+  t.mock.method(console, "error", (...args) => {
+    if (args[0] !== failure) log(...args);
+  });
+  const root = createRoot({ width: 844, height: 390 });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    await root.configure({
+      frameloop: "never",
+      gl: { setSize() {}, setPixelRatio() {}, render() {} },
+    });
+    const errors = [];
+    const visit = (child) =>
+      createElement(VehicleViewBoundary, { onError: (error) => errors.push(error) }, child);
+    function FailedCanvas() {
+      throw failure;
+    }
+    await act(async () => root.render(visit(createElement(FailedCanvas))));
+    assert.deepEqual(errors, [failure]);
+    await act(async () => root.render(null));
+    let arrived = false;
+    let state;
+    const onReady = () => {
+      arrived = true;
+    };
+    await act(async () => {
+      state = root.render(visit(createElement(GarageArrival, { cars: [], onReady }))).getState();
+    });
+    const { scene, gl, camera } = state;
+    scene.onAfterRender(gl, scene, camera);
+    assert.equal(arrived, true);
+    assert.equal(errors.length, 1);
+  } finally {
+    await act(async () => root.unmount());
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
 
 test("the first garage frame waits for the current models and parts, including a slow bay", async () => {
   const root = createRoot({ width: 844, height: 390 });

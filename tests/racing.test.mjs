@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { circuit, rejoinPoint } from "../src/game/mandalika/track.ts";
 import {
+  checkedRaceBoard,
   raceClass,
   replay,
   gridGuide,
@@ -17,6 +18,30 @@ import {
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
+
+test("the racing board accepts a new player and rejects partial responses before render", () => {
+  const empty = {
+    week: "2026-12-21",
+    best: null,
+    vote: null,
+    entries: [],
+    offers: [],
+    leaders: [],
+  };
+  assert.equal(checkedRaceBoard(empty), empty);
+  const entry = { id: "one", name: "Ayu", model: "cung-supra", color: "#b51d28" };
+  assert.deepEqual(checkedRaceBoard({ ...empty, entries: [entry] }).entries, [entry]);
+  for (const bad of [
+    null,
+    {},
+    { ...empty, offers: null },
+    { ...empty, leaders: {} },
+    { ...empty, entries: [null] },
+    { ...empty, entries: [{ ...entry, model: "unknown" }] },
+  ]) {
+    assert.throws(() => checkedRaceBoard(bad), /Data balap belum lengkap/);
+  }
+});
 
 test("a lap recovery points to the last legal segment, never past a gate or across the finish", () => {
   for (const position of [0, 604.68, 965, 1074.9]) {

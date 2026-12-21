@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Canvas } from "@react-three/fiber";
 import { CarFront, ChevronsRight, Pencil, Bike } from "lucide-react";
 import { useGang } from "@/game/gang/store";
@@ -14,6 +14,10 @@ import { GarageSession, type Phase } from "@/game/garasi/garage-session";
 import { isMotorcycle } from "@/game/vehicles/motorcycles";
 import { GarageFleet } from "./GarageFleet";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
+import { VehicleViewBoundary } from "./VehicleViewBoundary";
+import { useGame } from "@/state/game-store";
+import { useHud } from "@/state/hud-store";
+import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { useProfile } from "@/identity/profile-store";
 import { finishTravelRequest, useLoader } from "./travel-loader";
 import { PhoneBusinessArtwork } from "./PhoneBusinessArtwork";
@@ -57,7 +61,28 @@ function GarageStick({ session }: { session: GarageSession }) {
   );
 }
 
+function garageFailed(error: Error) {
+  // Several canvas effects can fail during a single mount.
+  if (useHud.getState().sheet !== "home-garage") return;
+  leaveOnFoot();
+  useGame.getState().setToast("Garasi gagal dimuat. Coba masuk lagi.");
+  console.error("[home-garage]", error);
+  reportLovableError(error, { boundary: "home-garage" });
+}
+
+// Load the room code with the HUD. A new deployment can retire old asset URLs
+// during a long session. The private canvas and models still mount only on entry.
 export default function GarageRoom() {
+  return (
+    <VehicleViewBoundary onError={garageFailed}>
+      <Suspense fallback={null}>
+        <GarageInterior />
+      </Suspense>
+    </VehicleViewBoundary>
+  );
+}
+
+function GarageInterior() {
   const owner = useProfile(
     (s) => s.profile?.username?.trim() || s.profile?.displayName?.trim() || "Saya",
   );
@@ -81,9 +106,10 @@ export default function GarageRoom() {
   });
   const [session] = useState(() => new GarageSession(update));
   const drag = useRef(0);
+  // Ignore the phone's cached collection until the current parking row arrives.
   const slots = useMemo(
     () =>
-      data
+      readDone && data
         ? parkingSlots(
             data,
             capacity,
@@ -91,13 +117,9 @@ export default function GarageRoom() {
             parkingDraft ?? (data.garasi.layout ? null : localParking),
           )
         : [],
-    [data, capacity, initialFeature, parkingDraft, localParking],
+    [readDone, data, capacity, initialFeature, parkingDraft, localParking],
   );
-  // Avoid starting downloads for a cached layout while the current parking row is in flight.
-  const cars = useMemo(
-    () => (readDone ? parkRow(slots, capacity) : []),
-    [readDone, slots, capacity],
-  );
+  const cars = useMemo(() => parkRow(slots, capacity), [slots, capacity]);
   const walking = phase === "walk";
   const interactive = walking && !loading;
   const car = cars[near];

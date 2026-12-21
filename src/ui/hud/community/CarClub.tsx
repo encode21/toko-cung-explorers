@@ -123,7 +123,7 @@ export function CarClub({ club, run }: { club: Club | null; run: Run }) {
   return (
     <div className="bareng-grid">
       <section className="bareng-feature bareng-convoy">
-        <span className="ad-tag">
+        <span className="adventure-tag">
           <Flag size={14} /> Keliling Jakarta ·{" "}
           {ride ? ride.room.replace("CHANNEL-", "Channel ") : "20 menit"}
         </span>
@@ -199,7 +199,7 @@ export function CarClub({ club, run }: { club: Club | null; run: Run }) {
           {club.members.length} anggota{ride && ` · ${ride.count} ikut konvoi`}
         </p>
         {club.members.map((m, i) => (
-          <div className="ad-row" key={i}>
+          <div className="adventure-row" key={i}>
             <div>
               <strong>{m.mine ? "Kamu" : m.name}</strong>
               {ride && m.leader && <small>Ketua</small>}
