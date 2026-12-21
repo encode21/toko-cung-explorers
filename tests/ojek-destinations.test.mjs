@@ -29,7 +29,7 @@ const config = JSON.parse(
   ),
 );
 
-test("every ojek stop is accessible and each pickup has a 100–200 m destination", () => {
+test("every ojek stop is accessible and each pickup has a destination within the NPC trip range", () => {
   for (const spot of config.spots) {
     assert.ok(
       !BUILDING_LOTS.some((lot) => contains(buildingBounds(lot), spot)) &&
