@@ -8,6 +8,7 @@ import type { Group } from "three";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { useRenderBudget, selectBudgetLow } from "@/game/engine/AdaptiveQuality";
 import { turnToward } from "@/game/npc/behavior";
+import { NpcLabel } from "@/game/world/NpcLabel";
 import { LodAvatar } from "@/game/npc/LodAvatar";
 import { Barks } from "@/game/npc/NpcBarks";
 import { useGame } from "@/state/game-store";
@@ -27,12 +28,13 @@ function Resident({
   // Talkable ("Bicara" → scripted chat): the interactable needs the world position, the group is gang-local.
   const talk = useRef<Group>(new ThreeGroup());
   const script = NPC_SCRIPTS[`gang-${r.id}`];
+  const avatar = script?.avatar ?? r.avatar;
   useMovingInteractable(talk, {
     id: `gang-${r.id}`,
     label: script ? `${script.name} · ${script.role}` : "Warga",
     persona: "",
     role: "warga",
-    avatarId: r.avatar,
+    avatarId: avatar,
   });
   const animation = useRef<AvatarAnimation | undefined>(r.activity);
   const speed = useRef(0);
@@ -65,7 +67,8 @@ function Resident({
       rotation-y={r.yaw}
       scale={r.scale}
     >
-      <LodAvatar lodId={`gang:${r.id}`} avatarId={r.avatar} animation={animation} speed={speed} />
+      <LodAvatar lodId={`gang:${r.id}`} avatarId={avatar} animation={animation} speed={speed} />
+      {r.id === "neighbor-c" && script && <NpcLabel text={script.name} />}
       {r.basket && (
         <group position={[0, 0.55, 0.65]}>
           <mesh>

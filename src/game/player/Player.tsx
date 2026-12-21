@@ -182,7 +182,7 @@ import { mountainOutfitAvatar } from "@/game/mountain/outfits";
 import { Flashlight } from "@/game/mountain/Flashlight";
 import { fly } from "@/game/mountain/flights";
 import { landHelicopter, useMountain } from "@/game/mountain/store";
-import { warungOrigin, warungSlotAt } from "@/game/warung/model";
+import { carryingCarton, warungOrigin, warungSlotAt } from "@/game/warung/model";
 import { exitWarung, useWarung } from "@/game/warung/store";
 import { WALL_H } from "@/game/warung/room-parts";
 import {
@@ -846,7 +846,8 @@ export function Player() {
         vz: social.vz,
         vy: social.vy,
         kind: "car",
-        recovered: false,
+        // Player hits keep floor contacts. Get up where we land, even outside the old town.
+        recovered: social.source !== "traffic",
       };
       useGame.getState().setSitting(false);
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0]));
@@ -2155,9 +2156,7 @@ export function Player() {
                   : undefined;
     if (!avatarAnimation.current && !recovering) {
       const mission = useMissions.getState().session.active;
-      const kulakanBoxes = useWarung
-        .getState()
-        .data?.shipments?.some((x) => x.status === "CARRYING");
+      const kulakanBoxes = carryingCarton(useWarung.getState().data);
       if (mission?.carrying || kulakanBoxes) avatarAnimation.current = "CarryBox";
       else if (easyJobAnimation()) avatarAnimation.current = easyJobAnimation();
       else if (mission?.lastActionAt && Date.now() - mission.lastActionAt < 700)

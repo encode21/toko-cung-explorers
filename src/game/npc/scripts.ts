@@ -1,3 +1,4 @@
+import { STORIES } from "./stories";
 import { create } from "zustand";
 
 /**
@@ -29,6 +30,7 @@ const s = (
 });
 
 export const NPC_SCRIPTS: Record<string, NpcScript> = {
+  ...STORIES,
   // City
   "npc-ko-asu": s(
     "Ko Asu",
@@ -68,19 +70,6 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
       ["Sampai jumpa, Ko", "Siap! Semoga laris manis hari ini."],
     ],
   ),
-  "npc-shopper-1": s(
-    "Bu Sari",
-    "Ibu belanja sayur",
-    [
-      "Aduh, harga cabai naik lagi. Warung kamu jual cabai nggak?",
-      "Saya tiap pagi ke pasar dulu, baru ke Toko Cung. Kebiasaan dari muda.",
-    ],
-    [
-      ["Nanti saya stok, Bu", "Nah gitu! Ibu-ibu sini pasti mampir ke warungmu."],
-      ["Di pasar lebih murah, Bu?", "Kadang. Tapi di Toko Cung nggak usah nawar, hemat tenaga."],
-      ["Semangat belanjanya, Bu", "Makasih, Nak. Jangan lupa makan sayur ya."],
-    ],
-  ),
   "npc-shopper-2": s(
     "Mas Dedi",
     "Pembeli rantau",
@@ -92,22 +81,6 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
       ["Coba nabung dikit, Mas", "Iya ya… mulai besok deh. Eh, besoknya kapan ya, hehe."],
       ["Mi goreng lah, Mas!", "Setuju! Pakai telur, nikmat dunia."],
       ["Mampir warung saya, Mas", "Boleh! Asal ada kopi sachet, saya pelanggan tetap."],
-    ],
-  ),
-  "npc-shopper-3": s(
-    "Mbak Ayu",
-    "Pemburu promo",
-    [
-      "Psst… promo minggu ini beli dua gratis satu. Jangan bilang-bilang!",
-      "Saya hafal semua jadwal diskon kota ini.",
-    ],
-    [
-      [
-        "Wah, bagi info dong, Mbak",
-        "Pantau Toko Grosir tiap pagi. Harga kulakan paling murah jam segitu.",
-      ],
-      ["Diskon terus, kapan untungnya?", "Hehe, untung buat saya, Kak."],
-      ["Mbak cocok jadi sales", "Udah pernah! Dulu SPG susu, makanya jago."],
     ],
   ),
   "npc-cashier": s(
@@ -151,21 +124,8 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
     ],
     [
       ["Makan dulu, Kang", "Iya, nanti mampir warungmu, beli roti."],
-      ["Paketnya ke mana aja?", "Ke warung-warung gang. Kalau warungmu belanja, saya yang antar!"],
+      ["Paketnya ke mana aja?", "Ke warung-warung gang. Kalau kulakan di toko, tim sopir yang antar."],
       ["Hati-hati di jalan", "Siap, makasih!"],
-    ],
-  ),
-  "npc-pedestrian-1": s(
-    "Mas Ucup",
-    "Tukang galon",
-    ["Galon, galon! Air isi ulang, Kak?", "Galon kosong di warungmu udah numpuk belum?"],
-    [
-      ["Berapa sekali antar, Mas?", "Buat warung, saya kasih harga langganan."],
-      [
-        "Berat nggak tiap hari angkat galon?",
-        "Lumayan buat olahraga. Badan saya jadi kuat begini.",
-      ],
-      ["Nanti saya pesan", "Siap, panggil aja Mas Ucup!"],
     ],
   ),
   "npc-pedestrian-2": s(
@@ -249,43 +209,17 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
       ["Makasih, Pak Joni", "Sama-sama. Hati-hati pulang."],
     ],
   ),
-  "npc-visitor-west": s(
-    "Bu Lina",
-    "Pengunjung",
-    [
-      "Saya dari Bekasi, sengaja ke sini karena katanya grosirnya murah.",
-      "Anak saya minta dibelikan es krim. Ada yang jual dekat sini?",
-    ],
-    [
-      ["Warung saya jual es krim, Bu", "Wah, nanti saya mampir!"],
-      ["Jauh juga dari Bekasi, Bu", "Demi hemat, Nak. Ibu-ibu mah gitu."],
-      ["Selamat belanja, Bu", "Makasih, Nak."],
-    ],
-  ),
   "npc-visitor-south": s(
     "Mas Rizky",
     "Tukang ngopi",
     [
-      "Kopi sachet terbaik itu yang diseduh pakai air galon Mas Ucup.",
+      "Dulu Ucup antar galon ke sini. Sekarang tiap truknya lewat, dia melambai.",
       "Pagi belum ngopi, rasanya belum hidup.",
     ],
     [
       ["Saya jual kopi sachet, Mas", "Nah, langganan deh saya."],
       ["Kopi apa favoritnya?", "Yang ada gula arennya. Mantap."],
       ["Jangan kebanyakan kopi, Mas", "Hehe, iya, nanti jantungan."],
-    ],
-  ),
-  "npc-visitor-window": s(
-    "Mbak Dewi",
-    "Pengunjung",
-    [
-      "Saya lagi lihat-lihat etalase. Cuci mata aja.",
-      "Kalau punya modal, saya mau buka warung kayak kamu.",
-    ],
-    [
-      ["Mulai kecil aja, Mbak", "Iya ya. Modal kecil, yang penting konsisten."],
-      ["Mau saya ajarin?", "Serius? Nanti saya mampir tanya-tanya!"],
-      ["Cuci mata gratis kan, Mbak", "Hahaha, betul!"],
     ],
   ),
   "npc-courier-waiting": s(
@@ -469,17 +403,6 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
       ["Hati-hati banjir, Mang", "Iya, gerobak Mang udah kebal banjir, hehe."],
     ],
     { avatar: "npc-courier" },
-  ),
-  "gang-neighbor-c": s(
-    "Bu Endah",
-    "Penjahit",
-    ["Ibu lagi jahit baju seragam anak-anak gang.", "Kalau bajumu robek, bawa ke Ibu ya."],
-    [
-      ["Berapa ongkos jahitnya, Bu?", "Buat tetangga, bayar pakai senyum aja."],
-      ["Ibu jahit dari kapan?", "Dari gadis. Mesin jahit ini warisan nenek."],
-      ["Makasih, Bu Endah", "Sama-sama, Nak."],
-    ],
-    { avatar: "npc-shopper-1" },
   ),
   "gang-passer-a": s(
     "Kang Dadang",

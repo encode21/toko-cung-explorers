@@ -168,7 +168,9 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Kerusakan dan Bengkel Jaya
 
-[Kerusakan](../src/game/vehicles/collision.ts) mengikuti kecepatan relatif tegak lurus permukaan. Saat bergesekan menyamping, kendaraan yang melaju minimal 18 km/j hanya mendapat lecet. Benda yang dapat roboh menyerap sebagian benturan. Kontak dengan pejalan kaki paling jauh meninggalkan goresan ringan.
+[Kerusakan](../src/game/vehicles/collision.ts) mengikuti kecepatan relatif tegak lurus permukaan. Saat bergesekan menyamping, kendaraan yang melaju minimal 18 km/j hanya mendapat lecet. Benda yang dapat roboh menyerap sebagian benturan. Kontak dengan NPC pejalan kaki paling jauh meninggalkan goresan ringan.
+
+Menabrak pemain yang berjalan kaki tidak merusak kendaraan. Di atas 1,5 m/detik, pemain terpental mengikuti arah laju, termasuk saat kendaraan mundur, lalu bangun di tempat mendarat. Klien pemain yang tertabrak memeriksa lintasan bodi kendaraan terhadap tubuhnya sendiri. Perpindahan lokasi seketika tidak dihitung sebagai benturan. Tembok dan kendaraan lain tetap dapat merusak bodi.
 
 | Kecepatan benturan | Efek pada bodi |
 |:--|:--|
@@ -272,6 +274,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **21 Desember 2026** — Truk kulakan berangkat dari Toko Cung, menuju kavling kota atau Kampung lalu pulang. Setiap channel punya tiga tim dan kru cadangan. Saat truk terhalang, stok tetap mengikuti jadwal server. Truk pemasok di halaman belakang diparkir sejajar Jalan Gudang agar jalur truk kulakan bebas. Uji rute, kru dan posisi dus ada di `tests/cung-crew.test.mjs`. Jalankan ulang `node --import tsx scripts/kulakan-routes.mjs > ../toko-cung/config/world-kulakan.php` saat geometri rute berubah.
+
+- **21 Desember 2026** — Panah dan minimap mengikuti lajur saat lurus dan belok kiri di persimpangan. Pemain yang dipukul atau tertabrak kendaraan pemain lain bangun tanpa dipindah ke trotoar. Uji simpang Jalan Kampung–Jalan Utama, benturan dan pukulan lulus di `tests/jakarta-driving.test.mjs`, `tests/vehicle-scene-handoff.test.mjs` dan `tests/social-gang.test.mjs`. Uji dua pemain di Chrome lokal menunjukkan pengemudi melihat pemain jatuh dan bangun tanpa kerusakan mobil.
 
 - **21 Desember 2026** — Bus dari Gang Kampung dan Halte Gerbang tetap di lajur kiri saat menunggu belok ke Pasar. Bus mengikuti lampu Jalan Utama di zebra Barat dan memberi ruang bagi mobil yang sedang keluar dari simpang. Bus kota dan tiga koridor TransJakarta mulai mengerem sebelum tikungan. Jadwal penumpang tetap, bus tambahan ketiga bergeser tiga detik agar tidak berpapasan di tikungan Gerbang. Uji melalui `tests/bus-junction.test.mjs`, `tests/bus-fleet.test.mjs` dan `tests/jakarta-driving.test.mjs`.
 

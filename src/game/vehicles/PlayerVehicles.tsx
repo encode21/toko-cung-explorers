@@ -19,7 +19,13 @@ import { rampHeightAt } from "@/game/world/jakarta";
 import { useEffect, useMemo, useRef } from "react";
 import { servicePose, useWorkshop } from "./workshop";
 import { useFrame } from "@react-three/fiber";
-import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
+import {
+  CuboidCollider,
+  interactionGroups,
+  RigidBody,
+  useRapier,
+  type RapierRigidBody,
+} from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
 import { bikeFall, bikeLandings, fallenBikeRoll, THROW_SPEED } from "./bike-fall";
 import { contactMotion, crashTimeScale, dentAt, HARD_IMPACT, MIN_IMPACT } from "./collision";
@@ -39,6 +45,7 @@ import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
 import { createNearbyEngines } from "@/game/audio/nearby-engines";
 import { ImpactBurst, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
 import { npcKnockPower } from "@/game/traffic/npc-impact";
+import { queueSocialHit } from "@/game/social/social-actions";
 import {
   advanceRide,
   bikeModel,
@@ -453,7 +460,7 @@ function ParkedVehicle({
               | undefined;
             return (
               data?.rideId !== v.id &&
-              data?.playerConnection !== connectionId &&
+              data?.playerConnection === undefined &&
               !data?.rampDeck &&
               // Walkers stop at the sea. Vehicles go over the edge.
               !data?.worldBounds &&
@@ -738,6 +745,9 @@ function ParkedVehicle({
       const snapDistance = Math.max(8, Math.abs(target.speed) * 0.2);
       const alpha =
         Math.hypot(target.x - p.x, target.z - p.z) > snapDistance ? 1 : 1 - Math.exp(-14 * dt);
+      const startX = p.x,
+        startY = p.y,
+        startZ = p.z;
       p.x += (target.x - p.x) * alpha;
       p.y += (target.y - p.y) * alpha;
       p.z += (target.z - p.z) * alpha;
@@ -757,6 +767,38 @@ function ParkedVehicle({
         if (remoteAir) rocks = null;
       } else if (visible) p.y = roadHeight(p.x, p.z, p.y) ?? p.y;
       // A stop from 340 km/h drops just over 5 m/s per 10 Hz packet. Ignore coast and teleports.
+      // The pedestrian's client sweeps the visible car against its own live capsule.
+      // A scene snap is not travel, and a rider cannot be hit through their vehicle.
+      const speed = Math.abs(target.speed);
+      if (visible && alpha < 1 && speed > 1.5 && seatedDriver(v) && !ownVehicle()) {
+        const step = { x: p.x - startX, y: p.y - startY, z: p.z - startZ };
+        rotation.set(0, Math.sin(p.yaw / 2), 0, Math.cos(p.yaw / 2));
+        const contact = world.castShape(
+          { x: startX, y: startY + bounds.centerY, z: startZ },
+          rotation,
+          step,
+          shape,
+          0.04,
+          1,
+          false,
+          rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+          undefined,
+          undefined,
+          rb,
+          (c) =>
+            (c.parent()?.userData as { playerConnection?: string })?.playerConnection ===
+            connectionId,
+        );
+        if (contact) {
+          const force = Math.sign(target.speed) * Math.min(14, 3 + speed * 0.65);
+          queueSocialHit(
+            Math.sin(p.yaw) * force,
+            Math.cos(p.yaw) * force,
+            Math.min(6.5, 2.1 + speed * 0.23),
+            "ride",
+          );
+        }
+      }
       const drop = Math.abs(p.speed) - Math.abs(target.speed);
       remoteBrake.current =
         alpha === 1 || drop < 0 || Math.abs(target.speed) < 0.1
@@ -974,7 +1016,11 @@ function ParkedVehicle({
         userData={{ rideId: v.id }}
         name={`ride-${v.id}`}
       >
-        <CuboidCollider args={bounds.half} position={[0, bounds.centerY, 0]} />
+        <CuboidCollider
+          args={bounds.half}
+          position={[0, bounds.centerY, 0]}
+          collisionGroups={interactionGroups(2, [1])}
+        />
       </RigidBody>
       <group
         ref={visual}

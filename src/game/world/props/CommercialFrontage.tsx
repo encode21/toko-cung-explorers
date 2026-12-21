@@ -36,7 +36,7 @@ function StagedVehicleProp({ vehicle }: { vehicle: StagedVehicle }) {
   });
 
   return (
-    <group name={vehicle.id} position={vehicle.p}>
+    <group name={vehicle.id} position={vehicle.p} rotation-y={vehicle.parallel ? Math.PI / 2 : 0}>
       <group ref={visualRef}>
         <Fixture
           {...(vehicle.assetUrl ? { assetUrl: vehicle.assetUrl } : {})}

@@ -46,6 +46,8 @@ function vehicleThumbnailRevisions() {
 export default defineConfig({
   vite: {
     plugins: [serverEnvFromDotenv()],
+    // Prebundle the dialogue with the renderer so a late import cannot load a second React URL.
+    optimizeDeps: { include: ["@radix-ui/react-dialog", "lucide-react"] },
     define: { __VEHICLE_THUMBNAIL_REVISIONS__: JSON.stringify(vehicleThumbnailRevisions()) },
   },
   tanstackStart: {

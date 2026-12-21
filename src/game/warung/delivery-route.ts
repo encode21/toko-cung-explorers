@@ -1,3 +1,5 @@
+import { roadRoute } from "../navigation/roads.ts";
+import { WARUNG_LOTS, lotFront } from "./lots.ts";
 import { smoothRoadPath } from "../world/road-path.ts";
 import { pathLength, sampleRide } from "../world/bus-motion.ts";
 import type { RidePoint } from "../world/bus-routes";
@@ -5,6 +7,10 @@ import type { RidePoint } from "../world/bus-routes";
 export type DeliveryTrip = {
   id: number;
   warungId: number;
+  channel?: string;
+  team?: number | null;
+  lot?: number | null;
+  unloadMs?: number;
   gang: number;
   house: number;
   departAt: number;
@@ -56,12 +62,67 @@ export function deliveryRoute(house: number, spacing = 24, houses = 10, slot = 0
     gangOut,
     gangBack,
     stop,
+    stopYaw: 0,
     door,
     outLength: pathLength(cityOut) + pathLength(gangOut),
     backLength: pathLength(gangBack) + pathLength(cityBack),
   };
 }
 export type DeliveryRoute = ReturnType<typeof deliveryRoute>;
+/** Infill lots open onto two footpaths. Drop at the mouth rather than cutting through a house. */
+export function cityDeliveryRoute(lotIndex: number, slot = 0): DeliveryRoute {
+  const lot = WARUNG_LOTS[lotIndex]!;
+  const [x, z] = lotFront(lot, 1.2);
+  const door = { x, z };
+  const curb = lot.id.startsWith("infill-west")
+    ? { x, z: z < 20 ? 15.2 : 24.8 }
+    : lot.id.startsWith("infill-north")
+      ? { x: -28.4, z }
+      : door;
+  const road = roadRoute({ x: 23.6, z: DELIVERY_DEPOT.z, yaw: 0 }, curb);
+  const end = road.at(-1)!;
+  const home = roadRoute(end, DELIVERY_DEPOT);
+  const out = smoothRoadPath([DELIVERY_DEPOT, { x: DELIVERY_DEPOT.x, z: 10.5 }, ...road.slice(1)]);
+  const distance = pathLength(out) - slot * TRUCK_SLOT_GAP;
+  const { x: sx, z: sz, yaw } = sampleRide(out, distance);
+  const stop = { x: sx, z: sz };
+  // Split the approach at the parking slot. The return continues down the same lane.
+  let split = 1,
+    along = 0;
+  while (split < out.length) {
+    const a = out[split - 1]!,
+      b = out[split]!;
+    along += Math.hypot(b.x - a.x, b.z - a.z);
+    if (along >= distance - 0.001) break;
+    split++;
+  }
+  const cityOut = [...out.slice(0, split), stop];
+  const cityBack = [
+    stop,
+    ...out.slice(slot ? split : out.length),
+    ...smoothRoadPath(home).slice(1),
+  ];
+  return {
+    cityOut,
+    cityBack,
+    gangOut: [],
+    gangBack: [],
+    stop,
+    stopYaw: yaw,
+    door,
+    outLength: pathLength(cityOut),
+    backLength: pathLength(cityBack),
+  };
+}
+
+export function activeTrips(trips: DeliveryTrip[], channel: string | undefined, now: number) {
+  const unique = new Map<number, DeliveryTrip>();
+  for (const t of trips)
+    if ((!t.channel || t.channel === channel) && t.departAt <= now && now < t.returnAt)
+      unique.set(t.id, t);
+  return [...unique.values()];
+}
+
 const ramp = (t: number) => {
   const k = Math.max(0, Math.min(1, t));
   return k * k * (3 - 2 * k);
@@ -84,12 +145,31 @@ function onLeg(
 }
 /** The same shipment clock survives scene changes and stock settlement. Transfers happen at the far bridge ends. */
 export function deliveryJourney(now: number, trip: DeliveryTrip, route: DeliveryRoute) {
-  const loadingEnd = trip.departAt + 5000,
-    unloadAt = trip.etaAt - 20000,
+  const city = trip.lot != null;
+  const loadingEnd = trip.departAt + (trip.unloadMs ? 10000 : 5000),
+    unloadAt = trip.etaAt - (trip.unloadMs ?? 20000),
     leaveAt = trip.etaAt + 5000,
     parkAt = trip.returnAt - 5000;
   let pose: { area: "city" | "gang"; x: number; z: number; yaw: number };
-  if (now < unloadAt)
+  if (city) {
+    if (now < unloadAt)
+      pose = {
+        area: "city",
+        ...sampleRide(
+          route.cityOut,
+          ramp((now - loadingEnd) / (unloadAt - loadingEnd)) * route.outLength,
+        ),
+      };
+    else if (now <= leaveAt) pose = { area: "city", ...route.stop, yaw: route.stopYaw };
+    else
+      pose = {
+        area: "city",
+        ...sampleRide(
+          route.cityBack,
+          ramp((now - leaveAt) / (parkAt - leaveAt)) * route.backLength,
+        ),
+      };
+  } else if (now < unloadAt)
     pose = onLeg(
       route.cityOut,
       route.gangOut,
@@ -109,6 +189,7 @@ export function deliveryJourney(now: number, trip: DeliveryTrip, route: Delivery
   return {
     ...pose,
     visible: now >= trip.departAt && now < trip.returnAt,
+    loading: now >= trip.departAt && now < loadingEnd,
     unloading: now >= unloadAt && now < trip.etaAt,
     parked: now >= unloadAt && now <= leaveAt,
   };

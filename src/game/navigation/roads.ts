@@ -197,10 +197,11 @@ function project(p: Location) {
     if (l2 < 1e-8) continue;
     const t = Math.max(0, Math.min(1, ((p.x - u.x) * dx + (p.z - u.z) * dz) / l2));
     const dy = u.y + (v.y - u.y) * t - (p.y ?? 0);
-    const backwards =
-      p.yaw !== undefined && dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) < -0.65 * Math.sqrt(l2);
-    const score =
-      (p.x - u.x - t * dx) ** 2 + (p.z - u.z - t * dz) ** 2 + dy * dy * 9 + (backwards ? 100 : 0);
+    // Crossing another lane should not switch the route to that perpendicular street.
+    const alignment =
+      p.yaw === undefined ? 1 : (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / Math.sqrt(l2);
+    const penalty = alignment < -0.65 ? 100 : 16 * (1 - alignment);
+    const score = (p.x - u.x - t * dx) ** 2 + (p.z - u.z - t * dz) ** 2 + dy * dy * 9 + penalty;
     if (score < best) {
       best = score;
       edge = i;
@@ -224,6 +225,32 @@ function project(p: Location) {
   };
 }
 export const streetAt = (p: Location) => project(p).point.name;
+
+// At a near-side turn both lane nodes lie past the crossing of the two lanes.
+// Trim the approach and exit to meet diagonally instead of tracing a loop.
+function trimTurns(path: RoadPoint[], start: RoadPoint, end: RoadPoint) {
+  for (let i = 1; i + 2 < path.length; i++) {
+    const a = i === 1 ? start : path[i - 1]!;
+    const b = path[i]!,
+      c = path[i + 1]!;
+    const d = i + 3 === path.length ? end : path[i + 2]!;
+    if (b.name === c.name || a.name !== b.name || c.name !== d.name) continue;
+    const along = a.x === b.x ? "z" : "x";
+    const across = along === "x" ? "z" : "x";
+    if (a[across] !== b[across] || c[along] !== d[along]) continue;
+    const incoming = Math.sign(b[along] - a[along]);
+    const outgoing = Math.sign(d[across] - c[across]);
+    if (!incoming || !outgoing) continue;
+    if ((b[along] - c[along]) * incoming < 0 || (b[across] - c[across]) * outgoing < 0) continue;
+    const before = (c[along] - path[i - 1]![along]) * incoming;
+    const after = (path[i + 2]![across] - b[across]) * outgoing;
+    // Keep a short straight leg for the HUD turn cue until the car reaches the corner.
+    const trim = (room: number) => (room > 0 ? Math.min(2, room / 2) : room);
+    path[i] = { ...b, [along]: c[along] - incoming * trim(before) };
+    path[i + 1] = { ...c, [across]: b[across] + outgoing * trim(after) };
+  }
+  return path.filter((p, i) => !i || distance(p, path[i - 1]!) > 0.001);
+}
 
 // A* between projections on directed lanes. A projected overlap is not a junction.
 export function roadRoute(from: Location, to: Location, arrivalRadius = 0): RoadPoint[] {
@@ -262,7 +289,7 @@ export function roadRoute(from: Location, to: Location, arrivalRadius = 0): Road
       for (let id: number | undefined = current; id !== undefined; id = parent.get(id))
         result.push(nodes[id]!);
       result.push(start.point);
-      return result.reverse().filter((p, i, a) => !i || distance(p, a[i - 1]!) > 0.001);
+      return trimTurns(result.reverse(), nodes[start.a]!, nodes[end.b]!);
     }
     open.delete(current);
     for (const next of links[current]!) {

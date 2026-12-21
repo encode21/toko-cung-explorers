@@ -1,3 +1,5 @@
+import { DELIVERY_TEAMS, waitingSpot } from "./crew";
+import { STORIES } from "./stories";
 import { MAYOR_POSITION } from "../world/civic-layout";
 import type { AmbientProfile } from "./ambient-profiles";
 import { CASHIER_NPC_POS, COURIER_POS, type Vec3 } from "../world/layout";
@@ -16,6 +18,7 @@ export interface NpcConfig {
   yaw: number;
   activity: AvatarAnimation;
   carry?: boolean;
+  team?: number;
   /** Optional activity stops on a temporary one-way visit. */
   workStops?: number[];
   /** Activity per route point (same index as `points`); falls back to `activity`/profile. */
@@ -33,7 +36,7 @@ export interface NpcConfig {
   /** Stands still, never joins quarrels or punches; wears the "!" marker. */
   questGiver?: boolean;
 }
-/** Desktop: 20 ambient + 2 workers. Mobile: 14 ambient + 2 workers. */
+
 export const NPC_CONFIG: NpcConfig[] = [
   {
     id: "npc-ko-asu",
@@ -65,12 +68,11 @@ export const NPC_CONFIG: NpcConfig[] = [
   },
   {
     id: "npc-shopper-1",
-    label: "Bu Sari · Ibu Belanja Sayur",
+    label: "Iis",
     role: "pembeli",
     bark: "ibu",
     zone: "retail",
-    persona:
-      "Bu Sari, ibu rumah tangga yang belanja sayur dan sembako buat keluarga. Ngomongnya santai dan blak-blakan, suka nawar dan ngebanding-bandingin harga, sering curhat soal harga cabe dan telur.",
+    persona: "Iis berbelanja tepung dan gula untuk usaha kue rumahan.",
     points: [
       [-3.6, 0, -3],
       [-3.6, 0, -7],
@@ -98,11 +100,10 @@ export const NPC_CONFIG: NpcConfig[] = [
   },
   {
     id: "npc-shopper-3",
-    label: "Mbak Ayu · Promo",
+    label: "Yesi",
     role: "pembeli",
     zone: "promo",
-    persona:
-      "Mbak Ayu, anak kos yang hobi berburu promo dan voucher. Cerewet soal diskon, sering bilang 'lumayan hemat' dan 'checkout dulu ah'.",
+    persona: "Yesi berburu promo untuk teman-teman kosnya.",
     points: [
       [-2.6, 0, 2.3],
       [-4.1, 0, 2.3],
@@ -154,25 +155,32 @@ export const NPC_CONFIG: NpcConfig[] = [
     activity: "UsePhone",
   },
   {
-    id: "npc-pedestrian-1",
-    profile: "walker",
-    label: "Mas Ucup · Tukang Galon",
-    role: "warga",
-    bark: "galon",
-    carry: true,
-    stops: ["CarryBox", "Drink"],
-    zone: "sidewalk",
-    persona:
-      "Mas Ucup, tukang antar galon keliling kompleks. Badannya kuat, bicaranya ceplas-ceplos tapi ramah, sering minta ngopi dulu habis angkat galon. Hafal siapa saja langganannya.",
-    points: [
-      [-8, 0, 11.7],
-      [-5.7, 0, 11.7],
-    ],
-    speed: 0.5,
-    seed: 83,
-    yaw: Math.PI,
-    activity: "Idle",
+    id: "npc-ci-lia",
+    label: "Ci Lia",
+    role: "owner",
+    zone: "storefront",
+    persona: "Ci Lia, istri Koko Cung, mengelola pesanan dan mengumpulkan resep keluarganya.",
+    points: [[5.1, 0, 5.7]],
+    speed: 0,
+    seed: 253,
+    yaw: -0.6,
+    activity: "Talk",
   },
+  ...DELIVERY_TEAMS.flatMap((members, team) =>
+    members.map((id, index): NpcConfig => ({
+      id,
+      team,
+      label: STORIES[id]!.name,
+      role: "kurir",
+      zone: "pickup",
+      persona: STORIES[id]!.role,
+      points: [waitingSpot(team, index)],
+      speed: 0,
+      seed: 260 + team * 3 + index,
+      yaw: index === 2 ? -2.7 : 0.45,
+      activity: index === 1 ? "UsePhone" : "Talk",
+    })),
+  ),
   {
     id: "npc-pedestrian-2",
     profile: "observer",
@@ -300,12 +308,10 @@ export const NPC_CONFIG: NpcConfig[] = [
   },
   {
     id: "npc-visitor-west",
-    label: "Bu Lina · Pengunjung",
+    label: "Sinta",
     role: "pembeli",
     zone: "neighbor-storefront",
-    desktopOnly: true,
-    persona:
-      "Bu Lina lihat-lihat toko tetangga dulu sebelum belanja, nanya 'ini berapaan ya?' ke siapa saja.",
+    persona: "Sinta menjaga toko sebelah dan belajar menjahit.",
     profile: "shop-visitor",
     points: [
       [-25.8, 0, -7],
@@ -315,7 +321,6 @@ export const NPC_CONFIG: NpcConfig[] = [
     seed: 193,
     yaw: Math.PI / 2,
     activity: "Idle",
-    avatarId: "npc-shopper-1",
   },
   {
     id: "npc-visitor-south",
@@ -339,18 +344,15 @@ export const NPC_CONFIG: NpcConfig[] = [
   },
   {
     id: "npc-visitor-window",
-    label: "Mbak Dewi · Pengunjung",
+    label: "Kia",
     role: "pembeli",
     zone: "storefront",
-    desktopOnly: true,
-    persona: "Dewi melihat pilihan produk dari sisi etalase toko.",
-    profile: "observer",
-    points: [[-7.4, 0, 3.9]],
+    persona: "Kia membantu Ci Lia mencatat pesanan.",
+    points: [[7, 0, 5.3]],
     speed: 0,
     seed: 223,
-    yaw: Math.PI,
-    activity: "Idle",
-    avatarId: "npc-shopper-3",
+    yaw: -0.85,
+    activity: "UsePhone",
   },
   {
     id: "npc-courier-waiting",

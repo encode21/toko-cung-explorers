@@ -598,7 +598,7 @@ export function contextActions(): ContextAction[] {
     if (target && target.kind !== "mission" && !invitingDriver && nearbyActionAvailable(target)) {
       const p = nearbyActionPosition(target);
       const labels: Record<string, string> = {
-        npc: "Bicara",
+        npc: target.id.startsWith("working-") ? "Sapa" : "Bicara",
         player: "Sapa",
         shelf: "Lihat rak",
         cashier: "Kasir",

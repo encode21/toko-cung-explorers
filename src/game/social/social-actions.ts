@@ -37,6 +37,7 @@ interface PendingHit {
   vx: number;
   vz: number;
   vy: number;
+  source: "punch" | "ride" | "traffic";
 }
 
 interface RemoteAnimState {
@@ -96,8 +97,13 @@ export function punchImpulse(from: { x: number; z: number }, to: { x: number; z:
   return { x: (dx / len) * force, z: (dz / len) * force, y: 2.1 };
 }
 
-export function queueSocialHit(vx: number, vz: number, vy = 2.1) {
-  pendingHit = { vx, vz, vy };
+export function queueSocialHit(
+  vx: number,
+  vz: number,
+  vy = 2.1,
+  source: PendingHit["source"] = "traffic",
+) {
+  pendingHit = { vx, vz, vy, source };
 }
 
 export function consumeSocialHit() {
@@ -167,7 +173,7 @@ export function handleSocialAction(action: SocialAction) {
 
   setRemoteSocialAnim(action.from, "Hit", 450);
   if (action.to === playerId) {
-    queueSocialHit(action.vx, action.vz, 2.1);
+    queueSocialHit(action.vx, action.vz, 2.1, "punch");
     useGame.getState().setToast(`${action.fromName} memukul kamu!`);
   } else {
     setRemoteSocialAnim(action.to, "Hit", 220);

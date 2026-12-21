@@ -5,6 +5,8 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import * as fishing from "../src/game/fishing/model.ts";
+import { isHomeRoom } from "../src/game/home/model.ts";
+import { YACHT_DOCKS } from "../src/game/mountain/model.ts";
 import { roadRoute, routeSample } from "../src/game/navigation/roads.ts";
 
 // Keep both libraries in the same module format: mixing ESM Three with CJS R3F
@@ -101,6 +103,8 @@ const { QuestGuidance } = evaluate(componentSource, fileURLToPath(sourceUrl), {
     },
   },
   "@/game/fishing/model": fishing,
+  "@/game/home/model": { isHomeRoom },
+  "@/game/mountain/model": { YACHT_DOCKS },
   "@/game/avatar/grounding": { avatarSurfaceY: () => 0.05 },
   "@/game/world/road-surfaces": { ROAD_STYLE: { sidewalkY: 0.085 } },
   "@/game/world/street-props": { PLAYER_VISUAL_DROP: 0.83 },

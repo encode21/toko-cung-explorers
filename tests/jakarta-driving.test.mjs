@@ -108,6 +108,39 @@ test("GPS reaches Jakarta destinations from town, samples lane geometry and anti
   assert.equal(nextTurn(route).turn, "back");
   assert.equal(nextTurn(route).meters, 8);
 });
+test("turn arrows advance through street and alley crossings without doubling back", () => {
+  for (const [x, z, dx, dz, tx, tz, turn] of [
+    [-28.4, 5, 0, 1, 60, 15.2, "left"],
+    [-28.4, 14, 0, 1, 60, 15.2, "left"],
+    [-31.6, 35, 0, -1, -60, 24.8, "left"],
+    [-45, 15.2, 1, 0, -31.6, -25, "left"],
+    [-15, 24.8, -1, 0, -28.4, 70, "left"],
+    [-28.4, 5, 0, 1, -60, 24.8, "right"],
+    [26, 100, 0, 1, 64, 118.4, "left"],
+  ]) {
+    const path = roadRoute({ x, z, yaw: Math.atan2(dx, dz) }, { x: tx, z: tz });
+    assert.equal(nextTurn(path).turn, turn);
+    const sx = Math.sign(tx - x),
+      sz = Math.sign(tz - z);
+    let prev = path[0];
+    for (let i = 1.5; i < 40; i += 2.7) {
+      const arrow = routeSample(path, i);
+      if (!arrow) break;
+      assert.ok((arrow.x - prev.x) * sx >= -1e-6 && (arrow.z - prev.z) * sz >= -1e-6);
+      assert.ok(Math.sin(arrow.yaw) * sx >= -1e-6 && Math.cos(arrow.yaw) * sz >= -1e-6);
+      prev = arrow;
+    }
+  }
+});
+
+test("crossing a perpendicular lane does not flip straight arrows into a U-turn", () => {
+  for (const z of [14.8, 15.2, 15.6, 24.8]) {
+    const path = roadRoute({ x: -29, z, yaw: 0 }, { x: -28.4, z: 85 });
+    assert.equal(nextTurn(path).turn, "straight");
+    assert.equal(routeSample(path, 3).yaw, 0);
+  }
+});
+
 test("GPS runs between the dashed line and the kerb on four-lane roads in both directions", () => {
   for (const [x, z, dx, dz] of [
     [99.2, -70, 0, -50],

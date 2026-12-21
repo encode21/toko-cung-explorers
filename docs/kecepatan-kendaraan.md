@@ -92,6 +92,10 @@ Bentuk bak memengaruhi setelan. Mengganti warna, velg, kaliper, atau tinggi susp
 
 Tabel terakhir mencakup model lama dan model yang dapat muncul sebagai pratinjau. Ketersediaan kendaraan mengikuti katalog. Kendaraan lalu lintas otomatis dan truk khusus misi pengantaran mengikuti aturan rutenya sendiri.
 
+## Truk pengiriman Toko Cung
+
+Server menghitung waktu berkendara truk NPC dari panjang rute dibagi laju rata-rata 5 m/dtk (18 km/j), dibulatkan ke atas dalam detik. Muat barang memakan 10 detik. Bongkar memakan minimal 20 detik, termasuk berjalan ke pintu warung dan kembali dengan laju acuan 2,4 m/dtk. Pengaturan kendaraan milik pemain tetap sama.
+
 ## Bus kota dan TransJakarta
 
 Bus penumpang rute Kampung–kota melaju hingga 7 m/dtk (25,2 km/j). Saat mendekati simpang dari jembatan, bus menyesuaikan laju dengan lampu hijau Jalan Utama. Bus mengerem sebelum tikungan dan halte. Kendaraan yang masih berada di jalurnya tetap bisa membuat bus berhenti.

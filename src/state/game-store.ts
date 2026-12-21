@@ -1,3 +1,4 @@
+import { WORK_GREETINGS } from "@/game/npc/crew";
 import { NPC_SCRIPTS, openNpcScript } from "@/game/npc/scripts";
 import {
   dailyGiver,
@@ -140,6 +141,11 @@ export const useGame = create<GameState>((set, get) => ({
       return;
     }
     if (!nearby) return;
+    if (nearby.kind === "npc" && nearby.id.startsWith("working-")) {
+      playCue("greeting");
+      get().setToast(`${nearby.label} · ${WORK_GREETINGS[nearby.id.slice(8)] ?? "Halo! Lagi antar barang, nih."}`);
+      return;
+    }
     if (nearby.kind === "npc" && useDaily.getState().enabled) {
       if (dailyGiver(nearby.id)) {
         void openDailyNpc(nearby.id);

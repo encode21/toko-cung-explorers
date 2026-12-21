@@ -14,6 +14,7 @@ export function PersonCollider({
   escapeOverlap = false,
   disabled = false,
   npcId,
+  playerConnection,
 }: {
   target: RefObject<THREE.Object3D | null>;
   y?: number;
@@ -21,6 +22,7 @@ export function PersonCollider({
   disabled?: boolean;
   /** Tags the capsule so a player-driven vehicle's sweep can knock this NPC over. */
   npcId?: string;
+  playerConnection?: string;
 }) {
   const body = useRef<RapierRigidBody>(null);
   const escaping = useRef(false);
@@ -50,7 +52,7 @@ export function PersonCollider({
       type="kinematicPosition"
       colliders={false}
       canSleep={false}
-      userData={{ cameraPassThrough: true, npcId }}
+      userData={{ cameraPassThrough: true, npcId, playerConnection }}
     >
       <CapsuleCollider args={[0.42, 0.34]} />
     </RigidBody>

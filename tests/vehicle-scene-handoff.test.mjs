@@ -19,6 +19,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { Quaternion } from "three";
 import rapier from "@dimforge/rapier3d-compat";
+import { interactionGroups } from "@react-three/rapier";
 import { buildSemanggi } from "../src/game/world/semanggi-mesh.ts";
 import { create } from "zustand";
 import { isPatrol } from "../src/game/traffic/city-routes.ts";
@@ -138,6 +139,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     useDents: { getState: () => ({}) },
     ...bikeCrash,
     ...npcImpact,
+    interactionGroups,
+    queueSocialHit: (vx, vz, vy, source) => effects.push({ vx, vz, vy, source }),
     ...roadside,
     isPatrol,
     rideJolt: { level: 0 },
@@ -890,6 +893,64 @@ test("a glancing hit slides along a Rapier wall, a frontal one crumples both car
   assert.ok(result.dents.every((d) => d.z > 0.98 && d.power > 0.7));
   assert.ok(s.renderedVehicles.get("ride").speed < 0);
   frontal.unmount();
+});
+
+test("a remote player cannot damage a moving car or shield a wall from its sweep", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  const front = VEHICLE_DEFINITIONS.car.collision.half[2];
+  const peer = world.createRigidBody(
+    rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.83, front + 0.6),
+  );
+  peer.userData = { playerConnection: "peer" };
+  world.createCollider(rapier.ColliderDesc.capsule(0.42, 0.34), peer);
+  world.step();
+  const s = setup(null, world);
+  const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 30 }));
+  scene.frame(0.05);
+  assert.deepEqual(s.effects, []);
+  assert.ok(s.renderedVehicles.get("ride").z > 1);
+  world.expectCrash = true;
+  const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, front + 2));
+  world.createCollider(rapier.ColliderDesc.cuboid(4, 1, 0.05), wall);
+  world.step();
+  scene.frame(0.05);
+  assert.equal(s.effects[0], "crash");
+  assert.ok(s.effects.at(-1).dents[0].power > 0);
+  scene.unmount();
+});
+
+test("the pedestrian's client detects forward and reverse impacts, but not other levels or teleports", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  const player = world.createRigidBody(rapier.RigidBodyDesc.dynamic().setTranslation(0, 0.83, 0));
+  player.userData = { playerConnection: "me" };
+  world.createCollider(rapier.ColliderDesc.capsule(0.45, 0.38), player);
+  world.step();
+  for (const [speed, y, step, hits] of [
+    [30, 0, 3, true],
+    [-3, 0, -0.3, true],
+    [30, 5, 3, false],
+    [30, 0, 40, false],
+    [0, 0, 3, false],
+  ]) {
+    const s = setup(null, world);
+    const z = -Math.sign(step) * (VEHICLE_DEFINITIONS.car.collision.half[2] + 0.48);
+    const v = driver({ x: 0, y, z, yaw: 0, speed });
+    v.occupants[0].connectionId = "peer";
+    const scene = s.mount(v);
+    s.driverPoses.set(v.id, { ...v.pose, z: z + step });
+    scene.frame(0.05);
+    const hit = s.effects.find((e) => e.source === "ride");
+    assert.equal(!!hit, hits, JSON.stringify({ speed, y, step }));
+    if (hit) {
+      assert.ok(hit.vz * speed > 0 && hit.vy > 0);
+      assert.ok(Math.abs(hit.vx) < 0.01);
+    }
+    scene.unmount();
+  }
 });
 
 test("a pedestrian hit uses the pedestrian reaction and carries speed to the driver's camera", () => {

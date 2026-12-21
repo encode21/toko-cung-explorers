@@ -19,6 +19,7 @@ import { ShopStaff } from "@/game/staff/ShopStaff";
 import { RenovationCrewInside } from "./RenovationSite";
 import { BurningInside } from "./WarungFire";
 import { isBurning } from "./disaster-alert";
+import { useChannels } from "@/net/channel-store";
 import { useGang } from "@/game/gang/store";
 import { DeliveryTruck } from "./KulakanDeliveryScene";
 import { roomParts, WALL_H } from "./room-parts";
@@ -498,6 +499,7 @@ function Customers() {
 
 export function WarungScene() {
   const w = useWarung((s) => s.inside);
+  const channel = useChannels((s) => s.lease?.channel);
   const data = useWarung((s) => s.data);
   const productsGroupRef = useRef<Group>(null);
   const catalog = useMemo(
@@ -554,7 +556,7 @@ export function WarungScene() {
         </mesh>
         <>
           {w.deliveryTrips?.length ? (
-            w.deliveryTrips.map((trip) => (
+            w.deliveryTrips.filter((t) => !t.channel || t.channel === channel).map((trip) => (
               <DeliveryTruck
                 key={trip.id}
                 card={w}

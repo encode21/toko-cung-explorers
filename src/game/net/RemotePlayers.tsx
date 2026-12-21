@@ -233,6 +233,7 @@ function RemoteAvatar({
       {!riding && !servicing && (
         <PersonCollider
           target={ref}
+          playerConnection={id}
           escapeOverlap
           disabled={carried || driving || racing || onLrt}
         />

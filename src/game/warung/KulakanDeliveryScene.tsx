@@ -1,9 +1,10 @@
 /** @jsxImportSource @/game/jsx */
+import { HeldCarton } from "@/game/avatar/HeldCarton";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
-import { Quaternion, Vector3, type Group, type Mesh } from "three";
+import { Quaternion, Vector3, Group, type Mesh } from "three";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { deliveryPose } from "./delivery-motion";
@@ -11,14 +12,22 @@ import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart, Finish, Shape } from "@/game/assets/parts";
+import { useMovingInteractable } from "@/game/interactions/dynamic";
+import { NpcLabel } from "@/game/world/NpcLabel";
+import { DELIVERY_TEAMS } from "@/game/npc/crew";
+import { STORIES } from "@/game/npc/stories";
+import type { AvatarAnimation } from "@/game/avatar/avatar-source";
+import { crewPose, unloadingDoor } from "./crew-motion";
+import { useDeliveryTrips } from "./use-delivery-trips";
 import { LodAvatar } from "@/game/npc/LodAvatar";
-import { PICKUP_SPOT, type PublicWarung } from "./model";
+import { carryingCarton, PICKUP_SPOT, type PublicWarung } from "./model";
 import { useWarung, loadDeliveryTrips } from "./store";
 import { useGang } from "@/game/gang/store";
 import { useChannels } from "@/net/channel-store";
 import {
   TRUCK_SLOT_GAP,
   deliveryJourney,
+  cityDeliveryRoute,
   deliveryRoute,
   type DeliveryTrip,
   type DeliveryLayout,
@@ -97,22 +106,71 @@ export function PickupPiles() {
 
 /** Boxes in your arms while carrying a "bawa sendiri" kulakan; mounted in the player's visual group. */
 export function CarriedBoxes() {
-  const boxes = useWarung(
-    (s) =>
-      (s.data?.shipments ?? [])
-        .filter((x) => x.status === "CARRYING")
-        .reduce((a, x) => a + x.boxes, 0) +
-      // Pesan antar yang sudah diangkat sendiri ikut dibawa sampai diserahkan.
-      (s.data?.delivery?.orders ?? [])
-        .filter((o) => o.assignedSelf && o.status === "IN_TRANSIT")
-        .reduce((a, o) => a + o.boxes, 0),
+  const boxes = useWarung((s) => carryingCarton(s.data));
+  return boxes ? <HeldCarton name="CarriedBoxes" /> : null;
+}
+
+const backup = ["npc-courier", "npc-nakama-warehouse", "npc-shopper-2"];
+
+function CrewMember({
+  trip,
+  member,
+  clock,
+  door,
+}: {
+  trip: DeliveryTrip;
+  member: number;
+  clock: RefObject<number>;
+  door: { x: number; z: number };
+}) {
+  const id = trip.team == null ? undefined : DELIVERY_TEAMS[trip.team]?.[member];
+  const name = id ? STORIES[id]!.name : member ? "Kru cadangan" : "Sopir cadangan";
+  const avatar = id ?? backup[member]!;
+  const root = useRef<Group>(null);
+  const label = useRef<Group>(null);
+  const animation = useRef<AvatarAnimation>("Idle");
+  const pace = useRef(0);
+  const anchor = useRef(new Group());
+  const active = useRef(false);
+  useMovingInteractable(
+    anchor,
+    {
+      id: `working-${id ?? `${trip.id}-${member}`}`,
+      label: name,
+      persona: "",
+      role: "kurir",
+      avatarId: avatar,
+    },
+    active,
   );
-  const items = useMemo(() => boxStack(Math.min(boxes, 3), -0.27, 0), [boxes]);
-  if (!boxes) return null;
-  // Held in front of the chest, like MissionParcel.
+  useFrame(() => {
+    const body = root.current;
+    const truck = body?.parent;
+    active.current = false;
+    if (!body || !truck?.parent?.visible) return;
+    const pose = crewPose(trip, member, clock.current, truck.rotation.y, door);
+    body.position.set(pose.x, pose.seated ? 0.59 : 0.06, pose.z);
+    body.rotation.y = pose.yaw;
+    body.scale.setScalar(pose.seated ? 0.85 : 1);
+    animation.current = pose.seated
+      ? "Sit"
+      : pose.carrying
+        ? "CarryBox"
+        : pose.pace > 0
+          ? "Walk"
+          : "Idle";
+    pace.current = pose.pace;
+    if (label.current) label.current.visible = !pose.seated;
+    active.current = !pose.seated;
+    if (active.current) body.getWorldPosition(anchor.current.position);
+  });
   return (
-    <group name="CarriedBoxes" position={[0, 0.8, 0.45]}>
-      <StyledBatch items={items} />
+    <group ref={root} name={`Crew:${name}`}>
+      <LodAvatar avatarId={avatar} animation={animation} speed={pace} />
+      {member !== 0 && <HeldCarton animation={animation} />}
+      <group ref={label}>
+        <NpcLabel text={name} />
+      </group>
     </group>
   );
 }
@@ -138,7 +196,7 @@ export function DeliveryTruck({
   const truck = useRef<Group>(null);
   const [unloading, setUnloading] = useState(false);
   const porter = useRef<Group>(null);
-  const carried = useRef<Group>(null);
+  const porterAnimation = useRef<AvatarAnimation>("Walk");
   const body = useRef<RapierRigidBody>(null);
   const lastEta = useRef(card.truckEta);
   if (card.truckEta) lastEta.current = card.truckEta;
@@ -147,13 +205,30 @@ export function DeliveryTruck({
     [],
   );
   const trafficId = journey ? `kulakan-trip:${journey.trip.id}` : `kulakan:${card.id}:${slot}`;
-  const house = journey?.trip.house,
+  const lot = journey?.trip.lot,
+    house = journey?.trip.house,
     spacing = journey?.layout.house_spacing,
     tripSlot = journey?.trip.slot ?? 0;
   const route = useMemo(
-    () => (house === undefined ? null : deliveryRoute(house, spacing, undefined, tripSlot)),
-    [house, spacing, tripSlot],
+    () =>
+      lot != null
+        ? cityDeliveryRoute(lot, tripSlot)
+        : house === undefined
+          ? null
+          : deliveryRoute(house, spacing, undefined, tripSlot),
+    [lot, house, spacing, tripSlot],
   );
+  const trip = journey?.trip;
+  const crew = trip?.unloadMs && journey && route ? trip : null;
+  const door =
+    crew && journey && route
+      ? journey.area === "interior"
+        ? {
+            x: depth / 2 + 1.65 - roadZ,
+            z: 2.7 + tripSlot * TRUCK_SLOT_GAP,
+          }
+        : unloadingDoor(crew, route, journey.layout)
+      : null;
   const journeyTime = useRef(Date.now());
   const lastPose = useRef<{ x: number; z: number; yaw: number } | null>(null);
   const { world, rapier } = useRapier();
@@ -166,7 +241,10 @@ export function DeliveryTruck({
   );
   useFrame((_, dt) => {
     if ((!lastEta.current && !journey) || !root.current || !truck.current) return;
-    const nextTime = journeyTime.current + Math.min(dt, 0.05) * 1000;
+    const now = Date.now();
+    const nextTime = crew
+      ? Math.min(now, journeyTime.current + Math.min(dt, 0.12) * 1300)
+      : journeyTime.current + Math.min(dt, 0.05) * 1000;
     const eta = journey?.trip.etaAt ?? lastEta.current!;
     const p = deliveryPose(journey ? nextTime : Date.now(), eta, depth / 2, roadZ);
     let tx = p.truckX - slot * TRUCK_SLOT_GAP,
@@ -182,15 +260,25 @@ export function DeliveryTruck({
       p.porter.x = startX + dx * f;
       p.porter.yaw = Math.atan2(dx, dz) + (p.carrying ? 0 : Math.PI);
     }
+    let loading = false;
     if (journey && route) {
       const pose = deliveryJourney(nextTime, journey.trip, route);
       p.visible =
         pose.visible &&
         (journey.area === "interior" ? pose.area === "gang" : pose.area === journey.area);
+      loading = pose.loading;
       p.unloading = pose.unloading;
       const side = journey.trip.house % 2 ? -1 : 1;
       const houseZ = route.door.z;
-      if (journey.area === "interior") {
+      if (journey.area === "interior" && crew) {
+        const remaining = eta - nextTime;
+        const before = Math.max(0, remaining - crew.unloadMs!);
+        const after = Math.max(0, -remaining - 5000);
+        p.visible = pose.visible && before < 8000 && after < 8000;
+        tx = -tripSlot * TRUCK_SLOT_GAP + (after - before) / 200;
+        tz = roadZ;
+        yaw = Math.PI / 2;
+      } else if (journey.area === "interior") {
         tx = side * (pose.z - houseZ);
         tz = roadZ - side * (pose.x - route.stop.x);
         yaw = pose.yaw + (side * Math.PI) / 2;
@@ -223,7 +311,7 @@ export function DeliveryTruck({
     root.current.visible = p.visible;
     if (body.current?.isValid()) body.current.setEnabled(p.visible);
     if (!p.visible) {
-      journeyTime.current = nextTime;
+      journeyTime.current = crew ? now : nextTime;
       trafficVehicles.delete(trafficId);
       return;
     }
@@ -244,7 +332,8 @@ export function DeliveryTruck({
         },
         transform.rotation,
         shape,
-        rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+        rapier.QueryFilterFlags.EXCLUDE_SENSORS |
+          (crew ? rapier.QueryFilterFlags.EXCLUDE_FIXED : 0),
         undefined,
         undefined,
         body.current,
@@ -291,18 +380,18 @@ export function DeliveryTruck({
       z: transform.position.z,
       dx: transform.direction.x,
       dz: transform.direction.z,
-      speed: p.unloading ? 0 : 3,
+      speed: p.unloading || loading ? 0 : 3,
       kind: "truck",
       halfLength: TRUCK_BOUNDS.half[2],
       halfWidth: TRUCK_BOUNDS.half[0],
     });
-    if (p.unloading !== unloading) setUnloading(p.unloading);
+    if ((loading || p.unloading) !== unloading) setUnloading(loading || p.unloading);
     if (porter.current) {
       porter.current.visible = p.unloading;
       porter.current.position.set(p.porter.x, 0.16, p.porter.z);
       porter.current.rotation.y = p.porter.yaw;
     }
-    if (carried.current) carried.current.visible = p.carrying;
+    porterAnimation.current = p.carrying ? "CarryBox" : "Walk";
   });
   if (!lastEta.current && !journey) return null;
   return (
@@ -313,6 +402,11 @@ export function DeliveryTruck({
     >
       <group ref={truck} position={[0, 0, roadZ]} rotation-y={Math.PI / 2} name="DeliveryVehicle">
         <VehicleModel kind="truck" color={ENGKEL_YELLOW} cargoOpen={unloading} />
+        {crew &&
+          door &&
+          [0, 1, 2].map((member) => (
+            <CrewMember key={member} member={member} trip={crew} clock={journeyTime} door={door} />
+          ))}
       </group>
       <RigidBody
         ref={body}
@@ -322,12 +416,12 @@ export function DeliveryTruck({
       >
         <CuboidCollider args={TRUCK_BOUNDS.half} />
       </RigidBody>
-      <group ref={porter} visible={false} name="DeliveryPorter">
-        <LodAvatar avatarId="npc-courier" animation="Walk" speed={1.2} groundToWorld />
-        <group ref={carried} position={[-0.25, 1.05, 0.32]} name="DeliveryBox">
-          <StyledBatch items={boxStack(1, 0, 0)} />
+      {!crew && (
+        <group ref={porter} visible={false} name="DeliveryPorter">
+          <LodAvatar avatarId="npc-courier" animation={porterAnimation} speed={1.2} groundToWorld />
+          <HeldCarton animation={porterAnimation} />
         </group>
-      </group>
+      )}
     </group>
   );
 }
@@ -335,20 +429,9 @@ export function DeliveryTruck({
 /** Trips live above house streaming, so walking away never removes a truck still on the road. */
 export function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   const channel = useChannels((s) => s.lease?.channel);
-  const shared = useWarung((s) => s.deliveryTrips);
-  const own = useWarung((s) => s.data?.warung?.deliveryTrips);
+  const trips = useDeliveryTrips();
   const gang = useGang((s) => s.data);
   const inside = useGang((s) => s.inside);
-  const cached = useRef(new Map<number, DeliveryTrip>());
-  const previousChannel = useRef(channel);
-  if (previousChannel.current !== channel) {
-    cached.current.clear();
-    previousChannel.current = channel;
-  }
-  for (const trip of [...shared, ...(own ?? []), ...(gang?.deliveryTrips ?? [])])
-    cached.current.set(trip.id, trip);
-  for (const [id, trip] of cached.current)
-    if (Date.now() > trip.returnAt + 120000) cached.current.delete(id);
   useEffect(() => {
     void loadDeliveryTrips();
     const timer = setInterval(() => {
@@ -359,7 +442,7 @@ export function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   const layout = gang?.layout ?? { origin: [6000, 0, 3000], house_spacing: 24, house_offset: 18 };
   return (
     <group name="DeliveryFleet">
-      {[...cached.current.values()]
+      {trips
         .filter((t) => area === "city" || t.gang === inside)
         .map((trip) => (
           <DeliveryTruck

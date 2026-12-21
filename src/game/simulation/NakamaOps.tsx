@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { HeldCarton } from "@/game/avatar/HeldCarton";
 import { Plang } from "@/game/world/Plang";
 import { playCue, type SoundCue } from "@/game/audio/sound-palette";
 import { distanceGain } from "@/game/audio/world-acoustics";
@@ -68,15 +69,6 @@ function step(group: THREE.Group, target: Pt, delta: number, speed = WALK_SPEED)
   return false;
 }
 
-function CarriedBox({ visible }: { visible: boolean }) {
-  return (
-    <mesh visible={visible} position={[0.16, 1.02, 0.42]} castShadow>
-      <boxGeometry args={[0.44, 0.36, 0.4]} />
-      <meshStandardMaterial color={P.carton} roughness={0.8} />
-    </mesh>
-  );
-}
-
 /** Palet gudang: tumpukan dus tumbuh saat Nakama menaruh stok. */
 function Pallet() {
   const boxes = useOps((s) => s.palletBoxes);
@@ -143,12 +135,10 @@ function Restocker() {
 
     const paused = conversationStep(conversation.current, nearby, delta);
     gait.current = moving && !paused ? WALK_SPEED : 0;
-    activity.current = paused
-      ? nearby
-        ? "Talk"
-        : "Idle"
-      : carry
-        ? "CarryBox"
+    activity.current = carry
+      ? "CarryBox"
+      : paused
+        ? nearby ? "Talk" : "Idle"
         : !moving
           ? "PickItem"
           : undefined;
@@ -206,7 +196,7 @@ function Restocker() {
   return (
     <group ref={ref} position={[SHELF_FRONT.x, 0, SHELF_FRONT.z]}>
       <LodAvatar avatarId="npc-nakama-warehouse" speed={gait} animation={activity} groundToWorld />
-      <CarriedBox visible={carry} />
+      {carry && <HeldCarton animation={activity} />}
       <Label text="Staf Gudang" show={nearby} />
     </group>
   );
@@ -249,12 +239,10 @@ function Packer() {
 
     const paused = conversationStep(conversation.current, nearby, delta);
     gait.current = moving && !paused ? WALK_SPEED : 0;
-    activity.current = paused
-      ? nearby
-        ? "Talk"
-        : "Idle"
-      : carry
-        ? "CarryBox"
+    activity.current = carry
+      ? "CarryBox"
+      : paused
+        ? nearby ? "Talk" : "Idle"
         : !moving
           ? "PickItem"
           : undefined;
@@ -379,7 +367,7 @@ function Packer() {
   return (
     <group ref={ref} position={[PACK_TABLE.x, 0, PACK_TABLE.z]}>
       <LodAvatar avatarId="npc-nakama-packing" speed={gait} animation={activity} groundToWorld />
-      <CarriedBox visible={carry} />
+      {carry && <HeldCarton animation={activity} />}
       <Label text="Staf Packing" show={nearby} />
     </group>
   );

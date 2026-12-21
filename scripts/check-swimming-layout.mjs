@@ -30,7 +30,7 @@ const { RESERVED, BUILDING_LOTS, buildingBounds, SPAWN_CLEARANCE, intersects, co
 const { NPC_CONFIG } = await metadata("../src/game/npc/population.ts");
 const { ACTIVITY_PROPS, PROP_SIZES } = await metadata("../src/game/world/props/activity-props.ts");
 const { TREE_SPOTS, BENCHES } = await metadata("../src/game/world/street-props.ts");
-const { STAGED_VEHICLES, VEHICLE_SIZE } = await metadata("../src/game/assets/vehicles.ts");
+const { STAGED_VEHICLES, stagedSize } = await metadata("../src/game/assets/vehicles.ts");
 
 const occupied = [
   ...RESERVED,
@@ -53,8 +53,8 @@ const occupied = [
     ...rect(
       vehicle.p[0],
       vehicle.p[2],
-      VEHICLE_SIZE[vehicle.kind][0],
-      VEHICLE_SIZE[vehicle.kind][2],
+      stagedSize(vehicle)[0],
+      stagedSize(vehicle)[2],
     ),
   })),
 ];

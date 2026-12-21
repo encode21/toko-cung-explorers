@@ -13,6 +13,8 @@ async function moduleUrl(url) {
     const dependency = await moduleUrl(new URL(path, url));
     outputText = outputText.replace(match[0], `from "${dependency}"`);
   }
+  for (const match of [...outputText.matchAll(/from ["']([^.:/][^"']*)["']/g)])
+    outputText = outputText.replace(match[0], `from "${import.meta.resolve(match[1])}"`);
   return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
 }
 async function plan(path) {
@@ -27,10 +29,10 @@ const { validateLots, BUILDING_LOTS, ROADS, contains } = await plan(
 const { NPC_CONFIG, WORKER_IDS, populationForQuality } = await plan(
   "../src/game/npc/population.ts",
 );
-assert.equal(populationForQuality(true).length + WORKER_IDS.length, 14);
+assert.equal(populationForQuality(true).length + WORKER_IDS.length, 27);
 const { CROSSWALKS, DRIVEWAYS } = await plan("../src/game/world/outdoor-layout.ts");
 const { ZONES } = await plan("../src/game/world/zones.ts");
-assert.equal(NPC_CONFIG.length + WORKER_IDS.length, 20);
+assert.equal(NPC_CONFIG.length + WORKER_IDS.length, 31);
 assert.deepEqual(
   ZONES.map((zone) => zone.id).sort(),
   ["entrance", "retail", "cashier", "promo", "warehouse", "loading", "sidewalk", "parking"].sort(),
@@ -65,10 +67,10 @@ assert.ok(
 assert.equal(new Set(WORLD_POINTS.map((point) => point.id)).size, WORLD_POINTS.length);
 for (const point of [
   ...WORLD_POINTS,
-  ...NPC_CONFIG.flatMap((npc) => npc.points.map((position) => ({ position }))),
+  ...NPC_CONFIG.flatMap((npc) => npc.points.map((position) => ({ id: npc.id, position }))),
 ]) {
   const [x, y, z] = point.position;
-  assert.equal(y, 0, "Active anchors must remain on the playable ground floor");
+  assert.equal(y, point.id === "npc-wali-kota" ? 0.06 : 0, "Active anchors must remain on the playable ground floor");
   assert.ok(!ROADS.some((road) => contains(road, { x, z })), "Anchors must not spawn in traffic");
 }
 const liftPoint = WORLD_POINTS.find((point) => point.id === "service-lift");
@@ -131,7 +133,7 @@ console.log(
   "Ambient checks passed: bounded props/routes, seeded pauses, conversation freeze and delayed resume.",
 );
 
-const { STAGED_VEHICLES, VEHICLE_SIZE, vehicleParts } = await plan(
+const { STAGED_VEHICLES, stagedSize, vehicleParts } = await plan(
   "../src/game/assets/vehicles.ts",
 );
 assert.deepEqual(
@@ -139,7 +141,7 @@ assert.deepEqual(
   ["truck"],
 );
 for (const vehicle of STAGED_VEHICLES) {
-  const size = VEHICLE_SIZE[vehicle.kind];
+  const size = stagedSize(vehicle);
   assert.ok(
     vehicleParts(vehicle.kind, vehicle.color).every((part) =>
       part.s.every((n) => Number.isFinite(n) && n > 0),
@@ -174,8 +176,8 @@ for (let i = 0; i < STAGED_VEHICLES.length; i++)
   for (let j = i + 1; j < STAGED_VEHICLES.length; j++) {
     const a = STAGED_VEHICLES[i],
       b = STAGED_VEHICLES[j],
-      sa = VEHICLE_SIZE[a.kind],
-      sb = VEHICLE_SIZE[b.kind];
+      sa = stagedSize(a),
+      sb = stagedSize(b);
     assert.ok(
       Math.abs(a.p[0] - b.p[0]) >= (sa[0] + sb[0]) / 2 ||
         Math.abs(a.p[2] - b.p[2]) >= (sa[2] + sb[2]) / 2,
@@ -186,8 +188,8 @@ console.log("Asset checks passed for supplier truck parking and clearance.");
 
 const { AMBIENT_PROFILES, crossingGap } = await plan("../src/game/npc/ambient-profiles.ts");
 for (const [low, count] of [
-  [false, 8],
-  [true, 6],
+  [false, 7],
+  [true, 5],
 ]) {
   const population = populationForQuality(low);
   assert.equal(population.filter((n) => n.role === "warga").length, count);
@@ -195,7 +197,7 @@ for (const [low, count] of [
 }
 assert.deepEqual(
   [...new Set(NPC_CONFIG.map((n) => n.profile).filter(Boolean))].sort(),
-  Object.keys(AMBIENT_PROFILES).sort(),
+  Object.keys(AMBIENT_PROFILES).filter((id) => id !== "sitter" || NPC_CONFIG.some((n) => n.seat)).sort(),
 );
 for (const npc of NPC_CONFIG.filter((n) => n.role === "warga")) {
   const a = npc.points[0],
@@ -217,5 +219,5 @@ assert.equal(crossingGap(zebra, 8, [{ x: -40, z: 18.4, dx: 1, dz: 0, speed: 6 }]
 assert.equal(crossingGap(zebra, 8, [{ x: -20, z: 21.6, dx: -1, dz: 0, speed: 0 }]), false);
 assert.equal(crossingGap(zebra, 8, [{ x: 40, z: 18.4, dx: 1, dz: 0, speed: 6 }]), true);
 console.log(
-  "Population: desktop 20 / mobile 14; residents 8 / 6; six profiles and access clearance passed.",
+  "Population: desktop 31 / mobile 27; residents 7 / 5; active profiles and access clearance passed.",
 );

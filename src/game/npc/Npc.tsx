@@ -1,5 +1,7 @@
 /** @jsxImportSource @/game/jsx */
+import { HeldCarton } from "@/game/avatar/HeldCarton";
 import { useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
+import { useDeliveryTrips } from "../warung/use-delivery-trips";
 import { useNpcScript } from "./scripts";
 import { playCue } from "@/game/audio/sound-palette";
 import { distanceGain } from "@/game/audio/world-acoustics";
@@ -45,7 +47,6 @@ const actors = new Map<string, Group>();
 const CONFIG = new Map(NPC_CONFIG.map((n) => [n.id, n]));
 function AmbientNpc({ config: c }: { config: NpcConfig }) {
   const ref = useRef<Group>(null);
-  const parcel = useRef<Group>(null);
   const brain = useRef(createBehavior(c.seed));
   const gait = useRef(0);
   const animation = useRef<AvatarAnimation | undefined>(c.seat ? "Sit" : "Idle");
@@ -144,7 +145,6 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
       );
       return;
     }
-    if (parcel.current) parcel.current.visible = !!c.carry && !talking;
     if (conversationStep(s, talking, dt)) {
       animation.current = c.seat ? "Sit" : talking ? "Talk" : "Idle";
       if (talking && !c.seat)
@@ -239,6 +239,7 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
         }
       }
     }
+    if (c.carry && !talking) animation.current = "CarryBox";
     // Audible only during existing cashier work; its animation remains authoritative.
     const now = performance.now();
     if (c.role === "kasir" && s.state === "WORK" && !talking && now > nextScan.current) {
@@ -277,14 +278,7 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
         {c.questGiver && <QuestMarker host="walikota" />}
         {say && <SpeechBubble senderId={c.id} text={say} height={2.3} />}
         {knocked && <ImpactVfx hit={knock} />}
-        {(c.carry || c.id === "npc-courier") && (
-          <group ref={parcel} position={[0, 0.98, 0.42]}>
-            <mesh>
-              <boxGeometry args={[0.38, 0.3, 0.32]} />
-              <meshStandardMaterial color="#be9564" />
-            </mesh>
-          </group>
-        )}
+        {c.carry && <HeldCarton animation={animation} />}
       </group>
       <PersonCollider target={ref} npcId={c.id} disabled={knocked} />
     </>
@@ -340,11 +334,14 @@ const cityBarks = (): BarkActor[] =>
     z: g.position.z,
   }));
 export function Npcs() {
+  const trips = useDeliveryTrips();
   return (
     <group name="MapV2-NPCs">
       <QuarrelDriver />
       <Barks list={cityBarks} warung={[-3.2, 6.2]} />
-      {populationForQuality(LOW_QUALITY).map((c) => (
+      {populationForQuality(LOW_QUALITY).filter((c) =>
+        c.team === undefined || !trips.some((t) => t.team === c.team)
+      ).map((c) => (
         <AmbientNpc key={c.id} config={c} />
       ))}
     </group>

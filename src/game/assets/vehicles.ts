@@ -20,7 +20,13 @@ export interface VehiclePart extends AssetPart {
   /** Exterior LOD replaced with a steering wheel and instruments in the cabin. */
   simpleCockpit?: boolean;
 }
+/** Park lengthwise along the narrow supply yard, clear of Jalan Gudang. */
+export const stagedSize = (vehicle: StagedVehicle): Vec3 => {
+  const [width, height, length] = VEHICLE_DEFINITIONS[vehicle.kind].size;
+  return vehicle.parallel ? [length, height, width] : [width, height, length];
+};
 export interface StagedVehicle {
+  parallel?: boolean;
   id: string;
   kind: VehicleKind;
   p: Vec3;
@@ -28,7 +34,7 @@ export interface StagedVehicle {
   assetUrl?: string;
 }
 export const STAGED_VEHICLES: StagedVehicle[] = [
-  { id: "supplier-truck", kind: "truck", p: [6, 0, -26.5], color: "#c4c7bf" },
+  { id: "supplier-truck", kind: "truck", parallel: true, p: [6, 0, -26.5], color: "#c4c7bf" },
 ];
 /** Sculpted body profiles and sloped cabins share seat, hinge and wheel anchors. */
 function viarParts(color: string, rider: boolean, emptyBed: boolean): VehiclePart[] {

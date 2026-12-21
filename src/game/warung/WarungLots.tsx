@@ -191,7 +191,7 @@ function LotFacade({ card }: { card: LotCard }) {
           >
             {card.name}
           </Text>
-          {card.trucks?.length ? (
+          {card.deliveryTrips?.length ? null : card.trucks?.length ? (
             card.trucks.map((t) => (
               <DeliveryTruck
                 key={`${t.eta}:${t.slot}`}

@@ -8,8 +8,10 @@ export const SITE = {
   lang: "id",
   themeColor: "#c41e3a",
   description:
-    "Main di Toko Cung World: jelajahi dunia, selesaikan quest, raih XP dan Point terbatas, lalu naik level. Belanja tetap di Toko Cung App.",
-  ogImage: "/og-image.jpg",
+    "Narik ojol, kulakan di Toko Cung, lalu buka warung pertamamu. Ajak teman keliling Jakarta atau langsung main sebagai tamu!",
+  ogImage: "/og-image.jpg?v=mampang-1",
+  ogImageAlt:
+    "Toko Cung World — pengendara skuter dan penjaga warung melambaikan tangan di jalan dengan latar Monas.",
   twitterHandle: "@tokocung",
 } as const;
 
@@ -21,6 +23,7 @@ export function pageMeta(opts: {
 }) {
   const description = opts.description ?? SITE.description;
   const image = opts.image ?? SITE.ogImage;
+  const imageUrl = new URL(image, SITE.url).href;
   const url = opts.path ? `${SITE.url}${opts.path}` : SITE.url;
   return [
     { title: opts.title },
@@ -34,14 +37,20 @@ export function pageMeta(opts: {
     { property: "og:title", content: opts.title },
     { property: "og:description", content: description },
     { property: "og:url", content: url },
-    { property: "og:image", content: image.startsWith("http") ? image : `${SITE.url}${image}` },
+    { property: "og:image", content: imageUrl },
+    ...(image === SITE.ogImage
+      ? [
+          { property: "og:image:type", content: "image/jpeg" },
+          { property: "og:image:width", content: "1200" },
+          { property: "og:image:height", content: "630" },
+          { property: "og:image:alt", content: SITE.ogImageAlt },
+          { name: "twitter:image:alt", content: SITE.ogImageAlt },
+        ]
+      : []),
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: opts.title },
     { name: "twitter:description", content: description },
-    {
-      name: "twitter:image",
-      content: image.startsWith("http") ? image : `${SITE.url}${image}`,
-    },
+    { name: "twitter:image", content: imageUrl },
   ];
 }
 

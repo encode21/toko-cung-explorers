@@ -76,7 +76,7 @@ test("visiting the same gang restores nearby greetings and carry target selectio
   s.incoming("wave", 1);
   assert.equal(s.toasts.at(-1), "Budi menyapa kamu");
   s.incoming("punch", 1);
-  assert.equal(s.actions.consumeSocialHit().vx, 1);
+  assert.deepEqual(s.actions.consumeSocialHit(), { vx: 1, vz: 0, vy: 2.1, source: "punch" });
 });
 
 test("stale gang broadcasts, distance, vertical separation and travel block interactions", () => {
