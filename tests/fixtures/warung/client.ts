@@ -210,8 +210,8 @@ export async function worldRequest<T>(
         throw new WorldApiError(409, `Rak ${product.name} tidak cukup. Kurangi jumlah pesanan.`);
       total += product.wholesale * line.qty;
     }
-    // Same display rule as deliveryFee: 5%, minimum Rp3.000, rounded up to Rp500.
-    const fee = mode === "antar" ? Math.ceil(Math.max(3000, total * 0.05) / 500) * 500 : 0;
+    // Same display rule as deliveryFee: 5%, minimum Rp1.500, rounded up to Rp500.
+    const fee = mode === "antar" ? Math.ceil(Math.max(1500, total * 0.05) / 500) * 500 : 0;
     if (w.cash < total + fee)
       throw new WorldApiError(409, "Kas belum cukup untuk barang dan ongkir.");
     if (failNextRestock) {

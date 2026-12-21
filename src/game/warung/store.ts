@@ -1810,9 +1810,9 @@ export async function payBasket(mode?: "antar" | "ambil") {
   return true;
 }
 
-/** Ongkir shown on the choice (same rule as the server: 5%, min Rp3.000, rounded up to Rp500). */
+/** Ongkir shown on the choice (same rule as the server: 5%, min Rp1.500, rounded up to Rp500). */
 export function deliveryFee(total: number) {
-  return Math.ceil(Math.max(3000, total * 0.05) / 500) * 500;
+  return Math.ceil(Math.max(1500, total * 0.05) / 500) * 500;
 }
 
 /** Angkat dus at Toko Cung's pickup area. */
