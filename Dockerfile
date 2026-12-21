@@ -6,7 +6,8 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Match the peer dependency layout used to generate package-lock.json.
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
 
 # Match simulation can be updated without compiling or bundling the web client.
 FROM node:22-alpine AS realtime
