@@ -21,9 +21,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 Port default compose **tidak** memakai 8080/8088 host (sudah dipakai nginx / Tanya).
 
 ```bash
-cp .env.cloudpanel.example .env
-# Isi Supabase URL + publishable key
-docker compose up -d --build
+# Setelah login GHCR dan menyiapkan .env VPS sesuai panduan deploy
+docker compose up -d --pull always --no-build --wait web realtime
 # web=127.0.0.1:8090
 ```
 

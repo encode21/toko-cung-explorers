@@ -2,28 +2,40 @@
 
 World 3D (`toko-cung-explorers`) di VPS:
 
-1. **Docker Compose** — service `explorers-web` di `127.0.0.1:8090`
+1. **Docker Compose** — `web` di `127.0.0.1:8090` dan `realtime` di `127.0.0.1:8091`
 2. **CloudPanel reverse proxy** — domain → port 8090
 3. **Supabase / Lovable Cloud** — auth, profiles, realtime (di luar Docker)
 
-## Deploy
+## Build otomatis
+
+[GitHub Actions](https://github.com/encode21/toko-cung-explorers/actions/workflows/frontend-images.yml) membuat image Linux amd64 setiap push ke `main`. Kedua layanan harus lolos pemeriksaan kesehatan sebelum dipublikasikan ke `ghcr.io/encode21/toko-cung-explorers`. Tag `main` dan `realtime-main` mengikuti build terbaru. Tag SHA lengkap dan `realtime-<SHA>` tersedia untuk rilis tertentu. Workflow tidak mengakses VPS.
+
+Di GitHub, simpan `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, dan `VITE_REALTIME_URL` sebagai **Settings → Secrets and variables → Actions → Variables**. Nilai ini masuk ke aplikasi publik saat build. Gunakan `wss://world.tokocung.com/realtime/ws` untuk relay produksi. Setelah mengganti variabel, jalankan **Run workflow** di `main`. Rahasia server hanya disimpan di `.env` VPS.
+
+## Persiapan satu kali di VPS
+
+Gunakan akun Linux yang menjalankan Compose. Untuk paket privat, jalankan `docker login ghcr.io -u NAMA_GITHUB` lalu masukkan [token classic dengan akses read:packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) pada prompt. Pertahankan `.env` produksi yang ada. Pastikan `WORLD_ORIGIN`, `TOKO_CUNG_API_URL`, `WORLD_GATEWAY_SECRET`, `WORLD_REALTIME_JWT_SECRET`, dan konfigurasi Supabase server sudah sesuai.
+
+## Deploy setelah workflow sukses
+
+Periksa checkout VPS bersih di `main`. Perbarui checkout terlebih dahulu agar konfigurasi Compose sesuai. Untuk rilis yang mengubah kontrak API, selesaikan backend dan migrasinya dahulu.
 
 ```bash
 cd /path/to/toko-cung-explorers
-cp .env.cloudpanel.example .env
-# Isi VITE_SUPABASE_* dan SUPABASE_*
-
-docker compose up -d --build
+git pull --ff-only origin main
+docker compose up -d --pull always --no-build --wait web
 curl -sI http://127.0.0.1:8090/
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' explorers-web
+```
+
+Untuk instalasi baru atau saat relay juga berubah, ganti `web` dengan `web realtime`. Memperbarui relay memutus sambungan aktif. Untuk memasang revisi tertentu atau kembali ke versi sebelumnya, gunakan SHA lengkap dari workflow yang sukses dan periksa kecocokan konfigurasi Compose serta API.
+
+```bash
+read -r -p "SHA rilis yang dipilih " revision
+EXPLORERS_TAG="${revision:?SHA wajib diisi}" docker compose up -d --pull always --no-build --wait web
 ```
 
 **Wajib sebelum go-live publik:** set `WORLD_GATEWAY_SECRET` di `.env` ini **dan** di `.env` Laravel dengan nilai acak yang sama (`openssl rand -hex 32`), lalu `php artisan config:cache` di Laravel. Tanpa itu, rate limit login/daftar/tamu/PIN di Laravel berlaku untuk **semua player sekaligus** (semua request datang dari IP server game), jadi saat ramai pendaftar ke-21 per menit akan ditolak.
-
-Rebuild setelah ganti `VITE_*` (nilai di-bake ke bundle):
-
-```bash
-docker compose up -d --build --force-recreate web
-```
 
 ## CloudPanel
 
@@ -34,7 +46,7 @@ docker compose up -d --build --force-recreate web
 ## Catatan
 
 - Port **8090** dipilih agar tidak bentrok dengan Tanya (`8088`) dan nginx CloudPanel (`8080`).
-- Multiplayer & auth **tidak** butuh Redis di compose ini — channel Supabase Realtime.
+- Multiplayer memakai relay sendiri jika `VITE_REALTIME_URL` diisi saat build.
 - NPC AI (Lovable) opsional lewat `LOVABLE_API_KEY`.
 
 ## Local hot-reload

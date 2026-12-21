@@ -32,12 +32,11 @@ Relay sendiri tidak punya kuota; batasnya hanya CPU/bandwidth VPS (±150 KB/deti
   `src/net/realtime.ts` memilih relay kalau `VITE_REALTIME_URL` diisi.
 
 ## Rollout
-1. Di `.env` VPS explorers:
-   - `WORLD_REALTIME_JWT_SECRET` = nilai yang **sama** dengan Laravel.
-   - `VITE_REALTIME_URL=wss://world.tokocung.com/realtime/ws`.
+1. Di `.env` VPS Explorers, isi `WORLD_REALTIME_JWT_SECRET` dengan nilai yang **sama** dengan Laravel.
+   Atur `VITE_REALTIME_URL=wss://world.tokocung.com/realtime/ws` di variabel GitHub Actions sebelum [build dan deploy](deploy-explorers.md).
 2. Tambahkan `location /realtime/` dari `docs/cloudpanel-nginx-explorers.conf.example` ke
    vhost CloudPanel, lalu reload nginx.
-3. `docker compose up -d --build`. Ini menjalankan `web` dan `realtime` (127.0.0.1:8091).
+3. Setelah build sukses, jalankan `docker compose up -d --pull always --no-build --wait web realtime`.
    Cek: `curl -s http://127.0.0.1:8091/health` dan
    `curl -s https://world.tokocung.com/realtime/health` (melalui nginx).
 4. Laravel `.env`: `WORLD_REALTIME_URL=https://world.tokocung.com` (relay melayani
@@ -46,7 +45,7 @@ Relay sendiri tidak punya kuota; batasnya hanya CPU/bandwidth VPS (±150 KB/deti
 5. Uji dengan 2 perangkat di channel yang sama: saling terlihat bergerak, chat, traffic
    sinkron, dan "Sapa" GM dari `/world-admin/players` muncul.
 
-Rollback: kosongkan `VITE_REALTIME_URL`, rebuild `web`, dan kembalikan
+Untuk kembali ke Supabase, hapus variabel Actions `VITE_REALTIME_URL`, jalankan workflow dan perbarui `web`, lalu kembalikan
 `WORLD_REALTIME_URL` ke URL Supabase.
 
 ## Verifikasi
@@ -64,4 +63,4 @@ Rollback: kosongkan `VITE_REALTIME_URL`, rebuild `web`, dan kembalikan
 
 Jalankan `npm run test:relay` untuk menguji socket, akses bertiket, kapasitas tim dan aturan pertandingan. Jalankan `node scripts/check-venues-browser.mjs` untuk memeriksa gerbang, tampilan dan kontrol permainan di Chromium lokal.
 
-Jika chat tersambung tetapi lapangan terus menunggu, periksa `curl -fsS http://127.0.0.1:8091/health`. Relay yang mendukung pertandingan mengembalikan `"sports":true`. Untuk memperbarui relay saja, jalankan `docker compose up -d --build --no-deps realtime` saat tidak ada pertandingan aktif. Sambungan pemain akan dibuka ulang. Tombol **Coba lagi** memperbarui sesi kunjungan tanpa membeli tiket kedua.
+Jika chat tersambung tetapi lapangan terus menunggu, periksa `curl -fsS http://127.0.0.1:8091/health`. Relay yang mendukung pertandingan mengembalikan `"sports":true`. Untuk memperbarui relay saja, jalankan `docker compose up -d --pull always --no-build --wait realtime` saat tidak ada pertandingan aktif. Sambungan pemain akan dibuka ulang. Tombol **Coba lagi** memperbarui sesi kunjungan tanpa membeli tiket kedua.

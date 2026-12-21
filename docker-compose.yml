@@ -4,8 +4,8 @@
 #   web  → 127.0.0.1:8090
 #
 # Deploy:
-#   cp .env.cloudpanel.example .env   # isi Supabase
-#   docker compose up -d --build
+#   docker compose up -d --pull always --no-build --wait web
+#   See docs/deploy-explorers.md for GHCR login and initial setup.
 #
 # Local hot-reload (port 8080):
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
@@ -15,15 +15,7 @@
 
 services:
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: production
-      args:
-        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
-        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
-        VITE_SUPABASE_PROJECT_ID: ${VITE_SUPABASE_PROJECT_ID:-}
-        VITE_REALTIME_URL: ${VITE_REALTIME_URL:-}
+    image: ghcr.io/encode21/toko-cung-explorers:${EXPLORERS_TAG:-main}
     container_name: explorers-web
     ports:
       - "127.0.0.1:${WEB_PORT:-8090}:8080"
@@ -69,11 +61,7 @@ services:
   # Self-hosted multiplayer relay (replaces Supabase Realtime when VITE_REALTIME_URL is set).
   # Nginx: location /realtime/ → 127.0.0.1:${REALTIME_PORT:-8091} with WebSocket upgrade.
   realtime:
-    image: explorers-web-relay
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: realtime
+    image: ghcr.io/encode21/toko-cung-explorers:realtime-${EXPLORERS_TAG:-main}
     container_name: explorers-realtime
     command: ["node", "relay/server.mjs"]
     ports:
