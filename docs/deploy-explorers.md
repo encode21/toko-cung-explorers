@@ -14,12 +14,20 @@ Di GitHub, simpan `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SU
 
 ### Catatan pembaruan untuk pemain
 
-Setiap pembaruan frontend wajib menambahkan catatan ke [catatan-rilis.md](catatan-rilis.md) dalam perubahan yang sama. Pertahankan riwayat lama. Tulis satu kalimat pendek berbahasa Indonesia per baris di bawah tanggal terbaru. Gunakan `Game-New` untuk fitur baru dan `Game-Fix` untuk perbaikan. Sertakan keduanya jika sesuai.
+Setiap pembaruan frontend wajib menambahkan catatan ke [catatan-rilis.md](catatan-rilis.md) dalam perubahan yang sama. Pertahankan riwayat lama. Letakkan tanggal terbaru di atas dan gabungkan pembaruan pada hari yang sama di bawah satu tanggal. Beri tiap topik judul dan ringkasan singkat berbahasa Indonesia. Gunakan `Game-New` untuk fitur baru dan `Game-Fix` untuk perbaikan. Sertakan keduanya jika sesuai.
 
 ```md
+## 22 Desember 2026
+
+### Berkemah di Bromo
+
 - Game-New: Kamu bisa berkemah bersama teman di Bromo.
 - Game-Fix: Tombol perjalanan tetap terlihat di layar pendek.
+
+Saat berjalan kaki, buka Menu dan pilih Camping. Geser kamera untuk mencari lokasi, lalu pilih Pasang.
 ```
+
+Semua isi di bawah tanggal tampil di **Kotak Masuk → Catatan Pembaruan**. Tambahkan rincian cara memakai fitur, syarat, biaya, atau dampak perbaikan dalam paragraf teks biasa, satu paragraf per baris. Hindari tautan, format tambahan, dan keterangan internal. Kotak Masuk meminta riwayat lintas versi lewat `/game-version?history=1` saat pemain membuka catatan. Pemain tetap bisa membacanya setelah memilih **Nanti** atau memuat ulang game. Ringkasan otomatis **Info** hanya tersedia selama versi tersebut aktif jika tidak ditulis dalam arsip.
 
 GitHub Actions membaca baris baru dari selisih file sebelum dan sesudah push ke `main`, menghapus duplikat, dan mengabaikan pesan commit. **Run workflow** membandingkan revisi aktif dengan induk pertamanya. Jika catatan belum diisi, label **Info** menampilkan hingga tiga area game yang dikenali dari berkas yang berubah. Jika areanya tidak dikenali, pemain mendapat keterangan pembaruan teknis. Nama berkas dan detail internal tetap privat.
 

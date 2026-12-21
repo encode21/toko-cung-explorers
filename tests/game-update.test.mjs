@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { parseReleaseHistory } from "../src/lib/game-release-history.ts";
 
 globalThis.__GAME_BUILD_ID__ = "build-a";
 const { watchGameVersion } = await import("../src/lib/game-version.ts");
@@ -38,7 +39,7 @@ test("release notes use only new entries in the file, across the whole push", (t
   const previous = "- Game-New: Catatan lama.\n";
   change(file, previous);
   const base = run("git", "rev-parse", "HEAD").trim();
-  const added = "- Game-New: Ajak teman berkemah.\n";
+  const added = "### Camping\n- Game-New: Ajak teman berkemah.\nPilih lokasi dan warna tenda.\n";
   change(file, added + previous);
   change(file, added + added + "- Game-Fix: Tenda bisa dilipat lagi.\n- Game-New:  \n" + previous);
   change("src/game/bromo/camping.ts", "private");
@@ -58,7 +59,51 @@ test("release notes use only new entries in the file, across the whole push", (t
   assert.deepEqual(build(), [{ kind: "info", text: "Game mendapat pembaruan teknis." }]);
 });
 
-test("the version endpoint serves the running build without browser or proxy caching", async () => {
+test("the inbox preserves dated topics, details, and older notes without topic headings", () => {
+  const history = parseReleaseHistory(
+    [
+      "# Game",
+      "Ignored introduction",
+      "## 22 Desember 2026",
+      "### Camping",
+      "- Game-New: Ajak teman berkemah.",
+      "",
+      "Pilih warna.",
+      "Ketuk Pasang.",
+      "### Perjalanan",
+      "- Game-Fix: Tombol terlihat.",
+      "## 21 Desember 2026",
+      "- Game-New: Aplikasi baru.",
+      "## 20 Desember 2026",
+    ].join("\r\n"),
+  );
+  assert.deepEqual(history, [
+    {
+      date: "22 Desember 2026",
+      topics: [
+        {
+          title: "Camping",
+          notes: [{ kind: "new", text: "Ajak teman berkemah." }],
+          paragraphs: ["Pilih warna.", "Ketuk Pasang."],
+        },
+        {
+          title: "Perjalanan",
+          notes: [{ kind: "fix", text: "Tombol terlihat." }],
+          paragraphs: [],
+        },
+      ],
+    },
+    {
+      date: "21 Desember 2026",
+      topics: [{ title: "", notes: [{ kind: "new", text: "Aplikasi baru." }], paragraphs: [] }],
+    },
+  ]);
+});
+
+test("only inbox requests receive the archive, even when already on the current version", async (t) => {
+  const archive = parseReleaseHistory("## 22 Desember 2026\n### Camping\nBuka Menu.");
+  globalThis.__GAME_RELEASE_HISTORY__ = archive;
+  t.after(() => delete globalThis.__GAME_RELEASE_HISTORY__);
   const { default: server } = await import("../src/server.ts");
   const response = await server.fetch(new Request("https://world.test/game-version"));
   assert.equal(response.status, 200);
@@ -66,6 +111,10 @@ test("the version endpoint serves the running build without browser or proxy cac
   const payload = await response.json();
   assert.equal(payload.version, "build-a");
   assert.ok(Array.isArray(payload.notes));
+  assert.equal("history" in payload, false);
+  const details = await server.fetch(new Request("https://world.test/game-version?history=1"));
+  assert.equal(details.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await details.json(), { ...payload, history: archive });
 });
 
 test("only a different live release triggers a notice, including on return to a hidden tab", async (t) => {

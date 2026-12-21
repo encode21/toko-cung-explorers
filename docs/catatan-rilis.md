@@ -2,5 +2,61 @@
 
 ## 22 Desember 2026
 
+### Riwayat di Kotak Masuk
+
+- Game-New: Catatan Pembaruan kini bisa dibaca kapan saja di Kotak Masuk.
+
+Buka Handphone, ketuk lonceng, lalu pilih Catatan Pembaruan. Ketuk tanggal untuk membuka atau menutup rincian hari itu.
+
+Sedang mengantar pesanan? Pilih Nanti dan selesaikan perjalananmu dulu. Buka kembali catatan ini untuk memilih Perbarui Sekarang. Riwayat tetap ada setelah game dimuat ulang.
+
+### Berkemah bersama di Bromo
+
+Saat berjalan kaki di Bromo, pilih Camping. Di HP, buka Menu di sebelah ikon cuaca. Geser kamera untuk mencari tanah yang cukup lapang, jauh dari jalan, jalur kuda, dan tenda pemain lain.
+
+Pilih warna gratis atau sewa warna lain seharga Rp50.000 sampai kamu pulang ke Jakarta. Ketuk Putar untuk mengatur arah pintu, lalu pilih Pasang atau Sewa & pasang.
+
+Ajak teman mendekati kursi untuk duduk di dekat api unggun atau masuk ke tenda untuk rebahan. Pilih Bongkar atau Bongkar Kemah saat ingin pindah tempat.
+
+### Pesanan GoCar dan motor tambahan
+
+Kalau GoCar sudah terbuka, duduklah di kursi pengemudi mobil yang sesuai lalu aktifkan ON BID. Kamu bisa langsung menunggu tawaran perjalanan dari mobil. Cek jumlah perjalanan ojek di tab Narik jika GoCar masih terkunci.
+
+Di Dealer Motor, model yang sudah kamu miliki kini punya tombol Tambah unit. Gunakan tombol ini untuk membeli motor kedua dengan model yang sama. Pilih Panggil kalau kamu hanya ingin mendatangkan motor yang sudah dimiliki.
+
+Saat kamu menjemput penumpang warga, pemain lain kini bisa melihatnya duduk di belakang motor atau di kursi penumpang mobil selama perjalanan.
+
+### Ringkasan pembaruan
+
 - Game-New: Label Info menunjukkan bagian game yang baru diperbarui.
 - Game-Fix: Notifikasi tetap menampilkan ringkasan meski catatan lengkap belum tersedia.
+
+## 21 Desember 2026
+
+### Kenalan dengan 15 warga di sekitar Toko Cung
+
+Tanya Ci Lia tentang nota yang kehujanan saat pertama kali ia mengobrol dengan Koko Cung. Lanjutkan berkeliling untuk menemui Kia, Yesi, Iis, Sinta, dan Salma. Petunjuk dari satu warga bisa menjelaskan kejadian yang diceritakan warga lain.
+
+Tiga sopir bergantian mengantar stok. Usep berangkat bersama Ilham dan Ucup, Ajo bersama Burhan dan Irman, sementara Agus ditemani Rizko dan Ableh. Saat bekerja mereka menyapa singkat. Temui mereka lagi di sekitar toko saat santai untuk mengobrol lebih lama.
+
+Setiap warga punya tiga bagian cerita. Jika muncul tulisan “Cerita berlanjut besok”, datang lagi pada hari berikutnya di dalam game. Progres tersimpan di akunmu.
+
+### Kulakan dan ongkos kirim
+
+Pilih Antar saat membeli stok di Toko Cung untuk melihat total belanja beserta ongkir. Biayanya 5% dari harga barang, minimal Rp1.500, dibulatkan ke atas ke kelipatan Rp500. Misalnya, belanja Rp45.000 dikenai ongkir Rp2.500.
+
+Waktu tiba mengikuti jarak ke warung. Kalau truk terhalang di jalan, stok tetap masuk sesuai perkiraan awal. Tunggu kabar “Barang sudah sampai” sebelum melayani pembeli dengan stok baru.
+
+### Dekorasi rumah
+
+Lengkapi kamar mandi dengan rak sampo, sabun, dan gantungan tisu. Arahkan benda gantung ke dinding saat menata ruangan. Untuk lantai, coba sambungkan bagian tengah Karpet Impian tipe A dengan ujung tipe B dan sudut tipe C.
+
+### Cat dan pelindung bodi di bengkel
+
+Pilih Glossy untuk hasil mengilap atau Doff untuk tampilan tanpa kilau. Lapisan Armor mencegah lecet ringan dan menyamarkan goresan baru. Benturan keras masih bisa membuat bodi penyok, dan kerusakan lama perlu diperbaiki terpisah.
+
+### Perbaikan interaksi dan tabrakan
+
+Potret di kotak percakapan kini mengikuti penampilan 15 warga yang kamu temui di jalan, termasuk rambut, kacamata, dan pakaian Ci Lia.
+
+Saat kendaraan pemain menabrak pejalan kaki, pemain di sekitar bisa langsung melihat korban terdorong menjauh. Mobil tidak menerima kerusakan dari benturan dengan pejalan kaki.

@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv, type Plugin } from "vite";
 import glbBaseline from "./scripts/vehicle-glb-baseline.json";
+import { parseReleaseHistory } from "./src/lib/game-release-history";
 
 /** Server-only keys (TOKO_CUNG_API_URL, WORLD_ORIGIN, …) live in `.env` but are not `VITE_*`.
  *  Vite only exposes `VITE_*` to the client; without this, `process.env` on serverFns never
@@ -56,6 +57,9 @@ export default defineConfig({
     define: {
       // Shared by the browser and SSR builds, stable across restarts of the same image.
       __GAME_BUILD_ID__: JSON.stringify(randomUUID()),
+      __GAME_RELEASE_HISTORY__: JSON.stringify(
+        parseReleaseHistory(readFileSync("docs/catatan-rilis.md", "utf8")),
+      ),
       __VEHICLE_THUMBNAIL_REVISIONS__: JSON.stringify(
         vehicleRevisions(["dealer", "fleet", "garage", "showroom"], /\.(webp|png)$/),
       ),

@@ -4,6 +4,9 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { GAME_BUILD_ID, GAME_VERSION_PATH } from "./lib/game-version";
 import releaseNotes from "./lib/game-release-notes.json";
+import type { ReleaseDay } from "./lib/game-release-history";
+
+declare const __GAME_RELEASE_HISTORY__: ReleaseDay[];
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -68,9 +71,13 @@ function isAbortError(error: unknown): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      if (request.method === "GET" && new URL(request.url).pathname === GAME_VERSION_PATH) {
+      const url = new URL(request.url);
+      if (request.method === "GET" && url.pathname === GAME_VERSION_PATH) {
+        // The minute-by-minute version check only needs the current highlights.
+        const history =
+          url.searchParams.get("history") === "1" ? __GAME_RELEASE_HISTORY__ : undefined;
         return Response.json(
-          { version: GAME_BUILD_ID, notes: releaseNotes },
+          { version: GAME_BUILD_ID, notes: releaseNotes, history },
           { headers: { "Cache-Control": "no-store" } },
         );
       }

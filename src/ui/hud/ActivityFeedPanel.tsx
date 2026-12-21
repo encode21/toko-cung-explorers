@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ChevronRight, History, Mail, MailOpen } from "lucide-react";
+import { ArrowLeft, ChevronRight, History, Mail } from "lucide-react";
 import { useDungeon } from "@/game/dungeon/store";
 import { rupiah } from "@/game/warung/model";
 import { openWarungPanel, useWarung } from "@/game/warung/store";
@@ -10,6 +10,7 @@ import { activityRows, type ActivityEntry } from "./activity-log";
 import { usePhoneNotices } from "./use-phone-notices";
 import { GameModal } from "@/ui/game-ui/GamePanel";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { GameReleaseNotes } from "./GameReleaseNotes";
 import "./feed-panel.css";
 
 function InboxRow({
@@ -70,6 +71,8 @@ export function ActivityFeedPanel({
 }) {
   const tab = useHud((s) => s.feedTab);
   const [opener] = useState(tab);
+  const [reading, setReading] = useState(false);
+  const showNotes = reading && tab === "inbox";
   const openFeed = useHud((s) => s.openFeed);
   const inDungeon = useDungeon((s) => !!s.data?.instance);
   const {
@@ -96,6 +99,28 @@ export function ActivityFeedPanel({
   }, [tab]);
   const groupId = useId();
   const tabId = (id: FeedTab) => `${groupId}-${id}`;
+  const releaseHeader = (
+    <>
+      <button
+        type="button"
+        autoFocus
+        className="inbox-back"
+        aria-label="Kembali ke Kotak Masuk"
+        onClick={() => {
+          setReading(false);
+          requestAnimationFrame(() =>
+            document
+              .getElementById(groupId)
+              ?.querySelector<HTMLButtonElement>(".inbox-row-open")
+              ?.focus(),
+          );
+        }}
+      >
+        <ArrowLeft aria-hidden />
+      </button>
+      <strong id={tabId("inbox")}>Catatan Pembaruan</strong>
+    </>
+  );
   const tabs = (
     <div className="inbox-tabs" role="tablist" aria-label="Notifikasi handphone">
       {feedTabs.map(({ id, label, Icon }) => (
@@ -133,29 +158,41 @@ export function ActivityFeedPanel({
   );
   return (
     <GameModal
-      title="Notifikasi"
+      title={showNotes ? "Catatan Pembaruan" : "Notifikasi"}
       className="game-inbox-popup"
       bodyClassName="game-scroll-flush inbox-popup-body"
-      headerAccessory={tabs}
+      headerAccessory={showNotes ? releaseHeader : tabs}
       onClose={() => useHud.getState().setSheet("phone")}
       onCloseAutoFocus={(event) => onCloseAutoFocus(event, opener)}
     >
       <div className="activity-feed-panel" data-activity-feed>
         <div
-          key={tab}
+          key={showNotes ? "releases" : tab}
           id={groupId}
-          role="tabpanel"
+          role={showNotes ? "region" : "tabpanel"}
           aria-labelledby={tabId(tab)}
           className="inbox-scroll"
           tabIndex={0}
         >
           {tab === "inbox" ? (
-            pendingCount > 0 ? (
+            showNotes ? (
+              <GameReleaseNotes />
+            ) : (
               <>
-                {inDungeon && (
+                {inDungeon && pendingCount > 0 && (
                   <p className="inbox-location-hint">Aksi tersedia setelah kamu kembali ke kota.</p>
                 )}
                 <ul className="inbox-list" aria-label="Pesan masuk">
+                  <InboxRow
+                    icon={<PhoneAppArtwork kind="notes" />}
+                    title="Catatan Pembaruan"
+                    onOpen={() => setReading(true)}
+                    disabled={false}
+                  >
+                    <span className="inbox-preview">
+                      Lihat fitur baru, cara memakainya, dan perbaikan di setiap pembaruan.
+                    </span>
+                  </InboxRow>
                   {notices.length > 0 && (
                     <InboxRow
                       icon={<PhoneAppArtwork kind="warung" />}
@@ -265,11 +302,6 @@ export function ActivityFeedPanel({
                   )}
                 </ul>
               </>
-            ) : (
-              <div className="inbox-empty">
-                <MailOpen aria-hidden />
-                <p>Kotak masuk kosong.</p>
-              </div>
             )
           ) : activity?.length ? (
             <ul className="inbox-list" aria-label="Aktivitasmu">
