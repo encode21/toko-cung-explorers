@@ -346,8 +346,8 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
       t = foot || basket || Math.hypot(p.x - b.x, p.z - b.z) > 3 ? 1 : 1 - Math.exp(-26 * dt);
     const dx = (b.x - p.x) * t,
       dz = (b.z - p.z) * t;
-    spin.current.rotation.x += dz / (foot ? 0.25 : 0.145);
-    spin.current.rotation.z -= dx / (foot ? 0.25 : 0.145);
+    spin.current.rotation.x += dz / (foot ? 0.37 : 0.145);
+    spin.current.rotation.z -= dx / (foot ? 0.37 : 0.145);
     p.x += dx;
     p.y += (b.y - p.y) * t;
     p.z += dz;
@@ -360,7 +360,8 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
         <AthleteView key={i} index={i} court={court} site={site} resultAt={resultAt} />
       ))}
       <group ref={ball} visible={resultAt === undefined}>
-        <group ref={spin}>
+        {/* Oversized so the ball reads from the chase camera; lifted so it stays on the grass. */}
+        <group ref={spin} scale={foot ? 1.5 : 1} position-y={foot ? 0.12 : 0}>
           {basket ? (
             <Basketball />
           ) : (
@@ -370,22 +371,17 @@ export function MatchView({ court, site }: { court: number; site: Site }) {
             />
           )}
         </group>
-        {!basket && (
+        {!basket && !foot && (
           <Billboard>
             <mesh renderOrder={5}>
-              <ringGeometry args={foot ? [0.27, 0.36, 24] : [0.15, 0.205, 24]} />
-              <meshBasicMaterial
-                color={foot ? "#fffbe5" : "#e6ff49"}
-                transparent
-                depthTest={false}
-                depthWrite={false}
-              />
+              <ringGeometry args={[0.15, 0.205, 24]} />
+              <meshBasicMaterial color="#e6ff49" transparent depthTest={false} depthWrite={false} />
             </mesh>
           </Billboard>
         )}
       </group>
       <mesh ref={shadow} visible={resultAt === undefined} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[0.22, 16]} />
+        <circleGeometry args={[foot ? 0.33 : 0.22, 16]} />
         <meshBasicMaterial color="#172832" transparent opacity={0.55} />
       </mesh>
     </>

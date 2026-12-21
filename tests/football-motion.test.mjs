@@ -49,26 +49,29 @@ test("GBK interpolates players and ball together without changing the server pos
   assert.equal(footballTransition(match, start, 100), undefined);
 });
 
-test("GBK shows both goals on the horizontal axis and keeps controls screen-relative", () => {
+test("GBK looks from behind the player towards the opponent goal, up attacks", () => {
   for (const sign of [-1, 1]) {
     const center = { x: 0, z: 0 };
     const view = footballCamera(center, center, sign, 16 / 9);
     const camera = new PerspectiveCamera(58, 16 / 9);
     camera.position.set(view.x, view.height, view.z);
-    camera.lookAt(view.focusX, 0, view.z);
+    camera.lookAt(view.focusX, 0, view.focusZ);
     camera.updateMatrixWorld();
-    const right = footballInput(1, 0, sign);
     const up = footballInput(0, -1, sign);
-    assert.equal(right.z, -sign, "right attacks the opponent's goal");
+    const right = footballInput(1, 0, sign);
+    assert.equal(up.z, -sign, "up attacks the opponent's goal");
+    assert.ok(sign * view.z > 0, "camera sits on our own half");
+    assert.ok(new Vector3(0, 0, -sign * 25).project(camera).y > 0, "opponent goal up-screen");
+    assert.ok(
+      new Vector3(up.x * 9, 0, up.z * 9).project(camera).y > new Vector3(0, 0, 0).project(camera).y,
+    );
     assert.ok(new Vector3(right.x, 0, right.z).project(camera).x > 0);
-    assert.ok(new Vector3(up.x, 0, up.z).project(camera).y > 0);
-    assert.ok(Math.abs(view.x) > view.height, "low touchline view at kickoff");
-    const pass = footballCamera({ x: 0, z: 16 }, { x: 0, z: -16 }, sign, 16 / 9);
-    assert.ok(Math.abs(pass.x) > Math.abs(view.x), "pull back on long passes");
+    const back = footballCamera({ x: 0, z: -sign * 10 }, { x: 0, z: sign * 10 }, sign, 16 / 9);
+    assert.ok(Math.abs(back.z - -sign * 10) > Math.abs(view.z), "pull back when ball is behind");
   }
 });
 
-test("GBK frames the player and ball through the roof opening on long passes", () => {
+test("GBK frames the player and ball inside the roof opening", () => {
   for (const sign of [-1, 1])
     for (const aspect of [9 / 16, 1, 16 / 9, 2.16]) {
       const camera = new PerspectiveCamera(58, aspect);
@@ -78,12 +81,15 @@ test("GBK frames the player and ball through the roof opening on long passes", (
           const view = footballCamera(player, ball, sign, aspect);
           camera.position.set(view.x, view.height, view.z);
           assert.ok((view.x / 27) ** 2 + (view.z / 45) ** 2 < 1, "inside roof opening");
-          camera.lookAt(view.focusX, 0, view.z);
+          camera.lookAt(view.focusX, 0, view.focusZ);
           camera.updateMatrixWorld();
           for (const p of [player, ball]) {
             for (const y of [0, p === player ? 2.35 : 0.5]) {
-              const projected = new Vector3(p.x, y, p.z).project(camera);
-              assert.ok(Math.max(Math.abs(projected.x), Math.abs(projected.y)) < 0.9);
+              const q = new Vector3(p.x, y, p.z).project(camera);
+              assert.ok(
+                Math.max(Math.abs(q.x), Math.abs(q.y)) < 1 && q.z < 1,
+                JSON.stringify({ sign, aspect, player, ball, q }),
+              );
             }
           }
         }

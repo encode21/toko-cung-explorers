@@ -1138,7 +1138,7 @@ export function Player() {
           const t = trackingMatch.current ? 1 - Math.exp(-7 * delta) : 1;
           const goal = scratch.current.ideal;
           camera.position.lerp(goal.set(ox + view.x, view.height, oz + view.z), t);
-          lookAt.current.lerp(goal.set(ox + view.focusX, 0, oz + view.z), t);
+          lookAt.current.lerp(goal.set(ox + view.focusX, 0, oz + view.focusZ), t);
           camera.lookAt(lookAt.current);
           trackingMatch.current = true;
         } else {

@@ -131,7 +131,7 @@ function PhysicsCheck({ v }) {
         camera.lookAt(cx, 0, cz + frame.focusZ);
       } else {
         camera.position.set(cx, view.height, cz);
-        camera.lookAt(v.x + f.x + (view?.focusX ?? 0), 0, cz);
+        camera.lookAt(v.x + f.x + (view?.focusX ?? 0), 0, v.z + f.z + (view?.focusZ ?? 0));
       }
     }
     if (document.body.dataset.ready === v.key) return;

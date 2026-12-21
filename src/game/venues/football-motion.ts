@@ -44,11 +44,13 @@ export function footballKeys(match: Match, me: Athlete) {
   return player?.team === me.team ? support : defend;
 }
 
-// From the touchline, right is downfield and up is away from the camera.
-// Mirror the entire view for red so both teams attack to screen right.
+// Basketball-style view from behind your own goal: up attacks, right is right.
+// Red is mirrored so both teams attack up the screen.
 export function footballInput(right: number, down: number, sign: number) {
-  return { x: sign * down, z: -sign * right };
+  return { x: sign * right, z: sign * down };
 }
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export function footballCamera(
   player: { x: number; z: number },
@@ -56,15 +58,18 @@ export function footballCamera(
   sign: number,
   aspect: number,
 ) {
-  // Stay inside the oval roof. Favour the near touchline to offset perspective.
-  const depth = Math.abs(player.x - ball.x);
-  const focusX = Math.max(-11, Math.min(11, (player.x + ball.x) / 2 + sign * depth * 0.14));
-  // Lead the play towards the ball, leaving space beyond the goal on a shot.
-  const lead = Math.max(-2, Math.min(2, (ball.z - player.z) * 0.16));
-  const z = Math.max(-17, Math.min(17, (player.z + ball.z) / 2 + lead));
-  const width = Math.max(Math.abs(player.z - z), Math.abs(ball.z - z)) / aspect;
-  const height = Math.max(9.8, 1 + depth * 0.75, 1 + width * 2.18 + depth * 0.16);
-  // Pull back as well as up on long passes to retain the sideline angle.
-  const x = sign * Math.min(23, height + 3.75 + sign * focusX);
-  return { x, z, height, focusX };
+  // Sit behind whichever of player/ball is nearer our own goal, looking up the
+  // pitch at the midpoint; climb with the spread so both stay in frame.
+  const near = sign > 0 ? Math.max(player.z, ball.z) : Math.min(player.z, ball.z);
+  const spanZ = Math.abs(ball.z - player.z);
+  const spanX = Math.abs(ball.x - player.x) / Math.min(1, aspect);
+  const height = 5.5 + spanZ * 0.3 + spanX * 0.65;
+  const focusX = clamp((player.x + ball.x) / 2, -15, 15);
+  const x = clamp(focusX, -14, 14);
+  // Stay inside the oval roof opening; climb instead when the end wall stops us.
+  const ideal = near + sign * (height * 0.85 + 2);
+  const z = clamp(ideal, -36, 36);
+  const blocked = Math.abs(ideal - z);
+  const focusZ = (player.z + ball.z) / 2 - sign * 3 + sign * blocked * 0.8;
+  return { x, z, height: height + blocked, focusX, focusZ };
 }
