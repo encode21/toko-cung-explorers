@@ -14,16 +14,16 @@ Di GitHub, simpan `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SU
 
 ### Catatan pembaruan untuk pemain
 
-Untuk perubahan yang terlihat oleh pemain, tulis satu kalimat singkat berbahasa Indonesia per baris di badan commit, setelah judul dan baris kosong. Pakai `Game-New` untuk fitur baru dan `Game-Fix` untuk perbaikan. Contoh format commit
+Setiap pembaruan frontend wajib menambahkan catatan ke [catatan-rilis.md](catatan-rilis.md) dalam perubahan yang sama. Pertahankan riwayat lama. Tulis satu kalimat pendek berbahasa Indonesia per baris di bawah tanggal terbaru. Gunakan `Game-New` untuk fitur baru dan `Game-Fix` untuk perbaikan. Sertakan keduanya jika sesuai.
 
-```text
-Show release notes in the game update notice
-
-Game-New: Kamu bisa membaca ringkasan perubahan sebelum memperbarui game.
-Game-Fix: Tombol pembaruan tetap terlihat saat daftar digulir.
+```md
+- Game-New: Kamu bisa berkemah bersama teman di Bromo.
+- Game-Fix: Tombol perjalanan tetap terlihat di layar pendek.
 ```
 
-GitHub Actions mengambil baris bertanda dari seluruh commit dalam satu push ke `main`, menghapus duplikat, lalu menyertakannya di `/game-version`. Tulis hanya informasi publik. Jika memakai squash, pertahankan baris ini dalam pesan commit akhir. **Run workflow** memakai commit terakhir. Tanpa catatan, pemain tetap melihat ajakan memuat ulang. Biarkan `src/lib/game-release-notes.json` berisi `[]` di Git karena workflow mengisinya saat build.
+GitHub Actions membaca baris baru dari selisih file sebelum dan sesudah push ke `main`, menghapus duplikat, dan mengabaikan pesan commit. **Run workflow** membandingkan revisi aktif dengan induk pertamanya. Jika catatan belum diisi, label **Info** menampilkan hingga tiga area game yang dikenali dari berkas yang berubah. Jika areanya tidak dikenali, pemain mendapat keterangan pembaruan teknis. Nama berkas dan detail internal tetap privat.
+
+Biarkan `src/lib/game-release-notes.json` berisi `[]` di Git. Workflow mengisinya saat build dan memeriksa bahwa `/game-version` mengirim daftar yang sama dan tidak kosong sebelum publikasi. Jalankan `node scripts/game-release-notes.mjs` untuk memeriksa pembaruan terakhir atau tambahkan SHA awal sebagai argumen untuk memeriksa beberapa perubahan sekaligus.
 
 ## Persiapan satu kali di VPS
 

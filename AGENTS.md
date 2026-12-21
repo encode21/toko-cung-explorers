@@ -8,6 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Every frontend update must include player-facing notes in [docs/catatan-rilis.md](docs/catatan-rilis.md) in the same change. Add new lines under the latest date. Use `- Game-New: ...` for new features and `- Game-Fix: ...` for fixes or improvements. Include both when applicable. Write one short, accurate Indonesian sentence per item. Keep past entries intact and omit internal details. [Release notes](docs/deploy-explorers.md#catatan-pembaruan-untuk-pemain) come from this file, so commit messages alone do not count.
 - In-game HUD is modular under src/ui/hud (one file per HUD region) with sheet/feed state in src/state/hud-store.ts — keeps regions independently replaceable.
 - Before changing player-facing HUD/UI, read [style-game.md](style-game.md). Follow its current design standards, reuse shared components and component-owned CSS, and update the guide when an intentional design change establishes a new standard.
 - Gameplay requires landscape. For any new or changed player-facing visuals, follow [the landscape guide](docs/tampilan-landscape.md). Use landscape only for previews, layout checks and screenshots. Skip portrait checks unless explicitly requested.

@@ -24,10 +24,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Collect player-facing notes for this release
-        run: node scripts/game-release-notes.mjs > src/lib/game-release-notes.json
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A push may contain more commits than the shallow checkout.
+          if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ && ! "$BEFORE" =~ ^0+$ ]]; then
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null ||
+              git fetch --no-tags --depth=1 origin "$BEFORE" || BEFORE=""
+          else
+            BEFORE=""
+          fi
+          node scripts/game-release-notes.mjs "$BEFORE" > src/lib/game-release-notes.json
 
       - name: Build web and realtime from the same revision
         env:
@@ -52,7 +63,7 @@ jobs:
           docker compose up -d --no-build --pull never --wait --wait-timeout 90
           curl -fsS http://127.0.0.1:8090/og-image.jpg | cmp - public/og-image.jpg
           curl -fsS http://127.0.0.1:8090/game-version |
-            jq -e --slurpfile expected src/lib/game-release-notes.json '.notes == $expected[0]'
+            jq -e --slurpfile expected src/lib/game-release-notes.json '.notes == $expected[0] and (.notes | length > 0)'
           docker compose down
 
       - name: Publish revision tags and update main

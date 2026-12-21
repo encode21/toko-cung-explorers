@@ -2,7 +2,7 @@ declare const __GAME_BUILD_ID__: string;
 export const GAME_BUILD_ID = typeof __GAME_BUILD_ID__ === "string" ? __GAME_BUILD_ID__ : "";
 export const GAME_VERSION_PATH = "/game-version";
 
-type GameNote = { kind: "new" | "fix"; text: string };
+type GameNote = { kind: "new" | "fix" | "info"; text: string };
 export type GameUpdate = { version: string; notes: GameNote[] };
 
 function isGameNote(note: unknown): note is GameNote {
@@ -10,7 +10,7 @@ function isGameNote(note: unknown): note is GameNote {
     !!note &&
     typeof note === "object" &&
     "kind" in note &&
-    (note.kind === "new" || note.kind === "fix") &&
+    (note.kind === "new" || note.kind === "fix" || note.kind === "info") &&
     "text" in note &&
     typeof note.text === "string" &&
     note.text.trim().length > 0

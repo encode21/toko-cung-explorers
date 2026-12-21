@@ -1,39 +1,61 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 globalThis.__GAME_BUILD_ID__ = "build-a";
 const { watchGameVersion } = await import("../src/lib/game-version.ts");
 delete globalThis.__GAME_BUILD_ID__;
 
-test("the build collects only player-facing lines from all commits in this push", (t) => {
+test("release notes use only new entries in the file, across the whole push", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "game-notes-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const event = join(dir, "push.json");
-  function build(...messages) {
-    writeFileSync(event, JSON.stringify({ commits: messages.map((message) => ({ message })) }));
-    return JSON.parse(
-      execFileSync(process.execPath, ["scripts/game-release-notes.mjs"], {
-        env: { ...process.env, GITHUB_EVENT_PATH: event },
-        encoding: "utf8",
-      }),
+  const script = fileURLToPath(new URL("../scripts/game-release-notes.mjs", import.meta.url));
+  const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: dir, encoding: "utf8" });
+  const build = (...args) => JSON.parse(run(process.execPath, script, ...args));
+  run("git", "init", "-q");
+  function change(path, content) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), content);
+    run("git", "add", "--", path);
+    run(
+      "git",
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.org",
+      "commit",
+      "--no-gpg-sign",
+      "-qm",
+      "Internal subject\n\nGame-New: Private detail",
     );
   }
-  assert.deepEqual(
-    build(
-      'Internal title\n\nGame-New: Lihat isi pembaruan sebelum memilih "Nanti".\nTechnical details',
-      "Fix display\r\n\r\nGame-Fix: Tombol terlihat di layar pendek.\r\nGame-New:  ",
-      'Merge\n\nGame-New: Lihat isi pembaruan sebelum memilih "Nanti".',
-    ),
-    [
-      { kind: "new", text: 'Lihat isi pembaruan sebelum memilih "Nanti".' },
-      { kind: "fix", text: "Tombol terlihat di layar pendek." },
-    ],
-  );
-  assert.deepEqual(build("Internal change\n\nFix: private details"), []);
+
+  const file = "docs/catatan-rilis.md";
+  const previous = "- Game-New: Catatan lama.\n";
+  change(file, previous);
+  const base = run("git", "rev-parse", "HEAD").trim();
+  const added = "- Game-New: Ajak teman berkemah.\n";
+  change(file, added + previous);
+  change(file, added + added + "- Game-Fix: Tenda bisa dilipat lagi.\n- Game-New:  \n" + previous);
+  change("src/game/bromo/camping.ts", "private");
+  assert.deepEqual(build(base), [
+    { kind: "new", text: "Ajak teman berkemah." },
+    { kind: "fix", text: "Tenda bisa dilipat lagi." },
+  ]);
+
+  // A manual rebuild compares only the latest change and never replays old notes.
+  const [automatic] = build();
+  assert.equal(automatic.kind, "info");
+  assert.match(automatic.text, /perkemahan/);
+  assert.doesNotMatch(automatic.text, /Private|camping.ts|lama|Ajak/);
+  change("src/game/assets/cars/vehicle-warmup.ts", "private");
+  assert.equal(build()[0].text.match(/kendaraan/g)?.length, 1);
+  change("src/unknown/internal.ts", "private");
+  assert.deepEqual(build(), [{ kind: "info", text: "Game mendapat pembaruan teknis." }]);
 });
 
 test("the version endpoint serves the running build without browser or proxy caching", async () => {
@@ -83,12 +105,19 @@ test("only a different live release triggers a notice, including on return to a 
   doc.hidden = true;
   await tick();
   assert.equal(calls, 1);
-  const note = { kind: "new", text: "Baca ringkasan pembaruan." };
-  result = Response.json({ version: "build-b", notes: [note, null, { kind: "other", text: "x" }] });
+  const notes = [
+    { kind: "info", text: "Pembaruan pada perkemahan di Bromo." },
+    { kind: "new", text: "Ajak teman berkemah." },
+    { kind: "fix", text: "Tenda bisa dilipat lagi." },
+  ];
+  result = Response.json({
+    version: "build-b",
+    notes: [...notes, null, { kind: "other", text: "x" }],
+  });
   doc.hidden = false;
   doc.dispatchEvent(new Event("visibilitychange"));
   await flush();
-  const update = { version: "build-b", notes: [note] };
+  const update = { version: "build-b", notes };
   assert.deepEqual(seen, [null, update]);
   result = new Response("updating", { status: 503 });
   await tick();

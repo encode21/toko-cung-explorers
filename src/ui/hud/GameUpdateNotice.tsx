@@ -7,6 +7,7 @@ import "./game-update-notice.css";
 
 // Keep "Nanti" across HUD remounts in this tab, including camera and channel changes.
 let deferredVersion: string | null = null;
+const labels = { new: "Baru", fix: "Perbaikan", info: "Info" };
 
 export function GameUpdateNotice({ visible }: { visible: boolean }) {
   const [update, setUpdate] = useState<GameUpdate | null>(null);
@@ -32,7 +33,7 @@ export function GameUpdateNotice({ visible }: { visible: boolean }) {
           <ul key={version} aria-label="Perubahan di versi terbaru" tabIndex={0}>
             {notes.map(({ kind, text }) => (
               <li key={`${kind}:${text}`}>
-                <span data-kind={kind}>{kind === "new" ? "Baru" : "Perbaikan"}</span>
+                <span data-kind={kind}>{labels[kind]}</span>
                 {text}
               </li>
             ))}
