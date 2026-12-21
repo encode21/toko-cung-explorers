@@ -19,6 +19,7 @@ import { rupiah } from "@/game/warung/model";
 import type { WaypointId } from "@/game/navigation/map-destinations";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
+import { GameChoice } from "@/ui/game-ui/GamePrimitives";
 import "./warung-panel.css";
 import "./usaha-panel.css";
 import "./juragan-panel.css";
@@ -349,7 +350,11 @@ function BoatCard({
   const reason = unit && blocked(unit);
   const available = level === 1 || !!unit;
   const capacity = unit?.capacity ?? level;
-  const owner = (u: FleetUnit) => u.owner ?? "Kapalmu";
+  const options = choices.map((u) => ({
+    value: String(u.id),
+    label: [u.owner, `#${u.id}`, blocked(u)].filter(Boolean).join(" · "),
+  }));
+  if (level === 1) options.unshift({ value: "0", label: "Umum" });
   return (
     <article className="boat-card">
       <BoatArt model={model} />
@@ -364,22 +369,15 @@ function BoatCard({
           ? (unit ? (unit.owner ? workerShare : 100) : share) + "% hasil"
           : "Bisa ajak awak"}
       </span>
-      {choices.length > (level === 1 ? 0 : 1) ? (
-        <select
-          value={unit?.id ?? 0}
-          aria-label={`Pilih kapal level ${level}`}
-          onChange={(e) => select(Number(e.target.value))}
-        >
-          {level === 1 && <option value={0}>Umum · Gratis</option>}
-          {choices.map((u) => (
-            <option value={u.id} key={u.id}>
-              {owner(u)} · #{u.id}
-              {blocked(u) && " · " + blocked(u)}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <small>{unit ? owner(unit) : available ? "Tanpa modal" : "Belum dimiliki"}</small>
+      <small>{unit ? (unit.owner ?? "Kapalmu") : available ? "Gratis" : "Belum dimiliki"}</small>
+      {options.length > 1 && (
+        <GameChoice
+          className="boat-unit-picker"
+          label={`Pilih kapal level ${level}`}
+          options={options}
+          value={String(unit?.id ?? 0)}
+          onChange={(id) => select(Number(id))}
+        />
       )}
       {available ? (
         <button

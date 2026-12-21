@@ -64,6 +64,9 @@
   text-align: center;
   justify-content: space-between;
 }
+.boat-card > small {
+  margin-block: auto;
+}
 .boat-card strong,
 .boat-deal strong {
   font-size: 15px;
@@ -101,19 +104,39 @@
   object-fit: contain;
   filter: drop-shadow(0 5px 3px #2859654a);
 }
-.boat-card select,
-.boat-card button {
+.boat-card > button {
   width: 100%;
   min-height: 44px;
   padding-inline: 4px;
-}
-.boat-card select {
-  font-size: 12px;
-  border-radius: 10px;
-  background: var(--warung-paper);
-}
-.boat-card button {
   margin-top: 3px;
+}
+.boat-card .boat-unit-picker {
+  --game-choice-accent: #ffa415;
+  width: 100%;
+  max-height: 104px;
+  overflow-y: auto;
+  padding: 2px 0 4px;
+}
+.boat-unit-picker .game-choice-chip {
+  flex: 1 1 68px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.boat-unit-picker .game-choice-chip[aria-checked="true"] {
+  color: #50330e;
+  box-shadow: inset 0 -3px #914c082e;
+}
+.boat-unit-picker .game-choice-chip[aria-checked="true"]::before {
+  content: "✓ ";
+}
+.boat-unit-picker .game-choice-chip:focus-visible {
+  outline: 3px solid #175b6e;
+  outline-offset: -3px;
 }
 .boat-menu .warung-cta {
   background: #39bedc;

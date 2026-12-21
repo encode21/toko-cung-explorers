@@ -25,6 +25,7 @@ Warna yang kamu pilih di Pos Jemplang tetap terlihat di sisi yang membelakangi m
 
 ### Usaha dan awak kapal
 
+- Game-Fix: Pilihan kapal di menu Melaut kini memakai tombol dengan tanda centang pada kapal yang dipilih.
 - Game-Fix: Menu Usaha kini menampilkan gambar, status, dan aksi utama tiap usaha.
 - Game-New: Di dermaga, kamu bisa memilih kapal dan melihat pemain lain melaut serta menebar jaring.
 - Game-Fix: Dermaga kini punya empat tambatan, papan kapasitas, dan lentera yang menyala saat malam.
@@ -32,6 +33,8 @@ Warna yang kamu pilih di Pos Jemplang tetap terlihat di sisi yang membelakangi m
 - Game-New: Tombol Bersandar muncul setelah semua awak selesai menarik jaring.
 - Game-Fix: Di desktop, tombol F kini disertai nama aksi dan sasaran terdekat.
 - Game-Fix: Petunjuk F tetap terlihat saat kamera berpaling dan aksi tambahan punya label sendiri.
+
+Jika ada beberapa kapal di level yang sama, pilih Umum atau nomor kapal, lalu tekan Naik atau Gabung.
 
 Tekan F untuk aksi utama atau klik percakapan bertanda Klik. Saat menyapa pemain, pilih Gendong atau Ikuti tari jika tersedia.
 
