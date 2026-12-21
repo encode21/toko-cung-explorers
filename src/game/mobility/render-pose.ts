@@ -1,6 +1,15 @@
+import { WORLD_GRAVITY } from "../player/movement.ts";
+import { canImpact } from "../traffic/traffic-math.ts";
+
 export type CarryPose = { x: number; y: number; z: number; ry: number };
 type Snap = CarryPose & { t: number };
-type Sample = { pose: CarryPose; frame: number; buf: Snap[] };
+type Impulse = { vx: number; vy: number; vz: number };
+type Sample = {
+  pose: CarryPose;
+  frame: number;
+  buf: Snap[];
+  hit?: Impulse & { at: number; origin: CarryPose };
+};
 const poses = new Map<string, Sample>();
 /** Render this far behind the newest packet so there are two snapshots to blend (sender is 8Hz). */
 const DELAY = 0.15;
@@ -9,6 +18,32 @@ const same = (a: CarryPose, b: CarryPose) =>
   a.x === b.x && a.y === b.y && a.z === b.z && a.ry === b.ry;
 const lerpAngle = (a: number, b: number, k: number) =>
   a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+export function canPredictRideHit(id: string, frame: number) {
+  const sample = poses.get(id);
+  return !!sample && frame - sample.frame < 0.2 && canImpact(frame, sample.hit?.at ?? -Infinity);
+}
+
+export function predictRideHit(id: string, at: number, impulse: Impulse) {
+  const sample = poses.get(id);
+  if (sample) sample.hit = { ...impulse, at, origin: { ...sample.pose } };
+}
+
+/** Bridge the round trip and interpolation delay. Never add an impulse to an already moving packet. */
+function displayedPose({ pose, frame, hit }: Sample) {
+  if (!hit || frame - hit.at >= 0.65) return pose;
+  const t = frame - hit.at;
+  const weight = Math.min(1, (0.65 - t) / 0.4);
+  // Integral of the pedestrian's horizontal velocity in Player, with the same gravity.
+  const travel = (1 - Math.exp(-3.5 * t)) / 3.5;
+  const lift = Math.max(0, hit.vy * t + WORLD_GRAVITY * t * t * 0.5);
+  return {
+    x: pose.x + (hit.origin.x + hit.vx * travel - pose.x) * weight,
+    y: pose.y + (hit.origin.y + lift - pose.y) * weight,
+    z: pose.z + (hit.origin.z + hit.vz * travel - pose.z) * weight,
+    ry: lerpAngle(pose.ry, Math.atan2(hit.vx, hit.vz), weight),
+  };
+}
 
 /**
  * One sample per render frame, shared by carrier and local passenger. Packets are buffered and the
@@ -22,11 +57,13 @@ export function remoteRenderPose(id: string, target: CarryPose, frame: number, d
     poses.set(id, sample);
     return sample.pose;
   }
-  if (sample.frame === frame) return sample.pose;
+  if (sample.frame === frame) return displayedPose(sample);
   sample.frame = frame;
   const buf = sample.buf,
     last = buf[buf.length - 1]!;
   if (!same(last, target)) {
+    if (sample.hit && Math.hypot(target.x - last.x, target.y - last.y, target.z - last.z) > 6)
+      delete sample.hit;
     // After standing still, restart the segment one tick ago so the first step doesn't jump.
     if (frame - last.t > DELAY * 2) buf.push({ ...last, t: frame - 0.125 });
     buf.push({ ...target, t: frame });
@@ -55,7 +92,7 @@ export function remoteRenderPose(id: string, target: CarryPose, frame: number, d
     p.ry = lerpAngle(a.ry, b.ry, k);
   }
   if (Math.hypot(target.x - p.x, target.z - p.z) > 6) Object.assign(p, target); // never trail far behind
-  return p;
+  return displayedPose(sample);
 }
 export function pruneRenderPoses(ids: Iterable<string>) {
   const alive = new Set(ids);

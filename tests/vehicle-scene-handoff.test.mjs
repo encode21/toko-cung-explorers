@@ -27,6 +27,8 @@ import * as roadside from "../src/game/world/roadside.ts";
 import * as npcImpact from "../src/game/traffic/npc-impact.ts";
 import * as bikeCrash from "../src/game/vehicles/bike-fall.ts";
 import * as collision from "../src/game/vehicles/collision.ts";
+import * as renderPose from "../src/game/mobility/render-pose.ts";
+import { isFlightAnimation } from "../src/game/avatar/flight-clips.ts";
 import { servicePose, useWorkshop, workshopObserver } from "../src/game/vehicles/workshop.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
@@ -87,6 +89,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   let current,
     crossing = null;
   const driverPoses = new Map();
+  const remoteStates = new Map();
+  const reactions = [];
   const rides = [];
   const playerPos = [0, 0, 0];
   const jsx = (type, props) => {
@@ -136,6 +140,10 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     useWorkshop,
     servicePose,
     ...collision,
+    ...renderPose,
+    remoteStates,
+    isFlightAnimation,
+    setRemoteSocialAnim: (id, anim) => reactions.push({ id, anim }),
     useDents: { getState: () => ({}) },
     ...bikeCrash,
     ...npcImpact,
@@ -211,6 +219,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   return {
     ...maps,
     effects,
+    remoteStates,
+    reactions,
     driverPoses,
     playerPos,
     setEngine: (on) => {
@@ -895,7 +905,7 @@ test("a glancing hit slides along a Rapier wall, a frontal one crumples both car
   frontal.unmount();
 });
 
-test("a remote player cannot damage a moving car or shield a wall from its sweep", async (t) => {
+test("the driver sees the pedestrian clear the car before a network update, without damage or shielding walls", async (t) => {
   await rapier.init();
   const world = new rapier.World({ x: 0, y: 0, z: 0 });
   t.after(() => world.free());
@@ -907,10 +917,21 @@ test("a remote player cannot damage a moving car or shield a wall from its sweep
   world.createCollider(rapier.ColliderDesc.capsule(0.42, 0.34), peer);
   world.step();
   const s = setup(null, world);
+  renderPose.pruneRenderPoses([]);
+  t.after(() => renderPose.pruneRenderPoses([]));
+  const pose = { x: 0, y: 0.83, z: front + 0.6, ry: 0 };
+  s.remoteStates.set("peer", pose);
+  renderPose.remoteRenderPose("peer", pose, 0.95, 0.05);
   const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 30 }));
   scene.frame(0.05);
   assert.deepEqual(s.effects, []);
   assert.ok(s.renderedVehicles.get("ride").z > 1);
+  assert.deepEqual(s.reactions, [{ id: "peer", anim: "Hit" }]);
+  const first = renderPose.remoteRenderPose("peer", pose, 1, 0.05);
+  assert.ok(first.x > 0 && first.z > pose.z && first.y > pose.y);
+  const airborne = renderPose.remoteRenderPose("peer", pose, 1.2, 0.05);
+  assert.ok(airborne.x > VEHICLE_DEFINITIONS.car.collision.half[0] + 0.38);
+  assert.equal(pose.x, 0, "prediction never edits the network state");
   world.expectCrash = true;
   const wall = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1, front + 2));
   world.createCollider(rapier.ColliderDesc.cuboid(4, 1, 0.05), wall);
@@ -918,6 +939,61 @@ test("a remote player cannot damage a moving car or shield a wall from its sweep
   scene.frame(0.05);
   assert.equal(s.effects[0], "crash");
   assert.ok(s.effects.at(-1).dents[0].power > 0);
+  assert.equal(s.reactions.length, 1, "no repeated hit while overlapping");
+  const landed = { ...pose, x: 3, z: pose.z + 2 };
+  for (let frame = 73; frame <= 120; frame++) {
+    const current = renderPose.remoteRenderPose("peer", landed, frame / 60, 1 / 60);
+    assert.ok(current.x > VEHICLE_DEFINITIONS.car.collision.half[0] + 0.38 && current.x < 3.2);
+  }
+  const end = renderPose.remoteRenderPose("peer", landed, 2, 1 / 60);
+  assert.ok(Math.abs(end.x - landed.x) < 0.01 && Math.abs(end.z - landed.z) < 0.01);
+  scene.unmount();
+});
+
+test("a bystander sees both flanks hit in a single step, without shielding their own capsule or hitting riders", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  const s = setup(null, world);
+  renderPose.pruneRenderPoses([]);
+  t.after(() => {
+    renderPose.pruneRenderPoses([]);
+    world.free();
+  });
+  const front = VEHICLE_DEFINITIONS.car.collision.half[2];
+  const v = driver({ x: 0, y: 0, z: 0, yaw: Math.PI / 2, speed: 30 });
+  v.occupants[0].connectionId = "driver";
+  v.occupants.push({ seat: 1, connectionId: "rider", status: "active" });
+  for (const [id, z] of [
+    ["left", 0.8],
+    ["right", -0.8],
+    ["rider", 0],
+    ["flying", 0],
+    ["me", 0],
+  ]) {
+    const pose = { x: front + (id === "me" ? 1.5 : 0.3), y: 0.83, z, ry: 0 };
+    const person = world.createRigidBody(
+      rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(pose.x, pose.y, pose.z),
+    );
+    person.userData = { playerConnection: id };
+    world.createCollider(rapier.ColliderDesc.capsule(0.45, 0.38), person);
+    if (id === "me") continue;
+    s.remoteStates.set(id, { ...pose, anim: id === "flying" ? "FlightHover" : undefined });
+    renderPose.remoteRenderPose(id, pose, 0.95, 0.05);
+  }
+  world.step();
+  const scene = s.mount(v);
+  s.driverPoses.set(v.id, { ...v.pose, x: 3 });
+  scene.frame(0.05);
+  assert.deepEqual(s.reactions.map((r) => r.id).sort(), ["left", "right"]);
+  assert.equal(s.effects.length, 1);
+  assert.ok(s.effects[0].source === "ride" && s.effects[0].vx > 0);
+  for (const id of ["left", "right"]) {
+    const target = s.remoteStates.get(id);
+    const pose = renderPose.remoteRenderPose(id, target, 1.1, 0.05);
+    assert.ok(pose.x > target.x && (pose.z - target.z) * target.z > 0);
+    const warp = { ...target, x: 100 };
+    assert.equal(renderPose.remoteRenderPose(id, warp, 1.2, 0.05).x, 100);
+  }
   scene.unmount();
 });
 
@@ -929,16 +1005,20 @@ test("the pedestrian's client detects forward and reverse impacts, but not other
   player.userData = { playerConnection: "me" };
   world.createCollider(rapier.ColliderDesc.capsule(0.45, 0.38), player);
   world.step();
-  for (const [speed, y, step, hits] of [
+  const front = VEHICLE_DEFINITIONS.car.collision.half[2];
+  for (const [speed, y, step, hits, z = -Math.sign(speed || step) * (front + 0.48), side = 0] of [
     [30, 0, 3, true],
     [-3, 0, -0.3, true],
     [30, 5, 3, false],
     [30, 0, 40, false],
     [0, 0, 3, false],
+    [1.5, 0, 1, false],
+    [12, 0, 1, true, -front - 0.25, -0.7],
+    [12, 0, 0, false, -front - 0.25, -0.7],
+    [-3, 0, -0.3, false, -front - 0.25],
   ]) {
     const s = setup(null, world);
-    const z = -Math.sign(step) * (VEHICLE_DEFINITIONS.car.collision.half[2] + 0.48);
-    const v = driver({ x: 0, y, z, yaw: 0, speed });
+    const v = driver({ x: -side, y, z, yaw: 0, speed });
     v.occupants[0].connectionId = "peer";
     const scene = s.mount(v);
     s.driverPoses.set(v.id, { ...v.pose, z: z + step });
@@ -947,7 +1027,8 @@ test("the pedestrian's client detects forward and reverse impacts, but not other
     assert.equal(!!hit, hits, JSON.stringify({ speed, y, step }));
     if (hit) {
       assert.ok(hit.vz * speed > 0 && hit.vy > 0);
-      assert.ok(Math.abs(hit.vx) < 0.01);
+      assert.ok(side < 0 ? hit.vx < 0 : hit.vx > 0, "even a centre hit clears the path of the car");
+      assert.ok(Math.hypot(hit.vx, hit.vz) <= 14);
     }
     scene.unmount();
   }

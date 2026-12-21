@@ -10,6 +10,21 @@ export const HARD_IMPACT = 90 / 3.6;
 // Keep heavy damage compatible with traffic recovery and existing saves.
 export const CRUSH_POWER = 0.7;
 
+/** Clear the nearest flank even on a centre hit. Reversing only changes the along-car impulse. */
+export function pedestrianImpulse(start: Planar, yaw: number, speed: number, person: Planar) {
+  const x = Math.sin(yaw),
+    z = Math.cos(yaw);
+  const offset = (person.x - start.x) * z - (person.z - start.z) * x;
+  const magnitude = Math.abs(speed);
+  const side = (offset < -0.05 ? -1 : 1) * Math.min(11.4, 6.4 + magnitude * 0.26);
+  const along = Math.sign(speed) * Math.min(8, 2 + magnitude * 0.55);
+  return {
+    vx: x * along + z * side,
+    vz: z * along - x * side,
+    vy: Math.min(6.5, 2.1 + magnitude * 0.23),
+  };
+}
+
 // Stay in the existing workshop's lowest fee band for cosmetic damage.
 export function impactPower(speed: number) {
   if (speed < MIN_IMPACT) return 0;

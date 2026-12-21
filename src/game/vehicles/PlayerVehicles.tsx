@@ -28,11 +28,21 @@ import {
 } from "@react-three/rapier";
 import { Quaternion, type Group } from "three";
 import { bikeFall, bikeLandings, fallenBikeRoll, THROW_SPEED } from "./bike-fall";
-import { contactMotion, crashTimeScale, dentAt, HARD_IMPACT, MIN_IMPACT } from "./collision";
+import {
+  contactMotion,
+  crashTimeScale,
+  dentAt,
+  HARD_IMPACT,
+  MIN_IMPACT,
+  pedestrianImpulse,
+} from "./collision";
 import { NitroTrails } from "./NitroTrails";
 import { repairVehicle, useDents } from "./damage";
 import { mobilityNow, useMobility } from "@/game/mobility/store";
+import { canPredictRideHit, predictRideHit } from "@/game/mobility/render-pose";
+import { isFlightAnimation } from "@/game/avatar/flight-clips";
 import { connectionId } from "@/net/channel-store";
+import { remoteStates } from "@/net/net-store";
 import { useGame } from "@/state/game-store";
 import { useLoader } from "@/ui/hud/travel-loader";
 import { ROADS, contains } from "@/game/world/outdoor-layout";
@@ -45,7 +55,7 @@ import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
 import { createNearbyEngines } from "@/game/audio/nearby-engines";
 import { ImpactBurst, spawnImpactBurst } from "@/game/traffic/ImpactBurst";
 import { npcKnockPower } from "@/game/traffic/npc-impact";
-import { queueSocialHit } from "@/game/social/social-actions";
+import { queueSocialHit, setRemoteSocialAnim } from "@/game/social/social-actions";
 import {
   advanceRide,
   bikeModel,
@@ -278,6 +288,10 @@ function ParkedVehicle({
     const fall = bike ? bikeFall(v, mobilityNow()) : undefined;
     const previousYaw = p.yaw;
     const previousSpeed = p.speed;
+    const startX = p.x,
+      startY = p.y,
+      startZ = p.z;
+    let travelled = false;
     let braking = false;
     let nitro = 0;
     let throttle = 0;
@@ -725,6 +739,7 @@ function ParkedVehicle({
           ? blocked && "edge"
           : approachingBoundary(p, bounds.half, allowed) && (city ? "water" : "edge");
       if (input.boundaryWarning !== boundaryWarning) useVehicleInput.setState({ boundaryWarning });
+      travelled = !jump && !through && !recovered && !transitioning;
       // Never broadcast the shared entry point to passengers or nearby cars.
       if (through !== MALANG_ENTRY)
         publishVehiclePose(
@@ -745,9 +760,7 @@ function ParkedVehicle({
       const snapDistance = Math.max(8, Math.abs(target.speed) * 0.2);
       const alpha =
         Math.hypot(target.x - p.x, target.z - p.z) > snapDistance ? 1 : 1 - Math.exp(-14 * dt);
-      const startX = p.x,
-        startY = p.y,
-        startZ = p.z;
+      travelled = alpha < 1 && (target.gang ?? null) === (p.gang ?? null);
       p.x += (target.x - p.x) * alpha;
       p.y += (target.y - p.y) * alpha;
       p.z += (target.z - p.z) * alpha;
@@ -767,38 +780,6 @@ function ParkedVehicle({
         if (remoteAir) rocks = null;
       } else if (visible) p.y = roadHeight(p.x, p.z, p.y) ?? p.y;
       // A stop from 340 km/h drops just over 5 m/s per 10 Hz packet. Ignore coast and teleports.
-      // The pedestrian's client sweeps the visible car against its own live capsule.
-      // A scene snap is not travel, and a rider cannot be hit through their vehicle.
-      const speed = Math.abs(target.speed);
-      if (visible && alpha < 1 && speed > 1.5 && seatedDriver(v) && !ownVehicle()) {
-        const step = { x: p.x - startX, y: p.y - startY, z: p.z - startZ };
-        rotation.set(0, Math.sin(p.yaw / 2), 0, Math.cos(p.yaw / 2));
-        const contact = world.castShape(
-          { x: startX, y: startY + bounds.centerY, z: startZ },
-          rotation,
-          step,
-          shape,
-          0.04,
-          1,
-          false,
-          rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-          undefined,
-          undefined,
-          rb,
-          (c) =>
-            (c.parent()?.userData as { playerConnection?: string })?.playerConnection ===
-            connectionId,
-        );
-        if (contact) {
-          const force = Math.sign(target.speed) * Math.min(14, 3 + speed * 0.65);
-          queueSocialHit(
-            Math.sin(p.yaw) * force,
-            Math.cos(p.yaw) * force,
-            Math.min(6.5, 2.1 + speed * 0.23),
-            "ride",
-          );
-        }
-      }
       const drop = Math.abs(p.speed) - Math.abs(target.speed);
       remoteBrake.current =
         alpha === 1 || drop < 0 || Math.abs(target.speed) < 0.1
@@ -818,6 +799,65 @@ function ParkedVehicle({
       throttle = remoteGas.current > 0 ? 1 : 0;
       p.speed = target.speed;
       p.gang = target.gang ?? null;
+    }
+    // Sweep only the distance actually driven, after resolving walls and scene transfers.
+    // Each pedestrian owns their physics. Drivers and bystanders predict the same hit visually.
+    if (
+      visible &&
+      travelled &&
+      Math.abs(p.speed) > 1.5 &&
+      seatedDriver(v) &&
+      Math.hypot(p.x - startX, p.z - startZ) > 0.0001
+    ) {
+      const start = { x: startX, y: startY + bounds.centerY, z: startZ };
+      const step = { x: p.x - startX, y: p.y - startY, z: p.z - startZ };
+      const now = clock.elapsedTime;
+      let canHitSelf = !local && !ownVehicle();
+      rotation.set(0, Math.sin(p.yaw / 2), 0, Math.cos(p.yaw / 2));
+      // On contact, exclude that capsule from the next cast so it cannot shield another player.
+      for (let remaining = remoteStates.size + Number(canHitSelf); remaining > 0; remaining--) {
+        const contact = world.castShape(
+          start,
+          rotation,
+          step,
+          shape,
+          0.04,
+          1,
+          true,
+          rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+          undefined,
+          undefined,
+          rb,
+          (c) => {
+            const id = (c.parent()?.userData as { playerConnection?: string })?.playerConnection;
+            if (!id) return false;
+            // A runner may already overlap the bumper, but reversing away must let them go.
+            const person = c.translation();
+            if ((person.x - startX) * step.x + (person.z - startZ) * step.z < 0) return false;
+            if (id === connectionId) return canHitSelf;
+            const peer = remoteStates.get(id);
+            return (
+              !!peer &&
+              !isFlightAnimation(peer.anim) &&
+              peer.anim !== "Fall" &&
+              peer.anim !== "GetUp" &&
+              !v.occupants.some((s) => s.connectionId === id) &&
+              canPredictRideHit(id, now)
+            );
+          },
+        );
+        if (!contact) break;
+        const id = (contact.collider.parent()!.userData as { playerConnection: string })
+          .playerConnection;
+        const impulse = pedestrianImpulse(start, p.yaw, p.speed, contact.collider.translation());
+        if (id === connectionId) {
+          canHitSelf = false;
+          queueSocialHit(impulse.vx, impulse.vz, impulse.vy, "ride");
+        } else {
+          predictRideHit(id, now - dt * (1 - contact.time_of_impact), impulse);
+          setRemoteSocialAnim(id, "Hit", 220);
+        }
+      }
     }
     rb.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z });
     rb.setNextKinematicRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) });

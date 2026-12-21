@@ -170,7 +170,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 [Kerusakan](../src/game/vehicles/collision.ts) mengikuti kecepatan relatif tegak lurus permukaan. Saat bergesekan menyamping, kendaraan yang melaju minimal 18 km/j hanya mendapat lecet. Benda yang dapat roboh menyerap sebagian benturan. Kontak dengan NPC pejalan kaki paling jauh meninggalkan goresan ringan.
 
-Menabrak pemain yang berjalan kaki tidak merusak kendaraan. Di atas 1,5 m/detik, pemain terpental mengikuti arah laju, termasuk saat kendaraan mundur, lalu bangun di tempat mendarat. Klien pemain yang tertabrak memeriksa lintasan bodi kendaraan terhadap tubuhnya sendiri. Perpindahan lokasi seketika tidak dihitung sebagai benturan. Tembok dan kendaraan lain tetap dapat merusak bodi.
+Menabrak pemain yang berjalan atau berlari tidak merusak kendaraan. Di atas 1,5 m/detik, pemain terpental ke sisi terdekat dan searah laju kendaraan, termasuk saat mundur. Jika tepat di tengah, pemain terdorong ke kanan kendaraan. Pemain bangun di tempat mendarat. Perangkat pemain yang tertabrak menghitung gerak tubuhnya. Pengemudi dan pemain di sekitar langsung melihat reaksi benturan, lalu gerakan berangsur mengikuti posisi yang dikirim pemain tersebut. Pemeriksaan mengikuti lintasan bodi sampai batas penghalang dan mengabaikan perpindahan lokasi seketika. Tembok dan kendaraan lain tetap dapat merusak bodi.
 
 | Kecepatan benturan | Efek pada bodi |
 |:--|:--|
@@ -274,6 +274,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **21 Desember 2026** — Benturan kendaraan pemain dengan pejalan kaki kini memberi dorongan ke samping dan langsung terlihat oleh pengemudi serta saksi. Uji otomatis di `tests/vehicle-scene-handoff.test.mjs` mencakup reaksi sebelum pembaruan jaringan, beberapa pemain sekaligus, gerak mundur, beda ketinggian, perpindahan lokasi dan kerusakan akibat tembok. Playtest dilewati sesuai permintaan.
 
 - **21 Desember 2026** — Truk kulakan berangkat dari Toko Cung, menuju kavling kota atau Kampung lalu pulang. Setiap channel punya tiga tim dan kru cadangan. Saat truk terhalang, stok tetap mengikuti jadwal server. Truk pemasok di halaman belakang diparkir sejajar Jalan Gudang agar jalur truk kulakan bebas. Uji rute, kru dan posisi dus ada di `tests/cung-crew.test.mjs`. Jalankan ulang `node --import tsx scripts/kulakan-routes.mjs > ../toko-cung/config/world-kulakan.php` saat geometri rute berubah.
 
