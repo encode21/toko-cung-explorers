@@ -1,3 +1,4 @@
+import { campSeat } from "@/game/bromo/camping";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
@@ -1822,11 +1823,22 @@ export function Player() {
 
     const claims = benchSeatClaims(peers);
     const seatId = useGame.getState().sittingBenchId;
-    let sittingBench = seatId
-      ? inHome
-        ? homeInteractions(useHomeDesign.getState()).seats.find((seat) => seat.id === seatId)
-        : [...BENCH_SEATS, ...MOUNTAIN_SEATS, ...BROMO_SEATS].find((b) => b.id === seatId)
+    const camp = seatId?.startsWith("camp-")
+      ? mobility.camping?.list.find(
+          (c) =>
+            c.using &&
+            seatId === "camp-" + c.id + "-" + c.using &&
+            (!c.closingAt || c.closingAt > mobilityNow()),
+        )
       : undefined;
+    if (seatId?.startsWith("camp-") && !camp) game.setSitting(false);
+    let sittingBench = camp?.using
+      ? campSeat(camp, camp.using)
+      : seatId
+        ? inHome
+          ? homeInteractions(useHomeDesign.getState()).seats.find((seat) => seat.id === seatId)
+          : [...BENCH_SEATS, ...MOUNTAIN_SEATS, ...BROMO_SEATS].find((b) => b.id === seatId)
+        : undefined;
     if (sittingBench?.benchId && claims.has(sittingBench.id)) {
       const available = availableBenchSeat(sittingBench, claims, playerId);
       if (available !== sittingBench) {
@@ -2049,7 +2061,16 @@ export function Player() {
       }
     } else if (sitting && sittingBench) {
       const seat = benchSitPose(sittingBench, profile?.equippedCharacter ? "base" : "explorer");
-      const t = settleSeat(rb, seat, delta, inHome || !!clubSeat);
+      if (camp?.using === "bed") {
+        seat.x = camp.x;
+        seat.z = camp.z;
+        seat.y =
+          sittingBench.position[1] +
+          PLAYER_VISUAL_DROP +
+          0.22 +
+          (profile?.equippedCharacter ? 0 : EXPLORER_BED_LIE_Y);
+      }
+      const t = settleSeat(rb, seat, delta, inHome || !!clubSeat || !!camp);
       if (visual.current) {
         const diff = Math.atan2(
           Math.sin(seat.yaw - visual.current.rotation.y),
@@ -2125,19 +2146,21 @@ export function Player() {
             : hitAge < 0.65
               ? "Fall"
               : "GetUp"
-        : socialAnim
-          ? socialAnim
-          : sitting
-            ? "Sit"
-            : jump.current.anticipation > 0
-              ? "JumpAnticipation"
-              : airborne
-                ? rb.linvel().y < -0.4
-                  ? "JumpFall"
-                  : "Jump"
-                : jump.current.landing > 0
-                  ? "JumpLand"
-                  : undefined;
+        : camp?.using === "bed"
+          ? "LieDown"
+          : socialAnim
+            ? socialAnim
+            : sitting
+              ? "Sit"
+              : jump.current.anticipation > 0
+                ? "JumpAnticipation"
+                : airborne
+                  ? rb.linvel().y < -0.4
+                    ? "JumpFall"
+                    : "Jump"
+                  : jump.current.landing > 0
+                    ? "JumpLand"
+                    : undefined;
     if (!avatarAnimation.current && !recovering) {
       const mission = useMissions.getState().session.active;
       const kulakanBoxes = carryingCarton(useWarung.getState().data);

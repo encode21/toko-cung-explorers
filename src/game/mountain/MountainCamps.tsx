@@ -72,7 +72,13 @@ export function MountainCampTent({
   );
 }
 
-export function MountainRestFire({ position }: { position: MountainPoint }) {
+export function MountainRestFire({
+  position,
+  portable = false,
+}: {
+  position: MountainPoint;
+  portable?: boolean;
+}) {
   const flame = useRef<THREE.Group>(null);
   const stones = useMemo<OutdoorPart[]>(
     () =>
@@ -99,7 +105,7 @@ export function MountainRestFire({ position }: { position: MountainPoint }) {
   return (
     <group name="MountainCheckpointCampfire" position={[...position]}>
       <OutdoorBatch items={stones} shape="foliage" />
-      <OutdoorBatch items={benches} shape="round" />
+      {!portable && <OutdoorBatch items={benches} shape="round" />}
       <OutdoorBatch
         items={[
           { p: [0, 0.15, 0], s: [0.22, 1.35, 0.22], rx: Math.PI / 2, color: "#49382b" },
@@ -115,20 +121,22 @@ export function MountainRestFire({ position }: { position: MountainPoint }) {
           </mesh>
         ))}
       </group>
-      <RigidBody type="fixed" colliders={false}>
-        {[-1, 1].flatMap((side) => [
-          <CuboidCollider
-            key={`x${side}`}
-            args={[0.24, 0.28, 1.25]}
-            position={[side * 2.1, 0.28, 0]}
-          />,
-          <CuboidCollider
-            key={`z${side}`}
-            args={[1.25, 0.28, 0.24]}
-            position={[0, 0.28, side * 2.1]}
-          />,
-        ])}
-      </RigidBody>
+      {!portable && (
+        <RigidBody type="fixed" colliders={false}>
+          {[-1, 1].flatMap((side) => [
+            <CuboidCollider
+              key={`x${side}`}
+              args={[0.24, 0.28, 1.25]}
+              position={[side * 2.1, 0.28, 0]}
+            />,
+            <CuboidCollider
+              key={`z${side}`}
+              args={[1.25, 0.28, 0.24]}
+              position={[0, 0.28, side * 2.1]}
+            />,
+          ])}
+        </RigidBody>
+      )}
     </group>
   );
 }

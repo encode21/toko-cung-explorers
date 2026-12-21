@@ -297,6 +297,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **22 Desember 2026** — [HudActionMenu](../src/ui/hud/HudActionMenu.tsx) dipakai bersama oleh HUD berkendara dan pejalan kaki di Bromo pada HP. Pengemudi tetap punya Chat, Handphone dan Menu. Saat berjalan kaki di HP, akses jip dan Pulang melalui Menu. Uji sentuh kedua menu dengan `--bromo --jemplang` dan pemasangan tenda dengan `--bromo --camping`.
+
 - **21 Desember 2026** — Penyiapan kendaraan mencakup Eclipse GSX dan Mazda 6 patroli. Saat masuk ulang, antrean GPU mendahulukan bodi yang terpasang beserta velg dan rem pilihan pemain. Pemasangan bodykit mempertahankan lapisan cat dan armor. Uji kendaraan dan rumah lulus. [Uji Bengkel di Chrome](../scripts/check-venues-browser.mjs) memeriksa armor, Glossy, Doff, pemasangan ulang Fortune dan kompatibilitas dengan server lama.
 
 - **21 Desember 2026** — Saat memasang bodykit, `WorldWorkshop` mempertahankan armor dan lapisan cat yang tersimpan di server. Uji `WorldMobilityTest` pada Eclipse GSX memastikan permintaan ulang hanya menagih sekali dan armor serta cat doff tetap terpasang setelah mobil dipanggil kembali.

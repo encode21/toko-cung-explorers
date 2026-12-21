@@ -164,6 +164,10 @@ qa.waterAudio = { unlock: resumeAudioContext, preload: preloadWaterSounds };
 useNet.setState({ name: "Obby Explorer", connected: true });
 useChannels.setState({ lease: { channel: "CHANNEL-01", connectionId }, playing: true });
 useGame.setState({ overlay: "none", pendingTeleport: gangLife ? [5994,.83,3012] : showWarung ? [warungOrigin(37)[0],.83,warungOrigin(37)[2]-2.6] : [30.3, 0.83, -17.5] });
+if (bromoTrip && new URLSearchParams(location.search).has("camping")) {
+  const start: [number, number, number] = [-3600, elevation(-3600, -2392) + 0.83, -2392];
+  useGame.setState({ playerPos: start, pendingTeleport: start });
+}
 qa.fishing = useFishing;
 qa.jobs = useEasyJobs;
 qa.showDebits = showDebits;

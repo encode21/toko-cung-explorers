@@ -12,7 +12,7 @@ import { inBromo } from "@/game/bromo/model";
 import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert } from "@/game/traffic/police";
 import { useMobility } from "@/game/mobility/store";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowUp, CornerUpLeft, CornerUpRight, Footprints, Undo2, X } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -23,6 +23,7 @@ import { JAKARTA_DISTRICTS } from "@/game/world/jakarta";
 import { useGang } from "@/game/gang/store";
 import { Minimap } from "@/ui/minimap/Minimap";
 import { DrivingMinimap } from "@/ui/minimap/DrivingMinimap";
+import { HudActionMenu } from "./HudActionMenu";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { PhoneShortcut } from "./PhoneShortcut";
@@ -53,23 +54,6 @@ function convoyHint(ride: Convoy) {
 }
 
 export function DrivingHud({ touch }: { touch: boolean }) {
-  const [open, toggle] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (event: PointerEvent) => {
-      if (!menu.current?.contains(event.target as Node)) toggle(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") toggle(false);
-    };
-    document.addEventListener("pointerdown", dismiss, true);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss, true);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
   const setSheet = useHud((s) => s.setSheet);
   const [x, y, z] = useGame((s) => s.playerPos);
   const pilot = useMountain((s) => s.flight?.pilot);
@@ -239,51 +223,37 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         </div>
       )}
       <UtilityBar />
-      <div
+      <HudActionMenu
         className="drive-actions"
-        ref={menu}
-        data-hud-control
-        onMouseDown={(e) => {
-          if (e.button === 0) e.preventDefault();
-        }}
+        label="Menu berkendara"
+        shortcuts={
+          <>
+            <button
+              type="button"
+              className="mmo-side-button"
+              aria-label="Chat"
+              onClick={() => setSheet("chat")}
+            >
+              <PhoneAppArtwork kind="cungchat" />
+              <span className="mmo-side-label">Chat</span>
+            </button>
+            <PhoneShortcut onClick={() => setSheet("phone")} />
+          </>
+        }
       >
-        <button
-          type="button"
-          className="mmo-side-button"
-          aria-label="Chat"
-          onClick={() => setSheet("chat")}
-        >
-          <PhoneAppArtwork kind="cungchat" />
-          <span className="mmo-side-label">Chat</span>
-        </button>
-        <PhoneShortcut onClick={() => setSheet("phone")} />
-        <button
-          type="button"
-          className="mmo-side-button"
-          aria-label="Menu"
-          aria-expanded={open}
-          onClick={() => toggle(!open)}
-        >
-          <HudMenuArtwork kind="menu" />
-          <span className="mmo-side-label">Menu</span>
-        </button>
-        {open && (
-          <nav aria-label="Menu berkendara">
-            {links.map(([id, label]) => (
-              <button type="button" key={id} onClick={() => setSheet(id)}>
-                {id === "beginner-guide" ? (
-                  <img src="/assets/beginner-guide/koko-cung.webp" alt="" draggable={false} />
-                ) : id === "delivery" || id === "kulakan-book" ? (
-                  <HudMenuArtwork kind={id} />
-                ) : (
-                  <PhoneAppArtwork kind={id} />
-                )}
-                {label}
-              </button>
-            ))}
-          </nav>
-        )}
-      </div>
+        {links.map(([id, label]) => (
+          <button type="button" key={id} onClick={() => setSheet(id)}>
+            {id === "beginner-guide" ? (
+              <img src="/assets/beginner-guide/koko-cung.webp" alt="" draggable={false} />
+            ) : id === "delivery" || id === "kulakan-book" ? (
+              <HudMenuArtwork kind={id} />
+            ) : (
+              <PhoneAppArtwork kind={id} />
+            )}
+            {label}
+          </button>
+        ))}
+      </HudActionMenu>
     </div>
   );
 }

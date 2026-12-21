@@ -145,8 +145,49 @@
   right: auto;
   transform: translateX(-50%);
 }
+.bromo-trip.hud-actions {
+  --side-artwork-size: 40px;
+  pointer-events: auto;
+}
+.mmo-hud:has(.bromo-trip.hud-actions nav) :is(.world-action-anchor, .context-action) {
+  display: none;
+}
+.bromo-trip.hud-actions .mmo-side-button {
+  height: 52px;
+}
+.bromo-trip.hud-actions .mmo-side-button .mmo-side-label {
+  margin-top: -2px;
+  font-size: 12px;
+  min-height: 0;
+}
+.bromo-trip.hud-actions nav {
+  grid-auto-rows: minmax(48px, auto);
+  right: -68px;
+}
+.bromo-trip.hud-actions nav button {
+  font-size: 13px;
+}
+.bromo-trip.hud-actions nav svg {
+  color: #147891;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.bromo-trip.hud-actions nav .bromo-home {
+  background: #ffbd4f;
+  color: #563010;
+}
+.bromo-trip.hud-actions nav .bromo-home:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+.bromo-trip .bromo-location {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
 .bromo-trip .bromo-location,
-.bromo-trip .game-button {
+.bromo-trip > .game-button {
   gap: 5px;
   padding: 0 11px;
   height: 44px;
@@ -161,16 +202,17 @@
   font-weight: 800;
   box-shadow: inset 0 0 0 1px #fff5;
 }
-.bromo-trip:not([data-panorama]) .game-button {
+.bromo-trip:not([data-panorama]) > .game-button {
   flex: none;
   width: 108px;
   padding-inline: 0;
 }
-.bromo-trip svg {
+.bromo-trip > :where(.game-button) svg,
+.bromo-trip .bromo-location svg {
   stroke-width: 2.5;
   color: #91e5ed;
 }
-.bromo-trip .bromo-home {
+.bromo-trip > .bromo-home {
   background-color: #ffbd4f;
   color: #563010;
 }
@@ -178,7 +220,7 @@
   color: inherit;
   fill: #fff4cf;
 }
-.bromo-trip .game-button:active {
+.bromo-trip > .game-button:active {
   transform: translateY(2px);
 }
 .bromo-dialog {
@@ -522,12 +564,12 @@
     flex-direction: column;
     gap: 5px;
   }
-  .bromo-trip .game-button,
+  .bromo-trip > .game-button,
   .bromo-trip .bromo-location {
     font-size: 12px;
     padding-inline: 8px;
   }
-  .bromo-trip:not([data-panorama]) .game-button {
+  .bromo-trip:not([data-panorama]) > .game-button {
     width: 96px;
   }
 }
@@ -547,10 +589,7 @@
   }
 }
 @media (max-width: 920px) {
-  .bromo-trip .bromo-sip span {
-    display: none;
-  }
-  .bromo-trip:not([data-panorama]) .game-button {
+  .bromo-trip:not([data-panorama]) > .game-button {
     width: 58px;
     flex-direction: column;
     border-width: 0;
@@ -560,11 +599,35 @@
   }
 }
 @media (max-width: 760px) {
-  .bromo-trip .bromo-location {
+  .bromo-trip .bromo-location:not([data-walking]) {
     display: none;
   }
 }
+/* The landmark stays at the centre of the screen, independent of the menu width. */
+.bromo-trip .bromo-location[data-walking] {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  justify-content: center;
+  text-align: center;
+}
+@media (min-width: 768px) and (max-width: 1159px) {
+  .bromo-hud .bromo-location[data-walking] {
+    position: static;
+    transform: none;
+  }
+}
 @media (max-width: 680px) {
+  .bromo-trip .bromo-location[data-walking] {
+    white-space: normal;
+    max-width: 112px;
+    line-height: 1.1;
+  }
+  .bromo-trip .bromo-location[data-walking] svg {
+    display: none;
+  }
   .mmo-hud:has(.bromo-trip) .mmo-topbar .mmo-player {
     flex-basis: 110px;
     width: 110px;

@@ -37,6 +37,9 @@ import { useNet } from "@/net/net-store";
 import { GameButton, GameModal } from "../game-ui/GamePanel";
 import { NpcDialogueShell } from "../dialogue/NpcDialogueShell";
 import { npcAppearance } from "../dialogue/npc-appearance";
+import { useMobileHudLayout } from "@/hooks/use-mobile-hud";
+import { HudActionMenu } from "./HudActionMenu";
+import { CampingButton, CampingHud } from "./CampingHud";
 import { BromoMenuArt } from "./BromoMenuArt";
 import "./bromo.css";
 
@@ -306,6 +309,7 @@ export function BromoHud() {
 }
 
 function BromoRental({ room }: { room: string }) {
+  const { mobile } = useMobileHudLayout();
   const [r, set] = useState<Rental>();
   const panel = useBromoTrip((s) => s.panel);
   const talk = useBromoTrip((s) => s.talk);
@@ -314,6 +318,7 @@ function BromoRental({ room }: { room: string }) {
   const moving = useRecovery((s) => s.busy);
   const teleporting = useGame((s) => !!s.pendingTeleport);
   const vehicleBusy = useMobility((s) => s.busy);
+  const connected = useMobility((s) => !!s.confirmedAt);
   const sitting = useGame((s) => s.sitting);
   const carrying = useMobility((s) => !!activePair(s.carries, connectionId));
   const show = useCallback((on: boolean) => {
@@ -421,6 +426,7 @@ function BromoRental({ room }: { room: string }) {
     [room, show],
   );
   useEffect(() => {
+    if (!connected || sitting || teleporting) return;
     const first = setTimeout(() => void send("read"), here ? 250 : 2500);
     const timer = setInterval(
       () => {
@@ -432,7 +438,7 @@ function BromoRental({ room }: { room: string }) {
       clearTimeout(first);
       clearInterval(timer);
     };
-  }, [here, send]);
+  }, [connected, here, send, sitting, teleporting]);
   useEffect(() => {
     if (panel === "menu" || panel === "home" || panel === "rental") {
       fail("");
@@ -584,6 +590,72 @@ function BromoRental({ room }: { room: string }) {
     );
   }
 
+  const compact = mobile && !ride && !horse && !panorama;
+  const canCamp = !ride && !horse && !panorama && !panel && !carrying && pos[2] < -460;
+  const place = (compact || (!canOpen && !summit)) && (
+    <span className="bromo-location" data-walking={!ride || undefined}>
+      <Mountain size={17} aria-hidden />
+      {here && !ride ? "Pos Jemplang" : location}
+    </span>
+  );
+  const actions = (
+    <>
+      {horse && (
+        <GameButton onClick={() => (horseRide.t = RIDE_SECONDS)}>
+          <SkipForward size={16} aria-hidden /> Lewati
+        </GameButton>
+      )}
+      {summit && !horse && (
+        <GameButton
+          className="bromo-panorama"
+          onClick={() => useBromoTrip.setState({ panorama: !panorama })}
+          aria-label={panorama ? "Tutup panorama" : "Lihat panorama"}
+        >
+          <Mountain size={18} aria-hidden />
+          {panorama ? "Tutup panorama" : "Panorama"}
+        </GameButton>
+      )}
+      {!panorama && !horse && (
+        <>
+          {sips > 0 && !ride && (
+            <GameButton className="bromo-sip" onClick={sip} aria-label={`Seruput · ${sips}x`}>
+              <Coffee size={17} aria-hidden /> Minum {sips}×
+            </GameButton>
+          )}
+          {canOpen && (
+            <GameButton
+              className="bromo-hire"
+              onClick={() => show(true)}
+              aria-label={rentalLabel}
+              title={rentalLabel}
+            >
+              <CarFront size={17} aria-hidden />
+              {!r?.trip ? "Sewa jip" : !r.paid ? "Grup jip" : "Jip saya"}
+            </GameButton>
+          )}
+          {!compact && place}
+          {seatedInJeep && (
+            <GameButton
+              className="bromo-switch"
+              aria-label="Pindah kursi"
+              title="Pindah kursi saat jip berhenti"
+              disabled={
+                vehicleBusy || Math.abs((renderedVehicles.get(ride.id) ?? ride.pose).speed) >= 0.8
+              }
+              onClick={() => useBromoTrip.setState({ panel: "seats" })}
+            >
+              <Armchair size={17} aria-hidden /> Kursi
+            </GameButton>
+          )}
+          {canCamp && <CampingButton compact={compact} />}
+          <GameButton className="bromo-home" onClick={home} aria-label="Pulang ke Jakarta">
+            <House size={16} aria-hidden /> {compact ? "Pulang ke Jakarta" : "Pulang"}
+          </GameButton>
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
       {talk && !panel && (
@@ -593,71 +665,20 @@ function BromoRental({ room }: { room: string }) {
         </div>
       )}
       {horse && <div className="bromo-film" />}
-      <div
-        className="bromo-hud bromo-trip"
-        data-panorama={panorama || horse || undefined}
-        data-hud-control
-      >
-        {horse && (
-          <GameButton onClick={() => (horseRide.t = RIDE_SECONDS)}>
-            <SkipForward size={16} aria-hidden /> Lewati
-          </GameButton>
-        )}
-        {summit && !horse && (
-          <GameButton
-            className="bromo-panorama"
-            onClick={() => useBromoTrip.setState({ panorama: !panorama })}
-            aria-label={panorama ? "Tutup panorama" : "Lihat panorama"}
-          >
-            <Mountain size={18} aria-hidden />
-            {panorama ? "Tutup panorama" : "Panorama"}
-          </GameButton>
-        )}
-        {!panorama && !horse && (
-          <>
-            {sips > 0 && !ride && (
-              <GameButton className="bromo-sip" onClick={sip} aria-label={`Seruput · ${sips}x`}>
-                <Coffee size={17} aria-hidden /> <span>Minum </span>
-                {sips}×
-              </GameButton>
-            )}
-            {canOpen ? (
-              <GameButton
-                className="bromo-hire"
-                onClick={() => show(true)}
-                aria-label={rentalLabel}
-                title={rentalLabel}
-              >
-                <CarFront size={17} aria-hidden />
-                {!r?.trip ? "Sewa jip" : !r.paid ? "Grup jip" : "Jip saya"}
-              </GameButton>
-            ) : (
-              !summit && (
-                <span className="bromo-location">
-                  <Mountain size={17} aria-hidden />
-                  {location}
-                </span>
-              )
-            )}
-            {seatedInJeep && (
-              <GameButton
-                className="bromo-switch"
-                aria-label="Pindah kursi"
-                title="Pindah kursi saat jip berhenti"
-                disabled={
-                  vehicleBusy || Math.abs((renderedVehicles.get(ride.id) ?? ride.pose).speed) >= 0.8
-                }
-                onClick={() => useBromoTrip.setState({ panel: "seats" })}
-              >
-                <Armchair size={17} aria-hidden /> Kursi
-              </GameButton>
-            )}
-            <GameButton className="bromo-home" onClick={home} aria-label="Pulang ke Jakarta">
-              <House size={16} aria-hidden /> Pulang
-            </GameButton>
-          </>
-        )}
-      </div>
+      {canCamp && <CampingHud />}
+      {compact ? (
+        <HudActionMenu className="bromo-trip" label="Menu Bromo" shortcuts={place}>
+          {actions}
+        </HudActionMenu>
+      ) : (
+        <div
+          className="bromo-hud bromo-trip"
+          data-panorama={panorama || horse || undefined}
+          data-hud-control
+        >
+          {actions}
+        </div>
+      )}
       {panel === "horse" && <HorseOffer />}
       {panel === "checkpoint" && <CheckpointPicker room={room} />}
       {panel === "seats" && <JeepSeats />}

@@ -60,7 +60,7 @@ export const pavedFrom = {
   cemoro: paved(routes.cemoro, -3919, -7040),
 };
 /** Buildings inside open driving areas: x, z, half width, half depth. */
-const solids = [
+export const solids = [
   [poten[0], poten[2], 47, 40],
   [-5586, -9643, 12, 4.5], // Penanjakan terraces
   [-5590, -9629, 9, 5.5], // Sunrise deck

@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { Text } from "@react-three/drei";
+import { PlayerCamps } from "./PlayerCamps";
 import { useBromoTrip } from "./trip";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
@@ -496,6 +497,7 @@ export default function BromoScene() {
       <BromoPeople />
       {highlands && <Steam />}
       {highlands && <Camp />}
+      {highlands && <PlayerCamps />}
       <HorseRide />
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
       {highlands && <Obstacles />}

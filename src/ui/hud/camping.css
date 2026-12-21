@@ -1,0 +1,106 @@
+.camp-editor,
+.camp-notice {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  border-radius: 20px;
+  box-shadow: 0 5px 18px #152e4540;
+  font-size: 13px;
+  font-weight: 800;
+  pointer-events: auto;
+}
+.camp-notice {
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  color: white;
+  background: #153746ef;
+  pointer-events: none;
+}
+.camp-editor {
+  right: max(12px, env(safe-area-inset-right));
+  background: #fffdf5;
+  color: #173c50;
+  width: 328px;
+  padding: 10px;
+  z-index: 6;
+}
+.camp-editor :is(.camp-heading, .camp-colors, .camp-buttons) {
+  display: flex;
+  align-items: center;
+}
+.camp-heading {
+  gap: 6px;
+  padding: 0 6px;
+  font-size: 15px;
+}
+.camp-heading strong {
+  margin-left: auto;
+  color: #116758;
+  font-size: 13px;
+}
+.camp-colors {
+  justify-content: space-evenly;
+  margin: 3px 0;
+}
+.camp-colors .game-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.camp-colors span {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  color: white;
+  box-shadow:
+    inset 0 -3px 1px #0002,
+    inset 0 0 0 1px #173c5033;
+}
+.camp-colors [aria-pressed="true"] span {
+  outline: 3px solid #0d8194;
+  outline-offset: 2px;
+}
+.camp-colors svg {
+  filter: drop-shadow(0 1px 2px #102c45);
+}
+.camp-editor p {
+  font-size: 12px;
+  margin: 0 6px 9px;
+  color: #456273;
+}
+.camp-editor p[data-invalid="true"] {
+  color: #aa351e;
+}
+.camp-buttons {
+  gap: 6px;
+}
+.camp-buttons .game-button {
+  min-height: 44px;
+  border: none;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #e3f3f3;
+  color: #164554;
+}
+.camp-buttons .game-button:last-child {
+  flex: 1;
+  background: #ffac40;
+  color: #4d270d;
+  box-shadow: inset 0 -3px #e6812b;
+}
+.mmo-hud:has(.camp-editor) :is(.mmo-side-menu-right, .bromo-trip, .mmo-utilities) {
+  visibility: hidden;
+}
+.camp-editor {
+  top: max(12px, env(safe-area-inset-top));
+}
+@media (max-width: 710px) {
+  .mmo-hud:has(.camp-editor) .mmo-player-cluster {
+    visibility: hidden;
+  }
+}

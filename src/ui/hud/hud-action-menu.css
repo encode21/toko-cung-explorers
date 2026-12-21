@@ -1,0 +1,67 @@
+.hud-actions {
+  --side-artwork-size: clamp(32px, 9vh, 50px);
+  gap: clamp(4px, 1vw, 8px);
+  position: absolute;
+  z-index: 32;
+  display: flex;
+  align-items: flex-start;
+}
+.hud-actions .mmo-side-button {
+  flex-basis: var(--side-menu-width);
+  justify-content: flex-start;
+  touch-action: manipulation;
+}
+.hud-actions > .mmo-side-button .mmo-side-label {
+  position: relative;
+  margin-top: -4px;
+  min-height: 0;
+  max-width: none;
+  font-size: 11px;
+}
+.hud-actions nav {
+  border: 2px solid #fffef5;
+  border-radius: 18px;
+  color: #79584d;
+  background: #fbf4e9;
+  box-shadow: 0 3px 8px #36251540;
+  display: grid;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 6px;
+  width: min(318px, calc(100vw - 32px));
+  max-height: calc(
+    var(--world-height, 100dvh) - 100% - var(--drive-top, max(8px, env(safe-area-inset-top))) -
+      var(--hud-bottom) - 8px
+  );
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.hud-actions nav button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  padding: 4px 8px;
+  justify-content: flex-start;
+  text-align: left;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.hud-actions nav :is(.mmo-menu-artwork, .phone-app-artwork, img) {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: none;
+}
+.hud-actions nav button:is(:hover, :focus-visible, :active) {
+  background: #ffe1a3;
+}

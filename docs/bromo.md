@@ -30,6 +30,16 @@ Relief dinding dalam dan lubang kawah diterapkan sekali pada salinan data keting
 
 Pembayaran memotong Kas usaha, atau Tabungan bagi pemain tanpa warung. Satu pesanan berisi lima seruput lewat tombol **Seruput**, juga saat duduk. Ucapan NPC tampil di kotak dialog layar. Data tempat, jip parkir dan pengunjung ada di `src/game/bromo/places.ts`, jalur konvoi di `convoy.ts`.
 
+## Camping
+
+Saat berjalan kaki di HP, ketuk **Menu → Camping**. Di desktop, pilih **Camping** langsung di HUD. Gerakkan kamera untuk membidik tanah datar di depan karakter. **Putar** mengubah arah pintu 45° setiap ketukan. Lingkaran hijau menandai tempat yang bisa dipilih. Jika ada penghalang, pilih lokasi lain. Tekan **Pasang** atau **Sewa & pasang** setelah memeriksa warna dan harga.
+
+Setiap pemain boleh mendirikan satu tenda. Anggota rombongan mendapat warna jip gratis. Pemain tanpa sewa jip mendapat oranye gratis. Warna pilihan lain seharga Rp50.000 per warna dari Kas usaha atau Tabungan modal. Sewa berlaku sampai pulang ke Jakarta, termasuk setelah keluar lalu masuk lagi. Membatalkan atau gagal memasang tenda tidak memotong saldo.
+
+Pemain di channel yang sama bisa mendekati salah satu dari dua kursi untuk duduk dekat api unggun atau pintu tenda untuk rebahan. Tekan **Berdiri** untuk bangun. Hanya pemilik yang bisa menekan **Menu → Bongkar Kemah** di HP atau **Bongkar** di desktop. Kemah kosong langsung hilang. Jika ada yang duduk atau rebahan, pengunjung mendapat peringatan 10 detik dan otomatis berdiri di tempat aman.
+
+Saat pemilik offline atau kembali ke Jakarta, kemah bertahan selama ada pengunjung dalam radius 10 meter. Kendaraan yang lewat tidak dihitung. Membongkar kemah sebelum berpindah tempat membebaskan lokasi lama. Model tenda dan panggangan diambil dari [dua aset GLB sumber](../public/assets/bromo/player-camp.txt).
+
 ## Melanjutkan kunjungan
 
 Saat masuk lagi, pemain yang masih punya kunjungan Bromo tersimpan kembali ke titik aman terakhir meskipun sudah beberapa hari. Pos Jemplang menjadi cadangan bila titik itu tidak aman. Saat pemain terakhir naik kendaraan yang masih aktif di channel yang sama, ia muncul di samping kendaraan. Jika rombongan masih aktif di channel lain, masuk lewat channel rombongan selama masa tunggu 120 detik.
@@ -46,7 +56,7 @@ Pilih **Pulang** di atas layar atau **Pulang ke Jakarta** di peta Bromo.
 
 ## Pratinjau dalam game
 
-[Gerbang Pakis](qa/bromo/pakis.png) · [Peta](qa/bromo/map.png) · [Patungan](qa/bromo/patungan.png) · [Jip di Lautan Pasir](qa/bromo/sand.png) · [Ford F-150 Raptor](qa/bromo/raptor.png) · [Penanjakan pukul 05.55](qa/bromo/sunrise.png) · [Pura Luhur Poten](qa/bromo/poten.png) · [Tangga kawah](qa/bromo/tangga.png) · [Savana](qa/bromo/savana.png) · [Dingklik](qa/bromo/dingklik.png) · [Cemoro Lawang](qa/bromo/cemoro-lawang.png)
+[Gerbang Pakis](qa/bromo/pakis.png) · [Peta](qa/bromo/map.png) · [Patungan](qa/bromo/patungan.png) · [Jip di Lautan Pasir](qa/bromo/sand.png) · [Ford F-150 Raptor](qa/bromo/raptor.png) · [Penanjakan pukul 05.55](qa/bromo/sunrise.png) · [Pura Luhur Poten](qa/bromo/poten.png) · [Tangga kawah](qa/bromo/tangga.png) · [Savana](qa/bromo/savana.png) · [Camping](qa/bromo/camping.png) · [Menu di HP](qa/bromo/menu-hp.png) · [Dingklik](qa/bromo/dingklik.png) · [Cemoro Lawang](qa/bromo/cemoro-lawang.png)
 
 ## Data dan aset
 
@@ -85,6 +95,17 @@ done
 Blender mengekspor tinggi mesh sebagai 901 × 1.351 nilai uint16 little-endian dengan satuan 2 cm. Patch terdekat memakai segitiga yang sama untuk visual, Rapier dan pijakan ban. Objek wisata ditempatkan di `src/game/bromo/Props.tsx`. Bangunan di area terbuka juga harus didaftarkan di `solids` pada `model.ts` agar kendaraan tidak menembusnya. Aset Gunung Cung dipakai untuk pepohonan, batu, tekstur dan lentera.
 
 ## Rilis dan pengujian
+
+**Camping.** Di repo Laravel `toko-cung`, jalankan migrasi `2027_01_10_100000_create_world_bromo_camps.php` setelah migrasi kunjungan Bromo. Rilis server dan `resources/world/bromo-camping.bin.gz` sebelum klien. `WorldBromoCamps` memakai transaksi channel pada permintaan mobilitas untuk memeriksa lokasi, sewa, dan kursi. Kolom `tent_colors` ikut hilang saat kunjungan berakhir.
+
+Jika medan, jalan atau zona terlarang berubah, buat ulang peta validasi server dari repo game. Setiap bit menunjukkan satu titik pemasangan dalam satuan meter.
+
+```sh
+node --import tsx scripts/build-bromo-camping.mjs ../toko-cung
+node --import tsx --test tests/bromo-camping.test.mjs
+(cd ../toko-cung && php vendor/bin/phpunit --filter 'Bromo|WorldMobilityTest')
+WORLD_QA_BACKEND="$PWD/../toko-cung" QA_OUTPUT=/tmp/bromo-camping node scripts/check-gang-drive-browser.mjs --bromo --camping
+```
 
 Perubahan penyimpanan lintas sesi memerlukan [patch Laravel](../scripts/bromo-checkpoints-laravel.patch) di repo `toko-cung`. Terapkan dengan `git apply --check` lalu `git apply` dari root Laravel. Jalankan migrasi `2026_12_27_100000_add_world_bromo_checkpoints.php` setelah tabel kunjungan tersedia, sebelum mengaktifkan kode server baru. Lalu rilis klien. Kunjungan lama yang telah kedaluwarsa tanpa titik simpan tidak diaktifkan kembali. Pada server lama, klien tetap mengikuti batas pemulihan lama.
 

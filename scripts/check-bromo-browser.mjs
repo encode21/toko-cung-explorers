@@ -1,12 +1,41 @@
 // Run through the existing isolated multiplayer/SQLite harness with --bromo.
 import assert from "node:assert/strict";
 
+async function openTripMenu(p) {
+  const trigger = p.locator(".bromo-trip").getByRole("button", { name: "Menu", exact: true });
+  await trigger.waitFor();
+  if ((await trigger.getAttribute("aria-expanded")) === "false") await trigger.tap();
+  return p.getByRole("navigation", { name: "Menu Bromo" });
+}
+
+async function checkLandmark(page) {
+  const fits = await page.locator(".bromo-location[data-walking]").evaluate((place) => {
+    const box = place.getBoundingClientRect();
+    const profile = document.querySelector(".mmo-player-cluster").getBoundingClientRect();
+    const menu = document.querySelector(".bromo-trip > button").getBoundingClientRect();
+    return (
+      Math.abs(box.left + box.width / 2 - innerWidth / 2) <= 1 &&
+      box.left > profile.right &&
+      box.right < menu.left &&
+      place.scrollHeight <= place.clientHeight
+    );
+  });
+  assert.ok(fits, "Centre the landmark between the balance and Menu");
+}
+
 export async function checkTrip(context, port, output) {
   const page = await context.newPage(),
     rider = await context.newPage();
   const errors = [];
   const toll = process.argv.includes("--toll");
-  const url = "http://127.0.0.1:" + port + "/?world&vehicles&mobility&bromo&" + (toll ? "toll&" : "") + "name=";
+  const camping = process.argv.includes("--camping");
+  const url =
+    "http://127.0.0.1:" +
+    port +
+    "/?world&vehicles&mobility&bromo&" +
+    (toll ? "toll&" : "") +
+    (camping ? "camping&" : "") +
+    "name=";
   for (const p of [page, rider]) {
     if (toll) await p.addInitScript(() => {
       window.crossings = [];
@@ -29,10 +58,22 @@ export async function checkTrip(context, port, output) {
     p.setDefaultTimeout(18000);
   }
   try {
+    if (camping) {
+      const init = await page.request.post("http://127.0.0.1:" + port + "/mobility-api/qa/bromo", {
+        data: { camping: true },
+      });
+      assert.ok(init.ok(), await init.text());
+    }
     await page.goto(url + "Driver");
     await page.waitForFunction(
       () => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length,
     );
+    if (camping) {
+      await checkCamping(page, rider, url, output);
+      assert.deepEqual(errors, []);
+      console.log("PASS: camping, rental, shared furniture, countdown and moving camp");
+      return;
+    }
     const raptor = process.argv.includes("--raptor");
     const jemplang = process.argv.includes("--jemplang");
     async function checkSelfie(name) {
@@ -65,7 +106,6 @@ export async function checkTrip(context, port, output) {
       for (const size of sizes) assert.deepEqual(size, sizes[0]);
     }
     async function checkBar(p, name) {
-      await p.getByRole("button", { name: "Pulang ke Jakarta" }).click({ trial: true });
       const fits = await p.locator(".bromo-trip").evaluate((bar) => {
         const box = bar.getBoundingClientRect();
         const left = document.querySelector(".mmo-player-cluster").getBoundingClientRect();
@@ -74,7 +114,27 @@ export async function checkTrip(context, port, output) {
       });
       await p.screenshot({ path: output + "/" + name + ".png" });
       assert.ok(fits, "Trip controls must fit between profile and map: " + name);
-      await checkButtonSize(p.locator(".bromo-trip button"));
+      await checkButtonSize(p.locator(".bromo-trip > button"));
+      if (await p.locator(".bromo-trip.hud-actions").count()) {
+        await checkLandmark(p);
+        const menu = await openTripMenu(p);
+        await checkButtonSize(menu.locator("button:not(.bromo-home)"));
+        const home = await menu.locator(".bromo-home").boundingBox();
+        assert.ok(home.height >= 48 && home.width >= 44);
+        await menu.getByRole("button", { name: "Pulang ke Jakarta" }).click({ trial: true });
+        const box = await menu.boundingBox();
+        const { width, height } = p.viewportSize();
+        assert.ok(box.x > 0 && box.x + box.width < width && box.y + box.height < height);
+        if (name === "hud-puncak") {
+          assert.equal(await menu.getByRole("button").count(), 5);
+          await menu.getByRole("button", { name: /Seruput/ }).click({ trial: true });
+        }
+        await p.screenshot({ path: output + "/" + name + "-menu.png" });
+        await p.keyboard.press("Escape");
+        await menu.waitFor({ state: "hidden" });
+      } else {
+        await p.getByRole("button", { name: "Pulang ke Jakarta" }).click({ trial: true });
+      }
     }
     let { vehicle: id } = await page.evaluate(
       (options) =>
@@ -324,6 +384,7 @@ export async function checkTrip(context, port, output) {
     } else {
       await page.keyboard.press("KeyF");
       await seated(id, 0);
+      await openTripMenu(page);
       const home = page.getByRole("button", { name: "Pulang ke Jakarta" });
       await home.click();
       await page.getByRole("button", { name: "Ya, kembali ke Jakarta" }).waitFor();
@@ -334,13 +395,16 @@ export async function checkTrip(context, port, output) {
       await page.getByRole("button", { name: /Lihat menu.*Kopi Tengger/ }).click();
       await page.screenshot({ path: output + "/kopi.png" });
       await page.getByRole("button", { name: /Beli.*10.000/ }).click();
-      await page.getByRole("button", { name: /Seruput/ }).waitFor();
+      await page.locator(".bromo-dialog").waitFor({ state: "hidden" });
+      await page.locator(".bromo-trip > button").waitFor();
       await checkBar(page, "hud-pos");
       if (jemplang) {
         await page.setViewportSize({ width: 568, height: 320 });
         await checkBar(page, "hud-kecil");
         await page.setViewportSize({ width: 844, height: 390 });
       }
+      await openTripMenu(page);
+      await page.getByRole("button", { name: /Seruput/ }).waitFor();
       await page.getByRole("button", { name: "Sewa jip", exact: true }).click();
       await page.getByRole("radio", { name: /Hitam/ }).waitFor();
       assert.equal(await page.getByRole("radio").count(), 6);
@@ -387,6 +451,13 @@ export async function checkTrip(context, port, output) {
     }, offroad);
     await page.getByRole("button", { name: "Pulang ke Jakarta" }).click({ trial: true });
     await page.screenshot({ path: output + (raptor ? "/raptor.png" : "/sand.png") });
+    if (jemplang) {
+      await page.locator(".drive-actions").getByRole("button", { name: "Menu", exact: true }).tap();
+      const menu = page.getByRole("navigation", { name: "Menu berkendara" });
+      await menu.getByRole("button", { name: "Pengaturan" }).click({ trial: true });
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+    }
     await page.keyboard.up("w");
     await seated(offroad, 2);
     await page.evaluate(() => window.sceneTime.setWorldTime("05:55"));
@@ -423,6 +494,7 @@ export async function checkTrip(context, port, output) {
       await checkBar(page, "hud-puncak");
       await page.setViewportSize({ width: 844, height: 390 });
     }
+    await openTripMenu(page);
     await page.getByRole("button", { name: "Lihat panorama" }).click();
     await page.waitForTimeout(500);
     await page.screenshot({ path: output + "/sunrise.png" });
@@ -486,6 +558,7 @@ export async function checkTrip(context, port, output) {
       await seated(offroad, 1);
       await page.keyboard.press("KeyF");
       await seated(offroad, 0);
+      await openTripMenu(page);
       await page.getByRole("button", { name: "Kembalikan jip", exact: true }).click();
       await page.getByRole("button", { name: "Kembalikan jip di pos" }).click();
       await page.waitForFunction(
@@ -494,8 +567,10 @@ export async function checkTrip(context, port, output) {
       console.log("Jip returned");
       if (jemplang) {
         await page.evaluate(() => window.obbyQA.place(-5610, 1260.83, -9650));
+        const menu = await openTripMenu(page);
         await page.getByRole("button", { name: "Lihat panorama" }).waitFor();
         await page.getByRole("button", { name: "Perbesar peta" }).click();
+        await menu.waitFor({ state: "hidden" });
         await page.locator(".bromo-map-home").click();
         await page.getByRole("button", { name: "Ke Pos Jemplang" }).click();
         await page.getByRole("button", { name: "Ya, kembali ke Jakarta" }).click();
@@ -542,4 +617,117 @@ export async function checkTrip(context, port, output) {
     await page.screenshot({ path: output + "/failure.png" });
     throw e;
   }
+}
+
+async function checkCamping(page, rider, url, output) {
+  const move = (p, x, z) =>
+    p.evaluate(
+      ([x, z]) => {
+        window.obbyQA.place(x, window.elevation(x, z) + 0.83, z);
+      },
+      [x, z],
+    );
+  const button = (p, name) => p.getByRole("button", { name, exact: true });
+  const start = async () => {
+    await page.getByText("Kemah Savana", { exact: true }).first().waitFor();
+    for (const width of [568, 667, 844]) {
+      await page.setViewportSize({ width, height: width <= 667 ? 320 : 390 });
+      await page.waitForFunction(() => {
+        const canvas = window.three.gl.domElement;
+        return Math.abs(canvas.width / canvas.height - innerWidth / innerHeight) < 0.02;
+      });
+      await checkLandmark(page);
+      await page.screenshot({ path: output + "/landmark-" + width + ".png" });
+    }
+    await openTripMenu(page);
+    await button(page, "Camping").click();
+    await page.waitForFunction(() => window.three.scene.getObjectByName("CampPreview"));
+    await button(page, "Putar").click();
+    await button(page, "Biru Rp50.000").click();
+    for (const width of [568, 667, 844]) {
+      await page.setViewportSize({ width, height: width <= 667 ? 320 : 390 });
+      await button(page, "Putih Rp50.000").click({ trial: true });
+      await button(page, "Sewa & pasang").click({ trial: true });
+      await page.screenshot({ path: output + "/preview-" + width + ".png" });
+    }
+    await button(page, "Batal").click();
+    await openTripMenu(page);
+    await button(page, "Camping").click();
+    await button(page, "Biru Rp50.000").click();
+    await page.waitForFunction(
+      () =>
+        window.three.scene
+          .getObjectByName("CampPreview")
+          ?.getObjectByName("Canvas")
+          ?.material.color.getHexString() === "2c62a8",
+    );
+    await page.screenshot({ path: output + "/preview.png" });
+    await button(page, "Sewa & pasang").click();
+    await page.locator(".camp-editor").waitFor({ state: "hidden" });
+    await page.waitForFunction(() => window.three.scene.getObjectByName("PlayerCamp"));
+    await page.screenshot({ path: output + "/pitched.png" });
+    return page.evaluate(() => window.mobility.getState().camping.list[0]);
+  };
+  await page.evaluate(() => window.sceneTime.setWorldTime("08:10"));
+  const camp = await start();
+  assert.equal(camp.color, "#2c62a8");
+  await rider.goto(url + "Rider");
+  await rider.waitForFunction(
+    () => window.obbyQA?.ready && window.mobility?.getState().vehicles?.length,
+  );
+  const sin = Math.sin(camp.yaw),
+    cos = Math.cos(camp.yaw);
+  await move(rider, camp.x + sin * 4.25 - cos * 2.4, camp.z + cos * 4.25 + sin * 2.4);
+  await rider.waitForFunction(() => window.contextActionIds().some((id) => id.endsWith("-left")));
+  await rider.keyboard.press("KeyF");
+  await rider.waitForFunction(() => window.game.getState().sittingBenchId?.endsWith("-left"));
+  await rider.waitForTimeout(500);
+  await rider.screenshot({ path: output + "/chair.png" });
+  await rider.keyboard.press("KeyF");
+  await rider.waitForFunction(
+    () => !window.game.getState().sitting && !window.mobility.getState().camping.list[0].using,
+  );
+  await move(rider, camp.x + sin * 2, camp.z + cos * 2);
+  await rider.waitForFunction(() => window.contextActionIds().some((id) => id.endsWith("-bed")));
+  await rider.keyboard.press("KeyF");
+  await rider.waitForFunction(() => window.game.getState().sittingBenchId?.endsWith("-bed"));
+  await rider.screenshot({ path: output + "/bed.png" });
+  await page.bringToFront();
+  await page.waitForFunction(() =>
+    window.mobility.getState().camping?.list[0]?.occupied.includes("bed"),
+  );
+  await openTripMenu(page);
+  await button(page, "Bongkar Kemah").click();
+  await page.locator(".camp-notice").waitFor();
+  await rider.bringToFront();
+  await rider.locator(".camp-notice").waitFor();
+  await rider.screenshot({ path: output + "/closing.png" });
+  await rider.waitForFunction(
+    () => !window.game.getState().sitting && window.mobility.getState().camping?.list.length === 0,
+  );
+  await page.bringToFront();
+  await move(page, -3600, -2420);
+  await page.evaluate(() => window.sceneTime.setWorldTime("19:00"));
+  await openTripMenu(page);
+  await button(page, "Camping").click();
+  await button(page, "Biru disewa").click();
+  await button(page, "Pasang").click();
+  await page.locator(".camp-editor").waitFor({ state: "hidden" });
+  await page.waitForFunction(() => window.three.scene.getObjectByName("PlayerCamp"));
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: output + "/night.png" });
+  await page.evaluate(() => {
+    const c = window.mobility.getState().camping.list[0];
+    const y = window.elevation(c.x, c.z);
+    window.obbyQA.bridgeOverview = {
+      eye: [c.x - 3.5, y + 2.4, c.z + 8.6],
+      target: [c.x + 0.6, y + 0.9, c.z + 2],
+    };
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: output + "/camp-detail.png" });
+  await openTripMenu(page);
+  await button(page, "Bongkar Kemah").click();
+  await openTripMenu(page);
+  await button(page, "Camping").waitFor();
 }

@@ -57,6 +57,7 @@ function supportedRideModels() {
   );
 }
 const empty: MobilitySnapshot = {
+  camping: null,
   race: null,
   helicopter: null,
   canFly: false,
@@ -115,7 +116,15 @@ export function mobilityAvailable(allowFishing = false) {
   );
 }
 type MobilityAction =
-  "read" | "race" | "request" | "accept" | "decline" | "release" | "flight" | VehicleAction;
+  | "read"
+  | "camp"
+  | "race"
+  | "request"
+  | "accept"
+  | "decline"
+  | "release"
+  | "flight"
+  | VehicleAction;
 
 /** Polls never disable controls. User actions wait behind a poll instead of disappearing. */
 export async function mobilityCommand(action: MobilityAction, extra: Record<string, unknown> = {}) {
@@ -177,7 +186,7 @@ async function performCommand(
   if (!lease || !lease.channel.startsWith("CHANNEL-") || !useNet.getState().connected) return;
   try {
     const vehiclePose = vehicleHeartbeat();
-    const { playerPos, playerGrounded } = useGame.getState();
+    const { playerPos, playerGrounded, sittingBenchId } = useGame.getState();
     const available = mobilityAvailable();
     const mobility = useMobility.getState();
     // Reuse the authenticated poll. The server accepts only its own visit's live position.
@@ -200,6 +209,8 @@ async function performCommand(
       room: lease.channel,
       connectionId,
       position: playerPos,
+      ...(inBromo(playerPos[0], playerPos[2]) ? { campWatch: true } : {}),
+      ...(sittingBenchId?.startsWith("camp-") ? { campSeat: sittingBenchId } : {}),
       ...(bromoGrounded ? { bromoGrounded: true } : {}),
       gang: localGangId(),
       available,
@@ -277,7 +288,10 @@ export function startMobility() {
   const tick = () => {
     const state = useMobility.getState();
     const now = performance.now();
-    const active = mobilityPollActive(state, connectionId, useGame.getState().playerPos);
+    const pos = useGame.getState().playerPos;
+    const active =
+      state.camping?.list.some((c) => Math.hypot(pos[0] - c.x, pos[2] - c.z) < 15) ||
+      mobilityPollActive(state, connectionId, pos);
     if (
       mobilityStale(
         state.confirmedAt ? now - state.confirmedAt : 0,
