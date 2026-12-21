@@ -16,6 +16,7 @@
 services:
   web:
     image: ghcr.io/encode21/toko-cung-explorers:${EXPLORERS_TAG:-main}
+    cpus: "1.0"
     container_name: explorers-web
     ports:
       - "127.0.0.1:${WEB_PORT:-8090}:8080"
@@ -62,6 +63,7 @@ services:
   # Nginx: location /realtime/ → 127.0.0.1:${REALTIME_PORT:-8091} with WebSocket upgrade.
   realtime:
     image: ghcr.io/encode21/toko-cung-explorers:realtime-${EXPLORERS_TAG:-main}
+    cpus: "0.75"
     container_name: explorers-realtime
     command: ["node", "relay/server.mjs"]
     ports:
