@@ -6,7 +6,8 @@ import { showroomVehicles } from "../src/game/showroom/catalog.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehicleThumbnail } from "../src/game/vehicles/thumbnails.ts";
-import { MOTORCYCLES } from "../src/game/vehicles/motorcycles.ts";
+import { MOTORCYCLES, isMotorcycle } from "../src/game/vehicles/motorcycles.ts";
+import { isGlbCar } from "../src/game/assets/cars/car.ts";
 
 const quote = {
   catalog: {
@@ -127,31 +128,14 @@ test("the ojek upgrade uses the server quote and stays separate from Ducati owne
   assert.equal(bike.color, "#cf1122");
 });
 
-test("niaga variants replace the generic preview and respect level, slot status and ownership", () => {
-  const slot = { id: 15, status: "BUSY", type: "viar", ownership: "rented", label: "Sewa" };
-  const dealerCatalog = ["standar", "long"].map((id) => ({
-    id,
-    category: "viar",
-    slotType: "viar",
-    price: 200,
-    minLevel: 3,
-  }));
-  const fleet = { warung: { level: 2 }, delivery: { vehicles: [slot], dealerCatalog } };
-  const choices = () =>
-    showroomVehicles(
-      { ...quote, garasi: { owned: [], niaga: [{ id: "niaga:standar" }] } },
-      null,
-      fleet,
-    ).filter((v) => v.model === "viar");
-  assert.equal(choices().length, 2);
-  assert.ok(choices()[0].owned);
-  assert.match(choices()[1].blocked, /level 3/);
-  fleet.warung.level = 3;
-  assert.equal(choices()[1].slot, undefined);
-  assert.ok(choices()[1].blocked);
-  slot.status = "IDLE";
-  assert.equal(choices()[1].slot, 15);
-  assert.equal(choices()[1].blocked, undefined);
+test("niaga is sold at Cung Niaga, not listed at Cung Motor", () => {
+  const dealerCatalog = [
+    { id: "standar", category: "viar", slotType: "viar", price: 200, minLevel: 1 },
+  ];
+  const fleet = { warung: { level: 3 }, delivery: { vehicles: [], dealerCatalog } };
+  const offers = showroomVehicles({ ...quote, garasi: { owned: [], niaga: [] } }, null, fleet);
+  assert.ok(offers.every((v) => v.kind !== "niaga" && v.model !== "viar"));
+  for (const v of offers) assert.ok(isMotorcycle(v.model) || isGlbCar(v.model), v.id);
 });
 
 test("Cung Motor sells one GT-R R34 using the Garasi car quote and recognises existing owners", () => {

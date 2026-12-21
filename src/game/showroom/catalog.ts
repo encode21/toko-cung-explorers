@@ -1,13 +1,10 @@
-import { ENGKEL_YELLOW, engkelStock } from "../vehicles/engkel.ts";
-import { dealerSlot } from "../delivery/model.ts";
 import { ownedVehicles, type GarageVehicle } from "../garasi/collection.ts";
 import type { GarasiSnapshot } from "../garasi/store";
 import type { OjekSnapshot } from "../ojek/store";
-import type { WarungSnapshot } from "../warung/model";
-import { CAR_BLUEPRINTS } from "../vehicles/blueprints.ts";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "../vehicles/definitions.ts";
 import { vehicleThumbnail } from "../vehicles/thumbnails.ts";
 import { SHOWROOM_EXHIBITS } from "./models.ts";
+import { isGlbCar } from "../assets/cars/car.ts";
 
 export type PreviewModel = VehicleKind | "bus" | "helicopter";
 
@@ -27,25 +24,6 @@ export type VehicleOffer = {
   replaces?: string | undefined;
 };
 
-// Stock colours for dealer (niaga) offers without their own colour.
-const FLEET_PREVIEWS = {
-  "family-mpv": [CAR_BLUEPRINTS["family-mpv"].name, CAR_BLUEPRINTS["family-mpv"].color, "sahabat"],
-  "luxury-van": ["Toyota Alphard 2025", "#f4f3ee", "ningrat"],
-  "baja-ev": [CAR_BLUEPRINTS["baja-ev"].name, CAR_BLUEPRINTS["baja-ev"].color, "baja-ev"],
-  car: [CAR_BLUEPRINTS.car.name, "#547faa"],
-  mpv: [CAR_BLUEPRINTS.mpv.name, "#eeeae4"],
-  convertible: [CAR_BLUEPRINTS.convertible.name, "#d7604b"],
-  "double-cabin": [CAR_BLUEPRINTS["double-cabin"].name, "#c1c5c8"],
-  angkot: [CAR_BLUEPRINTS.angkot.name, "#ffffff"],
-  bajaj: ["Bajaj", "#dc702c"],
-  "bromo-jeep": ["Jip Bromo", "#df5526"],
-  jeepney: ["Jeepney", "#cd4932"],
-  van: ["Van pengantaran", "#b93e45"],
-  viar: ["Viar", "#e6a817"],
-  pickup: [CAR_BLUEPRINTS.pickup.name, "#f4f1ea"],
-  truck: ["Truk Engkel", ENGKEL_YELLOW],
-} as const satisfies Partial<Record<VehicleKind, [string, string, string?]>>;
-
 function knownModel(model?: string): model is VehicleKind {
   return !!model && Object.hasOwn(VEHICLE_DEFINITIONS, model);
 }
@@ -53,7 +31,6 @@ function knownModel(model?: string): model is VehicleKind {
 export function showroomVehicles(
   quote: GarasiSnapshot | null,
   ojek: OjekSnapshot | null,
-  warung: WarungSnapshot | null,
 ): VehicleOffer[] {
   const owns = (kind: "car" | "showroom", id: string) =>
     !!quote?.garasi.owned.some((entry) => entry.kind === kind && entry.itemId === id);
@@ -86,7 +63,9 @@ export function showroomVehicles(
     },
   );
   for (const car of quote?.catalog.car ?? []) {
-    if (vehicles.some((v) => v.id === car.id) || !knownModel(car.model)) continue;
+    // Cung Motor shows drivable GLB cars only; niaga is sold at Cung Niaga.
+    if (vehicles.some((v) => v.id === car.id) || !knownModel(car.model) || !isGlbCar(car.model))
+      continue;
     vehicles.push({
       id: car.id,
       kind: "car",
@@ -97,31 +76,6 @@ export function showroomVehicles(
       image: vehicleThumbnail(car.id) ?? vehicleThumbnail(car.model),
       item: car,
       owned: owns("car", car.id),
-    });
-  }
-  const delivery = quote ? warung?.delivery : null;
-  for (const item of delivery?.dealerCatalog ?? []) {
-    const model = item.category === "engkel" ? "truck" : item.category;
-    const slot = dealerSlot(item, delivery?.vehicles ?? []);
-    const id = `niaga:${item.id}`;
-    vehicles.push({
-      id,
-      kind: "niaga",
-      model,
-      name: item.name,
-      color: model === "truck" ? engkelStock(item.id) : (item.color ?? FLEET_PREVIEWS[model][1]),
-      category: `Niaga · ${item.capacity} dus`,
-      image: vehicleThumbnail(model, item.id),
-      item: { price: item.price, blurb: item.description },
-      owned: !!quote?.garasi.niaga?.some((owned) => owned.id === id),
-      blocked:
-        (warung?.warung?.level ?? 0) < item.minLevel
-          ? `Butuh warung level ${item.minLevel}.`
-          : !slot
-            ? "Belum ada slot armada yang tersedia."
-            : undefined,
-      slot: slot?.id,
-      replaces: slot?.label,
     });
   }
   if (quote) {

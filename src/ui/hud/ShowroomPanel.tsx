@@ -63,7 +63,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
   useEffect(() => void refresh(), [refresh]);
 
   const quote = quoteState === "ready" ? data : null;
-  const vehicles = showroomVehicles(quote, ojek, warung);
+  const vehicles = showroomVehicles(quote, ojek);
   const vehicle = vehicles.find((item) => item.id === selected) ?? vehicles[0]!;
   const offer = vehicle.item;
   const cash = quote?.garasi.cash;

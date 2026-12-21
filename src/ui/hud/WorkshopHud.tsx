@@ -55,7 +55,7 @@ import "./workshop-hud.css";
 import "./workshop-tuning.css";
 
 const money = (n: number) => "Rp" + n.toLocaleString("id-ID");
-const models = showroomVehicles(null, null, null);
+const models = showroomVehicles(null, null);
 function BodykitIcon({ size }: { size: number }) {
   return (
     <svg
