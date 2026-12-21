@@ -22,6 +22,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { WorldLobby } from "@/ui/entry/WorldLobby";
 import { EntryTitleScreen } from "@/ui/entry/EntryTitleScreen";
 import { ActionButton } from "@/ui/adventure/ActionButton";
+import { trackFunnel } from "@/lib/funnel";
 export const Route = createFileRoute("/_authenticated/world")({
   ssr: false,
   head: () => ({
@@ -91,6 +92,12 @@ function WorldPage() {
   useEffect(() => {
     if (lease && sceneReady) useChannels.setState({ playing: true });
   }, [lease, sceneReady]);
+  useEffect(() => {
+    if (!playing) return;
+    trackFunnel("enter");
+    const timer = setTimeout(() => trackFunnel("play_1m"), 60_000);
+    return () => clearTimeout(timer);
+  }, [playing]);
   useEffect(() => {
     setSlow(false);
     if (!channelId || playing) return;

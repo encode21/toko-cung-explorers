@@ -88,6 +88,7 @@ export type WorldOperation =
   | "login"
   | "app-handoff"
   | "guest"
+  | "funnel"
   | "register"
   | "pin-request"
   | "pin-setup"
