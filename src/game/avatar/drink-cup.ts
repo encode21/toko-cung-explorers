@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { inBromo } from "../bromo/model.ts";
 import { puff } from "../bromo/puff.ts";
+import { type FoodPose, isMeal } from "./meal.ts";
 import { DRINK_SECONDS } from "./social-clips.ts";
 
 // A single shared draw per visible glass, including the ice, straw and lime.
@@ -60,6 +61,10 @@ function makeMug() {
     [new T.CylinderGeometry(0.079, 0.079, 0.01, 14).translate(0, 0.09, 0), "#3d2112"],
     [new T.TorusGeometry(0.05, 0.014, 6, 12).translate(0.1, 0, 0), "#2c62a8"],
   ];
+  return coloredParts(parts);
+}
+
+function coloredParts(parts: [T.BufferGeometry, string][]) {
   return mergeGeometries(
     parts.map(([geo, hex]) => {
       const rgb = new T.Color(hex);
@@ -69,6 +74,66 @@ function makeMug() {
     }),
   );
 }
+const food = new Map<FoodPose, T.BufferGeometry>();
+// The grip is the origin. The last bite sits at the end of the local Y axis.
+function foodGeometry(pose: FoodPose) {
+  const ready = food.get(pose);
+  if (ready) return ready;
+  const parts: [T.BufferGeometry, string][] = [];
+  if (pose === "EatSatay" || pose === "EatCorn") {
+    parts.push([new T.CylinderGeometry(0.009, 0.012, 0.36, 7).translate(0, 0.075, 0), "#ffd391"]);
+    if (pose === "EatSatay") {
+      for (let i = 0; i < 4; i++)
+        parts.push([
+          new T.BoxGeometry(0.085, 0.049, 0.074)
+            .rotateY(i * 0.7)
+            .translate(0, 0.073 + i * 0.052, 0),
+          i % 2 ? "#ad4c20" : "#e28a43",
+        ]);
+    } else {
+      for (let i = 0; i < 8; i++)
+        parts.push([
+          new T.CylinderGeometry(0.05, 0.054, 0.025, 10).translate(0, 0.055 + i * 0.026, 0),
+          i % 2 ? "#ffc62e" : "#ffdf49",
+        ]);
+      parts.push([
+        new T.ConeGeometry(0.06, 0.1, 8).rotateZ(Math.PI).translate(0, 0.009, 0),
+        "#83aa42",
+      ]);
+    }
+  } else {
+    parts.push(
+      [new T.BoxGeometry(0.024, 0.275, 0.014).translate(0, 0.06, 0), "#c6dbe6"],
+      [
+        new T.SphereGeometry(0.062, 10, 6).scale(1, 0.8, 0.32).translate(0, 0.198, 0.014),
+        "#93b2c7",
+      ],
+    );
+    if (pose === "EatBakso") {
+      parts.push(
+        [new T.SphereGeometry(0.057, 12, 8).translate(0, 0.212, -0.016), "#c89360"],
+        [
+          new T.BoxGeometry(0.035, 0.016, 0.025).rotateZ(0.4).translate(-0.02, 0.255, -0.034),
+          "#6cab37",
+        ],
+      );
+    } else {
+      for (let i = 0; i < 5; i++)
+        parts.push([
+          new T.TorusGeometry(0.047, 0.012, 5, 12)
+            .rotateY(i * 0.3)
+            .translate(0, 0.178 + i * 0.016, -0.012),
+          "#ffd16a",
+        ]);
+    }
+  }
+  const geometry = coloredParts(parts);
+  food.set(pose, geometry);
+  return geometry;
+}
+const up = new T.Vector3(0, 1, 0);
+const tip = new T.Vector3();
+const rotation = new T.Quaternion();
 const world = new T.Vector3();
 
 let template: ReturnType<typeof makeGlass> | undefined;
@@ -94,15 +159,28 @@ export function updateDrinkCup(
   time: number,
   explorer: boolean,
 ) {
-  cup.visible =
-    (clip === "Drink" || clip === "SitDrink") && time > 0.12 && time < DRINK_SECONDS - 0.15;
-  if (!cup.visible || !cup.parent) return;
+  const seated = clip.startsWith("Sit");
+  const pose = seated ? clip.slice(3) : clip;
+  cup.visible = false;
+  if (!isMeal(pose) || !cup.parent || time <= 0.12 || time >= DRINK_SECONDS - 0.15) return;
+  cup.visible = true;
   const amount = Math.min(1, (time - 0.12) * 5, (DRINK_SECONDS - 0.15 - time) * 5);
   cup.scale.setScalar(amount * (explorer ? 1 : 0.79));
   cup.quaternion.identity();
   for (let joint: T.Object3D | null = cup.parent; joint && joint !== root; joint = joint.parent)
     cup.quaternion.premultiply(joint.quaternion);
   cup.quaternion.invert();
+  if (pose !== "Drink") {
+    cup.geometry = foodGeometry(pose);
+    cup.position.set(-0.022, 0.01, 0.015).applyQuaternion(cup.quaternion);
+    // Wrist-to-mouth offsets measured on the standing and seated rigs.
+    if (explorer) tip.set(-0.13, 0.19, seated ? -0.075 : -0.04);
+    else tip.set(-0.18, seated ? 0.12 : 0.145, seated ? -0.145 : -0.125);
+    cup.scale.setScalar((amount * tip.length()) / 0.235);
+    cup.quaternion.multiply(rotation.setFromUnitVectors(up, tip.normalize()));
+    for (const steam of cup.children) steam.visible = false;
+    return;
+  }
   cup.position
     .set(explorer ? -0.065 : -0.078, 0.005, explorer ? 0.071 : 0.058)
     .applyQuaternion(cup.quaternion);

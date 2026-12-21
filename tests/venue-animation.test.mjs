@@ -6,6 +6,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createExplorerRig } from "../src/game/avatar/explorer-rig.ts";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { createDrinkCup, updateDrinkCup } from "../src/game/avatar/drink-cup.ts";
+import { explorerClips } from "../src/game/avatar/explorer-clips.ts";
+import { FOOD_POSES, mealClip } from "../src/game/avatar/meal.ts";
 import { withSeatedDrink, createSocialClips } from "../src/game/avatar/social-clips.ts";
 import { createDanceClips } from "../src/game/club/dance-clips.ts";
 const bytes = await readFile(
@@ -113,4 +115,49 @@ for (const model of ["chibi-v4", "base-avatar-v2"]) {
     assert.equal(cup.visible, false);
     assert.deepEqual(scene.position.toArray(), [0, 0, 0]);
   });
+}
+
+for (const model of ["chibi-v4", "base-avatar-v2"]) {
+  test(
+    model + " brings each food to the lips standing and seated without a coffee mug",
+    async () => {
+      const bytes = await readFile(
+        new URL("../public/assets/characters/" + model + ".glb", import.meta.url),
+      );
+      const { animations, scene } = await new GLTFLoader()
+        .setMeshoptDecoder(MeshoptDecoder)
+        .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+      const explorer = model === "chibi-v4";
+      const clips = withSeatedDrink(
+        explorer
+          ? explorerClips(animations, [])
+          : [animations.find((c) => c.name === "Sit"), ...createSocialClips()],
+      );
+      const mixer = new T.AnimationMixer(scene);
+      const held = createDrinkCup(explorer);
+      const glass = held.geometry;
+      const mouth = scene.getObjectByName(explorer ? "Head_V3_Smile" : "TalkMouth");
+      scene.getObjectByName(explorer ? "RightWrist" : "LeftHand").add(held);
+      const dishes = new Set();
+      for (const prefix of ["", "Sit"]) {
+        mixer.stopAllAction();
+        const clip = clips.find((c) => c.name === mealClip(prefix + "EatSatay"));
+        mixer.clipAction(clip).play();
+        mixer.setTime(0.88);
+        scene.updateMatrixWorld(true);
+        const lips = new T.Box3().setFromObject(mouth, true).getCenter(new T.Vector3());
+        for (const pose of FOOD_POSES) {
+          updateDrinkCup(held, scene, prefix + pose, 0.88, explorer);
+          assert(held.visible);
+          assert.notEqual(held.geometry, glass);
+          dishes.add(held.geometry);
+          const tip = held.localToWorld(new T.Vector3(0, 0.235, 0));
+          assert(tip.distanceTo(lips) < 0.055, prefix + pose);
+        }
+        updateDrinkCup(held, scene, "Idle", 0, explorer);
+        assert.equal(held.visible, false);
+      }
+      assert.equal(dishes.size, FOOD_POSES.length);
+    },
+  );
 }

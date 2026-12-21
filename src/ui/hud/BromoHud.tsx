@@ -7,6 +7,7 @@ import {
   ChevronRight,
   CloudFog,
   Coffee,
+  Utensils,
   House,
   MapPin,
   Mountain,
@@ -20,9 +21,9 @@ import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { showSpending } from "@/state/spending";
-import { declineHorse, leaveBromo, order, sip, syncWallet } from "@/game/bromo/actions";
+import { consumeMeal, declineHorse, leaveBromo, order, syncWallet } from "@/game/bromo/actions";
 import { horseRide, RIDE_SECONDS } from "@/game/bromo/horse";
-import { horseRoutes, rental, rentals, type Stall } from "@/game/bromo/places";
+import { isBromoSeat, horseRoutes, rental, rentals, type Stall } from "@/game/bromo/places";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { TOLL_FARE } from "@/game/bromo/toll";
@@ -65,6 +66,14 @@ const distanceLabel = (meters: number) =>
   meters < 1000
     ? Math.round(meters) + " m"
     : (meters / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " km";
+const mealLabels = {
+  Drink: "Minum kopi",
+  EatNoodles: "Makan mi",
+  EatBakso: "Makan bakso",
+  EatCorn: "Makan jagung",
+  EatSatay: "Makan sate",
+};
+
 const closePanel = () => useBromoTrip.setState({ panel: null, stall: null });
 
 function Balance({ wallet }: { wallet: Rental }) {
@@ -314,7 +323,8 @@ function BromoRental({ room }: { room: string }) {
   const panel = useBromoTrip((s) => s.panel);
   const talk = useBromoTrip((s) => s.talk);
   const stall = useBromoTrip((s) => s.stall);
-  const sips = useBromoTrip((s) => s.sips);
+  const dish = useBromoTrip((s) => s.portions[0]);
+  const mealSeat = useGame((s) => !s.sitting || isBromoSeat(s.sittingBenchId));
   const moving = useRecovery((s) => s.busy);
   const teleporting = useGame((s) => !!s.pendingTeleport);
   const vehicleBusy = useMobility((s) => s.busy);
@@ -617,9 +627,14 @@ function BromoRental({ room }: { room: string }) {
       )}
       {!panorama && !horse && (
         <>
-          {sips > 0 && !ride && (
-            <GameButton className="bromo-sip" onClick={sip} aria-label={`Seruput · ${sips}x`}>
-              <Coffee size={17} aria-hidden /> Minum {sips}×
+          {dish && !ride && !carrying && mealSeat && (
+            <GameButton onClick={consumeMeal}>
+              {dish.meal === "Drink" ? (
+                <Coffee size={17} aria-hidden />
+              ) : (
+                <Utensils size={17} aria-hidden />
+              )}
+              {mealLabels[dish.meal]} {dish.left}×
             </GameButton>
           )}
           {canOpen && (

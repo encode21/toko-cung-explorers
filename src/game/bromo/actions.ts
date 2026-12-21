@@ -1,3 +1,4 @@
+import { isMeal } from "@/game/avatar/meal";
 import { DRINK_SECONDS } from "@/game/avatar/social-clips";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { peekLocalSocialAnim, setLocalSocialAnim } from "@/game/social/social-actions";
@@ -11,6 +12,7 @@ import { SPAWN } from "@/game/world/layout";
 import { startRide } from "./horse";
 import { atPost, elevation, inBromo } from "./model";
 import {
+  isBromoSeat,
   horseRoutes,
   people,
   personHeight,
@@ -20,7 +22,7 @@ import {
   tents,
   type Stall,
 } from "./places";
-import { useBromoTrip } from "./trip";
+import { serveMeal, useBromoTrip } from "./trip";
 import { TOLL_FARE, useToll, type BoothId } from "./toll";
 import { useTollRoute } from "@/game/airport/model";
 
@@ -71,10 +73,23 @@ export async function payToll(booth: BoothId) {
   }
 }
 
-export function sip() {
-  if (useBromoTrip.getState().sips < 1 || peekLocalSocialAnim() === "Drink") return;
-  setLocalSocialAnim("Drink", DRINK_SECONDS * 1000);
-  useBromoTrip.setState((s) => ({ sips: s.sips - 1 }));
+export function consumeMeal() {
+  const { portions, horse } = useBromoTrip.getState();
+  const [dish, ...rest] = portions;
+  const { sitting, sittingBenchId } = useGame.getState();
+  const pose = peekLocalSocialAnim();
+  if (
+    !dish ||
+    horse ||
+    isMeal(pose) ||
+    pose === "LieDown" ||
+    (sitting && !isBromoSeat(sittingBenchId))
+  )
+    return;
+  setLocalSocialAnim(dish.meal, DRINK_SECONDS * 1000);
+  useBromoTrip.setState({
+    portions: dish.left === 1 ? rest : [{ ...dish, left: dish.left - 1 }, ...rest],
+  });
 }
 
 /** A player whose ride has gone can still choose to end the visit at Jemplang. */
@@ -147,9 +162,9 @@ export async function order(stall: Stall) {
     useBromoTrip.setState({ panel: null, stall: null });
     if (ride) {
       startRide(ride.downhill);
-    } else {
-      useBromoTrip.setState({ sips: 5 });
-      sip();
+    } else if ("meal" in stall && stall.meal) {
+      serveMeal(stall.meal, 5);
+      consumeMeal();
     }
     playWarungSfx("cash");
     useGame.getState().setToast(stall.toast);

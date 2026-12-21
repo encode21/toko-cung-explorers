@@ -3,6 +3,9 @@ import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Color, type Group, MeshStandardMaterial, type Sprite } from "three";
+import { connectionId } from "@/net/channel-store";
+import { useNet } from "@/net/net-store";
+import { mobilityNow } from "../mobility/store";
 import { reducedMotion } from "../vehicles/visual";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { GRILL, satayStage, type Satay } from "./camping";
@@ -25,19 +28,25 @@ const raw = new Color("#ff9d82"),
   charred = new Color("#382319");
 
 export function SatayGrill({ skewers }: { skewers: Satay }) {
+  const mine = skewers.cook === connectionId;
+  const cook = useNet((s) => s.roster.find((p) => p.id === skewers.cook)?.name);
+  const flipStart = useRef(0);
   const material = useMemo(() => new MeshStandardMaterial({ roughness: 0.68 }), []);
   useEffect(() => () => material.dispose(), [material]);
   const rack = useRef<Group>(null);
   const smoke = useRef<Sprite>(null);
-  const [stage, setStage] = useState(() => satayStage(skewers, Date.now()));
+  const [stage, setStage] = useState(() => satayStage(skewers, mobilityNow()));
   const still = reducedMotion();
   useFrame(() => {
-    const now = Date.now(),
-      age = (now - skewers.started) / 1000;
+    const now = mobilityNow(),
+      age = Math.max(0, now - skewers.started) / 1000;
     const next = satayStage(skewers, now);
     if (next !== stage) setStage(next);
     const group = rack.current!;
-    const flip = skewers.flipped ? Math.min(1, age / 0.47) : 0;
+    // A neighbouring player can receive the flip after the short turn has already ended.
+    if (!skewers.flipped) flipStart.current = 0;
+    else if (!flipStart.current) flipStart.current = age < 1.5 ? now : skewers.started;
+    const flip = skewers.flipped ? Math.min(1, Math.max(0, now - flipStart.current) / 470) : 0;
     group.position.y = still ? 0 : Math.sin(flip * Math.PI) * 0.41;
     group.rotation.z = still ? 0 : flip * Math.PI;
     material.color
@@ -65,13 +74,18 @@ export function SatayGrill({ skewers }: { skewers: Satay }) {
       </sprite>
       <Billboard position={[0, 1.05, 0]}>
         <Text fontSize={0.16} color="#ffedbb" outlineWidth={0.018} outlineColor="#442410">
+          {!mine && cook ? cook + " · " : ""}
           {stage === "burnt"
             ? "Gosong!"
-            : stage === "serve"
-              ? "Angkat sate!"
-              : stage === "flip"
-                ? "Balik sate!"
-                : "Memanggang…"}
+            : !mine
+              ? stage === "serve"
+                ? "Sate matang"
+                : "Memanggang sate"
+              : stage === "serve"
+                ? "Angkat sate!"
+                : stage === "flip"
+                  ? "Balik sate!"
+                  : "Memanggang…"}
         </Text>
       </Billboard>
     </group>

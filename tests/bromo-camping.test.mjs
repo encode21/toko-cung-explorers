@@ -7,6 +7,7 @@ import {
   campRestPose,
   avoidCamps,
   satayStage,
+  grillStep,
   GRILL,
   ORANGE_TENT,
   tentOptions,
@@ -99,7 +100,10 @@ test("strollers detour on the same side in both directions and stay outside neig
 test("satay needs two cooked sides and can burn before either action", () => {
   assert.equal(satayStage(null, 0), "idle");
   for (const flipped of [false, true]) {
-    const skewer = { camp: "camp", started: 1000, flipped };
+    const skewer = { cook: "cook", started: 1000, flipped };
+    assert.equal(grillStep(null, "guest", 0), "start");
+    assert.equal(grillStep(skewer, "guest", 3300), null);
+    assert.equal(grillStep(skewer, "cook", 3300), flipped ? "serve" : "flip");
     assert.equal(satayStage(skewer, 3299), "cooking");
     assert.equal(satayStage(skewer, 3300), flipped ? "serve" : "flip");
     assert.equal(satayStage(skewer, 10500), "burnt");

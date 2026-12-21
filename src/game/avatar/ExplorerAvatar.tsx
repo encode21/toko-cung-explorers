@@ -15,6 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as T from "three";
+import { mealClip } from "./meal";
 import { updateDrinkCup } from "./drink-cup";
 import { withSeatedDrink } from "./social-clips";
 import { explorerClips } from "./explorer-clips";
@@ -117,7 +118,7 @@ export function ExplorerAvatar({
         : requested && !["Idle", "Walk", "Run"].includes(requested)
           ? requested
           : locomotion;
-    const next = rig.actions.get(name) ?? rig.actions.get(locomotion)!;
+    const next = rig.actions.get(mealClip(name)) ?? rig.actions.get(locomotion)!;
     if (active.current !== next) {
       const previousName = active.current?.getClip().name;
       let strideTime =
@@ -135,7 +136,9 @@ export function ExplorerAvatar({
       next.time = strideTime;
       const once =
         isJumpAnimation(name) ||
-        ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Angry", "Laugh"].includes(name);
+        ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Eat", "SitEat", "Angry", "Laugh"].includes(
+          mealClip(name),
+        );
       next.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
       next.clampWhenFinished = true;
       if (active.current)
@@ -178,6 +181,7 @@ export function ExplorerAvatar({
         world.y > -5 &&
         requested !== "Sit" &&
         requested !== "SitDrink" &&
+        !requested?.startsWith("SitEat") &&
         !isRideAnimation(requested) &&
         requested !== "Piggyback" &&
         !isJumpAnimation(requested) &&

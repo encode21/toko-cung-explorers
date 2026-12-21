@@ -127,7 +127,7 @@ export async function checkTrip(context, port, output) {
         assert.ok(box.x > 0 && box.x + box.width < width && box.y + box.height < height);
         if (name === "hud-puncak") {
           assert.equal(await menu.getByRole("button").count(), 5);
-          await menu.getByRole("button", { name: /Seruput/ }).click({ trial: true });
+          await menu.getByRole("button", { name: /Minum kopi/ }).click({ trial: true });
         }
         await p.screenshot({ path: output + "/" + name + "-menu.png" });
         await p.keyboard.press("Escape");
@@ -404,7 +404,7 @@ export async function checkTrip(context, port, output) {
         await page.setViewportSize({ width: 844, height: 390 });
       }
       await openTripMenu(page);
-      await page.getByRole("button", { name: /Seruput/ }).waitFor();
+      await page.getByRole("button", { name: /Minum kopi/ }).waitFor();
       await page.getByRole("button", { name: "Sewa jip", exact: true }).click();
       await page.getByRole("radio", { name: /Hitam/ }).waitFor();
       assert.equal(await page.getByRole("radio").count(), 6);

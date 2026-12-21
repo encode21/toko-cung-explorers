@@ -6,6 +6,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as explorerRig from "../src/game/avatar/explorer-rig.ts";
+import { mealClip } from "../src/game/avatar/meal.ts";
 import { updateDrinkCup } from "../src/game/avatar/drink-cup.ts";
 import { withSeatedDrink } from "../src/game/avatar/social-clips.ts";
 import { hairTier } from "../src/game/avatar/hair-motion.ts";
@@ -57,6 +58,7 @@ function harness() {
     "../engine/quality": { LOW_QUALITY: false },
     "@/state/game-settings": { useGameSettings: { getState: () => ({ graphics: "AUTO" }) } },
     "./hair-motion": { hairTier },
+    "./meal": { mealClip },
     "./drink-cup": { updateDrinkCup },
     "./social-clips": { withSeatedDrink },
     "./explorer-clips": { explorerClips },
@@ -119,7 +121,16 @@ for (const initialFrames of [0, 12]) {
       assert.equal(h.rig.mixer.stats.actions.total, 0, "cleanup releases cached actions");
       assert.equal(h.rig.mixer.stats.bindings.total, 0, "cleanup releases property bindings");
       h.mount();
-      for (const name of [undefined, "Walk", "Drink", "Laugh", "Jump", "Idle"]) {
+      for (const name of [
+        undefined,
+        "Walk",
+        "Drink",
+        "EatSatay",
+        "SitEatBakso",
+        "Laugh",
+        "Jump",
+        "Idle",
+      ]) {
         h.animation.current = name;
         h.speed.current = name === "Walk" ? 1.4 : 0;
         for (let frame = 0; frame < 30; frame++) h.tick();

@@ -28,6 +28,7 @@ export function ContextPanel() {
           onClick={() => void mobilityCommand("request", { target: target.id })}
         >
           <Users aria-hidden />
+          <span className="context-extra">Gendong</span>
         </button>
       )}
       {target.kind === "player" && <DanceSyncButton playerId={target.id} name={target.label} />}

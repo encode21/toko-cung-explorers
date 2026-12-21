@@ -8,6 +8,7 @@ import { getActiveChannel, playerId, remoteStates } from "@/net/useWorldChannel"
 import { useNet } from "@/net/net-store";
 import { useGame } from "@/state/game-store";
 import { localGangId } from "@/game/gang/store";
+import { isMeal, type MealPose } from "../avatar/meal";
 import { sameGang } from "@/game/gang/model";
 import {
   CHAT_EMOTES,
@@ -31,7 +32,7 @@ export interface SocialAction {
   gangId?: number | null;
 }
 
-export type RemoteAnim = "Drink" | "Wave" | "Hit" | "Fall" | "GetUp" | ChatEmoteAnimation;
+export type RemoteAnim = MealPose | "Wave" | "Hit" | "Fall" | "GetUp" | ChatEmoteAnimation;
 
 interface PendingHit {
   vx: number;
@@ -117,7 +118,7 @@ export function setLocalSocialAnim(anim: RemoteAnim, ms = 900) {
 }
 
 export function cancelSocialPoseOnMove() {
-  if (localAnim?.anim === "Drink" || isChatEmoteAnimation(localAnim?.anim)) localAnim = null;
+  if (isMeal(localAnim?.anim) || isChatEmoteAnimation(localAnim?.anim)) localAnim = null;
 }
 
 export function peekLocalSocialAnim(): RemoteAnim | null {

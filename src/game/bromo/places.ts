@@ -95,28 +95,33 @@ export const BROMO_SEATS: BenchSpot[] = [
   ...roadside,
 ];
 
-export const isBromoSeat = (id: string | null | undefined) => !!id?.startsWith("bromo-bench-");
+export const isBromoSeat = (id: string | null | undefined) =>
+  !!id && (id.startsWith("bromo-bench-") || /^camp-.*-(left|right)$/.test(id));
 
 /** Food stalls. WorldBromo::STALLS on the server holds the same spots and prices. */
 const mi = {
+  meal: "EatNoodles" as const,
   label: "Mi & teh",
   description: "Mi rebus dan segelas teh jahe hangat.",
   price: 20000,
   toast: "Mi rebus dan teh jahe siap!",
 };
 const kopi = {
+  meal: "Drink" as const,
   label: "Kopi",
   description: "Kopi Tengger yang baru diseduh.",
   price: 10000,
   toast: "Kopi Tengger siap diminum!",
 };
 const jagung = {
+  meal: "EatCorn" as const,
   label: "Jagung bakar & wedang",
   description: "Jagung manis pedas dan wedang jahe.",
   price: 15000,
   toast: "Jagung bakar dan wedang jahe siap!",
 };
 const bakso = {
+  meal: "EatBakso" as const,
   label: "Bakso & teh",
   description: "Bakso kuah panas dan segelas teh.",
   price: 25000,

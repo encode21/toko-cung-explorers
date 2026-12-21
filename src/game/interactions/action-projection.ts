@@ -40,16 +40,24 @@ export function projectActionAnchors(camera: Camera, width: number, height: numb
       continue;
     }
     projected.set(...point).project(camera);
-    const x = ((projected.x + 1) * width) / 2;
-    const y = ((1 - projected.y) * height) / 2;
-    // Hide behind-camera and off-screen targets instead of pinning them to a screen edge.
-    const visible =
+    let x = ((projected.x + 1) * width) / 2;
+    let y = ((1 - projected.y) * height) / 2;
+    let visible =
       projected.z >= -1 &&
       projected.z <= 1 &&
       x >= 30 &&
       x <= width - 30 &&
       y >= 70 &&
       y <= height - 16;
+    // F still works when the target leaves the camera view.
+    if (
+      element.dataset?.["keyboardPrimary"] &&
+      (!visible || x < 105 || x > width - 105 || y < 125)
+    ) {
+      x = width / 2;
+      y = height - Math.max(72, height * 0.15);
+      visible = true;
+    }
     setVisibility(anchor, visible);
     if (visible) {
       element.style.transform = `translate3d(${x}px, ${y}px, 0)`;

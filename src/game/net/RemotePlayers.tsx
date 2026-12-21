@@ -49,6 +49,7 @@ import { isStoreInterior } from "@/game/world/layout";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { DungeonParcel } from "@/game/dungeon/DungeonScene";
 import { useFrame } from "@react-three/fiber";
+import { FOOD_POSES, isMeal } from "@/game/avatar/meal";
 import { isBromoSeat } from "@/game/bromo/places";
 import { isClubSeat } from "@/game/club/venue-layout";
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
@@ -83,6 +84,7 @@ const NET_TICK = 1 / 8;
 const tmp = new THREE.Vector3();
 const ANIM_SET = new Set<string>([
   ...AVATAR_ANIMATIONS,
+  ...FOOD_POSES,
   ...JUMP_ANIMATIONS,
   ...SWIM_ANIMATIONS,
   ...FLIGHT_ANIMATIONS,
@@ -280,9 +282,9 @@ function MotionClip({
         ? netAnim
         : (social ?? netAnim);
     animRef.current =
-      pose === "Drink" &&
+      isMeal(pose) &&
       (isClubSeat(remoteStates.get(id)?.seatId) || isBromoSeat(remoteStates.get(id)?.seatId))
-        ? "SitDrink"
+        ? `Sit${pose}`
         : pose;
 
     // Riders are carried by the train: its speed is not their own walk.
@@ -298,7 +300,7 @@ function MotionClip({
       pose === "Fall" ||
       pose === "GetUp" ||
       pose === "Wave" ||
-      pose === "Drink";
+      isMeal(pose);
 
     // Vertical jump travel must not turn a stationary hop into a running gait.
     const speed = posed

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { isMeal } from "../src/game/avatar/meal.ts";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createAvatarSource, AVATAR_ANIMATIONS } from "../src/game/avatar/avatar-source.ts";
@@ -15,6 +16,7 @@ let now = 0;
 let broadcasts = 0;
 let benchMoves = 0;
 const dependencies = {
+  "../avatar/meal": { isMeal },
   "@/game/gang/store": { localGangId: () => null },
   "@/game/gang/model": { sameGang: (a, b) => a === (b ?? null) },
   "./chat-emotes": emotes,

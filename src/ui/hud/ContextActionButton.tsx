@@ -59,10 +59,18 @@ function isShowroomVehicleAction(action: ContextAction) {
   return action.id.startsWith("showroom:vehicle:");
 }
 
-function ActionKey({ label, title }: { label: string; title: string }) {
+function ActionKey({
+  label,
+  title,
+  primary = true,
+}: {
+  label: string;
+  title: string;
+  primary?: boolean;
+}) {
   return (
     <span className="context-key" aria-hidden>
-      <kbd>F</kbd>
+      {primary ? <kbd>F</kbd> : <span className="context-click">Klik</span>}
       <span>
         <b>{label}</b>
         {title && label !== title && <small>{title}</small>}
@@ -86,6 +94,7 @@ function OverheadAction({
   const vehicle = isShowroomVehicleAction(action);
   return (
     <WorldActionAnchor
+      keyboardPrimary={!touch && primary}
       position={
         vehicle && action.anchor
           ? action.anchor
@@ -121,7 +130,7 @@ function OverheadAction({
             ) : (
               <Hand aria-hidden />
             )}
-            {!touch && primary && <ActionKey label={action.label} title={action.title} />}
+            {!touch && <ActionKey primary={primary} label={action.label} title={action.title} />}
           </button>
           {action.id.startsWith("world:player:") && <ContextPanel />}
         </div>
@@ -286,7 +295,7 @@ export function ContextActionButton() {
               className="context-action-button"
               disabled={busy}
               aria-label={`${label} · ${action.title}`}
-              aria-keyshortcuts="F"
+              aria-keyshortcuts={!touch ? "F" : undefined}
               onClick={() => void performContextAction(action.id)}
             >
               {busy ? (

@@ -5,11 +5,17 @@
 ### Kemah Bromo
 
 - Game-New: Kamu bisa memanggang sate gratis di samping tenda pemain.
+- Game-New: Pemain satu channel bisa melihatmu memanggang, membalik, dan makan sate.
+- Game-Fix: Pesanan bakso, mi, dan jagung di warung Bromo kini punya tombol dan gerakan makan sendiri.
 - Game-Fix: Posisi duduk dan rebahan kini mengikuti tinggi kursi dan letak kasur di tenda.
 - Game-Fix: Wisatawan berjalan memutari kemah pemain.
 - Game-Fix: Api unggun Bromo kini menampilkan kayu membara dan nyala yang bergerak.
 
 Dekati panggangan di samping tenda. Tekan F di desktop atau ketuk tombol api di HP untuk mulai. Saat muncul Balik sate, balik tusukannya. Pilih Angkat sate setelah kedua sisi matang. Kalau gosong, buang lalu coba lagi.
+
+Satu porsi berisi empat tusuk. Tekan F di dekat panggangan saat muncul Makan sate. Kamu juga bisa duduk di dekat api dan memilih Makan sate di HUD atau lewat Menu Bromo di HP.
+
+Di warung, suapan pertama otomatis setelah pembayaran berhasil. Pilih Makan bakso, Makan mi, Makan jagung, atau Minum kopi untuk melanjutkan. Setelah porsi terbaru habis, tombol pesanan sebelumnya muncul lagi.
 
 ### Jip Bromo
 
@@ -25,6 +31,9 @@ Warna yang kamu pilih di Pos Jemplang tetap terlihat di sisi yang membelakangi m
 - Game-Fix: Menu Melaut menampilkan jumlah awak dan menandai kapal yang penuh atau sedang melaut.
 - Game-New: Tombol Bersandar muncul setelah semua awak selesai menarik jaring.
 - Game-Fix: Di desktop, tombol F kini disertai nama aksi dan sasaran terdekat.
+- Game-Fix: Petunjuk F tetap terlihat saat kamera berpaling dan aksi tambahan punya label sendiri.
+
+Tekan F untuk aksi utama atau klik percakapan bertanda Klik. Saat menyapa pemain, pilih Gendong atau Ikuti tari jika tersedia.
 
 Buka Handphone → Usaha. Pilih Kelola untuk mengurus warung atau ikon pin untuk mencari jalan ke sana. Kartu Ojek menampilkan order aktif dan kartu Nelayan menunjukkan sisa perjalanan atau hasil di kapal.
 

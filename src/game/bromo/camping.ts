@@ -11,6 +11,7 @@ export type PlayerCamp = CampSite & {
   id: string;
   mine: boolean;
   occupied: CampSlot[];
+  grill?: Satay | null;
   using: CampSlot | null;
   closingAt: number | null;
 };
@@ -74,13 +75,19 @@ export function campRestPose(seat: BenchSpot, slot: CampSlot, rig: keyof typeof 
 }
 
 export const GRILL = { side: -2.23, front: 2.49, height: 0.68 };
-export type Satay = { camp: string; started: number; flipped: boolean };
+export type Satay = { cook: string; started: number; flipped: boolean };
 export function satayStage(skewers: Satay | null, now: number) {
   if (!skewers) return "idle";
   const age = now - skewers.started;
   if (age >= 9500) return "burnt";
   if (age < 2300) return "cooking";
   return skewers.flipped ? "serve" : "flip";
+}
+
+export function grillStep(grill: Satay | null, player: string, now: number) {
+  if (grill && grill.cook !== player) return null;
+  const stage = satayStage(grill, now);
+  return stage === "idle" ? "start" : stage;
 }
 
 // Bend a walk around the same side of the camp in both directions. Keep the

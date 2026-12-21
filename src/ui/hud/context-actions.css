@@ -220,6 +220,49 @@
   border-color: #34312e;
   max-width: 200px;
 }
+.context-click {
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: #d9f2f5;
+  color: #176477;
+  font-size: 12px;
+  font-weight: 800;
+}
+.context-extra {
+  display: none;
+}
+.world-action-buttons:has(.context-key) {
+  flex-direction: column;
+  gap: 5px;
+}
+.world-action-buttons:has(.context-key):has([data-context-panel] button) > button {
+  margin-bottom: 0;
+}
+.world-action-buttons:has(.context-key):has([data-context-panel] button) > button::after {
+  display: none;
+}
+.world-action-buttons:has(.context-key) [data-context-panel] {
+  gap: 4px;
+}
+.world-action-buttons:has(.context-key) [data-context-panel] button {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  height: 44px;
+  padding: 6px 8px;
+  gap: 4px;
+  border-width: 2px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.world-action-buttons:has(.context-key) .context-extra {
+  display: inline;
+}
+.world-action-buttons:has(.context-key) [data-context-panel] svg {
+  width: 16px;
+  height: 16px;
+}
 .context-key {
   display: flex;
   align-items: center;

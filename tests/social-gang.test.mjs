@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { isMeal } from "../src/game/avatar/meal.ts";
 import { sameGang } from "../src/game/gang/model.ts";
 
 function load(path, dependencies = {}) {
@@ -28,6 +29,7 @@ function setup() {
   const peers = new Map([["peer", { x: 6006, y: 0.83, z: 3030, gangId: 1 }]]);
   const channel = { send: (message) => broadcasts.push(message) };
   const actions = load("../src/game/social/social-actions.ts", {
+    "../avatar/meal": { isMeal },
     "@/game/gang/store": { localGangId: () => state.gang },
     "@/game/gang/model": { sameGang },
     "@/net/useWorldChannel": {

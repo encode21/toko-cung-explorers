@@ -55,6 +55,13 @@ projection.projectActionAnchors(camera, 800, 600);
 assert.equal(element.style.visibility, "visible");
 assert.equal(element.style.transform, "translate3d(400px, 300px, 0)");
 assert.equal(element.style["--action-anchor-y"], "300px");
+const primary = makeElement();
+primary.dataset = { keyboardPrimary: "true" };
+const unregister = projection.registerActionAnchor(primary, () => [0, 0, 20]);
+projection.projectActionAnchors(camera, 800, 600);
+assert.equal(primary.style.visibility, "visible");
+assert.equal(primary.style.transform, "translate3d(400px, 510px, 0)");
+unregister();
 const originTransform = element.style.transform;
 at = [2, 0, 0];
 projection.projectActionAnchors(camera, 800, 600);
@@ -510,6 +517,12 @@ assert(
   flatten(ContextActionButton()).some((n) => n.props?.["aria-label"] === "Bicara · Staf Gudang"),
   "NPC conversation remains available during daily quest",
 );
+touch = false;
+const overlap = flatten(ContextActionButton());
+assert.equal(overlap.filter((n) => n.type === "kbd" && n.props.children === "F").length, 1);
+assert(overlap.some((n) => n.props?.className === "context-click" && n.props.children === "Klik"));
+assert(overlap.some((n) => n.type === "b" && n.props.children === "Bicara"));
+touch = true;
 await resolver.performContextAction();
 assert.equal(invoked, "daily-talk");
 dailyInRange = false;

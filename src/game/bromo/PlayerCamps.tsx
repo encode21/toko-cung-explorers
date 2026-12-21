@@ -11,7 +11,7 @@ import { SatayGrill } from "./SatayGrill";
 import { MountainLantern } from "../mountain/MountainLantern";
 import { useSceneTime } from "../time/scene-time";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
-import { campPoint, GRILL, type CampSite } from "./camping";
+import { campPoint, GRILL, type CampSite, type Satay } from "./camping";
 import { campGroundError } from "./camping-ground";
 import { elevation } from "./model";
 import { useBromoTrip } from "./trip";
@@ -27,8 +27,15 @@ const chair: OutdoorPart[] = [
   ]),
 ];
 
-function CampModel({ site, preview, id }: { site: CampSite; preview?: string; id?: string }) {
-  const satay = useBromoTrip((s) => (s.satay?.camp === id ? s.satay : null));
+function CampModel({
+  site,
+  preview,
+  satay,
+}: {
+  site: CampSite;
+  preview?: string;
+  satay?: Satay | null;
+}) {
   const { scene } = useGLTF("/assets/bromo/player-camp.glb");
   const night = useSceneTime((s) => s.minutes < 360 || s.minutes >= 1080);
   // Keep the baked wood, bedding and grill materials shared between players.
@@ -157,12 +164,6 @@ export function PlayerCamps() {
   const camps = useMobility((s) => s.camping?.list);
   const [x, , z] = useGame((s) => s.playerPos);
   const preview = useBromoTrip((s) => !!s.campDraft);
-  const grill = useBromoTrip((s) => s.satay?.camp);
-  useEffect(() => {
-    if (grill && !camps?.some((c) => c.id === grill && !c.closingAt))
-      useBromoTrip.setState({ satay: null });
-  }, [grill, camps]);
-  useEffect(() => () => useBromoTrip.setState({ satay: null }), []);
   const night = useSceneTime((s) => s.minutes < 360 || s.minutes >= 1080);
   // A single stable light avoids recompiling the world shaders when tents appear.
   const nearest = camps?.reduce(
@@ -181,7 +182,10 @@ export function PlayerCamps() {
       <Suspense fallback={null}>
         {preview && <Preview />}
         {camps?.map(
-          (c) => Math.hypot(x - c.x, z - c.z) < 130 && <CampModel key={c.id} id={c.id} site={c} />,
+          (c) =>
+            Math.hypot(x - c.x, z - c.z) < 130 && (
+              <CampModel key={c.id} site={c} satay={c.grill ?? null} />
+            ),
         )}
       </Suspense>
     </>

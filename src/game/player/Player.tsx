@@ -1,4 +1,5 @@
-import { campRestPose, campSeat } from "@/game/bromo/camping";
+import { isMeal } from "../avatar/meal";
+import { campPoint, campRestPose, campSeat, GRILL } from "@/game/bromo/camping";
 import { useSailingView } from "@/game/fleet/use-voyage";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
@@ -2139,7 +2140,7 @@ export function Player() {
       airborne ||
       recovering ||
       (sitting &&
-        !((clubSeat || isBromoSeat(sittingBench?.id)) && peekLocalSocialAnim() === "Drink")) ||
+        !((clubSeat || isBromoSeat(sittingBench?.id)) && isMeal(peekLocalSocialAnim()))) ||
       !useChannels.getState().playing ||
       useDungeon.getState().transition
     )
@@ -2182,6 +2183,18 @@ export function Player() {
       else if (mission?.lastActionAt && Date.now() - mission.lastActionAt < 700)
         avatarAnimation.current = "Checkout";
     }
+    // Use the normal avatar pose broadcast for the cook, including their facing direction.
+    if (!avatarAnimation.current && visual.current && !move.lengthSq() && !flying && !carried) {
+      const cooking = mobility.camping?.list.find((c) => c.grill?.cook === connectionId);
+      if (cooking) {
+        const [gx, , gz] = campPoint(cooking, GRILL.side, GRILL.front);
+        const current = rb.translation();
+        const turn = Math.atan2(gx - current.x, gz - current.z) - visual.current.rotation.y;
+        visual.current.rotation.y +=
+          Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * delta));
+        avatarAnimation.current = "PickItem";
+      }
+    }
     const fishing = useFishing.getState();
     if (
       fishing.open &&
@@ -2223,8 +2236,9 @@ export function Player() {
     const trophy = !avatarAnimation.current && !recovering && !fishing.open ? fishing.trophy : null;
     if (trophy) avatarAnimation.current = "CarryBox";
     setLocalNetAnim(avatarAnimation.current, trophy);
-    // Other players already receive Drink and seatId together. Only the mixer needs the composite.
-    if (sitting && avatarAnimation.current === "Drink") avatarAnimation.current = "SitDrink";
+    // The other players combine the meal and seat ID in their own mixer.
+    if (sitting && isMeal(avatarAnimation.current))
+      avatarAnimation.current = `Sit${avatarAnimation.current}`;
 
     const moving = move.lengthSq() > 0 && !sitting;
     // Commanded speed (not position delta): physics hitches were restarting Walk

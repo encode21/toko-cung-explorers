@@ -9,8 +9,10 @@ import "./world-actions.css";
 
 export function WorldActionAnchor({
   position,
+  keyboardPrimary,
   children,
 }: {
+  keyboardPrimary?: boolean;
   position: () => ActionPosition | null;
   children: ReactNode;
 }) {
@@ -34,7 +36,12 @@ export function WorldActionAnchor({
   }, [visible]);
   if (!visible) return null;
   return (
-    <div ref={ref} className="world-action-anchor" data-world-action-anchor>
+    <div
+      ref={ref}
+      className="world-action-anchor"
+      data-world-action-anchor
+      data-keyboard-primary={keyboardPrimary || undefined}
+    >
       <div
         className="world-action-content"
         data-hud-control

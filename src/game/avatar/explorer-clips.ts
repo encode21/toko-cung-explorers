@@ -13,8 +13,16 @@ import { createJumpClips, isJumpAnimation } from "./jump-clips.ts";
 
 /** Explicit rigid-pivot adaptation of existing gameplay poses; original Idle/Walk stay untouched. */
 export function explorerClips(original: T.AnimationClip[], poses: T.AnimationClip[]) {
-  // The full-body V3 export already contains every gameplay clip fitted to its limb lengths.
-  if (original.some((clip) => clip.name === "CarryRun")) return original;
+  // Keep the fitted V3 clips and insert the new bite alongside its baked sip.
+  if (original.some((clip) => clip.name === "CarryRun")) {
+    if (original.some((clip) => clip.name === "Eat")) return original;
+    const eat = createSocialClips(true).find((clip) => clip.name === "Eat")!;
+    return original.flatMap((clip) => {
+      if (clip.name !== "Drink") return [clip];
+      const stance = clip.tracks.filter((track) => track.name === "Body.position");
+      return [clip, new T.AnimationClip("Eat", eat.duration, [...eat.tracks, ...stance])];
+    });
+  }
   const mapping: Record<string, string> = {
     Chest: "Body",
     Head: "Head",

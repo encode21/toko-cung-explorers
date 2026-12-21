@@ -7,7 +7,9 @@ import { create } from "zustand";
 import * as model from "../src/game/bromo/model.ts";
 import * as places from "../src/game/bromo/places.ts";
 import * as horse from "../src/game/bromo/horse.ts";
-import { useBromoTrip } from "../src/game/bromo/trip.ts";
+import * as camping from "../src/game/bromo/camping.ts";
+import * as meals from "../src/game/avatar/meal.ts";
+import { serveMeal, useBromoTrip } from "../src/game/bromo/trip.ts";
 
 model.setHeightData(
   readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer,
@@ -29,7 +31,15 @@ function setup(sync = async () => ({ channel: "CHANNEL-1" })) {
     "./model": model,
     "./places": places,
     "./horse": horse,
-    "./trip": { useBromoTrip },
+    "./trip": { useBromoTrip, serveMeal },
+    "@/game/avatar/meal": meals,
+    "@/game/avatar/social-clips": { DRINK_SECONDS: 3.2 },
+    "@/game/social/social-actions": {
+      peekLocalSocialAnim: () => game.pose,
+      setLocalSocialAnim: (pose) => {
+        game.pose = pose;
+      },
+    },
     "@/game/warung/store": { useWarung: wallet },
     "@/game/audio/sfx": { playWarungSfx() {} },
     "@/game/mobility/store": { syncMobilityPosition: sync },
@@ -167,7 +177,7 @@ test("the stairs guide and hand both offer the return journey without generic ch
   assert.equal(useBromoTrip.getState().horse, false);
   s.payment.resolve({ cash: 20000, savings: 0 });
   await pending;
-  assert.equal(useBromoTrip.getState().sips, 0);
+  assert.equal(useBromoTrip.getState().portions.length, 0);
   assert.equal(useBromoTrip.getState().horse, true);
   assert.equal(horse.horseRide.downhill, true);
   assert.deepEqual(horse.horseRide.pony, horse.film(0, true).pony);
@@ -216,5 +226,97 @@ test("a coffee order stays visible while pending and can be retried after a reje
   assert.equal(s.requests[0].amount, stall.price);
   assert.equal(useBromoTrip.getState().orderError, "Tabungan tidak cukup.");
   assert.equal(useBromoTrip.getState().ordering, false);
-  assert.equal(useBromoTrip.getState().sips, 0);
+  assert.equal(useBromoTrip.getState().portions.length, 0);
+});
+
+test("paid food uses the matching bite while coffee still uses the mug", async () => {
+  for (const [id, pose] of [
+    ["warung", "EatNoodles"],
+    ["savana-bakso", "EatBakso"],
+    ["berbisik", "EatCorn"],
+    ["kopi", "Drink"],
+  ]) {
+    const s = setup();
+    const stall = places.stalls.find((p) => p.id === id);
+    s.stand(stall)
+      .find((a) => a.id === "bromo:" + id)
+      .execute();
+    const pending = s.order(stall);
+    assert.equal(useBromoTrip.getState().portions.length, 0);
+    s.payment.resolve({ cash: 70000 - stall.price, savings: 0 });
+    await pending;
+    assert.equal(s.game.pose, pose);
+    s.consumeMeal();
+    assert.equal(useBromoTrip.getState().portions[0].left, 4, "no double bite");
+  }
+});
+
+test("four skewers can be eaten at a camp chair and do not replace an earlier order", () => {
+  const s = setup();
+  serveMeal("Drink", 2);
+  serveMeal("EatSatay", 4);
+  s.game.sitting = true;
+  s.game.sittingBenchId = "camp-1-bed";
+  s.consumeMeal();
+  assert.equal(s.game.pose, undefined);
+  s.game.sittingBenchId = "camp-1-left";
+  for (let i = 0; i < 4; i++) {
+    s.consumeMeal();
+    assert.equal(s.game.pose, "EatSatay");
+    s.game.pose = null;
+  }
+  s.consumeMeal();
+  assert.equal(s.game.pose, "Drink");
+  assert.equal(useBromoTrip.getState().portions[0].left, 1);
+});
+
+test("the cook can eat from the grill prompt only after a successful serve", async () => {
+  const s = setup();
+  const camp = {
+    id: "camp1",
+    x: -3600,
+    z: -2400,
+    yaw: 0,
+    occupied: [],
+    grill: { cook: "rider", started: 1000, flipped: true },
+  };
+  const [x, y, z] = camping.campPoint(camp, camping.GRILL.side, camping.GRILL.front);
+  s.game.playerPos = [x, y + 0.83, z];
+  const state = { camping: { list: [camp] }, error: "" };
+  let allowed = false;
+  const deps = {
+    "@/net/channel-store": { connectionId: "rider" },
+    "@/state/game-store": { useGame: { getState: () => s.game } },
+    "../avatar/meal": meals,
+    "../social/social-actions": { peekLocalSocialAnim: () => s.game.pose },
+    "./camping": camping,
+    "./actions": s,
+    "./trip": { serveMeal, useBromoTrip },
+    "../mobility/store": {
+      useMobility: { getState: () => state },
+      mobilityNow: () => 4000,
+      mobilityCommand: async (_, data) => {
+        assert.equal(data.camp.step, "serve");
+        state.error = allowed ? "" : "Gagal";
+        if (allowed) camp.grill = null;
+      },
+    },
+  };
+  const actions = {};
+  const code = ts.transpileModule(
+    readFileSync(new URL("../src/game/bromo/camp-actions.ts", import.meta.url), "utf8"),
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
+  ).outputText;
+  vm.runInNewContext(code, { exports: actions, require: (name) => deps[name] });
+  const prompt = () => actions.campActions().find((a) => a.id.startsWith("camp-grill:"));
+  await prompt().execute();
+  assert.equal(useBromoTrip.getState().portions.length, 0);
+  allowed = true;
+  await prompt().execute();
+  assert.equal(prompt().label, "Makan sate");
+  assert.equal(prompt().title, "4 tusuk");
+  prompt().execute();
+  assert.equal(s.game.pose, "EatSatay");
+  assert.equal(prompt().title, "3 tusuk");
+  assert(prompt().busy);
 });

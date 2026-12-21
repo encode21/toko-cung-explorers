@@ -66,6 +66,7 @@ export function DanceSyncButton({ playerId, name }: { playerId: string; name: st
           strokeLinejoin="round"
         />
       </svg>
+      <span className="context-extra">Ikuti tari</span>
     </button>
   );
 }

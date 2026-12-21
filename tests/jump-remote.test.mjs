@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import * as THREE from "three";
+import * as meals from "../src/game/avatar/meal.ts";
+import { isBromoSeat } from "../src/game/bromo/places.ts";
 import { AVATAR_ANIMATIONS } from "../src/game/avatar/avatar-source.ts";
 import { SWIM_ANIMATIONS, isSwimAnimation } from "../src/game/avatar/swim-clips.ts";
 import { JUMP_ANIMATIONS, isJumpAnimation } from "../src/game/avatar/jump-clips.ts";
@@ -73,6 +75,9 @@ function harness() {
         getState: () => ({ inside: false, outdoor: true }),
       }),
     },
+    "@/game/avatar/meal": meals,
+    "@/game/bromo/places": { isBromoSeat },
+    "@/game/club/venue-layout": { isClubSeat: () => false },
     "@/game/avatar/avatar-source": { AVATAR_ANIMATIONS },
     "@/game/avatar/flight-clips": { FLIGHT_ANIMATIONS, isFlightAnimation },
     "@/game/avatar/swim-clips": { SWIM_ANIMATIONS, isSwimAnimation },
@@ -227,5 +232,24 @@ test("flight poses reach peers immediately and override stale social emotes", ()
     h.remoteStates.set("gm", { anim: phase });
     h.frames[1]({ scene }, 1 / 60);
     assert.equal(animRef.current, phase);
+  }
+});
+
+test("remote campers see cooking and the correct dish, including seated bites", () => {
+  const h = harness();
+  const animRef = { current: undefined };
+  h.exports.MotionClip({ id: "cook", speedRef: { current: 0 }, animRef });
+  const scene = new THREE.Scene(),
+    remote = new THREE.Group();
+  remote.name = "remote-cook";
+  scene.add(remote);
+  for (const anim of ["PickItem", ...meals.FOOD_POSES, "Drink"]) {
+    h.remoteStates.set("cook", { anim });
+    h.frames[0]({ scene }, 1 / 60);
+    assert.equal(animRef.current, anim);
+    if (anim === "PickItem") continue;
+    h.remoteStates.set("cook", { anim, seatId: "camp-pier-right" });
+    h.frames[0]({ scene }, 1 / 60);
+    assert.equal(animRef.current, "Sit" + anim);
   }
 });

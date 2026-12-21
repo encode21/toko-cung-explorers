@@ -15,6 +15,7 @@ import * as T from "three";
 import { DEFAULT_AVATAR, OUTFIT_UNIFORM, type AvatarConfig } from "@/identity/avatar";
 import { createAvatarSource, type AvatarAnimation } from "./avatar-source";
 import { resolveAppearance, cosmeticMeshes } from "@/identity/cosmetics";
+import { mealClip } from "./meal";
 import { createDrinkCup, updateDrinkCup } from "./drink-cup";
 import { createSocialClips, withSeatedDrink } from "./social-clips";
 import { createEmoteClips } from "./emote-clips";
@@ -290,7 +291,7 @@ function Rig({
       : requested === "CarryBox" && loco !== "Idle"
         ? `Carry${loco === "Run" ? "Run" : "Walk"}`
         : (requested ?? (loco === "Idle" ? "Idle" : loco));
-    const next = rig.actions.get(target) ?? rig.actions.get("Idle")!;
+    const next = rig.actions.get(mealClip(target)) ?? rig.actions.get("Idle")!;
     if (!next) return;
     age.current += dt;
     const locoClip =
@@ -305,7 +306,9 @@ function Rig({
       next.time = strideTime;
       if (
         isJumpAnimation(target) ||
-        ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Angry", "Laugh"].includes(target)
+        ["Hit", "GetUp", "Wave", "Drink", "SitDrink", "Eat", "SitEat", "Angry", "Laugh"].includes(
+          mealClip(target),
+        )
       ) {
         next.setLoop(T.LoopOnce, 1);
         next.clampWhenFinished = true;
@@ -337,6 +340,7 @@ function Rig({
         world.y > -5 &&
         requested !== "Sit" &&
         requested !== "SitDrink" &&
+        !requested?.startsWith("SitEat") &&
         !isRideAnimation(requested) &&
         requested !== "Piggyback" &&
         !isJumpAnimation(requested) &&
@@ -365,6 +369,7 @@ function Rig({
       near &&
       requested !== "Sit" &&
       requested !== "SitDrink" &&
+      !requested?.startsWith("SitEat") &&
       !isRideAnimation(requested) &&
       requested !== "Piggyback" &&
       requested !== "SitGround" &&
