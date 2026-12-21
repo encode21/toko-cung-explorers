@@ -61,6 +61,8 @@ export type WorldOperation =
   | "home"
   | "warung"
   | "ojek"
+  | "fleet"
+  | "boat"
   | "energy"
   | "jobs"
   | "events"

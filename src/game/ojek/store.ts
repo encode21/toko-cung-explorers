@@ -91,6 +91,10 @@ export interface OjekSnapshot {
     order: OjekOrder | null;
     ride: OjekRide | null;
     job: OjekRide | null;
+    /** Juragan career (older servers omit these). */
+    career?: import("@/game/fleet/store").FleetCareer;
+    vehicleClass?: "motor" | "car" | null;
+    motorUnits?: number;
   };
 }
 type OjekAction =

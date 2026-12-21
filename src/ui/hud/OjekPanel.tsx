@@ -10,6 +10,7 @@ import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { OjekDriverView } from "./OjekDriverView";
 import { OjekRouteMap } from "./OjekRouteMap";
 import { OjekDestinationPicker } from "./OjekDestinationPicker";
+import type { FleetCareer } from "@/game/fleet/store";
 import "./ojek-panel.css";
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
@@ -27,7 +28,23 @@ function RouteStop({ label, name }: { label: string; name: string }) {
   );
 }
 
-/** Phone app: driving, requesting a ride and choosing a motor. Money is Kas usaha. */
+/** Karier: ojek → GoCar → Juragan (server counts delivered trips per class). */
+function OjekCareer({ career }: { career: FleetCareer }) {
+  const next = career.next;
+  return (
+    <p className="ojek-setoran ojek-career" role="status">
+      Ojek {career.motorTrips} · GoCar {career.carTrips} · Rating {career.rating.toFixed(1)}
+      {" — "}
+      {!next
+        ? "Juragan: boleh buka lowongan di Usaha → Armada."
+        : next.kind === "gocar"
+          ? `GoCar terbuka setelah ${next.need} perjalanan ojek (${next.have}/${next.need}).`
+          : `Buka lowongan setelah ${next.need} perjalanan GoCar (${next.have}/${next.need}) dan rating ${next.rating.toFixed(1)}.`}
+    </p>
+  );
+}
+
+/** Phone app: driving, requesting a ride and choosing a motor. Money is Kas usaha or savings. */
 export function OjekPanel() {
   const garage = useGarasi((s) => s.data);
   const data = useOjek((s) => s.data);
@@ -93,6 +110,7 @@ export function OjekPanel() {
         </div>
       )}
 
+      {ojek.career && activeTab !== "ride" && <OjekCareer career={ojek.career} />}
       {error && (
         <p className="ojek-app-error" role="alert">
           {error}
@@ -165,13 +183,19 @@ export function OjekPanel() {
               <section className="ojek-app-section" aria-label="Dealer Motor">
                 <h3>Dealer Motor</h3>
                 {!ojek.hasWarung && (
-                  <p className="ojek-copy">Buka warung untuk membeli motor dari Kas usaha.</p>
+                  <p className="ojek-copy">Belum punya warung? Motor dibeli dari tabungan modal.</p>
+                )}
+                {(ojek.motorUnits ?? 0) > 1 && (
+                  <p className="ojek-copy">
+                    Armada motormu: {ojek.motorUnits} unit · atur di Usaha → Armada.
+                  </p>
                 )}
                 <ul className="ojek-app-list ojek-motor-list">
                   {motors.map((m) => {
+                    // Every purchase adds a unit (same model too); it never replaces the motor you have.
                     const owned = current?.id === m.id;
-                    const lower = !!current && m.price <= current.price;
-                    const affordable = (ojek.cash ?? 0) >= m.price;
+                    const affordable =
+                      (ojek.hasWarung ? (ojek.cash ?? 0) : ojek.savings) >= m.price;
                     return (
                       <li key={m.id}>
                         <VehicleThumbnail
@@ -186,18 +210,20 @@ export function OjekPanel() {
                           <b>{rp(m.price)}</b>
                           <small>
                             Ongkos {m.fare_percent}%
-                            {!owned && !lower && ojek.hasWarung && !affordable
-                              ? " · Kas belum cukup"
+                            {!affordable
+                              ? ojek.hasWarung
+                                ? " · Kas belum cukup"
+                                : " · Tabungan belum cukup"
                               : ""}
                           </small>
                         </div>
                         <button
                           type="button"
                           className="ojek-action"
-                          disabled={busy || !ojek.hasWarung || owned || lower || !affordable}
+                          disabled={busy || !affordable}
                           onClick={() => void ojekCommand("buy_motor", { model: m.id })}
                         >
-                          {owned ? "Punyamu" : lower ? "Terlewati" : "Beli"}
+                          {owned ? "Tambah unit" : "Beli"}
                         </button>
                       </li>
                     );

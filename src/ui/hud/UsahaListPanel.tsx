@@ -36,7 +36,7 @@ export function UsahaListPanel() {
         <p>
           {hasWarung
             ? `Kas usaha ${rupiah(warung.cash)} — dipakai bersama semua usahamu.`
-            : "Mulai dari warung: Kas warung jadi modal usaha lain."}
+            : "Mulai dari warung, ojek, atau nelayan. Tabungan modal dipakai sampai warung pertama dibuka."}
         </p>
       </div>
       <div className="warung-panel-body">
@@ -59,7 +59,7 @@ export function UsahaListPanel() {
           )}
         </div>
 
-        <div className="warung-row" data-usaha-row="ojek" data-locked={!hasWarung || undefined}>
+        <div className="warung-row" data-usaha-row="ojek">
           <i className="warung-badge" aria-hidden="true">
             🛵
           </i>
@@ -77,6 +77,27 @@ export function UsahaListPanel() {
             Buka Ojek
           </button>
         </div>
+
+        {(
+          [
+            ["melaut", "🎣", "Nelayan", "Melaut dari dermaga · perahu umum tanpa modal"],
+            ["armada", "🚤", "Armada", "Motor, mobil, dan kapalmu · buka lowongan"],
+            ["lowongan", "📋", "Lowongan", "Kerja di unit Juragan lain · semua channel"],
+          ] as const
+        ).map(([sheet, icon, name, detail]) => (
+          <div className="warung-row" key={sheet} data-usaha-row={sheet}>
+            <i className="warung-badge" aria-hidden="true">
+              {icon}
+            </i>
+            <div>
+              <strong>{name}</strong>
+              <span>{detail}</span>
+            </div>
+            <button type="button" className="warung-secondary" onClick={() => setSheet(sheet)}>
+              Buka
+            </button>
+          </div>
+        ))}
 
         {(["warteg", "kos"] as const).map((kind) => {
           const owned = !!usaha?.[kind];
