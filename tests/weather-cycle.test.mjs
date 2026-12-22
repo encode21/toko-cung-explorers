@@ -8,14 +8,19 @@ import {
 } from "../src/game/weather/cycle.ts";
 import { floodSurfaceAt, floodWaterY, mountFloodZone } from "../src/game/weather/flood-surface.ts";
 
-test("weather stays in range and some slots rain while others are clear", () => {
+test("it rains about six times a day and never in two slots in a row", () => {
+  const days = 60;
+  const first = Date.parse("2026-12-22T00:00:00+07:00") / WEATHER_SLOT_MS;
   let rainy = 0;
-  for (let slot = 0; slot < 200; slot++) {
+  let wet = false;
+  for (let slot = first; slot < first + days * 96; slot++) {
     const mid = weatherAt(slot * WEATHER_SLOT_MS + WEATHER_SLOT_MS * 0.4);
     assert.ok(mid.rain >= 0 && mid.rain <= 1 && mid.flood >= 0 && mid.flood <= 1);
-    if (mid.rain > 0) rainy++;
+    assert.ok(!(wet && mid.rain > 0), "back-to-back rain");
+    wet = mid.rain > 0;
+    if (wet) rainy++;
   }
-  assert.ok(rainy > 20 && rainy < 60, `rainy slots: ${rainy}`);
+  assert.ok(rainy > 4 * days && rainy < 8 * days, `showers a day: ${rainy / days}`);
 });
 test("a rainy slot ramps up, floods after the rain starts, and fully drains before the next slot", () => {
   let slot = 0;

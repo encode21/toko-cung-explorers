@@ -6,12 +6,14 @@
 
 - Game-New: Panel Pengiriman menampilkan tiga kegiatan terdekat selama truk kulakan di jalan.
 - Game-New: Paspor punya stempel GBK, Ragunan, dan Pasar Cung.
+- Game-Fix: Membuka Paspor tidak lagi membuat halaman gagal dimuat.
 - Game-New: Kunjungan pertama ke tempat berstempel memberi Kas Rp5.000.
 - Game-New: Peta menandai tempat yang belum ada di Paspor dengan tanda tanya.
 - Game-New: Saat naik bus, kamu bisa membaca nama tempat yang sedang dilewati.
 - Game-Fix: Bus TransCung yang kamu naiki tidak lagi menunggu lampu merah.
 - Game-Fix: Bus dan kendaraan tidak lagi tertahan oleh mobil yang sudah hilang dari jalan.
 - Game-Fix: Lampu merah kini sekitar 12 detik, atau 27 detik saat giliran pejalan kaki menyeberang.
+- Game-Fix: Hujan kini turun sekitar enam kali sehari, tidak lagi belasan kali atau beruntun.
 - Game-Fix: Nama dan balon chat kamu tidak lagi tertinggal di jalan saat naik bus atau LRT.
 - Game-Fix: Maling tidak lagi muncul saat kamu meninggalkan warung.
 

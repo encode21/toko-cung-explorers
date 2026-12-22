@@ -3,7 +3,7 @@ export type WeatherPhase = "clear" | "drizzle" | "rain" | "heavy" | "clearing" |
 export type Weather = { rain: number; flood: number; rainbow: number; phase: WeatherPhase };
 export const CLEAR_WEATHER: Weather = { rain: 0, flood: 0, rainbow: 0, phase: "clear" };
 export const WEATHER_SLOT_MS = 15 * 60_000;
-export const RAINY_CHANCE = 0.2;
+export const RAINY_CHANCE = 0.07;
 
 function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -11,10 +11,13 @@ function hash(n: number) {
 }
 const ramp = (p: number, a: number, b: number) => Math.min(1, Math.max(0, (p - a) / (b - a)));
 
+const rolled = (slot: number) => hash(slot) < RAINY_CHANCE;
+
 /** Drizzle → moderate → heavy → clearing → rainbow, shared by city and mountain. */
 export function weatherAt(now: number): Weather {
   const slot = Math.floor(now / WEATHER_SLOT_MS);
-  if (hash(slot) >= RAINY_CHANCE) return { ...CLEAR_WEATHER };
+  // About six showers a day, never one right after another.
+  if (!rolled(slot) || rolled(slot - 1)) return { ...CLEAR_WEATHER };
   const p = (now - slot * WEATHER_SLOT_MS) / WEATHER_SLOT_MS;
   const rising = 0.28 * ramp(p, 0, 0.2) + 0.44 * ramp(p, 0.2, 0.4) + 0.28 * ramp(p, 0.4, 0.48);
   const rain = rising * (1 - ramp(p, 0.6, 0.8));

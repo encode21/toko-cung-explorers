@@ -22,7 +22,7 @@ test("forecast shows two hours of half-hour ticks across the Jakarta date bounda
 });
 
 test("forecast periods match outdoor weather and only Kampung receives flood periods", () => {
-  const { start, end, rows } = buildWeatherTimeline(Date.parse("2026-11-27T11:40:20+07:00"));
+  const { start, end, rows } = buildWeatherTimeline(Date.parse("2026-11-27T07:40:20+07:00"));
   assert.deepEqual(
     rows.map(({ id }) => id),
     ["city", "gang", "mountain"],
