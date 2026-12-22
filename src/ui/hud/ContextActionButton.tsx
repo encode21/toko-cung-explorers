@@ -1,5 +1,8 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
+import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
 import {
   Anchor,
+  FishingHook,
   Armchair,
   BedDouble,
   Bike,
@@ -59,6 +62,10 @@ function isShowroomVehicleAction(action: ContextAction) {
   return action.id.startsWith("showroom:vehicle:");
 }
 
+function SaleAmount({ fruit }: { fruit: boolean }) {
+  const amount = useEasyJobs(fruit ? fruitSaleValue : fishSaleValue);
+  return <PurchaseAmount amount={amount} />;
+}
 function ActionKey({
   label,
   title,
@@ -168,6 +175,8 @@ const applianceIcons: Record<string, typeof Radio> = {
 };
 
 function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextAction) {
+  if (id === "easy:tackle") return <NpcQuestionIcon />;
+  if (id.startsWith("world:fishing:") || id === "easy:empang") return <FishingHook aria-hidden />;
   if (id.startsWith("camp-grill:"))
     return label === "Panggang sate" ? <Flame aria-hidden /> : <Utensils aria-hidden />;
   if (id === "boat:board") return <Anchor aria-hidden />;
@@ -250,12 +259,14 @@ export function ContextActionButton() {
   const touch = useTouchControls();
   if (!actions.length) return null;
   const action = currentContextAction(actions);
+  const hook = actions.find((a) => a.id === "world:fishing:coast" && a !== action);
   const conversation = action?.anchor
     ? action
     : actions.find((candidate) => candidate.anchor && !isShowroomVehicleAction(candidate));
   const overhead = actions.filter(
     (candidate) => candidate === conversation || isShowroomVehicleAction(candidate),
   );
+  const sale = action?.id === "easy:sell-fruit" || action?.id === "easy:sell-fish";
   const approachingDoor = action?.id === "vehicle:mount" && walkingToVehicle;
   const busy = action?.busy || submitting || approachingDoor;
   const label = approachingDoor
@@ -276,6 +287,20 @@ export function ContextActionButton() {
           touch={touch}
         />
       ))}
+      {hook && (
+        <div className="context-action coastal-hook" data-hud-control>
+          <button
+            type="button"
+            className="context-action-button"
+            aria-label={hook.label + " · " + hook.title}
+            title={hook.label}
+            disabled={submitting}
+            onClick={() => void performContextAction(hook.id)}
+          >
+            <FishingHook aria-hidden />
+          </button>
+        </div>
+      )}
       {action?.id.startsWith("kebun:seed:") ? (
         <SeedControls action={action} busy={!!busy}>
           {!touch && <ActionKey label={action.label} title={action.title} />}
@@ -293,6 +318,7 @@ export function ContextActionButton() {
             <button
               type="button"
               className="context-action-button"
+              data-sale={sale || undefined}
               disabled={busy}
               aria-label={`${label} · ${action.title}`}
               aria-keyshortcuts={!touch ? "F" : undefined}
@@ -300,10 +326,12 @@ export function ContextActionButton() {
             >
               {busy ? (
                 <LoaderCircle className="animate-spin" aria-hidden />
+              ) : sale ? (
+                <SaleAmount fruit={action.id === "easy:sell-fruit"} />
               ) : (
                 <ContextObjectIcon {...action} />
               )}
-              {!touch && <ActionKey label={label ?? action.label} title={action.title} />}
+              {!touch && !sale && <ActionKey label={label ?? action.label} title={action.title} />}
             </button>
             {action.error && (
               <span role="status" className="context-action-error">

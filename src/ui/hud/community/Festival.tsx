@@ -59,7 +59,7 @@ const art: Record<Activity, PhoneAppKind> = {
   CHICKEN: "quest",
   QUIZ: "quest",
 };
-const pier = "Ikuti panah ke dermaga. Lempar kail dan tarik tiga kali saat penunjuk hijau.";
+const pier = "Ikuti panah ke dermaga. Lempar kail dan tarik saat pelampung tenggelam.";
 const date = (s: string) =>
   new Date(s + "T00:00:00+07:00").toLocaleDateString("id-ID", {
     day: "numeric",
@@ -122,7 +122,7 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
       : today === "duel"
         ? "Selesaikan satu duel memancing. Kalian berdua harus mendapat ikan."
         : today === "fish"
-          ? "Tangkap satu ikan. Tarik tiga kali saat penunjuk masuk zona hijau."
+          ? "Tangkap satu ikan. Tarik sekali saat tanda seru muncul."
           : town?.status === "resting"
             ? "Kamu sedang istirahat. Datang lagi besok menurut jam game."
             : `Selesaikan ${town?.event.title ?? "acara warga"} dan lapor ke ${city ? "Pak Wali Kota" : "Pak Kades"}.`;

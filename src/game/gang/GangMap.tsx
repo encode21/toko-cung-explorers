@@ -1,10 +1,12 @@
-import { BusFront, Sprout, Store } from "lucide-react";
+import { MapPoiIcon } from "@/ui/minimap/MapPoiIcon";
+import { House, BusFront, Sprout, Store } from "lucide-react";
 import { STALL } from "@/game/kebun/model";
 import { useDriveGuide } from "../navigation/drive-guide";
-import { useGame } from "@/state/game-store";
+import { MapPlayers } from "@/ui/minimap/MapPlayers";
+import { gangPlan } from "@/ui/minimap/gang-plan";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { useGang, leaveGang } from "./store";
-import { GANG_HALTE_LOCAL, gangName, homeAddress, housePose } from "./model";
+import { GANG_HALTE_LOCAL, gangName, housePose } from "./model";
 import "./gang.css";
 export function GangMap({
   size,
@@ -23,14 +25,9 @@ export function GangMap({
 }) {
   const data = useGang((s) => s.data);
   const inside = useGang((s) => s.inside);
-  const pos = useGame((s) => s.playerPos);
-  const yaw = useGame((s) => s.playerYaw);
   const route = useDriveGuide((s) => (s.gang ? s.points : null));
   if (!data) return null;
-  const length = Math.ceil(data.houses.length / 2) * data.layout.house_spacing + 25;
-  const px = (x: number) => 50 + (x / 70) * 100;
-  const markerX = (x: number) => Math.max(2, Math.min(98, px(x)));
-  const py = (z: number) => ((z + 15) / length) * 100;
+  const { px, py, project } = gangPlan(data);
   const [halteX, , halteZ] = GANG_HALTE_LOCAL;
   return (
     <div
@@ -66,16 +63,16 @@ export function GangMap({
                 <circle cx="-4" cy="-5" r="5" fill="#539d71" />
               </g>
               <pattern id="kampung-grid" width="30" height="30" patternUnits="userSpaceOnUse">
-                <path d="M0 30V0H30" fill="none" stroke="#8cc7a6" strokeOpacity=".1" />
+                <path d="M0 30V0H30" fill="none" stroke="#fffcf0" strokeOpacity=".18" />
               </pattern>
             </defs>
             <rect width="900" height="540" fill="url(#kampung-grid)" />
             {[0, 1].map((side) => (
               <g key={side} transform={side ? "translate(900 0) scale(-1 1)" : ""}>
-                <path d="M0 0H254Q146 49 95 166T104 421Q160 478 265 540H0Z" fill="#1e5148" />
+                <path d="M0 0H254Q146 49 95 166T104 421Q160 478 265 540H0Z" fill="#91b979" />
                 <path
                   d="M32 -20Q140 80 44 206T79 580"
-                  stroke="#78aa82"
+                  stroke="#f4efdd"
                   strokeOpacity=".22"
                   strokeWidth="22"
                   fill="none"
@@ -105,7 +102,7 @@ export function GangMap({
           >
             <polyline
               fill="none"
-              stroke="#43ead8"
+              stroke="#168478"
               strokeWidth={4}
               vectorEffect="non-scaling-stroke"
               points={route
@@ -136,9 +133,9 @@ export function GangMap({
               style={{ left: `${px(p.x)}%`, top: `${py(p.z)}%` }}
               title={house.ownerName ?? data.text["empty"]}
             >
-              {!compact && (
+              {!compact && !overview && (
                 <svg className="gang-house-roof" viewBox="0 0 86 62" aria-hidden="true">
-                  <rect y="7" x="4" width="81" height="54" rx="6" fill="#102c32" opacity=".7" />
+                  <rect y="7" x="4" width="81" height="54" rx="6" fill="#624638" opacity=".24" />
                   <path d="M2 3H80V55H2Z" fill={house.mine ? "#27bdaa" : "#c56851"} />
                   <path d="M2 3H80L59 27H23Z" fill={house.mine ? "#76efce" : "#f3ad7b"} />
                   <path d="M2 55L23 27H59L80 55Z" fill={house.mine ? "#16887f" : "#9e4a43"} />
@@ -154,7 +151,13 @@ export function GangMap({
                   )}
                 </svg>
               )}
-              <strong>{house.number}</strong>
+              {overview ? (
+                <span className="world-map-disc" aria-label={house.warung ? "Warung" : "Rumah"}>
+                  {house.warung ? <MapPoiIcon kind="store" /> : <House />}
+                </span>
+              ) : (
+                <strong>{house.number}</strong>
+              )}
               {!compact && (
                 <span>
                   {house.ownerName ?? data.text["empty"]}
@@ -167,33 +170,36 @@ export function GangMap({
             </Lot>
           );
         })}
-        {inside === data.gang && (
-          <i
-            className="gang-map-self"
-            style={{
-              left: `${markerX(pos[0] - data.layout.origin[0])}%`,
-              top: `${py(pos[2] - data.layout.origin[2])}%`,
-              transform: `translate(-50%, -50%) rotate(${-yaw + Math.PI}rad)`,
+        {!overview && inside === data.gang && (
+          <MapPlayers
+            area={data.gang}
+            project={(x, z) => {
+              const [u, v] = project(x, z);
+              return { x: `${u}%`, y: `${v}%` };
             }}
           />
         )}
-        <span
-          className="gang-map-halte"
-          style={{ left: `${px(halteX)}%`, top: `${py(halteZ)}%` }}
-          title="Halte Kampung"
-          aria-label="Halte Kampung"
-        >
-          {compact ? "H" : <BusFront size={16} />}
-        </span>
+        {!overview && (
+          <span
+            className="gang-map-halte"
+            style={{ left: `${px(halteX)}%`, top: `${py(halteZ)}%` }}
+            title="Halte Kampung"
+            aria-label="Halte Kampung"
+          >
+            {compact ? "H" : <BusFront size={16} />}
+          </span>
+        )}
         <span className="gang-map-exit">{data.text["gate"]}</span>
-        <span
-          className="gang-map-halte gang-map-benih"
-          style={{ left: `${px(STALL[0])}%`, top: `${py(STALL[2])}%` }}
-          title="Toko Benih & Panen"
-          aria-label="Toko Benih & Panen"
-        >
-          <Sprout size={compact ? 12 : 16} />
-        </span>
+        {!overview && (
+          <span
+            className="gang-map-halte gang-map-benih"
+            style={{ left: `${px(STALL[0])}%`, top: `${py(STALL[2])}%` }}
+            title="Toko Benih & Panen"
+            aria-label="Toko Benih & Panen"
+          >
+            <Sprout size={compact ? 12 : 16} />
+          </span>
+        )}
       </div>
     </div>
   );

@@ -79,7 +79,9 @@ import { worldLandmarkFor } from "@/game/world/landmarks";
 import { useSecretQuest } from "@/game/secret/store";
 import { useClub } from "@/game/club/store";
 import { BOAT_STOPS } from "@/game/fishing/pier-layout";
-import { useFishing } from "@/game/fishing/store";
+import { openFishing, useFishing } from "@/game/fishing/store";
+import { coastalSpot } from "@/game/fishing/coast";
+import { fishingExtraSpot } from "@/game/fishing/model";
 import { useMissions } from "@/game/missions/store";
 import { missionInteraction, requestMission } from "@/game/missions/runtime";
 import { DEFINITIONS } from "@/game/missions/model";
@@ -616,7 +618,6 @@ export function contextActions(): ContextAction[] {
         shelf: "Lihat rak",
         cashier: "Kasir",
         bench: target.id === HOME_COMPUTER_SEAT.id ? "Pakai PC" : "Duduk",
-        fishing: "Memancing",
         kiosk: "Lihat Kerja Sambilan",
         world: "Lihat info",
       };
@@ -658,6 +659,10 @@ export function contextActions(): ContextAction[] {
   }
   if (!d.data?.instance && !useClub.getState().inside) {
     if (!g.inside) {
+      // Independent of g.nearby so another player cannot displace the hook.
+      const coast =
+        !useMobility.getState().flying && !fishingExtraSpot() && coastalSpot(g.playerPos);
+      if (coast) add("world:fishing:coast", "Memancing", coast, g.playerPos, 3, false, openFishing);
       const stop = BOAT_STOPS.find((point) => near(point, 2.35));
       if (stop)
         add("boat:board", "Pilih kapal", "Nelayan", stop, 2, false, () => h.setSheet("melaut"));

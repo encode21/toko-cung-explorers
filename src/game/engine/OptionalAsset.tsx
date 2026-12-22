@@ -1,7 +1,8 @@
 import { useGLTF } from "@react-three/drei";
 import { Component, Suspense, type ReactNode } from "react";
+import { LoadingAsset } from "./arrival-assets";
 
-/** Only wrap visuals. World physics and travel must not depend on their downloads. */
+/** Only wrap visuals. Physics stays live while the arrival cover waits for visible models. */
 export class OptionalAsset extends Component<
   { children: ReactNode; fallback?: ReactNode; loading?: ReactNode; onError?: () => void },
   { failed: boolean }
@@ -18,6 +19,19 @@ export class OptionalAsset extends Component<
   }
   override render() {
     const { fallback = null, loading = fallback, children } = this.props;
-    return this.state.failed ? fallback : <Suspense fallback={loading}>{children}</Suspense>;
+    return this.state.failed ? (
+      fallback
+    ) : (
+      <Suspense
+        fallback={
+          <>
+            <LoadingAsset />
+            {loading}
+          </>
+        }
+      >
+        {children}
+      </Suspense>
+    );
   }
 }

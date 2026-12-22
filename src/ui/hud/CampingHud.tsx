@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import { Check, RotateCw, Tent } from "lucide-react";
 import { syncWallet } from "@/game/bromo/actions";
@@ -120,9 +121,10 @@ export function CampingHud() {
         </GameButton>
         <GameButton
           disabled={busy || !!draft.error || !selected || draft.site?.color !== draft.color}
+          aria-label={selected?.price ? "Sewa & pasang" : undefined}
           onClick={() => void place()}
         >
-          {selected?.price ? "Sewa & pasang" : "Pasang"}
+          {selected?.price ? <PurchaseAmount amount={selected.price} /> : "Pasang"}
         </GameButton>
       </div>
     </section>

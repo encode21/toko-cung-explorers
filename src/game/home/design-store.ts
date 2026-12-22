@@ -1,3 +1,4 @@
+import { allFinishes, areas, finishOf, roomAt, withFinish, type RoomId } from "./finishes";
 import { create } from "zustand";
 import { useProfile } from "@/identity/profile-store";
 import { publishKas } from "@/game/warung/publish-kas";
@@ -28,10 +29,11 @@ import {
   snap,
 } from "./design";
 import { HOME_SPOTS, homeRoom, homeWorld } from "./model";
-import type { Surface } from "./edit-view";
+import { useEditView, type Surface } from "./edit-view";
 
 type Panel = "inventory" | "shop";
 type DesignState = HomeSnapshot & {
+  finishRoom: RoomId;
   editing: boolean;
   floor: 0 | 1;
   panel: Panel | null;
@@ -57,6 +59,8 @@ const clearSelection = {
 const initial: DesignState = {
   ...STARTER_LAYOUT,
   ...clearSelection,
+  finishRoom: "main",
+  roomFinishes: {},
   level: 1,
   revision: 0,
   owned: {},
@@ -75,7 +79,36 @@ const initial: DesignState = {
 
 export const useHomeDesign = create<DesignState>(() => initial);
 const { getState: read, setState: set } = useHomeDesign;
-const layout = ({ wall, flooring, placements }: Layout): Layout => ({ wall, flooring, placements });
+const layout = ({ wall, flooring, placements, roomFinishes = {} }: Layout): Layout => ({
+  wall,
+  flooring,
+  placements,
+  roomFinishes,
+});
+export function selectFinishRoom(id: RoomId, focus = true) {
+  const s = read();
+  if (s.busy || s.conflict || !areas(s.level).some((r) => r.id === id)) return;
+  set({ finishRoom: id, floor: id === "main" ? 0 : 1 });
+  if (focus) focusFinishRoom();
+}
+export function focusFinishRoom() {
+  const s = read();
+  const r = areas(s.level).find((a) => a.id === s.finishRoom);
+  if (!r) return;
+  useEditView.setState({
+    x: r.x,
+    z: r.z,
+    y: 0.66,
+    yaw: r.x < 0 ? -0.45 : 0.45,
+    pitch: 0.65,
+    zoom: 1.1,
+  });
+}
+export function targetCurrentRoom() {
+  const { level, floor } = read();
+  const { x, z } = useEditView.getState();
+  selectFinishRoom(roomAt(level, floor, x, z), false);
+}
 
 export function useHomeFunds() {
   const kas = useHomeDesign((s) => s.kas);
@@ -93,15 +126,19 @@ useProfile.subscribe((current, previous) => {
 });
 
 function accept(data: HomeSnapshot) {
+  const next = { ...layout(data), roomFinishes: allFinishes(data, data.level) };
   set({
-    ...layout(data),
+    ...next,
+    finishRoom: areas(data.level).some((r) => r.id === read().finishRoom)
+      ? read().finishRoom
+      : "main",
     ...clearSelection,
     level: data.level,
     revision: data.revision,
     prices: data.prices,
     owned: data.owned,
     kas: data.kas,
-    saved: layout(data),
+    saved: next,
     ready: true,
     conflict: false,
     history: [],
@@ -113,11 +150,21 @@ function accept(data: HomeSnapshot) {
 }
 
 /** Ownership and price quotes always come from the signed-in player's wallet. */
-export async function loadHomeDesign(level = read().level) {
+export async function loadHomeDesign(level = read().level, timeoutMs?: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const ticket = ++generation;
   set({ level, busy: true, ready: false, error: "", conflict: false });
   try {
-    const data = await worldRequest<HomeSnapshot>("home", { action: "state" });
+    const response = worldRequest<HomeSnapshot>("home", { action: "state" });
+    // Let entry fall back to the last layout before the travel request expires.
+    const data = await (timeoutMs
+      ? Promise.race([
+          response,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("Rumah belum bisa dimuat.")), timeoutMs);
+          }),
+        ])
+      : response);
     if (ticket !== generation) return;
     if (
       !data?.owned ||
@@ -137,6 +184,8 @@ export async function loadHomeDesign(level = read().level) {
       busy: false,
       error: error instanceof Error ? error.message : "Rumah belum bisa dimuat.",
     });
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
@@ -148,7 +197,13 @@ export function showGuestLayout(layout: Layout & { level: number }) {
 export function beginDesign() {
   const loft = homeRoom(read().level).loft;
   const floor = loft && useGame.getState().playerPos[1] >= loft.y ? 1 : 0;
-  set({ editing: true, floor, panel: null, ...clearSelection });
+  set({
+    editing: true,
+    floor,
+    finishRoom: floor ? "loft" : "main",
+    panel: null,
+    ...clearSelection,
+  });
   if ((!read().ready || read().conflict) && !read().busy) void loadHomeDesign();
 }
 
@@ -185,7 +240,7 @@ export function changeFloor(floor: 0 | 1) {
     return;
   const { moving } = s;
   if (!moving) {
-    set({ floor, ...clearSelection, error: "" });
+    set({ floor, finishRoom: floor ? "loft" : "main", ...clearSelection, error: "" });
     return;
   }
   const spot = suggestPlacement(
@@ -208,12 +263,12 @@ export function changeFloor(floor: 0 | 1) {
   }
   set({ floor, moving: { ...moving, ...spot, id: moving.id }, surfaceError: "", error: "" });
 }
-export function selectPlacement(moving: Placement | null) {
+export function selectPlacement(moving: Placement | null, panel: "shop" | null = null) {
   if (!read().busy)
     set({
       ...clearSelection,
       moving,
-      panel: null,
+      panel,
       floor: moving?.floor ?? read().floor,
       error: "",
     });
@@ -278,34 +333,12 @@ export function nextTable() {
   set({ moving: { ...p, ...spot, id: p.id }, surfaceError: "" });
 }
 
-export function nextWall() {
-  const s = read();
-  const p = s.moving;
-  if (!p?.wall || p.height === undefined || s.panel === "inventory" || s.busy) return;
-  const spot = suggestPlacement(
-    p.itemId,
-    p.floor,
-    s.level,
-    s.placements.filter((item) => item.id !== p.id),
-    useGame.getState().playerPos,
-    (p.rotation + 1) % 4,
-  );
-  if (!spot || spot.wall === p.wall) return;
-  const moved = { ...p, ...spot, id: p.id, height: p.height };
-  set({
-    moving: placementIssue(moved, s.level, s.placements, useGame.getState().playerPos)
-      ? { ...p, ...spot, id: p.id }
-      : moved,
-    surfaceError: "",
-  });
-}
-
 export function nudgePiece(dx: number, dz: number) {
   const { moving: p } = read();
   if (!p) return;
   if (!p.wall) return movePiece(p.x + dx, p.z + dz);
-  const along = p.wall === "left" || p.wall === "right" ? p.z : p.x;
-  const direction = p.wall === "left" || p.wall === "front" ? -1 : 1;
+  const along = p.rotation % 2 ? p.z : p.x;
+  const direction = p.rotation === 1 || p.rotation === 2 ? -1 : 1;
   positionPiece({
     kind: "wall",
     wall: p.wall,
@@ -318,7 +351,15 @@ export function previewItem(item: HomeItem | null) {
   const s = read();
   if (s.busy) return;
   const moving = item?.size
-    ? suggestPlacement(item.id, s.floor, s.level, s.placements, useGame.getState().playerPos)
+    ? suggestPlacement(
+        item.id,
+        s.floor,
+        s.level,
+        s.placements,
+        useGame.getState().playerPos,
+        0,
+        useEditView.getState(),
+      )
     : null;
   set({
     shopSelection: s.panel === "shop" && item ? item.id : null,
@@ -334,7 +375,7 @@ export function applyShopFinish() {
   const s = read();
   const id = s.previewWall ?? s.previewFloor;
   if (s.busy || s.conflict || s.panel !== "shop" || !id || (!s.owned[id] && !s.prices[id])) return;
-  update({ ...layout(s), [s.previewWall ? "wall" : "flooring"]: id });
+  update(withFinish(layout(s), s.finishRoom, s.previewWall ? "wall" : "flooring", id));
 }
 
 // Stored devices return to inventory. Unpaid devices leave the basket along with their table.
@@ -351,11 +392,15 @@ function withoutPieces(placements: Placement[], remove: (p: Placement) => boolea
 export function removeFromCart(itemId: string) {
   const s = read();
   if (s.busy || s.conflict || !homeCart(s).lines.some((line) => line.itemId === itemId)) return;
-  const next = layout(s);
-  if (itemId === s.wall || itemId === s.flooring) {
-    const key = itemId === s.wall ? "wall" : "flooring";
-    next[key] =
-      [...s.history].reverse().find((entry) => s.owned[entry[key]])?.[key] ?? s.saved[key];
+  let next = layout(s);
+  const mount = homeItem(itemId)?.mount;
+  if (mount === "paint" || mount === "flooring") {
+    const key = mount === "paint" ? "wall" : "flooring";
+    for (const { id } of areas(s.level)) {
+      if (finishOf(s, id)[key] !== itemId) continue;
+      const previous = [...s.history].reverse().find((entry) => s.owned[finishOf(entry, id)[key]]);
+      next = withFinish(next, id, key, finishOf(previous ?? s.saved, id)[key]);
+    }
   } else {
     next.placements = withoutPieces(s.placements, (p) => !!p.pending && p.itemId === itemId);
   }
@@ -392,12 +437,19 @@ export function applyHomeItem(item: HomeItem) {
     if (s.moving?.itemId === item.id && !s.moving.pending)
       selectPlacement({ ...s.moving, id: createId() });
   } else {
-    update({ ...layout(s), [item.mount === "paint" ? "wall" : "flooring"]: item.id });
+    update(
+      withFinish(layout(s), s.finishRoom, item.mount === "paint" ? "wall" : "flooring", item.id),
+    );
   }
 }
 export function storePiece() {
   const s = read();
-  if (s.moving && !s.panel && !homeItem(s.moving.itemId)?.builtin)
+  if (
+    s.moving &&
+    s.panel !== "inventory" &&
+    s.placements.some((p) => p.id === s.moving!.id) &&
+    !homeItem(s.moving.itemId)?.builtin
+  )
     update({ ...layout(s), placements: withoutPieces(s.placements, (p) => p.id === s.moving!.id) });
 }
 export function placementWarning(s: DesignState) {
@@ -426,7 +478,12 @@ export function commitPiece() {
     placementWarning(s)
   )
     return false;
-  if (s.panel === "shop" && !s.moving.pending) return false;
+  if (
+    s.panel === "shop" &&
+    !s.moving.pending &&
+    !s.placements.some((p) => p.id === s.moving!.id && p.itemId === s.moving!.itemId)
+  )
+    return false;
   if (s.moving.pending && !s.prices[s.moving.itemId]) return false;
   const rest = moveTableContents(s.moving, s.placements).filter((p) => p.id !== s.moving!.id);
   update({ ...layout(s), placements: [...rest, s.moving] });
@@ -560,7 +617,8 @@ export function designChanged(s: DesignState) {
   return (
     s.placements !== s.saved.placements ||
     s.wall !== s.saved.wall ||
-    s.flooring !== s.saved.flooring
+    s.flooring !== s.saved.flooring ||
+    s.roomFinishes !== s.saved.roomFinishes
   );
 }
 

@@ -12,6 +12,10 @@
   color: #fffaf0;
   touch-action: manipulation;
 }
+/* Keep boarding available when the player is also at the rail. */
+.context-action.coastal-hook {
+  transform: translateY(calc(-100% - 10px));
+}
 .context-action-button {
   width: 100%;
   min-width: 44px;
@@ -328,4 +332,16 @@
 }
 .garage-board kbd {
   display: inline-grid;
+}
+
+.context-action .context-action-button[data-sale] {
+  width: max-content;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 13px;
+  border-radius: 24px;
+  font-size: 14px;
+}
+.context-action:not([data-keyboard]):has([data-sale]) {
+  width: max-content;
 }

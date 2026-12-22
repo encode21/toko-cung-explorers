@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, MapPin, UsersRound } from "lucide-react";
 import { canLeaveHome } from "@/game/home/model";
@@ -7,7 +8,6 @@ import { SITES, siteByKey, type Site } from "@/game/venues/layout";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
-import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import "./home-game.css";
 
 const padelSites = SITES.filter((s) => s.sport === "padel");
@@ -179,14 +179,14 @@ export function HomeGamePanel({ onCloseAutoFocus }: { onCloseAutoFocus: (event: 
         <div className="home-games-actions">
           <GameButton
             className="home-games-go"
+            aria-label={site.fee}
             aria-description={`Menuju ${site.label}. Bayar tiket di gerbang.`}
             autoFocus={selected !== 0}
             disabled={blocked}
             onClick={() => travelToCourt(site)}
           >
             <span className="home-games-price">
-              <KasMoneyIcon />
-              {site.fee}
+              <PurchaseAmount amount={site.price} />
             </span>
           </GameButton>
           <GameButton

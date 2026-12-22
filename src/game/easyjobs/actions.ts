@@ -1,7 +1,8 @@
 import type { ContextAction } from "@/game/interactions/context-action";
 import { useGame } from "@/state/game-store";
 import { openFishing } from "@/game/fishing/store";
-import { atFishingSpot, fishingExtraSpot } from "@/game/fishing/model";
+import { useHud } from "@/state/hud-store";
+import { TACKLE_COUNTER, atFishingSpot, fishingExtraSpot } from "@/game/fishing/model";
 import { KIOSKS } from "@/game/pasar/model";
 import { openPasar } from "@/game/pasar/store";
 import { openNpcScript } from "@/game/npc/scripts";
@@ -35,6 +36,14 @@ export function easyJobsContextActions(): ContextAction[] {
     if (distance <= 2.8 && p[1] < 4)
       out.push({ id, label, title, distance, priority, busy: false, execute: run });
   };
+  add(
+    "easy:tackle",
+    "Tanya",
+    "Bang Bayu",
+    TACKLE_COUNTER,
+    () => useHud.getState().setSheet("tackle-shop"),
+    1,
+  );
   for (const k of KIOSKS) {
     add(`pasar:${k.id}`, `Belanja di ${k.name}`, k.name, k.at, () => openPasar(k.id));
     add(`pasar:talk:${k.id}`, `Bicara dengan ${k.vendor}`, k.name, k.at, () =>

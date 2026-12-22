@@ -1959,3 +1959,24 @@ button.game-light-card:hover:not(:disabled) {
   border-color: #ffa415;
   background: #fff0ce;
 }
+
+/* Shared checkout content, including native buttons in the phone and warung. */
+button .game-purchase-amount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32em;
+  flex: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+button .game-purchase-amount > svg {
+  width: 1.52em;
+  height: 1.52em;
+  flex: none;
+}

@@ -4,6 +4,7 @@ import { LocateFixed, Check, House, Minus, Plus, Undo2, X } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { usePulang } from "@/game/prolog/pulang/steps";
 import { useHome } from "@/game/home/store";
+import { inUse, roomLabels } from "@/game/home/finishes";
 import { homeRoom } from "@/game/home/model";
 import { atRoomDoor, homeCart, homeItem, MAX_PLACEMENTS } from "@/game/home/design";
 import {
@@ -20,7 +21,6 @@ import {
   selectPlacement,
   stopDesign,
   nudgePiece,
-  nextWall,
   nextTable,
   undoDesign,
   useHomeDesign,
@@ -90,7 +90,7 @@ function SelectionTip() {
   const { moving, previewFloor, previewWall, panel } = s;
   const item = homeItem(moving?.itemId ?? previewFloor ?? previewWall ?? "");
   if (!item) return null;
-  const unavailable = panel === "shop" && (moving || !s.owned[item.id]) && !s.prices[item.id];
+  const unavailable = !!s.shopSelection && (moving || !s.owned[item.id]) && !s.prices[item.id];
   const warning = unavailable ? "Harga belum tersedia." : placementWarning(s);
   return (
     <div className="house-item-tip" data-invalid={!!warning} role="status">
@@ -109,7 +109,7 @@ function SelectionTip() {
                   ? atRoomDoor(moving, s.level)
                     ? "Lantai · Pas di kusen kamar"
                     : "Lantai · Seret untuk menggeser"
-                  : "Seluruh rumah")}
+                  : roomLabels[s.finishRoom])}
         </span>
         {panel === "shop" && !warning && (
           <div className="house-item-details">
@@ -127,7 +127,7 @@ function EditControls() {
   const s = useHomeDesign();
   const { moving, busy } = s;
   const finish = s.previewWall ?? s.previewFloor;
-  const used = finish === s.wall || finish === s.flooring;
+  const used = inUse(s, finish);
   const warning = placementWarning(s);
   const zoom = useEditView((v) => v.zoom);
   if (s.busy || !s.ready || s.conflict || s.error)
@@ -229,18 +229,17 @@ function EditControls() {
             >
               <X />
             </GameIconButton>
-            {(moving?.wall || moving?.tableId) && (
+            {moving?.tableId && (
               <button
                 className="house-next-wall"
                 onClick={() => {
-                  if (moving.tableId) nextTable();
-                  else nextWall();
+                  nextTable();
                   focusItem(useHomeDesign.getState().moving!);
                 }}
               >
                 Pindah
                 <br />
-                {moving.tableId ? "meja" : "dinding"}
+                meja
               </button>
             )}
             <GameButton
@@ -281,6 +280,7 @@ function Editor() {
   const showCart =
     s.ready &&
     !!cart.count &&
+    (!s.moving || !!s.shopSelection) &&
     (s.panel === "shop" || (!s.panel && !s.moving)) &&
     !s.busy &&
     !s.conflict;
@@ -413,7 +413,8 @@ function Editor() {
           <EditControls />
         ) : (
           <div className="house-hint house-info">
-            {s.panel === "shop" ? "Pilih barang untuk dicoba" : "Pratinjau"} · Lantai {s.floor + 1}
+            {s.panel === "shop" ? "Pilih barang atau ketuk perabot di ruangan" : "Pratinjau"} ·
+            Lantai {s.floor + 1}
           </div>
         )}
       </section>

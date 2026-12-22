@@ -4,6 +4,8 @@ export const MAP_PALETTE = {
   sand: "#efdaad",
   ground: "#adc66f",
   road: "#e8e4da",
+  roadLabel: "#624638",
+  roadHalo: "#fffdf3",
   walk: "#f4efdd",
   green: "#b3cf9b",
   driveway: "#e4dfd1",
@@ -29,6 +31,8 @@ export const DRIVE_PALETTE = {
   sand: "#414e51",
   ground: "#20272d",
   road: "#89949b",
+  roadLabel: "#f2f6fa",
+  roadHalo: "#1b2834dc",
   walk: "#39444c",
   green: "#26493e",
   driveway: "#626f79",
@@ -43,3 +47,8 @@ export const DRIVE_PALETTE = {
   waypoint: "#ffa54d",
   remote: "#54e6ac",
 };
+
+/** Detail level and zoom must not change the map theme. */
+export function mapPalette(navigation: boolean) {
+  return navigation ? DRIVE_PALETTE : MAP_PALETTE;
+}

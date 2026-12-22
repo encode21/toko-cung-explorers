@@ -15,7 +15,7 @@ export type AmbiencePlace =
 /** The recording that belongs to a place, and how much of the city stays audible around it. */
 export const PLACE_SOUND: Record<AmbiencePlace, { bed?: PlaceBed; level: number; city: number }> = {
   city: { level: 0, city: 1 },
-  gang: { level: 0, city: 1 },
+  gang: { level: 0, city: 0 },
   mountain: { level: 0, city: 0 },
   station: { bed: "ambience/crowd", level: 0.32, city: 0.45 },
   cabin: { bed: "ambience/lrt-cabin", level: 0.36, city: 0 },

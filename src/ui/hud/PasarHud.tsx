@@ -1,11 +1,17 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState, type ReactNode } from "react";
 import { LoaderCircle, ShoppingBasket, Zap } from "lucide-react";
-import { sellFish, sellFruit, useEasyJobs } from "@/game/easyjobs/store";
+import {
+  fruitSaleValue,
+  fishSaleValue,
+  sellFish,
+  sellFruit,
+  useEasyJobs,
+} from "@/game/easyjobs/store";
 import { kioskById, type Kiosk, type MenuItem } from "@/game/pasar/model";
 import { buyFood, closePasar, usePasar } from "@/game/pasar/store";
 import { rupiah } from "@/game/warung/model";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
-import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { FishIcon } from "./FishIcon";
 import { KomoditasPanel } from "./KomoditasPanel";
 import { PasarItemArt } from "./PasarItemArt";
@@ -39,8 +45,9 @@ function PasarCatalog({ kiosk, purchaseBusy }: { kiosk: Kiosk; purchaseBusy: boo
   const jobs = useEasyJobs();
   const canSell = kiosk.id === "buah" || kiosk.id === "ikan";
   const fruitCount = Object.values(jobs.basket).reduce((total, count) => total + count, 0);
+  const fruitValue = fruitSaleValue(jobs);
   const fishCount = jobs.fishBag.length;
-  const fishValue = jobs.fishBag.reduce((total, price) => total + price, 0);
+  const fishValue = fishSaleValue(jobs);
   const entries: CatalogEntry[] = kiosk.menu.map((item) => ({
     key: "buy:" + item.id,
     kind: "buy",
@@ -64,7 +71,7 @@ function PasarCatalog({ kiosk, purchaseBusy }: { kiosk: Kiosk; purchaseBusy: boo
       ? "Beli " + selected.item.name + " seharga " + rupiah(selected.item.price)
       : selected.kind === "sell-fruit"
         ? fruitCount
-          ? "Jual " + fruitCount + " buah"
+          ? "Jual " + fruitCount + " buah seharga " + rupiah(fruitValue)
           : "Belum ada buah untuk dijual"
         : fishCount
           ? "Jual semua ikan seharga " + rupiah(fishValue)
@@ -185,11 +192,13 @@ function PasarCatalog({ kiosk, purchaseBusy }: { kiosk: Kiosk; purchaseBusy: boo
               <>
                 <SaleSummary
                   icon={<FishIcon id={jobs.fishIds[0] ?? null} className="pasar-summary-fish" />}
-                  title={fishCount ? fishCount + " ikan siap dijual" : "Belum ada hasil pancing"}
+                  title={
+                    fishCount ? fishCount + " ikan siap dijual" : "Tidak ada ikan untuk dijual"
+                  }
                   text={
                     fishCount
-                      ? "Nilai seluruh tangkapan " + rupiah(fishValue) + "."
-                      : "Tangkap ikan lebih dulu, lalu kembali ke kios ini untuk menjualnya."
+                      ? "Total " + rupiah(fishValue) + ". Ikan favorit tetap di tas."
+                      : "Ikan favorit tetap di tas. Lepas tanda bintang untuk menjualnya."
                   }
                 />
                 {fishCount > 0 && (
@@ -216,25 +225,20 @@ function PasarCatalog({ kiosk, purchaseBusy }: { kiosk: Kiosk; purchaseBusy: boo
                   <LoaderCircle className="pasar-action-spinner" aria-hidden />
                   <strong>Memproses…</strong>
                 </>
+              ) : emptySale ? (
+                <strong>
+                  {selected.kind === "sell-fruit" ? "Belum ada buah" : "Belum ada ikan"}
+                </strong>
               ) : (
-                <>
-                  {selected.kind === "sell-fruit" ? (
-                    <ShoppingBasket className="pasar-button-sale-icon" aria-hidden />
-                  ) : (
-                    <KasMoneyIcon className="pasar-button-money-icon" />
-                  )}
-                  <strong>
-                    {selected.kind === "buy"
-                      ? rupiah(selected.item.price)
+                <PurchaseAmount
+                  amount={
+                    selected.kind === "buy"
+                      ? selected.item.price
                       : selected.kind === "sell-fruit"
-                        ? fruitCount
-                          ? "Jual " + fruitCount + " buah"
-                          : "Belum ada buah"
-                        : fishCount
-                          ? rupiah(fishValue)
-                          : "Belum ada ikan"}
-                  </strong>
-                </>
+                        ? fruitValue
+                        : fishValue
+                  }
+                />
               )}
             </GameButton>
           </div>

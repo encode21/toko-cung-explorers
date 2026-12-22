@@ -121,7 +121,7 @@ try {
       await press("Cara main Basket");
     }
     const price = modal.getByRole("button", { name: site.fee, exact: true });
-    assert.equal(await price.innerText(), site.fee);
+    assert.equal(await price.innerText(), site.price.toLocaleString("id-ID"));
     await price.locator(".home-games-price svg[aria-hidden=true]").waitFor();
     assert.equal(
       await price.evaluate((el) => getComputedStyle(el).backgroundColor),

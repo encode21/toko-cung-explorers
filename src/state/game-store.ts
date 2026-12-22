@@ -38,8 +38,7 @@ export interface DialogueTurn {
 export interface NearbyTarget {
   id: string;
   label: string;
-  kind:
-    "npc" | "shelf" | "cashier" | "bench" | "player" | "world" | "kiosk" | "mission" | "fishing";
+  kind: "npc" | "shelf" | "cashier" | "bench" | "player" | "world" | "kiosk" | "mission";
 }
 
 export interface OrderReceipt {
@@ -103,6 +102,12 @@ interface GameState {
 export const cartTotal = (cart: CartLine[]) => cart.reduce((sum, l) => sum + l.price * l.qty, 0);
 export const cartCount = (cart: CartLine[]) => cart.reduce((sum, l) => sum + l.qty, 0);
 
+/** Choose nearby visuals at the destination even before Rapier moves the player. */
+export function arrivalPosition() {
+  const { pendingTeleport, playerPos } = useGame.getState();
+  return pendingTeleport ?? playerPos;
+}
+
 export const useGame = create<GameState>((set, get) => ({
   overlay: "none",
   nearby: null,
@@ -143,7 +148,9 @@ export const useGame = create<GameState>((set, get) => ({
     if (!nearby) return;
     if (nearby.kind === "npc" && nearby.id.startsWith("working-")) {
       playCue("greeting");
-      get().setToast(`${nearby.label} · ${WORK_GREETINGS[nearby.id.slice(8)] ?? "Halo! Lagi antar barang, nih."}`);
+      get().setToast(
+        `${nearby.label} · ${WORK_GREETINGS[nearby.id.slice(8)] ?? "Halo! Lagi antar barang, nih."}`,
+      );
       return;
     }
     if (nearby.kind === "npc" && useDaily.getState().enabled) {
@@ -161,10 +168,6 @@ export const useGame = create<GameState>((set, get) => ({
     }
     if (nearby.kind === "mission") {
       interactMission(nearby.id);
-      return;
-    }
-    if (nearby.kind === "fishing") {
-      void import("@/game/fishing/store").then(({ openFishing }) => openFishing());
       return;
     }
     if (nearby.kind === "kiosk") {

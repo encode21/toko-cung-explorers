@@ -7,8 +7,7 @@ import { useHud, type HudSheet } from "@/state/hud-store";
 import { useDungeon } from "@/game/dungeon/store";
 import { useFishing } from "@/game/fishing/store";
 import { useEasyJobs } from "@/game/easyjobs/store";
-import { isMountainPosition } from "@/game/mountain/model";
-import { useGame } from "@/state/game-store";
+import { canClaimLogin, useDailyLogin } from "@/game/daily/login";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneShortcut } from "./PhoneShortcut";
 import { PrologShortcut } from "./PrologShortcut";
@@ -28,18 +27,16 @@ const MENUS = {
     { id: "kulakan-book", label: "Buku Mbah" },
   ],
   right: [
-    { id: "explore", label: "Jelajah" },
     { id: "daily-login", label: "Login Harian" },
     { id: "phone", label: "Handphone" },
+    { id: "inventory", label: "Tas" },
   ],
 } as const;
 
 function useCityMenu() {
   const inProlog = useProlog((s) => !!s.data && !s.data.completedAt);
-  const mountain = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
-  const right = MENUS.right.filter(
-    ({ id }) => (!inProlog || id !== "daily-login") && (!mountain || id !== "explore"),
-  );
+  const claimable = useDailyLogin((s) => canClaimLogin(s.status));
+  const right = MENUS.right.filter(({ id }) => id !== "daily-login" || (!inProlog && claimable));
   return { inProlog, right };
 }
 
@@ -136,7 +133,7 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
                     data-hud-control
                     data-side-action={id}
                     onClick={() => press(id)}
-                    aria-label={label}
+                    aria-label={id === "inventory" ? "Tas · Inventory" : label}
                     aria-describedby={id === "beginner-guide" && hint ? hintId : undefined}
                     aria-haspopup="dialog"
                     aria-expanded={sheet === id}
@@ -153,6 +150,7 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
                       <HudMenuArtwork kind={id} />
                     )}
                     {id === "daily-missions" && <MissionDot scope="daily" />}
+                    {id === "inventory" && <MissionDot scope="inventory" />}
                     <span className="mmo-side-label">{label}</span>
                     {id === "beginner-guide" && hint && (
                       <span id={hintId} role="tooltip" className="mmo-guide-hint">

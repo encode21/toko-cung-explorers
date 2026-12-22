@@ -102,10 +102,12 @@ import { blendCarryMount, createCarryBlend, remoteRenderPose } from "@/game/mobi
 import { activePair, passengerPose } from "@/game/mobility/model";
 import { waterAt, shouldSwim, swimVerticalVelocity, SWIM_SPEED } from "@/game/swimming/model";
 import { MIN_SPLASH_DEPTH } from "@/game/swimming/splash-pool";
-import { closeFishing, fishingNow, fishingAction, useFishing } from "@/game/fishing/store";
+import { FishingTackle } from "@/game/fishing/FishingTackle";
+import { fishingSite, fightMs, flightMs } from "@/game/fishing/float";
+import { closeFishing, fishingAction, useFishing } from "@/game/fishing/store";
 import { easyJobAnimation } from "@/game/easyjobs/store";
 import { HeldFish } from "@/game/fishing/HeldFish";
-import { atFishingSpot, catchRevealing } from "@/game/fishing/model";
+import { atFishingSpot, TACKLE_VENDOR } from "@/game/fishing/model";
 import { WALK_SPEED as WALK, RUN_SPEED as RUN, JUMP_SPEED as JUMP } from "./movement";
 import {
   JUMP_ANTICIPATION_SECONDS,
@@ -387,6 +389,7 @@ export function Player() {
   const halteReframe = useRef(false);
   const camDist = useRef(CAM_DIST);
   const focusLift = useRef(0.42);
+  const angling = useFishing((s) => s.open);
   const camPos = useRef(new THREE.Vector3(spawn[0], spawn[1] + 3.4, spawn[2] + CAM_DIST));
   const lookAt = useRef(new THREE.Vector3(...spawn));
   // Reused each frame — avoid `new Vector3` / `.clone()` GC pressure on long mobile sessions.
@@ -1755,10 +1758,8 @@ export function Player() {
       game.overlay === "none" &&
       useChannels.getState().playing
     );
-    if (editorWalk) {
-      const { walkX, walkZ } = useEditView.getState();
-      move.set(walkX, 0, walkZ);
-    }
+    const editorInput = editorWalk ? useEditView.getState() : null;
+    if (editorInput) move.set(editorInput.walkX, 0, editorInput.walkZ);
 
     const manualBoardingInput = move.lengthSq() > 0.01 || useControls.getState().jumpQueued;
 
@@ -1910,14 +1911,15 @@ export function Player() {
       : mouse.active
         ? Math.abs(mouse.throttle)
         : 0;
-    const analog = photoWalk
-      ? Math.min(1, move.length())
-      : move.lengthSq() > 0 && !k.forward && !k.back && !k.left && !k.right
-        ? Math.min(1, dragIntensity)
-        : 1;
-    const running = !photoWalk && (k.run || (touch.active && touch.running));
-    let speed =
-      (running ? RUN : WALK) * (touch.active && touch.running ? 1 : Math.max(0.25, analog));
+    const analog =
+      photoWalk || editorInput
+        ? Math.min(1, move.length())
+        : move.lengthSq() > 0 && !k.forward && !k.back && !k.left && !k.right
+          ? Math.min(1, dragIntensity)
+          : 1;
+    const stickRun = editorInput ? editorInput.walkRun : touch.active && touch.running;
+    const running = !photoWalk && (stickRun || (!editorInput && k.run));
+    let speed = (running ? RUN : WALK) * (stickRun ? 1 : Math.max(0.25, analog));
     const wp = rb.translation();
     const weather = currentWeather();
     const flood = floodSurfaceAt(wp.x, wp.z, weather.flood);
@@ -2201,20 +2203,14 @@ export function Player() {
       }
     }
     const fishing = useFishing.getState();
-    if (
-      fishing.open &&
-      ((fishing.data?.cast?.status === "waiting" && fishingNow() <= fishing.data.cast.expiresAt) ||
-        catchRevealing(fishing.revealStarted, performance.now())) &&
-      !avatarAnimation.current
-    ) {
+    if (fishing.open && !avatarAnimation.current) {
       avatarAnimation.current = "CarryBox";
       stopDanceOnMove();
       if (visual.current) {
-        const diff = Math.atan2(
-          Math.sin(Math.PI - visual.current.rotation.y),
-          Math.cos(Math.PI - visual.current.rotation.y),
-        );
-        visual.current.rotation.y += diff * (1 - Math.exp(-10 * delta));
+        const pos = rb.translation();
+        const turn = fishingSite(pos.x, pos.z).yaw - visual.current.rotation.y;
+        visual.current.rotation.y +=
+          Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-12 * delta));
       }
     }
     if (
@@ -2463,6 +2459,39 @@ export function Player() {
       return;
     }
 
+    if (fishing.open) {
+      const { yaw: heading, distance } = fishingSite(p.x, p.z);
+      const sx = Math.sin(heading),
+        sz = Math.cos(heading);
+      const t = fishing.revealStarted === null ? 0 : performance.now() - fishing.revealStarted;
+      const show = fishing.data?.catch && t > fightMs(fishing.data.catch.tier) + flightMs * 0.55;
+      const follow = 1 - Math.exp(-6 * delta);
+      const wide = Math.max(1, 1.7 / (size.width / size.height));
+      const side = show ? 1.15 : Math.max(4.5, distance * 0.83) * wide;
+      const along = show ? 2.75 * wide : distance * 0.38;
+      camPos.current.lerp(
+        v.focus.set(
+          p.x + sx * along - sz * side,
+          p.y + (show ? 0.66 : 4.7 * wide),
+          p.z + sz * along + sx * side,
+        ),
+        follow,
+      );
+      const aim = show ? 0.27 : distance * 0.52;
+      const shift = show ? -0.79 : 0;
+      lookAt.current.lerp(
+        v.focus.set(
+          p.x + sx * aim - sz * shift,
+          p.y + (show ? 0.1 : -0.66),
+          p.z + sz * aim + sx * shift,
+        ),
+        follow,
+      );
+      camera.position.copy(camPos.current);
+      camera.lookAt(lookAt.current);
+      if (visual.current) visual.current.visible = true;
+      return;
+    }
     const gangScene = useGang.getState();
     const halteCeiling = halteCameraCeiling(
       p,
@@ -2749,14 +2778,22 @@ export function Player() {
     storeEntryCamera.apply(camera, delta);
     showroomEntryCamera.apply(camera, delta);
     const sheet = useHud.getState().sheet;
-    const active = sheet === "grosir";
+    const tackle = sheet === "tackle-shop";
+    const active = sheet === "grosir" || tackle;
     const view = useKioskView.getState();
-    const focused = kioskCamera.update(camera, active, delta, reducedCameraMotion.current, KIOSK, {
-      width: size.width,
-      height: size.height,
-      sceneWidth: view.sceneWidth,
-      sceneHeight: view.sceneHeight,
-    });
+    const focused = kioskCamera.update(
+      camera,
+      active,
+      delta,
+      reducedCameraMotion.current,
+      tackle ? TACKLE_VENDOR : KIOSK,
+      {
+        width: size.width,
+        height: size.height,
+        sceneWidth: tackle ? size.width * 0.585 : view.sceneWidth,
+        sceneHeight: tackle ? size.height : view.sceneHeight,
+      },
+    );
     const [x, , z] = useGame.getState().playerPos;
     const showroomFocused = showroomCatalogCamera.apply(
       camera,
@@ -2789,7 +2826,8 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      {!sailing &&
+      {!angling &&
+        !sailing &&
         !onHorse &&
         !inTransit &&
         !atVehicleSide &&
@@ -2819,6 +2857,7 @@ export function Player() {
         <Flashlight />
         <MountainSummitBoard />
         <HeldFish />
+        {angling && <FishingTackle />}
       </group>
     </RigidBody>
   );

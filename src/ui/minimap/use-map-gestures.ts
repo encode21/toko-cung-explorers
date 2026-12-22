@@ -1,4 +1,5 @@
 import {
+  useState,
   useEffect,
   useCallback,
   useRef,
@@ -23,6 +24,28 @@ type Point = { x: number; y: number };
 type Camera = Pick<MapView, "x" | "z" | "range">;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
+export const REGION_MIN_RANGE = 0.25;
+type MapMode = "city" | "club" | "region";
+
+export function useMapSize(stage: RefObject<HTMLDivElement | null>) {
+  const [size, setSize] = useState({ width: 1, height: 1 });
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const measure = () =>
+      setSize({
+        width: Math.max(1, element.clientWidth),
+        height: Math.max(1, element.clientHeight),
+      });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [stage]);
+
+  return size;
+}
+
 function measure(points: Map<number, Point>) {
   const [a, b] = [...points.values()];
   if (!b) return { ...a!, span: 0 };
@@ -35,9 +58,22 @@ function move(
   from: Point,
   to: Point,
   range: number,
-  edge: number,
-  bounds: typeof city,
+  width: number,
+  height: number,
+  mode: MapMode,
 ): Camera {
+  // Regional artwork fills a normalized frame. At 1x the whole frame fits the stage.
+  if (mode === "region") {
+    const next = clamp(range, REGION_MIN_RANGE, 1);
+    const limit = (1 - next) / 2;
+    return {
+      x: clamp(view.x + (from.x * view.range - to.x * next) / width, -limit, limit),
+      z: clamp(view.z + (from.y * view.range - to.y * next) / height, -limit, limit),
+      range: next,
+    };
+  }
+  const edge = Math.min(width, height);
+  const bounds = mode === "club" ? club : city;
   const next = bounds === club ? CLUB_MAP_RANGE : clamp(range, MIN_RANGE, MAX_RANGE);
   return {
     x: clamp(view.x + (from.x * view.range - to.x * next) / edge, bounds.minX, bounds.maxX),
@@ -49,7 +85,7 @@ function move(
 export function useMapGestures(
   stage: RefObject<HTMLDivElement | null>,
   view: MapView,
-  underground: boolean,
+  mode: MapMode,
   change: (v: Camera) => void,
 ) {
   const camera = useRef<Camera>(view);
@@ -58,7 +94,7 @@ export function useMapGestures(
   const frame = useRef(0);
   const goal = useRef<Camera | null>(null);
   const edge = Math.min(view.width, view.height);
-  const bounds = underground ? club : city;
+  const { width, height } = view;
   const stop = useCallback(() => {
     if (frame.current) cancelAnimationFrame(frame.current);
     frame.current = 0;
@@ -71,11 +107,15 @@ export function useMapGestures(
     },
     [change],
   );
+  // Regional fit and initial focus can change after the first ResizeObserver measurement.
+  useEffect(() => {
+    if (!frame.current) camera.current = { x: view.x, z: view.z, range: view.range };
+  }, [view.x, view.z, view.range]);
   const zoom = useCallback(
     (factor: number, pivot = { x: 0, y: 0 }) => {
-      if (underground || points.current.size) return;
+      if (mode === "club" || points.current.size) return;
       const start = goal.current ?? camera.current;
-      goal.current = move(start, pivot, pivot, start.range * factor, edge, bounds);
+      goal.current = move(start, pivot, pivot, start.range * factor, width, height, mode);
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         commit(goal.current);
         stop();
@@ -109,7 +149,7 @@ export function useMapGestures(
       };
       frame.current = requestAnimationFrame(tick);
     },
-    [underground, edge, bounds, commit, stop],
+    [mode, width, height, commit, stop],
   );
   useEffect(() => {
     const activePoints = points.current;
@@ -142,13 +182,19 @@ export function useMapGestures(
   const end = (event: PointerEvent) => {
     points.current.delete(event.pointerId);
   };
+  const pins = ".world-map-pin, .world-map-lot, .gang-map-house";
   return {
     zoom,
+    focus(x: number, z: number) {
+      stop();
+      const origin = { x: 0, y: 0 };
+      commit(move({ x, z, range: view.range }, origin, origin, view.range, width, height, mode));
+    },
     handlers: {
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
         if (event.button !== 0 || points.current.size >= 2) return;
         const button = (event.target as Element).closest("button");
-        if (button && !button.matches(".world-map-pin, .world-map-lot")) return;
+        if (button && !button.matches(pins)) return;
         stop();
         if (!points.current.size) dragged.current = false;
         points.current.set(event.pointerId, local(event));
@@ -165,17 +211,13 @@ export function useMapGestures(
         points.current.set(event.pointerId, next);
         const to = measure(points.current);
         const ratio = from.span > 8 && to.span > 8 ? from.span / to.span : 1;
-        commit(move(camera.current, from, to, camera.current.range * ratio, edge, bounds));
+        commit(move(camera.current, from, to, camera.current.range * ratio, width, height, mode));
       },
       onPointerUp: end,
       onPointerCancel: end,
       onLostPointerCapture: end,
       onClickCapture(event: MouseEvent) {
-        if (
-          dragged.current &&
-          event.detail &&
-          (event.target as Element).closest(".world-map-pin, .world-map-lot")
-        ) {
+        if (dragged.current && event.detail && (event.target as Element).closest(pins)) {
           event.stopPropagation();
         }
       },

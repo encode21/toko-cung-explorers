@@ -22,11 +22,12 @@ export function VehicleCollectionScreen({
   useGamePanelLock();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  // Keep nested GameModal confirmations in the same portal so Radix doesn't hide them from assistive tech.
   const container =
     typeof document === "undefined"
       ? undefined
-      : (document.querySelector<HTMLElement>(".world-viewport") ??
-        document.querySelector<HTMLElement>("[data-game-ui-root]") ??
+      : (document.querySelector<HTMLElement>("[data-game-ui-root]") ??
+        document.querySelector<HTMLElement>(".world-viewport") ??
         undefined);
 
   return (

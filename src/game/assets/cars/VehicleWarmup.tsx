@@ -241,7 +241,7 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
       useVehicleWarmup.setState(useVehicleWarmup.getInitialState());
     };
   }, []);
-  if (cached === null || !(cached ? vehicles : ready)) return null;
+  if (!vehicles || cached === null || (!cached && !ready)) return null;
   const lanes = cached ? 1 : LANES;
   return pending
     .slice(0, lanes)

@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useRef, useState, lazy, Suspense, type ReactNode } from "react";
 import {
   Check,
@@ -413,22 +414,25 @@ export function WarungDecorTab({ header }: { header: ReactNode }) {
                   }
                   onClick={() => void act()}
                 >
-                  {!owned && <KasMoneyIcon aria-hidden />}
-                  {pending
-                    ? "Menyimpan…"
-                    : lockedLevel
-                      ? `Butuh level ${selected.level}`
-                      : shortCash
-                        ? "Kas belum cukup"
-                        : !owned
-                          ? `Beli · ${rupiah(selected.price)}`
-                          : active
-                            ? selected.slot === "extra"
-                              ? "Lepas hiasan"
-                              : "Terpasang"
-                            : selected.slot === "extra"
-                              ? "Pasang hiasan"
-                              : "Pakai dekorasi"}
+                  {pending ? (
+                    "Menyimpan…"
+                  ) : lockedLevel ? (
+                    `Butuh level ${selected.level}`
+                  ) : shortCash ? (
+                    "Kas belum cukup"
+                  ) : !owned ? (
+                    <PurchaseAmount amount={selected.price} />
+                  ) : active ? (
+                    selected.slot === "extra" ? (
+                      "Lepas hiasan"
+                    ) : (
+                      "Terpasang"
+                    )
+                  ) : selected.slot === "extra" ? (
+                    "Pasang hiasan"
+                  ) : (
+                    "Pakai dekorasi"
+                  )}
                 </button>
                 {slot === "extra" && canPlace && (
                   <button

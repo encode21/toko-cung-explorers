@@ -8,6 +8,7 @@ import { rugPatterns } from "../src/game/home/rug-patterns.ts";
 import { rugParts } from "../src/game/home/rug-parts.ts";
 import { plantModels } from "../src/game/home/plant-models.ts";
 import { lampFixtures } from "../src/game/home/lamp-parts.ts";
+import * as finishes from "../src/game/home/finishes.ts";
 import * as design from "../src/game/home/design.ts";
 import {
   editView,
@@ -222,9 +223,11 @@ function setup(initial = {}) {
     "@/lib/id": { createId },
     "@/services/world/client": { worldRequest, WorldApiError },
     "./design": design,
+    "./finishes": finishes,
+    "./edit-view": { useEditView },
     "./model": model,
   };
-  vm.runInNewContext(code, { exports, Error, require: (id) => modules[id] });
+  vm.runInNewContext(code, { exports, Error, setTimeout, clearTimeout, require: (id) => modules[id] });
   return {
     ...exports,
     read: exports.useHomeDesign.getState,
@@ -236,6 +239,22 @@ function setup(initial = {}) {
     responses,
   };
 }
+
+test("a timed out home request keeps the layout and cannot apply a late reply", async () => {
+  const s = setup();
+  await s.loadHomeDesign();
+  const previous = s.read().placements;
+  const late = Promise.withResolvers();
+  s.responses.push(late.promise);
+  await s.loadHomeDesign(4, 5);
+  assert.equal(s.read().busy, false);
+  assert.equal(s.read().ready, false);
+  assert.ok(s.read().error);
+  late.resolve({ ...s.data, revision: 11 });
+  await late.promise;
+  assert.equal(s.read().revision, 3);
+  assert.equal(s.read().placements, previous);
+});
 
 test("inventory changes only on valid placement, returning an item or undo", async () => {
   const s = setup();
@@ -357,7 +376,7 @@ test("wall previews stay in the cart on valid drags and only the final unowned f
   s.positionPiece({ kind: "floor", x: 0, z: 0 });
   assert.equal(s.commitPiece(), false);
   s.positionPiece({ kind: "wall", wall: "back", along: 0, centerY: 1.4 });
-  s.nextWall();
+  s.positionPiece({ kind: "wall", wall: "right", along: -3.5, centerY: 1.4 });
   assert.equal(s.commitPiece(), true);
   placeFromShop(s, "sage");
   placeFromShop(s, "blue");
@@ -515,6 +534,10 @@ test("save retains a failed draft and retries the same revision before exiting",
     revision: s.data.revision,
     wall: "plaster",
     flooring: "oak",
+    roomFinishes: {
+      loft: { wall: "plaster", flooring: "oak" },
+      west: { wall: "plaster", flooring: "oak" },
+    },
     placements: draft,
   };
   s.responses.push({ ...s.data, placements: draft, revision: s.data.revision + 1 });
@@ -1031,13 +1054,15 @@ test("shop and inventory share table targets, cart removal does not charge or lo
   s.openCatalog("inventory");
   s.previewItem(homeItem("layar24"));
   s.applyHomeItem(homeItem("layar24"));
+  assert.equal(s.read().moving.tableId, table.id, "preview starts on the nearby table");
+  s.nextTable();
+  assert.notEqual(s.read().moving.tableId, table.id);
   s.nextTable();
   assert.equal(s.read().moving.tableId, table.id);
   assert.equal(s.commitPiece(), true);
   assert.equal(inStorage(s.read(), "layar24"), 0);
   s.openCatalog("shop");
   s.previewItem(homeItem("telkantor"));
-  s.nextTable();
   assert.equal(s.read().moving.tableId, table.id);
   assert.equal(s.commitPiece(), true);
   assert.equal(design.homeCart(s.read()).total, 188000);
@@ -1349,4 +1374,110 @@ test("DIY partitions join edge to edge on the floor and keep openings clear", ()
   const right = { ...piece(1.2, 0, 0, "sekatputih"), id: "b" };
   assert.equal(placementIssue(left, 1, [right]), "");
   assert.ok(placementIssue({ ...right, x: 1 }, 1, [left]));
+});
+
+test("catalogue targets the current corner and can move a placed piece without buying it again", async (t) => {
+  const old = useEditView.getState();
+  t.after(() => useEditView.setState(old));
+  const s = setup();
+  await s.loadHomeDesign();
+  s.beginDesign();
+  useEditView.setState({ x: 6.2, z: -4.7, yaw: -Math.PI / 2 });
+  s.openCatalog("shop");
+  s.previewItem(homeItem("kantin"));
+  const chair = s.read().moving;
+  assert.deepEqual([chair.x, chair.z], [6.2, -4.7]);
+  assert.equal(s.commitPiece(), true);
+  s.selectPlacement(chair, "shop");
+  s.movePiece(5, -4);
+  assert.equal(s.commitPiece(), false, "keep the stairs clear while shopping");
+  s.movePiece(6.7, -4);
+  assert.equal(s.commitPiece(), true);
+  assert.equal(s.read().panel, "shop");
+  assert.equal(design.homeCart(s.read()).count, 1);
+  const placed = s.read().placements.find((p) => p.id === chair.id);
+  assert.equal(placed.x, 6.7);
+  const bed = s.read().placements.find((p) => p.itemId === "bed");
+  s.selectPlacement(bed, "shop");
+  s.movePiece(0.4, bed.z);
+  assert.equal(s.commitPiece(), true);
+  assert.equal(s.read().panel, "shop");
+  assert.equal(design.homeCart(s.read()).count, 1);
+  assert.equal(s.read().placements.filter((p) => p.id === bed.id).length, 1);
+  s.previewItem(homeItem("towel"));
+  assert.equal(s.read().moving.wall, "right");
+  assert.equal(s.read().moving.z, -4.7);
+});
+
+test("both sides of loft partitions can be targeted and block selection through plaster", (t) => {
+  const old = useEditView.getState();
+  t.after(() => useEditView.setState(old));
+  useEditView.setState(viewport);
+  for (const [level, wing, sign] of [
+    [4, "west", -1],
+    [5, "east", 1],
+  ]) {
+    for (const [direction, along, plane] of [
+      ["left", -6.6, 5.7 * sign + 0.1],
+      ["right", -6.6, 5.7 * sign - 0.1],
+      ["back", 9 * sign, -4.7],
+      ["front", 9 * sign, -4.9],
+    ]) {
+      const wall = wing + "-" + direction;
+      const mount = design.onWall("towel", 1, level, wall, along, 1.1);
+      assert.equal(placementIssue(mount, level, []), "", wall);
+      assert.ok(placementIssue({ ...mount, floor: 0 }, level, []));
+      assert.ok(placementIssue({ ...mount, rotation: (mount.rotation + 2) % 4 }, level, []));
+      focusItem(mount);
+      const view = editView(level, 1);
+      const point =
+        mount.rotation % 2 ? view.point(plane, along, 1.4) : view.point(along, plane, 1.4);
+      const hit = view.surface(...point);
+      assert.equal(hit?.wall, wall);
+      near(hit.along, along);
+      assert.equal(view.hit(...view.center(mount), [mount]), mount);
+      const hidden = {
+        ...mount,
+        x: mount.rotation % 2 ? 2 * sign * 5.7 - mount.x : mount.x,
+        z: mount.rotation % 2 ? mount.z : -9.6 - mount.z,
+      };
+      assert.equal(view.hit(...view.center(hidden), [hidden]), undefined);
+    }
+  }
+  assert.ok(placementIssue(design.onWall("towel", 1, 4, "east-left", -6.6, 1.1), 4, []));
+  assert.ok(placementIssue(design.onWall("towel", 1, 4, "west-back", -7.4, 1.1), 4, []));
+  assert.ok(placementIssue(design.onWall("towel", 1, 4, "west-back", -9, 2), 4, []));
+  const rack = suggestPlacement("towel", 1, 4, [], spawn, 0, {
+    x: -4.9,
+    z: -6.7,
+    yaw: Math.PI / 2,
+  });
+  assert.equal(rack.wall, "west-left");
+});
+
+test("finishes preview independently, unlock once per motif and undo by room", async () => {
+  const s = setup({ level: 5 });
+  await s.loadHomeDesign();
+  s.beginDesign();
+  placeFromShop(s, "vinylpath");
+  s.selectFinishRoom("west");
+  s.previewItem(homeItem("vinylpuzzle"));
+  assert.equal(s.read().roomFinishes.west.flooring, "oak");
+  s.applyShopFinish();
+  placeFromShop(s, "sage");
+  s.selectFinishRoom("east");
+  placeFromShop(s, "vinylpuzzle");
+  assert.equal(design.homeCart(s.read()).total, 345000);
+  assert.equal(s.read().roomFinishes.loft.flooring, "oak");
+  assert.equal(s.read().roomFinishes.west.wall, "sage");
+  assert.equal(s.read().roomFinishes.east.wall, "plaster");
+  s.removeFromCart("vinylpuzzle");
+  assert.equal(s.read().roomFinishes.west.flooring, "oak");
+  assert.equal(s.read().roomFinishes.east.flooring, "oak");
+  assert.equal(s.read().flooring, "vinylpath");
+  s.undoDesign();
+  assert.equal(s.read().roomFinishes.east.flooring, "vinylpuzzle");
+  s.stopDesign();
+  assert.equal(s.read().roomFinishes.west.wall, "plaster");
+  assert.equal(s.read().flooring, "oak");
 });

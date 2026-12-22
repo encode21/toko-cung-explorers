@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, LockKeyhole, ShoppingBasket, Trash2 } from "lucide-react";
 import { canFundWholesale } from "@/game/gang/economy";
@@ -165,10 +166,17 @@ export function GrosirDrawer() {
               <button
                 type="button"
                 className="grosir-primary"
+                aria-label={payChoice ? "Pilih pengiriman" : `Lanjut bayar · ${rupiah(total)}`}
                 disabled={busy || !canPay || payChoice}
                 onClick={() => void payBasket()}
               >
-                {busy ? "Memproses…" : payChoice ? "Pilih pengiriman" : "Lanjut bayar"}
+                {busy ? (
+                  "Memproses…"
+                ) : payChoice ? (
+                  "Pilih pengiriman"
+                ) : (
+                  <PurchaseAmount amount={total} />
+                )}
               </button>
             ) : (
               <button
@@ -294,6 +302,7 @@ export function GrosirDrawer() {
                 {payChoice && count > 0 && (
                   <div className="grosir-delivery" aria-label="Cara menerima barang">
                     <h4>Dikirim atau bawa sendiri?</h4>
+                    <p>Antar · Ongkir {rupiah(deliveryFee(total))}</p>
                     <button
                       type="button"
                       className="grosir-primary"
@@ -302,18 +311,20 @@ export function GrosirDrawer() {
                         !canPay ||
                         !canFundWholesale(w.cash, credit, total, deliveryFee(total))
                       }
+                      aria-label={`Antar · ${rupiah(total + deliveryFee(total))}`}
                       onClick={() => void checkout("antar")}
                     >
-                      Antar · {rupiah(total + deliveryFee(total))}
+                      <PurchaseAmount amount={total + deliveryFee(total)} />
                     </button>
-                    <p>Termasuk ongkir {rupiah(deliveryFee(total))}</p>
+                    <p>Bawa sendiri</p>
                     <button
                       type="button"
                       className="grosir-secondary"
                       disabled={busy || !canPay}
+                      aria-label={`Bawa sendiri · ${rupiah(total)}`}
                       onClick={() => void checkout("ambil")}
                     >
-                      Bawa sendiri · {rupiah(total)}
+                      <PurchaseAmount amount={total} />
                     </button>
                   </div>
                 )}

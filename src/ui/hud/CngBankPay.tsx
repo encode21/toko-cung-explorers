@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -267,7 +268,7 @@ export function CngBankPay() {
 
       {step === "pin" && (
         <section className="cngpay-section cngpay-center">
-          <h3>Masukkan PIN simulasi</h3>
+          <h3>PIN simulasi (opsional)</h3>
           <div
             className="cngpay-dots"
             role="status"
@@ -296,10 +297,11 @@ export function CngBankPay() {
           <button
             type="button"
             className="cngpay-action"
+            aria-label={`Bayar tanpa PIN · ${rupiah(total)}`}
             disabled={busy || paying}
             onClick={() => void submit()}
           >
-            Bayar tanpa PIN
+            <PurchaseAmount amount={total} />
           </button>
         </section>
       )}

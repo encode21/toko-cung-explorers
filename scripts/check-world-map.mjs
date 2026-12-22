@@ -22,6 +22,7 @@ const GameModal = () => null;
 const GameButton = () => null;
 const mocks = {
   "react/jsx-runtime": jsx,
+  "@/game/social/community": { useCommunity: store(() => ({ ride: null })) },
   "@/game/mobility/store": { useMobility: store(() => ({ vehicles: [] })) },
   "@/game/missions/runtime": { missionInteraction: () => null },
   "@/game/missions/store": { useMissions: store(() => ({ session: { active: null } })) },
@@ -209,7 +210,9 @@ for (const center of [
   values[3] = center;
   const moved = render();
   for (const spot of MAP_DESTINATIONS.filter((p) => !p.interior)) {
-    const pin = moved.find((n) => n.type === "button" && n.key === spot.id);
+    const pin = moved.find(
+      (n) => n.props?.className?.includes("world-map-pin") && n.key === spot.id,
+    );
     const x = spot.marker?.[0] ?? spot.position[0];
     const z = spot.marker?.[1] ?? spot.position[2];
     assert(pin, `Map pin exists: ${spot.id}`);
@@ -225,6 +228,14 @@ assert.deepEqual(calls, [], "Opening a POI does not teleport, accept a quest or 
 reset("map-store");
 tree = render();
 assert(tree.some((n) => n.type === GameModal && n.props.title === "Toko Cung"));
+const { mapPalette, MAP_PALETTE, DRIVE_PALETTE } = load("src/ui/minimap/map-palette.ts");
+const maps = tree.filter((n) => n.type === mocks["./Minimap"].Minimap);
+assert.equal(maps.length, 2, "Both the city and its POI preview are mounted");
+for (const { props } of maps) {
+  assert(props.detailed && props.terrainOnly);
+  assert.equal(mapPalette(!!props.navigation), MAP_PALETTE, "Use the walking minimap palette");
+}
+assert.equal(mapPalette(true), DRIVE_PALETTE);
 tree.find((n) => n.props?.className === "world-map-navigate").props.onClick();
 assert.deepEqual(
   calls.filter(([k]) => k !== "toast"),
@@ -335,7 +346,7 @@ tree = renderLocations();
 const destinations = tree.filter((n) => n.props?.["data-world-location"]);
 assert.deepEqual(
   destinations.map((n) => n.props["data-world-location"]),
-  ["city", "kampung", "mountain", "bromo", "mandalika"],
+  ["city", "kampung", "mountain", "bromo", "mandalika", "bandara"],
 );
 assert(
   tree.some((n) => n.type === WorldMap),
@@ -349,6 +360,7 @@ assert.deepEqual(updates, [
   [0, "mountain"],
   [0, "bromo"],
   [0, "mandalika"],
+  [0, "bandara"],
 ]);
 assert.deepEqual(calls, [], "Selecting a world region only opens detail; no teleport or guidance");
 const guideButton = tree.find((n) => n.props?.className === "location-map-helipad");
@@ -371,14 +383,25 @@ unavailable.props.onClick();
 assert.deepEqual(calls, [], "World guidance respects an active Principal run");
 reset();
 const dock = load("src/game/mandalika/model.ts").MANDALIKA_DOCK;
-const toPier = renderLocations("mandalika").find(n => n.type === GameButton);
+const circuitPreview = renderLocations("mandalika");
+const toggle = circuitPreview.find((n) => n.props?.className === "game-map-legend-toggle");
+assert.equal(toggle.props["aria-expanded"], false);
+toggle.props.onClick();
+const [openIndex, openValue] = updates.at(-1);
+values[openIndex] = openValue;
+hookIndex = 0;
+const toPier = nodes(WorldLocations()).find((n) => n.type === GameButton);
 toPier.props.onClick();
-assert.deepEqual(calls, [["muted",false],["waypoint","venue-yacht"],["sheet",null]]);
+assert.deepEqual(calls, [
+  ["muted", false],
+  ["waypoint", "venue-yacht"],
+  ["sheet", null],
+]);
 reset();
 game.playerPos = [...dock.spawn];
 tree = renderLocations();
-assert(tree.some(n => n.props?.["data-map-view"] === "mandalika"));
-assert(!tree.some(n => n.props?.className === "location-map-helipad"));
+assert(tree.some((n) => n.props?.["data-map-view"] === "mandalika"));
+assert(!tree.some((n) => n.props?.className === "location-map-helipad"));
 assert.deepEqual(calls, []);
 reset();
 game.playerPos = [...MOUNTAIN_HELIPAD.spawn];
@@ -401,7 +424,12 @@ assert(
 reset();
 gang = {
   inside: 1,
-  data: { gang: 1, houses: [], text: { gang: "Kampung :gang" } },
+  data: {
+    gang: 1,
+    houses: [],
+    layout: { origin: [0, 0, 0], house_spacing: 24 },
+    text: { gang: "Kampung :gang" },
+  },
 };
 tree = renderLocations();
 const kampungCurrent = tree.find((n) => n.props?.["data-world-location"] === "kampung");
@@ -409,7 +437,7 @@ const cityCurrent = tree.find((n) => n.props?.["data-world-location"] === "city"
 assert(kampungCurrent.props["aria-current"] === "location", "Kampung is marked as current");
 assert(!cityCurrent.props["aria-current"], "City is not marked inside Kampung");
 console.log(
-  "PASS: five world locations, correct current region, local details, physical guidance, no map teleport",
+  "PASS: six world locations, correct current region, local details, physical guidance, no map teleport",
 );
 
 reset("map-store");
@@ -422,4 +450,71 @@ assert.deepEqual(
   calls,
   [],
   "City POIs cannot set a walking route across the sea from the mountain",
+);
+
+// Live map markers share the same projection and never cross rooms, realms or gang instances.
+const { regionAt, inMapArea } = load("src/ui/minimap/map-region.ts");
+const { MapPlayers, MapPlayerList } = load("src/ui/minimap/MapPlayers.tsx");
+const { gangPlan } = load("src/ui/minimap/gang-plan.ts");
+const street = gangPlan({
+  houses: Array(10),
+  layout: { origin: [6000, 0, 3000], house_spacing: 24, house_offset: 18 },
+});
+assert.deepEqual(street.project(6000, 3010), [50, street.py(10)]);
+assert.deepEqual(street.project(6018, 3034), [street.px(18), street.py(34)]);
+const areas = [
+  ["city", 100, 80],
+  ["mountain", 1040, 157],
+  ["bromo", -6600, -1755],
+  ["mandalika", -4610, 5673],
+  [1, 6000, 3051],
+];
+for (const [area, x, z] of areas) {
+  reset();
+  game.playerPos = [x, 1, z];
+  const pose = { x: x + 4, y: 1, z: z + 3, gangId: typeof area === "number" ? area : null };
+  if (typeof area === "string") assert.equal(regionAt(x, z), area);
+  for (const [other] of areas) assert.equal(inMapArea(other, pose), other === area);
+  assert(!inMapArea(area, { ...pose, x: NaN }));
+  assert(!inMapArea(area, { ...pose, gangId: 2 }));
+  remoteStates.set("self", pose);
+  remoteStates.set("unknown", pose);
+  remoteStates.set("bob", pose);
+  remoteStates.set("club", { ...pose, gangId: 2 });
+  const markers = () =>
+    nodes(MapPlayers({ area, project: (x, z) => ({ x, y: z }) })).filter(
+      (n) => n.props?.role === "img",
+    );
+  const pins = markers();
+  assert.deepEqual(
+    pins.map((n) => n.props["aria-label"]),
+    ["Pemain: Budi", "Lokasimu"],
+  );
+  assert.deepEqual(
+    pins.map((n) => n.props.style),
+    [
+      { left: x + 4, top: z + 3 },
+      { left: x, top: z },
+    ],
+  );
+  assert.equal(nodes(MapPlayerList({ area })).filter((n) => n.type === "li").length, 1);
+  pose.x += 8;
+  assert.equal(markers()[0].props.style.left, x + 12);
+  remoteStates.delete("bob");
+  assert.equal(markers().length, 1);
+  assert.equal(nodes(MapPlayerList({ area })).filter((n) => n.type === "li").length, 0);
+}
+const homePin = nodes(
+  MapPlayers({ area: null, entrance: [5990, 1, 3010], project: (x, z) => ({ x, y: z }) }),
+).find((n) => n.props?.["aria-label"] === "Lokasimu");
+assert.deepEqual(homePin.props.style, { left: 5990, top: 3010 });
+assert.equal(regionAt(3000, -3000), "bandara");
+assert(!inMapArea("city", { x: 3000, y: 0, z: -3000 }));
+assert(inMapArea("underground", { x: 0, y: -14, z: 12 }));
+assert.equal(
+  MapPlayers({ area: null, project: () => assert.fail("Inactive map projected a marker") }),
+  null,
+);
+console.log(
+  "PASS: shared world map markers, position updates, departures, player lists and gang isolation",
 );

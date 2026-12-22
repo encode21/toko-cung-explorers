@@ -26,6 +26,7 @@ import { TruckHud } from "./TruckHud";
 import { MissionNotifications } from "./MissionNotifications";
 import { ContextActionButton } from "./ContextActionButton";
 import { MobilityHud } from "./MobilityHud";
+import { useFishing } from "@/game/fishing/store";
 import { FishingHud } from "./FishingHud";
 import { EasyJobsHud } from "./EasyJobsHud";
 import { PasarHud } from "./PasarHud";
@@ -115,6 +116,7 @@ export function Hud() {
     if (overlay !== "none" || talking) setSheet(null);
   }, [overlay, talking, setSheet]);
 
+  const fishing = useFishing((s) => s.open);
   const playing = overlay === "none" && !talking;
 
   return (
@@ -128,9 +130,11 @@ export function Hud() {
       <PhoneWorldNotices />
       <div
         className="mmo-hud pointer-events-none absolute inset-0 z-20 select-none"
+        data-angling={(fishing && !sheet && playing) || undefined}
         data-touch={touch}
         data-dungeon={dungeon || undefined}
       >
+        {!visiting && !inWarung && <FishingHud />}
         <AmbientMusic />
         <VenueHud />
         <MonasLift />
@@ -154,7 +158,10 @@ export function Hud() {
         <div
           className="mmo-topbar"
           style={{
-            display: visiting || driving || sheet === "camera" || inWarung ? "none" : undefined,
+            display:
+              visiting || driving || sheet === "camera" || sheet === "tackle-shop" || inWarung
+                ? "none"
+                : undefined,
           }}
         >
           <div className="mmo-player-cluster">
@@ -181,6 +188,7 @@ export function Hud() {
                         data-hud-control
                         onClick={() => setSheet("map")}
                         aria-label="Perbesar peta"
+                        aria-keyshortcuts="M"
                         className="mmo-minimap pointer-events-auto shrink-0"
                       >
                         <Minimap size={72} range={64} round />
@@ -205,7 +213,6 @@ export function Hud() {
           aria-hidden={inWarung || undefined}
         >
           <MountainHud />
-          <FishingHud />
           <EasyJobsHud />
           <PasarHud />
           <KebunRuntime />
@@ -244,9 +251,12 @@ export function Hud() {
         )}
         {sheet !== "camera" && <PerformanceDiagnostics />}
         {playing && <HudSheetHost />}
-        {playing && sheet !== "camera" && !inWarung && !visiting && !driving && (
-          <ActionDock inHome={inHome} />
-        )}
+        {playing &&
+          sheet !== "tackle-shop" &&
+          sheet !== "camera" &&
+          !inWarung &&
+          !visiting &&
+          !driving && <ActionDock inHome={inHome} />}
       </div>
     </>
   );

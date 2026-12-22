@@ -1,7 +1,23 @@
+import { coastalSpot } from "./coast.ts";
 import { beachApproach } from "../swimming/model.ts";
 import type { TimingTarget } from "../timing-ring.ts";
 export const FISHING_SPOT: [number, number, number] = [-564, 0.2, -66];
 export const FISHING_ENTRANCE: [number, number, number] = [-534, 0, -47];
+export const TACKLE_COUNTER: [number, number, number] = [-559, 0.2, -44.8];
+export const TACKLE_VENDOR = { position: [-559, 0.77, -42.6], yaw: Math.PI };
+const finishes: Record<string, [string, string]> = {
+  bamboo: ["#e2a146", "#ef462d"],
+  river: ["#337ac1", "#f24436"],
+  coral: ["#f95c51", "#ff9940"],
+  duck: ["#e93a68", "#ffce25"],
+  lagoon: ["#13b4aa", "#f86999"],
+  sailfish: ["#2362ca", "#16d8ec"],
+  aurora: ["#9c55ed", "#5df2d0"],
+  sun: ["#ffad23", "#f15123"],
+};
+export function rodFinish(id: string) {
+  return finishes[id] ?? finishes["bamboo"]!;
+}
 export const FISHING_DROPOFF_RADIUS = 7;
 export const FISHING_RADIUS = 2.4;
 export const FISHING_DESTINATION = {
@@ -19,10 +35,16 @@ export const TIER_COLORS: Record<FishTier, string> = {
   Legendary: "#b77c19",
 };
 export interface FishingRod {
+  rareChance?: number;
+  rareBonus?: number;
+  tier?: FishTier;
   id: string;
   name: string;
   detail: string;
   window: number;
+}
+export function rareOdds(rod: FishingRod) {
+  return rod.rareChance == null ? "" : "Ikan Rare " + rod.rareChance + "%";
 }
 export interface Fish {
   id: string;
@@ -32,9 +54,19 @@ export interface Fish {
   maxCm: number;
 }
 export interface FishCatch {
+  proof?: string;
   fishId: string;
   tier: FishTier;
   sizeCm: number;
+}
+export interface BagFish extends FishCatch {
+  id: string;
+  favorite: boolean;
+  caughtAt: number;
+  proof: string;
+}
+export interface FishingInventory extends FishingSnapshot {
+  inventory: BagFish[];
 }
 export interface FishTrophy {
   fishId: string;
@@ -45,6 +77,7 @@ export interface FishingCast extends TimingTarget {
   id: string;
   rodId: string;
   status: "waiting" | "caught" | "missed" | "cancelled";
+  shadow?: { tier: FishTier; sizeCm: number; taps: number; startAt: number };
   biteAt: number;
   step: number;
 }
@@ -64,10 +97,12 @@ let extraSpot: [number, number, number] | null = null;
 export const setFishingExtraSpot = (p: [number, number, number] | null) => void (extraSpot = p);
 export const fishingExtraSpot = () => extraSpot;
 export function atFishingSpot(p: readonly number[]) {
-  return [FISHING_SPOT, extraSpot].some(
-    (s) =>
-      s && Math.hypot(p[0]! - s[0], p[2]! - s[2]) <= FISHING_RADIUS && Math.abs(p[1]! - 1.03) < 1.1,
-  );
+  if (extraSpot)
+    return (
+      Math.hypot(p[0]! - extraSpot[0], p[2]! - extraSpot[2]) <= FISHING_RADIUS &&
+      Math.abs(p[1]! - 1.03) < 1.1
+    );
+  return !!coastalSpot(p);
 }
 export function fishingPhase(cast: FishingCast | null, now: number) {
   if (!cast) return "ready";

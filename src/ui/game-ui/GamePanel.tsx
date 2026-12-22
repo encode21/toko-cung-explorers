@@ -134,9 +134,13 @@ export function GameModal({
           onOpenAutoFocus={(event) => {
             returnFocusRef.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            // Do not summon the mobile keyboard merely by opening a panel.
+            // Focus the close control unless a shortcut explicitly requests a field.
             event.preventDefault();
-            contentRef.current?.querySelector<HTMLElement>("[data-game-close]")?.focus();
+            const panel = contentRef.current;
+            (
+              panel?.querySelector<HTMLElement>("[data-game-initial-focus]") ??
+              panel?.querySelector<HTMLElement>("[data-game-close]")
+            )?.focus({ preventScroll: true });
           }}
         >
           <header className="game-panel-header">

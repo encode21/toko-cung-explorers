@@ -1,21 +1,28 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { inMandalika } from "@/game/mandalika/model";
-import { useMapGestures, MIN_RANGE, MAX_RANGE, CLUB_MAP_RANGE } from "./use-map-gestures";
+import {
+  useMapSize,
+  useMapGestures,
+  MIN_RANGE,
+  MAX_RANGE,
+  CLUB_MAP_RANGE,
+} from "./use-map-gestures";
 import { GangMap } from "@/game/gang/GangMap";
 import { useGang, useGangMap } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
-import * as Tabs from "@radix-ui/react-tabs";
+import { MapDrawer, MapKey, MapSearch, MapToggle, MapZoom } from "./MapControls";
+import { MapPlayers } from "./MapPlayers";
+import { inMapArea } from "./map-region";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { populationForQuality } from "@/game/npc/population";
 import { npcAppearance } from "@/ui/dialogue/npc-appearance";
 import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
 import { useClub } from "@/game/club/store";
 import { useDungeon } from "@/game/dungeon/store";
-import { useNet } from "@/net/net-store";
-import { playerId, remoteStates } from "@/net/useWorldChannel";
 import {
   MAP_DESTINATIONS,
   mapDestination,
@@ -49,6 +56,10 @@ const CITY_PINS = new Set([
   "venue-monas",
   "venue-gbk",
 ]);
+const OVERVIEW_LABELS: Partial<Record<MapSpot["id"], string>> = {
+  "venue-gbk": "GBK",
+  "venue-ragunan": "Ragunan",
+};
 const SOUTH_PINS = new Set(["venue-pancoran", "venue-semanggi", "gang-gate"]);
 const PREVIEW_RANGE: Partial<Record<MapSpot["id"], number>> = {
   "venue-semanggi": 340,
@@ -88,7 +99,8 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     usePlaceStamps((s) => s.offered),
   );
   useEffect(() => void loadPlaceStamps(), []);
-  const [size, setSize] = useState({ width: 1, height: 1 });
+  const stage = useRef<HTMLDivElement>(null);
+  const size = useMapSize(stage);
 
   const [center, setCenter] = useState<{ x: number; z: number; range?: number } | null>(() => {
     const [x, , z] = useGame.getState().playerPos;
@@ -106,37 +118,22 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const myWarung = useWarung((s) => s.data?.warung ?? null);
   const warungBusy = useWarung((s) => s.busy);
   useEffect(() => useMapFocus.setState({ lots: false }), []);
-  const stage = useRef<HTMLDivElement>(null);
   const playerPos = useGame((s) => s.playerPos);
   const waypoint = useGame((s) => s.waypoint);
   const underground = useClub((s) => s.inside && !s.outdoor);
   const dungeon = useDungeon((s) => s.data?.instance);
-  const roster = useNet((s) => s.roster);
+  const insideGang = useGang((s) => s.inside);
+  const [x, y, z] = playerPos;
+  const area = underground
+    ? "underground"
+    : inMapArea("city", { x, y, z, gangId: insideGang })
+      ? "city"
+      : null;
   const questTarget = useWorldGuidanceTarget(true);
   const [search, setSearch] = useState("");
-  const [, refresh] = useState(0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => refresh((n) => n + 1), 500);
-    return () => window.clearInterval(timer);
-  }, []);
-  useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const measure = () =>
-      setSize({
-        width: Math.max(1, element.clientWidth),
-        height: Math.max(1, element.clientHeight),
-      });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
   const range = underground ? CLUB_MAP_RANGE : (center?.range ?? 240);
   const view = { ...size, range, x: center?.x ?? 0, z: center?.z ?? (underground ? 0 : 8) };
-  const gestures = useMapGestures(stage, view, underground, setCenter);
+  const gestures = useMapGestures(stage, view, underground ? "club" : "city", setCenter);
   const pixelsPerMeter = Math.min(size.width, size.height) / range;
   const compact = range > 390;
   const project = (x: number, z: number) => projectMapPoint(x, z, view);
@@ -180,25 +177,6 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
       ...s,
       ...project(s.marker?.[0] ?? s.position[0], s.marker?.[1] ?? s.position[2]),
     }));
-  const people = roster.flatMap((person) => {
-    const p = remoteStates.get(person.id);
-    if (
-      person.id === playerId ||
-      !p ||
-      p.y < -5 !== underground ||
-      isMountainPosition(p.x, p.z) ||
-      inMandalika(p.x, p.z) ||
-      ![p.x, p.z].every(Number.isFinite)
-    )
-      return [];
-    return [
-      {
-        ...person,
-        ...project(p.x, p.z),
-        distance: Math.hypot(p.x - playerPos[0], p.z - playerPos[2]),
-      },
-    ];
-  });
   const lotPins =
     showLots && !underground
       ? WARUNG_LOTS.map((lot, i) => ({
@@ -220,7 +198,6 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     compact,
   );
   const lotSel = selectedLot === null ? null : (lotPins.find((l) => l.lot === selectedLot) ?? null);
-  const me = project(playerPos[0], playerPos[2]);
   const mountain = isMountainPosition(playerPos[0], playerPos[2]);
   const mandalika = inMandalika(playerPos[0], playerPos[2]);
   const blocked = mandalika || mountain || (!!dungeon && selected?.id !== "active-quest");
@@ -235,95 +212,56 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
 
   return (
     <div className="game-world-map world-map" data-legend-open={legendOpen}>
-      {!underground}
-      {legendOpen && (
-        <aside
-          id="world-map-locations"
-          className="game-map-drawer world-map-drawer"
-          aria-label="Legenda peta"
-        >
-          <Tabs.Root defaultValue="region" className="game-map-tabs">
-            <Tabs.List className="game-map-tablist" aria-label="Informasi peta">
-              <Tabs.Trigger value="region">Informasi Wilayah</Tabs.Trigger>
-              <Tabs.Trigger value="residents">Penduduk</Tabs.Trigger>
-              <Tabs.Trigger value="players">Pemain di Sekitar</Tabs.Trigger>
-            </Tabs.List>
-            <Tabs.Content value="region" className="world-map-tab-content">
-              <h3>{underground ? "Cung Underground" : "Jelajahi kota"}</h3>
-              <p className="world-map-caption">Pilih lokasi untuk melihat detailnya.</p>
-              <div className="world-map-key">
-                <span>
-                  <i className="world-map-green-dot" /> Pemain
-                </span>
-                <span>
-                  <b>!</b> Quest
-                </span>
-              </div>
-              <nav aria-label="Daftar lokasi">
-                <input
-                  aria-label="Cari lokasi"
-                  type="search"
-                  placeholder="Cari lokasi"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                {spots
-                  .filter((s) => s.label.toLowerCase().includes(search.trim().toLowerCase()))
-                  .map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSelectedId(s.id)}
-                      className="world-map-location"
-                    >
-                      <span className={`world-map-disc ${s.icon === "quest" ? "is-quest" : ""}`}>
-                        <MapPoiIcon kind={s.icon} />
-                      </span>
-                      <span>{s.label}</span>
-                      <ChevronRight aria-hidden="true" />
-                    </button>
-                  ))}
-              </nav>
-            </Tabs.Content>
-            <Tabs.Content value="residents" className="world-map-tab-content">
-              <h3>Penduduk kota</h3>
-              <ul className="world-map-people">
-                {populationForQuality(LOW_QUALITY).map((p) => {
-                  const [name, ...details] = p.label.split(" · ");
-                  return (
-                    <li key={p.id} className="world-map-resident">
-                      <AvatarPortrait
-                        avatar={npcAppearance(p.id, p.avatarId)}
-                        size="sm"
-                        label={`Potret ${name}`}
-                      />
-                      <span className="world-map-resident-copy">
-                        <strong>{name}</strong>
-                        {details.length > 0 && <small>{details.join(" · ")}</small>}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Tabs.Content>
-            <Tabs.Content value="players" className="world-map-tab-content">
-              <h3>Pemain di area ini</h3>
-              {!people.length && (
-                <p className="world-map-caption">Belum ada pemain lain di area ini.</p>
-              )}
-              <ul className="world-map-people">
-                {people.map((p) => (
-                  <li key={p.id}>
-                    <i className="world-map-green-dot" />
-                    <span>{p.name}</span>
-                    <small>{Math.round(p.distance)} m</small>
+      <MapDrawer
+        open={legendOpen}
+        area={area}
+        residents={
+          <>
+            <h3>Penduduk kota</h3>
+            <ul className="world-map-people">
+              {populationForQuality(LOW_QUALITY).map((p) => {
+                const [name, ...details] = p.label.split(" · ");
+                return (
+                  <li key={p.id} className="world-map-resident">
+                    <AvatarPortrait
+                      avatar={npcAppearance(p.id, p.avatarId)}
+                      size="sm"
+                      label={`Potret ${name}`}
+                    />
+                    <span className="world-map-resident-copy">
+                      <strong>{name}</strong>
+                      {details.length > 0 && <small>{details.join(" · ")}</small>}
+                    </span>
                   </li>
-                ))}
-              </ul>
-            </Tabs.Content>
-          </Tabs.Root>
-        </aside>
-      )}
+                );
+              })}
+            </ul>
+          </>
+        }
+      >
+        <h3>{underground ? "Cung Underground" : "Jelajahi kota"}</h3>
+        <p className="world-map-caption">Pilih lokasi untuk melihat detailnya.</p>
+        <MapKey quest />
+        <nav aria-label="Daftar lokasi">
+          <MapSearch value={search} onChange={setSearch} />
+          {spots
+            .filter((s) => s.label.toLowerCase().includes(search.trim().toLowerCase()))
+            .map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedId(s.id)}
+                className="world-map-location"
+              >
+                <span className={`world-map-disc ${s.icon === "quest" ? "is-quest" : ""}`}>
+                  <MapPoiIcon kind={s.icon} />
+                </span>
+                <span>{s.label}</span>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            ))}
+        </nav>
+      </MapDrawer>
       <div
         ref={stage}
         className="game-map-stage world-map-stage"
@@ -358,7 +296,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
               <MapPoiIcon kind={p.icon} />
             </span>
             <span className="world-map-pin-label" data-hidden={!labelled.has(p.id) || undefined}>
-              {p.label}
+              {compact ? (OVERVIEW_LABELS[p.id] ?? p.label) : p.label}
             </span>
           </button>
         ))}
@@ -387,52 +325,10 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             )}
           </button>
         ))}
-        {people.map((p) => (
-          <span
-            key={p.id}
-            className="world-map-remote world-map-green-dot"
-            style={{ left: p.x, top: p.y }}
-            role="img"
-            aria-label={`Pemain: ${p.name}`}
-            title={p.name}
-          />
-        ))}
-        <span
-          className="world-map-self"
-          style={{ left: me.x, top: me.y }}
-          role="img"
-          aria-label="Lokasimu"
-        >
-          <MapPoiIcon kind="player" />
-        </span>
-        <button
-          type="button"
-          className="game-map-legend-toggle"
-          aria-label={legendOpen ? "Tutup legenda peta" : "Buka legenda peta"}
-          aria-expanded={legendOpen}
-          aria-controls="world-map-locations"
-          onClick={() => setLegendOpen((open) => !open)}
-        >
-          {legendOpen ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
-        </button>
+        <MapPlayers area={area} project={project} />
+        <MapToggle open={legendOpen} onToggle={() => setLegendOpen((open) => !open)} />
         {!underground && (
-          <div className="world-map-tools">
-            <button
-              type="button"
-              aria-label="Perbesar peta"
-              disabled={range <= MIN_RANGE}
-              onClick={() => gestures.zoom(1 / 1.25)}
-            >
-              +
-            </button>
-            <button
-              type="button"
-              aria-label="Perkecil peta"
-              disabled={range >= MAX_RANGE}
-              onClick={() => gestures.zoom(1.25)}
-            >
-              −
-            </button>
+          <MapZoom range={range} min={MIN_RANGE} max={MAX_RANGE} zoom={gestures.zoom}>
             <button
               type="button"
               className="world-map-tools-lots"
@@ -441,7 +337,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             >
               Kavling
             </button>
-          </div>
+          </MapZoom>
         )}
         <p className="world-map-hint">Geser peta · Ketuk lokasi</p>
       </div>
@@ -466,17 +362,19 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             if (!myWarung)
               return (
                 <GameButton
+                  aria-label={o.price ? `Buka warung di sini · ${rupiah(o.price)}` : undefined}
                   onClick={() => {
                     useWarung.setState({ openLot: o.lot });
                     openWarungPanel("home");
                   }}
                 >
-                  Buka warung di sini · {o.price ? rupiah(o.price) : "Gratis"}
+                  {o.price ? <PurchaseAmount amount={o.price} /> : "Buka warung di sini · Gratis"}
                 </GameButton>
               );
             return (
               <>
                 <GameButton
+                  aria-label={o.price ? `Pindah ke sini · ${rupiah(o.price)}` : undefined}
                   disabled={warungBusy || myWarung.cash < o.price}
                   onClick={() =>
                     void warungCommand("move_lot", { lot: o.lot }).then(
@@ -484,9 +382,13 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
                     )
                   }
                 >
-                  {myWarung.cash < o.price
-                    ? `Kas kurang (${rupiah(o.price)})`
-                    : `Pindah ke sini · ${o.price ? rupiah(o.price) : "Gratis"}`}
+                  {myWarung.cash < o.price ? (
+                    `Kas kurang (${rupiah(o.price)})`
+                  ) : o.price ? (
+                    <PurchaseAmount amount={o.price} />
+                  ) : (
+                    "Pindah ke sini · Gratis"
+                  )}
                 </GameButton>
                 <p className="world-map-caption">
                   Kavling lama dilepas tanpa uang kembali. Butuh level pemain {o.level}.

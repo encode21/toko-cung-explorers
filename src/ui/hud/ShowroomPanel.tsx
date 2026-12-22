@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Box, Camera, CarFront, Check } from "lucide-react";
 import { useGarasi } from "@/game/garasi/store";
@@ -19,8 +20,8 @@ import { rupiah } from "@/game/warung/model";
 import { createId } from "@/lib/id";
 import { useHud } from "@/state/hud-store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
-import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { HudBalance } from "./HudBalance";
+import { PurchaseConfirmation } from "./PurchaseConfirmation";
 import { ShowroomGearCatalog, type ShowroomGearKind } from "./ShowroomGearCatalog";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
@@ -36,6 +37,7 @@ type Purchase = {
   name: string;
   price: number;
   requestId: string;
+  image: string | undefined;
 };
 
 export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
@@ -43,7 +45,13 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
   const [quoteState, setQuoteState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [order, setOrder] = useState<Purchase | null>(null);
   const [buying, setBuying] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [purchaseError, setPurchaseError] = useState("");
+  const [receipt, setReceipt] = useState("");
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = window.setTimeout(() => setReceipt(""), 2500);
+    return () => window.clearTimeout(timer);
+  }, [receipt]);
   const [orbitVehicle, setOrbitVehicle] = useState<string | null>(null);
   const [compact, setCompact] = useState(false);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
@@ -71,6 +79,20 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
   const canPay = (price: number) =>
     Boolean(quote?.garasi.hasWarung && cash != null && cash >= price);
   const pending = buying || busy;
+  const gearKind = order?.kind === "helmet" || order?.kind === "jacket" ? order.kind : null;
+  const validOrder =
+    order &&
+    (gearKind
+      ? quote?.catalog[gearKind].some(
+          (item) => item.id === order.id && item.price === order.price,
+        ) &&
+        !quote.garasi.owned.some((item) => item.kind === order.kind && item.itemId === order.id)
+      : vehicle.id === order.id &&
+        vehicle.kind === order.kind &&
+        offer?.price === order.price &&
+        !owned &&
+        !vehicle.blocked &&
+        vehicle.replaces === order.replaces);
   const vehicleView = !gear;
   const exhibit = SHOWROOM_EXHIBITS.find(({ id }) => id === vehicle.id);
   const floor = useGame((s) => motorFloorAt(s.playerPos[1]));
@@ -110,37 +132,39 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
     id: string,
     name: string,
     price: number,
+    image = vehicle.image,
   ) {
     if (kind === "display" || pending || !canPay(price)) return;
-    setNotice("");
+    setReceipt("");
+    setPurchaseError("");
     setOrder({
       kind,
       id,
       name,
       price,
       requestId: createId(),
+      image,
       slot: vehicle.slot,
       replaces: gear ? undefined : vehicle.replaces,
     });
   }
 
   async function confirmPurchase() {
-    if (!order || pending || !canPay(order.price)) return;
-    setNotice("");
+    if (!order || pending || !validOrder || !canPay(order.price)) return;
+    setPurchaseError("");
     setBuying(true);
     try {
       if (await purchaseShowroomItem(order.kind, order.id, order.requestId, order.slot)) {
-        setNotice(
-          vehicleView
-            ? `${order.name} sudah masuk Garasi.`
-            : `${order.name} berhasil dibeli dan dipakai.`,
-        );
+        setReceipt(gearKind ? `${order.name} dibeli dan dipakai` : `${order.name} masuk Garasi`);
         setOrder(null);
-      } else if (order.kind === "motor" || order.kind === "niaga") {
-        setNotice(
-          (order.kind === "motor" ? useOjek.getState().error : useWarung.getState().error) ||
-            "Pembelian gagal. Coba lagi.",
-        );
+      } else {
+        const reason =
+          order.kind === "motor"
+            ? useOjek.getState().error
+            : order.kind === "niaga"
+              ? useWarung.getState().error
+              : useGarasi.getState().error;
+        setPurchaseError(reason || "Pembelian gagal. Coba lagi.");
       }
     } finally {
       setBuying(false);
@@ -159,7 +183,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
           setSelected(item.id);
           setOrbitVehicle(null);
           setOrder(null);
-          setNotice("");
+          setReceipt("");
         }}
       >
         {item.image ? (
@@ -191,15 +215,11 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
       </button>
     ));
 
-  const confirmation = order
-    ? `Beli ${order.name} seharga ${rupiah(order.price)} dari Kas usaha?${order.replaces ? ` Menggantikan ${order.replaces}.` : ""}`
-    : null;
   const shortfall =
     vehicleView && offer && !owned && cash != null && cash < offer.price
       ? `Kas usaha kurang ${rupiah(offer.price - cash)}.`
       : null;
-  const feedback =
-    notice || confirmation || (vehicleView && !owned && vehicle.blocked) || shortfall;
+  const feedback = (vehicleView && !owned && vehicle.blocked) || shortfall;
   const actions = (
     <>
       {feedback && (
@@ -208,24 +228,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
         </p>
       )}
       <div className="showroom-shop-actions">
-        {order ? (
-          <>
-            <GameButton
-              className="game-button-soft"
-              disabled={buying}
-              onClick={() => setOrder(null)}
-            >
-              Batal
-            </GameButton>
-            <GameButton
-              disabled={pending || !canPay(order.price)}
-              onClick={() => void confirmPurchase()}
-            >
-              <KasMoneyIcon className="showroom-shop-payment-icon" />
-              {buying ? "Memproses…" : "Konfirmasi beli"}
-            </GameButton>
-          </>
-        ) : vehicleView && owned ? (
+        {vehicleView && owned ? (
           <GameButton onClick={() => setSheet("garasi")} disabled={pending}>
             Buka Garasi
           </GameButton>
@@ -233,11 +236,12 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
           <GameButton onClick={() => setSheet("warung")}>Buka Warungku</GameButton>
         ) : vehicleView && offer ? (
           <GameButton
+            aria-haspopup="dialog"
+            aria-label={`Beli ${vehicle.name} ${rupiah(offer.price)}`}
             onClick={() => startPurchase(vehicle.kind, vehicle.id, vehicle.name, offer.price)}
             disabled={pending || !!vehicle.blocked || !canPay(offer.price)}
           >
-            <KasMoneyIcon className="showroom-shop-payment-icon" />
-            <strong>{rupiah(offer.price)}</strong>
+            <PurchaseAmount amount={offer.price} iconClassName="showroom-shop-payment-icon" />
           </GameButton>
         ) : quoteState === "unavailable" ? (
           <GameButton disabled={pending} onClick={() => void refresh()}>
@@ -263,6 +267,13 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
       </p>
     ) : null;
 
+  const successToast = receipt && (
+    <div className="showroom-receipt" role="status">
+      <Check size={15} strokeWidth={3} aria-hidden />
+      {receipt}
+    </div>
+  );
+
   const cashBadge = cash != null && (
     <div className="showroom-shop-cash">
       <HudBalance kind="kas" value={cash} />
@@ -274,7 +285,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
       title={gear ? `Perlengkapan ${SHOWROOM_NAME}` : SHOWROOM_NAME}
       className={`showroom-shop${vehicleView ? " showroom-shop--vehicles" : ""}`}
       onClose={() => setSheet(null)}
-      closeDisabled={buying}
+      closeDisabled={!!order}
     >
       {vehicleView ? (
         <div className="showroom-shop-layout">
@@ -283,6 +294,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
             ref={setStage}
             data-showroom-live={live || undefined}
           >
+            {successToast}
             {!live && (
               <ShowroomVehiclePreview
                 model={vehicle.model}
@@ -336,6 +348,7 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
         <div className="showroom-shop-gear-page">
           <div className="showroom-shop-top">
             <strong>Perlengkapan</strong>
+            {successToast}
             {cashBadge}
           </div>
           {quote && (
@@ -343,12 +356,10 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
               data={quote}
               busy={pending || !!order}
               onBuy={startPurchase}
-              onSelect={() => setNotice("")}
               status={status}
-              notice={notice}
-              actions={order || !quote.garasi.hasWarung ? actions : null}
+              actions={!quote.garasi.hasWarung ? actions : null}
               onEquip={(kind, id) => {
-                setNotice("");
+                setReceipt("");
                 void equipShowroomGear(kind, id);
               }}
             />
@@ -360,6 +371,38 @@ export function ShowroomPanel({ gear = false }: { gear?: boolean }) {
             </div>
           )}
         </div>
+      )}
+      {order && (
+        <PurchaseConfirmation
+          className="showroom-order"
+          total={order.price}
+          busy={buying}
+          disabled={pending || !validOrder || !canPay(order.price)}
+          error={
+            purchaseError ||
+            (buying
+              ? null
+              : !validOrder
+                ? "Penawaran berubah. Tutup dan pilih kembali barang."
+                : !canPay(order.price)
+                  ? "Kas usaha tidak cukup."
+                  : null)
+          }
+          summary={
+            buying
+              ? "Menunggu konfirmasi…"
+              : cash != null && `Sisa kas usaha ${rupiah(cash - order.price)}`
+          }
+          onClose={() => setOrder(null)}
+          onPay={confirmPurchase}
+        >
+          <div className="showroom-order-item">
+            {order.image ? <img src={order.image} alt="" /> : <CarFront aria-hidden size={50} />}
+            <strong>{order.name}</strong>
+          </div>
+          {order.replaces && <p>Menggantikan {order.replaces}</p>}
+          {gearKind && <p>Langsung dipakai setelah dibeli</p>}
+        </PurchaseConfirmation>
       )}
     </VehicleCollectionScreen>
   );

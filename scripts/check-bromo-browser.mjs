@@ -630,6 +630,7 @@ export async function checkTrip(context, port, output) {
         await page.getByRole("button", { name: "Lihat panorama" }).waitFor();
         await page.getByRole("button", { name: "Perbesar peta" }).click();
         await menu.waitFor({ state: "hidden" });
+        await page.getByRole("button", { name: "Buka legenda peta", exact: true }).click();
         await page.locator(".bromo-map-home").click();
         await page.getByRole("button", { name: "Ke Pos Jemplang" }).click();
         await page.getByRole("button", { name: "Ya, kembali ke Jakarta" }).click();

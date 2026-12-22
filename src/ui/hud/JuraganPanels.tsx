@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import {
   Anchor,
@@ -159,9 +160,10 @@ export function ArmadaPanel() {
               type="button"
               className="warung-cta"
               disabled={busy || money < b.price}
+              aria-label={`Beli ${b.name} ${rupiah(b.price)}`}
               onClick={() => void fleetCommand("buy_boat", { model: b.id })}
             >
-              {money < b.price ? "Belum cukup" : "Beli"}
+              <PurchaseAmount amount={b.price} />
             </button>
           </div>
         ))}

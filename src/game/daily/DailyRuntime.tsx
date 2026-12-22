@@ -7,7 +7,7 @@ import { useProfile } from "@/identity/profile-store";
 import { useChannels } from "@/net/channel-store";
 import { useHud } from "@/state/hud-store";
 import { clearDaily, dailyCommand, useDaily } from "./store";
-import { clearDailyLogin, loadDailyLogin, useDailyLogin } from "./login";
+import { canClaimLogin, clearDailyLogin, loadDailyLogin, useDailyLogin } from "./login";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { useNpcConversation } from "@/hooks/use-npc-conversation";
@@ -63,13 +63,7 @@ export function DailyRuntime() {
     if (!mapAnnouncementSeen(id) && !promptedFor.has(mapKey)) {
       promptedFor.add(mapKey);
       useHud.getState().setSheet("pahlawan-event");
-    } else if (
-      loginKey &&
-      login?.enabled &&
-      !login.claimedToday &&
-      !login.budgetExhausted &&
-      !promptedFor.has(loginKey)
-    ) {
+    } else if (loginKey && canClaimLogin(login) && !promptedFor.has(loginKey)) {
       promptedFor.add(loginKey);
       useHud.getState().setSheet("daily-login");
     } else if (

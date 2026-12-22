@@ -36,6 +36,7 @@ const SHARED_ARTWORK = {
   "daily-missions": "daily-missions",
   shop: "shop",
   "daily-login": "daily-login",
+  inventory: "inventory",
   explore: "explore",
   calendar: "calendar",
 } as const;
@@ -129,24 +130,6 @@ export function PhoneAppArtwork({ kind }: { kind: PhoneAppKind }) {
           <path d="M35 10.5 33 17" stroke="#866a48" strokeWidth="3" />
           <circle cx="36" cy="9" r="5" fill="#ffc556" stroke="#936b42" strokeWidth="1.7" />
           <path d="M34 7.5 36 7" stroke="#fff2b8" strokeWidth="2" />
-        </g>
-      )}
-      {kind === "inventory" && (
-        <g>
-          <rect
-            x="10"
-            y="19"
-            width="44"
-            height="39"
-            rx="11"
-            fill="#efdaad"
-            stroke="#fff9e9"
-            strokeWidth="3"
-          />
-          <path d="M23 20v-7a9 9 0 0 1 18 0v7" stroke="#79584d" strokeWidth="5" />
-          <path d="m27 38-9-8v18z" fill="#39bedc" />
-          <ellipse cx="35" cy="38" rx="13" ry="9" fill="#39bedc" />
-          <circle cx="41" cy="35" r="2" fill="#134e63" />
         </g>
       )}
       {kind === "map" && (

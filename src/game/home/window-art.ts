@@ -78,11 +78,5 @@ export function paneArt(c: Brush, id: string) {
       heart(c, 255, 226, 56, "#ff6caa");
     }
   }
-  const shine = stained ? "#ffffff1f" : "#ffffff4a";
-  motif(
-    c,
-    "M-32 155L120 0H194L-32 232ZM0 250L232 0H252L0 274ZM183 320L320 156V239L251 320Z",
-    shine,
-  );
   rect(c, 0, 0, 320, 18, gradient(c, 18, ["#31243d45", "#22223300"]));
 }

@@ -42,6 +42,33 @@ afterEach(() => {
   delete globalThis.cancelAnimationFrame;
 });
 
+test("a late Kampung model cancels dismissal but does not block the player landing", (t) => {
+  const tick = clock(t);
+  const gang = { ...city, key: "gang:1", art: "gang" };
+  prepareScene(gang, () => assert.fail("unexpected recovery"));
+  const id = loader().id;
+  tick();
+  tick();
+  sceneReleased(id);
+  tick();
+  markLocationReady(gang.key);
+  sceneRendered(id, gang.key, true, true);
+  assert.equal(loader().phase, "assets");
+  assert.equal(travelBlocksTeleport(), false);
+  sceneRendered(id, gang.key, false);
+  sceneRendered(id, gang.key, false);
+  tick(200);
+  sceneRendered(id, gang.key, false, true);
+  tick(1000);
+  assert.equal(loader().phase, "assets");
+  assert.equal(gameUiBlocked(), true);
+  sceneRendered(id, gang.key, false);
+  sceneRendered(id, gang.key, false);
+  tick();
+  assert.equal(loader(), null);
+  assert.equal(gameUiBlocked(), false);
+});
+
 test("changing rooms paints the cover first, then waits for disposal, rendering and landing", (t) => {
   const tick = clock(t);
   const ticket = beginTravelRequest("Masuk Warung Rizki", "", "warung", 700);

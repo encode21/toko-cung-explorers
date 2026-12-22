@@ -266,24 +266,29 @@
   border-radius: 20%;
   box-shadow: 0 1px 4px #49372833;
 }
-.house-swatch[data-finish="oak"],
-.house-swatch[data-finish="walnut"] {
-  background: repeating-linear-gradient(
-    90deg,
-    #d7b38c 0 15%,
-    #ab8060 15% 17%,
-    #c9996c 17% 32%,
-    #ae8663 32% 34%
-  );
+.house-finish-rooms {
+  display: flex;
+  flex: none;
+  margin: 5px 3% 0;
+  background: #ead9bc;
+  border-radius: 20px;
+  padding: 2px;
 }
-.house-swatch[data-finish="walnut"] {
-  filter: brightness(0.69) saturate(1.4);
+.house-finish-rooms button {
+  flex: 1;
+  min-height: clamp(32px, 9vh, 44px);
+  padding: 2px;
+  border-radius: 18px;
+  color: #745138;
+  font: inherit;
+  font-size: clamp(10px, 3cqw, 14px);
+  font-weight: 800;
+  line-height: 1.1;
 }
-.house-swatch[data-finish="chess"] {
-  background: conic-gradient(#f6eeda 25%, #353c42 0 50%, #f6eeda 0 75%, #353c42 0) 0 0/50% 50%;
-}
-.house-swatch[data-finish="porcelain"] {
-  background: repeating-linear-gradient(110deg, #eeeae5 0 12%, #d0c7bb 14%, #f7f5ee 17% 34%);
+.house-finish-rooms button[aria-pressed="true"] {
+  color: #fff;
+  background: #148fb3;
+  box-shadow: inset 0 -2px #087699;
 }
 
 .house-empty {
@@ -494,11 +499,6 @@
     inset 0 -3px #005e8a42,
     0 4px 8px #3c2d234a;
 }
-.house-cart > svg {
-  width: 1.35em;
-  height: 1.35em;
-  stroke-width: 3;
-}
 .house-cart-count {
   position: absolute;
   top: -7px;
@@ -519,69 +519,64 @@
   font-size: 11px;
   border-radius: 12px;
 }
-/* Keep the total and balance visible even when the order spans many rows. */
-.house-order.game-panel .game-scroll {
-  display: flex;
-  flex-direction: column;
-  padding-block: clamp(6px, 1.5vh, 12px);
-}
+/* Confirmation shares the tier artwork with the shop. Only long lists scroll. */
 .house-order-lines {
-  min-height: 0;
+  --sample: clamp(68px, 19vh, 104px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: start;
+  padding: clamp(10px, 3vh, 22px) 2px 8px;
+  gap: 10px 6px;
+  list-style: none;
+  margin: 0;
+  max-height: calc(var(--sample) * 2 + 105px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   touch-action: pan-y;
 }
-.house-order-lines li,
-.house-order-total {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .house-order-lines li {
-  padding-block: 5px;
-  border-bottom: 1px dashed #dccbb8;
-}
-.house-order-lines li > .house-price {
-  margin-left: auto;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: max(94px, calc(var(--sample) + 19px));
+  font-size: clamp(11px, 2.85vh, 14px);
 }
 .house-order-lines .house-sample {
-  width: clamp(46px, 10vh, 68px);
-  flex: none;
+  width: var(--sample);
 }
-.house-order-lines small {
-  display: block;
-  margin-top: 3px;
+.house-order-lines .house-sample small {
+  position: absolute;
+  right: -5px;
+  bottom: 0;
+  background: #694535;
+  border-radius: 20px;
+  padding: 2px 6px;
+  color: white;
+  font-size: 12px;
 }
 .house-order .house-order-lines .game-icon-button {
+  position: absolute;
   width: 44px;
-  min-height: 44px;
-  flex: none;
-  color: #a43d2d;
-  background: #ffede7;
+  height: 44px;
+  top: -10px;
+  right: -11px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+.house-order .house-order-lines .game-icon-button svg {
+  background: #ed443c;
+  border: 2px solid white;
+  padding: 3px;
+  color: #fff;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-}
-.house-order-total {
-  flex: none;
-  justify-content: space-between;
-  color: #086381;
-  font-size: 1.12em;
-  margin-top: 8px;
-}
-.house-order p {
-  margin-top: 4px;
-  font-size: 0.9em;
-}
-@media (max-height: 360px) {
-  .house-order-lines li {
-    padding-block: 1px;
-  }
-  .house-order-lines .house-sample {
-    width: 40px;
-  }
-  .house-order-lines small {
-    margin-top: 0;
-  }
+  stroke-width: 4;
 }
 @media (max-width: 1010px) {
   .house-toolbar[data-cart="true"] .house-title:has(+ .house-storeys) {
@@ -596,16 +591,6 @@
     font-size: 12px;
     padding-inline: 10px 14px;
     gap: 4px;
-  }
-  .house-order-lines li {
-    gap: 6px;
-  }
-  .house-order .game-scroll {
-    padding: 8px 12px;
-    font-size: 12px;
-  }
-  .house-order-lines small {
-    font-size: 11px;
   }
   .house-workspace[data-catalog="true"] .house-stick {
     display: none;

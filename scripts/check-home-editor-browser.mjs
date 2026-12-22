@@ -170,6 +170,43 @@ try {
       await press("Atur rumah");
       await button("Inventori").waitFor();
       await shot("atur");
+      // Keyboard and touch use the same walk/run boundary as regular gameplay.
+      const stick = await button("Gerakkan karakter").boundingBox();
+      await page.keyboard.down("w");
+      await page.waitForFunction(
+        () =>
+          Math.hypot(window.useEditView.getState().walkX, window.useEditView.getState().walkZ) >
+          0.99,
+      );
+      assert.equal(await page.evaluate(() => window.useEditView.getState().walkRun), false);
+      await page.keyboard.down("Shift");
+      await page.waitForFunction(() => window.useEditView.getState().walkRun);
+      await page.keyboard.up("Shift");
+      await page.keyboard.up("w");
+      await page.waitForFunction(() => !window.useEditView.getState().walkRun);
+      if (touch) {
+        const session = await page.context().newCDPSession(page);
+        for (const [type, radius] of [
+          ["touchStart", 0.17],
+          ["touchMove", 0.4],
+          ["touchEnd", 0],
+        ]) {
+          await session.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints: radius
+              ? [{ x: stick.x + stick.width * (0.5 + radius), y: stick.y + stick.height / 2 }]
+              : [],
+          });
+          await page.waitForFunction((r) => {
+            const v = window.useEditView.getState();
+            return (
+              v.walkRun === r > 0.3 &&
+              Math.abs(Math.hypot(v.walkX, v.walkZ) - Math.min(1, r / 0.34)) < 0.07
+            );
+          }, radius);
+        }
+        await session.detach();
+      }
       const yaw = await page.evaluate(() => window.useEditView.getState().yaw);
       await page.mouse.move(width * 0.54, height * 0.69);
       await page.mouse.down();
@@ -177,6 +214,8 @@ try {
       await page.mouse.up();
       assert.notEqual(await page.evaluate(() => window.useEditView.getState().yaw), yaw);
       await press("Pusatkan kamera");
+      // Keep the tap destination outside the bounds of the initial preview.
+      await page.evaluate(() => window.useEditView.setState({ x: 0, z: 0, yaw: 0 }));
       await press("Inventori");
       await press("Kursi Terakota");
       await shot("inventori");
@@ -190,13 +229,20 @@ try {
           },
           [x, z, h],
         );
-      const start = await pos(0, 0, 0.5);
+      const initial = await page.evaluate(() => window.design.getState().moving);
+      const aim = (x, z, yaw = 0) =>
+        page.evaluate(
+          ({ x, z, yaw }) =>
+            window.useEditView.setState({ x, z, yaw, pitch: 0.57, zoom: 1, y: 0.9 }),
+          { x, z, yaw },
+        );
+      const start = await pos(initial.x, initial.z, 0.5);
       const end = await pos(3, 0);
       if (touch) await page.touchscreen.tap(...end);
       else {
         await page.mouse.move(...start);
         await page.mouse.down();
-        const base = await pos(0, 0);
+        const base = await pos(initial.x, initial.z);
         await page.mouse.move(end[0] + start[0] - base[0], end[1] + start[1] - base[1], {
           steps: 5,
         });
@@ -219,6 +265,8 @@ try {
       await press("Urungkan");
       if (level >= 4) await press("Lt. 1");
       assert.equal(await page.evaluate(() => window.design.getState().placements.at(-1).floor), 0);
+      // Aim at the back wall to exercise both camera targeting and occlusion handling.
+      await page.evaluate(() => window.useEditView.setState({ x: 2.5, z: -4, yaw: 0 }));
       await press("Inventori");
       await press("Dekorasi");
       await press("Rak Handuk");
@@ -262,8 +310,29 @@ try {
       }
       await button("Naikkan").waitFor();
       await shot("atur-dinding");
-      await press("Pindah dinding");
-      assert.notEqual(await page.evaluate(() => window.design.getState().moving.wall), "back");
+      if (level >= 4) {
+        await press("Lt. 2");
+        await aim(-4.4, -6.6, Math.PI / 2);
+        await tap(await pos(-5.6, -6.6, 1.7));
+        assert.equal(await page.evaluate(() => window.design.getState().moving.wall), "west-left");
+        await shot("sekat-kamar");
+        await press("Pasang");
+        assert.equal(
+          await page.evaluate(() => window.design.getState().placements.at(-1).wall),
+          "west-left",
+        );
+        await press("Urungkan");
+        await press("Lt. 1");
+        await press("Inventori");
+        await press("Dekorasi");
+        await press("Rak Handuk");
+        await press("Atur · Lt. 1");
+      }
+      assert.equal(await button("Pindah dinding").count(), 0);
+      const halfWidth = { 1: 6, 3: 8, 4: 10, 5: 12 }[level];
+      await aim(halfWidth - 1, -3.5, -Math.PI / 2);
+      await tap(await pos(halfWidth, -3.5, 1.05));
+      assert.equal(await page.evaluate(() => window.design.getState().moving.wall), "right");
       assert.equal(await button("Pasang").isEnabled(), true);
       await shot("pindah-dinding");
       await press("Batal");
@@ -271,8 +340,17 @@ try {
         await page.evaluate(() => window.homeScene.getObjectByName("Lemari").visible),
         true,
       );
+      await aim(3, 0);
       await press("Toko Perabot");
       assert.equal(await page.evaluate(() => window.design.getState().moving), null);
+      assert.equal(await page.evaluate(() => window.useEditView.getState().x), 3);
+      await tap(await pos(3, 0, 0.5));
+      await button("Putar kanan").waitFor();
+      await page.keyboard.press("ArrowRight");
+      await press("Pasang");
+      assert.equal(await page.evaluate(() => window.design.getState().placements.at(-1).x), 3.1);
+      assert.equal(await page.evaluate(() => window.design.getState().panel), "shop");
+      assert.equal(await page.locator(".house-cart").count(), 0);
       const prices = page.locator(".house-items .house-price");
       assert.equal(await button("Kursi Kantin").locator(".house-price").innerText(), "38.000");
       assert.ok(
@@ -311,7 +389,7 @@ try {
       assert.equal(await button("Kursi Kantin").count(), 0);
       await press("Sofa Ratih");
       await shot("epik");
-      await press("Laci, Rak & Lemari");
+      await press("Laci & Rak");
       const locationFilter = page.getByLabel("Filter letak");
       const storageItems = page.locator(".house-items button");
       const shelves = catalog.items.filter((i) => i.section === "storage" && i.mount === "wall");
@@ -341,6 +419,7 @@ try {
       assert.equal(shelf.height, Math.round((wallHeight + 0.1) * 10) / 10);
       await locationFilter.selectOption("floor");
       assert.equal(await button("Rak Dinding Provence").count(), 0);
+      await aim(0, 0);
       await press("Lemari Lavender");
       await press("Putar kanan");
       await press("Pasang");
@@ -358,7 +437,7 @@ try {
       await press("Elektronik");
       for (const mount of ["floor", "wall", "table"])
         assert.ok(await page.locator(".house-mount-tag[data-mount=" + mount + "]").count());
-      assert.equal(await button("Laci, Rak & Lemari").count(), 0);
+      assert.equal(await button("Laci & Rak").count(), 0);
       await shot("katalog-elektronik");
       await locationFilter.selectOption("wall");
       await press("Telepon Dinding Biru");
@@ -371,6 +450,7 @@ try {
       await locationFilter.selectOption("table");
       assert.equal(await button("PC Full Tower Warna-Warni").count(), 0);
       await page.getByLabel("Filter tier").selectOption("epic");
+      await aim(-4.53, 0.72);
       await press("TV Kelinci Imut");
       await button("Pindah meja").waitFor();
       await shot("tv-meja");
@@ -423,6 +503,7 @@ try {
       await shot("lampu-lantai");
       await press("Pasang");
       await locationFilter.selectOption("table");
+      await aim(-4.53, 0.72);
       await press("Lampu Meja Puding");
       await button("Pindah meja").waitFor();
       await shot("lampu-meja");
@@ -545,7 +626,16 @@ try {
       await press("Elektronik");
       await locationFilter.selectOption("table");
       await press("Telepon Kantor");
+      // The preview now chooses the counter in view. Cycle through the other supports and back.
+      const stationId = await page.evaluate(() => window.design.getState().placements.at(-2).id);
+      assert.equal(await page.evaluate(() => window.design.getState().moving.tableId), stationId);
       await press("Pindah meja");
+      for (
+        let i = 0;
+        i < 3 && (await page.evaluate(() => window.design.getState().moving.tableId)) !== stationId;
+        i++
+      )
+        await press("Pindah meja");
       await press("Pasang");
       const [station, display, phone] = await page.evaluate(() =>
         window.design.getState().placements.slice(-3),
@@ -580,19 +670,16 @@ try {
       await press("Kabinet Dapur");
       await press("Wastafel");
       await press("Naikkan");
-      await press("Pindah dinding");
+      assert.equal(await button("Pindah dinding").count(), 0);
+      await aim(-2.7, wallZ + 1);
+      await tap(await pos(-2.7, wallZ, 1.4));
+      assert.equal(await button("Pasang").isDisabled(), true, "window remains protected");
+      await aim(4.5, wallZ + 1);
+      await tap(await pos(4.5, wallZ, 1.4));
       await shot("toko-wastafel");
-      const nextWall = await button("Pindah dinding").boundingBox();
-      for (const label of ["Turunkan", "Naikkan", "Geser barang"]) {
-        const control = await button(label).boundingBox();
-        assert.ok(
-          control.y + control.height <= nextWall.y,
-          label + " must stay clear of wall navigation",
-        );
-      }
       const wallPreview = await page.evaluate(() => window.design.getState().moving);
       assert.equal(wallPreview.pending, true);
-      assert.notEqual(wallPreview.wall, "back");
+      assert.equal(wallPreview.wall, "back");
       await press("Pasang");
       assert.equal(await page.evaluate(() => window.design.getState().panel), "shop");
       await press("Tutup katalog");
@@ -624,7 +711,7 @@ try {
       assert.equal(await page.locator('.house-mount-tag[data-mount="wall"]').count(), 20);
       await shot("diy");
       for (const [mount, count, name, control] of [
-        ["wall", 20, "Jendela Bunga Kaca Patri", "Pindah dinding"],
+        ["wall", 20, "Jendela Bunga Kaca Patri", "Naikkan"],
         ["floor", 12, "Pintu Natural", "Putar kanan"],
       ]) {
         await locationFilter.selectOption(mount);
@@ -655,7 +742,7 @@ try {
       await shot("tanaman");
       for (const [mount, name, control] of [
         ["floor", "Sikas", "Putar kanan"],
-        ["wall", "Ivy", "Pindah dinding"],
+        ["wall", "Ivy", "Naikkan"],
         ["table", "Vas Tulip Tipe B", "Pindah meja"],
       ]) {
         await locationFilter.selectOption(mount);
@@ -682,9 +769,12 @@ try {
       await press("Tutup katalog");
       await press("Toko Perabot");
       await press("Kursi & Sofa");
+      await aim(4.2, 2.2);
       await press("Kursi Kantin");
       const selected = await page.evaluate(() => window.design.getState().moving);
       assert.equal(selected.itemId, "kantin");
+      // Level one needs one step back to keep access to the chair clear.
+      assert.deepEqual([selected.x, selected.z], [4.2, level === 1 ? 1.7 : 2.2]);
       await page.waitForFunction(
         (id) => !!window.homeScene.getObjectByName("HomeItem-" + id),
         selected.id,
@@ -744,9 +834,10 @@ try {
       await shot("keranjang");
       await buy();
       await assertWhite(button("Konfirmasi beli"));
+      assert.equal(await button("Konfirmasi beli").innerText(), "76.000");
       assert.doesNotMatch(await page.locator(".house-order-lines").innerText(), /Rp/);
       await shot("konfirmasi-kursi");
-      await press("Batal");
+      await press("Tutup Konfirmasi Pembelian");
       assert.equal(await page.evaluate(() => window.design.getState().owned.kantin ?? 0), 0);
       await press("Tutup katalog");
       await press("Keluar tanpa menyimpan");
@@ -780,13 +871,18 @@ try {
       await shot("keranjang-lengkap");
       await press("Selesai");
       await shot("konfirmasi");
-      const summary = await page.locator(".house-order-total").boundingBox();
-      const footer = await page.locator(".house-dialog .game-panel-footer").boundingBox();
+      const pay = await button("Konfirmasi beli").boundingBox();
       assert.ok(
-        summary.y + summary.height < footer.y,
-        "the total is visible above the checkout buttons",
+        pay.y + pay.height <= height && pay.height >= 44,
+        "the payment button stays on screen",
       );
+      assert.equal(await page.locator(".house-order-lines li").count(), 3);
       await press("Hapus Kulkas Mint");
+      assert.match(
+        await page.locator(".house-order .game-button.purchase-pay").innerText(),
+        /166\.000/,
+      );
+      await press("Tutup Konfirmasi Pembelian");
       assert.equal(await cart.locator(".house-cart-count").innerText(), "3");
       await press("Urungkan");
       await press("Toko Perabot");
@@ -806,6 +902,7 @@ try {
       const pictures = page.locator(".house-items .home-decor-preview");
       assert.equal(await pictures.count(), rugs.length);
       await pictures.evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+      await aim(0, 0);
       await press("Karpet Target Besar");
       await shot("koleksi-karpet");
       await page.getByLabel("Filter tier").selectOption("epic");
@@ -876,7 +973,7 @@ try {
       await press("Toko Perabot");
       assert.equal(await button("Kasur").count(), 0);
       await press("Inventori");
-      await press("Laci, Rak & Lemari");
+      await press("Laci & Rak");
       await page.getByLabel("Filter letak").selectOption("floor");
       await press("Lemari");
       await button("Atur · Lt. 1").waitFor();

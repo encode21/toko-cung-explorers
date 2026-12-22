@@ -22,7 +22,7 @@ import {
 } from "@/game/world/jakarta";
 import { intersects, rect, type Bounds } from "@/game/world/outdoor-layout";
 import { surfaceContours } from "@/game/world/road-geometry";
-import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
+import { mapPalette } from "./map-palette";
 
 const blocks = [
   ...JAKARTA_BLOCKS.map((b) => rect(b.x, b.z, b.w, b.d)),
@@ -48,7 +48,7 @@ let ring: Path2D | undefined;
 function drawInterchange(
   ctx: CanvasRenderingContext2D,
   k: number,
-  MAP: typeof MAP_PALETTE | typeof DRIVE_PALETTE,
+  MAP: ReturnType<typeof mapPalette>,
 ) {
   if (!ramps || !bridge || !ring) {
     ring = new Path2D();
@@ -105,9 +105,9 @@ export function drawJakartaMap(
   width: number,
   height: number,
   k: number,
-  detailed: boolean,
-  MAP: typeof MAP_PALETTE | typeof DRIVE_PALETTE = MAP_PALETTE,
+  { detailed, navigation }: { detailed: boolean; navigation: boolean },
 ) {
+  const MAP = mapPalette(navigation);
   const view = rect(cx, cz, width / k, height / k);
   if (!JAKARTA_LAND.some((land) => intersects(land, view))) return;
   ctx.save();
@@ -158,7 +158,8 @@ export function drawJakartaMap(
     ctx.fill();
   }
   if (intersects(view, junction)) drawInterchange(ctx, k, MAP);
-  if (MAP === DRIVE_PALETTE) {
+  const showTransit = detailed || navigation;
+  if (showTransit) {
     // The same centre lines as the red pavement, including the bends at each junction.
     ctx.beginPath();
     for (const { path } of BRT_LEGS) {
@@ -183,8 +184,7 @@ export function drawJakartaMap(
   for (const { bounds, x, z } of VISITOR_PARKING) {
     if (!intersects(bounds, view)) continue;
     fill([bounds], MAP.parking);
-    if (k < 1.15 && MAP !== DRIVE_PALETTE) continue;
-    if (k < 0.36) continue;
+    if (k < (showTransit ? 0.36 : 1.15)) continue;
     const size = (detailed ? 13 : 9) / k;
     ctx.fillStyle = "#205eaa";
     ctx.fillRect(x - size / 2, z - size / 2, size, size);
@@ -198,8 +198,8 @@ export function drawJakartaMap(
     ctx.font = "700 " + 12 / k + 'px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#f2f6fa";
-    ctx.strokeStyle = "#1b2834dc";
+    ctx.fillStyle = MAP.roadLabel;
+    ctx.strokeStyle = MAP.roadHalo;
     ctx.lineJoin = "round";
     ctx.lineWidth = 3.5 / k;
     for (const road of JAKARTA_ROADS) {

@@ -9,9 +9,10 @@ import type { TravelPhase } from "./travel-loader";
 import "./home-travel-loader.css";
 
 const stages = {
-  cover: { step: 0, label: "Menyiapkan perjalanan…" },
+  cover: { step: 0, label: "Memuat tata letak rumah…" },
   releasing: { step: 1, label: "Berpindah lokasi…" },
   mounting: { step: 2, label: "Memuat interior…" },
+  assets: { step: 3, label: "Menyiapkan perabot…" },
   ready: { step: 3, label: "Menyelesaikan perjalanan…" },
 } satisfies Record<TravelPhase, { step: number; label: string }>;
 

@@ -8,7 +8,7 @@ import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import { NPC_AVATARS, npcExplorerLook } from "@/identity/characters";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
-import { useGame } from "@/state/game-store";
+import { arrivalPosition } from "@/state/game-store";
 import { lodCap, selectNear } from "./lod";
 
 // One shared selection pass (4 Hz) over every mounted LodAvatar; each reads its own verdict.
@@ -19,7 +19,7 @@ const tmp = new Vector3();
 function step(now: number) {
   if (now >= lastStep && now - lastStep < 0.25) return;
   lastStep = now;
-  const [px, , pz] = useGame.getState().playerPos;
+  const [px, , pz] = arrivalPosition();
   const candidates = [...members].map(([id, g]) => {
     g.getWorldPosition(tmp);
     return { id, x: tmp.x, z: tmp.z };
@@ -47,6 +47,7 @@ export const LodAvatar = memo(function LodAvatar({ lodId, avatarId, ...rest }: P
   useEffect(() => {
     if (!look?.explorer || !root.current) return;
     members.set(id, root.current);
+    lastStep = -1;
     return () => {
       members.delete(id);
     };

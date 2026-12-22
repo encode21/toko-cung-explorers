@@ -280,6 +280,12 @@ export const NPC_AVATARS: Record<string, AvatarConfig> = {
     },
   },
   // Pasar vendors (explorer rig, render with `playerAvatar`).
+  "npc-bang-bayu": vendorLook("#ba7148", "#352326", "#148981", {
+    build: "muscular",
+    top: "overshirt",
+    bottom: "shorts",
+    headwear: "straw-hat",
+  }),
   "npc-mang-udin": vendorLook("#a8704a", "#1e1a17", "#d9822b", { build: "heavy", top: "tshirt" }),
   "npc-bang-jali": vendorLook("#c88a5f", "#241b17", "#2f6f8f", {
     build: "slim",

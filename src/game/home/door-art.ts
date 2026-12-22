@@ -109,7 +109,6 @@ export function doorArt(c: Brush, id: string) {
           "#be925c",
           3,
         );
-        motif(c, `M${x} 110l49 -50v83l-49 50Z`, "#ffffff50");
       }
       break;
     case "pintukamar":

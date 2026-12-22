@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import { SkipForward } from "lucide-react";
 import { charterCommand, useCharter } from "@/game/airport/charter";
@@ -121,8 +122,12 @@ export function JetCharterPanel() {
                 </>
               )}
               <p>Hanya teman yang sudah setuju yang ikut. Semua harus berdiri dekat tangga.</p>
-              <GameButton disabled={busy || !near} onClick={() => void charterCommand("depart")}>
-                Terbang · {money(fare)}
+              <GameButton
+                disabled={busy || !near}
+                aria-label={`Terbang · ${money(fare)}`}
+                onClick={() => void charterCommand("depart")}
+              >
+                <PurchaseAmount amount={fare} />
               </GameButton>
               <GameButton disabled={busy} onClick={() => void charterCommand("cancel")}>
                 Batalkan rombongan

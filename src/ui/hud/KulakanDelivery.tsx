@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { canFundWholesale } from "@/game/gang/economy";
 import { useEffect, useRef, useState } from "react";
 import { Package, Truck } from "lucide-react";
@@ -103,24 +104,32 @@ export function DeliveryPrompt({
           <span>Barang {rupiah(total)}</span>
           {loan && <span>{loan.text["hint"]}</span>}
         </div>
-        <button
-          type="button"
-          className="warung-cta"
-          disabled={
-            busy || !canFundWholesale(cash, loan?.available ?? 0, total, deliveryFee(total))
-          }
-          onClick={() => void payBasket("antar").then((ok) => ok && leaveKioskQueue())}
-        >
-          Antar · {rupiah(deliveryFee(total))}
-        </button>
-        <button
-          type="button"
-          className="warung-secondary"
-          disabled={busy || !canFundWholesale(cash, loan?.available ?? 0, total)}
-          onClick={() => void payBasket("ambil").then((ok) => ok && leaveKioskQueue())}
-        >
-          Bawa sendiri
-        </button>
+        <div>
+          <strong>Antar</strong>
+          <button
+            type="button"
+            className="warung-cta"
+            aria-label={`Antar · ${rupiah(total + deliveryFee(total))}`}
+            disabled={
+              busy || !canFundWholesale(cash, loan?.available ?? 0, total, deliveryFee(total))
+            }
+            onClick={() => void payBasket("antar").then((ok) => ok && leaveKioskQueue())}
+          >
+            <PurchaseAmount amount={total + deliveryFee(total)} />
+          </button>
+        </div>
+        <div>
+          <strong>Bawa sendiri</strong>
+          <button
+            aria-label={`Bawa sendiri · ${rupiah(total)}`}
+            type="button"
+            className="warung-secondary"
+            disabled={busy || !canFundWholesale(cash, loan?.available ?? 0, total)}
+            onClick={() => void payBasket("ambil").then((ok) => ok && leaveKioskQueue())}
+          >
+            <PurchaseAmount amount={total} />
+          </button>
+        </div>
         <button
           type="button"
           className="warung-hud-exit"

@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState } from "react";
 import { Check, CircleCheck, RotateCcw } from "lucide-react";
 import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-sounds";
@@ -275,14 +276,20 @@ export function WorkshopPaint({
         </p>
       ) : (
         <div className="garasi-vehicle-actions">
-          <GameButton disabled={busy || loading || !stopped} onClick={() => void applyPaint()}>
-            {!stopped || loading
-              ? "Menyinkronkan…"
-              : busy
-                ? "Memproses…"
-                : fee
-                  ? "Bayar & cat"
-                  : "Pakai warna"}
+          <GameButton
+            disabled={busy || loading || !stopped}
+            aria-label={fee ? "Bayar & cat" : undefined}
+            onClick={() => void applyPaint()}
+          >
+            {!stopped || loading ? (
+              "Menyinkronkan…"
+            ) : busy ? (
+              "Memproses…"
+            ) : fee ? (
+              <PurchaseAmount amount={fee} />
+            ) : (
+              "Pakai warna"
+            )}
           </GameButton>
           <GameButton className="game-button-soft" disabled={busy} onClick={() => choose(null)}>
             Batal

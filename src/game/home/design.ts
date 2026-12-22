@@ -1,11 +1,17 @@
+import type { Finishes } from "./finishes.ts";
 import type { KasSnapshot } from "../warung/publish-kas";
 import catalog from "./decor.json" with { type: "json" };
 import { HOME_ORIGIN, homeRoom } from "./model.ts";
-import { loftPlan } from "./loft-rooms.ts";
+import { loftPlan, type LoftWall } from "./loft-rooms.ts";
 
 /** Indexed by the quarter turn that points a model's +Z face into the room. */
 export const HOME_WALLS = ["back", "left", "front", "right"] as const;
-export type HomeWall = (typeof HOME_WALLS)[number];
+type OuterWall = (typeof HOME_WALLS)[number];
+export type HomeWall = OuterWall | LoftWall;
+
+function innerFace(level: number, wall: HomeWall) {
+  return loftPlan(level).faces.find((face) => face.wall === wall);
+}
 export type Placement = {
   id: string;
   itemId: string;
@@ -21,7 +27,7 @@ export type Placement = {
   /** Height of the object's bottom above its storey, only for mounted objects. */
   height?: number;
 };
-export type Layout = { wall: string; flooring: string; placements: Placement[] };
+export type Layout = Finishes & { placements: Placement[] };
 export type HomeSnapshot = Layout & {
   level: number;
   revision: number;
@@ -59,9 +65,10 @@ export function homeCart(s: Layout & Pick<HomeSnapshot, "owned" | "prices">) {
   for (const p of s.placements) {
     if (p.pending) counts.set(p.itemId, (counts.get(p.itemId) ?? 0) + 1);
   }
-  for (const id of [s.wall, s.flooring]) {
-    if (!s.owned[id]) counts.set(id, 1);
-  }
+  for (const { wall, flooring } of [s, ...Object.values(s.roomFinishes ?? {})])
+    for (const id of [wall, flooring]) {
+      if (!s.owned[id]) counts.set(id, 1);
+    }
   const lines = Array.from(counts, ([itemId, quantity]) => ({
     itemId,
     quantity,
@@ -202,12 +209,14 @@ export function suggestTable(
   placements: Placement[],
   player: readonly number[],
   afterId?: string,
+  target?: PlacementTarget,
 ): Placement | null {
   const tables = placements.filter((p) => p.floor === floor && homeItem(p.itemId)?.tabletop);
   if (isKitchenItem(homeItem(itemId))) {
     const inKitchen = (p: Placement) => Number(isKitchenItem(homeItem(p.itemId)));
     tables.sort((a, b) => inKitchen(b) - inKitchen(a));
   }
+  if (target && !afterId) tables.sort((a, b) => distanceTo(a, target) - distanceTo(b, target));
   const start = tables.findIndex((p) => p.id === afterId) + 1;
   for (let i = 0; i < tables.length; i++) {
     const table = tables[(start + i) % tables.length]!;
@@ -264,15 +273,20 @@ export function onWall(
 ): Placement {
   const { w, d } = homeRoom(level);
   const inset = (homeItem(itemId)?.size?.[1] ?? 0) / 2 + 0.01;
+  const face = innerFace(level, wall);
+  const rotation = face?.rotation ?? HOME_WALLS.indexOf(wall as OuterWall);
+  const sign = rotation < 2 ? 1 : -1;
+  const plane = face?.plane ?? (-sign * (rotation % 2 ? w : d)) / 2;
+  const normal = plane + sign * inset;
   return {
     id,
     itemId,
     floor,
     wall,
-    rotation: HOME_WALLS.indexOf(wall),
+    rotation,
     height: snap(height),
-    x: wall === "left" ? -w / 2 + inset : wall === "right" ? w / 2 - inset : snap(along),
-    z: wall === "back" ? -d / 2 + inset : wall === "front" ? d / 2 - inset : snap(along),
+    x: rotation % 2 ? normal : snap(along),
+    z: rotation % 2 ? snap(along) : normal,
   };
 }
 
@@ -297,10 +311,16 @@ function overlaps([x, z, w, d]: Rect, [cx, cz, width, depth]: Rect) {
 
 function wallIssue(p: Placement, level: number, [width, depth, h]: [number, number, number]) {
   const { wall, height, floor, itemId, x, z } = p;
-  if (!wall || !HOME_WALLS.includes(wall) || height === undefined || !Number.isFinite(height))
+  const face = wall && floor ? innerFace(level, wall) : undefined;
+  if (
+    !wall ||
+    (!face && !HOME_WALLS.includes(wall as OuterWall)) ||
+    height === undefined ||
+    !Number.isFinite(height)
+  )
     return "Barang ini harus dipasang di dinding.";
   if (floor && wall === "front") return "Pilih dinding di sisi mezanin.";
-  const side = wall === "left" || wall === "right";
+  const side = p.rotation % 2;
   const anchor = onWall(itemId, floor, level, wall, side ? z : x, height);
   if (anchor.rotation !== p.rotation || Math.abs(side ? x - anchor.x : z - anchor.z) > EPS)
     return "Tempelkan bagian belakang barang ke dinding.";
@@ -314,6 +334,17 @@ function wallIssue(p: Placement, level: number, [width, depth, h]: [number, numb
   )
     return "Geser menjauh dari tepi dinding.";
 
+  if (face) {
+    const center = side ? z : x;
+    const half = (side ? depth : width) / 2;
+    if (center - half < face.min + EDGE - EPS || center + half > face.max - EDGE + EPS)
+      return "Geser menjauh dari tepi sekat.";
+    if (
+      face.lampX !== undefined &&
+      overlaps([x, height + h / 2, width, h], [face.lampX, 2.14, 0.32, 0.44])
+    )
+      return "Hindari lampu di samping pintu.";
+  }
   // BackWall has a window and timber slats on both levels. The fixed prints are downstairs.
   if (wall === "back" && x + width / 2 > -5.5 + EPS && x - width / 2 < 1.7 - EPS)
     return "Hindari jendela dan panel kayu.";
@@ -490,7 +521,11 @@ export function placementIssue(
   return "";
 }
 
-/** Prefer a wall at the item's natural height, or search outwards on the floor. */
+type PlacementTarget = { x: number; z: number; yaw: number };
+function distanceTo(p: { x: number; z: number }, target: PlacementTarget) {
+  return Math.hypot(p.x - target.x, p.z - target.z);
+}
+
 export function suggestPlacement(
   itemId: string,
   floor: 0 | 1,
@@ -498,6 +533,7 @@ export function suggestPlacement(
   placements: Placement[],
   player: readonly number[],
   rotation = 0,
+  target?: PlacementTarget,
 ): Placement | null {
   const item = homeItem(itemId);
   if (!item?.size || placements.length >= MAX_PLACEMENTS || (floor && !homeRoom(level).loft))
@@ -505,14 +541,42 @@ export function suggestPlacement(
   if (item.builtin && placements.some((p) => p.itemId === itemId)) return null;
   const { center, w, front, back } = floorArea(level, floor);
   if (item.mount === "wall") {
+    const walls: HomeWall[] = HOME_WALLS.map((_, i) => HOME_WALLS[(rotation + i) % 4]!).filter(
+      (wall) => !floor || wall !== "front",
+    );
+    if (floor) walls.push(...loftPlan(level).faces.map((face) => face.wall));
+    // Prefer a wall in front of the camera. A nearby side wall still wins at a corner.
+    if (target) {
+      const score = (wall: HomeWall) => {
+        const face = innerFace(level, wall);
+        const side = face ? face.rotation % 2 : wall === "left" || wall === "right";
+        const along = side ? target.z : target.x;
+        const edge = onWall(
+          itemId,
+          floor,
+          level,
+          wall,
+          face ? Math.max(face.min, Math.min(along, face.max)) : along,
+          1,
+        );
+        const behind =
+          face && ((side ? target.x : target.z) - face.plane) * (face.rotation < 2 ? 1 : -1) < 0;
+        return (
+          (behind ? 100 : 0) +
+          distanceTo(edge, target) -
+          2 * Math.cos(target.yaw - (edge.rotation * Math.PI) / 2)
+        );
+      };
+      walls.sort((a, b) => score(a) - score(b));
+    }
     for (const height of [item.mountHeight ?? 1.2, 2.2, 0.3, 3.1]) {
-      for (let turn = 0; turn < HOME_WALLS.length; turn++) {
-        const wall = HOME_WALLS[(rotation + turn) % HOME_WALLS.length]!;
-        if (floor && wall === "front") continue;
-        const side = wall === "left" || wall === "right";
-        const mid = side ? center : 0;
-        const span = side ? front - back : w;
-        for (let i = 0; i <= span * 2; i++) {
+      for (const wall of walls) {
+        const face = innerFace(level, wall);
+        const side = face ? face.rotation % 2 : wall === "left" || wall === "right";
+        const aim = side ? (target?.z ?? center) : (target?.x ?? 0);
+        const mid = face ? Math.max(face.min, Math.min(aim, face.max)) : aim;
+        const span = face ? face.max - face.min : side ? front - back : w;
+        for (let i = 0; i <= span * (target || face ? 4 : 2); i++) {
           const along = mid + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5;
           const p = onWall(itemId, floor, level, wall, along, height);
           if (!placementIssue(p, level, placements, player)) return p;
@@ -521,10 +585,13 @@ export function suggestPlacement(
     }
     return null;
   }
-  if (item.mount === "table") return suggestTable(itemId, floor, level, placements, player);
+  if (item.mount === "table")
+    return suggestTable(itemId, floor, level, placements, player, undefined, target);
   if (item.mount !== "floor") return null;
   if (floor && item.doorWidth) {
-    for (const { door } of loftPlan(level).rooms) {
+    const rooms = [...loftPlan(level).rooms];
+    if (target) rooms.sort((a, b) => distanceTo(a.door, target) - distanceTo(b.door, target));
+    for (const { door } of rooms) {
       if (door.width !== item.doorWidth) continue;
       const p = {
         id: "preview",
@@ -537,18 +604,33 @@ export function suggestPlacement(
       if (!placementIssue(p, level, placements, player)) return p;
     }
   }
-  for (let r = 0; r <= w; r++) {
+  // Search around the visible room target first, then cover even the farthest corner.
+  const x0 = snap(target?.x ?? 0),
+    z0 = snap(target?.z ?? center);
+  const rings = Math.ceil(2 * Math.max(w / 2 + Math.abs(x0), z0 - back, front - z0));
+  for (let r = 0; r <= rings; r++) {
+    let best: Placement | null = null;
+    let nearest = Infinity;
     for (let i = -r; i <= r; i++) {
-      for (const [x, z] of [
+      for (const [dx, dz] of [
         [r, i],
         [i, -r],
         [-r, -i],
         [-i, r],
       ] as [number, number][]) {
-        const p = { id: "preview", itemId, floor, x: x / 2, z: snap(center + z / 2), rotation };
-        if (!placementIssue(p, level, placements, player)) return p;
+        if (dx * dx + dz * dz >= nearest) continue;
+        const x = snap(x0 + dx / 2),
+          z = snap(z0 + dz / 2);
+        if (Math.abs(x) > w / 2 || z < back || z > front) continue;
+        const p = { id: "preview", itemId, floor, x, z, rotation };
+        if (!placementIssue(p, level, placements, player)) {
+          if (!r) return p;
+          best = p;
+          nearest = dx * dx + dz * dz;
+        }
       }
     }
+    if (best) return best;
   }
   return null;
 }

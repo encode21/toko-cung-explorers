@@ -14,6 +14,7 @@ import { CITY_GANG_GATE, cityHalteArrival } from "@/game/gang/model";
 import type { Site } from "@/game/venues/layout";
 import {
   beginTravelRequest,
+  LOADER_TIMEOUT_MS,
   travelRequestCurrent,
   finishTravelRequest,
   cancelTravelRequest,
@@ -50,20 +51,19 @@ export function enterHome(
   const level =
     useWarung.getState().data?.warung?.level ?? useGang.getState().ownHouse?.warung?.level ?? 1;
   stopDesign();
-  const loaded = guest ? Promise.resolve(showGuestLayout(guest.layout)) : loadHomeDesign(level);
+  const loaded = guest
+    ? Promise.resolve(showGuestLayout(guest.layout))
+    : loadHomeDesign(level, LOADER_TIMEOUT_MS - 1000);
   useHome.setState({ inside: true, guest: guest?.player ?? null, tvOn: false, powered: new Set() });
   useGame.setState({ waypoint: null, pendingTeleport: homeWorld(HOME_SPOTS.spawn) });
-  if (!resume) {
-    finishTravelRequest(request);
-    return;
-  }
-  // Don't teleport onto a missing loft or inside a newly placed piece on reconnect.
-  const timeout = setTimeout(() => finishTravelRequest(request), 2500);
+  // Build the room and its colliders once, from the final layout, under the travel cover.
   void loaded.then(() => {
-    clearTimeout(timeout);
     if (!travelRequestCurrent(request)) return;
     const s = useHomeDesign.getState();
+    if (s.error) useGame.getState().setToast("Perabot belum bisa dimuat. Coba lagi di Atur rumah.");
+    // Don't resume on a missing loft or inside newly placed furniture.
     if (
+      resume &&
       s.ready &&
       insideHomeBounds(resume, homeRoom(s.level)) &&
       !insideLoftWall(s.level, resume) &&

@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -99,8 +100,12 @@ function StallMenu({ stall, wallet }: { stall: Stall; wallet: Rental | undefined
           <GameButton className="game-button-soft" disabled={busy} onClick={closePanel}>
             Batal
           </GameButton>
-          <GameButton disabled={busy} onClick={() => void order(stall)}>
-            {busy ? "Memproses…" : "Beli · " + money(stall.price)}
+          <GameButton
+            disabled={busy}
+            aria-label={`Beli · ${money(stall.price)}`}
+            onClick={() => void order(stall)}
+          >
+            {busy ? "Memproses…" : <PurchaseAmount amount={stall.price} />}
           </GameButton>
         </>
       }
@@ -149,9 +154,10 @@ function HorseOffer() {
             type="button"
             className="npc-dialogue-next"
             disabled={busy}
+            aria-label={`${downhill ? "Ya, turun" : "Ya, naik"} · ${money(stall.price)}`}
             onClick={() => void order(stall)}
           >
-            {busy ? "Memproses…" : downhill ? "Ya, turun" : "Ya, naik"}
+            {busy ? "Memproses…" : <PurchaseAmount amount={stall.price} />}
           </button>
         </div>
       }
@@ -781,23 +787,35 @@ function BromoRental({ room }: { room: string }) {
                 </GameButton>
                 {me?.driver ? (
                   <GameButton
+                    aria-label={!waiting ? `Konfirmasi & bayar ${money(due)}` : undefined}
                     disabled={busy || !here || waiting}
                     onClick={() =>
                       void send("pay", { amount: due, revision: r.revision, color: paint })
                     }
                   >
-                    {busy
-                      ? "Memproses…"
-                      : waiting
-                        ? "Menunggu persetujuan"
-                        : "Konfirmasi & bayar " + money(due)}
+                    {busy ? (
+                      "Memproses…"
+                    ) : waiting ? (
+                      "Menunggu persetujuan"
+                    ) : (
+                      <PurchaseAmount amount={due} />
+                    )}
                   </GameButton>
                 ) : (
                   <GameButton
                     disabled={busy || !here || !valid}
+                    aria-label={
+                      valid && +amount > 0 ? `Setuju ikut · ${money(+amount)}` : undefined
+                    }
                     onClick={() => void send("agree", { amount: +amount })}
                   >
-                    {busy ? "Memproses…" : "Setuju ikut" + (valid ? " · " + money(+amount) : "")}
+                    {busy ? (
+                      "Memproses…"
+                    ) : valid && +amount > 0 ? (
+                      <PurchaseAmount amount={+amount} />
+                    ) : (
+                      "Setuju ikut"
+                    )}
                   </GameButton>
                 )}
               </>
@@ -851,7 +869,7 @@ function BromoRental({ room }: { room: string }) {
                       disabled={busy}
                       onClick={() => void send("create", { split: false })}
                     >
-                      <Wallet size={17} aria-hidden /> Saya bayar penuh
+                      <Wallet size={17} aria-hidden /> Tanpa patungan
                     </GameButton>
                     <GameButton
                       className="game-button-soft"

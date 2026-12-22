@@ -255,7 +255,7 @@ export function startCityAmbience() {
     const now = performance.now();
     const at = ctx.currentTime;
     setAmbientRainDuck(lv.bgmDuck);
-    const area = input.indoor || !sound.city ? "" : gang ? "gang" : "city";
+    const area = input.indoor ? "" : gang ? "gang" : sound.city ? "city" : "";
     if (streetArea !== area) {
       street?.stop();
       street = area ? createStreetSounds(ctx, audioBus("ambience")) : undefined;
@@ -293,7 +293,8 @@ export function startCityAmbience() {
         delete beds["ambience/surf"];
       }
     }
-    const outdoors = area === "" ? 0 : sound.city * (1 - 0.5 * weather.rain) * (1 - 0.72 * wash);
+    const outdoors =
+      area === "" ? 0 : (gang ? 1 : sound.city) * (1 - 0.5 * weather.rain) * (1 - 0.72 * wash);
     const morning = time.hour >= 5 && time.hour < 9;
     for (const name of PLACE_BEDS) {
       let target = sound.bed === name ? sound.level : 0;
@@ -331,6 +332,12 @@ export function startCityAmbience() {
       ["ambience/city-night", time.isNight ? 0.18 : 0],
       ["ambience/park-birds", morning ? 0.18 : 0],
     ] as const) {
+      // The city recordings include horns. Keep only the birds and local village sounds.
+      if (gang && name !== "ambience/park-birds") {
+        beds[name]?.stop();
+        delete beds[name];
+        continue;
+      }
       const target = level * outdoors;
       if (target > 0 && hasBed(name)) beds[name] ??= startBed(ctx, audioBus("ambience"), name);
       beds[name]?.gain.gain.setTargetAtTime(target, at, 1.5);

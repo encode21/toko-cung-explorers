@@ -1,6 +1,7 @@
 import { Box3, MathUtils, PerspectiveCamera, Ray, Vector3 } from "three";
 import { create } from "zustand";
 import { floorArea, footprint, tableSurface, type HomeWall, type Placement } from "./design.ts";
+import { loftPlan } from "./loft-rooms.ts";
 import { HOME_ORIGIN, homeRoom } from "./model.ts";
 
 const { clamp } = MathUtils;
@@ -16,6 +17,7 @@ export const useEditView = create(() => ({
   yaw: 0.35,
   pitch: 0.57,
   zoom: 1,
+  walkRun: false,
   walkX: 0,
   walkZ: 0,
 }));
@@ -40,6 +42,7 @@ export function focusRoom(level: number, floor: 0 | 1, player: readonly number[]
     pitch: 0.57,
     yaw: 0.35,
     zoom: 1,
+    walkRun: false,
     walkX: 0,
     walkZ: 0,
   });
@@ -100,6 +103,30 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
       ? room.loft.y - 0.32
       : room.h;
   eye.y = clamp(eye.y, y + 0.45, ceiling - margin);
+  // Trace the actual solid sections, including lintels but leaving the doorways open.
+  const loft = floor ? loftPlan(level) : null;
+  const partitions =
+    loft?.colliders.map(({ position, args }) => {
+      const center = new Vector3(...position);
+      center.y += y;
+      const half = new Vector3(...args);
+      return new Box3(center.clone().sub(half), center.add(half));
+    }) ?? [];
+  function partitionDistance(ray: Ray) {
+    let nearest = Infinity;
+    const contact = new Vector3();
+    for (const box of partitions) {
+      if (ray.intersectBox(box, contact))
+        nearest = Math.min(nearest, ray.origin.distanceTo(contact));
+    }
+    return nearest;
+  }
+  if (partitions.length) {
+    const boom = new Ray(aim, eye.clone().sub(aim).normalize());
+    const limit = partitionDistance(boom);
+    if (limit < aim.distanceTo(eye) + 0.12 && limit > 0.01)
+      boom.at(Math.max(0.01, limit - 0.12), eye);
+  }
   camera.lookAt(aim);
   camera.updateMatrixWorld();
   const screen = (pos: Vector3) => {
@@ -126,8 +153,9 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
     const tx = d.x === 0 ? Infinity : ((d.x > 0 ? w / 2 : -w / 2) - eye.x) / d.x;
     const tz = d.z === 0 ? Infinity : ((d.z > 0 ? room.d / 2 : back) - eye.z) / d.z;
     const ground = d.y < 0 ? (y - eye.y) / d.y : Infinity;
+    const divider = partitionDistance(ray);
     if (tables && d.y < 0) {
-      let distance = Math.min(tx, tz, ground);
+      let distance = Math.min(tx, tz, ground, divider);
       let result: Surface | null = null;
       for (const table of tables) {
         if (table.floor !== floor) continue;
@@ -143,6 +171,21 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
       }
       return result;
     }
+    if (loft && divider < Math.min(tx, tz, ground)) {
+      const pos = ray.at(divider, new Vector3());
+      for (const face of loft.faces) {
+        const side = face.rotation % 2;
+        if ((side ? d.x : d.z) * (face.rotation < 2 ? 1 : -1) >= 0) continue;
+        const along = side ? pos.z : pos.x;
+        if (
+          Math.abs((side ? pos.x : pos.z) - face.plane) < 0.0001 &&
+          along >= face.min &&
+          along <= face.max
+        )
+          return { kind: "wall", wall: face.wall, along, centerY: pos.y - y };
+      }
+      return null;
+    }
     if (ground <= Math.min(tx, tz)) {
       const pos = ray.at(ground, new Vector3());
       return pos.z <= front ? { kind: "floor", x: pos.x, z: pos.z } : null;
@@ -157,7 +200,7 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
     const ray = pointer(px, py),
       box = new Box3(),
       contact = new Vector3();
-    let nearest = Infinity,
+    let nearest = partitionDistance(ray) ** 2,
       selected: Placement | undefined;
     for (const p of placements) {
       if (p.floor !== floor) continue;

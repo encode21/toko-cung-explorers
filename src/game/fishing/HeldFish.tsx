@@ -5,10 +5,12 @@ import { Group, Vector3 } from "three";
 import { readParachuteGrip } from "@/game/avatar/hand-grip";
 import { getLocalTrophy } from "@/net/local-pose";
 import { remoteStates } from "@/net/net-store";
+import { FishSparkles } from "./FishSparkles";
 import { FishModel } from "./FishModel";
 import type { FishTrophy } from "./model";
 import { FISH_LOOKS } from "./fish-look";
 
+const trophyTier = { koi: "Rare", arwana: "Epic", naga: "Legendary" } as const;
 export function HeldFish({ remoteId }: { remoteId?: string }) {
   const root = useRef<Group>(null);
   const [held, setHeld] = useState<Pick<FishTrophy, "fishId" | "bestCm"> | null>(null);
@@ -41,9 +43,14 @@ export function HeldFish({ remoteId }: { remoteId?: string }) {
     group.position.y += 0.06 + Math.min(held!.bestCm, 100) * 0.001;
     group.position.z += 0.05;
   });
+  const tier =
+    held && Object.hasOwn(trophyTier, held.fishId)
+      ? trophyTier[held.fishId as keyof typeof trophyTier]
+      : null;
   return held ? (
     <group ref={root} name="HeldFish" visible={false} userData={{ ignoreCameraCollision: true }}>
       <FishModel fishId={held.fishId} sizeCm={held.bestCm} />
+      {tier && <FishSparkles tier={tier} held />}
     </group>
   ) : null;
 }

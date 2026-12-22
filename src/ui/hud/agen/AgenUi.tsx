@@ -1,4 +1,5 @@
 // F6 Agen & Grosir UI: Agen list (Komunitas), partai buy dialog (visitor shop), harga grosir (Harga tab).
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState } from "react";
 import { visitGangShop, useGang } from "@/game/gang/store";
 import { bulkRange, isBulk, kulakanPrice } from "@/game/warung/agen";
@@ -147,6 +148,7 @@ export function AgenOffers() {
             <button
               type="button"
               className="warung-cta"
+              aria-label={`Beli ${qty} ${item.uom} ${item.name} ${rupiah(chosen.bulkPrice! * qty)}`}
               disabled={busy || mine.cash < chosen.bulkPrice! * qty}
               onClick={() =>
                 void buyFromWarung(chosen.itemId, qty, chosen.bulkPrice!, true).then(() =>
@@ -154,7 +156,7 @@ export function AgenOffers() {
                 )
               }
             >
-              Beli {qty} {item.uom}
+              <PurchaseAmount amount={chosen.bulkPrice! * qty} />
             </button>
           </div>
         </div>
@@ -237,9 +239,10 @@ export function AgenPricing() {
                   type="button"
                   className="warung-secondary"
                   disabled={busy}
+                  aria-label={`Jual partai ${item.name} · ${rupiah(max)}`}
                   onClick={() => set(item.id, max)}
                 >
-                  Jual partai
+                  <PurchaseAmount amount={max} />
                 </button>
               )}
             </div>

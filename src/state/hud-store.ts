@@ -7,6 +7,7 @@ export type HudSheet =
   | "camera"
   | "quests"
   | "fishing-settings"
+  | "tackle-shop"
   | "settings"
   | "club"
   | "dance"
@@ -92,7 +93,8 @@ interface HudState {
   chatChannel: ChatChannel;
   setChatChannel: (channel: ChatChannel) => void;
   events: FeedEvent[];
-  setSheet: (s: HudSheet) => void;
+  keyboardSheet: boolean;
+  setSheet: (s: HudSheet, origin?: "keyboard") => void;
   toggleSheet: (s: Exclude<HudSheet, null>) => void;
   pushEvent: (text: string, tone: FeedTone, title?: string) => void;
 }
@@ -138,9 +140,11 @@ export const useHud = create<HudState>((set) => ({
   chatChannel: "world",
   setChatChannel: (chatChannel) => set({ chatChannel }),
   events: [],
-  setSheet: (sheet) =>
+  keyboardSheet: false,
+  setSheet: (sheet, origin) =>
     set((s) => ({
       sheet,
+      keyboardSheet: origin === "keyboard",
       feedTab: "inbox",
       inboxDestination: null,
       cngbankPay: sheet === "cngbank" && s.cngbankPay,
@@ -151,6 +155,7 @@ export const useHud = create<HudState>((set) => ({
       const sheet = s.sheet === target ? null : target;
       return {
         sheet,
+        keyboardSheet: false,
         feedTab: "inbox",
         inboxDestination: null,
         cngbankPay: sheet === "cngbank" && s.cngbankPay,

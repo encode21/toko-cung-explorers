@@ -175,17 +175,17 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   {
     id: "mancing",
     title: "Mancing",
-    summary: "Tarik tiga kali di hijau, lalu pamerkan tangkapanmu.",
+    summary: "Tarik saat pelampung tenggelam, lalu pamerkan tangkapanmu.",
     steps: [
       {
-        text: "Cari ikon pancing Fishing Spot di peta, lalu menuju dermaga di utara Pantai Cung lewat Jl. Pesisir Barat. Berjalan sampai ujung dermaga untuk memancing.",
+        text: "Cari ikon pancing Fishing Spot di peta, lalu menuju dermaga di utara Pantai Cung lewat Jl. Pesisir Barat. Dekati tepi Dermaga Cung atau garis air di Pantai Cung sampai ikon kail muncul.",
         action: { waypoint: "venue-fishing", sheet: "map" },
       },
       {
-        text: "Pilih Lempar kail, tunggu lingkaran muncul. Tekan tombol kail atau Spasi saat jarum masuk zona hijau bertanda wajik. Ulangi 3 kali. Arah berbalik dan jarum makin cepat.",
+        text: "Ketuk ikon kail untuk langsung melempar umpan. Saat tombol berubah menjadi Tarik, perhatikan pelampung. Ikan bisa menyenggol umpan beberapa kali. Saat pelampung tenggelam dan tanda seru muncul, ketuk kail atau tekan Spasi sekali.",
       },
       {
-        text: "Kuning, merah, atau kehabisan waktu membuat ikan lepas. Buka Handphone → Inventory, lalu pilih Pamerkan untuk membawa ikan terbesar dari jenis yang pernah ditangkap.",
+        text: "Menarik terlalu cepat atau terlambat membuat ikan lepas. Pilih Simpan untuk lanjut memancing atau Pamer untuk membawa tangkapan. Di Tas, pilih Alat Pancing untuk membandingkan peluang ikan Rare. Bonus +50% menaikkan peluang dasar dari 10% menjadi 15%.",
       },
     ],
   },

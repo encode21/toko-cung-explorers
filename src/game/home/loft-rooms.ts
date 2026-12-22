@@ -1,6 +1,16 @@
 import catalog from "./decor.json" with { type: "json" };
 import { HOME_ORIGIN, homeRoom } from "./model.ts";
 
+export type LoftWall = `${"west" | "east"}-${"back" | "left" | "front" | "right"}`;
+export type LoftFace = {
+  wall: LoftWall;
+  rotation: number;
+  plane: number;
+  min: number;
+  max: number;
+  lampX?: number;
+};
+
 type Vec3 = [number, number, number];
 type Rect = [x: number, z: number, width: number, depth: number];
 const { frontZ, wallDepth, doorWidth, doorHeight, doorClearance, corridor, rooms } =
@@ -11,6 +21,7 @@ const { frontZ, wallDepth, doorWidth, doorHeight, doorClearance, corridor, rooms
 function plan(level: number) {
   const { w, d, h, loft } = homeRoom(level);
   const reserved: Rect[] = [[8.8, -3.4, 2.4, 2], corridor as Rect];
+  const faces: LoftFace[] = [];
   const partitions = rooms
     .filter((r) => r.minLevel <= level)
     .map(({ sideX, doorX }) => {
@@ -30,6 +41,22 @@ function plan(level: number) {
         [(left + jambL) / 2, frontZ, jambL - left, wallDepth],
         [(right + jambR) / 2, frontZ, right - jambR, wallDepth],
       ];
+      // Each partition has two usable faces. The doorway and its approaches stay reserved.
+      const wing = sideX < 0 ? "west" : "east";
+      const half = wallDepth / 2;
+      faces.push(
+        { wall: `${wing}-left`, rotation: 1, plane: sideX + half, min: back, max: end },
+        { wall: `${wing}-right`, rotation: 3, plane: sideX - half, min: back, max: end },
+        {
+          wall: `${wing}-back`,
+          rotation: 0,
+          plane: frontZ + half,
+          min: left,
+          max: right,
+          lampX: doorX + Math.sign(doorX) * (doorWidth / 2 + 0.54),
+        },
+        { wall: `${wing}-front`, rotation: 2, plane: frontZ - half, min: left, max: right },
+      );
       const threshold: Rect = [doorX, frontZ, doorClearance[0]!, doorClearance[1]!];
       reserved.push(side, front, threshold);
       return { door, walls, front, threshold };
@@ -47,7 +74,7 @@ function plan(level: number) {
       block([door.x, door.z, door.width, wallDepth], door.height),
     ];
   });
-  return { y, height, rooms: partitions, colliders, reserved: loft ? reserved : [] };
+  return { y, height, rooms: partitions, faces, colliders, reserved: loft ? reserved : [] };
 }
 
 // Immutable geometry is shared by rendering, collisions, the editor and interaction checks.

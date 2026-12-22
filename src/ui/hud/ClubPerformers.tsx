@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useRef, useState } from "react";
 import { MIKA_FOOTWEAR } from "@/game/club/companion-appearance";
 import { DANCE_LABELS } from "@/game/club/model";
@@ -18,7 +19,6 @@ import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { GameButton, GameIconButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { GameChoice } from "@/ui/game-ui/GamePrimitives";
-import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { ClubMusicIcon } from "./ClubMusicIcon";
 import { WarungKasBalance } from "./WarungKasBalance";
 import "./club-performers.css";
@@ -168,13 +168,18 @@ function CrewPicker({ now, onClose }: { now: number; onClose: () => void }) {
           {active ? (
             <GameButton onClick={onClose}>Kembali</GameButton>
           ) : (
-            <GameButton disabled={!canPay} onClick={() => void confirm()}>
-              <KasMoneyIcon />
-              {pending
-                ? "Memproses…"
-                : order
-                  ? `Bayar ${rupiah(order.price)} dari Kas`
-                  : "Bayar dari Kas"}
+            <GameButton
+              aria-label={order ? `Bayar ${rupiah(order.price)} dari Kas` : undefined}
+              disabled={!canPay}
+              onClick={() => void confirm()}
+            >
+              {pending ? (
+                "Memproses…"
+              ) : order ? (
+                <PurchaseAmount amount={order.price} />
+              ) : (
+                "Pilih kru"
+              )}
             </GameButton>
           )}
         </>

@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Minus, Plus, ShoppingBasket, Truck } from "lucide-react";
 import { ProductArt } from "@/game/warung/ProductArt";
@@ -433,11 +434,10 @@ export function TokoCungApp() {
               type="button"
               className="toko-primary"
               disabled={!count || busy || invalid || short > 0}
+              aria-label={`Pesan & antar · ${rupiah(total)}`}
               onClick={() => void order()}
             >
-              <Truck aria-hidden />
-              <span>{busy ? "Memesan…" : "Pesan & antar"}</span>
-              <b>{rupiah(total)}</b>
+              {busy ? "Memesan…" : <PurchaseAmount amount={total} />}
             </button>
           </>
         )}

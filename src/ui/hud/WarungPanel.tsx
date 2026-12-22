@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { homeItem } from "@/game/home/design";
 import { JOURNAL_LABEL } from "@/game/warung/journal";
 import { KasbonCard } from "@/game/gang/GangEconomyCards";
@@ -269,8 +270,13 @@ function OpenForm() {
       ) : (
         openHint && <p className="warung-hint">{openHint}</p>
       )}
-      <button type="submit" className="warung-cta" disabled={busy || name.trim().length < 3}>
-        Buka warung
+      <button
+        type="submit"
+        className="warung-cta"
+        aria-label={offer?.price ? `Buka warung · ${rupiah(offer.price)}` : undefined}
+        disabled={busy || name.trim().length < 3}
+      >
+        {offer?.price ? <PurchaseAmount amount={offer.price} /> : "Buka warung"}
       </button>
     </form>
   );
@@ -536,21 +542,23 @@ export function Kulakan({ app = false }: { app?: boolean }) {
               disabled={
                 busy || !canFundWholesale(w.cash, credit, basketTotal, deliveryFee(basketTotal))
               }
+              aria-label={`Pesan & antar · ${rupiah(basketTotal + deliveryFee(basketTotal))}`}
               onClick={() => void payBasket("antar")}
             >
-              Pesan & antar · {rupiah(basketTotal + deliveryFee(basketTotal))}
+              <PurchaseAmount amount={basketTotal + deliveryFee(basketTotal)} />
             </button>
           ) : atKiosk ? (
             <button
               type="button"
               className="warung-cta"
               disabled={busy}
+              aria-label={`Bayar di kiosk · ${rupiah(basketTotal)}`}
               onClick={() => void payBasket()}
             >
-              Bayar di kiosk · {rupiah(basketTotal)}
+              <PurchaseAmount amount={basketTotal} />
             </button>
           ) : (
-            <p className="warung-hint">Bawa ke kasir Toko Cung dan tekan Bayar.</p>
+            <p className="warung-hint">Bawa ke kasir Toko Cung dan ketuk total belanja.</p>
           )}
         </section>
       )}

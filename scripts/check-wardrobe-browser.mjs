@@ -199,8 +199,13 @@ try {
       "tshirt",
     );
     assert.equal(await page.evaluate(() => window.wardrobeFixture.balance), 1250000);
+    assert.equal((await buy.innerText()).trim(), "80.000");
     await buy.click();
     const dialog = page.locator(".appearance-purchase-modal");
+    assert.equal(
+      await dialog.getByRole("button", { name: "Konfirmasi beli" }).innerText(),
+      "80.000",
+    );
     assert((await dialog.innerText()).includes(`${walletName} Rp1.250.000 → Sisa Rp1.170.000`));
     await page.screenshot({ path: `${output}/purchase-${width}x${height}.png` });
     await page.getByRole("button", { name: "Konfirmasi beli", exact: true }).evaluate((el) => {

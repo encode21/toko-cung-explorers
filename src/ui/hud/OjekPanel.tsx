@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import { Bike, MapPin, Wrench } from "lucide-react";
 import { ojekCommand, orderRide, summonMotor, useOjek } from "@/game/ojek/store";
@@ -221,9 +222,10 @@ export function OjekPanel() {
                           type="button"
                           className="ojek-action"
                           disabled={busy || !affordable}
+                          aria-label={`${owned ? "Tambah unit" : "Beli"} ${m.name} ${rp(m.price)}`}
                           onClick={() => void ojekCommand("buy_motor", { model: m.id })}
                         >
-                          {owned ? "Tambah unit" : "Beli"}
+                          <PurchaseAmount amount={m.price} />
                         </button>
                       </li>
                     );

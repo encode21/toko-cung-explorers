@@ -194,7 +194,7 @@ try {
       const button = page.locator("[data-flight-confirm]");
       await button.waitFor();
       assert.equal(await button.textContent(), "Terbang gratis");
-      assert.equal(await page.locator("[data-flight-rent]").textContent(), "Sewa · Rp50.000");
+      assert.equal(await page.locator("[data-flight-rent]").textContent(), "50.000");
       await button.click();
       await page.locator('[data-crossing="helicopter"]').waitFor();
       if (!watch) await page.locator("[data-crossing-skip]").click();

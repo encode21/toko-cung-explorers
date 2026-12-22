@@ -284,231 +284,164 @@
   color: #865b31;
 }
 .game-panel.game-daily-login-sheet {
-  width: min(800px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
-  height: min(680px, calc(100% - var(--game-edge-top) - var(--game-edge-bottom)));
+  --login-gap: clamp(5px, 1.5vh, 10px);
+  width: min(568px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  height: min(356px, max(302px, 86vh), calc(100% - var(--game-edge-top) - var(--game-edge-bottom)));
+  top: calc(50% + (var(--game-edge-top) - var(--game-edge-bottom)) / 2);
+  left: calc(50% + (var(--game-edge-left) - var(--game-edge-right)) / 2);
+  border-radius: 20px;
 }
 .game-daily-login-sheet > .game-panel-header {
-  background: #8d49ed;
+  min-height: 44px;
+  padding: 0 4px 0 16px;
+  background: #8845e2;
+}
+.game-daily-login-sheet > .game-panel-header h2 {
+  font-size: clamp(17px, 4.5vh, 21px);
+}
+.game-daily-login-sheet > .game-panel-header .game-icon-button svg {
+  width: 22px;
+  height: 22px;
+}
+.game-daily-login-sheet > .game-scroll {
+  overflow: clip;
 }
 .daily-login-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
   flex: 1;
-}
-.daily-login-intro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 10px 24px 20px;
-  color: #fff;
-  background: radial-gradient(ellipse at 95% 80%, #c490fc 0, transparent 45%), #8d49ed;
-}
-.daily-login-badge {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: 12px;
-  background: #6334b7;
-  color: #f4e8ff;
-  font-size: 10px;
-  font-weight: 700;
-}
-.daily-login-intro h3 {
-  margin: 5px 0;
-  font-size: 25px;
-  font-weight: 850;
-}
-.daily-login-intro p {
-  font-size: 12px;
-  color: #f2deff;
-}
-.daily-login-hero-gift {
-  width: 80px;
-  height: 80px;
-  flex-shrink: 0;
-  padding: 12px;
-  color: #ffeaa4;
-  stroke-width: 2;
-  transform: rotate(12deg);
-  filter: drop-shadow(0 5px #7432c5);
-}
-.daily-login-content {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
-  flex: 1;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 18px 22px 4px;
+  gap: var(--login-gap);
+  padding: var(--login-gap) clamp(8px, 2vw, 16px);
 }
 .daily-login-calendar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
-  grid-template-rows: repeat(2, minmax(110px, 1fr));
-  gap: 12px;
-  list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  list-style: none;
+  gap: var(--login-gap);
 }
 .daily-login-day {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 0;
-  overflow: hidden;
-  border: 2px solid #dee5ff;
-  border-radius: 18px;
-  background: #edf0ff;
+  justify-content: center;
+  gap: clamp(1px, 0.75vh, 6px);
+  background: #f1f0fd;
+  color: #605783;
+  border: 2px solid #dedaf6;
+  border-radius: 13px;
+  font-size: clamp(11px, 2.85vh, 13px);
+  line-height: 1.18;
 }
 .daily-login-day h4 {
-  margin: 0;
-  width: 100%;
-  padding: 5px 4px;
-  background: #e0e4ff;
-  color: #8158b0;
-  font-size: 12px;
   font-weight: 800;
-  text-align: center;
+  margin: 0;
 }
-.daily-login-gift {
-  display: grid;
-  place-items: center;
-  position: relative;
-  width: 100%;
-  flex: 1;
-  min-height: 40px;
-  color: #b58add;
+.daily-login-day:last-child {
+  grid-row: 1 / 3;
+  grid-column: 4;
+  color: #8b5316;
+  background: linear-gradient(#fff6b9, #ffe79a);
+  border-color: #f7b442;
 }
-.daily-login-gift > svg:not(.daily-login-lock):not(.daily-login-sparkles):not(.daily-login-stamp) {
-  width: 42px;
-  height: 42px;
-  fill: #e3cefc;
-  stroke-width: 1.8;
-  filter: drop-shadow(0 3px #d2c7ed);
+.daily-login-kas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  gap: 1px;
 }
-.daily-login-gift .daily-login-sparkles {
-  position: absolute;
-  top: 12%;
-  left: 15%;
-  width: 15px;
-  height: 15px;
-  color: #ad96d6;
+.daily-login-kas-icon {
+  width: clamp(28px, 10vh, 53px);
+  height: clamp(22px, 8vh, 44px);
+  min-height: 0;
 }
-.daily-login-gift .daily-login-lock {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 14px;
-  height: 14px;
-  color: #ae81a6;
+.daily-login-day:last-child .daily-login-kas-icon {
+  width: min(12vw, 85px);
+  height: min(17vh, 78px);
+}
+.daily-login-kas strong {
+  font-size: clamp(12px, min(2.8vw, 3.5vh), 17px);
+  font-weight: 900;
+  white-space: nowrap;
+}
+.daily-login-day:last-child strong {
+  font-size: clamp(13px, 3vw, 21px);
 }
 .daily-login-day > span {
-  padding: 0 6px 4px;
-  font-size: 10px;
-  text-align: center;
-  color: #6c6a8b;
-}
-.daily-login-day-final {
-  grid-column: 4;
-  grid-row: 1 / 3;
-  border: 3px solid #f5b33b;
-  background: #fff08f;
-  box-shadow: inset 0 0 0 3px #fff8c1;
-}
-.daily-login-day-final h4 {
-  padding-block: 14px;
-  background: transparent;
-  color: #9b6228;
-  font-size: 18px;
-}
-.daily-login-day-final
-  .daily-login-gift
-  > svg:not(.daily-login-lock):not(.daily-login-sparkles):not(.daily-login-stamp) {
-  width: 88px;
-  height: 88px;
-  fill: #ffbd62;
-  color: #d28243;
-  transform: rotate(-8deg);
-  filter: drop-shadow(0 5px #eac060);
-}
-.daily-login-day-final > span {
-  padding-bottom: 20px;
-  color: #8f6f35;
-}
-.daily-login-notice {
-  margin: 12px 0 4px;
-  text-align: center;
-  font-size: 11px;
+  display: flex;
+  gap: 3px;
+  align-items: center;
   font-weight: 700;
-  color: #6c6a8b;
+  font-size: clamp(10px, 2.5vh, 12px);
+}
+.daily-login-day > span svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.6;
+}
+.daily-login-day[data-state="claimed"] {
+  background: #e9f7ea;
+  color: #286440;
+  border-color: #9cd6a7;
+}
+.daily-login-day[data-state="available"] {
+  color: #006581;
+  background: #e0f9ff;
+  border-color: #16bad3;
+  box-shadow: inset 0 0 0 2px white;
 }
 .daily-login-footer {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: center;
-  padding: 10px 16px 16px;
+  display: grid;
+  justify-items: center;
 }
 .daily-login-footer button {
   min-height: 44px;
-  min-width: 170px;
-  padding: 6px 20px;
+  min-width: 148px;
+  padding: 0 clamp(12px, 2vw, 22px);
   border: 0;
-  border-radius: 25px;
+  border-radius: 28px;
+  font-weight: 850;
+  font-size: clamp(13px, 3vh, 16px);
   color: #fff;
-  background: #36bce6;
-  box-shadow: 0 4px #149ed0;
-  font-size: 20px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.daily-login-footer button:hover:not(:disabled) {
-  background: #23aeda;
+  background: #16afd3;
+  box-shadow: inset 0 -4px #128cba;
+  text-shadow: 0 1px 2px #155d79;
 }
 .daily-login-footer button:disabled {
-  opacity: 0.6;
-  cursor: default;
+  background: #7689a7;
+  box-shadow: none;
 }
-.daily-login-amount {
-  font-size: 15px;
-  color: #725098;
+@media (max-height: 300px) {
+  .game-panel.game-daily-login-sheet {
+    --login-gap: 4px;
+  }
+  .daily-login-day:not(:last-child) .daily-login-kas {
+    flex-direction: row;
+    gap: 2px;
+  }
+  .daily-login-day:not(:last-child) .daily-login-kas-icon {
+    width: 20px;
+    height: 18px;
+  }
+  .daily-login-day {
+    gap: 1px;
+  }
 }
-.daily-login-day-final .daily-login-amount {
-  font-size: 22px;
-  color: #8c5722;
-}
-.daily-login-day[data-state="available"] {
-  border-color: #f5b33b;
-  box-shadow:
-    inset 0 0 0 2px #ffed9c,
-    0 0 14px #ffd75b55;
-  background: #fff6ce;
-}
-.daily-login-day[data-state="available"] > span {
-  color: #855110;
-  font-weight: 800;
-}
-.daily-login-day[data-state="claimed"] {
-  background: #edf5ea;
-  border-color: #94c8a4;
-}
-.daily-login-day[data-state="claimed"] h4 {
-  background: #dceedd;
-  color: #41674b;
-}
-.daily-login-day[data-state="claimed"] > span {
-  color: #41674b;
-  font-weight: 800;
-}
-.daily-login-stamp {
-  position: absolute;
-  right: calc(50% - 30px);
-  bottom: 4px;
-  width: 24px;
-  height: 24px;
-  padding: 3px;
-  color: #fff;
-  background: #4b9d64;
-  border: 2px solid #fff;
-  border-radius: 50%;
+@media (max-height: 235px), (max-width: 420px) {
+  .daily-login-day:not(:last-child) .daily-login-kas-icon {
+    display: none;
+  }
+  .daily-login-day:last-child strong {
+    font-size: 12px;
+  }
+  .daily-login-day > span svg {
+    display: none;
+  }
 }
 @media (max-height: 500px) {
   .daily-mission-summary {
@@ -520,84 +453,6 @@
   }
   .daily-mission-item {
     padding-block: 12px;
-  }
-  .daily-login-intro {
-    padding-block: 0 6px;
-    gap: 8px;
-  }
-  .game-daily-login-sheet > .game-panel-header {
-    min-height: 50px;
-    padding-block: 3px;
-  }
-  .daily-login-intro p {
-    font-size: 11px;
-    line-height: 1.2;
-  }
-  .daily-login-intro h3 {
-    font-size: 19px;
-    display: inline-block;
-    margin: 0 0 4px 8px;
-  }
-  .daily-login-hero-gift {
-    width: 32px;
-    height: 32px;
-    padding: 3px;
-  }
-  .daily-login-content {
-    padding-top: 10px;
-  }
-  .daily-login-calendar {
-    grid-template-rows: repeat(2, minmax(70px, 1fr));
-    gap: 6px;
-  }
-  .daily-login-day {
-    border-radius: 12px;
-  }
-  .daily-login-day h4 {
-    padding: 2px;
-    font-size: 10px;
-    line-height: 12px;
-  }
-  .daily-login-gift {
-    min-height: 24px;
-  }
-  .daily-login-gift
-    > svg:not(.daily-login-lock):not(.daily-login-sparkles):not(.daily-login-stamp) {
-    width: 24px;
-    height: 24px;
-  }
-  .daily-login-day-final
-    .daily-login-gift
-    > svg:not(.daily-login-lock):not(.daily-login-sparkles):not(.daily-login-stamp) {
-    width: 64px;
-    height: 64px;
-  }
-  .daily-login-amount {
-    font-size: 12px;
-    line-height: 15px;
-  }
-  .daily-login-day-final .daily-login-amount {
-    line-height: 26px;
-  }
-  .daily-login-day > span {
-    padding-bottom: 2px;
-    font-size: 9px;
-    line-height: 11px;
-  }
-  .daily-login-day-final > span {
-    padding-bottom: 10px;
-  }
-  .daily-login-stamp {
-    width: 19px;
-    height: 19px;
-    right: calc(50% - 24px);
-    bottom: 0;
-  }
-  .daily-login-notice {
-    margin-top: 4px;
-  }
-  .daily-login-footer {
-    padding-block: 4px 6px;
   }
 }
 @media (max-width: 520px) {
@@ -628,12 +483,6 @@
   .daily-mission-action {
     max-width: 80px;
     padding-inline: 8px;
-  }
-  .daily-login-intro {
-    padding-inline: 16px;
-  }
-  .daily-login-content {
-    padding-inline: 12px;
   }
 }
 
@@ -739,89 +588,5 @@
   }
   .game-daily-mission-sheet .daily-mission-item {
     padding: 11px 0;
-  }
-}
-
-/* Each day keeps Point and Kas progress separate inside the same reward card. */
-.daily-login-kas {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  align-self: stretch;
-  padding: 6px 4px;
-  margin: 0 6px 6px;
-  border-radius: 10px;
-  background: #e2e8f4;
-  color: #66718a;
-  font-size: 11px;
-  text-align: center;
-  line-height: 1.2;
-}
-.daily-login-kas strong {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.daily-login-kas-label {
-  font-size: 10px;
-}
-.daily-login-kas small {
-  font-size: 10px;
-}
-.daily-login-kas[data-state="claimed"] {
-  background: #e0f1df;
-  color: #396547;
-}
-.daily-login-kas[data-state="available"] {
-  background: #d8f3df;
-  color: #225c3a;
-  box-shadow: inset 0 0 0 2px #82c99a;
-}
-.daily-login-kas-icon {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-}
-.daily-login-day-final .daily-login-kas {
-  margin: 0 10px 10px;
-  padding-block: 16px;
-}
-@media (max-width: 520px) {
-  .daily-login-calendar {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto;
-    gap: 8px;
-  }
-  .daily-login-day-final {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
-  .daily-login-day-final .daily-login-gift {
-    min-height: 70px;
-  }
-  .daily-login-day-final
-    .daily-login-gift
-    > svg:not(.daily-login-lock):not(.daily-login-sparkles):not(.daily-login-stamp) {
-    width: 60px;
-    height: 60px;
-  }
-  .daily-login-day-final h4 {
-    padding-block: 8px;
-  }
-  .daily-login-day-final > span {
-    padding-bottom: 4px;
-  }
-  .daily-login-day-final .daily-login-kas {
-    padding-block: 6px;
-  }
-  .daily-login-kas strong {
-    font-size: 11px;
-  }
-  .daily-login-kas-icon {
-    width: 18px;
-    height: 18px;
   }
 }

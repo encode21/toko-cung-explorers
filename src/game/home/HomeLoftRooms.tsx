@@ -6,6 +6,7 @@ import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
 import { atRoomDoor } from "./design";
 import { useHomeDesign } from "./design-store";
+import type { RoomPalette } from "./HomeFloor";
 import { loftPlan } from "./loft-rooms";
 
 const OAK = "#c49467";
@@ -13,7 +14,8 @@ const WALNUT = "#78553e";
 const IVORY = "#f9f2e6";
 const BRONZE = "#805c3f";
 
-function roomParts(level: number, paint: string, cutaway: boolean, fitted: number[]) {
+function roomParts(level: number, colors: RoomPalette, fitted: number[]) {
+  const paint = colors.loft;
   const { height, rooms } = loftPlan(level);
   const parts: AssetPart[] = [];
   const lamps: { x: number; z: number; center: number; centerZ: number }[] = [];
@@ -29,32 +31,38 @@ function roomParts(level: number, paint: string, cutaway: boolean, fitted: numbe
   for (const { walls, door, front } of rooms) {
     const [center, z, width, depth] = front;
     const { x, width: opening, height: top } = door;
-    const h = cutaway ? 0.21 : height;
+    const inside = center < 0 ? colors.west : colors.east;
+    function partition(cx: number, cy: number, cz: number, w: number, h: number, d: number) {
+      // Each face has its own paint, with one solid thickness shared at the seam.
+      if (cz === z) {
+        add([cx, cy, cz - d / 4], [w, h, d / 2], inside);
+        add([cx, cy, cz + d / 4], [w, h, d / 2], paint);
+      } else {
+        const dx = (Math.sign(center) * w) / 4;
+        add([cx + dx, cy, cz], [w / 2, h, d], inside);
+        add([cx - dx, cy, cz], [w / 2, h, d], paint);
+      }
+    }
     for (const [cx, cz, w, d] of walls) {
       // Stop the plaster and skirting inside the casing, away from its exposed faces.
       const inset = cz === z ? 0.06 : 0;
       const wallX = cx + (Math.sign(cx - x) * inset) / 2;
       const span = w - inset;
-      add([wallX, h / 2, cz], [span, h, d], paint);
+      partition(wallX, height / 2, cz, span, height, d);
       add([wallX, 0.07, cz], [span + 0.055, 0.09, d + 0.055], IVORY);
-      if (cutaway) add([wallX, h, cz], [span, 0.025, d], OAK, "wood");
     }
     // A fitted door supplies its own jambs and header. Never layer them over the timber trim.
     if (!fitted.includes(x)) {
       for (const sign of [-1, 1]) {
         const jambX = x + sign * (opening / 2 + 0.06);
-        const jambH = cutaway ? h + 0.04 : top;
-        add([jambX, jambH / 2, z], [0.12, jambH, depth + 0.11], WALNUT, "wood");
-        add([jambX, jambH / 2, z], [0.08, jambH, depth + 0.135], OAK, "wood");
+        add([jambX, top / 2, z], [0.12, top, depth + 0.11], WALNUT, "wood");
+        add([jambX, top / 2, z], [0.08, top, depth + 0.135], OAK, "wood");
       }
-      if (!cutaway) {
-        add([x, top + 0.07, z], [opening + 0.3, 0.14, depth + 0.11], WALNUT, "wood");
-        add([x, top + 0.07, z], [opening + 0.24, 0.09, depth + 0.135], OAK, "wood");
-      }
+      add([x, top + 0.07, z], [opening + 0.3, 0.14, depth + 0.11], WALNUT, "wood");
+      add([x, top + 0.07, z], [opening + 0.24, 0.09, depth + 0.135], OAK, "wood");
     }
-    if (cutaway) continue;
     const head = top + 0.05;
-    add([x, (head + height) / 2, z], [opening + 0.12, height - head, depth], paint);
+    partition(x, (head + height) / 2, z, opening + 0.12, height - head, depth);
 
     // A high vent over the lintel and matching cornices on both sides of the corner.
     add([x, top + 0.42, z], [opening + 0.16, 0.38, depth + 0.035], "#384e4b");
@@ -97,8 +105,7 @@ function lampGlow() {
   return new CanvasTexture(canvas);
 }
 
-export function HomeLoftRooms({ level, color }: { level: number; color: string }) {
-  const cutaway = useHomeDesign((s) => s.editing && s.floor === 1);
+export function HomeLoftRooms({ level, colors }: { level: number; colors: RoomPalette }) {
   const { y, height, colliders, rooms } = loftPlan(level);
   const placements = useHomeDesign((s) => s.placements);
   const selected = useHomeDesign((s) => s.moving?.id);
@@ -112,8 +119,8 @@ export function HomeLoftRooms({ level, color }: { level: number; color: string }
           placements.some((p) => p.id !== selected && atRoomDoor(p, level) === room),
       )
       .map((room) => room.door.x);
-    return roomParts(level, color, cutaway, fitted);
-  }, [level, color, cutaway, rooms, placements, selected, preview]);
+    return roomParts(level, colors, fitted);
+  }, [level, colors, rooms, placements, selected, preview]);
   const glow = useMemo(lampGlow, []);
   useEffect(() => () => glow.dispose(), [glow]);
   return (

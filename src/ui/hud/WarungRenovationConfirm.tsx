@@ -1,9 +1,9 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState } from "react";
 import { ArrowRight, Clock3, Hammer, TriangleAlert, TrendingUp } from "lucide-react";
 import { rupiah, type MyWarung } from "@/game/warung/model";
 import { useWarung, warungCommand } from "@/game/warung/store";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
-import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import "./warung-renovation-confirm.css";
 
@@ -65,14 +65,7 @@ export function WarungRenovationConfirm({
           disabled={busy || warung.cash < cost}
           onClick={() => void confirm()}
         >
-          {busy ? (
-            "Memproses…"
-          ) : (
-            <>
-              <KasMoneyIcon />
-              <span>{amount}</span>
-            </>
-          )}
+          {busy ? "Memproses…" : <PurchaseAmount amount={cost} />}
         </GameButton>
       }
     >

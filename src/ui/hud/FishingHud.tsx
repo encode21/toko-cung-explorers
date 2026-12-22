@@ -1,8 +1,16 @@
 import { useEffect, useRef } from "react";
-import { Settings } from "lucide-react";
-import { closeFishing, fishingAction, fishingNow, useFishing } from "@/game/fishing/store";
+import { Settings, X } from "lucide-react";
+import { FishingActionIcon } from "./FishingActionIcon";
+import {
+  finishCatch,
+  closeFishing,
+  fishingAction,
+  fishingNow,
+  useFishing,
+} from "@/game/fishing/store";
+import { rareOdds } from "@/game/fishing/model";
+import { fightMs, flightMs } from "@/game/fishing/float";
 import { TimingRing } from "./TimingRing";
-import { TIER_COLORS } from "@/game/fishing/model";
 import { FishIcon } from "./FishIcon";
 import { useFishingPhase } from "@/game/fishing/use-fishing-phase";
 import { useHud } from "@/state/hud-store";
@@ -16,7 +24,7 @@ import "./fishing.css";
 
 export function FishingHud() {
   const state = useFishing(),
-    { now, phase, revealing } = useFishingPhase(),
+    { now, phase, active, pull, label, disabled } = useFishingPhase(),
     touch = useTouchControls();
   const sheet = useHud((s) => s.sheet),
     overlay = useGame((s) => s.overlay),
@@ -32,94 +40,152 @@ export function FishingHud() {
   }, [state.open]);
   useEffect(() => {
     const key = `${state.data?.cast?.id}:${state.data?.cast?.step}`;
-    if (state.open && phase === "bite" && key !== lastBite.current) {
+    if (
+      state.open &&
+      !state.error &&
+      !state.busy &&
+      !sheet &&
+      phase === "bite" &&
+      key !== lastBite.current
+    ) {
       lastBite.current = key;
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !document.hidden)
         navigator.vibrate?.([80, 50, 100]);
     }
-  }, [state.open, phase, state.data?.cast]);
+  }, [state.open, state.error, state.busy, sheet, phase, state.data?.cast]);
   if (sheet || overlay !== "none" || blocked) return null;
-  if (!state.open) return null;
+  if (!state.open)
+    return state.trophy ? (
+      <button
+        className="fish-put-away"
+        onClick={() => useFishing.setState({ trophy: null, trophyId: null })}
+        aria-label="Simpan ikan yang dipamerkan"
+      >
+        <X />
+      </button>
+    ) : null;
   const caught = state.data?.catch,
     fish = state.data?.fish.find((f) => f.id === caught?.fishId),
     cast = state.data?.cast;
-  const active = cast && (phase === "bite" || (phase === "waiting" && cast.step > 0));
-  const message =
+  const record = state.data?.collection.find((c) => c.fishId === caught?.fishId);
+  if (caught && state.revealStarted !== null) {
+    const age = performance.now() - state.revealStarted;
+    if (age < fightMs(caught.tier) + flightMs)
+      return (
+        <div data-fishing-hud role="status" className="fish-announce">
+          Menggulung senar…
+        </div>
+      );
+    return (
+      <section
+        data-fishing-hud
+        data-fishing-phase="caught"
+        className="fish-prize"
+        aria-label="Hasil pancing"
+        aria-live="polite"
+      >
+        <strong>{fish?.name ?? caught.fishId}</strong>
+        <div className="fish-disc" data-tier={caught.tier}>
+          <span className="sr-only">{caught.tier}</span>
+          <FishIcon id={caught.fishId} />
+          {record?.count === 1 && <span className="fish-new">Baru</span>}
+        </div>
+        <div className="fish-measure">
+          <span>
+            Ukuran <b>{caught.sizeCm.toFixed(1)} cm</b>
+          </span>
+          {record && (
+            <span>
+              Rekor terbaik <b>{record.bestCm.toFixed(1)} cm</b>
+            </span>
+          )}
+        </div>
+        <div className="fish-prize-actions">
+          <GameButton onClick={() => finishCatch(false)}>Simpan</GameButton>
+          <GameButton
+            disabled={!caught.proof && record?.bestCm !== caught.sizeCm}
+            onClick={() => finishCatch(true)}
+          >
+            Pamer
+          </GameButton>
+        </div>
+      </section>
+    );
+  }
+  const strike = phase === "bite" && !state.busy && !state.error;
+  const legacy = cast && !cast.shadow && active;
+  const text =
     state.error ||
     (state.busy
-      ? "Memproses…"
-      : active
-        ? `${cast.step ? "Tepat!" : "Ikan menyambar!"} Tarik di hijau · ${cast.step + 1}/3`
-        : phase === "waiting"
-          ? "Tunggu sambaran… Tarik 3× di hijau."
-          : phase === "caught" && fish && caught
-            ? `${fish.name} · ${fish.tier} · ${caught.sizeCm.toFixed(1)} cm · Masuk inventory`
-            : phase === "missed"
-              ? `${state.miss ?? "Waktu habis."} Ikan lepas · Lempar lagi`
-              : "Siap memancing");
+      ? ""
+      : legacy
+        ? strike
+          ? "Tarik saat jarum di hijau"
+          : ""
+        : strike
+          ? "Tarik sekarang!"
+          : phase === "missed"
+            ? (state.miss ?? "Terlambat.") + " Ikan kabur!"
+            : phase === "ready"
+              ? "Lempar kail"
+              : "");
   return (
-    <>
-      {active && !state.busy && !state.error && cast.greenAt && (
+    <div data-fishing-hud data-fishing-phase={phase} className="fish-focus">
+      {legacy && phase === "bite" && !state.busy && !state.error && (
         <TimingRing
           target={cast}
           start={cast.biteAt}
           clock={fishingNow}
           reverse={cast.step === 1}
-          title={`${cast.step + 1} / 3`}
+          title={String(cast.step + 1) + " / 3"}
           action="Tarik"
         />
       )}
-      <div className="activity-status fishing-status-card" data-fishing-hud>
-        <div className="activity-status-line">
-          <span role="status" aria-atomic="true" data-fishing-phase={phase}>
-            {phase === "caught" && fish && caught && (
-              <FishIcon id={caught.fishId} glow={TIER_COLORS[caught.tier]} className="fish-icon" />
-            )}
-            {message}
-          </span>
-          <GameIconButton
-            label="Pengaturan memancing"
-            onClick={() => {
-              useFishing.setState({ browsing: true });
-              useHud.getState().setSheet("fishing-settings");
-            }}
-          >
-            <Settings size={18} aria-hidden="true" />
-          </GameIconButton>
-        </div>
-        {!touch && (
-          <GameButton
-            className="fishing-cast-button"
-            onClick={() => void fishingAction()}
-            disabled={state.busy || revealing}
-            aria-label={
-              state.error
-                ? "Coba lagi"
-                : phase === "bite" || phase === "waiting"
-                  ? "Tarik kail"
-                  : "Lempar kail"
-            }
-          >
-            {state.error
-              ? "Coba lagi"
-              : phase === "bite" || phase === "waiting"
-                ? "Tarik kail"
-                : "Lempar kail"}
-          </GameButton>
-        )}
-        {phase === "bite" && cast && (
-          <progress
-            aria-label="Waktu menarik ikan"
-            max={cast.expiresAt - cast.biteAt}
-            value={Math.max(0, cast.expiresAt - now)}
-          />
-        )}
+      <div className="fish-tools">
+        <GameIconButton
+          label="Pengaturan memancing"
+          onClick={() => {
+            useFishing.setState({ browsing: true });
+            useHud.getState().setSheet("fishing-settings");
+          }}
+        >
+          <Settings size={20} />
+        </GameIconButton>
+        <GameIconButton label="Berhenti memancing" onClick={closeFishing}>
+          <X size={20} />
+        </GameIconButton>
       </div>
-    </>
+      {text && (
+        <div className="fish-announce" role="status">
+          {strike && <b aria-hidden>!</b>}
+          {text}
+          {strike && cast && (
+            <progress
+              aria-label="Waktu menarik ikan"
+              max={cast.expiresAt - cast.biteAt}
+              value={Math.max(0, cast.expiresAt - now)}
+            />
+          )}
+        </div>
+      )}
+      {!touch && (
+        <button
+          className="fish-hook"
+          aria-label={label}
+          aria-keyshortcuts="Space"
+          onClick={() => void fishingAction()}
+          disabled={disabled}
+        >
+          <FishingActionIcon pull={pull} />
+          <span>{state.error ? "Coba lagi" : pull ? "Tarik" : "Spasi"}</span>
+        </button>
+      )}
+    </div>
   );
 }
 export function FishingSettings() {
   const s = useFishing();
+  const active = s.data?.rods.find((r) => r.id === s.rodId);
   const { phase } = useFishingPhase();
   useEffect(() => {
     useFishing.setState({ browsing: true });
@@ -128,13 +194,13 @@ export function FishingSettings() {
   return (
     <section className="fishing-settings" aria-label="Pengaturan memancing">
       <p className="fishing-settings-hint">
-        Tunggu sambaran. Tekan tombol kail atau Spasi saat jarum melewati hijau bertanda wajik.
-        Berhasil 3 kali berturut-turut untuk menggulung senar. Perhatikan perubahan arah dan
-        kecepatan. Kuning, merah, atau kehabisan waktu membuat ikan lepas. Bergerak untuk berhenti.
+        Perhatikan pelampung. Ikan bisa menyentuh umpan lalu menjauh. Saat pelampung tenggelam dan
+        tanda seru muncul, ketuk kail atau tekan Spasi sekali. Terlalu cepat atau terlambat, ikan
+        lepas. Kilau di air menandai ikan langka. Bergerak untuk berhenti.
       </p>
       {s.error && <p role="alert">{s.error}</p>}
       <div className="fishing-rod-choice">
-        <span>Pancing aktif</span>
+        <span>Pancing aktif{active?.rareChance != null && " · " + rareOdds(active)}</span>
         <GameChoice
           label="Pilih pancing"
           options={(s.data?.rods ?? [])

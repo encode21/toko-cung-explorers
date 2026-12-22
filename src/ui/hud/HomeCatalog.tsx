@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState } from "react";
+import { areas, roomLabels, inUse } from "@/game/home/finishes";
+import { floorCanvas } from "@/game/home/floor-patterns";
+import { useLayoutEffect, useState, useMemo } from "react";
 import {
   Armchair,
   Bath,
@@ -9,21 +11,18 @@ import {
   CookingPot,
   Microwave,
   Grid2X2,
-  RectangleHorizontal,
   LayoutGrid,
   LampDesk,
   PaintRoller,
   ShoppingBag,
   Sofa,
-  Sprout,
+  Sparkles,
   DoorOpen,
   PanelsLeftRight,
   Flower2,
   Hammer,
-  Table2,
   Tv,
   X,
-  PanelsTopLeft,
 } from "lucide-react";
 import {
   HOME_ITEMS,
@@ -35,21 +34,70 @@ import {
 } from "@/game/home/design";
 import {
   applyHomeItem,
+  selectFinishRoom,
+  targetCurrentRoom,
   openCatalog,
   previewItem,
   selectPlacement,
   useHomeDesign,
   useHomeFunds,
 } from "@/game/home/design-store";
+import { focusItem } from "@/game/home/edit-view";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { DecorPreview } from "./DecorPreview";
 import "./home-catalog.css";
 
+function TableIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path d="M2 10 5 5h14l3 5v2H2zM5 12l-1 8m15-8 1 8M8 12v4m8-4v4" />
+    </svg>
+  );
+}
+function DrawersIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <rect x="3" y="3" width="18" height="16" rx="2" />
+      <path d="M3 11h18M10 7h4m-4 8h4M6 19v2m12-2v2" />
+    </svg>
+  );
+}
+function RugIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M4 5h16v14H4zM8 12l4-4 4 4-4 4zM1.5 7H4m-2.5 5H4m-2.5 5H4M20 7h2.5M20 12h2.5M20 17h2.5" />
+    </svg>
+  );
+}
+
 const surfaceNames: Record<string, string> = { floor: "Lantai", wall: "Dinding", table: "Meja" };
 const categories = [
   ["furniture", "Perabot", Armchair],
-  ["decor", "Dekorasi", Sprout],
+  ["decor", "Dekorasi", Sparkles],
   ["electronics", "Elektronik", Tv],
   ["diy", "DIY", Hammer],
   ["wall", "Dinding", PaintRoller],
@@ -58,14 +106,14 @@ const categories = [
 const sections = [
   ["all", "Semua", LayoutGrid],
   ["seating", "Kursi & Sofa", Sofa],
-  ["tables", "Meja", Table2],
-  ["storage", "Laci, Rak & Lemari", PanelsTopLeft],
+  ["tables", "Meja", TableIcon],
+  ["storage", "Laci & Rak", DrawersIcon],
   ["kitchen", "Dapur", CookingPot],
   ["appliances", "Alat Dapur", Microwave],
   ["bathroom", "Kamar Mandi", Bath],
   ["bedroom", "Kamar", BedDouble],
   ["lighting", "Lampu", LampDesk],
-  ["rugs", "Karpet", RectangleHorizontal],
+  ["rugs", "Karpet", RugIcon],
   ["plants", "Tanaman", Flower2],
   ["openings", "Pintu/Jendela", DoorOpen],
   ["partitions", "Partisi", PanelsLeftRight],
@@ -85,7 +133,18 @@ export function Price({ amount }: { amount: number }) {
     </span>
   );
 }
+function FloorSample({ id }: { id: string }) {
+  const image = useMemo(() => floorCanvas(id, 128).toDataURL(), [id]);
+  return (
+    <span
+      className="house-swatch"
+      data-finish={id}
+      style={{ backgroundImage: "url(" + image + ")", backgroundSize: "cover" }}
+    />
+  );
+}
 export function Product({ item }: { item: HomeItem }) {
+  if (item.mount === "flooring") return <FloorSample id={item.id} />;
   return item.size ? (
     <DecorPreview itemId={item.id} />
   ) : (
@@ -103,14 +162,20 @@ function InventoryActions({ item }: { item: HomeItem }) {
   const s = useHomeDesign();
   const available = !item.builtin && inStorage(s, item.id);
   const installed = s.placements.filter((p) => !p.pending && p.itemId === item.id);
-  const active = item.id === s.wall || item.id === s.flooring;
+  const active = inUse(s, item.id);
   const noSpace = item.size && !s.moving;
   return (
     <footer className="house-inventory-footer">
       {installed.length > 0 && (
         <div className="house-installed" aria-label="Barang di rumah">
           {installed.map((p, i) => (
-            <button key={p.id} onClick={() => selectPlacement(p)}>
+            <button
+              key={p.id}
+              onClick={() => {
+                selectPlacement(p);
+                focusItem(p);
+              }}
+            >
               Atur {installed.length > 1 && "#" + (i + 1)} · Lt. {p.floor + 1}
             </button>
           ))}
@@ -131,7 +196,7 @@ function InventoryActions({ item }: { item: HomeItem }) {
                   ? available + " di inventori"
                   : active
                     ? "Sedang dipakai"
-                    : "Seluruh rumah")}
+                    : roomLabels[s.finishRoom])}
         </small>
       </div>
       {!!available && !active && (
@@ -197,6 +262,7 @@ export function HomeCatalog() {
   const item = items.find((i) => i.id === selected) ?? (shop ? undefined : items[0]);
 
   function chooseGroup(id: string, sub = id === "diy" ? "openings" : "all") {
+    if (id === "floor" || id === "wall") targetCurrentRoom();
     setCategory(id);
     setSection(sub);
     setForItem(null);
@@ -246,6 +312,21 @@ export function HomeCatalog() {
           <X />
         </button>
       </header>
+      {(category === "wall" || category === "floor") && areas(s.level).length > 1 && (
+        <div className="house-finish-rooms" role="group" aria-label="Pilih ruangan">
+          {areas(s.level).map(({ id }) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={id === s.finishRoom}
+              disabled={s.busy}
+              onClick={() => selectFinishRoom(id)}
+            >
+              {roomLabels[id]}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="house-group-title" data-surface={filterSurface}>
         <strong>{forItem ? "Meja yang muat" : heading}</strong>
         {filterSurface && (
@@ -362,7 +443,7 @@ export function HomeCatalog() {
                         ? stock
                           ? "Tersedia"
                           : "Terpasang"
-                        : s.wall === i.id || s.flooring === i.id
+                        : inUse(s, i.id)
                           ? "Dipakai"
                           : "Dimiliki"}
                   </span>

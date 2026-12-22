@@ -49,6 +49,8 @@ Aula 48 × 34 m memiliki atrium setinggi 12,2 m. Tangga di kanan pintu masuk men
 - Dua podium depan lantai 1 memutar Taycan dan Raptor berlawanan arah. Ketiga podium bundar di lantai 2 juga berputar. Semua menempuh satu putaran setiap 36 detik. [MotorTurntable](../src/game/showroom/MotorTurntable.tsx) menyatukan bodi, bayangan dan pembatas fisik. Gerak berhenti bila pemain memilih pengurangan gerakan. Podium bundar kosong hanya memutar lis dekoratif, tanpa pembatas mobil atau aksi beli. Sisakan jari-jari minimal setengah diagonal mobil.
 - Ketinggian lantai di [layout.ts](../src/game/showroom/layout.ts) adalah 0 dan 5,4 m. Denah lantai atas mengikuti sisi kiri, belakang dan kanan aula. Pertahankan ruang terbuka di tengah dan akses tangga. Sesuaikan juga pemeriksaan lokasi di `WorldGarasi::inShowroom` bila denah berubah. Rilis dukungan server sebelum klien agar katalog dan pembelian lantai 2 berfungsi.
 
+Harga di katalog membuka [Konfirmasi Pembelian](../src/ui/hud/PurchaseConfirmation.tsx) seperti di toko perabot. Kendaraan, helm dan jaket memakai satu alur di [ShowroomPanel](../src/ui/hud/ShowroomPanel.tsx). Tombol konfirmasi hanya menampilkan ikon kas dan nominal. Ketuk tombol ini untuk mengirim pesanan. Periksa sisa kas usaha dan tampilkan nama motor yang diganti bila ada. Batalkan lewat **×** atau **Esc** tanpa meninggalkan katalog. Pesan sukses muncul di atas selama 2,5 detik setelah respons server.
+
 ### Motor di Cung Motor
 
 **Vespa LX 125** menggantikan Skupi di panggung skuter retro. ID kepemilikan `bebek` dan model `motorcycle` tetap, sedangkan `scooter` tetap PCX. Pemain membeli lewat Cung Motor seharga Rp250.000 dari Kas usaha. Motor ojek tetap mengikuti urutan peningkatan. Pemilik lama langsung memakai Vespa dengan cat tersimpan. Pertahankan dua kursi, ongkos 100%, transmisi otomatis dan batas 100 km/j tanpa NOS.
@@ -139,7 +141,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Mengemudi, suara dan api
 
-- **Klakson** memakai [profil per model](../src/game/audio/vehicle-horns.ts) untuk nada, resonansi dan durasi. Pemain sekitar dalam radius 40 m mendengar profil yang sama lewat siaran `horn`. Paket lama tetap memakai penanda motor atau mobil. Uji tombol H dan sentuh, mode senyap dan jarak.
+- **Klakson** memakai [profil per model](../src/game/audio/vehicle-horns.ts) untuk nada, resonansi dan durasi. Pemain sekitar dalam radius 40 m mendengar profil yang sama lewat siaran `horn`. Paket lama tetap memakai penanda motor atau mobil. Saat layar pemuatan aktif atau pemain berada di Gang Kampung, klakson lokal dan siaran dari pemain lain tidak dibunyikan. Klakson lokal juga tidak disiarkan dari Kampung. Uji tombol H dan sentuh, mode senyap dan jarak.
 
 - [Mesin pemain sekitar](../src/game/audio/nearby-engines.ts) memakai maksimum tiga suara terdekat dalam 60 m, terpisah dari lalu lintas NPC. Volume mengikuti jarak tiga dimensi dan meredup di dalam ruangan. Stereo mengikuti arah kamera. Pengemudi dan penumpang tetap memakai suara kabin. Kendaraan listrik, mesin mati, kendaraan parkir tanpa pengemudi dan paket kedaluwarsa tidak menghasilkan suara mesin sekitar.
 - RPM 0–1 ikut dalam siaran posisi pengemudi untuk menyinkronkan geber saat diam. Hanya terima paket dari pengemudi, kanal dan revisi aktif selama satu detik. Gunakan perkiraan transmisi untuk klien lama. Data kosmetik ini tidak masuk ke posisi server.
@@ -310,6 +312,14 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 - **22 Desember 2026** — Plat bisa dipasang di belakang saja. Pilihan ini ikut tersimpan per kendaraan dan terlihat pemain lain.
 - **22 Desember 2026** — Bengkel Jaya menambahkan enam tema plat, tanda EV dan kamera depan serta belakang. Uji geometri memeriksa jarak ke bodi dan ruang bebas muka plat. Kunci thumbnail membedakan tulisan dan tema. ID kepemilikan serta performa tetap.
+
+- **22 Desember 2026** — Selama pemuatan lokasi, suara kendaraan dan lingkungan luar dibisukan. Di Gang Kampung, klakson dan rekaman lalu lintas kota dinonaktifkan. Pemuatan Kampung menunggu model kendaraan di sekitar tujuan beserta velg dan remnya. Persiapan katalog kendaraan dijeda di dalam rumah.
+
+- **22 Desember 2026** — Tombol pembelian kendaraan, helm dan jaket di Cung Motor serta layanan berbayar di Bengkel Jaya menggunakan `PurchaseAmount` untuk ikon kas dan nominal penuh. Nama aksi tetap tersedia bagi pembaca layar. Harga, ID kepemilikan dan alur konfirmasi tetap sama.
+
+- **22 Desember 2026** — Tombol konfirmasi pembelian di Cung Motor kini hanya menampilkan ikon kas dan total. Nama aksesibel **Konfirmasi beli** tetap tersedia untuk pembaca layar.
+
+- **22 Desember 2026** — Satukan konfirmasi pembayaran Cung Motor dengan modal perabot dan pindahkan pesan sukses ke atas katalog. ID kepemilikan, harga server, dan bunyi kasir tetap sama. Lulus `npm run check:mobil`, tes katalog, gear dan kendaraan, serta uji HUD dengan transaksi simulasi di Chrome landscape 568 × 320, 844 × 390 dan 1024 × 768.
 
 - **22 Desember 2026** — Koreksi nilai metalik dan kekasaran material pada salinan Rubicon di [Hardtop](../src/game/bromo/Hardtop.tsx). Empat roda berbagi material per kendaraan. Tambahkan pratinjau `jejak-senja` di [uji Bromo](../scripts/check-bromo-scene.mjs). Pencahayaan dunia, model GLB, suspensi, dan batas kecepatan tetap.
 

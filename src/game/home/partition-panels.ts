@@ -172,8 +172,8 @@ export function panel(p: ScreenParts, { id, w, h }: PanelSize) {
     case "kaca": {
       const base = id === "besi" ? 1.13 : id === "mewah" ? 0.25 : 0.077;
       const c = id === "teralis" ? iron : dark;
-      p.box(0, base / 2, w, base, 0.21, c);
       if (id !== "kaca") {
+        p.box(0, base / 2, w, base, 0.21, c);
         p.frame(0, (h + base) / 2, w, h - base, 0.074, c, 0.199);
         p.grid(
           0,
@@ -186,21 +186,12 @@ export function panel(p: ScreenParts, { id, w, h }: PanelSize) {
           c,
           0.08,
         );
-      } else cap(iron, 0.068);
-      if (id === "kaca" || id === "mewah") {
-        p.pane(0, (h + base) / 2, w - 0.02, h - base - 0.064);
-        for (const s of sides)
-          for (let i = 0; i < 2; i++)
-            p.bar(
-              0.16 + i * 0.17,
-              1.65,
-              0.95 + i * 0.17,
-              2.91,
-              i ? 0.028 : 0.09,
-              "#daf8ff",
-              s * 0.012,
-            );
+      } else {
+        p.box(0, base / 2, w, base, 0.27, iron);
+        p.box(0, h - base / 2, w, base, 0.27, iron);
       }
+      if (id === "kaca") p.pane(0, h / 2, w - 0.02, h - 2 * base);
+      if (id === "mewah") p.pane(0, (h + base) / 2, w - 0.148, h - base - 0.148);
       break;
     }
     case "hitam":
@@ -462,13 +453,12 @@ export function panel(p: ScreenParts, { id, w, h }: PanelSize) {
       break;
     }
     case "cermin":
-      slab("#b0ddea");
+      // Recess the mirror inside the frame so its edges cannot flicker through the timber.
+      p.box(0, h / 2, w - 0.18, h - 0.18, 0.16, "#b0ddea");
       p.frame(0, h / 2, w, h, 0.09, walnut, 0.23);
       for (const s of sides)
-        for (let i = 0; i < 4; i++) p.box(s * (0.834 + i * 0.094), h / 2, 0.074, h, 0.25, walnut);
-      for (const s of sides)
-        for (const y of [1.48, 1.87])
-          p.bar(-0.72, y - 0.899, 0.72, y + 0.899, y > 1.6 ? 0.064 : 0.135, "#e2ffff", s * 0.078);
+        for (let i = 0; i < 4; i++)
+          p.box(s * (0.834 + i * 0.094), h / 2, 0.074, h - 0.18, 0.25, walnut);
       break;
     case "kayu":
       p.boards(w, h, 5, [oak, walnut, "#784326"]);

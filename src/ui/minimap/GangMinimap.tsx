@@ -5,7 +5,7 @@ import { useGang } from "@/game/gang/store";
 import { STALL } from "@/game/kebun/model";
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
-import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
+import { mapPalette } from "./map-palette";
 
 import { drawRoute } from "./draw-route";
 interface GangMinimapProps {
@@ -31,7 +31,7 @@ export function GangMinimap({
   centerZ,
 }: GangMinimapProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const MAP = navigation ? DRIVE_PALETTE : MAP_PALETTE;
+  const MAP = mapPalette(navigation);
   const data = useGang((state) => state.data);
 
   useEffect(() => {

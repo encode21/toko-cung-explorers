@@ -16,7 +16,8 @@ import { airportCrossing, inAirport } from "../airport/model";
 import { tollCar, tollLane, tollLimit, useToll } from "../bromo/toll";
 import { bump, hop, surface, type Hop } from "../bromo/track";
 import { rampHeightAt } from "@/game/world/jakarta";
-import { useEffect, useMemo, useRef } from "react";
+import { ArrivalContext } from "@/game/engine/arrival-assets";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { servicePose, useWorkshop } from "./workshop";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -45,7 +46,7 @@ import { canPredictRideHit, predictRideHit } from "@/game/mobility/render-pose";
 import { isFlightAnimation } from "@/game/avatar/flight-clips";
 import { connectionId } from "@/net/channel-store";
 import { remoteStates } from "@/net/net-store";
-import { useGame } from "@/state/game-store";
+import { arrivalPosition, useGame } from "@/state/game-store";
 import { useLoader } from "@/ui/hud/travel-loader";
 import { ROADS, contains } from "@/game/world/outdoor-layout";
 import { waterAt } from "@/game/swimming/model";
@@ -176,6 +177,10 @@ function clearStreetVehicle(id: string) {
   vehicleExits.delete(id);
 }
 
+function vehicleNearby(p: RidePose, [x, , z]: [number, number, number]) {
+  return (p.gang ?? null) === useGang.getState().inside && Math.hypot(p.x - x, p.z - z) < 65;
+}
+
 function ParkedVehicle({
   vehicle: v,
   bromo = false,
@@ -254,9 +259,7 @@ function ParkedVehicle({
       rb.setTranslation(p, true);
     }
     const me = useGame.getState().playerPos;
-    const visible =
-      local ||
-      ((p.gang ?? null) === useGang.getState().inside && Math.hypot(p.x - me[0], p.z - me[2]) < 65);
+    const visible = local || vehicleNearby(p, me);
     const service = useWorkshop.getState().service;
     setRideSolid(rb, visible && service?.id !== v.id);
     if (visual.current) visual.current.visible = visible;
@@ -1153,6 +1156,8 @@ export function PlayerVehicles({
     });
     engines.update(nearby, playerPos, camera.matrixWorld.elements, !!inside);
   });
+  const arrival = useContext(ArrivalContext);
+  const destination = arrival && arrivalPosition();
   const cabinId = useVehicleInput((s) => s.cabinVehicleId);
   const servicing = useWorkshop((s) => s.service?.id);
   useEffect(() => {
@@ -1164,13 +1169,21 @@ export function PlayerVehicles({
       {vehicles
         .filter((v) => bromo || v.model !== "bromo-jeep")
         .map((v) => (
-          <ParkedVehicle
+          <ArrivalContext.Provider
             key={v.id}
-            vehicle={v}
-            bromo={bromo}
-            airport={airport}
-            cabin={v.id === cabinId && servicing !== v.id}
-          />
+            value={
+              destination && vehicleNearby(vehicleJumps.get(v.id) ?? v.pose, destination)
+                ? arrival
+                : null
+            }
+          >
+            <ParkedVehicle
+              vehicle={v}
+              bromo={bromo}
+              airport={airport}
+              cabin={v.id === cabinId && servicing !== v.id}
+            />
+          </ArrivalContext.Provider>
         ))}
       <TireEffects vehicles={vehicles} />
       <NitroTrails />

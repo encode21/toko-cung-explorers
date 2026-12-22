@@ -1,5 +1,6 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState } from "react";
-import { LoaderCircle, Minus, Navigation, Plus, ShoppingBasket, Sprout } from "lucide-react";
+import { LoaderCircle, Minus, Navigation, Plus, Sprout } from "lucide-react";
 import { formatGrowTime, type KebunSnapshot } from "@/game/kebun/model";
 import {
   closeKebun,
@@ -106,7 +107,6 @@ function Catalog({
   const max = Math.max(0, Math.min(99, sale ? owned : Math.floor(balance / price)));
   const qty = Math.min(amount, max || 1);
   const guide = plant && !owned;
-  const label = sale ? "Jual" : "Beli";
   const name = sale ? crop.name : "Benih " + crop.name;
   const unavailable = sale ? "Belum ada hasil panen" : "Saldo kurang";
 
@@ -249,6 +249,11 @@ function Catalog({
           <GameButton
             className="pasar-primary-action"
             onClick={() => void submit()}
+            aria-label={
+              !plant && max && !busy
+                ? `${sale ? "Jual" : "Beli"} ${rupiah(qty * price)}`
+                : undefined
+            }
             disabled={busy || (!plant && !max)}
           >
             {busy ? (
@@ -267,14 +272,7 @@ function Catalog({
             ) : !max ? (
               unavailable
             ) : (
-              <>
-                {sale ? (
-                  <ShoppingBasket className="pasar-button-sale-icon" aria-hidden />
-                ) : (
-                  <KasMoneyIcon className="pasar-button-money-icon" />
-                )}
-                {label} <strong>{rupiah(qty * price)}</strong>
-              </>
+              <PurchaseAmount amount={qty * price} />
             )}
           </GameButton>
         </div>

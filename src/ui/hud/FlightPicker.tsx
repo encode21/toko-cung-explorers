@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import {
   ArrowDown,
@@ -106,10 +107,11 @@ export function FlightPicker({ from }: { from: WorldLocation }) {
           <p>Terbang sendiri hingga 10 menit. Mendarat di tempat datar untuk mengakhiri sewa.</p>
           <GameButton
             data-flight-rent
+            aria-label={`Sewa · Rp${RENTAL_FEE.toLocaleString("id-ID")}`}
             disabled={busy || !!locked}
             onClick={() => void bookFlight("rent")}
           >
-            Sewa · Rp{RENTAL_FEE.toLocaleString("id-ID")}
+            <PurchaseAmount amount={RENTAL_FEE} />
           </GameButton>
         </section>
         {city && (
@@ -117,8 +119,13 @@ export function FlightPicker({ from }: { from: WorldLocation }) {
             <MountainSnow aria-hidden size={36} />
             <h3>Pos Jemplang, Bromo</h3>
             <p>Terbang langsung ke Pos Jemplang di kaki Bromo.</p>
-            <GameButton data-flight-bromo disabled={busy} onClick={() => void bookFlight("bromo")}>
-              Terbang · Rp{BROMO_FARE.toLocaleString("id-ID")}
+            <GameButton
+              data-flight-bromo
+              aria-label={`Terbang · Rp${BROMO_FARE.toLocaleString("id-ID")}`}
+              disabled={busy}
+              onClick={() => void bookFlight("bromo")}
+            >
+              <PurchaseAmount amount={BROMO_FARE} />
             </GameButton>
           </section>
         )}

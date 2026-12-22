@@ -117,6 +117,24 @@ test("entering the Rumah leaves the gang scene and teleports to the room", () =>
   assert.equal(s.useHud.getState().sheet, null);
   assert.deepEqual(s.useGame.getState().pendingTeleport, model.homeWorld(model.HOME_SPOTS.spawn));
 });
+test("home entry holds the cover for furniture and ignores superseded layouts", async () => {
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  const loads = [first, second];
+  const s = homeStore(async () => {}, { loadHomeDesign: () => loads.shift().promise });
+  s.enterHome();
+  const previous = travel.useLoader.getState().loader.id;
+  assert.equal(travel.travelRequestCurrent(previous), true);
+  s.enterHome();
+  const current = travel.useLoader.getState().loader.id;
+  first.resolve();
+  await first.promise;
+  assert.equal(travel.travelRequestCurrent(current), true);
+  second.resolve();
+  await second.promise;
+  assert.equal(travel.travelRequestPending(), false);
+  assert.equal(travel.useLoader.getState().commit, current);
+});
 test("the window and door prompts follow the expanded walls and yield to Atur", () => {
   const s = homeStore(async () => {});
   const useHomeDesign = create(() => ({ ...starter, level: 5 }));

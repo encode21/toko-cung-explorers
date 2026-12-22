@@ -39,7 +39,11 @@ function apply() {
   master.gain.setTargetAtTime(p.muted ? 0 : p.master, ctx.currentTime, 0.04);
   for (const [category, bus] of buses) {
     const quiet = worldQuiet && isWorldBus(category);
-    bus.gain.setTargetAtTime(quiet ? 0 : p[category], ctx.currentTime, quiet ? 0.025 : 0.08);
+    if (quiet) {
+      // A second trip can begin during the previous fade-in. Silence both buses immediately.
+      bus.gain.cancelScheduledValues(ctx.currentTime);
+      bus.gain.setValueAtTime(0, ctx.currentTime);
+    } else bus.gain.setTargetAtTime(p[category], ctx.currentTime, 0.08);
   }
 }
 export const useAudioSettings = create<
@@ -101,7 +105,7 @@ export function videoAudio(mic?: MediaStream) {
   };
 }
 
-/** Temporarily isolate the showroom from outdoor audio without changing saved settings. */
+/** Temporarily isolate travel and quiet venues from outdoor audio without changing saved settings. */
 export function setWorldAudioQuiet(quiet: boolean) {
   if (worldQuiet === quiet) return;
   worldQuiet = quiet;

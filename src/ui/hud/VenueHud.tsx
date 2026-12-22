@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Ticket as TicketIcon,
@@ -47,8 +48,12 @@ function Ticket({ site }: { site: Site }) {
       className="game-light visit-modal"
       onClose={() => !busy && useVisit.setState({ gate: null })}
       footer={
-        <GameButton disabled={busy} onClick={() => void visitCommand("enter")}>
-          {busy ? "Memproses…" : "Bayar " + site.fee + " & masuk"}
+        <GameButton
+          aria-label={`Bayar ${site.fee} & masuk`}
+          disabled={busy}
+          onClick={() => void visitCommand("enter")}
+        >
+          {busy ? "Memproses…" : <PurchaseAmount amount={site.price} />}
         </GameButton>
       }
     >

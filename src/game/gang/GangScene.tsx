@@ -13,7 +13,7 @@ import { TimedLampHeads } from "@/game/time/TimedFixtures";
 import { NaturalTrees } from "@/game/world/NaturalTrees";
 import type { TreeSpot } from "@/game/world/vegetation";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
-import { useGame } from "@/state/game-store";
+import { arrivalPosition } from "@/state/game-store";
 import { useProfile } from "@/identity/profile-store";
 import {
   gangText,
@@ -269,18 +269,17 @@ export function GangScene() {
 }
 function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean }) {
   const profileName = useProfile((s) => s.profile?.displayName.trim());
-  const [visible, setVisible] = useState(() =>
-    visibleHouses(data, useGame.getState().playerPos[0], useGame.getState().playerPos[2]).map(
-      (h) => h.number,
-    ),
-  );
+  const nearbyHouses = () => {
+    const [x, , z] = arrivalPosition();
+    return visibleHouses(data, x, z).map((h) => h.number);
+  };
+  const [visible, setVisible] = useState(nearbyHouses);
   const elapsed = useRef(1);
   useFrame((_, dt) => {
     elapsed.current += dt;
     if (elapsed.current < 0.25) return;
     elapsed.current = 0;
-    const p = useGame.getState().playerPos;
-    const next = visibleHouses(data, p[0], p[2]).map((h) => h.number);
+    const next = nearbyHouses();
     setVisible((old) => (old.join() === next.join() ? old : next));
   });
   const end = Math.ceil(data.houses.length / 2) * data.layout.house_spacing + 10;

@@ -280,7 +280,9 @@ export function HomePlacements() {
                   (!candidate || p.tableId !== candidate.id)
                 }
                 occupied={occupied.has(p.id)}
-                selectable={editing && p.floor === floor && !candidate && !state.panel}
+                selectable={
+                  editing && p.floor === floor && !candidate && state.panel !== "inventory"
+                }
               />
             ),
         )}

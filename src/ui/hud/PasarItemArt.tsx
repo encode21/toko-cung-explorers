@@ -238,6 +238,33 @@ function Artwork({ id }: { id: string }) {
           <circle cx="48" cy="54" r="4" fill="#ffc85c" opacity=".7" />
         </g>
       );
+    case "rambutan":
+      return (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path d="M45 58Q50 34 74 21M77 62 64 29" stroke="#7e5836" strokeWidth="5" fill="none" />
+          <path
+            d="M60 31Q38 5 22 28Q39 45 60 31ZM65 33Q86 13 100 37Q78 50 65 33Z"
+            fill="#70b851"
+            stroke="#476936"
+            strokeWidth="3"
+          />
+          {[
+            [43, 61],
+            [79, 63],
+            [60, 80],
+          ].map(([x, y]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <circle r="18" fill="#d83939" stroke="#982925" strokeWidth="2" />
+              <circle r="18" fill="none" stroke="#e54631" strokeWidth="8" strokeDasharray="1 8" />
+              <path
+                d="M-10 -4l4 2M-4 -11l4 2M7 -6l2 3M1 3l3 1M-9 7l3 1"
+                stroke="#ffac57"
+                strokeWidth="3"
+              />
+            </g>
+          ))}
+        </g>
+      );
     case "mangga":
       return (
         <g>

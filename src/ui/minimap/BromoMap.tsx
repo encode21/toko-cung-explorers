@@ -1,7 +1,20 @@
 import { useBromoTrip } from "@/game/bromo/trip";
 import { useTollRoute } from "@/game/airport/model";
 import { useEffect, useState } from "react";
-import { House, Navigation } from "lucide-react";
+import {
+  House,
+  Navigation,
+  Mountain,
+  Tent,
+  Sunrise,
+  Waves,
+  Wind,
+  Trees,
+  Landmark,
+  Flag,
+  Binoculars,
+  MountainSnow,
+} from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { routes, landmarks } from "@/game/bromo/model";
@@ -10,20 +23,32 @@ import { resumeBromo } from "@/game/mountain/store";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { worldRequest } from "@/services/world/client";
 import { GameButton } from "../game-ui/GamePanel";
+import { RegionMap } from "./RegionMap";
+import { MapPoiIcon } from "./MapPoiIcon";
 import "./bromo-map.css";
 
 const project = (x: number, z: number) =>
   [500 + (x + 5400) * 0.064, 48 + (z + 9900) * 0.048] as const;
-const labelOffset: Record<string, [number, number, "end"?]> = {
-  "Parkir Kawah": [14, 12],
-  "Pura Luhur Poten": [-8, -15],
-  "Kawah Bromo": [-12, 22, "end"],
-  "Gunung Batok": [-14, 12, "end"],
-  "Pasir Berbisik": [14, 5],
-  "Bukit King Kong": [14, 16],
-  "Bukit Cinta": [14, 22],
-  Widodaren: [-14, 4, "end"],
-  Dingklik: [-14, 0, "end"],
+const icons: Record<(typeof landmarks)[number][0], React.ReactNode> = {
+  "GT Pakis": <MapPoiIcon kind="gate" />,
+  Tumpang: <House />,
+  Ngadas: <House />,
+  "Pos Jemplang": <Flag />,
+  Savana: <Trees />,
+  "Bukit Teletubbies": <Mountain />,
+  "Kemah Savana": <Tent />,
+  "Pasir Berbisik": <Wind />,
+  "Lautan Pasir": <Waves />,
+  "Cemoro Lawang": <House />,
+  "Parkir Kawah": <MapPoiIcon kind="parking" />,
+  "Pura Luhur Poten": <Landmark />,
+  "Kawah Bromo": <MountainSnow />,
+  "Gunung Batok": <Mountain />,
+  Widodaren: <Mountain />,
+  Dingklik: <Binoculars />,
+  "Bukit Cinta": <Binoculars />,
+  "Bukit King Kong": <Mountain />,
+  "Penanjakan 1": <Sunrise />,
 };
 const lines = Object.entries(routes).map(([key, path]) => (
   <polyline
@@ -42,9 +67,17 @@ const lines = Object.entries(routes).map(([key, path]) => (
 ));
 
 export function BromoMap({ current }: { current: string }) {
-  const [index, select] = useState(3);
+  const [index, select] = useState(() => {
+    const [x, , z] = useGame.getState().playerPos;
+    if (current !== "bromo") return landmarks.findIndex(([name]) => name === "Kawah Bromo");
+    const distance = (i: number) => Math.hypot(landmarks[i]![1] - x, landmarks[i]![2] - z);
+    return landmarks.reduce((nearest, _, i) => (distance(i) < distance(nearest) ? i : nearest), 0);
+  });
   const [label, x, z] = landmarks[index]!;
   const player = useGame((s) => s.playerPos);
+  const [start] = useState(() =>
+    current === "bromo" ? project(player[0], player[2]) : project(-5400, -5600),
+  );
   const vehicleId = useBromoTrip((s) => s.vehicleId);
   const vehicle = useMobility((s) => s.vehicles?.find((v) => v.id === vehicleId));
   const room = useChannels((s) => s.lease?.channel);
@@ -60,108 +93,101 @@ export function BromoMap({ current }: { current: string }) {
       live = false;
     };
   }, [current, room]);
-  const [px, pz] = project(player[0], player[2]);
   const parked = vehicle && project(vehicle.pose.x, vehicle.pose.z);
   return (
-    <div className="bromo-map">
-      <aside className="region-info">
-        <h3>{label}</h3>
-        <p>
-          {current === "bromo"
-            ? Math.round(Math.hypot(player[0] - x, player[2] - z)).toLocaleString("id-ID") +
-              " m dari sini"
-            : "Masuk lewat Gerbang Tol Cawang dengan mobil pribadi atau ikut teman."}
-        </p>
-        {current === "bromo" && (
-          <GameButton
-            className="bromo-map-home"
-            onClick={() => {
-              useHud.getState().setSheet(null);
-              useBromoTrip.setState({ panel: "home", talk: null });
-            }}
-          >
-            <House size={16} aria-hidden /> Pulang ke Jakarta
-          </GameButton>
-        )}
-        <p>
-          Ford F-150 Raptor pribadi bisa langsung ke Lautan Pasir dan Penanjakan tanpa sewa. Mobil
-          lain parkir di Jemplang untuk berganti jip. Dari parkiran kawah, lanjut jalan kaki.
-        </p>
-        {current === "city" && (
-          <GameButton
-            onClick={() => {
-              useGame.getState().setWaypoint("venue-bromo");
-              useTollRoute.setState({ airport: false });
-              useHud.getState().setSheet(null);
-            }}
-          >
-            <Navigation size={16} /> Arah ke gerbang
-          </GameButton>
-        )}
-        {current === "city" && saved && (
-          <GameButton
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              resumeBromo()
-                .catch((e) =>
-                  useGame
-                    .getState()
-                    .setToast(e instanceof Error ? e.message : "Belum bisa lanjut ke Bromo."),
-                )
-                .finally(() => setBusy(false));
-            }}
-          >
-            <Navigation size={16} /> Lanjut ke Bromo
-          </GameButton>
-        )}
-        <div>
-          {landmarks.map(([name], i) => (
-            <button type="button" key={name} aria-pressed={index === i} onClick={() => select(i)}>
-              {name}
-            </button>
-          ))}
+    <RegionMap
+      className="bromo-map"
+      area={current === "bromo" ? "bromo" : null}
+      viewBox={[0, 0, 900, 730]}
+      label="Peta rute Bromo"
+      coverPoint={start}
+      places={landmarks.map(([name, a, b], i) => {
+        const [x, y] = project(a, b);
+        return { name, x, y, icon: icons[name], active: i === index, select: () => select(i) };
+      })}
+      project={project}
+      title={
+        <>
+          <span>
+            <Mountain size={16} /> Bromo
+          </span>
+          <h3>{label}</h3>
+          <p>
+            {current === "bromo"
+              ? Math.round(Math.hypot(player[0] - x, player[2] - z)).toLocaleString("id-ID") +
+                " m dari sini"
+              : "Masuk lewat Gerbang Tol Cawang dengan mobil pribadi atau ikut teman."}
+          </p>
+        </>
+      }
+      info={
+        <>
+          {current === "bromo" && (
+            <GameButton
+              className="bromo-map-home"
+              onClick={() => {
+                useHud.getState().setSheet(null);
+                useBromoTrip.setState({ panel: "home", talk: null });
+              }}
+            >
+              <House size={16} aria-hidden /> Pulang ke Jakarta
+            </GameButton>
+          )}
+          {current === "city" && (
+            <GameButton
+              onClick={() => {
+                useGame.getState().setWaypoint("venue-bromo");
+                useTollRoute.setState({ airport: false });
+                useHud.getState().setSheet(null);
+              }}
+            >
+              <Navigation size={16} /> Arah ke gerbang
+            </GameButton>
+          )}
+          {current === "city" && saved && (
+            <GameButton
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                resumeBromo()
+                  .catch((e) =>
+                    useGame
+                      .getState()
+                      .setToast(e instanceof Error ? e.message : "Belum bisa lanjut ke Bromo."),
+                  )
+                  .finally(() => setBusy(false));
+              }}
+            >
+              <Navigation size={16} /> Lanjut ke Bromo
+            </GameButton>
+          )}
+        </>
+      }
+      footer={
+        <div className="region-foot">
+          <p>
+            Ford F-150 Raptor pribadi bisa langsung ke Lautan Pasir dan Penanjakan tanpa sewa. Mobil
+            lain parkir di Jemplang untuk berganti jip. Dari parkiran kawah, lanjut jalan kaki.
+          </p>
+
+          <a href="/assets/bromo/LICENSE.md" target="_blank" rel="noreferrer">
+            Elevasi · Copernicus GLO-30 | Jalan · © OpenStreetMap contributors
+          </a>
         </div>
-        <a href="/assets/bromo/LICENSE.md" target="_blank" rel="noreferrer">
-          Elevasi · Copernicus GLO-30 | Jalan · © OpenStreetMap contributors
-        </a>
-      </aside>
-      <svg viewBox="0 0 900 730" aria-label="Peta rute Bromo">
-        <image href="/assets/bromo/relief.webp?v=cemoro-2" width="900" height="730" />
-        {lines}
-        {landmarks.map(([name, a, b], i) => {
-          const [u, v] = project(a, b);
-          const [dx, dy, anchor] = labelOffset[name] ?? [14, -12];
-          return (
-            <g key={name} onClick={() => select(i)} style={{ cursor: "pointer" }}>
-              <circle
-                cx={u}
-                cy={v}
-                r={i === index ? 12 : 7}
-                fill={index === i ? "#ee7543" : "#4b6049"}
-                stroke="white"
-                strokeWidth="3"
-              />
-              <text x={u + dx} y={v + dy} textAnchor={anchor ?? "start"}>
-                {name}
-              </text>
-            </g>
-          );
-        })}
-        {parked && (
-          <rect
-            x={parked[0] - 8}
-            y={parked[1] - 6}
-            width={16}
-            height={12}
-            fill="#f47838"
-            stroke="#fff"
-          />
-        )}
-        {current === "bromo" && (
-          <circle cx={px} cy={pz} r="10" stroke="#fff" strokeWidth="4" fill="#008dd0" />
-        )}
-      </svg>
-    </div>
+      }
+    >
+      <image href="/assets/bromo/relief.webp?v=cemoro-2" width="900" height="730" />
+      {lines}
+      {parked && (
+        <rect
+          x={parked[0] - 8}
+          y={parked[1] - 6}
+          width={16}
+          height={12}
+          fill="#f47838"
+          stroke="#fff"
+        />
+      )}
+    </RegionMap>
   );
 }

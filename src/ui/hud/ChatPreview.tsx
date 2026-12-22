@@ -213,6 +213,10 @@ export function ChatPreview() {
           <input
             ref={inputRef}
             data-chat-input
+            aria-keyshortcuts="Enter"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && event.repeat) event.preventDefault();
+            }}
             aria-label="Pesan chat"
             value={text}
             placeholder={showLatest ? "" : "Ketik pesan…"}

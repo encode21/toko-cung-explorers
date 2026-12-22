@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useGame } from "@/state/game-store";
+import { useChannels } from "@/net/channel-store";
 import { venueAt } from "@/game/showroom/layout";
 import { inMonasMuseum } from "@/game/world/expansion-plan";
 import { useMusic } from "./music-store";
@@ -11,7 +12,7 @@ import { setWorldAudioQuiet } from "./audio-manager";
 import { preloadTransportSounds, stopTransportSounds } from "./transport-sounds";
 import { preloadEngineLayers } from "./engine-layers";
 import { preloadRecordedBeds } from "./recorded-beds";
-import { useTravelScene } from "@/ui/hud/travel-loader";
+import { useLoader, useTravelScene } from "@/ui/hud/travel-loader";
 import { useClub } from "@/game/club/store";
 import { useClubYoutubeUi } from "@/game/club/youtube-host";
 
@@ -35,8 +36,9 @@ export function AmbientMusic() {
         travel.target?.art === "showroom" ||
         travel.mounted?.art === "showroom" ||
         (travel.mounted ?? travel.target)?.art === "venue";
-      setWorldAudioQuiet(quiet);
-      if (quiet) stopTransportSounds();
+      const quietWorld = quiet || !useChannels.getState().playing || !!useLoader.getState().loader;
+      setWorldAudioQuiet(quietWorld);
+      if (quietWorld) stopTransportSounds();
       setAmbientDucked(
         quiet || (club.inside && !club.outdoor && useClubYoutubeUi.getState().muted),
       );
@@ -56,12 +58,20 @@ export function AmbientMusic() {
     const unsubscribeMute = useClubYoutubeUi.subscribe((state, previous) => {
       if (state.muted !== previous.muted) syncVenueMute();
     });
+    const unsubscribeEntry = useChannels.subscribe((state, previous) => {
+      if (state.playing !== previous.playing) syncVenueMute();
+    });
+    const unsubscribeLoader = useLoader.subscribe((state, previous) => {
+      if (Boolean(state.loader) !== Boolean(previous.loader)) syncVenueMute();
+    });
     const unsubscribeScene = useTravelScene.subscribe((state, previous) => {
       if (state.mounted !== previous.mounted || state.target !== previous.target) syncVenueMute();
     });
     return () => {
       unsubscribePosition();
       unsubscribeScene();
+      unsubscribeLoader();
+      unsubscribeEntry();
       unsubscribeClub();
       unsubscribeMute();
       setWorldAudioQuiet(false);

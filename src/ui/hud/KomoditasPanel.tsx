@@ -1,13 +1,6 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Clock,
-  LoaderCircle,
-  Megaphone,
-  Minus,
-  Newspaper,
-  Plus,
-  ShoppingBasket,
-} from "lucide-react";
+import { Clock, LoaderCircle, Megaphone, Minus, Newspaper, Plus } from "lucide-react";
 import {
   chartPoints,
   maxQty,
@@ -275,6 +268,9 @@ export function KomoditasPanel() {
               )}
               <GameButton
                 className="pasar-primary-action"
+                aria-label={
+                  max && !busy ? `${sale ? "Jual" : "Beli"} ${rupiah(qty * price)}` : undefined
+                }
                 disabled={busy || !max}
                 onClick={() =>
                   void request({
@@ -298,14 +294,7 @@ export function KomoditasPanel() {
                     "Batas modal hari ini habis"
                   )
                 ) : (
-                  <>
-                    {sale ? (
-                      <ShoppingBasket className="pasar-button-sale-icon" aria-hidden />
-                    ) : (
-                      <KasMoneyIcon className="pasar-button-money-icon" />
-                    )}
-                    {sale ? "Jual" : "Beli"} <strong>{rupiah(qty * price)}</strong>
-                  </>
+                  <PurchaseAmount amount={qty * price} />
                 )}
               </GameButton>
             </div>

@@ -1,0 +1,395 @@
+.game-panel.inventory-panel {
+  width: min(896px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  height: min(568px, calc(100% - var(--game-edge-top) - var(--game-edge-bottom)));
+}
+/* Keep the dialog's accessible title without a duplicate label beside the tabs. */
+.inventory-panel > .game-panel-header > div:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.inventory-panel > .game-panel-header {
+  padding-inline: 10px;
+}
+.inventory-panel .game-panel-header-accessory {
+  margin: 0 auto 0 0;
+}
+.inventory-panel > .game-scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.inventory-panel p,
+.inventory-error {
+  margin: auto;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.inventory-tabs,
+.inventory-filters,
+.inventory-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.inventory-tabs button,
+.inventory-filters button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-weight: 800;
+  font-size: clamp(12px, 1.7vw, 15px);
+  padding: 0 clamp(9px, 1.75vw, 19px);
+  height: 44px;
+  border-radius: 22px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.inventory-tabs button {
+  background: #176cb14d;
+}
+.inventory-tabs button[aria-pressed="true"] {
+  background: #fffdf6;
+  color: #116a95;
+  box-shadow: inset 0 -3px #dfecf1;
+}
+.inventory-filters {
+  padding: 5px 14px;
+  border-bottom: 1px solid #efe4d5;
+}
+.inventory-filters button {
+  font-size: clamp(12px, 1.55vw, 14px);
+}
+.inventory-filters button[aria-pressed="true"] {
+  background: #ffe7aa;
+  color: #703e16;
+  box-shadow: inset 0 -2px #f3bd57;
+}
+.inventory-grid {
+  --art: clamp(66px, 17vh, 100px);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(106px, 14.3vw, 130px), 1fr));
+  gap: clamp(7px, 1.1vw, 12px);
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: clamp(9px, 1.7vw, 17px);
+  scrollbar-width: thin;
+}
+.inventory-grid article {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 9px 5px;
+  border-radius: 18px;
+  background: #fbf4e9;
+  color: #694636;
+  font-size: clamp(12px, 1.65vw, 15px);
+  line-height: 1.2;
+}
+.inventory-grid strong {
+  font-weight: 850;
+}
+.inventory-grid .fish-disc,
+.inventory-grid article > svg {
+  width: var(--art);
+  height: var(--art);
+}
+.inventory-grid small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-weight: 750;
+  font-size: 0.92em;
+  color: #7f6353;
+}
+.inventory-panel .inventory-grid .game-button {
+  margin-top: auto;
+  width: 95%;
+  min-height: 44px;
+  padding: 4px;
+  font-size: inherit;
+  border-radius: 22px;
+}
+.inventory-grid .game-button[aria-pressed="true"] {
+  background: #ffca46;
+  color: #694016;
+}
+.rod-grid {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+}
+@media (max-height: 440px) {
+  .inventory-panel > .game-panel-header {
+    padding-block: 3px;
+    min-height: 50px;
+  }
+  .inventory-filters {
+    padding-block: 2px;
+  }
+  .inventory-grid {
+    padding-block: 6px;
+    row-gap: 7px;
+    --art: clamp(44px, 36vh - 71px, 82px);
+  }
+  .inventory-grid.rod-grid {
+    --art: clamp(66px, 21vh, 90px);
+  }
+  .inventory-grid article {
+    gap: clamp(2px, 3vh - 7.6px, 5px);
+    padding-block: 5px;
+    font-size: clamp(12px, 1.48vw, 14px);
+  }
+}
+@media (max-width: 650px) {
+  .inventory-panel > .game-panel-header {
+    padding-inline: 10px 4px;
+    gap: 3px;
+  }
+  .inventory-tabs,
+  .inventory-filters {
+    gap: 2px;
+  }
+  .inventory-tabs button {
+    padding-inline: 7px;
+    gap: 3px;
+  }
+  .inventory-tabs svg {
+    width: 17px;
+  }
+  .inventory-filters {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 480px) {
+  .inventory-tabs button {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 10px;
+    border-radius: 14px;
+  }
+  .inventory-filters button {
+    padding-inline: 6px;
+  }
+}
+
+.inventory-panel .fish-bag-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: clamp(5px, 1.6vh, 12px) 16px;
+  font-size: clamp(14px, 2vw, 19px);
+  font-weight: 850;
+  color: #694636;
+}
+.fish-bag-title span {
+  font-size: 0.78em;
+  background: #f8eee1;
+  border-radius: 18px;
+  padding: 3px 10px;
+  color: #835d46;
+}
+.inventory-panel .fishing-grid {
+  padding-top: 0;
+  padding-right: 70px;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(104px, 13.4vw, 123px), 1fr));
+}
+.inventory-panel .fishing-grid article {
+  position: relative;
+  padding: 0;
+}
+.inventory-panel .fish-open {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  width: 100%;
+  height: 100%;
+  padding: 9px 4px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.fish-open strong {
+  max-width: 100%;
+}
+.inventory-panel .fish-open:focus-visible,
+.inventory-panel .fish-open:hover {
+  box-shadow: inset 0 0 0 2px #28b7d6;
+}
+.inventory-panel .fish-star {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  align-content: end;
+  justify-content: start;
+  width: 44px;
+  height: 44px;
+  border: none;
+  padding: 0 0 7px 7px;
+  border-radius: 15px;
+  background: transparent;
+  color: #ad9981;
+  cursor: pointer;
+}
+.fish-star svg {
+  fill: #fffdf7;
+  stroke-width: 2.2;
+}
+:is(.fish-star, .fish-detail-actions button)[aria-pressed="true"] svg {
+  fill: #ffce32;
+  stroke: #c87b0a;
+}
+.fish-star[aria-busy="true"] {
+  opacity: 0.55;
+}
+.fish-sort {
+  position: absolute;
+  bottom: 12px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.fish-sort button {
+  width: 49px;
+  height: 49px;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  background: #fffefa;
+  color: #865943;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow:
+    inset 0 0 0 2px #ecd6ba,
+    0 3px 9px #62341640;
+  cursor: pointer;
+}
+.fish-sort button:active {
+  transform: scale(0.96);
+}
+.fish-sort span {
+  position: relative;
+  font-size: 13px;
+  font-weight: 800;
+  color: white;
+  background: #684c41;
+  box-shadow: 0 2px 5px #35251c29;
+  border-radius: 13px;
+  padding: 8px 13px;
+}
+.fish-sort span::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.game-panel.game-light.fish-detail {
+  box-shadow:
+    0 0 0 100vmax #15243170,
+    0 12px 36px #12213242;
+}
+.game-panel.fish-detail .fish-detail-actions .game-button {
+  min-height: 44px;
+  border-radius: 22px;
+}
+.fish-detail .game-scroll {
+  padding: 12px 16px;
+}
+.fish-detail-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fish-detail-content .fish-disc {
+  width: clamp(88px, 27vh, 134px);
+  flex-shrink: 0;
+}
+.fish-detail-content dl {
+  flex: 1;
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  margin: 0;
+  background: #fbf4e9;
+  border-radius: 16px;
+  font-size: 13px;
+}
+.fish-detail-content dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.fish-detail-content dt {
+  font-weight: 650;
+}
+.fish-detail-content dd {
+  margin: 0;
+  font-weight: 850;
+  text-align: right;
+}
+.fish-detail .game-scroll p,
+.fish-bag-error {
+  margin: 9px 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.fish-bag-error,
+.fish-detail [role="alert"] {
+  color: #ad3426;
+}
+.fish-detail-actions {
+  display: flex;
+  gap: 10px;
+}
+.fish-detail-actions .game-button {
+  gap: 6px;
+  flex: 1;
+  font-weight: 850;
+}
+@media (max-height: 440px) {
+  .inventory-panel .fish-open {
+    padding-block: 5px;
+    gap: 3px;
+  }
+  .inventory-panel .fish-star {
+    padding: 0 0 4px 5px;
+  }
+  .fish-detail .game-scroll {
+    padding-block: 8px;
+  }
+  .fish-detail-content dl {
+    gap: 4px;
+    padding: 8px 12px;
+  }
+}

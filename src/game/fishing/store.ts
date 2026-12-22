@@ -6,16 +6,11 @@ import { useChannels, connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { syncMobilityPosition } from "@/game/mobility/store";
 import { createId } from "@/lib/id";
-import {
-  atFishingSpot,
-  fishingPhase,
-  catchRevealing,
-  type FishingSnapshot,
-  type FishTrophy,
-} from "./model";
+import { atFishingSpot, fishingPhase, type FishingSnapshot, type FishTrophy } from "./model";
+import { castMs, clamp01, escapeProgress } from "./float";
 import { timingZone } from "../timing-ring";
 
-type Action = "read" | "cast" | "reel";
+type Action = "cast" | "reel";
 type Pull = { step: number; pulledAt: number };
 interface FishingState {
   open: boolean;
@@ -25,9 +20,11 @@ interface FishingState {
   rodId: string;
   data: FishingSnapshot | null;
   clockOffset: number;
+  castStarted: number | null;
   revealStarted: number | null;
-  pending: { action: Action; castId: string | undefined; pull: Pull | undefined } | null;
+  pending: { action: Action; castId: string; pull: Pull | undefined } | null;
   trophy: FishTrophy | null;
+  trophyId: string | null;
   miss: string | null;
 }
 export const useFishing = create<FishingState>(() => ({
@@ -38,17 +35,23 @@ export const useFishing = create<FishingState>(() => ({
   rodId: "bamboo",
   data: null,
   clockOffset: 0,
+  castStarted: null,
   revealStarted: null,
   pending: null,
   trophy: null,
+  trophyId: null,
   miss: null,
 }));
 let generation = 0;
 export const fishingNow = () => performance.now() + useFishing.getState().clockOffset;
+// The tackle, touch controls and keyboard share the same landing time.
+export function castProgress(start: number | null) {
+  return start === null ? 1 : clamp01((performance.now() - start) / castMs);
+}
 function session() {
   return { room: useChannels.getState().lease?.channel, connectionId };
 }
-async function request(action: Action, castId?: string, pull?: Pull) {
+async function request(action: Action, castId: string, pull?: Pull) {
   if (useFishing.getState().busy) return;
   const account = useProfile.getState().profile?.id;
   const context = session();
@@ -75,8 +78,9 @@ async function request(action: Action, castId?: string, pull?: Pull) {
     const data = await worldRequest<FishingSnapshot>("fishing", {
       ...context,
       action,
+      ...(action === "cast" ? { mode: "float" } : {}),
       ...pull,
-      ...(castId ? { castId } : {}),
+      castId,
       rodId: useFishing.getState().rodId,
     });
     if (
@@ -93,13 +97,16 @@ async function request(action: Action, castId?: string, pull?: Pull) {
     let miss = null;
     if (pull && data.cast?.status === "missed") {
       const zone = timingZone(data.cast, pull.pulledAt);
-      if (zone === "green") miss = "Tarikan terlambat sampai ke server.";
+      if (data.cast.shadow)
+        miss = pull.pulledAt < data.cast.biteAt ? "Terlalu cepat." : "Terlambat.";
+      else if (zone === "green") miss = "Tarikan terlambat sampai ke server.";
       else if (zone === "yellow") miss = "Hampir! Masih di kuning.";
       else miss = pull.pulledAt < data.cast.greenAt ? "Terlalu cepat." : "Terlambat.";
     }
     useFishing.setState({
       data,
       miss,
+      ...(action === "cast" ? { castStarted: performance.now() } : {}),
       revealStarted:
         action === "reel" && data.catch && data.cast?.status === "caught"
           ? performance.now()
@@ -119,17 +126,25 @@ async function request(action: Action, castId?: string, pull?: Pull) {
 export async function openFishing() {
   if (!atFishingSpot(useGame.getState().playerPos)) return;
   if (useFishing.getState().open) return;
-  useFishing.setState({ open: true, data: null, error: null, miss: null, trophy: null });
-  await request("read");
+  useFishing.setState({
+    open: true,
+    data: null,
+    castStarted: null,
+    error: null,
+    miss: null,
+    trophy: null,
+    trophyId: null,
+  });
+  // A cast already returns the full snapshot, including gear and inventory.
+  await castFishing();
 }
-export async function castFishing() {
-  if (catchRevealing(useFishing.getState().revealStarted, performance.now())) return;
-  if (!atFishingSpot(useGame.getState().playerPos) || !useFishing.getState().data) return;
+function castFishing() {
+  if (!atFishingSpot(useGame.getState().playerPos)) return closeFishing();
   return request("cast", createId());
 }
 export function retryFishing() {
   const pending = useFishing.getState().pending;
-  return request(pending?.action ?? "read", pending?.castId, pending?.pull);
+  return pending ? request(pending.action, pending.castId, pending.pull) : castFishing();
 }
 /** Movement never waits for the network. In-flight responses cannot reopen the activity. */
 export function closeFishing() {
@@ -162,30 +177,47 @@ useProfile.subscribe((s, previous) => {
       error: null,
       rodId: "bamboo",
       trophy: null,
+      trophyId: null,
     });
   }
 });
 useChannels.subscribe((s, previous) => {
   if (s.lease?.channel !== previous.lease?.channel || (previous.playing && !s.playing)) {
     closeFishing();
-    useFishing.setState({ trophy: null });
+    useFishing.setState({ trophy: null, trophyId: null });
   }
 });
 
 /** Shared by touch, keyboard and the tracker; never queues a jump during fishing. */
 export function fishingAction() {
   const state = useFishing.getState();
-  if (
-    !state.open ||
-    state.busy ||
-    state.browsing ||
-    catchRevealing(state.revealStarted, performance.now())
-  )
-    return;
+  if (!state.open || state.busy || state.browsing || state.revealStarted !== null) return;
   if (state.error) return retryFishing();
   const cast = state.data?.cast;
+  if (cast && castProgress(state.castStarted) < 1) return;
   const pulledAt = Math.round(fishingNow());
   const phase = fishingPhase(cast ?? null, pulledAt);
+  if (cast && phase === "missed" && escapeProgress(cast, state.data!.serverNow, pulledAt) < 1)
+    return;
   if (!cast || (phase !== "waiting" && phase !== "bite")) return castFishing();
   return request("reel", cast.id, { step: cast.step, pulledAt });
+}
+
+/** The server already credited this catch. Showing it uses the signed size of this fish. */
+export function finishCatch(show: boolean) {
+  const s = useFishing.getState(),
+    landed = s.data?.catch;
+  if (!s.open || !landed || s.revealStarted === null || !s.data) return;
+  if (show) {
+    const proof =
+      landed.proof ??
+      s.data.collection.find((row) => row.fishId === landed.fishId && row.bestCm === landed.sizeCm)
+        ?.proof;
+    if (!proof) return;
+    useFishing.setState({
+      trophy: { fishId: landed.fishId, bestCm: landed.sizeCm, proof },
+      trophyId: s.data.cast?.id ?? null,
+    });
+    closeFishing();
+  } else useFishing.setState({ revealStarted: null, data: { ...s.data, cast: null, catch: null } });
 }

@@ -392,17 +392,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pasar-button-money-icon,
-.pasar-button-sale-icon {
-  flex: 0 0 auto;
-  width: 27px;
-  height: 27px;
-}
-
-.pasar-button-sale-icon {
-  stroke-width: 2.5;
-}
-
 .pasar-modal .game-button.pasar-primary-action:hover:not(:disabled) {
   background: #4bcce7;
   transform: translateY(-1px);

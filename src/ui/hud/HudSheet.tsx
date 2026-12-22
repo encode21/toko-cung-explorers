@@ -8,8 +8,9 @@ import { WarungKasBalance } from "./WarungKasBalance";
 import { ownVehicle } from "@/game/vehicles/runtime";
 import { House } from "lucide-react";
 import { MountainOutfitPanel } from "./MountainOutfitPanel";
+import { TackleShop } from "./TackleShop";
 import { FishingSettings } from "./FishingHud";
-import { FishInventory } from "./FishInventory";
+import { Inventory } from "./Inventory";
 import { PhotoCameraPanel } from "./PhotoCameraPanel";
 import { GameSettingsPanel } from "@/ui/game-ui/GameSettingsPanel";
 import { GameModal } from "@/ui/game-ui/GamePanel";
@@ -82,9 +83,11 @@ function restoreHudFocus(event: Event, shortcut: string, fallback = '[data-side-
 /** Bottom sheet di ponsel, panel mengambang di desktop. */
 export function HudSheetHost() {
   const sheet = useHud((s) => s.sheet);
+  const keyboardSheet = useHud((s) => s.keyboardSheet);
   const setSheet = useHud((s) => s.setSheet);
   const sailing = useSailingView();
   if (sailing || !sheet || sheet === "club" || sheet === "dance") return null;
+  if (sheet === "tackle-shop") return <TackleShop />;
   if (sheet === "welcome") return null;
   if (sheet === "passport" || sheet === "levels") return <Passport levels={sheet === "levels"} />;
   if (sheet === "community") return <CommunityPanel />;
@@ -127,15 +130,11 @@ export function HudSheetHost() {
     );
   if (sheet === "inventory")
     return (
-      <GameModal
-        title="Inventory · Koleksi ikan"
-        subtitle="Tangkapan tersimpan di akun Toko Cung."
-        className="fishing-collection"
-        onClose={() => setSheet(null)}
-        onCloseAutoFocus={(event) => restoreHudFocus(event, '[data-phone-app="inventory"]')}
-      >
-        <FishInventory />
-      </GameModal>
+      <Inventory
+        onCloseAutoFocus={(event) =>
+          restoreHudFocus(event, '[data-phone-app="inventory"], [data-side-action="inventory"]')
+        }
+      />
     );
   if (sheet === "feed")
     return (
@@ -266,9 +265,7 @@ export function HudSheetHost() {
         className="game-explore-sheet"
         bodyClassName="game-scroll-flush"
         onClose={() => setSheet(null)}
-        onCloseAutoFocus={(event) =>
-          restoreHudFocus(event, '[data-side-action="explore"]', '[data-phone-shortcut="explore"]')
-        }
+        onCloseAutoFocus={(event) => restoreHudFocus(event, '[data-phone-app="explore"]')}
       >
         <ExplorePanel />
       </GameModal>
@@ -357,7 +354,10 @@ export function HudSheetHost() {
         className="game-map-sheet"
         bodyClassName="game-scroll-flush"
         onClose={() => setSheet(null)}
-        onCloseAutoFocus={(event) => restoreHudFocus(event, '[aria-label="Perbesar peta"]')}
+        onCloseAutoFocus={(event) => {
+          // A keyboard shortcut has no trigger to restore. Enter should start chat after Escape.
+          if (!keyboardSheet) restoreHudFocus(event, '[aria-label="Perbesar peta"]');
+        }}
       >
         <WorldMap />
       </GameModal>
@@ -371,11 +371,12 @@ export function HudSheetHost() {
         className="game-chat-sheet"
         bodyClassName="game-scroll-flush"
         onClose={() => setSheet(null)}
-        onCloseAutoFocus={(event) =>
-          restoreHudFocus(event, "[data-chat-preview]", "[data-chat-quick-toggle]")
-        }
+        onCloseAutoFocus={(event) => {
+          if (!keyboardSheet)
+            restoreHudFocus(event, "[data-chat-preview]", "[data-chat-quick-toggle]");
+        }}
       >
-        <ChatPanel />
+        <ChatPanel focusComposer={keyboardSheet} />
       </GameModal>
     );
   }

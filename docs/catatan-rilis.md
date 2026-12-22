@@ -86,6 +86,151 @@ Bawa mobil milikmu ke Bengkel Jaya dan pilih Plat. Ketik nama atau nomor hingga 
 
 Pilih Pasang gratis untuk menyimpan plat di mobil itu. Pemain lain juga bisa melihatnya. Untuk mengembalikan plat asli, pilih Bawaan lalu pasang lagi. Kalau kamu juga memilih bodykit berbayar, tombol pasang menampilkan harga bodykit.
 
+### Pintasan keyboard
+
+- Game-New: Tekan M untuk membuka Peta Dunia dan Enter untuk mulai mengetik pesan.
+
+Tekan Enter lagi untuk mengirim pesan atau Esc untuk kembali bermain. Saat mengetik, huruf M tetap masuk ke pesan.
+
+### Peta dunia
+
+- Game-New: Ketuk Halte Kampung atau Toko Benih & Panen untuk melihat informasi dan petunjuk arah saat berada di gang.
+- Game-New: Denah Bandara kini menampilkan gerbang tol, tangga jet, terminal, menara kontrol, dan hanggar.
+- Game-Fix: Semua peta dibuka dengan panel lokasi tertutup dan memakai tombol lokasi bulat seperti di Jakarta.
+- Game-Fix: Peta Bromo dibuka lebih dekat dan ikon lokasinya sesuai dengan daftar, begitu juga di Mandalika.
+- Game-Fix: Ikon rumah dan warung menggantikan nomor di denah dan daftar Kampung.
+- Game-New: Kamu bisa mengikuti pergerakan pemain lain di peta Kampung, Pegunungan, Bromo, dan Mandalika.
+- Game-Fix: Penanda lokasimu, panel informasi, pencarian, dan tombol zoom di keempat peta kini seragam dengan Jakarta.
+- Game-Fix: Peta Jakarta, Kampung, Pegunungan, dan pratinjau lokasi kini memakai warna terang seperti minimap saat berjalan.
+
+Buka daftar lokasi lewat panah di kiri. Pilih lokasi untuk menyorotnya di peta. Di Bromo, geser peta untuk mengikuti rute atau ketuk tombol minus untuk melihat area yang lebih luas.
+
+Ketuk minimap untuk membuka peta dunia. Ketuk panah di kiri untuk mencari lokasi, melihat penduduk, atau mengecek pemain di sekitar lewat panel berwarna terang.
+
+Pin biru muda menunjukkan lokasimu. Titik hijau menandai pemain lain di wilayah yang sama. Di Kampung, hanya pemain dari gang yang sama yang terlihat. Ketuk Pemain di Sekitar untuk melihat nama dan jarak mereka.
+
+### Pancing dan pesisir
+
+- Game-New: Kamu bisa memancing di tepi Dermaga Cung dan sepanjang bibir Pantai Cung.
+- Game-New: Cek peluang ikan Rare di toko Bang Bayu, Tas dan pengaturan memancing.
+
+Dekati air dan ketuk ikon kail. Di dekat tempat naik kapal, ikon kail tetap bisa dipilih. Kamu juga bisa melempar umpan dari dermaga kecil di pantai.
+
+Peluang ikan Rare untuk tiap lemparan adalah 10% dengan pancing Basic, 15% dengan Uncommon, 20% dengan Rare, 25% dengan Epic dan 30% dengan Legendary. Bonus di toko dihitung dari peluang dasar 10%. Misalnya, bonus +50% menghasilkan peluang 15%. Tetap tarik saat pelampung tenggelam agar ikan tidak lepas.
+
+### Toko pancing di dermaga
+
+- Game-New: Temui Bang Bayu di pelataran Dermaga Cung untuk membeli alat pancing atau menjual ikan.
+- Game-New: Enam pancing baru punya warna, waktu tunggu dan durasi tarik yang berbeda.
+- Game-Fix: Kamu bisa memilih ikan satu per satu dan melihat totalnya sebelum menjual.
+
+Dekati lingkaran kuning di depan kios dan pilih Tanya. Geser daftar alat pancing untuk melihat pilihan lain. Ketuk harga untuk membeli dan langsung memakai pancing. Ganti pancing lewat Tas kapan saja.
+
+Di menu Jual Ikan, ketuk ikan atau gunakan Pilih Otomatis sesuai urutan dan filter yang aktif. Ketuk jumlah uang untuk menjual pilihanmu. Ikan favorit tetap di Tas. Kuota jual harian berlaku bersama dengan kios di pasar.
+
+### Detail dan favorit ikan
+
+- Game-New: Ketuk ikan di Tas untuk melihat detail dan memamerkan ikan yang dipilih.
+- Game-New: Tandai ikan dengan bintang agar tetap di tas saat menjual semua ikan di kios.
+- Game-Fix: Tab Tas lebih ringkas dan jumlah jenis yang pernah ditemukan terlihat di atas daftar ikan.
+
+Ketuk tombol urut di kanan bawah untuk berganti antara kualitas tertinggi, kualitas terendah, tangkapan terbaru dan favorit lebih dulu. Angka jenis membandingkan temuanmu dengan semua jenis ikan di game. Tas tidak memiliki batas jumlah ikan.
+
+Bintang berlaku untuk satu ikan. Ketuk lagi untuk melepasnya sebelum menjual ikan tersebut.
+
+### Tas dan hasil pancing
+
+- Game-New: Tas di bawah Handphone memuat alat pancing, ikan, hasil panen, buah petikan dan benih.
+- Game-New: Tangkapan pertama setiap jenis ikan mendapat tanda Baru.
+- Game-Fix: Lingkaran ikan mengikuti warna kelangkaan dan bilah waktu Tarik lebih terang.
+- Game-Fix: Pintasan Login Harian hanya muncul saat hadiah bisa diklaim.
+
+Ketuk Tas lalu pilih Alat Pancing untuk mengganti pancing. Di tab Ikan, buka Di tas untuk melihat ukuran setiap ikan yang belum dijual atau Rekor untuk memamerkan tangkapan terbesar. Di Farm, kamu bisa menyaring hasil kebun dan benih. Jelajah tetap tersedia lewat Handphone.
+
+### Rumah dan Kampung
+
+- Game-Fix: Saat masuk rumah, layar pemuatan menunggu ruangan dan perabot siap.
+- Game-Fix: Saat kembali ke Kampung, rumah dan model di sekitar titik kedatangan dimuat sebelum layar pemuatan ditutup.
+- Game-Fix: Suara luar berhenti selama pemuatan dan klakson tidak lagi terdengar di Kampung.
+
+Perubahan ini berlaku otomatis saat pulang, berkunjung ke rumah teman, atau keluar ke teras dan kebun. Di Kampung kamu tetap bisa mendengar kicau burung dan obrolan warga.
+
+### Memancing di dermaga dan empang
+
+- Game-New: Tombol Tarik menampilkan ikon kail dan ikan begitu umpan masuk air.
+- Game-Fix: Satu ketukan pada ikon mancing langsung melempar kail.
+- Game-New: Bayangan ikan mengikuti ukuran dan tier, dengan kilau khusus mulai dari Rare.
+- Game-New: Pilih Simpan atau Pamer setelah melihat ukuran ikan dan rekor tangkapanmu.
+- Game-Fix: Saat memancing, tampilan lebih bersih dan kedua tangan mengikuti gerakan joran.
+
+Ketuk ikon kail di tempat memancing untuk melempar umpan. Ikan bisa menyentuh umpan beberapa kali. Tunggu pelampung tenggelam dan tanda seru muncul, lalu ketuk Tarik sekali atau tekan Spasi. Jika terlalu cepat atau terlambat menarik, ikan kabur dan kamu tidak mendapat tangkapan. Ponsel yang mendukung getaran akan bergetar saat ikan menyambar.
+
+Ikan yang berhasil ditangkap otomatis masuk inventori. Pilih Pamer untuk membawanya sambil berjalan atau Simpan untuk melanjutkan memancing.
+
+### Kontrol analog
+
+- Game-Fix: Label “Jalan” dan “Lari” kini tidak lagi muncul di bawah analog.
+
+Geser analog sedikit untuk berjalan atau lebih jauh untuk berlari. Warna tombol analog berubah saat kamu berlari.
+
+### Lantai dan cat per ruangan
+
+- Game-New: Pilih dari 48 motif lantai baru, termasuk Puzzle Pastel, Sarang Lebah dan Batu dan Rumput.
+- Game-New: Lantai dan cat dinding kini bisa diatur terpisah untuk setiap ruangan bawaan rumah.
+
+Di Atur rumah, buka Toko Perabot atau Inventori, lalu pilih Lantai atau Dinding. Pilih ruangan, ketuk motif atau warna untuk melihat hasilnya, lalu ketuk Pakai. Motif atau cat yang sama cukup dibeli sekali untuk seluruh rumah.
+
+Ruang atas dan kamar kiri tersedia mulai level 4. Kamar kanan terbuka di level 5. Desain rumah yang sudah tersimpan tetap dipakai sampai kamu menggantinya.
+
+### Tombol penjualan
+
+- Game-Fix: Tombol penjualan kini hanya menampilkan ikon uang dan nominal.
+
+Periksa jumlah barang sebelum mengetuk nominal. Di pasar, nominalnya mencakup seluruh isi keranjang buah atau semua ikan yang akan dijual.
+
+### Harga dan katalog perabot
+
+- Game-Fix: Tombol pembelian kini cukup menampilkan ikon uang dan total harga.
+- Game-Fix: Kaca partisi, jendela, pintu dan cermin tampil tanpa garis kilau yang menonjol. Bingkai cermin kayu juga lebih rapi.
+- Game-Fix: Meja, Laci & Rak, Karpet dan Dekorasi punya ikon baru agar lebih mudah dibedakan.
+
+Ketuk nominal untuk melanjutkan pembelian. Jika ada pilihan pengiriman, periksa total di bawah pilihan yang kamu inginkan.
+
+### Pembelian di Cung Motor
+
+- Game-New: Konfirmasi pembelian kendaraan, helm, dan jaket kini menampilkan gambar barang, harga, dan sisa kas usaha dalam satu jendela.
+- Game-Fix: Pesan pembelian berhasil tampil lebih kecil di bagian atas layar dan hilang otomatis.
+- Game-Fix: Tombol konfirmasi di Cung Motor dan toko perabot kini hanya menampilkan ikon uang dan total harga.
+
+Ketuk harga barang di Cung Motor, lalu periksa pilihanmu. Ketuk total harga untuk membeli atau **×** untuk kembali ke katalog.
+
+### Dinding kamar dan gerak di Atur rumah
+
+- Game-New: Kamu bisa memasang perabot dinding di kedua sisi sekat kamar lantai dua.
+- Game-Fix: Sekat tetap terlihat utuh saat kamu menata kamar.
+- Game-Fix: Kamu bisa berjalan dan berlari seperti biasa saat menata rumah.
+
+Pilih perabot dinding, lalu ketuk atau seret ke permukaan yang dituju. Gunakan panah untuk mengatur ketinggian dan tekan **Pasang**. Tombol **Pindah dinding** sudah dihapus. Sisakan ruang untuk pintu dan lampu bawaan.
+
+Saat tidak memegang barang, geser joystick sedikit untuk berjalan atau sampai tepi untuk berlari. Di komputer, gunakan WASD dan tahan Shift untuk berlari. Saat mengatur posisi barang atau melihat lantai lain, joystick menggeser kamera.
+
+### Atur Rumah dan Toko Perabot
+
+- Game-New: Kamu bisa memindahkan perabot yang sudah terpasang sambil membuka Toko Perabot.
+- Game-Fix: Perabot pilihanmu muncul di tempat yang sesuai dekat arah pandang kamera.
+- Game-Fix: Konfirmasi pembelian kini menampilkan gambar, jumlah, dan harga tiap jenis perabot dalam satu daftar ringkas.
+
+Arahkan kamera ke bagian rumah yang ingin kamu hias, lalu pilih barang dan tekan **Pasang**. Untuk menggeser perabot lama, ketuk barangnya di ruangan. Kamu tidak perlu membelinya lagi.
+
+Tekan **Beli** untuk memeriksa keranjang. Tanda silang merah menghapus seluruh jumlah barang sejenis dari keranjang. Jika kamu menghapus meja, barang di atasnya ikut dilepas. Periksa total pada tombol **Bayar** sebelum menyimpan tata letak dan membayar.
+
+### Login Harian dan Toko Cung
+
+- Game-Fix: Login Harian kini menampilkan tujuh hadiah uang tanpa perlu menggulir layar.
+- Game-Fix: Tombol Bayar di kasir naik sedikit agar lebih mudah terlihat di Toko Cung.
+
+Pemilik warung bisa mengeklaim uang untuk Kas usaha sekali sehari. Hadiah berganti pukul 00.00 WIB. Progres Kas usaha tetap tersimpan meski kamu melewatkan satu hari. Login Harian tidak lagi memberikan Point.
+
 ### Kemah Bromo
 
 - Game-New: Kamu bisa memanggang sate gratis di samping tenda pemain.

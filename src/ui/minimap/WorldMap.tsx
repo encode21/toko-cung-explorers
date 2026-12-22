@@ -1,7 +1,5 @@
-import { inAirport } from "@/game/airport/model";
-import { inMandalika } from "@/game/mandalika/model";
 import { useEffect, useState } from "react";
-import { BusFront, MapPin, Navigation, House, Sprout, Store, Trees } from "lucide-react";
+import { MapPin, Navigation, House, Sprout, Store, Trees } from "lucide-react";
 import { guideToShop } from "@/game/kebun/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -11,18 +9,19 @@ import { useDungeon } from "@/game/dungeon/store";
 import { AirportMap } from "./AirportMap";
 import { MandalikaMap } from "./MandalikaMap";
 import { BromoMap } from "./BromoMap";
-import { inBromo } from "@/game/bromo/model";
 import { MountainMap } from "./MountainMap";
 import { useHome } from "@/game/home/store";
 import { GangMap } from "@/game/gang/GangMap";
-import { gangName } from "@/game/gang/model";
+import { gangName, houseFront, GANG_HALTE_LOCAL, housePose } from "@/game/gang/model";
 import { gangCommand, useGang } from "@/game/gang/store";
-import { isMountainPosition, type WorldLocation } from "@/game/mountain/model";
 import { CityMap } from "./CityMap";
 import { useMapFocus } from "./map-focus";
+import { regionAt, type WorldMapRegion } from "./map-region";
+import { STALL } from "@/game/kebun/model";
+import { MapPoiIcon } from "./MapPoiIcon";
+import { RegionMap } from "./RegionMap";
+import { gangPlan } from "./gang-plan";
 import "./location-map.css";
-
-type WorldMapRegion = WorldLocation | "kampung" | "bromo" | "mandalika" | "bandara";
 
 /** Travel regions are separate from city POIs, shops, homes and checkpoints remain local landmarks. */
 export function WorldMap() {
@@ -30,29 +29,29 @@ export function WorldMap() {
     useMapFocus.getState().lots ? "city" : null,
   );
   const [highlight, setHighlight] = useState<number | null>(null);
+
   const uid = useProfile((s) => s.profile?.id);
   useEffect(() => markMapAnnouncementSeen(uid), [uid]);
-  const position = useGame((s) => s.playerPos);
+  const region = useGame((s) => regionAt(s.playerPos[0], s.playerPos[2]));
   const gang = useGang((s) => s.data);
   const gangBusy = useGang((s) => s.busy);
   const gangRetry = useGang((s) => s.retry);
-  const insideGang = useGang((s) => s.inside !== null);
+  const gangId = useGang((s) => s.inside);
+  const insideGang = gangId !== null;
   const insideHome = useHome((s) => s.inside);
-  const current: WorldMapRegion =
-    insideGang || insideHome
-      ? "kampung"
-      : inAirport(position[0], position[2])
-        ? "bandara"
-        : inMandalika(position[0], position[2])
-          ? "mandalika"
-          : inBromo(position[0], position[2])
-            ? "bromo"
-            : isMountainPosition(position[0], position[2])
-              ? "mountain"
-              : "city";
+  const guest = useHome((s) => s.guest);
+  const current: WorldMapRegion = insideGang || insideHome ? "kampung" : region;
   const view = chosen ?? current;
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const kampung = gang && (insideGang || gang.gang === gang.home.gang) ? gang : null;
+  // Indoor coordinates are in a separate scene. Only mark a known address on this street.
+  const homeNumber =
+    insideHome && !insideGang && kampung
+      ? guest
+        ? kampung.houses.find((h) => h.ownerId === guest)?.number
+        : kampung.home.number
+      : undefined;
+  const street = kampung && gangPlan(kampung);
   const openWarungs = kampung?.houses.filter((house) => house.warung?.open).length ?? 0;
   useEffect(() => {
     if (view !== "kampung" || insideGang || !gang || gang.gang === gang.home.gang || gangBusy)
@@ -115,9 +114,63 @@ export function WorldMap() {
       ) : view === "city" ? (
         <CityMap forceCity />
       ) : view === "kampung" ? (
-        <div className="kampung-map-detail" data-kampung-map-detail>
-          <aside className="region-info kampung-map-info">
-            <div className="region-title">
+        <RegionMap
+          className="kampung-map-detail"
+          area={kampung?.gang === gangId ? gangId : null}
+          entrance={kampung && homeNumber ? houseFront(homeNumber, kampung.layout) : undefined}
+          project={street ? street.project : () => [0, 0]}
+          searchLabel="Cari lokasi Kampung"
+          places={
+            kampung && street
+              ? [
+                  {
+                    name: "Halte Kampung",
+                    captionSide: "left",
+                    x: street.px(GANG_HALTE_LOCAL[0]),
+                    y: street.py(GANG_HALTE_LOCAL[2]),
+                    icon: <MapPoiIcon kind="bus" />,
+                    detail: "Bus ke Jakarta dan gang lain",
+                    active: highlight === 0,
+                    select: () => setHighlight(0),
+                    revealInfo: true,
+                  },
+                  {
+                    name: "Toko Benih & Panen",
+                    captionSide: "right",
+                    x: street.px(STALL[0]),
+                    y: street.py(STALL[2]),
+                    icon: <Sprout />,
+                    detail: "Beli benih dan jual hasil kebun",
+                    keywords: "farm belanja pertanian",
+                    active: highlight === -1,
+                    select: () => setHighlight(-1),
+                    revealInfo: true,
+                  },
+                  ...kampung.houses.map((h) => {
+                    const p = housePose(h.number, kampung.layout);
+                    return {
+                      name: h.ownerName ?? kampung.text["empty"] ?? "Kosong",
+                      x: street.px(p.x),
+                      y: street.py(p.z),
+                      card: true,
+                      icon: h.warung ? <MapPoiIcon kind="store" /> : <House />,
+                      keywords: h.number + " " + (h.warung ? "warung" : "rumah"),
+                      detail: [
+                        h.mine ? "Rumahmu" : "",
+                        h.warung?.name,
+                        h.warung?.open ? "Buka" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
+                      active: highlight === h.number,
+                      select: () => setHighlight(highlight === h.number ? null : h.number),
+                    };
+                  }),
+                ]
+              : []
+          }
+          title={
+            <>
               <span>
                 <Trees size={16} />
                 Kampung
@@ -130,44 +183,38 @@ export function WorldMap() {
               ) : (
                 <p>{gangBusy ? "Memuat denah…" : "Denah belum tersambung."}</p>
               )}
-            </div>
-            {kampung && (
-              <div className="region-index" aria-label="Daftar rumah">
+            </>
+          }
+          info={
+            kampung &&
+            (highlight === 0 || highlight === -1) && (
+              <>
+                <p className="world-map-caption">
+                  {highlight === 0
+                    ? "Halte Kampung berada di dekat gerbang. Naik bus untuk ke Jakarta atau mengunjungi gang lain."
+                    : "Toko Benih & Panen ada di seberang halte. Beli benih untuk ditanam atau jual hasil kebunmu di sini."}
+                </p>
                 {insideGang && (
                   <button
                     type="button"
                     onClick={() => {
                       useHud.getState().setSheet(null);
-                      guideToShop();
+                      if (highlight === -1) guideToShop();
+                      else {
+                        useGame.getState().setGuidanceMuted(false);
+                        useGame.getState().setWaypoint("gang-gate");
+                        useGame.getState().setToast("Ikuti petunjuk ke Halte Kampung.");
+                      }
                     }}
                   >
-                    <b>
-                      <Sprout size={16} />
-                    </b>
-                    <span>
-                      Toko Benih &amp; Panen<small>Seberang halte</small>
-                    </span>
-                    <Navigation size={16} aria-label="Tunjukkan arah" />
+                    <Navigation size={16} />
+                    {highlight === 0 ? "Arah ke halte" : "Arah ke toko"}
                   </button>
                 )}
-                {kampung.houses.map((h) => (
-                  <button
-                    key={h.number}
-                    type="button"
-                    data-mine={h.mine}
-                    aria-pressed={highlight === h.number}
-                    onClick={() => setHighlight(highlight === h.number ? null : h.number)}
-                  >
-                    <b>{h.number}</b>
-                    <span>
-                      {h.ownerName ?? kampung.text["empty"]}
-                      {h.mine && <small>Rumahmu</small>}
-                    </span>
-                    {h.warung?.open && <Store size={16} aria-label="Warung buka" />}
-                  </button>
-                ))}
-              </div>
-            )}
+              </>
+            )
+          }
+          footer={
             <div className="region-foot" aria-label="Legenda peta Kampung">
               <span>
                 <House size={15} /> Rumahmu
@@ -176,16 +223,17 @@ export function WorldMap() {
                 <Store size={15} /> Warung buka
               </span>
               <span>
-                <BusFront size={15} /> Halte Kampung
+                <Sprout size={15} /> Toko Benih &amp; Panen
               </span>
             </div>
-          </aside>
-          <div className="kampung-map-stage">
+          }
+        >
+          <div className="kampung-map-stage" data-kampung-map-detail>
             {kampung ? (
               <GangMap overview highlight={highlight} onHighlight={setHighlight} />
             ) : (
               <div className="kampung-map-empty" role="status">
-                <BusFront aria-hidden size={36} />
+                <House aria-hidden size={36} />
                 <strong>{gangBusy ? "Denah sedang disiapkan" : "Denah belum tersedia"}</strong>
                 <span>Rumah dan jalan akan muncul setelah data Kampung tersambung.</span>
                 {!gangBusy && (
@@ -196,7 +244,7 @@ export function WorldMap() {
               </div>
             )}
           </div>
-        </div>
+        </RegionMap>
       ) : (
         <MountainMap current={current} />
       )}

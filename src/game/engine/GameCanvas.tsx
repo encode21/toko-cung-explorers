@@ -16,6 +16,8 @@ import { CityBusFleet } from "@/game/world/CityBusFleet";
 import { Rain } from "@/game/weather/Rain";
 import { Rainbow } from "@/game/weather/Rainbow";
 import { useGang } from "@/game/gang/store";
+import { ArrivalContext, createArrivalAssets } from "./arrival-assets";
+import { useHomeDesign } from "@/game/home/design-store";
 import { HomeScene } from "@/game/home/HomeScene";
 import { OutdoorLocations } from "./OutdoorLocations";
 import { VehicleWarmup } from "@/game/assets/cars/VehicleWarmup";
@@ -67,7 +69,7 @@ import { PhotoCapture } from "@/game/photo/PhotoCapture";
 import { ClipCapture } from "@/game/sosmed/ClipCapture";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Physics, useAfterPhysicsStep } from "@react-three/rapier";
-import { Component, useEffect, useRef, Suspense, lazy, type ReactNode } from "react";
+import { Component, useContext, useEffect, useRef, Suspense, lazy, type ReactNode } from "react";
 import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
 import { WorldZones } from "@/game/world/WorldZones";
 import { TokoCung } from "@/game/world/TokoCung";
@@ -121,9 +123,10 @@ function FrameCap() {
 }
 
 class LocationBoundary extends Component<
-  { sceneKey: string; children: ReactNode },
+  { sceneKey: string; waitForAssets: boolean; children: ReactNode },
   { failed: boolean }
 > {
+  private readonly assets = this.props.waitForAssets ? createArrivalAssets() : null;
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -133,7 +136,9 @@ class LocationBoundary extends Component<
     else failWorldEntry();
   }
   override render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.failed ? null : (
+      <ArrivalContext.Provider value={this.assets}>{this.props.children}</ArrivalContext.Provider>
+    );
   }
 }
 function ReleasedLocation() {
@@ -144,6 +149,7 @@ function ReleasedLocation() {
   return null;
 }
 function LocationReady({ sceneKey, vehicles }: { sceneKey: string; vehicles: boolean }) {
+  const assets = useContext(ArrivalContext);
   const stepped = useRef(false);
   useAfterPhysicsStep(() => {
     stepped.current = true;
@@ -152,11 +158,14 @@ function LocationReady({ sceneKey, vehicles }: { sceneKey: string; vehicles: boo
     if (!stepped.current || !markLocationReady(sceneKey)) return;
     const warmup = useVehicleWarmup.getState();
     if (vehicles && !warmup.scene) useVehicleWarmup.setState({ scene: true });
-    if (!useChannels.getState().sceneReady && (!vehicles || canEnterVehicleScene()))
-      useChannels.setState({ sceneReady: true });
     const loader = useLoader.getState().loader;
-    if (loader?.mode === "scene")
-      sceneRendered(loader.id, sceneKey, Boolean(useGame.getState().pendingTeleport));
+    const entering = !useChannels.getState().sceneReady;
+    if (!entering && loader?.mode !== "scene") return;
+    const teleport = Boolean(useGame.getState().pendingTeleport);
+    const ready = !assets || assets.ready(!teleport);
+    if (entering && ready && (!vehicles || canEnterVehicleScene()))
+      useChannels.setState({ sceneReady: true });
+    if (loader?.mode === "scene") sceneRendered(loader.id, sceneKey, teleport, !ready);
   });
   return null;
 }
@@ -178,6 +187,7 @@ export function GameCanvas() {
   const gang = place?.art === "gang";
   const gangData = useGang((s) => s.data);
   const home = place?.art === "rumah";
+  const loadingHome = useHomeDesign((s) => home && s.busy && !s.ready && !s.editing);
   const editor = useWorldEditor();
   const club = place?.art === "klub";
   const showroom = place?.art === "showroom";
@@ -265,8 +275,8 @@ export function GameCanvas() {
 
         {outdoors && <SkyEnvironment />}
         <Suspense fallback={null}>
-          {place ? (
-            <LocationBoundary key={place.key} sceneKey={place.key}>
+          {place && !loadingHome ? (
+            <LocationBoundary key={place.key} sceneKey={place.key} waitForAssets={home || gang}>
               <Suspense fallback={null}>
                 <Physics
                   debug={editor.canEdit && editor.mode !== "PLAYER" && !!editor.show["colliders"]}

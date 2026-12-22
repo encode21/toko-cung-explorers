@@ -329,3 +329,68 @@
     top: 10px;
   }
 }
+
+/* Both layers sit above the full-screen vehicle collection. */
+.game-modal-backdrop:has(+ .showroom-order) {
+  z-index: 82;
+}
+.game-modal.showroom-order {
+  z-index: 83;
+}
+.showroom-order-item {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: clamp(8px, 3vh, 20px) 4px 4px;
+  text-align: center;
+  font-size: clamp(15px, 3.6vh, 19px);
+}
+.showroom-order-item img {
+  width: auto;
+  height: clamp(76px, 24vh, 136px);
+  max-width: 100%;
+  object-fit: contain;
+  background: radial-gradient(circle closest-side, #d9f4f7 99%, transparent);
+}
+.showroom-receipt {
+  position: absolute;
+  z-index: 2;
+  top: var(--game-edge-top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 6px 12px;
+  border-radius: 24px;
+  background: #183832f2;
+  box-shadow: 0 2px 6px #0002;
+  color: #fff;
+  font-size: clamp(11px, 1.2vw, 13px);
+  line-height: 1.25;
+  font-weight: 750;
+  text-align: center;
+  pointer-events: none;
+}
+.showroom-receipt svg {
+  flex: none;
+  color: #8ff1be;
+}
+
+.showroom-shop-showcase:has(.showroom-receipt) .showroom-shop-orbit-hint {
+  visibility: hidden;
+}
+.showroom-shop-gear-page .showroom-receipt {
+  position: static;
+  transform: none;
+  align-self: flex-start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .showroom-shop-showcase .showroom-receipt {
+    max-width: calc(100% - 128px);
+  }
+}

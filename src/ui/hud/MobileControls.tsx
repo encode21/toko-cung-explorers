@@ -14,7 +14,8 @@ import { RUN_AT } from "@/game/player/analog-run";
 import { useGameUi } from "@/state/game-ui-store";
 import { useGameSettings } from "@/state/game-settings";
 import { useEffect, useRef, useState } from "react";
-import { ArrowBigUp, HandFist, Fish } from "lucide-react";
+import { ArrowBigUp, HandFist } from "lucide-react";
+import { FishingActionIcon } from "./FishingActionIcon";
 import {
   addTouchLook,
   resetTouchDrive,
@@ -69,9 +70,9 @@ export function MobileControls() {
     s.carries.some((p) => p.status === "active" && p.passenger === connectionId),
   );
   const fishing = useFishing((s) => s.open);
-  const fishingBusy = useFishing((s) => s.busy);
   const fishingError = useFishing((s) => s.error);
-  const { phase, revealing } = useFishingPhase();
+  const { phase, pull, label: fishingLabel, disabled: fishingDisabled } = useFishingPhase();
+  const landed = useFishing((s) => s.revealStarted !== null);
   const surface = useRef<HTMLDivElement>(null);
   const moveZone = useRef<HTMLDivElement>(null);
   const jumpBtn = useRef<HTMLDivElement>(null);
@@ -112,7 +113,7 @@ export function MobileControls() {
       s.showroomWalk !== null,
   );
   const servingWarung = useWarung((s) => !!s.inside && s.serviceView);
-  const jumpDisabled = fishing && (fishingBusy || revealing);
+  const jumpDisabled = fishing && fishingDisabled;
   const actionRef = useRef({
     drivingTruck,
     riding,
@@ -127,6 +128,7 @@ export function MobileControls() {
   const gameplayReady =
     touch &&
     !blocked &&
+    !landed &&
     !servingWarung &&
     !travelling &&
     playerReady &&
@@ -464,6 +466,7 @@ export function MobileControls() {
 
       <div
         className="mmo-touch-controls pointer-events-none absolute inset-0 z-[30]"
+        data-angling={fishing || undefined}
         data-driving={drivingRide || undefined}
         data-vehicle-stick={vehicleStick ? (bike ? "bike" : "car") : undefined}
         aria-label="Kontrol sentuh"
@@ -520,8 +523,8 @@ export function MobileControls() {
                     style={{ width: RADIUS * RUN_AT * 2, height: RADIUS * RUN_AT * 2 }}
                     aria-hidden
                   />
-                  <span className="mmo-joystick-gait" aria-live="polite">
-                    {moving && moveActive ? (running ? "🏃 Lari" : "🚶 Jalan") : ""}
+                  <span className="sr-only" aria-live="polite">
+                    {moving && moveActive ? (running ? "Berlari" : "Berjalan") : ""}
                   </span>
                 </>
               )}
@@ -562,7 +565,7 @@ export function MobileControls() {
             (!drivingTruck && !riding && !fishing && !flying && !carried) || undefined
           }
           data-mobile-fishing={fishing || undefined}
-          data-fishing-bite={(fishing && phase === "bite" && !fishingBusy) || undefined}
+          data-fishing-bite={(fishing && phase === "bite" && pull && !fishingDisabled) || undefined}
           aria-label={
             drivingTruck
               ? "Rem kendaraan"
@@ -571,11 +574,7 @@ export function MobileControls() {
                 : flying
                   ? "Terbang naik"
                   : fishing
-                    ? fishingError
-                      ? "Coba lagi"
-                      : phase === "waiting" || phase === "bite"
-                        ? "Tarik kail"
-                        : "Lempar kail"
+                    ? fishingLabel
                     : "Loncat"
           }
           className="mobile-action-disc pointer-events-none absolute z-40 inline-flex items-center justify-center touch-none"
@@ -590,18 +589,8 @@ export function MobileControls() {
             <span>Turun</span>
           ) : fishing ? (
             <>
-              <Fish aria-hidden />
-              <span>
-                {revealing
-                  ? "Dapat!"
-                  : fishingBusy
-                    ? "Tunggu…"
-                    : fishingError
-                      ? "Coba lagi"
-                      : phase === "waiting" || phase === "bite"
-                        ? "Tarik kail"
-                        : "Lempar kail"}
-              </span>
+              <FishingActionIcon pull={pull} />
+              {fishingError ? <span>Coba lagi</span> : pull && <span>Tarik</span>}
             </>
           ) : (
             <ArrowBigUp fill="currentColor" strokeWidth={1} aria-hidden />

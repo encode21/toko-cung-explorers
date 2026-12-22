@@ -36,7 +36,7 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.game-ui .warung-delivery-compact .warung-hud-bar span {
+.game-ui .warung-delivery-compact .warung-hud-bar > div > span {
   display: block;
   margin-top: 2px;
   color: #796556;
@@ -65,7 +65,7 @@
   .game-ui .warung-delivery-compact .warung-hud-bar strong {
     font-size: 11px;
   }
-  .game-ui .warung-delivery-compact .warung-hud-bar span {
+  .game-ui .warung-delivery-compact .warung-hud-bar > div > span {
     font-size: 10px;
   }
 }

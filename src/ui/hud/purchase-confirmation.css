@@ -1,0 +1,87 @@
+.purchase-confirmation.game-panel {
+  width: min(490px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  top: calc(50% + (var(--game-edge-top) - var(--game-edge-bottom)) / 2);
+  border: 0;
+  border-radius: clamp(22px, 6vh, 32px);
+  background: #fffdfa;
+  color: #684435;
+}
+.purchase-confirmation.game-panel .game-panel-header {
+  position: relative;
+  justify-content: center;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-height: 48px;
+  margin: 0 16px;
+  padding: clamp(8px, 2vh, 15px) 38px;
+  text-align: center;
+  border: 0;
+  border-bottom: 2px dashed #e3d7ca;
+  background: transparent;
+  color: inherit;
+}
+.purchase-confirmation.game-panel .game-panel-header h2 {
+  text-shadow: none;
+  font-size: clamp(17px, 4vh, 23px);
+  font-weight: 900;
+}
+.purchase-confirmation.game-panel .game-panel-header [data-game-close] {
+  position: absolute;
+  right: -7px;
+  color: #98796c;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.purchase-confirmation .game-panel-header svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 3.4;
+}
+.purchase-confirmation.game-panel .game-scroll {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 12px;
+}
+.purchase-confirmation p {
+  text-align: center;
+  font-size: clamp(11px, 2.7vh, 14px);
+  line-height: 1.35;
+  flex: none;
+  color: #856659;
+  margin: 0;
+}
+.purchase-confirmation.game-panel .game-panel-footer {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 12px clamp(10px, 3vh, 18px);
+  border: 0;
+  gap: clamp(6px, 1.6vh, 12px);
+  background: transparent;
+}
+.purchase-confirmation .game-panel-footer .game-button.purchase-pay {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 24px;
+  color: #fff;
+  background: #16add2;
+  border: 0;
+  border-radius: 32px;
+  box-shadow: 0 4px #1089b0;
+  font-size: clamp(15px, 3.5vh, 19px);
+  font-weight: 900;
+  text-shadow: 0 1px 2px #126881;
+}
+.purchase-confirmation p[role="alert"] {
+  color: #98392c;
+}
+.purchase-confirmation .game-panel-footer .game-button:disabled {
+  opacity: 0.58;
+}

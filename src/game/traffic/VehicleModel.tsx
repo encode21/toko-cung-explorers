@@ -21,7 +21,8 @@ import { OptionalAsset } from "../engine/OptionalAsset";
 import type { WheelSetup } from "../assets/cars/rims";
 import { wheelSizeAt } from "../assets/cars/wheel-sizing";
 import { usePendingCar } from "../assets/cars/vehicle-warmup";
-import { useWheelSetup } from "../assets/cars/use-wheel-setup";
+import { useArrivalAsset } from "../engine/arrival-assets";
+import { useWheelSetupState } from "../assets/cars/use-wheel-setup";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
 import { visualDefinition } from "../vehicles/definitions";
@@ -124,7 +125,8 @@ export function VehicleModel({
   );
   const type = kind ?? (van ? "van" : "car");
   const waiting = usePendingCar(vehicle);
-  const setup = useWheelSetup(type, waiting ? undefined : vehicle?.tuning);
+  const { setup, status } = useWheelSetupState(type, waiting ? undefined : vehicle?.tuning);
+  useArrivalAsset(waiting || status === "loading");
   const d = patrol ? PATROL_WAGON : visualDefinition(type, setup?.bodyKit);
   // The car can switch between patrol and pursuit without a React render.
   const signal = useMemo(() => {

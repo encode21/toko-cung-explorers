@@ -114,8 +114,20 @@ try {
     assert.equal(await page.locator(".daily-login-day > .daily-login-kas").count(), 7);
     assert.equal(await page.locator(".daily-login-kas").nth(4).getAttribute("data-state"), "available");
     assert.match(await page.locator(".daily-login-day").nth(1).innerText(), /Diklaim/);
+    const daily = page.locator(".game-daily-login-sheet");
+    assert.doesNotMatch(await daily.innerText(), /point/i);
+    const footer = daily.locator(".daily-login-footer");
+    assert.equal(await footer.innerText(), "Klaim hadiah");
+    assert.ok(await footer.evaluate(el => {
+      const button = el.querySelector("button").getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return Math.abs(button.left + button.width / 2 - rect.left - rect.width / 2) < 1;
+    }), "claim button is centered without accompanying text");
+    assert.ok(await daily.evaluate(panel => [panel, ...panel.querySelectorAll(".game-scroll,.daily-login-panel,.daily-login-calendar,.daily-login-day")].every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1)), "all cash rewards fit without scrolling");
+    await page.screenshot({ path: `${output}/daily-ready-${viewport.width}.png` });
     await page.getByRole("button", { name: "Klaim hadiah hari ini" }).click();
     await page.waitForFunction(() => document.querySelectorAll(".daily-login-kas")[4].dataset.state === "claimed");
+    assert.equal(await footer.innerText(), "Sudah diklaim");
     assert.equal(await page.locator(".daily-login-calendar").evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
     assert.equal(await page.locator(".daily-login-kas strong").evaluateAll(rows => rows.some(el => el.scrollWidth > el.clientWidth + 1)), false, "cash amounts stay readable inside their card");
     await page.screenshot({ path: `${output}/daily-${viewport.width}.png` });

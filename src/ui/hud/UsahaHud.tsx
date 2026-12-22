@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { StaffPanel } from "@/game/staff/StaffPanel";
 import { useEffect } from "react";
 import { useChannels } from "@/net/channel-store";
@@ -56,10 +57,11 @@ function BuyCard({ kind, data }: { kind: UsahaKind; data: UsahaSnapshot }) {
       <button
         type="button"
         className="warung-cta"
+        aria-label={`Beli ${kind} ${rupiah(price)}`}
         disabled={busy || data.kas < price}
         onClick={() => void usahaCommand("buy", { business: kind })}
       >
-        Beli
+        <PurchaseAmount amount={price} />
       </button>
     </div>
   );
@@ -130,16 +132,17 @@ function WartegPanel({ data }: { data: UsahaSnapshot }) {
             <div>
               <strong>{b.name}</strong>
               <span>
-                Stok {bahanOf(data, b.id)} · {rupiah(b.cost)}/satuan
+                Stok {bahanOf(data, b.id)} · {rupiah(b.cost)}/satuan · Paket isi 5
               </span>
             </div>
             <button
               type="button"
               className="warung-secondary"
               disabled={busy}
+              aria-label={`Beli 5 ${b.name} ${rupiah(b.cost * 5)}`}
               onClick={() => void usahaCommand("belanja", { itemId: b.id, qty: 5 })}
             >
-              Beli 5 ({rupiah(b.cost * 5)})
+              <PurchaseAmount amount={b.cost * 5} />
             </button>
           </div>
         ))}
@@ -176,7 +179,7 @@ function KosPanel({ data }: { data: UsahaSnapshot }) {
             disabled={busy}
             onClick={() => void usahaCommand("kos_event", { choice: "accept" })}
           >
-            {k.event.kind === "telat" ? "Tagih" : "Perbaiki"}
+            {k.event.kind === "telat" ? "Tagih" : <PurchaseAmount amount={k.event.amount} />}
           </button>
           <button
             type="button"
@@ -236,7 +239,7 @@ function KosPanel({ data }: { data: UsahaSnapshot }) {
             disabled={busy || k.rooms >= data.catalog.maxRooms}
             onClick={() => void usahaCommand("kamar")}
           >
-            Bangun
+            <PurchaseAmount amount={data.catalog.roomCost} />
           </button>
         </div>
         {next && (
@@ -253,7 +256,7 @@ function KosPanel({ data }: { data: UsahaSnapshot }) {
               disabled={busy}
               onClick={() => void usahaCommand("renovasi")}
             >
-              Renovasi
+              <PurchaseAmount amount={next.cost} />
             </button>
           </div>
         )}
@@ -325,6 +328,10 @@ export function UsahaHud() {
   const near = useGame((g) => nearKind(g.playerPos));
   const locationKey = !inside && !inWarung && near ? `usaha:${near}` : null;
   const showLocation = useLocationNotice(locationKey);
+  const kind = inside ?? near;
+  const price = kind === "warteg" ? owned?.catalog.wartegPrice : owned?.catalog.kosPrice;
+  const offer = price ? <PurchaseAmount amount={price} /> : "Lihat harga";
+  const offerLabel = price && kind ? `Lihat ${TITLE[kind]} · ${rupiah(price)}` : undefined;
 
   useEffect(() => {
     if (room && hasWarung) void usahaCommand("read");
@@ -357,9 +364,10 @@ export function UsahaHud() {
             <button
               type="button"
               className={owned?.[inside] ? "warung-secondary" : "warung-cta"}
+              aria-label={owned?.[inside] ? undefined : offerLabel}
               onClick={() => openUsahaPanel(inside)}
             >
-              {owned?.[inside] ? "Kelola" : "Beli"}
+              {owned?.[inside] ? "Kelola" : offer}
             </button>
             <button type="button" className="warung-hud-exit" onClick={exitUsaha}>
               Keluar
@@ -395,8 +403,13 @@ export function UsahaHud() {
                   >
                     Lihat dalam
                   </button>
-                  <button type="button" className="warung-cta" onClick={() => openUsahaPanel(near)}>
-                    Beli
+                  <button
+                    type="button"
+                    className="warung-cta"
+                    aria-label={offerLabel}
+                    onClick={() => openUsahaPanel(near)}
+                  >
+                    {offer}
                   </button>
                 </>
               )}

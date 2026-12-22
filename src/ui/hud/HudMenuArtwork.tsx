@@ -8,6 +8,7 @@ type ArtworkKind =
   | "explore"
   | "daily-login"
   | "menu"
+  | "inventory"
   | "phone"
   | "stop-guidance"
   | "spawn"
@@ -31,6 +32,32 @@ type ArtworkKind =
 export function HudMenuArtwork({ kind }: { kind: ArtworkKind }) {
   return (
     <svg className="mmo-menu-artwork" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      {kind === "inventory" && (
+        <g stroke="#893e31" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
+          <path d="M24 15V9c0-7 16-7 16 0v6" strokeWidth="5" />
+          <path
+            d="M9 50V31C9 17 18 10 32 10s23 7 23 21v19q0 9-10 9H19Q9 59 9 50Z"
+            fill="#c9343b"
+            stroke="#fff5dc"
+            strokeWidth="4"
+          />
+          <path
+            d="M10 49V31c0-14 8-21 22-21s22 7 22 21v18q0 9-10 9H20q-10 0-10-9Z"
+            fill="#f14e47"
+          />
+          <path d="M16 28Q18 15 31 15" stroke="#ff9a71" strokeWidth="4" />
+          <path d="M48 20v29q0 6-5 7h3q7 0 6-9V31Z" fill="#c63139" stroke="none" />
+          <path
+            d="m32 16 3 6 7 1-5 5 1 6-6-3-6 3 1-6-5-5 7-1Z"
+            fill="#ffdc53"
+            stroke="#b44a29"
+            strokeWidth="1.5"
+          />
+          <rect x="15" y="36" width="34" height="18" rx="6" fill="#ff7760" />
+          <path d="M16 41h32" stroke="#713540" strokeWidth="3" />
+          <path d="M40 41v5" stroke="#ffe47a" strokeWidth="3.5" />
+        </g>
+      )}
       {kind === "vehicle-collection" && (
         <g strokeLinecap="round" strokeLinejoin="round">
           <rect

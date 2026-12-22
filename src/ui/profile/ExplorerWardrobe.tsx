@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { AppearanceStudio } from "./AppearanceStudio";
 import { AppearanceSectionIcon } from "./AppearanceSectionIcon";
 import { ExplorerLookControls } from "./ExplorerLookControls";
@@ -357,12 +358,16 @@ export function ExplorerWardrobe({
                 )}
                 <Button
                   className="appearance-buy-button"
+                  aria-label="Beli"
                   aria-describedby="appearance-purchase-hint"
                   onClick={requestPurchase}
                   disabled={purchaseUnavailable}
                 >
-                  <KasMoneyIcon className="appearance-buy-money" />
-                  Beli
+                  {selected && !owned(selected) ? (
+                    <PurchaseAmount amount={selected.price} iconClassName="appearance-buy-money" />
+                  ) : (
+                    <KasMoneyIcon className="appearance-buy-money" />
+                  )}
                 </Button>
               </div>
             </>
@@ -597,6 +602,7 @@ export function ExplorerWardrobe({
             </Button>
             <Button
               autoFocus
+              aria-label="Konfirmasi beli"
               disabled={store.busy}
               onClick={async () => {
                 if (await store.buy(confirm.item, confirm.requestId)) {
@@ -607,7 +613,7 @@ export function ExplorerWardrobe({
                 }
               }}
             >
-              {store.busy ? "Memproses…" : "Konfirmasi beli"}
+              <PurchaseAmount amount={confirm.item.price} />
             </Button>
           </div>
         </GameModal>

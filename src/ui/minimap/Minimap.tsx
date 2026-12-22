@@ -39,7 +39,7 @@ import {
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { GangMinimap } from "./GangMinimap";
-import { MAP_PALETTE, DRIVE_PALETTE } from "./map-palette";
+import { mapPalette } from "./map-palette";
 
 /**
  * Palette shared by HUD minimap and full map (canvas cannot read CSS tokens).
@@ -243,7 +243,7 @@ function CityMinimap({
   centerX = 0,
   centerZ,
 }: Props) {
-  const MAP = navigation || detailed ? DRIVE_PALETTE : MAP_PALETTE;
+  const MAP = mapPalette(navigation);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   const cache = useRef<HTMLCanvasElement | null>(null);
@@ -288,7 +288,7 @@ function CityMinimap({
         const beach = CITY_BEACH_BOUNDS;
         target.fillStyle = MAP.sand;
         target.fillRect(...rect(beach.minX, beach.minZ, beach.maxX, beach.maxZ));
-        drawJakartaMap(target, cx, cz, size, height, k, detailed, MAP);
+        drawJakartaMap(target, cx, cz, size, height, k, { detailed, navigation });
         target.fillStyle = MAP.pedestrian;
         for (const { bounds: terrace } of CIVIC_TERRACES)
           target.fillRect(...rect(terrace.minX, terrace.minZ, terrace.maxX, terrace.maxZ));
@@ -451,7 +451,7 @@ function CityMinimap({
           fillZones(CROSSWALKS, MAP.crosswalk);
           if (terrainOnly && k >= 1.5) {
             background.save();
-            background.fillStyle = "#16232d";
+            background.fillStyle = MAP.roadLabel;
             background.textAlign = "center";
             background.textBaseline = "middle";
             background.font = "600 11px sans-serif";

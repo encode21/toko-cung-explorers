@@ -25,6 +25,8 @@ export function HelpPanel() {
           { title: "WASD · Shift", detail: "Jalan dan lari" },
           { title: "Q / E", detail: "Putar kamera" },
           { title: "F · Esc", detail: "Interaksi dan tutup panel" },
+          { title: "M", detail: "Buka Peta Dunia" },
+          { title: "Enter", detail: "Mulai mengetik pesan. Tekan lagi untuk mengirim." },
         ],
   };
   const drive = {

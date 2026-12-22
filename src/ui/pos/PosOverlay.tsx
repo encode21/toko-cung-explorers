@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { formatIdr } from "@/commerce/products/catalog";
 import { cartTotal, useGame } from "@/state/game-store";
 import { OverlayShell } from "@/ui/OverlayShell";
@@ -20,10 +21,11 @@ export function PosOverlay() {
           <button
             type="button"
             disabled={cart.length === 0}
+            aria-label={`Bayar sekarang · ${formatIdr(total)}`}
             onClick={() => setOverlay("payment")}
             className="rounded-lg bg-world-brand px-5 py-3 font-semibold text-world-brand-foreground transition hover:brightness-110 disabled:opacity-40"
           >
-            Bayar sekarang
+            <PurchaseAmount amount={total} />
           </button>
         </div>
       }

@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useRef } from "react";
+import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierCollider } from "@react-three/rapier";
 import * as THREE from "three";
@@ -23,7 +23,8 @@ import { HomeBox } from "./HomeFurniture";
 import { HomeMountainYard } from "./HomeMountainYard";
 import { useHomeDesign } from "./design-store";
 import { homeItem } from "./design";
-import { HomeFloor } from "./HomeFloor";
+import { floorPatches, finishOf, type RoomId } from "./finishes";
+import { HomeFloor, type RoomPalette } from "./HomeFloor";
 import { HomeMezzanine } from "./HomeMezzanine";
 import { HomeLoftRooms } from "./HomeLoftRooms";
 import { HomePlacements } from "./HomePlacements";
@@ -190,6 +191,46 @@ function SolidWall({ length, h, color }: { length: number; h: number; color: str
   );
 }
 
+function SideWall({
+  room,
+  side,
+  color,
+  colors,
+  edge,
+}: {
+  edge: number;
+  room: HomeRoom;
+  side: "west" | "east";
+  color: string;
+  colors: RoomPalette;
+}) {
+  const { d, h, loft } = room;
+  const sign = side === "west" ? -1 : 1;
+  const border = loft?.frontZ ?? -d / 2;
+  const bottom = loft?.y ?? h;
+  const end = edge;
+  function section(start: number, stop: number, low: number, top: number, paint: string) {
+    if (stop <= start || top <= low) return null;
+    return (
+      <Block
+        p={[(sign * (start + stop)) / 2, (low + top) / 2, -WALL_DEPTH / 2]}
+        s={[stop - start, top - low, WALL_DEPTH]}
+        color={paint}
+      />
+    );
+  }
+  return (
+    <>
+      {section(-d / 2, d / 2, 0, bottom, color)}
+      {section(-d / 2, end, bottom, h, colors[side])}
+      {section(end, border, bottom, h, colors.loft)}
+      {section(border, d / 2, bottom, h, color)}
+      <Block p={[0, BASEBOARD_Y, 0.025]} s={[d, 0.08, 0.06]} color={BASEBOARD} />
+      <Block p={[0, h - 0.16, 0.028]} s={[d, 0.12, 0.07]} color={BASEBOARD} />
+    </>
+  );
+}
+
 function WallPrint({
   position,
   color,
@@ -275,20 +316,32 @@ function BackWall({
   h,
   color,
   windowOpen,
+  wings = [],
 }: {
+  wings?: { x: number; w: number; color: string }[];
   w: number;
   h: number;
   color: string;
   windowOpen: boolean;
 }) {
+  const west = wings.find((r) => r.x < 0),
+    east = wings.find((r) => r.x > 0);
   const windowLeft = windowX - WINDOW_W / 2;
   const windowRight = windowX + WINDOW_W / 2;
-  const left = -w / 2 - WALL_DEPTH;
-  const right = w / 2 + WALL_DEPTH;
+  const left = west ? west.x + west.w / 2 : -w / 2 - WALL_DEPTH;
+  const right = east ? east.x - east.w / 2 : w / 2 + WALL_DEPTH;
   const sill = WINDOW_Y - WINDOW_H / 2;
   const head = WINDOW_Y + WINDOW_H / 2;
   return (
     <>
+      {wings.map((r) => (
+        <Block
+          key={r.x}
+          p={[r.x + (Math.sign(r.x) * WALL_DEPTH) / 2, h / 2, -WALL_DEPTH / 2]}
+          s={[r.w + WALL_DEPTH, h, WALL_DEPTH]}
+          color={r.color}
+        />
+      ))}
       <Block
         p={[(left + windowLeft) / 2, h / 2, -WALL_DEPTH / 2]}
         s={[windowLeft - left, h, WALL_DEPTH]}
@@ -397,14 +450,52 @@ export function HomeScene() {
   const level = useHomeDesign((s) => s.level);
   const room = homeRoom(level);
   const editing = useHomeDesign((s) => s.editing);
-  const wall = useHomeDesign((s) => s.previewWall ?? s.wall);
-  const paint = wall === "plaster" ? undefined : homeItem(wall)?.color;
-  const flooring = useHomeDesign((s) => s.previewFloor ?? s.flooring);
+  const wall = useHomeDesign((s) => s.wall);
+  const floorId = useHomeDesign((s) => s.flooring);
+  const roomFinishes = useHomeDesign((s) => s.roomFinishes);
+  const active = useHomeDesign((s) => s.finishRoom);
+  const previewWall = useHomeDesign((s) => s.previewWall);
+  const previewFloor = useHomeDesign((s) => s.previewFloor);
+  const { colors, flooring } = useMemo(() => {
+    const base = { wall, flooring: floorId, roomFinishes: roomFinishes ?? {} };
+    function value(id: RoomId) {
+      const finish = finishOf(base, id);
+      return {
+        wall: (active === id && previewWall) || finish.wall,
+        flooring: (active === id && previewFloor) || finish.flooring,
+      };
+    }
+    function color(id: RoomId) {
+      return homeItem(value(id).wall)?.color ?? PLASTER;
+    }
+    return {
+      colors: {
+        main: color("main"),
+        loft: color("loft"),
+        west: color("west"),
+        east: color("east"),
+      },
+      flooring: {
+        main: value("main").flooring,
+        loft: value("loft").flooring,
+        west: value("west").flooring,
+        east: value("east").flooring,
+      },
+    };
+  }, [wall, floorId, roomFinishes, active, previewFloor, previewWall]);
+  const paint = colors.main === PLASTER ? undefined : colors.main;
   const { w, d, h, loft } = room;
   const leftX = -w / 2,
     rightX = w / 2,
     frontZ = d / 2,
     backZ = -d / 2;
+  const wings = floorPatches(level)
+    .filter((p) => p.room === "east" || p.room === "west")
+    .map((p) => ({ ...p, color: colors[p.room] }));
+  const edge = (id: RoomId) => {
+    const r = wings.find((r) => r.room === id);
+    return r ? r.z + r.d / 2 : -d / 2;
+  };
   const windowOpen = useHome((s) => s.windowOpen);
   const exitAllowed = useProlog((s) => canLeaveHome(s.data));
   return (
@@ -422,21 +513,27 @@ export function HomeScene() {
         <HomeMountainYard room={room} />
         <HomeExitDoor key={d} room={room} editing={editing} />
         <FloorTrim {...room} />
-        <HomeFloor room={room} flooring={flooring} />
+        <HomeFloor level={level} flooring={flooring} />
         {loft && <HomeMezzanine key={`loft-${w}`} w={w} d={d} loft={loft} />}
-        {loft && <HomeLoftRooms key={level} level={level} color={paint ?? PLASTER} />}
+        {loft && <HomeLoftRooms key={level} level={level} colors={colors} />}
         <Ceiling {...room} />
         <group name="HomeWall-back" position={[0, 0, backZ]}>
           <BackWall w={w} h={loft?.y ?? h} color={paint ?? PLASTER} windowOpen={windowOpen} />
           {loft && (
             <group position={[0, loft.y, 0]}>
-              <BackWall w={w} h={h - loft.y} color={paint ?? PLASTER} windowOpen={false} />
+              <BackWall w={w} h={h - loft.y} color={colors.loft} wings={wings} windowOpen={false} />
             </group>
           )}
         </group>
         <group name="HomeWall-left">
           <group position={[leftX, 0, 0]} rotation-y={Math.PI / 2}>
-            <SolidWall length={d} h={h} color={paint ?? "#f0e1cd"} />
+            <SideWall
+              room={room}
+              side="west"
+              colors={colors}
+              edge={edge("west")}
+              color={paint ?? "#f0e1cd"}
+            />
             <group>
               <WallPrint position={[-1.08, 2.45, 0.025]} color="#9ab2a5" />
               <WallPrint position={[-0.08, 2.38, 0.025]} color="#d79e83" scale={0.77} />
@@ -446,7 +543,13 @@ export function HomeScene() {
         </group>
         <group name="HomeWall-right">
           <group position={[rightX, 0, 0]} rotation-y={-Math.PI / 2}>
-            <SolidWall length={d} h={h} color={paint ?? "#e3e8da"} />
+            <SideWall
+              room={room}
+              side="east"
+              colors={colors}
+              edge={edge("east")}
+              color={paint ?? "#e3e8da"}
+            />
           </group>
         </group>
         <group name="HomeWall-front">

@@ -286,7 +286,6 @@
   box-shadow:
     inset 0 -4px #199cb8,
     0 4px 9px #134e631c;
-  color: #103f50;
 }
 .gear-checkout .showroom-shop-actions {
   display: flex;
@@ -296,7 +295,7 @@
 }
 .gear-checkout .showroom-shop-actions .game-button {
   padding: 6px;
-  font-size: 14px;
+  font-size: clamp(15px, 1.25cqw, 21px);
 }
 .gear-checkout .showroom-shop-actions .game-button-soft {
   width: 38%;

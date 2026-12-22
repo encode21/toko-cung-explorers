@@ -168,7 +168,9 @@ const checkPhoneShortcuts = async (page, label) => {
     await page.locator("[data-phone-panel]").waitFor({ state: "hidden" });
     const panel = await checkPanel(page, `${label} ${sheet} route`);
     if (sheet === "feed") {
-      await panel.getByRole("tab", { name: button.includes("footer") ? "Aktivitas" : "Kotak Masuk" }).waitFor();
+      await panel
+        .getByRole("tab", { name: button.includes("footer") ? "Aktivitas" : "Kotak Masuk" })
+        .waitFor();
       const bounds = await panel.boundingBox();
       const world = await page.locator(".world-viewport").boundingBox();
       assert(Math.abs(bounds.x + bounds.width / 2 - world.x - world.width / 2) < 2);
@@ -384,7 +386,7 @@ const checkSideMenus = async (page, label) => {
   const trackers = await page.locator("[data-hud-trackers] > [data-hud-control]:visible").all();
   for (const [side, actions] of [
     ["left", ["daily-missions", "beginner-guide", "kulakan-book", "quests"]],
-    ["right", ["explore", "daily-login", "phone"]],
+    ["right", ["phone", "inventory"]],
   ]) {
     const menu = dock.locator(`nav[data-side-menu="${side}"]`);
     assert.equal(await menu.locator("[data-side-action]").count(), actions.length);
@@ -516,6 +518,27 @@ const checkInlineChat = async (page, label) => {
     });
     const dock = page.locator("[data-chat-dock]");
     const input = dock.locator("[data-chat-input]");
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("m");
+    const map = page.locator(".game-map-sheet");
+    await map.waitFor();
+    await page.keyboard.press("Escape");
+    await map.waitFor({ state: "hidden" });
+    await input.waitFor();
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.matches("[data-chat-input]"));
+    await page.keyboard.type("mancing");
+    assert.equal(await input.inputValue(), "mancing");
+    assert.equal(await map.count(), 0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    assert.equal(await input.inputValue(), "mancing");
+    assert.equal(await page.evaluate(() => window.chatSendCalls.length), 0);
     const countBefore = await page.evaluate(() => window.net.getState().chat.length);
     await input.fill("   ");
     await input.press("Enter");
@@ -795,13 +818,20 @@ try {
       window.hud.setState({ tracker: null });
     });
 
-    await page.locator('[data-side-action="daily-login"]').click();
+    const shortcut = page.locator('[data-side-action="daily-login"]');
+    assert.equal(await shortcut.count(), 0);
+    await page.evaluate(() => {
+      window.login.setState({
+        status: { enabled: true, kas: { hasWarung: true, claimedToday: false, amount: 10000 } },
+      });
+    });
+    await shortcut.click();
     const loginPanel = await checkPanel(page, `${name} daily login`);
     assert.equal(await loginPanel.getAttribute("aria-modal"), "true");
-    await loginPanel.getByText("Event login harian sedang tidak aktif.").waitFor();
+    await loginPanel.getByText("Event tidak aktif").waitFor();
     assert.equal(await loginPanel.locator(".daily-login-calendar li").count(), 7);
     assert.equal(
-      await loginPanel.getByRole("button", { name: /klaim hari ke/i }).isDisabled(),
+      await loginPanel.getByRole("button", { name: "Event tidak aktif" }).isDisabled(),
       true,
     );
     assert.equal(
@@ -812,9 +842,7 @@ try {
     await page.screenshot({ path: `${output}/${name}-daily-login.png` });
     await closePanel(page);
     await page.locator(".daily-login-panel").waitFor({ state: "hidden" });
-    await page.waitForFunction(() =>
-      document.activeElement?.matches('[data-side-action="daily-login"]'),
-    );
+    assert.equal(await shortcut.count(), 0);
     await page.locator('[data-side-action="beginner-guide"]').click();
     await checkPanel(page, `${name} beginner guide shortcut`);
     await page.locator(".beginner-guide-book").waitFor();

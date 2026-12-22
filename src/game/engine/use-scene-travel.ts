@@ -140,7 +140,11 @@ export function useSceneTravel() {
           startTravelRuntime(currentPlace());
       }),
       useLoader.subscribe((s, old) => {
-        if (s.commit !== old.commit) reconcile();
+        if (s.commit === old.commit) return;
+        // On reconnect the canvas can start on the destination before the layout arrives.
+        if (s.loader?.mode === "request" && (s.loader.art === "rumah" || s.loader.art === "gang"))
+          directTeleport = true;
+        reconcile();
       }),
       useWarung.subscribe((s, old) => {
         if (s.inside?.id !== old.inside?.id) reconcile();

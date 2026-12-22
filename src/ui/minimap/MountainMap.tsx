@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Check, Flag, Mountain, Navigation } from "lucide-react";
-import { useGame } from "@/state/game-store";
+import { Check, Flag, Mountain, Navigation, Ship } from "lucide-react";
+import { MapPoiIcon } from "./MapPoiIcon";
+import { RegionMap } from "./RegionMap";
 import { useMountain } from "@/game/mountain/store";
 import {
   MOUNTAIN_BOUNDS as bounds,
@@ -11,6 +12,7 @@ import {
   MOUNTAIN_SUMMIT,
   MOUNTAIN_TRAIL,
 } from "@/game/mountain/model";
+import { MAP_PALETTE } from "./map-palette";
 
 const project = (p: readonly number[]) => ({
   x: 50 + ((p[0]! - bounds.minX) / (bounds.maxX - bounds.minX)) * 660,
@@ -67,11 +69,11 @@ const terrain = (
         d="M-395 36Q-367-90-208-108T30-157Q154-196 280-90T363 32Q325 94 235 80T98 106Q-31 175-126 122T-277 101Q-420 120-395 36Z"
       />
     </defs>
-    <rect x="-500" y="-300" width="1760" height="1050" fill="#123745" />
+    <rect x="-500" y="-300" width="1760" height="1050" fill={MAP_PALETTE.water} />
     <path
       d="M-400 -300H1200V457Q742 360 628 413T438 446Q315 467 225 441T-25 437H-400Z"
-      fill="#42765c"
-      stroke="#76a486"
+      fill={MAP_PALETTE.ground}
+      stroke={MAP_PALETTE.sand}
       strokeWidth="6"
     />
     {Array.from({ length: 15 }, (_, i) => (
@@ -79,8 +81,8 @@ const terrain = (
         key={i}
         href="#trail-contour"
         transform={`translate(364 ${215 - i * 7}) scale(${1.46 - i * 0.09} ${1.38 - i * 0.086})`}
-        fill={i % 3 === 0 ? ["#325f50", "#2b584f", "#25524c", "#214b48", "#1d4544"][i / 3] : "none"}
-        stroke="#a6dba1"
+        fill={i % 3 === 0 ? ["#a5c97e", "#99c17b", "#8fba77", "#83b173", "#78a66d"][i / 3] : "none"}
+        stroke="#fffdf3"
         strokeOpacity=".19"
         strokeWidth="1.2"
         vectorEffect="non-scaling-stroke"
@@ -119,7 +121,7 @@ const terrain = (
     ].map(([x, y], i) => (
       <use key={i} href="#trail-ridge" x={x} y={y} />
     ))}
-    <g transform="translate(699 52)" fill="#d2ece6">
+    <g transform="translate(699 52)" fill="#345d49">
       <text textAnchor="middle" y="-14" fontWeight="800" fontSize="12">
         U
       </text>
@@ -131,15 +133,21 @@ const terrain = (
 export function MountainMap({ current }: { current: string }) {
   const checkpoint = useMountain((s) => s.checkpoint);
   const completed = useMountain((s) => s.completed);
-  const position = useGame((s) => s.playerPos);
-  const me = project(position);
   const [selected, setSelected] = useState<number | null>(null);
-  const active = selected ?? (completed ? 11 : checkpoint + 1);
+  const active = selected ?? (completed ? stops.length + 1 : checkpoint + 1);
   const path = completed ? points.join(" ") : checkpoints[checkpoint - 1]?.path;
   return (
-    <div className="mountain-map-detail">
-      <aside className="region-info mountain-map-info">
-        <div className="region-title">
+    <RegionMap
+      className="mountain-map-detail"
+      area={current === "mountain" ? "mountain" : null}
+      viewBox={[0, 0, 760, 490]}
+      label={`Jalur dari helipad basecamp melewati ${stops.length} checkpoint menuju puncak ${MOUNTAIN_NAME}`}
+      project={(x, z) => {
+        const p = project([x, 0, z]);
+        return [p.x, p.y];
+      }}
+      title={
+        <>
           <span>
             <Mountain size={16} />
             Pegunungan
@@ -147,33 +155,43 @@ export function MountainMap({ current }: { current: string }) {
           <h3>{MOUNTAIN_NAME}</h3>
           <p>{completed ? "Puncak tercapai" : `${checkpoint} dari ${stops.length} pos dilewati`}</p>
           <progress max={stops.length} value={checkpoint} aria-label="Kemajuan pendakian" />
-        </div>
-        <div className="region-index" aria-label="Jalur pendakian">
-          {checkpoints.map((cp) => (
-            <button
-              key={cp.id}
-              type="button"
-              aria-pressed={active === cp.id}
-              data-reached={checkpoint >= cp.id}
-              onClick={() => setSelected(selected === cp.id ? null : cp.id)}
-            >
-              <b>{checkpoint >= cp.id ? <Check size={15} /> : cp.id}</b>
-              <span>{cp.name}</span>
-              <small>{cp.position[1]} m</small>
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-pressed={active === 11}
-            onClick={() => setSelected(selected === 11 ? null : 11)}
-          >
-            <b>
-              <Flag size={14} />
-            </b>
-            <span>Puncak</span>
-            <small>{MOUNTAIN_SUMMIT.position[1]} m</small>
-          </button>
-        </div>
+        </>
+      }
+      searchLabel="Cari pos atau puncak"
+      places={[
+        ...checkpoints.map((cp) => ({
+          name: cp.name,
+          x: cp.x,
+          y: cp.y,
+          icon: checkpoint >= cp.id ? <Check /> : cp.id,
+          suffix: <small>{cp.position[1]} m</small>,
+          active: active === cp.id,
+          select: () => setSelected(selected === cp.id ? null : cp.id),
+        })),
+        {
+          name: "Puncak",
+          ...peak,
+          icon: <Flag />,
+          suffix: <small>{MOUNTAIN_SUMMIT.position[1]} m</small>,
+          active: active === stops.length + 1,
+          select: () => setSelected(stops.length + 1),
+        },
+        {
+          name: "Basecamp",
+          ...base,
+          icon: <MapPoiIcon kind="helipad" />,
+          active: selected === -1,
+          select: () => setSelected(-1),
+        },
+        {
+          name: "Dermaga",
+          ...dock,
+          icon: <Ship />,
+          active: selected === -2,
+          select: () => setSelected(-2),
+        },
+      ]}
+      footer={
         <div className="region-foot">
           <span>
             <Navigation size={15} />
@@ -181,93 +199,14 @@ export function MountainMap({ current }: { current: string }) {
           </span>
           Ke Jakarta gratis lewat helipad atau dermaga di pantai.
         </div>
-      </aside>
-      <div className="mountain-map-stage">
-        <svg
-          viewBox="0 20 760 455"
-          className="mountain-map-route"
-          role="img"
-          aria-label={`Jalur dari helipad basecamp melewati ${stops.length} checkpoint menuju puncak ${MOUNTAIN_NAME}`}
-        >
-          {terrain}
-          <g strokeLinejoin="round" strokeLinecap="round" fill="none">
-            <polyline points={points.join(" ")} stroke="#132e34" strokeWidth="10" />
-            <polyline points={points.join(" ")} stroke="#ffe2a0" strokeWidth="5" />
-            {path && <polyline points={path} stroke="#5df5ce" strokeWidth="5" />}
-          </g>
-          <g fontSize="13" fontWeight="800" fill="#f6fff9">
-            {checkpoints.map((cp) => {
-              const left = [1, 5, 7, 9].includes(cp.id);
-              const label = cp.id === 3 || cp.id === 4;
-              const focus = active === cp.id;
-              return (
-                <g key={cp.id} transform={`translate(${cp.x} ${cp.y})`}>
-                  {focus && <circle r="19" fill="#ffc267" stroke="#ffe4a6" fillOpacity=".26" />}
-                  <circle
-                    r="12"
-                    fill={focus ? "#ffc267" : checkpoint >= cp.id ? "#58e6c2" : "#14343c"}
-                    stroke={focus ? "#ffe4a6" : "#cdf9e8"}
-                    strokeWidth="2"
-                  />
-                  <text
-                    textAnchor="middle"
-                    dy="4.5"
-                    fill={focus || checkpoint >= cp.id ? "#132e34" : "#fff"}
-                  >
-                    {cp.id}
-                  </text>
-                  <text
-                    x={label ? 0 : left ? -23 : 23}
-                    y={cp.id === 3 ? -20 : label ? 29 : 4}
-                    textAnchor={label ? "middle" : left ? "end" : "start"}
-                    stroke="#143b39"
-                    strokeWidth="4"
-                    strokeLinejoin="round"
-                    paintOrder="stroke"
-                    fill={focus ? "#ffcf7e" : "white"}
-                  >
-                    {cp.name}
-                  </text>
-                </g>
-              );
-            })}
-            <g transform={`translate(${peak.x} ${peak.y})`}>
-              <circle
-                r="14"
-                fill={active === 11 ? "#ffc267" : "#102f35"}
-                stroke="#fff1ca"
-                strokeWidth="2"
-              />
-              <path d="M-4 7V-7H6V1H-4" stroke="white" strokeWidth="1.6" fill="#f84d47" />
-              <text x="23" y="5" fontSize="16">
-                Puncak
-              </text>
-            </g>
-            <g transform={`translate(${dock.x} ${dock.y})`}>
-              <circle r="13" stroke="#d0ffef" strokeWidth="2" fill="#2165a2" />
-              <path d="M-8 -1H8L4 5H-5ZM-4 -1V-6H3V-1" fill="white" />
-              <text x="21" y="5" fontSize="15">
-                Dermaga
-              </text>
-            </g>
-            <g transform={`translate(${base.x} ${base.y})`}>
-              <circle r="14" stroke="#d0ffef" strokeWidth="2" fill="#193a42" />
-              <text y="5" textAnchor="middle" fontSize="15">
-                H
-              </text>
-              <text x="23" y="5" fontSize="15">
-                Basecamp
-              </text>
-            </g>
-          </g>
-          {current === "mountain" && (
-            <g transform={`translate(${me.x} ${me.y})`} aria-label="Posisimu">
-              <circle r="14" fill="#3eb4ff" opacity=".45" />
-              <circle r="7" fill="#268ff3" stroke="#fff" strokeWidth="3" />
-            </g>
-          )}
-        </svg>
-      </div>
-    </div>
+      }
+    >
+      {terrain}
+      <g strokeLinejoin="round" strokeLinecap="round" fill="none">
+        <polyline points={points.join(" ")} stroke="#647f51" strokeWidth="10" />
+        <polyline points={points.join(" ")} stroke={MAP_PALETTE.walk} strokeWidth="5" />
+        {path && <polyline points={path} stroke="#117d78" strokeWidth="5" />}
+      </g>
+    </RegionMap>
   );
 }

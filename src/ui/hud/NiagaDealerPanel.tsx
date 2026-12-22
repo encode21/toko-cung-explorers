@@ -1,7 +1,7 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { Truck } from "lucide-react";
 import { GameModal, GameButton } from "@/ui/game-ui/GamePanel";
 import { useWarung } from "@/game/warung/store";
-import { rupiah } from "@/game/warung/model";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
 import { NIAGA_NAME, closeNiagaDealer, useNiagaDealer } from "@/game/delivery/niaga";
 import { dealerSlot } from "@/game/delivery/model";
@@ -81,7 +81,9 @@ export function NiagaDealerPanel() {
                     </small>
                     <small>{reason ?? (slot ? `Menggantikan ${slot.label}` : "")}</small>
                   </span>
-                  <b>{rupiah(item.price)}</b>
+                  <b>
+                    <PurchaseAmount amount={item.price} />
+                  </b>
                 </GameButton>
               );
             })}

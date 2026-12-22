@@ -53,7 +53,7 @@ function ChatAvatar({
 }
 
 /** Drawer chat sosial dengan tab di atas dan composer tetap di bawah. */
-export function ChatPanel() {
+export function ChatPanel({ focusComposer = false }: { focusComposer?: boolean }) {
   const name = useNet((s) => s.name) || "Pengunjung";
   const chat = useNet((s) => s.chat);
   const roster = useNet((s) => s.roster);
@@ -243,6 +243,10 @@ export function ChatPanel() {
             <Globe2 aria-hidden="true" />
             <input
               aria-label="Pesan chat"
+              data-game-initial-focus={focusComposer || undefined}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && event.repeat) event.preventDefault();
+              }}
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={tab === "nearby" ? "Chat sekitar…" : "Chat dunia…"}

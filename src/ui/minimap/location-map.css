@@ -5,7 +5,7 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  color: #e6edf2;
+  color: #79584d;
   background: #fbf4e9;
   overflow: hidden;
 }
@@ -64,7 +64,7 @@
   opacity: 0.45;
   cursor: default;
 }
-@media (max-width: 580px) {
+@media (max-width: 760px) {
   .location-map-tabs {
     gap: 1px;
     padding-left: max(4px, env(safe-area-inset-left));
@@ -119,23 +119,6 @@
 .kampung-map-empty button:hover {
   background: #7bd5e8;
 }
-.kampung-map-detail,
-.mountain-map-detail {
-  display: grid;
-  grid-template-columns: clamp(232px, 20vw, 318px) minmax(0, 1fr);
-  min-height: 0;
-  flex: 1;
-  background: #10202b;
-}
-.region-info {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: #fff;
-  color: #79584d;
-  border-right: 1px solid #e6dacb;
-  z-index: 1;
-}
 .region-title {
   padding: 22px 20px 16px;
   border-bottom: 1px solid #e6dacb;
@@ -182,58 +165,44 @@
   background: #39bedc;
   border-radius: 6px;
 }
-.region-index {
-  flex: 1;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 10px;
-  touch-action: pan-y;
-  scrollbar-width: thin;
+.world-map.region-map .world-map-drawer {
+  position: relative;
+  flex: 0 0 auto;
 }
-.region-index button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  min-height: 46px;
-  border: 1px solid transparent;
-  text-align: left;
-  gap: 10px;
-  padding: 8px 10px;
-  background: none;
-  border-radius: 10px;
-  color: #79584d;
-  font-size: 14px;
-  font-weight: 650;
-  cursor: pointer;
+.region-map .region-title {
+  padding: 0;
+  border-bottom: none;
 }
-.region-index button:hover {
-  background: #fbf4e9;
+.region-map .region-title h3 {
+  margin: 4px 0;
+  font-size: 19px;
 }
-.region-index b {
-  display: grid;
-  place-items: center;
-  min-width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  color: #79584d;
-  background: #f2e7db;
+.region-map .region-title p {
   font-size: 12px;
 }
-.region-index button[data-mine="true"] b,
-.region-index button[data-reached="true"] b {
-  background: #d8f3ee;
-  color: #266960;
+.region-map .region-title progress {
+  margin-top: 8px;
 }
-.region-index button > span {
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.region-map .world-map-tab-content > button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  background: #e1f3f3;
+  border-radius: 14px;
+  color: #286679;
+  font-size: 13px;
+  font-weight: 800;
+}
+.region-map .world-map-tab-content > button:hover {
+  background: #c6ebed;
 }
 .region-index small {
   font-size: 12px;
-  color: #79584d;
-  font-weight: 500;
+  font-weight: 600;
 }
 .region-index span small {
   display: block;
@@ -244,119 +213,182 @@
   flex: none;
 }
 .region-index button[aria-pressed="true"] {
-  background: #fff0ce;
-  border-color: #ffc55b;
+  background: #ffe1a3;
   color: #795317;
 }
-.region-index button[aria-pressed="true"] b {
-  background: #ffa415;
-  color: #562f19;
+.region-index button[aria-pressed="true"] .world-map-disc:not(.is-quest) {
+  background: #fff9f2;
+  color: #795317;
 }
 .region-foot {
   border-top: 1px solid #e6dacb;
-  padding: 15px 19px;
+  padding: 12px 0;
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
+  font-size: 12px;
 }
-.region-foot span {
-  color: #79584d;
-  font-weight: 600;
+.region-foot a {
+  color: #286679;
+  text-decoration: underline;
 }
 .region-foot svg {
   color: #397780;
 }
-.kampung-map-info .region-foot span:nth-child(2) svg {
+.kampung-map-detail .region-foot span:nth-child(2) svg {
   color: #aa5818;
 }
-.kampung-map-stage,
-.mountain-map-stage {
-  isolation: isolate;
-  min-height: 0;
-  position: relative;
-  overflow: hidden;
+.region-map-plot {
+  position: absolute;
+  transform: translate(-50%, -50%);
 }
-.mountain-map-stage {
-  background: #123745;
-}
-.mountain-map-route {
+.region-map-plot > svg,
+.kampung-map-stage {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
+/* Pin coordinates are in the same frame as the terrain and player layer. */
+.region-map .region-pin {
+  width: 42px;
+  height: 42px;
+  min-height: 0;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+}
+.region-pin .world-map-disc,
+.gang-map.is-overview .world-map-disc {
+  flex: none;
+  border: 2px solid #fffdf3;
+  font-size: 13px;
+  font-weight: 850;
+}
+.region-pin .world-map-disc {
+  position: relative;
+}
+.region-pin-line {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 3px;
+  background: #397780;
+  box-shadow: 0 0 0 1px #fffdf3;
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.region-map .region-pin .world-map-pin-label {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  margin: 0;
+  width: max-content;
+  max-width: 142px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  overflow: visible;
+}
+.region-map .region-pin .world-map-pin-label[data-hidden] {
+  display: none;
+}
+.region-pin:is(:hover, :focus-visible, [data-active="true"]) {
+  z-index: 2;
+}
+.region-map-stage[data-compact] .region-pin {
+  width: 32px;
+  height: 32px;
+}
+.region-map-stage[data-compact] :is(.region-pin, .gang-map-house) .world-map-disc {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+.region-map-stage[data-compact] .world-map-disc svg {
+  width: 16px;
+  height: 16px;
+}
+.region-map-stage[data-compact] .world-map-pin-label {
+  font-size: 11px;
+}
+.region-pin .world-map-pin-label[data-side] {
+  display: block;
+  top: 50%;
+  left: auto;
+  right: 100%;
+  transform: translateY(-50%);
+  max-width: 28cqw;
+}
+.region-pin .world-map-pin-label[data-side="right"] {
+  left: 100%;
+  right: auto;
+}
+.kampung-map-detail .region-map-plot {
+  container-type: inline-size;
+}
+@container (max-width: 530px) {
+  .kampung-map-detail .gang-map.is-overview .gang-map-exit {
+    left: 50%;
+    top: 0;
+    padding: 1px 4px;
+  }
+  .kampung-map-detail .region-pin .world-map-pin-label[data-side] {
+    font-size: 10px;
+    max-width: 28cqw;
+  }
+  .gang-map.is-overview .gang-map-house .world-map-disc {
+    width: 21px;
+    height: 21px;
+  }
+  .gang-map.is-overview .gang-map-house .world-map-disc svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+.gang-map.is-overview .gang-map-house[data-selected="true"] .world-map-disc {
+  background: #ed782d;
+}
+.airport-map .region-map-stage {
+  background: #adc66f;
+}
+.airport-info {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.airport-info p {
+  margin-bottom: 10px;
+}
 .kampung-map-stage {
-  background: #254d45;
+  background: #adc66f;
 }
 .location-map .region-index button:focus-visible {
   outline: 2px solid #397780;
   outline-offset: -3px;
 }
 @media (max-width: 960px), (max-height: 560px) {
-  .kampung-map-detail,
-  .mountain-map-detail {
-    grid-template-columns: clamp(152px, 23vw, 215px) minmax(0, 1fr);
-  }
   .region-title {
     padding: 11px 13px;
   }
-  .region-title > span,
-  .region-foot {
+  .region-title > span {
     display: none;
   }
+  .region-map .region-title h3,
   .region-title h3 {
     margin: 0 0 4px;
-    font-size: 18px;
+    font-size: 17px;
   }
   .region-title p {
     font-size: 12px;
-  }
-  .region-index {
-    padding: 5px;
   }
   .region-index button {
     min-height: 44px;
-    padding: 5px;
-    gap: 6px;
+    padding: 5px 8px;
+    gap: 8px;
     font-size: 12px;
   }
-  .region-index button > small {
-    display: none;
-  }
-  .region-index b {
-    min-width: 22px;
-    height: 22px;
+  .region-index .world-map-disc {
+    width: 30px;
+    height: 30px;
     font-size: 11px;
-  }
-  .mountain-map-route {
-    font-size: 16px;
-  }
-}
-@media (max-width: 600px) and (orientation: portrait) {
-  .kampung-map-detail,
-  .mountain-map-detail {
-    display: flex;
-    flex-direction: column;
-  }
-  .region-info {
-    display: block;
-  }
-  .region-index {
-    display: flex;
-    overflow-x: auto;
-    touch-action: pan-x;
-  }
-  .region-index button {
-    width: auto;
-    flex: none;
-  }
-  .region-title h3,
-  .region-title p {
-    display: inline;
-    margin-right: 14px;
-  }
-  .kampung-map-stage,
-  .mountain-map-stage {
-    flex: 1;
   }
 }

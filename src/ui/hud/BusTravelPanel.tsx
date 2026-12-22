@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState, useEffect } from "react";
 import { useBusService } from "@/game/world/bus-service";
 import { useGang } from "@/game/gang/store";
@@ -88,7 +89,9 @@ export function BusTravelPanel() {
                     {current ? "Kamu di sini" : n === home ? "Rumahmu" : "Main ke kampung tetangga"}
                   </small>
                 </span>
-                <b>{fare}</b>
+                <b>
+                  <PurchaseAmount amount={BUS_FARE} />
+                </b>
               </GameButton>
             );
           })}
@@ -121,7 +124,9 @@ export function BusTravelPanel() {
                   <strong>{to.label}</strong>
                   <small>{to.description}</small>
                 </span>
-                <b>{fare}</b>
+                <b>
+                  <PurchaseAmount amount={BUS_FARE} />
+                </b>
               </GameButton>
             ))}
         </div>

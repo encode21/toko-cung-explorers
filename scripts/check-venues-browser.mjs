@@ -202,7 +202,7 @@ try {
     await page.evaluate(() => window.showVenue("city-dock"));
     const phone = page.locator('[data-side-menu="right"] [data-side-action="phone"]');
     // On resize the previous match phone can still be mounted until React commits the city HUD.
-    await page.locator('[data-side-menu="right"] [data-side-action="explore"]').waitFor();
+    await page.locator('[data-side-menu="right"] [data-side-action="inventory"]').waitFor();
     const cityPhone = await phone.boundingBox();
     assert(cityPhone);
     for (const site of SITES) {
@@ -1173,16 +1173,20 @@ try {
   ]) {
     await page.setViewportSize({ width, height });
     await page.locator('[data-world-location="kampung"]').click();
-    if (width === 1440) await page.locator(".region-index button").nth(3).click();
-    assert.equal(
-      await page.locator(".gang-map-house[data-selected=true] strong").textContent(),
-      "4",
-    );
+    await page.getByRole("button", { name: "Buka legenda peta" }).click();
+    const locations = page.locator(".region-index");
+    await locations.getByText("Halte Kampung", { exact: true }).waitFor();
+    await locations.getByText("Toko Benih & Panen", { exact: true }).waitFor();
+    if (width === 1440) await locations.getByRole("button", { name: /Rizki/ }).click();
+    const card = page.locator(".gang-map-house[data-selected=true]");
+    assert.equal(await card.getAttribute("title"), "Rizki");
+    assert.equal(await card.locator(".world-map-disc svg").count(), 1);
     await takeShot("kampung-" + width);
     await page.locator('[data-world-location="mountain"]').click();
+    await page.getByRole("button", { name: "Buka legenda peta" }).click();
     await page.locator(".region-index button").nth(2).click();
     assert.equal(
-      await page.locator(".region-index button[aria-pressed=true] span").textContent(),
+      await page.locator(".region-index button[aria-pressed=true] span:nth-child(2)").textContent(),
       "Pos Jembatan",
     );
     await takeShot("pegunungan-" + width);
@@ -1198,7 +1202,7 @@ try {
     const rent = page.locator("[data-flight-rent]");
     await rent.waitFor({ timeout: 5000 });
     assert.equal(await page.locator("[data-flight-confirm]").textContent(), "Terbang gratis");
-    assert.equal(await rent.textContent(), "Sewa · Rp50.000");
+    assert.equal(await rent.textContent(), "50.000");
     await takeShot("cung-air-" + width);
     await rent.click();
     await page.getByText("Konfirmasi belum diterima").waitFor({ timeout: 5000 });

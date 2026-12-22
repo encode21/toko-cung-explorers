@@ -348,7 +348,16 @@ try {
       await reopen();
       await add.click();
       await drawer.getByRole("button", { name: "Keranjang", exact: true }).click();
-      await drawer.getByRole("button", { name: "Lanjut bayar", exact: true }).click();
+      const checkout = drawer.getByRole("button", { name: /^Lanjut bayar ·/ });
+      assert.match(await checkout.innerText(), /^[0-9.]+$/);
+      assert.equal(await checkout.locator(".game-purchase-amount svg").count(), 1);
+      await checkout.click();
+      for (const method of [/^Bawa sendiri/, /^Antar ·/]) {
+        const option = drawer.getByRole("button", { name: method });
+        await option.waitFor();
+        assert.match(await option.innerText(), /^[0-9.]+$/);
+        assert.equal(await option.locator(".game-purchase-amount svg").count(), 1);
+      }
       await drawer.getByRole("button", { name: /^Bawa sendiri/ }).click();
       await drawer.waitFor({ state: "hidden" });
       assert.deepEqual(
@@ -369,7 +378,7 @@ try {
       await reopen("tokocung-retry");
       await add.click();
       await drawer.getByRole("button", { name: "Keranjang", exact: true }).click();
-      await drawer.getByRole("button", { name: "Lanjut bayar", exact: true }).click();
+      await checkout.click();
       await drawer.getByRole("button", { name: /^Antar ·/ }).click();
       await drawer.getByRole("alert").waitFor();
       assert.ok(
@@ -380,7 +389,7 @@ try {
         await page.evaluate(() => window.kioskQueue.getState().since !== null),
         "Failed payment preserves queue",
       );
-      await drawer.getByRole("button", { name: "Lanjut bayar", exact: true }).click();
+      await checkout.click();
       await drawer.getByRole("button", { name: /^Antar ·/ }).click();
       await drawer.waitFor({ state: "hidden" });
       assert.equal(
@@ -391,7 +400,7 @@ try {
       await reopen();
       await add.click();
       await drawer.getByRole("button", { name: "Keranjang", exact: true }).click();
-      await drawer.getByRole("button", { name: "Lanjut bayar", exact: true }).click();
+      await checkout.click();
       await page.evaluate(() => {
         window.grosirCheckoutDelay = 1000;
       });

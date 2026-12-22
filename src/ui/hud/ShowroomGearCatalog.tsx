@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState, type ReactNode } from "react";
 import { Check, Shirt } from "lucide-react";
 import type { GarasiSnapshot } from "@/game/garasi/store";
@@ -9,6 +10,11 @@ import { ShowroomGearPreview } from "./ShowroomGearPreview";
 import "./showroom-gear-catalog.css";
 
 export type ShowroomGearKind = GearKind;
+
+function gearThumbnail(kind: GearKind, id: string) {
+  return `/assets/vehicles/gear/${kind}-${id}.webp`;
+}
+
 function HelmetIcon() {
   return (
     <svg
@@ -36,19 +42,15 @@ export function ShowroomGearCatalog({
   busy,
   onBuy,
   onEquip,
-  onSelect,
   status,
   actions,
-  notice,
 }: {
   data: GarasiSnapshot;
   busy: boolean;
-  onBuy: (kind: GearKind, id: string, name: string, price: number) => void;
+  onBuy: (kind: GearKind, id: string, name: string, price: number, image: string) => void;
   onEquip: (kind: GearKind, id: string) => void;
-  onSelect: () => void;
   status: ReactNode;
   actions: ReactNode;
-  notice: string;
 }) {
   const { cash, hasWarung, owned } = data.garasi;
   const [section, setSection] = useState<(typeof sections)[number]>(sections[0]);
@@ -74,10 +76,7 @@ export function ShowroomGearCatalog({
               key={tab.kind}
               disabled={busy}
               aria-pressed={kind === tab.kind}
-              onClick={() => {
-                setSection(tab);
-                onSelect();
-              }}
+              onClick={() => setSection(tab)}
             >
               <tab.Icon aria-hidden />
               {tab.label}
@@ -100,16 +99,9 @@ export function ShowroomGearCatalog({
                 className="gear-option"
                 aria-pressed={selected?.id === item.id}
                 disabled={busy}
-                onClick={() => {
-                  setChoices((old) => ({ ...old, [kind]: item.id }));
-                  onSelect();
-                }}
+                onClick={() => setChoices((old) => ({ ...old, [kind]: item.id }))}
               >
-                <img
-                  src={"/assets/vehicles/gear/" + kind + "-" + item.id + ".webp"}
-                  alt=""
-                  draggable={false}
-                />
+                <img src={gearThumbnail(kind, item.id)} alt="" draggable={false} />
                 <strong>{item.name}</strong>
                 <span className={purchased ? "gear-owned" : undefined}>
                   {purchased ? (
@@ -133,7 +125,6 @@ export function ShowroomGearCatalog({
           {actions ??
             (selected && (
               <>
-                {notice && <p role="status">{notice}</p>}
                 {shortfall > 0 && <p role="status">Kas usaha kurang {rupiah(shortfall)}.</p>}
                 {equipped === selected.id ? (
                   <GameButton
@@ -152,11 +143,20 @@ export function ShowroomGearCatalog({
                   </GameButton>
                 ) : (
                   <GameButton
+                    aria-haspopup="dialog"
+                    aria-label={`Beli ${selected.name} ${rupiah(selected.price)}`}
                     disabled={busy || !hasWarung || cash == null || shortfall > 0}
-                    onClick={() => onBuy(kind, selected.id, selected.name, selected.price)}
+                    onClick={() =>
+                      onBuy(
+                        kind,
+                        selected.id,
+                        selected.name,
+                        selected.price,
+                        gearThumbnail(kind, selected.id),
+                      )
+                    }
                   >
-                    Beli <KasMoneyIcon />
-                    {rupiah(selected.price)}
+                    <PurchaseAmount amount={selected.price} />
                   </GameButton>
                 )}
               </>

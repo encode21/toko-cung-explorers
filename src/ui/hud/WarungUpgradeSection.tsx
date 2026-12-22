@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -321,14 +322,7 @@ export function UpgradeSection() {
               }
             }}
           >
-            {busy ? (
-              "Memproses…"
-            ) : (
-              <>
-                <KasMoneyIcon />
-                <span>{rupiah(p.cost)}</span>
-              </>
-            )}
+            {busy ? "Memproses…" : <PurchaseAmount amount={p.cost} />}
           </button>
         </section>
       </div>

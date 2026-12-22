@@ -6,6 +6,7 @@ import { performContextAction } from "@/game/interactions/context-action";
 import { gameUiBlocked, useGameUi } from "@/state/game-ui-store";
 import { useEffect, useRef } from "react";
 import { useGame } from "@/state/game-store";
+import { useHud } from "@/state/hud-store";
 import { useControls } from "@/game/player/control-state";
 import { skipStoreIntro } from "./store-entry-camera";
 
@@ -66,6 +67,48 @@ export function useKeyboard() {
       if (!e.repeat && MAP[e.code]) skipStoreIntro();
       if (gameUiBlocked()) return;
       const store = useGame.getState();
+      if (e.code === "KeyM" || e.key === "Enter") {
+        const hud = useHud.getState();
+        if (
+          e.defaultPrevented ||
+          e.repeat ||
+          e.isComposing ||
+          e.ctrlKey ||
+          e.altKey ||
+          e.metaKey ||
+          store.overlay !== "none" ||
+          hud.sheet ||
+          hud.principalPanel ||
+          useFishing.getState().open
+        )
+          return;
+
+        // Only use controls currently available in the world. Some scenes keep the HUD mounted but hidden.
+        const driveMap = document.querySelector<HTMLElement>(".drive-map");
+        if (e.code === "KeyM") {
+          const map = driveMap ?? document.querySelector<HTMLElement>(".mmo-minimap");
+          if (!map?.getClientRects().length) return;
+          e.preventDefault();
+          hud.setSheet("map", "keyboard");
+          return;
+        }
+
+        // Preserve native Enter on focused buttons, links and other HUD controls.
+        if (
+          e.target instanceof Element &&
+          e.target.closest("button, a, summary, [role=button], [role=tab]")
+        )
+          return;
+        const input = document.querySelector<HTMLInputElement>("[data-chat-input]");
+        if (input?.getClientRects().length && !input.readOnly) {
+          e.preventDefault();
+          input.focus({ preventScroll: true });
+        } else if (driveMap?.getClientRects().length) {
+          e.preventDefault();
+          hud.setSheet("chat", "keyboard");
+        }
+        return;
+      }
       if (e.code === "Digit1" && !e.repeat) {
         toggleFlashlightItem();
         return;

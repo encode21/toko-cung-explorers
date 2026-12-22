@@ -78,11 +78,15 @@ export const useTouchDrive = create<TouchDriveState>((set, get) => ({
     }),
 }));
 
-/** API kompatibel untuk pemanggilan imperatif dari DOM / useFrame. */
+/** Both gameplay and the home editor apply sensitivity after the physical dead zone. */
+export function joystickStrength(strength: number) {
+  const gain = useGameSettings.getState().joystickSensitivity;
+  return strength < 0.08 ? 0 : Math.min(1, ((strength - 0.08) / 0.92) * gain);
+}
+
 export function setTouchMove(x: number, y: number) {
   const strength = Math.hypot(x, y);
-  const gain = useGameSettings.getState().joystickSensitivity;
-  const adjusted = strength < 0.08 ? 0 : Math.min(1, ((strength - 0.08) / 0.92) * gain);
+  const adjusted = joystickStrength(strength);
   useTouchDrive
     .getState()
     .setMove(

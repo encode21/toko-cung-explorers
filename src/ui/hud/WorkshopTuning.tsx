@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState } from "react";
 import { useBrakeKit, useRim } from "@/game/assets/cars/use-wheel-setup";
 import { Check, Minus, Plus, RotateCcw } from "lucide-react";
@@ -5,7 +6,6 @@ import { playWorkshopStart, playWorkshopSuccess } from "@/game/audio/workshop-so
 import { garasiCommand, useGarasi } from "@/game/garasi/store";
 import { bodyKitQuote } from "@/game/garasi/body-kit";
 import { warungCommand } from "@/game/warung/store";
-import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import type { RideVehicle } from "@/game/vehicles/model";
 import { plateCommand, samePlate } from "@/game/vehicles/license-plate";
@@ -91,13 +91,7 @@ export function WorkshopTuning({
     if (status === "loading") return waitingForRim ? "Memuat velg…" : "Memuat rem…";
     if (busy) return "Memasang…";
     if (!stopped || waitingForPrice) return "Menyinkronkan…";
-    if (fee)
-      return (
-        <>
-          <KasMoneyIcon className="workshop-payment-icon" />
-          <strong>{money(fee)}</strong>
-        </>
-      );
+    if (fee) return <PurchaseAmount amount={fee} iconClassName="workshop-payment-icon" />;
     return mode === "body" || bodyChanged ? "Pasang" : "Pasang gratis";
   }
   async function install() {
@@ -371,6 +365,11 @@ export function WorkshopTuning({
                 waitingForPrice ||
                 status !== "ready" ||
                 bodyStatus !== "ready"
+              }
+              aria-label={
+                fee && stopped && !busy && status === "ready" && bodyStatus === "ready"
+                  ? money(fee)
+                  : undefined
               }
               onClick={() => void install()}
             >

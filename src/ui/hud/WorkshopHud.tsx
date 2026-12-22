@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useGLTF } from "@react-three/drei";
 import { carPath } from "@/game/assets/cars/car";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
@@ -474,8 +475,18 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                     <b>{money(armorFee)}</b>
                   </div>
                   <div className="garasi-vehicle-actions">
-                    <GameButton disabled={busy || !stopped} onClick={() => void pay()}>
-                      {!stopped ? "Menyinkronkan…" : busy ? "Memproses…" : "Beli & pasang"}
+                    <GameButton
+                      aria-label="Beli & pasang"
+                      disabled={busy || !stopped}
+                      onClick={() => void pay()}
+                    >
+                      {!stopped ? (
+                        "Menyinkronkan…"
+                      ) : busy ? (
+                        "Memproses…"
+                      ) : (
+                        <PurchaseAmount amount={armorFee} />
+                      )}
                     </GameButton>
                   </div>
                 </>
@@ -508,8 +519,18 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
               </div>
               {damage ? (
                 <div className="garasi-vehicle-actions">
-                  <GameButton disabled={busy || !stopped} onClick={() => void pay()}>
-                    {!stopped ? "Menyinkronkan…" : busy ? "Memproses…" : "Bayar & perbaiki"}
+                  <GameButton
+                    aria-label="Bayar & perbaiki"
+                    disabled={busy || !stopped}
+                    onClick={() => void pay()}
+                  >
+                    {!stopped ? (
+                      "Menyinkronkan…"
+                    ) : busy ? (
+                      "Memproses…"
+                    ) : (
+                      <PurchaseAmount amount={damage.fee} />
+                    )}
                   </GameButton>
                   <GameButton className="game-button-soft" disabled={busy} onClick={leave}>
                     Nanti
@@ -636,13 +657,14 @@ export function WorkshopHud() {
       type="button"
       data-hud-control
       className="workshop-action"
+      aria-label={ready ? "Servis · " + money(car.damage.fee) : undefined}
       disabled={busy || !ready}
       onClick={() => {
         const lot = bay === PIT_BAY ? PIT_WORKSHOP : BUILDING_LOTS.find((l) => l.id === bay.lotId)!;
         startService(car.id, lot, pose, false);
       }}
     >
-      <Wrench size={17} /> {ready ? "Servis · " + money(car.damage.fee) : "Berhenti untuk servis"}
+      {ready ? <PurchaseAmount amount={car.damage.fee} /> : "Berhenti untuk servis"}
     </button>
   );
 }

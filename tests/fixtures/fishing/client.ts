@@ -1,7 +1,23 @@
 // Only transport is mocked. PHP tests exercise authoritative persistence/odds separately.
 const rods = [
-  { id: "bamboo", name: "Pancing Bambu", detail: "Santai · waktu tarik 3 detik", window: 3000 },
-  { id: "river", name: "Pancing Sungai", detail: "Cepat · waktu tarik 2 detik", window: 2000 },
+  {
+    id: "bamboo",
+    tier: "Basic",
+    rareChance: 10,
+    rareBonus: 0,
+    name: "Pancing Bambu",
+    detail: "Santai · waktu tarik 3 detik",
+    window: 3000,
+  },
+  {
+    id: "river",
+    tier: "Basic",
+    rareChance: 10,
+    rareBonus: 0,
+    name: "Pancing Sungai",
+    detail: "Cepat · waktu tarik 2 detik",
+    window: 2000,
+  },
 ];
 const fish = [
   { id: "wader", name: "Wader Madu", tier: "Basic", minCm: 8, maxCm: 18 },
@@ -11,29 +27,58 @@ const fish = [
   { id: "arwana", name: "Arwana Aurora", tier: "Epic", minCm: 48, maxCm: 85 },
   { id: "naga", name: "Naga Danau", tier: "Legendary", minCm: 80, maxCm: 130 },
 ];
-export async function fishingRequest(data: any) {
-  const w = window as any;
+import type { FishingCast, FishCatch, FishingSnapshot } from "@/game/fishing/model";
+type FixtureCast = FishingCast & { catch?: FishCatch; favorite?: boolean; caughtAt?: number };
+type Fixture = { casts: Record<string, FixtureCast>; collection: FishingSnapshot["collection"] };
+export async function fishingRequest(request: unknown) {
+  const data = request as {
+    action: string;
+    favorite: boolean;
+    castId: string;
+    rodId: string;
+    mode?: string;
+    step: number;
+    pulledAt: number;
+  };
+  const w = window as Window & {
+    fishingBackend?: Fixture;
+    fishingDelay?: number;
+    loseFishingResponse?: boolean;
+    rareFish?: boolean;
+  };
   w.fishingBackend ??= { casts: {}, collection: [] };
-  const db = w.fishingBackend;
+  const db: Fixture = w.fishingBackend;
+  const target: FishCatch = w.rareFish
+    ? { fishId: "koi", tier: "Rare", sizeCm: 58.6 }
+    : { fishId: "wader", tier: "Basic", sizeCm: 12.5 };
   await new Promise((r) => setTimeout(r, w.fishingDelay ?? 60));
   let cast = db.casts[data.castId] ?? null;
+  if (data.action === "favorite") {
+    if (!cast?.catch) throw Error("Ikan sudah tidak ada di tas.");
+    cast.favorite = data.favorite;
+    return { id: cast.id, favorite: cast.favorite };
+  }
   if (data.action === "cast" && !cast)
     cast = db.casts[data.castId] = {
       id: data.castId,
       rodId: data.rodId,
       status: "waiting",
       step: 0,
-      biteAt: Date.now() + 1600,
+      ...(data.mode === "float"
+        ? { shadow: { tier: target.tier, sizeCm: target.sizeCm, taps: 1, startAt: Date.now() } }
+        : {}),
+      biteAt: Date.now() + 5200,
       greenAt: Date.now() + 3000,
       tolerance: 100,
-      expiresAt: Date.now() + 3600,
+      expiresAt: Date.now() + 8200,
     };
   if (cast?.status === "waiting" && data.action === "cancel") cast.status = "cancelled";
   if (cast?.status === "waiting" && data.action === "reel" && data.step === cast.step) {
-    const hit =
-      Math.abs(data.pulledAt - cast.greenAt) <= cast.tolerance && Date.now() <= cast.expiresAt;
+    const hit = cast.shadow
+      ? data.pulledAt >= cast.biteAt && data.pulledAt <= cast.expiresAt
+      : Math.abs(data.pulledAt - cast.greenAt) <= cast.tolerance && Date.now() <= cast.expiresAt;
     if (!hit) cast.status = "missed";
-    else if (cast.step === 2) cast.status = "caught";
+    else if (cast.shadow || cast.step === 2) cast.status = "caught";
     else {
       cast.step++;
       cast.biteAt = Date.now() + 300;
@@ -42,16 +87,18 @@ export async function fishingRequest(data: any) {
       cast.expiresAt = cast.biteAt + 2000 - cast.step * 200;
     }
     if (cast.status === "caught") {
-      cast.catch = { fishId: "wader", tier: "Basic", sizeCm: 12.5 };
-      if (!db.collection.length)
+      cast.caughtAt = Date.now();
+      cast.catch = { ...target, proof: "test" };
+      const old = db.collection.find((row) => row.fishId === target.fishId);
+      if (old) old.count++;
+      else
         db.collection.push({
-          fishId: "wader",
-          tier: "Basic",
-          count: 0,
-          bestCm: 12.5,
+          fishId: target.fishId,
+          tier: target.tier,
+          count: 1,
+          bestCm: target.sizeCm,
           proof: "test",
         });
-      db.collection[0].count++;
     }
     if (w.loseFishingResponse) {
       w.loseFishingResponse = false;
@@ -66,6 +113,14 @@ export async function fishingRequest(data: any) {
     fish,
     tiers: { Basic: 6000, Uncommon: 2500, Rare: 1000, Epic: 400, Legendary: 100 },
     collection: db.collection,
+    inventory: Object.values(db.casts)
+      .filter((c) => c.catch)
+      .map((c) => ({
+        ...c.catch,
+        id: c.id,
+        favorite: !!c.favorite,
+        caughtAt: c.caughtAt,
+      })),
     cast,
     catch: cast?.catch ?? null,
   });

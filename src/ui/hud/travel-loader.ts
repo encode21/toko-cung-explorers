@@ -18,7 +18,7 @@ export type LoaderArt =
   | "misi"
   | "venue"
   | "showroom";
-export type TravelPhase = "cover" | "releasing" | "mounting" | "ready";
+export type TravelPhase = "cover" | "releasing" | "mounting" | "assets" | "ready";
 type Loader = {
   tunnel?: "Malang" | "Jakarta" | undefined;
   id: number;
@@ -285,17 +285,26 @@ export function markLocationReady(key: string) {
   if (!scene.ready) useTravelScene.setState({ ready: true });
   return true;
 }
-export function sceneRendered(id: number, key: string, teleportPending: boolean) {
+export function sceneRendered(
+  id: number,
+  key: string,
+  teleportPending: boolean,
+  assetsPending = false,
+) {
   const loader = current(id);
   const scene = useTravelScene.getState();
   if (loader?.mode !== "scene" || scene.mounted?.key !== key || scene.target?.key !== key) return;
-  if (loader.phase === "mounting") {
-    useLoader.setState({ loader: { ...loader, phase: "ready" } });
+  if (loader.phase === "cover" || loader.phase === "releasing") return;
+  // Physics can land the player while local Suspense boundaries resolve. A late model
+  // invalidates an already scheduled dismissal, even during the minimum cover time.
+  const phase = assetsPending ? "assets" : "ready";
+  if (loader.phase !== phase) {
+    clearTimeout(completion);
+    completion = undefined;
+    useLoader.setState({ loader: { ...loader, phase } });
     return;
   }
-  if (loader.phase === "ready" && !teleportPending && completion === undefined) {
-    finishAfterMinimum(loader);
-  }
+  if (!assetsPending && !teleportPending && completion === undefined) finishAfterMinimum(loader);
 }
 export function sceneFailed(key: string) {
   if (useTravelScene.getState().target?.key === key) fault?.();
@@ -306,7 +315,7 @@ export function travelBlocksTeleport() {
   return Boolean(
     request ||
     (scene.target && !scene.ready) ||
-    (loader?.mode === "scene" && loader.phase !== "ready"),
+    (loader?.mode === "scene" && loader.phase !== "assets" && loader.phase !== "ready"),
   );
 }
 

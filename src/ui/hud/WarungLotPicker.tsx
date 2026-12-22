@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useState } from "react";
 import type { CityLotState, WarungLotOffer } from "@/game/warung/model";
 import { rupiah } from "@/game/warung/model";
@@ -130,6 +131,7 @@ export function WarungLotCard({
             <button
               type="button"
               className="warung-cta"
+              aria-label={`Pindah ke #${pick.lot + 1} · ${pick.price ? rupiah(pick.price) : "Gratis"}`}
               disabled={busy}
               onClick={() => {
                 onMove(pick.lot);
@@ -137,7 +139,7 @@ export function WarungLotCard({
                 setOpen(false);
               }}
             >
-              Pindah ke #{pick.lot + 1} · {pick.price ? rupiah(pick.price) : "Gratis"}
+              {pick.price ? <PurchaseAmount amount={pick.price} /> : "Pindah gratis"}
             </button>
           )}
           <p className="warung-hint">Kavling lama dilepas tanpa uang kembali. Stok ikut pindah.</p>

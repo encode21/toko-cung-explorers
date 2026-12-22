@@ -5,6 +5,8 @@ import vm from "node:vm";
 import ts from "typescript";
 import { create } from "zustand";
 import { inBromo } from "../src/game/bromo/model.ts";
+import { hornModel } from "../src/game/audio/vehicle-horns.ts";
+import { distanceGain } from "../src/game/audio/world-acoustics.ts";
 import * as model from "../src/game/vehicles/model.ts";
 import { workshopObserver, workshopStop } from "../src/game/vehicles/workshop.ts";
 import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
@@ -134,6 +136,9 @@ function setup() {
     occupants: [{ seat: 0, connectionId: "me", status: "active" }],
   };
   const packets = [];
+  const horns = [];
+  const gang = { inside: null };
+  const gameUi = { traveling: false };
   const workshop = { service: null };
   const ignition = [];
   const exports = {};
@@ -156,13 +161,21 @@ function setup() {
     performance: { now: () => now },
     useMobility: { getState: () => ({ vehicles: [car] }) },
     useChannels: { getState: () => ({ playing: true, lease: { channel: "test" } }) },
-    useGame: { getState: () => ({ overlay: "none" }) },
+    useGame: { getState: () => ({ overlay: "none", playerPos: [0, 0, 0] }) },
+    useGang: { getState: () => gang },
+    useGameUi: { getState: () => gameUi },
+    playHornSfx: (model) => horns.push(model),
+    hornModel,
+    distanceGain,
     gameUiBlocked: () => false,
     followVehicleGang: () => {},
     getActiveChannel: () => ({ send: ({ payload }) => packets.push(payload) }),
   });
   return {
     api: exports,
+    horns,
+    gang,
+    gameUi,
     ignition,
     car,
     packets,
@@ -172,6 +185,26 @@ function setup() {
     },
   };
 }
+
+test("local, broadcast and incoming horns are silent in Kampung and during travel", () => {
+  const { api, car, horns, packets, gang, gameUi, tick } = setup();
+  const play = () => {
+    tick();
+    api.honk(car);
+    api.handleHorn({ room: "test", model: "car", x: 1, z: 0 });
+  };
+  gameUi.traveling = true;
+  play();
+  gameUi.traveling = false;
+  gang.inside = 1;
+  play();
+  assert.deepEqual(horns, []);
+  assert.equal(packets.length, 0);
+  gang.inside = null;
+  play();
+  assert.deepEqual(horns, ["sedan", "car"]);
+  assert.equal(packets.length, 1);
+});
 
 test("workshop visibility follows a valid driver's packets, then falls back to the lease", () => {
   const { api, car, workshop, packets, tick } = setup();

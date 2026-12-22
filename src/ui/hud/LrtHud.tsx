@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import { TrainFront } from "lucide-react";
 import { busNow, useBusService } from "@/game/world/bus-service";
@@ -69,7 +70,9 @@ function LrtPanel({ from, direction }: { from: Parameters<typeof lrtStop>[0]; di
                 {hops > 6 ? ` · lebih cepat lewat Peron ${2 - direction}` : ""}
               </small>
             </span>
-            <b>{fare}</b>
+            <b>
+              <PurchaseAmount amount={LRT_FARE} />
+            </b>
           </GameButton>
         ))}
       </div>

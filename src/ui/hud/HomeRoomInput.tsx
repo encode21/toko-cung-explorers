@@ -10,6 +10,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { useGame } from "@/state/game-store";
+import { joystickStrength } from "@/game/player/touch-drive";
+import { analogRunning } from "@/game/player/analog-run";
 import { useControls } from "@/game/player/control-state";
 import { homeRoom } from "@/game/home/model";
 import { floorArea, homeItem, type Placement } from "@/game/home/design";
@@ -21,6 +23,7 @@ import {
   selectPlacement,
   storePiece,
   useHomeDesign,
+  focusFinishRoom,
 } from "@/game/home/design-store";
 import { GameIconButton } from "@/ui/game-ui/GamePanel";
 
@@ -30,6 +33,7 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 function resetCamera() {
   const s = useHomeDesign.getState();
   if (s.moving) focusItem(s.moving);
+  else if (s.panel && (s.floor === 1 || s.finishRoom === "main")) focusFinishRoom();
   else focusRoom(s.level, s.floor, useGame.getState().playerPos);
 }
 
@@ -45,6 +49,8 @@ function Handles({ item }: { item: Placement }) {
   const canStore = !homeItem(item.itemId)?.builtin && placements.some((p) => p.id === item.id);
   const closeToEdge =
     x < frame.left || x > frame.left + frame.width || y < frame.top || y > frame.top + frame.height;
+  // Leave the whole new wall tappable. The side camera button still finds the piece.
+  if (closeToEdge && item.wall) return null;
   if (closeToEdge)
     return (
       <button type="button" onClick={resetCamera} className="house-find">
@@ -129,7 +135,7 @@ export function RoomInput() {
   const points = useRef(new Map<number, Point>());
   const drag = useRef<Gesture | null>(null);
   const { level, floor, moving, panel, busy, ready, conflict, error } = useHomeDesign();
-  const lastPanel = useRef(panel);
+
   useLayoutEffect(() => {
     const el = surface.current!;
     const root = el.closest(".house-workspace")!;
@@ -151,12 +157,15 @@ export function RoomInput() {
     return () => observer.disconnect();
   }, [panel]);
   useLayoutEffect(resetCamera, [floor, level]);
-  const preview = panel ? moving?.itemId : null;
-  const canEdit = !panel || (panel === "shop" && !!moving);
+  const selection = useHomeDesign((s) => s.shopSelection);
+  const canEdit = panel !== "inventory";
+  // Opening/closing the catalogue and picking a placed piece must preserve the view.
+  // A new catalogue preview is framed once, never during a drag.
+  const previewId = panel === "inventory" ? moving?.itemId : selection ? moving?.id : undefined;
   useLayoutEffect(() => {
-    if (panel || lastPanel.current) resetCamera();
-    lastPanel.current = panel;
-  }, [panel, preview]);
+    const piece = useHomeDesign.getState().moving;
+    if (previewId && piece) focusItem(piece);
+  }, [previewId]);
 
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!canEdit || busy || !ready || conflict || error || (e.button !== 0 && e.button !== 2))
@@ -180,7 +189,7 @@ export function RoomInput() {
         : null;
     let offset = null;
     if (hit) {
-      if (!s.moving) selectPlacement(hit);
+      if (!s.moving) selectPlacement(hit, s.panel === "shop" ? "shop" : null);
       const [x, y] = hit.wall ? view.center(hit) : view.point(hit.x, hit.z, hit.height);
       offset = { x: x - start.x, y: y - start.y };
     }
@@ -253,7 +262,7 @@ export function RoomJoystick() {
       keyboard.current.clear();
       input.current = rest;
       setStick(rest);
-      useEditView.setState({ walkX: 0, walkZ: 0 });
+      useEditView.setState({ walkX: 0, walkZ: 0, walkRun: false });
     };
     const key = (e: KeyboardEvent) => {
       if (e.type === "keyup") keyboard.current.delete(e.code);
@@ -285,15 +294,26 @@ export function RoomJoystick() {
         const x = (dx * Math.cos(v.yaw) + dz * Math.sin(v.yaw)) / length;
         const z = (dz * Math.cos(v.yaw) - dx * Math.sin(v.yaw)) / length;
         if (walk) {
-          if (v.walkX !== x || v.walkZ !== z) useEditView.setState({ walkX: x, walkZ: z });
+          const keyboardMove =
+            keys.has("KeyW") || keys.has("KeyA") || keys.has("KeyS") || keys.has("KeyD");
+          const strength = keyboardMove ? 1 : joystickStrength(Math.min(1, length));
+          const walkRun =
+            keys.has("ShiftLeft") ||
+            keys.has("ShiftRight") ||
+            analogRunning(Math.hypot(input.current.x, input.current.y), v.walkRun);
+          const walkX = x * strength,
+            walkZ = z * strength;
+          if (v.walkX !== walkX || v.walkZ !== walkZ || v.walkRun !== walkRun)
+            useEditView.setState({ walkX, walkZ, walkRun });
         } else
           useEditView.setState({
             x: clamp(v.x + x * dt * 5, -area.w / 2, area.w / 2),
             z: clamp(v.z + z * dt * 5, area.back, area.front),
             walkX: 0,
             walkZ: 0,
+            walkRun: false,
           });
-      } else if (v.walkX || v.walkZ) useEditView.setState({ walkX: 0, walkZ: 0 });
+      } else if (v.walkX || v.walkZ) useEditView.setState({ walkX: 0, walkZ: 0, walkRun: false });
       frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);

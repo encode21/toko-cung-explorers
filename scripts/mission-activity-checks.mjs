@@ -134,6 +134,7 @@ export async function checkActivities(page, width, output) {
         ...s.data,
         cast: {
           id: "cast1",
+          shadow: { tier: "Basic", sizeCm: 12, taps: 1, startAt: performance.now() },
           rodId: "bamboo",
           status: "waiting",
           biteAt: performance.now() + 60000,
@@ -144,7 +145,7 @@ export async function checkActivities(page, width, output) {
   });
   await phase("waiting").waitFor();
   await page.getByRole("button", { name: "Pengaturan memancing", exact: true }).click();
-  assert(await page.getByRole("combobox", { name: "Pilih pancing" }).isDisabled());
+  assert(await page.getByRole("radio", { name: "Carbon" }).isDisabled());
   await page.evaluate(() => {
     window.hud.getState().setSheet(null);
     const s = window.fishing.getState();
@@ -162,9 +163,9 @@ export async function checkActivities(page, width, output) {
   await phase("bite").waitFor();
   await page.getByRole("progressbar", { name: "Waktu menarik ikan" }).waitFor();
   await page.screenshot({ path: `${output}/fishing-${width}.png` });
-  const status = await page.locator("[data-fishing-hud]").boundingBox();
+  const status = await page.locator(".fish-announce").boundingBox();
   const primary =
-    width < 1000 ? await page.locator("[data-mobile-primary-action]").boundingBox() : null;
+    width < 1000 ? await page.locator("[data-mobile-fishing]").boundingBox() : null;
   if (primary)
     assert(
       status.y >= primary.y + primary.height ||
@@ -180,11 +181,12 @@ export async function checkActivities(page, width, output) {
   });
   await phase("missed").waitFor();
   await page.getByRole("button", { name: "Pengaturan memancing", exact: true }).click();
-  await page.getByRole("combobox", { name: "Pilih pancing" }).selectOption("carbon");
+  await page.getByRole("radio", { name: "Carbon" }).click();
   await page.evaluate(() => {
     window.hud.getState().setSheet(null);
     const s = window.fishing.getState();
     window.fishing.setState({
+      revealStarted: performance.now() - 3000,
       data: {
         ...s.data,
         cast: { ...s.data.cast, status: "caught" },
@@ -194,13 +196,24 @@ export async function checkActivities(page, width, output) {
     });
   });
   await phase("caught").waitFor();
+  await phase("caught").getByText("Baru").waitFor();
   await page.evaluate(() => {
     window.fishingFixtureData = structuredClone(window.fishing.getState().data);
+    window.fishingFixtureData.collection[0].count = 2;
+    window.fishingFixtureData.inventory = [
+      { ...window.fishingFixtureData.catch, id: "cast1", caughtAt: Date.now(), favorite: false, proof: "qa" },
+    ];
+    window.fishing.setState({ data: window.fishingFixtureData });
   });
-  await page.locator('[data-side-action="phone"] [data-notification-dot]').waitFor();
+  await phase("caught").getByText("Baru").waitFor({ state: "detached" });
+  await phase("caught").locator('.fish-disc[data-tier="Basic"]').waitFor();
+  const dot = page.locator('[data-side-action="phone"] [data-notification-dot]');
+  await dot.waitFor({ state: "attached" });
+  assert.equal(await dot.isVisible(), false);
+  await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await page.getByRole("button", { name: "Pengaturan memancing", exact: true }).click();
   await page.getByRole("button", { name: "Koleksi ikan", exact: true }).click();
-  await page.getByText("1 ekor", { exact: true }).waitFor();
+  await page.locator(".fishing-grid .fish-open").first().waitFor();
   await page.evaluate(() => window.hud.getState().setSheet(null));
   assert.equal(await page.locator('[data-side-action="phone"] [data-notification-dot]').count(), 0);
   assert.equal(await page.locator("[data-fishing-hud]").count(), 0);

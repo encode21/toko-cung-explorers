@@ -217,14 +217,12 @@ function vanity(mode: "led" | "gold" | "rose" | "teak" | "birch") {
       box(0, 0.79, -0.159, 0.415, 0.027, 0.136, edge),
       round(0, 1.177, -0.164, 0.679, 0.679, 0.063, pale ? gold : cocoa),
       round(0, 1.177, -0.126, 0.596, 0.596, 0.022, mirror),
-      box(-0.145, 1.241, -0.11, 0.039, 0.268, 0.008, white, -0.53),
     ];
   const mw = led ? 1.162 : pink ? 0.686 : 0.547,
     mh = led ? 0.827 : pink ? 0.88 : 0.682;
   parts.push(
     trim(0, 0.778 + mh / 2, -0.209, mw, mh, 0.072, c),
     box(0, 0.778 + mh / 2, -0.164, mw - 0.117, mh - 0.115, 0.02, mirror),
-    box(-mw * 0.207, 0.848 + mh / 2, -0.148, 0.057, mh * 0.639, 0.008, "#ddf6f7", -0.507),
   );
   if (pink)
     parts.push(

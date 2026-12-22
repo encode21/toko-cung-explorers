@@ -226,10 +226,13 @@ export async function checkHomeDevices(page, shot, wallZ) {
       name: (on ? "Nyalakan" : "Matikan") + " · " + title,
       exact: true,
     });
-    if (icon)
+    if (icon) {
+      const keyboard = (await button.getAttribute("aria-keyshortcuts")) === "F";
+      if (keyboard) await button.locator(".context-key").waitFor({ timeout: 4500 });
       await button
         .locator("svg.lucide-" + (on ? icon : icon === "lightbulb" ? "lightbulb-off" : "power-off"))
-        .waitFor({ timeout: 4500 });
+        .waitFor({ state: keyboard ? "attached" : "visible", timeout: 4500 });
+    }
     await button.click({ timeout: 4500 });
     await page.waitForFunction(
       ({ i, on, name }) => {

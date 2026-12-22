@@ -28,7 +28,7 @@ import {
 } from "@/game/mobility/store";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
-import { gameUiBlocked } from "@/state/game-ui-store";
+import { gameUiBlocked, useGameUi } from "@/state/game-ui-store";
 import { confirmLeaveOjek } from "@/game/ojek/store";
 import { getActiveChannel } from "@/net/useWorldChannel";
 import { hornModel } from "@/game/audio/vehicle-horns";
@@ -287,8 +287,16 @@ export function handleVehicleImpact(raw: unknown) {
 const HORN_RANGE = 40;
 let lastHornAt = 0;
 let lastHeardHornAt = 0;
+function hornsMuted() {
+  return (
+    !useChannels.getState().playing ||
+    useGameUi.getState().traveling ||
+    useGang.getState().inside !== null
+  );
+}
 /** Local horn plus a broadcast so nearby players hear it. */
 export function honk(v: RideVehicle) {
+  if (hornsMuted() || v.pose.gang != null) return;
   const now = performance.now();
   if (now - lastHornAt < 450) return;
   lastHornAt = now;
@@ -302,6 +310,7 @@ export function honk(v: RideVehicle) {
   });
 }
 export function handleHorn(raw: unknown) {
+  if (hornsMuted()) return;
   const h = raw as {
     x?: unknown;
     z?: unknown;

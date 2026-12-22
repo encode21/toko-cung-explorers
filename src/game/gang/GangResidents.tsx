@@ -11,7 +11,7 @@ import { turnToward } from "@/game/npc/behavior";
 import { NpcLabel } from "@/game/world/NpcLabel";
 import { LodAvatar } from "@/game/npc/LodAvatar";
 import { Barks } from "@/game/npc/NpcBarks";
-import { useGame } from "@/state/game-store";
+import { arrivalPosition, useGame } from "@/state/game-store";
 import { advanceResidentTimes, nearbyResidents, residentPose, type GangResident } from "./ambient";
 import type { GangData } from "./model";
 
@@ -103,7 +103,7 @@ export function GangResidents({ data }: { data: GangData }) {
     elapsed.current += dt;
     if (elapsed.current < 0.5) return;
     elapsed.current = 0;
-    const p = useGame.getState().playerPos;
+    const p = arrivalPosition();
     const next = nearbyResidents(
       data.ambient,
       p[0] - data.layout.origin[0],

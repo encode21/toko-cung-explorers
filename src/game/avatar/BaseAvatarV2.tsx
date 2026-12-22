@@ -9,6 +9,7 @@ import { createSwimClips, isSwimAnimation } from "./swim-clips";
 import { createRunClip } from "./run-clips";
 import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
+import { LoadingAsset } from "@/game/engine/arrival-assets";
 import { useGLTF } from "@react-three/drei";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import * as T from "three";
@@ -97,7 +98,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
         <Fallback {...props} />
       ) : (
         <AssetBoundary key={props.modelUrl ?? BASE_AVATAR_URL} fallback={<Fallback {...props} />}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<LoadingAsset />}>
             {props.playerAvatar && !props.character && !props.modelUrl ? (
               <ExplorerAvatar {...props} />
             ) : (

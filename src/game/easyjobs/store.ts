@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { FishingRod, FishTier } from "@/game/fishing/model";
 import { useFishing } from "@/game/fishing/store";
 import { takeEnergy } from "@/game/energy/store";
 import { createId } from "@/lib/id";
@@ -18,20 +19,34 @@ import {
 import { timingZone } from "../timing-ring";
 import { trackActivity } from "@/game/town-events/focus";
 
-/** Server `jobs` response: basket, kuli job and unsold fish are the server's; Kas is the shared Kas usaha. */
-interface JobsResponse {
+export type ShopRod = FishingRod & {
+  price: number;
+  tier: FishTier;
+  waitMin: number;
+  waitMax: number;
+};
+export interface TackleCatalog {
+  rods: ShopRod[];
+  ownedRods: string[];
+  fishNames: Record<string, string>;
+  remaining: number;
+}
+export interface JobsResponse {
+  shop?: TackleCatalog;
   jobs: {
     basket: Record<string, number>;
+    fruitValue?: number | undefined;
     regrowMs?: Record<string, number>;
     kuli: { delivered: number; endsAt: number } | null;
-    fishForSale: { price: number; fishId: string }[];
+    fishForSale: { id: string; price: number; fishId: string; sizeCm: number; tier: FishTier }[];
   };
   paid: number;
-  kas: { cash: number | null };
+  kas: { cash: number | null; savings: number };
 }
 interface EasyJobs {
   busy: boolean;
   basket: Record<string, number>;
+  fruitValue?: number | undefined;
   /** Price of each unsold fish, from the server. */
   fishBag: number[];
   /** Species id of each unsold fish (same order as fishBag), for the kiosk list. */
@@ -40,6 +55,15 @@ interface EasyJobs {
   harvest: ReturnType<typeof harvestRound> | null;
   lastPickAt: number;
   kuli: KuliJob | null;
+}
+// Older job snapshots omit the quote. Use the original kiosk rates until refreshed.
+export function fruitSaleValue(jobs: EasyJobs) {
+  return (
+    jobs.fruitValue ?? (jobs.basket["mangga"] ?? 0) * 3000 + (jobs.basket["rambutan"] ?? 0) * 2000
+  );
+}
+export function fishSaleValue(jobs: EasyJobs) {
+  return jobs.fishBag.reduce((sum, price) => sum + price, 0);
 }
 export const useEasyJobs = create<EasyJobs>(() => ({
   busy: false,
@@ -57,20 +81,29 @@ const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 let mutationRevision = 0;
 async function jobs(action: string, extra: Record<string, unknown> = {}) {
   if (useEasyJobs.getState().busy) return null;
-  const revision = action === "read" ? mutationRevision : ++mutationRevision;
-  if (action !== "read") useEasyJobs.setState({ busy: true });
+  const read = action === "read" || action === "tackle_shop";
+  const revision = read ? mutationRevision : ++mutationRevision;
+  if (!read) useEasyJobs.setState({ busy: true });
   try {
     const r = await worldRequest<JobsResponse>("jobs", { action, requestId: createId(), ...extra });
     if (revision !== mutationRevision) return null;
     takeEnergy(r);
     const { cash } = r.kas;
-    if (cash != null)
-      useWarung.setState((w) =>
-        w.data?.warung ? { data: { ...w.data, warung: { ...w.data.warung, cash } } } : w,
-      );
+    useWarung.setState(({ data }) =>
+      data
+        ? {
+            data: {
+              ...data,
+              savings: r.kas.savings ?? data.savings,
+              warung: data.warung && cash != null ? { ...data.warung, cash } : data.warung,
+            },
+          }
+        : {},
+    );
     const now = Date.now();
     useEasyJobs.setState((s) => ({
       basket: r.jobs.basket,
+      fruitValue: r.jobs.fruitValue,
       pickedAt: r.jobs.regrowMs
         ? Object.fromEntries(
             Object.entries(r.jobs.regrowMs).map(([id, ms]) => [id, now - FRUIT_REGROW_MS + ms]),
@@ -86,14 +119,23 @@ async function jobs(action: string, extra: Record<string, unknown> = {}) {
     }));
     return r;
   } catch (e) {
-    if (action !== "read") toast(e instanceof Error ? e.message : "Gagal, coba lagi.");
+    if (["buy_rod", "sell_selected", "tackle_shop"].includes(action)) throw e;
+    if (!read) toast(e instanceof Error ? e.message : "Gagal, coba lagi.");
     return null;
   } finally {
-    if (action !== "read") {
+    if (!read) {
       mutationRevision++;
       useEasyJobs.setState({ busy: false });
     }
   }
+}
+export async function tackleRequest(
+  action: "tackle_shop" | "buy_rod" | "sell_selected",
+  extra: Record<string, unknown> = {},
+) {
+  const result = await jobs(action, extra);
+  if (!result?.shop) throw new Error("Toko belum siap. Coba lagi.");
+  return { ...result, shop: result.shop };
 }
 export const loadJobs = () => jobs("read");
 

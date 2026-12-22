@@ -43,6 +43,8 @@ test("city has traffic and wind; kampung has conversations", () => {
   const gang = ambienceLevels({ ...base, place: "gang" });
   assert(city.trafficGain > 0 && city.windGain > 0);
   assert.equal(city.chatterIntervalMs, Infinity);
+  assert.equal(PLACE_SOUND.gang.city, 0);
+  assert.equal(PLACE_SOUND.city.city, 1);
   assert.equal(gang.trafficGain, 0);
   assert.equal(gang.windGain, 0);
   assert(gang.chatterIntervalMs < 6000);

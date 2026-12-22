@@ -1,3 +1,4 @@
+import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Fragment, useState, type CSSProperties } from "react";
 import {
@@ -288,13 +289,14 @@ function WarungDamageNotice({
             type="button"
             className="warung-cta"
             aria-haspopup="dialog"
+            aria-label={`Renovasi · ${rupiah(w.damage.netCost)}`}
             disabled={busy || w.damage.status !== "damaged" || w.cash < w.damage.netCost}
             onClick={(event) => {
               event.currentTarget.focus();
               setConfirming(true);
             }}
           >
-            Renovasi · {rupiah(w.damage.netCost)}
+            <PurchaseAmount amount={w.damage.netCost} />
           </button>
           {w.cash < w.damage.netCost && (
             <p className="warung-hint">
