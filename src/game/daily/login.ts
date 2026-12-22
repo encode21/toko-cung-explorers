@@ -12,10 +12,13 @@ export type DailyLoginStatus = {
     amount: number;
     schedule: number[];
   };
+  /** Promo card: claimable without a warung (Kas goes to tabungan modal). `until` is the last WIB date. */
+  promo?: { until: string } | null;
 };
 export function canClaimLogin(status: DailyLoginStatus | null) {
   const kas = status?.kas;
-  return !!status?.enabled && !!kas?.hasWarung && !kas.claimedToday && kas.amount > 0;
+  const eligible = !!kas?.hasWarung || !!status?.promo;
+  return !!status?.enabled && !!kas && eligible && !kas.claimedToday && kas.amount > 0;
 }
 export const useDailyLogin = create<{
   status: DailyLoginStatus | null;
@@ -49,8 +52,8 @@ export async function claimDailyLogin() {
     const status = await worldRequest<DailyLoginStatus>("daily-login-claim");
     if (request !== revision) return;
     useDailyLogin.setState({ status });
-    // Kas harian lands in the warung wallet: refresh the Kas pill.
-    if (status.kas?.hasWarung)
+    // Kas harian lands in the warung wallet (or tabungan modal during the promo): refresh the Kas pill.
+    if (status.kas?.hasWarung || status.promo)
       void import("@/game/warung/store").then(({ warungCommand }) => warungCommand("read"));
   } catch (e) {
     if (request !== revision) return;

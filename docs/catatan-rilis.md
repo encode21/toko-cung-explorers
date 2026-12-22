@@ -1,5 +1,14 @@
 # Catatan rilis Toko Cung World
 
+## 24 Desember 2026
+
+### Promo Login Harian
+
+- Game-New: Klaim Login Harian 7 kali dan kumpulkan total Rp3.100.000 kas untuk modal, dengan Rp1.000.000 di hari ke-7.
+- Game-New: Hadiah promo bisa diambil walau kamu belum punya warung.
+
+Promo berlaku 24 Desember 2026 sampai 6 Januari 2027 WIB, sekali untuk tiap pemain. Hadiahnya 100 ribu, 200 ribu, 300 ribu, lalu 500 ribu tiga kali, dan 1 juta. Klaim sekali sehari dan tidak harus berurutan, asalkan masih dalam masa promo. Kalau belum punya warung, hadiah masuk ke tabungan modal dan otomatis menjadi Kas usaha saat kamu membuka warung. Setelah klaim ketujuh atau promo berakhir, Login Harian kembali ke hadiah biasa. Semua kas ini uang permainan, bukan rupiah asli.
+
 ## 23 Desember 2026
 
 ### Lampu rumah tetap menyala

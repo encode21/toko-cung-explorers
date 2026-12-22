@@ -370,7 +370,7 @@
   white-space: nowrap;
 }
 .daily-login-day:last-child strong {
-  font-size: clamp(13px, 3vw, 21px);
+  font-size: clamp(13px, 2.3vw, 18px);
 }
 .daily-login-day > span {
   display: flex;
@@ -398,6 +398,14 @@
 .daily-login-footer {
   display: grid;
   justify-items: center;
+}
+.daily-login-promo {
+  margin: 0 0 4px;
+  color: #605783;
+  font-size: clamp(11px, 2.85vh, 13px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
 }
 .daily-login-footer button {
   min-height: 44px;

@@ -3,6 +3,7 @@ import { rupiah } from "@/game/warung/model";
 import { useEffect } from "react";
 import { Check, LockKeyhole } from "lucide-react";
 import { canClaimLogin, claimDailyLogin, loadDailyLogin, useDailyLogin } from "@/game/daily/login";
+import { useHud } from "@/state/hud-store";
 
 export function DailyLoginPanel() {
   const status = useDailyLogin((s) => s.status);
@@ -13,6 +14,9 @@ export function DailyLoginPanel() {
     void loadDailyLogin();
   }, []);
   const kas = status?.kas;
+  const promo = status?.promo;
+  const eligible = kas?.hasWarung || !!promo;
+  const promoDone = !!promo && kas?.day === 7 && kas.claimedToday;
   const claimable = canClaimLogin(status);
   function buttonText() {
     if (error) return "Coba lagi";
@@ -20,7 +24,7 @@ export function DailyLoginPanel() {
     if (!status) return "Memuat…";
     if (!status.enabled) return "Event tidak aktif";
     if (!kas) return "Hadiah belum tersedia";
-    if (!kas.hasWarung) return "Perlu punya warung";
+    if (!eligible) return "Perlu punya warung";
     return kas.claimedToday ? "Sudah diklaim" : "Klaim hadiah";
   }
   return (
@@ -28,8 +32,8 @@ export function DailyLoginPanel() {
       <ol className="daily-login-calendar" aria-label="Hadiah Kas usaha selama tujuh hari">
         {Array.from({ length: 7 }, (_, index) => {
           const day = index + 1;
-          const today = kas?.hasWarung && day === kas.day;
-          const claimed = kas?.hasWarung && (day < kas.day || (today && kas.claimedToday));
+          const today = !!kas && eligible && day === kas.day;
+          const claimed = !!kas && eligible && (day < kas.day || (today && kas.claimedToday));
           const state = claimed ? "claimed" : today && claimable ? "available" : "locked";
           return (
             <li
@@ -56,15 +60,28 @@ export function DailyLoginPanel() {
         })}
       </ol>
       <div className="daily-login-footer">
-        <button
-          type="button"
-          disabled={busy || (!error && !claimable)}
-          aria-live="polite"
-          aria-label={claimable && !error && !busy ? "Klaim hadiah hari ini" : undefined}
-          onClick={() => void (error ? loadDailyLogin() : claimDailyLogin())}
-        >
-          {buttonText()}
-        </button>
+        {promo && kas && (
+          <p className="daily-login-promo">
+            {promoDone
+              ? "Modal sudah di tangan. Kembangkan lewat ojek, nelayan, atau warung."
+              : `Promo sampai ${new Date(`${promo.until}T12:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", timeZone: "Asia/Jakarta" })}, sekali per pemain.${kas.hasWarung ? "" : " Hadiah masuk ke tabungan modal."}`}
+          </p>
+        )}
+        {promoDone && !error ? (
+          <button type="button" onClick={() => useHud.getState().setSheet("usaha")}>
+            Pilih usaha
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={busy || (!error && !claimable)}
+            aria-live="polite"
+            aria-label={claimable && !error && !busy ? "Klaim hadiah hari ini" : undefined}
+            onClick={() => void (error ? loadDailyLogin() : claimDailyLogin())}
+          >
+            {buttonText()}
+          </button>
+        )}
       </div>
     </div>
   );
