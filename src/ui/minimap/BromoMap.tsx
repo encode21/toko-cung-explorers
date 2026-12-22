@@ -179,14 +179,10 @@ export function BromoMap({ current }: { current: string }) {
       <image href="/assets/bromo/relief.webp?v=cemoro-2" width="900" height="730" />
       {lines}
       {parked && (
-        <rect
-          x={parked[0] - 8}
-          y={parked[1] - 6}
-          width={16}
-          height={12}
-          fill="#f47838"
-          stroke="#fff"
-        />
+        <g className="bromo-map-parked" transform={`translate(${parked.join(" ")})`}>
+          <rect x="-8" y="-6" width="16" height="12" rx="3" />
+          <text y="19">Kendaraanmu</text>
+        </g>
       )}
     </RegionMap>
   );

@@ -64,6 +64,9 @@ const server = await createServer({
   },
   resolve: {
     alias: [
+      ...(bromo
+        ? [{ find: "livekit-client", replacement: root + "/tests/fixtures/voice/livekit-client.ts" }]
+        : []),
       { find: "../mobility/runtime", replacement: root + "/tests/fixtures/vehicles/runtime.ts" },
       { find: "@/net/useWorldChannel", replacement: root + "/tests/fixtures/vehicles/channel.ts" },
       {

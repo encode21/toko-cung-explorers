@@ -29,6 +29,7 @@ export type HudSheet =
   | "inventory"
   | "phone"
   | "passport"
+  | "album"
   | "levels"
   | "community"
   | "racing"

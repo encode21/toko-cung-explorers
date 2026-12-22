@@ -13,6 +13,9 @@ import {
 import { GameButton, GameIconButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { useHud } from "@/state/hud-store";
 import { usePhoto } from "@/game/photo/photo-store";
+import { ALBUM_LIMIT, keepPhoto, photoPlace } from "@/game/photo/album";
+import { useProfile } from "@/identity/profile-store";
+import { useGame } from "@/state/game-store";
 import { cancelVideo, startVideo, stopVideo } from "@/game/photo/video";
 import { PhotoWalk } from "./PhotoWalk";
 import "./photo-camera.css";
@@ -38,6 +41,8 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
   const photo = usePhoto();
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const [saveError, setSaveError] = useState(false);
+  const [album, setAlbum] = useState<"kept" | "full" | null>(null);
+  const kept = useRef<string | null>(null);
   const [mic, setMic] = useState(false);
   const video = photo.format !== "png";
   const recording = photo.recorder === "recording";
@@ -61,6 +66,11 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
     : "Joystick atau WASD untuk jalan · Geser bingkai untuk membidik";
   if (saveError) hint = "Belum tersimpan. Coba simpan lagi.";
   else if (photo.error) hint = photo.error;
+  else if (photo.preview && album)
+    hint =
+      album === "kept"
+        ? "Tersimpan! Lihat lagi di Album Foto dalam Paspor."
+        : `Foto tersimpan. Album penuh (${ALBUM_LIMIT}), hapus beberapa untuk menambah.`;
   else if (photo.preview)
     hint = video ? "Video siap diputar atau disimpan." : "Foto siap! Simpan momenmu.";
   else if (photo.recorder === "starting") hint = "Menyiapkan rekaman…";
@@ -206,6 +216,16 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
                   document.body.appendChild(link);
                   link.click();
                   link.remove();
+                  // The download already succeeded; the album copy is a bonus and is kept once.
+                  const url = photo.preview!;
+                  if (video || kept.current === url) return;
+                  kept.current = url;
+                  const [x, , z] = useGame.getState().playerPos;
+                  const account = String(useProfile.getState().profile?.id ?? "");
+                  keepPhoto(url, account, photoPlace(x, z)).then(
+                    (ok) => setAlbum(ok ? "kept" : "full"),
+                    () => (kept.current = null),
+                  );
                 } catch {
                   setSaveError(true);
                 }
@@ -217,6 +237,7 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
             <GameButton
               onClick={() => {
                 setSaveError(false);
+                setAlbum(null);
                 photo.retake();
               }}
             >

@@ -17,6 +17,7 @@ const source = {
   height: 900,
   getBoundingClientRect: () => ({ left: 20, top: 30, width: 800, height: 450 }),
 };
+const albumCopies = [];
 const mocks = {
   "react/jsx-runtime": jsx,
   "@/game/audio/audio-context": { resumeAudioContext: async () => ({ state: "running" }) },
@@ -49,6 +50,16 @@ const mocks = {
       }),
     },
   },
+  "@/game/photo/album": {
+    ALBUM_LIMIT: 60,
+    photoPlace: () => "Penanjakan 1",
+    keepPhoto: async (...photo) => {
+      albumCopies.push(photo);
+      return true;
+    },
+  },
+  "@/identity/profile-store": { useProfile: { getState: () => ({ profile: { id: "qa" } }) } },
+  "@/state/game-store": { useGame: { getState: () => ({ playerPos: [0, 0, 0] }) } },
   "@/ui/game-ui/GamePanel": {
     GameModal: "modal",
     GameButton: "button",
@@ -267,6 +278,7 @@ let panel = PhotoCameraPanel();
 let nodes = children(panel);
 nodes.find((n) => n.props?.className === "photo-save").props.onClick();
 assert(linkClicked, "save triggers PNG download");
+assert.deepEqual(albumCopies, [["blob:photo-1", "qa", "Penanjakan 1"]], "and keeps an album copy");
 nodes
   .find((n) => n.type === "button" && n.props.children?.includes?.("Ambil ulang"))
   .props.onClick();

@@ -6,6 +6,8 @@
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Mikrofon dipakai saat kamu menahan tombol bicara dengan pemain di kendaraan yang sama.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Toko Cung World</string>
 	<key>CFBundleExecutable</key>

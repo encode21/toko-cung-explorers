@@ -148,12 +148,13 @@ export function VehicleModel({
     () => ({ x: 0, y: 0, z: 0, width: d.size[0] * 1.28, length: d.size[2] * 1.08, yaw: 0 }),
     [d],
   );
-  useEffect(() => {
-    groundContacts.set(shadowId, [shadow]);
-    return () => {
+  // The first visible frame registers it, so a waiting vehicle leaves no shadow at the origin.
+  useEffect(
+    () => () => {
       groundContacts.delete(shadowId);
-    };
-  }, [shadowId, shadow]);
+    },
+    [shadowId, shadow],
+  );
   const root = useRef<Group>(null),
     shell = useRef<Group>(null);
   const [near, setNear] = useState(false);
@@ -232,12 +233,16 @@ export function VehicleModel({
   useFrame(({ camera, clock }, dt) => {
     if (!root.current || !shell.current) return;
     // Contact shadows are drawn outside the car group, even when its visual is hidden.
-    if (vehicle && root.current.parent?.visible === false) {
+    let hidden = false;
+    root.current.traverseAncestors((o) => {
+      hidden ||= !o.visible;
+    });
+    if (hidden) {
       groundContacts.delete(shadowId);
       state.initialized = false;
       return;
     }
-    if (vehicle && !groundContacts.has(shadowId)) groundContacts.set(shadowId, [shadow]);
+    if (!groundContacts.has(shadowId)) groundContacts.set(shadowId, [shadow]);
     root.current.getWorldPosition(state.position);
     root.current.getWorldQuaternion(state.rotation);
     state.wheelWorld.set(0, 0, 1).applyQuaternion(state.rotation);

@@ -7,8 +7,10 @@ import {
   Gift,
   Goal,
   Heart,
+  Images,
   Landmark,
   LockKeyhole,
+  Mountain,
   MountainSnow,
   PawPrint,
   Plane,
@@ -32,6 +34,7 @@ import "./adventure.css";
 const icons: Record<string, LucideIcon> = {
   monas: Landmark,
   summit: MountainSnow,
+  penanjakan: Mountain,
   sunrise: Sunrise,
   lap: Flag,
   beach: TreePalm,
@@ -129,17 +132,24 @@ export function Passport({ levels }: { levels: boolean }) {
       title={levels ? "Hadiah level" : "Paspor Petualangan"}
       className={"game-light adventure " + (levels ? "adventure-levels" : "adventure-passport")}
       headerAccessory={
-        <GameButton onClick={() => setSheet(levels ? "passport" : "levels")}>
-          {levels ? (
-            <>
-              <Award size={18} /> Paspor
-            </>
-          ) : (
-            <>
-              <Gift size={18} /> Hadiah {available ? `(${available})` : ""}
-            </>
+        <div className="adventure-header-actions">
+          {!levels && (
+            <GameButton onClick={() => setSheet("album")}>
+              <Images size={18} /> Album
+            </GameButton>
           )}
-        </GameButton>
+          <GameButton onClick={() => setSheet(levels ? "passport" : "levels")}>
+            {levels ? (
+              <>
+                <Award size={18} /> Paspor
+              </>
+            ) : (
+              <>
+                <Gift size={18} /> Hadiah {available ? `(${available})` : ""}
+              </>
+            )}
+          </GameButton>
+        </div>
       }
       onClose={() => setSheet(null)}
       bodyClassName="adventure-body"

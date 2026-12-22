@@ -47,6 +47,20 @@
   grid-column: 3;
   grid-row: 1;
 }
+.mmo-chat-dock[data-voice] {
+  grid-template-columns:
+    var(--chat-control-size) minmax(0, 1fr) var(--chat-control-size)
+    40px;
+}
+.mmo-chat-talk {
+  position: relative;
+  grid-column: 4;
+  grid-row: 1;
+  width: 40px;
+  height: 40px;
+  /* Centre the larger disc on the composer row. */
+  margin-bottom: calc((var(--chat-control-size) - 40px) / 2);
+}
 .mmo-chat-quick-toggle[aria-expanded="true"] {
   --chat-icon-cutout: #fdfcf3;
   color: #37b7df;

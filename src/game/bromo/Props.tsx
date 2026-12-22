@@ -14,6 +14,7 @@ import { HORSE_URL } from "./saddle";
 import { useAsset } from "./asset";
 import { parked, postBuildings, postZ, tables, trackStalls } from "./places";
 import { atStop, spot } from "./track";
+import { tribune } from "./viewpoint";
 import { elevation, nearRoad, poten, routes, type Point } from "./model";
 
 /** x, z, yaw and an optional height above the ground. */
@@ -253,7 +254,6 @@ const ramps: [Place, number, number, number][] = [
   [[poten[0] + 13.4, poten[2] + 14.75, Math.PI / 2], 3.6, 4, 1.68],
   [[poten[0] + 14, poten[2] + 7, Math.PI / 2], 9, 4, 1.68],
   [[poten[0] + 14, poten[2] - 7, Math.PI / 2], 9, 4, 1.68],
-  [[-5586, -9645.8, 0], 22, 6.9, 2.5],
 ];
 function Ramps() {
   return (
@@ -354,7 +354,7 @@ function VillageModels() {
       kiosks: list(set.kiosks),
       gates: list(set.gates),
       booths: list(set.booths),
-      tribune: list([[-5586, -9639.4, 0]]),
+      tribune: list([[tribune.x, tribune.z, 0]]),
       tower: list([[-5652, -9700, 0.4]]),
       poten: [{ p: [...poten], s: [1, 1, 1], ry: Math.PI / 2, color: "#fff" }] as OutdoorPart[],
     };

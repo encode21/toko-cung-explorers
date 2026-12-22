@@ -1,10 +1,13 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import type { Group, Object3D } from "three";
+import { Vector3, type Group, type Object3D } from "three";
 import { useGame } from "@/state/game-store";
 import { avoidCamps } from "./camping";
 import { mobilityNow, useMobility } from "../mobility/store";
+import { readParachuteGrip } from "../avatar/hand-grip";
+import { SelfiePhone, SelfieStick } from "../photo/SelfieStick";
+import type { SelfieAim } from "../photo/photo-camera";
 import { LodAvatar } from "../npc/LodAvatar";
 import { people, personAt, personHeight, positions, type Person } from "./places";
 import { useBromoTrip } from "./trip";
@@ -95,6 +98,41 @@ function TrailRider({ index }: { index: number }) {
   );
 }
 
+const palm = new Vector3();
+/** Arms held up over the idle clip. Both character rigs share the joint order, not the names. */
+function raisePhone(scene: Object3D, hands: ("Right" | "Left")[]) {
+  const explorer = !!scene.getObjectByName("RightElbow");
+  for (const side of hands) {
+    const inward = side === "Right" ? 1 : -1;
+    scene
+      .getObjectByName(side + (explorer ? "Arm" : "UpperArm"))
+      ?.rotation.set(-1.25, 0, (explorer ? 0.3 : -0.3) * inward);
+    scene.getObjectByName(side + (explorer ? "Elbow" : "LowerArm"))?.rotation.set(-0.42, 0, 0);
+  }
+}
+/** Held between both raised hands, whichever level of detail is drawn. */
+function Phone() {
+  const root = useRef<Group>(null);
+  useFrame(() => {
+    const phone = root.current!,
+      person = phone.parent!;
+    phone.visible =
+      readParachuteGrip(person, "Left", person, palm) &&
+      readParachuteGrip(person, "Right", person, phone.position);
+    phone.position.lerp(palm, 0.5);
+    phone.position.y += 0.08;
+    phone.position.z += 0.08;
+  });
+  return (
+    <group ref={root}>
+      <group rotation-z={Math.PI / 2}>
+        <SelfiePhone />
+      </group>
+    </group>
+  );
+}
+const straight = { current: [0, 0] as SelfieAim };
+
 function Local({ person, said }: { person: Person; said: string | undefined }) {
   const root = useRef<Group>(null);
   const speed = useRef(0);
@@ -109,6 +147,10 @@ function Local({ person, said }: { person: Person; said: string | undefined }) {
   // Both the nearby rig and its distant replacement expose a Head bone.
   const tilt = useRef(0);
   const lookout = useMemo(() => {
+    const { photo } = person;
+    if (photo)
+      return (scene: Object3D) =>
+        raisePhone(scene, photo === "selfie" ? ["Right"] : ["Right", "Left"]);
     if (Math.hypot(person.x - vent.x, person.z - vent.z) > 235) return;
     return (scene: Object3D) => {
       const head = scene.getObjectByName("Head");
@@ -131,18 +173,23 @@ function Local({ person, said }: { person: Person; said: string | undefined }) {
     }
     speed.current = said ? 0 : at.speed;
     root.current.position.set(at.x, personHeight(person, at.x, at.z), at.z);
-    root.current.rotation.y = said && !person.pose ? Math.atan2(px - at.x, pz - at.z) : at.yaw;
+    root.current.rotation.y =
+      said && !person.pose && !person.photo ? Math.atan2(px - at.x, pz - at.z) : at.yaw;
     positions.set(person.id, at);
   });
   return (
     <group ref={root}>
-      <LodAvatar
-        lodId={person.id}
-        avatarId={person.avatar}
-        speed={speed}
-        {...(lookout && { sportPose: lookout })}
-        animation={person.pose ?? (said ? "Talk" : undefined)}
-      />
+      <group name="CharacterVisual">
+        <LodAvatar
+          lodId={person.id}
+          avatarId={person.avatar}
+          speed={speed}
+          {...(lookout && { sportPose: lookout })}
+          animation={person.pose ?? (said ? "Talk" : undefined)}
+        />
+      </group>
+      {person.photo === "view" && <Phone />}
+      {person.photo === "selfie" && <SelfieStick aim={straight} />}
     </group>
   );
 }

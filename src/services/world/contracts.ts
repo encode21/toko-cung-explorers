@@ -70,6 +70,7 @@ export type WorldOperation =
   | "charters"
   | "bus"
   | "community"
+  | "voice"
   | "adventure"
   | "missions"
   | "pasar"

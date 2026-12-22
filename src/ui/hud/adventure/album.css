@@ -1,0 +1,124 @@
+.game-panel.adventure-album > .game-panel-header {
+  background: #c9703f;
+}
+.game-panel.adventure-album .adventure-body {
+  background: #f3e3c8;
+}
+.album-page {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 22px 16px;
+  padding: 10px 6px;
+}
+.album-photo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 8px 11px;
+  background: #fffdf8;
+  color: #6a4a3b;
+  border-radius: 5px;
+  box-shadow: 0 3px 8px #6a4a3b40;
+  transform: rotate(-2deg);
+  text-align: center;
+}
+.album-photo:nth-child(even) {
+  transform: rotate(1.8deg);
+}
+.album-photo:nth-child(3n) {
+  transform: rotate(-0.8deg);
+}
+/* Washi tape */
+.album-photo::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  left: 50%;
+  width: 58px;
+  height: 18px;
+  margin-left: -29px;
+  transform: rotate(-3deg);
+  background: repeating-linear-gradient(45deg, #7cc9c4d9 0 6px, #a5ded9d9 6px 12px);
+}
+.album-photo:nth-child(even)::before {
+  background: repeating-linear-gradient(45deg, #f6a96cd9 0 6px, #fbc795d9 6px 12px);
+}
+.album-photo strong {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.album-photo small {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.album-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 3px;
+  margin-bottom: 4px;
+  background: linear-gradient(#ffd9a8, #ffeccd);
+}
+.album-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.album-volcanoes {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+}
+.album-picture img + .album-volcanoes {
+  width: 46%;
+  opacity: 0.95;
+}
+.album-photo[data-special] {
+  outline: 2px solid transparent;
+}
+.album-photo[data-special="true"] {
+  background: #fff3d6;
+  outline-color: #ffa415;
+}
+.album-postmark {
+  position: absolute;
+  right: -5px;
+  top: 5px;
+  padding: 5px 9px;
+  transform: rotate(9deg);
+  border: 2px dashed #b85838;
+  border-radius: 14px;
+  background: #fff3d6;
+  color: #a2462a;
+  font-size: 12px;
+  font-weight: 800;
+}
+.album-empty {
+  box-shadow: none;
+  outline: 2px dashed #c9a27c !important;
+}
+.album-detail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.album-detail .album-photo {
+  width: min(66%, 430px);
+  max-width: calc((100dvh - 230px) * 1.33);
+}
+.album-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.adventure-header-actions {
+  display: flex;
+  gap: 8px;
+}

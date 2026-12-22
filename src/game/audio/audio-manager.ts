@@ -30,6 +30,7 @@ function read(): Preferences {
 }
 let master: GainNode | undefined;
 let worldQuiet = false;
+let voiceDuck = false;
 const isWorldBus = (category: AudioCategory) => category === "ambience" || category === "vehicle";
 const buses = new Map<AudioCategory, GainNode>();
 function apply() {
@@ -43,7 +44,8 @@ function apply() {
       // A second trip can begin during the previous fade-in. Silence both buses immediately.
       bus.gain.cancelScheduledValues(ctx.currentTime);
       bus.gain.setValueAtTime(0, ctx.currentTime);
-    } else bus.gain.setTargetAtTime(p[category], ctx.currentTime, 0.08);
+    } else
+      bus.gain.setTargetAtTime(voiceDuck ? p[category] * 0.35 : p[category], ctx.currentTime, 0.08);
   }
 }
 export const useAudioSettings = create<
@@ -109,6 +111,13 @@ export function videoAudio(mic?: MediaStream) {
 export function setWorldAudioQuiet(quiet: boolean) {
   if (worldQuiet === quiet) return;
   worldQuiet = quiet;
+  apply();
+}
+
+/** Lower the game while someone in the vehicle talks. */
+export function setVoiceDuck(on: boolean) {
+  if (voiceDuck === on) return;
+  voiceDuck = on;
   apply();
 }
 

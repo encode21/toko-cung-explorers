@@ -2,6 +2,27 @@
 
 ## 22 Desember 2026
 
+### Penanjakan 1 dan album foto
+
+- Game-New: Penanjakan 1 kini punya pelataran beton, pagar bata, dan papan nama seperti tempat aslinya.
+- Game-New: Wisatawan di Penanjakan 1 kini memotret, selfie dengan tongsis, dan berjalan-jalan.
+- Game-New: Lautan kabut menutupi kaldera saat dilihat dari ketinggian, paling tebal di pagi hari.
+- Game-New: Paspor punya stempel Penanjakan 1.
+- Game-New: Foto yang kamu simpan masuk ke Album Foto di Paspor, dengan bingkai khusus Penanjakan 1.
+- Game-Fix: Kaki tidak lagi menembus anak tangga tribun Penanjakan.
+- Game-Fix: HP pemain lain dan wisatawan kini lebih besar dan jelas saat selfie.
+- Game-Fix: Bayangan hitam tanpa kendaraan di dekat titik kembali Jakarta sudah hilang.
+
+Naik ke Penanjakan 1 untuk mendapat stempelnya, jam berapa pun. Buka Handphone, pilih Kamera, lalu Simpan foto. Lihat lagi lewat Paspor, tombol Album. Album memuat 60 foto dan hanya tersimpan di perangkatmu.
+
+### Di dalam Toko Cung
+
+- Game-Fix: Tekan F di kasir saat belum ada belanjaan kini memberi petunjuk, tidak lagi membuka Jurnal petualangan.
+- Game-Fix: Tas yang melayang di samping kasir sudah hilang.
+- Game-Fix: Papan Harga Hemat tidak lagi menembus tiang.
+
+Pemilik warung bisa mengambil barang dari rak, lalu membayarnya di kasir.
+
 ### Tugas dan pengiriman
 
 - Game-New: Misi pengiriman kini tampil di Tugas aktif dan bisa dilacak atau dibatalkan kapan saja.
@@ -27,6 +48,13 @@ Ketuk kapsul tugas di kanan atas, lalu pilih Lacak atau Batalkan. Membatalkan me
 - Game-Fix: Kendaraan yang muat langsung terpilih, jadi pengiriman bisa segera diberangkatkan.
 
 Buka Warungku lalu Pesan antar, dan pilih Antar Sendiri. Muat paket di depan warung, ketuk Pakai kendaraan, ikuti panah, lalu turun dan tekan F di depan rumah pelanggan. Kalau muatan penuh, antar dulu yang sudah dimuat, lalu kembali untuk sisanya. Kalau berubah pikiran, ketuk Batal; pesanan bisa diantar nanti atau diserahkan ke kurir.
+
+### Bicara di kendaraan
+
+- Game-New: Kini kamu bisa bicara dengan teman satu kendaraan; tahan tombol mikrofon di samping emoticon.
+- Game-New: Pemain di voice kendaraan bisa dibisukan atau dilaporkan langsung dari daftar voice.
+
+Naik kendaraan bersama pemain lain, lalu tahan tombol mikrofon atau tombol T di komputer. Lepaskan untuk mematikan mikrofon. Sopir di HP memakai tombol di samping klakson. Hanya orang di kendaraan yang sama yang mendengar. Akun tamu hanya bisa mendengarkan. Ketuk Voice untuk membisukan atau melaporkan pemain.
 
 ### Kontrol berkendara
 
@@ -97,6 +125,7 @@ Tekan Enter lagi untuk mengirim pesan atau Esc untuk kembali bermain. Saat menge
 - Game-New: Ketuk Halte Kampung atau Toko Benih & Panen untuk melihat informasi dan petunjuk arah saat berada di gang.
 - Game-New: Denah Bandara kini menampilkan gerbang tol, tangga jet, terminal, menara kontrol, dan hanggar.
 - Game-Fix: Semua peta dibuka dengan panel lokasi tertutup dan memakai tombol lokasi bulat seperti di Jakarta.
+- Game-New: Peta Bromo kini menuliskan nama pemain lain dan menandai kendaraanmu.
 - Game-Fix: Peta Bromo dibuka lebih dekat dan ikon lokasinya sesuai dengan daftar, begitu juga di Mandalika.
 - Game-Fix: Ikon rumah dan warung menggantikan nomor di denah dan daftar Kampung.
 - Game-New: Kamu bisa mengikuti pergerakan pemain lain di peta Kampung, Pegunungan, Bromo, dan Mandalika.

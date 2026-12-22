@@ -44,6 +44,7 @@ export function HelpPanel() {
           },
           { title: "Kunci mobil", detail: "Ketuk untuk menyalakan atau mematikan mesin." },
           { title: "Ikon pengeras suara", detail: "Klakson" },
+          { title: "Ikon mikrofon", detail: "Tahan untuk bicara ke teman satu kendaraan" },
           { title: "Ikon api", detail: "NOS, khusus mobil Sport" },
         ]
       : [
@@ -54,6 +55,7 @@ export function HelpPanel() {
           { title: "K", detail: "Nyalakan atau matikan mesin mobil" },
           { title: "Shift", detail: "NOS, khusus mobil Sport" },
           { title: "H", detail: "Klakson" },
+          { title: "T", detail: "Tahan untuk bicara ke teman satu kendaraan" },
           { title: "F", detail: "Turun dari kendaraan" },
         ],
   };

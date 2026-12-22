@@ -1,3 +1,35 @@
 .bromo-map .region-map-stage {
   background: #97b375;
 }
+/* Name every online player here: Bromo is too wide to guess who a dot is. */
+.bromo-map .world-map-remote::after {
+  content: attr(title);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 3px);
+  transform: translateX(-50%);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #fffdf3;
+  color: #286b2c;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.bromo-map-parked rect {
+  fill: #f47838;
+  stroke: #fff;
+}
+.bromo-map-parked text {
+  text-anchor: middle;
+  font-size: 11px;
+  font-weight: 800;
+  fill: #624638;
+  stroke: #fffdf3;
+  stroke-width: 3px;
+  paint-order: stroke;
+}

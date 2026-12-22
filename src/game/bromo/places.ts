@@ -1,6 +1,7 @@
 import type { BenchSpot } from "@/game/world/street-props";
 import { elevation, nearRoad, stairsGuide } from "./model";
 import { spot, type StopName } from "./track";
+import { onTerrace, TERRACE_Y, tribuneRow } from "./viewpoint";
 
 /** Buildings along the south side of the Jemplang lot, counters facing north (+z). */
 export const postBuildings = [
@@ -242,7 +243,9 @@ export type Person = {
   /** Height of the terrace underfoot. */
   lift?: number;
   /** Holds this pose, for example on a log by the fire. */
-  pose?: "Sit";
+  pose?: "Sit" | "Wave";
+  /** Holds a phone up to the view, or turned round for a selfie. */
+  photo?: "view" | "selfie";
   /** Strolls to this point and back. */
   to?: [x: number, z: number];
 };
@@ -291,6 +294,64 @@ type Crowd = Omit<Person, "id" | "to" | "lift"> & {
   to?: [number, number] | undefined;
   lift?: number | undefined;
 };
+const sunrise = [
+  "Yang berasap itu Bromo, yang berlekuk di depannya Gunung Batok.",
+  "Yang paling tinggi di belakang itu Semeru!",
+  "Minta tolong fotoin dong, Bromo-nya kelihatan ya.",
+  "Bangun jam tiga pagi, terbayar lunas!",
+  "Geser dikit, aku mau foto juga.",
+  "Dingin banget! Habis ini kopi panas, yuk.",
+];
+/** The terrace at Penanjakan 1: a row of cameras at the wall, friends posing and people passing. */
+export function sunriseCrowd(): Crowd[] {
+  const faces = [...watchers, "npc-shopper-2", "npc-pedestrian-1", "npc-ci-lia", "npc-ilham"];
+  const list: Crowd[] = [];
+  const add = (x: number, z: number, yaw: number, more: Partial<Crowd> = {}) =>
+    list.push({
+      avatar: faces[(list.length * 4) % faces.length]!,
+      name: "Wisatawan",
+      x,
+      z,
+      yaw,
+      lines: [...sunrise.slice(list.length % 6), ...sunrise.slice(0, list.length % 6)],
+      ...more,
+    });
+  const view = { photo: "view" } as const,
+    selfie = { photo: "selfie" } as const;
+  // Facing the volcanoes from the wall; a selfie turns its back to them.
+  add(-5610.4, -9628.7, -0.2, view);
+  add(-5608.7, -9627.5, 0.1);
+  add(-5606.2, -9625.3, 0, view);
+  add(-5604.3, -9624, Math.PI + 0.2, selfie);
+  add(-5601.8, -9623.4, -0.1, view);
+  add(-5600.6, -9623.3, 0.2);
+  add(-5598, -9622.6, 0, view);
+  add(-5595.4, -9622.7, Math.PI - 0.2, selfie);
+  add(-5593.2, -9623.3, -0.1, view);
+  add(-5591.9, -9623.8, 0.1);
+  add(-5589.4, -9624.6, 0, view);
+  // Friends taking turns in front of the lens.
+  for (const [x, z] of [
+    [-5605, -9629.6],
+    [-5595, -9629.2],
+  ] as const) {
+    add(x, z, Math.PI, { pose: "Wave" });
+    add(x + 0.2, z - 2.7, 0, view);
+  }
+  add(-5588.6, -9632.6, 1.2);
+  add(-5587.4, -9632.1, -1.9);
+  // Strolling along the terrace, to the stalls and back to the jeeps.
+  for (const [x, z, u, v] of [
+    [-5613, -9636.8, -5582, -9637],
+    [-5584.5, -9635.6, -5611, -9635.2],
+    [-5608, -9626.9, -5590, -9626.6],
+    [-5611, -9640.5, -5631.6, -9657],
+    [-5599.5, -9641.5, -5631.5, -9668],
+    [-5619, -9634, -5621, -9660],
+  ] as const)
+    add(x, z, 0, { to: [u, v] });
+  return list;
+}
 /** Sellers, campers, drivers and walkers at the stops along the sand road. */
 function roadsidePeople(): Crowd[] {
   const faces = [...watchers, "npc-shopper-2", "npc-pedestrian-1", "npc-hijab-a"];
@@ -438,16 +499,16 @@ export const people: Person[] = (
     ["npc-shopper-2", "Wisatawan", -5243, -6470, -1.2, tourist],
     // Menunggu matahari terbit di tribun Penanjakan.
     ...Array.from({ length: 8 }, (_, i) => {
-      const row = (i * 2) % 5;
+      const { z, lift } = tribuneRow((i * 2) % 5);
       return [
         watchers[i % 5]!,
         "Wisatawan",
         -5594.8 + i * 2.4,
-        -9640 - row * 1.15,
+        z,
         0.2 * Math.sin(i * 7),
         tourist,
         undefined,
-        (row + 1) * 0.42,
+        lift,
       ];
     }),
   ] as [string, string, number, number, number, string[], [number, number]?, number?][]
@@ -462,8 +523,8 @@ export const people: Person[] = (
     to,
     lift,
   }))
-  .concat(roadsidePeople())
-  .map(({ avatar, name, x, z, yaw, lines, to, lift, pose }: Crowd, i) => ({
+  .concat(roadsidePeople(), sunriseCrowd())
+  .map(({ avatar, name, x, z, yaw, lines, to, lift, pose, photo }: Crowd, i) => ({
     id: `bromo-${i}`,
     avatar,
     name,
@@ -474,6 +535,7 @@ export const people: Person[] = (
     ...(to && { to }),
     ...(lift && { lift }),
     ...(pose && { pose }),
+    ...(photo && { photo }),
   }));
 people.push(horseKeeper);
 
@@ -504,4 +566,5 @@ export function personAt(p: Person, seconds: number) {
   };
 }
 export const positions = new Map<string, { x: number; z: number }>();
-export const personHeight = (p: Person, x: number, z: number) => elevation(x, z) + (p.lift ?? 0);
+export const personHeight = (p: Person, x: number, z: number) =>
+  onTerrace(x, z) ? TERRACE_Y : elevation(x, z) + (p.lift ?? 0);

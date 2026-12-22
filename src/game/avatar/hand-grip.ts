@@ -13,7 +13,9 @@ export function readParachuteGrip(
     palm.geometry.boundingBox!.getCenter(out);
     palm.localToWorld(out);
   } else {
-    const hand = character.getObjectByName(`${side}Hand`);
+    // The light crowd rig keeps only the wrist bone.
+    const hand =
+      character.getObjectByName(`${side}Hand`) ?? character.getObjectByName(`${side}Wrist`);
     if (!hand) return false;
     // Base-avatar hand geometry is centred 4 cm below the wrist joint.
     hand.localToWorld(out.set(0, -0.04, 0.007));

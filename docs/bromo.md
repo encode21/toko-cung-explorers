@@ -140,3 +140,11 @@ npx gltf-transform optimize in.glb out.glb --compress meshopt --simplify true --
 **Lalu lintas tol.** `toll-cars.ts` menjalankan mobil NPC dari arah Jakarta ke petak parkir Jemplang. Mobil mengikuti jam bersama untuk perjalanan masuk dan keluar pos. Kecepatan 72 km/jam di tol, 18 km/jam di Gerbang Tol Pakis, dan 40 km/jam di jalan gunung. `TollCars.tsx` hanya menggambar mobil terdekat (12, atau 6 di HP) dan menahannya bila ada pemain atau kendaraan di depan. Marka dan tekstur aspal dibuat di `shadeRoad()` (`sand-material.ts`). Uji gambar: `node scripts/check-bromo-scene.mjs tol-aspal mobil-tol mobil-gunung`.
 
 **Suara.** Bromo hanya memakai rekaman angin gunung `ambience/bromo-wind`. Efek angin umum dinonaktifkan di Bromo, termasuk saat hujan. Gemuruh kawah, burung di ladang dan jangkrik malam diatur di `audio/city-ambience.ts`. Daftar suara per lokasi ada di `PLACE_SOUND` (`audio/ambience-levels.ts`).
+
+## Pelataran Penanjakan 1
+
+- `viewpoint.ts` menyimpan garis pagar, lantai rata (1260,03 m) dan bentuk tribun; `SunriseTerrace.tsx` menggambar dan memberi collider. Lantai tribun datar di tiap anak tangga dengan lereng pendek di depan anak tangga berikutnya, sehingga kaki tidak terbenam.
+- `sunriseCrowd()` di `places.ts` mengatur wisatawan. `photo: "view"` memegang HP dengan dua tangan, `photo: "selfie"` memakai tongsis yang sama dengan pemain lain.
+- `SeaOfMist.tsx` menggambar enam lapis kabut di kaldera, hanya saat kamera di atas 900 m. Paling tebal sekitar pukul 04.30–08.30.
+- Bentuk pagar, lantai dan susunan gunung mengikuti dua foto dari pemilik. Tribun bertingkat dan letak papan nama belum dicocokkan dengan sumber.
+- Uji: `node --import tsx --test tests/bromo-penanjakan.test.mjs` dan `node scripts/check-penanjakan-browser.mjs`.

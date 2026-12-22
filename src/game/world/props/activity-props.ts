@@ -7,7 +7,6 @@ export type PropKind =
   | "trolley"
   | "bin"
   | "cone"
-  | "bag"
   | "tape"
   | "wheel-stop"
   | "utility"
@@ -25,7 +24,6 @@ export const ACTIVITY_PROPS: ActivityProp[] = [
   { id: "loading-cage", kind: "cage", zone: "delivery", position: [-8.6, 0, -24.9] },
   { id: "loading-pallet-jack", kind: "pallet-jack", zone: "delivery", position: [-2.8, 0, -26] },
   { id: "customer-cart", kind: "cart", zone: "retail", position: [-8.1, 0, 0] },
-  { id: "checkout-bag", kind: "bag", zone: "cashier", position: [6.8, 1.07, 1.1] },
   { id: "stock-crates", kind: "crate", zone: "warehouse", position: [-7.6, 0, -17.2] },
   { id: "warehouse-parcels", kind: "parcels", zone: "warehouse", position: [-7.3, 0, -14.8] },
   { id: "warehouse-trolley", kind: "trolley", zone: "warehouse", position: [-8, 0, -19] },
@@ -45,7 +43,6 @@ export const PROP_SIZES: Record<PropKind, Vec3> = {
   trolley: [0.55, 1.2, 0.55],
   bin: [0.5, 0.85, 0.5],
   cone: [0.4, 0.65, 0.4],
-  bag: [0.28, 0.42, 0.2],
   tape: [0.18, 0.1, 0.18],
   "wheel-stop": [1.5, 0.12, 0.18],
   utility: [0.65, 1.3, 0.45],
@@ -136,10 +133,6 @@ export function propParts(kind: PropKind, parcelBoxes = 3): AssetPart[] {
       rx: Math.PI / 2,
       finish: "cardboard",
     });
-  } else if (kind === "bag") {
-    add([0, 0.16, 0], [0.28, 0.32, 0.2], "#d2bf9d", { finish: "cardboard" });
-    add([0, 0.34, 0], [0.15, 0.15, 0.06], "#a28b69", { shape: "ring", finish: "fabric" });
-    add([0, 0.18, 0.104], [0.13, 0.07, 0.007], "#bd5550", { shape: "box" });
   } else if (kind === "wheel-stop") {
     add([0, 0.06, 0], [1.5, 0.12, 0.18], "#788681", { finish: "concrete" });
     for (const x of [-0.5, 0.5]) add([x, 0.12, 0], [0.22, 0.01, 0.16], "#dbbd72", { shape: "box" });

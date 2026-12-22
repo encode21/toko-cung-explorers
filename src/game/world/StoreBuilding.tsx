@@ -51,8 +51,8 @@ const retailDetailParts: OutdoorPart[] = [
   // Open warehouse passage doors
   { p: [WAREHOUSE.passageX - 1.5, 1.1, STORE.minZ - 0.33], s: [0.07, 2.2, 1.05], color: "#798e83" },
   { p: [WAREHOUSE.passageX + 1.5, 1.1, STORE.minZ - 0.33], s: [0.07, 2.2, 1.05], color: "#798e83" },
-  // Promo poster board
-  { p: [-8.75, 1.9, -1], s: [0.035, 1.1, 0.8], color: "#d7a553" },
+  // Promo poster board, on the wall between two pillars
+  { p: [-8.8, 1.9, -3.5], s: [0.035, 1.1, 0.8], color: "#d7a553" },
   // Fire extinguisher top nozzle
   { p: [8.65, 1.0, -11.8], s: [0.15, 0.05, 0.07], color: "#374950" },
   // CCTV body & lens
@@ -110,7 +110,7 @@ export function RetailDetails() {
         board="#d6dfd8"
         textColor="#38504e"
       />
-      <group position={[-8.75, 1.9, -1]} rotation-y={Math.PI / 2}>
+      <group position={[-8.77, 1.9, -3.5]} rotation-y={Math.PI / 2}>
         <Plang
           text="HARGA HEMAT"
           sub="Setiap hari"

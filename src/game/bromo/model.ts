@@ -63,7 +63,7 @@ export const pavedFrom = {
 export const solids = [
   [poten[0], poten[2], 47, 40],
   [-5586, -9643, 12, 4.5], // Penanjakan terraces
-  [-5590, -9629, 9, 5.5], // Sunrise deck
+  [-5596, -9629.5, 16.5, 9.5], // Sunrise terrace
   [-5638, -9662, 4, 9.5], // Penanjakan stalls
   [-4900, -6366, 18, 4], // Crater stalls
   [-4975, -6393, 3.4, 17], // Waiting jeeps

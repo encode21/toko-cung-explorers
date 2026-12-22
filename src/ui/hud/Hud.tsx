@@ -22,6 +22,7 @@ import { MinigamesHud } from "./MinigamesHud";
 import { OjekBidCard } from "./OjekBidCard";
 import { PhoneWorldNotices } from "./PhoneWorldNotices";
 import { VehicleHud } from "./VehicleHud";
+import { VehicleVoiceRuntime, VoiceStatus } from "./VehicleVoice";
 import { TruckHud } from "./TruckHud";
 import { MissionNotifications } from "./MissionNotifications";
 import { ContextActionButton } from "./ContextActionButton";
@@ -235,12 +236,14 @@ export function Hud() {
           <>
             <MobilityHud />
             <VehicleHud touch={touch} />
+            <VoiceStatus />
             <OjekBidCard floating />
             <MinigamesHud />
             {!driving && <RekamButton />}
           </>
         )}
 
+        <VehicleVoiceRuntime />
         {!inWarung && <ContextActionButton />}
         {!sheet && <ClipRecorder />}
         {sheet !== "camera" && (

@@ -7,7 +7,9 @@ import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
 import { useGamePanelLock } from "@/ui/game-ui/GamePanel";
 import { CHAT_EMOTES, selectChatEmote, type ChatEmoteId } from "@/game/social/social-actions";
+import { useVoice } from "@/game/voice/vehicle-voice";
 import { MountainHotbar } from "./MountainHotbar";
+import { TalkButton } from "./VehicleVoice";
 import "./chat-dock.css";
 
 const QUICK_MESSAGES = [
@@ -79,6 +81,8 @@ export function ChatPreview() {
   const [now, setNow] = useState(Date.now);
   const text = useHud((s) => s.chatDraft);
   const setText = useHud((s) => s.setChatDraft);
+  const canTalk = useVoice((s) => s.connected && s.speak);
+  const talking = useVoice((s) => s.talking);
   const [typing, setTyping] = useState(false);
   const [tray, setTray] = useState<ChatTray | null>(null);
   const [sending, setSending] = useState(false);
@@ -124,7 +128,7 @@ export function ChatPreview() {
         now - message.at < 10_000 && (channel === "world" || isNearbyChatSender(message.from)),
     )
     .at(-1);
-  const showLatest = latest && !typing && !text;
+  const showLatest = latest && !typing && !text && !talking;
   const closeTray = () => {
     (tray === "quick" ? quickRef : emoteRef).current?.focus({ preventScroll: true });
     setTray(null);
@@ -171,6 +175,7 @@ export function ChatPreview() {
       data-hud-control
       data-expanded={tray !== null}
       data-typing={typing}
+      data-voice={canTalk || undefined}
       onKeyDown={(event) => {
         // Space activates HUD buttons without jumping; movement still works after a pose selection.
         if (
@@ -219,7 +224,7 @@ export function ChatPreview() {
             }}
             aria-label="Pesan chat"
             value={text}
-            placeholder={showLatest ? "" : "Ketik pesan…"}
+            placeholder={talking ? "Bicara ke kendaraan…" : showLatest ? "" : "Ketik pesan…"}
             maxLength={200}
             autoComplete="off"
             enterKeyHint="send"
@@ -283,6 +288,7 @@ export function ChatPreview() {
       >
         <Smile aria-hidden="true" />
       </button>
+      <TalkButton className="mmo-chat-round mmo-chat-talk" />
 
       {tray && (
         <div

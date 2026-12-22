@@ -40,6 +40,7 @@ import type { RideVehicle } from "@/game/vehicles/model";
 import { connectionId } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
 import { InvitePassenger, PassengerInvitation } from "./VehicleInvitation";
+import { TalkButton } from "./VehicleVoice";
 import { useOjek } from "@/game/ojek/store";
 import "./mobility-hud.css";
 import "./mobile-controls.css";
@@ -235,6 +236,7 @@ function VehicleDriveControls({
             <Keyboard aria-hidden />
             Kontrol
           </button>
+          <TalkButton className="vehicle-shortcut" label />
         </div>
         {gauge}
         {(sport || (car && !running)) && (
@@ -293,6 +295,7 @@ function VehicleDriveControls({
           >
             <Megaphone aria-hidden />
           </button>
+          <TalkButton className="vehicle-drive-action vehicle-tool" />
         </div>
       )}
       <div className="vehicle-drive-buttons">

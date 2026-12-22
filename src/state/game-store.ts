@@ -206,7 +206,10 @@ export const useGame = create<GameState>((set, get) => ({
     if (nearby.kind === "shelf") {
       set({ toast: "Belanja tetap di Toko Cung App. Lihat Quest Board untuk bermain." });
     } else if (nearby.kind === "cashier") {
-      get().openKiosk();
+      set({
+        toast:
+          "Belum ada belanjaan. Pemilik warung bisa ambil barang dari rak, lalu bayar di sini.",
+      });
     } else if (nearby.kind === "npc" && NPC_SCRIPTS[nearby.id]) {
       // Scripted, memorable small talk; free-text AI chat stays for NPCs without a script.
       openNpcScript(nearby.id);

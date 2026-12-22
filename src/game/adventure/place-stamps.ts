@@ -8,6 +8,7 @@ export const PLACE_STAMPS: Record<string, { name: string; destination: string }>
   ragunan: { name: "Ragunan", destination: "venue-ragunan" },
   pasar: { name: "Pasar Cung", destination: "venue-market" },
   beach: { name: "Pantai Cung", destination: "venue-beach" },
+  penanjakan: { name: "Penanjakan 1", destination: "venue-bromo" },
   airport: { name: "Bandara", destination: "venue-airport" },
 };
 

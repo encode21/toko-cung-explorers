@@ -37,13 +37,14 @@ export async function checkTrip(context, port, output) {
     (camping ? "camping&" : "") +
     "name=";
   for (const p of [page, rider]) {
-    if (toll) await p.addInitScript(() => {
-      window.crossings = [];
-      new MutationObserver(() => {
-        const to = document.querySelector(".toll-destination strong")?.textContent;
-        if (to && to !== window.crossings.at(-1)) window.crossings.push(to);
-      }).observe(document, { childList: true, subtree: true });
-    });
+    if (toll)
+      await p.addInitScript(() => {
+        window.crossings = [];
+        new MutationObserver(() => {
+          const to = document.querySelector(".toll-destination strong")?.textContent;
+          if (to && to !== window.crossings.at(-1)) window.crossings.push(to);
+        }).observe(document, { childList: true, subtree: true });
+      });
     p.on("pageerror", (e) => {
       console.log("pageerror", e.message);
       errors.push(e.message);
@@ -83,10 +84,12 @@ export async function checkTrip(context, port, output) {
       const shutter = rider.locator(".photo-shutter:enabled");
       await shutter.waitFor();
       await rider.screenshot({ path: output + "/selfie-" + name + ".png" });
-      assert.ok(await rider.evaluate(() => {
-        const player = window.three.scene.getObjectByName("Player");
-        return player && !player.getObjectByName("SelfieStick");
-      }));
+      assert.ok(
+        await rider.evaluate(() => {
+          const player = window.three.scene.getObjectByName("Player");
+          return player && !player.getObjectByName("SelfieStick");
+        }),
+      );
       await page.bringToFront();
       await page.waitForFunction(() => window.three.scene.getObjectByName("SelfieStick")?.visible);
       await page.screenshot({ path: output + "/tongsis-" + name + ".png" });
@@ -179,6 +182,63 @@ export async function checkTrip(context, port, output) {
         },
         [id, n],
       );
+    /** Hold to talk inside the jeep: rider beside the emote button, driver beside the horn. */
+    async function checkVoice() {
+      const hold = async (p, other, name, shot) => {
+        const mic = p.locator("[data-voice-talk]");
+        await p.bringToFront();
+        for (const [width, height] of [
+          [568, 320],
+          [844, 390],
+        ]) {
+          await p.setViewportSize({ width, height });
+          if (p === rider) await mic.click({ trial: true });
+          await p.waitForTimeout(250);
+          await p.screenshot({ path: `${output}/${shot}-${width}.png` });
+          const box = await mic.boundingBox();
+          assert.ok(box.width >= 40 && box.x > 0 && box.y + box.height <= height, "Mic fits");
+        }
+        const box = await mic.boundingBox();
+        // A real touch: while driving it goes through the shared steering surface.
+        const input = await context.newCDPSession(p);
+        const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+        await p.getByText("Kamu bicara").waitFor();
+        await p.screenshot({ path: `${output}/${shot}-tahan.png` });
+        await other.bringToFront();
+        await other.getByText(name + " bicara").waitFor();
+        await other.screenshot({ path: `${output}/${shot}-dengar.png` });
+        await p.bringToFront();
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await p.waitForTimeout(300);
+        await other.bringToFront();
+        await other.getByText("Voice · 1").waitFor();
+      };
+      await hold(rider, page, "Explorer 2", "voice-penumpang");
+      await hold(page, rider, "Explorer 1", "voice-sopir");
+      // A quick tap never leaves the microphone open.
+      await page.bringToFront();
+      await page.keyboard.down("KeyT");
+      await page.keyboard.up("KeyT");
+      await page.waitForTimeout(400);
+      assert.equal(
+        await page.evaluate(() => window.qaVoice.localParticipant.isMicrophoneEnabled),
+        false,
+      );
+      await rider.bringToFront();
+      await rider.locator(".voice-status").click();
+      await rider.getByRole("button", { name: "Bisukan" }).click();
+      await rider.screenshot({ path: output + "/voice-panel.png" });
+      assert.equal(
+        await rider.evaluate(() => [...window.qaVoice.remoteParticipants.values()][0].subscribed),
+        false,
+      );
+      await rider.getByRole("button", { name: "Dengarkan" }).click();
+      await rider.getByRole("button", { name: "Laporkan" }).click();
+      await rider.getByRole("button", { name: "Dilaporkan" }).waitFor();
+      await rider.keyboard.press("Escape");
+      await page.bringToFront();
+    }
     /** The renter pays alone, then picks up the other player out on the sand. */
     async function checkGuest() {
       await page.getByRole("button", { name: "Saya bayar penuh" }).click();
@@ -201,6 +261,11 @@ export async function checkTrip(context, port, output) {
         jeep,
       );
       await approach(rider, jeep, 1);
+      await page.evaluate(() => window.hud.getState().setSheet("map"));
+      await page.getByRole("img", { name: "Pemain: Rider" }).waitFor();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: output + "/peta-pemain.png" });
+      await page.evaluate(() => window.hud.getState().setSheet(null));
       const invite = page.getByRole("button", { name: "Ajak ikut", exact: true });
       await invite.waitFor();
       await page.screenshot({ path: output + "/tamu-ajak.png" });
@@ -211,6 +276,7 @@ export async function checkTrip(context, port, output) {
       await rider.getByRole("button", { name: "Terima", exact: true }).click();
       await page.bringToFront();
       await seated(jeep, 2);
+      await checkVoice();
       await rider.bringToFront();
       await rider.getByRole("button", { name: "Pindah kursi" }).click();
       const wheel = rider.getByRole("button", { name: /^Sopir/ });
@@ -238,7 +304,8 @@ export async function checkTrip(context, port, output) {
       // Everyone on a rental picks a seat. The second rider stands at the back of the open jeep.
       const jeep = page.getByRole("button", { name: "Sopir", exact: true });
       const rental = await page.evaluate(
-        (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.model === "bromo-jeep",
+        (id) =>
+          window.mobility.getState().vehicles.find((v) => v.id === id)?.model === "bromo-jeep",
         id,
       );
       if (rental) {
@@ -337,7 +404,9 @@ export async function checkTrip(context, port, output) {
         (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.z > 3350,
         id,
       );
-      if (await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="false"]').count())
+      if (
+        await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="false"]').count()
+      )
         await page.keyboard.press("KeyK");
       await payToll("pakis");
       await page.keyboard.down("w");
@@ -358,7 +427,12 @@ export async function checkTrip(context, port, output) {
           const vehicles = window.mobility.getState().vehicles;
           const car = vehicles.find((v) => v.id === id);
           const parked = vehicles.find((v) => v.id !== id && v.pose.x === -8503);
-          return [car.pose.z, parked?.pose.z, car.occupants.length, window.game.getState().playerPos[2]];
+          return [
+            car.pose.z,
+            parked?.pose.z,
+            car.occupants.length,
+            window.game.getState().playerPos[2],
+          ];
         }, id);
         assert.equal(arrival[1], 3340);
         assert.ok(arrival[0] <= arrival[1] - 8, "Free arrival ahead of the stopped car");

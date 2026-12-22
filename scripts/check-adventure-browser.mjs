@@ -87,6 +87,14 @@ try {
       const stamps = [
         ["monas", "Monas", "Datangi pelataran tugu.", 1, 1, "Anak Jakarta"],
         ["summit", "Gunung Cung", "Tuntaskan pendakian sampai puncak.", 1, 1, "Pendaki Cung"],
+        [
+          "penanjakan",
+          "Penanjakan 1",
+          "Capai pelataran Penanjakan 1.",
+          1,
+          1,
+          "Penakluk Penanjakan",
+        ],
         ["sunrise", "Bromo", "Ke Penanjakan pukul 05–07 waktu game.", 1, 1, "Pemburu Fajar"],
         ["lap", "Mandalika", "Finis 10 kali di Time Trial.", 7, 10, "Legenda Sirkuit"],
         ["beach", "Pantai Cung", "Singgah di dermaga pancing.", 1, 1, "Anak Pantai"],
@@ -218,14 +226,14 @@ try {
       await page.getByText("Diklaim", { exact: true }).nth(2).waitFor();
       await page.keyboard.press("Escape");
       await page.locator(".adventure-level-list").waitFor({ state: "hidden" });
-      // Profile recap: one level left to claim, seven stamps, both one tap away.
+      // Profile recap: one level left to claim, eight stamps, both one tap away.
       await page.evaluate(() => window.hud.getState().setSheet("profile"));
       const recapTab = page.locator(".profile-navigation button").nth(1);
       await recapTab.locator(".profile-claimable").filter({ hasText: "1" }).waitFor();
       await shot("profile-home");
       await recapTab.click();
-      await page.getByText("7 / 14 stempel terkumpul", { exact: true }).waitFor();
-      assert.equal(await page.locator(".profile-achievements article").count(), 7);
+      await page.getByText("8 / 15 stempel terkumpul", { exact: true }).waitFor();
+      assert.equal(await page.locator(".profile-achievements article").count(), 8);
       await shot("profile-recap");
       await page.locator(".profile-achievements .profile-channel").nth(1).click();
       await page.locator(".adventure-stamps").waitFor();
@@ -249,7 +257,11 @@ try {
       await page.getByText("Pamerkan", { exact: true }).click();
       await page.getByText("Lepas", { exact: true }).waitFor();
       await shot("passport");
-      await page.locator(".adventure-stamps button").nth(3).click();
+      await page.getByRole("button", { name: "Album" }).click();
+      await page.getByText("0 / 60 foto").waitFor();
+      await shot("album");
+      await page.getByRole("button", { name: "Paspor" }).click();
+      await page.locator(".adventure-stamps button").nth(4).click();
       await page.evaluate(() => {
         window.game.setState({ playerPos: [-4922, 1, 5003], inside: false, nearby: null });
         window.mobility.setState({ vehicles: window.testCars, confirmedAt: performance.now() });

@@ -34,6 +34,7 @@ import { CemoroRoadside } from "./CemoroRoadside";
 import { TollCars } from "./TollCars";
 import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
+import { SeaOfMist } from "./SeaOfMist";
 import { touchingSand } from "./tire-tracks";
 import { dustStrength } from "./sand-material";
 import { TollGate } from "./TollGate";
@@ -41,6 +42,7 @@ import { Camp } from "./Camp";
 import { HorseRide } from "./HorseRide";
 import { Obstacles } from "./Obstacles";
 import { atStop, gravel } from "./track";
+import { SunriseTerrace } from "./SunriseTerrace";
 
 const pine = naturalPineGeometry();
 const farPine = new T.ConeGeometry(2.2, 5.5, 7).translate(0, 4.8, 0);
@@ -452,33 +454,8 @@ export default function BromoScene() {
       </Suspense>
       <Roadside />
       <TollGate booth="pakis" />
-      <group position={[-5590, 1260, -9629]}>
-        <mesh position-y={-0.03}>
-          <boxGeometry args={[16, 0.2, 9]} />
-          <meshStandardMaterial color="#856f55" />
-        </mesh>
-        {[-8, -6, -4, -2, 0, 2, 4, 6, 8].map((i) => (
-          <mesh key={i} position={[i, 0.58, 4]}>
-            <boxGeometry args={[0.17, 1.2, 0.17]} />
-            <meshStandardMaterial color="#534639" />
-          </mesh>
-        ))}
-        {[0.6, 1.16].map((y) => (
-          <mesh key={y} position={[0, y, 4]}>
-            <boxGeometry args={[16, 0.13, 0.14]} />
-            <meshStandardMaterial color="#c59051" />
-          </mesh>
-        ))}
-        <Text
-          position={[0, 0.8, 3.91]}
-          rotation-y={Math.PI}
-          fontSize={0.47}
-          outlineWidth={0.05}
-          outlineColor="#3a3028"
-        >
-          BATOK • BROMO • SEMERU
-        </Text>
-      </group>
+      {highlands && <SunriseTerrace />}
+      {highlands && <SeaOfMist />}
       <Sign x={-8488} z={3300} label="Jakarta ↑" />
       <Sign x={-8511} z={-1737} label="Parkir • Sewa jip" />
       <Sign
@@ -501,12 +478,17 @@ export default function BromoScene() {
       <HorseRide />
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
       {highlands && <Obstacles />}
-      <group position={[-5610, elevation(-5610, -9650) + 0.054, -9650]}>
+      <group position={[-5610, elevation(-5610, -9650) + 0.02, -9650]}>
         <mesh rotation-x={-Math.PI / 2}>
           <planeGeometry args={[76, 46]} />
-          <meshStandardMaterial color="#887e6e" />
+          <meshStandardMaterial
+            color="#887e6e"
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
         </mesh>
-        {Array.from({ length: 13 }, (_, j) => (
+        {Array.from({ length: 5 }, (_, j) => (
           <mesh key={j} position={[-30 + j * 5, 0.018, 14]}>
             <boxGeometry args={[0.13, 0.025, 7]} />
             <meshStandardMaterial color="#f1e6bf" />

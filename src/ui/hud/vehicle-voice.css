@@ -1,0 +1,68 @@
+.voice-talk {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.mmo-hud .voice-talk.voice-talk[aria-pressed="true"] {
+  background: #e24b3b;
+  color: #fff;
+}
+.voice-status {
+  position: absolute;
+  z-index: 26;
+  bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 46px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* The capsule stays slim while its touch target reaches 44 px. */
+  min-height: 28px;
+  max-width: 220px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #102733c9;
+  color: #fffef5;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: auto;
+}
+.voice-status::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.voice-status[data-live] {
+  background: #087f99;
+}
+.voice-status svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.voice-status span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-panel ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.voice-panel li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voice-panel li > span {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.voice-panel b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

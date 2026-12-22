@@ -60,19 +60,28 @@ export function SelfieStick({
         <meshStandardMaterial color="#303842" />
       </mesh>
       <group position={[0, 1.19, 0]} rotation={[1.05, 0, 0]}>
-        <mesh>
-          <boxGeometry args={[0.16, 0.28, 0.035]} />
-          <meshStandardMaterial color="#39bedc" roughness={0.55} />
-        </mesh>
-        <mesh position={[0, 0, -0.02]}>
-          <boxGeometry args={[0.135, 0.24, 0.008]} />
-          <meshStandardMaterial color="#183d52" roughness={0.3} />
-        </mesh>
-        <mesh position={[-0.047, 0.092, 0.022]}>
-          <sphereGeometry args={[0.019, 8, 6]} />
-          <meshStandardMaterial color="#24313e" />
-        </mesh>
+        <SelfiePhone />
       </group>
+    </group>
+  );
+}
+
+/** Larger than life, so it still reads as a phone across a square. */
+export function SelfiePhone() {
+  return (
+    <group scale={1.5}>
+      <mesh>
+        <boxGeometry args={[0.16, 0.28, 0.035]} />
+        <meshStandardMaterial color="#39bedc" roughness={0.55} />
+      </mesh>
+      <mesh position={[0, 0, -0.02]}>
+        <boxGeometry args={[0.135, 0.24, 0.008]} />
+        <meshStandardMaterial color="#183d52" roughness={0.3} />
+      </mesh>
+      <mesh position={[-0.047, 0.092, 0.022]}>
+        <sphereGeometry args={[0.019, 8, 6]} />
+        <meshStandardMaterial color="#24313e" />
+      </mesh>
     </group>
   );
 }

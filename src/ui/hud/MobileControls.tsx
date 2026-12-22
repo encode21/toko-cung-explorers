@@ -1,3 +1,4 @@
+import { talk } from "@/game/voice/vehicle-voice";
 import { useSports, playingSport } from "@/game/venues/sports";
 import { useMountain } from "@/game/mountain/store";
 import { createCarGestures } from "./car-gestures";
@@ -85,6 +86,7 @@ export function MobileControls() {
   const moveId = useRef<number | null>(null);
   const lookId = useRef<number | null>(null);
   const flyId = useRef<number | null>(null);
+  const talkId = useRef<number | null>(null);
   const brakeId = useRef<number | null>(null);
   const pinchId = useRef<number | null>(null);
   const pinchLast = useRef(0);
@@ -256,6 +258,7 @@ export function MobileControls() {
           t.identifier === lookId.current ||
           t.identifier === pinchId.current ||
           t.identifier === flyId.current ||
+          t.identifier === talkId.current ||
           t.identifier === brakeId.current
         )
           continue;
@@ -277,6 +280,11 @@ export function MobileControls() {
           if (button) {
             if (!button.disabled) {
               if (pedals?.start(button, t.identifier, t.clientX, t.clientY)) continue;
+              if ("voiceTalk" in button.dataset) {
+                talkId.current = t.identifier;
+                talk(true);
+                continue;
+              }
               button.dataset["pressed"] = "true";
               const lift = button.dataset["lift"];
               if (lift) {
@@ -384,6 +392,10 @@ export function MobileControls() {
           useControls.getState().setTruckBrakeHeld(false);
           if (jumpBtn.current) delete jumpBtn.current.dataset["pressed"];
         }
+        if (talkId.current === t.identifier) {
+          talkId.current = null;
+          talk(false);
+        }
         if (flyId.current === t.identifier) {
           flyId.current = null;
           useMobility.setState({ vertical: 0 });
@@ -429,6 +441,7 @@ export function MobileControls() {
       lookId.current = null;
       pinchId.current = null;
       flyId.current = null;
+      talkId.current = null;
       brakeId.current = null;
       useControls.getState().setTruckBrakeHeld(false);
       if (jumpBtn.current) delete jumpBtn.current.dataset["pressed"];
