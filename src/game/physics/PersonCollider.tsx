@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { setSolid } from "./solid";
 import { useGame } from "@/state/game-store";
 import { doorWalkActive } from "@/state/game-ui-store";
 import { overlapEscape } from "@/game/player/spawn";
@@ -31,7 +32,7 @@ export function PersonCollider({
     const g = target.current;
     const rb = body.current;
     if (!g || !rb) return;
-    rb.setEnabled(g.visible && !disabled);
+    setSolid(rb, g.visible && !disabled);
     if (!g.visible || disabled) return;
     if (escapeOverlap) {
       const [x, localY, z] = useGame.getState().playerPos;

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { setSolid } from "@/game/physics/solid";
 import { updatePatrolAlert } from "./police";
 import { Patrol, patrolBumps, patrolPose, chaseTarget } from "./pursuit";
 import { renderedVehicles } from "../vehicles/runtime";
@@ -131,7 +132,7 @@ function VehicleController({
     previousPhase = useRef("away"),
     lastYaw = useRef(vehicleYaw(initial.dx, initial.dz));
   useEffect(() => {
-    body.current?.setEnabled(false);
+    if (body.current) setSolid(body.current, false);
   }, []);
   useEffect(
     () => () => {
@@ -166,7 +167,7 @@ function VehicleController({
     const routeId = delivery ? (phase === "leaving" ? DELIVERY_OUT.id : DELIVERY_IN.id) : lane.id;
     const hide = (state: "SPAWNING" | "RECOVERING" | "DESPAWNING" = "DESPAWNING") => {
       if (draw) setDraw(false);
-      rb.setEnabled(false);
+      setSolid(rb, false);
       trafficVehicles.delete(id);
       if (host && state !== "SPAWNING") repairVehicle(id);
       if (host)
@@ -181,7 +182,7 @@ function VehicleController({
     const show = (x: number, z: number) => {
       const near = meshInRange(x, z);
       if (near !== draw) setDraw(near);
-      rb.setEnabled(true);
+      setSolid(rb, true);
     };
     const clear = (p: typeof initial) =>
       clearanceAt(

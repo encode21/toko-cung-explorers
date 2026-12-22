@@ -17,7 +17,7 @@ test("perpendicular traffic alternates with an all-red clearance and a shared wa
     if (z.vehicle === "green") green.add("z");
   }
   assert.equal(green.size, 2);
-  for (const t of [31_000, 33_999, 57_000, 60_999])
+  for (const t of [12_000, 13_999, 22_000, 23_999])
     assert.equal(crossingPhase(t, "x").vehicle + crossingPhase(t, "z").vehicle, "redred");
 });
 
@@ -26,10 +26,24 @@ test("stop gaps follow the light facing the vehicle and amber allows safe cleara
   const south = { x: -28.4, z: -3, dx: 0, dz: 1, speed: 5, halfLength: 5.5 };
   assert.equal(crossingStopGap(east, 0), Infinity);
   assert(Number.isFinite(crossingStopGap(south, 0)));
-  assert(Number.isFinite(crossingStopGap(east, 35_000)));
-  assert.equal(crossingStopGap(south, 35_000), Infinity);
-  assert.equal(crossingStopGap({ ...east, x: 94 }, 28_000), Infinity);
-  assert(Number.isFinite(crossingStopGap({ ...east, x: 80 }, 28_000)));
+  assert(Number.isFinite(crossingStopGap(east, 15_000)));
+  assert.equal(crossingStopGap(south, 15_000), Infinity);
+  assert.equal(crossingStopGap({ ...east, x: 94 }, 10_000), Infinity);
+  assert(Number.isFinite(crossingStopGap({ ...east, x: 80 }, 10_000)));
+});
+
+test("a red light lasts 12 s, or 27 s when pedestrians cross", () => {
+  const reds = [];
+  let since = null;
+  for (let t = 0; t < 174_000; t += 100) {
+    const red = crossingPhase(t).vehicle === "red";
+    if (red) since ??= t;
+    else if (since !== null) {
+      reds.push(t - since);
+      since = null;
+    }
+  }
+  assert.deepEqual(reds, [12_000, 12_000, 27_000, 12_000, 12_000]);
 });
 
 test("a pedestrian can finish crossing before the lights release traffic", () => {

@@ -429,6 +429,10 @@ export function Player() {
   );
   const sailing = useSailingView();
   const onHorse = useBromoTrip((s) => s.horse);
+  // The avatar is hidden inside the bus or LRT; its name must not stay behind on the street.
+  const onBus = useBusRide((s) => s.riding);
+  const onLrt = useLrtRide((s) => s.trip !== null);
+  const inTransit = onBus || onLrt;
 
   function updateRoomCamera(
     p: { x: number; y: number; z: number },
@@ -2784,10 +2788,13 @@ export function Player() {
       >
         <planeGeometry args={[2, 2]} />
       </mesh>
-      {!sailing && !onHorse && !atVehicleSide && !inMatch && miniResult === undefined && (
-        <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />
-      )}
-      {!sailing && !onHorse && (
+      {!sailing &&
+        !onHorse &&
+        !inTransit &&
+        !atVehicleSide &&
+        !inMatch &&
+        miniResult === undefined && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
+      {!sailing && !onHorse && !inTransit && (
         <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
       )}
       <group ref={visual} position={[0, -0.83, 0]}>

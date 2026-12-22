@@ -10,6 +10,9 @@
 - Game-New: Peta menandai tempat yang belum ada di Paspor dengan tanda tanya.
 - Game-New: Saat naik bus, kamu bisa membaca nama tempat yang sedang dilewati.
 - Game-Fix: Bus TransCung yang kamu naiki tidak lagi menunggu lampu merah.
+- Game-Fix: Bus dan kendaraan tidak lagi tertahan oleh mobil yang sudah hilang dari jalan.
+- Game-Fix: Lampu merah kini sekitar 12 detik, atau 27 detik saat giliran pejalan kaki menyeberang.
+- Game-Fix: Nama dan balon chat kamu tidak lagi tertinggal di jalan saat naik bus atau LRT.
 - Game-Fix: Maling tidak lagi muncul saat kamu meninggalkan warung.
 
 Buka ikon truk dan pilih salah satu kegiatan, lalu ikuti panahnya. Barang masuk etalase sendiri saat truk tiba. Stempel hanya didapat saat berjalan kaki.
@@ -30,6 +33,7 @@ Kebakaran datang setiap 1 Januari, 1 April, 1 Juli, dan 1 Oktober pukul 19.00 WI
 ### Plat nomor di Bengkel Jaya
 
 - Game-New: Kamu bisa memasang plat depan dan belakang dengan tulisan sendiri dan enam pilihan tema.
+- Game-New: Plat bisa dipasang di belakang saja lewat tombol Belakang saja.
 - Game-Fix: Plat Wuling Air ev dan Taycan kini punya pita biru, ikon petir, dan tanda EV.
 
 Bawa mobil milikmu ke Bengkel Jaya dan pilih Plat. Ketik nama atau nomor hingga 10 karakter dengan huruf A–Z, angka, spasi, atau tanda hubung. Pilih tema Jakarta, Toko Cung, Bromo, Mandalika, Senja, atau Klasik. Gunakan tombol di bawah mobil untuk melihat sisi lainnya.

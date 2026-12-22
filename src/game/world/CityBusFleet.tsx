@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import type { Group } from "three";
+import { setSolid } from "@/game/physics/solid";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
@@ -26,7 +27,7 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
     const synced =
       useBusService.getState().synced && (!brt || useBusRide.getState().scheduled !== shift);
     const rb = body.current;
-    if (rb?.isValid()) rb.setEnabled(synced);
+    if (rb?.isValid()) setSolid(rb, synced);
     if (!synced) {
       if (group.current) group.current.visible = false;
       trafficVehicles.delete(id);
