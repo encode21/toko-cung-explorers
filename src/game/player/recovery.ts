@@ -2,6 +2,7 @@ import { useBromoTrip } from "@/game/bromo/trip";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { AIRPORT_ENTRY, inAirport } from "@/game/airport/model";
 import { inBromo, post } from "@/game/bromo/model";
+import { besideRoad } from "@/game/bromo/offroad";
 import { siteAt } from "@/game/venues/layout";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
@@ -102,9 +103,9 @@ export async function returnToSpawn(bromoCheckpoint?: Vec3) {
         .getState()
         .requestTeleport(
           bromoCheckpoint
-            ? bromoCheckpoint
+            ? besideRoad(bromoCheckpoint)
             : p
-              ? [p.x + 3 * Math.cos(p.yaw), p.y + 1.5, p.z - 3 * Math.sin(p.yaw)]
+              ? besideRoad([p.x + 3 * Math.cos(p.yaw), p.y + 1.5, p.z - 3 * Math.sin(p.yaw)])
               : [...post],
         );
       return;

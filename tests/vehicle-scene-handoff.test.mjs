@@ -1289,7 +1289,7 @@ test("Bromo: a Jeep can clear an open shoulder, land and keep driving away from 
   }
 });
 
-test("Bromo: a hazardous landing returns a stopped vehicle facing along the last road", () => {
+test("Bromo: a hazardous landing returns a stopped vehicle to the verge, facing along the last road", () => {
   const { s, car, frame } = bromoDrive(-7671.9, -7031.3, -3.15409);
   let highest = 0,
     last;
@@ -1300,9 +1300,9 @@ test("Bromo: a hazardous landing returns a stopped vehicle facing along the last
   }
   assert.ok(highest > 1);
   assert.equal(s.effects.length, 1);
-  assert.match(s.effects[0], /kembali ke jalan/);
+  assert.match(s.effects[0], /tepi jalan/);
   assert.equal(last.speed, 0);
-  assert.ok(bromo.nearRoad(last.x, last.z, 1));
+  assert.ok(bromo.nearRoad(last.x, last.z, 7) && !bromo.nearRoad(last.x, last.z, 4));
   assert.ok(Math.hypot(last.x - car.pose.x, last.z - car.pose.z) < 12);
   assert.ok(Math.abs(last.yaw) <= Math.PI);
   assert.ok(bromo.drivable(last.x, last.z, car));

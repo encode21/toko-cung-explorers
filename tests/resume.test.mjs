@@ -26,6 +26,7 @@ function setup({ prolog = null, dungeonSpawn = null, gangOk = true, walkingCheck
     SPAWN,
     post: [-8500, 850.83, -1800],
     walkingCheckpoint,
+    besideRoad: (p) => [...p],
     inBromo: (x, z) => x < -1000 && z < -400,
     resetVisit: () => {},
     siteAt: () => null,

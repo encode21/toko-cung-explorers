@@ -716,7 +716,7 @@ function ParkedVehicle({
           gearbox.current = undefined;
           crashBrakeUntil.current = clock.elapsedTime + 0.5;
           cancelVehicleBoost();
-          useGame.getState().setToast("Medan berbahaya. Mobil kembali ke jalan.");
+          useGame.getState().setToast("Medan berbahaya. Mobil dipindahkan ke tepi jalan.");
         }
       }
       const pays = tollCar(v, bromo);

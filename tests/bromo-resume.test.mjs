@@ -218,3 +218,29 @@ test("mobility only marks a safe, available, grounded walking sample", async () 
   useMobility.setState({ carries: [] });
   await poll(true);
 });
+
+test("landing at a checkpoint keeps clear of tour jeeps and motorway traffic", async () => {
+  const { besideRoad, recoverOnRoad } = await import("../src/game/bromo/offroad.ts");
+  const { convoyAt, LOOP } = await import("../src/game/bromo/convoy.ts");
+  const { tollCarAt, TOLL_LOOP } = await import("../src/game/bromo/toll-cars.ts");
+  const traffic = [];
+  for (let u = 0; u < LOOP; u++) traffic.push(convoyAt(u));
+  for (let t = 0; t < TOLL_LOOP; t += 0.05) traffic.push(tollCarAt(t, false), tollCarAt(t, true));
+  const gap = (x, z) =>
+    traffic.reduce((d, p) => Math.min(d, Math.hypot(p.x - x, p.z - z)), Infinity);
+  for (const [id, [, ...p]] of Object.entries(model.checkpoints)) {
+    const safe = besideRoad(p);
+    assert(model.walkingCheckpoint(safe), id);
+    // Half a jeep and a person.
+    assert(gap(safe[0], safe[2]) > 1.6, `${id} ${gap(safe[0], safe[2])}`);
+    assert(Math.hypot(safe[0] - p[0], safe[2] - p[2]) < 16, id);
+  }
+  const raptor = { model: "cung-raptor", personal: true };
+  for (const path of [model.routes.sand, model.routes.summit])
+    for (let i = 90; i < path.length - 90; i += 120) {
+      const [x, z] = path[i];
+      const car = recoverOnRoad({ x, z, y: 0, yaw: 0, speed: 0 }, raptor, () => true);
+      assert(model.drivable(car.x, car.z, raptor));
+      assert(gap(car.x, car.z) > 2.6, `car ${i} ${gap(car.x, car.z)}`);
+    }
+});

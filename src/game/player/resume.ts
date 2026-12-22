@@ -1,4 +1,5 @@
 import { inBromo, post, walkingCheckpoint } from "@/game/bromo/model";
+import { besideRoad } from "@/game/bromo/offroad";
 import { SPAWN } from "@/game/world/layout";
 import { arrive, resetVisit } from "@/game/venues/store";
 import { siteAt } from "@/game/venues/layout";
@@ -40,7 +41,10 @@ export async function applyResume(lease: ChannelLease) {
     return;
   const pos = r.position;
   if (r.scene === "bromo" && r.checkpoint) {
-    useGame.setState({ waypoint: null, pendingTeleport: walkingCheckpoint(pos) ?? [...post] });
+    useGame.setState({
+      waypoint: null,
+      pendingTeleport: besideRoad(walkingCheckpoint(pos) ?? post),
+    });
   } else if (r.scene === "home") {
     enterHome(pos);
   } else if (r.scene === "gang") {
