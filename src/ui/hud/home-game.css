@@ -49,6 +49,9 @@
   .home-game-shortcut.garden-shortcut {
     right: calc(78px + 2 * var(--side-menu-width));
   }
+  .home-game-shortcut.home-light-shortcut {
+    right: calc(78px + 3 * var(--side-menu-width));
+  }
 }
 
 .game-panel.game-modal.home-games {
@@ -367,4 +370,9 @@
   .home-games-choices .game-button {
     height: calc(var(--thumb) * 0.5);
   }
+}
+
+.game-panel.game-settings-modal.home-lights {
+  width: min(420px, calc(100% - var(--game-edge-left) - var(--game-edge-right) - 32px));
+  height: auto;
 }

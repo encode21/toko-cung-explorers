@@ -10,6 +10,7 @@ import {
 import { HOME_ORIGIN, HOME_COMPUTER, HOME_SCREENS } from "./model.ts";
 import { homeSeats } from "./seats.ts";
 import { loftPathBlocked } from "./loft-rooms.ts";
+import { areas, roomAt } from "./finishes.ts";
 
 type Point = [number, number, number];
 type Layout = { placements: readonly Placement[]; level: number };
@@ -38,6 +39,19 @@ export function placementPose(p: Placement, level: number) {
     },
     access: homeAccess(p).map<Point>(([ax, az]) => [HOME_ORIGIN[0] + ax, y, HOME_ORIGIN[2] + az]),
   };
+}
+/** Lamps behind one switch per room. Rooms without a lamp have no switch. */
+export function lightRooms({ placements, level }: Layout) {
+  const lamps = placements.filter((p) => {
+    const device = homeItem(p.itemId)?.device;
+    return device === "lamp" || device === "bedside";
+  });
+  return areas(level)
+    .map(({ id }) => ({
+      id,
+      lamps: lamps.filter((p) => roomAt(level, p.floor, p.x, p.z) === id).map((p) => p.id),
+    }))
+    .filter((room) => room.lamps.length);
 }
 export type FurniturePose = ReturnType<typeof furniturePose>;
 

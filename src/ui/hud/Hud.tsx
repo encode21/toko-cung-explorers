@@ -67,6 +67,7 @@ import { UtilityBar } from "@/ui/hud/UtilityBar";
 import { WeatherShortcut } from "./WeatherShortcut";
 import { HomeEditor, HomeEditShortcut } from "./HomeEditor";
 import { HomeGameShortcut } from "./HomeGamePanel";
+import { HomeLightShortcut } from "./HomeLightPanel";
 import { ActionDock } from "@/ui/hud/ActionDock";
 import { useFeedSources } from "@/ui/hud/EventFeed";
 import { HudSheetHost } from "@/ui/hud/HudSheet";
@@ -178,6 +179,7 @@ export function Hud() {
                   {inHome && !guest && !visiting && !dungeon && (
                     <>
                       <HomeEditShortcut />
+                      <HomeLightShortcut />
                       <GardenShortcut />
                       <HomeGameShortcut />
                     </>

@@ -15,8 +15,9 @@ globalThis.localStorage = {
   getItem: (key) => saved.get(key) ?? null,
   setItem: (key, value) => void saved.set(key, value),
 };
-const { togglePower, useHome, enterHome } = await import("../src/game/home/store.ts");
+const { setPower, togglePower, useHome, enterHome } = await import("../src/game/home/store.ts");
 const { STARTER_LAYOUT } = await import("../src/game/home/design.ts");
+const { lightRooms } = await import("../src/game/home/interaction-layout.ts");
 env.deregister();
 
 const friend = { player: "2", layout: { ...STARTER_LAYOUT, level: 5 } };
@@ -38,4 +39,36 @@ test("own lamps stay as they were left, a visit never reads or changes them", ()
   saved.set("tokocung-home-power", "{broken");
   enterHome();
   assert.deepEqual(lit(), []);
+});
+
+test("each room switch covers only the lamps in that room and is remembered", () => {
+  const lamp = (id, floor, x, z, itemId = "lamp") => ({ id, itemId, floor, x, z, rotation: 0 });
+  const placements = [
+    lamp("down", 0, -9, -8),
+    lamp("fan", 0, 1, 1, "fan"),
+    lamp("middle", 1, 0, -8),
+    lamp("left", 1, -9, -8),
+    lamp("right", 1, 9, -8),
+    lamp("bedside", 1, 10, -8, "nightstand"),
+  ];
+  const rooms = lightRooms({ placements, level: 5 });
+  assert.deepEqual(
+    rooms.map((r) => [r.id, r.lamps]),
+    [
+      ["main", ["down"]],
+      ["loft", ["middle"]],
+      ["west", ["left"]],
+      ["east", ["right", "bedside"]],
+    ],
+  );
+  assert.deepEqual(lightRooms({ placements: [], level: 5 }), []);
+
+  saved.clear();
+  enterHome();
+  togglePower("fan");
+  setPower(rooms[3].lamps, true);
+  enterHome();
+  assert.deepEqual(lit(), ["fan", "right", "bedside"]);
+  setPower(rooms[3].lamps, false);
+  assert.deepEqual(lit(), ["fan"]);
 });

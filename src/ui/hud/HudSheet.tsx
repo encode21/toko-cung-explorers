@@ -29,6 +29,7 @@ import { HelpPanel } from "./HelpPanel";
 import { PhoneAppScreen, PhonePanel } from "./PhonePanel";
 import { HomeComputerPanel } from "./HomeComputerPanel";
 import { HomeGamePanel } from "./HomeGamePanel";
+import { HomeLightPanel } from "./HomeLightPanel";
 import { MissionsPanel } from "./MissionsPanel";
 import { ActivityJournal } from "./ActivityJournal";
 import { CalendarApp } from "./CalendarApp";
@@ -98,6 +99,10 @@ export function HudSheetHost() {
   if (sheet === "home-games")
     return (
       <HomeGamePanel onCloseAutoFocus={(event) => restoreHudFocus(event, "[data-home-games]")} />
+    );
+  if (sheet === "home-lights")
+    return (
+      <HomeLightPanel onCloseAutoFocus={(event) => restoreHudFocus(event, "[data-home-lights]")} />
     );
   if (sheet === "grosir") return <GrosirDrawer />;
   if (sheet === "delivery")

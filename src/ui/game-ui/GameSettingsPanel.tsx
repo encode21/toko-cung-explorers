@@ -22,7 +22,7 @@ const UI_SIZE_OPTIONS = [
   { value: "comfortable", label: "Nyaman" },
 ] as const;
 
-function SettingsSwitch({
+export function SettingsSwitch({
   label,
   checked,
   onChange,

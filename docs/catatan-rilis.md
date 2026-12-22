@@ -11,6 +11,12 @@ Promo berlaku 24 Desember 2026 sampai 6 Januari 2027 WIB, sekali untuk tiap pema
 
 ## 23 Desember 2026
 
+### Sakelar lampu per ruangan
+
+- Game-New: Nyalakan atau matikan semua lampu di satu ruangan sekaligus lewat tombol Lampu di dalam rumah.
+
+Di dalam rumahmu, ketuk Lampu di samping Atur rumah. Tiap ruangan yang punya lampu mendapat sakelar sendiri: Ruang utama, Ruang atas, Kamar kiri, dan Kamar kanan. Jumlah lampu yang menyala tertulis di sebelahnya. Lampu satuan tetap bisa dinyalakan dari dekat.
+
 ### Lampu rumah tetap menyala
 
 - Game-Fix: Lampu dan alat elektronik di rumahmu kini tetap menyala setelah kamu keluar rumah atau memuat ulang game.

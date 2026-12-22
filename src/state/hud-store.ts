@@ -36,6 +36,7 @@ export type HudSheet =
   | "welcome"
   | "home-computer"
   | "home-games"
+  | "home-lights"
   | "warung"
   | "grosir"
   | "warung-community"

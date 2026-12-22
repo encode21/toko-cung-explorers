@@ -48,10 +48,12 @@ useHome.subscribe((home, previous) => {
   }
 });
 
-export function togglePower(id: string) {
+export function setPower(ids: readonly string[], on: boolean) {
   const { guest, powered: current } = useHome.getState();
   const powered = new Set(current);
-  if (!powered.delete(id)) powered.add(id);
+  for (const id of ids)
+    if (on) powered.add(id);
+    else powered.delete(id);
   useHome.setState({ powered });
   // Switching a friend's lamp stays a visit-only effect.
   if (!guest)
@@ -60,7 +62,12 @@ export function togglePower(id: string) {
     } catch {
       // Storage can be blocked or full; the lamp still works for this visit.
     }
-  return powered.has(id);
+}
+
+export function togglePower(id: string) {
+  const on = !useHome.getState().powered.has(id);
+  setPower([id], on);
+  return on;
 }
 
 export function enterHome(
