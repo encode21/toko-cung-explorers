@@ -11,6 +11,16 @@
 
 Ketuk kapsul tugas di kanan atas, lalu pilih Lacak atau Batalkan. Membatalkan melepas paket yang kamu bawa dan menghapus progresnya. Jika sedang menyetir truk, turun dulu. Misi harian dan mingguan ada di menu Misi.
 
+### Antar pesanan sendiri
+
+- Game-Fix: Titik antar Bu Ningrat tidak lagi di tengah danau; Pak Darto, Pak RT Kosim, dan Teh Euis kini menunggu di depan rumah.
+- Game-New: Antar sendiri bisa dibatalkan; paket kembali siap kirim dan kendaraan bebas lagi.
+- Game-New: Paket kini bisa diserahkan dengan F di depan rumah pelanggan.
+- Game-Fix: Panah antar kini menunjuk ke paket dulu, baru ke rumah pelanggan.
+- Game-Fix: Kendaraan yang muat langsung terpilih, jadi pengiriman bisa segera diberangkatkan.
+
+Buka Warungku lalu Pesan antar, dan pilih Antar Sendiri. Ambil paket di depan warung, ikuti panah, lalu tekan F di depan rumah pelanggan. Kalau berubah pikiran, ketuk Batal; pesanan bisa diantar nanti atau diserahkan ke kurir.
+
 ### Kontrol berkendara
 
 - Game-New: Di komputer, tombol Kamera pengemudi dan Kontrol kini tampil di atas speedometer.

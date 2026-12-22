@@ -32,7 +32,8 @@ export function DeliveryPanel() {
   const setActiveSelfOrderId = useDelivery((s) => s.setActiveSelfOrderId);
   const setSheet = useHud((s) => s.setSheet);
 
-  const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
+  // null = untouched: a single ready parcel is then picked for the player.
+  const [pickedOrders, setPickedOrders] = useState<number[] | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<number | "">("");
   const [selectedCourierId, setSelectedCourierId] = useState<number | "self">("self");
   const [now, setNow] = useState(() => Date.now());
@@ -72,6 +73,9 @@ export function DeliveryPanel() {
   }
 
   const preparedOrders = delivery.orders.filter((o) => o.status === "PREPARED");
+  const selectedOrders = (
+    pickedOrders ?? (preparedOrders.length === 1 ? [preparedOrders[0]!.id] : [])
+  ).filter((id) => preparedOrders.some((o) => o.id === id));
   const pendingOrders = delivery.orders.filter((o) => o.status === "PENDING");
   const transitOrders = delivery.orders.filter(
     (o) => o.status === "DISPATCHED" || o.status === "IN_TRANSIT",
@@ -81,32 +85,47 @@ export function DeliveryPanel() {
     .filter((o) => selectedOrders.includes(o.id))
     .reduce((total, o) => total + o.boxes, 0);
   // Kendaraan yang tidak muat untuk paket terpilih tidak ditawarkan.
-  const fitVehicles = idleVehicles.filter((v) => v.capacity >= selectedBoxes);
-  const vehicleFits = fitVehicles.some((v) => v.id === selectedVehicleId);
   const idleCouriers = delivery.couriers.filter((c) => c.status === "IDLE");
+  const courier = idleCouriers.find((c) => c.id === selectedCourierId);
+  // Truk: kurir harus Supir Truk; antar sendiri butuh minimal satu kurir terdaftar (aturan server).
+  const canDriveTruck = courier
+    ? courier.role === "supir_truk"
+    : !delivery.rules.require_truck_courier || delivery.couriers.length > 0;
+  const fitVehicles = idleVehicles
+    .filter((v) => v.capacity >= selectedBoxes && (v.type !== "truk" || canDriveTruck))
+    .sort((a, b) => a.capacity - b.capacity);
+  // Tanpa pilihan pemain, pakai kendaraan terkecil yang muat.
+  const vehicle = fitVehicles.find((v) => v.id === selectedVehicleId) ?? fitVehicles[0];
   const unpaidCouriers = delivery.couriers.filter((c) => c.lastPaidDay !== delivery.payDay);
 
   const toggleSelectOrder = (id: number) => {
-    setSelectedOrders((prev) =>
-      prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : prev.length < delivery.rules.max_orders_per_trip
-          ? [...prev, id]
-          : prev,
+    setPickedOrders(
+      selectedOrders.includes(id)
+        ? selectedOrders.filter((x) => x !== id)
+        : selectedOrders.length < delivery.rules.max_orders_per_trip
+          ? [...selectedOrders, id]
+          : selectedOrders,
     );
   };
 
   const handleDispatch = async () => {
-    if (!selectedOrders.length || !selectedVehicleId) return;
+    if (!selectedOrders.length || !vehicle) return;
     const ok = await deliveryCommand("delivery_dispatch", {
       orderIds: selectedOrders,
-      vehicleId: Number(selectedVehicleId),
-      ...(selectedCourierId !== "self" ? { courierId: Number(selectedCourierId) } : {}),
+      vehicleId: vehicle.id,
+      ...(courier ? { courierId: courier.id } : {}),
     });
     if (ok) {
-      setSelectedOrders([]);
+      setPickedOrders(null);
       setSelectedVehicleId("");
       setSelectedCourierId("self");
+      if (!courier) {
+        setActiveSelfOrderId(selectedOrders[0]!);
+        const game = useGame.getState();
+        game.setWaypoint("delivery-target");
+        game.setToast("📦 Angkat paketnya di depan warungmu, lalu ikuti panah ke pelanggan.");
+        setSheet(null);
+      }
     }
   };
 
@@ -290,15 +309,15 @@ export function DeliveryPanel() {
                   label="Pilih kendaraan"
                   options={fitVehicles.map((v) => ({
                     value: String(v.id),
-                    label: `${VEHICLE_ICON[v.type]} ${v.label} (maks ${v.capacity} dus)`,
+                    label: `${VEHICLE_ICON[v.type]} ${v.label} (maks ${v.capacity} dus${v.setoranPercent ? `, setoran ${v.setoranPercent}% ongkir` : ""})`,
                   }))}
-                  value={selectedVehicleId === "" ? null : String(selectedVehicleId)}
+                  value={vehicle ? String(vehicle.id) : null}
                   onChange={(id) => setSelectedVehicleId(Number(id))}
                 />
               ) : (
                 <span className="delivery-muted">
                   {idleVehicles.length
-                    ? `Muatan ${selectedBoxes} dus tidak muat di kendaraan yang siap. Kurangi paket.`
+                    ? `Tidak ada kendaraan siap yang cocok untuk ${selectedBoxes} dus. Kurangi paket atau ganti pengantar.`
                     : "Semua kendaraan sedang dipakai."}
                 </span>
               )}
@@ -307,7 +326,7 @@ export function DeliveryPanel() {
               <GameChoice
                 label="Pilih pengantar"
                 options={[
-                  { value: "self", label: "🧑 Antar Sendiri (100% ongkir, tinggalkan warung)" },
+                  { value: "self", label: "🧑 Antar Sendiri (tanpa komisi, tinggalkan warung)" },
                   ...(delivery.rules.max_couriers > 0
                     ? idleCouriers.map((c) => ({
                         value: String(c.id),
@@ -315,17 +334,17 @@ export function DeliveryPanel() {
                       }))
                     : []),
                 ]}
-                value={String(selectedCourierId)}
+                value={courier ? String(courier.id) : "self"}
                 onChange={(id) => setSelectedCourierId(id === "self" ? "self" : Number(id))}
               />
 
               <button
                 type="button"
                 className="delivery-btn delivery-btn--accent"
-                disabled={busy || !selectedOrders.length || !vehicleFits}
+                disabled={busy || !selectedOrders.length || !vehicle}
                 onClick={() => void handleDispatch()}
               >
-                Berangkatkan Pengiriman
+                {selectedOrders.length ? "Berangkatkan Pengiriman" : "Pilih paket dulu"}
               </button>
             </div>
           )}
@@ -381,6 +400,14 @@ export function DeliveryPanel() {
                       }}
                     >
                       <Navigation size={14} aria-hidden /> Tunjukkan Jalan
+                    </button>
+                    <button
+                      type="button"
+                      className="delivery-btn delivery-btn--warn"
+                      disabled={busy}
+                      onClick={() => void deliveryCommand("delivery_recall", { orderId: o.id })}
+                    >
+                      Batal Antar Sendiri
                     </button>
                   </div>
                 )}

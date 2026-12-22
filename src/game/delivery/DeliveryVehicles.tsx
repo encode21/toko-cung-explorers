@@ -12,7 +12,7 @@ import { GANG_SIDEWALK_EDGE, housePose } from "@/game/gang/model";
 import type { VehicleKind } from "@/game/vehicles/definitions";
 import { Billboard, Text } from "@react-three/drei";
 import { boxStack } from "@/game/warung/KulakanDeliveryScene";
-import { setDeliveryPiles } from "./fleet-actions";
+import { useDelivery, type DeliveryPile } from "./store";
 import type { DeliveryOrder, DeliveryVehicle } from "./model";
 
 function vehicleKindFor(type: DeliveryVehicle["type"]): VehicleKind {
@@ -113,8 +113,9 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
   }, [frame, delivery]);
 
   useEffect(() => {
-    setDeliveryPiles(
-      area,
+    const setPiles = (next: DeliveryPile[]) =>
+      useDelivery.setState((s) => ({ piles: { ...s.piles, [area]: next } }));
+    setPiles(
       piles.map(({ order, x, z }) => ({
         orderId: order.id,
         npcName: order.npcName,
@@ -123,7 +124,7 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
         z,
       })),
     );
-    return () => setDeliveryPiles(area, []);
+    return () => setPiles([]);
   }, [area, piles]);
 
   if (!frame || !delivery?.unlocked) return null;

@@ -178,4 +178,8 @@ export function gangExitGuide(cityWaypoint: boolean, layout: GangData["layout"] 
 }
 /** City journeys started in the kampung continue from the city arrival. */
 export const waypointAfterGang = <T extends string>(waypoint: T | null): T | null =>
-  waypoint?.startsWith("warung-debt-") || waypoint === SHOWROOM_WAYPOINT ? waypoint : null;
+  waypoint?.startsWith("warung-debt-") ||
+  waypoint === SHOWROOM_WAYPOINT ||
+  waypoint === "delivery-target"
+    ? waypoint
+    : null;

@@ -12,7 +12,7 @@ import {
   buildingBounds,
   contains,
 } from "../src/game/world/outdoor-layout.ts";
-import { DISTRICTS, EXPANSION_DESTINATIONS } from "../src/game/world/expansion-plan.ts";
+import { CITY_LAKE, DISTRICTS, EXPANSION_DESTINATIONS } from "../src/game/world/expansion-plan.ts";
 import {
   JAKARTA_BLOCKS,
   JAKARTA_ROAD_RECTS,
@@ -108,5 +108,26 @@ test("legacy scene stops retain the city gate fallback for rides created before 
     const stop = config.spots.find((s) => s.id === id);
     assert.equal(stop.scene, scene);
     assert.deepEqual([stop.x, stop.z], [x, z]);
+  }
+});
+
+test("every parcel customer waits outside, off the road and out of the lake", () => {
+  const { houses } = JSON.parse(
+    execFileSync(
+      "php",
+      [
+        "-r",
+        "function env($k,$v){return $v;} echo json_encode(require 'config/world-delivery.php');",
+      ],
+      { cwd: backend, encoding: "utf8" },
+    ),
+  );
+  for (const house of houses) {
+    assert.ok(
+      !BUILDING_LOTS.some((lot) => contains(buildingBounds(lot), house)),
+      `${house.key}: inside a building`,
+    );
+    assert.ok(!ROADS.some((road) => contains(road, house)), `${house.key}: on the road`);
+    assert.ok(!contains(CITY_LAKE.bounds, house), `${house.key}: in the lake`);
   }
 });

@@ -25,6 +25,7 @@ import { BUILDING_LOTS } from "@/game/world/outdoor-layout";
 import { PLACES } from "@/game/world/places";
 import { debtorSpot, PICKUP_SPOT } from "@/game/warung/model";
 import { useWarung } from "@/game/warung/store";
+import { deliveryStop, trackedSelfOrder } from "@/game/delivery/store";
 import { ojekTarget } from "@/game/ojek/store";
 import { USAHA_LOTS, usahaOpen } from "@/game/usaha/model";
 import { WARUNG_LOTS, lotFront } from "@/game/warung/lots";
@@ -443,18 +444,17 @@ export function mapDestination(id: string | null | undefined): MapDestination | 
     }
   }
   if (id === "delivery-target") {
-    const delivery = useWarung.getState().data?.delivery;
-    const target = delivery?.orders.find(
-      (o) => o.assignedSelf && (o.status === "DISPATCHED" || o.status === "IN_TRANSIT"),
-    );
-    if (target) {
+    const target = trackedSelfOrder();
+    const stop = target && deliveryStop(target);
+    if (target && stop) {
+      const carrying = target.status === "IN_TRANSIT";
       return {
         id: "delivery-target",
-        label: `📦 Antar ke ${target.npcName}`,
-        detail: `${target.addressLabel} (${target.area})`,
+        label: carrying ? `📦 Antar ke ${target.npcName}` : `📦 Ambil paket ${target.npcName}`,
+        detail: carrying ? `${target.addressLabel} (${target.area})` : "Di depan warungmu",
         icon: "truck",
-        position: target.pos,
-        marker: [target.pos[0], target.pos[2]],
+        position: stop.position,
+        marker: [stop.position[0], stop.position[2]],
       };
     }
   }

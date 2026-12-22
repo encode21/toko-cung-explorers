@@ -263,6 +263,7 @@ test("in the kampung a city waypoint guides to the halte; debtor and showroom ro
   assert.equal(model.gangExitGuide(true, undefined), null);
   assert.equal(model.waypointAfterGang("warung-debt-7"), "warung-debt-7");
   assert.equal(model.waypointAfterGang("venue-showroom"), "venue-showroom");
+  assert.equal(model.waypointAfterGang("delivery-target"), "delivery-target");
   assert.equal(model.waypointAfterGang("map-store"), null);
   assert.equal(model.waypointAfterGang(null), null);
 });
