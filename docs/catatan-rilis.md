@@ -7,6 +7,7 @@
 - Game-New: Panel Pengiriman menampilkan tiga kegiatan terdekat selama truk kulakan di jalan.
 - Game-New: Paspor punya stempel GBK, Ragunan, dan Pasar Cung.
 - Game-Fix: Membuka Paspor tidak lagi membuat halaman gagal dimuat.
+- Game-New: Sembilan level punya nama baru, dari Anak Tongkrongan sampai Legenda Cung.
 - Game-New: Kunjungan pertama ke tempat berstempel memberi Kas Rp5.000.
 - Game-New: Peta menandai tempat yang belum ada di Paspor dengan tanda tanya.
 - Game-New: Saat naik bus, kamu bisa membaca nama tempat yang sedang dilewati.
