@@ -271,6 +271,25 @@ try {
         window.game.setState({ playerPos: [-5254, 1, 4993] });
       });
       await shot("pin");
+      if (width > 900) {
+        // Desktop drivers see the camera key, can click it, and reach the driving guide.
+        const camera = page.locator('.vehicle-shortcut[data-vehicle-drive-action="camera"]');
+        await camera.click();
+        assert.equal(await camera.getAttribute("aria-pressed"), "true");
+        await shot("drive-desktop");
+        await page.keyboard.press("v");
+        assert.equal(await camera.getAttribute("aria-pressed"), "false");
+        await page.getByRole("button", { name: "Panduan kontrol berkendara" }).click();
+      } else {
+        assert.equal(await page.locator(".vehicle-shortcut").count(), 0);
+        await page.getByRole("button", { name: "Menu", exact: true }).click();
+        await shot("drive-menu");
+        await page.getByText("Panduan kontrol", { exact: true }).click();
+      }
+      assert.equal(await page.locator(".help-panel-list h3").first().innerText(), "Berkendara");
+      await shot("drive-guide");
+      await page.keyboard.press("Escape");
+      await page.locator(".help-panel").waitFor({ state: "hidden" });
       await page.locator(".adventure-race-clock").filter({ hasText: "Pit Car Meet" }).click();
       await page.locator("#meet-reason").waitFor();
       assert.ok(await page.getByText("Daftar mobil", { exact: true }).isDisabled());

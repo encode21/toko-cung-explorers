@@ -162,6 +162,17 @@ try {
       if (["take", "load", "board"].includes(expected)) await walkTo(point.position);
       else await page.evaluate((p) => window.obbyQA.place(p[0], 0.83, p[2]), point.position);
       await page.waitForTimeout(400);
+      // A scooter parked right beside the player must not take F away from the delivery.
+      const parked = await page.evaluate(async (root) => {
+        const { useMobility } = await import(`/@fs${root}src/game/mobility/store.ts`);
+        const { nearestParkedVehicle } = await import(`/@fs${root}src/game/vehicles/runtime.ts`);
+        const [x, y, z] = window.game.getState().playerPos;
+        const pose = { x: x + 0.1, y, z, yaw: 0, speed: 0 };
+        const pcx = { id: "qa-pcx", model: "scooter", color: "#fff", revision: 1, occupants: [] };
+        useMobility.setState({ vehicles: [{ ...pcx, pose }] });
+        return nearestParkedVehicle()?.id ?? null;
+      }, root);
+      assert.equal(parked, ["load", "place"].includes(expected) ? null : "qa-pcx");
       assert.equal(
         await page.evaluate(() => window.truck.context()?.label),
         { take: "Ambil", load: "Muat", board: "Kemudikan", unload: "Ambil", place: "Serahkan" }[
@@ -172,7 +183,24 @@ try {
       await page.keyboard.press("f");
       await page.waitForTimeout(200);
       assert.equal(await page.evaluate(() => window.truck.state().error), "");
+      await page.evaluate(async (root) => {
+        const { useMobility } = await import(`/@fs${root}src/game/mobility/store.ts`);
+        useMobility.setState({ vehicles: [] });
+      }, root);
     }
+    // A carried parcel can be dropped from Tugas aktif, and the job can be taken again.
+    await act("take");
+    const card = page.locator('[data-activity-id="mission"]');
+    await page.screenshot({ path: output + "/pill.png" });
+    await page.locator(".activity-quest-pill").click();
+    await card.getByRole("button", { name: "Batalkan", exact: true }).click();
+    await page.screenshot({ path: output + "/cancel.png" });
+    await page.getByRole("button", { name: "Ya, batalkan", exact: true }).click();
+    await page.waitForFunction(() => !window.truck.state().session.active);
+    await card.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => window.truck.context()?.label === "Terima Misi");
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => window.truck.state().session.active?.truck);
     for (let n = 0; n < 3; n++) {
       await act("take");
       await act("load");

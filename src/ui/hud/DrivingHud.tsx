@@ -34,12 +34,13 @@ import "./driving-hud.css";
 const directions = { straight: ArrowUp, left: CornerUpLeft, right: CornerUpRight, back: Undo2 };
 const links = [
   ["profile", "Profil"],
-  ["daily-missions", "Kerja Sambilan"],
+  ["daily-missions", "Misi"],
   ["delivery", "Pengiriman"],
   ["explore", "Jelajah"],
   ["daily-login", "Login Harian"],
   ["kulakan-book", "Buku Mbah"],
   ["beginner-guide", "Panduan Pemula"],
+  ["help", "Panduan kontrol"],
   ["settings", "Pengaturan"],
 ] as const;
 const distance = (m: number) =>

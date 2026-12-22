@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown, ChevronUp, Star } from "lucide-react";
 import { GameModal } from "@/ui/game-ui/GamePanel";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -9,6 +10,13 @@ import { KULI_DELIVERIES } from "@/game/easyjobs/model";
 import { cancelTownEvent, useTownEvents, type TownHost } from "@/game/town-events/store";
 import { eventOpen, focusedActivity, hh, townEventStep } from "@/game/town-events/model";
 import { trackActivity, useActivityFocus } from "@/game/town-events/focus";
+import { useMissions } from "@/game/missions/store";
+import { DEFINITIONS } from "@/game/missions/model";
+import { requestMission } from "@/game/missions/runtime";
+import { truckInstruction } from "@/game/missions/truck-model";
+import { trackDaily } from "@/game/daily/store";
+import { playerId } from "@/net/useWorldChannel";
+import { useMissionFocus } from "@/state/mission-focus";
 import { QuestTrackerButton, QuestTrackerCard } from "./QuestTrackerCard";
 import "./activity-quest-cards.css";
 
@@ -24,10 +32,22 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
   const waypoint = useGame((s) => s.waypoint);
   const sheet = useHud((s) => s.sheet);
   const talking = useNpcConversation();
+  const [listed, setListed] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const focus = focusedActivity(events, !!kuli, selected);
+  const delivery = useMissions((s) => s.session.active);
+  const deliveryBusy = useMissions((s) => s.pending);
+  const deliveryError = useMissions((s) => s.error);
+  const deliveryFocused = useMissionFocus((s) => s.source === "mission");
+  // Drivers get off the truck first; its own HUD explains the controls.
+  const mission =
+    delivery?.truck && delivery.truck.driver !== playerId && delivery.expiresAt > Date.now()
+      ? delivery
+      : null;
+  const activity = focusedActivity(events, !!kuli, selected);
+  const focus =
+    mission && deliveryFocused && (selected === "mission" || !activity) ? "mission" : activity;
   const cards = events
     .filter((e) => e.status === "active")
     .map((e) => ({
@@ -51,15 +71,47 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
       max: KULI_DELIVERIES,
       detail: `Sisa ${seconds} detik · hitung mundur tetap berjalan`,
     });
+  if (mission)
+    cards.push({
+      id: "mission",
+      title: DEFINITIONS[mission.type].title,
+      label: "Pengiriman",
+      step: truckInstruction(mission),
+      value: mission.progress,
+      max: DEFINITIONS[mission.type].target,
+      detail: "Muat tiga paket ke truk, lalu antar ke gudang belakang",
+    });
   const cancelled = cards.find((c) => c.id === confirm);
   cards.sort((a, b) => Number(b.id === focus) - Number(a.id === focus));
-  const busy = eventBusy || jobBusy;
-  if (!cards.length || overlay !== "none" || sheet || talking) return null;
+  const busy = eventBusy || jobBusy || deliveryBusy;
+  const top = cards[0];
+  if (!top || overlay !== "none" || sheet || talking) return null;
   return (
     <>
       <aside className="activity-quest-cards" aria-label="Tugas aktif">
-        <strong className="activity-quest-heading">Tugas aktif · {cards.length}</strong>
-        {cards.map((card) => {
+        <button
+          type="button"
+          className="activity-quest-pill"
+          data-hud-control
+          aria-expanded={listed}
+          aria-label={`Tugas aktif: ${cards.length}. ${top.title}, ${top.step}`}
+          onClick={() => {
+            setListed(!listed);
+            setExpanded(listed ? null : top.id);
+          }}
+        >
+          <Star aria-hidden fill="currentColor" strokeWidth={0} />
+          <span>{listed ? `Tugas aktif · ${cards.length}` : top.step}</span>
+          {/* Delivery steps already carry their own count. */}
+          {!listed && top.id !== "mission" && (
+            <small>
+              {top.value}/{top.max}
+            </small>
+          )}
+          {!listed && cards.length > 1 && <small>+{cards.length - 1}</small>}
+          {listed ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+        </button>
+        {(listed ? cards : []).map((card) => {
           const tracked = card.id === focus && !muted && !waypoint;
           const open = expanded === card.id;
           return (
@@ -74,13 +126,19 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
               onToggle={() => setExpanded(open ? null : card.id)}
               toggleLabel={`Detail ${card.title}`}
               progress={{ value: card.value, max: card.max, label: card.title }}
+              error={card.id === "mission" ? deliveryError : undefined}
               footer={
                 open && (
                   <>
                     <QuestTrackerButton
                       aria-pressed={tracked}
                       onClick={() => {
+                        if (card.id === "mission") {
+                          trackDaily(null);
+                          useMissionFocus.setState({ source: "mission" });
+                        }
                         trackActivity(card.id);
+                        setListed(false);
                         setExpanded(null);
                       }}
                     >
@@ -126,6 +184,12 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
                 variant="danger"
                 disabled={busy}
                 onClick={async () => {
+                  if (cancelled.id === "mission") {
+                    // The world host answers later; the card disappears or shows its error.
+                    requestMission("cancel");
+                    setConfirm(null);
+                    return;
+                  }
                   const ok =
                     cancelled.id === "kuli"
                       ? await cancelKuli()
@@ -142,7 +206,11 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
           <p>
             <strong>{cancelled.title}</strong>
           </p>
-          <p>Progres tugas ini dihapus. Energi yang terpakai tidak dikembalikan.</p>
+          <p>
+            {cancelled.id === "mission"
+              ? "Paket yang kamu bawa dilepas dan progres pengiriman dihapus."
+              : "Progres tugas ini dihapus. Energi yang terpakai tidak dikembalikan."}
+          </p>
           {cancelled.id === "kuli" && (
             <p>Upah yang sudah diterima tetap tersimpan. Jeda kerja kuli tetap berlaku.</p>
           )}

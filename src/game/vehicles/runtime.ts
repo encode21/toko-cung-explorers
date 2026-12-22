@@ -17,6 +17,7 @@ import { VEHICLE_IDS } from "../traffic/fleet";
 import { npcKnocks, trafficVehicles } from "../traffic/traffic-runtime";
 import { followVehicleGang, useGang } from "@/game/gang/store";
 import { useTruckRoom } from "../missions/truck-state";
+import { useMissions } from "../missions/store";
 import { VEHICLE_DEFINITIONS, type SeatMotion } from "./definitions";
 import { create } from "zustand";
 import {
@@ -798,6 +799,9 @@ export function vehicleBoardingWalkSpeed(
 }
 export function nearestParkedVehicle() {
   const state = useMobility.getState();
+  const mission = useMissions.getState().session.active;
+  // Hands are full with a delivery parcel.
+  if (mission?.carrying && mission.expiresAt > Date.now()) return undefined;
   if (
     !mobilityAvailable() ||
     ownVehicle() ||

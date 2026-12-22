@@ -1,26 +1,69 @@
+/* Docked in the top bar beside the weather and minimap; the list drops down from the pill. */
 .activity-quest-cards {
   position: absolute;
-  top: 94px;
-  right: calc(var(--game-edge-right, 12px) + 84px);
-  width: min(300px, 42vw);
-  max-height: calc(100% - 228px);
+  top: 9px;
+  right: calc(var(--game-edge-right, 12px) + 140px);
+  width: min(300px, 32vw);
+  max-height: calc(100% - 140px);
   display: grid;
   gap: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  pointer-events: auto;
+  pointer-events: none;
   padding: 3px;
 }
-.activity-quest-heading {
+/* Those places fill the top bar with their own controls, so the pill sits underneath. */
+.mmo-hud:has(.drive-ui, .mmo-map-controls[data-home], .mmo-utilities > :not(.mmo-map-controls))
+  .activity-quest-cards {
+  top: 86px;
+  right: var(--game-edge-right, 12px);
+}
+/* Only the opened list covers the touch driving buttons (z-index 26). */
+.activity-quest-cards:has(> .activity-quest-pill[aria-expanded="true"]) {
+  z-index: 27;
+}
+.activity-quest-pill {
   position: sticky;
   top: 0;
   z-index: 1;
-  justify-self: start;
-  padding: 3px 10px;
-  border-radius: 12px;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 2px solid #fffdf6;
+  border-radius: 22px;
   background: #fbf4e9;
   color: #79584d;
+  box-shadow: 0 3px 8px #4d382526;
+  font-size: 13px;
+  font-weight: 800;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.activity-quest-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-quest-pill > small {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #ffe1a3;
+  color: #895716;
   font-size: 11px;
+}
+.activity-quest-pill > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.activity-quest-pill > svg:first-child {
+  color: #ffa415;
 }
 .activity-quest-cards .quest-tracker {
   position: static;
@@ -38,9 +81,8 @@
 }
 @media (max-height: 500px) {
   .activity-quest-cards {
-    top: 80px;
-    right: calc(var(--game-edge-right, 12px) + 68px);
-    max-height: calc(100% - 185px);
+    top: 5px;
+    max-height: calc(100% - 95px);
   }
   .activity-quest-cards .quest-tracker-details {
     margin-top: 6px;

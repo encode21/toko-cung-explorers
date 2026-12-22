@@ -28,6 +28,7 @@ import { PhoneAppScreen, PhonePanel } from "./PhonePanel";
 import { HomeComputerPanel } from "./HomeComputerPanel";
 import { HomeGamePanel } from "./HomeGamePanel";
 import { MissionsPanel } from "./MissionsPanel";
+import { ActivityJournal } from "./ActivityJournal";
 import { CalendarApp } from "./CalendarApp";
 import { WeatherForecastPanel } from "./WeatherForecastPanel";
 import { OjekPanel } from "./OjekPanel";
@@ -121,7 +122,7 @@ export function HudSheetHost() {
         bodyClassName={sheet === "quests" ? "game-scroll-flush activity-journal-body" : ""}
         onClose={() => setSheet(null)}
       >
-        <>{sheet === "quests" ? <MissionsPanel tab="story" /> : <FishingSettings />}</>
+        <>{sheet === "quests" ? <ActivityJournal /> : <FishingSettings />}</>
       </GameModal>
     );
   if (sheet === "inventory")

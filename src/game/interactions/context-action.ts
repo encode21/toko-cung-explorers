@@ -547,7 +547,11 @@ export function contextActions(): ContextAction[] {
                   : "Selidiki",
           a.label,
           a.position,
-          useMissionFocus.getState().source === "mission" ? 1 : 2,
+          // Standing on the step must beat a vehicle parked beside it, unless other work is tracked.
+          !m.session.active?.carrying &&
+            ["daily", "quest"].includes(useMissionFocus.getState().source ?? "")
+            ? 2
+            : 0,
           m.pending,
           () => {
             useMissionFocus.setState({ source: "mission" });

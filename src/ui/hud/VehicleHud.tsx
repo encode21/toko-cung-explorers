@@ -4,7 +4,16 @@ import { vehiclePerformance } from "@/game/vehicles/performance";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
 import { useHud } from "@/state/hud-store";
-import { Camera, Car, Motorbike, Flame, KeyRound, Megaphone, SwitchCamera } from "lucide-react";
+import {
+  Camera,
+  Car,
+  Motorbike,
+  Flame,
+  Keyboard,
+  KeyRound,
+  Megaphone,
+  SwitchCamera,
+} from "lucide-react";
 import { useMobility } from "@/game/mobility/store";
 import { useCarControls } from "@/game/vehicles/car-controls";
 import { DrivePedals, CarWheel, IgnitionKey, SteeringButtons } from "./CarControls";
@@ -199,6 +208,36 @@ function VehicleDriveControls({
   if (!touch && driver) {
     return (
       <div className="vehicle-instruments">
+        {/* mousedown keeps focus off the buttons, so Space stays the brake. */}
+        <div
+          className="vehicle-shortcuts"
+          data-hud-control
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {cabinAvailable && (
+            <button
+              type="button"
+              className="vehicle-shortcut"
+              data-vehicle-drive-action="camera"
+              aria-label={cameraLabel}
+              aria-pressed={inCabin}
+              aria-keyshortcuts="V"
+              onClick={() => toggleCabinCamera(vehicle)}
+            >
+              <kbd>V</kbd>
+              {inCabin ? "Kamera luar" : "Kamera pengemudi"}
+            </button>
+          )}
+          <button
+            type="button"
+            className="vehicle-shortcut"
+            aria-label="Panduan kontrol berkendara"
+            onClick={() => useHud.getState().setSheet("help")}
+          >
+            <Keyboard aria-hidden />
+            Kontrol
+          </button>
+        </div>
         {gauge}
         {(sport || (car && !running)) && (
           <span className="vehicle-indicator" data-state={car && !running ? "off" : boostState}>

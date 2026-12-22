@@ -122,6 +122,8 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
     const localToGang = waypoint.startsWith("prolog-home-") || waypoint === "prolog-ojek";
     return inGang && !localToGang ? gangExitGuide(!!target, gangLayout) : target;
   }
+  if (selected === "mission" && focus === "mission" && optionalTarget && !waypoint && !inGang)
+    return optionalTarget;
   if (kuli && activity === "kuli") {
     if (inGang) return gangExitGuide(true, gangLayout);
     return {

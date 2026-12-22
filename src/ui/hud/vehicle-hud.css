@@ -88,6 +88,45 @@
   gap: 6px;
   pointer-events: none;
 }
+.vehicle-shortcuts {
+  display: flex;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 8px;
+}
+.vehicle-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #fffef5;
+  color: #5c4338;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.vehicle-shortcut:hover {
+  background: #fff0ce;
+}
+.vehicle-shortcut kbd {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #ffc653;
+  box-shadow: 0 2px 0 #c98a1e;
+  font: inherit;
+}
+.vehicle-shortcut svg {
+  width: 20px;
+  height: 20px;
+}
 .vehicle-indicator {
   color: #fffef5;
   background: #153746dc;

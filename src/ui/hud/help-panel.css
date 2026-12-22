@@ -113,7 +113,22 @@
   padding: 12px 14px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.help-panel-list ul {
+  margin: 0;
+  padding: 0;
   list-style: none;
+}
+
+.help-panel-list h3 {
+  margin: 4px 4px 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.help-panel-list section + section {
+  margin-top: 16px;
 }
 
 .help-panel-item {

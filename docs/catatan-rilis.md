@@ -2,6 +2,23 @@
 
 ## 22 Desember 2026
 
+### Tugas dan pengiriman
+
+- Game-New: Misi pengiriman kini tampil di Tugas aktif dan bisa dilacak atau dibatalkan kapan saja.
+- Game-Fix: Kerja Sambilan di Handphone kembali menampilkan daftar pekerjaanmu, tidak lagi sama dengan Misi.
+- Game-Fix: Tugas aktif kini berupa kapsul ringkas di samping cuaca dan peta.
+- Game-Fix: Teks tombol Batalkan dan Lanjutkan pada kartu tugas kini terbaca jelas.
+
+Ketuk kapsul tugas di kanan atas, lalu pilih Lacak atau Batalkan. Membatalkan melepas paket yang kamu bawa dan menghapus progresnya. Jika sedang menyetir truk, turun dulu. Misi harian dan mingguan ada di menu Misi.
+
+### Kontrol berkendara
+
+- Game-New: Di komputer, tombol Kamera pengemudi dan Kontrol kini tampil di atas speedometer.
+- Game-Fix: Panduan kontrol kini memisahkan berkendara dan jalan kaki, sesuai keyboard atau layar sentuh.
+- Game-Fix: Tombol Muat dan Ambil paket tidak lagi tertimpa Naik motor saat misi pengiriman.
+
+Naik kendaraanmu, lalu tekan V atau klik Kamera pengemudi untuk melihat dari kursi sopir. Klik Kontrol untuk membaca semua tombol berkendara. Di HP, buka Panduan kontrol dari Menu. Selama membawa paket, kamu tidak bisa naik kendaraan lain.
+
 ### Pencapaian dan hadiah level
 
 - Game-New: Tab Pencapaian di Profil kini merangkum stempel Paspor, hadiah level, dan peringkatmu.

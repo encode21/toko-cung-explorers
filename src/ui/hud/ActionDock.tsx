@@ -23,7 +23,7 @@ const GUIDE_TOOLTIP_DURATION_MS = 6000;
 
 const MENUS = {
   left: [
-    { id: "daily-missions", label: "Kerja Sambilan" },
+    { id: "daily-missions", label: "Misi" },
     { id: "beginner-guide", label: "Panduan Pemula" },
     { id: "kulakan-book", label: "Buku Mbah" },
   ],

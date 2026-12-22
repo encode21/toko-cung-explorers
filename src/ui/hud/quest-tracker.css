@@ -254,13 +254,13 @@
 .quest-tracker .quest-tracker-button--secondary {
   border-color: #e3d4bf;
   background: #f2e7db;
-  color: #79584d;
+  color: #79584d !important;
 }
 
 .quest-tracker .quest-tracker-button--danger {
   border-color: #efccb8;
   background: #fbe4d8;
-  color: #98573a;
+  color: #98573a !important;
 }
 
 .quest-tracker .quest-tracker-button:hover:not(:disabled) {
