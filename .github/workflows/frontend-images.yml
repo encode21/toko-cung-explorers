@@ -71,8 +71,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:realtime-$GITHUB_SHA"
+          # ghcr.io sometimes rejects a finished upload with "unknown blob"; pushing again succeeds.
+          push() {
+            for attempt in 1 2 3; do
+              docker push "$1" && return
+              echo "::warning::Push $attempt of $1 failed"
+              sleep $((attempt * 5))
+            done
+            return 1
+          }
+          push "$IMAGE:$GITHUB_SHA"
+          push "$IMAGE:realtime-$GITHUB_SHA"
           docker image inspect --format '{{index .RepoDigests 0}}' \
             "$IMAGE:$GITHUB_SHA" "$IMAGE:realtime-$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
@@ -81,6 +90,6 @@ jobs:
           if [[ "$head_sha" == "$GITHUB_SHA" ]]; then
             docker tag "$IMAGE:realtime-$GITHUB_SHA" "$IMAGE:realtime-main"
             docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:main"
-            docker push "$IMAGE:realtime-main"
-            docker push "$IMAGE:main"
+            push "$IMAGE:realtime-main"
+            push "$IMAGE:main"
           fi
