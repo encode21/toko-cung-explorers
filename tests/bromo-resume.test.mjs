@@ -231,8 +231,9 @@ test("landing at a checkpoint keeps clear of tour jeeps and motorway traffic", a
   for (const [id, [, ...p]] of Object.entries(model.checkpoints)) {
     const safe = besideRoad(p);
     assert(model.walkingCheckpoint(safe), id);
-    // Half a jeep and a person.
-    assert(gap(safe[0], safe[2]) > 1.6, `${id} ${gap(safe[0], safe[2])}`);
+    // More than half a jeep and a person; the mountain road to Jemplang has room for more.
+    const room = p[2] < 2300 && p[2] > -1740 && p[0] < -8000 ? 3 : 1.6;
+    assert(gap(safe[0], safe[2]) > room, `${id} ${gap(safe[0], safe[2])}`);
     assert(Math.hypot(safe[0] - p[0], safe[2] - p[2]) < 16, id);
   }
   const raptor = { model: "cung-raptor", personal: true };

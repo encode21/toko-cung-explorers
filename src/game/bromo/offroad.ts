@@ -68,8 +68,9 @@ function closestLane(x: number, z: number) {
   return best;
 }
 
-// Tour jeeps reach 2.75 m from the centre line. Motorway traffic uses more, up to its rail at 9.4 m.
-const verge = (z: number, gap: number) => (z > 2300 ? 8.7 : gap);
+/** Metres from the centre line where a person is clear of traffic but inside the rail:
+ * at 9.4 m on the motorway, 5.9 m from Pakis up to Jemplang and 4.65 m at Cemoro Lawang. */
+const verge = (x: number, z: number) => (z > 2300 ? 8.7 : z > -1740 && x < -8000 ? 5.2 : 4.2);
 const flat = (x: number, z: number) =>
   Math.hypot(terrain(x - 2, z) - terrain(x + 2, z), terrain(x, z - 2) - terrain(x, z + 2)) < 1.6;
 
@@ -83,7 +84,7 @@ function verges(x: number, z: number, dx: number, dz: number, gap: number) {
 /** Someone landing on foot stands beside the road, never in front of a tour jeep. */
 export function besideRoad(p: readonly [number, number, number]): [number, number, number] {
   const [x, y, z] = p;
-  const gap = verge(z, 4.2);
+  const gap = verge(x, z);
   const lane = closestLane(x, z);
   if (atPost(x, z) || lane.d >= gap - 0.6) return [x, y, z];
   for (const along of [0, 6, -6, 12, -12])
