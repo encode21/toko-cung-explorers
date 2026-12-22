@@ -60,7 +60,7 @@ type Level = {
   kas: number;
   claimed: boolean;
 };
-type Book = {
+export type Book = {
   level: number;
   xp: number;
   equipped: string | null;

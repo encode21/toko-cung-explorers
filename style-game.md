@@ -350,6 +350,7 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 - Di **Edit profil**, ketuk foto untuk membuka dialog **Foto profil** dengan lebar yang sama seperti modal Edit profil. Pilihan mencakup foto sendiri, avatar game dan lima potret yang dirender dari karakter Toko Cung World. Gunakan thumbnail bundar dengan penanda terpilih, pratinjau di sebelah kanan (di bawah pilihan pada layar sempit), serta tombol **Terapkan** langsung di bawah pratinjau. Terapkan menyimpan foto saja dan mengembalikan fokus ke foto di Edit profil. Perubahan nama, username, bio, dan peran mengikuti tombol Simpan profil.
 - Badge peran berwarna kontras di kanan nama; boleh wrap pada ruang sempit. Badge level kecil dan proporsional, tidak menutupi avatar/nama.
 - Point memakai SVG koin bersama; misi memakai bintang filled. Tab Koleksi sudah tidak dipakai.
+- Tab **Pencapaian** merangkum pintasan Hadiah level dan Paspor Petualangan, stempel terkumpul, lalu peringkat. Angka merah hanya menghitung hadiah level yang siap diklaim, di tab dan tombol Hadiah level.
 - Tampilkan data yang benar-benar tersedia. Jangan menambahkan hitungan teman, likes, rumah, atau status dummy agar menyerupai referensi.
 
 ### Penampilan dan toko

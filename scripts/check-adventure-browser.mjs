@@ -218,6 +218,22 @@ try {
       await page.getByText("Diklaim", { exact: true }).nth(2).waitFor();
       await page.keyboard.press("Escape");
       await page.locator(".adventure-level-list").waitFor({ state: "hidden" });
+      // Profile recap: one level left to claim, seven stamps, both one tap away.
+      await page.evaluate(() => window.hud.getState().setSheet("profile"));
+      const recapTab = page.locator(".profile-navigation button").nth(1);
+      await recapTab.locator(".profile-claimable").filter({ hasText: "1" }).waitFor();
+      await shot("profile-home");
+      await recapTab.click();
+      await page.getByText("7 / 14 stempel terkumpul", { exact: true }).waitFor();
+      assert.equal(await page.locator(".profile-achievements article").count(), 7);
+      await shot("profile-recap");
+      await page.locator(".profile-achievements .profile-channel").nth(1).click();
+      await page.locator(".adventure-stamps").waitFor();
+      await page.evaluate(() => window.hud.getState().setSheet("profile"));
+      await page.locator(".profile-level-rewards").click();
+      await page.locator(".adventure-level-list").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".adventure-level-list").waitFor({ state: "hidden" });
       await page.evaluate(() => {
         window.mobility.setState({ vehicles: [], race: null });
         window.hud.getState().setSheet("phone");

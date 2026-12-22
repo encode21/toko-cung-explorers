@@ -1,15 +1,17 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Camera, House, Pencil, Radio, Shirt, Star, Trophy } from "lucide-react";
+import { Award, Camera, Gift, House, Pencil, Radio, Shirt, Star, Trophy } from "lucide-react";
 import { useGameCore } from "@/game/core/store";
 import { DAILY_POINT_CAP, nextLevel } from "@/game/core/types";
 import { useProfile, type PlayerProfile } from "@/identity/profile-store";
 import { ROLES, roleById } from "@/identity/roles";
 import { leaveChannel, useChannels } from "@/net/channel-store";
+import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { AdventureSkeleton } from "@/ui/adventure/ActionButton";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
+import type { Book } from "@/ui/hud/adventure/Passport";
 import { AvatarPortrait } from "./AvatarPortrait";
 import { CharacterDesigner } from "./CharacterDesigner";
 import { ProfilePhotoPicker, ProfilePhotoPortrait } from "./ProfilePhotoPicker";
@@ -158,9 +160,24 @@ export function ProfilePanel() {
   const [mode, setMode] = useState<"profile" | "designer">("profile");
   const [tab, setTab] = useState<"home" | "achievements">("home");
   const [editing, setEditing] = useState(false);
+  const account = profile?.id;
+  const [book, setBook] = useState<Book | null>(null);
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (!account) return;
+    let current = true;
+    setBook(null);
+    // On failure the shortcuts stay; the Paspor panel itself shows the error and a retry.
+    worldRequest<Book>("adventure", { action: "read" }).then(
+      (result) => current && setBook(result),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [account]);
 
   if (!profile)
     return (
@@ -187,6 +204,8 @@ export function ProfilePanel() {
   const level = snapshot?.profile.level ?? profile.level;
   const next = snapshot ? nextLevel(snapshot) : null;
   const achievements = snapshot?.profile.principal_achievements ?? [];
+  const stamps = book?.stamps.filter((s) => s.count >= s.target) ?? [];
+  const claimable = book?.levels.filter((l) => l.level <= book.level && !l.claimed).length ?? 0;
   const joined = new Date(profile.joinedAt);
   return (
     <div className="player-profile">
@@ -262,6 +281,11 @@ export function ProfilePanel() {
           >
             <Trophy aria-hidden />
             Pencapaian
+            {claimable > 0 && (
+              <span className="profile-claimable" aria-label={`${claimable} hadiah siap diklaim`}>
+                {claimable}
+              </span>
+            )}
           </button>
         </nav>
         <div className="profile-details-scroll">
@@ -278,6 +302,7 @@ export function ProfilePanel() {
                 </span>
                 <GameButton className="profile-level-rewards" onClick={() => setSheet("levels")}>
                   <Trophy size={16} aria-hidden /> Hadiah level
+                  {claimable > 0 && <span className="profile-claimable">{claimable}</span>}
                 </GameButton>
                 <p>{profile.adventureBadge || "Petualanganmu"}</p>
                 <h3>{snapshot?.profile.title || profile.title || role.name}</h3>
@@ -350,28 +375,59 @@ export function ProfilePanel() {
             </>
           ) : (
             <section className="profile-achievements" aria-label="Pencapaian pemain">
-              <h3>Pencapaian {snapshot ? `(${achievements.length})` : ""}</h3>
-              {achievements.length ? (
-                achievements.map((a) => (
-                  <article key={`${a.period}-${a.category}`}>
-                    <Trophy aria-hidden />
-                    <div>
-                      <strong>{a.badge}</strong>
-                      <p>
-                        Peringkat #{a.rank} · {a.period}
-                      </p>
-                    </div>
-                  </article>
-                ))
-              ) : (
+              <button type="button" className="profile-channel" onClick={() => setSheet("levels")}>
+                <Gift aria-hidden />
+                <span>
+                  <strong>Hadiah level</strong>
+                  <small>
+                    {claimable > 0
+                      ? `${claimable} hadiah siap diklaim`
+                      : "Lihat hadiah Kas tiap level"}
+                  </small>
+                </span>
+                <span>{claimable > 0 ? "Klaim ›" : "Lihat ›"}</span>
+              </button>
+              <button
+                type="button"
+                className="profile-channel"
+                onClick={() => setSheet("passport")}
+              >
+                <Award aria-hidden />
+                <span>
+                  <strong>Paspor Petualangan</strong>
+                  <small>
+                    {book
+                      ? `${stamps.length} / ${book.stamps.length} stempel terkumpul`
+                      : "Lihat koleksi stempel"}
+                  </small>
+                </span>
+                <span>Lihat ›</span>
+              </button>
+              {stamps.map((s) => (
+                <article key={s.code}>
+                  <Award aria-hidden />
+                  <div>
+                    <strong>{s.badge}</strong>
+                    <p>Stempel {s.name}</p>
+                  </div>
+                </article>
+              ))}
+              {achievements.map((a) => (
+                <article key={`${a.period}-${a.category}`}>
+                  <Trophy aria-hidden />
+                  <div>
+                    <strong>{a.badge}</strong>
+                    <p>
+                      Peringkat #{a.rank} · {a.period}
+                    </p>
+                  </div>
+                </article>
+              ))}
+              {book && !stamps.length && !achievements.length && (
                 <div className="profile-empty">
                   <Trophy aria-hidden />
-                  <p>{snapshot ? "Belum ada pencapaian." : "Pencapaian belum terhubung."}</p>
-                  <span>
-                    {snapshot
-                      ? "Ikuti misi dan event untuk meraih pencapaianmu."
-                      : "Data akan muncul setelah terhubung."}
-                  </span>
+                  <p>Belum ada pencapaian.</p>
+                  <span>Kunjungi tempat baru untuk mengisi stempel pertamamu.</span>
                 </div>
               )}
             </section>

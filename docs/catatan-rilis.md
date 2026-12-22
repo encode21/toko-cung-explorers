@@ -2,6 +2,14 @@
 
 ## 22 Desember 2026
 
+### Pencapaian dan hadiah level
+
+- Game-New: Tab Pencapaian di Profil kini merangkum stempel Paspor, hadiah level, dan peringkatmu.
+- Game-Fix: Hadiah level lebih mudah ditemukan, lengkap dengan jumlah hadiah yang siap diklaim.
+- Game-Fix: Tombol Hadiah level di Profil kini bisa diketuk di seluruh bagiannya.
+
+Buka Profil lalu pilih Pencapaian. Ketuk Hadiah level untuk mengambil Kas dari level yang sudah tercapai, atau Paspor Petualangan untuk melihat semua stempel. Angka merah menunjukkan jumlah hadiah yang belum diambil.
+
 ### Jalan-jalan sambil nunggu
 
 - Game-New: Panel Pengiriman menampilkan tiga kegiatan terdekat selama truk kulakan di jalan.
