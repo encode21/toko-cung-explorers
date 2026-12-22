@@ -87,7 +87,8 @@ Kill switch: `WORLD_WARUNG_ENABLED=false` → 503.
   botol minyak, mi, telur, karung beras, gula, toples). Posisi rak tetap ketika stok habis; label menjadi **HABIS**.
   Pemilik/pekerja melihat pelanggan dari belakang meja dengan kamera tetap. Pengunjung memakai kamera jelajah.
   Jalan dan fasad ruko di seberang membingkai pandangan dari meja tanpa menampilkan seluruh scene kota.
-- **Gambar produk**: ilustrasi SVG per barang (`ProductArt`) dipakai di Kulakan, Harga, Belanja, mini-game, dan info stok.
+- **Gambar produk**: render 3D per barang (`ProductArt`, `src/assets/warung-products/*.webp`) dipakai di Kulakan, Harga, Belanja, mini-game, dan info stok.
+  Sumbernya `art/world/warung_labels.py` (label kemasan) dan `art/world/warung_products.py` (model Blender); perintah render ada di awal berkas kedua.
 - **Pembeli NPC terlihat**: saat pemilik (atau pekerja part-time) berjaga, pembeli datang tiap 6–12 detik dari pintu,
   berjalan ke etalase, menunggu 25 detik → tombol **Layani** → mini-game ambil barang dari rak (isi kresek). Pembeli
   bersifat lokal per pemain; transaksi tetap divalidasi server.

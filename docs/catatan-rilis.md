@@ -9,6 +9,12 @@
 
 Promo berlaku 24 Desember 2026 sampai 6 Januari 2027 WIB, sekali untuk tiap pemain. Hadiahnya 100 ribu, 200 ribu, 300 ribu, lalu 500 ribu tiga kali, dan 1 juta. Klaim sekali sehari dan tidak harus berurutan, asalkan masih dalam masa promo. Kalau belum punya warung, hadiah masuk ke tabungan modal dan otomatis menjadi Kas usaha saat kamu membuka warung. Setelah klaim ketujuh atau promo berakhir, Login Harian kembali ke hadiah biasa. Semua kas ini uang permainan, bukan rupiah asli.
 
+### Gambar barang Warungku
+
+- Game-Fix: Gambar 11 barang di Warungku kini tampak seperti kemasan aslinya, jadi lebih cepat dikenali saat melayani pembeli.
+
+Mi, kopi, teh, air, kerupuk, telur, gula, minyak, beras, sabun, dan es krim punya bentuk dan warna yang mudah dibedakan. Gambar baru tampil di pesanan pembeli, rak ambil barang, stok, harga, dan tempat kulakan. Harga dan stokmu tidak berubah.
+
 ## 23 Desember 2026
 
 ### Sakelar lampu per ruangan
