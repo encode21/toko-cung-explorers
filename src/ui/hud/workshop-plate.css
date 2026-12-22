@@ -1,0 +1,161 @@
+.workshop-plate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(8px, 2vh, 18px);
+  color: var(--garasi-ink);
+}
+.workshop-plate .workshop-setting {
+  color: inherit;
+}
+.workshop-ev {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: #dfedff;
+  color: #06529f;
+  font-weight: 800;
+  font-size: 12px;
+}
+.plate-field label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 13px;
+  border: 2px solid var(--garasi-line);
+  border-radius: 14px;
+  background: white;
+}
+.plate-field label:focus-within {
+  border-color: var(--teal);
+}
+.plate-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  font-size: 19px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.plate-field input::placeholder {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: normal;
+  color: var(--garasi-muted);
+}
+.plate-field :is(span, p) {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--garasi-muted);
+}
+.plate-field p {
+  padding: 5px 2px 0;
+}
+.plate-themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.plate-themes button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  min-height: 44px;
+  padding: 10px 8px 7px;
+  gap: 5px;
+  border: 2px solid transparent;
+  border-radius: 15px;
+  background: #f2e7db;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.plate-themes button[aria-pressed="true"] {
+  color: var(--teal);
+  border-color: #167489;
+  background: #e0f5f5;
+}
+.plate-themes canvas {
+  width: 100%;
+  min-width: 0;
+  max-width: 158px;
+  height: auto;
+  filter: drop-shadow(0 2px 1px #28191230);
+}
+.plate-themes span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+@media (max-height: 650px) {
+  .plate-themes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .plate-themes button {
+    gap: 3px;
+    padding: 5px;
+    font-size: 11px;
+    border-radius: 11px;
+  }
+  .plate-themes canvas {
+    max-width: 106px;
+  }
+}
+@media (max-height: 500px) {
+  .workshop-plate {
+    gap: 6px;
+  }
+  .workshop-ev {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+  .plate-field input {
+    height: 40px;
+    font-size: 16px;
+  }
+  .plate-field p {
+    padding-top: 2px;
+    font-size: 11px;
+  }
+  .plate-themes button {
+    padding: 4px 3px;
+    font-size: 10px;
+  }
+}
+@media (max-height: 360px) {
+  .workshop-plate {
+    gap: 4px;
+  }
+  .plate-themes button {
+    padding-block: 2px;
+    gap: 1px;
+  }
+  .plate-themes canvas {
+    max-width: 68px;
+  }
+}
+/* The world follows visualViewport even when the keyboard leaves media queries unchanged. */
+.workshop-screen:has(.workshop-plate) {
+  container: plate-editor / size;
+}
+@container plate-editor (max-height: 280px) {
+  .workshop-plate:has(input:focus) :is(.workshop-setting, .plate-themes, p) {
+    display: none;
+  }
+  .workshop-screen .garasi-panel[data-mode="plate"]:has(input:focus) {
+    grid-template-rows: 0 0 minmax(0, 1fr) auto;
+  }
+  .workshop-screen .garasi-panel[data-mode="plate"]:has(input:focus) .workshop-header {
+    visibility: hidden;
+  }
+}

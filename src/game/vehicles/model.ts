@@ -70,6 +70,7 @@ export interface RideVehicle {
   /** Owner-only. Null means stock paint, absent means paint service unavailable. */
   paintId?: string | null;
   paintFinishSupported?: boolean;
+  plateSupported?: boolean;
   /** Server-owned protection for this vehicle. Only its owner receives a quote. */
   armor?: boolean;
   armorPrice?: number;

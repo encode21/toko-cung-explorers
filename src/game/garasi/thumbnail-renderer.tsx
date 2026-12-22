@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  BoxGeometry,
 } from "three";
 import { OptionalAsset } from "../engine/OptionalAsset";
 import type { VehicleAppearance } from "../vehicles/thumbnails";
@@ -29,6 +30,7 @@ extend({
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  BoxGeometry,
 });
 
 async function createStudio() {

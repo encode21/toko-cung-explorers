@@ -1,0 +1,213 @@
+diff --git a/app/Services/World/WorldMobility.php b/app/Services/World/WorldMobility.php
+index afa7e19..522cff6 100644
+--- a/app/Services/World/WorldMobility.php
++++ b/app/Services/World/WorldMobility.php
+@@ -26,7 +26,7 @@ class WorldMobility
+             'bromoGrounded'=>'sometimes|boolean',
+             'target'=>'required_if:action,request,vehicle-invite|uuid',
+             'vehicleId'=>'required_if:action,vehicle-park-home,vehicle-mount,vehicle-invite,vehicle-accept,vehicle-decline,vehicle-repair,vehicle-armor,vehicle-paint,vehicle-tune|uuid',
+-            'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes,bodyKit,paintFinish',
++            'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes,bodyKit,paintFinish,plateText,plateTheme',
+             'armorFee'=>'required_if:action,vehicle-armor|integer|min:1',
+             'paintFinish'=>'required_with:previousPaintFinish|string|in:glossy,doff',
+             'previousPaintFinish'=>'required_with:paintFinish|string|in:glossy,doff',
+diff --git a/app/Services/World/WorldWorkshop.php b/app/Services/World/WorldWorkshop.php
+index d6dd0cd..afa939c 100644
+--- a/app/Services/World/WorldWorkshop.php
++++ b/app/Services/World/WorldWorkshop.php
+@@ -25,6 +25,7 @@ class WorldWorkshop
+         'veilside-andrew', 'work-meister-l1', 'hsr-rfg-arb', 'work-crag-s1j',
+     ];
+     private const BRAKE_KITS = ['stock', 'sport', 'brembo'];
++    private const PLATE_THEMES = ['jakarta', 'cung', 'bromo', 'mandalika', 'senja', 'klasik'];
+     private const RIM_COLORS = [
+         'stock', '#dfe5ec', '#363940', '#16181c', '#bc8749', '#efbd58', '#b92932', '#3176c9', '#f4f1e8',
+     ];
+@@ -186,12 +187,27 @@ class WorldWorkshop
+         return $choice;
+     }
+
++    /** Empty text restores the factory plate. Laravel converts empty form strings to null. */
++    private static function parsePlate(array $input): ?array
++    {
++        if (!array_key_exists('plateText', $input)) return null;
++        $theme = $input['plateTheme'] ?? null;
++        if (array_key_exists('plateTheme', $input) && !in_array($theme, self::PLATE_THEMES, true)) return null;
++        $text = $input['plateText'];
++        if ($text === '' || $text === null) return [];
++        if (!is_string($text) || !$theme) return null;
++        $text = trim($text, ' ');
++        if (!preg_match('/\A[A-Z0-9 -]{1,10}\z/', $text) || !preg_match('/[A-Z0-9]/', $text)) return null;
++        return ['plateText' => $text, 'plateTheme' => $theme];
++    }
++
+     /** Only trust paint finish and paid armor from the locked condition or a saved snapshot. */
+     private static function storedTuning(?string $json): array
+     {
+         if (!$json) return self::STOCK;
+         $data = json_decode($json, true);
+         $choice = self::parseTuning($data) ?? self::STOCK;
++        if (isset($data['plateText'])) $choice += self::parsePlate($data) ?? [];
+         if (($data['paintFinish'] ?? null) === 'doff') $choice['paintFinish'] = 'doff';
+         if (($data['armor'] ?? false) === true) $choice['armor'] = true;
+         return $choice;
+@@ -221,7 +237,7 @@ class WorldWorkshop
+             && (in_array($v->model, self::TUNABLE_MODELS, true) || self::rimsOnly($v->model));
+     }
+
+-    private static function supportsArmor(object $v): bool
++    private static function supportsCarServices(object $v): bool
+     {
+         return self::supportsTuning($v) && ($v->model === 'truck' || !self::rimsOnly($v->model));
+     }
+@@ -232,9 +248,12 @@ class WorldWorkshop
+         $choice = self::storedTuning($v->tuning);
+         $service = $mine && config('world-garasi.enabled');
+         $details = [];
+-        if (self::supportsArmor($v)) {
++        if (self::supportsCarServices($v)) {
+             $details['armor'] = $choice['armor'] ?? false;
+-            if ($service) $details['armorPrice'] = config('world-garasi.armor_price');
++            if ($service) {
++                $details['armorPrice'] = config('world-garasi.armor_price');
++                $details['plateSupported'] = true;
++            }
+         }
+         unset($choice['armor']);
+         // Stock values advertise support to the owner. Peers only need visible changes.
+@@ -245,7 +264,7 @@ class WorldWorkshop
+     public static function armor(array $d, object $member): void
+     {
+         $v = self::atBay($d, $member);
+-        abort_unless(self::supportsArmor($v) && config('world-garasi.enabled'), 422,
++        abort_unless(self::supportsCarServices($v) && config('world-garasi.enabled'), 422,
+             'Armor tidak tersedia untuk kendaraan ini.');
+         $uid = (int) $member->user_id;
+         self::requireGarageOwnership($uid, $v);
+@@ -268,6 +287,15 @@ class WorldWorkshop
+         abort_unless($choice, 422, 'Pilihan bodi, velg, ukuran roda, rem, warna, atau tinggi suspensi tidak tersedia.');
+         $uid = (int) $member->user_id;
+         self::requireGarageOwnership($uid, $v);
++        if (array_key_exists('plateText', $d['tuning']) || array_key_exists('plateTheme', $d['tuning'])) {
++            $plate = self::parsePlate($d['tuning']);
++            abort_unless(self::supportsCarServices($v) && $plate !== null, 422,
++                'Tulisan atau tema plat nomor tidak tersedia untuk kendaraan ini.');
++            $choice += $plate;
++        } else {
++            // Wheel, suspension and body changes from older clients must preserve the plate.
++            $choice += array_intersect_key($current, ['plateText' => true, 'plateTheme' => true]);
++        }
+         // Only vehicle-paint and vehicle-armor can change these stored values.
+         $choice += array_intersect_key($current, ['paintFinish' => true, 'armor' => true]);
+         if ($choice === $current) return; // Idempotent retry after a successful installation.
+diff --git a/tests/Feature/WorldMobilityTest.php b/tests/Feature/WorldMobilityTest.php
+index eb0853b..453152a 100644
+--- a/tests/Feature/WorldMobilityTest.php
++++ b/tests/Feature/WorldMobilityTest.php
+@@ -1523,6 +1523,79 @@ class WorldMobilityTest extends \Tests\TestCase
+         $this->assertEquals($choice, $this->tuneVehicle($monas, $choice)['tuning']);
+     }
+
++    public function test_workshop_plate_is_per_car_and_visible_after_resummon_and_legacy_tuning(): void
++    {
++        $this->trafficDriver(true);
++        DB::table('world_vehicles')->delete();
++        DB::table('world_garasi_items')->insert([
++            ['user_id' => 1, 'kind' => 'car', 'item_id' => 'bima'],
++            ['user_id' => 1, 'kind' => 'car', 'item_id' => 'kancil'],
++            ['user_id' => 1, 'kind' => 'showroom', 'item_id' => 'cung-eclipse'],
++        ]);
++        $models = ['vehicleModels' => array_keys(WorldVehicles::CAPACITY)];
++        $summon = fn($key, $position = self::MONAS_WORKSHOP_DOOR) => $this->mobility(1, 'vehicle-summon', [
++            'summonVehicle' => $key, 'position' => $position,
++        ] + $models)['vehicles'][0];
++        $custom = self::STOCK_TUNING + ['plateText' => 'B  1965-TC', 'plateTheme' => 'cung'];
++        $this->rejects(422, fn() => $this->tuneVehicle($summon('bima', [1, .83, 0]), $custom));
++        $bike = $summon('cung-eclipse');
++        $this->assertArrayNotHasKey('plateSupported', $bike);
++        $this->rejects(422, fn() => $this->tuneVehicle($bike, $custom));
++        $car = $summon('kancil');
++        $this->assertTrue($car['plateSupported']);
++        $this->rejects(403, fn() => $this->tuneVehicle($car, $custom, 2));
++        foreach (['A1234567890', '---', 'a', 'X<Y', "X\nY", ['X'], true, 1] as $bad)
++            $this->rejects(422, fn() => $this->tuneVehicle($car, ['plateText' => $bad] + $custom));
++        foreach ([['plateTheme' => 'cung'], ['plateText' => 'B'], ['plateText' => 'B', 'plateTheme' => 'other']] as $bad)
++            $this->rejects(422, fn() => $this->tuneVehicle($car, self::STOCK_TUNING + $bad));
++        $this->assertSame($custom, $this->tuneVehicle($car, ['plateText' => ' B  1965-TC '] + $custom)['tuning']);
++        $peer = $this->mobility(2, 'read', $models)['vehicles'][0];
++        $this->assertArrayNotHasKey('plateSupported', $peer);
++        $this->assertSame($custom, $peer['tuning']);
++        $wheels = ['rim' => 'love'] + self::STOCK_TUNING;
++        $this->assertSame(['rim' => 'love'] + $custom, $this->tuneVehicle($car, $wheels)['tuning']);
++        $this->assertSame(self::STOCK_TUNING, $summon('bima')['tuning']);
++        $car = $summon('kancil');
++        $this->assertSame(['rim' => 'love'] + $custom, $car['tuning']);
++        $this->assertSame($wheels, $this->tuneVehicle($car, $wheels + ['plateText' => null])['tuning']);
++        foreach (['jakarta', 'cung', 'bromo', 'mandalika', 'senja', 'klasik'] as $theme) {
++            $choice = self::STOCK_TUNING + ['plateText' => '0', 'plateTheme' => $theme];
++            $this->assertSame($choice, $this->tuneVehicle($car, $choice)['tuning']);
++        }
++        $this->tuneVehicle($car, self::STOCK_TUNING + ['plateText' => '']);
++        $this->assertSame(self::STOCK_TUNING, $summon('kancil')['tuning']);
++        $this->assertSame(60000, DB::table('world_warungs')->value('cash'));
++    }
++
++    public function test_plates_are_independent_on_owned_pickups_and_trucks_but_unavailable_on_viar(): void
++    {
++        $this->trafficDriver(true);
++        DB::table('world_vehicles')->delete();
++        (require database_path('migrations/2026_12_17_100000_create_world_delivery_system.php'))->up();
++        (require database_path('migrations/2026_12_17_110000_add_delivery_vehicle_ownership.php'))->up();
++        $warung = DB::table('world_warungs')->value('id');
++        $summon = fn($key) => $this->mobility(1, 'vehicle-summon', ['summonVehicle' => 'niaga:'.$key,
++            'position' => [-26.6, .83, -20], 'vehicleModels' => array_keys(WorldVehicles::CAPACITY)])['vehicles'][0];
++        $expected = [];
++        foreach (['pickup_bak', 'pickup_box', 'engkel_bak', 'engkel_box', 'viar_standar'] as $slot => $key) {
++            DB::table('world_delivery_vehicles')->insert(['warung_id' => $warung, 'variant' => $key, 'label' => $key,
++                'slot' => $slot + 1, 'type' => str_starts_with($key, 'engkel') ? 'truk' : 'viar', 'ownership' => 'owned',
++                'status' => 'IDLE', 'created_at' => now(), 'updated_at' => now()]);
++            $car = $summon($key);
++            $plate = self::STOCK_TUNING + ['plateText' => 'TC-'.$slot, 'plateTheme' => 'bromo'];
++            if ($key === 'viar_standar') {
++                $this->assertArrayNotHasKey('plateSupported', $car);
++                $this->rejects(422, fn() => $this->tuneVehicle($car, $plate));
++                continue;
++            }
++            $this->assertTrue($car['plateSupported']);
++            $this->assertSame($plate, $this->tuneVehicle($car, $plate)['tuning']);
++            $expected['niaga:'.$key] = $plate;
++        }
++        $garage = app(WorldGarasi::class)->command((object) ['id' => 1], ['action' => 'read'])['garasi'];
++        $this->assertEquals($expected, (array) $garage['tuningByVehicle']);
++    }
++
+     public function test_armor_is_a_single_owner_purchase_per_vehicle_key_and_survives_free_tuning(): void
+     {
+         $this->trafficDriver(true);
+@@ -1948,7 +2021,7 @@ class WorldMobilityTest extends \Tests\TestCase
+         $this->assertSame([-$price], DB::table('world_warung_journal')->where('type', 'VEHICLE_BODYKIT')->pluck('amount')->all());
+     }
+
+-    public function test_paid_bodykit_preserves_armor_and_paint_finish_on_retry_and_resummon(): void
++    public function test_paid_bodykit_preserves_plate_armor_and_paint_finish_on_retry_and_resummon(): void
+     {
+         $this->trafficDriver(true);
+         DB::table('world_vehicles')->delete();
+@@ -1959,6 +2032,8 @@ class WorldMobilityTest extends \Tests\TestCase
+             'summonVehicle' => 'cung-eclipse-gsx', 'position' => self::MONAS_WORKSHOP_DOOR,
+         ] + $models)['vehicles'][0];
+         $car = $summon();
++        $plate = ['plateText' => 'GSX', 'plateTheme' => 'mandalika'];
++        $this->tuneVehicle($car, self::STOCK_TUNING + $plate);
+         $this->atVehicle(1, $car, 'vehicle-armor', ['armorFee' => 150000] + $models);
+         $this->atVehicle(1, $car, 'vehicle-paint', [
+             'paintId' => 'stock', 'previousPaintId' => 'stock', 'paintFee' => 0,
+@@ -1970,7 +2045,7 @@ class WorldMobilityTest extends \Tests\TestCase
+             ['previousBodyKit' => 0, 'bodyKitFee' => 450000]);
+         foreach ([$buy(), $buy(), $summon()] as $vehicle) {
+             $this->assertTrue($vehicle['armor']);
+-            $this->assertSame($kit + ['paintFinish' => 'doff'], $vehicle['tuning']);
++            $this->assertSame($kit + $plate + ['paintFinish' => 'doff'], $vehicle['tuning']);
+         }
+         $this->assertSame(0, DB::table('world_warungs')->value('cash'));
+         $this->assertSame(1, DB::table('world_warung_journal')->where('type', 'VEHICLE_BODYKIT')->count());

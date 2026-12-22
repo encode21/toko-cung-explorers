@@ -18,6 +18,7 @@ import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { crumple } from "@/game/vehicles/crumple";
 import { isWoodenTruck } from "@/game/vehicles/engkel";
+import { plateMounts } from "@/game/vehicles/plate-mounts";
 import { DisplayVehicle } from "@/game/garasi/DisplayVehicle";
 import { carPath, isGlbCar } from "@/game/assets/cars/car";
 import { useWheelSetup } from "@/game/assets/cars/use-wheel-setup";
@@ -36,13 +37,15 @@ import { GarageVehicleStage, VehicleContactShadow } from "./GarageVehicleStage";
 type View = { yaw: number; pitch: number; zoom: number };
 type Point = { x: number; y: number };
 type PreviewVariant = "studio" | "garage" | "workshop";
-type Focus = "default" | "car" | "rim" | "rear-rim" | BodyView;
+type Focus = "default" | "car" | "rim" | "rear-rim" | "front-plate" | "rear-plate" | BodyView;
 
 const bodyAngles: Partial<Record<Focus, readonly [number, number]>> = {
   hood: [0.43, 0.46],
   rear: [2.68, 0.104],
   front: [0.58, 0.104],
   side: [1.51, 0.05],
+  "front-plate": [0.12, 0.11],
+  "rear-plate": [Math.PI - 0.12, 0.11],
 };
 const minZoom = 0.72;
 const maxZoom = 2.35;
@@ -144,6 +147,7 @@ function VehicleScene({
   const rendered = useRef(false);
   const framing = useRef({ focus, target: new Vector3(), eye: new Vector3(), moving: false });
   const aim = useRef(new Vector3());
+  const customPlate = !!tuning?.plateText?.trim();
 
   useLayoutEffect(() => {
     if (!damage || !spec || !vehicle.current) return;
@@ -153,7 +157,7 @@ function VehicleScene({
       restore();
       invalidate();
     };
-  }, [spec, color, stockColor, damage, setup, invalidate]);
+  }, [spec, color, stockColor, damage, setup, customPlate, invalidate]);
 
   useLayoutEffect(() => {
     if (!vehicle.current) {
@@ -229,7 +233,18 @@ function VehicleScene({
     const wheel =
       (focus === "rim" || focus === "rear-rim") &&
       spec?.wheels.find(([wx, , wz]) => wx >= 0 && (focus === "rear-rim" ? wz < 0 : wz > 0));
-    if (wheel && roadModel) {
+    const plate =
+      roadModel && (focus === "front-plate" || focus === "rear-plate")
+        ? plateMounts(roadModel, setup?.bodyKit)[focus === "front-plate" ? 0 : 1]
+        : undefined;
+    if (plate) {
+      frame.target.set(...plate.position);
+      frame.target.y += setup?.lift ?? 0;
+      distance = Math.max(
+        (plate.width * 1.28) / horizontalLimit,
+        (plate.height * 2.35) / verticalLimit,
+      );
+    } else if (wheel && roadModel) {
       const radius = wheel[1];
       frame.target.set(...wheel);
       frame.target.y +=
@@ -262,6 +277,7 @@ function VehicleScene({
     size.width,
     sizeInMeters,
     spec,
+    setup?.bodyKit,
     setup?.lift,
     setup?.wheelSizes,
     windowRect,
@@ -324,7 +340,13 @@ function VehicleScene({
           ) : model === "helicopter" ? (
             <Helicopter />
           ) : (
-            <DisplayVehicle model={model} color={color} stockColor={stockColor} setup={setup} />
+            <DisplayVehicle
+              model={model}
+              color={color}
+              stockColor={stockColor}
+              setup={setup}
+              tuning={tuning}
+            />
           )}
         </group>
       )}
@@ -430,6 +452,12 @@ export function ShowroomVehiclePreview({
     (adjust: (view: View) => View) => {
       setPreview((current) => {
         const view = adjust(current.view);
+        if (current.focus === "front-plate" || current.focus === "rear-plate") {
+          // Orbit the selected bumper without passing through the cabin.
+          const center = current.focus === "rear-plate" ? Math.PI - baseYaw : -baseYaw;
+          view.yaw = Math.max(center - 1.05, Math.min(center + 1.05, view.yaw));
+          view.pitch = Math.max(-0.07 - basePitch, Math.min(0.5 - basePitch, view.pitch));
+        }
         if (current.focus === "rim" || current.focus === "rear-rim") {
           const angle = (view.yaw + baseYaw) * rimSide;
           view.yaw = rimSide * Math.max(0.42, Math.min(2.72, angle)) - baseYaw;

@@ -27,6 +27,15 @@ Kebakaran datang setiap 1 Januari, 1 April, 1 Juli, dan 1 Oktober pukul 19.00 WI
 - Game-Fix: Kamera kini berada di belakang pemain, dan arah atas selalu berarti menyerang.
 - Game-Fix: Bola lebih besar dan lebih mudah dilihat.
 
+### Plat nomor di Bengkel Jaya
+
+- Game-New: Kamu bisa memasang plat depan dan belakang dengan tulisan sendiri dan enam pilihan tema.
+- Game-Fix: Plat Wuling Air ev dan Taycan kini punya pita biru, ikon petir, dan tanda EV.
+
+Bawa mobil milikmu ke Bengkel Jaya dan pilih Plat. Ketik nama atau nomor hingga 10 karakter dengan huruf A–Z, angka, spasi, atau tanda hubung. Pilih tema Jakarta, Toko Cung, Bromo, Mandalika, Senja, atau Klasik. Gunakan tombol di bawah mobil untuk melihat sisi lainnya.
+
+Pilih Pasang gratis untuk menyimpan plat di mobil itu. Pemain lain juga bisa melihatnya. Untuk mengembalikan plat asli, pilih Bawaan lalu pasang lagi. Kalau kamu juga memilih bodykit berbayar, tombol pasang menampilkan harga bodykit.
+
 ### Kemah Bromo
 
 - Game-New: Kamu bisa memanggang sate gratis di samping tenda pemain.

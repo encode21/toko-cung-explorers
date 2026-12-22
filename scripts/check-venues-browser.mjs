@@ -481,6 +481,8 @@ try {
   };
   const paint = page.getByRole("button", { name: "Bayar & cat" });
   const buyArmor = page.getByRole("button", { name: "Beli & pasang", exact: true });
+  const plate = page.getByRole("textbox", { name: "Teks plat" });
+  const install = page.getByRole("button", { name: "Pasang gratis" });
   const selectedFinish = async (name) => {
     const option = page.getByRole("button", { name, exact: true });
     assert.equal(await option.getAttribute("aria-pressed"), "true", name + " is selected");
@@ -895,6 +897,43 @@ try {
     assert.equal(await slider.inputValue(), String(height));
     assert(await page.getByRole("button", { name: "Turunkan 1 cm" }).isDisabled());
     await shot("ceper-" + width);
+    // Keep the wheel, brake and height drafts while trying a personalized plate.
+    await chooseWorkshop("Plat nomor");
+    await checkWorkshopHeader();
+    assert.equal(await plate.inputValue(), "");
+    await chooseWorkshop("Bromo");
+    assert.equal(await plate.inputValue(), "B 2026 TC");
+    await plate.fill("---");
+    assert(await install.isDisabled(), "a dash alone cannot be installed with the wheel changes");
+    await plate.fill("");
+    await plate.pressSequentially("x-77 tcw 9");
+    assert.equal(await plate.inputValue(), "X-77 TCW 9", "typing X does not close the workshop");
+    if (index) {
+      await page.setViewportSize({ width, height: 210 });
+      await checkDetail("focused field and confirmation fit above a landscape keyboard");
+      await page.setViewportSize({ width, height: 390 });
+    }
+    for (const theme of ["Jakarta", "Senja", "Klasik", "Mandalika", "Toko Cung"]) {
+      await chooseWorkshop(theme);
+      const button = page.getByRole("button", { name: theme, exact: true });
+      assert.equal(await button.getAttribute("aria-pressed"), "true");
+    }
+    assert.equal(
+      await page.locator(".garasi-detail").getByText("Listrik").isVisible(),
+      index === 1,
+    );
+    await checkDetail("plate themes, text field and install actions fit the workshop panel");
+    await chooseWorkshop("Lihat plat depan");
+    if (process.env.VENUE_SHOTS) {
+      await page.waitForTimeout(650);
+      await shot("plat-depan-" + width);
+    }
+    await chooseWorkshop("Lihat plat belakang");
+    assert.equal(await plate.inputValue(), "X-77 TCW 9");
+    if (process.env.VENUE_SHOTS) {
+      await page.waitForTimeout(650);
+      await shot("plat-belakang-" + width);
+    }
     assert(
       await page.evaluate(
         () =>
@@ -912,7 +951,6 @@ try {
     await chooseWorkshop("Pasang gratis");
     await page.keyboard.press("x");
     await page.waitForFunction(() => window.serviceTest.tuneOrders.length === 1);
-    const install = page.getByRole("button", { name: "Pasang gratis" });
     await install.waitFor();
     assert(await install.isDisabled());
     assert.equal(
@@ -933,11 +971,36 @@ try {
           caliperColor: "#a6df29",
           height,
           wheelSizes,
+          plateText: "X-77 TCW 9",
+          plateTheme: "cung",
         },
       ],
     ]);
     assert.equal(await page.evaluate(() => window.serviceTest.vehicle.paintId), "biru-langit");
     await chooseWorkshop("Servis");
+    await chooseWorkshop("Plat nomor");
+    assert.equal(await plate.inputValue(), "X-77 TCW 9");
+    await plate.fill("B 1965 TC");
+    await chooseWorkshop("Senja");
+    await chooseWorkshop("Batal");
+    assert.equal(await plate.inputValue(), "X-77 TCW 9");
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Toko Cung", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    assert(await install.isDisabled());
+    await chooseWorkshop("Bawaan");
+    assert.equal(await plate.inputValue(), "");
+    await install.click();
+    await page.waitForFunction(() => window.serviceTest.tuneOrders.length === 2);
+    const reset = await page.evaluate(() => window.serviceTest);
+    assert.equal(reset.tuneOrders[1][1].plateText, "");
+    assert.equal(reset.vehicle.tuning.plateText, undefined);
+    assert.equal(reset.vehicle.tuning.plateTheme, undefined);
+    assert(await install.isDisabled(), "server confirms a stock plate by omitting both fields");
+    console.log("PASS custom plate, EV indicator, combined install, cancel and reset", width);
     await chooseWorkshop("Kaki-kaki");
     await chooseWorkshop("Reset ukuran roda");
     assert.equal(await dimension("Diameter velg").inputValue(), "100");
@@ -1022,6 +1085,11 @@ try {
   await checkWorkshopHeader();
   assert.equal(await pay.count(), 0);
   assert.equal(await page.getByRole("button", { name: "Armor" }).count(), 0);
+  await chooseWorkshop("Plat nomor");
+  await plate.fill("X9");
+  await page.getByText("Plat belum bisa disimpan di server ini.").waitFor();
+  assert(await install.isDisabled());
+  assert.deepEqual(await page.evaluate(() => window.serviceTest.tuneOrders), []);
   await chooseWorkshop("Ganti warna");
   assert.equal(await page.getByRole("button", { name: "Glossy" }).count(), 0);
   await chooseWorkshop("Hitam");
@@ -1061,6 +1129,10 @@ try {
   await chooseWorkshop("Batal");
   assert.deepEqual(await page.evaluate(() => window.serviceTest.tuneOrders), []);
   await fortune.click();
+  await chooseWorkshop("Plat nomor");
+  await plate.fill("RX-7");
+  await chooseWorkshop("Mandalika");
+  await purchase.waitFor();
   await chooseWorkshop("Kaki-kaki");
   await purchase.click();
   await page.waitForFunction(() => window.serviceTest.vehicle.tuning.bodyKit === 1);
@@ -1072,6 +1144,11 @@ try {
   await chooseWorkshop("Pasang");
   await page.waitForFunction(() => window.serviceTest.vehicle.tuning.bodyKit === 1);
   assert.deepEqual(await page.evaluate(() => window.serviceTest.bodyKitFees), [500000, 0, 0]);
+  assert.equal(await page.evaluate(() => window.serviceTest.vehicle.tuning.plateText), "RX-7");
+  assert.equal(
+    await page.evaluate(() => window.serviceTest.vehicle.tuning.plateTheme),
+    "mandalika",
+  );
   assert.equal(await page.evaluate(() => window.serviceTest.cash), 16035104 - 500000);
   assert.equal(fortuneLoads.length, 1, "reuse the entry GLB after cancel, install and reset");
   await close.click();

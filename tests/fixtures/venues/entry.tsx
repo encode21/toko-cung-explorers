@@ -373,7 +373,9 @@ function showWorkshop(
     color: rx7 ? "#ffc324" : index ? "#ddab30" : "#a10000",
     stockColor: rx7 ? "#ffc324" : index ? "#ddab30" : "#a10000",
     paintId: null,
-    ...(legacy ? {} : { armor: false, armorPrice: 150000, paintFinishSupported: true }),
+    ...(legacy
+      ? {}
+      : { armor: false, armorPrice: 150000, paintFinishSupported: true, plateSupported: true }),
     tuning: { rim: "stock", rimColor: "stock", caliperColor: "stock", height: 0 },
     pose: { x, y: 0, z, speed: 0, yaw: lot.rotation + Math.PI },
     revision: 1,
