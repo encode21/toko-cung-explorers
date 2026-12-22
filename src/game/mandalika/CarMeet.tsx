@@ -21,7 +21,13 @@ function Exhibit({ entry, near }: { entry: Entry; near: boolean }) {
   return (
     <group name={"meet-" + entry.id}>
       <group rotation-y={meetBays.yaw} position-y={setup?.lift ?? 0}>
-        <DisplayVehicle model={entry.model} color={entry.color} setup={setup} fallback={!near} />
+        <DisplayVehicle
+          model={entry.model}
+          color={entry.color}
+          setup={setup}
+          tuning={entry.tuning}
+          fallback={!near}
+        />
         <mesh
           rotation-x={-Math.PI / 2}
           position-y={0.01 - (setup?.lift ?? 0)}

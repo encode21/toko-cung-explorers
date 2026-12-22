@@ -70,6 +70,8 @@ export function thumbnailKey({ model, color, stockColor, tuning }: VehicleAppear
     mods.brakeKit ?? "stock",
     (mods.caliperColor ?? "stock").toLowerCase(),
     mods.bodyKit ?? 0,
+    mods.plateText || "",
+    mods.plateText ? (mods.plateTheme ?? "jakarta") : "",
     mods.height,
     getWheelSizes(mods),
   ]);

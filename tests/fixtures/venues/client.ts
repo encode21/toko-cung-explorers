@@ -157,13 +157,29 @@ export async function worldRequest(action: string, body: VenueRequest) {
   }
   if (shop && action === "mobility" && body.action === "vehicle-tune") {
     if (shop.failInstall) throw Error("Modifikasi gagal disimpan.");
+    const tuning = { ...(body.tuning as NonNullable<RideVehicle["tuning"]>) };
+    if (!shop.vehicle.plateSupported && (tuning.plateText != null || tuning.plateTheme != null))
+      throw Error("Server belum mendukung plat nomor.");
+    // An omitted plate preserves the saved one. Reset is an explicit empty string,
+    // and the server returns stock tuning without either plate field.
+    if (tuning.plateText === "") {
+      delete tuning.plateText;
+      delete tuning.plateTheme;
+    } else if (
+      tuning.plateText === undefined &&
+      shop.vehicle.tuning?.plateText &&
+      shop.vehicle.tuning.plateTheme
+    ) {
+      tuning.plateText = shop.vehicle.tuning.plateText;
+      tuning.plateTheme = shop.vehicle.tuning.plateTheme;
+    }
     await new Promise((resolve) => setTimeout(resolve, 300));
     if (typeof body.bodyKitFee === "number") {
       shop.bodyKitFees.push(body.bodyKitFee);
       shop.cash -= body.bodyKitFee;
     }
     shop.tuneOrders.push([body.vehicleId, body.tuning]);
-    shop.vehicle = { ...shop.vehicle, tuning: body.tuning as NonNullable<RideVehicle["tuning"]> };
+    shop.vehicle = { ...shop.vehicle, tuning };
     return { vehicles: [shop.vehicle], carries: [], flying: false };
   }
   const state = (window as VenueWindow).gateTest;

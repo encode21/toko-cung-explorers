@@ -224,6 +224,13 @@ Menabrak pemain yang berjalan atau berlari tidak merusak kendaraan. Di atas 1,5 
 - Tombol pembelian bodykit hanya menampilkan ikon uang dan [total komponen baru](../src/game/garasi/body-kit.ts) dari `catalog.bodyKitPrices`, termasuk saat pemain berpindah tab. Jika harga belum tersedia, minta pemain memuat ulang harga. Perubahan bodi mengirim `previousBodyKit` dan `bodyKitFee` bersama setelan. Server memeriksa posisi, pemilik, setelan dan harga, lalu memotong Kas usaha atau Tabungan jika belum ada warung. Simpan transaksi `VEHICLE_BODYKIT`, hak milik dan setelan dalam satu transaksi basis data.
 - Di `world_garasi_items`, kategori `bodykit` memakai ID gabungan model dan nilai satu bit, misalnya `cung-rx7:1` untuk Fortune dan `sport:1` untuk kap GT-R. Komponen lama yang masih terpasang ikut tersimpan sebagai milik pemain saat bodi berubah. Melepas dan memasang ulang komponen milik sendiri bebas biaya. **Pasang** menyimpan pilihan ini bersama velg, BBK dan suspensi. **Pasang gratis** tetap tersedia untuk perubahan kaki-kaki dan suspensi saja. Batal atau keluar membuang perubahan yang belum dipasang. Buka kembali mobil untuk mengecek hasil tersimpan. Jaga HUD ringkas dan target sentuh 44 px tanpa status “Pratinjau” atau “Terpasang”.
 
+#### Plat nomor
+
+- **Bengkel Jaya → Plat** tersedia untuk 16 mobil Cung Motor, pikap dan Engkel pribadi. Pilih salah satu dari enam [tema](../src/game/vehicles/license-plate.ts) dan isi 1–10 karakter dengan huruf A–Z, angka, spasi atau tanda hubung. Harus ada huruf atau angka. Pilihan tema tanpa tulisan memakai `B 2026 TC`. **Bawaan** memulihkan plat asli. Wuling Air ev dan Taycan selalu mendapat pita biru dan tanda EV, termasuk saat kembali ke bawaan. Ikuti `vehiclePerformance(model).electric` karena Mazda 3 memakai ID lama `baja-ev`.
+- [Kamera](../src/ui/hud/ShowroomVehiclePreview.tsx) mulai dari belakang dan bisa beralih ke depan. [Dudukan plat](../src/game/vehicles/plate-mounts.ts) mengikuti suspensi, titik bumper dan kemiringan masing-masing bodi, termasuk V-Spec, Fortune dan Robocar. [Kedua sisi](../src/game/assets/VehiclePlates.tsx) berbagi satu tekstur per kendaraan. Garasi, jalan, thumbnail dan Car Meet memakai setelan terkonfirmasi. Draf plat mengikuti aturan batal dan pemasangan bersama modifikasi lain. Plat gratis, biaya bodykit tetap berlaku.
+- Terapkan [patch Laravel](../scripts/workshop-plates-laravel.patch) pada backend Toko Cung. Rilis `WorldMobility` dan `WorldWorkshop` sebelum klien. Tidak ada migrasi. Pemilik menerima `plateSupported`. Server memvalidasi pemilik dan lokasi saat `vehicle-tune` menyimpan `plateText` dan `plateTheme` dalam JSON tuning per kendaraan. Teks kosong menghapus keduanya. Tanpa kedua kolom, pertahankan data lama. Server lama hanya mendukung percobaan tampilan. Jalankan `WorldMobilityTest`, `WorldGarasiTest`, `WorldAdventureTest` dan `WorldOjekTest`.
+- Uji kedua sisi pada GLB utama dan ringan, draf dengan huruf X, perubahan tema, batal, pasang, kembalikan bawaan, ganti bodykit, panggil ulang dan lihat dari akun lain. Jalankan `node --import tsx --test tests/vehicle-plate*.test.mjs` dan `node scripts/check-venues-browser.mjs`.
+
 ### Mandalika Racing
 
 - Buka **Panduan** di tab Time Trial, Drag 1v1, Peringkat atau Car Meet. Ketuk **Tandai** di Mandalika untuk mengikuti panah, jarak dan penanda kuning ke grid putih, dua kotak kuning atau pit. Buka kembali panduan untuk menghapus penanda.
@@ -298,6 +305,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **22 Desember 2026** — Bengkel Jaya menambahkan enam tema plat, tanda EV dan kamera depan serta belakang. Uji geometri memeriksa jarak ke bodi dan ruang bebas muka plat. Kunci thumbnail membedakan tulisan dan tema. ID kepemilikan serta performa tetap.
 
 - **22 Desember 2026** — Koreksi nilai metalik dan kekasaran material pada salinan Rubicon di [Hardtop](../src/game/bromo/Hardtop.tsx). Empat roda berbagi material per kendaraan. Tambahkan pratinjau `jejak-senja` di [uji Bromo](../scripts/check-bromo-scene.mjs). Pencahayaan dunia, model GLB, suspensi, dan batas kecepatan tetap.
 

@@ -8,6 +8,8 @@ import { warungCommand } from "@/game/warung/store";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import type { RideVehicle } from "@/game/vehicles/model";
+import { plateCommand, samePlate } from "@/game/vehicles/license-plate";
+import { vehiclePerformance } from "@/game/vehicles/performance";
 import {
   MAX_HEIGHT,
   type BodyView,
@@ -24,6 +26,7 @@ import {
 import { GameButton } from "@/ui/game-ui/GamePanel";
 
 import { WorkshopWheels } from "./WorkshopWheels";
+import { WorkshopPlate } from "./WorkshopPlate";
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 const signed = (n: number) => (n > 0 ? "+" : "") + n + " cm";
@@ -47,7 +50,7 @@ export function WorkshopTuning({
   onChange: (draft: VehicleTuning | null) => void;
   target: WheelTarget;
   onTarget: (target: WheelTarget) => void;
-  mode: "rim" | "brake" | "height" | "body";
+  mode: "rim" | "brake" | "height" | "body" | "plate";
   onBodyView: (view: BodyView) => void;
   bodyStatus: "loading" | "error" | "ready";
   wallet: string;
@@ -57,6 +60,13 @@ export function WorkshopTuning({
   const [error, setError] = useState("");
   const choice = draft ?? applied;
   const changed = !sameTuning(choice, applied);
+  const plateChanged = !samePlate(choice, applied);
+  const plateError =
+    !car.plateSupported && (mode === "plate" || plateChanged)
+      ? "Plat belum bisa disimpan di server ini."
+      : choice.plateText?.trim() && !/[A-Z0-9]/.test(choice.plateText)
+        ? "Sertakan setidaknya satu huruf atau angka."
+        : "";
   const garage = useGarasi((s) => s.data);
   const loadingPrices = useGarasi((s) => s.busy);
   const previousBodyKit = applied.bodyKit ?? 0;
@@ -96,6 +106,7 @@ export function WorkshopTuning({
       (bodyChanged && useGarasi.getState().busy) ||
       bodyStatus !== "ready" ||
       !changed ||
+      plateError ||
       status !== "ready" ||
       !stopped ||
       useMobility.getState().busy
@@ -103,9 +114,10 @@ export function WorkshopTuning({
       return;
     setError("");
     playWorkshopStart("repair");
+    const { plateText, plateTheme, ...parts } = choice;
     await mobilityCommand("vehicle-tune", {
       vehicleId: car.id,
-      tuning: choice,
+      tuning: { ...parts, ...plateCommand(choice, applied) },
       ...(bodyChanged ? { previousBodyKit, bodyKitFee: fee } : {}),
     });
     const current = useMobility.getState();
@@ -123,7 +135,14 @@ export function WorkshopTuning({
 
   return (
     <>
-      {mode === "body" ? (
+      {mode === "plate" ? (
+        <WorkshopPlate
+          choice={choice}
+          busy={busy}
+          electric={vehiclePerformance(car.model).electric}
+          update={update}
+        />
+      ) : mode === "body" ? (
         <div className="workshop-body" role="group" aria-label="Bodykit">
           <div className="workshop-setting">
             <h3>Bodykit</h3>
@@ -310,6 +329,11 @@ export function WorkshopTuning({
         </div>
       )}
       <div className="workshop-install" data-rim-status={status}>
+        {plateError && (
+          <p className="workshop-error" role="alert">
+            {plateError}
+          </p>
+        )}
         {bodyStatus === "error" && (
           <p role="alert" className="workshop-error">
             Bodi gagal dimuat. Batalkan pilihan lalu coba lagi.
@@ -341,6 +365,7 @@ export function WorkshopTuning({
             <GameButton
               disabled={
                 !changed ||
+                !!plateError ||
                 busy ||
                 !stopped ||
                 waitingForPrice ||

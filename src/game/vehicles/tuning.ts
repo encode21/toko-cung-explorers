@@ -1,5 +1,6 @@
 import { hasMotorcycleBody } from "./motorcycles.ts";
 import { vehicleGlbUrl } from "./glb-url.ts";
+import { samePlate, type PlateChoice } from "./license-plate.ts";
 
 export const RIMS = [
   { id: "stock", name: "Velg bawaan" },
@@ -97,7 +98,7 @@ export type BodyView = ReturnType<typeof bodyPartsFor>[number]["view"];
 export const brakePath = (id: BrakeKit, format: "glb" | "webp" = "glb") =>
   vehicleGlbUrl(`/assets/vehicles/brakes/${id}.${format}`);
 export type PaintFinish = "glossy" | "doff";
-export type VehicleTuning = {
+export type VehicleTuning = PlateChoice & {
   /** Older vehicles use the original glossy material. */
   paintFinish?: PaintFinish;
   bodyKit?: number;
@@ -211,6 +212,7 @@ export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
     `/assets/vehicles/rims/${id}.${format}?v=${id === "love" || id === "enkei-rpf1" ? 3 : 2}`,
   );
 export const sameTuning = (a: VehicleTuning, b: VehicleTuning) =>
+  samePlate(a, b) &&
   (a.paintFinish ?? "glossy") === (b.paintFinish ?? "glossy") &&
   (a.bodyKit ?? 0) === (b.bodyKit ?? 0) &&
   a.rim === b.rim &&

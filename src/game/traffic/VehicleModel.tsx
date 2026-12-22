@@ -197,11 +197,12 @@ export function VehicleModel({
   // Suspense can replace the fallback after a saved dent was already applied.
   // Rebind the materials once the model is mounted, even if the hit hasn't changed.
   const [loadedBody, setLoadedBody] = useState<Group | null>(null);
+  const customPlate = !!vehicle?.tuning?.plateText;
   useLayoutEffect(() => {
     if (dent && shell.current && (!isMotorcycle(type) || vehicle?.personal))
       return crumple(shell.current, d, dent);
     return undefined;
-  }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody]);
+  }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody, customPlate]);
   const state = useMemo(
     () => ({
       wheelTravel: 0,
@@ -446,10 +447,19 @@ export function VehicleModel({
                 glossy={glossy}
                 rideId={vehicle?.id}
               />
+              {near && vehicle && (
+                <VehiclePlates
+                  model={type}
+                  tuning={vehicle.tuning}
+                  blueprint={glbCar ? undefined : blueprint}
+                />
+              )}
             </group>
           </OptionalAsset>
         )}
-        {near && blueprint && !glbCar && <VehiclePlates model={blueprint} />}
+        {near && !vehicle && blueprint && !glbCar && (
+          <VehiclePlates model={type} blueprint={blueprint} />
+        )}
         {near &&
           type === "van" &&
           [-1, 1].map((side) => (

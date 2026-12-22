@@ -10,6 +10,8 @@ import {
   CircleCheck,
   Disc3,
   PaintBucket,
+  RectangleEllipsis,
+  Rotate3D,
   Shield,
   ShieldCheck,
   Wrench,
@@ -29,6 +31,7 @@ import { connectionId } from "@/net/channel-store";
 import { renderedVehicles } from "@/game/vehicles/runtime";
 import { vehicleThumbnail } from "@/game/vehicles/thumbnails";
 import { bikeModel, vehicleTransitioning, type RideVehicle } from "@/game/vehicles/model";
+import { plateMounts } from "@/game/vehicles/plate-mounts";
 import { startService, useWorkshop, type Service } from "@/game/vehicles/workshop";
 import { ShowroomVehiclePreview } from "./ShowroomVehiclePreview";
 import { VehicleCollectionScreen } from "./VehicleCollectionScreen";
@@ -101,6 +104,7 @@ const services = [
   ["body", "Bodykit", BodykitIcon],
   ["rim", "Kaki-kaki", Disc3],
   ["height", "Suspensi", ArrowUpDown],
+  ["plate", "Plat nomor", RectangleEllipsis],
 ] as const;
 const wheelTabs = [
   ["rim", "Velg", Disc3],
@@ -124,6 +128,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
     setBodyStatus(unavailable ? "error" : loading ? "loading" : "ready");
   }, []);
   const [closeUp, setCloseUp] = useState(false);
+  const [plateFront, setPlateFront] = useState(false);
   const [target, setTarget] = useState<WheelTarget>("all");
   const [bodyView, setBodyView] = useState<BodyView>(bodyPartsFor(car.model)[0]?.view ?? "car");
   const [paintDraft, setPaintDraft] = useState<PaintDraft | null>(null);
@@ -137,7 +142,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   const canTune = !!car.tuning && supportsRims(car.model);
   const fullTuning = supportsTuning(car.model);
   const wheels = mode === "rim" || mode === "brake";
-  const tuning = canTune && (wheels || mode === "height" || mode === "body");
+  const tuning = canTune && (wheels || mode === "height" || mode === "body" || mode === "plate");
   const painting = mode === "paint" && paintable;
   const previewId = paintDraft?.id;
   const previewColor =
@@ -192,6 +197,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (
+        (event.target instanceof HTMLInputElement && event.target.type === "text") ||
         event.repeat ||
         event.ctrlKey ||
         event.altKey ||
@@ -287,6 +293,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                   const mod = id !== "service" && id !== "paint";
                   if (id === "body" && !bodyPartsFor(car.model).length) return null;
                   if (id === "height" && !fullTuning) return null;
+                  if (id === "plate" && !plateMounts(car.model).length) return null;
                   const label = id === "rim" && !fullTuning ? "Velg" : serviceLabel;
                   const active = id === "rim" ? wheels : id === "service" ? servicing : mode === id;
                   if ((mod && !canTune) || (id === "paint" && !paintable)) return null;
@@ -303,11 +310,16 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                         setPaintDraft(null);
                         setPaymentError("");
                         if (!mod) setDraft(null);
+                        else if (mode === "plate" && !car.plateSupported && draft) {
+                          // A preview on a legacy server must never block saving other parts.
+                          const { plateText, plateTheme, ...other } = draft;
+                          setDraft(other);
+                        }
                         setCloseUp(id === "rim" && target !== "all");
                       }}
                     >
                       <Icon size={18} aria-hidden />{" "}
-                      {canTune && id === "paint" ? "Cat bodi" : label}
+                      {canTune && id === "paint" ? "Cat bodi" : id === "plate" ? "Plat" : label}
                     </button>
                   );
                 })}
@@ -326,21 +338,35 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
             focus={
               !tuning
                 ? "default"
-                : mode === "body"
-                  ? bodyView
-                  : mode === "height"
-                    ? "side"
-                    : closeUp
-                      ? mode === "rim" && target === "rear"
-                        ? "rear-rim"
-                        : "rim"
-                      : "car"
+                : mode === "plate"
+                  ? plateFront
+                    ? "front-plate"
+                    : "rear-plate"
+                  : mode === "body"
+                    ? bodyView
+                    : mode === "height"
+                      ? "side"
+                      : closeUp
+                        ? mode === "rim" && target === "rear"
+                          ? "rear-rim"
+                          : "rim"
+                        : "car"
             }
             stockColor={car.stockColor}
             appearance={car}
             image={vehicleThumbnail(car.model, fleet?.id)}
             damage={damage}
           />
+          {mode === "plate" && (
+            <button
+              type="button"
+              className="workshop-camera"
+              onClick={() => setPlateFront(!plateFront)}
+            >
+              <Rotate3D size={18} aria-hidden />
+              {plateFront ? "Lihat plat belakang" : "Lihat plat depan"}
+            </button>
+          )}
           {tuning && wheels && (
             <button type="button" className="workshop-camera" onClick={() => setCloseUp(!closeUp)}>
               {closeUp ? <CarFront size={18} aria-hidden /> : <Disc3 size={18} aria-hidden />}

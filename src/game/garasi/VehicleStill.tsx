@@ -56,7 +56,13 @@ export function VehicleStill({ vehicle, finish }: { vehicle: VehicleAppearance; 
       <directionalLight position={[4, 7, 5]} color="#fff6e8" intensity={2.45} />
       <directionalLight position={[-4, 4, -5]} color="#bdd7ff" intensity={1.45} />
       <group ref={group} position-y={setup?.lift ?? 0}>
-        <DisplayVehicle model={model} color={color} stockColor={stockColor} setup={setup} />
+        <DisplayVehicle
+          model={model}
+          color={color}
+          stockColor={stockColor}
+          setup={setup}
+          tuning={tuning}
+        />
       </group>
     </>
   );
