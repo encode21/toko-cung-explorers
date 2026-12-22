@@ -43,6 +43,7 @@ export function WorkshopPlate({
   const hint = useId();
   const text = choice.plateText ?? "";
   const theme = choice.plateTheme ?? "jakarta";
+  const rearOnly = !!choice.plateRearOnly && !!text.trim();
   const sample = text.trim() || STOCK_PLATE;
   return (
     <div className="workshop-plate">
@@ -57,7 +58,7 @@ export function WorkshopPlate({
           type="button"
           className="workshop-brake-reset"
           disabled={busy || !text}
-          onClick={() => update({ plateText: "", plateTheme: "jakarta" })}
+          onClick={() => update({ plateText: "", plateTheme: "jakarta", plateRearOnly: false })}
         >
           <RotateCcw size={14} aria-hidden /> Bawaan
         </button>
@@ -90,6 +91,15 @@ export function WorkshopPlate({
             {text.length}/{PLATE_LIMIT}
           </span>
         </label>
+        <button
+          type="button"
+          aria-pressed={rearOnly}
+          disabled={busy}
+          onClick={() => update({ plateText: sample, plateTheme: theme, plateRearOnly: !rearOnly })}
+        >
+          {rearOnly && <Check size={14} strokeWidth={3.5} aria-hidden />}
+          Belakang saja
+        </button>
         <p id={hint}>Huruf A–Z, angka, spasi, dan tanda hubung</p>
       </div>
       <div className="plate-themes" role="group" aria-label="Tema plat">

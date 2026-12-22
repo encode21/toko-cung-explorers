@@ -312,7 +312,7 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
                         if (!mod) setDraft(null);
                         else if (mode === "plate" && !car.plateSupported && draft) {
                           // A preview on a legacy server must never block saving other parts.
-                          const { plateText, plateTheme, ...other } = draft;
+                          const { plateText, plateTheme, plateRearOnly, ...other } = draft;
                           setDraft(other);
                         }
                         setCloseUp(id === "rim" && target !== "all");

@@ -18,6 +18,24 @@
   font-weight: 800;
   font-size: 12px;
 }
+.plate-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.plate-field button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: #f2e7db;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+}
 .plate-field label {
   display: flex;
   align-items: center;
@@ -57,6 +75,7 @@
   color: var(--garasi-muted);
 }
 .plate-field p {
+  grid-column: 1 / -1;
   padding: 5px 2px 0;
 }
 .plate-themes {
@@ -79,7 +98,7 @@
   font-weight: 800;
   line-height: 1.2;
 }
-.plate-themes button[aria-pressed="true"] {
+:is(.plate-field, .plate-themes) button[aria-pressed="true"] {
   color: var(--teal);
   border-color: #167489;
   background: #e0f5f5;
@@ -122,6 +141,10 @@
   .plate-field input {
     height: 40px;
     font-size: 16px;
+  }
+  .plate-field button {
+    padding-inline: 8px;
+    font-size: 11px;
   }
   .plate-field p {
     padding-top: 2px;

@@ -9,7 +9,11 @@ export const PLATE_THEMES = {
   klasik: "Klasik",
 } as const;
 export type PlateTheme = keyof typeof PLATE_THEMES;
-export type PlateChoice = { plateText?: string; plateTheme?: PlateTheme };
+export type PlateChoice = {
+  plateText?: string;
+  plateTheme?: PlateTheme;
+  plateRearOnly?: boolean;
+};
 export const PLATE_LIMIT = 10;
 export const STOCK_PLATE = "B 2026 TC";
 
@@ -25,7 +29,9 @@ export function samePlate(a: PlateChoice, b: PlateChoice) {
   const text = a.plateText?.trim() ?? "";
   return (
     text === (b.plateText?.trim() ?? "") &&
-    (!text || (a.plateTheme ?? "jakarta") === (b.plateTheme ?? "jakarta"))
+    (!text ||
+      ((a.plateTheme ?? "jakarta") === (b.plateTheme ?? "jakarta") &&
+        !!a.plateRearOnly === !!b.plateRearOnly))
   );
 }
 
@@ -33,7 +39,12 @@ export function samePlate(a: PlateChoice, b: PlateChoice) {
 export function plateCommand(choice: PlateChoice, applied: PlateChoice): PlateChoice {
   if (samePlate(choice, applied)) return {};
   const plateText = choice.plateText?.trim() ?? "";
-  return plateText ? { plateText, plateTheme: choice.plateTheme ?? "jakarta" } : { plateText: "" };
+  if (!plateText) return { plateText: "" };
+  return {
+    plateText,
+    plateTheme: choice.plateTheme ?? "jakarta",
+    ...(choice.plateRearOnly ? { plateRearOnly: true } : {}),
+  };
 }
 
 export function displayedPlate(model: string, choice?: PlateChoice | null) {
@@ -45,7 +56,10 @@ export function displayedPlate(model: string, choice?: PlateChoice | null) {
       text,
       theme: theme && Object.hasOwn(PLATE_THEMES, theme) ? theme : ("jakarta" as const),
       electric,
+      rearOnly: !!choice?.plateRearOnly,
     };
   // Factory petrol cars keep the plate baked into their original body.
-  return electric ? { text: STOCK_PLATE, theme: "jakarta" as const, electric } : null;
+  return electric
+    ? { text: STOCK_PLATE, theme: "jakarta" as const, electric, rearOnly: false }
+    : null;
 }

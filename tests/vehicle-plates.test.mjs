@@ -29,6 +29,14 @@ test("a plate is saved only on change, and only an explicit reset removes it", (
     plateText: "X  0",
     plateTheme: "cung",
   });
+  const rear = { ...custom, plateRearOnly: true };
+  const rearCommand = { plateText: "CUNG 65", plateTheme: "cung", plateRearOnly: true };
+  assert.deepEqual(plateCommand(rear, custom), rearCommand);
+  assert.deepEqual(plateCommand({ ...rear, plateRearOnly: false }, rear), {
+    plateText: "CUNG 65",
+    plateTheme: "cung",
+  });
+  assert(sameTuning(rear, { ...rear }) && !sameTuning(rear, custom));
   const restored = { ...custom, plateText: "" };
   assert.deepEqual(plateCommand(restored, custom), { plateText: "" });
   assert(sameTuning(STOCK_TUNING, restored));
@@ -42,13 +50,15 @@ test("EV stripes follow the motor even after resetting or changing the plate", (
       theme: "jakarta",
       text: STOCK_PLATE,
       electric: true,
+      rearOnly: false,
     });
     for (const theme of Object.keys(PLATE_THEMES)) {
       const plate = displayedPlate(model, { ...custom, plateTheme: theme });
-      assert.deepEqual(plate, { text: "CUNG 65", theme, electric: true });
+      assert.deepEqual(plate, { text: "CUNG 65", theme, electric: true, rearOnly: false });
     }
   }
   assert.equal(displayedPlate("baja-ev"), null);
+  assert.equal(displayedPlate("baja-ev", { ...custom, plateRearOnly: true }).rearOnly, true);
   assert.equal(displayedPlate("baja-ev", custom).electric, false);
   assert.equal(displayedPlate("sedan", { ...custom, plateTheme: "invalid" }).theme, "jakarta");
 });
@@ -56,7 +66,7 @@ test("EV stripes follow the motor even after resetting or changing the plate", (
 test("plate changes refresh a saved thumbnail even when all other parts are stock", () => {
   const key = (tuning) => thumbnailKey({ model: "sport", color: "#1847b8", tuning });
   const changes = Object.keys(PLATE_THEMES).map((plateTheme) => ({ ...custom, plateTheme }));
-  changes.push({ ...custom, plateText: "CUNG 66" });
+  changes.push({ ...custom, plateText: "CUNG 66" }, { ...custom, plateRearOnly: true });
   assert.ok(changes.every(key));
   assert.equal(new Set(changes.map(key)).size, changes.length);
   assert.equal(key({ ...custom, plateText: "" }), key(STOCK_TUNING));

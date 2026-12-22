@@ -923,6 +923,8 @@ try {
       index === 1,
     );
     await checkDetail("plate themes, text field and install actions fit the workshop panel");
+    await chooseWorkshop("Belakang saja");
+    await checkDetail("rear-only option fits beside the plate text");
     await chooseWorkshop("Lihat plat depan");
     if (process.env.VENUE_SHOTS) {
       await page.waitForTimeout(650);
@@ -973,6 +975,7 @@ try {
           wheelSizes,
           plateText: "X-77 TCW 9",
           plateTheme: "cung",
+          plateRearOnly: true,
         },
       ],
     ]);

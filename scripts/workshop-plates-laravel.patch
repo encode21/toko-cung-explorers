@@ -1,18 +1,18 @@
 diff --git a/app/Services/World/WorldMobility.php b/app/Services/World/WorldMobility.php
-index afa7e19..522cff6 100644
+index b0d26534..cdf05e06 100644
 --- a/app/Services/World/WorldMobility.php
 +++ b/app/Services/World/WorldMobility.php
-@@ -26,7 +26,7 @@ class WorldMobility
+@@ -26,7 +26,7 @@ public function command(object $user, array $input): array
              'bromoGrounded'=>'sometimes|boolean',
              'target'=>'required_if:action,request,vehicle-invite|uuid',
              'vehicleId'=>'required_if:action,vehicle-park-home,vehicle-mount,vehicle-invite,vehicle-accept,vehicle-decline,vehicle-repair,vehicle-armor,vehicle-paint,vehicle-tune|uuid',
 -            'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes,bodyKit,paintFinish',
-+            'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes,bodyKit,paintFinish,plateText,plateTheme',
++            'tuning'=>'required_if:action,vehicle-tune|array:rim,rimColor,height,caliperColor,brakeKit,wheelSizes,bodyKit,paintFinish,plateText,plateTheme,plateRearOnly',
              'armorFee'=>'required_if:action,vehicle-armor|integer|min:1',
              'paintFinish'=>'required_with:previousPaintFinish|string|in:glossy,doff',
              'previousPaintFinish'=>'required_with:paintFinish|string|in:glossy,doff',
 diff --git a/app/Services/World/WorldWorkshop.php b/app/Services/World/WorldWorkshop.php
-index d6dd0cd..afa939c 100644
+index d6dd0cde..0b95a334 100644
 --- a/app/Services/World/WorldWorkshop.php
 +++ b/app/Services/World/WorldWorkshop.php
 @@ -25,6 +25,7 @@ class WorldWorkshop
@@ -23,22 +23,24 @@ index d6dd0cd..afa939c 100644
      private const RIM_COLORS = [
          'stock', '#dfe5ec', '#363940', '#16181c', '#bc8749', '#efbd58', '#b92932', '#3176c9', '#f4f1e8',
      ];
-@@ -186,12 +187,27 @@ class WorldWorkshop
+@@ -186,12 +187,29 @@ private static function parseTuning($value, ?string $model = null, array $curren
          return $choice;
      }
-
+ 
 +    /** Empty text restores the factory plate. Laravel converts empty form strings to null. */
 +    private static function parsePlate(array $input): ?array
 +    {
 +        if (!array_key_exists('plateText', $input)) return null;
 +        $theme = $input['plateTheme'] ?? null;
 +        if (array_key_exists('plateTheme', $input) && !in_array($theme, self::PLATE_THEMES, true)) return null;
++        $rearOnly = $input['plateRearOnly'] ?? false;
++        if (!is_bool($rearOnly)) return null;
 +        $text = $input['plateText'];
 +        if ($text === '' || $text === null) return [];
 +        if (!is_string($text) || !$theme) return null;
 +        $text = trim($text, ' ');
 +        if (!preg_match('/\A[A-Z0-9 -]{1,10}\z/', $text) || !preg_match('/[A-Z0-9]/', $text)) return null;
-+        return ['plateText' => $text, 'plateTheme' => $theme];
++        return ['plateText' => $text, 'plateTheme' => $theme] + ($rearOnly ? ['plateRearOnly' => true] : []);
 +    }
 +
      /** Only trust paint finish and paid armor from the locked condition or a saved snapshot. */
@@ -51,16 +53,16 @@ index d6dd0cd..afa939c 100644
          if (($data['paintFinish'] ?? null) === 'doff') $choice['paintFinish'] = 'doff';
          if (($data['armor'] ?? false) === true) $choice['armor'] = true;
          return $choice;
-@@ -221,7 +237,7 @@ class WorldWorkshop
+@@ -221,7 +239,7 @@ private static function supportsTuning(object $v): bool
              && (in_array($v->model, self::TUNABLE_MODELS, true) || self::rimsOnly($v->model));
      }
-
+ 
 -    private static function supportsArmor(object $v): bool
 +    private static function supportsCarServices(object $v): bool
      {
          return self::supportsTuning($v) && ($v->model === 'truck' || !self::rimsOnly($v->model));
      }
-@@ -232,9 +248,12 @@ class WorldWorkshop
+@@ -232,9 +250,12 @@ public static function tuningDetails(object $v, bool $mine): array
          $choice = self::storedTuning($v->tuning);
          $service = $mine && config('world-garasi.enabled');
          $details = [];
@@ -75,7 +77,7 @@ index d6dd0cd..afa939c 100644
          }
          unset($choice['armor']);
          // Stock values advertise support to the owner. Peers only need visible changes.
-@@ -245,7 +264,7 @@ class WorldWorkshop
+@@ -245,7 +266,7 @@ public static function tuningDetails(object $v, bool $mine): array
      public static function armor(array $d, object $member): void
      {
          $v = self::atBay($d, $member);
@@ -84,30 +86,31 @@ index d6dd0cd..afa939c 100644
              'Armor tidak tersedia untuk kendaraan ini.');
          $uid = (int) $member->user_id;
          self::requireGarageOwnership($uid, $v);
-@@ -268,6 +287,15 @@ class WorldWorkshop
+@@ -268,6 +289,16 @@ public static function tune(array $d, object $member): void
          abort_unless($choice, 422, 'Pilihan bodi, velg, ukuran roda, rem, warna, atau tinggi suspensi tidak tersedia.');
          $uid = (int) $member->user_id;
          self::requireGarageOwnership($uid, $v);
-+        if (array_key_exists('plateText', $d['tuning']) || array_key_exists('plateTheme', $d['tuning'])) {
++        $plateKeys = ['plateText' => true, 'plateTheme' => true, 'plateRearOnly' => true];
++        if (array_intersect_key($d['tuning'], $plateKeys)) {
 +            $plate = self::parsePlate($d['tuning']);
 +            abort_unless(self::supportsCarServices($v) && $plate !== null, 422,
 +                'Tulisan atau tema plat nomor tidak tersedia untuk kendaraan ini.');
 +            $choice += $plate;
 +        } else {
 +            // Wheel, suspension and body changes from older clients must preserve the plate.
-+            $choice += array_intersect_key($current, ['plateText' => true, 'plateTheme' => true]);
++            $choice += array_intersect_key($current, $plateKeys);
 +        }
          // Only vehicle-paint and vehicle-armor can change these stored values.
          $choice += array_intersect_key($current, ['paintFinish' => true, 'armor' => true]);
          if ($choice === $current) return; // Idempotent retry after a successful installation.
 diff --git a/tests/Feature/WorldMobilityTest.php b/tests/Feature/WorldMobilityTest.php
-index eb0853b..453152a 100644
+index eb0853b0..50588719 100644
 --- a/tests/Feature/WorldMobilityTest.php
 +++ b/tests/Feature/WorldMobilityTest.php
-@@ -1523,6 +1523,79 @@ class WorldMobilityTest extends \Tests\TestCase
+@@ -1523,6 +1523,88 @@ public function test_workshop_service_moved_from_the_southern_shop_to_monas(): v
          $this->assertEquals($choice, $this->tuneVehicle($monas, $choice)['tuning']);
      }
-
+ 
 +    public function test_workshop_plate_is_per_car_and_visible_after_resummon_and_legacy_tuning(): void
 +    {
 +        $this->trafficDriver(true);
@@ -131,7 +134,8 @@ index eb0853b..453152a 100644
 +        $this->rejects(403, fn() => $this->tuneVehicle($car, $custom, 2));
 +        foreach (['A1234567890', '---', 'a', 'X<Y', "X\nY", ['X'], true, 1] as $bad)
 +            $this->rejects(422, fn() => $this->tuneVehicle($car, ['plateText' => $bad] + $custom));
-+        foreach ([['plateTheme' => 'cung'], ['plateText' => 'B'], ['plateText' => 'B', 'plateTheme' => 'other']] as $bad)
++        foreach ([['plateTheme' => 'cung'], ['plateText' => 'B'], ['plateRearOnly' => true],
++            ['plateText' => 'B', 'plateTheme' => 'cung', 'plateRearOnly' => 1], ['plateText' => 'B', 'plateTheme' => 'other']] as $bad)
 +            $this->rejects(422, fn() => $this->tuneVehicle($car, self::STOCK_TUNING + $bad));
 +        $this->assertSame($custom, $this->tuneVehicle($car, ['plateText' => ' B  1965-TC '] + $custom)['tuning']);
 +        $peer = $this->mobility(2, 'read', $models)['vehicles'][0];
@@ -142,6 +146,14 @@ index eb0853b..453152a 100644
 +        $this->assertSame(self::STOCK_TUNING, $summon('bima')['tuning']);
 +        $car = $summon('kancil');
 +        $this->assertSame(['rim' => 'love'] + $custom, $car['tuning']);
++        // The front plate can be left off. Older clients that change other parts keep it that way.
++        $rear = $wheels + ['plateText' => 'REAR', 'plateTheme' => 'cung', 'plateRearOnly' => true];
++        $this->assertSame($rear, $this->tuneVehicle($car, $rear)['tuning']);
++        $this->assertSame($rear, $this->mobility(2, 'read', $models)['vehicles'][0]['tuning']);
++        $this->assertSame($rear, $this->tuneVehicle($car, $wheels)['tuning']);
++        $both = ['plateRearOnly' => false] + $rear;
++        $this->assertArrayNotHasKey('plateRearOnly', $this->tuneVehicle($car, $both)['tuning']);
++        $this->tuneVehicle($car, $rear);
 +        $this->assertSame($wheels, $this->tuneVehicle($car, $wheels + ['plateText' => null])['tuning']);
 +        foreach (['jakarta', 'cung', 'bromo', 'mandalika', 'senja', 'klasik'] as $theme) {
 +            $choice = self::STOCK_TUNING + ['plateText' => '0', 'plateTheme' => $theme];
@@ -184,16 +196,16 @@ index eb0853b..453152a 100644
      public function test_armor_is_a_single_owner_purchase_per_vehicle_key_and_survives_free_tuning(): void
      {
          $this->trafficDriver(true);
-@@ -1948,7 +2021,7 @@ class WorldMobilityTest extends \Tests\TestCase
+@@ -1948,7 +2030,7 @@ private function assertFullBodyKit(string $model, int $price): void
          $this->assertSame([-$price], DB::table('world_warung_journal')->where('type', 'VEHICLE_BODYKIT')->pluck('amount')->all());
      }
-
+ 
 -    public function test_paid_bodykit_preserves_armor_and_paint_finish_on_retry_and_resummon(): void
 +    public function test_paid_bodykit_preserves_plate_armor_and_paint_finish_on_retry_and_resummon(): void
      {
          $this->trafficDriver(true);
          DB::table('world_vehicles')->delete();
-@@ -1959,6 +2032,8 @@ class WorldMobilityTest extends \Tests\TestCase
+@@ -1959,6 +2041,8 @@ public function test_paid_bodykit_preserves_armor_and_paint_finish_on_retry_and_
              'summonVehicle' => 'cung-eclipse-gsx', 'position' => self::MONAS_WORKSHOP_DOOR,
          ] + $models)['vehicles'][0];
          $car = $summon();
@@ -202,7 +214,7 @@ index eb0853b..453152a 100644
          $this->atVehicle(1, $car, 'vehicle-armor', ['armorFee' => 150000] + $models);
          $this->atVehicle(1, $car, 'vehicle-paint', [
              'paintId' => 'stock', 'previousPaintId' => 'stock', 'paintFee' => 0,
-@@ -1970,7 +2045,7 @@ class WorldMobilityTest extends \Tests\TestCase
+@@ -1970,7 +2054,7 @@ public function test_paid_bodykit_preserves_armor_and_paint_finish_on_retry_and_
              ['previousBodyKit' => 0, 'bodyKitFee' => 450000]);
          foreach ([$buy(), $buy(), $summon()] as $vehicle) {
              $this->assertTrue($vehicle['armor']);

@@ -197,7 +197,8 @@ export function VehicleModel({
   // Suspense can replace the fallback after a saved dent was already applied.
   // Rebind the materials once the model is mounted, even if the hit hasn't changed.
   const [loadedBody, setLoadedBody] = useState<Group | null>(null);
-  const customPlate = !!vehicle?.tuning?.plateText;
+  const customPlate =
+    !!vehicle?.tuning?.plateText && (vehicle.tuning.plateRearOnly ? "rear" : "both");
   useLayoutEffect(() => {
     if (dent && shell.current && (!isMotorcycle(type) || vehicle?.personal))
       return crumple(shell.current, d, dent);

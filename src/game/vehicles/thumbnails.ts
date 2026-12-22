@@ -72,6 +72,7 @@ export function thumbnailKey({ model, color, stockColor, tuning }: VehicleAppear
     mods.bodyKit ?? 0,
     mods.plateText || "",
     mods.plateText ? (mods.plateTheme ?? "jakarta") : "",
+    !!mods.plateText && !!mods.plateRearOnly,
     mods.height,
     getWheelSizes(mods),
   ]);

@@ -51,7 +51,7 @@ function StockPlates({ model }: { model: BlueprintModel }) {
 }
 
 function CustomPlates({
-  design: { text, theme, electric },
+  design: { text, theme, electric, rearOnly },
   mounts,
 }: {
   design: NonNullable<ReturnType<typeof displayedPlate>>;
@@ -74,30 +74,34 @@ function CustomPlates({
     invalidate();
   }, [texture, theme, text, electric, invalidate]);
   useEffect(() => () => texture.dispose(), [texture]);
-  return mounts.map(({ position, rotation, width, height }, index) => (
-    <group
-      key={index}
-      name={index ? "plate-rear" : "plate-front"}
-      position={position}
-      rotation={rotation}
-    >
-      <mesh position-z={-0.016}>
-        <boxGeometry args={[width * 0.99, height * 0.98, 0.03, 6, 2]} />
-        <meshStandardMaterial color="#20242a" roughness={0.43} />
-      </mesh>
-      <mesh>
-        <planeGeometry args={[width, height, 6, 2]} />
-        <meshStandardMaterial
-          map={texture}
-          emissiveMap={texture}
-          emissive="#ffffff"
-          emissiveIntensity={0.18}
-          alphaTest={0.5}
-          roughness={0.62}
-        />
-      </mesh>
-    </group>
-  ));
+  return mounts.map(({ position, rotation, width, height }, index) => {
+    // Without a front plate, show the car's own front exactly as it was designed.
+    if (rearOnly && !index) return null;
+    return (
+      <group
+        key={index}
+        name={index ? "plate-rear" : "plate-front"}
+        position={position}
+        rotation={rotation}
+      >
+        <mesh position-z={-0.016}>
+          <boxGeometry args={[width * 0.99, height * 0.98, 0.03, 6, 2]} />
+          <meshStandardMaterial color="#20242a" roughness={0.43} />
+        </mesh>
+        <mesh>
+          <planeGeometry args={[width, height, 6, 2]} />
+          <meshStandardMaterial
+            map={texture}
+            emissiveMap={texture}
+            emissive="#ffffff"
+            emissiveIntensity={0.18}
+            alphaTest={0.5}
+            roughness={0.62}
+          />
+        </mesh>
+      </group>
+    );
+  });
 }
 
 export function VehiclePlates({

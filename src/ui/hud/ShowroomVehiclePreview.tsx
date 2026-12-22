@@ -147,7 +147,7 @@ function VehicleScene({
   const rendered = useRef(false);
   const framing = useRef({ focus, target: new Vector3(), eye: new Vector3(), moving: false });
   const aim = useRef(new Vector3());
-  const customPlate = !!tuning?.plateText?.trim();
+  const customPlate = !!tuning?.plateText?.trim() && (tuning.plateRearOnly ? "rear" : "both");
 
   useLayoutEffect(() => {
     if (!damage || !spec || !vehicle.current) return;

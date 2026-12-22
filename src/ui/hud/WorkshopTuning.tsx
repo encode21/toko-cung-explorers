@@ -114,7 +114,7 @@ export function WorkshopTuning({
       return;
     setError("");
     playWorkshopStart("repair");
-    const { plateText, plateTheme, ...parts } = choice;
+    const { plateText, plateTheme, plateRearOnly, ...parts } = choice;
     await mobilityCommand("vehicle-tune", {
       vehicleId: car.id,
       tuning: { ...parts, ...plateCommand(choice, applied) },

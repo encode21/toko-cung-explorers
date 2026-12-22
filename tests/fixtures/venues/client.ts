@@ -165,6 +165,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
     if (tuning.plateText === "") {
       delete tuning.plateText;
       delete tuning.plateTheme;
+      delete tuning.plateRearOnly;
     } else if (
       tuning.plateText === undefined &&
       shop.vehicle.tuning?.plateText &&
@@ -172,6 +173,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
     ) {
       tuning.plateText = shop.vehicle.tuning.plateText;
       tuning.plateTheme = shop.vehicle.tuning.plateTheme;
+      if (shop.vehicle.tuning.plateRearOnly) tuning.plateRearOnly = true;
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
     if (typeof body.bodyKitFee === "number") {
