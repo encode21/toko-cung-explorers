@@ -17,6 +17,7 @@ import {
   type KuliJob,
 } from "./model";
 import { timingZone } from "../timing-ring";
+import { tradeConnection } from "@/game/pasar/store";
 import { trackActivity } from "@/game/town-events/focus";
 
 export type ShopRod = FishingRod & {
@@ -85,7 +86,13 @@ async function jobs(action: string, extra: Record<string, unknown> = {}) {
   const revision = read ? mutationRevision : ++mutationRevision;
   if (!read) useEasyJobs.setState({ busy: true });
   try {
-    const r = await worldRequest<JobsResponse>("jobs", { action, requestId: createId(), ...extra });
+    const r = await worldRequest<JobsResponse>("jobs", {
+      action,
+      requestId: createId(),
+      ...extra,
+      // The quest pose stays stuck after flying or driving far, so trades prove the live position.
+      ...(read ? {} : tradeConnection()),
+    });
     if (revision !== mutationRevision) return null;
     takeEnergy(r);
     const { cash } = r.kas;
