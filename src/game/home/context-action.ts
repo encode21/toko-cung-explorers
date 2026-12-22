@@ -5,7 +5,7 @@ import { useProlog } from "@/game/prolog/store";
 import { usePulang } from "@/game/prolog/pulang/steps";
 import { useHomeDesign } from "./design-store";
 import { homeDistance, homeInteractions } from "./interaction-layout";
-import { useHome } from "./store";
+import { togglePower, useHome } from "./store";
 
 const PROLOG_HOME_PRIORITY_STEPS = new Set(["window", "box", "sleep"]);
 
@@ -64,11 +64,7 @@ export function homeContextActions(): ContextAction[] {
       distance,
       busy: false,
       execute: () => {
-        const powered = new Set(useHome.getState().powered);
-        if (powered.has(id)) powered.delete(id);
-        else powered.add(id);
-        useHome.setState({ powered });
-        useGame.getState().setToast(title + (powered.has(id) ? " menyala." : " mati."));
+        useGame.getState().setToast(title + (togglePower(id) ? " menyala." : " mati."));
       },
     });
   }

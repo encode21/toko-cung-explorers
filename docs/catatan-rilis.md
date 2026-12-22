@@ -1,5 +1,13 @@
 # Catatan rilis Toko Cung World
 
+## 23 Desember 2026
+
+### Lampu rumah tetap menyala
+
+- Game-Fix: Lampu dan alat elektronik di rumahmu kini tetap menyala setelah kamu keluar rumah atau memuat ulang game.
+
+Nyalakan sekali, lalu statusnya diingat sampai kamu mematikannya. Status tersimpan di perangkat yang kamu pakai, jadi di HP atau komputer lain kamu perlu menyalakannya sekali lagi. Teman yang berkunjung belum melihat lampu yang kamu nyalakan. TV tetap mati setiap kali kamu masuk rumah.
+
 ## 22 Desember 2026
 
 ### Dinding dan penataan rumah

@@ -20,6 +20,18 @@ import {
   cancelTravelRequest,
 } from "@/ui/hud/travel-loader";
 
+const POWER_KEY = "tokocung-home-power";
+
+// shortcut: saved per device and hidden from guests, move to the home API when friends should see it.
+function savedPower() {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(POWER_KEY) ?? "[]");
+    return new Set<string>(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set<string>();
+  }
+}
+
 export const useHome = create(() => ({
   inside: false,
   guest: null as string | null,
@@ -35,6 +47,21 @@ useHome.subscribe((home, previous) => {
     if (home.guest) useHome.setState({ guest: null });
   }
 });
+
+export function togglePower(id: string) {
+  const { guest, powered: current } = useHome.getState();
+  const powered = new Set(current);
+  if (!powered.delete(id)) powered.add(id);
+  useHome.setState({ powered });
+  // Switching a friend's lamp stays a visit-only effect.
+  if (!guest)
+    try {
+      localStorage.setItem(POWER_KEY, JSON.stringify([...powered]));
+    } catch {
+      // Storage can be blocked or full; the lamp still works for this visit.
+    }
+  return powered.has(id);
+}
 
 export function enterHome(
   resume?: [number, number, number] | null,
@@ -54,7 +81,12 @@ export function enterHome(
   const loaded = guest
     ? Promise.resolve(showGuestLayout(guest.layout))
     : loadHomeDesign(level, LOADER_TIMEOUT_MS - 1000);
-  useHome.setState({ inside: true, guest: guest?.player ?? null, tvOn: false, powered: new Set() });
+  useHome.setState({
+    inside: true,
+    guest: guest?.player ?? null,
+    tvOn: false,
+    powered: guest ? new Set() : savedPower(),
+  });
   useGame.setState({ waypoint: null, pendingTeleport: homeWorld(HOME_SPOTS.spawn) });
   // Build the room and its colliders once, from the final layout, under the travel cover.
   void loaded.then(() => {
