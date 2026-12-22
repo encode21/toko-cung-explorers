@@ -70,10 +70,8 @@ export function VehicleHud({ touch }: { touch: boolean }) {
   const pose = renderedVehicles.get(v.id) ?? v.pose;
   const capacity = VEHICLE_DEFINITIONS[v.model].seats.length;
   const free = v.occupants.length + (ojekOrder ? 1 : 0) < capacity;
-  // Trip members board the rented jeep by themselves.
-  const jeep = v.model === "bromo-jeep";
   const passenger = seated && !ownDriver;
-  const canInvite = ownDriver && !jeep && free;
+  const canInvite = ownDriver && free;
   return (
     <>
       <div className="vehicle-submerged" data-dark={submerged === "dark"} aria-hidden />

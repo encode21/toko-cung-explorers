@@ -257,10 +257,16 @@ const JEEP_SEATS = [
   "Belakang kanan",
 ];
 
-/** Anyone who agreed to the trip takes any free seat, the wheel included. */
+/** The renter's party takes any free seat. An invited guest may swap seats but not drive. */
 function JeepSeats() {
   const id = useBromoTrip((s) => s.vehicleId);
-  const jeep = useMobility((s) => s.vehicles?.find((v) => v.id === id && v.model === "bromo-jeep"));
+  const jeep = useMobility((s) =>
+    s.vehicles?.find(
+      (v) =>
+        v.model === "bromo-jeep" &&
+        (v.id === id || v.occupants.some((o) => o.connectionId === connectionId)),
+    ),
+  );
   const busy = useMobility((s) => s.busy);
   const roster = useNet((s) => s.roster);
   if (!jeep) return null;
@@ -286,7 +292,7 @@ function JeepSeats() {
                 (standing ? " (berdiri)" : "") +
                 (taken ? " · " + (occupant ?? "Terisi") : "")
               }
-              disabled={busy || !!taken}
+              disabled={busy || !!taken || (seat === 0 && jeep.id !== id)}
               onClick={() => {
                 // An open panel blocks the walk to the door.
                 flushSync(closePanel);
@@ -499,7 +505,9 @@ function BromoRental({ room }: { room: string }) {
               pos[2] < -1740 &&
               "Kembali ke Pos Jemplang dan ikuti jalan Malang lewat Ngadas dan Tumpang. "}
             {ride.model === "bromo-jeep"
-              ? "Parkir jip di Pos Jemplang dan turun bersama semua penumpang. Penyewa perlu mengembalikan jip sebelum kalian pulang."
+              ? ride.id !== vehicleId
+                ? "Kamu ikut sebagai tamu. Turun dari jip kapan saja, lalu pilih Pulang lagi."
+                : "Parkir jip di Pos Jemplang dan turun bersama semua penumpang. Penyewa perlu mengembalikan jip sebelum kalian pulang."
               : r?.trip
                 ? "Selesaikan rombongan jip terlebih dahulu. Turun dan pilih Pulang untuk melihat langkahnya."
                 : `Di Gerbang Tol Pakis, sopir membayar ${money(TOLL_FARE)} di jalur Jakarta. Setelah itu, ikuti tol sampai Gerbang Cawang.`}

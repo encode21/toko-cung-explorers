@@ -16,6 +16,7 @@ Ketuk kapsul tugas di kanan atas, lalu pilih Lacak atau Batalkan. Membatalkan me
 - Game-Fix: Titik antar Bu Ningrat tidak lagi di tengah danau; Pak Darto, Pak RT Kosim, dan Teh Euis kini menunggu di depan rumah.
 - Game-New: Paket antar bisa dimuat ke kendaraanmu; ketuk Pakai kendaraan, tidak perlu jalan kaki.
 - Game-Fix: Di Bromo, kamu dan mobilmu kini kembali di tepi jalan, tidak lagi di jalur jip wisata.
+- Game-New: Sopir jip Bromo kini bisa mengajak pemain di dekatnya ikut naik gratis, meski tidak patungan.
 - Game-New: Paket antar bisa dimuat ke Viar, pikap, atau truk dari Cung Niaga; parkir dekat warung lalu ketuk Muat.
 - Game-New: Muatan kini terlihat, misalnya 4/5 dus. Muat, turunkan, atau antar bolak-balik sesukamu.
 - Game-New: Pesanan yang belum berangkat bisa ditolak; stoknya kembali ke warung.

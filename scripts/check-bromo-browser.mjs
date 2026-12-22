@@ -179,6 +179,59 @@ export async function checkTrip(context, port, output) {
         },
         [id, n],
       );
+    /** The renter pays alone, then picks up the other player out on the sand. */
+    async function checkGuest() {
+      await page.getByRole("button", { name: "Saya bayar penuh" }).click();
+      await page.getByRole("button", { name: /Konfirmasi.*150.000/ }).click();
+      const jeep = await (
+        await page.waitForFunction(
+          () => window.mobility.getState().vehicles.find((v) => v.model === "bromo-jeep")?.id,
+        )
+      ).jsonValue();
+      await approach(page, jeep, 0);
+      await page.keyboard.press("KeyF");
+      await page.getByRole("button", { name: "Sopir", exact: true }).click();
+      await seated(jeep, 1);
+      await page.evaluate(
+        (id) => window.vehicleJumps.set(id, { x: -8500, y: 850, z: -1900, speed: 0, yaw: Math.PI }),
+        jeep,
+      );
+      await page.waitForFunction(
+        (id) => window.mobility.getState().vehicles.find((v) => v.id === id)?.pose.z < -1880,
+        jeep,
+      );
+      await approach(rider, jeep, 1);
+      const invite = page.getByRole("button", { name: "Ajak ikut", exact: true });
+      await invite.waitFor();
+      await page.screenshot({ path: output + "/tamu-ajak.png" });
+      await invite.click();
+      await rider.bringToFront();
+      await rider.getByText("Naik jip? Gratis").waitFor();
+      await rider.screenshot({ path: output + "/tamu-undangan.png" });
+      await rider.getByRole("button", { name: "Terima", exact: true }).click();
+      await page.bringToFront();
+      await seated(jeep, 2);
+      await rider.bringToFront();
+      await rider.getByRole("button", { name: "Pindah kursi" }).click();
+      const wheel = rider.getByRole("button", { name: /^Sopir/ });
+      await wheel.waitFor();
+      await rider.screenshot({ path: output + "/tamu-kursi.png" });
+      await page.bringToFront();
+      await page.keyboard.press("KeyF");
+      await seated(jeep, 1);
+      await rider.bringToFront();
+      await rider.getByRole("button", { name: "Sopir", exact: true }).waitFor();
+      assert.ok(await wheel.isDisabled(), "Guests never drive");
+      await rider.getByRole("button", { name: "Belakang kanan (berdiri)", exact: true }).click();
+      await rider.waitForFunction(
+        (id) =>
+          window.mobility.getState().vehicles.find((v) => v.id === id)?.occupants[0]?.seat === 5,
+        jeep,
+      );
+      await rider.getByRole("button", { name: "Pulang ke Jakarta" }).click();
+      await rider.getByText(/Kamu ikut sebagai tamu/).waitFor();
+      await rider.screenshot({ path: output + "/tamu-pulang.png" });
+    }
     async function boardParty(id, checkSeats = false) {
       await approach(page, id, 0);
       await page.keyboard.press("KeyF");
@@ -409,6 +462,12 @@ export async function checkTrip(context, port, output) {
       await page.getByRole("radio", { name: /Hitam/ }).waitFor();
       assert.equal(await page.getByRole("radio").count(), 6);
       await page.screenshot({ path: output + "/sewa.png" });
+      if (process.argv.includes("--guest")) {
+        await checkGuest();
+        assert.deepEqual(errors, []);
+        console.log("PASS: an uninvolved player rides along as a guest");
+        return;
+      }
       await page.getByRole("button", { name: "Patungan dengan teman" }).click();
       await page.getByRole("button", { name: "Ajak Explorer 2" }).click();
       await rider.getByRole("spinbutton").fill("50000");

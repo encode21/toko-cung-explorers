@@ -105,7 +105,9 @@ export function PassengerInvitation({
             ? "Menuju pintu…"
             : bikeModel(vehicle.model)
               ? "Bonceng?"
-              : "Naik mobil?"}
+              : vehicle.model === "bromo-jeep"
+                ? "Naik jip? Gratis"
+                : "Naik mobil?"}
         </span>
       </div>
       <GameButton
