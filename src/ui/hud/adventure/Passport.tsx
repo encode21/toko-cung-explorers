@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Award,
+  Cat,
   Check,
   Fish,
   Flag,
@@ -40,6 +41,7 @@ const icons: Record<string, LucideIcon> = {
   beach: TreePalm,
   gbk: Goal,
   ragunan: PawPrint,
+  oyen: Cat,
   pasar: ShoppingBasket,
   airport: Plane,
   fish: Fish,

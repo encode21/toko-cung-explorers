@@ -8,6 +8,8 @@ export interface RemoteState {
   boat?: import("@/game/fleet/crew").BoatPose | undefined;
   selfie?: import("@/game/photo/photo-camera").SelfieAim | null;
   gangId?: number | null;
+  /** Looks of the cat walking along; undefined without one. */
+  pet?: import("@/game/pets/model").PetLook | undefined;
   mountainOutfit?: MountainOutfitId | null;
   summitBoard?: boolean;
   trophy?: Pick<FishTrophy, "fishId" | "bestCm"> | null;

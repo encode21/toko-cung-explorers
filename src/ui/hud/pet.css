@@ -1,0 +1,126 @@
+.pet-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px;
+  color: #68483b;
+}
+
+.game-panel.pet-modal .pet-body .game-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 14px;
+}
+
+.pet-modal .pet-body svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.pet-care {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pet-care .game-button {
+  flex: 1 1 130px;
+}
+
+.pet-error {
+  color: #a5301f;
+  font-weight: 700;
+}
+
+.pet-bond {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fffaf1;
+}
+
+.pet-bond p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.pet-bond progress {
+  width: 100%;
+  height: 12px;
+  margin: 8px 0;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #f0dfc6;
+}
+
+.pet-bond progress::-webkit-progress-bar {
+  background: #f0dfc6;
+}
+
+.pet-bond progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #ef9440;
+}
+
+.pet-bond progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #ef9440;
+}
+
+.pet-bond ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.pet-bond li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.65;
+}
+
+.pet-bond li[data-reached] {
+  font-weight: 800;
+  opacity: 1;
+}
+
+.pet-options,
+.pet-options form,
+.pet-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pet-options {
+  justify-content: space-between;
+}
+
+.pet-out {
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.pet-out input {
+  width: 22px;
+  height: 22px;
+  accent-color: #ef9440;
+}
+
+.pet-options form input {
+  width: 160px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 16px;
+}

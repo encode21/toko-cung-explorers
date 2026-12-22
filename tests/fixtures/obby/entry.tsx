@@ -30,6 +30,8 @@ import { useMissions } from "@/game/missions/store";
 import { TokoCung } from "@/game/world/TokoCung";
 import { AuthoredNpcs } from "@/game/editor/AuthoredNpcs";
 /* eslint-disable react-refresh/only-export-components -- Standalone browser fixture entry point. */
+import { Pets } from "@/game/pets/Pets";
+import { feedPet, loadPets, petScene, usePets } from "@/game/pets/store";
 import { RemotePlayers } from "@/game/net/RemotePlayers";
 import { startMobilityFixture } from "../mobility/runtime";
 import { useWorldViewport } from "@/hooks/use-world-viewport";
@@ -132,6 +134,10 @@ qa.loadCityGang = () => {
 };
 qa.startGangFixture = startGangFixture;
 qa.gang = useGang;
+qa.pets = usePets;
+qa.petScene = petScene;
+qa.feedPet = feedPet;
+qa.loadPets = loadPets;
 qa.npcScript = useNpcScript;
 qa.warung = useWarung;
 qa.deliveryTraffic = () => [...trafficVehicles].filter(([id]) => id.startsWith("kulakan"));
@@ -336,6 +342,7 @@ function Fixture() {
             {new URLSearchParams(location.search).has("fishing") && <EasyJobsScene />}
             <QuestGuidance />
             <Player />
+            {showGang && <Pets />}
             {(mobilityFixture || truckFixture) && <RemotePlayers />}
             <Probe />
           </Physics>

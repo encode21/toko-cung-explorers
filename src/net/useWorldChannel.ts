@@ -38,7 +38,7 @@ import { useProfile } from "@/identity/profile-store";
 import { refreshRemoteProfile } from "./profile-sync";
 import { useGame } from "@/state/game-store";
 import { validBoat } from "@/game/fleet/crew";
-import { getLocalNetAnim, getLocalTrophy, localBoat } from "./local-pose";
+import { getLocalNetAnim, getLocalTrophy, localBoat, localPet } from "./local-pose";
 import { localSelfie } from "@/game/photo/photo-store";
 import type { PlayerProfile } from "@/identity/profile-store";
 import {
@@ -122,6 +122,7 @@ function presencePayload() {
       ...localLrtRider(),
       ...localMountainGear(playerPos),
       gangId: localGangId(),
+      pet: localPet,
     },
   };
 }

@@ -14,6 +14,7 @@ import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
 import { useHomeDesign } from "@/game/home/design-store";
 import { homeInteractions } from "@/game/home/interaction-layout";
 import { gangContextActions } from "@/game/gang/context-action";
+import { petContextActions } from "@/game/pets/actions";
 import { easyJobsContextActions } from "@/game/easyjobs/actions";
 import { townEventContextActions } from "@/game/town-events/actions";
 import { halteContextActions } from "@/game/world/halte-actions";
@@ -224,6 +225,7 @@ export function contextActions(): ContextAction[] {
     ...prologHomeActions(),
     ...homeContextActions(),
     ...gangContextActions(),
+    ...petContextActions(),
     ...easyJobsContextActions(),
     ...townEventContextActions(),
     ...halteContextActions(),

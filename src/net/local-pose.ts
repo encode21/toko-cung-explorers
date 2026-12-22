@@ -5,10 +5,16 @@
 
 import type { FishTrophy } from "@/game/fishing/model";
 import type { BoatPose } from "@/game/fleet/crew";
+import type { PetLook } from "@/game/pets/model";
 
 export let localBoat: BoatPose | undefined;
 export function setLocalBoat(pose?: BoatPose) {
   localBoat = pose;
+}
+
+export let localPet: PetLook | undefined;
+export function setLocalPet(look?: PetLook) {
+  localPet = look;
 }
 
 let anim: string | undefined;

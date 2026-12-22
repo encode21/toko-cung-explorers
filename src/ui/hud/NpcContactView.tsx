@@ -127,8 +127,8 @@ export function NpcContactView({ contact }: { contact: NpcContact }) {
           <strong>{contact.role}</strong>
           <small>{contact.visits}× belanja · 1 hari game = 48 menit nyata</small>
           <p>
-            Setelah 3 hari game tanpa membalas, keakraban turun 1 poin per hari, maksimal 3 poin
-            selama jeda.
+            Keakraban aman sampai 3 hari nyata tanpa membalas. Setelah itu turun sedikit, paling
+            banyak 3 poin.
           </p>
           <ol className="npc-contact-story" aria-label="Perjalanan hidup">
             {contact.story.map((s, i) => (

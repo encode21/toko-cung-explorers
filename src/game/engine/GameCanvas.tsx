@@ -83,6 +83,7 @@ import { Waypoint } from "@/game/navigation/Waypoint";
 import { PlayerTap } from "@/game/net/PlayerTap";
 import { ActionProjection } from "@/game/interactions/ActionProjection";
 import { RemotePlayers } from "@/game/net/RemotePlayers";
+import { Pets } from "@/game/pets/Pets";
 import { LOW_QUALITY, renderDpr, outdoorViewDistance } from "@/game/engine/quality";
 import { AdaptiveQuality, selectBudgetTier, useRenderBudget } from "./AdaptiveQuality";
 
@@ -402,6 +403,7 @@ export function GameCanvas() {
                     </StoreInteriorVisibility>
                   )}
                   <RemotePlayers />
+                  {(city || gang || home) && <Pets />}
                 </Physics>
               </Suspense>
             </LocationBoundary>

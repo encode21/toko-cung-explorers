@@ -60,7 +60,7 @@ import { inMandalika } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import * as THREE from "three";
 import { useNet, type RemoteState } from "@/net/net-store";
-import { getLocalNetAnim, getLocalTrophy, localBoat } from "@/net/local-pose";
+import { getLocalNetAnim, getLocalTrophy, localBoat, localPet } from "@/net/local-pose";
 import { HeldFish } from "@/game/fishing/HeldFish";
 import {
   getActiveChannel,
@@ -503,10 +503,11 @@ export function RemotePlayers() {
       boat: localBoat,
       ...localMountainGear(playerPos),
       gangId: localGangId(),
+      pet: localPet,
       trophy: getLocalTrophy(),
       selfie: localSelfie(),
     };
-    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.trophy?.proof ?? ""}`;
+    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.pet ?? ""}:${gear.trophy?.proof ?? ""}`;
     const gearChanged = gearKey !== lastGear.current || localBoat !== lastBoat.current;
     const selfieChanged =
       gear.selfie?.[0] !== lastSelfie.current?.[0] || gear.selfie?.[1] !== lastSelfie.current?.[1];

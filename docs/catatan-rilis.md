@@ -2,6 +2,16 @@
 
 ## 22 Desember 2026
 
+### Oyen, kucing gang
+
+- Game-New: Seekor kucing oranye kini menunggu di depan rumahmu di Kampung. Beri makan pada 3 hari berbeda supaya dia mau ikut pulang.
+- Game-New: Beri nama, beri makan, dan elus Oyen setiap hari. Ikatan membuka trik berguling, kalung, syal, dan stempel Paspor.
+- Game-New: Oyen ikut berjalan bersamamu, dan pemain lain bisa melihatnya.
+- Game-Fix: Jual ikan dan beli pancing di Bang Bayu tidak lagi gagal dengan pesan "Tunggu posisi tersinkron" setelah kamu bepergian jauh.
+- Game-Fix: Keakraban dengan warga kini aman sampai 3 hari tidak bertemu.
+
+Hari dihitung mengikuti tanggal WIB dan tidak harus berurutan. Tiga kali makan pertama gratis, setelah itu Rp1.500 sekali makan. Ikatan tidak pernah turun walau kamu lama tidak mampir. Mengadopsi butuh akun terdaftar.
+
 ### Penanjakan 1 dan album foto
 
 - Game-New: Penanjakan 1 kini punya pelataran beton, pagar bata, dan papan nama seperti tempat aslinya.
