@@ -5,15 +5,19 @@ import {
   Fish,
   Flag,
   Gift,
+  Goal,
   Heart,
   Landmark,
   LockKeyhole,
   MountainSnow,
+  PawPrint,
   Plane,
+  ShoppingBasket,
   Sunrise,
   TreePalm,
   Trophy,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 import { useProfile } from "@/identity/profile-store";
 import { pollWarung } from "@/game/warung/store";
@@ -25,12 +29,15 @@ import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import "./adventure.css";
 
-const icons = {
+const icons: Record<string, LucideIcon> = {
   monas: Landmark,
   summit: MountainSnow,
   sunrise: Sunrise,
   lap: Flag,
   beach: TreePalm,
+  gbk: Goal,
+  ragunan: PawPrint,
+  pasar: ShoppingBasket,
   airport: Plane,
   fish: Fish,
   angler: Trophy,
@@ -38,7 +45,7 @@ const icons = {
   meet: Heart,
 };
 type Stamp = {
-  code: keyof typeof icons;
+  code: string;
   name: string;
   hint: string;
   badge: string;
@@ -150,7 +157,8 @@ export function Passport({ levels }: { levels: boolean }) {
         <div className="adventure-spread">
           <div className="adventure-stamps">
             {data.stamps.map((s, i) => {
-              const Icon = icons[s.code],
+              // The server ships first and may already offer a stamp this build doesn't know.
+              const Icon = icons[s.code] ?? Award,
                 earned = s.count >= s.target;
               return (
                 <button

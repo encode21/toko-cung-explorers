@@ -94,6 +94,12 @@ try {
         ["fish", "Ikan langka", "Tangkap ikan Rare atau lebih tinggi.", 1, 1, "Joran Emas"],
         ["drag", "Drag 1v1", "Menang duel dengan dua pembalap finis.", 0, 1, "Raja Sprint"],
         ["meet", "Car Meet", "Kumpulkan tiga suara untuk satu mobil.", 2, 3, "Favorit Pit"],
+        ["angler", "Duel Dermaga", "Menang duel memancing.", 0, 1, "Jago Dermaga"],
+        ["gbk", "GBK", "Masuk kawasan Gelora Bung Karno di Senayan.", 1, 1, "Anak Senayan"],
+        ["ragunan", "Ragunan", "Datangi gerbang Ragunan.", 0, 1, "Sahabat Satwa"],
+        ["pasar", "Pasar Cung", "Jalan-jalan ke Pasar Cung.", 1, 1, "Langganan Pasar"],
+        // The server can offer a stamp before this client knows its icon.
+        ["baru", "Stempel baru", "Belum dikenal versi ini.", 0, 1, "Pelopor"],
       ].map(([code, name, hint, count, target, badge]) => ({
         code,
         name,
