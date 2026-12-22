@@ -7,9 +7,20 @@ import { loftPlan, type LoftWall } from "./loft-rooms.ts";
 /** Indexed by the quarter turn that points a model's +Z face into the room. */
 export const HOME_WALLS = ["back", "left", "front", "right"] as const;
 type OuterWall = (typeof HOME_WALLS)[number];
-export type HomeWall = OuterWall | LoftWall;
+export type HomeWall = OuterWall | LoftWall | "stairs";
 
 function innerFace(level: number, wall: HomeWall) {
+  if (wall === "stairs") {
+    const loft = homeRoom(level).loft;
+    if (!loft) return;
+    return {
+      rotation: 3,
+      plane: loft.stairsX - loft.stairsWidth / 2,
+      min: loft.frontZ,
+      max: loft.bottomZ,
+      lampX: undefined,
+    };
+  }
   return loftPlan(level).faces.find((face) => face.wall === wall);
 }
 export type Placement = {
@@ -49,8 +60,6 @@ export const STARTER_LAYOUT: Layout = {
   placements: catalog.initial as Placement[],
 };
 export const BUILTINS = STARTER_LAYOUT.placements.filter((p) => homeItem(p.itemId)?.builtin);
-// Existing homes keep all 50 optional furniture slots.
-export const MAX_PLACEMENTS = 50 + BUILTINS.length;
 export const snap = (n: number) => Math.round(n * 10) / 10;
 export function inStorage(design: Layout & Pick<HomeSnapshot, "owned">, itemId: string) {
   return (
@@ -255,10 +264,30 @@ export function suggestTable(
   return null;
 }
 
-export function wallHeights(itemId: string, level: number, floor: 0 | 1) {
-  const { h } = floorArea(level, floor);
-  // Leave space for the baseboard and for the deck or ceiling trim above.
-  return { min: 0.2, max: h - 0.35 - (homeItem(itemId)?.size?.[2] ?? 0) };
+export function wallHeights(itemId: string, level: number, floor: 0 | 1, wall?: HomeWall, z = 0) {
+  const room = homeRoom(level);
+  const loft = room.loft;
+  const [span, depth, height] = homeItem(itemId)?.size ?? [0, 0, 0];
+  let min = 0.2,
+    top = floorArea(level, floor).h - 0.35;
+  if (!floor && loft) {
+    const start = z - span! / 2,
+      end = z + span! / 2;
+    const rise = (along: number) =>
+      (loft.y * (loft.bottomZ - along)) / (loft.bottomZ - loft.frontZ);
+    // Check the downhill corner on the closed stair side, the uphill corner over the handrail.
+    if (wall === "stairs") top = Math.min(top, rise(end) - 0.12);
+    if (wall === "right") {
+      if (start >= loft.frontZ) top = room.h - 0.35;
+      if (
+        room.w / 2 - depth! - 0.01 < loft.stairsX + loft.stairsWidth / 2 + 0.1 &&
+        end > loft.frontZ &&
+        start < loft.bottomZ
+      )
+        min = Math.max(min, rise(Math.max(start, loft.frontZ)) + 1.1);
+    }
+  }
+  return { min, max: top - height! };
 }
 
 /** Snap the two free coordinates only. Rounding the wall normal would detach thin items. */
@@ -311,7 +340,8 @@ function overlaps([x, z, w, d]: Rect, [cx, cz, width, depth]: Rect) {
 
 function wallIssue(p: Placement, level: number, [width, depth, h]: [number, number, number]) {
   const { wall, height, floor, itemId, x, z } = p;
-  const face = wall && floor ? innerFace(level, wall) : undefined;
+  const face =
+    wall && (floor ? wall !== "stairs" : wall === "stairs") ? innerFace(level, wall) : undefined;
   if (
     !wall ||
     (!face && !HOME_WALLS.includes(wall as OuterWall)) ||
@@ -325,7 +355,7 @@ function wallIssue(p: Placement, level: number, [width, depth, h]: [number, numb
   if (anchor.rotation !== p.rotation || Math.abs(side ? x - anchor.x : z - anchor.z) > EPS)
     return "Tempelkan bagian belakang barang ke dinding.";
   const { w, back, front } = floorArea(level, floor);
-  const { min, max } = wallHeights(itemId, level, floor);
+  const { min, max } = wallHeights(itemId, level, floor, wall, z);
   if (height < min - EPS || height > max + EPS) return "Sesuaikan tinggi barang di dinding.";
   if (
     side
@@ -378,16 +408,33 @@ export function snapToDoor(p: Placement, level: number) {
   return match ? { ...p, x: match.door.x, z: match.door.z, rotation: p.rotation === 2 ? 2 : 0 } : p;
 }
 
-export function reservedSpace(level: number, floor: 0 | 1): Rect[] {
+// A clear path can also be used to get up from a chair. Only solid geometry
+// blocks that action. Rugs and wall hangings do not consume a walking lane.
+function obstacles(level: number, floor: 0 | 1, use: "piece" | "wall" | "rug" | "access"): Rect[] {
   const { d, loft } = homeRoom(level);
-  if (floor) return loftPlan(level).reserved;
-  const protectedAreas = [
-    ...(catalog.reserved as Rect[]),
-    [-3.6, -d / 2 + 0.75, 1, 1.5] as Rect,
-    [3.6, d / 2 - 1, 2.4, 2] as Rect,
-  ];
-  if (loft) protectedAreas.push([8.8, 2.15, 2.4, 9.3]);
-  return protectedAreas;
+  if (floor) {
+    const plan = loftPlan(level);
+    if (use === "piece") return plan.reserved;
+    return plan.rooms.flatMap((r) =>
+      use === "access" ? [r.walls[0]!, r.front] : [r.walls[0]!, r.front, r.threshold],
+    );
+  }
+  const door: Rect = [3.6, d / 2 - 1, 2.4, 2];
+  if (use === "wall") return [door];
+  const solid: Rect[] = [catalog.reserved[0] as Rect];
+  if (loft)
+    solid.push([
+      loft.stairsX,
+      (loft.bottomZ + loft.frontZ) / 2,
+      loft.stairsWidth + 0.12,
+      loft.bottomZ - loft.frontZ,
+    ]);
+  if (use === "access") return solid;
+  if (use === "piece") {
+    solid.push(catalog.reserved[1] as Rect, [-3.6, -d / 2 + 0.75, 1, 1.5]);
+    if (loft) solid.push([loft.stairsX, loft.bottomZ + 0.65, loft.stairsWidth, 1.3]);
+  }
+  return [...solid, door];
 }
 
 function fitsAccess(area: Rect, level: number, floor: 0 | 1, reserved: Rect[]) {
@@ -410,7 +457,7 @@ export function freeSeatExit(
   placements: readonly Placement[],
 ) {
   const area: Rect = [point[0]! - HOME_ORIGIN[0], point[2]! - HOME_ORIGIN[2], 0.84, 0.84];
-  if (!fitsAccess(area, level, floor, reservedSpace(level, floor))) return false;
+  if (!fitsAccess(area, level, floor, obstacles(level, floor, "access"))) return false;
   return !placements.some((p) => {
     if (
       homeItem(p.itemId)?.rug ||
@@ -480,15 +527,23 @@ export function placementIssue(
       return "Geser ke dalam ruangan.";
   }
   const room = atRoomDoor(p, level);
-  const obstacles = reservedSpace(level, p.floor);
+  const fixed = obstacles(
+    level,
+    p.floor,
+    item.rug ? "rug" : item.mount === "wall" ? "wall" : "piece",
+  );
   const reserved = room
-    ? obstacles.filter((area) => area !== room.front && area !== room.threshold)
-    : obstacles;
+    ? fixed.filter((area) => area !== room.front && area !== room.threshold)
+    : fixed;
   if (reserved.some((area) => overlaps(bounds, area))) return "Sisakan ruang untuk akses jalan.";
   const access = homeAccess(p);
   const blocked = "Sisakan ruang untuk menggunakan perabot.";
   // The existing threshold already reserves both approaches, including their corridor overlap.
-  if (!room && access.some((area) => !fitsAccess(area, level, p.floor, reserved))) return blocked;
+  if (
+    !room &&
+    access.some((area) => !fitsAccess(area, level, p.floor, obstacles(level, p.floor, "access")))
+  )
+    return blocked;
   const bottom = p.height ?? 0;
   for (const other of placements) {
     if (p.id === other.id) continue;
@@ -536,8 +591,7 @@ export function suggestPlacement(
   target?: PlacementTarget,
 ): Placement | null {
   const item = homeItem(itemId);
-  if (!item?.size || placements.length >= MAX_PLACEMENTS || (floor && !homeRoom(level).loft))
-    return null;
+  if (!item?.size || (floor && !homeRoom(level).loft)) return null;
   if (item.builtin && placements.some((p) => p.itemId === itemId)) return null;
   const { center, w, front, back } = floorArea(level, floor);
   if (item.mount === "wall") {
@@ -545,6 +599,11 @@ export function suggestPlacement(
       (wall) => !floor || wall !== "front",
     );
     if (floor) walls.push(...loftPlan(level).faces.map((face) => face.wall));
+    else {
+      const loft = homeRoom(level).loft;
+      if (loft && (!target || (target.z >= loft.frontZ && target.z <= loft.bottomZ)))
+        walls.push("stairs");
+    }
     // Prefer a wall in front of the camera. A nearby side wall still wins at a corner.
     if (target) {
       const score = (wall: HomeWall) => {

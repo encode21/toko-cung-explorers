@@ -70,11 +70,8 @@ test("storage distinguishes fixed shelves from freestanding furniture, including
     assert.equal(!!placementIssue(floorPiece, 3, []), wall, item.id);
     assert.equal(!!placementIssue(wallPiece, 3, []), !wall, item.id);
   }
-  // A bench still needs its two dismount points clear of the spawn area.
-  assert.match(
-    placementIssue({ ...floorItem, itemId: "ombak", x: 0, z: 0 }, 3, []),
-    /ruang untuk menggunakan/,
-  );
+  // The spawn point remains clear, but can also be used to stand up from a bench.
+  assert.equal(placementIssue({ ...floorItem, itemId: "ombak", x: 0, z: 0 }, 3, []), "");
   const shelf = onWall("provence", 0, 1, "right", 0, 1.2);
   const drawers = { ...floorItem, itemId: "samudra", x: 5.63, rotation: 3 };
   assert.equal(placementIssue(shelf, 1, [drawers]), "");
@@ -133,7 +130,7 @@ test("the active storey limits height, wall edges and open mezzanine areas", () 
   }
 });
 
-test("windows, panels, fixed prints, door, wardrobe, stairs and landing stay clear", () => {
+test("windows, panels, fixed prints, door, wardrobe, the stair rail stay clear", () => {
   for (const [level, floor, wall, along, height] of [
     [3, 0, "back", -5.6, 2],
     [5, 1, "back", -3.6, 2],
@@ -143,7 +140,6 @@ test("windows, panels, fixed prints, door, wardrobe, stairs and landing stay cle
     [2, 0, "front", 3.6, 1],
     [1, 0, "back", 2.5, 1],
     [4, 0, "right", 1, 2],
-    [4, 1, "right", -3.4, 1],
   ]) {
     const p = onWall("towel", floor, level, wall, along, height);
     assert.ok(placementIssue(p, level, STARTER_LAYOUT.placements), JSON.stringify(p));
@@ -180,4 +176,18 @@ test("avatar clearance accounts for head height and mezzanine offset", () => {
   assert.equal(blockedByPlayer(low, player, 5), true);
   assert.ok(placementIssue(low, 5, [], player));
   assert.equal(blockedByPlayer({ ...low, height: 1.8 }, player, 5), false);
+});
+
+test("right wall beside the stairs, landing and closed stair side have distinct height ranges",()=>{
+  for (const level of [4,5]){
+    const check=(floor,wall,z,h)=>placementIssue(onWall("painting",floor,level,wall,z,h),level,[]);
+    assert.equal(check(1,"right",-3.5,1.4),"");
+    assert.equal(check(0,"right",1,4.8),"");
+    assert.equal(check(0,"stairs",-1,1.2),"");
+    assert.ok(check(1,"stairs",-3.5,1.2));
+    assert.ok(check(0,"stairs",3.4,1.2));
+    assert.ok(check(0,"stairs",-2.4,1.2));
+  }
+  assert.equal(placementIssue(onWall("towel",0,5,"right",0,1.2),5,[]),"");
+  assert.ok(placementIssue(onWall("painting",0,3,"stairs",0,1.2),3,[]));
 });

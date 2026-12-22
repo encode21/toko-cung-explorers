@@ -1,7 +1,11 @@
 import { areas, roomLabels, inUse } from "@/game/home/finishes";
+import { wallCanvas } from "@/game/home/wall-patterns";
 import { floorCanvas } from "@/game/home/floor-patterns";
 import { useLayoutEffect, useState, useMemo } from "react";
 import {
+  House,
+  Layers,
+  BedSingle,
   Armchair,
   Bath,
   BedDouble,
@@ -26,7 +30,6 @@ import {
 } from "lucide-react";
 import {
   HOME_ITEMS,
-  MAX_PLACEMENTS,
   tableFitsItem,
   isKitchenItem,
   inStorage,
@@ -133,8 +136,11 @@ export function Price({ amount }: { amount: number }) {
     </span>
   );
 }
-function FloorSample({ id }: { id: string }) {
-  const image = useMemo(() => floorCanvas(id, 128).toDataURL(), [id]);
+const roomIcons = { main: House, loft: Layers, west: BedSingle, east: BedDouble };
+function FinishSample({ item }: { item: HomeItem }) {
+  const id = item.id,
+    draw = item.wallPattern ? wallCanvas : floorCanvas;
+  const image = useMemo(() => draw(id, 128).toDataURL(), [id, draw]);
   return (
     <span
       className="house-swatch"
@@ -144,7 +150,7 @@ function FloorSample({ id }: { id: string }) {
   );
 }
 export function Product({ item }: { item: HomeItem }) {
-  if (item.mount === "flooring") return <FloorSample id={item.id} />;
+  if (item.mount === "flooring" || item.wallPattern) return <FinishSample item={item} />;
   return item.size ? (
     <DecorPreview itemId={item.id} />
   ) : (
@@ -262,7 +268,8 @@ export function HomeCatalog() {
   const item = items.find((i) => i.id === selected) ?? (shop ? undefined : items[0]);
 
   function chooseGroup(id: string, sub = id === "diy" ? "openings" : "all") {
-    if (id === "floor" || id === "wall") targetCurrentRoom();
+    if ((id === "floor" || id === "wall") && category !== "floor" && category !== "wall")
+      targetCurrentRoom();
     setCategory(id);
     setSection(sub);
     setForItem(null);
@@ -312,21 +319,6 @@ export function HomeCatalog() {
           <X />
         </button>
       </header>
-      {(category === "wall" || category === "floor") && areas(s.level).length > 1 && (
-        <div className="house-finish-rooms" role="group" aria-label="Pilih ruangan">
-          {areas(s.level).map(({ id }) => (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={id === s.finishRoom}
-              disabled={s.busy}
-              onClick={() => selectFinishRoom(id)}
-            >
-              {roomLabels[id]}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="house-group-title" data-surface={filterSurface}>
         <strong>{forItem ? "Meja yang muat" : heading}</strong>
         {filterSurface && (
@@ -372,9 +364,7 @@ export function HomeCatalog() {
       </div>
       {shop && item?.size && !s.moving && (
         <small className="house-no-space" role="status">
-          {s.placements.length >= MAX_PLACEMENTS ? (
-            "Kapasitas rumah penuh. Simpan barang ke inventori dulu."
-          ) : item.mount === "table" ? (
+          {item.mount === "table" ? (
             <>
               <span>{item.label} perlu meja yang cukup luas.</span>
               <button
@@ -470,6 +460,25 @@ export function HomeCatalog() {
           </div>
         )}
       </div>
+      {(category === "wall" || category === "floor") && areas(s.level).length > 1 && (
+        <nav className="house-groups house-finish-rooms" aria-label="Pilih ruangan">
+          {areas(s.level).map(({ id }) => {
+            const Icon = roomIcons[id];
+            return (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={id === s.finishRoom}
+                disabled={s.busy}
+                onClick={() => selectFinishRoom(id)}
+              >
+                <Icon aria-hidden />
+                {roomLabels[id]}
+              </button>
+            );
+          })}
+        </nav>
+      )}
       {choices.length > 1 && (
         <nav className="house-groups" aria-label="Jenis perabot">
           {choices.map(([id, name, Icon]) => (

@@ -98,9 +98,9 @@ export function focusFinishRoom() {
   useEditView.setState({
     x: r.x,
     z: r.z,
-    y: 0.66,
+    y: s.previewWall ? 1.6 : 0.66,
     yaw: r.x < 0 ? -0.45 : 0.45,
-    pitch: 0.65,
+    pitch: s.previewWall ? 0.22 : 0.65,
     zoom: 1.1,
   });
 }
@@ -308,7 +308,26 @@ export function positionPiece(surface: Surface | null) {
     set({ surfaceError: "", moving });
   } else if (surface?.kind === "floor") {
     const moved = { ...p, x: snap(surface.x), z: snap(surface.z) };
-    set({ surfaceError: "", moving: snapToDoor(moved, level) });
+    const anchored = snapToDoor(moved, level);
+    // Rounding to 10 cm can put an otherwise clear foot just inside a wall or
+    // another footprint. Try only the neighbouring grid points, never a different room.
+    const state = read();
+    const fits = (moving: Placement) => !placementWarning({ ...state, moving, surfaceError: "" });
+    if (anchored === moved && !fits(moved)) {
+      const nearby: Placement[] = [];
+      for (const dx of [-0.1, 0, 0.1]) {
+        for (const dz of [-0.1, 0, 0.1]) {
+          if (dx || dz) nearby.push({ ...moved, x: snap(moved.x + dx), z: snap(moved.z + dz) });
+        }
+      }
+      const distance = (p: Placement) => Math.hypot(p.x - surface.x, p.z - surface.z);
+      const valid = nearby.sort((a, b) => distance(a) - distance(b)).find(fits);
+      if (valid) {
+        set({ surfaceError: "", moving: valid });
+        return;
+      }
+    }
+    set({ surfaceError: "", moving: anchored });
   } else {
     set({ surfaceError: "Ketuk lantai untuk menaruh barang ini." });
   }
@@ -369,6 +388,12 @@ export function previewItem(item: HomeItem | null) {
     previewFloor: item?.mount === "flooring" ? item.id : null,
     error: "",
   });
+  // Frame the surface on entry, then keep the user's camera while browsing motifs.
+  if (
+    (item?.mount === "paint" && !s.previewWall) ||
+    (item?.mount === "flooring" && !s.previewFloor)
+  )
+    focusFinishRoom();
 }
 
 export function applyShopFinish() {
@@ -520,9 +545,8 @@ export async function buyHomeItem(
     !s.ready ||
     s.conflict ||
     item.builtin ||
-    !Number.isInteger(quantity) ||
+    !Number.isSafeInteger(quantity) ||
     quantity < 1 ||
-    quantity > 50 ||
     (!item.size && (quantity !== 1 || s.owned[item.id])) ||
     expectedPrice <= 0 ||
     expectedPrice * quantity > (s.kas.cash ?? s.kas.savings) ||

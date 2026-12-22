@@ -6,7 +6,7 @@ import { usePulang } from "@/game/prolog/pulang/steps";
 import { useHome } from "@/game/home/store";
 import { inUse, roomLabels } from "@/game/home/finishes";
 import { homeRoom } from "@/game/home/model";
-import { atRoomDoor, homeCart, homeItem, MAX_PLACEMENTS } from "@/game/home/design";
+import { atRoomDoor, homeCart, homeItem } from "@/game/home/design";
 import {
   applyShopFinish,
   beginDesign,
@@ -259,9 +259,7 @@ function EditControls() {
         </div>
       ) : (
         <div className="house-hint house-info">
-          <strong>
-            {s.placements.length} / {MAX_PLACEMENTS}
-          </strong>
+          <strong>{s.placements.length} perabot</strong>
           <span>Usap untuk memutar kamera · Ketuk barang untuk mengatur</span>
         </div>
       )}

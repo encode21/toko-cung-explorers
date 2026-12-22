@@ -2,6 +2,15 @@
 
 ## 22 Desember 2026
 
+### Dinding dan penataan rumah
+
+- Game-New: Pilih dari 66 warna dan motif dinding baru, termasuk awan, bunga vintage, dan bata terakota.
+- Game-New: Kamu bisa membeli dan memasang perabot tanpa batas jumlah selama saldo dan ruangnya cukup.
+- Game-Fix: Pajangan bisa dipasang di sisi tangga, di dinding kanan di atas pegangan, dan di bordes.
+- Game-Fix: Saat posisi perabot sedikit melewati batas lantai atau sekat, editor mencari titik terdekat yang masih muat. Jalur kosong juga bisa dipakai untuk berdiri saat memakai perabot.
+
+Buka Atur rumah, lalu pilih Dinding atau Lantai di Toko Perabot. Di rumah bertingkat, ketuk nama ruangan di atas baris kategori. Pilih motif untuk melihat hasilnya, lalu ketuk Pakai. Motif yang sama cukup dibeli sekali untuk seluruh rumah.
+
 ### Oyen, kucing gang
 
 - Game-New: Seekor kucing oranye kini menunggu di depan rumahmu di Kampung. Beri makan pada 3 hari berbeda supaya dia mau ikut pulang.
@@ -51,7 +60,7 @@ Ketuk kapsul tugas di kanan atas, lalu pilih Lacak atau Batalkan. Membatalkan me
 - Game-New: Paket antar bisa dimuat ke Viar, pikap, atau truk dari Cung Niaga; parkir dekat warung lalu ketuk Muat.
 - Game-New: Muatan kini terlihat, misalnya 4/5 dus. Muat, turunkan, atau antar bolak-balik sesukamu.
 - Game-New: Pesanan yang belum berangkat bisa ditolak; stoknya kembali ke warung.
-- Game-Fix: Panah antar tetap menuntun saat paket dan pelanggan beda tempat, lewat halte atau Gerbang Kampung.
+- Game-Fix: Panah antar tetap menuntun saat paket dan pelanggan beda tempat, lewat halte atau Gerbang Kampung.  
 - Game-New: Antar sendiri bisa dibatalkan; paket kembali siap kirim dan kendaraan bebas lagi.
 - Game-New: Paket kini bisa diserahkan dengan F di depan rumah pelanggan.
 - Game-Fix: Panah antar kini menunjuk ke paket dulu, baru ke rumah pelanggan.

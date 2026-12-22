@@ -94,3 +94,17 @@ test("floor catalogue includes the original finishes and additional priced motif
     );
   }
 });
+
+test("wallpaper IDs, prices and tiers agree with the receipt catalogue",()=>{
+  const walls=catalog.items.filter(item=>item.mount==="paint");
+  assert.ok(walls.filter(item=>item.wallPattern).length>=50);
+  assert.equal(new Set(catalog.items.map(item=>item.id)).size,catalog.items.length);
+  for(const wall of walls){
+    assert.equal(wall.category,"wall");
+    if(wall.wallPattern) assert.ok(wall.price>0 && wall.ink && wall.accent && wall.tier);
+  }
+  if(process.env.WORLD_QA_BACKEND){
+    const catalogFile=process.env.WORLD_QA_BACKEND+"/config/world-home.json";
+    assert.deepEqual(JSON.parse(readFileSync(catalogFile,"utf8")).items.filter(i=>i.mount==="paint"),walls);
+  }
+});

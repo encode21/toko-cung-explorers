@@ -186,12 +186,28 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
       }
       return null;
     }
+    if (!floor && room.loft && d.x > 0) {
+      const { stairsX, stairsWidth, bottomZ, frontZ, y: rise } = room.loft;
+      const t = (stairsX - stairsWidth / 2 - eye.x) / d.x;
+      if (t > 0 && t < Math.min(ground, tx, tz)) {
+        const pos = ray.at(t, new Vector3());
+        if (
+          pos.z >= frontZ &&
+          pos.z <= bottomZ &&
+          pos.y <= (rise * (bottomZ - pos.z)) / (bottomZ - frontZ)
+        )
+          return { kind: "wall", wall: "stairs", along: pos.z, centerY: pos.y };
+      }
+    }
     if (ground <= Math.min(tx, tz)) {
       const pos = ray.at(ground, new Vector3());
       return pos.z <= front ? { kind: "floor", x: pos.x, z: pos.z } : null;
     }
     const pos = ray.at(Math.min(tx, tz), new Vector3());
-    const limit = !floor && room.loft ? room.loft.y : room.h;
+    const limit =
+      !floor && room.loft && !(tx < tz && d.x > 0 && pos.z >= room.loft.frontZ)
+        ? room.loft.y
+        : room.h;
     if (pos.z > front + 0.0001 || pos.y > limit || pos.y < y) return null;
     const wall = tx < tz ? (d.x > 0 ? "right" : "left") : d.z > 0 ? "front" : "back";
     return { kind: "wall", wall, along: tx < tz ? pos.z : pos.x, centerY: pos.y - y };

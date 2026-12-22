@@ -19,6 +19,7 @@ import {
 import { leaveHome, useHome } from "./store";
 import { EntryRing } from "./EntryRing";
 import { startHomeExitWalk, cancelHomeExitWalk } from "./exit-walk";
+import { Wallpaper, WallBlock } from "./Wallpaper";
 import { HomeBox } from "./HomeFurniture";
 import { HomeMountainYard } from "./HomeMountainYard";
 import { useHomeDesign } from "./design-store";
@@ -181,10 +182,25 @@ function HomeExitDoor({ room, editing }: { room: HomeRoom; editing: boolean }) {
   );
 }
 
-function SolidWall({ length, h, color }: { length: number; h: number; color: string }) {
+function SolidWall({
+  length,
+  h,
+  color,
+  offset,
+}: {
+  offset: number;
+  length: number;
+  h: number;
+  color: string;
+}) {
   return (
     <>
-      <Block p={[0, h / 2, -WALL_DEPTH / 2]} s={[length, h, WALL_DEPTH]} color={color} />
+      <WallBlock
+        offset={offset}
+        p={[0, h / 2, -WALL_DEPTH / 2]}
+        s={[length, h, WALL_DEPTH]}
+        color={color}
+      />
       <Block p={[0, BASEBOARD_Y, 0.025]} s={[length, 0.08, 0.06]} color={BASEBOARD} />
       <Block p={[0, h - 0.16, 0.028]} s={[length, 0.12, 0.07]} color={BASEBOARD} />
     </>
@@ -212,7 +228,7 @@ function SideWall({
   function section(start: number, stop: number, low: number, top: number, paint: string) {
     if (stop <= start || top <= low) return null;
     return (
-      <Block
+      <WallBlock
         p={[(sign * (start + stop)) / 2, (low + top) / 2, -WALL_DEPTH / 2]}
         s={[stop - start, top - low, WALL_DEPTH]}
         color={paint}
@@ -335,29 +351,29 @@ function BackWall({
   return (
     <>
       {wings.map((r) => (
-        <Block
+        <WallBlock
           key={r.x}
           p={[r.x + (Math.sign(r.x) * WALL_DEPTH) / 2, h / 2, -WALL_DEPTH / 2]}
           s={[r.w + WALL_DEPTH, h, WALL_DEPTH]}
           color={r.color}
         />
       ))}
-      <Block
+      <WallBlock
         p={[(left + windowLeft) / 2, h / 2, -WALL_DEPTH / 2]}
         s={[windowLeft - left, h, WALL_DEPTH]}
         color={color}
       />
-      <Block
+      <WallBlock
         p={[(right + windowRight) / 2, h / 2, -WALL_DEPTH / 2]}
         s={[right - windowRight, h, WALL_DEPTH]}
         color={color}
       />
-      <Block
+      <WallBlock
         p={[windowX, sill / 2, -WALL_DEPTH / 2]}
         s={[WINDOW_W, sill, WALL_DEPTH]}
         color={color}
       />
-      <Block
+      <WallBlock
         p={[windowX, (h + head) / 2, -WALL_DEPTH / 2]}
         s={[WINDOW_W, h - head, WALL_DEPTH]}
         color={color}
@@ -387,13 +403,24 @@ function FrontWall({ room: { w, d, h }, color }: { room: HomeRoom; color: string
   return (
     <group position={[0, 0, frontZ]} rotation-y={Math.PI}>
       <group position={[-(leftX + LEFT_JAMB) / 2, 0, 0]}>
-        <SolidWall h={h} color={color} length={LEFT_JAMB - leftX} />
+        <SolidWall
+          offset={-(leftX + LEFT_JAMB) / 2}
+          h={h}
+          color={color}
+          length={LEFT_JAMB - leftX}
+        />
       </group>
       <group position={[-(rightX + RIGHT_JAMB) / 2, 0, 0]}>
-        <SolidWall h={h} color={color} length={rightX - RIGHT_JAMB} />
+        <SolidWall
+          offset={-(rightX + RIGHT_JAMB) / 2}
+          h={h}
+          color={color}
+          length={rightX - RIGHT_JAMB}
+        />
       </group>
       <group position={[-doorX, 0, 0]}>
-        <Block
+        <WallBlock
+          offset={-doorX}
           p={[0, (h + DOOR_H) / 2, -WALL_DEPTH / 2]}
           s={[DOOR_W, h - DOOR_H, WALL_DEPTH]}
           color={color}
@@ -466,7 +493,8 @@ export function HomeScene() {
       };
     }
     function color(id: RoomId) {
-      return homeItem(value(id).wall)?.color ?? PLASTER;
+      const item = homeItem(value(id).wall);
+      return item?.wallPattern ? item.id : (item?.color ?? PLASTER);
     }
     return {
       colors: {
@@ -499,7 +527,7 @@ export function HomeScene() {
   const windowOpen = useHome((s) => s.windowOpen);
   const exitAllowed = useProlog((s) => canLeaveHome(s.data));
   return (
-    <>
+    <Wallpaper colors={colors}>
       {exitAllowed && !editing && (
         <EntryRing
           key={d}
@@ -599,6 +627,6 @@ export function HomeScene() {
           color="#e1f6ff"
         />
       </group>
-    </>
+    </Wallpaper>
   );
 }

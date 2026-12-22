@@ -7,6 +7,7 @@ import type { AssetPart } from "@/game/assets/parts";
 import { atRoomDoor } from "./design";
 import { useHomeDesign } from "./design-store";
 import type { RoomPalette } from "./HomeFloor";
+import { WallBlock } from "./Wallpaper";
 import { loftPlan } from "./loft-rooms";
 
 const OAK = "#c49467";
@@ -16,6 +17,10 @@ const BRONZE = "#805c3f";
 
 function roomParts(level: number, colors: RoomPalette, fitted: number[]) {
   const paint = colors.loft;
+  const panels: { p: AssetPart["p"]; s: AssetPart["s"]; color: string }[] = [];
+  function panel(p: AssetPart["p"], s: AssetPart["s"], color: string) {
+    panels.push({ p, s, color });
+  }
   const { height, rooms } = loftPlan(level);
   const parts: AssetPart[] = [];
   const lamps: { x: number; z: number; center: number; centerZ: number }[] = [];
@@ -35,12 +40,12 @@ function roomParts(level: number, colors: RoomPalette, fitted: number[]) {
     function partition(cx: number, cy: number, cz: number, w: number, h: number, d: number) {
       // Each face has its own paint, with one solid thickness shared at the seam.
       if (cz === z) {
-        add([cx, cy, cz - d / 4], [w, h, d / 2], inside);
-        add([cx, cy, cz + d / 4], [w, h, d / 2], paint);
+        panel([cx, cy, cz - d / 4], [w, h, d / 2], inside);
+        panel([cx, cy, cz + d / 4], [w, h, d / 2], paint);
       } else {
         const dx = (Math.sign(center) * w) / 4;
-        add([cx + dx, cy, cz], [w / 2, h, d], inside);
-        add([cx - dx, cy, cz], [w / 2, h, d], paint);
+        panel([cx + dx, cy, cz], [w / 2, h, d], inside);
+        panel([cx - dx, cy, cz], [w / 2, h, d], paint);
       }
     }
     for (const [cx, cz, w, d] of walls) {
@@ -88,7 +93,7 @@ function roomParts(level: number, colors: RoomPalette, fitted: number[]) {
       finish: "wood",
     });
   }
-  return { parts, lamps };
+  return { parts, lamps, panels };
 }
 
 // Share one soft patch of light across the walls without adding dynamic lights on mobile.
@@ -111,7 +116,7 @@ export function HomeLoftRooms({ level, colors }: { level: number; colors: RoomPa
   const selected = useHomeDesign((s) => s.moving?.id);
   // Keep the same room reference during a drag until a door enters or leaves its frame.
   const preview = useHomeDesign((s) => s.moving && atRoomDoor(s.moving, level));
-  const { parts, lamps } = useMemo(() => {
+  const { parts, lamps, panels } = useMemo(() => {
     const fitted = rooms
       .filter(
         (room) =>
@@ -126,6 +131,9 @@ export function HomeLoftRooms({ level, colors }: { level: number; colors: RoomPa
   return (
     <group name="HomeLoftRooms" position-y={y}>
       <StyledBatch items={parts} />
+      {panels.map((panel, i) => (
+        <WallBlock key={i} {...panel} />
+      ))}
       {lamps.map(({ x, z, center, centerZ }) => (
         <group key={x}>
           <mesh position={[x, 2.14, z + 0.006]}>

@@ -58,8 +58,8 @@ test("starter items and new suggestions fit each level, including the mezzanine"
     }
   }
   assert.equal(suggestPlacement("table", 1, 3, [], spawn), null);
-  const full = Array(design.MAX_PLACEMENTS).fill(piece(2, 3));
-  assert.equal(suggestPlacement("fan", 1, 5, full, spawn), null);
+  const many = Array.from({length:60},(_,i)=>({...piece(-11+i%5,-9+Math.floor(i/5)),id:String(i)}));
+  assert.ok(suggestPlacement("fan", 1, 5, many, spawn));
 });
 
 test("footprints respect quarter turns, wall clearance and floor-specific collisions", () => {
@@ -134,7 +134,7 @@ test("a wall ray returns the storey-local centre and coordinate along each visib
       for (const wall of design.HOME_WALLS) {
         if (floor && wall === "front") continue;
         const side = wall === "left" || wall === "right";
-        const along = side ? center : wall === "back" ? 4.5 : 0;
+        const along = wall==="right" && !floor && level>=4 ? 6.5 : side ? center : wall === "back" ? 4.5 : 0;
         const item = design.onWall("towel", floor, level, wall, along, 1.1);
         focusItem(item);
         orbit(12, 8);
@@ -790,7 +790,6 @@ test("floor taps and nudges clear invalid drops and undo protects the player's c
 
 test("each built-in keeps its single identity when rotated, moved upstairs, saved and reloaded", async () => {
   assert.equal(design.BUILTINS.length, 5);
-  assert.equal(design.MAX_PLACEMENTS - design.BUILTINS.length, 50);
   for (const original of design.BUILTINS) {
     const s = setup();
     await s.loadHomeDesign();
@@ -1480,4 +1479,34 @@ test("finishes preview independently, unlock once per motif and undo by room", a
   s.stopDesign();
   assert.equal(s.read().roomFinishes.west.wall, "plaster");
   assert.equal(s.read().flooring, "oak");
+});
+
+test("aiming at the staircase selects its solid side or the tall wall above it",()=>{
+  for (const level of [4,5]) {
+    const view=editView(level,0,{...viewport,x:5,z:0,y:2.3,yaw:-Math.PI/2,pitch:0,zoom:1.4});
+    const hit=view.surface(...view.point(7.75,-1,1.6));
+    assert.equal(hit.wall,"stairs");
+    near(hit.centerY,1.6);
+    const high=view.surface(...view.point(model.homeRoom(level).w/2,0,5.6));
+    assert.equal(high.wall,"right");
+    near(high.centerY,5.6);
+  }
+});
+
+test("floor taps near the wall keep the nearest fitting grid position on either floor", async()=>{
+  for (const floor of [0,1]){
+    const s=setup({level:4});
+    await s.loadHomeDesign();
+    s.beginDesign();
+    s.changeFloor(floor);
+    s.openCatalog("shop");
+    s.previewItem(homeItem("vase"));
+    s.positionPiece({kind:"floor",x:-9.66,z:-6.8});
+    assert.equal(s.read().moving.x,-9.6);
+    assert.equal(s.read().moving.floor,floor);
+    assert.equal(s.commitPiece(),true);
+    s.previewItem(homeItem("vase"));
+    s.positionPiece({kind:"floor",x:-9.6,z:-6.8});
+    assert.equal(s.commitPiece(),false);
+  }
 });
