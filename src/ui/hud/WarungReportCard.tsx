@@ -119,10 +119,7 @@ export function WarungReportCard() {
         )}
       </ul>
       {(report.month.byType["THEFT"] ?? 0) > 0 && (
-        <p className="warung-hint">
-          Kemalingan adalah total kerugian bulan ini. Merekrut penjaga tidak menghapus catatan
-          sebelumnya; penjaga yang masih bekerja mencegah pencurian baru.
-        </p>
+        <p className="warung-hint">Kemalingan adalah total kerugian yang tercatat bulan ini.</p>
       )}
       {hasStaff && (
         <p className="warung-hint">

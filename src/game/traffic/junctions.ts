@@ -1,32 +1,8 @@
 import { BUS_TRAFFIC_ID } from "../world/bus-collision.ts";
-import { BUS_CRUISE_SPEED } from "../world/bus-motion.ts";
-import { INTERSECTIONS, ROAD_NODES } from "../world/outdoor-layout.ts";
-import { mainRoadWindow } from "./crossing-signals.ts";
-import { crossingStopGap } from "./crossing-stop.ts";
+import { INTERSECTIONS } from "../world/outdoor-layout.ts";
 import { relativeToVehicle, type VehiclePose } from "./traffic-math.ts";
 
 const JUNCTION_RADIUS = 9;
-
-/** Both northbound bus routes turn east before the Gang zebra. Wait outside
- * the junction for enough green to reach the Barat crossing from rest. */
-export function busSignal(pose: VehiclePose & { halfLength: number }, now: number) {
-  const turn = ROAD_NODES.frontLeft;
-  if (pose.dz < -Math.SQRT1_2 && Math.abs(pose.x - turn.x) < 3.2 && pose.z > turn.z - 3.2) {
-    const distance = Math.hypot(pose.x - turn.x, pose.z - turn.z);
-    const remaining = distance - JUNCTION_RADIUS - pose.halfLength;
-    if (remaining < 0) return { gap: Infinity, speedLimit: Infinity };
-    // Jalan Utama opens at the start of each cycle. Coast towards the next
-    // green on the long bridge approach instead of racing to a red light.
-    const { green, next } = mainRoadWindow(now);
-    const turnTime = 5;
-    const canReach = remaining / BUS_CRUISE_SPEED + turnTime < green;
-    return {
-      gap: green > turnTime ? Infinity : distance,
-      speedLimit: canReach ? Infinity : Math.max(3, remaining / next),
-    };
-  }
-  return { gap: crossingStopGap(pose, now), speedLimit: Infinity };
-}
 
 /** Local host-only junction admission. Followers still consume the same traffic snapshots. */
 export function createJunctionAdmission() {

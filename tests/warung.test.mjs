@@ -223,7 +223,7 @@ test("away sales: first poll with a sale toasts at once, later ones merge into o
 
 test("leaving the warung says whether it keeps selling", () => {
   assert.match(exitNotice(false, true), /jualan jalan terus/);
-  assert.equal(exitNotice(true, null), "Warung dikunci rapat. Aman dari pencuri!");
+  assert.equal(exitNotice(true, null), "🔒 Warung dikunci.");
   assert.ok(exitNotice(true, false).startsWith(exitNotice(true, null)));
   assert.match(exitNotice(true, false), /Tanpa penjaga, warung tidak jualan/);
 });

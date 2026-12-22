@@ -38,7 +38,6 @@ import {
   startWarungService,
   stopWarungService,
   startOrder,
-  thiefTick,
   pollWarung,
   useWarung,
   workOrder,
@@ -996,13 +995,6 @@ function WorldWarungPrompt() {
     void ensureWarungData();
   }, []);
 
-  // Watch for thieves when player is outside and left their warung unlocked.
-  useEffect(() => {
-    if (!hasWarung) return;
-    const t = setInterval(() => thiefTick(), 1000);
-    return () => clearInterval(t);
-  }, [hasWarung]);
-
   const promptKey = useGame((g) =>
     selectWorldPrompt(g.playerPos, hasWarung && g.inside, lots, debts),
   );
@@ -1394,7 +1386,7 @@ export function WarungHud() {
                   className="mmo-side-button warung-toolbar-button"
                   data-tone="ok"
                   aria-label="Kunci warung dan keluar"
-                  title="Kunci warung dan keluar agar aman dari maling"
+                  title="Kunci warung dan keluar"
                   onClick={() => exitWarung(true)}
                 >
                   <HudMenuArtwork kind="warung-lock" />

@@ -1,5 +1,25 @@
 import { useEffect, useState } from "react";
 import { useWarung } from "@/game/warung/store";
+import { useGame } from "@/state/game-store";
+import type { WarungShipment } from "@/game/warung/model";
+
+const trucksOf = (list: WarungShipment[] | undefined) =>
+  new Set((list ?? []).filter((s) => s.mode === "antar" && s.etaAt).map((s) => s.id));
+
+// One watcher for the whole app: say when a truck leaves and when the stock is on the racks.
+useWarung.subscribe((state, previous) => {
+  if (!previous.data || state.data?.warung?.id !== previous.data.warung?.id) return;
+  const before = trucksOf(previous.data.shipments),
+    now = trucksOf(state.data?.shipments);
+  const game = useGame.getState();
+  // Only a truck whose ETA has passed counts as arrived, not one cancelled or switched to ambil.
+  const arrived = (previous.data.shipments ?? []).some(
+    (s) => before.has(s.id) && !now.has(s.id) && Date.parse(s.etaAt!) <= Date.now(),
+  );
+  if (arrived) game.setToast("🚚 Truk sudah sampai. Barang kulakan sudah di etalase warungmu.");
+  else if ([...now].some((id) => !before.has(id)))
+    game.setToast("🚚 Truk berangkat. Sambil nunggu, buka ikon truk untuk ide jalan-jalan.");
+});
 
 /** Shared display state; DeliveryPrompt remains responsible for arrival polling. */
 export function useDeliveryStatus() {

@@ -33,6 +33,11 @@ import { WARUNG_LOTS } from "@/game/warung/lots";
 import { rupiah } from "@/game/warung/model";
 import { openWarungPanel, useWarung, warungCommand } from "@/game/warung/store";
 import "./world-map.css";
+import {
+  loadPlaceStamps,
+  unstampedDestinations,
+  usePlaceStamps,
+} from "@/game/adventure/place-stamps";
 
 type MapSpot = Omit<MapDestination, "id"> & { id: MapDestination["id"] | "active-quest" };
 
@@ -77,6 +82,12 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const gang = useGang((s) => s.data);
   const [legendOpen, setLegendOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const earned = usePlaceStamps((s) => s.earned);
+  const unstamped = unstampedDestinations(
+    earned,
+    usePlaceStamps((s) => s.offered),
+  );
+  useEffect(() => void loadPlaceStamps(), []);
   const [size, setSize] = useState({ width: 1, height: 1 });
 
   const [center, setCenter] = useState<{ x: number; z: number; range?: number } | null>(() => {
@@ -340,6 +351,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             aria-haspopup="dialog"
             data-active={waypoint === p.id}
             data-central={(range > 1550 && p.id === "venue-mampang") || undefined}
+            data-unstamped={unstamped.has(p.id) || undefined}
             onClick={() => setSelectedId(p.id)}
           >
             <span className="world-map-disc">
@@ -544,6 +556,11 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
             <span className="world-map-preview-tag">Lokasi di peta</span>
           </div>
           <p className="world-map-description">{selected.detail}</p>
+          {unstamped.has(selected.id) && (
+            <p className="world-map-stamp-hint">
+              Belum ada di Paspor · kunjungan pertama dapat stempel dan Kas
+            </p>
+          )}
           <p className="world-map-distance">
             {Math.round(
               Math.hypot(selected.position[0] - playerPos[0], selected.position[2] - playerPos[2]),

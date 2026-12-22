@@ -52,6 +52,8 @@ export interface MyWarung {
   /** Upgrade works in progress: the warung is closed until `until`, then becomes `level`. */
   renovation?: WarungRenovation | null;
   damage?: WarungDamage | null;
+  /** The scheduled fire, once announced; missing on older servers. */
+  nextFire?: { at: string; text: string } | null;
   /** Everything the next level changes; null at max level or while renovating. */
   upgradePreview?: UpgradePreview | null;
   renovationText?: Record<string, string>;
@@ -435,11 +437,8 @@ export function orderFillable(order: OrderLine[], stock: WarungStock[]) {
 
 /** Leaving your warung. `guard`: true/false when the staff feature is on, null when it is off (old rules). */
 export function exitNotice(locked: boolean, guard: boolean | null) {
-  if (guard)
-    return "🧑‍💼 Penjaga warung jaga toko: jualan jalan terus selagi kamu pergi, maling nggak berani masuk.";
-  const lock = locked
-    ? "Warung dikunci rapat. Aman dari pencuri!"
-    : "🔓 Warung tidak dikunci! Hati-hati maling kalau ditinggal lama.";
+  if (guard) return "🧑‍💼 Penjaga warung jaga toko: jualan jalan terus selagi kamu pergi.";
+  const lock = locked ? "🔒 Warung dikunci." : "🔓 Warung tidak dikunci.";
   return guard === false
     ? `${lock} Tanpa penjaga, warung tidak jualan selama kamu pergi. Rekrut Penjaga warung di menu Karyawan.`
     : lock;

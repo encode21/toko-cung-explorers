@@ -54,6 +54,11 @@ const mocks = {
   },
   "@/game/home/design-store": { useHomeDesign: store(() => ({})) },
   "@/game/kebun/store": { guideToShop: () => {} },
+  "@/game/adventure/place-stamps": {
+    loadPlaceStamps: () => {},
+    unstampedDestinations: () => new Set(),
+    usePlaceStamps: store(() => ({ earned: null })),
+  },
   "@/ui/hud/announcements": { markMapAnnouncementSeen: () => {} },
   "./BromoMap": { BromoMap: () => null },
   "@/game/home/store": { useHome: store(() => ({ inside: false })) },

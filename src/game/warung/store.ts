@@ -935,13 +935,7 @@ export function setWarungLocked(locked: boolean) {
     locked,
     nextThiefAt: locked ? 0 : Date.now() + 24_000 + Math.random() * 14_000,
   });
-  useGame
-    .getState()
-    .setToast(
-      locked
-        ? "🔒 Warung dikunci. Aman dari pencuri!"
-        : "🔓 Kunci warung dibuka. Hati-hati maling!",
-    );
+  useGame.getState().setToast(locked ? "🔒 Warung dikunci." : "🔓 Kunci warung dibuka.");
 }
 
 const THIEF_ESCAPE_POINTS: readonly [number, number][] = [
@@ -954,7 +948,8 @@ const THIEF_ESCAPE_POINTS: readonly [number, number][] = [
 
 const THIEF_NAMES = ["Bang Maling", "Si Copet", "Kang Jambret", "Garong Kota"];
 
-/** Periodic check outside warung: if unlocked and player has cash/stock, spawn a fleeing thief. */
+/** Spawns a fleeing thief from an unlocked warung. Switched off: nothing calls it, because it
+ * punished new players for leaving the warung to explore. Call it every second to bring it back. */
 export function thiefTick() {
   const s = useWarung.getState();
   const w = s.data?.warung;

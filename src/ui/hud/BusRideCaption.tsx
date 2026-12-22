@@ -3,7 +3,31 @@ import { busStopAt, openBusMenu, useBusTravel } from "@/game/world/halte-actions
 import { brtLineOf } from "@/game/world/transjakarta";
 import { useGame } from "@/state/game-store";
 import { BusTravelPanel } from "./BusTravelPanel";
-import { skipBusRide, useBusRide } from "@/game/world/bus-ride";
+import { busPose, skipBusRide, useBusRide } from "@/game/world/bus-ride";
+import { busSight } from "@/game/world/bus-tour";
+import { useEffect, useState } from "react";
+
+type Sight = ReturnType<typeof busSight>;
+
+/** Names what the bus is passing, each place once per ride, so the trip doubles as a city tour. */
+function useBusSight(driving: boolean) {
+  const [sight, setSight] = useState<Sight>(null);
+  useEffect(() => {
+    if (!driving) return setSight(null);
+    const seen = new Set<string>();
+    let shownAt = 0;
+    const timer = window.setInterval(() => {
+      const next = busSight(busPose.x, busPose.z, seen);
+      if (next) {
+        seen.add(next.id);
+        shownAt = Date.now();
+        setSight(next);
+      } else if (Date.now() - shownAt > 7000) setSight(null);
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [driving]);
+  return sight;
+}
 
 /** Bottom caption while the bus is driving. The street stays visible, unlike the travel card. */
 export function BusRideCaption() {
@@ -19,6 +43,7 @@ export function BusRideCaption() {
   const service = useBusService();
   const menu = useBusTravel((s) => s.from);
   const player = useGame((s) => s.playerPos);
+  const sight = useBusSight(riding && ready && !stop);
   const nearby = service.stop ? busStopAt(service.stop) : null;
   const boarding = service.stop ? busBoarding(service.stop) : null;
   const showArrival =
@@ -51,17 +76,19 @@ export function BusRideCaption() {
       {riding && (
         <div className="bus-ride-caption" role="status" data-ui-panel>
           <div>
-            <strong>{stop ? stop.name : title}</strong>
+            <strong>{sight ? `Lewat ${sight.label}` : stop ? stop.name : title}</strong>
             <small>
-              {!ready
-                ? "Menunggu jalur halte kosong…"
-                : stop
-                  ? waiting
-                    ? `${waiting} penumpang naik · berangkat ${departureIn} detik lagi`
-                    : `Berangkat ${departureIn} detik lagi`
-                  : scheduled != null
-                    ? `Koridor ${brtLineOf(scheduled)} · Jalur khusus`
-                    : `${boarded} penumpang naik sepanjang rute`}
+              {sight
+                ? sight.detail
+                : !ready
+                  ? "Menunggu jalur halte kosong…"
+                  : stop
+                    ? waiting
+                      ? `${waiting} penumpang naik · berangkat ${departureIn} detik lagi`
+                      : `Berangkat ${departureIn} detik lagi`
+                    : scheduled != null
+                      ? `Koridor ${brtLineOf(scheduled)} · Jalur khusus`
+                      : `${boarded} penumpang naik sepanjang rute`}
             </small>
           </div>
           <small>Geser layar untuk melihat sekeliling</small>

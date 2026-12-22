@@ -141,6 +141,8 @@ function WarungOverview({ snapshot, warung, onStock, onOperations }: OverviewPro
         <WarungDamageNotice warung={warung} catalog={snapshot.catalog} busy={busy} />
       )}
 
+      {warung.nextFire && <p className="warung-hint">🔥 {warung.nextFire.text}</p>}
+
       <dl className="warung-overview-facts">
         <div className="warung-overview-fact">
           <Package aria-hidden />

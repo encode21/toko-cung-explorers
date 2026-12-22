@@ -19,6 +19,7 @@ import { useProfile } from "@/identity/profile-store";
 import { pollWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { worldRequest } from "@/services/world/client";
+import { rememberStamps } from "@/game/adventure/place-stamps";
 import { useHud } from "@/state/hud-store";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
@@ -80,6 +81,7 @@ export function Passport({ levels }: { levels: boolean }) {
         const book = await worldRequest<Book>("adventure", request);
         if (useProfile.getState().profile?.id !== account) return;
         setData(book);
+        rememberStamps(book.stamps);
         if (request.action === "level") {
           setReceipt(request.level);
           void pollWarung(false);

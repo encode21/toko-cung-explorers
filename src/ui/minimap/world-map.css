@@ -591,3 +591,29 @@
   border: 1px solid #556a78;
   box-shadow: 0 2px 8px #09132266;
 }
+/* Places still missing from the passport invite a first visit. */
+.world-map-pin[data-unstamped] .world-map-disc {
+  position: relative;
+}
+.world-map-pin[data-unstamped] .world-map-disc::after {
+  content: "?";
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffc531;
+  color: #4a3200;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+.world-map-stamp-hint {
+  margin: 6px 0 0;
+  color: #b07a00;
+  font-size: 13px;
+  font-weight: 700;
+}

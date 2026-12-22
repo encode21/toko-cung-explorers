@@ -1,3 +1,5 @@
+import { addStamp, PLACE_STAMPS } from "@/game/adventure/place-stamps";
+import { rupiah } from "@/game/warung/model";
 import { useCommunity } from "../social/community";
 import { watching } from "../mandalika/racing";
 import { pendingImpact, syncDamage } from "../vehicles/damage";
@@ -228,7 +230,15 @@ async function performCommand(
     const previous = useMobility.getState();
     if (convoy && convoy === useCommunity.getState().ride?.id)
       useCommunity.setState({ ride: result.convoy ?? null });
-    if (result.stamp) useGame.getState().setToast("Stempel baru di Paspor Petualangan!");
+    if (result.stamp) {
+      addStamp(result.stamp);
+      const place = PLACE_STAMPS[result.stamp]?.name;
+      useGame
+        .getState()
+        .setToast(
+          `Stempel baru${place ? `: ${place}` : ""} di Paspor Petualangan!${result.stampKas ? ` +${rupiah(result.stampKas)} Kas` : ""}`,
+        );
+    }
     // The best replay is only sent once, when the server arms a new lap.
     if (
       result.race?.status === "running" &&

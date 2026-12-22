@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
-import { busSignal, junctionAdmission } from "@/game/traffic/junctions";
-import { mobilityNow } from "@/game/mobility/store";
+import { junctionAdmission } from "@/game/traffic/junctions";
 import { busPose, useBusRide } from "./bus-ride";
 import { busCollision, BUS_TRAFFIC_ID } from "./bus-collision";
 
@@ -71,12 +70,10 @@ export function BusCollider() {
       halfLength: length,
     };
     trafficVehicles.set(BUS_TRAFFIC_ID, vehicle);
-    const { gap, speedLimit } = busSignal(vehicle, mobilityNow());
-    busCollision.speedLimit = speedLimit;
-    stopGap.current = Math.min(
-      gap,
-      junctionAdmission.clearance(BUS_TRAFFIC_ID, vehicle, trafficVehicles, gap),
-    );
+    // Busway priority, like the scheduled fleet: a bus carrying the player never waits at a
+    // red light. Junction turns still queue behind vehicles already crossing.
+    busCollision.speedLimit = Infinity;
+    stopGap.current = junctionAdmission.clearance(BUS_TRAFFIC_ID, vehicle, trafficVehicles);
   });
   if (!active) return null;
   return (

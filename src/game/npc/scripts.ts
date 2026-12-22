@@ -201,11 +201,11 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
     "Satpam ruko",
     [
       "Aman terkendali. Ada yang mencurigakan, lapor saya.",
-      "Semalam ada maling kabur ke arah gang. Kunci warungmu ya!",
+      "Kalau mau jalan-jalan, tinggal saja warungmu. Lingkungan sini saya yang jaga.",
     ],
     [
-      ["Siap, Pak. Saya kunci terus", "Bagus. Maling itu cari warung yang lengah."],
-      ["Bisa kejar maling, Pak?", "Bisa, tapi kamu juga bisa. Lari, tangkap sebelum dia kabur!"],
+      ["Siap, Pak. Titip warung ya", "Beres. Saya keliling terus kok."],
+      ["Enaknya jalan ke mana, Pak?", "Coba GBK atau Monas. Buka peta, terus ikuti panahnya."],
       ["Makasih, Pak Joni", "Sama-sama. Hati-hati pulang."],
     ],
   ),
@@ -346,10 +346,10 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
   "gang-child-a": s(
     "Dek Bima",
     "Anak kampung",
-    ["Kak, main layangan yuk!", "Kak, tadi aku lihat maling lari ke ujung gang!"],
+    ["Kak, main layangan yuk!", "Kak, tadi aku lihat layangan putus di ujung gang!"],
     [
       ["Ayo main!", "Yeay! Kakak yang pegang benang ya."],
-      ["Maling? Ke mana?", "Ke ujung gang! Kejar, Kak, pasti ketangkep!"],
+      ["Layangan putus? Ke mana?", "Ke ujung gang! Kejar, Kak, pasti dapat!"],
       ["Jangan main jauh-jauh", "Iya Kak."],
     ],
     { avatar: "npc-shopper-2" },

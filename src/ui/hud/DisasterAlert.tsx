@@ -28,7 +28,7 @@ export function DisasterAlert() {
       <p>{alert.text}</p>
       <p className="disaster-alert-hint">
         {fire
-          ? "Warungmu hangus dan mulai lagi dari level 1. Kas aman, Walikota tetap kasih bantuan renovasi."
+          ? "Renovasinya gratis, ditanggung Walikota. Mulai dari menu warung supaya bisa buka lagi."
           : "Warungmu rusak dan tidak berjualan sampai direnovasi."}
       </p>
       <div className="disaster-alert-actions">

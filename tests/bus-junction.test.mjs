@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { busSignal, createJunctionAdmission } from "../src/game/traffic/junctions.ts";
-import { crossingPhase } from "../src/game/traffic/crossing-signals.ts";
+import { createJunctionAdmission } from "../src/game/traffic/junctions.ts";
 import { BUS_TRAFFIC_ID } from "../src/game/world/bus-collision.ts";
 import {
   vehiclesOverlap,
@@ -51,7 +50,7 @@ test("a bus waiting to turn from Kampung leaves the opposite lane open for an MP
   assert.equal(junction.clearance(BUS_TRAFFIC_ID, bus, vehicles), Infinity);
 });
 
-test("the Kampung bus takes the first available eastbound green without stopping mid-turn", () => {
+test("a bus carrying the player never stops for a red light on an empty road", () => {
   const path = cityBusReturn(200),
     length = pathLength(path);
   for (const start of [0, 35, 50, 61, 79]) {
@@ -59,16 +58,13 @@ test("the Kampung bus takes the first available eastbound green without stopping
     const vehicles = new Map();
     let distance = 0,
       speed = 0,
-      idle = 0;
+      moving = false;
     for (let frame = 0; frame < 2000; frame++) {
-      const now = start * 1000 + frame * 50;
       const bus = pose(sampleRide(path, distance), speed, 5.5);
       vehicles.set(BUS_TRAFFIC_ID, bus);
       if (bus.x > -18) break;
-      if (bus.z < 34) assert(speed > 0, "clear the junction in one turn");
-      if (bus.x >= -25) assert.equal(crossingPhase(now, "x").vehicle, "green");
-      const { gap, speedLimit } = busSignal(bus, now);
-      const room = Math.min(gap, junction.clearance(BUS_TRAFFIC_ID, bus, vehicles, gap));
+      if (moving) assert(speed > 0, `stopped at ${start}s: ${JSON.stringify(bus)}`);
+      const room = junction.clearance(BUS_TRAFFIC_ID, bus, vehicles);
       const next = advanceBus(
         path,
         distance,
@@ -76,14 +72,12 @@ test("the Kampung bus takes the first available eastbound green without stopping
         speed,
         0.05,
         (p) => Math.hypot(p.x - bus.x, p.z - bus.z) >= room,
-        speedLimit,
       );
       distance = next.distance;
       speed = next.speed;
-      if (speed === 0) idle += 0.05;
+      moving ||= speed > 0;
     }
     assert(vehicles.get(BUS_TRAFFIC_ID).x > -18, "must reach Jalan Utama");
-    assert(idle < 32, "coast towards green instead of waiting a full red at the bridge");
   }
 });
 
@@ -97,7 +91,7 @@ test("a waiting bus can go first on green, but cannot displace a moving car", ()
       [BUS_TRAFFIC_ID, bus],
     ]);
     assert.equal(junction.clearance("car", car, vehicles), Infinity);
-    const gap = junction.clearance(BUS_TRAFFIC_ID, bus, vehicles, busSignal(bus, 0).gap);
+    const gap = junction.clearance(BUS_TRAFFIC_ID, bus, vehicles);
     assert.equal(gap === Infinity, speed === 0);
     assert.equal(junction.clearance("car", car, vehicles) === Infinity, speed > 0);
   }

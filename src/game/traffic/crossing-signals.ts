@@ -10,12 +10,6 @@ const walk = { vehicle: "red", pedestrian: "walk" } as const;
 const cycle = 87_000,
   mainGreen = 28_000;
 
-/** Seconds left for Jalan Utama traffic and seconds until the next green. */
-export function mainRoadWindow(nowMs: number) {
-  const elapsed = nowMs % cycle;
-  return { green: Math.max(0, mainGreen - elapsed) / 1000, next: (cycle - elapsed) / 1000 };
-}
-
 /** Adjacent crossings share a clock; perpendicular roads never receive green together. */
 export function crossingPhase(nowMs: number, axis: "x" | "z" = "x"): CrossingPhase {
   const elapsed = nowMs % cycle;

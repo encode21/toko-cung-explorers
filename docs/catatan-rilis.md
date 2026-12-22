@@ -2,6 +2,31 @@
 
 ## 22 Desember 2026
 
+### Jalan-jalan sambil nunggu
+
+- Game-New: Panel Pengiriman menampilkan tiga kegiatan terdekat selama truk kulakan di jalan.
+- Game-New: Paspor punya stempel GBK, Ragunan, dan Pasar Cung.
+- Game-New: Kunjungan pertama ke tempat berstempel memberi Kas Rp5.000.
+- Game-New: Peta menandai tempat yang belum ada di Paspor dengan tanda tanya.
+- Game-New: Saat naik bus, kamu bisa membaca nama tempat yang sedang dilewati.
+- Game-Fix: Bus TransCung yang kamu naiki tidak lagi menunggu lampu merah.
+- Game-Fix: Maling tidak lagi muncul saat kamu meninggalkan warung.
+
+Buka ikon truk dan pilih salah satu kegiatan, lalu ikuti panahnya. Barang masuk etalase sendiri saat truk tiba. Stempel hanya didapat saat berjalan kaki.
+
+### Jadwal kebakaran warung
+
+- Game-Fix: Kebakaran warung kini terjadwal tiap tiga bulan dan tidak lagi datang secara acak.
+- Game-Fix: Kebakaran tidak lagi mengembalikan warung ke level 1, dan renovasinya gratis.
+- Game-New: Ringkasan warung menampilkan tanggal kebakaran mulai dua minggu sebelumnya.
+
+Kebakaran datang setiap 1 Januari, 1 April, 1 Juli, dan 1 Oktober pukul 19.00 WIB, mulai 1 April 2027. Semua stok hangus dan warung tutup sampai renovasi selesai, jadi habiskan stokmu sebelum hari itu. Pilih Renovasi di Ringkasan warung untuk membukanya lagi. Level, Kas, dan dekorasi tetap aman. Warung level 1 tidak terkena.
+
+### Sepak bola GBK
+
+- Game-Fix: Kamera kini berada di belakang pemain, dan arah atas selalu berarti menyerang.
+- Game-Fix: Bola lebih besar dan lebih mudah dilihat.
+
 ### Kemah Bromo
 
 - Game-New: Kamu bisa memanggang sate gratis di samping tenda pemain.

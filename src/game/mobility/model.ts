@@ -14,6 +14,7 @@ export interface MobilitySnapshot {
   convoy?: import("../social/community").Convoy | null;
   race?: import("../mandalika/racing").Race | null;
   stamp?: string | null;
+  stampKas?: number | null;
   helicopter?: import("../mountain/flights").HelicopterLease | null;
   traffic?: {
     warning: boolean;

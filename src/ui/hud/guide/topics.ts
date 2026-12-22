@@ -30,17 +30,17 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   {
     id: "warung-kunci",
     title: "Warung: kunci warung",
-    summary: "Amankan warung sebelum pergi.",
+    summary: "Kunci pintu saat pergi.",
     steps: [
       {
-        text: "Warung yang ditinggal tanpa dikunci bisa kemalingan. Dari dalam warung, pilih Kunci & keluar agar warung aman saat kamu pergi.",
+        text: "Dari dalam warung, pilih Kunci & keluar untuk mengunci pintu saat kamu pergi.",
       },
       {
         text: "Di depan warung sendiri, tombol Kunci mengunci pintu. Tombolnya berubah menjadi Buka untuk membuka kunci. Masuk warung membawa kamu ke dalam.",
         action: { waypoint: "usaha-warung", sheet: "warung" },
       },
       {
-        text: "Jika muncul kabar maling kabur dari warungmu, kejar dan pukul 2× sebelum waktu habis. Mengunci pintu dan mengatur jam buka adalah dua hal berbeda.",
+        text: "Mengunci pintu dan mengatur jam buka adalah dua hal berbeda.",
       },
     ],
   },
