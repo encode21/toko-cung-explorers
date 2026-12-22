@@ -76,6 +76,7 @@ Aula 48 × 34 m memiliki atrium setinggi 12,2 m. Tangga di kanan pintu masuk men
 
 ### Kendaraan niaga, jip sewaan dan model lama
 
+- Kendaraan Cung Niaga milik pemain membawa penanda `niaga` (ID varian, hanya terlihat oleh pemilik) dari server. [Muatan antar](../src/game/delivery/cargo.ts) mencocokkannya dengan armada Pesan antar, jadi paket warung bisa dimuat langsung dan kapasitas mengikuti kendaraan itu. Jangan mencocokkan lewat warna karena cat bisa diganti.
 | Model | Gigi | Jeda gas (ms) |
 |:--|--:|--:|
 | `truck` | 5 | 300 |
@@ -260,6 +261,7 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 
 ## Berkendara di Bromo
 
+- Setelah medan berbahaya, mobil berhenti 5 m dari garis tengah, di luar lajur jip wisata. Pemain yang kembali ke checkpoint, ke samping mobil, atau masuk ulang juga mendarat di tepi jalan (`besideRoad` di [offroad.ts](../src/game/bromo/offroad.ts)). Tengah jalan hanya dipakai bila tidak ada tepi kosong dalam 150 m.
 - [Jip sewaan](../src/game/bromo/Hardtop.tsx) memakai material lokal untuk bodi dan roda Rubicon. Cat menerima cahaya langit, karet dan pelapis kabin bersifat nonlogam, sementara velg tetap memantulkan cahaya. Pertahankan warna sewa, visibilitas kaca kabin serta lampu. Bandingkan jip hitam di Jemplang, kuning saat senja dan hijau di pasir dengan `node scripts/check-bromo-scene.mjs jip jip-malam-belakang jejak-senja jejak-kering`.
 
 - Saat melintas antara Cawang dan Malang, pengemudi dan penumpang melihat terowongan selama perpindahan lokasi. Saat tiba di Malang, server memilih posisi kosong dengan jarak minimal 8 m antar pusat kendaraan di lajur masuk. Satu kendaraan beserta seluruh penumpangnya memakai hasil yang sama. Tujuan Bandara tetap memakai transisi sendiri. Lihat [perjalanan Bromo](bromo.md#perjalanan).

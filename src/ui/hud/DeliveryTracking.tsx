@@ -1,14 +1,24 @@
 import { useEffect } from "react";
-import { Navigation, PackageCheck, X } from "lucide-react";
+import { Car, Navigation, PackageCheck, X } from "lucide-react";
 import { useWarung } from "@/game/warung/store";
 import {
-  activeSelfOrders,
-  deliveryCommand,
-  deliveryStop,
-  useDelivery,
-} from "@/game/delivery/store";
+  boardWithParcels,
+  cargoVehicle,
+  LOAD_RANGE,
+  loadParcels,
+  loadTarget,
+  stowedCargo,
+} from "@/game/delivery/cargo";
+import { deliveryCommand, selfLoad, useDelivery } from "@/game/delivery/store";
 import { HANDOVER_RADIUS } from "@/game/delivery/fleet-actions";
+import { deliveryGuide } from "@/game/delivery/guide";
 import { useGang } from "@/game/gang/store";
+import { useHome } from "@/game/home/store";
+import { useMobility } from "@/game/mobility/store";
+import { vehicleFor } from "@/game/vehicles/model";
+import { nearestParkedVehicle } from "@/game/vehicles/runtime";
+import { connectionId } from "@/net/channel-store";
+import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
 import "./delivery-panel.css";
 
@@ -22,7 +32,11 @@ export function DeliveryTracking() {
   const busy = useDelivery((s) => s.busy);
   const error = useDelivery((s) => s.error);
   useDelivery((s) => s.piles);
+  const docks = useDelivery((s) => s.docks);
   const inGang = useGang((s) => s.inside !== null);
+  const inHome = useHome((s) => s.inside);
+  const vehicles = useMobility((s) => s.vehicles);
+  const riding = !!vehicleFor(vehicles ?? [], connectionId);
 
   // Kurir NPC selesai di server saat warung diproses; minta begitu ETA habis supaya uang langsung masuk.
   const nextCourierEta = (delivery?.orders ?? [])
@@ -40,36 +54,113 @@ export function DeliveryTracking() {
   }, [nextCourierEta]);
 
   if (inWarung || !delivery) return null;
-  const selfOrders = activeSelfOrders(delivery);
+  const cargo = cargoVehicle();
+  const target = loadTarget(cargo);
+  const load = selfLoad(delivery, target);
+  const selfOrders = load.loaded.length ? load.loaded : load.orders;
+  const waiting = load.orders.length - load.loaded.length;
   if (selfOrders.length === 0) return null;
 
   const order = selfOrders.find((o) => o.id === activeSelfOrderId) ?? selfOrders[0]!;
   const carrying = order.status === "IN_TRANSIT";
-  // Kampung and city are separate scenes: a distance only means something inside the same one.
-  const stop = deliveryStop(order);
-  const dist =
-    stop && (stop.area === "gang") === inGang
-      ? Math.hypot(playerPos[0] - stop.position[0], playerPos[2] - stop.position[2])
-      : null;
-  const arrived = carrying && dist !== null && dist <= HANDOVER_RADIUS;
-  const place = carrying ? order.addressLabel : "Paket di depan warungmu";
+  const guide = deliveryGuide();
+  const dist = guide
+    ? Math.hypot(playerPos[0] - guide.position[0], playerPos[2] - guide.position[2])
+    : null;
+  const arrived = carrying && !guide?.via && dist !== null && dist <= HANDOVER_RADIUS;
+
+  // Loading and unloading happen in front of the own warung, on foot or from the driver seat.
+  const dock = docks[inGang ? "gang" : "city"];
+  const atDock =
+    !inHome &&
+    !!dock &&
+    Math.hypot(playerPos[0] - dock[0], playerPos[2] - dock[1]) <= (cargo?.near ? LOAD_RANGE : 7);
+  const loadable =
+    atDock &&
+    (load.orders.some((o) => o.status === "DISPATCHED" && load.fits(o))
+      ? !carrying || !!target
+      : !!target && load.orders.some((o) => o.vehicleId !== target.id));
+  // Someone who bought a Cung Niaga vehicle should learn here that it takes the parcels.
+  const owned = delivery.vehicles.some((v) => v.ownership === "owned" && v.variant);
+  const cargoTip = !atDock
+    ? null
+    : cargo
+      ? (cargo.blocked ?? (cargo.near ? null : `Dekatkan ${cargo.name} ke warung untuk memuat`))
+      : owned
+        ? "Panggil kendaraan niagamu, paket bisa langsung dimuat"
+        : null;
+  // The step the player is on; riding is a tip, so walking straight to a nearby house also works.
+  const step = !carrying ? 0 : riding || arrived ? 2 : 1;
+  // On the road only the destination and load matter; the buttons return at the warung or the customer.
+  const compact = riding && !atDock && !arrived;
+  const parked = carrying && !riding ? nearestParkedVehicle() : undefined;
 
   return (
-    <aside className="delivery-hud-pill" aria-label="Pengantaran aktif">
+    <aside
+      className="delivery-hud-pill"
+      data-compact={compact || undefined}
+      aria-label="Pengantaran aktif"
+    >
       <h5>
         📦 {carrying ? "Antar ke" : "Ambil paket"} {order.npcName}
       </h5>
+      <ol className="delivery-steps">
+        {["Muat paket", "Naik kendaraan", "Serahkan"].map((label, i) => (
+          <li key={label} aria-current={i === step ? "step" : undefined} data-done={i < step}>
+            {label}
+          </li>
+        ))}
+      </ol>
       <div className="delivery-muted">
-        {place}
-        {dist !== null ? (
-          <>
-            {" "}
-            · <strong>{Math.round(dist)} m</strong>
-          </>
+        {inHome ? (
+          "Keluar rumah dulu"
         ) : (
-          carrying && inGang && " · keluar kampung lewat halte"
+          <>
+            {guide?.hint ?? "Paket di depan warungmu"}
+            {dist !== null && (
+              <>
+                {" "}
+                · <strong>{Math.round(dist)} m</strong>
+              </>
+            )}
+          </>
         )}
       </div>
+      <div className="delivery-load">
+        <span>
+          Muatan{target && ` ${cargo!.name}`} <strong>{load.boxes}</strong>
+          {Number.isFinite(load.max) && `/${load.max}`} dus
+        </span>
+        {carrying && waiting > 0 && <span>{waiting} paket lagi di warung</span>}
+      </div>
+      {cargoTip && <div className="delivery-badge">{cargoTip}</div>}
+      {atDock && (
+        <ul className="delivery-load-list">
+          {load.orders.map((o) => {
+            const onBoard = o.status === "IN_TRANSIT";
+            const fits = load.fits(o);
+            return (
+              <li key={o.id}>
+                <span>
+                  {o.npcName} · {o.boxes} dus
+                </span>
+                <button
+                  type="button"
+                  className={`delivery-btn ${onBoard ? "delivery-btn--secondary" : "delivery-btn--primary"}`}
+                  disabled={busy || (!onBoard && !fits)}
+                  onClick={() =>
+                    void (onBoard
+                      ? deliveryCommand("delivery_unload", { orderId: o.id })
+                      : loadParcels(o.id))
+                  }
+                >
+                  {onBoard ? "Turunkan" : fits ? "Muat" : "Penuh"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {order.gimmick && (
         <div className="delivery-badge delivery-badge--warn">{order.gimmick.label}</div>
       )}
@@ -81,16 +172,48 @@ export function DeliveryTracking() {
         >
           <Navigation size={13} aria-hidden /> Arah
         </button>
-        {carrying && (
+        {loadable && (
           <button
             type="button"
             className="delivery-btn delivery-btn--accent"
-            disabled={busy || !arrived}
-            onClick={() => void deliveryCommand("delivery_complete", { orderId: order.id })}
+            disabled={busy}
+            onClick={() => void loadParcels()}
           >
             <PackageCheck size={13} aria-hidden />{" "}
-            {arrived ? "Serahkan" : `Serahkan di jarak ${HANDOVER_RADIUS} m`}
+            {target ? `Muat ke ${cargo!.name}` : "Muat semua yang muat"}
           </button>
+        )}
+        {arrived ? (
+          <button
+            type="button"
+            className="delivery-btn delivery-btn--accent"
+            disabled={busy}
+            onClick={() => void deliveryCommand("delivery_complete", { orderId: order.id })}
+          >
+            <PackageCheck size={13} aria-hidden /> Serahkan
+          </button>
+        ) : (
+          (carrying ? !loadable : atDock && owned && !cargo) &&
+          !riding &&
+          !inHome && (
+            <button
+              type="button"
+              className="delivery-btn delivery-btn--accent"
+              onClick={() => {
+                if (parked) boardWithParcels();
+                else useHud.getState().setSheet("garasi");
+              }}
+            >
+              <Car size={13} aria-hidden />{" "}
+              {parked
+                ? stowedCargo()
+                  ? "Naik"
+                  : "Muat paket & naik"
+                : carrying
+                  ? "Pakai kendaraan"
+                  : "Panggil kendaraan"}
+            </button>
+          )
         )}
         <button
           type="button"

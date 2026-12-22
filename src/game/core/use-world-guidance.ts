@@ -20,7 +20,7 @@ import { useGang } from "@/game/gang/store";
 import { useHome } from "@/game/home/store";
 import { useHomeDesign } from "@/game/home/design-store";
 import { useMobility } from "@/game/mobility/store";
-import { trackedSelfOrder, useDelivery } from "@/game/delivery/store";
+import { useDelivery } from "@/game/delivery/store";
 import { useWarung } from "@/game/warung/store";
 import { gangExitGuide } from "@/game/gang/model";
 import type { Objective } from "./types";
@@ -55,14 +55,16 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
   useOjek((s) => s.data?.ojek.order);
   useOjek((s) => s.picked);
   const waypoint = useGame((s) => s.waypoint);
-  useMobility((s) => (waypoint === "prolog-motor" ? s.vehicles : null));
+  useMobility((s) =>
+    waypoint === "prolog-motor" || waypoint === "delivery-target" ? s.vehicles : null,
+  );
   useWarung((s) => (waypoint === "prolog-serve" ? s.lots : null));
   useWarung((s) =>
     waypoint === "prolog-serve" ? s.data?.lotMarket?.find((offer) => offer.mine)?.lot : null,
   );
   // The delivery arrow moves from the parcel to the customer without a new waypoint ID.
   useWarung((s) => (waypoint === "delivery-target" ? s.data?.delivery?.orders : null));
-  const deliveryPiles = useDelivery((s) => (waypoint === "delivery-target" ? s.piles : null));
+  useDelivery((s) => (waypoint === "delivery-target" ? s.piles : null));
   useDelivery((s) => (waypoint === "delivery-target" ? s.activeSelfOrderId : null));
   const townEvent = useTownEventTarget();
   const kuli = useEasyJobs((s) => s.kuli);
@@ -148,9 +150,7 @@ export function useWorldGuidanceTarget(questOnly = false): GuidanceTarget | null
       waypoint === "ojek-pickup" ||
       waypoint === "ojek-dropoff" ||
       waypoint === "gang-kebun" ||
-      (waypoint === "delivery-target" &&
-        trackedSelfOrder()?.status === "DISPATCHED" &&
-        !!deliveryPiles?.gang?.length))
+      waypoint === "delivery-target")
   )
     return exploreWaypointTarget(waypoint);
   if (inGang) return gangExitGuide(!!exploreWaypointTarget(waypoint), gangLayout) ?? townEvent;

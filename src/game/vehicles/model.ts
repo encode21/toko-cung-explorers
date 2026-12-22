@@ -83,6 +83,8 @@ export interface RideVehicle {
   repairedAt?: number;
   personal?: boolean;
   mine?: boolean;
+  /** Owner-only: the Cung Niaga variant, which can carry warung parcels. */
+  niaga?: string | null;
   /** Live owner connection, including a repair started after getting out. */
   workshopBy?: string;
   /** The driver's NPC ojek passenger on seat 1, shown to every player. */

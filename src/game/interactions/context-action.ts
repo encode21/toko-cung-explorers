@@ -20,12 +20,13 @@ import { halteContextActions } from "@/game/world/halte-actions";
 import { lrtContextActions } from "@/game/world/lrt-ride";
 import { niagaContextActions } from "@/game/delivery/niaga";
 import { deliveryPileActions } from "@/game/delivery/fleet-actions";
+import { boardWithParcels, stowedCargo } from "@/game/delivery/cargo";
+import { trackedSelfOrder } from "@/game/delivery/store";
 import { showroomSalesContextActions, useShowroomSales } from "@/game/showroom/sales";
 import { showroomVehicleContextActions } from "@/game/showroom/shop";
 import { useNpcScript } from "@/game/npc/scripts";
 import { vehicleInvitationFor, vehicleTransitioning } from "@/game/vehicles/model";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
-import { vehicleContextAction } from "@/game/vehicles/runtime";
 import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/game/warung/store";
 import {
   boardHelicopter,
@@ -262,7 +263,10 @@ export function contextActions(): ContextAction[] {
   if (parked)
     actions.push({
       id: "vehicle:mount",
-      label: "Naik",
+      label:
+        trackedSelfOrder()?.status === "IN_TRANSIT" && !stowedCargo()
+          ? "Muat paket & naik"
+          : "Naik",
       vehicleIcon: isMotorcycle(parked.model) ? "motorcycle" : "car",
       title: isMotorcycle(parked.model)
         ? parked.mine
@@ -276,7 +280,7 @@ export function contextActions(): ContextAction[] {
       priority: 1,
       distance: Math.hypot(parked.pose.x - g.playerPos[0], parked.pose.z - g.playerPos[2]),
       busy: useMobility.getState().busy,
-      execute: () => vehicleContextAction(),
+      execute: boardWithParcels,
     });
   const prolog = useProlog.getState().data;
   const inProlog = !!prolog && !prolog.completedAt;

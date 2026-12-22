@@ -14,12 +14,18 @@ Ketuk kapsul tugas di kanan atas, lalu pilih Lacak atau Batalkan. Membatalkan me
 ### Antar pesanan sendiri
 
 - Game-Fix: Titik antar Bu Ningrat tidak lagi di tengah danau; Pak Darto, Pak RT Kosim, dan Teh Euis kini menunggu di depan rumah.
+- Game-New: Paket antar bisa dimuat ke kendaraanmu; ketuk Pakai kendaraan, tidak perlu jalan kaki.
+- Game-Fix: Di Bromo, kamu dan mobilmu kini kembali di tepi jalan, tidak lagi di jalur jip wisata.
+- Game-New: Paket antar bisa dimuat ke Viar, pikap, atau truk dari Cung Niaga; parkir dekat warung lalu ketuk Muat.
+- Game-New: Muatan kini terlihat, misalnya 4/5 dus. Muat, turunkan, atau antar bolak-balik sesukamu.
+- Game-New: Pesanan yang belum berangkat bisa ditolak; stoknya kembali ke warung.
+- Game-Fix: Panah antar tetap menuntun saat paket dan pelanggan beda tempat, lewat halte atau Gerbang Kampung.
 - Game-New: Antar sendiri bisa dibatalkan; paket kembali siap kirim dan kendaraan bebas lagi.
 - Game-New: Paket kini bisa diserahkan dengan F di depan rumah pelanggan.
 - Game-Fix: Panah antar kini menunjuk ke paket dulu, baru ke rumah pelanggan.
 - Game-Fix: Kendaraan yang muat langsung terpilih, jadi pengiriman bisa segera diberangkatkan.
 
-Buka Warungku lalu Pesan antar, dan pilih Antar Sendiri. Ambil paket di depan warung, ikuti panah, lalu tekan F di depan rumah pelanggan. Kalau berubah pikiran, ketuk Batal; pesanan bisa diantar nanti atau diserahkan ke kurir.
+Buka Warungku lalu Pesan antar, dan pilih Antar Sendiri. Muat paket di depan warung, ketuk Pakai kendaraan, ikuti panah, lalu turun dan tekan F di depan rumah pelanggan. Kalau muatan penuh, antar dulu yang sudah dimuat, lalu kembali untuk sisanya. Kalau berubah pikiran, ketuk Batal; pesanan bisa diantar nanti atau diserahkan ke kurir.
 
 ### Kontrol berkendara
 

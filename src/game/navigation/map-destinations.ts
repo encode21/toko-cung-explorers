@@ -25,7 +25,8 @@ import { BUILDING_LOTS } from "@/game/world/outdoor-layout";
 import { PLACES } from "@/game/world/places";
 import { debtorSpot, PICKUP_SPOT } from "@/game/warung/model";
 import { useWarung } from "@/game/warung/store";
-import { deliveryStop, trackedSelfOrder } from "@/game/delivery/store";
+import { deliveryGuide } from "@/game/delivery/guide";
+import { trackedSelfOrder } from "@/game/delivery/store";
 import { ojekTarget } from "@/game/ojek/store";
 import { USAHA_LOTS, usahaOpen } from "@/game/usaha/model";
 import { WARUNG_LOTS, lotFront } from "@/game/warung/lots";
@@ -445,13 +446,13 @@ export function mapDestination(id: string | null | undefined): MapDestination | 
   }
   if (id === "delivery-target") {
     const target = trackedSelfOrder();
-    const stop = target && deliveryStop(target);
+    const stop = deliveryGuide();
     if (target && stop) {
       const carrying = target.status === "IN_TRANSIT";
       return {
         id: "delivery-target",
         label: carrying ? `📦 Antar ke ${target.npcName}` : `📦 Ambil paket ${target.npcName}`,
-        detail: carrying ? `${target.addressLabel} (${target.area})` : "Di depan warungmu",
+        detail: stop.hint,
         icon: "truck",
         position: stop.position,
         marker: [stop.position[0], stop.position[2]],

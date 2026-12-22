@@ -20,6 +20,8 @@ export interface DeliveryState {
   setActiveSelfOrderId: (id: number | null) => void;
   /** Parcels waiting outside the warung, per mounted scene. */
   piles: Partial<Record<"city" | "gang", DeliveryPile[]>>;
+  /** Loading spot in front of the own warung, per mounted scene. */
+  docks: Partial<Record<"city" | "gang", [number, number]>>;
   clearError: () => void;
 }
 
@@ -28,6 +30,7 @@ export const useDelivery = create<DeliveryState>((set) => ({
   error: null,
   activeSelfOrderId: null,
   piles: {},
+  docks: {},
   setActiveSelfOrderId: (id) => set({ activeSelfOrderId: id }),
   clearError: () => set({ error: null }),
 }));
@@ -45,22 +48,36 @@ export function activeSelfOrders(delivery: DeliverySnapshot | null | undefined):
   );
 }
 
-export function trackedSelfOrder(): DeliveryOrder | undefined {
-  const orders = activeSelfOrders(getDeliverySnapshot());
-  return orders.find((o) => o.id === useDelivery.getState().activeSelfOrderId) ?? orders[0];
+/**
+ * Boxes on board against the fleet vehicle picked for this trip, or against `target` when the
+ * parcels would move to that vehicle on loading. The server enforces the same limit.
+ */
+export function selfLoad(
+  delivery: DeliverySnapshot | null | undefined,
+  target?: DeliverySnapshot["vehicles"][number],
+) {
+  const orders = activeSelfOrders(delivery);
+  const loaded = orders.filter((o) => o.status === "IN_TRANSIT");
+  const carrier = (o: DeliveryOrder) => target?.id ?? o.vehicleId;
+  const used = (vehicleId: number | null) =>
+    loaded.reduce((sum, o) => sum + (carrier(o) === vehicleId ? o.boxes : 0), 0);
+  const capacity = (vehicleId: number | null) =>
+    delivery?.vehicles.find((v) => v.id === vehicleId)?.capacity ?? Infinity;
+  const vehicleIds = [...new Set(orders.map(carrier))];
+  return {
+    orders,
+    loaded,
+    boxes: loaded.reduce((sum, o) => sum + o.boxes, 0),
+    max: vehicleIds.reduce<number>((sum, id) => sum + capacity(id), 0),
+    fits: (o: DeliveryOrder) => used(carrier(o)) + o.boxes <= capacity(carrier(o)),
+  };
 }
 
-/** Where the tracked order needs the player next: the parcel first, then the customer. */
-export function deliveryStop(
-  order: DeliveryOrder,
-): { position: [number, number, number]; area: "city" | "gang" } | null {
-  if (order.status === "IN_TRANSIT") return { position: order.pos, area: "city" };
-  const { piles } = useDelivery.getState();
-  for (const area of ["city", "gang"] as const) {
-    const pile = piles[area]?.find((p) => p.orderId === order.id);
-    if (pile) return { position: [pile.x, 0, pile.z], area };
-  }
-  return null;
+export function trackedSelfOrder(): DeliveryOrder | undefined {
+  // Deliver what is on board first, then go back for the rest.
+  const { orders: all, loaded } = selfLoad(getDeliverySnapshot());
+  const orders = loaded.length ? loaded : all;
+  return orders.find((o) => o.id === useDelivery.getState().activeSelfOrderId) ?? orders[0];
 }
 
 export async function deliveryCommand(
@@ -72,7 +89,10 @@ export async function deliveryCommand(
     | "delivery_prepare"
     | "delivery_dispatch"
     | "delivery_pickup"
+    | "delivery_unload"
+    | "delivery_switch_vehicle"
     | "delivery_recall"
+    | "delivery_cancel"
     | "delivery_complete"
     | "delivery_courier_hire"
     | "delivery_courier_fire"
@@ -103,8 +123,14 @@ export async function deliveryCommand(
     const snap = getDeliverySnapshot();
     const selfOrders = activeSelfOrders(snap);
     const currentTracked = useDelivery.getState().activeSelfOrderId;
-    if (selfOrders.length > 0 && !selfOrders.some((o) => o.id === currentTracked)) {
-      useDelivery.setState({ activeSelfOrderId: selfOrders[0]!.id });
+    const { loaded } = selfLoad(snap);
+    const pool = loaded.length ? loaded : selfOrders;
+    if (selfOrders.length > 0 && !pool.some((o) => o.id === currentTracked)) {
+      // Several parcels on board: carry on with the nearest customer.
+      const [x, , z] = useGame.getState().playerPos;
+      const away = (o: DeliveryOrder) => Math.hypot(o.pos[0] - x, o.pos[2] - z);
+      const next = pool.reduce((a, b) => (away(b) < away(a) ? b : a));
+      useDelivery.setState({ activeSelfOrderId: next.id });
     } else if (selfOrders.length === 0 && currentTracked !== null) {
       useDelivery.setState({ activeSelfOrderId: null });
     }

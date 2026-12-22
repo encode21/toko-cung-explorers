@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { deliveryGuide } from "@/game/delivery/guide";
 import { driveGuide, clearGuide } from "../navigation/drive-guide";
 import { routeSample } from "../navigation/roads";
 import { YACHT_DOCKS } from "@/game/mountain/model";
@@ -209,7 +210,11 @@ export function QuestGuidance() {
     ) {
       position = fishingApproach(playerPos);
       if (waypoint === "venue-nelayan" && position === FISHING_SPOT) position = target.position;
-    } else if (waypoint === "gang-gate" || waypoint === "prolog-gate")
+    } else if (
+      waypoint === "gang-gate" ||
+      waypoint === "prolog-gate" ||
+      (waypoint === "delivery-target" && deliveryGuide()?.via === "gate")
+    )
       position = gateApproach(playerPos, target.position);
     const valid = position?.length === 3 && position.every(Number.isFinite);
     feet.current.visible = halo.current.visible = valid;

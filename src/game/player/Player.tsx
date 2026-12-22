@@ -186,6 +186,7 @@ import { mountainOutfitAvatar } from "@/game/mountain/outfits";
 import { Flashlight } from "@/game/mountain/Flashlight";
 import { fly } from "@/game/mountain/flights";
 import { landHelicopter, useMountain } from "@/game/mountain/store";
+import { stowedCargo } from "@/game/delivery/cargo";
 import { carryingCarton, warungOrigin, warungSlotAt } from "@/game/warung/model";
 import { exitWarung, useWarung } from "@/game/warung/store";
 import { WALL_H } from "@/game/warung/room-parts";
@@ -2181,7 +2182,7 @@ export function Player() {
                     : undefined;
     if (!avatarAnimation.current && !recovering) {
       const mission = useMissions.getState().session.active;
-      const kulakanBoxes = carryingCarton(useWarung.getState().data);
+      const kulakanBoxes = carryingCarton(useWarung.getState().data, !!stowedCargo());
       if (mission?.carrying || kulakanBoxes) avatarAnimation.current = "CarryBox";
       else if (easyJobAnimation()) avatarAnimation.current = easyJobAnimation();
       else if (mission?.lastActionAt && Date.now() - mission.lastActionAt < 700)

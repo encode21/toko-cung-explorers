@@ -8,7 +8,10 @@ import { Quaternion, Vector3, Group, type Mesh } from "three";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { deliveryPose } from "./delivery-motion";
+import { useMobility } from "@/game/mobility/store";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
+import { vehicleFor } from "@/game/vehicles/model";
+import { connectionId } from "@/net/channel-store";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart, Finish, Shape } from "@/game/assets/parts";
@@ -20,6 +23,7 @@ import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { crewPose, unloadingDoor } from "./crew-motion";
 import { useDeliveryTrips } from "./use-delivery-trips";
 import { LodAvatar } from "@/game/npc/LodAvatar";
+import { stowedCargo } from "@/game/delivery/cargo";
 import { carryingCarton, PICKUP_SPOT, type PublicWarung } from "./model";
 import { useWarung, loadDeliveryTrips } from "./store";
 import { useGang } from "@/game/gang/store";
@@ -106,8 +110,13 @@ export function PickupPiles() {
 
 /** Boxes in your arms while carrying a "bawa sendiri" kulakan; mounted in the player's visual group. */
 export function CarriedBoxes() {
-  const boxes = useWarung((s) => carryingCarton(s.data));
-  return boxes ? <HeldCarton name="CarriedBoxes" /> : null;
+  const data = useWarung((s) => s.data);
+  // On a ride the parcel is stowed, not held over the steering wheel.
+  const vehicles = useMobility((s) => s.vehicles);
+  const riding = !!vehicleFor(vehicles ?? [], connectionId);
+  return !riding && carryingCarton(data, !!stowedCargo()) ? (
+    <HeldCarton name="CarriedBoxes" />
+  ) : null;
 }
 
 const backup = ["npc-courier", "npc-nakama-warehouse", "npc-shopper-2"];

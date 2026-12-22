@@ -292,6 +292,8 @@ const mocks = {
   "@/game/world/halte-actions": { halteContextActions: noActions },
   "@/game/world/lrt-ride": { lrtContextActions: noActions },
   "@/game/delivery/niaga": { niagaContextActions: noActions },
+  "@/game/delivery/cargo": { boardWithParcels: () => {}, stowedCargo: () => null },
+  "@/game/delivery/store": { trackedSelfOrder: () => undefined },
   "@/game/delivery/fleet-actions": { deliveryPileActions: noActions },
   "@/game/showroom/sales": {
     showroomSalesContextActions: noActions,

@@ -36,6 +36,7 @@ export function DeliveryPanel() {
   const [pickedOrders, setPickedOrders] = useState<number[] | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<number | "">("");
   const [selectedCourierId, setSelectedCourierId] = useState<number | "self">("self");
+  const [cancelling, setCancelling] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -84,18 +85,27 @@ export function DeliveryPanel() {
   const selectedBoxes = delivery.orders
     .filter((o) => selectedOrders.includes(o.id))
     .reduce((total, o) => total + o.boxes, 0);
-  // Kendaraan yang tidak muat untuk paket terpilih tidak ditawarkan.
   const idleCouriers = delivery.couriers.filter((c) => c.status === "IDLE");
   const courier = idleCouriers.find((c) => c.id === selectedCourierId);
   // Truk: kurir harus Supir Truk; antar sendiri butuh minimal satu kurir terdaftar (aturan server).
   const canDriveTruck = courier
     ? courier.role === "supir_truk"
     : !delivery.rules.require_truck_courier || delivery.couriers.length > 0;
+  // Kurir jalan sekali; antar sendiri boleh bolak-balik, asal tiap paket muat.
+  const minCapacity = courier
+    ? selectedBoxes
+    : Math.max(
+        0,
+        ...preparedOrders.filter((o) => selectedOrders.includes(o.id)).map((o) => o.boxes),
+      );
   const fitVehicles = idleVehicles
-    .filter((v) => v.capacity >= selectedBoxes && (v.type !== "truk" || canDriveTruck))
+    .filter((v) => v.capacity >= minCapacity && (v.type !== "truk" || canDriveTruck))
     .sort((a, b) => a.capacity - b.capacity);
   // Tanpa pilihan pemain, pakai kendaraan terkecil yang muat.
-  const vehicle = fitVehicles.find((v) => v.id === selectedVehicleId) ?? fitVehicles[0];
+  const vehicle =
+    fitVehicles.find((v) => v.id === selectedVehicleId) ??
+    fitVehicles.find((v) => v.capacity >= selectedBoxes) ??
+    fitVehicles.at(-1);
   const unpaidCouriers = delivery.couriers.filter((c) => c.lastPaidDay !== delivery.payDay);
 
   const toggleSelectOrder = (id: number) => {
@@ -107,6 +117,22 @@ export function DeliveryPanel() {
           : selectedOrders,
     );
   };
+
+  // Tolak minta ketukan kedua, karena pesanannya hilang.
+  const cancelButton = (id: number) => (
+    <button
+      type="button"
+      className="delivery-btn delivery-btn--warn"
+      disabled={busy}
+      onClick={() => {
+        if (cancelling !== id) return setCancelling(id);
+        setCancelling(null);
+        void deliveryCommand("delivery_cancel", { orderId: id });
+      }}
+    >
+      {cancelling === id ? "Yakin tolak? Stok kembali" : "Tolak Pesanan"}
+    </button>
+  );
 
   const handleDispatch = async () => {
     if (!selectedOrders.length || !vehicle) return;
@@ -123,7 +149,7 @@ export function DeliveryPanel() {
         setActiveSelfOrderId(selectedOrders[0]!);
         const game = useGame.getState();
         game.setWaypoint("delivery-target");
-        game.setToast("📦 Angkat paketnya di depan warungmu, lalu ikuti panah ke pelanggan.");
+        game.setToast("📦 Ikuti panah ke paketnya di depan warungmu, lalu antar ke pelanggan.");
         setSheet(null);
       }
     }
@@ -271,6 +297,7 @@ export function DeliveryPanel() {
                 >
                   Siapkan Paket
                 </button>
+                {cancelButton(o.id)}
               </div>
             </div>
           ))}
@@ -299,6 +326,7 @@ export function DeliveryPanel() {
                       <span className="delivery-badge">Ongkir {rupiah(o.ongkir)}</span>
                     </div>
                     <span className="delivery-muted">{o.addressLabel}</span>
+                    <div className="delivery-actions">{cancelButton(o.id)}</div>
                   </label>
                 );
               })}
@@ -319,6 +347,13 @@ export function DeliveryPanel() {
                   {idleVehicles.length
                     ? `Tidak ada kendaraan siap yang cocok untuk ${selectedBoxes} dus. Kurangi paket atau ganti pengantar.`
                     : "Semua kendaraan sedang dipakai."}
+                </span>
+              )}
+
+              {vehicle && selectedBoxes > 0 && (
+                <span className="delivery-muted">
+                  Muatan {selectedBoxes} dus, maks {vehicle.capacity} dus sekali jalan
+                  {selectedBoxes > vehicle.capacity && " · antar bolak-balik, sisanya menunggu"}
                 </span>
               )}
 

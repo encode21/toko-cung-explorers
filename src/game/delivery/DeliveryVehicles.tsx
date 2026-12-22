@@ -127,6 +127,16 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
     return () => setPiles([]);
   }, [area, piles]);
 
+  useEffect(() => {
+    const dock: [number, number] | undefined = frame
+      ? [frame.x + Math.sin(frame.yaw) * frame.front, frame.z + Math.cos(frame.yaw) * frame.front]
+      : undefined;
+    const setDock = (next: typeof dock) =>
+      useDelivery.setState((s) => ({ docks: { ...s.docks, [area]: next } }));
+    setDock(dock);
+    return () => setDock(undefined);
+  }, [area, frame]);
+
   if (!frame || !delivery?.unlocked) return null;
   const origin: [number, number] = [
     frame.x + Math.sin(frame.yaw) * frame.front,

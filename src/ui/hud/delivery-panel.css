@@ -177,7 +177,7 @@
   border: 2px solid #e6dacb;
   border-radius: 16px;
   padding: 10px 12px;
-  max-width: 300px;
+  max-width: 332px;
   box-shadow: 0 6px 18px rgba(72, 46, 28, 0.14);
   color: #79584d;
   display: flex;
@@ -193,4 +193,74 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.delivery-hud-pill h5 small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #895716;
+}
+
+.delivery-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.delivery-steps li {
+  flex: 1;
+  padding: 3px 5px;
+  border-radius: 8px;
+  background: #f2e7db;
+  color: #8b7665;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.delivery-steps li[data-done="true"] {
+  background: #dcefdf;
+  color: #2f6f46;
+}
+.delivery-steps li[aria-current="step"] {
+  background: #ffe1a3;
+  color: #6b4310;
+}
+
+.delivery-load {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  font-weight: 700;
+}
+.delivery-load-list {
+  display: grid;
+  gap: 4px;
+  max-height: 124px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.delivery-load-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Clear of the driving map in the top left corner on touch screens. */
+.mmo-hud:has(.drive-ui) .delivery-hud-pill {
+  top: 64px;
+  left: calc(var(--game-edge-left, 12px) + 134px);
+}
+.delivery-hud-pill[data-compact] {
+  gap: 2px;
+  padding: 7px 11px;
+}
+.delivery-hud-pill[data-compact] :is(.delivery-steps, .delivery-actions) {
+  display: none;
 }

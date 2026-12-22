@@ -292,9 +292,12 @@ export interface LotPickup {
  * and south of the sidewalk, on the pickup driveway — not under the halte approach.
  */
 export const PICKUP_SPOT: [number, number] = [13.6, 8.2];
-export function carryingCarton(data: WarungSnapshot | null) {
-  return !!(data?.shipments?.some((s) => s.status === "CARRYING") ||
-    data?.delivery?.orders.some((o) => o.assignedSelf && o.status === "IN_TRANSIT"));
+/** `stowed`: self-delivery parcels are in the player's cargo vehicle, so the arms are free. */
+export function carryingCarton(data: WarungSnapshot | null, stowed = false) {
+  return !!(
+    data?.shipments?.some((s) => s.status === "CARRYING") ||
+    (!stowed && data?.delivery?.orders.some((o) => o.assignedSelf && o.status === "IN_TRANSIT"))
+  );
 }
 
 export interface WarungSnapshot {
