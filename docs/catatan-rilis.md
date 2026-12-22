@@ -32,6 +32,7 @@ Kebakaran datang setiap 1 Januari, 1 April, 1 Juli, dan 1 Oktober pukul 19.00 WI
 
 - Game-Fix: Kamera kini berada di belakang pemain, dan arah atas selalu berarti menyerang.
 - Game-Fix: Bola lebih besar dan lebih mudah dilihat.
+- Game-Fix: Gerakan pemain dan bola di sepak bola dan basket tidak lagi patah-patah saat jaringan kurang stabil.
 
 ### Plat nomor di Bengkel Jaya
 

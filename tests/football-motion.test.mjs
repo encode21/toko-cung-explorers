@@ -7,6 +7,7 @@ import {
   footballInput,
   footballKeys,
   footballTransition,
+  matchClock,
 } from "../src/game/venues/football-motion.ts";
 
 test("GBK actions follow possession and the intended receiver on either team", () => {
@@ -44,9 +45,60 @@ test("GBK interpolates players and ball together without changing the server pos
   }
   assert.equal(start.players[2].z, 1);
   assert.equal(match.players[2].z, 0.5);
-  assert.equal(sample(250), match);
   assert.equal(footballTransition({ ...start, pause: 1 }, match, 100), undefined);
   assert.equal(footballTransition(match, start, 100), undefined);
+});
+
+test("GBK keeps moving at an even speed when packets arrive late or bunched up", () => {
+  // A 7.5 m/s run, one packet per 67 ms, each delayed by up to 80 ms.
+  const pose = (k) => ({
+    phase: "playing",
+    host: "a",
+    court: 0,
+    tick: k * 2,
+    pause: 0,
+    players: [{ x: 0, z: k * 0.5 }],
+    ball: { x: 0, y: 0, z: k * 0.5 },
+  });
+  const delays = [0, 70, 10, 80, 30, 0, 60, 80, 5, 45];
+  let last = pose(0),
+    clock,
+    sample,
+    before,
+    k = 1,
+    arrived = 0;
+  const arrival = () => Math.max(arrived, (k * 200) / 3 + delays[k % 10]);
+  for (let now = 0; now < 8000; now += 1000 / 60) {
+    while (arrival() <= now) {
+      arrived = arrival();
+      const next = pose(k++);
+      const shown = sample?.(arrived) ?? last;
+      clock = matchClock(clock, next.tick, arrived);
+      sample = footballTransition(last, next, arrived, clock, shown);
+      last = next;
+    }
+    const z = sample?.(now).players[0].z;
+    if (now > 1000) {
+      const speed = (z - before) * 60;
+      assert.ok(speed > 4 && speed < 11, `${speed.toFixed(1)} m/s at ${now.toFixed(0)} ms`);
+    }
+    before = z;
+  }
+});
+
+test("GBK never overshoots a reset and stops when the relay goes silent", () => {
+  const last = newMatch("gbk", 0, 1);
+  last.phase = "playing";
+  const next = structuredClone(last);
+  next.tick += 2;
+  next.ball.z += 12;
+  next.players[0].z -= 0.5;
+  const sample = footballTransition(last, next, 100);
+  assert.equal(sample(140).ball.z < next.ball.z, true);
+  assert.equal(sample(900).ball.z, next.ball.z);
+  const held = sample(400).players[0].z;
+  assert.ok(Math.abs(held - next.players[0].z) < 0.76);
+  assert.equal(sample(900).players[0].z, held);
 });
 
 test("GBK looks from behind the player towards the opponent goal, up attacks", () => {

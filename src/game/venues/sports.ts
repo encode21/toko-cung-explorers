@@ -4,7 +4,7 @@ import { getActiveChannel } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { siteAt } from "./layout";
 import { resultStart } from "./celebration";
-import { footballTransition } from "./football-motion";
+import { footballTransition, matchClock } from "./football-motion";
 
 export type Athlete = {
   id: string | null;
@@ -93,6 +93,7 @@ export function playingSport(s: Feed) {
   return phase === "playing" || phase === "finished";
 }
 let transition: ReturnType<typeof footballTransition>;
+let clock: number | undefined;
 let rendered: Match | undefined;
 let renderedAt = -1;
 // The camera, all athletes and the ball sample the same pose once per render frame.
@@ -115,14 +116,15 @@ export function sportMessage(d: Feed) {
   const at = performance.now();
   const next = d.matches.find((m) => (m.football || m.basket) && m.phase === "playing");
   const last = state.matches.find((m) => (m.football || m.basket) && m.phase === "playing");
-  transition =
+  const continues =
     next &&
     last &&
     state.venue === d.venue &&
     next.players.length === last.players.length &&
-    at - state.at < 250
-      ? footballTransition(transition?.(at) ?? last, next, at)
-      : undefined;
+    at - state.at < 250;
+  const shown = transition?.(at) ?? last;
+  clock = next && matchClock(continues && transition ? clock : undefined, next.tick, at);
+  transition = continues ? footballTransition(last, next, at, clock, shown) : undefined;
   rendered = undefined;
   const current = ownMatch(d);
   // Other courts keep broadcasting after our final whistle. Keep one local clock.

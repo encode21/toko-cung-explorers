@@ -1,34 +1,63 @@
 import type { Athlete, Match } from "./sports";
 
 // The relay simulates 30 ticks/s and normally sends every second tick.
-export function footballTransition(previous: Match | undefined, next: Match, at: number) {
+const TICK_MS = 1000 / 30;
+
+/** When the relay reached tick 0 on our clock. An early packet corrects it at once, late ones
+ * only slowly, so network jitter does not speed up or stop the match. */
+export function matchClock(previous: number | undefined, tick: number, at: number) {
+  const start = at - tick * TICK_MS;
+  return previous === undefined || start < previous ? start : previous + (start - previous) * 0.1;
+}
+
+/** Plays `last` → `next` on the relay's clock, starting from the pose already on screen. */
+export function footballTransition(
+  last: Match | undefined,
+  next: Match,
+  at: number,
+  clock = at - next.tick * TICK_MS,
+  shown = last,
+) {
   if (
-    !previous ||
-    previous.phase !== "playing" ||
-    previous.host !== next.host ||
-    previous.court !== next.court ||
-    previous.tick >= next.tick ||
-    next.tick - previous.tick > 6 ||
-    (previous.pause && !next.pause)
+    !last ||
+    !shown ||
+    last.phase !== "playing" ||
+    last.host !== next.host ||
+    last.court !== next.court ||
+    last.tick >= next.tick ||
+    next.tick - last.tick > 6 ||
+    (last.pause && !next.pause)
   )
     return;
-  const duration = (next.tick - previous.tick) * (1000 / 30);
+  const start = clock + next.tick * TICK_MS;
+  const duration = (next.tick - last.tick) * TICK_MS;
+  type Point = { x: number; z: number };
+  const track = (a: Point, b: Point, from: Point) => {
+    const jump = Math.hypot(b.x - a.x, b.z - a.z) > 3;
+    const point = (now: number) => {
+      // Keep running for up to 100 ms when the next packet is late, except after a reset.
+      const t = Math.max(0, Math.min((now - start) / duration, jump ? 1 : 1 + 100 / duration));
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+    };
+    const first = point(at);
+    const dx = from.x - first.x,
+      dz = from.z - first.z;
+    // Fade out the difference from the old prediction instead of jumping.
+    return (now: number) => {
+      const p = point(now),
+        fade = Math.exp(-Math.max(0, now - at) / 70);
+      return { x: p.x + dx * fade, z: p.z + dz * fade };
+    };
+  };
+  const players = next.players.map((p, i) => track(last.players[i]!, p, shown.players[i]!));
+  const ball = track(last.ball, next.ball, shown.ball);
+  const height = shown.ball.y;
   const frame = { ...next, players: next.players.map((p) => ({ ...p })), ball: { ...next.ball } };
   return (now: number) => {
-    const t = Math.max(0, (now - at) / duration);
-    if (t >= 1) return next;
-    for (let i = 0; i < frame.players.length; i++) {
-      const a = previous.players[i]!,
-        b = next.players[i]!,
-        p = frame.players[i]!;
-      p.x = a.x + (b.x - a.x) * t;
-      p.z = a.z + (b.z - a.z) * t;
-    }
-    const a = previous.ball,
-      b = next.ball;
-    frame.ball.x = a.x + (b.x - a.x) * t;
-    frame.ball.y = a.y + (b.y - a.y) * t;
-    frame.ball.z = a.z + (b.z - a.z) * t;
+    players.forEach((sample, i) => Object.assign(frame.players[i]!, sample(now)));
+    Object.assign(frame.ball, ball(now));
+    const t = Math.max(0, Math.min(1, (now - at) / duration));
+    frame.ball.y = height + (next.ball.y - height) * t;
     return frame;
   };
 }
