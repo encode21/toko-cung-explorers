@@ -6,3 +6,4 @@ export async function worldRequest(operation: string) {
   await new Promise((resolve) => setTimeout(resolve, 25));
   return { introSeenAt: "2026-10-13T15:00:00+00:00" };
 }
+export class WorldApiError extends Error {}

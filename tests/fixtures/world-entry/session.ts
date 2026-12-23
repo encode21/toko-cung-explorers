@@ -7,3 +7,4 @@ export const useSession = create(() => ({
 export async function logoutAccount() {
   useSession.setState({ user: null });
 }
+export const useAccount = useSession;

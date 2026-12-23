@@ -12,3 +12,6 @@ export async function leaveChannel() {
 export async function joinChannel() {
   useChannels.setState({ lease: { channel: "CHANNEL-01" }, playing: true, sceneReady: true });
 }
+export const connectionId = "test-connection";
+export function renewIfDue() {}
+export async function listChannels() {}

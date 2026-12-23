@@ -14,7 +14,7 @@ const alias = [
   ["@/game/engine/GameCanvas", qa + "/children.tsx"],
   ["@/ui/GameUi", qa + "/children.tsx"],
   ["@/ui/entry/WorldLobby", qa + "/children.tsx"],
-  ["@/services/world/client", root + "/tests/fixtures/intro/client.ts"],
+  ["@/services/world/client", qa + "/client.ts"],
   ["@", root + "/src"],
 ].map(([find, replacement]) => ({ find, replacement }));
 const server = await createServer({
@@ -32,25 +32,20 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://127.0.0.1:4245/world");
-  await page.locator("video").waitFor();
-  await page.waitForTimeout(100);
-  assert.equal(await page.evaluate(() => window.resumeCalls ?? 0), 0);
-  assert.equal(await page.evaluate(() => window.gameMounts ?? 0), 0);
-  assert.equal(await page.getByRole("heading", { name: "Lobby", exact: true }).count(), 0);
-  await page.getByRole("button", { name: "Lewati", exact: true }).click();
   await page.getByRole("heading", { name: "Lobby", exact: true }).waitFor();
+  assert.equal(await page.locator("video").count(), 0);
   assert.equal(await page.evaluate(() => window.resumeCalls), 1);
-  await page.getByRole("button", { name: "Tonton ulang cerita" }).click();
-  await page.locator("video").waitFor();
   assert.equal(await page.evaluate(() => window.gameMounts ?? 0), 0);
-  await page.getByRole("button", { name: "Kembali ke lobby" }).click();
+  // The prolog needs intro_seen_at, so entry must save it without any click.
+  await page.waitForFunction(() => window.introState().seenAt && !window.introState().pending);
+  assert.equal(await page.evaluate(() => window.introCalls), 1);
   await page.getByRole("button", { name: "Masuk channel" }).click();
   await page.getByText("Game canvas", { exact: true }).waitFor();
   await page.evaluate(() => window.expireSession());
   await page.getByRole("heading", { name: "Masuk lagi", exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS actual /world entry: intro gates lobby, dungeon resume and game mount; replay returns to lobby",
+    "PASS actual /world entry: lobby opens without intro, intro is marked seen, dungeon resumes and game mounts",
   );
 } finally {
   await browser.close();

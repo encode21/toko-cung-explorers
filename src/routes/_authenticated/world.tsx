@@ -1,5 +1,4 @@
-import { StoryIntro } from "@/ui/intro/StoryIntro";
-import { completeIntro, retryIntroCompletion, useIntro } from "@/state/intro-store";
+import { retryIntroCompletion, useIntro } from "@/state/intro-store";
 import { useStudioSplashActive } from "@/state/studio-splash";
 import { LandscapeOrientationGuard } from "@/ui/game-ui/LandscapeOrientationGuard";
 import { useWorldEditor } from "@/game/editor/store";
@@ -35,16 +34,14 @@ export const Route = createFileRoute("/_authenticated/world")({
   component: WorldPage,
 });
 function WorldPage() {
-  // Start the player avatar and city vehicle downloads during intro/lobby so they are cached when the world opens.
+  // Start the player avatar and city vehicle downloads during the lobby so they are cached when the world opens.
   useEffect(() => {
     useGLTF.preload(EXPLORER_URL);
     for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
   }, []);
   const studioSplashActive = useStudioSplashActive();
-  const introDismissed = useIntro((s) => s.dismissed);
   const introPending = useIntro((s) => s.pending);
   const introAccount = useIntro((s) => s.accountId);
-  const showingIntro = !introDismissed;
   useEffect(() => {
     if (!introPending) return;
     const retry = () => {
@@ -80,9 +77,9 @@ function WorldPage() {
   const [slow, setSlow] = useState(false);
   const channelId = lease?.channel;
   useEffect(() => {
-    if (!studioSplashActive && !showingIntro && profile?.id && !useChannels.getState().lease)
+    if (!studioSplashActive && profile?.id && !useChannels.getState().lease)
       void dungeonCommand("resume");
-  }, [profile?.id, showingIntro, studioSplashActive]);
+  }, [profile?.id, studioSplashActive]);
   useEffect(() => {
     if (profile) useNet.getState().setName(profile.displayName);
   }, [profile]);
@@ -135,9 +132,7 @@ function WorldPage() {
       className="world-viewport overflow-hidden bg-background"
       data-game-viewport
     >
-      {studioSplashActive ? null : showingIntro ? (
-        <StoryIntro key={introAccount ?? "intro"} replay={false} onFinish={() => completeIntro()} />
-      ) : (
+      {studioSplashActive ? null : (
         <LandscapeOrientationGuard disabled={editorMode}>
           {lease && session.user && (
             <>

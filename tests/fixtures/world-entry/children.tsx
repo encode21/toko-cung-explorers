@@ -7,11 +7,10 @@ export function GameCanvas() {
 export function GameUi() {
   return null;
 }
-export function WorldLobby({ onReplayIntro }) {
+export function WorldLobby() {
   return (
     <div>
       <h1>Lobby</h1>
-      <button onClick={onReplayIntro}>Tonton ulang cerita</button>
       <button onClick={() => joinChannel()}>Masuk channel</button>
     </div>
   );
