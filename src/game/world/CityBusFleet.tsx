@@ -12,7 +12,7 @@ import { LrtFleet } from "./LrtFleet";
 import { busNow, busTimetable, useBusService } from "./bus-service";
 import { BRT_FLEET, brtLineOf, brtPose } from "./transjakarta";
 import { useBusRide } from "./bus-ride";
-import { CITY_FLEET, fleetPose } from "./bus-fleet";
+import { CITY_FLEET, FLEET_BODY, fleetPose, stepFleetDelay } from "./bus-fleet";
 
 /** Phones draw a fleet bus only near the player; its collider and traffic pose stay live. */
 const DRAW_RANGE = LOW_QUALITY ? 70 : 160;
@@ -20,6 +20,7 @@ const DRAW_RANGE = LOW_QUALITY ? 70 : 160;
 function FleetBus({ id, shift }: { id: string; shift: number }) {
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
+  const delay = useRef({ at: 0, lag: 0, held: 0 });
   const wheels = useRef({ wheelAngle: 0, steer: 0, door: 0 });
   useEffect(() => () => void trafficVehicles.delete(id), [id]);
   useFrame(() => {
@@ -33,7 +34,20 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
       trafficVehicles.delete(id);
       return;
     }
-    const pose = brt ? brtPose(shift, busNow()) : fleetPose(shift, busNow(), busTimetable());
+    const now = busNow();
+    // The BRT keeps its exact timetable: passengers board it, and its lane is separated.
+    const pace = brt
+      ? 1
+      : stepFleetDelay(
+          delay.current,
+          shift,
+          now,
+          busTimetable(),
+          [...trafficVehicles].filter(([other]) => other !== id),
+        );
+    const pose = brt
+      ? brtPose(shift, now)
+      : fleetPose(shift, now - delay.current.lag, busTimetable());
     wheels.current.wheelAngle = pose.distance / 0.55;
     wheels.current.steer = pose.steer;
     wheels.current.door = pose.door;
@@ -53,14 +67,15 @@ function FleetBus({ id, shift }: { id: string; shift: number }) {
       z: pose.z,
       dx: Math.sin(pose.yaw),
       dz: Math.cos(pose.yaw),
-      speed: pose.speed,
-      halfWidth: 1.25,
-      halfLength: 5.5,
+      speed: pose.speed * pace,
+      ...FLEET_BODY,
     });
     const g = group.current;
     if (!g) return;
     const p = useGame.getState().playerPos;
     g.visible = Math.hypot(pose.x - p[0]!, pose.z - p[2]!) < DRAW_RANGE;
+    // Nobody sees it here, so rejoin the timetable instead of staying late behind a parked car.
+    if (!g.visible) delay.current.lag = delay.current.held = 0;
     g.position.set(pose.x, 0, pose.z);
     g.rotation.y = pose.yaw;
   });

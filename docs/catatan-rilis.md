@@ -15,6 +15,11 @@ Promo berlaku 24 Desember 2026 sampai 6 Januari 2027 WIB, sekali untuk tiap pema
 
 Mi, kopi, teh, air, kerupuk, telur, gula, minyak, beras, sabun, dan es krim punya bentuk dan warna yang mudah dibedakan. Gambar baru tampil di pesanan pembeli, rak ambil barang, stok, harga, dan tempat kulakan. Harga dan stokmu tidak berubah.
 
+### Bus TransCung
+
+- Game-Fix: Bus TransCung yang lewat di kota berhenti di belakang mobil yang menghalangi jalurnya, tidak lagi menembusnya.
+- Game-Fix: Bagian dalam roda bus tidak lagi tembus pandang.
+
 ## 23 Desember 2026
 
 ### Sakelar lampu per ruangan

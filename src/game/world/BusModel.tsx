@@ -38,6 +38,8 @@ const rimHoles: OutdoorPart[] = Array.from({ length: 8 }, (_, i) => ({
 const details: OutdoorPart[] = [
   { p: [0, 0.43, 0], s: [2.1, 0.16, 10.5], color: TRIM },
   { p: [0, 1.25, 0], s: [2.25, 0.12, 10.6], color: TRIM },
+  // Solid core between the wheels, so the road never shows through the wheel arches.
+  { p: [0, 0.85, 0], s: [2.04, 0.8, 10.5], color: TRIM },
   { p: [0, 0.35, 5.43], s: [2.23, 0.12, 0.1], color: "#075297" },
   { p: [0, 0.35, -5.43], s: [2.23, 0.12, 0.1], color: "#075297" },
   // Roof battery/HVAC louvers and the windshield wipers.

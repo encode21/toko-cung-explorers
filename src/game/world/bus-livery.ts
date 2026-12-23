@@ -131,7 +131,7 @@ export function busLivery(face: "left" | "right" | "front" | "rear", line?: numb
     }
     ctx.fillStyle = "#536b79";
     ctx.font = "12px sans-serif";
-    ctx.fillText("TCG • 240378", front ? 735 : 310, 291);
+    ctx.fillText("TCG • 240378", front ? 735 : 310, 278);
   } else {
     const front = face === "front";
     ctx.fillStyle = "#040b10";

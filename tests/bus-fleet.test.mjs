@@ -1,8 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CITY_FLEET, fleetPose } from "../src/game/world/bus-fleet.ts";
+import {
+  CITY_FLEET,
+  fleetPose,
+  fleetVehicle,
+  stepFleetDelay,
+} from "../src/game/world/bus-fleet.ts";
 import { BUS_STOPS } from "../src/game/world/bus-routes.ts";
 import { BUS_TIMETABLE } from "../src/game/world/bus-timetable.ts";
+import { vehiclesOverlap } from "../src/game/traffic/traffic-math.ts";
 
 // Bus footprint 2.5 x 11 m; a corner of one inside the other means they touch.
 const inside = (p, x, z) => {
@@ -43,4 +49,34 @@ test("TransCung fleet dwells at every halte on schedule and keeps its distance",
       for (let b = a + 1; b < poses.length; b++)
         assert.ok(!bodiesTouch(poses[a], poses[b]), `overlap ${now}`);
   }
+});
+
+test("a fleet bus waits behind a car in its lane instead of driving through it", () => {
+  const shift = CITY_FLEET[0].shift;
+  // The kota -> gerbang leg heads west in the lane at z = 22.8, past the outdoor stage.
+  const begin = shift * BUS_TIMETABLE.cycleMs + BUS_TIMETABLE.dwellMs - 1000;
+  const parked = { x: -20, z: 21.6, dx: -1, dz: 0, speed: 0, halfWidth: 0.92, halfLength: 2.3 };
+  const run = (id, removeAt, seconds) => {
+    const delay = { at: begin, lag: 0, held: 0 };
+    let hit = false,
+      prev = fleetPose(shift, begin, BUS_TIMETABLE);
+    for (let t = 16; t < seconds * 1000; t += 16) {
+      stepFleetDelay(delay, shift, begin + t, BUS_TIMETABLE, t < removeAt ? [[id, parked]] : []);
+      const pose = fleetPose(shift, begin + t - delay.lag, BUS_TIMETABLE);
+      assert.ok(Math.hypot(pose.x - prev.x, pose.z - prev.z) < 0.4, `jump at ${t}`);
+      prev = pose;
+      if (t < removeAt && vehiclesOverlap(fleetVehicle(pose), parked)) hit = true;
+    }
+    return { hit, lag: delay.lag, pose: prev };
+  };
+  const held = run("ride-1", Infinity, 60);
+  assert.equal(held.hit, false);
+  assert.ok(held.pose.x > parked.x + 7, "the bus stops behind the car");
+  assert.ok(held.lag > 20_000);
+  // Once the car leaves, the bus drives on and is back on its timetable.
+  const freed = run("ride-1", 20_000, 150);
+  assert.equal(freed.hit, false);
+  assert.ok(freed.lag < 1);
+  // An NPC that never moves cannot jam the loop.
+  assert.ok(run("city-north", Infinity, 60).pose.z > 25);
 });
