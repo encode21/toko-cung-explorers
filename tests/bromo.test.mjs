@@ -503,3 +503,37 @@ test("the pony film follows the crater path, stays above ground and ends at a st
   assert.ok(Math.hypot(end.x - before.x, end.z - before.z) < 0.01);
   assert.ok(Math.hypot(end.x + 5428, end.z + 5783) < 40);
 });
+
+test("leaving the lanes meets waves or boulders while the road itself stays level", async () => {
+  const { verges, vergeStones, obstacles, bump, atStop, path } =
+    await import("../src/game/bromo/track.ts");
+  const { convoyAt, LOOP } = await import("../src/game/bromo/convoy.ts");
+  const { rideRocks } = await import("../src/game/bromo/rock-contact.ts");
+  const waves = verges.filter((o) => o.kind === "waves");
+  assert.ok(waves.length >= 20 && verges.length - waves.length >= 20, `${verges.length} verges`);
+  for (const o of waves) {
+    const at = (u, v) => [
+      o.x + u * Math.sin(o.yaw) + v * Math.cos(o.yaw),
+      o.z + u * Math.cos(o.yaw) - v * Math.sin(o.yaw),
+    ];
+    for (const side of [-1, 1]) {
+      const heights = Array.from({ length: 80 }, (_, i) => bump(...at(i * 0.6, side * 16)));
+      assert.ok(Math.max(...heights) > 0.3 && Math.min(...heights) < 0.1);
+      for (let u = 1; u < o.length; u += 2) assert.ok(bump(...at(u, side * 9)) < 0.05);
+    }
+  }
+  // Every raised point on the driven line belongs to a signed obstacle.
+  for (const [x, z] of path) {
+    if (!bump(x, z)) continue;
+    assert.ok(obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.length + 9));
+  }
+  assert.equal(vergeStones.length, (verges.length - waves.length) * 14);
+  for (const [x, z] of vergeStones) {
+    assert.ok(!atStop(x, z), "stops stay open");
+    assert.ok(rideRocks.some((r) => r.x === x && r.z === z));
+  }
+  for (let u = 0; u < LOOP; u += 5) {
+    const p = convoyAt(u);
+    for (const [x, z, w] of vergeStones) assert.ok(Math.hypot(p.x - x, p.z - z) > w / 2 + 1.4);
+  }
+});

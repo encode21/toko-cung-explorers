@@ -27,6 +27,7 @@ import {
   type GangHouse,
 } from "./model";
 import { gangArchitecture, gateParts } from "./architecture";
+import { SnowPlay } from "@/game/world/SnowPlay";
 import { GangResidents } from "./GangResidents";
 import { PakKades } from "./PakKades";
 import { SeedStall } from "@/game/kebun/SeedStall";
@@ -283,7 +284,7 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
     setVisible((old) => (old.join() === next.join() ? old : next));
   });
   const end = Math.ceil(data.houses.length / 2) * data.layout.house_spacing + 10;
-  const lawn = useMemo(() => naturalGroundMaterial(), []);
+  const lawn = useMemo(() => naturalGroundMaterial(false, true), []);
   useEffect(() => () => lawn.dispose(), [lawn]);
   const surfaces = useMemo(() => {
     const rect = (x0: number, z0: number, x1: number, z1: number) => [
@@ -360,6 +361,7 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
       <group position={data.layout.origin}>
         <GangResidents data={data} />
         <PakKades />
+        <SnowPlay id="gang" position={[-15, 0, -5]} />
         <group position={STALL} rotation-y={-Math.PI / 2}>
           <SeedStall />
         </group>
@@ -478,7 +480,7 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
       </group>
       <GangSea data={data} end={end} />
       <GangGrass data={data} end={end} />
-      <NaturalTrees spots={trees} />
+      <NaturalTrees spots={trees} snow />
       <GangPrologNpcs />
     </>
   );

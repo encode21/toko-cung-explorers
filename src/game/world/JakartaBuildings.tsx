@@ -8,6 +8,7 @@ import { artificialLightLevels } from "../time/model";
 import { useSceneTime } from "../time/scene-time";
 import { JAKARTA_BLOCKS } from "./jakarta";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { snowTop } from "./snow";
 import { BuildingDetail } from "./BuildingDetail";
 
 // Lay out whole floors and window bays per wall. The ground floor is reserved for shopfronts.
@@ -254,7 +255,7 @@ for (const b of JAKARTA_BLOCKS) {
 }
 
 const roof = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4);
-const tileMaterial = new THREE.MeshStandardMaterial({ flatShading: true });
+const tileMaterial = snowTop(new THREE.MeshStandardMaterial({ flatShading: true }));
 function LimasanRoofs() {
   const [ref, attach] = useOwnedInstancedMesh();
   useLayoutEffect(() => {
@@ -299,7 +300,7 @@ export function JakartaBuildings() {
     <group name="JakartaBuildings">
       <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
       <LimasanRoofs />
-      <Shrubs items={shrubs} />
+      <Shrubs items={shrubs} snow />
       {[...details].map(([key, tile]) => (
         <BuildingDetail key={key} x={tile.x} z={tile.z} radius={TILE * Math.SQRT1_2}>
           <OutdoorBatch items={tile.parts} shadows={false} />

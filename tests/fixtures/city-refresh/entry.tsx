@@ -11,6 +11,7 @@ import { ClubFacade } from "@/game/club/ClubFacade";
 import { SwimmingBeach } from "@/game/swimming/SwimmingBeach";
 import { FishingSpot } from "@/game/fishing/FishingSpot";
 import { SkyEnvironment } from "@/game/world/SkyEnvironment";
+import { Snowfall } from "@/game/weather/Snowfall";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { CityAdBoard } from "@/game/world/CityAdvertising";
@@ -49,6 +50,7 @@ function Scene() {
           <ClubFacade />
           <SwimmingBeach />
           <FishingSpot />
+          <Snowfall />
         </>
       ) : (
         <>

@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { mountainTexture } from "../mountain/MountainTextures";
+import { snowShader } from "./snow";
 
 /** Opaque, world-sized meadow/soil detail shared by city lawns and pond edges. */
-export function naturalGroundMaterial(masked = false) {
+export function naturalGroundMaterial(masked = false, snow = false) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: masked, roughness: 1 });
   const scan = mountainTexture("ground");
   material.name = "NaturalCityGround";
@@ -34,6 +35,7 @@ export function naturalGroundMaterial(masked = false) {
       "vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);",
       "return mix(mix(lawnHash(i),lawnHash(i+vec2(1,0)),f.x),",
       "mix(lawnHash(i+vec2(0,1)),lawnHash(i+vec2(1,1)),f.x),f.y); }",
+      snow ? snowShader : "",
       shader.fragmentShader,
     ].join("\n");
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -52,10 +54,11 @@ export function naturalGroundMaterial(masked = false) {
         "float scanGrain=dot(earth,vec3(.299,.587,.114));",
         "meadow*=mix(1.,.67+scanGrain*1.9,lawnScanReady*.66);",
         "meadow*=.88+detail*.24*detailFade;",
+        snow ? "meadow=mix(meadow,snowColor(p),snowCover(p)*.97);" : "",
         "diffuseColor.rgb=mix(diffuseColor.rgb,meadow,clamp(lawnCoverage,0.,1.));",
       ].join("\n"),
     );
   };
-  material.customProgramCacheKey = () => "natural-city-ground-v1-" + masked;
+  material.customProgramCacheKey = () => `natural-city-ground-v2-${masked}-${snow}`;
   return material;
 }

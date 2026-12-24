@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useTravelScene } from "@/ui/hud/travel-loader";
+import { mobilityNow } from "@/game/mobility/store";
 import { boatCommand, fleetCommand, useFleet } from "./store";
 
 /** The scene and its controls must always take over and release together. */
@@ -19,10 +20,22 @@ export function BoatRuntime() {
   const open = useHud((s) => s.sheet === "melaut");
   const trip = useFleet((s) => s.boat?.boat.trip);
   const sailing = trip?.status === "sailing";
-  const boardingCrew = open && trip?.status === "boarding" && trip.capacity > 1;
+  // Keep listening with the phone closed: any crew member can cast off.
+  const boardingCrew = trip?.status === "boarding" && trip.capacity > 1;
   const returnsAt = trip?.returnsAt;
   const hauls = useFleet((s) => s.boat?.boat.haulsPerTrip);
   const awaitingCrew = sailing && trip.crew.length > 1 && trip.casts === hauls;
+
+  // Whoever closed the phone after boarding sails along instead of staying on the pier.
+  const boarded = useRef<number | null>(null);
+  useEffect(() => {
+    if (trip?.status === "sailing" && boarded.current === trip.id) {
+      if (useHud.getState().sheet === null) useHud.getState().setSheet("melaut");
+      else if (useHud.getState().sheet !== "melaut")
+        useGame.getState().setToast("Kapalmu berangkat! Buka Nelayan di HP untuk ikut menjaring.");
+    }
+    boarded.current = trip?.status === "boarding" ? trip.id : null;
+  }, [trip?.id, trip?.status]);
 
   useEffect(() => {
     if (open) void boatCommand("read");
@@ -42,7 +55,7 @@ export function BoatRuntime() {
     const end = Date.parse(returnsAt ?? "") + 250;
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => {
-      const untilDock = end - Date.now();
+      const untilDock = end - mobilityNow();
       // Keep one timer. A late heartbeat must not crowd out the settlement read.
       const delay =
         !sailing || awaitingCrew

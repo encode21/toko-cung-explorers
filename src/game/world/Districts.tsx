@@ -16,6 +16,7 @@ import { Trees } from "./Foliage";
 import { NATURAL_TREE_TRUNK_HEIGHT, NATURAL_TREE_TRUNK_RADIUS } from "./vegetation";
 import { P } from "./palette";
 import { CITY_BENCHES } from "./street-props";
+import { SnowPlay } from "./SnowPlay";
 import { CityBench } from "./props/CityBench";
 
 const grounds = DISTRICTS.map((d) => subtract(d, CITY_LAKE.bounds));
@@ -104,7 +105,8 @@ function District({ index }: { index: number }) {
         </>
       ) : (
         <>
-          <Trees spots={treeSpots} />
+          <Trees spots={treeSpots} snow />
+          <SnowPlay id="taman" position={[106, -0.04, 69]} />
           {CITY_BENCHES.filter((b) => b.id.startsWith("bench-park-")).map((b) => (
             <CityBench key={b.id} position={b.position} yaw={b.yaw} />
           ))}
@@ -127,7 +129,7 @@ function ParkGate() {
     board = "#24533c";
   return (
     <group position={[PARK_GATE.x, 0, PARK_GATE.z]}>
-      <Shrubs items={gatePlants} />
+      <Shrubs items={gatePlants} snow />
       {[-3.2, 3.2].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <mesh position={[0, 0.25, 0]} castShadow receiveShadow>

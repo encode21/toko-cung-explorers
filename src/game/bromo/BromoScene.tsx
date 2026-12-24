@@ -50,6 +50,9 @@ const chip = new T.IcosahedronGeometry(0.07, 0);
 const chipStone = new T.MeshStandardMaterial({ color: "#6a635c", roughness: 1 });
 const trunk = new T.CylinderGeometry(0.13, 0.31, 1, 6);
 
+// Unlit, so the stakes still read in mist and at night.
+const reflector = new T.MeshBasicMaterial();
+
 /** Keep trees clear of stalls and viewpoints. */
 const stops = [
   [-5610, -9650, 48],
@@ -60,12 +63,13 @@ const stops = [
 ] as const;
 
 function Roadside() {
-  const { trees, wood, props } = useMemo(() => {
+  const { trees, wood, props, caps } = useMemo(() => {
     let seed = 451;
     const rng = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
     const trees: OutdoorPart[] = [],
       wood: OutdoorPart[] = [],
-      props: OutdoorPart[] = [];
+      props: OutdoorPart[] = [],
+      caps: OutdoorPart[] = [];
     for (const road of [routes.malang, routes.sand, routes.summit, routes.cemoro]) {
       road.forEach(([x, z], i) => {
         const [nx, nz] = road[i + 1] ?? [x, z];
@@ -100,7 +104,19 @@ function Roadside() {
               color: i % 4 ? "#e5bd52" : "#f4f1e1",
             });
           if (sandy && (atStop(u, v) || Math.hypot(x + 8500, z + 1800) < 70)) continue;
-          if (sandy && i % 6 === 0)
+          // Banded stakes every 24 m lead from Jemplang over the sand towards the summit.
+          if (sandy && road !== routes.cemoro) {
+            if (i % 3 === 0) {
+              const y = elevation(u, v);
+              for (const [h, color] of [
+                [0.3, "#f6f3ea"],
+                [0.8, "#d8382c"],
+                [1.3, "#f6f3ea"],
+              ] as const)
+                props.push({ p: [u, y + h, v], s: [0.26, 0.5, 0.26], ry: angle, color });
+              caps.push({ p: [u, y + 1.72, v], s: [0.3, 0.34, 0.3], ry: angle, color: "#ff8a1f" });
+            }
+          } else if (sandy && i % 6 === 0)
             props.push({
               p: [u, elevation(u, v) + 0.6, v],
               s: [0.2, 1.4, 0.2],
@@ -178,7 +194,7 @@ function Roadside() {
         color: ["#315743", "#52714d", "#396345"][i % 3]!,
       });
     }
-    return { trees, wood, props };
+    return { trees, wood, props, caps };
   }, []);
   return (
     <>
@@ -204,6 +220,7 @@ function Roadside() {
         surface="bark"
       />
       <OutdoorBatch items={props} shadows={false} />
+      <OutdoorBatch items={caps} shadows={false} material={reflector} />
     </>
   );
 }
@@ -378,10 +395,22 @@ function signX(x: number, z: number) {
   while (nearRoad(u, z, 7)) u += 4;
   return u;
 }
-function Sign({ x, z, label, yaw = 0 }: { x: number; z: number; label: string; yaw?: number }) {
+function Sign({
+  x,
+  z,
+  label,
+  yaw = 0,
+  scale = 1,
+}: {
+  x: number;
+  z: number;
+  label: string;
+  yaw?: number;
+  scale?: number;
+}) {
   const y = elevation(x, z);
   return (
-    <group position={[x, y, z]} rotation-y={yaw}>
+    <group position={[x, y, z]} rotation-y={yaw} scale={scale}>
       <mesh position-y={1.3}>
         <boxGeometry args={[0.18, 2.6, 0.18]} />
         <meshStandardMaterial color="#777369" />
@@ -405,6 +434,33 @@ function Sign({ x, z, label, yaw = 0 }: { x: number; z: number; label: string; y
       ))}
     </group>
   );
+}
+/** Boards on the right every 480 m, with the distance left to the summit at Penanjakan. */
+const summitSigns = (() => {
+  const road = [...routes.sand, ...routes.summit.slice(1)];
+  const signs: { x: number; z: number; yaw: number; label: string }[] = [];
+  let left = 0;
+  for (let i = road.length - 2; i >= 8; i--) {
+    const [x, z] = road[i]!,
+      [a, b] = road[i + 1]!;
+    left += Math.hypot(a - x, b - z);
+    if (i % 60 !== 12 || atStop(x, z)) continue;
+    const yaw = Math.atan2(a - x, b - z);
+    signs.push({
+      x: x - 8.4 * Math.cos(yaw),
+      z: z + 8.4 * Math.sin(yaw),
+      yaw: yaw + Math.PI,
+      label: `KE PUNCAK ${(left / 1000).toFixed(1).replace(".", ",")} km`,
+    });
+  }
+  return signs;
+})();
+function SummitSigns() {
+  const cx = useGame((s) => Math.round(s.playerPos[0] / 60) * 60),
+    cz = useGame((s) => Math.round(s.playerPos[2] / 60) * 60);
+  return summitSigns
+    .filter(({ x, z }) => Math.hypot(x - cx, z - cz) < 420)
+    .map((sign) => <Sign key={sign.label} {...sign} scale={0.62} />);
 }
 export default function BromoScene() {
   const panorama = useBromoTrip((s) => s.panorama);
@@ -478,6 +534,7 @@ export default function BromoScene() {
       <HorseRide />
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
       {highlands && <Obstacles />}
+      {highlands && <SummitSigns />}
       <group position={[-5610, elevation(-5610, -9650) + 0.02, -9650]}>
         <mesh rotation-x={-Math.PI / 2}>
           <planeGeometry args={[76, 46]} />

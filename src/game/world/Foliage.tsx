@@ -152,12 +152,12 @@ function PalmTrees({ spots }: { spots: TreeSpot[] }) {
 }
 
 /** Existing palm assets remain identical at both beaches; city shade trees use the forest model. */
-export function Trees({ spots }: { spots: TreeSpot[] }) {
+export function Trees({ spots, snow = false }: { spots: TreeSpot[]; snow?: boolean }) {
   const palms = useMemo(() => spots.filter((spot) => spot.palm), [spots]);
   const natural = useMemo(() => spots.filter((spot) => !spot.palm), [spots]);
   return (
     <group name="OutdoorTrees">
-      {natural.length > 0 && <NaturalTrees spots={natural} />}
+      {natural.length > 0 && <NaturalTrees spots={natural} snow={snow} />}
       {palms.length > 0 && <PalmTrees spots={palms} />}
     </group>
   );

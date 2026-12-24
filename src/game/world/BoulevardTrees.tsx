@@ -125,9 +125,11 @@ function treeGeometry() {
 export function BoulevardTrees({
   items: all,
   roadside = true,
+  snow = false,
 }: {
   items: OutdoorPart[];
   roadside?: boolean;
+  snow?: boolean;
 }) {
   const bases = useMemo(() => all.map((t) => fixture("tree", ...t.p, 0.2 * t.s[0])), [all]);
   useEffect(() => (roadside ? registerFixtures(bases) : undefined), [roadside, bases]);
@@ -183,6 +185,7 @@ export function BoulevardTrees({
       />
       <MountainNatureBatch
         name="StreetLeaves"
+        snow={snow}
         items={items}
         geometry={tree.leaves}
         leafMap={tree.map}
@@ -192,6 +195,7 @@ export function BoulevardTrees({
       />
       <MountainNatureBatch
         name="StreetLeavesFar"
+        snow={snow}
         items={items}
         geometry={tree.distant}
         leafMap={tree.map}
@@ -203,7 +207,7 @@ export function BoulevardTrees({
 }
 
 /** Overlapping sprays break up the edges of low hedges without adding trunk collisions. */
-export function Shrubs({ items }: { items: OutdoorPart[] }) {
+export function Shrubs({ items, snow = false }: { items: OutdoorPart[]; snow?: boolean }) {
   const { geometry, map } = useMemo(() => {
     const planes = Array.from({ length: 7 }, (_, i) => {
       const angle = i * 2.4;
@@ -228,6 +232,7 @@ export function Shrubs({ items }: { items: OutdoorPart[] }) {
   return (
     <MountainNatureBatch
       name="Shrubs"
+      snow={snow}
       items={items}
       geometry={geometry}
       leafMap={map}

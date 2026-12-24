@@ -5,6 +5,7 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo } from "react";
 import { BoxGeometry, Color, MeshStandardMaterial, Object3D } from "three";
 import type { OutdoorPart } from "./OutdoorBatch";
+import { snowTop } from "./snow";
 
 const geometry = new BoxGeometry(1, 1, 1);
 const wallMaterial = new MeshStandardMaterial({ roughness: 0.96 });
@@ -55,6 +56,8 @@ brickMaterial.onBeforeCompile = (shader, renderer) => {
   );
 };
 brickMaterial.customProgramCacheKey = () => "warung-brick-v1";
+// Roofs and awnings only: steps and ledges near the street stay swept.
+for (const material of [wallMaterial, brickMaterial, trimMaterial]) snowTop(material, 2.4);
 const materials = {
   masonry: wallMaterial,
   trim: trimMaterial,

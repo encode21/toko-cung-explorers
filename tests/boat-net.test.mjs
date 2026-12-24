@@ -30,7 +30,7 @@ test("the cast opens offshore, cues one bite, then folds back toward the hand", 
     async function show(time, changes) {
       Object.assign(props, changes);
       await act(async () => {
-        state = root.render(createElement(CastNet, { ...props })).getState();
+        state = root.render(createElement(CastNet, { now: Date.now, ...props })).getState();
       });
       state.advance(time);
     }

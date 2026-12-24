@@ -2,6 +2,22 @@
 
 ## 24 Desember 2026
 
+### Salju di Jakarta dan kampung
+
+- Game-New: Salju turun di Jakarta dan kampung, menutup rumput, pohon, dan atap. Jalan raya tetap bersih.
+- Game-New: Anak-anak membuat boneka salju dan bermain lempar bola salju di Taman Kota dan kampung.
+- Game-New: Ragunan kini dikelilingi pagar. Masuk lewat gerbang utama atau jalan di sisi selatan.
+
+### Jalur ke puncak Bromo
+
+- Game-New: Pinggir jalur pasir Bromo kini bergelombang dan berbatu. Tetap di lajur supaya mobilmu lancar.
+- Game-New: Patok merah putih dan papan jarak menunjukkan jalan utama ke puncak Bromo.
+
+### Mancing di laut
+
+- Game-Fix: Awak kapal tidak lagi tiba-tiba kembali ke dermaga saat teman sekapalnya masih menjaring.
+- Game-Fix: Kapal pemain lain kini terlihat di tengah laut, bukan di samping dermaga.
+
 ### Berkendara, polisi, dan ojol
 
 - Game-New: Mobilmu bisa diderek ke Pos Jemplang saat rusak atau tersangkut di Bromo, gratis.

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+import { create } from "zustand";
 import { boatClass, voyage } from "../src/game/fleet/voyage.ts";
 import { playOutside } from "../src/game/world/expansion-plan.ts";
 import { coastDistance } from "../src/game/swimming/model.ts";
@@ -55,4 +58,42 @@ test("the fishing grounds and cutoff do not reset after rejoining or tab suspens
   assert.equal(at(155).canCast, false);
   assert.equal(at(200).remaining, 0);
   assert.equal(voyage(null, 180, 0).canCast, false);
+});
+
+test("a phone with a fast clock still places the boat at the server's position", async () => {
+  // The store reads Vite's environment, so load it alone with empty neighbours.
+  const { outputText } = ts.transpileModule(
+    readFileSync(new URL("../src/game/mobility/store.ts", import.meta.url), "utf8"),
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
+  );
+  const store = {};
+  const modules = { zustand: { create }, "../vehicles/definitions": { RIDE_MODELS: [] } };
+  vm.runInNewContext(outputText, {
+    exports: store,
+    require: (id) => modules[id] ?? {},
+    performance,
+  });
+  const { mobilityNow, useMobility } = store;
+  const { boatPosition } = await import("../src/game/fleet/crew.ts");
+  const deviceNow = Date.now;
+  const server = deviceNow();
+  const pose = {
+    trip: 7,
+    model: "perahu",
+    duration: 180,
+    end: new Date(server + 90_000).toISOString(),
+  };
+  const midSea = boatPosition(pose, server);
+  const saved = useMobility.getState();
+  try {
+    useMobility.setState({ serverTime: server, confirmedAt: performance.now() });
+    Date.now = () => server + 300_000;
+    const seen = boatPosition(pose, mobilityNow());
+    assert.ok(Math.hypot(seen.x - midSea.x, seen.z - midSea.z) < 1);
+    const docked = boatPosition(pose, Date.now());
+    assert.ok(Math.hypot(docked.x - midSea.x, docked.z - midSea.z) > 20);
+  } finally {
+    Date.now = deviceNow;
+    useMobility.setState(saved);
+  }
 });

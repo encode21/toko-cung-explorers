@@ -2,7 +2,7 @@ import { VEHICLE_DEFINITIONS } from "../vehicles/definitions.ts";
 import type { RidePose } from "../vehicles/model";
 import { mountainBoulderGeometry } from "../mountain/MountainMaterials.ts";
 import { elevation, nearRoad, pavedFrom, routes, terrain } from "./model.ts";
-import { atStop, path, rocks } from "./track.ts";
+import { atStop, bump, path, rocks, vergeStones } from "./track.ts";
 
 // Keep the craggy outline, but bury enough of each stone for a 92 cm tyre to climb it.
 function rock(x: number, z: number, width: number, yaw: number, roadside = false) {
@@ -11,6 +11,7 @@ function rock(x: number, z: number, width: number, yaw: number, roadside = false
 }
 type Rock = ReturnType<typeof rock>;
 export const rideRocks = rocks.map(([x, z, width], i) => rock(x, z, width, i * 2.4));
+rideRocks.push(...vergeStones.map(([x, z, width], i) => rock(x, z, width, i * 1.7, true)));
 
 // Give the scattered volcanic rocks the same contacts as the signed sections.
 let seed = 451;
@@ -26,6 +27,8 @@ for (const road of [path, routes.cemoro.slice(0, pavedFrom.cemoro)]) {
       const u = x + offset * Math.cos(yaw),
         v = z - offset * Math.sin(yaw) + random() * 50;
       if (nearRoad(u, v, 12) || atStop(u, v, 7) || Math.hypot(u + 4930, v + 6410) < 75) continue;
+      // Stones sit on the plain terrain, so the washboard would bury them.
+      if (bump(u, v)) continue;
       rideRocks.push(rock(u, v, 0.7 + random() * 2, i, true));
     }
   }

@@ -46,7 +46,7 @@ function makeCityGrass() {
         p: [px, district ? -0.03 : -0.05, pz],
         s: [size, 0.18 + random() * 0.28, size],
         ry: random() * Math.PI * 2,
-        color: ["#9cb969", "#73954c", "#8daa53", "#b3c87d", "#b4ab72"][items.length % 5]!,
+        color: ["#dfe9e4", "#c3d3c2", "#e9f0f0", "#b9c9b4", "#d5dcd0"][items.length % 5]!,
       });
     }
   return items;

@@ -86,8 +86,26 @@ const views = {
     [668.6, 3, 12],
     [674.6, 1.2, 15.4],
   ],
-  "terowongan-cawang": [[671, 3.5, 17], [693, 2.2, 17]],
-  "terowongan-malang": [[-8497, 3.2, 3329], [-8500, 2, 3364]],
+  "terowongan-cawang": [
+    [671, 3.5, 17],
+    [693, 2.2, 17],
+  ],
+  "terowongan-malang": [
+    [-8497, 3.2, 3329],
+    [-8500, 2, 3364],
+  ],
+  "pinggir-gelombang": [
+    [-8138, 3.5, -1848],
+    [-8124, 0.5, -1810],
+  ],
+  "pinggir-batu": [
+    [-8051, 3, -1761],
+    [-8013, 0.5, -1748],
+  ],
+  "patok-puncak": [
+    [-8036.6, 2.6, -1758.3],
+    [-7989.4, 1.6, -1758],
+  ],
   // The convoy moves, so its camera is worked out in the page.
   konvoi: [null, null, "06:30"],
   "pos-jemplang": [

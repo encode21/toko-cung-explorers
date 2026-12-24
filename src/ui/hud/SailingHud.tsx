@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Anchor, Clock3, Minimize2, Ship, Users } from "lucide-react";
 import { boatCommand, useFleet } from "@/game/fleet/store";
+import { mobilityNow } from "@/game/mobility/store";
 import { bitePhase, boatClass, NET_FLIGHT_MS, NET_WINDUP_MS, voyage } from "@/game/fleet/voyage";
 import { useHud } from "@/state/hud-store";
 import { gameUiBlocked } from "@/state/game-ui-store";
@@ -50,19 +51,22 @@ export function SailingHud() {
 
   if (!trip || !data) return null;
   const { level, name } = boatClass(trip.boat);
-  const { remaining, phase, canCast } = voyage(trip.returnsAt, data.routeSeconds, now);
+  // The trip runs on the server clock. Only cooldowns set on this device use its own.
+  const seaTime = mobilityNow();
+  const { remaining, phase, canCast } = voyage(trip.returnsAt, data.routeSeconds, seaTime);
   const target = data.contracts.find((c) => c.id === trip.contract)?.target;
   const seconds = Math.ceil(remaining);
   const cooldown = Math.ceil((readyAt - now) / 1000);
   const retry = Math.ceil((retryAt - now) / 1000);
   const done = trip.casts >= data.haulsPerTrip;
   const crewDone = done && trip.crew.every((member) => member.casts >= data.haulsPerTrip);
-  const bite = netOut && bitePhase(trip.biteAt, now);
+  const bite = netOut && bitePhase(trip.biteAt, seaTime);
   const casting = bite === "waiting" && now < landingAt;
   const docked = phase === "docked";
   const fishing = !docked && !done && (netOut || canCast);
   const challenge = !touch && fishing && netOut && trip.biteAt !== null && bite !== "missed";
-  const pull = challenge && !casting && now >= trip.biteAt! - HAUL_LEAD_MS && !busy && retry <= 0;
+  const pull =
+    challenge && !casting && seaTime >= trip.biteAt! - HAUL_LEAD_MS && !busy && retry <= 0;
   const label = docked
     ? "Cek hasil"
     : crewDone
@@ -108,7 +112,7 @@ export function SailingHud() {
           ? `+${gained} peti${next.rare > trip.rare ? " · Ikan langka!" : ""} · Merapikan jaring…`
           : "Ikan lepas · Merapikan jaring…",
       );
-    } else if (voyage(trip.returnsAt, data.routeSeconds, Date.now()).canCast) {
+    } else if (voyage(trip.returnsAt, data.routeSeconds, mobilityNow()).canCast) {
       setCatchText("");
       const next = (await boatCommand("cast"))?.boat.trip;
       if (next?.netOut) setLandingAt(Date.now() + NET_WINDUP_MS + NET_FLIGHT_MS);
@@ -161,6 +165,13 @@ export function SailingHud() {
             >
               <Anchor size={18} aria-hidden />
               {label}
+            </GameButton>
+          )}
+          {/* A crewmate who stopped casting must not hold everyone else at sea. */}
+          {done && !crewDone && !docked && (
+            <GameButton onClick={minimize}>
+              <Anchor size={18} aria-hidden />
+              Tunggu di dermaga
             </GameButton>
           )}
         </div>

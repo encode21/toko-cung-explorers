@@ -358,7 +358,7 @@ export function RemotePlayers() {
       const localPosition =
         game.pendingTeleport ?? (rider ? [rider.x, rider.y, rider.z] : game.playerPos);
       g.visible =
-        !(s.boat?.end && Date.parse(s.boat.end) > Date.now()) &&
+        !(s.boat?.end && Date.parse(s.boat.end) > mobilityNow()) &&
         useMobility.getState().helicopter?.connectionId !== id &&
         siteAt(s.x, s.z) === siteAt(localPosition[0], localPosition[2]) &&
         !useSports

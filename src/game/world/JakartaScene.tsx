@@ -31,6 +31,7 @@ import {
   BUS_DIVIDERS,
   VISITOR_PARKING,
   JAKARTA_GROUND_ROADS,
+  RAGUNAN_FENCE,
   RAGUNAN_PARK,
   RAGUNAN_PATHS,
   nearSemanggiRamp,
@@ -415,6 +416,7 @@ function streetParts() {
     for (let z = RAGUNAN_PARK.minZ + 5; z < RAGUNAN_PARK.maxZ; z += 10) {
       const px = x + 3.8 * Math.sin(x + z * 2),
         pz = z + 3.8 * Math.cos(x * 2 - z);
+      if (pz < RAGUNAN.z + 1.5) continue;
       if (Math.abs(px - RAGUNAN.x) < (pz < 651 ? 17 : 6)) continue;
       if (RAGUNAN_PATHS.some((path) => path.some((p) => Math.hypot(p.x - px, p.z - pz) < 8)))
         continue;
@@ -483,8 +485,37 @@ const paths: OutdoorPart[] = RAGUNAN_PATHS.flatMap((path, index) =>
   }),
 );
 
+/** Green bars between stone-footed posts, matching the gate. */
+const zooFence = RAGUNAN_FENCE.flatMap(([x0, z0, x1, z1]) => {
+  const parts: OutdoorPart[] = [];
+  const length = Math.hypot(x1 - x0, z1 - z0),
+    ry = Math.atan2(x1 - x0, z1 - z0);
+  const at = (d: number, y: number): [number, number, number] => [
+    x0 + ((x1 - x0) * d) / length,
+    y,
+    z0 + ((z1 - z0) * d) / length,
+  ];
+  // Bays of about 6 m so the culler can skip those out of view.
+  const bays = Math.round(length / 6),
+    bay = length / bays;
+  for (let i = 0; i <= bays; i++) {
+    parts.push(
+      { p: at(i * bay, 1.05), s: [0.34, 2.2, 0.34], ry, color: "#cdbf9f" },
+      { p: at(i * bay, 2.2), s: [0.46, 0.12, 0.46], ry, color: "#8d7b5d" },
+    );
+    if (i === bays) break;
+    const mid = (i + 0.5) * bay;
+    parts.push({ p: at(mid, 0.18), s: [0.24, 0.46, bay], ry, color: "#a89a7f" });
+    for (const y of [0.62, 1.78])
+      parts.push({ p: at(mid, y), s: [0.06, 0.08, bay], ry, color: "#225c48" });
+    for (let d = 0.5; d < bay - 0.3; d += 0.5)
+      parts.push({ p: at(i * bay + d, 1.16), s: [0.045, 1.55, 0.045], ry, color: "#317858" });
+  }
+  return parts;
+});
+
 export function Jakarta() {
-  const ground = useMemo(() => naturalGroundMaterial(), []);
+  const ground = useMemo(() => naturalGroundMaterial(false, true), []);
   const roads = useMemo(roadParts, []);
   const street = useMemo(streetParts, []);
   // Same box, material and shadows: one batch instead of two.
@@ -503,16 +534,17 @@ export function Jakarta() {
       <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
       <CulledOutdoorBatch items={roads.marks} shadows={false} />
       <VisitorParking />
-      <Shrubs items={roads.shrubs} />
+      <Shrubs items={roads.shrubs} snow />
       <CulledOutdoorBatch items={kerbside} />
       <StreetLamps lamps={street.lamps} />
-      <BoulevardTrees items={street.trees} />
+      <BoulevardTrees items={street.trees} snow />
       <JakartaBuildings />
       <RangeCull {...PANCORAN} range={310}>
         <OptionalModel url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
       </RangeCull>
       <RangeCull {...RAGUNAN} range={470}>
         <OutdoorBatch items={paths} shadows={false} />
+        <CulledOutdoorBatch items={zooFence} shadows={false} />
         <OptionalModel url="/assets/world/ragunan.glb" position={[RAGUNAN.x, 0, RAGUNAN.z]} />
       </RangeCull>
       <OutdoorBatch items={squarePaths} shadows={false} />
@@ -565,6 +597,13 @@ export function Jakarta() {
             key={side}
             args={[3.7, 2.4, 2]}
             position={[RAGUNAN.x + 9.5 * side, 2.4, RAGUNAN.z]}
+          />
+        ))}
+        {RAGUNAN_FENCE.map(([x0, z0, x1, z1]) => (
+          <CuboidCollider
+            key={`fence-${x0}-${z0}-${x1}`}
+            args={[Math.max(0.2, (x1 - x0) / 2), 1.6, Math.max(0.2, (z1 - z0) / 2)]}
+            position={[(x0 + x1) / 2, 1.6, (z0 + z1) / 2]}
           />
         ))}
         {stands.map((angle) => (

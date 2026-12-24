@@ -116,6 +116,87 @@ function local(x: number, z: number) {
   }
   return null;
 }
+/** Open ground beside the track: washboard or loose boulders, so leaving the lanes has a price. */
+export type Verge = Omit<Obstacle, "kind" | "label"> & { kind: "waves" | "stones" };
+const VERGE = { inner: 10, outer: 23, length: 48 };
+export const verges: Verge[] = (() => {
+  const list: Verge[] = [];
+  const { length, outer } = VERGE;
+  // Paved roads, the walk to the crater and its car park keep level shoulders.
+  const others = [...(roads.malang as Point[]), ...(roads.cemoro as Point[])]
+    .concat(roads.walk as Point[], summit.slice(paved))
+    .concat([[-4930, -6410]]);
+  let free = 130,
+    travelled = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i]!,
+      [a, b] = path[i - 1]!;
+    travelled += Math.hypot(x - a, z - b);
+    if (travelled < free) continue;
+    const end = path.findIndex(([p, q], j) => j > i && Math.hypot(p - x, q - z) >= length);
+    if (end < 0) break;
+    const yaw = Math.atan2(path[end]![0] - x, path[end]![1] - z);
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const mid: Point = [x + (s * length) / 2, z + (c * length) / 2];
+    // Only the straight track itself may cross the patch.
+    const crossed = path.some(([p, q]) => {
+      const u = (p - x) * s + (q - z) * c,
+        v = Math.abs((p - x) * c - (q - z) * s);
+      return u > -8 && u < length + 8 && v > 1.6 && v < outer + 8;
+    });
+    if (
+      crossed ||
+      atStop(...mid, 50) ||
+      others.some(([p, q]) => Math.hypot(p - mid[0], q - mid[1]) < 75)
+    )
+      continue;
+    list.push({ kind: list.length % 2 ? "stones" : "waves", length, x, z, yaw });
+    free = travelled + length + 14;
+  }
+  return list;
+})();
+const vergeCells = new Map<string, Verge[]>();
+for (const o of verges)
+  for (const id of new Set(
+    Array.from({ length: 7 * 7 }, (_, k) => {
+      const u = ((k % 7) * o.length) / 6,
+        v = (Math.floor(k / 7) - 3) * 8;
+      return key(
+        o.x + u * Math.sin(o.yaw) + v * Math.cos(o.yaw),
+        o.z + u * Math.cos(o.yaw) - v * Math.sin(o.yaw),
+      );
+    }),
+  ))
+    vergeCells.set(id, [...(vergeCells.get(id) ?? []), o]);
+/** Height of the washboard beside the track. It starts clear of the lanes and marker posts. */
+function washboard(x: number, z: number) {
+  for (const o of vergeCells.get(key(x, z)) ?? []) {
+    if (o.kind !== "waves") continue;
+    const s = Math.sin(o.yaw),
+      c = Math.cos(o.yaw);
+    const u = (x - o.x) * s + (z - o.z) * c,
+      v = Math.abs((x - o.x) * c - (z - o.z) * s);
+    if (u <= 0 || u >= o.length || v <= VERGE.inner || v >= VERGE.outer) continue;
+    const t = Math.min(1, (v - VERGE.inner) / 2.5, (VERGE.outer - v) / 4);
+    return 0.42 * wave(u, 8) * t * t * (3 - 2 * t);
+  }
+  return 0;
+}
+/** Boulders beside the track: x, z and width. */
+export const vergeStones = verges.flatMap((o, n) =>
+  o.kind !== "stones"
+    ? []
+    : Array.from({ length: 14 }, (_, i) => {
+        const u = 2 + i * 3.4,
+          v = (i % 2 ? 1 : -1) * (11 + ((i * 5 + n * 3) % 11));
+        return [
+          o.x + u * Math.sin(o.yaw) + v * Math.cos(o.yaw),
+          o.z + u * Math.cos(o.yaw) - v * Math.sin(o.yaw),
+          0.8 + ((i * 7 + n) % 6) * 0.2,
+        ] as const;
+      }),
+);
 const wave = (u: number, length: number) => Math.sin((Math.PI * u) / length) ** 2;
 /** 1 across the road, falling smoothly to 0 at the shoulders. */
 const across = (v: number) => {
@@ -125,7 +206,7 @@ const across = (v: number) => {
 /** Height added to the terrain by humps, in metres. */
 export function bump(x: number, z: number) {
   const at = local(x, z);
-  if (!at) return 0;
+  if (!at) return washboard(x, z);
   const { o, u, v } = at;
   if (o.kind === "hump") return 1.15 * wave(u, o.length) * across(v);
   if (o.kind === "whoops") return 0.5 * wave(u, 9) * across(v);
@@ -188,7 +269,7 @@ export const bumpy = (o: Obstacle) =>
 export function stone(x: number, z: number) {
   const at = local(x, z);
   // Humps keep their smooth profile, or the chatter would throw cars off them.
-  if (at && bumpy(at.o)) return 0;
+  if ((at && bumpy(at.o)) || washboard(x, z)) return 0;
   // Centimetres of chatter: enough to shake a car on stones.
   let lift = 0.011 * gravel(x, z) * (2 + Math.sin(x * 7.1 + z * 2.3) + Math.sin(z * 5.3 - x * 3.7));
   if (at?.o.kind !== "rocks") return lift;

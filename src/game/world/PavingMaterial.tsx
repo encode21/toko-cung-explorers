@@ -1,4 +1,5 @@
 import { MeshStandardMaterial } from "three";
+import { snowShader } from "./snow";
 import { SEMANGGI } from "./semanggi";
 import { ROAD_SEGMENTS } from "./outdoor-layout";
 
@@ -34,10 +35,12 @@ export function pavingMaterial(color: string, sidewalk: boolean, instanced = fal
          #endif`,
     );
     shader.fragmentShader =
+      (sidewalk ? snowShader : "") +
       `varying vec2 pavingXZ; varying float curbDistance; varying float roadHalfWidth;
 float pavingHash(vec2 p){vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
 float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(pavingHash(i),pavingHash(i+vec2(1,0)),f.x),mix(pavingHash(i+vec2(0,1)),pavingHash(i+1.),f.x),f.y);}
-` + shader.fragmentShader;
+` +
+      shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
@@ -57,6 +60,9 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       vec2 tile=fract(pavingXZ/.4);float tileJoint=step(.025,min(min(tile.x,1.-tile.x),min(tile.y,1.-tile.y)));
       float ribs=.86+.14*smoothstep(.35,.65,fract((pavingXZ.x+pavingXZ.y)*24.));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.405,.085)*ribs*(.82+.18*tileJoint),guideMask);
+      // Swept beside the tactile strip, snow left along the far edge. Asphalt stays clear.
+      float swept=${instanced ? "curbDistance-1." : "guide"}+.9*(snowNoise(pavingXZ*.9)-.5);
+      diffuseColor.rgb=mix(diffuseColor.rgb,snowColor(pavingXZ),.95*smoothstep(.75,1.05,swept));
     `
         : `
       // Only the upper surface of a non-instanced bridge deck is asphalt.

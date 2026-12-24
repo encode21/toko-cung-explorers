@@ -68,8 +68,8 @@ export function WaterBed({ body }: { body: WaterBody }) {
   const material = useMemo(
     () =>
       body.kind === "ocean"
-        ? beachWash(naturalGroundMaterial(true), body.surface)
-        : naturalGroundMaterial(true),
+        ? beachWash(naturalGroundMaterial(true, true), body.surface)
+        : naturalGroundMaterial(true, true),
     [body],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);

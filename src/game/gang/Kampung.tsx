@@ -2,12 +2,15 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { snowTop } from "@/game/world/snow";
 import { currentWeather } from "@/game/weather/store";
 import { KALI, PLAY_HALF, kaliBridges, kampungHouses } from "./kampung-layout";
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 // Four-sided cone = simple hip roof (limasan), rotated so its edges follow the walls.
 const roofGeo = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4);
+
+const roofMaterial = snowTop(new THREE.MeshStandardMaterial());
 
 /** Scene-local backdrop: packed kampung houses, boundary walls, and the kali that overflows in heavy rain. */
 export function Kampung({ gang, from, to }: { gang: number; from: number; to: number }) {
@@ -51,9 +54,7 @@ export function Kampung({ gang, from, to }: { gang: number; from: number; to: nu
       <instancedMesh ref={walls} args={[box, undefined, houses.length]} castShadow receiveShadow>
         <meshStandardMaterial />
       </instancedMesh>
-      <instancedMesh ref={roofs} args={[roofGeo, undefined, houses.length]} castShadow>
-        <meshStandardMaterial />
-      </instancedMesh>
+      <instancedMesh ref={roofs} args={[roofGeo, roofMaterial, houses.length]} castShadow />
       {/* Pagar tembok at the edge of the walkable gang (the colliders sit here). */}
       {[-1, 1].map((side) => (
         <mesh key={side} position={[side * (PLAY_HALF + 0.3), 0.5, mid]} castShadow receiveShadow>

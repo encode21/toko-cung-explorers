@@ -37,6 +37,8 @@ function weave() {
 }
 
 type CastNetProps = {
+  /** Server time, the clock `biteAt` belongs to. */
+  now: () => number;
   origin: [number, number, number];
   hand?: T.Vector3;
   fan?: number;
@@ -48,6 +50,7 @@ type CastNetProps = {
 
 /** Boat-local metres, Y=0 at sea level. Keep mounted until the last haul is in. */
 export function CastNet({
+  now,
   origin,
   hand,
   netOut,
@@ -121,7 +124,7 @@ export function CastNet({
     const gather = lerp(p.pull * 0.68, 1, netOut ? 0 : smoothstep(elapsed, 0, 0.48));
     const reel = lerp(p.pull * 0.34, 1, netOut ? 0 : smoothstep(elapsed, 0.3, 1.15));
     const spread = smoothstep(t, 0, 0.9);
-    const bite = netOut && bitePhase(biteAt, Date.now()) === "biting";
+    const bite = netOut && bitePhase(biteAt, now()) === "biting";
     const wave = reducedMotion ? 0 : Math.sin(time * (bite ? 16 : 2.6));
     const lift = 4.42 * t * (1 - t);
     const depth = (0.2 + 0.48 * lift + 0.65 * gather + (bite ? wave * 0.1 : 0)) * (1 - reel);

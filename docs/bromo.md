@@ -28,6 +28,10 @@ Relief dinding dalam dan lubang kawah diterapkan sekali pada salinan data keting
 
 **Rintangan jalur pasir.** `track.ts` menyebar enam jenis rintangan kira-kira setiap 130 m: gundukan, jalur keriting, jalur miring, pasir dalam, jalur licin dan batu. Papan kuning memberi tanda di kedua arah. Mobil yang terlalu kencang melayang di gundukan dan kehilangan laju saat mendarat. Kerikil (`gravel()`) mengelompok dan melebar ke luar jalan, paling rapat di kaki Batok–Bromo dan di bagian batu; sisanya pasir. Mobil bergetar, menendang kerikil dan bersuara di atasnya. Batu kecil di bagian itu bisa dilindas (`stone()`); hanya batu besar yang menahan mobil. `terrain()` adalah medan asli, `elevation()` adalah medan ditambah gundukan.
 
+**Pinggir jalur.** `verges` di `track.ts` menaruh petak 48 m di kedua sisi jalur pasir, berselang-seling antara tanah bergelombang dan batu besar, 10–23 m dari tengah jalur. Lajur, patok dan tempat berhenti tetap rata. Petak tidak dipasang di dekat jalan aspal, parkir kawah atau tikungan yang dilewati jalur lain.
+
+**Patok ke puncak.** Jalur pasir dari Jemplang dan bagian pasir tanjakan ke Penanjakan punya patok merah putih berkepala oranye setiap 24 m, ditambah papan **KE PUNCAK … km** setiap 480 m. Jalur Cemoro Lawang tetap memakai patok pucat. Uji tampilan dengan `node scripts/check-bromo-scene.mjs pinggir-gelombang pinggir-batu patok-puncak`.
+
 Pembayaran memotong Kas usaha, atau Tabungan bagi pemain tanpa warung. Satu pesanan berisi lima seruput lewat tombol **Seruput**, juga saat duduk. Ucapan NPC tampil di kotak dialog layar. Data tempat, jip parkir dan pengunjung ada di `src/game/bromo/places.ts`, jalur konvoi di `convoy.ts`.
 
 ## Camping

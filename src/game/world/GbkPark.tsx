@@ -118,7 +118,7 @@ export function GbkPark() {
             radius={29}
           />
         ))}
-        <BoulevardTrees items={trees} roadside={false} />
+        <BoulevardTrees items={trees} roadside={false} snow />
       </RangeCull>
       <BuildingDetail x={GBK.x} z={GBK.z} radius={78}>
         {GBK_FLAGPOLES.map(([x, z], i) => (

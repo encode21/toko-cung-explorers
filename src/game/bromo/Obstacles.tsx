@@ -8,7 +8,7 @@ import { boulderGeometry, rideRocks } from "./rock-contact";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { elevation, terrain } from "./model";
 import { shadeTrack } from "./sand-material";
-import { bump, bumpy, gravel, obstacles, path, type Obstacle } from "./track";
+import { bump, bumpy, gravel, obstacles, path, verges, type Obstacle, type Verge } from "./track";
 
 const soil = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
 const film = new T.MeshStandardMaterial({
@@ -124,12 +124,11 @@ function Rubble({ obstacle: o }: { obstacle: Obstacle }) {
 }
 
 /** Finer ground over the 10 m terrain grid, only where a hump or a patch needs it. */
-function section(o: Obstacle) {
-  const raised = bumpy(o);
+function section(o: Obstacle | Verge, columns = 18) {
+  const raised = o.kind === "waves" || ("label" in o && bumpy(o));
   const s = Math.sin(o.yaw),
     c = Math.cos(o.yaw);
-  const columns = 18,
-    rows = o.length;
+  const rows = o.length;
   const points: number[] = [],
     colors: number[] = [],
     index: number[] = [],
@@ -149,13 +148,18 @@ function section(o: Obstacle) {
       const h = bump(x, z);
       points.push(x, terrain(x, z) + h + (raised ? 0.03 : 0.14), z);
       keep.push(h > 0.015);
+      // The wide patches beside the track fade into the grass on every side.
+      const verge =
+        T.MathUtils.smoothstep(Math.abs(v), 10, 13) *
+        (1 - T.MathUtils.smoothstep(Math.abs(v), 18, 23)) *
+        Math.min(1, i / 8, (rows - i) / 8);
       const edge = Math.min(1, i / 10, (rows - i) / 10) * Math.max(0, 1 - (Math.abs(v) / 7.5) ** 4);
       const worn = 0.94 + 0.09 * Math.sin(v * 2.2 + Math.sin(i * 0.5)) + 0.12 * h;
       colors.push(
         tint.r * worn,
         tint.g * worn,
         tint.b * worn,
-        raised ? 1 : (o.kind === "wet" ? 0.68 : 0.85) * edge,
+        o.kind === "waves" ? 0.9 * verge : raised ? 1 : (o.kind === "wet" ? 0.68 : 0.85) * edge,
       );
     }
   for (let i = 0; i < rows; i++)
@@ -202,6 +206,17 @@ function Section({ obstacle: o }: { obstacle: Obstacle }) {
       <Warning o={o} along={-9} across={-7.4} yaw={o.yaw + Math.PI} />
       <Warning o={o} along={o.length + 9} across={7.4} yaw={o.yaw} />
     </>
+  );
+}
+/** Washboard beside the lanes, on both sides. */
+function Shoulder({ verge }: { verge: Verge }) {
+  const part = useMemo(() => section(verge, 48), [verge]);
+  useEffect(() => () => part.geometry.dispose(), [part]);
+  return (
+    <RigidBody type="fixed" colliders={false} userData={{ rampDeck: true, mountainTrail: true }}>
+      <mesh geometry={part.geometry} material={film} renderOrder={1} receiveShadow dispose={null} />
+      <TrimeshCollider args={[part.positions, part.triangles]} friction={0.92} />
+    </RigidBody>
   );
 }
 /** Yellow board on the near side of each approach. */
@@ -251,6 +266,11 @@ export function Obstacles() {
         .filter((o) => Math.hypot(o.x - cx, o.z - cz) < 330)
         .map((o) => (
           <Section key={o.x + "/" + o.z} obstacle={o} />
+        ))}
+      {verges
+        .filter((o) => o.kind === "waves" && Math.hypot(o.x - cx, o.z - cz) < 230)
+        .map((o) => (
+          <Shoulder key={o.x + "/" + o.z} verge={o} />
         ))}
       {stretches
         .filter((i) => {

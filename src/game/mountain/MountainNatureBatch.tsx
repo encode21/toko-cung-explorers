@@ -7,6 +7,7 @@ import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { sceneLighting } from "../time/lighting";
 import { reducedMotion } from "@/game/vehicles/visual";
+import { snowTop } from "../world/snow";
 import { mountainSurfaceMaterial } from "./MountainMaterials";
 
 export function MountainNatureBatch({
@@ -19,6 +20,7 @@ export function MountainNatureBatch({
   distance = 0,
   minimumDistance = 0,
   leafMap,
+  snow = false,
 }: {
   items: OutdoorPart[];
   geometry: THREE.BufferGeometry;
@@ -29,6 +31,8 @@ export function MountainNatureBatch({
   distance?: number;
   minimumDistance?: number;
   leafMap?: THREE.Texture;
+  /** City winter: white on top of the foliage. */
+  snow?: boolean;
 }) {
   const [mesh, attachMesh] = useOwnedInstancedMesh();
   const nextCull = useRef(0);
@@ -83,8 +87,8 @@ export function MountainNatureBatch({
       };
       m.customProgramCacheKey = () => `nature-foliage-${!!leafMap}-${wind}`;
     }
-    return m;
-  }, [surface, geometry, wind, uniforms, leafMap]);
+    return snow ? snowTop(m, 0, 0.8) : m;
+  }, [surface, geometry, wind, uniforms, leafMap, snow]);
   useEffect(() => () => material.dispose(), [material]);
   useLayoutEffect(() => {
     const object = new THREE.Object3D(),

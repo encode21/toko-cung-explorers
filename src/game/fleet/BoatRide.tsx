@@ -14,13 +14,14 @@ import { emitSurfaceSplash } from "../swimming/splash-pool";
 import { reducedMotion } from "../vehicles/visual";
 import { Moorings } from "./Moorings";
 import { CastNet } from "./CastNet";
-import { useFleet } from "./store";
+import { boatCommand, useFleet } from "./store";
 import { useSailingView } from "./use-voyage";
 import { boatClass } from "./voyage";
 import { boatPosition, crewSeat, type BoatPose } from "./crew";
 import { remoteStates, useNet, type RosterEntry } from "@/net/net-store";
 import { setLocalBoat } from "@/net/local-pose";
 import { useChannels } from "@/net/channel-store";
+import { mobilityNow } from "@/game/mobility/store";
 import { haulMotion } from "./haul";
 
 type Point = [number, number, number];
@@ -114,7 +115,7 @@ export function BoatRide() {
     if (nearby)
       for (const player of roster) {
         const pose = remoteStates.get(player.id)?.boat;
-        if (pose && (pose.end === null || Date.parse(pose.end) > Date.now()))
+        if (pose && (pose.end === null || Date.parse(pose.end) > mobilityNow()))
           next.push({ player, pose });
       }
     if (
@@ -130,8 +131,12 @@ export function BoatRide() {
           pose.seat !== prev.pose.seat
         );
       })
-    )
+    ) {
       setPeers(next);
+      // A crewmate's boat has cast off. Catch up now instead of on the next poll.
+      if (local?.end === null && next.some(({ pose }) => pose.trip === local.trip && pose.end))
+        void boatCommand("read");
+    }
   });
 
   const boats: Crew = new Map();
@@ -160,7 +165,7 @@ export function BoatRide() {
     boats.set(local.trip, { route: local, riders });
   }
   for (const { player, pose } of peers) {
-    if (!pose.end || pose.trip === local?.trip) continue;
+    if (!pose.end || (local?.end && pose.trip === local.trip)) continue;
     if (!boats.has(pose.trip)) boats.set(pose.trip, { route: pose, riders: new Map() });
     const other = boats.get(pose.trip)!;
     if (pose.model === other.route.model && pose.end === other.route.end)
@@ -175,7 +180,7 @@ export function BoatRide() {
   }
   const atSea = new Set(Array.from(boats.values(), ({ route }) => route.model));
   // The next party can board another unit of the same model while the first is out.
-  if (local?.end === null) atSea.delete(local.model);
+  if (local?.end === null && !boats.has(local.trip)) atSea.delete(local.model);
   for (const { pose } of peers)
     if (pose.end === null && !boats.has(pose.trip)) atSea.delete(pose.model);
   return (
@@ -264,6 +269,7 @@ function Angler({ rider, feet, fan }: { rider: Rider; feet: Point; fan: number }
         origin={origin}
         hand={hand}
         netOut={netOut}
+        now={mobilityNow}
         biteAt={rider.biteAt}
         reducedMotion={reduced}
         fan={fan}
@@ -283,7 +289,7 @@ function Voyage({ route, riders, follow }: { route: BoatPose; riders: Rider[]; f
   const label = useRef<Group>(null);
   const reduced = reducedMotion();
   useFrame(({ camera, clock, size }) => {
-    const { x, z, yaw, travel } = boatPosition(route, Date.now());
+    const { x, z, yaw, travel } = boatPosition(route, mobilityNow());
     const t = clock.elapsedTime;
     const y = BEACH.surface;
     root.current!.position.set(x, y, z);

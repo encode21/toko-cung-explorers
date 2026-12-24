@@ -43,7 +43,7 @@ export function GangBeach({ end }: { end: number }) {
     g.computeVertexNormals();
     return g;
   }, [terrain]);
-  const material = useMemo(() => beachWash(naturalGroundMaterial(true), GANG_SEA_Y), []);
+  const material = useMemo(() => beachWash(naturalGroundMaterial(true, true), GANG_SEA_Y), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   return (
@@ -121,7 +121,7 @@ function makeGangGrass(data: GangData, end: number) {
         p: [ox + px, -0.03, oz + pz],
         s: [size, 0.18 + random() * 0.28, size],
         ry: random() * Math.PI * 2,
-        color: ["#9cb969", "#73954c", "#8daa53", "#b3c87d", "#b4ab72"][items.length % 5]!,
+        color: ["#dfe9e4", "#c3d3c2", "#e9f0f0", "#b9c9b4", "#d5dcd0"][items.length % 5]!,
       });
     }
   return items;

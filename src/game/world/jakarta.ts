@@ -441,6 +441,20 @@ export const RAGUNAN_PATHS = [
     }),
   ),
 ];
+/** Perimeter fence as x0, z0, x1, z1. It meets the columns of the main gate and leaves the
+ * south walk to Jl. Sagu open. */
+export const RAGUNAN_FENCE: [number, number, number, number][] = (() => {
+  const { minX, maxX, maxZ } = RAGUNAN_PARK;
+  const { x, z } = RAGUNAN;
+  return [
+    [minX, z, x - 13, z],
+    [x + 13, z, maxX, z],
+    [minX, z, minX, maxZ],
+    [maxX, z, maxX, maxZ],
+    [minX, maxZ, x - 5, maxZ],
+    [x + 5, maxZ, maxX, maxZ],
+  ];
+})();
 export const JAKARTA_OPEN: Bounds[] = [
   {
     minX: MERDEKA.minX + 6,

@@ -221,7 +221,7 @@ export function Semanggi() {
         ))}
         <OutdoorBatch items={scene.stone} shadows={false} castShadow />
         <StreetLamps lamps={scene.lamps} />
-        <BoulevardTrees items={scene.trees} />
+        <BoulevardTrees items={scene.trees} snow />
         <primitive object={scene.signs.group} />
       </RangeCull>
       <RigidBody type="fixed" colliders={false} name="SemanggiDecks" userData={{ rampDeck: true }}>

@@ -58,7 +58,7 @@ export function StreetFurniture() {
     if (fall)
       fallen.push(
         <Falling key={base.id} base={base} fall={fall}>
-          <Trees spots={[t]} />
+          <Trees spots={[t]} snow />
         </Falling>,
       );
     return !fall;
@@ -91,7 +91,7 @@ export function StreetFurniture() {
             circuit="street"
           />
         ))}
-      <Trees spots={treeSpots} />
+      <Trees spots={treeSpots} snow />
       <OutdoorBatch items={treeWells} shadows={false} />
       {/* Batang saja — kanopi visual tetap ditembus supaya tidak nyangkut di daun. */}
       <RigidBody type="fixed" colliders={false} userData={{ roadsideTree: true }}>

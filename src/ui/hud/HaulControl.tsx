@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Anchor } from "lucide-react";
+import { mobilityNow } from "@/game/mobility/store";
 import { haulMotion, idleHaul, pullNet } from "@/game/fleet/haul";
 import { gameUiBlocked } from "@/state/game-ui-store";
 import { GameButton } from "@/ui/game-ui/GamePanel";
@@ -41,7 +42,7 @@ export function HaulControl({
       if (!e.repeat) held.current = true;
     };
     const tick = (time: number) => {
-      if (Date.now() > biteAt + 3000) return;
+      if (mobilityNow() > biteAt + 3000) return;
       if (document.hidden || gameUiBlocked(1)) release();
       state = pullNet(state, held.current, (time - last) / 1000, cast);
       last = time;

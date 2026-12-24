@@ -27,7 +27,7 @@ function distantLeaves(source: THREE.BufferGeometry, leafVertices: number) {
 }
 
 /** Keep existing tree locations and trunk footprints, including small courtyard plantings. */
-export function NaturalTrees({ spots }: { spots: TreeSpot[] }) {
+export function NaturalTrees({ spots, snow = false }: { spots: TreeSpot[]; snow?: boolean }) {
   const id = useId();
   const forest = useMemo(() => {
     const pines = spots.filter((t) => (t.seed ?? 0) % 5 === 4).map(naturalTreeParts);
@@ -78,7 +78,7 @@ export function NaturalTrees({ spots }: { spots: TreeSpot[] }) {
   }, [id, spots]);
   return (
     <group name="NaturalCityTrees">
-      {forest.broadleaf.length > 0 && <BoulevardTrees items={forest.broadleaf} />}
+      {forest.broadleaf.length > 0 && <BoulevardTrees items={forest.broadleaf} snow={snow} />}
       {forest.pine.length > 0 && (
         <>
           <MountainNatureBatch
@@ -98,6 +98,7 @@ export function NaturalTrees({ spots }: { spots: TreeSpot[] }) {
             shadows={!LOW_QUALITY}
           />
           <MountainNatureBatch
+            snow={snow}
             items={forest.pine}
             geometry={geometry.pine}
             name="CityTreeLeaves-pine"
@@ -106,6 +107,7 @@ export function NaturalTrees({ spots }: { spots: TreeSpot[] }) {
             shadows={!LOW_QUALITY}
           />
           <MountainNatureBatch
+            snow={snow}
             items={forest.pine}
             geometry={geometry.distantPine}
             name="CityDistantLeaves-pine"

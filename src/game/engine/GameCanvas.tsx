@@ -14,6 +14,7 @@ import { LrtRide } from "@/game/world/LrtRide";
 import { BusCollider } from "@/game/world/BusCollider";
 import { CityBusFleet } from "@/game/world/CityBusFleet";
 import { Rain } from "@/game/weather/Rain";
+import { Snowfall } from "@/game/weather/Snowfall";
 import { Rainbow } from "@/game/weather/Rainbow";
 import { useGang } from "@/game/gang/store";
 import { ArrivalContext, createArrivalAssets } from "./arrival-assets";
@@ -254,6 +255,7 @@ export function GameCanvas() {
           <>
             <Rain />
             <Rainbow />
+            {(city || gang) && <Snowfall />}
           </>
         )}
         {!low && !hall && (

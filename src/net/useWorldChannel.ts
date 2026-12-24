@@ -18,7 +18,7 @@ import {
 } from "@/game/vehicles/runtime";
 import { useClub } from "@/game/club/store";
 import { handleMissionDrive } from "@/game/missions/runtime";
-import { startMobility } from "@/game/mobility/store";
+import { mobilityNow, startMobility } from "@/game/mobility/store";
 import {
   missionSessionId,
   startMissions,
@@ -173,7 +173,7 @@ function joinRoom(room: string) {
       if (validPose(s) && s.id !== playerId)
         remoteStates.set(s.id, {
           ...s,
-          boat: validBoat(s.boat, Date.now()) ? s.boat : undefined,
+          boat: validBoat(s.boat, mobilityNow()) ? s.boat : undefined,
           ...sanitizeMountainGear(s, s.x, s.z),
         });
     })
@@ -247,7 +247,7 @@ function joinRoom(room: string) {
         if (meta?.pose && validPose(meta.pose) && !remoteStates.has(id) && id !== playerId)
           remoteStates.set(id, {
             ...meta.pose,
-            boat: validBoat(meta.pose.boat, Date.now()) ? meta.pose.boat : undefined,
+            boat: validBoat(meta.pose.boat, mobilityNow()) ? meta.pose.boat : undefined,
             ...sanitizeMountainGear(meta.pose, meta.pose.x, meta.pose.z),
           });
         const previous = old.find((p) => p.id === id && p.userId === meta?.userId);
