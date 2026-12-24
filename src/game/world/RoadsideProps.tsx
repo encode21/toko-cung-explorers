@@ -65,7 +65,9 @@ export function LampGlow({ heads, pools }: { heads: OutdoorPart[]; pools: Outdoo
   });
   return (
     <>
-      <CulledOutdoorBatch items={heads} material={headMaterial} shadows={false} />
+      {heads.length > 0 && (
+        <CulledOutdoorBatch items={heads} material={headMaterial} shadows={false} />
+      )}
       <group ref={glow} visible={false}>
         <CulledOutdoorBatch
           items={pools}

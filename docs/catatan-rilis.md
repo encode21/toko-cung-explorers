@@ -35,6 +35,11 @@
 - Game-New: Halaman toko berlantai sampai ke trotoar.
 - Game-New: Pohon, pot tanaman, dan enam plaza berbangku mengisi lahan kosong Blok M.
 
+### SCBD dan Kuningan
+
+- Game-New: Menara SCBD dan Kuningan punya halaman lobi berlantai, pot tanaman, dan cahaya lobi saat malam.
+- Game-New: Pohon, pot tanaman, dan lima belas plaza berbangku mengisi lahan kosong SCBD dan Kuningan.
+
 ### Efek tabrakan
 
 - Game-Fix: Tabrakan keras tidak lagi membuat gambar tersendat. Gerak lambatnya lebih singkat.

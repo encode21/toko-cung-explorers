@@ -8,7 +8,8 @@ import { artificialLightLevels } from "../time/model";
 import { useSceneTime } from "../time/scene-time";
 import { JAKARTA_BLOCKS, JAKARTA_ROAD_RECTS } from "./jakarta";
 import { contains, rect } from "./outdoor-layout";
-import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { LampGlow } from "./RoadsideProps";
 import { snowTop } from "./snow";
 import { BuildingDetail } from "./BuildingDetail";
 
@@ -167,8 +168,10 @@ const PORCH_COLORS = ["#477376", "#945039", "#627658", "#40576a", "#c28a44"];
 const YAW = { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 };
 const shells: OutdoorPart[] = [];
 const shrubs: OutdoorPart[] = [];
-/** Paved forecourts around shopping blocks, always drawn so the ground never changes on approach. */
+/** Paved forecourts of malls and towers, always drawn so the ground never changes on approach. */
 const forecourts: OutdoorPart[] = [];
+/** Lobby and shop light that falls on those forecourts at night. */
+const spill: OutdoorPart[] = [];
 const houses = JAKARTA_BLOCKS.filter((b) => b.residential);
 const details = new Map<
   string,
@@ -177,7 +180,7 @@ const details = new Map<
 
 /** Metres from a wall straight out to a street, or 0 without one nearby or with a building between. */
 function streetReach(x: number, z: number, nx: number, nz: number) {
-  for (let reach = 1; reach <= 26; reach++) {
+  for (let reach = 1; reach <= 36; reach++) {
     const p = { x: x + nx * reach, z: z + nz * reach };
     if (JAKARTA_ROAD_RECTS.some((r) => contains(r, p))) return reach;
     if (JAKARTA_BLOCKS.some((o) => contains(rect(o.x, o.z, o.w, o.d), p))) return 0;
@@ -289,9 +292,10 @@ for (const b of JAKARTA_BLOCKS) {
       const u = (i / bays - 0.5) * (w - 0.3);
       if (Math.abs(u) > 2.3) parts.push(box(u, h / 2, f + 0.17, 0.42, h, 0.4, trim));
     }
-    if (mall) {
+    if (mall || b.kind === "tower") {
       forecourts.push(box(0, -0.051, 0.6, w + 5.6, 0.05, d + 3.6, "#b3a999"));
-      // Shops along every side that looks onto a street, leaving the entrance clear at the front.
+      // Every side that looks onto a street gets paving; malls also line it with shops, leaving the
+      // entrance clear at the front.
       for (let turn = 0; turn < 4; turn++) {
         const yaw = ry + (turn * Math.PI) / 2;
         const nx = Math.round(Math.sin(yaw)),
@@ -318,6 +322,20 @@ for (const b of JAKARTA_BLOCKS) {
           forecourts.push(at(u, -0.048, reach / 2, [0.07, 0.05, reach], "#8f8a80"));
         for (let v = 3; v < reach; v += 3)
           forecourts.push(at(0, -0.048, v, [wide, 0.05, 0.07], "#8f8a80"));
+        spill.push(at(0, 0.09, 4, [wide * 1.25, 1, 17], "#e0e0e0"));
+        if (!mall) {
+          // The front already has planters beside its entrance.
+          if (turn)
+            for (const side of [-1, 1]) {
+              const u = side * wide * 0.27;
+              parts.push(at(u, 0.32, 1, [wide * 0.26, 0.52, 0.8], "#b9b4a8"));
+              for (let k = -1.5; k <= 1.5; k++)
+                shrubs.push(
+                  at(u + k * wide * 0.062, 0.9, 1, [1.3, 0.8, 0.8], k > 0 ? "#5f8d4c" : "#709545"),
+                );
+            }
+          continue;
+        }
         const gap = turn ? 0 : 2.9,
           row = wide / 2 - gap - 0.2,
           shops = Math.max(1, Math.round(row / 4.8)),
@@ -448,7 +466,8 @@ export function JakartaBuildings() {
   return (
     <group name="JakartaBuildings">
       <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
-      <OutdoorBatch items={forecourts} shadows={false} />
+      <CulledOutdoorBatch items={forecourts} shadows={false} />
+      <LampGlow heads={[]} pools={spill} />
       <LimasanRoofs />
       <Shrubs items={shrubs} snow />
       {[...details].map(([key, tile]) => (

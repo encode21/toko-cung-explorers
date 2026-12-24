@@ -40,6 +40,17 @@ const SHOTS = {
   "blokm-shops": ["-424.5,2.8,17,-446,2.8,-4", "15:00"],
   "blokm-night": ["-424.5,2.8,17,-446,2.8,-4", "21:00"],
   "blokm-mobile": ["-420,3,-120,-414,6,-50", "15:00"],
+  "scbd-aerial": ["70,95,-250,-40,0,-390", "15:00"],
+  "scbd-street": ["24,3,-396,-14,9,-440", "15:00"],
+  "scbd-night": ["24,3,-396,-14,9,-440", "21:00"],
+  "scbd-plaza": ["12,2.6,-298,12,1,-312", "15:00"],
+  "scbd-lobby": ["22,2.6,-416,31,2,-437", "21:00"],
+  "scbd-mobile": ["24,3,-396,-14,9,-440", "15:00"],
+  "kuningan-aerial": ["480,95,-420,360,0,-580", "15:00"],
+  "kuningan-street": ["372,3,-560,384,10,-660", "15:00"],
+  "kuningan-night": ["372,3,-560,384,10,-660", "21:00"],
+  "kuningan-plaza": ["431,2.6,-600,438,1.5,-588", "15:00"],
+  "kuningan-mobile": ["372,3,-560,384,10,-660", "15:00"],
   "gbk-wide": ["-360,186,-309,-360,0,-371", "12:00"],
   "gbk-istora": ["-2998,5,2726,-3000,5,2690", "12:00"],
   "gbk-akuatik": ["-2985,5,3030,-3002,3,2990", "12:00"],
@@ -234,7 +245,7 @@ try {
         assert(indoor ? roof > 10 : roof === null);
       } else await page.waitForFunction(() => window.drawQA?.calls > 30);
     }
-    if (/^(smg|monas|blokm)-/.test(name))
+    if (/^(smg|monas|blokm|scbd|kuningan)-/.test(name))
       await page.waitForFunction(() => window.drawQA?.calls > 30);
     if (benchmark) console.log(name, await page.evaluate(() => window.drawQA));
     if (name === "yacht-shore") {

@@ -130,6 +130,27 @@ export const PARK_AREAS: Area[] = [
     // Stop short of the beach.
     free: (x, z, margin) => x > WEST_COAST_X + 20 + margin && freeGround(x, z, margin),
   },
+  {
+    // West of here the lots already belong to Semanggi.
+    id: "scbd",
+    label: "SCBD",
+    x: 30,
+    z: -370,
+    reach: 145,
+    squares: 7,
+    free: (x, z, margin) =>
+      Math.hypot(x - SEMANGGI.x, z - SEMANGGI.z) > 220 && freeGround(x, z, margin),
+  },
+  {
+    id: "kuningan",
+    label: "Kuningan",
+    x: 380,
+    z: -600,
+    reach: 175,
+    step: 11,
+    squares: 8,
+    free: freeGround,
+  },
 ];
 
 /** Shade trees with planted beds beneath them on every open lot of an area. */
