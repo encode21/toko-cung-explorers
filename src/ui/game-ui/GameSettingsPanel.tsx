@@ -298,6 +298,9 @@ export function GameSettingsPanel() {
             <button type="button" className="settings-action" onClick={() => setSheet("help")}>
               Panduan kontrol
             </button>
+            <a className="settings-action" href="/kredit" target="_blank" rel="noopener noreferrer">
+              Kredit aset
+            </a>
           </div>
           <PushSettings />
         </section>

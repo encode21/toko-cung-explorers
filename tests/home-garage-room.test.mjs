@@ -47,7 +47,7 @@ const collection = {
         itemId,
       })),
     ],
-    motor: { id: "matic", name: "PCX" },
+    motor: { id: "matic", name: "Pusing X" },
     niaga: [{ id: "niaga:bak", model: "truck", color: "#d6c471", capacity: 40 }],
     paintByVehicle: { "cung-velocity": "rgb-8b3441" },
   },

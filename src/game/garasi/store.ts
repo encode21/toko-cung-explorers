@@ -239,7 +239,7 @@ export async function summonVehicle(vehicle: string, at: "here" | "garasi", mode
   if (inBromo(x, z) && !canSummon(x, z, model ?? "motorcycle")) {
     useGame
       .getState()
-      .setToast("Panggil di jalan antara tol dan Pos Jemplang. Jalur pasir khusus jip dan Raptor.");
+      .setToast("Panggil di jalan antara tol dan Pos Jemplang. Jalur pasir khusus jip dan Reptil.");
     return;
   }
   if (at === "here" && isShowroomRoom(x, z)) {

@@ -88,7 +88,7 @@ test("the BMW display uses the server offer, then shows garage ownership", () =>
   assert.equal(current()[0].item, undefined);
   const display = SHOWROOM_EXHIBITS.find((e) => e.model === model);
   assert.equal(display.kind, "showroom");
-  assert.equal(display.name, "BMW M4 CSL 2023");
+  assert.equal(display.name, "Bemo Empat 2023");
   quote.catalog.showroom.push({ id: model, price: 2950000 });
   assert.equal(current()[0].item.price, 2950000);
   assert.equal(current()[0].owned, false);

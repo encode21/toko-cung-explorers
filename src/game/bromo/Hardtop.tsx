@@ -22,8 +22,7 @@ import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { EXHAUST_TIPS } from "../vehicles/exhaust-tips";
 import { ShiftFlame } from "../vehicles/ShiftFlame";
 
-// The export marks even rubber and fabric as metal. Restore diffuse shading for
-// the mountain sky and ambient lights without changing the shared GLTF cache.
+// Paint a private copy of the bodywork without changing the shared GLTF cache.
 function useRubicon(url: string, paint?: string) {
   const { scene } = useGLTF(url);
   const { copy, finishes } = useMemo(() => {
@@ -33,21 +32,9 @@ function useRubicon(url: string, paint?: string) {
       if (!(child instanceof Mesh)) return;
       child.castShadow = child.receiveShadow = true;
       const skin = child.material as MeshStandardMaterial;
-      const name = skin.name;
-      if (skin.transparent || name === "headlamp" || name.startsWith("t_light")) return;
+      if (!paint || skin.name !== "paint") return;
       const finish = skin.clone();
-      if (paint && name.startsWith("vehicle_generic_smallspecmap_PRIMARY")) {
-        finish.color.set(paint);
-        finish.metalness = 0.14;
-        finish.roughness = 0.4;
-      } else if (name === "wheel_01_diff.001" || name === "t_rim_d" || name === "darkgrey2") {
-        finish.metalness = 0.52;
-        finish.roughness = 0.34;
-      } else {
-        finish.metalness = 0;
-        finish.roughness = Math.max(0.58, skin.roughness);
-        if (name === "black.037") finish.color.set("#212328");
-      }
+      finish.color.set(paint);
       child.material = finish;
       finishes.push(finish);
     });

@@ -2,6 +2,19 @@
 
 ## 24 Desember 2026
 
+### Mobil, jip, dan kuda baru
+
+- Game-New: Jip Bromo dan kuda tunggangan punya model baru yang lebih detail.
+- Game-New: Semua mobil, motor, velg, dan helm bermerek kini memakai nama dan emblem khas Toko Cung World.
+
+Kendaraan yang sudah kamu miliki tetap ada di Garasi. Warna, modifikasi, dan kecepatannya tidak berubah, hanya nama dan emblemnya. Contohnya, GT-R R34 kini bernama Nisanak Geter dan Civic Type R menjadi Handuk Sipil R.
+
+### Halaman Kredit
+
+- Game-New: Lihat pembuat model 3D, suara, dan peta di Toko Cung World lewat halaman Kredit aset.
+
+Buka dari tautan Kredit aset di layar awal, atau dari Pengaturan di bagian Pemain. Setiap karya mencantumkan pembuat, sumber, dan lisensinya. Halaman terbuka di tab baru saat kamu membukanya dari Pengaturan, jadi permainanmu tetap berjalan.
+
 ### Promo Login Harian
 
 - Game-New: Klaim Login Harian 7 kali dan kumpulkan total Rp3.100.000 kas untuk modal, dengan Rp1.000.000 di hari ke-7.

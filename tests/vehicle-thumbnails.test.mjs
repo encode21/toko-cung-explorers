@@ -25,7 +25,7 @@ test("the saved appearance follows each ownership ID in phone, parking, dealer a
       { kind: "paint", itemId: "green", equipped: true },
       { kind: "showroom", itemId: "cung-velocity" },
     ],
-    motor: { id: "matic", name: "PCX" },
+    motor: { id: "matic", name: "Pusing X" },
     paintByVehicle: { gtr: "rgb-ff5710", "cung-velocity": "green", bima: "green" },
     tuningByVehicle: { gtr: tuned, "cung-velocity": brakes, bima: tuned },
   };
@@ -98,7 +98,7 @@ test("saved rim changes update thumbnails on motorcycles, Viar and Engkel withou
   const data = {
     catalog: { paint: [] },
     garasi: {
-      motor: { id: "bebek", name: "Vespa LX 125" },
+      motor: { id: "bebek", name: "Waspada LX 125" },
       owned: [],
       tuningByVehicle: { motor: rims },
     },

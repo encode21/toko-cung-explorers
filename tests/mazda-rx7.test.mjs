@@ -21,7 +21,7 @@ test("RX-7 uses a single showroom offer and switches to owned after purchase", a
   const list = () => showroomVehicles(quote, null, null).filter((v) => v.model === model);
   const [entry] = list();
   assert.equal(list().length, 1);
-  assert.equal(entry.name, "Mazda RX-7 Spirit R Type A 2002");
+  assert.equal(entry.name, "Masdar Rotari 2002");
   assert.equal(entry.kind, "showroom");
   assert.equal(entry.item, undefined);
   assert.equal((await asset(entry.image)).toString("ascii", 8, 12), "WEBP");

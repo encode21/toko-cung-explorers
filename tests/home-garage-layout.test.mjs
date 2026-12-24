@@ -24,7 +24,7 @@ function snapshot(revision = 0, slots = []) {
     catalog: { paint: [], car: [{ id: "gtr", model: "sport" }], showroom: [{ id: "cung-raptor" }] },
     garasi: {
       layout: { revision, slots },
-      motor: { id: "matic", name: "PCX" },
+      motor: { id: "matic", name: "Pusing X" },
       owned: [
         { kind: "car", itemId: "gtr" },
         { kind: "showroom", itemId: "cung-raptor" },

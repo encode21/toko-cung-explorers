@@ -2,10 +2,10 @@ import type { VehicleDefinition } from "./definitions";
 import { vehicleGlbUrl } from "./glb-url.ts";
 
 export const MOTORCYCLES = {
-  motorcycle: { id: "bebek", name: "Vespa LX 125", color: "#315c46" },
-  scooter: { id: "matic", name: "PCX", color: "#992a37" },
+  motorcycle: { id: "bebek", name: "Waspada LX 125", color: "#315c46" },
+  scooter: { id: "matic", name: "Pusing X", color: "#992a37" },
   "sport-bike": { id: "touring", name: "Trail MX", color: "#29343e" },
-  "cung-eclipse": { id: "cung-eclipse", name: "Ducati Panigale V4 R", color: "#cf1122" },
+  "cung-eclipse": { id: "cung-eclipse", name: "Dukun Panigila V4", color: "#cf1122" },
 } as const;
 export type MotorcycleModel = keyof typeof MOTORCYCLES;
 export const isMotorcycle = (model: string): model is MotorcycleModel =>

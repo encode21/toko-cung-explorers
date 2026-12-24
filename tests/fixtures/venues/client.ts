@@ -52,11 +52,7 @@ export async function worldRequest(action: string, body: VenueRequest) {
         car: [
           {
             id,
-            name: rx7
-              ? "Mazda RX-7 Spirit R Type A 2002"
-              : id === "bima"
-                ? "Honda Civic Type R"
-                : "Wuling Air ev",
+            name: rx7 ? "Masdar Rotari 2002" : id === "bima" ? "Handuk Sipil R" : "Waduh EV",
             color: shop.vehicle.stockColor,
             model: shop.vehicle.model,
           },

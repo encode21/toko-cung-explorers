@@ -252,7 +252,7 @@ export const MAP_DESTINATIONS: MapDestination[] = [
   {
     id: NIAGA_WAYPOINT,
     label: NIAGA_NAME,
-    detail: "Dealer Viar, Pickup & Truk Engkel di sebelah Cung Motor.",
+    detail: "Dealer Viral, Pickup & Truk Engkel di sebelah Cung Motor.",
     icon: "truck",
     position: NIAGA_VENUE.entry.marker,
     marker: [NIAGA_LOT.x, NIAGA_LOT.z],

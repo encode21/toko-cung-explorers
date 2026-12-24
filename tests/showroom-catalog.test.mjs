@@ -19,7 +19,7 @@ const quote = {
     ],
     showroom: [{ id: "cung-eclipse", price: 1234 }],
   },
-  garasi: { owned: [], motor: { id: "matic", name: "PCX" } },
+  garasi: { owned: [], motor: { id: "matic", name: "Pusing X" } },
 };
 
 test("the showroom only lists vehicles a player can own and drive, no display-only exhibits", () => {
@@ -74,8 +74,8 @@ test("the same thumbnail follows each owned ID, model and fleet variant across s
 
 test("a new catalog render invalidates cached art without losing the model version", (t) => {
   const revisions = {
-    "/assets/vehicles/garage/kancil.webp": "291be97faa19",
-    "/assets/vehicles/garage/gtr.webp": "5081b06c7782",
+    "/assets/vehicles/garage/kancil.webp": "2709588920c2",
+    "/assets/vehicles/garage/gtr.webp": "39dabe201718",
   };
   globalThis.__VEHICLE_THUMBNAIL_REVISIONS__ = revisions;
   t.after(() => delete globalThis.__VEHICLE_THUMBNAIL_REVISIONS__);
@@ -86,10 +86,10 @@ test("a new catalog render invalidates cached art without losing the model versi
   });
   const image = offers.find((v) => v.id === "kancil").image;
   assert.equal(image, garage[0].image);
-  assert.equal(image, "/assets/vehicles/garage/kancil.webp?rev=291be97faa19");
+  assert.equal(image, "/assets/vehicles/garage/kancil.webp?rev=2709588920c2");
   assert.equal(
     vehicleThumbnail("sport"),
-    "/assets/vehicles/garage/gtr.webp?v=vspec-3&rev=5081b06c7782",
+    "/assets/vehicles/garage/gtr.webp?v=vspec-3&rev=39dabe201718",
   );
 });
 
@@ -110,10 +110,10 @@ test("the ojek upgrade uses the server quote and stays separate from Ducati owne
   assert.equal(trail.image, "/assets/vehicles/dealer/trail-mx.png");
   assert.equal(trail.item.price, 300);
   assert.equal(trail.blocked, undefined);
-  assert.equal(trail.replaces, "PCX");
+  assert.equal(trail.replaces, "Pusing X");
   const ducati = choices.find((v) => v.id === "cung-eclipse");
   assert.equal(ducati.kind, "showroom");
-  assert.equal(ducati.name, "Ducati Panigale V4 R");
+  assert.equal(ducati.name, "Dukun Panigila V4");
   assert.equal(ducati.image, "/assets/vehicles/showroom/ducati-v4r.webp");
   assert.equal(ducati.item.price, 1234);
   assert.ok(!ducati.owned);
@@ -154,7 +154,7 @@ test("Cung Motor sells one GT-R R34 using the Garasi car quote and recognises ex
   assert.equal(offers.length, 1);
   const offer = offers[0];
   assert.equal(offer.kind, "car");
-  assert.equal(offer.name, "GT-R R34");
+  assert.equal(offer.name, "Nisanak Geter");
   assert.equal(offer.color, car.color);
   assert.equal(offer.item, car);
   assert.equal(offer.owned, false);
@@ -162,7 +162,7 @@ test("Cung Motor sells one GT-R R34 using the Garasi car quote and recognises ex
   assert.equal(available([{ kind: "car", itemId: "gtr", equipped: false }])[0].owned, true);
 });
 
-test("the McLaren Spider replaces the 600LT at its showroom ID, retaining existing ownership", () => {
+test("the Mak Lari Spider replaces the 600LT at its showroom ID, retaining existing ownership", () => {
   const id = "cung-velocity";
   const catalog = {
     ...quote.catalog,
@@ -175,7 +175,7 @@ test("the McLaren Spider replaces the 600LT at its showroom ID, retaining existi
   const offers = choices([]);
   assert.equal(offers.length, 1);
   const [car] = offers;
-  assert.equal(car.name, "McLaren Spider");
+  assert.equal(car.name, "Mak Lari Spider");
   assert.equal(car.image, "/assets/vehicles/showroom/mclaren-spider.webp");
   assert.equal(car.color, "#dc0000");
   assert.equal(car.kind, "showroom");
@@ -196,7 +196,7 @@ test("Civic Type R keeps the Bima offer and existing garage purchases", () => {
   const offers = choices([]);
   assert.equal(offers.length, 1);
   const [car] = offers;
-  assert.equal(car.name, "Honda Civic Type R");
+  assert.equal(car.name, "Handuk Sipil R");
   assert.equal(car.kind, "car");
   assert.equal(car.model, item.model);
   assert.equal(car.color, "#a10000");
@@ -206,7 +206,7 @@ test("Civic Type R keeps the Bima offer and existing garage purchases", () => {
   assert.equal(choices([{ kind: "car", itemId: item.id }])[0].owned, true);
 });
 
-test("Wuling Air ev replaces the Kancil under the same garage ID", () => {
+test("Waduh EV replaces the Kancil under the same garage ID", () => {
   const choices = (owned) =>
     showroomVehicles({ ...quote, garasi: { ...quote.garasi, owned } }, null, null).filter(
       (v) => v.id === "kancil" || v.model === "city-car",
@@ -214,7 +214,7 @@ test("Wuling Air ev replaces the Kancil under the same garage ID", () => {
   const offers = choices([]);
   assert.equal(offers.length, 1);
   const [car] = offers;
-  assert.equal(car.name, "Wuling Air ev");
+  assert.equal(car.name, "Waduh EV");
   assert.equal(car.model, "city-car");
   assert.equal(car.color, "#ddab30");
   assert.equal(car.kind, "car");
@@ -232,7 +232,7 @@ test("Mazda 3 replaces the Baja EV display without changing ownership or price",
     assert.equal(cars.length, 1);
     const [car] = cars;
     assert.equal(car.id, "baja-ev");
-    assert.equal(car.name, "Mazda 3 Hatchback 2020");
+    assert.equal(car.name, "Masdar Tiga 2020");
     assert.equal(car.category, "Hatchback");
     assert.equal(car.color, "#bf0c02");
     assert.equal(car.item.price, 4000000);
@@ -249,7 +249,7 @@ test("Innova Zenix keeps the Sahabat price and existing garage ownership", () =>
   const offers = choices([]);
   assert.equal(offers.length, 1);
   const [car] = offers;
-  assert.equal(car.name, "Toyota Kijang Innova Zenix 2023");
+  assert.equal(car.name, "Toyib Inopah 2023");
   assert.equal(car.model, "family-mpv");
   assert.equal(car.color, "#191e26");
   assert.equal(car.image, "/assets/vehicles/garage/sahabat.webp");
@@ -258,7 +258,7 @@ test("Innova Zenix keeps the Sahabat price and existing garage ownership", () =>
   assert.equal(choices([{ kind: "car", itemId: "sahabat" }])[0].owned, true);
 });
 
-test("Toyota Alphard 2025 keeps one offer and existing Ningrat ownership", () => {
+test("Toyib Alpa 2025 keeps one offer and existing Ningrat ownership", () => {
   const owned = [{ kind: "car", itemId: "ningrat" }];
   const choices = showroomVehicles(
     { ...quote, garasi: { ...quote.garasi, owned } },
@@ -267,7 +267,7 @@ test("Toyota Alphard 2025 keeps one offer and existing Ningrat ownership", () =>
   ).filter((v) => v.id === "ningrat" || v.model === "luxury-van");
   assert.equal(choices.length, 1);
   const [car] = choices;
-  assert.equal(car.name, "Toyota Alphard 2025");
+  assert.equal(car.name, "Toyib Alpa 2025");
   assert.equal(car.model, "luxury-van");
   assert.equal(car.color, "#f4f3ee");
   assert.equal(car.image, "/assets/vehicles/garage/ningrat.webp");
@@ -277,7 +277,7 @@ test("Toyota Alphard 2025 keeps one offer and existing Ningrat ownership", () =>
 });
 
 test("Vespa is offered to new buyers and keeps the old garage ID and custom paint", () => {
-  const offer = { id: "bebek", name: "Vespa LX 125", price: 250000, fare_percent: 100 };
+  const offer = { id: "bebek", name: "Waspada LX 125", price: 250000, fare_percent: 100 };
   const garasi = { ...quote.garasi, motor: null };
   const vespa = showroomVehicles({ ...quote, garasi }, { motors: [offer] }, null).find(
     (v) => v.id === offer.id,

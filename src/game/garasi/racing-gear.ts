@@ -178,7 +178,7 @@ function helmet(item: GearFinish) {
     add(shield(true), rubber);
     group.add(mesh(shield(false), rubber, visorMap(item), 0.16));
     // Spoiler follows the crown and extends further on the pointed GP shells.
-    if (mark !== "Arai") {
+    if (mark !== "Arang") {
       const wing = (u: number, v: number, top: number) => {
         const x = u * 2 - 1;
         return [

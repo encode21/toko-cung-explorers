@@ -1,5 +1,5 @@
-Horse | LostBoyz2078
-https://sketchfab.com/3d-models/horse-771b557e626e46eeb15ddd5f168498e7
-CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+Armored Horse | naminoff (https://sketchfab.com/naminoff)
+https://sketchfab.com/3d-models/armored-horse-98c3f1c40a6b422dba76bf5403e0a3d8
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
-Toko Cung World · Skala 0,4, tekstur 512 px, tanpa normal map, kompresi meshopt. Kuda pajangan, tunggangan pemain dan tunggangan wisatawan NPC memakai horse-rider.glb dengan rangka dan tekstur yang sama. horse.glb dan horse-grey.glb adalah salinan pose diam dengan warna vertex yang tidak lagi ditampilkan. Tetap berlisensi CC BY-NC 4.0 (nonkomersial).
+Toko Cung World · Skala 1,02, segitiga diringkas, tekstur 512 px tanpa normal map, ditambah ekor dan rangka jalan lewat art/world/horse.py. Kuda pajangan, tunggangan pemain dan tunggangan wisatawan NPC memakai horse-rider.glb.

@@ -18,7 +18,7 @@ test("Supra uses a single showroom offer and switches to owned after purchase", 
   const list = () => showroomVehicles(quote, null, null).filter((v) => v.model === model);
   const [entry] = list();
   assert.equal(list().length, 1);
-  assert.equal(entry.name, "Toyota Supra MK4 1994");
+  assert.equal(entry.name, "Toyib Supri 1994");
   assert.equal(entry.kind, "showroom");
   assert.equal(entry.item, undefined);
   assert.equal((await asset(entry.image)).toString("ascii", 8, 12), "WEBP");

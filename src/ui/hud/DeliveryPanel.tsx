@@ -65,7 +65,7 @@ export function DeliveryPanel() {
           </div>
           <p className="delivery-muted">
             Upgrade warungmu ke <strong>Level 2 (Warung Kelontong)</strong> untuk membuka fitur
-            pesan antar dengan Motor, lalu berkembang ke Viar (Level 3), Agen 2 Viar + 2 Motor +
+            pesan antar dengan Motor, lalu berkembang ke Viral (Level 3), Agen 2 Viral + 2 Motor +
             Kurir NPC (Level 4), hingga Truk Grosir (Level 5).
           </p>
         </div>

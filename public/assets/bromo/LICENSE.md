@@ -10,4 +10,4 @@ Roads beyond Jemplang, the crater stairway and landmark positions are derived fr
 
 # Bromo horses
 
-The horse is [Horse](https://sketchfab.com/3d-models/horse-771b557e626e46eeb15ddd5f168498e7) by LostBoyz2078, licensed [CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) (non-commercial; credit in `horse.txt`). The game scales it, shrinks the texture and compresses it. `horse-rider.glb` keeps the skeleton; `horse.glb` and `horse-grey.glb` are rest-pose copies with baked vertex colours.
+The horse is [Armored Horse](https://sketchfab.com/3d-models/armored-horse-98c3f1c40a6b422dba76bf5403e0a3d8) by naminoff, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) (credit in `horse.txt`). The game scales it, reduces its triangles and textures, and adds a tail and a walking rig with `art/world/horse.py`.

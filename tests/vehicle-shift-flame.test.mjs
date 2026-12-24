@@ -65,12 +65,8 @@ const rubicon = new Group();
 const wheel = new Group();
 const part = (name) =>
   new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name, metalness: 1 }));
-rubicon.add(
-  part("vehicle_generic_smallspecmap_PRIMARY.004"),
-  part("dash_plastic01"),
-  part("headlamp"),
-);
-wheel.add(part("wheel_01_diff.001"), part("wheel_01_diff.002"));
+rubicon.add(part("paint"), part("trim"), part("headlamp"));
+wheel.add(part("rim"), part("tyre"));
 const jeepAssets = {
   Mesh,
   useGLTF: (url) => ({ scene: url.endsWith("-wheel.glb") ? wheel : rubicon }),
@@ -135,23 +131,20 @@ test("RX-7 switches between Spirit R twin tips and the Fortune single outlet", (
   }
 });
 
-test("rental paint and tyres catch sky light without changing cached models or lenses", () => {
+test("rental paint tints a private copy and leaves the cached model alone", () => {
   const jeep = Hardtop({ id: "dusk", color: "#e5ab27" });
   const body = jeep.props.children[0];
   const [paint, trim, lamp] = body.type(body.props).props.children[0].props.object.children;
   assert.equal(paint.material.color.getHexString(), "e5ab27");
-  assert.ok(paint.material.metalness < 0.3);
-  assert.equal(trim.material.metalness, 0);
+  assert.equal(rubicon.children[0].material.color.getHexString(), "ffffff");
+  assert.equal(trim.material, rubicon.children[1].material);
   assert.equal(lamp.material, rubicon.children[2].material);
   const wheels = jeep.props.children.find((child) => child?.type === "group");
   const tires = wheels.props.children.map(
     (hub) => hub.props.children.props.children.props.object.children[1].material,
   );
   assert.equal(tires.length, 4);
-  assert.equal(new Set(tires).size, 1);
-  assert.equal(tires[0].metalness, 0);
-  assert.equal(wheel.children[1].material.metalness, 1);
-  assert.equal(rubicon.children[0].material.metalness, 1);
+  assert.deepEqual(new Set(tires), new Set([wheel.children[1].material]));
 });
 
 test("the rental jeep turns its front wheels the way it steers", () => {

@@ -22,12 +22,12 @@ async function loadWuling(lite) {
 const { scene, parser } = await loadWuling(false);
 const center = (mesh) => new Box3().setFromObject(mesh, true).getCenter(new Vector3());
 
-test("the Air ev keeps the source dimensions, eight textures and rolling radius", () => {
+test("the Air ev keeps the source dimensions, nine textures and rolling radius", () => {
   const { x, y, z } = new Box3().setFromObject(scene, true).getSize(new Vector3());
   assert(Math.abs(x / z - 8.513119 / 15.710493) < 0.001);
   assert(Math.abs(y / z - 8.394661 / 15.710493) < 0.001);
   assert(Math.abs(z - spec.size[2]) < 0.001);
-  assert.equal(parser.json.images.length, 8);
+  assert.equal(parser.json.images.length, 9);
   const car = makeCar(scene, model, "#ddab30");
   for (const [i, wheel] of car.wheels.entries()) {
     assert.deepEqual(wheel.position.toArray(), spec.wheels[i]);

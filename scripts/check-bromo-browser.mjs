@@ -496,7 +496,7 @@ export async function checkTrip(context, port, output) {
     await page.waitForTimeout(1500);
     let offroad = id;
     if (raptor) {
-      await page.getByText("Raptor • Lanjut tanpa sewa").waitFor();
+      await page.getByText("Reptil • Lanjut tanpa sewa").waitFor();
       if (
         await page.locator('[data-vehicle-drive-action="ignition"][aria-pressed="false"]').count()
       )
@@ -637,7 +637,7 @@ export async function checkTrip(context, port, output) {
       for (const p of [page, rider]) {
         await p.bringToFront();
         await p.getByRole("button", { name: "Pilih checkpoint Bromo" }).click();
-        await p.getByRole("button", { name: "Di samping Raptor" }).waitFor();
+        await p.getByRole("button", { name: "Di samping Reptil" }).waitFor();
         await p.getByRole("button", { name: /^Tol Malang/ }).waitFor();
       }
       await rider.screenshot({ path: output + "/checkpoint.png" });

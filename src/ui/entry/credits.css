@@ -1,0 +1,61 @@
+.credits-page {
+  height: 100dvh;
+  overflow-y: auto;
+  background: #f2e7db;
+  color: #6b5549;
+  color-scheme: light;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.credits-content {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 20px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left));
+}
+.credits-page h1 {
+  margin: 4px 0 8px;
+  color: #79584d;
+  font-size: 28px;
+  font-weight: 800;
+}
+.credits-page h2 {
+  margin: 24px 0 8px;
+  color: #79584d;
+  font-size: 17px;
+  font-weight: 800;
+}
+.credits-page p {
+  margin: 0 0 8px;
+}
+.credits-page a {
+  color: #8a4b00;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.credits-page a:focus-visible {
+  outline: 2px solid #8a4b00;
+  outline-offset: 2px;
+}
+.credits-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.credits-page ul {
+  margin: 0;
+  padding: 4px 16px;
+  border-radius: 19px;
+  background: #ffffff;
+  list-style: none;
+}
+.credits-page li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr);
+  gap: 12px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.credits-page li + li {
+  border-top: 1px solid #ebe3d8;
+}

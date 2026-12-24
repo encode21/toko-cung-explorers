@@ -21,7 +21,7 @@ export type Column = {
 
 export const COLUMNS = {
   "baja-ev": { hub: [0.456, 1.049, 0.355], tilt: 0.39, radius: 0.23 },
-  "bromo-jeep": { hub: [0.418, 1.401, 0.498], tilt: 0.36, radius: 0.192 },
+  "bromo-jeep": { hub: [0.4265, 1.3825, 0.486], tilt: 0.35, radius: 0.195 },
   "city-car": { hub: [0.415, 1.118, 0.361], tilt: 0.305, radius: 0.22, depth: 0.06 },
   "cung-imperial": { hub: [0.442, 1.134, 0.494], tilt: 0.421, radius: 0.199 },
   "cung-m4-csl": { hub: [0.417, 1.024, 0.39], tilt: 0.373, radius: 0.186 },

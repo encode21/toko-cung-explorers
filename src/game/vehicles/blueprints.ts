@@ -21,7 +21,7 @@ export const CAR_BLUEPRINTS = {
     ],
   },
   "family-mpv": {
-    name: "Toyota Kijang Innova Zenix 2023",
+    name: "Toyib Inopah 2023",
     color: "#191e26",
     rig: {
       seatX: 0.434,
@@ -55,7 +55,7 @@ export const CAR_BLUEPRINTS = {
     ],
   },
   "luxury-van": {
-    name: "Toyota Alphard 2025",
+    name: "Toyib Alpa 2025",
     rig: {
       seatX: 0.452,
       boarding: [[1.5, 0.25]],
@@ -99,7 +99,7 @@ export const CAR_BLUEPRINTS = {
     doors: [[-0.78, 0.78]],
   },
   sport: {
-    name: "GT-R R34",
+    name: "Nisanak Geter",
     rig: {
       seatX: 0.435,
       boarding: [[1.72, -0.05]],
@@ -126,7 +126,7 @@ export const CAR_BLUEPRINTS = {
     doors: [[-0.93, 0.83]],
   },
   sedan: {
-    name: "Honda Civic Type R",
+    name: "Handuk Sipil R",
     rig: {
       seatX: 0.427,
       height: 1.75,
@@ -181,7 +181,7 @@ export const CAR_BLUEPRINTS = {
     ],
   },
   "baja-ev": {
-    name: "Mazda 3 Hatchback 2020",
+    name: "Masdar Tiga 2020",
     color: "#bf0c02",
     rig: {
       seatX: 0.456,
@@ -256,7 +256,7 @@ export const CAR_BLUEPRINTS = {
     ],
   },
   "city-car": {
-    name: "Wuling Air ev",
+    name: "Waduh EV",
     color: "#ddab30",
     rig: {
       seatX: 0.415,

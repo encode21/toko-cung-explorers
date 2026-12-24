@@ -534,7 +534,7 @@ const STORY: Record<
       `“Wah warungmu kelihatan berkah nih! Ini ada rezeki ${rupiah(e.amount)} buat tambahan modal, diterima ya!”`,
     yes: "Terima rezeki!",
     no: "Nggak usah",
-    note: "Rezeki cuma-cuma dari Sultan yang mampir naik Alphard. Langsung masuk Kas warung!",
+    note: "Rezeki cuma-cuma dari Sultan yang mampir naik Toyib Alpa. Langsung masuk Kas warung!",
   },
 };
 

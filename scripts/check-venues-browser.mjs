@@ -103,9 +103,9 @@ try {
     );
     await page.getByRole("button", { name: "Mobil 16", exact: true }).click();
     assert.equal(await page.locator(".garasi-detail h3").textContent(), "Mobil 16");
-    const spider = list.getByRole("button", { name: "McLaren Spider", exact: true });
+    const spider = list.getByRole("button", { name: "Mak Lari Spider", exact: true });
     await spider.click();
-    assert.equal(await page.locator(".garasi-detail h3").textContent(), "McLaren Spider");
+    assert.equal(await page.locator(".garasi-detail h3").textContent(), "Mak Lari Spider");
     const label = spider.locator(".garasi-vehicle-name");
     assert(await label.evaluate((el) => el.scrollWidth <= el.clientWidth));
     const thumbnail = spider.locator("img");
@@ -762,7 +762,7 @@ try {
     assert(await next.isVisible());
     assert.equal(await page.locator(".workshop-model b").textContent(), "Velg bawaan");
     const rimReady = page.locator('[data-rim-status="ready"]');
-    await chooseWorkshop("BBS CI-R");
+    await chooseWorkshop("BBM CI-R");
     await rimReady.waitFor();
     await chooseWorkshop("Perunggu");
     await chooseWorkshop("Batal");
@@ -781,7 +781,7 @@ try {
     }
     const installed = index ? "work-crag-s1j" : "work-meister-l1";
     // Start with a different model to exercise reset on model changes.
-    await chooseWorkshop("Work VS-XX");
+    await chooseWorkshop("Wira Wiri VS-XX");
     await rimReady.waitFor();
     const installedName = models.find(({ id }) => id === installed).name;
     const selectedColor = page.locator(".wheel-colors [aria-pressed=true]");
@@ -864,7 +864,7 @@ try {
     );
     assert.equal(await page.locator(".workshop-model b").textContent(), installedName);
     const brakeKit = index ? "brembo" : "sport";
-    const kitName = index ? "Brembo" : "Sport";
+    const kitName = index ? "Bromo" : "Sport";
     await chooseWorkshop("Kuning");
     await chooseWorkshop(kitName);
     await rimReady.waitFor();
@@ -1028,7 +1028,7 @@ try {
     );
     await chooseWorkshop("Asli");
     await chooseWorkshop("Velg");
-    await chooseWorkshop("BBS CI-R");
+    await chooseWorkshop("BBM CI-R");
     console.log(
       "PASS workshop wheel preview, axle sizes, reset, caliper color, height, retry, save and cancel",
       width,
@@ -1120,7 +1120,7 @@ try {
   assert.equal(fortuneLoads.length, 1, "RX-7 starts loading Fortune before the Bodykit tab opens");
   await chooseWorkshop("Bodykit");
   await checkWorkshopHeader();
-  const fortune = page.getByRole("button", { name: /VeilSide Fortune/ });
+  const fortune = page.getByRole("button", { name: /Vila Said Fortuna/ });
   const card = await fortune.boundingBox();
   assert(card.height >= 44 && card.height <= 70, "compact, touchable Fortune row");
   await fortune.click();

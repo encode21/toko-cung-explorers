@@ -1,7 +1,6 @@
 import { Quaternion, type Object3D } from "three";
 
-/** Lowest point of the leather seat on horse-rider.glb at 0.4 scale. The
- * exported Passenger bone is 16 cm below this, inside the horse's back. */
+/** Lowest point of the leather seat on horse-rider.glb. art/world/horse.py scales to it. */
 export const SADDLE = 1.555;
 export const HORSE_URL = "/assets/bromo/horse-rider.glb";
 

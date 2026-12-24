@@ -48,16 +48,13 @@ function centreHeight(mesh, limit, reduce) {
 
 test("the rider's clothes touch the leather on the textured horse across rig sizes", async () => {
   const horse = (await load(HORSE_URL)).scene;
-  horse.scale.setScalar(0.4);
-  horse.rotation.y = -Math.PI / 2;
-  horse.position.set(0, 0.004, -0.024);
   horse.updateMatrixWorld(true);
-  const leather = centreHeight(
-    horse.getObjectByProperty("isSkinnedMesh", true),
-    -Infinity,
-    Math.max,
-  );
-  assert.ok(Math.abs(leather - SADDLE) < 0.01);
+  // The tack and the coat are separate parts of the same skin.
+  let leather = -Infinity;
+  horse.traverse((part) => {
+    if (part.isSkinnedMesh) leather = Math.max(leather, centreHeight(part, -Infinity, Math.max));
+  });
+  assert.ok(Math.abs(leather - SADDLE) < 0.01, "leather at " + leather);
   const asset = await load(EXPLORER_URL);
   const explorer = createExplorerRig(asset.scene, asset.animations);
   const base = await load("/assets/characters/base-avatar-v2.glb");

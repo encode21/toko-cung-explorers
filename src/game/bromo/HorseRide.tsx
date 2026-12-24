@@ -37,11 +37,11 @@ const legs = [
 ] as const;
 const STRIDE = 1.35;
 /** Slack lead, measured from the bridle so the other end follows the guide on slopes. */
-const hand = new Vector3(0.52, -0.93, 0.5);
+const hand = new Vector3(0.5, -0.75, 0.64);
 /** Where the rope is tied on the bridle. */
-const BRIDLE = new Vector3(0.05, 1.67, 1.4);
+const BRIDLE = new Vector3(0.07, 1.49, 1.26);
 const rope = new TubeGeometry(
-  new QuadraticBezierCurve3(new Vector3(), new Vector3(0.25, -0.85, 0.25), hand),
+  new QuadraticBezierCurve3(new Vector3(), new Vector3(0.25, -0.7, 0.3), hand),
   10,
   0.012,
   5,
@@ -137,14 +137,8 @@ export function Horse({ children }: { children?: ReactNode }) {
   });
   return (
     <group ref={root}>
-      {/* Nose to +z, saddle bone over the origin, hooves on y = 0. */}
-      <Model
-        url={HORSE_URL}
-        scale={0.4}
-        rotationY={-Math.PI / 2}
-        position={[0, 0.004, -0.024]}
-        groundAlign={false}
-      />
+      {/* Nose to +z, saddle over the origin, hooves on y = 0. */}
+      <Model url={HORSE_URL} groundAlign={false} />
       {children && (
         <group ref={seat} position-y={SADDLE}>
           {children}

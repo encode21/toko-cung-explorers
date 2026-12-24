@@ -131,10 +131,20 @@ Opsi `--toll` memeriksa kedua arah terowongan untuk sopir dan penumpang dengan l
 
 ### Jip
 
-Semua jip memakai model Jeep Wrangler Rubicon dari Vecarz (CC BY-NC-SA 4.0, **nonkomersial**; kredit di `public/assets/bromo/rubicon.txt`). `art/world/rubicon.py` membuat `rubicon.glb` dan `rubicon-wheel.glb` untuk jip sewa, serta `jeep.glb`, `jeep-far.glb` dan `jeep-wheel.glb` yang ringan untuk jip parkir dan konvoi. Atapnya dibuat `bromo.py`. Berkas `jeep*` dikompresi seperti aset Bromo lain, sedangkan `rubicon*` dengan:
+Semua jip memakai model Jeep Wrangler Rubicon 4xe dari geyges (Sketchfab Standard: boleh di dalam game, berkas modelnya tidak boleh dibagikan ulang; kredit di `public/assets/bromo/rubicon.txt`). Pintunya dilepas supaya pemain naik tanpa menunggu. `art/world/rubicon.py` membuat `rubicon.glb` dan `rubicon-wheel.glb` untuk jip sewa, serta `jeep.glb`, `jeep-far.glb` dan `jeep-wheel.glb` yang ringan untuk jip parkir dan konvoi. Atapnya dibuat `bromo.py`. Berkas `jeep*` dikompresi seperti aset Bromo lain, sedangkan `rubicon*` dengan:
 
 ```bash
-npx gltf-transform optimize in.glb out.glb --compress meshopt --simplify true --simplify-ratio 0.3 --simplify-error 0.0006 --texture-compress webp --texture-size 512 --palette false
+npx gltf-transform optimize in.glb out.glb --compress meshopt --simplify true --simplify-ratio 0.4 --simplify-error 0.0006 --texture-compress webp --texture-size 512 --palette false
+FROM=<folder hasil optimize> node art/vehicles/emblems/debrand.mjs bromo/rubicon   # emblem JIP dan RUBIK
+node --import tsx art/vehicles/thumbs/render.mjs bromo   # gambar sewa
+```
+
+### Kuda
+
+Kuda memakai Armored Horse dari naminoff (CC BY 4.0). Aslinya patung tanpa rangka dan ekor. `art/world/horse.py` menambah keduanya dan menyamakan tinggi pelana dengan `SADDLE` di `saddle.ts`. Kompres hasilnya dengan:
+
+```bash
+npx gltf-transform optimize in.glb public/assets/bromo/horse-rider.glb --compress meshopt --simplify false --texture-compress webp --texture-size 512 --palette false
 ```
 
 **Lalu lintas tol.** `toll-cars.ts` menjalankan mobil NPC dari arah Jakarta ke petak parkir Jemplang. Mobil mengikuti jam bersama untuk perjalanan masuk dan keluar pos. Kecepatan 72 km/jam di tol, 18 km/jam di Gerbang Tol Pakis, dan 40 km/jam di jalan gunung. `TollCars.tsx` hanya menggambar mobil terdekat (12, atau 6 di HP) dan menahannya bila ada pemain atau kendaraan di depan. Marka dan tekstur aspal dibuat di `shadeRoad()` (`sand-material.ts`). Uji gambar: `node scripts/check-bromo-scene.mjs tol-aspal mobil-tol mobil-gunung`.

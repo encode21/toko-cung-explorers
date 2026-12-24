@@ -66,7 +66,7 @@ export function LandingScreen() {
             <a href="https://tokocung.com/privacy-policy" target="_blank" rel="noopener noreferrer">
               Syarat &amp; Ketentuan serta Kebijakan Privasi
             </a>{" "}
-            Toko Cung.
+            Toko Cung. <Link to="/kredit">Kredit aset</Link>
           </p>
           <span id="entry-guest-details" className="sr-only">
             Tanpa akun. Progres tamu hilang dalam 24 jam.

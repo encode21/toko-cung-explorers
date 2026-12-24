@@ -41,7 +41,20 @@ function finish(group, name) {
   return result;
 }
 
-const bounds = (node) => new Box3().setFromObject(node, true);
+// Casting only: stuck-on badges stand a few millimetres proud of it.
+const bounds = (node) => {
+  node.updateWorldMatrix(true, true);
+  const box = new Box3();
+  node.traverse((part) => {
+    if (part.isMesh && !part.name.endsWith("emblem"))
+      box.union(
+        new Box3()
+          .setFromBufferAttribute(part.geometry.attributes.position)
+          .applyMatrix4(part.matrixWorld),
+      );
+  });
+  return box;
+};
 const options = RIMS.filter(({ id }) => id !== "stock");
 test("every catalog rim is centered, fits the shared axle and can be repainted", async () => {
   assert.equal(new Set(RIMS.map(({ id }) => id)).size, RIMS.length);

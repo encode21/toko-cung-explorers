@@ -462,7 +462,7 @@ export default function BromoScene() {
         x={-8452}
         z={-1844}
         yaw={2.18}
-        label={"Khusus jip & Ford Raptor\nMobil lain parkir di pos"}
+        label={"Khusus jip & Fulus Reptil\nMobil lain parkir di pos"}
       />
       {signed.map(([label, x, z]) => (
         <Sign key={label} x={signX(x, z)} z={z} label={label} />

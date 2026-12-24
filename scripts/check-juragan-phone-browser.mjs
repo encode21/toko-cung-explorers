@@ -84,8 +84,8 @@ try {
         },
         split: { workerPercent: 75, ownerPercent: 25, rentalDriverPercent: 50 },
         units: [
-          unit(1, "motor", "Vespa LX 125", { hiring: true, busy: true, worker: "Budi" }),
-          unit(2, "motor", "Vespa LX 125"),
+          unit(1, "motor", "Waspada LX 125", { hiring: true, busy: true, worker: "Budi" }),
+          unit(2, "motor", "Waspada LX 125"),
           unit(3, "boat", "Kapal Pukat Besar", { model: "besar", hiring: true }),
         ],
         vacancies: [

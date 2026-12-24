@@ -14,13 +14,13 @@ export type GearFinish = {
 export function helmetFinish(item: GearFinish) {
   switch (item.id) {
     case "retro-krem":
-      return { mark: "Arai", accent: "#dc3d28", stripe: "#183969", mirror: "#4399d2", fin: 0.022 };
+      return { mark: "Arang", accent: "#dc3d28", stripe: "#183969", mirror: "#4399d2", fin: 0.022 };
     case "merah-sporty":
-      return { mark: "AGV", accent: "#ff392c", stripe: ink, mirror: "#e66718", fin: 0.102 };
+      return { mark: "AGB", accent: "#ff392c", stripe: ink, mirror: "#e66718", fin: 0.102 };
     case "hitam-kaca":
-      return { mark: "KYT", accent: "#ffe600", stripe: "#495263", mirror: "#8488ed", fin: 0.076 };
+      return { mark: "KYK", accent: "#ffe600", stripe: "#495263", mirror: "#8488ed", fin: 0.076 };
     default:
-      return { mark: "KYT", accent: "#aaf22b", stripe: ink, mirror: "#19bbbd", fin: 0.064 };
+      return { mark: "KYK", accent: "#aaf22b", stripe: ink, mirror: "#19bbbd", fin: 0.064 };
   }
 }
 
@@ -99,7 +99,7 @@ export function helmetMap(item: GearFinish) {
       for (const offset of [-1024, 0, 1024]) {
         ctx.save();
         ctx.translate(offset, 0);
-        if (mark === "Arai") {
+        if (mark === "Arang") {
           for (const [w, color] of [
             [118, stripe],
             [84, pearl],
@@ -115,7 +115,7 @@ export function helmetMap(item: GearFinish) {
           polygon(ctx, stripe, 45, 0, 124, 0, 194, 210, 132, 221);
           polygon(ctx, accent, 137, 0, 172, 0, 203, 128, 181, 134);
           polygon(ctx, stripe, 0, 472, 384, 393, 512, 395, 512, 445, 0, 493);
-        } else if (mark === "AGV") {
+        } else if (mark === "AGB") {
           polygon(ctx, stripe, 0, 0, 80, 0, 167, 138, 286, 70, 113, 211);
           polygon(ctx, pearl, 125, 0, 168, 0, 171, 92);
           polygon(ctx, ink, 0, 476, 100, 356, 426, 154, 309, 306, 512, 229, 512, 448, 250, 489);
@@ -153,7 +153,7 @@ export function helmetMap(item: GearFinish) {
     }
     // Place the race number below the rear fin, clear of the forehead patch.
     const x = 256;
-    if (mark === "AGV") {
+    if (mark === "AGB") {
       polygon(ctx, ink, x - 63, 60, x + 63, 60, x + 46, 126, x, 150, x - 46, 126);
       polygon(ctx, pearl, x - 53, 68, x + 53, 68, x + 38, 119, x, 141, x - 38, 119);
       polygon(ctx, "#19915a", x - 53, 68, x - 20, 68, x - 20, 89, x - 47, 89);

@@ -326,18 +326,18 @@ function raptorDefinition(): VehicleDefinition {
 
 // Doorless Rubicon. The last two passengers sit on the cargo floor behind the rear bench.
 function rubiconDefinition(): VehicleDefinition {
-  const radius = 0.459;
+  const radius = 0.457;
   return {
     size: [2.2, 1.99, 5.4],
     roof: 1.95,
     collision: { half: [1.1, 0.885, 2.7], centerY: 1.105 },
     cabin: [-2.1, 0.95],
     wheels: [-1, 1].flatMap((side) => [
-      [side * 0.934, radius, -1.396] as Vec3,
-      [side * 0.934, radius, 1.914] as Vec3,
+      [side * 0.872, radius, -1.4015] as Vec3,
+      [side * 0.872, radius, 1.9184] as Vec3,
     ]),
     wheelRadius: radius,
-    headlights: { x: 0.53, y: 1.12, z: 2.36, round: true },
+    headlights: { x: 0.537, y: 1.1, z: 2.36, round: true },
     seats: [
       [0.2, 0.95],
       [-0.82, 0.95],

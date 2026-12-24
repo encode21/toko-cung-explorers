@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AppLoginRouteImport } from './routes/app-login'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AvatarSheetRouteImport } from './routes/avatar-sheet'
+import { Route as KreditRouteImport } from './routes/kredit'
 import { Route as AuthenticatedWorldRouteImport } from './routes/_authenticated/world'
 import { Route as DevAvatarRouteImport } from './routes/dev.avatar'
 import { Route as DevShareCardRouteImport } from './routes/dev.share-card'
@@ -42,6 +43,11 @@ const AvatarSheetRoute = AvatarSheetRouteImport.update({
   path: '/avatar-sheet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KreditRoute = KreditRouteImport.update({
+  id: '/kredit',
+  path: '/kredit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedWorldRoute = AuthenticatedWorldRouteImport.update({
   id: '/world',
   path: '/world',
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
   '/avatar-sheet': typeof AvatarSheetRoute
+  '/kredit': typeof KreditRoute
   '/world': typeof AuthenticatedWorldRoute
   '/dev/avatar': typeof DevAvatarRoute
   '/dev/share-card': typeof DevShareCardRoute
@@ -72,6 +79,7 @@ export interface FileRoutesByTo {
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
   '/avatar-sheet': typeof AvatarSheetRoute
+  '/kredit': typeof KreditRoute
   '/world': typeof AuthenticatedWorldRoute
   '/dev/avatar': typeof DevAvatarRoute
   '/dev/share-card': typeof DevShareCardRoute
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   '/app-login': typeof AppLoginRoute
   '/auth': typeof AuthRoute
   '/avatar-sheet': typeof AvatarSheetRoute
+  '/kredit': typeof KreditRoute
   '/_authenticated/world': typeof AuthenticatedWorldRoute
   '/dev/avatar': typeof DevAvatarRoute
   '/dev/share-card': typeof DevShareCardRoute
@@ -94,6 +103,7 @@ export interface FileRouteTypes {
     | '/app-login'
     | '/auth'
     | '/avatar-sheet'
+    | '/kredit'
     | '/world'
     | '/dev/avatar'
     | '/dev/share-card'
@@ -103,6 +113,7 @@ export interface FileRouteTypes {
     | '/app-login'
     | '/auth'
     | '/avatar-sheet'
+    | '/kredit'
     | '/world'
     | '/dev/avatar'
     | '/dev/share-card'
@@ -113,6 +124,7 @@ export interface FileRouteTypes {
     | '/app-login'
     | '/auth'
     | '/avatar-sheet'
+    | '/kredit'
     | '/_authenticated/world'
     | '/dev/avatar'
     | '/dev/share-card'
@@ -124,6 +136,7 @@ export interface RootRouteChildren {
   AppLoginRoute: typeof AppLoginRoute
   AuthRoute: typeof AuthRoute
   AvatarSheetRoute: typeof AvatarSheetRoute
+  KreditRoute: typeof KreditRoute
   DevAvatarRoute: typeof DevAvatarRoute
   DevShareCardRoute: typeof DevShareCardRoute
 }
@@ -163,6 +176,13 @@ declare module '@tanstack/react-router' {
       path: '/avatar-sheet'
       fullPath: '/avatar-sheet'
       preLoaderRoute: typeof AvatarSheetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kredit': {
+      id: '/kredit'
+      path: '/kredit'
+      fullPath: '/kredit'
+      preLoaderRoute: typeof KreditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/world': {
@@ -206,6 +226,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppLoginRoute: AppLoginRoute,
   AuthRoute: AuthRoute,
   AvatarSheetRoute: AvatarSheetRoute,
+  KreditRoute: KreditRoute,
   DevAvatarRoute: DevAvatarRoute,
   DevShareCardRoute: DevShareCardRoute,
 }

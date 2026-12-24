@@ -39,7 +39,7 @@ test("racing gear keeps existing purchases and prices, with a thumbnail for each
   assert.ok(config.helmets.every((h) => h.shape === "full"));
   assert.deepEqual(
     new Set(config.helmets.map((h) => helmetFinish(h).mark)),
-    new Set(["KYT", "AGV", "Arai"]),
+    new Set(["KYK", "AGB", "Arang"]),
   );
   assert.equal(config.jackets.filter(motocross).length, 2);
   for (const kind of ["helmet", "jacket"])

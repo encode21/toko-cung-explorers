@@ -113,7 +113,7 @@ export function VehicleHud({ touch }: { touch: boolean }) {
                     : boundaryWarning === "closed"
                       ? v.model === "bromo-jeep"
                         ? "Jip sewaan hanya sampai Pos Jemplang"
-                        : "Jalur khusus jip & Ford Raptor"
+                        : "Jalur khusus jip & Fulus Reptil"
                       : inBromo(pose.x, pose.z)
                         ? "Tepi jalur · Kembali ke jalan"
                         : "Batas area kendaraan · Putar balik"}

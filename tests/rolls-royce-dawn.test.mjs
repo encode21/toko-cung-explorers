@@ -95,7 +95,7 @@ test("one Dawn display honours the Imperial showroom ID, price and existing owne
   assert.equal(current()[0].item, undefined);
   const display = SHOWROOM_EXHIBITS.find((e) => e.model === model);
   assert.equal(display.kind, "showroom");
-  assert.equal(display.name, "Rolls-Royce Dawn 2016");
+  assert.equal(display.name, "Rol Rambut Don 2016");
   quote.catalog.showroom.push({ id: model, price: 4000000 });
   assert.equal(current()[0].item.price, 4000000);
   assert.equal(current()[0].owned, false);

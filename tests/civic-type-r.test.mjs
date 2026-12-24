@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { Box3, Vector3 } from "three";
+import { Box3, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { CAR_ASSETS, CIVIC_LITE, makeCar } from "../src/game/assets/cars/car.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 
 const spec = VEHICLE_DEFINITIONS.sedan;
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const loader = new GLTFLoader()
+  .setMeshoptDecoder(MeshoptDecoder)
+  .register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
 const center = (obj) => new Box3().setFromObject(obj, true).getCenter(new Vector3());
 
 for (const url of [CAR_ASSETS.sedan, CIVIC_LITE]) {
@@ -29,9 +31,9 @@ for (const url of [CAR_ASSETS.sedan, CIVIC_LITE]) {
       draws++;
       triangles += mesh.geometry.index.count / 3;
     });
-    assert(draws <= 42);
+    assert(draws <= 46); // Four wheel caps and the badges.
     if (url === CIVIC_LITE) assert(triangles < 180000);
-    else assert.equal(triangles, 961097); // All original faces except exact duplicates.
+    else assert.equal(triangles, 937041); // All original faces except exact duplicates and the lettering.
   });
 
   test(url + " aligns four wheels and opens each passenger's own door", () => {

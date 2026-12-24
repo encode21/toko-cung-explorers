@@ -166,8 +166,8 @@ export function BromoMap({ current }: { current: string }) {
       footer={
         <div className="region-foot">
           <p>
-            Ford F-150 Raptor pribadi bisa langsung ke Lautan Pasir dan Penanjakan tanpa sewa. Mobil
-            lain parkir di Jemplang untuk berganti jip. Dari parkiran kawah, lanjut jalan kaki.
+            Fulus Reptil pribadi bisa langsung ke Lautan Pasir dan Penanjakan tanpa sewa. Mobil lain
+            parkir di Jemplang untuk berganti jip. Dari parkiran kawah, lanjut jalan kaki.
           </p>
 
           <a href="/assets/bromo/LICENSE.md" target="_blank" rel="noreferrer">

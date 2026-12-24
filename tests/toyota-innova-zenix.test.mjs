@@ -44,7 +44,20 @@ for (const lowQuality of [false, true]) {
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     "",
   );
-  const bounds = (object) => new Box3().setFromObject(object, true);
+  // Casting only: stuck-on badges stand a few millimetres proud of it.
+  const bounds = (object) => {
+    object.updateWorldMatrix(true, true);
+    const box = new Box3();
+    object.traverse((part) => {
+      if (part.isMesh && !part.name.endsWith("emblem"))
+        box.union(
+          new Box3()
+            .setFromBufferAttribute(part.geometry.attributes.position)
+            .applyMatrix4(part.matrixWorld),
+        );
+    });
+    return box;
+  };
 
   test(path + " keeps the factory paint and aligns all four tyres and door openings", () => {
     const car = makeCar(scene, model, stock);

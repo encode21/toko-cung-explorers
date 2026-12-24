@@ -221,7 +221,7 @@ function CheckpointPicker({ room }: { room: string }) {
               void returnToSpawn();
             }}
           >
-            <CarFront size={18} aria-hidden /> Di samping {raptor ? "Raptor" : "jip"}
+            <CarFront size={18} aria-hidden /> Di samping {raptor ? "Reptil" : "jip"}
           </GameButton>
         )}
         {!passed ? (
@@ -494,7 +494,7 @@ function BromoRental({ room }: { room: string }) {
         : "Jip Bromo";
   const location =
     here && ride?.model === "cung-raptor" && ride.personal
-      ? "Raptor • Lanjut tanpa sewa"
+      ? "Reptil • Lanjut tanpa sewa"
       : pos[2] > 2380
         ? "Tol • Malang"
         : target[0];
@@ -749,7 +749,9 @@ function BromoRental({ room }: { room: string }) {
               </div>
             ))}
           </div>
-          <p>Jalur pasir khusus jip dan Ford Raptor. Tetap di lajur kiri, jip wisata juga lewat.</p>
+          <p>
+            Jalur pasir khusus jip dan Fulus Reptil. Tetap di lajur kiri, jip wisata juga lewat.
+          </p>
           <GameButton onClick={home}>
             <House size={18} aria-hidden /> Pulang ke Jakarta
           </GameButton>
@@ -888,7 +890,7 @@ function BromoRental({ room }: { room: string }) {
                           alt=""
                         />
                         <div>
-                          <h3>Rubicon {rental(jeep.color).name}</h3>
+                          <h3>Jip {rental(jeep.color).name}</h3>
                           <p>
                             {distanceLabel(Math.hypot(jeep.pose.x - pos[0], jeep.pose.z - pos[2]))}{" "}
                             dari sini · {parked ? "Di Pos Jemplang" : "Lihat di peta"}

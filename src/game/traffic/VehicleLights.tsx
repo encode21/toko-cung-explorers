@@ -220,7 +220,7 @@ export function VehicleLights({
               <circleGeometry args={[0.12, 24]} />
               <primitive attach="material" object={front} />
             </mesh>
-            <mesh position={[side * 0.845, 1.1 - y, -2.28 - z]}>
+            <mesh position={[side * 0.845, 1.144 - y, -2.13 - z]}>
               <boxGeometry args={[0.11, 0.17, 0.13]} />
               <primitive attach="material" object={rear} />
             </mesh>

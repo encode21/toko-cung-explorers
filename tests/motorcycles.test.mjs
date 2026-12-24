@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Box3 } from "three";
+import { Box3, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import {
@@ -107,7 +107,9 @@ for (const model of ["sport-bike", "cung-eclipse"]) {
   test(`${model} keeps paint, working lenses and original wheels grounded on both LODs`, async () => {
     assert(hasIntegratedBikeWheels(model));
     assert.notEqual(motorcycleAsset(model, false), motorcycleAsset(model, true));
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const loader = new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
     const def = VEHICLE_DEFINITIONS[model];
     assert.equal(def.seats.length, 2);
     for (const lite of [false, true]) {

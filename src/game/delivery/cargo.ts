@@ -42,7 +42,7 @@ export function cargoVehicle(): Cargo | null {
   const riding = ownVehicle()?.id === ride.id;
   const [x, , z] = useGame.getState().playerPos;
   const { boxes } = selfLoad(delivery);
-  const name = fleet.type === "truk" ? "truk" : ride.model === "pickup" ? "pickup" : "Viar";
+  const name = fleet.type === "truk" ? "truk" : ride.model === "pickup" ? "pickup" : "Viral";
   let blocked: string | undefined;
   if (!inUse(fleet) && fleet.status === "BROKEN") blocked = `Perbaiki ${name} dulu di Pesan antar`;
   else if (!inUse(fleet) && fleet.status === "BUSY") blocked = `Kurir sedang memakai ${name}`;

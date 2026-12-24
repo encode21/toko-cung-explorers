@@ -14,8 +14,8 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: "textureSlots", loadTexture: async () => new Texture() }));
 
 for (const [model, name, price, doors] of [
-  ["cung-taycan", "Taycan", 3250000, [0, 1, 2, 3]],
-  ["cung-mini", "Cooper S Facelift", 1850000, [0, 1, 0, 1]],
+  ["cung-taycan", "Poros Tekan", 3250000, [0, 1, 2, 3]],
+  ["cung-mini", "Minim Kuper S", 1850000, [0, 1, 0, 1]],
 ]) {
   test(name + " needs a server offer and enters the garage only when owned", () => {
     const quote = { catalog: { showroom: [], car: [], paint: [] }, garasi: { owned: [] } };
