@@ -22,6 +22,20 @@ test("a greeting wraps at words and never runs off the card", () => {
   assert.ok(long[1].endsWith("…") && long.every((l) => l.length <= 10));
 });
 
+test("a three-sentence greeting fits the card without being cut", () => {
+  // Plus Jakarta Sans at weight 800 averages a little over half its size per letter.
+  const at = (px) => (t) => t.length * px * 0.56;
+  const text =
+    "Selamat Natal untuk keluarga CNG yang merayakan. Semoga damai Natal selalu menyertai. Salam hangat dari Toko Cung World!";
+  const { size, lines: fitted } = card.fitGreeting(at, text);
+  assert.equal(fitted.length, 3);
+  assert.equal([...fitted].join(" "), text);
+  assert.ok(size < 42);
+  assert.equal(card.fitGreeting(at, card.CARD_MESSAGES[0]).size, 42);
+  const longest = "Semoga damai ".repeat(20).slice(0, card.CARD_MESSAGE_MAX).trim();
+  assert.ok(![...card.fitGreeting(at, longest).lines].at(-1).endsWith("…"));
+});
+
 test("the card is offered from December until Epiphany", () => {
   const on = (m, d) => card.christmasSeason(new Date(2026, m - 1, d));
   assert.ok(on(12, 1) && on(12, 25) && on(1, 6));

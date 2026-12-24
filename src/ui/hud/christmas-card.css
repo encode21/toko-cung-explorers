@@ -9,6 +9,9 @@
   flex: 0 0 clamp(210px, 32%, 300px);
   flex-direction: column;
   gap: 10px;
+  /* Room for the focus ring, which the scroll area would clip. */
+  margin: -4px;
+  padding: 4px;
   overflow-y: auto;
 }
 .christmas-card-form [role="group"] {
@@ -50,7 +53,16 @@
   resize: none;
   user-select: text;
 }
+@media (min-height: 500px) {
+  .christmas-card-form textarea {
+    min-height: 124px;
+  }
+}
 .christmas-card-form .share-card-actions {
+  /* Short phones scroll the greetings; the buttons stay in reach. */
+  position: sticky;
+  bottom: -4px;
   margin-top: auto;
+  background: #fbf4e9;
   justify-content: flex-end;
 }

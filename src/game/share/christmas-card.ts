@@ -6,7 +6,7 @@ const H = 900;
 const FONT = "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif";
 /** Photo window inside the frame. */
 const PHOTO = { x: 44, y: 44, w: W - 88, h: 634 };
-export const CARD_MESSAGE_MAX = 90;
+export const CARD_MESSAGE_MAX = 140;
 export const CARD_MESSAGES = [
   "Selamat Natal! Semoga damai dan sukacita selalu menyertaimu.",
   "Selamat Natal dan Tahun Baru! Semoga rezekimu makin lancar.",
@@ -54,6 +54,18 @@ export function wrapText(
     out[lines - 1] = last + "…";
   }
   return out;
+}
+
+/** Short greetings stay large; longer ones shrink onto three lines before anything is cut. */
+export function fitGreeting(measureAt: (px: number) => (text: string) => number, text: string) {
+  for (const [size, max] of [
+    [42, 2],
+    [36, 3],
+  ] as const) {
+    const lines = wrapText(measureAt(size), text, 960, max + 1);
+    if (lines.length <= max) return { size, lines };
+  }
+  return { size: 32, lines: wrapText(measureAt(32), text, 960, 3) };
 }
 
 function snowflake(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -166,14 +178,17 @@ export function drawChristmasCard(
 
   ctx.textAlign = "left";
   ctx.fillStyle = "#6b4a33";
-  ctx.font = font(42, 800);
-  const lines = wrapText((t) => ctx.measureText(t).width, message, 960, 2);
-  const top = lines.length > 1 ? 746 : 772;
-  lines.forEach((line, i) => ctx.fillText(line, 72, top + i * 52));
+  const { size, lines } = fitGreeting((px) => {
+    ctx.font = font(px, 800);
+    return (t) => ctx.measureText(t).width;
+  }, message);
+  ctx.font = font(size, 800);
+  const top = { 1: 772, 2: 746 }[lines.length] ?? 726;
+  lines.forEach((line, i) => ctx.fillText(line, 72, top + i * (size + 8)));
   ctx.fillStyle = "#8b7665";
   ctx.font = font(28);
   const [name = ""] = wrapText((t) => ctx.measureText(t).width, `Dari ${from}`, 960, 1);
-  ctx.fillText(name, 72, 848);
+  ctx.fillText(name, 72, 852);
 
   ctx.fillStyle = "#d5332f";
   ctx.beginPath();
