@@ -13,6 +13,10 @@ Kartu Natal juga bisa dibuat dari Kamera di handphone. Ambil foto, lalu pilih Ka
 
 - Game-New: Foto saat berpindah tempat kini mengikuti tujuanmu, dari gang kampung sampai Bromo.
 
+### Seragam polisi
+
+- Game-New: Polisi kini memakai kemeja cokelat, rompi pantul bertuliskan POLISI, dan topi putih.
+
 ## 24 Desember 2026
 
 ### Salju di Jakarta dan kampung

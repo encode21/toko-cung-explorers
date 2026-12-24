@@ -62,8 +62,9 @@ export function ExplorerAvatar({
     rig.apply(avatar?.explorer ?? DEFAULT_EXPLORER, silhouette, {
       hair: avatar?.hair ?? "short",
       expression: avatar?.expression ?? "smile",
+      ...(avatar?.uniform && { uniform: avatar.uniform }),
     });
-  }, [rig, avatar?.explorer, avatar?.hair, avatar?.expression, silhouette]);
+  }, [rig, avatar?.explorer, avatar?.hair, avatar?.expression, avatar?.uniform, silhouette]);
   useLayoutEffect(
     () => attachMountainOutfit(rig.scene, mountainOutfit, true),
     [rig, mountainOutfit],

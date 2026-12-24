@@ -64,7 +64,7 @@ function bake(id, look) {
       faces,
       vertices,
       3,
-      Math.max(36, Math.floor(faces.length * 0.018) * 3),
+      Math.min(faces.length, Math.max(36, Math.floor(faces.length * 0.018) * 3)),
       0.12,
       ["Permissive"],
     );

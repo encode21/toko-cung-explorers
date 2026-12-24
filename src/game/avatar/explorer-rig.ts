@@ -3,6 +3,7 @@ import { createDrinkCup } from "./drink-cup.ts";
 import { applyHairColor } from "./hair-motion.ts";
 import { createWardrobeEffects } from "./wardrobe-effects.ts";
 import { createExplorerLook } from "./explorer-look.ts";
+import { createPoliceUniform } from "./police-uniform.ts";
 import { buildWardrobe } from "./wardrobe-meshes.ts";
 import { CROWN_HATS, WARDROBE } from "../../identity/wardrobe.ts";
 import * as T from "three";
@@ -257,10 +258,11 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   const actions = new Map(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
   const effects = createWardrobeEffects(scene);
   let wings: T.Object3D | undefined;
+  let police: ReturnType<typeof createPoliceUniform> = null;
   function apply(
     raw: ExplorerAppearance,
     silhouette = false,
-    identity?: Pick<AvatarConfig, "hair" | "expression">,
+    identity?: Pick<AvatarConfig, "hair" | "expression" | "uniform">,
   ) {
     const config = normalizeExplorer(raw);
     if (legacyCuts) {
@@ -316,6 +318,9 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
         item.visible = item.name === config[slot];
       });
     }
+    const uniformed = identity?.uniform === "police";
+    if (uniformed) police ??= createPoliceUniform(scene);
+    police?.show(uniformed);
     const back = scene.getObjectByName("Socket_back")?.getObjectByName(config.back);
     wings = WARDROBE.some((item) => item.wing && item.id === config.back) ? back : undefined;
     effects.apply(back, config, silhouette);
@@ -338,6 +343,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
     },
     dispose() {
       effects.dispose();
+      police?.dispose();
       // The component releases mixer bindings after dropping its cached action references.
       mixer.stopAllAction();
       materials.forEach((m) => m.dispose());

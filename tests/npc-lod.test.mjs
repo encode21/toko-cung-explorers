@@ -33,6 +33,13 @@ test("explorer twin keeps colours and skips mascots", () => {
   assert.equal(npcExplorerLook("npc-courier").explorer.headwear, "baseball-cap");
 });
 
+test("only the officer wears the police uniform, and players cannot save it", async () => {
+  const { normalizeAvatar } = await import("../src/identity/avatar.ts");
+  const uniformed = Object.keys(NPC_AVATARS).filter((id) => NPC_AVATARS[id].uniform);
+  assert.deepEqual(uniformed, ["npc-polisi"]);
+  assert.equal(normalizeAvatar(NPC_AVATARS["npc-polisi"]).uniform, undefined);
+});
+
 test("each Explorer NPC has one low-poly skinned draw with the same animation skeleton", async () => {
   const { readFile } = await import("node:fs/promises");
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");

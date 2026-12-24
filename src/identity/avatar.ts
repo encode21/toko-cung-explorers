@@ -21,6 +21,8 @@ export type Accessory = "none" | "glasses" | "headset" | "scarf";
 export interface AvatarConfig {
   /** NPC-only detailing; never accepted from saved player appearance. */
   mascot?: "ko-asu" | "koko-cung";
+  /** NPC-only, like `mascot`. */
+  uniform?: "police";
   explorer?: ExplorerAppearance;
   equipped?: EquippedCosmetics;
   hair: HairStyle;

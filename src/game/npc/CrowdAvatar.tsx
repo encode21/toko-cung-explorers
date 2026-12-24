@@ -15,7 +15,7 @@ import type { AvatarV2Props } from "@/game/avatar/BaseAvatarV2";
 import { EXPLORER_SCALE } from "@/game/avatar/explorer-rig";
 import { avatarSurfaceY } from "@/game/avatar/grounding";
 
-const URL = "/assets/characters/crowd.glb?v=bayu";
+const URL = "/assets/characters/crowd.glb?v=polisi";
 useGLTF.preload(URL);
 
 // One skinned draw per preset. Only the bones and mixer belong to this actor.
