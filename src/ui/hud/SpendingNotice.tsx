@@ -21,6 +21,13 @@ export function SpendingNotice() {
   return (
     <div role="status" aria-atomic="true" className="spending-notice">
       <KasMoneyIcon />
+      {payment.fine && (
+        <div className="spending-bills" aria-hidden>
+          <KasMoneyIcon />
+          <KasMoneyIcon />
+          <KasMoneyIcon />
+        </div>
+      )}
       <div>
         <div className="spending-reason">{payment.reason ?? "Pengeluaran"}</div>
         {payment.wallet === "cash" ? "Kas usaha" : "Tabungan"}

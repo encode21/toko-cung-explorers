@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   contactMotion,
+  crashExchange,
+  pushRide,
   crashTimeScale,
   dentAt,
   damageStage,
@@ -212,4 +214,24 @@ test("only a confirmed repair clears a personal dent, including after a differen
   assert.deepEqual(useDents.getState()["ride-new"], parked.damage);
   syncDamage([{ id: "new", repairedAt: 1001 }]);
   assert.equal(useDents.getState()["ride-new"], undefined);
+});
+
+test("a struck car takes its share of the blow and heavier cars move less", () => {
+  const half = [0.9, 0.7, 2.2];
+  const normal = { x: 0, z: -1 }; // Out of the struck car, towards the one behind it.
+  const rear = crashExchange(10, normal, half, half);
+  const a = { x: 0, y: 0, z: 0, yaw: 0, speed: 20 },
+    b = { ...a, speed: 10 };
+  assert.ok(Math.hypot(...Object.values(pushRide(a, rear.self, 70))) < 1e-9);
+  pushRide(b, rear.struck, 70);
+  assert.ok(Math.abs(a.speed - 14) < 1e-9 && Math.abs(b.speed - 16) < 1e-9);
+  const bike = crashExchange(10, normal, [0.4, 0.6, 1], half);
+  assert.ok(bike.struck.z < 3 && -bike.self.z > 9);
+  // A side hit slides the car without changing its speedometer.
+  const side = { ...b, yaw: Math.PI / 2, speed: 5 };
+  const slide = pushRide(side, { x: 0, z: 6 }, 70);
+  assert.ok(Math.abs(side.speed - 5) < 1e-9 && Math.abs(slide.z - 6) < 1e-9);
+  // The server rejects anything below -4 m/s or above the model's limit.
+  assert.equal((pushRide(b, { x: 0, z: -90 }, 70), b.speed), -4);
+  assert.equal((pushRide(b, { x: 0, z: 900 }, 70), b.speed), 70);
 });

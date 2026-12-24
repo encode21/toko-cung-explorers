@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { JOURNAL_LABEL } from "../game/warung/journal.ts";
 
-type Spending = { amount: number; wallet: "cash" | "savings"; reason?: string };
+type Spending = { amount: number; wallet: "cash" | "savings"; reason?: string; fine?: boolean };
 export const useSpending = create<{ pending: Spending[] }>(() => ({ pending: [] }));
 
 // Receipts only. Opening a panel or refreshing an older balance must never look like a payment.

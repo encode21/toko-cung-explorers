@@ -10,20 +10,8 @@ import { checkpointOpen } from "./police";
 import { CHECKPOINT_WAGON } from "./patrol-car";
 import { SIDEWALK_Y } from "../world/jakarta";
 import { ASPHALT_Y } from "../world/semanggi-mesh";
-import { Passers, type Passer } from "../npc/Passers";
+import { RaziaOfficer } from "./PoliceOfficers";
 
-const officer: Passer[] = [
-  {
-    id: "police-check",
-    avatar: "npc-polisi",
-    street: true,
-    from: [-151.1, -669],
-    to: [-151.1, -669],
-    speed: 0,
-    offset: 0,
-    yaw: -2.3,
-  },
-];
 export function PoliceCheckpoint() {
   const [show, setShow] = useState(false);
   const check = useRef(0);
@@ -38,7 +26,7 @@ export function PoliceCheckpoint() {
   if (!show) return null;
   return (
     <group name="Razia Semanggi">
-      <Passers passers={officer} distance={86} />
+      <RaziaOfficer />
       <RigidBody
         type="fixed"
         colliders={false}
@@ -50,7 +38,7 @@ export function PoliceCheckpoint() {
       <Plang
         mode="post"
         text="RAZIA POLISI"
-        sub="BERHENTI  3 DETIK"
+        sub="BERHENTI  SIAPKAN SURAT"
         size={0.32}
         board="#153e79"
         position={[-149, 0, -695]}

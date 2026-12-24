@@ -1,5 +1,6 @@
 import type { Pilot } from "@/game/mountain/flights";
 import { inBromo } from "@/game/bromo/model";
+import { canTow, towToPost } from "@/game/bromo/tow";
 import { vehiclePerformance } from "@/game/vehicles/performance";
 import { VEHICLE_DEFINITIONS } from "@/game/vehicles/definitions";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +14,7 @@ import {
   KeyRound,
   Megaphone,
   SwitchCamera,
+  Truck,
 } from "lucide-react";
 import { useMobility } from "@/game/mobility/store";
 import { useCarControls } from "@/game/vehicles/car-controls";
@@ -96,39 +98,31 @@ export function VehicleHud({ touch }: { touch: boolean }) {
       {canInvite && (
         <InvitePassenger vehicle={v} busy={state.busy} vehicles={vehicles} roster={roster} />
       )}
-      {ownDriver && (ojekOrder || boundaryWarning) && (
+      {ownDriver && boundaryWarning && (
         <div className="mobility-hud vehicle-hud" data-hud-control>
           <div className="mobility-card" role="status">
-            {ojekOrder && (
-              <>
-                <Car size={18} aria-hidden />
-                <span>Ojol · antar ke {ojekOrder.dropoff.name}</span>
-              </>
-            )}
-            {boundaryWarning && (
-              <div className="vehicle-boundary-warning" role="status">
-                <strong>
-                  {boundaryWarning === "water"
-                    ? "Awas, tepi air di depan"
-                    : boundaryWarning === "closed"
-                      ? v.model === "bromo-jeep"
-                        ? "Jip sewaan hanya sampai Pos Jemplang"
-                        : "Jalur khusus jip & Fulus Reptil"
-                      : inBromo(pose.x, pose.z)
-                        ? "Tepi jalur · Kembali ke jalan"
-                        : "Batas area kendaraan · Putar balik"}
-                </strong>
-                {boundaryWarning === "closed" && (
-                  <span className="vehicle-boundary-reason">
-                    {v.model === "bromo-jeep"
-                      ? "Parkir di pos untuk mengakhiri sewa, lalu lanjut dengan mobilmu."
-                      : "Mobil ini tidak bisa lewat. Parkir di Pos Jemplang, lalu sewa jip."}
-                  </span>
-                )}
-                <span className="vehicle-boundary-keyboard">Tekan S untuk mundur, lalu belok.</span>
-                <span className="vehicle-boundary-touch">Tahan rem untuk mundur, lalu belok.</span>
-              </div>
-            )}
+            <div className="vehicle-boundary-warning" role="status">
+              <strong>
+                {boundaryWarning === "water"
+                  ? "Awas, tepi air di depan"
+                  : boundaryWarning === "closed"
+                    ? v.model === "bromo-jeep"
+                      ? "Jip sewaan hanya sampai Pos Jemplang"
+                      : "Jalur khusus jip & Fulus Reptil"
+                    : inBromo(pose.x, pose.z)
+                      ? "Tepi jalur · Kembali ke jalan"
+                      : "Batas area kendaraan · Putar balik"}
+              </strong>
+              {boundaryWarning === "closed" && (
+                <span className="vehicle-boundary-reason">
+                  {v.model === "bromo-jeep"
+                    ? "Parkir di pos untuk mengakhiri sewa, lalu lanjut dengan mobilmu."
+                    : "Mobil ini tidak bisa lewat. Parkir di Pos Jemplang, lalu sewa jip."}
+                </span>
+              )}
+              <span className="vehicle-boundary-keyboard">Tekan S untuk mundur, lalu belok.</span>
+              <span className="vehicle-boundary-touch">Tahan rem untuk mundur, lalu belok.</span>
+            </div>
           </div>
         </div>
       )}
@@ -158,6 +152,8 @@ function VehicleDriveControls({
     : bike
       ? "Kamera pengendara (V)"
       : "Kamera kabin (V)";
+  const stranded = useVehicleInput((s) => !!s.boundaryWarning);
+  const tow = driver && canTow(vehicle, stranded);
   const running = useCarControls((s) => s.vehicleId === vehicle.id);
   const submitting = useContextActionState((s) => s.busy);
   const boostUntil = useVehicleInput((s) => (s.boostVehicleId === vehicle.id ? s.boostUntil : 0));
@@ -236,6 +232,12 @@ function VehicleDriveControls({
             <Keyboard aria-hidden />
             Kontrol
           </button>
+          {tow && (
+            <button type="button" className="vehicle-shortcut" onClick={() => towToPost(vehicle)}>
+              <Truck aria-hidden />
+              Derek
+            </button>
+          )}
           <TalkButton className="vehicle-shortcut" label />
         </div>
         {gauge}
@@ -295,6 +297,17 @@ function VehicleDriveControls({
           >
             <Megaphone aria-hidden />
           </button>
+          {tow && (
+            <button
+              type="button"
+              className="vehicle-drive-action vehicle-tool"
+              aria-label="Derek ke Pos Jemplang"
+              title="Derek ke Pos Jemplang"
+              onClick={() => towToPost(vehicle)}
+            >
+              <Truck aria-hidden />
+            </button>
+          )}
           <TalkButton className="vehicle-drive-action vehicle-tool" />
         </div>
       )}

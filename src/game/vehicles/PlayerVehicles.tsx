@@ -31,12 +31,14 @@ import { Quaternion, type Group } from "three";
 import { bikeFall, bikeLandings, fallenBikeRoll, THROW_SPEED } from "./bike-fall";
 import {
   contactMotion,
+  crashExchange,
   crashTimeScale,
   dentAt,
   HARD_IMPACT,
   MIN_IMPACT,
   pedestrianImpulse,
   protectedPower,
+  pushRide,
   scrapePower,
 } from "./collision";
 import { NitroTrails } from "./NitroTrails";
@@ -86,6 +88,7 @@ import {
   rideCrash,
   startBikeFall,
   rideJolt,
+  shoves,
   cancelVehicleBoost,
   useVehicleInput,
   vehicleExits,
@@ -116,7 +119,7 @@ import {
 } from "../audio/ride-engine-params";
 import { homeBay, inBay } from "@/game/garasi/home-bay";
 import { findSummonYaw, summonSpace } from "./summon";
-import { vehiclePerformance } from "./performance";
+import { rideSpeedLimit, vehiclePerformance } from "./performance";
 import { TireEffects } from "./TireEffects";
 
 /** +Z is forward. Sample both axles so the car also tilts correctly when reversing or stopped. */
@@ -214,6 +217,8 @@ function ParkedVehicle({
   const scrapeAt = useRef(-Infinity);
   const patrolAt = useRef(-Infinity);
   const crashBrakeUntil = useRef(0);
+  /** Sideways velocity after a crash with another player. */
+  const slide = useRef({ x: 0, z: 0 });
   const recoilAt = useRef(-Infinity);
   const hops = useRef<Hop>({ vy: 0, air: 0 });
   const airPitch = useRef(0);
@@ -383,6 +388,11 @@ function ParkedVehicle({
       throttle = stopping || !engineOn ? 0 : input.throttle;
       if (nos && throttle >= 0) nitro = Math.min(1, boostLeft / 180);
       const flying = explorer && hops.current.air > 0;
+      const shove = shoves.get(v.id);
+      if (shove) {
+        shoves.delete(v.id);
+        if (!transitioning) slide.current = pushRide(p, shove, rideSpeedLimit(v.model));
+      }
       const next = advanceRide(
         p,
         {
@@ -401,7 +411,12 @@ function ParkedVehicle({
         next.x = p.x + Math.sin(p.yaw) * p.speed * dt;
         next.z = p.z + Math.cos(p.yaw) * p.speed * dt;
       }
+      next.x += slide.current.x * dt;
+      next.z += slide.current.z * dt;
+      const grip = Math.exp(-4 * dt);
+      slide.current = { x: slide.current.x * grip, z: slide.current.z * grip };
       if (transitioning) {
+        slide.current = { x: 0, z: 0 };
         next.x = p.x;
         next.z = p.z;
         next.speed = 0;
@@ -513,6 +528,7 @@ function ParkedVehicle({
         !blocked && !leavesDeck ? roadsideHit(p, dx, dz, distance, bounds.half) : null;
       const obstacle = contact && (!hit || contact.distance <= hit.time_of_impact) ? contact : null;
       if (obstacle || hit || blocked || leavesDeck) {
+        slide.current = { x: 0, z: 0 };
         const speed = Math.abs(p.speed);
         const data = hit?.collider.parent()?.userData as
           { npcId?: string; rideId?: string; trafficId?: string } | undefined;
@@ -527,6 +543,19 @@ function ParkedVehicle({
           };
         const motion = contactMotion(p, hit?.normal1 ?? { x: -fx, z: -fz }, other);
         const at = mobilityNow();
+        // Only a driver can move a struck car. Parked cars and city traffic hold their place.
+        const struck =
+          data?.rideId && !blocked && !leavesDeck
+            ? useMobility.getState().vehicles?.find((r) => r.id === data.rideId && seatedDriver(r))
+            : undefined;
+        const blow =
+          struck &&
+          crashExchange(
+            motion.closing,
+            hit!.normal1,
+            bounds.half,
+            VEHICLE_DEFINITIONS[struck.model].collision.half,
+          );
         const dent = (force: number) =>
           dentAt(`ride-${v.id}`, p, p.yaw, bounds.half, point, force, at);
         const impactFx = (force: number, height: number, slow = false) => {
@@ -649,12 +678,23 @@ function ParkedVehicle({
                 dentAt(targetId, other, Math.atan2(other.dx, other.dz), half, point, force, at),
               );
             }
-            publishImpact(v, force, at, dents, undefined, undefined, patrol);
+            publishImpact(
+              v,
+              force,
+              at,
+              dents,
+              undefined,
+              undefined,
+              patrol,
+              blow && { id: struck.id, ...blow.struck },
+            );
             patrol = undefined;
             if (force >= HARD_IMPACT) crashBrakeUntil.current = clock.elapsedTime + 0.85;
           }
-          p.speed = Math.max(-4, -0.2 * p.speed);
-        } else p.speed = 0;
+          if (blow) slide.current = pushRide(p, blow.self, rideSpeedLimit(v.model));
+          else p.speed = Math.max(-4, -0.2 * p.speed);
+        } else if (blow) slide.current = pushRide(p, blow.self, rideSpeedLimit(v.model));
+        else p.speed = 0;
         if (patrol) publishImpact(v, 0, at, [], undefined, undefined, patrol);
         if (bike && ejectSpeed >= THROW_SPEED && !transitioning) {
           const capsule = new rapier.Capsule(0.42, 0.32);

@@ -5,6 +5,7 @@ import { contains } from "../world/outdoor-layout.ts";
 import type { RidePose, RideVehicle } from "../vehicles/model.ts";
 import { isPatrol } from "./city-routes.ts";
 import type { VehiclePose } from "./traffic-math.ts";
+import { STOP } from "./police-stop.ts";
 
 // Only the traffic host advances a pursuit. Clients receive the car's real position
 // instead of projecting its speed along the original circuit.
@@ -18,18 +19,19 @@ export type Pursuit = {
   stoppedAt: number;
   lostAt: number;
 };
-type Bump = { vehicle: string; driver: string; at: number };
+type Bump = { vehicle: string; driver: string; at: number; from?: VehiclePose };
+/** The car waiting at the Semanggi checkpoint, in the lane behind the stop line. */
+const GATE_CAR: VehiclePose = { x: -155.2, y: 0, z: -672, dx: 0, dz: 1, speed: 0 };
+const CALL_RANGE = 70;
 export const patrolBumps = new Map<string, Bump>();
+/** The Senayan patrol answers for the checkpoint, whose own wagon is only scenery. */
+export const passedGate = (id: string, p: { x: number; z: number }) =>
+  id === "jakarta-senayan-0" && Math.abs(p.x + 155) < 12 && p.z > -665 && p.z < -480;
+/** Contact with a patrol car, or a fine that needs one. */
 export function reportBump(id: string, bump: Bump, car: VehiclePose | undefined, pose: RidePose) {
-  if (
-    !isPatrol(id) ||
-    !car ||
-    pose.gang ||
-    Math.abs((car.y ?? 0) - pose.y) > 2 ||
-    Math.hypot(pose.x - car.x, pose.z - car.z) > 12
-  )
-    return;
-  patrolBumps.set(id, bump);
+  if (!isPatrol(id) || !car || pose.gang || Math.abs((car.y ?? 0) - pose.y) > 2) return;
+  if (Math.hypot(pose.x - car.x, pose.z - car.z) <= CALL_RANGE) patrolBumps.set(id, bump);
+  else if (passedGate(id, pose)) patrolBumps.set(id, { ...bump, from: GATE_CAR });
 }
 
 export function validPursuit(p: Pursuit) {
@@ -73,6 +75,7 @@ export const patrolPose = (p: Pursuit, speed: number) => ({
   dz: Math.cos(p.yaw),
   speed,
   pursuing: p.driver,
+  stoppedAt: p.stoppedAt,
 });
 
 function localPath(p: Pursuit, goal: RidePose) {
@@ -112,6 +115,7 @@ export class Patrol {
 
   start(bump: Bump, car: VehiclePose, now: number) {
     if (this.state?.driver || Math.abs(now - bump.at) > 2500) return;
+    car = bump.from ?? car;
     this.state = {
       x: car.x,
       y: car.y ?? 0,
@@ -136,14 +140,17 @@ export class Patrol {
     const p = this.state!;
     const gap = target ? Math.hypot(target.x - p.x, target.z - p.z, target.y - p.y) : Infinity;
     if (p.driver) {
-      p.stoppedAt =
-        target && gap < 16 && Math.abs(target.y - p.y) < 2 && Math.abs(target.speed) < 0.5
-          ? p.stoppedAt || now
-          : 0;
+      // Once the officer is done, driving off no longer restarts the chase.
+      const served = p.stoppedAt && now - p.stoppedAt >= STOP.leave;
+      if (!served)
+        p.stoppedAt =
+          target && gap < 16 && Math.abs(target.y - p.y) < 2 && Math.abs(target.speed) < 0.5
+            ? p.stoppedAt || now
+            : 0;
       p.lostAt = gap > 120 ? p.lostAt || now : 0;
       if (
         !target ||
-        (p.stoppedAt && now - p.stoppedAt >= 3000) ||
+        (p.stoppedAt && now - p.stoppedAt >= STOP.end) ||
         (p.lostAt && now - p.lostAt >= 8000)
       ) {
         p.driver = p.vehicle = "";

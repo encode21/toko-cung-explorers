@@ -84,6 +84,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
       "vehicleJumps",
       "trafficVehicles",
       "npcKnocks",
+      "shoves",
     ].map((name) => [name, new Map()]),
   );
   let current,

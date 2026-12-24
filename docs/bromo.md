@@ -46,6 +46,10 @@ Saat masuk lagi, pemain yang masih punya kunjungan Bromo tersimpan kembali ke ti
 
 Posisi berjalan mengikuti sinkronisasi mobilitas. Server menyimpan posisi pemain yang menapak paling sering sekali tiap dua detik. Lompatan, terbang, gendong, teleport dan perjalanan kuda tidak mengganti titik aman. Saat masuk, game mengecek ulang ketinggian dan lereng pada medan yang sedang dimuat. Pembaruan koneksi biasa tidak memindahkan pemain.
 
+### Derek
+
+Pemilik mobil bisa menekan **Derek** di HUD saat mobilnya penyok atau berada di tepi batas, asalkan sudah berhenti. Mobil dipindahkan ke petak pengunjung yang kosong di Pos Jemplang, gratis dan tanpa memperbaiki penyok. Jip sewaan tidak bisa diderek. Aturannya ada di [tow.ts](../src/game/bromo/tow.ts).
+
 ### Pulang ke Jakarta
 
 Pilih **Pulang** di atas layar atau **Pulang ke Jakarta** di peta Bromo.

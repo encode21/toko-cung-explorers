@@ -5,6 +5,8 @@ export type VehicleKind = "car" | "truck" | "motorcycle";
 export type VehiclePose = Point & {
   y?: number;
   pursuing?: string;
+  /** Server time at which the pursued driver stopped, 0 while driving. */
+  stoppedAt?: number;
   dx: number;
   dz: number;
   speed: number;

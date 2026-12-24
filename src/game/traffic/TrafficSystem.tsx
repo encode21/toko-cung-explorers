@@ -4,6 +4,7 @@ import { updatePatrolAlert } from "./police";
 import { Patrol, patrolBumps, patrolPose, chaseTarget } from "./pursuit";
 import { renderedVehicles } from "../vehicles/runtime";
 import { PoliceCheckpoint } from "./PoliceScene";
+import { PatrolOfficers } from "./PoliceOfficers";
 import { CITY_ROUTES, isPatrol, nearCircuit } from "./city-routes";
 import { AMBIENT_FLEET } from "./fleet";
 import { repairVehicle, useDents } from "../vehicles/damage";
@@ -707,6 +708,7 @@ export function TrafficSystem() {
       <TrafficPublisher />
       <StreetPolice />
       <PoliceCheckpoint />
+      <PatrolOfficers />
       <CityTraffic />
       {AMBIENT_FLEET.map(({ lane, ...car }) => (
         <VehicleController key={car.id} {...car} lane={TRAFFIC_LANES[lane]!} />

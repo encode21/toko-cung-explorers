@@ -10,8 +10,8 @@ import { RaceHud } from "./adventure/Racing";
 import { inMandalika } from "@/game/mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import { useMountain } from "@/game/mountain/store";
-import { usePatrolAlert } from "@/game/traffic/police";
-import { useMobility } from "@/game/mobility/store";
+import { usePatrolAlert, usePolice } from "@/game/traffic/police";
+import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import { useState } from "react";
 import { ArrowUp, CornerUpLeft, CornerUpRight, Footprints, Undo2, X } from "lucide-react";
 import { useGame } from "@/state/game-store";
@@ -62,6 +62,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const chased = usePatrolAlert((s) => !!s.id);
   const police = useMobility((s) => s.traffic);
   const wait = police?.inspection;
+  const { line, atWindow, papers } = usePolice();
   const ride = useCommunity((s) => s.ride);
   const offer = useCommunity((s) => s.inbox.convoy);
   const channel = useChannels((s) => s.lease?.channel);
@@ -214,16 +215,37 @@ export function DrivingHud({ touch }: { touch: boolean }) {
       )}
       {!pilot && (chased || police?.warning || wait != null) && (
         <div role="status" className="drive-police">
-          {chased && <strong>Polisi mengejar · Menepi dan berhenti 3 detik</strong>}
+          {chased && (
+            <strong>
+              {line ? `Polisi: “${line}”` : "Polisi mengejar · Menepi dan tunggu petugas"}
+            </strong>
+          )}
           {police?.warning && <strong>Batas 80 km/j · Kurangi kecepatan dalam 2 detik</strong>}
           {wait != null && (
             <span>
               {wait === 0
-                ? "Pemeriksaan selesai · Silakan jalan"
+                ? "Polisi: “Surat lengkap. Silakan jalan, hati-hati.”"
                 : z < -687
                   ? "Razia Semanggi · Berhenti " + distance(-687 - z) + " lagi"
-                  : "Pemeriksaan · Berhenti " + wait + " dtk"}
+                  : !atWindow
+                    ? "Razia · Berhenti dan tunggu petugas"
+                    : papers
+                      ? "Polisi: “Sebentar, saya periksa.”"
+                      : "Polisi: “Permisi, boleh lihat SIM dan STNK?”"}
             </span>
+          )}
+          {wait != null && wait > 0 && atWindow && !papers && (
+            <button
+              type="button"
+              data-hud-control
+              className="drive-papers"
+              onClick={() => {
+                usePolice.setState({ papers: true });
+                void mobilityCommand("read");
+              }}
+            >
+              Tunjukkan surat
+            </button>
           )}
         </div>
       )}

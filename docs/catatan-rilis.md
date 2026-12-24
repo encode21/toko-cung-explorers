@@ -2,6 +2,15 @@
 
 ## 24 Desember 2026
 
+### Berkendara, polisi, dan ojol
+
+- Game-New: Mobilmu bisa diderek ke Pos Jemplang saat rusak atau tersangkut di Bromo, gratis.
+- Game-New: Saat kamu ditilang, polisi turun dari mobil dan menghampirimu sebelum memberi tahu dendanya.
+- Game-New: Di razia, polisi mendatangi sisi supir dan meminta surat. Berhenti lalu tekan Tunjukkan surat supaya tidak ditilang.
+- Game-Fix: Ojol kini bisa dipesan di seluruh kota Jakarta.
+- Game-Fix: Mobil yang ditabrak pemain lain kini ikut terdorong sesuai ukuran dan kecepatan penabraknya.
+- Game-Fix: Keterangan tujuan ojol tidak lagi menutupi layar.
+
 ### Mobil, jip, dan kuda baru
 
 - Game-New: Jip Bromo dan kuda tunggangan punya model baru yang lebih detail.

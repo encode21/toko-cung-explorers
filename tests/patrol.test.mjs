@@ -2,6 +2,9 @@ import { onHiRoad } from "../src/game/world/bundaran-hi.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Patrol, reportBump, patrolBumps, chaseTarget } from "../src/game/traffic/pursuit.ts";
+import { STOP, besideDoor, officerWalk } from "../src/game/traffic/police-stop.ts";
+import { PATROL_WAGON } from "../src/game/traffic/patrol-car.ts";
+import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehiclesOverlap } from "../src/game/traffic/traffic-math.ts";
 import { CITY_ROUTES, isPatrol } from "../src/game/traffic/city-routes.ts";
 import { samplePath, pathLength, contains } from "../src/game/world/outdoor-layout.ts";
@@ -25,7 +28,7 @@ test("only a nearby patrol and the current driver in the same world can trigger 
     occupants: [{ connectionId: "me", seat: 0, status: "active" }],
   };
   reportBump("jakarta-scbd-1", bump, cop, home);
-  for (const invalid of [{ x: 50 }, { y: 5 }, { gang: 1 }])
+  for (const invalid of [{ x: 100 }, { y: 5 }, { gang: 1 }])
     reportBump(id, bump, cop, { ...home, ...invalid });
   assert.equal(patrolBumps.size, 0);
   reportBump(id, bump, cop, home);
@@ -87,7 +90,7 @@ test("patrol stays on asphalt when a moving driver turns near a ramp or a side s
   }
 });
 
-test("a stop needs three continuous seconds and survives a change of traffic host", () => {
+test("the officer needs one continuous stop, which survives a change of traffic host", () => {
   const p = pursuit(),
     target = { ...home, z: -392 };
   p.step(target, home, 0, 1000, 0.05, free);
@@ -95,9 +98,12 @@ test("a stop needs three continuous seconds and survives a change of traffic hos
   p.step(target, home, 0, 3900, 0.05, free);
   const follower = new Patrol();
   follower.adopt(p.state);
-  follower.step(target, home, 0, 6899, 0.05, free);
+  follower.step(target, home, 0, 3900 + STOP.leave, 0.05, free);
+  // After the talk the driver may go without being chased again.
+  follower.step({ ...target, speed: 9 }, home, 0, 3899 + STOP.end, 0.05, free);
   assert.equal(follower.state.driver, "me");
-  follower.step(target, home, 0, 6900, 0.05, free);
+  assert.equal(follower.state.stoppedAt, 3900);
+  follower.step(target, home, 0, 3900 + STOP.end, 0.05, free);
   assert.ok(!follower.state?.driver);
   assert.equal(p.state.driver, "me");
 });
@@ -121,4 +127,53 @@ test("patrol brakes for obstacles and releases a driver who leaves or stays beyo
   onFoot.step(undefined, home, 0, 1000, 0.05, free);
   assert.equal(onFoot.state, null);
   assert.equal(vehiclesOverlap(cop, { ...cop, y: 6 }), false);
+});
+
+test("a driver who runs the checkpoint is chased from the gate along the road", () => {
+  const far = { ...cop, x: -400, z: -998 };
+  const runner = { x: -155, y: 0, z: -620, yaw: 0, speed: 12 };
+  reportBump("jakarta-scbd-0", bump, far, runner);
+  reportBump("jakarta-senayan-0", bump, far, { ...runner, x: -300 });
+  assert.equal(patrolBumps.size, 0);
+  reportBump("jakarta-senayan-0", bump, far, runner);
+  const p = new Patrol();
+  p.start(patrolBumps.get("jakarta-senayan-0"), far, 1000);
+  patrolBumps.clear();
+  assert.equal(p.state.z, -672);
+  let speed = 0;
+  const parked = { ...runner, z: -560, speed: 0 };
+  for (let i = 0; i < 600 && !p.state.stoppedAt; i++) {
+    speed = p.step(parked, home, speed, 1000 + 50 * i, 0.05, free);
+    assert.ok(JAKARTA_GROUND_ROADS.some((r) => contains(r.bounds, p.state)));
+  }
+  assert.ok(p.state.stoppedAt);
+});
+
+test("the officer walks round every car to its driver and back without crossing the body", () => {
+  const patrol = { x: 0, z: -11, yaw: 0 };
+  for (const model of ["sedan", "sport", "luxury-van", "motorcycle"]) {
+    for (const yaw of [0, 0.4, Math.PI]) {
+      const car = VEHICLE_DEFINITIONS[model];
+      const ride = { x: 0, z: 0, yaw };
+      const at = (age) => officerWalk(age, patrol, PATROL_WAGON, ride, car);
+      assert.equal(at(STOP.walk - 1), null);
+      assert.equal(at(STOP.end), null);
+      const talk = at(STOP.talk);
+      assert.ok(talk.talking && !talk.moving);
+      const window = besideDoor(ride, car);
+      assert.deepEqual([talk.x, talk.z], [window.x, window.z]);
+      let last = at(STOP.walk);
+      for (let age = STOP.walk; age < STOP.end; age += 50) {
+        const p = at(age);
+        assert.ok(Math.hypot(p.x - last.x, p.z - last.z) < 0.35, "no jumps");
+        const x = p.x * Math.cos(yaw) - p.z * Math.sin(yaw),
+          z = p.x * Math.sin(yaw) + p.z * Math.cos(yaw);
+        assert.ok(
+          Math.abs(x) > car.collision.half[0] + 0.3 || Math.abs(z) > car.collision.half[2] + 0.3,
+          `${model} ${yaw} ${age}`,
+        );
+        last = p;
+      }
+    }
+  }
 });

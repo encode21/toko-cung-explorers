@@ -157,8 +157,14 @@ type VehicleImpact = {
   fall?: Fall | undefined;
   patrol?: string;
   pedestrian?: { id: string; vx: number; vz: number } | undefined;
+  shove?: Shove | undefined;
 };
+type Shove = { id: string; x: number; z: number };
 const lastImpact = new Map<string, number>();
+/** Pushes from other drivers, waiting for the next frame of the car they hit. */
+export const shoves = new Map<string, { x: number; z: number }>();
+// Both drivers can detect the same crash. Whoever already bounced must not be pushed again.
+const rammed = new Map<string, number>();
 
 export function publishImpact(
   v: RideVehicle,
@@ -168,7 +174,9 @@ export function publishImpact(
   pedestrian?: VehicleImpact["pedestrian"],
   fall?: Fall,
   patrol?: string,
+  shove?: Shove,
 ) {
+  if (shove) rammed.set(shove.id, performance.now());
   if (patrol)
     reportBump(
       patrol,
@@ -211,6 +219,7 @@ export function publishImpact(
       pedestrian,
       fall,
       patrol,
+      shove,
     },
   });
 }
@@ -281,6 +290,20 @@ export function handleVehicleImpact(raw: unknown) {
       from,
     );
   lastImpact.set(e.id, e.at);
+  const own = ownVehicle();
+  const at = own && renderedVehicles.get(own.id);
+  if (
+    e.shove &&
+    at &&
+    e.shove.id === own.id &&
+    seatedDriver(own) === connectionId &&
+    Math.hypot(e.shove.x, e.shove.z) <= 120 &&
+    Math.hypot(at.x - from.x, at.z - from.z) <= 15 &&
+    performance.now() - (rammed.get(e.id) ?? -Infinity) > 600
+  ) {
+    shoves.set(own.id, { x: e.shove.x, z: e.shove.z });
+    rideCrash(Math.hypot(e.shove.x, e.shove.z));
+  }
   for (const dent of e.dents) recordImpact(dent, rides);
   if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);
 }
@@ -437,6 +460,8 @@ export function resetVehicles() {
   queueImpact(undefined);
   useDents.setState({}, true);
   lastImpact.clear();
+  shoves.clear();
+  rammed.clear();
   bikeFalls.clear();
   impactCamera.at = -Infinity;
   rideJolt.level = 0;

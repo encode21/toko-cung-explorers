@@ -65,6 +65,34 @@ export function contactMotion(p: RidePose, normal: Planar, other?: VehiclePose) 
   return { closing, scrape, slideX: x - inward * nx, slideZ: z - inward * nz };
 }
 
+/** Split one blow by weight, so the struck car moves too. `normal` points out of the struck car. */
+export function crashExchange(
+  closing: number,
+  normal: Planar,
+  half: readonly number[],
+  otherHalf: readonly number[],
+) {
+  // The bodies have no mass of their own. Volume ranks a motorcycle, a city car and a truck.
+  const mass = half[0]! * half[1]! * half[2]!;
+  const other = otherHalf[0]! * otherHalf[1]! * otherHalf[2]!;
+  const blow = (closing * 1.2) / (mass + other) / (Math.hypot(normal.x, normal.z) || 1);
+  return {
+    self: { x: normal.x * blow * other, z: normal.z * blow * other },
+    struck: { x: -normal.x * blow * mass, z: -normal.z * blow * mass },
+  };
+}
+
+/** Change the speed along the car's nose. Returns the rest, which slides the car. */
+export function pushRide(p: RidePose, push: Planar, topSpeed: number): Planar {
+  const x = Math.sin(p.yaw),
+    z = Math.cos(p.yaw);
+  // Same bounds as the server's vehiclePose.speed.
+  const speed = Math.max(-4, Math.min(topSpeed, p.speed + push.x * x + push.z * z));
+  const along = speed - p.speed;
+  p.speed = speed;
+  return { x: push.x - x * along, z: push.z - z * along };
+}
+
 /** Coordinates in the struck car's own frame, normalized by its half-extents (+Z forward). */
 export function dentAt(
   id: string,

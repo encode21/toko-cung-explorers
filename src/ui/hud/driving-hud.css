@@ -211,6 +211,17 @@
   padding: 8px 16px;
   font-size: 13px;
 }
+.drive-papers {
+  justify-self: center;
+  pointer-events: auto;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: #895716;
+  color: #fffef5;
+  font-weight: 800;
+}
 @media (max-width: 1180px) {
   .drive-ui > .mmo-utilitybar {
     flex-direction: column;

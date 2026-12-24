@@ -39,7 +39,38 @@
   color: #b53626;
   font-variant-numeric: tabular-nums;
 }
+/* Banknotes fly out of the wallet when a fine is paid. */
+.spending-bills {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+}
+.spending-bills svg {
+  position: absolute;
+  opacity: 0;
+}
 @media (prefers-reduced-motion: no-preference) {
+  .spending-bills svg {
+    animation: spending-fly 1.1s 300ms ease-in both;
+  }
+  .spending-bills svg:nth-child(2) {
+    --fly-x: 10px;
+    animation-delay: 550ms;
+  }
+  .spending-bills svg:nth-child(3) {
+    --fly-x: -70px;
+    animation-delay: 800ms;
+  }
+  @keyframes spending-fly {
+    from {
+      opacity: 1;
+      transform: translateY(-50%);
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--fly-x, -35px), 90px) rotate(-35deg);
+    }
+  }
   .spending-notice {
     animation: spending-arrive 260ms ease-out;
   }
