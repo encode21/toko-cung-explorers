@@ -5,6 +5,7 @@ import type { RidePose } from "../vehicles/model";
 
 type Clearance = (origin: Vector3, direction: Vector3, distance: number) => number;
 const { lerp, smoothstep } = MathUtils;
+const CLOSE_UP_MS = 700;
 
 /** Render over the live chase pose, keeping the driver's own orbit intact for the return. */
 export class CrashCamera {
@@ -60,10 +61,10 @@ export class CrashCamera {
     const age = now - hit.at;
     if (age < 0 || age >= CRASH_CAMERA_MS) return;
     const { strength, depth } = hit;
-    const low = age < 1030;
+    const low = age < CLOSE_UP_MS;
     // A low moving close-up of the crushed panel, then an opposite, rising wide shot.
-    const cut = low ? hit.at : hit.at + 1030;
-    const t = low ? age / 1030 : (age - 1030) / (CRASH_CAMERA_MS - 1030);
+    const cut = low ? hit.at : hit.at + CLOSE_UP_MS;
+    const t = low ? age / CLOSE_UP_MS : (age - CLOSE_UP_MS) / (CRASH_CAMERA_MS - CLOSE_UP_MS);
     const back = low ? 0 : smoothstep(t, 0.24, 1);
     const along = depth * (low ? 0.8 - 0.16 * t : 0.36);
     const target = this.target.set(

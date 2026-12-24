@@ -65,6 +65,7 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       diffuseColor.rgb=mix(diffuseColor.rgb,snowColor(pavingXZ),.95*smoothstep(.75,1.05,swept));
     `
         : `
+      float gloss=0.;
       // Only the upper surface of a non-instanced bridge deck is asphalt.
       ${instanced ? "" : "if (curbDistance>.5) {"}
       float grain=pavingNoise(pavingXZ*17.);
@@ -81,6 +82,7 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       float cut=max(border.x,border.y)+.008*(grain-.5);
       float repair = step(.64,seed)*(1.-smoothstep(-.003,.004+fwidth(cut),cut));
       diffuseColor.rgb*=mix(1.,.65+.16*grain,repair);
+      gloss=.3*(grain-.5)+.12*repair;
       ${
         instanced
           ? `
@@ -90,6 +92,7 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       float lateral=abs(mod(fromEdge+.09*(grain-.5),3.2)-1.6);
       float wear=1.-smoothstep(.08,.54,abs(lateral-.79));
       diffuseColor.rgb*=vec3(.88,.94,1.08)*(1.-.17*wear-.32*(1.-smoothstep(.0,.65,fromEdge)));
+      gloss+=.3*wear;
       // Recessed rectangular drain grates on the gutter line, every 24 metres.
       float run=pavingXZ.x+pavingXZ.y-fromEdge;
       float grate=(1.-smoothstep(.14,.17,abs(fromEdge-.27)))*(1.-smoothstep(.31,.34,abs(mod(run,24.)-12.)));
@@ -105,7 +108,13 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
     }
    `,
     );
+    // Tyres polish the wheel paths, so they catch the sky while the coarse stone stays matte.
+    if (!sidewalk)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <roughnessmap_fragment>",
+        "#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-gloss,.42,.95);",
+      );
   };
-  material.customProgramCacheKey = () => `city-paving-${sidewalk}-${instanced}`;
+  material.customProgramCacheKey = () => `city-paving-v2-${sidewalk}-${instanced}`;
   return material;
 }

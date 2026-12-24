@@ -129,11 +129,12 @@ export function validDent(d: Dent) {
   );
 }
 
-export const CRASH_CAMERA_MS = 2250;
+export const CRASH_CAMERA_MS = 1500;
 
 /** Stretch the initial recoil and its debris without changing the shared simulation clock. */
 export function crashTimeScale(ageSeconds: number) {
-  if (ageSeconds < 0 || ageSeconds >= 1.15) return 1;
-  const t = Math.max(0, (ageSeconds - 0.62) / 0.53);
-  return 0.15 + 0.85 * t * t * (3 - 2 * t);
+  // A short beat only. Longer slow motion reads as lag, not as weight.
+  if (ageSeconds < 0 || ageSeconds >= 0.55) return 1;
+  const t = Math.max(0, (ageSeconds - 0.18) / 0.37);
+  return 0.3 + 0.7 * t * t * (3 - 2 * t);
 }

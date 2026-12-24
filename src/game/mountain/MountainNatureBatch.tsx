@@ -74,6 +74,14 @@ export function MountainNatureBatch({
             "#include <normal_fragment_begin>",
             "#include <normal_fragment_begin>\nnormal *= faceDirection;",
           );
+          // Smaller mips average the gaps away and thin the crown. Restore the coverage.
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <alphatest_fragment>",
+            `vec2 leafTexel = vMapUv * vec2(textureSize(map, 0));
+             float leafMip = .5 * log2(max(dot(dFdx(leafTexel), dFdx(leafTexel)), dot(dFdy(leafTexel), dFdy(leafTexel))));
+             diffuseColor.a *= 1. + .14 * max(0., leafMip);
+             #include <alphatest_fragment>`,
+          );
         }
         if (!wind) return;
         shader.uniforms["natureTime"] = uniforms.time;
@@ -87,7 +95,7 @@ export function MountainNatureBatch({
       };
       m.customProgramCacheKey = () => `nature-foliage-${!!leafMap}-${wind}`;
     }
-    return snow ? snowTop(m, 0, 0.8) : m;
+    return snow ? snowTop(m, 0, leafMap ? 0.5 : 0.8) : m;
   }, [surface, geometry, wind, uniforms, leafMap, snow]);
   useEffect(() => () => material.dispose(), [material]);
   useLayoutEffect(() => {

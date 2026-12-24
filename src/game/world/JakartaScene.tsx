@@ -44,7 +44,6 @@ import {
   JAKARTA_WALKS,
   MONAS,
   SEMANGGI,
-  MERDEKA,
 } from "./jakarta";
 import { BEACH_BOUNDS, coastDistance } from "../swimming/model";
 import { pavingMaterial, SIDEWALK_COLOR } from "./PavingMaterial";
@@ -58,6 +57,11 @@ import { OptionalModel } from "./Model";
 import { GbkPark } from "./GbkPark";
 import { BundaranHI } from "./BundaranHI";
 import { HI, hiDistance } from "./bundaran-hi";
+import { OptionalAsset } from "../engine/OptionalAsset";
+import { POCKET_PARKS } from "./pocket-parks";
+import { MERDEKA_LAMPS, MERDEKA_PAVING, MERDEKA_TREES } from "./merdeka";
+import { MonasTower } from "./MonasTower";
+import { CityPlazas } from "./CityPlazas";
 import { TransJakarta } from "./TransitPlatforms";
 import { BRT_DIVIDER, brtLane, brtCorridor, roadEdge, inBridgeApproach } from "./transjakarta";
 import { RangeCull } from "./RangeCull";
@@ -423,21 +427,7 @@ function streetParts() {
       const size = 1.66 + 0.58 * Math.sin(x * z);
       trees.push({ p: [px, GROUND_Y, pz], s: [size, size, size], ry: x + z, color: "#91bd76" });
     }
-  // Tree-lined walks leave the long sightlines to Monas and the stadium gates open.
   for (const side of [-1, 1]) {
-    for (let d = -114; d <= 114; d += 19) {
-      if (Math.abs(d) < 38) continue;
-      for (const [dx, dz] of [
-        [side * 16, d],
-        [d, side * 16],
-      ] as const)
-        trees.push({
-          p: [MONAS.x + dx, GROUND_Y, MONAS.z + dz],
-          s: [1.65, 1.8, 1.65],
-          ry: d,
-          color: "#a2bd82",
-        });
-    }
     for (let d = -34; d <= 4; d += 9.5)
       trees.push({
         p: [PANCORAN.x + side * 21, GROUND_Y, PANCORAN.z + d],
@@ -449,24 +439,17 @@ function streetParts() {
   // Landmark groves are generated separately from the street fixtures.
   return {
     poles,
-    lamps,
-    trees: trees.filter(
-      ({ p: [x, , z] }) => !VISITOR_PARKING.some(({ access }) => contains(access, { x, z }, -1)),
-    ),
+    lamps: lamps.concat(MERDEKA_LAMPS),
+    trees: trees
+      .filter(
+        ({ p: [x, , z] }) => !VISITOR_PARKING.some(({ access }) => contains(access, { x, z }, -1)),
+      )
+      .concat(MERDEKA_TREES, POCKET_PARKS.trees),
   };
 }
 
 const squarePaths: OutdoorPart[] = [
-  {
-    p: [MONAS.x, -0.022, MONAS.z],
-    s: [10, 0.04, MERDEKA.maxZ - MERDEKA.minZ - 12],
-    color: "#d4cdb9",
-  },
-  {
-    p: [MONAS.x, -0.021, MONAS.z],
-    s: [MERDEKA.maxX - MERDEKA.minX - 12, 0.04, 10],
-    color: "#d4cdb9",
-  },
+  ...MERDEKA_PAVING,
   { p: [PANCORAN.x, -0.022, PANCORAN.z], s: [21, 0.04, 36], color: "#c6bba9" },
 ];
 const stands = Array.from({ length: 40 }, (_, i) => ((i + 0.5) * Math.PI) / 20).filter(
@@ -519,7 +502,11 @@ export function Jakarta() {
   const roads = useMemo(roadParts, []);
   const street = useMemo(streetParts, []);
   // Same box, material and shadows: one batch instead of two.
-  const kerbside = useMemo(() => roads.median.concat(street.poles), [roads, street]);
+  const kerbside = useMemo(
+    () => roads.median.concat(street.poles, POCKET_PARKS.beds),
+    [roads, street],
+  );
+  const shrubs = useMemo(() => roads.shrubs.concat(POCKET_PARKS.hedges), [roads]);
   const groundParts = useMemo(
     () => GROUND.map((b) => flat(b, GROUND_Y - 0.4, GROUND_Y, "#ffffff")),
     [],
@@ -534,7 +521,7 @@ export function Jakarta() {
       <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
       <CulledOutdoorBatch items={roads.marks} shadows={false} />
       <VisitorParking />
-      <Shrubs items={roads.shrubs} snow />
+      <Shrubs items={shrubs} snow />
       <CulledOutdoorBatch items={kerbside} />
       <StreetLamps lamps={street.lamps} />
       <BoulevardTrees items={street.trees} snow />
@@ -550,11 +537,14 @@ export function Jakarta() {
       <OutdoorBatch items={squarePaths} shadows={false} />
       <GbkPark />
       <RangeCull {...MONAS} range={360}>
-        <OptionalModel url="/assets/world/monas.glb" position={[MONAS.x, 0, MONAS.z]} />
+        <OptionalAsset>
+          <MonasTower />
+        </OptionalAsset>
       </RangeCull>
       <Monas />
       <Semanggi />
       <BundaranHI />
+      <CityPlazas />
       <TransJakarta />
       <LrtLine />
       <LrtStations />

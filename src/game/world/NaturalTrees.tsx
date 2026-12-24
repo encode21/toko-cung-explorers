@@ -5,26 +5,9 @@ import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { LOW_QUALITY } from "../engine/quality";
 import { avatarSurfaceY } from "../avatar/grounding";
 import { groundContacts } from "./contact-shadows";
-import { naturalPineGeometry } from "./natural-tree-geometry";
+import { conifer } from "./conifer";
 import { BoulevardTrees } from "./BoulevardTrees";
 import { naturalTreeParts, type TreeSpot } from "./vegetation";
-
-/** Keep complete folded leaves at distance; foliage never becomes an opaque canopy ball. */
-function distantLeaves(source: THREE.BufferGeometry, leafVertices: number) {
-  const geometry = new THREE.BufferGeometry();
-  for (const name of ["position", "normal", "color"] as const) {
-    const attribute = source.getAttribute(name);
-    const values: number[] = [];
-    for (let leaf = 0; leaf < attribute.count / leafVertices; leaf += 2)
-      for (let vertex = 0; vertex < leafVertices; vertex++) {
-        const i = leaf * leafVertices + vertex;
-        values.push(attribute.getX(i), attribute.getY(i), attribute.getZ(i));
-      }
-    geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
-  }
-  geometry.computeBoundingSphere();
-  return geometry;
-}
 
 /** Keep existing tree locations and trunk footprints, including small courtyard plantings. */
 export function NaturalTrees({ spots, snow = false }: { spots: TreeSpot[]; snow?: boolean }) {
@@ -46,20 +29,9 @@ export function NaturalTrees({ spots, snow = false }: { spots: TreeSpot[]; snow?
       pine: pines.map((tree) => tree.canopy),
     };
   }, [spots]);
-  const geometry = useMemo(() => {
-    const pine = naturalPineGeometry();
-    return {
-      trunk: new THREE.CylinderGeometry(0.32, 0.5, 1, 8),
-      pine,
-      distantPine: distantLeaves(pine, 24),
-    };
-  }, []);
-  useEffect(
-    () => () => {
-      Object.values(geometry).forEach((item) => item.dispose());
-    },
-    [geometry],
-  );
+  const trunk = useMemo(() => new THREE.CylinderGeometry(0.32, 0.5, 1, 8), []);
+  useEffect(() => () => trunk.dispose(), [trunk]);
+  const pine = useMemo(() => (forest.pine.length > 0 ? conifer() : null), [forest]);
   useEffect(() => {
     groundContacts.set(
       id,
@@ -79,11 +51,11 @@ export function NaturalTrees({ spots, snow = false }: { spots: TreeSpot[]; snow?
   return (
     <group name="NaturalCityTrees">
       {forest.broadleaf.length > 0 && <BoulevardTrees items={forest.broadleaf} snow={snow} />}
-      {forest.pine.length > 0 && (
+      {pine && (
         <>
           <MountainNatureBatch
             items={forest.trunks}
-            geometry={geometry.trunk}
+            geometry={trunk}
             name="CityTreeBark"
             surface="bark"
             distance={260}
@@ -91,7 +63,7 @@ export function NaturalTrees({ spots, snow = false }: { spots: TreeSpot[]; snow?
           />
           <MountainNatureBatch
             items={forest.branches}
-            geometry={geometry.trunk}
+            geometry={trunk}
             name="CityTreeBranches"
             surface="bark"
             distance={100}
@@ -100,20 +72,12 @@ export function NaturalTrees({ spots, snow = false }: { spots: TreeSpot[]; snow?
           <MountainNatureBatch
             snow={snow}
             items={forest.pine}
-            geometry={geometry.pine}
+            geometry={pine.geometry}
+            leafMap={pine.map}
             name="CityTreeLeaves-pine"
-            distance={100}
+            distance={260}
             wind
             shadows={!LOW_QUALITY}
-          />
-          <MountainNatureBatch
-            snow={snow}
-            items={forest.pine}
-            geometry={geometry.distantPine}
-            name="CityDistantLeaves-pine"
-            distance={260}
-            minimumDistance={100}
-            wind
           />
         </>
       )}

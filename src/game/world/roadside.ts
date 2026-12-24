@@ -117,8 +117,23 @@ export function restoreFixtures(now: number, busy: (p: Position) => boolean) {
   return list;
 }
 
-export type Lamp = { base: Fixture; parts: OutdoorPart[] };
-export const streetLamp = (x: number, y: number, z: number, parts: OutdoorPart[]): Lamp => ({
+/** The last `heads` parts are the lit ones. */
+export type Lamp = {
+  base: Fixture;
+  parts: OutdoorPart[];
+  heads: number;
+  /** Width of the light on the ground, its slope along world X and Z on a ramp, and a dimmer
+   * tint for pale paving. */
+  pool?: { size: number; slope: [number, number]; tint?: string };
+};
+export const streetLamp = (
+  x: number,
+  y: number,
+  z: number,
+  parts: OutdoorPart[],
+  heads = 1,
+): Lamp => ({
+  heads,
   base: fixture("lamp", x, y, z),
   parts,
 });

@@ -7,6 +7,7 @@ import { Falling } from "./RoadsideProps";
 import { fixture, registerFixtures, useFalls } from "./roadside";
 import { LOW_QUALITY } from "../engine/quality";
 import type { OutdoorPart } from "./OutdoorBatch";
+import { cutoutTexture } from "./conifer";
 
 // A cutout spray keeps individual leaf edges visible without one mesh per leaf.
 function leafSpray(random: () => number) {
@@ -43,9 +44,7 @@ function leafSpray(random: () => number) {
       ctx.fill();
     }
   }
-  const texture = new T.CanvasTexture(canvas);
-  texture.colorSpace = T.SRGBColorSpace;
-  return texture;
+  return cutoutTexture(canvas, [126, 146, 88]);
 }
 
 function treeGeometry() {
@@ -107,7 +106,11 @@ function treeGeometry() {
         new T.Float32BufferAttribute(Array(p.count).fill(tint.toArray()).flat(), 3),
       );
       leaves.push(g);
-      if (j < 3) distant.push(g);
+      // Fewer but larger sprays keep the same silhouette when the near crown takes over.
+      if (j < 3) {
+        const [cx, cy, cz] = [x + Math.cos(yaw) * 0.6, tip.y + 0.45, z + Math.sin(yaw) * 0.6];
+        distant.push(g.clone().translate(-cx, -cy, -cz).scale(1.3, 1.3, 1.3).translate(cx, cy, cz));
+      }
     }
   }
   const tree = {
@@ -117,7 +120,7 @@ function treeGeometry() {
     distant: mergeGeometries(distant)!,
     map: leafSpray(random),
   };
-  for (const part of [...wood, ...leaves]) part.dispose();
+  for (const part of [...wood, ...leaves, ...distant]) part.dispose();
   return tree;
 }
 
@@ -126,10 +129,12 @@ export function BoulevardTrees({
   items: all,
   roadside = true,
   snow = false,
+  distance = 255,
 }: {
   items: OutdoorPart[];
   roadside?: boolean;
   snow?: boolean;
+  distance?: number;
 }) {
   const bases = useMemo(() => all.map((t) => fixture("tree", ...t.p, 0.2 * t.s[0])), [all]);
   useEffect(() => (roadside ? registerFixtures(bases) : undefined), [roadside, bases]);
@@ -181,7 +186,7 @@ export function BoulevardTrees({
         geometry={tree.distantBark}
         surface="bark"
         minimumDistance={64}
-        distance={255}
+        distance={distance}
       />
       <MountainNatureBatch
         name="StreetLeaves"
@@ -200,14 +205,14 @@ export function BoulevardTrees({
         geometry={tree.distant}
         leafMap={tree.map}
         minimumDistance={64}
-        distance={255}
+        distance={distance}
       />
     </group>
   );
 }
 
-/** Overlapping sprays break up the edges of low hedges without adding trunk collisions. */
-export function Shrubs({ items, snow = false }: { items: OutdoorPart[]; snow?: boolean }) {
+/** Overlapping sprays shared by hedges and the scrub on the Bromo slopes. */
+export function useShrub() {
   const { geometry, map } = useMemo(() => {
     const planes = Array.from({ length: 7 }, (_, i) => {
       const angle = i * 2.4;
@@ -229,6 +234,20 @@ export function Shrubs({ items, snow = false }: { items: OutdoorPart[]; snow?: b
     },
     [geometry, map],
   );
+  return { geometry, map };
+}
+
+/** Low hedges and bushes, without adding trunk collisions. */
+export function Shrubs({
+  items,
+  snow = false,
+  distance = 145,
+}: {
+  items: OutdoorPart[];
+  snow?: boolean;
+  distance?: number;
+}) {
+  const { geometry, map } = useShrub();
   return (
     <MountainNatureBatch
       name="Shrubs"
@@ -236,7 +255,7 @@ export function Shrubs({ items, snow = false }: { items: OutdoorPart[]; snow?: b
       items={items}
       geometry={geometry}
       leafMap={map}
-      distance={145}
+      distance={distance}
       wind
     />
   );

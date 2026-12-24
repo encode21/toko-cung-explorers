@@ -3,6 +3,7 @@ import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
+import { Shrubs } from "../world/BoulevardTrees";
 import { elevation, type Point } from "./model";
 import {
   fence,
@@ -66,8 +67,8 @@ const bushes: OutdoorPart[] = Array.from({ length: 30 }, (_, i) => {
     z = -9616 + Math.floor(i / 10) * 5 + 1.6 * Math.cos(i * 7),
     s = 1.7 + 0.5 * Math.sin(i * 3);
   return {
-    p: [x, elevation(x, z) + s * 0.28, z],
-    s: [s * 1.35, s, s * 1.35],
+    p: [x, elevation(x, z) + s * 0.24, z],
+    s: [s * 1.75, s * 0.75, s * 1.25],
     ry: i,
     color: ["#4d6b3b", "#5f7a3d", "#7d8142"][i % 3]!,
   };
@@ -87,7 +88,7 @@ export function SunriseTerrace() {
       <OutdoorBatch items={joints} shadows={false} />
       <OutdoorBatch items={masonry} />
       <OutdoorBatch items={bars} shadows={false} />
-      <OutdoorBatch items={bushes} shape="foliage" shadows={false} />
+      <Shrubs items={bushes} distance={260} />
       {/* Name stone, beside the wall like the original so it never hides the volcanoes. */}
       <group position={[-5585.6, floor, -9628.4]} rotation-y={-2.25}>
         <mesh position-y={0.09} castShadow receiveShadow>

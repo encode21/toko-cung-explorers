@@ -1,3 +1,4 @@
+import { PARK_BENCHES } from "./pocket-parks.ts";
 import { VISITOR_PARKING } from "./jakarta.ts";
 import { VENUE_BENCHES } from "../venues/seats.ts";
 import { HALTE_JPO_ZONES } from "./halte-jpo.ts";
@@ -108,7 +109,7 @@ export const BENCHES: BenchSpot[] = [...clubSeats, ...CONCERT_SEATS, ...CITY_BEN
 export const BENCH_SEATS: BenchSpot[] = [
   ...clubSeats,
   ...CONCERT_SEATS,
-  ...[...CITY_BENCHES, ...VENUE_BENCHES].flatMap((bench) =>
+  ...[...CITY_BENCHES, ...PARK_BENCHES, ...VENUE_BENCHES].flatMap((bench) =>
     [-0.48, 0.48].map((offset, index): BenchSpot => ({
       ...bench,
       id: index === 0 ? bench.id : `${bench.id}-2`,

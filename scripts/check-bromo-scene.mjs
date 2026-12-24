@@ -35,6 +35,11 @@ const views = {
   ],
   "mobil-tol": [null, null, "09:00"],
   "mobil-gunung": [null, null, "09:00"],
+  cemara: [
+    [-7222, 1.8, -8335],
+    [-7190, 2, -8325],
+  ],
+  "cemara-malam": [[-7222, 1.8, -8335], [-7190, 2, -8325], "21:00"],
   "pagar-gunung": [
     [-8371, 4, 742],
     [-8440, 0, 692],
@@ -278,7 +283,11 @@ try {
     headless: true,
     args: ["--enable-unsafe-swiftshader"],
   });
-  const page = await browser.newPage({ viewport: { width: 1100, height: 620 } });
+  const page = await browser.newPage({
+    // QA_TOUCH=1 renders the light phone version.
+    hasTouch: !!process.env.QA_TOUCH,
+    viewport: process.env.QA_TOUCH ? { width: 844, height: 390 } : { width: 1100, height: 620 },
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
   for (const [name, [, , , weather = "clear"]] of Object.entries(views)) {

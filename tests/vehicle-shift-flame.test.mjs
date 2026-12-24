@@ -48,6 +48,7 @@ function component(file, bindings) {
     useMemo: (fn) => fn(),
     useLayoutEffect: (fn) => fn(),
     useRef: (current) => ({ current }),
+    useThree: () => () => ({}),
     useFrame: (fn) => {
       frame = fn;
     },

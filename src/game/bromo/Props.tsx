@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo } from "react";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
+import { Shrubs } from "../world/BoulevardTrees";
 import type { OutdoorPart } from "../world/OutdoorBatch";
 import { grassGeometry } from "../world/natural-grass-geometry";
 import { JeepFleet } from "./JeepFleet";
@@ -45,7 +46,6 @@ const models = [
   "ranger",
   "rubicon",
   "rubicon-wheel",
-  "scrub",
   "stall",
   "stall-orange",
   "ticket",
@@ -354,6 +354,16 @@ function VillageModels() {
       kiosks: list(set.kiosks),
       gates: list(set.gates),
       booths: list(set.booths),
+      // The leaf cards are centred, so lift each bush by half its height.
+      scrub: set.scrub.map((b, i): OutdoorPart => {
+        const size = b.s[0];
+        return {
+          ...b,
+          p: [b.p[0], b.p[1] + size * 0.24, b.p[2]],
+          s: [size * 1.7, size * 0.72, size * 1.15],
+          color: ["#8a9a5c", "#75874c", "#9a9c62"][i % 3]!,
+        };
+      }),
       tribune: list([[tribune.x, tribune.z, 0]]),
       tower: list([[-5652, -9700, 0.4]]),
       poten: [{ p: [...poten], s: [1, 1, 1], ry: Math.PI / 2, color: "#fff" }] as OutdoorPart[],
@@ -381,7 +391,7 @@ function VillageModels() {
         ))}
         <JeepFleet />
         <WaitingHorses places={set.ponies} />
-        <Copies asset="scrub" items={set.scrub} distance={190} />
+        <Shrubs items={placed.scrub} distance={260} />
         <Copies asset="edelweiss" items={set.flowers} distance={110} />
         <MountainNatureBatch
           geometry={blades}

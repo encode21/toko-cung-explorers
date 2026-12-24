@@ -55,8 +55,14 @@ float archClearance(vec3 p) {
 `;
 
 /** Deform in chassis space so the body, trim, lights and plates fold together, even
- * when a batch contains many differently scaled instances. Keep shared assets pristine. */
-export function crumple(shell: Group, definition: VehicleDefinition, dent: Dent) {
+ * when a batch contains many differently scaled instances. Keep shared assets pristine.
+ * `compile` builds the damaged shaders in the background; the dent shows once they are ready. */
+export function crumple(
+  shell: Group,
+  definition: VehicleDefinition,
+  dent: Dent,
+  compile?: () => Promise<unknown>,
+) {
   const {
     collision: { half },
     wheels,
@@ -67,7 +73,7 @@ export function crumple(shell: Group, definition: VehicleDefinition, dent: Dent)
   const contact = new Vector4(dent.x * half[0]!, dent.z * half[2]!, dent.power, half[1]!);
   const height = scuffHeight(definition, contact);
   const compression = panelCompression(dent.power);
-  const restore: (() => void)[] = [];
+  const damaged: { mesh: Mesh; source: MeshStandardMaterial; copy: MeshStandardMaterial }[] = [];
   const copies = new Map<MeshStandardMaterial, MeshStandardMaterial>();
   shell.traverse((node) => {
     const mesh = node as Mesh;
@@ -180,13 +186,35 @@ varying float crease;
           );
       };
     }
-    mesh.material = copy;
-    restore.push(() => {
-      if (mesh.material === copy) mesh.material = source;
-    });
+    damaged.push({ mesh, source, copy });
   });
+  const show = () => {
+    for (const { mesh, source, copy } of damaged)
+      if (mesh.material === source) mesh.material = copy;
+  };
+  const reset = () => {
+    for (const { mesh, source, copy } of damaged)
+      if (mesh.material === copy) mesh.material = source;
+  };
+  let repaired = false;
+  let ready: Promise<unknown> | undefined;
+  show();
+  if (compile) {
+    // Compiling reads the materials at once, so the intact ones can go straight back.
+    ready = compile();
+    reset();
+    void ready.then(() => {
+      if (!repaired) show();
+    });
+  }
   return () => {
-    for (const reset of restore) reset();
-    for (const copy of copies.values()) copy.dispose();
+    repaired = true;
+    reset();
+    // three.js still polls these programs until the background compile ends.
+    const dispose = () => {
+      for (const copy of copies.values()) copy.dispose();
+    };
+    if (ready) void ready.then(dispose);
+    else dispose();
   };
 }

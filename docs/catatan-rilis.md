@@ -2,6 +2,43 @@
 
 ## 25 Desember 2026
 
+### Bromo lebih hijau
+
+- Game-New: Lereng Bromo kini dipenuhi rumput, semak, dan kelompok cemara.
+- Game-Fix: Pohon jauh di Bromo dan gunung tidak lagi tampil sebagai kerucut lalu berubah saat didekati.
+
+### Bundaran HI
+
+- Game-New: Taman, pohon peneduh, dan pot tanaman mengisi lahan kosong di sekitar Bundaran HI.
+- Game-New: Gedung kota mendapat tiang fasad, kanopi, perlengkapan atap, dan warna kaca yang beragam.
+- Game-New: Aspal kota punya jalur ban yang lebih mengilap.
+- Game-New: Sepuluh plaza kecil dengan bangku yang bisa diduduki.
+- Game-New: Gedung punya papan nama, mahkota atap berbeda, dan lobi yang menyala saat malam.
+- Game-New: Lampu jalan kini menerangi aspal dan trotoar saat malam.
+
+### Semanggi, GBK, dan LRT
+
+- Game-Fix: Rel LRT di Semanggi kini rata. Sebelumnya rel naik turun dan baloknya tampak bergerigi.
+- Game-New: Lampu jalan menerangi semua ramp Simpang Susun Semanggi saat malam.
+- Game-New: Taman, semak, dan plaza berbangku mengisi lahan kosong di sekitar Semanggi dan GBK.
+- Game-New: Lampu keliling dan halaman depan Stadion GBK menyala saat malam.
+
+### Monas dan Medan Merdeka
+
+- Game-New: Tugu Monas disorot lampu dan lidah apinya menyala saat malam.
+- Game-New: Medan Merdeka punya pelataran berubin, empat jalur diagonal, dan lampu taman.
+- Game-New: Pohon, pot tanaman, dan delapan plaza berbangku mengisi Medan Merdeka.
+
+### Blok M
+
+- Game-New: Lantai dasar gedung Blok M kini berupa deretan toko dengan kanopi dan papan nama yang menyala.
+- Game-New: Halaman toko berlantai sampai ke trotoar.
+- Game-New: Pohon, pot tanaman, dan enam plaza berbangku mengisi lahan kosong Blok M.
+
+### Efek tabrakan
+
+- Game-Fix: Tabrakan keras tidak lagi membuat gambar tersendat. Gerak lambatnya lebih singkat.
+
 ### Kartu ucapan Natal
 
 - Game-New: Buat kartu Natal dari fotomu di dekat boneka salju Taman Kota atau kampung.

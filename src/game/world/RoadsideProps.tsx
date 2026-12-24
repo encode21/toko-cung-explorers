@@ -1,10 +1,12 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
+import * as T from "three";
 import type { Group } from "three";
+import { sceneLighting } from "../time/lighting";
 import { mobilityNow } from "../mobility/store";
 import { registerFixtures, useFalls, type Fall, type Fixture, type Lamp } from "./roadside";
-import { CulledOutdoorBatch, OutdoorBatch } from "./OutdoorBatch";
+import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 
 export function Falling({
   base,
@@ -36,16 +38,71 @@ export function Falling({
   );
 }
 
+const headMaterial = new T.MeshStandardMaterial({ emissive: "#ffd9a0", emissiveIntensity: 0 });
+const poolGeometry = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+/** Painted light on the pavement. Hundreds of real lights would be far too slow on phones. */
+const poolMaterial = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  uniforms: { night: { value: 0 } },
+  vertexShader: `varying vec2 at;varying vec3 tint;void main(){at=uv*2.-1.;tint=vec3(1.);
+#ifdef USE_INSTANCING_COLOR
+tint=instanceColor;
+#endif
+gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+  fragmentShader: `uniform float night;varying vec2 at;varying vec3 tint;void main(){float a=max(0.,1.-length(at));gl_FragColor=vec4(tint*vec3(1.,.68,.34)*a*a*.75*night,1.);}`,
+});
+
+/** Lamp heads and the light below them, which come on with the street lighting. */
+export function LampGlow({ heads, pools }: { heads: OutdoorPart[]; pools: OutdoorPart[] }) {
+  const glow = useRef<Group>(null);
+  useFrame(() => {
+    const night = sceneLighting.street;
+    headMaterial.emissiveIntensity = night * 1.6;
+    poolMaterial.uniforms["night"]!.value = night;
+    if (glow.current) glow.current.visible = night > 0.01;
+  });
+  return (
+    <>
+      <CulledOutdoorBatch items={heads} material={headMaterial} shadows={false} />
+      <group ref={glow} visible={false}>
+        <CulledOutdoorBatch
+          items={pools}
+          geometry={poolGeometry}
+          material={poolMaterial}
+          shadows={false}
+        />
+      </group>
+    </>
+  );
+}
+
 export function StreetLamps({ lamps }: { lamps: Lamp[] }) {
   const byId = useFalls((s) => s.byId);
   useEffect(() => registerFixtures(lamps.map((l) => l.base)), [lamps]);
-  const parts = useMemo(
-    () => lamps.flatMap((l) => (byId.has(l.base.id) ? [] : l.parts)),
-    [lamps, byId],
-  );
+  const { parts, heads, pools } = useMemo(() => {
+    const standing = lamps.filter((l) => !byId.has(l.base.id));
+    const lit = standing.flatMap((l) =>
+      l.parts.slice(-l.heads).map((head) => ({ head, y: l.base.y, pool: l.pool })),
+    );
+    return {
+      parts: standing.flatMap((l) => l.parts.slice(0, -l.heads)),
+      heads: lit.map(({ head }) => head),
+      pools: lit.map(({ head, y, pool }): OutdoorPart => ({
+        p: [head.p[0], y + 0.105, head.p[2]],
+        s: [pool?.size ?? 15, 1, pool?.size ?? 15],
+        // Small angles, so the two tilts can be applied independently.
+        rx: -(pool?.slope[1] ?? 0),
+        rz: pool?.slope[0] ?? 0,
+        color: pool?.tint ?? "#ffffff",
+      })),
+    };
+  }, [lamps, byId]);
   return (
     <>
       <CulledOutdoorBatch items={parts} />
+      <LampGlow heads={heads} pools={pools} />
       {lamps
         .filter((l) => byId.has(l.base.id))
         .map(({ base, parts }) => (

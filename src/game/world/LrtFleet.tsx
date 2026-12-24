@@ -99,12 +99,7 @@ function Trains() {
         lrtCars(direction, pose.s).forEach((car, i) => {
           const rear = i === 2;
           scratch.o.position.set(car.x, car.y, car.z);
-          scratch.o.rotation.set(
-            rear ? -car.pitch : car.pitch,
-            car.yaw + (rear ? Math.PI : 0),
-            0,
-            "YXZ",
-          );
+          scratch.o.rotation.set(0, car.yaw + (rear ? Math.PI : 0), 0);
           scratch.o.updateMatrix();
           // Inside the passenger car only its cabin and doors are drawn, never the outer shell.
           const inside = mine && view === "cabin" && i === 1;

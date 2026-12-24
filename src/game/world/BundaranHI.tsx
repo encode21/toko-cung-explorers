@@ -9,8 +9,10 @@ import { BuildingDetail } from "./BuildingDetail";
 import { Model } from "./Model";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { HI } from "./bundaran-hi";
+import { pavingMaterial } from "./PavingMaterial";
 import { ASPHALT_Y } from "./semanggi-mesh";
 
+const asphalt = pavingMaterial("#41454b", false);
 const markings: OutdoorPart[] = [];
 for (let i = 0; i < 48; i++) {
   const a = (i * Math.PI) / 24;
@@ -82,9 +84,12 @@ function Fountain() {
 export function BundaranHI() {
   return (
     <group name="Bundaran HI" position={[HI.x, 0, HI.z]}>
-      <mesh rotation-x={-Math.PI / 2} position-y={ASPHALT_Y + 0.004} receiveShadow>
-        <circleGeometry args={[HI.outer, 96]} />
-        <meshStandardMaterial color="#41454b" roughness={0.95} />
+      <mesh position-y={ASPHALT_Y - 0.006} material={asphalt} receiveShadow>
+        <cylinderGeometry args={[HI.outer, HI.outer, 0.02, 96]} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.056} receiveShadow>
+        <ringGeometry args={[12.25, 12.4, 96]} />
+        <meshStandardMaterial color="#e7e5df" roughness={0.8} />
       </mesh>
       <OutdoorBatch items={markings} shadows={false} />
       <RigidBody type="fixed" colliders={false}>

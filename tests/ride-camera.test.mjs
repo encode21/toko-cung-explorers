@@ -122,7 +122,7 @@ test("impact cuts from the damaged corner to a high reverse angle and restores t
   const close = frame(250);
   assert.ok(close.y < 1.6 && close.x > 2);
   assert.ok(camera.zoom > 1.1 && shot.matte.visible && camera.userData.crashShot);
-  const wide = frame(1250);
+  const wide = frame(850);
   assert.ok(wide.y > 4 && wide.x < -3 && camera.zoom < 1.1);
   assert.ok(frame(CRASH_CAMERA_MS - 1).distanceTo(normal) < 0.001);
   assert.deepEqual(frame(CRASH_CAMERA_MS), normal);

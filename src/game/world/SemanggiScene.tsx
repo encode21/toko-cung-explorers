@@ -4,14 +4,15 @@ import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier"
 import * as THREE from "three";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { RangeCull } from "./RangeCull";
-import { bridgeY, nearSemanggiRamp, SEMANGGI } from "./semanggi";
+import { bridgeY, nearSemanggiRamp, RAMP_WIDTH, SEMANGGI, SEMANGGI_RAMPS } from "./semanggi";
 import { GBK_PARK } from "./gbk-layout";
 import { contains } from "./outdoor-layout";
+import { groundContacts } from "./contact-shadows";
 import { buildSemanggi } from "./semanggi-mesh";
 import { pavingMaterial } from "./PavingMaterial";
 import { StreetLamps } from "./RoadsideProps";
 import { streetLamp, type Lamp } from "./roadside";
-import { BoulevardTrees } from "./BoulevardTrees";
+import { BoulevardTrees, Shrubs } from "./BoulevardTrees";
 
 const deckMaterial = pavingMaterial("#ffffff", false);
 deckMaterial.vertexColors = true;
@@ -34,6 +35,7 @@ function geometry(surface: Deck["deck"]) {
 function landscape(piers: Deck["piers"]) {
   const stone: OutdoorPart[] = [],
     trees: OutdoorPart[] = [],
+    shrubs: OutdoorPart[] = [],
     lamps: Lamp[] = [];
   const { x: cx, z: cz } = SEMANGGI;
   for (const { x, z, h, bridge } of piers) {
@@ -77,6 +79,67 @@ function landscape(piers: Deck["piers"]) {
       color: ["#88ac78", "#b5c874", "#a8be7b", "#779678"][i % 4]!,
     });
   }
+  // Low planting drifts between the trees, so the lawns do not read as one empty sheet.
+  for (let i = 0; i < 1300; i++) {
+    const x = cx + (random() - 0.5) * 262,
+      z = cz + (random() - 0.5) * 262;
+    if (Math.min(Math.abs(x - cx), Math.abs(z - cz)) < 17 || nearSemanggiRamp(x, z, 7)) continue;
+    if (contains(GBK_PARK, { x, z }, -3) || (x < -206 && z > -394)) continue;
+    if (piers.some((p) => Math.hypot(p.x - x, p.z - z) < 3.4)) continue;
+    const yaw = random() * Math.PI;
+    for (let k = 0; k < 6; k++) {
+      const along = (k - 2.5) * 0.85,
+        tall = 0.7 + 0.55 * random();
+      shrubs.push({
+        p: [x + Math.cos(yaw) * along, tall * 0.42, z + Math.sin(yaw) * along + random() - 0.5],
+        s: [1.3, tall, 1.2],
+        ry: k * 2.1,
+        color: k % 3 ? "#6b9348" : "#87a553",
+      });
+    }
+  }
+  // Single lights on the parapets of every ramp, with the pool tilted to match the deck.
+  for (const r of SEMANGGI_RAMPS) {
+    let travelled = 14;
+    for (let i = 1; i < r.points.length - 1; i++) {
+      const [x, z] = r.points[i]!,
+        [px, pz] = r.points[i - 1]!,
+        [qx, qz] = r.points[i + 1]!;
+      travelled += Math.hypot(x - px, z - pz);
+      if (travelled < 27 || Math.min(Math.abs(x - cx), Math.abs(z - cz)) < 20) continue;
+      const run = Math.hypot(qx - px, qz - pz),
+        tx = (qx - px) / run,
+        tz = (qz - pz) / run,
+        grade = (r.heights[i + 1]! - r.heights[i - 1]!) / run;
+      // Stand on the side facing away from the other decks at this height.
+      const side = [1, -1].find((s) =>
+        SEMANGGI_RAMPS.every(
+          (o) =>
+            o === r ||
+            o.points.every(
+              ([a, b]) =>
+                Math.hypot(a - x - tz * s * 3.4, b - z + tx * s * 3.4) > RAMP_WIDTH / 2 + 1,
+            ),
+        ),
+      );
+      const h = r.heights[i]!;
+      if (!side || lamps.some((l) => Math.hypot(l.base.x - x, l.base.z - z) < 16)) continue;
+      travelled = 0;
+      const at = (off: number, y: number): [number, number, number] => [
+        x + tz * side * off,
+        h + y,
+        z - tx * side * off,
+      ];
+      const yaw = Math.atan2(tz, -tx);
+      const [bx, , bz] = at(3.42, 0);
+      const lamp = streetLamp(bx, h, bz, [
+        { p: at(3.42, 3.2), s: [0.12, 6.4, 0.12], color: "#555d65" },
+        { p: at(2.6, 6.4), s: [0.1, 0.1, 1.7], ry: yaw, color: "#687379" },
+        { p: at(1.8, 6.34), s: [0.32, 0.12, 0.8], ry: yaw, color: "#f3edcf" },
+      ]);
+      lamps.push({ ...lamp, pool: { size: 11, slope: [tx * grade, tz * grade] } });
+    }
+  }
   for (const side of [-1, 1]) {
     // Twin-headed lights stand on the median, not in the merging carriageways.
     for (const d of [18, 42, 66, 112, 133]) {
@@ -87,7 +150,7 @@ function landscape(piers: Deck["piers"]) {
       parts.push({ p: [x, h + 7.3, cz], s: [0.15, 0.12, 4], color: "#687379" });
       for (const dir of [-1, 1])
         parts.push({ p: [x, h + 7.25, cz + dir * 2.1], s: [0.55, 0.16, 1.3], color: "#f3edcf" });
-      lamps.push(streetLamp(x, h, cz, parts));
+      lamps.push(streetLamp(x, h, cz, parts, 2));
     }
     // Green and gold fascia, hazard panels and soffit lights visible from Sudirman.
     const rim = cz + side * 9.7;
@@ -111,7 +174,7 @@ function landscape(piers: Deck["piers"]) {
     stone.push({ p: [cx, 6.4, cz + side * 82], s: [21, 0.28, 0.24], color: "#596463" });
     stone.push({ p: [cx + side * 152, 6.4, cz], s: [0.24, 0.28, 21], color: "#596463" });
   }
-  return { stone, trees, lamps };
+  return { stone, trees, shrubs, lamps };
 }
 
 // One atlas for all four signs. Keep the labels legible without downloading a font.
@@ -206,6 +269,18 @@ export function Semanggi() {
     },
     [scene],
   );
+  useEffect(() => {
+    groundContacts.set(
+      "semanggi",
+      [
+        ...scene.mesh.piers.map(({ x, z }) => ({ x, z, size: 4.6 })),
+        ...scene.trees.map(({ p: [x, , z], s }) => ({ x, z, size: 3.6 * s[0] })),
+      ].map(({ x, z, size }) => ({ x, y: 0, z, width: size, length: size, yaw: 0 })),
+    );
+    return () => {
+      groundContacts.delete("semanggi");
+    };
+  }, [scene]);
   const { deck, rails, piers } = scene.mesh;
   return (
     <group name="Simpang Susun Semanggi">
@@ -222,6 +297,7 @@ export function Semanggi() {
         <OutdoorBatch items={scene.stone} shadows={false} castShadow />
         <StreetLamps lamps={scene.lamps} />
         <BoulevardTrees items={scene.trees} snow />
+        <Shrubs items={scene.shrubs} snow />
         <primitive object={scene.signs.group} />
       </RangeCull>
       <RigidBody type="fixed" colliders={false} name="SemanggiDecks" userData={{ rampDeck: true }}>

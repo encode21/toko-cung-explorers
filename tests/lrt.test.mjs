@@ -27,18 +27,20 @@ const boxes = JAKARTA_BLOCKS.map((b) => ({ id: b.id, ...rect(b.x, b.z, b.w, b.d)
 const gap = (b, x, z) =>
   Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
 
-test("the viaduct clears buildings, the HI monument and the Semanggi decks on gentle grades", () => {
+test("the viaduct clears buildings, the HI monument and the Semanggi decks on a level track", () => {
   for (let s = 0; s < L.LRT_LENGTH; s += 1) {
     const c = L.lrtCentre(s),
       half = L.lrtSpread(s) + 1.7;
     const hit = boxes.find((b) => gap(b, c.x, c.z) < half);
     assert(!hit, `${hit?.id} at ${s}`);
     assert(Math.hypot(c.x - HI.x, c.z - HI.z) > HI.island + 8);
-    assert(Math.abs(L.lrtCentre(s + 1).y - c.y) < 0.03, "grade");
+    assert.equal(c.y, L.LRT.rail, "level track");
     for (const r of [SEMANGGI_BRIDGE, ...SEMANGGI_RAMPS])
       r.points.forEach(([x, z], i) => {
-        if (Math.hypot(x - c.x, z - c.z) < r.width / 2 + half)
-          assert(c.y - 1.75 - r.heights[i] >= 4, `headroom ${c.y - 1.75 - r.heights[i]}`);
+        if (Math.hypot(x - c.x, z - c.z) < r.width / 2 + half) {
+          const headroom = c.y - L.lrtBeamDepth(c.x, c.z) - r.heights[i];
+          assert(headroom >= 4.2, `headroom ${headroom}`);
+        }
       });
   }
 });

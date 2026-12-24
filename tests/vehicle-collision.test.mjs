@@ -99,9 +99,9 @@ test("armor is per car and applies only once to new live impacts, never to saved
 
 test("the local recoil and spark clock ramps from slow motion to real time", () => {
   assert.equal(crashTimeScale(-1), 1);
-  assert.equal(crashTimeScale(0.4), 0.15);
-  assert.ok(crashTimeScale(0.9) < 1 && crashTimeScale(0.9) > 0.15);
-  assert.equal(crashTimeScale(1.15), 1);
+  assert.equal(crashTimeScale(0.15), 0.3);
+  assert.ok(crashTimeScale(0.4) < 1 && crashTimeScale(0.4) > 0.3);
+  assert.equal(crashTimeScale(0.55), 1);
   assert.equal(crashTimeScale(Infinity), 1);
 });
 

@@ -321,6 +321,7 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **25 Desember 2026** — Shader penyok disiapkan di latar (`compileAsync`), jadi bodi utuh tetap tampil beberapa frame sampai penyoknya siap. Gerak lambat 0,55 detik dan kamera benturan 1,5 detik. Uji: tests/vehicle-collision.test.mjs, tests/ride-camera.test.mjs dan `node scripts/check-crash-frame.mjs` (frame terlama di bawah 100 ms).
 - **24 Desember 2026** — Kendaraan ditahan dan efek Tertangkap tampil saat polisi menghampiri. Uji: tests/patrol.test.mjs dan tests/vehicle-scene-handoff.test.mjs.
 - **24 Desember 2026** — Menabrak mobil polisi kini berujung tilang; sebelumnya petugas hanya memberi peringatan. Uji: tests/vehicle-scene-handoff.test.mjs dan `WorldMobilityTest`.
 - **24 Desember 2026** — Tabrakan antar mobil pemain membagi dorongan menurut ukuran kendaraan: mobil yang ditabrak ikut terdorong dan penabrak melambat (`crashExchange` dan `pushRide` di [collision.ts](../src/game/vehicles/collision.ts)). Mobil terparkir dan lalu lintas NPC tetap diam. Penyok pada mobil korban hanya tampilan dan tidak ditagih. Tombol **Derek** tersedia di Bromo, polisi turun saat menilang dan razia, serta keterangan ojol di HUD mobil dihapus. Uji: tests/vehicle-collision.test.mjs dan tests/patrol.test.mjs. Belum dimainkan berdua.

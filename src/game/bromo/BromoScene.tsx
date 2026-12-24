@@ -6,7 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
-import { naturalPineGeometry } from "../world/natural-tree-geometry";
+import { conifer } from "../world/conifer";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { Model } from "../world/Model";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
@@ -31,6 +31,7 @@ import { puff } from "./puff";
 import { Steam } from "./Steam";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
+import { GroundCover } from "./GroundCover";
 import { TollCars } from "./TollCars";
 import { TollRails } from "./TollRails";
 import { SandTracks } from "./SandTracks";
@@ -44,8 +45,6 @@ import { Obstacles } from "./Obstacles";
 import { atStop, gravel } from "./track";
 import { SunriseTerrace } from "./SunriseTerrace";
 
-const pine = naturalPineGeometry();
-const farPine = new T.ConeGeometry(2.2, 5.5, 7).translate(0, 4.8, 0);
 const chip = new T.IcosahedronGeometry(0.07, 0);
 const chipStone = new T.MeshStandardMaterial({ color: "#6a635c", roughness: 1 });
 const trunk = new T.CylinderGeometry(0.13, 0.31, 1, 6);
@@ -176,6 +175,26 @@ function Roadside() {
             ry: i,
             color: ["#2e5144", "#3d674d", "#527e53"][i % 3]!,
           });
+          // Cemara grow in stands. Two smaller neighbours turn a lone tree into a grove.
+          for (let k = 1; k <= 2; k++) {
+            const turn = i * 1.9 + k * 2.3 + s;
+            const a = tx + (4 + 2.6 * k) * Math.cos(turn),
+              b = tz + (4 + 2.6 * k) * Math.sin(turn);
+            if (nearRoad(a, b, 13)) continue;
+            const small = scale * (0.86 - 0.18 * k),
+              g = elevation(a, b);
+            wood.push({
+              p: [a, g + 1.8 * small, b],
+              s: [small, 4.8 * small, small],
+              color: "#58463a",
+            });
+            trees.push({
+              p: [a, g, b],
+              s: [small, small, small],
+              ry: turn,
+              color: ["#3d674d", "#2e5144", "#527e53"][(i + k) % 3]!,
+            });
+          }
         }
       });
     }
@@ -196,20 +215,24 @@ function Roadside() {
     }
     return { trees, wood, props, caps };
   }, []);
+  const pine = useMemo(conifer, []);
   return (
     <>
       <MountainNatureBatch
-        geometry={pine}
+        geometry={pine.geometry}
+        leafMap={pine.map}
         items={trees}
         name="Cemara Tengger"
         wind
-        distance={180}
+        distance={120}
       />
       <MountainNatureBatch
-        geometry={farPine}
+        geometry={pine.far}
+        leafMap={pine.map}
         items={trees}
         name="Cemara jauh"
-        minimumDistance={150}
+        wind
+        minimumDistance={120}
         distance={940}
       />
       <MountainNatureBatch
@@ -509,6 +532,7 @@ export default function BromoScene() {
         <Model url="/assets/bromo/horizon-1.glb" groundAlign={false} />
       </Suspense>
       <Roadside />
+      <GroundCover />
       <TollGate booth="pakis" />
       {highlands && <SunriseTerrace />}
       {highlands && <SeaOfMist />}

@@ -11,7 +11,7 @@ import { trafficVehicles } from "./traffic-runtime";
 import { RoadBeams, VehicleLights } from "./VehicleLights";
 import { hasIntegratedBikeWheels, isMotorcycle } from "../vehicles/motorcycles";
 import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Group, Object3D, Quaternion, Vector3 } from "three";
 import { LegacyCabin } from "../assets/cars/LegacyCabin";
 import { VehicleBatch } from "../assets/cars/VehicleBatch";
@@ -196,6 +196,7 @@ export function VehicleModel({
     );
   }, [type, color, rider, emptyBed, near, glbCar, d, cabin]);
   const id = vehicle ? `ride-${vehicle.id}` : trafficId;
+  const three = useThree((s) => s.get);
   const dent = useDents((s) => (id ? s[id] : undefined));
   // Suspense can replace the fallback after a saved dent was already applied.
   // Rebind the materials once the model is mounted, even if the hit hasn't changed.
@@ -204,9 +205,12 @@ export function VehicleModel({
     !!vehicle?.tuning?.plateText && (vehicle.tuning.plateRearOnly ? "rear" : "both");
   useLayoutEffect(() => {
     if (dent && shell.current && (!isMotorcycle(type) || vehicle?.personal))
-      return crumple(shell.current, d, dent);
+      return crumple(shell.current, d, dent, () => {
+        const { gl, camera, scene } = three();
+        return gl.compileAsync(shell.current!, camera, scene);
+      });
     return undefined;
-  }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody, customPlate]);
+  }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody, customPlate, three]);
   const state = useMemo(
     () => ({
       wheelTravel: 0,

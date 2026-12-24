@@ -6,7 +6,8 @@ import * as THREE from "three";
 import { useOwnedInstancedMesh } from "../engine/use-owned-instanced-mesh";
 import { artificialLightLevels } from "../time/model";
 import { useSceneTime } from "../time/scene-time";
-import { JAKARTA_BLOCKS } from "./jakarta";
+import { JAKARTA_BLOCKS, JAKARTA_ROAD_RECTS } from "./jakarta";
+import { contains, rect } from "./outdoor-layout";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { snowTop } from "./snow";
 import { BuildingDetail } from "./BuildingDetail";
@@ -70,6 +71,8 @@ facade.onBeforeCompile = (shader) => {
         float blind = step(.76,bay)*smoothstep(.65,.67,fract(vBays.y)+bay*.14);
         glazing = mix(glazing,vec3(.21,.26,.30),blind*.54) * (1.-.35*rim);
         diffuseColor.rgb *= mix(vec3(.92,.95,1.), vec3(.68,.77,.90),tower*.38);
+        // Neighbouring towers differ: green-grey, blue or warm bronze glass.
+        glazing *= seed < .3 ? vec3(.86,1.06,.9) : seed > .68 ? vec3(1.3,1.04,.76) : vec3(1.);
         glazing *= .8 + .36 * fract(vBays.y) + .55 * max(0., vBuilding.x) / vBuilding.z;
         diffuseColor.rgb = mix(diffuseColor.rgb, glazing, pane);
         diffuseColor.rgb *= mix(.68, 1., smoothstep(-4., 5., vBuilding.x));
@@ -86,11 +89,19 @@ facade.onBeforeCompile = (shader) => {
       totalEmissiveRadiance += diffuseColor.rgb*pane*(1.-nightLit)*.32;
       if (nightLit > 0. && pane > 0.) {
         float room = fract(sin(dot(floor(vBays), vec2(41.3,289.1)) + vBuilding.y) * 15731.7);
-        totalEmissiveRadiance += vec3(.85,.62,.35) * nightLit * pane * step(.63, room);
-      }`,
+        // Rooms differ in warmth and are brightest under the ceiling lamps, darker at the sill.
+        float lobbyLit = step(vBuilding.x, 0.);
+        float height = mix(fract(vBays.y), clamp(1. + vBuilding.x / 4., 0., 1.), lobbyLit);
+        vec3 lamp = mix(vec3(.78,.42,.14), vec3(.5,.56,.6), step(.88, room));
+        totalEmissiveRadiance += lamp * nightLit * pane * max(step(.63, room), lobbyLit * .8)
+          * (.22 + .62 * height * height) * (.75 + .5 * fract(room * 7.3));
+      }
+      // Warm uplight climbs the stone from the forecourt and fades within a few floors.
+      if (vBuilding.w > 0.) totalEmissiveRadiance += vec3(.95,.62,.3) * nightLit * (1.-pane)
+        * .3 * exp(-max(0., vBuilding.x + 4.) * .16);`,
     );
 };
-facade.customProgramCacheKey = () => "jakarta-facade-v3";
+facade.customProgramCacheKey = () => "jakarta-facade-v6";
 
 const STORES = [
   ["SOTO BETAWI", "#a7392c"],
@@ -101,10 +112,26 @@ const STORES = [
   ["BENGKEL MOTOR", "#354959"],
   ["BAKMI AYAM", "#b64538"],
   ["LAUNDRY KILOAN", "#258689"],
+  ["GULTIK", "#8a4a22"],
+  ["TOKO BUKU", "#2f4d7d"],
+  ["RAMEN", "#9c2f3a"],
+  ["TOKO KASET", "#5b3f73"],
 ] as const;
 
-/** One atlas shared by the painted ruko signs. */
-function signMaterial() {
+// Invented names, not taken from real buildings.
+const TOWERS = [
+  ["MENARA CUNG", "#17364a"],
+  ["WISMA SAGU", "#3b2f26"],
+  ["GEDUNG MELATI", "#1f4a3d"],
+  ["PLAZA KENANGA", "#5a2436"],
+  ["GRAHA CENDANA", "#2c2f3a"],
+  ["MENARA SEMERU", "#17364a"],
+  ["HOTEL PURNAMA", "#4a3514"],
+  ["WISMA KUTILANG", "#26384f"],
+] as const;
+
+/** One atlas shared by the painted signs of a street. */
+function signMaterial(STORES: readonly (readonly [string, string])[]) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = STORES.length * 64;
@@ -140,18 +167,30 @@ const PORCH_COLORS = ["#477376", "#945039", "#627658", "#40576a", "#c28a44"];
 const YAW = { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 };
 const shells: OutdoorPart[] = [];
 const shrubs: OutdoorPart[] = [];
+/** Paved forecourts around shopping blocks, always drawn so the ground never changes on approach. */
+const forecourts: OutdoorPart[] = [];
 const houses = JAKARTA_BLOCKS.filter((b) => b.residential);
 const details = new Map<
   string,
-  { x: number; z: number; parts: OutdoorPart[]; signs: OutdoorPart[] }
+  { x: number; z: number; parts: OutdoorPart[]; signs: OutdoorPart[]; names: OutdoorPart[] }
 >();
+
+/** Metres from a wall straight out to a street, or 0 without one nearby or with a building between. */
+function streetReach(x: number, z: number, nx: number, nz: number) {
+  for (let reach = 1; reach <= 26; reach++) {
+    const p = { x: x + nx * reach, z: z + nz * reach };
+    if (JAKARTA_ROAD_RECTS.some((r) => contains(r, p))) return reach;
+    if (JAKARTA_BLOCKS.some((o) => contains(rect(o.x, o.z, o.w, o.d), p))) return 0;
+  }
+  return 0;
+}
 
 for (const b of JAKARTA_BLOCKS) {
   const x = (Math.floor(b.x / TILE) + 0.5) * TILE;
   const z = (Math.floor(b.z / TILE) + 0.5) * TILE;
   const key = `${x},${z}`;
-  if (!details.has(key)) details.set(key, { x, z, parts: [], signs: [] });
-  const { parts, signs } = details.get(key)!;
+  if (!details.has(key)) details.set(key, { x, z, parts: [], signs: [], names: [] });
+  const { parts, signs, names } = details.get(key)!;
   const h = b.h + GROUND_Y;
   const ry = YAW[b.front];
   const sin = Math.round(Math.sin(ry)),
@@ -234,15 +273,122 @@ for (const b of JAKARTA_BLOCKS) {
   } else {
     const accent = seed % 3 ? "#455e6c" : "#ae8b61";
     const lobby = h > 30 ? 4 : 3;
+    const mall = b.kind === "mall";
     parts.push(
       box(0, 1.6, f + 0.08, 4, 3.2, 0.2, "#486877"),
       box(0, 1.6, f + 0.2, 0.13, 3.2, 0.07, trim),
-      box(0, lobby, f + 0.8, w * 0.64, 0.35, 1.75, accent),
-      box(0, h, 0, w + 0.5, 0.65, d + 0.5, accent),
+      box(0, lobby, f + 0.8, mall ? 5 : w * 0.64, 0.35, 1.75, accent),
+      box(0, h, 0, w + 0.5, 0.65, d + 0.5, trim),
+      box(0, h + 0.33, 0, w - 0.5, 0.04, d - 0.5, "#8b8f8e"),
+      box(0, lobby + 0.62, 0, w + 0.44, 0.34, d + 0.44, trim),
     );
+    // Slim stone piers between the window bays that the facade shader lays out from this seed.
+    const at = b.x * 0.231 + b.z * 0.159;
+    const bays = Math.max(1, Math.floor(w / (2.4 + at - Math.floor(at)) + 0.5));
+    for (let i = 0; i <= bays; i += 2) {
+      const u = (i / bays - 0.5) * (w - 0.3);
+      if (Math.abs(u) > 2.3) parts.push(box(u, h / 2, f + 0.17, 0.42, h, 0.4, trim));
+    }
+    if (mall) {
+      forecourts.push(box(0, -0.051, 0.6, w + 5.6, 0.05, d + 3.6, "#b3a999"));
+      // Shops along every side that looks onto a street, leaving the entrance clear at the front.
+      for (let turn = 0; turn < 4; turn++) {
+        const yaw = ry + (turn * Math.PI) / 2;
+        const nx = Math.round(Math.sin(yaw)),
+          nz = Math.round(Math.cos(yaw));
+        const wide = turn % 2 ? d : w,
+          out = (turn % 2 ? w : d) / 2;
+        const reach = streetReach(b.x + nx * out, b.z + nz * out, nx, nz);
+        if (turn && !reach) continue;
+        const at = (
+          u: number,
+          y: number,
+          v: number,
+          size: [number, number, number],
+          color: string,
+        ): OutdoorPart => ({
+          p: [b.x + u * nz + (out + v) * nx, y, b.z + (out + v) * nz - u * nx],
+          s: size,
+          ry: yaw,
+          color,
+        });
+        // The promenade runs out under the raised pavement, so it always meets the kerb.
+        forecourts.push(at(0, -0.051, reach / 2, [wide, 0.05, reach], "#b3a999"));
+        for (let u = -wide / 2; u <= wide / 2 + 0.1; u += wide / Math.round(wide / 3))
+          forecourts.push(at(u, -0.048, reach / 2, [0.07, 0.05, reach], "#8f8a80"));
+        for (let v = 3; v < reach; v += 3)
+          forecourts.push(at(0, -0.048, v, [wide, 0.05, 0.07], "#8f8a80"));
+        const gap = turn ? 0 : 2.9,
+          row = wide / 2 - gap - 0.2,
+          shops = Math.max(1, Math.round(row / 4.8)),
+          unit = row / shops;
+        for (const side of [-1, 1])
+          for (let i = 0; i < shops; i++) {
+            const u = side * (gap + (i + 0.5) * unit);
+            const color = STORES[signs.length % STORES.length]![1];
+            parts.push(
+              at(u, 2.56, 0.8, [unit - 0.35, 0.16, 1.3], color),
+              at(u, 2.42, 1.42, [unit - 0.35, 0.3, 0.07], color),
+              at(u + unit * 0.24, 1.1, 0.12, [1, 2.2, 0.12], "#638188"),
+              at(u - unit * 0.16, 0.3, 0.12, [unit * 0.52, 0.52, 0.16], trim),
+            );
+            signs.push(at(u, 3.24, 0.44, [unit - 0.5, 0.8, 0.12], "#ffffff"));
+          }
+      }
+    }
+    for (const side of [-1, 1]) {
+      if (mall) {
+        parts.push(box(side * 1.95, 1.5, f + 1.5, 0.16, 3, 0.16, accent));
+        continue;
+      }
+      const u = side * Math.min(w * 0.3, 7);
+      parts.push(
+        box(u, 0.32, f + 1, 2.7, 0.52, 0.8, "#b9b4a8"),
+        box(side * 1.95, 1.5, f + 1.5, 0.16, 3, 0.16, accent),
+      );
+      for (const k of [-0.8, 0, 0.8])
+        shrubs.push(box(u + k, 0.9, f + 1, 1, 0.8, 0.8, k ? "#5f8d4c" : "#709545"));
+    }
+    names.push(box(0, lobby + 1.35, f + 0.45, Math.min(w * 0.5, 11), 1.15, 0.18, "#ffffff"));
+    if (h <= 30) {
+      // Cooling plant and a stair head, because low roofs are seen from the LRT and the bridges.
+      parts.push(box(-w * 0.27, h + 1.35, -d * 0.22, 4.2, 2, 3.4, "#cfc9bb"));
+      for (let i = 0; i < 4; i++)
+        parts.push(
+          box(
+            w * 0.08 + (i % 2) * 3.1,
+            h + 0.9,
+            (i < 2 ? -1 : 1) * d * 0.15,
+            2.1,
+            1.1,
+            1.5,
+            "#aeb6b8",
+          ),
+          box(
+            w * 0.08 + (i % 2) * 3.1,
+            h + 1.48,
+            (i < 2 ? -1 : 1) * d * 0.15,
+            1.2,
+            0.1,
+            1.2,
+            "#4b5458",
+          ),
+        );
+    }
     if (h > 30) {
       const crown = Math.min(h * 0.055, 6);
       parts.push(box(0, h + crown / 2, 0, w * 0.62, crown, d * 0.58, "#738895"));
+      // Stepped crowns, sails and masts keep neighbouring roofs from sharing one outline.
+      const top = seed % 3;
+      if (top === 0)
+        parts.push(
+          box(0, h + crown * 1.35, 0, w * 0.4, crown * 0.7, d * 0.36, trim),
+          box(0, h + crown * 1.7 + 4, 0, 0.35, 8, 0.35, "#b9c2c6"),
+        );
+      else if (top === 1)
+        for (const side of [-1, 1])
+          parts.push(box(side * w * 0.34, h + crown * 0.8, 0, 0.7, crown * 1.6, d * 0.8, trim));
+      else parts.push(box(0, h + crown + 0.3, 0, w * 0.82, 0.6, d * 0.8, accent));
       if (seed % 2) {
         for (const side of [-1, 1])
           parts.push(box(side * (w / 2 - 0.6), h / 2 + 1, 0, 1.15, h + 2, d + 0.58, trim));
@@ -283,7 +429,8 @@ function LimasanRoofs() {
 }
 
 export function JakartaBuildings() {
-  const board = useMemo(signMaterial, []);
+  const board = useMemo(() => signMaterial(STORES), []);
+  const nameplate = useMemo(() => signMaterial(TOWERS), []);
   useEffect(() => {
     const setLight = ({ minutes }: { minutes: number }) => {
       lit.value = artificialLightLevels(minutes).street;
@@ -292,13 +439,16 @@ export function JakartaBuildings() {
     const unsubscribe = useSceneTime.subscribe(setLight);
     return () => {
       unsubscribe();
-      board.map?.dispose();
-      board.dispose();
+      for (const material of [board, nameplate]) {
+        material.map?.dispose();
+        material.dispose();
+      }
     };
-  }, [board]);
+  }, [board, nameplate]);
   return (
     <group name="JakartaBuildings">
       <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
+      <OutdoorBatch items={forecourts} shadows={false} />
       <LimasanRoofs />
       <Shrubs items={shrubs} snow />
       {[...details].map(([key, tile]) => (
@@ -306,6 +456,9 @@ export function JakartaBuildings() {
           <OutdoorBatch items={tile.parts} shadows={false} />
           {tile.signs.length > 0 && (
             <OutdoorBatch items={tile.signs} material={board} shadows={false} />
+          )}
+          {tile.names.length > 0 && (
+            <OutdoorBatch items={tile.names} material={nameplate} shadows={false} />
           )}
         </BuildingDetail>
       ))}

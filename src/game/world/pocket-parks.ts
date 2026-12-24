@@ -1,0 +1,232 @@
+import type { OutdoorPart } from "./OutdoorBatch.tsx";
+import type { BenchSpot } from "./street-props.ts";
+import { HI } from "./bundaran-hi.ts";
+import { GBK, GBK_GATES, GBK_PARK } from "./gbk-layout.ts";
+import { GBK_TREES, obstructs } from "./gbk-trees.ts";
+import { CIVIC_TERRACES } from "./civic-layout.ts";
+import { MERDEKA_TREES, onMerdekaWalk } from "./merdeka.ts";
+import {
+  BLOK_M,
+  EXPANSION_DESTINATIONS,
+  JAKARTA_LAND,
+  MONAS,
+  WEST_COAST_X,
+  WORKSHOPS,
+} from "./expansion-plan.ts";
+import {
+  JAKARTA_BLOCKS,
+  JAKARTA_ROAD_RECTS,
+  JAKARTA_SIDEWALKS,
+  SEMANGGI,
+  VISITOR_PARKING,
+  nearSemanggiRamp,
+} from "./jakarta.ts";
+import { LRT_PIERS, inLrtStation } from "./lrt-layout.ts";
+import { inBridgeApproach } from "./transjakarta.ts";
+
+const hash = (x: number, z: number) => {
+  const n = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+};
+type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
+const inside = (b: Box, x: number, z: number, margin: number) =>
+  x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin;
+
+/** Ground that no road, building, station or parking bay uses. */
+export function freeGround(x: number, z: number, margin: number) {
+  return (
+    Math.hypot(x - HI.x, z - HI.z) > 31 + margin &&
+    !JAKARTA_ROAD_RECTS.some((b) => inside(b, x, z, margin)) &&
+    !JAKARTA_SIDEWALKS.some((b) => inside(b, x, z, margin)) &&
+    !JAKARTA_BLOCKS.some((b) =>
+      inside(
+        { minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2 },
+        x,
+        z,
+        margin + 2.2,
+      ),
+    ) &&
+    !VISITOR_PARKING.some(
+      ({ access, bounds }) => inside(access, x, z, margin) || inside(bounds, x, z, margin),
+    ) &&
+    // The guideway runs straight between piers, so keep crowns out from under it.
+    !LRT_PIERS.some((p) => Math.hypot(p.x - x, p.z - z) < 11 + margin) &&
+    !inLrtStation(x, z, margin + 1) &&
+    !inBridgeApproach(x, z) &&
+    !nearSemanggiRamp(x, z, 4.5 + margin) &&
+    !EXPANSION_DESTINATIONS.some(
+      ({ position: [a, , b] }) => Math.hypot(a - x, b - z) < 5 + margin,
+    ) &&
+    !WORKSHOPS.some(({ position: [a, , b] }) => Math.hypot(a - x, b - z) < 32)
+  );
+}
+
+type Area = {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  reach: number;
+  /** Metres between lots; wider keeps lawns open. */
+  step?: number;
+  squares: number;
+  free: (x: number, z: number, margin: number) => boolean;
+};
+const clearOf = (list: OutdoorPart[], x: number, z: number, gap: number) =>
+  list.every(({ p }) => Math.hypot(p[0] - x, p[2] - z) > gap);
+export const PARK_AREAS: Area[] = [
+  { id: "hi", label: "Bundaran HI", x: HI.x, z: HI.z, reach: 210, squares: 10, free: freeGround },
+  {
+    // The interchange plants its own leaves, so this only fills the lots around it.
+    id: "smg",
+    label: "Semanggi",
+    ...SEMANGGI,
+    reach: 210,
+    squares: 6,
+    free: (x, z, margin) =>
+      Math.max(Math.abs(x - SEMANGGI.x), Math.abs(z - SEMANGGI.z)) > 142 + margin &&
+      !inside(GBK_PARK, x, z, margin) &&
+      freeGround(x, z, margin),
+  },
+  {
+    id: "gbk",
+    label: "GBK",
+    x: GBK.x,
+    z: GBK.z,
+    reach: 147,
+    squares: 8,
+    free: (x, z, margin) =>
+      inside(GBK_PARK, x, z, -margin) &&
+      Math.hypot((x - GBK.x) / (60 + margin), (z - GBK.z) / (64 + margin)) > 1 &&
+      !obstructs(x, z, margin) &&
+      ![GBK_GATES.basketball, GBK_GATES.tennis].some(
+        ({ center: [a, b], size: [w, d] }) =>
+          Math.abs(x - a) < w / 2 + 3 + margin && Math.abs(z - b) < d / 2 + 3 + margin,
+      ) &&
+      clearOf(GBK_TREES, x, z, 2.2 + margin) &&
+      freeGround(x, z, margin),
+  },
+  {
+    id: "monas",
+    label: "Medan Merdeka",
+    ...MONAS,
+    reach: 200,
+    step: 14,
+    squares: 8,
+    free: (x, z, margin) =>
+      JAKARTA_LAND.some((b) => inside(b, x, z, -4 - margin)) &&
+      !CIVIC_TERRACES.some(({ bounds }) => inside(bounds, x, z, 2 + margin)) &&
+      !onMerdekaWalk(x, z, 1.4 + margin) &&
+      clearOf(MERDEKA_TREES, x, z, 3 + margin) &&
+      freeGround(x, z, margin),
+  },
+  {
+    id: "blokm",
+    label: "Blok M",
+    ...BLOK_M,
+    reach: 150,
+    step: 9,
+    squares: 6,
+    // Stop short of the beach.
+    free: (x, z, margin) => x > WEST_COAST_X + 20 + margin && freeGround(x, z, margin),
+  },
+];
+
+/** Shade trees with planted beds beneath them on every open lot of an area. */
+function plant({ x: cx, z: cz, reach, squares, step = 10.5, free }: Area) {
+  const trees: OutdoorPart[] = [],
+    hedges: OutdoorPart[] = [],
+    beds: OutdoorPart[] = [],
+    open: { x: number; z: number }[] = [];
+  for (let i = -reach; i <= reach; i += step)
+    for (let j = -reach; j <= reach; j += step) {
+      const x = cx + i + 3 * (hash(i, j) - 0.5),
+        z = cz + j + 3 * (hash(j, i) - 0.5);
+      // A bed reaches 2.53 m from the middle of its lot.
+      if (Math.hypot(i, j) > reach || !free(x, z, 2.55)) continue;
+      const pick = hash(i + 7, j - 3);
+      // Every fourth lot stays open so people and vehicles still get through.
+      if (pick < 0.22) {
+        if (free(x, z, 4.4)) open.push({ x, z });
+        continue;
+      }
+      if (pick < 0.74) {
+        const size = 1.15 + 0.5 * hash(j, i + 5);
+        trees.push({
+          p: [x, -0.04, z],
+          s: [size, 0.9 + size * 0.25, size],
+          ry: 6.28 * pick,
+          color: pick < 0.45 ? "#9fca82" : "#acd29a",
+        });
+      }
+      const ry = hash(i, j + 9) < 0.5 ? 0 : Math.PI / 2;
+      const long = 3.2 + 1.4 * hash(j, i);
+      const off = pick < 0.74 ? 1.9 : 0;
+      const at = (along: number, across: number): [number, number] =>
+        ry ? [x + across, z + along] : [x + along, z + across];
+      const [bx, bz] = at(0, off);
+      beds.push(
+        { p: [bx, 0.06, bz], s: [long, 0.3, 1.25], ry, color: "#b9b4a8" },
+        { p: [bx, 0.2, bz], s: [long - 0.24, 0.06, 1.01], ry, color: "#4d3f30" },
+      );
+      for (let k = 0; k < 4; k++) {
+        const [hx, hz] = at((k - 1.5) * (long / 4.3), off);
+        const tall = 0.75 + 0.35 * hash(k + i, j);
+        hedges.push({
+          p: [hx, 0.2 + tall * 0.42, hz],
+          s: [1.15, tall, 1.05],
+          ry: k * 2.1 + pick,
+          color: k % 2 ? "#709545" : "#5f8d4c",
+        });
+      }
+    }
+  // The open lots nearest the landmark become small paved squares with a bench.
+  const plazas = open
+    .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))
+    .filter((p, i, all) => all.slice(0, i).every((q) => Math.hypot(p.x - q.x, p.z - q.z) > 18))
+    .slice(0, squares);
+  const paving = plazas.flatMap(({ x, z }) => [
+    { p: [x, -0.07, z], s: [7.6, 0.1, 7.6], color: "#8f8a80" } as OutdoorPart,
+    ...Array.from({ length: 25 }, (_, i): OutdoorPart => {
+      const u = i % 5,
+        v = Math.floor(i / 5);
+      return {
+        p: [x + (u - 2) * 1.44, -0.035, z + (v - 2) * 1.44],
+        s: [1.4, 0.06, 1.4],
+        color: (u + v) % 2 ? "#c4bba9" : "#bbb19e",
+      };
+    }),
+  ]);
+  for (const { x, z } of plazas)
+    for (const side of [-1, 1]) {
+      beds.push(
+        { p: [x + side * 2.9, 0.3, z - 2.4], s: [1.1, 0.5, 1.1], color: "#b9b4a8" },
+        { p: [x + side * 2.9, 0.54, z - 2.4], s: [0.9, 0.05, 0.9], color: "#4d3f30" },
+      );
+      hedges.push({
+        p: [x + side * 2.9, 0.95, z - 2.4],
+        s: [1.05, 0.95, 1.05],
+        ry: x,
+        color: "#5f8d4c",
+      });
+    }
+  return { trees, hedges, beds, plazas, paving };
+}
+const planted = PARK_AREAS.map((area) => ({ area, ...plant(area) }));
+export const POCKET_PARKS = {
+  trees: planted.flatMap((p) => p.trees),
+  hedges: planted.flatMap((p) => p.hedges),
+  beds: planted.flatMap((p) => p.beds),
+  paving: planted.flatMap((p) => p.paving),
+};
+
+/** Benches face the middle of their square. */
+export const PARK_BENCHES = planted.flatMap(({ area, plazas }) =>
+  plazas.map(({ x, z }, i): BenchSpot => ({
+    id: `bench-${area.id}-${i}`,
+    label: "Bangku " + area.label,
+    position: [x, -0.005, z - 2.4],
+    yaw: 0,
+    radius: 1.7,
+  })),
+);

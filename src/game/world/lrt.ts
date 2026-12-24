@@ -108,11 +108,12 @@ export function lrtCentre(s: number) {
     t = (s - marks[lo]!) / (marks[hi]! - marks[lo]! || 1);
   const x = a.x + (b.x - a.x) * t,
     z = a.z + (b.z - a.z) * t;
-  return { x, z, y: lrtRail(x, z), yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+  return { x, z, y: LRT.rail, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
 }
-/** Rail top. A gentle crest keeps trucks on the Semanggi flyover clear of the beams. */
-export const lrtRail = (x: number, z: number) =>
-  LRT.rail + (Math.abs(x + 160) < 5 ? 0.8 * smooth((115 - Math.abs(z + 480)) / 80) : 0);
+/** Beam underside below the rail top. The span over the Semanggi flyover hangs between its side
+ * girders instead of on a deep beam, so trucks fit below while the rail stays level. */
+export const lrtShallow = (x: number, z: number) => Math.abs(x + 160) < 5 && Math.abs(z + 480) < 14;
+export const lrtBeamDepth = (x: number, z: number) => (lrtShallow(x, z) ? 0.95 : 1.55);
 
 const along = (x: number, z: number) => {
   let best = Infinity,
@@ -193,7 +194,6 @@ export function lrtCars(direction: LrtDirection, s: number) {
       y: (a.y + b.y) / 2,
       z: (a.z + b.z) / 2,
       yaw: Math.atan2(a.x - b.x, a.z - b.z),
-      pitch: -Math.atan2(a.y - b.y, 2 * LRT_CAR.bogie),
     };
   });
 }

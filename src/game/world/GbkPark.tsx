@@ -1,75 +1,35 @@
 /** @jsxImportSource @/game/jsx */
-import { MeshBasicMaterial } from "three";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { EntryRing } from "../home/EntryRing";
 import { bench, slab } from "../venues/parts";
 import { BuildingDetail } from "./BuildingDetail";
 import { BoulevardTrees } from "./BoulevardTrees";
-import { GBK, GBK_ARENAS, GBK_FIELDS, GBK_FLAGPOLES, GBK_WALKS } from "./gbk-layout";
+import { GBK, GBK_ARENAS, GBK_FIELDS, GBK_FLAGPOLES } from "./gbk-layout";
+import { GBK_LAMPS, GBK_TREES } from "./gbk-trees";
 import { IndonesianFlagCloth } from "./IndonesianFlagCloth";
 import { Model, OptionalModel } from "./Model";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { Plang } from "./Plang";
 import { RangeCull } from "./RangeCull";
+import { LampGlow } from "./RoadsideProps";
 
-const bulb = new MeshBasicMaterial({ color: "#fff2c0", toneMapped: false });
-const trees: OutdoorPart[] = [],
-  furniture: OutdoorPart[] = [],
-  lights: OutdoorPart[] = [];
+const furniture: OutdoorPart[] = [],
+  lights: OutdoorPart[] = [],
+  pools: OutdoorPart[] = [];
 const rails: OutdoorPart[] = [];
-const obstructs = (x: number, z: number) =>
-  GBK_WALKS.some(([u, v, w, d]) => Math.abs(x - u) < w / 2 + 1 && Math.abs(z - v) < d / 2 + 1) ||
-  GBK_FIELDS.some(([, u, v, w, d]) => Math.abs(x - u) < w / 2 + 1 && Math.abs(z - v) < d / 2 + 1) ||
-  GBK_ARENAS.some(
-    ({ marker: [u, v], size: [w, d] }) =>
-      Math.abs(x - u) < w / 2 + 1 && Math.abs(z - v) < d / 2 + 1,
-  );
-
-for (const [x, z, count, dx, dz] of [
-  [-474, -411, 10, 0, 5],
-  [-474, -333, 10, 0, 5],
-  [-427, -413, 8, 0, 6],
-  [-412, -412, 5, 5, 0],
-  [-401, -325, 4, 0, 6],
-  [-399, -295, 4, 6, 0],
-  [-351, -295, 6, 6, 0],
-  [-317, -413, 4, 0, 6],
-  [-259, -416, 4, 5, 0],
-  [-253, -358, 9, 0, 5],
-  [-445, -415, 3, 5, 0],
-  [-460, -321, 6, 6, 0],
-  [-307, -282, 11, 6, 0],
-  [-470, -455, 7, 6, 0],
-  [-269, -413, 2, 5, 0],
-] as const) {
-  for (let i = 0; i < count; i++) {
-    if (obstructs(x + dx * i, z + dz * i)) continue;
-    const size = 1.05 + 0.19 * Math.sin(i * 53 + x);
-    trees.push({
-      p: [x + dx * i, -0.04, z + dz * i],
-      s: [size, 1.4 * size, size],
-      ry: i * 2.4,
-      color: "#99b779",
-    });
-  }
-}
-for (let i = 0; i < 32; i++) {
-  const a = (i * Math.PI) / 16,
-    sx = Math.sin(a),
-    sz = Math.cos(a);
-  if (i % 8 === 0 || i === 2 || i === 30) continue;
-  const x = GBK.x + 56 * sx,
-    z = GBK.z + 60 * sz;
-  if (obstructs(x, z)) continue;
+for (const { x, z, a } of GBK_LAMPS) {
   furniture.push(
     slab([x, 2.32, z], [0.11, 4.65, 0.11], "#344444"),
     slab([x, 4.75, z], [0.74, 0.12, 0.74], "#344444"),
   );
-  lights.push(slab([x, 4.55, z], [0.49, 0.28, 0.49], "#ffe8ae"));
-  furniture.push(...bench(x + 1.7 * sz, z - 1.7 * sx, a + Math.PI));
-  if (i % 2 && !obstructs(x + 3 * sx, z + 3 * sz))
-    trees.push({ p: [x + 3 * sx, 0, z + 3 * sz], s: [1.2, 1.7, 1.2], ry: a, color: "#9abb80" });
+  lights.push(slab([x, 4.55, z], [0.49, 0.28, 0.49], "#fff0cf"));
+  pools.push({ p: [x, 0.1, z], s: [13, 1, 13], color: "#b4b4b4" });
+  furniture.push(...bench(x + 1.7 * Math.cos(a), z - 1.7 * Math.sin(a), a + Math.PI));
 }
+// Floodlit forecourt, from the south gate to the doors.
+// Pale paving needs far less light than asphalt.
+for (const z of [-286, -298, -310])
+  pools.push({ p: [GBK.x, 0.1, z], s: [19, 1, 19], color: "#a0a0a0" });
 for (const [, x, z, w, d] of GBK_FIELDS)
   for (const side of [-1, 1])
     rails.push(slab([x + (side * w) / 2, 1.1, z], [0.09, 2.2, d], "#41545b"));
@@ -118,7 +78,7 @@ export function GbkPark() {
             radius={29}
           />
         ))}
-        <BoulevardTrees items={trees} roadside={false} snow />
+        <BoulevardTrees items={GBK_TREES} roadside={false} snow />
       </RangeCull>
       <BuildingDetail x={GBK.x} z={GBK.z} radius={78}>
         {GBK_FLAGPOLES.map(([x, z], i) => (
@@ -126,7 +86,7 @@ export function GbkPark() {
         ))}
         <OutdoorBatch items={furniture} shadows={false} />
         <OutdoorBatch items={rails} shadows={false} />
-        <OutdoorBatch items={lights} material={bulb} shadows={false} />
+        <LampGlow heads={lights} pools={pools} />
         {GBK_ARENAS.map((a) => (
           <RangeCull key={a.key} x={a.position[0]} z={a.position[2]} range={45}>
             <EntryRing

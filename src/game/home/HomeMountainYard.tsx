@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { MountainNatureBatch } from "@/game/mountain/MountainNatureBatch";
 import { sceneLighting } from "@/game/time/lighting";
 import { grassGeometry } from "@/game/world/natural-grass-geometry";
-import { naturalPineGeometry } from "@/game/world/natural-tree-geometry";
+import { conifer } from "@/game/world/conifer";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { naturalTreeParts } from "@/game/world/vegetation";
 import { HOME_ROOM, type HomeRoom } from "./model";
@@ -131,12 +131,12 @@ export function HomeMountainYard({ room }: { room: HomeRoom }) {
     () => ({
       terrain: makeTerrain(room),
       grass: grassGeometry(),
-      pine: naturalPineGeometry(),
       bark: new THREE.CylinderGeometry(0.32, 0.5, 1, 7),
       rock: new THREE.DodecahedronGeometry(0.5, 0),
     }),
     [room],
   );
+  const pine = useMemo(conifer, []);
   useEffect(() => () => Object.values(geometry).forEach((shape) => shape.dispose()), [geometry]);
   const yard = useMemo(() => {
     const dz = (room.d - HOME_ROOM.d) / 2;
@@ -178,7 +178,13 @@ export function HomeMountainYard({ room }: { room: HomeRoom }) {
         <meshStandardMaterial vertexColors roughness={1} />
       </mesh>
       <MountainNatureBatch name="HomeYardPineTrunks" items={yard.trunks} geometry={geometry.bark} />
-      <MountainNatureBatch name="HomeYardPines" items={yard.pine} geometry={geometry.pine} wind />
+      <MountainNatureBatch
+        name="HomeYardPines"
+        items={yard.pine}
+        geometry={pine.geometry}
+        leafMap={pine.map}
+        wind
+      />
       <MountainNatureBatch name="HomeYardGrass" items={yard.grass} geometry={geometry.grass} wind />
       <MountainNatureBatch name="HomeYardRocks" items={yard.rocks} geometry={geometry.rock} />
     </group>

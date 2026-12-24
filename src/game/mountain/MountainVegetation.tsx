@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { Trees } from "@/game/world/Foliage";
 import { MountainNatureBatch as NatureBatch } from "./MountainNatureBatch";
 import { mountainBoulderGeometry } from "./MountainMaterials";
-import { naturalPineGeometry, naturalBroadleafGeometry } from "@/game/world/natural-tree-geometry";
+import { BoulevardTrees } from "@/game/world/BoulevardTrees";
+import { conifer } from "@/game/world/conifer";
 import { grassGeometry } from "@/game/world/natural-grass-geometry";
 import type { TreeSpot } from "@/game/world/vegetation";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
@@ -162,6 +163,8 @@ function makeForest() {
         ry: random() * Math.PI,
         color: ["#547048", "#647c4a", "#45633e"][attempt % 3]!,
       });
+    // Broadleaf trees bring their own forked trunk.
+    if (crowns.at(-1)?.p[0] === x) continue;
     trunks.push({
       p: [x, y + 3.3 * scale, z],
       s: [0.36 * scale, 6.6 * scale, 0.36 * scale],
@@ -296,17 +299,14 @@ function makeForest() {
 
 export function MountainVegetation() {
   const forest = useMemo(makeForest, []);
+  const pine = useMemo(conifer, []);
   const geometry = useMemo(
     () => ({
       grass: grassGeometry(),
       fern: fernGeometry(),
-      pine: naturalPineGeometry(),
       rock: mountainBoulderGeometry(),
-      broadleaf: naturalBroadleafGeometry(),
       flowers: flowerGeometry(),
       trunk: new THREE.CylinderGeometry(0.4, 0.5, 1, 9),
-      distantPine: new THREE.ConeGeometry(2.2, 5.5, 7).translate(0, 4.8, 0),
-      distantCrown: new THREE.IcosahedronGeometry(2.05, 1).translate(0, 5.0, 0),
     }),
     [],
   );
@@ -327,13 +327,24 @@ export function MountainVegetation() {
         surface="bark"
         shadows={!LOW_QUALITY}
       />
+      <BoulevardTrees items={forest.crowns} roadside={false} distance={650} />
       <NatureBatch
-        items={forest.crowns}
-        geometry={geometry.broadleaf}
-        name="MountainBroadleafCanopy"
-        distance={180}
+        items={forest.pines}
+        geometry={pine.geometry}
+        leafMap={pine.map}
+        name="MountainConifers"
+        distance={120}
         wind
         shadows={!LOW_QUALITY}
+      />
+      <NatureBatch
+        items={forest.pines}
+        geometry={pine.far}
+        leafMap={pine.map}
+        name="MountainDistantConifers"
+        minimumDistance={120}
+        distance={650}
+        wind
       />
       <NatureBatch
         items={forest.flowers}
@@ -354,28 +365,6 @@ export function MountainVegetation() {
         geometry={geometry.trunk}
         name="MountainFallenLogs"
         surface="bark"
-        shadows={!LOW_QUALITY}
-      />
-      <NatureBatch
-        items={forest.pines}
-        geometry={geometry.distantPine}
-        name="MountainDistantConifers"
-        distance={650}
-        minimumDistance={150}
-      />
-      <NatureBatch
-        items={forest.crowns}
-        geometry={geometry.distantCrown}
-        name="MountainDistantBroadleaf"
-        distance={650}
-        minimumDistance={150}
-      />
-      <NatureBatch
-        items={forest.pines}
-        geometry={geometry.pine}
-        name="MountainConifers"
-        distance={180}
-        wind
         shadows={!LOW_QUALITY}
       />
       <NatureBatch
