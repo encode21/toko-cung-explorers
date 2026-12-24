@@ -92,6 +92,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 ### Patroli polisi Jakarta
 
 - Menyenggol atau menabrak mobil patroli, sepelan apa pun, memicu pengejaran dan tilang "Menabrak mobil polisi". Buktinya dikirim lewat `witnessContact` dengan ID mobil patroli.
+- Tiga detik setelah pengemudi berhenti di dekat patroli, tulisan **Tertangkap!** muncul dan kendaraan ditahan (`busted` di [police.ts](../src/game/traffic/police.ts)). Gas, mundur, dorongan pemain lain dan tombol Turun tidak berlaku sampai petugas selesai, sekitar 8 detik. Batas waktunya dihitung dari jam, jadi kendaraan tetap lepas bila data patroli berhenti.
 - Saat pengemudi ditilang, patroli terdekat menepi, polisinya turun, berjalan ke pintu supir, bicara, lalu denda tampil dengan uang beterbangan. Urutan waktunya ada di [police-stop.ts](../src/game/traffic/police-stop.ts), adegannya di [PoliceOfficers.tsx](../src/game/traffic/PoliceOfficers.tsx). Server memotong denda saat pelanggaran terjadi; klien hanya menunda pemberitahuannya. Bila tidak ada patroli dalam 70 m, pemberitahuan langsung tampil.
 - Di razia, polisi mendatangi sisi supir setelah mobil berhenti dan meminta surat. Pengemudi menekan **Tunjukkan surat**. Tilang hanya terjadi bila mobil pergi sebelum berhenti 3 detik dan menunjukkan surat. Belum ada barang SIM atau STNK, jadi surat selalu dianggap lengkap.
 - Patroli Senayan dan SCBD serta mobil di razia Semanggi memakai [Mazda 6 Wagon](../public/assets/vehicles/fleet/mazda-6-patrol.glb) atau [versi ringan](../public/assets/vehicles/fleet/mazda-6-patrol-lite.glb) di perangkat berdaya rendah. Kedua GLB sudah memuat lampu di rel atap dan decal pada kap, pintu dan bagasi. [Kredit model dan referensi](../public/assets/vehicles/fleet/mazda-6-patrol.txt).
@@ -320,6 +321,7 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **24 Desember 2026** — Kendaraan ditahan dan efek Tertangkap tampil saat polisi menghampiri. Uji: tests/patrol.test.mjs dan tests/vehicle-scene-handoff.test.mjs.
 - **24 Desember 2026** — Menabrak mobil polisi kini berujung tilang; sebelumnya petugas hanya memberi peringatan. Uji: tests/vehicle-scene-handoff.test.mjs dan `WorldMobilityTest`.
 - **24 Desember 2026** — Tabrakan antar mobil pemain membagi dorongan menurut ukuran kendaraan: mobil yang ditabrak ikut terdorong dan penabrak melambat (`crashExchange` dan `pushRide` di [collision.ts](../src/game/vehicles/collision.ts)). Mobil terparkir dan lalu lintas NPC tetap diam. Penyok pada mobil korban hanya tampilan dan tidak ditagih. Tombol **Derek** tersedia di Bromo, polisi turun saat menilang dan razia, serta keterangan ojol di HUD mobil dihapus. Uji: tests/vehicle-collision.test.mjs dan tests/patrol.test.mjs. Belum dimainkan berdua.
 - **22 Desember 2026** — Plat bisa dipasang di belakang saja. Pilihan ini ikut tersimpan per kendaraan dan terlihat pemain lain.

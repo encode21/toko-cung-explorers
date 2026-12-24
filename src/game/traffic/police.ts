@@ -11,18 +11,24 @@ import { useUsaha } from "../usaha/store";
 import { mobilityNow } from "../mobility/store";
 import { playWarungSfx } from "../audio/sfx";
 import { passedGate } from "./pursuit";
-import { STOP } from "./police-stop";
+import { heldAt, STOP } from "./police-stop";
 
 export const PATROL_IDS = ["jakarta-senayan-0", "jakarta-scbd-0"];
 /** Milliseconds for the traffic host to answer. */
 export const PURSUIT_WAIT = 4000;
 const circuits = ["senayan", "scbd"].map((route) => ({ route, id: "jakarta-" + route + "-0" }));
-export const usePatrolAlert = create(() => ({ id: "" }));
+export const usePatrolAlert = create(() => ({ id: "", busted: false }));
 export function updatePatrolAlert(driver: string) {
   const id = circuits.find((c) => trafficVehicles.get(c.id)?.pursuing === driver)?.id ?? "";
   if (id !== usePatrolAlert.getState().id) usePatrolAlert.setState({ id });
+  const held = busted();
+  if (held === usePatrolAlert.getState().busted) return;
+  usePatrolAlert.setState({ busted: held });
+  if (held) playWarungSfx("thief");
 }
 export const pursuingCar = () => trafficVehicles.get(usePatrolAlert.getState().id);
+/** The local driver is held in the car until the officer has finished. */
+export const busted = () => heldAt(pursuingCar()?.stoppedAt, mobilityNow());
 export const checkpointOpen = (now: number) =>
   [7, 8, 16, 17].includes(Math.floor(worldMinutes(now) / 60));
 let hit: { id: string; vehicle: string; x: number; y: number; z: number; at: number } | undefined;

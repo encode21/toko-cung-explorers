@@ -1,7 +1,9 @@
 import type { VehicleDefinition } from "../vehicles/definitions.ts";
 
-/** Milliseconds after the driver has stopped. The driver may go from `leave` on. */
-export const STOP = { walk: 800, talk: 5800, fine: 8300, leave: 11000, end: 15000 };
+/** Milliseconds after the driver has stopped. The car is held from `hold` until `leave`. */
+export const STOP = { walk: 800, hold: 3000, talk: 5800, fine: 8300, leave: 11000, end: 15000 };
+export const heldAt = (stoppedAt: number | undefined, now: number) =>
+  !!stoppedAt && now - stoppedAt >= STOP.hold && now - stoppedAt < STOP.leave;
 
 type Place = { x: number; z: number; yaw: number };
 export type OfficerSpot = Place & { moving: boolean; talking: boolean };

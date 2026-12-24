@@ -211,6 +211,54 @@
   padding: 8px 16px;
   font-size: 13px;
 }
+/* Shown while the officer holds the car. The stamp leaves so the talk stays readable. */
+.drive-busted {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px 24px #c62828b3;
+}
+.drive-busted strong {
+  padding: 4px 26px;
+  border: 5px solid currentColor;
+  border-radius: 14px;
+  color: #ff4a3d;
+  background: #1a1014b3;
+  font-size: clamp(32px, 7vw, 68px);
+  font-weight: 900;
+  text-transform: uppercase;
+  transform: rotate(-6deg);
+  animation: busted-leave 300ms 2200ms ease-in forwards;
+}
+@keyframes busted-leave {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* One colour change a second, well below the rate that can trigger seizures. */
+  .drive-busted {
+    animation: busted-lights 2s steps(1) infinite;
+  }
+  .drive-busted strong {
+    animation:
+      busted-stamp 260ms ease-out,
+      busted-leave 300ms 2200ms ease-in forwards;
+  }
+  @keyframes busted-lights {
+    50% {
+      box-shadow: inset 0 0 90px 24px #1e4fd6b3;
+    }
+  }
+  @keyframes busted-stamp {
+    from {
+      opacity: 0;
+      transform: rotate(-6deg) scale(2.4);
+    }
+  }
+}
 .drive-papers {
   justify-self: center;
   pointer-events: auto;

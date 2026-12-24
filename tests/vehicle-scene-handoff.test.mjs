@@ -117,6 +117,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   };
   const effects = [];
   const contacts = [];
+  let held = false;
   const exports = {};
   vm.runInNewContext(compiled, {
     exports,
@@ -159,6 +160,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
     publishImpact: (v, speed, at, dents, npc, fall, patrol) =>
       effects.push({ speed, dents, npc, patrol }),
+    busted: () => held,
     witnessContact: (id, vehicle) => contacts.push([id, vehicle]),
     mobilityNow: () => 1000,
     ...maps,
@@ -223,6 +225,9 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     ...maps,
     effects,
     contacts,
+    setHeld: (on) => {
+      held = on;
+    },
     remoteStates,
     reactions,
     driverPoses,
@@ -839,6 +844,25 @@ test("a gentle tap on a patrol car sends a pursuit contact even below dent speed
     }
     vehicle.unmount();
   }
+});
+
+test("a car held by the police ignores the pedals and a push from another player", () => {
+  const s = setup();
+  const v = driver({ x: 0, y: 0, z: 0, yaw: 0, speed: 0 });
+  const scene = s.mount(v);
+  const pose = () => s.renderedVehicles.get(v.id);
+  s.setHeld(true);
+  for (const throttle of [1, -1]) {
+    s.useVehicleInput.setState({ throttle });
+    s.shoves.set(v.id, { x: 6, z: 6 });
+    for (let i = 0; i < 20; i++) scene.frame(0.05);
+    assert.deepEqual([pose().x, pose().z, pose().speed], [0, 0, 0]);
+  }
+  s.setHeld(false);
+  s.useVehicleInput.setState({ throttle: 1 });
+  for (let i = 0; i < 20; i++) scene.frame(0.05);
+  assert(pose().z > 0.5);
+  scene.unmount();
 });
 
 test("light and moderate impacts do not scatter debris or crush the body", () => {

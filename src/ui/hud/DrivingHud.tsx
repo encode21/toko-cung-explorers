@@ -60,6 +60,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
   const pilot = useMountain((s) => s.flight?.pilot);
   const gang = useGang((s) => s.inside !== null);
   const chased = usePatrolAlert((s) => !!s.id);
+  const busted = usePatrolAlert((s) => s.busted);
   const police = useMobility((s) => s.traffic);
   const wait = police?.inspection;
   const { line, atWindow, papers } = usePolice();
@@ -213,11 +214,20 @@ export function DrivingHud({ touch }: { touch: boolean }) {
           )}
         </div>
       )}
+      {busted && (
+        <div className="drive-busted" role="status">
+          <strong>Tertangkap!</strong>
+        </div>
+      )}
       {!pilot && (chased || police?.warning || wait != null) && (
         <div role="status" className="drive-police">
           {chased && (
             <strong>
-              {line ? `Polisi: “${line}”` : "Polisi mengejar · Menepi dan tunggu petugas"}
+              {line
+                ? `Polisi: “${line}”`
+                : busted
+                  ? "Petugas menghampiri · Tetap di kendaraan"
+                  : "Polisi mengejar · Menepi dan tunggu petugas"}
             </strong>
           )}
           {police?.warning && <strong>Batas 80 km/j · Kurangi kecepatan dalam 2 detik</strong>}

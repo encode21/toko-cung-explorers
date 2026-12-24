@@ -2,7 +2,7 @@ import { onHiRoad } from "../src/game/world/bundaran-hi.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Patrol, reportBump, patrolBumps, chaseTarget } from "../src/game/traffic/pursuit.ts";
-import { STOP, besideDoor, officerWalk } from "../src/game/traffic/police-stop.ts";
+import { STOP, besideDoor, heldAt, officerWalk } from "../src/game/traffic/police-stop.ts";
 import { PATROL_WAGON } from "../src/game/traffic/patrol-car.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { vehiclesOverlap } from "../src/game/traffic/traffic-math.ts";
@@ -106,6 +106,15 @@ test("the officer needs one continuous stop, which survives a change of traffic 
   follower.step(target, home, 0, 3900 + STOP.end, 0.05, free);
   assert.ok(!follower.state?.driver);
   assert.equal(p.state.driver, "me");
+});
+
+test("the car is held from three seconds after stopping until the officer is done", () => {
+  assert.equal(heldAt(0, 5000), false);
+  assert.equal(heldAt(undefined, 5000), false);
+  assert.equal(heldAt(1000, 3999), false);
+  assert.equal(heldAt(1000, 4000), true);
+  assert.equal(heldAt(1000, 999 + STOP.leave), true);
+  assert.equal(heldAt(1000, 1000 + STOP.leave), false);
 });
 
 test("patrol brakes for obstacles and releases a driver who leaves or stays beyond 120 m", () => {

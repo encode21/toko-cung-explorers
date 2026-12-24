@@ -8,7 +8,7 @@ import { useWorkshop, workshopObserver, workshopStop } from "./workshop";
 import type { RideGearbox } from "../audio/ride-engine-params";
 import { topple, type Fall } from "../world/roadside";
 import { reportBump } from "../traffic/pursuit";
-import { witnessContact } from "../traffic/police";
+import { busted, witnessContact } from "../traffic/police";
 import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
 import { useDents, recordImpact, queueImpact } from "./damage";
 import { CRASH_CAMERA_MS, HARD_IMPACT, type Dent, validDent } from "./collision";
@@ -632,6 +632,10 @@ export function publishVehiclePose(
 export async function leaveVehicle() {
   const v = ownVehicle();
   if (!v || vehicleTransitioning(v)) return;
+  if (busted()) {
+    useGame.getState().setToast("Tetap di kendaraan sampai polisi selesai.");
+    return;
+  }
   const seat = v.occupants.find((s) => s.connectionId === connectionId)!;
   const access = vehicleAccess.get(v.id)?.(seat.seat);
   if (!access) {

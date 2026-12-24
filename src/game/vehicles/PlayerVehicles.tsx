@@ -54,7 +54,7 @@ import { ROADS, contains } from "@/game/world/outdoor-layout";
 import { waterAt } from "@/game/swimming/model";
 import { roadsideHit, breakSpeed, topple } from "../world/roadside";
 import { isPatrol } from "../traffic/city-routes";
-import { witnessContact } from "../traffic/police";
+import { busted, witnessContact } from "../traffic/police";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
@@ -372,7 +372,10 @@ function ParkedVehicle({
       const input = useVehicleInput.getState();
       // Hold the vehicle at the shutter while the server confirms parking.
       const transitioning =
-        vehicleTransitioning(v) || !!fall || useLoader.getState().loader?.art === "garasi";
+        vehicleTransitioning(v) ||
+        !!fall ||
+        busted() ||
+        useLoader.getState().loader?.art === "garasi";
       const stopping =
         useMobility.getState().vehicleLeaving ||
         transitioning ||
