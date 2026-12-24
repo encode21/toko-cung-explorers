@@ -91,6 +91,7 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Patroli polisi Jakarta
 
+- Menyenggol atau menabrak mobil patroli, sepelan apa pun, memicu pengejaran dan tilang "Menabrak mobil polisi". Buktinya dikirim lewat `witnessContact` dengan ID mobil patroli.
 - Saat pengemudi ditilang, patroli terdekat menepi, polisinya turun, berjalan ke pintu supir, bicara, lalu denda tampil dengan uang beterbangan. Urutan waktunya ada di [police-stop.ts](../src/game/traffic/police-stop.ts), adegannya di [PoliceOfficers.tsx](../src/game/traffic/PoliceOfficers.tsx). Server memotong denda saat pelanggaran terjadi; klien hanya menunda pemberitahuannya. Bila tidak ada patroli dalam 70 m, pemberitahuan langsung tampil.
 - Di razia, polisi mendatangi sisi supir setelah mobil berhenti dan meminta surat. Pengemudi menekan **Tunjukkan surat**. Tilang hanya terjadi bila mobil pergi sebelum berhenti 3 detik dan menunjukkan surat. Belum ada barang SIM atau STNK, jadi surat selalu dianggap lengkap.
 - Patroli Senayan dan SCBD serta mobil di razia Semanggi memakai [Mazda 6 Wagon](../public/assets/vehicles/fleet/mazda-6-patrol.glb) atau [versi ringan](../public/assets/vehicles/fleet/mazda-6-patrol-lite.glb) di perangkat berdaya rendah. Kedua GLB sudah memuat lampu di rel atap dan decal pada kap, pintu dan bagasi. [Kredit model dan referensi](../public/assets/vehicles/fleet/mazda-6-patrol.txt).
@@ -319,6 +320,7 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **24 Desember 2026** — Menabrak mobil polisi kini berujung tilang; sebelumnya petugas hanya memberi peringatan. Uji: tests/vehicle-scene-handoff.test.mjs dan `WorldMobilityTest`.
 - **24 Desember 2026** — Tabrakan antar mobil pemain membagi dorongan menurut ukuran kendaraan: mobil yang ditabrak ikut terdorong dan penabrak melambat (`crashExchange` dan `pushRide` di [collision.ts](../src/game/vehicles/collision.ts)). Mobil terparkir dan lalu lintas NPC tetap diam. Penyok pada mobil korban hanya tampilan dan tidak ditagih. Tombol **Derek** tersedia di Bromo, polisi turun saat menilang dan razia, serta keterangan ojol di HUD mobil dihapus. Uji: tests/vehicle-collision.test.mjs dan tests/patrol.test.mjs. Belum dimainkan berdua.
 - **22 Desember 2026** — Plat bisa dipasang di belakang saja. Pilihan ini ikut tersimpan per kendaraan dan terlihat pemain lain.
 - **22 Desember 2026** — Bengkel Jaya menambahkan enam tema plat, tanda EV dan kamera depan serta belakang. Uji geometri memeriksa jarak ke bodi dan ruang bebas muka plat. Kunci thumbnail membedakan tulisan dan tema. ID kepemilikan serta performa tetap.

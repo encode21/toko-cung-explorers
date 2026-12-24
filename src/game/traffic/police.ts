@@ -47,6 +47,7 @@ const REASONS = {
   speed: "Melebihi 80 km/j",
   checkpoint: "Menerobos razia",
   pedestrian: "Menabrak pejalan kaki",
+  patrol: "Menabrak mobil polisi",
 };
 /** `ticket` is already paid on the server. It stays here until the officer has told the driver. */
 export const usePolice = create<{

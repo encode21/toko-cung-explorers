@@ -54,6 +54,7 @@ import { ROADS, contains } from "@/game/world/outdoor-layout";
 import { waterAt } from "@/game/swimming/model";
 import { roadsideHit, breakSpeed, topple } from "../world/roadside";
 import { isPatrol } from "../traffic/city-routes";
+import { witnessContact } from "../traffic/police";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
@@ -583,7 +584,10 @@ function ParkedVehicle({
           at - patrolAt.current > 1000
             ? data.trafficId
             : undefined;
-        if (patrol) patrolAt.current = at;
+        if (patrol) {
+          patrolAt.current = at;
+          witnessContact(patrol, v.id, p, at);
+        }
         let ejectSpeed = 0;
         if (obstacle) {
           const force = speed * obstacle.normal;

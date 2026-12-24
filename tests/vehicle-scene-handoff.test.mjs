@@ -116,6 +116,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     return { type, props };
   };
   const effects = [];
+  const contacts = [];
   const exports = {};
   vm.runInNewContext(compiled, {
     exports,
@@ -158,6 +159,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
     publishImpact: (v, speed, at, dents, npc, fall, patrol) =>
       effects.push({ speed, dents, npc, patrol }),
+    witnessContact: (id, vehicle) => contacts.push([id, vehicle]),
     mobilityNow: () => 1000,
     ...maps,
     VEHICLE_DEFINITIONS,
@@ -220,6 +222,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
   return {
     ...maps,
     effects,
+    contacts,
     remoteStates,
     reactions,
     driverPoses,
@@ -828,6 +831,8 @@ test("a gentle tap on a patrol car sends a pursuit contact even below dent speed
     const vehicle = s.mount(driver({ x: 0, y: 0, z, yaw: 0, speed: 1.4 }, kind));
     vehicle.frame(0.05);
     assert.equal(s.effects.length, id.endsWith("-0") ? 1 : 0);
+    // The same contact is the evidence for the fine.
+    assert.deepEqual(s.contacts, id.endsWith("-0") ? [[id, "ride"]] : []);
     if (s.effects.length) {
       assert.equal(s.effects[0].patrol, id);
       assert.equal(s.effects[0].dents.length, 0);

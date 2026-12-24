@@ -22,7 +22,7 @@ export interface MobilitySnapshot {
     ticket: null | {
       id: string;
       amount: number;
-      reason: "speed" | "checkpoint" | "pedestrian";
+      reason: "speed" | "checkpoint" | "pedestrian" | "patrol";
       wallet: "cash" | "savings";
       balance: number;
     };
