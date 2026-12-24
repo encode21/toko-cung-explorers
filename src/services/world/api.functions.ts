@@ -104,7 +104,16 @@ export const worldApi = createServerFn({ method: "POST" })
         .object({
           visitor: z.string().uuid(),
           source: z.string().regex(/^[a-z0-9_-]{1,32}$/),
-          step: z.enum(["visit", "guest", "register", "login", "enter", "play_1m"]),
+          step: z.enum([
+            "visit",
+            "guest",
+            "register",
+            "login",
+            "rotate",
+            "lobby",
+            "enter",
+            "play_1m",
+          ]),
         })
         .parse(data.data);
       return g.backend("funnel", "POST", request, "");

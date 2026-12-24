@@ -23,6 +23,9 @@ Mi, kopi, teh, air, kerupuk, telur, gula, minyak, beras, sabun, dan es krim puny
 ### Masuk game lebih cepat
 
 - Game-New: Masuk ke game kini lebih cepat, tanpa video pembuka.
+- Game-New: Mode tamu langsung masuk ke kota tanpa memilih channel dulu.
+
+Di HP Android, layar otomatis berputar saat kamu mengetuk Coba sebagai tamu. Kalau layar tidak ikut berputar, matikan kunci rotasi lalu putar HP-mu.
 
 ## 23 Desember 2026
 

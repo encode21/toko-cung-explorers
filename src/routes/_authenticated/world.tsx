@@ -2,11 +2,11 @@ import { retryIntroCompletion, useIntro } from "@/state/intro-store";
 import { useStudioSplashActive } from "@/state/studio-splash";
 import { LandscapeOrientationGuard } from "@/ui/game-ui/LandscapeOrientationGuard";
 import { useWorldEditor } from "@/game/editor/store";
-import { dungeonCommand } from "@/game/dungeon/store";
+import { dungeonCommand, useDungeon } from "@/game/dungeon/store";
 import { useWorldViewport } from "@/hooks/use-world-viewport";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { EXPLORER_URL } from "@/game/avatar/explorer-rig";
 import { CITY_VEHICLES, LOBBY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
@@ -22,6 +22,8 @@ import { WorldLobby } from "@/ui/entry/WorldLobby";
 import { EntryTitleScreen } from "@/ui/entry/EntryTitleScreen";
 import { ActionButton } from "@/ui/adventure/ActionButton";
 import { trackFunnel } from "@/lib/funnel";
+import { uprightPhone } from "@/lib/landscape";
+import { useGameUi } from "@/state/game-ui-store";
 export const Route = createFileRoute("/_authenticated/world")({
   ssr: false,
   head: () => ({
@@ -80,6 +82,26 @@ function WorldPage() {
     if (!studioSplashActive && profile?.id && !useChannels.getState().lease)
       void dungeonCommand("resume");
   }, [profile?.id, studioSplashActive]);
+  const portrait = useGameUi((s) => s.portrait);
+  const channels = useChannels((s) => s.channels);
+  const resuming = useDungeon((s) => s.busy);
+  const guest = !!session.user?.guest;
+  const inLobby = !studioSplashActive && !!profile && !lease;
+  useEffect(() => {
+    if (portrait) trackFunnel("rotate");
+    else if (inLobby && !uprightPhone()) trackFunnel("lobby");
+  }, [portrait, inLobby]);
+  // Guests go straight in once; leaving the city afterwards still shows the channel list.
+  const guestEntered = useRef(false);
+  useEffect(() => {
+    if (guestEntered.current || !guest || !inLobby || portrait || uprightPhone()) return;
+    // Read live: the dungeon resume above starts in this same commit.
+    if (joining || resuming || useDungeon.getState().busy) return;
+    const open = channels.find((c) => c.occupied < c.capacity);
+    if (!open) return;
+    guestEntered.current = true;
+    void joinChannel(open.id);
+  }, [guest, inLobby, portrait, joining, resuming, channels]);
   useEffect(() => {
     if (profile) useNet.getState().setName(profile.displayName);
   }, [profile]);

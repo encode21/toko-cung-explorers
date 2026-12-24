@@ -4,13 +4,18 @@ export const useChannels = create(() => ({
   playing: false,
   sceneReady: false,
   busy: false,
+  channels: [
+    { id: "CHANNEL-01", occupied: 25, capacity: 25 },
+    { id: "CHANNEL-02", occupied: 0, capacity: 25 },
+  ],
 }));
 export async function renewChannel() {}
 export async function leaveChannel() {
   useChannels.setState({ lease: null, playing: false, sceneReady: false });
 }
-export async function joinChannel() {
-  useChannels.setState({ lease: { channel: "CHANNEL-01" }, playing: true, sceneReady: true });
+export async function joinChannel(channel = "CHANNEL-01") {
+  window.joined = [...(window.joined ?? []), channel];
+  useChannels.setState({ lease: { channel }, playing: true, sceneReady: true });
 }
 export const connectionId = "test-connection";
 export function renewIfDue() {}

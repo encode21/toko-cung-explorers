@@ -39,13 +39,37 @@ try {
   // The prolog needs intro_seen_at, so entry must save it without any click.
   await page.waitForFunction(() => window.introState().seenAt && !window.introState().pending);
   assert.equal(await page.evaluate(() => window.introCalls), 1);
+  assert.equal(await page.evaluate(() => window.joined), undefined);
   await page.getByRole("button", { name: "Masuk channel" }).click();
   await page.getByText("Game canvas", { exact: true }).waitFor();
   await page.evaluate(() => window.expireSession());
   await page.getByRole("heading", { name: "Masuk lagi", exact: true }).waitFor();
+  // A guest on an upright phone waits for the rotation, then enters the first open channel once.
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  phone.on("pageerror", (e) => errors.push(e.message));
+  await phone.addInitScript(() =>
+    localStorage.setItem("world-funnel", JSON.stringify({ sent: ["visit"] })),
+  );
+  const steps = () => phone.evaluate(() => JSON.parse(localStorage["world-funnel"]).sent);
+  await phone.goto("http://127.0.0.1:4245/world?guest");
+  await phone.getByRole("dialog", { name: "Putar perangkat" }).waitFor();
+  assert.equal(await phone.evaluate(() => window.joined), undefined);
+  assert.deepEqual(await steps(), ["visit", "rotate"]);
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await phone.getByText("Game canvas", { exact: true }).waitFor();
+  assert.deepEqual(await phone.evaluate(() => window.joined), ["CHANNEL-02"]);
+  assert.deepEqual(await steps(), ["visit", "rotate", "lobby", "enter"]);
+  await phone.evaluate(() => window.leaveCity());
+  await phone.getByRole("heading", { name: "Lobby", exact: true }).waitFor();
+  await phone.waitForTimeout(300);
+  assert.equal(await phone.evaluate(() => window.joined.length), 1);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS actual /world entry: lobby opens without intro, intro is marked seen, dungeon resumes and game mounts",
+    "PASS actual /world entry: lobby opens without intro, intro is marked seen, dungeon resumes, game mounts, guests enter by themselves",
   );
 } finally {
   await browser.close();

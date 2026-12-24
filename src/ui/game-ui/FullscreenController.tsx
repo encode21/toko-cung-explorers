@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { fullscreenLandscape } from "@/lib/landscape";
 import { GameButton } from "./GamePanel";
 
 /** Fullscreen and orientation lock are optional, and only requested from a click. */
@@ -23,17 +24,7 @@ export function FullscreenController() {
         setMessage("Layar penuh tidak tersedia di browser ini. Kamu tetap bisa bermain landscape.");
         return;
       }
-      await root.requestFullscreen();
-      const orientation = screen.orientation as ScreenOrientation & {
-        lock?: (value: string) => Promise<void>;
-      };
-      if (orientation?.lock) {
-        try {
-          await orientation.lock("landscape");
-        } catch {
-          /* Manual rotation remains available. */
-        }
-      }
+      await fullscreenLandscape(root);
     } catch {
       setMessage("Layar penuh tidak tersedia. Putar perangkat ke landscape untuk bermain.");
     }

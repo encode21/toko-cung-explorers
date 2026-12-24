@@ -1,7 +1,8 @@
 import { worldRequest } from "@/services/world/client";
 import { createId } from "./id";
 
-export type FunnelStep = "visit" | "guest" | "register" | "login" | "enter" | "play_1m";
+export type FunnelStep =
+  "visit" | "guest" | "register" | "login" | "rotate" | "lobby" | "enter" | "play_1m";
 
 const KEY = "world-funnel";
 

@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { trackFunnel } from "@/lib/funnel";
+import { fullscreenLandscape, uprightPhone } from "@/lib/landscape";
 import { loginAsGuest, useSession } from "@/auth/useSession";
 import { EntryTitleScreen } from "./EntryTitleScreen";
 import { PwaInstallCard } from "./PwaInstallCard";
@@ -20,11 +21,17 @@ export function LandingScreen() {
     guestPending.current = true;
     setGuestBusy(true);
     setGuestError("");
+    // Before any await: the browser only allows this during the tap itself.
+    const rotating = uprightPhone()
+      ? fullscreenLandscape(document.documentElement).catch(() => {})
+      : null;
     try {
       await loginAsGuest();
       await navigate({ to: "/world" });
     } catch (e) {
       setGuestError(e instanceof Error ? e.message : "Mode tamu belum bisa dibuka. Coba lagi.");
+      await rotating;
+      if (rotating && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     } finally {
       guestPending.current = false;
       setGuestBusy(false);

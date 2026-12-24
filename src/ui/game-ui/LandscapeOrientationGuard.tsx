@@ -64,8 +64,8 @@ export function LandscapeOrientationGuard({
             </span>
             <h1>Putar HP untuk bermain Toko Cung World</h1>
             <p>
-              Game dioptimalkan untuk layar landscape. Sesi tetap tersambung saat kamu memutar
-              perangkat.
+              Game dioptimalkan untuk layar landscape. Kalau layar tidak ikut berputar, matikan
+              kunci rotasi di HP-mu.
             </p>
             <FullscreenController />
           </div>

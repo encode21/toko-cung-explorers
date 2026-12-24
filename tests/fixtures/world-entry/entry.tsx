@@ -1,5 +1,6 @@
 import React from "react";
 import { useSession } from "./session";
+import { leaveChannel } from "./channels";
 import { createRoot } from "react-dom/client";
 import {
   createRootRoute,
@@ -17,6 +18,7 @@ import "@/styles.css";
 useProfile.setState({ profile: { id: "alice", displayName: "Alice", avatar: DEFAULT_AVATAR } });
 hydrateIntro("alice", null);
 window.expireSession = () => useSession.setState({ user: null });
+window.leaveCity = () => leaveChannel();
 window.introState = () => useIntro.getState();
 const root = createRootRoute({ component: Outlet });
 const router = createRouter({
