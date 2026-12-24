@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 1920px; height: 1080px; overflow: hidden; background: #071233; font-family: "Arial Rounded MT Bold", sans-serif; color: #fff }
+  #stage, #shot, #fx, #hud, .full { position: absolute; inset: 0 }
+  #shot { width: 1920px; height: 1080px; object-fit: cover; filter: saturate(1.22) contrast(1.06) brightness(1.04) }
+  #shade { position: absolute; inset: 0; background: linear-gradient(#07123333, #0000 22%, #0000 64%, #07123399) }
+  .pop { font-size: 150px; line-height: .98; letter-spacing: -3px; text-transform: uppercase; paint-order: stroke fill; -webkit-text-stroke: 30px #0b2a6b; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 12px 0 #061a47); white-space: nowrap }
+  .pop b { color: #ffd21f; font-weight: inherit }
+  .title { position: absolute; left: 90px; bottom: 90px; transform-origin: 0 100% }
+  .chip { display: inline-block; font-size: 40px; padding: 14px 30px; border-radius: 999px; background: #ffd21f; color: #0b2a6b; border: 6px solid #0b2a6b; margin-bottom: 20px; text-transform: uppercase }
+  #lvl { position: absolute; left: 56px; top: 48px; display: flex; align-items: center; gap: 18px }
+  #lvl i { font-style: normal; font-size: 40px; background: #1f6bff; border: 6px solid #fff; border-radius: 26px; padding: 12px 22px; box-shadow: 0 8px 0 #0b2a6b }
+  #bar { width: 420px; height: 34px; border-radius: 20px; background: #071233cc; border: 6px solid #fff; overflow: hidden; box-shadow: 0 8px 0 #0b2a6b }
+  #bar div { height: 100%; background: linear-gradient(#ffe96b, #ffb300) }
+  .toast { position: absolute; right: 80px; top: 150px; font-size: 62px; background: #1fb45a; border: 8px solid #fff; border-radius: 34px; padding: 20px 40px; box-shadow: 0 12px 0 #0b2a6b }
+  .center { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center }
+  #flash { position: absolute; inset: 0; background: #fff }
+  .wipe { position: absolute; top: -10%; height: 120%; width: 130%; transform: skewX(-18deg) }
+  #speed { position: absolute; right: 90px; bottom: 80px; text-align: right }
+  #speed span { font-size: 190px } #speed small { font-size: 54px; letter-spacing: 0; -webkit-text-stroke-width: 16px }
+  .slots { position: absolute; right: 90px; bottom: 100px; display: flex; gap: 16px }
+  .slots u { width: 74px; height: 74px; border-radius: 20px; border: 7px solid #ffffffaa; background: #0b2a6bcc }
+  .slots u.on { background: #ffd21f; border-color: #fff }
+  #end { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover }
+  .cta { position: absolute; left: 50%; bottom: 62px; display: grid; justify-items: center; gap: 20px }
+  .cta .go { font-size: 74px; background: #ffd21f; color: #0b2a6b; border: 10px solid #fff; border-radius: 999px; padding: 24px 72px; box-shadow: 0 14px 0 #0b2a6b; white-space: nowrap }
+  .cta .sub { font-size: 40px; background: #0b2a6be6; border-radius: 999px; padding: 12px 36px; white-space: nowrap }
+  .grid { background: radial-gradient(circle at 50% 45%, #1f4fd0, #071233 70%) }
+  /* Portrait: text stays clear of the app's own buttons (top, right edge, caption at the bottom). */
+  .tall, .tall #shot, .tall #end { width: 1080px; height: 1920px }
+  .tall .title { left: 60px; bottom: 400px }
+  .tall .pop { font-size: 142px }
+  .tall #lvl { left: 60px; top: 190px }
+  .tall .toast { left: 50%; right: auto; top: 330px; white-space: nowrap; translate: -50% }
+  .tall #speed { right: 150px; bottom: auto; top: 330px } .tall #speed span { font-size: 190px }
+  .tall .slots { left: 60px; right: auto; bottom: auto; top: 310px }
+  .tall .wipe { width: 230% }
+  .tall #end.back, .tall #shot.back { filter: blur(34px) brightness(.62); scale: 1.15 }
+  .tall #end.card { top: 480px; left: 0; width: 1080px; height: auto; transform-origin: 50% 50% }
+  .tall .cta { bottom: 520px } .tall .cta .go { font-size: 72px } .tall .cta .sub { font-size: 38px }
+  #wide { position: absolute; left: 50%; top: 440px; width: 1500px; translate: -50%; filter: saturate(1.22) contrast(1.06) brightness(1.04) }
+</style>
+<div id="stage"><img id="shot" /><div id="shade"></div></div>
+<div id="fx"></div><div id="hud"></div>
+<script>
+  // Timeline in frames: beat 14, bar 56. [first bar, bars, shot, start frame in shot, zoom, chip, title]
+  const BEAT = 14, BAR = 56, END = 36 * BAR, TOTAL = 40 * BAR;
+  const CUTS = [
+    [1, 2, "monas", 0, 1, "Pilih map", "Jakarta,<br><b>jadi game!</b>"],
+    [3, 1, "hi", 0, 1, "Map terbuka", "Jelajahi <b>kota</b>"],
+    [4, 2, "social", 0, 1, "Multiplayer", "Nongkrong <b>bareng</b>"],
+    [6, 2, "warung-serve", 0, 1.1, "Misi 1", "Jaga <b>warung</b>"],
+    [8, 1, "ojol", 0, 1, "Misi 2", "Narik <b>ojol</b>"],
+    [9, 1, "rumah", 0, 1, "Rumah sendiri", "Hias <b>kamar</b>"],
+    [10, 1, "oyen", 34, 1, "Teman baru", "Adopsi <b>Oyen</b>"],
+    [11, .5, "kebun", 0, 1, "Siap panen", "<b>Berkebun</b>"],
+    [11.5, .5, "pasar", 0, 1, "Lapar?", "Jajan <b>pasar</b>"],
+    [12, 2, "yacht", 0, 1, "Ke laut", "Naik <b>yacht</b>"],
+    [14, .5, "car-sport", 0, 1, "Pilih mesin", "Raja <b>malam</b>"],
+    [14.5, .5, "car-supra", 0, 1, "Pilih mesin", "Ikon <b>90-an</b>"],
+    [15, .5, "car-rx7", 0, 1, "Pilih mesin", "Si <b>merah</b>"],
+    [15.5, .5, "car-velocity", 0, 1, "Pilih mesin", "Super<b>car</b>"],
+    [16, .5, "car-m4", 0, 1, "Pilih mesin", "Mode <b>balap</b>"],
+    [16.5, .5, "car-angkot", 0, 1, "Pilihan warga", "<b>Angkot!</b>"],
+    [17, 1, "mandalikaback", 0, 1, "Sirkuit", "<b>Mandalika</b>"],
+    [18, 1, "mandalika", 0, 1, "", ""],
+    [19, 1, "nightfront", 0, 1, "", ""],
+    [20, 1, "night", 0, 1, "Malam hari", "Tancap <b>gas!</b>"],
+    [21, 1, "bola", 16, 1, "Stadion GBK", "Main <b>bola</b>"],
+    [22, 1, "basket", 16, 1, "3 lawan 3", "Main <b>basket</b>"],
+    [23, .5, "padel", 0, 1, "2 lawan 2", "Main <b>padel</b>"],
+    [23.5, .5, "gajah", 0, 1, "Ragunan", "Halo <b>gajah!</b>"],
+    [24, .5, "harimau", 0, 1, "Ragunan", "Halo <b>harimau!</b>"],
+    [24.5, .5, "renang", 0, 1, "Pantai", "<b>Berenang</b>"],
+    [25, 2, "mancing", 0, 1, "Dermaga", "Mancing <b>dulu</b>"],
+    [27, 1, "sunrise", 0, 1, "Bromo", "Kejar <b>sunrise</b>"],
+    [28, .5, "bromofront", 0, 1, "Bromo", "Gas <b>offroad!</b>"],
+    [28.5, .5, "bromo", 0, 1, "", ""],
+    [29, 1, "kemah", 0, 1, "Malam di Bromo", "<b>Kemah</b>"],
+    [30, 1, "airterjun", 0, 1, "Gunung Cung", "Air <b>terjun</b>"],
+    [31, 1, "gunung", 0, 1, "Checkpoint", "Sampai <b>puncak!</b>"],
+    [32, 1, "heli", 0, 1, "Lewat udara", "<b>Helikopter</b>"],
+    [33, .5, "lrt", 0, 1, "Keliling kota", "Naik <b>LRT</b>"],
+    [33.5, .5, "busway", 0, 1, "Keliling kota", "Naik <b>bus</b>"],
+    [34, 2, "club", 0, 1, "Main bareng", "Joget <b>dulu</b>"],
+  ];
+  const TALL = !!window.TALL, W = TALL ? 1080 : 1920, H = TALL ? 1920 : 1080;
+  document.body.classList.toggle("tall", TALL);
+  if (TALL) for (const c of CUTS) c[6] = c[6].replace(" <b>", "<br><b>");
+  const $ = (s) => document.querySelector(s);
+  const back = (k) => { k = Math.min(1, Math.max(0, k)); const c = 1.9; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; };
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  // Toasts stay on screen for `len` frames, so none spills over the next cut.
+  const toast = (f, at, text, style = "", len = 40) => f >= at && f < at + len ? `<div class="toast" style="${style};transform:scale(${back((f - at) / 8)})">${text}</div>` : "";
+  // Diagonal game wipe over a cut at frame c, covering the screen exactly on the cut.
+  const wipe = (f, c) => {
+    const k = (f - c) / 6;
+    if (Math.abs(k) >= 1) return "";
+    return ["#ffd21f", "#1f6bff", "#0b2a6b"].map((c2, i) => `<div class="wipe" style="background:${c2};left:${TALL ? -65 + (k + (i - 1) * .12) * 265 : -15 + (k + (i - 1) * .12) * 165}%"></div>`).join("");
+  };
+  window.render = async (f) => {
+    const cut = CUTS.findLast(([b]) => f >= b * BAR && f < END && f >= BAR);
+    let hud = "", fx = "";
+    $("#stage").style.display = cut ? "" : "none";
+    if (cut) {
+      const [b, bars, name, offset, zoom, chip, title] = cut, t = f - b * BAR, len = bars * BAR;
+      const img = $("#shot");
+      img.src = `${window.FRAMES}/${name}/${String(t + offset).padStart(4, "0")}.jpg`;
+      await img.decode();
+      // The serving HUD is landscape-only, so portrait shows it as a wide window over a blurred copy.
+      const boxed = TALL && name === "warung-serve";
+      img.classList.toggle("back", boxed);
+      const car = name.startsWith("car-"), drop = b >= 14 && b < 25 || b >= 28;
+      const beat = Math.exp(-(f % BEAT) / 3.5) * (drop ? .035 : .014);
+      const punch = Math.exp(-t / 4) * .1;
+      const shake = drop ? Math.exp(-t / 5) * 16 : 0;
+      img.style.transform = `translate(${Math.sin(f * 2.4) * shake}px,${Math.cos(f * 3.1) * shake}px) scale(${zoom * (1 + beat + punch)})`;
+      img.style.transformOrigin = name === "warung-serve" ? "50% 88%" : "50% 55%";
+      if (title && (TALL || name !== "warung-serve")) {
+        const out = clamp((t - len + 6) / 6), k = back((t - 3) / 9);
+        hud += `<div class="title" style="opacity:${t < 3 ? 0 : 1};transform:translateX(${-out * 1500}px) rotate(-3deg) scale(${k * (1 + beat)})"><div class="chip">${chip}</div><div class="pop">${title}</div></div>`;
+      }
+      // The serving panel fills the bottom, so this title sits up top.
+      if (boxed) fx += `<img id="wide" src="${img.src}" style="transform:scale(${1 + beat + punch})">`;
+      if (!TALL && name === "warung-serve") hud += `<div class="title" style="left:auto;right:80px;top:56px;bottom:auto;text-align:right;opacity:${t < 3 ? 0 : 1};transform-origin:100% 0;transform:rotate(3deg) scale(${back((t - 3) / 9) * .58})"><div class="chip">${chip}</div><div class="pop">${title}</div></div>`;
+      const level = 1 + CUTS.filter(([x, , n]) => x < b && !n.startsWith("car-")).length + (b > 14 ? 1 : 0);
+      hud += `<div id="lvl"><i>LV ${level}</i><div id="bar"><div style="width:${clamp(t / len) * 100}%"></div></div></div>`;
+      if (car) hud += `<div class="slots">${CUTS.filter(([, , n]) => n.startsWith("car-")).map((c) => `<u class="${c === cut ? "on" : ""}"></u>`).join("")}</div>`;
+      const race = name.startsWith("mandalika"), night = name.startsWith("night");
+      if (night || race) hud += `<div id="speed" class="pop"><span>${race ? Math.min(151, 118 + Math.round((f - 17 * BAR) * .5)) : Math.min(86, 58 + Math.round((f - 19 * BAR) * .5))}</span> <small>KM/J</small></div>`;
+      const sign = TALL ? "" : "right:auto;left:90px;top:auto;bottom:110px";
+      hud += toast(f, 7 * BAR + 20, "Pesanan beres!", sign, 34) + toast(f, 8 * BAR + 16, "Naik level!") + toast(f, 10 * BAR + 18, "Teman baru!", "", 38) + toast(f, 21 * BAR + 29, "GOOOL!", "", 27) + toast(f, 22 * BAR + 29, "+2 poin!", "", 27) + toast(f, 25 * BAR + 84, "Ikan legendaris!", "", 28) + toast(f, 27 * BAR + 14, "Stempel Paspor!");
+      if (night || race || name === "bromo") {
+        let rays = "";
+        for (let i = 0; i < 26; i++) {
+          const a = i * 2.399 + Math.floor(f / 2) * 1.7, r = 760 + (i * 97 + f * 41) % 260, x = Math.cos(a), y = Math.sin(a), sx = TALL ? .72 : 1, sy = TALL ? 1.2 : .72;
+          rays += `<path d="M${W / 2 + x * r * sx} ${H / 2 + y * r * sy}L${W / 2 + x * 1500} ${H / 2 + y * (TALL ? 2100 : 1100)}" stroke="#fff" stroke-width="${3 + i % 4 * 2}" opacity=".5"/>`;
+        }
+        fx += `<svg class="full" viewBox="0 0 ${W} ${H}">${rays}</svg>`;
+      }
+      if (drop && t < 6) fx += `<div id="flash" style="opacity:${.75 * (1 - t / 6)}"></div>`;
+    } else if (f < BAR) {
+      const k = clamp((f - 24) / 26);
+      hud = `<div class="full grid"></div><div class="center"><div class="pop" style="transform:scale(${back((f + 5) / 9)});opacity:${f < 22 && f % 14 > 10 ? 0 : 1}">${f < 24 ? "Tekan <b>Start</b>" : `Memuat${TALL ? "<br>" : " "}<b>Jakarta</b>`}</div>
+        <div style="margin-top:60px;width:900px;height:64px;border:10px solid #fff;border-radius:40px;overflow:hidden;background:#071233;opacity:${f < 24 ? 0 : 1}"><div style="height:100%;width:${k * 100}%;background:linear-gradient(#ffe96b,#ffb300)"></div></div></div>`;
+    } else {
+      const t = f - END;
+      hud = `${TALL ? `<img id="end" class="back" src="${window.ART}">` : ""}<img id="end" class="card" src="${window.ART}" style="transform:scale(${1.02 + t * .00022 + Math.exp(-t / 5) * .12})">
+        <div class="cta" style="transform:translateX(-50%) scale(${t < 16 ? 0 : back((t - 16) / 10) * (1 + Math.exp(-(f % BEAT) / 4) * .03)})"><div class="go">world.tokocung.com</div><div class="sub">Main langsung di browser, tanpa install</div></div>
+        ${t < 8 ? `<div id="flash" style="opacity:${1 - t / 8}"></div>` : ""}`;
+    }
+    for (const c of [1, 3, 4, 6, 8, 9, 10, 12, 17, 21, 25, 28, 31, 34]) fx += wipe(f, c * BAR);
+    $("#fx").innerHTML = fx; $("#hud").innerHTML = hud;
+    await Promise.all([...document.images].map((i) => i.src && i.decode().catch(() => {})));
+  };
+  window.TIMELINE = { CUTS, BAR, TOTAL };
+</script>
+</html>
