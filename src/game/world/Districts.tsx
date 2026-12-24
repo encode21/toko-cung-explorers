@@ -17,6 +17,7 @@ import { NATURAL_TREE_TRUNK_HEIGHT, NATURAL_TREE_TRUNK_RADIUS } from "./vegetati
 import { P } from "./palette";
 import { CITY_BENCHES } from "./street-props";
 import { SnowPlay } from "./SnowPlay";
+import { SNOW_PLAY } from "./snowmen";
 import { CityBench } from "./props/CityBench";
 
 const grounds = DISTRICTS.map((d) => subtract(d, CITY_LAKE.bounds));
@@ -106,7 +107,7 @@ function District({ index }: { index: number }) {
       ) : (
         <>
           <Trees spots={treeSpots} snow />
-          <SnowPlay id="taman" position={[106, -0.04, 69]} />
+          <SnowPlay id="taman" position={SNOW_PLAY.taman} />
           {CITY_BENCHES.filter((b) => b.id.startsWith("bench-park-")).map((b) => (
             <CityBench key={b.id} position={b.position} yaw={b.yaw} />
           ))}

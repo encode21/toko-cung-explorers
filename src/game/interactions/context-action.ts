@@ -1,3 +1,6 @@
+import { christmasSeason } from "@/game/share/christmas-card";
+import { snowmanAt } from "@/game/world/snowmen";
+import { usePhoto } from "@/game/photo/photo-store";
 import { charterContextActions } from "@/game/airport/charter";
 import { campActions } from "@/game/bromo/camp-actions";
 import { bromoContextActions } from "@/game/bromo/actions";
@@ -13,6 +16,7 @@ import { homeContextActions } from "@/game/home/context-action";
 import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
 import { useHomeDesign } from "@/game/home/design-store";
 import { homeInteractions } from "@/game/home/interaction-layout";
+import { useGang } from "@/game/gang/store";
 import { gangContextActions } from "@/game/gang/context-action";
 import { petContextActions } from "@/game/pets/actions";
 import { easyJobsContextActions } from "@/game/easyjobs/actions";
@@ -336,6 +340,15 @@ export function contextActions(): ContextAction[] {
           );
       });
     return actions;
+  }
+  if (christmasSeason() && !g.inside) {
+    const gang = useGang.getState();
+    const snowman = snowmanAt(gang.inside === null ? null : gang.data?.layout.origin);
+    if (near(snowman, 4.5))
+      add("natal:card", "Buat kartu Natal", "Boneka salju", snowman, 3, false, () => {
+        usePhoto.setState({ card: true });
+        useHud.getState().setSheet("camera");
+      });
   }
   const floor = monasStop(g.playerPos);
   if (floor >= 0 && !g.inside && !useMobility.getState().flying) {

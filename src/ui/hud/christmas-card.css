@@ -1,0 +1,56 @@
+.game-panel.christmas-card-sheet {
+  width: min(1040px, calc(100% - var(--game-edge-left, 12px) - var(--game-edge-right, 12px)));
+}
+.christmas-card-sheet .share-result-body {
+  gap: 14px;
+}
+.christmas-card-form {
+  display: flex;
+  flex: 0 0 clamp(210px, 32%, 300px);
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+.christmas-card-form [role="group"] {
+  display: grid;
+  gap: 6px;
+}
+.christmas-card-form [role="group"] button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid #e6dacb;
+  border-radius: 15px;
+  background: #fff;
+  color: #79584d;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+}
+.christmas-card-form [role="group"] button[aria-pressed="true"] {
+  border-color: #ffa415;
+  background: #fff0ce;
+}
+.christmas-card-form label {
+  display: grid;
+  gap: 4px;
+  color: #79614e;
+  font-size: 12px;
+  font-weight: 700;
+}
+.christmas-card-form textarea {
+  padding: 8px 12px;
+  border: 2px solid #e6dacb;
+  border-radius: 12px;
+  background: #fff;
+  color: #6b4a33;
+  /* iOS zooms the page into smaller fields. */
+  font-size: 16px;
+  line-height: 1.35;
+  resize: none;
+  user-select: text;
+}
+.christmas-card-form .share-card-actions {
+  margin-top: auto;
+  justify-content: flex-end;
+}

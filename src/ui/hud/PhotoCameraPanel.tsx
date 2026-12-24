@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Download,
+  Gift,
   House,
   Mic,
   MicOff,
@@ -17,6 +18,8 @@ import { ALBUM_LIMIT, keepPhoto, photoPlace } from "@/game/photo/album";
 import { useProfile } from "@/identity/profile-store";
 import { useGame } from "@/state/game-store";
 import { cancelVideo, startVideo, stopVideo } from "@/game/photo/video";
+import { christmasSeason } from "@/game/share/christmas-card";
+import { ChristmasCard } from "./ChristmasCard";
 import { PhotoWalk } from "./PhotoWalk";
 import "./photo-camera.css";
 
@@ -59,11 +62,17 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
       document.removeEventListener("visibilitychange", hide);
       cancelVideo();
       usePhoto.getState().reset();
+      usePhoto.setState({ card: false });
     };
   }, []);
+  if (photo.card && photo.preview && !video)
+    return (
+      <ChristmasCard photo={photo.preview} onClose={() => usePhoto.setState({ card: false })} />
+    );
   let hint = passenger
     ? "Geser bingkai untuk mengatur sudut kamera"
     : "Joystick atau WASD untuk jalan · Geser bingkai untuk membidik";
+  if (photo.card) hint = "Atur posisimu, lalu jepret untuk kartu Natal.";
   if (saveError) hint = "Belum tersimpan. Coba simpan lagi.";
   else if (photo.error) hint = photo.error;
   else if (photo.preview && album)
@@ -234,6 +243,12 @@ export function PhotoCameraPanel({ passenger = false }: { passenger?: boolean } 
               <Download aria-hidden />
               {video ? "Simpan video" : "Simpan foto"}
             </GameButton>
+            {!video && christmasSeason() && (
+              <GameButton onClick={() => usePhoto.setState({ card: true })}>
+                <Gift aria-hidden />
+                Kartu Natal
+              </GameButton>
+            )}
             <GameButton
               onClick={() => {
                 setSaveError(false);

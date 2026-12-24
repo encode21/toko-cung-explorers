@@ -28,6 +28,7 @@ import {
 } from "./model";
 import { gangArchitecture, gateParts } from "./architecture";
 import { SnowPlay } from "@/game/world/SnowPlay";
+import { SNOW_PLAY } from "@/game/world/snowmen";
 import { GangResidents } from "./GangResidents";
 import { PakKades } from "./PakKades";
 import { SeedStall } from "@/game/kebun/SeedStall";
@@ -361,7 +362,7 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
       <group position={data.layout.origin}>
         <GangResidents data={data} />
         <PakKades />
-        <SnowPlay id="gang" position={[-15, 0, -5]} />
+        <SnowPlay id="gang" position={SNOW_PLAY.gang} />
         <group position={STALL} rotation-y={-Math.PI / 2}>
           <SeedStall />
         </group>

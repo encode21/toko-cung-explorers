@@ -1,5 +1,18 @@
 # Catatan rilis Toko Cung World
 
+## 25 Desember 2026
+
+### Kartu ucapan Natal
+
+- Game-New: Buat kartu Natal dari fotomu di dekat boneka salju Taman Kota atau kampung.
+- Game-New: Tulis ucapanmu sendiri, lalu simpan atau bagikan kartunya ke keluarga dan teman.
+
+Kartu Natal juga bisa dibuat dari Kamera di handphone. Ambil foto, lalu pilih Kartu Natal. Tersedia sampai 6 Januari.
+
+### Foto perjalanan
+
+- Game-New: Foto saat berpindah tempat kini mengikuti tujuanmu, dari gang kampung sampai Bromo.
+
 ## 24 Desember 2026
 
 ### Salju di Jakarta dan kampung

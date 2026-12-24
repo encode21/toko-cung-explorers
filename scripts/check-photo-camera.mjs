@@ -266,7 +266,10 @@ assert.equal(state().preview, "blob:photo-1");
 
 // Resolve the real Zustand selector as a hook without mounting React.
 mocks["@/game/photo/photo-store"] = {
-  usePhoto: Object.assign(() => state(), { getState: state }),
+  usePhoto: Object.assign(() => state(), {
+    getState: state,
+    setState: usePhoto.setState,
+  }),
   usePhotoWalk: Object.assign(() => usePhotoWalk.getState(), { setState: usePhotoWalk.setState }),
 };
 const { PhotoCameraPanel } = load("src/ui/hud/PhotoCameraPanel.tsx");

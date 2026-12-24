@@ -1,11 +1,10 @@
 import { useEffect, useRef } from "react";
 import { GameButton } from "@/ui/game-ui/GamePanel";
-import { LOADER_TIPS, useLoader } from "./travel-loader";
+import { LOADER_TIPS, useLoader, useTravelScene } from "./travel-loader";
+import { COMMON_PHOTOS, travelPhoto } from "./travel-photo";
 import { HomeTravelLoader } from "./HomeTravelLoader";
 import { TollTunnel } from "./TollTunnel";
 import "./travel-loader.css";
-
-const WORLD_PHOTO = "/assets/travel/koko-world.webp";
 
 /** A small static illustration keeps the transition screen independent of WebGL. */
 function WorldPattern() {
@@ -35,11 +34,11 @@ function WorldPattern() {
 /** Opaque loading postcard; the scene runtime decides when the destination is ready. */
 export function TravelLoader() {
   const loader = useLoader((s) => s.loader);
+  const target = useTravelScene((s) => s.target?.key);
   const screen = useRef<HTMLDivElement>(null);
   const visible = Boolean(loader);
   useEffect(() => {
-    const photo = new Image();
-    photo.src = WORLD_PHOTO;
+    for (const file of COMMON_PHOTOS) new Image().src = file;
   }, []);
   useEffect(() => {
     if (!visible) return;
@@ -52,6 +51,8 @@ export function TravelLoader() {
   }, [visible]);
   if (!loader) return null;
   const home = loader.art === "rumah" && loader.mode !== "notice";
+  // A request has no scene yet; until then `target` is still the place being left.
+  const photo = travelPhoto(loader.art, loader.mode === "scene" ? target : undefined);
   const tip = LOADER_TIPS[Math.floor(loader.since / 1000) % LOADER_TIPS.length]!.replace(
     /^Tips:\s*/,
     "",
@@ -103,10 +104,11 @@ export function TravelLoader() {
             <span className="travel-loader-tape" aria-hidden="true" />
             <div className="travel-loader-image">
               <img
-                src={WORLD_PHOTO}
-                width="1000"
-                height="750"
-                alt="Koko Cung menyambutmu di depan Toko Cung"
+                key={photo.file}
+                src={photo.file}
+                width="800"
+                height="600"
+                alt={photo.alt}
                 decoding="async"
                 fetchPriority="high"
               />

@@ -14,6 +14,8 @@ export function localSelfie(): SelfieAim | null {
 export const usePhotoWalk = create(() => ({ x: 0, y: 0 }));
 
 interface PhotoState {
+  /** The next photo goes straight onto a Christmas card. */
+  card: boolean;
   mode: PhotoMode;
   zoom: number;
   setZoom: (zoom: number) => void;
@@ -37,6 +39,7 @@ const revoke = (url: string | null) => {
   if (url) URL.revokeObjectURL(url);
 };
 export const usePhoto = create<PhotoState>((set, get) => ({
+  card: false,
   mode: "selfie",
   zoom: 1,
   yaw: 0,

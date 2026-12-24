@@ -5,6 +5,7 @@ import { useRef } from "react";
 import * as T from "three";
 import { LodAvatar } from "../npc/LodAvatar";
 import { reducedMotion } from "../vehicles/visual";
+import { SNOWMAN } from "./snowmen";
 
 const snow = new T.MeshStandardMaterial({ color: "#eef4fd", roughness: 1 });
 const coal = new T.MeshStandardMaterial({ color: "#23262b", roughness: 0.9 });
@@ -111,7 +112,7 @@ export function SnowPlay({ id, position }: { id: string; position: [number, numb
   });
   return (
     <group name={`SnowPlay-${id}`} position={position}>
-      <group position={[-1.6, 0, -1.4]} rotation-y={0.35}>
+      <group position={SNOWMAN} rotation-y={0.35}>
         <Snowman />
         <group position={[0.95, 0, 0.25]} rotation-y={-1.85} scale={CHILD}>
           <LodAvatar lodId={`salju-${id}-0`} avatarId="npc-shopper-3" sportPose={pat} />

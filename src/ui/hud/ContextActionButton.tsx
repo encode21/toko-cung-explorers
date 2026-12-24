@@ -10,6 +10,7 @@ import {
   Coffee,
   Microwave,
   Flame,
+  Gift,
   Sandwich,
   IceCreamCone,
   MapPinned,
@@ -248,6 +249,7 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
     return <Icon aria-hidden />;
   }
   if (id === "home:tv") return <Tv aria-hidden />;
+  if (id === "natal:card") return <Gift aria-hidden />;
   return <Hand aria-hidden />;
 }
 
