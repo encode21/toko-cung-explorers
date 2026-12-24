@@ -20,6 +20,10 @@ Mi, kopi, teh, air, kerupuk, telur, gula, minyak, beras, sabun, dan es krim puny
 - Game-Fix: Bus TransCung yang lewat di kota berhenti di belakang mobil yang menghalangi jalurnya, tidak lagi menembusnya.
 - Game-Fix: Bagian dalam roda bus tidak lagi tembus pandang.
 
+### Masuk game lebih cepat
+
+- Game-New: Masuk ke game kini lebih cepat, tanpa video pembuka.
+
 ## 23 Desember 2026
 
 ### Sakelar lampu per ruangan
