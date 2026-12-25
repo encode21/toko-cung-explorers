@@ -7,7 +7,7 @@ import type { WorldAccount, WorldSession } from "@/services/world/contracts";
 import { useProfile } from "@/identity/profile-store";
 import { useGameCore, clearGameCore } from "@/game/core/store";
 import { disablePush } from "@/lib/push";
-import { trackFunnel } from "@/lib/funnel";
+import { funnelSource, trackFunnel } from "@/lib/funnel";
 interface SessionState {
   loading: boolean;
   initialized: boolean;
@@ -87,7 +87,7 @@ export async function loginAccount(phone: string, pin: string) {
 /** Mode tamu: play right away; register later (guest progress is not carried over). */
 export async function loginAsGuest() {
   const ticket = ++generation;
-  const s = await worldRequest<WorldSession>("guest");
+  const s = await worldRequest<WorldSession>("guest", { source: funnelSource() });
   trackFunnel("guest");
   if (ticket === generation) hydrate(s);
 }
@@ -109,6 +109,7 @@ export async function registerAccount(
     phone,
     pin,
     pin_confirmation: confirmation,
+    source: funnelSource(),
   });
   trackFunnel("register");
   if (ticket === generation) hydrate(s);

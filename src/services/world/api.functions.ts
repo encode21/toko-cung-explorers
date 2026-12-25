@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { ApiResult } from "./contracts";
+const SOURCE = z.string().regex(/^[a-z0-9_-]{1,32}$/);
 export const worldApi = createServerFn({ method: "POST" })
   .inputValidator((value: unknown) =>
     z
@@ -98,13 +99,14 @@ export const worldApi = createServerFn({ method: "POST" })
     }
     if (data.operation === "guest") {
       // Mode tamu: a throwaway server account; same cookie flow as login.
-      return startSession(await g.backend("guest", "POST", {}, ""));
+      const request = z.object({ source: SOURCE.optional() }).parse(data.data ?? {});
+      return startSession(await g.backend("guest", "POST", request, ""));
     }
     if (data.operation === "funnel") {
       const request = z
         .object({
           visitor: z.string().uuid(),
-          source: z.string().regex(/^[a-z0-9_-]{1,32}$/),
+          source: SOURCE,
           step: z.enum([
             "visit",
             "guest",
@@ -138,6 +140,7 @@ export const worldApi = createServerFn({ method: "POST" })
           ...(data.operation === "register"
             ? {
                 name: z.string().trim().min(1).max(18),
+                source: SOURCE.optional(),
                 pin_confirmation: z.string().regex(/^[0-9]{6}$/),
               }
             : {}),
