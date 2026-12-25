@@ -5,6 +5,7 @@
 ### Memori lebih ringan di HP
 
 - Game-Fix: World kini memakai jauh lebih sedikit memori di HP, untuk mengurangi permainan yang tiba-tiba memuat ulang.
+- Game-Fix: Di HP, mobil dan velg yang sudah tidak terlihat kini dilepas dari memori.
 
 File kendaraan diunduh di layar loading, jadi kunjungan pertama di HP lebih lama. Kunjungan berikutnya cepat selama file masih tersimpan di HP. Mobil yang baru dipanggil bisa butuh sesaat untuk tampil.
 

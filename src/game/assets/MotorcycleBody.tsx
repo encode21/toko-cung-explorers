@@ -14,6 +14,7 @@ import {
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { carReflections } from "./cars/car";
 import { makeRims, type WheelSetup } from "./cars/rims";
+import { useVehicleAsset } from "./cars/vehicle-memory";
 import { VehiclePaint } from "./StyledBatch";
 
 // Each vehicle needs independent pivots. The GLB cache still owns the meshes' resources.
@@ -92,7 +93,9 @@ export function MotorcycleBody({
   setup?: WheelSetup | undefined;
   lights?: { front: MeshStandardMaterial; rear: MeshStandardMaterial };
 }) {
-  const { scene } = useGLTF(motorcycleAsset(model, LOW_QUALITY), false);
+  const url = motorcycleAsset(model, LOW_QUALITY);
+  const { scene } = useGLTF(url, false);
+  useVehicleAsset(url, scene, useGLTF.clear);
 
   return (
     <group name={`body-${model}`} dispose={null}>

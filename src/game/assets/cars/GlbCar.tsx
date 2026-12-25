@@ -16,6 +16,7 @@ import { CabinSteering } from "./CabinSteering";
 import { clearCabinGlass } from "../../player/cabin-camera";
 import { LOW_QUALITY } from "../../engine/quality";
 import type { WheelSetup } from "./rims";
+import { useVehicleAsset } from "./vehicle-memory";
 import { carPath, carDoors, makeCar, type Lamps, type GlbCarModel } from "./car";
 
 function motionJoints(model: GlbCarModel, spec: VehicleDefinition) {
@@ -52,12 +53,11 @@ export function GlbCar({
   lamps?: Lamps;
 }) {
   const spec = patrol ? PATROL_WAGON : visualDefinition(model, setup?.bodyKit);
-  const { scene } = useGLTF(
-    patrol
-      ? patrolAsset(LOW_QUALITY)
-      : carPath(model, traffic || LOW_QUALITY, setup?.bodyKit, stockColor ?? color),
-    false,
-  );
+  const url = patrol
+    ? patrolAsset(LOW_QUALITY)
+    : carPath(model, traffic || LOW_QUALITY, setup?.bodyKit, stockColor ?? color);
+  const { scene } = useGLTF(url, false);
+  useVehicleAsset(url, scene, useGLTF.clear);
   const joints = useMemo(() => motionJoints(model, spec), [model, spec]);
   const front = lamps?.front,
     rear = lamps?.rear;

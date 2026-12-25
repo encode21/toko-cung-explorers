@@ -20,6 +20,7 @@ import {
   type VehicleTuning,
 } from "../../vehicles/tuning";
 import { chassisLift } from "./wheel-sizing";
+import { useVehicleAsset } from "./vehicle-memory";
 import { hasWheelMods, type WheelSetup } from "./rims";
 
 // Share immutable sources across the workshop, garage and road. A slow
@@ -42,6 +43,12 @@ export async function loadPart(path: string) {
   }
 }
 
+export const forgetPart = (path: string) =>
+  useParts.setState((s) => {
+    const { [path]: _, ...rest } = s;
+    return rest;
+  }, true);
+
 export function useCachedPart(path: string) {
   return useParts((s) => s[path]);
 }
@@ -51,6 +58,7 @@ function usePart(path: string) {
   const retry = useCallback(() => void loadPart(path), [path]);
   // A failed preload can be retried when a vehicle actually mounts this part.
   useEffect(retry, [retry]);
+  useVehicleAsset(path, state?.source, forgetPart);
   return { source: state?.source, status: state?.status ?? "loading", retry };
 }
 

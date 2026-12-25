@@ -92,6 +92,16 @@ export const useVehicleWarmup = create(() => ({
   deferred: [...onDemand, ...deferredKits],
 }));
 
+/** An unloaded vehicle goes back to the summon queue. */
+export function deferAgain(url: string) {
+  const asset = useVehicleWarmup.getInitialState().deferred.find((a) => a.url === url);
+  useVehicleWarmup.setState((s) =>
+    !asset || s.deferred.includes(asset) || s.pending.includes(asset)
+      ? s
+      : { deferred: [...s.deferred, asset] },
+  );
+}
+
 export const cityVehiclesWarm = () => useVehicleWarmup.getState().done >= CITY_VEHICLES.length;
 
 export function canEnterVehicleScene() {

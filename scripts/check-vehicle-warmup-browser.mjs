@@ -69,6 +69,12 @@ async function open(device, query = "") {
     });
   const page = profile ? await profile.newPage() : await browser.newPage(options);
   page.on("pageerror", (e) => errors.push(e.message));
+  // Let a check skip the minute a phone waits before it unloads a vehicle.
+  await page.addInitScript(() => {
+    const { setTimeout } = window;
+    window.setTimeout = (fn, ms, ...args) =>
+      setTimeout(fn, window.fastUnload && ms === 60_000 ? 500 : ms, ...args);
+  });
   await page.goto(url + query);
   await page.waitForFunction(() => window.warmupQA?.frames > 60, null, { timeout: 120000 });
   return page;
@@ -248,6 +254,37 @@ try {
         "the optional upload preserves entry progress and matte paint",
       );
       console.log("PASS", device, "on-demand Robocar with Doff paint");
+      if (device === "mobile") {
+        await page.evaluate(() => {
+          window.fastUnload = true;
+          window.warmupQA.spawn(null);
+        });
+        await page.waitForTimeout(1500);
+        const empty = await gpuResources(page);
+        const left = [];
+        for (const round of [1, 2, 3]) {
+          await page.evaluate(() => window.warmupQA.spawn("sport"));
+          await page.waitForFunction(() =>
+            window.warmupQA.scene.getObjectByName("vehicle-sport")?.getObjectByName("r34-kit-hood"),
+          );
+          await page.waitForTimeout(1500);
+          const shown = await gpuResources(page);
+          assert(shown.textures > empty.textures + 20, `round ${round}: the GT-R has no textures`);
+          await page.evaluate(() => window.warmupQA.spawn(null));
+          await page.waitForTimeout(1500);
+          const { textures } = await gpuResources(page);
+          console.log("unload", round, empty.textures, shown.textures, textures);
+          left.push(textures);
+          // Textures shared by every car load once and stay.
+          assert(
+            textures <= empty.textures + 2,
+            `round ${round}: a departed car kept its textures`,
+          );
+        }
+        assert.equal(left.at(-1), left[0], "textures grow with every visit");
+        assert.equal(await page.evaluate(() => window.warmupQA.gl.getContext().getError()), 0);
+        console.log("PASS a departed vehicle leaves GPU memory and comes back intact");
+      }
     }
     await page.close();
     await profile?.close();

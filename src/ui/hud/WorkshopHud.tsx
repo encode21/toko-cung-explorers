@@ -1,6 +1,7 @@
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useGLTF } from "@react-three/drei";
 import { carPath } from "@/game/assets/cars/car";
+import { useVehicleAsset } from "@/game/assets/cars/vehicle-memory";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { damageStage } from "@/game/vehicles/collision";
@@ -555,7 +556,9 @@ function WorkshopPreview({ service, car }: { service: Service; car: RideVehicle 
 // Share GlbCar's decoded GLB from entry onward. OptionalAsset clears failed
 // loads so a later tap can retry without blocking the workshop.
 function FullKitPreload({ model }: { model: FullKitModel }) {
-  useGLTF(carPath(model, LOW_QUALITY, FULL_KITS[model].bit), false);
+  const url = carPath(model, LOW_QUALITY, FULL_KITS[model].bit);
+  const { scene } = useGLTF(url, false);
+  useVehicleAsset(url, scene, useGLTF.clear);
   return null;
 }
 

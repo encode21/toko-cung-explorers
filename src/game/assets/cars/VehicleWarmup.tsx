@@ -12,7 +12,8 @@ import { vehicleBodyPaint } from "../StyledBatch";
 import { makeBrakeKit } from "./brakes";
 import { carReflections, makeCar } from "./car";
 import { isVehicleMesh, makeRims } from "./rims";
-import { loadPart, useCachedPart } from "./use-wheel-setup";
+import { forgetPart, loadPart, useCachedPart } from "./use-wheel-setup";
+import { useVehicleAsset, warmCopies } from "./vehicle-memory";
 import {
   downloadOnDemand,
   finishWarm,
@@ -21,24 +22,25 @@ import {
   type WarmVehicle,
 } from "./vehicle-warmup";
 
-type Keep = (dispose: () => void) => void;
-type WarmProps = WarmVehicle & { keep: Keep; onDone: () => void };
+type WarmProps = WarmVehicle & { onDone: () => void };
 const isPart = ({ model }: WarmVehicle) => model === "rim" || model === "brake";
 
 // Read from the same caches as the road renderer, including the workshop's separate loader.
 function WarmPart({ url, ...props }: WarmProps) {
   const { source, status } = useCachedPart(url) ?? {};
   const { onDone } = props;
+  useVehicleAsset(url, source, forgetPart);
   useEffect(() => {
     if (!status) void loadPart(url);
     else if (status === "error") onDone();
   }, [url, status, onDone]);
-  return source ? <Upload source={source} {...props} /> : null;
+  return source ? <Upload url={url} source={source} {...props} /> : null;
 }
 
 function WarmBody({ url, ...props }: WarmProps) {
   const { scene } = useGLTF(url, false);
-  return <Upload source={scene} {...props} />;
+  useVehicleAsset(url, scene, useGLTF.clear);
+  return <Upload url={url} source={scene} {...props} />;
 }
 
 function prepare(source: Group, model: WarmVehicle["model"], bodyKit?: number, patrol?: boolean) {
@@ -130,14 +132,7 @@ function* uploadLargeMaps(gl: WebGLRenderer, meshes: Mesh[]) {
 }
 
 /** Draw each asset too small to see, with the shader variants used on the road. */
-function Upload({
-  model,
-  bodyKit,
-  patrol,
-  source,
-  keep,
-  onDone,
-}: Omit<WarmProps, "url"> & { source: Group }) {
+function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { source: Group }) {
   const gl = useThree((s) => s.gl),
     scene = useThree((s) => s.scene),
     camera = useThree((s) => s.camera);
@@ -156,7 +151,7 @@ function Upload({
   const programs = useRef<{ isReady(): boolean }[]>([]);
   const maps = useRef<ReturnType<typeof uploadLargeMaps> | null>(null);
   useEffect(() => {
-    keep(car.dispose);
+    warmCopies.set(url, car.dispose);
     // Only poll while this canvas is alive. compileAsync can outlive a channel switch.
     const materials = gl.compile(car.root, camera, scene);
     programs.current = [];
@@ -172,7 +167,7 @@ function Upload({
       maps.current?.return();
       cursor.current = -1;
     };
-  }, [car, gl, camera, scene, keep]);
+  }, [car, gl, camera, scene, url]);
   useFrame(() => {
     const start = cursor.current;
     if (start < 0) return;
@@ -234,12 +229,10 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
     [],
   );
   // three.js drops a shader with its last material, so keep them while this canvas lives.
-  const kept = useRef<(() => void)[]>([]);
-  const keep = useCallback<Keep>((dispose) => kept.current.push(dispose), []);
   useEffect(() => {
-    const disposers = kept.current;
     return () => {
-      disposers.splice(0).forEach((dispose) => dispose());
+      for (const dispose of warmCopies.values()) dispose();
+      warmCopies.clear();
       useVehicleWarmup.setState(useVehicleWarmup.getInitialState());
     };
   }, []);
@@ -247,20 +240,10 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
   const lanes = cached ? 1 : LANES;
   return pending
     .slice(0, lanes)
-    .map((next, i) => (
-      <WarmLane key={next.url} next={next} ahead={pending[i + lanes]} keep={keep} />
-    ));
+    .map((next, i) => <WarmLane key={next.url} next={next} ahead={pending[i + lanes]} />);
 }
 
-function WarmLane({
-  next,
-  ahead,
-  keep,
-}: {
-  next: WarmVehicle;
-  ahead: WarmVehicle | undefined;
-  keep: Keep;
-}) {
+function WarmLane({ next, ahead }: { next: WarmVehicle; ahead: WarmVehicle | undefined }) {
   const finish = useCallback((stalled = false) => finishWarm(next, stalled), [next]);
   useEffect(() => {
     if (ahead) {
@@ -281,7 +264,7 @@ function WarmLane({
         finish();
       }}
     >
-      <Asset {...next} keep={keep} onDone={finish} />
+      <Asset {...next} onDone={finish} />
     </OptionalAsset>
   );
 }
