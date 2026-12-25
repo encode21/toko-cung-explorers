@@ -8,9 +8,21 @@ import { remoteStates } from "@/net/net-store";
 import { FishSparkles } from "./FishSparkles";
 import { FishModel } from "./FishModel";
 import type { FishTrophy } from "./model";
-import { FISH_LOOKS } from "./fish-look";
+import { hasFishAsset } from "./fish-look";
 
-const trophyTier = { koi: "Rare", arwana: "Epic", naga: "Legendary" } as const;
+const trophyTier = {
+  koi: "Rare",
+  cupang: "Rare",
+  diskus: "Rare",
+  lele: "Rare",
+  arwana: "Epic",
+  superred: "Epic",
+  tuna: "Epic",
+  todak: "Epic",
+  naga: "Legendary",
+  emas: "Legendary",
+  palung: "Legendary",
+} as const;
 export function HeldFish({ remoteId }: { remoteId?: string }) {
   const root = useRef<Group>(null);
   const [held, setHeld] = useState<Pick<FishTrophy, "fishId" | "bestCm"> | null>(null);
@@ -20,7 +32,7 @@ export function HeldFish({ remoteId }: { remoteId?: string }) {
     const next =
       fish &&
       typeof fish.fishId === "string" &&
-      Object.hasOwn(FISH_LOOKS, fish.fishId) &&
+      hasFishAsset(fish.fishId) &&
       Number.isFinite(fish.bestCm) &&
       fish.bestCm > 0 &&
       fish.bestCm <= 130

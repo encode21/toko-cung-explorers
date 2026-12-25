@@ -156,8 +156,8 @@ try {
       const rods = ["Karang", "Bebek", "Laguna", "Marlin", "Aurora", "Surya"].map((name, i) => ({
         id: ["coral", "duck", "lagoon", "sailfish", "aurora", "sun"][i],
         name: "Pancing " + name,
-        rareChance: [15, 15, 20, 20, 25, 30][i],
-        rareBonus: [50, 50, 100, 100, 150, 200][i],
+        rareChance: [23, 23, 26, 26, 29, 32][i],
+        rareBonus: [15, 15, 30, 30, 45, 60][i],
         price: [18000, 32000, 58000, 85000, 145000, 250000][i],
         waitMin: [3200, 3400, 2200, 2500, 2000, 1800][i],
         waitMax: [5400, 5500, 3700, 4000, 3300, 3000][i],
@@ -229,7 +229,7 @@ try {
     await press("Beli alat pancing");
     await press("Pancing Bebek");
     assert.match(await page.locator(".bayu-product strong").innerText(), /3,4–5,5 dtk/);
-    assert.match(await page.locator(".bayu-odds").innerText(), /Ikan Rare 15%.*?\+50%/s);
+    assert.match(await page.locator(".bayu-odds").innerText(), /Ikan Rare 23%.*?\+15%/s);
     await shopShot("rods");
     await press("Beli Pancing Bebek");
     await page.getByText("Dipakai", { exact: true }).waitFor({ timeout: 4000 });
@@ -237,7 +237,7 @@ try {
     await press("Pancing Surya");
     await page
       .locator(".bayu-odds")
-      .getByText(/Ikan Rare 30%/)
+      .getByText(/Ikan Rare 32%/)
       .waitFor();
     await page.waitForTimeout(200);
     assert.ok(await page.locator(".bayu-carousel").evaluate((n) => n.scrollLeft > 0));
@@ -423,13 +423,13 @@ try {
     await press("Simpan");
     await press("Pengaturan memancing");
     await page.getByRole("radio", { name: "Pancing Sungai", exact: true }).click();
-    await page.getByText("Pancing aktif · Ikan Rare 10%").waitFor();
+    await page.getByText("Pancing aktif · Ikan Rare 20%").waitFor();
     await press("Koleksi ikan");
     await page.getByRole("dialog").waitFor();
     await page.locator(".fishing-grid article").first().waitFor();
     assert.equal(await page.locator(".fishing-grid article").count(), 1);
     await page.locator(".fishing-grid").getByText("12.5 cm").waitFor();
-    await page.getByText(/Ikan 1\/6 jenis/).waitFor();
+    await page.getByText(/Ikan 1\/16 jenis/).waitFor();
     for (const mode of ["Kualitas tertinggi", "Kualitas terendah", "Tanggal dapat", "Favorit"]) {
       await page.locator(".fish-sort button").click();
       await page.locator(".fish-sort [role=status]").getByText(mode).waitFor();
@@ -468,7 +468,7 @@ try {
     await press("Alat Pancing");
     await page.locator(".rod-grid article").first().waitFor();
     assert.equal(await page.locator(".rod-grid article").count(), 2);
-    assert.equal(await page.locator(".rod-grid").getByText("Ikan Rare 10%").count(), 2);
+    assert.equal(await page.locator(".rod-grid").getByText("Ikan Rare 20%").count(), 2);
     await page.screenshot({ path: output + "/" + label + "-rods.png" });
     await press("Farm");
     await page.getByText("Benih Wortel").waitFor();

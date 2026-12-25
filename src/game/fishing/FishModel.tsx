@@ -2,8 +2,32 @@
 import { Suspense, useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Group } from "three";
-import { fishAssetId, fishLook } from "./fish-look";
+import { Group, type Mesh } from "three";
+import { fishAssetId, fishLook, MORPH_FISH } from "./fish-look";
+
+const fishScale = (sizeCm: number) => 0.53 + Math.min(sizeCm, 130) * 0.006;
+
+function MorphFish({ id, sizeCm }: { id: string; sizeCm: number }) {
+  const { scene } = useGLTF(`/assets/fish/${id}.glb`);
+  const { model, skins } = useMemo(() => {
+    const model = scene.clone();
+    const skins: Mesh[] = [];
+    model.traverse((part) => {
+      if ((part as Mesh).morphTargetInfluences) skins.push(part as Mesh);
+    });
+    return { model, skins };
+  }, [scene]);
+  useFrame(({ clock }) => {
+    const beat = Math.sin(clock.elapsedTime * 8);
+    for (const skin of skins) skin.morphTargetInfluences![0] = beat;
+    model.rotation.y = -beat * 0.045;
+  });
+  return (
+    <group scale={fishScale(sizeCm)} dispose={null}>
+      <primitive object={model} />
+    </group>
+  );
+}
 
 function BlenderFish({ id, sizeCm }: { id: string; sizeCm: number }) {
   const { scene } = useGLTF(`/assets/fish/${id}.glb`);
@@ -23,16 +47,18 @@ function BlenderFish({ id, sizeCm }: { id: string; sizeCm: number }) {
     model.rotation.y = -beat * 0.045;
   });
   return (
-    <group scale={0.53 + Math.min(sizeCm, 130) * 0.006} dispose={null}>
+    <group scale={fishScale(sizeCm)} dispose={null}>
       <primitive object={model} />
     </group>
   );
 }
 
 export function FishModel({ fishId, sizeCm }: { fishId: string; sizeCm: number }) {
+  const id = fishAssetId(fishId);
+  const Model = MORPH_FISH.includes(id) ? MorphFish : BlenderFish;
   return (
     <Suspense fallback={null}>
-      <BlenderFish id={fishAssetId(fishId)} sizeCm={sizeCm} />
+      <Model id={id} sizeCm={sizeCm} />
     </Suspense>
   );
 }

@@ -123,5 +123,20 @@ export const FALLBACK_LOOK = FISH_LOOKS["nila"] as FishLook;
 export const fishLook = (id?: string | null): FishLook =>
   (id && Object.hasOwn(FISH_LOOKS, id) ? FISH_LOOKS[id] : undefined) ?? FALLBACK_LOOK;
 
-export const fishAssetId = (id?: string | null) =>
-  id && Object.hasOwn(FISH_LOOKS, id) ? id : "nila";
+/** Prepared by art/world/fish_sketchfab.py: one mesh whose "Swim" morph sweeps the tail. */
+export const MORPH_FISH: readonly string[] = [
+  "gupi",
+  "maskoki",
+  "cupang",
+  "diskus",
+  "lele",
+  "superred",
+  "tuna",
+  "todak",
+  "emas",
+  "palung",
+];
+
+export const hasFishAsset = (id: string) =>
+  Object.hasOwn(FISH_LOOKS, id) || MORPH_FISH.includes(id);
+export const fishAssetId = (id?: string | null) => (id && hasFishAsset(id) ? id : "nila");

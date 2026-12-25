@@ -185,7 +185,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
         text: "Ketuk ikon kail untuk langsung melempar umpan. Saat tombol berubah menjadi Tarik, perhatikan pelampung. Ikan bisa menyenggol umpan beberapa kali. Saat pelampung tenggelam dan tanda seru muncul, ketuk kail atau tekan Spasi sekali.",
       },
       {
-        text: "Menarik terlalu cepat atau terlambat membuat ikan lepas. Pilih Simpan untuk lanjut memancing atau Pamer untuk membawa tangkapan. Di Tas, pilih Alat Pancing untuk membandingkan peluang ikan Rare. Bonus +50% menaikkan peluang dasar dari 10% menjadi 15%.",
+        text: "Menarik terlalu cepat atau terlambat membuat ikan lepas. Pilih Simpan untuk lanjut memancing atau Pamer untuk membawa tangkapan. Di Tas, pilih Alat Pancing untuk membandingkan peluang ikan Rare. Bonus +15% menaikkan peluang dasar dari 20% menjadi 23%.",
       },
     ],
   },

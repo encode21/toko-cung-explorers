@@ -3,7 +3,7 @@ const rods = [
   {
     id: "bamboo",
     tier: "Basic",
-    rareChance: 10,
+    rareChance: 20,
     rareBonus: 0,
     name: "Pancing Bambu",
     detail: "Santai · waktu tarik 3 detik",
@@ -12,7 +12,7 @@ const rods = [
   {
     id: "river",
     tier: "Basic",
-    rareChance: 10,
+    rareChance: 20,
     rareBonus: 0,
     name: "Pancing Sungai",
     detail: "Cepat · waktu tarik 2 detik",
@@ -26,6 +26,16 @@ const fish = [
   { id: "koi", name: "Koi Senja", tier: "Rare", minCm: 26, maxCm: 60 },
   { id: "arwana", name: "Arwana Aurora", tier: "Epic", minCm: 48, maxCm: 85 },
   { id: "naga", name: "Naga Danau", tier: "Legendary", minCm: 80, maxCm: 130 },
+  { id: "gupi", name: "Gupi Batik", tier: "Uncommon", minCm: 6, maxCm: 12 },
+  { id: "maskoki", name: "Maskoki Merah", tier: "Uncommon", minCm: 12, maxCm: 24 },
+  { id: "cupang", name: "Cupang Merak", tier: "Rare", minCm: 8, maxCm: 16 },
+  { id: "diskus", name: "Diskus Jingga", tier: "Rare", minCm: 14, maxCm: 26 },
+  { id: "lele", name: "Lele Ekor Merah", tier: "Rare", minCm: 45, maxCm: 95 },
+  { id: "superred", name: "Arwana Super Red", tier: "Epic", minCm: 50, maxCm: 90 },
+  { id: "tuna", name: "Tuna Sirip Kuning", tier: "Epic", minCm: 70, maxCm: 120 },
+  { id: "todak", name: "Todak Perak", tier: "Epic", minCm: 80, maxCm: 130 },
+  { id: "emas", name: "Ikan Mas Keramat", tier: "Legendary", minCm: 45, maxCm: 100 },
+  { id: "palung", name: "Raja Palung", tier: "Legendary", minCm: 60, maxCm: 125 },
 ];
 import type { FishingCast, FishCatch, FishingSnapshot } from "@/game/fishing/model";
 type FixtureCast = FishingCast & { catch?: FishCatch; favorite?: boolean; caughtAt?: number };

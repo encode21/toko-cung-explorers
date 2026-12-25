@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { timingZone } from "../src/game/timing-ring.ts";
 import { harvestRound, nearTree, FRUIT_TREES } from "../src/game/easyjobs/model.ts";
 import { profile, rays, skin } from "../art/world/fish-art.ts";
-import { FISH_LOOKS } from "../src/game/fishing/fish-look.ts";
+import { FISH_LOOKS, MORPH_FISH } from "../src/game/fishing/fish-look.ts";
 
 test("only the marked interval counts, even at the last millisecond", () => {
   const target = { greenAt: 1700, tolerance: 76, expiresAt: 2100 };
@@ -29,12 +29,15 @@ test("mango and rambutan require a second timed press in reach", () => {
 });
 
 test("every species ships with a Blender tail joint and a rendered inventory icon", () => {
-  for (const id of Object.keys(FISH_LOOKS)) {
+  for (const id of [...Object.keys(FISH_LOOKS), ...MORPH_FISH]) {
     const asset = (ext) =>
       readFileSync(new URL(`../public/assets/fish/${id}.${ext}`, import.meta.url));
     const model = asset("glb");
     const gltf = JSON.parse(model.toString("utf8", 20, 20 + model.readUInt32LE(12)));
-    assert.ok(gltf.nodes.some((part) => part.name === "Caudal_" + id));
+    if (MORPH_FISH.includes(id)) {
+      for (const mesh of gltf.meshes)
+        assert.ok(mesh.primitives.every((p) => p.targets.length === 1));
+    } else assert.ok(gltf.nodes.some((part) => part.name === "Caudal_" + id));
     assert.equal(asset("webp").toString("ascii", 8, 12), "WEBP");
   }
 });

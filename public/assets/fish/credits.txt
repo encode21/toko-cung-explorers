@@ -1,0 +1,41 @@
+gupi.glb, gupi.webp: Guppy Fish | BlueMesh
+https://sketchfab.com/3d-models/guppy-fish-21e14e4b961e406385539f79eacdb1dc
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+maskoki.glb, maskoki.webp: Ryukin goldfish | somitsu
+https://sketchfab.com/3d-models/ryukin-goldfish-df9a7c57c2b34d5a818f360e679b576a
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+cupang.glb, cupang.webp: Betta Splendens | BlueMesh
+https://sketchfab.com/3d-models/betta-splendens-f4eeb7f50ad24873842bd954ad27d23b
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+diskus.glb, diskus.webp: Discus_1 | Comitre
+https://sketchfab.com/3d-models/discus-1-07ca0c407dc54be5a449b84eafa8977e
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+lele.glb, lele.webp: Redtail catfish (Phractocephalus hemioliopterus) | Rizz-mo-paddlefish
+https://sketchfab.com/3d-models/redtail-catfish-phractocephalus-hemioliopterus-594287f9f13f48978524a797a4856910
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+superred.glb, superred.webp: Red Arowana | Bui Quang Tan
+https://sketchfab.com/3d-models/red-arowana-2233d0fc783a4c45843b4d74b62784a3
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+tuna.glb, tuna.webp: Tuna Fish | GoldenZtuff
+https://sketchfab.com/3d-models/tuna-fish-642c6515d893474a8fc8f129491efcac
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+todak.glb, todak.webp: Broadbill Swordfish | c0smic
+https://sketchfab.com/3d-models/broadbill-swordfish-c2197e9d018c40f7b6d1866c804570e1
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+emas.glb, emas.webp: goldfish | Mark.Nerys
+https://sketchfab.com/3d-models/goldfish-7de2969ef2ce44578746588729f19459
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+palung.glb, palung.webp: Anglerfish | Karstart
+https://sketchfab.com/3d-models/anglerfish-0047a66766394a018fdab16279fee694
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Toko Cung World · Diubah dengan art/world/fish_sketchfab.py: arah, ukuran, jumlah segitiga, material, morph gerakan ekor, tekstur WebP 512 px, kompresi meshopt. Todak diwarnai dan diberi mata. Kredit ini wajib ikut terbit.
