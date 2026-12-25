@@ -11,6 +11,11 @@ Dengan pancing awal, peluang ikan Rare naik dari 10% menjadi 20%, Epic dari 4% m
 
 Ikan baru: Gupi Batik dan Maskoki Merah (Uncommon), Cupang Merak, Diskus Jingga, dan Lele Ekor Merah (Rare), Arwana Super Red, Tuna Sirip Kuning, dan Todak Perak (Epic), serta Ikan Mas Keramat dan Raja Palung (Legendary). Semuanya bisa dipamerkan, difavoritkan, dan dijual seperti ikan lain.
 
+### Kota lama
+
+- Game-New: Alun-alun dan plaza di kota lama kini berlantai ubin, dengan pohon dalam pot dan untaian lampu yang menyala saat malam.
+- Game-New: Pohon, taman, dan bangku mengisi lahan kosong di sekitar Toko Cung.
+
 ### Kawasan permukiman
 
 - Game-New: Pohon, taman, dan plaza berbangku mengisi lahan kosong di Menteng, Tebet, Cawang, Kemang, Ragunan, Mampang, Bangka, dan Benhil.

@@ -11,6 +11,7 @@ import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { BuildingLot } from "./BuildingLot";
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
 import { WaterMaterial } from "../swimming/WaterMaterial";
+import { LampGlow } from "./RoadsideProps";
 import { Shrubs } from "./BoulevardTrees";
 import { Trees } from "./Foliage";
 import { NATURAL_TREE_TRUNK_HEIGHT, NATURAL_TREE_TRUNK_RADIUS } from "./vegetation";
@@ -42,6 +43,36 @@ const stage: OutdoorPart[] = [
     color: P.woodDark,
   })),
 ];
+
+/** Festoon lights over both edges of the alun-alun; the middle stays open for its games. */
+const festoonPoles: OutdoorPart[] = [];
+const bulbs: OutdoorPart[] = [];
+const bulbGlow: OutdoorPart[] = [];
+const FESTOON_Z = [30, 36.2, 42.8, 49.4];
+for (const x of [86, 122]) {
+  for (const z of FESTOON_Z)
+    festoonPoles.push(
+      { p: [x, 2.1, z], s: [0.1, 4.2, 0.1], color: "#2d3638" },
+      { p: [x, 0.16, z], s: [0.34, 0.2, 0.34], color: "#2d3638" },
+    );
+  FESTOON_Z.slice(1).forEach((end, i) => {
+    const start = FESTOON_Z[i]!;
+    const at = (t: number) => [4.15 - 0.62 * 4 * t * (1 - t), start + (end - start) * t] as const;
+    for (let k = 0; k < 8; k++) {
+      const [y0, z0] = at(k / 8),
+        [y1, z1] = at((k + 1) / 8);
+      const span = Math.hypot(y1 - y0, z1 - z0);
+      festoonPoles.push({
+        p: [x, (y0 + y1) / 2, (z0 + z1) / 2],
+        s: [0.025, 0.025, span],
+        rx: -Math.atan2(y1 - y0, z1 - z0),
+        color: "#2d3638",
+      });
+      if (k) bulbs.push({ p: [x, y0 - 0.1, z0], s: [0.1, 0.13, 0.1], color: "#ffe2a4" });
+    }
+    bulbGlow.push({ p: [x, 0.1, (start + end) / 2], s: [9, 1, 9], color: "#d8b070" });
+  });
+}
 
 function District({ index }: { index: number }) {
   const district = DISTRICTS[index]!;
@@ -97,6 +128,8 @@ function District({ index }: { index: number }) {
       {district.id === "market" ? (
         <>
           <OutdoorBatch items={stage} />
+          <OutdoorBatch items={festoonPoles} shadows={false} />
+          <LampGlow heads={bulbs} pools={bulbGlow} />
           <Text rotation-y={Math.PI} position={[104, 3.1, 49.8]} fontSize={0.75} color="#fff1d4">
             ALUN-ALUN CUNG
           </Text>

@@ -1,6 +1,8 @@
 import type { OutdoorPart } from "./OutdoorBatch.tsx";
 import type { BenchSpot } from "./street-props.ts";
 import { BARN } from "../barn/model.ts";
+import { HALTE_JPO_ZONES } from "./halte-jpo.ts";
+import { BUILDING_LOTS, RESERVED, buildingBounds } from "./outdoor-layout.ts";
 import { HI } from "./bundaran-hi.ts";
 import { GBK, GBK_GATES, GBK_PARK } from "./gbk-layout.ts";
 import { GBK_TREES, obstructs } from "./gbk-trees.ts";
@@ -190,7 +192,42 @@ const district = (id: JakartaDistrictId, squares: number): Area => {
       freeGround(px, pz, margin),
   };
 };
+/** Old-town ground that plays host to something: Toko Cung, the market, the concert, the helipad,
+ * the alun-alun games and the city park. */
+const TOWN_ACTIVITY: Box[] = [
+  { minX: -24, maxX: 19, minZ: -29, maxZ: 28 },
+  { minX: 78, maxX: 130, minZ: -18, maxZ: 60 },
+  { minX: 26, maxX: 56, minZ: -15, maxZ: 13 },
+  { minX: 53, maxX: 74, minZ: 40, maxZ: 58 },
+  { minX: 59, maxX: 150, minZ: 56, maxZ: 134 },
+];
+/** Room to walk around each building, with a deeper strip in front of its door. */
+const TOWN_YARDS: Box[] = BUILDING_LOTS.flatMap((lot) => {
+  const b = buildingBounds(lot);
+  const ahead = lot.depth / 2 + 3;
+  const x = lot.x + Math.sin(lot.rotation) * ahead,
+    z = lot.z + Math.cos(lot.rotation) * ahead;
+  return [b, { minX: x - 2.5, maxX: x + 2.5, minZ: z - 2.5, maxZ: z + 2.5 }];
+});
+const OLD_TOWN: Area = {
+  id: "town",
+  label: "Kota Lama",
+  x: 42,
+  z: 0,
+  reach: 130,
+  step: 9,
+  squares: 5,
+  free: (x, z, margin) =>
+    TOWN_RESERVE.slice(0, 3).some((b) => inside(b, x, z, -margin)) &&
+    !TOWN_ACTIVITY.some((b) => inside(b, x, z, margin)) &&
+    !TOWN_YARDS.some((b) => inside(b, x, z, 0.8 + margin)) &&
+    !HALTE_JPO_ZONES.some((b) => inside(b, x, z, 1 + margin)) &&
+    // The verge along each street already has its own trees and lamps.
+    !RESERVED.some((b) => inside(b, x, z, 1.2 + margin)) &&
+    freeGround(x, z, margin),
+};
 export const PARK_AREAS: Area[] = [
+  OLD_TOWN,
   ...LANDMARK_AREAS,
   district("menteng", 10),
   district("tebet", 8),
@@ -283,10 +320,23 @@ function plant({ x: cx, z: cz, reach, squares, step = 10.5, free }: Area) {
   return { trees, hedges, beds, plazas, paving };
 }
 const planted = PARK_AREAS.map((area) => ({ area, ...plant(area) }));
+/** Potted trees down both sides of the alun-alun, outside the lanes of its games and stage. */
+const SQUARE_POTS = [83.6, 124.4].flatMap((x) => [33, 39.5, 46].map((z) => ({ x, z })));
+const pots = SQUARE_POTS.flatMap(({ x, z }): OutdoorPart[] => [
+  { p: [x, 0.33, z], s: [1.7, 0.56, 1.7], color: "#8d7b5d" },
+  { p: [x, 0.62, z], s: [1.86, 0.1, 1.86], color: "#e8dcc4" },
+  { p: [x, 0.66, z], s: [1.5, 0.05, 1.5], color: "#4d3f30" },
+]);
+const potted = SQUARE_POTS.map(({ x, z }): OutdoorPart => ({
+  p: [x, 0.62, z],
+  s: [0.85, 0.9, 0.85],
+  ry: x + z,
+  color: "#9fca82",
+}));
 export const POCKET_PARKS = {
-  trees: planted.flatMap((p) => p.trees),
+  trees: planted.flatMap((p) => p.trees).concat(potted),
   hedges: planted.flatMap((p) => p.hedges),
-  beds: planted.flatMap((p) => p.beds),
+  beds: planted.flatMap((p) => p.beds).concat(pots),
   paving: planted.flatMap((p) => p.paving),
 };
 

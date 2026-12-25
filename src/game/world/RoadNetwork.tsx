@@ -1,7 +1,7 @@
 import { TOWN_PARKING } from "./visitor-parking";
 import { VISITOR_PARKING } from "./jakarta";
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
-import { SIDEWALK_COLOR } from "./PavingMaterial";
+import { SIDEWALK_COLOR, plazaMaterial } from "./PavingMaterial";
 /** @jsxImportSource @/game/jsx */
 import { smoothRoadPath } from "./road-path";
 import { RoadSurface } from "./RoadSurface";
@@ -42,6 +42,7 @@ const surfaces: OutdoorPart[] = [
   ...GREEN.map((b) => part(b, 0.018, 0.03, "#8ca87b")),
   ...PEDESTRIAN.map(pedestrianPaving),
 ];
+const plazaTiles = plazaMaterial();
 const markings: OutdoorPart[] = [];
 const curbs: OutdoorPart[] = [];
 for (const r of ROAD_SEGMENTS) {
@@ -193,7 +194,7 @@ export function RoadNetwork() {
           />
         ))}
       </RigidBody>
-      <OutdoorBatch items={surfaces} shadows={false} />
+      <OutdoorBatch items={surfaces} material={plazaTiles} shadows={false} />
       <OutdoorBatch items={markings} shadows={false} />
       <CulledOutdoorBatch items={curbs} shape="bevel" shadows={false} />
       {debug && <OutdoorBatch items={debugParts} shadows={false} />}

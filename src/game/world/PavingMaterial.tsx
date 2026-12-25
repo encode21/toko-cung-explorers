@@ -12,6 +12,40 @@ const guideDistance = ROAD_SEGMENTS.map((r) => {
   return `if(abs(${along})<${(r.length / 2 - 0.2).toFixed(2)}) guide=min(guide,abs(abs(${across})-${(r.width / 2 + 1).toFixed(2)}));`;
 }).join("\n");
 
+/** Two-tone square tiles with a darker band every fifth row, for town plazas and shop walks. */
+export function plazaMaterial() {
+  const material = new MeshStandardMaterial({ roughness: 0.8 });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec2 plazaXZ;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        plazaXZ=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;`,
+      );
+    shader.fragmentShader =
+      snowShader +
+      "varying vec2 plazaXZ;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        vec2 tile=plazaXZ/.8, cell=floor(tile), edge=fract(tile);
+        vec2 aa=max(fwidth(tile),vec2(.001));
+        float fade=1.-smoothstep(.3,1.,max(aa.x,aa.y));
+        vec2 joint=smoothstep(vec2(.012),vec2(.012)+aa,min(edge,1.-edge));
+        float band=max(step(4.,mod(cell.x,5.)),step(4.,mod(cell.y,5.)));
+        float tone=mix(.8+.09*mod(cell.x+cell.y,2.),.56,band)+.09*(snowHash(cell)-.5);
+        diffuseColor.rgb*=mix(.76,tone*(.68+.32*joint.x*joint.y),fade);
+        diffuseColor.rgb*=.93+.14*snowNoise(plazaXZ*1.7);
+        // Footsteps keep most of the square clear; thin snow stays in scattered patches.
+        diffuseColor.rgb=mix(diffuseColor.rgb,snowColor(plazaXZ),
+          .8*smoothstep(.6,.74,snowNoise(plazaXZ*.23)*.7+snowNoise(plazaXZ*1.3)*.3));`,
+      );
+  };
+  material.customProgramCacheKey = () => "town-plaza-v1";
+  return material;
+}
+
 /** World-space brickwork, tactile paving and asphalt aggregate; no repeated image downloads. */
 export const SIDEWALK_COLOR = "#998e83";
 export function pavingMaterial(color: string, sidewalk: boolean, instanced = false) {

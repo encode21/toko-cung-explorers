@@ -4,10 +4,10 @@ import {
   JAKARTA_BLOCKS,
   JAKARTA_ROAD_RECTS,
   JAKARTA_SIDEWALKS,
-  TOWN_RESERVE,
 } from "../src/game/world/jakarta.ts";
 import { MERDEKA_LAMPS, onMerdekaWalk } from "../src/game/world/merdeka.ts";
 import { GBK_ARENAS, GBK_GATES } from "../src/game/world/gbk-layout.ts";
+import { BUILDING_LOTS, RESERVED, buildingBounds } from "../src/game/world/outdoor-layout.ts";
 import { BARN } from "../src/game/barn/model.ts";
 import { PARK_AREAS, PARK_BENCHES, POCKET_PARKS } from "../src/game/world/pocket-parks.ts";
 import { nearSemanggiRamp } from "../src/game/world/semanggi.ts";
@@ -54,8 +54,13 @@ test("neighbourhood planting keeps off the old town, the warehouse and landmark 
   const at = (id) => PARK_AREAS.find((a) => a.id === "lot-" + id);
   assert.ok(POCKET_PARKS.trees.some(({ p }) => p[0] > 60 && p[2] < -1000));
   for (const { p } of [...POCKET_PARKS.trees, ...POCKET_PARKS.beds]) {
-    for (const b of TOWN_RESERVE)
-      assert.ok(p[0] <= b.minX || p[0] >= b.maxX || p[2] <= b.minZ || p[2] >= b.maxZ);
+    // Inside the old town, plants also clear every lot, street, plaza and walk. Pots stand on the square.
+    if (Math.abs(Math.abs(p[0] - 104) - 20.4) > 0.01)
+      for (const b of [...RESERVED, ...BUILDING_LOTS.map((l) => buildingBounds(l))])
+        assert.ok(
+          p[0] <= b.minX - 1 || p[0] >= b.maxX + 1 || p[2] <= b.minZ - 1 || p[2] >= b.maxZ + 1,
+          `plant at ${p[0]}, ${p[2]} near ${b.id ?? "a lot"}`,
+        );
     // The doors face +z, so the walk up to them stays open too.
     assert.ok(Math.abs(p[0] - BARN.x) > 9 || p[2] < BARN.z - 7 || p[2] > BARN.z + 18);
   }
