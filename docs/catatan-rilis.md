@@ -15,6 +15,7 @@ Ikan baru: Gupi Batik dan Maskoki Merah (Uncommon), Cupang Merak, Diskus Jingga,
 
 - Game-New: Alun-alun dan plaza di kota lama kini berlantai ubin, dengan pohon dalam pot dan untaian lampu yang menyala saat malam.
 - Game-New: Pohon, taman, dan bangku mengisi lahan kosong di sekitar Toko Cung.
+- Game-New: Panggung alun-alun kini berupa pendopo beratap joglo, dengan latar batik, umbul-umbul, dan lampu panggung.
 
 ### Kawasan permukiman
 

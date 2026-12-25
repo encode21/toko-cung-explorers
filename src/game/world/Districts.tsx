@@ -11,11 +11,11 @@ import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { BuildingLot } from "./BuildingLot";
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
 import { WaterMaterial } from "../swimming/WaterMaterial";
+import { AlunAlunStage } from "./AlunAlunStage";
 import { LampGlow } from "./RoadsideProps";
 import { Shrubs } from "./BoulevardTrees";
 import { Trees } from "./Foliage";
 import { NATURAL_TREE_TRUNK_HEIGHT, NATURAL_TREE_TRUNK_RADIUS } from "./vegetation";
-import { P } from "./palette";
 import { CITY_BENCHES } from "./street-props";
 import { SnowPlay } from "./SnowPlay";
 import { SNOW_PLAY } from "./snowmen";
@@ -33,14 +33,18 @@ const trees = [
   [121, 112],
 ];
 const treeSpots = trees.map(([x, z], seed) => ({ x: x!, z: z!, seed, scale: 1.15 }));
-const stage: OutdoorPart[] = [
-  { p: [104, 0.1, 47], s: [16, 0.28, 7], color: P.wood },
-  { p: [104, 2.2, 50], s: [16, 4.2, 0.35], color: P.brand },
-  { p: [104, 4.5, 47], s: [18, 0.4, 9], color: P.accentWarn },
-  ...[96.5, 111.5].map((x): OutdoorPart => ({
-    p: [x, 2.2, 43.7],
+/** Deck, back wall, ceiling, front columns and speakers. AlunAlunStage draws around these. */
+const stageSolids: Pick<OutdoorPart, "p" | "s">[] = [
+  { p: [104, 0.1, 47], s: [16, 0.28, 7] },
+  { p: [104, 2.2, 50], s: [16, 4.2, 0.35] },
+  { p: [104, 4.5, 47], s: [18, 0.4, 9] },
+  ...[-7.5, 7.5].map((u): Pick<OutdoorPart, "p" | "s"> => ({
+    p: [104 + u, 2.2, 43.7],
     s: [0.35, 4.4, 0.35],
-    color: P.woodDark,
+  })),
+  ...[-6.5, 6.5].map((u): Pick<OutdoorPart, "p" | "s"> => ({
+    p: [104 + u, 1, 44.9],
+    s: [0.9, 1.55, 0.8],
   })),
 ];
 
@@ -118,7 +122,7 @@ function District({ index }: { index: number }) {
           </>
         )}
         {district.id === "market" &&
-          stage.map((b, i) => (
+          stageSolids.map((b, i) => (
             <CuboidCollider key={i} args={[b.s[0] / 2, b.s[1] / 2, b.s[2] / 2]} position={b.p} />
           ))}
       </RigidBody>
@@ -127,15 +131,9 @@ function District({ index }: { index: number }) {
       ))}
       {district.id === "market" ? (
         <>
-          <OutdoorBatch items={stage} />
+          <AlunAlunStage />
           <OutdoorBatch items={festoonPoles} shadows={false} />
           <LampGlow heads={bulbs} pools={bulbGlow} />
-          <Text rotation-y={Math.PI} position={[104, 3.1, 49.8]} fontSize={0.75} color="#fff1d4">
-            ALUN-ALUN CUNG
-          </Text>
-          <Text rotation-y={Math.PI} position={[104, 1.7, 49.8]} fontSize={0.4} color="#fff1d4">
-            Main bareng, seru bareng!
-          </Text>
         </>
       ) : (
         <>
