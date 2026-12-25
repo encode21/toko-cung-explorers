@@ -8,7 +8,7 @@ import { WorkshopBuilding } from "@/game/vehicles/ServiceBays";
 import { BuildingDetail } from "./BuildingDetail";
 import { OutdoorBatch } from "./OutdoorBatch";
 import { ArchitectureBatch } from "./ArchitectureBatch";
-import { cityArchitecture } from "./city-architecture";
+import { townArchitecture } from "./city-architecture";
 import type { BuildingLot as Lot } from "./outdoor-layout";
 
 const WARUNG_LOT_INDEX = new Map(WARUNG_LOTS.map((l, i) => [l.id, i]));
@@ -19,7 +19,7 @@ export function BuildingLot({ lot, label = lot.label }: { lot: Lot; label?: stri
   const occupiedByWarung = useWarung(
     (s) => warungIdx >= 0 && s.lots.some((c) => c.lot === warungIdx),
   );
-  const parts = useMemo(() => cityArchitecture({ ...lot, label }), [lot, label]);
+  const parts = useMemo(() => townArchitecture({ ...lot, label }), [lot, label]);
   const shell = useMemo(
     () => [
       parts.masonry[0]!,

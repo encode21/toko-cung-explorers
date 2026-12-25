@@ -24,6 +24,21 @@ function seedFor(id: string) {
   return [...id].reduce((sum, char, i) => sum + char.charCodeAt(0) * (i + 1), 0);
 }
 
+type Put = (
+  group: "masonry" | "trim" | "glazing",
+  p: OutdoorPart["p"],
+  s: OutdoorPart["s"],
+  color: string,
+) => void;
+/** Framed window with a cross bar and sill, on a wall that faces +z. */
+function addWindow(put: Put, x: number, y: number, width: number, height: number, z: number) {
+  put("trim", [x, y, z], [width + 0.15, height + 0.15, 0.11], "#485251");
+  put("glazing", [x, y, z + 0.065], [width, height, 0.025], "#283e47");
+  put("trim", [x, y, z + 0.09], [0.04, height, 0.035], "#9da6a0");
+  put("trim", [x, y + height * 0.15, z + 0.09], [width, 0.035, 0.035], "#9da6a0");
+  put("masonry", [x, y - height / 2 - 0.075, z + 0.12], [width + 0.25, 0.12, 0.3], "#d9d8ce");
+}
+
 /** Facades use metre-scale details and stay within the validated one-metre lot envelope. */
 export function cityArchitecture(lot: BuildingLot): CityArchitecture {
   const out: CityArchitecture = { masonry: [], trim: [], glazing: [], signs: [] };
@@ -53,13 +68,8 @@ export function cityArchitecture(lot: BuildingLot): CityArchitecture {
   box("trim", [w / 2 - 0.14, h / 2, front + 0.11], [0.28, h, 0.24], light);
   const bays = Math.max(2, Math.floor(w / 3.25)),
     bayWidth = (w - 0.65) / bays;
-  const window = (x: number, y: number, width: number, height: number, z = front + 0.05) => {
-    box("trim", [x, y, z], [width + 0.15, height + 0.15, 0.11], "#485251");
-    box("glazing", [x, y, z + 0.065], [width, height, 0.025], "#283e47");
-    box("trim", [x, y, z + 0.09], [0.04, height, 0.035], "#9da6a0");
-    box("trim", [x, y + height * 0.15, z + 0.09], [width, 0.035, 0.035], "#9da6a0");
-    box("masonry", [x, y - height / 2 - 0.075, z + 0.12], [width + 0.25, 0.12, 0.3], light);
-  };
+  const window = (x: number, y: number, width: number, height: number, z = front + 0.05) =>
+    addWindow(box, x, y, width, height, z);
   if (house) {
     const doorX = w * 0.24;
     box("trim", [doorX, 1.27, front + 0.06], [1.02, 2.3, 0.12], "#6b6254");
@@ -90,6 +100,20 @@ export function cityArchitecture(lot: BuildingLot): CityArchitecture {
           { rx: side * slope },
         );
     }
+    // Gable ends: a wall-thick wedge under each pitch closes the triangle below the ridge.
+    const pitch = Math.atan2(rise, run);
+    for (const side of [-1, 1])
+      box(
+        "masonry",
+        [
+          0,
+          h + rise / 2 - 0.45 * Math.cos(pitch),
+          side * (run / 2 - 0.15 - 0.45 * Math.sin(pitch)),
+        ],
+        [w - 0.02, 0.8, roofLength - 0.36],
+        palette.wall,
+        { rx: side * slope },
+      );
     box("trim", [0, h + rise + 0.045, 0], [w + 0.64, 0.09, 0.17], "#737f7e");
     // Low garden fence leaves the entrance gap clear. The shallow front strip is decorative.
     for (const [x, span] of [
@@ -225,6 +249,91 @@ export function cityArchitecture(lot: BuildingLot): CityArchitecture {
         "#30474c",
       );
     }
+  }
+  return out;
+}
+
+const PAINTS = ["#e2d3b4", "#c9d8cb", "#e3c4ae", "#cbd6dc", "#ead9a8", "#d9c3bd"];
+
+/** Town lots are seen from every side: fresh paint, side windows and a lived-in back wall. */
+export function townArchitecture(lot: BuildingLot): CityArchitecture {
+  const out = cityArchitecture(lot);
+  const { width: w, depth: d, height: h } = lot;
+  const seed = seedFor(lot.id),
+    palette = PALETTES[seed % PALETTES.length]!,
+    house = lot.kind === "house",
+    floors = house ? (h > 4.5 ? 2 : 1) : h > 8 ? 3 : h > 5 ? 2 : 1,
+    floorHeight = h / floors;
+  // Rows stand 13 m apart, so position gives each neighbour the next colour.
+  const paint = PAINTS[Math.round(lot.x + lot.z + 600) % PAINTS.length]!;
+  for (const part of out.masonry) if (part.color === palette.wall) part.color = paint;
+
+  /** Draw on a wall in its own frame: x along it, z out from its face. */
+  const back: Put = (group, [x, y, z], s, color) =>
+    out[group].push({ p: [-x, y, -d / 2 - z], s, color });
+  const flank =
+    (side: number): Put =>
+    (group, [x, y, z], [sx, sy, sz], color) =>
+      out[group].push({ p: [side * (w / 2 + z), y, -side * x], s: [sz, sy, sx], color });
+  const aircon = (put: Put, x: number, y: number) => {
+    put("trim", [x, y, 0.24], [0.82, 0.55, 0.34], "#d5d8d0");
+    put("trim", [x - 0.12, y, 0.42], [0.42, 0.42, 0.02], "#69736f");
+    put("trim", [x, y - 0.32, 0.22], [0.7, 0.05, 0.4], "#303b3d");
+  };
+
+  // Painted dado and a course line at each floor run around the sides and back.
+  for (const [put, span] of [
+    [back, w],
+    [flank(-1), d],
+    [flank(1), d],
+  ] as const) {
+    put("masonry", [0, 0.72, 0.015], [span, 0.86, 0.03], palette.inset);
+    put("masonry", [0, 1.18, 0.03], [span, 0.07, 0.06], "#d9d8ce");
+    for (let floor = 1; floor < floors; floor++)
+      put("masonry", [0, floor * floorHeight, 0.04], [span, 0.16, 0.08], "#d9d8ce");
+  }
+  // The plain side windows gain bars, a sill and a small rain hood.
+  for (const side of [-1, 1])
+    for (let floor = 0; floor < floors; floor++) {
+      const put = flank(side),
+        x = side * d * 0.2,
+        y = floor * floorHeight + Math.min(1.6, floorHeight * 0.55),
+        width = Math.min(d * 0.4, 2) - 0.14;
+      put("trim", [x, y, 0.09], [0.04, 1.02, 0.03], "#9da6a0");
+      put("trim", [x, y + 0.15, 0.09], [width, 0.035, 0.03], "#9da6a0");
+      put("masonry", [x, y - 0.65, 0.12], [width + 0.3, 0.1, 0.24], "#d9d8ce");
+      put("trim", [x, y + 0.68, 0.2], [width + 0.4, 0.06, 0.4], palette.fascia);
+    }
+
+  // Back door with a step and hood, then windows across the remaining bays.
+  const bays = Math.max(2, Math.floor(w / 3.25)),
+    bay = w / bays,
+    doorBay = seed % bays;
+  for (let floor = 0; floor < floors; floor++)
+    for (let i = 0; i < bays; i++) {
+      const x = -w / 2 + bay * (i + 0.5),
+        base = floor * floorHeight;
+      if (!floor && i === doorBay) {
+        back("masonry", [x, 0.1, 0.4], [1.5, 0.2, 0.8], "#b5b8ae");
+        back("trim", [x, 1.28, 0.05], [1.06, 2.16, 0.1], "#6b6254");
+        back("trim", [x, 1.26, 0.11], [0.86, 2.0, 0.04], house ? "#8c6a4a" : "#5f7a78");
+        back("trim", [x + 0.31, 1.2, 0.15], [0.05, 0.18, 0.05], "#c6c4ae");
+        back("trim", [x, 2.5, 0.35], [1.7, 0.07, 0.7], palette.fascia);
+        continue;
+      }
+      const height = Math.min(1.2, floorHeight * 0.42);
+      addWindow(back, x, base + Math.min(1.85, floorHeight * 0.58), 1.3, height, 0.05);
+      if (i < bays - 1 && (i + floor * 2 + seed) % 3 === 1 && base + 2.6 < h - 0.3)
+        aircon(back, x + bay * 0.5, base + 2.5);
+    }
+  // Rainwater and waste pipes, held by brackets.
+  for (const [x, size] of [
+    [-w / 2 + 0.25, 0.1],
+    [w / 2 - 0.3, 0.13],
+  ] as const) {
+    back("trim", [x, h / 2, 0.11], [size, h - 0.1, size], "#c3c7bf");
+    for (let y = 1.6; y < h; y += 2.2)
+      back("trim", [x, y, 0.08], [size + 0.1, 0.06, 0.16], "#687774");
   }
   return out;
 }
