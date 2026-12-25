@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { LOW_QUALITY } from "@/game/engine/quality";
+import { sceneLighting } from "@/game/time/lighting";
 import { reducedMotion } from "@/game/vehicles/visual";
 import { MountainNatureBatch } from "./MountainNatureBatch";
 import { mountainBoulderGeometry, mountainSurfaceMaterial } from "./MountainMaterials";
@@ -336,6 +337,98 @@ function waterfallLandscape() {
   };
 }
 
+const POOL = mountainWorldPoint([FALL.x, 8.04, 18]);
+const FOOT = mountainWorldPoint([FALL.x, 8.04, FALL.z]);
+
+/** Camera-facing puffs animated on the GPU; edges and the waterline fade so no card shows. */
+function mistMaterial(time: { value: number }) {
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      tint: { value: sceneLighting.cloud },
+      foot: { value: new THREE.Vector3(...FOOT) },
+    },
+    vertexShader: `
+      #include <fog_pars_vertex>
+      uniform float mistTime; uniform vec3 foot;
+      varying vec2 puff; varying float fade; varying float seed; varying float above;
+      void main(){
+        float id=float(gl_InstanceID);
+        seed=fract(id*.618);
+        float phase=fract(mistTime*(.07+seed*.03)+id*.37);
+        vec3 center=foot+vec3((seed-.5)*21.,1.+phase*6.5,2.5+fract(id*.41)*5.+phase*7.);
+        float size=6.+seed*3.+phase*7.;
+        puff=position.xy;
+        fade=smoothstep(0.,.2,phase)*(1.-smoothstep(.35,1.,phase));
+        vec4 mvPosition=viewMatrix*vec4(center,1.);
+        mvPosition.xy+=position.xy*vec2(1.35,.8)*size;
+        above=(inverse(viewMatrix)*mvPosition).y-foot.y;
+        gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <fog_pars_fragment>
+      uniform vec3 tint;
+      varying vec2 puff; varying float fade; varying float seed; varying float above;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+      void main(){
+        float soft=1.-smoothstep(.05,1.,length(puff)*2.);
+        float cloud=.45+.55*noise(puff*5.+seed*40.);
+        float alpha=soft*cloud*fade*smoothstep(0.,2.5,above)*.5;
+        gl_FragColor=vec4(mix(tint,vec3(dot(tint,vec3(.333))),.6),alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  material.uniforms["mistTime"] = time;
+  return material;
+}
+
+/** Sun shafts: cards turned around the live sun direction, so they lean with the time of day. */
+function sunShaftMaterial(time: { value: number }) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      shaftTime: time,
+      strength: { value: 0 },
+      sunColor: { value: sceneLighting.sun },
+      sunDirection: { value: sceneLighting.direction },
+      pool: { value: new THREE.Vector3(...POOL) },
+    },
+    vertexShader: `
+      uniform vec3 sunDirection; uniform vec3 pool;
+      varying vec2 ray; varying float seed;
+      void main(){
+        float id=float(gl_InstanceID);
+        seed=fract(id*.618+.13);
+        ray=vec2(position.x*2.,position.y+.5);
+        vec3 base=pool+vec3((seed-.5)*46.,0.,(fract(id*.41)-.6)*14.);
+        vec3 side=normalize(cross(sunDirection,cameraPosition-base));
+        float width=(2.+fract(id*.73)*2.5)*(1.-ray.y*.35);
+        gl_Position=projectionMatrix*viewMatrix*vec4(base+sunDirection*ray.y*48.+side*position.x*width,1.);
+      }`,
+    fragmentShader: `
+      uniform vec3 sunColor; uniform float strength; uniform float shaftTime;
+      varying vec2 ray; varying float seed;
+      void main(){
+        float across=1.-smoothstep(0.,1.,abs(ray.x));
+        float along=smoothstep(0.,.25,ray.y)*(1.-smoothstep(.45,1.,ray.y));
+        float shimmer=.75+.25*sin(shaftTime*.35+seed*30.);
+        gl_FragColor=vec4(sunColor,across*along*shimmer*strength);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 /** Creek, weathered cliff, waterfall and plunge pool share the existing safe ravine footprint. */
 export function MountainWaterfall() {
   const time = useRef({ value: 0 });
@@ -351,6 +444,8 @@ export function MountainWaterfall() {
       curtainMaterial: flowingWater(time.current, "curtain"),
       streamMaterial: flowingWater(time.current, "stream"),
       poolMaterial: flowingWater(time.current, "pool"),
+      mistMaterial: mistMaterial(time.current),
+      shaftMaterial: sunShaftMaterial(time.current),
     }),
     [],
   );
@@ -358,7 +453,7 @@ export function MountainWaterfall() {
     () => () => Object.values(resources).forEach((resource) => resource.dispose()),
     [resources],
   );
-  const mist = useRef<THREE.InstancedMesh>(null),
+  const shafts = useRef<THREE.InstancedMesh>(null),
     drops = useRef<THREE.InstancedMesh>(null),
     ripples = useRef<THREE.Group>(null);
   const scratch = useMemo(() => new THREE.Object3D(), []);
@@ -383,22 +478,11 @@ export function MountainWaterfall() {
       }
       drops.current.instanceMatrix.needsUpdate = true;
     }
-    if (mist.current) {
-      for (let i = 0; i < 8; i++) {
-        const phase = (t * 0.2 + i * 0.37) % 1;
-        scratch.position.set(
-          FALL.x - 2.4 + (i % 4) * 1.6,
-          FALL.bottom + 0.55 + phase * 2.9,
-          FALL.z + 0.8 + phase * 1.5,
-        );
-        scratch.position.set(
-          ...mountainWorldPoint(scratch.position.toArray() as [number, number, number]),
-        );
-        scratch.scale.set(1.5 + phase * 0.9, 0.55 + phase * 0.5, 0.65 + phase * 0.7);
-        scratch.updateMatrix();
-        mist.current.setMatrixAt(i, scratch.matrix);
-      }
-      mist.current.instanceMatrix.needsUpdate = true;
+    if (shafts.current) {
+      // sunVisibility already includes rain; no shafts at night.
+      const strength = sceneLighting.sunVisibility * Math.min(1, sceneLighting.intensity) * 0.3;
+      resources.shaftMaterial.uniforms["strength"]!.value = strength;
+      shafts.current.visible = strength > 0.005;
     }
     ripples.current?.children.forEach((object, i) => {
       const phase = (t * 0.35 + i / 3) % 1;
@@ -456,14 +540,25 @@ export function MountainWaterfall() {
       >
         <circleGeometry args={[21, 48]} />
       </mesh>
+      {/* Drawn after the curtain and pool, which otherwise cover them. */}
       <instancedMesh
-        ref={mist}
         name="WaterfallMist"
-        args={[undefined, undefined, 8]}
+        args={[undefined, undefined, LOW_QUALITY ? 8 : 14]}
+        material={resources.mistMaterial}
         frustumCulled={false}
+        renderOrder={1}
       >
-        <sphereGeometry args={[1, 10, 6]} />
-        <meshBasicMaterial color="#dbe5da" transparent opacity={0.09} depthWrite={false} />
+        <planeGeometry />
+      </instancedMesh>
+      <instancedMesh
+        ref={shafts}
+        name="WaterfallSunShafts"
+        args={[undefined, undefined, LOW_QUALITY ? 3 : 6]}
+        material={resources.shaftMaterial}
+        frustumCulled={false}
+        renderOrder={1}
+      >
+        <planeGeometry />
       </instancedMesh>
       <instancedMesh
         ref={drops}

@@ -2,6 +2,12 @@
 
 ## 25 Desember 2026
 
+### Air terjun gunung lebih hidup
+
+- Game-Fix: Air terjun gunung kini berkabut lembut di dasarnya, dengan sorot cahaya matahari yang mengikuti waktu.
+
+Datangi kolam di bawah jembatan gunung untuk melihatnya. Sorot cahaya muncul saat siang, meredup saat hujan, dan hilang saat malam.
+
 ### Main tanpa memutar layar
 
 - Game-Fix: World yang dibuka saat HP tegak kini langsung tampil menyamping, jadi bisa dimainkan walau rotasi layar terkunci.

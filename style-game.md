@@ -737,7 +737,7 @@ Saat pemain menyenggol mobil patroli SCBD atau Senayan, tampilkan peringatan **P
 
 Seluruh kendaraan lalu lintas otomatis mempunyai NPC pengemudi yang duduk di anchor kursi dan memegang setir/stang. Render NPC sebagai bagian batch kendaraan dekat kamera, tanpa entitas jaringan atau animator tambahan. Kendaraan yang dikemudikan pemain tidak menggandakan NPC. Kapasitas HUD berasal dari definisi model (2/3/4/6 kursi), sedangkan izin dan reservasi tetap dari server.
 
-- Air terjun gunung memakai pola buih tidak beraturan yang mengalir ke bawah, percikan memanjang yang jatuh, dan tiga riak buih yang mengembang/memudar. Percikan dibatasi 24 instance dalam satu draw call. Animasi mengikuti `prefers-reduced-motion`; tidak menambahkan simulasi cairan atau mengubah collider.
+- Air terjun gunung memakai pola buih tidak beraturan yang mengalir ke bawah, percikan memanjang yang jatuh, dan tiga riak buih yang mengembang/memudar. Percikan dibatasi 24 instance dalam satu draw call. Kabut di dasarnya memakai maksimal 14 sprite lembut (8 di perangkat lemah) dan sorot matahari maksimal 6 bidang (3 di perangkat lemah), masing-masing satu draw call tanpa bloom atau efek layar penuh. Warna dan arahnya mengikuti `sceneLighting`; sorot hilang saat malam. Animasi mengikuti `prefers-reduced-motion`; tidak menambahkan simulasi cairan atau mengubah collider.
 
 
 ## Panduan Pemula dan Buku Mbah — 27 November 2026
