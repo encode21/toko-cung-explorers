@@ -47,30 +47,38 @@ export function LandingScreen() {
         <>
           <PwaInstallCard />
           <div className="entry-start-actions" aria-label="Mulai bermain">
-            <Link className="adventure-button entry-title-primary" to={user ? "/world" : "/auth"}>
-              {user ? "Lanjutkan bermain" : "Masuk"}
-            </Link>
-            {!user && (
-              <button
-                type="button"
-                className="adventure-button adventure-secondary entry-title-guest"
-                aria-describedby="entry-guest-details"
-                onClick={() => void tryAsGuest()}
-              >
-                Coba sebagai tamu
-              </button>
+            {user ? (
+              <Link className="adventure-button entry-title-primary" to="/world">
+                Lanjutkan bermain
+              </Link>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="adventure-button entry-title-primary"
+                  aria-describedby="entry-guest-details"
+                  onClick={() => void tryAsGuest()}
+                >
+                  Main sekarang
+                </button>
+                <Link className="adventure-button adventure-secondary entry-title-guest" to="/auth">
+                  Masuk
+                </Link>
+              </>
             )}
           </div>
           <p className="entry-title-legal">
+            {!user && (
+              <span id="entry-guest-details" className="entry-title-guest-note">
+                Main sekarang tanpa akun. Progres tamu hilang dalam 24 jam.
+              </span>
+            )}
             Dengan melanjutkan, saya menyetujui{" "}
             <a href="https://tokocung.com/privacy-policy" target="_blank" rel="noopener noreferrer">
               Syarat &amp; Ketentuan serta Kebijakan Privasi
             </a>{" "}
             Toko Cung. <Link to="/kredit">Kredit aset</Link>
           </p>
-          <span id="entry-guest-details" className="sr-only">
-            Tanpa akun. Progres tamu hilang dalam 24 jam.
-          </span>
         </>
       )}
     </EntryTitleScreen>

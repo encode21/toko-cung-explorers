@@ -97,7 +97,7 @@ const check = async (page, mode, scrollAllowed = false) => {
 
 const checkLanding = async (
   page,
-  { mode = "landing", labels = ["Masuk", "Coba sebagai tamu"], disabled = false } = {},
+  { mode = "landing", labels = ["Main sekarang", "Masuk"], disabled = false } = {},
 ) => {
   await check(page, mode);
   const result = await page.locator(".entry-title-shell").evaluate((shell) => {
@@ -212,15 +212,15 @@ try {
     assert.equal(await page.getByTestId("world-destination").getAttribute("data-guest"), "false");
 
     await page.goto("http://127.0.0.1:4223/?session=guest-busy");
-    await page.getByRole("button", { name: "Coba sebagai tamu", exact: true }).click();
+    await page.getByRole("button", { name: "Main sekarang", exact: true }).click();
     await checkTitleStatus(page, "Menyiapkan profil…");
 
     await page.goto("http://127.0.0.1:4223/?session=guest-error");
-    await page.getByRole("button", { name: "Coba sebagai tamu", exact: true }).click();
+    await page.getByRole("button", { name: "Main sekarang", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: "Mode tamu belum bisa dibuka" }).waitFor();
     await checkLanding(page, { mode: "guest error" });
     // The same button remains usable after the failed request.
-    await page.getByRole("button", { name: "Coba sebagai tamu", exact: true }).click();
+    await page.getByRole("button", { name: "Main sekarang", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: "Mode tamu belum bisa dibuka" }).waitFor();
     await checkLanding(page, { mode: "guest retry" });
     await page.screenshot({ path: `${output}/${width}x${height}-guest-error.png` });
@@ -229,7 +229,7 @@ try {
     await page.getByRole("link", { name: "Masuk", exact: true }).waitFor();
     await checkLanding(page);
     await page.screenshot({ path: `${output}/${width}x${height}-landing.png` });
-    await page.getByRole("button", { name: "Coba sebagai tamu", exact: true }).click();
+    await page.getByRole("button", { name: "Main sekarang", exact: true }).click();
     await page.getByTestId("world-destination").waitFor();
     assert.equal(await page.getByTestId("world-destination").getAttribute("data-guest"), "true");
     await context.close();

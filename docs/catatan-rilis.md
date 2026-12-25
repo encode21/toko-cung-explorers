@@ -17,6 +17,9 @@ Miringkan HP ke kiri lalu main seperti biasa. Kalau rotasi layar aktif, tampilan
 ### Masuk kota lebih cepat
 
 - Game-Fix: Pemain yang baru pertama kali membuka World kini masuk kota jauh lebih cepat, karena kendaraan lain disiapkan sambil bermain.
+- Game-New: Tombol Main sekarang di halaman depan langsung membuka World tanpa akun.
+
+Progres tamu hilang dalam 24 jam. Kalau sudah punya akun, pilih Masuk supaya progresmu tersimpan.
 
 ### Ikan baru di dermaga
 

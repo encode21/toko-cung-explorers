@@ -112,6 +112,11 @@
   text-align: center;
 }
 
+.entry-title-guest-note {
+  display: block;
+  font-weight: 700;
+}
+
 .game-ui .entry-title-shell .entry-title-legal a {
   color: #ffffff;
   font-weight: 700;
