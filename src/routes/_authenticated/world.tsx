@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { EXPLORER_URL } from "@/game/avatar/explorer-rig";
-import { LOBBY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
+import { ENTRY_FILES, LOBBY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { GameCanvas } from "@/game/engine/GameCanvas";
 import { GameUi } from "@/ui/GameUi";
 import { TravelLoader } from "@/ui/hud/TravelLoader";
@@ -70,7 +70,7 @@ function WorldPage() {
   const playing = useChannels((s) => s.playing);
   const sceneReady = useChannels((s) => s.sceneReady);
   const warming = useVehicleWarmup((s) => s.scene && s.cached === false);
-  const warmed = useVehicleWarmup((s) => (s.cached === false ? s.done : 0));
+  const warmed = useVehicleWarmup((s) => (s.cached === false ? s.done + s.downloaded : 0));
   const connectionError = useNet((s) => s.connectionError);
   const joining = useChannels((s) => s.busy);
   const profile = useProfile((s) => s.profile);
@@ -186,7 +186,7 @@ function WorldPage() {
                     : lease.channel.startsWith("DNG-")
                       ? "Memasuki Principal Dungeon…"
                       : warming
-                        ? `Menyiapkan kendaraan ${warmed}/${LOBBY_VEHICLES.length}…`
+                        ? `Menyiapkan kendaraan ${warmed}/${ENTRY_FILES}…`
                         : "Memuat dunia…"
                 }
                 error={connectionError}
@@ -197,10 +197,10 @@ function WorldPage() {
                     role="progressbar"
                     aria-label="Menyiapkan kendaraan"
                     aria-valuemin={0}
-                    aria-valuemax={LOBBY_VEHICLES.length}
+                    aria-valuemax={ENTRY_FILES}
                     aria-valuenow={warmed}
                   >
-                    <span style={{ width: `${(warmed / LOBBY_VEHICLES.length) * 100}%` }} />
+                    <span style={{ width: `${(warmed / ENTRY_FILES) * 100}%` }} />
                   </div>
                 )}
                 {(slow || connectionError) && (

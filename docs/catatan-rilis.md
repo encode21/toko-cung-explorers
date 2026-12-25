@@ -1,5 +1,13 @@
 # Catatan rilis Toko Cung World
 
+## 26 Desember 2026
+
+### Memori lebih ringan di HP
+
+- Game-Fix: World kini memakai jauh lebih sedikit memori di HP, untuk mengurangi permainan yang tiba-tiba memuat ulang.
+
+File kendaraan diunduh di layar loading, jadi kunjungan pertama di HP lebih lama. Kunjungan berikutnya cepat selama file masih tersimpan di HP. Mobil yang baru dipanggil bisa butuh sesaat untuk tampil.
+
 ## 25 Desember 2026
 
 ### Air terjun gunung lebih hidup

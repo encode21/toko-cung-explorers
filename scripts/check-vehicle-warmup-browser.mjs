@@ -112,8 +112,13 @@ try {
       await page.waitForFunction(() => window.warmupQA.ready(), null, { timeout: 60000 });
       console.log(device, "first visit background ms", (await stats(page)).worstMs);
       assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().stalled), false);
-      const urls = await page.evaluate(() => window.warmupQA.urls);
-      assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().done), urls.length);
+      const { urls, warm } = await page.evaluate(() => {
+        const { urls, warm } = window.warmupQA;
+        const { deferred } = warm.getState();
+        const files = deferred.filter((a) => !a.bodyKit).map((a) => a.url);
+        return { urls: [...urls, ...files], warm: urls.length };
+      });
+      assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().done), warm);
       assert.deepEqual(downloads.toSorted(), urls.toSorted());
       console.log(device, urls.length, "GLBs warm in ms", Date.now() - started);
       downloads.length = 0;
@@ -141,7 +146,7 @@ try {
       "cung-eclipse",
     ]) {
       const before =
-        !process.env.COLD && (kind === "city-car" || kind === "sport")
+        !process.env.COLD && (kind === "city-car" || (kind === "sport" && device === "desktop"))
           ? await gpuResources(page)
           : null;
       await page.evaluate((k) => {
@@ -219,7 +224,9 @@ try {
       // A fitted full body is optional at entry. It must use its own rig and saved finish.
       const robocar = await page.evaluate(() => {
         const qa = window.warmupQA;
-        const kit = qa.warm.getState().deferred.find((a) => a.model === "cung-eclipse-gsx");
+        const kit = qa.warm
+          .getState()
+          .deferred.find((a) => a.bodyKit && a.model === "cung-eclipse-gsx");
         qa.spawn("cung-eclipse-gsx");
         return kit.url;
       });

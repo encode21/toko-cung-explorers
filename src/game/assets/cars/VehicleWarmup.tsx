@@ -14,6 +14,7 @@ import { carReflections, makeCar } from "./car";
 import { isVehicleMesh, makeRims } from "./rims";
 import { loadPart, useCachedPart } from "./use-wheel-setup";
 import {
+  downloadOnDemand,
   finishWarm,
   useVehicleWarmup,
   vehicleCacheComplete,
@@ -217,6 +218,21 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
       controller.abort();
     };
   }, [vehicles, cached]);
+  // The lobby cars get the network first.
+  const download = vehicles && ready && cached === false && !pending.length;
+  const downloading = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!download || downloading.current) return;
+    downloading.current = new AbortController();
+    void downloadOnDemand(downloading.current.signal);
+  }, [download]);
+  useEffect(
+    () => () => {
+      downloading.current?.abort();
+      downloading.current = null;
+    },
+    [],
+  );
   // three.js drops a shader with its last material, so keep them while this canvas lives.
   const kept = useRef<(() => void)[]>([]);
   const keep = useCallback<Keep>((dispose) => kept.current.push(dispose), []);

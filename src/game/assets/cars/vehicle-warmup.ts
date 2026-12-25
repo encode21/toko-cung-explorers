@@ -45,7 +45,15 @@ export function vehicleAssets(lite: boolean): WarmVehicle[] {
   return Array.from(assets.values());
 }
 
-export const CITY_VEHICLES = vehicleAssets(LOW_QUALITY);
+// The whole fleet takes about 600 MB of GPU memory, and iOS kills the page for it.
+// Phones keep only the common cars there. Entry downloads the other files to the HTTP cache,
+// and each one is decoded when its vehicle first appears.
+export const CITY_VEHICLES = LOW_QUALITY ? LOBBY_VEHICLES : vehicleAssets(false);
+const onDemand = vehicleAssets(LOW_QUALITY).filter(
+  ({ url }) => !CITY_VEHICLES.some((a) => a.url === url),
+);
+/** Files a first visit waits for. */
+export const ENTRY_FILES = LOBBY_VEHICLES.length + onDemand.length;
 
 // Full replacement bodies load only for a fitted vehicle or a workshop preview.
 const deferredKits = Object.keys(FULL_KITS)
@@ -60,7 +68,7 @@ export async function vehicleCacheComplete(signal: AbortSignal) {
   try {
     if (typeof Request === "undefined" || !("cache" in Request.prototype)) return false;
     const hits = await Promise.all(
-      CITY_VEHICLES.map(async ({ url }) => {
+      [...CITY_VEHICLES, ...onDemand].map(async ({ url }) => {
         const response = await fetch(url, { cache: "only-if-cached", mode: "same-origin", signal });
         await response.body?.cancel();
         return response.status === 200;
@@ -75,32 +83,60 @@ export async function vehicleCacheComplete(signal: AbortSignal) {
 
 export const useVehicleWarmup = create(() => ({
   scene: false,
-  /** False while entry waits. True warms the queue behind play: cached files, or the lobby cars are done. */
+  /** False while entry waits. True warms the queue behind play: cached files, or a first visit is done. */
   cached: null as boolean | null,
   done: 0,
+  downloaded: 0,
   stalled: false,
   pending: CITY_VEHICLES,
-  deferred: deferredKits,
+  deferred: [...onDemand, ...deferredKits],
 }));
 
 export const cityVehiclesWarm = () => useVehicleWarmup.getState().done >= CITY_VEHICLES.length;
 
 export function canEnterVehicleScene() {
-  const { cached, stalled, done } = useVehicleWarmup.getState();
-  return cached || stalled || done >= LOBBY_VEHICLES.length;
+  const { cached, stalled, done, downloaded } = useVehicleWarmup.getState();
+  return cached || stalled || entryDone(done, downloaded);
 }
 
-/** Drop a finished asset from the queue; the last lobby car moves the rest behind play. */
+const entryDone = (done: number, downloaded: number) =>
+  done >= LOBBY_VEHICLES.length && downloaded >= onDemand.length;
+
+/** Fill the HTTP cache without decoding anything. A failed file loads again when it is needed. */
+export async function downloadOnDemand(signal: AbortSignal, timeout = 60_000) {
+  const queue = onDemand.map(({ url }) => url);
+  const lane = async () => {
+    for (let url = queue.shift(); url && !signal.aborted; url = queue.shift()) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        fetch(url, { signal })
+          .then((response) => response.arrayBuffer())
+          .catch(() => {}),
+        // A hung file must not lock players out.
+        new Promise((resolve) => (timer = setTimeout(resolve, timeout))),
+      ]);
+      clearTimeout(timer);
+      if (signal.aborted) return;
+      useVehicleWarmup.setState((s) => {
+        const downloaded = s.downloaded + 1;
+        return { downloaded, cached: s.cached || entryDone(s.done, downloaded) };
+      });
+    }
+  };
+  await Promise.all([lane(), lane(), lane(), lane()]);
+}
+
+/** Drop a finished asset from the queue; once entry is done, the rest warms behind play. */
 export function finishWarm(asset: WarmVehicle, stalled = false) {
   // A late render and its timeout must only advance the lane once.
   useVehicleWarmup.setState((s) => {
     if (!s.pending.includes(asset)) return s;
-    // Optional body kits do not count towards the city entry progress.
-    const done = asset.bodyKit ? s.done : s.done + 1;
+    // Assets prepared on demand do not count towards the city entry progress.
+    const done = CITY_VEHICLES.includes(asset) ? s.done + 1 : s.done;
     return {
       pending: s.pending.filter((a) => a !== asset),
       done,
-      cached: s.cached || done >= LOBBY_VEHICLES.length,
+      cached: s.cached || entryDone(done, s.downloaded),
       stalled: s.stalled || stalled,
     };
   });
@@ -123,17 +159,17 @@ export function usePendingCar(vehicle?: RideVehicle) {
     (s) =>
       s.cached === true &&
       urls.length > 0 &&
-      (s.pending.some((a) => urls.includes(a.url)) || s.deferred.some((a) => a.url === urls[0])),
+      [...s.pending, ...s.deferred].some((a) => urls.includes(a.url)),
   );
   useEffect(() => {
     if (!waiting) return;
     const { pending, deferred } = useVehicleWarmup.getState();
     const rest = pending.slice(1);
     useVehicleWarmup.setState({
-      deferred: deferred.filter((a) => a.url !== urls[0]),
+      deferred: deferred.filter((a) => !urls.includes(a.url)),
       pending: [
         ...pending.slice(0, 1),
-        ...deferred.filter((a) => a.url === urls[0]),
+        ...deferred.filter((a) => urls.includes(a.url)),
         ...rest.filter((a) => urls.includes(a.url)),
         ...rest.filter((a) => !urls.includes(a.url)),
       ],
