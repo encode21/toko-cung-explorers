@@ -515,14 +515,14 @@ const hash = (n: number) => {
 };
 const districtAt = (x: number, z: number) => JAKARTA_DISTRICTS.find((d) => contains(d, { x, z }));
 // Reserve the existing town, the gate forecourt, and unobstructed access to the coast.
-const town = [
+export const TOWN_RESERVE: Bounds[] = [
   { minX: -68, maxX: 152, minZ: -68, maxZ: 65 },
   { minX: -46, maxX: 2, minZ: 65, maxZ: 119 },
   { minX: 59, maxX: 150, minZ: 65, maxZ: 150 },
   { minX: -540, maxX: -524, minZ: -55, maxZ: 35 },
 ];
 const onLand = (b: Bounds) =>
-  !town.some((area) => intersects(b, area)) &&
+  !TOWN_RESERVE.some((area) => intersects(b, area)) &&
   JAKARTA_LAND.some(
     (l) =>
       b.minX >= l.minX + 2 && b.maxX <= l.maxX - 2 && b.minZ >= l.minZ + 2 && b.maxZ <= l.maxZ - 2,

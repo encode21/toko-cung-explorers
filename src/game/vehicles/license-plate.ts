@@ -7,6 +7,8 @@ export const PLATE_THEMES = {
   mandalika: "Mandalika",
   senja: "Senja",
   klasik: "Klasik",
+  // Only the car from the old warehouse may wear this one; the server checks it.
+  temuan: "Temuan",
 } as const;
 export type PlateTheme = keyof typeof PLATE_THEMES;
 export type PlateChoice = {

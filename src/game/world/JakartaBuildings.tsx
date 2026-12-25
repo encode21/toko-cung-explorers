@@ -53,6 +53,12 @@ facade.onBeforeCompile = (shader) => {
                * step(vBuilding.z > 30. ? -4.1 : -3.1, vBuilding.x)
                * step(vBuilding.x, -.5);
         }
+        // Shophouses and homes show small barred windows and a painted plinth along their sides.
+        if (vBuilding.x < 0. && vBuilding.w <= 19.) {
+          pane = smoothstep(.27 - aa.x, .27 + aa.x, edge.x) * step(-2.3, vBuilding.x)
+               * step(vBuilding.x, -1.1) * (1. - .75 * step(.8, fract(vBays.x * 9.)));
+          diffuseColor.rgb *= vBuilding.x < -2.75 ? mix(vec3(.5,.42,.36), vec3(.42,.5,.52), step(.5, seed)) : vec3(1.);
+        }
         vec3 glazing = mix(vec3(.025,.06,.102),vec3(.08,.19,.32),seed);
         // View-dependent sky and skyline bands on the curtain wall. Each bay tilts slightly.
         vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition),normalize(vNormal)),viewMatrix);
@@ -102,7 +108,7 @@ facade.onBeforeCompile = (shader) => {
         * .3 * exp(-max(0., vBuilding.x + 4.) * .16);`,
     );
 };
-facade.customProgramCacheKey = () => "jakarta-facade-v6";
+facade.customProgramCacheKey = () => "jakarta-facade-v7";
 
 const STORES = [
   ["SOTO BETAWI", "#a7392c"],
@@ -271,7 +277,23 @@ for (const b of JAKARTA_BLOCKS) {
       box(0, 2.94, f + 1.27, w * 0.98, 0.08, 0.14, trim),
       box(0, h, 0, w + 0.35, 0.3, d + 0.35, trim),
       box(w * 0.22, h + 0.55, -d * 0.15, 1.8, 0.95, 2, "#849192"),
+      box(0, h + 0.17, 0, w - 0.35, 0.04, d - 0.35, seed % 3 ? "#8b8578" : "#7b7f7c"),
     );
+    // A stair head and a water tank on its stand, as on every Jakarta shophouse.
+    if (seed % 4) {
+      const side = seed % 2 ? 1 : -1;
+      const tank = seed % 5 < 3 ? "#d9772b" : "#3f7fae";
+      const u = side * w * 0.28,
+        v = d * 0.2;
+      parts.push(
+        box(u, h + 0.75, v, 1.35, 1.2, 1.35, "#6d6a63"),
+        box(u, h + 2, v, 1.5, 1.35, 1.05, tank),
+        box(u, h + 2, v, 1.05, 1.35, 1.5, tank),
+        box(u, h + 2.78, v, 0.85, 0.22, 0.85, tank),
+        box(-side * w * 0.2, h + 1.25, d * 0.24, 2.4, 2.1, 2, trim),
+        box(-side * w * 0.2, h + 2.36, d * 0.24, 2.8, 0.14, 2.4, color),
+      );
+    }
     signs.push(box(0, 3.4, f + 0.05, Math.min(w * 0.84, 8), 0.92, 0.12, "#ffffff"));
   } else {
     const accent = seed % 3 ? "#455e6c" : "#ae8b61";

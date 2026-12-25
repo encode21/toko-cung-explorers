@@ -9,6 +9,7 @@ const designs = {
   mandalika: ["#ffd54e", "#161822", "#161822", "#ffcc28", "MANDALIKA", "CUNG RACING"],
   senja: ["#ffdebc", "#502544", "#712952", "#ffba86", "SENJA", "PANTAI CUNG"],
   klasik: ["#121820", "#fff3cc", "#121820", "#d5ae65", "TCW", "SEJAK 1965"],
+  temuan: ["#e9d9b8", "#3d2417", "#5a3322", "#e0a95c", "TEMUAN", "GUDANG TUA  •  1999"],
 } as const;
 
 function disc(ctx: Brush, x: number, y: number, r: number, color: string) {
@@ -53,6 +54,17 @@ function ornament(ctx: Brush, theme: PlateTheme, trim: string) {
         "M116 52Q127 37 128 27Q115 25 109 33Q111 22 124 23Q117 17 109 19Q119 11 129 21Q137 9 147 15L134 23Q148 19 151 31Q143 25 133 27Q141 33 138 40L130 29Q129 43 124 52Z",
       ),
     );
+  } else if (theme === "temuan") {
+    // An eclipse: a dark moon almost covering the sun, with rust around it.
+    disc(ctx, 171, 32, 17, trim);
+    disc(ctx, 176, 30, 14, "#2a1710");
+    for (const [x, y, r] of [
+      [92, 22, 5],
+      [112, 38, 8],
+      [231, 25, 7],
+      [252, 40, 4],
+    ] as const)
+      disc(ctx, x, y, r, "#8a4a2b");
   } else {
     for (let i = 0; i < 3; i++) ctx.fillRect(96 + i * 23, 22 + i * 9, 167 - i * 23, 3);
     ctx.fill(new Path2D("M269 32 280 21 291 32 280 43Z"));

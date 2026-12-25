@@ -1,5 +1,6 @@
 import type { OutdoorPart } from "./OutdoorBatch.tsx";
 import type { BenchSpot } from "./street-props.ts";
+import { BARN } from "../barn/model.ts";
 import { HI } from "./bundaran-hi.ts";
 import { GBK, GBK_GATES, GBK_PARK } from "./gbk-layout.ts";
 import { GBK_TREES, obstructs } from "./gbk-trees.ts";
@@ -15,9 +16,14 @@ import {
 } from "./expansion-plan.ts";
 import {
   JAKARTA_BLOCKS,
+  JAKARTA_DISTRICTS,
+  type JakartaDistrictId,
   JAKARTA_ROAD_RECTS,
   JAKARTA_SIDEWALKS,
+  PANCORAN_PLAZA,
+  RAGUNAN_PARK,
   SEMANGGI,
+  TOWN_RESERVE,
   VISITOR_PARKING,
   nearSemanggiRamp,
 } from "./jakarta.ts";
@@ -74,7 +80,7 @@ type Area = {
 };
 const clearOf = (list: OutdoorPart[], x: number, z: number, gap: number) =>
   list.every(({ p }) => Math.hypot(p[0] - x, p[2] - z) > gap);
-export const PARK_AREAS: Area[] = [
+const LANDMARK_AREAS: Area[] = [
   { id: "hi", label: "Bundaran HI", x: HI.x, z: HI.z, reach: 210, squares: 10, free: freeGround },
   {
     // The interchange plants its own leaves, so this only fills the lots around it.
@@ -151,6 +157,49 @@ export const PARK_AREAS: Area[] = [
     squares: 8,
     free: freeGround,
   },
+];
+
+/** Lots of the old town, the plazas, the hidden warehouse and the toll road keep their own ground. */
+const KEEP_CLEAR: Box[] = [
+  ...TOWN_RESERVE,
+  PANCORAN_PLAZA,
+  RAGUNAN_PARK,
+  { minX: BARN.x - 11, maxX: BARN.x + 11, minZ: BARN.z - 9, maxZ: BARN.z + 20 },
+  { minX: 636, maxX: 724, minZ: -30, maxZ: 60 },
+];
+/** The rest of the city, planted only where no landmark area already is. */
+const district = (id: JakartaDistrictId, squares: number): Area => {
+  const b = JAKARTA_DISTRICTS.find((d) => d.id === id)!;
+  const x = (b.minX + b.maxX) / 2,
+    z = (b.minZ + b.maxZ) / 2;
+  return {
+    // Prefixed: venues such as Kemang padel already own ids like bench-kemang-0.
+    id: "lot-" + id,
+    label: b.name,
+    x,
+    z,
+    reach: Math.hypot(b.maxX - x, b.maxZ - z),
+    step: 14,
+    squares,
+    free: (px, pz, margin) =>
+      inside(b, px, pz, 0) &&
+      px > WEST_COAST_X + 20 + margin &&
+      JAKARTA_LAND.some((l) => inside(l, px, pz, -4 - margin)) &&
+      !LANDMARK_AREAS.some((a) => Math.hypot(px - a.x, pz - a.z) < a.reach + 6) &&
+      !KEEP_CLEAR.some((k) => inside(k, px, pz, 2 + margin)) &&
+      freeGround(px, pz, margin),
+  };
+};
+export const PARK_AREAS: Area[] = [
+  ...LANDMARK_AREAS,
+  district("menteng", 10),
+  district("tebet", 8),
+  district("cawang", 8),
+  district("kemang", 12),
+  district("ragunan", 5),
+  district("mampang", 6),
+  district("bangka", 6),
+  district("benhil", 5),
 ];
 
 /** Shade trees with planted beds beneath them on every open lot of an area. */

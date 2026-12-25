@@ -11,6 +11,8 @@ import {
 } from "@/game/npc/scripts";
 import { openNpcGiverDialogue } from "@/game/daily/quest-giver-dialogue";
 import { giverOfHost } from "@/game/town-events/store";
+import { rumor } from "@/game/barn/model";
+import { useBarn } from "@/game/barn/store";
 import { noteTalk } from "@/game/world-missions/store";
 import { GAME_DAY_MS } from "@/game/time/model";
 import { useProfile } from "@/identity/profile-store";
@@ -41,6 +43,8 @@ function Conversation({ id }: { id: string }) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const barn = useBarn((s) => s.data);
+  const [gossip, setGossip] = useState(false);
   const story = STORIES[id];
   useEffect(() => {
     if (!story) return;
@@ -166,6 +170,7 @@ function Conversation({ id }: { id: string }) {
         : "Hehe, udah dulu ya ngobrolnya. Besok mampir lagi!"
       : scriptOpener(script, day);
   const opening = !answer && earlier === null;
+  const heard = barn && rumor(barn, id, day);
   return (
     <NpcDialogueShell
       name={script.name}
@@ -177,6 +182,15 @@ function Conversation({ id }: { id: string }) {
           <button type="button" className="npc-dialogue-secondary" onClick={close}>
             Tutup
           </button>
+          {heard && !gossip && (
+            <button
+              type="button"
+              className="npc-dialogue-secondary"
+              onClick={() => setGossip(true)}
+            >
+              Ada cerita aneh?
+            </button>
+          )}
           {opening ? (
             <button type="button" className="npc-dialogue-next" onClick={() => setBeat("choose")}>
               Jawab
@@ -188,9 +202,11 @@ function Conversation({ id }: { id: string }) {
       }
     >
       <div className="npc-dialogue-log" aria-live="polite">
-        {answer && <p className="npc-dialogue-line npc-dialogue-echo">“{answer.label}”</p>}
-        <p className="npc-dialogue-line">{line}</p>
-        {answer && story && chapter < story.chapters.length && (
+        {answer && !gossip && (
+          <p className="npc-dialogue-line npc-dialogue-echo">“{answer.label}”</p>
+        )}
+        <p className="npc-dialogue-line">{(gossip && heard) || line}</p>
+        {answer && !gossip && story && chapter < story.chapters.length && (
           <p className="npc-dialogue-line npc-dialogue-echo">Cerita berlanjut besok.</p>
         )}
       </div>

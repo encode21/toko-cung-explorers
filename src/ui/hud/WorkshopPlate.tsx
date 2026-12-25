@@ -33,11 +33,14 @@ export function WorkshopPlate({
   choice,
   electric,
   busy,
+  found,
   update,
 }: {
   choice: PlateChoice;
   electric: boolean;
   busy: boolean;
+  /** The car came from the old warehouse, so its own plate is on offer. */
+  found: boolean;
   update: (change: PlateChoice) => void;
 }) {
   const hint = useId();
@@ -104,6 +107,7 @@ export function WorkshopPlate({
       </div>
       <div className="plate-themes" role="group" aria-label="Tema plat">
         {themes.map((id) => {
+          if (id === "temuan" && !found) return null;
           const selected = !!text.trim() && theme === id;
           return (
             <button

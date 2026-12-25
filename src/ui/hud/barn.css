@@ -1,0 +1,25 @@
+.barn-found {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  color: #68483b;
+  text-align: center;
+}
+
+.barn-found img {
+  width: min(320px, 80%);
+  height: auto;
+  max-height: 25vh;
+  object-fit: contain;
+}
+
+.barn-found strong {
+  font-size: 19px;
+  font-weight: 850;
+}
+
+.barn-found p {
+  max-width: 42ch;
+  text-wrap: pretty;
+}

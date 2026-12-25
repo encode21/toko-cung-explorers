@@ -2,6 +2,15 @@
 
 ## 25 Desember 2026
 
+### Kawasan permukiman
+
+- Game-New: Pohon, taman, dan plaza berbangku mengisi lahan kosong di Menteng, Tebet, Cawang, Kemang, Ragunan, Mampang, Bangka, dan Benhil.
+- Game-New: Ruko punya toren air, atap yang lebih lengkap, serta jendela teralis di dinding samping.
+
+### Cerita dari warga
+
+- Game-New: Warga punya cerita aneh soal sebuah mobil tua. Coba tanya mereka saat mengobrol.
+
 ### Bromo lebih hijau
 
 - Game-New: Lereng Bromo kini dipenuhi rumput, semak, dan kelompok cemara.

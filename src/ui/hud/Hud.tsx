@@ -33,6 +33,7 @@ import { EasyJobsHud } from "./EasyJobsHud";
 import { PasarHud } from "./PasarHud";
 import { KebunHud } from "./KebunHud";
 import { PetHud } from "./PetHud";
+import { BarnHud } from "./BarnHud";
 import { GardenShortcut, KebunRuntime } from "./GardenShortcut";
 import { StaffRuntime } from "@/game/staff/StaffRuntime";
 import { DisasterAlert } from "./DisasterAlert";
@@ -222,6 +223,7 @@ export function Hud() {
           <KebunRuntime />
           <KebunHud />
           <PetHud />
+          <BarnHud />
           <TruckHud />
         </div>
         {/* The guide's dialogue portals out of the hidden gameplay layer. */}

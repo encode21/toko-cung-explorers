@@ -25,6 +25,8 @@ import {
 } from "@/game/vehicles/tuning";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 
+import { FOUND_CAR } from "@/game/barn/model";
+import { useBarn } from "@/game/barn/store";
 import { WorkshopWheels } from "./WorkshopWheels";
 import { WorkshopPlate } from "./WorkshopPlate";
 
@@ -57,6 +59,7 @@ export function WorkshopTuning({
   stopped: boolean;
 }) {
   const busy = useMobility((s) => s.busy);
+  const foundCar = useBarn((s) => !!s.data?.opened);
   const [error, setError] = useState("");
   const choice = draft ?? applied;
   const changed = !sameTuning(choice, applied);
@@ -134,6 +137,7 @@ export function WorkshopTuning({
           choice={choice}
           busy={busy}
           electric={vehiclePerformance(car.model).electric}
+          found={foundCar && car.model === FOUND_CAR}
           update={update}
         />
       ) : mode === "body" ? (

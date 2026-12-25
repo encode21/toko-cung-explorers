@@ -76,6 +76,7 @@ export type WorldOperation =
   | "pasar"
   | "kebun"
   | "pets"
+  | "barn"
   | "komoditas"
   | "garasi"
   | "usaha"

@@ -85,6 +85,7 @@ import { PlayerTap } from "@/game/net/PlayerTap";
 import { ActionProjection } from "@/game/interactions/ActionProjection";
 import { RemotePlayers } from "@/game/net/RemotePlayers";
 import { Pets } from "@/game/pets/Pets";
+import { BarnFind } from "@/game/barn/BarnFind";
 import { LOW_QUALITY, renderDpr, outdoorViewDistance } from "@/game/engine/quality";
 import { AdaptiveQuality, selectBudgetTier, useRenderBudget } from "./AdaptiveQuality";
 
@@ -406,6 +407,7 @@ export function GameCanvas() {
                   )}
                   <RemotePlayers />
                   {(city || gang || home) && <Pets />}
+                  {(city || bromo) && <BarnFind bromo={bromo} />}
                 </Physics>
               </Suspense>
             </LocationBoundary>

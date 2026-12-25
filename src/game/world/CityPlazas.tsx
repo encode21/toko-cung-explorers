@@ -6,7 +6,7 @@ import { GBK_TREES } from "./gbk-trees";
 import { JAKARTA_BLOCKS } from "./jakarta";
 import { MERDEKA_TREES } from "./merdeka";
 import { OutdoorBatch } from "./OutdoorBatch";
-import { PARK_AREAS, PARK_BENCHES, POCKET_PARKS } from "./pocket-parks";
+import { PARK_BENCHES, POCKET_PARKS } from "./pocket-parks";
 import { CityBench } from "./props/CityBench";
 
 /** Baked-looking darkness where trees, planters and walls meet the ground, also without shadows. */
@@ -29,15 +29,8 @@ const contacts: GroundContact[] = [
   })),
   ...PARK_BENCHES.map(({ position: [x, y, z] }) => ({ x, y, z, width: 3, length: 1.5, yaw: 0 })),
 ];
-const areas = PARK_AREAS.map(({ id, x, z, reach }) => ({
-  key: "park-" + id,
-  x,
-  z,
-  reach,
-  items: contacts.filter((c) => Math.hypot(c.x - x, c.z - z) < reach + 40),
-}));
 
-/** Benches and contact shadows on the squares around the city landmarks. */
+/** Benches and contact shadows of the lots around the camera. */
 export function CityPlazas() {
   // Ids of the benches close enough to notice, joined so an unchanged set does not re-render.
   const [benches, setBenches] = useState("");
@@ -47,13 +40,11 @@ export function CityPlazas() {
     if (wait.current < 0.5) return;
     wait.current = 0;
     const away = (x: number, z: number) => Math.hypot(camera.position.x - x, camera.position.z - z);
-    // One area at a time, because neighbouring areas share trees and buildings.
-    const near = areas
-      .filter((a) => away(a.x, a.z) < a.reach)
-      .sort((a, b) => away(a.x, a.z) - away(b.x, b.z))[0];
-    for (const a of areas)
-      if (a !== near) groundContacts.delete(a.key);
-      else if (!groundContacts.has(a.key)) groundContacts.set(a.key, a.items);
+    // Shadows draw within 45 m; the rest covers a fast car until the next check.
+    groundContacts.set(
+      "city-lots",
+      contacts.filter((c) => away(c.x, c.z) < 100),
+    );
     const seen = PARK_BENCHES.filter(({ position: [x, , z] }) => away(x, z) < 48)
       .map((b) => b.id)
       .join();
@@ -61,7 +52,7 @@ export function CityPlazas() {
   });
   useEffect(
     () => () => {
-      for (const a of areas) groundContacts.delete(a.key);
+      groundContacts.delete("city-lots");
     },
     [],
   );
