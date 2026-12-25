@@ -35,6 +35,10 @@
 - Game-New: Halaman toko berlantai sampai ke trotoar.
 - Game-New: Pohon, pot tanaman, dan enam plaza berbangku mengisi lahan kosong Blok M.
 
+### Mobil di jalan
+
+- Game-New: Jalanan kota kini diisi mobil harian dengan warna beragam. GT-R, Supra, dan RX-7 menjadi pemandangan langka yang berpindah tiap jam.
+
 ### Kelancaran
 
 - Game-Fix: Permainan tidak lagi tersendat berkala di kawasan dengan banyak pohon dan semak.

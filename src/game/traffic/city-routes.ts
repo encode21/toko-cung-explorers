@@ -30,7 +30,17 @@ const street = (id: string) => roads.get(id)!;
 const inset = (id: string, side: number, at: number) => roadEdge(street(id), side, at) - 1.6;
 export const isPatrol = (id: string) => id === "jakarta-senayan-0" || id === "jakarta-scbd-0";
 const paint = ["#658ba8", "#ebebe5", "#a84039", "#494f58", "#b3c2c4", "#ffffff"];
-const models = ["sedan", "family-mpv", "city-car", "sport", "cung-raptor", "angkot"] as const;
+// Everyday cars only. The Civic is the fastest of them; see `rareCar` for the exceptions.
+const models = [
+  "baja-ev",
+  "family-mpv",
+  "angkot",
+  "baja-ev",
+  "city-car",
+  "family-mpv",
+  "baja-ev",
+  "sedan",
+] as const;
 
 // Only activate complete circuits on the current map, including during district rollouts.
 export const CITY_ROUTES = blocks
@@ -71,14 +81,20 @@ export const CITY_ROUTES = blocks
     const lane: TrafficLane = { id: "jakarta-" + id, speed: 7.5, points, loop: true };
     const length = pathLength(points);
     const count = Math.ceil(length / 165);
-    const cars = Array.from({ length: count }, (_, i) => ({
-      id: lane.id + "-" + i,
-      offset: (length * (i + 0.35)) / count,
-      color: isPatrol(lane.id + "-" + i) ? "#f5f7fc" : paint[(i + index) % paint.length]!,
-      variant: isPatrol(lane.id + "-" + i)
-        ? ("sedan" as const)
-        : models[(i + index) % models.length]!,
-    }));
+    const cars = Array.from({ length: count }, (_, i) => {
+      const id = lane.id + "-" + i;
+      const variant = isPatrol(id) ? ("sedan" as const) : models[(i + index) % models.length]!;
+      return {
+        id,
+        offset: (length * (i + 0.35)) / count,
+        color: isPatrol(id)
+          ? "#f5f7fc"
+          : variant === "angkot"
+            ? "#ffffff"
+            : paint[(i + index) % paint.length]!,
+        variant,
+      };
+    });
     return { lane, cars, left, right, top, bottom };
   });
 export const CITY_CARS = new Map(

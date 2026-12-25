@@ -166,9 +166,7 @@ export function VehicleModel({
   // Keep the same silhouette and factory finish at every traffic distance.
   // Owned cars use their saved paint. The Mikrotrans and patrol wagon have fixed doors.
   const trafficCar =
-    !vehicle && (type === "family-mpv" || type === "city-car" || type === "baja-ev")
-      ? CAR_BLUEPRINTS[type]
-      : null;
+    !vehicle && (type === "family-mpv" || type === "city-car") ? CAR_BLUEPRINTS[type] : null;
   const glbCar =
     type === "angkot"
       ? !vehicle
@@ -176,7 +174,7 @@ export function VehicleModel({
         (patrol ||
           trafficCar !== null ||
           // NPC traffic draws the same GLB as the garage car, not the old blueprint body.
-          (!vehicle && (type === "sedan" || type === "sport")) ||
+          (!vehicle && (type === "sedan" || type === "sport" || type === "baja-ev")) ||
           type === "cung-raptor" ||
           type === "cung-imperial" ||
           type === "cung-m4-csl" ||

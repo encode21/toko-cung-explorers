@@ -321,6 +321,7 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **25 Desember 2026** — Lalu lintas kota dan tol Bromo kini memakai mobil harian: mayoritas Mazda 3 (`baja-ev`) dengan cat beragam, lalu Innova, Wuling, angkot dan sedikit Civic. GT-R, Supra dan RX-7 hanya muncul lewat `rareCar` di [fleet.ts](../src/game/traffic/fleet.ts): sekitar 1 dari 50 mobil, berganti tiap jam menurut jam bersama. NSX dan Eclipse GSX sengaja tidak muncul. ID, rute, patroli dan batas server tetap. Uji: [city-fleet](../tests/city-fleet.test.mjs).
 - **25 Desember 2026** — Shader penyok disiapkan di latar (`compileAsync`), jadi bodi utuh tetap tampil beberapa frame sampai penyoknya siap. Gerak lambat 0,55 detik dan kamera benturan 1,5 detik. Uji: tests/vehicle-collision.test.mjs, tests/ride-camera.test.mjs dan `node scripts/check-crash-frame.mjs` (frame terlama di bawah 100 ms).
 - **24 Desember 2026** — Kendaraan ditahan dan efek Tertangkap tampil saat polisi menghampiri. Uji: tests/patrol.test.mjs dan tests/vehicle-scene-handoff.test.mjs.
 - **24 Desember 2026** — Menabrak mobil polisi kini berujung tilang; sebelumnya petugas hanya memberi peringatan. Uji: tests/vehicle-scene-handoff.test.mjs dan `WorldMobilityTest`.

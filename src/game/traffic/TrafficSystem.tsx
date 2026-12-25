@@ -6,7 +6,7 @@ import { renderedVehicles } from "../vehicles/runtime";
 import { PoliceCheckpoint } from "./PoliceScene";
 import { PatrolOfficers } from "./PoliceOfficers";
 import { CITY_ROUTES, isPatrol, nearCircuit } from "./city-routes";
-import { AMBIENT_FLEET } from "./fleet";
+import { AMBIENT_FLEET, rareCar } from "./fleet";
 import { repairVehicle, useDents } from "../vehicles/damage";
 import { StreetPolice } from "../npc/Passers";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
@@ -660,6 +660,14 @@ function VehicleController({
   );
 }
 
+/** Chosen once per visit, so a car never changes model in front of the player. */
+function CityCar(car: (typeof CITY_ROUTES)[number]["cars"][number] & { lane: TrafficLane }) {
+  const [rare] = useState(() =>
+    isPatrol(car.id) || car.variant === "angkot" ? undefined : rareCar(car.id, mobilityNow()),
+  );
+  return <VehicleController {...car} {...rare} />;
+}
+
 /** Only the host selects active circuits, including ones near a remote player. */
 function CityTraffic() {
   const [routes, setRoutes] = useState<typeof CITY_ROUTES>([]);
@@ -685,7 +693,7 @@ function CityTraffic() {
     if (next.length !== routes.length || next.some((r, i) => routes[i] !== r)) setRoutes(next);
   });
   return routes.flatMap(({ lane, cars }) =>
-    cars.map((car) => <VehicleController key={car.id} lane={lane} {...car} />),
+    cars.map((car) => <CityCar key={car.id} lane={lane} {...car} />),
   );
 }
 
