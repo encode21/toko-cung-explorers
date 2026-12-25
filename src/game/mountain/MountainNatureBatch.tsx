@@ -37,15 +37,28 @@ export function MountainNatureBatch({
   const [mesh, attachMesh] = useOwnedInstancedMesh();
   const nextCull = useRef(0);
   const localCamera = useMemo(() => new THREE.Vector3(), []);
-  const instances = useMemo(() => {
-    const object = new THREE.Object3D();
-    return items.map((item) => {
+  const source = useMemo(() => {
+    const object = new THREE.Object3D(),
+      color = new THREE.Color();
+    const matrices = new Float32Array(items.length * 16),
+      colors = new Float32Array(items.length * 3);
+    items.forEach((item, i) => {
       object.position.set(...item.p);
       object.scale.set(...item.s);
       object.rotation.set(item.rx ?? 0, item.ry ?? 0, item.rz ?? 0);
       object.updateMatrix();
-      return { matrix: object.matrix.clone(), color: new THREE.Color(item.color) };
+      object.matrix.toArray(matrices, i * 16);
+      color.set(item.color).toArray(colors, i * 3);
     });
+    const [x, , z] = items[0]?.p ?? [0, 0, 0];
+    return {
+      matrices,
+      colors,
+      /** Item drawn in each instance slot. */
+      shown: new Int32Array(items.length).fill(-1),
+      // Batches of the same items must switch together; other batches take another frame.
+      phase: 0.75 * (Math.abs(x * 0.37 + z * 0.11) % 1),
+    };
   }, [items]);
   const uniforms = useMemo(
     () => ({ time: { value: 0 }, strength: { value: 0 }, sky: { value: 1 } }),
@@ -99,41 +112,44 @@ export function MountainNatureBatch({
   }, [surface, geometry, wind, uniforms, leafMap, snow]);
   useEffect(() => () => material.dispose(), [material]);
   useLayoutEffect(() => {
-    const object = new THREE.Object3D(),
-      color = new THREE.Color();
-    items.forEach((p, i) => {
-      object.position.set(...p.p);
-      object.scale.set(...p.s);
-      object.rotation.set(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0);
-      object.updateMatrix();
-      mesh.current!.setMatrixAt(i, object.matrix);
-      mesh.current!.setColorAt(i, color.set(p.color));
-    });
-    mesh.current!.instanceMatrix.needsUpdate = true;
-    if (mesh.current!.instanceColor) mesh.current!.instanceColor.needsUpdate = true;
-    mesh.current!.computeBoundingSphere();
-  }, [items, mesh]);
+    const m = mesh.current!;
+    m.instanceMatrix.array.set(source.matrices);
+    m.instanceMatrix.needsUpdate = true;
+    m.instanceColor = new THREE.InstancedBufferAttribute(source.colors.slice(), 3);
+    m.computeBoundingSphere();
+    source.shown.fill(-1);
+    nextCull.current = 0;
+  }, [source, mesh, geometry, material]);
   useFrame(({ clock, camera }) => {
     if (distance && mesh.current && clock.elapsedTime >= nextCull.current) {
-      nextCull.current = clock.elapsedTime + 0.75;
-      const range = distance * (useRenderBudget.getState().tier === "LOW" ? 0.65 : 1);
-      mesh.current.worldToLocal(localCamera.copy(camera.position));
-      let visible = 0;
+      const { matrices, colors, shown, phase } = source;
+      nextCull.current = (Math.floor((clock.elapsedTime - phase) / 0.75) + 1) * 0.75 + phase;
+      const scale = useRenderBudget.getState().tier === "LOW" ? 0.65 : 1;
+      const m = mesh.current;
+      m.worldToLocal(localCamera.copy(camera.position));
+      let visible = 0,
+        changed = false;
       items.forEach((item, index) => {
         const separation = Math.hypot(item.p[0] - localCamera.x, item.p[2] - localCamera.z);
-        if (
-          separation > range ||
-          separation < minimumDistance * (useRenderBudget.getState().tier === "LOW" ? 0.65 : 1)
-        )
-          return;
-        mesh.current!.setMatrixAt(visible, instances[index]!.matrix);
-        mesh.current!.setColorAt(visible, instances[index]!.color);
+        if (separation > distance * scale || separation < minimumDistance * scale) return;
+        if (shown[visible] !== index) {
+          changed = true;
+          shown[visible] = index;
+          m.instanceMatrix.array.set(matrices.subarray(index * 16, index * 16 + 16), visible * 16);
+          m.instanceColor!.array.set(colors.subarray(index * 3, index * 3 + 3), visible * 3);
+        }
         visible++;
       });
-      mesh.current.count = visible;
-      mesh.current.instanceMatrix.needsUpdate = true;
-      if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
-      mesh.current.computeBoundingSphere();
+      // Sending every instance again on each pass caused a regular hitch on tablets.
+      if (changed || m.count !== visible) {
+        m.count = visible;
+        if (visible) m.computeBoundingSphere();
+        for (const buffer of [m.instanceMatrix, m.instanceColor!]) {
+          buffer.clearUpdateRanges();
+          buffer.addUpdateRange(0, visible * buffer.itemSize);
+          buffer.needsUpdate = true;
+        }
+      }
     }
     uniforms.sky.value = 1 - 0.77 * sceneLighting.street;
     uniforms.time.value = clock.elapsedTime;

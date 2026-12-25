@@ -156,6 +156,16 @@ try {
       }
     });
     const benchmark = process.env.LANDMARKS_BENCHMARK ? "&benchmark" : "";
+    if (benchmark)
+      await page.addInitScript(() => {
+        window.gpuBytes = 0;
+        const send = WebGL2RenderingContext.prototype.bufferSubData;
+        WebGL2RenderingContext.prototype.bufferSubData = function (...args) {
+          const [, , data, , length] = args;
+          window.gpuBytes += length ? length * data.BYTES_PER_ELEMENT : data.byteLength;
+          return send.apply(this, args);
+        };
+      });
     const flags = name === "gbk-flags" || name === "summit-flag" ? "&flags" : "";
     // The coast must render even if the yacht download is still pending.
     let yacht;
@@ -247,7 +257,20 @@ try {
     }
     if (/^(smg|monas|blokm|scbd|kuningan)-/.test(name))
       await page.waitForFunction(() => window.drawQA?.calls > 30);
-    if (benchmark) console.log(name, await page.evaluate(() => window.drawQA));
+    if (benchmark) {
+      // A still camera must not send the scenery to the GPU again. That was a regular tablet hitch.
+      const idleKB = await page.evaluate(async () => {
+        let most = 0;
+        for (let i = 0; i < 90; i++) {
+          window.gpuBytes = 0;
+          await new Promise(requestAnimationFrame);
+          most = Math.max(most, window.gpuBytes);
+        }
+        return Math.round(most / 1024);
+      });
+      console.log(name, { ...(await page.evaluate(() => window.drawQA)), idleKB });
+      assert(idleKB < 400, `${name}: ${idleKB} KB sent in one frame while standing still`);
+    }
     if (name === "yacht-shore") {
       await page.screenshot({ path: `${output}/${name}-before.png` });
       await page.waitForTimeout(1800);
