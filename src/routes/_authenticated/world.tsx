@@ -22,7 +22,9 @@ import { WorldLobby } from "@/ui/entry/WorldLobby";
 import { EntryTitleScreen } from "@/ui/entry/EntryTitleScreen";
 import { ActionButton } from "@/ui/adventure/ActionButton";
 import { trackFunnel } from "@/lib/funnel";
-import { uprightPhone } from "@/lib/landscape";
+import { inTurnedFrame, uprightPhone } from "@/lib/landscape";
+import { nativeShell } from "@/lib/push";
+import { TurnedWorld } from "@/ui/entry/TurnedWorld";
 import { useGameUi } from "@/state/game-ui-store";
 export const Route = createFileRoute("/_authenticated/world")({
   ssr: false,
@@ -33,8 +35,13 @@ export const Route = createFileRoute("/_authenticated/world")({
       path: "/world",
     }),
   }),
-  component: WorldPage,
+  component: WorldEntry,
 });
+/** Phones that open the world upright get it sideways, so nobody is stuck on a locked rotation. */
+function WorldEntry() {
+  const [turned] = useState(() => uprightPhone() && !inTurnedFrame() && !nativeShell());
+  return turned ? <TurnedWorld /> : <WorldPage />;
+}
 function WorldPage() {
   // Start the player avatar and city vehicle downloads during the lobby so they are cached when the world opens.
   useEffect(() => {

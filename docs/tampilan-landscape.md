@@ -10,6 +10,8 @@ Aturan ini berlaku untuk HUD, menu, panel, dialog, kontrol sentuh, kamera, dunia
 - Pastikan teks dan tombol berada di area aman layar, mudah dibaca, dan tidak saling menutupi. Untuk formulir, pastikan kolom aktif dan tombol aksi tetap terjangkau saat papan ketik terbuka.
 - Untuk perubahan kamera atau HUD, pastikan pemain bisa melihat objek utama dan arah gerak tanpa terhalang kontrol.
 
-Saat HP tegak, pertahankan petunjuk putar perangkat dari [LandscapeOrientationGuard](../src/ui/game-ui/LandscapeOrientationGuard.tsx) agar sesi permainan tetap tersambung. Pemeriksaan khusus portrait hanya diperlukan jika diminta secara eksplisit.
+`/world` yang dibuka saat HP tegak ditampilkan menyamping oleh [TurnedWorld](../src/ui/entry/TurnedWorld.tsx): game berjalan di iframe seukuran landscape, jadi media query, `vw`/`vh`, dan koordinat sentuh di dalamnya tetap landscape. Komponen game tidak perlu gaya portrait.
+
+Saat HP ditegakkan di tengah permainan landscape, pertahankan petunjuk putar perangkat dari [LandscapeOrientationGuard](../src/ui/game-ui/LandscapeOrientationGuard.tsx) agar sesi permainan tetap tersambung. Pemeriksaan khusus portrait hanya diperlukan jika diminta secara eksplisit.
 
 Ikuti [standar desain game](../style-game.md) untuk komponen, ukuran target sentuh, warna, dan tipografi.

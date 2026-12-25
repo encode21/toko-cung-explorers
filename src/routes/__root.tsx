@@ -14,6 +14,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAccount } from "../auth/useSession";
 import { StudioSplashContext, isStudioSplashRoute } from "../state/studio-splash";
 import { StudioSplash } from "../ui/entry/StudioSplash";
+import { inTurnedFrame } from "../lib/landscape";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -149,6 +150,13 @@ function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [splashDismissed, setSplashDismissed] = useState(() => !isStudioSplashRoute(pathname));
   const splashActive = !splashDismissed && isStudioSplashRoute(pathname);
+
+  // The page around the sideways frame shows the splash, and menu and account pages work upright.
+  useEffect(() => {
+    if (!inTurnedFrame()) return;
+    setSplashDismissed(true);
+    if (pathname !== "/world") window.parent.location.replace(window.location.href);
+  }, [pathname]);
 
   useEffect(() => {
     if (import.meta.env.DEV)

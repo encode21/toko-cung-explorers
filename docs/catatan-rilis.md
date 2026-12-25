@@ -2,6 +2,12 @@
 
 ## 25 Desember 2026
 
+### Main tanpa memutar layar
+
+- Game-Fix: World yang dibuka saat HP tegak kini langsung tampil menyamping, jadi bisa dimainkan walau rotasi layar terkunci.
+
+Miringkan HP ke kiri lalu main seperti biasa. Kalau rotasi layar aktif, tampilan ikut menyesuaikan dan permainan tidak terputus. Ini berlaku di browser HP, termasuk iPhone.
+
 ### Ikan baru di dermaga
 
 - Game-New: Sepuluh ikan baru bisa dipancing, dari Gupi Batik sampai Ikan Mas Keramat dan Raja Palung.

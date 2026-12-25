@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fullscreenLandscape } from "@/lib/landscape";
+import { fullscreenLandscape, inTurnedFrame, screenDocument } from "@/lib/landscape";
 import { GameButton } from "./GamePanel";
 
 /** Fullscreen and orientation lock are optional, and only requested from a click. */
@@ -7,19 +7,23 @@ export function FullscreenController() {
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
-    const update = () => setActive(!!document.fullscreenElement);
+    const page = screenDocument();
+    const update = () => setActive(!!page.fullscreenElement);
     update();
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
+    page.addEventListener("fullscreenchange", update);
+    return () => page.removeEventListener("fullscreenchange", update);
   }, []);
   const toggle = async () => {
     setMessage("");
     try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
+      const page = screenDocument();
+      if (page.fullscreenElement) {
+        await page.exitFullscreen();
         return;
       }
-      const root = document.querySelector<HTMLElement>(".world-viewport");
+      const root = inTurnedFrame()
+        ? page.documentElement
+        : document.querySelector<HTMLElement>(".world-viewport");
       if (!root?.requestFullscreen) {
         setMessage("Layar penuh tidak tersedia di browser ini. Kamu tetap bisa bermain landscape.");
         return;

@@ -1,0 +1,28 @@
+.turned-world {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+/* Phone turned by hand: a plain full-screen frame, whose HUD already clears the notch itself. */
+.turned-world iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* Upright, the phone's top is the game's left side, so the page keeps the frame clear of the notch. */
+@media (orientation: portrait) {
+  .turned-world iframe {
+    --turned-inset: env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px);
+    top: env(safe-area-inset-top, 0px);
+    left: 100%;
+    width: calc(100vh - (var(--turned-inset)));
+    width: calc(100dvh - (var(--turned-inset)));
+    height: 100vw;
+    transform: rotate(90deg);
+    transform-origin: 0 0;
+  }
+}

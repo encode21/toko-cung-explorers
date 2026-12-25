@@ -16,7 +16,7 @@ type FirebaseWebConfig = {
 };
 
 /** iOS app = Capacitor shell loading this site (native/ios); WKWebView has no Web Push, so APNs via FCM. */
-function nativeShell() {
+export function nativeShell() {
   return (
     typeof window !== "undefined" &&
     !!(
