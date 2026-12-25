@@ -14,8 +14,7 @@ import { carReflections, makeCar } from "./car";
 import { isVehicleMesh, makeRims } from "./rims";
 import { loadPart, useCachedPart } from "./use-wheel-setup";
 import {
-  CITY_VEHICLES,
-  LOBBY_VEHICLES,
+  finishWarm,
   useVehicleWarmup,
   vehicleCacheComplete,
   type WarmVehicle,
@@ -218,19 +217,6 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
       controller.abort();
     };
   }, [vehicles, cached]);
-  // A cached visit already preloads the next item in WarmLane. Avoid a second
-  // stream of GLB decodes competing with the first playable frames.
-  useEffect(() => {
-    if (!vehicles || ready || cached !== false) return;
-    let index = LOBBY_VEHICLES.length;
-    let frame = requestAnimationFrame(function preload() {
-      const asset = CITY_VEHICLES[index++];
-      if (!asset || isPart(asset)) return;
-      useGLTF.preload(asset.url, false);
-      frame = requestAnimationFrame(preload);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [vehicles, ready, cached]);
   // three.js drops a shader with its last material, so keep them while this canvas lives.
   const kept = useRef<(() => void)[]>([]);
   const keep = useCallback<Keep>((dispose) => kept.current.push(dispose), []);
@@ -259,21 +245,7 @@ function WarmLane({
   ahead: WarmVehicle | undefined;
   keep: Keep;
 }) {
-  const finish = useCallback(
-    (stalled = false) => {
-      // A late render and its timeout must only advance the lane once.
-      useVehicleWarmup.setState((s) => {
-        if (!s.pending.includes(next)) return s;
-        return {
-          pending: s.pending.filter((asset) => asset !== next),
-          // Optional body kits do not count towards the city entry progress.
-          done: next.bodyKit ? s.done : s.done + 1,
-          stalled: s.stalled || stalled,
-        };
-      });
-    },
-    [next],
-  );
+  const finish = useCallback((stalled = false) => finishWarm(next, stalled), [next]);
   useEffect(() => {
     if (ahead) {
       if (isPart(ahead)) void loadPart(ahead.url);

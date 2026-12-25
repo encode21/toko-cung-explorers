@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { EXPLORER_URL } from "@/game/avatar/explorer-rig";
-import { CITY_VEHICLES, LOBBY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
+import { LOBBY_VEHICLES, useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { GameCanvas } from "@/game/engine/GameCanvas";
 import { GameUi } from "@/ui/GameUi";
 import { TravelLoader } from "@/ui/hud/TravelLoader";
@@ -186,7 +186,7 @@ function WorldPage() {
                     : lease.channel.startsWith("DNG-")
                       ? "Memasuki Principal Dungeon…"
                       : warming
-                        ? `Menyiapkan kendaraan ${warmed}/${CITY_VEHICLES.length}…`
+                        ? `Menyiapkan kendaraan ${warmed}/${LOBBY_VEHICLES.length}…`
                         : "Memuat dunia…"
                 }
                 error={connectionError}
@@ -197,10 +197,10 @@ function WorldPage() {
                     role="progressbar"
                     aria-label="Menyiapkan kendaraan"
                     aria-valuemin={0}
-                    aria-valuemax={CITY_VEHICLES.length}
+                    aria-valuemax={LOBBY_VEHICLES.length}
                     aria-valuenow={warmed}
                   >
-                    <span style={{ width: `${(warmed / CITY_VEHICLES.length) * 100}%` }} />
+                    <span style={{ width: `${(warmed / LOBBY_VEHICLES.length) * 100}%` }} />
                   </div>
                 )}
                 {(slow || connectionError) && (

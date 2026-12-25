@@ -103,7 +103,14 @@ try {
         return qa.canEnter();
       });
       assert.equal(coldEntry, false, "a cold entry must wait for vehicles");
+      await page.waitForFunction(() => window.warmupQA.canEnter(), null, { timeout: 60000 });
+      const early = await page.evaluate(() => {
+        window.warmupQA.gaps.length = 0;
+        return window.warmupQA.warm.getState().done;
+      });
+      assert(early < 10, `a first visit waited for ${early} vehicles`);
       await page.waitForFunction(() => window.warmupQA.ready(), null, { timeout: 60000 });
+      console.log(device, "first visit background ms", (await stats(page)).worstMs);
       assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().stalled), false);
       const urls = await page.evaluate(() => window.warmupQA.urls);
       assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().done), urls.length);

@@ -3,8 +3,10 @@ import test from "node:test";
 import { CAR_ASSETS, ENGKEL_BAK, carPath } from "../src/game/assets/cars/car.ts";
 import {
   CITY_VEHICLES,
+  LOBBY_VEHICLES,
   canEnterVehicleScene,
   cityVehiclesWarm,
+  finishWarm,
   useVehicleWarmup,
   vehicleAssets,
   vehicleCacheComplete,
@@ -37,8 +39,23 @@ test("only a complete cache of the current GLB versions permits early entry", as
   missing = urls.at(-1);
   useVehicleWarmup.setState({ cached: await vehicleCacheComplete(signal) });
   assert.equal(canEnterVehicleScene(), false);
-  useVehicleWarmup.setState({ done: urls.length });
+});
+
+test("a first visit enters after the lobby cars and warms the rest behind play", (t) => {
+  t.after(() => useVehicleWarmup.setState(useVehicleWarmup.getInitialState()));
+  useVehicleWarmup.setState({ scene: true, cached: false });
+  assert.deepEqual(CITY_VEHICLES.slice(0, LOBBY_VEHICLES.length), LOBBY_VEHICLES);
+  for (const asset of CITY_VEHICLES.slice(0, LOBBY_VEHICLES.length)) {
+    assert.equal(canEnterVehicleScene(), false);
+    finishWarm(asset);
+    finishWarm(asset);
+  }
+  const { cached, done, pending } = useVehicleWarmup.getState();
   assert.equal(canEnterVehicleScene(), true);
+  assert.equal(cityVehiclesWarm(), false);
+  assert.equal(cached, true);
+  assert.equal(done, LOBBY_VEHICLES.length);
+  assert.equal(pending.length, CITY_VEHICLES.length - LOBBY_VEHICLES.length);
 });
 
 test("browsers rejecting cache-only reads fall back to normal loading", async (t) => {

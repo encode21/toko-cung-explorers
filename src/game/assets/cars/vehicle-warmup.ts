@@ -75,6 +75,7 @@ export async function vehicleCacheComplete(signal: AbortSignal) {
 
 export const useVehicleWarmup = create(() => ({
   scene: false,
+  /** False while entry waits. True warms the queue behind play: cached files, or the lobby cars are done. */
   cached: null as boolean | null,
   done: 0,
   stalled: false,
@@ -85,8 +86,24 @@ export const useVehicleWarmup = create(() => ({
 export const cityVehiclesWarm = () => useVehicleWarmup.getState().done >= CITY_VEHICLES.length;
 
 export function canEnterVehicleScene() {
-  const { cached, stalled } = useVehicleWarmup.getState();
-  return cached || stalled || cityVehiclesWarm();
+  const { cached, stalled, done } = useVehicleWarmup.getState();
+  return cached || stalled || done >= LOBBY_VEHICLES.length;
+}
+
+/** Drop a finished asset from the queue; the last lobby car moves the rest behind play. */
+export function finishWarm(asset: WarmVehicle, stalled = false) {
+  // A late render and its timeout must only advance the lane once.
+  useVehicleWarmup.setState((s) => {
+    if (!s.pending.includes(asset)) return s;
+    // Optional body kits do not count towards the city entry progress.
+    const done = asset.bodyKit ? s.done : s.done + 1;
+    return {
+      pending: s.pending.filter((a) => a !== asset),
+      done,
+      cached: s.cached || done >= LOBBY_VEHICLES.length,
+      stalled: s.stalled || stalled,
+    };
+  });
 }
 
 /** Keep the current upload, then prepare the summoned body and its fitted wheels first. */

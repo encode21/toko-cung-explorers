@@ -8,6 +8,10 @@
 
 Miringkan HP ke kiri lalu main seperti biasa. Kalau rotasi layar aktif, tampilan ikut menyesuaikan dan permainan tidak terputus. Ini berlaku di browser HP, termasuk iPhone.
 
+### Masuk kota lebih cepat
+
+- Game-Fix: Pemain yang baru pertama kali membuka World kini masuk kota jauh lebih cepat, karena kendaraan lain disiapkan sambil bermain.
+
 ### Ikan baru di dermaga
 
 - Game-New: Sepuluh ikan baru bisa dipancing, dari Gupi Batik sampai Ikan Mas Keramat dan Raja Palung.
