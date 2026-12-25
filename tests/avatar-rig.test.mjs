@@ -5,6 +5,9 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { createAvatarSource, AVATAR_ANIMATIONS } from "../src/game/avatar/avatar-source.ts";
+import { createEmoteClips } from "../src/game/avatar/emote-clips.ts";
+import { createRideClips } from "../src/game/avatar/ride-clips.ts";
+import { createSocialClips } from "../src/game/avatar/social-clips.ts";
 
 const source = createAvatarSource();
 const bytes = await readFile(
@@ -59,9 +62,16 @@ for (const [label, asset] of [
     assert.ok(Math.abs(soles.geometry.boundingBox.min.y) < 1e-6);
   });
   test(`${label}: complete clips animate every joint without invalid transforms`, () => {
+    // BaseAvatarV2 builds these clips at runtime, so the shipped file may omit them.
+    const runtime = [
+      ...createEmoteClips(),
+      ...createRideClips(asset.animations.find((c) => c.name === "Sit")),
+      ...createSocialClips(),
+    ].map((c) => c.name);
+    const authored = asset.animations.map((c) => c.name);
     assert.deepEqual(
-      asset.animations.map((c) => c.name),
-      [...AVATAR_ANIMATIONS],
+      AVATAR_ANIMATIONS.filter((name) => authored.includes(name) || !runtime.includes(name)),
+      authored,
     );
     for (const clip of asset.animations) {
       const instance = clone(asset.scene),

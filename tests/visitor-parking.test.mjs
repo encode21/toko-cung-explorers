@@ -24,6 +24,8 @@ import {
 import { TREE_SPOTS } from "../src/game/world/street-props.ts";
 import { BRT_STOPS } from "../src/game/world/transjakarta.ts";
 
+// Cars drive through the toll gate, so these pins have no parking lot.
+const TOLL_GATES = ["venue-bromo", "venue-airport"];
 const start = { x: 0, z: 15.2, yaw: Math.PI / 2 };
 
 test("visitor bays have road access and leave buildings, sidewalks and one another clear", () => {
@@ -55,7 +57,14 @@ test("visitor bays have road access and leave buildings, sidewalks and one anoth
 });
 
 test("city destinations have parking and a parked car does not get sent around the block", () => {
-  const ids = [...EXPANSION_DESTINATIONS, ...BRT_STOPS].map((p) => p.id);
+  const places = EXPANSION_DESTINATIONS.filter((p) => !TOLL_GATES.includes(p.id));
+  const ids = [...places, ...BRT_STOPS].map((p) => p.id);
+  for (const id of TOLL_GATES) {
+    const [x, , z] = EXPANSION_DESTINATIONS.find((p) => p.id === id).position;
+    assert.equal(parkingFor(id, start), undefined, id);
+    const end = parkingRoute(start, { x, z }, id).at(-1);
+    assert.ok(end && Math.hypot(end.x - x, end.z - z) < 12, `${id}: route reaches the gate`);
+  }
   for (const id of [
     ...ids,
     "venue-helicopter",
@@ -80,7 +89,7 @@ test("city destinations have parking and a parked car does not get sent around t
   for (const {
     id,
     position: [x, , z],
-  } of EXPANSION_DESTINATIONS) {
+  } of places) {
     const { bounds } = parkingFor(id, { x, z });
     const parked = { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 };
     assert.deepEqual(parkingRoute(parked, { x, z }, id), [], id);

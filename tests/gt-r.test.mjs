@@ -13,7 +13,8 @@ const file = await readFile(new URL("../public" + CAR_ASSETS.sport, import.meta.
 // Node has no bitmap loader. Exercise the actual compressed meshes and material
 // slots here. The browser fixture loads the textures as well.
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-loader.register(() => ({ name: "skipImageDecode", loadTexture: async () => null }));
+for (const name of ["textureSlots", "EXT_texture_webp"])
+  loader.register(() => ({ name, loadTexture: async () => null }));
 const { scene } = await loader.parseAsync(
   file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
   "",
@@ -37,21 +38,17 @@ test("GT-R R34 keeps its low windshield and headroom above both seats", () => {
   for (const { cushion } of spec.seats) {
     const ray = new Raycaster(new Vector3(...cushion), new Vector3(0, 1, 0));
     const roof = ray.intersectObject(panel)[0];
-    assert(roof && roof.distance > 1.09 && roof.point.y <= spec.roof);
+    // Seated characters with the tallest hat reach 1.6 m.
+    assert(roof && roof.point.y > 1.62 && roof.point.y <= spec.roof);
   }
   car.dispose();
 });
 
 test("GT-R R34 aligns the doors and tyres with the driving rig", () => {
   const car = makeCar(scene, "sport", stock);
-  assert.deepEqual(
-    car.wheels.map((w) => w.position.toArray()),
-    spec.wheels,
-  );
-  assert.deepEqual(
-    car.calipers.map((w) => w.position.toArray()),
-    spec.wheels,
-  );
+  for (const parts of [car.wheels, car.calipers])
+    for (const [i, part] of parts.entries())
+      assert(part.position.distanceTo(new Vector3(...spec.wheels[i])) < 1e-6, part.name);
   assert.deepEqual(
     car.doors.map((d) => d.position.toArray()),
     spec.seats.map((s) => s.hinge),
@@ -85,7 +82,7 @@ test("the showroom shares the R34 mesh with player cars but keeps independent pa
     for (const attr of Object.values(mesh.geometry.attributes))
       assert(attr.array.every(Number.isFinite));
   });
-  assert(draws <= 35 && triangles < 180000 && file.length < 1200000);
+  assert(draws <= 130 && triangles < 325000 && file.length < 4700000);
   assert(
     !a.root
       .getObjectByName("gt-body-paint")

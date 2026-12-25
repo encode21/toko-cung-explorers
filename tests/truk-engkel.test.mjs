@@ -7,7 +7,8 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { CAR_ASSETS, ENGKEL_BAK, makeCar } from "../src/game/assets/cars/car.ts";
 import { showroomVehicles } from "../src/game/showroom/catalog.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
-import { engkelStock, isWoodenTruck } from "../src/game/vehicles/engkel.ts";
+import { dealerSlot } from "../src/game/delivery/model.ts";
+import { engkelStock, isWoodenTruck, truckThumbnail } from "../src/game/vehicles/engkel.ts";
 const spec = VEHICLE_DEFINITIONS.truck;
 const bounds = (o) => new Box3().setFromObject(o, true);
 const close = (a, b, e = 0.002) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
@@ -73,39 +74,18 @@ for (const [variant, path] of [
       lamps.rear.dispose();
     });
 }
-test("dealership truck variants use distinct models and thumbnails and retain server offers", () => {
-  const dealerCatalog = ["engkel_bak", "engkel_box"].map((id, i) => ({
-    id,
-    category: "engkel",
-    slotType: "truk",
-    price: 1000 + i,
-    capacity: 15 + i * 5,
-    minLevel: 5,
-  }));
-  const quote = { garasi: { owned: [] }, catalog: { car: [] } };
-  const warung = {
-    warung: { level: 6 },
-    delivery: { dealerCatalog, vehicles: [{ type: "truk", ownership: "rented", id: 12 }] },
-  };
-  const trucks = showroomVehicles(quote, null, warung).filter((v) => v.model === "truck");
-  assert.deepEqual(
-    trucks.map((v) => v.id),
-    ["niaga:engkel_bak", "niaga:engkel_box"],
-  );
-  assert.deepEqual(
-    trucks.map((v) => v.item.price),
-    [1000, 1001],
-  );
-  assert.deepEqual(
-    trucks.map((v) => v.slot),
-    [12, 12],
-  );
-  assert.deepEqual(
-    trucks.map((v) => isWoodenTruck(v.model, v.color)),
-    [true, false],
-  );
+test("dealership trucks are sold at Cung Niaga with distinct models and thumbnails", () => {
+  const offers = showroomVehicles({ garasi: { owned: [] }, catalog: { car: [] } }, null);
+  assert(!offers.some((v) => v.model === "truck"), "Cung Motor sells no trucks");
+  const box = { id: "engkel_box", slotType: "truk" };
+  const rented = { type: "truk", ownership: "rented", id: 12 };
+  const owned = { type: "truk", ownership: "owned", variant: "engkel_box", id: 13 };
+  assert.equal(dealerSlot(box, [owned, rented]).id, 12);
+  assert.equal(dealerSlot(box, [owned]), null);
+  assert.equal(dealerSlot({ ...box, id: "engkel_bak" }, [owned]).id, 13);
+  assert.equal(dealerSlot(box, [{ ...rented, status: "BUSY" }]), null);
   assert.equal(engkelStock("niaga:engkel_bak"), engkelStock("engkel_bak"));
-  assert(isWoodenTruck("truck", "#d6c471"));
-  assert(!isWoodenTruck("truck", "#c4c7bf"));
-  assert.notEqual(trucks[0].image, trucks[1].image);
+  assert(isWoodenTruck("truck", engkelStock("engkel_bak")));
+  assert(!isWoodenTruck("truck", engkelStock("engkel_box")));
+  assert.notEqual(truckThumbnail("engkel_bak"), truckThumbnail("engkel_box"));
 });
