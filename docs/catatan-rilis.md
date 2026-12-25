@@ -2,10 +2,20 @@
 
 ## 25 Desember 2026
 
+### Ikan baru di dermaga
+
+- Game-New: Sepuluh ikan baru bisa dipancing, dari Gupi Batik sampai Ikan Mas Keramat dan Raja Palung.
+- Game-Fix: Ikan Rare, Epic, dan Legendary kini lebih sering muncul, sehingga tangkapan tidak lagi didominasi Wader dan Nila.
+
+Dengan pancing awal, peluang ikan Rare naik dari 10% menjadi 20%, Epic dari 4% menjadi 11%, dan Legendary dari 1% menjadi 4%. Pancing dari kios tetap menambah peluang ikan Rare, sampai 32% dengan Pancing Surya.
+
+Ikan baru: Gupi Batik dan Maskoki Merah (Uncommon), Cupang Merak, Diskus Jingga, dan Lele Ekor Merah (Rare), Arwana Super Red, Tuna Sirip Kuning, dan Todak Perak (Epic), serta Ikan Mas Keramat dan Raja Palung (Legendary). Semuanya bisa dipamerkan, difavoritkan, dan dijual seperti ikan lain.
+
 ### Kawasan permukiman
 
 - Game-New: Pohon, taman, dan plaza berbangku mengisi lahan kosong di Menteng, Tebet, Cawang, Kemang, Ragunan, Mampang, Bangka, dan Benhil.
 - Game-New: Ruko punya toren air, atap yang lebih lengkap, serta jendela teralis di dinding samping.
+- Game-New: Ruko kini beragam: deretan toko sempit beda warna dan tinggi, balkon, teras atas, atap genteng, serta fasad modern.
 
 ### Cerita dari warga
 
@@ -217,7 +227,7 @@ Ketuk kapsul tugas di kanan atas, lalu pilih Lacak atau Batalkan. Membatalkan me
 - Game-New: Paket antar bisa dimuat ke Viar, pikap, atau truk dari Cung Niaga; parkir dekat warung lalu ketuk Muat.
 - Game-New: Muatan kini terlihat, misalnya 4/5 dus. Muat, turunkan, atau antar bolak-balik sesukamu.
 - Game-New: Pesanan yang belum berangkat bisa ditolak; stoknya kembali ke warung.
-- Game-Fix: Panah antar tetap menuntun saat paket dan pelanggan beda tempat, lewat halte atau Gerbang Kampung.  
+- Game-Fix: Panah antar tetap menuntun saat paket dan pelanggan beda tempat, lewat halte atau Gerbang Kampung.
 - Game-New: Antar sendiri bisa dibatalkan; paket kembali siap kirim dan kendaraan bebas lagi.
 - Game-New: Paket kini bisa diserahkan dengan F di depan rumah pelanggan.
 - Game-Fix: Panah antar kini menunjuk ke paket dulu, baru ke rumah pelanggan.

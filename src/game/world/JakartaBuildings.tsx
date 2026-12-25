@@ -171,6 +171,18 @@ const GROUND_Y = -0.04;
 const TILE = 128;
 const ROOF_TILES = ["#a75e42", "#974634", "#68737a", "#b66b4e"];
 const PORCH_COLORS = ["#477376", "#945039", "#627658", "#40576a", "#c28a44"];
+/** Sun-faded house paint, so a shop row reads as many owners instead of one developer. */
+const PAINT = [
+  "#e8dabf",
+  "#b7d0c5",
+  "#f1d59f",
+  "#e4b798",
+  "#c4d3dd",
+  "#f6efe0",
+  "#e8c4b8",
+  "#c0caa8",
+  "#d8a48e",
+];
 const YAW = { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 };
 const shells: OutdoorPart[] = [];
 const shrubs: OutdoorPart[] = [];
@@ -178,7 +190,9 @@ const shrubs: OutdoorPart[] = [];
 const forecourts: OutdoorPart[] = [];
 /** Lobby and shop light that falls on those forecourts at night. */
 const spill: OutdoorPart[] = [];
-const houses = JAKARTA_BLOCKS.filter((b) => b.residential);
+/** Tiled roofs: hipped on homes and detached shops, gabled on narrow shop units. */
+const hips: OutdoorPart[] = [];
+const gables: OutdoorPart[] = [];
 const details = new Map<
   string,
   { x: number; z: number; parts: OutdoorPart[]; signs: OutdoorPart[]; names: OutdoorPart[] }
@@ -223,11 +237,14 @@ for (const b of JAKARTA_BLOCKS) {
     ry,
     color,
   });
-  shells.push(box(0, GROUND_Y + b.h / 2, 0, w, b.h, d, b.color));
+  const shop = b.kind === "ruko" && !b.residential;
+  if (!shop) shells.push(box(0, GROUND_Y + b.h / 2, 0, w, b.h, d, b.color));
   const f = d / 2;
   parts.push(box(0, 0, f + 0.7, w, 0.12, 1.5, "#adaea6"));
   if (b.residential) {
     const accent = PORCH_COLORS[seed % PORCH_COLORS.length]!;
+    const rise = Math.min(w, d) * 0.23;
+    hips.push(box(0, b.h + rise / 2, 0, w + 0.8, rise, d + 0.8, ROOF_TILES[hips.length % 4]!));
     const side = seed % 2 ? 1 : -1;
     const porch = seed % 3;
     const span = w * (porch === 0 ? 0.38 : 0.85);
@@ -265,36 +282,118 @@ for (const b of JAKARTA_BLOCKS) {
       parts.push(box(u, 0.25, v, 0.46, 0.39, 0.46, i % 2 ? "#b86340" : "#595853"));
       shrubs.push(box(u, 0.4 + rise / 2, v, 0.71, rise, 0.68, i % 2 ? "#709545" : "#417857"));
     }
-  } else if (b.kind === "ruko") {
-    const color = STORES[signs.length % STORES.length]![1];
-    parts.push(
-      box(0, 1.36, f + 0.04, w * 0.91, 2.6, 0.12, "#324c54"),
-      box(w * 0.26, 1.24, f + 0.13, 1.52, 2.38, 0.1, "#638188"),
-      box(-w * 0.13, 1.36, f + 0.13, 0.14, 2.6, 0.1, trim),
-      box(-w * 0.13, 0.43, f + 0.12, w * 0.66, 0.73, 0.2, trim),
-      box(w * 0.26 - 0.56, 1.15, f + 0.19, 0.08, 0.58, 0.08, trim),
-      box(0, 2.78, f + 0.65, w * 0.98, 0.26, 1.38, color),
-      box(0, 2.94, f + 1.27, w * 0.98, 0.08, 0.14, trim),
-      box(0, h, 0, w + 0.35, 0.3, d + 0.35, trim),
-      box(w * 0.22, h + 0.55, -d * 0.15, 1.8, 0.95, 2, "#849192"),
-      box(0, h + 0.17, 0, w - 0.35, 0.04, d - 0.35, seed % 3 ? "#8b8578" : "#7b7f7c"),
-    );
-    // A stair head and a water tank on its stand, as on every Jakarta shophouse.
-    if (seed % 4) {
-      const side = seed % 2 ? 1 : -1;
-      const tank = seed % 5 < 3 ? "#d9772b" : "#3f7fae";
-      const u = side * w * 0.28,
-        v = d * 0.2;
+  } else if (shop) {
+    // Wide lots split into narrow shops of different owners. All stay inside the lot's collider.
+    const units = seed % 5 < 3 && w > 12.5 ? (w > 17 ? 3 : 2) : 1;
+    const uw = w / units;
+    for (let i = 0; i < units; i++) {
+      const pick = seed + i * 5;
+      const c = (i - (units - 1) / 2) * uw;
+      const color = STORES[signs.length % STORES.length]![1];
+      const wall = PAINT[pick % PAINT.length]!;
+      const tall = Math.max(6.4, b.h * (units > 1 ? [1, 0.84, 0.92][pick % 3]! : 1));
+      const top = tall + GROUND_Y;
+      const form = (["flat", "terrace", "tiled", "screen", "tiled"] as const)[(pick >> 1) % 5]!;
+      const terrace = form === "terrace" && tall > 9.5;
+      // The top floor of a terrace steps back 3 m; its shell reaches the ground inside the lower one.
+      const back = terrace ? 3 : 0;
+      const roofD = d - back,
+        roofV = -back / 2;
+      const lower = tall - 3.6;
+      const eave = units > 1 ? 0 : 0.35;
+      shells.push(box(c, GROUND_Y + tall / 2, roofV, uw, tall, roofD, wall));
       parts.push(
-        box(u, h + 0.75, v, 1.35, 1.2, 1.35, "#6d6a63"),
-        box(u, h + 2, v, 1.5, 1.35, 1.05, tank),
-        box(u, h + 2, v, 1.05, 1.35, 1.5, tank),
-        box(u, h + 2.78, v, 0.85, 0.22, 0.85, tank),
-        box(-side * w * 0.2, h + 1.25, d * 0.24, 2.4, 2.1, 2, trim),
-        box(-side * w * 0.2, h + 2.36, d * 0.24, 2.8, 0.14, 2.4, color),
+        box(c, 1.36, f + 0.04, uw * 0.91, 2.6, 0.12, "#324c54"),
+        box(c + uw * 0.26, 1.24, f + 0.13, 1.52, 2.38, 0.1, "#638188"),
+        box(c - uw * 0.13, 1.36, f + 0.13, 0.14, 2.6, 0.1, trim),
+        box(c - uw * 0.13, 0.43, f + 0.12, uw * 0.66, 0.73, 0.2, trim),
+        box(c + uw * 0.26 - 0.56, 1.15, f + 0.19, 0.08, 0.58, 0.08, trim),
+        box(c, 2.78, f + 0.65, uw * 0.98, 0.26, 1.38, color),
+        box(c, 2.94, f + 1.27, uw * 0.98, 0.08, 0.14, trim),
       );
+      signs.push(box(c, 3.4, f + 0.05, Math.min(uw * 0.84, 8), 0.92, 0.12, "#ffffff"));
+      if (form === "tiled") {
+        const tile = ROOF_TILES[pick % ROOF_TILES.length]!;
+        if (units === 1) {
+          const rise = Math.min(w, d) * 0.23;
+          hips.push(box(0, tall + rise / 2, 0, w + 0.9, rise, d + 0.9, tile));
+        } else {
+          // The wall-coloured core shows as the gable end under the tiles.
+          const rise = uw * 0.36;
+          gables.push(
+            box(c, top + rise / 2, 0, uw + 0.3, rise, d + 0.5, tile),
+            box(c, top + rise / 2 - 0.16, 0, uw, rise, d + 0.62, wall),
+          );
+        }
+      } else {
+        parts.push(
+          box(c, top, roofV, uw + eave, 0.3, roofD + 0.35, trim),
+          box(
+            c,
+            top + 0.17,
+            roofV,
+            uw - 0.35,
+            0.04,
+            roofD - 0.35,
+            pick % 3 ? "#8b8578" : "#7b7f7c",
+          ),
+        );
+        // A stair head and a water tank on its stand, as on every Jakarta shophouse.
+        const side = pick % 2 ? 1 : -1;
+        const tank = pick % 5 < 3 ? "#d9772b" : "#3f7fae";
+        const u = c + side * uw * 0.26,
+          v = roofV + roofD * 0.2;
+        parts.push(
+          box(u, top + 0.75, v, 1.35, 1.2, 1.35, "#6d6a63"),
+          box(u, top + 2, v, 1.5, 1.35, 1.05, tank),
+          box(u, top + 2, v, 1.05, 1.35, 1.5, tank),
+          box(u, top + 2.78, v, 0.85, 0.22, 0.85, tank),
+          box(c - side * uw * 0.2, top + 1.25, v, 2.1, 2.1, 2, trim),
+          box(c - side * uw * 0.2, top + 2.36, v, 2.5, 0.14, 2.4, color),
+        );
+      }
+      if (terrace) {
+        shells.push(box(c, GROUND_Y + lower / 2, 0, uw, lower, d, wall));
+        parts.push(
+          box(c, lower + 0.42, f - 0.1, uw, 0.95, 0.2, trim),
+          box(c, lower + 0.95, f - 0.1, uw, 0.1, 0.34, color),
+          box(c, lower + 2.5, f - 2, uw * 0.8, 0.14, 2, color),
+        );
+        for (const k of [-0.3, 0, 0.3])
+          shrubs.push(
+            box(c + k * uw, lower + 0.55, f - 0.65, 1.1, 0.9, 0.8, k ? "#5f8d4c" : "#709545"),
+          );
+      } else if (form === "screen") {
+        // A flat front that climbs past the roof, with slim fins across the windows.
+        parts.push(box(c, top + 0.35, f + 0.2, uw * 0.94, 1.9, 0.36, color));
+        for (let k = 0; k < 5; k++)
+          parts.push(
+            box(
+              c + (k / 4 - 0.5) * uw * 0.86,
+              (top + 3.6) / 2,
+              f + 0.2,
+              0.14,
+              top - 4.4,
+              0.4,
+              trim,
+            ),
+          );
+      } else if (tall > 9.5) {
+        // One balcony per shop, on the floor line that the facade shader uses.
+        const floors = Math.max(1, Math.floor((tall - 3.5) / 3.6 + 0.5));
+        const y = 3.5 + (tall - 3.5) / floors + GROUND_Y;
+        const wide = uw * 0.84;
+        parts.push(
+          box(c, y, f + 0.55, wide, 0.18, 1.1, trim),
+          box(c, y + 0.98, f + 1.05, wide, 0.08, 0.08, color),
+          box(c - wide / 2, y + 0.55, f + 0.55, 0.08, 0.94, 1.06, color),
+          box(c + wide / 2, y + 0.55, f + 0.55, 0.08, 0.94, 1.06, color),
+        );
+        for (let k = 1; k < 8; k++)
+          parts.push(box(c + (k / 8 - 0.5) * wide, y + 0.53, f + 1.05, 0.05, 0.88, 0.05, color));
+        parts.push(box(c + wide * 0.3, y + 0.45, f + 0.25, 0.85, 0.6, 0.4, "#dfe3e2"));
+      }
     }
-    signs.push(box(0, 3.4, f + 0.05, Math.min(w * 0.84, 8), 0.92, 0.12, "#ffffff"));
   } else {
     const accent = seed % 3 ? "#455e6c" : "#ae8b61";
     const lobby = h > 30 ? 4 : 3;
@@ -442,31 +541,11 @@ for (const b of JAKARTA_BLOCKS) {
 
 const roof = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4);
 const tileMaterial = snowTop(new THREE.MeshStandardMaterial({ flatShading: true }));
-function LimasanRoofs() {
-  const [ref, attach] = useOwnedInstancedMesh();
-  useLayoutEffect(() => {
-    const mesh = ref.current!,
-      matrix = new THREE.Matrix4(),
-      color = new THREE.Color();
-    houses.forEach((b, i) => {
-      const rise = Math.min(b.w, b.d) * 0.23;
-      matrix.makeScale(b.w + 0.8, rise, b.d + 0.8).setPosition(b.x, b.h + rise / 2, b.z);
-      mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, color.set(ROOF_TILES[i % ROOF_TILES.length]!));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [ref]);
-  return (
-    <instancedMesh
-      ref={attach}
-      args={[roof, tileMaterial, houses.length]}
-      castShadow
-      dispose={null}
-    />
-  );
-}
+/** A box pinched to a ridge along its depth. */
+const gable = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+for (let i = 0; i < gable.attributes["position"]!.count; i++)
+  if (gable.attributes["position"]!.getY(i) > 0) gable.attributes["position"]!.setX(i, 0);
+gable.computeVertexNormals();
 
 export function JakartaBuildings() {
   const board = useMemo(() => signMaterial(STORES), []);
@@ -490,7 +569,8 @@ export function JakartaBuildings() {
       <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
       <CulledOutdoorBatch items={forecourts} shadows={false} />
       <LampGlow heads={[]} pools={spill} />
-      <LimasanRoofs />
+      <OutdoorBatch items={hips} geometry={roof} material={tileMaterial} />
+      <OutdoorBatch items={gables} geometry={gable} material={tileMaterial} />
       <Shrubs items={shrubs} snow />
       {[...details].map(([key, tile]) => (
         <BuildingDetail key={key} x={tile.x} z={tile.z} radius={TILE * Math.SQRT1_2}>

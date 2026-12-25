@@ -13,8 +13,9 @@ import { LRT_SEATS, lrtPlace } from "./lrt-riders";
 import { contains, rect } from "./outdoor-layout";
 
 type V3 = [number, number, number];
+// Tiled roofs and tanks rise up to 5 m over a block.
 const clear = ([x, y, z]: V3) =>
-  !JAKARTA_BLOCKS.some((b) => y < b.h + 2 && contains(rect(b.x, b.z, b.w, b.d), { x, z }, -2.5));
+  !JAKARTA_BLOCKS.some((b) => y < b.h + 5 && contains(rect(b.x, b.z, b.w, b.d), { x, z }, -2.5));
 
 type Shot = { kind: string; eye?: V3; until: number };
 const SHOTS = ["side", "chase", "aerial", "front", "side-far"] as const;
