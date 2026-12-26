@@ -1,5 +1,4 @@
 import type { AssetPart } from "@/game/assets/parts";
-import { bedParts } from "./bed-parts";
 import { bathroomParts } from "./bath-parts";
 import { applianceParts } from "./kitchen-appliances";
 import { kitchenParts } from "./kitchen-parts";
@@ -414,7 +413,6 @@ const painting = [
 ];
 
 export const decorParts: Readonly<Record<string, AssetPart[]>> = {
-  ...bedParts,
   ...seatingParts,
   ...tableParts,
   ...kitchenParts,

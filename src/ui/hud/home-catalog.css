@@ -292,6 +292,7 @@
 }
 .house-groups button {
   flex: 1 0 auto;
+  min-height: 44px;
   flex-direction: column;
   gap: 2px;
   font-size: clamp(9.5px, 2.5cqw, 12px);
@@ -371,6 +372,15 @@
   }
   .house-price svg {
     width: 1.26em;
+  }
+}
+@container (max-width: 440px) {
+  .house-categories {
+    padding-inline: 1%;
+    gap: 0;
+  }
+  .house-categories button {
+    padding-inline: 3px;
   }
 }
 @media (max-height: 540px) {

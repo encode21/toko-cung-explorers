@@ -2,6 +2,18 @@
 
 ## 26 Desember 2026
 
+### Perabot Pet
+
+- Game-New: Toko Perabot kini punya 10 ranjang pet, 10 bak mandi pet, dan 12 pagar kandang pet.
+
+Buka Atur Rumah → Toko Perabot → Pet. Pilih ukuran pagar, lalu letakkan ranjang atau bak mandi pet di dalamnya. Kamu bisa mengatur posisi tiap barang sebelum membelinya dengan uang game.
+
+### Tampilan ranjang di rumah
+
+- Game-Fix: Bentuk 34 ranjang kini lebih detail, termasuk lipatan selimut, tirai kanopi, dan lengkungan rotan.
+
+Lihat modelnya di Toko Perabot → Perabot → Ranjang. Ranjang yang sudah kamu pasang ikut berubah tampilannya tanpa perlu dibeli lagi.
+
 ### Dari rumah ke warung tanpa jatuh
 
 - Game-Fix: Memilih Masuk warung lewat HP saat di dalam rumah tidak lagi membuat karakter jatuh ke ruang kosong.

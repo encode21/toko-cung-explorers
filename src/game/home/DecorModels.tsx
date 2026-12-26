@@ -8,6 +8,10 @@ import { Partition } from "./Partition";
 import { HomeDoor } from "./HomeDoor";
 import { HomeWindow } from "./HomeWindow";
 import { homeItem } from "./design";
+import { FurnitureModel } from "./FurnitureModel";
+import { petModels } from "./pet-models";
+import { Bed } from "./Bed";
+import { bedModels } from "./bed-parts";
 import { Plant } from "./Plant";
 import { plantModels } from "./plant-models";
 import { Rug } from "./Rug";
@@ -58,6 +62,10 @@ export function DecorModel({
   if (item?.section === "partitions") return <Partition itemId={itemId} />;
   if (item?.section === "openings")
     return item.doorWidth ? <HomeDoor itemId={itemId} /> : <HomeWindow itemId={itemId} />;
+  const pet = petModels[itemId];
+  if (pet) return <FurnitureModel model={pet} />;
+  const bed = bedModels[itemId];
+  if (bed) return <Bed model={bed} top={item!.sleepHeight!} />;
   const plant = plantModels[itemId];
   if (plant) return <Plant itemId={itemId} model={plant} />;
   const pattern = rugPatterns[itemId];

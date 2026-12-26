@@ -274,6 +274,38 @@ import urinoir from "@/assets/home-decor/urinoir.webp";
 import kloset from "@/assets/home-decor/kloset.webp";
 import basinkeramik from "@/assets/home-decor/basinkeramik.webp";
 import pantry from "@/assets/home-decor/pantry.webp";
+import petkasurbesar from "@/assets/home-decor/petkasurbesar.webp";
+import petkrem from "@/assets/home-decor/petkrem.webp";
+import petabu from "@/assets/home-decor/petabu.webp";
+import petguamint from "@/assets/home-decor/petguamint.webp";
+import petguahijau from "@/assets/home-decor/petguahijau.webp";
+import petacar from "@/assets/home-decor/petacar.webp";
+import petpersik from "@/assets/home-decor/petpersik.webp";
+import petpita from "@/assets/home-decor/petpita.webp";
+import pettulang from "@/assets/home-decor/pettulang.webp";
+import petbunga from "@/assets/home-decor/petbunga.webp";
+import petbakbesar from "@/assets/home-decor/petbakbesar.webp";
+import petbakgaris from "@/assets/home-decor/petbakgaris.webp";
+import petbakjelly from "@/assets/home-decor/petbakjelly.webp";
+import petbakmerah from "@/assets/home-decor/petbakmerah.webp";
+import petbakbiru from "@/assets/home-decor/petbakbiru.webp";
+import petbakputih from "@/assets/home-decor/petbakputih.webp";
+import petbakmint from "@/assets/home-decor/petbakmint.webp";
+import petbakpink from "@/assets/home-decor/petbakpink.webp";
+import petbakbebek from "@/assets/home-decor/petbakbebek.webp";
+import petbakkeramik from "@/assets/home-decor/petbakkeramik.webp";
+import petpagarbesar1 from "@/assets/home-decor/petpagarbesar1.webp";
+import petpagarbesar2 from "@/assets/home-decor/petpagarbesar2.webp";
+import petpagarbesar3 from "@/assets/home-decor/petpagarbesar3.webp";
+import petpagarlucu1 from "@/assets/home-decor/petpagarlucu1.webp";
+import petpagarlucu2 from "@/assets/home-decor/petpagarlucu2.webp";
+import petpagarlucu3 from "@/assets/home-decor/petpagarlucu3.webp";
+import petpagarbiasa1 from "@/assets/home-decor/petpagarbiasa1.webp";
+import petpagarbiasa2 from "@/assets/home-decor/petpagarbiasa2.webp";
+import petpagarbiasa3 from "@/assets/home-decor/petpagarbiasa3.webp";
+import petpagaralam1 from "@/assets/home-decor/petpagaralam1.webp";
+import petpagaralam2 from "@/assets/home-decor/petpagaralam2.webp";
+import petpagaralam3 from "@/assets/home-decor/petpagaralam3.webp";
 import ranjangtropis from "@/assets/home-decor/ranjangtropis.webp";
 import ranjangkemah from "@/assets/home-decor/ranjangkemah.webp";
 import ranjangpasien from "@/assets/home-decor/ranjangpasien.webp";
@@ -756,6 +788,38 @@ const previews: Readonly<Record<string, string>> = {
   pesisir,
   seruni,
   permata,
+  petkasurbesar,
+  petkrem,
+  petabu,
+  petguamint,
+  petguahijau,
+  petacar,
+  petpersik,
+  petpita,
+  pettulang,
+  petbunga,
+  petbakbesar,
+  petbakgaris,
+  petbakjelly,
+  petbakmerah,
+  petbakbiru,
+  petbakputih,
+  petbakmint,
+  petbakpink,
+  petbakbebek,
+  petbakkeramik,
+  petpagarbesar1,
+  petpagarbesar2,
+  petpagarbesar3,
+  petpagarlucu1,
+  petpagarlucu2,
+  petpagarlucu3,
+  petpagarbiasa1,
+  petpagarbiasa2,
+  petpagarbiasa3,
+  petpagaralam1,
+  petpagaralam2,
+  petpagaralam3,
   ranjangtropis,
   ranjangkemah,
   ranjangpasien,

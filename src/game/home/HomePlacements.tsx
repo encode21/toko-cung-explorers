@@ -63,6 +63,7 @@ function EditorCamera({ level, floor }: { level: number; floor: 0 | 1 }) {
       for (const obj of group.children) {
         if (
           !obj.visible ||
+          obj.userData["pen"] ||
           (moving?.tableId && obj.name === "HomeItem-" + moving.tableId) ||
           (moving && obj.userData["tableId"] === moving.id)
         )
@@ -150,7 +151,7 @@ const Piece = memo(function Piece({
   return (
     <group
       name={item.builtin ? item.label : "HomeItem-" + p.id}
-      userData={{ tableId: p.tableId }}
+      userData={{ tableId: p.tableId, pen: !!item.penInset }}
       position={[p.x, floorArea(level, p.floor).y + (p.height ?? 0), p.z]}
     >
       <group rotation-y={(p.rotation * Math.PI) / 2}>
@@ -223,7 +224,7 @@ const Piece = memo(function Piece({
               color={highlight}
               toneMapped={false}
               transparent
-              opacity={item.rug ? 0.09 : 0.45}
+              opacity={item.rug || item.penInset ? 0.09 : 0.45}
               depthWrite={false}
             />
           </mesh>
@@ -359,6 +360,23 @@ const CommittedColliders = memo(function CommittedColliders({
           );
         }
         const [w, d, h] = footprint(p);
+        if (item.penInset) {
+          // Only the rails are solid. The mat shares the floor with the contents.
+          const r = item.penInset / 2;
+          return (
+            <group key={placementKey(p)} position={[p.x, y + h / 2, p.z]}>
+              {[-1, 1].map((sign) => (
+                <group key={sign}>
+                  <CuboidCollider args={[w / 2, h / 2, r]} position={[0, 0, sign * (d / 2 - r)]} />
+                  <CuboidCollider
+                    args={[r, h / 2, d / 2 - 2 * r]}
+                    position={[sign * (w / 2 - r), 0, 0]}
+                  />
+                </group>
+              ))}
+            </group>
+          );
+        }
         return (
           <CuboidCollider
             key={placementKey(p)}

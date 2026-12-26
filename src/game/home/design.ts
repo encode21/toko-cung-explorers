@@ -338,6 +338,14 @@ function overlaps([x, z, w, d]: Rect, [cx, cz, width, depth]: Rect) {
   return Math.abs(x - cx) < (w + width) / 2 - EPS && Math.abs(z - cz) < (d + depth) / 2 - EPS;
 }
 
+// The pet bed or tub must fit completely between the rails, even after a quarter turn.
+function fitsPetPen([x, z, w, d]: Rect, [cx, cz, width, depth]: Rect, inset: number) {
+  return (
+    Math.abs(x - cx) + w / 2 + inset <= width / 2 + EPS &&
+    Math.abs(z - cz) + d / 2 + inset <= depth / 2 + EPS
+  );
+}
+
 function wallIssue(p: Placement, level: number, [width, depth, h]: [number, number, number]) {
   const { wall, height, floor, itemId, x, z } = p;
   const face =
@@ -555,10 +563,17 @@ export function placementIssue(
     }
     if (p.floor !== other.floor) continue;
     // Textiles occupy a separate layer beneath furniture and its standing areas.
-    if (!!item.rug !== !!homeItem(other.itemId)?.rug) continue;
+    const neighbor = homeItem(other.itemId);
+    if (!!item.rug !== !!neighbor?.rug) continue;
     const [ow, od, oh] = footprint(other);
     const otherBottom = other.height ?? 0;
     const otherBounds: Rect = [other.x, other.z, ow, od];
+    if (item.category === "pet" && neighbor?.category === "pet") {
+      if (item.penInset && !neighbor.penInset && fitsPetPen(otherBounds, bounds, item.penInset))
+        continue;
+      if (neighbor.penInset && !item.penInset && fitsPetPen(bounds, otherBounds, neighbor.penInset))
+        continue;
+    }
     if (
       bottom + h > otherBottom + EPS &&
       otherBottom + oh > bottom + EPS &&

@@ -6,6 +6,9 @@ import {
   House,
   Layers,
   BedSingle,
+  PawPrint,
+  Fence,
+  Bubbles,
   Armchair,
   Bath,
   BedDouble,
@@ -103,6 +106,7 @@ const categories = [
   ["decor", "Dekorasi", Sparkles],
   ["electronics", "Elektronik", Tv],
   ["diy", "DIY", Hammer],
+  ["pet", "Perabot Pet", PawPrint],
   ["wall", "Dinding", PaintRoller],
   ["floor", "Lantai", Grid2X2],
 ] as const;
@@ -120,6 +124,11 @@ const sections = [
   ["plants", "Tanaman", Flower2],
   ["openings", "Pintu/Jendela", DoorOpen],
   ["partitions", "Partisi", PanelsLeftRight],
+] as const;
+const petSections = [
+  ["petBeds", "Ranjang Pet", BedSingle],
+  ["petTubs", "Bak Mandi Pet", Bubbles],
+  ["petPens", "Pagar Kandang Pet", Fence],
 ] as const;
 const tiers: Record<string, string> = {
   common: "Biasa",
@@ -238,9 +247,12 @@ export function HomeCatalog() {
             (i.device === "lamp" && i.section !== "lighting" && i.section !== "plants")))) &&
       (shop ? !i.builtin : s.owned[i.id]),
   );
-  const choices = sections.filter(
-    ([id]) => id === "all" || group.some((i) => i.category === category && i.section === id),
-  );
+  const choices =
+    category === "pet"
+      ? petSections
+      : sections.filter(
+          ([id]) => id === "all" || group.some((i) => i.category === category && i.section === id),
+        );
   const subgroup = choices.find(([id]) => id === section) ?? choices[0]!;
   const heading =
     subgroup[0] === "all" ? categories.find(([id]) => id === category)![1] : subgroup[1];
@@ -267,7 +279,10 @@ export function HomeCatalog() {
   );
   const item = items.find((i) => i.id === selected) ?? (shop ? undefined : items[0]);
 
-  function chooseGroup(id: string, sub = id === "diy" ? "openings" : "all") {
+  function chooseGroup(
+    id: string,
+    sub = id === "diy" ? "openings" : id === "pet" ? "petBeds" : "all",
+  ) {
     if ((id === "floor" || id === "wall") && category !== "floor" && category !== "wall")
       targetCurrentRoom();
     setCategory(id);
@@ -403,6 +418,7 @@ export function HomeCatalog() {
               >
                 <span className="house-sample">
                   <Product item={i} />
+                  {i.penSize && <span className="house-mount-tag">{i.penSize}</span>}
                   {(electronics ||
                     i.category === "diy" ||
                     i.section === "lighting" ||
@@ -498,10 +514,11 @@ export function HomeCatalog() {
           <button
             key={id}
             aria-pressed={category === id}
+            aria-label={id === "pet" ? name : undefined}
             onClick={() => chooseGroup(id, id === "furniture" && shop ? "seating" : undefined)}
           >
             <Icon aria-hidden />
-            {name}
+            {id === "pet" ? "Pet" : name}
           </button>
         ))}
       </nav>

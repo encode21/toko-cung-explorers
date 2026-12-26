@@ -1,6 +1,13 @@
 import { Box3, MathUtils, PerspectiveCamera, Ray, Vector3 } from "three";
 import { create } from "zustand";
-import { floorArea, footprint, tableSurface, type HomeWall, type Placement } from "./design.ts";
+import {
+  floorArea,
+  footprint,
+  homeItem,
+  tableSurface,
+  type HomeWall,
+  type Placement,
+} from "./design.ts";
 import { loftPlan } from "./loft-rooms.ts";
 import { HOME_ORIGIN, homeRoom } from "./model.ts";
 
@@ -221,9 +228,11 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
     for (const p of placements) {
       if (p.floor !== floor) continue;
       const [width, depth, height] = footprint(p);
+      // Hit the mat below the contents rather than an invisible lid over the pen.
+      const pickHeight = homeItem(p.itemId)?.penInset ? 0.032 : height;
       const bottom = y + (p.height ?? 0);
       box.min.set(p.x - width / 2 - 0.04, bottom, p.z - depth / 2 - 0.04);
-      box.max.set(p.x + width / 2 + 0.04, bottom + height + 0.04, p.z + depth / 2 + 0.04);
+      box.max.set(p.x + width / 2 + 0.04, bottom + pickHeight + 0.04, p.z + depth / 2 + 0.04);
       // A close-up can put the lens inside a tall cabinet. Its back face is not a pick target.
       if (box.containsPoint(eye) || !ray.intersectBox(box, contact)) continue;
       const range = eye.distanceToSquared(contact);

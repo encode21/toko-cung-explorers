@@ -25,11 +25,20 @@ const { outputFiles } = await build({
       function Catalogue() {
         const { gl, scene, camera } = useThree();
         useLayoutEffect(() => {
-          window.thumbnails = furniture.map(({ id, mount, rug, size: [w,d,h] }) => {
+          window.thumbnails = furniture.map(({ id, mount, rug, section, size: [w,d,h] }) => {
             const group = scene.getObjectByName(id);
             group.visible = true;
             if (rug) camera.position.set(1.8, 10, 5.4);
+            else if (section === "petPens") camera.position.set(4, 7.4, 8);
+            else if (section === "petBeds" || section === "petTubs") camera.position.set(3.8, 5.2, 8);
             else if (mount === "wall" && d < 0.35) camera.position.set(2.1, 1.6, 8);
+            else if (id === "ranjangkemah") camera.position.set(6.4, 3.2, -8);
+            else if (id === "ranjangkelapa") camera.position.set(9, 2.95, 3);
+            else if (["ranjangkapsul", "ranjangcare", "ranjangsusun", "ranjangloteng", "ranjangetnik", "ranjangrotan"].includes(id))
+              camera.position.set(8, 3.3, 4);
+            else if (id === "ranjanganjing") camera.position.set(3.7, 7.8, 6);
+            else if (["ranjangtropis", "ranjangunicorn"].includes(id)) camera.position.set(2.9, 2.6, 8);
+            else if (id === "ranjanglangit") camera.position.set(3.1, 2.2, 8);
             else camera.position.set(3.8, 3.4, 8);
             camera.lookAt(0,0,0);
             camera.updateMatrixWorld();
