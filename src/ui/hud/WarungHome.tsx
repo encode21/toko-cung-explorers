@@ -1,18 +1,16 @@
+import { ProductArt } from "@/game/warung/ProductArt";
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import * as Tabs from "@radix-ui/react-tabs";
-import { Fragment, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   BookOpen,
   ChevronRight,
-  Clock3,
-  Coins,
+  Flame,
   Hammer,
   MessageCircle,
-  Package,
   Share2,
   Star,
-  Store,
-  TriangleAlert,
   UsersRound,
 } from "lucide-react";
 import { visitGangShop } from "@/game/gang/store";
@@ -43,19 +41,22 @@ interface OverviewProps {
 }
 
 const homeTabs = [
-  { id: "summary", label: "Ringkasan", Icon: Store },
-  { id: "reviews", label: "Ulasan", Icon: Star },
-  { id: "life", label: "Kehidupan Warung", Icon: BookOpen },
+  { id: "summary", label: "Ringkasan", art: "warung" },
+  { id: "reviews", label: "Ulasan", art: "cungchat" },
+  { id: "life", label: "Kehidupan Warung", art: "community" },
 ] as const;
 
 export function WarungHome(props: OverviewProps) {
   const { snapshot, warung } = props;
   return (
     <Tabs.Root className="warung-home-tabs" defaultValue="summary">
-      <Tabs.List className="warung-home-tablist" aria-label="Ringkasan Warungku">
-        {homeTabs.map(({ id, label, Icon }) => (
+      <Tabs.List
+        className="warung-manager-switch warung-manager-switch--operations"
+        aria-label="Ringkasan Warungku"
+      >
+        {homeTabs.map(({ id, label, art }) => (
           <Tabs.Trigger key={id} value={id}>
-            <Icon aria-hidden />
+            <PhoneAppArtwork kind={art} />
             <span>{label}</span>
           </Tabs.Trigger>
         ))}
@@ -102,102 +103,102 @@ function WarungOverview({ snapshot, warung, onStock, onOperations }: OverviewPro
 
   return (
     <div className="warung-overview">
-      <div className="warung-overview-identity">
-        <span className="warung-overview-art">
-          <PhoneAppArtwork kind="warung" />
-        </span>
-        <div className="warung-overview-heading">
-          <h3>{warung.name}</h3>
-          <div className="warung-overview-meta">
-            <span className="warung-overview-level">
-              Lv. {warung.level} · {warung.levelName}
-            </span>
-            <span className="warung-overview-status" data-status={statusTone}>
-              {status}
-            </span>
+      <div className="warung-scene warung-overview-scene">
+        <img src="/assets/beginner-guide/warung-buka.webp" alt="" />
+        <div>
+          <div className="warung-overview-identity">
+            <div className="warung-overview-heading">
+              <h3>{warung.name}</h3>
+              <div className="warung-overview-meta">
+                <span className="warung-overview-level">
+                  Lv. {warung.level} · {warung.levelName}
+                </span>
+                <span className="warung-overview-status" data-status={statusTone}>
+                  {status}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="warung-cta warung-overview-enter"
+              disabled={busy}
+              onClick={() => {
+                useHud.getState().setSheet(null);
+                if (!inside) void visitGangShop(warung.id);
+              }}
+            >
+              {inside ? (serving ? "Kembali melayani" : "Kembali ke warung") : "Masuk warung"}
+            </button>
+            <button
+              type="button"
+              className="warung-share"
+              aria-label="Bagikan warung"
+              onClick={() => setSharing(true)}
+            >
+              <Share2 size={16} aria-hidden />
+            </button>
           </div>
+
+          <dl className="warung-overview-facts">
+            <div className="warung-overview-fact">
+              <PhoneAppArtwork kind="inventory" />
+              <div>
+                <dt>Di rak</dt>
+                <dd>{stocked} jenis</dd>
+              </div>
+            </div>
+            <div className="warung-overview-fact">
+              <KasMoneyIcon />
+              <div>
+                <dt>Total penjualan</dt>
+                <dd>{rupiah(warung.totalSales)}</dd>
+              </div>
+            </div>
+            <div className="warung-overview-fact">
+              <PhoneAppArtwork kind="calendar" />
+              <div>
+                <dt>Jam buka</dt>
+                <dd>
+                  {warung.openHour === warung.closeHour
+                    ? "24 jam"
+                    : `${hh(warung.openHour)}–${hh(warung.closeHour)}`}
+                </dd>
+              </div>
+            </div>
+          </dl>
         </div>
-        <button
-          type="button"
-          className="warung-cta warung-overview-enter"
-          disabled={busy}
-          onClick={() => {
-            useHud.getState().setSheet(null);
-            if (!inside) void visitGangShop(warung.id);
-          }}
-        >
-          {inside ? (serving ? "Kembali melayani" : "Kembali ke warung") : "Masuk warung"}
-        </button>
-        <button
-          type="button"
-          className="warung-share"
-          aria-label="Bagikan warung"
-          onClick={() => setSharing(true)}
-        >
-          <Share2 size={16} aria-hidden />
-        </button>
       </div>
 
       {warung.damage && (
         <WarungDamageNotice warung={warung} catalog={snapshot.catalog} busy={busy} />
       )}
 
-      {warung.nextFire && <p className="warung-hint">🔥 {warung.nextFire.text}</p>}
-
-      <dl className="warung-overview-facts">
-        <div className="warung-overview-fact">
-          <Package aria-hidden />
-          <div>
-            <dt>Barang di rak</dt>
-            <dd>{stocked} jenis</dd>
-          </div>
-        </div>
-        <div className="warung-overview-fact">
-          <Coins aria-hidden />
-          <div>
-            <dt>Total penjualan</dt>
-            <dd>{rupiah(warung.totalSales)}</dd>
-          </div>
-        </div>
-        <div className="warung-overview-fact">
-          <Clock3 aria-hidden />
-          <div>
-            <dt>Jadwal buka</dt>
-            <dd>
-              {warung.openHour === warung.closeHour
-                ? "24 jam"
-                : `${hh(warung.openHour)}–${hh(warung.closeHour)}`}
-            </dd>
-          </div>
-        </div>
-      </dl>
+      {warung.nextFire && (
+        <p className="warung-hint">
+          <Flame size={16} aria-hidden /> {warung.nextFire.text}
+        </p>
+      )}
 
       {(stocked === 0 || stockNotices.length > 0) && (
         <div className="warung-overview-notice">
-          <TriangleAlert size={19} aria-hidden />
           {stockNotices.length > 0 ? (
-            <dl className="warung-overview-stock-list">
-              {stockNotices.map(({ status, label, ids }) => (
-                <Fragment key={status}>
-                  <dt data-status={status}>{label}</dt>
-                  <dd>{ids.map((id) => catalogNames.get(id) ?? id).join(", ")}</dd>
-                </Fragment>
-              ))}
-            </dl>
+            <ul className="warung-overview-stock-list">
+              {stockNotices.map(({ status, label, ids }) =>
+                ids.map((id) => (
+                  <li key={id}>
+                    <ProductArt id={id} size={44} />
+                    <span>
+                      {catalogNames.get(id) ?? id}
+                      <small data-status={status}>{label}</small>
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
           ) : (
-            <div className="warung-overview-stock-empty">
-              <strong>Rak masih kosong</strong>
-              <p>Isi rak supaya warung bisa mulai jualan.</p>
-            </div>
+            <strong>Rak masih kosong</strong>
           )}
-          <button
-            type="button"
-            className="warung-secondary"
-            onClick={() => useHud.getState().setSheet("tokocung")}
-          >
-            Grosir
-            <ChevronRight size={14} aria-hidden />
-          </button>
+          <GrosirButton />
         </div>
       )}
 
@@ -217,6 +218,19 @@ function WarungOverview({ snapshot, warung, onStock, onOperations }: OverviewPro
 
       {sharing && <ShareResultModal onClose={() => setSharing(false)} />}
     </div>
+  );
+}
+
+export function GrosirButton() {
+  return (
+    <button
+      type="button"
+      className="warung-cta warung-stock-buy"
+      onClick={() => useHud.getState().setSheet("tokocung")}
+    >
+      <PhoneAppArtwork kind="tokocung" />
+      Grosir
+    </button>
   );
 }
 

@@ -2,6 +2,17 @@
 
 ## 26 Desember 2026
 
+### Ringkasan dan catatan kas Warungku
+
+- Game-Fix: Ringkasan kini menampilkan gambar barang yang habis atau menipis di samping tombol Grosir.
+- Game-Fix: Di Transaksi, gambar barang dan jumlah uang masuk atau keluar kini lebih mudah dilihat.
+- Game-Fix: Tombol biru di menu Warungku kini memakai teks putih.
+- Game-New: Di Utang pelanggan, kamu bisa melihat total utang yang belum lunas.
+
+Di Warungku, buka Catatan kas lalu ketuk Masuk atau Keluar untuk menyaring transaksi. Angka di kedua tombol dihitung dari maksimal 30 transaksi terbaru.
+
+Buka Utang pelanggan lalu ketuk Tagih untuk mengirim pesan. Kalau pelanggan berutang saat belanja, ketuk Cari untuk mengikuti petunjuk jalan ke lokasinya.
+
 ### Stok dan pesanan Warungku
 
 - Game-Fix: Stok & harga kini menampilkan sisa barang di rak dan jumlah jenis yang habis atau menipis.

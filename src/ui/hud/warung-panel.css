@@ -1441,20 +1441,47 @@
 }
 
 .warung-ledger-summary {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 6px;
+}
+.warung-ledger-summary button {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 6px 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 10px 7px;
+  border: 1px solid #e6dacb;
+  border-radius: 14px;
+  background: white;
+  color: #79584d;
+  box-shadow: inset 0 -3px #f2e7db;
   font-size: 12px;
-  color: var(--warung-muted);
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
 }
-
-.warung-ledger-summary .pos {
-  color: #2f854b;
+.warung-ledger-summary button[aria-pressed="true"] {
+  border-color: #efa225;
+  background: #fff0ce;
+  box-shadow: inset 0 -4px #ffbc47;
 }
-
-.warung-ledger-summary .neg {
-  color: #c4573c;
+.warung-ledger-summary svg {
+  width: 36px;
+  height: 36px;
+}
+.warung-ledger-summary .lucide {
+  width: 29px;
+  height: 29px;
+  padding: 5px;
+  border-radius: 50%;
+  background: #dcefdc;
+  color: #287947;
+  stroke-width: 3;
+}
+.warung-ledger-summary button:last-child .lucide {
+  background: #fbe4d8;
+  color: #b04a2f;
 }
 
 .day-cal {
@@ -1619,40 +1646,43 @@
   }
 }
 
-.warung-debt-list {
-  display: grid;
-  gap: 8px;
+.warung-debt-item .warung-chat-avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  background: #d9f2ef;
+  color: #246358;
+  font-size: 17px;
+  font-weight: 850;
+  box-shadow: inset 0 -3px #9fdbcf;
 }
-
-.warung-debt-item {
+.warung-debt-info {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.warung-debt-info strong,
+.warung-debt-info small,
+.warung-debt-actions,
+.warung-debt-actions button {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 0 0;
+  gap: 5px;
 }
-
-.warung-debt-item > div:first-child {
-  display: grid;
-  gap: 2px;
+.warung-debt-info strong {
+  flex-wrap: wrap;
+  font-size: 15px;
 }
-
-.warung-debt-item small {
-  color: var(--warung-muted);
-  font-size: 12px;
+.warung-debt-info small {
+  color: #79584d;
+  font-size: 11px;
+  font-weight: 600;
 }
-
-.warung-debt-actions {
-  display: flex;
-  gap: 6px;
+.warung-debt-info svg {
+  flex: none;
 }
-
-.warung-debt-actions .warung-cta,
-.warung-debt-actions .warung-secondary {
-  min-height: 34px;
-  padding: 0 10px;
-  font-size: 12.5px;
+.warung-debt-actions .phone-app-artwork {
+  width: 32px;
+  height: 32px;
 }
 
 /* Interactive Chat Penagihan Utang */

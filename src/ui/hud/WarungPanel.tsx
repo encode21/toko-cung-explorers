@@ -1,3 +1,4 @@
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { homeItem } from "@/game/home/design";
 import { JOURNAL_LABEL } from "@/game/warung/journal";
@@ -7,7 +8,19 @@ import { useStaff } from "@/game/staff/store";
 import { worldRequest } from "@/services/world/client";
 import { visitGangShop, useGang } from "@/game/gang/store";
 import { useEffect, useRef, useState } from "react";
-import { Store, Package, Settings2, NotebookPen, Truck, ChevronRight, X } from "lucide-react";
+import {
+  Store,
+  Package,
+  Settings2,
+  NotebookPen,
+  Truck,
+  ChevronRight,
+  X,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Clock3,
+  MapPin,
+} from "lucide-react";
 import { SHELVES } from "@/game/world/layout";
 import {
   addToBasket,
@@ -39,7 +52,7 @@ import { basketTotal as agenBasketTotal, kulakanPrice } from "@/game/warung/agen
 import { grosirLineCost, grosirUnitPrice } from "@/game/warung/grosir-sale";
 import { AgenPricing } from "./agen/AgenUi";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
-import { WarungHome } from "./WarungHome";
+import { GrosirButton, WarungHome } from "./WarungHome";
 import { WarungOperations } from "./WarungOperations";
 import { DeliveryPanel } from "./DeliveryPanel";
 import { WarungDebtHistory } from "./WarungDebtHistory";
@@ -92,11 +105,13 @@ export type JournalFilter = "all" | "out" | "in";
 export function JournalList({
   filter,
   withItems = true,
+  withArt = false,
   withTime = false,
   limit,
 }: {
   filter: JournalFilter;
   withItems?: boolean;
+  withArt?: boolean;
   withTime?: boolean;
   limit?: number;
 }) {
@@ -153,31 +168,63 @@ export function JournalList({
       : (staffData?.staff.find((entry) => entry.kind === id)?.name ?? itemName(data.catalog, id));
   const more = own ? own.more : filter === "all" && data.journal.length >= 30;
   if (entries.length === 0)
-    return <p className="warung-hint">Belum ada catatan untuk filter ini.</p>;
+    return withArt ? (
+      <div className="warung-scene warung-book">
+        <img src="/assets/beginner-guide/warung-catatan.webp" alt="" />
+        <strong>
+          {loading
+            ? "Memuat…"
+            : filter === "in"
+              ? "Belum ada uang masuk"
+              : filter === "out"
+                ? "Belum ada uang keluar"
+                : "Belum ada transaksi"}
+        </strong>
+      </div>
+    ) : (
+      <p className="warung-hint">Belum ada catatan untuk filter ini.</p>
+    );
   return (
     <>
       <ul>
-        {entries.slice(0, limit).map((j, i) => (
-          <li key={j.id ?? i}>
-            <span>
-              {(j.type.startsWith("STAFF_")
-                ? staffData?.text[`journal_${j.type.slice(6).toLowerCase()}`]
-                : null) ??
-                j.label ??
-                JOURNAL_LABEL[j.type] ??
-                j.type}
-              {withItems && j.itemId ? ` · ${journalItem(j.type, j.itemId)} ×${j.qty}` : ""}
-              {withTime && Number.isFinite(Date.parse(j.at)) && (
-                <time dateTime={j.at}>{journalTime.format(Date.parse(j.at))} WIB</time>
+        {entries.slice(0, limit).map((j, i) => {
+          const item = withItems && j.itemId ? `${journalItem(j.type, j.itemId)} ×${j.qty}` : "";
+          return (
+            <li key={j.id ?? i}>
+              {withArt && (
+                <span className="warung-stock-art">
+                  {j.itemId && data.catalog.some((c) => c.id === j.itemId) ? (
+                    <ProductArt id={j.itemId} size={40} />
+                  ) : j.type.startsWith("STAFF_") ? (
+                    <PhoneAppArtwork kind="community" />
+                  ) : isCashMovement(j) ? (
+                    <KasMoneyIcon />
+                  ) : (
+                    <PhoneAppArtwork kind="notes" />
+                  )}
+                </span>
               )}
-            </span>
-            <b data-negative={j.amount < 0 || undefined}>
-              {isCashMovement(j) ? (j.amount < 0 ? "−" : "+") : ""}
-              {rupiah(Math.abs(j.amount))}
-              {!isCashMovement(j) && <small>{data.rent?.text?.["non_cash"] ?? "Nonkas"}</small>}
-            </b>
-          </li>
-        ))}
+              <span>
+                {withArt && item && <strong>{item}</strong>}
+                {(j.type.startsWith("STAFF_")
+                  ? staffData?.text[`journal_${j.type.slice(6).toLowerCase()}`]
+                  : null) ??
+                  j.label ??
+                  JOURNAL_LABEL[j.type] ??
+                  j.type}
+                {!withArt && item && ` · ${item}`}
+                {withTime && Number.isFinite(Date.parse(j.at)) && (
+                  <time dateTime={j.at}>{journalTime.format(Date.parse(j.at))} WIB</time>
+                )}
+              </span>
+              <b data-negative={j.amount < 0 || undefined}>
+                {isCashMovement(j) ? (j.amount < 0 ? "−" : "+") : ""}
+                {rupiah(Math.abs(j.amount))}
+                {!isCashMovement(j) && <small>{data.rent?.text?.["non_cash"] ?? "Nonkas"}</small>}
+              </b>
+            </li>
+          );
+        })}
       </ul>
       {limit === undefined && more && (
         <button
@@ -584,23 +631,13 @@ function Harga() {
   if (!data || !w) return <OpenForm />;
   const rows = w.stock;
   const { empty, low } = stockAlerts(rows, w.maxStock);
-  const grosir = (
-    <button
-      type="button"
-      className="warung-cta warung-stock-buy"
-      onClick={() => useHud.getState().setSheet("tokocung")}
-    >
-      <PhoneAppArtwork kind="tokocung" />
-      Grosir
-    </button>
-  );
   if (!rows.length)
     return (
       <div className="warung-scene">
         <img src="/assets/beginner-guide/warung-stok.webp" alt="" />
         <div>
           <h4>Rak masih kosong</h4>
-          {grosir}
+          <GrosirButton />
         </div>
       </div>
     );
@@ -611,7 +648,7 @@ function Harga() {
         <strong>{rows.length} jenis</strong>
         {empty.length > 0 && <span data-tone="bad">{empty.length} habis</span>}
         {low.length > 0 && <span data-tone="ok">{low.length} menipis</span>}
-        {grosir}
+        <GrosirButton />
       </div>
       <div className="warung-price-list">
         {rows.map((s) => {
@@ -968,33 +1005,53 @@ export function Catatan({ section = "all" }: { section?: "all" | "ledger" | "deb
     .reduce((a, j) => a + j.amount, 0);
 
   return (
-    <div className="warung-list">
+    <div className="warung-list warung-ledger">
       {section !== "ledger" && (
         <>
           <section className="warung-journal" aria-label="Buku utang pelanggan">
-            <div className="warung-journal-head">
-              <h4>Buku Utang Pelanggan ({data.debts.length})</h4>
+            <div className="warung-scene warung-book">
+              <img src="/assets/beginner-guide/warung-catatan.webp" alt="" />
+              {data.debts.length === 0 ? (
+                <strong>Tidak ada utang</strong>
+              ) : (
+                <div>
+                  <KasMoneyIcon />
+                  <span>Total utang</span>
+                  <strong>{rupiah(data.debts.reduce((sum, d) => sum + d.amount, 0))}</strong>
+                </div>
+              )}
             </div>
-            {data.debts.length === 0 ? (
-              <p className="warung-hint">
-                Belum ada pelanggan yang berutang. Kalau ada warga ngutang, catatannya muncul di
-                sini.
-              </p>
-            ) : (
+            {data.debts.length > 0 && (
               <ul className="warung-debt-list">
                 {data.debts.map((d) => {
-                  const spot = debtorSpot(d.id);
+                  const loan = d.kind === "pinjam_uang";
                   return (
                     <li key={d.id} className="warung-debt-item">
-                      <div>
+                      <span className="warung-chat-avatar" aria-hidden>
+                        {d.npc
+                          .trim()
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((name) => name[0])
+                          .join("")}
+                      </span>
+                      <div className="warung-debt-info">
                         <strong>
-                          {d.npc} · <b>{rupiah(d.amount)}</b>
+                          {d.npc} <b>{rupiah(d.amount)}</b>
                         </strong>
                         <small>
-                          Jatuh tempo {formatDue(d.dueAt)} ·{" "}
-                          {d.kind === "pinjam_uang"
-                            ? "Pinjaman uang melalui Chat"
-                            : `terlihat di ${spot.area}`}
+                          <Clock3 size={14} aria-hidden /> Jatuh tempo {formatDue(d.dueAt)}
+                        </small>
+                        <small>
+                          {loan ? (
+                            <>
+                              <NotebookPen size={14} aria-hidden /> Pinjaman via Chat
+                            </>
+                          ) : (
+                            <>
+                              <MapPin size={14} aria-hidden /> {debtorSpot(d.id).area}
+                            </>
+                          )}
                         </small>
                       </div>
                       <div className="warung-debt-actions">
@@ -1002,20 +1059,22 @@ export function Catatan({ section = "all" }: { section?: "all" | "ledger" | "deb
                           type="button"
                           className="warung-cta"
                           disabled={busy}
+                          aria-label={`Tagih ${d.npc} lewat Chat`}
                           onClick={() =>
-                            d.npcKey && d.kind === "pinjam_uang"
-                              ? openNpcContact(d.npcKey)
-                              : setChatDebt(d)
+                            d.npcKey && loan ? openNpcContact(d.npcKey) : setChatDebt(d)
                           }
                         >
-                          Tagih Chat
+                          <PhoneAppArtwork kind="cungchat" />
+                          Tagih
                         </button>
-                        {d.kind !== "pinjam_uang" && (
+                        {!loan && (
                           <button
                             type="button"
                             className="warung-secondary"
+                            aria-label={`Cari ${d.npc}`}
                             onClick={() => trackDebtor(d)}
                           >
+                            <PhoneAppArtwork kind="map" />
                             Cari
                           </button>
                         )}
@@ -1038,19 +1097,36 @@ export function Catatan({ section = "all" }: { section?: "all" | "ledger" | "deb
           data-notice-highlight={highlight || undefined}
           aria-label="Catatan pengeluaran dan kas"
         >
-          <div className="warung-journal-head">
-            <h4>Catatan Kas & Pengeluaran</h4>
-            <JournalFilterPills filter={filter} onChange={setFilter} />
+          <div className="warung-ledger-summary" role="group" aria-label="Filter transaksi">
+            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+              <KasMoneyIcon />
+              Semua
+            </button>
+            <button type="button" aria-pressed={filter === "in"} onClick={() => setFilter("in")}>
+              <ArrowDownLeft aria-hidden />
+              <span>
+                Masuk{" "}
+                <b>
+                  {totalIn > 0 && "+"}
+                  {rupiah(totalIn)}
+                </b>
+              </span>
+            </button>
+            <button type="button" aria-pressed={filter === "out"} onClick={() => setFilter("out")}>
+              <ArrowUpRight aria-hidden />
+              <span>
+                Keluar{" "}
+                <b data-negative>
+                  {totalOut > 0 && "−"}
+                  {rupiah(totalOut)}
+                </b>
+              </span>
+            </button>
           </div>
-          <div className="warung-ledger-summary">
-            <span>
-              Masuk: <b className="pos">+{rupiah(totalIn)}</b>
-            </span>
-            <span>
-              Keluar (grosir, iuran RT, palak): <b className="neg">−{rupiah(totalOut)}</b>
-            </span>
-          </div>
-          <JournalList filter={filter} />
+          {data.journal.length >= 30 && (
+            <small>Jumlah dari {data.journal.length} transaksi terbaru</small>
+          )}
+          <JournalList filter={filter} withArt />
         </section>
       )}
     </div>
@@ -1132,12 +1208,17 @@ export function WarungPanel() {
           aria-label={TAB_TITLES[tab]}
         >
           {tab === "catatan" && (
-            <div className="warung-manager-switch" role="group" aria-label="Jenis catatan">
+            <div
+              className="warung-manager-switch warung-manager-switch--operations"
+              role="group"
+              aria-label="Jenis catatan"
+            >
               <button
                 type="button"
                 aria-pressed={ledgerSection === "ledger"}
                 onClick={() => setLedgerSection("ledger")}
               >
+                <PhoneAppArtwork kind="notes" />
                 Transaksi
               </button>
               <button
@@ -1145,6 +1226,7 @@ export function WarungPanel() {
                 aria-pressed={ledgerSection === "debts"}
                 onClick={() => setLedgerSection("debts")}
               >
+                <PhoneAppArtwork kind="community" />
                 Utang pelanggan{debtCount > 0 ? ` (${debtCount})` : ""}
               </button>
             </div>
