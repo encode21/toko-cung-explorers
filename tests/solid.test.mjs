@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import R from "@dimforge/rapier3d-compat";
 import { setSolid } from "../src/game/physics/solid.ts";
@@ -22,4 +23,12 @@ test("a car removed from the road no longer blocks the bus query, and blocks aga
   assert.equal(blocked(), false);
   setSolid(car, true);
   assert.equal(blocked(), true);
+});
+
+test("a hidden kulakan truck or bus never keeps an invisible body on the road", () => {
+  for (const file of ["warung/KulakanDeliveryScene.tsx", "world/BusCollider.tsx"]) {
+    const source = readFileSync(new URL(`../src/game/${file}`, import.meta.url), "utf8");
+    assert.match(source, /setSolid\(/, file);
+    assert.doesNotMatch(source, /\.setEnabled\(/, file);
+  }
 });

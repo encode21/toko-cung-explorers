@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
+import { setSolid } from "@/game/physics/solid";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { junctionAdmission } from "@/game/traffic/junctions";
 import { busPose, useBusRide } from "./bus-ride";
@@ -22,7 +23,7 @@ export function BusCollider() {
     [rapier, width, length],
   );
   useEffect(() => {
-    if (body.current?.isValid()) body.current.setEnabled(ready);
+    if (body.current?.isValid()) setSolid(body.current, ready);
   }, [ready, active]);
   useEffect(() => {
     if (!active) return;
@@ -47,7 +48,7 @@ export function BusCollider() {
   useFrame(() => {
     const rb = body.current;
     if (!useBusRide.getState().active || !rb?.isValid()) return;
-    rb.setEnabled(useBusRide.getState().ready);
+    setSolid(rb, useBusRide.getState().ready);
     const { x, z, yaw, speed } = busPose;
     // Transfers cross scenes under a fade, so do not sweep the bus through the intervening world.
     if (Math.hypot(rb.translation().x - x, rb.translation().z - z) > 20)

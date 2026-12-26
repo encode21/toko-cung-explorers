@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Quaternion, Vector3, Group, type Mesh } from "three";
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
+import { setSolid } from "@/game/physics/solid";
 import { trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { deliveryPose } from "./delivery-motion";
 import { useMobility } from "@/game/mobility/store";
@@ -318,7 +319,7 @@ export function DeliveryTruck({
       }
     }
     root.current.visible = p.visible;
-    if (body.current?.isValid()) body.current.setEnabled(p.visible);
+    if (body.current?.isValid()) setSolid(body.current, p.visible);
     if (!p.visible) {
       journeyTime.current = crew ? now : nextTime;
       trafficVehicles.delete(trafficId);
@@ -357,7 +358,7 @@ export function DeliveryTruck({
         if (traffic) traffic.speed = 0;
       } else {
         root.current.visible = false;
-        body.current.setEnabled(false);
+        setSolid(body.current, false);
       }
       return;
     }

@@ -2,6 +2,10 @@
 
 ## 26 Desember 2026
 
+### Jalan kota
+
+- Game-Fix: Mobil tidak lagi tertahan oleh truk kulakan yang sudah pergi dan tidak terlihat.
+
 ### Main Bareng dan Balap
 
 - Game-New: Foto profil pilihan pemain kini muncul di daftar teman, undangan, dan hasil pencarian.
