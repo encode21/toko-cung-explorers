@@ -2,6 +2,12 @@
 
 ## 26 Desember 2026
 
+### Kaki terendam di tepi pantai
+
+- Game-Fix: Karakter di tepi Pantai Cung kini tampak terendam di ombak, tidak lagi seperti melayang di atas air.
+
+Berlaku saat berjalan, berdiri, atau memamerkan ikan di zona ombak. Di pasir kering dan dermaga, kaki tetap menapak seperti biasa.
+
 ### Memori lebih ringan di HP
 
 - Game-Fix: World kini memakai jauh lebih sedikit memori di HP, untuk mengurangi permainan yang tiba-tiba memuat ulang.

@@ -81,6 +81,19 @@ export const inBeach = (x: number, z: number) => coastDistance(x, z) > -2;
 export function beachFloorY(x: number, z: number) {
   return waterFloorY(x, z, WATER_BODIES[0]!);
 }
+/** The surf is painted on the sand above the still sea, so lower feet standing in it to look wet. */
+export function surfSink(x: number, feetY: number, z: number) {
+  const b = BEACH_BOUNDS;
+  if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ || !inBeach(x, z)) return 0;
+  const floor = beachFloorY(x, z);
+  if (feetY > floor + 0.3) return 0; // On the jetty, pier or a boat.
+  const height = floor - BEACH.surface;
+  const ankle = 0.22; // Toes point down the slope, so a shallower sink leaves them hanging.
+  // Below the waterline the real sea takes over, keeping the wet depth continuous.
+  if (height <= 0) return Math.max(0, ankle + height);
+  const t = Math.min(1, Math.max(0, (height - 0.12) / 0.36));
+  return ankle * (1 - t * t * (3 - 2 * t));
+}
 export interface WaterSample {
   surface: number;
   floor: number;

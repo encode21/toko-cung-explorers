@@ -22,7 +22,7 @@ import { explorerClips } from "./explorer-clips";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
 import { createExplorerRig, EXPLORER_SCALE, EXPLORER_URL } from "./explorer-rig";
 import type { AvatarV2Props } from "./BaseAvatarV2";
-import { avatarSurfaceY } from "./grounding";
+import { avatarGroundOffset } from "./grounding";
 import { clubNow, danceFor } from "../club/store";
 import { isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 
@@ -188,7 +188,7 @@ export function ExplorerAvatar({
         !isJumpAnimation(requested) &&
         !isSwimAnimation(requested) &&
         !isFlightAnimation(requested);
-      placement.current.position.y = grounded ? Math.max(0, avatarSurfaceY(world) - world.y) : 0;
+      placement.current.position.y = grounded ? avatarGroundOffset(world) : 0;
       if (contact.current)
         contact.current.visible = !!grounded && /^(Carry)?(Idle|Walk|Run)$|^Wave$/.test(name);
     }

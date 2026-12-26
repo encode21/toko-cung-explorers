@@ -24,7 +24,7 @@ import { isChatEmoteAnimation } from "../social/chat-emotes";
 import { createDanceClips } from "@/game/club/dance-clips";
 import type { DanceState } from "@/game/club/model";
 import { danceFor, clubNow } from "@/game/club/store";
-import { avatarSurfaceY } from "./grounding";
+import { avatarGroundOffset } from "./grounding";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { createJumpClips, isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 
@@ -347,7 +347,7 @@ function Rig({
         !isJumpAnimation(requested) &&
         !isSwimAnimation(requested) &&
         !isFlightAnimation(requested)
-          ? Math.max(0, avatarSurfaceY(world) - world.y)
+          ? avatarGroundOffset(world)
           : 0;
     const distance = camera.position.distanceTo(world),
       near = distance < 12;

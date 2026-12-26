@@ -25,6 +25,7 @@ import {
   beachFloorY,
   waterAt,
   shouldSwim,
+  surfSink,
   swimVerticalVelocity,
   setGangCoast,
 } from "../src/game/swimming/model.ts";
@@ -305,4 +306,18 @@ test("a flood step uses the supplied surface above dry swimming terrain", () => 
   clearSplashes();
   assert.equal(emitSurfaceSplash(x, surface, z, 0.8, "step"), true);
   assert.deepEqual(takeSplashes(), [{ x, y: surface + 0.025, z, strength: 0.8, kind: "step" }]);
+});
+
+test("feet sink into the painted surf, but not on dry sand, decks, deep water or inland", () => {
+  const at = (d) => {
+    const x = CITY_BEACH_BOUNDS.minX - d;
+    return surfSink(x, beachFloorY(x, -5) + 0.02, -5);
+  };
+  assert.equal(at(0.5), 0, "dry sand");
+  assert(at(2.9) > 0.18, "covered by the wash");
+  assert(Math.abs(at(CITY_WATERLINE - 0.01) - at(CITY_WATERLINE + 0.01)) < 0.01, "no step at sea");
+  assert.equal(at(4.6), 0, "the real sea already covers the feet");
+  for (let d = 0; d < 6; d += 0.05) assert(Math.abs(at(d + 0.05) - at(d)) < 0.03, `jump at ${d}`);
+  assert.equal(surfSink(-556, 0.2, -30), 0, "jetty");
+  assert.equal(surfSink(0, 0, 0), 0, "inland");
 });

@@ -1,4 +1,4 @@
-import { inBeach, beachFloorY, waterAt } from "@/game/swimming/model";
+import { inBeach, beachFloorY, surfSink, waterAt } from "@/game/swimming/model";
 import { VISITOR_PARKING } from "../world/jakarta.ts";
 import { STORE, WAREHOUSE } from "@/game/world/layout";
 import { CIVIC_TERRACES } from "@/game/world/civic-layout";
@@ -29,4 +29,8 @@ export function avatarSurfaceY(p: { x: number; z: number }) {
   if (VISITOR_PARKING.some((lot) => contains(lot.bounds, p))) return 0.05;
   if (GREEN.some((b) => contains(b, p))) return 0.033;
   return -0.03;
+}
+/** Vertical offset that puts a grounded avatar's feet on the paving, or into the surf. */
+export function avatarGroundOffset(p: { x: number; y: number; z: number }) {
+  return Math.max(0, avatarSurfaceY(p) - p.y) - surfSink(p.x, p.y, p.z);
 }
