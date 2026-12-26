@@ -7,6 +7,7 @@ import { useGame } from "@/state/game-store";
 import { useChannels } from "@/net/channel-store";
 import { tryAutoCompleteQuest } from "./auto-complete";
 import { clearGameCore, command, useGameCore } from "./store";
+import { POSE_TICK_MS, poseDue } from "./pose-schedule";
 /** Private HTTPS state only. Never added to multiplayer presence or broadcasts. */
 export function GameCoreRuntime() {
   const id = useProfile((s) => s.profile?.id);
@@ -27,19 +28,29 @@ export function GameCoreRuntime() {
     if (previousId.current && previousId.current !== id) clearGameCore();
     previousId.current = id;
     void command("read");
+    let live = true;
+    let sentAt = -Infinity;
+    let saved: readonly number[] | null = null;
     const timer = window.setInterval(() => {
+      const pos = useGame.getState().playerPos;
       // Only a placed, playing avatar is a real pose: the lobby default would overwrite the re-entry spot.
       if (
         useGameCore.getState().snapshot &&
         useChannels.getState().playing &&
-        !inBromo(useGame.getState().playerPos[0], useGame.getState().playerPos[2]) &&
-        !siteAt(useGame.getState().playerPos[0], useGame.getState().playerPos[2]) &&
-        !useGame.getState().pendingTeleport
-      )
-        void command("pose");
-    }, 2500);
+        !inBromo(pos[0], pos[2]) &&
+        !siteAt(pos[0], pos[2]) &&
+        !useGame.getState().pendingTeleport &&
+        poseDue(performance.now() - sentAt, saved, pos)
+      ) {
+        sentAt = performance.now();
+        void command("pose").then((r) => {
+          if (live) saved = r.ok ? pos : null;
+        });
+      }
+    }, POSE_TICK_MS);
     const refresh = window.setInterval(() => void command("read"), 30000);
     return () => {
+      live = false;
       clearInterval(timer);
       clearInterval(refresh);
     };

@@ -53,6 +53,8 @@ export interface RosterEntry {
   joinedAt?: number;
   userId?: string;
   profileRevision?: string;
+  /** When this profile was last read from the server (ms). */
+  profileAt?: number;
   id: string;
   name: string;
   role?: string | undefined;

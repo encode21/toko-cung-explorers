@@ -14,6 +14,12 @@ Buka Atur Rumah → Toko Perabot → Pet. Pilih ukuran pagar, lalu letakkan ranj
 
 Lihat modelnya di Toko Perabot → Perabot → Ranjang. Ranjang yang sudah kamu pasang ikut berubah tampilannya tanpa perlu dibeli lagi.
 
+### Koneksi lebih ringan saat ramai
+
+- Game-Fix: Game kini lebih jarang memanggil server, supaya koneksi lebih stabil saat banyak pemain.
+
+Saat kamu diam, posisi dilaporkan lebih jarang. Profil pemain lain tidak lagi dimuat ulang setiap ada yang masuk atau keluar.
+
 ### Dari rumah ke warung tanpa jatuh
 
 - Game-Fix: Memilih Masuk warung lewat HP saat di dalam rumah tidak lagi membuat karakter jatuh ke ruang kosong.
@@ -294,7 +300,7 @@ Naik ke Penanjakan 1 untuk mendapat stempelnya, jam berapa pun. Buka Handphone, 
 - Game-Fix: Papan Harga Hemat tidak lagi menembus tiang.
 
 Pemilik warung bisa mengambil barang dari rak, lalu membayarnya di kasir.
-    
+
 ### Tugas dan pengiriman
 
 - Game-New: Misi pengiriman kini tampil di Tugas aktif dan bisa dilacak atau dibatalkan kapan saja.
