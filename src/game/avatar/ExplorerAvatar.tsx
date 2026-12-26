@@ -101,7 +101,7 @@ export function ExplorerAvatar({
     velocity.current = T.MathUtils.damp(
       velocity.current,
       typeof speed === "number" ? speed : speed.current,
-      12,
+      20,
       dt,
     );
     walking.current = velocity.current > (walking.current ? 0.1 : 0.35);

@@ -2,6 +2,14 @@
 
 ## 26 Desember 2026
 
+### Gerakan karakter
+
+- Game-Fix: Karakter kini berjalan, berlari, berhenti dan berbalik arah dengan lebih halus.
+- Game-Fix: Kamera mengikuti karakter tanpa bergetar saat berlari.
+- Game-Fix: Lompatan tetap terbaca walau tombolnya ditekan sesaat setelah kaki melewati tepi pijakan.
+
+Karakter butuh sekejap untuk mencapai lari penuh dan berhenti. Saat melompat, laju lari ikut terbawa di udara, jadi arahkan stik ke tempat mendarat. Kecepatan jalan, lari dan tinggi lompatan tidak berubah.
+
 ### Jalan kota
 
 - Game-Fix: Mobil tidak lagi tertahan oleh truk kulakan yang sudah pergi dan tidak terlihat.

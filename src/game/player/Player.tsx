@@ -108,7 +108,15 @@ import { closeFishing, fishingAction, useFishing } from "@/game/fishing/store";
 import { easyJobAnimation } from "@/game/easyjobs/store";
 import { HeldFish } from "@/game/fishing/HeldFish";
 import { atFishingSpot, TACKLE_VENDOR } from "@/game/fishing/model";
-import { WALK_SPEED as WALK, RUN_SPEED as RUN, JUMP_SPEED as JUMP } from "./movement";
+import {
+  AIR_ACCEL,
+  approachVelocity,
+  COYOTE_SECONDS,
+  GROUND_ACCEL,
+  JUMP_SPEED as JUMP,
+  RUN_SPEED as RUN,
+  WALK_SPEED as WALK,
+} from "./movement";
 import {
   JUMP_ANTICIPATION_SECONDS,
   JUMP_LANDING_SECONDS,
@@ -407,6 +415,8 @@ export function Player() {
   });
   const syncTimer = useRef(0);
   const gait = useRef(0);
+  const walkVelocity = useRef({ x: 0, z: 0 });
+  const airTime = useRef(Infinity);
   const stepPhase = useRef(0);
   const stepPosition = useRef<{ x: number; z: number } | null>(null);
   const strideLength = useRef(1.45);
@@ -649,6 +659,9 @@ export function Player() {
     const delta = Math.min(rawDelta, 0.05);
     const rb = body.current;
     if (!rb) return;
+    // Only the walking branch below carries this over, so seats, rides and teleports start from rest.
+    const lastWalk = walkVelocity.current;
+    walkVelocity.current = { x: 0, z: 0 };
     const ridingVehicle = ownVehicle();
     syncCarDriver(ridingVehicle);
     const service = useWorkshop.getState().service;
@@ -2019,9 +2032,11 @@ export function Player() {
       useControls.getState().consumeJump();
       jump.current.anticipation = 0;
     }
+    airTime.current = grounded ? 0 : airTime.current + delta;
     if (
       (!locked || editorWalk) &&
-      grounded &&
+      airTime.current <= COYOTE_SECONDS &&
+      !recovering &&
       !swimming &&
       !sitting &&
       useControls.getState().jumpQueued &&
@@ -2038,6 +2053,8 @@ export function Player() {
       // during the short visual anticipation (the same 60 ms is the entire grace).
       jump.current.anticipation = Math.max(0, jump.current.anticipation - delta);
       if (jump.current.anticipation === 0) {
+        // The edge grace is for walking off, never for a second jump.
+        airTime.current = Infinity;
         // Take off along this frame's input so a held stick/key keeps its air speed.
         const air = v.air.copy(move);
         if (air.lengthSq() > 0) {
@@ -2099,21 +2116,33 @@ export function Player() {
         );
         visual.current.rotation.y += diff * Math.min(1, t * 1.4);
       }
-    } else if (move.lengthSq() > 0) {
-      move.normalize().multiplyScalar(speed);
+    } else {
+      const steering = move.lengthSq() > 0;
+      if (steering) move.normalize().multiplyScalar(speed);
+      // Guided walks stop on exact points and flight must hover, so both stay immediate.
+      const walk =
+        guidedWalkSpeed > 0 || flying
+          ? { x: move.x, z: move.z }
+          : approachVelocity(lastWalk, move, (onFoot ? GROUND_ACCEL : AIR_ACCEL) * delta);
+      walkVelocity.current = walk;
+      const gliding = walk.x !== 0 || walk.z !== 0;
       rb.setLinvel(
         {
-          x: move.x,
+          x: walk.x,
           y: stairs
-            ? stairVelocity(stairs, wp.y - STAND_Y, move.z, world.timestep)
+            ? gliding
+              ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep)
+              : 0
             : craterDeck
-              ? craterStairVelocity(craterDeck.normal, move)
+              ? gliding
+                ? craterStairVelocity(craterDeck.normal, walk)
+                : 0
               : rb.linvel().y,
-          z: move.z,
+          z: walk.z,
         },
         true,
       );
-      if (visual.current) {
+      if (steering && visual.current) {
         const target = Math.atan2(move.x, move.z);
         const diff = Math.atan2(
           Math.sin(target - visual.current.rotation.y),
@@ -2121,8 +2150,6 @@ export function Player() {
         );
         visual.current.rotation.y += diff * (1 - Math.exp(-14 * delta));
       }
-    } else {
-      rb.setLinvel({ x: 0, y: stairs || craterDeck ? 0 : rb.linvel().y, z: 0 }, true);
     }
 
     if (swimming && water) {
@@ -2243,8 +2270,8 @@ export function Player() {
 
     const moving = move.lengthSq() > 0 && !sitting;
     // Commanded speed (not position delta): physics hitches were restarting Walk
-    // and making timeScale stutter. Avatar hysteresis still handles stop→Idle.
-    gait.current = THREE.MathUtils.damp(gait.current, moving && !recovering ? speed : 0, 14, delta);
+    // and making timeScale stutter. It already ramps; the avatar does the only smoothing.
+    gait.current = Math.hypot(walkVelocity.current.x, walkVelocity.current.z);
 
     // Sound follows measured displacement; animation retains its stable commanded gait.
     const footPos = rb.translation();
@@ -2403,6 +2430,13 @@ export function Player() {
         );
     }
     const photoActive = useHud.getState().sheet === "camera";
+    // Rapier interpolates the displayed body between physics ticks. Following
+    // the raw translation makes the camera run ahead every other frame.
+    const rendered = visual.current?.parent?.position;
+    const shown =
+      rendered && !sittingBench && rendered.distanceToSquared(v.focus.set(p.x, p.y, p.z)) < 1
+        ? rendered
+        : p; // A seat change or teleport can still have the previous render pose.
     // Rumah has a close orbit entirely inside its solid shell.
     if (isHomeRoom(p.x, p.z)) {
       if (editFloor !== null) {
@@ -2423,15 +2457,8 @@ export function Player() {
       const home = useHomeDesign.getState();
       const seat = sittingBench ?? nearbyHomeSeat(p, homeInteractions(home).seats, home.level);
       game.setNearby(seat ? { id: seat.id, label: seat.label, kind: "bench" } : null);
-      // Rapier interpolates the displayed body between physics ticks. Following
-      // the raw translation here makes the close camera run ahead every other frame.
-      const rendered = visual.current?.parent?.position;
-      const focus =
-        rendered && !sittingBench && rendered.distanceToSquared(v.focus.set(p.x, p.y, p.z)) < 1
-          ? rendered
-          : p; // A seat change or teleport can still have the previous render pose.
-      updateRoomCamera(focus, delta, homeCameraBounds, tvView?.focus);
-      if (photoActive) aimPhoto(focus, visual.current?.rotation.y ?? 0);
+      updateRoomCamera(shown, delta, homeCameraBounds, tvView?.focus);
+      if (photoActive) aimPhoto(shown, visual.current?.rotation.y ?? 0);
       return;
     }
     if (warungRoom) {
@@ -2454,8 +2481,8 @@ export function Player() {
         if (visual.current) visual.current.visible = false;
         return;
       }
-      updateRoomCamera(p, delta, warungCameraBounds.current);
-      if (photoActive) aimPhoto(p, visual.current?.rotation.y ?? 0);
+      updateRoomCamera(shown, delta, warungCameraBounds.current);
+      if (photoActive) aimPhoto(shown, visual.current?.rotation.y ?? 0);
       return;
     }
 
@@ -2550,8 +2577,8 @@ export function Player() {
     focusLift.current = faceStorefront
       ? targetLift
       : THREE.MathUtils.damp(focusLift.current, targetLift, 5, delta);
-    const focusY = p.y + focusLift.current;
-    const focus = v.focus.set(p.x, focusY, p.z);
+    const focusY = shown.y + focusLift.current;
+    const focus = v.focus.set(shown.x, focusY, shown.z);
     // Below the horizon, tilt the lens instead of pushing the camera through the ground.
     if (indoor && !inClub) pitch.current = Math.max(0.12, pitch.current);
     // Raise the camera on the uphill side of each flight, keeping it low under the landing.
@@ -2568,9 +2595,9 @@ export function Player() {
       const orbitPitch = Math.max(0, viewPitch);
       const reach = camDist.current * Math.cos(orbitPitch);
       ideal.set(
-        p.x + Math.sin(yaw.current) * reach,
+        shown.x + Math.sin(yaw.current) * reach,
         Math.min(cameraCeiling, focusY + camDist.current * Math.sin(orbitPitch) * 0.85 + 0.35),
-        p.z + Math.cos(yaw.current) * reach,
+        shown.z + Math.cos(yaw.current) * reach,
       );
     }
 
