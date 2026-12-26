@@ -2,6 +2,24 @@
 
 ## 26 Desember 2026
 
+### Stok dan pesanan Warungku
+
+- Game-Fix: Stok & harga kini menampilkan sisa barang di rak dan jumlah jenis yang habis atau menipis.
+- Game-Fix: Pesan antar kini langsung menampilkan pesanan dan gambar barang yang diminta.
+
+Ketuk Pasar di samping harga jual untuk menyamakan harga barang dengan harga pasar. Ketuk Grosir untuk belanja stok.
+
+Di Pesan antar, ketuk Cek pesanan lalu pilih Baca pesan untuk melihat permintaan pelanggan. Buka Armada untuk memeriksa kendaraan atau Hasil untuk melihat pendapatan dan ulasan. Tab Kurir muncul saat kamu sudah bisa merekrut kurir.
+
+### Operasional warung lebih mudah dibaca
+
+- Game-New: Di Untung/rugi, kamu bisa memilih Bulan ini, Hari ini, atau Kemarin.
+- Game-Fix: Jam buka, tagihan, dan syarat kavling kini lebih mudah dilihat lewat gambar dan penanda warna.
+
+Buka Warungku → Operasional → Untung/rugi, lalu ketuk Grafik & rincian untuk melihat grafik 30 hari dan biaya bulan ini.
+
+Di Jam & karyawan, kotak berwarna menunjukkan jam buka yang kamu pilih. Tekan Simpan untuk memakai jadwal baru. Kalau jam buka dan tutup sama, warung buka 24 jam.
+
 ### Perabot Pet
 
 - Game-New: Toko Perabot kini punya 10 ranjang pet, 10 bak mandi pet, dan 12 pagar kandang pet.

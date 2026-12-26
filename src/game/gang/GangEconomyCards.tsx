@@ -1,10 +1,19 @@
-import { useRef } from "react";
-import { CalendarClock, CircleCheck, ReceiptText, TriangleAlert } from "lucide-react";
+import { useRef, type ReactNode } from "react";
+import { CalendarClock, ChevronDown, CircleCheck, TriangleAlert, Zap } from "lucide-react";
 import { createId } from "@/lib/id";
 import { useWarung, warungCommand } from "@/game/warung/store";
 import { rupiah, type WarungRent } from "@/game/warung/model";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
+import { HudMenuArtwork } from "@/ui/hud/HudMenuArtwork";
+import { PhoneAppArtwork } from "@/ui/hud/PhoneAppArtwork";
 import "./warung-bill.css";
+
+const COST_ART: Record<string, ReactNode> = {
+  electricity: <Zap fill="#ffd34f" color="#c98a1b" aria-hidden />,
+  dues: <HudMenuArtwork kind="warung-community" />,
+  staff: <HudMenuArtwork kind="warung-work" />,
+  total: <KasMoneyIcon />,
+};
 
 export function GangCosts({ rent, bill = false }: { rent: WarungRent; bill?: boolean }) {
   if (rent.kind !== "gang" || (!rent.text && !bill)) return null;
@@ -30,12 +39,13 @@ export function GangCosts({ rent, bill = false }: { rent: WarungRent; bill?: boo
           .filter(({ amount }) => !bill || amount != null)
           .map(({ key, label, amount }) => (
             <div key={key}>
+              {bill && <i className="warung-cost-art">{COST_ART[key]}</i>}
               <dt>{label}</dt>
               <dd>{rupiah(amount ?? 0)}</dd>
             </div>
           ))}
       </dl>
-      {t["hint"] && <p className="warung-hint">{t["hint"]}</p>}
+      {!bill && t["hint"] && <p className="warung-hint">{t["hint"]}</p>}
     </div>
   );
 }
@@ -88,64 +98,79 @@ export function GangBillCard({ embedded = false }: { embedded?: boolean }) {
 
   if (!embedded) {
     const status = rent.sealed ? "sealed" : owed ? "due" : "settled";
-    const StatusIcon = rent.sealed ? TriangleAlert : owed ? CalendarClock : CircleCheck;
+    const StatusIcon = rent.sealed ? TriangleAlert : CalendarClock;
     const message = rent.sealed
       ? "Lunasi tunggakan untuk membuka kembali warung."
-      : owed
-        ? countdown || `Tunggakan ${rent.owedDays} hari.`
-        : (t["paid"] ?? "Tidak ada tagihan yang perlu dibayar.");
-    const dueTime = `${String(rent.dueHour).padStart(2, "0")}.00`;
-    const hint = t["hint"]?.toLowerCase();
-    const hintShowsDueTime =
-      hint?.includes(`pukul ${dueTime}`) || hint?.includes(`pukul ${dueTime.replace(".", ":")}`);
+      : countdown || `Telat ${rent.owedDays} hari.`;
+    const dueTime = `${String(rent.dueHour).padStart(2, "0")}.00 WIB`;
     return (
       <div className="warung-bill">
         <div className="warung-bill-layout">
-          <section className="warung-bill-summary">
-            <header className="warung-bill-header">
-              <span className="warung-bill-art">
-                <ReceiptText size={25} aria-hidden />
-              </span>
+          {status === "settled" ? (
+            <section className="warung-scene warung-bill-paid">
+              <img src="/assets/beginner-guide/warung-buka.webp" alt="" />
               <div>
                 <h4>{title}</h4>
                 <p>{rent.landlord}</p>
+                <strong>
+                  <CircleCheck size={20} aria-hidden />
+                  Lunas
+                </strong>
               </div>
-            </header>
-            <div className="warung-bill-total">
-              <div>
-                <span>Total tagihan</span>
-                <strong>{rupiah(rent.owed)}</strong>
+            </section>
+          ) : (
+            <section className="warung-bill-summary">
+              <header className="warung-bill-header">
+                <span className="warung-bill-art">
+                  <PhoneAppArtwork kind="cngbank" />
+                </span>
+                <div>
+                  <h4>{title}</h4>
+                  <p>{rent.landlord}</p>
+                </div>
+              </header>
+              <div className="warung-bill-total">
+                <div>
+                  <span>Total tagihan</span>
+                  <strong>{rupiah(rent.owed)}</strong>
+                </div>
+                <span className="warung-bill-status" data-status={status}>
+                  {rent.sealed ? (t["sealed"] ?? "Warung disegel") : "Belum dibayar"}
+                </span>
               </div>
-              <span className="warung-bill-status" data-status={status}>
-                {rent.sealed
-                  ? (t["sealed"] ?? "Warung disegel")
-                  : owed
-                    ? "Menunggak"
-                    : "Tidak ada tunggakan"}
-              </span>
-            </div>
-            <p className="warung-bill-message" data-status={status}>
-              <StatusIcon size={16} aria-hidden />
-              <span>{message}</span>
-            </p>
-            {actions}
-            {owed && cash < rent.daily && (
-              <p className="warung-bill-shortfall">
-                Kas kurang {rupiah(rent.daily - cash)} untuk membayar satu hari.
+              <p className="warung-bill-message" data-status={status}>
+                <StatusIcon size={16} aria-hidden />
+                <span>{message}</span>
               </p>
-            )}
-            {payable > 0 && payable < rent.owed && (
-              <p className="warung-bill-shortfall">
-                Nominal ini membayar {Math.floor(payable / rent.daily)} dari {rent.owedDays} hari.
-              </p>
-            )}
-          </section>
+              {actions}
+              {owed && cash < rent.daily && (
+                <p className="warung-bill-shortfall">
+                  Kas kurang {rupiah(rent.daily - cash)} untuk membayar satu hari.
+                </p>
+              )}
+              {payable > 0 && payable < rent.owed && (
+                <p className="warung-bill-shortfall">
+                  Kas cukup untuk {Math.floor(payable / rent.daily)} dari {rent.owedDays} hari.
+                </p>
+              )}
+            </section>
+          )}
           <section className="warung-bill-breakdown">
-            <header className="warung-bill-breakdown-head">
-              <h4>Rincian biaya harian</h4>
-              {!hintShowsDueTime && <p>Jatuh tempo pukul {dueTime} WIB</p>}
-            </header>
+            <h4>Biaya per hari</h4>
             <GangCosts rent={rent} bill />
+            {t["hint"] || (status === "settled" && t["paid"]) ? (
+              <details className="warung-bill-info">
+                <summary>
+                  <CalendarClock size={16} aria-hidden />
+                  Ditagih {dueTime}
+                  <ChevronDown size={16} aria-hidden />
+                </summary>
+                {status === "settled" && t["paid"] && <p className="warung-hint">{t["paid"]}</p>}
+                {t["hint"] && <p className="warung-hint">{t["hint"]}</p>}
+              </details>
+            ) : (
+              <p className="warung-hint">Ditagih {dueTime}</p>
+            )}
           </section>
         </div>
       </div>

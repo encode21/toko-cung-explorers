@@ -50,7 +50,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Atur kapan pembeli boleh datang.",
     steps: [
       {
-        text: "Di Warungku, pilih Operasional → Jadwal & pegawai. Pada Jam buka, atur Buka dan Tutup, lalu tekan Simpan.",
+        text: "Di Warungku, pilih Operasional → Jam & karyawan. Atur jam Buka dan Tutup, lalu tekan Simpan.",
         action: { sheet: "warung" },
       },
       {

@@ -27,6 +27,7 @@ import {
   SHELF_ITEMS,
   buyChance,
   fairPrice,
+  stockAlerts,
   debtorSpot,
   rupiah,
   type WarungDebt,
@@ -37,6 +38,7 @@ import { ProductArt } from "@/game/warung/ProductArt";
 import { basketTotal as agenBasketTotal, kulakanPrice } from "@/game/warung/agen";
 import { grosirLineCost, grosirUnitPrice } from "@/game/warung/grosir-sale";
 import { AgenPricing } from "./agen/AgenUi";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { WarungHome } from "./WarungHome";
 import { WarungOperations } from "./WarungOperations";
 import { DeliveryPanel } from "./DeliveryPanel";
@@ -581,27 +583,36 @@ function Harga() {
   const w = data?.warung;
   if (!data || !w) return <OpenForm />;
   const rows = w.stock;
+  const { empty, low } = stockAlerts(rows, w.maxStock);
+  const grosir = (
+    <button
+      type="button"
+      className="warung-cta warung-stock-buy"
+      onClick={() => useHud.getState().setSheet("tokocung")}
+    >
+      <PhoneAppArtwork kind="tokocung" />
+      Grosir
+    </button>
+  );
   if (!rows.length)
     return (
-      <div className="warung-empty-banner">
+      <div className="warung-scene">
+        <img src="/assets/beginner-guide/warung-stok.webp" alt="" />
         <div>
-          <strong>Belum ada barang di rak</strong>
-          <p>Belanja grosir dulu di Toko Cung supaya bisa atur harga jualmu.</p>
+          <h4>Rak masih kosong</h4>
+          {grosir}
         </div>
-        <button
-          type="button"
-          className="warung-cta"
-          onClick={() => useHud.getState().setSheet("tokocung")}
-        >
-          Grosir di Toko Cung App
-        </button>
       </div>
     );
   return (
-    <div className="warung-list">
-      <p className="warung-hint">
-        Harga sampai 5% di atas pasar tetap Laris (+bonus 10% saat layani langsung).
-      </p>
+    <div className="warung-list warung-stock">
+      <div className="warung-stock-head">
+        <PhoneAppArtwork kind="inventory" />
+        <strong>{rows.length} jenis</strong>
+        {empty.length > 0 && <span data-tone="bad">{empty.length} habis</span>}
+        {low.length > 0 && <span data-tone="ok">{low.length} menipis</span>}
+        {grosir}
+      </div>
       <div className="warung-price-list">
         {rows.map((s) => {
           const item = data.catalog.find((i) => i.id === s.itemId);
@@ -615,7 +626,9 @@ function Harga() {
           const d = demand(s.price, item.market);
           return (
             <article key={s.itemId} className="warung-price-row">
-              <ProductArt id={item.id} size={40} />
+              <div className="warung-stock-art">
+                <ProductArt id={item.id} size={52} />
+              </div>
               <div className="warung-price-row-info">
                 <div className="warung-price-row-head">
                   <strong>{item.name}</strong>
@@ -623,9 +636,20 @@ function Harga() {
                     {d.label}
                   </span>
                 </div>
+                <div className="warung-stock-count" data-low={low.includes(s.itemId) || undefined}>
+                  <div className="warung-meter" aria-hidden>
+                    <span style={{ width: `${(s.qty / w.maxStock) * 100}%` }} />
+                  </div>
+                  {s.qty ? (
+                    <b aria-label={`Stok ${s.qty} dari ${w.maxStock}`}>
+                      {s.qty}/{w.maxStock}
+                    </b>
+                  ) : (
+                    <b data-tone="bad">Habis</b>
+                  )}
+                </div>
                 <small>
-                  Untung <b>{rupiah(s.price - kulakanPrice(item, data.agen))}</b> · Pasar{" "}
-                  {rupiah(item.market)} · Stok {s.qty}
+                  Untung <b>{rupiah(s.price - kulakanPrice(item, data.agen))}</b>
                 </small>
               </div>
               <div className="warung-price-row-ctrl">
@@ -648,30 +672,24 @@ function Harga() {
                     +
                   </button>
                 </div>
-                {s.price !== item.market && (
-                  <button
-                    type="button"
-                    className="warung-reset-link"
-                    disabled={busy}
-                    onClick={() => set(item.market)}
-                  >
-                    Pasar
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="warung-reset-link"
+                  aria-label={`Samakan harga ${item.name} dengan pasar ${rupiah(item.market)}`}
+                  disabled={busy || s.price === item.market}
+                  onClick={() => set(item.market)}
+                >
+                  Pasar
+                  <b>{rupiah(item.market)}</b>
+                </button>
               </div>
             </article>
           );
         })}
       </div>
-      <div className="warung-actions">
-        <button
-          type="button"
-          className="warung-cta"
-          onClick={() => useHud.getState().setSheet("tokocung")}
-        >
-          Grosir di Toko Cung App
-        </button>
-      </div>
+      <p className="warung-hint">
+        Hingga 5% di atas pasar tetap Laris. Layani langsung untuk bonus 10%.
+      </p>
       <AgenPricing />
     </div>
   );

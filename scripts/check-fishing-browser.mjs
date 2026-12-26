@@ -734,7 +734,7 @@ try {
     assert.equal(await recap.locator(".daily-recap-result dd").innerText(), "Rp37.700");
     await page.screenshot({ path: `${output}/${label}-recap.png` });
     await press("Lihat laporan");
-    await page.getByRole("button", { name: "Laba/rugi", pressed: true }).waitFor({ timeout: 4000 });
+    await page.getByRole("button", { name: "Untung/rugi", pressed: true }).waitFor({ timeout: 4000 });
     assert.deepEqual(errors, []);
     report.push({
       label,

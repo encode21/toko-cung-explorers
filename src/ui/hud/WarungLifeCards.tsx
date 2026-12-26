@@ -1,8 +1,10 @@
+import { Zap } from "lucide-react";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
-import { GangBillCard, GangCosts } from "@/game/gang/GangEconomyCards";
+import { WeatherShortcutArtwork } from "./WeatherShortcutArtwork";
+import { GangBillCard } from "@/game/gang/GangEconomyCards";
 import { useState } from "react";
 import { useWarung, warungCommand } from "@/game/warung/store";
-import { rupiah, warungOpenNow } from "@/game/warung/model";
+import { isWarungOpenAt, rupiah, warungOpenNow } from "@/game/warung/model";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -32,7 +34,12 @@ function HourStepper({
   };
   return (
     <div className="warung-hour-stepper">
-      <span id={`hour-${label}`}>{label}</span>
+      <span id={`hour-${label}`}>
+        <i>
+          <WeatherShortcutArtwork condition={value >= 6 && value < 18 ? "clear" : "night"} />
+        </i>
+        {label}
+      </span>
       <div>
         <button
           type="button"
@@ -129,6 +136,9 @@ export function RentCard({ embedded = false }: { embedded?: boolean }) {
       data-tone={rent.sealed ? "danger" : "warn"}
     >
       <div className="warung-card-head">
+        {!embedded && (
+          <img className="warung-chat-avatar" src="/assets/beginner-guide/koko-cung.webp" alt="" />
+        )}
         <strong>{rent.landlord}</strong>
         <span className="warung-level-pill">
           {rent.sealed ? "Disegel" : `Nunggak ${rent.owedDays} hari`}
@@ -189,53 +199,70 @@ export function HoursCard() {
   const [draft, setDraft] = useState<[number, number] | null>(null);
   const gameHour = useSceneTime((s) => s.hour);
   if (!w) return null;
-  const openNow = warungOpenNow(w, gameHour);
+  const openNow = warungOpenNow(w, gameHour) && !rent?.sealed;
   const [open, close] = draft ?? [w.openHour, w.closeHour];
   const changed = open !== w.openHour || close !== w.closeHour;
+  const hours = Array.from({ length: 24 }, (_, h) => isWarungOpenAt(open, close, h));
   return (
-    <div className="warung-card warung-life">
-      <div className="warung-card-head">
-        <strong>Jam buka</strong>
-        <span className="warung-level-pill" data-closed={!openNow || rent?.sealed || undefined}>
-          {rent?.sealed ? (rent.text?.["sealed"] ?? "Disegel") : openNow ? "Buka" : "Tutup"}
-        </span>
+    <div className="warung-scene warung-schedule" role="group" aria-label="Jam buka">
+      <img src={`/assets/beginner-guide/${openNow ? "warung-jam" : "warung-kunci"}.webp`} alt="" />
+      <span className="warung-hour-sign" data-closed={!openNow || undefined}>
+        {rent?.sealed ? (rent.text?.["sealed"] ?? "Disegel") : openNow ? "Buka" : "Tutup"}
+      </span>
+      <div>
+        <div className="warung-hour-track">
+          <div aria-hidden>
+            {hours.map((active, h) => (
+              <i
+                key={h}
+                data-open={active || undefined}
+                data-night={h < 6 || h >= 18 || undefined}
+              />
+            ))}
+          </div>
+          <strong aria-live="polite">{hours.filter(Boolean).length} jam</strong>
+        </div>
+        <div className="warung-hours-row">
+          <HourStepper
+            label="Buka"
+            value={open}
+            disabled={busy}
+            onChange={(h) => setDraft([h, close])}
+          />
+          <HourStepper
+            label="Tutup"
+            value={close}
+            disabled={busy}
+            onChange={(h) => setDraft([open, h])}
+          />
+          <button
+            type="button"
+            className="warung-cta"
+            disabled={busy || !changed}
+            onClick={() =>
+              void warungCommand("hours", { openHour: open, closeHour: close }).then(
+                (s) => s && setDraft(null),
+              )
+            }
+          >
+            Simpan
+          </button>
+        </div>
+        <ul className="warung-hour-tips">
+          <li>
+            <i className="warung-art">
+              <WeatherShortcutArtwork condition="night" />
+            </i>
+            22.00–05.00 sepi
+          </li>
+          <li>
+            <i className="warung-art">
+              <Zap fill="#ffd34f" color="#c98a1b" aria-hidden />
+            </i>
+            Buka lama, listrik naik
+          </li>
+        </ul>
       </div>
-      <div className="warung-hours-row">
-        <HourStepper
-          label="Buka"
-          value={open}
-          disabled={busy}
-          onChange={(h) => setDraft([h, close])}
-        />
-        <HourStepper
-          label="Tutup"
-          value={close}
-          disabled={busy}
-          onChange={(h) => setDraft([open, h])}
-        />
-        <button
-          type="button"
-          className="warung-secondary"
-          disabled={busy || !changed}
-          onClick={() =>
-            void warungCommand("hours", { openHour: open, closeHour: close }).then(
-              (s) => s && setDraft(null),
-            )
-          }
-        >
-          Simpan
-        </button>
-      </div>
-      {open === close && <p className="warung-hint">Jam buka = jam tutup: buka 24 jam.</p>}
-      {rent && <GangCosts rent={rent} />}
-      <p className="warung-hint">
-        Pakai jam dunia (1 hari = 48 menit). Pembeli hanya datang saat buka; jam 22–05 cuma separuh
-        ramainya. Makin lama buka, makin besar listrik di tagihan {rent?.landlord ?? "Koko Cung"}
-        {rent
-          ? ` (sekarang ${rupiah(rent.daily)}/hari asli, jatuh tempo ${hh(rent.dueHour)} WIB)`
-          : ""}
-        .
-      </p>
     </div>
   );
 }

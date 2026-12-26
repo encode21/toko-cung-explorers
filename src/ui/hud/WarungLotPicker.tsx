@@ -1,9 +1,12 @@
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
+import { LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import type { CityLotState, WarungLotOffer } from "@/game/warung/model";
 import { rupiah } from "@/game/warung/model";
 import { useProfile } from "@/identity/profile-store";
 import { useHud } from "@/state/hud-store";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { HudMenuArtwork } from "./HudMenuArtwork";
 import { useMapFocus } from "@/ui/minimap/map-focus";
 
 const TIER_ORDER = { premium: 0, tengah: 1, pinggir: 2 } as const;
@@ -94,9 +97,14 @@ export function WarungLotCard({
   const [pick, setPick] = useState<WarungLotOffer | null>(null);
   const mine = lots.find((l) => l.mine);
   return (
-    <div className="warung-card warung-life">
+    <div className="warung-card warung-life warung-lots">
       <div className="warung-card-head">
-        <strong>Kavling</strong>
+        <strong className="warung-lot-head">
+          <i className="warung-art">
+            <PhoneAppArtwork kind="map" />
+          </i>
+          Kavling
+        </strong>
         <span className="warung-level-pill">
           {mine ? `#${mine.lot + 1} · ${mine.tierName}` : "Belum ada"}
         </span>
@@ -111,7 +119,7 @@ export function WarungLotCard({
               useHud.getState().setSheet("map");
             }}
           >
-            Pilih kavling di peta
+            Pilih di peta
           </button>
           <button type="button" className="warung-secondary" onClick={() => setOpen(true)}>
             Lihat daftar
@@ -142,7 +150,7 @@ export function WarungLotCard({
               {pick.price ? <PurchaseAmount amount={pick.price} /> : "Pindah gratis"}
             </button>
           )}
-          <p className="warung-hint">Kavling lama dilepas tanpa uang kembali. Stok ikut pindah.</p>
+          <p className="warung-hint">Uang kavling lama tidak kembali. Stok ikut pindah.</p>
         </>
       )}
     </div>
@@ -153,7 +161,7 @@ export function WarungLotCard({
 const REQ_LABEL: Record<string, string> = {
   warung_level: "Level warung",
   player_level: "Level pemain",
-  total_sales: "Total omzet",
+  total_sales: "Total penjualan",
 };
 
 /**
@@ -176,22 +184,27 @@ export function CityLotQueue({
   if (!city.enabled || !city.tiers) return null;
   const q = city.queue;
   return (
-    <div className="warung-card warung-life">
+    <div className="warung-card warung-life warung-lots">
       <div className="warung-card-head">
-        <strong>Kavling kota</strong>
-        <span className="warung-level-pill">Sewa ×{city.rentMultiplier} ke Koko Cung</span>
+        <strong className="warung-lot-head">
+          <i className="warung-art">
+            <HudMenuArtwork kind="warung-community" />
+          </i>
+          Kavling kota
+        </strong>
+        <span className="warung-level-pill">Sewa ×{city.rentMultiplier}</span>
       </div>
       {q?.status === "offered" && q.lot !== null ? (
         <div className="warung-card-actions">
           <p className="warung-hint">
-            Koko Cung menawarkan Kavling #{q.lot + 1}
+            Kavling #{q.lot + 1} tersedia
             {q.expiresAt
               ? ` sampai ${new Date(q.expiresAt).toLocaleString("id-ID", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
               : ""}
             .
           </p>
           <button type="button" className="warung-cta" disabled={busy} onClick={onAccept}>
-            Ambil Kavling #{q.lot + 1}
+            Ambil kavling
           </button>
           <button type="button" className="warung-secondary" disabled={busy} onClick={onLeave}>
             Lewati
@@ -201,54 +214,68 @@ export function CityLotQueue({
         <div className="warung-card-actions">
           <p className="warung-hint">
             Antre kavling {city.tiers.find((t) => t.tier === q.tier)?.name ?? q.tier}
-            {q.position ? ` · urutan ke-${q.position}` : ""}. Koko Cung kabari kalau ada yang
-            kosong.
+            {q.position ? ` · urutan ke-${q.position}` : ""}
           </p>
           <button type="button" className="warung-secondary" disabled={busy} onClick={onLeave}>
             Keluar antrean
           </button>
         </div>
       ) : (
-        <ul className="warung-rec-items warung-lot-list" aria-label="Antre kavling kota">
-          {city.tiers.map((t) => (
-            <li key={t.tier}>
-              <span>
-                {t.name} · +{t.npcBonusPercent}% pembeli
-                <small>
-                  {t.price ? `${rupiah(t.price)} · ` : "Gratis · "}
-                  {t.missing.length ? "Belum memenuhi syarat" : "Syarat terpenuhi"} · {t.waiting}{" "}
-                  antre
-                </small>
-                {t.requirements?.map((r) => (
-                  <small key={r.key} data-ok={r.ok || undefined}>
-                    {r.ok ? "✓" : "○"} {r.label ?? REQ_LABEL[r.key] ?? r.key} minimal{" "}
-                    {r.key === "total_sales"
-                      ? `${rupiah(r.need)} · kamu ${rupiah(r.have)}`
-                      : `${r.need} · kamu ${r.have}`}
-                  </small>
-                ))}
-              </span>
-              {t.missing.length ? (
-                <b className="warung-demand" data-tone="bad">
-                  Belum bisa
-                </b>
-              ) : (
-                <button
-                  type="button"
-                  className="warung-secondary"
-                  disabled={busy}
-                  onClick={() => onJoin(t.tier)}
-                >
-                  Antre
-                </button>
-              )}
-            </li>
-          ))}
+        <ul className="warung-city-lots" aria-label="Antre kavling kota">
+          {city.tiers.map((t) => {
+            const unmet = t.requirements?.filter((r) => !r.ok);
+            return (
+              <li key={t.tier} data-tier={t.tier}>
+                <header>
+                  <i className="warung-art">
+                    <PhoneAppArtwork kind="warung" />
+                  </i>
+                  <div>
+                    <h4>{t.name}</h4>
+                    <small>+{t.npcBonusPercent}% pembeli</small>
+                  </div>
+                  {t.missing.length > 0 && <LockKeyhole size={16} aria-label="Terkunci" />}
+                </header>
+                <div className="warung-lot-price">
+                  <b>{t.price ? rupiah(t.price) : "Gratis"}</b>
+                  {t.waiting} antre
+                </div>
+                {t.missing.length ? (
+                  unmet?.length ? (
+                    unmet.map((r) => (
+                      <small key={r.key} className="warung-lot-need">
+                        {r.label ?? REQ_LABEL[r.key] ?? r.key}
+                        <b>
+                          {r.key === "total_sales"
+                            ? `${rupiah(r.have)} / ${rupiah(r.need)}`
+                            : `${r.have} / ${r.need}`}
+                        </b>
+                        <span className="warung-life-bar" aria-hidden>
+                          <i style={{ width: `${Math.min(100, (r.have / r.need) * 100)}%` }} />
+                        </span>
+                      </small>
+                    ))
+                  ) : (
+                    <small>Belum bisa antre</small>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className="warung-cta"
+                    disabled={busy}
+                    aria-label={`Antre kavling ${t.name}`}
+                    onClick={() => onJoin(t.tier)}
+                  >
+                    Antre
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <p className="warung-hint">
-        Tidak login {city.inactiveDays} hari atau warung disegel: kavling dilepas, warung pulang ke
-        rumah gang dengan barang dan kas utuh.
+        Disegel atau absen {city.inactiveDays} hari? Warung kembali ke gang. Barang dan kas aman.
       </p>
     </div>
   );

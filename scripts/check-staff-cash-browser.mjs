@@ -48,13 +48,12 @@ try {
       window.warung.setState({ panelTab: "operasional" });
       window.hud.getState().setSheet("warung");
     });
-    await page.getByRole("button", { name: "Jadwal & pegawai", exact: true }).click();
+    await page.getByRole("button", { name: "Jam & karyawan", exact: true }).click();
     const staff = page.getByRole("region", { name: "Karyawan", exact: true });
     await staff.waitFor();
     await staff.scrollIntoViewIfNeeded();
     assert.equal(await staff.locator(".staff-card").count(), 2);
     assert.equal(await staff.locator("details[open]").count(), 0);
-    await staff.getByText("Gaji manual", { exact: true }).waitFor();
     await staff.getByText("1 hari lagi pamit jika belum dibayar", { exact: true }).waitFor();
     await staff.getByText("Rp80.000", { exact: true }).waitFor();
     const target = staff.getByRole("group", { name: "Target isi rak" });

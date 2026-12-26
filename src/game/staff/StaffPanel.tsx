@@ -64,16 +64,18 @@ function StaffCard({
       <p className="staff-effect">{ROLE_BENEFIT[member.kind]}</p>
       <dl className="staff-pay">
         <div>
-          <dt>Gaji harian</dt>
+          <dt>Gaji per hari</dt>
           <dd>
             <KasMoneyIcon />
             {rupiah(member.daily)}
           </dd>
         </div>
-        <div>
-          <dt>Belum dibayar</dt>
-          <dd data-due={due}>{rupiah(member.amountDue ?? 0)}</dd>
-        </div>
+        {due && (
+          <div>
+            <dt>Belum dibayar</dt>
+            <dd data-due>{rupiah(member.amountDue)}</dd>
+          </div>
+        )}
       </dl>
       <div className="staff-card-notes">
         {!active && member.requirement && (
@@ -105,13 +107,9 @@ function StaffCard({
         )}
         {active && !due && <p className="staff-paid">✓ Gaji sudah beres</p>}
         {!active && due && (
-          <p className="staff-warning">Lunasi gaji tertunda lewat CngBank sebelum rekrut lagi.</p>
+          <p className="staff-warning">Lunasi gajinya dulu sebelum rekrut lagi.</p>
         )}
-        {member.status === "left" && (
-          <p>
-            Karyawan sudah pamit karena gaji belum dibayar 3 hari. Bisa direkrut lagi tanpa denda.
-          </p>
-        )}
+        {member.status === "left" && <p>Berhenti karena gaji telat 3 hari. Bisa direkrut lagi.</p>}
       </div>
       {member.kind === "courier" && active && member.restockTargetPercent != null && (
         <fieldset className="staff-target" disabled={pending}>
@@ -134,9 +132,7 @@ function StaffCard({
               </button>
             ))}
           </div>
-          <small>
-            Stok di bawah 25% diisi sampai target ini. Pesanan yang sudah dikirim tetap datang.
-          </small>
+          <small>Kurir belanja kalau stok di bawah 25%.</small>
         </fieldset>
       )}
       <footer className="staff-card-action">
@@ -166,9 +162,7 @@ function StaffCard({
           <ChevronDown size={16} aria-hidden />
         </summary>
         <p>{member.effect}</p>
-        <p>
-          {rupiah(member.monthly)}/bulan · {text.rounding}
-        </p>
+        <p>{rupiah(member.monthly)}/bulan</p>
       </details>
     </article>
   );
@@ -190,15 +184,14 @@ export function StaffPanel({ business }: { business: StaffBusiness }) {
     <section className="staff-panel" aria-label={title}>
       <header className="staff-panel-heading">
         <h4>{title}</h4>
-        <span className="staff-manual">Gaji manual</span>
         {members.length > 0 && (
           <span>
-            {activeCount} dari {members.length} posisi terisi
+            {activeCount} dari {members.length} sudah bekerja
           </span>
         )}
       </header>
       <p className="staff-intro">
-        Cek pesan karyawan, lalu transfer gajinya lewat CngBank. Kas tidak dipotong otomatis.
+        Gaji tidak dipotong otomatis. Bayar sendiri, jangan sampai telat 3 hari.
       </p>
       {error && (
         <p className="warung-error" role="alert">

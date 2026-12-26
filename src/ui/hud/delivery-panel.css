@@ -1,9 +1,149 @@
 .delivery-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  overflow-wrap: anywhere;
   color: #79584d;
   font-size: 13px;
+}
+
+.delivery-panel .warung-manager-switch.warung-manager-switch--operations {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0 0 4px;
+  background: #fffdf8;
+}
+.delivery-panel .warung-manager-switch button:focus-visible {
+  outline-offset: -3px;
+}
+.warung-manager-body[data-task="antar"] {
+  scroll-padding-top: 62px;
+}
+.warung-manager .warung-manager-body .delivery-panel :is(button, summary, label) {
+  min-height: 44px;
+}
+.delivery-panel .delivery-request {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: #fbf4e9;
+}
+.delivery-request > :is(.delivery-card-title, .delivery-muted, .delivery-items) {
+  grid-column: 1 / -1;
+}
+.delivery-request .delivery-items li {
+  background: #fff;
+}
+.warung-manager .warung-scene.delivery-scene summary {
+  display: list-item;
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 750;
+}
+.delivery-request summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.delivery-request summary .phone-app-artwork {
+  width: 32px;
+  height: 32px;
+}
+.delivery-request .delivery-actions {
+  align-self: start;
+}
+.delivery-panel .delivery-ready {
+  flex-flow: row wrap;
+  align-items: center;
+}
+.delivery-ready label {
+  flex: 1 1 240px;
+  flex-wrap: wrap;
+  cursor: pointer;
+}
+.delivery-ready label > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.delivery-ready label input[type="checkbox"] {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: #16839c;
+}
+.delivery-ready .delivery-muted {
+  width: 100%;
+  font-weight: 500;
+}
+.warung-scene.delivery-scene {
+  grid-template-columns: 32% minmax(0, 1fr);
+  min-height: 180px;
+}
+.warung-scene.delivery-scene > img {
+  object-position: 50% 14%;
+}
+.warung-scene.delivery-scene > div {
+  justify-items: start;
+  padding-inline: 18px;
+}
+.delivery-scene h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 850;
+  font-size: 18px;
+}
+.delivery-scene .delivery-btn {
+  min-width: 140px;
+  box-shadow: inset 0 -3px 2px #1599b5;
+}
+.delivery-panel > .delivery-btn--secondary {
+  align-self: center;
+}
+.delivery-vehicle,
+.delivery-panel .delivery-badge,
+.delivery-items,
+.delivery-items li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.delivery-panel .delivery-badge {
+  width: fit-content;
+}
+.delivery-vehicle :is(.phone-app-artwork, .mmo-menu-artwork),
+.delivery-section-header :is(.phone-app-artwork, .mmo-menu-artwork) {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.delivery-items {
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.delivery-items li {
+  background: #fbf4e9;
+  border-radius: 12px;
+  padding: 3px 10px 3px 4px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.delivery-panel .delivery-muted {
+  color: #79614e;
+}
+.delivery-panel .delivery-btn--accent {
+  color: #63411f;
+}
+.delivery-panel .game-choice-chip {
+  white-space: normal;
+  max-width: 100%;
 }
 
 .delivery-section {
@@ -18,6 +158,7 @@
 
 .delivery-section-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -146,7 +287,7 @@
 
 .delivery-economy-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 

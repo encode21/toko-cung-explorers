@@ -19,16 +19,16 @@
   gap: 8px 12px;
 }
 .warung-upgrade .warung-upgrade-heading h4 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   font-size: 18px;
   font-weight: 800;
   line-height: 1.3;
 }
 .warung-upgrade p {
   max-width: none;
-}
-.warung-upgrade .warung-upgrade-heading p {
-  margin-top: 3px;
-  color: #79614e;
 }
 .warung-upgrade-levels {
   display: inline-flex;
@@ -120,26 +120,14 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.warung-upgrade-balance {
-  margin: 0;
+.warung-upgrade-shortfall {
   font-size: 12px;
-}
-.warung-upgrade-balance > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 8px;
-}
-.warung-upgrade-balance dd {
-  margin: 0;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-}
-.warung-upgrade .warung-upgrade-shortfall {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #ffeadb;
   color: #854324;
+}
+.warung-upgrade-shortfall .warung-life-bar {
+  height: 12px;
+  margin-bottom: 4px;
+  background: #e6dacb;
 }
 .warung-upgrade .warung-upgrade-duration {
   display: flex;
@@ -155,7 +143,6 @@
   margin-top: 1px;
 }
 .warung-upgrade-duration small {
-  display: block;
   color: #79614e;
   font-size: 11px;
   font-weight: 400;
@@ -166,9 +153,10 @@
 }
 .warung-upgrade .warung-upgrade-rules {
   display: flex;
+  align-items: center;
   gap: 8px;
   color: #79614e;
-  background: #ff000024;
+  background: #fbe4d8;
   padding: 10px;
   border-radius: 12px;
 }
@@ -236,9 +224,6 @@
   border-radius: 50%;
   background: #f1dfb9;
   color: #91612c;
-}
-.warung-upgrade-state p {
-  max-width: 42ch;
 }
 .warung-upgrade-state--active {
   container: warung-renovation / inline-size;
@@ -456,6 +441,18 @@
   height: 34px;
 }
 @media (max-height: 440px) {
+  .warung-operation-detail.warung-upgrade {
+    gap: 8px;
+  }
+  .warung-upgrade-overview {
+    padding: 8px;
+  }
+  .warung-upgrade-preview {
+    height: 152px;
+  }
+  .warung-upgrade-purchase {
+    gap: 7px;
+  }
   .warung-upgrade-state--active {
     gap: 7px;
   }
@@ -488,7 +485,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@container (min-width: 520px) {
+@container (min-width: 460px) {
   .warung-upgrade-overview {
     grid-template-columns: minmax(0, 1.25fr) minmax(210px, 1fr);
     align-items: start;
@@ -498,7 +495,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container (max-width: 519px) {
+@container (max-width: 459px) {
   .warung-upgrade-purchase {
     grid-row: 1;
   }

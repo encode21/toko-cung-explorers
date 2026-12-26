@@ -321,6 +321,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **26 Desember 2026** — Tab Armada di Warungku → Pesan antar menampilkan kapasitas dan meter kondisi kendaraan. Pilihan kendaraan, batas muatan, setoran dan syarat sopir tetap mengikuti data pengiriman.
+
 - **26 Desember 2026** — Kursi Supra, Mini dan Eclipse GSX maju 1,5–2,5 cm supaya tangan karakter anak sampai ke setir. Tes GT-R disesuaikan dengan model R34 yang sekarang. Uji: tests/social-avatar-gameplay.test.mjs, tests/gt-r.test.mjs.
 - **26 Desember 2026** — HP melepas GLB kendaraan, velg dan rem yang tidak lagi tampil. Tekstur berlebih di 21 GLB kendaraan, velg dan rem dikecilkan dengan `art/vehicles/shrink-textures.mjs`; geometri tidak berubah. Uji: scripts/check-vehicle-warmup-browser.mjs.
 - **26 Desember 2026** — Tekstur velg BBS (4096 px) dan Enkei RPF1 (2048 px) dikecilkan ke 1024 px. Geometri tidak berubah.

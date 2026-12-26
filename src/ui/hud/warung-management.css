@@ -250,8 +250,74 @@
   border-radius: 0;
   background: none;
 }
+.warung-stock-head,
+.warung-manager .warung-stock-buy,
+.warung-stock-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.warung-stock-head {
+  flex-wrap: wrap;
+}
+.warung-stock-head > span[data-tone] {
+  border-radius: 12px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.warung-stock-head [data-tone="bad"] {
+  background: #fbe4d8;
+  color: #98573a;
+}
+.warung-stock-head [data-tone="ok"] {
+  background: #fff0ce;
+  color: #895716;
+}
+.warung-stock-head :is(.phone-app-artwork, .mmo-menu-artwork),
+.warung-stock-buy .phone-app-artwork {
+  width: 32px;
+  height: 32px;
+}
+.warung-manager button.warung-cta.warung-stock-buy {
+  justify-self: start;
+  min-height: 44px;
+  padding: 4px 14px;
+  color: #103f50;
+}
+.warung-stock-head .warung-stock-buy {
+  margin-left: auto;
+}
+.warung-stock-art {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border-radius: 14px;
+  background: #fbf4e9;
+}
+.warung-stock-count {
+  max-width: 230px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.warung-stock-count[data-low] .warung-meter > span {
+  background: #ffa415;
+}
+.warung-stock-count [data-tone="bad"] {
+  color: #a2421f;
+}
+.warung-stock .warung-price-list {
+  gap: 0;
+}
 .warung-manager .warung-price-row {
   gap: 8px;
+}
+.warung-stock > .warung-price-list .warung-price-row {
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+}
+.warung-stock .warung-price-row-head {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 .warung-manager .warung-price-row-head strong {
   font-size: 13px;
@@ -971,6 +1037,9 @@
   .warung-manager .warung-price-row {
     grid-template-columns: 32px minmax(0, 1fr);
   }
+  .warung-stock > .warung-price-list .warung-price-row {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
   .warung-manager .warung-price-row-ctrl {
     grid-column: 1 / -1;
     justify-content: flex-start;
@@ -979,6 +1048,20 @@
 .warung-manager .warung-reset-link {
   min-height: 44px;
   min-width: 44px;
+}
+.warung-stock > .warung-price-list .warung-reset-link {
+  min-width: 78px;
+  color: #134e63;
+  background: #def3f6;
+}
+.warung-stock > .warung-price-list .warung-reset-link b {
+  display: block;
+}
+.warung-stock > .warung-price-list .warung-reset-link:disabled {
+  color: #79614e;
+  border-color: transparent;
+  background: none;
+  cursor: default;
 }
 
 /* Disaster quote: one warning surface, with full cost and non-cash relief separated. */

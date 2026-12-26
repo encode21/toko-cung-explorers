@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronDown } from "lucide-react";
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { worldRequest } from "@/services/world/client";
 import { useWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
@@ -19,10 +21,15 @@ interface Report {
   yesterday: Totals;
   month: Totals;
   days: { date: string; sales: number; costs: number }[];
-  labels: Record<"title" | "note" | "staff_note" | "staff_gain" | "staff_loss", string>;
+  labels: Record<"title" | "note" | "staff_gain" | "staff_loss", string>;
 }
 
-const signed = (n: number) => `${n < 0 ? "−" : ""}${rupiah(Math.abs(n))}`;
+const PERIODS = [
+  ["month", "Bulan ini"],
+  ["today", "Hari ini"],
+  ["yesterday", "Kemarin"],
+] as const;
+const result = (n: number) => (n < 0 ? "Rugi" : n > 0 ? "Untung" : "Impas");
 const dayLabel = (iso: string) =>
   new Date(`${iso}T12:00:00+07:00`).toLocaleDateString("id-ID", {
     day: "numeric",
@@ -35,6 +42,7 @@ export function WarungReportCard() {
   const newest = useWarung((s) => s.data?.journal[0]?.id);
   const [report, setReport] = useState<Report | null>(null);
   const [failed, setFailed] = useState(false);
+  const [period, setPeriod] = useState<(typeof PERIODS)[number][0]>("month");
   const [picked, setPicked] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
@@ -50,87 +58,123 @@ export function WarungReportCard() {
       <p className="warung-hint">{failed ? "Laporan belum bisa dimuat." : "Memuat laporan…"}</p>
     );
   const t = report.labels;
+  const { profit, sales, costs } = report[period];
   const peak = Math.max(1, ...report.days.map((d) => Math.max(d.sales, d.costs)));
   const day = picked !== null ? report.days[picked] : null;
   const staffDelta = report.month.profit - report.month.profitWithoutStaff;
   const hasStaff = report.month.salary > 0 || report.month.guardSales > 0;
   return (
     <section className="warung-report" aria-label={t.title}>
-      <div className="warung-report-stats">
-        {(
-          [
-            ["Kemarin", report.yesterday],
-            ["Hari ini", report.today],
-            ["Bulan ini", report.month],
-          ] as const
-        ).map(([label, x]) => (
-          <div key={label}>
-            <small>{label}</small>
-            <strong>{rupiah(x.sales)}</strong>
-            <span data-negative={x.profit < 0 || undefined}>Laba {signed(x.profit)}</span>
+      <div className="warung-scene">
+        <img
+          src={`/assets/beginner-guide/${profit < 0 ? "warung-stok" : "warung-catatan"}.webp`}
+          alt=""
+        />
+        <div>
+          <div className="warung-report-period" role="group" aria-label="Periode laporan">
+            {PERIODS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={period === id}
+                onClick={() => setPeriod(id)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        ))}
+          <div className="warung-report-result" aria-live="polite" aria-atomic="true">
+            <KasMoneyIcon key={period} />
+            <div>
+              <span>{result(profit)}</span>
+              <strong data-negative={profit < 0 || undefined}>{rupiah(Math.abs(profit))}</strong>
+            </div>
+          </div>
+          <div className="warung-report-stats">
+            <div>
+              <ArrowDownLeft aria-hidden />
+              <span>Penjualan</span>
+              <strong>{rupiah(sales)}</strong>
+            </div>
+            <div>
+              <ArrowUpRight aria-hidden />
+              <span>Pengeluaran</span>
+              <strong>{rupiah(costs)}</strong>
+            </div>
+          </div>
+        </div>
       </div>
-
-      <div className="warung-report-chart" role="img" aria-label="Omzet 30 hari terakhir">
-        {report.days.map((d, i) => (
-          <button
-            key={d.date}
-            type="button"
-            aria-pressed={picked === i}
-            aria-label={`${dayLabel(d.date)}: omzet ${rupiah(d.sales)}, biaya ${rupiah(d.costs)}`}
-            onClick={() => setPicked(picked === i ? null : i)}
-          >
-            <i style={{ height: `${(d.sales / peak) * 100}%` }} />
-            <i data-cost style={{ height: `${(d.costs / peak) * 100}%` }} />
-          </button>
-        ))}
-      </div>
-      <p className="warung-report-legend">
-        <span data-key="sales">Omzet</span> <span data-key="costs">Biaya</span>
-        {day
-          ? ` · ${dayLabel(day.date)}: omzet ${rupiah(day.sales)}, biaya ${rupiah(day.costs)}, laba ${signed(day.sales - day.costs)}`
-          : " · ketuk batang untuk rincian hari itu"}
-      </p>
-
-      <h4>Bulan ini</h4>
-      <ul className="warung-report-lines">
-        <li>
-          <span>Omzet penjualan</span>
-          <b>{rupiah(report.month.sales)}</b>
-        </li>
-        {Object.entries(report.month.byType)
-          .sort((a, b) => b[1] - a[1])
-          .map(([type, v]) => (
-            <li key={type}>
-              <span>{type === "THEFT" ? "Riwayat kemalingan" : (JOURNAL_LABEL[type] ?? type)}</span>
-              <b data-negative>−{rupiah(v)}</b>
-            </li>
+      <details
+        className="warung-report-detail"
+        onToggle={(e) => {
+          if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: "start" });
+        }}
+      >
+        <summary>
+          <ChartColumn size={20} aria-hidden />
+          Grafik & rincian
+          <ChevronDown size={18} aria-hidden />
+        </summary>
+        <div
+          className="warung-report-chart"
+          role="group"
+          aria-label="Penjualan dan pengeluaran 30 hari terakhir"
+        >
+          {report.days.map((d, i) => (
+            <button
+              key={d.date}
+              type="button"
+              aria-pressed={picked === i}
+              aria-label={`${dayLabel(d.date)}: penjualan ${rupiah(d.sales)}, pengeluaran ${rupiah(d.costs)}`}
+              onClick={() => setPicked(picked === i ? null : i)}
+            >
+              <i style={{ height: `${(d.sales / peak) * 100}%` }} />
+              <i data-cost style={{ height: `${(d.costs / peak) * 100}%` }} />
+            </button>
           ))}
-        <li data-total>
-          <span>Laba/rugi</span>
-          <b data-negative={report.month.profit < 0 || undefined}>{signed(report.month.profit)}</b>
-        </li>
-        {hasStaff && (
-          <li>
-            <span>Tanpa karyawan (perkiraan)</span>
-            <b>{signed(report.month.profitWithoutStaff)}</b>
-          </li>
-        )}
-      </ul>
-      {(report.month.byType["THEFT"] ?? 0) > 0 && (
-        <p className="warung-hint">Kemalingan adalah total kerugian yang tercatat bulan ini.</p>
-      )}
-      {hasStaff && (
-        <p className="warung-hint">
-          {(staffDelta >= 0 ? t.staff_gain : t.staff_loss).replace(
-            ":amount",
-            rupiah(Math.abs(staffDelta)),
-          )}{" "}
-          {t.staff_note}
+        </div>
+        <p className="warung-report-legend" aria-live="polite">
+          {day ? dayLabel(day.date) : "30 hari"}
+          <span data-key="sales">Penjualan {day && rupiah(day.sales)}</span>
+          <span data-key="costs">Pengeluaran {day && rupiah(day.costs)}</span>
+          {day && (
+            <b>
+              {result(day.sales - day.costs)} {rupiah(Math.abs(day.sales - day.costs))}
+            </b>
+          )}
         </p>
-      )}
-      <p className="warung-hint">{t.note}</p>
+        <h4>Rincian bulan ini</h4>
+        <ul className="warung-report-lines">
+          <li>
+            <span>Penjualan</span>
+            <b>{rupiah(report.month.sales)}</b>
+          </li>
+          {Object.entries(report.month.byType)
+            .sort((a, b) => b[1] - a[1])
+            .map(([type, v]) => (
+              <li key={type}>
+                <span>{type === "THEFT" ? "Kemalingan" : (JOURNAL_LABEL[type] ?? type)}</span>
+                <b data-negative>−{rupiah(v)}</b>
+              </li>
+            ))}
+          <li data-total>
+            <span>{result(report.month.profit)}</span>
+            <b data-negative={report.month.profit < 0 || undefined}>
+              {rupiah(Math.abs(report.month.profit))}
+            </b>
+          </li>
+        </ul>
+        {hasStaff && (
+          <p className="warung-hint">
+            {(staffDelta >= 0 ? t.staff_gain : t.staff_loss).replace(
+              ":amount",
+              rupiah(Math.abs(staffDelta)),
+            )}{" "}
+            (perkiraan)
+          </p>
+        )}
+        <p className="warung-hint">{t.note}</p>
+      </details>
     </section>
   );
 }

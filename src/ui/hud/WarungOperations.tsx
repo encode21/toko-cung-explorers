@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { MapPin, CircleCheck, ReceiptText } from "lucide-react";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
+import { HudMenuArtwork } from "./HudMenuArtwork";
 import { StaffPanel } from "@/game/staff/StaffPanel";
 import { useWarung, warungCommand } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
@@ -7,13 +8,14 @@ import { HoursCard, RentCard } from "./WarungLifeCards";
 import { CityLotQueue, WarungLotCard } from "./WarungLotPicker";
 import { WarungReportCard } from "./WarungReportCard";
 import { UpgradeSection } from "./WarungUpgradeSection";
+import "./warung-operations.css";
 
 const SECTIONS = [
-  { id: "report", label: "Laba/rugi" },
-  { id: "schedule", label: "Jadwal & pegawai" },
-  { id: "rent", label: "Sewa" },
-  { id: "upgrade", label: "Naik level" },
-  { id: "lot", label: "Lokasi" },
+  { id: "report", label: "Untung/rugi", art: "notes" },
+  { id: "schedule", label: "Jam & karyawan", art: "calendar" },
+  { id: "rent", label: "Tagihan", art: "cngbank" },
+  { id: "upgrade", label: "Naik level", art: "warung" },
+  { id: "lot", label: "Lokasi", art: "map" },
 ] as const;
 
 export function WarungOperations({ openReport }: { openReport: boolean }) {
@@ -37,17 +39,15 @@ export function WarungOperations({ openReport }: { openReport: boolean }) {
         role="group"
         aria-label="Pengaturan operasional"
       >
-        {SECTIONS.map(({ id, label }) => (
+        {SECTIONS.map(({ id, label, art }) => (
           <button
             key={id}
             type="button"
             aria-pressed={section === id}
             onClick={() => setSection(id)}
           >
-            {id === "rent"
-              ? (data.rent?.text?.["title"] ??
-                (data.rent?.kind === "gang" ? "Tagihan listrik & iuran" : label))
-              : label}
+            <PhoneAppArtwork kind={art} />
+            {label}
           </button>
         ))}
       </div>
@@ -63,16 +63,20 @@ export function WarungOperations({ openReport }: { openReport: boolean }) {
             <div className="warung-list">
               <HoursCard />
               <label className="warung-toggle">
+                <i className="warung-art">
+                  <HudMenuArtwork kind="warung-work" />
+                </i>
+                <span>
+                  <strong>Lowongan part-time</strong>
+                  <small>Upah pemain 20% dari penjualan.</small>
+                </span>
                 <input
                   type="checkbox"
+                  role="switch"
                   checked={w.hiring}
                   disabled={busy}
                   onChange={(e) => void warungCommand("hire", { hiring: e.target.checked })}
                 />
-                <span>
-                  <strong>Buka lowongan part-time</strong>
-                  <small>Pemain lain bisa melayani pembeli. Upahnya 20% dari penjualan.</small>
-                </span>
               </label>
             </div>
             <StaffPanel business="warung" />
@@ -82,20 +86,17 @@ export function WarungOperations({ openReport }: { openReport: boolean }) {
           (data.rent?.kind === "gang" || data.rent?.owedDays ? (
             <RentCard />
           ) : (
-            <section className="warung-bill-empty">
-              <span className="warung-bill-art">
-                {data.rent ? (
-                  <CircleCheck size={25} aria-hidden />
-                ) : (
-                  <ReceiptText size={25} aria-hidden />
+            <section className="warung-scene">
+              <img src="/assets/beginner-guide/warung-buka.webp" alt="" />
+              <div>
+                <h4>{data.rent ? "Sewa sudah lunas" : "Belum ada tagihan"}</h4>
+                {data.rent && (
+                  <p>
+                    {rupiah(data.rent.daily)}/hari · {String(data.rent.dueHour).padStart(2, "0")}.00
+                    WIB
+                  </p>
                 )}
-              </span>
-              <h4>{data.rent ? "Tidak ada tunggakan sewa" : "Belum ada tagihan"}</h4>
-              <p>
-                {data.rent
-                  ? `Sewa saat ini ${rupiah(data.rent.daily)}/hari asli. Jatuh tempo pukul ${String(data.rent.dueHour).padStart(2, "0")}.00 WIB.`
-                  : "Tagihan sewa akan muncul di sini."}
-              </p>
+              </div>
             </section>
           ))}
         {section === "upgrade" && <UpgradeSection />}
@@ -118,7 +119,9 @@ export function WarungOperations({ openReport }: { openReport: boolean }) {
             />
           ) : (
             <div className="warung-operation-detail">
-              <MapPin size={32} aria-hidden />
+              <i className="warung-art">
+                <PhoneAppArtwork kind="map" />
+              </i>
               <p>Daftar kavling belum tersedia.</p>
             </div>
           ))}

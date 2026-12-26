@@ -52,6 +52,7 @@
 
 .warung-bill-header h4,
 .warung-bill-breakdown h4,
+.warung-bill-paid h4,
 .warung-bill-empty h4 {
   margin: 0;
   font-size: 15px;
@@ -61,7 +62,7 @@
 }
 
 .warung-bill-header p,
-.warung-bill-breakdown-head p,
+.warung-bill-paid p,
 .warung-bill-empty p {
   margin: 2px 0 0;
   color: var(--warung-bill-muted, #775d4b);
@@ -117,11 +118,43 @@
   color: #842e2c;
 }
 
-.warung-bill-status[data-status="settled"] {
-  background: #dcefdc;
-  color: #325f3e;
+.warung-bill .warung-bill-paid {
+  grid-template-columns: 44% minmax(0, 1fr);
 }
-
+.warung-bill-paid > img {
+  object-position: 20% 40%;
+}
+.warung-bill-paid > div {
+  justify-items: start;
+}
+.warung-bill-paid strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border: 2px solid;
+  border-radius: 10px;
+  color: #2f7a4b;
+  font-size: 18px;
+  font-weight: 850;
+  transform: rotate(-6deg);
+}
+.warung-bill .warung-bill-info > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warung-bill-muted);
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.warung-bill-info summary::-webkit-details-marker {
+  display: none;
+}
+.warung-bill-info[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
 .warung-bill-message {
   display: flex;
   align-items: flex-start;
@@ -138,11 +171,6 @@
 .warung-bill-message[data-status="sealed"] {
   background: #fae5de;
   color: #842e2c;
-}
-
-.warung-bill-message[data-status="settled"] {
-  background: #e8f2e1;
-  color: #325f3e;
 }
 
 .warung-bill-message > svg {
@@ -208,7 +236,7 @@
   align-items: baseline;
   gap: 6px;
   min-width: 0;
-  padding: 6px 0;
+  padding: 3px 0;
   border-bottom: 1px solid #efe4d6;
 }
 
@@ -258,7 +286,13 @@
   text-align: center;
 }
 
-@container (min-width: 520px) {
+@media (max-height: 400px) {
+  .warung-bill-breakdown {
+    gap: 4px;
+    padding-block: 7px 2px;
+  }
+}
+@container (min-width: 460px) {
   .warung-bill-layout {
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   }

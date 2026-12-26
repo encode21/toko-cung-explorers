@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { GameChoice } from "@/ui/game-ui/GamePrimitives";
-import {
-  Truck,
-  MessageCircle,
-  UserCheck,
-  Wrench,
-  Star,
-  Navigation,
-  AlertTriangle,
-} from "lucide-react";
+import { AlertTriangle, LockKeyhole, Navigation, Star, Wrench } from "lucide-react";
+import { ProductArt } from "@/game/warung/ProductArt";
+import type { DeliveryOrderItem } from "@/game/delivery/model";
+import { HudMenuArtwork } from "./HudMenuArtwork";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { useWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
@@ -17,11 +13,25 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import "./delivery-panel.css";
 
-const VEHICLE_ICON: Record<string, string> = {
-  motor: "🏍️",
-  viar: "🛺",
-  truk: "🚛",
-};
+const SECTIONS = [
+  { id: "orders", label: "Pesanan", art: <PhoneAppArtwork kind="tokocung" /> },
+  { id: "fleet", label: "Armada", art: <HudMenuArtwork kind="delivery" /> },
+  { id: "couriers", label: "Kurir", art: <PhoneAppArtwork kind="ojek" /> },
+  { id: "income", label: "Hasil", art: <PhoneAppArtwork kind="notes" /> },
+] as const;
+
+function OrderItems({ items }: { items: DeliveryOrderItem[] }) {
+  return (
+    <ul className="delivery-items">
+      {items.map((item) => (
+        <li key={item.itemId}>
+          <ProductArt id={item.itemId} size={38} />
+          {item.name} <b>×{item.qty}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function DeliveryPanel() {
   const data = useWarung((s) => s.data);
@@ -32,6 +42,7 @@ export function DeliveryPanel() {
   const setActiveSelfOrderId = useDelivery((s) => s.setActiveSelfOrderId);
   const setSheet = useHud((s) => s.setSheet);
 
+  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("orders");
   // null = untouched: a single ready parcel is then picked for the player.
   const [pickedOrders, setPickedOrders] = useState<number[] | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<number | "">("");
@@ -55,19 +66,20 @@ export function DeliveryPanel() {
 
   if (!delivery.unlocked) {
     return (
-      <div className="delivery-panel">
-        <div className="delivery-section">
-          <div className="delivery-section-header">
-            <h4>
-              <Truck size={18} aria-hidden /> Pengantaran Barang Terkunci
-            </h4>
-            <span className="delivery-badge">Level 1 · {warung.levelName}</span>
-          </div>
-          <p className="delivery-muted">
-            Upgrade warungmu ke <strong>Level 2 (Warung Kelontong)</strong> untuk membuka fitur
-            pesan antar dengan Motor, lalu berkembang ke Viral (Level 3), Agen 2 Viral + 2 Motor +
-            Kurir NPC (Level 4), hingga Truk Grosir (Level 5).
-          </p>
+      <div className="warung-scene delivery-scene">
+        <img src="/assets/beginner-guide/jalanan.webp" alt="" />
+        <div>
+          <h4>
+            <LockKeyhole size={20} aria-hidden /> Terbuka di Lv. 2
+          </h4>
+          <p>Naikkan level warung untuk mulai mengantar dengan motor.</p>
+          <span className="delivery-badge">
+            {warung.levelName} · Lv. {warung.level}
+          </span>
+          <details>
+            <summary>Armada per level</summary>
+            <p>Lv. 2 Motor · Lv. 3 Viar · Lv. 4 Dua Viar, dua motor dan kurir · Lv. 5 Truk</p>
+          </details>
         </div>
       </div>
     );
@@ -108,6 +120,20 @@ export function DeliveryPanel() {
     fitVehicles.at(-1);
   const unpaidCouriers = delivery.couriers.filter((c) => c.lastPaidDay !== delivery.payDay);
 
+  const active = section === "couriers" && !delivery.rules.max_couriers ? "orders" : section;
+  const hasOrders =
+    delivery.chats.length + pendingOrders.length + preparedOrders.length + transitOrders.length > 0;
+  const checkOrders = (
+    <button
+      type="button"
+      className={`delivery-btn ${hasOrders ? "delivery-btn--secondary" : "delivery-btn--primary"}`}
+      disabled={busy}
+      onClick={() => void deliveryCommand("delivery_request_chat")}
+    >
+      Cek pesanan
+    </button>
+  );
+
   const toggleSelectOrder = (id: number) => {
     setPickedOrders(
       selectedOrders.includes(id)
@@ -130,7 +156,7 @@ export function DeliveryPanel() {
         void deliveryCommand("delivery_cancel", { orderId: id });
       }}
     >
-      {cancelling === id ? "Yakin tolak? Stok kembali" : "Tolak Pesanan"}
+      {cancelling === id ? "Yakin tolak? Stok kembali" : "Tolak pesanan"}
     </button>
   );
 
@@ -163,120 +189,142 @@ export function DeliveryPanel() {
         </div>
       )}
 
-      {/* 1. Armada */}
-      <section className="delivery-section">
-        <div className="delivery-section-header">
-          <h4>
-            <Truck size={17} aria-hidden /> Armada ({warung.levelName})
-          </h4>
-          <span className="delivery-badge">
-            Maks {delivery.rules.max_orders_per_trip} order/trip
-          </span>
-        </div>
-        <div className="delivery-grid">
-          {delivery.vehicles.map((v) => (
-            <div key={v.id} className="delivery-card">
-              <div className="delivery-card-title">
-                <span>
-                  {VEHICLE_ICON[v.type]} {v.label}
-                </span>
-                <span
-                  className={`delivery-badge ${
-                    v.status === "BROKEN"
-                      ? "delivery-badge--warn"
-                      : v.status === "IDLE"
-                        ? "delivery-badge--ok"
-                        : ""
-                  }`}
-                >
-                  {v.status === "IDLE" ? "Siap" : v.status === "BUSY" ? "Di jalan" : "Rusak"}
-                </span>
-              </div>
-              <div className="delivery-muted">
-                Kapasitas: {v.capacity} dus · Kondisi: {v.condition}%
-              </div>
-              {(v.status === "BROKEN" || v.condition < 85) && v.status !== "BUSY" && (
-                <button
-                  type="button"
-                  className="delivery-btn delivery-btn--warn"
-                  disabled={busy}
-                  onClick={() => void deliveryCommand("delivery_repair", { vehicleId: v.id })}
-                >
-                  <Wrench size={14} aria-hidden /> Servis
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 2. Chat Pesan Antar dari NPC */}
-      <section className="delivery-section">
-        <div className="delivery-section-header">
-          <h4>
-            <MessageCircle size={17} aria-hidden /> Chat Pesan Antar ({delivery.chats.length})
-          </h4>
-          <button
-            type="button"
-            className="delivery-btn delivery-btn--secondary"
-            disabled={busy}
-            onClick={() => void deliveryCommand("delivery_request_chat")}
-          >
-            Cek Order Masuk
-          </button>
-        </div>
-        {delivery.chats.length === 0 ? (
-          <p className="delivery-muted">
-            Belum ada chat pesan antar baru. Buka warung dan pastikan stok tersedia.
-          </p>
-        ) : (
-          delivery.chats.map((chat) => {
-            const left = deliverySecondsLeft(chat.expiresAt, now);
-            return (
-              <div key={chat.id} className="delivery-card">
-                <div className="delivery-card-title">
-                  <span>
-                    {chat.npcName} · {chat.area === "kota" ? "Kota" : "Kampung"}
-                  </span>
-                  <span className="delivery-badge">{left} dtk</span>
-                </div>
-                <div className="delivery-muted">
-                  “{chat.message}”
-                  <br />
-                  Barang: {rupiah(chat.goodsTotal)} + Ongkir: {rupiah(chat.ongkir)} ({chat.boxes}{" "}
-                  dus)
-                </div>
-                <div className="delivery-actions">
-                  <button
-                    type="button"
-                    className="delivery-btn delivery-btn--primary"
-                    disabled={busy}
-                    onClick={() => void deliveryCommand("delivery_accept", { chatId: chat.id })}
-                  >
-                    Terima Order
-                  </button>
-                  <button
-                    type="button"
-                    className="delivery-btn delivery-btn--secondary"
-                    disabled={busy}
-                    onClick={() => void deliveryCommand("delivery_reject", { chatId: chat.id })}
-                  >
-                    Tolak
-                  </button>
-                </div>
-              </div>
-            );
-          })
+      <div
+        className="warung-manager-switch warung-manager-switch--operations"
+        role="group"
+        aria-label="Pesan antar"
+      >
+        {SECTIONS.map(({ id, label, art }) =>
+          id === "couriers" && !delivery.rules.max_couriers ? null : (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={active === id}
+              onClick={(event) => {
+                setSection(id);
+                event.currentTarget.closest(".warung-manager-body")?.scrollTo({ top: 0 });
+              }}
+            >
+              {art}
+              <span>
+                {label}
+                {id === "orders" && delivery.chats.length > 0 && ` (${delivery.chats.length})`}
+              </span>
+            </button>
+          ),
         )}
-      </section>
-
-      {/* 3. Pesanan Perlu Disiapkan & Dispatch */}
-      {(pendingOrders.length > 0 || preparedOrders.length > 0) && (
+      </div>
+      {active === "fleet" && (
         <section className="delivery-section">
           <div className="delivery-section-header">
-            <h4>📦 Siapkan &amp; Atur Pengiriman</h4>
+            <h4>
+              {idleVehicles.length}/{delivery.vehicles.length} siap
+            </h4>
+            <span className="delivery-badge">
+              Maks. {delivery.rules.max_orders_per_trip} pesanan sekali jalan
+            </span>
           </div>
+          <div className="delivery-grid">
+            {delivery.vehicles.map((v) => (
+              <div key={v.id} className="delivery-card">
+                <div className="delivery-card-title">
+                  <span className="delivery-vehicle">
+                    {v.type === "motor" ? (
+                      <PhoneAppArtwork kind="ojek" />
+                    ) : (
+                      <HudMenuArtwork kind="delivery" />
+                    )}
+                    {v.label}
+                  </span>
+                  <span
+                    className={`delivery-badge ${
+                      v.status === "BROKEN"
+                        ? "delivery-badge--warn"
+                        : v.status === "IDLE"
+                          ? "delivery-badge--ok"
+                          : ""
+                    }`}
+                  >
+                    {v.status === "IDLE" ? "Siap" : v.status === "BUSY" ? "Di jalan" : "Rusak"}
+                  </span>
+                </div>
+                <div className="delivery-muted">
+                  {v.capacity} dus · Kondisi {v.condition}%
+                </div>
+                <div className="warung-meter" aria-hidden>
+                  <span style={{ width: `${v.condition}%` }} />
+                </div>
+                {(v.status === "BROKEN" || v.condition < 85) && v.status !== "BUSY" && (
+                  <button
+                    type="button"
+                    className="delivery-btn delivery-btn--warn"
+                    disabled={busy}
+                    onClick={() => void deliveryCommand("delivery_repair", { vehicleId: v.id })}
+                  >
+                    <Wrench size={14} aria-hidden /> Servis
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
+      {active === "orders" && !hasOrders && (
+        <div className="warung-scene delivery-scene">
+          <img src="/assets/beginner-guide/jalanan.webp" alt="" />
+          <div>
+            <h4>Belum ada pesanan</h4>
+            <p>Pesanan masuk saat warung buka dan stok tersedia.</p>
+            {checkOrders}
+          </div>
+        </div>
+      )}
+      {active === "orders" &&
+        delivery.chats.map((chat) => {
+          const left = deliverySecondsLeft(chat.expiresAt, now);
+          return (
+            <div key={chat.id} className="delivery-card delivery-request">
+              <div className="delivery-card-title">
+                <span>
+                  {chat.npcName} · {chat.area === "kota" ? "Kota" : "Kampung"}
+                </span>
+                <span className="delivery-badge">{left} dtk</span>
+              </div>
+              <OrderItems items={chat.items} />
+              <div className="delivery-muted">
+                {chat.boxes} dus · {rupiah(chat.goodsTotal)} + ongkir {rupiah(chat.ongkir)}
+              </div>
+              <details>
+                <summary>
+                  <PhoneAppArtwork kind="cungchat" /> Baca pesan
+                </summary>
+                <p>{chat.message}</p>
+              </details>
+              <div className="delivery-actions">
+                <button
+                  type="button"
+                  className="delivery-btn delivery-btn--primary"
+                  disabled={busy}
+                  onClick={() => void deliveryCommand("delivery_accept", { chatId: chat.id })}
+                >
+                  Terima
+                </button>
+                <button
+                  type="button"
+                  className="delivery-btn delivery-btn--secondary"
+                  disabled={busy}
+                  onClick={() => void deliveryCommand("delivery_reject", { chatId: chat.id })}
+                >
+                  Tolak
+                </button>
+              </div>
+            </div>
+          );
+        })}
+
+      {active === "orders" && (pendingOrders.length > 0 || preparedOrders.length > 0) && (
+        <section className="delivery-section">
           {pendingOrders.map((o) => (
             <div key={o.id} className="delivery-card">
               <div className="delivery-card-title">
@@ -285,17 +333,19 @@ export function DeliveryPanel() {
                 </span>
                 <span className="delivery-badge">Perlu disiapkan</span>
               </div>
-              <div className="delivery-muted">
-                {o.addressLabel} · {o.items.map((i) => `${i.name} ×${i.qty}`).join(", ")}
-              </div>
+              <div className="delivery-muted">{o.addressLabel}</div>
+              <OrderItems items={o.items} />
               <div className="delivery-actions">
                 <button
                   type="button"
                   className="delivery-btn delivery-btn--primary"
                   disabled={busy}
-                  onClick={() => void deliveryCommand("delivery_prepare", { orderId: o.id })}
+                  onClick={() => {
+                    setCancelling(null);
+                    void deliveryCommand("delivery_prepare", { orderId: o.id });
+                  }}
                 >
-                  Siapkan Paket
+                  Siapkan paket
                 </button>
                 {cancelButton(o.id)}
               </div>
@@ -304,30 +354,28 @@ export function DeliveryPanel() {
 
           {preparedOrders.length > 0 && (
             <div className="delivery-dispatch-bar">
-              <strong>Pilih Paket Siap Kirim ({selectedOrders.length} dipilih):</strong>
+              <strong>Siap kirim · {selectedOrders.length} dipilih</strong>
               {preparedOrders.map((o) => {
                 const checked = selectedOrders.includes(o.id);
                 return (
-                  <label
+                  <div
                     key={o.id}
-                    className={`delivery-card ${checked ? "delivery-card--selected" : ""}`}
-                    style={{ cursor: "pointer" }}
+                    className={`delivery-card delivery-ready ${checked ? "delivery-card--selected" : ""}`}
                   >
-                    <div className="delivery-card-title">
+                    <label className="delivery-card-title">
                       <span>
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleSelectOrder(o.id)}
-                          style={{ marginRight: 6 }}
                         />
                         #{o.id} {o.npcName} ({o.boxes} dus)
                       </span>
                       <span className="delivery-badge">Ongkir {rupiah(o.ongkir)}</span>
-                    </div>
-                    <span className="delivery-muted">{o.addressLabel}</span>
-                    <div className="delivery-actions">{cancelButton(o.id)}</div>
-                  </label>
+                      <span className="delivery-muted">{o.addressLabel}</span>
+                    </label>
+                    {cancelButton(o.id)}
+                  </div>
                 );
               })}
 
@@ -337,7 +385,7 @@ export function DeliveryPanel() {
                   label="Pilih kendaraan"
                   options={fitVehicles.map((v) => ({
                     value: String(v.id),
-                    label: `${VEHICLE_ICON[v.type]} ${v.label} (maks ${v.capacity} dus${v.setoranPercent ? `, setoran ${v.setoranPercent}% ongkir` : ""})`,
+                    label: `${v.label} · ${v.capacity} dus${v.setoranPercent ? ` · setoran ${v.setoranPercent}% ongkir` : ""}`,
                   }))}
                   value={vehicle ? String(vehicle.id) : null}
                   onChange={(id) => setSelectedVehicleId(Number(id))}
@@ -352,8 +400,8 @@ export function DeliveryPanel() {
 
               {vehicle && selectedBoxes > 0 && (
                 <span className="delivery-muted">
-                  Muatan {selectedBoxes} dus, maks {vehicle.capacity} dus sekali jalan
-                  {selectedBoxes > vehicle.capacity && " · antar bolak-balik, sisanya menunggu"}
+                  Muatan {selectedBoxes}/{vehicle.capacity} dus
+                  {selectedBoxes > vehicle.capacity && " · perlu bolak-balik"}
                 </span>
               )}
 
@@ -361,11 +409,11 @@ export function DeliveryPanel() {
               <GameChoice
                 label="Pilih pengantar"
                 options={[
-                  { value: "self", label: "🧑 Antar Sendiri (tanpa komisi, tinggalkan warung)" },
+                  { value: "self", label: "Antar sendiri · bebas komisi, keluar warung" },
                   ...(delivery.rules.max_couriers > 0
                     ? idleCouriers.map((c) => ({
                         value: String(c.id),
-                        label: `🛵 Kurir: ${c.name} (${c.role === "supir_truk" ? "Supir Truk" : "Kurir"}, komisi ${c.commissionPercent}%)`,
+                        label: `${c.name} · ${c.role === "supir_truk" ? "Sopir truk" : "Kurir"} · komisi ${c.commissionPercent}%`,
                       }))
                     : []),
                 ]}
@@ -379,18 +427,19 @@ export function DeliveryPanel() {
                 disabled={busy || !selectedOrders.length || !vehicle}
                 onClick={() => void handleDispatch()}
               >
-                {selectedOrders.length ? "Berangkatkan Pengiriman" : "Pilih paket dulu"}
+                {selectedOrders.length ? "Kirim paket" : "Pilih paket dulu"}
               </button>
             </div>
           )}
         </section>
       )}
 
-      {/* 4. Sedang Diantar */}
-      {transitOrders.length > 0 && (
+      {active === "orders" && transitOrders.length > 0 && (
         <section className="delivery-section">
           <div className="delivery-section-header">
-            <h4>🛵 Sedang Dalam Pengantaran ({transitOrders.length})</h4>
+            <h4>
+              <HudMenuArtwork kind="delivery" /> Di jalan ({transitOrders.length})
+            </h4>
           </div>
           {transitOrders.map((o) => {
             const etaLeft = deliverySecondsLeft(o.etaAt, now);
@@ -402,7 +451,7 @@ export function DeliveryPanel() {
                   </span>
                   <span className="delivery-badge">
                     {o.assignedSelf
-                      ? "Antar Sendiri"
+                      ? "Antar sendiri"
                       : etaLeft > 0
                         ? `Kurir (${etaLeft} dtk)`
                         : "Tiba, menghitung…"}
@@ -419,8 +468,8 @@ export function DeliveryPanel() {
                 {o.assignedSelf && (
                   <div className="delivery-muted">
                     {o.status === "DISPATCHED"
-                      ? "📦 Angkat paketnya di depan warungmu."
-                      : `🚶 Bawa ke ${o.npcName}, serahkan di depan rumahnya.`}
+                      ? "Ambil paket di depan warung."
+                      : `Serahkan ke ${o.npcName} di depan rumah.`}
                   </div>
                 )}
                 {o.assignedSelf && (
@@ -434,7 +483,7 @@ export function DeliveryPanel() {
                         setSheet(null);
                       }}
                     >
-                      <Navigation size={14} aria-hidden /> Tunjukkan Jalan
+                      <Navigation size={14} aria-hidden /> Lihat rute
                     </button>
                     <button
                       type="button"
@@ -442,7 +491,7 @@ export function DeliveryPanel() {
                       disabled={busy}
                       onClick={() => void deliveryCommand("delivery_recall", { orderId: o.id })}
                     >
-                      Batal Antar Sendiri
+                      Batalkan antar sendiri
                     </button>
                   </div>
                 )}
@@ -452,13 +501,12 @@ export function DeliveryPanel() {
         </section>
       )}
 
-      {/* 5. Kurir NPC (Level 4-5) */}
-      {delivery.rules.max_couriers > 0 && (
+      {active === "orders" && hasOrders && checkOrders}
+      {active === "couriers" && (
         <section className="delivery-section">
           <div className="delivery-section-header">
             <h4>
-              <UserCheck size={17} aria-hidden /> Kurir NPC ({delivery.couriers.length}/
-              {delivery.rules.max_couriers})
+              Kurir ({delivery.couriers.length}/{delivery.rules.max_couriers})
             </h4>
             {delivery.couriers.length > 0 && (
               <button
@@ -468,16 +516,13 @@ export function DeliveryPanel() {
                 onClick={() => void deliveryCommand("delivery_courier_pay")}
               >
                 {unpaidCouriers.length
-                  ? `Bayar Gaji Harian (${rupiah(unpaidCouriers.reduce((t, c) => t + c.dailySalary, 0))})`
+                  ? `Bayar gaji (${rupiah(unpaidCouriers.reduce((t, c) => t + c.dailySalary, 0))})`
                   : "Gaji hari ini lunas"}
               </button>
             )}
           </div>
           {delivery.rules.require_truck_courier && (
-            <p className="delivery-muted">
-              Level Grosir wajib mempekerjakan minimal 1 kurir/supir truk agar armada truk bisa
-              beroperasi.
-            </p>
+            <p className="delivery-muted">Truk butuh minimal satu kurir atau sopir.</p>
           )}
           <div className="delivery-grid">
             {delivery.couriers.map((c) => (
@@ -497,8 +542,9 @@ export function DeliveryPanel() {
                   </span>
                 </div>
                 <div className="delivery-muted">
-                  {c.role === "supir_truk" ? "Supir Truk" : "Kurir"} · Gaji {rupiah(c.dailySalary)}
-                  /hr · Komisi {c.commissionPercent}% · Mood {c.mood}%
+                  {c.role === "supir_truk" ? "Sopir truk" : "Kurir"} · {rupiah(c.dailySalary)}/hari
+                  <br />
+                  Komisi {c.commissionPercent}% · Mood {c.mood}%
                 </div>
                 {c.status !== "DELIVERING" && (
                   <button
@@ -523,7 +569,7 @@ export function DeliveryPanel() {
                 disabled={busy}
                 onClick={() => void deliveryCommand("delivery_courier_hire", { role: "kurir" })}
               >
-                + Rekrut Kurir (Rp15.000)
+                Rekrut kurir · Rp15.000
               </button>
               {warung.level >= 5 && (
                 <button
@@ -534,7 +580,7 @@ export function DeliveryPanel() {
                     void deliveryCommand("delivery_courier_hire", { role: "supir_truk" })
                   }
                 >
-                  + Rekrut Supir Truk (Rp35.000)
+                  Rekrut sopir truk · Rp35.000
                 </button>
               )}
             </div>
@@ -542,38 +588,39 @@ export function DeliveryPanel() {
         </section>
       )}
 
-      {/* 6. Edukasi Margin & Rating */}
-      <section className="delivery-section">
-        <div className="delivery-section-header">
-          <h4>
-            <Star size={17} aria-hidden /> Margin &amp; Rating Delivery
-          </h4>
-          <span className="delivery-badge">
-            ⭐ {delivery.rating.average} ({delivery.rating.count} ulasan)
-          </span>
-        </div>
-        <div className="delivery-economy-row">
-          <div className="delivery-stat">
-            <span className="delivery-muted">Omzet Antar</span>
-            <strong>{rupiah(delivery.economy.income)}</strong>
+      {active === "income" && (
+        <section className="delivery-section">
+          <div className="delivery-section-header">
+            <h4>Hasil antar</h4>
+            <span className="delivery-badge">
+              <Star size={15} fill="#ffa415" aria-hidden /> {delivery.rating.average} (
+              {delivery.rating.count} ulasan)
+            </span>
           </div>
-          <div className="delivery-stat">
-            <span className="delivery-muted">Gaji &amp; Servis</span>
-            <strong>{rupiah(delivery.economy.opex)}</strong>
+          <div className="delivery-economy-row">
+            <div className="delivery-stat">
+              <span className="delivery-muted">Pemasukan</span>
+              <strong>{rupiah(delivery.economy.income)}</strong>
+            </div>
+            <div className="delivery-stat">
+              <span className="delivery-muted">Gaji &amp; servis</span>
+              <strong>{rupiah(delivery.economy.opex)}</strong>
+            </div>
+            <div className="delivery-stat">
+              <span className="delivery-muted">Hasil bersih</span>
+              <strong>{rupiah(delivery.economy.net)}</strong>
+            </div>
           </div>
-          <div className="delivery-stat">
-            <span className="delivery-muted">Margin Bersih</span>
-            <strong>{rupiah(delivery.economy.net)}</strong>
-          </div>
-        </div>
-        {delivery.rating.recent.length > 0 && (
-          <div className="delivery-muted">
-            Ulasan terakhir: “{delivery.rating.recent[0]!.comment}” (
-            {delivery.rating.recent[0]!.stars}
-            ⭐)
-          </div>
-        )}
-      </section>
+          {delivery.rating.recent.length > 0 && (
+            <div className="delivery-card-title">
+              <span>{delivery.rating.recent[0]!.comment}</span>
+              <span className="delivery-badge">
+                <Star size={15} fill="#ffa415" aria-hidden /> {delivery.rating.recent[0]!.stars}
+              </span>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

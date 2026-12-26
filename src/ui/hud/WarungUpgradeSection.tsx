@@ -1,18 +1,14 @@
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Check,
   Clock3,
   DoorOpen,
   Fish,
-  Hammer,
   Info,
   Mountain,
-  PackageOpen,
-  Store,
   TrendingUp,
-  Wallet,
 } from "lucide-react";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { useWarung, warungCommand, openWarungPanel } from "@/game/warung/store";
@@ -27,6 +23,7 @@ import { useWarungBuilding } from "@/game/warung/use-warung-building";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import type { WaypointId } from "@/game/navigation/map-destinations";
+import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { WarungRenovationConfirm } from "./WarungRenovationConfirm";
 import "./warung-upgrade.css";
@@ -34,11 +31,11 @@ import "./warung-upgrade.css";
 const UpgradeBuildingPreview = lazy(() => import("@/game/warung/UpgradeBuildingPreview"));
 
 const GROUPS = [
-  { id: "laku", title: "Peluang jualan", Icon: TrendingUp },
-  { id: "buka", title: "Yang terbuka", Icon: PackageOpen },
-  { id: "tampilan", title: "Bangunan baru", Icon: Store },
-  { id: "biaya", title: "Perubahan biaya", Icon: Wallet },
-] satisfies { id: UpgradePreview["lines"][number]["group"]; title: string; Icon: typeof Store }[];
+  { id: "laku", title: "Lebih laku", art: <HudMenuArtwork kind="warung-shop" /> },
+  { id: "buka", title: "Yang baru", art: <PhoneAppArtwork kind="inventory" /> },
+  { id: "tampilan", title: "Bangunan baru", art: <PhoneAppArtwork kind="warung" /> },
+  { id: "biaya", title: "Biaya baru", art: <KasMoneyIcon /> },
+] satisfies { id: UpgradePreview["lines"][number]["group"]; title: string; art: ReactNode }[];
 
 function guide(id: WaypointId) {
   useGame.getState().setWaypoint(id);
@@ -106,14 +103,18 @@ function RenovationProgress({ renovation }: { renovation: WarungRenovation }) {
   );
 }
 
-function RenovationRules({ text }: { text: string }) {
-  // Show the standard message as cards and preserve custom server wording as supplied.
-  const rules = text
+function standardRenovationRules(text: string) {
+  return text
     .replace(/\s+/g, " ")
     .trim()
     .match(
       /^Selama renovasi warung tutup: (.+?)\. Kamu tetap boleh masuk, (.+?)\. Gaji karyawan dan tagihan yang jatuh tempo selama renovasi dibebaskan\.?$/i,
     );
+}
+
+function RenovationRules({ text }: { text: string }) {
+  // Show the standard message as cards and preserve custom server wording as supplied.
+  const rules = standardRenovationRules(text);
   const tiles = rules && [
     {
       tone: "closed",
@@ -211,10 +212,7 @@ export function UpgradeSection() {
     return (
       <div className="warung-operation-detail">
         <h4>Perbaiki warung dulu</h4>
-        <p>
-          Warung terkena {w.damage.name}. Buka Ringkasan untuk melihat bantuan Walikota dan mulai
-          renovasi.
-        </p>
+        <p>Warung terkena {w.damage.name}.</p>
         <button type="button" className="warung-cta" onClick={() => openWarungPanel("home")}>
           Lihat kerusakan
         </button>
@@ -233,11 +231,6 @@ export function UpgradeSection() {
           <TrendingUp size={30} aria-hidden />
         </div>
         <h4>{w.nextUpgradeCost === null ? "Level tertinggi" : "Rincian belum tersedia"}</h4>
-        <p>
-          {w.nextUpgradeCost === null
-            ? "Warungmu sudah mencapai level tertinggi."
-            : "Rincian upgrade belum tersedia."}
-        </p>
       </div>
     );
   }
@@ -247,10 +240,11 @@ export function UpgradeSection() {
   return (
     <div className="warung-operation-detail warung-upgrade">
       <header className="warung-upgrade-heading">
-        <div>
-          <h4>Naik ke {p.name}</h4>
-          <p>Dari {w.levelName}</p>
-        </div>
+        <h4>
+          {w.levelName}
+          <ArrowRight size={18} aria-hidden />
+          {p.name}
+        </h4>
         <span className="warung-upgrade-levels" aria-label={`Level ${w.level} ke level ${p.level}`}>
           <span>Lv. {w.level}</span>
           <ArrowRight size={14} aria-hidden />
@@ -272,23 +266,19 @@ export function UpgradeSection() {
 
         <section className="warung-upgrade-purchase" aria-label="Biaya naik level">
           <h5>{needsRenovation ? "Renovasi warung" : "Naik level warung"}</h5>
-          <dl className="warung-upgrade-balance">
-            <div>
-              <dt>Kas warung</dt>
-              <dd>{rupiah(w.cash)}</dd>
-            </div>
-          </dl>
           {!canUpgrade && (
-            <p className="warung-upgrade-shortfall" role="status">
-              Kurang <strong>{rupiah(p.cost - w.cash)}</strong>. Kumpulkan dari jualanmu.
-            </p>
+            <div className="warung-upgrade-shortfall" role="status">
+              <div className="warung-life-bar" aria-hidden>
+                <i style={{ width: `${Math.max(0, (w.cash / p.cost) * 100)}%` }} />
+              </div>
+              Kurang <strong>{rupiah(p.cost - w.cash)}</strong>
+            </div>
           )}
           {needsRenovation && (
             <p className="warung-upgrade-duration">
               <Clock3 size={16} aria-hidden />
               <span>
-                Renovasi {p.renovationGameDays} hari game{" "}
-                <small>±{p.renovationMinutes} menit</small>
+                {p.renovationGameDays} hari game · <small>±{p.renovationMinutes} menit</small>
               </span>
             </p>
           )}
@@ -329,21 +319,27 @@ export function UpgradeSection() {
 
       {needsRenovation && t["rules"] && (
         <p className="warung-upgrade-rules">
-          <Hammer size={16} aria-hidden />
-          <span>{t["rules"]}</span>
+          <i className="warung-art">
+            <HudMenuArtwork kind="warung-closed" />
+          </i>
+          <span>
+            {standardRenovationRules(t["rules"])
+              ? "Selama renovasi, warung tutup dan bebas gaji serta tagihan baru."
+              : t["rules"]}
+          </span>
         </p>
       )}
 
       <div className="warung-upgrade-benefits">
         <h5>Setelah naik level</h5>
         <div className="warung-upgrade-groups">
-          {GROUPS.map(({ id, title, Icon }) => {
+          {GROUPS.map(({ id, title, art }) => {
             const lines = p.lines.filter((l) => l.group === id);
             if (!lines.length) return null;
             return (
               <section key={id} data-group={id}>
                 <h6>
-                  <Icon size={17} aria-hidden />
+                  <i className="warung-art">{art}</i>
                   {title}
                 </h6>
                 <ul>
