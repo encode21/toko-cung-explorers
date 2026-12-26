@@ -555,6 +555,7 @@ Target pemain bergeser ke pekerja kantoran dewasa (termasuk bagian purchasing) y
 
 **Cahaya dan warna**
 - Palet lebih kalem dan natural dibanding HUD; saturasi tinggi hanya untuk aksen dan papan nama. Pencahayaan memakai environment map (HDRI) dan tone mapping filmic (ACES/AgX), bayangan lembut, dan ambient occlusion.
+- Bayangan karakter memakai `SoftShadow`: satu material bersama, tepi makin lembut menjauh dari kaki, arah dan panjang mengikuti matahari. Bagian panjangnya hanya digambar di tier LOW karena tier lain sudah memakai shadow map. Jejak kaki (`Footprints`) hanya milik pemain sendiri, maksimal 48 dalam satu draw call, hanya di salju dan pasir, dan memudar dalam 14 detik. Bentuknya tetap sederhana supaya item jejak di Lemari lebih menonjol.
 - Pengaturan siang/malam tetap memakai sistem waktu yang ada.
 
 **Anggaran aset (awal, dikalibrasi lewat vertical slice)**

@@ -59,6 +59,7 @@ function harness() {
     "@/state/game-settings": { useGameSettings: { getState: () => ({ graphics: "AUTO" }) } },
     "./hair-motion": { hairTier },
     "./meal": { mealClip },
+    "./SoftShadow": { SoftShadow: "SoftShadow" },
     "./drink-cup": { updateDrinkCup },
     "./social-clips": { withSeatedDrink },
     "./explorer-clips": { explorerClips },

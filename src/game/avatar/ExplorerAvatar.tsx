@@ -25,6 +25,7 @@ import type { AvatarV2Props } from "./BaseAvatarV2";
 import { avatarGroundOffset } from "./grounding";
 import { clubNow, danceFor } from "../club/store";
 import { isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
+import { SoftShadow } from "./SoftShadow";
 
 const capablePhone =
   typeof navigator !== "undefined" &&
@@ -51,7 +52,8 @@ export function ExplorerAvatar({
   const ridePose = useMemo(() => createRidePose(rig.scene, EXPLORER_SCALE), [rig]);
   const root = useRef<T.Group>(null),
     placement = useRef<T.Group>(null),
-    contact = useRef<T.Mesh>(null);
+    contact = useRef<T.Mesh>(null),
+    takeoff = useRef(-Infinity);
   const world = useMemo(() => new T.Vector3(), []);
   const active = useRef<T.AnimationAction | null>(null),
     velocity = useRef(0),
@@ -189,8 +191,18 @@ export function ExplorerAvatar({
         !isSwimAnimation(requested) &&
         !isFlightAnimation(requested);
       placement.current.position.y = grounded ? avatarGroundOffset(world) : 0;
-      if (contact.current)
-        contact.current.visible = !!grounded && /^(Carry)?(Idle|Walk|Run)$|^Wave$/.test(name);
+      if (contact.current) {
+        // In a jump the shadow waits on the ground the feet left, smaller the higher they are.
+        const standing = !!grounded && /^(Carry)?(Idle|Walk|Run)$|^Wave$/.test(name);
+        if (standing) takeoff.current = world.y + placement.current.position.y;
+        const height = standing ? 0 : world.y - takeoff.current;
+        contact.current.visible =
+          standing || (isJumpAnimation(name) && height > -0.1 && height < 2);
+        if (contact.current.visible) {
+          contact.current.position.y = 0.028 - height;
+          contact.current.scale.setScalar(1 - 0.3 * Math.max(0, height));
+        }
+      }
     }
     rig.updateEffects(dt, tier, stepping, previewTrail);
   });
@@ -200,12 +212,7 @@ export function ExplorerAvatar({
         <group scale={EXPLORER_SCALE}>
           <primitive object={rig.scene} dispose={null} />
         </group>
-        {groundToWorld && (
-          <mesh ref={contact} rotation-x={-Math.PI / 2} position-y={0.028} scale={[1, 0.65, 1]}>
-            <circleGeometry args={[0.29, 24]} />
-            <meshBasicMaterial color="#252c35" transparent opacity={0.14} depthWrite={false} />
-          </mesh>
-        )}
+        {groundToWorld && <SoftShadow ref={contact} />}
       </group>
     </group>
   );

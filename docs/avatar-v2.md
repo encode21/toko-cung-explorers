@@ -43,7 +43,7 @@ Implementation sequence: inspect legacy → test one isolated hero → fix Stric
 
 - Geometry and GLB download are cached; meshes share geometry, materials share per-avatar slots, all meshes in an avatar share one skeleton palette.
 - Faces/accessories are omitted beyond 12 m, distant animation updates run at 15 Hz beyond 24 m, dynamic shadow casting stops beyond 18 m. Fixed conservative skin bounds support frustum culling. This is detail/animation LOD, not a baked impostor or decimated body mesh.
-- Simple blob shadow works on the low-quality tier. No new physics engine, per-character lights, post-processing or textures.
+- A soft sun-aligned shadow (`SoftShadow`) works on the low-quality tier. No new physics engine, per-character lights, post-processing or textures.
 - Comparable indoor browser captures: roughly 926 → 565 draw calls and 350,250 → 247,974 rendered triangles during staged migration. These scene snapshots vary with NPC positions and are not FPS guarantees.
 - `node --experimental-strip-types --test tests/avatar-rig.test.mjs tests/avatar.test.mjs`: source and shipped GLB skeleton, material, dimensions, weights, clip transforms, hair modules, payload budget, deterministic identity and legacy normalization checks.
 - TypeScript check, targeted ESLint and production build passed. Build retains existing large-chunk/deprecation warnings.

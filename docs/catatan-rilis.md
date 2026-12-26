@@ -2,6 +2,13 @@
 
 ## 26 Desember 2026
 
+### Bayangan dan jejak kaki
+
+- Game-New: Karaktermu kini meninggalkan jejak kaki di salju dan pasir, lalu jejaknya memudar.
+- Game-Fix: Bayangan karakter di HP kini lembut dan memanjang mengikuti arah matahari.
+
+Coba berjalan di halaman bersalju Jakarta dan Kampung, Pantai Cung, atau lautan pasir Bromo. Jejak hilang dalam sekitar 14 detik dan tidak muncul di aspal, trotoar atau lantai. Bayangan panjang saat pagi dan sore, pendek saat siang, dan mengecil ketika karaktermu melompat.
+
 ### Gerakan karakter
 
 - Game-Fix: Karakter kini berjalan, berlari, berhenti dan berbalik arah dengan lebih halus.

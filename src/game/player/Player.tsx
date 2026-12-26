@@ -117,6 +117,8 @@ import {
   RUN_SPEED as RUN,
   WALK_SPEED as WALK,
 } from "./movement";
+import { Footprints } from "./Footprints";
+import { trackFootprints } from "./footprint-model";
 import {
   JUMP_ANTICIPATION_SECONDS,
   JUMP_LANDING_SECONDS,
@@ -2288,6 +2290,15 @@ export function Player() {
     );
     stepPosition.current = { x: footPos.x, z: footPos.z };
     if (travel > 0) {
+      if (floor && !wading && !(water && footPos.y - STAND_Y < water.surface + 0.025))
+        trackFootprints(
+          { x: footPos.x, y: wp.y - floor.timeOfImpact, z: footPos.z },
+          visual.current?.rotation.y ?? 0,
+          floor.normal,
+          travel,
+          running,
+          performance.now() / 1000,
+        );
       stepPhase.current += travel;
       if (stepPhase.current >= strideLength.current) {
         stepPhase.current = 0;
@@ -2832,60 +2843,63 @@ export function Player() {
   });
 
   return (
-    <RigidBody
-      name="Player"
-      ref={body}
-      userData={bodyData}
-      colliders={false}
-      position={spawn}
-      enabledRotations={[false, false, false]}
-      linearDamping={0}
-      canSleep={false}
-      ccd
-    >
-      <CapsuleCollider args={[0.45, 0.38]} collisionGroups={interactionGroups(1, [0, 2])} />
-      <ImpactVfx hit={impact} />
-      <mesh
-        material={crashCamera.matte}
-        frustumCulled={false}
-        renderOrder={10000}
-        raycast={() => null}
+    <>
+      <Footprints />
+      <RigidBody
+        name="Player"
+        ref={body}
+        userData={bodyData}
+        colliders={false}
+        position={spawn}
+        enabledRotations={[false, false, false]}
+        linearDamping={0}
+        canSleep={false}
+        ccd
       >
-        <planeGeometry args={[2, 2]} />
-      </mesh>
-      {!angling &&
-        !sailing &&
-        !onHorse &&
-        !inTransit &&
-        !atVehicleSide &&
-        !inMatch &&
-        miniResult === undefined && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
-      {!sailing && !onHorse && !inTransit && (
-        <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
-      )}
-      <group ref={visual} position={[0, -0.83, 0]}>
-        {!isDungeonRoom() && <MissionParcel />}
-        <CarriedBoxes />
-        <DungeonParcel />
-        <group name="CharacterVisual" ref={avatarVisual} scale={1}>
-          <BaseAvatarV2
-            playerAvatar
-            selfieCamera={cameraOpen && selfieMode}
-            sportPose={gaze.apply}
-            avatar={avatar}
-            mountainOutfit={activeOutfit}
-            character={profile?.equippedCharacter}
-            speed={gait}
-            animation={avatarAnimation}
-            dancePlayerId={connectionId}
-            groundToWorld
-          />
+        <CapsuleCollider args={[0.45, 0.38]} collisionGroups={interactionGroups(1, [0, 2])} />
+        <ImpactVfx hit={impact} />
+        <mesh
+          material={crashCamera.matte}
+          frustumCulled={false}
+          renderOrder={10000}
+          raycast={() => null}
+        >
+          <planeGeometry args={[2, 2]} />
+        </mesh>
+        {!angling &&
+          !sailing &&
+          !onHorse &&
+          !inTransit &&
+          !atVehicleSide &&
+          !inMatch &&
+          miniResult === undefined && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
+        {!sailing && !onHorse && !inTransit && (
+          <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
+        )}
+        <group ref={visual} position={[0, -0.83, 0]}>
+          {!isDungeonRoom() && <MissionParcel />}
+          <CarriedBoxes />
+          <DungeonParcel />
+          <group name="CharacterVisual" ref={avatarVisual} scale={1}>
+            <BaseAvatarV2
+              playerAvatar
+              selfieCamera={cameraOpen && selfieMode}
+              sportPose={gaze.apply}
+              avatar={avatar}
+              mountainOutfit={activeOutfit}
+              character={profile?.equippedCharacter}
+              speed={gait}
+              animation={avatarAnimation}
+              dancePlayerId={connectionId}
+              groundToWorld
+            />
+          </group>
+          <Flashlight />
+          <MountainSummitBoard />
+          <HeldFish />
+          {angling && <FishingTackle />}
         </group>
-        <Flashlight />
-        <MountainSummitBoard />
-        <HeldFish />
-        {angling && <FishingTackle />}
-      </group>
-    </RigidBody>
+      </RigidBody>
+    </>
   );
 }
