@@ -106,19 +106,22 @@ const ShowroomInterior = lazy(() =>
 );
 const SKY = "#b9d8ef";
 
-/** Phones: a steady 30 FPS feels smoother and runs cooler than an uneven 35–60 (needs frameloop="never": with "demand" it still rendered ~100 FPS, something keeps invalidating). */
+// Slack below the target interval, so each screen renders every nth vsync, not one later:
+// 60/90/120 Hz phones give 30 FPS. Computers give 60 at 120 Hz and never drop below 60.
+const MIN_FRAME_MS = LOW_QUALITY ? 1000 / 30 - 4 : 1000 / 60 - 7;
+
+/** Phones: a steady 30 FPS feels smoother and runs cooler than an uneven 35–60. Computers stop at about 60, or a 120 Hz laptop runs hot (needs frameloop="never": with "demand" it still rendered ~100 FPS, something keeps invalidating). */
 function FrameCap() {
   const advance = useThree((s) => s.advance);
   useEffect(() => {
     const start = performance.now();
     let last = 0;
     let id = requestAnimationFrame(function tick(now) {
-      // 4 ms slack so 60/90/120 Hz screens render every 2nd/3rd/4th vsync, not one later.
-      if (now - last >= 1000 / 30 - 4) {
+      id = requestAnimationFrame(tick); // First, so one failed frame cannot stop the game.
+      if (now - last >= MIN_FRAME_MS) {
         last = now;
         advance((now - start) / 1000); // "never" loop wants seconds from 0: clock.elapsedTime starts at 0
       }
-      id = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(id);
   }, [advance]);
@@ -230,7 +233,7 @@ export function GameCanvas() {
     <>
       <Canvas
         style={{ background: SKY }}
-        frameloop={LOW_QUALITY ? "never" : "always"}
+        frameloop="never"
         shadows={!low}
         dpr={runtime ? renderDpr(tier, sharp) : low ? 1 : [1, 1.5]}
         performance={{ min: 0.4 }}
@@ -454,7 +457,7 @@ export function GameCanvas() {
         />
         {(city || club) && <EditorLayer />}
         {runtime && <AdaptiveQuality />}
-        {LOW_QUALITY && <FrameCap />}
+        <FrameCap />
         {runtime && <PlayerTap />}
         {runtime && <ActionProjection />}
         {runtime && <PhotoCapture />}
