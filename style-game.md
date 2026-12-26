@@ -649,6 +649,8 @@ Lapak di Pasar memakai panel katalog Pasar dengan tab **Beli** dan **Jual** dari
 
 ### Atur rumah
 
+- Di **Perabot → Ranjang**, tampilkan model dengan lingkaran tier dan harga uang seperti kursi. Gunakan tinggi permukaan kasur untuk pose tidur dan sisakan jalur bangun di kaki atau sisi ranjang. Pada ranjang bertingkat, karakter tidur di atas. Pertahankan kasur bawaan untuk prolog.
+
 - Pada tab Lantai dan Dinding di Toko Perabot dan Inventori, tampilkan subtab ruangan berikon tepat di atas kategori utama dengan gaya yang sama seperti subkategori perabot, hanya jika ada beberapa ruangan bawaan. Tandai ruangan aktif, arahkan kamera ke sana dan batasi pratinjau serta penerapan pada ruangan tersebut.
 - Gunakan pola yang sama untuk sampel katalog dan permukaan 3D, termasuk dinding di kedua sisi sekat. Hitung setiap motif dan warna baru sekali per rumah meskipun dipakai di beberapa ruangan.
 

@@ -236,6 +236,13 @@ Nyalakan sekali, lalu statusnya diingat sampai kamu mematikannya. Status tersimp
 
 ## 22 Desember 2026
 
+### Ranjang di Toko Perabot
+
+- Game-New: Pilih dari 34 ranjang baru, termasuk ranjang gantung, ranjang susun, dan hammock di antara pohon kelapa.
+- Game-New: Kamu bisa tidur di ranjang yang kamu pasang. Di ranjang bertingkat, kamu tidur di kasur atas.
+
+Buka Atur rumah, lalu pilih Toko Perabot → Perabot → Ranjang. Sisakan ruang untuk bangun saat menempatkan ranjang. Setelah selesai menata, dekati ranjang dan pilih Tidur.
+
 ### Dinding dan penataan rumah
 
 - Game-New: Pilih dari 66 warna dan motif dinding baru, termasuk awan, bunga vintage, dan bata terakota.
@@ -275,7 +282,7 @@ Naik ke Penanjakan 1 untuk mendapat stempelnya, jam berapa pun. Buka Handphone, 
 - Game-Fix: Papan Harga Hemat tidak lagi menembus tiang.
 
 Pemilik warung bisa mengambil barang dari rak, lalu membayarnya di kasir.
-
+    
 ### Tugas dan pengiriman
 
 - Game-New: Misi pengiriman kini tampil di Tugas aktif dan bisa dilacak atau dibatalkan kapan saja.

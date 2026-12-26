@@ -1191,7 +1191,7 @@ export function Player() {
         if (!bedMotion.current) {
           bedMotion.current = createHomeBedMotion(
             position,
-            homeInteractions(useHomeDesign.getState()).bed,
+            sleep.sleepBed ?? homeInteractions(useHomeDesign.getState()).bed,
           );
           resetTouchDrive();
           cancelChatEmote();

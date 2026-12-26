@@ -7,7 +7,7 @@ import {
   freeSeatExit,
   type Placement,
 } from "./design.ts";
-import { HOME_ORIGIN, HOME_COMPUTER, HOME_SCREENS } from "./model.ts";
+import { HOME_BED, HOME_ORIGIN, HOME_COMPUTER, HOME_SCREENS } from "./model.ts";
 import { homeSeats } from "./seats.ts";
 import { loftPathBlocked } from "./loft-rooms.ts";
 import { areas, roomAt } from "./finishes.ts";
@@ -91,7 +91,21 @@ function roomSeats(layout: Layout, sofa: FurniturePose, computer: FurniturePose)
 }
 
 function interactionLayout(layout: Layout) {
-  const bed = furniturePose(layout, "bed");
+  const bed = { ...furniturePose(layout, "bed"), label: "Kasur", dimensions: HOME_BED };
+  const beds = [bed];
+  for (const p of layout.placements) {
+    const item = homeItem(p.itemId);
+    if (!item?.sleepHeight || !item.size) continue;
+    beds.push({
+      ...placementPose(p, layout.level),
+      label: item.label,
+      dimensions: {
+        halfWidth: item.size[0]! / 2,
+        halfDepth: item.size[1]! / 2,
+        top: item.sleepHeight,
+      },
+    });
+  }
   const wardrobe = furniturePose(layout, "wardrobe");
   const sofa = furniturePose(layout, "sofa");
   const computer = furniturePose(layout, "computer");
@@ -115,6 +129,7 @@ function interactionLayout(layout: Layout) {
   const visible = clear && sx * Math.sin(tv.yaw) + sz * Math.cos(tv.yaw) > 0;
   return {
     bed,
+    beds,
     wardrobe: wardrobe.access[0]!,
     dressingSpots: layout.placements.flatMap((p) => {
       const item = homeItem(p.itemId);
@@ -150,4 +165,17 @@ export function homeInteractions(state: Layout) {
   const layout = interactionLayout(state);
   layouts.set(state.placements, { level: state.level, layout });
   return layout;
+}
+
+export type BedPose = ReturnType<typeof homeInteractions>["bed"];
+
+export function nearbyBed(layout: Layout, pos: readonly number[], prolog = false) {
+  const { beds, bed } = homeInteractions(layout);
+  let closest: { bed: BedPose; distance: number } | undefined;
+  for (const candidate of prolog ? [bed] : beds) {
+    const distance = homeDistance(pos, candidate.position, layout.level);
+    if (distance <= 2.2 && (!closest || distance < closest.distance))
+      closest = { bed: candidate, distance };
+  }
+  return closest;
 }

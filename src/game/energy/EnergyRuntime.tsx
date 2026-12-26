@@ -135,7 +135,7 @@ function NapPanel({ nap }: { nap: Nap }) {
     !useHome.getState().inside ||
     homeDistance(
       useGame.getState().playerPos,
-      homeInteractions(design).bed.position,
+      (usePulang.getState().sleepBed ?? homeInteractions(design).bed).position,
       design.level,
     ) > 2.6;
   const finished = value >= energy.max && energy.value < energy.max;

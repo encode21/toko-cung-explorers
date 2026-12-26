@@ -108,13 +108,13 @@ const categories = [
 ] as const;
 const sections = [
   ["all", "Semua", LayoutGrid],
+  ["bedroom", "Ranjang", BedDouble],
   ["seating", "Kursi & Sofa", Sofa],
   ["tables", "Meja", TableIcon],
   ["storage", "Laci & Rak", DrawersIcon],
   ["kitchen", "Dapur", CookingPot],
   ["appliances", "Alat Dapur", Microwave],
   ["bathroom", "Kamar Mandi", Bath],
-  ["bedroom", "Kamar", BedDouble],
   ["lighting", "Lampu", LampDesk],
   ["rugs", "Karpet", RugIcon],
   ["plants", "Tanaman", Flower2],

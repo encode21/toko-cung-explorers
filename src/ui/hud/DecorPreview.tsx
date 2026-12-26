@@ -274,6 +274,40 @@ import urinoir from "@/assets/home-decor/urinoir.webp";
 import kloset from "@/assets/home-decor/kloset.webp";
 import basinkeramik from "@/assets/home-decor/basinkeramik.webp";
 import pantry from "@/assets/home-decor/pantry.webp";
+import ranjangtropis from "@/assets/home-decor/ranjangtropis.webp";
+import ranjangkemah from "@/assets/home-decor/ranjangkemah.webp";
+import ranjangpasien from "@/assets/home-decor/ranjangpasien.webp";
+import ranjangklinik from "@/assets/home-decor/ranjangklinik.webp";
+import ranjangsemar from "@/assets/home-decor/ranjangsemar.webp";
+import ranjanglavender from "@/assets/home-decor/ranjanglavender.webp";
+import ranjanglangit from "@/assets/home-decor/ranjanglangit.webp";
+import ranjangromantis from "@/assets/home-decor/ranjangromantis.webp";
+import ranjangeskrim from "@/assets/home-decor/ranjangeskrim.webp";
+import ranjangvelvet from "@/assets/home-decor/ranjangvelvet.webp";
+import ranjangtrendi from "@/assets/home-decor/ranjangtrendi.webp";
+import ranjangmodern from "@/assets/home-decor/ranjangmodern.webp";
+import ranjangsimpel from "@/assets/home-decor/ranjangsimpel.webp";
+import ranjangkayu from "@/assets/home-decor/ranjangkayu.webp";
+import ranjangunicorn from "@/assets/home-decor/ranjangunicorn.webp";
+import ranjangbesi from "@/assets/home-decor/ranjangbesi.webp";
+import ranjangsantorini from "@/assets/home-decor/ranjangsantorini.webp";
+import ranjangetnik from "@/assets/home-decor/ranjangetnik.webp";
+import ranjangrotan from "@/assets/home-decor/ranjangrotan.webp";
+import ranjangkapsul from "@/assets/home-decor/ranjangkapsul.webp";
+import ranjangkelapa from "@/assets/home-decor/ranjangkelapa.webp";
+import ranjangcare from "@/assets/home-decor/ranjangcare.webp";
+import ranjanganjing from "@/assets/home-decor/ranjanganjing.webp";
+import ranjangkolam from "@/assets/home-decor/ranjangkolam.webp";
+import ranjangbayi from "@/assets/home-decor/ranjangbayi.webp";
+import ranjangroyal from "@/assets/home-decor/ranjangroyal.webp";
+import ranjangsusun from "@/assets/home-decor/ranjangsusun.webp";
+import ranjangloteng from "@/assets/home-decor/ranjangloteng.webp";
+import ranjangapi from "@/assets/home-decor/ranjangapi.webp";
+import ranjangkelinci from "@/assets/home-decor/ranjangkelinci.webp";
+import ranjangqueen from "@/assets/home-decor/ranjangqueen.webp";
+import ranjangtwin from "@/assets/home-decor/ranjangtwin.webp";
+import ranjangbiasa from "@/assets/home-decor/ranjangbiasa.webp";
+import ranjangminimal from "@/assets/home-decor/ranjangminimal.webp";
 import bed from "@/assets/home-decor/bed.webp";
 import wardrobe from "@/assets/home-decor/wardrobe.webp";
 import sofa from "@/assets/home-decor/sofa.webp";
@@ -722,6 +756,40 @@ const previews: Readonly<Record<string, string>> = {
   pesisir,
   seruni,
   permata,
+  ranjangtropis,
+  ranjangkemah,
+  ranjangpasien,
+  ranjangklinik,
+  ranjangsemar,
+  ranjanglavender,
+  ranjanglangit,
+  ranjangromantis,
+  ranjangeskrim,
+  ranjangvelvet,
+  ranjangtrendi,
+  ranjangmodern,
+  ranjangsimpel,
+  ranjangkayu,
+  ranjangunicorn,
+  ranjangbesi,
+  ranjangsantorini,
+  ranjangetnik,
+  ranjangrotan,
+  ranjangkapsul,
+  ranjangkelapa,
+  ranjangcare,
+  ranjanganjing,
+  ranjangkolam,
+  ranjangbayi,
+  ranjangroyal,
+  ranjangsusun,
+  ranjangloteng,
+  ranjangapi,
+  ranjangkelinci,
+  ranjangqueen,
+  ranjangtwin,
+  ranjangbiasa,
+  ranjangminimal,
   bed,
   wardrobe,
   sofa,

@@ -11,7 +11,7 @@ import { useWarung, warungCommand } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
 import { canLeaveHome, HOME_SPOTS, homeRoom, homeWorld, nearHomeSpot } from "@/game/home/model";
 import { useHomeDesign } from "@/game/home/design-store";
-import { homeDistance, homeInteractions } from "@/game/home/interaction-layout";
+import { homeInteractions, nearbyBed, type BedPose } from "@/game/home/interaction-layout";
 import { leaveHome, useHome } from "@/game/home/store";
 import { prologCommand, useProlog } from "../store";
 import type { PrologData, PrologStep } from "../types";
@@ -44,6 +44,7 @@ export const usePulang = create<{
   talked: Neighbor[];
   box: boolean;
   koko: boolean;
+  sleepBed: BedPose | null;
   sleepMode: "prolog" | "regular" | null;
   sleepMotion: "climbing" | "lying" | null;
   sleeping: boolean;
@@ -53,6 +54,7 @@ export const usePulang = create<{
   talked: [],
   box: false,
   koko: false,
+  sleepBed: null,
   sleepMode: null,
   sleepMotion: null,
   sleeping: false,
@@ -100,16 +102,16 @@ export async function leaveThroughMouth() {
 
 const hh = (h: number) => `${String(h).padStart(2, "0")}.00`;
 
-function startHomeSleep(mode: "prolog" | "regular") {
+function startHomeSleep(mode: "prolog" | "regular", sleepBed: BedPose) {
   const sleep = usePulang.getState();
   if (sleep.sleepMotion || sleep.fading || useHome.getState().leaving) return;
-  usePulang.setState({ sleepMode: mode, sleepMotion: "climbing", sleeping: false });
+  usePulang.setState({ sleepBed, sleepMode: mode, sleepMotion: "climbing", sleeping: false });
 }
 
 export function endHomeSleep() {
   const { sleepMode, sleepMotion, sleeping } = usePulang.getState();
   if (sleepMotion || sleeping)
-    usePulang.setState({ sleepMode: null, sleepMotion: null, sleeping: false });
+    usePulang.setState({ sleepBed: null, sleepMode: null, sleepMotion: null, sleeping: false });
   if (sleepMode === "regular" && useEnergy.getState().sleepChoice)
     useEnergy.setState({ sleepChoice: false });
 }
@@ -263,9 +265,10 @@ export function prologHomeActions(): ContextAction[] {
     }
     if (step === "box" && nearHomeSpot(pos, HOME_SPOTS.box))
       add("box", "Buka", t["box_title"] || "Barang Mbah", () => usePulang.setState({ box: true }));
-    const bedDistance = homeDistance(pos, homeInteractions(design).bed.position, design.level);
-    if (!home.guest && !home.leaving && bedDistance <= 2.2) {
-      if (step === "sleep") add("bed", t["sleep"]!, t["place"]!, () => startHomeSleep("prolog"));
+    const target = nearbyBed(design, pos, step === "sleep");
+    if (!home.guest && !home.leaving && target) {
+      if (step === "sleep")
+        add("bed", t["sleep"]!, t["place"]!, () => startHomeSleep("prolog", target.bed));
       else {
         const { enabled, nap } = useEnergy.getState();
         const shopOpen = useWarung.getState().data?.warung?.isOpen;
@@ -273,11 +276,11 @@ export function prologHomeActions(): ContextAction[] {
           actions.push({
             id: "pulang:bed",
             label: "Tidur",
-            title: "Kasur",
+            title: target.bed.label,
             priority: 0,
-            distance: bedDistance,
+            distance: target.distance,
             busy: false,
-            execute: () => startHomeSleep("regular"),
+            execute: () => startHomeSleep("regular", target.bed),
           });
         }
       }

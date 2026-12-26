@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTINS, STARTER_LAYOUT, HOME_ITEMS, placementIssue } from "../src/game/home/design.ts";
 import { HOME_ORIGIN, HOME_BED, HOME_SCREENS, homeRoom } from "../src/game/home/model.ts";
-import { homeDistance, homeInteractions } from "../src/game/home/interaction-layout.ts";
+import { homeDistance, homeInteractions, nearbyBed } from "../src/game/home/interaction-layout.ts";
 import { nearbyHomeSeat } from "../src/game/home/seats.ts";
 import { createHomeBedMotion } from "../src/game/home/bed-motion.ts";
 import { benchSitPose, PLAYER_VISUAL_DROP } from "../src/game/world/street-props.ts";
@@ -222,4 +222,29 @@ test("new sofa exits stay clear and a blocked legacy chair is preserved but cann
   assert.equal(placementIssue(old, level, [vase]), "");
   assert.equal(homeInteractions({ level, placements: [old, vase] }).seats.length, 3);
   assert.equal(homeInteractions({ level, placements: [old] }).seats.length, 4);
+});
+
+test("all 34 shop beds support sleep and a clear exit at every orientation on both floors", () => {
+  const models = HOME_ITEMS.filter((i) => i.section === "bedroom" && !i.builtin);
+  assert.equal(models.length, 34);
+  for (const item of models) {
+    assert.ok(item.sleepHeight > 0 && item.price > 0 && item.mount === "floor", item.id);
+    for (const floor of [0, 1])
+      for (const rotation of [0, 1, 2, 3]) {
+        const placed = { id: "new", itemId: item.id, rotation, floor, x: 0, z: floor ? -6 : 5 };
+        const layout = { level, placements: [...BUILTINS, placed] };
+        assert.equal(placementIssue(placed, level, layout.placements), "", item.id);
+        const bed = homeInteractions(layout).beds[1];
+        const start = standing(bed.access[0]);
+        assert.equal(nearbyBed(layout, start)?.bed, bed, item.id);
+        assert.equal(nearbyBed(layout, start, true), undefined);
+        const motion = createHomeBedMotion(point(start), bed);
+        const pose = motion.update(10);
+        assert.ok(pose.ready && pose.lying);
+        assert.equal(pose.yaw, bed.yaw);
+        check(Object.values(pose.position), standing(bed.point(0, item.sleepHeight + 0.01, 0.12)));
+        check(Object.values(motion.floorEdge), start);
+        assert.ok(homeDistance(Object.values(pose.position), bed.position, level) < 0.13);
+      }
+  }
 });

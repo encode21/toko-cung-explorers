@@ -8,7 +8,7 @@ import { Vector3 } from "three";
 import { doorWalkActive, gameUiBlocked, useGameUi } from "../src/state/game-ui-store.ts";
 import { WALK_SPEED } from "../src/game/player/movement.ts";
 import { BUILTINS, STARTER_LAYOUT, homeAccess } from "../src/game/home/design.ts";
-import { homeDistance, homeInteractions } from "../src/game/home/interaction-layout.ts";
+import { homeDistance, homeInteractions, nearbyBed } from "../src/game/home/interaction-layout.ts";
 import { nearbyHomeSeat } from "../src/game/home/seats.ts";
 import { createHomeBedMotion } from "../src/game/home/bed-motion.ts";
 import * as travel from "../src/ui/hud/travel-loader.ts";
@@ -29,6 +29,7 @@ function load(file, context) {
     exports,
     useHomeDesign: create(() => starter),
     homeDistance,
+    nearbyBed,
     homeInteractions,
     ...context,
   });
@@ -398,6 +399,28 @@ test("the sleep action starts climbing and waits for a held pose before the summ
   s.endPrologSleep();
   assert.equal(s.usePulang.getState().sleepMotion, null);
   assert.equal(s.usePulang.getState().sleeping, false);
+});
+
+test("ordinary sleep targets the nearby shop bed and clears the selection on wake", () => {
+  const bed = { id: "bunk", itemId: "ranjangsusun", x: -2, z: 2.8, floor: 0, rotation: 0 };
+  const design = { ...starter, placements: [...BUILTINS, bed] };
+  const [[x, z]] = homeAccess(bed);
+  const s = load("../src/game/prolog/pulang/steps.ts", {
+    create,
+    useHome: create(() => ({ inside: true, leaving: false })),
+    useGame: create(() => ({ playerPos: model.homeWorld([x, z]) })),
+    useHomeDesign: create(() => design),
+    useProlog: create(() => ({ data: null })),
+    useEnergy: create(() => ({ enabled: true, nap: null, sleepChoice: false })),
+    useWarung: create(() => ({ data: null })),
+    ...model,
+  });
+  const action = s.prologHomeActions().find((a) => a.id === "pulang:bed");
+  assert.equal(action.title, "Ranjang Susun Asrama");
+  action.execute();
+  assert.equal(s.usePulang.getState().sleepBed, homeInteractions(design).beds[1]);
+  s.endHomeSleep();
+  assert.equal(s.usePulang.getState().sleepBed, null);
 });
 
 test("ordinary sleep uses one action, waits for the pose, and cancels safely", () => {
