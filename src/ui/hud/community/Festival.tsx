@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Check, MapPin, Trophy } from "lucide-react";
+import { Bird, Check, CircleHelp, MapPin, Trophy } from "lucide-react";
 import { community, openCommunity } from "@/game/social/community";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { inMandalika } from "@/game/mandalika/model";
 import { MINI_NAMES, BADGE_NAMES, type MiniGame } from "@/game/minigames/model";
@@ -11,7 +12,6 @@ import { trackActivity } from "@/game/town-events/focus";
 import { useGang } from "@/game/gang/store";
 import { pollWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
-import { PhoneAppArtwork, type PhoneAppKind } from "../PhoneAppArtwork";
 import { guide } from "./activities";
 import type { Run } from "./CommunityPanel";
 
@@ -49,16 +49,24 @@ const titles = {
   kades: "Pesta Kampung",
   walikota: "Hari Warga",
 };
-const art: Record<Activity, PhoneAppKind> = {
-  fish: "inventory",
-  duel: "inventory",
-  lap: "racing",
-  kades: "warung",
-  walikota: "map",
-  SACK: "quest",
-  CHICKEN: "quest",
-  QUIZ: "quest",
+const art = {
+  fish: "beginner-guide/mancing",
+  duel: "beginner-guide/mancing",
+  lap: "travel/mandalika",
+  kades: "travel/gang",
+  walikota: "travel/kota",
+  SACK: Trophy,
+  CHICKEN: Bird,
+  QUIZ: CircleHelp,
 };
+function FestivalArt({ activity }: { activity: Activity }) {
+  const Icon = art[activity];
+  return typeof Icon === "string" ? (
+    <img src={`/assets/${Icon}.webp`} alt="" />
+  ) : (
+    <Icon className="bareng-mini" aria-hidden />
+  );
+}
 const pier = "Ikuti panah ke dermaga. Lempar kail dan tarik saat pelampung tenggelam.";
 const date = (s: string) =>
   new Date(s + "T00:00:00+07:00").toLocaleDateString("id-ID", {
@@ -69,7 +77,13 @@ const date = (s: string) =>
 
 function Prize({ reward, run, weekly = false }: { reward: Reward; run: Run; weekly?: boolean }) {
   const amount = rupiah(reward.kas);
-  if (!reward.done) return <span className="adventure-tag">Hadiah {amount}</span>;
+  if (!reward.done)
+    return (
+      <span className="adventure-tag bareng-prize">
+        <KasMoneyIcon /> <span className="sr-only">Hadiah</span>
+        {amount}
+      </span>
+    );
   if (reward.claimed)
     return (
       <span className="adventure-tag">
@@ -91,7 +105,7 @@ function Prize({ reward, run, weekly = false }: { reward: Reward; run: Run; week
         )
       }
     >
-      Ambil {amount}
+      <KasMoneyIcon /> Ambil {amount}
     </GameButton>
   );
 }
@@ -115,14 +129,14 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
           : "Dermaga Cung";
   const hint = mini
     ? schedule
-      ? "Gabung di panggung bersama minimal satu teman. Menangkan ronde untuk meraih lencana."
+      ? "Ajak minimal satu teman ke panggung. Menang untuk dapat lencana."
       : "Ronde sedang dijeda. Cek lagi nanti."
     : today === "lap"
       ? "Naik yacht, buka Balap, lalu finis satu putaran Time Trial."
       : today === "duel"
-        ? "Selesaikan satu duel memancing. Kalian berdua harus mendapat ikan."
+        ? "Selesaikan duel. Kalian berdua harus dapat ikan."
         : today === "fish"
-          ? "Tangkap satu ikan. Tarik sekali saat tanda seru muncul."
+          ? "Tangkap satu ikan. Tarik saat tanda seru muncul."
           : town?.status === "resting"
             ? "Kamu sedang istirahat. Datang lagi besok menurut jam game."
             : `Selesaikan ${town?.event.title ?? "acara warga"} dan lapor ke ${city ? "Pak Wali Kota" : "Pak Kades"}.`;
@@ -152,15 +166,18 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
   return (
     <div className="bareng-grid">
       <section className="bareng-feature">
-        <span className="adventure-tag">
-          {days[index]}, {date(data.date)} · WIB
-        </span>
-        <PhoneAppArtwork kind={art[today]} />
-        <h3>{titles[today]}</h3>
-        <strong>
-          <MapPin size={15} aria-hidden />
-          {location}
-        </strong>
+        <div className="bareng-event">
+          <FestivalArt activity={today} />
+          <div>
+            <span>
+              {days[index]}, {date(data.date)} · WIB
+            </span>
+            <h3>{titles[today]}</h3>
+            <strong>
+              <MapPin size={15} aria-hidden /> {location}
+            </strong>
+          </div>
+        </div>
         <p>{hint}</p>
         {mini && schedule && (
           <p>
@@ -180,10 +197,12 @@ export function Festival({ data, run }: { data: Calendar; run: Run }) {
         </div>
       </section>
       <section className="bareng-week">
-        <h4>Agenda mingguan</h4>
-        <p>Berganti setiap 00.00 WIB</p>
+        <h4>
+          Agenda <small>Ganti jam 00.00 WIB</small>
+        </h4>
         {week.map((item, i) => (
           <div key={i} aria-current={i === index ? "date" : undefined}>
+            <FestivalArt activity={item} />
             <span>{days[i]}</span>
             <strong>{titles[item]}</strong>
           </div>
@@ -209,8 +228,14 @@ export function Duel({ data, run }: { data: Board; run: Run }) {
   return (
     <div className="bareng-grid">
       <section className="bareng-feature">
-        <span className="adventure-tag">Memancing · 1 lawan 1</span>
-        <h3>{match ? `Lawan ${match.name}` : "Adu panjang ikan"}</h3>
+        <div className="bareng-event">
+          <img src="/assets/beginner-guide/mancing.webp" alt="" />
+          <div>
+            <span>Duel 1 lawan 1</span>
+            <h3>{match ? `Lawan ${match.name}` : "Adu panjang ikan"}</h3>
+            {!match && <strong>5 menit · Satu channel</strong>}
+          </div>
+        </div>
         {match && (
           <>
             <strong>
@@ -227,7 +252,7 @@ export function Duel({ data, run }: { data: Board; run: Run }) {
             </div>
           </>
         )}
-        <p>Adu ikan pertama selama 5 menit di channel yang sama. Ikan terpanjang menang.</p>
+        <p>Ikan pertama yang dihitung. Yang terpanjang menang!</p>
         <div className="bareng-actions">
           {(!match || match.result) && (
             <GameButton onClick={() => openCommunity("people")}>Tantang teman</GameButton>
@@ -245,12 +270,15 @@ export function Duel({ data, run }: { data: Board; run: Run }) {
           <Trophy size={17} aria-hidden />
           Peringkat mingguan
         </h4>
-        <p>Sejak {date(week)} · Senin 00.00 WIB</p>
-        <p>Kamu menang {count} kali. Ambil hadiah sekali tiap pekan setelah menang.</p>
-        <Prize reward={reward} run={run} weekly />
+        <p>Sejak {date(week)} · Reset Senin 00.00 WIB</p>
+        <div className="bareng-wins">
+          <strong>{count} menang</strong>
+          <Prize reward={reward} run={run} weekly />
+        </div>
+        {!reward.done && <p>Menang untuk klaim hadiah sekali sepekan.</p>}
         {!leaders.length && <p>Belum ada pemenang minggu ini.</p>}
         {leaders.map((p, i) => (
-          <div key={i} className="adventure-row">
+          <div key={i} className="adventure-row adventure-rank" data-rank={i + 1}>
             <span className="adventure-number">{i + 1}</span>
             <strong>{p.name}</strong>
             <b>{p.wins}×</b>

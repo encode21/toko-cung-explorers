@@ -197,9 +197,9 @@
   min-width: clamp(68px, 10vw, 96px);
   padding: 4px 8px;
   border-radius: 999px;
-  background: #49c7e6;
+  background: var(--game-button-blue);
   box-shadow: 0 3px 8px rgb(34 173 206 / 24%);
-  color: #104858;
+  color: #fff;
   font-size: clamp(13px, 1.6vw, 17px);
   font-weight: 800;
   line-height: 1.2;
@@ -344,7 +344,7 @@
 }
 @media (hover: hover) {
   .game-inbox-popup .inbox-action:hover:not(:disabled) {
-    background: #75d9ef;
+    background: var(--game-button-blue-hover);
   }
   .inbox-row-open:hover:enabled {
     background: #f8efdf;

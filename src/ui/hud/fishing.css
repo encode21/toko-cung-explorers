@@ -77,8 +77,8 @@
 }
 .fishing-settings .fishing-collection-button {
   border-color: #39bedc;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 .fish-focus button:focus-visible,
 .game-fishing-sheet :is(button, select):focus-visible {
@@ -135,8 +135,8 @@
   right: 6%;
   width: 76px;
   height: 76px;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   border: 3px solid #fffef5;
   align-content: center;
   gap: 2px;

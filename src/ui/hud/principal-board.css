@@ -361,8 +361,8 @@
   padding: 7px 12px;
   border: 2px solid #249dbb;
   border-radius: 13px;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   font-size: 12px;
   font-weight: 850;
   box-shadow: 0 3px 0 #249dbb;

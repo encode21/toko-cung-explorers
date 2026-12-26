@@ -129,9 +129,9 @@
   aspect-ratio: 1;
 }
 .garage-board .garage-edit {
-  background: #55d2e2;
+  background: var(--game-button-blue);
   border-color: #e1fcff;
-  color: #12596b;
+  color: #fff;
   box-shadow: 0 3px 0 #22758e;
 }
 .garage-board .context-action-button:active {

@@ -707,8 +707,8 @@
   min-height: 44px;
   border: 2px solid #c4f3fb;
   border-radius: 15px;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   font-size: 13px;
   font-weight: 850;
   box-shadow:
@@ -725,7 +725,7 @@
     inset 0 -3px 3px #bba58c35;
 }
 .game-ui .warung-counter-hud .warung-cta:hover:not(:disabled) {
-  background: #51cbe5;
+  background: var(--game-button-blue-hover);
 }
 .game-ui .warung-counter-hud .warung-cta:active:not(:disabled) {
   transform: translateY(2px);

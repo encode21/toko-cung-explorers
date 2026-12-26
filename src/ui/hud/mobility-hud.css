@@ -53,8 +53,8 @@
   border-radius: 12px;
 }
 .mobility-flight [aria-pressed="true"] {
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 @media (max-height: 500px) {
   .mobility-hud {

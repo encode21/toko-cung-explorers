@@ -26,9 +26,6 @@
   min-height: 44px;
   white-space: nowrap;
 }
-.game-update-notice.game-light .game-button:not(.game-button-soft) {
-  color: #103f50;
-}
 .game-update-notice[data-notes] {
   grid-template-columns: auto auto;
 }

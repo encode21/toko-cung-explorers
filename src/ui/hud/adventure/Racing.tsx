@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUp, BookOpen, Flag, Heart, MapPin, Medal, Timer, Users, Zap } from "lucide-react";
+import { ArrowUp, BookOpen, Flag, Heart, MapPin, Medal, Timer, Trophy, Zap } from "lucide-react";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -24,6 +24,7 @@ import {
 } from "@/game/mandalika/racing";
 import { vehicleFor, type RideModel } from "@/game/vehicles/model";
 import { SHOWROOM_EXHIBITS } from "@/game/showroom/models";
+import { PhoneAppArtwork } from "../PhoneAppArtwork";
 import { VehicleThumbnail } from "../VehicleThumbnail";
 import { isWoodenTruck } from "@/game/vehicles/engkel";
 import { vehicleThumbnail } from "@/game/vehicles/thumbnails";
@@ -32,10 +33,10 @@ import { ShowroomVehiclePreview } from "../ShowroomVehiclePreview";
 import "./adventure.css";
 
 const tabs = [
-  ["lap", "Time Trial", Timer],
-  ["drag", "Drag 1v1", Zap],
-  ["rank", "Peringkat", Medal],
-  ["meet", "Car Meet", Users],
+  ["lap", "Time Trial", <Timer aria-hidden />],
+  ["drag", "Drag 1v1", <PhoneAppArtwork kind="racing" />],
+  ["rank", "Peringkat", <Trophy aria-hidden />],
+  ["meet", "Car Meet", <PhoneAppArtwork kind="garasi" />],
 ] as const;
 type Tab = (typeof tabs)[number][0];
 const instructions = {
@@ -223,7 +224,7 @@ export function Racing() {
     } else setSheet(null);
   }
   const drag = tab === "drag";
-  const model = vehicle?.model ?? (drag ? "cung-eclipse" : "cung-rx7");
+  const model = vehicle?.model ?? (drag ? "cung-supra" : "cung-rx7");
   const image = vehicleThumbnail(
     model,
     vehicle && isWoodenTruck(model, vehicle.stockColor ?? vehicle.color) ? "engkel_bak" : undefined,
@@ -250,8 +251,8 @@ export function Racing() {
       onClose={() => setSheet(null)}
       bodyClassName="game-scroll-flush"
     >
-      <nav aria-label="Mode Mandalika">
-        {tabs.map(([id, name, Icon]) => (
+      <nav className="adventure-tabs" aria-label="Mode Mandalika">
+        {tabs.map(([id, name, art]) => (
           <button
             type="button"
             key={id}
@@ -267,7 +268,7 @@ export function Racing() {
               }
             }}
           >
-            <Icon size={17} />
+            {art}
             {name}
           </button>
         ))}
@@ -337,8 +338,9 @@ export function Racing() {
         {(tab === "lap" || drag) && (
           <>
             <div className="adventure-grid">
-              <div className="adventure-poster">
+              <div className="adventure-poster" data-mode={tab}>
                 <span className="adventure-tag">
+                  <Flag size={14} aria-hidden />{" "}
                   {drag ? "400 m · Dua lajur" : "4,3 km · 16 gerbang"}
                 </span>
                 {image && <VehicleThumbnail vehicle={vehicle ?? undefined} src={image} alt="" />}
@@ -346,26 +348,31 @@ export function Racing() {
               </div>
               <div className="adventure-instructions">
                 <h3>{drag ? "Tantang satu lawan" : "Pacu satu putaran"}</h3>
+                <div className="adventure-best">
+                  <Timer size={24} aria-hidden />
+                  <div>
+                    <small>{current ?? group} · Rekor pribadi</small>
+                    <strong>{board?.best ? formatTime(board.best) : "—"}</strong>
+                  </div>
+                  {board?.best && !drag && <span>Ghost aktif</span>}
+                </div>
                 <p>
                   {!here
                     ? "Naik yacht dari Dermaga Cung ke Mandalika."
                     : !driver
-                      ? "Panggil kendaraan pribadi lewat Garasi lalu duduk sebagai pengemudi."
+                      ? "Panggil kendaraan pribadi, lalu duduk di kursi pengemudi."
                       : drag
-                        ? "Berhenti di kotak kuning menghadap timur. Lawan sekelas di lajur sebelah bisa bergabung. Tunggu hitung mundur."
-                        : "Berhenti di grid putih menghadap timur. Waktu dimulai saat melewati garis kotak-kotak. Ikuti gerbang biru."}
+                        ? "Hadap timur. Tunggu lawan sekelas di lajur sebelah."
+                        : "Hadap timur. Lewati garis start, lalu ikuti gerbang biru."}
                 </p>
-                <strong>
-                  {driver && here ? gridGuide(x, z, drag) : "Bebas berkeliling di luar lomba"}
-                </strong>
-                <small>
-                  {current ?? group} ·{" "}
-                  {board?.best
-                    ? `Rekor ${formatTime(board.best)}${!drag ? " · Ghost aktif" : ""}`
-                    : "Belum ada rekor"}
-                </small>
+                {driver && here && (
+                  <strong>
+                    <MapPin size={15} aria-hidden /> {gridGuide(x, z, drag)}
+                  </strong>
+                )}
                 {!here || !driver ? (
                   <GameButton onClick={() => setSheet(here ? "garasi" : "map")}>
+                    <PhoneAppArtwork kind={here ? "garasi" : "map"} />
                     {here ? "Buka Garasi" : "Buka peta"}
                   </GameButton>
                 ) : (
@@ -374,6 +381,7 @@ export function Racing() {
                     disabled={startDisabled}
                     onClick={() => void play(drag ? "open" : "lap")}
                   >
+                    {drag ? <Zap size={18} aria-hidden /> : <Flag size={18} aria-hidden />}
                     {drag ? "Buka tantangan" : "Mulai Time Trial"}
                   </GameButton>
                 )}
@@ -386,7 +394,11 @@ export function Racing() {
               ) : (
                 board.offers.map((o) => (
                   <div className="adventure-row" key={o.id}>
-                    <Zap />
+                    <VehicleThumbnail
+                      src={vehicleThumbnail(o.model)}
+                      alt=""
+                      className="adventure-opponent"
+                    />
                     <div>
                       <strong>
                         {o.name} · {o.class}
@@ -430,13 +442,15 @@ export function Racing() {
                   · Reset Senin 00.00 WIB
                 </p>
                 {board.leaders.length ? (
-                  board.leaders.map((l, i) => (
-                    <div className="adventure-row" key={i}>
-                      <span className="adventure-number">{i + 1}</span>
-                      <strong>{l.name}</strong>
-                      <strong>{formatTime(l.time)}</strong>
-                    </div>
-                  ))
+                  <div className="adventure-results">
+                    {board.leaders.map((l, i) => (
+                      <div className="adventure-row adventure-rank" data-rank={i + 1} key={i}>
+                        <span className="adventure-number">{i + 1}</span>
+                        <strong>{l.name}</strong>
+                        <strong>{formatTime(l.time)}</strong>
+                      </div>
+                    ))}
+                  </div>
                 ) : (
                   <p>Belum ada waktu sah untuk kelas ini.</p>
                 )}
@@ -473,6 +487,7 @@ export function Racing() {
         {tab === "meet" && board && !selected && (
           <>
             <div className="adventure-line adventure-live">
+              <PhoneAppArtwork kind="garasi" />
               <div>
                 <h3>
                   {registered ? "Mobilmu terdaftar" : reason ? "Belum bisa daftar" : "Siap daftar"}
@@ -492,38 +507,43 @@ export function Racing() {
             {!board.entries.length && (
               <p className="adventure-caption">Belum ada mobil terdaftar minggu ini.</p>
             )}
-            {board.entries.map((e) => (
-              <div key={e.id} className="adventure-row adventure-entry">
-                <button
-                  className="adventure-car"
-                  aria-label={"Lihat 3D " + e.name}
-                  onClick={() => inspect(e.id)}
-                >
-                  <VehicleThumbnail vehicle={e} src={vehicleThumbnail(e.model)} alt="" />
-                  <span>
-                    <strong>{vehicleName(e.model)}</strong>
-                    <small>
-                      <i style={{ backgroundColor: e.color }} /> {e.name}
-                    </small>
-                  </span>
-                </button>
-                <strong>
-                  <Heart size={16} fill="#ff986b" /> {e.votes}
-                </strong>
-                <GameButton
-                  disabled={busy || active || !!board.vote || !!e.mine || !here}
-                  onClick={() => void play("vote", e.id)}
-                >
-                  {e.mine ? "Milikmu" : board.vote === e.id ? "Dipilih" : "Pilih"}
-                </GameButton>
-              </div>
-            ))}
+            <div className="adventure-cars">
+              {board.entries.map((e) => (
+                <div key={e.id} className="adventure-row adventure-entry">
+                  <button
+                    className="adventure-car"
+                    aria-label={"Lihat 3D " + e.name}
+                    onClick={() => inspect(e.id)}
+                  >
+                    <span className="adventure-car-art">
+                      <VehicleThumbnail vehicle={e} src={vehicleThumbnail(e.model)} alt="" />
+                      <b>3D</b>
+                    </span>
+                    <span>
+                      <strong>{vehicleName(e.model)}</strong>
+                      <small>
+                        <i style={{ backgroundColor: e.color }} /> {e.name}
+                      </small>
+                    </span>
+                  </button>
+                  <strong>
+                    <Heart size={16} fill="#ff986b" /> {e.votes}
+                  </strong>
+                  <GameButton
+                    disabled={busy || active || !!board.vote || !!e.mine || !here}
+                    onClick={() => void play("vote", e.id)}
+                  >
+                    {e.mine ? "Milikmu" : board.vote === e.id ? "Dipilih" : "Pilih"}
+                  </GameButton>
+                </div>
+              ))}
+            </div>
           </>
         )}
         {!board && !error && !boardError && <p role="status">Memuat data sirkuit…</p>}
         {!selected && (
           <button className="adventure-reward" onClick={() => setSheet("passport")}>
-            <Medal size={18} />
+            <Medal size={22} aria-hidden />
             {tab === "meet"
               ? "3 suara · Favorit Pit"
               : mode === "drag"

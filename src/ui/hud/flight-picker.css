@@ -76,8 +76,8 @@
 }
 .flight-picker .game-button {
   border: 0;
-  background: #39bedc;
-  color: #103f50;
+  background: var(--game-button-blue);
+  color: #fff;
   border-radius: 24px;
   min-height: 44px;
   padding: 0 16px;

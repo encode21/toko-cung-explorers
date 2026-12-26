@@ -562,8 +562,8 @@
   height: 28px;
   border: 2px solid #fff;
   border-radius: 50%;
-  background: #39bedc;
-  color: #103f50;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 .profile-edit-photo-icon svg {
   width: 15px;

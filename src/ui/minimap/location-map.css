@@ -111,13 +111,13 @@
   padding: 8px 16px;
   border: 1px solid #bee2df;
   border-radius: 12px;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   font-weight: 850;
   cursor: pointer;
 }
 .kampung-map-empty button:hover {
-  background: #7bd5e8;
+  background: var(--game-button-blue-hover);
 }
 .region-title {
   padding: 22px 20px 16px;

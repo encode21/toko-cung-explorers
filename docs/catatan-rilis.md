@@ -2,6 +2,17 @@
 
 ## 26 Desember 2026
 
+### Main Bareng dan Balap
+
+- Game-New: Foto profil pilihan pemain kini muncul di daftar teman, undangan, dan hasil pencarian.
+- Game-Fix: Di Main Bareng, gambar kegiatan dan hadiah kini lebih mudah dikenali.
+- Game-Fix: Di Balap, kendaraan, rekor pribadi, dan tiga waktu tercepat kini lebih menonjol.
+- Game-Fix: Tombol biru di Usaha dan menu game lainnya kini memakai tulisan dan ikon putih.
+
+Buka Handphone → Bareng → Teman. Ketuk Ajak di samping nama teman untuk memilih kegiatan atau buka Buku tamu untuk membaca salam. Kalau pemain belum memilih foto, kamu akan melihat avatar gamenya.
+
+Di Handphone → Balap, buka Peringkat lalu pilih kelas dan mode balapan. Di Car Meet, ketuk gambar mobil bertanda 3D untuk melihatnya dari dekat.
+
 ### Ringkasan dan catatan kas Warungku
 
 - Game-Fix: Ringkasan kini menampilkan gambar barang yang habis atau menipis di samping tombol Grosir.

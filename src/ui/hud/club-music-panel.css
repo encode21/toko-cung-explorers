@@ -96,8 +96,8 @@
 }
 
 .club-music-panel .club-button-primary {
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   box-shadow: 0 3px 0 #249fbd;
 }
 

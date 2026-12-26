@@ -323,8 +323,8 @@
   height: 27px;
   border: 2px solid #f7f5e6;
   border-radius: 50%;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 .warung-decor-lock {
   position: absolute;
@@ -405,8 +405,8 @@
   border: 0;
   border-bottom: 3px solid #229ab9;
   border-radius: 15px;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   font-size: 13px;
   font-weight: 850;
   line-height: 1.35;
@@ -466,7 +466,7 @@
     background: #fffaf3;
   }
   .warung-decor-apply:not(:disabled):hover {
-    background: #6bcfe5;
+    background: var(--game-button-blue-hover);
   }
 }
 @media (max-width: 900px), (max-height: 550px) {

@@ -1,5 +1,13 @@
-import { useState } from "react";
-import { BookOpen, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, LockKeyhole, Search, UserPlus } from "lucide-react";
+import { useNet } from "@/net/net-store";
+import { normalizeAvatar } from "@/identity/avatar";
+import type { PlayerProfile } from "@/identity/profile-store";
+import { worldRequest } from "@/services/world/client";
+import { ProfilePhotoPortrait } from "@/ui/profile/ProfilePhotoPicker";
+import "@/ui/profile/player-portrait.css";
+import { PhoneAppArtwork } from "../PhoneAppArtwork";
 import {
   community,
   openCommunity,
@@ -29,6 +37,45 @@ const labels = {
   shop: "Bertamu ke warung",
 };
 const greetings = ["Terima kasih sudah mengundang!", "Tempatnya nyaman!", "Sampai jumpa lagi!"];
+
+function FriendAvatar({ person }: { person: Person }) {
+  const player = useNet((s) => s.roster.find((p) => p.userId === person.id));
+  const portrait = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(portrait.current!);
+    return () => observer.disconnect();
+  }, []);
+  const { data } = useQuery({
+    queryKey: ["public-profile", person.id, player?.profileRevision],
+    queryFn: () => worldRequest<PlayerProfile>("public-profile", { id: person.id }),
+    enabled: visible,
+    staleTime: 60_000,
+    retry: false,
+  });
+  return (
+    <div ref={portrait} className="player-portrait" aria-hidden>
+      {data || player?.avatar ? (
+        <ProfilePhotoPortrait
+          profile={{
+            avatar: normalizeAvatar(data?.avatar ?? player?.avatar),
+            equippedCharacter: data ? data.equippedCharacter : (player?.character ?? null),
+          }}
+          photo={data?.photo}
+          label=""
+        />
+      ) : (
+        <span className="bareng-avatar">{person.name.trim().charAt(0).toUpperCase()}</span>
+      )}
+    </div>
+  );
+}
 
 export function Friends({
   data,
@@ -73,6 +120,13 @@ export function Friends({
       disabled={invitations.some((i) => i.sent && i.player === p.id && i.kind === kind)}
       onClick={() => invite(p.id, kind)}
     >
+      {kind === "friend" ? (
+        <UserPlus size={16} aria-hidden />
+      ) : kind === "duel" ? (
+        <img src="/assets/fish/koi.webp" alt="" />
+      ) : (
+        <PhoneAppArtwork kind={kind === "club" ? "garasi" : kind === "shop" ? "warung" : "map"} />
+      )}
       {label}
     </GameButton>
   );
@@ -83,6 +137,7 @@ export function Friends({
         const visiting = visit?.id === i.id;
         return (
           <div className="adventure-row" key={i.id}>
+            <FriendAvatar person={{ id: i.player, name: i.name }} />
             <div>
               <strong>
                 {i.name} · {labels[i.kind]} {i.club}
@@ -148,12 +203,10 @@ export function Friends({
       })}
       <div className="bareng-grid">
         <section>
-          <h4>Temanku · {data.friends.length}</h4>
-          {!data.friends.length && (
-            <p>
-              Cari pemain lalu kirim permintaan. Setelah diterima, pilih namanya untuk mengundang.
-            </p>
-          )}
+          <h4>
+            <PhoneAppArtwork kind="community" /> Temanku <b>{data.friends.length}</b>
+          </h4>
+          {!data.friends.length && <p>Cari teman lalu ketuk Tambah.</p>}
           {data.friends.map((p) => (
             <div className="bareng-friend" key={p.id}>
               <button
@@ -164,9 +217,11 @@ export function Friends({
                   confirm("");
                 }}
               >
-                <span className="adventure-number">{p.name.charAt(0)}</span>
+                <FriendAvatar person={p} />
                 <strong>{p.name}</strong>
-                <span>{selected === p.id ? "Tutup" : "Ajak"}</span>
+                <span className="bareng-invite">
+                  {selected === p.id ? "Tutup" : "Ajak"} <ChevronDown size={15} aria-hidden />
+                </span>
               </button>
               {selected === p.id && (
                 <div className="bareng-actions">
@@ -198,7 +253,7 @@ export function Friends({
               aria-expanded={privacy}
               onClick={() => togglePrivacy(!privacy)}
             >
-              Privasi rumah
+              <LockKeyhole size={16} aria-hidden /> Privasi rumah
             </GameButton>
           )}
           {canSetPrivacy && privacy && <HomePrivacy />}
@@ -222,9 +277,10 @@ export function Friends({
               <Search size={18} />
             </GameButton>
           </form>
-          {!data.players.length && <p>Belum ada pemain lain. Cari nama teman dari channel lain.</p>}
+          {!data.players.length && <p>Coba cari nama atau ID temanmu.</p>}
           {data.players.map((p) => (
             <div key={p.id} className="adventure-row">
+              <FriendAvatar person={p} />
               <div>
                 <strong>{p.name}</strong>
                 <small>ID {p.id.slice(0, 8)}</small>
@@ -232,24 +288,26 @@ export function Friends({
               {button(p, "friend", "Tambah")}
             </div>
           ))}
+          <details className="bareng-book">
+            <summary>
+              <PhoneAppArtwork kind="notes" /> Buku tamu <b>{data.book.length}</b>
+              <ChevronDown size={16} aria-hidden />
+            </summary>
+            {!data.book.length && <p>Belum ada salam.</p>}
+            {data.book.map((b, i) => (
+              <div className="adventure-row" key={i}>
+                <div>
+                  <strong>
+                    {b.name} · {b.kind === "home" ? "Rumah" : "Warung"}
+                  </strong>
+                  <small>{b.at.slice(0, 16)} WIB</small>
+                </div>
+                <span>{b.greeting}</span>
+              </div>
+            ))}
+          </details>
         </section>
       </div>
-      <h4>
-        <BookOpen size={17} aria-hidden />
-        Buku tamu
-      </h4>
-      {!data.book.length && <p>Salam dari pengunjung rumah dan warungmu akan muncul di sini.</p>}
-      {data.book.map((b, i) => (
-        <div className="adventure-row" key={i}>
-          <div>
-            <strong>
-              {b.name} · {b.kind === "home" ? "Rumah" : "Warung"}
-            </strong>
-            <small>{b.at.slice(0, 16)} WIB</small>
-          </div>
-          <span>{b.greeting}</span>
-        </div>
-      ))}
     </div>
   );
 }

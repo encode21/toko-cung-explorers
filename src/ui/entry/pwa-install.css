@@ -66,8 +66,8 @@
 }
 
 .game-ui .entry-pwa-primary {
-  background: #39bedc;
-  color: #103f50;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 
 .game-ui .entry-pwa-later {

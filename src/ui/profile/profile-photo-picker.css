@@ -105,8 +105,8 @@
   padding: 2px;
   border: 2px solid #fffdf8;
   border-radius: 50%;
-  background: #39bedc;
-  color: #103f50;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 
 .profile-photo-upload .profile-photo-thumb {

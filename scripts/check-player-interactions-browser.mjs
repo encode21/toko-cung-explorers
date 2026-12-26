@@ -48,7 +48,8 @@ async function prepare(page) {
     const load = (p) => import("/@fs" + root + "/src/" + p);
     const { remoteStates } = await load("net/net-store.ts");
     const { useGang } = await load("game/gang/store.ts");
-    const { useCommunity } = await load("game/social/community.ts");
+    const { useCommunity, openCommunity } = await load("game/social/community.ts");
+    window.openFriends = () => openCommunity("people");
     const { vehicleAccess, vehicleWalkClear, useVehicleBoarding } = await load(
       "game/vehicles/runtime.ts",
     );
@@ -269,6 +270,40 @@ try {
       assert.equal((await sent("vehicle-accept")).vehicleId, "ride");
       await page.evaluate(() => window.mobility.setState({ vehicles: [] }));
       await greeting.waitFor({ state: "attached" });
+      await page.evaluate(() => {
+        window.net.setState({ roster: [] });
+        const previous = window.communityTransport;
+        window.communityTransport = (d) =>
+          d.action === "people"
+            ? {
+                friends: [
+                  { id: "offline", name: "Budi" },
+                  { id: "preset", name: "Sari" },
+                ],
+                players: [{ id: "visitor", name: "Ana" }],
+                book: [],
+                leader: false,
+              }
+            : previous(d);
+        const photos = {
+          offline: document.createElement("canvas").toDataURL("image/jpeg"),
+          preset: "preset:musisi",
+        };
+        window.publicProfileTransport = (id) => ({
+          ...window.profile.getState().profile,
+          id,
+          photo: photos[id] ?? null,
+        });
+        window.openFriends();
+      });
+      const friends = page.locator(".bareng-friend");
+      await friends
+        .filter({ hasText: "Budi" })
+        .locator('img[src^="data:image/jpeg;base64,"]')
+        .waitFor();
+      await friends.filter({ hasText: "Sari" }).locator('img[src*="musisi"]').waitFor();
+      await page.locator('.bareng-friends .adventure-row .player-portrait [role="img"]').waitFor();
+      await shot("profil-teman");
       console.log("Checked", width, height);
     } catch (e) {
       await shot("error");

@@ -256,8 +256,8 @@
 }
 
 .delivery-btn--primary {
-  background: #39bedc;
-  color: #103f50;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 
 .delivery-btn--secondary {

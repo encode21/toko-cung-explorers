@@ -34,8 +34,8 @@ Nilai berikut diambil dari implementasi terbaru. Nama fungsi di tabel menjelaska
 | Teks utama                     | `#79584d`               | Judul dan isi utama                       |
 | Teks pendukung                 | `#8b7665`               | Deskripsi dan petunjuk                    |
 | Garis pemisah                  | `#e6dacb`               | Border dan divider halus                  |
-| Aksi utama                     | `#39bedc`               | Jawab, simpan, konfirmasi                 |
-| Teks pada aksi cyan            | `#103f50`               | Label tombol kecil; kontras 5,18:1 pada `#39bedc` |
+| Aksi utama biru                | `#087da8`               | Gunakan `--game-button-blue` dan `--game-button-blue-hover` saat disorot |
+| Teks dan ikon garis pada tombol biru | `#ffffff`           | Kontras 4,66:1 pada `#087da8`. Ilustrasi mempertahankan warnanya. |
 | Aktif / dipilih                | `#ffa415`               | Switch On, pilihan aktif, badge level HUD |
 | Pilihan lembut                 | `#fff0ce`               | Latar jawaban terpilih                    |
 | Badge kategori quest           | `#ffe1a3` + `#895716`   | Kategori quest                            |
@@ -405,12 +405,13 @@ Modal selesai memakai `QuestCompleteOverlay`: judul **Quest Selesai**, koin Poin
 - Gunakan awalan kelas `adventure-` pada komponen bersama petualangan dan Main Bareng. Awalan `ad-` dapat membuat isi panel tersembunyi oleh filter iklan. Tab dan panduan Balap tetap bisa dibuka selama data sirkuit dimuat atau saat koneksi terganggu.
 - Paspor memakai stempel bundar dan panel detail hijau toska. Tampilkan centang untuk koleksi yang terbuka, jumlah dan cara mendapatkannya. Bedakan lencana yang sedang dipakai dari peran staf. Hadiah level memakai bilah XP biru, nominal Kas dan urutan klaim yang tersedia lebih dahulu.
 - Album Foto dibuka dari tombol **Album** di Paspor. Kepala panel terakota, halaman krem, foto bergaya polaroid miring dengan selotip. Foto dari Penanjakan 1 mendapat bingkai kuning, gambar Bromo–Batok–Semeru dan cap 2.770 mdpl; bingkai kosongnya tampil sebagai ajakan. Hapus selalu meminta ketukan kedua.
-- Mandalika memakai kepala panel merah bermotif kotak, tab tetap terjangkau dan pratinjau kendaraan dari Garasi. Saat berkendara, jam balap dan gerbang berikutnya berbagi satu tombol di atas tengah. Sisakan ruang untuk lintasan, spion, kemudi dan pedal. Gunakan pratinjau 3D Showroom untuk memutar mobil peserta Car Meet.
+- Mandalika memakai kepala panel merah bermotif kotak dan tab bergambar. Tampilkan pratinjau kendaraan dari Garasi di depan garis start, rekor per kelas di sampingnya, dan tiga waktu tercepat di podium Peringkat. Kartu Car Meet menandai gambar yang bisa dibuka dengan label 3D. Saat berkendara, jam balap dan gerbang berikutnya berbagi satu tombol di atas tengah. Sisakan ruang untuk lintasan, spion, kemudi dan pedal. Gunakan pratinjau 3D Showroom untuk memutar mobil peserta Car Meet.
 - Ringkasan kembali menunggu dialog lain selesai. Tampilkan waktu kunjungan terakhir dalam WIB, baris yang memiliki data dan satu tombol menuju tujuan berikutnya. Pada ponsel lanskap, tempatkan salam di samping rincian dan biarkan isi panjang bisa digulir.
 
 ### Main Bareng
 
-- Handphone → Bareng, Kalender dan CungChat membuka panel yang sama. Pertahankan tab Festival, Teman, Klub mobil dan Duel di atas area gulir. Dahulukan kegiatan hari ini, undangan dan kunjungan yang sedang berlangsung.
+- Handphone → Bareng, Kalender dan CungChat membuka panel yang sama. Pertahankan tab bergambar Festival, Teman, Klub mobil dan Duel di atas area gulir. Gunakan ilustrasi kegiatan, hadiah Kas dan angka skor agar pemain bisa membaca hasil sekilas. Dahulukan kegiatan hari ini, undangan dan kunjungan yang sedang berlangsung.
+- **Teman** memakai foto profil publik yang disimpan pemain untuk daftar teman, undangan, dan hasil pencarian. Muat saat baris terlihat. Jika pemain memilih avatar game, gunakan potret karakter. Saat profil belum tersedia, gunakan avatar dari channel atau inisial. Ketuk **Ajak** untuk pilihan kegiatan dan **Buku tamu** untuk membaca salam.
 - Gunakan waktu WIB untuk jadwal dan periode hadiah. Tampilkan channel, sisa waktu duel, serta tombol Pulang selama bertamu. Saat berkendara, tampilkan titik konvoi berikutnya di area navigasi HUD. Gaya khusus berada di `src/ui/hud/community/community.css`.
 - Bedakan anggota klub, peserta konvoi dan pengemudi yang sudah siap. Tampilkan tombol **Ikut konvoi** langsung di HUD pengemudi satu klub dan satu channel. Menutup ajakan tetap memungkinkan pemain ikut dari tab Klub mobil.
 

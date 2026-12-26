@@ -16,17 +16,16 @@
 .game-panel.game-light.adventure button {
   min-height: 44px;
 }
-.game-panel.adventure
-  .game-button:not([data-game-close]):not(:disabled):not(.adventure-action):not(.game-button-soft) {
-  color: #103f50;
+.game-panel:is(.community, .adventure-racing) .game-button:disabled {
+  opacity: 1;
+  color: #776350;
 }
 .adventure .game-button {
-  color: #103f50;
   font-size: 13px;
   min-height: 44px;
 }
 .adventure .game-button:enabled:hover {
-  filter: brightness(1.05);
+  filter: brightness(0.95);
 }
 .adventure .game-button.adventure-action {
   background: #ffa415;
@@ -294,15 +293,69 @@
     linear-gradient(115deg, #da4c42 54%, transparent),
     conic-gradient(#de5049 25%, #c44440 0 50%, #de5049 0 75%, #c44440 0) 0 0/28px 28px;
 }
-.adventure-racing nav,
+.adventure-tabs,
 .adventure-picks {
   display: flex;
   gap: 5px;
 }
-.adventure-racing nav {
+.adventure-tabs {
   flex-shrink: 0;
   padding: 7px 12px;
-  background: #fbf4e9;
+  background: #fffaf3;
+}
+.adventure-tabs button {
+  border: 1px solid #e6dacb;
+  background: white;
+  box-shadow: inset 0 -3px #f2e7db;
+}
+.adventure-tabs button[aria-pressed="true"] {
+  background: #fff0ce;
+  border-color: #ffa415;
+  color: #63411f;
+  box-shadow: inset 0 -4px #ffbc47;
+}
+.adventure-tabs :is(.phone-app-artwork, .mmo-menu-artwork, img, .lucide) {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: none;
+}
+.adventure-tabs .lucide-timer {
+  color: #336884;
+  background: #d1f0ff;
+  border-radius: 50%;
+  padding: 3px;
+}
+.adventure-tabs .lucide-trophy {
+  color: #a36621;
+  fill: #ffcf4d;
+}
+.adventure .adventure-tabs button {
+  flex: 1 0 auto;
+  gap: 5px;
+  padding: 3px 5px;
+  border-radius: 13px;
+}
+.adventure-tabs b {
+  background: #c44440;
+  color: white;
+  padding: 1px 6px;
+  border-radius: 20px;
+}
+@media (max-width: 650px) {
+  .adventure-tabs {
+    padding-inline: 6px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .adventure .adventure-tabs button {
+    gap: 3px;
+    font-size: 11px;
+  }
+  .adventure-tabs :is(.phone-app-artwork, .mmo-menu-artwork, img, .lucide) {
+    width: 26px;
+    height: 26px;
+  }
 }
 .adventure-guide ol {
   display: grid;
@@ -325,7 +378,7 @@
   width: 100%;
   margin-top: 10px;
 }
-.adventure-racing nav button,
+.adventure-tabs button,
 .adventure-picks button,
 .adventure-reward {
   display: flex;
@@ -338,11 +391,9 @@
   padding: 4px 12px;
   cursor: pointer;
 }
-.adventure-racing nav button,
 .adventure-picks span {
   flex: 1;
 }
-.adventure-racing nav button[aria-pressed="true"],
 .adventure-picks button[aria-pressed="true"] {
   color: #563721;
   background: #ffbc4e;
@@ -356,27 +407,137 @@
   gap: 18px;
 }
 .adventure-poster {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: end;
+  padding: 10px;
   border-radius: 18px;
-  text-align: center;
-  background: linear-gradient(155deg, #d0f2ff 0 45%, #fff 45% 47%, #d3e7ef 47% 54%, #f4f8fa 54%);
+  background:
+    url("/assets/travel/mandalika.webp") center 28% / cover,
+    #f2f7fb;
+  border: 1px solid #dce8f0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.adventure-poster::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(transparent 25%, #f2f7fb 68%);
+}
+.adventure-poster[data-mode="drag"]::before {
+  background: linear-gradient(transparent 25%, #fff0dc 68%);
+}
+.adventure-poster .adventure-tag,
+.adventure-best,
+.adventure-instructions > strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.adventure-poster .adventure-tag {
+  justify-self: start;
+  background: #ffefc4;
 }
 .adventure-poster img {
   width: 100%;
-  height: 126px;
+  height: 142px;
   object-fit: contain;
-  filter: drop-shadow(0 7px 5px #32405038);
+  filter: drop-shadow(0 5px 4px #151a3633);
 }
 .adventure-poster strong {
-  font-weight: 800;
-  color: #285965;
+  color: #304964;
+  font-size: 14px;
+  font-weight: 850;
 }
 .adventure-instructions > strong {
   color: #286879;
+}
+.adventure-best {
+  gap: 9px;
+  padding: 6px 10px;
+  background: #fff3d9;
+  border-radius: 14px;
+  color: #774c25;
+}
+.adventure-best strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.15;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.adventure-best span {
+  margin-left: auto;
+  color: #316459;
+  font-size: 11px;
+  font-weight: 800;
+}
+.adventure-instructions .phone-app-artwork {
+  width: 30px;
+  height: 30px;
+}
+.adventure-opponent,
+.adventure-live .phone-app-artwork {
+  width: 60px;
+  height: 44px;
+  flex: none;
+  object-fit: contain;
+}
+.adventure-live > div {
+  flex: 1;
+}
+.adventure-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
+  gap: 6px;
+}
+.adventure-results .adventure-rank {
+  grid-column: 1/-1;
+  margin: 0;
+  min-width: 0;
+}
+.adventure .adventure-results .adventure-rank:nth-child(-n + 3) {
+  grid-column: auto;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 5px;
+  gap: 3px;
+  text-align: center;
+  border: 1px solid #e5d5c7;
+}
+.adventure-results .adventure-rank:nth-child(-n + 3) strong {
+  margin: 0;
+}
+.adventure .adventure-results .adventure-rank:first-child {
+  background: #fff0c6;
+  border-color: #f5c24d;
+}
+.adventure-results:has([data-rank="3"]) .adventure-rank:first-child {
+  grid-column: 2;
+  grid-row: 1;
+}
+.adventure-rank > strong:last-child {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.adventure-rank .adventure-number {
+  flex: none;
+  border: 2px solid white;
+  color: #67431d;
+  box-shadow: 0 2px 0 #74462026;
+}
+.adventure-rank[data-rank="1"] .adventure-number {
+  background: #ffcb4d;
+}
+.adventure-rank[data-rank="2"] .adventure-number {
+  background: #d0deee;
+}
+.adventure-rank[data-rank="3"] .adventure-number {
+  background: #ffbb8c;
 }
 .adventure-racing .adventure-live {
   padding: 10px 12px;
@@ -387,11 +548,24 @@
 .adventure-live button {
   flex-shrink: 0;
 }
+.adventure-cars {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.adventure .adventure-cars .adventure-entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+  gap: 4px;
+  padding: 6px 10px;
+}
 .adventure-entry .adventure-car {
   display: flex;
+  grid-column: 1/-1;
   align-items: center;
   text-align: left;
-  gap: 10px;
+  gap: 9px;
   cursor: pointer;
 }
 .adventure-preview {
@@ -399,16 +573,34 @@
 }
 .adventure-racing .showroom-shop-orbit-tools .game-button {
   background: #fff0ce;
+  color: #79584d;
+}
+.adventure-car-art {
+  position: relative;
+  flex: none;
+  background: white;
+  border-radius: 12px;
+  padding-inline: 6px;
+}
+.adventure-car-art b {
+  position: absolute;
+  bottom: 1px;
+  right: 0;
+  color: #fff;
+  background: #37566e;
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 10px;
 }
 .adventure-entry img {
-  width: 78px;
-  height: 52px;
+  width: clamp(74px, 13vw, 116px);
+  height: 66px;
   object-fit: contain;
 }
 .adventure-entry > strong {
   display: flex;
   align-items: center;
-  margin-left: auto;
+  margin-left: 6px;
   gap: 6px;
 }
 .adventure-entry i {
@@ -525,14 +717,14 @@
     height: 56px;
     font-size: 24px;
   }
-  .adventure-racing nav {
+  .adventure-tabs {
     padding-block: 3px;
   }
   .adventure-poster {
     padding: 8px;
   }
   .adventure-poster img {
-    height: 94px;
+    height: 98px;
   }
   .adventure-racing .adventure-reward {
     margin-top: 6px;
@@ -578,10 +770,7 @@
     margin-bottom: 6px;
   }
   .adventure-racing .adventure-entry img {
-    height: 44px;
-  }
-  .adventure-racing .adventure-entry {
-    padding-block: 1px;
+    height: 54px;
   }
   .adventure-race-clock strong {
     font-size: 14px;

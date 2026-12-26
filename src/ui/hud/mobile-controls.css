@@ -181,8 +181,8 @@
   flex-direction: column;
   gap: 1px;
   border: 3px solid #fffef5;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   box-shadow: 0 4px 0 #28596566;
   font-size: 11px;
   font-weight: 800;

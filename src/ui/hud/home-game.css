@@ -249,10 +249,10 @@
 .home-games-actions .home-games-go {
   width: 43%;
   min-width: 128px;
-  background: #40c5ed;
+  background: var(--game-button-blue);
   border-radius: calc(var(--action) / 2);
   box-shadow: 0 var(--edge) 0 #159fcf;
-  color: #113f54;
+  color: #fff;
   font-size: clamp(15px, min(3.5dvh, 5vw), 24px);
 }
 .home-games-go:is(:disabled, [aria-disabled="true"]) {

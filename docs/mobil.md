@@ -321,6 +321,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **26 Desember 2026** — Panel Balap menampilkan kendaraan di garis start, rekor per kelas, podium dan kartu 3D Car Meet. Klub mobil memakai ilustrasi Garasi dan langkah konvoi yang lebih singkat. Tombol biru di Garasi dan undangan kendaraan memakai ikon dan teks putih. ID, kepemilikan, setelan dan aturan balap tetap sama. Uji Mandalika, konvoi Jakarta, interaksi pemain dan pratinjau Car Meet lulus di landscape.
+
 - **26 Desember 2026** — Tab Armada di Warungku → Pesan antar menampilkan kapasitas dan meter kondisi kendaraan. Pilihan kendaraan, batas muatan, setoran dan syarat sopir tetap mengikuti data pengiriman.
 
 - **26 Desember 2026** — Kursi Supra, Mini dan Eclipse GSX maju 1,5–2,5 cm supaya tangan karakter anak sampai ke setir. Tes GT-R disesuaikan dengan model R34 yang sekarang. Uji: tests/social-avatar-gameplay.test.mjs, tests/gt-r.test.mjs.

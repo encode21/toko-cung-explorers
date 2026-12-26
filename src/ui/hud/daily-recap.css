@@ -101,11 +101,8 @@
   min-height: 44px;
   touch-action: manipulation;
 }
-.daily-recap .game-button:not(.game-button-soft) {
-  color: #103f50;
-}
 .daily-recap .game-button:hover {
-  background: #67d0e6;
+  background: var(--game-button-blue-hover);
 }
 .daily-recap .game-button.game-button-soft:hover {
   background: #fff0ce;

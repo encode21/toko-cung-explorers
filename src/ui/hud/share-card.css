@@ -132,13 +132,13 @@
 .share-result-sheet .share-card-submit {
   min-width: 112px;
   border: 0;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   box-shadow: 0 3px 5px #187d9926;
 }
 
 .share-result-sheet .share-card-submit:hover:not(:disabled) {
-  background: #61cce3;
+  background: var(--game-button-blue-hover);
 }
 
 .share-result-sheet .share-card-submit:disabled {

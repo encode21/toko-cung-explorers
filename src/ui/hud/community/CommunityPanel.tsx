@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, CarFront, Fish, Users } from "lucide-react";
+import { PhoneAppArtwork } from "../PhoneAppArtwork";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { useHud } from "@/state/hud-store";
 import { useChannels } from "@/net/channel-store";
@@ -11,10 +11,10 @@ import "../adventure/adventure.css";
 import "./community.css";
 
 const sections = [
-  ["calendar", "Festival", CalendarDays],
-  ["people", "Teman", Users],
-  ["club", "Klub mobil", CarFront],
-  ["board", "Duel", Fish],
+  ["calendar", "Festival", "calendar"],
+  ["people", "Teman", "community"],
+  ["club", "Klub mobil", "garasi"],
+  ["board", "Duel", "fish"],
 ] as const;
 
 type Data = { calendar: Calendar; people: People; club: { club: Club | null }; board: Board };
@@ -38,15 +38,19 @@ export function CommunityPanel() {
       onClose={() => useHud.getState().setSheet(null)}
       bodyClassName="game-scroll-flush"
     >
-      <nav className="adventure-picks" aria-label="Main Bareng">
-        {sections.map(([id, label, Icon]) => (
+      <nav className="adventure-tabs" aria-label="Main Bareng">
+        {sections.map(([id, label, art]) => (
           <button
             key={id}
             type="button"
             aria-pressed={tab === id}
             onClick={() => useCommunity.setState({ tab: id })}
           >
-            <Icon size={17} aria-hidden />
+            {art === "fish" ? (
+              <img src="/assets/fish/koi.webp" alt="" />
+            ) : (
+              <PhoneAppArtwork kind={art} />
+            )}
             {label}
             {id === "people" && invites > 0 && <b>{invites}</b>}
             {id === "club" && convoy && <b>1</b>}

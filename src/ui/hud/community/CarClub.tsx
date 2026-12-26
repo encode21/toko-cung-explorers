@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Flag, Users } from "lucide-react";
+import { Flag } from "lucide-react";
 import { useChannels } from "@/net/channel-store";
 import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
@@ -88,12 +88,9 @@ export function CarClub({ club, run }: { club: Club | null; run: Run }) {
     return (
       <div className="bareng-grid">
         <section className="bareng-feature">
-          <PhoneAppArtwork kind="garasi" />
-          <h3>Klub mobil</h3>
-          <p>
-            Keliling Jakarta bersama teman satu klub. Setiap pengemudi perlu mobil pribadi kelas
-            Jalan atau Sport.
-          </p>
+          <img className="bareng-garage" src="/assets/travel/garasi.webp" alt="" />
+          <h3>Konvoi keliling Jakarta</h3>
+          <p>Pakai mobil pribadi kelas Jalan atau Sport.</p>
         </section>
         <form
           className="bareng-form"
@@ -102,18 +99,19 @@ export function CarClub({ club, run }: { club: Club | null; run: Run }) {
             act("create");
           }}
         >
-          <label htmlFor="club-name">Buat klubmu</label>
+          <label htmlFor="club-name">
+            <PhoneAppArtwork kind="garasi" /> Buat klubmu
+          </label>
           <input
             id="club-name"
             value={name}
             maxLength={24}
-            placeholder="Nama klub"
+            placeholder="Nama klub (3–24 karakter)"
             onChange={(e) => setName(e.target.value)}
           />
           <GameButton type="submit" disabled={name.trim().length < 3}>
             Buat klub
           </GameButton>
-          <p>Sudah diundang? Terima undangan di tab Teman.</p>
           <GameButton className="game-button-soft" onClick={() => openCommunity("people")}>
             Lihat undangan
           </GameButton>
@@ -134,17 +132,16 @@ export function CarClub({ club, run }: { club: Club | null; run: Run }) {
           </>
         ) : (
           <>
-            <h3>Cara mulai konvoi</h3>
+            <h3>Mulai konvoi</h3>
             <ol className="convoy-steps">
               <li>
-                Satu orang ketuk <b>Buka konvoi</b>.
+                Ketuk <b>Buka konvoi</b>.
               </li>
               <li>
-                Teman satu klub ketuk <b>Ikut konvoi</b> di channel yang sama.
+                Teman satu channel pilih <b>Ikut konvoi</b>.
               </li>
               <li>
-                Berhenti di Jalan Utama dengan mobil masing-masing.{" "}
-                <b>Konvoi mulai otomatis saat dua mobil siap.</b>
+                Berhenti di Jalan Utama. <b>Dua mobil siap, langsung jalan!</b>
               </li>
             </ol>
           </>
@@ -192,7 +189,7 @@ export function CarClub({ club, run }: { club: Club | null; run: Run }) {
       </section>
       <section className="bareng-board convoy-members">
         <h4>
-          <Users size={17} />
+          <PhoneAppArtwork kind="garasi" />
           {club.name}
         </h4>
         <p>

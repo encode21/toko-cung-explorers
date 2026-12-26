@@ -156,6 +156,8 @@ export async function worldRequest(operation: string, data: any) {
       occupied: 0,
       capacity: 25,
     }));
+  if (operation === "public-profile" && w.publicProfileTransport)
+    return w.publicProfileTransport(data.id);
   if (operation === "connection-profile")
     return { ...w.profile.getState().profile, id: "bob", displayName: "Budi" };
   if (operation === "me")

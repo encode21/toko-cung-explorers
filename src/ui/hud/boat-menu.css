@@ -139,9 +139,9 @@
   outline-offset: -3px;
 }
 .boat-menu .warung-cta {
-  background: #39bedc;
+  background: var(--game-button-blue);
   box-shadow: inset 0 -3px #103f5026;
-  color: #103f50;
+  color: #fff;
 }
 .boat-card .warung-cta:disabled {
   background: #dcebed;

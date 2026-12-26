@@ -153,8 +153,8 @@
   flex-shrink: 0;
 }
 .game-photo-sheet .photo-camera-actions .photo-save {
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 .photo-walk {
   position: absolute;

@@ -1,4 +1,9 @@
 /* Player runtime only. Editor and retail/admin applications do not inherit these rules. */
+:root {
+  --game-button-blue: #087da8;
+  --game-button-blue-hover: #006f9a;
+}
+
 .game-ui {
   --game-text: 12px;
   --game-title: 15px;
@@ -284,8 +289,8 @@
   min-height: 44px;
   border: 2px solid #ffffffcc;
   border-radius: 12px;
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
   font-weight: 800;
   box-shadow: 0 3px 0 #1c6f8640;
 }
@@ -1894,7 +1899,7 @@
 .game-light .game-button {
   border: 0;
   border-radius: 12px;
-  background: #39bedc;
+  background: var(--game-button-blue);
   color: #fff;
   font-weight: 800;
 }

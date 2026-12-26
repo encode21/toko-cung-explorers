@@ -89,8 +89,8 @@
   color: #79584d;
 }
 .rekam-actions .rekam-upload {
-  background: #39bedc;
-  color: #134e63;
+  background: var(--game-button-blue);
+  color: #fff;
 }
 @media (prefers-reduced-motion: reduce) {
   .rekam-button,
