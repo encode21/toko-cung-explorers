@@ -35,7 +35,7 @@ import { createRoomRecovery } from "./room-recovery";
 import type { ChatMessage, RemoteState } from "@/net/net-store";
 import { useNet, remoteStates } from "@/net/net-store";
 import { useProfile } from "@/identity/profile-store";
-import { refreshRemoteProfile } from "./profile-sync";
+import { refreshRemoteProfile, refreshStaleProfiles } from "./profile-sync";
 import { useGame } from "@/state/game-store";
 import { validBoat } from "@/game/fleet/crew";
 import { getLocalNetAnim, getLocalTrophy, localBoat, localPet } from "./local-pose";
@@ -268,7 +268,7 @@ function joinRoom(room: string) {
       useNet.getState().setRoster(roster);
       for (const id of remoteStates.keys())
         if (!roster.some((p) => p.id === id)) remoteStates.delete(id);
-      for (const p of roster) if (p.id !== playerId) void refreshRemoteProfile(p.id);
+      refreshStaleProfiles(roster, playerId);
       if (!dungeon) maybePublishTraffic(performance.now(), true);
       if (!dungeon) publishBus(true);
     })

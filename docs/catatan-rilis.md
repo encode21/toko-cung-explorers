@@ -2,6 +2,12 @@
 
 ## 26 Desember 2026
 
+### Koneksi lebih ringan saat ramai
+
+- Game-Fix: Game kini lebih jarang memanggil server, supaya koneksi lebih stabil saat banyak pemain.
+
+Saat kamu diam, posisi dilaporkan lebih jarang. Profil pemain lain tidak lagi dimuat ulang setiap ada yang masuk atau keluar.
+
 ### Dari rumah ke warung tanpa jatuh
 
 - Game-Fix: Memilih Masuk warung lewat HP saat di dalam rumah tidak lagi membuat karakter jatuh ke ruang kosong.

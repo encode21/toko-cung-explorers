@@ -1,7 +1,9 @@
 import { normalizeAvatar } from "@/identity/avatar";
 import { worldRequest } from "@/services/world/client";
 import type { PlayerProfile } from "@/identity/profile-store";
-import { useNet } from "./net-store";
+import { useNet, type RosterEntry } from "./net-store";
+/** Edits are broadcast, so a known profile is only re-read this often in case one was missed. */
+const PROFILE_FRESH_MS = 5 * 60_000;
 const pending = new Map<string, { promise: Promise<void>; dirty: boolean }>();
 /** Coalesce a burst into one in-flight read plus one latest read, never an unbounded promise queue. */
 export function refreshRemoteProfile(connection: string) {
@@ -35,6 +37,7 @@ export function refreshRemoteProfile(connection: string) {
                   avatar: normalizeAvatar(profile.avatar),
                   character: profile.equippedCharacter,
                   profileRevision: profile.updatedAt,
+                  profileAt: Date.now(),
                   adventureBadge: profile.adventureBadge ?? null,
                   level: profile.level ?? 1,
                   title: profile.title ?? "Pendatang",
@@ -52,4 +55,11 @@ export function refreshRemoteProfile(connection: string) {
     if (pending.get(connection) === entry) pending.delete(connection);
   });
   return entry.promise;
+}
+
+/** Presence syncs on every join, leave and status change: read only profiles that are new or old. */
+export function refreshStaleProfiles(roster: readonly RosterEntry[], self: string) {
+  for (const p of roster)
+    if (p.id !== self && !pending.has(p.id) && Date.now() - (p.profileAt ?? 0) > PROFILE_FRESH_MS)
+      void refreshRemoteProfile(p.id);
 }
