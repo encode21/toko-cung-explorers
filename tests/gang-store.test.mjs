@@ -29,7 +29,9 @@ const data = {
 function setup(request) {
   const useAccount = create(() => ({ user: { id: "1" } })),
     useGame = create(() => ({ playerPos: [0, 0.83, 0], pendingTeleport: null })),
-    useWarung = create(() => ({ inside: null }));
+    useWarung = create(() => ({ inside: null })),
+    useHome = create(() => ({ inside: false })),
+    useProlog = create(() => ({ data: null }));
   const empty = create(() => ({}));
   const useMobility = create(() => ({ vehicles: [] }));
   const exports = {};
@@ -50,6 +52,9 @@ function setup(request) {
     useWarung,
     useHud: { getState: () => ({ setSheet: () => {} }) },
     useUsaha: empty,
+    useHome,
+    useProlog,
+    canLeaveHome: (prolog) => prolog?.step !== "wake",
     useClub: empty,
     useDungeon: empty,
     useChannels: empty,
@@ -79,6 +84,8 @@ function setup(request) {
     useWarung,
     useGame,
     useMobility,
+    useHome,
+    useProlog,
     entered: () => entered,
     advance: (ms) => {
       now += ms;
@@ -113,6 +120,27 @@ test("Mampir enters the owner gang, not the shop interior", async () => {
   assert.equal(calls[0][1].warungId, 9);
   assert.equal(s.useGang.getState().inside, 1);
   assert.equal(s.entered(), 0);
+  assert.deepEqual([...s.useGame.getState().pendingTeleport], [5990, 0.83, 3010]);
+});
+test("the phone's Masuk warung leaves the home room, but not during the opening prolog", async () => {
+  const s = setup(async () => data);
+  s.useGang.setState({ data });
+  s.useGame.setState({
+    sitting: true,
+    setSitting: (sitting) => s.useGame.setState({ sitting }),
+    setToast: () => {},
+  });
+  s.useHome.setState({ inside: true });
+  s.useProlog.setState({ data: { step: "wake" } });
+  await s.visitGangShop(9);
+  assert.equal(s.useHome.getState().inside, true);
+  assert.equal(s.useGame.getState().pendingTeleport, null);
+
+  s.useProlog.setState({ data: null });
+  await s.visitGangShop(9);
+  assert.equal(s.useHome.getState().inside, false);
+  assert.equal(s.useGame.getState().sitting, false);
+  assert.equal(s.useGang.getState().inside, 1);
   assert.deepEqual([...s.useGame.getState().pendingTeleport], [5990, 0.83, 3010]);
 });
 test("ambiguous decoration retries the same request before allowing another write", async () => {

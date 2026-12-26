@@ -2,6 +2,12 @@
 
 ## 26 Desember 2026
 
+### Dari rumah ke warung tanpa jatuh
+
+- Game-Fix: Memilih Masuk warung lewat HP saat di dalam rumah tidak lagi membuat karakter jatuh ke ruang kosong.
+
+Kamu langsung tiba di depan warung. Tujuan lain di kampung yang dibuka dari dalam rumah juga ikut diperbaiki.
+
 ### Laptop tidak cepat panas
 
 - Game-Fix: Di laptop dan komputer, game kini berjalan di sekitar 60 FPS agar perangkat tidak cepat panas.

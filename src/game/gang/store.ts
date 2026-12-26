@@ -6,6 +6,9 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useWarung, enterWarung, openWarungPanel } from "@/game/warung/store";
 import { useUsaha } from "@/game/usaha/store";
+import { useHome } from "@/game/home/store";
+import { canLeaveHome } from "@/game/home/model";
+import { useProlog } from "@/game/prolog/store";
 import { useClub } from "@/game/club/store";
 import { useDungeon } from "@/game/dungeon/store";
 import { connectionId, useChannels } from "@/net/channel-store";
@@ -183,6 +186,10 @@ export async function enterGang(
     return false;
   };
   if (!canEnter()) return blocked();
+  if (useHome.getState().inside && !canLeaveHome(useProlog.getState().data)) {
+    useGame.getState().setToast("Selesaikan tugas prolog sebelum keluar rumah.");
+    return false;
+  }
   const ownsRequest = sharedRequest === undefined;
   const request =
     sharedRequest ??
@@ -208,6 +215,11 @@ export async function enterGang(
       return false;
     }
     useGang.setState({ inside: data.gang, customize: false, board: false });
+    // The home scene has no floor at gang coordinates, so phone shortcuts must leave the room too.
+    if (useHome.getState().inside) {
+      useGame.getState().setSitting(false);
+      useHome.setState({ inside: false });
+    }
     useHud.getState().setSheet(null);
     useGame.setState({
       // A parcel waiting at the own warung stays guided after crossing over.
