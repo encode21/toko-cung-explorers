@@ -2,6 +2,12 @@
 
 ## 26 Desember 2026
 
+### Tombol Ke Kota di kampung
+
+- Game-Fix: Tombol Spawn kini bertuliskan Ke Kota saat kamu berada di kampung.
+
+Ketuk Ke Kota untuk langsung kembali ke kota. Di tempat lain, tombol ini tetap seperti biasa.
+
 ### Kaki terendam di tepi pantai
 
 - Game-Fix: Karakter di tepi Pantai Cung kini tampak terendam di ombak, tidak lagi seperti melayang di atas air.

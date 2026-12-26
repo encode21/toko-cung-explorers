@@ -4,6 +4,7 @@ import { AIRPORT_ENTRY, inAirport } from "@/game/airport/model";
 import { inBromo, post } from "@/game/bromo/model";
 import { besideRoad } from "@/game/bromo/offroad";
 import { siteAt } from "@/game/venues/layout";
+import { useGang } from "@/game/gang/store";
 import { isMountainPosition, mountainRespawn } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
 import { create } from "zustand";
@@ -116,12 +117,20 @@ export async function returnToSpawn(bromoCheckpoint?: Vec3) {
       return;
     }
     const mountain = isMountainPosition(position[0], position[2]);
+    // Read before the teleport, which leaves the kampung.
+    const kampung = useGang.getState().inside !== null;
     useGame
       .getState()
       .requestTeleport(mountain ? mountainRespawn(useMountain.getState().checkpoint) : [...SPAWN]);
     useGame
       .getState()
-      .setToast(mountain ? "Kembali ke pos pendakian terakhir." : "Kembali ke titik spawn.");
+      .setToast(
+        mountain
+          ? "Kembali ke pos pendakian terakhir."
+          : kampung
+            ? "Kembali ke kota."
+            : "Kembali ke titik spawn.",
+      );
   } catch (error) {
     if (current())
       useGame

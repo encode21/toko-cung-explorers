@@ -195,7 +195,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Kembali ke spawn, pos, atau rumah.",
     steps: [
       {
-        text: "Tombol Spawn menjalankan Kembali ke spawn. Di gunung, tombol yang sama menjadi Kembali ke pos pendakian terakhir. Setelah summit, tersedia Kembali ke basecamp.",
+        text: "Tombol Spawn menjalankan Kembali ke spawn. Di kampung, tombol yang sama menjadi Ke Kota. Di gunung, tombol yang sama menjadi Kembali ke pos pendakian terakhir. Setelah summit, tersedia Kembali ke basecamp.",
       },
       {
         text: "Untuk pulang, lihat Rumahmu pada denah kampung di Peta Dunia. Datangi pintunya dan pilih Masuk rumah. Layar Rumah siap menandai perpindahan ke dalam rumah.",

@@ -2,6 +2,7 @@ import { inAirport } from "@/game/airport/model";
 import { inMandalika } from "@/game/mandalika/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { inBromo } from "@/game/bromo/model";
+import { useGang } from "@/game/gang/store";
 import { isMountainPosition } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
 import { useRecovery, returnToSpawn } from "@/game/player/recovery";
@@ -15,6 +16,7 @@ export function SpawnButton() {
   const airport = useGame((s) => inAirport(s.playerPos[0], s.playerPos[2]));
   const bromo = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
   const mountain = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
+  const kampung = useGang((s) => s.inside !== null);
   const checkpoint = useMountain((s) => s.checkpoint);
   const flight = useMountain((s) => !!s.flight);
   const busy = useRecovery((s) => s.busy);
@@ -35,7 +37,9 @@ export function SpawnButton() {
               ? "Pilih checkpoint Bromo"
               : mountain
                 ? "Kembali ke pos pendakian terakhir"
-                : "Kembali ke spawn"
+                : kampung
+                  ? "Kembali ke kota"
+                  : "Kembali ke spawn"
       }
       title={
         mandalika
@@ -46,7 +50,9 @@ export function SpawnButton() {
               ? "Pilih checkpoint Bromo"
               : mountain
                 ? "Tersangkut? Kembali ke checkpoint atau basecamp"
-                : "Tersangkut? Kembali ke titik spawn"
+                : kampung
+                  ? "Kembali ke kota"
+                  : "Tersangkut? Kembali ke titik spawn"
       }
       disabled={busy || mobilityBusy || teleporting || flight}
       onClick={() =>
@@ -67,7 +73,9 @@ export function SpawnButton() {
                   ? checkpoint
                     ? "Pos CP"
                     : "Basecamp"
-                  : "Spawn"}
+                  : kampung
+                    ? "Ke Kota"
+                    : "Spawn"}
       </span>
     </button>
   );
