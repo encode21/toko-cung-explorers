@@ -693,7 +693,9 @@ export async function checkTrip(context, port, output) {
       await seated(offroad, 0);
       await openTripMenu(page);
       await page.getByRole("button", { name: "Kembalikan jip", exact: true }).click();
-      await page.getByRole("button", { name: "Kembalikan jip di pos" }).click();
+      const rental = page.getByRole("dialog");
+      await rental.getByRole("button", { name: "Kembalikan jip", exact: true }).click();
+      await rental.getByRole("button", { name: "Ya, kembalikan" }).click();
       await page.waitForFunction(
         () => !window.mobility.getState().vehicles.some((v) => v.model === "bromo-jeep"),
       );

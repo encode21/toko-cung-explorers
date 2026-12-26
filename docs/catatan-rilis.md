@@ -2,6 +2,18 @@
 
 ## 26 Desember 2026
 
+### Laptop tidak cepat panas
+
+- Game-Fix: Di laptop dan komputer, game kini berjalan di sekitar 60 FPS agar perangkat tidak cepat panas.
+
+Paling terasa di layar 120 Hz, seperti MacBook Pro. Di HP, batasnya tetap 30 FPS.
+
+### Kembalikan jip dari mana saja
+
+- Game-New: Penyewa kini bisa mengembalikan jip Bromo dari mana saja, tidak harus di Pos Jemplang.
+
+Turun bersama semua penumpang, buka Jip saya, lalu pilih Kembalikan jip. Sewa berakhir untuk seluruh rombongan. Setelah itu, kendaraan pribadi yang boleh lewat di sana bisa langsung dipanggil.
+
 ### Tombol Ke Kota di kampung
 
 - Game-Fix: Tombol Spawn kini bertuliskan Ke Kota saat kamu berada di kampung.

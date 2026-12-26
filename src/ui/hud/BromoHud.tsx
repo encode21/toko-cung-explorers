@@ -177,6 +177,44 @@ function HorseOffer() {
   );
 }
 
+/** Returning the jeep ends the rental for the whole party, so it asks first. */
+function ReturnJeep({
+  busy,
+  occupied,
+  shared,
+  onReturn,
+}: {
+  busy: boolean;
+  occupied: boolean;
+  shared: boolean;
+  onReturn: () => void;
+}) {
+  const [asking, ask] = useState(false);
+  if (!asking || occupied)
+    return (
+      <>
+        {occupied && <p>Semua penumpang harus turun dulu.</p>}
+        <GameButton disabled={busy || occupied} onClick={() => ask(true)}>
+          Kembalikan jip
+        </GameButton>
+      </>
+    );
+  return (
+    <>
+      <p role="status">
+        {shared ? "Sewa berakhir untuk seluruh rombongan" : "Sewa akan berakhir"} dan jip langsung
+        hilang. Lanjutkan?
+      </p>
+      <GameButton disabled={busy} onClick={onReturn}>
+        Ya, kembalikan
+      </GameButton>
+      <GameButton className="game-button-soft" disabled={busy} onClick={() => ask(false)}>
+        Batal
+      </GameButton>
+    </>
+  );
+}
+
 /** Every checkpoint reached on this visit, nearest first. */
 function CheckpointPicker({ room }: { room: string }) {
   const [passed, setPassed] = useState<string[]>();
@@ -431,7 +469,10 @@ function BromoRental({ room }: { room: string }) {
           void mobilityCommand("read");
         }
         if (action === "takeover") void mobilityCommand("read");
-        if (!next.trip && prev?.trip) show(false);
+        if (!next.trip && prev?.trip) {
+          show(false);
+          if (read && prev.paid) useGame.getState().setToast("Sewa jip rombonganmu sudah selesai.");
+        }
         if (read && !prev) fail("");
         last.current = next;
         set(next);
@@ -484,7 +525,14 @@ function BromoRental({ room }: { room: string }) {
   const maximum = due + (me?.amount ?? 0);
   const valid = Number.isSafeInteger(+amount) && +amount >= 0 && +amount <= maximum;
   const parked = jeep && atPost(jeep.pose.x, jeep.pose.z);
-  const canReturn = here && (!jeep || (parked && !jeep.occupants.length));
+  const returnJeep = (
+    <ReturnJeep
+      busy={busy}
+      occupied={!!jeep?.occupants.length}
+      shared={(r?.party.length ?? 0) > 1}
+      onReturn={() => void send("return")}
+    />
+  );
   const rentalLabel = !r?.trip
     ? "Sewa jip"
     : !r.paid
@@ -513,7 +561,7 @@ function BromoRental({ room }: { room: string }) {
             {ride.model === "bromo-jeep"
               ? ride.id !== vehicleId
                 ? "Kamu ikut sebagai tamu. Turun dari jip kapan saja, lalu pilih Pulang lagi."
-                : "Parkir jip di Pos Jemplang dan turun bersama semua penumpang. Penyewa perlu mengembalikan jip sebelum kalian pulang."
+                : "Berhenti dan turun bersama semua penumpang. Penyewa perlu mengembalikan jip sebelum kalian pulang."
               : r?.trip
                 ? "Selesaikan rombongan jip terlebih dahulu. Turun dan pilih Pulang untuk melihat langkahnya."
                 : `Di Gerbang Tol Pakis, sopir membayar ${money(TOLL_FARE)} di jalur Jakarta. Setelah itu, ikuti tol sampai Gerbang Cawang.`}
@@ -551,13 +599,23 @@ function BromoRental({ room }: { room: string }) {
         </>
       );
     }
+    if (r.trip && me?.driver && (!jeep || parked)) {
+      return (
+        <>
+          <p className="bromo-hint">Kembalikan jip dulu, lalu lanjutkan pulang.</p>
+          {returnJeep}
+        </>
+      );
+    }
     if (r.trip && jeep && !parked) {
       return (
         <>
           <p className="bromo-hint">
-            Bawa jip ke Pos Jemplang, lalu turun bersama semua penumpang. Hanya penyewa yang bisa
-            mengembalikan jip.
+            {me?.driver
+              ? "Kembalikan jip dari sini, atau kembali ke jip untuk lanjut jalan."
+              : "Tunggu penyewa mengembalikan jip, atau kembali ke jip untuk lanjut jalan."}
           </p>
+          {me?.driver && returnJeep}
           <GameButton
             disabled={vehicleBusy}
             onClick={() => {
@@ -586,19 +644,12 @@ function BromoRental({ room }: { room: string }) {
       return (
         <>
           <p className="bromo-hint">
-            {me?.driver
-              ? "Parkir dan kosongkan jip di pos. Mengembalikan jip mengakhiri sewa untuk seluruh rombongan."
-              : "Turun dari jip dan tunggu penyewa mengembalikannya. Jika penyewa terputus, cek opsi ambil alih di Jip Bromo."}
+            Turun dari jip dan tunggu penyewa mengembalikannya. Jika penyewa terputus, cek opsi
+            ambil alih di Jip Bromo.
           </p>
-          {me?.driver ? (
-            <GameButton disabled={busy || !canReturn} onClick={() => void send("return")}>
-              Kembalikan jip di pos
-            </GameButton>
-          ) : (
-            <GameButton onClick={() => useBromoTrip.setState({ panel: "rental" })}>
-              Buka Jip Bromo
-            </GameButton>
-          )}
+          <GameButton onClick={() => useBromoTrip.setState({ panel: "rental" })}>
+            Buka Jip Bromo
+          </GameButton>
         </>
       );
     }
@@ -864,8 +915,8 @@ function BromoRental({ room }: { room: string }) {
                 {!r.trip ? (
                   <>
                     <p>
-                      Sewa berlaku sampai jip dikembalikan di pos. Ajak teman dan cek biaya sebelum
-                      membayar.
+                      Sewa berlaku sampai penyewa mengembalikan jip. Ajak teman dan cek biaya
+                      sebelum membayar.
                     </p>
                     <GameButton
                       disabled={busy}
@@ -919,16 +970,11 @@ function BromoRental({ room }: { room: string }) {
                     {r.paid ? (
                       <>
                         <p>
-                          Untuk pulang, parkir di Pos Jemplang dan turun semua. Setelah penyewa
-                          mengembalikan jip, pilih <b>Pulang</b>.
+                          Selesai memakai jip? Turun semua, lalu penyewa bisa mengembalikannya dari
+                          mana saja di Bromo.
                         </p>
                         {me?.driver ? (
-                          <GameButton
-                            disabled={busy || !canReturn}
-                            onClick={() => void send("return")}
-                          >
-                            Kembalikan jip di pos
-                          </GameButton>
+                          returnJeep
                         ) : (
                           <GameButton
                             disabled={busy || r.wait > 0}
