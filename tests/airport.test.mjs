@@ -13,6 +13,7 @@ import {
   nearGate,
 } from "../src/game/airport/model.ts";
 import { inBromo } from "../src/game/bromo/model.ts";
+import { passengerPose } from "../src/game/airport/passenger.ts";
 import { atReader, tollLane, tollLimit } from "../src/game/bromo/toll.ts";
 import { inMandalika } from "../src/game/mandalika/model.ts";
 import { isMountainPosition } from "../src/game/mountain/model.ts";
@@ -23,6 +24,34 @@ import { HOME_ORIGIN } from "../src/game/home/model.ts";
 import { JAKARTA_LAND } from "../src/game/world/expansion-plan.ts";
 
 const car = (x, z, yaw, speed = 8) => ({ x, y: 0, z, yaw, speed, gang: null });
+
+test("changing passengers stay in their own lane, clear of the desks, ropes and planters", () => {
+  for (const side of [-1, 1]) {
+    const lanes = new Set();
+    const durations = new Set();
+    for (let visit = 0; visit < 12; visit++) {
+      const start = passengerPose(side, visit, 0);
+      const end = passengerPose(side, visit, start.duration);
+      assert.equal(start.x, end.x);
+      assert.equal(start.z, end.z);
+      durations.add(start.duration);
+      let previous = start;
+      const staff = new Set();
+      for (let t = 0; t < start.duration; t += 0.05) {
+        const p = passengerPose(side, visit, t);
+        assert(Math.hypot(p.x - previous.x, p.z - previous.z) < 0.11);
+        assert(p.x <= 3162.41 && side * p.z >= 2.9);
+        if (p.x > 3156) assert(side * p.z < 3.52);
+        if (p.staff === "Checkout") lanes.add(p.z);
+        staff.add(p.staff);
+        previous = p;
+      }
+      assert.deepEqual([...staff], ["Idle", "Wave", "Talk", "Checkout"]);
+    }
+    assert.equal(lanes.size, 3);
+    assert(durations.size >= 4);
+  }
+});
 
 test("the airport region overlaps no other scene", () => {
   for (let x = 2300; x <= 3700; x += 20)

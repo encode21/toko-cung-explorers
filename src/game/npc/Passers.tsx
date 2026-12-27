@@ -43,6 +43,7 @@ function Walker({ passer, scenery }: { passer: Passer; scenery?: boolean }) {
   const animation = useRef<AvatarAnimation | undefined>("Walk");
   const speed = useRef(r.speed);
   const extraStride = useRef(0);
+  const stop = useRef({ lap: -1, left: 0 });
   useFrame(({ clock }, dt) => {
     if (!root.current) return;
     if (knocked) {
@@ -66,6 +67,29 @@ function Walker({ passer, scenery }: { passer: Passer; scenery?: boolean }) {
     // Advance the same route clock so a change of pace never moves the start point.
     if (action === "Run") extraStride.current += dt * 0.8;
     let yaw = !p.moving && passer.routine ? r.yaw : p.yaw;
+    // Pause on the clear strip of pavement, alternating the leg and window each lap.
+    if (scenery && (passer.routine === "shop" || passer.routine === "commute")) {
+      const browsing = passer.routine === "shop";
+      const pause = stop.current;
+      const leg = p.lap + Math.floor(passer.offset);
+      const remaining = -p.stoppedFor;
+      const target = 2.4 + (leg % 3) * 1.45;
+      if (
+        p.reverse === (leg % 2 === 1) &&
+        pause.lap !== p.lap &&
+        remaining <= target &&
+        remaining > target - dt
+      ) {
+        pause.lap = p.lap;
+        pause.left = browsing ? 2.8 : 2.2;
+      }
+      if (pause.left > 0) {
+        extraStride.current -= dt;
+        pause.left -= dt;
+        yaw = browsing ? r.yaw : p.yaw + 0.5;
+        action = browsing && leg % 3 !== 0 ? "Idle" : "UsePhone";
+      }
+    }
     if (action === "Wave") {
       const [x, , z] = useGame.getState().playerPos;
       const dx = x - p.x,
@@ -75,7 +99,7 @@ function Walker({ passer, scenery }: { passer: Passer; scenery?: boolean }) {
     }
     root.current.position.set(p.x, passer.street ? 0.1 : 0, p.z);
     root.current.rotation.y = turnToward(root.current.rotation.y, yaw, dt);
-    speed.current = p.moving ? r.speed * (action === "Run" ? 1.8 : 1) : 0;
+    speed.current = p.moving && stop.current.left <= 0 ? r.speed * (action === "Run" ? 1.8 : 1) : 0;
     animation.current = action;
   });
   const look = NPC_AVATARS[passer.avatar];

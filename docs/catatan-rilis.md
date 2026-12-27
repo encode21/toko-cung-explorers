@@ -2,6 +2,21 @@
 
 ## 27 Desember 2026
 
+### Dari balik setir
+
+- Game-New: Mak Lari Spider kini punya panel digital untuk kecepatan, gigi dan putaran mesin.
+- Game-Fix: Sepuluh mobil lain kini punya tampilan instrumen khas, dari jarum klasik hingga meter listrik.
+
+Ketuk ikon kamera saat mengemudi atau tekan V untuk melihat dasbor. Di delapan mobil yang memiliki layar jam, tampilannya mengikuti waktu di dunia game.
+
+### Dari warung sampai bandara
+
+- Game-Fix: Saat pembeli menunjuk barang yang perlu dikoreksi, rak kasir otomatis bergeser jika barang itu belum terlihat.
+- Game-Fix: Etalase ruko Jakarta kini lebih berdimensi dan warga sesekali berhenti di sepanjang trotoar.
+- Game-Fix: Penumpang dan koper di bandara lebih beragam, dengan papan check-in dan petunjuk garbarata yang lebih jelas.
+
+Di kasir, kamu tetap bisa menggeser rak sendiri setelah melihat petunjuk. Di bandara, pilih konter 01 atau 02 untuk membeli tiket ke Malang, lalu ikuti tanda A1 menuju garbarata.
+
 ### Koko Cung, Ko Asu dan suasana kota
 
 - Game-Fix: Koko Cung dan Ko Asu kini punya wajah dan proporsi chibi seperti karaktermu, termasuk saat mengobrol.

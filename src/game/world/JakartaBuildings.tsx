@@ -409,6 +409,29 @@ for (const b of JAKARTA_BLOCKS) {
         box(c, 2.84, f + 0.65, uw * 0.98, 0.21, 1.38, cafe ? "#5c382a" : color),
         box(c, 2.74, f + 1.29, uw * 0.98, 0.08, 0.14, trim),
       );
+      // Match the 320 x 120 window artwork, including its mirrored entrances. The
+      // jambs and shelf lips sit in front of the stock when seen along the pavement.
+      const at = (px: number) => c + door * (px / 320 - 0.5) * glass * 0.9;
+      const frame = cafe ? "#69412d" : eatery ? "#76452c" : "#34454a";
+      parts.push(
+        box(at(2), 1.37, f + 0.24, 0.115, 2.57, 0.31, frame),
+        box(at(104), 2.57, f + 0.28, glass * 0.59, 0.14, 0.37, frame),
+        box(at(104), 2.49, f + 0.36, glass * 0.51, 0.035, 0.08, eatery ? "#ffda91" : "#d6f5ec"),
+      );
+      if (title === "LAUNDRY KILOAN" || title === "BENGKEL MOTOR") {
+        for (const x of [72, 137]) parts.push(box(at(x), 1.78, f + 0.2, 0.065, 1.48, 0.26, frame));
+      } else if (title !== "BAKMI AYAM" && title !== "RAMEN") {
+        const start = title === "KEDAI KOPI" ? 131 : eatery ? 75 : 8;
+        const end = /BUKU|FOTOKOPI/.test(title) ? 125 : 196;
+        const y = title === "TOKO KASET" ? 1.73 : eatery && title !== "KEDAI KOPI" ? 1.56 : 1.66;
+        const span = Math.abs(at(end) - at(start));
+        const u = at((end + start) / 2);
+        parts.push(
+          box(u, y, f + 0.23, span, 0.065, 0.27, frame),
+          box(u, y + 0.048, f + 0.355, span, 0.035, 0.04, "#e2bc81"),
+          box(at(start), 1.76, f + 0.22, 0.065, 1.42, 0.24, frame),
+        );
+      }
       // Everything projects from the existing tile batch, inside the one-storey awning.
       if (cafe) {
         // Timber canopy and a bench along the display, clear of the shop entrance.
@@ -541,6 +564,17 @@ for (const b of JAKARTA_BLOCKS) {
         for (let k = 0; k < 4; k++) {
           const offset = door * uw * (0.13 + k * 0.098);
           parts.push(box(c + offset, y, f + 0.22, uw * 0.052, height, 0.45, "#915737"));
+        }
+      } else if (!eatery && pick % 3 !== 0) {
+        // Split sunbreaks over the upper floor of narrow workshops.
+        const y = top - 0.4;
+        for (const side of [-1, 1]) {
+          const u = c + side * uw * 0.24;
+          parts.push(
+            box(u, y, f + 0.45, uw * 0.45, 0.13, 0.92, color),
+            box(u + side * uw * 0.21, y - 1.25, f + 0.28, 0.13, 2.56, 0.6, trim),
+            box(u, y - 2.5, f + 0.18, uw * 0.45, 0.14, 0.44, trim),
+          );
         }
       } else if (tall > 9.5) {
         // One balcony per shop, on the floor line that the facade shader uses.

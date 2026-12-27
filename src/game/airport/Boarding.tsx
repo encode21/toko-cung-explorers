@@ -1,7 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { useRef, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import type { Group } from "three";
 import { turnToward } from "../npc/behavior";
 import type { AvatarAnimation } from "../avatar/avatar-source";
@@ -16,6 +16,8 @@ import { Plang } from "../world/Plang";
 import { Model } from "../world/Model";
 import { useCharter } from "./charter";
 import { CGK, CHECK_IN } from "./model";
+import { TerminalSigns } from "./TerminalSigns";
+import { passengerPose } from "./passenger";
 
 // One local batch for signs, queue dividers and lane markings. Leave the central aisle clear.
 const hall: OutdoorPart[] = [];
@@ -31,6 +33,39 @@ for (const side of [-1, 1]) {
     { p: [3161, 0.84, side * 1.67], s: [3.6, 0.085, 0.04], color: "#c64038" },
     { p: [3161.1, 0.03, side * 3.3], s: [0.1, 0.012, 2.6], color: "#f3bc51" },
   );
+  // Timber entrance divider, a lane-coloured carpet and a matching strip under the board.
+  hall.push(
+    { p: [3156.36, 1.19, side * 4.85], s: [0.16, 2.38, 1.56], color: "#784733" },
+    { p: [3156.36, 2.4, side * 4.85], s: [0.21, 0.06, 1.6], color: "#e7b962" },
+    { p: [3162.39, 0.018, side * 3.24], s: [1.72, 0.008, 2.49], color: accent },
+    { p: [3163.85, 2.45, side * 3.35], s: [0.08, 0.08, 4.1], color: accent },
+  );
+  // Inlaid panels between the existing terminal pillars. No separate materials or lights.
+  for (const x of [3158, 3162, 3166]) {
+    hall.push(
+      { p: [x, 2.86, side * 5.68], s: [3.41, 2.9, 0.1], color: "#794536" },
+      { p: [x, 2.86, side * 5.61], s: [3.24, 2.72, 0.05], color: "#183d4a" },
+      { p: [x, 4.42, side * 5.53], s: [3.48, 0.08, 0.29], color: "#f6ca86" },
+    );
+    if (x === 3162) continue;
+    for (const k of [-1, 0, 1]) {
+      const size = k ? 0.56 : 1.04;
+      hall.push(
+        {
+          p: [x + k * 1.13, 2.86, side * 5.55],
+          s: [size, size, 0.06],
+          rz: Math.PI / 4,
+          color: "#f4bd71",
+        },
+        {
+          p: [x + k * 1.13, 2.86, side * 5.51],
+          s: [size * 0.74, size * 0.74, 0.06],
+          rz: Math.PI / 4,
+          color: k ? "#ac5235" : accent,
+        },
+      );
+    }
+  }
   // A pass printer at counter 01 and a document scanner at counter 02.
   if (side < 0) {
     hall.push(
@@ -79,80 +114,41 @@ function suitcase(color: string): OutdoorPart[] {
   }
   return parts;
 }
-const orangeCase = suitcase("#da8444");
-const blueCase = suitcase("#388594");
+const passengers = [
+  { id: "npc-pedestrian-2", bag: suitcase("#da8444") },
+  { id: "npc-hijab-b", bag: suitcase("#a3454d") },
+  { id: "npc-shopper-1", bag: suitcase("#39787a") },
+  { id: "npc-hijab-a", bag: suitcase("#388594") },
+  { id: "npc-pedestrian-1", bag: suitcase("#55689e") },
+  { id: "npc-shopper-3", bag: suitcase("#a25c39") },
+];
 
-// The return leg goes around the outside of each queue, never through the central gate.
 function Passenger({ side, staff }: { side: -1 | 1; staff: RefObject<AvatarAnimation> }) {
   const root = useRef<Group>(null);
   const action = useRef<AvatarAnimation>("Idle");
-  const time = useRef(side < 0 ? 5 : 0);
-  const visit = useRef(0);
+  const time = useRef(side < 0 ? 7 : 1);
+  const [visit, setVisit] = useState(0);
+  const guest = passengers[(side < 0 ? 0 : 3) + (visit % 3)]!;
   useFrame((_, dt) => {
     const g = root.current;
     if (!g) return;
-    // Stretch only the time spent at the desk. Walking speed and the return path stay fixed.
-    const service = (side < 0 ? 4 : 6) + (visit.current % 3);
-    time.current += dt;
-    if (time.current >= 15 + service) {
-      time.current -= 15 + service;
-      visit.current++;
+    time.current += Math.min(dt, 0.15);
+    const pose = passengerPose(side, visit, time.current);
+    g.position.set(pose.x, 0.02, pose.z);
+    g.rotation.y = turnToward(g.rotation.y, pose.yaw, dt);
+    action.current = pose.action;
+    staff.current = pose.staff;
+    // Change guests only behind the entrance divider, still one rig per lane.
+    if (time.current >= pose.duration) {
+      time.current -= pose.duration;
+      setVisit(visit + 1);
     }
-    const elapsed = time.current;
-    const t =
-      elapsed < 4
-        ? elapsed
-        : elapsed < 4 + service
-          ? 4 + ((elapsed - 4) * 5) / service
-          : elapsed - service + 5;
-    const mobilePass = (visit.current + (side < 0 ? 0 : 1)) % 2 === 0;
-    const x = 3157.6 + 1.2 * (Math.min(t, 4) - Math.min(4, Math.max(0, t - 11)));
-    const z = 3.14 + 1.12 * (Math.min(2, Math.max(0, t - 9)) - Math.min(2, Math.max(0, t - 17)));
-    g.position.set(x, 0.02, side * z);
-    const yaw =
-      t < 9
-        ? Math.PI / 2
-        : t < 11
-          ? side < 0
-            ? Math.PI
-            : 0
-          : t < 17
-            ? -Math.PI / 2
-            : t < 19
-              ? side < 0
-                ? 0
-                : Math.PI
-              : Math.PI / 2;
-    g.rotation.y = turnToward(g.rotation.y, yaw, dt);
-    // A greeting, a ticket check and a response, staggered between the two counters.
-    staff.current =
-      t < 2
-        ? "Idle"
-        : t < 4
-          ? "Wave"
-          : t < 6
-            ? "Talk"
-            : t < 8
-              ? "Checkout"
-              : t < 9
-                ? "Talk"
-                : "Idle";
-    if (t >= 4 && t < 9) {
-      if (mobilePass) action.current = t < 6 ? "UsePhone" : t < 8 ? "Talk" : "Idle";
-      else action.current = t < 6 ? "Talk" : t < 8 ? "Idle" : "Wave";
-    } else if (t >= 15 && t < 17) {
-      action.current = mobilePass ? "Drink" : "UsePhone";
-    } else action.current = t >= 19 ? "Idle" : "Walk";
   });
   return (
     <group ref={root} rotation-y={Math.PI / 2}>
-      <CrowdAvatar
-        ambient
-        avatarId={side < 0 ? "npc-pedestrian-2" : "npc-hijab-a"}
-        animation={action}
-      />
+      <CrowdAvatar ambient avatarId={guest.id} animation={action} />
       <group position={[side * 0.51, 0, -0.12]}>
-        <OutdoorBatch items={side < 0 ? orangeCase : blueCase} shadows={false} />
+        <OutdoorBatch items={guest.bag} shadows={false} />
       </group>
     </group>
   );
@@ -174,6 +170,7 @@ export function Boarding({ film }: { film: boolean }) {
     <group position={[0, 0, CGK.z]}>
       {nearHall && (
         <>
+          <TerminalSigns />
           <OutdoorBatch items={hall} shadows={false} />
           <Passenger side={-1} staff={left} />
           <Passenger side={1} staff={right} />

@@ -64,6 +64,17 @@ const shelf = {
   clientWidth: 300,
   scrollWidth: 650,
   scrollLeft: 0,
+  getBoundingClientRect: () => ({ left: 0, right: 300 }),
+  querySelector(selector) {
+    assert.equal(selector, "[data-wanted]");
+    return {
+      getBoundingClientRect: () => ({ left: -this.scrollLeft, right: 100 - this.scrollLeft }),
+      scrollIntoView: ({ behavior }) => {
+        assert.equal(behavior, "auto");
+        this.scrollBy({ left: -this.scrollLeft });
+      },
+    };
+  },
   addEventListener(_, fn) {
     scrollListener = fn;
   },
@@ -221,8 +232,11 @@ click("Ambil satu Kopi");
 click("Serahkan pesanan");
 assert.equal(calls.length, 0);
 assert.match(text(render()), /yang ini loh 👉 Teh/);
+assert.equal(shelf.scrollLeft, 0);
+click("Barang berikutnya");
 assert.match(find("Ambil satu Kopi").props["aria-label"], /Di kantong 2/);
 tick();
+assert.equal(shelf.scrollLeft, 240, "timer must not override manual scrolling");
 assert.ok(text(render()).includes("11 dtk"));
 assert.equal(leaves.length, 0);
 click("Kembalikan satu Kopi");

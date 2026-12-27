@@ -209,6 +209,23 @@ function ServeGame({
     };
   }, [hasOrder, shelfIds.length]);
 
+  // Reveal the hint once. Picking items or scrolling by hand must not pull the shelf back.
+  useEffect(() => {
+    if (!wanted) return;
+    const shelf = shelfRef.current;
+    const slot = shelf?.querySelector<HTMLElement>("[data-wanted]");
+    if (!shelf || !slot) return;
+    const bounds = shelf.getBoundingClientRect();
+    const card = slot.getBoundingClientRect();
+    if (card.left < bounds.left || card.right > bounds.right) {
+      slot.scrollIntoView({
+        block: "nearest",
+        inline: "center",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    }
+  }, [wanted]);
+
   useEffect(() => {
     mounted.current = true;
     return () => {

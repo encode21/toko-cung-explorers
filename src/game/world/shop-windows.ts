@@ -154,12 +154,29 @@ export function paintWindow(ctx: CanvasRenderingContext2D, title: string, accent
   } else if (/LAUNDRY|BENGKEL/.test(title)) {
     for (const x of [40, 105, 170]) {
       if (title === "LAUNDRY KILOAN") {
-        rect(x - 30, 17, 60, 58, "#d7e6df");
-        rect(x + 7, 21, 16, 5, accent);
+        const steel = ctx.createLinearGradient(x - 28, 18, x + 20, 71);
+        steel.addColorStop(0, "#f5faf3");
+        steel.addColorStop(0.52, "#b2c6ca");
+        steel.addColorStop(1, "#788d93");
+        ctx.fillStyle = steel;
+        ctx.fillRect(x - 30, 18, 60, 56);
+        rect(x - 30, 27, 60, 2, "#566772");
+        rect(x - 26, 21, 13, 3, "#83989d");
+        oval(x, 23, 3, 3, frame);
+        rect(x + 8, 20, 17, 6, frame);
+        rect(x + 11, 22, x === 105 ? 6 : 11, 2, "#68ffde");
+        oval(x, 52, 22, 22, "#8599a0");
+        oval(x, 50, 22, 22, "#f2f5eb");
+        oval(x, 50, 19, 19, frame);
+        oval(x, 50, 15, 15, "#456579");
+        oval(x - 4, 56, 9, 6, x === 105 ? "#6eb3bc" : "#c7dce2");
+        oval(x + 6, 54, 7, 6, x === 40 ? "#e9b67a" : "#759aa3");
+        oval(x - 5, 41, 6, 3, "#ffffff96");
+        continue;
       }
       oval(x, 49, 23, 23, frame);
       oval(x, 49, 15, 15, "#728b91");
-      oval(x, 49, 11, 11, title === "BENGKEL MOTOR" ? "#354c54" : "#82b9c7");
+      oval(x, 49, 11, 11, "#354c54");
       oval(x - 6, 40, 5, 2, "#ffffff80");
     }
   } else {
@@ -194,7 +211,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, title: string, accent
     }
     // Service shops have a sliding front and a high fanlight.
     rect(0, 15, 207, 3, frame);
-    rect(101, 18, 3, 55, frame);
+    if (title === "FOTOKOPI") rect(127, 18, 3, 55, frame);
   } else if (/KEDAI|ROTI|BUKU/.test(title)) {
     for (const x of [31, 87, 166]) {
       const y = x === 87 ? 20 : 12;
@@ -230,6 +247,23 @@ export function paintWindow(ctx: CanvasRenderingContext2D, title: string, accent
     if (left) ctx.scale(-1, 1);
     ctx.fillText(title === "FOTOKOPI" ? "A4 · A3" : "08–20", 0, 0);
     ctx.restore();
+  }
+  // A recessed ceiling and side reveal behind the projecting timber/metal trim.
+  const recess = ctx.createLinearGradient(0, 0, 0, 74);
+  recess.addColorStop(0, "#1b1213bb");
+  recess.addColorStop(0.32, "#1b121300");
+  recess.addColorStop(0.86, "#19162300");
+  recess.addColorStop(1, "#19162366");
+  ctx.fillStyle = recess;
+  ctx.fillRect(0, 0, 207, 74);
+  for (const x of [0, 207]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + (x ? -7 : 7), 11);
+    ctx.lineTo(x + (x ? -7 : 7), 66);
+    ctx.lineTo(x, 74);
+    ctx.fillStyle = "#16202991";
+    ctx.fill();
   }
   // Bake contact shadows beneath the canopy, counter edge and door jambs.
   const shade = ctx.createLinearGradient(0, 0, 0, 120);
