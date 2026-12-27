@@ -1,12 +1,13 @@
-import { Moon, Sun } from "lucide-react";
+import { CalendarDays, Moon, Sun } from "lucide-react";
 import { gameDateLabel, shortGameDateLabel } from "@/game/time/calendar";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useHud } from "@/state/hud-store";
 
 export function GameClockPill({
   minimal = false,
+  calendarOnly = false,
   withDate = true,
-}: { minimal?: boolean; withDate?: boolean } = {}) {
+}: { minimal?: boolean; withDate?: boolean; calendarOnly?: boolean } = {}) {
   const time = useSceneTime((s) => s.currentTime);
   const night = useSceneTime((s) => s.timeOfDay === "EVENING" || s.timeOfDay === "NIGHT");
   const now = Date.now();
@@ -21,10 +22,14 @@ export function GameClockPill({
       aria-haspopup="dialog"
       onClick={() => useHud.getState().setSheet("calendar")}
     >
-      <span className="mmo-clock-time">
-        {!minimal && <Icon size={14} aria-hidden="true" />}
-        {time.replace(":", ".")}
-      </span>
+      {calendarOnly ? (
+        <CalendarDays size={20} aria-hidden />
+      ) : (
+        <span className="mmo-clock-time">
+          {!minimal && <Icon size={14} aria-hidden="true" />}
+          {time.replace(":", ".")}
+        </span>
+      )}
       {withDate && <span className="mmo-clock-date">{shortGameDateLabel(now)}</span>}
     </button>
   );

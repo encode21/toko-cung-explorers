@@ -146,6 +146,7 @@ function VehicleDriveControls({
   const sport = car && vehiclePerformance(vehicle.model).sport;
   const mode = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
   const cabinAvailable = driver && hasDriverCamera(vehicle.model);
+  const panelVisible = useVehicleInput((s) => s.cabinGauge);
   const inCabin = useVehicleInput((s) => s.cabinVehicleId === vehicle.id);
   const cameraLabel = inCabin
     ? "Kamera luar (V)"
@@ -197,7 +198,7 @@ function VehicleDriveControls({
         ? "NOS sedang mengisi ulang"
         : "NOS";
   const exitLabel = bike ? "Turun dari motor (F)" : "Buka pintu dan turun (F)";
-  const gauge = driver && (
+  const gauge = driver && !(touch && car && inCabin && panelVisible) && (
     <Speedometer
       compact={touch && car && inCabin}
       rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1}
@@ -267,6 +268,7 @@ function VehicleDriveControls({
   return (
     <div
       className={driver ? "vehicle-drive-controls car-drive-controls" : "vehicle-drive-controls"}
+      data-cabin={(car && inCabin) || undefined}
       data-motorcycle={bike || undefined}
       role="group"
       aria-label="Kontrol kendaraan"

@@ -4,7 +4,7 @@ import { MountainBasecamp } from "./MountainBasecamp";
 import { MountainVegetation } from "./MountainVegetation";
 import { MountainLeaderboardBoard } from "./MountainLeaderboardBoard";
 import { MountainWaterfall } from "./Waterfall";
-import { MountainLantern as Lantern } from "./MountainLantern";
+import { TrailLanterns } from "./MountainLantern";
 import { MountainCampTent, MountainRestFire } from "./MountainCamps";
 import { MountainSummitLandmark } from "./MountainLandmarks";
 import { useMemo, useRef } from "react";
@@ -16,6 +16,7 @@ import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { useMountain } from "./store";
 import { Helipad } from "./Helicopter";
 import {
+  type MountainPoint,
   CITY_HELIPAD,
   MOUNTAIN_CHECKPOINTS,
   MOUNTAIN_SUMMIT,
@@ -53,20 +54,46 @@ function RestShelter({ theme, z = 0 }: { theme: number; z?: number }) {
           color={["#8f5b3f", "#567566", "#8d6f55", "#507d81"][(theme - 1) % 4]!}
         />
       </mesh>
-      <Lantern position={[1.5, 0, -1.35]} />
     </group>
   );
 }
 
+function checkpointYaw([x, , z]: MountainPoint) {
+  const { segment } = nearestMountainTrail(x, z);
+  const a = MOUNTAIN_TRAIL[segment]!,
+    b = MOUNTAIN_TRAIL[segment + 1]!;
+  return Math.abs(a[0] - b[0]) > Math.abs(a[2] - b[2]) ? Math.PI / 2 : 0;
+}
+
+const lamps = [
+  [-9.1, 8.1],
+  [9.1, 8.1],
+  [-3.6, 2.8],
+  [-3.6, -2.8],
+] as const;
+const posts: OutdoorPart[] = [],
+  shelterPosts: OutdoorPart[] = [];
+for (const { position } of MOUNTAIN_CHECKPOINTS) {
+  const [x, y, z] = position;
+  const yaw = checkpointYaw(position);
+  const lamp = (u: number, v: number) =>
+    part(
+      [x + Math.cos(yaw) * u + Math.sin(yaw) * v, y, z + Math.cos(yaw) * v - Math.sin(yaw) * u],
+      [1, 1, 1],
+      "#ffffff",
+      yaw,
+    );
+  for (const [u, v] of lamps) posts.push(lamp(u, v));
+  shelterPosts.push(lamp(-5.7, 3.75));
+}
+posts.push(...shelterPosts);
+
 function Checkpoint({ checkpoint }: { checkpoint: (typeof MOUNTAIN_CHECKPOINTS)[number] }) {
   const progress = useMountain((s) => s.checkpoint);
   const active = progress >= checkpoint.id;
-  const compact = false;
   const radius = 2.35;
-  const segment = nearestMountainTrail(checkpoint.position[0], checkpoint.position[2]).segment;
-  const a = MOUNTAIN_TRAIL[segment]!,
-    b = MOUNTAIN_TRAIL[segment + 1]!;
-  const yaw = Math.abs(a[0] - b[0]) > Math.abs(a[2] - b[2]) ? Math.PI / 2 : 0;
+  const yaw = checkpointYaw(checkpoint.position);
+  const detail = useRef<THREE.Group>(null);
   const signX = -4.4;
   const signY =
     mountainGroundHeight(
@@ -74,7 +101,12 @@ function Checkpoint({ checkpoint }: { checkpoint: (typeof MOUNTAIN_CHECKPOINTS)[
       checkpoint.position[2] - Math.sin(yaw) * signX,
     ) - checkpoint.position[1];
   const pulse = useRef<THREE.Mesh>(null);
-  useFrame(() => {
+  useFrame(({ camera }) => {
+    if (detail.current) {
+      const [x, y, z] = checkpoint.position;
+      const eye = camera.position;
+      detail.current.visible = (eye.x - x) ** 2 + (eye.y - y) ** 2 + (eye.z - z) ** 2 < 140 ** 2;
+    }
     if (!pulse.current) return;
     const state = useMountain.getState();
     const age = (Date.now() - state.pulseAt) / 1000;
@@ -97,56 +129,48 @@ function Checkpoint({ checkpoint }: { checkpoint: (typeof MOUNTAIN_CHECKPOINTS)[
           <meshStandardMaterial color={active ? "#7ba86a" : "#a9ad8d"} />
         </mesh>
       </RigidBody>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.06, 0]}>
-        <ringGeometry args={[radius - 0.3, radius - 0.15, 40]} />
-        <meshStandardMaterial
-          color={active ? "#d9f4b8" : P.light}
-          emissive={active ? "#79b75f" : "#000000"}
-          emissiveIntensity={0.3}
-        />
-      </mesh>
-      <mesh ref={pulse} visible={false} rotation-x={-Math.PI / 2} position={[0, 0.08, 0]}>
-        <ringGeometry args={[radius - 0.4, radius - 0.25, 40]} />
-        <meshBasicMaterial color="#daffac" transparent depthWrite={false} />
-      </mesh>
-      <Text
-        position={[0, 0.06, 0]}
-        rotation-x={-Math.PI / 2}
-        fontSize={compact ? 0.6 : 0.8}
-        color={active ? "#efffda" : "#6d6044"}
-      >
-        {active ? `CP ${checkpoint.id} ✓` : `CP ${checkpoint.id}`}
-      </Text>
+      <group ref={detail}>
+        <mesh rotation-x={-Math.PI / 2} position={[0, 0.06, 0]}>
+          <ringGeometry args={[radius - 0.3, radius - 0.15, 40]} />
+          <meshStandardMaterial
+            color={active ? "#d9f4b8" : P.light}
+            emissive={active ? "#79b75f" : "#000000"}
+            emissiveIntensity={0.3}
+          />
+        </mesh>
+        <mesh ref={pulse} visible={false} rotation-x={-Math.PI / 2} position={[0, 0.08, 0]}>
+          <ringGeometry args={[radius - 0.4, radius - 0.25, 40]} />
+          <meshBasicMaterial color="#daffac" transparent depthWrite={false} />
+        </mesh>
+        <Text
+          position={[0, 0.06, 0]}
+          rotation-x={-Math.PI / 2}
+          fontSize={0.8}
+          color={active ? "#efffda" : "#6d6044"}
+        >
+          {active ? `CP ${checkpoint.id} ✓` : `CP ${checkpoint.id}`}
+        </Text>
+        <group position={[signX, signY, 0]}>
+          <mesh position={[0, 1.2, 0]}>
+            <boxGeometry args={[0.15, 2.4, 0.15]} />
+            <meshStandardMaterial color={P.dark} />
+          </mesh>
+          <mesh position={[0, 2.3, 0]}>
+            <boxGeometry args={[3.6, 1, 0.18]} />
+            <meshStandardMaterial color={P.dark} />
+          </mesh>
+          <Text position={[0, 2.45, 0.11]} fontSize={0.33} color={P.light}>
+            {checkpoint.name.toUpperCase()}
+          </Text>
+          <Text position={[0, 2.06, 0.11]} fontSize={0.2} color={active ? "#d2f1a2" : "#ffd780"}>
+            {active ? "Checkpoint aktif" : `CHECKPOINT ${checkpoint.id}`}
+          </Text>
+        </group>
+      </group>
       <MountainCampTent position={[-7.2, 0, -4.5]} theme={checkpoint.id} />
       <MountainCampTent position={[7.2, 0, -4.5]} theme={checkpoint.id + 1} />
       <MountainRestFire position={[6.8, 0, 5.1]} />
       <RestShelter theme={checkpoint.id} z={5.1} />
-      <Lantern position={[-9.1, 0, 8.1]} active={active} />
-      <Lantern position={[9.1, 0, 8.1]} active={active} />
-      {compact ? (
-        <Lantern position={[3.05, 0, 0]} active={active} />
-      ) : (
-        <>
-          <Lantern position={[-3.6, 0, 2.8]} active={active} />
-          <Lantern position={[-3.6, 0, -2.8]} active={active} />
-        </>
-      )}
-      <group position={[signX, signY, 0]}>
-        <mesh position={[0, 1.2, 0]}>
-          <boxGeometry args={[0.15, 2.4, 0.15]} />
-          <meshStandardMaterial color={P.dark} />
-        </mesh>
-        <mesh position={[0, 2.3, 0]}>
-          <boxGeometry args={[compact ? 2.75 : 3.6, 1, 0.18]} />
-          <meshStandardMaterial color={P.dark} />
-        </mesh>
-        <Text position={[0, 2.45, 0.11]} fontSize={compact ? 0.26 : 0.33} color={P.light}>
-          {checkpoint.name.toUpperCase()}
-        </Text>
-        <Text position={[0, 2.06, 0.11]} fontSize={0.2} color={active ? "#d2f1a2" : "#ffd780"}>
-          {active ? "Checkpoint aktif" : `CHECKPOINT ${checkpoint.id}`}
-        </Text>
-      </group>
     </group>
   );
 }
@@ -165,6 +189,7 @@ function Summit() {
 }
 
 export function MountainScene() {
+  const reached = useMountain((s) => s.checkpoint);
   return (
     <group name="PegununganCung">
       <MountainTerrain />
@@ -172,6 +197,7 @@ export function MountainScene() {
       <MountainTrail />
       <MountainWaterfall />
       <MountainBasecamp />
+      <TrailLanterns posts={posts} reached={reached * lamps.length} />
       <MountainLeaderboardBoard />
       {MOUNTAIN_CHECKPOINTS.map((checkpoint) => (
         <Checkpoint key={checkpoint.id} checkpoint={checkpoint} />

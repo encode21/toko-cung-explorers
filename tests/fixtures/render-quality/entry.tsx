@@ -60,6 +60,7 @@ function Fixture() {
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState(false);
   const tier = useRenderBudget(selectBudgetTier);
+  const sharp = useRenderBudget((s) => s.sharp);
   useEffect(() => {
     Object.assign(window.renderQualityQA, {
       rerender: () => setRevision((value) => value + 1),
@@ -72,7 +73,7 @@ function Fixture() {
   return (
     <div style={{ width: "100vw", height: "100vh" }} data-revision={revision}>
       <Canvas
-        dpr={editor ? (LOW_QUALITY ? 1 : [1, 1.5]) : renderDpr(tier)}
+        dpr={editor ? (LOW_QUALITY ? 1 : [1, 1.5]) : renderDpr(tier, sharp)}
         camera={{ position: [0, 0, 5], fov: 58, near: 0.1, far: low ? 260 : 420 }}
         onCreated={({ gl }) => {
           const resize = gl.setSize.bind(gl);

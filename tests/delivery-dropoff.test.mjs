@@ -6,6 +6,7 @@ import {
   deliveryWalkLeg,
   HANDOVER_RADIUS,
   parkedForDelivery,
+  recipientReturn,
   tailgate,
 } from "../src/game/delivery/dropoff.ts";
 import { adminRequest } from "../src/game/delivery/model.ts";
@@ -51,6 +52,28 @@ test("the west alley has a reachable parking stop and the final walk still reach
   assert.equal(alley[0], door.x);
   assert.equal(deliveryWalkLeg(alley, pos), pos);
   assert.equal(deliveryWalkLeg([end.x, 0, end.z], pos), pos);
+});
+
+test("recipients walk along the fence to the gate before heading to their own doorstep", () => {
+  for (const [x, z, endX, endZ] of [
+    [-38, -18, -40.45, -22.52],
+    [-39.4, -7, -40.45, -9.52],
+    [-61, -18, -59.05, -15.55],
+    [-38.4, 5, -40.45, 3.2],
+    [-61, 6, -59.05, 7.8],
+    [139.7, 84, 141.75, 86.52],
+  ]) {
+    const { dx, dz, tx, tz, house } = recipientReturn([x, 0, z]);
+    assert.ok(house);
+    assert.ok(Math.abs(dx * tx + dz * tz) < 1e-6);
+    assert.ok(Math.hypot(x + dx + tx - endX, z + dz + tz - endZ) < 0.01);
+  }
+  for (const x of [88, 104, 120]) {
+    const { dx, dz, tx, tz, house } = recipientReturn([x, 0, 0.6]);
+    assert.ok(!house);
+    assert.ok(Math.hypot(dx + tx + 1.75, dz + tz + 0.85) < 0.01);
+  }
+  assert.equal(recipientReturn([104, 0, 40]).tz, 2.5);
 });
 
 const backend = process.env.WORLD_QA_BACKEND;

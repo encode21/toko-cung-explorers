@@ -1,4 +1,5 @@
 import * as T from "three";
+import { LOW_QUALITY } from "../engine/quality";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /** Cutout texture whose clear pixels keep the leaf colour, so mipmaps never fringe black. */
@@ -72,10 +73,11 @@ function boughTexture() {
 function coniferGeometry(far: boolean) {
   const random = lcg(907);
   const cards: T.BufferGeometry[] = [];
-  const TIERS = 15;
+  const thin = far && LOW_QUALITY;
+  const TIERS = thin ? 9 : 15;
   for (let tier = 0; tier < TIERS; tier++) {
     const h = tier / (TIERS - 1);
-    const arms = tier < 9 ? 5 : 4;
+    const arms = h < 0.6 ? 5 : 4;
     for (let arm = 0; arm < arms; arm++) {
       const yaw = (arm * 2 * Math.PI) / arms + tier * 0.83 + random() * 0.5;
       const y = 1.7 + h * 5.7 + random() * 0.3;
@@ -84,7 +86,12 @@ function coniferGeometry(far: boolean) {
       // A flat card reads from above, the upright one from the road.
       for (const upright of [false, true]) {
         if (far && !upright && (arm + tier) % 3) continue;
-        const g = new T.PlaneGeometry(length * (upright ? 0.46 : 0.66), length, 1, far ? 1 : 2);
+        const g = new T.PlaneGeometry(
+          length * (upright ? 0.46 : 0.66) * (thin ? 1.34 : 1),
+          length,
+          1,
+          far ? 1 : 2,
+        );
         g.translate(0, length / 2, 0);
         const p = g.getAttribute("position");
         for (let i = 0; i < p.count; i++) {

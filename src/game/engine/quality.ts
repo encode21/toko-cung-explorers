@@ -27,7 +27,8 @@ function detectDevice() {
 const device = detectDevice();
 export const LOW_QUALITY = device.low;
 // Keep the cheaper asset set on compact touch devices even when the display can run at 60.
-export const LOW_POWER = LOW_QUALITY && !device.fastTablet;
+export const FAST_TABLET = device.fastTablet;
+export const LOW_POWER = LOW_QUALITY && !FAST_TABLET;
 export const AUTO_FPS = LOW_POWER ? 30 : 60;
 export type FrameRate = "AUTO" | 30 | 45 | 60;
 export const targetFps = (rate: FrameRate) => (rate === "AUTO" ? AUTO_FPS : rate);

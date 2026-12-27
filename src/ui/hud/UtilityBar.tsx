@@ -18,11 +18,17 @@ export function UtilityBar() {
   );
 }
 
-export function WeatherAndClock({ withDate = false }: { withDate?: boolean }) {
+export function WeatherAndClock({
+  withDate = false,
+  clockOnDash = false,
+}: {
+  withDate?: boolean;
+  clockOnDash?: boolean;
+}) {
   return (
     <div className="hud-weather-clock">
       <WeatherShortcut minimal={!withDate} />
-      <GameClockPill minimal withDate={withDate} />
+      <GameClockPill minimal withDate={withDate} calendarOnly={clockOnDash} />
     </div>
   );
 }

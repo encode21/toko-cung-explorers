@@ -61,6 +61,29 @@ export function BromoProps() {
   }, []);
   return nearby ? <VillageModels /> : null;
 }
+
+// Keep the authored roofs, gables, walls and windows. Corrugations, railings and
+// flower pots are subpixel across the valley. Share the GLB's vertex buffers.
+function distantHouse(source: T.BufferGeometry) {
+  const positions = source.getAttribute("position");
+  const indices = source.index!.array;
+  const kept: number[] = [];
+  const face = new T.Triangle();
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]!,
+      b = indices[i + 1]!,
+      c = indices[i + 2]!;
+    face.a.fromBufferAttribute(positions, a);
+    face.b.fromBufferAttribute(positions, b);
+    face.c.fromBufferAttribute(positions, c);
+    if (face.getArea() >= 0.4) kept.push(a, b, c);
+  }
+  const shell = new T.BufferGeometry();
+  for (const [name, attribute] of Object.entries(source.attributes))
+    shell.setAttribute(name, attribute);
+  return shell.setIndex(kept);
+}
+
 function Copies({
   asset,
   items,
@@ -71,14 +94,23 @@ function Copies({
   distance?: number;
 }) {
   const geometry = useAsset(asset);
+  const home = asset === "house" || asset === "house-blue" || asset === "homestay";
+  const shell = useMemo(() => (home ? distantHouse(geometry) : null), [geometry, home]);
+  useEffect(() => () => shell?.dispose(), [shell]);
+  const near = shell ? 220 : distance;
   return (
-    <MountainNatureBatch
-      geometry={geometry}
-      items={items}
-      name={asset}
-      distance={distance}
-      shadows
-    />
+    <>
+      <MountainNatureBatch geometry={geometry} items={items} name={asset} distance={near} shadows />
+      {shell && (
+        <MountainNatureBatch
+          geometry={shell}
+          items={items}
+          name={asset + "-far"}
+          minimumDistance={near}
+          distance={distance}
+        />
+      )}
+    </>
   );
 }
 

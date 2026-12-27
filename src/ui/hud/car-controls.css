@@ -61,6 +61,32 @@
 .car-drive-controls .vehicle-drive-buttons:not(:has(.vehicle-drive-nos)) {
   grid-template-areas: ". . exit" "key brake gas";
 }
+/* Keep the cabin display above the pedals. Touch areas stay at least 44px. */
+.car-drive-controls[data-cabin] .vehicle-drive-buttons {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(9px, env(safe-area-inset-bottom));
+  gap: 6px;
+  width: clamp(166px, 24vw, 236px);
+}
+.car-drive-controls[data-cabin] .car-brake {
+  height: clamp(51px, 14vh, 78px);
+}
+.car-drive-controls[data-cabin] .car-gas {
+  height: clamp(70px, 21vh, 110px);
+}
+.car-drive-controls[data-cabin] .car-wheel {
+  opacity: 0.72;
+}
+.car-drive-controls[data-cabin] .car-wheel:active {
+  opacity: 1;
+}
+.car-drive-controls[data-cabin] .vehicle-drive-buttons:has(.vehicle-drive-nos)
+  :is(.vehicle-drive-nos, [data-vehicle-drive-action="exit"]) {
+  margin-bottom: clamp(48px, 16vh, 70px);
+}
+.drive-ui .mmo-clock-shortcut:has(svg) {
+  justify-content: center;
+}
 .car-drive-controls [data-vehicle-drive-action="exit"] {
   grid-area: exit;
 }

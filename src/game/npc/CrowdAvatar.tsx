@@ -21,7 +21,7 @@ import { NPC_AVATARS } from "@/identity/characters";
 import { streetProps } from "./street-props";
 import { avatarSurfaceY } from "@/game/avatar/grounding";
 
-const URL = "/assets/characters/crowd.glb?v=shopkeepers";
+const URL = "/assets/characters/crowd.glb?v=delivery-admin";
 useGLTF.preload(URL);
 
 // One skinned draw per preset. Only the bones and mixer belong to this actor.

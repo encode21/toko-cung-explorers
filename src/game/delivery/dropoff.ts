@@ -1,7 +1,25 @@
-import { contains, PEDESTRIAN, type Point } from "../world/outdoor-layout.ts";
+import { BUILDING_LOTS, contains, PEDESTRIAN, type Point } from "../world/outdoor-layout.ts";
 
 // Server allows 4 m to cover a slightly older position.
 export const HANDOVER_RADIUS = 2.6;
+
+/** Approach the gate along the pavement before turning in, clear of the low fence. */
+export function recipientReturn([x, , z]: readonly [number, number, number]) {
+  for (const lot of BUILDING_LOTS) {
+    if (lot.kind !== "house" && lot.kind !== "ruko") continue;
+    const nx = Math.sin(lot.rotation),
+      nz = Math.cos(lot.rotation);
+    const front = (x - lot.x) * nx + (z - lot.z) * nz - lot.depth / 2;
+    const side = (x - lot.x) * nz - (z - lot.z) * nx;
+    if (front < 1 || front > 4 || Math.abs(side) > lot.width / 2) continue;
+    const house = lot.kind === "house";
+    const across = (house ? lot.width * 0.24 : -lot.width / 8) - side;
+    const inward = front - (house ? 0.55 : 0.75);
+    return { dx: across * nz, dz: -across * nx, tx: -inward * nx, tz: -inward * nz, house };
+  }
+  // The open square has a stage instead of a front door.
+  return { dx: 0, dz: 0, tx: 0, tz: 2.5, house: false };
+}
 /** Place the pickup marker just behind the cargo bed, even when parked sideways. */
 export function tailgate(ride: {
   model: string;

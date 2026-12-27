@@ -11,7 +11,16 @@ const server = await createServer({
   root: root + "/tests/fixtures/render-quality",
   cacheDir: "/tmp/tokocung-render-quality-vite-cache",
   plugins: [react()],
-  resolve: { alias: { "@": root + "/src" }, dedupe: ["react", "react-dom", "three"] },
+  resolve: {
+    alias: {
+      "@/services/aiApi/npc.functions": root + "/tests/fixtures/hud/npc-api.ts",
+      "@tanstack/react-start": root + "/tests/fixtures/hud/server-fn.ts",
+      "@/game/core/api.functions": root + "/tests/fixtures/hud/core-api.ts",
+      "@/services/world/client": root + "/tests/fixtures/hud/client.ts",
+      "@": root + "/src",
+    },
+    dedupe: ["react", "react-dom", "three"],
+  },
   server: {
     host: "127.0.0.1",
     port,
@@ -111,6 +120,37 @@ try {
     );
     await page.close();
   }
+  // Simulate a sustained slow frame cadence on a fast tablet. This tests adaptation, not GPU speed.
+  const tablet = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  });
+  tablet.on("pageerror", (error) => errors.push(error.message));
+  await tablet.addInitScript(() => {
+    Object.defineProperties(navigator, {
+      deviceMemory: { value: 8 },
+      hardwareConcurrency: { value: 8 },
+    });
+    localStorage.setItem(
+      "toko-cung-game-settings",
+      JSON.stringify({ state: { graphics: "HIGH", frameRate: 60 }, version: 1 }),
+    );
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => frame(() => frame(callback));
+  });
+  await tablet.goto(`http://127.0.0.1:${port}`);
+  await tablet.waitForFunction(() => window.renderQualityQA?.ready);
+  const initial = await tablet.evaluate(() => window.renderQualityQA.snapshot());
+  assert.ok(initial.dpr > 1 && initial.dpr <= 1.25);
+  await tablet.waitForFunction(() => window.renderQualityQA.snapshot().dpr <= 1, null, {
+    timeout: 8500,
+  });
+  const adapted = await tablet.evaluate(() => window.renderQualityQA.snapshot());
+  assert.equal(adapted.tier, "HIGH");
+  assert.equal(adapted.cameraId, initial.cameraId);
+  console.log("PASS: tablet reduced pixel load while preserving HIGH and camera pose.");
+  await tablet.close();
   assert.deepEqual(errors, []);
   console.log(
     "PASS: adaptive resolution survives 48 parent renders, preserves camera pose and editor behavior.",

@@ -10,7 +10,7 @@ import { conifer } from "../world/conifer";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { Model } from "../world/Model";
 import { LampGlow } from "../world/RoadsideProps";
-import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
+import { CulledOutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { useSceneTime } from "../time/scene-time";
 import { ownVehicle, renderedVehicles } from "../vehicles/runtime";
 import { reducedMotion } from "../vehicles/visual";
@@ -268,9 +268,9 @@ function Roadside() {
         distance={940}
         surface="bark"
       />
-      <OutdoorBatch items={props} shadows={false} />
+      <CulledOutdoorBatch items={props} cell={400} shadows={false} />
       <LampGlow heads={heads} pools={pools} />
-      <OutdoorBatch items={caps} shadows={false} material={reflector} />
+      <CulledOutdoorBatch items={caps} cell={400} shadows={false} material={reflector} />
     </>
   );
 }
@@ -459,8 +459,14 @@ function Sign({
   scale?: number;
 }) {
   const y = elevation(x, z);
+  // Bromo's long camera range is for the caldera, not kilometre-distant lettering.
+  const sign = useRef<T.Group>(null);
+  useFrame(({ camera }) => {
+    if (sign.current)
+      sign.current.visible = camera.position.distanceToSquared(sign.current.position) < 480 ** 2;
+  });
   return (
-    <group position={[x, y, z]} rotation-y={yaw} scale={scale}>
+    <group ref={sign} position={[x, y, z]} rotation-y={yaw} scale={scale}>
       <mesh position-y={1.3}>
         <boxGeometry args={[0.18, 2.6, 0.18]} />
         <meshStandardMaterial color="#777369" />

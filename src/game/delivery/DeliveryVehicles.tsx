@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { engkelStock } from "../vehicles/engkel";
@@ -14,8 +14,10 @@ import { Billboard, Text } from "@react-three/drei";
 import { boxStack } from "@/game/warung/KulakanDeliveryScene";
 import { LodAvatar } from "@/game/npc/LodAvatar";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
+import { HeldCarton } from "@/game/avatar/HeldCarton";
 import { NpcLabel } from "@/game/world/NpcLabel";
 import { useGame } from "@/state/game-store";
+import { recipientReturn } from "./dropoff";
 import { trackedSelfOrder, useDelivery, type DeliveryPile, type ParcelTransfer } from "./store";
 import type { DeliveryOrder, DeliveryVehicle } from "./model";
 
@@ -122,6 +124,7 @@ function MovingParcel({ transfer }: { transfer: ParcelTransfer }) {
     if (!box.current) return;
     elapsed.current += delta;
     const t = Math.min(1, elapsed.current / 0.45);
+    box.current.visible = t < 1;
     const progress = transfer.vehicle ? 1 - t : t;
     const end = transfer.vehicle ? span : span - reach;
     const offset = (reach + progress * (end - reach)) / span;
@@ -134,15 +137,48 @@ function MovingParcel({ transfer }: { transfer: ParcelTransfer }) {
   );
 }
 
-function Recipient({ order, received }: { order: DeliveryOrder; received: boolean }) {
+function Recipient({
+  order,
+  received,
+  leaving,
+}: {
+  order: DeliveryOrder;
+  received: boolean;
+  leaving: boolean;
+}) {
   const root = useRef<Group>(null);
   const animation = useRef<AvatarAnimation>("Wave");
   const speed = useRef(0);
-  const [x, , z] = order.pos;
-  useFrame(() => {
+  const elapsed = useRef(0);
+  const route = useMemo(() => recipientReturn(order.pos), [order.pos]);
+  const [x, y, z] = order.pos;
+  useFrame((_, dt) => {
+    const actor = root.current;
+    if (!actor) return;
     const [px, , pz] = useGame.getState().playerPos;
-    if (root.current) root.current.rotation.y = Math.atan2(px - x, pz - z);
-    animation.current = received ? "CarryBox" : "Wave";
+    if (!leaving) {
+      actor.rotation.y = Math.atan2(px - x, pz - z);
+      elapsed.current = received ? elapsed.current + dt : 0;
+      const t = Math.max(0, Math.min(1, (elapsed.current - 0.48) / 0.6));
+      actor.rotation.x = Math.sin(t * Math.PI) * 0.13;
+      animation.current = elapsed.current >= 0.28 ? "CarryBox" : "Wave";
+      return;
+    }
+    // Keep the farewell independent of the action lock and the next delivery.
+    const { dx, dz, tx, tz, house } = route;
+    const across = Math.hypot(dx, dz),
+      inward = Math.hypot(tx, tz);
+    elapsed.current += dt;
+    const distance = Math.max(0, elapsed.current - 1.55) * 1.28;
+    const u = across ? Math.min(1, distance / across) : 1;
+    const v = Math.max(0, Math.min(1, (distance - across) / inward));
+    const face = u < 1 ? Math.atan2(dx, dz) : Math.atan2(tx, tz);
+    const turn = face - actor.rotation.y;
+    actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt));
+    actor.rotation.x = 0;
+    actor.position.set(x + dx * u + tx * v, y + (house ? 0.14 * v : 0), z + dz * u + tz * v);
+    speed.current = distance > 0 && v < 1 ? 1.28 : 0;
+    animation.current = "CarryBox";
   });
   return (
     <group position={order.pos} ref={root}>
@@ -152,7 +188,8 @@ function Recipient({ order, received }: { order: DeliveryOrder; received: boolea
         animation={animation}
         groundToWorld
       />
-      <NpcLabel text={received ? "Terima kasih!" : order.npcName} height={1.73} />
+      {(received || leaving) && <HeldCarton animation={animation} />}
+      {!leaving && <NpcLabel text={received ? "Terima kasih!" : order.npcName} height={1.73} />}
     </group>
   );
 }
@@ -162,16 +199,34 @@ function NearbyRecipient() {
   useDelivery((s) => s.activeSelfOrderId);
   useWarung((s) => s.data?.delivery?.orders);
   const order = handoff?.order ?? trackedSelfOrder();
-  const visible = useGame(
+  const [last, setLast] = useState<DeliveryOrder | null>(null);
+  const nearby = useGame(
     (s) =>
       !!order &&
       order.status === "IN_TRANSIT" &&
       Math.hypot(s.playerPos[0] - order.pos[0], s.playerPos[2] - order.pos[2]) < 26,
   );
+  const departed = useGame(
+    (s) => !!last && Math.hypot(s.playerPos[0] - last.pos[0], s.playerPos[2] - last.pos[2]) > 18,
+  );
+  useEffect(() => {
+    if (handoff && !handoff.vehicle) setLast(handoff.order);
+    else if (departed) setLast(null);
+  }, [handoff, departed]);
+  const waiting = nearby ? order : null;
+  const returning = last && !departed && last.npcKey !== waiting?.npcKey ? last : null;
   return (
     <>
-      {visible && order && (
-        <Recipient key={order.id} order={order} received={!!handoff && !handoff.vehicle} />
+      {[waiting, returning].map(
+        (customer) =>
+          customer && (
+            <Recipient
+              key={customer.id}
+              order={customer}
+              received={!!handoff && !handoff.vehicle}
+              leaving={customer === returning}
+            />
+          ),
       )}
       {handoff && <MovingParcel transfer={handoff} />}
     </>

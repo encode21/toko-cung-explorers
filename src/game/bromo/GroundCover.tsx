@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import { useOwnedInstancedMesh } from "../engine/use-owned-instanced-mesh";
@@ -46,13 +46,15 @@ type Layer = {
 };
 
 /**
- * Plants on a world-fixed grid around the camera. Every grid cell owns one instance slot, so
- * moving only rewrites the cells that enter, and plants grow in at the rim instead of popping.
+ * World-fixed cells wrap around the camera. Pack only live plants into the draw range.
+ * Recycling one cell swaps in the last plant without rebuilding any of the others.
  */
 function Cover({ name, geometry, map, step, radius, density, size, lift, wide, colors }: Layer) {
   const [ref, attach] = useOwnedInstancedMesh();
   const n = Math.ceil((2 * radius) / step);
   const cells = useMemo(() => new Float64Array(n * n).fill(NaN), [n]);
+  const slots = useMemo(() => new Int32Array(n * n), [n]);
+  const owners = useMemo(() => new Int32Array(n * n), [n]);
   const last = useRef([NaN, NaN]);
   const tones = useMemo(() => colors.map((c) => new T.Color(c)), [colors]);
   const uniforms = useMemo(
@@ -99,10 +101,12 @@ function Cover({ name, geometry, map, step, radius, density, size, lift, wide, c
   }, [geometry, map, radius, uniforms]);
   useEffect(() => () => material.dispose(), [material]);
   // A replaced mesh starts empty.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.count = 0;
+    slots.fill(-1);
     cells.fill(NaN);
     last.current = [NaN, NaN];
-  }, [cells, geometry, material]);
+  }, [cells, slots, geometry, material, ref]);
   const o = useMemo(() => new T.Object3D(), []);
   useFrame(({ camera, clock }) => {
     const mesh = ref.current;
@@ -130,10 +134,24 @@ function Cover({ name, geometry, map, step, radius, density, size, lift, wide, c
           o.position.set(x, elevation(x, z) + s * lift, z);
           o.rotation.set(0, hash(i, j, 5) * 6.28, 0);
           o.scale.set(s * wide[0], s, s * wide[1]);
-        } else o.scale.setScalar(0);
-        o.updateMatrix();
-        mesh.setMatrixAt(slot, o.matrix);
-        mesh.setColorAt(slot, tones[Math.floor(hash(i, j, 6) * tones.length)]!);
+          o.updateMatrix();
+          if (slots[slot]! < 0) slots[slot] = mesh.count++;
+          const index = slots[slot]!;
+          owners[index] = slot;
+          mesh.setMatrixAt(index, o.matrix);
+          mesh.setColorAt(index, tones[Math.floor(hash(i, j, 6) * tones.length)]!);
+        } else if (slots[slot]! >= 0) {
+          const index = slots[slot]!;
+          slots[slot] = -1;
+          const tail = --mesh.count;
+          if (index !== tail) {
+            const moved = owners[tail]!;
+            owners[index] = moved;
+            slots[moved] = index;
+            mesh.instanceMatrix.copyAt(index, mesh.instanceMatrix, tail);
+            mesh.instanceColor!.copyAt(index, mesh.instanceColor!, tail);
+          }
+        }
       }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

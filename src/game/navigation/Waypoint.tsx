@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
 import { mapDestination } from "./map-destinations";
+import { HANDOVER_RADIUS } from "@/game/delivery/dropoff";
 import { useDeliveryWaypoint } from "@/game/delivery/guide";
 import { useClub } from "@/game/club/store";
 import { useGame } from "@/state/game-store";
@@ -20,6 +21,12 @@ export function Waypoint() {
   useFrame((state, delta) => {
     const g = ref.current;
     if (!g) return;
+    const [x, , z] = useGame.getState().playerPos;
+    const near =
+      waypoint === "delivery-target" &&
+      Math.hypot(x - g.position.x, z - g.position.z) <= HANDOVER_RADIUS;
+    // Scale the marker only. Changing the light count would recompile the scene.
+    if (zone) g.children[0]!.scale.setScalar(near ? 0.35 : 1);
     g.rotation.y += delta * 1.6;
     g.position.y = 3 + Math.sin(state.clock.elapsedTime * 2.2) * 0.18;
   });

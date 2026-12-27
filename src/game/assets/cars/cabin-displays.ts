@@ -348,7 +348,8 @@ export function cabinDisplays(body: Group, model: keyof typeof COLUMNS) {
       case "cung-taycan":
         dial(50, power);
         dial(270, speed);
-        read(kmh, 160, 55, "#c9f6ff");
+        read(kmh, 142, 50, "#c9f6ff");
+        read(gear, 206, 35);
         break;
       case "cung-raptor":
         // Chunky off-road gauges climb toward the central gear indicator.

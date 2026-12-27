@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { create } from "zustand";
 import { useGameSettings } from "@/state/game-settings";
-import { LOW_POWER, outdoorViewDistance, targetFps, type RenderTier } from "./quality";
+import { FAST_TABLET, LOW_POWER, outdoorViewDistance, targetFps, type RenderTier } from "./quality";
 import { useMountainLocation } from "./location";
 import { drawBreakdown, type DrawGroup } from "./draw-breakdown";
 
@@ -33,6 +33,8 @@ export const selectBudgetTier = (s: { tier: Tier }) => s.tier;
 export function AdaptiveQuality() {
   const quality = useGameSettings((s) => s.graphics);
   const target = useGameSettings((s) => targetFps(s.frameRate));
+  // Relieve sustained tablet fill-rate pressure sooner, without changing the manual tier.
+  const sampleSeconds = FAST_TABLET && target === 60 ? 2 : 6;
   const tier = useRenderBudget((s) => s.tier);
   const camera = useThree((s) => s.camera);
   const mountain = useMountainLocation();
@@ -59,7 +61,7 @@ export function AdaptiveQuality() {
     const s = sample.current;
     s.elapsed += delta;
     s.frames++;
-    if (s.elapsed < 6) return;
+    if (s.elapsed < sampleSeconds) return;
     const fps = s.frames / s.elapsed;
     useRenderBudget.setState({
       fps: Math.round(fps),
@@ -74,7 +76,7 @@ export function AdaptiveQuality() {
     const { sharp } = useRenderBudget.getState();
     s.slow = fps < target * 0.9 ? s.slow + 1 : 0;
     // Two slow windows before culling. Manual tiers keep their lighting and shadows.
-    if (s.slow >= 2 && now - s.lastChange >= 12000) {
+    if (s.slow >= 2 && now - s.lastChange >= sampleSeconds * 2000) {
       if (sharp) useRenderBudget.setState({ sharp: false });
       else if (quality === "AUTO" && index > 0 && now - s.lastChange >= 20000)
         useRenderBudget.setState({ tier: tiers[index - 1]! });

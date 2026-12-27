@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import RAPIER from "@dimforge/rapier3d-compat";
+import { PlaneGeometry, Vector3 } from "three";
 import { meetBays, meetParking } from "../src/game/mandalika/racing.ts";
 import {
   MX,
@@ -14,13 +15,41 @@ import {
   setCoastalGrid,
 } from "../src/game/mandalika/model.ts";
 import { access, circuit } from "../src/game/mandalika/track.ts";
-import { circuitSurface } from "../src/game/mandalika/surfaces.ts";
+import { circuitSurface, terrainTiles } from "../src/game/mandalika/surfaces.ts";
 import { waterAt } from "../src/game/swimming/model.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 import { boundaryDepth } from "../src/game/vehicles/boundary.ts";
 
 const data = readFileSync(new URL("../public/assets/mandalika/terrain.bin", import.meta.url));
 setCoastalGrid(new Int16Array(data.buffer, data.byteOffset, data.byteLength / 2));
+
+test("terrain tiles share normals and cover every quad once, including partial edges", () => {
+  const grid = new PlaneGeometry(161, 87, 161, 87);
+  const tiles = terrainTiles(grid);
+  assert.ok(tiles.length > 1);
+  const visited = new Set();
+  const vertex = new Vector3();
+  for (const tile of tiles) {
+    assert.equal(tile.attributes.normal, grid.attributes.normal);
+    assert.equal(tile.attributes.position, grid.attributes.position);
+    const indices = tile.index.array;
+    for (let i = 0; i < indices.length; i += 6) {
+      const first = indices[i];
+      const source = (first - Math.floor(first / 162)) * 6;
+      assert.ok(!visited.has(source));
+      visited.add(source);
+      for (let j = 0; j < 6; j++) {
+        assert.equal(indices[i + j], grid.index.array[source + j]);
+        assert.ok(
+          tile.boundingBox.containsPoint(
+            vertex.fromBufferAttribute(tile.attributes.position, indices[i + j]),
+          ),
+        );
+      }
+    }
+  }
+  assert.equal(visited.size * 6, grid.index.count);
+});
 
 test("the dock crosses the bay waterline and the circuit stays inland", () => {
   assert.equal(data.byteLength, GRID.cols * GRID.rows * 4);

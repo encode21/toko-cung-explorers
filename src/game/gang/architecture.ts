@@ -137,7 +137,11 @@ export function gangArchitecture(
     for (const x of [-4.4, 4.4]) add("trim", [x, 0.3, 6.7], [0.7, 0.6, 0.7], "#a77f65");
   if (h.style.lamp.id !== "none")
     add("glazing", [0, 2.7, 2.8], [0.3, 0.4, 0.3], h.style.lamp.color);
-  if (!enclosedTeras) add("trim", [0, 3.53, 7.42], [width, 1.15, 0.15], "#243d32");
+  if (!enclosedTeras && !h.ownerId && !h.mine && !fit) {
+    // A small enamel plaque on the porch beam, clear of the windows and roof.
+    add("trim", [0, 2.73, 7.56], [3.55, 0.64, 0.12], "#856043");
+    add("trim", [0, 2.73, 7.64], [3.43, 0.53, 0.06], "#357471");
+  } else if (!enclosedTeras) add("trim", [0, 3.53, 7.42], [width, 1.15, 0.15], "#243d32");
   if (gangWarung && finish?.wall === "wall-bata") {
     for (const part of out.masonry) if (part.color === paint) part.brick = true;
   }

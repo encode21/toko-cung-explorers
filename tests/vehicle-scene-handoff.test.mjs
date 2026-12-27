@@ -336,7 +336,11 @@ test("car lights follow the seated driver, independently of passengers and owner
     const passenger = { seat: 1, connectionId: "guest", status: "active" };
     const v = { id: kind, model: kind, pose: { ...city }, revision: 1, occupants: [] };
     const scene = s.mount(v);
-    const lights = () => scene.render().props.children[1].props.children.props.lightsEnabled;
+    const lights = () => {
+      const parts = scene.render().props.children[1].props.children;
+      const model = kind === "bromo-jeep" ? "hardtop" : "vehicle";
+      return parts.find((part) => part?.type === model).props.lightsEnabled;
+    };
     assert.equal(lights(), false, "parked");
     v.occupants = [{ ...driver, transition: { phase: "entering" } }];
     assert.equal(lights(), false, "boarding");

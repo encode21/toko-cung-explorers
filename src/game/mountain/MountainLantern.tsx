@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import type { MountainPoint } from "./model";
 
 const metal = new THREE.MeshStandardMaterial({
@@ -52,6 +53,31 @@ function lanternFrame() {
 const frame = lanternFrame();
 const glass = new THREE.CylinderGeometry(0.405, 0.29, 0.57, 4, 1, true);
 glass.rotateY(Math.PI / 4).translate(0, 2.645, 0);
+
+/** Reuse the lantern geometry across the whole trail, including lit checkpoints. */
+export function TrailLanterns({ posts, reached }: { posts: OutdoorPart[]; reached: number }) {
+  return (
+    <group name="MountainLantern" userData={{ ignoreCameraCollision: true }}>
+      <OutdoorBatch items={posts} geometry={frame} material={metal} />
+      {reached > 0 && (
+        <OutdoorBatch
+          items={posts.slice(0, reached)}
+          geometry={glass}
+          material={litAmber}
+          shadows={false}
+        />
+      )}
+      {reached < posts.length && (
+        <OutdoorBatch
+          items={posts.slice(reached)}
+          geometry={glass}
+          material={amber}
+          shadows={false}
+        />
+      )}
+    </group>
+  );
+}
 
 /** Two shared draws per lamp: tapered amber panes, iron ribs, pitched roof and finial. */
 export function MountainLantern({

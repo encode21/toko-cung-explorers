@@ -61,6 +61,8 @@ export const useVehicleInput = create(() => ({
   /** The vehicle fell into the water. "dark" hides its return to the road. */
   submerged: false as false | "sinking" | "dark",
   cabinVehicleId: null as string | null,
+  cabinClock: false,
+  cabinGauge: false,
   boostVehicleId: null as string | null,
   boostUntil: 0,
   boostReadyAt: 0,

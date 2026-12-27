@@ -131,42 +131,50 @@ function House({
           />
         )}
       </RigidBody>
-      <Text
-        position={[0, enclosedTeras ? WARUNG_SIGN.titleY : 3.76, 7.61]}
-        fontSize={0.46}
-        maxWidth={enclosedTeras ? 7.8 : 9.5}
-        color={enclosedTeras ? "#35543e" : "#fff8e6"}
-        outlineWidth={enclosedTeras ? 0 : 0.012}
-        outlineColor="#17281f"
-        textAlign="center"
-      >
-        {`${house.number} · ${title}`}
-      </Text>
-      <Text
-        position={[0, enclosedTeras ? WARUNG_SIGN.detailY : 3.25, 7.61]}
-        fontSize={enclosedTeras ? 0.23 : 0.27}
-        maxWidth={enclosedTeras ? 7.8 : 9.5}
-        color={enclosedTeras ? "#70543d" : "#ffde89"}
-        outlineWidth={enclosedTeras ? 0 : 0.008}
-        outlineColor="#17281f"
-        textAlign="center"
-      >
-        {house.warung?.lot != null
-          ? `Pindah ke kota · Toko #${house.warung!.lot! + 1} · Dekati tanda kuning`
-          : house.inactive
-            ? "Toko tidak aktif · Belum bisa dikunjungi"
-            : house.warung?.damage?.status === "damaged"
-              ? `RUSAK · Akibat ${house.warung.damage.name} · Renovasi dulu`
-              : house.warung?.renovation
-                ? `${house.warung.damage?.status === "repairing" ? "Perbaikan warung" : `Renovasi jadi ${house.warung.renovation.levelName}`} · Pintu di tanda kuning`
-                : house.warung
-                  ? `${house.warung.levelName} · ${house.warung.open ? "Buka" : "Tutup saat ini"} · Pintu di tanda kuning`
-                  : house.mine
-                    ? "Belum buka warung · Dekati tanda kuning"
-                    : house.ownerId
-                      ? "Rumah warga · Belum ada warung"
-                      : "Rumah kosong · Belum ada penghuni"}
-      </Text>
+      {!house.ownerId && !house.mine && !enclosedTeras ? (
+        <Text position={[0, 2.73, 7.69]} fontSize={0.29} maxWidth={3.25} color="#fff1cf">
+          {`${house.number} · ${title}`}
+        </Text>
+      ) : (
+        <>
+          <Text
+            position={[0, enclosedTeras ? WARUNG_SIGN.titleY : 3.76, 7.61]}
+            fontSize={0.46}
+            maxWidth={enclosedTeras ? 7.8 : 9.5}
+            color={enclosedTeras ? "#35543e" : "#fff8e6"}
+            outlineWidth={enclosedTeras ? 0 : 0.012}
+            outlineColor="#17281f"
+            textAlign="center"
+          >
+            {`${house.number} · ${title}`}
+          </Text>
+          <Text
+            position={[0, enclosedTeras ? WARUNG_SIGN.detailY : 3.25, 7.61]}
+            fontSize={enclosedTeras ? 0.23 : 0.27}
+            maxWidth={enclosedTeras ? 7.8 : 9.5}
+            color={enclosedTeras ? "#70543d" : "#ffde89"}
+            outlineWidth={enclosedTeras ? 0 : 0.008}
+            outlineColor="#17281f"
+            textAlign="center"
+          >
+            {house.warung?.lot != null
+              ? `Pindah ke kota · Toko #${house.warung!.lot! + 1} · Dekati tanda kuning`
+              : house.inactive
+                ? "Toko tidak aktif · Belum bisa dikunjungi"
+                : house.warung?.damage?.status === "damaged"
+                  ? `RUSAK · Akibat ${house.warung.damage.name} · Renovasi dulu`
+                  : house.warung?.renovation
+                    ? `${house.warung.damage?.status === "repairing" ? "Perbaikan warung" : `Renovasi jadi ${house.warung.renovation.levelName}`} · Pintu di tanda kuning`
+                    : house.warung
+                      ? `${house.warung.levelName} · ${house.warung.open ? "Buka" : "Tutup saat ini"} · Pintu di tanda kuning`
+                      : house.mine
+                        ? "Belum buka warung · Dekati tanda kuning"
+                        : house.ownerId
+                          ? "Rumah warga · Belum ada warung"
+                          : "Rumah kosong · Belum ada penghuni"}
+          </Text>
+        </>
+      )}
       {house.mbahSign && <MbahSign text={house.mbahSign} />}
       {house.party && <PartyDecor />}
       {house.mine && house.warung && house.warung.lot == null && <ShopStaff where="porch" />}

@@ -112,6 +112,40 @@ export function circuitSurface() {
 }
 
 // Render the same heights that Rapier uses. The far hills only need every fourth sample.
+/** Share the full grid's vertex buffers and normals. Only the index ranges are tiled.
+ * Physics keeps the original continuous grid, including every cell at tile boundaries. */
+export function terrainTiles(grid: T.PlaneGeometry) {
+  const { widthSegments: cols, heightSegments: rows } = grid.parameters;
+  const vertices = grid.getAttribute("position");
+  const source = grid.index!.array;
+  const tiles: T.BufferGeometry[] = [];
+  const point = new T.Vector3();
+  const size = 80;
+  for (let z = 0; z < rows; z += size) {
+    for (let x = 0; x < cols; x += size) {
+      const width = Math.min(size, cols - x),
+        height = Math.min(size, rows - z);
+      const indices = new Uint32Array(width * height * 6);
+      const bounds = new T.Box3();
+      for (let j = 0; j <= height; j++) {
+        const first = ((z + j) * cols + x) * 6;
+        if (j < height) indices.set(source.subarray(first, first + width * 6), j * width * 6);
+        const row = (z + j) * (cols + 1) + x;
+        for (let i = 0; i <= width; i++)
+          bounds.expandByPoint(point.fromBufferAttribute(vertices, row + i));
+      }
+      const tile = new T.BufferGeometry();
+      for (const [key, attribute] of Object.entries(grid.attributes))
+        tile.setAttribute(key, attribute);
+      tile.setIndex(new T.BufferAttribute(indices, 1));
+      tile.boundingBox = bounds;
+      tile.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+      tiles.push(tile);
+    }
+  }
+  return tiles;
+}
+
 export function landscape(data: Int16Array) {
   const { west, north, step, cols, rows } = GRID;
   const axis = (start: number, count: number, lo: number, hi: number) =>

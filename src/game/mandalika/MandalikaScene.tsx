@@ -24,10 +24,11 @@ import { slabMaterial } from "../world/slab-material";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { Plang } from "../world/Plang";
 import { MANDALIKA_DOCK, MX, MZ, PIER_X, SEA_Y, GRID, PIT_WORKSHOP, setCoastalGrid } from "./model";
+import { pitShutters } from "./pit-shutters";
 import { RaceMarkers } from "./RaceMarkers";
 import { CarMeet } from "./CarMeet";
 import { meetBays } from "./racing";
-import { circuitSurface, landscape } from "./surfaces";
+import { circuitSurface, landscape, terrainTiles } from "./surfaces";
 
 const shore: [number, number, number, number] = [
   MX + GRID.west - 4,
@@ -103,6 +104,26 @@ for (let i = 0; i < 22; i++) {
     { p: [x - 0.22, 1.9, z + 0.06], s: [0.56, 0.09, 0.02], color: "#6ebdbb" },
     { p: [x - 0.08, 1.7, z + 0.06], s: [0.84, 0.065, 0.02], color: "#f0c458" },
   );
+  // Timing stations alternate with tyre service and stocked tool carts.
+  if (i % 2 === 0) {
+    for (let j = 0; j < 3; j++) {
+      poles.push(
+        { p: [x - MX + 1.44, 0.21 + j * 0.31, z - MZ], s: [0.85, 0.3, 0.85], color: "#202330" },
+        { p: [x - MX + 1.44, 0.28 + j * 0.31, z - MZ], s: [0.86, 0.04, 0.86], color },
+      );
+    }
+  } else {
+    for (let j = 0; j < 3; j++) {
+      brackets.push(
+        {
+          p: [x + 0.36 + j * 0.19, 1.31, z + 0.17],
+          s: [0.14, 0.26, 0.15],
+          color: j === 0 ? "#facd5d" : "#d6dad9",
+        },
+        { p: [x + 0.36 + j * 0.19, 1.47, z + 0.17], s: [0.07, 0.06, 0.1], color: "#242e39" },
+      );
+    }
+  }
   for (const y of [0.45, 0.68, 0.91])
     brackets.push({ p: [x, y, z + 0.35], s: [1.54, 0.05, 0.06], color: "#ddd7c6" });
   for (const dx of [-0.72, 0.72])
@@ -209,6 +230,7 @@ function Circuit() {
     return () => setCoastalGrid(undefined);
   }, [data]);
   const { g, trees, rocks, depthMap } = useMemo(() => landscape(data), [data]);
+  const tiles = useMemo(() => terrainTiles(g), [g]);
   const soil = useMemo(() => beachWash(naturalGroundMaterial(true), SEA_Y), []);
   const [asphalt, gravel] = useTexture([
     "/assets/mandalika/asphalt.webp",
@@ -224,11 +246,12 @@ function Circuit() {
     () => () => {
       road.dispose();
       walls.dispose();
+      for (const tile of tiles) tile.dispose();
       g.dispose();
       soil.dispose();
       depthMap.dispose();
     },
-    [road, walls, g, soil, depthMap],
+    [road, walls, g, soil, depthMap, tiles],
   );
   return (
     <>
@@ -242,7 +265,9 @@ function Circuit() {
       <Trees spots={trees} />
       <group position={[MX, 0, MZ]}>
         <OutdoorBatch geometry={stone} items={rocks} shadows={false} />
-        <mesh geometry={g} material={soil} receiveShadow />
+        {tiles.map((tile) => (
+          <mesh key={tile.uuid} geometry={tile} material={soil} receiveShadow dispose={null} />
+        ))}
         <mesh geometry={road} receiveShadow>
           <meshStandardMaterial
             map={asphalt!}
@@ -296,9 +321,20 @@ function Circuit() {
 }
 
 function Paddock() {
+  const shutters = useMemo(() => pitShutters(pitColors), []);
+  useEffect(
+    () => () => {
+      shutters.geometry.dispose();
+      shutters.map.dispose();
+    },
+    [shutters],
+  );
   return (
     <group position={[MX, 0, MZ]}>
       <Model url="/assets/mandalika/paddock.glb" groundAlign={false} />
+      <mesh geometry={shutters.geometry} receiveShadow>
+        <meshStandardMaterial map={shutters.map} roughness={0.8} />
+      </mesh>
       <OutdoorBatch items={pier} />
       <OutdoorBatch items={poles} shape="round" />
       {flags.map((x) => (

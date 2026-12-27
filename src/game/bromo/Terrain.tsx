@@ -23,6 +23,7 @@ import { sandWetness } from "./sand-weather";
 import { stone } from "./track";
 import { spot, stops, type StopName } from "./track";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
+import { FAST_TABLET, LOW_QUALITY } from "../engine/quality";
 
 function ground(
   x0: number,
@@ -474,7 +475,7 @@ export function Terrain() {
   useEffect(() => () => far.geometry.dispose(), [far]);
   useEffect(() => () => roads.forEach((g) => g.dispose()), [roads]);
   // At Penanjakan the entire road network fits in the frustum. Drop distant decals
-  // on low quality using the same 500 m cells as the terrain. Keep the full skyline.
+  // on mobile using the same 500 m cells as the terrain. Keep the full skyline.
 
   const tiles = [];
   for (let i = x - 500; i <= x + 500; i += 500)
@@ -493,7 +494,7 @@ export function Terrain() {
       </mesh>
       {tiles}
       {roads.map((geometry, i) => {
-        if (mobile) {
+        if (mobile || LOW_QUALITY || FAST_TABLET) {
           if (!geometry.boundingSphere) geometry.computeBoundingSphere();
           const { center, radius } = geometry.boundingSphere!;
           const reach = geometry.userData["sand"] ? 1600 : 3200;

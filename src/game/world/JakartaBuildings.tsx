@@ -127,6 +127,28 @@ facade.onBeforeCompile = (shader) => {
           glazing += vec3(1.,.72,.41)*pendant;
           glazing = mix(glazing,vec3(.48,.68,.7),.55*band);
         }
+        // Keep narrow shop walls in the existing shell draw. Fade fine trim before it aliases.
+        if (tower < .5 && vBuilding.w <= 19. && vBuilding.x >= 0. && aa.x < .055) {
+          vec2 cell = fract(vBays);
+          float detail = 1. - smoothstep(.016, .055, max(aa.x, aa.y));
+          float jamb = min(reveal.x, reveal.y);
+          float rimMask = smoothstep(-.055,-.035,jamb) * (1. - smoothstep(-.01,.012,jamb));
+          float sill = smoothstep(.103,.119,cell.y) * (1.-smoothstep(.166,.18,cell.y))
+                     * smoothstep(.078,.1,edge.x);
+          float shadow = smoothstep(.055,.115,cell.y) * (1.-step(.116,cell.y)) * step(.11,edge.x);
+          vec3 trim = mix(vec3(.12,.15,.16),vec3(.35,.28,.20),step(.57,seed));
+          diffuseColor.rgb = mix(diffuseColor.rgb, trim, rimMask * detail);
+          diffuseColor.rgb *= 1. + (.36*sill - .38*shadow) * detail;
+          float split = abs(cell.x - mix(.5,.39,step(.65,seed)));
+          float mullion = 1. - smoothstep(.009,.019+aa.x,split);
+          float rail = (1.-smoothstep(.01,.02+aa.y,abs(cell.y-.673))) * step(.32,seed);
+          float curtain = (1.-smoothstep(.21,.26+.08*bay,edge.x)) * step(.41,bay);
+          float shade = (1.-smoothstep(.53,.56,cell.y)) * (1.-step(.16,bay));
+          float bars = max(mullion,rail);
+          glazing = mix(glazing,vec3(.28,.24,.19),detail*(.66*curtain+.28*shade));
+          glazing = mix(glazing,trim*.42,bars*detail);
+          lobbyShade = detail * max(.96*bars, max(.65*curtain,.55*shade));
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, glazing, pane);
         diffuseColor.rgb *= mix(.68, 1., smoothstep(-4., 5., vBuilding.x));
       }`,

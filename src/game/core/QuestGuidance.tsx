@@ -251,6 +251,11 @@ export function QuestGuidance() {
     const dx = leg[0] - feet.current.position.x;
     const dz = leg[2] - feet.current.position.z;
     const distance = route ? route.distance : Math.hypot(dx, dz);
+    const atParcel =
+      !route &&
+      (delivery?.handover || delivery?.take) &&
+      Math.hypot(livePosition.x - position[0], livePosition.z - position[2]) <= HANDOVER_RADIUS;
+    feet.current.visible = !atParcel;
     feet.current.children[0]!.visible = !route && !inWater;
     if (route) arrow.current.rotation.y = 0;
     directionVisible.current = guidanceDirectionVisible(distance, directionVisible.current);
@@ -315,7 +320,7 @@ export function QuestGuidance() {
     halo.current.position.set(goal[0], guidanceGroundY(goal[1]), goal[2]);
     // Continuous sine pulse has no expanding-ring reset/pop.
     const breath = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.8);
-    halo.current.scale.setScalar(1 + breath * 0.025);
+    halo.current.scale.setScalar((atParcel ? 0.62 : 1) + breath * 0.025);
     const haloStrength = haloMaterial.current?.uniforms["strength"];
     if (haloStrength) haloStrength.value = 0.82 + breath * 0.05;
   });

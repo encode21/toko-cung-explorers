@@ -12,6 +12,7 @@ import { inBromo } from "@/game/bromo/model";
 import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert, usePolice } from "@/game/traffic/police";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
+import { useVehicleInput } from "@/game/vehicles/runtime";
 import { useState } from "react";
 import { ArrowUp, CornerUpLeft, CornerUpRight, Footprints, Undo2, X } from "lucide-react";
 import { useGame } from "@/state/game-store";
@@ -59,6 +60,7 @@ function convoyHint(ride: Convoy) {
 
 export function DrivingHud({ touch }: { touch: boolean }) {
   const modern = useModernHud();
+  const clockOnDash = useVehicleInput((s) => !!s.cabinVehicleId && s.cabinClock);
   const setSheet = useHud((s) => s.setSheet);
   const [x, y, z] = useGame((s) => s.playerPos);
   const pilot = useMountain((s) => s.flight?.pilot);
@@ -273,7 +275,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         </div>
       )}
       <UtilityBar />
-      {modern && <WeatherAndClock />}
+      {modern && <WeatherAndClock clockOnDash={clockOnDash} />}
       <HudActionMenu
         className="drive-actions"
         label="Menu berkendara"

@@ -13,6 +13,9 @@ Cari nama toko di peta Jakarta, lalu pilih Petunjuk Jalan untuk menuju trotoar d
 
 - Game-New: Kamu bisa memilih target 30, 45 atau 60 FPS terpisah dari kualitas grafis.
 - Game-Fix: Resolusi di tablet dan detail objek jauh kini menyesuaikan beban permainan.
+- Game-Fix: Pemandangan di Pegunungan, Bromo dan Mandalika kini lebih ringan saat dijelajahi.
+
+Di tablet yang mendukung 60 FPS, game kini lebih cepat menyesuaikan ketajaman saat gerakan mulai tersendat. Jika kamu memilih grafis Tinggi, pengaturan cahaya tetap sama.
 
 Buka Pengaturan Game lalu pilih Tampilan game. Pilih Otomatis agar game menentukan target FPS sesuai perangkat, atau pilih 30 untuk menghemat baterai. Angka yang tercapai bisa berbeda tergantung kondisi perangkat dan keramaian di sekitar pemain.
 
@@ -21,6 +24,9 @@ Buka Pengaturan Game lalu pilih Tampilan game. Pilih Otomatis agar game menentuk
 - Game-Fix: Cahaya malam kini mengikuti permukaan jalan dan trotoar tanpa memotong tepi trotoar atau pintu lobi.
 - Game-Fix: Pola jendela ruko bertingkat dan permukaan di sambungan jalan tidak lagi saling menimpa.
 - Game-Fix: Sepatu kini berpijak di atas aspal dan trotoar kampung, serta meninggalkan jejak di atas salju.
+- Game-Fix: Jendela belakang ruko Jakarta kini lebih beragam dengan bingkai dan tirai.
+- Game-Fix: Papan rumah kosong di Kampung lebih kecil dan rumput tak lagi menembus hamparan salju.
+- Game-Fix: Nomor garasi pit Mandalika lebih mudah dibaca dan tiap tim punya perlengkapan yang berbeda.
 
 Saat berjalan di kampung, jejak kakimu juga terlihat di jalur bersalju menuju rumah. Jejak berhenti saat kamu turun ke aspal.
 
@@ -31,6 +37,10 @@ Saat berjalan di kampung, jejak kakimu juga terlihat di jalur bersalju menuju ru
 - Game-Fix: Kartu paket kini menyatu dengan petunjuk jalan dan tidak menutupi kontrol berkendara.
 - Game-Fix: Penanda mengikuti paket yang dipilih hingga ke pelanggan, termasuk di gang yang hanya bisa dilalui dengan berjalan kaki.
 - Game-Fix: Menu Jam & karyawan kini punya pintasan ke Admin & kurir dan menampilkan syarat level warung.
+- Game-Fix: Pelanggan mengangguk dan membawa pergi dus setelah menerimanya.
+- Game-Fix: Nisa kini tetap terlihat saat kamu mendekati warung dari kejauhan untuk menyetujui pengantaran.
+
+Kamu bisa langsung menuju alamat berikutnya tanpa menunggu pelanggan sampai di pintu.
 
 Mulai warung level 4, buka Warungku → Pesan antar → Admin & kurir untuk merekrut Nisa. Kamu juga bisa masuk lewat Operasional → Jam & karyawan. Ia memakai satu slot kurir. Biaya rekrut Rp15.000, gaji Rp5.000 per hari dan komisinya 20% dari ongkir saat ia mengantar.
 
@@ -44,6 +54,10 @@ Parkir di dekat pelanggan atau di mulut gang, turun lalu dekati belakang kendara
 
 - Game-New: Mak Lari Spider kini punya panel digital untuk kecepatan, gigi dan putaran mesin.
 - Game-Fix: Sepuluh mobil lain kini punya tampilan instrumen khas, dari jarum klasik hingga meter listrik.
+- Game-Fix: Angka kecepatan dan jam di HUD tak lagi muncul ganda saat terbaca di dasbor.
+- Game-Fix: Saat kamu memanggil Toyib Supri 1994, Mitos Eklips 1999 atau Minim Kuper S ke lokasimu, pintu pengemudi kini lebih tepat sejajar dengan karaktermu.
+
+Di layar sentuh, angka kecepatan kembali muncul di samping setir saat kamu menoleh atau memutar setir jauh. Saat jam terlihat di dasbor, ketuk ikon kalender di sebelah cuaca untuk melihat tanggal.
 
 Ketuk ikon kamera saat mengemudi atau tekan V untuk melihat dasbor. Di delapan mobil yang memiliki layar jam, tampilannya mengikuti waktu di dunia game.
 

@@ -7,6 +7,7 @@ import { BaseAvatarV2, type AvatarV2Props } from "@/game/avatar/BaseAvatarV2";
 import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import { NPC_AVATARS, npcExplorerLook } from "@/identity/characters";
 import { selectBudgetLow, useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { FAST_TABLET } from "@/game/engine/quality";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { arrivalPosition } from "@/state/game-store";
 import { lodCap, selectNear } from "./lod";
@@ -24,7 +25,10 @@ function step(now: number) {
     g.getWorldPosition(tmp);
     return { id, x: tmp.x, z: tmp.z };
   });
-  near = selectNear({ x: px, z: pz }, candidates, near, lodCap(useRenderBudget.getState().tier));
+  const { tier, sharp } = useRenderBudget.getState();
+  // Only the closest chibis need the full wardrobe rig in a tablet crowd.
+  const cap = FAST_TABLET ? Math.min(lodCap(tier), sharp ? 6 : 4) : lodCap(tier);
+  near = selectNear({ x: px, z: pz }, candidates, near, cap);
 }
 
 type Props = Pick<
