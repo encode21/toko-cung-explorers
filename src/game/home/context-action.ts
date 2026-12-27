@@ -4,7 +4,7 @@ import { useHud } from "@/state/hud-store";
 import { useProlog } from "@/game/prolog/store";
 import { usePulang } from "@/game/prolog/pulang/steps";
 import { useHomeDesign } from "./design-store";
-import { homeDistance, homeInteractions } from "./interaction-layout";
+import { deviceOn, deviceDistance, homeDistance, homeInteractions } from "./interaction-layout";
 import { togglePower, useHome } from "./store";
 
 const PROLOG_HOME_PRIORITY_STEPS = new Set(["window", "box", "sleep"]);
@@ -51,10 +51,11 @@ export function homeContextActions(): ContextAction[] {
       busy: false,
       execute: () => useHome.setState((s) => ({ tvOn: !s.tvOn })),
     });
-  for (const { id, device, position, label } of devices) {
-    const distance = homeDistance(pos, position, design.level);
+  for (const entry of devices) {
+    const { id, device, label } = entry;
+    const distance = deviceDistance(pos, entry, design.level);
     if (distance > 1.55) continue;
-    const on = home.powered.has(id);
+    const on = deviceOn(home.powered, id, entry.defaultOn);
     const title = device === "bedside" ? "Lampu " + label : label;
     actions.push({
       id: "home:power:" + device + ":" + id,

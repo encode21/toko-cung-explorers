@@ -294,7 +294,7 @@ function FishSale({ data, busy, submit }: PanelProps) {
               {filter ? "Tidak ada ikan di tier ini." : "Belum ada ikan untuk dijual."}
             </strong>
           )}
-          <p>Ikan favorit tetap di Tas.</p>
+          <p>Ikan favorit dan ikan di akuarium tidak ikut dijual.</p>
         </section>
         <div className="bayu-grid" ref={grid}>
           {rows.map((f) => (

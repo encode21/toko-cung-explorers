@@ -8,9 +8,12 @@ import { Partition } from "./Partition";
 import { HomeDoor } from "./HomeDoor";
 import { passageHeight } from "./opening-parts";
 import { HOME_ORIGIN } from "./model";
+import { AquariumFish } from "./AquariumFish";
+import { StandExhibit } from "./StandExhibit";
 import { DecorModel } from "./DecorModels";
 import { BuiltinColliders, HomeFurniture } from "./HomeFurniture";
 import { HomeAppliances, PoweredDetails } from "./HomeAppliances";
+import { deviceOn } from "./interaction-layout";
 import { useHome } from "./store";
 import { HomeScreen } from "./HomeScreen";
 import { placementWarning, useHomeDesign } from "./design-store";
@@ -147,7 +150,7 @@ const Piece = memo(function Piece({
   const [w, d, h] = footprint(p);
   const item = homeItem(p.itemId)!;
   const markHeight = p.tableId ? 0.012 : 0.065;
-  const powered = useHome((s) => !!item.device && s.powered.has(p.id));
+  const powered = useHome((s) => !!item.device && deviceOn(s.powered, p.id, !!item.stand));
   return (
     <group
       name={item.builtin ? item.label : "HomeItem-" + p.id}
@@ -169,7 +172,11 @@ const Piece = memo(function Piece({
               powered={powered}
               occupied={occupied}
             />
-            {powered && <PoweredDetails itemId={p.itemId} />}
+            {!!item.aquarium && !!p.catchIds?.length && (
+              <AquariumFish item={item} ids={p.catchIds} />
+            )}
+            {item.stand && p.vehicleId && <StandExhibit id={p.vehicleId} item={item} />}
+            {powered && !item.stand && <PoweredDetails itemId={p.itemId} />}
           </>
         )}
       </group>

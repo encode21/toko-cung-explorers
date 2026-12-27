@@ -42,11 +42,18 @@ function Handles({ item }: { item: Placement }) {
   const { level, floor, placements } = useHomeDesign();
   const view = editView(level, floor, frame);
   const [x, y] = view.center(item);
-  const vertical = item.pending
-    ? clamp(frame.height * 0.18, 52, 128)
-    : clamp(frame.height * 0.119, 44, 85);
-  const horizontal = Math.min(vertical * 1.35, Math.max(48, frame.width / 2 - 76));
-  const canStore = !homeItem(item.itemId)?.builtin && placements.some((p) => p.id === item.id);
+  const model = homeItem(item.itemId);
+  // Keep the rotation controls clear of the fish in the long glass pane.
+  const vertical = model?.aquarium
+    ? clamp(frame.height * 0.26, 48, Math.min(210, frame.height / 2 - 78))
+    : item.pending
+      ? clamp(frame.height * 0.18, 52, 128)
+      : clamp(frame.height * 0.119, 44, 85);
+  const horizontal = Math.min(
+    model?.aquarium ? frame.width * 0.36 : vertical * 1.35,
+    Math.max(48, frame.width / 2 - 76),
+  );
+  const canStore = !model?.builtin && placements.some((p) => p.id === item.id);
   const closeToEdge =
     x < frame.left || x > frame.left + frame.width || y < frame.top || y > frame.top + frame.height;
   // Leave the whole new wall tappable. The side camera button still finds the piece.

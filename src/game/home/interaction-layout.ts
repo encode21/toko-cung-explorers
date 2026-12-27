@@ -1,6 +1,7 @@
 import { PLAYER_VISUAL_DROP } from "../world/street-props.ts";
 import {
   BUILTINS,
+  footprint,
   floorArea,
   homeAccess,
   homeItem,
@@ -40,6 +41,11 @@ export function placementPose(p: Placement, level: number) {
     access: homeAccess(p).map<Point>(([ax, az]) => [HOME_ORIGIN[0] + ax, y, HOME_ORIGIN[2] + az]),
   };
 }
+/** Existing switches start off. Lighted stands start on, so only a change is stored. */
+export function deviceOn(switches: ReadonlySet<string>, id: string, defaultOn = false) {
+  return switches.has(id) !== defaultOn;
+}
+
 /** Lamps behind one switch per room. Rooms without a lamp have no switch. */
 export function lightRooms({ placements, level }: Layout) {
   const lamps = placements.filter((p) => {
@@ -60,6 +66,20 @@ export function homeDistance(pos: readonly number[], [x, y, z]: Point, level: nu
   if (Math.abs(pos[1]! - y - PLAYER_VISUAL_DROP) >= 1.8) return Infinity;
   if (y > 0 && loftPathBlocked(level, pos[0]!, pos[2]!, x, z)) return Infinity;
   return Math.hypot(pos[0]! - x, pos[2]! - z);
+}
+
+/** Large stands are switched from any point along the outer edge, even after a quarter turn. */
+export function deviceDistance(
+  pos: readonly number[],
+  device: ReturnType<typeof homeInteractions>["devices"][number],
+  level: number,
+) {
+  if (!device.extent) return homeDistance(pos, device.position, level);
+  const [x, y, z] = device.position;
+  const [w, d] = device.extent;
+  const nearest = (v: number, center: number, size: number) =>
+    Math.max(center - size / 2, Math.min(v, center + size / 2));
+  return homeDistance(pos, [nearest(pos[0]!, x, w), y, nearest(pos[2]!, z, d)], level);
 }
 
 function roomSeats(layout: Layout, sofa: FurniturePose, computer: FurniturePose) {
@@ -91,6 +111,7 @@ function roomSeats(layout: Layout, sofa: FurniturePose, computer: FurniturePose)
 }
 
 function interactionLayout(layout: Layout) {
+  const normallyLit = new Set<string>();
   const bed = { ...furniturePose(layout, "bed"), label: "Kasur", dimensions: HOME_BED };
   const beds = [bed];
   for (const p of layout.placements) {
@@ -139,6 +160,7 @@ function interactionLayout(layout: Layout) {
     }),
     monitor,
     seats: roomSeats(layout, sofa, computer),
+    normallyLit,
     devices: layout.placements.flatMap((p) => {
       const item = homeItem(p.itemId);
       if (!item?.device) return [];
@@ -146,7 +168,18 @@ function interactionLayout(layout: Layout) {
       // Reach a high lamp at its front edge, even when it hangs over a cabinet.
       const position =
         p.wall && item.device === "lamp" ? pose.point(0, 0, item.size![1]! / 2) : pose.position;
-      return [{ id: p.id, device: item.device, label: item.label, position }];
+      if (item.stand) normallyLit.add(p.id);
+      const extent = item.stand ? footprint(p) : undefined;
+      return [
+        {
+          id: p.id,
+          device: item.device,
+          label: item.label,
+          position,
+          extent,
+          defaultOn: !!item.stand,
+        },
+      ];
     }),
     tv: tv.point(0, 0, 0.85),
     tvOnSofaFloor: clear,

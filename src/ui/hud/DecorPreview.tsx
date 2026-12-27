@@ -274,6 +274,46 @@ import urinoir from "@/assets/home-decor/urinoir.webp";
 import kloset from "@/assets/home-decor/kloset.webp";
 import basinkeramik from "@/assets/home-decor/basinkeramik.webp";
 import pantry from "@/assets/home-decor/pantry.webp";
+import etalasemobil04 from "@/assets/home-decor/etalasemobil04.webp";
+import etalasemobil05 from "@/assets/home-decor/etalasemobil05.webp";
+import etalasemotor01 from "@/assets/home-decor/etalasemotor01.webp";
+import etalasemobil01 from "@/assets/home-decor/etalasemobil01.webp";
+import etalasemobil02 from "@/assets/home-decor/etalasemobil02.webp";
+import etalasemotor02 from "@/assets/home-decor/etalasemotor02.webp";
+import etalasemotor03 from "@/assets/home-decor/etalasemotor03.webp";
+import etalasemobil03 from "@/assets/home-decor/etalasemobil03.webp";
+import esbekul from "@/assets/home-decor/esbekul.webp";
+import esbekum from "@/assets/home-decor/esbekum.webp";
+import esbekus from "@/assets/home-decor/esbekus.webp";
+import pohontuaxl from "@/assets/home-decor/pohontuaxl.webp";
+import pohontual from "@/assets/home-decor/pohontual.webp";
+import pohontuam from "@/assets/home-decor/pohontuam.webp";
+import pohontuas from "@/assets/home-decor/pohontuas.webp";
+import ufopersegi from "@/assets/home-decor/ufopersegi.webp";
+import ufobiru from "@/assets/home-decor/ufobiru.webp";
+import lautvalentine from "@/assets/home-decor/lautvalentine.webp";
+import lauthanoktinggi from "@/assets/home-decor/lauthanoktinggi.webp";
+import lauthanokbesar from "@/assets/home-decor/lauthanokbesar.webp";
+import lauthanokkecil from "@/assets/home-decor/lauthanokkecil.webp";
+import lautraksasa from "@/assets/home-decor/lautraksasa.webp";
+import lautbulat from "@/assets/home-decor/lautbulat.webp";
+import lautbesar from "@/assets/home-decor/lautbesar.webp";
+import lautkecil from "@/assets/home-decor/lautkecil.webp";
+import tankhitamxxl from "@/assets/home-decor/tankhitamxxl.webp";
+import tankkremxxl from "@/assets/home-decor/tankkremxxl.webp";
+import tankputihxxl from "@/assets/home-decor/tankputihxxl.webp";
+import tankhitamxl from "@/assets/home-decor/tankhitamxl.webp";
+import tankputihxl from "@/assets/home-decor/tankputihxl.webp";
+import tankkremxl from "@/assets/home-decor/tankkremxl.webp";
+import tankhitamm from "@/assets/home-decor/tankhitamm.webp";
+import tankhitaml from "@/assets/home-decor/tankhitaml.webp";
+import tankputihm from "@/assets/home-decor/tankputihm.webp";
+import tankkremm from "@/assets/home-decor/tankkremm.webp";
+import tankputihl from "@/assets/home-decor/tankputihl.webp";
+import tankkreml from "@/assets/home-decor/tankkreml.webp";
+import tankhitams from "@/assets/home-decor/tankhitams.webp";
+import tankputihs from "@/assets/home-decor/tankputihs.webp";
+import tankkrems from "@/assets/home-decor/tankkrems.webp";
 import petkasurbesar from "@/assets/home-decor/petkasurbesar.webp";
 import petkrem from "@/assets/home-decor/petkrem.webp";
 import petabu from "@/assets/home-decor/petabu.webp";
@@ -788,6 +828,46 @@ const previews: Readonly<Record<string, string>> = {
   pesisir,
   seruni,
   permata,
+  etalasemobil04,
+  etalasemobil05,
+  etalasemotor01,
+  etalasemobil01,
+  etalasemobil02,
+  etalasemotor02,
+  etalasemotor03,
+  etalasemobil03,
+  esbekul,
+  esbekum,
+  esbekus,
+  pohontuaxl,
+  pohontual,
+  pohontuam,
+  pohontuas,
+  ufopersegi,
+  ufobiru,
+  lautvalentine,
+  lauthanoktinggi,
+  lauthanokbesar,
+  lauthanokkecil,
+  lautraksasa,
+  lautbulat,
+  lautbesar,
+  lautkecil,
+  tankhitamxxl,
+  tankkremxxl,
+  tankputihxxl,
+  tankhitamxl,
+  tankputihxl,
+  tankkremxl,
+  tankhitamm,
+  tankhitaml,
+  tankputihm,
+  tankkremm,
+  tankputihl,
+  tankkreml,
+  tankhitams,
+  tankputihs,
+  tankkrems,
   petkasurbesar,
   petkrem,
   petabu,

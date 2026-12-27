@@ -7,12 +7,11 @@ import {
   type RapierRigidBody,
 } from "@react-three/rapier";
 import { Quaternion, Vector3 } from "three";
-import { reducedMotion } from "@/game/vehicles/visual";
+import { turntableStep } from "@/game/vehicles/visual";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "@/game/vehicles/definitions";
 import { STAND_HEIGHT } from "./gallery";
 
 const vertical = new Vector3(0, 1, 0);
-const rate = (2 * Math.PI) / 36;
 
 // The contact patch, vehicle and collision shape are all children of the same moving spindle.
 export function MotorTurntable({
@@ -36,10 +35,11 @@ export function MotorTurntable({
   const angle = useRef(yaw);
   const rotation = useMemo(() => new Quaternion(), []);
   const collision = model && VEHICLE_DEFINITIONS[model].collision;
-  const speed = x < 0 ? -rate : rate;
   useBeforePhysicsStep((world) => {
-    if (!body.current || reducedMotion()) return;
-    angle.current += speed * world.timestep;
+    if (!body.current) return;
+    const step = turntableStep(world.timestep);
+    if (!step) return;
+    angle.current += x < 0 ? -step : step;
     body.current.setNextKinematicRotation(rotation.setFromAxisAngle(vertical, angle.current));
   });
   return (

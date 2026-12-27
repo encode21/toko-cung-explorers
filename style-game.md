@@ -688,6 +688,9 @@ Lapak di Pasar memakai panel katalog Pasar dengan tab **Beli** dan **Jual** dari
 
 ### Atur rumah
 
+- Di **Etalase → Akuarium**, tunjukkan kapasitas tiap model pada kartu. Tombol **Isi ikan** atau **Atur ikan** di samping **Pasang** membuka pilihan tangkapan dari Tas. Tampilkan ukuran, warna tier, favorit, dan jumlah yang dipilih. Tandai ikan yang sudah menghuni akuarium lain. **Terapkan** memperbarui pratinjau sebelum pemain menyimpan.
+- Di **Etalase → Kendaraan**, tandai Mobil atau Motor pada kartu. Tombol pilih kendaraan di samping **Pasang** membuka koleksi yang sesuai. Pakai thumbnail Garasi dan tampilkan pilihan di atas alas sebelum menyimpan. Pemilik bisa mengosongkan etalase tanpa kehilangan kendaraan. Lampu etalase menyala sejak pratinjau dan mengikuti sakelar unit serta ruangan.
+
 - Di **Perabot → Ranjang**, tampilkan model dengan lingkaran tier dan harga uang seperti kursi. Gunakan tinggi permukaan kasur untuk pose tidur dan sisakan jalur bangun di kaki atau sisi ranjang. Pada ranjang bertingkat, karakter tidur di atas. Pertahankan kasur bawaan untuk prolog.
 
 - Pada tab Lantai dan Dinding di Toko Perabot dan Inventori, tampilkan subtab ruangan berikon tepat di atas kategori utama dengan gaya yang sama seperti subkategori perabot, hanya jika ada beberapa ruangan bawaan. Tandai ruangan aktif, arahkan kamera ke sana dan batasi pratinjau serta penerapan pada ruangan tersebut.

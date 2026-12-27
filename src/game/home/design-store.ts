@@ -1,5 +1,6 @@
 import { allFinishes, areas, finishOf, roomAt, withFinish, type RoomId } from "./finishes";
 import { create } from "zustand";
+import { loadJobs } from "../easyjobs/store";
 import { useProfile } from "@/identity/profile-store";
 import { publishKas } from "@/game/warung/publish-kas";
 import { useGame } from "@/state/game-store";
@@ -65,6 +66,7 @@ const initial: DesignState = {
   revision: 0,
   owned: {},
   prices: {},
+  displayFish: {},
   kas: { cash: null, savings: 0 },
   saved: STARTER_LAYOUT,
   history: [],
@@ -102,6 +104,7 @@ export function focusFinishRoom() {
     yaw: r.x < 0 ? -0.45 : 0.45,
     pitch: s.previewWall ? 0.22 : 0.65,
     zoom: 1.1,
+    standFocus: false,
   });
 }
 export function targetCurrentRoom() {
@@ -125,7 +128,13 @@ useProfile.subscribe((current, previous) => {
   set(initial);
 });
 
-function accept(data: HomeSnapshot) {
+function accept(data: HomeSnapshot, savedEdit = false) {
+  // Kiosks cache the sellable catches. Refresh only when occupancy changes.
+  if (savedEdit) {
+    const before = new Set(read().saved.placements.flatMap((p) => p.catchIds ?? []));
+    const after = data.placements.flatMap((p) => p.catchIds ?? []);
+    if (before.size !== after.length || after.some((id) => !before.has(id))) void loadJobs();
+  }
   const next = { ...layout(data), roomFinishes: allFinishes(data, data.level) };
   set({
     ...next,
@@ -136,6 +145,8 @@ function accept(data: HomeSnapshot) {
     level: data.level,
     revision: data.revision,
     prices: data.prices,
+    displayVehicles: data.displayVehicles ?? {},
+    displayFish: data.displayFish ?? {},
     owned: data.owned,
     kas: data.kas,
     saved: next,
@@ -189,7 +200,9 @@ export async function loadHomeDesign(level = read().level, timeoutMs?: number) {
   }
 }
 
-export function showGuestLayout(layout: Layout & { level: number }) {
+export function showGuestLayout(
+  layout: Layout & Pick<HomeSnapshot, "level" | "displayVehicles" | "displayFish">,
+) {
   generation++;
   set({ ...initial, ...layout, saved: layout, ready: true });
 }
@@ -622,11 +635,12 @@ export async function checkoutHomeCart(items: ReturnType<typeof quoteHomeCart>) 
     placements,
   });
   if (!data) return false;
-  accept(data);
+  accept(data, true);
   // A shop preview is not part of the confirmed layout or invoice.
   if (s.panel === "shop" && s.shopSelection && s.level === data.level) {
     set({
       shopSelection: s.shopSelection,
+      displayFish: { ...s.displayFish, ...data.displayFish },
       moving: s.moving,
       previewWall: s.previewWall,
       previewFloor: s.previewFloor,
@@ -654,7 +668,7 @@ export async function finishDesign() {
     if (draft.conflict || !draft.ready || homeCart(draft).count) return;
     const data = await submit({ action: "save", revision: draft.revision, ...layout(draft) });
     if (!data) return;
-    accept(data);
+    accept(data, true);
     useGame.getState().setToast("Tata letak rumah tersimpan.");
   }
   stopDesign();

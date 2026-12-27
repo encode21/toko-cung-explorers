@@ -2,6 +2,23 @@
 
 ## 27 Desember 2026
 
+### Akuarium di rumah
+
+- Game-New: Pilih dari 32 akuarium untuk memajang ikan tangkapanmu di rumah.
+
+Buka Atur rumah → Toko Perabot → Etalase → Akuarium. Angka di kartu menunjukkan kapasitasnya. Ketuk Isi ikan, pilih tangkapan dari Tas, lalu tekan Terapkan dan Pasang. Konfirmasi pembelian untuk menyimpan akuarium baru.
+
+Setiap ikan hanya bisa dipajang di satu akuarium. Ikan tetap ada di Tas dan tidak ikut terjual selama dipajang. Untuk mengeluarkannya, ketuk akuarium di Atur rumah, pilih Atur ikan, lalu batalkan pilihan ikan atau tekan Kosongkan. Tekan Terapkan, Pasang, lalu Selesai untuk menyimpan.
+
+### Etalase kendaraan di rumah
+
+- Game-New: Pajang koleksimu di lima etalase mobil dan tiga etalase motor.
+- Game-New: Kendaraan di etalase bundar berputar perlahan seperti di Cung Motor.
+
+Buka Atur rumah → Toko Perabot → Etalase → Kendaraan. Ketuk Pilih mobil atau Pilih motor, lalu Pasang. Kamu juga bisa memasang etalase kosong dan mengisinya nanti.
+
+Enam etalase punya lampu yang langsung menyala. Dekati tepi etalase untuk mematikan atau menyalakannya lagi.
+
 ### Toko pelanggan di Jakarta
 
 - Game-New: Hingga lima toko pelanggan unggulan bulan ini hadir sebagai ruko di Jakarta.

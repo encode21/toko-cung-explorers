@@ -37,6 +37,39 @@ function haloMap() {
 const halo = haloMap(),
   cone = beamShape();
 
+// Static white spotlights use the same fading geometry without an animation loop.
+export function DisplayBeams({ light }: { light: Fixture }) {
+  return (
+    <>
+      {light.glass.map(({ p: [x, y, z] }, index) => {
+        const wide = Math.abs(z) > 2;
+        const length = Math.hypot(x, z) * 0.8;
+        const radius = wide ? 0.55 : length * 0.22;
+        return (
+          <mesh
+            key={index}
+            name="DisplayBeam"
+            geometry={cone}
+            position={[x, y, z]}
+            rotation={[wide ? -0.64 : -0.32, Math.atan2(-x, -z), 0, "YXZ"]}
+            scale={[radius, radius, length]}
+          >
+            <meshBasicMaterial
+              color={light.tint}
+              vertexColors
+              transparent
+              opacity={0.23}
+              blending={AdditiveBlending}
+              toneMapped={false}
+              depthWrite={false}
+            />
+          </mesh>
+        );
+      })}
+    </>
+  );
+}
+
 function StageBeam({ beam: b }: { beam: Beam }) {
   const ray = useRef<Mesh>(null);
   const color = useRef<MeshBasicMaterial>(null);

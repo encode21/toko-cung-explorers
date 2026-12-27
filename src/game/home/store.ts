@@ -8,6 +8,7 @@ import { canLeaveHome, HOME_SPOTS, homeRoom, homeWorld, insideHomeBounds } from 
 import { useWarung } from "@/game/warung/store";
 import type { Layout } from "./design";
 import { showGuestLayout, loadHomeDesign, useHomeDesign, stopDesign } from "./design-store";
+import { deviceOn, homeInteractions } from "./interaction-layout";
 import { blockedByPlayer } from "./design";
 import { insideLoftWall } from "./loft-rooms";
 import { CITY_GANG_GATE, cityHalteArrival } from "@/game/gang/model";
@@ -51,8 +52,9 @@ useHome.subscribe((home, previous) => {
 export function setPower(ids: readonly string[], on: boolean) {
   const { guest, powered: current } = useHome.getState();
   const powered = new Set(current);
+  const defaults = homeInteractions(useHomeDesign.getState()).normallyLit;
   for (const id of ids)
-    if (on) powered.add(id);
+    if (on !== defaults.has(id)) powered.add(id);
     else powered.delete(id);
   useHome.setState({ powered });
   // Switching a friend's lamp stays a visit-only effect.
@@ -65,7 +67,8 @@ export function setPower(ids: readonly string[], on: boolean) {
 }
 
 export function togglePower(id: string) {
-  const on = !useHome.getState().powered.has(id);
+  const defaults = homeInteractions(useHomeDesign.getState()).normallyLit;
+  const on = !deviceOn(useHome.getState().powered, id, defaults.has(id));
   setPower([id], on);
   return on;
 }

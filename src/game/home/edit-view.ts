@@ -24,6 +24,7 @@ export const useEditView = create(() => ({
   yaw: 0.35,
   pitch: 0.57,
   zoom: 1,
+  standFocus: false,
   walkRun: false,
   walkX: 0,
   walkZ: 0,
@@ -49,6 +50,7 @@ export function focusRoom(level: number, floor: 0 | 1, player: readonly number[]
     pitch: 0.57,
     yaw: 0.35,
     zoom: 1,
+    standFocus: false,
     walkRun: false,
     walkX: 0,
     walkZ: 0,
@@ -58,15 +60,46 @@ export function focusRoom(level: number, floor: 0 | 1, player: readonly number[]
 export function focusItem(p: Placement) {
   const { yaw, width, height } = useEditView.getState();
   const [w, d, h] = footprint(p);
+  const item = homeItem(p.itemId);
+  const stand = item?.stand;
+  const tank = item?.aquarium ? item.size : undefined;
+  // Look through the long pane, including when placement turned the tank to fit.
+  const tankZoom =
+    tank &&
+    clamp(
+      6.7 /
+        (Math.max(
+          ((tank[0]! + tank[1]! * 0.34) * height) / (width * 0.83),
+          (h + tank[1]! * 0.18) / 0.71,
+        ) +
+          tank[1]! * 0.42),
+      0.65,
+      2.35,
+    );
   // Enlarge small shop previews while keeping the widest side visible beside the catalogue.
   const shopZoom = clamp(Math.min(2.35 / h, (4 * width) / (height * Math.hypot(w, d))), 1.1, 1.95);
   useEditView.setState({
     x: p.x,
     z: p.z,
-    y: (p.height ?? 0) + h * 0.5,
-    yaw: p.tableId ? (p.rotation * Math.PI) / 2 + 0.29 : p.wall ? (p.rotation * Math.PI) / 2 : yaw,
-    pitch: p.wall ? 0.16 : 0.51,
-    zoom: p.pending ? shopZoom : p.wall ? 1.32 : 1.13,
+    y: (p.height ?? 0) + (stand && w === d ? 0.62 : h * 0.5),
+    yaw: tank
+      ? (p.rotation * Math.PI) / 2 + 0.43
+      : p.tableId
+        ? (p.rotation * Math.PI) / 2 + 0.29
+        : p.wall
+          ? (p.rotation * Math.PI) / 2
+          : yaw,
+    pitch: p.wall ? 0.16 : tank ? 0.245 : stand && w !== d ? 0.32 : 0.51,
+    standFocus: !!stand || !!tank,
+    zoom:
+      tankZoom ??
+      (stand
+        ? clamp(Math.min(4.1, (4.2 * width) / height) / Math.max(w, d), 0.65, 1.2)
+        : p.pending
+          ? shopZoom
+          : p.wall
+            ? 1.32
+            : 1.13),
   });
 }
 
@@ -133,6 +166,12 @@ export function editView(level: number, floor: 0 | 1, v: Frame = useEditView.get
     const limit = partitionDistance(boom);
     if (limit < aim.distanceTo(eye) + 0.12 && limit > 0.01)
       boom.at(Math.max(0.01, limit - 0.12), eye);
+  }
+  // Walls shorten the camera boom. Widen the view for large stands without
+  // moving the eye outside the room or changing the player's chosen direction.
+  if (v.standFocus) {
+    camera.zoom = clamp(eye.distanceTo(aim) / distance, 0.68, 1);
+    camera.updateProjectionMatrix();
   }
   camera.lookAt(aim);
   camera.updateMatrixWorld();

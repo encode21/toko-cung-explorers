@@ -10,6 +10,9 @@ import {
   Fence,
   Bubbles,
   Armchair,
+  GalleryHorizontal,
+  CarFront,
+  Fish,
   Bath,
   BedDouble,
   Box,
@@ -106,6 +109,7 @@ const categories = [
   ["decor", "Dekorasi", Sparkles],
   ["electronics", "Elektronik", Tv],
   ["diy", "DIY", Hammer],
+  ["showcase", "Etalase", GalleryHorizontal],
   ["pet", "Perabot Pet", PawPrint],
   ["wall", "Dinding", PaintRoller],
   ["floor", "Lantai", Grid2X2],
@@ -124,6 +128,10 @@ const sections = [
   ["plants", "Tanaman", Flower2],
   ["openings", "Pintu/Jendela", DoorOpen],
   ["partitions", "Partisi", PanelsLeftRight],
+] as const;
+const showcaseSections = [
+  ["vehicles", "Kendaraan", CarFront],
+  ["aquariums", "Akuarium", Fish],
 ] as const;
 const petSections = [
   ["petBeds", "Ranjang Pet", BedSingle],
@@ -244,15 +252,21 @@ export function HomeCatalog() {
         (category === "electronics" &&
           (i.id === "lamp" ||
             i.device === "stereo" ||
-            (i.device === "lamp" && i.section !== "lighting" && i.section !== "plants")))) &&
+            (i.device === "lamp" &&
+              !i.stand &&
+              i.section !== "lighting" &&
+              i.section !== "plants")))) &&
       (shop ? !i.builtin : s.owned[i.id]),
   );
   const choices =
-    category === "pet"
-      ? petSections
-      : sections.filter(
-          ([id]) => id === "all" || group.some((i) => i.category === category && i.section === id),
-        );
+    category === "showcase"
+      ? showcaseSections
+      : category === "pet"
+        ? petSections
+        : sections.filter(
+            ([id]) =>
+              id === "all" || group.some((i) => i.category === category && i.section === id),
+          );
   const subgroup = choices.find(([id]) => id === section) ?? choices[0]!;
   const heading =
     subgroup[0] === "all" ? categories.find(([id]) => id === category)![1] : subgroup[1];
@@ -418,6 +432,10 @@ export function HomeCatalog() {
               >
                 <span className="house-sample">
                   <Product item={i} />
+                  {i.stand && (
+                    <span className="house-mount-tag">{i.stand === "car" ? "Mobil" : "Motor"}</span>
+                  )}
+                  {i.aquarium && <span className="house-mount-tag">{i.aquarium} ikan</span>}
                   {i.penSize && <span className="house-mount-tag">{i.penSize}</span>}
                   {(electronics ||
                     i.category === "diy" ||
@@ -495,7 +513,7 @@ export function HomeCatalog() {
           })}
         </nav>
       )}
-      {choices.length > 1 && (
+      {(choices.length > 1 || category === "showcase") && (
         <nav className="house-groups" aria-label="Jenis perabot">
           {choices.map(([id, name, Icon]) => (
             <button

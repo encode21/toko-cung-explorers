@@ -27,6 +27,11 @@ export function rideVisual(p: RidePose, time: number, bike: boolean, steer = 0, 
         : -steer * Math.min(0.046, p.speed ** 2 * 0.00042),
   };
 }
+/** Cung Motor and round home displays complete one revolution in 36 seconds. */
+export function turntableStep(seconds: number) {
+  return reducedMotion() ? 0 : (seconds * 2 * Math.PI) / 36;
+}
+
 export function reducedMotion() {
   return (
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches

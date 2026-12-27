@@ -105,6 +105,10 @@ Bak kayu, bak panjang, dan box memakai `stockColor` untuk mengenali varian. Cat 
 
 ### Garasi, model dan pintu
 
+- **Etalase → Kendaraan** di Atur rumah memajang mobil pribadi, motor utama (`motor`) dan motor showroom (`cung-eclipse`). Bedakan dari mobil `cung-eclipse-gsx`. Pilihan tidak mengubah lokasi panggil, petak Garasi atau kapasitasnya. Satu ID hanya bisa dipajang sekali di rumah. Etalase kosong boleh disimpan.
+- **Etalase Mobil 01** dan **Etalase Motor 01** memutar kendaraan dan bayangannya sekali tiap 36 detik, mengikuti Cung Motor dan preferensi pengurangan gerakan. Alas dan lampu tetap diam. Batasi setengah diagonal kendaraan sampai 16 cm sebelum pusat lampu sorot. Sakelar lampu tidak memengaruhi putaran.
+- Simpan hanya `vehicleId` pada penempatan di tata letak. Server memeriksa jenis dan kepemilikan, lalu mengirim `displayVehicles` untuk kendaraan yang dipajang saja. Pengunjung melihat cat dan setelan pemilik melalui [StandExhibit](../src/game/home/StandExhibit.tsx). Gunakan model Garasi, sesuaikan skala pajangan dengan alas, dan hindari mesin atau pengemudi aktif. Rilis dukungan API sebelum klien.
+
 - Garasi di ponsel tersedia di semua level. Di Kampung, garasi rumah mengikuti level warung pemilik, termasuk saat usaha pindah ke kota. Level 1–2 tanpa garasi fisik. [Ruang bengkel](../src/game/garasi/GarageScene.tsx) memuat 2 kendaraan pada level 3, 4 pada level 4 dan 6 pada level 5. Batas hanya berlaku untuk pajangan. Halaman depan tetap kosong saat armada pengantaran menganggur.
 - Di **Kendaraanku**, pilih **Semua tier** untuk menyaring kartu. Sport modern, JDM klasik dan Hypercar mengikuti `motorZone` pada podium Cung Motor. Mobil lantai satu masuk Mobil biasa. Motor dan Niaga dipisah. Kendaraan yang belum dikenali tetap muncul di Lainnya. Filter tidak mengubah kelas performa, NOS atau kepemilikan. Gulir kartu ke bawah dengan jari atau roda mouse. Jika ada lebih dari enam kendaraan, gunakan kaca pembesar untuk mencari nama dalam tier aktif. Ketuk kartu untuk mengganti pilihan. Menghapus pencarian menampilkan kembali kartu aktif. Tombol **+** tetap di kanan atas koleksi.
 - Di Garasi, Koleksi, Cung Motor, Ojek, Bengkel dan Balap, gunakan [thumbnail kendaraan](../src/ui/hud/VehicleThumbnail.tsx) dengan warna dan setelan terakhir yang dikonfirmasi server. Warna motor mengikuti cat aktif. Di Car Meet tampilkan setelan saat peserta mendaftar. Pilihan sementara di Bengkel hanya mengubah pratinjau 3D.
@@ -328,6 +332,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **27 Desember 2026** — [Etalase rumah](../src/game/home/StandExhibit.tsx) dan [podium showroom](../src/game/showroom/MotorTurntable.tsx) memakai laju putar yang sama. Uji [durasi, jenis podium dan jarak lampu](../tests/home-stands.test.mjs). ID, posisi tersimpan, kecepatan berkendara dan server tetap.
+
+- **27 Desember 2026** — Tambah etalase kendaraan untuk rumah. Periksa [jenis, ukuran, biaya dan jangkauan sakelar](../tests/home-stands.test.mjs), [lampu per ruangan](../tests/home-power.test.mjs) serta akses pemilik dan tamu di `WorldHomeTest`. Pertahankan ID, setelan dan performa berkendara.
 
 - **27 Desember 2026** — Samakan posisi pintu pengemudi saat mobil dipanggil ke pemain. Nilai Z lokal di `WorldVehicles::DRIVER_DOORS` mengikuti `seats[0].door[2]` di klien untuk `cung-supra` (−0,026 m), `cung-eclipse-gsx` (−0,045 m) dan `cung-mini` (−0,085 m). Jalankan `WORLD_QA_BACKEND=../toko-cung node --import tsx --test tests/vehicle-summon.test.mjs` dan uji arah panggil di `WorldMobilityTest`.
 

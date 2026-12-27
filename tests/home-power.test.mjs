@@ -72,3 +72,30 @@ test("each room switch covers only the lamps in that room and is remembered", ()
   setPower(rooms[3].lamps, false);
   assert.deepEqual(lit(), ["fan"]);
 });
+
+test("a lit stand and an ordinary lamp follow one room switch despite opposite defaults", async () => {
+  const { useHomeDesign } = await import("../src/game/home/design-store.ts");
+  const { deviceOn, homeInteractions } = await import("../src/game/home/interaction-layout.ts");
+  saved.clear();
+  enterHome(null, friend);
+  const placements = ["etalasemotor01", "lamp"].map((itemId, x) => ({
+    id: itemId,
+    itemId,
+    x: x * 3,
+    z: 0,
+    rotation: 0,
+    floor: 0,
+  }));
+  useHomeDesign.setState({ placements });
+  const devices = homeInteractions(useHomeDesign.getState()).devices;
+  const status = () => devices.map((d) => deviceOn(useHome.getState().powered, d.id, d.defaultOn));
+  const ids = devices.map((d) => d.id);
+  assert.deepEqual(status(), [true, false]);
+  setPower(ids, true);
+  assert.deepEqual(status(), [true, true]);
+  setPower(ids, false);
+  assert.deepEqual(status(), [false, false]);
+  assert.equal(togglePower("etalasemotor01"), true);
+  assert.deepEqual(status(), [true, false]);
+  assert.equal(saved.has("tokocung-home-power"), false);
+});

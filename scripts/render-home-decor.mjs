@@ -29,6 +29,8 @@ const { outputFiles } = await build({
             const group = scene.getObjectByName(id);
             group.visible = true;
             if (rug) camera.position.set(1.8, 10, 5.4);
+            else if (section === "aquariums") camera.position.set(4.2, 2.8, 8);
+            else if (section === "vehicles") camera.position.set(7.2, h < 2.7 && id !== "etalasemotor03" ? 6.7 : 4.3, 5);
             else if (section === "petPens") camera.position.set(4, 7.4, 8);
             else if (section === "petBeds" || section === "petTubs") camera.position.set(3.8, 5.2, 8);
             else if (mount === "wall" && d < 0.35) camera.position.set(2.1, 1.6, 8);
@@ -86,8 +88,8 @@ const { outputFiles } = await build({
           <hemisphereLight args={["#fff8e6","#d5c6c2",1.55]} />
           <directionalLight color="#fff7e7" position={[-3,5,4]} intensity={2.45} />
           <directionalLight color="#dfeaff" position={[2,3,-5]} intensity={1.5} />
-          {furniture.map(({id, builtin}) => <group key={id} name={id} visible={false}>
-            {builtin ? <HomeFurniture itemId={id}/> : <DecorModel itemId={id}/>}
+          {furniture.map(({id, builtin, stand}) => <group key={id} name={id} visible={false}>
+            {builtin ? <HomeFurniture itemId={id}/> : <DecorModel itemId={id} powered={!!stand}/>}
           </group>)}
         </>;
       }

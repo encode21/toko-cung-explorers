@@ -62,6 +62,7 @@ export interface FishCatch {
 export interface BagFish extends FishCatch {
   id: string;
   favorite: boolean;
+  inAquarium?: boolean;
   caughtAt: number;
   proof: string;
 }

@@ -243,8 +243,10 @@ function PasarCatalog({
                   }
                   text={
                     fishCount
-                      ? "Total " + rupiah(fishValue) + ". Ikan favorit tetap di tas."
-                      : "Ikan favorit tetap di tas. Lepas tanda bintang untuk menjualnya."
+                      ? "Total " +
+                        rupiah(fishValue) +
+                        ". Ikan favorit dan ikan di akuarium tetap di tas."
+                      : "Ikan favorit dan ikan di akuarium tidak ikut dijual."
                   }
                 />
                 {fishCount > 0 && (

@@ -7,7 +7,8 @@ import { audioBus } from "@/game/audio/audio-manager";
 import { ensureAudioContext } from "@/game/audio/audio-context";
 import { useHome } from "./store";
 import { useHomeDesign } from "./design-store";
-import { homeInteractions, placementPose } from "./interaction-layout";
+import { standModels } from "./stand-models";
+import { deviceOn, homeInteractions, placementPose } from "./interaction-layout";
 import { ElectronicDisplay } from "./ElectronicDisplay";
 import { kitchenAppliances } from "./kitchen-appliances";
 import { electronicParts } from "./electronic-parts";
@@ -118,7 +119,10 @@ export function PoweredDetails({ itemId }: { itemId: string }) {
 }
 
 // Keep at most two unshadowed lights on mobile. Every shade still glows.
-type Device = ReturnType<typeof homeInteractions>["devices"][number];
+type Device = Pick<
+  ReturnType<typeof homeInteractions>["devices"][number],
+  "id" | "device" | "position"
+>;
 function RoomLights({ lamps, display }: { lamps: Device[]; display: Placement[] }) {
   const lights = useRef<Array<PointLight | null>>([]);
   const moving = useHomeDesign((s) => (s.editing ? s.moving : null));
@@ -130,7 +134,7 @@ function RoomLights({ lamps, display }: { lamps: Device[]; display: Placement[] 
     if (moving) shown.set(moving.id, moving);
     return lamps.map(({ id, device, position }) => {
       const p = shown.get(id);
-      const fixture = p && lampFixtures[p.itemId];
+      const fixture = p && (standModels[p.itemId]?.light ?? lampFixtures[p.itemId]);
       const [x, y, z] = fixture?.source ?? [0, device === "lamp" ? 1.26 : 0.86, 0];
       const anchor = p ? placementPose(p, level).point(x, y + (p.height ?? 0), z) : position;
       return {
@@ -230,9 +234,14 @@ function ApplianceSound({ stereo }: { stereo: boolean }) {
 export const HomeAppliances = memo(function HomeAppliances({ display }: { display: Placement[] }) {
   const powered = useHome((s) => s.powered);
   const devices = useHomeDesign((s) => homeInteractions(s).devices);
-  if (!powered.size) return null;
-  const on = devices.filter((d) => powered.has(d.id));
-  const lamps = on.filter((d) => d.device === "lamp" || d.device === "bedside");
+  const on = devices.filter((d) => deviceOn(powered, d.id, d.defaultOn));
+  const lamps: Device[] = on.filter((d) => d.device === "lamp" || d.device === "bedside");
+  const preview = useHomeDesign((s) =>
+    s.moving && standModels[s.moving.itemId]?.light ? s.moving.id : null,
+  );
+  // The first preview is outside the committed layout. Share the room light budget while dragging it.
+  if (preview && !devices.some((d) => d.id === preview))
+    lamps.push({ id: preview, device: "lamp", position: HOME_ORIGIN });
   return (
     <>
       {!!lamps.length && <RoomLights lamps={lamps} display={display} />}

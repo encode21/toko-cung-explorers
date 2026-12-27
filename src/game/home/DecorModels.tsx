@@ -10,6 +10,8 @@ import { HomeWindow } from "./HomeWindow";
 import { homeItem } from "./design";
 import { FurnitureModel } from "./FurnitureModel";
 import { petModels } from "./pet-models";
+import { Aquarium } from "./Aquarium";
+import { Stand } from "./Stand";
 import { Bed } from "./Bed";
 import { bedModels } from "./bed-parts";
 import { Plant } from "./Plant";
@@ -62,6 +64,8 @@ export function DecorModel({
   if (item?.section === "partitions") return <Partition itemId={itemId} />;
   if (item?.section === "openings")
     return item.doorWidth ? <HomeDoor itemId={itemId} /> : <HomeWindow itemId={itemId} />;
+  if (item?.aquarium) return <Aquarium item={item} />;
+  if (item?.stand) return <Stand itemId={itemId} powered={powered} />;
   const pet = petModels[itemId];
   if (pet) return <FurnitureModel model={pet} />;
   const bed = bedModels[itemId];

@@ -1,0 +1,91 @@
+.game-panel.house-aquarium-dialog {
+  width: min(680px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+}
+.house-aquarium-count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  color: #126381;
+  background: #fff9ef;
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.house-dialog.house-aquarium-dialog .game-scroll {
+  padding: var(--game-pad);
+  touch-action: pan-y;
+}
+.house-aquarium-dialog [role="alert"] p {
+  margin-bottom: 8px;
+}
+.house-aquarium-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.house-aquarium-list button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 8px 3px;
+  color: #603b2a;
+  background: #fff9ef;
+  border: 2px solid #f1dfc9;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.25;
+  touch-action: pan-y;
+}
+.house-aquarium-list strong {
+  font-size: 13px;
+  font-weight: 900;
+}
+.house-aquarium-list .fish-disc {
+  width: clamp(60px, 19dvh, 86px);
+}
+.house-aquarium-list .lucide-star {
+  position: absolute;
+  top: 0;
+  left: -8px;
+  color: #b76910;
+  fill: #ffda55;
+}
+.house-aquarium-list .lucide-check {
+  position: absolute;
+  top: 0;
+  right: -8px;
+  background: #087da8;
+  color: white;
+  stroke-width: 3;
+  border: 2px solid white;
+  border-radius: 50%;
+  padding: 2px;
+}
+.house-aquarium-list button[aria-pressed="true"] {
+  background: #e9faff;
+  border-color: #159dc1;
+}
+.house-aquarium-list button:disabled .fish-disc {
+  opacity: 0.55;
+}
+.house-aquarium-list small {
+  font-size: 11px;
+  color: #935026;
+}
+@media (max-width: 730px) {
+  .house-workspace .house-move-buttons:has(.house-next-wall) .house-aquarium-button {
+    flex-direction: column;
+    padding-inline: 5px;
+    gap: 1px;
+  }
+  .house-move-buttons:has(.house-aquarium-button) .house-next-wall {
+    padding-inline: 4px;
+  }
+  .house-move-buttons:has(.house-aquarium-button):has(.house-next-wall) .house-primary svg {
+    display: none;
+  }
+}

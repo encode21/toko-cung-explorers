@@ -1,3 +1,5 @@
+import type { FishCatch } from "../fishing/model";
+import type { GarageVehicle } from "../garasi/collection";
 import type { Finishes } from "./finishes.ts";
 import type { KasSnapshot } from "../warung/publish-kas";
 import catalog from "./decor.json" with { type: "json" };
@@ -32,6 +34,10 @@ export type Placement = {
   floor: 0 | 1;
   /** Local shop preview or unpaid placement. Never part of the wire layout. */
   pending?: true;
+  /** Only an ownership ID goes on the wire. Appearance comes from the host's garage. */
+  vehicleId?: string;
+  /** Cast IDs only. The server resolves the host's unsold catches. */
+  catchIds?: string[];
   wall?: HomeWall;
   /** Placement ID of the supporting table, never a catalogue ID. */
   tableId?: string;
@@ -39,7 +45,10 @@ export type Placement = {
   height?: number;
 };
 export type Layout = Finishes & { placements: Placement[] };
+export type StandVehicle = Pick<GarageVehicle, "model" | "stockColor" | "color" | "tuning">;
 export type HomeSnapshot = Layout & {
+  displayVehicles?: Record<string, StandVehicle>;
+  displayFish?: Record<string, Omit<FishCatch, "proof">>;
   level: number;
   revision: number;
   owned: Record<string, number>;
@@ -681,7 +690,13 @@ export function suggestPlacement(
   // Search around the visible room target first, then cover even the farthest corner.
   const x0 = snap(target?.x ?? 0),
     z0 = snap(target?.z ?? center);
-  const rings = Math.ceil(2 * Math.max(w / 2 + Math.abs(x0), z0 - back, front - z0));
+  // A long glass case can fit across a narrow mezzanine. The starting room
+  // sometimes has only one clear snap position beside the door.
+  const display = item.category === "showcase";
+  const grid = display && level <= 2 ? 10 : 2;
+  const turns =
+    item.stand && item.size[0] !== item.size[1] ? [rotation, (rotation + 1) % 4] : [rotation];
+  const rings = Math.ceil(grid * Math.max(w / 2 + Math.abs(x0), z0 - back, front - z0));
   for (let r = 0; r <= rings; r++) {
     let best: Placement | null = null;
     let nearest = Infinity;
@@ -693,14 +708,16 @@ export function suggestPlacement(
         [-i, r],
       ] as [number, number][]) {
         if (dx * dx + dz * dz >= nearest) continue;
-        const x = snap(x0 + dx / 2),
-          z = snap(z0 + dz / 2);
+        const x = snap(x0 + dx / grid),
+          z = snap(z0 + dz / grid);
         if (Math.abs(x) > w / 2 || z < back || z > front) continue;
-        const p = { id: "preview", itemId, floor, x, z, rotation };
-        if (!placementIssue(p, level, placements, player)) {
+        for (const turn of turns) {
+          const p = { id: "preview", itemId, floor, x, z, rotation: turn };
+          if (placementIssue(p, level, placements, player)) continue;
           if (!r) return p;
           best = p;
           nearest = dx * dx + dz * dz;
+          break;
         }
       }
     }

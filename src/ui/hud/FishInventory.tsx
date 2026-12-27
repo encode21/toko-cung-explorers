@@ -122,7 +122,7 @@ export function FishInventory({
               <button
                 className="fish-open"
                 type="button"
-                aria-label={"Detail " + label(f)}
+                aria-label={"Detail " + label(f) + (f.inAquarium ? " · Di akuarium" : "")}
                 aria-haspopup="dialog"
                 onClick={() => {
                   setSelected(f.id);
@@ -133,6 +133,7 @@ export function FishInventory({
                 <strong>{name(f)}</strong>
                 <span className="fish-disc" data-tier={f.tier}>
                   <FishIcon id={f.fishId} />
+                  {f.inAquarium && <span className="fish-aquarium-tag">Akuarium</span>}
                 </span>
                 <small>{f.sizeCm.toFixed(1)} cm</small>
               </button>
@@ -203,9 +204,11 @@ export function FishInventory({
           </div>
           <p role={error ? "alert" : "status"}>
             {error ||
-              (current.favorite
-                ? "Ikan favorit tidak ikut dijual."
-                : "Tandai favorit agar ikan ini tidak ikut dijual.")}
+              (current.inAquarium
+                ? "Ikan ini tidak bisa dijual selama di akuarium."
+                : current.favorite
+                  ? "Ikan favorit tidak ikut dijual."
+                  : "Tandai favorit agar ikan ini tidak ikut dijual.")}
           </p>
           <div className="fish-detail-actions">
             <GameButton

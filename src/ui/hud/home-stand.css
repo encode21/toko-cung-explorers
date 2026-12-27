@@ -1,0 +1,62 @@
+.house-workspace .house-move-buttons .house-stand-button {
+  display: flex;
+  gap: 4px;
+  padding-inline: 10px;
+  background: #ffda76;
+  color: #633d22;
+  box-shadow:
+    inset 0 -3px #db912550,
+    var(--house-shadow);
+}
+.house-stand-dialog .game-scroll {
+  touch-action: pan-y;
+}
+.house-stand-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.house-stand-list button {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  border-radius: 16px;
+  border: 2px solid #f1dfc9;
+  background: #fff9ef;
+  color: #603b2a;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px;
+  touch-action: pan-y;
+}
+.house-stand-list button[aria-pressed="true"] {
+  background: #e9faff;
+  border-color: #159dc1;
+}
+.house-stand-list svg {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  color: white;
+  background: #159dc1;
+  border-radius: 50%;
+  padding: 3px;
+}
+.house-stand-list button:disabled img {
+  opacity: 0.55;
+}
+.house-stand-list img {
+  width: 100%;
+  height: clamp(52px, 16dvh, 84px);
+  object-fit: contain;
+}
+@media (max-width: 730px) {
+  .house-stand-button svg {
+    display: none;
+  }
+  .house-move-buttons:has(.house-stand-button) .house-primary {
+    padding-inline: 9px;
+  }
+}

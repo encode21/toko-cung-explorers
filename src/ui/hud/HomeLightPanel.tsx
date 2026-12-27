@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useHomeDesign } from "@/game/home/design-store";
 import { roomLabels } from "@/game/home/finishes";
-import { lightRooms } from "@/game/home/interaction-layout";
+import { lightRooms, deviceOn, homeInteractions } from "@/game/home/interaction-layout";
 import { setPower, useHome } from "@/game/home/store";
 import { useHud } from "@/state/hud-store";
 import { GameModal } from "@/ui/game-ui/GamePanel";
@@ -52,7 +52,9 @@ export function HomeLightShortcut() {
 export function HomeLightPanel({ onCloseAutoFocus }: { onCloseAutoFocus: (event: Event) => void }) {
   const inside = useHome((s) => s.inside && !s.guest);
   const powered = useHome((s) => s.powered);
-  const rooms = lightRooms(useHomeDesign());
+  const design = useHomeDesign();
+  const rooms = lightRooms(design);
+  const defaults = homeInteractions(design).normallyLit;
   useEffect(() => {
     if (!inside && useHud.getState().sheet === "home-lights") useHud.getState().setSheet(null);
   }, [inside]);
@@ -68,7 +70,7 @@ export function HomeLightPanel({ onCloseAutoFocus }: { onCloseAutoFocus: (event:
     >
       <div className="settings-card">
         {rooms.map(({ id, lamps }) => {
-          const on = lamps.filter((lamp) => powered.has(lamp)).length;
+          const on = lamps.filter((lamp) => deviceOn(powered, lamp, defaults.has(lamp))).length;
           const all = on === lamps.length;
           return (
             <SettingsSwitch

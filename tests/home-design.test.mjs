@@ -222,6 +222,7 @@ function setup(initial = {}) {
     "@/state/game-store": { useGame },
     "@/lib/id": { createId },
     "@/services/world/client": { worldRequest, WorldApiError },
+    "../easyjobs/store": { loadJobs: () => requests.push({ operation: "jobs" }) },
     "./design": design,
     "./finishes": finishes,
     "./edit-view": { useEditView },
@@ -393,6 +394,52 @@ test("wall previews stay in the cart on valid drags and only the final unowned f
   s.undoDesign();
   assert.equal(design.homeCart(s.read()).total, 220000);
   assert.equal(s.requests.length, 1);
+});
+
+test("aquarium checkout sends just cast IDs, restores guest fish and releases the catch on removal", async () => {
+  const s = setup();
+  await s.loadHomeDesign();
+  s.beginDesign();
+  s.openCatalog("shop");
+  const tank = homeItem("lautkecil");
+  s.previewItem(tank);
+  const displayFish = { catch1: { fishId: "koi", sizeCm: 47, tier: "Rare" } };
+  s.useHomeDesign.setState({ moving: { ...s.read().moving, catchIds: ["catch1"] }, displayFish });
+  assert.ok(s.commitPiece());
+  const quote = s.quoteHomeCart();
+  assert.equal(quote[0].expectedPrice, tank.price);
+  const { pending, ...piece } = s.read().placements.at(-1);
+  assert.ok(pending);
+  const purchased = {
+    ...s.data,
+    revision: 4,
+    placements: [...s.data.placements, piece],
+    owned: { ...s.data.owned, lautkecil: 1 },
+    displayFish,
+  };
+  s.responses.push(purchased);
+  assert.ok(await s.checkoutHomeCart(quote));
+  const order = s.requests[1];
+  assert.deepEqual(order.placements.at(-1).catchIds, ["catch1"]);
+  assert.equal("displayFish" in order, false);
+  assert.equal(s.requests[2].operation, "jobs");
+  assert.deepEqual(s.read().displayFish, displayFish);
+  const guest = setup();
+  guest.showGuestLayout({ ...STARTER_LAYOUT, level: 4, placements: purchased.placements, displayFish });
+  assert.deepEqual(guest.read().displayFish, displayFish);
+  guest.showGuestLayout({ ...STARTER_LAYOUT, level: 4 });
+  assert.equal(guest.read().displayFish.catch1, undefined);
+  s.selectPlacement(piece);
+  s.storePiece();
+  s.undoDesign();
+  assert.deepEqual(s.read().placements.at(-1).catchIds, ["catch1"]);
+  s.selectPlacement(piece);
+  s.storePiece();
+  s.responses.push({ ...s.data, revision: 5, owned: purchased.owned });
+  await s.finishDesign();
+  assert.equal(s.read().displayFish.catch1, undefined);
+  assert.equal(s.requests.at(-1).operation, "jobs");
+  assert.equal(s.requests.at(-2).placements.some((p) => p.catchIds), false);
 });
 
 test("checkout preserves the draft on failure, retries one receipt per line and saves clean positions", async () => {

@@ -28,6 +28,8 @@ import {
 import { focusItem, focusRoom, zoomTo, useEditView } from "@/game/home/edit-view";
 import { RoomInput, RoomJoystick } from "./HomeRoomInput";
 import { GameButton, GameIconButton, GameModal, useGamePanelLock } from "@/ui/game-ui/GamePanel";
+import { HomeAquariumPicker } from "./HomeAquariumPicker";
+import { HomeStandPicker } from "./HomeStandPicker";
 import { HomeCatalog, Product, Tier } from "./HomeCatalog";
 import { HomeCartButton, HomeOrder } from "./HomeCart";
 import { DecorPreview } from "./DecorPreview";
@@ -229,6 +231,12 @@ function EditControls() {
             >
               <X />
             </GameIconButton>
+            {moving && homeItem(moving.itemId)?.stand && (
+              <HomeStandPicker key={moving.id} moving={moving} />
+            )}
+            {moving && homeItem(moving.itemId)?.aquarium && (
+              <HomeAquariumPicker key={moving.id} moving={moving} />
+            )}
             {moving?.tableId && (
               <button
                 className="house-next-wall"
