@@ -23,6 +23,7 @@ import {
 import { CASHIER_APPROACH, SHELVES, type ShelfId } from "@/game/world/layout";
 import { BUILDING_LOTS } from "@/game/world/outdoor-layout";
 import { PLACES } from "@/game/world/places";
+import { useCustomerShops } from "@/game/world/customer-shops";
 import { debtorSpot, PICKUP_SPOT } from "@/game/warung/model";
 import { useWarung } from "@/game/warung/store";
 import { deliveryGuide } from "@/game/delivery/guide";
@@ -95,6 +96,7 @@ export type WaypointId =
   | "map-warehouse"
   | "map-cashier"
   | `map-place-${string}`
+  | `customer-shop-${string}`
   | `warung-debt-${number}`
   | "warung-thief"
   | "ojek-pickup"
@@ -298,6 +300,8 @@ export const MAP_DESTINATIONS: MapDestination[] = [
 ];
 
 export function mapDestination(id: string | null | undefined): MapDestination | undefined {
+  if (id?.startsWith("customer-shop-"))
+    return useCustomerShops.getState().shops.find((shop) => shop.id === id);
   if (id === "venue-nelayan")
     return {
       id,

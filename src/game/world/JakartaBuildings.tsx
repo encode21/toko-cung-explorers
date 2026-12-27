@@ -15,6 +15,15 @@ import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBat
 import { LampGlow } from "./RoadsideProps";
 import { snowTop } from "./snow";
 import { BuildingDetail } from "./BuildingDetail";
+import { worldRequest } from "@/services/world/client";
+import {
+  placeCustomerShops,
+  useCustomerShops,
+  type CustomerShop,
+  type Shopfront,
+} from "./customer-shops";
+import { CustomerShopfront } from "./CustomerShopfront";
+import type { Lamp } from "./roadside";
 
 // Lay out whole floors and window bays per wall. The ground floor is reserved for shopfronts.
 const lit = { value: 0 };
@@ -264,6 +273,7 @@ const spill: OutdoorPart[] = [];
 /** Tiled roofs: hipped on homes and detached shops, gabled on narrow shop units. */
 const hips: OutdoorPart[] = [];
 const gables: OutdoorPart[] = [];
+const shopfronts: Shopfront[] = [];
 const details = new Map<
   string,
   { x: number; z: number; parts: OutdoorPart[]; signs: OutdoorPart[]; names: OutdoorPart[] }
@@ -384,6 +394,7 @@ for (const b of JAKARTA_BLOCKS) {
       const bottom = terrace ? lower : 0;
       shells.push(box(c, GROUND_Y + (tall + bottom) / 2, roofV, uw, tall - bottom, roofD, wall));
       // A wide lot gets side panels instead of stretching a single door across the facade.
+      const partStart = parts.length;
       const glass = Math.min(uw, 10);
       if (uw > glass + 1) {
         for (const side of [-1, 1]) {
@@ -492,10 +503,19 @@ for (const b of JAKARTA_BLOCKS) {
           box(shelf + 0.26, 0.75, f + 0.51, 0.43, 0.21, 0.33, color),
         );
       }
-      signs.push(
-        box(c, 3.4, signFace, Math.min(uw * 0.84, 8), 0.92, 1, rowColors[slot]!),
-        box(c, 1.36, f + 0.115, glass * 0.9, 2.58, 1, rowColors[slot]!),
-      );
+      const sign = box(c, 3.4, signFace, Math.min(uw * 0.84, 8), 0.92, 1, rowColors[slot]!);
+      if (units === 1)
+        shopfronts.push({
+          block: b.id,
+          sign: [b.x + (f + 1.45) * sin, 3.4, b.z + (f + 1.45) * cos],
+          yaw: ry,
+          width: uw,
+          tile: key,
+          partStart,
+          partEnd: parts.length,
+          signStart: signs.length,
+        });
+      signs.push(sign, box(c, 1.36, f + 0.115, glass * 0.9, 2.58, 1, rowColors[slot]!));
       if (form === "tiled") {
         const tile = ROOF_TILES[pick % ROOF_TILES.length]!;
         if (units === 1) {
@@ -832,7 +852,51 @@ for (let i = 0; i < gable.attributes["position"]!.count; i++)
   if (gable.attributes["position"]!.getY(i) > 0) gable.attributes["position"]!.setX(i, 0);
 gable.computeVertexNormals();
 
-export function JakartaBuildings() {
+export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps: Lamp[] }) {
+  const shops = useCustomerShops((s) => s.shops);
+  useEffect(() => {
+    let active = true;
+    // Keep the pavement and the view of each sign clear from the street.
+    const fronts = shopfronts.filter(({ sign: [x, , z], yaw }) => {
+      const cx = x + Math.sin(yaw) * 3;
+      const cz = z + Math.cos(yaw) * 3;
+      return (
+        !trees.some(({ p }) => Math.abs(p[0] - cx) < 3.5 && Math.abs(p[2] - cz) < 3.5) &&
+        !lamps.some(({ base }) => Math.abs(base.x - cx) < 3 && Math.abs(base.z - cz) < 3)
+      );
+    });
+    const refresh = async () => {
+      const data = await worldRequest<{ shops: CustomerShop[] }>("customer-shops").catch(
+        () => null,
+      );
+      if (active && data)
+        useCustomerShops.setState({ shops: placeCustomerShops(data.shops, fronts) });
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 600_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [trees, lamps]);
+  // Replace only the ground floor. Sign and window share a shader and must stay paired.
+  const tiles = useMemo(
+    () =>
+      [...details].map(([key, tile]) => {
+        const tenants = shops.filter((s) => s.front.tile === key);
+        const fronts = tenants.map((s) => s.front);
+        const parts = fronts.length
+          ? tile.parts.filter((_, i) => !fronts.some((f) => i >= f.partStart && i < f.partEnd))
+          : tile.parts;
+        const signs = fronts.length
+          ? tile.signs.filter(
+              (_, i) => !fronts.some((f) => i === f.signStart || i === f.signStart + 1),
+            )
+          : tile.signs;
+        return { ...tile, key, parts, signs, tenants };
+      }),
+    [shops],
+  );
   const board = useMemo(() => signMaterial(STORES, true), []);
   const nameplate = useMemo(() => signMaterial(TOWERS), []);
   useEffect(() => {
@@ -857,8 +921,18 @@ export function JakartaBuildings() {
       <OutdoorBatch items={hips} geometry={roof} material={tileMaterial} />
       <OutdoorBatch items={gables} geometry={gable} material={tileMaterial} />
       <Shrubs items={shrubs} snow />
-      {[...details].map(([key, tile]) => (
-        <BuildingDetail key={key} x={tile.x} z={tile.z} radius={TILE * Math.SQRT1_2}>
+      {tiles.map((tile) => (
+        <BuildingDetail key={tile.key} x={tile.x} z={tile.z} radius={TILE * Math.SQRT1_2}>
+          {tile.tenants.map(({ id, label, area, front }) => (
+            <group
+              key={id}
+              name={id}
+              position={[front.sign[0], 0, front.sign[2]]}
+              rotation-y={front.yaw}
+            >
+              <CustomerShopfront name={label} area={area} width={front.width} />
+            </group>
+          ))}
           <OutdoorBatch items={tile.parts} shadows={false} />
           {tile.signs.length > 0 && (
             <OutdoorBatch

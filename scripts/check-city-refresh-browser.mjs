@@ -94,6 +94,15 @@ try {
           contentType: "image/png",
         }),
     );
+    await page.addInitScript(() => {
+      window.customerShops = [
+        { name: "Toko Melati", area: "mampang" },
+        { name: "Warung Sumber Rezeki Bersama", area: "mampang" },
+        { name: "Pojok Senja", area: "mampang-vii" },
+        { name: "Kios Sari", area: "cipete-utara" },
+        { name: "Kedai Pagi", area: null },
+      ];
+    });
     await page.goto(`http://127.0.0.1:${port}/?worldTime=14:30`);
     await page.waitForFunction(() => window.cityQA?.frames > 15, null, {
       timeout: 90000,
@@ -130,7 +139,19 @@ try {
     });
     assert(faces, "Both faces use the campaign texture and respect objects in front");
     assert.equal(await page.locator('img[alt="Promo QA"]').count(), 0);
+    const shops = await page.evaluate(() => window.cityQA.shops());
+    assert.equal(new Set(shops.map((s) => s.id)).size, 5);
+    const shopViews = shops.map(({ front, position }, i) => {
+      const [x, , z] = position;
+      if (i < 2) assert.equal(front.block.split("-")[0], "mampang");
+      else if (i === 2) assert(Math.hypot(x - 58, z + 72) < 40);
+      else if (i === 3) assert(Math.hypot(x + 250, z - 248) < 40);
+      else assert(Math.hypot(x, z) < 120);
+      const camera = [x + 6 * Math.sin(front.yaw), 2.4, z + 6 * Math.cos(front.yaw)];
+      return [`customer-shop-${i}`, "city", camera, [front.sign[0], i === 2 ? 3.15 : 2.32, front.sign[2]]];
+    });
     const shots = [
+      ...shopViews,
       ["overview", "city", [-58, 38, 56], [-3, 2, -3]],
       ["street", "city", [-46, 3.2, 18.3], [27, 3.2, 21]],
       ["ruko", "city", [-6, 4.1, 18], [-11, 3.5, 35]],
@@ -157,6 +178,16 @@ try {
         [mode, position, target],
       );
       await page.waitForTimeout(1400);
+      if (name.startsWith("customer-shop-")) {
+        const { id, label } = shops[Number(name.split("-").at(-1))];
+        await page.waitForFunction(
+          ({ id, label }) => {
+            const group = window.cityQA.scene.getObjectByName(id);
+            return group?.getObjectByProperty("text", label)?.textRenderInfo;
+          },
+          { id, label },
+        );
+      }
       await page.screenshot({ path: `${output}/${device}-${name}.png` });
       results.push({
         device,

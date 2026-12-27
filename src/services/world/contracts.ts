@@ -41,6 +41,7 @@ export type WorldOperation =
   | "daily-recap"
   | "sosmed"
   | "incidents"
+  | "customer-shops"
   | "daily-quests"
   | "daily-login"
   | "daily-login-claim"

@@ -5,6 +5,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Physics, useRapier } from "@react-three/rapier";
 import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
+import { useCustomerShops } from "@/game/world/customer-shops";
 import { TokoCung } from "@/game/world/TokoCung";
 import { PrincipalBuilding } from "@/game/dungeon/DungeonScene";
 import { ClubFacade } from "@/game/club/ClubFacade";
@@ -21,6 +22,7 @@ import { useGame } from "@/state/game-store";
 import type { Vec3 } from "@/game/world/layout";
 
 const qa = ((window as any).cityQA = { frames: 0 });
+qa.shops = () => useCustomerShops.getState().shops;
 useGame.setState({ playerPos: [0, 0.83, 12], overlay: "none" });
 function Probe() {
   const { world, rapier } = useRapier();

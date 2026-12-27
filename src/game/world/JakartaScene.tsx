@@ -646,7 +646,7 @@ export function Jakarta() {
       <CulledOutdoorBatch items={kerbside} />
       <StreetLamps lamps={street.lamps} paving={cityPaving} />
       <BoulevardTrees items={street.trees} snow />
-      <JakartaBuildings />
+      <JakartaBuildings trees={street.trees} lamps={street.lamps} />
       <group position-y={SIDEWALK_Y}>
         <NearbyPassers routes={commuters} scenery />
       </group>

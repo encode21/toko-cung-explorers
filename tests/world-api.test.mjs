@@ -55,6 +55,11 @@ test("community actions use the authenticated POST route with the current channe
   assert.equal((await handle({ data })).ok, true);
   assert.deepEqual(calls.at(-1), ["community", "POST", data.data]);
 });
+test("customer shops use the authenticated read route without client filters", async () => {
+  const data = validate({ operation: "customer-shops", data: { limit: 100 } });
+  assert.equal((await handle({ data })).ok, true);
+  assert.deepEqual(calls.at(-1), ["customer-shops", "GET", undefined]);
+});
 test("every client operation is accepted, while unknown operations remain rejected", () => {
   const contracts = readFileSync(
     new URL("../src/services/world/contracts.ts", import.meta.url),

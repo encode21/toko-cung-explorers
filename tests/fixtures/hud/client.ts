@@ -15,6 +15,7 @@ export async function worldRequest(operation: string, data: any) {
   if (operation === "home" && w.homeTransport) return w.homeTransport(data);
   if (operation === "warung" && w.warungTransport) return w.warungTransport(data);
   if (operation === "incidents") return { serverNow: Date.now(), incidents: [] };
+  if (operation === "customer-shops") return { shops: w.customerShops ?? [] };
   if (operation === "sosmed") return { posts: [], counts: [], hasMore: false };
   if (["events", "jobs"].includes(operation) && w.townTransport)
     return w.townTransport(operation, data);

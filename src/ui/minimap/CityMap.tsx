@@ -31,6 +31,7 @@ import {
 import { useWorldGuidanceTarget } from "@/game/core/use-world-guidance";
 import { resolveObjective } from "@/game/editor/resolve";
 import { worldLandmarkFor } from "@/game/world/landmarks";
+import { useCustomerShops } from "@/game/world/customer-shops";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { Minimap } from "./Minimap";
 import { MapPoiIcon } from "./MapPoiIcon";
@@ -149,7 +150,8 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const pixelsPerMeter = Math.min(size.width, size.height) / range;
   const compact = range > 390;
   const project = (x: number, z: number) => projectMapPoint(x, z, view);
-  const spots: MapSpot[] = underground ? [] : [...MAP_DESTINATIONS];
+  const shops = useCustomerShops((s) => s.shops);
+  const spots: MapSpot[] = underground ? [] : [...MAP_DESTINATIONS, ...shops];
   const gate = gang && !underground ? mapDestination("gang-gate") : null;
   if (gate) spots.push(gate);
   if (!underground && insideGang === null && waypoint === "delivery-target") {

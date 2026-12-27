@@ -2,6 +2,13 @@
 
 ## 27 Desember 2026
 
+### Toko pelanggan di Jakarta
+
+- Game-New: Hingga lima toko pelanggan unggulan bulan ini hadir sebagai ruko di Jakarta.
+- Game-Fix: Posisi warung kini lebih dekat dengan kawasan aslinya dan beberapa etalase mengikuti tampilan toko di dunia nyata.
+
+Cari nama toko di peta Jakarta, lalu pilih Petunjuk Jalan untuk menuju trotoar di depan warung. Kenali tokonya dari plang, kanopi, dan susunan dagangan. Jika jalan aslinya belum ada di kota, warung berada di ruas terdekat yang tersedia. Toko tanpa data lokasi muncul di sekitar Toko Cung.
+
 ### Grafis dan kelancaran
 
 - Game-New: Kamu bisa memilih target 30, 45 atau 60 FPS terpisah dari kualitas grafis.

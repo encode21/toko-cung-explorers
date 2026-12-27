@@ -22,7 +22,9 @@ const roster = [
 const GameModal = () => null;
 const GameButton = () => null;
 let parcel, parkedCargo;
+const customerShops = [];
 const mocks = {
+  "@/game/world/customer-shops": { useCustomerShops: store(() => ({ shops: customerShops })) },
   "@/game/delivery/store": {
     useDelivery: store(() => ({ piles: { city: [{ orderId: 1, x: 2, z: 12 }] } })),
     trackedSelfOrder: () => parcel,
@@ -342,6 +344,21 @@ assert.ok(
 );
 tree.find((n) => n.props?.className === "world-map-navigate").props.onClick();
 assert.deepEqual(calls[0], ["waypoint", "venue-semanggi"]);
+const shop = {
+  id: "customer-shop-mampang-5",
+  label: "Toko Melati",
+  position: [95, 0, -190],
+  icon: "store",
+};
+customerShops.push(shop);
+reset(shop.id);
+tree = render();
+assert.equal(mapDestination(shop.id), shop);
+assert(tree.some((n) => n.type === GameModal && n.props.title === shop.label));
+tree.find((n) => n.props?.className === "world-map-navigate").props.onClick();
+assert.deepEqual(calls[0], ["waypoint", shop.id]);
+customerShops.pop();
+assert.equal(mapDestination(shop.id), undefined);
 reset("active-quest");
 questTarget = {
   realm: "WORLD",

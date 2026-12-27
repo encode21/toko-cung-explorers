@@ -9,6 +9,7 @@ export const worldApi = createServerFn({ method: "POST" })
         operation: z.enum([
           "sosmed",
           "incidents",
+          "customer-shops",
           "daily-quests",
           "daily-login",
           "daily-login-claim",
@@ -213,6 +214,7 @@ export const worldApi = createServerFn({ method: "POST" })
     const routes = {
       sosmed: ["sosmed", "POST"],
       incidents: ["incidents", "GET"],
+      "customer-shops": ["customer-shops", "GET"],
       "daily-quests": ["daily-quests", "POST"],
       "daily-login": ["daily-login", "GET"],
       "daily-login-claim": ["daily-login/claim", "POST"],
