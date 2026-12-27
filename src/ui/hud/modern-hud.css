@@ -444,7 +444,7 @@
 }
 
 /* The same primary action as F. Keep a second slot clear when another interaction wins. */
-.mmo-hud[data-modern] .context-action[data-shopping],
+.mmo-hud[data-modern] .context-action:is([data-shopping], [data-parcel-action]:not([data-keyboard])),
 .bromo-meal {
   --dish-size: var(--mobile-action-size);
   position: absolute;
@@ -465,7 +465,7 @@
   bottom: max(50px, calc(var(--game-edge-bottom, 8px) + 32px));
   right: calc(var(--hud-right) + 20px);
 }
-.mmo-hud[data-modern] .context-action[data-shopping] .context-action-button,
+.mmo-hud[data-modern] .context-action:is([data-shopping], [data-parcel-action]:not([data-keyboard])) .context-action-button,
 .bromo-meal {
   display: grid;
   place-items: center;

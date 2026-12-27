@@ -1,3 +1,5 @@
+import { useGame } from "@/state/game-store";
+import { deliveryGuide, useDeliveryWaypoint } from "@/game/delivery/guide";
 import { MapPoiIcon } from "@/ui/minimap/MapPoiIcon";
 import { House, BusFront, Sprout, Store } from "lucide-react";
 import { STALL } from "@/game/kebun/model";
@@ -26,8 +28,12 @@ export function GangMap({
   const data = useGang((s) => s.data);
   const inside = useGang((s) => s.inside);
   const route = useDriveGuide((s) => (s.gang ? s.points : null));
+  const tracking = useGame((s) => s.waypoint === "delivery-target" && !s.guidanceMuted);
+  useDeliveryWaypoint(tracking);
   if (!data) return null;
   const { px, py, project } = gangPlan(data);
+  const stop = tracking && inside === data.gang ? deliveryGuide() : null;
+  const pin = stop && project(stop.position[0], stop.position[2]);
   const [halteX, , halteZ] = GANG_HALTE_LOCAL;
   return (
     <div
@@ -170,6 +176,14 @@ export function GangMap({
             </Lot>
           );
         })}
+        {pin && (
+          <span
+            className="gang-delivery-pin"
+            style={{ left: `${pin[0]}%`, top: `${pin[1]}%` }}
+            role="img"
+            aria-label={stop.hint}
+          />
+        )}
         {!overview && inside === data.gang && (
           <MapPlayers
             area={data.gang}

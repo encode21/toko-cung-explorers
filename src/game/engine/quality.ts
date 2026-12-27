@@ -2,8 +2,8 @@
  * Deteksi perangkat berdaya rendah (ponsel/tablet) satu kali saat modul dimuat.
  * Dipakai untuk menurunkan beban render: shadow, resolusi, lampu, dan detail dunia.
  */
-function detectLowQuality() {
-  if (typeof window === "undefined") return false;
+function detectDevice() {
+  if (typeof window === "undefined") return { low: false, tabletPixels: 0, fastTablet: false };
   const nav = navigator as Navigator & { deviceMemory?: number };
   // Some embedded WebViews (app World) misreport `pointer: coarse`, so touch/mobile UA counts too.
   const coarse =
@@ -13,10 +13,38 @@ function detectLowQuality() {
   const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 820;
   const fewCores = (nav.hardwareConcurrency ?? 8) <= 6;
   const lowMemory = (nav.deviceMemory ?? 8) <= 4;
-  return (coarse && smallScreen) || (coarse && (fewCores || lowMemory));
+  // Use the screen for a tablet, since the browser bar can shorten the game viewport.
+  const width = window.screen?.width || window.innerWidth;
+  const height = window.screen?.height || window.innerHeight;
+  const tabletPixels = coarse && Math.min(width, height) >= 600 ? width * height : 0;
+  return {
+    low: coarse && (smallScreen || fewCores || lowMemory),
+    tabletPixels,
+    fastTablet: !!tabletPixels && nav.hardwareConcurrency >= 8 && !lowMemory,
+  };
 }
 
-export const LOW_QUALITY = detectLowQuality();
+const device = detectDevice();
+export const LOW_QUALITY = device.low;
+// Keep the cheaper asset set on compact touch devices even when the display can run at 60.
+export const LOW_POWER = LOW_QUALITY && !device.fastTablet;
+export const AUTO_FPS = LOW_POWER ? 30 : 60;
+export type FrameRate = "AUTO" | 30 | 45 | 60;
+export const targetFps = (rate: FrameRate) => (rate === "AUTO" ? AUTO_FPS : rate);
+
+/** Advance one deadline at most per vsync. Keep fractional intervals on 90/120 Hz displays. */
+export function frameLimiter() {
+  let due = 0;
+  let previous = 0;
+  return (now: number, fps: number) => {
+    const interval = 1000 / fps;
+    if (fps !== previous || now - due >= interval) due = now;
+    previous = fps;
+    if (now + 1 < due) return false;
+    due += interval;
+    return true;
+  };
+}
 
 export type RenderTier = "LOW" | "MEDIUM" | "HIGH";
 
@@ -32,11 +60,18 @@ export function shadowMapSize(tier: RenderTier) {
 
 /**
  * Canvas owns pixel ratio so a parent render cannot undo the adaptive tier.
- * LOW keeps 1.25: at 1 a 2–3× phone screen (no MSAA on low devices) looked blurry and jagged.
+ * LOW on phones keeps 1.25: at 1 a 2–3× phone screen (no MSAA on low devices) looked blurry and jagged.
  * Shadows, Environment and draw distance stay cut on LOW, so the extra fill-rate is the only cost.
  */
-export function renderDpr(tier: RenderTier, sharp = true): [number, number] {
-  return [0, tier === "HIGH" ? 1.5 : tier === "LOW" && !sharp ? 1 : 1.25];
+export function renderDpr(
+  tier: RenderTier,
+  sharp = true,
+  pixels = device.tabletPixels,
+): [number, number] {
+  const cap = tier === "HIGH" ? 1.5 : tier === "LOW" && !sharp ? 1 : 1.25;
+  if (!pixels) return [0, cap];
+  const budget = sharp ? 1_500_000 : 1_050_000;
+  return [0, Math.min(cap, sharp ? 1.25 : 1, Math.sqrt(budget / pixels))];
 }
 
 /** The larger mountain needs a distant sea horizon; city draw distance stays compact. */

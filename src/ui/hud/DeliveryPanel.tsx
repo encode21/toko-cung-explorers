@@ -3,6 +3,9 @@ import { GameChoice } from "@/ui/game-ui/GamePrimitives";
 import { AlertTriangle, LockKeyhole, Navigation, Star, Wrench } from "lucide-react";
 import { ProductArt } from "@/game/warung/ProductArt";
 import type { DeliveryOrderItem } from "@/game/delivery/model";
+import { ParcelArt } from "./ParcelArt";
+import { NPC_AVATARS } from "@/identity/characters";
+import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { useWarung } from "@/game/warung/store";
@@ -19,6 +22,15 @@ const SECTIONS = [
   { id: "couriers", label: "Kurir", art: <PhoneAppArtwork kind="ojek" /> },
   { id: "income", label: "Hasil", art: <PhoneAppArtwork kind="notes" /> },
 ] as const;
+
+function AdminPortrait() {
+  return (
+    <div className="delivery-admin-portrait">
+      <AvatarPortrait avatar={NPC_AVATARS["npc-delivery-admin"]!} size="sm" label="Nisa" />
+      <ParcelArt />
+    </div>
+  );
+}
 
 function OrderItems({ items }: { items: DeliveryOrderItem[] }) {
   return (
@@ -85,7 +97,11 @@ export function DeliveryPanel() {
     );
   }
 
-  const preparedOrders = delivery.orders.filter((o) => o.status === "PREPARED");
+  const admin = delivery.couriers.find((c) => c.role === "admin");
+  const offer =
+    admin && delivery.orders.find((o) => o.status === "PREPARED" && o.courierId === admin.id);
+  const terms = delivery.adminTerms;
+  const preparedOrders = delivery.orders.filter((o) => o.status === "PREPARED" && !o.courierId);
   const selectedOrders = (
     pickedOrders ?? (preparedOrders.length === 1 ? [preparedOrders[0]!.id] : [])
   ).filter((id) => preparedOrders.some((o) => o.id === id));
@@ -94,10 +110,15 @@ export function DeliveryPanel() {
     (o) => o.status === "DISPATCHED" || o.status === "IN_TRANSIT",
   );
   const idleVehicles = delivery.vehicles.filter((v) => v.status === "IDLE");
+  const available = idleVehicles
+    .filter((v) => v.capacity >= (offer?.boxes ?? 0))
+    .sort((a, b) => a.setoranPercent - b.setoranPercent || a.capacity - b.capacity);
+  const adminRide = available.find((v) => v.type !== "truk");
+  const ownRide = adminRide ?? available[0];
   const selectedBoxes = delivery.orders
     .filter((o) => selectedOrders.includes(o.id))
     .reduce((total, o) => total + o.boxes, 0);
-  const idleCouriers = delivery.couriers.filter((c) => c.status === "IDLE");
+  const idleCouriers = delivery.couriers.filter((c) => c.status === "IDLE" && c.role !== "admin");
   const courier = idleCouriers.find((c) => c.id === selectedCourierId);
   // Truk: kurir harus Supir Truk; antar sendiri butuh minimal satu kurir terdaftar (aturan server).
   const canDriveTruck = courier
@@ -120,9 +141,9 @@ export function DeliveryPanel() {
     fitVehicles.at(-1);
   const unpaidCouriers = delivery.couriers.filter((c) => c.lastPaidDay !== delivery.payDay);
 
+  const requests = delivery.chats.length + Number(!!offer);
   const active = section === "couriers" && !delivery.rules.max_couriers ? "orders" : section;
-  const hasOrders =
-    delivery.chats.length + pendingOrders.length + preparedOrders.length + transitOrders.length > 0;
+  const hasOrders = delivery.chats.length + delivery.orders.length > 0;
   const checkOrders = (
     <button
       type="button"
@@ -160,22 +181,27 @@ export function DeliveryPanel() {
     </button>
   );
 
-  const handleDispatch = async () => {
-    if (!selectedOrders.length || !vehicle) return;
+  const handleDispatch = async (
+    ids = selectedOrders,
+    ride = vehicle,
+    driver: typeof courier | null = courier,
+  ) => {
+    if (!ids.length || !ride) return;
     const ok = await deliveryCommand("delivery_dispatch", {
-      orderIds: selectedOrders,
-      vehicleId: vehicle.id,
-      ...(courier ? { courierId: courier.id } : {}),
+      orderIds: ids,
+      vehicleId: ride.id,
+      ...(driver ? { courierId: driver.id } : {}),
+      ...(driver?.role === "admin" ? { approveAdmin: true } : {}),
     });
     if (ok) {
       setPickedOrders(null);
       setSelectedVehicleId("");
       setSelectedCourierId("self");
-      if (!courier) {
-        setActiveSelfOrderId(selectedOrders[0]!);
+      if (!driver) {
+        setActiveSelfOrderId(ids[0]!);
         const game = useGame.getState();
         game.setWaypoint("delivery-target");
-        game.setToast("📦 Ikuti panah ke paketnya di depan warungmu, lalu antar ke pelanggan.");
+        game.setToast("Ambil dus di depan warungmu.");
         setSheet(null);
       }
     }
@@ -208,12 +234,55 @@ export function DeliveryPanel() {
               {art}
               <span>
                 {label}
-                {id === "orders" && delivery.chats.length > 0 && ` (${delivery.chats.length})`}
+                {id === "orders" && requests > 0 && ` (${requests})`}
               </span>
             </button>
           ),
         )}
       </div>
+      {active === "orders" && admin && offer && (
+        <section className="delivery-card delivery-admin">
+          <div className="delivery-admin-intro">
+            <AdminPortrait />
+            <div>
+              <strong>{admin.name} · Admin pesanan</strong>
+              <p>
+                {offer.boxes} dus buat {offer.npcName}. Boleh berangkat?
+              </p>
+            </div>
+          </div>
+          <div className="delivery-muted">
+            {offer.addressLabel} · Barang {rupiah(offer.goodsTotal)} · Ongkir {rupiah(offer.ongkir)}
+          </div>
+          <OrderItems items={offer.items} />
+          <div className="delivery-muted">
+            {admin.status !== "IDLE"
+              ? "Admin sedang berhalangan."
+              : adminRide
+                ? `${adminRide.label} · Komisi ${rupiah(Math.floor((offer.ongkir * admin.commissionPercent) / 100))}${adminRide.setoranPercent ? " · Sewa " + rupiah(Math.floor((offer.ongkir * adminRide.setoranPercent) / 100)) : ""}`
+                : "Menunggu motor atau Viar yang muat."}
+          </div>
+          <div className="delivery-actions">
+            <button
+              type="button"
+              className="delivery-btn delivery-btn--primary"
+              disabled={busy || admin.status !== "IDLE" || !adminRide}
+              onClick={() => void handleDispatch([offer.id], adminRide, admin)}
+            >
+              Izinkan berangkat
+            </button>
+            <button
+              type="button"
+              className="delivery-btn delivery-btn--secondary"
+              disabled={busy || !ownRide}
+              onClick={() => void handleDispatch([offer.id], ownRide, null)}
+            >
+              Antar sendiri
+            </button>
+            {cancelButton(offer.id)}
+          </div>
+        </section>
+      )}
       {active === "fleet" && (
         <section className="delivery-section">
           <div className="delivery-section-header">
@@ -413,7 +482,7 @@ export function DeliveryPanel() {
                   ...(delivery.rules.max_couriers > 0
                     ? idleCouriers.map((c) => ({
                         value: String(c.id),
-                        label: `${c.name} · ${c.role === "supir_truk" ? "Sopir truk" : "Kurir"} · komisi ${c.commissionPercent}%`,
+                        label: `${c.name} · ${c.role === "admin" ? "Admin pesanan" : c.role === "supir_truk" ? "Sopir truk" : "Kurir"} · komisi ${c.commissionPercent}%`,
                       }))
                     : []),
                 ]}
@@ -453,7 +522,7 @@ export function DeliveryPanel() {
                     {o.assignedSelf
                       ? "Antar sendiri"
                       : etaLeft > 0
-                        ? `Kurir (${etaLeft} dtk)`
+                        ? `${delivery.couriers.find((c) => c.id === o.courierId)?.name ?? "Kurir"} (${etaLeft} dtk)`
                         : "Tiba, menghitung…"}
                   </span>
                 </div>
@@ -521,6 +590,37 @@ export function DeliveryPanel() {
               </button>
             )}
           </div>
+          {terms && !admin && (
+            <div className="delivery-card delivery-admin">
+              <div className="delivery-admin-intro">
+                <AdminPortrait />
+                <div>
+                  <strong>Nisa · Admin pesanan</strong>
+                  <p>
+                    Aku bisa pilih pesanan, sisihkan stok, dan kemas dus. Aku tunggu izinmu sebelum
+                    berangkat.
+                  </p>
+                </div>
+              </div>
+              <div className="delivery-muted">
+                1 slot kurir · {rupiah(terms.dailySalary)}/hari · Komisi {terms.commissionPercent}%
+                dari ongkir jika Nisa mengantar
+              </div>
+              <button
+                type="button"
+                className="delivery-btn delivery-btn--primary"
+                disabled={busy || delivery.couriers.length >= delivery.rules.max_couriers}
+                onClick={async () => {
+                  if (await deliveryCommand("delivery_courier_hire", { role: "admin" }))
+                    setSection("orders");
+                }}
+              >
+                {delivery.couriers.length >= delivery.rules.max_couriers
+                  ? "Slot kurir penuh"
+                  : `Rekrut admin · ${rupiah(terms.hireFee)}`}
+              </button>
+            </div>
+          )}
           {delivery.rules.require_truck_courier && (
             <p className="delivery-muted">Truk butuh minimal satu kurir atau sopir.</p>
           )}
@@ -538,11 +638,22 @@ export function DeliveryPanel() {
                           : ""
                     }`}
                   >
-                    {c.status === "IDLE" ? "Siap" : c.status === "DELIVERING" ? "Antar" : "Sakit"}
+                    {offer?.courierId === c.id
+                      ? "Menunggu izin"
+                      : c.status === "IDLE"
+                        ? "Siap"
+                        : c.status === "DELIVERING"
+                          ? "Antar"
+                          : "Sakit"}
                   </span>
                 </div>
                 <div className="delivery-muted">
-                  {c.role === "supir_truk" ? "Sopir truk" : "Kurir"} · {rupiah(c.dailySalary)}/hari
+                  {c.role === "admin"
+                    ? "Admin pesanan"
+                    : c.role === "supir_truk"
+                      ? "Sopir truk"
+                      : "Kurir"}{" "}
+                  · {rupiah(c.dailySalary)}/hari
                   <br />
                   Komisi {c.commissionPercent}% · Mood {c.mood}%
                 </div>

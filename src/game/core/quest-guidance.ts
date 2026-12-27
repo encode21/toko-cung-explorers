@@ -1,3 +1,4 @@
+import type { DeliveryGuide } from "@/game/delivery/guide";
 import type { GameSnapshot, Objective } from "./types";
 import type { DungeonResponse } from "@/game/dungeon/types";
 import { DUNGEON_ENABLED } from "@/game/dungeon/availability";
@@ -8,6 +9,7 @@ export type GuidanceTarget = {
   realm: "WORLD" | "DUNGEON";
   townEvent?: { host: string; point: number; label: string };
   activityId?: string;
+  delivery?: DeliveryGuide;
 };
 
 /** Active dungeon steps take precedence, then explicit entrance tracking, daily and world quests. */

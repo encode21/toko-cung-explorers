@@ -12,7 +12,11 @@ import { GANG_SIDEWALK_EDGE, housePose } from "@/game/gang/model";
 import type { VehicleKind } from "@/game/vehicles/definitions";
 import { Billboard, Text } from "@react-three/drei";
 import { boxStack } from "@/game/warung/KulakanDeliveryScene";
-import { useDelivery, type DeliveryPile } from "./store";
+import { LodAvatar } from "@/game/npc/LodAvatar";
+import type { AvatarAnimation } from "@/game/avatar/avatar-source";
+import { NpcLabel } from "@/game/world/NpcLabel";
+import { useGame } from "@/state/game-store";
+import { trackedSelfOrder, useDelivery, type DeliveryPile, type ParcelTransfer } from "./store";
 import type { DeliveryOrder, DeliveryVehicle } from "./model";
 
 function vehicleKindFor(type: DeliveryVehicle["type"]): VehicleKind {
@@ -91,8 +95,117 @@ function useDeliveryFrame(area: "city" | "gang"): Frame | null {
   }, [area, warungId, cityLot, gang]);
 }
 
-/** Paket antar sendiri di halaman warung dan kurir yang sedang mengantar di kota. */
+const recipients: Record<string, string> = {
+  romlah: "npc-shopper-1",
+  kosim: "npc-owner",
+  euis: "npc-hijab-a",
+  ujang: "npc-mang-udin",
+  darto: "npc-pak-darman",
+  haji: "npc-agus",
+  sari: "npc-bu-sri",
+  dimas: "npc-shopper-2",
+  ningrat: "npc-hijab-b",
+  cimei: "npc-cashier",
+};
+
+/** The carton travels between the parked vehicle, the player's hands and the recipient. */
+function MovingParcel({ transfer }: { transfer: ParcelTransfer }) {
+  const box = useRef<Group>(null);
+  const elapsed = useRef(0);
+  const [x, , z] = transfer.player;
+  const [tx, , tz] = transfer.vehicle ?? transfer.order.pos;
+  const dx = tx - x,
+    dz = tz - z;
+  const span = Math.max(0.01, Math.hypot(dx, dz));
+  const reach = Math.min(0.46, span / 2);
+  useFrame((_, delta) => {
+    if (!box.current) return;
+    elapsed.current += delta;
+    const t = Math.min(1, elapsed.current / 0.45);
+    const progress = transfer.vehicle ? 1 - t : t;
+    const end = transfer.vehicle ? span : span - reach;
+    const offset = (reach + progress * (end - reach)) / span;
+    box.current.position.set(x + dx * offset, 0.78 + 0.18 * Math.sin(Math.PI * t), z + dz * offset);
+  });
+  return (
+    <group ref={box} rotation-y={Math.atan2(dx, dz)} scale={0.86}>
+      <StyledBatch items={boxStack(1)} />
+    </group>
+  );
+}
+
+function Recipient({ order, received }: { order: DeliveryOrder; received: boolean }) {
+  const root = useRef<Group>(null);
+  const animation = useRef<AvatarAnimation>("Wave");
+  const speed = useRef(0);
+  const [x, , z] = order.pos;
+  useFrame(() => {
+    const [px, , pz] = useGame.getState().playerPos;
+    if (root.current) root.current.rotation.y = Math.atan2(px - x, pz - z);
+    animation.current = received ? "CarryBox" : "Wave";
+  });
+  return (
+    <group position={order.pos} ref={root}>
+      <LodAvatar
+        avatarId={recipients[order.npcKey ?? ""] ?? "npc-shopper-1"}
+        speed={speed}
+        animation={animation}
+        groundToWorld
+      />
+      <NpcLabel text={received ? "Terima kasih!" : order.npcName} height={1.73} />
+    </group>
+  );
+}
+
+function NearbyRecipient() {
+  const handoff = useDelivery((s) => s.handoff);
+  useDelivery((s) => s.activeSelfOrderId);
+  useWarung((s) => s.data?.delivery?.orders);
+  const order = handoff?.order ?? trackedSelfOrder();
+  const visible = useGame(
+    (s) =>
+      !!order &&
+      order.status === "IN_TRANSIT" &&
+      Math.hypot(s.playerPos[0] - order.pos[0], s.playerPos[2] - order.pos[2]) < 26,
+  );
+  return (
+    <>
+      {visible && order && (
+        <Recipient key={order.id} order={order} received={!!handoff && !handoff.vehicle} />
+      )}
+      {handoff && <MovingParcel transfer={handoff} />}
+    </>
+  );
+}
+
+function PackingAdmin({ frame, name }: { frame: Frame; name: string }) {
+  const speed = useRef(0);
+  const animation = useRef<AvatarAnimation>("Wave");
+  const x = frame.x + Math.sin(frame.yaw) * frame.front - 1.4 * frame.side * Math.cos(frame.yaw);
+  const z = frame.z + Math.cos(frame.yaw) * frame.front + 1.4 * frame.side * Math.sin(frame.yaw);
+  const nearby = useGame((s) => Math.hypot(s.playerPos[0] - x, s.playerPos[2] - z) < 22);
+  return nearby ? (
+    <group position={[x, 0, z]} rotation-y={frame.yaw}>
+      <LodAvatar avatarId="npc-delivery-admin" speed={speed} animation={animation} groundToWorld />
+      <NpcLabel text={name + " · Minta izin antar"} />
+      <group position={[0, 0, 0.55]}>
+        <StyledBatch items={boxStack(1)} />
+      </group>
+    </group>
+  ) : null;
+}
+
 export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) {
+  return (
+    <>
+      {area === "city" && <NearbyRecipient />}
+      <DeliveryFleet area={area} />
+    </>
+  );
+}
+
+/** Paket antar sendiri di halaman warung dan kurir yang sedang mengantar di kota. */
+function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   const delivery = useWarung((s) => s.data?.delivery);
   const frame = useDeliveryFrame(area);
   const piles = useMemo(() => {
@@ -147,15 +260,19 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
       ? delivery.orders.filter((o) => !o.assignedSelf && o.status === "IN_TRANSIT" && o.etaAt)
       : [];
 
-  if (!piles.length && !activeCourierOrders.length) return null;
+  const offer = delivery.orders.find((o) => o.status === "PREPARED" && o.courierId);
+  const admin =
+    offer && delivery.couriers.find((c) => c.id === offer.courierId && c.role === "admin");
+  if (!piles.length && !activeCourierOrders.length && !admin) return null;
   return (
     <group>
+      {admin && <PackingAdmin frame={frame} name={admin.name} />}
       {piles.map(({ order, x, z }) => (
         <group key={`pile-${order.id}`} position={[x, 0, z]} rotation-y={frame.yaw}>
           <StyledBatch items={boxStack(order.boxes, -0.27, 0)} />
           <Billboard position={[0, 1.6, 0]}>
             <Text fontSize={0.2} color="#fff9e9" outlineWidth={0.02} outlineColor="#4b2a12">
-              {`📦 ${order.npcName} · ${order.boxes} dus`}
+              {`${order.npcName} · ${order.boxes} dus`}
             </Text>
           </Billboard>
         </group>

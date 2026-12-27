@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+import * as dropoff from "../src/game/delivery/dropoff.ts";
 import * as fishing from "../src/game/fishing/model.ts";
 import { isHomeRoom } from "../src/game/home/model.ts";
 import { YACHT_DOCKS } from "../src/game/mountain/model.ts";
@@ -102,6 +103,7 @@ const { QuestGuidance } = evaluate(componentSource, fileURLToPath(sourceUrl), {
       throw new Error("Unexpected beach route");
     },
   },
+  "@/game/delivery/dropoff": dropoff,
   "@/game/fishing/model": fishing,
   "@/game/home/model": { isHomeRoom },
   "@/game/mountain/model": { YACHT_DOCKS },
@@ -230,6 +232,21 @@ try {
     assert.equal(halo.visible, false, "invalid target coordinates hide guidance");
     objective.position[0] = 0;
   });
+
+  checkScenario(
+    {
+      waypoint: "delivery-target",
+      target: { realm: "WORLD", position: [-61, 0, -18], delivery: { handover: true } },
+      pos: [0, 0.83, 12],
+    },
+    ({ scene }) => {
+      advance(scene);
+      visibleTrail(scene, "a delivery down the west alley");
+      const halo = scene.getObjectByName("quest-objective-halo");
+      assert.equal(halo.position.x, -61);
+      assert.equal(halo.position.z, -18, "the walking detour must not move the customer");
+    },
+  );
 
   checkScenario(
     {

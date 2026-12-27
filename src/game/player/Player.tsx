@@ -199,6 +199,7 @@ import { Flashlight } from "@/game/mountain/Flashlight";
 import { fly } from "@/game/mountain/flights";
 import { landHelicopter, useMountain } from "@/game/mountain/store";
 import { stowedCargo } from "@/game/delivery/cargo";
+import { useDelivery } from "@/game/delivery/store";
 import { carryingCarton, warungOrigin, warungSlotAt } from "@/game/warung/model";
 import { exitWarung, useWarung } from "@/game/warung/store";
 import { WALL_H } from "@/game/warung/room-parts";
@@ -2219,6 +2220,15 @@ export function Player() {
       else if (easyJobAnimation()) avatarAnimation.current = easyJobAnimation();
       else if (mission?.lastActionAt && Date.now() - mission.lastActionAt < 700)
         avatarAnimation.current = "Checkout";
+    }
+    const transfer = useDelivery.getState().handoff;
+    if (transfer && visual.current && !move.lengthSq() && !ridingVehicle && !flying && !carried) {
+      const [tx, , tz] = transfer.vehicle ?? transfer.order.pos;
+      const pos = rb.translation();
+      const turn = Math.atan2(tx - pos.x, tz - pos.z) - visual.current.rotation.y;
+      visual.current.rotation.y +=
+        Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-16 * delta));
+      avatarAnimation.current = transfer.vehicle ? "CarryBox" : "Checkout";
     }
     // Use the normal avatar pose broadcast for the cook, including their facing direction.
     if (!avatarAnimation.current && visual.current && !move.lengthSq() && !flying && !carried) {

@@ -296,7 +296,8 @@ export const PICKUP_SPOT: [number, number] = [13.6, 8.2];
 export function carryingCarton(data: WarungSnapshot | null, stowed = false) {
   return !!(
     data?.shipments?.some((s) => s.status === "CARRYING") ||
-    (!stowed && data?.delivery?.orders.some((o) => o.assignedSelf && o.status === "IN_TRANSIT"))
+    (!stowed &&
+      data?.delivery?.orders.some((o) => o.assignedSelf && !o.stowed && o.status === "IN_TRANSIT"))
   );
 }
 

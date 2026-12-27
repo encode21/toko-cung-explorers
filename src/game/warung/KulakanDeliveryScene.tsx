@@ -24,6 +24,7 @@ import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { crewPose, unloadingDoor } from "./crew-motion";
 import { useDeliveryTrips } from "./use-delivery-trips";
 import { LodAvatar } from "@/game/npc/LodAvatar";
+import { useDelivery } from "@/game/delivery/store";
 import { stowedCargo } from "@/game/delivery/cargo";
 import { carryingCarton, PICKUP_SPOT, type PublicWarung } from "./model";
 import { useWarung, loadDeliveryTrips } from "./store";
@@ -112,10 +113,14 @@ export function PickupPiles() {
 /** Boxes in your arms while carrying a "bawa sendiri" kulakan; mounted in the player's visual group. */
 export function CarriedBoxes() {
   const data = useWarung((s) => s.data);
+  const transfer = useDelivery((s) => s.handoff);
+  useDelivery((s) => s.inHand);
+  useDelivery((s) => s.rideId);
+  useDelivery((s) => s.activeSelfOrderId);
   // On a ride the parcel is stowed, not held over the steering wheel.
   const vehicles = useMobility((s) => s.vehicles);
   const riding = !!vehicleFor(vehicles ?? [], connectionId);
-  return !riding && carryingCarton(data, !!stowedCargo()) ? (
+  return !riding && !transfer && carryingCarton(data, !!stowedCargo()) ? (
     <HeldCarton name="CarriedBoxes" />
   ) : null;
 }

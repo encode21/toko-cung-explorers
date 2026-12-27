@@ -8,7 +8,9 @@ export function drawRoute(
   width = 4,
 ) {
   const guide = useDriveGuide.getState();
-  if (guide.gang !== gang || !guide.points.length) return;
+  const roadEnd = guide.points.at(-1);
+  const end = guide.door ?? roadEnd;
+  if (guide.gang !== gang || !end) return;
   ctx.save();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
@@ -20,7 +22,16 @@ export function drawRoute(
   ctx.strokeStyle = "#43ead8";
   ctx.lineWidth = width;
   ctx.stroke();
-  const end = guide.points.at(-1)!;
+  if (guide.door && roadEnd) {
+    ctx.beginPath();
+    ctx.moveTo(x(roadEnd.x), z(roadEnd.z));
+    ctx.lineTo(x(end.x), z(end.z));
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ff923d";
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.beginPath();
   ctx.arc(x(end.x), z(end.z), 5, 0, 2 * Math.PI);
   ctx.fillStyle = "#ff923d";

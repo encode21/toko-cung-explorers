@@ -49,7 +49,7 @@ export function dealerSlot(item: DealerCatalogItem, vehicles: DeliveryVehicle[])
 export interface DeliveryCourier {
   id: number;
   name: string;
-  role: "kurir" | "supir_truk";
+  role: "kurir" | "supir_truk" | "admin";
   status: "IDLE" | "DELIVERING" | "SICK";
   mood: number;
   dailySalary: number;
@@ -91,6 +91,7 @@ export interface DeliveryOrder {
   vehicleType: DeliveryVehicleType | null;
   courierId: number | null;
   assignedSelf: boolean;
+  stowed?: boolean;
   gimmick: DeliveryGimmick | null;
   etaAt: string | null;
   createdAt: string;
@@ -115,6 +116,7 @@ export interface DeliverySnapshot {
   enabled: boolean;
   unlocked: boolean;
   rules: DeliveryFleetRules;
+  adminTerms?: { hireFee: number; dailySalary: number; commissionPercent: number };
   dealerCatalog?: DealerCatalogItem[];
   vehicles: DeliveryVehicle[];
   couriers: DeliveryCourier[];
@@ -133,6 +135,19 @@ export interface DeliverySnapshot {
     setoranKoko?: number;
     net: number;
   };
+}
+
+/** A pending admin request has one thread across the inbox and CungChat. */
+export function adminRequest(orders: DeliveryOrder[] | undefined) {
+  const offer = orders?.find((o) => o.status === "PREPARED" && o.courierId);
+  return offer
+    ? {
+        id: `admin-${offer.id}`,
+        name: "Nisa",
+        preview: `${offer.boxes} dus untuk ${offer.npcName} sudah siap. Boleh aku berangkat?`,
+        at: offer.createdAt,
+      }
+    : null;
 }
 
 export function deliverySecondsLeft(iso: string | null | undefined, now = Date.now()): number {

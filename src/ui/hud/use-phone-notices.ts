@@ -1,3 +1,4 @@
+import { adminRequest } from "@/game/delivery/model";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAccount } from "@/auth/useSession";
 import { useStaff } from "@/game/staff/store";
@@ -107,7 +108,7 @@ export function usePhoneNotices() {
   const rent = useWarung((s) => (s.data?.warung ? s.data.rent : null));
   const debts = useWarung((s) => s.data?.debts);
   const staff = useStaff((s) => s.data?.messages);
-  const deliveryChats = useWarung((s) => s.data?.delivery?.chats);
+  const delivery = useWarung((s) => s.data?.delivery);
   const inboxOpen = useHud((s) => s.sheet === "feed" && s.feedTab === "inbox");
 
   const chats = useMemo(() => {
@@ -123,7 +124,9 @@ export function usePhoneNotices() {
           at: Date.parse(d.lastRemindedAt),
         });
     // Order pesan antar via chat HP: masuk Kotak Masuk seperti kabar warung, buka thread Cung Chat (Terima/Tolak).
-    for (const c of deliveryChats ?? [])
+    const request = adminRequest(delivery?.orders);
+    if (request) out.push({ ...request, at: Date.parse(request.at) });
+    for (const c of delivery?.chats ?? [])
       out.push({
         id: `delivery-${c.id}`,
         name: `📦 ${c.npcName}`,
@@ -131,7 +134,7 @@ export function usePhoneNotices() {
         at: Date.parse(c.expiresAt) - DELIVERY_CHAT_TTL_MS,
       });
     return out.filter((c) => Number.isFinite(c.at));
-  }, [staff, debts, deliveryChats]);
+  }, [staff, debts, delivery]);
 
   // Admit recent messages once. A visit to the inbox can then wait longer than the old banner's freshness window.
   useEffect(() => {

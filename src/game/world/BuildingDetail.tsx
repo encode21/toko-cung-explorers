@@ -23,8 +23,8 @@ export function BuildingDetail({
   const shell = useRef<Group>(null);
   const [loaded, setLoaded] = useState(false);
   useFrame(({ camera }) => {
-    const tier = useRenderBudget.getState().tier;
-    const range = radius + (tier === "LOW" ? 55 : tier === "MEDIUM" ? 80 : 105);
+    const { tier, sharp } = useRenderBudget.getState();
+    const range = radius + (tier === "LOW" ? 55 : tier === "MEDIUM" ? 80 : 105) * (sharp ? 1 : 0.7);
     const dx = camera.position.x - x,
       dz = camera.position.z - z;
     const near = dx * dx + dz * dz + camera.position.y ** 2 < range * range;

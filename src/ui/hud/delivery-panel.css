@@ -306,102 +306,219 @@
   color: #79584d;
 }
 
-/* HUD floating tracker when player delivers manually */
-.delivery-hud-pill {
-  position: fixed;
-  /* Kiri, sejajar kartu misi di kanan: kanan atas dipakai minimap, tombol HP dan speedometer. */
-  top: 94px;
-  left: calc(var(--game-edge-left, 12px) + 84px);
-  z-index: 28;
-  pointer-events: auto;
-  background: #fbf4e9;
-  border: 2px solid #e6dacb;
-  border-radius: 16px;
-  padding: 10px 12px;
-  max-width: 332px;
-  box-shadow: 0 6px 18px rgba(72, 46, 28, 0.14);
-  color: #79584d;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.delivery-hud-pill h5 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 800;
+/* The same parcel sticker follows the job from the shop to the customer's door. */
+.delivery-admin-intro {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+  color: #61412e;
 }
-
-.delivery-hud-pill h5 small {
+.delivery-admin-intro p { margin: 2px 0 0; }
+.delivery-admin-portrait { position: relative; flex: none; }
+.delivery-admin-portrait [role="img"] {
+  width: 54px;
+  height: 54px;
+  background: #c8eee4;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+.delivery-admin-portrait .parcel-art { position: absolute; right: -4px; bottom: -2px; width: 25px; }
+.delivery-panel .delivery-admin {
+  border-color: #e6c48b;
+  background: #fff8e9;
+}
+.delivery-admin .delivery-items li { background: white; }
+@media (max-height: 365px) {
+  .delivery-card.delivery-admin { gap: 3px; padding: 5px 8px; }
+  .delivery-admin-intro { font-size: 12px; }
+  .delivery-admin-portrait [role="img"] { width: 40px; height: 40px; }
+  .delivery-admin .warung-product-art { width: 25px !important; height: 25px !important; }
+  .delivery-admin .delivery-actions { margin: 0; }
+  .delivery-admin .delivery-btn { padding: 3px 8px; }
+}
+.walking-guidance:has([data-parcel]) { padding-left: 5px; }
+.walking-destination[data-parcel] {
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
+  min-height: 44px;
+  color: inherit;
+  display: grid;
+  grid-template-columns: clamp(34px, 4vw, 46px) minmax(0,1fr);
+  column-gap: 5px;
+  align-content: center;
+}
+.walking-destination .parcel-art {
+  grid-row: 1 / 3;
+  width: 100%;
+  align-self: center;
+}
+.drive-nav .drive-parcel .parcel-art { width: 38px; height: 38px; }
+.context-action[data-parcel-action] .context-action-button .parcel-art {
+  width: 82%;
+  height: 82%;
+  max-width: 62px;
+}
+.context-action[data-parcel-action][data-keyboard] .parcel-art { width: 44px; height: 44px; }
+.drive-parcel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: #895716;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.drive-parcel b {
+  position: absolute;
+  right: 1px;
+  top: 2px;
+  background: #ffdc88;
+  padding: 0 4px;
+  border-radius: 10px;
   font-size: 11px;
-  font-weight: 700;
+}
+.drive-nav > .parcel-arrival {
+  padding-left: 12px;
+}
+.mmo-side-button[data-parcel] svg {
+  padding: 6px;
+  width: var(--side-artwork-size);
+  height: var(--side-artwork-size);
+  background: #ffe1a3;
+  border-radius: 50%;
   color: #895716;
 }
-
-.delivery-steps {
-  display: flex;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* A single waybill, just above the safe edge. Leave the destination in view. */
+.game-modal-backdrop:has(+ .parcel-ticket) {
+  background: linear-gradient(#1710131c, #24141570);
 }
-.delivery-steps li {
-  flex: 1;
-  padding: 3px 5px;
-  border-radius: 8px;
-  background: #f2e7db;
-  color: #8b7665;
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-  white-space: nowrap;
+.game-panel.game-modal.parcel-ticket {
+  width: min(492px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  top: auto;
+  bottom: max(4vh, var(--game-edge-bottom));
+  transform: translateX(-50%);
+  border: 4px solid #fffdf6;
+  border-radius: 24px;
+  color: #69402c;
+  background: #fff7e7;
+  box-shadow: 0 4px #b98a57, 0 9px 18px #21121855;
+  font-size: 14px;
 }
-.delivery-steps li[data-done="true"] {
-  background: #dcefdf;
-  color: #2f6f46;
+.parcel-ticket.game-light > .game-panel-header {
+  background: #ffe09b;
+  color: #70421b;
+  padding: 0 6px 0 16px;
+  min-height: 46px;
+  gap: 6px;
 }
-.delivery-steps li[aria-current="step"] {
-  background: #ffe1a3;
-  color: #6b4310;
+.parcel-ticket.game-light > .game-panel-header h2 {
+  font-size: 18px;
+  font-weight: 850;
+  text-shadow: none;
 }
-
-.delivery-load {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 8px;
-  font-weight: 700;
+.parcel-ticket.game-light .game-panel-header [data-game-close] {
+  width: 44px;
+  height: 44px;
+  color: #79482e;
+  background: transparent;
 }
-.delivery-load-list {
-  display: grid;
-  gap: 4px;
-  max-height: 124px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  list-style: none;
-}
-.delivery-load-list li {
+.parcel-pages, .parcel-tools, .parcel-products, .parcel-products > span {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+}
+.parcel-pages button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+.parcel-pages svg {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 50%;
+  background: #fff9e6;
+  box-shadow: 0 2px #dfad5f;
+}
+.parcel-ticket .parcel-body {
+  display: grid;
+  align-content: start;
   gap: 8px;
+  padding: 10px 12px 12px;
 }
-
-/* Clear of the driving map in the top left corner on touch screens. */
-.mmo-hud:has(.drive-ui) .delivery-hud-pill {
-  top: 64px;
-  left: calc(var(--game-edge-left, 12px) + 134px);
+.parcel-waybill {
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  background: #fffdf6;
+  border-radius: 15px;
+  border: 1px solid #ebd5b2;
+  padding: 8px;
 }
-.delivery-hud-pill[data-compact] {
-  gap: 2px;
-  padding: 7px 11px;
+.parcel-stamp {
+  background: #dcf2ec;
+  border-radius: 16px;
+  display: grid;
+  justify-items: center;
+  transform: rotate(-4deg);
 }
-.delivery-hud-pill[data-compact] :is(.delivery-steps, .delivery-actions) {
-  display: none;
+.parcel-stamp svg { width: 72px; height: 72px; }
+.parcel-stamp b {
+  margin-top: -12px;
+  padding: 2px 9px;
+  font-size: 13px;
+  background: #ffdc81;
+  border: 2px solid #fffef7;
+  border-radius: 16px;
+  color: #733d0b;
+}
+.parcel-address strong { display: block; font-size: 19px; line-height: 1.2; }
+.parcel-address > span, .parcel-hint { font-weight: 650; font-size: 13px; }
+.parcel-products { margin-top: 3px; flex-wrap: wrap; }
+.parcel-products > span { gap: 1px; font-size: 12px; }
+.parcel-fare {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  gap: 1px;
+  height: 100%;
+  border-left: 2px dashed #e6cfaa;
+  padding: 0 6px 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.parcel-fare b { color: #137862; font-size: 17px; }
+.parcel-fare small { margin-top: 5px; font-size: 12px; }
+.parcel-ticket .parcel-tools .game-button {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 15px;
+}
+.parcel-ticket .parcel-tools .parcel-primary:not(:disabled) {
+  background: #087fa3;
+  box-shadow: inset 0 -3px #006585;
+}
+.parcel-primary { flex: 1; }
+.parcel-ticket button:enabled:active { transform: translateY(2px); }
+@media (max-height: 430px) {
+  .game-panel.game-modal.parcel-ticket { bottom: max(10px, var(--game-edge-bottom)); }
+  .parcel-ticket .parcel-body { gap: 6px; padding: 6px 8px 8px; }
+  .parcel-waybill { padding: 5px; grid-template-columns: 72px 1fr auto; }
+  .parcel-stamp svg { width: 62px; height: 62px; }
+}
+@media (max-width: 700px) {
+  .mmo-hud[data-modern] .drive-ui:has(.drive-parcel) {
+    > .mmo-utilitybar, .drive-actions {
+      top: calc(var(--drive-top) + 56px);
+    }
+    .drive-nav span {
+      white-space: nowrap;
+      text-wrap: nowrap;
+    }
+  }
 }

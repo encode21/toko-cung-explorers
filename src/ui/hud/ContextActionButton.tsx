@@ -1,3 +1,4 @@
+import { ParcelArt } from "./ParcelArt";
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useModernHud } from "@/state/game-settings";
 import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
@@ -263,6 +264,13 @@ export function ContextActionButton() {
   const touch = useTouchControls();
   if (!actions.length) return null;
   const action = currentContextAction(actions);
+  const parcel = action?.id.startsWith("delivery-handover:")
+    ? "Serahkan"
+    : action?.id.startsWith("delivery-take:")
+      ? "Ambil dus"
+      : action?.id.startsWith("delivery-piles:")
+        ? "Muat"
+        : null;
   const shopping =
     modern && action?.id.startsWith("pasar:") && !action.id.startsWith("pasar:talk:");
   const hook = actions.find((a) => a.id === "world:fishing:coast" && a !== action);
@@ -318,6 +326,7 @@ export function ContextActionButton() {
             className="context-action"
             data-context-action
             data-shopping={(shopping && touch) || undefined}
+            data-parcel-action={parcel || undefined}
             data-keyboard={!touch || undefined}
             data-vehicle-context-exit={action.id === "vehicle:exit" || undefined}
             data-hud-control
@@ -333,14 +342,16 @@ export function ContextActionButton() {
             >
               {busy ? (
                 <LoaderCircle className="animate-spin" aria-hidden />
+              ) : parcel ? (
+                <ParcelArt />
               ) : sale ? (
                 <SaleAmount fruit={action.id === "easy:sell-fruit"} />
               ) : (
                 <ContextObjectIcon {...action} />
               )}
-              {shopping && touch ? (
+              {(shopping || parcel) && touch ? (
                 <span className="hud-action-caption" aria-hidden>
-                  Belanja
+                  {parcel ?? "Belanja"}
                 </span>
               ) : (
                 !touch &&

@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { deliveryGuide } from "@/game/delivery/guide";
+import { deliveryWalkLeg, HANDOVER_RADIUS } from "@/game/delivery/dropoff";
 import { driveGuide, clearGuide } from "../navigation/drive-guide";
 import { routeSample } from "../navigation/roads";
 import { YACHT_DOCKS } from "@/game/mountain/model";
@@ -140,6 +140,7 @@ function guidanceGroundY(floorY: number) {
 export function QuestGuidance() {
   const muted = useGame((s) => s.guidanceMuted);
   const target = useWorldGuidanceTarget();
+  const delivery = target?.delivery;
   const feet = useRef<Group>(null);
   const arrow = useRef<Group>(null);
   const halo = useRef<Group>(null);
@@ -210,11 +211,7 @@ export function QuestGuidance() {
     ) {
       position = fishingApproach(playerPos);
       if (waypoint === "venue-nelayan" && position === FISHING_SPOT) position = target.position;
-    } else if (
-      waypoint === "gang-gate" ||
-      waypoint === "prolog-gate" ||
-      (waypoint === "delivery-target" && deliveryGuide()?.via === "gate")
-    )
+    } else if (waypoint === "gang-gate" || waypoint === "prolog-gate" || delivery?.via === "gate")
       position = gateApproach(playerPos, target.position);
     const valid = position?.length === 3 && position.every(Number.isFinite);
     feet.current.visible = halo.current.visible = valid;
@@ -242,16 +239,17 @@ export function QuestGuidance() {
     else feet.current.position.lerp(livePosition, 1 - Math.exp(-32 * delta));
 
     // Aim from the rendered indicator, not a stale simulation snapshot.
-    const dx = position[0] - feet.current.position.x;
-    const dz = position[2] - feet.current.position.z;
     const route = canRoute
       ? driveGuide(
           fishing || yacht ? FISHING_ENTRANCE : position,
           clock.elapsedTime,
-          fishing || yacht ? FISHING_DROPOFF_RADIUS : 0,
+          fishing || yacht ? FISHING_DROPOFF_RADIUS : delivery?.handover ? HANDOVER_RADIUS : 0,
           target.objective || target.activityId || target.townEvent ? null : waypoint,
         )
       : null;
+    const leg = !route && delivery?.handover ? deliveryWalkLeg(playerPos, position) : position;
+    const dx = leg[0] - feet.current.position.x;
+    const dz = leg[2] - feet.current.position.z;
     const distance = route ? route.distance : Math.hypot(dx, dz);
     feet.current.children[0]!.visible = !route && !inWater;
     if (route) arrow.current.rotation.y = 0;

@@ -37,6 +37,18 @@
   overflow: hidden;
   background: linear-gradient(90deg, #b3cf9b 0 43%, #adc66f 43% 57%, #b3cf9b 57%);
 }
+.gang-delivery-pin {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #ff923d;
+  box-shadow: 0 0 0 2px #174844;
+}
 .gang-map-road {
   position: absolute;
   left: 43%;

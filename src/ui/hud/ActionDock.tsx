@@ -2,6 +2,8 @@ import { Fragment, useEffect, useId, useRef, useState, type CSSProperties } from
 import { useAccount } from "@/auth/useSession";
 import { useModernHud } from "@/state/game-settings";
 import { useProlog } from "@/game/prolog/store";
+import { useGame } from "@/state/game-store";
+import { ParcelShortcut } from "./DeliveryTracking";
 import { DeliveryShortcut } from "./DeliveryShortcut";
 import { MissionDot } from "./MissionNotifications";
 import { useHud, type HudSheet } from "@/state/hud-store";
@@ -97,6 +99,7 @@ export function ActionDock({
       ),
     ),
   );
+  const trackingParcel = useGame((s) => s.waypoint === "delivery-target" && !s.guidanceMuted);
   const toggle = useHud((s) => s.toggleSheet);
 
   const press = (id: Exclude<HudSheet, null> | "quests") => {
@@ -116,6 +119,9 @@ export function ActionDock({
           data-guide-hint={side === "left" && hint ? true : undefined}
           className={`mmo-side-menu mmo-side-menu-${side}`}
         >
+          {side === "left" && !dungeon && !inHome && !(walkingMap && trackingParcel) && (
+            <ParcelShortcut />
+          )}
           {side === "left" && inProlog && !dungeon && (
             <>
               <PrologShortcut />

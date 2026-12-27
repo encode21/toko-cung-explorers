@@ -9,6 +9,7 @@ import {
   deliveryCommand,
   getDeliverySnapshot,
   selfLoad,
+  trackedSelfOrder,
   useDelivery,
 } from "./store";
 
@@ -42,7 +43,7 @@ export function cargoVehicle(): Cargo | null {
   const riding = ownVehicle()?.id === ride.id;
   const [x, , z] = useGame.getState().playerPos;
   const { boxes } = selfLoad(delivery);
-  const name = fleet.type === "truk" ? "truk" : ride.model === "pickup" ? "pickup" : "Viral";
+  const name = fleet.type === "truk" ? "truk" : ride.model === "pickup" ? "pickup" : "Viar";
   let blocked: string | undefined;
   if (!inUse(fleet) && fleet.status === "BROKEN") blocked = `Perbaiki ${name} dulu di Pesan antar`;
   else if (!inUse(fleet) && fleet.status === "BUSY") blocked = `Kurir sedang memakai ${name}`;
@@ -69,13 +70,23 @@ export function loadTarget(cargo = cargoVehicle()) {
   return cargo?.near && !cargo.blocked ? cargo.fleet : undefined;
 }
 
-/** Parcels on board are inside the player's vehicle on this street, not in their arms. */
+/** Only the selected parcel leaves the parked vehicle. The remaining stops stay on board. */
 export function stowedCargo() {
+  if (!getDeliverySnapshot()?.orders.length) return null;
+  const order = trackedSelfOrder();
+  const { rideId, inHand } = useDelivery.getState();
+  if (!order || order.status !== "IN_TRANSIT" || inHand === order.id) return null;
   const cargo = cargoVehicle();
-  const { loaded } = selfLoad(getDeliverySnapshot());
-  return cargo && loaded.length && loaded.every((o) => o.vehicleId === cargo.fleet.id)
-    ? cargo
-    : null;
+  const ride = (useMobility.getState().vehicles ?? []).find(
+    (v) => v.id === rideId && (v.pose.gang ?? null) === useGang.getState().inside,
+  );
+  if (ride)
+    return {
+      ride,
+      name: cargo?.ride.id === ride.id ? cargo.name : "kendaraan",
+      riding: ownVehicle()?.id === ride.id,
+    };
+  return cargo && order.stowed !== false && order.vehicleId === cargo.fleet.id ? cargo : null;
 }
 
 async function switchToCargo() {
@@ -94,13 +105,15 @@ export function boardWithParcels() {
 
 /** Load one parcel, or every waiting parcel that still fits. */
 export async function loadParcels(only?: number) {
-  if (!(await switchToCargo())) return;
+  if (!(await switchToCargo())) return false;
+  const ride = ownVehicle() ?? (loadTarget() ? cargoVehicle()?.ride : null);
   for (const { id } of selfLoad(getDeliverySnapshot()).orders) {
     if (only !== undefined && id !== only) continue;
     const load = selfLoad(getDeliverySnapshot());
     const order = load.orders.find((o) => o.id === id);
     if (order?.status !== "DISPATCHED" || !load.fits(order)) continue;
-    if (!(await deliveryCommand("delivery_pickup", { orderId: id }))) return;
+    if (!(await deliveryCommand("delivery_pickup", { orderId: id, stow: !!ride }))) return false;
+    if (ride) useDelivery.setState({ rideId: ride.id, inHand: null });
   }
   const tracked = selfLoad(getDeliverySnapshot()).loaded[0];
   if (tracked && useDelivery.getState().activeSelfOrderId === null)
@@ -108,9 +121,6 @@ export async function loadParcels(only?: number) {
   const cargo = stowedCargo();
   const game = useGame.getState();
   game.setWaypoint("delivery-target");
-  game.setToast(
-    cargo
-      ? `📦 Paket sudah di ${cargo.name}.${cargo.riding ? " Ikuti panah ke pelanggan." : " Naik lalu ikuti panah."}`
-      : "📦 Paket siap diantar. Ketuk Pakai kendaraan supaya tidak perlu jalan kaki.",
-  );
+  game.setToast(cargo ? `Paket dimuat ke ${cargo.name}` : "Paket siap diantar");
+  return true;
 }

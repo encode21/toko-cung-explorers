@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
+import { trackedSelfOrder } from "@/game/delivery/store";
+import { HANDOVER_RADIUS } from "@/game/delivery/dropoff";
 import { MapPin } from "lucide-react";
+import { ParcelArt } from "./ParcelArt";
 import type { GuidanceTarget } from "@/game/core/quest-guidance";
 import { mapDestination } from "@/game/navigation/map-destinations";
 import { useGame } from "@/state/game-store";
@@ -24,9 +27,11 @@ export function WalkingGuidance({
       target.townEvent?.label ||
       (target.activityId === "kuli" ? "Kuli angkut pasar" : mapDestination(waypoint)?.label)
     : null;
+  const parcel = waypoint === "delivery-target" ? trackedSelfOrder() : null;
   const dx = target ? target.position[0] - x : 0;
   const dz = target ? target.position[2] - z : 0;
-  const meters = Math.round(Math.hypot(dx, dz));
+  const remaining = Math.hypot(dx, dz);
+  const meters = Math.round(remaining);
   const distance =
     meters < 1000 ? meters + " m" : (meters / 1000).toFixed(1).replace(".", ",") + " km";
   // Both city and kampung mini maps follow the player with north up.
@@ -61,15 +66,39 @@ export function WalkingGuidance({
         <b aria-hidden>U</b>
       </button>
       <div className="walking-guidance">
-        <div className="walking-destination">
-          {visible && (
+        {parcel ? (
+          <button
+            type="button"
+            className="walking-destination"
+            data-parcel
+            data-hud-control
+            aria-haspopup="dialog"
+            onClick={() => useHud.getState().setSheet("self-delivery")}
+          >
+            <ParcelArt />
             <span>
-              <MapPin size={14} aria-hidden />
-              <span>Petunjuk jalan ·</span> {distance}
+              {target?.delivery?.handover && remaining <= HANDOVER_RADIUS
+                ? "Serahkan"
+                : target?.delivery?.take
+                  ? "Bongkar"
+                  : parcel.status === "DISPATCHED"
+                    ? "Ambil"
+                    : "Antar"}{" "}
+              · {distance}
             </span>
-          )}
-          <strong title={label || undefined}>{label || "Tujuan aktif"}</strong>
-        </div>
+            <strong>{target?.delivery?.via ? target.delivery.hint : parcel.npcName}</strong>
+          </button>
+        ) : (
+          <div className="walking-destination">
+            {visible && (
+              <span>
+                <MapPin size={14} aria-hidden />
+                <span>Petunjuk jalan ·</span> {distance}
+              </span>
+            )}
+            <strong title={label || undefined}>{label || "Tujuan aktif"}</strong>
+          </div>
+        )}
         {children}
       </div>
     </>

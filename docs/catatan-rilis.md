@@ -2,6 +2,28 @@
 
 ## 27 Desember 2026
 
+### Grafis dan kelancaran
+
+- Game-New: Kamu bisa memilih target 30, 45 atau 60 FPS terpisah dari kualitas grafis.
+- Game-Fix: Resolusi di tablet dan detail objek jauh kini menyesuaikan beban permainan.
+
+Buka Pengaturan Game lalu pilih Tampilan game. Pilih Otomatis agar game menentukan target FPS sesuai perangkat, atau pilih 30 untuk menghemat baterai. Angka yang tercapai bisa berbeda tergantung kondisi perangkat dan keramaian di sekitar pemain.
+
+### Antar paket warung
+
+- Game-New: Nisa bisa menyiapkan pesanan dan menunggu izinmu sebelum berangkat.
+- Game-New: Saat antar sendiri, kamu bisa mengambil dus dari kendaraan dan menyerahkannya langsung ke pelanggan.
+- Game-Fix: Kartu paket kini menyatu dengan petunjuk jalan dan tidak menutupi kontrol berkendara.
+- Game-Fix: Penanda mengikuti paket yang dipilih hingga ke pelanggan, termasuk di gang yang hanya bisa dilalui dengan berjalan kaki.
+
+Mulai level 4, buka Warungku → Pesan antar → Kurir untuk merekrut Nisa. Ia memakai satu slot kurir. Biaya rekrut Rp15.000, gaji Rp5.000 per hari dan komisinya 20% dari ongkir saat ia mengantar.
+
+Saat warung buka, Nisa menyisihkan stok untuk satu pesanan yang bisa diantar. Buka pesan Nisa di CungChat atau lihat tab Pesanan. Pilih Izinkan berangkat, Antar sendiri, atau Tolak pesanan untuk mengembalikan stok.
+
+Untuk antar sendiri, ambil dus di depan warung. Ketuk petunjuk atau ikon paket untuk melihat resi. Kalau membawa beberapa pesanan, gunakan panah lalu pilih Tuju alamat untuk mengganti tujuan.
+
+Parkir di dekat pelanggan atau di mulut gang, turun lalu dekati belakang kendaraan. Pilih Ambil dus, ikuti penanda ke pelanggan, lalu pilih Serahkan. Di komputer, tekan F untuk menjalankan aksi yang muncul.
+
 ### Dari balik setir
 
 - Game-New: Mak Lari Spider kini punya panel digital untuk kecepatan, gigi dan putaran mesin.

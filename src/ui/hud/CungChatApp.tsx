@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, Search, Users } from "lucide-react";
 import { staffCommand, useStaff } from "@/game/staff/store";
 import { loadContacts, useWarung, warungCommand } from "@/game/warung/store";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
-import type { DeliveryChat } from "@/game/delivery/model";
+import { adminRequest, type DeliveryChat } from "@/game/delivery/model";
 import {
   rupiah,
   type NpcContact,
@@ -50,6 +50,14 @@ type Conversation =
       status: string;
       at?: string;
       contact: NpcContact;
+    }
+  | {
+      kind: "admin";
+      id: string;
+      name: string;
+      preview: string;
+      status: string;
+      at: string;
     }
   | {
       kind: "delivery";
@@ -217,7 +225,8 @@ export function CungChatApp() {
       at: latest.at,
     });
   }
-  // Kontak: regulars who shopped here, newest visit first.
+  const request = adminRequest(data.delivery?.orders);
+  if (request) conversations.push({ kind: "admin", status: "Menunggu izin", ...request });
   for (const chat of data.delivery?.chats ?? []) {
     conversations.push({
       kind: "delivery",
@@ -229,6 +238,7 @@ export function CungChatApp() {
       at: new Date().toISOString(),
     });
   }
+  // Kontak: regulars who shopped here, newest visit first.
   for (const contact of contacts ?? [])
     conversations.push({
       kind: "npc",
@@ -312,6 +322,21 @@ export function CungChatApp() {
                   </li>
                 </ol>
               )
+            ) : current.kind === "admin" ? (
+              <div className="delivery-card">
+                <p>{current.preview}</p>
+                <button
+                  type="button"
+                  className="delivery-btn delivery-btn--primary"
+                  onClick={() => {
+                    setOpen(null);
+                    useWarung.setState({ panelTab: "antar" });
+                    useHud.getState().setSheet("warung");
+                  }}
+                >
+                  Tinjau pesanan
+                </button>
+              </div>
             ) : current.kind === "delivery" ? (
               <div className="delivery-card" style={{ marginTop: 12 }}>
                 <p style={{ margin: 0 }}>{current.chat.message}</p>

@@ -330,6 +330,14 @@ export const NPC_AVATARS: Record<string, AvatarConfig> = {
     footwear: "slip-on",
     headwear: "straw-hat",
   }),
+  "npc-delivery-admin": {
+    ...NPC_BASE,
+    hair: "bob",
+    hairColor: "#482730",
+    outfit: "smart",
+    outfitColor: "#159483",
+    accessory: "headset",
+  },
   "npc-nakama-packing": { ...NPC_BASE, hair: "bob", outfit: "warehouse", accessory: "headset" },
   // Women in hijab (Mpok Lela, Teh Nining, Mpok/Teh story visitors).
   "npc-hijab-a": {

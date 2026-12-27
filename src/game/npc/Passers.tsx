@@ -201,7 +201,7 @@ export function NearbyPassers({
     if (clock.elapsedTime < checkAt.current) return;
     checkAt.current = clock.elapsedTime + 0.4;
     const [x, , z] = useGame.getState().playerPos;
-    const range = scenery ? (low ? 39 : 55) : 78;
+    const range = scenery ? (low || !useRenderBudget.getState().sharp ? 39 : 55) : 78;
     const distanceSquared = (p: Passer) => {
       const dx = x - (p.from[0] + p.to[0]) / 2;
       const dz = z - (p.from[1] + p.to[1]) / 2;

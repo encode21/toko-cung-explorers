@@ -408,6 +408,7 @@ const { ContextActionButton } = await load("../src/ui/hud/ContextActionButton.ts
   },
   "@/game/vehicles/runtime": { useVehicleBoarding: store({ vehicleId: null }) },
   "@/game/home/seats": mocks["@/game/home/seats"],
+  "./ParcelArt": { ParcelArt: "ParcelArt" },
   "./SeedControls": { SeedControls: () => null },
   "./WorldActionAnchor": { WorldActionAnchor: Anchor },
   "./ContextPanel": { ContextPanel: Extras },
@@ -568,6 +569,18 @@ assert.equal(
   "completed or out-of-range quest cannot execute from stale button",
 );
 game.nearby = null;
+for (const [step, label] of [["piles", "Muat"], ["take", "Ambil dus"], ["handover", "Serahkan"]]) {
+  const id = `delivery-${step}:10`;
+  mocks["@/game/delivery/fleet-actions"].deliveryPileActions = () => [
+    { id, label, title: "Teh Euis", priority: 0, distance: 1, busy: false, execute: () => { invoked = id; } },
+  ];
+  const nodes = flatten(ContextActionButton());
+  assert(nodes.some((n) => n.type === "ParcelArt"));
+  assert(nodes.some((n) => n.props?.["data-parcel-action"] === label));
+  await resolver.performContextAction();
+  assert.equal(invoked, id);
+}
+mocks["@/game/delivery/fleet-actions"].deliveryPileActions = noActions;
 game.playerPos = [-564, 1.03, -61.4];
 assert.equal(resolver.currentContextAction().id, "boat:board");
 assert.ok(!flatten(ContextActionButton()).some((n) => n.type === "kbd"));

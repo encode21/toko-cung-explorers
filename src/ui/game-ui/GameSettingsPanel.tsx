@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useAudioSettings } from "@/game/audio/audio-manager";
 import { useMusic } from "@/game/audio/music-store";
 import { useProfile } from "@/identity/profile-store";
-import { LOW_QUALITY } from "@/game/engine/quality";
+import { AUTO_FPS, LOW_POWER } from "@/game/engine/quality";
 import { useGameSettings, type GraphicsQuality } from "@/state/game-settings";
 import { useHud } from "@/state/hud-store";
 import { FullscreenController } from "./FullscreenController";
@@ -217,7 +217,7 @@ export function GameSettingsPanel() {
                 aria-pressed={settings.graphics === value}
                 onClick={() =>
                   // Weak devices (Auto → Rendah) must opt in before the heaviest tier.
-                  value === "HIGH" && LOW_QUALITY && settings.graphics !== "HIGH"
+                  value === "HIGH" && LOW_POWER && settings.graphics !== "HIGH"
                     ? setConfirmHigh(true)
                     : (setConfirmHigh(false), settings.update({ graphics: value }))
                 }
@@ -249,6 +249,22 @@ export function GameSettingsPanel() {
             </div>
           )}
           <p className="settings-note">Otomatis menyesuaikan resolusi dan bayangan.</p>
+          <p className="settings-note">Target FPS</p>
+          <div className="settings-quality" role="group" aria-label="Target FPS">
+            {(["AUTO", 30, 45, 60] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={settings.frameRate === value}
+                onClick={() => settings.update({ frameRate: value })}
+              >
+                {value === "AUTO" ? "Otomatis" : value}
+              </button>
+            ))}
+          </div>
+          <p className="settings-note">
+            Otomatis menargetkan {AUTO_FPS} FPS di perangkat ini. Pilih 30 untuk hemat baterai.
+          </p>
           <div className="settings-divider" />
           <p className="settings-note">Tampilan HUD</p>
           <div className="settings-quality settings-ui-size" role="group" aria-label="Tampilan HUD">

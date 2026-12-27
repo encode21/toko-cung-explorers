@@ -6,11 +6,13 @@ import { useMobility } from "../mobility/store";
 import { useTruckRoom, renderedTruck } from "../missions/truck-state";
 import { renderedVehicles } from "../vehicles/runtime";
 import { bikeModel, vehicleFor, type RideVehicle } from "../vehicles/model";
+import { deliveryApproach } from "../delivery/dropoff";
 import { parkingRoute, roadRoute, type RoadPoint } from "./roads";
 
 export const useDriveGuide = create(() => ({
   points: [] as RoadPoint[],
   gang: false,
+  door: null as { x: number; z: number } | null,
   distance: 0,
 }));
 export function useDriving() {
@@ -27,7 +29,9 @@ export function useDriving() {
 }
 let last = -Infinity;
 export function clearGuide() {
-  if (useDriveGuide.getState().points.length) useDriveGuide.setState({ points: [], distance: 0 });
+  const guide = useDriveGuide.getState();
+  if (guide.points.length || guide.door)
+    useDriveGuide.setState({ points: [], distance: 0, door: null });
   last = -Infinity;
 }
 /** Sample the visible chassis rather than the driver's seat or camera angle. */
@@ -57,6 +61,7 @@ export function driveGuide(
     if (waypoint?.startsWith("convoy-")) arrivalRadius = 13;
     const gang = useGang.getState();
     const layout = gang.inside !== null && gang.data?.layout;
+    const door = waypoint === "delivery-target" && arrivalRadius && !layout ? { x, z } : null;
     const points = layout
       ? [from.z, z].map((t) => ({
           x: layout.origin[0] + (z > from.z ? 1.6 : -1.6),
@@ -66,12 +71,12 @@ export function driveGuide(
         }))
       : ride && waypoint && !arrivalRadius && !bikeModel(ride.model)
         ? parkingRoute(from, { x, z }, waypoint)
-        : roadRoute(from, { x, z }, arrivalRadius);
+        : roadRoute(from, door ? deliveryApproach(door) : { x, z }, arrivalRadius);
     const distance = points.reduce(
       (sum, p, i) => (i ? sum + Math.hypot(p.x - points[i - 1]!.x, p.z - points[i - 1]!.z) : 0),
       0,
     );
-    useDriveGuide.setState({ points, gang: !!layout, distance });
+    useDriveGuide.setState({ points, gang: !!layout, distance, door });
   }
   return useDriveGuide.getState();
 }

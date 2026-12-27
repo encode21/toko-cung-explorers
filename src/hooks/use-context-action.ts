@@ -1,3 +1,4 @@
+import { useDelivery } from "@/game/delivery/store";
 import { useGang } from "@/game/gang/store";
 import { useKebun } from "@/game/kebun/store";
 import { useHome } from "@/game/home/store";
@@ -40,6 +41,7 @@ const stores = [
   useProlog,
   usePulang,
   useWarung,
+  useDelivery,
   useMountain,
   useTruckRoom,
   useMobility,

@@ -4,13 +4,26 @@ import { useWarung } from "@/game/warung/store";
 import { useMobility } from "@/game/mobility/store";
 import { vehicleFor } from "@/game/vehicles/model";
 import { connectionId } from "@/net/channel-store";
+import { parkedForDelivery, tailgate } from "./dropoff";
 import { stowedCargo } from "./cargo";
-import { trackedSelfOrder, useDelivery } from "./store";
+import { trackedSelfOrder, useDelivery } from "@/game/delivery/store";
+
+/** A single waypoint ID survives loading, changing vehicles and switching customers. */
+export function useDeliveryWaypoint(active: boolean) {
+  useWarung((s) => (active ? s.data?.delivery?.orders : null));
+  useDelivery((s) => (active ? s.piles : null));
+  useDelivery((s) => (active ? s.inHand : null));
+  useDelivery((s) => (active ? s.rideId : null));
+  useDelivery((s) => (active ? s.activeSelfOrderId : null));
+  useMobility((s) => (active ? s.vehicles : null));
+}
 
 export type DeliveryGuide = {
   position: [number, number, number];
   /** Set when the stop is in the other world: `position` is then the way there. */
   via?: "gate" | "halte" | "drive" | "cargo";
+  handover?: boolean;
+  take?: boolean;
   hint: string;
 };
 
@@ -31,14 +44,28 @@ export function deliveryGuide(): DeliveryGuide | null {
   };
 
   const cargo = stowedCargo();
-  if (cargo && !cargo.riding) {
+  if (cargo && !riding) {
     const { x, z } = cargo.ride.pose;
-    // The parcels are in the vehicle: it has to come along before anything can be handed over.
-    if (inside !== null || Math.hypot(x - order.pos[0], z - order.pos[2]) > 30)
-      return { position: [x, 0, z], via: "cargo", hint: `Naik ${cargo.name}, paketnya di dalam` };
+    const parked =
+      inside === null && parkedForDelivery({ x, z }, { x: order.pos[0], z: order.pos[2] });
+    return {
+      position: parked ? tailgate(cargo.ride) : [x, 0, z],
+      via: "cargo",
+      take: parked,
+      hint: parked
+        ? cargo.name === "kendaraan"
+          ? "Ambil dus"
+          : `Ke bak ${cargo.name}`
+        : `Naik ${cargo.name}`,
+    };
   }
+  // A rented or despawned vehicle has no physical chassis after reconnecting.
+  if (order.stowed && !riding && inside === null)
+    return { position: order.pos, take: true, hint: "Ambil dus dari muatan" };
   if (order.status === "IN_TRANSIT")
-    return inside === null ? { position: order.pos, hint: order.addressLabel } : leave("kota");
+    return inside === null
+      ? { position: order.pos, handover: true, hint: order.addressLabel }
+      : leave("kota");
 
   const pile = useDelivery
     .getState()

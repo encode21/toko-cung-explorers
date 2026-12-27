@@ -152,6 +152,10 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
   const spots: MapSpot[] = underground ? [] : [...MAP_DESTINATIONS];
   const gate = gang && !underground ? mapDestination("gang-gate") : null;
   if (gate) spots.push(gate);
+  if (!underground && insideGang === null && waypoint === "delivery-target") {
+    const delivery = mapDestination(waypoint);
+    if (delivery) spots.push(delivery);
+  }
   const objective = questTarget?.objective;
   // Hidden/secret clues stay discoverable in the world, not exposed by the map.
   if (questTarget?.realm === "WORLD" && !objective?.hidden && !objective?.secret) {
@@ -205,7 +209,15 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
       : [];
   // Prioritize the current route, then lots when toggled, then familiar landmarks.
   const priority = (p: MapSpot) =>
-    p.icon === "quest" ? 3 : p.id === waypoint ? 2 : p.id === "map-store" ? 1 : 0;
+    p.id === "delivery-target"
+      ? 4
+      : p.icon === "quest"
+        ? 3
+        : p.id === waypoint
+          ? 2
+          : p.id === "map-store"
+            ? 1
+            : 0;
   pins.sort((a, b) => priority(b) - priority(a));
   const groups = groupMapPins([
     ...pins.filter((p) => priority(p) >= 2),

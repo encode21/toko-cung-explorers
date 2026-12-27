@@ -21,6 +21,7 @@ export type HudSheet =
   | "archive"
   | "daily-missions"
   | "delivery"
+  | "self-delivery"
   | "beginner-guide"
   | "kulakan-book"
   | "shop"

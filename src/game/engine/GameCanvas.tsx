@@ -86,7 +86,15 @@ import { ActionProjection } from "@/game/interactions/ActionProjection";
 import { RemotePlayers } from "@/game/net/RemotePlayers";
 import { Pets } from "@/game/pets/Pets";
 import { BarnFind } from "@/game/barn/BarnFind";
-import { LOW_QUALITY, renderDpr, outdoorViewDistance } from "@/game/engine/quality";
+import {
+  LOW_POWER,
+  frameLimiter,
+  LOW_QUALITY,
+  renderDpr,
+  outdoorViewDistance,
+  targetFps,
+} from "@/game/engine/quality";
+import { useGameSettings } from "@/state/game-settings";
 import { AdaptiveQuality, selectBudgetTier, useRenderBudget } from "./AdaptiveQuality";
 
 import { VehicleExhaust } from "@/game/traffic/VehicleExhaust";
@@ -106,20 +114,15 @@ const ShowroomInterior = lazy(() =>
 );
 const SKY = "#b9d8ef";
 
-// Slack below the target interval, so each screen renders every nth vsync, not one later:
-// 60/90/120 Hz phones give 30 FPS. Computers give 60 at 120 Hz and never drop below 60.
-const MIN_FRAME_MS = LOW_QUALITY ? 1000 / 30 - 4 : 1000 / 60 - 7;
-
-/** Phones: a steady 30 FPS feels smoother and runs cooler than an uneven 35–60. Computers stop at about 60, or a 120 Hz laptop runs hot (needs frameloop="never": with "demand" it still rendered ~100 FPS, something keeps invalidating). */
+/** A single continuous clock even when the player switches FPS in Settings. */
 function FrameCap() {
   const advance = useThree((s) => s.advance);
   useEffect(() => {
     const start = performance.now();
-    let last = 0;
+    const shouldRender = frameLimiter();
     let id = requestAnimationFrame(function tick(now) {
       id = requestAnimationFrame(tick); // First, so one failed frame cannot stop the game.
-      if (now - last >= MIN_FRAME_MS) {
-        last = now;
+      if (shouldRender(now, targetFps(useGameSettings.getState().frameRate))) {
         advance((now - start) / 1000); // "never" loop wants seconds from 0: clock.elapsedTime starts at 0
       }
     });
@@ -288,7 +291,7 @@ export function GameCanvas() {
                 <Physics
                   debug={editor.canEdit && editor.mode !== "PLAYER" && !!editor.show["colliders"]}
                   gravity={[0, WORLD_GRAVITY, 0]}
-                  timeStep={LOW_QUALITY ? 1 / 30 : 1 / 60}
+                  timeStep={LOW_POWER ? 1 / 30 : 1 / 60}
                 >
                   <group name={"TravelLocation-" + place.key}>
                     {mandalika ? (

@@ -29,6 +29,8 @@ import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { PhoneShortcut } from "./PhoneShortcut";
 import { useModernHud } from "@/state/game-settings";
 import { UtilityBar, WeatherAndClock } from "./UtilityBar";
+import { HANDOVER_RADIUS, parkedForDelivery } from "@/game/delivery/dropoff";
+import { ParcelShortcut } from "./DeliveryTracking";
 import { StopGuidanceButton } from "./StopGuidanceButton";
 import "./driving-hud.css";
 
@@ -84,6 +86,9 @@ export function DrivingHud({ touch }: { touch: boolean }) {
     }
   }
   const guide = useDriveGuide();
+  const toDoor = guide.door ? Math.hypot(x - guide.door.x, z - guide.door.z) : Infinity;
+  const atCustomer = toDoor <= HANDOVER_RADIUS;
+  const walkToDoor = guide.door && guide.distance < 6 && parkedForDelivery({ x, z }, guide.door);
   const fishing = useGame(
     (s) =>
       (s.waypoint === "venue-fishing" ||
@@ -145,7 +150,12 @@ export function DrivingHud({ touch }: { touch: boolean }) {
       {!pilot && mandalika && <RaceHud />}
       {!pilot && !bromo && !mandalika && (
         <div className="drive-nav" data-hud-control>
-          {atPier ? (
+          {atCustomer || walkToDoor ? (
+            <div className="parcel-arrival">
+              <strong>Turun & ambil dus</strong>
+              <span>{distance(toDoor)} ke tujuan</span>
+            </div>
+          ) : atPier ? (
             <>
               <Footprints />
               <div>
@@ -174,6 +184,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
               </>
             )
           )}
+          <ParcelShortcut driving />
           {showOffer && (
             <button
               type="button"

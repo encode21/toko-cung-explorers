@@ -21,8 +21,13 @@ const roster = [
 ];
 const GameModal = () => null;
 const GameButton = () => null;
+let parcel, parkedCargo;
 const mocks = {
-  "@/game/delivery/store": { useDelivery: store(() => ({})) },
+  "@/game/delivery/store": {
+    useDelivery: store(() => ({ piles: { city: [{ orderId: 1, x: 2, z: 12 }] } })),
+    trackedSelfOrder: () => parcel,
+  },
+  "./cargo": { stowedCargo: () => parkedCargo },
   "@/game/fishing/store": { useFishing: store(() => ({})) },
   "@/auth/useSession": { useAccount: store(() => ({ user: null })) },
   "@/net/channel-store": { connectionId: "self", useChannels: store(() => ({ lease: null })) },
@@ -360,6 +365,26 @@ for (const field of ["hidden", "secret"]) {
   assert(!tree.some((n) => n.props?.["aria-label"]?.endsWith("Temui warga")));
   delete questTarget.objective[field];
 }
+reset();
+game.waypoint = "delivery-target";
+parcel = { id: 1, npcName: "Teh Euis", status: "DISPATCHED", pos: [-61, 0, -18] };
+assert.deepEqual(guidance.useWorldGuidanceTarget().position, [2, 0, 12]);
+parcel.status = "IN_TRANSIT";
+parkedCargo = { ride: { pose: { x: -61, z: 15.2 } }, name: "Viar", riding: false };
+const unload = guidance.useWorldGuidanceTarget();
+assert.deepEqual(unload.position, [-61, 0, 15.2]);
+assert.equal(unload.delivery.take, true);
+assert(!unload.delivery.handover, "Paket masih di kendaraan");
+parkedCargo = null;
+for (const [name, pos] of [["Teh Euis", [-61, 0, -18]], ["Mbak Sari", [104, 0, 0.6]]]) {
+  parcel = { ...parcel, npcName: name, pos };
+  assert.deepEqual(guidance.useWorldGuidanceTarget().position, pos);
+  const pin = render().find((n) => n.props?.["data-active"] && n.props["aria-label"]?.includes(name));
+  assert(pin, "The tracked delivery stays pinned when the customer changes");
+  const point = projectMapPoint(pos[0], pos[2], { width: 844, height: 390, x: 0, z: 8, range: 240 });
+  assert.deepEqual(pin.props.style, { left: point.x, top: point.y });
+}
+parcel = null;
 reset();
 club.inside = true;
 tree = render();

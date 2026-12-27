@@ -56,6 +56,10 @@ import { roadsideHit, breakSpeed, topple } from "../world/roadside";
 import { isPatrol } from "../traffic/city-routes";
 import { busted, witnessContact } from "../traffic/police";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
+import { StyledBatch } from "@/game/assets/StyledBatch";
+import { boxStack } from "@/game/warung/KulakanDeliveryScene";
+import { useWarung } from "@/game/warung/store";
+import { useDelivery } from "@/game/delivery/store";
 import { npcKnocks, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { playNpcHitSfx, playScrapeSfx } from "@/game/audio/sfx";
 import { createNearbyEngines } from "@/game/audio/nearby-engines";
@@ -188,11 +192,13 @@ function vehicleNearby(p: RidePose, [x, , z]: [number, number, number]) {
 
 function ParkedVehicle({
   vehicle: v,
+  parcels,
   bromo = false,
   airport = false,
   cabin = false,
 }: {
   vehicle: RideVehicle;
+  parcels: number;
   bromo?: boolean;
   airport?: boolean;
   cabin?: boolean;
@@ -233,6 +239,10 @@ function ParkedVehicle({
   const bike = bikeModel(v.model);
   const lightsEnabled = bike || seatedDriver(v) !== undefined;
   const bounds = VEHICLE_DEFINITIONS[v.model].collision;
+  const cartons = useMemo(() => {
+    if (!parcels || !["viar", "truck", "pickup"].includes(v.model)) return null;
+    return boxStack(parcels, parcels > 1 ? -0.275 : 0);
+  }, [parcels, v.model]);
   const wheels = VEHICLE_DEFINITIONS[v.model].wheels;
   const wheelbase = wheels[wheels.length - 1]![2] - wheels[0]![2];
   const shape = useMemo(() => new rapier.Cuboid(...bounds.half), [rapier, bounds]);
@@ -1139,9 +1149,19 @@ function ParkedVehicle({
             kind={v.model}
             color={v.color}
             emptyBed
+            cargoOpen={!!cartons && v.model === "truck" && !v.occupants.length}
             cabin={cabin}
             lightsEnabled={lightsEnabled}
           />
+        )}
+        {cartons && (
+          <group
+            position={
+              v.model === "truck" ? [0, 0.97, -2.35] : [0, 0.69, v.model === "viar" ? -0.9 : -1.55]
+            }
+          >
+            <StyledBatch items={cartons} />
+          </group>
         )}
       </group>
     </>
@@ -1210,6 +1230,18 @@ export function PlayerVehicles({
   const arrival = useContext(ArrivalContext);
   const destination = arrival && arrivalPosition();
   const cabinId = useVehicleInput((s) => s.cabinVehicleId);
+  const cargoId = useDelivery((s) => s.rideId);
+  const held = useDelivery((s) => s.inHand);
+  const parcels = useWarung(
+    (s) =>
+      s.data?.delivery?.orders.reduce(
+        (total, order) =>
+          order.assignedSelf && order.status === "IN_TRANSIT" && order.id !== held
+            ? total + order.boxes
+            : total,
+        0,
+      ) ?? 0,
+  );
   const servicing = useWorkshop((s) => s.service?.id);
   useEffect(() => {
     for (const id of Object.keys(useDents.getState()))
@@ -1230,6 +1262,7 @@ export function PlayerVehicles({
           >
             <ParkedVehicle
               vehicle={v}
+              parcels={cargoId === v.id ? parcels : 0}
               bromo={bromo}
               airport={airport}
               cabin={v.id === cabinId && servicing !== v.id}

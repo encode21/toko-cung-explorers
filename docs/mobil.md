@@ -79,6 +79,8 @@ Harga di katalog membuka [Konfirmasi Pembelian](../src/ui/hud/PurchaseConfirmati
 ### Kendaraan niaga, jip sewaan dan model lama
 
 - Kendaraan Cung Niaga milik pemain membawa penanda `niaga` (ID varian, hanya terlihat oleh pemilik) dari server. [Muatan antar](../src/game/delivery/cargo.ts) mencocokkannya dengan armada Pesan antar, jadi paket warung bisa dimuat langsung dan kapasitas mengikuti kendaraan itu. Jangan mencocokkan lewat warna karena cat bisa diganti.
+- Ketika paket naik kendaraan, tampilkan tumpukan maksimal enam dus di bak Viar, pikap, atau truk. Jumlah pesanan dan kapasitas sebenarnya tetap mengikuti server. Truk boks membuka pintu muatan saat berhenti tanpa penumpang. Setelah turun di dekat tujuan, arahkan pemain ke ujung bak sesuai putaran kendaraan. Ambil dus memindahkan paket aktif ke tangan, sementara muatan tujuan lain tetap di kendaraan. Serahkan hanya tersedia sambil berjalan di dekat penerima.
+
 | Model | Gigi | Jeda gas (ms) |
 |:--|--:|--:|
 | `truck` | 5 | 300 |
@@ -326,6 +328,10 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **27 Desember 2026** — Tambahkan visual dus di kendaraan, titik bongkar sesuai arah bak, serta animasi ambil dan serah terima. Uji alur dari penanda parkir ke pelanggan di [tes pengantaran](../tests/delivery-dropoff.test.mjs). Identitas, kecepatan, kapasitas dan fisika kendaraan tetap.
+
+- **27 Desember 2026** — Satukan akses muatan dengan navigasi berkendara. Tandai pintu pelanggan terpisah dari ujung jalur mobil, arahkan pengemudi ke mulut gang barat dan izinkan pemain berjalan dari kendaraan niaga yang diparkir di sana. Target FPS dapat dipilih terpisah dari grafis, dengan langkah simulasi tetap sesuai kemampuan perangkat. Batas kecepatan dan ID kendaraan tetap.
 
 - **27 Desember 2026** — Bedakan panel masing-masing model. Tambah panel digital dan sesuaikan ketinggian mata di `cung-velocity`, lalu naikkan jam `cung-mini` agar terlihat di atas tangan. Periksa batas panel, respons instrumen, kemudi dan pelepasan tekstur. ID, kursi, performa, suara dan kamera luar tetap.
 

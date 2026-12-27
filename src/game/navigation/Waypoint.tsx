@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
 import { mapDestination } from "./map-destinations";
+import { useDeliveryWaypoint } from "@/game/delivery/guide";
 import { useClub } from "@/game/club/store";
 import { useGame } from "@/state/game-store";
 
@@ -11,6 +12,7 @@ export function Waypoint() {
   const waypoint = useGame((s) =>
     s.guidanceMuted && s.waypoint?.startsWith("prolog-") ? null : s.waypoint,
   );
+  useDeliveryWaypoint(waypoint === "delivery-target");
   const ref = useRef<THREE.Group>(null);
   const underground = useClub((s) => s.inside && !s.outdoor);
   const zone = underground ? undefined : mapDestination(waypoint);

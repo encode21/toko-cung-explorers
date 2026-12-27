@@ -12,12 +12,22 @@ export type DeliveryPile = {
   z: number;
 };
 
+export type ParcelTransfer = {
+  order: DeliveryOrder;
+  player: [number, number, number];
+  vehicle?: [number, number, number];
+};
+
 export interface DeliveryState {
   busy: boolean;
   error: string | null;
   /** Currently tracked self-delivery order ID (for HUD waypoint & handover). */
   activeSelfOrderId: number | null;
   setActiveSelfOrderId: (id: number | null) => void;
+  /** Ride that last carried this load, including ordinary vehicles without a fleet slot. */
+  rideId: string | null;
+  inHand: number | null;
+  handoff: ParcelTransfer | null;
   /** Parcels waiting outside the warung, per mounted scene. */
   piles: Partial<Record<"city" | "gang", DeliveryPile[]>>;
   /** Loading spot in front of the own warung, per mounted scene. */
@@ -29,6 +39,9 @@ export const useDelivery = create<DeliveryState>((set) => ({
   busy: false,
   error: null,
   activeSelfOrderId: null,
+  rideId: null,
+  inHand: null,
+  handoff: null,
   piles: {},
   docks: {},
   setActiveSelfOrderId: (id) => set({ activeSelfOrderId: id }),
@@ -75,7 +88,8 @@ export function selfLoad(
 
 export function trackedSelfOrder(): DeliveryOrder | undefined {
   // Deliver what is on board first, then go back for the rest.
-  const { orders: all, loaded } = selfLoad(getDeliverySnapshot());
+  const all = activeSelfOrders(getDeliverySnapshot());
+  const loaded = all.filter((o) => o.status === "IN_TRANSIT");
   const orders = loaded.length ? loaded : all;
   return orders.find((o) => o.id === useDelivery.getState().activeSelfOrderId) ?? orders[0];
 }
@@ -89,6 +103,7 @@ export async function deliveryCommand(
     | "delivery_prepare"
     | "delivery_dispatch"
     | "delivery_pickup"
+    | "delivery_take"
     | "delivery_unload"
     | "delivery_switch_vehicle"
     | "delivery_recall"
@@ -101,6 +116,7 @@ export async function deliveryCommand(
     | "delivery_buy_vehicle",
   payload: Record<string, unknown> = {},
 ): Promise<boolean> {
+  if (useDelivery.getState().busy) return false;
   useDelivery.setState({ busy: true, error: null });
   try {
     const needsRequestId = [
@@ -124,6 +140,9 @@ export async function deliveryCommand(
     const selfOrders = activeSelfOrders(snap);
     const currentTracked = useDelivery.getState().activeSelfOrderId;
     const { loaded } = selfLoad(snap);
+    const held = useDelivery.getState().inHand;
+    if (!loaded.length) useDelivery.setState({ rideId: null, inHand: null });
+    else if (held && !loaded.some((o) => o.id === held)) useDelivery.setState({ inHand: null });
     const pool = loaded.length ? loaded : selfOrders;
     if (selfOrders.length > 0 && !pool.some((o) => o.id === currentTracked)) {
       // Several parcels on board: carry on with the nearest customer.

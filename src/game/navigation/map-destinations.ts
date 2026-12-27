@@ -451,7 +451,11 @@ export function mapDestination(id: string | null | undefined): MapDestination | 
       const carrying = target.status === "IN_TRANSIT";
       return {
         id: "delivery-target",
-        label: carrying ? `📦 Antar ke ${target.npcName}` : `📦 Ambil paket ${target.npcName}`,
+        label: stop.via
+          ? stop.hint
+          : carrying
+            ? `Antar ke ${target.npcName}`
+            : `Ambil paket ${target.npcName}`,
         detail: stop.hint,
         icon: "truck",
         position: stop.position,
