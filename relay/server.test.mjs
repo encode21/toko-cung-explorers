@@ -57,13 +57,13 @@ test("broadcast reaches peers but not the sender; presence syncs and clears on l
   await a.ch.track({ name: "A" });
   await b.ch.track({ name: "B" });
   await wait(100);
-  assert.deepEqual(gotB, [{ x: 1 }]);
+  assert.deepEqual(gotB, [{ x: 1, id: "a" }]);
   assert.deepEqual(gotA, []);
-  assert.deepEqual(Object.keys(b.ch.presenceState()).sort(), ["pa", "pb"]);
-  assert.equal(b.ch.presenceState().pa[0].name, "A");
+  assert.deepEqual(Object.keys(b.ch.presenceState()).sort(), ["a", "b"]);
+  assert.equal(b.ch.presenceState().a[0].name, "A");
   a.ch.close();
   await wait(100);
-  assert.deepEqual(Object.keys(b.ch.presenceState()), ["pb"]);
+  assert.deepEqual(Object.keys(b.ch.presenceState()), ["b"]);
   b.ch.close();
 });
 
@@ -85,6 +85,44 @@ test("only signed fish records reach peers through poses and presence", async ()
   assert.deepEqual(b.ch.presenceState().a[0].pose.trophy, record);
   a.ch.close();
   b.ch.close();
+});
+
+test("players cannot speak as the GM or as another player", async () => {
+  const lease = (conn, extra) =>
+    sign({ world_realtime: true, world_channel: "id", connection_id: conn, exp: 9e9, ...extra });
+  const victim = await join("world:id", "victim", lease("victim", { sub: "u-victim" }));
+  const evil = await join("world:id", "victim", lease("evil", { sub: "u-evil", name: "Budi" }));
+  const legacy = await join("world:id", "old", lease("old"));
+  const got = [];
+  for (const event of ["chat", "state", "vehicle_pose", "traffic"])
+    victim.ch.on("broadcast", { event }, ({ payload }) => got.push([event, payload]));
+  await victim.ch.track({ userId: "u-victim" });
+  await evil.ch.track({ userId: "u-victim", playerId: "u-victim", pose: { id: "victim" } });
+  const say = (ch, event, payload) => ch.send({ type: "broadcast", event, payload });
+  await say(evil.ch, "chat", { from: "gm", name: "GM Toko Cung", text: "palsu", at: "x" });
+  await say(evil.ch, "state", { id: "victim" });
+  await say(evil.ch, "vehicle_pose", { driver: "victim" });
+  await say(evil.ch, "traffic", { host: "victim" });
+  await say(legacy.ch, "chat", { from: "gm", name: "GM Toko Cung", text: "palsu" });
+  await wait(100);
+  const [chat, state, vehicle, traffic, old] = got.map(([, p]) => p);
+  assert.deepEqual([chat.from, chat.name, chat.text], ["evil", "Budi", "palsu"]);
+  assert.ok(Number.isFinite(chat.at));
+  assert.deepEqual([state.id, vehicle.driver, traffic.host], ["evil", "evil", "evil"]);
+  assert.deepEqual([old.from, old.name], ["old", "Pemain"]);
+  const roster = victim.ch.presenceState();
+  assert.equal(roster.victim[0].userId, "u-victim");
+  assert.deepEqual(
+    [roster.evil[0].userId, roster.evil[0].playerId, roster.evil[0].pose.id],
+    ["u-evil", "u-evil", "evil"],
+  );
+  const anonymous = await join(
+    "world:id",
+    "x",
+    sign({ world_realtime: true, world_channel: "id", exp: 9e9 }),
+  );
+  assert.equal(anonymous.status, "CHANNEL_ERROR");
+  for (const p of [victim, evil, legacy]) p.ch.close();
 });
 
 test("rooms are isolated and a token cannot join another room", async () => {
@@ -144,8 +182,11 @@ test("Laravel GM chat endpoint broadcasts only to the token's room", async () =>
         messages: [{ topic, event: "chat", private: true, payload: { text: "halo" } }],
       }),
     });
-  assert.equal((await post(token("ch-5", "gm"), "world:ch-5")).status, 202);
-  assert.equal((await post(token("ch-5", "gm"), "world:ch-6")).status, 403);
+  const gm = sign({ world_realtime: true, world_channel: "ch-5", exp: 9e9 });
+  assert.equal((await post(gm, "world:ch-5")).status, 202);
+  assert.equal((await post(gm, "world:ch-6")).status, 403);
+  // A player's own lease must not reach the server-only endpoint.
+  assert.equal((await post(token("ch-5", "a"), "world:ch-5")).status, 403);
   assert.equal((await post("bad", "world:ch-5")).status, 401);
   const health = await fetch(`${base}/health`);
   assert.equal(health.status, 200);

@@ -32,6 +32,24 @@ export function verifyToken(token, secret, nowSec = Date.now() / 1000) {
   }
 }
 
+// The payload field that names the sender in each client event.
+const SENDER = {
+  state: "id",
+  chat: "from",
+  social: "from",
+  world_snapshot_request: "from",
+  mission_command: "from",
+  mission_drive: "from",
+  mission_snapshot: "host",
+  mission_result: "host",
+  traffic: "host",
+  bus: "peer",
+  vehicle_pose: "driver",
+  vehicle_impact: "driver",
+  vehicle_crash: "driver",
+};
+const RESERVED_NAME = /\bgm\b|game\s*master|admin|toko\s*cung/i;
+
 export function createRelay({
   secret,
   maxPayload = 32 * 1024,
@@ -64,6 +82,18 @@ export function createRelay({
       .update(`fish:${session.channel}:${session.connection}:${fishId}:${mm}`).digest();
     if (crypto.timingSafeEqual(expected, Buffer.from(proof, "hex")))
       pose.trophy = { fishId, bestCm: mm / 10 };
+  };
+  // Players may only speak as the connection and account in their signed lease.
+  const stampSender = (event, payload, s) => {
+    if (!payload || typeof payload !== "object") return payload;
+    if (SENDER[event]) payload[SENDER[event]] = s.connection;
+    if (event === "chat") {
+      const name = s.name ?? (typeof payload.name === "string" ? payload.name : "");
+      payload.name = RESERVED_NAME.test(name) || !name.trim() ? "Pemain" : name.slice(0, 40);
+      payload.text = typeof payload.text === "string" ? payload.text.slice(0, 200) : "";
+      payload.at = Date.now();
+    }
+    return payload;
   };
   const fanout = (topic, msg, except) => {
     const data = JSON.stringify(msg);
@@ -106,18 +136,20 @@ export function createRelay({
     if (!m || typeof m.t !== "string") return;
     if (m.t === "join") {
       const claims = verifyToken(m.token, secret);
-      if (!claims) return kick(ws, 4001, "unauthorized");
+      if (!claims || typeof claims.connection_id !== "string" || !claims.connection_id)
+        return kick(ws, 4001, "unauthorized");
       if (m.topic !== `world:${claims.world_channel}`) return kick(ws, 4003, "topic_not_allowed");
-      if (typeof m.key !== "string" || !m.key || m.key.length > 80)
-        return kick(ws, 4004, "bad_key");
       if (s.topic) leave(ws);
       clearTimeout(s.joinTimer);
       Object.assign(s, {
         topic: m.topic,
-        key: m.key,
+        // Never the client's own key: it could take over another player's presence.
+        key: claims.connection_id,
         exp: claims.exp,
         channel: claims.world_channel,
         connection: claims.connection_id,
+        player: claims.sub,
+        name: claims.name,
       });
       if (!rooms.has(m.topic)) rooms.set(m.topic, new Set());
       rooms.get(m.topic).add(ws);
@@ -135,6 +167,7 @@ export function createRelay({
       if (!claims || claims.world_channel !== s.channel || claims.connection_id !== s.connection)
         return kick(ws, 4001, "unauthorized");
       s.exp = claims.exp;
+      s.name = claims.name;
       sports.auth(ws, claims.visit);
       return;
     }
@@ -148,9 +181,12 @@ export function createRelay({
       if (m.event === "sports_state") return;
       if (m.event === "sports") return sports.command(ws, m.payload);
       if (m.event === "state") filterTrophy(m.payload, s);
-      fanout(s.topic, { t: "bc", event: m.event, payload: m.payload ?? null }, ws);
+      const payload = stampSender(m.event, m.payload ?? null, s);
+      fanout(s.topic, { t: "bc", event: m.event, payload }, ws);
     } else if (m.t === "track" && m.meta && typeof m.meta === "object") {
       filterTrophy(m.meta.pose, s);
+      stampSender("state", m.meta.pose, s);
+      if (s.player) m.meta.userId = m.meta.playerId = s.player;
       if (!presence.has(s.topic)) presence.set(s.topic, new Map());
       presence.get(s.topic).set(s.key, { ws, meta: m.meta });
       presenceSync(s.topic);
@@ -183,6 +219,8 @@ export function createRelay({
     if (req.method === "POST" && req.url === "/realtime/v1/api/broadcast") {
       const claims = verifyToken((req.headers.authorization ?? "").replace(/^Bearer /, ""), secret);
       if (!claims) return reply(401, { error: "unauthorized" });
+      // Player leases carry a connection_id. Only Laravel's GM token has none.
+      if (claims.connection_id) return reply(403, { error: "server_only" });
       let body;
       try {
         body = JSON.parse(await readBody(req, 64 * 1024));

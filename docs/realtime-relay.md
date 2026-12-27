@@ -20,13 +20,17 @@ Relay sendiri tidak punya kuota; batasnya hanya CPU/bandwidth VPS (±150 KB/deti
   Topic harus sama dengan klaim `world_channel`.
 - `bc` diteruskan ke pemain lain di room (bukan ke pengirim). `track` memperbarui
   presence, dan seluruh state presence dikirim ke room setiap kali berubah.
+- Identitas selalu diambil dari token, bukan dari pesan: presence key dan pengirim
+  (`id`/`from`/`host`/`driver`/`peer`) diisi `connection_id`, `userId` diisi `sub`, dan nama
+  chat diisi klaim `name`. Nama berbau GM/admin/Toko Cung diganti "Pemain".
 - `auth` memperpanjang token. Token baru harus untuk room dan `connection_id` yang sama.
   Kalau token lewat `exp`, socket ditutup (kode 4002), lalu room-recovery di client
   menyambung ulang.
 - Rate limit 50 pesan/detik per koneksi (burst 100). Kelebihannya dibuang tanpa
   memutus koneksi. Payload maksimal 32 KB.
 - `POST /realtime/v1/api/broadcast` meniru endpoint Supabase, jadi GM chat dari
-  `/world-admin/players` (`WorldChannels::sendGmChat`) tidak perlu diubah.
+  `/world-admin/players` (`WorldChannels::sendGmChat`) tidak perlu diubah. Token pemain
+  (punya `connection_id`) ditolak 403.
 - `GET /health` (atau `/realtime/health` lewat nginx) untuk healthcheck.
 - Client: `src/net/relay.ts` (`RelayChannel`) meniru API channel Supabase yang dipakai.
   `src/net/realtime.ts` memilih relay kalau `VITE_REALTIME_URL` diisi.
