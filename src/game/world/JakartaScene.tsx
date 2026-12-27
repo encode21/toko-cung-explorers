@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { CITY_ROAD_STRIPS, CITY_WALK_STRIPS } from "./road-surfaces";
+import { cityPaving } from "./light-paving";
 import { LrtLine } from "./LrtLine";
 import { LrtStations } from "./LrtStation";
 import { inLrtStation, nearLrtPier } from "./lrt-layout";
@@ -41,7 +43,6 @@ import {
   JAKARTA_ROAD_RECTS,
   JAKARTA_SIDEWALKS,
   SIDEWALK_Y,
-  JAKARTA_WALKS,
   MONAS,
   SEMANGGI,
 } from "./jakarta";
@@ -164,7 +165,7 @@ const SEAWALL = JAKARTA_LAND.flatMap((l) =>
 }));
 
 function roadParts() {
-  const asphalt: OutdoorPart[] = JAKARTA_GROUND_ROADS.map(({ road, bounds }) =>
+  const asphalt: OutdoorPart[] = CITY_ROAD_STRIPS.map(({ road, bounds }) =>
     flat(
       bounds,
       GROUND_Y,
@@ -174,12 +175,13 @@ function roadParts() {
   );
   // Local +Z always points away from the street so the tactile strip follows the curb.
   const curbs: OutdoorPart[] = [];
-  const walks = JAKARTA_WALKS.map(({ bounds, axis, side }) => {
+  const walks = CITY_WALK_STRIPS.map(({ bounds, axis, side }) => {
     const walk = flat(bounds, GROUND_Y, SIDEWALK_Y, SIDEWALK_COLOR);
     walk.ry = axis === "x" ? (side === 1 ? 0 : Math.PI) : (side * Math.PI) / 2;
     if (axis === "z") walk.s = [walk.s[2], walk.s[1], walk.s[0]];
     const [x, , z] = walk.p;
-    const edge = (side * (walk.s[2] - 0.13)) / 2;
+    // Extend 5 mm past the slab so the two vertical faces cannot fight for depth.
+    const edge = (side * (walk.s[2] - 0.13 + 0.01)) / 2;
     const curb = rect(
       axis === "z" ? x - edge : x,
       axis === "x" ? z - edge : z,
@@ -642,7 +644,7 @@ export function Jakarta() {
       <VisitorParking />
       <Shrubs items={shrubs} snow />
       <CulledOutdoorBatch items={kerbside} />
-      <StreetLamps lamps={street.lamps} />
+      <StreetLamps lamps={street.lamps} paving={cityPaving} />
       <BoulevardTrees items={street.trees} snow />
       <JakartaBuildings />
       <group position-y={SIDEWALK_Y}>

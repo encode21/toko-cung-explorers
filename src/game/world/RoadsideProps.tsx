@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import type { Group } from "three";
 import { wetness } from "../time/atmosphere";
+import { projectPool, type LightPaving } from "./light-paving";
 import { registerPools } from "../time/local-light";
 import { sceneLighting, streetLevel } from "../time/lighting";
 import { mobilityNow } from "../mobility/store";
@@ -69,23 +70,37 @@ const haloMaterial = new T.ShaderMaterial({
 });
 const poolGeometry = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Painted light on the pavement. Hundreds of real lights would be far too slow on phones. */
-const poolMaterial = new T.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  blending: T.AdditiveBlending,
-  uniforms: { night: streetLevel, wet: wetness },
-  vertexShader: `varying vec2 at;varying vec3 tint;varying vec3 streak;
-  void main(){at=uv*2.-1.;tint=vec3(1.);
-  vec2 center=(modelMatrix*instanceMatrix[3]).xz;
+const makePoolMaterial = (projected: boolean) =>
+  new T.ShaderMaterial({
+    defines: projected ? { PROJECTED_POOL: 1 } : {},
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { night: streetLevel, wet: wetness },
+    vertexShader: `varying vec2 at;varying vec3 tint;varying vec3 streak;
+  #ifdef PROJECTED_POOL
+    attribute vec4 instanceFrame;
+  #endif
+  void main(){
+  tint=vec3(1.);
+  vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
+  #ifdef PROJECTED_POOL
+    vec2 center=instanceFrame.xy;
+    vec2 shift=world.xz-center;
+    at=2.*shift/instanceFrame.zw;
+  #else
+    vec2 center=(modelMatrix*instanceMatrix[3]).xz;
+    vec2 shift=world.xz-center;
+    at=uv*2.-1.;
+  #endif
   vec2 toward=cameraPosition.xz-center;
   vec2 dir=toward/max(.01,length(toward));
-  vec2 shift=(modelMatrix*instanceMatrix*vec4(position,0.)).xz;
   streak=vec3(dot(shift,vec2(-dir.y,dir.x)),dot(shift,dir),shift.y+center.y);
 #ifdef USE_INSTANCING_COLOR
 tint=instanceColor;
 #endif
 gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform float night,wet;varying vec2 at;varying vec3 tint;varying vec3 streak;
+    fragmentShader: `uniform float night,wet;varying vec2 at;varying vec3 tint;varying vec3 streak;
     void main(){
       float radius=length(at);
       float a=max(0.,1.-radius);
@@ -98,10 +113,25 @@ gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`
       }
       gl_FragColor=vec4(spill*night,1.);
     }`,
-});
+  });
+
+const poolMaterial = makePoolMaterial(false);
+const projectedMaterial = makePoolMaterial(true);
 
 /** Lamp heads and the light below them, which come on with the street lighting. */
-export function LampGlow({ heads, pools }: { heads: OutdoorPart[]; pools: OutdoorPart[] }) {
+export function LampGlow({
+  heads,
+  pools,
+  paving,
+}: {
+  heads: OutdoorPart[];
+  pools: OutdoorPart[];
+  paving?: LightPaving | undefined;
+}) {
+  const patches = useMemo(
+    () => (paving ? pools.flatMap((pool) => projectPool(pool, paving)) : pools),
+    [pools, paving],
+  );
   const glow = useRef<Group>(null);
   useEffect(() => registerPools(pools), [pools]);
   useFrame(() => {
@@ -124,9 +154,9 @@ export function LampGlow({ heads, pools }: { heads: OutdoorPart[]; pools: Outdoo
           />
         )}
         <CulledOutdoorBatch
-          items={pools}
+          items={patches}
           geometry={poolGeometry}
-          material={poolMaterial}
+          material={paving ? projectedMaterial : poolMaterial}
           shadows={false}
         />
       </group>
@@ -134,7 +164,7 @@ export function LampGlow({ heads, pools }: { heads: OutdoorPart[]; pools: Outdoo
   );
 }
 
-export function StreetLamps({ lamps }: { lamps: Lamp[] }) {
+export function StreetLamps({ lamps, paving }: { lamps: Lamp[]; paving?: LightPaving }) {
   const byId = useFalls((s) => s.byId);
   useEffect(() => registerFixtures(lamps.map((l) => l.base)), [lamps]);
   const { parts, heads, pools } = useMemo(() => {
@@ -158,7 +188,7 @@ export function StreetLamps({ lamps }: { lamps: Lamp[] }) {
   return (
     <>
       <CulledOutdoorBatch items={parts} />
-      <LampGlow heads={heads} pools={pools} />
+      <LampGlow heads={heads} pools={pools} paving={paving} />
       {lamps
         .filter((l) => byId.has(l.base.id))
         .map(({ base, parts }) => (

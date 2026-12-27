@@ -19,7 +19,7 @@ import "./delivery-panel.css";
 const SECTIONS = [
   { id: "orders", label: "Pesanan", art: <PhoneAppArtwork kind="tokocung" /> },
   { id: "fleet", label: "Armada", art: <HudMenuArtwork kind="delivery" /> },
-  { id: "couriers", label: "Kurir", art: <PhoneAppArtwork kind="ojek" /> },
+  { id: "couriers", label: "Admin & kurir", art: <PhoneAppArtwork kind="ojek" /> },
   { id: "income", label: "Hasil", art: <PhoneAppArtwork kind="notes" /> },
 ] as const;
 
@@ -45,7 +45,7 @@ function OrderItems({ items }: { items: DeliveryOrderItem[] }) {
   );
 }
 
-export function DeliveryPanel() {
+export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean }) {
   const data = useWarung((s) => s.data);
   const delivery = data?.delivery;
   const warung = data?.warung;
@@ -54,7 +54,9 @@ export function DeliveryPanel() {
   const setActiveSelfOrderId = useDelivery((s) => s.setActiveSelfOrderId);
   const setSheet = useHud((s) => s.setSheet);
 
-  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("orders");
+  const [active, setSection] = useState<(typeof SECTIONS)[number]["id"]>(
+    openCouriers ? "couriers" : "orders",
+  );
   // null = untouched: a single ready parcel is then picked for the player.
   const [pickedOrders, setPickedOrders] = useState<number[] | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<number | "">("");
@@ -84,7 +86,9 @@ export function DeliveryPanel() {
           <h4>
             <LockKeyhole size={20} aria-hidden /> Terbuka di Lv. 2
           </h4>
-          <p>Naikkan level warung untuk mulai mengantar dengan motor.</p>
+          <p>
+            Mulai antar sendiri dengan motor di Lv. 2. Rekrut Nisa dan kurir mulai warung Lv. 4.
+          </p>
           <span className="delivery-badge">
             {warung.levelName} · Lv. {warung.level}
           </span>
@@ -142,7 +146,7 @@ export function DeliveryPanel() {
   const unpaidCouriers = delivery.couriers.filter((c) => c.lastPaidDay !== delivery.payDay);
 
   const requests = delivery.chats.length + Number(!!offer);
-  const active = section === "couriers" && !delivery.rules.max_couriers ? "orders" : section;
+  const couriersLocked = !delivery.rules.max_couriers;
   const hasOrders = delivery.chats.length + delivery.orders.length > 0;
   const checkOrders = (
     <button
@@ -220,25 +224,23 @@ export function DeliveryPanel() {
         role="group"
         aria-label="Pesan antar"
       >
-        {SECTIONS.map(({ id, label, art }) =>
-          id === "couriers" && !delivery.rules.max_couriers ? null : (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={active === id}
-              onClick={(event) => {
-                setSection(id);
-                event.currentTarget.closest(".warung-manager-body")?.scrollTo({ top: 0 });
-              }}
-            >
-              {art}
-              <span>
-                {label}
-                {id === "orders" && requests > 0 && ` (${requests})`}
-              </span>
-            </button>
-          ),
-        )}
+        {SECTIONS.map(({ id, label, art }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active === id}
+            onClick={(event) => {
+              setSection(id);
+              event.currentTarget.closest(".warung-manager-body")?.scrollTo({ top: 0 });
+            }}
+          >
+            {art}
+            <span>
+              {label}
+              {id === "orders" && requests > 0 && ` (${requests})`}
+            </span>
+          </button>
+        ))}
       </div>
       {active === "orders" && admin && offer && (
         <section className="delivery-card delivery-admin">
@@ -571,11 +573,26 @@ export function DeliveryPanel() {
       )}
 
       {active === "orders" && hasOrders && checkOrders}
-      {active === "couriers" && (
+      {active === "couriers" && couriersLocked && (
+        <section className="delivery-card delivery-admin">
+          <div className="delivery-admin-intro">
+            <AdminPortrait />
+            <div>
+              <strong>Nisa · Admin pesanan</strong>
+              <p>
+                Naikkan warung ke Lv. 4 (Agen) untuk merekrutku. Aku siapkan paket dan tunggu izinmu
+                sebelum berangkat.
+              </p>
+            </div>
+          </div>
+          <span className="delivery-badge">Warungmu sekarang Lv. {warung.level}</span>
+        </section>
+      )}
+      {active === "couriers" && !couriersLocked && (
         <section className="delivery-section">
           <div className="delivery-section-header">
             <h4>
-              Kurir ({delivery.couriers.length}/{delivery.rules.max_couriers})
+              Admin & kurir ({delivery.couriers.length}/{delivery.rules.max_couriers})
             </h4>
             {delivery.couriers.length > 0 && (
               <button
@@ -590,21 +607,28 @@ export function DeliveryPanel() {
               </button>
             )}
           </div>
+          {!admin && !terms && (
+            <button
+              type="button"
+              className="delivery-btn delivery-btn--secondary"
+              disabled={busy}
+              onClick={() => void deliveryCommand("delivery_read")}
+            >
+              Muat ulang info admin
+            </button>
+          )}
           {terms && !admin && (
             <div className="delivery-card delivery-admin">
               <div className="delivery-admin-intro">
                 <AdminPortrait />
                 <div>
                   <strong>Nisa · Admin pesanan</strong>
-                  <p>
-                    Aku bisa pilih pesanan, sisihkan stok, dan kemas dus. Aku tunggu izinmu sebelum
-                    berangkat.
-                  </p>
+                  <p>Aku siapkan paket dan tunggu izinmu sebelum berangkat.</p>
                 </div>
               </div>
               <div className="delivery-muted">
-                1 slot kurir · {rupiah(terms.dailySalary)}/hari · Komisi {terms.commissionPercent}%
-                dari ongkir jika Nisa mengantar
+                1 slot · {rupiah(terms.dailySalary)}/hari · {terms.commissionPercent}% ongkir saat
+                mengantar
               </div>
               <button
                 type="button"

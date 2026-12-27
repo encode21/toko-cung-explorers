@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useOwnedInstancedMesh } from "@/game/engine/use-owned-instanced-mesh";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { createBeveledBox } from "../assets/bevel-geometry";
 import * as THREE from "three";
@@ -9,6 +9,8 @@ export type OutdoorPart = {
   p: [number, number, number];
   s: [number, number, number];
   color: string;
+  /** Original XZ centre and size for subdivisions of one textured plane. */
+  frame?: [number, number, number, number];
   brick?: boolean;
   ry?: number;
   rx?: number;
@@ -28,7 +30,7 @@ export function OutdoorBatch({
   material = defaultMaterial,
 }: {
   items: OutdoorPart[];
-  geometry?: THREE.BufferGeometry;
+  geometry?: THREE.BufferGeometry | undefined;
   shape?: "box" | "bevel" | "round" | "foliage";
   shadows?: boolean;
   /** Cast from plain boxes too, e.g. shells whose UVs require the un-bevelled cube. */
@@ -83,17 +85,26 @@ export function CulledOutdoorBatch({
   const cull = useRef<ReturnType<typeof batchCuller>>(null);
   const cells = useMemo(() => gridCells(items, cell), [items, cell]);
   const sorted = useMemo(() => cells.flat(), [cells]);
+  const framed = useMemo(() => {
+    if (!sorted[0]?.frame || !batch.geometry) return;
+    const geometry = batch.geometry.clone();
+    const frames = new Float32Array(sorted.length * 4);
+    sorted.forEach((item, i) => frames.set(item.frame!, i * 4));
+    geometry.setAttribute("instanceFrame", new THREE.InstancedBufferAttribute(frames, 4));
+    return geometry;
+  }, [sorted, batch.geometry]);
+  useEffect(() => () => framed?.dispose(), [framed]);
   // Child layout effects run first, so the batch already holds every instance here.
   useLayoutEffect(() => {
     const mesh = group.current!.children[0] as THREE.InstancedMesh;
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     const { center, radius } = mesh.geometry.boundingSphere!;
     cull.current = batchCuller(mesh, cells, center.length() + radius);
-  }, [cells]);
+  }, [cells, framed]);
   useFrame(({ camera }) => cull.current?.(camera));
   return (
     <group ref={group}>
-      <OutdoorBatch items={sorted} {...batch} />
+      <OutdoorBatch items={sorted} {...batch} geometry={framed ?? batch.geometry} />
     </group>
   );
 }

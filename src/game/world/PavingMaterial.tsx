@@ -11,7 +11,7 @@ const guideDistance = ROAD_SEGMENTS.map((r) => {
     r.axis === "x" ? `pavingXZ.y-(${r.z.toFixed(2)})` : `pavingXZ.x-(${r.x.toFixed(2)})`;
   const along =
     r.axis === "x" ? `pavingXZ.x-(${r.x.toFixed(2)})` : `pavingXZ.y-(${r.z.toFixed(2)})`;
-  return `if(abs(${along})<${(r.length / 2 - 0.2).toFixed(2)}) guide=min(guide,abs(abs(${across})-${(r.width / 2 + 1).toFixed(2)}));`;
+  return `if(abs(${along})<${(r.length / 2).toFixed(2)}) guide=min(guide,abs(abs(${across})-${(r.width / 2 + 1).toFixed(2)}));`;
 }).join("\n");
 
 /** Two-tone square tiles with a darker band every fifth row, for town plazas and shop walks. */

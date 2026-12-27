@@ -12,12 +12,15 @@ function setup(castShadow) {
   const cells = gridCells(parts, 64);
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), undefined, parts.length);
   mesh.castShadow = castShadow;
+  const frames = new THREE.InstancedBufferAttribute(new Float32Array(parts.length * 4), 4);
+  mesh.geometry.setAttribute("instanceFrame", frames);
   const o = new THREE.Object3D();
   cells.flat().forEach((part, n) => {
     o.position.set(...part.p);
     o.scale.set(...part.s);
     o.updateMatrix();
     mesh.setMatrixAt(n, o.matrix);
+    frames.setXYZW(n, part.i, part.p[2], part.s[0], part.s[2]);
     mesh.setColorAt(n, new THREE.Color(part.i, 0, 0));
   });
   return { mesh, cull: batchCuller(mesh, cells, Math.sqrt(3) / 2) };
@@ -27,7 +30,9 @@ function drawn(mesh) {
   const found = new Map();
   for (let n = 0; n < mesh.count; n++) {
     const at = mesh.instanceMatrix.array.slice(n * 16 + 12, n * 16 + 15);
-    found.set(mesh.instanceColor.array[n * 3], [...at]);
+    const index = mesh.instanceColor.array[n * 3];
+    assert.equal(mesh.geometry.getAttribute("instanceFrame").getX(n), index);
+    found.set(index, [...at]);
   }
   return found;
 }

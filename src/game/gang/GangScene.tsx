@@ -53,6 +53,8 @@ import { CITY_HALTE_OFFSET, GANG_HALTE_LOCAL } from "./model";
 import { naturalGroundMaterial } from "@/game/world/natural-ground";
 import { GangBeach, GangGrass, GangSea } from "./GangNature";
 import { GANG_WALL, LAND_HALF, LAND_START, LAWN_INSET, PLAY_HALF } from "./beach";
+import { GANG_CURB, gangPaving } from "./ground";
+import type { Bounds } from "../world/outdoor-layout";
 import { Kampung } from "./Kampung";
 import { ShopStaff } from "@/game/staff/ShopStaff";
 import { RenovationSite } from "@/game/warung/RenovationSite";
@@ -289,44 +291,29 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
     const next = nearbyHouses();
     setVisible((old) => (old.join() === next.join() ? old : next));
   });
-  const end = Math.ceil(data.houses.length / 2) * data.layout.house_spacing + 10;
+  const { end, road: lane, walks } = gangPaving(data);
   const lawn = useMemo(() => naturalGroundMaterial(false, true), []);
   useEffect(() => () => lawn.dispose(), [lawn]);
   const surfaces = useMemo(() => {
-    const rect = (x0: number, z0: number, x1: number, z1: number) => [
-      { x: x0, z: z0 },
-      { x: x1, z: z0 },
-      { x: x1, z: z1 },
-      { x: x0, z: z1 },
+    const contour = ({ minX, minZ, maxX, maxZ }: Bounds) => [
+      { x: minX, z: minZ },
+      { x: maxX, z: minZ },
+      { x: maxX, z: maxZ },
+      { x: minX, z: maxZ },
     ];
-    const start = LAND_START - GANG_BRIDGE_LENGTH,
-      finish = end + GANG_BRIDGE_LENGTH;
-    const road = [rect(-3.2, start, 3.2, finish)],
-      walk = [
-        rect(-GANG_SIDEWALK_EDGE, start, -3.2, finish),
-        rect(3.2, start, GANG_SIDEWALK_EDGE, finish),
-      ];
+    const { minZ: start, maxZ: finish } = lane;
+    const road = [contour(lane)],
+      walk = walks.map(contour);
     const parts: OutdoorPart[] = [];
     for (let z = start + 1; z < finish; z++)
-      for (const x of [-3.25, 3.25])
+      for (const x of [-GANG_CURB.center, GANG_CURB.center])
         parts.push({
-          p: [x, 0.075, z],
-          s: [0.13, 0.15, 0.98],
+          p: [x, ROAD_STYLE.curbY, z],
+          s: [GANG_CURB.width, ROAD_STYLE.curbHeight, 0.98],
           color: z % 2 ? "#e7e6df" : "#343c36",
         });
     for (let z = start + 2; z < finish; z += 3)
       parts.push({ p: [0, 0.05, z], s: [0.12, 0.012, 1.5], color: "#eceeea" });
-    for (const h of data.houses) {
-      const p = housePose(h.number, data.layout);
-      walk.push(
-        rect(
-          p.x < 0 ? -10 : GANG_SIDEWALK_EDGE,
-          p.z - 2,
-          p.x < 0 ? -GANG_SIDEWALK_EDGE : 10,
-          p.z + 2,
-        ),
-      );
-    }
     const heads: OutdoorPart[] = [],
       pools: OutdoorPart[] = [];
     const [ox, oy, oz] = data.layout.origin;
@@ -381,8 +368,21 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
       });
       pools.push({ p: [ox + x * 0.64, oy + 0.105, oz + z], s: [13, 1, 16], color: "#ebb98b" });
     }
-    return { road, walk, parts, heads, pools };
-  }, [data.houses, data.layout, end]);
+    const worldBounds = (b: Bounds) => ({
+      minX: ox + b.minX,
+      maxX: ox + b.maxX,
+      minZ: oz + b.minZ,
+      maxZ: oz + b.maxZ,
+    });
+    const paving = {
+      base: oy,
+      layers: [
+        { y: oy + ROAD_STYLE.sidewalkY, areas: walks.map(worldBounds) },
+        { y: oy + ROAD_STYLE.asphaltY, areas: [worldBounds(lane)] },
+      ],
+    };
+    return { road, walk, parts, heads, pools, paving };
+  }, [data.houses, data.layout, end, lane, walks]);
   const trees = useMemo(() => {
     const result: TreeSpot[] = [];
     for (const h of data.houses.filter((h) => visible.includes(h.number))) {
@@ -537,7 +537,7 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
         </group>
       </group>
       <GroundShadows />
-      <LampGlow heads={surfaces.heads} pools={surfaces.pools} />
+      <LampGlow heads={surfaces.heads} pools={surfaces.pools} paving={surfaces.paving} />
       <GangSea data={data} end={end} />
       <GangGrass data={data} end={end} />
       <CanopyLight trees={garden} />

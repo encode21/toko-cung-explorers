@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { cityPaving } from "./light-paving";
 import { useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -133,7 +134,7 @@ function District({ index }: { index: number }) {
         <>
           <AlunAlunStage />
           <OutdoorBatch items={festoonPoles} shadows={false} />
-          <LampGlow heads={bulbs} pools={bulbGlow} />
+          <LampGlow heads={bulbs} pools={bulbGlow} paving={cityPaving} />
         </>
       ) : (
         <>

@@ -83,9 +83,9 @@ const TAB_TITLES: Record<Tab, string> = {
   catatan: "Catatan kas",
   kulakan: "Grosir Toko Cung",
 };
-type Destination = Tab | "laporan";
+type Destination = Tab | "laporan" | "kurir";
 const isDestination = (value: string | null): value is Destination =>
-  value === "laporan" || (value !== null && Object.hasOwn(TAB_TITLES, value));
+  value === "laporan" || value === "kurir" || (value !== null && Object.hasOwn(TAB_TITLES, value));
 
 type JournalRow = WarungSnapshot["journal"][number];
 const journalTime = new Intl.DateTimeFormat("id-ID", {
@@ -1145,7 +1145,8 @@ export function WarungPanel() {
   const error = useWarung((s) => s.error);
   const busy = useWarung((s) => s.busy);
   const ownsWarung = !!data?.warung;
-  const selectedTab = destination === "laporan" ? "operasional" : destination;
+  const selectedTab =
+    destination === "laporan" ? "operasional" : destination === "kurir" ? "antar" : destination;
   const tab = ownsWarung ? selectedTab : "home";
   const tabs = TABS.filter(({ id }) => ownsWarung || id === "home");
   const debtCount = data?.debts?.length ?? 0;
@@ -1268,7 +1269,7 @@ export function WarungPanel() {
               ) : tab === "harga" ? (
                 <Harga />
               ) : tab === "antar" ? (
-                <DeliveryPanel />
+                <DeliveryPanel openCouriers={destination === "kurir"} />
               ) : (
                 <Catatan key={ledgerSection} section={ledgerSection} />
               )}

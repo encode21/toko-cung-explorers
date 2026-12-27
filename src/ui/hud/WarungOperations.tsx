@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { StaffPanel } from "@/game/staff/StaffPanel";
-import { useWarung, warungCommand } from "@/game/warung/store";
+import { openWarungPanel, useWarung, warungCommand } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { HoursCard, RentCard } from "./WarungLifeCards";
 import { CityLotQueue, WarungLotCard } from "./WarungLotPicker";
@@ -61,6 +61,13 @@ export function WarungOperations({ openReport }: { openReport: boolean }) {
         {section === "schedule" && (
           <>
             <div className="warung-list">
+              <button
+                type="button"
+                className="warung-secondary"
+                onClick={() => openWarungPanel("kurir")}
+              >
+                {w.level < 4 ? "Admin & kurir · Warung Lv. 4" : "Admin & kurir · Pesan antar"}
+              </button>
               <HoursCard />
               <label className="warung-toggle">
                 <i className="warung-art">

@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { cityPaving } from "./light-paving";
 import { doorSide, paintLobby, paintSign, paintWindow } from "./shop-windows";
 import { Shrubs } from "./BoulevardTrees";
 import { useEffect, useLayoutEffect, useMemo } from "react";
@@ -35,12 +36,16 @@ facade.onBeforeCompile = (shader) => {
       vAccent=kuningan ? vec3(.10,.83,.68) : scbd ? vec3(.55,.39,1.) :
         abs(pos.x+160.)<130. && pos.y< -480. ? vec3(.32,.69,1.) : vec3(.93,.56,.24);
       vAccent=mix(vAccent, vec3(.92,.61,.32), .52*smoothstep(.45,.86,seed));
-      float lobby = dims.y > 30. ? 4.5 : 3.5;
+      // A stepped-back storey sits entirely above the lobby.
+      float base = max(0., instanceMatrix[3].y - .5 * dims.y + .04);
+      bool upper = base > .01;
+      float lobby = upper ? 0. : (dims.y > 30. ? 4.5 : 3.5);
       float span = abs(normal.x) > .5 ? dims.z : dims.x;
       float above = (position.y + .5) * dims.y - lobby;
       vBays.x = uv.x * max(1., floor(span / (2.4 + seed) + .5));
       vBays.y = above / max(1., dims.y - lobby) * max(1., floor((dims.y - lobby) / 3.6 + .5));
-      vBuilding = vec4(above, seed, dims.y, abs(normal.y) > .5 ? 0. : min(dims.x, dims.z));`,
+      if (upper) above += base - 3.5;
+      vBuilding = vec4(above, seed, dims.y + base, abs(normal.y) > .5 ? 0. : min(dims.x, dims.z));`,
     );
   shader.fragmentShader = shader.fragmentShader
     .replace(
@@ -370,13 +375,14 @@ for (const b of JAKARTA_BLOCKS) {
       const top = tall + GROUND_Y;
       const form = (["flat", "terrace", "tiled", "screen", "tiled"] as const)[(pick >> 1) % 5]!;
       const terrace = form === "terrace" && tall > 9.5;
-      // The top floor of a terrace steps back 3 m; its shell reaches the ground inside the lower one.
+      // Stack the two volumes so their side and rear windows never share a face.
       const back = terrace ? 3 : 0;
       const roofD = d - back,
         roofV = -back / 2;
       const lower = tall - 3.6;
       const eave = units > 1 ? 0 : 0.35;
-      shells.push(box(c, GROUND_Y + tall / 2, roofV, uw, tall, roofD, wall));
+      const bottom = terrace ? lower : 0;
+      shells.push(box(c, GROUND_Y + (tall + bottom) / 2, roofV, uw, tall - bottom, roofD, wall));
       // A wide lot gets side panels instead of stretching a single door across the facade.
       const glass = Math.min(uw, 10);
       if (uw > glass + 1) {
@@ -621,7 +627,7 @@ for (const b of JAKARTA_BLOCKS) {
       box(0, 1.42, f + 0.2, 0.085, 2.84, 0.07, trim),
       box(0, 1.32, f + 0.2, 4, 0.18, 0.02, "#92b6b9"),
       box(0, 2.74, f + 0.2, 4, 0.1, 0.05, accent),
-      box(0, 0.07, f + 0.82, 3.6, 0.04, 1.45, "#414c51"),
+      box(0, 0.075, f + 0.82, 3.6, 0.03, 1.45, "#414c51"),
       box(0, lobby, f + 0.8, mall ? 5 : w * 0.64, 0.35, 1.75, accent),
       box(0, h, 0, w + 0.5, 0.65, d + 0.5, trim),
       box(0, h + 0.33, 0, w - 0.5, 0.04, d - 0.5, "#8b8f8e"),
@@ -847,7 +853,7 @@ export function JakartaBuildings() {
     <group name="JakartaBuildings">
       <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
       <CulledOutdoorBatch items={forecourts} shadows={false} />
-      <LampGlow heads={[]} pools={spill} />
+      <LampGlow heads={[]} pools={spill} paving={cityPaving} />
       <OutdoorBatch items={hips} geometry={roof} material={tileMaterial} />
       <OutdoorBatch items={gables} geometry={gable} material={tileMaterial} />
       <Shrubs items={shrubs} snow />

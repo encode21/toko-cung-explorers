@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { cityPaving } from "../light-paving";
 import { useEffect } from "react";
 import { Falling, LampGlow } from "../RoadsideProps";
 import { fixture, registerFixtures, useFalls } from "../roadside";
@@ -79,7 +80,7 @@ export function StreetFurniture() {
     <group name="StreetFurniture">
       {fallen}
       <StyledBatch items={lamps} />
-      <LampGlow heads={bulbs} pools={pools} />
+      <LampGlow heads={bulbs} pools={pools} paving={cityPaving} />
       {[...CITY_LAMP_POSITIONS]
         .filter(([x, , z]) => !byId.has(lampAt(x, z).id))
         .sort((a, b) => Math.hypot(a[0], a[2] - 14) - Math.hypot(b[0], b[2] - 14))

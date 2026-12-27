@@ -9,14 +9,23 @@
 
 Buka Pengaturan Game lalu pilih Tampilan game. Pilih Otomatis agar game menentukan target FPS sesuai perangkat, atau pilih 30 untuk menghemat baterai. Angka yang tercapai bisa berbeda tergantung kondisi perangkat dan keramaian di sekitar pemain.
 
+### Jalan dan bangunan
+
+- Game-Fix: Cahaya malam kini mengikuti permukaan jalan dan trotoar tanpa memotong tepi trotoar atau pintu lobi.
+- Game-Fix: Pola jendela ruko bertingkat dan permukaan di sambungan jalan tidak lagi saling menimpa.
+- Game-Fix: Sepatu kini berpijak di atas aspal dan trotoar kampung, serta meninggalkan jejak di atas salju.
+
+Saat berjalan di kampung, jejak kakimu juga terlihat di jalur bersalju menuju rumah. Jejak berhenti saat kamu turun ke aspal.
+
 ### Antar paket warung
 
 - Game-New: Nisa bisa menyiapkan pesanan dan menunggu izinmu sebelum berangkat.
 - Game-New: Saat antar sendiri, kamu bisa mengambil dus dari kendaraan dan menyerahkannya langsung ke pelanggan.
 - Game-Fix: Kartu paket kini menyatu dengan petunjuk jalan dan tidak menutupi kontrol berkendara.
 - Game-Fix: Penanda mengikuti paket yang dipilih hingga ke pelanggan, termasuk di gang yang hanya bisa dilalui dengan berjalan kaki.
+- Game-Fix: Menu Jam & karyawan kini punya pintasan ke Admin & kurir dan menampilkan syarat level warung.
 
-Mulai level 4, buka Warungku → Pesan antar → Kurir untuk merekrut Nisa. Ia memakai satu slot kurir. Biaya rekrut Rp15.000, gaji Rp5.000 per hari dan komisinya 20% dari ongkir saat ia mengantar.
+Mulai warung level 4, buka Warungku → Pesan antar → Admin & kurir untuk merekrut Nisa. Kamu juga bisa masuk lewat Operasional → Jam & karyawan. Ia memakai satu slot kurir. Biaya rekrut Rp15.000, gaji Rp5.000 per hari dan komisinya 20% dari ongkir saat ia mengantar.
 
 Saat warung buka, Nisa menyisihkan stok untuk satu pesanan yang bisa diantar. Buka pesan Nisa di CungChat atau lihat tab Pesanan. Pilih Izinkan berangkat, Antar sendiri, atau Tolak pesanan untuk mengembalikan stok.
 

@@ -1,6 +1,5 @@
 import { inBromo, onSand } from "../bromo/model.ts";
-import { edgeDistance } from "../gang/beach.ts";
-import { isGangPosition, useGang } from "../gang/store.ts";
+import { gangGroundAt } from "../gang/ground.ts";
 import { inMandalika, offshore } from "../mandalika/model.ts";
 import { MOUNTAIN_COAST, isMountainPosition, mountainGroundHeight } from "../mountain/model.ts";
 import { beachFloorY, CITY_BEACH_BOUNDS, inBeach } from "../swimming/model.ts";
@@ -23,12 +22,10 @@ export function softGroundAt(feet: Spot): SoftGround | null {
     const sea = offshore(x, z);
     return sea <= 0 && sea > -14 ? { kind: "sand", y } : null;
   }
-  if (isGangPosition(x, z)) {
-    const data = useGang.getState().data!;
-    const [ox, oy, oz] = data.layout.origin;
-    const end = 10 + Math.ceil(data.houses.length / 2) * data.layout.house_spacing;
-    if (edgeDistance(x - ox, z - oz, end) > -3) return { kind: "sand", y };
-    return Math.abs(y - oy) < 0.1 ? { kind: "snow", y: oy } : null;
+  const gang = gangGroundAt(x, z);
+  if (gang) {
+    if (gang.kind === "hard" || Math.abs(y - gang.y) > 0.11) return null;
+    return gang.kind === "sand" ? { kind: "sand", y } : gang;
   }
   if (isMountainPosition(x, z)) {
     const beach =
@@ -77,13 +74,15 @@ export function trackFootprints(
   if (f.travel < (running ? 0.92 : 0.58)) return;
   f.travel = 0;
   f.left = !f.left;
-  const ground = softGroundAt(feet);
-  if (!ground) return;
   const side = f.left ? 0.1 : -0.1;
+  const x = feet.x + Math.cos(heading) * side;
+  const z = feet.z - Math.sin(heading) * side;
+  const ground = softGroundAt({ x, y: feet.y, z });
+  if (!ground) return;
   f.steps[f.cursor] = {
-    x: feet.x + Math.cos(heading) * side,
+    x,
     y: ground.y,
-    z: feet.z - Math.sin(heading) * side,
+    z,
     heading,
     normal,
     snow: ground.kind === "snow",

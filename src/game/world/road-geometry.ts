@@ -1,4 +1,18 @@
-import type { Bounds, Point } from "./outdoor-layout";
+import { contains, intersects, subtract, type Bounds, type Point } from "./outdoor-layout.ts";
+
+/** Earlier strips own junctions. Keep the plan and its colliders intact, trim only drawn faces. */
+export function visibleStrips<T extends { bounds: Bounds }>(strips: T[], covered: Bounds[]) {
+  const occupied = [...covered];
+  return strips.flatMap((strip) => {
+    let pieces = [strip.bounds];
+    for (const area of occupied) {
+      if (intersects(strip.bounds, area)) pieces = pieces.flatMap((piece) => subtract(piece, area));
+    }
+    occupied.push(strip.bounds);
+    return pieces.map((bounds) => ({ ...strip, bounds }));
+  });
+}
+
 export type Edge = { a: Point; b: Point };
 const key = (p: Point) => `${p.x.toFixed(4)},${p.z.toFixed(4)}`;
 const inside = (b: Bounds, x: number, z: number) =>
@@ -8,6 +22,7 @@ export function surfaceContours(
   rectangles: readonly Bounds[],
   cuts: readonly Bounds[] = [],
   chamfer = 1.1,
+  continuations: readonly Bounds[] = [],
 ): Point[][] {
   const all = [...rectangles, ...cuts];
   const xs = [...new Set(all.flatMap((b) => [b.minX, b.maxX]).map((v) => +v.toFixed(4)))].sort(
@@ -55,6 +70,8 @@ export function surfaceContours(
     });
     loops.push(
       corners.flatMap((p, i) => {
+        // A road continuing into another district needs a straight seam, not a rounded end cap.
+        if (continuations.some((area) => contains(area, p, -0.3))) return [p];
         const a = corners[(i + corners.length - 1) % corners.length]!,
           b = corners[(i + 1) % corners.length]!;
         const la = Math.hypot(a.x - p.x, a.z - p.z),

@@ -31,8 +31,10 @@ export function batchCuller(
   cells: readonly (readonly Placed[])[],
   geometryRadius: number,
 ) {
-  const matrices = mesh.instanceMatrix.array.slice();
-  const colors = mesh.instanceColor!.array.slice();
+  const buffers = [mesh.instanceMatrix, mesh.instanceColor!];
+  const frames = mesh.geometry.getAttribute("instanceFrame");
+  if (frames instanceof THREE.InstancedBufferAttribute) buffers.push(frames);
+  const sources = buffers.map((buffer) => buffer.array.slice());
   let first = 0;
   const runs = cells.map((items) => {
     const box = new THREE.Box3();
@@ -50,8 +52,7 @@ export function batchCuller(
   });
   mesh.count = first;
   mesh.computeBoundingSphere();
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+  for (const buffer of buffers) buffer.setUsage(THREE.DynamicDrawUsage);
 
   return (camera: THREE.Camera) => {
     const keep = mesh.castShadow ? CASTER_KEEP : 0;
@@ -71,12 +72,15 @@ export function batchCuller(
     for (const run of runs) {
       if (!run.drawn) continue;
       const end = run.first + run.count;
-      mesh.instanceMatrix.array.set(matrices.subarray(run.first * 16, end * 16), count * 16);
-      mesh.instanceColor!.array.set(colors.subarray(run.first * 3, end * 3), count * 3);
+      for (let i = 0; i < buffers.length; i++) {
+        const buffer = buffers[i]!,
+          size = buffer.itemSize;
+        buffer.array.set(sources[i]!.subarray(run.first * size, end * size), count * size);
+      }
       count += run.count;
     }
     mesh.count = count;
-    for (const buffer of [mesh.instanceMatrix, mesh.instanceColor!]) {
+    for (const buffer of buffers) {
       buffer.clearUpdateRanges();
       buffer.addUpdateRange(0, count * buffer.itemSize);
       buffer.needsUpdate = true;

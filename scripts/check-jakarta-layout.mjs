@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { tsImport } from "tsx/esm/api";
 import rapier from "@dimforge/rapier3d-compat";
 
 async function moduleUrl(url) {
@@ -20,6 +21,11 @@ const j = await plan("../src/game/world/jakarta.ts");
 const { ROADS } = await plan("../src/game/world/outdoor-layout.ts");
 const { playOutside } = await plan("../src/game/world/expansion-plan.ts");
 const { coastDistance, waterAt } = await plan("../src/game/swimming/model.ts");
+const { tollCrossing, inBromo } = await tsImport("../src/game/bromo/model.ts", import.meta.url);
+const { airportCrossing, inAirport } = await tsImport(
+  "../src/game/airport/model.ts",
+  import.meta.url,
+);
 
 assert.deepEqual(j.validateJakarta(), []);
 const byDistrict = Object.groupBy(j.JAKARTA_BLOCKS, (b) => b.id.split("-")[0]);
@@ -84,6 +90,15 @@ for (const [i, r] of roads.entries()) {
   const along = (d, offset) => (r.axis === "x" ? [r.x + d, r.z + offset] : [r.x + offset, r.z + d]);
   for (const side of [-1, 1]) {
     const [x, z] = along((side * r.length) / 2, 0);
+    if (r.id === "haryono" && side === 1) {
+      // The last eastbound lane exits through GT Cawang instead of another Jakarta rectangle.
+      const lane = { x: x - 0.1, y: 0, z: z - r.width / 4, yaw: Math.PI / 2, speed: 2, gang: null };
+      const malang = tollCrossing(lane, true, "cawang");
+      const airport = airportCrossing(lane, true, true, "cawang");
+      assert.ok(malang && inBromo(malang.x, malang.z), "Cawang to Malang");
+      assert.ok(airport && inAirport(airport.x, airport.z), "Cawang to Bandara");
+      continue;
+    }
     assert.ok(
       boxes.some((b, k) => i !== k && reaches(b, x, z)) || ROADS.some((b) => reaches(b, x, z)),
       r.id + " ends off network",

@@ -33,3 +33,31 @@ test("steps alternate feet and reuse a fixed ring", () => {
   assert.notEqual(a.left, b.left);
   assert.ok(Math.abs(a.x - b.x) > 0.15, "feet land on either side of the path");
 });
+
+test("kampung shoes and prints follow snowy paving, asphalt, curbs and house paths", async (t) => {
+  const { useGang } = await import("../src/game/gang/store.ts");
+  const { avatarGroundOffset } = await import("../src/game/avatar/grounding.ts");
+  const { ROAD_STYLE } = await import("../src/game/world/road-surfaces.ts");
+  const old = useGang.getState().data;
+  t.after(() => useGang.setState({ data: old }));
+  useGang.setState({
+    data: {
+      layout: { origin: [6000, 0, 3000], house_spacing: 24, house_offset: 18 },
+      houses: Array.from({ length: 10 }, (_, i) => ({ number: i + 1 })),
+    },
+  });
+  for (const [dx, dz, y, snow] of [
+    [4.2, 24, ROAD_STYLE.sidewalkY, true],
+    [-7, 10, ROAD_STYLE.sidewalkY, true],
+    [7, 34, ROAD_STYLE.sidewalkY, true],
+    [7, 24, 0, true],
+    [-3.25, 24, ROAD_STYLE.curbY + ROAD_STYLE.curbHeight / 2, false],
+    [1, 24, ROAD_STYLE.asphaltY, false],
+    [6, 120, 0.012, false],
+  ]) {
+    const p = { x: 6000 + dx, y: 0, z: 3000 + dz };
+    assert.equal(avatarGroundOffset(p), y);
+    assert.deepEqual(softGroundAt(p), snow ? { kind: "snow", y } : null);
+    assert.equal(softGroundAt({ ...p, y: 1 }), null);
+  }
+});

@@ -5,7 +5,13 @@ import { SIDEWALK_COLOR, plazaMaterial } from "./PavingMaterial";
 /** @jsxImportSource @/game/jsx */
 import { smoothRoadPath } from "./road-path";
 import { RoadSurface } from "./RoadSurface";
-import { ASPHALT_CONTOURS, WALK_CONTOURS, DRIVE_CONTOURS, ROAD_STYLE } from "./road-surfaces";
+import {
+  ASPHALT_CONTOURS,
+  WALK_CONTOURS,
+  DRIVE_CONTOURS,
+  ROAD_STYLE,
+  ROAD_EXTENSIONS,
+} from "./road-surfaces";
 import { contourEdges } from "./road-geometry";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -103,15 +109,7 @@ for (const { a, b } of contourEdges(ASPHALT_CONTOURS)) {
     const t = (i + 0.5) / count,
       x = a.x + (b.x - a.x) * t,
       z = a.z + (b.z - a.z) * t;
-    if ((z <= -67.99 || z >= 107.99) && Math.abs(x + 30) <= 3.2) continue;
-    if ((x <= -67.99 || x >= 151.99) && Math.abs(z - 20) <= 6.4) continue;
-    if (Math.abs(z - 132) < 0.01 && Math.abs(x - 72) <= 3.2) continue;
-    if (
-      z <= -33.39 &&
-      z >= -33.41 &&
-      [72, 104, 136].some((center) => Math.abs(x - center) < (center === 104 ? 6.4 : 3.2))
-    )
-      continue;
+    if (ROAD_EXTENSIONS.some((area) => contains(area, { x, z }, -0.001))) continue;
     if ([...DRIVEWAYS, ...CROSSWALKS].some((c) => contains(c, { x, z }, -0.6))) continue;
     if (TOWN_PARKING.some(({ entrance: p }) => Math.abs(z - p.z) < 0.1 && Math.abs(x - p.x) < 2.1))
       continue;

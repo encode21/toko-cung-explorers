@@ -1,3 +1,4 @@
+import { gangGroundAt } from "../gang/ground.ts";
 import { inBeach, beachFloorY, surfSink, waterAt } from "@/game/swimming/model";
 import { VISITOR_PARKING } from "../world/jakarta.ts";
 import { STORE, WAREHOUSE } from "@/game/world/layout";
@@ -15,6 +16,8 @@ import {
 
 /** Match visual paving or the beach seabed without moving the canonical physics/network root. */
 export function avatarSurfaceY(p: { x: number; z: number }) {
+  const gang = gangGroundAt(p.x, p.z);
+  if (gang) return gang.y;
   if (contains(MOSQUE.bounds, p)) return MOSQUE.plinthTop;
   for (const terrace of CIVIC_TERRACES) if (contains(terrace.bounds, p)) return terrace.top;
   const water = waterAt(p.x, p.z);
