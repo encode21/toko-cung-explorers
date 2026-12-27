@@ -121,6 +121,7 @@ export function WaterEffects({
     // Analytic trajectories use elapsed seconds even at low frame rates.
     const low = useRenderBudget.getState().tier === "LOW",
       reduced = reducedMotion();
+    let plungeHeard = false;
     for (const e of takeSplashes()) {
       const distance = Math.hypot(
         camera.position.x - e.x,
@@ -160,7 +161,9 @@ export function WaterEffects({
             vz: Math.sin(angle) * speed,
           });
         }
-      if (e.kind === "entry" || e.kind === "plunge" || clock.elapsedTime > state.soundAt) {
+      // All three contact points of a vehicle reach the surface together.
+      if (plunge ? !plungeHeard : e.kind === "entry" || clock.elapsedTime > state.soundAt) {
+        if (plunge) plungeHeard = true;
         playCue(
           plunge
             ? "water-plunge"

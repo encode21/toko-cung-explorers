@@ -278,6 +278,27 @@ export function HudSheetHost() {
       </GameModal>
     );
   }
+  if (sheet === "hotkeys") {
+    return (
+      <GameModal
+        key="hotkeys"
+        title="Tombol pintas"
+        className="game-hotkeys"
+        headerAccessory={
+          <button type="button" onClick={() => setSheet("help")}>
+            Panduan kontrol
+          </button>
+        }
+        onClose={() => setSheet(null)}
+        onCloseAutoFocus={(event) => {
+          if (!keyboardSheet)
+            restoreHudFocus(event, "[data-hotkeys]", ".drive-actions > [aria-label=Menu]");
+        }}
+      >
+        <HelpPanel hotkeys />
+      </GameModal>
+    );
+  }
   if (sheet === "help") {
     return (
       <GameModal

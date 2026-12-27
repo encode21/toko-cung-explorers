@@ -24,7 +24,7 @@ test("vehicle camera orbits from touch look and desktop right-drag", () => {
 
 function chase(
   model,
-  { aspect = 855 / 401, zoom = 1, yaw = 0, pitch = CHASE_PITCH, slope = 0 } = {},
+  { aspect = 855 / 401, zoom = 1, yaw = 0, pitch = CHASE_PITCH, slope = 0, viewportHeight } = {},
 ) {
   const camera = new PerspectiveCamera(58, aspect, 0.1, 400);
   const target = new Vector3();
@@ -38,11 +38,24 @@ function chase(
     aspect,
     Math.PI,
     slope,
+    viewportHeight,
   );
   camera.lookAt(target);
   camera.updateMatrixWorld();
   return camera;
 }
+
+test("short viewports lift the bumper off the controls without moving the camera into traffic", () => {
+  for (const model of ["family-mpv", "cung-rx7", "motorcycle"]) {
+    const aspect = 568 / 320;
+    const large = chase(model, { aspect });
+    const small = chase(model, { aspect, viewportHeight: 320 });
+    assert(small.position.equals(large.position));
+    const rear = new Vector3(0, 0.24, -0.47 * chaseCarSize(model)[2]);
+    const bottom = (view) => (rear.clone().project(view).y + 1) * 160;
+    assert(bottom(small) > bottom(large) + 10 && bottom(small) > 44, model);
+  }
+});
 
 test("the RX-7 fills the lower centre of a landscape phone and keeps the road visible", () => {
   const view = chase("cung-rx7");

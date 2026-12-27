@@ -12,10 +12,15 @@ import { WATER_BODIES } from "../swimming/model";
 import { beachWash } from "../swimming/shoreline";
 import { Trees } from "../world/Foliage";
 import { IndonesianFlagCloth } from "../world/IndonesianFlagCloth";
+import { NearbyPassers, type Passer } from "../npc/Passers";
 import { Model } from "../world/Model";
 import { BuildingLot } from "../world/BuildingLot";
+import { wetness } from "../time/atmosphere";
 import { ServiceBays } from "../vehicles/ServiceBays";
 import { naturalGroundMaterial } from "../world/natural-ground";
+import { LampGlow } from "../world/RoadsideProps";
+import { GroundShadows } from "../world/GroundShadows";
+import { slabMaterial } from "../world/slab-material";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { Plang } from "../world/Plang";
 import { MANDALIKA_DOCK, MX, MZ, PIER_X, SEA_Y, GRID, PIT_WORKSHOP, setCoastalGrid } from "./model";
@@ -72,6 +77,80 @@ for (const side of [-1, 1]) {
     });
   pier.push({ p: [PIER_X + side * 3.28, 0.54, 175], s: [0.12, 0.12, 24], color: "#dfcba5" });
 }
+const forecourt = slabMaterial("#c6b8a3", 0.78);
+const lights: OutdoorPart[] = [],
+  wash: OutdoorPart[] = [],
+  brackets: OutdoorPart[] = [];
+// Colour-code groups of bays on the garage fascia, above the numbered shutters.
+const mechanics: Passer[] = [];
+const pitColors = ["#0c807d", "#bf3f47", "#d4983b", "#296293"];
+for (let i = 0; i < 22; i++) {
+  const x = MX - 157.5 + i * 15;
+  const color = pitColors[Math.floor(i / 2) % pitColors.length]!;
+  brackets.push(
+    { p: [x, 5.33, MZ - 27.89], s: [14.85, 0.54, 0.29], color },
+    { p: [x - 6.22, 5.33, MZ - 27.73], s: [1.2, 0.56, 0.06], color: "#f4efdc", rz: -0.42 },
+    { p: [x - 5.16, 5.33, MZ - 27.73], s: [0.39, 0.56, 0.06], color: "#f4efdc", rz: -0.42 },
+  );
+  if (i % 3 !== 1) continue;
+  // Team trolley and timing monitor, against the shutter and clear of the pit lane.
+  const z = MZ - 27.9;
+  brackets.push(
+    { p: [x, 0.62, z], s: [1.8, 0.96, 0.67], color },
+    { p: [x, 1.13, z], s: [1.89, 0.1, 0.74], color: "#282f38" },
+    { p: [x, 1.44, z], s: [0.12, 0.62, 0.14], color: "#3a4047" },
+    { p: [x, 1.78, z], s: [1.19, 0.72, 0.11], color: "#151e2d" },
+    { p: [x - 0.22, 1.9, z + 0.06], s: [0.56, 0.09, 0.02], color: "#6ebdbb" },
+    { p: [x - 0.08, 1.7, z + 0.06], s: [0.84, 0.065, 0.02], color: "#f0c458" },
+  );
+  for (const y of [0.45, 0.68, 0.91])
+    brackets.push({ p: [x, y, z + 0.35], s: [1.54, 0.05, 0.06], color: "#ddd7c6" });
+  for (const dx of [-0.72, 0.72])
+    brackets.push({ p: [x + dx, 0.1, z], s: [0.16, 0.2, 0.55], color: "#282f38" });
+  mechanics.push({
+    id: "pit-" + i,
+    avatar: i % 2 ? "npc-tukang" : "npc-nakama-warehouse",
+    from: [x - 0.5, z + 1],
+    to: [x + 6, z + 1],
+    speed: 1.46,
+    pause: 4,
+    yaw: Math.PI,
+    routine: "pit",
+    offset: i * 1.8,
+  });
+}
+for (const side of [-1, 1]) {
+  for (let i = 0; i < 9; i += 2) {
+    const x = MX + PIER_X + side * 3.28,
+      z = MZ + 163 + i * 4.6;
+    lights.push({ p: [x, 0.75, z], s: [0.24, 0.25, 0.24], color: "#ffe7b0" });
+    brackets.push({ p: [x, 0.91, z], s: [0.33, 0.08, 0.33], color: "#563d2b" });
+    wash.push({ p: [x - side, 0.05, z], s: [6, 1, 8], color: "#e2b988" });
+  }
+  // Supports stay inside the existing grandstand and pit barriers.
+  for (let x = MX - 180; x <= MX + 180; x += 24) {
+    const z = MZ + (side > 0 ? 18 : -28),
+      y = side > 0 ? 17 : 11;
+    brackets.push(
+      { p: [x, y * 0.5, z + side * 0.36], s: [0.34, y, 0.34], color: "#54616b" },
+      {
+        p: [x, y - 1.15, z - side * 1.04],
+        s: [0.18, 0.2, 3.54],
+        rx: -side * 0.68,
+        color: "#4c555e",
+      },
+      { p: [x, y, z - side * 1.5], s: [0.24, 0.34, 4.1], color: "#465461" },
+      { p: [x, y - 0.64, z - side * 3.4], s: [4.8, 1.34, 0.48], color: "#21343e" },
+    );
+    for (const dx of [-1.51, 0, 1.51])
+      lights.push({
+        p: [x + dx, y - 0.66, z - side * 3.72],
+        s: [1.35, 0.94, 0.19],
+        color: "#e6f3ff",
+      });
+    wash.push({ p: [x, 0.072, MZ + side * 5], s: [45, 1, 26], color: "#739cca" });
+  }
+}
 const palms = [
   [-656, 157],
   [-639, 153],
@@ -105,6 +184,19 @@ const palms = [
   scale: 2.1 + (i % 5) * 0.22,
   seed: i % 4,
 }));
+
+function wetTrack(shader: T.WebGLProgramParametersWithUniforms) {
+  shader.uniforms["wetTrack"] = wetness;
+  shader.fragmentShader =
+    "uniform float wetTrack;\n" +
+    shader.fragmentShader.replace(
+      "#include <roughnessmap_fragment>",
+      `#include <roughnessmap_fragment>
+    float film=wetTrack*clamp(1.12-diffuseColor.r*.76,.44,1.);
+    diffuseColor.rgb*=1.-.29*film;
+    roughnessFactor=mix(roughnessFactor,.23,film);`,
+    );
+}
 
 function Circuit() {
   const { road, walls } = useMemo(circuitSurface, []);
@@ -154,6 +246,7 @@ function Circuit() {
         <mesh geometry={road} receiveShadow>
           <meshStandardMaterial
             map={asphalt!}
+            onBeforeCompile={wetTrack}
             polygonOffset
             polygonOffsetUnits={-4}
             vertexColors
@@ -175,7 +268,7 @@ function Circuit() {
         </mesh>
         <mesh position={[PIER_X, 0.014, 148]} rotation-x={-Math.PI / 2} receiveShadow>
           <planeGeometry args={[14, 32]} />
-          <meshStandardMaterial color="#c6b8a3" />
+          <primitive object={forecourt} attach="material" />
         </mesh>
         <RaceMarkers />
         <CarMeet />
@@ -291,6 +384,13 @@ export default function MandalikaScene() {
     <group name="Mandalika">
       <Circuit />
       <Paddock />
+      {/* The apron in paddock.glb sits above the asphalt. */}
+      <group position-y={0.16}>
+        <NearbyPassers routes={mechanics} scenery />
+      </group>
+      <GroundShadows />
+      <OutdoorBatch items={brackets} shadows={false} />
+      <LampGlow heads={lights} pools={wash} />
       <BuildingLot lot={PIT_WORKSHOP} />
       <ServiceBays mandalika />
       <Trees spots={palms} />

@@ -42,8 +42,11 @@ test("all 15 story portraits use the same Explorer model and appearance as the n
   }
 });
 
-test("the mascot and the player's equipped character keep their original renderer", () => {
-  assert.equal(portrait({ avatar: NPC_AVATARS.npc_daily_cung }).type, "base");
+test("shopkeepers use the Explorer rig and equipped collectibles keep their own renderer", () => {
+  for (const id of ["npc_daily_cung", "npc-ko-asu"]) {
+    const avatar = NPC_AVATARS[id];
+    assert.equal(portrait({ avatar }).type, "explorer");
+  }
   const avatar = npcAppearance("npc-ci-lia");
   const player = portrait({ avatar, character: "koko-cung", playerAvatar: true });
   assert.equal(player.type, "base");

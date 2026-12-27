@@ -1,4 +1,5 @@
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
+import { useModernHud } from "@/state/game-settings";
 import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
 import {
   Anchor,
@@ -255,12 +256,15 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
 
 /** Quest progress has a reachable control; ambient greetings stay above their actor. */
 export function ContextActionButton() {
+  const modern = useModernHud();
   const actions = useContextActions();
   const submitting = useContextActionState((s) => s.busy);
   const walkingToVehicle = useVehicleBoarding((s) => s.vehicleId !== null);
   const touch = useTouchControls();
   if (!actions.length) return null;
   const action = currentContextAction(actions);
+  const shopping =
+    modern && action?.id.startsWith("pasar:") && !action.id.startsWith("pasar:talk:");
   const hook = actions.find((a) => a.id === "world:fishing:coast" && a !== action);
   const conversation = action?.anchor
     ? action
@@ -313,6 +317,7 @@ export function ContextActionButton() {
           <div
             className="context-action"
             data-context-action
+            data-shopping={(shopping && touch) || undefined}
             data-keyboard={!touch || undefined}
             data-vehicle-context-exit={action.id === "vehicle:exit" || undefined}
             data-hud-control
@@ -333,7 +338,19 @@ export function ContextActionButton() {
               ) : (
                 <ContextObjectIcon {...action} />
               )}
-              {!touch && !sale && <ActionKey label={label ?? action.label} title={action.title} />}
+              {shopping && touch ? (
+                <span className="hud-action-caption" aria-hidden>
+                  Belanja
+                </span>
+              ) : (
+                !touch &&
+                (modern || !sale) && (
+                  <ActionKey
+                    label={shopping ? "Belanja" : (label ?? action.label)}
+                    title={action.title}
+                  />
+                )
+              )}
             </button>
             {action.error && (
               <span role="status" className="context-action-error">

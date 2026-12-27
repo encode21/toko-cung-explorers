@@ -1,7 +1,11 @@
 /** @jsxImportSource @/game/jsx */
 import { Plang } from "@/game/world/Plang";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { Text } from "@react-three/drei";
+import { Text, useTexture } from "@react-three/drei";
+import { Suspense } from "react";
+import { SRGBColorSpace } from "three";
+import aisle from "@/assets/store-aisle.webp";
+import counter from "@/assets/store-counter.webp";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { STORE, WAREHOUSE } from "./layout";
 import { CameraFade } from "./CameraFade";
@@ -21,7 +25,18 @@ const storefrontParts: OutdoorPart[] = (() => {
     for (const x of [-3.55, -1.2, 1.2, 3.55]) {
       out.push({ p: [ox + x, 0.5 + GLASS_H / 2, 0], s: [0.065, GLASS_H, 0.15], color: "#344b50" });
     }
-    out.push({ p: [ox, 0.92, 0.03], s: [7.15, 0.055, 0.04], color: "#eee9df" });
+    // Recessed shop windows above a timber plinth with a continuous painted rail.
+    out.push({ p: [ox, 0.57, 0.085], s: [7.2, 0.88, 0.18], color: "#825439" });
+    for (let i = 0; i < 24; i++) {
+      out.push({
+        p: [ox - 3.45 + i * 0.3, 0.57, 0.18],
+        s: [0.277, 0.84, 0.04],
+        color: i % 3 ? "#c79159" : "#b9804e",
+      });
+    }
+    out.push({ p: [ox, 1.02, 0.1], s: [7.25, 0.09, 0.25], color: "#ffdeaa" });
+    out.push({ p: [ox, 1.25, 0.035], s: [7.15, 0.21, 0.04], color: "#d23a33" });
+    out.push({ p: [ox, 1.43, 0.035], s: [7.15, 0.06, 0.04], color: "#ffcd66" });
   }
   return out;
 })();
@@ -63,22 +78,50 @@ const retailDetailParts: OutdoorPart[] = [
   { p: [2.055, 2.35, -12.74], s: [0.13, 0.016, 0.012], color: "#34474d" },
 ];
 
+/** Both panes use the same storefront perspective and sit behind the mullions. */
+function StoreWindows() {
+  const maps = useTexture([aisle, counter]);
+  return maps.map((map, index) => {
+    map.colorSpace = SRGBColorSpace;
+    return (
+      <mesh key={index} position={[index ? 5.35 : -5.35, 0.5 + GLASS_H / 2, 0.024]}>
+        <planeGeometry args={[7.1, GLASS_H]} />
+        <meshBasicMaterial map={map} color="#82aab2" toneMapped={false} />
+      </mesh>
+    );
+  });
+}
+
 /** Collidable glass bays on either side of the automatic front doors. */
 export function Storefront() {
   return (
     <group name="TokoCung-Storefront" position={[0, 0, STORE.maxZ]}>
       <OutdoorBatch items={storefrontParts} shadows={false} />
+      <Suspense fallback={null}>
+        <StoreWindows />
+      </Suspense>
       {[-1, 1].map((side) => (
         <RigidBody key={side} type="fixed" colliders={false} position={[side * 5.35, 0, 0]}>
           <CuboidCollider args={[3.65, H / 2, 0.12]} position={[0, H / 2, 0]} />
         </RigidBody>
+      ))}
+      {[-1, 1].map((side) => (
+        <Plang
+          key={side}
+          text={side < 0 ? "GROSIR" : "ECERAN"}
+          position={[side * 5.35, 2.76, 0.04]}
+          width={2}
+          size={0.29}
+          board="#145965"
+          frameColor="#ebc584"
+        />
       ))}
       <CameraFade>
         <mesh position={[0, H - 0.5, 0]}>
           <boxGeometry args={[3.4, 0.22, 0.25]} />
           <meshStandardMaterial color="#344b50" roughness={0.64} />
         </mesh>
-        <Text position={[0, H - 0.49, 0.14]} fontSize={0.12} color="#fff4dd">
+        <Text position={[0, H - 0.49, 0.14]} fontSize={0.18} color="#fff4dd">
           SELAMAT DATANG
         </Text>
       </CameraFade>

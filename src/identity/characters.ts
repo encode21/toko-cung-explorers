@@ -1,5 +1,6 @@
 /** Katalog karakter koleksi. Pembelian nyata nanti lewat backend pembayaran. */
 export type Rarity = "starter" | "exclusive" | "premium" | "limited" | "signature";
+import { CUNG_AIR_CREW } from "./air-crew.ts";
 import { OUTFIT_UNIFORM, type AvatarConfig, type OutfitId } from "./avatar.ts";
 import { DEFAULT_EXPLORER, type ExplorerAppearance } from "./explorer.ts";
 export type CharacterAvailability = "available" | "coming-soon";
@@ -117,28 +118,34 @@ function vendorLook(
   };
 }
 
+function shopkeeperLook(koko: boolean): AvatarConfig {
+  const hair = koko ? "#201c23" : "#999ba3";
+  const jacket = koko ? "#182941" : "#952637";
+  const pants = koko ? "#223042" : "#363443";
+  const shoes = koko ? "#171b24" : "#242833";
+  const trim = koko ? "#e9dcbf" : "#edbb62";
+  const base = vendorLook("#eac09a", hair, jacket, { top: "overshirt" });
+  return {
+    ...base,
+    mascot: koko ? "koko-cung" : "ko-asu",
+    hair: koko ? "sidepart" : "buzz",
+    expression: koko ? "grin" : "smile",
+    accessory: koko ? "none" : "glasses",
+    pantsColor: pants,
+    shoesColor: shoes,
+    explorer: {
+      ...base.explorer!,
+      colors: { ...base.explorer!.colors, pants, shoes, trim, hem: trim },
+    },
+  };
+}
+
 /** Preset ringan agar pemain, warga, dan staf toko memakai bahasa visual yang sama. */
 export const NPC_AVATARS: Record<string, AvatarConfig> = {
-  npc_daily_cung: {
-    ...NPC_BASE,
-    mascot: "koko-cung",
-    hair: "sidepart",
-    hairColor: "#191b23",
-    outfitColor: "#17263e",
-    pantsColor: "#202937",
-    shoesColor: "#171b24",
-    expression: "grin",
-  },
-  "npc-ko-asu": {
-    ...NPC_BASE,
-    mascot: "ko-asu",
-    hair: "buzz",
-    hairColor: "#9b9fa4",
-    outfitColor: "#8c3039",
-    pantsColor: "#303342",
-    shoesColor: "#242833",
-    accessory: "glasses",
-  },
+  npc_daily_cung: shopkeeperLook(true),
+  "npc-ko-asu": shopkeeperLook(false),
+  "npc-air-left": CUNG_AIR_CREW.counterLeft,
+  "npc-air-right": CUNG_AIR_CREW.counterRight,
   "npc-ci-lia": { ...NPC_BASE, hair: "buns", hairColor: "#231b20", outfit: "smart", outfitColor: "#b6324f", accessory: "glasses" },
   "npc-visitor-window": { ...NPC_BASE, hair: "braids", outfit: "smart", outfitColor: "#23988e" },
   "npc-visitor-west": { ...NPC_BASE, hair: "waves", skin: "#c88a5f", outfitColor: "#e47847" },

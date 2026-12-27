@@ -1,15 +1,36 @@
 import { Color, Vector3 } from "three";
 import { artificialLightLevels, smoothRange, sunDirection } from "./model";
 
+const overcast = new Color("#65778b");
+const wetHorizon = new Color("#a3b3bf");
+const wetSun = new Color("#deecff");
+const shadowRight = new Vector3();
+const shadowUp = new Vector3();
+
+/** The 56 m shadow camera tracks the player in whole light-space texels. */
+export function shadowFocus(target: Vector3, direction: Vector3, mapSize: number) {
+  const step = 56 / mapSize;
+  shadowRight.set(direction.z, 0, -direction.x).normalize();
+  shadowUp.crossVectors(direction, shadowRight);
+  const x = target.dot(shadowRight);
+  const y = target.dot(shadowUp);
+  target.addScaledVector(shadowRight, Math.round(x / step) * step - x);
+  target.addScaledVector(shadowUp, Math.round(y / step) * step - y);
+}
+
+// Shared uniforms for outdoor surfaces. No per-material frame callbacks.
+export const rainLevel = { value: 0 };
+export const streetLevel = { value: 0 };
+
 // Continuous cyclic keyframes, not switches at time-period boundaries.
 const keys = [
   [0, "#12243f", "#26394f", "#91aac8", "#5c708e", 0, 0.48, 0.12],
-  [5, "#374b6a", "#b59485", "#ffb77d", "#9a94a4", 0, 0.58, 0.16],
-  [6, "#779bc0", "#efc1a0", "#ffd09b", "#e3cbb9", 0.32, 0.78, 0.23],
+  [5, "#283f6a", "#bb8792", "#ffb77d", "#b68d9a", 0, 0.58, 0.16],
+  [6, "#516895", "#ffbb7e", "#ffb168", "#ecab8e", 0.55, 0.8, 0.26],
   [8.5, "#549bdc", "#c8e3f4", "#ffe2b4", "#fff6e9", 2.24, 0.89, 0.22],
   [12, "#478ed4", "#c0e2fb", "#fff1d9", "#fffaf6", 2.7, 0.94, 0.23],
   [16, "#609ad0", "#dfdfd9", "#ffdbac", "#f6e2cc", 2.24, 0.87, 0.21],
-  [17.5, "#8d94bb", "#f0b17b", "#ffb56f", "#f7c9a6", 0.7, 0.68, 0.24],
+  [17.5, "#625f9a", "#ffaa69", "#ffad60", "#ffab8a", 1.02, 0.74, 0.24],
   [18.25, "#394d7a", "#987e99", "#d79582", "#9991ac", 0, 0.53, 0.18],
   [19, "#1c3157", "#435376", "#9bb8df", "#707d99", 0, 0.5, 0.15],
   [22, "#12243f", "#26394f", "#91aac8", "#5c708e", 0, 0.48, 0.12],
@@ -40,7 +61,7 @@ export const sceneLighting = {
   moonVisibility: 0,
 };
 /** One interpolated output shared by sky, environment and all fixtures; no React frame renders. */
-export function updateSceneLighting(minutes: number) {
+export function updateSceneLighting(minutes: number, rain = 0) {
   const hour = minutes / 60;
   const index = Math.max(0, frames.findIndex((f) => f.hour > hour) - 1);
   const a = frames[index]!,
@@ -56,4 +77,17 @@ export function updateSceneLighting(minutes: number) {
   sceneLighting.store = lights.store;
   sceneLighting.sunVisibility = smoothRange(-0.04, 0.06, sceneLighting.direction.y);
   sceneLighting.moonVisibility = smoothRange(0.02, 0.18, -sceneLighting.direction.y);
+  streetLevel.value = lights.street;
+  rainLevel.value = rain;
+  if (rain > 0) {
+    // Clouds scatter daylight, but must not turn a midnight storm into daylight.
+    const daylight = 1 - lights.street;
+    sceneLighting.top.lerp(overcast, rain * daylight * 0.96);
+    sceneLighting.horizon.lerp(wetHorizon, rain * daylight * 0.9);
+    sceneLighting.cloud.lerp(overcast, rain * daylight * 0.91);
+    sceneLighting.sun.lerp(wetSun, rain * 0.92);
+    sceneLighting.intensity *= 1 - 0.72 * rain;
+    sceneLighting.sunVisibility *= 1 - rain;
+    sceneLighting.moonVisibility *= 1 - rain;
+  }
 }

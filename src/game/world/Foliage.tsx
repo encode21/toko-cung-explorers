@@ -14,12 +14,12 @@ const bark = new T.CylinderGeometry(0.32, 0.5, 1, 8);
 function frond() {
   const positions: number[] = [],
     indices: number[] = [];
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12,
-      w = Math.sin(Math.PI * t) * 0.22 * (i % 2 ? 0.72 : 1),
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20,
+      w = Math.sin(Math.PI * t) * 0.21 * (i % 2 ? 0.53 : 1),
       y = Math.sin(Math.PI * t) * 0.48 - t * 0.29;
-    positions.push(-w, y - 0.035, t, 0, y + 0.025, t, w, y - 0.035, t);
-    if (i < 12) {
+    positions.push(-w, y - w * 0.55, t + w * 0.38, 0, y + 0.02, t, w, y - w * 0.48, t + w * 0.28);
+    if (i < 20) {
       const n = i * 3;
       indices.push(n, n + 3, n + 1, n + 1, n + 3, n + 4, n + 1, n + 4, n + 2, n + 2, n + 4, n + 5);
     }

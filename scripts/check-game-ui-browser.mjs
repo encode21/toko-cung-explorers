@@ -85,9 +85,24 @@ const closePanel = async (page) => {
   await page.locator("[data-game-panel]").last().locator("[data-game-close]").click();
 };
 const phoneApps = [
-  "Peta",
-  "Quest",
+  "Warungku, warung simulasi",
+  "Toko Grosir: belanja grosir online, diantar truk",
+  "Ojek, narik penumpang",
+  "Usaha: warung, warteg, kos, ojek",
+  "CNG Bank: saldo Kas, mutasi, bayar sewa",
+  "Chat: Koko Cung & pelanggan",
+  "Bareng, teman, klub mobil, festival dan duel",
+  "Kalender dunia: tanggal, hujan, jatuh tempo utang",
+  "Notes: catatan utang & pengeluaran",
+  "Garasi, panggil atau parkir kendaraanmu",
+  "Paspor Petualangan",
+  "Mandalika Racing",
   "Misi Harian",
+  "Kerja Sambilan",
+  "Peta",
+  "Inventory",
+  "Kamera selfie dan belakang",
+  "CungGram: update status & upload klip",
   "Toko",
   "Pakaian",
   "Login Harian",
@@ -353,7 +368,7 @@ const checkIdleControlPlacement = async (page, label) => {
   const joystick = await page.locator("[data-mobile-joystick] .mmo-joystick-ring").boundingBox();
   const jump = await page.locator("[data-mobile-jump]").boundingBox();
   const chat = await page.locator("[data-chat-dock]").boundingBox();
-  const quest = await page.locator('[data-side-action="quests"]').boundingBox();
+  const quest = await page.locator('[data-side-action="daily-missions"]').boundingBox();
   const phone = await page.locator('[data-side-action="phone"]').boundingBox();
   const viewport = page.viewportSize();
   assert(
@@ -385,7 +400,7 @@ const checkSideMenus = async (page, label) => {
   const bounds = [];
   const trackers = await page.locator("[data-hud-trackers] > [data-hud-control]:visible").all();
   for (const [side, actions] of [
-    ["left", ["daily-missions", "beginner-guide", "kulakan-book", "quests"]],
+    ["left", ["daily-missions", "beginner-guide", "kulakan-book"]],
     ["right", ["phone", "inventory"]],
   ]) {
     const menu = dock.locator(`nav[data-side-menu="${side}"]`);
@@ -447,6 +462,7 @@ const checkChatDock = async (page, label) => {
       bounds.y + bounds.height <= viewport.height + 1,
     `${label}: chat sits inside the bottom of the viewport`,
   );
+  assert(bounds.width <= 345, `${label}: idle chat stays compact`);
   const input = await dock.locator("[data-chat-input]").boundingBox();
   const capsule = await dock.getByRole("form", { name: "Chat dunia" }).boundingBox();
   const quick = await dock.locator("[data-chat-quick-toggle]").boundingBox();
@@ -740,15 +756,80 @@ try {
     await page.locator("[data-player-status]").waitFor();
     console.log(`Checking ${width}x${height}`);
     const name = `${width}x${height}`;
+    // Exercise the default HUD, then keep the original layout checks on HUD Lama.
+    await page.locator(".mmo-hud[data-modern]").waitFor();
+    await page.evaluate(() => window.warung.setState({ data: { warung: null, savings: 73455 } }));
+    await page.locator(".mmo-player-cluster [data-hud-resource]").waitFor();
+    await page.locator(".hud-weather-clock [data-weather-shortcut]").waitFor();
+    await page.locator(".hud-weather-clock .mmo-clock-shortcut").waitFor();
+    await checkSideMenus(page, name);
+    if (touch) await checkIdleControlPlacement(page, name);
+    const meter = page.getByRole("meter", { name: "Energi 78 dari 100" });
+    await meter.waitFor();
+    const energy = await meter.boundingBox();
+    const xp = await page.locator(".mmo-player-info .mmo-xp").boundingBox();
+    const balance = await page.locator(".mmo-player-cluster [data-hud-resource]").boundingBox();
+    const clock = await page.locator(".hud-weather-clock").boundingBox();
+    const map = page.locator(".mmo-topbar .walking-minimap");
+    await map.waitFor();
+    const circle = await map.boundingBox();
+    assert(energy.y >= xp.y + xp.height && energy.width > 74, "Energy sits below XP");
+    assert(
+      balance.x >= energy.x + energy.width && balance.x < width / 2,
+      "Money stays beside the profile",
+    );
+    assert(
+      clock.x > balance.x + balance.width && clock.x + clock.width < circle.x,
+      "Clock precedes map",
+    );
+    await page.locator(".hud-weather-clock .mmo-clock-date").waitFor();
+    assert.equal(await page.locator(".mmo-minimap:visible").count(), 1);
+    await page.locator(".walking-stop").click();
+    await page.locator(".mmo-minimap").waitFor({ state: "hidden" });
+    await page.keyboard.press("m");
+    await page.locator(".game-map-sheet").waitFor();
+    await closePanel(page);
+    await page.locator(".mmo-minimap").waitFor({ state: "hidden" });
+    await page.locator("[data-hotkeys]").click();
+    await page.locator(".game-hotkeys").waitFor();
+    await page.keyboard.press("F1");
+    await page.locator(".game-hotkeys").waitFor({ state: "hidden" });
+    await page.keyboard.press("?");
+    await page.locator(".game-hotkeys").waitFor();
+    await closePanel(page);
+    await page.locator('[data-side-action="phone"]').click();
+    await page.locator('[data-phone-shortcut="settings"]').click();
+    await page.getByRole("button", { name: "HUD Lama" }).click();
+    await page.locator(".mmo-hud:not([data-modern])").waitFor();
+    await page.reload();
+    await page.locator(".mmo-topbar .mmo-minimap").waitFor();
     await checkSideMenus(page, name);
     await checkChatDock(page, name);
     if (width === 844 || width === 1280) await checkInlineChat(page, name);
+    const priorWarung = await page.evaluate(() => {
+      const before = window.warung.getState().data;
+      window.warung.setState({ data: { ...before, warung: null, savings: 0 } });
+      return before;
+    });
+    const cash = page.locator("[data-utility-bar] [data-hud-resource]:visible");
+    await page.getByLabel("Tabungan modal Rp0", { exact: true }).waitFor();
+    assert.equal(await cash.count(), 1);
+    await page.evaluate(() => window.warung.setState({ data: { warung: { cash: 23500 } } }));
+    await page.getByLabel("Kas usaha Rp23.500", { exact: true }).waitFor();
+    assert.equal(await cash.count(), 1);
     const profileBounds = await page.locator("[data-player-status]").boundingBox();
     const utilityBounds = await page.locator("[data-utility-bar]").boundingBox();
     const minimapBounds = await page.getByRole("button", { name: "Perbesar peta" }).boundingBox();
     assert(utilityBounds.x >= profileBounds.x + profileBounds.width, "utilities beside profile");
     assert(utilityBounds.x + utilityBounds.width < minimapBounds.x, "utilities clear of minimap");
+    await page.evaluate((data) => window.warung.setState({ data }), priorWarung);
+    const portrait = page.locator(".mmo-portrait-media img");
+    await portrait.evaluate((image) => image.decode());
+    const starter = await portrait.getAttribute("src");
+    assert.match(starter, /default-explorer\.webp/);
     await page.getByRole("button", { name: "Buka profil dan progression", exact: true }).click();
+    const profilePhoto = page.locator(".profile-identity .profile-avatar img");
+    assert.equal(await profilePhoto.getAttribute("src"), starter);
     await checkPanel(page, `${name} wallet`);
     await closePanel(page);
     await page.locator('[data-side-action="phone"]').click();
@@ -796,7 +877,10 @@ try {
     const completedDaily = dailyPanel.locator('[data-daily-quest="daily-0"]');
     assert.equal(await completedDaily.getAttribute("data-state"), "completed");
     assert.match(await completedDaily.getByLabel("Hadiah diterima").innerText(), /\+42\s*XP/);
-    assert.match(await completedDaily.getByLabel("Hadiah diterima").innerText(), /\+7\s*CP/);
+    assert.doesNotMatch(
+      await completedDaily.getByLabel("Hadiah diterima").innerText(),
+      /\b(CP|Point)\b/,
+    );
     await dailyPanel.getByRole("button", { name: "Track", exact: true }).first().click();
     assert.equal(await page.evaluate(() => window.daily.getState().tracked), "daily-1");
     assert.equal(

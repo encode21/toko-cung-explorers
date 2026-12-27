@@ -1,6 +1,10 @@
 /** @jsxImportSource @/game/jsx */
 import { Plang } from "@/game/world/Plang";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useTexture } from "@react-three/drei";
+import noodles from "@/assets/warung-products/mi-instan.webp";
+import rice from "@/assets/warung-products/beras.webp";
+import soap from "@/assets/warung-products/sabun.webp";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CATEGORY_COLORS, type Category } from "./StoreProps";
 import { Fixture } from "./Fixture";
@@ -8,6 +12,27 @@ import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart } from "@/game/assets/parts";
 import { merchandiseShape } from "@/game/warung/merchandise";
+
+const endcapImages: Partial<Record<Category, string>> = {
+  instant: noodles,
+  household: soap,
+  sembako: rice,
+};
+
+function EndcapArtwork({ image, length }: { image: string; length: number }) {
+  const map = useTexture(image);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return [-1, 1].map((side) => (
+    <mesh
+      key={side}
+      position={[0, 1.05, side * (length / 2 + 0.043)]}
+      rotation-y={side > 0 ? 0 : Math.PI}
+    >
+      <planeGeometry args={[0.57, 0.57]} />
+      <meshBasicMaterial map={map} alphaTest={0.4} toneMapped={false} />
+    </mesh>
+  ));
+}
 
 const priceGeometry = new THREE.BoxGeometry(0.006, 0.037, 0.16);
 
@@ -154,6 +179,11 @@ export function RetailShelf({
     <Fixture {...(assetUrl ? { assetUrl } : {})} height={height}>
       <group>
         <OutdoorBatch items={structure} shape="bevel" shadows={false} />
+        {label && endcapImages[category] && (
+          <Suspense fallback={null}>
+            <EndcapArtwork image={endcapImages[category]} length={length} />
+          </Suspense>
+        )}
         <ShelfPriceStrips levels={levels} length={length} />
         <ProductDisplay length={length} levels={levels} category={category} />
         {label &&

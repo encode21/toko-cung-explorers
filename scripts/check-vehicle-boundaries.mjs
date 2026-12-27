@@ -69,6 +69,7 @@ try {
     ["west", -527, 20, -Math.PI / 2, "x", -1],
     ["north", -30, -1547, Math.PI, "z", -1],
     ["south", -30, 879, 0, "z", 1],
+    ["bundaran-hi", -160, -968, Math.PI, "z", -1],
   ]) {
     await page.evaluate(
       ({ name, x, z, yaw }) => {
@@ -112,8 +113,13 @@ try {
       );
     }
     await page.keyboard.down("w");
-    await page.waitForFunction(() => window.boundaryQA.useVehicleInput.getState().boundaryWarning);
-    await page.locator(".vehicle-boundary-warning").waitFor({ state: "visible" });
+    const fountain = name === "bundaran-hi";
+    if (!fountain) {
+      await page.waitForFunction(
+        () => window.boundaryQA.useVehicleInput.getState().boundaryWarning,
+      );
+      await page.locator(".vehicle-boundary-warning").waitFor({ state: "visible" });
+    }
     if (name === "east") {
       await page.screenshot({ path: output + "/warning-mobile.png" });
       const warning = await page.locator(".vehicle-boundary-warning").boundingBox();
@@ -132,13 +138,16 @@ try {
       (name) => ({ ...window.boundaryQA.renderedVehicles.get(name) }),
       name,
     );
+    if (fountain) assert(Math.hypot(left.x + 160, left.z + 1000) < 8.9, "car crossed the pool rim");
     await page.waitForFunction(
-      (name) => window.boundaryQA.renderedVehicles.get(name).y < -0.5,
+      (name) =>
+        window.boundaryQA.renderedVehicles.get(name).y < (name === "bundaran-hi" ? 0.26 : -0.5),
       name,
     );
     await page.screenshot({ path: output + `/fall-${name}.png` });
     await page.waitForFunction(
-      (name) => window.boundaryQA.renderedVehicles.get(name).y < -1.6,
+      (name) =>
+        window.boundaryQA.renderedVehicles.get(name).y < (name === "bundaran-hi" ? -0.36 : -1.6),
       name,
     );
     await page.screenshot({ path: output + `/splash-${name}.png` });
@@ -268,7 +277,7 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(output + "/report.json", JSON.stringify({ report, errors }, null, 2));
   console.log(
-    "PASS: no Finish test button; four city edges warn, drop the car in the sea and return it to the road; old sunken convertible reverses from deep ocean and can exit; four touch viewport sizes",
+    "PASS: no Finish test button; four city edges warn, vehicles recover from the sea and the Bundaran HI pool; old sunken convertible reverses from deep ocean and can exit; four touch viewport sizes",
   );
 } catch (error) {
   console.log(

@@ -243,7 +243,7 @@ export type Person = {
   /** Height of the terrace underfoot. */
   lift?: number;
   /** Holds this pose, for example on a log by the fire. */
-  pose?: "Sit" | "Wave";
+  pose?: "Sit" | "Wave" | "Talk";
   /** Holds a phone up to the view, or turned round for a selfie. */
   photo?: "view" | "selfie";
   /** Strolls to this point and back. */
@@ -304,7 +304,19 @@ const sunrise = [
 ];
 /** The terrace at Penanjakan 1: a row of cameras at the wall, friends posing and people passing. */
 export function sunriseCrowd(): Crowd[] {
-  const faces = [...watchers, "npc-shopper-2", "npc-pedestrian-1", "npc-ci-lia", "npc-ilham"];
+  const faces = [
+    ...watchers,
+    "npc-shopper-2",
+    "npc-pedestrian-1",
+    "npc-ci-lia",
+    "npc-ilham",
+    "npc-usep",
+    "npc-burhan",
+    "npc-visitor-window",
+    "npc-visitor-west",
+    "npc-ajo",
+    "npc-rizko",
+  ];
   const list: Crowd[] = [];
   const add = (x: number, z: number, yaw: number, more: Partial<Crowd> = {}) =>
     list.push({
@@ -320,15 +332,15 @@ export function sunriseCrowd(): Crowd[] {
     selfie = { photo: "selfie" } as const;
   // Facing the volcanoes from the wall; a selfie turns its back to them.
   add(-5610.4, -9628.7, -0.2, view);
-  add(-5608.7, -9627.5, 0.1);
+  add(-5608.7, -9627.5, -0.9);
   add(-5606.2, -9625.3, 0, view);
   add(-5604.3, -9624, Math.PI + 0.2, selfie);
   add(-5601.8, -9623.4, -0.1, view);
-  add(-5600.6, -9623.3, 0.2);
+  add(-5600.6, -9623.3, -1.12, { pose: "Talk" });
   add(-5598, -9622.6, 0, view);
   add(-5595.4, -9622.7, Math.PI - 0.2, selfie);
   add(-5593.2, -9623.3, -0.1, view);
-  add(-5591.9, -9623.8, 0.1);
+  add(-5591.9, -9623.8, 1.04);
   add(-5589.4, -9624.6, 0, view);
   // Friends taking turns in front of the lens.
   for (const [x, z] of [

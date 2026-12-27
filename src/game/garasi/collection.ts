@@ -1,6 +1,7 @@
 import type { GarasiSnapshot } from "./store";
 import { bodyPaintColor } from "./paint.ts";
-import { isShowroomModel, SHOWROOM_MODELS } from "../showroom/models.ts";
+import { motorZone } from "../showroom/gallery.ts";
+import { isShowroomModel, SHOWROOM_EXHIBITS, SHOWROOM_MODELS } from "../showroom/models.ts";
 import type { VehicleTuning } from "../vehicles/tuning";
 import { vehicleThumbnail } from "../vehicles/thumbnails.ts";
 import { VEHICLE_DEFINITIONS, type VehicleKind } from "../vehicles/definitions.ts";
@@ -20,6 +21,15 @@ export type GarageVehicle = {
 };
 
 const motorcycles = Object.keys(MOTORCYCLES).filter(isMotorcycle);
+
+/** Follow the podium in Cung Motor, independently of tuning or race class. */
+export function garageTier({ id, model, unavailable }: GarageVehicle) {
+  if (id.startsWith("niaga:")) return "Niaga";
+  if (isMotorcycle(model)) return "Motor";
+  if (unavailable) return "Lainnya";
+  const exhibit = SHOWROOM_EXHIBITS.find((item) => item.id === id || item.model === model);
+  return (exhibit && motorZone(exhibit.floor, exhibit.stand)) ?? "Mobil biasa";
+}
 
 export function ownedMotor({ catalog, garasi }: GarasiSnapshot): GarageVehicle | undefined {
   const motor = garasi.motor;

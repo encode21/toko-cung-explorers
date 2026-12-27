@@ -10,54 +10,18 @@
   width: min(760px, calc(100% - var(--game-edge-left) - var(--game-edge-right) - 32px));
   height: min(680px, calc(100% - var(--game-edge-top) - var(--game-edge-bottom)));
   max-height: calc(100% - var(--game-edge-top) - var(--game-edge-bottom));
-  border: 2px solid #ffffffd9;
-  border-radius: 28px;
+  border: 3px solid #ffffffdb;
+  border-radius: 24px;
   background: #ffffff;
   color: #796054;
   box-shadow: 0 15px 50px #3a302b33;
   color-scheme: light;
 }
-.game-settings-modal > .game-panel-header {
-  position: relative;
-  justify-content: center;
-  min-height: 66px;
-  padding: 12px 62px;
-  border: 0;
-  background: transparent;
-  text-align: center;
-}
-.game-settings-modal > .game-panel-header h2 {
-  color: #79584d;
-  font-size: 25px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-.game-settings-modal > .game-panel-header [data-game-close] {
-  position: absolute;
-  top: 50%;
-  right: 12px;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  transform: translateY(-50%);
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #b0a08a;
-}
-.game-settings-modal > .game-panel-header [data-game-close] svg {
-  width: 26px;
-  height: 26px;
-  stroke-width: 3;
-}
-.game-settings-modal > .game-panel-header [data-game-close]:hover {
-  background: #f0ede2;
-}
 .game-settings-modal > .game-settings-body {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: 0 22px 22px;
+  padding: 16px 22px 22px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -451,15 +415,8 @@
   .game-panel.game-settings-modal {
     border-radius: 22px;
   }
-  .game-settings-modal > .game-panel-header {
-    min-height: 55px;
-    padding-block: 7px;
-  }
-  .game-settings-modal > .game-panel-header h2 {
-    font-size: 21px;
-  }
   .game-settings-modal > .game-settings-body {
-    padding: 0 14px 14px;
+    padding: 12px 14px 14px;
   }
   .game-settings-layout,
   .game-settings-column {

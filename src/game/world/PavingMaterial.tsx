@@ -1,4 +1,6 @@
 import { MeshStandardMaterial } from "three";
+import { wetness, sunVeil, windTime } from "../time/atmosphere";
+import { sceneLighting } from "../time/lighting";
 import { snowShader } from "./snow";
 import { SEMANGGI } from "./semanggi";
 import { ROAD_SEGMENTS } from "./outdoor-layout";
@@ -68,8 +70,12 @@ export function pavingMaterial(color: string, sidewalk: boolean, instanced = fal
            curbDistance=normal.y;
          #endif`,
     );
+    shader.uniforms["rainLevel"] = wetness;
+    shader.uniforms["windTime"] = windTime;
+    shader.uniforms["sunVeil"] = sunVeil;
+    shader.uniforms["wetSky"] = { value: sceneLighting.horizon };
     shader.fragmentShader =
-      (sidewalk ? snowShader : "") +
+      (sidewalk ? snowShader : "uniform float rainLevel,windTime,sunVeil; uniform vec3 wetSky;\n") +
       `varying vec2 pavingXZ; varying float curbDistance; varying float roadHalfWidth;
 float pavingHash(vec2 p){vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
 float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(pavingHash(i),pavingHash(i+vec2(1,0)),f.x),mix(pavingHash(i+vec2(0,1)),pavingHash(i+1.),f.x),f.y);}
@@ -99,7 +105,11 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       diffuseColor.rgb=mix(diffuseColor.rgb,snowColor(pavingXZ),.95*smoothstep(.75,1.05,swept));
     `
         : `
-      float gloss=0.;
+      float gloss=0., wet=0.;
+      if(sunVeil>.01){
+        float cloud=pavingNoise(pavingXZ*.023+vec2(windTime*.049,0.));
+        diffuseColor.rgb*=1.-.18*sunVeil*smoothstep(.36,.79,cloud);
+      }
       // Only the upper surface of a non-instanced bridge deck is asphalt.
       ${instanced ? "" : "if (curbDistance>.5) {"}
       float grain=pavingNoise(pavingXZ*17.);
@@ -117,6 +127,11 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
       float repair = step(.64,seed)*(1.-smoothstep(-.003,.004+fwidth(cut),cut));
       diffuseColor.rgb*=mix(1.,.65+.16*grain,repair);
       gloss=.3*(grain-.5)+.12*repair;
+      if(rainLevel>0.){
+        float pooling=pavingNoise(pavingXZ*vec2(.43,.63))+.13*grain;
+        wet=rainLevel*(.35+.65*smoothstep(.49,.69,pooling));
+        diffuseColor.rgb*=1.-wet*.48;
+      }
       ${
         instanced
           ? `
@@ -146,7 +161,10 @@ float pavingNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(
     if (!sidewalk)
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <roughnessmap_fragment>",
-        "#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-gloss,.42,.95);",
+        `#include <roughnessmap_fragment>
+        roughnessFactor=mix(clamp(roughnessFactor-gloss,.42,.95),.18,wet);
+        float grazing=1.-max(0.,dot(normalize(vViewPosition),normalize(vNormal)));
+        totalEmissiveRadiance+=wetSky*wet*wet*grazing*grazing*.21;`,
       );
   };
   material.customProgramCacheKey = () => `city-paving-v2-${sidewalk}-${instanced}`;

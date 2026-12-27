@@ -1,6 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { CanopyLight } from "../time/CanopyLight";
 import { Trees } from "@/game/world/Foliage";
 import { MountainNatureBatch as NatureBatch } from "./MountainNatureBatch";
 import { mountainBoulderGeometry } from "./MountainMaterials";
@@ -8,7 +9,8 @@ import { BoulevardTrees } from "@/game/world/BoulevardTrees";
 import { conifer } from "@/game/world/conifer";
 import { grassGeometry } from "@/game/world/natural-grass-geometry";
 import type { TreeSpot } from "@/game/world/vegetation";
-import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
+import { contactShadowMaterial } from "../world/contact-shadows";
+import { OutdoorBatch, CulledOutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import {
   MOUNTAIN_CHECKPOINTS,
@@ -294,7 +296,30 @@ function makeForest() {
         color: "#67513a",
       });
   }
-  return { trees, grass, rocks, moss, ferns, pines, trunks, crowns, flowers, pebbles, logs };
+  // Settle the tree bases on the local slope even outside the live shadow map.
+  const shade = [...pines, ...crowns].map(({ p: [x, y, z], s: [r] }): OutdoorPart => ({
+    p: [x, y + 0.09, z],
+    s: [3.4 * r, 1, 3.2 * r],
+    color: "#fff",
+    rx: -Math.atan((mountainGroundHeight(x, z + 1) - mountainGroundHeight(x, z - 1)) / 2),
+    rz: Math.atan((mountainGroundHeight(x + 1, z) - mountainGroundHeight(x - 1, z)) / 2),
+  }));
+  // Low meadow edges around the open helipad and the path leading to the trail.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 76; i++) {
+      const x = 1000 + side * (10 + random() * 9),
+        z = 264 + random() * 63;
+      if (Math.abs(z - 300) < 5 || Math.abs(z - 288) < 4) continue;
+      const size = 0.9 + random();
+      grass.push({
+        p: [x, mountainGroundHeight(x, z) - 0.025, z],
+        s: [size, 0.36 * size, size],
+        ry: i,
+        color: i % 2 ? "#92a654" : "#6e9245",
+      });
+    }
+  }
+  return { trees, grass, rocks, moss, ferns, pines, trunks, crowns, flowers, pebbles, logs, shade };
 }
 
 export function MountainVegetation() {
@@ -302,6 +327,7 @@ export function MountainVegetation() {
   const pine = useMemo(conifer, []);
   const geometry = useMemo(
     () => ({
+      shade: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       grass: grassGeometry(),
       fern: fernGeometry(),
       rock: mountainBoulderGeometry(),
@@ -318,7 +344,14 @@ export function MountainVegetation() {
   );
   return (
     <group name="MountainForest">
+      <CanopyLight trees={forest.shade} />
       <Trees spots={forest.trees} />
+      <CulledOutdoorBatch
+        items={forest.shade}
+        geometry={geometry.shade}
+        material={contactShadowMaterial}
+        shadows={false}
+      />
       <NatureBatch
         items={forest.trunks}
         geometry={geometry.trunk}

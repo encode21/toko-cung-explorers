@@ -17,6 +17,7 @@ export type HudSheet =
   | "profile"
   | "feed"
   | "help"
+  | "hotkeys"
   | "archive"
   | "daily-missions"
   | "delivery"

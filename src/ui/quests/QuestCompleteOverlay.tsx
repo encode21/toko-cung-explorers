@@ -1,7 +1,6 @@
 import { GameModal } from "@/ui/game-ui/GamePanel";
 import { formatMissionTime, useQuestCompletion } from "@/game/core/completion-store";
-import { Clock3, Star } from "lucide-react";
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
+import { Clock3, Sparkles, Star } from "lucide-react";
 import { QuestConfetti } from "./QuestConfetti";
 import "./quest-complete.css";
 
@@ -29,14 +28,13 @@ export function QuestCompleteOverlay() {
         }
       >
         <dl className="quest-complete-reward">
-          <dt className="sr-only">Point diterima</dt>
+          <dt className="sr-only">XP diterima</dt>
           <dd>
-            <div className="quest-complete-coin" aria-hidden>
-              <PointCoinIcon />
-              <Star className="quest-complete-sparkle" fill="currentColor" strokeWidth={0} />
+            <div className="quest-complete-star" aria-hidden>
+              <Star fill="#ffbf28" color="#db8520" />
+              <Sparkles className="quest-complete-sparkle" fill="currentColor" strokeWidth={0} />
             </div>
-            <strong className="quest-complete-amount">{formatNumber(result.pointAwarded)}</strong>
-            <span className="quest-complete-point-label">Point</span>
+            <strong className="quest-complete-amount">+{formatNumber(totalXp)} XP</strong>
           </dd>
         </dl>
         <p className="quest-complete-message">
@@ -48,12 +46,6 @@ export function QuestCompleteOverlay() {
               <Clock3 aria-hidden /> Waktu
             </dt>
             <dd>{formatMissionTime(result.durationSeconds)}</dd>
-          </div>
-          <div>
-            <dt>
-              <Star aria-hidden fill="currentColor" strokeWidth={0} /> XP
-            </dt>
-            <dd>+{formatNumber(totalXp)}</dd>
           </div>
         </dl>
         {result.clueXp > 0 && (

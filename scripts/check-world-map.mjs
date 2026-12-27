@@ -9,7 +9,8 @@ import * as jsx from "react/jsx-runtime";
 
 const require = createRequire(import.meta.url);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const store = (get) => Object.assign((select) => select(get()), { getState: get });
+const store = (get) =>
+  Object.assign((select) => select(get()), { getState: get, subscribe: () => () => {} });
 let club, game, dungeon, questTarget, values, updates, hookIndex, calls;
 let gang = { data: null, inside: null };
 const remoteStates = new Map();
@@ -21,6 +22,11 @@ const roster = [
 const GameModal = () => null;
 const GameButton = () => null;
 const mocks = {
+  "@/game/delivery/store": { useDelivery: store(() => ({})) },
+  "@/game/fishing/store": { useFishing: store(() => ({})) },
+  "@/auth/useSession": { useAccount: store(() => ({ user: null })) },
+  "@/net/channel-store": { connectionId: "self", useChannels: store(() => ({ lease: null })) },
+  "@/services/world/client": { worldRequest: async () => ({}) },
   "react/jsx-runtime": jsx,
   "@/game/social/community": { useCommunity: store(() => ({ ride: null })) },
   "@/game/mobility/store": { useMobility: store(() => ({ vehicles: [] })) },
@@ -96,13 +102,15 @@ function load(file) {
   if (cache.has(file)) return cache.get(file).exports;
   const mod = { exports: {} };
   cache.set(file, mod);
-  const output = ts.transpileModule(readFileSync(file, "utf8"), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
+  const output = ts
+    .transpileModule(readFileSync(file, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        target: ts.ScriptTarget.ES2022,
+      },
+    })
+    .outputText.replaceAll("import.meta.env.DEV", "false");
   new Function("require", "module", "exports", output)(
     (name) => {
       if (name.endsWith(".css")) return {};
@@ -122,7 +130,7 @@ function load(file) {
 }
 const { MAP_DESTINATIONS, mapDestination } = load("src/game/navigation/map-destinations.ts");
 const { MOUNTAIN_HELIPAD } = load("src/game/mountain/model.ts");
-const { projectMapPoint } = load("src/ui/minimap/map-layout.ts");
+const { groupMapPins, projectMapPoint } = load("src/ui/minimap/map-layout.ts");
 const guidance = load("src/game/core/use-world-guidance.ts");
 const { CityMap: WorldMap } = load("src/ui/minimap/CityMap.tsx");
 assert.equal(new Set(MAP_DESTINATIONS.map((p) => p.id)).size, MAP_DESTINATIONS.length);
@@ -177,7 +185,7 @@ const reset = (selected = null) => {
   calls = [];
   updates = [];
   hookIndex = 0;
-  values = [false, selected, { width: 844, height: 390 }, null];
+  values = [false, selected, { width: 844, height: 390 }, null, false];
   remoteStates.clear();
   remoteStates.set("bob", { x: 4, y: 0, z: 12 });
   remoteStates.set("club", { x: 4, y: -14, z: 12 });
@@ -209,25 +217,54 @@ for (const center of [
 ]) {
   values[3] = center;
   const moved = render();
-  for (const spot of MAP_DESTINATIONS.filter((p) => !p.interior)) {
+  const view = { ...center, width: 844, height: 390, range: 240 };
+  const spots = MAP_DESTINATIONS.filter((p) => !p.interior)
+    .sort((a, b) => Number(b.id === "map-store") - Number(a.id === "map-store"))
+    .map((p) => ({
+      id: p.id,
+      ...projectMapPoint(p.marker?.[0] ?? p.position[0], p.marker?.[1] ?? p.position[2], view),
+    }));
+  const groups = groupMapPins(spots);
+  assert.deepEqual(
+    groups.flatMap((g) => g.members.map((p) => p.id)).sort(),
+    spots.map((p) => p.id).sort(),
+  );
+  for (const { anchor } of groups) {
     const pin = moved.find(
-      (n) => n.props?.className?.includes("world-map-pin") && n.key === spot.id,
+      (n) => n.props?.className?.includes("world-map-pin") && n.key === anchor.id,
     );
-    const x = spot.marker?.[0] ?? spot.position[0];
-    const z = spot.marker?.[1] ?? spot.position[2];
-    assert(pin, `Map pin exists: ${spot.id}`);
-    assert(Math.abs(pin.props.style.left - (((x - center.x) * 390) / 240 + 844 / 2)) < 1e-8);
-    assert(Math.abs(pin.props.style.top - (((z - center.z) * 390) / 240 + 390 / 2)) < 1e-8);
+    assert(pin, `Map pin exists: ${anchor.id}`);
+    assert.deepEqual(pin.props.style, { left: anchor.x, top: anchor.y });
+    for (const { anchor: other } of groups) {
+      if (anchor !== other)
+        assert(Math.abs(anchor.x - other.x) >= 44 || Math.abs(anchor.y - other.y) >= 44);
+    }
   }
 }
 values[3] = null;
-const storePin = tree.find((n) => n.props?.["aria-label"] === "Lihat Toko Cung");
+values[2] = { width: 844, height: 337 };
+tree = render();
+const storePin = tree.find((n) => n.props?.["aria-label"]?.endsWith("lokasi di sekitar Toko Cung"));
 storePin.props.onClick();
-assert.deepEqual(updates.at(-1), [1, "map-store"]);
+const [groupIndex, groupId] = updates.at(-1);
+assert.equal(groupId, "map-store");
+values[groupIndex] = groupId;
+const chooser = render().find((n) => n.type === GameModal && n.props.title === "Pilih lokasi");
+assert.equal(chooser.props.className, "game-map-poi-sheet");
+const choices = nodes(chooser);
+for (const id of ["map-store", "map-warehouse"]) {
+  choices.find((n) => n.type === "button" && n.key === id).props.onClick();
+  assert.deepEqual(updates.at(-1), [1, id]);
+}
 assert.deepEqual(calls, [], "Opening a POI does not teleport, accept a quest or activate guidance");
 reset("map-store");
 tree = render();
-assert(tree.some((n) => n.type === GameModal && n.props.title === "Toko Cung"));
+const detail = tree.find((n) => n.type === GameModal && n.props.title === "Toko Cung");
+assert.equal(
+  detail.props.className,
+  chooser.props.className,
+  "Map cards share the same appearance",
+);
 const { mapPalette, MAP_PALETTE, DRIVE_PALETTE } = load("src/ui/minimap/map-palette.ts");
 const maps = tree.filter((n) => n.type === mocks["./Minimap"].Minimap);
 assert.equal(maps.length, 2, "Both the city and its POI preview are mounted");
@@ -307,7 +344,7 @@ questTarget = {
   objective: { label: "Temui warga", target: "npc", position: [5, 0, 12] },
 };
 tree = render();
-assert(tree.some((n) => n.props?.["aria-label"] === "Lihat Temui warga"));
+assert(tree.some((n) => n.props?.["aria-label"]?.endsWith("Temui warga")));
 tree.find((n) => n.props?.className === "world-map-navigate").props.onClick();
 assert.deepEqual(
   calls.filter(([k]) => k !== "toast"),
@@ -320,7 +357,7 @@ assert.deepEqual(
 for (const field of ["hidden", "secret"]) {
   questTarget.objective[field] = true;
   tree = render();
-  assert(!tree.some((n) => n.props?.["aria-label"] === "Lihat Temui warga"));
+  assert(!tree.some((n) => n.props?.["aria-label"]?.endsWith("Temui warga")));
   delete questTarget.objective[field];
 }
 reset();

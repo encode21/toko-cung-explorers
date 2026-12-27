@@ -4,12 +4,13 @@ import { MissionTracker } from "./MissionTracker";
 import { DungeonDetails } from "./DungeonHud";
 import { useDungeon } from "@/game/dungeon/store";
 import "./context-actions.css";
+import "./missions-panel.css";
 export function ActivityJournal() {
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const [tab, setTab] = useState(dungeon ? "Dungeon" : "Kerja Sambilan");
   return (
     <div className="activity-details">
-      <nav role="tablist" aria-label="Detail aktivitas">
+      <nav className="missions-tabs" role="tablist" aria-label="Detail aktivitas">
         {["Kerja Sambilan", "Misi", "Dungeon"].map((t) => (
           <button
             key={t}

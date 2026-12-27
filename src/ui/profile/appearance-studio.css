@@ -31,7 +31,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  background: #b19a90;
+  background: radial-gradient(ellipse at 50% 48%, #f7dac0, #c6a091 58%, #97786f);
 }
 .appearance-stage > header {
   padding: 26px 28px 8px;
@@ -54,6 +54,7 @@
   min-height: 0;
   position: relative;
   margin: 0 50px 0 40px;
+  background: radial-gradient(ellipse 40% 5% at 50% 96%, #fff3d7 0%, #f0d3b5 76%, #fff4db 78% 80%, #bb8b75 82% 89%, transparent 91%);
 }
 .appearance-model > .game-avatar-preview {
   position: absolute;
@@ -102,17 +103,17 @@
   font-size: 11px;
   color: #fff8e8;
 }
-.appearance-stage-save {
+.appearance-stage .appearance-stage-save {
   min-height: 44px;
   min-width: 132px;
   padding: 8px 28px;
   border: 0;
   border-radius: 24px;
-  background: #3bc1e6;
+  background: #087da8;
   color: #fff;
   font-size: 14px;
   font-weight: 800;
-  box-shadow: 0 3px 0 #27a6cf;
+  box-shadow: 0 3px 0 #075670;
   cursor: pointer;
 }
 .appearance-stage-save:hover:not(:disabled) {
@@ -844,8 +845,12 @@
   .appearance-studio {
     grid-template-columns: minmax(0, 1.35fr) minmax(290px, 1fr);
   }
+  .appearance-stage-bottom {
+    padding: 5px 8px 10px;
+    gap: 5px;
+  }
   .appearance-stage > header {
-    padding: 18px 24px 6px;
+    padding: 10px 16px 2px;
   }
   .appearance-stage h3 {
     font-size: 22px;
@@ -859,8 +864,8 @@
     gap: 12px;
   }
   .appearance-tools button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
   .appearance-tools svg {
     width: 23px;
@@ -920,6 +925,17 @@
   .appearance-reset-actions button {
     min-height: 44px;
     font-size: 20px;
+  }
+}
+@media (max-width: 600px) and (orientation: landscape) {
+  .game-shop-page .game-shop-panel:has(.appearance-studio),
+  .game-shop-page .game-shop-panel .appearance-studio {
+    height: 100%;
+    min-height: 0;
+  }
+  .appearance-tools {
+    left: 6px;
+    gap: 5px;
   }
 }
 @media (max-width: 580px) and (orientation: portrait) {

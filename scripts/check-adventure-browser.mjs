@@ -98,7 +98,7 @@ try {
         ["sunrise", "Bromo", "Ke Penanjakan pukul 05–07 waktu game.", 1, 1, "Pemburu Fajar"],
         ["lap", "Mandalika", "Finis 10 kali di Time Trial.", 7, 10, "Legenda Sirkuit"],
         ["beach", "Pantai Cung", "Singgah di dermaga pancing.", 1, 1, "Anak Pantai"],
-        ["airport", "Bandara", "Dekati tangga jet di terminal.", 0, 1, "Penerbang"],
+        ["airport", "Bandara", "Kunjungi konter check-in di terminal.", 0, 1, "Penerbang"],
         ["fish", "Ikan langka", "Tangkap ikan Rare atau lebih tinggi.", 1, 1, "Joran Emas"],
         ["drag", "Drag 1v1", "Menang duel dengan dua pembalap finis.", 0, 1, "Raja Sprint"],
         ["meet", "Car Meet", "Kumpulkan tiga suara untuk satu mobil.", 2, 3, "Favorit Pit"],

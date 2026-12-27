@@ -213,11 +213,11 @@
   line-height: 1;
   min-height: 18px;
   max-width: 52px;
-  -webkit-text-stroke: 4px #4a2c18;
+  -webkit-text-stroke: 3px #352820;
   paint-order: stroke fill;
-  text-shadow: 0px 2px 0px #331c0e;
+  text-shadow: 0 2px 2px #291f1acc;
   text-align: center;
-  margin-top: -8px;
+  margin-top: -3px;
   z-index: 10;
 }
 .world-viewport[data-compact="true"] .mmo-hud .mmo-trackers {

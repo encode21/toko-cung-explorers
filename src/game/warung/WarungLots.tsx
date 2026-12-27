@@ -6,6 +6,8 @@ import { LodAvatar } from "@/game/npc/LodAvatar";
 import { useProfile } from "@/identity/profile-store";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import type { Group } from "three";
+import { LampGlow } from "../world/RoadsideProps";
+import type { OutdoorPart } from "../world/OutdoorBatch";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import type { AssetPart, Finish, Shape } from "@/game/assets/parts";
 import { useChannels } from "@/net/channel-store";
@@ -339,6 +341,24 @@ export function WarungLots() {
   const lots = useWarung((s) => s.lots);
   const market = useWarung((s) => s.data?.lotMarket);
   const myWarungId = useWarung((s) => s.data?.warung?.id);
+  const open = useWarung((s) => s.data?.warung?.isOpen);
+  const lights = useMemo(
+    () =>
+      lots.flatMap((card): OutdoorPart[] => {
+        const lot = WARUNG_LOTS[card.lot];
+        if (
+          !lot ||
+          card.sealed ||
+          card.damage ||
+          card.renovation ||
+          !(card.id === myWarungId ? open : card.online)
+        )
+          return [];
+        const [x, z] = lotFront(lot, 0.25);
+        return [{ p: [x, 0.14, z], s: [11, 1, 11], color: "#ffcc91" }];
+      }),
+    [lots, myWarungId, open],
+  );
   const shown = useMemo(() => new Set(lots.map((c) => c.lot)), [lots]);
   const unlistedOwnLot = lots.some((c) => c.id === myWarungId)
     ? undefined
@@ -351,6 +371,7 @@ export function WarungLots() {
   }, [room]);
   return (
     <group name="WarungLots">
+      {lights.length > 0 && <LampGlow heads={[]} pools={lights} />}
       {lots.map((card) => (
         <LotFacade key={`${card.lot}-${card.id}`} card={card} />
       ))}

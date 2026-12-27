@@ -58,6 +58,7 @@ export function MobileControls() {
   const riding = useMobility((s) => vehicleFor(s.vehicles ?? [], connectionId));
   const bike = !!riding && bikeModel(riding.model);
   const steering = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
+  const modern = useGameSettings((s) => s.hudStyle === "modern");
   const seat = riding?.occupants.find((s) => s.connectionId === connectionId);
   const drivingRide = piloting || seat?.seat === 0;
   const driverId =
@@ -479,6 +480,7 @@ export function MobileControls() {
 
       <div
         className="mmo-touch-controls pointer-events-none absolute inset-0 z-[30]"
+        data-modern={modern || undefined}
         data-angling={fishing || undefined}
         data-driving={drivingRide || undefined}
         data-vehicle-stick={vehicleStick ? (bike ? "bike" : "car") : undefined}

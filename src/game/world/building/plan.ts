@@ -28,6 +28,7 @@ export const FLOORS = [
   },
 ] as const;
 export const LIFT: Vec3 = [7, 0, -20];
+export const DIRECTORY_X = 5.35;
 export const WORLD_POINTS: {
   id: string;
   label: string;
@@ -54,7 +55,7 @@ export const WORLD_POINTS: {
   {
     id: "directory",
     label: "Direktori Toko Cung",
-    position: [2.7, 0, 5],
+    position: [DIRECTORY_X, 0, STORE.maxZ + 1],
     radius: 1.8,
     message:
       "Lantai 1: belanja & kasir. Lantai 2: layanan & komunitas (segera). Lantai 3: stok & packing (segera). Lift di gudang belakang.",

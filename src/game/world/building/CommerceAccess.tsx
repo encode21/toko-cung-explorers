@@ -5,9 +5,9 @@ import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import { OutdoorBatch, type OutdoorPart } from "../OutdoorBatch";
-import { isStoreInterior } from "../layout";
+import { isStoreInterior, STORE } from "../layout";
 import { StoreInteriorVisibility } from "../StoreInteriorVisibility";
-import { FLOORS, LIFT, WORLD_POINTS } from "./plan";
+import { DIRECTORY_X, FLOORS, LIFT, WORLD_POINTS } from "./plan";
 
 const liftParts: OutdoorPart[] = [
   { p: [LIFT[0], LIFT[1] + 1.5, LIFT[2]], s: [2.5, 3, 2], color: "#59656b" },
@@ -16,9 +16,9 @@ const liftParts: OutdoorPart[] = [
 ];
 const staticParts: OutdoorPart[] = (() => {
   const out: OutdoorPart[] = [
-    // FloorDirectory
-    { p: [2.7, 1.2, 5], s: [1.65, 1.8, 0.15], color: "#33494f" },
-    { p: [2.7, 0.2, 5], s: [0.18, 0.4, 0.18], color: "#33494f" },
+    // Mount under the retail sign, flush with the existing wall collider.
+    { p: [DIRECTORY_X, 1.44, STORE.maxZ + 0.17], s: [1.84, 1.84, 0.1], color: "#e6bb72" },
+    { p: [DIRECTORY_X, 1.44, STORE.maxZ + 0.22], s: [1.77, 1.77, 0.03], color: "#234045" },
   ];
   for (const x of [-6, 6]) {
     for (const side of [-1, 1])
@@ -76,10 +76,7 @@ export function CommerceAccess() {
       {/* Directory board and loading bay are street-side: not drawn inside the store. */}
       <StoreInteriorVisibility outside name="TokoCung-OutdoorCommerce">
         <OutdoorBatch items={staticParts} shadows={false} />
-        <group position={[2.7, 0, 5]} name="FloorDirectory">
-          <RigidBody type="fixed" colliders={false}>
-            <CuboidCollider args={[0.825, 1.05, 0.075]} position={[0, 1.05, 0]} />
-          </RigidBody>
+        <group position={[DIRECTORY_X, 0.24, STORE.maxZ + 0.16]} name="FloorDirectory">
           <Text position={[0, 1.87, 0.09]} fontSize={0.17} color="#ffffff">
             TOKO CUNG
           </Text>

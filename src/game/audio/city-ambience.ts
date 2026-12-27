@@ -1,3 +1,4 @@
+import { lateNight, STORM_INTERVAL } from "../time/atmosphere";
 import { hasBed, requestBed, startBed, type Bed, type BedName } from "./recorded-beds";
 import { getAudioContext } from "./audio-context";
 import { audioBus, worldAudioAudible } from "./audio-manager";
@@ -209,7 +210,7 @@ export function startCityAmbience() {
   let streetArea = "";
   let rumble: NoiseLoop | undefined;
   let nextBird = 0;
-  let nextThunder = 0;
+  let lastThunder = -1;
   let nextRooster = 0;
   let nextBike = 0;
   let nextChatter = 0;
@@ -276,9 +277,11 @@ export function startCityAmbience() {
         rainLoop = undefined;
       }
     }
-    if (lv.thunder && now > nextThunder) {
-      if (nextThunder) thunder();
-      nextThunder = now + rand(15000, 35000);
+    const stormTime = Date.now() - 1800;
+    const storm = Math.floor(stormTime / STORM_INTERVAL);
+    if (lv.thunder && storm !== lastThunder && stormTime % STORM_INTERVAL < 500) {
+      thunder();
+      lastThunder = storm;
     }
 
     // Both piers are within earshot. Ease the surf out before releasing its source.
@@ -327,6 +330,14 @@ export function startCityAmbience() {
       rumble.stop();
       rumble = undefined;
     }
+    const quiet = lateNight(time.minutes);
+    const rush = (time.hour >= 7 && time.hour < 10) || (time.hour >= 16 && time.hour < 20);
+    const corridor =
+      z < -270 && z > -1250
+        ? Math.max(0, 1 - Math.min(Math.abs(x + 160), Math.abs(x - 380), Math.abs(z + 480)) / 72)
+        : 0;
+    const traffic =
+      place === "city" ? (0.82 + corridor * (rush ? 0.48 : 0.26)) * (1 - 0.56 * quiet) : 1;
     for (const [name, level] of [
       ["ambience/city-day", time.isNight ? 0 : 0.24],
       ["ambience/city-night", time.isNight ? 0.18 : 0],
@@ -338,7 +349,7 @@ export function startCityAmbience() {
         delete beds[name];
         continue;
       }
-      const target = level * outdoors;
+      const target = level * outdoors * (name === "ambience/park-birds" ? 1 : traffic);
       if (target > 0 && hasBed(name)) beds[name] ??= startBed(ctx, audioBus("ambience"), name);
       beds[name]?.gain.gain.setTargetAtTime(target, at, 1.5);
     }
@@ -369,7 +380,7 @@ export function startCityAmbience() {
         trafficLoop.high.frequency.value = 60;
         trafficLoop.low.frequency.value = 480;
       }
-      trafficLoop.gain.gain.setTargetAtTime(lv.trafficGain, at, 1.2);
+      trafficLoop.gain.gain.setTargetAtTime(lv.trafficGain * traffic, at, 1.2);
     } else if (trafficLoop) {
       trafficLoop.stop();
       trafficLoop = undefined;
@@ -389,7 +400,7 @@ export function startCityAmbience() {
     }
     if (lv.chatterIntervalMs !== Infinity && now > nextChatter) {
       street?.chatter();
-      nextChatter = now + lv.chatterIntervalMs * rand(0.75, 1.3);
+      nextChatter = now + lv.chatterIntervalMs * (1 + quiet * 2) * rand(0.75, 1.3);
     }
 
     const birdEvery = birdIntervalMs(input);

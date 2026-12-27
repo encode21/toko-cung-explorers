@@ -34,7 +34,7 @@ import { worldLandmarkFor } from "@/game/world/landmarks";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { Minimap } from "./Minimap";
 import { MapPoiIcon } from "./MapPoiIcon";
-import { projectMapPoint } from "./map-layout";
+import { groupMapPins, projectMapPoint } from "./map-layout";
 import { useMapFocus } from "./map-focus";
 import { WARUNG_LOTS } from "@/game/warung/lots";
 import { rupiah } from "@/game/warung/model";
@@ -71,17 +71,29 @@ const PREVIEW_RANGE: Partial<Record<MapSpot["id"], number>> = {
 };
 const LOT_TONE = { sale: "sale", soon: "soon", exclusive: "exclusive" } as const;
 
-/** Greedy label declutter: a label is shown only if no earlier shown label is too close. */
-function visibleLabels(points: { id: string; x: number; y: number }[], compact: boolean) {
-  const shown: { x: number; y: number }[] = [];
-  const ids = new Set<string>();
+/** Pick a free side for each caption without moving the actual destination. */
+function labelPositions(
+  points: { id: string; x: number; y: number; lot?: number; card?: unknown }[],
+  player: { x: number; y: number } | null,
+) {
+  const labels: { x: number; y: number }[] = [];
+  const positions = new Map<string, "above" | "below">();
   for (const p of points) {
-    if (shown.some((s) => Math.abs(s.x - p.x) < (compact ? 54 : 86) && Math.abs(s.y - p.y) < 34))
-      continue;
-    shown.push(p);
-    ids.add(p.id);
+    if (p.lot !== undefined && !p.card) continue;
+    for (const side of ["below", "above"] as const) {
+      const y = p.y + (side === "below" ? 34 : -39);
+      if (
+        (player && Math.abs(player.x - p.x) < 58 && Math.abs(player.y - y) < 25) ||
+        points.some((s) => s !== p && Math.abs(s.x - p.x) < 68 && Math.abs(s.y - y) < 35) ||
+        labels.some((s) => Math.abs(s.x - p.x) < 96 && Math.abs(s.y - y) < 30)
+      )
+        continue;
+      positions.set(p.id, side);
+      labels.push({ x: p.x, y });
+      break;
+    }
   }
-  return ids;
+  return positions;
 }
 
 /** DOM markers keep touch targets, keyboard focus and detail dialogs accessible. */
@@ -179,24 +191,38 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
     }));
   const lotPins =
     showLots && !underground
-      ? WARUNG_LOTS.map((lot, i) => ({
-          lot: i,
-          card: lotCards.find((c) => c.lot === i) ?? null,
-          offer: lotMarket?.find((m) => m.lot === i) ?? null,
-          ...project(lot.x, lot.z),
-        }))
+      ? WARUNG_LOTS.map((lot, i) => {
+          const card = lotCards.find((c) => c.lot === i) ?? null;
+          return {
+            id: `lot-${i}`,
+            label: `Kavling #${i + 1}${card ? " · " + card.name : ""}`,
+            lot: i,
+            card,
+            offer: lotMarket?.find((m) => m.lot === i) ?? null,
+            ...project(lot.x, lot.z),
+          };
+        })
       : [];
-  // Quest first, then landmarks, then warungs: earlier entries win label space.
-  const labelled = visibleLabels(
-    [
-      ...pins
-        .slice()
-        .sort((a, b) => Number(b.icon === "quest") - Number(a.icon === "quest"))
-        .map((p) => ({ id: p.id, x: p.x, y: p.y })),
-      ...lotPins.filter((l) => l.card).map((l) => ({ id: `lot-${l.lot}`, x: l.x, y: l.y })),
-    ],
-    compact,
+  // Prioritize the current route, then lots when toggled, then familiar landmarks.
+  const priority = (p: MapSpot) =>
+    p.icon === "quest" ? 3 : p.id === waypoint ? 2 : p.id === "map-store" ? 1 : 0;
+  pins.sort((a, b) => priority(b) - priority(a));
+  const groups = groupMapPins([
+    ...pins.filter((p) => priority(p) >= 2),
+    ...lotPins,
+    ...pins.filter((p) => priority(p) < 2),
+  ]);
+  const labelled = labelPositions(
+    groups.map((g) => g.anchor),
+    area ? project(x, z) : null,
   );
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const choices = groups.find((g) => g.anchor.id === groupId)?.members;
+  const selectPin = (p: (typeof groups)[number]["anchor"]) => {
+    setGroupId(null);
+    if ("lot" in p) setSelectedLot(p.lot);
+    else setSelectedId(p.id);
+  };
   const lotSel = selectedLot === null ? null : (lotPins.find((l) => l.lot === selectedLot) ?? null);
   const mountain = isMountainPosition(playerPos[0], playerPos[2]);
   const mandalika = inMandalika(playerPos[0], playerPos[2]);
@@ -279,52 +305,53 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
           terrainOnly
           forceCity={forceCity}
         />
-        {pins.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={`world-map-pin ${p.icon === "quest" ? "is-quest" : ""}`}
-            style={{ left: p.x, top: p.y }}
-            aria-label={`Lihat ${p.label}`}
-            aria-haspopup="dialog"
-            data-active={waypoint === p.id}
-            data-central={(range > 1550 && p.id === "venue-mampang") || undefined}
-            data-unstamped={unstamped.has(p.id) || undefined}
-            onClick={() => setSelectedId(p.id)}
-          >
-            <span className="world-map-disc">
-              <MapPoiIcon kind={p.icon} />
-            </span>
-            <span className="world-map-pin-label" data-hidden={!labelled.has(p.id) || undefined}>
-              {compact ? (OVERVIEW_LABELS[p.id] ?? p.label) : p.label}
-            </span>
-          </button>
-        ))}
-        {lotPins.map((l) => (
-          <button
-            key={`lot-${l.lot}`}
-            type="button"
-            className="world-map-lot"
-            data-kind={l.card ? "warung" : (l.offer && LOT_TONE[l.offer.status]) || "sale"}
-            data-mine={l.offer?.mine || undefined}
-            style={{ left: l.x, top: l.y }}
-            aria-label={
-              l.card ? `Warung ${l.card.name}, kavling ${l.lot + 1}` : `Kavling ${l.lot + 1}`
-            }
-            aria-haspopup="dialog"
-            onClick={() => setSelectedLot(l.lot)}
-          >
-            <span className="world-map-lot-chip">{l.card ? "🏪" : `#${l.lot + 1}`}</span>
-            {l.card && (
-              <span
-                className="world-map-pin-label"
-                data-hidden={!labelled.has(`lot-${l.lot}`) || undefined}
-              >
-                {l.card.name}
-              </span>
-            )}
-          </button>
-        ))}
+        {groups.map(({ anchor: p, members }) => {
+          const lot = "lot" in p;
+          const grouped = members.length > 1;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={
+                lot ? "world-map-lot" : `world-map-pin ${p.icon === "quest" ? "is-quest" : ""}`
+              }
+              style={{ left: p.x, top: p.y }}
+              aria-label={
+                grouped ? `${members.length} lokasi di sekitar ${p.label}` : `Lihat ${p.label}`
+              }
+              aria-haspopup="dialog"
+              data-active={waypoint === p.id}
+              data-caption={labelled.get(p.id)}
+              data-unstamped={(!lot && !grouped && unstamped.has(p.id)) || undefined}
+              data-kind={
+                lot
+                  ? p.card
+                    ? "warung"
+                    : (p.offer && LOT_TONE[p.offer.status]) || "sale"
+                  : undefined
+              }
+              data-mine={(lot && p.offer?.mine) || undefined}
+              onClick={() => (grouped ? setGroupId(p.id) : selectPin(p))}
+            >
+              {lot ? (
+                <span className="world-map-lot-chip">{p.card ? "🏪" : `#${p.lot + 1}`}</span>
+              ) : (
+                <span className="world-map-disc">
+                  <MapPoiIcon kind={p.icon} />
+                </span>
+              )}
+              {grouped && <span className="world-map-count">{members.length}</span>}
+              {(!lot || p.card) && (
+                <span
+                  className="world-map-pin-label"
+                  data-hidden={!labelled.has(p.id) || undefined}
+                >
+                  {lot ? p.card?.name : compact ? (OVERVIEW_LABELS[p.id] ?? p.label) : p.label}
+                </span>
+              )}
+            </button>
+          );
+        })}
         <MapPlayers area={area} project={project} />
         <MapToggle open={legendOpen} onToggle={() => setLegendOpen((open) => !open)} />
         {!underground && (
@@ -341,6 +368,28 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
         )}
         <p className="world-map-hint">Geser peta · Ketuk lokasi</p>
       </div>
+      {choices && (
+        <GameModal
+          title="Pilih lokasi"
+          className="game-map-poi-sheet"
+          onClose={() => setGroupId(null)}
+        >
+          {choices.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="world-map-location"
+              onClick={() => selectPin(p)}
+            >
+              <span className="world-map-disc">
+                <MapPoiIcon kind={"lot" in p ? "market" : p.icon} />
+              </span>
+              <span>{p.label}</span>
+              <ChevronRight aria-hidden />
+            </button>
+          ))}
+        </GameModal>
+      )}
       {lotSel && (
         <GameModal
           title={`Kavling #${lotSel.lot + 1}${lotSel.offer ? ` · ${lotSel.offer.tierName}` : ""}`}
@@ -400,7 +449,7 @@ function CityMapContents({ forceCity = false }: { forceCity?: boolean }) {
           <p className="world-map-description">
             {lotSel.card
               ? `Sekarang tampil: ${lotSel.card.name} milik ${lotSel.card.ownerName ?? "pemain"} (${lotSel.card.levelName}, ${lotSel.card.online ? "buka" : "dijaga NPC"}).`
-              : "Belum ada warung yang tampil di kavling ini di channel ini."}
+              : "Kavling ini belum menampilkan warung di channel ini."}
           </p>
           {lotSel.offer && (
             <p className="world-map-distance">

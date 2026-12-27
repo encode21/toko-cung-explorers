@@ -16,6 +16,10 @@
   line-height: 1.2;
   text-shadow: 0 1px 2px #0008;
 }
+/* Leave room for a full message or the option tray only while composing. */
+.mmo-chat-dock[data-typing="false"][data-expanded="false"] {
+  width: clamp(256px, 40vw, 344px);
+}
 .mmo-chat-dock :is(button, input) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -310,6 +314,19 @@
   }
 }
 @media (pointer: coarse) {
+  .mmo-chat-round {
+    position: relative;
+  }
+  .mmo-chat-round::before,
+  .mmo-chat-capsule-action::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
   /* Preserve comfortable typing without triggering mobile viewport zoom. */
   .game-ui .mmo-chat-entry input {
     font-size: 16px;

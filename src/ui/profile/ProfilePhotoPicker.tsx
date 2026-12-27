@@ -2,29 +2,10 @@ import { useRef, useState } from "react";
 import { Camera, Check } from "lucide-react";
 import { useProfile, type PlayerProfile } from "@/identity/profile-store";
 import { GameModal } from "@/ui/game-ui/GamePanel";
-import { AvatarPortrait } from "./AvatarPortrait";
+import { ProfilePhotoPortrait } from "./ProfilePhotoPortrait";
 import { prepareProfilePhoto } from "./prepare-profile-photo";
 import { PROFILE_PHOTOS, PROFILE_PHOTO_JPEG_PREFIX, profilePhotoSource } from "./profile-photos";
 import "./profile-photo-picker.css";
-
-type PortraitProfile = Pick<PlayerProfile, "avatar" | "equippedCharacter">;
-
-export function ProfilePhotoPortrait({
-  profile,
-  photo,
-  label,
-}: {
-  profile: PortraitProfile;
-  photo: string | null | undefined;
-  label: string;
-}) {
-  const source = profilePhotoSource(photo);
-  return source ? (
-    <img className="profile-photo-image" src={source} alt={label} />
-  ) : (
-    <AvatarPortrait avatar={profile.avatar} character={profile.equippedCharacter} label={label} />
-  );
-}
 
 export function ProfilePhotoPicker({
   profile,
@@ -134,7 +115,11 @@ export function ProfilePhotoPicker({
               onClick={() => select(value)}
             >
               <span className="profile-photo-thumb">
-                <ProfilePhotoPortrait profile={profile} photo={value} label="" />
+                <ProfilePhotoPortrait
+                  character={profile.equippedCharacter}
+                  photo={value}
+                  label=""
+                />
                 {selected === value && <Check className="profile-photo-check" aria-hidden />}
               </span>
             </button>
@@ -144,7 +129,7 @@ export function ProfilePhotoPicker({
           <figure className="profile-photo-preview" aria-label="Pratinjau foto profil">
             <div className="profile-photo-preview-image">
               <ProfilePhotoPortrait
-                profile={profile}
+                character={profile.equippedCharacter}
                 photo={selected}
                 label="Pratinjau foto profil"
               />

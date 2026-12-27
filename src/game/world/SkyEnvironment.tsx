@@ -3,7 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { LOW_QUALITY } from "@/game/engine/quality";
-import { sceneLighting as light } from "@/game/time/lighting";
+import { stormLight, windTime } from "../time/atmosphere";
+import { rainLevel, sceneLighting as light } from "@/game/time/lighting";
 
 // One repeatable noise tile shared by all cloud layers. Project onto a high
 // horizontal plane so the clouds recede towards the horizon as the camera turns.
@@ -45,8 +46,10 @@ export function SkyEnvironment() {
               Math.sqrt(1 - (1.9 / 175) ** 2),
             ),
           },
+          rain: rainLevel,
           drift: { value: 0 },
           noiseMap: { value: noise },
+          flash: stormLight,
         },
         vertexShader: `varying vec3 ray;
           void main() {
@@ -59,7 +62,7 @@ export function SkyEnvironment() {
           uniform vec3 horizonColor,topColor,cloudColor,sunColor,moonColor,sunDirection;
           uniform vec2 visibility,discCos;
           uniform sampler2D noiseMap;
-          uniform float drift;
+          uniform float drift, rain, flash;
           float coverage(vec2 p){
             float v=0., weight=.52;
             for(int i=0;i<${LOW_QUALITY ? 3 : 5};i++){
@@ -74,16 +77,39 @@ export function SkyEnvironment() {
             float h=max(0.,dir.y);
             float alignment=dot(dir,sunDirection);
             float sun=max(0.,alignment);
-            float daylight=smoothstep(-.02,.12,sunDirection.y);
-            vec3 sky=mix(horizonColor,topColor,smoothstep(0.,.34,h));
-            sky+=sunColor*daylight*(.21*pow(sun,9.)+.86*pow(sun,115.));
+            float daylight=smoothstep(-.08,.13,sunDirection.y);
+            float direct=daylight*(1.-rain);
+            float lowSun=1.-smoothstep(.04,.52,abs(sunDirection.y));
+            vec3 sky=mix(horizonColor,topColor,1.-exp(-h*4.2));
+            // Warm, shallow light at the sunward horizon. The opposite ridge stays cool.
+            float band=lowSun*exp(-h*6.)*(1.-rain);
+            sky=mix(sky,vec3(.82,.21,.075),band*sun*sun*.52);
+            sky+=sunColor*direct*(.34*pow(sun,8.)+1.2*pow(sun,135.));
+            if(visibility.y>0.) {
+              float moon=max(0.,-alignment);
+              sky+=moonColor*visibility.y*(.046*pow(moon,32.)+.19*pow(moon,640.));
+              // Fixed celestial coordinates keep the stars behind the moving cloud layer.
+              vec2 stars=dir.xz/(1.+h)*188.;
+              vec2 cell=floor(stars);
+              float seed=texture2D(noiseMap,(cell+.5)/256.).r;
+              float radius=clamp(length(fwidth(stars))*.55,.19,.46);
+              float point=(1.-smoothstep(0.,radius,length(fract(stars)-.5)))*.022/(radius*radius);
+              sky+=vec3(.86,.93,1.)*point*smoothstep(.948,1.,seed)*visibility.y*smoothstep(.06,.32,h);
+            }
             if(h>.012) {
               vec2 p=dir.xz*1.32/(h+.055)+vec2(drift,3.6);
               float field=coverage(p);
-              float alpha=smoothstep(.5,.62,field)*smoothstep(.015,.105,h);
-              vec3 cloud=cloudColor*mix(1.28,.77,smoothstep(.53,.84,field));
-              cloud+=sunColor*daylight*pow(sun,14.)*.45;
-              sky=mix(sky,cloud,alpha*mix(.48,.96,daylight));
+              float alpha=smoothstep(.52,.67,field+rain*.19)*smoothstep(.015,.13,h);
+              float thickness=smoothstep(.48,.78,field);
+              vec3 cloud=cloudColor*mix(1.32,.52,thickness)*mix(.32,1.,daylight);
+              cloud+=sunColor*direct*pow(sun,12.)*(1.-thickness)*.88;
+              sky=mix(sky,cloud,alpha*mix(.7,.96,daylight));
+              if(direct>.04 && sun>.62){
+                vec2 radial=dir.xz-sunDirection.xz;
+                float ray=sin(28.*atan(radial.x,radial.y)+drift*2.);
+                sky+=sunColor*direct*pow(sun,9.)*smoothstep(.32,.84,ray)*.075*(1.-alpha);
+              }
+              sky+=flash*vec3(.18,.24,.37)*alpha*max(0.,dot(dir,vec3(.6,.7,-.38)));
             }
             gl_FragColor=vec4(sky,1.);
             #include <tonemapping_fragment>
@@ -105,8 +131,8 @@ export function SkyEnvironment() {
       Object.values(resources).forEach((resource) => resource.dispose());
     };
   }, [resources, noise]);
-  useFrame((_, delta) => {
-    resources.sky.uniforms["drift"]!.value += Math.min(delta, 0.1) * 0.015;
+  useFrame(() => {
+    resources.sky.uniforms["drift"]!.value = windTime.value * 0.015;
     resources.sky.uniforms["visibility"]!.value.set(
       light.sunVisibility,
       light.moonVisibility * 0.75,

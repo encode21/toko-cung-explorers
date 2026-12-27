@@ -9,6 +9,8 @@ import { ownVehicle, rideTelemetry } from "@/game/vehicles/runtime";
 import { VISITOR_PARKING } from "@/game/world/jakarta";
 import { TOWN_PARKING } from "@/game/world/visitor-parking";
 import { remoteStates } from "@/net/useWorldChannel";
+import { inAirport, PARKING } from "@/game/airport/model";
+import { drawAirport } from "./airport-layout";
 import { drawRoute } from "./draw-route";
 import { drawDrivingRoads } from "./driving-roads";
 import { drivingView } from "./driving-view";
@@ -132,15 +134,18 @@ export function DrivingMinimap({ touch }: { touch: boolean }) {
       ctx.save();
       ctx.scale(scale, scale);
       ctx.translate(-pose.x, -pose.z);
-      drawDrivingRoads(ctx, pose.x, pose.z, scale, gang);
+      const airport = inAirport(pose.x, pose.z);
+      if (airport) drawAirport(ctx);
+      else drawDrivingRoads(ctx, pose.x, pose.z, scale, gang);
       ctx.restore();
-      drawRoute(
-        ctx,
-        (x) => (x - pose.x) * scale,
-        (z) => (z - pose.z) * scale,
-        !!gang,
-        6,
-      );
+      if (!airport)
+        drawRoute(
+          ctx,
+          (x) => (x - pose.x) * scale,
+          (z) => (z - pose.z) * scale,
+          !!gang,
+          6,
+        );
       ctx.restore();
       ctx.save();
       ctx.globalCompositeOperation = "destination-in";
@@ -151,7 +156,10 @@ export function DrivingMinimap({ touch }: { touch: boolean }) {
       // Symbols stay upright when the road rotates. Keep the immediate junction
       // clear of secondary destinations and prioritise an active route.
       const guide = useDriveGuide.getState();
-      if (gang) {
+      if (airport) {
+        const lot = project(...PARKING);
+        disc(ctx, lot.x, lot.y, 8, "#197d99", "P");
+      } else if (gang) {
         const [ox, , oz] = gang.layout.origin;
         const [hx, , hz] = gangHalte(gang.layout);
         const stop = project(hx, hz);

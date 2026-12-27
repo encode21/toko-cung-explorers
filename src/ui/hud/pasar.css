@@ -530,3 +530,47 @@
     animation-duration: 1.8s;
   }
 }
+
+.pasar-receipt {
+  position: absolute;
+  left: 50%;
+  bottom: max(68px, calc(var(--dock-clearance, 56px) + 12px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 14px;
+  padding: 4px 14px 4px 6px;
+  color: #674633;
+  background: #fbf4e9;
+  box-shadow: 0 3px 7px #36251540;
+  font-weight: 800;
+  font-size: clamp(11px, 1.4vw, 15px);
+  white-space: nowrap;
+  pointer-events: none;
+  strong {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    border-left: 1px solid #e6dacb;
+    padding-left: 7px;
+    color: #397780;
+  }
+  strong svg { color: #b26500; }
+}
+.pasar-art-stage:has(.pasar-receipt) {
+  position: relative;
+  .pasar-receipt { bottom: 0; font-size: 11px; }
+}
+.mmo-hud[data-touch="false"]:has(.pasar-receipt) .context-action[data-keyboard] {
+  bottom: max(15%, calc(var(--dock-clearance) + 72px));
+}
+@media (max-width: 640px) {
+  .mmo-hud[data-touch="true"] .pasar-receipt {
+    left: 44%;
+    max-width: 35vw;
+    white-space: normal;
+    gap: 4px;
+    strong { white-space: nowrap; }
+  }
+}

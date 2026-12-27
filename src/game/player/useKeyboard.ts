@@ -63,11 +63,17 @@ export function useKeyboard() {
     };
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return;
+      const help = e.key === "?" || e.key === "F1";
+      if (help && useHud.getState().sheet === "hotkeys") {
+        e.preventDefault();
+        if (!e.repeat) useHud.getState().setSheet(null);
+        return;
+      }
       // Holding the key used to enter must not dismiss the tour through key repeat.
       if (!e.repeat && MAP[e.code]) skipStoreIntro();
       if (gameUiBlocked()) return;
       const store = useGame.getState();
-      if (e.code === "KeyM" || e.key === "Enter") {
+      if (help || e.code === "KeyM" || e.key === "Enter") {
         const hud = useHud.getState();
         if (
           e.defaultPrevented ||
@@ -85,8 +91,16 @@ export function useKeyboard() {
 
         // Only use controls currently available in the world. Some scenes keep the HUD mounted but hidden.
         const driveMap = document.querySelector<HTMLElement>(".drive-map");
+        if (help) {
+          const trigger = driveMap ?? document.querySelector<HTMLElement>("[data-hotkeys]");
+          if (!trigger?.getClientRects().length) return;
+          e.preventDefault();
+          hud.setSheet("hotkeys", "keyboard");
+          return;
+        }
         if (e.code === "KeyM") {
-          const map = driveMap ?? document.querySelector<HTMLElement>(".mmo-minimap");
+          const map =
+            driveMap ?? document.querySelector<HTMLElement>(".mmo-minimap, [data-map-available]");
           if (!map?.getClientRects().length) return;
           e.preventDefault();
           hud.setSheet("map", "keyboard");

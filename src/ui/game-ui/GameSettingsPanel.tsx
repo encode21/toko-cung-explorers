@@ -250,6 +250,25 @@ export function GameSettingsPanel() {
           )}
           <p className="settings-note">Otomatis menyesuaikan resolusi dan bayangan.</p>
           <div className="settings-divider" />
+          <p className="settings-note">Tampilan HUD</p>
+          <div className="settings-quality settings-ui-size" role="group" aria-label="Tampilan HUD">
+            {(["modern", "classic"] as const).map((style) => (
+              <button
+                key={style}
+                type="button"
+                aria-pressed={settings.hudStyle === style}
+                onClick={() => settings.update({ hudStyle: style })}
+              >
+                {style === "modern" ? "HUD Baru" : "HUD Lama"}
+              </button>
+            ))}
+          </div>
+          <p className="settings-note">
+            {settings.hudStyle === "modern"
+              ? "Minimap muncul saat berkendara atau melacak tujuan. Buka Peta lewat Handphone."
+              : "Menu di sisi layar dan minimap di kanan atas saat menjelajah."}
+          </p>
+          <div className="settings-divider" />
           <p className="settings-note">Ukuran UI</p>
           <div className="settings-quality settings-ui-size" role="group" aria-label="Ukuran UI">
             {UI_SIZE_OPTIONS.map(({ value, label }) => (

@@ -28,7 +28,6 @@ import { avatarGroundOffset } from "./grounding";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { createJumpClips, isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
 
-import { attachMascotDetails } from "./mascot-details";
 import { ExplorerAvatar } from "./ExplorerAvatar";
 import { attachMountainOutfit } from "@/game/mountain/outfit-meshes";
 import { attachRiderGear, useRiderGear, type RiderStyle } from "@/game/garasi/rider-gear";
@@ -209,7 +208,6 @@ function Rig({
       soles: meshes.find((m) => m.name === "BodySoles"),
     };
   }, [asset, supportsDance]);
-  useEffect(() => attachMascotDetails(rig.scene, config), [rig, config]);
   useEffect(() => attachMountainOutfit(rig.scene, mountainOutfit), [rig, mountainOutfit]);
   const riderGear = useRiderGear(dancePlayerId);
   const riding = useMemo(

@@ -20,11 +20,12 @@ import {
 import { useChannels, connectionId } from "@/net/channel-store";
 import { worldRequest } from "@/services/world/client";
 import { useGame } from "@/state/game-store";
+import { useModernHud } from "@/state/game-settings";
 import { useHud } from "@/state/hud-store";
 import { showSpending } from "@/state/spending";
 import { consumeMeal, declineHorse, leaveBromo, order, syncWallet } from "@/game/bromo/actions";
 import { horseRide, RIDE_SECONDS } from "@/game/bromo/horse";
-import { isBromoSeat, horseRoutes, rental, rentals, type Stall } from "@/game/bromo/places";
+import { isBromoSeat, horseRoutes, rental, rentals, stalls, type Stall } from "@/game/bromo/places";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { TOLL_FARE } from "@/game/bromo/toll";
@@ -368,6 +369,7 @@ export function BromoHud() {
 }
 
 function BromoRental({ room }: { room: string }) {
+  const modern = useModernHud();
   const { mobile } = useMobileHudLayout();
   const [r, set] = useState<Rental>();
   const panel = useBromoTrip((s) => s.panel);
@@ -667,7 +669,8 @@ function BromoRental({ room }: { room: string }) {
 
   const compact = mobile && !ride && !horse && !panorama;
   const canCamp = !ride && !horse && !panorama && !panel && !carrying && pos[2] < -460;
-  const place = (compact || (!canOpen && !summit)) && (
+  const meal = dish && !ride && !carrying && !horse && !panorama && mealSeat ? dish : null;
+  const place = (compact || (modern && !ride) || (!canOpen && !summit)) && (
     <span className="bromo-location" data-walking={!ride || undefined}>
       <Mountain size={17} aria-hidden />
       {here && !ride ? "Pos Jemplang" : location}
@@ -692,14 +695,14 @@ function BromoRental({ room }: { room: string }) {
       )}
       {!panorama && !horse && (
         <>
-          {dish && !ride && !carrying && mealSeat && (
+          {!modern && meal && (
             <GameButton onClick={consumeMeal}>
-              {dish.meal === "Drink" ? (
+              {meal.meal === "Drink" ? (
                 <Coffee size={17} aria-hidden />
               ) : (
                 <Utensils size={17} aria-hidden />
               )}
-              {mealLabels[dish.meal]} {dish.left}×
+              {mealLabels[meal.meal]} {meal.left}×
             </GameButton>
           )}
           {canOpen && (
@@ -713,7 +716,7 @@ function BromoRental({ room }: { room: string }) {
               {!r?.trip ? "Sewa jip" : !r.paid ? "Grup jip" : "Jip saya"}
             </GameButton>
           )}
-          {!compact && place}
+          {!compact && (!modern || ride) && place}
           {seatedInJeep && (
             <GameButton
               className="bromo-switch"
@@ -746,6 +749,21 @@ function BromoRental({ room }: { room: string }) {
       )}
       {horse && <div className="bromo-film" />}
       {canCamp && <CampingHud />}
+      {modern && meal && !panel && (
+        <button
+          type="button"
+          className="bromo-meal"
+          data-hud-control
+          aria-label={`${mealLabels[meal.meal]}, sisa ${meal.left} kali`}
+          onClick={consumeMeal}
+        >
+          <BromoMenuArt
+            label={stalls.find((s) => "meal" in s && s.meal === meal.meal)?.label ?? ""}
+          />
+          <b>{meal.left}×</b>
+          <span className="hud-action-caption">{mealLabels[meal.meal]}</span>
+        </button>
+      )}
       {compact ? (
         <HudActionMenu className="bromo-trip" label="Menu Bromo" shortcuts={place}>
           {actions}
@@ -754,8 +772,10 @@ function BromoRental({ room }: { room: string }) {
         <div
           className="bromo-hud bromo-trip"
           data-panorama={panorama || horse || undefined}
+          data-walking={(modern && !ride && !horse && !panorama) || undefined}
           data-hud-control
         >
+          {modern && !ride && !horse && !panorama && place}
           {actions}
         </div>
       )}

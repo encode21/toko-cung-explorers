@@ -5,13 +5,21 @@ import { useDungeon } from "@/game/dungeon/store";
 import { useGuidanceActive } from "@/game/core/use-world-guidance";
 import { useGame } from "@/state/game-store";
 import { HudMenuArtwork } from "./HudMenuArtwork";
+import { WalkingGuidance } from "./WalkingGuidance";
 
 /** Side shortcut below Quest — hides ground arrows / Jelajah pin without abandoning the quest. */
-export function StopGuidanceButton({ compact = false }: { compact?: boolean } = {}) {
+export function StopGuidanceButton({
+  compact = false,
+  walkingMap = false,
+}: {
+  compact?: boolean;
+  walkingMap?: boolean;
+} = {}) {
   const setWaypoint = useGame((s) => s.setWaypoint);
   const setGuidanceMuted = useGame((s) => s.setGuidanceMuted);
-  const { active, identity, waypoint } = useGuidanceActive();
-  const previousIdentity = useRef<string | null>(null);
+  const { active, identity, waypoint, target } = useGuidanceActive();
+  // Opening a sheet remounts this button. Only a new objective should resume guidance.
+  const previousIdentity = useRef(identity);
 
   useEffect(() => {
     if (identity && !identity.startsWith("wp:prolog-") && identity !== previousIdentity.current) {
@@ -22,10 +30,10 @@ export function StopGuidanceButton({ compact = false }: { compact?: boolean } = 
 
   if (!active) return null;
 
-  return (
+  const stop = (
     <button
       type="button"
-      className={compact ? "drive-stop" : "mmo-side-button"}
+      className={walkingMap ? "walking-stop" : compact ? "drive-stop" : "mmo-side-button"}
       data-hud-control
       data-stop-guidance
       onClick={() => {
@@ -41,7 +49,7 @@ export function StopGuidanceButton({ compact = false }: { compact?: boolean } = 
       }}
       aria-label="Hentikan petunjuk"
     >
-      {compact ? (
+      {compact || walkingMap ? (
         <X size={18} />
       ) : (
         <>
@@ -54,5 +62,12 @@ export function StopGuidanceButton({ compact = false }: { compact?: boolean } = 
         </>
       )}
     </button>
+  );
+  return walkingMap ? (
+    <WalkingGuidance waypoint={waypoint} target={target}>
+      {stop}
+    </WalkingGuidance>
+  ) : (
+    stop
   );
 }

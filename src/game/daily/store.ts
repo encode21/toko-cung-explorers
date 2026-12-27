@@ -119,9 +119,8 @@ export async function dailyCommand(
       );
       if (account) for (const q of received) rememberReceipt(account, q.id);
       if (received.length) {
-        const cp = received.reduce((n, q) => n + q.receipt!.cungPoint, 0);
         const xp = received.reduce((n, q) => n + q.receipt!.xp + q.receipt!.bonusXp, 0);
-        useGame.getState().setToast(`Hadiah diterima · +${cp} CP · +${xp} XP`);
+        useGame.getState().setToast(`Hadiah diterima · +${xp} XP`);
       }
       // Refresh the shared authoritative projection instead of adding balances locally.
       const core = useGameCore.getState().snapshot;

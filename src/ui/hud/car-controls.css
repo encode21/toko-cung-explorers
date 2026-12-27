@@ -40,6 +40,12 @@
   bottom: var(--car-bottom);
   width: var(--car-gauge);
 }
+.car-drive-controls .vehicle-gauge.cabin-readout {
+  width: clamp(74px, 16vw, 132px);
+  aspect-ratio: 112 / 46;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 .car-drive-controls .vehicle-drive-buttons {
   position: absolute;
   right: max(var(--car-inset), env(safe-area-inset-right));

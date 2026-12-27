@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OjekCollisionPreview } from "./ojek-collision";
 import { useOjek, ojekCommand, ojekTick, setOnBid } from "@/game/ojek/store";
+import { takeEnergy } from "@/game/energy/store";
 import { useWarung, receiveOfflineSales } from "@/game/warung/store";
 import { useMobility } from "@/game/mobility/store";
 import { TollPreview } from "../TollPreview";
@@ -75,6 +76,7 @@ useNet.setState({
 });
 useControls.setState({ playerReady: true });
 useChannels.setState({ playing: true });
+takeEnergy({ energy: { value: 78, max: 100, tired: false } });
 const boatPreview = new URLSearchParams(location.search).has("boat");
 useGame.setState({
   overlay: "none",

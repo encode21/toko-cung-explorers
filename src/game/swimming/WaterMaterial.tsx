@@ -6,6 +6,8 @@ import * as T from "three";
 import { CITY_LAND, CITY_WATERLINE, type WaterBody } from "./model";
 import { OCEAN_SCALE } from "./wave-contact";
 import { MOUNTAIN_COAST } from "../mountain/model";
+import { sceneLighting } from "../time/lighting";
+import { moonlight } from "../time/atmosphere";
 import { reducedMotion } from "../vehicles/visual";
 /** Analytic depth matches the existing shore/pond beds; no reflection or fluid simulation. */
 /** `shore` (minX, maxX, minZ, maxZ): an ocean around a rectangular shoreline instead of the city coast. */
@@ -41,6 +43,8 @@ export function WaterMaterial({
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         waterTime: time,
+        moonLight: moonlight,
+        waterSun: { value: sceneLighting.direction },
         tideTime,
         oceanReach: {
           value: horizon / OCEAN_SCALE[0],
@@ -189,6 +193,19 @@ export function WaterMaterial({
         `,
           );
       }
+      shader.fragmentShader =
+        "uniform float moonLight; uniform vec3 waterSun;\n" +
+        shader.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+        vec3 towards=mat3(viewMatrix)*waterSun;
+        vec3 reflected=reflect(-normalize(vViewPosition),normal);
+        float lobe=dot(reflected,towards);
+        float glimmer=pow(max(0.,-lobe),42.);
+        totalEmissiveRadiance+=vec3(.27,.46,.76)*moonLight*glimmer;
+        float dusk=smoothstep(0.,.09,waterSun.y)*(1.-smoothstep(.12,.42,waterSun.y));
+        totalEmissiveRadiance+=vec3(.76,.31,.085)*dusk*pow(max(0.,lobe),50.);`,
+        );
     };
     m.customProgramCacheKey = () =>
       depthMap ? "ocean-island" : source ? "ocean-glb" : "cartoon-water-v3";

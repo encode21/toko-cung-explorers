@@ -109,19 +109,25 @@ export function BromoMap({ current }: { current: string }) {
       title={
         <>
           <span>
-            <Mountain size={16} /> Bromo
+            <Mountain size={16} /> Malang · Bromo
           </span>
-          <h3>{label}</h3>
+          <h3>{label === "GT Pakis" ? "GT Pakis · Bandara Malang" : label}</h3>
           <p>
             {current === "bromo"
               ? Math.round(Math.hypot(player[0] - x, player[2] - z)).toLocaleString("id-ID") +
                 " m dari sini"
-              : "Masuk lewat Gerbang Tol Cawang dengan mobil pribadi atau ikut teman."}
+              : "Lewat Tol Cawang atau naik jet dari Soekarno-Hatta."}
           </p>
         </>
       }
       info={
         <>
+          {label === "GT Pakis" && (
+            <p>
+              Terminal Abdulrachman Saleh ada di samping gerbang. Panggil kendaraan dan ikuti jalan
+              ke Tumpang, Ngadas, lalu Pos Jemplang.
+            </p>
+          )}
           {current === "bromo" && (
             <GameButton
               className="bromo-map-home"

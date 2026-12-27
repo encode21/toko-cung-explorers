@@ -48,7 +48,7 @@ export function GameMenu() {
         <div id="game-utility-menu" className="mmo-menu" aria-label="Pengaturan">
           {[
             { id: "settings" as const, label: "Pengaturan game", Icon: Settings },
-            { id: "profile" as const, label: "Karakter & Point", Icon: UserRound },
+            { id: "profile" as const, label: "Profil karakter", Icon: UserRound },
             { id: "archive" as const, label: "Arsip rahasia", Icon: BookMarked },
             { id: "help" as const, label: "Panduan kontrol", Icon: HelpCircle },
           ].map(({ id, label, Icon }) => (

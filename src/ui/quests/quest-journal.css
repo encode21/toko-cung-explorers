@@ -26,37 +26,6 @@
   background: #fff;
 }
 
-.game-quest-journal-sheet > .game-panel-header {
-  padding: 5px 12px 5px 20px;
-  min-height: 54px;
-  border: 0;
-  color: #fff;
-  background: #51a9e3;
-}
-
-.game-quest-journal-sheet > .game-panel-header h2 {
-  font-size: clamp(18px, 2.5vw, 25px);
-  font-weight: 850;
-  text-shadow: 0 2px #21598c50;
-}
-
-.game-quest-journal-sheet > .game-panel-header .game-icon-button {
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #fff;
-}
-
-.game-quest-journal-sheet > .game-panel-header .game-icon-button svg {
-  width: 28px;
-  height: 28px;
-  stroke-width: 3;
-}
-
-.game-quest-journal-sheet > .game-panel-header .game-icon-button:hover {
-  background: #ffffff29;
-}
-
 @keyframes quest-journal-reveal {
   from {
     transform: translateX(-32px);
@@ -144,33 +113,14 @@
   background: #f9ec58;
 }
 
-.quest-journal-point {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: #ffffffd9;
-  color: #24537a;
-  font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 2px 0 #468bb433;
-}
-
-.quest-journal-point svg {
-  width: 22px;
-  height: 22px;
-}
-
 .quest-journal-tabs {
   display: flex;
   flex-shrink: 0;
   gap: 8px;
   overflow-x: auto;
   padding: 12px 18px;
-  background: #f4f9fc;
-  border-bottom: 2px dashed #d8e3ee;
+  background: #fff;
+  border-bottom: 1px solid #eadccb;
   scrollbar-width: thin;
 }
 
@@ -178,25 +128,22 @@
   min-height: 44px;
   flex-shrink: 0;
   padding: 8px 16px;
-  border: 2px solid #d8e3ee;
-  border-radius: 999px;
-  background: #fff;
-  color: #607187;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #765f50;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 2px 0 #d8e3ee;
 }
 
 .quest-journal-tab[aria-pressed="true"] {
-  border-color: #f0b03a;
-  background: #ffe08a;
-  color: #7a4d12;
-  box-shadow: 0 3px 0 #e09a2a;
+  border-bottom-color: #ef8a29;
+  color: #8c450b;
 }
 
 .quest-journal-tab:hover:not([aria-pressed="true"]) {
-  background: #eef6fb;
+  background: #fff8ec;
 }
 
 .quest-journal-error {
@@ -441,11 +388,6 @@
   height: 16px;
 }
 
-.quest-journal-reward-point svg {
-  width: 18px;
-  height: 18px;
-}
-
 .quest-journal-objectives {
   margin: 0;
   padding: 0;
@@ -614,27 +556,6 @@
   margin: 6px 0 0;
   color: #67788b;
   font-size: 12px;
-}
-
-.quest-journal-ledger {
-  margin-top: 18px;
-  font-size: 12px;
-  color: #607187;
-}
-
-.quest-journal-ledger summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  color: #2d7eab;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.quest-journal-ledger p {
-  margin: 8px 0 0;
-  padding: 10px 0;
-  border-top: 1px solid #e5e9ed;
 }
 
 @media (max-width: 720px) {

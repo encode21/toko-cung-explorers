@@ -137,10 +137,10 @@ const rotation = new T.Quaternion();
 const world = new T.Vector3();
 
 let template: ReturnType<typeof makeGlass> | undefined;
-export function createDrinkCup(explorer: boolean) {
+export function createDrinkCup(explorer: boolean, withSteam = true) {
   template ??= makeGlass();
   const cup = template.clone();
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; withSteam && i < 4; i++) {
     const steam = new T.Sprite(
       new T.SpriteMaterial({ map: puff, transparent: true, depthWrite: false }),
     );

@@ -89,7 +89,7 @@ export const EXPANSION_DESTINATIONS = [
     id: "venue-airport",
     label: "Bandara Soekarno-Hatta",
     detail:
-      "Bawa mobil pribadi lewat Tol Cawang dan pilih Bandara sebelum gardu, atau ikut teman. Sewa jet pribadi ke Bromo.",
+      "Bawa mobil pribadi lewat Tol Cawang dan pilih Bandara sebelum gardu, atau ikut teman. Parkir, lalu check-in di terminal untuk terbang ke Malang atau lanjut ke Bromo.",
     position: [676, 0, 17],
   },
   {

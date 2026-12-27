@@ -1471,6 +1471,7 @@ export function Player() {
         size.width / size.height,
         desiredYaw,
         vehicleMotion?.pitch,
+        size.height,
       );
       // Sweep the interpolated camera itself so it cannot lag into the underside of a bridge.
       if (jumped || cabin) {

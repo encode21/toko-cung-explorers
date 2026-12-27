@@ -89,7 +89,6 @@
     top: calc(max(10px, env(safe-area-inset-top, 0px)) + 32px);
   }
 }
-/* The cash and Point pills stack on narrow screens. */
 @media (max-width: 600px) {
   .warung-world-prompt.warung-checkout-toast {
     top: calc(max(10px, env(safe-area-inset-top, 0px)) + 58px);
@@ -121,13 +120,6 @@
   }
   .warung-sale-receipt .warung-sale-copy > span {
     font-size: 11px;
-  }
-}
-/* Keep the centered overlay on compact counters; reserve its height so shortcuts stay still. */
-@media (max-height: 550px), (max-width: 900px) {
-  .game-ui .warung-counter-hud[data-serving] .warung-counter-balances {
-    display: flex;
-    min-height: 42px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

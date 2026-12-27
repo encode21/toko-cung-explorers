@@ -69,6 +69,7 @@ import { useLocationNotice } from "@/hooks/use-location-notice";
 import { LocationNotice } from "./LocationNotice";
 import { PhoneShortcut } from "./PhoneShortcut";
 import { HudBalance } from "./HudBalance";
+import { HudActionMenu } from "./HudActionMenu";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { GameClockPill } from "./GameClockPill";
 import { useProlog } from "@/game/prolog/store";
@@ -241,18 +242,18 @@ function ServeGame({
   const enoughStock = order.every((line) => (stockMap.get(line.itemId) ?? 0) >= line.qty);
   const locked = busy || submitting || left <= 0;
 
-  const takeOne = (id: string) => {
+  const missing = wrongItemHint(order, picked);
+  const extra = selected.find(([id]) => !order.some((line) => line.itemId === id))?.[0];
+  const matchesOrder = !missing && !extra;
+  const changeItem = (id: string, delta: 1 | -1) => {
     if (done.current || locked) return;
+    const count = picked[id] ?? 0;
+    const next = delta === 1 ? Math.min(stockMap.get(id) ?? 0, count + 1) : Math.max(0, count - 1);
+    if (wanted === id && next === (order.find((line) => line.itemId === id)?.qty ?? 0)) {
+      setWanted(null);
+    }
     setFeedback(null);
-    setPicked((current) => ({
-      ...current,
-      [id]: Math.min(stockMap.get(id) ?? 0, (current[id] ?? 0) + 1),
-    }));
-  };
-  const putBackOne = (id: string) => {
-    if (done.current || locked) return;
-    setFeedback(null);
-    setPicked((current) => ({ ...current, [id]: Math.max(0, (current[id] ?? 0) - 1) }));
+    setPicked({ ...picked, [id]: next });
   };
   const scrollShelf = (direction: number) => {
     const shelf = shelfRef.current;
@@ -264,8 +265,6 @@ function ServeGame({
   };
   const handOver = async () => {
     if (done.current || locked || got === 0) return;
-    const matchesOrder =
-      selected.length === order.length && order.every((line) => picked[line.itemId] === line.qty);
     if (!matchesOrder) {
       const who = customer?.name ?? "Pembeli";
       const mistakes = registerMistake();
@@ -281,13 +280,15 @@ function ServeGame({
         setFeedback({ kind: "customer", text: `😤 ${who}: “${pickRandom(GRUMBLE_WRONG_ITEM)}”` });
         return;
       }
-      const hint = wrongItemHint(order, picked);
+      const hint = missing ?? extra ?? null;
       const hintName = hint ? (catalog.get(hint)?.name ?? hint) : "";
       setWanted(hint);
       const text =
-        hint && (picked[hint] ?? 0) > 0
-          ? `${who}: “Jumlah ${hintName}-nya belum pas, aku pesan ${order.find((l) => l.itemId === hint)?.qty}.”`
-          : `${who}: “Bukan itu… yang ini loh 👉 ${hintName}.”`;
+        !missing && extra
+          ? `${who}: “Aku nggak pesan ${hintName}. Tolong kembalikan ke rak, ya.”`
+          : hint && (picked[hint] ?? 0) > 0
+            ? `${who}: “Jumlah ${hintName}-nya belum pas, aku pesan ${order.find((l) => l.itemId === hint)?.qty}.”`
+            : `${who}: “Bukan itu… yang ini loh 👉 ${hintName}.”`;
       setFeedback({ kind: "customer", text });
       return;
     }
@@ -360,7 +361,12 @@ function ServeGame({
                 {order.map((line) => {
                   const name = catalog.get(line.itemId)?.name ?? line.itemId;
                   return (
-                    <li key={line.itemId} aria-label={`${name}: ${line.qty}`} title={name}>
+                    <li
+                      key={line.itemId}
+                      data-ready={picked[line.itemId] === line.qty || undefined}
+                      aria-label={`${name}: ${picked[line.itemId] ?? 0} dari ${line.qty}`}
+                      title={name}
+                    >
                       <ProductArt id={line.itemId} size={42} />
                       <b>×{line.qty}</b>
                       <span>{name}</span>
@@ -382,38 +388,9 @@ function ServeGame({
       )}
       <div className="warung-serving-tray">
         <GuardHelp />
-        <div className="warung-pick-header">
-          <p className="warung-pick-hint">
-            {!enoughStock
-              ? "Stok berubah. Barang belum cukup untuk pesanan ini."
-              : "Cocokkan barang dan jumlahnya dengan pesanan pelanggan."}
-          </p>
-          {(shelfScroll.previous || shelfScroll.next) && (
-            <div className="warung-shelf-controls">
-              <span>{shelfIds.length} jenis barang</span>
-              <button
-                type="button"
-                className="warung-shelf-scroll-button"
-                aria-label="Barang sebelumnya"
-                aria-controls={shelfId}
-                disabled={!shelfScroll.previous}
-                onClick={() => scrollShelf(-1)}
-              >
-                <ChevronLeft size={19} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className="warung-shelf-scroll-button"
-                aria-label="Barang berikutnya"
-                aria-controls={shelfId}
-                disabled={!shelfScroll.next}
-                onClick={() => scrollShelf(1)}
-              >
-                <ChevronRight size={19} aria-hidden />
-              </button>
-            </div>
-          )}
-        </div>
+        <p className="warung-pick-hint">
+          Ketuk barang sesuai pesanan. Gunakan − untuk mengembalikan.
+        </p>
         <div className="warung-serving-body">
           <div
             className="warung-product-shelf"
@@ -437,7 +414,7 @@ function ServeGame({
                     type="button"
                     className="warung-pick-product"
                     disabled={locked || count >= available}
-                    onClick={() => takeOne(id)}
+                    onClick={() => changeItem(id, 1)}
                     aria-label={`Ambil satu ${name}. Di kantong ${count}. Stok ${available}.`}
                   >
                     <ProductArt id={id} size={56} />
@@ -445,14 +422,14 @@ function ServeGame({
                     <span className="warung-pick-stock">
                       {available === 0 ? "Stok habis" : `Stok ${available}`}
                     </span>
-                    <span className="warung-pick-count">Kantong {count}</span>
+                    {count > 0 && <span className="warung-pick-count">×{count}</span>}
                   </button>
                   <button
                     type="button"
                     className="warung-pick-undo"
                     aria-label={`Kembalikan satu ${name}`}
                     disabled={locked || count === 0}
-                    onClick={() => putBackOne(id)}
+                    onClick={() => changeItem(id, -1)}
                   >
                     <Minus size={18} aria-hidden />
                   </button>
@@ -461,9 +438,37 @@ function ServeGame({
             })}
           </div>
           <div className="warung-handover">
-            <span className="warung-bag-count" aria-live="polite" aria-atomic="true">
-              <ShoppingBag size={21} aria-hidden /> Kantong {got} barang
-            </span>
+            <div className="warung-shelf-controls">
+              {(shelfScroll.previous || shelfScroll.next) && (
+                <button
+                  type="button"
+                  className="warung-shelf-scroll-button"
+                  aria-label="Barang sebelumnya"
+                  aria-controls={shelfId}
+                  disabled={!shelfScroll.previous}
+                  onClick={() => scrollShelf(-1)}
+                >
+                  <ChevronLeft size={19} aria-hidden />
+                </button>
+              )}
+              <span className="warung-bag-count" aria-live="polite" aria-atomic="true">
+                <ShoppingBag size={18} aria-hidden />
+                <span className="sr-only">Kantong</span> {got}{" "}
+                <span className="sr-only">barang</span>
+              </span>
+              {(shelfScroll.previous || shelfScroll.next) && (
+                <button
+                  type="button"
+                  className="warung-shelf-scroll-button"
+                  aria-label="Barang berikutnya"
+                  aria-controls={shelfId}
+                  disabled={!shelfScroll.next}
+                  onClick={() => scrollShelf(1)}
+                >
+                  <ChevronRight size={19} aria-hidden />
+                </button>
+              )}
+            </div>
             {!enoughStock && (
               <p className="warung-short-stock" role="status">
                 Stok belum cukup untuk pesanan ini.
@@ -477,6 +482,7 @@ function ServeGame({
             <button
               type="button"
               className="warung-cta warung-handover-button"
+              data-ready={matchesOrder && enoughStock}
               disabled={locked || got === 0}
               onClick={() => void handOver()}
             >
@@ -1240,6 +1246,129 @@ export function WarungHud() {
   const showEmptyCta = own && onShift && !hasStock && !incoming && !hasCustomerCard;
   const showShop = !own && shopping && !serviceView;
   const hasDock = showShop || showEmptyCta || showIncoming || showRestocked;
+  const shiftButton = (own || inside.hiring) && (
+    <button
+      type="button"
+      className="mmo-side-button warung-toolbar-button"
+      data-tone={onShift ? "ok" : undefined}
+      aria-pressed={onShift}
+      disabled={busy || (!onShift && (!serviceAvailable || incoming || (!own && !hasStock)))}
+      title={incoming ? "Tunggu kiriman barang sampai dulu" : undefined}
+      onClick={() => {
+        setShopping(false);
+        if (onShift) stopWarungService();
+        else startWarungService();
+      }}
+    >
+      <HudMenuArtwork kind="warung-work" />
+      <span className="mmo-side-label">
+        {own ? (onShift ? "Keliling warung" : "Mulai melayani") : onShift ? "Selesai" : "Part-time"}
+      </span>
+    </button>
+  );
+  const phone = <PhoneShortcut insideWarung onClick={() => useHud.getState().setSheet("phone")} />;
+  const management = (
+    <>
+      {own && closedReason && (
+        <button
+          type="button"
+          className="mmo-side-button warung-toolbar-button"
+          data-tone="danger"
+          title={
+            closedReason === "damaged"
+              ? "Lihat kerusakan dan renovasi"
+              : (billingText?.["title"] ?? "Atur jam buka / bayar sewa")
+          }
+          onClick={() => openWarungPanel("home")}
+        >
+          <HudMenuArtwork kind={closedReason === "sealed" ? "warung-sealed" : "warung-closed"} />
+          <span className="mmo-side-label">
+            {closedReason === "damaged"
+              ? "Rusak"
+              : closedReason === "sealed"
+                ? (billingText?.["sealed"] ?? "Disegel")
+                : closedReason === "renovation"
+                  ? "Renovasi"
+                  : "Tutup"}
+          </span>
+        </button>
+      )}
+      {own && (
+        <button
+          type="button"
+          className="mmo-side-button warung-toolbar-button"
+          data-warung-manage
+          aria-label="Atur warung"
+          onClick={() => openWarungPanel("home")}
+          title="Atur harga, stok, dan jam buka"
+        >
+          <HudMenuArtwork kind="warung-manage" />
+          <span className="mmo-side-label">Atur warung</span>
+        </button>
+      )}
+      {own && (
+        <button
+          type="button"
+          className="mmo-side-button warung-toolbar-button"
+          data-warung-decor
+          aria-label="Dekorasi"
+          onClick={() => useHud.getState().setSheet("warung-decor")}
+        >
+          <HudMenuArtwork kind="warung-decor" />
+          <span className="mmo-side-label">Dekorasi</span>
+        </button>
+      )}
+      <button
+        type="button"
+        className="mmo-side-button warung-toolbar-button"
+        data-warung-community
+        aria-label="Komunitas"
+        title="Lihat dan kunjungi warung pemain lain"
+        onClick={() => openWarungPanel("mampir")}
+      >
+        <HudMenuArtwork kind="warung-community" />
+        <span className="mmo-side-label">Komunitas</span>
+      </button>
+      {!onShift && shiftButton}
+      {!own && (
+        <button
+          type="button"
+          className="mmo-side-button warung-toolbar-button"
+          aria-pressed={showShop}
+          disabled={busy}
+          onClick={() => {
+            if (onShift) stopWarungService();
+            setShopping(!showShop);
+          }}
+        >
+          <HudMenuArtwork kind="warung-shop" />
+          <span className="mmo-side-label">Belanja</span>
+        </button>
+      )}
+      {own && (
+        <button
+          type="button"
+          className="mmo-side-button warung-toolbar-button"
+          data-tone="ok"
+          aria-label="Kunci warung dan keluar"
+          title="Kunci warung dan keluar"
+          onClick={() => exitWarung(true)}
+        >
+          <HudMenuArtwork kind="warung-lock" />
+          <span className="mmo-side-label">Kunci &amp; keluar</span>
+        </button>
+      )}
+      <button
+        type="button"
+        className="mmo-side-button warung-toolbar-button"
+        aria-label="Keluar warung"
+        onClick={() => exitWarung(false)}
+      >
+        <HudMenuArtwork kind="warung-exit" />
+        <span className="mmo-side-label">Keluar</span>
+      </button>
+    </>
+  );
 
   return (
     <div
@@ -1260,149 +1389,40 @@ export function WarungHud() {
                   Lv. {inside.level}
                 </b>
               </div>
-              <GameClockPill />
+              <div className="warung-counter-balances">
+                {own && cash !== undefined && <HudBalance kind="kas" value={cash} />}
+                {own && serveStreak >= 2 && (
+                  <span className="warung-streak-pill" title="Combo pelayanan cepat">
+                    <Flame size={17} aria-hidden /> ×{serveStreak}
+                  </span>
+                )}
+              </div>
             </div>
+            <GameClockPill />
           </div>
-          <div className="warung-counter-balances">
-            {feedback && <WarungSaleToast key={feedback.at} feedback={feedback} />}
-            {own && serveStreak >= 2 && (
-              <span className="warung-streak-pill" title="Combo pelayanan cepat">
-                <Flame size={17} aria-hidden /> ×{serveStreak}
-              </span>
-            )}
-            {own && cash !== undefined && <HudBalance kind="kas" value={cash} />}
-          </div>
+          {feedback && <WarungSaleToast key={feedback.at} feedback={feedback} />}
           <div className="warung-counter-tools">
             <div className="warung-hud-pills" role="group" aria-label="Aksi warung">
               {showProlog && <PrologShortcut className="warung-toolbar-button" />}
-              {own && closedReason && (
-                <button
-                  type="button"
-                  className="mmo-side-button warung-toolbar-button"
-                  data-tone="danger"
-                  title={
-                    closedReason === "damaged"
-                      ? "Lihat kerusakan dan renovasi"
-                      : (billingText?.["title"] ?? "Atur jam buka / bayar sewa")
+              {onShift ? (
+                <HudActionMenu
+                  className="warung-service-menu"
+                  label="Pengelolaan warung"
+                  shortcuts={
+                    <>
+                      {shiftButton}
+                      {phone}
+                    </>
                   }
-                  onClick={() => openWarungPanel("home")}
                 >
-                  <HudMenuArtwork
-                    kind={closedReason === "sealed" ? "warung-sealed" : "warung-closed"}
-                  />
-                  <span className="mmo-side-label">
-                    {closedReason === "damaged"
-                      ? "Rusak"
-                      : closedReason === "sealed"
-                        ? (billingText?.["sealed"] ?? "Disegel")
-                        : closedReason === "renovation"
-                          ? "Renovasi"
-                          : "Tutup"}
-                  </span>
-                </button>
+                  {management}
+                </HudActionMenu>
+              ) : (
+                <>
+                  {management}
+                  {phone}
+                </>
               )}
-              {own && (
-                <button
-                  type="button"
-                  className="mmo-side-button warung-toolbar-button"
-                  data-warung-manage
-                  aria-label="Atur warung"
-                  onClick={() => openWarungPanel("home")}
-                  title="Atur harga, stok, dan jam buka"
-                >
-                  <HudMenuArtwork kind="warung-manage" />
-                  <span className="mmo-side-label">Atur warung</span>
-                </button>
-              )}
-              {own && (
-                <button
-                  type="button"
-                  className="mmo-side-button warung-toolbar-button"
-                  data-warung-decor
-                  aria-label="Dekorasi"
-                  onClick={() => useHud.getState().setSheet("warung-decor")}
-                >
-                  <HudMenuArtwork kind="warung-decor" />
-                  <span className="mmo-side-label">Dekorasi</span>
-                </button>
-              )}
-              <button
-                type="button"
-                className="mmo-side-button warung-toolbar-button"
-                data-warung-community
-                aria-label="Komunitas"
-                title="Lihat dan kunjungi warung pemain lain"
-                onClick={() => openWarungPanel("mampir")}
-              >
-                <HudMenuArtwork kind="warung-community" />
-                <span className="mmo-side-label">Komunitas</span>
-              </button>
-              {(own || inside.hiring) && (
-                <button
-                  type="button"
-                  className="mmo-side-button warung-toolbar-button"
-                  data-tone={onShift ? "ok" : undefined}
-                  aria-pressed={onShift}
-                  disabled={
-                    busy || (!onShift && (!serviceAvailable || incoming || (!own && !hasStock)))
-                  }
-                  title={incoming ? "Tunggu kiriman barang sampai dulu" : undefined}
-                  onClick={() => {
-                    setShopping(false);
-                    if (onShift) stopWarungService();
-                    else startWarungService();
-                  }}
-                >
-                  <HudMenuArtwork kind="warung-work" />
-                  <span className="mmo-side-label">
-                    {own
-                      ? onShift
-                        ? "Keliling warung"
-                        : "Mulai melayani"
-                      : onShift
-                        ? "Selesai"
-                        : "Part-time"}
-                  </span>
-                </button>
-              )}
-              {!own && (
-                <button
-                  type="button"
-                  className="mmo-side-button warung-toolbar-button"
-                  aria-pressed={showShop}
-                  disabled={busy}
-                  onClick={() => {
-                    if (onShift) stopWarungService();
-                    setShopping(!showShop);
-                  }}
-                >
-                  <HudMenuArtwork kind="warung-shop" />
-                  <span className="mmo-side-label">Belanja</span>
-                </button>
-              )}
-              {own && (
-                <button
-                  type="button"
-                  className="mmo-side-button warung-toolbar-button"
-                  data-tone="ok"
-                  aria-label="Kunci warung dan keluar"
-                  title="Kunci warung dan keluar"
-                  onClick={() => exitWarung(true)}
-                >
-                  <HudMenuArtwork kind="warung-lock" />
-                  <span className="mmo-side-label">Kunci &amp; keluar</span>
-                </button>
-              )}
-              <button
-                type="button"
-                className="mmo-side-button warung-toolbar-button"
-                aria-label="Keluar warung"
-                onClick={() => exitWarung(false)}
-              >
-                <HudMenuArtwork kind="warung-exit" />
-                <span className="mmo-side-label">Keluar</span>
-              </button>
-              <PhoneShortcut insideWarung onClick={() => useHud.getState().setSheet("phone")} />
             </div>
           </div>
         </div>

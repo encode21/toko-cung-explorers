@@ -18,7 +18,10 @@ const hash = (i: number, j: number, k: number) => {
 
 /** 0 on roads, sand, ash and built places; 1 in open meadow. */
 function meadow(x: number, z: number) {
-  if (!inBromo(x, z) || nearRoad(x, z, z > 2300 ? 9.5 : 5.6) || atStop(x, z, 4)) return 0;
+  // Allow for the widening approach at Pakis and the gaps between sampled road points.
+  const clear = 6.5 + 4 * T.MathUtils.smoothstep(z, 2215, 2296);
+  if (!inBromo(x, z) || nearRoad(x, z, clear) || atStop(x, z, 4)) return 0;
+  if (x > -8532 && x < -8504 && Math.abs(z - 2260) < 17) return 0;
   if (Math.hypot(x + 5610, z + 9650) < 50) return 0;
   if (x > -8560 && x < -8440 && z > -1860 && z < -1745) return 0;
   if (Math.hypot(x + 5400, z + 5400) < 1200) return 0;

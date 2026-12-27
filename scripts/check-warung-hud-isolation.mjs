@@ -23,6 +23,7 @@ const dependencies = {
     useState: (value) => [value, () => {}],
   },
   "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "Fragment" },
+  "@/game/fleet/use-voyage": { useSailingView: () => false, BoatRuntime: "BoatRuntime" },
   "@/game/warung/store": { useWarung: (select) => select(state.warung) },
   "@/game/showroom/layout": { isShowroomRoom: () => false, isNiagaRoom: () => false },
   "@/game/home/store": { useHome: (select) => select({ inside: false }) },
@@ -32,7 +33,7 @@ const dependencies = {
   "@/game/vehicles/workshop": { useWorkshop: (select) => select({ service: null }) },
   "@/game/navigation/drive-guide": { useDriving: () => false },
   "@/state/game-store": { useGame: (select) => select(state.game) },
-  "@/state/game-settings": { useGameSettings: (select) => select({}) },
+  "@/state/game-settings": { useGameSettings: (select) => select({}), useModernHud: () => false },
   "@/state/game-ui-store": { useGameUi: (select) => select(state) },
   "@/state/hud-store": { useHud: (select) => select(state.hud) },
   "@/game/dungeon/store": { useDungeon: (select) => select({ data: null }) },
@@ -44,7 +45,7 @@ const dependencies = {
   "@/game/mobility/store": { useMobility: (select) => select({ carries: [] }) },
   "@/game/vehicles/model": { vehicleFor: () => null },
   "@/game/missions/store": { useMissions: (select) => select({ session: {} }) },
-  "@/game/fishing/store": { useFishing: (select) => select({}) },
+  "@/game/fishing/store": { useFishing: (select) => select({ revealStarted: null }) },
   "@/game/fishing/use-fishing-phase": { useFishingPhase: () => ({}) },
   "@/game/player/touch-drive": { useTouchDrive: (select) => select({}) },
   "@/game/player/control-state": { useControls: (select) => select({ playerReady: true }) },
@@ -136,7 +137,8 @@ for (const scenario of [
         `${scenario.name}/${sheet}: ${name}`,
       );
     assert.equal(visible(hud, "ContextActionButton"), !inWarung);
-    for (const name of ["MountainHud", "FishingHud", "TruckHud"]) {
+    assert.equal(mounted(hud, "FishingHud"), !inWarung, "fishing controls stay outside the shop");
+    for (const name of ["MountainHud", "TruckHud"]) {
       assert.equal(visible(hud, name), !inWarung, `${scenario.name}: ${name} visibility`);
       assert.ok(mounted(hud, name), `${scenario.name}: keep ${name} effects mounted`);
     }

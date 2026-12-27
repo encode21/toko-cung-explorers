@@ -6,8 +6,8 @@ import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import "./help-panel.css";
 
 /** Control guide — warm Play Together panel (Panduan). */
-export function HelpPanel() {
-  const touch = useTouchControls();
+export function HelpPanel({ hotkeys = false }: { hotkeys?: boolean } = {}) {
+  const touch = useTouchControls() && !hotkeys;
   const riding = useMobility((s) => !!vehicleFor(s.vehicles ?? [], connectionId));
   const walk = {
     title: "Jalan kaki",
@@ -21,12 +21,16 @@ export function HelpPanel() {
           { title: "Tombol tangan", detail: "Interaksi lewat panel konteks" },
         ]
       : [
-          { title: "Klik kanan + geser", detail: "Jalan dan putar arah sekaligus" },
-          { title: "WASD · Shift", detail: "Jalan dan lari" },
+          { title: "WASD · Shift", detail: "Jalan · tahan untuk lari" },
+          { title: "Klik kanan + geser", detail: "Jalan sambil belok" },
+          { title: "Spasi", detail: "Lompat atau berenang" },
           { title: "Q / E", detail: "Putar kamera" },
-          { title: "F · Esc", detail: "Interaksi dan tutup panel" },
+          { title: "F · Esc", detail: "Interaksi · tutup panel" },
+          { title: "G", detail: "Pukul pemain terdekat" },
           { title: "M", detail: "Buka Peta Dunia" },
-          { title: "Enter", detail: "Mulai mengetik pesan. Tekan lagi untuk mengirim." },
+          { title: "1 · 2", detail: "Senter · papan summit" },
+          { title: "Enter", detail: "Tulis atau kirim pesan" },
+          { title: "? / F1", detail: "Buka atau tutup panduan" },
         ],
   };
   const drive = {
@@ -48,38 +52,44 @@ export function HelpPanel() {
           { title: "Ikon api", detail: "NOS, khusus mobil Sport" },
         ]
       : [
-          { title: "W A S D", detail: "Gas, mundur, dan belok. Tombol panah juga bisa." },
+          { title: "WASD / panah", detail: "Gas, mundur, belok" },
           { title: "Spasi", detail: "Rem" },
-          { title: "V", detail: "Ganti ke pandangan pengemudi atau kembali ke luar" },
-          { title: "Klik kanan + geser", detail: "Menoleh dari pandangan pengemudi" },
-          { title: "K", detail: "Nyalakan atau matikan mesin mobil" },
+          { title: "V", detail: "Kamera dalam atau luar" },
+          { title: "Klik kanan + geser", detail: "Menoleh di kabin" },
+          { title: "K", detail: "Nyalakan atau matikan mesin" },
           { title: "Shift", detail: "NOS, khusus mobil Sport" },
           { title: "H", detail: "Klakson" },
-          { title: "T", detail: "Tahan untuk bicara ke teman satu kendaraan" },
-          { title: "F", detail: "Turun dari kendaraan" },
+          { title: "T", detail: "Tahan untuk bicara di kendaraan" },
+          { title: "F / E", detail: "Naik atau turun kendaraan" },
         ],
   };
 
   return (
-    <div className="help-panel" data-help-panel>
-      <div className="help-panel-intro">
-        <span className="help-panel-badge" aria-hidden="true">
-          <PhoneAppArtwork kind="help" />
-        </span>
-        <div>
-          <span>Panduan kontrol</span>
-          <strong>{touch ? "Layar sentuh" : "Keyboard & mouse"}</strong>
-          <small>Ikuti input yang aktif di perangkatmu</small>
+    <div className={hotkeys ? "hotkey-overlay" : "help-panel"} data-help-panel>
+      {!hotkeys && (
+        <div className="help-panel-intro">
+          <span className="help-panel-badge" aria-hidden="true">
+            <PhoneAppArtwork kind="help" />
+          </span>
+          <div>
+            <span>Panduan kontrol</span>
+            <strong>{touch ? "Layar sentuh" : "Keyboard & mouse"}</strong>
+            <small>Ikuti input yang aktif di perangkatmu</small>
+          </div>
         </div>
-      </div>
-      <div className="help-panel-list">
+      )}
+      <div className={hotkeys ? "hotkey-columns" : "help-panel-list"}>
         {(riding ? [drive, walk] : [walk, drive]).map((group) => (
           <section key={group.title}>
             <h3>{group.title}</h3>
             <ul aria-label={`Kontrol ${group.title.toLowerCase()}`}>
               {group.rows.map((row) => (
-                <li key={row.title} className="help-panel-item">
-                  <span className="help-panel-key">{row.title}</span>
+                <li key={row.title} className={hotkeys ? "hotkey-row" : "help-panel-item"}>
+                  {hotkeys ? (
+                    <kbd>{row.title}</kbd>
+                  ) : (
+                    <span className="help-panel-key">{row.title}</span>
+                  )}
                   <p>{row.detail}</p>
                 </li>
               ))}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Star } from "lucide-react";
+import { ChevronDown, ChevronUp, Package, Star, Truck } from "lucide-react";
 import { GameModal } from "@/ui/game-ui/GamePanel";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -85,6 +85,7 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
   cards.sort((a, b) => Number(b.id === focus) - Number(a.id === focus));
   const busy = eventBusy || jobBusy || deliveryBusy;
   const top = cards[0];
+  const Icon = top?.id === "mission" ? Truck : top?.id === "kuli" ? Package : Star;
   if (!top || overlay !== "none" || sheet || talking) return null;
   return (
     <>
@@ -100,8 +101,11 @@ export function ActivityQuestCards({ seconds }: { seconds: number }) {
             setExpanded(listed ? null : top.id);
           }}
         >
-          <Star aria-hidden fill="currentColor" strokeWidth={0} />
-          <span>{listed ? `Tugas aktif · ${cards.length}` : top.step}</span>
+          <Icon aria-hidden fill={Icon === Star ? "currentColor" : "none"} />
+          <span>
+            {!listed && <strong>{top.title}</strong>}
+            {listed ? `Tugas aktif · ${cards.length}` : top.step}
+          </span>
           {/* Delivery steps already carry their own count. */}
           {!listed && top.id !== "mission" && (
             <small>

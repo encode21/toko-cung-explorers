@@ -29,7 +29,16 @@ export function residentPose(r: GangResident, seconds: number) {
   const dx = r.to[0] - r.from[0],
     dz = r.to[1] - r.from[1];
   const distance = Math.hypot(dx, dz);
-  if (!distance || !r.speed) return { x: r.from[0], z: r.from[1], yaw: r.yaw, moving: false };
+  if (!distance || !r.speed)
+    return {
+      x: r.from[0],
+      z: r.from[1],
+      yaw: r.yaw,
+      moving: false,
+      reverse: false,
+      stoppedFor: 0,
+      lap: 0,
+    };
   const travel = distance / r.speed,
     leg = travel + r.pause;
   const phase = (seconds + r.offset) % (leg * 2);
@@ -41,6 +50,9 @@ export function residentPose(r: GangResident, seconds: number) {
     z: r.from[1] + dz * t,
     yaw: Math.atan2(dx, dz) + (reverse ? Math.PI : 0),
     moving: phase % leg < travel,
+    reverse,
+    stoppedFor: (phase % leg) - travel,
+    lap: Math.floor((seconds + r.offset) / (leg * 2)),
   };
 }
 

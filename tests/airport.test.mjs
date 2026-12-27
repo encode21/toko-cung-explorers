@@ -1,10 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  AIRPORT_STAIRS,
+  CHECK_IN,
+  GATE,
+  JET_PARK,
+  PARKING,
+  RUNWAY,
+  airportRoad,
   airportCrossing,
   inAirport,
-  nearStairs,
+  nearCounter,
+  nearGate,
 } from "../src/game/airport/model.ts";
 import { inBromo } from "../src/game/bromo/model.ts";
 import { atReader, tollLane, tollLimit } from "../src/game/bromo/toll.ts";
@@ -28,9 +34,30 @@ test("the airport region overlaps no other scene", () => {
   assert.ok(JAKARTA_LAND.every((b) => b.maxX < 2400));
   // Rooms, kampung and homes live at z >= 3000.
   for (const [x, , z] of [WARUNG_ORIGIN, HOME_ORIGIN, [6000, 0, 3000]]) assert.ok(!inAirport(x, z));
-  assert.ok(inAirport(...[AIRPORT_STAIRS[0], AIRPORT_STAIRS[2]]));
-  assert.ok(nearStairs(...AIRPORT_STAIRS) && !nearStairs(3060, 0.83, -2980));
-  assert.deepEqual([...AIRPORT_STAIRS], [3060, 0.83, -3000]);
+});
+
+test("cars stop at the lot, while the terminal and runway remain walkable", () => {
+  assert.ok(airportRoad(...PARKING));
+  assert.ok(airportRoad(2960, -3030) && airportRoad(2935, -3050));
+  for (const [x, , z] of [CHECK_IN, GATE, [RUNWAY, 0.83, -2990]]) {
+    assert.ok(inAirport(x, z));
+    assert.ok(!airportRoad(x, z));
+  }
+});
+
+test("boarding is at the raised bridge, never the apron, stairs or runway", () => {
+  assert.ok(nearCounter(...CHECK_IN) && nearGate(...GATE));
+  assert.equal(nearCounter(...GATE), false);
+  assert.equal(nearGate(...CHECK_IN), false);
+  assert.ok(nearCounter(3162, 0.83, -2993.35) && nearCounter(3162, 0.83, -2986.65));
+  for (const p of [
+    [3060, 0.83, -3000],
+    [GATE[0], 0.83, GATE[2]],
+    [JET_PARK[0], 0.83, JET_PARK[1]],
+    [RUNWAY, 0.83, -2990],
+  ]) {
+    assert.equal(nearCounter(...p) || nearGate(...p), false);
+  }
 });
 
 test("the Cawang toll lane enters the airport only when Bandara is picked", () => {
@@ -67,4 +94,19 @@ test("each booth stops its paid lane at the reader the server checks", () => {
   }
   // Drivers from Jemplang arrive in the open lane; Pakis still stops them at the reader line.
   assert.ok(atReader({ x: -8503, y: 370, z: 2293.7, yaw: 0, speed: 0, gang: null }));
+});
+
+test("Malang arrivals resume on the Pakis shoulder with space for a personal ride", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { MALANG_ARRIVAL } = await import("../src/game/airport/model.ts");
+  const { besideRoad } = await import("../src/game/bromo/offroad.ts");
+  const { setHeightData, walkingCheckpoint, canSummon } =
+    await import("../src/game/bromo/model.ts");
+  setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
+  const checkpoint = walkingCheckpoint(MALANG_ARRIVAL);
+  assert.ok(checkpoint);
+  assert.deepEqual(besideRoad(checkpoint), checkpoint);
+  assert.ok(canSummon(checkpoint[0], checkpoint[2], "car"));
+  assert.ok(Math.abs(checkpoint[1] - MALANG_ARRIVAL[1]) < 0.01);
+  assert.ok(checkpoint[0] < -8504 && checkpoint[0] > -8507);
 });

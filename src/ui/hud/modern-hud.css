@@ -1,0 +1,509 @@
+/* Keep all controls on the same HUD layer. Only the world shortcuts change layout. */
+.mmo-hud[data-modern] {
+  --hud-x: clamp(14px, 2.5vw, 28px);
+  --hud-left: max(var(--hud-x), env(safe-area-inset-left));
+  --hud-right: max(var(--hud-x), env(safe-area-inset-right));
+  --hud-top: max(clamp(12px, 3vh, 24px), env(safe-area-inset-top));
+  --hud-paper: #fbf4e9;
+  --hud-ink: #674633;
+  --hud-rim: 0 3px 7px #36251540;
+  --hud-label: 0 1px 2px #2d1d13, 0 0 4px #20160ed4;
+  --hud-panel: #45342e;
+  --hud-light: #fff9ed;
+  --hud-profile: 274px;
+  --hud-map: 94px;
+  --hud-task: 58px;
+  --hud-avatar: 60px;
+  --hud-size: 16px;
+  --hud-art: 48px;
+  --hud-slot: 78px;
+  --hud-center: 50%;
+  --hud-row: calc(var(--hud-top) + 56px);
+  --hud-left-row: calc(var(--hud-top) + var(--hud-avatar) + 24px);
+
+  .mmo-topbar {
+    inset: var(--hud-top) var(--hud-right) auto var(--hud-left);
+  }
+  .mmo-player-cluster,
+  .hud-weather-clock,
+  .walking-guidance {
+    color: var(--hud-light);
+    background: var(--hud-panel);
+    text-shadow: none;
+    border: 0;
+    box-shadow: var(--hud-rim);
+  }
+  .mmo-player-cluster {
+    padding: 0;
+    gap: 0;
+    border-radius: 36px 15px 15px 36px;
+  }
+  .mmo-topbar .mmo-player {
+    flex-basis: var(--hud-profile);
+    width: var(--hud-profile);
+  }
+  .mmo-player-frame {
+    min-height: 44px;
+    padding: 0 10px 0 0;
+    color: inherit;
+    gap: 8px;
+  }
+  .mmo-portrait {
+    width: var(--hud-avatar);
+    height: var(--hud-avatar);
+    box-shadow: 0 2px 5px #2d181946;
+    border-color: #fff1d4;
+  }
+  .mmo-level {
+    font-size: calc(var(--hud-size) - 3px);
+    line-height: 1.4;
+    min-width: 23px;
+    padding-inline: 4px;
+    border-radius: 12px;
+  }
+  .mmo-player-info {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(3.8em, 1fr);
+    column-gap: 8px;
+    font-size: var(--hud-size);
+    align-items: center;
+    row-gap: 4px;
+  }
+  .mmo-player-name {
+    font-size: var(--hud-size);
+    line-height: 1.3;
+  }
+  .mmo-xp-row {
+    margin: 0;
+    min-width: 0;
+    color: #ffdb8b;
+  }
+  .mmo-xp-label {
+    font-size: calc(var(--hud-size) - 4px);
+  }
+  .mmo-energy {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    font-size: calc(var(--hud-size) - 2px);
+    color: inherit;
+  }
+  .mmo-energy-value span {
+    color: #eddbcd;
+    font-size: 0.87em;
+  }
+  .mmo-energy-icon {
+    color: #ffdb8b;
+  }
+  .mmo-energy-track,
+  .mmo-xp {
+    height: calc(var(--hud-size) * 0.46);
+    min-width: 20px;
+    background: #231b1a;
+    box-shadow: 0 0 0 1px #826c5c;
+  }
+  .mmo-xp::-webkit-progress-bar {
+    background: transparent;
+  }
+  .mmo-xp::-webkit-progress-value {
+    background: linear-gradient(90deg, #f6a83e, #ffe296);
+  }
+  .mmo-xp::-moz-progress-bar {
+    background: #ffc565;
+  }
+
+  .mmo-player-cluster .mmo-utilitybar {
+    padding: 0 12px;
+    border-left: 1px solid #806658;
+  }
+  :is(.mmo-player-cluster, .drive-ui) .mmo-resource {
+    padding: 0;
+    background: none;
+    border: 0;
+    height: 1.15em;
+    min-width: 0;
+    gap: 4px;
+    box-shadow: none;
+    color: var(--hud-light);
+    font-size: var(--hud-size);
+    font-weight: 800;
+  }
+  .mmo-resource-art {
+    position: static;
+    transform: none;
+    width: 1.7em;
+    height: auto;
+  }
+  .mmo-resource-value {
+    color: inherit;
+    text-shadow: none;
+    font: inherit;
+  }
+  .hud-weather-clock {
+    display: flex;
+    align-items: center;
+    border-radius: 24px 14px 14px 24px;
+    padding: 0 12px 0 0;
+    height: calc(var(--hud-size) * 2.46);
+    margin-top: calc(22px - var(--hud-size) * 1.23);
+    font-size: var(--hud-size);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .mmo-map-controls[data-map-available] {
+    gap: 10px;
+  }
+  .hud-weather-clock .mmo-weather-icon {
+    width: calc(var(--hud-size) * 2.8);
+    height: auto;
+  }
+  .mmo-clock-shortcut {
+    display: flex;
+    align-items: center;
+    flex-direction: row-reverse;
+    pointer-events: auto;
+    min-width: 44px;
+    min-height: 44px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mmo-clock-date {
+    font-size: 0.88em;
+    font-weight: 700;
+    padding: 0 10px 0 5px;
+    margin-right: 10px;
+    border-right: 1px solid #806658;
+  }
+  .drive-ui .hud-weather-clock {
+    background: var(--hud-paper);
+    color: var(--hud-ink);
+    .mmo-weather-button {
+      color: #b26500;
+      &[data-weather="rain"],
+      &[data-weather="flood"] {
+        color: #087da8;
+      }
+      svg {
+        width: 1.35em;
+        height: 1.35em;
+      }
+    }
+  }
+  .drive-ui .mmo-resource {
+    color: #285965;
+  }
+  .drive-ui > .hud-weather-clock {
+    position: absolute;
+    top: var(--hud-top);
+    right: var(--hud-right);
+  }
+  .drive-ui > .mmo-utilitybar {
+    left: calc(var(--drive-left) + var(--drive-map-width) + 8px);
+    top: var(--hud-top);
+    right: auto;
+    background: var(--hud-paper);
+    border-radius: 12px;
+    box-shadow: var(--hud-rim);
+    padding: 8px 10px;
+  }
+  .vehicle-passenger {
+    top: calc(var(--hud-left-row) + var(--hud-art) + 24px);
+    left: var(--hud-left);
+    background: #285965;
+  }
+  .drive-actions {
+    top: var(--hud-row);
+    right: var(--hud-right);
+    --side-artwork-size: var(--hud-art);
+  }
+  .drive-actions > nav {
+    max-height: calc(
+      var(--world-height, 100dvh) - var(--hud-row) - 100% - var(--hud-bottom) - 12px
+    );
+  }
+
+  .mmo-side-menus .mmo-side-menu {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0;
+    width: max-content;
+    overflow: visible;
+    max-height: none;
+    --side-artwork-size: var(--hud-art);
+    --side-button-height: calc(var(--hud-art) + 19px);
+  }
+  &:has(.walking-minimap) {
+    --hud-row: calc(var(--hud-top) + var(--hud-map) + 10px);
+  }
+  &:has(.walking-guidance, .activity-quest-cards):not(:has(.drive-ui)) {
+    --hud-left-row: calc(var(--hud-top) + var(--hud-avatar) + var(--hud-task) + 20px);
+  }
+  &:has(.activity-quest-cards):has(.walking-guidance) {
+    --hud-row: calc(var(--hud-top) + max(94px, var(--hud-map) + 10px));
+    .walking-guidance {
+      top: 48px;
+      left: auto;
+      right: calc(var(--hud-map) + 10px);
+      width: auto;
+      height: 34px;
+      .walking-destination:has(span) strong,
+      .walking-destination span span {
+        display: none;
+      }
+      .walking-destination > span {
+        font-size: 1em;
+        color: inherit;
+      }
+    }
+  }
+  .mmo-side-menu-left {
+    top: var(--hud-left-row);
+    left: var(--hud-left);
+  }
+  .mmo-side-menu-right:not(.mmo-phone-only) {
+    top: var(--hud-row);
+    right: var(--hud-right);
+  }
+  :is(.mmo-side-menus, .drive-actions, .bromo-trip.hud-actions) .mmo-side-button {
+    flex: 0 0 var(--hud-slot);
+    width: var(--hud-slot);
+    height: calc(var(--hud-art) + 19px);
+    justify-content: flex-start;
+    padding: 0;
+    gap: 3px;
+  }
+  :is(.mmo-side-menus, .drive-actions, .bromo-trip.hud-actions) .mmo-side-button .mmo-side-label {
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    white-space: nowrap;
+    font-size: clamp(10px, 1.25vw, 12px);
+    line-height: 1.15;
+    text-shadow: var(--hud-label);
+    -webkit-text-stroke: 2px #3422175e;
+    paint-order: stroke fill;
+  }
+  .mmo-guide-hint,
+  .mmo-side-menus .phone-shortcut-hint {
+    top: calc(100% + 5px);
+    left: 0;
+    transform: none;
+    max-width: 142px;
+  }
+  .mmo-guide-hint::before,
+  .mmo-side-menus .phone-shortcut-hint::after {
+    display: none;
+  }
+}
+
+@media (max-height: 500px), (max-width: 1023px) {
+  .mmo-hud[data-modern] {
+    --hud-profile: 212px;
+    --hud-map: 68px;
+    --hud-task: 46px;
+    --hud-avatar: 46px;
+    --hud-size: 13px;
+    --hud-art: 35px;
+    --hud-slot: 64px;
+
+    --hud-left-row: calc(var(--hud-top) + 60px);
+    --hud-row: calc(var(--hud-top) + 49px);
+  }
+}
+@media (max-width: 780px) {
+  .mmo-hud[data-modern] .club-music-controls {
+    position: absolute;
+    top: calc(var(--hud-row) - var(--hud-top));
+    right: calc(3 * var(--hud-slot) + 10px);
+  }
+  .mmo-hud[data-modern]:has([data-side-action="daily-login"]) .club-music-controls {
+    right: calc(4 * var(--hud-slot) + 4px);
+    gap: 4px;
+  }
+  .mmo-hud[data-modern]:has(.mmo-map-controls[data-home]) {
+    --hud-row: calc(var(--hud-top) + 110px);
+    .mmo-map-controls {
+      display: grid;
+      grid-template-columns: repeat(4, min(10vw, 64px));
+      grid-template-rows: 44px auto;
+      row-gap: 6px;
+      > .home-game-shortcut {
+        width: 100%;
+      }
+      > .hud-weather-clock {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        justify-self: end;
+      }
+    }
+  }
+}
+@media (max-width: 700px), (max-height: 345px) {
+  .mmo-hud[data-modern] {
+    --hud-top: max(6px, env(safe-area-inset-top));
+    --hud-map: 58px;
+    --hud-art: 31px;
+    --hud-slot: 57px;
+    --hud-left-row: calc(var(--hud-top) + 56px);
+    --hud-row: calc(var(--hud-top) + 46px);
+    .mmo-player-info {
+      column-gap: 5px;
+      grid-template-columns: minmax(0, auto) minmax(3.5em, 1fr);
+    }
+    .mmo-map-controls[data-map-available] {
+      gap: 6px;
+    }
+    .mmo-clock-date {
+      padding-inline: 0 6px;
+      margin-right: 6px;
+    }
+    .mmo-player-cluster .mmo-utilitybar {
+      padding-inline: 7px;
+    }
+    .mmo-player-cluster .mmo-resource {
+      font-size: 12px;
+    }
+    .mmo-player-cluster .mmo-resource-art {
+      width: 17px;
+    }
+    .mmo-side-menu:has(> :nth-child(4)),
+    &:has([data-side-action="daily-login"]) .bromo-trip.hud-actions {
+      --hud-slot: 54px;
+    }
+  }
+}
+
+.mmo-minimap.walking-minimap {
+  position: relative;
+  flex: none;
+  width: var(--hud-map);
+  height: var(--hud-map);
+  overflow: visible;
+  border: 3px solid #fff0cf;
+  box-shadow: 0 0 0 2px #674d3e, var(--hud-rim);
+  pointer-events: auto;
+  cursor: pointer;
+  canvas,
+  svg {
+    position: absolute;
+    inset: 0;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  b {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    border: 1px solid #ffedc7;
+    width: 17px;
+    line-height: 15px;
+    background: var(--hud-panel);
+    color: var(--hud-light);
+    font-size: 10px;
+  }
+}
+.walking-guidance {
+  position: absolute;
+  top: calc(var(--hud-avatar) + 12px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  width: var(--hud-profile);
+  height: var(--hud-task);
+  padding-left: 12px;
+  border-radius: 14px;
+  font-size: var(--hud-size);
+}
+.walking-destination {
+  flex: 1;
+  min-width: 0;
+  strong {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  > span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: #ffdb8b;
+    white-space: nowrap;
+    font-size: 0.87em;
+    font-weight: 700;
+  }
+}
+.walking-stop {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* The same primary action as F. Keep a second slot clear when another interaction wins. */
+.mmo-hud[data-modern] .context-action[data-shopping],
+.bromo-meal {
+  --dish-size: var(--mobile-action-size);
+  position: absolute;
+  width: var(--dish-size);
+  height: var(--dish-size);
+  right: calc(
+    var(--mobile-jump-right) + var(--mobile-jump-size) / 2 + var(--mobile-action-orbit) -
+      var(--dish-size) / 2
+  );
+  top: calc(var(--mobile-control-center) - var(--dish-size) / 2);
+  transform: none;
+  z-index: 45;
+  pointer-events: auto;
+}
+.mmo-hud[data-modern][data-touch="false"] .bromo-meal {
+  --dish-size: 68px;
+  top: auto;
+  bottom: max(50px, calc(var(--game-edge-bottom, 8px) + 32px));
+  right: calc(var(--hud-right) + 20px);
+}
+.mmo-hud[data-modern] .context-action[data-shopping] .context-action-button,
+.bromo-meal {
+  display: grid;
+  place-items: center;
+  background: #ffcb69;
+  border: 2px solid #fff4cf;
+  box-shadow: 0 2px 4px #39281566;
+  border-radius: 50%;
+  color: #754520;
+  width: var(--dish-size);
+  height: var(--dish-size);
+  min-height: 44px;
+  padding: 0;
+  cursor: pointer;
+}
+.hud-action-caption {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: calc(100% + 7px);
+  gap: 6px;
+  white-space: nowrap;
+  border-radius: 14px;
+  padding: 3px 8px;
+  font-weight: 800;
+  font-size: clamp(11px, 1.25vw, 14px);
+  line-height: 1.2;
+  background: var(--hud-paper);
+  color: var(--hud-ink);
+  box-shadow: var(--hud-rim);
+}
+.mmo-hud[data-modern] .context-action[data-keyboard] .world-action-button {
+  margin: 0;
+  border-color: #fff;
+  &::after {
+    display: none;
+  }
+}
+.world-viewport:has(.mmo-touch-controls[data-modern]:not([data-driving="true"], [data-angling])) {
+  --mobile-joystick-rest-left: calc(var(--mobile-control-radius) + 24px);
+  --mobile-side-clearance: max(32px, calc(env(safe-area-inset-right) + 20px));
+}

@@ -13,7 +13,7 @@ const eyes: Partial<Record<RideModel, Eye>> = {
   scooter: [0.72, 0.22, 0.28],
   "sport-bike": [0.68, 0.22, 0.28],
   "cung-eclipse": [0.57, 0.225, 0.27],
-  "city-car": [0.76, 0.16, 0.21],
+  "city-car": [0.856, 0.16, 0.24],
   "family-mpv": [0.82, 0.12, 0.18],
   "luxury-van": [0.76, 0.124, 0.19],
   sedan: [0.86, 0.1, 0.18],

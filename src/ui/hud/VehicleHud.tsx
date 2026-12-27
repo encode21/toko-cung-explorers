@@ -197,7 +197,12 @@ function VehicleDriveControls({
         ? "NOS sedang mengisi ulang"
         : "NOS";
   const exitLabel = bike ? "Turun dari motor (F)" : "Buka pintu dan turun (F)";
-  const gauge = driver && <Speedometer rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1} />;
+  const gauge = driver && (
+    <Speedometer
+      compact={touch && car && inCabin}
+      rpmScale={vehicle.model === "cung-eclipse" ? 2 : 1}
+    />
+  );
 
   // Drivers use the keyboard on desktop. Passengers have the same photo and exit actions on both.
   if (!touch && driver) {
@@ -267,7 +272,7 @@ function VehicleDriveControls({
       aria-label="Kontrol kendaraan"
       data-hud-control
     >
-      {driver && mode === "wheel" && <CarWheel />}
+      {driver && mode === "wheel" && <CarWheel cabin={car && inCabin} />}
       {driver && mode === "buttons" && <SteeringButtons />}
       {gauge}
       {driver && (
@@ -410,7 +415,15 @@ const arc = (from: number, to: number, r: number) => {
 };
 
 /** Needle and reading follow ride telemetry without rendering React every frame. */
-export function Speedometer({ pilot, rpmScale = 1 }: { pilot?: Pilot; rpmScale?: number }) {
+export function Speedometer({
+  pilot,
+  rpmScale = 1,
+  compact = false,
+}: {
+  pilot?: Pilot;
+  rpmScale?: number;
+  compact?: boolean;
+}) {
   const needle = useRef<SVGGElement>(null);
   const value = useRef<SVGTextElement>(null);
   const gear = useRef<SVGTextElement>(null);
@@ -422,10 +435,14 @@ export function Speedometer({ pilot, rpmScale = 1 }: { pilot?: Pilot; rpmScale?:
       const target = Math.abs(pilot?.speed ?? rideTelemetry.speed) * 3.6;
       eased += ((pilot ? target / 20 : rideTelemetry.rpm * DIAL_MAX) - eased) * 0.25; // a little needle inertia
       const kmh = Math.round(target);
-      if (needle.current) needle.current.style.transform = `rotate(${angle(eased)}deg)`;
+      if (needle.current) {
+        needle.current.style.transform = compact
+          ? `scaleX(${Math.min(eased / DIAL_MAX, 1)})`
+          : `rotate(${angle(eased)}deg)`;
+      }
       if (kmh !== shown && value.current) {
         shown = kmh;
-        value.current.textContent = String(kmh).padStart(3, "0");
+        value.current.textContent = compact ? String(kmh) : String(kmh).padStart(3, "0");
       }
       const mode = pilot
         ? pilot.climb > 1
@@ -439,7 +456,49 @@ export function Speedometer({ pilot, rpmScale = 1 }: { pilot?: Pilot; rpmScale?:
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [pilot]);
+  }, [pilot, compact]);
+  if (compact) {
+    return (
+      <div className="vehicle-gauge cabin-readout">
+        <svg viewBox="0 0 112 46" role="img" aria-label="Kecepatan, gigi dan putaran mesin">
+          <rect x="1" y="1" width="110" height="44" rx="12" fill="#071725e8" stroke="#accad67a" />
+          <text
+            ref={value}
+            x="32"
+            y="28"
+            textAnchor="middle"
+            fontSize="24"
+            fontWeight="850"
+            fill="#fffef5"
+          >
+            000
+          </text>
+          <text x="58" y="28" fontSize="10" fontWeight="800" fill="#c6deed">
+            KM/J
+          </text>
+          <rect x="85" y="7" width="20" height="24" rx="6" fill="#204b55" />
+          <text
+            ref={gear}
+            x="95"
+            y="25"
+            textAnchor="middle"
+            fontSize="16"
+            fontWeight="850"
+            fill="#9affdf"
+          >
+            N
+          </text>
+          <path d="M10 37H102" stroke="#466070" strokeWidth="4" />
+          <path d="M86 37H102" stroke="#fa844c" strokeWidth="4" />
+          <g transform="translate(10 37)">
+            <g ref={needle}>
+              <path d="M0 0H92" stroke="#67ecd6" strokeWidth="4" />
+            </g>
+          </g>
+        </svg>
+      </div>
+    );
+  }
   return (
     <div className="vehicle-gauge">
       <svg

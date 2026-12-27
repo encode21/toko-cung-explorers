@@ -171,3 +171,104 @@
     width: calc(100% - var(--game-edge-left) - var(--game-edge-right));
   }
 }
+
+.hud-hotkeys {
+  position: absolute;
+  bottom: calc((var(--chat-control-size) - 44px) / 2);
+  left: calc(100% + 4px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #fff7e5;
+  pointer-events: auto;
+  cursor: pointer;
+  span {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 17px;
+    font-weight: 800;
+    background: #30241cb8;
+    box-shadow: inset 0 0 0 1px #fff1d54d;
+  }
+  &:hover span, &:focus-visible span { background: #63402b; }
+}
+
+.game-modal-backdrop:has(+ .game-hotkeys) { background: #16131b36; }
+.game-panel.game-hotkeys {
+  --key-accent: #ffda8a;
+  width: min(850px, calc(100% - var(--game-edge-left) - var(--game-edge-right)));
+  border: 0;
+  background: rgb(39 29 25 / 78%);
+  color: #fff8ea;
+  border-radius: 16px;
+  box-shadow: 0 6px 32px #24170f38;
+  .game-panel-header {
+    padding-block: 3px;
+    background: transparent;
+    border-bottom: 1px solid #ffe7c62e;
+    color: inherit;
+    h2 { color: inherit; font-size: clamp(17px, 2.4vw, 21px); }
+    button {
+      background: transparent;
+      border: 0;
+      color: inherit;
+      box-shadow: none;
+      cursor: pointer;
+    }
+  }
+  .game-panel-header-accessory button {
+    color: var(--key-accent);
+    font-size: 12px;
+    font-weight: 800;
+    min-height: 44px;
+  }
+}
+.hotkey-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(14px, 3vw, 34px);
+  h3 {
+    margin-bottom: 8px;
+    color: #ffda8a;
+    font-weight: 800;
+    font-size: 15px;
+  }
+  ul { display: grid; gap: 6px; }
+}
+.hotkey-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.28;
+  font-size: clamp(11px, 1.42vw, 14px);
+  font-weight: 600;
+  kbd {
+    flex: none;
+    min-width: 30px;
+    padding: 4px 7px;
+    border: 1px solid #ffebc857;
+    border-bottom-width: 2px;
+    border-radius: 8px;
+    background: #ffedd61a;
+    color: #fff3d6;
+    font: inherit;
+    font-weight: 800;
+    text-align: center;
+  }
+}
+@media (max-height: 440px) {
+  .game-hotkeys .game-scroll { padding: 8px 14px 10px; }
+  .hotkey-columns ul { gap: 4px; }
+  .hotkey-row kbd { padding-block: 2px; }
+}
+@media (max-height: 359px) {
+  .game-hotkeys .game-scroll { padding-block: 6px; }
+  .hotkey-columns h3 { margin-bottom: 4px; }
+  .hotkey-columns ul { gap: 2px; }
+  .hotkey-row { gap: 6px; }
+  .hotkey-row kbd { padding-block: 1px; }
+}

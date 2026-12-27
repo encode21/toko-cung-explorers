@@ -9,6 +9,8 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
+  Color,
+  type InstancedMesh,
   CanvasTexture,
   Mesh,
   MeshBasicMaterial,
@@ -28,10 +30,17 @@ import { blueprintGeometries } from "../assets/blueprint-geometry";
 import { carBlueprint, isSportBody, sculptedNose } from "../vehicles/blueprints";
 import type { VehicleKind } from "@/game/assets/vehicles";
 import { showroomCarGeometries } from "@/game/assets/showroom-car-geometry";
-import { sceneLighting } from "@/game/time/lighting";
+import { sceneLighting, rainLevel } from "@/game/time/lighting";
 import { renderedVehicleMotion, renderedVehicles } from "@/game/vehicles/runtime";
+import { wetness } from "../time/atmosphere";
+import { LOW_QUALITY } from "../engine/quality";
+import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
 
-const vehicles = new Map<Group, number>();
+const vehicles = new Map<
+  Group,
+  { x: number; back: number; height: number; rear: MeshStandardMaterial }
+>();
+const maxGlints = 24;
 const beamGeometry = new PlaneGeometry(1, 1);
 let beamMaterial: MeshBasicMaterial | undefined;
 
@@ -88,7 +97,7 @@ export function RoadBeams({
     beam.visible =
       sceneLighting.street > 0.01 &&
       beam.getWorldPosition(position).distanceToSquared(camera.position) < 45 * 45;
-    beam.material.opacity = 0.235 * sceneLighting.street ** 2;
+    beam.material.opacity = 0.235 * sceneLighting.street ** 2 * (1 + 0.36 * rainLevel.value);
   });
   if (hasMotorcycleBody(kind) || !x) return null;
   return (
@@ -169,11 +178,11 @@ export function VehicleLights({
       return;
     }
     const node = root.current!;
-    vehicles.set(node, bike ? 0 : x);
+    vehicles.set(node, { x: bike ? 0 : x, back: z + d.size[2] / 2, height: node.position.y, rear });
     return () => {
       vehicles.delete(node);
     };
-  }, [enabled, bike, x, front, rear]);
+  }, [enabled, bike, x, z, d.size, front, rear]);
   useFrame((_, dt) => {
     if (!enabled) return;
     front.emissiveIntensity = sceneLighting.street * 3;
@@ -344,6 +353,9 @@ export function VehicleLights({
 
 /** A fixed pool illuminates the road for the nearest vehicles; no per-car shadow maps. */
 export function VehicleLightPool() {
+  const glints = useRef<InstancedMesh>(null);
+  const plane = useMemo(() => new Object3D(), []);
+  const tint = useMemo(() => new Color(), []);
   const lights = useMemo(
     () =>
       Array.from({ length: 2 }, () => {
@@ -373,13 +385,47 @@ export function VehicleLightPool() {
       })
       .filter((v) => v.distance < 45 * 45)
       .sort((a, b) => a.distance - b.distance);
+    // Wet trails share a single draw and the same visibility and distance tests as the lamps.
+    const batch = glints.current;
+    if (batch) {
+      const strength = wetness.value * sceneLighting.street;
+      const limit = LOW_QUALITY || selectBudgetLow(useRenderBudget.getState()) ? 2 : maxGlints / 4;
+      let n = 0;
+      if (strength > 0.015)
+        for (let k = 0; k < limit && k < candidates.length; k++) {
+          const { node } = candidates[k]!;
+          const info = vehicles.get(node)!;
+          for (let i = info.x ? -1 : 0; i <= 1; i += 2) {
+            for (let end = -1; end <= 1; end += 2) {
+              const tail = end < 0;
+              plane.position.set(i * info.x, 0.068 - info.height, tail ? -info.back - 1.46 : 2.58);
+              plane.rotation.x = -Math.PI / 2;
+              plane.scale.set(tail ? 1.32 : 1.72, tail ? 3.42 : 5.4, 1);
+              plane.updateMatrix();
+              batch.setMatrixAt(n, plane.matrix.premultiply(node.matrixWorld));
+              tint
+                .set(tail ? "#ff3720" : "#ffefd0")
+                .multiplyScalar(strength * (tail ? 0.18 * info.rear.emissiveIntensity : 0.38));
+              batch.setColorAt(n++, tint);
+            }
+          }
+        }
+      batch.visible = n > 0;
+      batch.count = n;
+      if (n) {
+        batch.instanceMatrix.needsUpdate = true;
+        batch.instanceColor!.needsUpdate = true;
+      }
+    }
     const sources = candidates.flatMap(({ node }) => {
-      const x = vehicles.get(node)!;
+      const { x } = vehicles.get(node)!;
       return (x ? [-x, x] : [0]).map((offset) => ({ node, offset }));
     });
     lights.forEach((light, i) => {
       const source = sources[i];
-      light.intensity = source ? (source.offset ? 13 : 36) * sceneLighting.street : 0;
+      light.intensity = source
+        ? (source.offset ? 13 : 36) * sceneLighting.street * (1 + 0.25 * wetness.value)
+        : 0;
       if (!source) return;
       const { node: vehicle, offset } = source;
       vehicle.localToWorld(light.position.set(offset, 0, 0.085));
@@ -391,6 +437,31 @@ export function VehicleLightPool() {
   });
   return (
     <>
+      <instancedMesh
+        ref={glints}
+        name="WetVehicleLights"
+        args={[undefined, undefined, maxGlints]}
+        frustumCulled={false}
+        visible={false}
+      >
+        <planeGeometry />
+        <shaderMaterial
+          transparent
+          depthWrite={false}
+          blending={AdditiveBlending}
+          vertexShader={`varying vec2 at;varying vec3 tint;
+            void main(){
+              at=uv*2.-1.;tint=instanceColor;
+              gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+            }`}
+          fragmentShader={`varying vec2 at;varying vec3 tint;
+            void main(){
+              float grain=fract(52.982*fract(floor(at.y*35.)*.0671+floor(at.x*8.)*.00584));
+              float a=max(0.,1.-dot(at,at));
+              gl_FragColor=vec4(tint*a*a*(.42+.78*grain),1.);
+            }`}
+        />
+      </instancedMesh>
       {lights.map((light, i) => (
         <group key={i}>
           <primitive object={light} />

@@ -10,6 +10,7 @@ export function weatherSheltered() {
   const [x, , z] = useGame.getState().playerPos;
   const club = useClub.getState();
   return (
+    (x >= 3155 && x <= 3235 && Math.abs(z + 2990) < (x < 3193 ? 6 : 2.26)) ||
     siteAt(x, z)?.indoor ||
     isHomeRoom(x, z) ||
     ["retail", "cashier", "warehouse"].includes(audioZoneAt(x, z)) ||

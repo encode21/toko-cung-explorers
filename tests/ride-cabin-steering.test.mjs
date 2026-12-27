@@ -5,6 +5,7 @@ import { Group, MathUtils, PerspectiveCamera, Raycaster, Texture, Vector3 } from
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { CAR_ASSETS, ENGKEL_BAK, LITE_CAR_ASSETS } from "../src/game/assets/cars/car.ts";
+import { DISPLAYS, displaySurface } from "../src/game/assets/cars/cabin-displays.ts";
 import { createDriverHands } from "../src/game/assets/cars/driver-hands.ts";
 import { attachSteeringWheel, COLUMNS } from "../src/game/assets/cars/steering-wheel.ts";
 import { CabinCamera } from "../src/game/player/cabin-camera.ts";
@@ -76,6 +77,32 @@ for (const [model, column] of Object.entries(COLUMNS)) {
           file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
           "",
         );
+        // Check both LODs from the driver's actual seat, before the wheel is detached.
+        if (DISPLAYS[model]) {
+          scene.updateMatrixWorld(true);
+          const camera = new PerspectiveCamera(60, 844 / 390, 0.04, 600);
+          new CabinCamera().apply(camera, scene, model, 0, 0, 0, 1 / 60);
+          camera.updateMatrixWorld();
+          for (const panel of DISPLAYS[model].filter(Boolean)) {
+            const plane = displaySurface(panel);
+            const center = new Vector3().fromArray(panel);
+            const normal = new Vector3().fromBufferAttribute(plane.getAttribute("normal"), 0);
+            assert(normal.dot(camera.position.clone().sub(center)) > 0, "display faces the driver");
+            const screen = center.clone().project(camera);
+            assert(Math.abs(screen.x) < 1 && screen.y < 0 && screen.y > -1);
+            const ray = new Raycaster();
+            ray.setFromCamera(screen, camera);
+            const hit = ray
+              .intersectObject(scene)
+              .find((h) => h.object.visible && h.distance > 0.045);
+            const gap = hit.distance - center.distanceTo(camera.position);
+            assert(
+              gap > 0 && gap < 0.065,
+              "panel sits in front of its backing, below the windshield",
+            );
+            plane.dispose();
+          }
+        }
         const body = scene.clone();
         body.position.set(117, 12, 66);
         body.rotation.set(0.08, -1.3, 0.02);

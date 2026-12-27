@@ -94,3 +94,80 @@
     padding-top: 6px;
   }
 }
+
+.mmo-hud[data-modern] .activity-quest-cards {
+  top: calc(var(--hud-top) - 3px);
+  right: auto;
+  left: var(--hud-center);
+  transform: translateX(-50%);
+  width: min(270px, calc(100% - var(--hud-profile) - 300px));
+  min-width: 120px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  .activity-quest-pill { justify-self: center; }
+  &:has(> [aria-expanded="true"]) {
+    width: min(300px, 52vw);
+    z-index: 46;
+  }
+}
+.activity-quest-pill > span > strong {
+  display: none;
+}
+.mmo-hud[data-modern]:not(:has(.drive-ui)) .activity-quest-cards {
+  top: calc(var(--hud-top) + var(--hud-avatar) + 9px);
+  left: calc(var(--hud-left) - 3px);
+  transform: none;
+  width: calc(var(--hud-profile) + 6px);
+  @media (min-width: 700px) { min-width: 250px; }
+  max-height: calc(100% - var(--hud-top) - var(--hud-avatar) - 68px);
+  .activity-quest-pill {
+    width: 100%;
+    height: var(--hud-task);
+    padding-inline: 10px;
+    gap: 4px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--hud-panel);
+    color: var(--hud-light);
+    font-size: calc(var(--hud-size) - 1px);
+    text-align: left;
+    > span {
+      flex: 1;
+      line-height: 1.35;
+    }
+    strong {
+      display: block;
+      font-size: 0.87em;
+      color: #ffdb8b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    > svg:first-child {
+      display: block;
+      width: 1.4em;
+      height: 1.4em;
+      color: #ffdb8b;
+    }
+  }
+}
+.mmo-hud[data-modern]:has(.activity-quest-pill[aria-expanded="true"]) {
+  .hud-notifications .game-toast { visibility: hidden; }
+  @media (max-height: 500px) {
+    .walking-guidance { visibility: hidden; }
+    &:has(.context-action[data-keyboard]) .activity-quest-cards {
+      max-height: calc(100% - var(--hud-top) - max(15%, var(--game-edge-bottom, 8px) + 64px) - 68px);
+    }
+  }
+}
+.mmo-hud[data-modern]:has(.drive-ui):has(.drive-nav:not(:empty), .bromo-trip) .activity-quest-cards {
+  top: var(--hud-row);
+}
+@media (max-width: 720px) {
+  .mmo-hud[data-modern] .activity-quest-pill {
+    gap: 4px;
+    padding-inline: 6px;
+    font-size: 11px;
+    > svg:first-child { display: none; }
+    > small { padding-inline: 3px; }
+  }
+}

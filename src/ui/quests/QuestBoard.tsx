@@ -2,7 +2,6 @@ import { useMissionFocus } from "@/state/mission-focus";
 import { trackDaily } from "@/game/daily/store";
 import { useHud } from "@/state/hud-store";
 import { GameDialog } from "@/ui/game-ui/GamePrimitives";
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
 import { useDungeon } from "@/game/dungeon/store";
 import { DUNGEON_ENABLED } from "@/game/dungeon/availability";
 import { useEffect, useState } from "react";
@@ -98,12 +97,6 @@ export function QuestBoard({ compact = false }: { compact?: boolean }) {
           ) : (
             <p className="text-xs">Progression belum terhubung</p>
           )}
-          {snapshot && (
-            <span className="quest-journal-point">
-              <PointCoinIcon />
-              {snapshot.wallet.current_balance.toLocaleString("id-ID")}
-            </span>
-          )}
         </div>
       )}
       <nav aria-label="Filter quest" className="quest-journal-tabs">
@@ -155,23 +148,10 @@ export function QuestBoard({ compact = false }: { compact?: boolean }) {
                   : r.status === "CANCELLED"
                     ? "Dibatalkan"
                     : r.status}{" "}
-                · +{r.xp_awarded} XP · +{r.point_awarded} Point
+                · +{r.xp_awarded} XP
               </p>
             </div>
           ))}
-          <details className="quest-journal-ledger">
-            <summary>Detail Point dan riwayat saldo</summary>
-            <p>
-              Batas 10.000 Point per hari WIB, mengikuti ketersediaan reward. XP tetap dapat
-              diperoleh. Penukaran nantinya di Toko Cung App.
-            </p>
-            {snapshot.ledger.map((l) => (
-              <p key={l.id}>
-                {new Date(l.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB ·
-                +{l.amount} P · Saldo {l.balance_after} P
-              </p>
-            ))}
-          </details>
         </div>
       ) : (
         <div className="quest-journal-columns" data-detail={detail ? "open" : "list"}>
@@ -209,7 +189,7 @@ export function QuestBoard({ compact = false }: { compact?: boolean }) {
                       {isActive
                         ? "Sedang dilacak"
                         : q.available
-                          ? `${q.rewards.xp} XP${q.rewards.point ? ` · hingga ${q.rewards.point} Point` : ""}`
+                          ? `${q.rewards.xp} XP`
                           : q.reason || "Belum tersedia"}
                     </span>
                   </span>
@@ -242,12 +222,6 @@ export function QuestBoard({ compact = false }: { compact?: boolean }) {
                   <span className="quest-journal-reward">
                     <Star aria-hidden="true" />+{quest.rewards.xp} XP
                   </span>
-                  {quest.rewards.point > 0 && (
-                    <span className="quest-journal-reward quest-journal-reward-point">
-                      <PointCoinIcon />
-                      Hingga {quest.rewards.point} Point
-                    </span>
-                  )}
                 </div>
                 <h4 className="quest-journal-eyebrow">Tujuan perjalanan</h4>
                 <ol className="quest-journal-objectives">

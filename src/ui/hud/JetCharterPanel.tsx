@@ -1,18 +1,22 @@
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useEffect, useState } from "react";
 import { SkipForward } from "lucide-react";
-import { charterCommand, useCharter } from "@/game/airport/charter";
-import { FILM_SECONDS, jetFilm } from "@/game/airport/JetFilm";
-import { nearStairs } from "@/game/airport/model";
+import { charterCommand, useCharter, FILM_SECONDS, jetFilm } from "@/game/airport/charter";
+import { charterStops, nearCounter, inAirport } from "@/game/airport/model";
 import { useProfile } from "@/identity/profile-store";
 import { remoteStates } from "@/net/net-store";
 import { useNet } from "@/net/net-store";
 import { useGame } from "@/state/game-store";
-import { GameButton, GameModal } from "../game-ui/GamePanel";
+import { GameButton, GameModal, useGamePanelLock } from "../game-ui/GamePanel";
 import "./bromo.css";
 
 const money = (amount: number) => "Rp" + amount.toLocaleString("id-ID");
-const STATUS = { invited: "Menunggu", accepted: "Siap", landed: "Mendarat" } as const;
+const STATUS = {
+  invited: "Menunggu",
+  accepted: "Siap",
+  boarded: "Di kabin",
+  landed: "Mendarat",
+} as const;
 
 function Film() {
   const [t, setT] = useState(0);
@@ -43,54 +47,125 @@ function Film() {
   );
 }
 
-/** Soekarno-Hatta: hire the private jet, invite friends at the stairs, and fly to Bromo. */
+function Welcome() {
+  useGamePanelLock();
+  const { charter, busy, error } = useCharter();
+  if (!charter) return null;
+  const waiting = charter.seats.filter((s) => s.status !== "boarded").length;
+  const leaveBehind = waiting > 0 || error === "Tunggu teman masuk kabin.";
+  return (
+    <div className="bromo-hud jet-welcome game-light" data-panorama data-hud-control>
+      <div className="game-light-card">
+        <div aria-live="polite">
+          <strong>Pramugari · Cung Air</strong>
+          <p>Selamat datang di penerbangan ke Malang!</p>
+          {waiting > 0 && <p>Menunggu {waiting} teman masuk kabin.</p>}
+          {!charter.mine && <p>Menunggu pemesan berangkat.</p>}
+          {error && <p role="alert">{error}</p>}
+        </div>
+        <GameButton
+          className="game-button-soft"
+          disabled={busy}
+          onClick={() => void charterCommand("unboard")}
+        >
+          Kembali
+        </GameButton>
+        {charter.mine && (
+          <GameButton
+            disabled={busy}
+            onClick={() => void charterCommand("depart", { leaveBehind })}
+          >
+            {leaveBehind ? "Terbang tanpa menunggu" : "Terbang"}
+          </GameButton>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function JetCharterPanel() {
-  const { charter, fare, cash, savings, panel, busy, error, film } = useCharter();
+  const { charter, destinations, fare, cash, savings, panel, busy, error, film, cabin } =
+    useCharter();
   const me = useProfile((s) => s.profile?.id);
-  const near = useGame((s) => nearStairs(s.playerPos[0], s.playerPos[1], s.playerPos[2]));
+  const near = useGame((s) => nearCounter(s.playerPos[0], s.playerPos[1], s.playerPos[2]));
+  const airport = useGame((s) => inAirport(s.playerPos[0], s.playerPos[2]));
   const roster = useNet((s) => s.roster);
   const live = charter && !charter.flown ? charter : null;
   const mySeat = live?.seats.find((s) => s.id === me);
   const invited = !!live && !live.mine && mySeat?.status === "invited";
-  const poll = !film && (near || panel || !!live);
+  const poll = !film && airport;
   useEffect(() => {
     if (!poll) return;
     void charterCommand("read");
     const timer = setInterval(() => void charterCommand("read"), 2000);
     return () => clearInterval(timer);
   }, [poll]);
+  if (!airport) return null;
   if (film) return <Film />;
+  if (cabin) return <Welcome />;
   if (!panel && !invited) return null;
   const close = () => !busy && useCharter.setState({ panel: false });
   const taken = new Set(live?.seats.map((s) => s.id));
   const friends = roster.filter((p) => {
     const at = remoteStates.get(p.id);
-    return !!p.userId && !taken.has(p.userId) && !!at && nearStairs(at.x, at.y, at.z);
+    return !!p.userId && !taken.has(p.userId) && !!at && nearCounter(at.x, at.y, at.z);
   });
   return (
     <GameModal
-      className="game-light bromo-panel"
-      title="Jet Pribadi"
-      subtitle="Soekarno-Hatta ke Bromo • Maksimal 6 orang"
+      className="game-light bromo-panel jet-charter"
+      title={live ? charterStops[live.destination ?? "jemplang"] : "Jakarta (CGK) → Malang (MLG)"}
+      subtitle={
+        live?.paid ? "Tiket lunas · Garbarata A1" : "Check-in · Cung Air · Maksimal 6 orang"
+      }
       onClose={close}
     >
-      <div className="game-light-card bromo-total">
-        <strong>{money(fare)} per penerbangan</strong>
-        <span>
-          {cash === null ? "Tabungan" : "Kas usaha"} kamu {money(cash ?? savings)}
-        </span>
-      </div>
+      {live?.paid ? (
+        <div className="game-light-card bromo-total">
+          <strong>Soekarno-Hatta → Abdulrachman Saleh</strong>
+          <span>
+            Lewati pintu A1 di tengah konter. Ikuti panah lalu belok kiri di ujung garbarata.
+          </span>
+          <GameButton onClick={close}>Lanjut jalan ke A1</GameButton>
+          {!live.mine && (
+            <GameButton
+              className="game-button-soft"
+              disabled={busy}
+              onClick={() => void charterCommand("decline")}
+            >
+              Batal ikut
+            </GameButton>
+          )}
+        </div>
+      ) : live && !live.mine ? (
+        <div className="game-light-card bromo-total">
+          <strong>Gratis untuk penumpang</strong>
+        </div>
+      ) : (
+        <div className="game-light-card bromo-total">
+          <strong>{money(fare)} per rombongan</strong>
+          <span>
+            {cash === null ? "Tabungan" : "Kas usaha"} kamu {money(cash ?? savings)}
+          </span>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {!live ? (
         <>
-          <p>
-            Pemilik membayar penuh dari kas. Dekati tangga jet, lalu ajak teman yang berdiri di
-            dekatmu.
-          </p>
-          <GameButton disabled={busy || !near} onClick={() => void charterCommand("create")}>
-            Sewa jet pribadi
-          </GameButton>
-          {!near && <p>Dekati tangga jet dahulu.</p>}
+          <p>Soekarno-Hatta ke Abdulrachman Saleh. Pilih tempat turun sebelum mengajak teman.</p>
+          {!destinations.length && <p role="status">Menghubungkan ke bandara…</p>}
+          {destinations.map(
+            (stop) =>
+              charterStops[stop] && (
+                <GameButton
+                  key={stop}
+                  disabled={busy || !near}
+                  onClick={() => void charterCommand("create", { destination: stop })}
+                >
+                  {charterStops[stop]}
+                </GameButton>
+              ),
+          )}
+          {!near && <p>Dekati konter check-in.</p>}
         </>
       ) : (
         <>
@@ -104,12 +179,11 @@ export function JetCharterPanel() {
               <b>{STATUS[s.status]}</b>
             </div>
           ))}
-          {live.mine ? (
+          {live.paid ? null : live.mine ? (
             <>
-              {live.seats.length < 5 && (
+              {live.seats.length < 5 && friends.length > 0 && (
                 <>
-                  <h3>Ajak teman di tangga</h3>
-                  {!friends.length && <p>Belum ada teman lain di dekat tangga.</p>}
+                  <h3>Ajak teman di konter</h3>
                   {friends.map((p) => (
                     <GameButton
                       disabled={busy}
@@ -121,21 +195,30 @@ export function JetCharterPanel() {
                   ))}
                 </>
               )}
-              <p>Hanya teman yang sudah setuju yang ikut. Semua harus berdiri dekat tangga.</p>
-              <GameButton
-                disabled={busy || !near}
-                aria-label={`Terbang · ${money(fare)}`}
-                onClick={() => void charterCommand("depart")}
-              >
-                <PurchaseAmount amount={fare} />
-              </GameButton>
-              <GameButton disabled={busy} onClick={() => void charterCommand("cancel")}>
-                Batalkan rombongan
-              </GameButton>
+              <p>
+                Bayar sekali untuk semua yang sudah setuju di konter. Setelah itu, jalan ke
+                garbarata A1.
+              </p>
+              <div className="jet-actions">
+                <GameButton
+                  disabled={busy || !near}
+                  aria-label={`Bayar tiket · ${money(fare)}`}
+                  onClick={() => void charterCommand("checkin")}
+                >
+                  Bayar tiket <PurchaseAmount amount={fare} />
+                </GameButton>
+                <GameButton
+                  className="game-button-soft"
+                  disabled={busy}
+                  onClick={() => void charterCommand("cancel")}
+                >
+                  Batalkan
+                </GameButton>
+              </div>
             </>
           ) : mySeat?.status === "invited" ? (
             <>
-              <p>Pemilik jet mengajakmu ke Bromo. Kamu tidak perlu membayar.</p>
+              <p>Tunggu di konter sampai pemesan membayar tiket.</p>
               <GameButton disabled={busy || !near} onClick={() => void charterCommand("accept")}>
                 Ikut
               </GameButton>
@@ -145,7 +228,7 @@ export function JetCharterPanel() {
             </>
           ) : (
             <>
-              <p>Menunggu pemilik menerbangkan jet. Tetap dekat tangga.</p>
+              <p>Tunggu pembayaran di konter, lalu ikuti panah ke garbarata A1.</p>
               <GameButton disabled={busy} onClick={() => void charterCommand("decline")}>
                 Batal ikut
               </GameButton>

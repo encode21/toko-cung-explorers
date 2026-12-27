@@ -39,6 +39,13 @@
   display: none;
 }
 
+.mmo-hud[data-modern] .vehicle-invitation {
+  top: calc(var(--hud-row) + var(--hud-art) + 24px);
+}
+.mmo-hud[data-modern] .vehicle-invite-rider {
+  right: var(--hud-right);
+}
+
 .vehicle-invitation strong {
   display: block;
   min-width: 0;

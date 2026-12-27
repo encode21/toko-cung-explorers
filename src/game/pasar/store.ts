@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { takeEnergy } from "@/game/energy/store";
+import { takeEnergy, useEnergy } from "@/game/energy/store";
 import { createId } from "@/lib/id";
 import { connectionId, useChannels } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
@@ -8,7 +8,7 @@ import { setLocalSocialAnim } from "@/game/social/social-actions";
 import { useGame } from "@/state/game-store";
 import { useWarung } from "@/game/warung/store";
 import { loadJobs } from "@/game/easyjobs/store";
-import { eatToast, kioskById, type KioskId, type MenuItem } from "./model";
+import { kioskById, type KioskId, type MenuItem } from "./model";
 
 interface PasarState {
   /** Kiosk whose shop sheet is open. */
@@ -49,14 +49,15 @@ export async function buyFood(kioskId: KioskId, item: MenuItem, qty = 1) {
       qty,
       ...tradeConnection(),
     });
+    const before = useEnergy.getState();
     takeEnergy(r);
+    const after = useEnergy.getState();
     const { cash } = r.kas;
     if (cash != null)
       useWarung.setState((w) =>
         w.data?.warung ? { data: { ...w.data, warung: { ...w.data.warung, cash } } } : w,
       );
     setLocalSocialAnim("Drink", 2400);
-    useGame.getState().setToast(eatToast(item, qty));
     usePasar.setState({
       bark: {
         kiosk: kioskId,
@@ -65,8 +66,16 @@ export async function buyFood(kioskId: KioskId, item: MenuItem, qty = 1) {
       },
     });
     void loadJobs();
+    return {
+      item,
+      energy:
+        before.enabled && after.enabled
+          ? Math.max(0, Math.round(after.value - before.value))
+          : null,
+    };
   } catch (e) {
     useGame.getState().setToast(e instanceof Error ? e.message : "Gagal, coba lagi.");
+    return;
   } finally {
     usePasar.setState({ busy: false });
   }

@@ -226,7 +226,7 @@ export function GameCanvas() {
     ? MANDALIKA_VIEW
     : bromo
       ? { far: 28500, fogNear: 1000, fogFar: 21200 }
-      : outdoorViewDistance(mountain || (city && highView), low);
+      : outdoorViewDistance(airport || mountain || (city && highView), low);
   const dungeon = place?.art === "misi";
 
   return (
@@ -252,7 +252,7 @@ export function GameCanvas() {
         {place && !dungeon && !club && (
           // Keep the world clock running while the hall uses its own fixed floodlights.
           <group visible={!hall}>
-            <SceneEnvironment outdoor={outdoors} />
+            <SceneEnvironment outdoor={outdoors} view={view} area={place.art} />
           </group>
         )}
         {outdoors && (

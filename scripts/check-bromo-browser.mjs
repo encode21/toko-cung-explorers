@@ -13,14 +13,18 @@ async function checkLandmark(page) {
     const box = place.getBoundingClientRect();
     const profile = document.querySelector(".mmo-player-cluster").getBoundingClientRect();
     const menu = document.querySelector(".bromo-trip > button").getBoundingClientRect();
+    const shortcuts = document.querySelector(".mmo-side-menu-right").getBoundingClientRect();
+    const clock = document.querySelector(".hud-weather-clock").getBoundingClientRect();
     return (
-      Math.abs(box.left + box.width / 2 - innerWidth / 2) <= 1 &&
       box.left > profile.right &&
-      box.right < menu.left &&
+      box.right < clock.left &&
+      box.bottom <= menu.top &&
+      Math.abs(menu.top - shortcuts.top) <= 1 &&
+      Math.abs(menu.right - shortcuts.left) <= 1 &&
       place.scrollHeight <= place.clientHeight
     );
   });
-  assert.ok(fits, "Centre the landmark between the balance and Menu");
+  assert.ok(fits, "Centre the landmark above Menu and align Menu with the right shortcuts");
 }
 
 export async function checkTrip(context, port, output) {
@@ -113,7 +117,8 @@ export async function checkTrip(context, port, output) {
         const box = bar.getBoundingClientRect();
         const left = document.querySelector(".mmo-player-cluster").getBoundingClientRect();
         const right = document.querySelector(".mmo-utilities").getBoundingClientRect();
-        return box.bottom <= 60 && box.left > left.right && box.right < right.left;
+        const clear = (r) => box.top >= r.bottom || box.right <= r.left || box.left >= r.right;
+        return box.bottom <= innerHeight / 2 && clear(left) && clear(right);
       });
       await p.screenshot({ path: output + "/" + name + ".png" });
       assert.ok(fits, "Trip controls must fit between profile and map: " + name);
@@ -129,12 +134,12 @@ export async function checkTrip(context, port, output) {
         const { width, height } = p.viewportSize();
         assert.ok(box.x > 0 && box.x + box.width < width && box.y + box.height < height);
         if (name === "hud-puncak") {
-          assert.equal(await menu.getByRole("button").count(), 5);
-          await menu.getByRole("button", { name: /Minum kopi/ }).click({ trial: true });
+          assert.equal(await menu.getByRole("button").count(), 4);
         }
         await p.screenshot({ path: output + "/" + name + "-menu.png" });
         await p.keyboard.press("Escape");
         await menu.waitFor({ state: "hidden" });
+        if (name === "hud-puncak") await p.locator(".bromo-meal").click({ trial: true });
       } else {
         await p.getByRole("button", { name: "Pulang ke Jakarta" }).click({ trial: true });
       }
@@ -333,6 +338,13 @@ export async function checkTrip(context, port, output) {
             await input.send("Emulation.setTouchEmulationEnabled", { enabled: touch });
             await rider.setViewportSize({ width, height });
             await rider.locator(`.mmo-hud[data-touch="${touch}"]`).waitFor();
+            await rider.waitForFunction(() => {
+              const viewport = document.querySelector(".world-viewport").getBoundingClientRect();
+              return (
+                Math.abs(viewport.width - innerWidth) < 1 &&
+                Math.abs(viewport.height - innerHeight) < 1
+              );
+            });
             await checkBar(rider, "penumpang-" + width);
             if (touch) {
               await rider
@@ -530,8 +542,8 @@ export async function checkTrip(context, port, output) {
         await checkBar(page, "hud-kecil");
         await page.setViewportSize({ width: 844, height: 390 });
       }
-      await openTripMenu(page);
       await page.getByRole("button", { name: /Minum kopi/ }).waitFor();
+      await openTripMenu(page);
       await page.getByRole("button", { name: "Sewa jip", exact: true }).click();
       await page.getByRole("radio", { name: /Hitam/ }).waitFor();
       assert.equal(await page.getByRole("radio").count(), 6);
@@ -547,7 +559,7 @@ export async function checkTrip(context, port, output) {
       await rider.getByRole("spinbutton").fill("50000");
       await rider.getByRole("button", { name: /Setuju ikut/ }).click();
       await page.getByRole("button", { name: /Konfirmasi.*100.000/ }).waitFor();
-      await page.getByText("Rp190.000", { exact: true }).waitFor();
+      await page.locator(".bromo-dialog").getByText("Rp190.000", { exact: true }).waitFor();
       await page.screenshot({ path: output + "/patungan.png" });
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.waitForFunction(() => window.innerWidth === 1024 && window.innerHeight === 768);
@@ -704,8 +716,9 @@ export async function checkTrip(context, port, output) {
         await page.evaluate(() => window.obbyQA.place(-5610, 1260.83, -9650));
         const menu = await openTripMenu(page);
         await page.getByRole("button", { name: "Lihat panorama" }).waitFor();
-        await page.getByRole("button", { name: "Perbesar peta" }).click();
+        await page.locator('[data-side-action="phone"]').click();
         await menu.waitFor({ state: "hidden" });
+        await page.locator('[data-phone-app="map"]').click();
         await page.getByRole("button", { name: "Buka legenda peta", exact: true }).click();
         await page.locator(".bromo-map-home").click();
         await page.getByRole("button", { name: "Ke Pos Jemplang" }).click();

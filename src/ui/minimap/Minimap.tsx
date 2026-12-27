@@ -4,6 +4,8 @@ import { useBromoTrip } from "@/game/bromo/trip";
 import { inBromo, landmarks, routes } from "@/game/bromo/model";
 import { useMobility } from "@/game/mobility/store";
 import { pursuingCar } from "@/game/traffic/police";
+import { inAirport } from "@/game/airport/model";
+import { drawAirport } from "./airport-layout";
 import { drawRoute } from "./draw-route";
 import { drawJakartaMap } from "./jakarta-map";
 import { FISHING_DECKS } from "@/game/fishing/pier-layout";
@@ -307,7 +309,14 @@ function CityMinimap({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const bromo = inBromo(cx, cz);
       const mandalika = inMandalika(cx, cz);
-      if (mandalika) {
+      const airport = inAirport(cx, cz);
+      if (airport) {
+        ctx.save();
+        ctx.translate(X(0), Y(0));
+        ctx.scale(k, k);
+        drawAirport(ctx);
+        ctx.restore();
+      } else if (mandalika) {
         ctx.fillStyle = MAP.water;
         ctx.fillRect(0, 0, size, height);
         ctx.fillStyle = "#a5c77c";
@@ -580,7 +589,7 @@ function CityMinimap({
           ctx.fillRect(X(p.c[0]) - 3 * k, Y(p.c[1]) - 3 * k, 6 * k, 6 * k);
         }
       }
-      if (!mandalika && !bromo && !venue && !mountain && (navigation || terrainOnly))
+      if (!airport && !mandalika && !bromo && !venue && !mountain && (navigation || terrainOnly))
         drawRoute(ctx, X, Y);
       const patrol = (navigation || terrainOnly) && pursuingCar();
       if (patrol && !venue && !mountain) {

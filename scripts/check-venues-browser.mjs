@@ -54,44 +54,59 @@ try {
   });
   await page.goto(server.resolvedUrls.local[0] + "?weather=storm");
   const touchSession = await page.context().newCDPSession(page);
-  async function swipeLeft(box) {
-    const touch = (type, x) =>
+  async function swipe(box, vertical = false) {
+    const touch = (type, distance) =>
       touchSession.send("Input.dispatchTouchEvent", {
         type,
-        touchPoints: type === "touchEnd" ? [] : [{ x, y: box.y + 24 }],
+        touchPoints:
+          type === "touchEnd"
+            ? []
+            : [
+                {
+                  x: box.x + (vertical ? 36 : distance),
+                  y: box.y + (vertical ? distance : 24),
+                },
+              ],
       });
-    const start = box.x + box.width - 18;
-    await touch("touchStart", start);
+    const size = vertical ? box.height : box.width;
+    await touch("touchStart", size - 18);
     for (let j = 1; j <= 6; j++) {
-      await touch("touchMove", start - ((box.width - 36) * j) / 6);
+      await touch("touchMove", size - 18 - ((size - 36) * j) / 6);
     }
     await touch("touchEnd");
   }
   const list = page.locator(".garasi-vehicles");
   await list.waitFor({ timeout: 25000 });
-  for (const width of [1792, 844]) {
-    if (width === 844) await page.setViewportSize({ width, height: 390 });
-    await list.evaluate((el) => (el.scrollLeft = 0));
+  const search = page.getByRole("searchbox", { name: "Cari kendaraan" });
+  for (const [width, height] of [
+    [1792, 880],
+    [1040, 460],
+    [568, 320],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await list.evaluate((el) => (el.scrollTop = 0));
     const selected = list.locator('[aria-pressed="true"]');
     const before = await selected.getAttribute("aria-label");
     const box = await list.boundingBox();
-    assert(box.x + box.width < width - 40);
+    assert(await list.evaluate((el) => el.scrollWidth === el.clientWidth));
     assert(await page.locator(".garasi-panel").evaluate((el) => el.scrollWidth === el.clientWidth));
-    if (width === 1792) {
+    assert(await list.evaluate((el) => el.children[2].offsetTop === el.children[0].offsetTop));
+    if (width === 1040) {
       await list.hover();
       await page.mouse.wheel(0, 2000);
-    } else {
+    } else if (width <= 844) {
       for (let n = 0; n < 12; n++) {
-        await swipeLeft(box);
-        await page.waitForTimeout(90);
-        if (await list.evaluate((el) => el.scrollLeft + el.clientWidth >= el.scrollWidth - 2))
+        await swipe(box, true);
+        await page.waitForTimeout(100);
+        if (await list.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 2))
           break;
       }
     }
     await page.waitForFunction(
       () => {
         const el = document.querySelector(".garasi-vehicles");
-        return el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+        return el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
       },
       null,
       { timeout: 4000 },
@@ -104,7 +119,28 @@ try {
     await page.getByRole("button", { name: "Mobil 16", exact: true }).click();
     assert.equal(await page.locator(".garasi-detail h3").textContent(), "Mobil 16");
     const spider = list.getByRole("button", { name: "Mak Lari Spider", exact: true });
+    const tiers = page.getByRole("combobox", { name: "Filter tier" });
+    await tiers.selectOption("Hypercar");
+    assert.equal(await list.getByRole("button").count(), 1);
+    assert.equal(await spider.locator(".garasi-vehicle-tier").textContent(), "Hypercar");
+    assert.equal(await page.locator(".garasi-detail h3").textContent(), "Mak Lari Spider");
+    await tiers.selectOption("Mobil biasa");
+    assert.equal(await list.getByRole("button").count(), 16);
+    assert.equal(await spider.count(), 0);
+    await tiers.selectOption("");
+    await page.getByRole("button", { name: "Cari kendaraan" }).click();
+    await search.fill("tidak ada");
+    await list.getByText("Kendaraan tidak ditemukan.").waitFor();
+    await search.fill("  sPiDeR  ");
+    assert.equal(await list.getByRole("button").count(), 1);
     await spider.click();
+    await page.getByRole("button", { name: "Hapus pencarian" }).click();
+    await page.waitForFunction(() => {
+      const grid = document.querySelector(".garasi-vehicles");
+      const current = grid.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+      const bounds = grid.getBoundingClientRect();
+      return current.top >= bounds.top - 1 && current.bottom <= bounds.bottom + 1;
+    });
     assert.equal(await page.locator(".garasi-detail h3").textContent(), "Mak Lari Spider");
     const label = spider.locator(".garasi-vehicle-name");
     assert(await label.evaluate((el) => el.scrollWidth <= el.clientWidth));
@@ -114,7 +150,10 @@ try {
       "/assets/vehicles/showroom/mclaren-spider.webp",
     );
     await thumbnail.evaluate((img) => img.decode());
-    assert((await thumbnail.boundingBox()).height >= 46);
+    const artBox = await thumbnail.boundingBox();
+    const nameBox = await label.boundingBox();
+    assert(artBox.height >= 46 && artBox.height <= 50);
+    assert(artBox.y + artBox.height <= nameBox.y, "garage thumbnails stay above vehicle names");
     console.log("PASS garage", width);
   }
   const notice = page.locator(".spending-notice");
@@ -726,7 +765,7 @@ try {
     const edge = await page.locator(".workshop-track").boundingBox();
     assert(Math.abs(start.x - edge.x) <= 1, "Bawaan starts at the left edge");
     assert.equal(await page.locator(".workshop-screen .vehicle-collection-close").count(), 0);
-    if (index) await swipeLeft({ ...box, width: box.width - 55 });
+    if (index) await swipe({ ...box, width: box.width - 55 });
     else {
       await page.mouse.move(box.x + 150, box.y + 24);
       await page.mouse.down();

@@ -49,6 +49,7 @@ import { BEACH_BOUNDS, coastDistance } from "../swimming/model";
 import { pavingMaterial, SIDEWALK_COLOR } from "./PavingMaterial";
 import { ASPHALT_Y } from "./semanggi-mesh";
 import { Semanggi } from "./SemanggiScene";
+import { NearbyPassers, type Passer } from "../npc/Passers";
 import { JakartaBuildings } from "./JakartaBuildings";
 import { StreetLamps } from "./RoadsideProps";
 import { streetLamp, type Lamp } from "./roadside";
@@ -276,7 +277,28 @@ function roadParts() {
               });
             }
           } else if (len > 1) {
-            const center = along(start + len / 2, stripe(start + 0.5));
+            const edge = stripe(start + 0.5);
+            const center = along(start + len / 2, edge);
+            if (r.id === "sudirman" || r.id === "thamrin") {
+              // Keep the cycle strip on the same uninterrupted runs as the edge paint.
+              const lane = along(start + len / 2, edge - side * 0.51);
+              const line = along(start + len / 2, edge - side * 1.02);
+              marks.push(
+                { p: [lane.x, ASPHALT_Y + 0.005, lane.z], s: sized(len, 0.92), color: "#278867" },
+                { p: [line.x, ASPHALT_Y + 0.006, line.z], s: sized(len, 0.095), color: "#edeadf" },
+              );
+              for (let t = start + 6; t < start + len - 2; t += 23) {
+                for (const sign of [-1, 1]) {
+                  const tip = along(t, edge - side * 0.51 + sign * 0.13);
+                  marks.push({
+                    p: [tip.x, ASPHALT_Y + 0.009, tip.z],
+                    s: sized(0.64, 0.11),
+                    ry: -side * sign * 0.47,
+                    color: "#f6f4e5",
+                  });
+                }
+              }
+            }
             marks.push({
               p: [center.x, ASPHALT_Y + 0.006, center.z],
               s: sized(len, 0.105),
@@ -346,6 +368,78 @@ function roadParts() {
   return { asphalt, walks, curbs, marks, median: median.concat(busDividers), busDividers, shrubs };
 }
 
+// Clear segments of the west pavements, between tree pits and streetlights.
+// Stop short of each intersection, LRT entrance and pedestrian bridge.
+const commuters: Passer[] = [
+  [-171.15, -301],
+  [-171.15, -689],
+  [-173.95, -727],
+  [-173.95, -765],
+  [-173.95, -812],
+  [-173.95, -923],
+  [-173.95, -959],
+  [370.05, -520],
+  [370.05, -603],
+  [370.05, -658],
+  [370.05, -734],
+  [370.05, -772],
+  [370.05, -902],
+  [370.05, -954],
+  [-171.15, -1060],
+  [-171.15, -1150],
+  [-171.15, -1200],
+].map(([x, z], i) => ({
+  id: "commuter-" + i,
+  avatar: ["npc-hijab-b", "npc-pedestrian-2", "npc-shopper-3", "npc-pedestrian-1"][i % 4]!,
+  from: [x!, z! - 9],
+  to: [x!, z! + 9],
+  offset: i * 5.7,
+  speed: 1.5 + (i % 3) * 0.23,
+  pause: 3.4 + (i % 3) * 0.45,
+  yaw: Math.PI / 2,
+  routine: i % 3 === 0 ? "exercise" : "commute",
+}));
+
+// Shop windows face south. Use the clear strip between the ledge and the kerb.
+for (const [id, x, z, routine] of [
+  ["tebet", 531, -493.2, "shop"],
+  ["gatot", 566, -493.2, "delivery"],
+  ["mampang", 184, -336, "shop"],
+  ["semanggi", -247, -654.5, "delivery"],
+  ["kuningan", 283, -810.5, "commute"],
+  ["scbd", 52, -404.5, "commute"],
+  ["benhil", -459, -900.55, "delivery"],
+  ["tebet-utara", 560, -706.55, "shop"],
+  ["monas", -30, -1121.55, "commute"],
+  ["menteng", 189, -1234.55, "shop"],
+  ["blok-m", -316, -57.55, "delivery"],
+  ["bangka", 170, 151.45, "shop"],
+  ["cawang", 490, -226.55, "commute"],
+  ["kemang", 141, 332, "shop"],
+  ["kemang-barat", -282, 227.45, "delivery"],
+  ["kemang-timur", 317, 427.45, "commute"],
+  ["kemang-selatan", 271, 532, "shop"],
+] as const) {
+  commuters.push({
+    id: "frontage-" + id,
+    avatar:
+      routine === "delivery"
+        ? "npc-courier"
+        : routine === "shop"
+          ? ["npc-hijab-a", "npc-shopper-3", "npc-shopper-2"][Math.abs(x) % 3]!
+          : x % 2
+            ? "npc-shopper-1"
+            : "npc-pedestrian-1",
+    from: [x - 5, z],
+    to: [x + 5, z],
+    yaw: Math.PI,
+    speed: 1.28 + Math.abs(x % 4) * 0.11,
+    offset: Math.abs(x % 13),
+    pause: 4 + Math.abs(x % 3) * 0.35,
+    routine,
+  });
+}
+
 /** Street lamps and trees along the outer sidewalk edge, every 30 m. */
 function streetParts() {
   const lamps: Lamp[] = [];
@@ -383,14 +477,39 @@ function streetParts() {
             s: [dx ? 2.16 : 0.1, 0.095, dz ? 2.16 : 0.1],
             color: "#586370",
           });
+          const kuningan = r.id === "rasuna" || r.id === "lingkar-kuningan";
+          const boulevard = r.id === "sudirman" || r.id === "thamrin";
+          if (boulevard || kuningan || r.id === "scbd") {
+            const banner = kuningan ? "#108577" : boulevard ? "#b92a36" : "#26335d";
+            for (const [height, h, color] of [
+              [5.55, 2.1, banner],
+              [4.26, 0.48, "#fff3d5"],
+              [4.79, 0.09, "#efb442"],
+            ] as const) {
+              parts.push({
+                p: [p.x + dx * 0.52, height, p.z + dz * 0.52],
+                s: [dx ? 0.88 : 0.06, h, dz ? 0.88 : 0.06],
+                color,
+              });
+            }
+          }
           parts.push({
             p: [p.x + 2.2 * dx, 7.88, p.z + 2.2 * dz],
             s: [dx ? 0.96 : 0.43, 0.13, dz ? 0.96 : 0.43],
             color: "#c5ced1",
           });
-          lamps.push(streetLamp(p.x, 0, p.z, parts));
+          const lamp = streetLamp(p.x, 0, p.z, parts);
+          if (boulevard || kuningan)
+            lamp.pool = {
+              size: kuningan ? 17 : 16,
+              slope: [0, 0],
+              tint: kuningan ? "#cafffa" : "#fff0db",
+            };
+          lamps.push(lamp);
         } else {
-          const size = (r.kind ? 0.82 : 1.28) + 0.18 * Math.sin(i + k * 7 + side);
+          const size =
+            (r.id === "rasuna" || r.id === "lingkar-kuningan" ? 1.54 : r.kind ? 0.82 : 1.28) +
+            0.18 * Math.sin(i + k * 7 + side);
           if (!r.kind) {
             poles.push({ p: [p.x, SIDEWALK_Y, p.z], s: [1.22, 0.045, 1.22], color: "#504331" });
             for (const sign of [-1, 1]) {
@@ -526,6 +645,9 @@ export function Jakarta() {
       <StreetLamps lamps={street.lamps} />
       <BoulevardTrees items={street.trees} snow />
       <JakartaBuildings />
+      <group position-y={SIDEWALK_Y}>
+        <NearbyPassers routes={commuters} scenery />
+      </group>
       <RangeCull {...PANCORAN} range={310}>
         <OptionalModel url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
       </RangeCull>

@@ -1,9 +1,11 @@
 /** @jsxImportSource @/game/jsx */
+import { doorSide, paintLobby, paintSign, paintWindow } from "./shop-windows";
 import { Shrubs } from "./BoulevardTrees";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import { useOwnedInstancedMesh } from "../engine/use-owned-instanced-mesh";
+import { quietHours } from "../time/atmosphere";
 import { artificialLightLevels } from "../time/model";
 import { useSceneTime } from "../time/scene-time";
 import { JAKARTA_BLOCKS, JAKARTA_ROAD_RECTS } from "./jakarta";
@@ -18,7 +20,8 @@ const lit = { value: 0 };
 const facade = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.15 });
 facade.onBeforeCompile = (shader) => {
   shader.uniforms["nightLit"] = lit;
-  const varyings = "varying vec4 vBuilding; varying vec2 vBays;";
+  shader.uniforms["quietHours"] = quietHours;
+  const varyings = "varying vec3 vAccent; varying vec4 vBuilding; varying vec2 vBays;";
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", `#include <common>\n${varyings}`)
     .replace(
@@ -26,6 +29,12 @@ facade.onBeforeCompile = (shader) => {
       `#include <begin_vertex>
       vec3 dims = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
       float seed = fract(dot(instanceMatrix[3].xz, vec2(.231,.159)));
+      vec2 pos=instanceMatrix[3].xz;
+      bool kuningan=pos.x>=69. && pos.x<=491. && pos.y>=-1000. && pos.y< -480.;
+      bool scbd=pos.x>=-160. && pos.x<=164. && pos.y>=-480. && pos.y< -310.;
+      vAccent=kuningan ? vec3(.10,.83,.68) : scbd ? vec3(.55,.39,1.) :
+        abs(pos.x+160.)<130. && pos.y< -480. ? vec3(.32,.69,1.) : vec3(.93,.56,.24);
+      vAccent=mix(vAccent, vec3(.92,.61,.32), .52*smoothstep(.45,.86,seed));
       float lobby = dims.y > 30. ? 4.5 : 3.5;
       float span = abs(normal.x) > .5 ? dims.z : dims.x;
       float above = (position.y + .5) * dims.y - lobby;
@@ -34,11 +43,14 @@ facade.onBeforeCompile = (shader) => {
       vBuilding = vec4(above, seed, dims.y, abs(normal.y) > .5 ? 0. : min(dims.x, dims.z));`,
     );
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\n${varyings} uniform float nightLit;`)
+    .replace(
+      "#include <common>",
+      `#include <common>\n${varyings} uniform float nightLit,quietHours;`,
+    )
     .replace(
       "#include <color_fragment>",
       `#include <color_fragment>
-      float pane = 0.;
+      float pane = 0., lobbyShade = 0.;
       if (vBuilding.w > 0.) {
         float seed = vBuilding.y;
         float tower = step(30., vBuilding.z);
@@ -81,6 +93,26 @@ facade.onBeforeCompile = (shader) => {
         // Neighbouring towers differ: green-grey, blue or warm bronze glass.
         glazing *= seed < .3 ? vec3(.86,1.06,.9) : seed > .68 ? vec3(1.3,1.04,.76) : vec3(1.);
         glazing *= .8 + .36 * fract(vBays.y) + .55 * max(0., vBuilding.x) / vBuilding.z;
+        if (vBuilding.x < 0. && vBuilding.w > 19.) {
+          // A frosted band at eye level and a recessed timber ceiling behind the street glazing.
+          float floorY = vBuilding.x + (vBuilding.z > 30. ? 4.5 : 3.5);
+          float band = 1. - smoothstep(.08,.12,abs(floorY - 1.32));
+          float slat = step(.39,fract(vBays.x * 9.)) * step(-1.18,vBuilding.x);
+          // The inner columns, bench and pendant sit behind the fixed strip on the glass.
+          float depth = vBays.x + .34*(ray.x + ray.z);
+          float aisle = abs(fract(depth / 3. + seed) - .5);
+          float inner = floorY + .66*ray.y;
+          float bench = (1.-smoothstep(.17,.2,aisle))*(1.-smoothstep(.85,.94,inner));
+          float column = smoothstep(.416,.432,aisle);
+          float drop = abs(inner - (vBuilding.z > 30. ? 2.86 : 2.28));
+          float pendant = (1.-smoothstep(.055,.07,aisle))*(1.-smoothstep(.06,.11,drop));
+          lobbyShade = max(.66*column,max(.76*bench,.5*slat));
+          glazing = mix(glazing,vec3(.68,.44,.22),.74*slat);
+          glazing = mix(glazing,vec3(.37,.22,.12),.65*column);
+          glazing = mix(glazing,vec3(.24,.37,.36),.54*bench);
+          glazing += vec3(1.,.72,.41)*pendant;
+          glazing = mix(glazing,vec3(.48,.68,.7),.55*band);
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, glazing, pane);
         diffuseColor.rgb *= mix(.68, 1., smoothstep(-4., 5., vBuilding.x));
       }`,
@@ -100,15 +132,24 @@ facade.onBeforeCompile = (shader) => {
         float lobbyLit = step(vBuilding.x, 0.);
         float height = mix(fract(vBays.y), clamp(1. + vBuilding.x / 4., 0., 1.), lobbyLit);
         vec3 lamp = mix(vec3(.78,.42,.14), vec3(.5,.56,.6), step(.88, room));
-        totalEmissiveRadiance += lamp * nightLit * pane * max(step(.63, room), lobbyLit * .8)
-          * (.22 + .62 * height * height) * (.75 + .5 * fract(room * 7.3));
+        float occupancy=smoothstep(.6,.65,room-.23*quietHours);
+        float lobbyPower=.8-.44*quietHours;
+        if(vBuilding.z>30.){
+          // Linear lighting follows the mullions and the occasional sky lobby.
+          float trim=step(.92,fract(vBays.y))*step(.91,fract(floor(vBays.y)*.115+vBuilding.y));
+          float sides=1.-smoothstep(.18,.29,abs(fract(vBays.x*.125)-.5));
+          lamp=mix(lamp,vAccent,.23*lobbyLit);
+          totalEmissiveRadiance+=vAccent*nightLit*pane*(.018+.088*sides+.42*trim+.18*lobbyLit*height);
+        }
+        totalEmissiveRadiance += lamp * nightLit * pane * max(occupancy, lobbyLit*lobbyPower)
+          * (.22 + .62 * height * height) * (.75 + .5 * fract(room * 7.3)) * (1.-lobbyShade);
       }
       // Warm uplight climbs the stone from the forecourt and fades within a few floors.
       if (vBuilding.w > 0.) totalEmissiveRadiance += vec3(.95,.62,.3) * nightLit * (1.-pane)
         * .3 * exp(-max(0., vBuilding.x + 4.) * .16);`,
     );
 };
-facade.customProgramCacheKey = () => "jakarta-facade-v7";
+facade.customProgramCacheKey = () => "jakarta-facade-v9";
 
 const STORES = [
   ["SOTO BETAWI", "#a7392c"],
@@ -137,33 +178,58 @@ const TOWERS = [
   ["WISMA KUTILANG", "#26384f"],
 ] as const;
 
-/** One atlas shared by the painted signs of a street. */
-function signMaterial(STORES: readonly (readonly [string, string])[]) {
+// Encode the atlas row in the existing instance colour, so shops can be laid
+// out by address without a draw call (or a material) per business.
+const rowColors = STORES.map((_, i) => "#" + new THREE.Color(i / 16, 1, 1).getHexString());
+const signPlane = new THREE.PlaneGeometry();
+/** Pair each sign with its display or lobby glass in the same instanced draw. */
+function signMaterial(labels: readonly (readonly [string, string])[], shop = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = STORES.length * 64;
+  const stride = 168;
+  canvas.width = 320;
+  canvas.height = labels.length * stride;
   const ctx = canvas.getContext("2d")!;
-  ctx.font = "900 38px sans-serif";
   ctx.textAlign = "center";
-  STORES.forEach(([title, color], i) => {
-    const y = (STORES.length - i - 1) * 64;
-    ctx.fillStyle = color;
-    ctx.fillRect(0, y, 512, 64);
-    ctx.fillStyle = "#fff3d6";
-    ctx.fillText(title, 256, y + 45, 442);
-    ctx.fillRect(12, y + 13, 6, 38);
-    ctx.fillRect(494, y + 13, 6, 38);
+  labels.forEach(([title, color], i) => {
+    const y = (labels.length - i - 1) * stride;
+    paintSign(ctx, y, title, color, shop);
+    ctx.save();
+    ctx.translate(0, y + 48);
+    ctx.beginPath();
+    ctx.rect(0, 0, 320, 120);
+    ctx.clip();
+    if (shop) paintWindow(ctx, title, color);
+    else paintLobby(ctx, color);
+    ctx.restore();
   });
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const material = new THREE.MeshBasicMaterial({ map });
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <uv_vertex>",
-      `#include <uv_vertex>
-      vMapUv.y = (float(gl_InstanceID % ${STORES.length}) + .04 + .92 * uv.y) / ${STORES.length}.;`,
-    );
+    shader.uniforms["nightLit"] = lit;
+    shader.uniforms["quietHours"] = quietHours;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+      uniform float nightLit, quietHours;`,
+      )
+      .replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
+      float slot = floor(instanceColor.r * 16. + .5);
+      bool windowPane = gl_InstanceID % 2 == 1;
+      float row = windowPane ? 2. + uv.y * 116. : ${stride - 46}. + uv.y * 44.;
+      vMapUv.y = (slot * ${stride}. + row) / ${canvas.height}.;`,
+      )
+      .replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>
+      vColor.rgb = vec3(1.);
+      if (windowPane) vColor.rgb *= mix(vec3(.92),vec3(.86,.68,.49)*(1.-.66*quietHours),nightLit);`,
+      );
   };
+  material.customProgramCacheKey = () => `storefront-${canvas.height}`;
   return material;
 }
 
@@ -286,10 +352,19 @@ for (const b of JAKARTA_BLOCKS) {
     // Wide lots split into narrow shops of different owners. All stay inside the lot's collider.
     const units = seed % 5 < 3 && w > 12.5 ? (w > 17 ? 3 : 2) : 1;
     const uw = w / units;
+    // A different stride per lot keeps neighbours distinct without fixed pairings.
+    const stride = [1, 5, 7, 11][(seed >> 3) % 4]!;
+    const first = seed + Math.floor(seed / 13) + Math.floor(Math.abs(b.z) / 40);
     for (let i = 0; i < units; i++) {
       const pick = seed + i * 5;
       const c = (i - (units - 1) / 2) * uw;
-      const color = STORES[signs.length % STORES.length]![1];
+      const slot = (first + i * stride) % STORES.length;
+      const [title, color] = STORES[slot]!;
+      const door = doorSide(title);
+      const eatery = /SOTO|NASI|BAKMI|GULTIK|RAMEN|KEDAI|ROTI/.test(title);
+      const cafe = /KEDAI|ROTI/.test(title);
+      const cloth = eatery && !cafe && title !== "RAMEN";
+      const signFace = f + (cafe ? 1.04 : 1.3);
       const wall = PAINT[pick % PAINT.length]!;
       const tall = Math.max(6.4, b.h * (units > 1 ? [1, 0.84, 0.92][pick % 3]! : 1));
       const top = tall + GROUND_Y;
@@ -302,16 +377,96 @@ for (const b of JAKARTA_BLOCKS) {
       const lower = tall - 3.6;
       const eave = units > 1 ? 0 : 0.35;
       shells.push(box(c, GROUND_Y + tall / 2, roofV, uw, tall, roofD, wall));
+      // A wide lot gets side panels instead of stretching a single door across the facade.
+      const glass = Math.min(uw, 10);
+      if (uw > glass + 1) {
+        for (const side of [-1, 1]) {
+          const u = c + side * (uw + glass) * 0.235;
+          const span = (uw - glass) * 0.44;
+          parts.push(
+            box(u, 1.36, f + 0.09, span, 2.6, 0.16, cafe ? "#714b39" : "#526669"),
+            box(u, 0.54, f + 0.18, span, 0.96, 0.07, color),
+            box(u, 2.16, f + 0.19, span, 0.1, 0.09, trim),
+          );
+        }
+      }
       parts.push(
-        box(c, 1.36, f + 0.04, uw * 0.91, 2.6, 0.12, "#324c54"),
-        box(c + uw * 0.26, 1.24, f + 0.13, 1.52, 2.38, 0.1, "#638188"),
-        box(c - uw * 0.13, 1.36, f + 0.13, 0.14, 2.6, 0.1, trim),
-        box(c - uw * 0.13, 0.43, f + 0.12, uw * 0.66, 0.73, 0.2, trim),
-        box(c + uw * 0.26 - 0.56, 1.15, f + 0.19, 0.08, 0.58, 0.08, trim),
-        box(c, 2.78, f + 0.65, uw * 0.98, 0.26, 1.38, color),
-        box(c, 2.94, f + 1.27, uw * 0.98, 0.08, 0.14, trim),
+        box(c, 1.36, f + 0.04, glass * 0.91, 2.6, 0.12, "#324c54"),
+        box(c + door * glass * 0.14, 1.36, f + 0.15, 0.11, 2.6, 0.17, trim),
+        box(c + door * glass * 0.37, 1.36, f + 0.15, 0.09, 2.6, 0.17, trim),
+        box(c + door * glass * 0.17, 1.09, f + 0.22, 0.05, 0.47, 0.09, "#e6c793"),
+        box(
+          c - door * glass * 0.16,
+          1,
+          f + 0.22,
+          glass * 0.59,
+          0.1,
+          eatery ? 0.68 : 0.33,
+          "#85563b",
+        ),
+        box(c - door * glass * 0.16, 0.15, f + 0.15, glass * 0.59, 0.18, 0.18, trim),
+        box(c, 3.4, signFace - 0.16, Math.min(uw * 0.84, 8), 0.92, 0.3, color),
+        box(c, 2.84, f + 0.65, uw * 0.98, 0.21, 1.38, cafe ? "#5c382a" : color),
+        box(c, 2.74, f + 1.29, uw * 0.98, 0.08, 0.14, trim),
       );
-      signs.push(box(c, 3.4, f + 0.05, Math.min(uw * 0.84, 8), 0.92, 0.12, "#ffffff"));
+      // Everything projects from the existing tile batch, inside the one-storey awning.
+      if (cafe) {
+        // Timber canopy and a bench along the display, clear of the shop entrance.
+        const u = c - door * glass * 0.16;
+        const span = Math.min(3.2, glass * 0.54);
+        parts.push(
+          box(u, 0.51, f + 0.83, span, 0.13, 0.46, "#ac683b"),
+          box(u, 0.84, f + 0.62, span, 0.2, 0.07, "#bd8152"),
+        );
+        for (const side of [-1, 1]) {
+          parts.push(
+            box(u + side * span * 0.4, 0.34, f + 0.83, 0.09, 0.56, 0.36, "#392e25"),
+            box(u + side * span * 0.4, 0.72, f + 0.62, 0.07, 0.4, 0.07, "#392e25"),
+            box(c + side * uw * 0.46, 1.39, f + 1, 0.14, 2.68, 0.14, "#533629"),
+            box(c + side * uw * 0.46, 2.62, f + 0.65, 0.18, 0.22, 1.44, "#87563e"),
+          );
+        }
+      } else if (eatery) {
+        const ledge = c - door * glass * 0.32;
+        parts.push(
+          box(c, 2.56, f + 1.27, uw * 0.98, 0.22, 0.08, color),
+          box(ledge, 1.13, f + 0.37, 0.58, 0.17, 0.23, "#b9794c"),
+          box(ledge - 0.1, 1.31, f + 0.37, 0.13, 0.26, 0.13, "#bb3927"),
+          box(ledge + 0.1, 1.29, f + 0.37, 0.13, 0.23, 0.13, "#f3cb6d"),
+        );
+        if (cloth) {
+          for (let j = -3; j <= 3; j++)
+            parts.push(box(c + j * uw * 0.14, 2.56, f + 1.32, uw * 0.061, 0.22, 0.04, "#ffe1a8"));
+        } else {
+          // Short split curtains over the noodle counter.
+          for (let j = 0; j < 5; j++)
+            parts.push(
+              box(
+                c + door * (j * 0.12 - 0.4) * glass,
+                2.29,
+                f + 1.27,
+                glass * 0.11,
+                0.45,
+                0.05,
+                "#29364c",
+              ),
+            );
+        }
+      } else {
+        // A low stepped display at the window, with a clear path to the door.
+        const shelf = c - door * glass * 0.32;
+        parts.push(
+          box(shelf, 0.32, f + 0.46, 1.24, 0.54, 0.65, "#423931"),
+          box(shelf, 0.61, f + 0.46, 1.31, 0.07, 0.72, trim),
+          box(shelf - 0.25, 0.82, f + 0.41, 0.52, 0.36, 0.4, "#d6ad72"),
+          box(shelf - 0.25, 0.84, f + 0.41, 0.08, 0.35, 0.41, "#ffe6bc"),
+          box(shelf + 0.26, 0.75, f + 0.51, 0.43, 0.21, 0.33, color),
+        );
+      }
+      signs.push(
+        box(c, 3.4, signFace, Math.min(uw * 0.84, 8), 0.92, 1, rowColors[slot]!),
+        box(c, 1.36, f + 0.115, glass * 0.9, 2.58, 1, rowColors[slot]!),
+      );
       if (form === "tiled") {
         const tile = ROOF_TILES[pick % ROOF_TILES.length]!;
         if (units === 1) {
@@ -378,29 +533,61 @@ for (const b of JAKARTA_BLOCKS) {
               trim,
             ),
           );
+      } else if (form === "flat" && !eatery) {
+        // Recess the upper floor behind a staggered row of timber sunshades.
+        const height = top - 3.94;
+        const y = 3.94 + height / 2;
+        parts.push(box(c, top - 0.06, f + 0.35, uw * 0.95, 0.14, 0.75, trim));
+        for (let k = 0; k < 4; k++) {
+          const offset = door * uw * (0.13 + k * 0.098);
+          parts.push(box(c + offset, y, f + 0.22, uw * 0.052, height, 0.45, "#915737"));
+        }
       } else if (tall > 9.5) {
         // One balcony per shop, on the floor line that the facade shader uses.
         const floors = Math.max(1, Math.floor((tall - 3.5) / 3.6 + 0.5));
         const y = 3.5 + (tall - 3.5) / floors + GROUND_Y;
-        const wide = uw * 0.84;
+        const wide = uw * (cafe ? 0.84 : 0.62);
+        const balcony = c + (cafe ? 0 : door * uw * 0.14);
         parts.push(
-          box(c, y, f + 0.55, wide, 0.18, 1.1, trim),
-          box(c, y + 0.98, f + 1.05, wide, 0.08, 0.08, color),
-          box(c - wide / 2, y + 0.55, f + 0.55, 0.08, 0.94, 1.06, color),
-          box(c + wide / 2, y + 0.55, f + 0.55, 0.08, 0.94, 1.06, color),
+          box(balcony, y, f + 0.55, wide, 0.18, 1.1, trim),
+          box(balcony, y + 0.98, f + 1.05, wide, 0.08, 0.08, color),
+          box(balcony - wide / 2, y + 0.55, f + 0.55, 0.08, 0.94, 1.06, color),
+          box(balcony + wide / 2, y + 0.55, f + 0.55, 0.08, 0.94, 1.06, color),
         );
-        for (let k = 1; k < 8; k++)
-          parts.push(box(c + (k / 8 - 0.5) * wide, y + 0.53, f + 1.05, 0.05, 0.88, 0.05, color));
-        parts.push(box(c + wide * 0.3, y + 0.45, f + 0.25, 0.85, 0.6, 0.4, "#dfe3e2"));
+        for (let k = 1; k < 6; k++)
+          parts.push(
+            box(balcony + (k / 6 - 0.5) * wide, y + 0.53, f + 1.05, 0.05, 0.88, 0.05, color),
+          );
+        parts.push(
+          box(balcony + wide * 0.3, y + 0.45, f + 0.25, 0.85, 0.6, 0.4, "#dfe3e2"),
+          box(balcony - wide * 0.2, y + 0.77, f + 1.17, wide * 0.4, 0.32, 0.34, "#a85231"),
+          box(balcony - wide * 0.2, y + 1, f + 1.17, wide * 0.42, 0.24, 0.39, "#547a41"),
+        );
+      } else {
+        // A sun hood over the second storey, with a pair of side screens.
+        const hood = top - 0.32;
+        const timber = pick % 2 ? "#875944" : "#536960";
+        parts.push(box(c, hood, f + 0.37, uw * 0.95, 0.15, 0.82, trim));
+        for (const side of [-1, 1])
+          parts.push(
+            box(c + side * uw * 0.44, (hood + 3.93) / 2, f + 0.25, 0.28, hood - 3.93, 0.54, timber),
+          );
       }
     }
   } else {
-    const accent = seed % 3 ? "#455e6c" : "#ae8b61";
+    const steel = b.kind === "tower" && b.id.startsWith("scbd-");
+    const bronze = b.kind === "tower" && b.id.startsWith("kuningan-");
+    const accent = steel ? "#344557" : bronze ? "#896849" : seed % 3 ? "#455e6c" : "#ae8b61";
     const lobby = h > 30 ? 4 : 3;
     const mall = b.kind === "mall";
     parts.push(
-      box(0, 1.6, f + 0.08, 4, 3.2, 0.2, "#486877"),
-      box(0, 1.6, f + 0.2, 0.13, 3.2, 0.07, trim),
+      box(0, lobby / 2, f + 0.08, 4.36, lobby, 0.2, "#1c3340"),
+      box(0, 2.88, f + 0.37, 4.14, 0.16, 0.46, "#26353a"),
+      box(0, lobby - 0.21, f + 1.19, 3.74, 0.08, 0.19, "#ffdb99"),
+      box(0, 1.42, f + 0.2, 0.085, 2.84, 0.07, trim),
+      box(0, 1.32, f + 0.2, 4, 0.18, 0.02, "#92b6b9"),
+      box(0, 2.74, f + 0.2, 4, 0.1, 0.05, accent),
+      box(0, 0.07, f + 0.82, 3.6, 0.04, 1.45, "#414c51"),
       box(0, lobby, f + 0.8, mall ? 5 : w * 0.64, 0.35, 1.75, accent),
       box(0, h, 0, w + 0.5, 0.65, d + 0.5, trim),
       box(0, h + 0.33, 0, w - 0.5, 0.04, d - 0.5, "#8b8f8e"),
@@ -409,9 +596,46 @@ for (const b of JAKARTA_BLOCKS) {
     // Slim stone piers between the window bays that the facade shader lays out from this seed.
     const at = b.x * 0.231 + b.z * 0.159;
     const bays = Math.max(1, Math.floor(w / (2.4 + at - Math.floor(at)) + 0.5));
-    for (let i = 0; i <= bays; i += 2) {
-      const u = (i / bays - 0.5) * (w - 0.3);
-      if (Math.abs(u) > 2.3) parts.push(box(u, h / 2, f + 0.17, 0.42, h, 0.4, trim));
+    if (steel) {
+      // Two-storey entrance trusses below the dark SCBD curtain wall.
+      for (const side of [-1, 1]) {
+        const span = w * 0.14;
+        const rise = 11.5;
+        for (const slant of [-1, 1])
+          parts.push({
+            ...box(
+              side * w * 0.33 + (slant * span) / 2,
+              rise / 2,
+              f + 0.68,
+              0.42,
+              Math.hypot(rise, span),
+              0.55,
+              "#cedadc",
+            ),
+            rz: -slant * Math.atan2(span, rise),
+          });
+        parts.push(box(side * (w / 2 - 0.32), h / 2, f + 0.23, 0.6, h, 0.48, accent));
+      }
+      parts.push(
+        box(0, 11.65, f + 0.45, w, 0.38, 1.05, accent),
+        box(0, lobby, f + 1.68, w * 0.64, 0.11, 0.08, "#bdcdd2"),
+      );
+    } else if (bronze) {
+      // Deep brass fins frame the stone entrances along Rasuna Said.
+      for (const side of [-1, 1])
+        for (let k = 0; k < 3; k++) {
+          const u = side * (w * 0.36 + k * 0.62);
+          parts.push(box(u, h / 2, f + 0.47, 0.25, h, 0.98, k === 1 ? "#c2a075" : accent));
+        }
+      parts.push(
+        box(0, lobby + 2.23, f + 0.44, w * 0.72, 0.27, 0.94, trim),
+        box(0, lobby, f + 1.68, w * 0.64, 0.14, 0.1, "#f2ce91"),
+      );
+    } else {
+      for (let i = 0; i <= bays; i += 2) {
+        const u = (i / bays - 0.5) * (w - 0.3);
+        if (Math.abs(u) > 2.3) parts.push(box(u, h / 2, f + 0.17, 0.42, h, 0.4, trim));
+      }
     }
     if (mall || b.kind === "tower") {
       forecourts.push(box(0, -0.051, 0.6, w + 5.6, 0.05, d + 3.6, "#b3a999"));
@@ -443,7 +667,12 @@ for (const b of JAKARTA_BLOCKS) {
           forecourts.push(at(u, -0.048, reach / 2, [0.07, 0.05, reach], "#8f8a80"));
         for (let v = 3; v < reach; v += 3)
           forecourts.push(at(0, -0.048, v, [wide, 0.05, 0.07], "#8f8a80"));
-        spill.push(at(0, 0.09, 4, [wide * 1.25, 1, 17], "#e0e0e0"));
+        const tint = b.id.startsWith("kuningan-")
+          ? "#a8ffeb"
+          : b.id.startsWith("scbd-")
+            ? "#c3baff"
+            : "#ffe5c8";
+        spill.push(at(0, 0.09, 4, [wide * 1.25, 1, 17], tint));
         if (!mall) {
           // The front already has planters beside its entrance.
           if (turn)
@@ -464,31 +693,47 @@ for (const b of JAKARTA_BLOCKS) {
         for (const side of [-1, 1])
           for (let i = 0; i < shops; i++) {
             const u = side * (gap + (i + 0.5) * unit);
-            const color = STORES[signs.length % STORES.length]![1];
+            const slot = (seed + turn * 3 + (side < 0 ? shops + 1 : 0) + i) % STORES.length;
+            const color = STORES[slot]![1];
             parts.push(
               at(u, 2.56, 0.8, [unit - 0.35, 0.16, 1.3], color),
               at(u, 2.42, 1.42, [unit - 0.35, 0.3, 0.07], color),
-              at(u + unit * 0.24, 1.1, 0.12, [1, 2.2, 0.12], "#638188"),
-              at(u - unit * 0.16, 0.3, 0.12, [unit * 0.52, 0.52, 0.16], trim),
+              at(u, 3.06, 1.38, [unit - 0.5, 0.8, 0.12], color),
+              at(
+                u - doorSide(STORES[slot]![0]) * unit * 0.14,
+                0.91,
+                0.55,
+                [unit * 0.56, 0.08, 0.3],
+                trim,
+              ),
             );
-            signs.push(at(u, 3.24, 0.44, [unit - 0.5, 0.8, 0.12], "#ffffff"));
+            signs.push(
+              at(u, 3.06, 1.45, [unit - 0.5, 0.8, 1], rowColors[slot]!),
+              at(u, 1.21, 0.41, [unit - 0.44, 2.32, 1], rowColors[slot]!),
+            );
           }
       }
     }
     for (const side of [-1, 1]) {
-      if (mall) {
-        parts.push(box(side * 1.95, 1.5, f + 1.5, 0.16, 3, 0.16, accent));
-        continue;
-      }
-      const u = side * Math.min(w * 0.3, 7);
       parts.push(
-        box(u, 0.32, f + 1, 2.7, 0.52, 0.8, "#b9b4a8"),
-        box(side * 1.95, 1.5, f + 1.5, 0.16, 3, 0.16, accent),
+        box(side * 0.22, 1.2, f + 0.28, 0.06, 0.84, 0.09, "#ddb777"),
+        box(side * 1.24, 1.43, f + 0.22, 0.058, 2.79, 0.08, "#9eaaa7"),
+        box(side * 2.04, lobby / 2, f + 0.42, 0.34, lobby, 0.78, accent),
+        box(side * 2.04, 1.6, f + 0.82, 0.08, 1.85, 0.04, "#e4c792"),
+        box(side * 1.95, lobby / 2, f + 1.5, 0.16, lobby, 0.16, accent),
+        box(side * 1.95, 0.36, f + 1.5, 0.27, 0.72, 0.27, trim),
       );
+      if (mall) continue;
+      const u = side * Math.min(w * 0.3, 7);
+      parts.push(box(u, 0.32, f + 1, 2.7, 0.52, 0.8, "#b9b4a8"));
       for (const k of [-0.8, 0, 0.8])
         shrubs.push(box(u + k, 0.9, f + 1, 1, 0.8, 0.8, k ? "#5f8d4c" : "#709545"));
     }
-    names.push(box(0, lobby + 1.35, f + 0.45, Math.min(w * 0.5, 11), 1.15, 0.18, "#ffffff"));
+    const logo = rowColors[(seed + Math.floor(seed / 11)) % TOWERS.length]!;
+    names.push(
+      box(0, lobby + 1.35, f + 0.48, Math.min(w * 0.5, 11), 1.15, 0.18, logo),
+      box(0, lobby / 2, f + 0.19, 3.84, lobby - 0.12, 0.015, logo),
+    );
     if (h <= 30) {
       // Cooling plant and a stair head, because low roofs are seen from the LRT and the bridges.
       parts.push(box(-w * 0.27, h + 1.35, -d * 0.22, 4.2, 2, 3.4, "#cfc9bb"));
@@ -548,7 +793,7 @@ for (let i = 0; i < gable.attributes["position"]!.count; i++)
 gable.computeVertexNormals();
 
 export function JakartaBuildings() {
-  const board = useMemo(() => signMaterial(STORES), []);
+  const board = useMemo(() => signMaterial(STORES, true), []);
   const nameplate = useMemo(() => signMaterial(TOWERS), []);
   useEffect(() => {
     const setLight = ({ minutes }: { minutes: number }) => {
@@ -576,7 +821,12 @@ export function JakartaBuildings() {
         <BuildingDetail key={key} x={tile.x} z={tile.z} radius={TILE * Math.SQRT1_2}>
           <OutdoorBatch items={tile.parts} shadows={false} />
           {tile.signs.length > 0 && (
-            <OutdoorBatch items={tile.signs} material={board} shadows={false} />
+            <OutdoorBatch
+              items={tile.signs}
+              geometry={signPlane}
+              material={board}
+              shadows={false}
+            />
           )}
           {tile.names.length > 0 && (
             <OutdoorBatch items={tile.names} material={nameplate} shadows={false} />

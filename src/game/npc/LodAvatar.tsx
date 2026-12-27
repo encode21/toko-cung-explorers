@@ -6,7 +6,7 @@ import { Vector3, type Group } from "three";
 import { BaseAvatarV2, type AvatarV2Props } from "@/game/avatar/BaseAvatarV2";
 import { ExplorerAvatar } from "@/game/avatar/ExplorerAvatar";
 import { NPC_AVATARS, npcExplorerLook } from "@/identity/characters";
-import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { selectBudgetLow, useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { arrivalPosition } from "@/state/game-store";
 import { lodCap, selectNear } from "./lod";
@@ -43,22 +43,23 @@ export const LodAvatar = memo(function LodAvatar({ lodId, avatarId, ...rest }: P
   const id = lodId ?? autoId;
   const root = useRef<Group>(null);
   const look = npcExplorerLook(avatarId) ?? NPC_AVATARS[avatarId];
+  const low = useRenderBudget(selectBudgetLow);
+  const canUpgrade = !!look?.explorer && !(low && look.mascot);
   const [isNear, setNear] = useState(false);
   useEffect(() => {
-    if (!look?.explorer || !root.current) return;
+    if (!canUpgrade || !root.current) return;
     members.set(id, root.current);
     lastStep = -1;
     return () => {
       members.delete(id);
     };
-  }, [id, look]);
+  }, [id, canUpgrade]);
   useFrame(({ clock }) => {
-    if (!look?.explorer) return;
+    if (!canUpgrade) return;
     step(clock.elapsedTime);
     const next = near.has(id);
     if (next !== isNear) setNear(next);
   });
-  // Mascots have bespoke bone-mounted garments and matching dialogue portraits.
   if (!look?.explorer) return <BaseAvatarV2 avatar={look} {...rest} />;
   const light = (
     <OptionalAsset>
@@ -67,7 +68,7 @@ export const LodAvatar = memo(function LodAvatar({ lodId, avatarId, ...rest }: P
   );
   return (
     <group ref={root}>
-      {isNear ? (
+      {canUpgrade && isNear ? (
         <OptionalAsset key="explorer" fallback={light}>
           <ExplorerAvatar avatar={look} {...rest} />
         </OptionalAsset>

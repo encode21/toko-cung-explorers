@@ -225,8 +225,8 @@ export function SecretDiscoveryCard() {
           <div className="secret-question">
             <p className="secret-question-title">{secret.question}</p>
             <p className="secret-question-help">
-              Salah jawab? Petunjuk terbuka otomatis (hingga 3 tingkat). Bonus XP first-try hilang —
-              point tidak dipotong.
+              Kalau jawabanmu salah, petunjuk terbuka hingga tiga tahap. Bonus XP hanya untuk
+              jawaban benar pada percobaan pertama.
             </p>
           </div>
 

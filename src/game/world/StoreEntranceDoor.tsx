@@ -1,8 +1,12 @@
 /** @jsxImportSource @/game/jsx */
-import { useLayoutEffect, useRef } from "react";
+import { Suspense, useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { MathUtils, type Group, type Mesh } from "three";
+import { MathUtils, SRGBColorSpace, type Group, type Mesh, type MeshBasicMaterial } from "three";
+import { useTexture } from "@react-three/drei";
+import storeIn from "@/assets/store-in.webp";
+import storeOut from "@/assets/store-out.webp";
+import { sceneLighting } from "@/game/time/lighting";
 import { remoteStates } from "@/net/net-store";
 import { registerEntry } from "@/game/interactions/entry-action";
 import { useTouchControls } from "@/hooks/use-touch";
@@ -62,6 +66,19 @@ function nearStoreEntrance(x: number, y: number, z: number, open: boolean) {
 function showDoorPreview(entrance: Mesh | null, exit: Mesh | null, inside: boolean, open: boolean) {
   if (entrance) entrance.visible = open && !inside;
   if (exit) exit.visible = open && inside;
+}
+
+// Rendered from the store and street at the threshold. Keep the opposite scene culled.
+function DoorView({ outside = false }: { outside?: boolean }) {
+  const texture = useTexture(outside ? storeOut : storeIn);
+  texture.colorSpace = SRGBColorSpace;
+  const material = useRef<MeshBasicMaterial>(null);
+  useFrame(() => {
+    if (!outside || !material.current) return;
+    const night = sceneLighting.street;
+    material.current.color.setRGB(1 - night * 0.85, 1 - night * 0.8, 1 - night * 0.68);
+  });
+  return <meshBasicMaterial ref={material} map={texture} toneMapped={false} fog={false} />;
 }
 
 /** Proximity-operated doors. A fixed threshold collider avoids sweeping players with the leaves. */
@@ -152,22 +169,26 @@ export function StoreEntranceDoor() {
       {/* The previews each face their approach side, including when the camera is across the threshold. */}
       <mesh
         ref={entranceBackdrop}
-        name="EntranceWhiteBackdrop"
+        name="EntrancePreview"
         visible={false}
         position={[0, DOOR_BASE + DOOR_HEIGHT / 2, -0.16]}
       >
         <planeGeometry args={[STORE.doorHalfWidth * 2, DOOR_HEIGHT]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} fog={false} />
+        <Suspense fallback={<meshBasicMaterial color="#d7b997" />}>
+          <DoorView />
+        </Suspense>
       </mesh>
       <mesh
         ref={exitBackdrop}
-        name="ExitWhiteBackdrop"
+        name="ExitPreview"
         visible={false}
         position={[0, DOOR_BASE + DOOR_HEIGHT / 2, 0.16]}
         rotation-y={Math.PI}
       >
         <planeGeometry args={[STORE.doorHalfWidth * 2, DOOR_HEIGHT]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} fog={false} />
+        <Suspense fallback={<meshBasicMaterial color="#708e95" />}>
+          <DoorView outside />
+        </Suspense>
       </mesh>
       <RigidBody
         ref={blocker}

@@ -1,42 +1,67 @@
 /** @jsxImportSource @/game/jsx */
 import { TollGate } from "../bromo/TollGate";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { Suspense, type ReactNode } from "react";
-import { AIRPORT_STAIRS, JET_PARK } from "./model";
+import { Suspense } from "react";
+import { JET_PARK, RUNWAY } from "./model";
 import { Piece } from "./Piece";
 import { useCharter } from "./charter";
+import { SoekarnoHatta } from "./SoekarnoHatta";
+import { Apron } from "./Apron";
+import { slabMaterial } from "../world/slab-material";
+import { AircraftBeacon } from "./AircraftBeacon";
+import { Model } from "../world/Model";
 import { JetFilm } from "./JetFilm";
+import { Boarding, Cabin } from "./Boarding";
 
+const concrete = slabMaterial("#aaa9a3", 5);
+const asphalt = slabMaterial("#545b61", 10);
 const X = 3000,
   Z = -3000;
-/** Pack nodes placed in the world: name, collider, x, z, yaw. */
-const PIECES: [string, string, number, number, number][] = [
-  ["07.Modulo1", "07.ColliderMod1", X + 200, Z - 90, 0],
-  ["07.Modulo2", "Cube.045", X + 200, Z + 40, 0],
-  ["02.ControlTower", "02.Collider", X + 270, Z + 170, 0],
-  ["04.Hangar", "04.Collider", X + 120, Z + 330, 0],
-  ["19.Firetruck", "19.Collider", X + 40, Z + 120, 0.6],
-  ["20.PassengerBus", "20.Collider", X + 20, Z - 60, 0.2],
-  ["21.1.BaggageTruck", "21.1.Collider", X + 80, Z - 120, 0],
-  ["06.Tunnel", "06.Collider", X + 120, Z - 190, 0],
-];
 
-function Ground({ children }: { children?: ReactNode }) {
+function Ground() {
   return (
     <>
-      <mesh position={[X, -0.5, Z]} rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[1200, 1400]} />
+      <mesh position={[X, -0.035, Z]} rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[3200, 3600]} />
         <meshStandardMaterial color="#6e8f58" roughness={1} />
       </mesh>
-      <mesh position={[X + 30, 0, Z]} rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[260, 560]} />
-        <meshStandardMaterial
-          color="#a4a6a8"
-          roughness={0.95}
-          polygonOffset
-          polygonOffsetUnits={-2}
-        />
-      </mesh>
+      {(
+        [
+          [3000, -3040, 160, 36],
+          [3108, -3010, 56, 160],
+          [3305, -2582, 46, 236],
+          [3367.75, -2490, 79.5, 48],
+        ] as const
+      ).map(([x, z, w, d]) => (
+        <mesh
+          key={x}
+          position={[x, 0, z]}
+          rotation-x={-Math.PI / 2}
+          receiveShadow
+          material={asphalt}
+        >
+          <planeGeometry args={[w, d]} />
+        </mesh>
+      ))}
+      {(
+        [
+          [3164.5, -2990, 57, 264],
+          [3264, -2985, 142, 570],
+          [3120, -2670, 160, 106],
+          [3160.5, -3129, 65, 8],
+          [3132, -3107.5, 8, 35],
+        ] as const
+      ).map(([x, z, w, d]) => (
+        <mesh
+          key={x}
+          position={[x, 0, z]}
+          rotation-x={-Math.PI / 2}
+          receiveShadow
+          material={concrete}
+        >
+          <planeGeometry args={[w, d]} />
+        </mesh>
+      ))}
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[600, 5, 700]} position={[X, -5, Z]} />
         {[-1, 1].map((s) => (
@@ -46,48 +71,47 @@ function Ground({ children }: { children?: ReactNode }) {
           </group>
         ))}
       </RigidBody>
-      {children}
     </>
   );
 }
 
 export default function AirportScene() {
   const film = useCharter((s) => !!s.film);
+  const cabin = useCharter((s) => s.cabin);
+  const parked = !film && !cabin;
   return (
     <group name="Bandara">
       <Ground />
+      <Apron parked={parked} />
       <Suspense fallback={null}>
-        <group>
-          <mesh position={[X - 180, -0.44, Z]} rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[40, 1100]} />
-            <meshStandardMaterial color="#2d2c2b" roughness={1} />
-          </mesh>
-          {[0, 1, 2, 3].map((k) => (
-            <Piece
-              key={k}
-              name="LandingTrack1Straight"
-              at={[X - 180, Z - 404 + k * 269]}
-              y={-0.43}
-              solid={false}
-            />
-          ))}
-          <Piece
-            name="18.4.Airplane"
-            collider="18.4.Collider"
-            at={[JET_PARK[0], JET_PARK[1]]}
-            yaw={JET_PARK[2]}
-            hide={film}
-          />
-          <Piece
-            name="03.AirplaneStairs"
-            collider="03.Collider"
-            at={[AIRPORT_STAIRS[0], AIRPORT_STAIRS[2] + 6]}
-          />
-          {PIECES.map(([name, collider, x, z, yaw]) => (
-            <Piece key={name} name={name} collider={collider} at={[x, z]} yaw={yaw} />
-          ))}
+        <SoekarnoHatta />
+        <group visible={!cabin}>
+          <Boarding film={film} />
         </group>
+        <Model url="/assets/airport/Runway.glb" position={[RUNWAY, 0, -3000]} groundAlign={false} />
+        {parked && (
+          <group position={[JET_PARK[0], 0, JET_PARK[1]]} rotation-y={JET_PARK[2]}>
+            <Model url="/assets/airport/CungAir.glb" groundAlign={false} />
+            <AircraftBeacon />
+            <RigidBody type="fixed" colliders={false}>
+              <CuboidCollider position={[0, 3.55, 0]} args={[15.8, 1.68, 1.83]} />
+              {[-1, 1].map((s) => (
+                <CuboidCollider key={s} position={[1, 1.64, s * 5.55]} args={[2, 1.24, 1.2]} />
+              ))}
+            </RigidBody>
+          </group>
+        )}
       </Suspense>
+      <Suspense fallback={null}>
+        <Piece name="19.Firetruck" collider="19.Collider" at={[3240, -3070]} yaw={0.6} />
+        <Piece name="20.PassengerBus" collider="20.Collider" at={[3224, -2918]} yaw={0.2} />
+        <Piece name="21.1.BaggageTruck" collider="21.1.Collider" at={[3240, -3030]} />
+      </Suspense>
+      {cabin && (
+        <Suspense fallback={null}>
+          <Cabin />
+        </Suspense>
+      )}
       <TollGate booth="airport" />
       <JetFilm />
     </group>

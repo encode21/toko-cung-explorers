@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { ownedVehicles } from "../src/game/garasi/collection.ts";
+import { garageTier, ownedVehicles } from "../src/game/garasi/collection.ts";
 import { showroomVehicles } from "../src/game/showroom/catalog.ts";
 import { SHOWROOM_EXHIBITS } from "../src/game/showroom/models.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
@@ -21,6 +21,19 @@ const quote = {
   },
   garasi: { owned: [], motor: { id: "matic", name: "Pusing X" } },
 };
+
+test("garage tiers follow the showroom podium, including legacy IDs and utility vehicles", () => {
+  const tier = (id, model) => garageTier({ id, model });
+  assert.equal(tier("gtr", "sport"), "JDM klasik");
+  assert.equal(tier("bima", "sedan"), "Sport modern");
+  assert.equal(tier("cung-velocity", "cung-velocity"), "Hypercar");
+  assert.equal(tier("old-id", "cung-supra"), "JDM klasik");
+  assert.equal(tier("kancil", "city-car"), "Mobil biasa");
+  assert.equal(tier("motor", "sport-bike"), "Motor");
+  assert.equal(tier("cung-eclipse", "cung-eclipse"), "Motor");
+  assert.equal(tier("niaga:engkel", "truck"), "Niaga");
+  assert.equal(garageTier({ id: "future", model: "car", unavailable: "Muat ulang" }), "Lainnya");
+});
 
 test("the showroom only lists vehicles a player can own and drive, no display-only exhibits", () => {
   const offline = showroomVehicles(null, null, null);

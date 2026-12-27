@@ -44,13 +44,38 @@ test("each Explorer NPC has one low-poly skinned draw with the same animation sk
   const { readFile } = await import("node:fs/promises");
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
   const { MeshoptDecoder } = await import("three/addons/libs/meshopt_decoder.module.js");
-  const { AnimationMixer, Box3 } = await import("three");
+  const { AnimationMixer, Box3, Vector3 } = await import("three");
   const bytes = await readFile(new URL("../public/assets/characters/crowd.glb", import.meta.url));
   const { scene, animations } = await new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
     .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), "");
+  // Test the baked colours in bind pose. A flat material tint erases both irises.
+  scene.updateMatrixWorld(true);
+  const actor = scene.getObjectByName("npc-hijab-a");
+  const { color } = actor.geometry.attributes;
+  const sides = new Set();
+  const point = new Vector3();
+  for (let i = 0; i < color.count; i++) {
+    actor.getVertexPosition(i, point).applyMatrix4(actor.matrixWorld);
+    if (point.y < 1.8 || point.y > 2 || point.z < 0.27 || Math.abs(point.x) > 0.2) continue;
+    if (color.getX(i) + color.getY(i) + color.getZ(i) < 0.1) sides.add(Math.sign(point.x));
+  }
+  assert(sides.has(-1) && sides.has(1));
   const mixer = new AnimationMixer(scene);
-  for (const name of ["Idle", "Walk", "Run", "Talk", "Sit", "CarryWalk"]) {
+  for (const name of [
+    "Idle",
+    "Walk",
+    "Run",
+    "Talk",
+    "Sit",
+    "CarryWalk",
+    "CarryIdle",
+    "Drink",
+    "Wave",
+    "UsePhone",
+    "PickItem",
+    "Checkout",
+  ]) {
     const clip = animations.find((c) => c.name === name);
     assert(clip, name);
     for (const track of clip.tracks)
@@ -70,4 +95,39 @@ test("each Explorer NPC has one low-poly skinned draw with the same animation sk
     const { min, max } = new Box3().setFromObject(mesh, true);
     assert(Math.abs(min.y) < 0.15 && max.y > 2 && max.y < 3, id);
   }
+});
+
+test("shopkeepers keep the player's face and hands and remove private accessories on reuse", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const { MeshoptDecoder } = await import("three/addons/libs/meshopt_decoder.module.js");
+  const { createExplorerRig, EXPLORER_URL } = await import("../src/game/avatar/explorer-rig.ts");
+  const { DEFAULT_EXPLORER } = await import("../src/identity/explorer.ts");
+  const bytes = await readFile(new URL("../public" + EXPLORER_URL, import.meta.url));
+  const { scene } = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), "");
+  const rig = createExplorerRig(scene, []);
+  const parts = ["Head_skin", "RightWrist_skin"].map((name) => rig.scene.getObjectByName(name));
+  const placket = rig.scene.getObjectByName("Wardrobe_top_overshirt_Body_trim");
+  for (const id of ["npc_daily_cung", "npc-ko-asu"]) {
+    const avatar = NPC_AVATARS[id];
+    assert(avatar.explorer);
+    rig.apply(avatar.explorer, false, avatar);
+    for (const part of parts) {
+      assert(part.visible);
+      assert.equal(part.geometry, scene.getObjectByName(part.name).geometry);
+    }
+    for (const joint of ["Head", "Body"]) {
+      const details = rig.scene.getObjectsByProperty("name", "Shopkeeper_" + joint);
+      assert.equal(details.length, 1);
+      assert.equal(details[0].parent.name, joint);
+    }
+    assert.equal(placket.visible, false);
+  }
+  rig.apply({ ...DEFAULT_EXPLORER, top: "overshirt" });
+  assert(placket.visible);
+  assert(!rig.scene.getObjectByName("Shopkeeper_Head"));
+  assert(!rig.scene.getObjectByName("Shopkeeper_Body"));
+  rig.dispose();
 });

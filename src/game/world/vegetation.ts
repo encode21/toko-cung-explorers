@@ -109,10 +109,17 @@ export function treeParts(t: TreeSpot): PlantPart[] {
         { detail: true },
       );
     for (let i = 0; i < 8; i++)
-      add([0, 3.12, 0], [2.45, 1.5, 2.45], i % 2 ? "#83ad58" : "#5e924e", "frond", {
-        ry: (i * Math.PI) / 4 + seed * 0.13,
-        detail: i % 2 === 1,
-      });
+      add(
+        [0, 3.12, 0],
+        [2.2, 1.45 + (i % 3) * 0.19, 2.38 + 0.26 * Math.sin(seed + i)],
+        i % 2 ? "#90ae53" : "#507e44",
+        "frond",
+        {
+          rx: i % 2 ? -0.25 : 0.15,
+          ry: (i * Math.PI) / 4 + seed * 0.13 + 0.06 * Math.cos(seed + i),
+          detail: i % 2 === 1,
+        },
+      );
     for (let i = 0; i < 3; i++)
       add(
         [Math.sin(i * 2.1) * 0.17, 2.97, Math.cos(i * 2.1) * 0.17],

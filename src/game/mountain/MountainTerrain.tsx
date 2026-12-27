@@ -117,16 +117,24 @@ function groundMaterial() {
         float broad=mountainNoise(mountainSurface*.65);
         float grain=mountainNoise(mountainSurface*7.0);
         float grainFade=1.0-smoothstep(.1,.7,length(fwidth(mountainSurface)));
-        diffuseColor.rgb *= .74 + broad*.38 + (grain-.5)*.32*grainFade;
-        vec3 dirtScan=mountainScan(groundScan,mountainSurface,mountainNormal,3.6);
+        float meadow=(1.-mountainDirt)*smoothstep(.62,.9,mountainNormal.y);
+        float dry=smoothstep(.45,.86,broad*.45+mountainNoise(mountainSurface*.079)*.55);
+        diffuseColor.rgb *= .68 + broad*.44 + (grain-.5)*.4*grainFade;
+        diffuseColor.rgb *= mix(vec3(1.),mix(vec3(.77,.94,.89),vec3(1.32,1.08,.78),dry),meadow);
+        // Use two scales on horizontal ground. The cliff still has triplanar projection.
+        vec3 dirtScan=texture2D(groundScan,mountainSurface.xz/3.6).rgb;
+        float detail=texture2D(groundScan,mountainSurface.zx/1.7).g;
+        float closeUp=1.-smoothstep(.025,.16,length(fwidth(mountainSurface)));
+        float fleck=clamp((detail-.22)*1.8,-.28,.33)*closeUp*groundScanReady;
         vec3 cliffScan=mountainScan(rockScan,mountainSurface,mountainNormal,2.7);
         float cliff=(1.-smoothstep(.35,.76,abs(mountainNormal.y)))*(1.-mountainDirt);
         diffuseColor.rgb=mix(diffuseColor.rgb,cliffScan*1.18,cliff*rockScanReady*.82);
         diffuseColor.rgb=mix(diffuseColor.rgb,dirtScan*1.32,mountainDirt*groundScanReady*.94);
+        diffuseColor.rgb*=1.+fleck*smoothstep(.58,.91,mountainNormal.y);
 `,
     );
   };
-  material.customProgramCacheKey = () => "mountain-earth-v3";
+  material.customProgramCacheKey = () => "mountain-earth-v4";
   return material;
 }
 

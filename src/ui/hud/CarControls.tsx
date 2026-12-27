@@ -4,7 +4,7 @@ import { useVehicleInput } from "@/game/vehicles/runtime";
 import { LOCK_DEGREES } from "./car-gestures";
 import "./car-controls.css";
 
-export function CarWheel() {
+export function CarWheel({ cabin }: { cabin: boolean }) {
   const steer = useVehicleInput((s) => s.steer);
   return (
     <button
@@ -24,47 +24,69 @@ export function CarWheel() {
         aria-hidden="true"
         style={{ transform: `rotate(${steer * LOCK_DEGREES}deg)` }}
       >
-        <circle cx="80" cy="80" r="78" fill="currentColor" fillOpacity=".05" />
-        <g fill="#162b39" fillOpacity=".83" stroke="#fffef5" strokeOpacity=".65" strokeWidth="1.7">
-          <path d="M13 66Q47 65 61 62H99Q113 65 147 66L146 88Q106 87 100 103L92 149H68L60 103Q54 87 14 88Z" />
-          <circle cx="80" cy="80" r="24" />
-        </g>
-        <circle
-          cx="80"
-          cy="80"
-          r="68"
-          fill="none"
-          stroke="#fffef5"
-          strokeOpacity=".7"
-          strokeWidth="21"
-        />
-        <circle
-          cx="80"
-          cy="80"
-          r="68"
-          fill="none"
-          stroke="#152b38"
-          strokeOpacity=".82"
-          strokeWidth="18"
-        />
-        <path
-          d="M13 68Q10 81 15 96M147 68Q150 81 145 96"
-          stroke="#425d66"
-          strokeWidth="13"
-          fill="none"
-          strokeLinecap="round"
-        />
-        <path
-          d="M12 76H29M131 76H148M73 116L76 134H84L87 116"
-          stroke="#fffef5"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-          opacity=".8"
-        />
-        <path d="M64 78Q80 69 96 78L93 84Q80 79 67 84Z" fill="#fffef5" />
-        <path d="M80 4V20" stroke="#ffb52e" strokeWidth="8" />
+        {cabin ? (
+          <g fill="none">
+            <circle cx="80" cy="80" r="73" stroke="#10293999" strokeWidth="12" />
+            <circle cx="80" cy="80" r="73" stroke="#fffef5a8" strokeWidth="2" />
+            <path
+              d="M9 63Q5 80 9 97M151 63Q155 80 151 97"
+              stroke="#fffef5d9"
+              strokeWidth="7"
+              strokeLinecap="round"
+            />
+            <path d="M80 2V15" stroke="#ffc150" strokeWidth="8" />
+          </g>
+        ) : (
+          <>
+            <circle cx="80" cy="80" r="78" fill="currentColor" fillOpacity=".05" />
+            <g
+              fill="#162b39"
+              fillOpacity=".83"
+              stroke="#fffef5"
+              strokeOpacity=".65"
+              strokeWidth="1.7"
+            >
+              <path d="M13 66Q47 65 61 62H99Q113 65 147 66L146 88Q106 87 100 103L92 149H68L60 103Q54 87 14 88Z" />
+              <circle cx="80" cy="80" r="24" />
+            </g>
+            <circle
+              cx="80"
+              cy="80"
+              r="68"
+              fill="none"
+              stroke="#fffef5"
+              strokeOpacity=".7"
+              strokeWidth="21"
+            />
+            <circle
+              cx="80"
+              cy="80"
+              r="68"
+              fill="none"
+              stroke="#152b38"
+              strokeOpacity=".82"
+              strokeWidth="18"
+            />
+            <path
+              d="M13 68Q10 81 15 96M147 68Q150 81 145 96"
+              stroke="#425d66"
+              strokeWidth="13"
+              fill="none"
+              strokeLinecap="round"
+            />
+            <path
+              d="M12 76H29M131 76H148M73 116L76 134H84L87 116"
+              stroke="#fffef5"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+              opacity=".8"
+            />
+            <path d="M64 78Q80 69 96 78L93 84Q80 79 67 84Z" fill="#fffef5" />
+            <path d="M80 4V20" stroke="#ffb52e" strokeWidth="8" />
+          </>
+        )}
       </svg>
     </button>
   );

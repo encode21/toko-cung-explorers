@@ -21,13 +21,18 @@ const server = await createServer({
   plugins: [react(), tailwind()],
   resolve: {
     alias: [
+      {
+        find: "@/services/aiApi/npc.functions",
+        replacement: root + "/tests/fixtures/hud/npc-api.ts",
+      },
+      { find: "@tanstack/react-start", replacement: root + "/tests/fixtures/hud/server-fn.ts" },
+      { find: "@/game/core/api.functions", replacement: root + "/tests/fixtures/hud/core-api.ts" },
       { find: "@/services/world/client", replacement: qa + "/client.ts" },
       { find: "@", replacement: root + "/src" },
     ],
     dedupe: ["react", "react-dom", "three"],
   },
   server: { host: "127.0.0.1", port: 4219, strictPort: true, fs: { allow: [root] } },
-  optimizeDeps: { include: ["react", "react-dom/client", "react/jsx-runtime"] },
 });
 await server.listen();
 const browser = await chromium.launch({
@@ -40,7 +45,7 @@ const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 740, height: 360 }, hasTouch: true });
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("http://127.0.0.1:4219/?night&worldTime=23:00");
+  await page.goto("http://127.0.0.1:4219/?night&worldTime=23:00&weather=rain");
   await page.waitForFunction(() => window.game?.getState().playerPos[0] > 40);
   await page.waitForTimeout(1800);
   const inspect = () => {
@@ -63,7 +68,14 @@ try {
         });
     });
     const beams = !!car.getObjectByName("TwinRoadBeams");
-    return { fill: scene.getObjectByName("NightVisibilityFill").intensity, road, lenses, beams };
+    const glints = scene.getObjectByName("WetVehicleLights");
+    return {
+      glints: glints.visible ? glints.count : 0,
+      fill: scene.getObjectByName("NightVisibilityFill").intensity,
+      road,
+      lenses,
+      beams,
+    };
   };
   const night = await page.evaluate(inspect);
   assert(night.fill > 0.7);
@@ -71,6 +83,7 @@ try {
   assert(night.road.length <= 2 && night.road.some((l) => l.intensity > 0));
   assert(night.road.every((l) => !l.shadows));
   assert(night.beams);
+  assert.equal(night.glints, 6, "two headlamp and tail pairs plus a motorcycle");
   await page.screenshot({ path: output + "/night-visibility.png" });
   const changeDriver = async (active) => {
     await page.evaluate((value) => window.setNightDriver(value), active);
@@ -85,6 +98,7 @@ try {
     return page.evaluate(inspect);
   };
   const parked = await changeDriver(false);
+  assert.equal(parked.glints, 2, "only motorcycle lights reflect");
   assert.equal(parked.lenses.length, 0, "front and rear lamps off");
   assert.equal(
     parked.road.filter((l) => l.intensity > 0).length,
@@ -97,6 +111,7 @@ try {
   await page.evaluate(() => window.sceneTime.setWorldTime("12:00"));
   await page.waitForTimeout(400);
   const day = await page.evaluate(inspect);
+  assert.equal(day.glints, 0);
   assert.equal(day.fill, 0);
   assert(day.road.every((l) => l.intensity === 0));
   assert.equal(day.lenses.length, 0);

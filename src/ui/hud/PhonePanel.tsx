@@ -5,6 +5,7 @@ import { usePhoneNotices } from "./use-phone-notices";
 import { ArrowLeft, Bell, House } from "lucide-react";
 import { useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from "react";
 import { useDungeon } from "@/game/dungeon/store";
+import { useModernHud } from "@/state/game-settings";
 import { useSceneTime } from "@/game/time/scene-time";
 import { useHud } from "@/state/hud-store";
 import { PhoneAppArtwork, type PhoneAppKind } from "./PhoneAppArtwork";
@@ -273,6 +274,8 @@ export function PhonePanel() {
   const timeOfDay = useSceneTime((state) => state.timeOfDay);
   const minutes = useSceneTime((state) => state.minutes);
   const dungeon = useDungeon((state) => !!state.data?.instance);
+  const modern = useModernHud();
+  const needsWorld = (id: string) => WORLD_APPS.has(id) && !(modern && id === "map");
   const sky = phoneSky(timeOfDay, minutes);
   const invites = useCommunity((s) => s.inbox.invitations.some((i) => !i.sent && !i.active));
   const convoy = useCommunity((s) => !!s.inbox.convoy || !!s.ride);
@@ -280,7 +283,7 @@ export function PhonePanel() {
   useEffect(() => void loadMissions(), []);
 
   const openApp = (id: PhoneAppKind) => {
-    if (useDungeon.getState().data?.instance && WORLD_APPS.has(id)) return;
+    if (useDungeon.getState().data?.instance && needsWorld(id)) return;
     if (id === "community") {
       const { visit, inbox } = useCommunity.getState();
       if (invites || visit) return openCommunity("people");
@@ -332,7 +335,7 @@ export function PhonePanel() {
       <OjekBidCard />
       <div ref={content} className="phone-content">
         <nav className="phone-app-grid" aria-label="Aplikasi handphone">
-          {APPS.filter(({ id }) => !dungeon || !WORLD_APPS.has(id)).map(
+          {APPS.filter(({ id }) => !dungeon || !needsWorld(id)).map(
             ({ id, label, accessible, color }) => (
               <button
                 key={id}

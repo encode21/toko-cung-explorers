@@ -10,6 +10,7 @@ export interface GameSettings {
   cameraSensitivity: number;
   joystickSensitivity: number;
   uiSize: "compact" | "comfortable";
+  hudStyle: "classic" | "modern";
   showQuest: boolean;
   diagnostics: boolean;
 }
@@ -24,6 +25,7 @@ export const useGameSettings = create<
       cameraSensitivity: 1,
       joystickSensitivity: 1,
       uiSize: "compact",
+      hudStyle: "modern",
       showQuest: true,
       diagnostics: false,
       update: (patch) => set(patch),
@@ -31,3 +33,5 @@ export const useGameSettings = create<
     { name: "toko-cung-game-settings", version: 1 },
   ),
 );
+
+export const useModernHud = () => useGameSettings((s) => s.hudStyle === "modern");

@@ -19,7 +19,6 @@ import {
   Star,
   Trophy,
 } from "lucide-react";
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
 import "./principal-board.css";
 
 const categories: Record<LeaderboardCategory, string> = {
@@ -197,11 +196,6 @@ export function PrincipalBoard() {
                     <span>
                       <Star aria-hidden fill="currentColor" />+{quest.rewards.xp} XP
                     </span>
-                    {quest.rewards.point > 0 && (
-                      <span>
-                        <PointCoinIcon />+{quest.rewards.point}
-                      </span>
-                    )}
                     <span>
                       <Clock3 aria-hidden />
                       {quest.repeat_policy === "DAILY" ? "Harian" : "Satu kali"}

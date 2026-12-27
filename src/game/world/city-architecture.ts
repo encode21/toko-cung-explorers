@@ -149,6 +149,27 @@ export function cityArchitecture(lot: BuildingLot): CityArchitecture {
           );
         box("masonry", [x, 0.51, front + 0.14], [opening - 0.08, 0.7, 0.2], palette.inset);
         box("trim", [x, 0.9, front + 0.24], [opening + 0.1, 0.08, 0.4], "#b2a88f");
+        // A striped sunshade marks the open counter, clear of the fascia and pavement.
+        const cloth = ["#b64a37", "#257570", "#d29238"][
+          Math.abs(Math.round(lot.x + lot.z) + i) % 3
+        ]!;
+        const stripe = opening / 7;
+        for (let n = -3; n <= 3; n++) {
+          const color = n % 2 ? "#fff0c9" : cloth;
+          box(
+            "trim",
+            [x + n * stripe, shopHeight - 0.02, front + 0.55],
+            [stripe, 0.055, 0.81],
+            color,
+            { rx: 0.3 },
+          );
+          box(
+            "trim",
+            [x + n * stripe, shopHeight - 0.21, front + 0.93],
+            [stripe, 0.15, 0.04],
+            color,
+          );
+        }
       } else {
         box(
           "trim",
@@ -208,6 +229,17 @@ export function cityArchitecture(lot: BuildingLot): CityArchitecture {
     for (let floor = 1; floor < floors; floor++) {
       const base = floor * floorHeight;
       box("masonry", [0, base + 0.04, front + 0.42], [w + 0.18, 0.19, 0.84], light);
+      if ((seed + floor) % 2 === 0) {
+        const planterX = (seed % 2 ? -1 : 1) * w * 0.26;
+        box("trim", [planterX, base + 1.03, front + 0.78], [1.52, 0.23, 0.35], "#ab6240");
+        for (let i = -2; i <= 2; i++)
+          box(
+            "trim",
+            [planterX + i * 0.28, base + 1.21, front + 0.78],
+            [0.32, i % 2 ? 0.24 : 0.39, 0.29],
+            i % 2 ? "#728e49" : "#46744b",
+          );
+      }
       if (seed % 3 === 0) {
         box("masonry", [0, base + 0.55, front + 0.77], [w - 0.24, 0.82, 0.14], "#aeb8af");
         box("trim", [0, base + 1.01, front + 0.77], [w, 0.09, 0.22], light);

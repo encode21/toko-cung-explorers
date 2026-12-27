@@ -663,7 +663,7 @@
 .warung-world-prompt {
   position: absolute;
   left: 50%;
-  /* Below the player frame + Point/Kas pills so it never covers them. */
+  /* Below the player frame and cash balance so it never covers them. */
   top: max(64px, calc(env(safe-area-inset-top, 0px) + 58px));
   z-index: 24;
   width: min(370px, calc(100% - 190px));
@@ -697,7 +697,7 @@
     top: max(54px, calc(env(safe-area-inset-top, 0px) + 48px));
     width: min(370px, calc(100% - 20px));
   }
-  /* Phones stack the Point/Kas pills under the player frame: keep clear of that left column. */
+  /* Keep clear of the player card on narrow screens. */
   .warung-world-prompt {
     width: min(370px, calc(100% - 200px));
   }

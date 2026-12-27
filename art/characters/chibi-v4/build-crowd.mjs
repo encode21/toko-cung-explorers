@@ -60,24 +60,33 @@ function bake(id, look) {
     const faces = g.index
       ? new Uint32Array(g.index.array)
       : Uint32Array.from({ length: vertices.length / 3 }, (_, i) => i);
-    const [reduced] = MeshoptSimplifier.simplify(
-      faces,
-      vertices,
-      3,
-      Math.min(faces.length, Math.max(36, Math.floor(faces.length * 0.018) * 3)),
-      0.12,
-      ["Permissive"],
-    );
+    // Keep thin glasses and knotted closures continuous even at street distance.
+    const ratio =
+      (look.mascot || id.startsWith("npc-air-")) && o.name.startsWith("Hair") ? 0.14 : 0.018;
+    const [reduced] = o.name.startsWith("Shopkeeper_")
+      ? [faces]
+      : MeshoptSimplifier.simplify(
+          faces,
+          vertices,
+          3,
+          Math.min(faces.length, Math.max(36, Math.floor(faces.length * ratio) * 3)),
+          0.12,
+          ["Permissive"],
+        );
     let parent = o.parent;
     while (parent && !joints.has(parent.name)) parent = parent.parent;
     const joint = parent ? indexOf(parent) : 0;
     const remap = new Map();
-    const color = o.material.color.clone();
-    if (o.material.emissive) color.add(o.material.emissive);
+    const color = new T.Color();
+    const paint = o.material.vertexColors && g.attributes.color;
     for (const i of reduced) {
       if (!remap.has(i)) {
         remap.set(i, positions.length / 3);
         positions.push(...vertices.subarray(3 * i, 3 * i + 3));
+        // Preserve painted irises and outfit details in the single crowd material.
+        if (paint) color.fromBufferAttribute(paint, i).multiply(o.material.color);
+        else color.copy(o.material.color);
+        if (o.material.emissive) color.add(o.material.emissive);
         colors.push(...color.toArray().map((c) => Math.round(255 * Math.min(1, c))));
         if (o.isSkinnedMesh) {
           for (let k = 0; k < 4; k++) {

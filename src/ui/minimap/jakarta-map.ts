@@ -184,7 +184,8 @@ export function drawJakartaMap(
   for (const { bounds, x, z } of VISITOR_PARKING) {
     if (!intersects(bounds, view)) continue;
     fill([bounds], MAP.parking);
-    if (k < (showTransit ? 0.36 : 1.15)) continue;
+    // Keep parking footprints at every scale. Their labels compete with POIs on a city overview.
+    if (k < (navigation ? 0.36 : detailed ? 2 : 1.15)) continue;
     const size = (detailed ? 13 : 9) / k;
     ctx.fillStyle = "#205eaa";
     ctx.fillRect(x - size / 2, z - size / 2, size, size);

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Award, Camera, Gift, House, Pencil, Radio, Shirt, Star, Trophy } from "lucide-react";
 import { useGameCore } from "@/game/core/store";
-import { DAILY_POINT_CAP, nextLevel } from "@/game/core/types";
+import { nextLevel } from "@/game/core/types";
 import { useProfile, type PlayerProfile } from "@/identity/profile-store";
 import { ROLES, roleById } from "@/identity/roles";
 import { leaveChannel, useChannels } from "@/net/channel-store";
@@ -10,11 +10,12 @@ import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { AdventureSkeleton } from "@/ui/adventure/ActionButton";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
+import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
+import { usePlayerMoney } from "@/ui/hud/use-player-money";
 import type { Book } from "@/ui/hud/adventure/Passport";
-import { AvatarPortrait } from "./AvatarPortrait";
+import { ProfilePhotoPortrait } from "./ProfilePhotoPortrait";
 import { CharacterDesigner } from "./CharacterDesigner";
-import { ProfilePhotoPicker, ProfilePhotoPortrait } from "./ProfilePhotoPicker";
+import { ProfilePhotoPicker } from "./ProfilePhotoPicker";
 import "./profile-panel.css";
 
 const AvatarPreview = lazy(() => import("@/game/avatar/AvatarPreview"));
@@ -67,7 +68,10 @@ function ProfileEditor({ profile, onClose }: { profile: PlayerProfile; onClose: 
                 onClick={() => setChoosingPhoto(true)}
               >
                 <span className="profile-avatar" aria-hidden="true">
-                  <ProfilePhotoPortrait profile={profile} photo={profile.photo} label="" />
+                  <ProfilePhotoPortrait
+                    character={profile.equippedCharacter}
+                    photo={profile.photo}
+                  />
                 </span>
                 <span className="profile-edit-photo-icon">
                   <Camera aria-hidden />
@@ -151,6 +155,8 @@ function ProfileEditor({ profile, onClose }: { profile: PlayerProfile; onClose: 
 
 export function ProfilePanel() {
   const snapshot = useGameCore((s) => s.snapshot);
+  const money = usePlayerMoney();
+  const balance = money.value == null ? "—" : `Rp${number(money.value)}`;
   const profile = useProfile((s) => s.profile);
   const error = useProfile((s) => s.error);
   const load = useProfile((s) => s.load);
@@ -214,7 +220,7 @@ export function ProfilePanel() {
           <div className="profile-avatar-wrap">
             <div className="profile-avatar">
               <ProfilePhotoPortrait
-                profile={profile}
+                character={profile.equippedCharacter}
                 photo={profile.photo}
                 label={`Foto profil ${profile.displayName}`}
               />
@@ -234,10 +240,9 @@ export function ProfilePanel() {
             </div>
             {profile.username && <p className="profile-username">@{profile.username}</p>}
             <div className="profile-counters">
-              <span title="Point">
-                <PointCoinIcon />
-                {snapshot ? number(snapshot.wallet.current_balance) : "—"}
-                <small>Point</small>
+              <span title={money.label}>
+                <KasMoneyIcon />
+                {balance}
               </span>
               <span title="Misi selesai">
                 <Star aria-hidden fill="currentColor" strokeWidth={0} />
@@ -251,7 +256,10 @@ export function ProfilePanel() {
         <div className="profile-character">
           <Suspense
             fallback={
-              <AvatarPortrait avatar={profile.avatar} character={profile.equippedCharacter} />
+              <ProfilePhotoPortrait
+                character={profile.equippedCharacter}
+                label="Pratinjau avatar aktif"
+              />
             }
           >
             <AvatarPreview avatar={profile.avatar} character={profile.equippedCharacter} />
@@ -324,10 +332,10 @@ export function ProfilePanel() {
               </section>
               <div className="profile-stat-grid">
                 <article>
-                  <PointCoinIcon />
-                  <strong>{snapshot ? number(snapshot.wallet.earned_today) : "—"}</strong>
-                  <span>Point hari ini</span>
-                  <small>Dari {number(DAILY_POINT_CAP)} Point · WIB</small>
+                  <Award aria-hidden />
+                  <strong>{book ? number(stamps.length) : "—"}</strong>
+                  <span>Stempel terkumpul</span>
+                  <small>Paspor Petualangan</small>
                 </article>
                 <article>
                   <Star aria-hidden fill="currentColor" strokeWidth={0} />

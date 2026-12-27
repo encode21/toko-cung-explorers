@@ -92,6 +92,40 @@
   display: grid;
   gap: 4px;
 }
+.jet-charter .bromo-total {
+  margin-bottom: 8px;
+}
+.jet-charter .jet-actions {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 8px;
+}
+.jet-welcome {
+  width: min(670px, 93vw);
+}
+.jet-welcome .game-light-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #604534;
+}
+.jet-welcome .game-light-card > div {
+  flex: 1;
+}
+.jet-welcome strong {
+  color: #146786;
+}
+.jet-welcome .game-button-soft {
+  color: #146786;
+  background: #dff2f1;
+}
+.jet-welcome p {
+  margin: 2px 0 0;
+}
+.jet-welcome [role="alert"],
 .bromo-panel [role="alert"] {
   color: #a84026;
 }
@@ -582,7 +616,7 @@
     text-align: center;
     padding: 4px;
   }
-  .mmo-hud:has(.bromo-trip) .mmo-topbar .mmo-player {
+  .mmo-hud:not([data-modern]):has(.bromo-trip) .mmo-topbar .mmo-player {
     flex-basis: 148px;
     width: 148px;
   }
@@ -627,15 +661,15 @@
   .bromo-trip .bromo-location[data-walking] svg {
     display: none;
   }
-  .mmo-hud:has(.bromo-trip) .mmo-topbar .mmo-player {
+  .mmo-hud:not([data-modern]):has(.bromo-trip) .mmo-topbar .mmo-player {
     flex-basis: 110px;
     width: 110px;
   }
-  .mmo-hud:has(.bromo-trip > :nth-child(4)) .mmo-topbar .mmo-player {
+  .mmo-hud:not([data-modern]):has(.bromo-trip > :nth-child(4)) .mmo-topbar .mmo-player {
     flex-basis: 48px;
     width: 48px;
   }
-  .mmo-hud:has(.bromo-trip > :nth-child(4)) .mmo-portrait + span {
+  .mmo-hud:not([data-modern]):has(.bromo-trip > :nth-child(4)) .mmo-portrait + span {
     display: none;
   }
   .bromo-seat-picker .bromo-seats .game-button {
@@ -650,5 +684,128 @@
   }
   .bromo-jeeps label {
     font-size: 12px;
+  }
+}
+
+.mmo-hud[data-modern] {
+  &:has(.mmo-player-cluster .mmo-utilitybar) .bromo-trip.hud-actions {
+    --hud-center: calc(50% + 70px);
+  }
+  &:has(.walking-minimap) .bromo-trip.hud-actions {
+    --hud-center: calc(50% + 34px);
+  }
+  &:not(:has(.drive-ui)):has(.mmo-player-cluster .mmo-utilitybar) .bromo-hud.bromo-trip {
+    --hud-center: calc(50% + var(--hud-profile) / 2);
+  }
+  &:not(:has(.drive-ui)) .bromo-trip ~ .hud-notifications {
+    bottom: max(68px, calc(var(--hud-bottom) + 54px));
+    .game-toast { background: #285965; }
+  }
+  &:has(.vehicle-passenger, .voice-status):not(:has(.drive-ui)) .bromo-trip ~ .hud-notifications {
+    bottom: calc(var(--hud-bottom) + 88px);
+  }
+  .bromo-hud.bromo-trip:not([data-walking]) > :is(.bromo-location, .bromo-switch) {
+    background: #285965 padding-box;
+  }
+  .bromo-hud.bromo-trip:not([data-panorama]) {
+    left: var(--hud-center);
+    right: auto;
+    top: var(--hud-top);
+    transform: translateX(-50%);
+  }
+  .bromo-trip[data-walking] {
+    gap: 0;
+    background: var(--hud-paper);
+    border-radius: 24px;
+    box-shadow: var(--hud-rim);
+    .bromo-location[data-walking] {
+      position: static;
+      transform: none;
+      padding-inline: 14px;
+      border-right: 1px solid #e6dacb;
+      border-radius: 0;
+      height: 24px;
+    }
+    > :is(.bromo-location, .game-button) {
+      width: auto;
+      padding-inline: 12px;
+      color: var(--hud-ink);
+      background: none;
+      box-shadow: none;
+      svg { color: #397780; }
+    }
+    .game-button:hover { background: #ffe1a3; }
+  }
+  .bromo-trip.hud-actions {
+    top: var(--hud-row);
+    right: calc(var(--hud-right) + 3 * var(--hud-slot));
+    --side-artwork-size: var(--hud-art);
+    .bromo-location[data-walking] {
+      top: var(--hud-top);
+      left: var(--hud-center);
+      background: var(--hud-paper) padding-box;
+      color: var(--hud-ink);
+      box-shadow: none;
+      svg { color: #397780; }
+    }
+    nav {
+      left: 0;
+      right: auto;
+      grid-template-columns: 1fr;
+      width: 194px;
+      grid-auto-rows: minmax(48px, auto);
+      max-height: calc(var(--world-height, 100dvh) - var(--hud-row) - 100% - var(--hud-bottom) - 8px);
+    }
+  }
+  &:has([data-side-action="daily-login"]) .bromo-trip.hud-actions {
+    right: calc(var(--hud-right) + 4 * var(--hud-slot));
+  }
+  .bromo-trip:has(nav) ~ .hud-notifications .game-toast,
+  &:has(.bromo-trip nav, .camp-editor, [data-chat-dock][data-expanded="true"]) .bromo-meal {
+    visibility: hidden;
+  }
+}
+.bromo-meal > svg { width: 100%; height: 100%; }
+.bromo-meal b {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  padding: 0 4px;
+  font-size: 12px;
+  background: #ffc55e;
+  border: 1px solid #fff4cf;
+  border-radius: 14px;
+}
+.world-viewport:has(.context-action, [data-mobile-punch]) .mmo-hud[data-touch="true"] .bromo-meal {
+  right: calc(var(--mobile-jump-right) + (var(--mobile-jump-size) - var(--dish-size)) / 2);
+  top: calc(var(--mobile-control-center) - var(--mobile-jump-size) / 2 - var(--dish-size) - 34px);
+}
+
+/* Leave room between the balance, landmark and optional tracking map. */
+@media (max-width: 740px) {
+  .mmo-hud[data-modern]:has(.bromo-trip.hud-actions) {
+    .mmo-clock-shortcut {
+      flex-direction: column-reverse;
+      justify-content: center;
+      line-height: 1.1;
+    }
+    .mmo-clock-date {
+      border: 0;
+      padding: 0;
+      margin: 0;
+      font-size: 10px;
+    }
+    .bromo-trip.hud-actions .bromo-location[data-walking] {
+      left: calc(50% + 94px);
+      max-width: 94px;
+      padding-inline: 5px;
+    }
+    &:has(.walking-minimap) {
+      --hud-profile: clamp(170px, 31vw, 212px);
+      .bromo-trip.hud-actions .bromo-location[data-walking] {
+        left: calc(50% + var(--hud-profile) / 2 - 39px);
+        max-width: 78px;
+      }
+    }
   }
 }

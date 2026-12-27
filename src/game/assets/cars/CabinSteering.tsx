@@ -4,6 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { renderedVehicleMotion, rideTelemetry, useVehicleInput } from "../../vehicles/runtime";
 import { attachSteeringWheel, COLUMNS } from "./steering-wheel";
+import { useSceneTime } from "../../time/scene-time";
+import { cabinDisplays } from "./cabin-displays";
 import { nsxGauges } from "./nsx-gauges";
 import { rx7Gauges } from "./rx7-gauges";
 import { r34Gauges } from "./r34-gauges";
@@ -22,11 +24,24 @@ export function CabinSteering({ model, body, children }: Props) {
     const r34 = model === "sport" ? r34Gauges(body) : undefined;
     const rx7 = model === "cung-rx7" ? rx7Gauges(body) : undefined;
     const nsx = model === "cung-nsx" ? nsxGauges(body) : undefined;
-    gauges.current = r34?.update ?? rx7 ?? nsx;
+    const displays = model ? cabinDisplays(body, model) : undefined;
+    gauges.current = displays
+      ? (speed, rpm) => {
+          const { currentTime, timeOfDay } = useSceneTime.getState();
+          displays.update(
+            speed,
+            rpm,
+            rideTelemetry.gear,
+            currentTime,
+            timeOfDay === "NIGHT" || timeOfDay === "EVENING",
+          );
+        }
+      : (r34?.update ?? rx7 ?? nsx);
     return () => {
       gauges.current = undefined;
       nsx?.(0, 0);
       rx7?.(0, 0);
+      displays?.dispose();
       r34?.dispose();
     };
   }, [model, body]);

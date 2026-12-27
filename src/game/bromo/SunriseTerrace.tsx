@@ -3,6 +3,8 @@ import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
+import { LampGlow } from "../world/RoadsideProps";
+import { slabMaterial } from "../world/slab-material";
 import { Shrubs } from "../world/BoulevardTrees";
 import { elevation, type Point } from "./model";
 import {
@@ -73,18 +75,20 @@ const bushes: OutdoorPart[] = Array.from({ length: 30 }, (_, i) => {
     color: ["#4d6b3b", "#5f7a3d", "#7d8142"][i % 3]!,
   };
 });
+const stone = slabMaterial("#baa991", 0.62);
+stone.polygonOffsetFactor = -2;
+const heads: OutdoorPart[] = [],
+  pools: OutdoorPart[] = [];
+for (const [x, z] of fence) {
+  heads.push({ p: [x, floor + 1.51, z], s: [0.29, 0.18, 0.29], color: "#fbd995" });
+  bars.push({ p: [x, floor + 1.64, z], s: [0.4, 0.08, 0.4], color: "#44382e" });
+  pools.push({ p: [x, floor + 0.03, z - 0.67], s: [5.8, 1, 5.8], color: "#dda976" });
+}
 export function SunriseTerrace() {
   return (
     <>
-      <mesh geometry={shape} receiveShadow dispose={null}>
-        <meshStandardMaterial
-          color="#b3a999"
-          roughness={0.95}
-          polygonOffset
-          polygonOffsetFactor={-2}
-          polygonOffsetUnits={-2}
-        />
-      </mesh>
+      <mesh geometry={shape} material={stone} receiveShadow dispose={null} />
+      <LampGlow heads={heads} pools={pools} />
       <OutdoorBatch items={joints} shadows={false} />
       <OutdoorBatch items={masonry} />
       <OutdoorBatch items={bars} shadows={false} />

@@ -44,11 +44,11 @@ export const NPC_CONFIG: NpcConfig[] = [
     role: "owner",
     zone: "storefront",
     persona:
-      "Ko Asu adalah papanya Koko Cung, bapak senior pemilik Toko Cung yang hangat dan ramah. Mengenakan cheongsam marun, berkacamata, bermasker, dan berambut abu-abu. Menyambut pengunjung di depan toko, cerita soal toko dan berbagi tips dagang.",
-    points: [[-3.2, 0, 6.2]],
+      "Ko Asu adalah papanya Koko Cung, bapak senior pemilik Toko Cung yang hangat dan ramah. Mengenakan cheongsam marun, berkacamata persegi, dan berambut abu-abu. Menyambut pengunjung di depan toko, cerita soal toko dan berbagi tips dagang.",
+    points: [[-3.35, 0, 3.85]],
     speed: 0,
     seed: 251,
-    yaw: 0,
+    yaw: 0.32,
     activity: "Idle",
   },
   {
@@ -59,10 +59,10 @@ export const NPC_CONFIG: NpcConfig[] = [
     zone: "storefront",
     persona:
       "Koko Cung, anak Ko Asu yang sekarang menjalankan Toko Cung. Berbaju cheongsam merah, ramah tapi tegas soal sewa dan tagihan. Menyambut pengunjung, menawarkan kulakan grosir, dan mengingatkan pemilik warung agar tidak nunggak.",
-    points: [[2.8, 0, 5.5]],
+    points: [[3.35, 0, 3.85]],
     speed: 0,
     seed: 252,
-    yaw: 0,
+    yaw: -0.32,
     activity: "Idle",
     avatarId: "npc_daily_cung",
   },

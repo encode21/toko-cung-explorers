@@ -7,6 +7,8 @@ export async function worldRequest(operation: string, data: any) {
   if (operation === "community" && w.communityTransport) return w.communityTransport(data);
   if (["adventure", "mobility"].includes(operation) && w.adventureTransport)
     return w.adventureTransport(operation, data);
+  if (operation === "adventure" && data.action === "read")
+    return { level: 1, stamps: [], levels: [] };
   if (["story", "finale"].includes(operation) && w.bookTransport)
     return w.bookTransport(operation, data);
   if (operation === "staff" && w.staffTransport) return w.staffTransport(data);

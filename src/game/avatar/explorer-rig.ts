@@ -3,6 +3,7 @@ import { createDrinkCup } from "./drink-cup.ts";
 import { applyHairColor } from "./hair-motion.ts";
 import { createWardrobeEffects } from "./wardrobe-effects.ts";
 import { createExplorerLook } from "./explorer-look.ts";
+import { attachMascotDetails } from "./mascot-details.ts";
 import { createPoliceUniform } from "./police-uniform.ts";
 import { buildWardrobe } from "./wardrobe-meshes.ts";
 import { CROWN_HATS, WARDROBE } from "../../identity/wardrobe.ts";
@@ -258,12 +259,14 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
   const actions = new Map(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
   const effects = createWardrobeEffects(scene);
   let wings: T.Object3D | undefined;
+  let removeMascot: (() => void) | undefined;
   let police: ReturnType<typeof createPoliceUniform> = null;
   function apply(
     raw: ExplorerAppearance,
     silhouette = false,
-    identity?: Pick<AvatarConfig, "hair" | "expression" | "uniform">,
+    identity?: Pick<AvatarConfig, "hair" | "expression" | "uniform" | "mascot">,
   ) {
+    removeMascot?.();
     const config = normalizeExplorer(raw);
     if (legacyCuts) {
       for (const slot of ["top", "bottom", "footwear"] as const)
@@ -318,6 +321,8 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
         item.visible = item.name === config[slot];
       });
     }
+    removeMascot =
+      prepared && identity?.mascot ? attachMascotDetails(scene, identity.mascot) : undefined;
     const uniformed = identity?.uniform === "police";
     if (uniformed) police ??= createPoliceUniform(scene);
     police?.show(uniformed);
@@ -344,6 +349,7 @@ export function createExplorerRig(source: T.Object3D, clips: T.AnimationClip[]) 
     dispose() {
       effects.dispose();
       police?.dispose();
+      removeMascot?.();
       // The component releases mixer bindings after dropping its cached action references.
       mixer.stopAllAction();
       materials.forEach((m) => m.dispose());

@@ -289,6 +289,19 @@ export function ChatPreview() {
         <Smile aria-hidden="true" />
       </button>
       <TalkButton className="mmo-chat-round mmo-chat-talk" />
+      {!typing && !tray && (
+        <button
+          type="button"
+          className="hud-hotkeys"
+          data-hotkeys
+          aria-label="Bantuan tombol pintas"
+          aria-keyshortcuts="F1 Shift+/"
+          title="Tombol pintas (? atau F1)"
+          onClick={() => open("hotkeys")}
+        >
+          <span>?</span>
+        </button>
+      )}
 
       {tray && (
         <div

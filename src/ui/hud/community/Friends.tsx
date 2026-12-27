@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, LockKeyhole, Search, UserPlus } from "lucide-react";
 import { useNet } from "@/net/net-store";
-import { normalizeAvatar } from "@/identity/avatar";
 import type { PlayerProfile } from "@/identity/profile-store";
 import { worldRequest } from "@/services/world/client";
-import { ProfilePhotoPortrait } from "@/ui/profile/ProfilePhotoPicker";
+import { ProfilePhotoPortrait } from "@/ui/profile/ProfilePhotoPortrait";
 import "@/ui/profile/player-portrait.css";
 import { PhoneAppArtwork } from "../PhoneAppArtwork";
 import {
@@ -63,10 +62,7 @@ function FriendAvatar({ person }: { person: Person }) {
     <div ref={portrait} className="player-portrait" aria-hidden>
       {data || player?.avatar ? (
         <ProfilePhotoPortrait
-          profile={{
-            avatar: normalizeAvatar(data?.avatar ?? player?.avatar),
-            equippedCharacter: data ? data.equippedCharacter : (player?.character ?? null),
-          }}
+          character={data ? data.equippedCharacter : player?.character}
           photo={data?.photo}
           label=""
         />

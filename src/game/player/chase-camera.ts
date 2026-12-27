@@ -35,6 +35,7 @@ export function setChaseView(
   aspect: number,
   rearYaw: number,
   slope = 0,
+  viewportHeight = 500,
 ) {
   let distance = 11 * zoom;
   let orbit = Math.max(0, pitch);
@@ -65,4 +66,8 @@ export function setChaseView(
     focus.y + (car ? 0 : 0.5) + distance * Math.sin(orbit),
     focus.z + Math.cos(yaw) * radius,
   );
+  // The two 44px touch targets take a larger share of short screens. Tilt
+  // the aim a little below the roof, keeping the same eye position.
+  if (car && viewportHeight < 500)
+    focus.y -= distance * Math.min(0.045, (500 - viewportHeight) * 0.00025);
 }

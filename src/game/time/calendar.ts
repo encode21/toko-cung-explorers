@@ -42,8 +42,10 @@ const shortDay = new Intl.DateTimeFormat("id-ID", {
 /** "Kamis, 12 Januari 2026" for the game date of a real instant. */
 export const gameDateLabel = (ms: number) =>
   longDay.format(Date.parse(`${gameDate(ms)}T00:00:00Z`));
+export const shortGameDateLabel = (ms: number) =>
+  shortDay.format(Date.parse(`${gameDate(ms)}T00:00:00Z`));
 /** "Kam, 12 Jan · 14.30" in game time, for due dates. */
 export function gameMoment(ms: number) {
   const { hour, minute } = gameClock(ms);
-  return `${shortDay.format(Date.parse(`${gameDate(ms)}T00:00:00Z`))} · ${pad(hour)}.${pad(minute)}`;
+  return `${shortGameDateLabel(ms)} · ${pad(hour)}.${pad(minute)}`;
 }

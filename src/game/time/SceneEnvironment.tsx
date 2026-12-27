@@ -1,32 +1,66 @@
 /** @jsxImportSource @/game/jsx */
-import { isGangPosition } from "@/game/gang/store";
 import { isHomeRoom } from "@/game/home/model";
 import { useGame } from "@/state/game-store";
-import { isMountainPosition } from "@/game/mountain/model";
-import { warungSlotAt } from "@/game/warung/model";
 import { useMountainLocation } from "@/game/engine/location";
 import { VehicleLightPool } from "@/game/traffic/VehicleLights";
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AmbientLight, DirectionalLight, HemisphereLight, Fog, Color } from "three";
+import {
+  type PointLight,
+  AmbientLight,
+  DirectionalLight,
+  HemisphereLight,
+  Fog,
+  Color,
+} from "three";
 import { LOW_QUALITY, shadowMapSize } from "@/game/engine/quality";
 import { selectBudgetLow, selectBudgetTier, useRenderBudget } from "@/game/engine/AdaptiveQuality";
 import { advanceSceneTime, useSceneTime } from "./scene-time";
-import { sceneLighting as light, updateSceneLighting } from "./lighting";
+import { sceneLighting as light, updateSceneLighting, shadowFocus } from "./lighting";
+import { nearestPool } from "./local-light";
+import { reducedMotion } from "../vehicles/visual";
+import {
+  drying,
+  lateNight,
+  lightning,
+  wetness,
+  quietHours,
+  stormLight,
+  windTime,
+  sunVeil,
+  moonlight,
+} from "./atmosphere";
 import { currentWeather } from "@/game/weather/store";
 
-const newSkyFill = new Color("#b3c5e5");
+const dayFill = new Color("#b1d3f7");
+const nightFillColor = new Color("#829fda");
+const groundDay = new Color("#ae8e6f");
+const groundNight = new Color("#555570");
 
-const RAIN_SKY = new Color("#7d8890");
+const storeFill = new Color("#fff0dc");
+const coastSunset = new Color("#ff9d62");
 const sky = new Color();
-export function SceneEnvironment({ outdoor = true }: { outdoor?: boolean }) {
+const fillTint = new Color();
+const bounceColor = new Color();
+export function SceneEnvironment({
+  outdoor = true,
+  area,
+  view,
+}: {
+  outdoor?: boolean;
+  area?: string;
+  view?: { fogNear: number; fogFar: number };
+}) {
   const inMountain = useMountainLocation();
+  const bounce = useRef<PointLight>(null);
   const nightFill = useRef<DirectionalLight>(null);
   const sun = useRef<DirectionalLight>(null);
   const hemisphere = useRef<HemisphereLight>(null);
   const ambient = useRef<AmbientLight>(null);
   const low = useRenderBudget(selectBudgetLow);
   const tier = useRenderBudget(selectBudgetTier);
+  const adaptation = useRef(0);
+  const lastExterior = useRef<boolean | undefined>(undefined);
   const mapSize = low ? 512 : shadowMapSize(tier);
   // Keep sun castShadow in sync with the same adaptive gate as Canvas `shadows`.
   useEffect(() => {
@@ -38,56 +72,119 @@ export function SceneEnvironment({ outdoor = true }: { outdoor?: boolean }) {
     light.shadow.needsUpdate = true;
   }, [low, mapSize]);
   // Negative priority updates the single clock and shared lighting before fixture/sky callbacks.
-  useFrame(({ scene, gl }) => {
+  useFrame(({ scene, gl }, delta) => {
     advanceSceneTime(performance.now());
-    updateSceneLighting(useSceneTime.getState().minutes);
-    const rain = outdoor ? currentWeather().rain : 0;
-    light.top.lerp(RAIN_SKY, rain * 0.75);
-    light.horizon.lerp(RAIN_SKY, rain * 0.7);
-    light.cloud.lerp(RAIN_SKY, rain * 0.8);
-    light.sunVisibility *= 1 - rain * 0.9;
+    const { playerPos: player, inside } = useGame.getState();
+    const exterior = outdoor && !inside;
+    const rain = exterior ? currentWeather().rain : 0;
+    const minutes = useSceneTime.getState().minutes;
+    updateSceneLighting(minutes, rain);
+    if (area === "mandalika" && minutes > 900) {
+      const dusk = Math.max(0, 1 - Math.abs(light.direction.y - 0.1) * 4) * light.sunVisibility;
+      light.horizon.lerp(coastSunset, 0.31 * dusk);
+      light.cloud.lerp(coastSunset, 0.21 * dusk);
+    }
+    const reduced = reducedMotion();
+    const dt = Math.min(0.15, delta);
+    const sunStrength = exterior ? light.sunVisibility * Math.max(0, light.direction.y) : 0;
+    wetness.value = drying(wetness.value, rain, delta, sunStrength);
+    quietHours.value = lateNight(minutes);
+    stormLight.value = lightning(Date.now(), rain, reduced);
+    moonlight.value = light.moonVisibility;
+    if (!reduced) windTime.value += dt;
+    sunVeil.value = sunStrength;
+    if (lastExterior.current !== undefined && lastExterior.current !== exterior)
+      adaptation.current = exterior ? 0.09 : -0.12;
+    lastExterior.current = exterior;
+    adaptation.current = reduced ? 0 : adaptation.current * Math.exp(-dt * 3.4);
     if (!sun.current || !hemisphere.current || !ambient.current) return;
-    const player = useGame.getState().playerPos;
-    const mountain = isMountainPosition(player[0], player[2]);
-    const followPlayer =
-      Math.abs(player[0]) > 64 ||
-      player[2] < -32 ||
-      player[2] > 48 || // Keep the sun shadow camera over the Jakarta mainland.
-      mountain ||
-      warungSlotAt(player[0], player[2]) >= 0 ||
-      isGangPosition(player[0], player[2]) ||
-      isHomeRoom(player[0], player[2]);
-    sun.current.target.position.set(
-      followPlayer ? player[0] : 0,
-      followPlayer ? player[1] - 0.83 : 0,
-      followPlayer ? player[2] : 0,
-    );
+    const target = sun.current.target.position;
+    if (inside) target.set(0, 0, 0);
+    else target.set(player[0], player[1] - 0.83, player[2]);
+    if (!low) shadowFocus(target, light.direction, mapSize);
     sun.current.target.updateMatrixWorld();
     sun.current.position.copy(light.direction).multiplyScalar(65).add(sun.current.target.position);
     sun.current.color.copy(light.sun);
-    sun.current.intensity = light.intensity * (low ? 0.94 : 1.08);
-    hemisphere.current.color.copy(light.horizon).lerp(newSkyFill, light.street);
+    const night = light.street;
+    const breeze = windTime.value;
+    const shade = 0.5 + 0.5 * Math.sin(player[0] * 0.017 + player[2] * 0.012 + breeze * 0.17);
+    const cloudShade = 1 - 0.105 * sunStrength * shade * shade;
+    sun.current.intensity = light.intensity * (low ? 1.02 : 1.15) * cloudShade;
+    // Keep skylight cool on shaded faces and bounce warmer light up from the ground.
+    hemisphere.current.color.copy(light.horizon).lerp(dayFill, 0.48).lerp(nightFillColor, night);
+    hemisphere.current.groundColor.copy(groundDay).lerp(groundNight, night);
     hemisphere.current.intensity =
-      light.hemisphere * (LOW_QUALITY || low ? 1.15 : 0.9 + light.street * 0.1);
+      light.hemisphere * (low ? 1.22 : 1) + night * 0.23 + rain * 0.23 + stormLight.value * 0.36;
     ambient.current.color.copy(hemisphere.current.color);
-    // Gentle daytime fill; keep faces, paths and dark materials readable at night.
-    hemisphere.current.intensity += light.street * 0.6;
-    ambient.current.intensity = light.ambient + (1 - light.street) * 0.045 + light.street * 0.55;
-    if (nightFill.current) nightFill.current.intensity = light.street * 0.75;
-    // Rain: overcast grey sky and a dimmer sun, outdoors only.
-    sun.current.intensity *= 1 - 0.55 * rain;
+    ambient.current.intensity = light.ambient + night * 0.15;
+    if (!exterior) {
+      hemisphere.current.intensity = Math.max(hemisphere.current.intensity, 1.05);
+      ambient.current.color.lerp(storeFill, 0.6);
+      ambient.current.intensity = Math.max(ambient.current.intensity, 0.48);
+    }
+    // The store's ceiling lights stay warm through rain and after sunset.
+    if (inside) {
+      hemisphere.current.color.lerp(storeFill, 0.75);
+      hemisphere.current.intensity = Math.max(hemisphere.current.intensity, 1.55);
+      ambient.current.color.copy(storeFill);
+      ambient.current.intensity = Math.max(light.ambient, 0.68);
+    }
+    if (exterior && area === "gang") hemisphere.current.groundColor.lerp(storeFill, night * 0.045);
+    if (area === "warung" || area === "rumah") {
+      ambient.current.color.lerp(storeFill, 0.48);
+      ambient.current.intensity = Math.max(0.58, ambient.current.intensity);
+    }
+    // One unshadowed local bounce on capable devices. Phones reuse the existing fill.
+    const pool = exterior && night > 0.01 ? nearestPool(...player) : undefined;
+    let amount = 0;
+    if (pool) {
+      const dx = player[0] - pool.p[0],
+        dz = player[2] - pool.p[2];
+      amount =
+        night *
+        Math.max(
+          0,
+          1 - (dx * dx + dz * dz) / Math.min(64, Math.max(9, pool.s[0] * pool.s[2] * 0.4)),
+        );
+      bounceColor.set(pool.color).lerp(storeFill, 0.34);
+    }
+    if (nightFill.current) {
+      nightFill.current.intensity = night * 0.75;
+      fillTint.set("#9ebff6");
+      if (!bounce.current && pool) fillTint.lerp(bounceColor, amount * 0.16);
+      nightFill.current.color.lerp(fillTint, 1 - Math.exp(-8 * dt));
+    }
+    if (bounce.current) {
+      if (pool) {
+        bounce.current.position.set(pool.p[0], pool.p[1] + 3.45, pool.p[2]);
+        bounce.current.color.copy(bounceColor);
+      }
+      bounce.current.intensity = amount * 6;
+    }
     sky.copy(light.horizon);
+    const mist =
+      exterior && (area === "gunung" || area === "gang")
+        ? (area === "gunung" ? 0.24 : 0.12) * Math.max(night, 1 - sunStrength) * (1 - rain)
+        : 0;
+    sky.addScalar(stormLight.value * 0.065);
     // The Rumah paints its own dark surround; don't repaint it with the sky.
     const home = isHomeRoom(player[0], player[2]);
     if (!home) {
-      if (scene.fog instanceof Fog) scene.fog.color.copy(sky);
+      if (scene.fog instanceof Fog) {
+        scene.fog.color.copy(sky);
+        if (view) {
+          // Pull distant silhouettes into the haze without changing the camera or culling.
+          scene.fog.near = view.fogNear * (exterior ? 0.5 - 0.32 * rain - mist : 1);
+          scene.fog.far = view.fogFar * (1 - 0.44 * rain - mist);
+        }
+      }
       if (scene.background instanceof Color) scene.background.copy(sky);
       // A necessary buffer resize clears to transparent before the next frame. Keep the
       // canvas backing in sync with the sky so it cannot expose the white page underneath.
       gl.domElement.style.backgroundColor = sky.getStyle();
     }
-    scene.environmentIntensity = 0.65 - light.street * 0.15;
-    gl.toneMappingExposure = 1;
+    scene.environmentIntensity = exterior ? 0.42 - night * 0.3 : 0.54;
+    gl.toneMappingExposure = 1 + adaptation.current;
   }, -2);
   return (
     <group name="SceneTimeLighting">
@@ -96,11 +193,14 @@ export function SceneEnvironment({ outdoor = true }: { outdoor?: boolean }) {
         ref={nightFill}
         name="NightVisibilityFill"
         position={[18, 35, 22]}
-        color="#c8dcff"
+        color="#9ebff6"
         intensity={0}
         castShadow={false}
       />
-      <hemisphereLight ref={hemisphere} groundColor="#8b816c" />
+      {outdoor && !low && !LOW_QUALITY && (
+        <pointLight ref={bounce} distance={8} intensity={0} castShadow={false} />
+      )}
+      <hemisphereLight ref={hemisphere} groundColor="#ae8e6f" />
       <ambientLight ref={ambient} />
       <directionalLight
         ref={sun}

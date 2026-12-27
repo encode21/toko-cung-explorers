@@ -1863,14 +1863,15 @@
     0 8px 0 #1c254a26,
     0 20px 70px #07153055;
 }
-.game-light > .game-panel-header {
+/* The same title bar serves the light dialogs, journal and settings. */
+:is(.game-light, .game-quest-journal-sheet, .game-settings-modal) > .game-panel-header {
   min-height: 54px;
   padding: 5px 12px 5px 20px;
   border: 0;
   background: #51a9e3;
   color: #fff;
 }
-.game-light > .game-panel-header h2 {
+:is(.game-light, .game-quest-journal-sheet, .game-settings-modal) > .game-panel-header h2 {
   font-size: clamp(18px, 2.5vw, 25px);
   font-weight: 800;
   text-shadow: 0 2px #21598c50;
@@ -1878,19 +1879,38 @@
 .game-light > .game-panel-header p {
   color: #e9f8ff;
 }
-.game-light > .game-panel-header .game-icon-button {
+:is(.game-light, .game-quest-journal-sheet, .game-settings-modal) > .game-panel-header .game-icon-button {
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: #fff;
 }
-.game-light > .game-panel-header .game-icon-button:hover {
-  background: #ffffff29;
+.game-panel:is(.game-light, .game-quest-journal-sheet, .game-settings-modal, .game-daily-mission-sheet, .game-daily-login-sheet, .game-fishing-sheet)
+  > .game-panel-header [data-game-close] {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #183d652e 53%, transparent 56%);
+  min-height: 44px;
+  outline-offset: -4px;
+
+  & svg {
+    width: 23px;
+    height: 23px;
+    stroke-width: 3;
+  }
 }
-.game-light > .game-panel-header .game-icon-button svg {
-  width: 28px;
-  height: 28px;
-  stroke-width: 3;
+:is(.game-light, .game-quest-journal-sheet, .game-settings-modal) > .game-panel-header [data-game-close]:hover {
+  background-color: #ffffff29;
+}
+@media (max-height: 430px) {
+  :is(.game-light, .game-quest-journal-sheet, .game-settings-modal) > .game-panel-header {
+    min-height: 44px;
+    padding: 0 8px 0 16px;
+  }
+  :is(.game-light, .game-quest-journal-sheet, .game-settings-modal) > .game-panel-header h2 {
+    font-size: 18px;
+  }
 }
 .game-light > .game-panel-footer {
   border-top: 1px solid #e6dacb;

@@ -96,7 +96,20 @@ export function tollRails() {
       for (let i = from; i <= to; i++) {
         const p = edge(i, side),
           previous = path.at(-1);
-        if (previous) path.push(between(previous, p));
+        // A pedestrian opening across the west shoulder at Malang arrivals.
+        if (previous && p.x < -8500 && previous.z > 2260 && p.z < 2260 && previous.z < 2270) {
+          const at = (z: number) =>
+            post(
+              T.MathUtils.lerp(previous.x, p.x, (z - previous.z) / (p.z - previous.z)),
+              z,
+              p.yaw,
+              0,
+            );
+          path.push(at(2260.85));
+          rail(path);
+          path.length = 0;
+          path.push(at(2259.15));
+        } else if (previous) path.push(between(previous, p));
         path.push(p);
       }
       rail(path);

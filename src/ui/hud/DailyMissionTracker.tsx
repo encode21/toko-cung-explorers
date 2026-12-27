@@ -5,7 +5,7 @@ import { dailyActionLabel } from "@/game/daily/types";
 import { useDungeon } from "@/game/dungeon/store";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
+import { Star } from "lucide-react";
 import { QuestTrackerButton, QuestTrackerCard } from "./QuestTrackerCard";
 import "./daily-mission-tracker.css";
 
@@ -83,8 +83,7 @@ export function DailyMissionTracker() {
             {target.claim ? "Kembali ke Koko Cung." : "Aksi tersedia di HUD saat dekat tujuan."}
           </p>
           <span className="daily-tracker-reward">
-            <PointCoinIcon /> {target.quest.definition.reward.cungPoint} Point ·{" "}
-            {target.quest.definition.reward.xp} XP
+            <Star aria-hidden fill="currentColor" /> {target.quest.definition.reward.xp} XP
           </span>
         </QuestTrackerCard>
       )}

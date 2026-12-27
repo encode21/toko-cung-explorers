@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CloudRain, Moon, Sun, Waves } from "lucide-react";
 import { useMountainLocation } from "@/game/engine/location";
 import { isGangPosition } from "@/game/gang/store";
 import { useHome } from "@/game/home/store";
@@ -16,8 +17,8 @@ function shortcutCondition(inKampung: boolean, inMountain: boolean): WeatherCond
   return !inMountain && rain > 0 ? "rain" : "clear";
 }
 
-export function WeatherShortcut() {
-  const night = useSceneTime((s) => s.timeOfDay === "NIGHT");
+export function WeatherShortcut({ minimal = false }: { minimal?: boolean } = {}) {
+  const night = useSceneTime((s) => s.timeOfDay === "EVENING" || s.timeOfDay === "NIGHT");
   const inHome = useHome((s) => s.inside);
   const inKampung = useGame((s) => {
     const [x, , z] = s.pendingTeleport ?? s.playerPos;
@@ -33,6 +34,8 @@ export function WeatherShortcut() {
     return () => window.clearInterval(timer);
   }, [showKampung, inMountain]);
 
+  const condition = weather === "clear" && night ? "night" : weather;
+  const Icon = { clear: Sun, night: Moon, rain: CloudRain, flood: Waves }[condition];
   return (
     <button
       type="button"
@@ -44,7 +47,11 @@ export function WeatherShortcut() {
       aria-haspopup="dialog"
       onClick={() => useHud.getState().setSheet("weather")}
     >
-      <WeatherShortcutArtwork condition={weather === "clear" && night ? "night" : weather} />
+      {minimal ? (
+        <Icon aria-hidden size={21} fill={condition === "flood" ? "none" : "currentColor"} />
+      ) : (
+        <WeatherShortcutArtwork condition={condition} />
+      )}
     </button>
   );
 }

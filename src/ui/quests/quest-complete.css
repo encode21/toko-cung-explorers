@@ -65,7 +65,7 @@
   align-items: center;
 }
 
-.quest-complete-coin {
+.quest-complete-star {
   position: relative;
   display: grid;
   place-items: center;
@@ -76,7 +76,7 @@
   background: #eee9cd;
 }
 
-.quest-complete-coin > svg:first-child {
+.quest-complete-star > svg:first-child {
   width: 84px;
   height: 84px;
   filter: drop-shadow(0 3px 0 #cba2483d);
@@ -108,13 +108,6 @@
     -2px 2px #79584d,
     2px 2px #79584d,
     0 3px #79584d;
-}
-
-.quest-complete-point-label {
-  margin-top: 3px;
-  color: #9a7a4b;
-  font-size: 12px;
-  font-weight: 800;
 }
 
 .quest-complete-message {
@@ -228,12 +221,12 @@
     padding: 12px 20px 6px;
   }
 
-  .quest-complete-coin {
+  .quest-complete-star {
     width: 88px;
     height: 88px;
   }
 
-  .quest-complete-coin > svg:first-child {
+  .quest-complete-star > svg:first-child {
     width: 68px;
     height: 68px;
   }

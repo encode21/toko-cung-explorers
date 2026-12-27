@@ -464,7 +464,8 @@ export function Terrain() {
   const cell = (v: number) => Math.floor((v + 9900) / 500) * 500 - 9900;
   const x = useGame((s) => cell(s.playerPos[0])),
     z = useGame((s) => cell(s.playerPos[2]));
-  const low = useRenderBudget(selectBudgetLow) && z > -8900;
+  const mobile = useRenderBudget(selectBudgetLow);
+  const low = mobile && z > -8900;
   const far = useMemo(
     () => ground(-9900, -9900, low ? 90 : 180, low ? 135 : 270, low ? 100 : 50, [x, z]),
     [x, z, low],
@@ -472,6 +473,9 @@ export function Terrain() {
   const roads = useMemo(() => [...wear(), ...roadMeshes()], []);
   useEffect(() => () => far.geometry.dispose(), [far]);
   useEffect(() => () => roads.forEach((g) => g.dispose()), [roads]);
+  // At Penanjakan the entire road network fits in the frustum. Drop distant decals
+  // on low quality using the same 500 m cells as the terrain. Keep the full skyline.
+
   const tiles = [];
   for (let i = x - 500; i <= x + 500; i += 500)
     for (let j = z - 500; j <= z + 500; j += 500) {
@@ -488,18 +492,26 @@ export function Terrain() {
         />
       </mesh>
       {tiles}
-      {roads.map((geometry, i) => (
-        <mesh
-          key={i}
-          geometry={geometry}
-          material={
-            geometry.userData["sand"]
-              ? sandMaterial
-              : (paved[geometry.userData["paved"] as keyof typeof paved] ?? roadMaterial)
-          }
-          receiveShadow
-        />
-      ))}
+      {roads.map((geometry, i) => {
+        if (mobile) {
+          if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+          const { center, radius } = geometry.boundingSphere!;
+          const reach = geometry.userData["sand"] ? 1600 : 3200;
+          if (Math.hypot(center.x - x - 250, center.z - z - 250) > reach + radius) return null;
+        }
+        return (
+          <mesh
+            key={i}
+            geometry={geometry}
+            material={
+              geometry.userData["sand"]
+                ? sandMaterial
+                : (paved[geometry.userData["paved"] as keyof typeof paved] ?? roadMaterial)
+            }
+            receiveShadow
+          />
+        );
+      })}
     </>
   );
 }

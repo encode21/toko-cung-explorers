@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import type { Group } from "three";
-import { sceneLighting } from "../time/lighting";
+import { wetness } from "../time/atmosphere";
+import { registerPools } from "../time/local-light";
+import { sceneLighting, streetLevel } from "../time/lighting";
 import { mobilityNow } from "../mobility/store";
 import { registerFixtures, useFalls, type Fall, type Fixture, type Lamp } from "./roadside";
 import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
@@ -39,28 +41,72 @@ export function Falling({
 }
 
 const headMaterial = new T.MeshStandardMaterial({ emissive: "#ffd9a0", emissiveIntensity: 0 });
+// A depth-tested glow per fixture, sharing the culled lamp batch layout.
+const haloGeometry = new T.PlaneGeometry(1, 1);
+const haloMaterial = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  uniforms: { night: streetLevel, wet: wetness },
+  vertexShader: `varying vec2 at;
+    varying float fade;
+    void main(){
+      at=uv*2.-1.;
+      vec4 center=modelViewMatrix*instanceMatrix[3];
+      fade=1.-smoothstep(55.,145.,-center.z);
+      center.xy+=position.xy*3.;
+      center.z+=.24;
+      gl_Position=projectionMatrix*center;
+    }`,
+  fragmentShader: `uniform float night,wet;
+    varying vec2 at;
+    varying float fade;
+    void main(){
+      float r=dot(at,at);
+      float light=exp(-5.*r)*.22+exp(-44.*r)*.59;
+      gl_FragColor=vec4(vec3(1.,.72,.41)*light*night*fade*(1.+.32*wet),1.);
+    }`,
+});
 const poolGeometry = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Painted light on the pavement. Hundreds of real lights would be far too slow on phones. */
 const poolMaterial = new T.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   blending: T.AdditiveBlending,
-  uniforms: { night: { value: 0 } },
-  vertexShader: `varying vec2 at;varying vec3 tint;void main(){at=uv*2.-1.;tint=vec3(1.);
+  uniforms: { night: streetLevel, wet: wetness },
+  vertexShader: `varying vec2 at;varying vec3 tint;varying vec3 streak;
+  void main(){at=uv*2.-1.;tint=vec3(1.);
+  vec2 center=(modelMatrix*instanceMatrix[3]).xz;
+  vec2 toward=cameraPosition.xz-center;
+  vec2 dir=toward/max(.01,length(toward));
+  vec2 shift=(modelMatrix*instanceMatrix*vec4(position,0.)).xz;
+  streak=vec3(dot(shift,vec2(-dir.y,dir.x)),dot(shift,dir),shift.y+center.y);
 #ifdef USE_INSTANCING_COLOR
 tint=instanceColor;
 #endif
 gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform float night;varying vec2 at;varying vec3 tint;void main(){float a=max(0.,1.-length(at));gl_FragColor=vec4(tint*vec3(1.,.68,.34)*a*a*.75*night,1.);}`,
+  fragmentShader: `uniform float night,wet;varying vec2 at;varying vec3 tint;varying vec3 streak;
+    void main(){
+      float radius=length(at);
+      float a=max(0.,1.-radius);
+      vec3 spill=tint*vec3(1.,.68,.34)*a*a*.75;
+      if(wet>.01){
+        float w=abs(streak.x)*1.8;
+        float grain=fract(52.982*fract(floor(streak.z*17.)*.0671+floor(streak.x*8.)*.00584));
+        float shine=smoothstep(-1.4,1.,streak.y)*(1.-smoothstep(.18,1.,radius));
+        spill+=tint*vec3(1.,.76,.48)*wet*shine*(.25+.52*grain)/(1.+w*w);
+      }
+      gl_FragColor=vec4(spill*night,1.);
+    }`,
 });
 
 /** Lamp heads and the light below them, which come on with the street lighting. */
 export function LampGlow({ heads, pools }: { heads: OutdoorPart[]; pools: OutdoorPart[] }) {
   const glow = useRef<Group>(null);
+  useEffect(() => registerPools(pools), [pools]);
   useFrame(() => {
     const night = sceneLighting.street;
     headMaterial.emissiveIntensity = night * 1.6;
-    poolMaterial.uniforms["night"]!.value = night;
     if (glow.current) glow.current.visible = night > 0.01;
   });
   return (
@@ -69,6 +115,14 @@ export function LampGlow({ heads, pools }: { heads: OutdoorPart[]; pools: Outdoo
         <CulledOutdoorBatch items={heads} material={headMaterial} shadows={false} />
       )}
       <group ref={glow} visible={false}>
+        {heads.length > 0 && (
+          <CulledOutdoorBatch
+            items={heads}
+            geometry={haloGeometry}
+            material={haloMaterial}
+            shadows={false}
+          />
+        )}
         <CulledOutdoorBatch
           items={pools}
           geometry={poolGeometry}

@@ -2,6 +2,12 @@
 
 ## Perjalanan
 
+Di Soekarno-Hatta, parkir di depan terminal. Pemain tetap bisa berjalan kaki ke landasan. Di konter keberangkatan, pemesan memilih tempat turun sebelum mengajak penumpang. Pilihan Malang mengantar rombongan ke terminal Abdulrachman Saleh di sisi barat jalan dekat GT Pakis. Dari sana pemain bisa memanggil kendaraan lalu melanjutkan lewat Tumpang dan Ngadas. Pilihan Bromo meneruskan perjalanan sampai Pos Jemplang. Tarif Rp500.000 per rombongan berisi satu sampai enam orang dipotong dari Kas usaha pemilik atau Tabungan jika belum punya warung.
+
+Ketuk **Bayar tiket** saat peserta yang sudah setuju berada di konter. Pembayaran membuka garbarata A1. Setiap penumpang harus berjalan ke ujung garbarata dan mengetuk **Masuk pesawat** di pintu kiri. Posisi di bawah garbarata tidak berlaku. Sesudah sambutan pramugari, pemesan bisa memilih **Terbang**. Penumpang yang kembali ke garbarata harus masuk kabin lagi. Bila ada yang tertinggal, pemesan dapat menunggu atau memilih berangkat tanpa mereka. Tiket yang sudah lunas tetap berlaku di kanal yang sama sampai dipakai.
+
+Jalankan migrasi Laravel `2026_12_30_100000_add_destination_to_world_charters` sebelum merilis backend dan klien. Perjalanan lama tetap menuju Jemplang. Server menyimpan tujuan saat carter dibuat, pembayaran saat check-in dan status naik setiap peserta. Hanya peserta yang naik dan masih di pintu pesawat yang mendapat posisi kedatangan. Daftar tujuan berasal dari `WorldBromo::ARRIVALS` dan labelnya ada di `charterStops`. Kedua pilihan masih memakai wilayah Malang–Bromo. Kota dengan wilayah sendiri perlu jalur muat dan pemulihan posisinya sendiri.
+
 Pilih **Malang · Bromo** di Cawang. Setelah palang terbuka, mobil masuk ke terowongan dengan papan tujuan Malang. Saat pulang, ikuti ruas lurus setelah gerbang Pakis sampai terowongan bertanda Jakarta. Animasi mengikuti pemuatan lokasi untuk pengemudi dan penumpang. Saat pengurangan gerakan aktif, tampilan terowongan diam. Jalur Bandara dan tarif tol tetap.
 
 Saat pembayaran, klien mulai menyiapkan aset Bromo. Objek sekitar Pakis dan wilayah pegunungan dimuat bertahap sepanjang rute. Server memeriksa lajur kedatangan Malang sebelum menempatkan mobil. Bila titik awal terisi, mobil berikutnya mendapat titik kosong berjarak minimal 8 m dari kendaraan sebelumnya. Pengemudi dan penumpang menunggu posisi yang sama sebelum bergerak.

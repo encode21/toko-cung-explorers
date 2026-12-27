@@ -80,10 +80,12 @@ export function ThreeFloorBuilding() {
       <group visible={!inside} name="StorefrontCanopy" userData={{ ignoreCameraCollision: true }}>
         <OutdoorBatch items={canopy} />
         <Plang
-          text="TOKO CUNG · SELAMAT DATANG"
-          position={[0, 3.04 + lift, 6.64]}
-          size={0.15}
-          board="#344b50"
+          text="TOKO CUNG"
+          position={[0, 2.96 + lift, 6.64]}
+          size={0.39}
+          width={4.4}
+          board="#9f2029"
+          frameColor="#ecc37a"
         />
       </group>
       <RigidBody type="fixed" colliders={false}>

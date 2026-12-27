@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useAccount } from "@/auth/useSession";
+import { useModernHud } from "@/state/game-settings";
 import { useProlog } from "@/game/prolog/store";
 import { DeliveryShortcut } from "./DeliveryShortcut";
 import { MissionDot } from "./MissionNotifications";
@@ -56,8 +57,15 @@ export function CityPhoneDock() {
 }
 
 /** Floating side shortcuts leave the centre of the world and movement controls clear. */
-export function ActionDock({ inHome }: { inHome: boolean }) {
+export function ActionDock({
+  inHome,
+  walkingMap = false,
+}: {
+  inHome: boolean;
+  walkingMap?: boolean;
+}) {
   const dungeon = useDungeon((s) => !!s.data?.instance);
+  const modern = useModernHud();
   const { inProlog, right } = useCityMenu();
   const sheet = useHud((s) => s.sheet);
   const accountId = useAccount((s) => s.user?.id ?? null);
@@ -66,7 +74,7 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
   const harvesting = useEasyJobs((s) => !!s.harvest);
   const eligibleHint =
     !sheet && !inProlog && !dungeon && !inHome && !fishing && !harvesting
-      ? "Bingung cara main? Buka 12 topik Panduan Pemula di sini."
+      ? "Bingung cara main? Buka Panduan Pemula di sini."
       : null;
   const presentedFor = useRef<string | null>(null);
   const [visibleFor, setVisibleFor] = useState<string | null>(null);
@@ -111,7 +119,7 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
           {side === "left" && inProlog && !dungeon && (
             <>
               <PrologShortcut />
-              {!sheet && <StopGuidanceButton />}
+              {!sheet && !walkingMap && <StopGuidanceButton />}
             </>
           )}
           {(side === "right" ? right : MENUS.left)
@@ -151,7 +159,13 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
                     )}
                     {id === "daily-missions" && <MissionDot scope="daily" />}
                     {id === "inventory" && <MissionDot scope="inventory" />}
-                    <span className="mmo-side-label">{label}</span>
+                    <span className="mmo-side-label">
+                      {modern && id === "beginner-guide"
+                        ? "Panduan"
+                        : modern && id === "daily-login"
+                          ? "Harian"
+                          : label}
+                    </span>
                     {id === "beginner-guide" && hint && (
                       <span id={hintId} role="tooltip" className="mmo-guide-hint">
                         {hint}
@@ -163,7 +177,9 @@ export function ActionDock({ inHome }: { inHome: boolean }) {
               ),
             )}
           {side === "right" && !dungeon && !sheet && !driving && !inHome && <SpawnButton />}
-          {side === "left" && !inProlog && !dungeon && !sheet && <StopGuidanceButton />}
+          {side === "left" && !inProlog && !dungeon && !sheet && !walkingMap && (
+            <StopGuidanceButton />
+          )}
         </nav>
       ))}
     </div>

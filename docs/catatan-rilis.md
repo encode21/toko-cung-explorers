@@ -1,6 +1,116 @@
 # Catatan rilis Toko Cung World
 
+## 27 Desember 2026
+
+### Koko Cung, Ko Asu dan suasana kota
+
+- Game-Fix: Koko Cung dan Ko Asu kini punya wajah dan proporsi chibi seperti karaktermu, termasuk saat mengobrol.
+- Game-Fix: Ruko Jakarta kini lebih bervariasi dengan posisi pintu, balkon dan lampu etalase yang berbeda.
+- Game-Fix: Warga kini punya lebih banyak rute dan bergantian mengecek ponsel, beristirahat setelah joging atau mengantar paket.
+- Game-Fix: Dua konter bandara kini punya penanda warna berbeda dan penumpang bergantian menunjukkan ponsel atau menyapa petugas.
+
+Coba dekati Koko yang berkacamata bulat dan Ko Asu yang berkacamata persegi di depan Toko Cung. Di bandara, kamu tetap bisa check-in di salah satu konter sebelum menuju garbarata.
+
+### Dari kursi pengemudi
+
+- Game-New: Jarum dasbor sepuluh model mobil kini mengikuti laju mobil dan putaran mesin.
+- Game-Fix: Setir sentuh dan penunjuk kecepatan di kamera kabin mobil kini lebih ringkas.
+
+Ketuk ikon kamera atau tekan V saat menyetir untuk melihat dasbor. Delapan model, termasuk Waduh EV dan Toyib Inopah, juga punya jam bergambar Monas. Ketuk lagi atau tekan V untuk kembali ke kamera luar.
+
+### Melayani pembeli di warung
+
+- Game-Fix: Jumlah yang pas kini ditandai centang dan sorotan barang hilang setelah kamu mengoreksi isi kantong.
+
+Cocokkan jumlah setiap barang sampai tombol Serahkan pesanan berwarna biru. Jika ada barang berlebih, ketuk tombol minus pada barang itu. Pesanan yang belum sesuai tetap bisa diserahkan dan dihitung sebagai kesalahan.
+
+### Suasana kota dan aktivitas warga
+
+- Game-New: Warga Jakarta kini bisa joging, beristirahat sambil minum, mengecek ponsel dan mengantar paket.
+- Game-New: Petugas dan penumpang di konter bandara kini saling menyapa saat check-in.
+- Game-Fix: Ko Asu kini tampil tanpa masker di depan Toko Cung dan dalam percakapan.
+- Game-Fix: Mata warga terlihat lebih jelas saat dilihat dari jauh.
+- Game-Fix: Ruko Jakarta punya etalase sesuai jenis usaha, sementara lobi di SCBD dan Kuningan punya bentuk yang berbeda.
+- Game-Fix: Kru pit Mandalika kini berpijak di lantai dan bergantian membawa dus serta memeriksa monitor.
+
+Coba jalan pagi atau sore di Sudirman dan Kuningan untuk bertemu pelari. Saat melewati Toko Cung, dekati Koko untuk melihatnya melambai atau Ko Asu untuk mendapat salam dengan anggukan.
+
+Ruko di sepanjang jalan tetap menjadi bagian dari pemandangan. Untuk naik pesawat, kamu tetap perlu check-in di konter dan berjalan ke garbarata.
+
 ## 26 Desember 2026
+
+### Profil, chat dan menu
+
+- Game-Fix: Profil, XP, energi dan saldo rupiah kini menyatu di kiri atas dalam panel cokelat solid.
+- Game-Fix: Saat berjalan dengan HUD Baru, kartu tugas aktif berada di bawah profil dan minimap hanya muncul saat melacak tujuan.
+- Game-Fix: Analog dan tombol lompat kembali transparan agar jalan di belakangnya tetap terlihat.
+- Game-Fix: Bilah chat kembali gelap transparan dan lebih pendek saat tidak digunakan.
+- Game-Fix: Ikon cuaca cerah berubah menjadi bulan mulai pukul 18.15.
+- Game-Fix: Profil dan editor penampilan tetap menampilkan karakter serta tombol utama di layar kecil.
+- Game-Fix: Label aplikasi lebih mudah dibaca di atas bilah bawah Handphone.
+- Game-Fix: Judul dan tombol tutup Pengaturan kini seragam dengan menu Misi dan jurnal.
+- Game-Fix: Tab Misi dan Kerja Sambilan kini seragam, dengan garis penanda untuk filter pekerjaan.
+- Game-Fix: Saldo di kiri atas tetap terbaca saat Handphone dibuka di layar kecil.
+
+Ketuk jam di samping tanggal untuk membuka Kalender. Ketuk kolom chat untuk memperlebar ruang mengetik. Di Penampilan, geser daftar pilihan di kanan sambil melihat karakter di kiri, lalu ketuk Simpan.
+
+### Melayani pembeli
+
+- Game-Fix: Pintasan kasir kini lebih ringkas agar tidak menutupi nota pembeli.
+- Game-Fix: Baki kasir lebih pendek di HP dan hanya barang yang sudah dipilih yang menampilkan jumlah.
+
+Saat melayani, buka Menu di kanan atas untuk mengelola warung atau keluar. Ketuk Keliling warung untuk meninggalkan meja kasir. Kalau kamu bekerja paruh waktu, ketuk Selesai untuk mengakhiri giliran.
+
+Ketuk barang untuk menambah isi kantong. Gunakan tanda minus untuk mengembalikan barang dan panah di kanan untuk menggeser rak.
+
+### Jalan-jalan dan bandara
+
+- Game-Fix: Papan direktori Toko Cung kini menempel di samping pintu agar kamera tidak terhalang.
+- Game-New: Koko Cung dan Ko Asu menoleh dan melambaikan tangan saat kamu mendekat.
+- Game-New: Pejalan kaki meramaikan trotoar Jakarta dan kru berkeliling di depan garasi pit Mandalika.
+- Game-Fix: Kamera luar memberi lebih banyak ruang antara kendaraan dan tombol di layar pendek.
+- Game-Fix: Penumpang kini membawa koper ke konter dan berjalan kembali lewat sisi antrean.
+- Game-New: Ada penumpang yang mengantre di konter bandara dan troli bagasi di dekat pesawat.
+- Game-Fix: Etalase ruko Jakarta menampilkan dagangan sesuai papan nama dan kaca lobi memperlihatkan detail ruangan.
+- Game-Fix: Koko Cung dan Ko Asu tampil lebih membulat dengan pakaian dan kacamata khas mereka.
+- Game-Fix: Tiang lampu kampung, pos pendakian dan deretan pit Mandalika mendapat detail baru.
+- Game-Fix: Wisatawan di Penanjakan lebih beragam dan pemandangan Bromo lebih ringan pada pengaturan grafis Rendah.
+
+Dekati papan di bawah tulisan Eceran untuk melihat informasi lantai Toko Cung.
+
+Di bandara, ikuti lorong tengah ke konter check-in sebelum berjalan ke garbarata. Saat melewati Sudirman, coba lihat perbedaan etalase kedai soto dan tempat fotokopi.
+
+### Kolam Bundaran HI
+
+- Game-New: Kendaraan bisa tercebur ke kolam Bundaran HI dengan cipratan, riak, dan bayangan di air.
+
+Kalau melewati bibir kolam, kendaraan dan pengemudinya akan kembali ke jalan secara otomatis tanpa biaya atau kerusakan. Ikuti jalan melingkar untuk tetap kering.
+
+### Suasana kota dan alam
+
+- Game-New: Jalur sepeda di Sudirman dan Thamrin kini ditandai dengan cat hijau.
+- Game-Fix: Cahaya gedung dan suara lalu lintas Jakarta berubah sesuai kawasan dan jam.
+- Game-Fix: Jalan basah memantulkan lampu kendaraan dan mengering perlahan setelah hujan.
+- Game-Fix: Cahaya teras kampung, kabut pegunungan, pantulan laut, dan lampu landasan kini mengikuti suasana sekitar.
+
+Coba lewat Kuningan dan SCBD pada malam hari, lalu kembali selepas tengah malam saat beberapa jendela kantor mulai gelap. Saat cuaca cerah, cari kunang-kunang di sekitar pepohonan kampung dan pegunungan.
+
+### Pilih tampilan HUD
+
+- Game-New: Pilih HUD Baru atau HUD Lama di Pengaturan Game.
+- Game-New: Ketuk ikon tanda tanya atau tekan ? atau F1 untuk melihat tombol pintas.
+- Game-Fix: Di HUD Baru, minimap muncul saat berkendara atau melacak tujuan.
+- Game-Fix: Panel HUD Baru memakai warna solid dengan saldo di samping profil serta cuaca dan jam di kanan atas.
+- Game-Fix: Di desktop, tombol aksi F pada HUD Baru tetap terlihat di tengah bawah layar.
+- Game-Fix: HUD Baru menampilkan energi yang pulih setelah belanja di Pasar dan sisa makanan atau minuman di Bromo.
+- Game-Fix: Di HP, Menu Bromo kini sejajar dengan Handphone, Tas, dan Checkpoint pada HUD Baru.
+- Game-Fix: Petunjuk yang sudah dihentikan tetap mati setelah kamu membuka dan menutup peta.
+
+HUD Baru aktif saat pertama bermain. Buka Handphone → Pengaturan → Tampilan HUD untuk menggantinya kapan saja. Pilihanmu tersimpan di perangkat ini.
+
+Ketuk ikon cuaca untuk melihat ramalan atau jam untuk membuka kalender. Saat berjalan kaki, buka Peta lewat Handphone atau tekan M. Tekan tanda silang di samping tujuan untuk menghentikan petunjuk tanpa membatalkan tugas.
+
+Makanan dari Pasar langsung dimakan. Di Bromo, ketuk gambar makanan atau minuman untuk melanjutkan sampai habis. Saat mengemudi, panduan tombol pintas tersedia di Menu.
 
 ### Bayangan dan jejak kaki
 
@@ -17,9 +127,64 @@ Coba berjalan di halaman bersalju Jakarta dan Kampung, Pantai Cung, atau lautan 
 
 Karakter butuh sekejap untuk mencapai lari penuh dan berhenti. Saat melompat, laju lari ikut terbawa di udara, jadi arahkan stik ke tempat mendarat. Kecepatan jalan, lari dan tinggi lompatan tidak berubah.
 
+### Dari Jakarta ke Malang
+
+- Game-New: Dari Soekarno-Hatta, kamu bisa terbang ke Malang atau lanjut ke Pos Jemplang.
+- Game-New: Setelah check-in, lewati garbarata A1 dan temui pramugari chibi di kabin Cung Air.
+- Game-Fix: Peta dan minimap kini menunjukkan parkiran, konter dan jalur naik pesawat.
+- Game-Fix: Terminal, pesawat dan landasan punya bentuk, lampu dan marka baru.
+
+Pilih Bandara di Gerbang Tol Cawang. Parkir di depan terminal dan jalan kaki ke konter keberangkatan. Ketuk Check-in, pilih tempat turun dan ajak teman di konter. Setelah teman setuju, ketuk Bayar tiket. Pemesan membayar Rp500.000 sekali untuk maksimal enam orang termasuk dirinya.
+
+Ikuti panah menuju garbarata A1. Di ujungnya belok kiri dan ketuk Masuk pesawat. Setelah semua masuk kabin, pemesan bisa mengetuk Terbang. Kamu juga bisa berjalan kaki mengitari terminal sampai ke landasan, tetapi pintu masuk pesawat hanya tersedia di garbarata.
+
+Pilih Malang untuk turun di Bandara Abdulrachman Saleh dekat GT Pakis. Panggil kendaraan di bahu jalan dan ikuti rute Tumpang dan Ngadas menuju Bromo. Kalau ingin langsung menyewa jip, pilih Pos Jemplang.
+
+### Suasana dunia
+
+- Game-Fix: Bayangan mengikuti perjalananmu, langit berubah sepanjang hari dan jalan aspal tampak basah saat hujan.
+- Game-Fix: Lampu jalan, jendela, dermaga Mandalika, lintasan balap dan jalur pegunungan kini lebih mudah terlihat saat malam.
+
+Coba susuri jalan Jakarta dan Kampung setelah matahari terbenam, atau lihat perubahan warna langit dari pelataran Penanjakan saat fajar.
+
 ### Jalan kota
 
 - Game-Fix: Mobil tidak lagi tertahan oleh truk kulakan yang sudah pergi dan tidak terlihat.
+
+### Kendaraanku dan foto profil
+
+- Game-New: Di Kendaraanku, kamu bisa memilih tier sesuai zona Showroom Cung Motor.
+- Game-New: Ikon pencarian muncul saat koleksimu lebih dari enam kendaraan.
+- Game-Fix: Kartu di Kendaraanku kini berjajar dalam beberapa baris yang bisa digulir ke bawah.
+- Game-Fix: Profil dan HUD kini memakai potret Penjelajah bertopi kuning sebagai avatar bawaan.
+
+Buka Garasi dan ketuk Semua tier. Pilih Sport modern, JDM klasik, atau Hypercar untuk melihat mobil dari zona itu. Mobil biasa, motor, dan kendaraan niaga punya kelompok sendiri. Hanya tier yang kamu miliki yang muncul.
+
+Untuk mencari nama di dalam tier, ketuk kaca pembesar dan ketik sebagian nama kendaraan. Ketuk kartu untuk melihat modelnya, lalu ketuk Panggil. Pilih Semua tier untuk melihat seluruh koleksi.
+
+Foto yang sudah kamu pilih tetap dipakai. Untuk kembali ke potret bawaan, buka Edit profil, ketuk foto, pilih Avatar game, lalu ketuk Terapkan.
+
+### Peta Jakarta, warung, dan Garasi
+
+- Game-New: Lokasi yang berdekatan di peta Jakarta kini bisa dipilih dari satu penanda bernomor.
+- Game-Fix: Profil dan saldo rupiah kini tampil dalam satu kartu saat berjalan kaki.
+- Game-Fix: HUD berkendara, profil, dan tampilan hadiah misi tidak lagi menampilkan Point.
+- Game-Fix: Jam dan tanggal warung kini lebih mudah dibaca.
+- Game-Fix: Nota pesanan di layar pendek kini lebih ringkas agar pintasan warung tetap terlihat.
+- Game-Fix: Gambar mobil dan motor di Garasi kini pas di atas nama kendaraan.
+
+Ketuk penanda bernomor di peta Jakarta, pilih tempat tujuan, lalu ketuk Petunjuk Jalan. Perbesar peta untuk melihat lokasi dan tanda parkir lebih dekat.
+
+Saldo yang tampil adalah Kas usaha jika kamu punya warung atau Tabungan modal jika belum. Di profil, kamu juga bisa melihat jumlah stempel Paspor Petualangan. XP menunjukkan kemajuan level.
+
+Saat menjaga warung sendiri, lihat Kas di bawah nama warung. Ketuk jam di samping nama untuk membuka kalender.
+
+### Suasana Toko Cung dan ruko
+
+- Game-Fix: Dari luar Toko Cung, isi toko kini terlihat melalui etalase dan pintu yang terbuka.
+- Game-Fix: Nama sendiri tidak lagi menutupi petunjuk masuk toko di jalur awal.
+
+Di dalam toko, kenali kategori barang dari gambar di ujung rak. Pencahayaan toko kini lebih hangat, dan beberapa ruko di sekitarnya memiliki kanopi bergaris serta tanaman balkon.
 
 ### Main Bareng dan Balap
 

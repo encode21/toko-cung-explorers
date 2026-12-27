@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  crossPoolRim,
   leaveWater,
   overCityWater,
   startPlunge,
@@ -9,6 +10,7 @@ import {
 } from "../src/game/vehicles/plunge.ts";
 import { JAKARTA_GROUND_ROADS } from "../src/game/world/jakarta.ts";
 import { inBromo, routes } from "../src/game/bromo/model.ts";
+import { HI, hiDistance } from "../src/game/world/bundaran-hi.ts";
 import { CITY_LAKE } from "../src/game/world/expansion-plan.ts";
 
 const pose = (x, z, yaw, speed) => ({ x, y: 0, z, yaw, speed, gang: null });
@@ -60,4 +62,38 @@ for (const speed of [3, 30, 94, -4]) {
 test("a vehicle that never touched a road returns to the nearest one", () => {
   const p = leaveWater([], pose(-565, -60, 0, 0), () => true);
   assert(onRoad(p) && Math.hypot(p.x + 565, p.z + 60) < 120);
+});
+
+test("Bundaran HI stays dry on the lanes and returns the vehicle after a single splash", () => {
+  for (const speed of [2, 94, -6]) {
+    const p = pose(HI.x, HI.z + 30, speed < 0 ? 0 : Math.PI, speed);
+    const trail = [];
+    trackRoad(trail, p);
+    for (const r of [17, 11.5, 9.1]) {
+      p.z = HI.z + r;
+      crossPoolRim(p);
+      assert.equal(overCityWater(p.x, p.z), false);
+      trackRoad(trail, p);
+    }
+    assert(p.y > 0.35);
+    p.z -= Math.abs(speed) * 0.05 + 0.21;
+    crossPoolRim(p);
+    assert(overCityWater(p.x, p.z));
+    const state = startPlunge(p);
+    assert.equal(state.surface, HI.surface);
+    let splashes = 0,
+      done = false;
+    for (let i = 0; i < 42 && !done; i++) {
+      const step = stepPlunge(state, p, 0.05);
+      splashes += Number(step.splash);
+      done = step.done;
+      assert(hiDistance(p.x, p.z) >= 5.65 && overCityWater(p.x, p.z));
+    }
+    assert(done && p.y < 0);
+    assert.equal(splashes, 1);
+    for (const history of [trail, []]) {
+      const dry = leaveWater(history, p, () => true);
+      assert(onRoad(dry) && hiDistance(dry.x, dry.z) > HI.island && !overCityWater(dry.x, dry.z));
+    }
+  }
 });

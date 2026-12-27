@@ -167,7 +167,8 @@ try {
       // CDP touchEnd releases every contact; keep both fingers down until landing.
     };
     const openMap = async () => {
-      await page.getByRole("button", { name: "Perbesar peta" }).click();
+      await page.locator('[data-side-action="phone"]').click();
+      await page.locator('[data-phone-app="map"]').click();
     };
     const closeMap = async () => {
       await page.locator("[data-game-close]").last().click();

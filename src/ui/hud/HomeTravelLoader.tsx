@@ -1,10 +1,8 @@
-import { useState } from "react";
-import { Armchair, DoorOpen, House, Lamp, Sprout, Star, UserRound } from "lucide-react";
+import { Armchair, DoorOpen, House, Lamp, Sprout, Star } from "lucide-react";
 import { useGameCore } from "@/game/core/store";
 import { useProfile } from "@/identity/profile-store";
 import { useGame } from "@/state/game-store";
-import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
-import { profilePhotoSource } from "@/ui/profile/profile-photos";
+import { ProfilePhotoPortrait } from "@/ui/profile/ProfilePhotoPortrait";
 import type { TravelPhase } from "./travel-loader";
 import "./home-travel-loader.css";
 
@@ -39,8 +37,6 @@ export function HomeTravelLoader({ phase }: { phase: TravelPhase }) {
   const profile = useProfile((s) => s.profile);
   const progressProfile = useGameCore((s) => s.snapshot?.profile);
   const teleportPending = useGame((s) => s.pendingTeleport !== null);
-  const [failedPhoto, setFailedPhoto] = useState<string>();
-  const photo = profilePhotoSource(profile?.photo);
   const stats = progressProfile?.player_id === profile?.id ? progressProfile : undefined;
   const level = stats?.level ?? profile?.level;
   const bio = profile?.bio.trim();
@@ -53,13 +49,7 @@ export function HomeTravelLoader({ phase }: { phase: TravelPhase }) {
       <div className="home-travel-identity">
         <div className="home-travel-portrait-wrap">
           <div className="home-travel-portrait" aria-hidden="true">
-            {photo && photo !== failedPhoto ? (
-              <img src={photo} alt="" onError={() => setFailedPhoto(photo)} />
-            ) : profile ? (
-              <AvatarPortrait avatar={profile.avatar} character={profile.equippedCharacter} />
-            ) : (
-              <UserRound />
-            )}
+            <ProfilePhotoPortrait character={profile?.equippedCharacter} photo={profile?.photo} />
           </div>
           {level != null && <span className="home-travel-level">Lv. {level}</span>}
         </div>

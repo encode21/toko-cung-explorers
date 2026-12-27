@@ -1,8 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect } from "react";
-import { Falling } from "../RoadsideProps";
+import { Falling, LampGlow } from "../RoadsideProps";
 import { fixture, registerFixtures, useFalls } from "../roadside";
-import { TimedLampHeads, TimedPointLight } from "@/game/time/TimedFixtures";
+import { TimedPointLight } from "@/game/time/TimedFixtures";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { StyledBatch } from "@/game/assets/StyledBatch";
@@ -28,7 +28,8 @@ export function StreetFurniture() {
   const fallen: React.ReactNode[] = [];
 
   const lamps: AssetPart[] = [];
-  const bulbs: [number, number, number][] = [];
+  const bulbs: OutdoorPart[] = [],
+    pools: OutdoorPart[] = [];
   for (const [x, y, z] of CITY_LAMP_POSITIONS) {
     const base = lampAt(x, z),
       fall = byId.get(base.id);
@@ -50,7 +51,8 @@ export function StreetFurniture() {
       );
       continue;
     }
-    for (const dy of [-0.15, 0, 0.15]) bulbs.push([x, y + dy, z]);
+    bulbs.push({ p: [x, y, z], s: [0.42, 0.46, 0.28], color: "#fff3d6" });
+    pools.push({ p: [x, 0.1, z], s: [10, 1, 10], color: "#c8a57c" });
   }
   const treeSpots = allTrees.filter((t) => {
     const base = treeAt(t),
@@ -77,7 +79,7 @@ export function StreetFurniture() {
     <group name="StreetFurniture">
       {fallen}
       <StyledBatch items={lamps} />
-      <TimedLampHeads positions={bulbs} />
+      <LampGlow heads={bulbs} pools={pools} />
       {[...CITY_LAMP_POSITIONS]
         .filter(([x, , z]) => !byId.has(lampAt(x, z).id))
         .sort((a, b) => Math.hypot(a[0], a[2] - 14) - Math.hypot(b[0], b[2] - 14))

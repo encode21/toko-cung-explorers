@@ -10,6 +10,8 @@ import { GameUpdateNotice } from "./GameUpdateNotice";
 import { VenueHud } from "./VenueHud";
 import { useVisit } from "@/game/venues/store";
 import { useDriving } from "@/game/navigation/drive-guide";
+import { useModernHud } from "@/state/game-settings";
+import "./modern-hud.css";
 import { DrivingHud } from "./DrivingHud";
 import { GangRuntime } from "@/game/gang/GangRuntime";
 import { IncidentRuntime } from "@/game/incidents/IncidentRuntime";
@@ -64,11 +66,12 @@ import { useMobileHudLayout } from "@/hooks/use-mobile-hud";
 import { AmbientMusic } from "@/game/audio/AmbientMusic";
 import { EnergyRuntime } from "@/game/energy/EnergyRuntime";
 import { PlayerStatus } from "./PlayerStatus";
-import { UtilityBar } from "@/ui/hud/UtilityBar";
+import { UtilityBar, WeatherAndClock } from "@/ui/hud/UtilityBar";
 import { WeatherShortcut } from "./WeatherShortcut";
 import { HomeEditor, HomeEditShortcut } from "./HomeEditor";
 import { HomeGameShortcut } from "./HomeGamePanel";
 import { HomeLightShortcut } from "./HomeLightPanel";
+import { StopGuidanceButton } from "./StopGuidanceButton";
 import { ActionDock } from "@/ui/hud/ActionDock";
 import { useFeedSources } from "@/ui/hud/EventFeed";
 import { HudSheetHost } from "@/ui/hud/HudSheet";
@@ -93,6 +96,7 @@ function Toast() {
 
 /** HUD kota virtual: header lokasi, utilitas, peta, feed, konteks, dock, sheet. */
 export function Hud() {
+  const modern = useModernHud();
   const visiting = useVisit((s) => !!s.visit);
   const inWarung = useWarung((s) => !!s.inside);
   const guest = useHome((s) => !!s.guest);
@@ -101,6 +105,7 @@ export function Hud() {
     (s) =>
       isShowroomRoom(s.playerPos[0], s.playerPos[2]) || isNiagaRoom(s.playerPos[0], s.playerPos[2]),
   );
+  const walkingMap = modern && !inHome && !inShowroom;
   const dungeon = useDungeon((s) => !!s.data?.instance);
   const piloting = useMountain((s) => !!s.flight?.pilot);
   const driving = useDriving() || piloting;
@@ -136,6 +141,7 @@ export function Hud() {
         className="mmo-hud pointer-events-none absolute inset-0 z-20 select-none"
         data-angling={(fishing && !sheet && playing) || undefined}
         data-touch={touch}
+        data-modern={modern || undefined}
         data-dungeon={dungeon || undefined}
       >
         {!visiting && !inWarung && <FishingHud />}
@@ -161,9 +167,15 @@ export function Hud() {
         <DailyRecapCard visible={playing && !sheet} />
         <div
           className="mmo-topbar"
+          data-phone-open={sheet === "phone" || undefined}
           style={{
             display:
-              visiting || driving || sheet === "camera" || sheet === "tackle-shop" || inWarung
+              visiting ||
+              driving ||
+              sheet === "camera" ||
+              sheet === "hotkeys" ||
+              sheet === "tackle-shop" ||
+              inWarung
                 ? "none"
                 : undefined,
           }}
@@ -176,7 +188,11 @@ export function Hud() {
             {playing && !sheet && !inWarung && (
               <>
                 {!dungeon && <ClubMusicControls />}
-                <div className="mmo-map-controls" data-home={inHome || undefined}>
+                <div
+                  className="mmo-map-controls"
+                  data-home={inHome || undefined}
+                  data-map-available={walkingMap || undefined}
+                >
                   {inHome && !guest && !visiting && !dungeon && (
                     <>
                       <HomeEditShortcut />
@@ -185,8 +201,11 @@ export function Hud() {
                       <HomeGameShortcut />
                     </>
                   )}
-                  <WeatherShortcut />
-                  {!inHome && !inShowroom && (
+                  {modern ? <WeatherAndClock withDate /> : <WeatherShortcut />}
+                  {walkingMap && !driving && !visiting && !dungeon && (
+                    <StopGuidanceButton walkingMap />
+                  )}
+                  {!modern && !inHome && !inShowroom && (
                     <span className="relative shrink-0">
                       <button
                         type="button"
@@ -263,9 +282,10 @@ export function Hud() {
         {playing &&
           sheet !== "tackle-shop" &&
           sheet !== "camera" &&
+          sheet !== "hotkeys" &&
           !inWarung &&
           !visiting &&
-          !driving && <ActionDock inHome={inHome} />}
+          !driving && <ActionDock inHome={inHome} walkingMap={walkingMap} />}
       </div>
     </>
   );

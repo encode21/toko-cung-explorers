@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { WAVE_SECONDS } from "@/game/avatar/social-clips";
 import { HeldCarton } from "@/game/avatar/HeldCarton";
 import { useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
 import { useDeliveryTrips } from "../warung/use-delivery-trips";
@@ -53,6 +54,8 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
   const canInteract = useRef(true);
   const crosswalk = c.crosswalkId && CROSSWALKS.find((mark) => mark.id === c.crosswalkId);
   const crossing = useRef(false);
+  const greeter = c.id === "npc-koko-cung" || c.id === "npc-ko-asu";
+  const greetedAt = useRef<number | null>(null);
   const nextScan = useRef(0);
   const said = useRef<string | null>(null);
   const [say, setSay] = useState<string | null>(null);
@@ -77,7 +80,7 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
       if (crosswalk) trafficActors.delete(c.id);
     };
   }, [c.id, crosswalk]);
-  useFrame((_, raw) => {
+  useFrame(({ clock }, raw) => {
     const g = ref.current;
     if (!g) return;
     const game = useGame.getState();
@@ -191,7 +194,8 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
         }
         // Personal player bumps remain local; NPC-to-NPC incidents follow the shared schedule.
         if (
-          playerAhead && bumped === null &&
+          playerAhead &&
+          bumped === null &&
           !inRoad &&
           useRenderBudget.getState().tier !== "LOW" &&
           game.activeNpc !== c.id &&
@@ -214,9 +218,19 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
         : s.state === "WORK"
           ? (c.stops?.[s.target] ?? activity)
           : "Idle";
-      const observe =
-        c.role === "kasir" &&
-        Math.hypot(game.playerPos[0] - g.position.x, game.playerPos[2] - g.position.z) < 3;
+      const distance =
+        greeter || c.role === "kasir"
+          ? Math.hypot(game.playerPos[0] - g.position.x, game.playerPos[2] - g.position.z)
+          : Infinity;
+      const observe = distance < 3 && g.visible;
+      // One hello per approach, with room to step back without restarting it.
+      if (greeter) {
+        if (distance > 5) greetedAt.current = null;
+        if (observe) {
+          greetedAt.current ??= clock.elapsedTime;
+          if (clock.elapsedTime - greetedAt.current < WAVE_SECONDS) animation.current = "Wave";
+        }
+      }
       g.rotation.y = turnToward(
         g.rotation.y,
         observe
@@ -274,7 +288,11 @@ function AmbientNpc({ config: c }: { config: NpcConfig }) {
           />
           {c.questGiver && <Peci />}
         </group>
-        <NpcLabel text={c.label} />
+        {greeter ? (
+          <NpcLabel text={c.label.split(" · ")[0]!} height={2.16} />
+        ) : (
+          <NpcLabel text={c.label} />
+        )}
         {c.questGiver && <QuestMarker host="walikota" />}
         {say && <SpeechBubble senderId={c.id} text={say} height={2.3} />}
         {knocked && <ImpactVfx hit={knock} />}
@@ -339,11 +357,11 @@ export function Npcs() {
     <group name="MapV2-NPCs">
       <QuarrelDriver />
       <Barks list={cityBarks} warung={[-3.2, 6.2]} />
-      {populationForQuality(LOW_QUALITY).filter((c) =>
-        c.team === undefined || !trips.some((t) => t.team === c.team)
-      ).map((c) => (
-        <AmbientNpc key={c.id} config={c} />
-      ))}
+      {populationForQuality(LOW_QUALITY)
+        .filter((c) => c.team === undefined || !trips.some((t) => t.team === c.team))
+        .map((c) => (
+          <AmbientNpc key={c.id} config={c} />
+        ))}
     </group>
   );
 }

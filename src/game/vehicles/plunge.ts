@@ -1,3 +1,4 @@
+import { HI, hiDistance } from "../world/bundaran-hi.ts";
 import { BEACH, coastDistance, waterAt } from "../swimming/model.ts";
 import { CITY_LAKE, playOutside } from "../world/expansion-plan.ts";
 import { JAKARTA_GROUND_ROADS } from "../world/jakarta.ts";
@@ -11,14 +12,30 @@ const SEA_REACH = 150;
 const SAFE_SHORE = 12;
 
 export function tooDeep(x: number, z: number) {
+  if (hiDistance(x, z) < HI.pool) return true;
   const outside = playOutside(x, z);
   return (outside > 0 && outside < SEA_REACH) || (waterAt(x, z)?.depth ?? 0) > 0.5;
 }
 export const overCityWater = (x: number, z: number) =>
   playOutside(x, z) < SEA_REACH && tooDeep(x, z);
 
-export type Plunge = { surface: number; vy: number; wet: number; pitch: number };
+// Ride up the grass and stone lip. Clamp a long frame at entry so even a fast
+// car touches the water before reaching the plinth.
+export function crossPoolRim(p: RidePose) {
+  if (Math.abs(p.x - HI.x) > HI.island + 1 || Math.abs(p.z - HI.z) > HI.island + 1) return;
+  const r = hiDistance(p.x, p.z);
+  if (r >= HI.island + 1) return;
+  p.y = HI.surface * Math.min(1, (HI.island + 1 - r) / (HI.island + 1 - HI.pool));
+  if (r < HI.pool - 0.4 && r > 0) {
+    p.x = HI.x + ((p.x - HI.x) * (HI.pool - 0.4)) / r;
+    p.z = HI.z + ((p.z - HI.z) * (HI.pool - 0.4)) / r;
+  }
+}
+
+export type Plunge = { pool?: boolean; surface: number; vy: number; wet: number; pitch: number };
 export function startPlunge(p: RidePose): Plunge {
+  if (hiDistance(p.x, p.z) < HI.pool)
+    return { pool: true, surface: HI.surface, vy: 0, wet: 0, pitch: 0 };
   return { surface: waterAt(p.x, p.z)?.surface ?? BEACH.surface, vy: 0, wet: 0, pitch: 0 };
 }
 
@@ -34,16 +51,27 @@ export function stepPlunge(s: Plunge, p: RidePose, dt: number) {
     s.vy += (-1.2 - s.vy) * (1 - Math.exp(-6 * dt));
     p.speed *= Math.exp(-3.5 * dt);
   }
-  p.x += Math.sin(p.yaw) * p.speed * dt;
-  p.z += Math.cos(p.yaw) * p.speed * dt;
+  if (s.pool) {
+    p.speed = Math.max(-9, Math.min(9, p.speed));
+    s.pitch += (0.16 * Math.sign(p.speed) - s.pitch) * (1 - Math.exp(-4 * dt));
+  }
+  const x = p.x + Math.sin(p.yaw) * p.speed * dt;
+  const z = p.z + Math.cos(p.yaw) * p.speed * dt;
+  const r = s.pool ? hiDistance(x, z) : 0;
+  if (s.pool && (r < 5.65 || r >= HI.pool)) p.speed = 0;
+  else {
+    p.x = x;
+    p.z = z;
+  }
   // Peers and the server reject vehicle heights below -4.
-  p.y = Math.max(-3.6, p.y + s.vy * dt);
+  p.y = Math.max(s.pool ? -0.46 : -3.6, p.y + s.vy * dt);
   return { splash, dark: s.wet > SINK, done: s.wet > SINK + DARK };
 }
 
 /** Metres of dry land around a point. */
 const shore = (x: number, z: number) =>
   Math.min(
+    hiDistance(x, z) - HI.pool,
     -coastDistance(x, z),
     Math.hypot(x - CITY_LAKE.x, z - CITY_LAKE.z) - Math.max(CITY_LAKE.rx, CITY_LAKE.rz),
   );

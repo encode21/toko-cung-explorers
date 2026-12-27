@@ -27,7 +27,8 @@ import { HudActionMenu } from "./HudActionMenu";
 import { HudMenuArtwork } from "./HudMenuArtwork";
 import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { PhoneShortcut } from "./PhoneShortcut";
-import { UtilityBar } from "./UtilityBar";
+import { useModernHud } from "@/state/game-settings";
+import { UtilityBar, WeatherAndClock } from "./UtilityBar";
 import { StopGuidanceButton } from "./StopGuidanceButton";
 import "./driving-hud.css";
 
@@ -55,6 +56,7 @@ function convoyHint(ride: Convoy) {
 }
 
 export function DrivingHud({ touch }: { touch: boolean }) {
+  const modern = useModernHud();
   const setSheet = useHud((s) => s.setSheet);
   const [x, y, z] = useGame((s) => s.playerPos);
   const pilot = useMountain((s) => s.flight?.pilot);
@@ -260,6 +262,7 @@ export function DrivingHud({ touch }: { touch: boolean }) {
         </div>
       )}
       <UtilityBar />
+      {modern && <WeatherAndClock />}
       <HudActionMenu
         className="drive-actions"
         label="Menu berkendara"
@@ -278,6 +281,10 @@ export function DrivingHud({ touch }: { touch: boolean }) {
           </>
         }
       >
+        <button type="button" onClick={() => setSheet("hotkeys")} aria-keyshortcuts="F1 Shift+/">
+          <PhoneAppArtwork kind="help" />
+          Tombol pintas
+        </button>
         {links.map(([id, label]) => (
           <button type="button" key={id} onClick={() => setSheet(id)}>
             {id === "beginner-guide" ? (

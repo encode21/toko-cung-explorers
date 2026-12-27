@@ -2,6 +2,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as T from "three";
+import { windTime } from "../time/atmosphere";
+import { sceneLighting } from "../time/lighting";
 import { useSceneTime } from "../time/scene-time";
 
 /** Heights above the 650 m sand sea; stacked sheets hide the hard line where each meets a slope. */
@@ -52,14 +54,22 @@ const material = new T.ShaderMaterial({
 /** The caldera filled with cloud, seen from the high viewpoints. Down on the sand, Plume's banks take over. */
 export function SeaOfMist() {
   const root = useRef<T.Group>(null);
-  useFrame(({ camera, clock, scene }) => {
+  useFrame(({ camera, scene }) => {
     const minutes = useSceneTime.getState().minutes;
     const morning = Math.max(0, 1 - Math.max(0, Math.abs(minutes - 390) - 120) / 120);
     const above = T.MathUtils.smoothstep(camera.position.y, 900, 1080);
     const { color, amount, time } = material.uniforms;
     amount!.value = above * (0.5 + 0.5 * morning);
-    time!.value = clock.elapsedTime;
-    if (scene.fog) color!.value.copy(scene.fog.color).lerp(white, 0.35);
+    time!.value = windTime.value;
+    if (scene.fog) {
+      const light = sceneLighting;
+      const dawn =
+        morning * light.sunVisibility * Math.max(0, 1 - Math.abs(light.direction.y - 0.1) * 3);
+      color!.value
+        .copy(scene.fog.color)
+        .lerp(white, 0.35 - 0.28 * light.street)
+        .lerp(light.sun, 0.32 * dawn);
+    }
     root.current!.visible = above > 0;
   });
   return (

@@ -132,27 +132,7 @@
   background: #fff;
 }
 .activity-details > nav {
-  display: flex;
-  flex-shrink: 0;
-  gap: 6px;
-  padding: 4px 12px;
-  background: #87d0f4;
-  overflow-x: auto;
-}
-.activity-details > nav > button {
-  min-width: 60px;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 1px solid #e3d4b8;
-  border-radius: 14px;
-  background: #fff5dd;
-  color: #79584d;
-  font-size: 12px;
-  font-weight: 700;
-}
-.activity-details > nav > [aria-selected="true"] {
-  background: #ffcf75;
-  border-color: #eca52e;
+  padding: 10px 12px 6px;
 }
 .activity-details > [role="tabpanel"] {
   display: flex;
@@ -176,11 +156,10 @@
   overflow: hidden;
 }
 .activity-details .quest-journal-tabs {
-  padding: 4px 12px;
+  padding: 0 12px;
   gap: 6px;
 }
 .activity-details .quest-journal-tab {
-  min-height: 44px;
   padding: 4px 12px;
 }
 @media (max-height: 430px) {
@@ -192,7 +171,7 @@
     font-size: 18px;
   }
   .activity-details > nav {
-    padding-block: 2px;
+    padding-block: 5px 2px;
   }
 }
 

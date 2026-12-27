@@ -302,7 +302,9 @@ try {
         .locator('img[src^="data:image/jpeg;base64,"]')
         .waitFor();
       await friends.filter({ hasText: "Sari" }).locator('img[src*="musisi"]').waitFor();
-      await page.locator('.bareng-friends .adventure-row .player-portrait [role="img"]').waitFor();
+      await page
+        .locator('.bareng-friends .adventure-row .player-portrait :is(img, [role="img"])')
+        .waitFor();
       await shot("profil-teman");
       console.log("Checked", width, height);
     } catch (e) {

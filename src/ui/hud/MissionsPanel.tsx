@@ -19,9 +19,7 @@ const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
 function Row({ m }: { m: MissionItem }) {
   const busy = useWorldMissions((s) => s.busy);
-  const reward = [m.kas ? rp(m.kas) : "", m.points ? `${m.points} Point` : ""]
-    .filter(Boolean)
-    .join(" · ");
+  const reward = m.kas ? rp(m.kas) : "";
   return (
     <li
       className="mission-row"

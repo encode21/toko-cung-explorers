@@ -7,7 +7,8 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { GAME_ASSETS } from "@/assets/game-assets";
 import { OptionalModel } from "./Model";
-import { CASHIER_POS, STORE, WAREHOUSE } from "./layout";
+import { contactShadowMaterial } from "./contact-shadows";
+import { CASHIERS, CASHIER_POS, SHELVES, STORE, WAREHOUSE } from "./layout";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { ProductBlocks, type Item } from "./StoreProps";
@@ -18,6 +19,14 @@ const H = STORE.wallHeight;
 const CEILING_PANELS: [number, number][] = [];
 for (const x of [-6, -2, 2, 6]) for (const z of [0, -4, -8, -11.5]) CEILING_PANELS.push([x, z]);
 const panelGeo = new THREE.PlaneGeometry(1.6, 0.4);
+
+const shadowPlane = new THREE.PlaneGeometry();
+const floorShadows: OutdoorPart[] = [...SHELVES, ...CASHIERS].map((fixture) => ({
+  p: [fixture.position[0], 0.059, fixture.position[2]],
+  s: "kind" in fixture ? [2, 5.2, 1] : [2.4, 3.8, 1],
+  rx: -Math.PI / 2,
+  color: "#ffffff",
+}));
 
 const architectureParts: OutdoorPart[] = (() => {
   const out: OutdoorPart[] = [];
@@ -31,6 +40,9 @@ const architectureParts: OutdoorPart[] = (() => {
       out.push({ p: [x, H / 2, z], s: [0.3, H, 0.4], color: "#e2ddd2" });
     }
   }
+  // Painted dado and oak rail follow the back wall up to the warehouse opening.
+  out.push({ p: [-2.2, 0.61, -12.79], s: [13.3, 1.2, 0.05], color: "#43716b" });
+  out.push({ p: [-2.2, 1.24, -12.76], s: [13.3, 0.08, 0.09], color: "#c38a56" });
   for (const x of [-1.65, 1.65]) {
     out.push({
       p: [WAREHOUSE.passageX + x, (H - 0.8) / 2, STORE.minZ + 0.2],
@@ -124,6 +136,19 @@ export function StoreInterior() {
   return (
     <group name="TokoCung-Interior">
       <Ceiling />
+      <OutdoorBatch
+        items={floorShadows}
+        geometry={shadowPlane}
+        material={contactShadowMaterial}
+        shadows={false}
+      />
+      <Plang
+        text="TOKO CUNG"
+        position={[-2.2, 2.75, -12.78]}
+        size={0.46}
+        width={4.4}
+        board="#a52f31"
+      />
       <OutdoorBatch items={architectureParts} shadows={false} />
       {/* Jalur tengah terbuka dari pintu masuk sampai gudang. */}
       <KioskDevice />

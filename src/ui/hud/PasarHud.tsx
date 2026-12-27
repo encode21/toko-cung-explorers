@@ -1,5 +1,7 @@
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useModernHud } from "@/state/game-settings";
+import { useGame } from "@/state/game-store";
 import { LoaderCircle, ShoppingBasket, Zap } from "lucide-react";
 import {
   fruitSaleValue,
@@ -8,7 +10,7 @@ import {
   sellFruit,
   useEasyJobs,
 } from "@/game/easyjobs/store";
-import { kioskById, type Kiosk, type MenuItem } from "@/game/pasar/model";
+import { eatToast, kioskById, type Kiosk, type MenuItem } from "@/game/pasar/model";
 import { buyFood, closePasar, usePasar } from "@/game/pasar/store";
 import { rupiah } from "@/game/warung/model";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
@@ -32,16 +34,59 @@ const entryArt = (entry: CatalogEntry) => (entry.kind === "buy" ? entry.item.id 
 
 /** Kiosk catalog: choose on the left, inspect and complete one clear action on the right. */
 export function PasarHud() {
+  const modern = useModernHud();
   const open = usePasar((state) => state.open);
   const purchaseBusy = usePasar((state) => state.busy);
+  const [receipt, setReceipt] = useState<Awaited<ReturnType<typeof buyFood>>>();
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = window.setTimeout(() => setReceipt(undefined), 4200);
+    return () => window.clearTimeout(timer);
+  }, [receipt, open]);
+  const purchase = async (item: MenuItem) => {
+    if (!open) return;
+    const result = await buyFood(open, item);
+    if (!result) return;
+    if (modern) setReceipt(result);
+    else useGame.getState().setToast(eatToast(item, 1));
+  };
+  const notice = modern && receipt && (
+    <div role="status" className="pasar-receipt">
+      <PasarItemArt id={receipt.item.id} size={30} />
+      {receipt.item.name}
+      {receipt.energy !== null && (
+        <strong>
+          <Zap size={15} fill="currentColor" aria-hidden />+{receipt.energy} energi
+        </strong>
+      )}
+    </div>
+  );
   const kiosk = open ? kioskById(open) : null;
-  if (!kiosk) return null;
+  if (!kiosk) return notice;
   if (kiosk.id === "komoditas") return <KomoditasPanel />;
 
-  return <PasarCatalog key={kiosk.id} kiosk={kiosk} purchaseBusy={purchaseBusy} />;
+  return (
+    <PasarCatalog
+      key={kiosk.id}
+      kiosk={kiosk}
+      purchaseBusy={purchaseBusy}
+      purchase={purchase}
+      notice={notice}
+    />
+  );
 }
 
-function PasarCatalog({ kiosk, purchaseBusy }: { kiosk: Kiosk; purchaseBusy: boolean }) {
+function PasarCatalog({
+  kiosk,
+  purchaseBusy,
+  purchase,
+  notice,
+}: {
+  kiosk: Kiosk;
+  purchaseBusy: boolean;
+  purchase: (item: MenuItem) => Promise<void>;
+  notice: ReactNode;
+}) {
   const jobs = useEasyJobs();
   const canSell = kiosk.id === "buah" || kiosk.id === "ikan";
   const fruitCount = Object.values(jobs.basket).reduce((total, count) => total + count, 0);
@@ -79,7 +124,7 @@ function PasarCatalog({ kiosk, purchaseBusy }: { kiosk: Kiosk; purchaseBusy: boo
 
   const submit = () => {
     if (selected.kind === "buy") {
-      void buyFood(kiosk.id, selected.item);
+      void purchase(selected.item);
       return;
     }
     if (selected.kind === "sell-fruit") void sellFruit();
@@ -174,6 +219,7 @@ function PasarCatalog({ kiosk, purchaseBusy }: { kiosk: Kiosk; purchaseBusy: boo
 
             <div className="pasar-art-stage">
               <PasarItemArt id={entryArt(selected)} size={164} className="pasar-hero-art" />
+              {notice}
             </div>
 
             {selected.kind === "sell-fruit" && (

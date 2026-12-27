@@ -15,6 +15,7 @@ import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { isShowroomRoom } from "@/game/showroom/layout";
 import { isWorldLabelVisible, WORLD_HTML_LAYERS } from "@/game/engine/world-html-layers";
+import { STORE } from "../world/layout";
 import { useDriving } from "../navigation/drive-guide";
 import "./player-name-badge.css";
 
@@ -76,7 +77,7 @@ export function PlayerNameBadge({
     compact,
     height,
     subtitle,
-    color: local ? "#972eff" : badgeColor(seed),
+    color: local ? "#185965" : badgeColor(seed),
   };
   return videoVenue ? <HtmlPlayerNameBadge {...badge} /> : <MeshPlayerNameBadge {...badge} />;
 }
@@ -126,7 +127,7 @@ function HtmlPlayerNameBadge({ label, seed, color, local, height, subtitle }: Re
             className="player-name-badge-pill"
             style={{
               backgroundColor: color,
-              color: local ? "#b6ff40" : "#ffffff",
+              color: "#ffffff",
             }}
           >
             <span>{label}</span>
@@ -178,12 +179,14 @@ function MeshPlayerNameBadge({
       group.visible = false;
     } else if (!local) {
       group.visible = !tooCloseToCamera(group, camera);
-    } else if (compact) {
+    } else {
       group.getWorldPosition(badgeWorld);
       const distance = badgeWorld.distanceTo(camera.position);
       group.visible = distance > 1.15;
-      group.scale.setScalar(0.35 * Math.min(distance / 3.1, 1));
-    } else group.visible = true;
+      group.scale.setScalar(
+        compact ? 0.35 * Math.min(distance / 3.1, 1) : 0.7 * Math.min(distance / 5, 1),
+      );
+    }
   });
   const pillOrder = local ? 2 : 1;
   const textOrder = local ? 3 : 1;
@@ -206,7 +209,7 @@ function MeshPlayerNameBadge({
     <Billboard
       ref={anchor}
       position={[0, height, 0]}
-      scale={local ? (compact ? 0.35 : 1) : REMOTE_SCALE}
+      scale={local ? (compact ? 0.35 : 0.7) : REMOTE_SCALE}
       name={`player-name-${seed}`}
       userData={{ ignoreCameraCollision: true }}
     >
@@ -222,7 +225,7 @@ function MeshPlayerNameBadge({
         whiteSpace="nowrap"
         anchorX="center"
         anchorY="middle"
-        color={local ? "#b6ff40" : "#ffffff"}
+        color="#ffffff"
         renderOrder={textOrder}
         raycast={() => null}
         material-depthWrite={false}
@@ -264,9 +267,18 @@ export function LocalPlayerNameBadge({ height }: { height: number }) {
   const inHome = useHome((state) => state.inside);
   const seatedInClub = useGame((s) => isClubSeat(s.sittingBenchId));
   const inShowroom = useGame((s) => isShowroomRoom(s.playerPos[0], s.playerPos[2]));
-  const showroomIntro = useGameUi((s) => s.showroomIntro);
+  const inIntro = useGameUi((s) => s.storeIntro || s.showroomIntro);
+  // Keep the door action readable above the player's head on the spawn path.
+  const atEntrance = useGame(
+    ({ playerPos: [x, y, z] }) =>
+      Math.abs(x - STORE.doorX) < STORE.doorHalfWidth + 1.5 &&
+      y >= 0 &&
+      y < STORE.wallHeight &&
+      z >= STORE.maxZ &&
+      z < STORE.maxZ + 13,
+  );
   // MatchView already labels the controlled athlete "Kamu".
-  if (driving || inWarung || showroomIntro || inMatch || seatedInClub) return null;
+  if (atEntrance || driving || inWarung || inIntro || inMatch || seatedInClub) return null;
   return (
     <PlayerNameBadge
       name={profileName || name || "Pengunjung"}

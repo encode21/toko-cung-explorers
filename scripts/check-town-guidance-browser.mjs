@@ -174,14 +174,18 @@ try {
   await page.evaluate(() => window.acceptTownEvent("bu-sri"));
   await target([105, 6]);
   const card = (id) => page.locator(`[data-activity-id="${id}"]`);
+  const list = page.locator(".activity-quest-pill");
+  await list.click();
   await card("town:walikota").getByRole("button", { name: "Detail Bantu Pasar Murah" }).click();
   await card("town:walikota").getByRole("button", { name: "Lacak", exact: true }).click();
   await target([95, 4.8]);
   assert.equal(await page.evaluate(() => window.easyJobs.getState().kuli.carrying), true);
+  await list.click();
   await card("kuli").getByRole("button", { name: "Detail Kuli angkut pasar" }).click();
   await card("kuli").getByRole("button", { name: "Lacak", exact: true }).click();
   await target([101, 4.6], false);
   await page.setViewportSize({ width: 667, height: 375 });
+  await list.click();
   await page.screenshot({ path: output + "/task-cards-667.png" });
   await card("town:bu-sri").getByRole("button", { name: "Detail Bantu Bu Sri" }).click();
   await card("town:bu-sri").getByRole("button", { name: "Batalkan", exact: true }).click();
@@ -190,6 +194,7 @@ try {
   await card("town:bu-sri").getByRole("button", { name: "Batalkan", exact: true }).click();
   await page.getByRole("button", { name: "Ya, batalkan", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('[data-activity-id="town:bu-sri"]'));
+  if ((await list.getAttribute("aria-expanded")) === "true") await list.click();
   await target([101, 4.6], false);
   await page.setViewportSize({ width: 844, height: 390 });
   await page.evaluate(() => window.game.setState({ playerPos: [101, 0.83, 4.6] }));
@@ -233,7 +238,7 @@ try {
       !window.guidanceScene.getObjectByName("quest-objective-halo"),
   );
   await page.evaluate(() => window.startKuli());
-  await card("kuli").getByRole("button", { name: "Detail Kuli angkut pasar" }).click();
+  await list.click();
   await card("kuli").getByRole("button", { name: "Batalkan", exact: true }).click();
   await page.getByRole("button", { name: "Ya, batalkan", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('[data-activity-id="kuli"]'));

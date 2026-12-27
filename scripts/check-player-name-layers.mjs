@@ -112,6 +112,8 @@ let networkName = "Nama Jaringan";
 const club = { inside: true, outdoor: false };
 const sports = { playing: false };
 const Html = "mock-drei-html";
+const layout = await load("game/world/layout.ts");
+let playerPos = [0, 0, 0];
 const badges = await load("game/net/PlayerNameBadge.tsx", {
   react,
   "@react-three/drei": { Html, Billboard: "mock-drei-billboard", Text: "mock-drei-text" },
@@ -129,9 +131,10 @@ const badges = await load("game/net/PlayerNameBadge.tsx", {
     playingSport: (state) => state.playing,
   },
   "@/state/hud-store": { useHud: (select) => select({ sheet: null }) },
-  "@/state/game-store": { useGame: (select) => select({ playerPos: [0, 0, 0] }) },
+  "@/state/game-store": { useGame: (select) => select({ playerPos }) },
   "@/state/game-ui-store": { useGameUi: (select) => select({ showroomIntro: false }) },
   "@/game/showroom/layout": { isShowroomRoom: () => false },
+  "../world/layout": layout,
   "../navigation/drive-guide": { useDriving: () => false },
   "@/identity/profile-store": {
     useProfile: (select) => select({ profile: { displayName: profileName } }),
@@ -283,6 +286,9 @@ for (const [profile, network, expected] of [
   assert.equal(local.props.height, 2.6);
 }
 
+playerPos = layout.SPAWN;
+assert.equal(badges.LocalPlayerNameBadge({ height: 2.6 }), null, "leave the entrance label clear");
+playerPos = [0, 0, 0];
 sports.playing = true;
 assert.equal(badges.LocalPlayerNameBadge({ height: 2.6 }), null, "only the match label is visible");
 sports.playing = false;

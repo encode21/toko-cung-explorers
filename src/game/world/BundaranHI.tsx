@@ -3,6 +3,8 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { AdditiveBlending, type ShaderMaterial } from "three";
+import { FountainWater } from "./FountainWater";
+import { windTime } from "../time/atmosphere";
 import { artificialLightLevels } from "../time/model";
 import { useSceneTime } from "../time/scene-time";
 import { BuildingDetail } from "./BuildingDetail";
@@ -33,10 +35,10 @@ for (let i = 0; i < spray.length / 3; i++) {
 
 function Fountain() {
   const mat = useRef<ShaderMaterial>(null);
-  useFrame(({ camera, clock }) => {
+  useFrame(({ camera }) => {
     if (!mat.current || Math.hypot(camera.position.x - HI.x, camera.position.z - HI.z) > 145)
       return;
-    mat.current.uniforms["elapsed"]!.value = clock.elapsedTime;
+    mat.current.uniforms["elapsed"]!.value = windTime.value;
     mat.current.uniforms["night"]!.value = artificialLightLevels(
       useSceneTime.getState().minutes,
     ).street;
@@ -61,13 +63,15 @@ function Fountain() {
           float t=fract(position.y+elapsed*mix(.85,.52,high)+angle);
           float r=mix(8.45-3.4*t,3.7+1.05*t,high);
           float height=mix(1.8+.32*sin(elapsed+4.*angle),4.2+.45*sin(elapsed),high);
-          float spread=.17*t*t;
+          float seed=fract(sin(dot(position.xy,vec2(5.31,172.4)))*1637.4);
+          float spread=.04*t+.215*t*t;
+          height*=.96+.08*seed;
           vec3 p=vec3(r*cos(angle),.46+4.*height*t*(1.-t),r*sin(angle));
           p+=spread*sin(vec3(47.,57.,79.)*(position.y*54.+angle));
           vec4 eye=modelViewMatrix*vec4(p,1.);
-          gl_PointSize=clamp((80.+180.*spread)/max(1.,-eye.z),1.,16.);
+          gl_PointSize=clamp((64.+136.*spread)/max(1.,-eye.z),1.,16.);
           gl_Position=projectionMatrix*eye;
-          alpha=.78-t*.37;
+          alpha=(.54-t*.25)*(.76+.48*seed);
         }`}
         fragmentShader={`
         varying float angle,alpha;
@@ -111,8 +115,12 @@ export function BundaranHI() {
             });
           }),
         )}
+      </RigidBody>
+      <RigidBody type="fixed" colliders={false} userData={{ worldBounds: true }}>
         <CylinderCollider args={[0.09, HI.island]} position={[0, 0.09, 0]} />
         <CylinderCollider args={[0.21, 9.4]} position={[0, 0.21, 0]} />
+      </RigidBody>
+      <RigidBody type="fixed" colliders={false}>
         <CylinderCollider args={[0.34, 2.86]} position={[0, 0.74, 0]} />
         {[-1, 1].map((s) => (
           <CuboidCollider key={s} args={[0.48, 6.7, 0.8]} position={[s * 1.41, 7.73, 0]} />
@@ -126,6 +134,7 @@ export function BundaranHI() {
         fallback={<Model url="/assets/world/bundaran-hi-lite.glb" groundAlign={false} />}
       >
         <Model url="/assets/world/bundaran-hi.glb" groundAlign={false} />
+        <FountainWater />
         <Fountain />
       </BuildingDetail>
     </group>

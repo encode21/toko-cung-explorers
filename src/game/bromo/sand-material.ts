@@ -1,4 +1,5 @@
 import * as T from "three";
+import { wetness } from "../time/atmosphere";
 
 // Shared by all Bromo tiles and the thin layers of worn ground above them.
 export const sandMoisture = { value: 0 };
@@ -65,12 +66,13 @@ export const shadeTrack = (shader: T.WebGLProgramParametersWithUniforms) =>
 /** Asphalt: fine aggregate, worn wheel tracks, resurfaced patches and road paint from `uv` metres. */
 export function shadeRoad(shader: T.WebGLProgramParametersWithUniforms, paint: string) {
   shader.uniforms["sandMoisture"] = sandMoisture;
+  shader.uniforms["roadWetness"] = wetness;
   shader.uniforms["hollows"] = { value: hollows };
   shader.vertexShader =
     "varying vec2 roadAt;\n" +
     shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nroadAt=uv;");
   shader.fragmentShader =
-    `varying vec2 roadAt; uniform float sandMoisture; uniform sampler2D hollows;
+    `varying vec2 roadAt; uniform float sandMoisture, roadWetness; uniform sampler2D hollows;
     // Thin paint keeps its average brightness far away instead of flickering.
     float stripe(float d,float h){ float a=max(fwidth(roadAt.x),.004);
       return clamp((h-abs(d))/a+.5,0.,1.)*min(1.,2.*h/a); }
@@ -98,11 +100,12 @@ export function shadeRoad(shader: T.WebGLProgramParametersWithUniforms, paint: s
         float worn=.9-.28*near*smoothstep(.55,.8,chips);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.86,.82),white*worn*grey);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.55,.06),paint*worn*grey);
-        diffuseColor.rgb*=1.-.3*sandMoisture*grey;`,
+        float film=max(sandMoisture,roadWetness)*grey;
+        diffuseColor.rgb*=1.-.3*film;`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.38,sandMoisture*grey);`,
+        roughnessFactor=mix(roughnessFactor,.38-.13*tracks,film);`,
       );
 }

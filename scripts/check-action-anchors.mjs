@@ -120,6 +120,7 @@ const hooks = {
 const ui = { portrait: false, panels: 0 };
 const { WorldActionAnchor } = await load("../src/ui/hud/WorldActionAnchor.tsx", {
   react: hooks,
+  "@/state/game-settings": { useModernHud: () => true },
   "react/jsx-runtime": { jsx: (type, props) => ({ type, props }) },
   "@/game/interactions/action-projection": projection,
   "@/state/game-ui-store": { useGameUi: (select) => select(ui) },
@@ -150,6 +151,8 @@ function renderAnchor(position) {
     return anchorElement;
   };
 }
+const primaryPrompt = WorldActionAnchor({ position: () => [0, 0, 0], keyboardPrimary: true });
+assert.equal(primaryPrompt.props["data-keyboard"], true, "Desktop F uses the centred action slot");
 let firstResolverCalls = 0;
 const mountedAnchor = renderAnchor(() => {
   firstResolverCalls++;
@@ -266,6 +269,14 @@ const core = { busy: false };
 const noActions = () => [];
 const mobility = { carries: [], vehicles: [] };
 const mocks = {
+  "@/game/share/christmas-card": { christmasSeason: () => false },
+  "@/game/world/snowmen": {},
+  "@/game/photo/photo-store": {},
+  "@/game/gang/store": {},
+  "@/game/pets/actions": { petContextActions: noActions },
+  "@/game/barn/actions": { barnContextActions: noActions },
+  "@/game/fishing/coast": { coastalSpot: () => null },
+  "@/game/fishing/model": { fishingExtraSpot: () => null },
   "./entry-action": { entryActions: noActions },
   "@/game/fishing/pier-layout": await tsImport(
     "../src/game/fishing/pier-layout.ts",
@@ -382,6 +393,9 @@ const Anchor = () => null,
   Extras = () => null;
 let touch = true;
 const { ContextActionButton } = await load("../src/ui/hud/ContextActionButton.tsx", {
+  "@/state/game-settings": { useModernHud: () => true },
+  "@/ui/game-ui/PurchaseAmount": { PurchaseAmount: () => null },
+  "@/game/easyjobs/store": {},
   "react/jsx-runtime": {
     jsx: (type, props) => ({ type, props }),
     jsxs: (type, props) => ({ type, props }),

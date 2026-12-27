@@ -1,4 +1,3 @@
-import { PointCoinIcon } from "@/ui/game-ui/PointCoinIcon";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
 import "./hud-balance.css";
 
@@ -11,32 +10,28 @@ const compactNumber = new Intl.NumberFormat("id-ID", {
 export function HudBalance({
   kind,
   value,
+  precise = false,
 }: {
-  kind: "point" | "kas" | "savings";
+  kind: "kas" | "savings";
   value: number | null | undefined;
+  precise?: boolean;
 }) {
   const wallet = kind === "savings" ? "Tabungan modal" : "Kas usaha";
   const label =
-    value == null
-      ? `${kind === "point" ? "Point" : wallet} belum tersedia`
-      : kind === "point"
-        ? `${value.toLocaleString("id-ID")} Point`
-        : `${wallet} Rp${value.toLocaleString("id-ID")}`;
+    value == null ? `${wallet} belum tersedia` : `${wallet} Rp${value.toLocaleString("id-ID")}`;
   return (
     <div
       className="mmo-resource"
       data-hud-resource={kind}
       role="img"
       aria-label={label}
-      title={kind !== "point" ? `${label} (simulasi)` : label}
+      title={`${label} (simulasi)`}
     >
-      {kind === "point" ? (
-        <PointCoinIcon className="mmo-resource-art" />
-      ) : (
-        <KasMoneyIcon className="mmo-resource-art" />
-      )}
+      <KasMoneyIcon className="mmo-resource-art" />
       <span className="mmo-resource-value" aria-hidden="true">
-        {value == null ? "—" : `${kind !== "point" ? "Rp" : ""}${compactNumber.format(value)}`}
+        {value == null
+          ? "—"
+          : `Rp${precise && value < 1_000_000 ? value.toLocaleString("id-ID") : compactNumber.format(value)}`}
       </span>
     </div>
   );

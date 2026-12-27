@@ -5,12 +5,47 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo } from "react";
 import { BoxGeometry, Color, MeshStandardMaterial, Object3D } from "three";
 import type { OutdoorPart } from "./OutdoorBatch";
+import { quietHours } from "../time/atmosphere";
+import { streetLevel } from "../time/lighting";
 import { snowTop } from "./snow";
 
 const geometry = new BoxGeometry(1, 1, 1);
 const wallMaterial = new MeshStandardMaterial({ roughness: 0.96 });
 const trimMaterial = new MeshStandardMaterial({ roughness: 0.76, metalness: 0.12 });
 const glazingMaterial = new MeshStandardMaterial({ roughness: 0.23, metalness: 0.3 });
+// Thin panes get a recessed edge, a sky reflection and a stable light per room.
+// Exclude solid display counters and lamp covers that also use the glazing batch.
+glazingMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms["night"] = streetLevel;
+  shader.uniforms["quietHours"] = quietHours;
+  shader.vertexShader =
+    "varying vec4 pane;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+    vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+    vec3 room=(modelMatrix*instanceMatrix[3]).xyz;
+    pane.xy=vec2(size.x>size.z ? position.x : position.z,position.y);
+    pane.z=fract(dot(floor(room*vec3(.24,.33,.24)),vec3(.381,.735,.627)));
+    pane.w=step(.55,size.y)*(1.-step(.24,min(size.x,size.z)));`,
+    );
+  shader.fragmentShader =
+    "varying vec4 pane; uniform float night, quietHours;\n" +
+    shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      `#include <emissivemap_fragment>
+    if(pane.w>.5){
+      float rim=smoothstep(.0,.095,.5-max(abs(pane.x),abs(pane.y)));
+      float sky=smoothstep(-.48,.5,pane.y);
+      float blind=smoothstep(.25,.27,pane.y+.39*pane.z);
+      diffuseColor.rgb*=mix(.46,1.,rim)*(.66+.62*sky);
+      totalEmissiveRadiance+=vec3(.052,.115,.16)*sky*rim*(1.-night);
+      vec3 bulb=mix(vec3(.97,.47,.16),vec3(.97,.8,.49),pane.z);
+      totalEmissiveRadiance+=bulb*night*rim*smoothstep(.34,.38,pane.z-.37*quietHours)*(.3+.26*sky)*(1.-.68*blind);
+    }`,
+    );
+};
+
 wallMaterial.onBeforeCompile = (shader) => {
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec3 vWallPosition;")
@@ -47,9 +82,10 @@ wallMaterial.onBeforeCompile = (shader) => {
 };
 wallMaterial.customProgramCacheKey = () => "city-plaster-v1";
 
+const plasterFinish = wallMaterial.onBeforeCompile;
 const brickMaterial = new MeshStandardMaterial({ roughness: 0.97 });
 brickMaterial.onBeforeCompile = (shader, renderer) => {
-  wallMaterial.onBeforeCompile(shader, renderer);
+  plasterFinish(shader, renderer);
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <roughnessmap_fragment>",
     "#include <roughnessmap_fragment>\n" + BRICK_FINISH,

@@ -65,13 +65,7 @@ export async function claimMission(key: string) {
         ? { data: { ...s.data, warung: { ...s.data.warung, cash: w.cash + b.paid!.kas } } }
         : s,
     );
-  const parts = [
-    b.paid.kas ? `Kas +${rp(b.paid.kas)}` : "",
-    b.paid.points ? `+${b.paid.points} Point` : "",
-  ].filter(Boolean);
-  useGame
-    .getState()
-    .setToast(`🎉 Hadiah misi diterima${parts.length ? `: ${parts.join(" · ")}` : ""}`);
+  useGame.getState().setToast(b.paid.kas ? `Hadiah misi · Kas +${rp(b.paid.kas)}` : "Misi selesai");
 }
 
 /** Greeting an NPC counts for "Sapa warga" / "Kenal Tetangga" (once per NPC per game day, server-side). */

@@ -12,7 +12,7 @@ import {
 import { leaveEdge, needsRecovery, recoverOnRoad, type Trail } from "../bromo/offroad";
 import { rockContact } from "../bromo/rock-contact";
 import { Hardtop } from "../bromo/Hardtop";
-import { airportCrossing, inAirport } from "../airport/model";
+import { airportCrossing, airportRoad, inAirport } from "../airport/model";
 import { tollCar, tollLane, tollLimit, useToll } from "../bromo/toll";
 import { bump, hop, surface, type Hop } from "../bromo/track";
 import { rampHeightAt } from "@/game/world/jakarta";
@@ -104,6 +104,7 @@ import {
   leaveWater,
   overCityWater,
   startPlunge,
+  crossPoolRim,
   stepPlunge,
   tooDeep,
   trackRoad,
@@ -326,15 +327,17 @@ function ParkedVehicle({
     if (plunge.current) {
       const { splash, dark, done } = stepPlunge(plunge.current, p, dt);
       steering.current = 0;
-      if (splash)
+      if (splash) {
+        const angle = p.yaw + (plunge.current.pool ? Math.PI / 2 : 0);
         for (const offset of [-1, 0, 1])
           emitSurfaceSplash(
-            p.x + offset * Math.sin(p.yaw),
+            p.x + offset * Math.sin(angle),
             plunge.current.surface,
-            p.z + offset * Math.cos(p.yaw),
+            p.z + offset * Math.cos(angle),
             1.5,
             "plunge",
           );
+      }
       if (dark && useVehicleInput.getState().submerged !== "dark")
         useVehicleInput.setState({ submerged: "dark" });
       if (done) {
@@ -467,6 +470,7 @@ function ParkedVehicle({
             );
         next.y = p.y + (floor - p.y) * (1 - Math.exp(-10 * dt));
       }
+      crossPoolRim(next);
       rotation.set(0, Math.sin(next.yaw / 2), 0, Math.cos(next.yaw / 2));
       const dx = next.x - p.x,
         dz = next.z - p.z,
@@ -514,7 +518,7 @@ function ParkedVehicle({
         : inMandalika(p.x, p.z)
           ? onCircuitLand
           : inAirport(p.x, p.z)
-            ? inAirport
+            ? airportRoad
             : isGangPosition;
       // Only water surrounds the city, so nothing invisible stops a vehicle there.
       const city =
@@ -1170,7 +1174,7 @@ export function PlayerVehicles({
         inMandalika(playerPos[0], playerPos[2])
           ? onCircuitLand
           : inAirport(playerPos[0], playerPos[2])
-            ? inAirport
+            ? airportRoad
             : inBromo(playerPos[0], playerPos[2])
               ? (x, z) => canSummon(x, z, model)
               : isGangPosition,

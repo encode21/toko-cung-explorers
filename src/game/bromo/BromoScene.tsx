@@ -9,6 +9,7 @@ import { useGame } from "@/state/game-store";
 import { conifer } from "../world/conifer";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { Model } from "../world/Model";
+import { LampGlow } from "../world/RoadsideProps";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { useSceneTime } from "../time/scene-time";
 import { ownVehicle, renderedVehicles } from "../vehicles/runtime";
@@ -29,6 +30,7 @@ import { Jemplang } from "./Jemplang";
 import { BromoProps } from "./Props";
 import { puff } from "./puff";
 import { Steam } from "./Steam";
+import { PakisTerminal } from "./PakisTerminal";
 import { Terrain } from "./Terrain";
 import { CemoroRoadside } from "./CemoroRoadside";
 import { GroundCover } from "./GroundCover";
@@ -62,13 +64,15 @@ const stops = [
 ] as const;
 
 function Roadside() {
-  const { trees, wood, props, caps } = useMemo(() => {
+  const { trees, wood, props, caps, heads, pools } = useMemo(() => {
     let seed = 451;
     const rng = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
     const trees: OutdoorPart[] = [],
       wood: OutdoorPart[] = [],
       props: OutdoorPart[] = [],
-      caps: OutdoorPart[] = [];
+      caps: OutdoorPart[] = [],
+      heads: OutdoorPart[] = [],
+      pools: OutdoorPart[] = [];
     for (const road of [routes.malang, routes.sand, routes.summit, routes.cemoro]) {
       road.forEach(([x, z], i) => {
         const [nx, nz] = road[i + 1] ?? [x, z];
@@ -85,6 +89,19 @@ function Roadside() {
               { p: [x, elevation(x, z) + 4, z], s: [0.14, 8, 0.14], color: "#484e50" },
               { p: [x, elevation(x, z) + 8, z], s: [4, 0.13, 0.25], color: "#c7c7ae" },
             );
+            for (const sign of [-1, 1]) {
+              heads.push({
+                p: [x + sign * 1.86, elevation(x, z) + 7.85, z],
+                s: [0.56, 0.19, 0.81],
+                color: "#fff3ce",
+              });
+              const lane = x + sign * 3.5;
+              pools.push({
+                p: [lane, elevation(lane, z) + 0.14, z],
+                s: [14, 1, 27],
+                color: "#eabe84",
+              });
+            }
           }
         }
         for (const s of [-1, 1]) {
@@ -213,7 +230,16 @@ function Roadside() {
         color: ["#315743", "#52714d", "#396345"][i % 3]!,
       });
     }
-    return { trees, wood, props, caps };
+    const clearOfTerminal = ({ p: [x, , z] }: OutdoorPart) =>
+      x < -8535 || x > -8505 || Math.abs(z - 2260) > 20;
+    return {
+      trees: trees.filter(clearOfTerminal),
+      wood: wood.filter(clearOfTerminal),
+      props,
+      caps,
+      heads,
+      pools,
+    };
   }, []);
   const pine = useMemo(conifer, []);
   return (
@@ -243,6 +269,7 @@ function Roadside() {
         surface="bark"
       />
       <OutdoorBatch items={props} shadows={false} />
+      <LampGlow heads={heads} pools={pools} />
       <OutdoorBatch items={caps} shadows={false} material={reflector} />
     </>
   );
@@ -534,6 +561,7 @@ export default function BromoScene() {
       <Roadside />
       <GroundCover />
       <TollGate booth="pakis" />
+      <PakisTerminal />
       {highlands && <SunriseTerrace />}
       {highlands && <SeaOfMist />}
       <Sign x={-8488} z={3300} label="Jakarta ↑" />

@@ -10,6 +10,9 @@ import { GANG_BRIDGE_LENGTH } from "@/game/world/bridges";
 import { RoadSurface } from "@/game/world/RoadSurface";
 import { ROAD_STYLE } from "@/game/world/road-surfaces";
 import { TimedLampHeads } from "@/game/time/TimedFixtures";
+import { CanopyLight } from "../time/CanopyLight";
+import { LampGlow } from "@/game/world/RoadsideProps";
+import { GroundShadows } from "@/game/world/GroundShadows";
 import { NaturalTrees } from "@/game/world/NaturalTrees";
 import type { TreeSpot } from "@/game/world/vegetation";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
@@ -98,7 +101,9 @@ function House({
       <ArchitectureBatch items={parts.trim} surface="trim" />
       <ArchitectureBatch items={parts.glazing} surface="glazing" />
       {(house.ownerId || house.mine) && <Yard data={data} house={house} />}
-      {house.style.lamp.id !== "none" && <TimedLampHeads positions={[[0, 2.7, 2.8]]} />}
+      {house.style.lamp.id !== "none" && (!hasShop || house.warung?.open) && (
+        <TimedLampHeads positions={[[0, 2.7, 2.8]]} />
+      )}
       {enclosedTeras && (
         <WarungEntranceDoor
           front={warungDoorFront()}
@@ -322,17 +327,61 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
         ),
       );
     }
+    const heads: OutdoorPart[] = [],
+      pools: OutdoorPart[] = [];
+    const [ox, oy, oz] = data.layout.origin;
+    for (const house of data.houses) {
+      if (!house.ownerId && !house.mine) continue;
+      const shop = house.warung?.lot === null ? house.warung : null;
+      if (shop ? !shop.open || shop.damage || shop.renovation : house.style.lamp.id === "none")
+        continue;
+      const p = housePose(house.number, data.layout);
+      pools.push({
+        p: [ox + p.x + Math.sin(p.yaw) * 6.5, oy + 0.12, oz + p.z],
+        s: [10, 1, 8],
+        color: shop ? "#ffc979" : "#ec985d",
+      });
+    }
     for (let z = 0; z < end; z += 24) {
       const x = z % 48 === 0 ? -5 : 5;
       parts.push(
         { p: [x, 2.05, z], s: [0.1, 4.1, 0.1], color: "#39453e" },
-        { p: [x, 4.15, z], s: [0.65, 0.15, 0.5], color: "#465247" },
-        { p: [x, 4.02, z], s: [0.5, 0.12, 0.36], color: "#dcd6b6" },
+        { p: [x, 0.34, z], s: [0.24, 0.68, 0.24], color: "#364138" },
+        { p: [x, 0.69, z], s: [0.26, 0.08, 0.26], color: "#d9af67" },
+        { p: [x * 0.89, 4.15, z], s: [1.23, 0.12, 0.12], color: "#39453e" },
+        { p: [x * 0.78, 4.15, z], s: [0.69, 0.15, 0.5], color: "#465247" },
       );
+      // Woven baskets and short red-and-white pennants on public lamp posts.
+      if (z % 72 === 0) {
+        parts.push(
+          { p: [x * 1.09, 3.93, z], s: [1, 0.06, 0.06], color: "#81553c" },
+          { p: [x * 1.1, 3.55, z], s: [0.78, 0.7, 0.045], color: "#cb3935" },
+          { p: [x * 1.1, 2.86, z], s: [0.78, 0.69, 0.045], color: "#fff8e5" },
+        );
+      } else {
+        parts.push(
+          { p: [x, 2.3, z], s: [0.51, 0.26, 0.51], color: "#ac6841" },
+          { p: [x, 2.46, z], s: [0.57, 0.08, 0.57], color: "#d6a55b" },
+        );
+        for (const dx of [-0.21, 0, 0.21]) {
+          parts.push(
+            { p: [x + dx, dx ? 2.52 : 2.64, z], s: [0.27, 0.26, 0.48], color: "#437649" },
+            {
+              p: [x + dx, dx ? 2.61 : 2.76, z - 0.18],
+              s: [0.14, 0.14, 0.14],
+              color: dx ? "#ffd466" : "#e57354",
+            },
+          );
+        }
+      }
+      heads.push({
+        p: [ox + x * 0.78, oy + 4.02, oz + z],
+        s: [0.54, 0.12, 0.36],
+        color: "#fff0c9",
+      });
+      pools.push({ p: [ox + x * 0.64, oy + 0.105, oz + z], s: [13, 1, 16], color: "#ebb98b" });
     }
-    const lamps: [number, number, number][] = [];
-    for (let z = 0; z < end; z += 24) lamps.push([z % 48 === 0 ? -5 : 5, 4.02, z]);
-    return { road, walk, parts, lamps };
+    return { road, walk, parts, heads, pools };
   }, [data.houses, data.layout, end]);
   const trees = useMemo(() => {
     const result: TreeSpot[] = [];
@@ -357,6 +406,15 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
     }
     return result;
   }, [data, visible]);
+  const garden = useMemo(
+    () =>
+      trees.map(({ x, y = 0, z }): OutdoorPart => ({
+        p: [x, y, z],
+        s: [1, 1, 1],
+        color: "#ffffff",
+      })),
+    [trees],
+  );
   return (
     <>
       <group position={data.layout.origin}>
@@ -396,7 +454,6 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
           colliders={false}
         />
         <ArchitectureBatch items={surfaces.parts} surface="trim" />
-        <TimedLampHeads positions={surfaces.lamps} />
         <RigidBody type="fixed" colliders={false}>
           <CuboidCollider
             args={[LAND_HALF, 0.1, (end - LAND_START) / 2]}
@@ -479,8 +536,11 @@ function GangStreet({ data, prologHome }: { data: GangData; prologHome: boolean 
           </Text>
         </group>
       </group>
+      <GroundShadows />
+      <LampGlow heads={surfaces.heads} pools={surfaces.pools} />
       <GangSea data={data} end={end} />
       <GangGrass data={data} end={end} />
+      <CanopyLight trees={garden} />
       <NaturalTrees spots={trees} snow />
       <GangPrologNpcs />
     </>

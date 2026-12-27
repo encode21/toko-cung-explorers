@@ -16,6 +16,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as T from "three";
 import { mealClip } from "./meal";
+import { mascotClip } from "./mascot-details";
 import { updateDrinkCup } from "./drink-cup";
 import { withSeatedDrink } from "./social-clips";
 import { explorerClips } from "./explorer-clips";
@@ -46,7 +47,11 @@ export function ExplorerAvatar({
   dance: choreography,
 }: AvatarV2Props) {
   const asset = useGLTF(EXPLORER_URL);
-  const clips = useMemo(() => withSeatedDrink(explorerClips(asset.animations, [])), [asset]);
+  const mascot = avatar?.mascot;
+  const clips = useMemo(() => {
+    const base = withSeatedDrink(explorerClips(asset.animations, []));
+    return mascot ? base.map((clip) => mascotClip(clip, mascot)) : base;
+  }, [asset, mascot]);
   const rig = useMemo(() => createExplorerRig(asset.scene, clips), [asset, clips]);
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene, EXPLORER_SCALE), [rig]);
@@ -64,9 +69,18 @@ export function ExplorerAvatar({
     rig.apply(avatar?.explorer ?? DEFAULT_EXPLORER, silhouette, {
       hair: avatar?.hair ?? "short",
       expression: avatar?.expression ?? "smile",
+      ...(mascot && { mascot }),
       ...(avatar?.uniform && { uniform: avatar.uniform }),
     });
-  }, [rig, avatar?.explorer, avatar?.hair, avatar?.expression, avatar?.uniform, silhouette]);
+  }, [
+    rig,
+    avatar?.explorer,
+    avatar?.hair,
+    avatar?.expression,
+    avatar?.uniform,
+    silhouette,
+    mascot,
+  ]);
   useLayoutEffect(
     () => attachMountainOutfit(rig.scene, mountainOutfit, true),
     [rig, mountainOutfit],
