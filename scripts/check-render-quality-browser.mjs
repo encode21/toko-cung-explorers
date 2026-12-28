@@ -152,6 +152,11 @@ try {
   });
   const adapted = await tablet.evaluate(() => window.renderQualityQA.snapshot());
   assert.equal(adapted.tier, "HIGH");
+  assert.equal(
+    adapted.sceneRenders,
+    initial.sceneRenders,
+    "DPR changes keep scene children stable",
+  );
   assert.equal(adapted.cameraId, initial.cameraId);
   console.log("PASS: tablet reduced pixel load while preserving HIGH and camera pose.");
   await tablet.setViewportSize({ width: 1600, height: 1068 });
@@ -167,6 +172,12 @@ try {
   await settle(tablet);
   const reduced = await tablet.evaluate(() => window.renderQualityQA.snapshot());
   assert.ok(reduced.pixels[0] * reduced.pixels[1] <= 750_000);
+  assert.ok(start.sceneRenders > 0);
+  assert.equal(
+    reduced.sceneRenders,
+    start.sceneRenders,
+    "AUTO tier changes keep scene children stable",
+  );
   assert.equal(reduced.cameraId, start.cameraId);
   console.log("PASS: large tablet AUTO reduced resolution and tier under sustained load.");
   await tablet.close();

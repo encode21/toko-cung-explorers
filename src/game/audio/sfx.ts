@@ -165,7 +165,8 @@ export async function playImpactSfx(kind: VehicleKind = "car", level = 1) {
   // Chassis thud + crumpling metal, and flying debris on hard hits; heavier = slower playback.
   const severity = clamp01(level);
   const set = crashBuffers(ctx);
-  const variant = Math.floor(Math.random() * set.body.length);
+  const variant = Math.floor(Math.random() * 3);
+  const body = set.body(variant);
   const rate = (1.16 - severity * 0.24) * (0.96 + Math.random() * 0.08) * (truck ? 0.78 : 1);
   const now = ctx.currentTime;
   const layer = (buffer: AudioBuffer, delay: number, gain: number) => {
@@ -181,15 +182,15 @@ export async function playImpactSfx(kind: VehicleKind = "car", level = 1) {
     };
     src.start(now + delay);
   };
-  layer(set.body[variant]!, 0, (truck ? 0.75 : 0.55) * (0.9 + severity * 0.1));
+  layer(body, 0, (truck ? 0.75 : 0.55) * (0.9 + severity * 0.1));
   // Recorded metal hit (Mixkit) when loaded; the synthesized crumple stays as the fallback.
   const recorded = playTransportSound(ctx, out, "crash", 0.12 + severity ** 1.2 * 0.5, {
     rate,
     maxSeconds: 0.5 + severity,
     release: 0.25,
   });
-  if (!recorded) layer(set.metal[variant]!, 0.003, 0.04 + severity ** 1.4 * 0.5);
-  if (severity > 0.6) layer(set.debris[variant]!, 0.012, ((severity - 0.6) / 0.4) * 0.24);
+  if (!recorded) layer(set.metal(variant), 0.003, 0.04 + severity ** 1.4 * 0.5);
+  if (severity > 0.6) layer(set.debris(variant), 0.012, ((severity - 0.6) / 0.4) * 0.24);
   thump(ctx, out, truck ? 72 : 95, (truck ? 0.5 : 0.32) * severity, truck ? 0.35 : 0.22);
 }
 

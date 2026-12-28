@@ -5,7 +5,7 @@ import { rockContact } from "../src/game/bromo/rock-contact.ts";
 import { boundaryDepth, bromoWarning } from "../src/game/vehicles/boundary.ts";
 import * as toll from "../src/game/bromo/toll.ts";
 import * as track from "../src/game/bromo/track.ts";
-import { vehiclePerformance } from "../src/game/vehicles/performance.ts";
+import { rideSpeedLimit, vehiclePerformance } from "../src/game/vehicles/performance.ts";
 import { panigaleVisual } from "../src/game/vehicles/visual.ts";
 import {
   createGearbox,
@@ -140,6 +140,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     rideEngineKind,
     stepGearbox,
     vehiclePerformance,
+    rideSpeedLimit,
     useWorkshop,
     servicePose,
     ...collision,
@@ -158,8 +159,8 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     playScrapeSfx: () => effects.push("scrape"),
     playNpcHitSfx: () => effects.push("pedestrian"),
     spawnImpactBurst: (...args) => effects.push(args[7] ? "sparks" : "debris"),
-    publishImpact: (v, speed, at, dents, npc, fall, patrol) =>
-      effects.push({ speed, dents, npc, patrol }),
+    publishImpact: (v, speed, at, dents, npc, fall, patrol, shove) =>
+      effects.push({ speed, dents, npc, patrol, shove }),
     busted: () => held,
     witnessContact: (id, vehicle) => contacts.push([id, vehicle]),
     mobilityNow: () => 1000,
@@ -202,7 +203,7 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     performance: { now: () => 0 },
     document: { hidden: false },
     useGame: { getState: () => ({ playerPos, setToast: (msg) => effects.push(msg) }) },
-    useMobility: { getState: () => ({ vehicleLeaving: false }) },
+    useMobility: { getState: () => ({ vehicleLeaving: false, vehicles: rides }) },
     ROADS: [],
     waterAt: () => null,
     boundaryDepth: (p, half, allowed) =>
@@ -921,6 +922,87 @@ test("light and moderate impacts do not scatter debris or crush the body", () =>
     if (!stage) assert.equal(hit, undefined);
     else assert.equal(collision.damageStage(hit.dents[0].power), stage);
     scene.unmount();
+  }
+});
+
+test("a sideswipe between drivers keeps both cars moving and pushes them apart through the film", async (t) => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  t.after(() => world.free());
+  const body = world.createRigidBody(
+    rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 1, 0),
+  );
+  body.userData = { rideId: "peer" };
+  const [w, h, d] = VEHICLE_DEFINITIONS.car.collision.half;
+  world.createCollider(rapier.ColliderDesc.cuboid(w, h, d), body);
+  world.step();
+  for (const peerSpeed of [20, 11]) {
+    const s = setup(null, world);
+    const peerPose = { x: 0, y: 0, z: 0, yaw: 0, speed: peerSpeed };
+    const peer = s.mount({
+      ...driver(peerPose),
+      id: "peer",
+      occupants: [{ seat: 0, status: "active", connectionId: "other" }],
+    });
+    peer.frame();
+    const yaw = 0.09;
+    const x = -w * (1 + Math.cos(yaw)) - d * Math.sin(yaw) - 0.1;
+    const scene = s.mount({ ...driver({ x, y: 0, z: -1, yaw, speed: 20 }), armor: true });
+    scene.frame(0.05);
+    const hit = s.effects.find((item) => item.shove);
+    assert.equal(hit?.shove.id, "peer");
+    assert.equal(hit.dents.length, 0);
+    assert.ok(hit.shove.x > 0.5 && hit.shove.x < 3 && Math.abs(hit.shove.z) < 0.01);
+    const p = s.renderedVehicles.get("ride");
+    assert.ok(p.speed > 18 && p.z > -0.1 && p.x < x);
+    scene.frame(0.05);
+    assert.equal(s.effects.filter((item) => item.shove).length, 1);
+    const receiver = setup(null);
+    const second = receiver.mount(driver(peerPose));
+    receiver.shoves.set("ride", hit.shove);
+    for (let i = 0; i < 15; i++) second.frame();
+    const moved = receiver.renderedVehicles.get("ride");
+    assert.ok(moved.x > 0.1 && moved.z > 2);
+    assert.equal(receiver.shoves.size, 0);
+    second.unmount();
+    scene.unmount();
+    peer.unmount();
+  }
+});
+
+test("an occupied car receives a bumper push even below the damage threshold", () => {
+  for (const [speed, occupied] of [
+    [2, true],
+    [4, true],
+    [16, true],
+    [2, false],
+  ]) {
+    const s = setup(null, {
+      expectCrash: true,
+      castShape: () => ({
+        collider: { parent: () => ({ userData: { rideId: "peer" } }) },
+        time_of_impact: 0.01,
+        normal1: { x: 0, z: -1 },
+        witness1: { x: 0, z: 2.3 },
+      }),
+    });
+    const peer = s.mount({
+      ...driver({ x: 0, y: 0, z: 4.6, yaw: 0, speed: 0 }),
+      id: "peer",
+      occupants: occupied ? [{ seat: 0, status: "active", connectionId: "other" }] : [],
+    });
+    peer.frame();
+    const scene = s.mount(driver({ x: 0, y: 0, z: 0, yaw: 0, speed }));
+    scene.frame();
+    const hit = s.effects.find((item) => item.shove);
+    if (occupied) {
+      assert.equal(hit?.shove.id, "peer");
+      assert.ok(Math.abs(hit.shove.z - speed * 0.6) < 0.01);
+      assert.equal(hit.dents.length, speed < collision.MIN_IMPACT ? 0 : 2);
+      assert.ok(s.renderedVehicles.get("ride").speed < speed);
+    } else assert.equal(hit, undefined);
+    scene.unmount();
+    peer.unmount();
   }
 });
 

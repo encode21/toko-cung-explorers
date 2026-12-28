@@ -27,7 +27,22 @@ function shell(torso: T.Mesh) {
 }
 /** A strip that follows the vest between two heights and two angles (0 is the chest). */
 function band(vest: T.BufferGeometry, y0: number, y1: number, from: number, to: number) {
-  const target = new T.Mesh(vest, new T.MeshBasicMaterial({ side: T.DoubleSide }));
+  // Each ray is horizontal. Skip faces outside the strip before casting 100 rays
+  // when the first officer comes into view on the road.
+  const position = vest.getAttribute("position");
+  const faces = vest.getIndex();
+  const strip: number[] = [];
+  for (let i = 0; i < (faces?.count ?? position.count); i += 3) {
+    const a = faces ? faces.getX(i) : i;
+    const b = faces ? faces.getX(i + 1) : i + 1;
+    const c = faces ? faces.getX(i + 2) : i + 2;
+    const ay = position.getY(a),
+      by = position.getY(b),
+      cy = position.getY(c);
+    if (Math.max(ay, by, cy) >= y0 && Math.min(ay, by, cy) <= y1) strip.push(a, b, c);
+  }
+  const surface = new T.BufferGeometry().setAttribute("position", position).setIndex(strip);
+  const target = new T.Mesh(surface, new T.MeshBasicMaterial({ side: T.DoubleSide }));
   const ray = new T.Raycaster();
   const steps = Math.ceil(Math.abs(to - from) / 0.13);
   const p: number[] = [],
@@ -47,6 +62,7 @@ function band(vest: T.BufferGeometry, y0: number, y1: number, from: number, to: 
     }
     if (i < steps) index.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
   }
+  surface.dispose();
   target.material.dispose();
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(p, 3));

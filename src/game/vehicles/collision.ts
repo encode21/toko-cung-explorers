@@ -50,7 +50,7 @@ export function scrapePower(closing: number) {
 }
 
 /** Rapier normal1 points out of the obstacle in world space. */
-export function contactMotion(p: RidePose, normal: Planar, other?: VehiclePose) {
+export function contactMotion(p: RidePose, normal: Planar, other?: VehiclePose, carPair = false) {
   const x = Math.sin(p.yaw) * p.speed,
     z = Math.cos(p.yaw) * p.speed;
   const vx = x - (other ? other.dx * other.speed : 0);
@@ -60,7 +60,16 @@ export function contactMotion(p: RidePose, normal: Planar, other?: VehiclePose) 
     nz = normal.z / length;
   const closing = Math.max(0, -(vx * nx + vz * nz));
   const along = Math.abs(vx * nz - vz * nx);
-  const scrape = along > 2.5 && closing < along * 0.45;
+  // Cars changing lanes at matching speeds have almost no relative forward motion.
+  // Check both flanks so a rear-end or a T-bone still counts as a crash.
+  const parallel =
+    carPair &&
+    other &&
+    closing < MIN_IMPACT &&
+    Math.abs(x * nz - z * nx) > 2.5 &&
+    Math.abs(x * nx + z * nz) < Math.abs(p.speed) * 0.35 &&
+    Math.abs(other.dx * nx + other.dz * nz) < 0.35;
+  const scrape = parallel || (along > 2.5 && closing < along * 0.45);
   const inward = Math.min(0, x * nx + z * nz);
   return { closing, scrape, slideX: x - inward * nx, slideZ: z - inward * nz };
 }

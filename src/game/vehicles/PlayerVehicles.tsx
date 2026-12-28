@@ -227,6 +227,7 @@ function ParkedVehicle({
   const stockColor = v.stockColor ?? v.color;
   const spec = vehiclePerformance(v.model, stockColor);
   const scrapeAt = useRef(-Infinity);
+  const lastNudge = useRef({ id: "", at: -Infinity });
   const patrolAt = useRef(-Infinity);
   const crashBrakeUntil = useRef(0);
   /** Sideways velocity after a crash with another player. */
@@ -563,17 +564,24 @@ function ParkedVehicle({
             x: p.x + fx * bounds.half[2],
             z: p.z + fz * bounds.half[2],
           };
-        const motion = contactMotion(p, hit?.normal1 ?? { x: -fx, z: -fz }, other);
         const at = mobilityNow();
         // Only a driver can move a struck car. Parked cars and city traffic hold their place.
         const struck =
-          data?.rideId && !blocked && !leavesDeck
+          data?.rideId && !obstacle && !blocked && !leavesDeck
             ? useMobility.getState().vehicles?.find((r) => r.id === data.rideId && seatedDriver(r))
             : undefined;
+        const carPair = !!struck && !bike && !bikeModel(struck.model);
+        const motion = contactMotion(p, hit?.normal1 ?? { x: -fx, z: -fz }, other, carPair);
+        const nudge =
+          carPair &&
+          (motion.scrape || motion.closing < MIN_IMPACT) &&
+          motion.closing > 0.15 &&
+          (lastNudge.current.id !== struck.id || clock.elapsedTime - lastNudge.current.at >= 0.25);
+        if (nudge) lastNudge.current = { id: struck.id, at: clock.elapsedTime };
         const blow =
           struck &&
           crashExchange(
-            motion.closing,
+            motion.scrape ? Math.min(4, motion.closing) : motion.closing,
             hit!.normal1,
             bounds.half,
             VEHICLE_DEFINITIONS[struck.model].collision.half,
@@ -657,16 +665,17 @@ function ParkedVehicle({
           // Carry tangential motion through a second sweep so a corner still stops the car.
           const sx = motion.slideX * dt + hit.normal1.x * 0.012;
           const sz = motion.slideZ * dt + hit.normal1.z * 0.012;
-          const slide = { ...next, x: p.x + sx, z: p.z + sz };
+          const glide = { ...next, x: p.x + sx, z: p.z + sz };
           if (
             !sweep(sx, sz, Math.hypot(sx, sz)) &&
-            depth(slide) <= 0 &&
-            (p.y <= 0.3 || roadHeight(slide.x, slide.z, p.y) !== null)
+            depth(glide) <= 0 &&
+            (p.y <= 0.3 || roadHeight(glide.x, glide.z, p.y) !== null)
           ) {
-            slide.speed =
+            glide.speed =
               Math.sign(p.speed) * Math.hypot(motion.slideX, motion.slideZ) * Math.exp(-0.65 * dt);
-            Object.assign(p, slide);
+            Object.assign(p, glide);
           } else p.speed = 0;
+          let mark;
           if (clock.elapsedTime - scrapeAt.current >= 0.2) {
             scrapeAt.current = clock.elapsedTime;
             playScrapeSfx(Math.min(1, speed / 12));
@@ -680,10 +689,22 @@ function ParkedVehicle({
               (!v.armor || protectedPower(power) > 0) &&
               !useDents.getState()[`ride-${v.id}`]
             ) {
-              const mark = { ...dent(MIN_IMPACT), power };
-              publishImpact(v, MIN_IMPACT, at, [mark], undefined, undefined, patrol);
-              patrol = undefined;
+              mark = { ...dent(MIN_IMPACT), power };
             }
+          }
+          if (nudge && blow) slide.current = pushRide(p, blow.self, rideSpeedLimit(v.model));
+          if (mark || nudge) {
+            publishImpact(
+              v,
+              MIN_IMPACT,
+              at,
+              mark ? [mark] : [],
+              undefined,
+              undefined,
+              patrol,
+              nudge && blow ? { id: struck.id, ...blow.struck } : undefined,
+            );
+            patrol = undefined;
           }
         } else if (motion.closing > 2.5) {
           const force = motion.closing;
@@ -720,6 +741,12 @@ function ParkedVehicle({
           else p.speed = Math.max(-4, -0.2 * p.speed);
         } else if (blow) slide.current = pushRide(p, blow.self, rideSpeedLimit(v.model));
         else p.speed = 0;
+        // Bumper taps transfer momentum even when they leave both panels intact.
+        if (nudge && blow && !motion.scrape)
+          publishImpact(v, motion.closing, at, [], undefined, undefined, undefined, {
+            id: struck.id,
+            ...blow.struck,
+          });
         if (patrol) publishImpact(v, 0, at, [], undefined, undefined, patrol);
         if (bike && ejectSpeed >= THROW_SPEED && !transitioning) {
           const capsule = new rapier.Capsule(0.42, 0.32);

@@ -20,7 +20,7 @@ const source = await readFile(
   new URL("../src/game/net/RemotePlayers.tsx", import.meta.url),
   "utf8",
 );
-const compiled = ts.transpileModule(source + "\nexport { MotionClip };", {
+const compiled = ts.transpileModule(source + "\nexport { MotionClip, riderRigReady };", {
   compilerOptions: {
     module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022,
@@ -107,6 +107,20 @@ function harness() {
     },
   };
 }
+
+test("mobile riders load one rig per frame before draw range without churn at its edge", () => {
+  const { riderRigReady } = harness().exports;
+  const lastLoad = { current: -1 };
+  const at = (distance) => ({ x: 4, z: 2 + distance });
+  assert.equal(riderRigReady(undefined, false, 1, lastLoad), false);
+  assert.equal(riderRigReady(at(200), false, 1, lastLoad), false);
+  assert.equal(riderRigReady(at(75), false, 1, lastLoad), true);
+  assert.equal(riderRigReady(at(10), false, 1, lastLoad), false);
+  assert.equal(riderRigReady(at(10), false, 2, lastLoad), true);
+  assert.equal(riderRigReady(at(81), true, 2, lastLoad), true);
+  assert.equal(riderRigReady(at(110), true, 3, lastLoad), false);
+  assert.equal(riderRigReady(at(81), false, 4, lastLoad), false);
+});
 
 test("production remote broadcast sends all four jump phase edges before its normal 8Hz tick", () => {
   const h = harness();

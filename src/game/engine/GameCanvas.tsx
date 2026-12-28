@@ -1,5 +1,4 @@
 /** @jsxImportSource @/game/jsx */
-import { MANDALIKA_VIEW } from "../mandalika/model";
 import { TollGate } from "../bromo/TollGate";
 import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
@@ -65,7 +64,7 @@ import { QuestMarkers } from "@/game/core/QuestMarkers";
 import { TownEventMarkers } from "@/game/town-events/TownEventMarkers";
 import { DailyObjectiveMarker } from "@/game/daily/DailyObjectiveMarker";
 import { QuestGuidance } from "@/game/core/QuestGuidance";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { PhotoCapture } from "@/game/photo/PhotoCapture";
 import { ClipCapture } from "@/game/sosmed/ClipCapture";
 import { Environment, Lightformer } from "@react-three/drei";
@@ -86,17 +85,10 @@ import { ActionProjection } from "@/game/interactions/ActionProjection";
 import { RemotePlayers } from "@/game/net/RemotePlayers";
 import { Pets } from "@/game/pets/Pets";
 import { BarnFind } from "@/game/barn/BarnFind";
-import {
-  FAST_TABLET,
-  LOW_POWER,
-  frameLimiter,
-  LOW_QUALITY,
-  renderDpr,
-  outdoorViewDistance,
-  targetFps,
-} from "@/game/engine/quality";
-import { useGameSettings } from "@/state/game-settings";
-import { AdaptiveQuality, selectBudgetTier, useRenderBudget } from "./AdaptiveQuality";
+import { LOW_POWER, LOW_QUALITY } from "./quality";
+import { SKY, WorldCanvas } from "./WorldCanvas";
+import { useSceneView, type ViewProps } from "./use-scene-view";
+import { AdaptiveQuality } from "./AdaptiveQuality";
 
 import { VehicleExhaust } from "@/game/traffic/VehicleExhaust";
 import { SceneTimeDebug } from "@/game/time/SceneTimeDebug";
@@ -113,25 +105,6 @@ const MountainScene = lazy(() =>
 const ShowroomInterior = lazy(() =>
   import("@/game/showroom/ShowroomInterior").then((m) => ({ default: m.ShowroomInterior })),
 );
-const SKY = "#b9d8ef";
-
-/** A single continuous clock even when the player switches FPS in Settings. */
-function FrameCap() {
-  const advance = useThree((s) => s.advance);
-  useEffect(() => {
-    const start = performance.now();
-    const shouldRender = frameLimiter();
-    let id = requestAnimationFrame(function tick(now) {
-      id = requestAnimationFrame(tick); // First, so one failed frame cannot stop the game.
-      if (shouldRender(now, targetFps(useGameSettings.getState().frameRate))) {
-        advance((now - start) / 1000); // "never" loop wants seconds from 0: clock.elapsedTime starts at 0
-      }
-    });
-    return () => cancelAnimationFrame(id);
-  }, [advance]);
-  return null;
-}
-
 class LocationBoundary extends Component<
   { sceneKey: string; waitForAssets: boolean; children: ReactNode },
   { failed: boolean }
@@ -188,6 +161,53 @@ const BromoScene = lazy(async () => {
   return scene;
 });
 const VenueScene = lazy(() => import("@/game/venues/VenueScene"));
+
+function WorldLighting({
+  outdoors,
+  hall,
+  ...props
+}: ViewProps & { outdoors: boolean; hall: boolean }) {
+  const { low, stableLighting, view } = useSceneView(props);
+  const { area } = props;
+  return (
+    <>
+      <color attach="background" args={[SKY]} />
+      <fog attach="fog" args={[SKY, view.fogNear, view.fogFar]} />
+
+      {area && area !== "misi" && area !== "klub" && (
+        // Keep the world clock running while the hall uses its own fixed floodlights.
+        <group visible={!hall}>
+          <SceneEnvironment
+            outdoor={outdoors}
+            view={view}
+            area={area}
+            stableLighting={stableLighting}
+          />
+        </group>
+      )}
+      {outdoors && (
+        <>
+          <Rain />
+          <Rainbow />
+          {(area === "kota" || area === "gang") && <Snowfall />}
+        </>
+      )}
+      {(!low || stableLighting) && !hall && (
+        <Environment>
+          <Lightformer intensity={1.6} position={[0, 12, 0]} scale={[24, 24, 1]} color="#ffffff" />
+          <Lightformer
+            intensity={0.9}
+            color="#bcdcf5"
+            position={[-14, 4, -6]}
+            rotation-y={Math.PI / 2}
+            scale={[30, 6, 1]}
+          />
+        </Environment>
+      )}
+    </>
+  );
+}
+
 export function GameCanvas() {
   const place = useSceneTravel();
   useEffect(() => () => useChannels.setState({ sceneReady: false }), []);
@@ -225,77 +245,12 @@ export function GameCanvas() {
     gang ||
     (!!site && !site.indoor);
   const runtime = editor.mode === "PLAYER";
-  const tier = useRenderBudget(selectBudgetTier);
-  const sharp = useRenderBudget((s) => s.sharp);
-  const low = runtime ? tier === "LOW" : LOW_QUALITY;
-  // Removing the environment or the sun shadow recompiles the whole fleet mid-drive.
-  const stableLighting = useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && runtime;
-  const highView = useGame((s) => s.playerPos[1] > 110);
-  const view = seribu
-    ? { far: 700, fogNear: 150, fogFar: 420 }
-    : mandalika
-      ? MANDALIKA_VIEW
-      : bromo
-        ? { far: 28500, fogNear: 1000, fogFar: 21200 }
-        : outdoorViewDistance(airport || mountain || (city && highView), low);
   const dungeon = place?.art === "misi";
 
   return (
     <>
-      <Canvas
-        style={{ background: SKY }}
-        frameloop="never"
-        shadows={!low || stableLighting}
-        dpr={runtime ? renderDpr(tier, sharp) : low ? 1 : [1, 1.5]}
-        performance={{ min: 0.4 }}
-        camera={{ position: [0, 4, 20], fov: 58, near: 0.1, far: view.far }}
-        gl={{
-          antialias: !LOW_QUALITY,
-          // Default on phones avoids pinning the GPU clocks while the outdoor scene is heavy.
-          powerPreference: LOW_QUALITY ? "default" : "high-performance",
-          stencil: false,
-          depth: true,
-        }}
-      >
-        <color attach="background" args={[SKY]} />
-        <fog attach="fog" args={[SKY, view.fogNear, view.fogFar]} />
-
-        {place && !dungeon && !club && (
-          // Keep the world clock running while the hall uses its own fixed floodlights.
-          <group visible={!hall}>
-            <SceneEnvironment
-              outdoor={outdoors}
-              view={view}
-              area={place.art}
-              stableLighting={stableLighting}
-            />
-          </group>
-        )}
-        {outdoors && (
-          <>
-            <Rain />
-            <Rainbow />
-            {(city || gang) && <Snowfall />}
-          </>
-        )}
-        {(!low || stableLighting) && !hall && (
-          <Environment>
-            <Lightformer
-              intensity={1.6}
-              position={[0, 12, 0]}
-              scale={[24, 24, 1]}
-              color="#ffffff"
-            />
-            <Lightformer
-              intensity={0.9}
-              color="#bcdcf5"
-              position={[-14, 4, -6]}
-              rotation-y={Math.PI / 2}
-              scale={[30, 6, 1]}
-            />
-          </Environment>
-        )}
-
+      <WorldCanvas runtime={runtime} area={place?.art}>
+        <WorldLighting runtime={runtime} area={place?.art} hall={hall} outdoors={outdoors} />
         {outdoors && <SkyEnvironment />}
         <Suspense fallback={null}>
           {place && !loadingHome ? (
@@ -475,12 +430,11 @@ export function GameCanvas() {
         />
         {(city || club) && <EditorLayer />}
         {runtime && <AdaptiveQuality />}
-        <FrameCap />
         {runtime && <PlayerTap />}
         {runtime && <ActionProjection />}
         {runtime && <PhotoCapture />}
         {runtime && <ClipCapture />}
-      </Canvas>
+      </WorldCanvas>
       <EditorPanel dungeon={dungeon} />
       {DungeonDebug && (
         <Suspense fallback={null}>

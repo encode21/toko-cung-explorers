@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Box2, Group, MeshStandardMaterial, Texture, type Mesh, type WebGLRenderer } from "three";
+import type { GLTFLoader } from "three-stdlib";
+import { vehicleBitmaps } from "./vehicle-bitmaps";
 import { MeshoptDecoder as meshopt } from "three/addons/libs/meshopt_decoder.module.js";
 import { useChannels } from "@/net/channel-store";
 import { OptionalAsset } from "../../engine/OptionalAsset";
-import { LOW_QUALITY } from "../../engine/quality";
+import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
 import { PATROL_WAGON } from "../../traffic/patrol-car";
 import { RoadBeams } from "../../traffic/VehicleLights";
 import { vehicleBodyPaint } from "../StyledBatch";
@@ -31,7 +33,8 @@ const onDemandAsset = (url: string) => !CITY_VEHICLES.some((asset) => asset.url 
 
 // Decode compressed bodies off the game thread, only once a player requests one.
 let triedWorker = false;
-function vehicleDecoder(loader: { setMeshoptDecoder(decoder: typeof meshopt): void }) {
+function vehicleDecoder(loader: GLTFLoader) {
+  if (FAST_TABLET) loader.register(vehicleBitmaps);
   if (!triedWorker && typeof Worker !== "undefined") {
     triedWorker = true;
     try {
@@ -176,9 +179,10 @@ function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { s
       dispose: car.dispose,
       ...(LOBBY_VEHICLES.some((a) => a.url === url) && { traffic: car.root }),
     });
-    // Summoned cars compile as the small batches below draw. Compiling every
-    // material at once here would block the first frame after the download.
-    const materials = onDemand ? [] : gl.compile(car.root, camera, scene);
+    // Let the driver compile in parallel before the first draw can block on a cold shader.
+    // Without this extension, keep compiling summoned models in small upload batches.
+    const parallel = FAST_TABLET && gl.extensions.has("KHR_parallel_shader_compile");
+    const materials = !onDemand || parallel ? gl.compile(car.root, camera, scene) : [];
     programs.current = [];
     for (const material of materials) {
       const { currentProgram } = gl.properties.get(material) as {

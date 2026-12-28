@@ -99,6 +99,24 @@ function asAnim(value: string | undefined): AvatarAnimation | undefined {
   return value as AvatarAnimation;
 }
 
+// Warm before the 65 m draw limit. A convoy joining together must not build
+// every character rig in one frame, or rebuild them as it crosses the limit.
+function riderRigReady(
+  at: { x: number; z: number } | undefined,
+  ready: boolean,
+  frame: number,
+  lastLoad: { current: number },
+) {
+  if (!at) return ready;
+  const { playerPos, pendingTeleport } = useGame.getState();
+  const [x, , z] = pendingTeleport ?? playerPos;
+  const distance = Math.hypot(at.x - x, at.z - z);
+  if (ready) return distance < 110;
+  if (distance >= 80 || lastLoad.current === frame) return false;
+  lastLoad.current = frame;
+  return true;
+}
+
 function RemoteAvatar({
   id,
   name,
@@ -108,6 +126,7 @@ function RemoteAvatar({
   avatar,
   character,
   register,
+  riderFrame,
 }: {
   id: string;
   name: string;
@@ -117,6 +136,7 @@ function RemoteAvatar({
   avatar?: AvatarConfig | undefined;
   character?: string | null | undefined;
   register: (id: string, g: THREE.Group | null) => void;
+  riderFrame: { current: number };
 }) {
   const ref = useRef<THREE.Group>(null);
   const gait = useRef(0);
@@ -128,6 +148,8 @@ function RemoteAvatar({
     return vehicle ? passengerCameraSide(vehicle, id) : null;
   });
   const riding = side !== null;
+  const vehicleId = useMobility((s) => LOW_QUALITY && vehicleFor(s.vehicles ?? [], id)?.id);
+  const [rigReady, setRigReady] = useState(!vehicleId);
   const servicing = useMobility((s) => s.vehicles?.some((v) => v.workshopBy === id));
   const aim = useRef<SelfieAim | null>(null);
   const [selfie, setSelfie] = useState(false);
@@ -138,8 +160,17 @@ function RemoteAvatar({
     () => mountainOutfitAvatar(avatar ?? avatarFromSeed(id), outfit),
     [avatar, id, outfit],
   );
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const pose = remoteStates.get(id);
+    const ready =
+      !vehicleId ||
+      riderRigReady(
+        renderedVehicles.get(vehicleId) ?? pose,
+        rigReady,
+        clock.elapsedTime,
+        riderFrame,
+      );
+    if (ready !== rigReady) setRigReady(ready);
     aim.current = side !== 0 && validSelfieAim(pose?.selfie) ? pose.selfie : null;
     if (!!aim.current !== selfie) setSelfie(!!aim.current);
     const next = pose ? sanitizeMountainGear(pose, pose.x, pose.z).mountainOutfit : null;
@@ -204,7 +235,7 @@ function RemoteAvatar({
                 </Horse>
               </group>
             </Suspense>
-          ) : (
+          ) : !vehicleId || rigReady ? (
             <BaseAvatarV2
               playerAvatar
               remoteGroup={ref}
@@ -217,7 +248,7 @@ function RemoteAvatar({
               dancePlayerId={id}
               groundToWorld
             />
-          )}
+          ) : null}
         </group>
         {selfie && <SelfieStick aim={aim} side={side ?? 0} />}
         <MountainSummitBoard remoteId={id} />
@@ -328,6 +359,7 @@ export function RemotePlayers() {
   const name = useNet((s) => s.name) || "Pengunjung";
   const roster = useNet((s) => s.roster);
   const groups = useRef(new Map<string, THREE.Group>());
+  const riderFrame = useRef(-1);
   const mounts = useRef(new Map<string, ReturnType<typeof createCarryBlend>>());
   const acc = useRef(0);
   const last = useRef({ x: 0, y: 0, z: 0, ry: 0, anim: "" as string | undefined, at: -1 });
@@ -571,6 +603,7 @@ export function RemotePlayers() {
             avatar={p.avatar}
             character={p.character}
             register={register}
+            riderFrame={riderFrame}
           />
         ))}
     </>

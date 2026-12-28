@@ -11,7 +11,7 @@ import { reportBump } from "../traffic/pursuit";
 import { busted, witnessContact } from "../traffic/police";
 import { bikeFalls, THROW_SPEED, validBikeFall, type BikeFall } from "./bike-fall";
 import { useDents, recordImpact, queueImpact } from "./damage";
-import { CRASH_CAMERA_MS, HARD_IMPACT, type Dent, validDent } from "./collision";
+import { CRASH_CAMERA_MS, HARD_IMPACT, MIN_IMPACT, type Dent, validDent } from "./collision";
 import { CITY_CARS } from "../traffic/city-routes";
 import { VEHICLE_IDS } from "../traffic/fleet";
 import { npcKnocks, trafficVehicles } from "../traffic/traffic-runtime";
@@ -299,12 +299,16 @@ export function handleVehicleImpact(raw: unknown) {
     at &&
     e.shove.id === own.id &&
     seatedDriver(own) === connectionId &&
+    Number.isFinite(e.shove.x) &&
+    Number.isFinite(e.shove.z) &&
     Math.hypot(e.shove.x, e.shove.z) <= 120 &&
+    Math.abs(at.y - from.y) < 3 &&
     Math.hypot(at.x - from.x, at.z - from.z) <= 15 &&
     performance.now() - (rammed.get(e.id) ?? -Infinity) > 600
   ) {
     shoves.set(own.id, { x: e.shove.x, z: e.shove.z });
-    rideCrash(Math.hypot(e.shove.x, e.shove.z));
+    const force = Math.hypot(e.shove.x, e.shove.z);
+    if (force >= MIN_IMPACT || e.dents.some((d) => d.id === `ride-${own.id}`)) rideCrash(force);
   }
   for (const dent of e.dents) recordImpact(dent, rides);
   if (npc) npcKnocks.get(npc.id)?.(npc.vx, npc.vz);

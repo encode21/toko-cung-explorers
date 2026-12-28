@@ -287,9 +287,10 @@ const PAINT = [
 ];
 const YAW = { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 };
 const shells: OutdoorPart[] = [];
+const volumes: { id: string; p: OutdoorPart["p"]; half: OutdoorPart["s"] }[] = [];
 const shrubs: OutdoorPart[] = [];
-/** Paved forecourts of malls and towers, always drawn so the ground never changes on approach. */
-const forecourts: OutdoorPart[] = [];
+/** Keep the skyline and paved forecourts visible beyond the fine detail range. */
+const masonry: OutdoorPart[] = [];
 /** Lobby and shop light that falls on those forecourts at night. */
 const spill: OutdoorPart[] = [];
 /** Tiled roofs: hipped on homes and detached shops, gabled on narrow shop units. */
@@ -317,13 +318,16 @@ for (const b of JAKARTA_BLOCKS) {
   const key = `${x},${z}`;
   if (!details.has(key)) details.set(key, { x, z, parts: [], signs: [], names: [] });
   const { parts, signs, names } = details.get(key)!;
-  const h = b.h + GROUND_Y;
   const ry = YAW[b.front];
   const sin = Math.round(Math.sin(ry)),
     cos = Math.round(Math.cos(ry));
   const w = sin ? b.d : b.w,
     d = sin ? b.w : b.d;
   const seed = Math.abs(Math.floor(b.x * 17 + b.z * 23));
+  // A street-scale podium stays at the original lot line. Only the upper floors step back.
+  const tower = !b.residential && (b.kind === "tower" || (b.kind === "office" && b.h >= 43));
+  const base = tower ? 4.5 + 3.6 * (2 + (seed % 3)) : b.h;
+  const h = base + GROUND_Y;
   const trim = seed % 2 ? "#dfddd0" : "#ede3cd";
   // Local +Z points at the street. The deepest projection fits inside the 2 m setback.
   const box = (
@@ -341,7 +345,12 @@ for (const b of JAKARTA_BLOCKS) {
     color,
   });
   const shop = b.kind === "ruko" && !b.residential;
-  if (!shop) shells.push(box(0, GROUND_Y + b.h / 2, 0, w, b.h, d, b.color));
+  volumes.push({
+    id: b.id,
+    p: [b.x, GROUND_Y + base / 2, b.z],
+    half: [b.w / 2, base / 2, b.d / 2],
+  });
+  if (!shop) shells.push(box(0, GROUND_Y + base / 2, 0, w, base, d, b.color));
   const f = d / 2;
   parts.push(box(0, 0, f + 0.7, w, 0.12, 1.5, "#adaea6"));
   if (b.residential) {
@@ -604,6 +613,18 @@ for (const b of JAKARTA_BLOCKS) {
               trim,
             ),
           );
+      } else if (form === "flat" && tall > 9.5 && units === 1) {
+        // A deep wraparound visor and an offset end pier on wider commercial lots.
+        const pier = c + door * (uw / 2 - 0.48);
+        const floors = Math.round((tall - 3.5) / 3.6);
+        for (let i = 1; i <= floors; i++) {
+          const y = GROUND_Y + 3.5 + ((tall - 3.5) * i) / floors;
+          parts.push(
+            box(c, y, 0.4, uw + 0.84, 0.28, d + 1.24, trim),
+            box(c, y - 0.2, f + 0.48, uw + 0.72, 0.12, 0.94, color),
+          );
+        }
+        parts.push(box(pier, (top + 4.6) / 2, f + 0.54, 0.93, top - 3.35, 1.1, color));
       } else if (form === "flat" && !eatery) {
         // Recess the upper floor behind a staggered row of timber sunshades.
         const height = top - 3.94;
@@ -660,7 +681,7 @@ for (const b of JAKARTA_BLOCKS) {
     const steel = b.kind === "tower" && b.id.startsWith("scbd-");
     const bronze = b.kind === "tower" && b.id.startsWith("kuningan-");
     const accent = steel ? "#344557" : bronze ? "#896849" : seed % 3 ? "#455e6c" : "#ae8b61";
-    const lobby = h > 30 ? 4 : 3;
+    const lobby = b.h > 30 ? 4 : 3;
     const mall = b.kind === "mall";
     parts.push(
       box(0, lobby / 2, f + 0.08, 4.36, lobby, 0.2, "#1c3340"),
@@ -720,7 +741,7 @@ for (const b of JAKARTA_BLOCKS) {
       }
     }
     if (mall || b.kind === "tower") {
-      forecourts.push(box(0, -0.051, 0.6, w + 5.6, 0.05, d + 3.6, "#b3a999"));
+      masonry.push(box(0, -0.051, 0.6, w + 5.6, 0.05, d + 3.6, "#b3a999"));
       // Every side that looks onto a street gets paving; malls also line it with shops, leaving the
       // entrance clear at the front.
       for (let turn = 0; turn < 4; turn++) {
@@ -744,11 +765,11 @@ for (const b of JAKARTA_BLOCKS) {
           color,
         });
         // The promenade runs out under the raised pavement, so it always meets the kerb.
-        forecourts.push(at(0, -0.051, reach / 2, [wide, 0.05, reach], "#b3a999"));
+        masonry.push(at(0, -0.051, reach / 2, [wide, 0.05, reach], "#b3a999"));
         for (let u = -wide / 2; u <= wide / 2 + 0.1; u += wide / Math.round(wide / 3))
-          forecourts.push(at(u, -0.048, reach / 2, [0.07, 0.05, reach], "#8f8a80"));
+          masonry.push(at(u, -0.048, reach / 2, [0.07, 0.05, reach], "#8f8a80"));
         for (let v = 3; v < reach; v += 3)
-          forecourts.push(at(0, -0.048, v, [wide, 0.05, 0.07], "#8f8a80"));
+          masonry.push(at(0, -0.048, v, [wide, 0.05, 0.07], "#8f8a80"));
         const tint = b.id.startsWith("kuningan-")
           ? "#a8ffeb"
           : b.id.startsWith("scbd-")
@@ -816,7 +837,88 @@ for (const b of JAKARTA_BLOCKS) {
       box(0, lobby + 1.35, f + 0.48, Math.min(w * 0.5, 11), 1.15, 0.18, logo),
       box(0, lobby / 2, f + 0.19, 3.84, lobby - 0.12, 0.015, logo),
     );
-    if (h <= 30) {
+    if (tower) {
+      const form = (seed >> 3) % 4;
+      const side = seed % 2 ? 1 : -1;
+      const width = w * (form === 1 ? 0.7 : 0.84);
+      const depth = d * (form === 2 ? 0.72 : 0.82);
+      const u = form === 1 ? side * w * 0.095 : 0;
+      const rise = b.h - base;
+      const roof = h + rise;
+      const step = form === 0 ? Math.round((rise * 0.23) / 3.6) * 3.6 : 0;
+      // Keep the air above each setback clear instead of extending the lobby collider to the roof.
+      const upper = (id: string, part: OutdoorPart) => {
+        const [a, height, c] = part.s;
+        volumes.push({
+          id: b.id + id,
+          p: part.p,
+          half: [(sin ? c : a) / 2, height / 2, (sin ? a : c) / 2],
+        });
+        return part;
+      };
+      shells.push(
+        upper("-tower", box(u, h + (rise - step) / 2, 0, width, rise - step, depth, b.color)),
+      );
+      // Wrap the podium around the corner and leave a planted terrace above the lobby.
+      for (let y = h - 3.6; y > 5; y -= 3.6)
+        masonry.push(box(0, y, 0, w + 1.2, 0.46, d + 1.2, trim));
+      masonry.push(box(0, h + 0.54, f - 0.46, w - 0.55, 0.56, 0.64, accent));
+      for (const k of [-0.32, 0, 0.32])
+        shrubs.push(box(k * w, h + 0.96, f - 0.68, w * 0.31, 0.84, 0.92, "#597954"));
+      if (step) {
+        // An offset penthouse with a smaller mechanical floor above it.
+        const offset = side * width * 0.1;
+        shells.push(
+          upper(
+            "-penthouse",
+            box(offset, roof - step / 2, 0, width * 0.7, step, depth * 0.76, b.color),
+          ),
+        );
+        masonry.push(
+          box(0, roof - step, 0, width + 1, 0.95, depth + 1, trim),
+          box(offset, roof, 0, width * 0.74, 0.72, depth * 0.8, trim),
+          box(offset, roof + 1.6, 0, width * 0.46, 3.2, depth * 0.48, accent),
+        );
+      } else if (form === 1) {
+        // A tall service spine on one side of the curtain wall.
+        masonry.push(
+          upper(
+            "-spine",
+            box(-side * w * 0.34, h + rise / 2 + 2, 0, w * 0.18, rise + 4, depth * 0.52, trim),
+          ),
+          box(-side * w * 0.36, h + rise / 2 + 1, 0, w * 0.045, rise + 2, depth * 0.59, accent),
+          box(u, roof, 0, width + 1.2, 1.1, depth + 1.2, accent),
+        );
+      } else if (form === 2) {
+        // Projecting floor plates make a horizontal silhouette against the vertical towers.
+        const floors = Math.round(rise / 3.6);
+        for (let i = floors; i > 0; i -= Math.ceil(floors / 9))
+          masonry.push(box(0, h + (rise * i) / floors, 0, width + 1.9, 0.95, depth + 1.9, trim));
+        masonry.push(box(0, roof + 1.5, 0, width * 0.8, 3, depth * 0.8, accent));
+      } else {
+        // A pale arch spans the glass. Seven chords share the existing box batch.
+        const angle = Math.PI / 7;
+        const radius = (width / 2) * Math.cos(angle / 2);
+        for (const edge of [-1, 1])
+          masonry.push(box((edge * width) / 2, h + rise / 2, 0, 1.1, rise, depth * 0.3, trim));
+        for (let i = -3; i <= 3; i++) {
+          const a = i * angle;
+          masonry.push({
+            ...box(
+              radius * Math.sin(a),
+              roof + radius * Math.cos(a),
+              0,
+              (2 * radius + 1.12) * Math.tan(angle / 2),
+              1.1,
+              depth * 0.3,
+              trim,
+            ),
+            rz: -a,
+          });
+        }
+        masonry.push(box(0, roof + 1.2, 0, width * 0.65, 2.4, depth * 0.76, accent));
+      }
+    } else if (h <= 30) {
       // Cooling plant and a stair head, because low roofs are seen from the LRT and the bridges.
       parts.push(box(-w * 0.27, h + 1.35, -d * 0.22, 4.2, 2, 3.4, "#cfc9bb"));
       for (let i = 0; i < 4; i++)
@@ -938,7 +1040,7 @@ export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps
   return (
     <group name="JakartaBuildings">
       <CulledOutdoorBatch items={shells} material={facade} shadows={false} castShadow />
-      <CulledOutdoorBatch items={forecourts} shadows={false} />
+      <CulledOutdoorBatch items={masonry} shadows={false} />
       <LampGlow heads={[]} pools={spill} paving={cityPaving} />
       <CulledOutdoorBatch items={hips} geometry={roof} material={tileMaterial} />
       <CulledOutdoorBatch items={gables} geometry={gable} material={tileMaterial} />
@@ -970,12 +1072,8 @@ export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps
         </BuildingDetail>
       ))}
       <RigidBody type="fixed" colliders={false} name="JakartaBuildingShells">
-        {JAKARTA_BLOCKS.map((b) => (
-          <CuboidCollider
-            key={b.id}
-            args={[b.w / 2, b.h / 2, b.d / 2]}
-            position={[b.x, b.h / 2 + GROUND_Y, b.z]}
-          />
+        {volumes.map(({ id, p, half }) => (
+          <CuboidCollider key={id} args={half} position={p} />
         ))}
       </RigidBody>
     </group>

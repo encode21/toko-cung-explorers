@@ -151,18 +151,21 @@ function crashDebris(ctx: BaseAudioContext, seed: number) {
   );
 }
 
-type CrashSet = { body: AudioBuffer[]; metal: AudioBuffer[]; debris: AudioBuffer[] };
+type CrashSet = Record<"body" | "metal" | "debris", (variant: number) => AudioBuffer>;
 const cache = new WeakMap<BaseAudioContext, CrashSet>();
 
-/** Built lazily on the first crash (~1.5 s of audio total, three variants per layer). */
+/** Only synthesize the layer and variant that will actually play on this impact. */
 export function crashBuffers(ctx: BaseAudioContext): CrashSet {
   let set = cache.get(ctx);
   if (!set) {
-    const three = (fn: typeof crashBody, base: number) => [0, 1, 2].map((i) => fn(ctx, base + i));
+    const layer = (fn: typeof crashBody, base: number) => {
+      const buffers: AudioBuffer[] = [];
+      return (variant: number) => (buffers[variant] ??= fn(ctx, base + variant));
+    };
     set = {
-      body: three(crashBody, 301),
-      metal: three(crashMetal, 401),
-      debris: three(crashDebris, 501),
+      body: layer(crashBody, 301),
+      metal: layer(crashMetal, 401),
+      debris: layer(crashDebris, 501),
     };
     cache.set(ctx, set);
   }

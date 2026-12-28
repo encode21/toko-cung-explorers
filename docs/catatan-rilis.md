@@ -16,14 +16,26 @@ Di Jakarta, buka Peta Dunia → Kep. Seribu, buka panel panah di kiri, lalu ketu
 
 Dekati tepi air sampai ikon kail muncul. Untuk membeli pancing atau menjual ikan, temui penjual di dekat kolam renang. Kalau ingin pulang, ketuk Dermaga lalu naik salah satu speedboat ke Jakarta.
 
+### Berkendara di Jakarta
+
+- Game-Fix: Dua mobil yang dikemudikan pemain kini bisa saling mendorong saat bersenggolan atau beradu bumper pelan.
+- Game-Fix: Menara perkantoran dan deretan ruko Jakarta kini lebih beragam saat dilihat dari jalan.
+
+Saat menyerempet mobil pemain lain, kedua mobil masih bisa melaju sambil bergeser ke samping. Besar dorongan bergantung pada arah benturan dan ukuran mobil. Pelindung cat tetap bekerja, dan mobil yang diparkir tetap di tempat.
+
+Coba lewati SCBD dan Kuningan untuk melihat teras hijau, menara bertingkat dan lengkungan di atas gedung kaca.
+
 ### Performa tablet
 
 - Game-Fix: Grafis Otomatis di tablet layar besar kini lebih cepat menyesuaikan detail saat gerakan mulai tersendat.
 - Game-Fix: Saat berkendara di HP dan tablet, game memuat mobil pemain lain saat mereka mendekat agar perjalanan lebih lancar.
+- Game-Fix: Sentakan saat grafis menyesuaikan diri, rombongan mobil mendekat, atau tabrakan pertama terjadi kini berkurang.
 
 Biarkan Grafis dan FPS di Otomatis. Pada tablet yang mendukung target 60 FPS, game mulai dari grafis Sedang dan bisa menaikkan detail setelah permainan berjalan lancar.
 
 Detail kecil pada mobil pemain lain muncul saat jarak makin dekat. Mobil yang kamu kendarai atau tumpangi tetap dimuat lengkap.
+
+Saat beberapa mobil mendekat bersamaan, game menyiapkan pengemudi dan penumpangnya secara bertahap. Kamu tetap bisa memakai Grafis Otomatis tanpa mengubah pengaturan lain.
 
 ### Masuk rumah dari warung
 

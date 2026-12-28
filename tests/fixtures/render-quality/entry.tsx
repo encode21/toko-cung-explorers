@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Canvas, useThree } from "@react-three/fiber";
-import { AdaptiveQuality, selectBudgetTier, useRenderBudget } from "@/game/engine/AdaptiveQuality";
-import { LOW_QUALITY, renderDpr } from "@/game/engine/quality";
+import { useThree } from "@react-three/fiber";
+import { AdaptiveQuality, useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { WorldCanvas } from "@/game/engine/WorldCanvas";
+import { LOW_QUALITY } from "@/game/engine/quality";
 import { useGameSettings, type GraphicsQuality } from "@/state/game-settings";
 
 type RenderQualityQA = {
@@ -16,6 +17,7 @@ type RenderQualityQA = {
     pixels: [number, number];
     size: [number, number];
     resizeCalls: number;
+    sceneRenders: number;
     cameraId: string;
     camera: number[];
     far: number;
@@ -29,9 +31,19 @@ declare global {
   }
 }
 let resizeCalls = 0;
+let sceneRenders = 0;
 function Probe() {
   const get = useThree((state) => state.get);
   useEffect(() => {
+    sceneRenders++;
+  });
+  useEffect(() => {
+    const { gl } = get();
+    const resize = gl.setSize;
+    gl.setSize = (...args) => {
+      resizeCalls++;
+      return resize.call(gl, ...args);
+    };
     window.renderQualityQA.snapshot = () => {
       const state = get();
       return {
@@ -39,6 +51,7 @@ function Probe() {
         pixels: [state.gl.domElement.width, state.gl.domElement.height],
         size: [state.size.width, state.size.height],
         resizeCalls,
+        sceneRenders,
         cameraId: state.camera.uuid,
         camera: state.camera.position.toArray(),
         far: state.camera.far,
@@ -52,6 +65,9 @@ function Probe() {
       camera.lookAt(0, 0, 0);
     };
     window.renderQualityQA.ready = true;
+    return () => {
+      gl.setSize = resize;
+    };
   }, [get]);
   return null;
 }
@@ -59,8 +75,6 @@ function Probe() {
 function Fixture() {
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState(false);
-  const tier = useRenderBudget(selectBudgetTier);
-  const sharp = useRenderBudget((s) => s.sharp);
   useEffect(() => {
     Object.assign(window.renderQualityQA, {
       rerender: () => setRevision((value) => value + 1),
@@ -68,21 +82,9 @@ function Fixture() {
       setGraphics: (graphics: GraphicsQuality) => useGameSettings.getState().update({ graphics }),
     });
   }, []);
-  // These are the same inputs as GameCanvas: runtime follows the budget; editor keeps its cap.
-  const low = editor ? LOW_QUALITY : tier === "LOW";
   return (
     <div style={{ width: "100vw", height: "100vh" }} data-revision={revision}>
-      <Canvas
-        dpr={editor ? (LOW_QUALITY ? 1 : [1, 1.5]) : renderDpr(tier, sharp)}
-        camera={{ position: [0, 0, 5], fov: 58, near: 0.1, far: low ? 260 : 420 }}
-        onCreated={({ gl }) => {
-          const resize = gl.setSize.bind(gl);
-          gl.setSize = (...args) => {
-            resizeCalls++;
-            return resize(...args);
-          };
-        }}
-      >
+      <WorldCanvas runtime={!editor} area="kota">
         <color attach="background" args={["#182638"]} />
         <mesh>
           <boxGeometry />
@@ -90,7 +92,7 @@ function Fixture() {
         </mesh>
         <Probe />
         {!editor && <AdaptiveQuality />}
-      </Canvas>
+      </WorldCanvas>
     </div>
   );
 }
