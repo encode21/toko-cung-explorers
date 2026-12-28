@@ -134,11 +134,19 @@ function Rig({
   const avatar = useMemo(() => resolveAppearance(config), [config]);
   // Legacy V2 has only the original hair meshes.
   const legacyHair =
-    avatar.hair === "twintails"
-      ? "buns"
-      : avatar.hair === "waves" || avatar.hair === "braids"
-        ? "bob"
-        : avatar.hair;
+    (
+      {
+        twintails: "buns",
+        waves: "bob",
+        braids: "bob",
+        curtains: "sidepart",
+        pixie: "sidepart",
+        curls: "short",
+        hime: "bob",
+        topknot: "buns",
+        sidetail: "ponytail",
+      } as Record<string, string>
+    )[avatar.hair] ?? avatar.hair;
   const equippedMeshes = useMemo(() => cosmeticMeshes(config), [config]);
   const supportsDance = !!(dancePlayerId || choreography);
   const rig = useMemo(() => {

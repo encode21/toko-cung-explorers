@@ -75,6 +75,23 @@ export function AvatarPortrait({
 }
 
 function HairPreview({ style, color }: { style: AvatarConfig["hair"]; color: string }) {
+  if (style === "topknot")
+    return (
+      <>
+        <span
+          className="absolute -top-[28%] left-[34%] size-[32%] rounded-full"
+          style={{ backgroundColor: color }}
+        />
+        <HairPreview style="short" color={color} />
+      </>
+    );
+  if (style === "curls")
+    return (
+      <span
+        className="absolute inset-x-[-12%] top-[-15%] h-[52%] rounded-full"
+        style={{ backgroundColor: color }}
+      />
+    );
   if (style === "cap")
     return (
       <>
@@ -140,7 +157,7 @@ function HairPreview({ style, color }: { style: AvatarConfig["hair"]; color: str
         />
       </>
     );
-  if (style === "bob" || style === "waves")
+  if (style === "bob" || style === "waves" || style === "hime")
     return (
       <span
         className="absolute inset-x-[-9%] top-[-9%] h-[70%] rounded-t-full"
@@ -154,7 +171,7 @@ function HairPreview({ style, color }: { style: AvatarConfig["hair"]; color: str
         style={{ backgroundColor: color }}
       />
     );
-  if (style === "sidepart")
+  if (style === "sidepart" || style === "curtains" || style === "pixie")
     return (
       <>
         <span
@@ -167,7 +184,7 @@ function HairPreview({ style, color }: { style: AvatarConfig["hair"]; color: str
         />
       </>
     );
-  if (style === "ponytail")
+  if (style === "ponytail" || style === "sidetail")
     return (
       <>
         <span

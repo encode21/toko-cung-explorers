@@ -1,4 +1,6 @@
 import { useGame } from "@/state/game-store";
+import { inMall } from "../mall/layout";
+import { hallAt } from "../entertainment/layout";
 import { siteAt } from "@/game/venues/layout";
 import { isHomeRoom } from "@/game/home/model";
 import { useWarung } from "@/game/warung/store";
@@ -11,6 +13,8 @@ export function weatherSheltered() {
   const club = useClub.getState();
   return (
     (x >= 3155 && x <= 3235 && Math.abs(z + 2990) < (x < 3193 ? 6 : 2.26)) ||
+    inMall(...useGame.getState().playerPos) ||
+    !!hallAt(...useGame.getState().playerPos) ||
     siteAt(x, z)?.indoor ||
     isHomeRoom(x, z) ||
     ["retail", "cashier", "warehouse"].includes(audioZoneAt(x, z)) ||

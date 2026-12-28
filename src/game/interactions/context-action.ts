@@ -1,3 +1,6 @@
+import { mallActions } from "@/game/mall/actions";
+import { ARCADE, BOWLING, CABINETS, LANES, hallAt } from "@/game/entertainment/layout";
+import { rack } from "@/game/entertainment/bowling";
 import { christmasSeason } from "@/game/share/christmas-card";
 import { snowmanAt } from "@/game/world/snowmen";
 import { usePhoto } from "@/game/photo/photo-store";
@@ -353,6 +356,22 @@ export function contextActions(): ContextAction[] {
         usePhoto.setState({ card: true });
         useHud.getState().setSheet("camera");
       });
+  }
+  actions.push(...mallActions());
+  const hall = hallAt(...g.playerPos);
+  if (hall === ARCADE) {
+    const machine = CABINETS.find(({ play }) => near(play, 1.8));
+    if (machine)
+      add(ARCADE.id, "Main", "Bintang Kilat", machine.play, 1, false, () => h.setSheet("arcade"));
+  }
+  if (hall === BOWLING) {
+    LANES.forEach(({ play }, i) => {
+      if (near(play, 2.1))
+        add(BOWLING.id + i, "Main", "Bowling · Lintasan " + (i + 1), play, 1, false, () => {
+          rack(i);
+          h.setSheet("bowling");
+        });
+    });
   }
   const floor = monasStop(g.playerPos);
   if (floor >= 0 && !g.inside && !useMobility.getState().flying) {

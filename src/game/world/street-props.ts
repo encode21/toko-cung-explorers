@@ -1,3 +1,5 @@
+import { CAFE_SEATS } from "../mall/layout.ts";
+import { CINEMA_SEATS } from "../entertainment/layout.ts";
 import { PARK_BENCHES } from "./pocket-parks.ts";
 import { VISITOR_PARKING } from "./jakarta.ts";
 import { VENUE_BENCHES } from "../venues/seats.ts";
@@ -107,6 +109,8 @@ export const BENCHES: BenchSpot[] = [...clubSeats, ...CONCERT_SEATS, ...CITY_BEN
 
 /** Each shared bench has two independent interaction anchors. Existing seat IDs stay valid. */
 export const BENCH_SEATS: BenchSpot[] = [
+  ...CINEMA_SEATS,
+  ...CAFE_SEATS,
   ...clubSeats,
   ...CONCERT_SEATS,
   ...[...CITY_BENCHES, ...PARK_BENCHES, ...VENUE_BENCHES].flatMap((bench) =>

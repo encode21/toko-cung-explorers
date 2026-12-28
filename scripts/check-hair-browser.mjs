@@ -19,6 +19,12 @@ const styles = [
   "waves",
   "braids",
   "hijab",
+  "curtains",
+  "pixie",
+  "curls",
+  "hime",
+  "topknot",
+  "sidetail",
 ];
 const hats = catalog.filter((i) => i.slot === "headwear").map((i) => i.id);
 const server = await createServer({

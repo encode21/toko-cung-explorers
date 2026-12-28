@@ -174,6 +174,7 @@ export function Hud() {
               driving ||
               sheet === "camera" ||
               sheet === "hotkeys" ||
+              sheet === "bowling" ||
               sheet === "tackle-shop" ||
               inWarung
                 ? "none"

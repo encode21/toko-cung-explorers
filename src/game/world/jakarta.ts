@@ -1,3 +1,4 @@
+import { MALL } from "../mall/layout.ts";
 import { BRT_SEPARATORS, brtCorridor, roadEdge } from "./transjakarta.ts";
 import { HI } from "./bundaran-hi.ts";
 import {
@@ -637,7 +638,12 @@ const reserved = [
     ({ road }) => civicRoads.includes(road) || senayanRoads.includes(road) || brtCorridor(road.id),
   ).map((w) => w.bounds),
 ];
-export const JAKARTA_BLOCKS = frontage().filter((b) => {
+const blocks = frontage();
+const trunojoyo = blocks.find(
+  (b) => b.kind === "mall" && Math.abs(b.x + 300) < 1 && Math.abs(b.z + 154) < 1,
+)!;
+Object.assign(trunojoyo, MALL);
+export const JAKARTA_BLOCKS = blocks.filter((b) => {
   if (b.id === "mampang-238" || b.id === "bangka-1003") return false;
   const footprint = rect(b.x, b.z, b.w, b.d);
   return (

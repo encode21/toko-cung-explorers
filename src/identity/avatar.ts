@@ -13,7 +13,13 @@ export type HairStyle =
   | "hijab"
   | "twintails"
   | "waves"
-  | "braids";
+  | "braids"
+  | "curtains"
+  | "pixie"
+  | "curls"
+  | "hime"
+  | "topknot"
+  | "sidetail";
 export type Expression = "smile" | "grin" | "wink" | "calm";
 export type OutfitId = "casual" | "smart" | "cashier" | "warehouse" | "driver";
 export type Accessory = "none" | "glasses" | "headset" | "scarf";
@@ -50,6 +56,12 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
   { id: "twintails", label: "Kuncir dua" },
   { id: "waves", label: "Bergelombang" },
   { id: "braids", label: "Kepang" },
+  { id: "curtains", label: "Belah tengah" },
+  { id: "pixie", label: "Pixie" },
+  { id: "curls", label: "Ikal pendek" },
+  { id: "hime", label: "Hime" },
+  { id: "topknot", label: "Cepol tinggi" },
+  { id: "sidetail", label: "Kuncir samping" },
 ];
 export const HAIR_COLORS = ["#1f1a17", "#4a2f22", "#8a5a34", "#d9b26a", "#b7413a", "#3b4f8a"];
 // Each ombré swatch persists as the root color in the existing profile palette.

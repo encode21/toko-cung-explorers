@@ -1,3 +1,4 @@
+import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
 import { useDungeonDialogue } from "@/game/dungeon/dialogue-store";
 import { useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
@@ -10,5 +11,6 @@ export function useNpcConversation() {
   const questGiverTalk = useQuestGiverDialogue((state) => state.open);
   const showroomTalk = useShowroomSales((state) => state.open);
   const horseTalk = useBromoTrip((state) => state.panel === "horse");
-  return chatting || missionTalk || questGiverTalk || showroomTalk || horseTalk;
+  const cafe = useHud((s) => s.sheet === "mall-cafe");
+  return cafe || chatting || missionTalk || questGiverTalk || showroomTalk || horseTalk;
 }

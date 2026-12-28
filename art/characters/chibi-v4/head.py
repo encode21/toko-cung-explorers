@@ -158,6 +158,12 @@ STYLES = {
     "twintails": ("35214e", "936ba9"),
     "waves": ("724225", "edc28b"),
     "braids": ("2c1815", "865039"),
+    "curtains": ("382321", "946444"),
+    "pixie": ("502d46", "db7093"),
+    "curls": ("2b1914", "824221"),
+    "hime": ("221f38", "594a97"),
+    "topknot": ("141828", "416a82"),
+    "sidetail": ("542035", "be566b"),
 }
 
 
@@ -191,8 +197,13 @@ def cut(group, mat, style):
         obj["tied"] = tied
         (wisps if fine else locks).append(obj)
 
-    long = style in ("bob", "waves")
+    long = style in ("bob", "waves", "hime")
     part = {
+        "curtains": 0,
+        "pixie": 0.118,
+        "hime": 0,
+        "topknot": -0.045,
+        "sidetail": 0.108,
         "sidepart": -0.129,
         "bob": 0.096,
         "waves": -0.046,
@@ -225,7 +236,19 @@ def cut(group, mat, style):
                 end += 0.046
             volume *= 0.78
         elif fringe or (fine and abs(az) < 66):
-            if style == "sidepart":
+            if style == "curtains":
+                bend = -0.85 if az > 0 else 0.85
+                end = 1.32 + 0.55 * sin(angle * 1.34) ** 2
+            elif style in ("pixie", "sidetail"):
+                bend = 0.87 if az < 38 else -0.43
+                end = 1.45 - 0.22 * sin(3 * angle) + 0.32 * abs(sin(angle)) ** 4
+            elif style == "hime":
+                end = 1.6 + 0.045 * sin(4 * angle) ** 2
+                bend *= 0.35
+            elif style == "topknot":
+                bend = -0.47 * sin(angle)
+                end = 1.36 + 0.42 * sin(angle) ** 2
+            elif style == "sidepart":
                 bend = -0.84 if az > -36 else 0.25
                 end = 1.53 + 0.156 * sin(angle * 3) + 0.23 * (abs(az) > 52)
             elif style == "ponytail":
@@ -261,7 +284,24 @@ def cut(group, mat, style):
                 )
             )
             centre.x += 0.029 * sin(u * pi * 1.65 + offset) * u * u
-            if draped:
+            if style == "curls":
+                # Short ringlets follow the head rather than hanging over the eyes.
+                phase = t * 3.5 * pi + offset
+                centre += Vector((cos(a), 0, -sin(a))) * (0.048 * sin(phase) * t)
+                centre += Vector((nx, ny, nz)) * (0.065 + 0.043 * cos(phase)) * t
+            elif style == "curtains" and fringe:
+                centre.x += (0.062 if az > 0 else -0.062) * t**4
+                centre.z += 0.037 * sin(pi * t)
+            elif style == "pixie" and fringe:
+                centre.x -= 0.09 * cos(angle) * t**3
+                centre.z += 0.035 * t * t
+            elif draped and style == "hime":
+                # Two cheek-length side panels, then a straight curtain down the back.
+                v = max(0, (t - 0.54) / 0.46)
+                centre.y -= (0.35 if layer == "Temple" else 0.76) * v
+                centre.x += 0.029 * sin(angle) * v
+                centre.z += (0.069 if layer == "Temple" else -0.157) * v**2
+            elif draped:
                 v = max(0, (t - 0.54) / 0.46)
                 bob = style == "bob"
                 drop = (0.409 if bob else 0.71) + 0.038 * sin(offset * 3)
@@ -299,7 +339,10 @@ def cut(group, mat, style):
 
         def radius(t):
             taper = 9 if draped or close else (6 if style in ("ponytail", "spiky") else 4)
-            return width * (0.36 + 0.64 * sin(t * pi * 0.72) ** 0.95) * max(0.012, 1 - t**taper) ** 0.97
+            if style == "hime":
+                taper = 16
+            width_scale = 1 + 0.35 * sin(3 * pi * t) ** 2 if style == "curls" else 1
+            return width_scale * width * (0.36 + 0.64 * sin(t * pi * 0.72) ** 0.95) * max(0.012, 1 - t**taper) ** 0.97
 
         flow = 0 if close else (0.45 if draped else 0.14)
         sweep(layer, spine, radius, 18 if draped else 10, flow=flow, fine=fine)
@@ -361,7 +404,9 @@ def cut(group, mat, style):
             i * 0.68,
         )
 
-    if style in ("waves", "braids"):
+    if style in ("curtains", "topknot"):
+        lock(0, 1.42, 0.093, 0.13, 0.038, "Centre part", 1.45)
+    if style in ("waves", "braids", "curtains"):
         # Comb the sides back into the part instead of filling the scalp.
         for s in [-1, 1]:
             lock(s * 72, 1.71, 0.078, -s * 0.36, 0.034, "Sweep", 0.15 * s)
@@ -382,7 +427,7 @@ def cut(group, mat, style):
                 return Vector((0.376 * n.x, 0.128 + 0.429 * n.y, -0.038 + 0.358 * n.z)) + n * lift, n
 
             sweep("Tuft", spike, lambda t: 0.068 * (1 - t**3) + 0.001, 10, 0.5)
-    if style in ("braids", "buns", "twintails", "ponytail", "waves"):
+    if style in ("braids", "buns", "twintails", "ponytail", "waves", "topknot", "sidetail"):
         for s in [-1, 1]:
             for i in range(3):
 
@@ -406,11 +451,16 @@ def cut(group, mat, style):
                     i == 2,
                     dye_start=0.58 if style == "ponytail" else 0,
                 )
-    if style == "buns":
-        for s in [-1, 1]:
+    if style in ("buns", "topknot"):
+        for s in ([0] if style == "topknot" else [-1, 1]):
             for i in range(10):
 
                 def coil(t, s=s, i=i):
+                    if style == "topknot":
+                        a = TAU * i / 10 + 2.84 * t
+                        radial = Vector((cos(a), 0, sin(a)))
+                        centre = Vector((0, 0.418 + 0.271 * t, -0.079))
+                        return centre + radial * (0.124 * sin(pi * t)), radial
                     a = TAU * i / 10 + s * 2.3 * t
                     r = 0.115 * sin(pi * t)
                     radial = Vector((cos(a), sin(a), 0))
@@ -418,8 +468,8 @@ def cut(group, mat, style):
 
                 sweep("Coil", coil, lambda t: 0.018 + 0.047 * sin(pi * t), 14, 0.8, 0.025, tied=True)
 
-    if style in ("ponytail", "twintails"):
-        single = style == "ponytail"
+    if style in ("ponytail", "twintails", "sidetail"):
+        single = style != "twintails"
         for s in [1] if single else [-1, 1]:
             for i in range(11):
 
@@ -436,6 +486,10 @@ def cut(group, mat, style):
                     y = 0.356 + 0.095 * sin(5.6 * t) - (0.791 + 0.042 * sin(i * 5)) * t**1.55
                     if single:
                         y += 0.124 * (1 - t) ** 2
+                    if style == "sidetail":
+                        x = 0.254 + 0.205 * sin(pi * t * 0.8) + 0.055 * sin(7 * t)
+                        z = -0.077 + 0.27 * t**2
+                        y = 0.353 + 0.127 * sin(pi * t * 2) - (0.72 + 0.047 * sin(i)) * t
                     return Vector((x, y, z)) + r * radial, radial
 
                 sweep("Tail", cascade, lambda t: 0.061 * (1 - 0.99 * t**4), 19, 0.86, 0.91, i >= 9, tied=True)
@@ -727,10 +781,10 @@ def build(out):
             view.camera = scene.camera.copy()
             view.camera.data = scene.camera.data.copy()
             view.collection.objects.link(view.camera)
-        if style in ("waves", "braids", "twintails", "ponytail"):
+        if style in ("waves", "braids", "twintails", "ponytail", "hime", "sidetail"):
             view.camera.data.ortho_scale = 1.42
             view.camera.location.z -= 0.171
-        elif style == "spiky":
+        elif style in ("spiky", "topknot"):
             view.camera.data.ortho_scale = 1.22
         elif style != "short":
             view.camera.data.ortho_scale = 1.18

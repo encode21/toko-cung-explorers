@@ -21,6 +21,7 @@ import {
   ShoppingBasket,
   Sprout,
   Timer,
+  Gamepad2,
   Hand,
   LoaderCircle,
   Lightbulb,
@@ -128,6 +129,8 @@ function OverheadAction({
           >
             {busy ? (
               <LoaderCircle className="animate-spin" aria-hidden />
+            ) : action.id.startsWith("mall:try:") ? (
+              <Shirt aria-hidden />
             ) : action.id === "kebun:shop" ? (
               <Sprout aria-hidden />
             ) : action.label === "Bicara" ? (
@@ -227,6 +230,7 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
       </svg>
     );
   }
+  if (id === "venue-arcade" || id.startsWith("venue-bowling")) return <Gamepad2 aria-hidden />;
   if (id === "bromo:loket") return <CarFront aria-hidden />;
   if (id === "bromo:papan") return <MapPinned aria-hidden />;
   if (id.startsWith("bromo:") && label === "Lihat menu")

@@ -1,4 +1,9 @@
 /** @jsxImportSource @/game/jsx */
+import { Mall } from "../mall/Mall";
+import { MALL } from "../mall/layout";
+import { EntertainmentBuildings } from "../entertainment/EntertainmentBuildings";
+import { CEILING } from "../entertainment/layout";
+import { FLOORS } from "../entertainment/interiors";
 import { cityPaving } from "./light-paving";
 import { doorSide, paintLobby, paintSign, paintWindow } from "./shop-windows";
 import { Shrubs } from "./BoulevardTrees";
@@ -313,6 +318,7 @@ function streetReach(x: number, z: number, nx: number, nz: number) {
 }
 
 for (const b of JAKARTA_BLOCKS) {
+  if (b.x === MALL.x && b.z === MALL.z) continue;
   const x = (Math.floor(b.x / TILE) + 0.5) * TILE;
   const z = (Math.floor(b.z / TILE) + 0.5) * TILE;
   const key = `${x},${z}`;
@@ -344,6 +350,19 @@ for (const b of JAKARTA_BLOCKS) {
     ry,
     color,
   });
+  const floor = FLOORS.find((v) => v.hall.block === b);
+  if (floor) {
+    // Replace just the solid ground floor. Keep the original windows and roof line above it.
+    const upper = box(0, (h + CEILING) / 2, 0, w, h - CEILING, d, b.color);
+    shells.push(upper);
+    volumes.push({ id: b.id, p: upper.p, half: [w / 2, (h - CEILING) / 2, d / 2] });
+    floor.solid.forEach(({ p: [u, y, v], s: [width, height, depth] }, i) => {
+      const [x, , z] = floor.hall.point(u, v);
+      volumes.push({ id: b.id + "-" + i, p: [x, y, z], half: [width / 2, height / 2, depth / 2] });
+    });
+    parts.push(box(0, h, 0, w + 0.5, 0.65, d + 0.5, trim));
+    continue;
+  }
   const shop = b.kind === "ruko" && !b.residential;
   volumes.push({
     id: b.id,
@@ -1039,6 +1058,8 @@ export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps
   }, [board, nameplate]);
   return (
     <group name="JakartaBuildings">
+      <EntertainmentBuildings />
+      <Mall />
       <CulledOutdoorBatch items={shells} material={facade} shadows={false} castShadow />
       <CulledOutdoorBatch items={masonry} shadows={false} />
       <LampGlow heads={[]} pools={spill} paving={cityPaving} />

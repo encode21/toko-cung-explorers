@@ -2,6 +2,39 @@
 
 ## 28 Desember 2026
 
+### Cung Mall di Blok M
+
+- Game-New: Kasir chibi kini melayani pengunjung yang mengantre di setiap toko Cung Mall.
+- Game-Fix: Pengunjung kini membawa tas belanja setelah selesai membayar di kasir.
+- Game-New: Pengunjung chibi kini berkeliling, memilih barang, dan membawa tas belanja di kedua lantai Cung Mall.
+- Game-New: Jelajahi dua lantai Cung Mall, coba pakaian dan aksesori, lalu mampir ke Kopi Cung.
+- Game-New: Salon Melati punya enam gaya rambut chibi baru yang bisa dipakai gratis.
+- Game-Fix: Gedung mal di Jalan Trunojoyo kini bisa dimasuki langsung dari trotoar.
+- Game-Fix: Lia kini tampil sebagai karakter chibi yang sama di balik meja Kopi Cung dan di jendela percakapan.
+
+Pilih Cung Mall lewat Peta Dunia atau Jelajah. Masuk gratis, lalu ikuti panah hijau di eskalator untuk naik ke lantai dua. Di sana kamu bisa mencoba belah tengah, pixie, ikal pendek, hime, cepol tinggi, dan kuncir samping.
+
+Pengunjung mengantre dan membayar bergiliran di enam toko. Di Kopi Cung, Lia melayani pesanan minuman. Kamu tetap bisa membeli barang lewat tas belanja tanpa ikut mengantre.
+
+Dekati pajangan dan ketuk ikon baju atau tekan F untuk mencoba. Buka tas belanja untuk melihat harga, membeli barang satu per satu, atau membatalkan pilihan. Pembelian memakai Kas usaha atau Tabungan modal sesuai saldo yang ditampilkan.
+
+Pilih Simpan penampilan sebelum keluar mal. Kalau kamu keluar tanpa menyimpan, penampilanmu kembali seperti semula dan barang yang sudah dibeli tetap ada di koleksi.
+
+Di lantai dasar, ajak Lia bicara di Kopi Cung untuk mencicipi es kopi susu gratis.
+
+### Hiburan di Jakarta
+
+- Game-New: Kejar bintang di Cung Arcade Blok M, main bowling di SCBD, atau nonton di Bioskop Cung Cawang.
+- Game-Fix: Tiga gedung di Jakarta kini punya pintu terbuka yang bisa dilewati langsung dari trotoar.
+
+Buka Peta Dunia atau Jelajah, pilih tempat tujuan, lalu jalan kaki melewati pintu di bawah papan nama. Ketiganya gratis.
+
+Di Cung Arcade, dekati mesin dan pilih Main. Ketuk bintang atau tekan angka yang sesuai sebanyak mungkin dalam 20 detik.
+
+Di Cung Bowling, berdiri di alas biru dan pilih Main. Pilih Lempar saat garis kuning mengarah ke pin. Kamu punya dua kesempatan untuk menjatuhkan sepuluh pin.
+
+Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Layang-Layang. Pilih Berdiri untuk kembali berjalan.
+
 ### Beranda
 
 - Game-Fix: Beranda Toko Cung World kini bisa dibuka kembali tanpa pesan “Halaman gagal dimuat”.

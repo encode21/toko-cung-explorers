@@ -68,6 +68,10 @@ const cashierParts: OutdoorPart[] = [
   { p: [-1.26, 1.2, 0.18], s: [0.075, 0.08, 0.3], color: "#bb6660" },
 ];
 
+export function CashierDesk() {
+  return <OutdoorBatch items={cashierParts} shape="bevel" shadows={false} />;
+}
+
 export function CashierCounter({
   assetUrl,
   number = "01",
@@ -81,7 +85,7 @@ export function CashierCounter({
         <CuboidCollider args={[1.7, 0.53, 0.55]} position={[0, 0.53, 0]} />
       </RigidBody>
       <Fixture {...(assetUrl ? { assetUrl } : {})} height={1.4}>
-        <OutdoorBatch items={cashierParts} shape="bevel" shadows={false} />
+        <CashierDesk />
         <Text position={[-1.25, 0.66, 0.51]} fontSize={0.15} color="#fff7e7">
           {number}
         </Text>

@@ -1,0 +1,45 @@
+.game-button.mall-basket {
+  position: absolute;
+  z-index: 36;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(10px, env(safe-area-inset-top));
+  pointer-events: auto;
+  background: white;
+  color: #79584d;
+  border: 2px solid #fff;
+  border-radius: 24px;
+  padding: 6px 15px;
+  font-weight: 800;
+  box-shadow:
+    0 3px 0 #4d342966,
+    0 4px 15px #4d342926;
+}
+.mall-sheet.game-panel {
+  width: min(520px, 90vw);
+}
+.mall-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--world-outline);
+}
+.mall-row strong {
+  flex: 1;
+}
+.mall-row .game-icon-button {
+  background: #f2e7db;
+  color: #79584d;
+}
+.mall-review {
+  display: grid;
+  gap: 8px;
+}
+.mall-review strong {
+  font-size: 18px;
+}
+.mall-sheet [role="alert"] {
+  color: #ae3434;
+}

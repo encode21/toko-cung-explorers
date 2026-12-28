@@ -1,3 +1,5 @@
+import { MALL_STOP } from "@/game/mall/layout";
+import { HALLS } from "../entertainment/layout";
 import { SPEEDBOAT_DOCKS } from "@/game/seribu/speedboat-docks";
 import { useCommunity } from "@/game/social/community";
 import { KADES_LOCAL } from "@/game/npc/quest-marker";
@@ -62,6 +64,8 @@ export type MapIconKind =
   | "beach"
   | "quest";
 export type WaypointId =
+  | typeof MALL_STOP.id
+  | (typeof HALLS)[number]["id"]
   | BrtId
   | LrtId
   | ShelfId
@@ -204,6 +208,8 @@ export const MAP_DESTINATIONS: MapDestination[] = [
         ? ` Transit: ${brtStop(plan.stop.halte).name}${plan.stop.linked ? " lewat jembatan" : " (jalan kaki)"}.`
         : ""),
   })),
+  MALL_STOP,
+  ...HALLS,
   ...EXPANSION_DESTINATIONS.map((v): MapDestination => ({ ...v, icon: CITY_LANDMARK_ICONS[v.id] })),
   {
     id: "garasi-parkir",

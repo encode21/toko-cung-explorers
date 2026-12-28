@@ -1,0 +1,127 @@
+.game-panel.arcade-game {
+  width: min(560px, 95%);
+}
+.arcade-round,
+.bowling-round {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px;
+  font-size: 14px;
+}
+.arcade-grid {
+  display: grid;
+  flex: none;
+  width: clamp(168px, min(59dvh, 43vw), 284px);
+  aspect-ratio: 1;
+  padding: 8px;
+  gap: 6px;
+  border-radius: 22px;
+  background: #225477;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+}
+.arcade-grid button {
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 14px;
+  background: var(--game-button-blue);
+  box-shadow: inset 0 -4px #135a85;
+  font-weight: 800;
+  color: #fff;
+  touch-action: manipulation;
+}
+.arcade-grid [data-star] {
+  background: #ffa415;
+  box-shadow: inset 0 -4px #cf701f;
+  color: #784524;
+}
+.arcade-grid svg {
+  width: 68%;
+  height: 68%;
+  stroke-width: 1.5;
+}
+.arcade-grid [data-star] span {
+  position: absolute;
+  font-size: 12px;
+}
+.arcade-score {
+  display: grid;
+  gap: 12px;
+}
+.arcade-score span {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: #397780;
+  background: #e1f3f3;
+  border-radius: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.arcade-score strong {
+  font-size: clamp(18px, 3vw, 25px);
+}
+.arcade-score p,
+.bowling-round p {
+  margin: 0;
+  line-height: 1.4;
+}
+.game-panel .game-button.entertainment-play {
+  min-width: 96px;
+  min-height: 44px;
+  border-radius: 18px;
+  background: var(--game-button-blue);
+  color: white;
+  font-size: 15px;
+  font-weight: 800;
+}
+.game-panel .game-button.entertainment-play:hover {
+  background: var(--game-button-blue-hover);
+}
+.game-panel .game-button.entertainment-play[aria-disabled="true"] {
+  background: #f2e7db;
+  color: #79584d;
+  cursor: default;
+}
+.world-viewport .game-panel.bowling-game {
+  top: auto;
+  bottom: var(--game-edge-bottom);
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, 80%);
+}
+.bowling-game .game-panel-header {
+  min-height: 44px;
+}
+.bowling-game .game-scroll {
+  padding: 2px 10px;
+}
+.bowling-round {
+  justify-content: space-between;
+}
+@media (max-height: 460px) {
+  .arcade-score,
+  .arcade-round,
+  .bowling-round {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .world-viewport .game-panel.bowling-game {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: min(590px, 90%);
+  }
+  .bowling-game > .game-panel-header {
+    padding: 2px 6px 2px 14px;
+  }
+  .bowling-game > .game-panel-header h2 {
+    font-size: 15px;
+  }
+  .bowling-round p {
+    max-width: 200px;
+  }
+}

@@ -1,3 +1,5 @@
+import { MALL_STOP } from "@/game/mall/layout";
+import { HALLS } from "@/game/entertainment/layout";
 import { EXPANSION_DESTINATIONS, WORKSHOPS } from "@/game/world/expansion-plan";
 import { ALL_SITES } from "@/game/venues/layout";
 import { BEACH_DESTINATION } from "@/game/swimming/model";
@@ -35,6 +37,8 @@ export function ExplorePanel() {
     ...VENUE_DESTINATIONS,
     BEACH_DESTINATION,
     FISHING_DESTINATION,
+    MALL_STOP,
+    ...HALLS,
     ...ALL_SITES,
     ...EXPANSION_DESTINATIONS.filter((d) =>
       [

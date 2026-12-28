@@ -1,3 +1,4 @@
+import { MallHud } from "./hud/MallHud";
 import { PlayerInteractionMenu } from "@/ui/profile/PlayerInteractionMenu";
 import { DungeonRuntime } from "@/game/dungeon/DungeonRuntime";
 import { ConnectionStatus } from "@/ui/hud/ConnectionStatus";
@@ -58,6 +59,7 @@ export function GameUi({ mobileControlsEnabled = true }: { mobileControlsEnabled
         <ConnectionStatus />
         {mobileControlsEnabled && <MobileControls />}
       </GameplayHudLayer>
+      <MallHud />
       <GrosirArrival />
       {overlay === "kiosk" && <KioskOverlay />}
       {overlay === "dialogue" && <DialogueOverlay />}

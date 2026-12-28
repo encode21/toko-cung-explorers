@@ -21,6 +21,8 @@ import {
   isMountainPosition,
 } from "@/game/mountain/model";
 import { useMountain } from "@/game/mountain/store";
+import { MALL_STOP } from "@/game/mall/layout";
+import { HALLS } from "@/game/entertainment/layout";
 import { CITY_LAKE, EXPANSION_DESTINATIONS } from "@/game/world/expansion-plan";
 import { CIVIC_TERRACES } from "@/game/world/civic-layout";
 import { CITY_BEACH_BOUNDS } from "@/game/swimming/model";
@@ -49,7 +51,13 @@ import { mapPalette } from "./map-palette";
  * Palette shared by HUD minimap and full map (canvas cannot read CSS tokens).
  * Compact mode only simplifies geometry — colors stay identical to the full map.
  */
-const MAP_STOPS = [...SHELVES, ...VENUE_DESTINATIONS, ...EXPANSION_DESTINATIONS];
+const MAP_STOPS = [
+  ...SHELVES,
+  ...VENUE_DESTINATIONS,
+  MALL_STOP,
+  ...HALLS,
+  ...EXPANSION_DESTINATIONS,
+];
 const STORE_CENTER = {
   x: (STORE.minX + STORE.maxX) / 2,
   z: (STORE.minZ + STORE.maxZ) / 2,

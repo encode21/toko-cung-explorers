@@ -10,7 +10,7 @@ Run from the repo root with Blender 5.3, Node 22 and the project's npm dependenc
 work=$(mktemp -d)
 model=public/assets/characters/chibi-v4.glb
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python art/characters/chibi-v4/animate.py -- "$work/motion.json"
-node art/characters/social-avatar-v3/build-explorer.mjs "$work/motion.json"
+node --import tsx art/characters/social-avatar-v3/build-explorer.mjs "$work/motion.json"
 mv "$model" "$work/uncompressed.glb"
 npm run optimize-glb -- "$work/uncompressed.glb" "$model"
 ```
@@ -19,7 +19,7 @@ Blender writes `Toko-Cung-Head.blend` next to `motion.json`, generates the hand 
 
 ## Head and hair
 
-Open `Toko-Cung-Head.blend` and use Blender’s scene selector to switch between the ten hairstyles. All scenes share the face. Individual locks have editable quad cages with a subdivision modifier. There is no separate scalp or filler mesh under the hair. To make just the head file and render all ten portraits, run the following in the same shell.
+Open `Toko-Cung-Head.blend` and use Blender’s scene selector to switch between the sixteen hairstyles. All scenes share the face. Individual locks have editable quad cages with a subdivision modifier. There is no separate scalp or filler mesh under the hair. To make just the head file and render all sixteen portraits, run the following in the same shell.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python art/characters/chibi-v4/head.py -- "$work"
@@ -27,7 +27,7 @@ Open `Toko-Cung-Head.blend` and use Blender’s scene selector to switch between
 
 The bake also saves `Toko-Cung-Body.blend` beside the motion JSON. In Blender, toggle the clothing collections to inspect the alternate shoes and garments. The hijab is a continuous mesh from the face opening to the shoulders. In the game, its neckline blends the Head and Body bones and its lower edge follows the body preset.
 
-Make reproducible shape changes in `head.py` and `body.py`. The game build reads Blender’s lower-resolution cages and vertex weights, not manual changes to the generated .blend file. The head and eyes are shared across cuts. The three new profile values require the local migration `20261217060000_profile_hair_styles.sql` before use on a remote server.
+Make reproducible shape changes in `head.py` and `body.py`. The game build reads Blender’s lower-resolution cages and vertex weights, not manual changes to the generated .blend file. The head and eyes are shared across cuts. For the six salon styles, deploy the Laravel hair allowlist with the client. Supabase installations need `20261228174500_mall_hair_styles.sql`.
 
 Except for the static buzz cut, the hair builder bakes two relative morphs for sway and lift. Low renders the main locks, Medium adds motion, and High adds one batch of finer strands without shadows. In Auto, nearby hair on a capped phone can upgrade after a frame-rate sample without changing the city budget.
 

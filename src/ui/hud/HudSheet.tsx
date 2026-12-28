@@ -27,6 +27,7 @@ import { ActivityFeedPanel } from "./ActivityFeedPanel";
 import { ExplorePanel } from "./ExplorePanel";
 import { HelpPanel } from "./HelpPanel";
 import { PhoneAppScreen, PhonePanel } from "./PhonePanel";
+import { EntertainmentPanel } from "./EntertainmentPanel";
 import { HomeComputerPanel } from "./HomeComputerPanel";
 import { HomeGamePanel } from "./HomeGamePanel";
 import { HomeLightPanel } from "./HomeLightPanel";
@@ -89,12 +90,14 @@ export function HudSheetHost() {
   const setSheet = useHud((s) => s.setSheet);
   const sailing = useSailingView();
   if (sailing || !sheet || sheet === "club" || sheet === "dance") return null;
+  if (sheet === "mall-cafe" || sheet === "mall-bag") return null;
   if (sheet === "tackle-shop") return <TackleShop />;
   if (sheet === "welcome") return null;
   if (sheet === "passport" || sheet === "levels") return <Passport levels={sheet === "levels"} />;
   if (sheet === "album") return <PhotoAlbum />;
   if (sheet === "community") return <CommunityPanel />;
   if (sheet === "racing") return <Racing />;
+  if (sheet === "arcade" || sheet === "bowling") return <EntertainmentPanel game={sheet} />;
   if (sheet === "home-computer") return <HomeComputerPanel />;
   if (sheet === "home-games")
     return (

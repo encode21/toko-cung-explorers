@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { inMall } from "@/game/mall/layout";
 import { isHomeRoom } from "@/game/home/model";
 import { useGame } from "@/state/game-store";
 import { useMountainLocation } from "@/game/engine/location";
@@ -134,11 +135,12 @@ export function SceneEnvironment({
       ambient.current.intensity = Math.max(ambient.current.intensity, 0.48);
     }
     // The store's ceiling lights stay warm through rain and after sunset.
-    if (inside) {
+    const mall = inMall(...player);
+    if (inside || mall) {
       hemisphere.current.color.lerp(storeFill, 0.75);
       hemisphere.current.intensity = Math.max(hemisphere.current.intensity, 1.55);
       ambient.current.color.copy(storeFill);
-      ambient.current.intensity = Math.max(light.ambient, 0.68);
+      ambient.current.intensity = Math.max(light.ambient, mall ? 1.6 : 0.68);
     }
     if (exterior && area === "gang") hemisphere.current.groundColor.lerp(storeFill, night * 0.045);
     if (area === "warung" || area === "rumah") {

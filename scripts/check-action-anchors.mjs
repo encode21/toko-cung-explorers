@@ -286,6 +286,15 @@ const mocks = {
   "@/game/bromo/actions": { bromoContextActions: noActions },
   "@/game/bromo/camp-actions": { campActions: noActions },
   "@/game/world/gbk-layout": { GBK_ARENAS: [] },
+  "@/game/mall/actions": { mallActions: noActions },
+  "@/game/entertainment/layout": await tsImport(
+    "../src/game/entertainment/layout.ts",
+    import.meta.url,
+  ),
+  "@/game/entertainment/bowling": await tsImport(
+    "../src/game/entertainment/bowling.ts",
+    import.meta.url,
+  ),
   "@/game/venues/monas-lift": { monasStop: () => -1 },
   "@/game/venues/layout": { siteAt: () => null, SITES: [] },
   "@/game/venues/store": {},
@@ -328,6 +337,7 @@ const mocks = {
   },
   "@/game/mountain/store": {
     useMountain: store({ flight: null }),
+    nearSpeedboat: () => false,
     nearYacht: () => false,
     nearHelicopter: () => false,
   },
@@ -393,7 +403,10 @@ const Anchor = () => null,
   Extras = () => null;
 let touch = true;
 const { ContextActionButton } = await load("../src/ui/hud/ContextActionButton.tsx", {
-  "@/state/game-settings": { useModernHud: () => true },
+  "@/state/game-settings": {
+    useModernHud: () => true,
+    useGameSettings: store({ showDrivingShortcuts: true }),
+  },
   "@/ui/game-ui/PurchaseAmount": { PurchaseAmount: () => null },
   "@/game/easyjobs/store": {},
   "react/jsx-runtime": {
@@ -426,6 +439,22 @@ const flatten = (raw) => {
     ? [node, ...[node.props?.children].flat(Infinity).flatMap(flatten)]
     : [];
 };
+const { ARCADE, CABINETS, LANES } = mocks["@/game/entertainment/layout"];
+const origin = game.playerPos;
+game.playerPos = CABINETS[0].play;
+const arcade = resolver.currentContextAction();
+assert.equal(arcade.id, ARCADE.id);
+await resolver.performContextAction(arcade.id);
+assert.equal(hud.sheet, "arcade");
+hud.sheet = null;
+game.playerPos = LANES[2].play;
+await resolver.performContextAction(arcade.id);
+assert.equal(hud.sheet, null, "a stale arcade button cannot open at a different venue");
+await resolver.performContextAction();
+assert.equal(hud.sheet, "bowling");
+assert.equal(mocks["@/game/entertainment/bowling"].useBowling.getState().lane, 2);
+hud.sheet = null;
+game.playerPos = origin;
 const npcControl = flatten(ContextActionButton()).find((n) => n.type === Anchor);
 assert.equal(npcControl.type, Anchor);
 await resolver.performContextAction("world:npc:npc");

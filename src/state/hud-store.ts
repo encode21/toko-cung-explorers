@@ -3,8 +3,12 @@ import type { ChatChannel } from "@/net/chat-channels";
 import type { StaffKind } from "@/game/staff/types";
 
 export type HudSheet =
+  | "mall-bag"
+  | "mall-cafe"
   | "mountain-outfits"
   | "camera"
+  | "arcade"
+  | "bowling"
   | "quests"
   | "fishing-settings"
   | "tackle-shop"
@@ -78,6 +82,7 @@ interface HudState {
   tracker: "quest" | "mission" | "daily" | null;
   toggleTracker: (tracker: "quest" | "mission" | "daily") => void;
   principalPanel: "missions" | "leaderboard" | null;
+  mallFitting: boolean;
   sheet: HudSheet;
   racePin: import("../game/mandalika/racing").RacePin | null;
   prologOpen: boolean;
@@ -111,6 +116,7 @@ export const useHud = create<HudState>((set) => ({
   tracker: null,
   toggleTracker: (tracker) => set((s) => ({ tracker: s.tracker === tracker ? null : tracker })),
   principalPanel: null,
+  mallFitting: false,
   sheet: null,
   racePin: null,
   prologOpen: false,

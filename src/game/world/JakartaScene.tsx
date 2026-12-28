@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { MALL_STOP } from "../mall/layout";
+import { HALLS } from "../entertainment/layout";
 import { CITY_ROAD_STRIPS, CITY_WALK_STRIPS } from "./road-surfaces";
 import { cityPaving } from "./light-paving";
 import { LrtLine } from "./LrtLine";
@@ -445,6 +447,7 @@ for (const [id, x, z, routine] of [
 
 /** Street lamps and trees along the outer sidewalk edge, every 30 m. */
 function streetParts() {
+  const entrances = [MALL_STOP, ...HALLS];
   const lamps: Lamp[] = [];
   const poles: OutdoorPart[] = [],
     trees: OutdoorPart[] = [];
@@ -467,6 +470,10 @@ function streetParts() {
         if (contains(MONAS_WORKSHOP_DRIVE, p, k % 2 === 0 ? -0.8 : -6)) continue;
         if (VISITOR_PARKING.some(({ access }) => contains(access, p, -0.8))) continue;
         if (CIVIC_TERRACES.some(({ bounds }) => contains(bounds, p, -1.5))) continue;
+        if (
+          entrances.some(({ position: [x, , z] }) => Math.abs(p.x - x) < 3 && Math.abs(p.z - z) < 4)
+        )
+          continue;
         if (r.id === "senayan" && Math.abs(p.x - GBK.x) < 9) continue;
         if (inLrtStation(p.x, p.z, 0.6) || nearLrtPier(p.x, p.z)) continue;
         if (r.id === "harsono" && side > 0 && Math.abs(p.x - RAGUNAN.x) < 15) continue;

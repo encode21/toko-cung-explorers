@@ -1,3 +1,6 @@
+import { bowlingCamera } from "../entertainment/bowling";
+import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL, SLOPE } from "../mall/layout";
+import { CINEMA, SCREEN, hallAt } from "../entertainment/layout";
 import { SERIBU_SEATS } from "../seribu/seats.ts";
 import { SPEEDBOAT_DOCKS } from "../seribu/speedboat-docks";
 import { inSeribu, SERIBU_DOCK, SERIBU_VENDOR } from "../seribu/model";
@@ -449,6 +452,7 @@ export function Player() {
   const cameraShape = useMemo(() => new rapier.Ball(0.18), [rapier]);
   const cameraRotation = useMemo(() => ({ x: 0, y: 0, z: 0, w: 1 }), []);
   const profile = useProfile((s) => s.profile);
+  const fitting = useHud((s) => s.mallFitting);
   const appearanceDraft = useProfile((s) => s.appearanceDraft);
   const outfit = useMountain((s) => s.outfit);
   const mountainRegion = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
@@ -610,6 +614,7 @@ export function Player() {
 
   const gaze = useMemo(createCraterGaze, []);
   const cameraOpen = useHud((s) => s.sheet === "camera");
+  const bowling = useHud((s) => s.sheet === "bowling");
   const selfieMode = usePhoto((s) => s.mode === "selfie");
   function aimPhoto(
     p: { x: number; y: number; z: number },
@@ -2006,13 +2011,14 @@ export function Player() {
     // One Rapier support query works on streets, elevated platforms and indoor floors.
     // Exclude people and sensors; contact must be close to the capsule sole, not the jump apex.
     const sole = STAND_Y + 0.075;
+    const belt = !flying && escalatorAt(wp.x, wp.y - STAND_Y, wp.z);
     const motorStairs = gallery?.id === "motor" && onMotorStairs(wp.x, wp.z);
     const floor = world.castRayAndGetNormal(
       new rapier.Ray(wp, { x: 0, y: -1, z: 0 }),
       // The capsule toe touches the landing before the center ray reaches the stair ramp.
       crater || inSeribu(wp.x, wp.z)
         ? STAND_Y + CRATER_SUPPORT_MARGIN
-        : (inHome && room.loft) || motorStairs
+        : (inHome && room.loft) || motorStairs || belt
           ? STAND_Y + 0.2
           : sole,
       true,
@@ -2042,7 +2048,7 @@ export function Player() {
         ? room.loft
         : null;
     const slopeVelocity =
-      (terrain?.mountainTrail || stairSupport) && floor && floor.normal.y > 0.5
+      (terrain?.mountainTrail || stairSupport || belt) && floor && floor.normal.y > 0.5
         ? -(vel.x * floor.normal.x + vel.z * floor.normal.z) / floor.normal.y
         : 0;
     const ramp = terrain?.bromoStairs || terrain?.seribuStairs;
@@ -2050,7 +2056,7 @@ export function Player() {
     const grounded =
       !recovering &&
       !!floor &&
-      (floor.timeOfImpact <= sole || !!stairSupport || ramp === true) &&
+      (floor.timeOfImpact <= sole || !!stairSupport || ramp === true || !!belt) &&
       vel.y <= supportedRiseLimit;
     const supportBody = grounded ? floor?.collider.parent() : null;
     const mountainGround = supportBody?.userData as
@@ -2144,7 +2150,12 @@ export function Player() {
         rb,
         seat,
         delta,
-        inHome || !!clubSeat || !!camp || sittingBench.id.startsWith("seribu-"),
+        inHome ||
+          !!clubSeat ||
+          !!camp ||
+          sittingBench.id.startsWith("seribu-") ||
+          sittingBench.id.startsWith("cinema-") ||
+          sittingBench.id.startsWith("mall-seat-"),
       );
       if (visual.current) {
         const diff = Math.atan2(
@@ -2162,20 +2173,24 @@ export function Player() {
           ? { x: move.x, z: move.z }
           : approachVelocity(lastWalk, move, (onFoot ? GROUND_ACCEL : AIR_ACCEL) * delta);
       walkVelocity.current = walk;
+      const riding = onFoot && belt;
+      const travelZ = walk.z + (riding ? riding.side * (riding.up ? BELT_SPEED : -BELT_SPEED) : 0);
       const gliding = walk.x !== 0 || walk.z !== 0;
       rb.setLinvel(
         {
           x: walk.x,
-          y: stairs
-            ? gliding
-              ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep)
-              : 0
-            : rampDeck
+          y: riding
+            ? travelZ * riding.side * SLOPE
+            : stairs
               ? gliding
-                ? craterStairVelocity(rampDeck.normal, walk)
+                ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep)
                 : 0
-              : rb.linvel().y,
-          z: walk.z,
+              : rampDeck
+                ? gliding
+                  ? craterStairVelocity(rampDeck.normal, walk)
+                  : 0
+                : rb.linvel().y,
+          z: travelZ,
         },
         true,
       );
@@ -2597,7 +2612,11 @@ export function Player() {
     const inClub = club.inside && !club.outdoor;
     const bay = gangScene.inside !== null && gangScene.data ? homeBay(gangScene.data) : null;
     const garageRoof = bay && p.y < bay.roof && inBay(bay, p.x, p.z, 1.6) ? bay.roof : null;
+    const hall = hallAt(p.x, p.y, p.z);
+    const mall = inMall(p.x, p.y, p.z);
     const indoor =
+      mall ||
+      !!hall ||
       garageRoof !== null ||
       halteCeiling !== null ||
       inside ||
@@ -2607,8 +2626,9 @@ export function Player() {
     // Both balcony stairwells turn back on themselves. Close in before the doorway.
     const clubStairs = inClub && Math.abs(p.x) > 10.6 && p.z < -8.5;
     const cameraBias = clubStairs ? 0.06 : CAM_COLLIDE_BIAS;
-    const cameraCeiling =
-      garageRoof !== null
+    const cameraCeiling = mall
+      ? Math.min(MALL.h - 0.6, Math.max(LEVEL - 0.65, p.y + 2.65))
+      : garageRoof !== null
         ? garageRoof - 0.62
         : halteCeiling !== null
           ? halteCeiling - 0.25
@@ -2798,6 +2818,20 @@ export function Player() {
       camera.position.set(-5590, 1263, -9620);
       camera.lookAt(-5540, 884, -5670);
     }
+    if (hall === CINEMA && sittingBench?.id.startsWith("cinema-") && !photoActive) {
+      const [x, , z] = sittingBench.position;
+      camera.position.set(x, 2, z - 0.55);
+      camera.lookAt(CINEMA.block.x, SCREEN.y, CINEMA.block.z + SCREEN.z);
+    }
+    if (mall && useHud.getState().sheet === "mall-cafe") {
+      const [x, , z] = BARISTA;
+      camera.position.set(x + 1.8, 2.07, z - 1.65);
+      camera.lookAt(x, 1.13, z + 1.65);
+    }
+    if (bowling) {
+      if (visual.current) visual.current.visible = false;
+      bowlingCamera(camera);
+    }
     applyPrologCamera(camera);
     if (photoActive) {
       // Track the rendered avatar between physics steps, keeping the orbit ready for close.
@@ -2915,6 +2949,7 @@ export function Player() {
           <planeGeometry args={[2, 2]} />
         </mesh>
         {!angling &&
+          !bowling &&
           !sailing &&
           !onHorse &&
           !inTransit &&
@@ -2935,7 +2970,7 @@ export function Player() {
               sportPose={gaze.apply}
               avatar={avatar}
               mountainOutfit={activeOutfit}
-              character={profile?.equippedCharacter}
+              character={fitting ? null : profile?.equippedCharacter}
               speed={gait}
               animation={avatarAnimation}
               dancePlayerId={connectionId}
