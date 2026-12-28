@@ -396,12 +396,13 @@ const checkIdleControlPlacement = async (page, label) => {
 };
 const checkSideMenus = async (page, label) => {
   const dock = page.locator("[data-world-dock]");
+  const modern = await page.locator(".mmo-hud[data-modern]").count();
   const viewport = page.viewportSize();
   const bounds = [];
   const trackers = await page.locator("[data-hud-trackers] > [data-hud-control]:visible").all();
   for (const [side, actions] of [
     ["left", ["daily-missions", "beginner-guide", "kulakan-book"]],
-    ["right", ["phone", "inventory"]],
+    ["right", modern ? ["phone", "map", "inventory"] : ["phone", "inventory"]],
   ]) {
     const menu = dock.locator(`nav[data-side-menu="${side}"]`);
     assert.equal(await menu.locator("[data-side-action]").count(), actions.length);
@@ -763,6 +764,12 @@ try {
     await page.locator(".hud-weather-clock [data-weather-shortcut]").waitFor();
     await page.locator(".hud-weather-clock .mmo-clock-shortcut").waitFor();
     await checkSideMenus(page, name);
+    await page.locator('[data-side-action="map"]').click();
+    await page.locator(".game-map-sheet .game-world-map").waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() =>
+      document.activeElement?.matches('[data-side-action="map"], .mmo-minimap'),
+    );
     if (touch) await checkIdleControlPlacement(page, name);
     const meter = page.getByRole("meter", { name: "Energi 78 dari 100" });
     await meter.waitFor();

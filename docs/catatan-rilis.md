@@ -77,6 +77,10 @@ Jika pemain PvP terputus, pertandingan menunggu hingga 30 detik. Pemain yang gag
 
 Tekan tombol Loncat atau spasi saat berenang. Arahkan joystick atau tombol gerak untuk melompat ke arah yang kamu tuju.
 
+### Tombol Peta
+
+- Game-New: Buka Peta lewat ikon di samping Handphone, tanpa keyboard, saat memakai HUD Baru.
+
 ### Beranda
 
 - Game-Fix: Beranda Toko Cung World kini bisa dibuka kembali tanpa pesan “Halaman gagal dimuat”.
