@@ -1,6 +1,8 @@
 /** @jsxImportSource @/game/jsx */
 import { Text } from "@react-three/drei";
-import { MeshStandardMaterial, PlaneGeometry } from "three";
+import { useThree } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+import { type Group, MeshStandardMaterial, PlaneGeometry } from "three";
 import { MountainLantern } from "../mountain/MountainLantern";
 import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { carBays, jeepBays, visitorBays } from "./jemplang-parking";
@@ -140,8 +142,15 @@ trim.push(
 );
 
 export function Jemplang() {
+  const group = useRef<Group>(null);
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    // Prepare the paving and lanterns while the post is still out of sight.
+    const { gl, camera, scene } = get();
+    gl.compile(group.current!, camera, scene);
+  }, [get]);
   return (
-    <group name="Pos Jemplang" position={[post[0], 850, post[2]]}>
+    <group ref={group} name="Pos Jemplang" position={[post[0], 850, post[2]]}>
       <mesh
         position={[-2, 0.054, 8]}
         rotation-x={-Math.PI / 2}

@@ -3,20 +3,23 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Box2, Group, MeshStandardMaterial, Texture, type Mesh, type WebGLRenderer } from "three";
+import { MeshoptDecoder as meshopt } from "three/addons/libs/meshopt_decoder.module.js";
 import { useChannels } from "@/net/channel-store";
 import { OptionalAsset } from "../../engine/OptionalAsset";
 import { LOW_QUALITY } from "../../engine/quality";
 import { PATROL_WAGON } from "../../traffic/patrol-car";
 import { RoadBeams } from "../../traffic/VehicleLights";
 import { vehicleBodyPaint } from "../StyledBatch";
+import { VehiclePlates } from "../VehiclePlates";
 import { makeBrakeKit } from "./brakes";
 import { carReflections, makeCar } from "./car";
 import { isVehicleMesh, makeRims } from "./rims";
 import { forgetPart, loadPart, useCachedPart } from "./use-wheel-setup";
 import { useVehicleAsset, warmCopies } from "./vehicle-memory";
 import {
-  downloadOnDemand,
+  CITY_VEHICLES,
   finishWarm,
+  LOBBY_VEHICLES,
   useVehicleWarmup,
   vehicleCacheComplete,
   type WarmVehicle,
@@ -24,6 +27,21 @@ import {
 
 type WarmProps = WarmVehicle & { onDone: () => void };
 const isPart = ({ model }: WarmVehicle) => model === "rim" || model === "brake";
+const onDemandAsset = (url: string) => !CITY_VEHICLES.some((asset) => asset.url === url);
+
+// Decode compressed bodies off the game thread, only once a player requests one.
+let triedWorker = false;
+function vehicleDecoder(loader: { setMeshoptDecoder(decoder: typeof meshopt): void }) {
+  if (!triedWorker && typeof Worker !== "undefined") {
+    triedWorker = true;
+    try {
+      meshopt.useWorkers(1);
+    } catch {
+      // Embedded browsers can block blob workers. The decoder also runs inline.
+    }
+  }
+  loader.setMeshoptDecoder(meshopt);
+}
 
 // Read from the same caches as the road renderer, including the workshop's separate loader.
 function WarmPart({ url, ...props }: WarmProps) {
@@ -38,7 +56,8 @@ function WarmPart({ url, ...props }: WarmProps) {
 }
 
 function WarmBody({ url, ...props }: WarmProps) {
-  const { scene } = useGLTF(url, false);
+  const onDemand = onDemandAsset(url);
+  const { scene } = useGLTF(url, false, !onDemand, onDemand ? vehicleDecoder : undefined);
   useVehicleAsset(url, scene, useGLTF.clear);
   return <Upload url={url} source={scene} {...props} />;
 }
@@ -148,12 +167,18 @@ function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { s
     return { root, meshes, dispose };
   }, [source, model, bodyKit, patrol]);
   const cursor = useRef(-1);
+  const onDemand = onDemandAsset(url);
   const programs = useRef<{ isReady(): boolean }[]>([]);
   const maps = useRef<ReturnType<typeof uploadLargeMaps> | null>(null);
   useEffect(() => {
-    warmCopies.set(url, car.dispose);
-    // Only poll while this canvas is alive. compileAsync can outlive a channel switch.
-    const materials = gl.compile(car.root, camera, scene);
+    // Only the common traffic bodies need to be prepared again under Bromo's lights.
+    warmCopies.set(url, {
+      dispose: car.dispose,
+      ...(LOBBY_VEHICLES.some((a) => a.url === url) && { traffic: car.root }),
+    });
+    // Summoned cars compile as the small batches below draw. Compiling every
+    // material at once here would block the first frame after the download.
+    const materials = onDemand ? [] : gl.compile(car.root, camera, scene);
     programs.current = [];
     for (const material of materials) {
       const { currentProgram } = gl.properties.get(material) as {
@@ -167,7 +192,7 @@ function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { s
       maps.current?.return();
       cursor.current = -1;
     };
-  }, [car, gl, camera, scene, url]);
+  }, [car, gl, camera, scene, url, onDemand]);
   useFrame(() => {
     const start = cursor.current;
     if (start < 0) return;
@@ -176,7 +201,7 @@ function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { s
       if (!maps.current?.next().done || programs.current.some((p) => !p.isReady())) return;
     }
     // Hide the previous batch so the final frame never redraws the entire car.
-    const batch = 8;
+    const batch = onDemand ? 4 : 8;
     const end = background ? Math.min(start + batch, car.meshes.length) : car.meshes.length;
     for (let i = Math.max(0, start - batch); i < end; i++) car.meshes[i]!.visible = i >= start;
     cursor.current = end;
@@ -189,6 +214,7 @@ function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { s
   return (
     <primitive object={car.root} scale={1e-4} dispose={null}>
       {model === "city-car" && <RoadBeams kind={model} warmup />}
+      {model === "city-car" && <VehiclePlates model={model} warmup />}
     </primitive>
   );
 }
@@ -213,25 +239,10 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
       controller.abort();
     };
   }, [vehicles, cached]);
-  // The lobby cars get the network first.
-  const download = vehicles && ready && cached === false && !pending.length;
-  const downloading = useRef<AbortController | null>(null);
-  useEffect(() => {
-    if (!download || downloading.current) return;
-    downloading.current = new AbortController();
-    void downloadOnDemand(downloading.current.signal);
-  }, [download]);
-  useEffect(
-    () => () => {
-      downloading.current?.abort();
-      downloading.current = null;
-    },
-    [],
-  );
   // three.js drops a shader with its last material, so keep them while this canvas lives.
   useEffect(() => {
     return () => {
-      for (const dispose of warmCopies.values()) dispose();
+      for (const copy of warmCopies.values()) copy.dispose();
       warmCopies.clear();
       useVehicleWarmup.setState(useVehicleWarmup.getInitialState());
     };
@@ -248,6 +259,7 @@ function WarmLane({ next, ahead }: { next: WarmVehicle; ahead: WarmVehicle | und
   useEffect(() => {
     if (ahead) {
       if (isPart(ahead)) void loadPart(ahead.url);
+      else if (onDemandAsset(ahead.url)) useGLTF.preload(ahead.url, false, false, vehicleDecoder);
       else useGLTF.preload(ahead.url, false);
     }
   }, [ahead]);

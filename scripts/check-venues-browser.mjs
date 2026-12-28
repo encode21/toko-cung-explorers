@@ -581,8 +581,17 @@ try {
   await shot("tampak-depan");
   await repair.click();
   await pay.waitFor();
+  await page.waitForFunction(() => window.serviceTest.phase === "quote");
+  const worldFrame = await page.evaluate(() => window.serviceTest.worldFrame);
+  await page.waitForTimeout(300);
+  assert.equal(
+    await page.evaluate(() => window.serviceTest.worldFrame),
+    worldFrame,
+    "the full-screen workshop preview should not redraw the city",
+  );
   await page.getByRole("button", { name: "Nanti" }).click();
   await parked();
+  assert((await page.evaluate(() => window.serviceTest.worldFrame)) > worldFrame);
   assert(
     await page.evaluate(() => window.serviceTest.dented && !window.serviceTest.payments.length),
   );

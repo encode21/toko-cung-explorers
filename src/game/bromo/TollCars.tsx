@@ -4,6 +4,8 @@ import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/ra
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Euler, Quaternion, type Group } from "three";
 import { useGame } from "@/state/game-store";
+import { carPath } from "../assets/cars/car";
+import { warmCopies } from "../assets/cars/vehicle-memory";
 import { LOW_QUALITY } from "../engine/quality";
 import { mobilityNow } from "../mobility/store";
 import { trafficVehicles } from "../traffic/traffic-runtime";
@@ -27,6 +29,7 @@ export function TollCars() {
   const [slots, setSlots] = useState<(number | undefined)[]>([]);
   const state = useMemo(
     () => ({
+      warm: [...new Set(tollCars.map(({ kind }) => carPath(kind, true)))],
       scan: 0,
       last: 0,
       lag: new Float64Array(tollCars.length),
@@ -42,7 +45,12 @@ export function TollCars() {
     },
     [],
   );
-  useFrame(({ clock }) => {
+  useFrame(({ clock, gl, camera, scene }) => {
+    // City shaders use different lights. Reuse one lobby model per frame so its
+    // programs survive gaps between passing cars, without loading any more GLBs.
+    const url = state.warm.pop();
+    const traffic = url && warmCopies.get(url)?.traffic;
+    if (traffic) gl.compile(traffic, camera, scene);
     const next = mobilityNow() / 1000,
       now = state.last || next,
       { lag } = state;

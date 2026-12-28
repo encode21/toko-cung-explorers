@@ -327,12 +327,13 @@ function openLift() {
   act.execute();
 }
 function WorkshopCheck({ lot }) {
-  useFrame(({ scene, camera }) => {
+  useFrame(({ scene, camera, gl }) => {
     const shutter = scene.getObjectByName("shutter-" + lot.id);
     if (!shutter) return;
     const t = fixture.serviceTest;
     if (!t) return;
     t.shutter = shutter.scale.y;
+    t.worldFrame = gl.info.render.frame;
     t.dented = !!useDents.getState()["ride-mine"];
     t.phase = useWorkshop.getState().service?.phase || "parked";
     t.pose = renderedVehicles.get("mine");

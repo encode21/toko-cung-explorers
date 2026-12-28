@@ -162,7 +162,8 @@ function Preview() {
 
 export function PlayerCamps() {
   const camps = useMobility((s) => s.camping?.list);
-  const [x, , z] = useGame((s) => s.playerPos);
+  const position = useGame((s) => (camps?.length ? s.playerPos : null));
+  const [x, , z] = position ?? [0, 0, 0];
   const preview = useBromoTrip((s) => !!s.campDraft);
   const night = useSceneTime((s) => s.minutes < 360 || s.minutes >= 1080);
   // A single stable light avoids recompiling the world shaders when tents appear.

@@ -782,8 +782,11 @@
 }
 
 /* Leave room between the balance, landmark and optional tracking map. */
-@media (max-width: 740px) {
-  .mmo-hud[data-modern]:has(.bromo-trip.hud-actions) {
+@media (max-width: 920px) {
+  .mmo-hud[data-modern]:has(.bromo-trip.hud-actions, .bromo-trip .bromo-switch) {
+    &:has(.bromo-switch) {
+      --hud-profile: clamp(160px, 30vw, 212px);
+    }
     .mmo-clock-shortcut {
       flex-direction: column-reverse;
       justify-content: center;
@@ -795,8 +798,12 @@
       margin: 0;
       font-size: 10px;
     }
+  }
+}
+@media (max-width: 740px) {
+  .mmo-hud[data-modern]:has(.bromo-trip.hud-actions) {
     .bromo-trip.hud-actions .bromo-location[data-walking] {
-      left: calc(50% + 94px);
+      left: calc(50% + 102px);
       max-width: 94px;
       padding-inline: 5px;
     }

@@ -258,9 +258,21 @@ function Merged({ items, material }: { items: AssetPart[]; material: T.Material 
   useEffect(() => () => merged.dispose(), [merged]);
   return <mesh geometry={merged} material={withVertexColors(material)} castShadow receiveShadow />;
 }
-// A single shared shader while the vehicle's full set of materials is being prepared.
+// Reuse the existing geometry while downloading. Baking the temporary body into
+// a single mesh can itself stall the frame in which the car first appears.
 export function PendingBody({ items }: { items: AssetPart[] }) {
-  return <Merged items={items} material={materials.paint} />;
+  const groups = useMemo(() => {
+    const map = new Map<Shape, AssetPart[]>();
+    for (const part of items) {
+      const shape = part.shape ?? "bevel";
+      if (!map.has(shape)) map.set(shape, []);
+      map.get(shape)!.push(part);
+    }
+    return [...map];
+  }, [items]);
+  return groups.map(([shape, parts]) => (
+    <Instances key={shape} shape={shape} items={parts} material={materials.paint} />
+  ));
 }
 function Instances({
   items,

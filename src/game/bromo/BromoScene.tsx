@@ -9,6 +9,7 @@ import { useGame } from "@/state/game-store";
 import { conifer } from "../world/conifer";
 import { MountainNatureBatch } from "../mountain/MountainNatureBatch";
 import { Model } from "../world/Model";
+import { RangeCull } from "../world/RangeCull";
 import { LampGlow } from "../world/RoadsideProps";
 import { CulledOutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
 import { useSceneTime } from "../time/scene-time";
@@ -21,6 +22,7 @@ import {
   landmarks,
   nearRoad,
   pavedFrom,
+  post,
   inBromo,
 } from "./model";
 import { vent } from "./crater-relief";
@@ -522,7 +524,10 @@ export default function BromoScene() {
   const panorama = useBromoTrip((s) => s.panorama);
   // Leave the tunnel's first frames for the highway. Fetch village models on the way to Pakis.
   const approachingPakis = useGame((s) => s.playerPos[2] < 2950);
-  const highlands = useGame((s) => s.playerPos[2] < -300);
+  // Stage each landmark on its own approach, well outside its walkable area.
+  const cemoro = useGame((s) => Math.hypot(s.playerPos[0] + 4000, s.playerPos[2] + 7510) < 1100);
+  const crater = useGame((s) => Math.hypot(s.playerPos[0] + 5437, s.playerPos[2] + 5750) < 800);
+  const summit = useGame((s) => Math.hypot(s.playerPos[0] + 5610, s.playerPos[2] + 9650) < 1000);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     if (!panorama) return;
@@ -554,8 +559,8 @@ export default function BromoScene() {
   return (
     <group name="Bromo">
       <Terrain />
-      {highlands && <SandTracks />}
-      {highlands && <CemoroRoadside />}
+      <SandTracks />
+      {cemoro && <CemoroRoadside />}
       <TollRails />
       <Suspense fallback={null}>
         <TollCars />
@@ -568,8 +573,8 @@ export default function BromoScene() {
       <GroundCover />
       <TollGate booth="pakis" />
       <PakisTerminal />
-      {highlands && <SunriseTerrace />}
-      {highlands && <SeaOfMist />}
+      {summit && <SunriseTerrace />}
+      <SeaOfMist />
       <Sign x={-8488} z={3300} label="Jakarta ↑" />
       <Sign x={-8511} z={-1737} label="Parkir • Sewa jip" />
       <Sign
@@ -582,17 +587,21 @@ export default function BromoScene() {
         <Sign key={label} x={signX(x, z)} z={z} label={label} />
       ))}
       {approachingPakis && <BromoProps />}
-      {highlands && <CraterTrail />}
+      {crater && <CraterTrail />}
       <Plume />
-      {highlands && <Jemplang />}
+      <RangeCull x={post[0]} z={post[2]} range={950}>
+        <Jemplang />
+      </RangeCull>
       <BromoPeople />
-      {highlands && <Steam />}
-      {highlands && <Camp />}
-      {highlands && <PlayerCamps />}
+      <Steam />
+      {/* Keep both camp lights present from entry. Changing the light count recompiles
+          every lit shader mid-drive, even when both lights have zero intensity. */}
+      <Camp />
+      <PlayerCamps />
       <HorseRide />
       <Sign x={-4960} z={-6357} label="Naik Kuda" />
-      {highlands && <Obstacles />}
-      {highlands && <SummitSigns />}
+      <Obstacles />
+      <SummitSigns />
       <group position={[-5610, elevation(-5610, -9650) + 0.02, -9650]}>
         <mesh rotation-x={-Math.PI / 2}>
           <planeGeometry args={[76, 46]} />

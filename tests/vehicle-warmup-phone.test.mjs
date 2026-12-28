@@ -8,7 +8,7 @@ const {
   ENTRY_FILES,
   LOBBY_VEHICLES,
   canEnterVehicleScene,
-  downloadOnDemand,
+  vehicleCacheComplete,
   finishWarm,
   useVehicleWarmup,
   vehicleAssets,
@@ -21,17 +21,23 @@ test("phones warm only the common cars and keep every other vehicle for when it 
   assert.equal(new Set(urls).size, urls.length);
   assert.deepEqual(new Set(urls), new Set(vehicleAssets(true).map((a) => a.url)));
 
-  for (const asset of LOBBY_VEHICLES) finishWarm(asset);
-  assert.equal(canEnterVehicleScene(), false, "entry waits for the downloads");
+  assert.equal(ENTRY_FILES, LOBBY_VEHICLES.length);
   const fetched = [];
-  t.mock.method(globalThis, "fetch", async (url) => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(options.cache, "only-if-cached");
     fetched.push(url);
-    if (fetched.length === 1) throw new TypeError("offline");
-    if (fetched.length === 2) return new Promise(() => {});
     return new Response("glb");
   });
-  await downloadOnDemand(new AbortController().signal, 20);
-  assert.equal(fetched.length, ENTRY_FILES - LOBBY_VEHICLES.length);
+  assert.equal(await vehicleCacheComplete(new AbortController().signal), true);
+  assert.deepEqual(
+    fetched,
+    LOBBY_VEHICLES.map((a) => a.url),
+  );
+
+  for (const asset of LOBBY_VEHICLES) {
+    assert.equal(canEnterVehicleScene(), false);
+    finishWarm(asset);
+  }
   assert.equal(canEnterVehicleScene(), true);
   assert.equal(useVehicleWarmup.getState().cached, true);
   useVehicleWarmup.setState({ pending: [deferred[0]] });

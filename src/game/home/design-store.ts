@@ -1,6 +1,5 @@
 import { allFinishes, areas, finishOf, roomAt, withFinish, type RoomId } from "./finishes";
 import { create } from "zustand";
-import { loadJobs } from "../easyjobs/store";
 import { useProfile } from "@/identity/profile-store";
 import { publishKas } from "@/game/warung/publish-kas";
 import { useGame } from "@/state/game-store";
@@ -133,7 +132,9 @@ function accept(data: HomeSnapshot, savedEdit = false) {
   if (savedEdit) {
     const before = new Set(read().saved.placements.flatMap((p) => p.catchIds ?? []));
     const after = data.placements.flatMap((p) => p.catchIds ?? []);
-    if (before.size !== after.length || after.some((id) => !before.has(id))) void loadJobs();
+    // The jobs store subscribes to fishing, which loads home state during startup.
+    if (before.size !== after.length || after.some((id) => !before.has(id)))
+      void import("../easyjobs/store").then(({ loadJobs }) => loadJobs());
   }
   const next = { ...layout(data), roomFinishes: allFinishes(data, data.level) };
   set({

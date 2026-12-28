@@ -10,6 +10,7 @@ import { Monas } from "@/game/venues/Monas";
 import { useEffect, useMemo } from "react";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import * as THREE from "three";
+import { LOW_QUALITY } from "../engine/quality";
 import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { naturalGroundMaterial } from "./natural-ground";
 import {
@@ -637,13 +638,13 @@ export function Jakarta() {
     <group name="Jakarta">
       <OutdoorBatch items={groundParts} shadows={false} material={ground} />
       <OutdoorBatch items={SEAWALL} shadows={false} />
-      <OutdoorBatch items={roads.asphalt} material={asphaltMaterial} shadows={false} />
-      <OutdoorBatch items={roads.walks} material={walkMaterial} shadows={false} />
-      <OutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
+      <CulledOutdoorBatch items={roads.asphalt} material={asphaltMaterial} shadows={false} />
+      <CulledOutdoorBatch items={roads.walks} material={walkMaterial} shadows={false} />
+      <CulledOutdoorBatch items={roads.curbs} material={curbMaterial} shadows={false} />
       <CulledOutdoorBatch items={roads.marks} shadows={false} />
       <VisitorParking />
       <Shrubs items={shrubs} snow />
-      <CulledOutdoorBatch items={kerbside} />
+      <CulledOutdoorBatch items={kerbside} shadows={!LOW_QUALITY} castShadow />
       <StreetLamps lamps={street.lamps} paving={cityPaving} />
       <BoulevardTrees items={street.trees} snow />
       <JakartaBuildings trees={street.trees} lamps={street.lamps} />

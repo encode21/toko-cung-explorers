@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { LOW_QUALITY } from "../../engine/quality.ts";
+import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality.ts";
 import { patrolAsset } from "../../traffic/patrol-car.ts";
 import { RIDE_MODELS } from "../../vehicles/definitions.ts";
 import type { RideVehicle } from "../../vehicles/model.ts";
@@ -46,14 +46,13 @@ export function vehicleAssets(lite: boolean): WarmVehicle[] {
 }
 
 // The whole fleet takes about 600 MB of GPU memory, and iOS kills the page for it.
-// Phones keep only the common cars there. Entry downloads the other files to the HTTP cache,
-// and each one is decoded when its vehicle first appears.
-export const CITY_VEHICLES = LOW_QUALITY ? LOBBY_VEHICLES : vehicleAssets(false);
+// On phones the rest stays in the on-demand queue until a vehicle actually appears.
+export const CITY_VEHICLES = LOW_QUALITY || FAST_TABLET ? LOBBY_VEHICLES : vehicleAssets(false);
 const onDemand = vehicleAssets(LOW_QUALITY).filter(
   ({ url }) => !CITY_VEHICLES.some((a) => a.url === url),
 );
 /** Files a first visit waits for. */
-export const ENTRY_FILES = LOBBY_VEHICLES.length + onDemand.length;
+export const ENTRY_FILES = LOBBY_VEHICLES.length;
 
 // Full replacement bodies load only for a fitted vehicle or a workshop preview.
 const deferredKits = Object.keys(FULL_KITS)
@@ -68,7 +67,7 @@ export async function vehicleCacheComplete(signal: AbortSignal) {
   try {
     if (typeof Request === "undefined" || !("cache" in Request.prototype)) return false;
     const hits = await Promise.all(
-      [...CITY_VEHICLES, ...onDemand].map(async ({ url }) => {
+      CITY_VEHICLES.map(async ({ url }) => {
         const response = await fetch(url, { cache: "only-if-cached", mode: "same-origin", signal });
         await response.body?.cancel();
         return response.status === 200;
@@ -86,7 +85,6 @@ export const useVehicleWarmup = create(() => ({
   /** False while entry waits. True warms the queue behind play: cached files, or a first visit is done. */
   cached: null as boolean | null,
   done: 0,
-  downloaded: 0,
   stalled: false,
   pending: CITY_VEHICLES,
   deferred: [...onDemand, ...deferredKits],
@@ -105,35 +103,8 @@ export function deferAgain(url: string) {
 export const cityVehiclesWarm = () => useVehicleWarmup.getState().done >= CITY_VEHICLES.length;
 
 export function canEnterVehicleScene() {
-  const { cached, stalled, done, downloaded } = useVehicleWarmup.getState();
-  return cached || stalled || entryDone(done, downloaded);
-}
-
-const entryDone = (done: number, downloaded: number) =>
-  done >= LOBBY_VEHICLES.length && downloaded >= onDemand.length;
-
-/** Fill the HTTP cache without decoding anything. A failed file loads again when it is needed. */
-export async function downloadOnDemand(signal: AbortSignal, timeout = 60_000) {
-  const queue = onDemand.map(({ url }) => url);
-  const lane = async () => {
-    for (let url = queue.shift(); url && !signal.aborted; url = queue.shift()) {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        fetch(url, { signal })
-          .then((response) => response.arrayBuffer())
-          .catch(() => {}),
-        // A hung file must not lock players out.
-        new Promise((resolve) => (timer = setTimeout(resolve, timeout))),
-      ]);
-      clearTimeout(timer);
-      if (signal.aborted) return;
-      useVehicleWarmup.setState((s) => {
-        const downloaded = s.downloaded + 1;
-        return { downloaded, cached: s.cached || entryDone(s.done, downloaded) };
-      });
-    }
-  };
-  await Promise.all([lane(), lane(), lane(), lane()]);
+  const { cached, stalled, done } = useVehicleWarmup.getState();
+  return cached || stalled || done >= ENTRY_FILES;
 }
 
 /** Drop a finished asset from the queue; once entry is done, the rest warms behind play. */
@@ -146,7 +117,7 @@ export function finishWarm(asset: WarmVehicle, stalled = false) {
     return {
       pending: s.pending.filter((a) => a !== asset),
       done,
-      cached: s.cached || entryDone(done, s.downloaded),
+      cached: s.cached || done >= ENTRY_FILES,
       stalled: s.stalled || stalled,
     };
   });

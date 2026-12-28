@@ -9,6 +9,7 @@ import { registerPools } from "../time/local-light";
 import { sceneLighting, streetLevel } from "../time/lighting";
 import { mobilityNow } from "../mobility/store";
 import { registerFixtures, useFalls, type Fall, type Fixture, type Lamp } from "./roadside";
+import { LOW_QUALITY } from "../engine/quality";
 import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 
 export function Falling({
@@ -187,7 +188,7 @@ export function StreetLamps({ lamps, paving }: { lamps: Lamp[]; paving?: LightPa
   }, [lamps, byId]);
   return (
     <>
-      <CulledOutdoorBatch items={parts} />
+      <CulledOutdoorBatch items={parts} shadows={!LOW_QUALITY} castShadow />
       <LampGlow heads={heads} pools={pools} paving={paving} />
       {lamps
         .filter((l) => byId.has(l.base.id))

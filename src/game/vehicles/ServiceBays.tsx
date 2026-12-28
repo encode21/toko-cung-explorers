@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { MeshBasicMaterial, type Group } from "three";
 import { WorkshopFacade } from "./WorkshopFacade";
 import { useMobility } from "@/game/mobility/store";
+import { useVehicleWarmup } from "@/game/assets/cars/vehicle-warmup";
 import { startService, useWorkshop, workshopApproach } from "./workshop";
 import { ownVehicle, renderedVehicles, useVehicleInput, cancelVehicleBoost } from "./runtime";
 import { rideSeatPose, vehicleTransitioning } from "./model";
@@ -106,8 +107,18 @@ export function WorkshopBuilding({ lot }: { lot: BuildingLot }) {
   );
 }
 
+// The full-screen preview has its own canvas. Keep physics and network ticks running
+// behind it, drawing the world only when an upload needs a real frame.
+function WorkshopBackground() {
+  useFrame(({ gl, scene, camera }) => {
+    const warm = useVehicleWarmup.getState();
+    if (warm.scene && warm.pending.length) gl.render(scene, camera);
+  }, 1);
+  return null;
+}
+
 export function ServiceBays({ mandalika = false }: { mandalika?: boolean }) {
-  const active = useWorkshop((s) => !!s.service);
+  const active = useWorkshop((s) => s.service?.phase);
   const driving = useMobility((s) =>
     s.vehicles?.some(
       (v) =>
@@ -117,6 +128,7 @@ export function ServiceBays({ mandalika = false }: { mandalika?: boolean }) {
         ),
     ),
   );
+  if (active === "quote") return <WorkshopBackground />;
   const bays = mandalika ? [PIT_BAY] : WORKSHOPS;
   return bays.map(({ id, position: [x, , z], label }) => (
     <RangeCull key={id} x={x} z={z} range={90}>

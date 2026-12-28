@@ -937,11 +937,11 @@ export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps
   }, [board, nameplate]);
   return (
     <group name="JakartaBuildings">
-      <OutdoorBatch items={shells} material={facade} shadows={false} castShadow />
+      <CulledOutdoorBatch items={shells} material={facade} shadows={false} castShadow />
       <CulledOutdoorBatch items={forecourts} shadows={false} />
       <LampGlow heads={[]} pools={spill} paving={cityPaving} />
-      <OutdoorBatch items={hips} geometry={roof} material={tileMaterial} />
-      <OutdoorBatch items={gables} geometry={gable} material={tileMaterial} />
+      <CulledOutdoorBatch items={hips} geometry={roof} material={tileMaterial} />
+      <CulledOutdoorBatch items={gables} geometry={gable} material={tileMaterial} />
       <Shrubs items={shrubs} snow />
       {tiles.map((tile) => (
         <BuildingDetail key={tile.key} x={tile.x} z={tile.z} radius={TILE * Math.SQRT1_2}>

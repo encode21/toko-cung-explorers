@@ -1,9 +1,15 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
-import { CanvasTexture, SRGBColorSpace } from "three";
+import {
+  BoxGeometry,
+  CanvasTexture,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  SRGBColorSpace,
+} from "three";
 import { CAR_BLUEPRINTS, sculptedNose, type BlueprintModel } from "../vehicles/blueprints";
-import { displayedPlate } from "../vehicles/license-plate";
+import { displayedPlate, STOCK_PLATE } from "../vehicles/license-plate";
 import { drawPlate } from "../vehicles/plate-art";
 import { plateMounts } from "../vehicles/plate-mounts";
 import type { VehicleTuning } from "../vehicles/tuning";
@@ -50,30 +56,63 @@ function StockPlates({ model }: { model: BlueprintModel }) {
   );
 }
 
+const backing = new BoxGeometry(0.99, 0.98, 0.03, 6, 2);
+const backingMaterial = new MeshStandardMaterial({ color: "#20242a", roughness: 0.43 });
+const face = new PlaneGeometry(1, 1, 6, 2);
+let factoryEV: ReturnType<typeof printedPlate> | undefined;
+
+function printedPlate() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 252;
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  const material = new MeshStandardMaterial({
+    map,
+    emissiveMap: map,
+    emissive: "#ffffff",
+    emissiveIntensity: 0.18,
+    alphaTest: 0.5,
+    roughness: 0.62,
+  });
+  return { material, map };
+}
+
 function CustomPlates({
   design: { text, theme, electric, rearOnly },
   mounts,
+  factory,
+  warmup,
 }: {
   design: NonNullable<ReturnType<typeof displayedPlate>>;
   mounts: ReturnType<typeof plateMounts>;
+  factory: boolean;
+  warmup: boolean;
 }) {
   const invalidate = useThree((s) => s.invalidate);
-  // One texture per vehicle. Update in place even while a dent uses cloned materials.
-  const texture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 720;
-    canvas.height = 252;
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
-  }, []);
+  // Factory EV plates share the warmed artwork. Editable plates keep a private texture.
+  const { material, map } = useMemo(() => {
+    if (!factory) return printedPlate();
+    if (!factoryEV) {
+      factoryEV = printedPlate();
+      drawPlate(factoryEV.map.image, "jakarta", STOCK_PLATE, true);
+    }
+    return factoryEV;
+  }, [factory]);
   useLayoutEffect(() => {
-    drawPlate(texture.image, theme, text, electric);
-    texture.needsUpdate = true;
+    if (factory) return;
+    drawPlate(map.image, theme, text, electric);
+    map.needsUpdate = true;
     invalidate();
-  }, [texture, theme, text, electric, invalidate]);
-  useEffect(() => () => texture.dispose(), [texture]);
+  }, [factory, map, theme, text, electric, invalidate]);
+  useEffect(() => {
+    if (factory) return;
+    return () => {
+      map.dispose();
+      material.dispose();
+    };
+  }, [material, map, factory]);
   return mounts.map(({ position, rotation, width, height }, index) => {
     // Without a front plate, show the car's own front exactly as it was designed.
     if (rearOnly && !index) return null;
@@ -83,22 +122,16 @@ function CustomPlates({
         name={index ? "plate-rear" : "plate-front"}
         position={position}
         rotation={rotation}
+        scale={[width, height, 1]}
+        dispose={null}
       >
-        <mesh position-z={-0.016}>
-          <boxGeometry args={[width * 0.99, height * 0.98, 0.03, 6, 2]} />
-          <meshStandardMaterial color="#20242a" roughness={0.43} />
-        </mesh>
-        <mesh>
-          <planeGeometry args={[width, height, 6, 2]} />
-          <meshStandardMaterial
-            map={texture}
-            emissiveMap={texture}
-            emissive="#ffffff"
-            emissiveIntensity={0.18}
-            alphaTest={0.5}
-            roughness={0.62}
-          />
-        </mesh>
+        <mesh
+          position-z={-0.016}
+          geometry={backing}
+          material={backingMaterial}
+          frustumCulled={!warmup}
+        />
+        <mesh geometry={face} material={material} frustumCulled={!warmup} />
       </group>
     );
   });
@@ -108,13 +141,17 @@ export function VehiclePlates({
   model,
   tuning,
   blueprint,
+  warmup = false,
 }: {
   model: string;
   tuning?: VehicleTuning | null | undefined;
   blueprint?: BlueprintModel | undefined;
+  warmup?: boolean;
 }) {
   const design = displayedPlate(model, tuning);
   if (!design) return blueprint ? <StockPlates model={blueprint} /> : null;
   const mounts = plateMounts(model, tuning?.bodyKit);
-  return mounts.length ? <CustomPlates design={design} mounts={mounts} /> : null;
+  return mounts.length ? (
+    <CustomPlates design={design} mounts={mounts} factory={!tuning?.plateText} warmup={warmup} />
+  ) : null;
 }

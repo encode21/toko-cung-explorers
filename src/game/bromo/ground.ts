@@ -1,0 +1,190 @@
+import * as T from "three";
+import { cemoroFarmland, onPlain, plainSand, terrain } from "./model.ts";
+
+function gridTriangles(nx: number, nz: number, stride = 1) {
+  const triangles = new Uint32Array((nx / stride) * (nz / stride) * 6);
+  let offset = 0;
+  for (let j = 0; j < nz; j += stride)
+    for (let i = 0; i < nx; i += stride) {
+      const k = j * (nx + 1) + i,
+        b = k + stride * (nx + 1);
+      triangles[offset++] = k;
+      triangles[offset++] = b;
+      triangles[offset++] = b + stride;
+      triangles[offset++] = k;
+      triangles[offset++] = b + stride;
+      triangles[offset++] = k + stride;
+    }
+  return triangles;
+}
+
+export function ground(x0: number, z0: number, nx: number, nz: number, step: number, extra = 0) {
+  const gridSize = (nx + 1) * (nz + 1);
+  const positions = new Float32Array((gridSize + extra) * 3);
+  const colors = new Float32Array(positions.length);
+  const coverage = new Uint8Array(positions.length / 3);
+  const triangles = gridTriangles(nx, nz);
+  const green = new T.Color("#5f7340"),
+    meadow = new T.Color("#a8a556"),
+    sand = new T.Color("#7b736c"),
+    ash = new T.Color("#5b524d"),
+    stone = new T.Color("#685c51"),
+    leaf = new T.Color("#4d7a3a"),
+    straw = new T.Color("#94835a"),
+    brush = new T.Color("#4b4d33"),
+    soil = new T.Color("#7a5d42"),
+    c = new T.Color();
+  for (let j = 0; j <= nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * step,
+        z = z0 + j * step,
+        y = terrain(x, z);
+      const k = j * (nx + 1) + i;
+      positions[3 * k] = x;
+      positions[3 * k + 1] = y;
+      positions[3 * k + 2] = z;
+      const steep = Math.hypot(terrain(x + 10, z) - y, terrain(x, z + 10) - y) / 10;
+      const variation =
+        Math.sin(0.013 * x + 0.008 * z) * 0.045 + Math.cos(0.009 * x - 0.026 * z) * 0.06;
+      // Bare ash around the active crater; the older cones to the south-west are overgrown.
+      const active = Math.hypot(x + 5400, z + 5400);
+      const ashen =
+        1 - T.MathUtils.smoothstep(active + 160 * Math.sin(0.011 * x + 0.007 * z), 850, 1350);
+      const plain = onPlain(x, z, y);
+      c.copy(green).lerp(meadow, T.MathUtils.clamp((z + 3400) / 1800 + variation, 0, 1) * 0.7);
+      if (z > -1400) c.copy(green).lerp(meadow, 0.28 + 0.14 * Math.sin(x * 0.02 + z * 0.009));
+      // Savanna grass thins out into the Sea of Sand.
+      const loose = plainSand(x, z, y);
+      coverage[k] = Math.round(255 * loose);
+      if (plain) c.lerp(sand, loose);
+      c.lerp(sand, ashen);
+      c.lerp(
+        ashen > 0.5 ? ash : stone,
+        T.MathUtils.clamp((steep - 0.18) * 1.8, 0, ashen > 0.5 || plain ? 0.92 : 0.4),
+      ).multiplyScalar(1 + variation * (plain ? 0.35 : 1));
+      // Rain gullies run straight down both cones.
+      if (active > 330 && active < 900)
+        c.multiplyScalar(
+          1 + 0.13 * Math.min(1, steep * 2) * Math.sin(Math.atan2(x + 5400, z + 5400) * 34),
+        );
+      const batok = Math.hypot(x + 6047, z + 6309);
+      if (batok < 680 && y > 668) {
+        // Batok's ribs are dry gold with dark scrub in the gullies between them.
+        const turn = Math.atan2(x + 6047, z + 6309);
+        const rib = Math.sin(turn * 28 + 0.8 * Math.sin(turn * 9));
+        const scrubby = T.MathUtils.clamp(0.5 - 0.55 * rib + 5 * variation, 0, 1);
+        c.lerp(straw, T.MathUtils.clamp((y - 662) / 70, 0, 0.92))
+          .lerp(brush, scrubby * T.MathUtils.clamp((y - 668) / 90, 0, 0.8))
+          .multiplyScalar(1 + 0.12 * rib);
+      }
+      // Vegetable plots around Cemoro Lawang and the villages below Jemplang.
+      const farm =
+        (cemoroFarmland(x, z) && steep < 0.5) ||
+        (z > -1300 && z < 1700 && Math.abs(x + 8500) < 800 && steep < 0.5);
+      if (farm) {
+        const plot = Math.abs(Math.sin(Math.floor(x / 60) * 12.99 + Math.floor(z / 50) * 78.23));
+        c.lerp(plot > 0.66 ? leaf : plot > 0.33 ? soil : meadow, 0.5);
+      }
+      c.toArray(colors, k * 3);
+    }
+  const geometry = new T.BufferGeometry<Record<string, T.BufferAttribute>>();
+  geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
+  geometry.setAttribute("sandCoverage", new T.BufferAttribute(coverage, 1, true));
+  geometry.setIndex(new T.BufferAttribute(triangles, 1));
+  geometry.computeVertexNormals();
+  return { geometry, positions, triangles };
+}
+
+/** Both resolutions share the same vertices so climbing past Dingklik on LOW
+ * only changes the index. The 3 × 3 detailed tiles fit into a moving opening. */
+export function distantGround() {
+  const width = 180,
+    depth = 270;
+  const gridSize = (width + 1) * (depth + 1);
+  const extra = (4 * 1500) / 10;
+  const { geometry, triangles: full } = ground(-9900, -9900, width, depth, 50, extra);
+  const coarse = gridTriangles(width, depth, 2);
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const color = geometry.getAttribute("color");
+  const coverage = geometry.getAttribute("sandCoverage");
+  const index = new T.Uint16BufferAttribute(full.length + 3 * extra, 1);
+  geometry.setIndex(index);
+
+  function focus(x: number, z: number, low: boolean) {
+    const stride = low ? 2 : 1,
+      step = stride * 50;
+    const nx = width / stride,
+      nz = depth / stride;
+    const triangles = low ? coarse : full;
+    const left = (x + 9900 - 500) / step,
+      right = left + 1500 / step;
+    const top = (z + 9900 - 500) / step,
+      bottom = top + 1500 / step;
+    if (right <= 0 || left >= nx || bottom <= 0 || top >= nz) return;
+    let next = gridSize,
+      count = 0,
+      cursor = 0;
+
+    // Copy runs of unchanged triangles. Only the cells bordering the opening need a fan.
+    function copyUntil(end: number) {
+      index.array.set(triangles.subarray(cursor, end), count);
+      count += end - cursor;
+    }
+    function triangle(a: number, b: number, c: number) {
+      index.array[count++] = a;
+      index.array[count++] = b;
+      index.array[count++] = c;
+    }
+    function stitch(i: number, j: number, side: number) {
+      const k = (j * (width + 1) + i) * stride,
+        b = k + (width + 1) * stride;
+      const corners = [k, b, b + stride, k + stride];
+      const a = corners[side]!,
+        end = corners[(side + 1) % 4]!,
+        opposite = corners[(side + 2) % 4]!;
+      let prev = a;
+      for (let n = 10; n < step; n += 10) {
+        const u = T.MathUtils.lerp(position.getX(a), position.getX(end), n / step);
+        const v = T.MathUtils.lerp(position.getZ(a), position.getZ(end), n / step);
+        position.setXYZ(next, u, terrain(u, v), v);
+        normal.copyAt(next, normal, a);
+        color.copyAt(next, color, k);
+        coverage.copyAt(next, coverage, k);
+        triangle(prev, next, opposite);
+        prev = next++;
+      }
+      triangle(prev, end, opposite);
+      triangle(a, opposite, corners[(side + 3) % 4]!);
+    }
+
+    for (let j = Math.max(0, top - 1); j <= Math.min(nz - 1, bottom); j++) {
+      const across = j < top || j === bottom;
+      const start = Math.max(0, across ? left : left - 1);
+      const end = Math.min(nx, across ? right : right + 1);
+      copyUntil((j * nx + start) * 6);
+      cursor = (j * nx + end) * 6;
+      if (across) {
+        for (let i = start; i < end; i++) stitch(i, j, j < top ? 1 : 3);
+      } else {
+        if (left > 0) stitch(left - 1, j, 2);
+        if (right < nx) stitch(right, j, 0);
+      }
+    }
+    copyUntil(triangles.length);
+    geometry.setDrawRange(0, count);
+    index.clearUpdateRanges();
+    index.addUpdateRange(0, count);
+    index.needsUpdate = true;
+    for (const attribute of [position, normal, color, coverage]) {
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(
+        gridSize * attribute.itemSize,
+        (next - gridSize) * attribute.itemSize,
+      );
+      attribute.needsUpdate = true;
+    }
+  }
+  return { geometry, focus };
+}

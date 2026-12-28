@@ -32,6 +32,12 @@ import {
 } from "./atmosphere";
 import { currentWeather } from "@/game/weather/store";
 
+import { configureTextBuilder } from "troika-three-text";
+
+// Drei suspends the scene while preparing sign text. Its worker needs an absolute URL.
+if (typeof window !== "undefined" && window.location?.origin)
+  configureTextBuilder({ unicodeFontsURL: window.location.origin + "/assets/fonts/noto" });
+
 const dayFill = new Color("#b1d3f7");
 const nightFillColor = new Color("#829fda");
 const groundDay = new Color("#ae8e6f");

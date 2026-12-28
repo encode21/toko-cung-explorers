@@ -69,6 +69,11 @@ async function open(device, query = "") {
     });
   const page = profile ? await profile.newPage() : await browser.newPage(options);
   page.on("pageerror", (e) => errors.push(e.message));
+  if (query === "?city")
+    await page.route("**/cdn.jsdelivr.net/**/unicode-font-resolver@*/**", (route) => {
+      errors.push("City signs requested an external font: " + route.request().url());
+      return route.abort();
+    });
   // Let a check skip the minute a phone waits before it unloads a vehicle.
   await page.addInitScript(() => {
     const { setTimeout } = window;
@@ -100,7 +105,11 @@ try {
   await (await open("desktop", "?city")).close(); // Prebundle first so Vite never reloads mid-run.
   for (const device of Object.keys(devices)) {
     downloads.length = 0;
-    let page = await open(device, process.env.COLD ? "?worldTime=22:00" : "?warm&worldTime=22:00");
+    // A fast lobby can already have the entire phone entry list cached before the scene mounts.
+    let page = await open(
+      device,
+      process.env.COLD ? "?worldTime=22:00" : "?warm&skipLobby&worldTime=22:00",
+    );
     const started = Date.now();
     if (!process.env.COLD) {
       const coldEntry = await page.evaluate(() => {
@@ -116,15 +125,11 @@ try {
       });
       assert(early < 10, `a first visit waited for ${early} vehicles`);
       await page.waitForFunction(() => window.warmupQA.ready(), null, { timeout: 60000 });
-      console.log(device, "first visit background ms", (await stats(page)).worstMs);
+      if (device === "desktop")
+        console.log(device, "first visit background ms", (await stats(page)).worstMs);
       assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().stalled), false);
-      const { urls, warm } = await page.evaluate(() => {
-        const { urls, warm } = window.warmupQA;
-        const { deferred } = warm.getState();
-        const files = deferred.filter((a) => !a.bodyKit).map((a) => a.url);
-        return { urls: [...urls, ...files], warm: urls.length };
-      });
-      assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().done), warm);
+      const urls = await page.evaluate(() => window.warmupQA.urls);
+      assert.equal(await page.evaluate(() => window.warmupQA.warm.getState().done), urls.length);
       assert.deepEqual(downloads.toSorted(), urls.toSorted());
       console.log(device, urls.length, "GLBs warm in ms", Date.now() - started);
       downloads.length = 0;
@@ -155,10 +160,40 @@ try {
         !process.env.COLD && (kind === "city-car" || (kind === "sport" && device === "desktop"))
           ? await gpuResources(page)
           : null;
+      const slow =
+        !process.env.COLD && device === "mobile" && kind === "sport"
+          ? await page.context().newCDPSession(page)
+          : null;
+      if (slow) {
+        await slow.send("Network.enable");
+        await slow.send("Network.emulateNetworkConditions", {
+          offline: false,
+          latency: 100,
+          downloadThroughput: 500000,
+          uploadThroughput: 125000,
+        });
+        await slow.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      }
       await page.evaluate((k) => {
         window.warmupQA.gaps.length = 0;
         window.warmupQA.spawn(k);
       }, kind);
+      if (slow) {
+        // Verify a visible temporary body and continuous updates through the first download.
+        await page.waitForFunction(() => {
+          const qa = window.warmupQA;
+          const car = qa.scene.getObjectByName("vehicle-sport");
+          return (
+            qa.warm.getState().pending.length && car?.getObjectByProperty("isInstancedMesh", true)
+          );
+        });
+        const start = await page.evaluate(() => window.warmupQA.frames);
+        await page.waitForFunction(() =>
+          window.warmupQA.scene.getObjectByName("vehicle-sport")?.getObjectByName("r34-kit-hood"),
+        );
+        assert((await page.evaluate(() => window.warmupQA.frames)) > start + 30);
+        await slow.detach();
+      }
       await page.waitForTimeout(3000);
       rows.push({ kind, ...(await stats(page)) });
       if (before) {
@@ -178,6 +213,14 @@ try {
     console.table(rows);
     if (!process.env.COLD) {
       for (const { kind, worstMs } of rows) assert(worstMs < 150, `${kind}: ${worstMs} ms hitch`);
+      if (device === "mobile") {
+        const initial = await page.evaluate(() => window.warmupQA.urls);
+        assert(
+          downloads.length > 0 && downloads.every((url) => !initial.includes(url)),
+          "only additional cars and fitted parts should download when summoned",
+        );
+        downloads.length = 0;
+      }
       // Reload the page to drop JS and GPU caches while retaining the GLB files.
       await page.goto(url + "?warm&worldTime=22:00&again");
       await page.waitForFunction(() => {
@@ -295,6 +338,7 @@ try {
     for (const [spot, p, t] of [
       ["toko", [0, 3.5, 30], [0, 1, 12]],
       ["jalan", [-46, 3.2, 18.3], [27, 1, 21]],
+      ["bengkel", [-15, 4, -20], [-27, 1, -20]],
       ["pasar", [80, 3.5, 24], [110, 1, 20]],
     ])
       for (const hide of ["", "walkers", "vehicles"]) {

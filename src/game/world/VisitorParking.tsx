@@ -4,7 +4,7 @@ import { useGLTF } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { type Mesh, MeshStandardMaterial } from "three";
 import { VISITOR_PARKING } from "./jakarta";
-import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
+import { CulledOutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { BAY_DEPTH, BAY_WIDTH } from "./visitor-parking";
 import { pavingMaterial } from "./PavingMaterial";
 
@@ -76,8 +76,8 @@ function ParkingHardware() {
 export function VisitorParking() {
   return (
     <group name="VisitorParking">
-      <OutdoorBatch items={pads} material={asphalt} shadows={false} />
-      <OutdoorBatch items={lines} shadows={false} />
+      <CulledOutdoorBatch items={pads} material={asphalt} shadows={false} />
+      <CulledOutdoorBatch items={lines} shadows={false} />
       <OptionalAsset>
         <ParkingHardware />
       </OptionalAsset>

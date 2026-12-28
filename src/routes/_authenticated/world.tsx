@@ -70,7 +70,7 @@ function WorldPage() {
   const playing = useChannels((s) => s.playing);
   const sceneReady = useChannels((s) => s.sceneReady);
   const warming = useVehicleWarmup((s) => s.scene && s.cached === false);
-  const warmed = useVehicleWarmup((s) => (s.cached === false ? s.done + s.downloaded : 0));
+  const warmed = useVehicleWarmup((s) => (s.cached === false ? s.done : 0));
   const connectionError = useNet((s) => s.connectionError);
   const joining = useChannels((s) => s.busy);
   const profile = useProfile((s) => s.profile);

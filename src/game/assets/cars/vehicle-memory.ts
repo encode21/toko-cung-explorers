@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { Mesh, Texture, type Object3D } from "three";
-import { LOW_QUALITY } from "../../engine/quality";
+import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
 import { LOBBY_VEHICLES, deferAgain, useVehicleWarmup } from "./vehicle-warmup";
 
 const IDLE_MS = 60_000;
 const users = new Map<string, number>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Shader copies left by the warmup. They hold the same textures as the source. */
-export const warmCopies = new Map<string, () => void>();
+export const warmCopies = new Map<string, { dispose: () => void; traffic?: Object3D }>();
 
 function free(source: Object3D) {
   source.traverse((o) => {
@@ -34,7 +34,8 @@ export function useVehicleAsset(
 ) {
   useEffect(() => {
     // The common traffic cars come back constantly.
-    if (!LOW_QUALITY || !source || LOBBY_VEHICLES.some((a) => a.url === url)) return;
+    if ((!LOW_QUALITY && !FAST_TABLET) || !source || LOBBY_VEHICLES.some((a) => a.url === url))
+      return;
     clearTimeout(timers.get(url));
     users.set(url, (users.get(url) ?? 0) + 1);
     return () => {
@@ -48,7 +49,7 @@ export function useVehicleAsset(
           return;
         }
         forget(url);
-        warmCopies.get(url)?.();
+        warmCopies.get(url)?.dispose();
         warmCopies.delete(url);
         free(source);
         deferAgain(url);

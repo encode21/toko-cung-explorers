@@ -3,7 +3,8 @@
  * Dipakai untuk menurunkan beban render: shadow, resolusi, lampu, dan detail dunia.
  */
 function detectDevice() {
-  if (typeof window === "undefined") return { low: false, tabletPixels: 0, fastTablet: false };
+  if (typeof window === "undefined")
+    return { low: false, constrained: false, tabletPixels: 0, fastTablet: false };
   const nav = navigator as Navigator & { deviceMemory?: number };
   // Some embedded WebViews (app World) misreport `pointer: coarse`, so touch/mobile UA counts too.
   const coarse =
@@ -19,6 +20,7 @@ function detectDevice() {
   const tabletPixels = coarse && Math.min(width, height) >= 600 ? width * height : 0;
   return {
     low: coarse && (smallScreen || fewCores || lowMemory),
+    constrained: coarse && (lowMemory || nav.hardwareConcurrency <= 4),
     tabletPixels,
     fastTablet: !!tabletPixels && nav.hardwareConcurrency >= 8 && !lowMemory,
   };
@@ -61,15 +63,15 @@ export function shadowMapSize(tier: RenderTier) {
 
 /**
  * Canvas owns pixel ratio so a parent render cannot undo the adaptive tier.
- * LOW on phones keeps 1.25: at 1 a 2–3× phone screen (no MSAA on low devices) looked blurry and jagged.
- * Shadows, Environment and draw distance stay cut on LOW, so the extra fill-rate is the only cost.
+ * Keep LOW sharp by default, but spare low-memory and four-core phones the larger buffer on entry.
  */
 export function renderDpr(
   tier: RenderTier,
   sharp = true,
   pixels = device.tabletPixels,
 ): [number, number] {
-  const cap = tier === "HIGH" ? 1.5 : tier === "LOW" && !sharp ? 1 : 1.25;
+  const lowCap = device.constrained ? (sharp ? 1 : 0.85) : sharp ? 1.25 : 1;
+  const cap = tier === "HIGH" ? 1.5 : tier === "LOW" ? lowCap : 1.25;
   if (!pixels) return [0, cap];
   const budget = sharp ? 1_500_000 : 1_050_000;
   return [0, Math.min(cap, sharp ? 1.25 : 1, Math.sqrt(budget / pixels))];

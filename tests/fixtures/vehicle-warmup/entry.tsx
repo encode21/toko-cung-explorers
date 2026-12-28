@@ -50,7 +50,8 @@ qa.warm = useVehicleWarmup;
 qa.ready = cityVehiclesWarm;
 qa.canEnter = canEnterVehicleScene;
 qa.urls = CITY_VEHICLES.map(({ url }) => url);
-if (query.has("warm")) for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
+if (query.has("warm") && !query.has("skipLobby"))
+  for (const { url } of LOBBY_VEHICLES) useGLTF.preload(url, false);
 function Spawner() {
   const [kind, setKind] = useState<RideModel | null>(null);
   qa.spawn = setKind;

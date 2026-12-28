@@ -33,8 +33,8 @@ export const selectBudgetTier = (s: { tier: Tier }) => s.tier;
 export function AdaptiveQuality() {
   const quality = useGameSettings((s) => s.graphics);
   const target = useGameSettings((s) => targetFps(s.frameRate));
-  // Relieve sustained tablet fill-rate pressure sooner, without changing the manual tier.
-  const sampleSeconds = FAST_TABLET && target === 60 ? 2 : 6;
+  // Relieve sustained mobile fill-rate pressure sooner, without changing the manual tier.
+  const sampleSeconds = LOW_POWER || (FAST_TABLET && target === 60) ? 2 : 6;
   const tier = useRenderBudget((s) => s.tier);
   const camera = useThree((s) => s.camera);
   const mountain = useMountainLocation();

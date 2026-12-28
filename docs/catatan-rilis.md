@@ -1,5 +1,26 @@
 # Catatan rilis Toko Cung World
 
+## 28 Desember 2026
+
+### Masuk kota dan bengkel
+
+- Game-Fix: HP kini bisa masuk kota tanpa menunggu seluruh koleksi kendaraan selesai diunduh.
+- Game-Fix: Tampilan jalan kota dan area bengkel kini lebih ringan di HP.
+- Game-Fix: Pemuatan detail mobil saat pertama dipanggil kini lebih ringan di HP.
+- Game-Fix: Pemuatan halaman awal kini tetap berjalan saat game menyiapkan fitur akuarium rumah.
+- Game-Fix: Huruf pada papan petunjuk kini tersedia bersama game agar gangguan unduhan huruf tidak menghambat proses masuk.
+
+Kendaraan yang jarang terlihat di jalan akan dimuat saat dibutuhkan. Saat pertama dipanggil, bodi mobil bisa terlihat sederhana sebentar sampai detailnya siap.
+
+Di HP dengan memori terbatas atau prosesor hingga empat inti, pengaturan grafis Rendah memakai resolusi lebih ringan. Saat kamu memilih layanan bengkel, game juga berhenti menggambar kota di balik pratinjau mobil.
+
+### Perjalanan di Bromo
+
+- Game-Fix: Perjalanan menuju Pos Jemplang dan melewati Dingklik kini lebih lancar saat pemandangan berganti.
+- Game-Fix: Nama lokasi di Bromo kini punya lebih banyak ruang di samping profil pada layar kecil.
+
+Game menyiapkan lampu perkemahan dan tampilan pos lebih awal. Saat kamu berkendara, bagian gunung yang jauh tetap terlihat tanpa perlu dimuat ulang di setiap ruas jalan.
+
 ## 27 Desember 2026
 
 ### Akuarium di rumah

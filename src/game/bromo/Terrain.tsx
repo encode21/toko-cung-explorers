@@ -1,21 +1,12 @@
 /** @jsxImportSource @/game/jsx */
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useLayoutEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
-import {
-  cemoroFarmland,
-  elevation,
-  onPlain,
-  pavedFrom,
-  plainSand,
-  post,
-  terrain,
-  routes,
-  type Point,
-} from "./model";
+import { elevation, pavedFrom, post, routes, type Point } from "./model";
+import { distantGround, ground } from "./ground";
 import { volcanicAsh } from "./crater-relief";
 import { sandMoisture, shadeRoad, shadeSand, shadeTrack } from "./sand-material";
 import { currentWeather } from "../weather/store";
@@ -25,142 +16,6 @@ import { spot, stops, type StopName } from "./track";
 import { useRenderBudget, selectBudgetLow } from "../engine/AdaptiveQuality";
 import { FAST_TABLET, LOW_QUALITY } from "../engine/quality";
 
-function ground(
-  x0: number,
-  z0: number,
-  nx: number,
-  nz: number,
-  step: number,
-  omit?: [number, number],
-) {
-  const gridSize = (nx + 1) * (nz + 1);
-  // Up to 600 additional samples join the coarse mesh to the 1,500 m square of 10 m tiles.
-  let next = gridSize;
-  const positions = new Float32Array((gridSize + (omit ? 600 : 0)) * 3);
-  const colors = new Float32Array(positions.length);
-  const coverage = new Uint8Array(positions.length / 3);
-  const index: number[] = [];
-  const green = new T.Color("#5f7340"),
-    meadow = new T.Color("#a8a556"),
-    sand = new T.Color("#7b736c"),
-    ash = new T.Color("#5b524d"),
-    stone = new T.Color("#685c51"),
-    leaf = new T.Color("#4d7a3a"),
-    straw = new T.Color("#94835a"),
-    brush = new T.Color("#4b4d33"),
-    soil = new T.Color("#7a5d42"),
-    c = new T.Color();
-  for (let j = 0; j <= nz; j++)
-    for (let i = 0; i <= nx; i++) {
-      const x = x0 + i * step,
-        z = z0 + j * step,
-        y = terrain(x, z);
-      const k = j * (nx + 1) + i;
-      positions.set([x, y, z], 3 * k);
-      const steep = Math.hypot(terrain(x + 10, z) - y, terrain(x, z + 10) - y) / 10;
-      const variation =
-        Math.sin(0.013 * x + 0.008 * z) * 0.045 + Math.cos(0.009 * x - 0.026 * z) * 0.06;
-      // Bare ash around the active crater; the older cones to the south-west are overgrown.
-      const active = Math.hypot(x + 5400, z + 5400);
-      const ashen =
-        1 - T.MathUtils.smoothstep(active + 160 * Math.sin(0.011 * x + 0.007 * z), 850, 1350);
-      const plain = onPlain(x, z, y);
-      c.copy(green).lerp(meadow, T.MathUtils.clamp((z + 3400) / 1800 + variation, 0, 1) * 0.7);
-      if (z > -1400) c.copy(green).lerp(meadow, 0.28 + 0.14 * Math.sin(x * 0.02 + z * 0.009));
-      // Savanna grass thins out into the Sea of Sand.
-      const loose = plainSand(x, z, y);
-      coverage[k] = Math.round(255 * loose);
-      if (plain) c.lerp(sand, loose);
-      c.lerp(sand, ashen);
-      c.lerp(
-        ashen > 0.5 ? ash : stone,
-        T.MathUtils.clamp((steep - 0.18) * 1.8, 0, ashen > 0.5 || plain ? 0.92 : 0.4),
-      ).multiplyScalar(1 + variation * (plain ? 0.35 : 1));
-      // Rain gullies run straight down both cones.
-      if (active > 330 && active < 900)
-        c.multiplyScalar(
-          1 + 0.13 * Math.min(1, steep * 2) * Math.sin(Math.atan2(x + 5400, z + 5400) * 34),
-        );
-      const batok = Math.hypot(x + 6047, z + 6309);
-      if (batok < 680 && y > 668) {
-        // Batok's ribs are dry gold with dark scrub in the gullies between them.
-        const turn = Math.atan2(x + 6047, z + 6309);
-        const rib = Math.sin(turn * 28 + 0.8 * Math.sin(turn * 9));
-        const scrubby = T.MathUtils.clamp(0.5 - 0.55 * rib + 5 * variation, 0, 1);
-        c.lerp(straw, T.MathUtils.clamp((y - 662) / 70, 0, 0.92))
-          .lerp(brush, scrubby * T.MathUtils.clamp((y - 668) / 90, 0, 0.8))
-          .multiplyScalar(1 + 0.12 * rib);
-      }
-      // Vegetable plots around Cemoro Lawang and the villages below Jemplang.
-      const farm =
-        (cemoroFarmland(x, z) && steep < 0.5) ||
-        (z > -1300 && z < 1700 && Math.abs(x + 8500) < 800 && steep < 0.5);
-      if (farm) {
-        const plot = Math.abs(Math.sin(Math.floor(x / 60) * 12.99 + Math.floor(z / 50) * 78.23));
-        c.lerp(plot > 0.66 ? leaf : plot > 0.33 ? soil : meadow, 0.5);
-      }
-      c.toArray(colors, k * 3);
-      if (i === nx || j === nz) continue;
-      if (
-        omit &&
-        x >= omit[0] - 500 &&
-        x < omit[0] + 1000 &&
-        z >= omit[1] - 500 &&
-        z < omit[1] + 1000
-      )
-        continue;
-      const b = k + nx + 1;
-      if (omit) {
-        // Split the one edge touching a detailed tile, keeping the other three unchanged.
-        const [cx, cz] = omit,
-          dx = x - cx,
-          dz = z - cz;
-        const side =
-          dx >= -500 && dx < 1000
-            ? dz === 1000
-              ? 3
-              : dz === -500 - step
-                ? 1
-                : -1
-            : dz >= -500 && dz < 1000
-              ? dx === 1000
-                ? 0
-                : dx === -500 - step
-                  ? 2
-                  : -1
-              : -1;
-        if (side !== -1) {
-          const corners = [k, b, b + 1, k + 1];
-          const a = corners[side]!,
-            end = corners[(side + 1) % 4]!,
-            opposite = corners[(side + 2) % 4]!;
-          const ux = x + (side === 2 || side === 3 ? step : 0),
-            uz = z + (side === 1 || side === 2 ? step : 0);
-          let prev = a;
-          for (let n = 10; n < step; n += 10) {
-            const u = ux + (side === 1 ? n : side === 3 ? -n : 0),
-              v = uz + (side === 0 ? n : side === 2 ? -n : 0);
-            positions.set([u, terrain(u, v), v], next * 3);
-            c.toArray(colors, next * 3);
-            coverage[next] = coverage[k]!;
-            index.push(prev, next, opposite);
-            prev = next++;
-          }
-          index.push(prev, end, opposite, a, opposite, corners[(side + 3) % 4]!);
-          continue;
-        }
-      }
-      index.push(k, b, b + 1, k, b + 1, k + 1);
-    }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.BufferAttribute(positions.subarray(0, 3 * next), 3));
-  geometry.setAttribute("color", new T.BufferAttribute(colors.subarray(0, 3 * next), 3));
-  geometry.setAttribute("sandCoverage", new T.BufferAttribute(coverage.subarray(0, next), 1, true));
-  const triangles = new Uint32Array(index);
-  geometry.setIndex(new T.BufferAttribute(triangles, 1));
-  geometry.computeVertexNormals();
-  return { geometry, positions, triangles };
-}
 function Tile({ x, z }: { x: number; z: number }) {
   const tile = useMemo(() => ground(x, z, 50, 50, 10), [x, z]);
   const forest = mountainTexture("ground"),
@@ -467,10 +322,8 @@ export function Terrain() {
     z = useGame((s) => cell(s.playerPos[2]));
   const mobile = useRenderBudget(selectBudgetLow);
   const low = mobile && z > -8900;
-  const far = useMemo(
-    () => ground(-9900, -9900, low ? 90 : 180, low ? 135 : 270, low ? 100 : 50, [x, z]),
-    [x, z, low],
-  );
+  const far = useMemo(distantGround, []);
+  useLayoutEffect(() => far.focus(x, z, low), [far, x, z, low]);
   const roads = useMemo(() => [...wear(), ...roadMeshes()], []);
   useEffect(() => () => far.geometry.dispose(), [far]);
   useEffect(() => () => roads.forEach((g) => g.dispose()), [roads]);

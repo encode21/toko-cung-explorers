@@ -1,3 +1,4 @@
+import { LOW_QUALITY } from "../engine/quality";
 import { TOWN_PARKING } from "./visitor-parking";
 import { VISITOR_PARKING } from "./jakarta";
 import { DistrictRoadColliders } from "./DistrictRoadColliders";
@@ -193,8 +194,8 @@ export function RoadNetwork() {
         ))}
       </RigidBody>
       <OutdoorBatch items={surfaces} material={plazaTiles} shadows={false} />
-      <OutdoorBatch items={markings} shadows={false} />
-      <CulledOutdoorBatch items={curbs} shape="bevel" shadows={false} />
+      <CulledOutdoorBatch items={markings} shadows={false} />
+      <CulledOutdoorBatch items={curbs} shape={LOW_QUALITY ? "box" : "bevel"} shadows={false} />
       {debug && <OutdoorBatch items={debugParts} shadows={false} />}
       <Text position={[-9, 0.075, 9.7]} rotation-x={-Math.PI / 2} fontSize={0.48} color="#fff1d4">
         PARKIR

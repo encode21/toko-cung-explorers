@@ -112,6 +112,13 @@ export async function checkTrip(context, port, output) {
       assert.ok(sizes.length > 0 && sizes[0].every((size) => size >= 44));
       for (const size of sizes) assert.deepEqual(size, sizes[0]);
     }
+    const riderViewportReady = () =>
+      rider.waitForFunction(() => {
+        const viewport = document.querySelector(".world-viewport").getBoundingClientRect();
+        return (
+          Math.abs(viewport.width - innerWidth) < 1 && Math.abs(viewport.height - innerHeight) < 1
+        );
+      });
     async function checkBar(p, name) {
       const fits = await p.locator(".bromo-trip").evaluate((bar) => {
         const box = bar.getBoundingClientRect();
@@ -338,13 +345,7 @@ export async function checkTrip(context, port, output) {
             await input.send("Emulation.setTouchEmulationEnabled", { enabled: touch });
             await rider.setViewportSize({ width, height });
             await rider.locator(`.mmo-hud[data-touch="${touch}"]`).waitFor();
-            await rider.waitForFunction(() => {
-              const viewport = document.querySelector(".world-viewport").getBoundingClientRect();
-              return (
-                Math.abs(viewport.width - innerWidth) < 1 &&
-                Math.abs(viewport.height - innerHeight) < 1
-              );
-            });
+            await riderViewportReady();
             await checkBar(rider, "penumpang-" + width);
             if (touch) {
               await rider
@@ -626,6 +627,7 @@ export async function checkTrip(context, port, output) {
       if (jemplang) {
         // The shared touch surface handles exit by hit testing, not a direct mouse click.
         await rider.setViewportSize({ width: 568, height: 320 });
+        await riderViewportReady();
         const exit = await rider.locator('[data-vehicle-drive-action="exit"]').boundingBox();
         await rider.touchscreen.tap(exit.x + exit.width / 2, exit.y + exit.height / 2);
       } else await rider.keyboard.press("KeyF");

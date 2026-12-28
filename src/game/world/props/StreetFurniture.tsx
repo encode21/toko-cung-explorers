@@ -35,8 +35,11 @@ export function StreetFurniture() {
     const base = lampAt(x, z),
       fall = byId.get(base.id);
     const parts: AssetPart[] = fall ? [] : lamps;
-    const metal = (p: AssetPart["p"], s: AssetPart["s"], shape: AssetPart["shape"] = "bevel") =>
-      parts.push({ p, s, shape, color: "#263136", finish: "metal" });
+    const metal = (
+      p: AssetPart["p"],
+      s: AssetPart["s"],
+      shape: AssetPart["shape"] = LOW_QUALITY ? "box" : "bevel",
+    ) => parts.push({ p, s, shape, color: "#263136", finish: "metal" });
     metal([x, 2.02, z], [0.1, 4.04, 0.1], "cylinder");
     metal([x, 0.21, z], [CITY_LAMP_BASE_HALF * 2, 0.42, CITY_LAMP_BASE_HALF * 2]);
     metal([x, 4.02, z], [0.52, 0.1, 0.42]);
