@@ -7,7 +7,9 @@ const MOVING_MS = 2250;
 const STILL_MS = 4250;
 
 /** `saved` is the last position the server accepted, or null after a failed report. */
-export function poseDue(age: number, saved: Position | null, now: Position) {
+export function poseDue(age: number, saved: Position | null, now: Position, arrived = false) {
+  // A completed teleport takes priority, respecting the server's one-second minimum.
+  if (arrived) return age >= 1250;
   const still = !!saved && now.every((v, i) => Math.abs(v - saved[i]!) < 0.25);
   return age >= (still ? STILL_MS : MOVING_MS);
 }

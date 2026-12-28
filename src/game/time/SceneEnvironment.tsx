@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { UnderwaterView } from "../swimming/UnderwaterView";
 import { inMall } from "@/game/mall/layout";
 import { isHomeRoom } from "@/game/home/model";
 import { useGame } from "@/state/game-store";
@@ -201,6 +202,7 @@ export function SceneEnvironment({
   }, -2);
   return (
     <group name="SceneTimeLighting">
+      {outdoor && view && <UnderwaterView />}
       {outdoor && !inMountain && <VehicleLightPool />}
       <directionalLight
         ref={nightFill}

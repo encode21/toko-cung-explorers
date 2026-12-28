@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
-import { Settings, X } from "lucide-react";
+import { Fish, Settings, X } from "lucide-react";
 import { FishingActionIcon } from "./FishingActionIcon";
 import {
+  showTrophy,
   finishCatch,
   closeFishing,
   fishingAction,
@@ -13,6 +14,7 @@ import { fightMs, flightMs } from "@/game/fishing/float";
 import { TimingRing } from "./TimingRing";
 import { FishIcon } from "./FishIcon";
 import { useFishingPhase } from "@/game/fishing/use-fishing-phase";
+import { useFishingPose } from "@/net/local-pose";
 import { useHud } from "@/state/hud-store";
 import { GameChoice } from "@/ui/game-ui/GamePrimitives";
 import { useGame } from "@/state/game-store";
@@ -29,6 +31,8 @@ export function FishingHud() {
   const sheet = useHud((s) => s.sheet),
     overlay = useGame((s) => s.overlay),
     blocked = useGameUi((s) => s.panels > 0 || s.portrait);
+  const carrying = useFishingPose((s) => s.rod?.mode === "carry");
+  const holding = useFishingPose((s) => !!s.trophy);
   const lastBite = useRef("");
   useEffect(() => {
     if (!state.open) return;
@@ -54,16 +58,29 @@ export function FishingHud() {
     }
   }, [state.open, state.error, state.busy, sheet, phase, state.data?.cast]);
   if (sheet || overlay !== "none" || blocked) return null;
-  if (!state.open)
-    return state.trophy ? (
-      <button
-        className="fish-put-away"
-        onClick={() => useFishing.setState({ trophy: null, trophyId: null })}
-        aria-label="Simpan ikan yang dipamerkan"
-      >
-        <X />
-      </button>
-    ) : null;
+  if (!state.open) {
+    const fishHeld = holding && !!state.trophy;
+    if (!fishHeld && !carrying) return null;
+    return (
+      <div className="fish-hand-tools">
+        {fishHeld && (
+          <GameButton className="fish-show" onClick={showTrophy}>
+            <Fish size={20} aria-hidden />
+            Pamer
+          </GameButton>
+        )}
+        <GameIconButton
+          label={fishHeld ? "Simpan ikan yang dipamerkan" : "Simpan pancing"}
+          className="fish-put-away"
+          onClick={() =>
+            useFishing.setState(fishHeld ? { trophy: null, trophyId: null } : { carryRod: false })
+          }
+        >
+          <X size={21} aria-hidden />
+        </GameIconButton>
+      </div>
+    );
+  }
   const caught = state.data?.catch,
     fish = state.data?.fish.find((f) => f.id === caught?.fishId),
     cast = state.data?.cast;

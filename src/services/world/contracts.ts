@@ -27,7 +27,7 @@ export interface ChannelLease {
   visit?: { venue: string; visitId: string; courts: number } | null;
   /** Re-entry spot (null: first visit or a dungeon room). position null = the Rumah's default spot. */
   resume?: {
-    scene: "city" | "gang" | "home" | "bromo";
+    scene: "city" | "gang" | "home" | "bromo" | "seribu";
     position: [number, number, number] | null;
     /** Bromo on foot. Recheck against the current heightmap before placing the avatar. */
     checkpoint?: boolean;

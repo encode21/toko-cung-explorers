@@ -106,7 +106,7 @@
   gap: 8px;
 }
 .fish-tools button.game-icon-button,
-.fish-put-away,
+.fish-hand-tools button.fish-put-away,
 .fish-hook {
   pointer-events: auto;
   display: grid;
@@ -119,15 +119,53 @@
   border: 1.5px solid #ffffff91;
   box-shadow: 0 2px 5px #08263435;
 }
-.fish-put-away {
+.fish-hand-tools {
   position: absolute;
-  bottom: calc(var(--game-edge-bottom) + 105px);
-  right: calc(var(--game-edge-right) + 128px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  bottom: calc(var(--game-edge-bottom) + 101px);
+  right: calc(var(--game-edge-right) + 110px);
+  pointer-events: none;
 }
-.mmo-hud[data-touch="true"] .fish-put-away {
-  right: calc(var(--mobile-jump-right, 100px) + var(--mobile-jump-size, 100px) / 2 - 22px);
-  bottom: auto;
-  top: calc(var(--mobile-control-center, 65%) - var(--mobile-jump-size, 100px) / 2 - 56px);
+.fish-hand-tools button {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.fish-hand-tools button.fish-show {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid #fff4cf;
+  border-radius: 24px;
+  color: #714312;
+  background: #ffcf50;
+  box-shadow: 0 3px 0 #986026;
+  gap: 5px;
+  font-size: 14px;
+}
+.mmo-hud[data-touch="true"] .fish-hand-tools {
+  right: max(
+    var(--game-edge-right),
+    calc(var(--mobile-jump-right, 100px) + var(--mobile-jump-size, 100px) / 2 - 52px)
+  );
+  width: 104px;
+  justify-content: center;
+  bottom: calc(
+    100% - var(--mobile-control-center, 65%) + var(--mobile-jump-size, 100px) / 2 + 12px
+  );
+}
+
+.mmo-hud[data-touch="true"] .fish-hand-tools .fish-show {
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 800;
 }
 .fish-hook {
   position: absolute;

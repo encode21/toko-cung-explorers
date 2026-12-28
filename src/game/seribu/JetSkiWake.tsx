@@ -1,7 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
-import { CanvasTexture, DoubleSide, type MeshBasicMaterial } from "three";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { CanvasTexture, DoubleSide, type Group, type MeshBasicMaterial } from "three";
 import { streetLevel } from "../time/lighting";
 import { reducedMotion } from "../vehicles/visual";
 import { createJetSkiWake, type WakePose } from "./jet-ski-wake";
@@ -30,7 +30,10 @@ function foamTexture() {
   return new CanvasTexture(canvas);
 }
 
-export function JetSkiWake({ pose }: { pose: WakePose }) {
+type WakeSource = { pose: WakePose } | { remoteGroup: RefObject<Group | null> };
+
+/** A sibling of the hull so the emitted foam stays in world space. */
+export function JetSkiWake(source: WakeSource) {
   const material = useRef<MeshBasicMaterial>(null);
   const wake = useMemo(createJetSkiWake, []);
   const texture = useMemo(foamTexture, []);
@@ -42,17 +45,12 @@ export function JetSkiWake({ pose }: { pose: WakePose }) {
     [wake, texture],
   );
   useFrame((_, dt) => {
-    wake.update(pose, dt, reducedMotion());
+    if ("pose" in source) wake.update(source.pose, dt, reducedMotion());
+    else wake.updateRemote(source.remoteGroup.current, dt, reducedMotion());
     if (material.current) material.current.opacity = 1 - streetLevel.value * 0.55;
   });
   return (
-    <mesh
-      name="JetSkiWake"
-      geometry={wake.geometry}
-      frustumCulled={false}
-      renderOrder={2}
-      raycast={() => {}}
-    >
+    <mesh name="JetSkiWake" geometry={wake.geometry} renderOrder={2} raycast={() => {}}>
       <meshBasicMaterial
         ref={material}
         map={texture}

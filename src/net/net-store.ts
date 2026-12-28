@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { roomCodeFromUrl } from "@/net/room";
 import type { MountainOutfitId } from "@/game/mountain/outfits";
 import type { AvatarConfig } from "@/identity/avatar";
-import type { FishTrophy } from "@/game/fishing/model";
+import type { PublicFish, RodPose } from "@/game/fishing/display";
 
 export interface RemoteState {
   boat?: import("@/game/fleet/crew").BoatPose | undefined;
@@ -12,7 +12,8 @@ export interface RemoteState {
   pet?: import("@/game/pets/model").PetLook | undefined;
   mountainOutfit?: MountainOutfitId | null;
   summitBoard?: boolean;
-  trophy?: Pick<FishTrophy, "fishId" | "bestCm"> | null;
+  rod?: RodPose | null;
+  trophy?: PublicFish | null;
   id: string;
   name: string;
   x: number;

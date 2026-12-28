@@ -89,3 +89,11 @@ test("presence changes read only new players; edits, failures and old profiles a
   s.advance(5 * 60_000 + 1);
   assert.deepEqual(await s.sync(["me", "a", "b", "c"]), ["a", "b", "c"]);
 });
+
+test("an arrival is saved before the usual walking interval but respects the server cooldown", () => {
+  const from = [-551.5, 1.03, -42],
+    to = [-1534, 1.03, -48.5];
+  assert.equal(poseDue(1000, from, to, true), false);
+  assert.equal(poseDue(1500, from, to, true), true);
+  assert.equal(poseDue(1500, from, to), false);
+});

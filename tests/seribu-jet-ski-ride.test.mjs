@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DECK_Y, SERIBU_SEA } from "../src/game/seribu/model.ts";
+import { DECK_Y, SERIBU_SEA, seribuFloorY, shoreDistance, SX } from "../src/game/seribu/model.ts";
 import { JET_SKIS, nearSeribuJetSki } from "../src/game/seribu/jet-ski-docks.ts";
 import {
   JET_SKI_PIER_Z,
@@ -72,4 +72,20 @@ test("remote ski pose is specific to island riders and their chosen hull", () =>
   assert.equal(remoteJetSki({ ...pos, anim: "RideBike" }), null);
   assert.equal(remoteJetSki({ x: 0, z: 0, anim: "JetSki:0" }), null);
   assert.equal(remoteJetSki(), null);
+});
+
+test("dismount onto a beach, reboard the parked ski and reverse back to sea", (t) => {
+  t.after(resetJetSki);
+  boardJetSki(0, pier(0));
+  const { ride } = state();
+  Object.assign(ride.pose, { x: SX - 25, z: 68, yaw: Math.PI });
+  for (let i = 0; i < 5; i++) advanceJetSki(ride, 1, 0, false, 1);
+  const exit = dismountJetSki(ride);
+  assert.ok(exit[1] >= seribuFloorY(exit[0], exit[2]) + 0.83);
+  const { x, z } = state().parked;
+  assert.ok(shoreDistance(x, z) < 0);
+  boardJetSki(0, exit);
+  assert.deepEqual(state().ride.pose, ride.pose);
+  advanceJetSki(state().ride, -1, 0, false, 1);
+  assert.ok(shoreDistance(x, state().ride.pose.z) > 0);
 });

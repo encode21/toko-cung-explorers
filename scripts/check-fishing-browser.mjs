@@ -441,6 +441,16 @@ try {
     await page.screenshot({ path: output + "/" + label + "-detail.png" });
     await press("Pamerkan");
     await page.waitForFunction(() => window.three.scene.getObjectByName("HeldFish")?.visible);
+    const shown = await page.evaluate(() => window.fishing.getState().trophy.show);
+    await press("Pamer");
+    await page.waitForFunction((before) => window.fishing.getState().trophy.show > before, shown);
+    await page.waitForFunction(() => {
+      let visible = false;
+      window.three.scene.traverseVisible((obj) => {
+        if (obj.name.startsWith("chat-bubble-")) visible = true;
+      });
+      return visible;
+    });
     await page.waitForTimeout(450);
     const trophy = await page.evaluate(() => {
       const { scene, gl, camera } = window.three;
@@ -470,6 +480,13 @@ try {
     assert.equal(await page.locator(".rod-grid article").count(), 2);
     assert.equal(await page.locator(".rod-grid").getByText("Ikan Rare 20%").count(), 2);
     await page.screenshot({ path: output + "/" + label + "-rods.png" });
+    await press("Pakai Pancing Sungai");
+    await page.waitForFunction(() => window.three.scene.getObjectByName("RodDisplay")?.visible);
+    await page.screenshot({ path: output + "/" + label + "-shoulder.png" });
+    await press("Simpan pancing");
+    await page.waitForFunction(() => !window.three.scene.getObjectByName("RodDisplay"));
+    assert.equal(await page.evaluate(() => window.fishing.getState().rodId), "river");
+    await page.locator('[data-side-action="inventory"]').click();
     await press("Farm");
     await page.getByText("Benih Wortel").waitFor();
     await page.screenshot({ path: output + "/" + label + "-farm.png" });
@@ -734,7 +751,9 @@ try {
     assert.equal(await recap.locator(".daily-recap-result dd").innerText(), "Rp37.700");
     await page.screenshot({ path: `${output}/${label}-recap.png` });
     await press("Lihat laporan");
-    await page.getByRole("button", { name: "Untung/rugi", pressed: true }).waitFor({ timeout: 4000 });
+    await page
+      .getByRole("button", { name: "Untung/rugi", pressed: true })
+      .waitFor({ timeout: 4000 });
     assert.deepEqual(errors, []);
     report.push({
       label,

@@ -123,6 +123,18 @@ export const SERIBU_BOATS = [-45, -29, -22].map((x, i) => ({
 }));
 export const LOBBY = { x: 5, z: 12, yaw: -1.07 };
 export const BAR = { x: -27, z: 42, yaw: Math.PI };
+
+export function resortPoint(
+  b: typeof BAR,
+  x: number,
+  z: number,
+  floor = 0,
+): [number, number, number] {
+  const c = Math.cos(b.yaw),
+    s = Math.sin(b.yaw);
+  return [SX + b.x + c * x + s * z, DECK_Y + floor, SZ + b.z + c * z - s * x];
+}
+
 export const PATHS: readonly (readonly [number, number][])[] = [
   [
     [-66, 24],

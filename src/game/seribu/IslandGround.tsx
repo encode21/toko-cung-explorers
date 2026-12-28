@@ -3,6 +3,7 @@ import { useMemo, useEffect } from "react";
 import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { Ocean } from "../swimming/Ocean";
+import { Reefs } from "./Reefs";
 import { beachWash } from "../swimming/shoreline";
 import { WATER_BODIES } from "../swimming/model";
 import { WaterMaterial } from "../swimming/WaterMaterial";
@@ -99,6 +100,7 @@ export function IslandGround() {
   );
   return (
     <>
+      <Reefs />
       <Ocean
         name="Laut Jawa"
         position={[SX, SERIBU_SEA, 0]}

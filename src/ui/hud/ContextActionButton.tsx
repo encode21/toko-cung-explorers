@@ -188,6 +188,24 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
   if (id.startsWith("world:fishing:") || id === "easy:empang") return <FishingHook aria-hidden />;
   if (id.startsWith("camp-grill:"))
     return label === "Panggang sate" ? <Flame aria-hidden /> : <Utensils aria-hidden />;
+  if (id === "swim:dive" || id === "swim:rise") {
+    const down = id === "swim:dive";
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.15"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <g transform={down ? undefined : "rotate(180 12 12)"}>
+          <path d="M2 5q2.5-2 5 0t5 0 5 0 5 0M12 10v11m-5-5 5 5 5-5" />
+        </g>
+      </svg>
+    );
+  }
   if (id === "jet-ski:exit") return <LogOut aria-hidden />;
   if (id.startsWith("jet-ski:"))
     return (
@@ -361,7 +379,7 @@ export function ContextActionButton() {
               className="context-action-button"
               data-sale={sale || undefined}
               disabled={busy}
-              aria-label={`${label} · ${action.title}`}
+              aria-label={action.title ? `${label} · ${action.title}` : label}
               aria-keyshortcuts={!touch ? "F" : undefined}
               onClick={() => void performContextAction(action.id)}
             >

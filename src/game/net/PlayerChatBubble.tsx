@@ -1,8 +1,12 @@
 /** @jsxImportSource @/game/jsx */
 import { Billboard, Text } from "@react-three/drei";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Shape } from "three";
-import { useNet } from "@/net/net-store";
+import { Color, Shape } from "three";
+import { useFrame } from "@react-three/fiber";
+import { fishCaption, SHOW_MS } from "@/game/fishing/display";
+import { TIER_COLORS } from "@/game/fishing/model";
+import { getLocalTrophy } from "@/net/local-pose";
+import { remoteStates, useNet } from "@/net/net-store";
 import { useHud } from "@/state/hud-store";
 
 const LIFETIME = 8000;
@@ -49,13 +53,29 @@ type SyncedText = {
 export function SpeechBubble({
   senderId,
   text,
+  accent,
   height,
 }: {
   senderId: string;
   text: string;
+  accent?: string;
   height: number;
 }) {
   const active = useRef(true);
+  // Troika supports per-range colours on a single Text mesh.
+  const highlight = useMemo(
+    () =>
+      accent
+        ? {
+            colorRanges: {
+              0: "#080c0e",
+              [text.indexOf("\n") + 1]: new Color(accent).getHex("srgb-linear"),
+              [text.lastIndexOf("\n") + 1]: "#080c0e",
+            },
+          }
+        : {},
+    [accent, text],
+  );
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
   const width = measured?.width ?? 0.78;
   const bodyHeight = measured?.height ?? 0.52;
@@ -103,6 +123,7 @@ export function SpeechBubble({
     <Billboard
       position={[0, height, 0]}
       visible={measured !== null}
+      scale={accent ? 0.88 : 1}
       name={`chat-bubble-${senderId}`}
       userData={{ ignoreCameraCollision: true }}
     >
@@ -147,8 +168,9 @@ export function SpeechBubble({
         textAlign="center"
         anchorX="center"
         anchorY="middle"
-        color="#202627"
-        strokeColor="#202627"
+        color={accent ? "#ffffff" : "#202627"}
+        {...highlight}
+        strokeColor={accent ? "black" : "#202627"}
         strokeWidth={0.003}
         renderOrder={5}
         raycast={ignoreRaycast}
@@ -168,11 +190,27 @@ export function SpeechBubble({
  */
 export function PlayerChatBubble({
   senderId,
+  local = false,
   height = 2.48,
 }: {
   senderId: string;
   height?: number;
+  local?: boolean;
 }) {
+  const [specs, setSpecs] = useState<ReturnType<typeof fishCaption>>(null);
+  const lastShow = useRef<number | undefined>(undefined);
+  const until = useRef(0);
+  useFrame(() => {
+    const fish = local ? getLocalTrophy() : remoteStates.get(senderId)?.trophy;
+    if (fish?.show !== lastShow.current) {
+      lastShow.current = fish?.show;
+      until.current = performance.now() + SHOW_MS;
+      setSpecs(fish?.show && Number.isSafeInteger(fish.show) ? fishCaption(fish) : null);
+    } else if (specs && performance.now() >= until.current) {
+      // A lost clear packet must not leave the speech bubble stuck.
+      setSpecs(null);
+    }
+  });
   const message = useNet((s) => [...s.chat].reverse().find((entry) => entry.from === senderId));
   const photoActive = useHud((s) => s.sheet === "camera");
   const [expired, setExpired] = useState<string | null>(null);
@@ -183,8 +221,17 @@ export function PlayerChatBubble({
     return () => window.clearTimeout(timer);
   }, [message]);
 
-  if (photoActive || !message || expired === message.id || Date.now() - message.at >= LIFETIME)
-    return null;
+  if (photoActive) return null;
+  if (specs)
+    return (
+      <SpeechBubble
+        senderId={senderId}
+        height={height}
+        text={specs.text}
+        accent={TIER_COLORS[specs.tier]}
+      />
+    );
+  if (!message || expired === message.id || Date.now() - message.at >= LIFETIME) return null;
   const characters = Array.from(message.text.replace(/\s+/g, " ").trim());
   const text =
     characters.length > 64 ? `${characters.slice(0, 61).join("")}…` : characters.join("");

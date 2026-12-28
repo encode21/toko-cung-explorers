@@ -3,7 +3,8 @@ import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { JetSkiHull } from "./JetSkiMount";
 import { EntryRing } from "../home/EntryRing";
 import { JET_SKI_PIER_Z, skiAt, useJetSki } from "./jet-ski-ride";
-import { DECK_Y, SERIBU_SEA } from "./model";
+import { jetSkiTrim } from "./jet-ski-motion";
+import { DECK_Y } from "./model";
 import { JetSkiWake } from "./JetSkiWake";
 export function JetSkis() {
   const { ride, parked } = useJetSki();
@@ -13,6 +14,7 @@ export function JetSkis() {
       {([0, 1] as const).map((index) => {
         if (ride?.index === index) return null;
         const { x, z, yaw } = skiAt(index, parked);
+        const { y, pitch, roll } = jetSkiTrim({ x, z, yaw });
         const docked = parked?.index !== index;
         return (
           <group key={index}>
@@ -28,8 +30,8 @@ export function JetSkis() {
               key={docked ? "dock" : "water"}
               type="fixed"
               colliders={false}
-              position={[x, SERIBU_SEA, z]}
-              rotation={[0, yaw, 0]}
+              position={[x, y, z]}
+              rotation={[pitch, yaw, roll, "YXZ"]}
             >
               <JetSkiHull index={index} />
               <CuboidCollider args={[0.635, 0.245, 1.265]} position={[0, 0.1, -0.38]} />

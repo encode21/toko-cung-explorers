@@ -7,6 +7,7 @@ import { useGame } from "@/state/game-store";
 import { syncMobilityPosition } from "@/game/mobility/store";
 import { createId } from "@/lib/id";
 import { atFishingSpot, fishingPhase, type FishingSnapshot } from "./model";
+import { SHOW_MS } from "./display";
 import { castMs, clamp01, escapeProgress } from "./float";
 import { timingZone } from "../timing-ring";
 
@@ -146,6 +147,7 @@ useProfile.subscribe((s, previous) => {
       pending: null,
       error: null,
       rodId: "bamboo",
+      carryRod: false,
       trophy: null,
       trophyId: null,
     });
@@ -173,6 +175,24 @@ export function fishingAction() {
   return request("reel", cast.id, { step: cast.step, pulledAt });
 }
 
+let showSequence = 0;
+let showTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Refresh one short-lived speech bubble. No chat message, inventory change or new catch. */
+export function showTrophy() {
+  const { trophy } = useFishing.getState();
+  if (!trophy) return;
+  showSequence = (showSequence % 2147483647) + 1;
+  const showing = { ...trophy, show: showSequence };
+  useFishing.setState({ trophy: showing });
+  clearTimeout(showTimer);
+  showTimer = setTimeout(() => {
+    if (useFishing.getState().trophy !== showing) return;
+    const { fishId, bestCm, proof } = showing;
+    useFishing.setState({ trophy: { fishId, bestCm, proof } });
+  }, SHOW_MS);
+}
+
 /** The server already credited this catch. Showing it uses the signed size of this fish. */
 export function finishCatch(show: boolean) {
   const s = useFishing.getState(),
@@ -189,5 +209,6 @@ export function finishCatch(show: boolean) {
       trophyId: s.data.cast?.id ?? null,
     });
     closeFishing();
+    showTrophy();
   } else useFishing.setState({ revealStarted: null, data: { ...s.data, cast: null, catch: null } });
 }

@@ -132,6 +132,15 @@ try {
       window.obbyQA.bridgeOverview = null;
       window.obbyQA.place(40, 0.83, 20);
     });
+    // The default street orbit now sits below 3.5 m. Tilt it up to actually test
+    // that the shelter ceiling is released when the player returns to the road.
+    for (let i = 0; i < 2; i++) {
+      const before = await page.evaluate(() => {
+        window.touchDrive.getState().addLook(0, 48);
+        return window.obbyQA.frames;
+      });
+      await page.waitForFunction((n) => window.obbyQA.frames > n, before);
+    }
     await page.waitForFunction(
       () => window.obbyQA.sample.x > 39 && window.obbyQA.sample.camera[1] > 3.5,
     );

@@ -190,7 +190,7 @@ export const PEDESTRIAN: Zone[] = [
   { id: "park-walk", kind: "pedestrian", ...rect(PARK_GATE.x, PARK_GATE.z - 4, 42, 4) },
   { id: "park-gate-walk", kind: "pedestrian", ...rect(PARK_GATE.x, 112.4, 3.8, 4.8) },
   { id: "concert-plaza", kind: "pedestrian", ...rect(41, -1, 28, 26) },
-  { id: "entry-walk", kind: "pedestrian", ...rect(0, 10, 3.2, 13.6) },
+  { id: "entry-walk", kind: "pedestrian", ...rect(0, 6.95, 3.2, 7.5) },
   { id: "shop-front-walk", kind: "pedestrian", ...rect(0.9, 11.7, 35.8, 2) },
   { id: "store-apron", kind: "pedestrian", ...rect(0, 3.8, 21, 1.6) },
   { id: "customer-court", kind: "pedestrian", ...rect(3.2, 7.6, 13.6, 6) },

@@ -49,6 +49,36 @@ const SENDER = {
   vehicle_crash: "driver",
 };
 const RESERVED_NAME = /\bgm\b|game\s*master|admin|toko\s*cung/i;
+const ROD_IDS = new Set([
+  "bamboo",
+  "river",
+  "coral",
+  "duck",
+  "lagoon",
+  "sailfish",
+  "aurora",
+  "sun",
+]);
+
+// Only the visible rod and gesture are public. Keep cast timing, targets and inventory private.
+function publicRod(pose, session) {
+  if (
+    pose.id !== session.connection ||
+    pose.trophy ||
+    pose.boat ||
+    pose.seatId ||
+    pose.selfie ||
+    pose.summitBoard
+  )
+    return null;
+  const { rodId, mode } = pose.rod;
+  if (!ROD_IDS.has(rodId)) return null;
+  const valid =
+    mode === "carry"
+      ? pose.anim == null || ["Idle", "Walk", "Run"].includes(pose.anim)
+      : pose.anim === "CarryBox" && ["ready", "cast", "wait", "reel"].includes(mode);
+  return valid ? { rodId, mode } : null;
+}
 
 export function createRelay({
   secret,
@@ -66,22 +96,34 @@ export function createRelay({
 
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const sports = createSports(send);
-  // Inventory signs a species record for this connection. Never forward the proof.
-  const filterTrophy = (pose, session) => {
+  const filterFishingPose = (pose, session) => {
+    if (pose?.rod != null) pose.rod = publicRod(pose, session);
+    // Inventory signs a species record for this connection. Never forward the proof.
     if (!pose?.trophy) return;
-    const { fishId, bestCm, proof } = pose.trophy;
+    const { fishId, bestCm, proof, show } = pose.trophy;
     delete pose.trophy;
     if (
-      pose.id !== session.connection || pose.anim !== "CarryBox" ||
-      typeof fishId !== "string" || !/^[a-z]+$/.test(fishId) ||
-      !Number.isFinite(bestCm) || bestCm <= 0 || bestCm > 130 ||
-      typeof proof !== "string" || !/^[0-9a-f]{64}$/.test(proof)
-    ) return;
+      pose.id !== session.connection ||
+      pose.anim !== "CarryBox" ||
+      typeof fishId !== "string" ||
+      !/^[a-z]+$/.test(fishId) ||
+      !Number.isFinite(bestCm) ||
+      bestCm <= 0 ||
+      bestCm > 130 ||
+      typeof proof !== "string" ||
+      !/^[0-9a-f]{64}$/.test(proof)
+    )
+      return;
     const mm = Math.round(bestCm * 10);
-    const expected = crypto.createHmac("sha256", secret)
-      .update(`fish:${session.channel}:${session.connection}:${fishId}:${mm}`).digest();
-    if (crypto.timingSafeEqual(expected, Buffer.from(proof, "hex")))
+    const expected = crypto
+      .createHmac("sha256", secret)
+      .update(`fish:${session.channel}:${session.connection}:${fishId}:${mm}`)
+      .digest();
+    if (crypto.timingSafeEqual(expected, Buffer.from(proof, "hex"))) {
       pose.trophy = { fishId, bestCm: mm / 10 };
+      // A tap only triggers the bubble. Each client supplies its own label from the fish ID.
+      if (Number.isInteger(show) && show > 0 && show <= 0x7fffffff) pose.trophy.show = show;
+    }
   };
   // Players may only speak as the connection and account in their signed lease.
   const stampSender = (event, payload, s) => {
@@ -180,11 +222,11 @@ export function createRelay({
     if (m.t === "bc" && typeof m.event === "string") {
       if (m.event === "sports_state") return;
       if (m.event === "sports") return sports.command(ws, m.payload);
-      if (m.event === "state") filterTrophy(m.payload, s);
+      if (m.event === "state") filterFishingPose(m.payload, s);
       const payload = stampSender(m.event, m.payload ?? null, s);
       fanout(s.topic, { t: "bc", event: m.event, payload }, ws);
     } else if (m.t === "track" && m.meta && typeof m.meta === "object") {
-      filterTrophy(m.meta.pose, s);
+      filterFishingPose(m.meta.pose, s);
       stampSender("state", m.meta.pose, s);
       if (s.player) m.meta.userId = m.meta.playerId = s.player;
       if (!presence.has(s.topic)) presence.set(s.topic, new Map());

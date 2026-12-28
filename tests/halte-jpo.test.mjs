@@ -3,9 +3,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as THREE from "three";
+import { OBB } from "three/addons/math/OBB.js";
 import RAPIER from "@dimforge/rapier3d-compat";
+import * as footbridge from "../src/game/world/shop-footbridge.ts";
 import * as layout from "../src/game/world/halte-jpo.ts";
-import { contains, SIDEWALKS } from "../src/game/world/outdoor-layout.ts";
+import {
+  contains,
+  intersects,
+  PEDESTRIAN,
+  ROADS,
+  SIDEWALKS,
+} from "../src/game/world/outdoor-layout.ts";
 import { ROAD_STYLE, SHOP_FRONT_RAMP } from "../src/game/world/road-surfaces.ts";
 import { beachFloorY } from "../src/game/swimming/model.ts";
 import { WALK_SPEED, WORLD_GRAVITY } from "../src/game/player/movement.ts";
@@ -35,6 +43,8 @@ new Function("require", "exports", compiled)((name) => {
           }),
         ),
     };
+  if (name === "./shop-footbridge") return footbridge;
+  if (name === "./RoadsideProps") return { LampGlow: () => null };
   if (name === "./halte-jpo") return layout;
   if (name === "./bus-ride") return { useBusRide: (select) => select({ riding: false }) };
   throw new Error(`Unexpected import: ${name}`);
@@ -64,7 +74,8 @@ function build(world) {
     }
     if (node.type === "boxGeometry") {
       const half = new THREE.Vector3(...p.args).multiplyScalar(0.5);
-      boxes.push(new THREE.Box3(half.clone().negate(), half).applyMatrix4(matrix));
+      // A world-aligned box around a sloped roof would fill the entire stair opening.
+      boxes.push(new OBB(new THREE.Vector3(), half).applyMatrix4(matrix));
     }
     visit(p.children, matrix);
   }
@@ -74,7 +85,7 @@ function build(world) {
 
 await RAPIER.init();
 const { JPO } = layout;
-test("the gap between the red JPO posts in front of Toko Cung is walkable", (t) => {
+test("the gap between the JPO posts in front of Toko Cung is walkable", (t) => {
   const world = new RAPIER.World({ x: 0, y: WORLD_GRAVITY, z: 0 });
   t.after(() => world.free());
   build(world);
@@ -142,6 +153,80 @@ test("slow joystick movement from Toko Cung crosses the sidewalk without jumping
       world.removeRigidBody(player);
     }
   }
+});
+
+test("JPO end rails stop the player while all four lanes remain clear underneath", (t) => {
+  const world = new RAPIER.World({ x: 0, y: WORLD_GRAVITY, z: 0 });
+  t.after(() => world.free());
+  build(world);
+  world.step();
+  const rotation = { x: 0, y: 0, z: 0, w: 1 };
+  for (const [z, dir] of [
+    [JPO.southZ, -1],
+    [JPO.northZ, 1],
+  ]) {
+    assert.ok(
+      world.castShape(
+        { x: JPO.x, y: JPO.height + 0.86, z },
+        rotation,
+        { x: 0, y: 0, z: dir },
+        new RAPIER.Capsule(0.45, 0.38),
+        0,
+        JPO.width,
+        true,
+      ),
+      "short end of landing is guarded",
+    );
+  }
+  const road = ROADS.find((r) => r.id === "utama");
+  assert.equal(
+    world.intersectionWithShape(
+      { x: JPO.x, y: 2.1, z: (road.minZ + road.maxZ) / 2 },
+      rotation,
+      new RAPIER.Cuboid(1.4, 2, (road.maxZ - road.minZ) / 2 - 0.05),
+    ),
+    null,
+    "no supports in the road",
+  );
+  const path = PEDESTRIAN.find((zone) => zone.id === "entry-walk");
+  assert.ok(!intersects(path, road), "shop paving stops before the road");
+});
+
+test("JPO canopy shields the camera along the deck and both flights without reducing headroom", (t) => {
+  const world = new RAPIER.World({ x: 0, y: WORLD_GRAVITY, z: 0 });
+  t.after(() => world.free());
+  const boxes = build(world);
+  world.step();
+  const check = (x, floor, z) => {
+    const ray = new RAPIER.Ray({ x, y: floor + 0.1, z }, { x: 0, y: 1, z: 0 });
+    const hit = world.castRay(ray, footbridge.roofHeight, true);
+    assert.ok(hit && hit.timeOfImpact > 2.45, `canopy at ${x}, ${z} clears the player`);
+    const surface = new THREE.Vector3(x, floor + 0.1 + hit.timeOfImpact, z);
+    assert.ok(
+      boxes.some((box) => box.clampPoint(surface, new THREE.Vector3()).distanceTo(surface) < 0.35),
+      "camera barrier follows the visible canopy",
+    );
+  };
+  for (const { fromX, dir, z } of footbridge.flights) {
+    for (const fraction of [0.1, 0.5, 0.9]) {
+      const x = fromX + dir * JPO.run * fraction;
+      const floor = JPO.height - footbridge.stairRise * fraction;
+      check(x, floor, z);
+      // Player sweeps a 0.18 m ball from shoulder height. Less than 1.8 m after
+      // collision bias would swing the camera around to face downhill on ascent.
+      const obstruction = world.castShape(
+        { x, y: floor + 1.45, z },
+        { x: 0, y: 0, z: 0, w: 1 },
+        { x: dir * Math.cos(0.18), y: Math.sin(0.18), z: 0 },
+        new RAPIER.Ball(0.18),
+        0,
+        1.8 + 0.28,
+        true,
+      );
+      assert.equal(obstruction, null, "uphill view keeps the camera behind the player");
+    }
+  }
+  for (const z of [JPO.southZ, footbridge.deckZ, JPO.northZ]) check(JPO.x, JPO.height, z);
 });
 
 for (const reverse of [false, true]) {

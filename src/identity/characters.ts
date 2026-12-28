@@ -118,6 +118,33 @@ function vendorLook(
   };
 }
 
+// Island staff keep the same uniform in their portrait and on the pier.
+function islandCrew(job: "captain" | "grill" | "bar"): AvatarConfig {
+  const captain = job === "captain",
+    bar = job === "bar";
+  const skin = captain ? "#ad714c" : bar ? "#d0926c" : "#be8050";
+  const jacket = "#fff9e9",
+    navy = "#123052",
+    trim = captain ? navy : bar ? "#0c897c" : "#d14b32";
+  return {
+    ...NPC_BASE,
+    hair: bar ? "bob" : captain ? "sidepart" : "buzz",
+    skin,
+    outfitColor: jacket,
+    explorer: {
+      ...DEFAULT_EXPLORER,
+      gender: bar ? "female" : "male",
+      build: captain ? "muscular" : job === "grill" ? "heavy" : "regular",
+      top: "overshirt",
+      headwear: captain ? "baseball-cap" : "beret",
+      neck: "neck-scarf",
+      back: "none",
+      footwear: "slip-on",
+      colors: { ...DEFAULT_EXPLORER.colors, skin, jacket, trim, pants: navy, accessory: trim },
+    },
+  };
+}
+
 function shopkeeperLook(koko: boolean): AvatarConfig {
   const hair = koko ? "#201c23" : "#999ba3";
   const jacket = koko ? "#182941" : "#952637";
@@ -146,18 +173,51 @@ export const NPC_AVATARS: Record<string, AvatarConfig> = {
   "npc-ko-asu": shopkeeperLook(false),
   "npc-air-left": CUNG_AIR_CREW.counterLeft,
   "npc-air-right": CUNG_AIR_CREW.counterRight,
-  "npc-ci-lia": { ...NPC_BASE, hair: "buns", hairColor: "#231b20", outfit: "smart", outfitColor: "#b6324f", accessory: "glasses" },
+  "npc-ci-lia": {
+    ...NPC_BASE,
+    hair: "buns",
+    hairColor: "#231b20",
+    outfit: "smart",
+    outfitColor: "#b6324f",
+    accessory: "glasses",
+  },
   "npc-visitor-window": { ...NPC_BASE, hair: "braids", outfit: "smart", outfitColor: "#23988e" },
   "npc-visitor-west": { ...NPC_BASE, hair: "waves", skin: "#c88a5f", outfitColor: "#e47847" },
   "npc-salma": { ...NPC_BASE, hair: "hijab", outfitColor: "#396bab", hairColor: "#ddad70" },
   "npc-usep": { ...NPC_BASE, hair: "cap", outfit: "driver", outfitColor: "#1a668e" },
   "npc-ilham": { ...NPC_BASE, hair: "spiky", outfit: "warehouse", outfitColor: "#5096b5" },
-  "npc-ajo": { ...NPC_BASE, hair: "sidepart", outfit: "driver", skin: "#b97f57", outfitColor: "#9c4335" },
-  "npc-burhan": { ...NPC_BASE, hair: "buzz", skin: "#bd805a", outfit: "warehouse", outfitColor: "#c75934" },
+  "npc-ajo": {
+    ...NPC_BASE,
+    hair: "sidepart",
+    outfit: "driver",
+    skin: "#b97f57",
+    outfitColor: "#9c4335",
+  },
+  "npc-burhan": {
+    ...NPC_BASE,
+    hair: "buzz",
+    skin: "#bd805a",
+    outfit: "warehouse",
+    outfitColor: "#c75934",
+  },
   "npc-irman": { ...NPC_BASE, hair: "short", accessory: "glasses", outfitColor: "#d9894c" },
-  "npc-agus": { ...NPC_BASE, hair: "cap", accessory: "glasses", outfit: "driver", skin: "#cb9365", outfitColor: "#176957" },
+  "npc-agus": {
+    ...NPC_BASE,
+    hair: "cap",
+    accessory: "glasses",
+    outfit: "driver",
+    skin: "#cb9365",
+    outfitColor: "#176957",
+  },
   "npc-rizko": { ...NPC_BASE, hair: "sidepart", accessory: "headset", outfitColor: "#56b096" },
-  "npc-ableh": { ...NPC_BASE, hair: "spiky", outfit: "warehouse", skin: "#aa7548", expression: "grin", outfitColor: "#6a9743" },
+  "npc-ableh": {
+    ...NPC_BASE,
+    hair: "spiky",
+    outfit: "warehouse",
+    skin: "#aa7548",
+    expression: "grin",
+    outfitColor: "#6a9743",
+  },
   "npc-cashier": { ...NPC_BASE, hair: "bob", outfit: "cashier", accessory: "headset" },
   "npc-owner": {
     ...NPC_BASE,
@@ -304,6 +364,9 @@ export const NPC_AVATARS: Record<string, AvatarConfig> = {
       },
     },
   },
+  "seribu-captain": islandCrew("captain"),
+  "seribu-bar": islandCrew("bar"),
+  "seribu-grill": islandCrew("grill"),
   // Pasar vendors (explorer rig, render with `playerAvatar`).
   "npc-bang-bayu": vendorLook("#ba7148", "#352326", "#148981", {
     build: "muscular",

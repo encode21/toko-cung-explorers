@@ -184,6 +184,24 @@ export function shouldSwim(water: WaterSample | null, feetY: number, previous: b
 }
 export const SWIM_JUMP_SPEED = 10.2;
 export type SwimPhase = "dry" | "swim" | "jump";
+export type DiveMode = "ready" | "diving" | null;
+
+/** Leave room for the entire capsule plus a little water above the head.
+ * Different thresholds prevent the prompt flickering along a sloping beach. */
+export function diveMode(
+  previous: DiveMode,
+  water: WaterSample | null,
+  swimming: boolean,
+  rise: boolean,
+): DiveMode {
+  if (!swimming || !water || water.depth < (previous ? 2.05 : 2.35)) return null;
+  return previous === "diving" && !rise ? "diving" : "ready";
+}
+
+/** Aim for the middle of the water column in shallows and leave space under the swimmer. */
+export function diveDepth(water: WaterSample) {
+  return Math.min(2.55, Math.max(0.1, water.depth - 1.08));
+}
 
 /** A kick starts below the surface. Keep gravity in charge until the swimmer falls back in. */
 export function swimPhase(
@@ -218,8 +236,14 @@ export function swimVelocity(
 }
 
 /** Brake the entry plunge and ease back to floating height without snapping to the surface. */
-export function swimVerticalVelocity(y: number, surface: number, vy: number, dt: number) {
-  const desired = Math.max(-2, Math.min(3.2, (surface - 0.1 - y) * 7));
+export function swimVerticalVelocity(
+  y: number,
+  surface: number,
+  vy: number,
+  dt: number,
+  depth = 0.1,
+) {
+  const desired = Math.max(-2, Math.min(3.2, (surface - depth - y) * 7));
   const entry = Math.max(-2, Math.min(3.2, vy));
   return desired + (entry - desired) * Math.exp(-18 * dt);
 }

@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import { inSeribu, SERIBU_DOCK, SERIBU_SEA, SX } from "../src/game/seribu/model.ts";
+import { seribuResume } from "../src/game/seribu/resume.ts";
+import { SERIBU_SEATS } from "../src/game/seribu/seats.ts";
+import { RESORT_BEDS } from "../src/game/seribu/beds.ts";
+import { JET_SKIS } from "../src/game/seribu/jet-ski-docks.ts";
+import { JET_SKI_PIER_Z } from "../src/game/seribu/jet-ski-ride.ts";
+import { benchSitPose } from "../src/game/world/street-props.ts";
 
 const source = ts.transpileModule(
   readFileSync(new URL("../src/game/player/resume.ts", import.meta.url), "utf8").replace(
@@ -21,8 +28,12 @@ function setup({ prolog = null, dungeonSpawn = null, gangOk = true, walkingCheck
     requestTeleport: (p) => (game.pendingTeleport = p),
   };
   const exports = {};
+  const window = new EventTarget();
   vm.runInNewContext(source, {
     exports,
+    window,
+    inSeribu,
+    seribuResume,
     SPAWN,
     post: [-8500, 850.83, -1800],
     walkingCheckpoint,
@@ -42,6 +53,7 @@ function setup({ prolog = null, dungeonSpawn = null, gangOk = true, walkingCheck
   // JSON round-trip: arrays built inside the vm realm fail deepEqual on prototype.
   return {
     apply: exports.applyResume,
+    logout: () => window.dispatchEvent(new Event("world-account-cleared")),
     calls,
     game: () => JSON.parse(JSON.stringify(game)),
     raw: () => game,
@@ -118,4 +130,52 @@ test("authorized walking visits use current ground or Jemplang, including same-a
   const dungeon = setup({ dungeonSpawn: [4, 1, 3] });
   await dungeon.apply(resume(safe));
   assert.equal(dungeon.game().pendingTeleport, null);
+});
+
+test("Seribu restores after login, keeps the live position on channel changes and resets at logout", async () => {
+  const s = setup();
+  const suite = [-1608.5, 5.23, 32];
+  const beach = [SX - 56, 1.03, 15];
+  await s.apply(lease({ scene: "seribu", position: suite }));
+  assert.deepEqual(s.game().pendingTeleport, suite);
+  s.raw().pendingTeleport = null;
+  await s.apply(lease({ scene: "seribu", position: beach }));
+  assert.equal(s.game().pendingTeleport, null);
+  s.raw().playerPos = suite;
+  s.logout();
+  assert.deepEqual(s.game().playerPos, [0, 1.2, 12]);
+  await s.apply(lease({ scene: "seribu", position: beach }));
+  assert.deepEqual(s.game().pendingTeleport, beach);
+  s.logout();
+  await s.apply(lease(null, "new-player"));
+  assert.equal(s.game().pendingTeleport, null);
+  await s.apply(lease({ scene: "city", position: [11, 0.83, 5] }, "p2"));
+  assert.deepEqual(s.game().pendingTeleport, [11, 0.83, 5]);
+  const wrong = setup();
+  await wrong.apply(lease({ scene: "city", position: suite }));
+  assert.equal(wrong.game().pendingTeleport, null);
+});
+
+test("rejoining Seribu restores swimmers at the surface and never inside a pier or rental", () => {
+  for (const p of [null, [0, 1, 0], [SX, NaN, 0], [SX + 154, 0, 0], [SX, 55, 20]]) {
+    assert.deepEqual(seribuResume(p), SERIBU_DOCK.spawn);
+  }
+  const sea = [SX - 75, SERIBU_SEA - 0.1, -86];
+  assert.deepEqual(seribuResume([sea[0], -3.6, sea[2]]), sea);
+  assert.deepEqual(seribuResume([SX - 34, -3.1, -48]), [SX - 34, 1.03, -48]);
+  for (const ski of JET_SKIS)
+    assert.deepEqual(seribuResume([ski.x, -0.37, ski.z]), [ski.x, 1.03, JET_SKI_PIER_Z]);
+});
+
+test("Seribu places resting players at the proper exit on the same floor", () => {
+  for (const seat of SERIBU_SEATS) {
+    const { x, y, z } = benchSitPose(seat, "explorer");
+    const [u, v, w] = seat.standPosition;
+    assert.deepEqual(seribuResume([x, y, z]), [u, v + 0.83, w]);
+  }
+  for (const bed of RESORT_BEDS.flatMap((b) => b.pillows)) {
+    const [x, y, z] = bed.position,
+      [u, v, w] = bed.access[0];
+    assert.deepEqual(seribuResume([x, y + 0.83 + bed.dimensions.top, z]), [u, v + 0.83, w]);
+  }
 });

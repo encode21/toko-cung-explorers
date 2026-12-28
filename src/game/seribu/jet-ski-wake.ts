@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from "three";
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Sphere, type Group } from "three";
 import { SERIBU_SEA } from "./model.ts";
 import { JET_SKI_MAX_SPEED, type JetSkiPose } from "./jet-ski-motion.ts";
 
@@ -21,6 +21,10 @@ export function createJetSkiWake() {
   // One wash under the jet, two spreading bow waves and two small airborne sprays.
   const quads = SAMPLES * 5;
   const geometry = new BufferGeometry();
+  // Fixed bound for 1.1s of travel, trailing foam and spray. Vertices are in world space.
+  const bounds = new Sphere();
+  bounds.radius = JET_SKI_MAX_SPEED * LIFETIME + 8;
+  geometry.boundingSphere = bounds;
   const position = new BufferAttribute(new Float32Array(quads * 12), 3).setUsage(DynamicDrawUsage);
   const color = new BufferAttribute(new Uint8Array(quads * 16).fill(255), 4, true).setUsage(
     DynamicDrawUsage,
@@ -64,14 +68,40 @@ export function createJetSkiWake() {
   let cursor = 0,
     elapsed = 0;
   let last: WakePose | undefined;
-  function update(pose: WakePose, dt: number, reduced = false) {
+  const remote = { x: 0, z: 0, yaw: 0 };
+  function updateRemote(
+    group: Pick<Group, "position" | "rotation" | "visible"> | null,
+    dt: number,
+    reduced = false,
+  ) {
+    if (!group?.visible) {
+      last = undefined;
+      geometry.setDrawRange(0, 0);
+      return;
+    }
+    remote.x = group.position.x;
+    remote.z = group.position.z;
+    remote.yaw = group.rotation.y;
+    update(remote, dt, reduced);
+  }
+
+  function update(pose: WakePose | typeof remote, dt: number, reduced = false) {
+    let velocity = "speed" in pose ? pose.speed : 0;
     // Don't connect the old and new positions across teleports or a backgrounded tab.
     if (!last || dt > 0.25 || Math.hypot(last.x - pose.x, last.z - pose.z) > 6) {
       for (const p of history) p.age = LIFETIME;
-      last = { ...pose };
+      last = { ...pose, speed: velocity };
       elapsed = 0;
       dt = 0;
     }
+    if (!("speed" in pose) && dt > 0) {
+      // Use the interpolated hull instead of the sparse network snapshots. Project
+      // onto local +Z for reverse, damping packet jitter without sending extra data.
+      const along = (pose.x - last.x) * Math.sin(pose.yaw) + (pose.z - last.z) * Math.cos(pose.yaw);
+      const speed = Math.max(-JET_SKI_MAX_SPEED, Math.min(JET_SKI_MAX_SPEED, along / dt));
+      velocity = last.speed + (speed - last.speed) * (1 - Math.exp(-18 * dt));
+    }
+    bounds.center.set(pose.x, SERIBU_SEA, pose.z);
     for (const p of history) p.age += dt;
     elapsed += dt;
     // Emit in fixed time steps even when the render rate changes.
@@ -79,7 +109,7 @@ export function createJetSkiWake() {
     while (elapsed >= INTERVAL) {
       elapsed -= INTERVAL;
       const t = 1 - elapsed / dt;
-      const speed = last.speed + (pose.speed - last.speed) * t;
+      const speed = last.speed + (velocity - last.speed) * t;
       if (Math.abs(speed) < 0.65) continue;
       const p = history[cursor++ % SAMPLES]!;
       const yaw = last.yaw + deltaYaw * t + (speed < 0 ? Math.PI : 0);
@@ -94,7 +124,7 @@ export function createJetSkiWake() {
     last.x = pose.x;
     last.z = pose.z;
     last.yaw = pose.yaw;
-    last.speed = pose.speed;
+    last.speed = velocity;
     count = 0;
     const sea = SERIBU_SEA + 0.025;
     for (const p of history) {
@@ -135,5 +165,5 @@ export function createJetSkiWake() {
     geometry.setDrawRange(0, count * 6);
     if (count > 0) position.needsUpdate = color.needsUpdate = true;
   }
-  return { geometry, update };
+  return { geometry, update, updateRemote };
 }

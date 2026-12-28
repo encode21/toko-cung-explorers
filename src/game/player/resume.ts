@@ -1,3 +1,5 @@
+import { inSeribu } from "@/game/seribu/model";
+import { seribuResume } from "@/game/seribu/resume";
 import { inBromo, post, walkingCheckpoint } from "@/game/bromo/model";
 import { besideRoad } from "@/game/bromo/offroad";
 import { SPAWN } from "@/game/world/layout";
@@ -13,6 +15,12 @@ import { useProlog } from "@/game/prolog/store";
 import { IN_ROOM_STEPS } from "@/game/prolog/pulang/steps";
 
 let resumedFor: string | null = null;
+if (typeof window !== "undefined")
+  window.addEventListener("world-account-cleared", () => {
+    resumedFor = null;
+    // A different account on this tab may have no saved pose to supersede the old landing.
+    useGame.setState({ pendingTeleport: null, playerPos: [...SPAWN], waypoint: null });
+  });
 
 /**
  * Masuk lagi: restore the scene authorized by the server. Regular channel switches keep the
@@ -45,6 +53,8 @@ export async function applyResume(lease: ChannelLease) {
       waypoint: null,
       pendingTeleport: besideRoad(walkingCheckpoint(pos) ?? post),
     });
+  } else if (r.scene === "seribu") {
+    useGame.setState({ waypoint: null, pendingTeleport: seribuResume(pos) });
   } else if (r.scene === "home") {
     enterHome(pos);
   } else if (r.scene === "gang") {
@@ -52,7 +62,9 @@ export async function applyResume(lease: ChannelLease) {
     if ((await enterGang()) && pos && isGangPosition(pos[0], pos[2]))
       useGame.setState({ pendingTeleport: pos });
   } else if (
+    (r.scene === "city" || r.scene === "bromo") &&
     pos &&
+    !inSeribu(pos[0], pos[2]) &&
     !isMountainPosition(pos[0], pos[2]) &&
     inBromo(pos[0], pos[2]) === (r.scene === "bromo")
   ) {

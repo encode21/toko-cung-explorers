@@ -76,6 +76,9 @@ export function WaterSplash({
           );
         }
         s.elapsed = s.travel = 0;
+      } else if (wet && isSwimAnimation(pose) && surface - s.world.y > 1.4) {
+        // Stay wet below the surface without emitting wakes or accumulating a burst on return.
+        s.elapsed = s.travel = s.trail = 0;
       } else if (wet && isSwimAnimation(pose)) {
         // A smaller, silent disturbance fills the glide between strokes.
         s.trail += travel;

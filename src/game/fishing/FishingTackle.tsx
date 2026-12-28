@@ -2,11 +2,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
-import { readParachuteGrip } from "../avatar/hand-grip";
+import { useRodVisual } from "./use-rod-visual";
+import { castFloat, stringLine } from "./rod-model";
 import { waterAt, BEACH } from "../swimming/model";
 import { emitSplash } from "../swimming/splash-pool";
 import { castProgress, fishingNow, useFishing } from "./store";
-import { rodFinish, fishingPhase, type FishTier } from "./model";
+import { fishingPhase, type FishTier } from "./model";
 import {
   approach,
   escapeProgress,
@@ -50,79 +51,20 @@ function silhouette(tier: FishTier) {
   map.colorSpace = T.SRGBColorSpace;
   return map;
 }
-// Layer a short reach on top of the carry clip for both character skeletons.
-// Restore before the next mixer tick so input from the prior frame cannot accumulate.
-function createGrip() {
-  const saved = new Map<T.Object3D, T.Quaternion>();
-  const origin = new T.Vector3(),
-    direction = new T.Vector3(),
-    goal = new T.Vector3();
-  const world = new T.Quaternion(),
-    rotate = new T.Quaternion();
-  let posed = false;
-  function restore() {
-    if (!posed) return;
-    posed = false;
-    for (const [joint, rotation] of saved) joint.quaternion.copy(rotation);
-  }
-  function move(
-    rig: T.Object3D,
-    space: T.Object3D,
-    side: "Left" | "Right",
-    target: T.Vector3,
-    palm: T.Vector3,
-  ) {
-    const forearm = rig.getObjectByName(side + "LowerArm") ?? rig.getObjectByName(side + "Elbow");
-    const upper = rig.getObjectByName(side + "UpperArm") ?? rig.getObjectByName(side + "Arm");
-    if (!forearm || !upper || !readParachuteGrip(rig, side, space, palm)) return;
-    posed = true;
-    const joints = [forearm, upper];
-    for (const joint of joints) {
-      if (!saved.has(joint)) saved.set(joint, new T.Quaternion());
-      saved.get(joint)!.copy(joint.quaternion);
-    }
-    space.localToWorld(target);
-    space.localToWorld(palm);
-    for (let pass = 0; pass < 4; pass++)
-      for (const joint of joints) {
-        joint.getWorldPosition(origin);
-        direction.copy(palm).sub(origin);
-        goal.copy(target).sub(origin);
-        rotate.setFromUnitVectors(direction.normalize(), goal.normalize());
-        palm.sub(origin).applyQuaternion(rotate).add(origin);
-        joint.getWorldQuaternion(world);
-        rotate.multiply(world);
-        joint.parent!.getWorldQuaternion(world).invert();
-        joint.quaternion.copy(world.multiply(rotate));
-      }
-    space.worldToLocal(palm);
-  }
-  return { move, restore };
-}
 export function FishingTackle() {
   const data = useFishing((s) => s.data);
   const selected = useFishing((s) => s.rodId);
-  const [shaft, lure] = rodFinish(selected);
+  const { rod, spin, float, line, grip, parts } = useRodVisual(selected);
   const tier = data?.cast?.shadow?.tier ?? "Basic";
   const map = useMemo(() => silhouette(tier), [tier]);
   const root = useRef<T.Group>(null),
-    rod = useRef<T.Group>(null),
-    spin = useRef<T.Group>(null),
-    float = useRef<T.Group>(null),
     shadow = useRef<T.Group>(null),
     fish = useRef<T.Group>(null),
     ripples = useRef<T.Group>(null);
   const work = useMemo(
     () => ({
       point: new T.Vector3(),
-      left: new T.Vector3(),
-      right: new T.Vector3(),
       tip: new T.Vector3(),
-      line: new T.Line(
-        new T.BufferGeometry().setFromPoints(Array.from({ length: 16 }, () => new T.Vector3())),
-        new T.LineBasicMaterial({ color: "#fffadc", transparent: true, opacity: 0.9 }),
-      ),
-      grip: createGrip(),
       cast: "",
       escapeOrigin: new T.Vector3(),
       escapeAngle: 0,
@@ -132,32 +74,23 @@ export function FishingTackle() {
     }),
     [],
   );
-  useFrame(work.grip.restore, -2);
-  useEffect(() => work.grip.restore, [work]);
   useEffect(() => () => map.dispose(), [map]);
-  useEffect(
-    () => () => {
-      work.line.geometry.dispose();
-      work.line.material.dispose();
-    },
-    [work],
-  );
   useFrame(({ clock }) => {
     const g = root.current;
     if (
       !g ||
       !g.parent ||
       !rod.current ||
+      !spin.current ||
       !float.current ||
       !shadow.current ||
       !fish.current ||
       !ripples.current
     )
       return;
-    const { left, right, point, line, tip } = work;
+    const { left, right } = grip;
+    const { point, tip } = work;
     const rig = g.parent.getObjectByName("CharacterVisual");
-    if (!rig || !readParachuteGrip(rig, "Right", g, right)) right.set(-0.22, 0.94, 0.36);
-    if (!rig || !readParachuteGrip(rig, "Left", g, left)) left.set(0.22, 0.94, 0.36);
     const state = useFishing.getState(),
       cast = state.data?.cast;
     const now = fishingNow(),
@@ -205,28 +138,7 @@ export function FishingTackle() {
       wave * (tension ? 0.065 : 0.012);
     const hand = rod.current;
     hand.visible = !hit || flight < 0.52;
-    if (hand.visible && rig) {
-      const winding = tension && !reduced ? time * 16 : 0;
-      const side = right.x < left.x ? 1 : -1;
-      const lift = (1.29 - angle) * 0.135;
-      const centerX = (right.x + left.x) * 0.5;
-      point.set(centerX - side * 0.074, right.y + lift, right.z * 0.82);
-      work.grip.move(rig, g, "Right", point, right);
-      // The support hand follows the knob around the axis of the reel.
-      const y = -0.13 + 0.078 * Math.cos(winding),
-        z = 0.094 + 0.078 * Math.sin(winding);
-      point.set(
-        right.x + side * 0.15,
-        right.y + y * Math.cos(angle) - z * Math.sin(angle),
-        right.z + y * Math.sin(angle) + z * Math.cos(angle),
-      );
-      work.grip.move(rig, g, "Left", point, left);
-      if (spin.current) spin.current.position.x = 0.055 * side;
-      if (spin.current) spin.current.scale.x = side;
-    }
-    hand.position.copy(right);
-    hand.rotation.x = angle;
-    if (spin.current) spin.current.rotation.x = tension && !reduced ? time * 16 : 0;
+    grip.fish(rig, g, hand, spin.current, angle, tension && !reduced ? time * 16 : 0);
     g.getWorldPosition(point);
     const { yaw, distance } = fishingSite(point.x, point.z);
     const surface =
@@ -236,16 +148,14 @@ export function FishingTackle() {
     const afloat = float.current;
     afloat.visible = wet || recalling;
     const launch = clamp01((travel - 0.18) / 0.82) * (recalling ? 1 - escape / 0.6 : 1);
-    tip.set(0, 2.46, 0).applyQuaternion(hand.quaternion).add(hand.position);
-    afloat.position.set(
-      right.x,
-      T.MathUtils.lerp(
-        tip.y - 0.42,
-        surface + (bite ? -0.19 : contact ? 0.035 : 0.14) + wave * 0.027,
-        launch,
-      ) +
-        Math.sin(launch * Math.PI) * (reduced ? 0 : 1.4),
-      T.MathUtils.lerp(tip.z, distance, launch),
+    castFloat(
+      hand,
+      tip,
+      afloat.position,
+      distance,
+      surface + (bite ? -0.19 : contact ? 0.035 : 0.14) + wave * 0.027,
+      launch,
+      reduced,
     );
     if (wet) {
       cue("cast", "throw");
@@ -317,76 +227,11 @@ export function FishingTackle() {
     line.visible = active || recalling || (flight > 0 && flight < 0.5);
     if (!line.visible) return;
     const target = wet || recalling ? afloat.position : pulling ? rings.position : prize.position;
-    const v = line.geometry.getAttribute("position");
-    for (let i = 0; i < v.count; i++) {
-      const t = i / (v.count - 1);
-      point.copy(tip).lerp(target, t);
-      v.setXYZ(i, point.x, point.y - Math.sin(t * Math.PI) * (tension ? 0.02 : 0.15), point.z);
-    }
-    v.needsUpdate = true;
+    stringLine(line, tip, target, tension ? 0.02 : 0.15);
   });
   return (
     <group ref={root} name="FishingTackle" userData={{ ignoreCameraCollision: true }}>
-      <group ref={rod} name="RodGrip">
-        <mesh>
-          <cylinderGeometry args={[0.036, 0.04, 0.52, 10]} />
-          <meshStandardMaterial color="#35272b" />
-        </mesh>
-        <mesh position-y={1.33}>
-          <cylinderGeometry args={[0.013, 0.034, 2.26, 10]} />
-          <meshStandardMaterial color={shaft} />
-        </mesh>
-        {[0.2, 0.78, 1.35, 1.9, 2.43].map((y) => (
-          <mesh key={y} position-y={y}>
-            <cylinderGeometry args={[0.032, 0.033, 0.046, 10]} />
-            <meshStandardMaterial color="#ffcc72" />
-          </mesh>
-        ))}
-        <group ref={spin} position={[0.055, -0.13, 0.094]}>
-          <mesh rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.093, 0.093, 0.11, 16]} />
-            <meshStandardMaterial color="#1e384d" />
-          </mesh>
-          <mesh position={[0.07, 0.05, 0]}>
-            <boxGeometry args={[0.038, 0.16, 0.036]} />
-            <meshStandardMaterial color="#ffb840" />
-          </mesh>
-        </group>
-      </group>
-      <primitive object={work.line} frustumCulled={false} />
-      <group ref={float} name="Float" visible={false}>
-        <mesh>
-          <sphereGeometry args={[0.112, 14, 10]} />
-          <meshBasicMaterial color={lure} />
-        </mesh>
-        <mesh position-y={-0.046}>
-          <cylinderGeometry args={[0.115, 0.08, 0.08, 14]} />
-          <meshBasicMaterial color="#fffad7" />
-        </mesh>
-        {selected === "duck" ? (
-          <group position-y={0.12}>
-            <mesh>
-              <sphereGeometry args={[0.081, 12, 8]} />
-              <meshBasicMaterial color={lure} />
-            </mesh>
-            <mesh position={[0, 0, 0.075]}>
-              <boxGeometry args={[0.09, 0.045, 0.082]} />
-              <meshBasicMaterial color="#ff8524" />
-            </mesh>
-            {[-1, 1].map((side) => (
-              <mesh key={side} position={[side * 0.056, 0.02, 0.053]}>
-                <sphereGeometry args={[0.013, 6, 4]} />
-                <meshBasicMaterial color="#463336" />
-              </mesh>
-            ))}
-          </group>
-        ) : (
-          <mesh position-y={0.12}>
-            <cylinderGeometry args={[0.021, 0.016, 0.145, 8]} />
-            <meshBasicMaterial color="#ffbd32" />
-          </mesh>
-        )}
-      </group>
+      {parts}
       <group ref={shadow} name="FishShadow" visible={false}>
         <mesh rotation-x={-Math.PI / 2} renderOrder={15}>
           <planeGeometry args={[1.52, 0.95]} />

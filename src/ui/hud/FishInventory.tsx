@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ArrowDownWideNarrow, Star } from "lucide-react";
+import { ArrowDownWideNarrow, Star } from "lucide-react";
 import { loadJobs } from "@/game/easyjobs/store";
 import {
   rareOdds,
@@ -8,7 +8,7 @@ import {
   type FishingSnapshot,
   TIER_COLORS,
 } from "@/game/fishing/model";
-import { useFishing } from "@/game/fishing/store";
+import { showTrophy, useFishing } from "@/game/fishing/store";
 import { connectionId } from "@/net/channel-store";
 import { worldRequest } from "@/services/world/client";
 import { useHud } from "@/state/hud-store";
@@ -101,6 +101,7 @@ export function FishInventory({
       trophy: active ? null : { fishId: item.fishId, bestCm: item.sizeCm, proof: item.proof },
       trophyId: active ? null : item.id,
     });
+    if (!active) showTrophy();
     useHud.getState().setSheet(null);
   }
   return (
@@ -231,7 +232,7 @@ export function FishInventory({
 }
 
 export function RodInventory({ data }: { data: FishingSnapshot }) {
-  const rodId = useFishing((s) => s.rodId);
+  const rodId = useFishing((s) => (s.carryRod && !s.trophy ? s.rodId : null));
   const busy = useFishing((s) => s.busy || !!s.pending || s.open);
   const rods = data.rods.filter((r) => data.ownedRods.includes(r.id));
   return (
@@ -251,16 +252,18 @@ export function RodInventory({ data }: { data: FishingSnapshot }) {
             <GameButton
               disabled={busy}
               aria-pressed={active}
-              aria-label={(active ? "Aktif " : "Pakai ") + r.name}
-              onClick={() => useFishing.setState({ rodId: r.id })}
+              aria-label={(active ? "Simpan " : "Pakai ") + r.name}
+              onClick={() => {
+                useFishing.setState({
+                  rodId: r.id,
+                  carryRod: !active,
+                  trophy: null,
+                  trophyId: null,
+                });
+                useHud.getState().setSheet(null);
+              }}
             >
-              {active ? (
-                <>
-                  <Check size={16} /> Aktif
-                </>
-              ) : (
-                "Pakai"
-              )}
+              {active ? "Simpan" : "Pakai"}
             </GameButton>
           </article>
         );

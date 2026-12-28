@@ -6,6 +6,7 @@ import { EntryRing } from "../home/EntryRing";
 import { Yacht } from "../mountain/Yacht";
 import { SERIBU_YACHT } from "./yacht-dock";
 import { JetSkis } from "./JetSkis";
+import { IslandPeople } from "./IslandPeople";
 import { IslandGround } from "./IslandGround";
 import {
   BAR,
@@ -27,6 +28,7 @@ export default function SeribuScene() {
   return (
     <group name="Kepulauan Seribu">
       <IslandGround />
+      <IslandPeople />
       <SuitePool />
       <Yacht location="seribu" />
       <JetSkis />

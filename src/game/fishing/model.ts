@@ -15,8 +15,11 @@ const finishes: Record<string, [string, string]> = {
   aurora: ["#9c55ed", "#5df2d0"],
   sun: ["#ffad23", "#f15123"],
 };
+export function isRodId(id: unknown): id is string {
+  return typeof id === "string" && Object.hasOwn(finishes, id);
+}
 export function rodFinish(id: string) {
-  return finishes[id] ?? finishes["bamboo"]!;
+  return isRodId(id) ? finishes[id]! : finishes["bamboo"]!;
 }
 export const FISHING_DROPOFF_RADIUS = 7;
 export const FISHING_RADIUS = 2.4;

@@ -61,6 +61,15 @@ export function beachWash(material: MeshStandardMaterial, level: number) {
         `
         #include <roughnessmap_fragment>
         float hSand=sandPoint.z-seaLevel;
+        // Refract light across the seabed only while viewing it from underwater.
+        if(cameraPosition.y<seaLevel && hSand<-.35){
+          vec2 p=sandPoint.xy*2.25;
+          p+=.58*sin(p.yx*1.33+tideTime*.62)+.28*cos(p*1.95-tideTime*.48);
+          float bands=sin(p.x+sin(p.y+tideTime*.42))+sin(p.y*1.16)+.48*cos(p.x-p.y+tideTime*.6);
+          float lace=1.-smoothstep(.02,.26,abs(bands));
+          float shallows=1.-smoothstep(4.,18.,length(cameraPosition.xz-sandPoint.xy));
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.75,.9,.97)+(.11*bands+.42*lace)*vec3(.65,1.,.95),shallows);
+        }
         if(hSand<1.06 && hSand>-.35){
           diffuseColor.rgb=shoreWash(diffuseColor.rgb,sandPoint.xy,hSand);
           roughnessFactor=mix(.19,roughnessFactor,smoothstep(0.,1.03,hSand));

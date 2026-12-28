@@ -7,25 +7,12 @@ import { getLocalTrophy } from "@/net/local-pose";
 import { remoteStates } from "@/net/net-store";
 import { FishSparkles } from "./FishSparkles";
 import { FishModel } from "./FishModel";
-import type { FishTrophy } from "./model";
+import { fishSpecies, type PublicFish } from "./display";
 import { hasFishAsset } from "./fish-look";
 
-const trophyTier = {
-  koi: "Rare",
-  cupang: "Rare",
-  diskus: "Rare",
-  lele: "Rare",
-  arwana: "Epic",
-  superred: "Epic",
-  tuna: "Epic",
-  todak: "Epic",
-  naga: "Legendary",
-  emas: "Legendary",
-  palung: "Legendary",
-} as const;
 export function HeldFish({ remoteId }: { remoteId?: string }) {
   const root = useRef<Group>(null);
-  const [held, setHeld] = useState<Pick<FishTrophy, "fishId" | "bestCm"> | null>(null);
+  const [held, setHeld] = useState<PublicFish | null>(null);
   const palms = useMemo(() => ({ left: new Vector3(), right: new Vector3() }), []);
   useFrame(() => {
     const fish = remoteId ? remoteStates.get(remoteId)?.trophy : getLocalTrophy();
@@ -55,10 +42,7 @@ export function HeldFish({ remoteId }: { remoteId?: string }) {
     group.position.y += 0.06 + Math.min(held!.bestCm, 100) * 0.001;
     group.position.z += 0.05;
   });
-  const tier =
-    held && Object.hasOwn(trophyTier, held.fishId)
-      ? trophyTier[held.fishId as keyof typeof trophyTier]
-      : null;
+  const tier = held && fishSpecies(held.fishId)?.[1];
   return held ? (
     <group ref={root} name="HeldFish" visible={false} userData={{ ignoreCameraCollision: true }}>
       <FishModel fishId={held.fishId} sizeCm={held.bestCm} />

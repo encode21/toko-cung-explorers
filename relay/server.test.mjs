@@ -67,6 +67,52 @@ test("broadcast reaches peers but not the sender; presence syncs and clears on l
   b.ch.close();
 });
 
+test("a peer sees the equipped rod, cast, wait, reel and clear without private cast data", async (t) => {
+  const a = await join("world:rods", "a", token("rods", "a"));
+  const b = await join("world:rods", "b", token("rods", "b"));
+  t.after(() => {
+    a.ch.close();
+    b.ch.close();
+  });
+  const seen = [];
+  b.ch.on("broadcast", { event: "state" }, ({ payload }) => seen.push(payload.rod));
+  const modes = ["carry", "ready", "cast", "wait", "reel"];
+  for (const mode of modes) {
+    const rod = { rodId: "aurora", mode, biteAt: 123, catch: "hidden" };
+    const payload = { id: "a", anim: mode === "carry" ? "Walk" : "CarryBox", rod };
+    assert.equal(await a.ch.send({ type: "broadcast", event: "state", payload }), "ok");
+    // This fixture allows a burst of five. Wait for the float to land before the last three events.
+    if (mode === "cast") await wait(260);
+  }
+  const cleared = { id: "a", rod: null };
+  assert.equal(await a.ch.send({ type: "broadcast", event: "state", payload: cleared }), "ok");
+  await wait(100);
+  assert.deepEqual(seen, [...modes.map((mode) => ({ rodId: "aurora", mode })), null]);
+});
+
+test("presence shares the shoulder rod with late arrivals and clears it on incompatible poses", async (t) => {
+  const a = await join("world:shoulder", "a", token("shoulder", "a"));
+  const rod = { rodId: "bamboo", mode: "carry" };
+  const track = (pose) => a.ch.track({ pose: { id: "a", rod, ...pose } });
+  await track({ rod: { ...rod, title: "hidden" } });
+  await wait(60);
+  const b = await join("world:shoulder", "b", token("shoulder", "b"));
+  t.after(() => {
+    a.ch.close();
+    b.ch.close();
+  });
+  await wait(60);
+  assert.deepEqual(b.ch.presenceState().a[0].pose.rod, rod);
+  const seen = [];
+  b.ch.on("presence", { event: "sync" }, () => seen.push(b.ch.presenceState().a[0].pose.rod));
+  await track({ anim: "JetSki:1" });
+  await track({ anim: "CarryBox", rod: { rodId: "unknown", mode: "wait" } });
+  await track({ anim: "Run", rod: { ...rod, mode: "cast" } });
+  await track({ anim: "CarryBox", rod: { ...rod, mode: "unknown" } });
+  await wait(100);
+  assert.deepEqual(seen, [null, null, null, null]);
+});
+
 test("only signed fish records reach peers through poses and presence", async () => {
   const a = await join("world:fish", "a", token("fish", "a"));
   const b = await join("world:fish", "b", token("fish", "b"));
@@ -85,6 +131,39 @@ test("only signed fish records reach peers through poses and presence", async ()
   assert.deepEqual(b.ch.presenceState().a[0].pose.trophy, record);
   a.ch.close();
   b.ch.close();
+});
+
+test("showing a fish shares only a tap number and a verified fish, never rod, proof or text", async (t) => {
+  const a = await join("world:show", "a", token("show", "a"));
+  const b = await join("world:show", "b", token("show", "b"));
+  t.after(() => {
+    a.ch.close();
+    b.ch.close();
+  });
+  const seen = [];
+  b.ch.on("broadcast", { event: "state" }, ({ payload }) => seen.push(payload.trophy));
+  const proof = crypto.createHmac("sha256", SECRET).update("fish:show:a:koi:357").digest("hex");
+  const record = { fishId: "koi", bestCm: 35.7 };
+  const pose = { id: "a", anim: "CarryBox", rod: { rodId: "sun", mode: "reel" } };
+  const send = (show, bestCm = record.bestCm) =>
+    a.ch.send({
+      type: "broadcast",
+      event: "state",
+      payload: { ...pose, trophy: { ...record, bestCm, proof, show, name: "hidden" } },
+    });
+  await send(1);
+  await send(2, 115);
+  await send("text");
+  await send(2147483648);
+  await a.ch.track({ pose: { ...pose, trophy: { ...record, proof, show: 2 } } });
+  await wait(100);
+  assert.deepEqual(seen, [{ ...record, show: 1 }, undefined, record, record]);
+  assert.deepEqual(b.ch.presenceState().a[0].pose, {
+    id: "a",
+    anim: "CarryBox",
+    rod: null,
+    trophy: { ...record, show: 2 },
+  });
 });
 
 test("players cannot speak as the GM or as another player", async () => {

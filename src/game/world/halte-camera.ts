@@ -47,8 +47,8 @@ export function halteCameraCeiling(
       if (Math.abs(foot - floor) < 0.85 + margin) return floor + 2.6;
     }
   }
-  // Start the close view before the first step. Stairs are open air: a moving floor-relative
-  // ceiling would yank the camera down at entry, especially beside the low halte roof.
+  // Start the close view before the first step. The camera sweep follows the sloped roof.
+  // Keep the ceiling stable at entry, especially beside the low halte roof.
   for (const [side, z] of [
     [1, JPO.southZ],
     [-1, JPO.northZ],

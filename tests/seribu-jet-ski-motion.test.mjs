@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JET_SKIS } from "../src/game/seribu/jet-ski-docks.ts";
-import { JET_SKI_MAX_SPEED, jetSkiClear, stepJetSki } from "../src/game/seribu/jet-ski-motion.ts";
-import { SERIBU_BOATS, SERIBU_DECKS, SX } from "../src/game/seribu/model.ts";
+import {
+  JET_SKI_MAX_SPEED,
+  jetSkiClear,
+  jetSkiTrim,
+  stepJetSki,
+} from "../src/game/seribu/jet-ski-motion.ts";
+import {
+  SERIBU_BOATS,
+  SERIBU_DECKS,
+  SERIBU_SEA,
+  shoreDistance,
+  SX,
+} from "../src/game/seribu/model.ts";
 import { SPEEDBOAT_DOCKS } from "../src/game/seribu/speedboat-docks.ts";
 import { SERIBU_YACHT } from "../src/game/seribu/yacht-dock.ts";
 
@@ -64,7 +75,7 @@ test("both berths support a full island circuit and return at 30 and 120 fps", (
   }
 });
 
-test("a stalled frame cannot drive through the pier, coastline, yacht, parked ski or map edge", () => {
+test("a stalled frame cannot drive through the pier, yacht, parked ski or map edge", () => {
   const [x, , z] = SERIBU_YACHT.position;
   for (const obstacle of [...SERIBU_DECKS, ...SERIBU_BOATS, SPEEDBOAT_DOCKS.seribu, { x, z }])
     assert.equal(jetSkiClear(obstacle.x, obstacle.z), false);
@@ -74,8 +85,6 @@ test("a stalled frame cannot drive through the pier, coastline, yacht, parked sk
     [-22, -43, Math.PI], // moored speedboat
     [-47, -72, 0, JET_SKIS[0]],
     [24, -107, 0], // villa crosswalk
-    [-25, 68, Math.PI], // main island
-    [-26, -123, 0], // small island
     [-145, 0, -Math.PI / 2],
     [145, 0, Math.PI / 2],
     [0, -145, Math.PI],
@@ -89,5 +98,36 @@ test("a stalled frame cannot drive through the pier, coastline, yacht, parked sk
     assert.deepEqual(stepJetSki(stopped, 1, 0, 1 / 60, parked), stopped);
     const reverse = stepJetSki(stopped, -1, 0, 0.5, parked);
     assert.ok(distance(reverse, p) < distance(stopped, p));
+  }
+});
+
+test("the hull glides onto wet sand, settles without pulsing and can back out or pivot away", () => {
+  for (const [u, z, yaw] of [
+    [-25, 68, Math.PI], // main island
+    [-26, -123, 0], // small island
+    [-51, 66, Math.PI], // oblique approach
+  ]) {
+    for (const fps of [1, 30, 120]) {
+      let p = { x: SX + u, z, yaw, speed: JET_SKI_MAX_SPEED, lean: 0 };
+      assert.equal(jetSkiTrim(p).y, SERIBU_SEA);
+      for (let i = 0; i < 5 * fps; i++) {
+        const next = stepJetSki(p, 1, 0, 1 / fps);
+        assert.ok(jetSkiClear(next.x, next.z));
+        assert.ok(next.speed <= p.speed && p.speed - next.speed <= 23 / fps, "progressive braking");
+        assert.ok(Math.abs(jetSkiTrim(next).y - jetSkiTrim(p).y) < 2 / fps, "no jump in height");
+        p = next;
+      }
+      const d = shoreDistance(p.x, p.z);
+      assert.ok(d < 0 && d > -1, "only a short run up the sand");
+      assert.equal(p.speed, 0);
+      assert.deepEqual(stepJetSki(p, 1, 0, 1), p);
+      const trim = jetSkiTrim(p);
+      assert.ok(trim.y > SERIBU_SEA && trim.pitch < 0, "nose rests uphill");
+      const reverse = stepJetSki(p, -1, 0, 1);
+      assert.ok(shoreDistance(reverse.x, reverse.z) > 0 && reverse.speed < 0);
+      const turned = stepJetSki(stepJetSki(p, 0, 1, 1), 0, 1, 0.5);
+      const away = stepJetSki(turned, 1, 0, 1);
+      assert.ok(shoreDistance(away.x, away.z) > 0 && away.speed > 0);
+    }
   }
 });

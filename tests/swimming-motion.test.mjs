@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WORLD_GRAVITY } from "../src/game/player/movement.ts";
-import { DECK_Y, SUITE_BASIN } from "../src/game/seribu/model.ts";
+import { DECK_Y, SUITE_BASIN, SX } from "../src/game/seribu/model.ts";
 import {
+  diveMode,
+  diveDepth,
   SWIM_JUMP_SPEED,
   SWIM_SPEED,
   swimPhase,
@@ -78,4 +80,33 @@ for (const hz of [30, 40, 60]) {
       assert.ok(Math.abs(y - rest) < 0.01);
     });
   }
+}
+
+test("a dive needs deep water and releases automatically in the shallows", () => {
+  assert.equal(diveMode(null, pool, true, false), null);
+  assert.equal(diveMode(null, sea, false, false), null);
+  assert.equal(diveMode(null, sea, true, false), "ready");
+  assert.equal(diveMode("diving", sea, true, true), "ready");
+  assert.equal(diveMode("diving", { ...sea, depth: 2.14 }, true, false), "diving");
+  assert.equal(diveMode("diving", { ...sea, depth: 2 }, true, false), null);
+  assert.equal(diveMode("diving", null, false, false), null);
+  assert.equal(diveMode("diving", sea, false, false), null);
+});
+
+for (const hz of [30, 60, 120]) {
+  test(`diving in Seribu clears the seabed and returns smoothly at ${hz} Hz`, () => {
+    const water = waterAt(SX - 18, -46);
+    let y = water.surface - 0.1,
+      vy = 0;
+    for (const down of [true, false]) {
+      for (let i = 0; i < hz * 2; i++) {
+        vy = swimVerticalVelocity(y, water.surface, vy, 1 / hz, down ? diveDepth(water) : 0.1);
+        assert.ok(vy >= -2 && vy <= 3.2);
+        y += vy / hz;
+        assert.ok(y - feet > water.floor);
+        assert.equal(swimPhase("swim", water, y - feet, vy, false, false), "swim");
+      }
+      assert.ok(Math.abs(y - water.surface + (down ? 2.55 : 0.1)) < 0.015);
+    }
+  });
 }

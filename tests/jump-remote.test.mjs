@@ -31,7 +31,10 @@ function harness() {
   const frames = [],
     sent = [],
     remoteStates = new Map();
-  let localAnim, socialAnim;
+  let localAnim,
+    socialAnim,
+    rod = null,
+    trophy = null;
   const mobility = { carries: [] };
   const net = { name: "Local", roster: [] };
   const jsx = (type, props) => ({ type, props });
@@ -40,7 +43,11 @@ function harness() {
     three: THREE,
     "@react-three/fiber": { useFrame: (callback) => frames.push(callback) },
     "@/net/net-store": { useNet: (select) => select(net) },
-    "@/net/local-pose": { getLocalNetAnim: () => localAnim, getLocalTrophy: () => null },
+    "@/net/local-pose": {
+      getLocalNetAnim: () => localAnim,
+      getLocalRod: () => rod,
+      getLocalTrophy: () => trophy,
+    },
     "@/game/photo/photo-store": { localSelfie: () => null },
     "@/game/mountain/store": { useMountain: { getState: () => ({ flight: null }) } },
     "@/game/mountain/network-gear": {
@@ -101,6 +108,10 @@ function harness() {
     mobility,
     setAnim: (anim) => {
       localAnim = anim;
+    },
+    setFishing: (nextRod, nextFish = null) => {
+      rod = nextRod;
+      trophy = nextFish;
     },
     setSocial: (anim) => {
       socialAnim = anim;
@@ -256,4 +267,35 @@ test("remote campers see cooking and the correct dish, including seated bites", 
     h.frames[0]({}, 1 / 60);
     assert.equal(animRef.current, "Sit" + anim);
   }
+});
+
+test("rod, fishing phases and repeated fish displays reach spectators even without movement", () => {
+  const h = harness();
+  h.exports.RemotePlayers();
+  const scene = new THREE.Scene();
+  let elapsedTime = 0;
+  const tick = () => {
+    elapsedTime += 1 / 60;
+    h.frames[0]({ scene, clock: { elapsedTime } }, 1 / 60);
+  };
+  for (const mode of ["carry", "cast", "wait", "reel"]) {
+    const rod = { rodId: "river", mode };
+    h.setAnim(mode === "carry" ? undefined : "CarryBox");
+    h.setFishing(rod);
+    const count = h.sent.length;
+    tick();
+    assert.deepEqual(h.sent.at(-1).payload.rod, rod);
+    tick();
+    assert.equal(h.sent.length, count + 1);
+  }
+  for (const show of [1, 2, undefined]) {
+    const fish = { fishId: "koi", bestCm: 38.7, proof: "test", show };
+    h.setFishing(null, fish);
+    tick();
+    assert.equal(h.sent.at(-1).payload.rod, null);
+    assert.deepEqual(h.sent.at(-1).payload.trophy, fish);
+  }
+  h.setFishing(null);
+  tick();
+  assert.equal(h.sent.at(-1).payload.trophy, null);
 });

@@ -1,5 +1,7 @@
 import type { SkiIndex } from "../seribu/jet-ski-docks";
+import { jetSkiTrim } from "../seribu/jet-ski-motion";
 import { remoteJetSki } from "../seribu/jet-ski-ride";
+import { JetSkiWake } from "../seribu/JetSkiWake";
 import { JetSkiMount } from "../seribu/JetSkiMount";
 import { onLounger } from "@/game/seribu/sunbeds";
 import { restingInVilla } from "@/game/seribu/beds";
@@ -69,7 +71,15 @@ import { inMandalika } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
 import * as THREE from "three";
 import { useNet, type RemoteState } from "@/net/net-store";
-import { getLocalNetAnim, getLocalTrophy, localBoat, localPet } from "@/net/local-pose";
+import {
+  getLocalNetAnim,
+  getLocalRod,
+  getLocalTrophy,
+  localBoat,
+  localPet,
+} from "@/net/local-pose";
+import { visibleRod, type RodPose } from "@/game/fishing/display";
+import { RodDisplay } from "@/game/fishing/RodDisplay";
 import { HeldFish } from "@/game/fishing/HeldFish";
 import {
   getActiveChannel,
@@ -159,6 +169,7 @@ function RemoteAvatar({
   const servicing = useMobility((s) => s.vehicles?.some((v) => v.workshopBy === id));
   const aim = useRef<SelfieAim | null>(null);
   const [selfie, setSelfie] = useState(false);
+  const [rod, setRod] = useState<RodPose | null>(null);
   const [ski, setSki] = useState<SkiIndex | null>(null);
   const [mounted, setMounted] = useState(false);
   const mount = useRef<THREE.Group>(null);
@@ -187,6 +198,11 @@ function RemoteAvatar({
     }
     const lrt = !!parseLrtRider(pose?.seatId);
     if (lrt !== onLrt) setOnLrt(lrt);
+    const nextRod =
+      riding || pose?.trophy || pose?.seatId || aim.current || pose?.summitBoard || pose?.boat
+        ? null
+        : visibleRod(pose?.rod, pose?.anim);
+    if (rod?.rodId !== nextRod?.rodId || rod?.mode !== nextRod?.mode) setRod(nextRod);
     const nextSki = riding ? null : remoteJetSki(pose);
     if (nextSki !== ski) setSki(nextSki);
     const horse = pose?.anim === "RideBike" && inBromo(pose.x, pose.z) && !riding;
@@ -274,6 +290,7 @@ function RemoteAvatar({
         {selfie && <SelfieStick aim={aim} side={side ?? 0} />}
         <MountainSummitBoard remoteId={id} />
         <HeldFish remoteId={id} />
+        {rod && !carried && !driving && !racing && <RodDisplay {...rod} />}
         <group position-y={mounted ? 1.1 : 0}>
           <PlayerNameBadge
             name={name}
@@ -288,6 +305,7 @@ function RemoteAvatar({
         </group>
         <MotionClip id={id} target={ref} speedRef={gait} animRef={poseAnim} />
       </group>
+      {ski !== null && <JetSkiWake remoteGroup={ref} />}
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
       {!riding && !servicing && ski === null && (
         <PersonCollider
@@ -335,6 +353,7 @@ function MotionClip({
       ride ||
       driving ||
       carried ||
+      (netAnim === "CarryBox" && !!(remoteStates.get(id)?.rod || remoteStates.get(id)?.trophy)) ||
       isJumpAnimation(netAnim) ||
       isSwimAnimation(netAnim) ||
       isFlightAnimation(netAnim)
@@ -386,6 +405,8 @@ export function RemotePlayers() {
   const last = useRef({ x: 0, y: 0, z: 0, ry: 0, anim: "" as string | undefined, at: -1 });
   const lastBoat = useRef<typeof localBoat>(undefined);
   const lastGear = useRef("");
+  const lastRod = useRef<RodPose | null>(null);
+  const lastShow = useRef<number | undefined>(undefined);
   const lastSelfie = useRef<SelfieAim | null>(null);
   const lastSeatId = useRef<string | null>(null);
 
@@ -500,6 +521,12 @@ export function RemotePlayers() {
       }
       if (activeCarries.some((pair) => pair.passenger === id)) continue;
       const pose = remoteRenderPose(id, s, clock.elapsedTime, delta);
+      if (remoteJetSki(s) !== null) {
+        const { y, pitch, roll } = jetSkiTrim({ x: pose.x, z: pose.z, yaw: pose.ry });
+        g.position.set(pose.x, y, pose.z);
+        g.rotation.set(pitch, pose.ry, roll, "YXZ");
+        continue;
+      }
       const restOffset =
         (restingInVilla(s) || (s.anim === "LieDown" && onLounger(s.x, s.y - 0.83, s.z))) &&
         !useNet.getState().roster.find((p) => p.id === id)?.character
@@ -572,14 +599,23 @@ export function RemotePlayers() {
       gangId: localGangId(),
       pet: localPet,
       trophy: getLocalTrophy(),
+      rod: getLocalRod(),
       selfie: localSelfie(),
     };
     const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.pet ?? ""}:${gear.trophy?.proof ?? ""}`;
-    const gearChanged = gearKey !== lastGear.current || localBoat !== lastBoat.current;
+    // Carry/strike changes ride the state broadcast. Avoid a full roster sync per tug.
+    const gestureChanged =
+      gear.rod?.mode !== lastRod.current?.mode || gear.trophy?.show !== lastShow.current;
+    const gearChanged =
+      gearKey !== lastGear.current ||
+      localBoat !== lastBoat.current ||
+      gear.rod?.rodId !== lastRod.current?.rodId ||
+      !!gear.trophy?.show !== !!lastShow.current;
     const selfieChanged =
       gear.selfie?.[0] !== lastSelfie.current?.[0] || gear.selfie?.[1] !== lastSelfie.current?.[1];
     // The 60ms anticipation is shorter than an 8Hz tick; transmit pose edges immediately.
-    if (acc.current < NET_TICK && !animChanged && !gearChanged && !seatChanged) return;
+    if (acc.current < NET_TICK && !animChanged && !gestureChanged && !gearChanged && !seatChanged)
+      return;
     acc.current = 0;
     const channel = getActiveChannel();
     if (!channel || (typeof document !== "undefined" && document.hidden)) return;
@@ -598,10 +634,21 @@ export function RemotePlayers() {
     const moved =
       Math.abs(x - l.x) + Math.abs(y - l.y) + Math.abs(z - l.z) + Math.abs(ry - l.ry) > 0.01;
     const stale = clock.elapsedTime - l.at > 1;
-    if (!moved && !animChanged && !gearChanged && !seatChanged && !selfieChanged && !stale) return;
+    if (
+      !moved &&
+      !animChanged &&
+      !gestureChanged &&
+      !gearChanged &&
+      !seatChanged &&
+      !selfieChanged &&
+      !stale
+    )
+      return;
 
     last.current = { x, y, z, ry, anim, at: clock.elapsedTime };
     lastGear.current = gearKey;
+    lastRod.current = gear.rod;
+    lastShow.current = gear.trophy?.show;
     lastBoat.current = localBoat;
     lastSeatId.current = seatId;
     if (seatChanged || gearChanged || !!gear.selfie !== !!lastSelfie.current)

@@ -31,6 +31,11 @@ export function GameCoreRuntime() {
     let live = true;
     let sentAt = -Infinity;
     let saved: readonly number[] | null = null;
+    // Save the actual landing, never an unmounted destination or the lobby default.
+    let arrived = false;
+    const unsubscribe = useGame.subscribe((next, before) => {
+      if (before.pendingTeleport && !next.pendingTeleport) arrived = true;
+    });
     const timer = window.setInterval(() => {
       const pos = useGame.getState().playerPos;
       // Only a placed, playing avatar is a real pose: the lobby default would overwrite the re-entry spot.
@@ -40,8 +45,9 @@ export function GameCoreRuntime() {
         !inBromo(pos[0], pos[2]) &&
         !siteAt(pos[0], pos[2]) &&
         !useGame.getState().pendingTeleport &&
-        poseDue(performance.now() - sentAt, saved, pos)
+        poseDue(performance.now() - sentAt, saved, pos, arrived)
       ) {
+        arrived = false;
         sentAt = performance.now();
         void command("pose").then((r) => {
           if (live) saved = r.ok ? pos : null;
@@ -51,6 +57,7 @@ export function GameCoreRuntime() {
     const refresh = window.setInterval(() => void command("read"), 30000);
     return () => {
       live = false;
+      unsubscribe();
       clearInterval(timer);
       clearInterval(refresh);
     };

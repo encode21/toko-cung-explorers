@@ -37,6 +37,7 @@ Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Laya
 
 ### Toko Cung
 
+- Game-Fix: JPO di depan Toko Cung kini punya rangka dan pagar merah khas Mampang, tangga beratap, serta petunjuk arah ke halte.
 - Game-Fix: Setelah muncul di depan Toko Cung, kamu bisa berjalan melewati sambungan ubin plaza dan trotoar dekat tiang jembatan tanpa tersangkut.
 
 ### Berenang
@@ -50,7 +51,25 @@ Tekan tombol Loncat atau spasi saat berenang. Arahkan joystick atau tombol gerak
 
 - Game-Fix: Beranda Toko Cung World kini bisa dibuka kembali tanpa pesan “Halaman gagal dimuat”.
 
+### Memancing bersama
+
+- Game-New: Pilih Pakai di Tas pada tab Alat Pancing untuk membawa joran di pundak saat berdiri atau berjalan.
+- Game-New: Tombol Pamer menampilkan nama, panjang, dan kualitas ikan di atas karaktermu.
+- Game-Fix: Pemain di dekatmu kini bisa melihat joran, senar, dan pelampung saat kamu memancing.
+
+Pilih Pamer setelah menangkap ikan atau Pamerkan dari detail ikan di Tas. Ketuk Pamer lagi untuk memperlihatkan spesifikasinya kembali. Ketuk tanda silang untuk menyimpan ikan atau joran.
+
 ### Kepulauan Seribu
+
+- Game-Fix: Jejak buih setiap jet ski kini terlihat oleh pemain lain dan memudar saat pengendara berhenti.
+- Game-New: Temui nakhoda, penjaga bar, resepsionis, koki panggangan, dan tiga wisatawan yang bisa diajak mengobrol.
+- Game-New: Kamu bisa menyelam dan melihat ikan berenang di antara terumbu karang.
+- Game-Fix: Jet ski kini melambat di air dangkal dan bisa naik sedikit ke pasir sebelum berhenti.
+- Game-Fix: Saat masuk lagi dalam empat jam, kamu bisa melanjutkan dari lokasi terakhir di Kepulauan Seribu.
+
+Saat berenang di air dalam, ketuk ikon panah di bawah ombak atau tekan F untuk menyelam. Ketuk lagi, tekan F, atau gunakan tombol lompat untuk kembali ke permukaan. Kamu juga akan naik otomatis ketika mendekati air dangkal.
+
+Kalau jet ski tersangkut di pasir, tarik joystick ke belakang atau tekan S untuk mundur ke laut.
 
 - Game-New: Jet ski kuning dan ungu di dermaga bisa kamu kendarai untuk mengelilingi Kepulauan Seribu.
 - Game-New: Kamu bisa bersantai di kursi berjemur di pantai, teras vila, dan spa.

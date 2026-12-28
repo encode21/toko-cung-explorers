@@ -3,7 +3,8 @@
  * Diisi tiap frame dari Player; dibaca oleh RemotePlayers saat sync.
  */
 
-import type { FishTrophy } from "@/game/fishing/model";
+import { create } from "zustand";
+import type { DisplayFish, RodMode, RodPose } from "@/game/fishing/display";
 import type { BoatPose } from "@/game/fleet/crew";
 import type { PetLook } from "@/game/pets/model";
 
@@ -18,14 +19,29 @@ export function setLocalPet(look?: PetLook) {
 }
 
 let anim: string | undefined;
-let trophy: FishTrophy | null = null;
+// The HUD, avatar and presence share the items that are actually in hand.
+// Special poses (vehicles, swimming, etc.) temporarily put both items away.
+export const useFishingPose = create<{ rod: RodPose | null; trophy: DisplayFish | null }>(() => ({
+  rod: null,
+  trophy: null,
+}));
+export const getLocalRod = () => useFishingPose.getState().rod;
+export const getLocalTrophy = () => useFishingPose.getState().trophy;
 
-export function setLocalNetAnim(next: string | undefined, heldFish: FishTrophy | null = null) {
+export function setLocalNetAnim(
+  next: string | undefined,
+  trophy: DisplayFish | null = null,
+  mode: RodMode | null = null,
+  rodId?: string,
+) {
   anim = next;
-  trophy = heldFish;
+  const old = useFishingPose.getState();
+  if (!mode || !rodId || trophy) {
+    if (old.rod || old.trophy !== trophy) useFishingPose.setState({ rod: null, trophy });
+  } else if (old.rod?.mode !== mode || old.rod.rodId !== rodId) {
+    useFishingPose.setState({ rod: { mode, rodId }, trophy: null });
+  }
 }
-
-export const getLocalTrophy = () => trophy;
 
 export function getLocalNetAnim() {
   return anim;

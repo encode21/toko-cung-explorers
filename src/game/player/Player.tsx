@@ -3,6 +3,7 @@ import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL, SLOPE } from "..
 import { CINEMA, SCREEN, hallAt } from "../entertainment/layout";
 import { useJetSki, advanceJetSki, dismountJetSki, resetJetSki } from "../seribu/jet-ski-ride";
 import { JetSkiMount } from "../seribu/JetSkiMount";
+import { jetSkiTrim } from "../seribu/jet-ski-motion";
 import { updateJetSkiAudio } from "../seribu/jet-ski-audio";
 import { sitOnJetSki } from "../avatar/saddle-pose";
 import { isLounger } from "../seribu/sunbeds";
@@ -114,6 +115,8 @@ import { blendCarryMount, createCarryBlend, remoteRenderPose } from "@/game/mobi
 import { activePair, passengerPose } from "@/game/mobility/model";
 import {
   waterAt,
+  diveDepth,
+  diveMode,
   swimPhase,
   swimVelocity,
   swimVerticalVelocity,
@@ -261,7 +264,9 @@ import { useBusRide } from "@/game/world/bus-ride";
 import { isLrtLanding, useLrtRide } from "@/game/world/lrt-ride";
 import { rideEngineKind } from "@/game/audio/ride-engine-params";
 import { playerId, remoteStates } from "@/net/useWorldChannel";
-import { setLocalNetAnim } from "@/net/local-pose";
+import { RodDisplay } from "@/game/fishing/RodDisplay";
+import { rodMode } from "@/game/fishing/display";
+import { setLocalNetAnim, useFishingPose } from "@/net/local-pose";
 import {
   consumeSocialHit,
   cancelSocialPoseOnMove,
@@ -302,6 +307,11 @@ function mountedHomeSpawn(position: [number, number, number]) {
   return useTravelScene.getState().mounted?.art === "rumah"
     ? homeSpawn(position, useHomeDesign.getState())
     : null;
+}
+
+function CarriedRod() {
+  const rod = useFishingPose((s) => (s.rod?.mode === "carry" ? s.rod : null));
+  return rod && <RodDisplay {...rod} />;
 }
 
 export function Player() {
@@ -1107,7 +1117,7 @@ export function Player() {
       for (const key of Object.keys(keys.current) as (keyof typeof keys.current)[])
         keys.current[key] = false;
       impact.current = emptyImpact();
-      useControls.setState({ jumpQueued: false });
+      useControls.setState({ jumpQueued: false, dive: null });
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
       const blocked = (p: { x: number; z: number }) =>
         vehicleBlocks(p) ||
@@ -1185,6 +1195,7 @@ export function Player() {
         stopDanceOnMove();
         resetTouchDrive();
         swim.current = "dry";
+        useControls.setState({ dive: null });
         stepPosition.current = null;
         gait.current = 0;
         jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
@@ -1213,12 +1224,13 @@ export function Player() {
       const dt = Math.min(rawDelta, 0.1);
       advanceJetSki(ski, throttle, steer, braking, dt);
       updateJetSkiAudio(paused ? null : p.speed, throttle);
-      const y = SERIBU_SEA + STAND_Y;
+      const trim = jetSkiTrim(p);
+      const y = trim.y + STAND_Y;
       rb.setTranslation({ x: p.x, y, z: p.z }, true);
       if (visual.current) {
         visual.current.parent?.position.set(p.x, y, p.z);
         visual.current.visible = true;
-        visual.current.rotation.set(-Math.max(p.speed, 0) * 0.005, p.yaw, p.lean, "YXZ");
+        visual.current.rotation.set(trim.pitch, p.yaw, trim.roll, "YXZ");
       }
       setLocalNetAnim("JetSki:" + ski.index);
       syncTimer.current += dt;
@@ -1256,7 +1268,7 @@ export function Player() {
         1.02 - 0.9 * THREE.MathUtils.smoothstep(gap, 2.2, 8),
       );
       const radius = distance * Math.cos(elevation);
-      lookAt.current.set(p.x, SERIBU_SEA + 0.98, p.z);
+      lookAt.current.set(p.x, trim.y + 0.98, p.z);
       camPos.current.set(
         p.x + radius * Math.sin(yaw.current),
         lookAt.current.y + distance * Math.sin(elevation),
@@ -2197,16 +2209,23 @@ export function Player() {
       (floor.timeOfImpact <= sole || !!stairSupport || ramp === true || !!belt) &&
       vel.y <= supportedRiseLimit;
     const previousSwim = swim.current;
+    const controls = useControls.getState();
+    const wantsJump = !locked && controls.jumpQueued;
+    // A kick underwater brings the swimmer back up. Only a fresh tap at the surface jumps.
+    const beneath = !!water && water.surface - wp.y > 0.42;
     const phase = swimPhase(
       previousSwim,
       carried || flying || sitting || recovering || race ? null : water,
       wp.y - STAND_Y,
       vel.y,
       grounded,
-      !locked && useControls.getState().jumpQueued,
+      wantsJump && controls.dive !== "diving" && !beneath,
     );
     swim.current = phase;
     const swimming = phase === "swim";
+    const dive = diveMode(controls.dive, water, swimming, wantsJump);
+    if (dive !== controls.dive) useControls.setState({ dive });
+    const diving = dive === "diving";
     const waterLaunch = phase === "jump" && previousSwim === "swim";
     // Discard extra taps in flight, including on the frame we reach a dock.
     if (phase !== "dry" || previousSwim === "jump" || carried || flying)
@@ -2348,7 +2367,13 @@ export function Player() {
       let verticalSpeed = rb.linvel().y;
       if (waterLaunch) verticalSpeed = SWIM_JUMP_SPEED;
       else if (swimming && water)
-        verticalSpeed = swimVerticalVelocity(wp.y, water.surface, vel.y, delta);
+        verticalSpeed = swimVerticalVelocity(
+          wp.y,
+          water.surface,
+          vel.y,
+          delta,
+          diving ? diveDepth(water) : 0.1,
+        );
       else if (riding) verticalSpeed = travelZ * riding.side * SLOPE;
       else if (stairs)
         verticalSpeed = gliding ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep) : 0;
@@ -2384,8 +2409,9 @@ export function Player() {
     const socialAnim = peekLocalSocialAnim();
     if (getActiveChatEmote()) stopDanceOnMove();
     avatarAnimation.current = swimming
-      ? Math.hypot(walkVelocity.current.x, walkVelocity.current.z) >
-        (avatarAnimation.current === "Swim" ? 0.09 : 0.25)
+      ? (diving && Math.abs(vel.y) > 0.32) ||
+        Math.hypot(walkVelocity.current.x, walkVelocity.current.z) >
+          (avatarAnimation.current === "Swim" ? 0.09 : 0.25)
         ? "Swim"
         : "SwimIdle"
       : recovering
@@ -2441,7 +2467,8 @@ export function Player() {
       }
     }
     const fishing = useFishing.getState();
-    if (fishing.open && !avatarAnimation.current) {
+    const anglingPose = fishing.open && !avatarAnimation.current;
+    if (anglingPose) {
       avatarAnimation.current = "CarryBox";
       stopDanceOnMove();
       if (visual.current) {
@@ -2474,7 +2501,17 @@ export function Player() {
     }
     const trophy = !avatarAnimation.current && !recovering && !fishing.open ? fishing.trophy : null;
     if (trophy) avatarAnimation.current = "CarryBox";
-    setLocalNetAnim(avatarAnimation.current, trophy);
+    const canHoldRod =
+      !trophy &&
+      !recovering &&
+      !(cameraOpen && selfieMode) &&
+      (!avatarAnimation.current || (anglingPose && avatarAnimation.current === "CarryBox"));
+    setLocalNetAnim(
+      avatarAnimation.current,
+      trophy,
+      canHoldRod && (fishing.open || fishing.carryRod) ? rodMode(fishing, performance.now()) : null,
+      fishing.rodId,
+    );
     // The other players combine the meal and seat ID in their own mixer.
     if (sitting && isMeal(avatarAnimation.current))
       avatarAnimation.current = `Sit${avatarAnimation.current}`;
@@ -2790,15 +2827,32 @@ export function Player() {
                 ? STORE.wallHeight - 0.25
                 : Infinity;
     const closeUp = clubSeat || clubStairs;
+    // Follow the capsule through the waterline, including the return to the surface.
+    const immersion =
+      swimming && water ? THREE.MathUtils.smoothstep(water.surface - shown.y, 0.18, 1.04) : 0;
+    const baseDist = closeUp
+      ? 2.6
+      : saluting
+        ? 3.35
+        : isDungeonRoom()
+          ? 6.6
+          : indoor
+            ? CAM_DIST_IN
+            : CAM_DIST;
     const targetDist =
-      (closeUp ? 2.6 : saluting ? 3.35 : isDungeonRoom() ? 6.6 : indoor ? CAM_DIST_IN : CAM_DIST) *
-      useCameraZoom.getState().distance;
+      THREE.MathUtils.lerp(baseDist, 3.7, immersion) * useCameraZoom.getState().distance;
     camDist.current = faceStorefront
       ? targetDist
       : THREE.MathUtils.lerp(camDist.current, targetDist, 1 - Math.exp(-4 * delta));
 
     // Keep the whole body visible when construction collision shortens the camera boom.
-    const targetLift = isDungeonRoom() ? 1.1 : clubStairs ? 0.32 : indoor ? 0.55 : 0.42;
+    const targetLift = isDungeonRoom()
+      ? 1.1
+      : clubStairs
+        ? 0.32
+        : indoor
+          ? 0.55
+          : 0.42 - 0.32 * immersion;
     focusLift.current = faceStorefront
       ? targetLift
       : THREE.MathUtils.damp(focusLift.current, targetLift, 5, delta);
@@ -2826,6 +2880,10 @@ export function Player() {
       );
     }
 
+    if (immersion && water) {
+      const ceiling = Math.min(water.surface - 0.32, focusY + 0.24 + Math.max(0, viewPitch) * 1.65);
+      ideal.y = THREE.MathUtils.lerp(ideal.y, Math.min(ideal.y, ceiling), immersion);
+    }
     const toCam = v.toCam.copy(ideal).sub(focus);
     let idealLen = toCam.length();
     let finalDist = idealLen;
@@ -2853,6 +2911,8 @@ export function Player() {
 
     // Lift the view over a pier when it blocks the splash or the swimmer.
     const byPier =
+      !immersion &&
+      !diving &&
       water &&
       water.depth > 1 &&
       (swimming || (airborne && !flying)) &&
@@ -3113,7 +3173,7 @@ export function Player() {
           !inMatch &&
           miniResult === undefined && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
         {!sailing && !onHorse && !inTransit && (
-          <PlayerChatBubble senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
+          <PlayerChatBubble local senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
         )}
         <group ref={visual} position={[0, -0.83, 0]}>
           {!isDungeonRoom() && <MissionParcel />}
@@ -3150,7 +3210,7 @@ export function Player() {
           <Flashlight />
           <MountainSummitBoard />
           <HeldFish />
-          {angling && <FishingTackle />}
+          {angling ? <FishingTackle /> : <CarriedRod />}
         </group>
       </RigidBody>
     </>

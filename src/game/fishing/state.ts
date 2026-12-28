@@ -1,11 +1,13 @@
 import { create } from "zustand";
-import type { FishingSnapshot, FishTrophy } from "./model";
+import type { DisplayFish } from "./display";
+import type { FishingSnapshot } from "./model";
 
 // Keep this store independent of gameplay actions so catch listeners can
 // subscribe before the home, mobility and fishing modules finish loading.
 export type Action = "cast" | "reel";
 export type Pull = { step: number; pulledAt: number };
-interface FishingState {
+export interface FishingState {
+  carryRod: boolean;
   open: boolean;
   browsing: boolean;
   busy: boolean;
@@ -16,11 +18,12 @@ interface FishingState {
   castStarted: number | null;
   revealStarted: number | null;
   pending: { action: Action; castId: string; pull: Pull | undefined } | null;
-  trophy: FishTrophy | null;
+  trophy: DisplayFish | null;
   trophyId: string | null;
   miss: string | null;
 }
 export const useFishing = create<FishingState>(() => ({
+  carryRod: false,
   open: false,
   browsing: false,
   busy: false,

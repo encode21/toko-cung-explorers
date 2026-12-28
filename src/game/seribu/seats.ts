@@ -1,5 +1,5 @@
 import type { BenchSpot } from "../world/street-props.ts";
-import { BAR, DECK_Y, LOBBY, SUITE, SUITE_POOL, SX, SZ, VILLAS } from "./model.ts";
+import { BAR, LOBBY, SUITE, SUITE_POOL, VILLAS, resortPoint as at } from "./model.ts";
 
 const sides = [-1, 1];
 const suite = { ...VILLAS.find((v) => v.deluxe)!, yaw: Math.PI / 2 };
@@ -22,12 +22,6 @@ export const POOL_CUSHIONS = [-2, -1, 0, 1, 2].map((i) => {
   const yaw = -i * 0.45;
   return { x: SUITE_POOL.x - 1.53 * Math.sin(yaw), z: HEARTH_Z - 1.53 * Math.cos(yaw), yaw };
 });
-
-function at(b: typeof BAR, x: number, z: number, floor = 0): [number, number, number] {
-  const c = Math.cos(b.yaw),
-    s = Math.sin(b.yaw);
-  return [SX + b.x + c * x + s * z, DECK_Y + floor, SZ + b.z + c * z - s * x];
-}
 
 const stools = [-2, -1, 0, 1, 2].map((i) => {
   const id = "seribu-bar-" + (i + 3);

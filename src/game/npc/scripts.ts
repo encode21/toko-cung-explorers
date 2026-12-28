@@ -31,6 +31,138 @@ const s = (
 
 export const NPC_SCRIPTS: Record<string, NpcScript> = {
   ...STORIES,
+  // Kepulauan Seribu
+  "seribu-captain": s(
+    "Kapten Damar",
+    "Nakhoda",
+    [
+      "Selamat datang! Tadi sempat lihat air berubah warna waktu kapal mendekat?",
+      "Angin lagi enak. Mau keliling pulau dulu?",
+    ],
+    [
+      [
+        "Jet ski di mana, Kapten?",
+        "Ke ujung dermaga, cari dua jet ski di sisi laut. Pilih warna favoritmu!",
+      ],
+      [
+        "Kenapa airnya beda warna?",
+        "Di atas pasir dangkal warnanya toska. Begitu lautnya dalam, birunya makin pekat.",
+      ],
+      [
+        "Kalau mau pulang?",
+        "Speedboat dan yacht di dermaga ini sama-sama ke Jakarta. Gratis, kok.",
+      ],
+    ],
+  ),
+  "seribu-bar": s(
+    "Mbak Nara",
+    "Bar Pantai",
+    [
+      "Kelapa mudanya baru turun dari pohon. Dengar suara esnya?",
+      "Aku lagi coba resep baru. Kelapa, jeruk nipis, terus apa lagi, ya?",
+    ],
+    [
+      ["Tambah daun mint!", "Wah, segar! Nanti daunnya kutepuk sebentar biar wanginya keluar."],
+      [
+        "Boleh duduk di sini?",
+        "Boleh banget. Pilih kursi di depan meja, nanti angin pantai yang nemenin.",
+      ],
+      [
+        "Itu aroma apa?",
+        "Pasti dari panggangan Bang Jati di seberang kolam. Harumnya sampai sini, kan?",
+      ],
+    ],
+  ),
+  "seribu-grill": s(
+    "Bang Jati",
+    "Koki panggangan",
+    [
+      "Bentar, ya. Satu putaran lagi, jagungnya matang!",
+      "Kalau asapnya sampai bar, Nara pasti nyusul ke sini.",
+    ],
+    [
+      ["Bumbunya apa, Bang?", "Mentega, bawang putih, sama sedikit madu. Yang pedas kupisah."],
+      ["Ada ikan juga?", "Tadi pagi ada kakap. Kubungkus daun pisang dulu biar dagingnya lembut."],
+      [
+        "Di mana cari minum?",
+        "Susuri pinggir kolam sampai ketemu bar beratap jerami. Cari Mbak Nara.",
+      ],
+    ],
+  ),
+  "seribu-lobby": s(
+    "Mbak Kinan",
+    "Resepsionis",
+    [
+      "Selamat datang di resor. Lebih suka lihat laut dari balkon atau dari tepi kolam?",
+      "Perjalanannya lancar? Silakan istirahat dulu di sofa lobi.",
+    ],
+    [
+      [
+        "Vila dua lantai di mana?",
+        "Ikuti jalan ke barat, lalu seberangi jembatan kayu. Kolam pribadinya menghadap laut.",
+      ],
+      [
+        "Ada vila di atas air?",
+        "Ada empat di ujung dermaga kayu sebelah utara. Tiap vila punya tempat tidur.",
+      ],
+      [
+        "Mau berenang dulu",
+        "Kolam besar ada di antara bar dan toko pancing. Ada kursi santai di pinggir pantai juga.",
+      ],
+    ],
+    { avatar: "npc-air-left" },
+  ),
+  "seribu-sail": s(
+    "Niko",
+    "Wisatawan",
+    [
+      "Aku selalu berhenti di sini buat lihat kapal merapat.",
+      "Tuh, ada kapal lewat! Sayang fotoku tadi miring.",
+    ],
+    [
+      [
+        "Suka naik kapal?",
+        "Suka banget. Paling seru lihat buih putih yang panjang di belakang kapal.",
+      ],
+      [
+        "Foto di mana?",
+        "Coba berdiri di bawah gapura selamat datang. Lautnya kelihatan sampai jauh.",
+      ],
+      ["Sudah lama di sini?", "Niatnya sebentar, eh, malah nungguin matahari terbenam."],
+    ],
+    { avatar: "npc-shopper-2" },
+  ),
+  "seribu-pool": s(
+    "Tari",
+    "Wisatawan",
+    [
+      "Aku ke pulau bawa pancing, tapi malah asyik berenang.",
+      "Tadi aku lihat ikan kecil di pinggir pantai.",
+    ],
+    [
+      ["Mancing di mana?", "Ada kolam pancing dekat jalan dari dermaga. Di tepi pantai juga bisa."],
+      [
+        "Kalau lupa bawa pancing?",
+        "Cari toko Bang Bayu di sebelah kolam renang. Dia juga mau beli hasil tangkapanmu.",
+      ],
+      ["Sudah sempat ke bar?", "Sudah! Duduk dekat pelampung sambil dengar ombak enak banget."],
+    ],
+    { avatar: "npc-visitor-west" },
+  ),
+  "seribu-stroll": s(
+    "Arga",
+    "Tamu resor",
+    [
+      "Aku lagi hitung berapa langkah dari vila ke bar. Aduh, lupa sampai berapa!",
+      "Pasirnya masih hangat. Jalan sebentar, yuk.",
+    ],
+    [
+      ["Suka vila yang mana?", "Yang dua lantai. Kalau pagi, cahaya di air kolamnya bagus banget."],
+      ["Pernah naik jet ski?", "Pernah. Aku keliling sampai bisa lihat vilaku dari laut."],
+      ["Lanjut hitung, deh!", "Oke, mulai lagi dari pohon kelapa itu. Satu, dua…"],
+    ],
+    { avatar: "npc-irman" },
+  ),
   // City
   "npc-ko-asu": s(
     "Ko Asu",
@@ -124,7 +256,10 @@ export const NPC_SCRIPTS: Record<string, NpcScript> = {
     ],
     [
       ["Makan dulu, Kang", "Iya, nanti mampir warungmu, beli roti."],
-      ["Paketnya ke mana aja?", "Ke warung-warung gang. Kalau kulakan di toko, tim sopir yang antar."],
+      [
+        "Paketnya ke mana aja?",
+        "Ke warung-warung gang. Kalau kulakan di toko, tim sopir yang antar.",
+      ],
       ["Hati-hati di jalan", "Siap, makasih!"],
     ],
   ),

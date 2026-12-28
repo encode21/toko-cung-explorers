@@ -755,6 +755,19 @@ export function contextActions(): ContextAction[] {
           () => startBedSleep("resort", bed),
         );
       }
+      const dive = useControls.getState().dive;
+      if (dive) {
+        const down = dive === "diving";
+        add(
+          down ? "swim:rise" : "swim:dive",
+          down ? "Ke permukaan" : "Menyelam",
+          "",
+          g.playerPos,
+          down ? -1 : 1,
+          false,
+          () => useControls.setState({ dive: down ? "ready" : "diving" }),
+        );
+      }
       const ski = nearbyJetSki(g.playerPos);
       if (ski && !helicopterBlockReason()) {
         add(

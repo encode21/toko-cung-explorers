@@ -120,11 +120,11 @@ for (let i = 0; i < 185; i++) {
     const y = seribuFloorY(SX + a, b) - DECK_Y;
     if (y > -4.35) continue;
     reef.push({
-      p: [a, y + 0.6, b],
-      s: [1 + random() * 2, 0.95 + random() * 1.5, 1 + random() * 1.6],
+      p: [a, y + 0.08, b],
+      s: [1 + random() * 2, 0.52 + random() * 0.72, 1 + random() * 1.6],
       ry: random() * 6,
       color: ["#33656b", "#348178", "#2c586c", "#695d82"][j % 4]!,
     });
-    if (j === 0) leaves(a, y + 1.4, b, 1.15, true);
+    if (j === 0) leaves(a, y + 0.31, b, 0.81, true);
   }
 }
