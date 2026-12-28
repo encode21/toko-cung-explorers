@@ -11,7 +11,7 @@ import { repairVehicle, useDents } from "../vehicles/damage";
 import { StreetPolice } from "../npc/Passers";
 import { VEHICLE_DEFINITIONS } from "../vehicles/definitions";
 import { mobilityNow, useMobility } from "../mobility/store";
-import { crossingStopGap } from "./crossing-stop";
+import { crossingStopGap, pedestrianStopGap } from "./crossing-stop";
 import { junctionAdmission } from "./junctions";
 import { trafficWindow } from "./traffic-window";
 import type { VehicleKind } from "./traffic-math";
@@ -28,7 +28,6 @@ import {
   TRAFFIC_LANES,
   DELIVERY_IN,
   DELIVERY_OUT,
-  CROSSWALKS,
   INTERSECTIONS,
   pathLength,
   samplePath,
@@ -37,10 +36,8 @@ import {
 import {
   smoothVehicleYaw,
   approachSpeed,
-  relativeToVehicle,
   vehicleOverlaps,
   vehicleYaw,
-  atTrafficHeight,
   impactVelocity,
   canImpact,
   driverClearance,
@@ -314,7 +311,12 @@ function VehicleController({
         speed: speed.current,
         ...footprint,
       };
-      const room = driverClearance(from, trafficVehicles, yieldToDriver.current, now);
+      // A moving host snapshot can still be extrapolating as the local player steps into the lane.
+      const player = trafficActors.get("player")?.position();
+      const room = Math.min(
+        driverClearance(from, trafficVehicles, yieldToDriver.current, now),
+        player ? pedestrianStopGap(from, player) : Infinity,
+      );
       if (
         distance.current - previousDistance > room ||
         solidTrafficBlocked(
@@ -418,7 +420,7 @@ function VehicleController({
       }
     }
     let target = route.speed;
-    let pedestrianHold = false;
+    let pedestrianGap = Infinity;
     const signalGap = crossingStopGap(pose, mobilityNow(), 6);
     const junctionGap = junctionAdmission.clearance(id, pose, trafficVehicles, signalGap);
     let queueHold = Number.isFinite(junctionGap);
@@ -453,22 +455,8 @@ function VehicleController({
     }
     for (const actor of trafficActors.values()) {
       const p = actor.position();
-      if (!p || !atTrafficHeight(p)) continue;
-      const r = relativeToVehicle(p, pose);
-      const crossing = CROSSWALKS.some(
-        (c) => p.x > c.minX - 0.6 && p.x < c.maxX + 0.6 && p.z > c.minZ - 1 && p.z < c.maxZ + 1,
-      );
-      if (
-        r.along > 0 &&
-        r.along <
-          (actor.solid ? footprint.halfLength + 1.2 : 3.1) +
-            (speed.current * speed.current) / 12 +
-            (crossing ? 2 : 0) &&
-        Math.abs(r.side) < (crossing ? 3.3 : 1.5)
-      ) {
-        target = 0;
-        pedestrianHold = true;
-      }
+      if (!p) continue;
+      pedestrianGap = Math.min(pedestrianGap, pedestrianStopGap(pose, p));
       if (speed.current > 0.2 && vehicleOverlaps(p, pose) && actor.hit(pose, now)) {
         brakeUntil.current = now + 1.1;
         target = 0;
@@ -478,21 +466,9 @@ function VehicleController({
     // Host: rem + tabrak pemain remote (posisi dari net state).
     if (host) {
       const kind = vehicleKind;
-      for (const [rid, s] of remoteStates) {
-        if (rid === playerId || !atTrafficHeight(s)) continue;
-        const p = { x: s.x, y: s.y, z: s.z };
-        const r = relativeToVehicle(p, pose);
-        const crossing = CROSSWALKS.some(
-          (c) => p.x > c.minX - 0.6 && p.x < c.maxX + 0.6 && p.z > c.minZ - 1 && p.z < c.maxZ + 1,
-        );
-        if (
-          r.along > 0 &&
-          r.along < 3.1 + (speed.current * speed.current) / 12 + (crossing ? 2 : 0) &&
-          Math.abs(r.side) < (crossing ? 3.3 : 1.5)
-        ) {
-          target = 0;
-          pedestrianHold = true;
-        }
+      for (const [rid, p] of remoteStates) {
+        if (rid === playerId) continue;
+        pedestrianGap = Math.min(pedestrianGap, pedestrianStopGap(pose, p));
         const last = remoteHitAt.get(rid) ?? -Infinity;
         if (speed.current > 0.2 && vehicleOverlaps(p, { ...pose, kind }) && canImpact(now, last)) {
           remoteHitAt.set(rid, now);
@@ -510,14 +486,16 @@ function VehicleController({
         }
       }
     }
+    const pedestrianLimit = Math.sqrt(12 * pedestrianGap);
+    if (pedestrianLimit <= target) {
+      target = pedestrianLimit;
+      queueHold = true;
+    }
     if (
       stalled(
         watch.current,
         rb.translation(),
-        !pedestrianHold &&
-          !queueHold &&
-          !(delivery && phase === "loading") &&
-          now >= brakeUntil.current,
+        !queueHold && !(delivery && phase === "loading") && now >= brakeUntil.current,
         dt,
       )
     ) {
@@ -560,7 +538,7 @@ function VehicleController({
     if (target === 0 && speed.current > 1 && now >= brakeUntil.current)
       trafficAudio.emit("brake", pose);
     speed.current = approachSpeed(speed.current, target, dt);
-    const stop = Math.min(signalGap, junctionGap, room);
+    const stop = Math.min(signalGap, junctionGap, room, pedestrianGap);
     const advance = Math.min(speed.current * dt, stop);
     if (advance >= stop) speed.current = 0;
     const nextDistance = Math.min(total, distance.current + advance);

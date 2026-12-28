@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CROSSWALKS } from "../src/game/world/outdoor-layout.ts";
 import { crossingPhase } from "../src/game/traffic/crossing-signals.ts";
-import { crossingStopGap } from "../src/game/traffic/crossing-stop.ts";
+import { crossingStopGap, pedestrianStopGap } from "../src/game/traffic/crossing-stop.ts";
 import { crossingGap } from "../src/game/npc/ambient-profiles.ts";
 
 test("perpendicular traffic alternates with an all-red clearance and a shared walk phase", () => {
@@ -19,6 +19,27 @@ test("perpendicular traffic alternates with an all-red clearance and a shared wa
   assert.equal(green.size, 2);
   for (const t of [12_000, 13_999, 22_000, 23_999])
     assert.equal(crossingPhase(t, "x").vehicle + crossingPhase(t, "z").vehicle, "redred");
+});
+
+test("pedestrian stops leave two metres ahead of the bumper for short and long vehicles", () => {
+  const player = { x: 27, z: 21.6 };
+  for (const halfLength of [1.7, 2.65, 3.18]) {
+    const car = { x: 40, z: 21.6, dx: -1, dz: 0, speed: 6, halfLength };
+    const travel = pedestrianStopGap(car, player);
+    car.x -= travel;
+    assert.ok(Math.abs(car.x - halfLength - player.x - 2) < 1e-6);
+    assert.ok(pedestrianStopGap({ ...car, speed: 0 }, player) < 1e-6);
+    assert.equal(pedestrianStopGap(car, { ...player, x: 26, z: 24.8 }), Infinity);
+    assert.equal(pedestrianStopGap(car, { ...player, x: 36 }), Infinity);
+    assert.equal(pedestrianStopGap(car, { ...player, y: 5.8 }), Infinity);
+  }
+});
+
+test("a pedestrian entering close stops travel immediately and a zebra covers the next lane", () => {
+  const car = { x: 96, z: 18.4, dx: 1, dz: 0, speed: 6, halfLength: 2.5, halfWidth: 1.1 };
+  assert.equal(pedestrianStopGap(car, { x: 99, z: 20 }), 0);
+  assert.equal(pedestrianStopGap(car, { x: 104, z: 21.6 }), 1.5);
+  assert.equal(pedestrianStopGap(car, { x: 104, z: 23 }), Infinity);
 });
 
 test("stop gaps follow the light facing the vehicle and amber allows safe clearance", () => {

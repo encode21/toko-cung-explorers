@@ -1,6 +1,26 @@
 import { CROSSWALKS } from "../world/outdoor-layout.ts";
-import { projectedExtent, type VehiclePose } from "./traffic-math.ts";
+import {
+  atTrafficHeight,
+  projectedExtent,
+  relativeToVehicle,
+  vehicleHalfLength,
+  vehicleHalfWidth,
+  type TrafficPoint,
+  type VehiclePose,
+} from "./traffic-math.ts";
 import { crossingPhase } from "./crossing-signals.ts";
+
+/** Free travel from the bumper. Give pedestrians on a zebra extra room to cross either lane. */
+export function pedestrianStopGap(pose: VehiclePose, p: TrafficPoint) {
+  if (!atTrafficHeight(p)) return Infinity;
+  const { along, side } = relativeToVehicle(p, pose);
+  if (along <= 0 || Math.abs(side) >= 3.3) return Infinity;
+  const crossing = CROSSWALKS.some(
+    (c) => p.x > c.minX - 0.6 && p.x < c.maxX + 0.6 && p.z > c.minZ - 1 && p.z < c.maxZ + 1,
+  );
+  if (!crossing && Math.abs(side) >= Math.max(1.5, vehicleHalfWidth(pose) + 0.55)) return Infinity;
+  return Math.max(0, along - vehicleHalfLength(pose) - (crossing ? 4 : 2));
+}
 
 /** Distance along the vehicle's heading until its bumper is 0.8 m before a zebra. */
 export function crossingStopGap(pose: VehiclePose, nowMs?: number, braking = 1.8) {

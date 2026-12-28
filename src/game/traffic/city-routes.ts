@@ -58,19 +58,20 @@ export const CITY_ROUTES = blocks
     const points = smoothRoadPath(
       [
         start,
+        // Turn inside the HI ring so the outer bumper clears the pavement at both exits.
         ...(id === "thamrin"
           ? [
-              { x: left, z: HI.z - 22 },
-              { x: HI.x + 14, z: HI.z - 14 },
-              { x: HI.x + 22, z: bottom },
+              { x: left, z: HI.z - 18 },
+              { x: HI.x + 12, z: HI.z - 12 },
+              { x: HI.x + 18, z: bottom },
             ]
           : [{ x: left, z: bottom }]),
         { x: right, z: bottom },
         ...(id === "senayan"
           ? [
-              { x: right, z: HI.z + 22 },
-              { x: HI.x - 14, z: HI.z + 13 },
-              { x: HI.x - 22, z: top },
+              { x: right, z: HI.z + 18 },
+              { x: HI.x - 12, z: HI.z + 12 },
+              { x: HI.x - 18, z: top },
             ]
           : [{ x: right, z: top }]),
         { x: left, z: top },

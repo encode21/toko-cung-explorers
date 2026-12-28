@@ -334,6 +334,9 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **28 Desember 2026** — [Belokan NPC di Bundaran HI](../src/game/traffic/city-routes.ts) dari Senayan dan Thamrin bergeser ke dalam agar sudut bodi tidak memotong trotoar. ID dan jumlah kendaraan tetap. Jalankan `node --import tsx scripts/check-traffic-fleet.mjs` untuk memeriksa lintasan.
+- **28 Desember 2026** — [Lalu lintas NPC Jakarta](../src/game/traffic/TrafficSystem.tsx) menghitung [jarak berhenti](../src/game/traffic/crossing-stop.ts) dari bumper ke pejalan kaki. Sisakan 2 m di lajur dan 4 m di zebra cross. Host membatasi laju dan langkah simulasi untuk pemain lokal serta pemain lain. Klien juga membatasi gerak mobil di depan pemain lokal sambil menunggu posisi dari host. Uji dengan `node --import tsx --test tests/crossing-signals.test.mjs tests/traffic.test.mjs`.
+
 - **28 Desember 2026** — [Pose duduk](../src/game/avatar/ride-pose.ts) menyesuaikan kaki pengemudi dan penumpang dengan jarak bantalan ke lantai. Ukur batas bawah kabin pada kedua sisi dan semua baris, termasuk bodi modifikasi. Atur tinggi telapak di [definisi kursi](../src/game/vehicles/definitions.ts). Dua baris depan jip Bromo menyisakan ruang kepala dengan posisi kamera kabin yang sama. Uji sol, genggaman dan transisi di [tes avatar](../tests/boarding-avatar.test.mjs) serta `node --import tsx scripts/check-vehicle-fit.mjs`.
 - **28 Desember 2026** — [Petunjuk berkendara di desktop](../src/ui/hud/VehicleHud.tsx) mengikuti pengaturan perangkat. Uji F, V, F1 dan kontrol sentuh lewat `node scripts/check-adventure-browser.mjs`.
 

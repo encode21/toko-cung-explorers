@@ -1,15 +1,24 @@
 import { contains, intersects, subtract, type Bounds, type Point } from "./outdoor-layout.ts";
 
+const transpose = (b: Bounds) => ({ minX: b.minZ, maxX: b.maxZ, minZ: b.minX, maxZ: b.maxX });
+
 /** Earlier strips own junctions. Keep the plan and its colliders intact, trim only drawn faces. */
-export function visibleStrips<T extends { bounds: Bounds }>(strips: T[], covered: Bounds[]) {
+export function visibleStrips<T extends { bounds: Bounds; axis?: "x" | "z" }>(
+  strips: T[],
+  covered: Bounds[],
+) {
   const occupied = [...covered];
   return strips.flatMap((strip) => {
-    let pieces = [strip.bounds];
+    // subtract cuts X first. Cut along the walk so an end notch never splits its kerb lengthwise.
+    const vertical = strip.axis === "z";
+    let pieces = [vertical ? transpose(strip.bounds) : strip.bounds];
     for (const area of occupied) {
-      if (intersects(strip.bounds, area)) pieces = pieces.flatMap((piece) => subtract(piece, area));
+      if (!intersects(strip.bounds, area, -1e-6)) continue;
+      const cut = vertical ? transpose(area) : area;
+      pieces = pieces.flatMap((piece) => subtract(piece, cut));
     }
     occupied.push(strip.bounds);
-    return pieces.map((bounds) => ({ ...strip, bounds }));
+    return pieces.map((bounds) => ({ ...strip, bounds: vertical ? transpose(bounds) : bounds }));
   });
 }
 

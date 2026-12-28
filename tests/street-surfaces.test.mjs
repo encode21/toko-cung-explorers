@@ -28,6 +28,21 @@ test("Jakarta streets and pavements have one top face at intersections and distr
   }
 });
 
+test("each side keeps one kerb and tactile strip where Mampang and Kemang join the old streets", () => {
+  const spans = (id, z) =>
+    CITY_WALK_STRIPS.filter(
+      ({ road, bounds }) => road.id === id && bounds.minZ < z && bounds.maxZ > z,
+    ).map(({ bounds }) => [bounds.minX, bounds.maxX]);
+  assert.deepEqual(spans("mampang", -40), [
+    [93.6, 97.6],
+    [110.4, 114.4],
+  ]);
+  assert.deepEqual(spans("kemang-utara", 112), [
+    [-34.95, -33.2],
+    [-26.8, -25.05],
+  ]);
+});
+
 test("one Kuningan lobby light covers each surface once and keeps the same centre", () => {
   const pool = { p: [100, 0.09, -492], s: [14, 1, 17], color: "#ffe5c8", ry: Math.PI / 2 };
   const tiles = projectPool(pool, cityPaving);

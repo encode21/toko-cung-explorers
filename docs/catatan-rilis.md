@@ -2,6 +2,15 @@
 
 ## 28 Desember 2026
 
+### Trotoar dan lalu lintas Jakarta
+
+- Game-Fix: Jalur kuning dan tepi trotoar di Mampang Prapatan dan Kemang Utara kini tidak lagi ganda.
+- Game-Fix: Rumput tidak lagi tumbuh menembus aspal, trotoar dan tempat parkir di sekitar Pasar Cung.
+- Game-Fix: Mobil warga di Jakarta kini mengerem lebih awal saat kamu berada di jalurnya dan menunggu sampai kamu menepi.
+- Game-Fix: Mobil warga dari arah Senayan dan Thamrin kini tetap di aspal saat berbelok di Bundaran HI.
+
+Kalau kamu sudah terlihat di depan mobil, pengemudi akan berhenti sekitar dua meter darimu dan memberi ruang lebih di zebra cross. Tetap tengok kanan dan kiri sebelum menyeberang karena kamu masih bisa tertabrak kalau tiba-tiba melangkah tepat di depan mobil.
+
 ### Duduk di mobil dan petunjuk berkendara
 
 - Game-Fix: Kaki pengemudi dan penumpang kini mengikuti tinggi lantai kabin agar sepatu tidak menembus bagian bawah mobil.
