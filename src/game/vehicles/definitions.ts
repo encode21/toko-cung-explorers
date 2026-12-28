@@ -339,20 +339,20 @@ function rubiconDefinition(): VehicleDefinition {
     wheelRadius: radius,
     headlights: { x: 0.537, y: 1.1, z: 2.36, round: true },
     seats: [
-      [0.2, 0.95],
-      [-0.82, 0.95],
-      [-1.68, 0.86],
-    ].flatMap(([z, y]: number[]) =>
+      [0.2, 0.875, 0.65],
+      [-0.82, 0.875, 0.65],
+      [-1.68, 0.86, 0.6],
+    ].flatMap(([z, y, floor]: number[]) =>
       [1, -1].map((side): VehicleSeatDefinition => {
         const x = side * 0.42;
         return {
           cushion: [x, y!, z!],
           door: [side * 1.65, 0.93, z!],
           doorWidth: 0.95,
-          foot: [x, y! - 0.45, z! + 0.47],
+          foot: [x, floor!, z! + 0.47],
           grips: [
-            [x - 0.22, y! + 0.37, z! + 0.22],
-            [x + 0.22, y! + 0.37, z! + 0.22],
+            [x - 0.15, 1.26, z! + 0.22],
+            [x + 0.15, 1.26, z! + 0.22],
           ],
         };
       }),
@@ -520,8 +520,30 @@ function definition(model: VehicleKind): VehicleDefinition {
     seats,
   };
 }
+// Minimum sole height in metres above the wheel contact plane. Measured under
+// both rows of the GLB shells, including the Fortune and Robocar undertrays.
+const CABIN_FLOOR: Partial<Record<VehicleKind, number>> = {
+  sedan: 0.24,
+  sport: 0.31,
+  "baja-ev": 0.23,
+  "cung-velocity": 0.19,
+  "cung-raptor": 0.58,
+  "cung-m4-csl": 0.28,
+  "cung-supra": 0.26,
+  "cung-nsx": 0.16,
+  "cung-eclipse-gsx": 0.21,
+  "cung-rx7": 0.26,
+  "cung-taycan": 0.26,
+  "cung-mini": 0.25,
+  "cung-imperial": 0.27,
+};
 export const VEHICLE_DEFINITIONS = Object.fromEntries(
-  ([...RIDE_MODELS, "van"] as const).map((k) => [k, definition(k)]),
+  ([...RIDE_MODELS, "van"] as const).map((k) => {
+    const spec = definition(k);
+    const floor = CABIN_FLOOR[k];
+    if (floor !== undefined) for (const seat of spec.seats) seat.foot[1] = floor;
+    return [k, spec];
+  }),
 ) as Record<VehicleKind, VehicleDefinition>;
 // Visual rig of the single-piece Fortune shell. Physics, seats and ownership stay on the Spirit R.
 const fortune: VehicleDefinition = {

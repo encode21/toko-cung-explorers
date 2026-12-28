@@ -2,6 +2,13 @@
 
 ## 28 Desember 2026
 
+### Duduk di mobil dan petunjuk berkendara
+
+- Game-Fix: Kaki pengemudi dan penumpang kini mengikuti tinggi lantai kabin agar sepatu tidak menembus bagian bawah mobil.
+- Game-New: Kamu bisa menampilkan atau menyembunyikan petunjuk berkendara F, V dan F1 di desktop.
+
+Petunjuk ini awalnya tersembunyi. Untuk menampilkannya, buka Pengaturan → Kontrol permainan dan aktifkan Petunjuk berkendara. Tekan F untuk turun, V untuk berganti kamera jika tersedia, atau F1 untuk membuka dan menutup bantuan. Semua tombol tetap berfungsi saat petunjuk disembunyikan.
+
 ### Antar pesanan dengan mobil pribadi
 
 - Game-New: Pemilik mobil kini bisa mengantar sendiri hingga 5 dus sekali jalan tanpa setoran sewa.

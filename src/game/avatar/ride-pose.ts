@@ -3,7 +3,7 @@ import type { VehicleSeatDefinition } from "../vehicles/definitions";
 import type { CarBoardingPose } from "../vehicles/model";
 import { createBoardingPose, handWeight } from "./boarding-pose.ts";
 
-/** Small arm IK layer over the mixer. Restoring first prevents accumulated joint drift. */
+/** Fit the mixed pose to the seat and grips. Restore before the next mixer tick. */
 export function createRidePose(scene: Object3D, scale = 1) {
   const explorer = !!scene.getObjectByName("RightElbow");
   const arms = ["Left", "Right"].map((side) => ({
@@ -19,6 +19,7 @@ export function createRidePose(scene: Object3D, scale = 1) {
     q = new Quaternion(),
     parent = new Quaternion();
   const back = scene.getObjectByName(explorer ? "Body" : "Spine");
+  const hips = explorer ? back : scene.getObjectByName("Hips");
   const head = scene.getObjectByName("Head");
   const backRest = new Quaternion(),
     headRest = new Quaternion();
@@ -30,8 +31,17 @@ export function createRidePose(scene: Object3D, scale = 1) {
     kneeRest: new Quaternion(),
     footRest: new Quaternion(),
   }));
+  const hasLegs = legs.every(({ bone, knee, foot }) => bone && knee && foot);
+  function restoreLegs() {
+    for (const { bone, rest, knee, kneeRest, foot, footRest } of legs) {
+      bone.quaternion.copy(rest);
+      knee.quaternion.copy(kneeRest);
+      foot.quaternion.copy(footRest);
+    }
+  }
   const backPosition = new Vector3();
   let leaning = false;
+  let seatedY: number | undefined;
   let applied = false;
   let boarding: ReturnType<typeof createBoardingPose> | undefined;
   return {
@@ -41,29 +51,26 @@ export function createRidePose(scene: Object3D, scale = 1) {
         a.upper.quaternion.copy(a.saved[0]!);
         a.lower.quaternion.copy(a.saved[1]!);
       }
+      // Car legs are fitted after the boarding pose, bike legs before it.
+      if (seatedY !== undefined) {
+        restoreLegs();
+        hips!.position.y = seatedY;
+        seatedY = undefined;
+      }
       boarding?.restore();
       if (leaning && back) {
+        restoreLegs();
         back.quaternion.copy(backRest);
         back.position.copy(backPosition);
-        for (const { bone, rest, knee, kneeRest, foot, footRest } of legs) {
-          bone.quaternion.copy(rest);
-          knee.quaternion.copy(kneeRest);
-          foot.quaternion.copy(footRest);
-        }
         head?.quaternion.copy(headRest);
         leaning = false;
       }
       applied = false;
     },
-    apply(seat: VehicleSeatDefinition, pose?: CarBoardingPose) {
+    apply(seat: VehicleSeatDefinition, pose?: CarBoardingPose, driver = true) {
       if (applied || arms.some((a) => !a.upper || !a.lower || !a.hand)) return;
       // Lean from the hips before solving the wrists, keeping the gaze level.
-      if (
-        seat.lean &&
-        (!pose?.bikeGrips || pose.progress > 0.6) &&
-        back &&
-        legs.every(({ bone, knee, foot }) => bone && knee && foot)
-      ) {
+      if (seat.lean && (!pose?.bikeGrips || pose.progress > 0.6) && back && hasLegs) {
         backRest.copy(back.quaternion);
         backPosition.copy(back.position);
         back.rotateX(seat.lean);
@@ -100,6 +107,24 @@ export function createRidePose(scene: Object3D, scale = 1) {
         boarding ??= createBoardingPose(scene, explorer);
         boarding.apply(pose);
       }
+      // Low seats have less room than the standard 45 cm seated leg drop.
+      // Straighten toward the pedals as the hips cross the sill, reversing on exit.
+      const drop = seat.cushion[1] - seat.foot[1];
+      if (hips && hasLegs && drop < 0.44 && !leaning && !pose?.bikeGrips) {
+        const sit = pose ? MathUtils.smoothstep(pose.progress, 0.38, 0.71) : 1;
+        const bend = Math.sqrt(Math.min(1, (0.45 - drop) / 0.29)) * sit;
+        seatedY = hips.position.y;
+        // Keep space for the hips and boots even above a very shallow sports floor.
+        hips.position.y += (Math.max(0, (explorer ? 0.17 : 0.125) - drop) * sit) / scale;
+        for (const { bone, rest, knee, kneeRest, foot, footRest } of legs) {
+          rest.copy(bone.quaternion);
+          kneeRest.copy(knee.quaternion);
+          footRest.copy(foot.quaternion);
+          bone.rotateX((explorer ? -0.52 : -0.61) * bend);
+          knee.rotateX(-0.59 * bend);
+          foot.rotateX(0.63 * bend);
+        }
+      }
       for (const a of arms) {
         a.saved[0]!.copy(a.upper.quaternion);
         a.saved[1]!.copy(a.lower.quaternion);
@@ -107,7 +132,7 @@ export function createRidePose(scene: Object3D, scale = 1) {
         const outer = sign === pose?.side;
         const door = pose && !pose.bikeGrips ? handWeight(pose, outer) : 0;
         const wheel = !pose
-          ? 1
+          ? Number(driver)
           : pose.driver
             ? pose.bikeGrips
               ? MathUtils.smoothstep(pose.progress, outer ? 0.16 : 0.29, outer ? 0.4 : 0.6)

@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as explorerRig from "../src/game/avatar/explorer-rig.ts";
 import { mealClip } from "../src/game/avatar/meal.ts";
+import { mascotClip } from "../src/game/avatar/mascot-details.ts";
 import { updateDrinkCup } from "../src/game/avatar/drink-cup.ts";
 import { withSeatedDrink } from "../src/game/avatar/social-clips.ts";
 import { hairTier } from "../src/game/avatar/hair-motion.ts";
@@ -59,6 +60,7 @@ function harness() {
     "@/state/game-settings": { useGameSettings: { getState: () => ({ graphics: "AUTO" }) } },
     "./hair-motion": { hairTier },
     "./meal": { mealClip },
+    "./mascot-details": { mascotClip },
     "./SoftShadow": { SoftShadow: "SoftShadow" },
     "./drink-cup": { updateDrinkCup },
     "./social-clips": { withSeatedDrink },
@@ -74,7 +76,7 @@ function harness() {
       attachRiderGear: () => undefined,
     },
     "./ride-pose": { createRidePose: pose },
-    "../vehicles/runtime": { driverSeat: () => undefined, carBoardingPose: () => undefined },
+    "../vehicles/runtime": { riderSeat: () => undefined, carBoardingPose: () => undefined },
     "./ride-clips": { isRideAnimation: () => false },
     "./flight-clips": { isFlightAnimation: () => false },
     "./swim-clips": { isSwimAnimation: () => false },

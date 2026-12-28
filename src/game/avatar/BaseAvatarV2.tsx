@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { createRidePose } from "./ride-pose";
-import { carBoardingPose, driverSeat } from "../vehicles/runtime";
+import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { createRideClips, isRideAnimation } from "./ride-clips";
 import { createFlightClips, isFlightAnimation } from "./flight-clips";
 import { createSelfiePose } from "@/game/photo/selfie-pose";
@@ -355,9 +355,13 @@ function Rig({
     updateDrinkCup(rig.cup, rig.scene, target, playing.time, false);
     const boarding = carBoardingPose(dancePlayerId);
     if (boarding) ridePose.apply(boarding.seat, boarding);
-    else if (requested === "RideDrive" || requested === "RideBike") {
-      const seat = driverSeat(dancePlayerId);
-      if (seat) ridePose.apply(seat);
+    else if (
+      requested === "RideDrive" ||
+      requested === "RideBike" ||
+      requested === "RidePassenger"
+    ) {
+      const seat = riderSeat(dancePlayerId);
+      if (seat) ridePose.apply(seat, undefined, requested !== "RidePassenger");
     }
     if (selfieCamera) selfiePose.apply();
     sportPose?.(rig.scene);

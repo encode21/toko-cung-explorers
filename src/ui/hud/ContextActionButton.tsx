@@ -1,6 +1,6 @@
 import { ParcelArt } from "./ParcelArt";
 import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
-import { useModernHud } from "@/state/game-settings";
+import { useGameSettings, useModernHud } from "@/state/game-settings";
 import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
 import {
   Anchor,
@@ -262,8 +262,10 @@ export function ContextActionButton() {
   const submitting = useContextActionState((s) => s.busy);
   const walkingToVehicle = useVehicleBoarding((s) => s.vehicleId !== null);
   const touch = useTouchControls();
+  const showDrivingShortcuts = useGameSettings((s) => s.showDrivingShortcuts);
   if (!actions.length) return null;
   const action = currentContextAction(actions);
+  if (!touch && !showDrivingShortcuts && action?.id === "vehicle:exit") return null;
   const parcel = action?.id.startsWith("delivery-handover:")
     ? "Serahkan"
     : action?.id.startsWith("delivery-take:") || action?.id.startsWith("delivery-piles:")

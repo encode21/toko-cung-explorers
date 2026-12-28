@@ -47,7 +47,7 @@ for (const isExplorer of [false, true]) {
       mixer.update(0.25);
       rig?.updateProportions(name);
       scene.updateMatrixWorld(true);
-      if (index === 0) layer.apply(seat);
+      layer.apply(seat, undefined, index === 0);
       scene.updateMatrixWorld(true);
       const bounds = new T.Box3();
       const hats = isExplorer

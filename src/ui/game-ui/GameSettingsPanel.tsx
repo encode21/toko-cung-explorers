@@ -4,6 +4,7 @@ import { useMusic } from "@/game/audio/music-store";
 import { useProfile } from "@/identity/profile-store";
 import { AUTO_FPS, LOW_POWER } from "@/game/engine/quality";
 import { useGameSettings, type GraphicsQuality } from "@/state/game-settings";
+import { useTouchControls } from "@/hooks/use-touch";
 import { useHud } from "@/state/hud-store";
 import { FullscreenController } from "./FullscreenController";
 import { DrivingSettings } from "./DrivingSettings";
@@ -189,6 +190,7 @@ function SoundSettings() {
 
 export function GameSettingsPanel() {
   const settings = useGameSettings();
+  const touch = useTouchControls();
   const profile = useProfile((state) => state.profile);
   const setSheet = useHud((state) => state.setSheet);
   const [copyStatus, setCopyStatus] = useState("");
@@ -377,6 +379,15 @@ export function GameSettingsPanel() {
             checked={settings.showQuest}
             onChange={() => settings.update({ showQuest: !settings.showQuest })}
           />
+          {!touch && (
+            <SettingsSwitch
+              label="Petunjuk berkendara (F, V, F1)"
+              checked={settings.showDrivingShortcuts}
+              onChange={() =>
+                settings.update({ showDrivingShortcuts: !settings.showDrivingShortcuts })
+              }
+            />
+          )}
           <SettingsSwitch
             label="Diagnostik performa"
             checked={settings.diagnostics}

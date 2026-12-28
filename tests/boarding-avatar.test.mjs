@@ -13,6 +13,7 @@ import { DEFAULT_EXPLORER } from "../src/identity/explorer.ts";
 import { createRideClips } from "../src/game/avatar/ride-clips.ts";
 import { createRidePose } from "../src/game/avatar/ride-pose.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+import { isMotorcycle } from "../src/game/vehicles/motorcycles.ts";
 import { boardingPose, rideAnimation } from "../src/game/vehicles/model.ts";
 
 async function load(explorer) {
@@ -32,6 +33,53 @@ async function load(explorer) {
 }
 
 for (const explorer of [true, false]) {
+  test((explorer ? "Explorer" : "V2") + " keeps both shoes inside every car", async () => {
+    const rig = await load(explorer);
+    const { scene, mixer, actions } = rig;
+    const scale = explorer ? EXPLORER_SCALE : 1;
+    const layer = createRidePose(scene, scale);
+    const point = new Vector3();
+    for (const age of explorer ? ["adult", "child"] : ["legacy"]) {
+      rig.apply?.({ ...DEFAULT_EXPLORER, age });
+      for (const [model, spec] of Object.entries(VEHICLE_DEFINITIONS)) {
+        if (isMotorcycle(model)) continue;
+        for (const [i, seat] of spec.seats.entries()) {
+          const name = i === 0 ? "RideDrive" : "RidePassenger";
+          mixer.stopAllAction();
+          actions.get(name).reset().play();
+          mixer.update(0.25);
+          rig.updateProportions?.(name);
+          layer.apply(seat, undefined, i === 0);
+          scene.updateMatrixWorld(true);
+          let bottom = Infinity;
+          scene.traverseVisible((mesh) => {
+            if (!mesh.isMesh) return;
+            if (
+              explorer
+                ? mesh.parent.userData.wardrobeSlot !== "footwear"
+                : mesh.name !== "BodySoles"
+            )
+              return;
+            const positions = mesh.geometry.attributes.position;
+            if (mesh.isSkinnedMesh) mesh.skeleton.update();
+            for (let j = 0; j < positions.count; j++) {
+              point.fromBufferAttribute(positions, j);
+              if (mesh.isSkinnedMesh) mesh.applyBoneTransform(j, point);
+              bottom = Math.min(bottom, point.applyMatrix4(mesh.matrixWorld).y * scale);
+            }
+          });
+          const sole = seat.cushion[1] - 0.36 + bottom;
+          assert(
+            Number.isFinite(sole) && sole >= seat.foot[1],
+            `${model}/${age}/${i}: sole ${sole} below ${seat.foot[1]}`,
+          );
+          layer.restore();
+        }
+      }
+    }
+    rig.dispose?.();
+  });
+
   test(
     (explorer ? "Explorer" : "V2") +
       " boards cars and swings a leg over the saddle without a pose cut",
@@ -51,6 +99,8 @@ for (const explorer of [true, false]) {
         );
       for (const [model, index] of [
         ["sedan", 0],
+        ["cung-supra", 0],
+        ["cung-supra", 1],
         ["family-mpv", 0],
         ["luxury-van", 2],
         ["cung-eclipse", 0],

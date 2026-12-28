@@ -10,7 +10,6 @@ import {
   Car,
   Motorbike,
   Flame,
-  Keyboard,
   KeyRound,
   Megaphone,
   SwitchCamera,
@@ -145,6 +144,7 @@ function VehicleDriveControls({
   const car = driver && !bike;
   const sport = car && vehiclePerformance(vehicle.model).sport;
   const mode = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
+  const showShortcuts = useGameSettings((s) => s.showDrivingShortcuts);
   const cabinAvailable = driver && hasDriverCamera(vehicle.model);
   const panelVisible = useVehicleInput((s) => s.cabinGauge);
   const inCabin = useVehicleInput((s) => s.cabinVehicleId === vehicle.id);
@@ -215,7 +215,7 @@ function VehicleDriveControls({
           data-hud-control
           onMouseDown={(event) => event.preventDefault()}
         >
-          {cabinAvailable && (
+          {showShortcuts && cabinAvailable && (
             <button
               type="button"
               className="vehicle-shortcut"
@@ -229,15 +229,17 @@ function VehicleDriveControls({
               {inCabin ? "Kamera luar" : "Kamera pengemudi"}
             </button>
           )}
-          <button
-            type="button"
-            className="vehicle-shortcut"
-            aria-label="Panduan kontrol berkendara"
-            onClick={() => useHud.getState().setSheet("help")}
-          >
-            <Keyboard aria-hidden />
-            Kontrol
-          </button>
+          {showShortcuts && (
+            <button
+              type="button"
+              className="vehicle-shortcut"
+              aria-keyshortcuts="F1"
+              onClick={() => useHud.getState().setSheet("hotkeys")}
+            >
+              <kbd>F1</kbd>
+              Bantuan
+            </button>
+          )}
           {tow && (
             <button type="button" className="vehicle-shortcut" onClick={() => towToPost(vehicle)}>
               <Truck aria-hidden />

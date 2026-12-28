@@ -893,14 +893,13 @@ export function carBoardingPose(id?: string) {
   );
 }
 
-export function driverSeat(id?: string) {
+export function riderSeat(id?: string) {
   if (!id) return undefined;
   if (useTruckRoom.getState().mission?.truck?.driver === id)
     return VEHICLE_DEFINITIONS.truck.seats[0];
   const v = vehicleFor(useMobility.getState().vehicles ?? [], id);
-  return v?.occupants.some((s) => s.connectionId === id && s.seat === 0)
-    ? VEHICLE_DEFINITIONS[v.model].seats[0]
-    : undefined;
+  const rider = v?.occupants.find((s) => s.connectionId === id);
+  return v && rider ? VEHICLE_DEFINITIONS[v.model].seats[rider.seat] : undefined;
 }
 
 export function cancelVehicle() {

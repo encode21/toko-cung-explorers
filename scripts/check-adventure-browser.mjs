@@ -284,24 +284,41 @@ try {
       });
       await shot("pin");
       if (width > 900) {
-        // Desktop drivers see the camera key, can click it, and reach the driving guide.
         const camera = page.locator('.vehicle-shortcut[data-vehicle-drive-action="camera"]');
-        await camera.click();
-        assert.equal(await camera.getAttribute("aria-pressed"), "true");
-        await shot("drive-desktop");
+        const exit = page.locator("[data-vehicle-context-exit]");
+        const help = page.locator('.vehicle-shortcut[aria-keyshortcuts="F1"]');
+        for (const hint of [camera, exit, help]) assert.equal(await hint.count(), 0);
+        await shot("drive-hidden");
+        await page.keyboard.press("F1");
+        await page.locator(".game-hotkeys").waitFor();
+        await page.keyboard.press("F1");
+        await page.locator(".game-hotkeys").waitFor({ state: "hidden" });
         await page.keyboard.press("v");
+        await page.getByRole("button", { name: "Menu", exact: true }).click();
+        await page.getByText("Pengaturan", { exact: true }).click();
+        const hints = page.getByRole("switch", { name: /Petunjuk berkendara/ });
+        assert.equal(await hints.isChecked(), false);
+        await hints.click();
+        assert.equal(await hints.isChecked(), true);
+        await shot("drive-settings");
+        await page.keyboard.press("Escape");
+        await exit.waitFor();
+        assert.equal(await camera.getAttribute("aria-pressed"), "true");
+        await camera.click();
         assert.equal(await camera.getAttribute("aria-pressed"), "false");
-        await page.getByRole("button", { name: "Panduan kontrol berkendara" }).click();
+        await shot("drive-desktop");
+        await help.click();
+        await page.locator(".game-hotkeys").waitFor();
       } else {
         assert.equal(await page.locator(".vehicle-shortcut").count(), 0);
         await page.getByRole("button", { name: "Menu", exact: true }).click();
         await shot("drive-menu");
         await page.getByText("Panduan kontrol", { exact: true }).click();
       }
-      assert.equal(await page.locator(".help-panel-list h3").first().innerText(), "Berkendara");
+      assert.equal(await page.locator("[data-help-panel] h3").first().innerText(), "Berkendara");
       await shot("drive-guide");
       await page.keyboard.press("Escape");
-      await page.locator(".help-panel").waitFor({ state: "hidden" });
+      await page.locator("[data-help-panel]").waitFor({ state: "hidden" });
       await page.locator(".adventure-race-clock").filter({ hasText: "Pit Car Meet" }).click();
       await page.locator("#meet-reason").waitFor();
       assert.ok(await page.getByText("Daftar mobil", { exact: true }).isDisabled());

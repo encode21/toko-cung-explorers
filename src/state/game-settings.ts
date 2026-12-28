@@ -14,6 +14,7 @@ export interface GameSettings {
   uiSize: "compact" | "comfortable";
   hudStyle: "classic" | "modern";
   showQuest: boolean;
+  showDrivingShortcuts: boolean;
   diagnostics: boolean;
 }
 export const useGameSettings = create<
@@ -30,6 +31,7 @@ export const useGameSettings = create<
       uiSize: "compact",
       hudStyle: "modern",
       showQuest: true,
+      showDrivingShortcuts: false,
       diagnostics: false,
       update: (patch) => set(patch),
     }),
