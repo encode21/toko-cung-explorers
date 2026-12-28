@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { Box2, Group, MeshStandardMaterial, Texture, type Mesh, type WebGLRenderer } from "three";
+import { Box2, Group, Mesh, MeshStandardMaterial, Texture, type WebGLRenderer } from "three";
 import type { GLTFLoader } from "three-stdlib";
 import { vehicleBitmaps } from "./vehicle-bitmaps";
 import { MeshoptDecoder as meshopt } from "three/addons/libs/meshopt_decoder.module.js";
@@ -30,6 +30,7 @@ import {
 type WarmProps = WarmVehicle & { onDone: () => void };
 const isPart = ({ model }: WarmVehicle) => model === "rim" || model === "brake";
 const onDemandAsset = (url: string) => !CITY_VEHICLES.some((asset) => asset.url === url);
+const PLAYER_BATCH = 4;
 
 // Decode compressed bodies off the game thread, only once a player requests one.
 let triedWorker = false;
@@ -171,41 +172,56 @@ function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { s
   }, [source, model, bodyKit, patrol]);
   const cursor = useRef(-1);
   const onDemand = onDemandAsset(url);
-  const programs = useRef<{ isReady(): boolean }[]>([]);
-  const maps = useRef<ReturnType<typeof uploadLargeMaps> | null>(null);
+  const parallel = onDemand && FAST_TABLET && gl.extensions.has("KHR_parallel_shader_compile");
+  // Without parallel compilation the first draw of each new material blocks the frame.
+  const batch = !onDemand ? 8 : FAST_TABLET && !parallel ? 2 : PLAYER_BATCH;
+  const preparation = useRef<Generator<void, void> | null>(null);
   useEffect(() => {
     // Only the common traffic bodies need to be prepared again under Bromo's lights.
     warmCopies.set(url, {
       dispose: car.dispose,
       ...(LOBBY_VEHICLES.some((a) => a.url === url) && { traffic: car.root }),
     });
-    // Let the driver compile in parallel before the first draw can block on a cold shader.
-    // Without this extension, keep compiling summoned models in small upload batches.
-    const parallel = FAST_TABLET && gl.extensions.has("KHR_parallel_shader_compile");
-    const materials = !onDemand || parallel ? gl.compile(car.root, camera, scene) : [];
-    programs.current = [];
-    for (const material of materials) {
-      const { currentProgram } = gl.properties.get(material) as {
-        currentProgram?: { isReady(): boolean };
-      };
-      if (currentProgram) programs.current.push(currentProgram);
+    const programs = new Set<{ isReady(): boolean }>();
+    function compile(group: Group) {
+      for (const material of gl.compile(group, camera, scene)) {
+        const { currentProgram } = gl.properties.get(material) as {
+          currentProgram?: { isReady(): boolean };
+        };
+        if (currentProgram) programs.add(currentProgram);
+      }
     }
-    maps.current = uploadLargeMaps(gl, car.meshes);
+    if (!onDemand) compile(car.root);
+    function* prepareUpload() {
+      if (parallel) {
+        // Submitting all 74 GT-R materials at once can stall even a parallel compiler.
+        const unique = new Map(car.meshes.map((m) => [m.material, m]));
+        const batch = new Group();
+        for (const mesh of unique.values()) {
+          batch.add(new Mesh(mesh.geometry, mesh.material));
+          if (batch.children.length < PLAYER_BATCH) continue;
+          compile(batch);
+          batch.clear();
+          yield;
+        }
+        if (batch.children.length) compile(batch);
+      }
+      yield* uploadLargeMaps(gl, car.meshes);
+      for (const program of programs) while (!program.isReady()) yield;
+    }
+    preparation.current = prepareUpload();
     cursor.current = 0;
     return () => {
-      maps.current?.return();
+      preparation.current?.return();
       cursor.current = -1;
     };
-  }, [car, gl, camera, scene, url, onDemand]);
+  }, [car, gl, camera, scene, url, onDemand, parallel]);
   useFrame(() => {
     const start = cursor.current;
     if (start < 0) return;
     const background = useVehicleWarmup.getState().cached || useChannels.getState().playing;
-    if (background && !start) {
-      if (!maps.current?.next().done || programs.current.some((p) => !p.isReady())) return;
-    }
+    if (background && !start && !preparation.current?.next().done) return;
     // Hide the previous batch so the final frame never redraws the entire car.
-    const batch = onDemand ? 4 : 8;
     const end = background ? Math.min(start + batch, car.meshes.length) : car.meshes.length;
     for (let i = Math.max(0, start - batch); i < end; i++) car.meshes[i]!.visible = i >= start;
     cursor.current = end;
@@ -251,7 +267,9 @@ export function VehicleWarmup({ vehicles }: { vehicles: boolean }) {
       useVehicleWarmup.setState(useVehicleWarmup.getInitialState());
     };
   }, []);
-  if (!vehicles || cached === null || (!cached && !ready)) return null;
+  // Cached tablets can enter immediately, but compiling before the street lights mount
+  // prepares a different shader and stalls again when the delivery truck comes into view.
+  if (!vehicles || cached === null || (!ready && (!cached || FAST_TABLET))) return null;
   const lanes = cached ? 1 : LANES;
   return pending
     .slice(0, lanes)

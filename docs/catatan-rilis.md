@@ -149,11 +149,17 @@ Coba lewati SCBD dan Kuningan untuk melihat teras hijau, menara bertingkat dan l
 
 ### Performa tablet
 
+- Game-Fix: Memanggil dan mengendarai mobil di kota kini lebih ringan di tablet dengan Grafis Otomatis.
+- Game-Fix: Di tablet dengan target otomatis 60 FPS, perjalanan melewati Pasar dan Taman Kota kini lebih lancar.
 - Game-Fix: Grafis Otomatis di tablet layar besar kini lebih cepat menyesuaikan detail saat gerakan mulai tersendat.
 - Game-Fix: Saat berkendara di HP dan tablet, game memuat mobil pemain lain saat mereka mendekat agar perjalanan lebih lancar.
 - Game-Fix: Sentakan saat grafis menyesuaikan diri, rombongan mobil mendekat, atau tabrakan pertama terjadi kini berkurang.
 
 Biarkan Grafis dan FPS di Otomatis. Pada tablet yang mendukung target 60 FPS, game mulai dari grafis Sedang dan bisa menaikkan detail setelah permainan berjalan lancar.
+
+Game menyiapkan Pasar dan Taman Kota saat kamu masuk Jakarta. Kedua area tetap muncul saat kamu mendekat.
+
+Saat kamu memanggil mobil, game menyiapkan tampilannya sedikit demi sedikit. Bayangan mobil mengikuti bentuk luar bodi dan ban, sementara detail kabin dan velg tetap terlihat. Jika berkas kendaraan sudah tersimpan, kamu tetap bisa langsung masuk dan melewati truk pengiriman dengan lebih lancar.
 
 Detail kecil pada mobil pemain lain muncul saat jarak makin dekat. Mobil yang kamu kendarai atau tumpangi tetap dimuat lengkap.
 

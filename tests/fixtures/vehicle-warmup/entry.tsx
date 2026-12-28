@@ -16,8 +16,10 @@ import {
 import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
-import { LOW_QUALITY, outdoorViewDistance } from "@/game/engine/quality";
+import { FAST_TABLET, LOW_QUALITY, outdoorViewDistance, renderDpr } from "@/game/engine/quality";
+import { useMobility } from "@/game/mobility/store";
 import { useGame } from "@/state/game-store";
+import { useGameSettings } from "@/state/game-settings";
 import type { RideModel, RideVehicle } from "@/game/vehicles/model";
 import { R34_PARTS, STOCK_TUNING } from "@/game/vehicles/tuning";
 
@@ -36,7 +38,7 @@ function Probe() {
     qa.calls = gl.info.render.calls;
     qa.triangles = gl.info.render.triangles;
     qa.programs = gl.info.programs?.length;
-    if (city)
+    if (city && !FAST_TABLET)
       scene.traverse((o) => {
         const hidden =
           (qa.hide === "walkers" && o.name.startsWith("Passer:")) ||
@@ -47,6 +49,8 @@ function Probe() {
   return null;
 }
 qa.warm = useVehicleWarmup;
+qa.mobility = useMobility;
+qa.settings = useGameSettings;
 qa.ready = cityVehiclesWarm;
 qa.canEnter = canEnterVehicleScene;
 qa.urls = CITY_VEHICLES.map(({ url }) => url);
@@ -82,12 +86,12 @@ function Spawner() {
     <VehicleModel key={kind} kind={kind} color={vehicle.color} vehicle={vehicle} />
   );
 }
-const view = outdoorViewDistance(false, LOW_QUALITY);
+const view = outdoorViewDistance(false, LOW_QUALITY && !FAST_TABLET);
 const root = createRoot(document.getElementById("root")!);
 const canvas = (
   <Canvas
-    shadows={!LOW_QUALITY}
-    dpr={1}
+    shadows={!LOW_QUALITY || FAST_TABLET}
+    dpr={FAST_TABLET ? renderDpr("MEDIUM") : 1}
     camera={{ position: [6, 3, 8], fov: 58, near: 0.1, far: view.far }}
     onCreated={({ camera, gl, scene }) => {
       Object.assign(qa, { scene, gl, camera });
@@ -101,9 +105,9 @@ const canvas = (
   >
     <color attach="background" args={["#b9d8ef"]} />
     <fog attach="fog" args={["#b9d8ef", view.fogNear, view.fogFar]} />
-    <SceneEnvironment />
+    <SceneEnvironment stableLighting={FAST_TABLET} />
     <SkyEnvironment />
-    {!LOW_QUALITY && (
+    {(!LOW_QUALITY || FAST_TABLET) && (
       <Environment>
         <Lightformer intensity={1.6} position={[0, 12, 0]} scale={[24, 24, 1]} />
       </Environment>

@@ -14,8 +14,9 @@ import { sceneLighting } from "../../time/lighting";
 import { visualDefinition, type VehicleDefinition } from "../../vehicles/definitions";
 import { CabinSteering } from "./CabinSteering";
 import { clearCabinGlass } from "../../player/cabin-camera";
-import { LOW_QUALITY } from "../../engine/quality";
-import type { WheelSetup } from "./rims";
+import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
+import { useGameSettings } from "@/state/game-settings";
+import { isVehicleMesh, type WheelSetup } from "./rims";
 import { useVehicleAsset } from "./vehicle-memory";
 import { carPath, carDoors, makeCar, type Lamps, type GlbCarModel } from "./car";
 
@@ -110,6 +111,21 @@ export function GlbCar({
       paintFinish,
     ],
   );
+  const lightShadows = useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && !!animate;
+  useLayoutEffect(() => {
+    if (!lightShadows) return;
+    // The city sun needs the silhouette, not a second draw of the cabin and wheel hardware.
+    const skipped: Object3D[] = [];
+    car.root.traverse((part) => {
+      if (!part.castShadow || !isVehicleMesh(part) || Array.isArray(part.material)) return;
+      if (/^(paint|roof|trim|rubber|livery|cab)$/.test(part.material.name)) return;
+      part.castShadow = false;
+      skipped.push(part);
+    });
+    return () => {
+      for (const part of skipped) part.castShadow = true;
+    };
+  }, [car, lightShadows]);
   useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
   useLayoutEffect(() => {
     if (!distant || cabin) return;
