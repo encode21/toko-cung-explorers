@@ -2,7 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createArena } from "./arena.mjs";
 import { fighter, start, tick } from "./combat.mjs";
-import { DT, beginMove, motion, gunModes, goal, rayMap, wallNear } from "./arena-world.mjs";
+import {
+  DT,
+  beginMove,
+  motion,
+  bounds,
+  ground,
+  gunModes,
+  goal,
+  rayMap,
+  wallNear,
+} from "./arena-world.mjs";
 
 function setup(venue, n) {
   const arena = createArena((ws, msg) => (ws.data = structuredClone(msg.payload)));
@@ -147,13 +157,16 @@ for (const size of [1, 2, 3])
       const [p, q] = m.players;
       m.score[0] = goal[mode] - 1;
       if (mode === "capture") {
-        Object.assign(p, { x: 0, z: 1 });
-        Object.assign(q, { x: 0, z: -1 });
+        Object.assign(p, { x: 0, y: 0, z: 1 });
+        Object.assign(q, { x: 0, y: 0, z: -1 });
         steps(m, 30);
-        assert.equal(m.score[0], 99);
+        assert.equal(m.score[0], 99, "a contested zone does not move");
         q.z = -6;
-        steps(m, 31);
-      } else if (mode === "elimination") {
+        steps(m, 150);
+        assert.equal(m.score[0], 99, "no score before 100%");
+        assert.ok(m.points[1].fill > 80 && m.points[1].team === -1);
+        steps(m, 115);
+      } else if (mode === "elimination" || mode === "bomb") {
         for (const v of m.players) if (v.team === 1) v.hp = 0;
         steps(m, 2);
       } else {
@@ -319,7 +332,7 @@ test("both players receive the same final score after moving off the roof to cap
   join(1);
   send(0, "start");
   const m = room();
-  for (let i = 0; i < 3400 && m.phase === "play"; i++) {
+  for (let i = 0; i < 8600 && m.phase === "play"; i++) {
     const p = m.players[0];
     if (i % 2 === 0) {
       const x = p.z > 6 ? 3.7 : 0;
@@ -616,6 +629,7 @@ test("one player can fill a gun room with bots, and bots never own or keep a roo
     room().players.map((p) => p.team),
     [0, 1],
   );
+  send(0, "level", { level: 2 });
   send(0, "start");
   const m = room();
   for (let i = 0; i < 30 * 200 && m.phase === "play"; i++) arena.step();
@@ -721,4 +735,122 @@ test("only a fallen gunner can change weapon mid-match, and spawns with it", () 
   while (b.hp <= 0) arena.step();
   assert.equal(b.kit, 2);
   assert.equal(b.ammo[0], 6);
+});
+
+test("a zone turns neutral before it changes hands, and all three pay out together", () => {
+  const m = match("capture"),
+    [p, q] = m.players;
+  assert.deepEqual(
+    m.points.map((z) => z.id),
+    ["A", "B", "C"],
+  );
+  for (const z of m.points) Object.assign(z, { team: 1, fill: -100 });
+  Object.assign(p, { x: m.points[0].x, y: 0, z: 0 });
+  Object.assign(q, { x: 0, y: 0, z: -9 });
+  steps(m, 30);
+  assert.ok(Math.abs(m.score[1] - 1.2) < 0.01, "0.4 points a second for each zone");
+  steps(m, 155);
+  assert.equal(m.points[0].team, -1);
+  steps(m, 185);
+  assert.equal(m.points[0].team, 0);
+  p.z = 12;
+  m.points[0].fill = 50;
+  steps(m, 200);
+  assert.ok(m.points[0].fill > 99, "an empty zone settles back to its owner");
+});
+
+test("a grenade hurts the other team by distance, not through walls, and then cools down", () => {
+  const m = match("deathmatch", 2),
+    [p, near, mate, far] = m.players;
+  m.map.boxes = [];
+  const place = () => {
+    Object.assign(p, { x: 0, y: 0, z: 14, nadeCD: 0 });
+    for (const v of m.players) Object.assign(v, { hp: 100, immune: 0, wounds: [] });
+    Object.assign(near, { x: 0, y: 0, z: 1 });
+    Object.assign(mate, { x: 1, y: 0, z: 1 });
+    Object.assign(far, { x: 4, y: 0, z: 0 });
+  };
+  const blow = () => {
+    m.nades = [];
+    tick(m, input({ nade: true }));
+    assert.equal(m.nades.length, 1);
+    Object.assign(m.nades[0], { x: 0, y: 0.2, z: 0, vx: 0, vy: 0, vz: 0 });
+    tick(m, input({ nade: true }));
+    assert.equal(m.nades.length, 1, "one at a time");
+    steps(m, 60);
+    assert.equal(m.nades.length, 0);
+  };
+  place();
+  blow();
+  assert.ok(near.hp < 30 && far.hp > near.hp && far.hp < 100);
+  assert.equal(mate.hp, 100);
+  assert.equal(near.wounds[0].kit, 5);
+  place();
+  m.map.boxes = [{ x: 0, z: 0.55, w: 6, d: 0.2, h: 4 }];
+  blow();
+  assert.equal(near.hp, 100, "a wall shields");
+});
+
+test("the bomb is planted on a site, defused by hand or explodes, and the teams swap", () => {
+  const m = match("bomb"),
+    [p, q] = m.players;
+  const use = (id, more = {}) =>
+    new Map([[id, { press: {}, ticks: 999, x: 1, z: 0, yaw: 0, pitch: 0, use: true, ...more }]]);
+  assert.equal(m.attack, 0);
+  Object.assign(q, { x: 0, y: 0, z: -9 });
+  Object.assign(p, { x: 0, y: 0, z: 0 });
+  steps(m, 95, use("p0", { x: 0 }));
+  assert.equal(m.bomb, null, "only on a site");
+  const [a] = m.points;
+  Object.assign(p, { x: a.x, y: 0, z: a.z });
+  steps(m, 60, use("p0"));
+  steps(m, 2);
+  assert.equal(p.use, 0, "letting go starts over");
+  steps(m, 92, use("p0"));
+  assert.ok(m.bomb && Math.abs(m.bomb.x - a.x) < 0.01, "planting holds still");
+  Object.assign(q, { x: a.x + 1, y: 0, z: a.z });
+  steps(m, 152, use("p1"));
+  assert.deepEqual([m.score, m.why], [[0, 1], "Bom dijinakkan"]);
+  steps(m, 92);
+  assert.deepEqual([m.round, m.attack, m.bomb, m.score], [2, 1, null, [0, 1]]);
+  m.intro = 0;
+  m.bomb = { x: a.x, y: 0, z: a.z, ttl: 0.05 };
+  Object.assign(p, { x: a.x, y: 0, z: 3 });
+  Object.assign(q, { x: 0, y: 0, z: -9 });
+  steps(m, 3);
+  assert.deepEqual([m.score, m.why, p.hp, q.hp], [[0, 2], "Bom meledak", 0, 100]);
+  steps(m, 92);
+  m.intro = 0;
+  m.clock = 0.05;
+  steps(m, 3);
+  assert.deepEqual([m.winner, m.score, m.reason], [1, [0, 3], "Waktu habis"]);
+});
+
+test("only the host sets the bot level, in the lobby, and only to a real one", () => {
+  const { send, room } = setup("gun", 2);
+  send(0, "create", { mode: "bomb" });
+  send(1, "join", { id: room().id });
+  assert.equal(room().level, 0);
+  send(1, "level", { level: 2 });
+  for (const level of [9, "1", null]) send(0, "level", { level });
+  assert.equal(room().level, 0);
+  send(0, "level", { level: 2 });
+  assert.equal(room().level, 2);
+  send(0, "assign", { id: "p1", team: -1 });
+  send(0, "bot");
+  send(0, "start");
+  assert.equal(room().phase, "play");
+  send(0, "level", { level: 1 });
+  assert.equal(room().level, 2);
+});
+
+test("zones and bomb sites are in the open and equally far for both teams", () => {
+  for (const size of [1, 2, 3]) {
+    const map = bounds(true, size, 0);
+    for (const z of map.points) {
+      assert.equal(z.z, 0);
+      for (let a = 0; a < 6.3; a += 0.2)
+        assert.equal(ground({ x: z.x + Math.cos(a) * 3, y: 20, z: Math.sin(a) * 3 }, map), 0);
+    }
+  }
 });

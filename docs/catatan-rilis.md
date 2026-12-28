@@ -57,12 +57,18 @@ Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Laya
 - Game-New: Tembakan ke kepala di Markas Cawang memberi kerusakan lebih besar, kecuali dengan Shotgun.
 - Game-Fix: Di Markas Cawang, peluru menyebar saat menembak dari pinggul dan lebih akurat saat membidik.
 - Game-Fix: Tembakan di Markas Cawang kini punya kilatan, jejak, percikan, bekas peluru, dan penanda arah serangan.
+- Game-New: Pilih level bot Mudah, Normal, atau Sulit di ruang Markas Cawang. Bot kini mulai dari Mudah.
+- Game-New: Capture Point kini punya tiga titik, A, B, dan C, yang harus diisi sampai 100% sebelum memberi poin.
+- Game-New: Lempar granat di semua mode Markas Cawang.
+- Game-New: Mode Pasang Bom di Markas Cawang, tempat dua tim bergantian memasang dan menjinakkan bom.
 
 Datangi pintu arena dengan berjalan kaki di channel World. Pintu Markas Cawang ada di gerbang dalam, di ujung jalan markas. Di Cawang, pilih senjata utama dan pistol pendamping. Pembuat ruang mengatur tim 1 lawan 1 hingga 3 lawan 3 serta penonton sebelum pertandingan dikunci.
 
 Di dekat Parkir Kawah Bromo, masuk ke gua untuk bertarung dengan kamera orang ketiga. Semua pedang dan kedua jurusnya gratis. Lawan Genderuwo, Buto Ijo, dan Raksasa Kaldera sendiri atau bersama hingga tiga teman. Pemain yang menyusul mulai bertarung di tahap berikutnya.
 
 Di Cawang, tekan lompat saat meluncur untuk langsung melompat. Saat ditarik kait, tekan lompat untuk melepasnya dan terlempar ke depan. Dash di udara menahan jatuh dan membelokkan arahmu. Dorong gerak ke dinding untuk turun perlahan. Di Gua Kaldera, perhatikan lingkaran merah dan gunakan Hindar untuk keluar sebelum serangan monster mendarat. Buto Ijo dan Raksasa Kaldera juga bisa menyapu area di sekelilingnya. Penjaga yang tumbang menerima kerusakan lebih besar, jadi simpan tebasan kuat untuk saat itu.
+
+Di Capture Point, titik yang dimiliki lawan menjadi netral dulu sebelum bisa kamu rebut. Titik yang diperebutkan dua tim berhenti terisi. Granat dilempar dengan tombol G atau tombol bom di HP, dan dinding melindungi dari ledakannya. Di mode Pasang Bom, tahan X atau tombol di layar selama 3 detik untuk memasang dan 5 detik untuk menjinakkan. Bom meledak 30 detik setelah terpasang.
 
 Jika pemain PvP terputus, pertandingan menunggu hingga 30 detik. Pemain yang gagal kembali kalah dalam duel, sementara tim yang masih punya anggota melanjutkan laga.
 

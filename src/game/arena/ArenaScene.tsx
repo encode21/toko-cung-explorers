@@ -17,6 +17,7 @@ import {
   motion,
   rayMap,
   swords,
+  usable,
   wallNear,
   weapons,
 } from "../../../relay/arena-world.mjs";
@@ -27,6 +28,7 @@ import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
 import { sound } from "./sounds";
 import { Shots, type Eject } from "./Shots";
+import { Bomb, Grenade, Zone } from "./Objectives";
 import { useReplay, type Clip } from "./replay";
 
 function EffectView({
@@ -47,13 +49,15 @@ function EffectView({
   const p = m.players.find((p) => p.id === e.actor);
   const kit = p?.slot ? 4 : (p?.kit ?? 0);
   const own = e.actor === id;
+  const placed = e.kind === "boom" || e.kind === "blast";
   // Your own shot already sounded on the trigger. The relay only confirms the hit.
   const heard =
     own && e.kind === "hit" ? (e.head ? "head" : "mark") : own && e.kind === "shot" ? "" : e.kind;
   useEffect(() => {
     if (heard && !(heard === "damage" && m.gun) && !(replay && heard === "out")) {
-      const at = p ? offsetFrom(camera, p) : undefined;
-      sound(heard, kit, own, at);
+      const at = placed || p ? offsetFrom(camera, placed ? e : p!) : undefined;
+      // Everyone hears what happens to a zone or the bomb.
+      sound(heard, kit, own || ["taken", "planted", "defused"].includes(heard), at);
     }
     if (heard !== "damage" || !own || m.gun) return;
     impact.until = performance.now() + (e.big ? 95 : 45);
@@ -78,7 +82,7 @@ function EffectView({
       </Billboard>
     );
   }
-  if (e.ends) return null;
+  if (e.ends || placed || e.kind === "throw") return null;
   if (["hook", "bolt"].includes(e.kind) && p) {
     // Seen from behind the gun, begin past the muzzle.
     const view = m.gun && e.actor === eyes;
@@ -268,6 +272,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     }
     const yaw = self ? controls.yaw : eyes.current.yaw,
       pitch = self ? controls.pitch : m.gun ? eyes.current.pitch : -0.155;
+    // Planting and defusing hold you still, on the relay too.
+    const busy = self && controls.use && !!usable(m, sim ?? p);
     if (
       sim &&
       self &&
@@ -281,8 +287,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       age.current += dt;
       sim.yaw = yaw;
       if (movement.seq > p.ack && movement.until > performance.now())
-        beginMove(sim, controls, movement.press, m.map, m.gun);
-      motion(sim, controls, m.map, m.gun, Math.min(dt, 0.05));
+        beginMove(sim, controls, busy ? {} : movement.press, m.map, m.gun);
+      motion(sim, busy ? { x: 0, z: 0 } : controls, m.map, m.gun, Math.min(dt, 0.05));
     }
     const tapped = movement.press["fire"];
     movement.press = {};
@@ -297,7 +303,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const now = performance.now();
       const ready = p.hp > 0 && p.ammo[p.slot]! > 0 && p.reload <= 0 && !m.pause && m.intro <= 0;
       const shot = self
-        ? ready && m.breakTime <= 0 && (controls.fire || tapped) && now >= rig.shot
+        ? ready && !busy && m.breakTime <= 0 && (controls.fire || tapped) && now >= rig.shot
         : p.swing > rig.swing;
       rig.swing = p.swing;
       if (shot) {
@@ -500,12 +506,13 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       {m.bots.map((b) => (
         <Guardian key={b.id} p={b} locked={b.id === target?.id} />
       ))}
-      {m.mode === "capture" && (
-        <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
-          <ringGeometry args={[3.57, 3.8, 48]} />
-          <meshBasicMaterial color={["#35caff", "#ff614e"][m.zone] ?? "#fff190"} />
-        </mesh>
-      )}
+      {m.points.map((z) => (
+        <Zone key={z.id} z={z} />
+      ))}
+      {m.nades.map((n) => (
+        <Grenade key={n.id} n={n} />
+      ))}
+      {m.bomb && <Bomb bomb={m.bomb} />}
       {m.zones.map((z, i) => (
         <mesh key={i} position={[z.x, 0.13, z.z]} rotation-x={-Math.PI / 2}>
           <circleGeometry args={[1.5, 16]} />
@@ -568,7 +575,7 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
             key="live"
             m={m}
             id={id}
-            view={fallen && m.mode === "elimination" ? id : undefined}
+            view={fallen && (m.mode === "elimination" || m.mode === "bomb") ? id : undefined}
           />
         ))}
     </>

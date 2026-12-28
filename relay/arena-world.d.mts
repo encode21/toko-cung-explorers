@@ -16,6 +16,14 @@ export function spreadOf(
   bloom: number,
   aim: boolean,
 ): number;
+export const grenade: { fuse: number; radius: number; damage: number; cooldown: number };
+export const botLevels: string[];
+export const ZONE: number;
+export const bombTimes: { round: number; plant: number; defuse: number; fuse: number };
+export function usable(
+  m: { mode: string; attack: number; bomb: Point | null; points: { x: number; z: number }[] },
+  p: Point & { hp: number; team: number },
+): "plant" | "defuse" | null;
 export const swords: { name: string; color: string; skills: string[]; detail: string }[];
 export const modes: Record<string, string>,
   goal: Record<string, number>,
@@ -26,6 +34,7 @@ export type ArenaMap = {
   wall: number;
   depth: number;
   boxes: { x: number; z: number; w: number; d: number; h: number; kind: string }[];
+  points: { id: string; x: number; z: number }[];
 };
 export function bounds(gun: boolean, size: number, stage: number): ArenaMap;
 export type Point = { x: number; y: number; z: number };

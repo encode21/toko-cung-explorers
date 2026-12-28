@@ -11,6 +11,10 @@ import {
   weapons,
   spreadOf,
   clamp,
+  grenade,
+  bombTimes,
+  usable,
+  ZONE,
 } from "./arena-world.mjs";
 
 // Tap to chain the first three. Hold and release for a charged blow.
@@ -79,6 +83,8 @@ function spawn(m, p) {
     charge: 0,
     focus: 0,
     bloom: 0,
+    nadeCD: 2,
+    use: 0,
     killer: "",
     wounds: [],
   });
@@ -89,8 +95,21 @@ function emit(m, kind, p, x = p.x, y = p.y, z = p.z) {
 function round(m) {
   m.round++;
   m.roundTick = 0;
-  m.zone = -1;
   m.map = bounds(m.gun, m.size, m.stage);
+  m.nades = [];
+  m.bomb = null;
+  // Teams take turns to attack.
+  m.attack = (m.round + 1) % 2;
+  m.clock = bombTimes.round;
+  m.why = "";
+  const [a, , c] = m.map.points;
+  // fill runs from -100 (red) to 100 (blue). team is the owner.
+  m.points =
+    m.mode === "capture"
+      ? m.map.points.map((p) => ({ ...p, team: -1, fill: 0, on: [0, 0] }))
+      : m.mode === "bomb"
+        ? [a, { ...c, id: "B" }]
+        : [];
   m.bots = [];
   m.effects = [];
   m.zones = [];
@@ -168,8 +187,13 @@ export function finish(m, winner, reason = "") {
   m.reason = reason;
   m.pause = 0;
 }
-function point(m, team) {
-  if (++m.score[team] >= goal[m.mode]) finish(m, team);
+function point(m, team, why) {
+  if (++m.score[team] >= goal[m.mode]) finish(m, team, why);
+}
+function endRound(m, team, why = "") {
+  point(m, team, why);
+  m.why = why;
+  if (m.phase !== "done") m.breakTime = 3;
 }
 // Fill a guardian's balance gauge. A full gauge drops it and opens it to extra damage.
 function unbalance(m, b, amount) {
@@ -180,7 +204,7 @@ function unbalance(m, b, amount) {
   b.wind = b.swing = b.speed = b.vx = b.vz = 0;
   emit(m, "stagger", b);
 }
-function hurt(m, p, a, amount, weight = 1, head = false) {
+function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.kit) {
   if (!a || a.hp <= 0 || a.immune > 0 || a.offline) return 0;
   if (a.dash > 0) {
     // Slipping a real blow at the last moment opens a counter. Hazards do not count.
@@ -217,7 +241,6 @@ function hurt(m, p, a, amount, weight = 1, head = false) {
   }
   if (m.gun && damage) {
     // What the fallen player reads next to the replay.
-    const kit = p.slot ? 4 : p.kit;
     let wound = a.wounds.find((w) => w.by === p.id && w.kit === kit);
     if (!wound) a.wounds.push((wound = { by: p.id, kit, hits: 0, heads: 0, amount: 0, far: 0 }));
     wound.hits++;
@@ -239,6 +262,130 @@ function hurt(m, p, a, amount, weight = 1, head = false) {
       a.respawn = m.gun && !a.bot ? 5 : 2.5;
   }
   return damage;
+}
+function toss(m, p) {
+  p.nadeCD = grenade.cooldown;
+  p.immune = 0;
+  const d = dirOf({ yaw: p.yaw, pitch: Math.min(1.4, p.pitch + 0.12) }),
+    from = eye(p);
+  m.nades.push({
+    id: ++m.serial,
+    by: p.id,
+    team: p.team,
+    ...from,
+    vx: d.x * 19 + p.vx * 0.4,
+    vy: d.y * 19,
+    vz: d.z * 19 + p.vz * 0.4,
+    ttl: grenade.fuse,
+    radius: 0.14,
+  });
+  emit(m, "throw", p);
+}
+function burst(m, n) {
+  m.effects.push({ id: ++m.serial, kind: "boom", actor: n.by, x: n.x, y: n.y, z: n.z, age: 0 });
+  const p = m.players.find((v) => v.id === n.by);
+  if (!p) return;
+  const o = { x: n.x, y: n.y + 0.25, z: n.z };
+  for (const t of m.players) {
+    if (t.team !== 1 - n.team || t.waiting || t.hp <= 0) continue;
+    const d = Math.max(0.01, Math.hypot(t.x - o.x, t.y + 0.92 - o.y, t.z - o.z));
+    if (d > grenade.radius) continue;
+    const dir = { x: (t.x - o.x) / d, y: (t.y + 0.92 - o.y) / d, z: (t.z - o.z) / d };
+    if (rayMap(m.map, o, dir) < d) continue;
+    const power = grenade.damage * (1 - 0.8 * clamp((d - 1.3) / (grenade.radius - 1.3), 0, 1));
+    hurt(m, p, t, Math.round(power), 1.2, false, 5);
+    if (m.phase === "done") return;
+  }
+}
+function fly(m) {
+  for (const n of m.nades) {
+    n.ttl -= DT;
+    n.vy -= 18 * DT;
+    const { x, z } = n;
+    moveBody(n, m.map, n.vx * DT, n.vz * DT);
+    if (n.x === x) n.vx *= -0.45;
+    if (n.z === z) n.vz *= -0.45;
+    n.y += n.vy * DT;
+    let floor = 0;
+    for (const b of m.map.boxes)
+      if (Math.abs(n.x - b.x) < b.w / 2 + 0.13 && Math.abs(n.z - b.z) < b.d / 2 + 0.13)
+        floor = Math.max(floor, b.h);
+    if (n.y < floor + 0.12) {
+      n.y = floor + 0.12;
+      n.vy = Math.abs(n.vy) > 2 ? Math.abs(n.vy) * 0.38 : 0;
+      n.vx *= 0.72;
+      n.vz *= 0.72;
+    }
+  }
+  const spent = m.nades.filter((n) => n.ttl <= 0);
+  m.nades = m.nades.filter((n) => n.ttl > 0);
+  for (const n of spent) if (m.phase !== "done") burst(m, n);
+}
+/** Three zones. Standing alone in one fills it, passing through neutral if the other team owns it. */
+function capture(m, alive) {
+  for (const z of m.points) {
+    const inside = alive.filter((p) => p.y < 1 && distance(z, p) <= ZONE);
+    z.on = [0, 1].map((t) => inside.filter((p) => p.team === t).length);
+    const lone = z.on[0] && z.on[1] ? 0 : z.on[0] - z.on[1];
+    if (lone) {
+      const pace = (100 / 6) * (1 + 0.5 * (Math.abs(lone) - 1));
+      z.fill = clamp(z.fill + Math.sign(lone) * pace * DT, -100, 100);
+    } else if (!z.on[0]) {
+      // Left alone, it settles back to its owner or to neutral.
+      const home = [100, -100][z.team] ?? 0;
+      z.fill += clamp(home - z.fill, -8 * DT, 8 * DT);
+    }
+    const before = z.team;
+    if (z.fill >= 99.999) z.team = 0;
+    else if (z.fill <= -99.999) z.team = 1;
+    else if ((z.team === 0 && z.fill <= 0) || (z.team === 1 && z.fill >= 0)) z.team = -1;
+    if (z.team !== before && z.team >= 0)
+      emit(m, "taken", inside.find((p) => p.team === z.team) ?? { id: "" }, z.x, 0.1, z.z);
+    if (z.team >= 0) m.score[z.team] = Math.min(100, m.score[z.team] + 0.4 * DT);
+  }
+  const top = m.score[0] >= m.score[1] ? 0 : 1;
+  if (m.score[top] >= 100) finish(m, top);
+}
+/** Returns true while the fighter is busy with the bomb: no moving, no shooting. */
+function handle(m, p, i) {
+  const job = i.use ? usable(m, p) : null;
+  if (!job) {
+    p.use = 0;
+    return false;
+  }
+  p.use += DT;
+  p.immune = 0;
+  if (p.use < bombTimes[job]) return true;
+  p.use = 0;
+  if (job === "plant") {
+    m.bomb = { x: p.x, y: 0, z: p.z, ttl: bombTimes.fuse };
+    emit(m, "planted", p);
+  } else {
+    emit(m, "defused", p);
+    endRound(m, p.team, "Bom dijinakkan");
+  }
+  return true;
+}
+function bombRound(m, alive) {
+  const { attack } = m,
+    left = (t) => alive.some((p) => p.team === t);
+  if (m.bomb) {
+    m.bomb.ttl -= DT;
+    if (m.bomb.ttl <= 0) {
+      const { x, z } = m.bomb;
+      m.effects.push({ id: ++m.serial, kind: "blast", actor: "", x, y: 0.3, z, age: 0 });
+      for (const p of alive)
+        if (Math.hypot(p.x - x, p.y, p.z - z) < 9) {
+          p.hp = p.speed = 0;
+          emit(m, "out", p);
+        }
+      m.bomb = null;
+      return endRound(m, attack, "Bom meledak");
+    }
+  } else m.clock -= DT;
+  if (!left(1 - attack)) endRound(m, attack, "Tim bertahan tumbang");
+  else if (!m.bomb && !left(attack)) endRound(m, 1 - attack, "Tim penyerang tumbang");
+  else if (!m.bomb && m.clock <= 0) endRound(m, 1 - attack, "Waktu habis");
 }
 const dirOf = (p) => ({
   x: Math.sin(p.yaw) * Math.cos(p.pitch),
@@ -600,11 +747,12 @@ export function tick(m, inputs) {
       "comboT",
       "queued",
       "focus",
+      "nadeCD",
     ])
       p[k] = Math.max(0, p[k] - DT);
     const i = inputs.get(p.id);
     const active = i && i.ticks-- > 0;
-    const cmd = active ? i : { x: 0, z: 0 },
+    let cmd = active ? i : { x: 0, z: 0 },
       press = active ? i.press : {};
     if (active) {
       p.ack = i.seq;
@@ -612,6 +760,13 @@ export function tick(m, inputs) {
       p.pitch = i.pitch;
       i.press = {};
     } else if (i) inputs.delete(p.id);
+    if (m.mode === "bomb" && handle(m, p, cmd)) {
+      cmd = { x: 0, z: 0 };
+      press = {};
+    }
+    if (m.phase === "done") return;
+    if (m.breakTime > 0) break;
+    if (m.gun && press.nade && p.nadeCD <= 0) toss(m, p);
     beginMove(p, cmd, press, m.map, m.gun);
     if (m.gun) gun(m, p, cmd, press);
     else blade(m, p, cmd, press);
@@ -619,17 +774,15 @@ export function tick(m, inputs) {
     motion(p, cmd, m.map, m.gun, DT);
     if (p.trail > 0 && m.roundTick % 6 === 0) m.zones.push({ x: p.x, z: p.z, owner: p.id, ttl: 2 });
   }
+  if (m.breakTime > 0) return;
   m.roundTick = (m.roundTick || 0) + 1;
+  fly(m);
+  if (m.phase === "done") return;
   const alive = m.players.filter((p) => p.team >= 0 && !p.waiting && p.hp > 0 && !p.offline);
   if (m.mode === "capture") {
-    const teams = new Set(
-      alive.filter((p) => Math.hypot(p.x, p.z) <= 3.8 && p.y < 1).map((p) => p.team),
-    );
-    m.zone = teams.size === 1 ? [...teams][0] : -1;
-    if (m.zone >= 0) {
-      m.score[m.zone] = Math.min(100, m.score[m.zone] + DT);
-      if (m.score[m.zone] >= 100) finish(m, m.zone);
-    }
+    capture(m, alive);
+  } else if (m.mode === "bomb") {
+    bombRound(m, alive);
   } else if (m.mode === "hunt") {
     for (const b of m.bots) monster(m, b, alive);
     if (m.stage === 1 && m.roundTick % 30 === 0)
@@ -643,8 +796,8 @@ export function tick(m, inputs) {
   } else if (m.mode !== "duel" && m.mode !== "deathmatch") {
     const team = alive[0]?.team;
     if (alive.every((p) => p.team === team)) {
-      if (team != null) point(m, team);
-      if (m.phase !== "done") m.breakTime = 3;
+      if (team != null) endRound(m, team);
+      else m.breakTime = 3;
     }
   }
   if (m.roundTick % 12 === 0)

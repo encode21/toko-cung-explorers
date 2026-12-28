@@ -3,7 +3,19 @@ import { DT, gunModes, duelModes, clamp } from "./arena-world.mjs";
 import { fighter, start, finish, tick, retry } from "./combat.mjs";
 import { newBrain, think } from "./bots.mjs";
 
-const actions = ["fire", "jump", "slide", "dash", "hook", "swap", "reload", "one", "two", "parry"];
+const actions = [
+  "fire",
+  "jump",
+  "slide",
+  "dash",
+  "hook",
+  "swap",
+  "reload",
+  "one",
+  "two",
+  "parry",
+  "nade",
+];
 const number = (v, limit) => (Number.isFinite(v) ? clamp(v, -limit, limit) : 0);
 function allowed(r, a) {
   const m = r.match;
@@ -180,6 +192,7 @@ export function createArena(send) {
         jump: d.jump === true,
         fire: d.fire === true,
         aim: d.aim === true,
+        use: d.use === true,
       });
       return;
     }
@@ -219,6 +232,8 @@ export function createArena(send) {
           host: a.id,
           players: [],
           game: 0,
+          // Bots start easy. The host can raise it.
+          level: 0,
         },
         invites: new Set(),
         inputs: new Map(),
@@ -251,7 +266,15 @@ export function createArena(send) {
         bot: true,
         ready: true,
       });
-    } else if (host && d.action === "unbot" && m.phase === "lobby")
+    } else if (
+      host &&
+      d.action === "level" &&
+      m.gun &&
+      m.phase === "lobby" &&
+      [0, 1, 2].includes(d.level)
+    )
+      m.level = d.level;
+    else if (host && d.action === "unbot" && m.phase === "lobby")
       m.players = m.players.filter((v) => !v.bot || v.id !== d.id);
     else if (host && d.action === "invite" && m.access === "friends" && g.members.has(d.id))
       r.invites.add(d.id);

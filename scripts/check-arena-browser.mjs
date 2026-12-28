@@ -210,6 +210,10 @@ try {
   await click(a, "Buat ruang");
   await b.getByText(/Pemain p1 · Capture Point/).click();
   await click(b, "Siap");
+  await click(a, "Sulit");
+  await b.waitForFunction(() => window.arena.getState().data.room.level === 2);
+  await shot(a, "gun-room");
+  await shot(b, "gun-room-phone");
   await click(a, "Mulai");
   await a.waitForSelector(".battle-cross");
   await b.waitForSelector(".battle-pad .is-fire");
@@ -251,6 +255,46 @@ try {
   await a.waitForFunction(() => window.arena.getState().data.room.pause > 0);
   await a.getByLabel("Menu arena").click();
   await click(a, "Keluar pertandingan");
+  await a.getByText("Buat ruang", { exact: true }).waitFor();
+  // Freeze the three zones, a grenade and a planted bomb to inspect them on a computer and a phone.
+  const c = await open("p1", "gun", true);
+  for (const mode of ["capture", "bomb"]) {
+    const g = {
+      id: mode,
+      game: 1,
+      level: 0,
+      mode,
+      host: "p1",
+      gun: true,
+      access: "solo",
+      players: [fighter("p1", "Pemain", 0, 0), fighter("p2", "Lawan", 1, 1)],
+    };
+    start(g);
+    g.intro = 0;
+    const [zone, middle] = g.points;
+    Object.assign(g.players[0], { x: zone.x, y: 0, z: 10, yaw: 0.6, pitch: 0, nadeCD: 4 });
+    if (mode === "capture") {
+      Object.assign(zone, { team: 0, fill: 100 });
+      Object.assign(middle, { fill: -64, on: [0, 1] });
+      Object.assign(g.players[1], { x: 0, y: 0, z: 0 });
+      g.nades = [{ id: 1, x: zone.x + 1, y: 1.2, z: 1, vx: 0, vy: 0, vz: 0 }];
+      g.effects = [{ id: 9, kind: "boom", actor: "p2", x: zone.x + 2, y: 0.2, z: -4, age: 0 }];
+    } else {
+      Object.assign(g.players[0], { team: 1, z: 1.5, use: 2 });
+      g.bomb = { x: zone.x, y: 0, z: zone.z, ttl: 17 };
+    }
+    for (const [page, label] of [
+      [a, mode],
+      [c, mode + "-phone"],
+    ]) {
+      await page.evaluate((room) => window.arena.setState({ data: { room } }), g);
+      await page.waitForSelector(mode === "capture" ? ".battle-zones" : ".battle-use");
+      await shot(page, label);
+    }
+    await checkPad(c);
+  }
+  await c.close();
+  await a.evaluate(() => window.arena.setState({ data: { room: null, rooms: [] } }));
   await click(a, "World");
   await a.waitForSelector(".battle", { state: "detached" });
   assert.deepEqual(errors, []);

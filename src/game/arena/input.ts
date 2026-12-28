@@ -8,6 +8,7 @@ const empty = () => ({
   jump: false,
   fire: false,
   aim: false,
+  use: false,
   press: {} as Record<string, boolean>,
 });
 export const controls = { yaw: 0, pitch: 0, ...empty() };
@@ -28,7 +29,8 @@ export function action(key: string, down: boolean) {
     useArena.setState((s) => ({ locked: !s.locked }));
     return;
   }
-  if (key === "jump" || key === "fire" || key === "run" || key === "aim") controls[key] = down;
+  if (key === "jump" || key === "fire" || key === "run" || key === "aim" || key === "use")
+    controls[key] = down;
   if (down) {
     controls.press[key] = true;
     if (key === "fire") movement.press["fire"] = true;
@@ -62,6 +64,8 @@ export function bindCombat(
         KeyE: "hook",
         KeyR: "reload",
         KeyF: "swap",
+        KeyG: "nade",
+        KeyX: "use",
       }
     : { Space: "dash", KeyQ: "one", KeyE: "two", KeyF: "lock", ShiftLeft: "run", KeyR: "parry" };
   const key = (e: KeyboardEvent) => {

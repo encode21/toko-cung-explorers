@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   ArrowLeft,
+  Bomb,
   Check,
   Crosshair,
   Eye,
@@ -36,6 +37,9 @@ import {
   swords,
   weapons,
   gunModes,
+  botLevels,
+  bombTimes,
+  usable,
   duelModes,
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
@@ -43,9 +47,11 @@ import { Ability, MiniRadar, Vitals, RifleIcon } from "./CombatIcons";
 import "./arena.css";
 
 const details: Record<string, string> = {
-  capture: "Kuasai lingkaran tengah tanpa lawan. Tim pertama dengan 100 poin menang.",
+  capture:
+    "Rebut titik A, B, dan C. Isi sampai 100%, lalu titik itu memberi poin selama tim kamu memegangnya. 100 poin menang.",
   deathmatch: "Tim pertama dengan 20 eliminasi menang. Pemain yang tumbang hidup kembali.",
   elimination: "Satu nyawa per ronde. Menangkan tiga ronde untuk meraih kemenangan.",
+  bomb: "Penyerang memasang bom di A atau B, penjaga menjinakkannya. Peran bertukar tiap ronde. Menangkan tiga ronde.",
   best: "Menangkan dua ronde. HP dan jurus pulih setiap ronde.",
   life: "Duel satu lawan satu. Sekali tumbang, duel selesai.",
   duel: "Raih lima eliminasi untuk menang. Kamu bisa hidup kembali.",
@@ -148,7 +154,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
             <div className="battle-options">
               <p>
                 {gun
-                  ? "WASD bergerak · Shift lari · Spasi lompat / jet, pantul di dinding, lepas kait · C slide · Q dash · E kait · F ganti · R isi ulang · Klik kanan bidik"
+                  ? "WASD bergerak · Shift lari · Spasi lompat / jet, pantul di dinding, lepas kait · C slide · Q dash · E kait · F ganti · R isi ulang · G granat · Tahan X pasang / jinakkan bom · Klik kanan bidik"
                   : "WASD bergerak · Klik untuk kombo, tahan lalu lepas untuk tebasan kuat · R tangkis · F kunci · Spasi hindar · Q " +
                     swords[p?.kit ?? 0]!.skills[0] +
                     " · E " +
@@ -319,6 +325,19 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                   )}
                   {room && gun && !done && (
                     <>
+                      <strong>Level bot</strong>
+                      <div className="battle-choices">
+                        {botLevels.map((v, i) => (
+                          <Button
+                            key={v}
+                            aria-pressed={i === room.level}
+                            disabled={!host}
+                            onClick={() => send("level", { level: i })}
+                          >
+                            {v}
+                          </Button>
+                        ))}
+                      </div>
                       {host && room.players.filter((v) => v.team >= 0).length < 6 && (
                         <Button onClick={() => send("bot")}>Tambah bot</Button>
                       )}
@@ -516,15 +535,17 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
                 </>
               )}
             </strong>
-            <span>
-              {hunt
-                ? "Penjaga tersisa " + m.bots.filter((b) => b.hp > 0).length
-                : m.mode === "capture"
-                  ? m.zone >= 0
-                    ? "Zona " + team(m.zone)
-                    : "Rebut zona tengah"
-                  : "Ronde " + m.round}
-            </span>
+            {m.mode === "capture" ? (
+              <Zones m={m} />
+            ) : (
+              <span className={m.bomb ? "battle-armed" : ""}>
+                {hunt
+                  ? "Penjaga tersisa " + m.bots.filter((b) => b.hp > 0).length
+                  : m.mode === "bomb"
+                    ? bombStatus(m, p)
+                    : "Ronde " + m.round}
+              </span>
+            )}
           </>
         )}
       </div>
@@ -532,6 +553,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
         <div className="battle-notice">Menunggu koneksi · {m.pause} dtk</div>
       ) : m.breakTime > 0 ? (
         <div className="battle-notice">
+          {m.why && m.why + " · "}
           {hunt ? "Tahap berikutnya" : "Ronde berikutnya"} · {Math.ceil(m.breakTime)}
         </div>
       ) : m.intro > 0 ? (
@@ -575,6 +597,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
       ) : (
         <>
           {p.flash > 0 && <div className="battle-hit" />}
+          {enabled && m.intro <= 0 && <UseBomb m={m} p={p} mobile={mobile} />}
           {gun && !fallen && <HitFrom m={m} id={p.id} />}
           {gun && !fallen && (
             <div
@@ -635,6 +658,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
               <>
                 {touch("swap", "Ganti")}
                 {touch("reload", "Isi")}
+                {touch("nade", "Granat", p.nadeCD)}
                 {touch("aim", "Bidik")}
                 {touch("hook", "Kait", p.hookCD)}
                 {touch("slide", "Slide", p.moveCD)}
@@ -654,6 +678,70 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
         </>
       )}
     </>
+  );
+}
+const time = (s: number) => {
+  const n = Math.max(0, Math.ceil(s));
+  return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+};
+function bombStatus(m: Match, p: Fighter) {
+  const attacks = p.team === m.attack;
+  if (m.bomb)
+    return (
+      (p.team < 0 ? "Bom aktif" : attacks ? "Jaga bom" : "Jinakkan bom") + " · " + time(m.bomb.ttl)
+    );
+  const job =
+    p.team < 0 ? team(m.attack) + " menyerang" : attacks ? "Pasang bom di A / B" : "Jaga A dan B";
+  return job + " · " + time(m.clock);
+}
+/** The three zones with how far each is taken. */
+function Zones({ m }: { m: Match }) {
+  return (
+    <div className="battle-zones">
+      {m.points.map((z) => {
+        const fill = Math.round(z.fill ?? 0);
+        const fight = !!z.on?.[0] && !!z.on[1];
+        return (
+          <div
+            key={z.id}
+            className={"team" + (z.team ?? -1) + (fight ? " fight" : "")}
+            aria-label={"Titik " + z.id + " " + Math.abs(fill) + "%"}
+            style={
+              {
+                "--fill": Math.abs(fill) + "%",
+                "--by": fill >= 0 ? "#35caff" : "#ff614e",
+              } as CSSProperties
+            }
+          >
+            <b>{z.id}</b>
+            <small>{Math.abs(fill)}%</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+/** Hold to plant or defuse. On touch this is the button itself. */
+function UseBomb({ m, p, mobile }: { m: Match; p: Fighter; mobile: boolean }) {
+  const job = usable(m, p);
+  useEffect(() => {
+    if (job) return () => void action("use", false);
+    return undefined;
+  }, [job]);
+  if (!job) return null;
+  const label = job === "plant" ? "pasang bom" : "jinakkan bom";
+  return (
+    <Button
+      className="battle-use"
+      style={{ "--fill": (p.use / bombTimes[job]) * 100 + "%" } as CSSProperties}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        action("use", true);
+      }}
+      onLostPointerCapture={() => action("use", false)}
+    >
+      <Bomb size={18} /> {mobile ? "Tahan untuk " + label : "Tahan X · " + label}
+    </Button>
   );
 }
 /** Pick the weapon for the next life. The mouse is captured, so the number keys work too. */
@@ -727,8 +815,8 @@ function Wounds({ m, p, skip }: { m: Match; p: Fighter; skip: (() => void) | und
           <span>
             {name(w.by)}
             <small>
-              {weapons[w.kit]!.name} · {w.hits}× kena{w.heads > 0 && " · " + w.heads + " headshot"}{" "}
-              · {w.far} m
+              {weapons[w.kit]?.name ?? "Granat"} · {w.hits}× kena
+              {w.heads > 0 && " · " + w.heads + " headshot"} · {w.far} m
             </small>
           </span>
           <b>-{w.amount}</b>

@@ -747,6 +747,70 @@
   transform: scale(0.89);
   filter: brightness(1.48);
 }
+.battle-gun .mobile .is-nade {
+  bottom: -60px;
+  right: calc(268px + 0.1 * var(--unit));
+  width: 46px;
+  height: 46px;
+}
+.battle-zones {
+  display: flex;
+  gap: 5px;
+}
+.battle-zones > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  min-width: 58px;
+  padding: 1px 6px;
+  border: 2px solid #ffe28a;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--by) 62%, transparent) var(--fill),
+    #0c1520b0 0
+  );
+}
+.battle-zones .team0 {
+  border-color: #35caff;
+}
+.battle-zones .team1 {
+  border-color: #ff614e;
+}
+.battle-zones .fight {
+  border-style: dashed;
+}
+.battle-zones b,
+.battle-zones b:last-child {
+  color: white;
+  font-size: 13px;
+}
+.battle-zones small {
+  color: white;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.battle-score span.battle-armed {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: #c92a1c;
+  color: white;
+}
+.battle.game-ui button.battle-use {
+  position: absolute;
+  left: 50%;
+  bottom: 27%;
+  transform: translateX(-50%);
+  min-height: 48px;
+  padding-inline: 18px;
+  gap: 8px;
+  color: white;
+  border: 2px solid #ffffffb8;
+  border-radius: 6px;
+  touch-action: none;
+  background: linear-gradient(90deg, #e2562b var(--fill), #0c1520d9 0);
+}
 @media (max-height: 520px), (max-width: 900px) {
   .battle-panel header {
     padding: 5px 12px;

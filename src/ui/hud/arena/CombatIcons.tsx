@@ -2,6 +2,7 @@ import { type CSSProperties, type PointerEvent } from "react";
 import {
   Anchor,
   ArrowLeftRight,
+  Bomb,
   ChevronsRight,
   ChevronsUp,
   Crosshair,
@@ -27,7 +28,7 @@ import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { action, controls, look } from "@/game/arena/input";
 import type { Fighter, Match } from "@/game/arena/store";
-import { weapons } from "../../../../relay/arena-world.mjs";
+import { grenade, weapons, ZONE } from "../../../../relay/arena-world.mjs";
 
 const elements = [
   [Flame, Waves],
@@ -44,6 +45,7 @@ const keys: Record<string, string> = {
   reload: "R",
   aim: "M2",
   swap: "F",
+  nade: "G",
   one: "Q",
   two: "E",
   lock: "F",
@@ -58,6 +60,7 @@ const icons: Record<string, typeof Shield> = {
   reload: RotateCw,
   aim: Focus,
   swap: ArrowLeftRight,
+  nade: Bomb,
   parry: Shield,
   lock: LockKeyhole,
 };
@@ -85,7 +88,17 @@ export function Ability({
         ? elements[kit]![name === "one" ? 0 : 1]!
         : icons[name]!;
   const total =
-    name === "one" ? 5 : name === "two" ? 8 : name === "hook" ? 2.2 : name === "parry" ? 2 : 1.65;
+    name === "one"
+      ? 5
+      : name === "two"
+        ? 8
+        : name === "hook"
+          ? 2.2
+          : name === "nade"
+            ? grenade.cooldown
+            : name === "parry"
+              ? 2
+              : 1.65;
   const onMove = (e: PointerEvent<HTMLButtonElement>) => {
     if (
       gun &&
@@ -124,6 +137,7 @@ export function Ability({
 }
 
 export function RifleIcon({ kit }: { kit: number }) {
+  if (kit === 5) return <Bomb className="battle-rifle" aria-hidden="true" />;
   return (
     <svg viewBox="0 0 120 46" aria-hidden="true" className="battle-rifle" fill="currentColor">
       {kit === 4 ? (
@@ -193,9 +207,18 @@ export function MiniRadar({ m, p }: { m: Match; p: Fighter }) {
               fill={b.h > 5 ? "#939fa5" : "#53616d"}
             />
           ))}
-          {m.mode === "capture" && (
-            <circle r={3.8} fill="#ff812559" stroke="#ffac52" strokeWidth=".69" />
-          )}
+          {m.points.map((z) => {
+            const color = ["#35caff", "#ff614e"][z.team ?? -1] ?? "#ffac52";
+            return (
+              <g key={z.id} transform={"translate(" + z.x + " " + z.z + ") rotate(" + -angle + ")"}>
+                <circle r={ZONE} fill={color + "59"} stroke={color} strokeWidth=".69" />
+                <text y="1.9" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="white">
+                  {z.id}
+                </text>
+              </g>
+            );
+          })}
+          {m.bomb && <circle cx={m.bomb.x} cy={m.bomb.z} r="1.7" fill="#ff2a1a" stroke="white" />}
           {m.players
             .filter((v) => v.team === p.team && v.hp > 0 && v.id !== p.id)
             .map((v) => (

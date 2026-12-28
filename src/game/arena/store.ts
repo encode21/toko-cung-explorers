@@ -45,6 +45,9 @@ export type Fighter = Point & {
   killer: string;
   wounds: { by: string; kit: number; hits: number; heads: number; amount: number; far: number }[];
   immune: number;
+  nadeCD: number;
+  /** Seconds spent planting or defusing. */
+  use: number;
 };
 export type Mob = Pick<
   Fighter,
@@ -109,7 +112,14 @@ export type Match = {
   score: number[];
   winner: number;
   reason: string;
-  zone: number;
+  /** Capture zones or bomb sites. fill runs from -100 (red) to 100 (blue), on counts who stands there. */
+  points: { id: string; x: number; z: number; team?: number; fill?: number; on?: number[] }[];
+  nades: (Point & { id: number; vx: number; vy: number; vz: number })[];
+  bomb: (Point & { ttl: number }) | null;
+  attack: number;
+  clock: number;
+  why: string;
+  level: number;
   stage: number;
   round: number;
   intro: number;

@@ -1,7 +1,13 @@
-import { DT, clamp, ground, rayMap, weapons } from "./arena-world.mjs";
+import { DT, ZONE, clamp, distance, ground, rayMap, usable, weapons } from "./arena-world.mjs";
 
 // A bot only produces the same inputs a player sends. Movement, ammo and hits stay in combat.mjs.
-const REACTION = 0.38;
+// Easy, normal, hard. react: seconds before the first shot. sway: aim error in radians, plus extra
+// while a target is new. turn: how fast it swings round. rest: how long it lets go of the trigger.
+const skill = [
+  { react: 1.15, sway: 0.1, extra: 0.2, settle: 0.5, turn: 2.2, rest: 0.45, nade: 0 },
+  { react: 0.7, sway: 0.056, extra: 0.13, settle: 0.9, turn: 3.4, rest: 0.05, nade: 14 },
+  { react: 0.38, sway: 0.03, extra: 0.09, settle: 1.4, turn: 5, rest: -0.35, nade: 9 },
+];
 const turn = (from, to, limit) =>
   from + clamp(Math.atan2(Math.sin(to - from), Math.cos(to - from)), -limit, limit);
 
@@ -18,6 +24,9 @@ export function newBrain(yaw) {
     hold: 0,
     near: Infinity,
     idle: 0,
+    goal: "",
+    rethink: 0,
+    nade: 5 + Math.random() * 6,
     t: Math.random() * 9,
   };
 }
@@ -52,8 +61,43 @@ function steer(m, p, b, x, z) {
   return b.dir;
 }
 
+/** Where the mode wants this bot: a zone to take or hold, a site, or the bomb itself. */
+function duty(m, p, b) {
+  const mates = m.players.filter((v) => v.team === p.team && v.hp > 0);
+  const rank = mates.indexOf(p);
+  if (m.mode === "capture") {
+    b.rethink -= DT;
+    let zone = m.points.find((z) => z.id === b.goal);
+    // Stay until it is taken, then look for the next one.
+    if (!zone || (b.rethink <= 0 && zone.team === p.team && !zone.on[1 - p.team])) {
+      b.rethink = 3;
+      const cost = (z) =>
+        distance(z, p) +
+        (z.team === p.team && !z.on[1 - p.team] ? 40 : 0) +
+        18 * mates.filter((v) => v !== p && distance(v, z) < ZONE).length +
+        // Spread out at the start instead of racing for the same zone.
+        (b.goal ? 0 : 30 * Math.abs(m.points.indexOf(z) - ((rank + m.round + p.team) % 3)));
+      zone = m.points.reduce((x, z) => (cost(z) < cost(x) ? z : x));
+      b.goal = zone.id;
+    }
+    return { x: zone.x, z: zone.z, r: 2.6 };
+  }
+  if (m.mode !== "bomb") return null;
+  if (m.bomb) return { x: m.bomb.x, z: m.bomb.z, r: p.team === m.attack ? 5 : 1.5 };
+  let site = m.points[(rank + (p.team === m.attack ? m.round >> 1 : 0)) % 2];
+  // Defenders help each other: everyone runs to the site that attackers are closing in on.
+  if (p.team !== m.attack) {
+    const near = (z) =>
+      m.players.filter((v) => v.team === m.attack && v.hp > 0 && distance(v, z) < 17).length;
+    const [a, b] = m.points.map(near);
+    if (a !== b) site = m.points[a > b ? 0 : 1];
+  }
+  return { x: site.x, z: site.z, r: 2.6 };
+}
+
 export function think(m, p, b) {
   b.t += DT;
+  const s = skill[m.level ?? 2];
   const foes = m.players.filter((v) => v.team === 1 - p.team && v.hp > 0 && !v.offline);
   const eye = { x: p.x, y: p.y + 1.42, z: p.z };
   const far = (v) => Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
@@ -73,31 +117,36 @@ export function think(m, p, b) {
   const w = weapons[p.slot ? 4 : p.kit];
   const press = {};
   const reach = Math.min(w.range * 0.55, 17);
-  const objective =
-    m.mode === "capture" && !(Math.hypot(p.x, p.z) < 2.6 && p.y < 1) ? { x: 0, y: 0, z: 0 } : null;
+  const post = duty(m, p, b);
+  const objective = post && !(distance(post, p) < post.r && p.y < 1) ? { ...post, y: 0 } : null;
+  const job = usable(m, p);
+  // Finish the bomb unless someone is in view. With the fuse nearly out there is no choice.
+  const use = !!job && (!visible || (job === "defuse" && m.bomb.ttl < 9));
   const go = objective ?? foe;
   let heading = null;
-  if (objective) heading = steer(m, p, b, 0, 0);
-  else if (m.mode !== "capture" && foe && (!visible || far(foe) > reach))
-    heading = steer(m, p, b, foe.x, foe.z);
-  else if (visible || m.mode === "capture") {
+  if (use) b.fly = b.stuck = 0;
+  else if (objective) heading = steer(m, p, b, post.x, post.z);
+  else if (!post && foe && (!visible || far(foe) > reach)) heading = steer(m, p, b, foe.x, foe.z);
+  else if (visible || post) {
     // Keep moving under fire: around the zone while holding it, else around the opponent.
     const way = Math.sin(b.t * 1.3) > 0 ? 1.5 : -1.5;
-    if (m.mode === "capture")
-      heading = steer(m, p, b, Math.sin(b.t * 1.7) * 2.2, Math.cos(b.t * 1.7) * 2.2);
-    else {
+    if (post) {
+      const r = post.r * 0.85;
+      heading = steer(m, p, b, post.x + Math.sin(b.t * 1.7) * r, post.z + Math.cos(b.t * 1.7) * r);
+    } else {
       const a = Math.atan2(foe.x - p.x, p.z - foe.z) + way;
       heading = steer(m, p, b, p.x + Math.sin(a) * 4, p.z - Math.cos(a) * 4);
     }
   }
 
   if (visible) {
-    const wobble = 0.03 + 0.09 * Math.exp(-b.seen * 1.4) + Math.min(0.03, visible.speed * 0.0025);
+    const wobble =
+      s.sway + s.extra * Math.exp(-b.seen * s.settle) + Math.min(0.03, visible.speed * 0.0025);
     const flat = Math.hypot(visible.x - p.x, visible.z - p.z);
     const yaw = Math.atan2(visible.x - p.x, p.z - visible.z) + Math.sin(b.t * 3.1) * wobble;
     const pitch = Math.atan2(visible.y + 0.92 - eye.y, flat) + Math.sin(b.t * 4.3) * wobble * 0.6;
-    b.yaw = turn(b.yaw, yaw, 5 * DT);
-    b.pitch = turn(b.pitch, pitch, 4 * DT);
+    b.yaw = turn(b.yaw, yaw, s.turn * DT);
+    b.pitch = turn(b.pitch, pitch, s.turn * 0.8 * DT);
   } else {
     if (heading !== null) b.yaw = turn(b.yaw, heading, 5 * DT);
     b.pitch = turn(b.pitch, 0, 3 * DT);
@@ -132,7 +181,16 @@ export function think(m, p, b) {
   const onTarget =
     visible && Math.abs(Math.sin(b.yaw - Math.atan2(visible.x - p.x, p.z - visible.z))) < 0.16;
   const fire =
-    !!onTarget && b.seen > REACTION && far(visible) < w.range && Math.sin(b.t * 5) > -0.35;
+    !!onTarget && b.seen > s.react && far(visible) < w.range && Math.sin(b.t * 5) > s.rest;
+  // Lob a grenade at someone it has watched for a moment. 19 m/s against a fall of 18 m/s².
+  let pitch = clamp(b.pitch, -1.42, 1.42);
+  b.nade -= DT;
+  const gap2 = visible ? distance(visible, p) : 0;
+  if (s.nade && b.nade <= 0 && !use && onTarget && b.seen > 0.9 && gap2 > 7 && gap2 < 18) {
+    b.nade = s.nade * (1 + Math.random());
+    press.nade = true;
+    pitch = Math.asin(Math.min(1, (18 * gap2) / 361)) / 2 - 0.12;
+  }
   let x = 0,
     z = 0;
   if (heading !== null) {
@@ -146,10 +204,11 @@ export function think(m, p, b) {
     x,
     z,
     yaw: b.yaw,
-    pitch: clamp(b.pitch, -1.42, 1.42),
+    pitch,
     run: !visible,
     jump: b.fly > 0,
-    fire,
+    use,
+    fire: fire && !press.nade,
     aim: true,
   };
 }

@@ -66,6 +66,9 @@ export const weapons = [
 /** Cone for the next shot. Aiming is exact until sustained fire blooms it open. */
 export const spreadOf = (w, bloom, aim) =>
   w.spread * (w.pellets ? (aim ? 0.72 : 1) : aim ? 0.4 * bloom : 0.5 + 0.8 * bloom);
+/** Thrown from the hand, bounces, then bursts. Walls shield. */
+export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
+export const botLevels = ["Mudah", "Normal", "Sulit"];
 export const swords = [
   {
     name: "Inferno",
@@ -102,6 +105,7 @@ export const modes = {
   capture: "Capture Point",
   deathmatch: "Deathmatch",
   elimination: "Elimination",
+  bomb: "Pasang Bom",
   best: "Best of 3",
   life: "Satu nyawa",
   duel: "Deathmatch",
@@ -112,14 +116,25 @@ export const goal = {
   capture: 100,
   deathmatch: 20,
   elimination: 3,
+  bomb: 3,
   best: 2,
   life: 1,
   duel: 5,
   hunt: 4,
 };
-export const gunModes = ["capture", "deathmatch", "elimination"];
+export const gunModes = ["capture", "deathmatch", "elimination", "bomb"];
 export const duelModes = ["best", "life", "duel"];
 export const DT = 1 / 30;
+/** Capture zones and bomb sites share this radius. Seconds for the bomb mode. */
+export const ZONE = 3.8;
+export const bombTimes = { round: 90, plant: 3, defuse: 5, fuse: 30 };
+/** What holding the use key does here. The client freezes its own prediction by the same rule. */
+export function usable(m, p) {
+  if (m.mode !== "bomb" || p.hp <= 0 || p.y > 0.3) return null;
+  if (p.team === m.attack)
+    return !m.bomb && m.points.some((s) => distance(s, p) < ZONE) ? "plant" : null;
+  return m.bomb && distance(m.bomb, p) < 2 ? "defuse" : null;
+}
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 export function bounds(gun, size, stage) {
@@ -146,7 +161,16 @@ export function bounds(gun, size, stage) {
   } else if (stage !== 1) {
     for (const x of [-1, 1]) for (const z of [-1, 1]) box(7 * x, 6 * z, 1.45, 1.45, 4.8, "pillar");
   }
-  return { wall, depth: gun ? wall : stage === 1 ? 16 : 12, boxes };
+  // On the halfway line, so neither team starts closer to any of them.
+  const side = [18.5, 22.5, 26.5][size - 1];
+  const points = gun
+    ? [
+        { id: "A", x: -side, z: 0 },
+        { id: "B", x: 0, z: 0 },
+        { id: "C", x: side, z: 0 },
+      ]
+    : [];
+  return { wall, depth: gun ? wall : stage === 1 ? 16 : 12, boxes, points };
 }
 
 // Slab intersection. Used for both shots and grapple anchors.

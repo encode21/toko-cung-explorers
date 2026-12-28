@@ -155,6 +155,20 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     if (own || near > 0.5) clicks(ctx, weapons[kit]!.reload, bus, (own ? 0.5 : 0.2) * near);
     return;
   }
+  if (kind === "boom" || kind === "blast") {
+    // A shotgun blast played far too slowly makes a deep explosion.
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    source.buffer = shot(ctx, 2);
+    source.playbackRate.value = kind === "blast" ? 0.3 : 0.46;
+    const loud = 1 / (1 + (ear?.distance ?? 0) / 24);
+    gain.gain.value = (kind === "blast" ? 0.9 : 0.6) * loud;
+    pan.pan.value = (ear?.pan ?? 0) * 0.7;
+    source.connect(gain).connect(pan).connect(bus);
+    source.start();
+    return;
+  }
   const heavy =
     kind === "damage" ||
     kind === "hurt" ||
@@ -164,16 +178,24 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     kind === "out" ||
     kind === "wind";
   const duration =
-    kind === "mark" ? 0.07 : kind === "head" ? 0.16 : kind === "hurt" ? 0.16 : heavy ? 0.44 : 0.26;
+    kind === "mark" || kind === "beep"
+      ? 0.07
+      : kind === "head"
+        ? 0.16
+        : kind === "hurt"
+          ? 0.16
+          : heavy
+            ? 0.44
+            : 0.26;
   const freq = heavy
     ? 98
     : kind === "parry"
       ? 1260
-      : kind === "mark"
+      : kind === "mark" || kind === "beep"
         ? 1680
         : kind === "head"
           ? 2350
-          : kind === "kill"
+          : kind === "kill" || kind === "taken" || kind === "defused"
             ? 990
             : 620;
   const t = ctx.currentTime;
@@ -181,7 +203,8 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     gain = ctx.createGain();
   osc.type = heavy ? "sawtooth" : "triangle";
   osc.frequency.setValueAtTime(freq, t);
-  if (kind === "kill") osc.frequency.setValueAtTime(1485, t + 0.09);
+  if (kind === "kill" || kind === "taken" || kind === "defused")
+    osc.frequency.setValueAtTime(1485, t + 0.09);
   else
     osc.frequency.exponentialRampToValueAtTime(freq * (kind === "hook" ? 2 : 0.21), t + duration);
   gain.gain.setValueAtTime(own ? 0.085 : 0.029 * near, t);

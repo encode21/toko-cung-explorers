@@ -121,6 +121,25 @@ export function Shots({
     for (const e of m.effects) {
       if (e.id <= seen.current) continue;
       seen.current = e.id;
+      if (e.kind === "boom" || e.kind === "blast") {
+        const big = e.kind === "blast" ? 2.2 : 1;
+        const core = new Vector3(e.x, e.y + 0.4, e.z);
+        add("flash", core, 0.16 * big, 2.3 * big);
+        for (let n = 34; n--;)
+          add(
+            "spark",
+            core,
+            0.5 + Math.random() * 0.4,
+            0.13 * big,
+            n % 3 ? "#ff9a3c" : "#ffe08a",
+          ).v.set(scatter(9), 3 + Math.random() * 6, scatter(9));
+        for (let n = 12; n--;)
+          add("puff", core, 0.9 + Math.random() * 0.5, (0.7 + Math.random() * 0.6) * big).v.set(
+            scatter(2.4) * big,
+            0.6 + Math.random() * 1.6,
+            scatter(2.4) * big,
+          );
+      }
       if (!e.ends) continue;
       const p = m.players.find((v) => v.id === e.actor);
       if (!p) continue;
