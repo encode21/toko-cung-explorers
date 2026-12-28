@@ -3,6 +3,7 @@ import { createId } from "@/lib/id";
 import { warungCommand, useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
 import { tripVehicleId, type DeliveryOrder, type DeliverySnapshot } from "./model";
+import { courierKind, courierTrip, type DeliveryDock } from "./courier";
 
 export type DeliveryPile = {
   orderId: number;
@@ -31,7 +32,10 @@ export interface DeliveryState {
   /** Parcels waiting outside the warung, per mounted scene. */
   piles: Partial<Record<"city" | "gang", DeliveryPile[]>>;
   /** Loading spot in front of the own warung, per mounted scene. */
-  docks: Partial<Record<"city" | "gang", [number, number]>>;
+  docks: Partial<Record<"city" | "gang", DeliveryDock>>;
+  /** Start loading only for confirmed local dispatches, never on a read or reconnect. */
+  departures: Record<number, number>;
+  courierView: (ReturnType<typeof courierTrip>["view"] & { until: number }) | null;
   clearError: () => void;
 }
 
@@ -44,6 +48,8 @@ export const useDelivery = create<DeliveryState>((set) => ({
   handoff: null,
   piles: {},
   docks: {},
+  departures: {},
+  courierView: null,
   setActiveSelfOrderId: (id) => set({ activeSelfOrderId: id }),
   clearError: () => set({ error: null }),
 }));
@@ -139,6 +145,26 @@ export async function deliveryCommand(
       return false;
     }
     const snap = getDeliverySnapshot();
+    if (action === "delivery_dispatch" && payload["courierId"] && snap) {
+      const { departures: previous, docks } = useDelivery.getState();
+      const departures: Record<number, number> = {};
+      const now = Date.now();
+      for (const order of snap.orders) {
+        if (order.status !== "IN_TRANSIT" || order.assignedSelf) continue;
+        const at = order.courierId === payload["courierId"] ? now : previous[order.id];
+        if (at) departures[order.id] = at;
+      }
+      const [x, , z] = useGame.getState().playerPos;
+      const dock = Object.values(docks).find((d) => d && Math.hypot(x - d.x, z - d.z) < 12);
+      const order = snap.orders.find((o) => departures[o.id] === now);
+      const vehicle = snap.vehicles.find((v) => v.id === order?.vehicleId);
+      let courierView = null;
+      if (dock && order && vehicle) {
+        const trip = courierTrip(dock, courierKind(vehicle), { x: order.pos[0], z: order.pos[2] });
+        courierView = { ...trip.view, until: now + (trip.depart + 1.15) * 1000 };
+      }
+      useDelivery.setState({ departures, courierView });
+    }
     const selfOrders = activeSelfOrders(snap);
     const currentTracked = useDelivery.getState().activeSelfOrderId;
     const { loaded } = selfLoad(snap);

@@ -151,6 +151,14 @@ export function createRelay({
     for (const [key, p] of presence.get(topic) ?? []) state[key] = p.meta;
     fanout(topic, { t: "presence", state });
   };
+  // Arena poses belong to the match. Keep the player online without a world avatar.
+  const applyArenaPresence = (ws, meta) => {
+    meta.inArena = !!ws.arena;
+    if (meta.inArena) {
+      delete meta.pose;
+      meta.available = false;
+    }
+  };
   const kick = (ws, code, reason) => {
     send(ws, { t: "error", reason });
     ws.close(code, reason);
@@ -218,6 +226,11 @@ export function createRelay({
       s.name = claims.name;
       sports.auth(ws, claims.visit);
       arena.auth(ws, claims.visit);
+      const entry = presence.get(s.topic)?.get(s.key);
+      if (entry?.ws === ws && entry.meta.inArena !== !!ws.arena) {
+        applyArenaPresence(ws, entry.meta);
+        presenceSync(s.topic);
+      }
       return;
     }
     // Token bucket: excess messages are dropped, the socket stays open.
@@ -230,10 +243,12 @@ export function createRelay({
       if (m.event === "sports_state" || m.event === "arena_state") return;
       if (m.event === "arena") return arena.command(ws, m.payload);
       if (m.event === "sports") return sports.command(ws, m.payload);
+      if (m.event === "state" && ws.arena) return;
       if (m.event === "state") filterFishingPose(m.payload, s);
       const payload = stampSender(m.event, m.payload ?? null, s);
       fanout(s.topic, { t: "bc", event: m.event, payload }, ws);
     } else if (m.t === "track" && m.meta && typeof m.meta === "object") {
+      applyArenaPresence(ws, m.meta);
       filterFishingPose(m.meta.pose, s);
       stampSender("state", m.meta.pose, s);
       if (s.player) m.meta.userId = m.meta.playerId = s.player;

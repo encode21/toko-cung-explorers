@@ -11,7 +11,7 @@ import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { useWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
-import { deliverySecondsLeft, personalCar } from "@/game/delivery/model";
+import { adminDelivery, deliverySecondsLeft, personalCar } from "@/game/delivery/model";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import "./delivery-panel.css";
@@ -101,9 +101,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
     );
   }
 
-  const admin = delivery.couriers.find((c) => c.role === "admin");
-  const offer =
-    admin && delivery.orders.find((o) => o.status === "PREPARED" && o.courierId === admin.id);
+  const { admin, offer } = adminDelivery(delivery);
   const terms = delivery.adminTerms;
   const preparedOrders = delivery.orders.filter((o) => o.status === "PREPARED" && !o.courierId);
   const selectedOrders = (
@@ -203,7 +201,10 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
       setPickedOrders(null);
       setSelectedVehicleId("");
       setSelectedCourierId("self");
-      if (!driver) {
+      if (driver) {
+        if (useDelivery.getState().courierView && useHud.getState().sheet === "warung")
+          setSheet(null);
+      } else {
         setActiveSelfOrderId(ids[0]!);
         const game = useGame.getState();
         game.setWaypoint("delivery-target");

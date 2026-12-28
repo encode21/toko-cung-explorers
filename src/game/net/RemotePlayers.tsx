@@ -665,7 +665,7 @@ export function RemotePlayers() {
   return (
     <>
       {roster
-        .filter((p) => p.id !== playerId)
+        .filter((p) => p.id !== playerId && !p.inArena)
         .map((p) => (
           <RemoteAvatar
             key={p.id}

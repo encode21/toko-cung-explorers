@@ -1,5 +1,6 @@
 import type { ContextAction } from "@/game/interactions/context-action";
 import { useGang } from "@/game/gang/store";
+import { openWarungPanel } from "@/game/warung/store";
 import { ownVehicle } from "@/game/vehicles/runtime";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -13,6 +14,34 @@ import {
   useDelivery,
 } from "./store";
 import { HANDOVER_RADIUS } from "./dropoff";
+import { adminDelivery } from "./model";
+import { packingSpot } from "./courier";
+
+export function deliveryAdminActions(): ContextAction[] {
+  const delivery = getDeliverySnapshot();
+  const area = useGang.getState().inside === null ? "city" : "gang";
+  const { docks, busy } = useDelivery.getState();
+  const dock = docks[area];
+  if (!dock || !delivery?.unlocked) return [];
+  const { admin, offer } = adminDelivery(delivery);
+  if (!admin || !offer) return [];
+  const { x, z } = packingSpot(dock);
+  const [px, py, pz] = useGame.getState().playerPos;
+  const distance = Math.hypot(px - x, pz - z);
+  if (distance > HANDOVER_RADIUS || Math.abs(py - 0.83) > 1.8) return [];
+  return [
+    {
+      id: `delivery-admin:${offer.id}`,
+      label: "Tinjau izin antar",
+      title: admin.name,
+      priority: 3,
+      distance,
+      busy,
+      anchor: () => [x, 2.28, z],
+      execute: () => openWarungPanel("antar"),
+    },
+  ];
+}
 
 /** Both F and the ticket use the same live check, including the parked vehicle. */
 export function deliveryPileActions(): ContextAction[] {

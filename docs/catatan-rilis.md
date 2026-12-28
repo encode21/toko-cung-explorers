@@ -1,5 +1,23 @@
 # Catatan rilis Toko Cung World
 
+## 29 Desember 2026
+
+### Izin antar di depan warung
+
+- Game-Fix: Saat Nisa meminta izin antar, kamu bisa mengetuknya untuk meninjau pesanan.
+- Game-Fix: Saat mengantar sendiri, kamu bisa mengetuk penerima di dekatmu untuk menyerahkan paket yang sedang dibawa.
+- Game-New: Karyawan kini terlihat mengangkat dus, memuatnya ke kendaraan, lalu berangkat dari warung.
+
+Dekati Nisa di depan warung dan ketuk Nisa atau tombol di atasnya. Periksa tujuan, ongkir, komisi, dan biaya sewa bila ada. Pilih **Izinkan berangkat** untuk mengirim Nisa atau pilih antar sendiri.
+
+Kalau kamu berada di dekat warung, kamera menyorot karyawan yang berangkat. Berjalan atau geser kamera untuk kembali ke pandangan biasa. Kamera tetap di tempat jika pengurangan gerakan aktif.
+
+### Pintu arena
+
+- Game-Fix: Pemain yang masuk Markas Cawang atau Gua Kaldera tidak lagi terlihat berdiri di lingkaran kuning.
+
+Selama kamu berada di arena, teman di luar tidak melihat karaktermu atau penanda lokasimu di gerbang. Keduanya muncul lagi saat kamu keluar.
+
 ## 28 Desember 2026
 
 ### Memancing

@@ -45,7 +45,7 @@ import { townEventContextActions } from "@/game/town-events/actions";
 import { halteContextActions } from "@/game/world/halte-actions";
 import { lrtContextActions } from "@/game/world/lrt-ride";
 import { niagaContextActions } from "@/game/delivery/niaga";
-import { deliveryPileActions } from "@/game/delivery/fleet-actions";
+import { deliveryAdminActions, deliveryPileActions } from "@/game/delivery/fleet-actions";
 import { boardWithParcels, stowedCargo } from "@/game/delivery/cargo";
 import { trackedSelfOrder } from "@/game/delivery/store";
 import { showroomSalesContextActions, useShowroomSales } from "@/game/showroom/sales";
@@ -287,6 +287,7 @@ export function contextActions(): ContextAction[] {
     ...lrtContextActions(),
     ...niagaContextActions(),
     ...deliveryPileActions(),
+    ...deliveryAdminActions(),
     ...showroomSalesContextActions(),
     ...showroomVehicleContextActions(),
   ];

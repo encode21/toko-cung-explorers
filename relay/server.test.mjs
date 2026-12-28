@@ -113,6 +113,54 @@ test("presence shares the shoulder rod with late arrivals and clears it on incom
   assert.deepEqual(seen, [null, null, null, null]);
 });
 
+test("entering Markas Cawang clears the gate pose until the player returns", async (t) => {
+  const claims = {
+    world_realtime: true,
+    world_channel: "cawang",
+    connection_id: "a",
+    sub: "player-a",
+    exp: Math.floor(Date.now() / 1000) + 90,
+  };
+  let auth = sign(claims);
+  const player = new RelayChannel(url, "world:cawang", "a", () => auth);
+  await new Promise((resolve) => player.subscribe(resolve));
+  const { ch: outside } = await join("world:cawang", "b", token("cawang", "b"));
+  t.after(() => {
+    player.close();
+    outside.close();
+  });
+  const seen = [];
+  outside.on("broadcast", { event: "state" }, ({ payload }) => seen.push(payload));
+  const pose = { x: 298, y: 0.83, z: -46, ry: 0 };
+  const track = () => player.track({ pose, available: true });
+  const move = () => player.send({ type: "broadcast", event: "state", payload: pose });
+  const peer = () => outside.presenceState().a[0];
+  await track();
+  await wait(60);
+  assert.equal(peer().pose.x, 298);
+  auth = sign({ ...claims, visit: { venue: "gun", visitId: "ticket" } });
+  player.refreshAuth();
+  await wait(60);
+  assert.equal(peer().inArena, true);
+  assert.equal(peer().available, false);
+  assert.equal(peer().pose, undefined);
+  await track();
+  await move();
+  const { ch: late } = await join("world:cawang", "c", token("cawang", "c"));
+  t.after(() => late.close());
+  await wait(60);
+  assert.equal(late.presenceState().a[0].pose, undefined);
+  assert.equal(seen.length, 0);
+  auth = sign(claims);
+  player.refreshAuth();
+  await track();
+  await move();
+  await wait(60);
+  assert.equal(peer().inArena, false);
+  assert.equal(peer().available, true);
+  assert.deepEqual(seen, [{ ...pose, id: "a" }]);
+});
+
 test("only signed fish records reach peers through poses and presence", async () => {
   const a = await join("world:fish", "a", token("fish", "a"));
   const b = await join("world:fish", "b", token("fish", "b"));

@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import type { Group } from "three";
 import { engkelStock } from "../vehicles/engkel";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
@@ -9,7 +9,7 @@ import { useWarung } from "@/game/warung/store";
 import { WARUNG_LOTS } from "@/game/warung/lots";
 import { useGang } from "@/game/gang/store";
 import { GANG_SIDEWALK_EDGE, housePose } from "@/game/gang/model";
-import type { VehicleKind } from "@/game/vehicles/definitions";
+import { performContextAction } from "@/game/interactions/context-action";
 import { Billboard, Text } from "@react-three/drei";
 import { boxStack } from "@/game/warung/KulakanDeliveryScene";
 import { LodAvatar } from "@/game/npc/LodAvatar";
@@ -19,55 +19,130 @@ import { NpcLabel } from "@/game/world/NpcLabel";
 import { useGame } from "@/state/game-store";
 import { recipientReturn } from "./dropoff";
 import { trackedSelfOrder, useDelivery, type DeliveryPile, type ParcelTransfer } from "./store";
-import type { DeliveryOrder, DeliveryVehicle } from "./model";
+import {
+  adminDelivery,
+  type DeliveryOrder,
+  type DeliveryVehicle,
+  type DeliveryCourier,
+} from "./model";
+import {
+  cityDock,
+  courierKind,
+  courierTrip,
+  courierTrips,
+  packingSpot,
+  type DeliveryDock,
+} from "./courier";
 
-function vehicleKindFor(type: DeliveryVehicle["type"]): VehicleKind {
-  return type === "motor" ? "motorcycle" : type === "viar" ? "viar" : "truck";
-}
-
-function vehicleColorFor(type: DeliveryVehicle["type"], variant?: string | null) {
-  return type === "motor" ? "#315c46" : type === "viar" ? "#e6a817" : engkelStock(variant);
-}
-
-/** Animates an NPC courier vehicle moving toward the customer's house along a simple lerp. */
 function CourierTransitVehicle({
+  dock,
   order,
-  origin,
-  variant,
+  vehicle,
+  courier,
+  boxes,
+  startedAt,
 }: {
+  dock: DeliveryDock;
   order: DeliveryOrder;
-  variant: string | null | undefined;
-  origin: [number, number];
+  vehicle: DeliveryVehicle;
+  courier: DeliveryCourier;
+  boxes: number;
+  startedAt: number | undefined;
 }) {
-  const ref = useRef<Group>(null);
-  const dx = order.pos[0] - origin[0];
-  const dz = order.pos[2] - origin[1];
-  const yaw = Math.atan2(dx, dz);
-
+  const root = useRef<Group>(null);
+  const actor = useRef<Group>(null);
+  const parcel = useRef<Group>(null);
+  const cargo = useRef<Group>(null);
+  const label = useRef<Group>(null);
+  const speed = useRef(0);
+  const animation = useRef<AvatarAnimation>("Idle");
+  const grip = useRef<AvatarAnimation>("Idle");
+  const kind = courierKind(vehicle);
+  const [x, , z] = order.pos;
+  const trip = useMemo(() => courierTrip(dock, kind, { x, z }), [dock, kind, x, z]);
+  const eta = Date.parse(order.etaAt!);
+  // A restored trip is already on the road. Keep the old transit window without replaying loading.
+  const start = startedAt ?? eta - 35000 - trip.depart * 1000;
+  const [loading, setLoading] = useState(
+    () => !!startedAt && Date.now() < start + trip.depart * 1000,
+  );
+  const color =
+    kind === "motorcycle"
+      ? "#315c46"
+      : kind === "truck"
+        ? engkelStock(vehicle.variant)
+        : kind === "pickup"
+          ? "#f4f1ea"
+          : "#e6a817";
+  const bedY = kind === "truck" ? 0.97 : kind === "motorcycle" ? 0.94 : 0.69;
+  const bedZ = { motorcycle: -0.58, viar: -0.9, pickup: -1.55, truck: -2.35 }[kind];
+  const cartons = useMemo(() => {
+    if (kind !== "motorcycle") return boxStack(boxes, boxes > 1 ? -0.275 : 0);
+    const stack = boxStack(1);
+    if (boxes > 1)
+      stack.push(
+        ...boxStack(1).map((p) => ({ ...p, p: [0, p.p[1] + 0.4, 0] as [number, number, number] })),
+      );
+    return stack;
+  }, [kind, boxes]);
   useFrame(() => {
-    if (!ref.current || !order.etaAt) return;
-    const etaMs = Date.parse(order.etaAt);
-    const totalMs = 35000;
-    const remain = Math.max(0, etaMs - Date.now());
-    const progress = Math.max(0, Math.min(1, 1 - remain / totalMs));
-    ref.current.position.set(origin[0] + dx * progress, 0, origin[1] + dz * progress);
-    ref.current.rotation.y = yaw;
+    if (!root.current || !actor.current || !parcel.current || !cargo.current || !label.current)
+      return;
+    const now = Date.now();
+    root.current.visible = now < eta && (!!startedAt || eta - now <= 35000);
+    if (!root.current.visible) return;
+    const elapsed = (now - start) / 1000;
+    const p = trip.pose(elapsed, (eta - start) / 1000);
+    root.current.position.set(p.vehicle.x, 0, p.vehicle.z);
+    root.current.rotation.y = p.vehicle.yaw;
+    actor.current.position.set(p.x, p.y, p.z);
+    actor.current.rotation.y = p.yaw;
+    actor.current.rotation.x = 0.32 * Math.sin(p.lift * Math.PI);
+    speed.current = p.speed;
+    animation.current = p.animation;
+    label.current.visible = !p.boarding;
+    if (loading === p.boarding) setLoading(!p.boarding);
+    cargo.current.visible = p.loaded;
+    const held = p.lift === 1 && p.transfer === 0;
+    grip.current = held ? "CarryBox" : "Idle";
+    parcel.current.visible = !held && !p.loaded;
+    if (parcel.current.visible) {
+      const t = p.transfer;
+      parcel.current.position.set(
+        (p.x + Math.sin(p.yaw) * (0.55 - 0.19 * p.lift)) * (1 - t),
+        0.07 + 0.69 * p.lift + (bedY - 0.76) * t + 0.35 * Math.sin(Math.PI * t),
+        (-trip.back + 0.36 * Math.cos(p.yaw)) * (1 - t) + bedZ * t,
+      );
+      parcel.current.rotation.y = p.yaw;
+    }
   });
-
-  if (order.vehicleType === "personal") return null;
-  const kind = vehicleKindFor(order.vehicleType ?? "motor");
-  const color = vehicleColorFor(order.vehicleType ?? "motor", variant);
   return (
-    <group ref={ref} position={[origin[0], 0, origin[1]]}>
-      <VehicleModel kind={kind} color={color} rider />
+    <group ref={root} name={`CourierTrip:${vehicle.id}`} visible={false}>
+      <VehicleModel kind={kind} color={color} emptyBed cargoOpen={loading && kind === "truck"} />
+      <group ref={actor}>
+        <LodAvatar
+          avatarId={courier.role === "admin" ? "npc-delivery-admin" : "npc-courier"}
+          speed={speed}
+          animation={animation}
+          groundToWorld
+        />
+        <HeldCarton animation={grip} />
+        <group ref={label}>
+          <NpcLabel text={`${courier.name} · ${boxes} dus`} />
+        </group>
+      </group>
+      <group ref={parcel}>
+        <StyledBatch items={boxStack(1)} />
+      </group>
+      <group ref={cargo} position={[0, bedY, bedZ]} scale={kind === "motorcycle" ? 0.8 : 1}>
+        <StyledBatch items={cartons} />
+      </group>
     </group>
   );
 }
 
-type Frame = { x: number; z: number; yaw: number; front: number; side: 1 | -1 };
-
 /** Lokasi warung pemain: kavling kota (lots/lotMarket seperti "Warungku" di peta) atau rumah di kampung. */
-function useDeliveryFrame(area: "city" | "gang"): Frame | null {
+function useDeliveryFrame(area: "city" | "gang"): DeliveryDock | null {
   const warungId = useWarung((s) => s.data?.warung?.id ?? null);
   const cityLot = useWarung((s) => {
     const id = s.data?.warung?.id;
@@ -78,9 +153,7 @@ function useDeliveryFrame(area: "city" | "gang"): Frame | null {
     if (warungId === null) return null;
     if (area === "city") {
       const lot = cityLot === undefined ? undefined : WARUNG_LOTS[cityLot];
-      return lot
-        ? { x: lot.x, z: lot.z, yaw: lot.rotation, front: lot.depth / 2 + 1.6, side: 1 }
-        : null;
+      return lot ? cityDock(lot) : null;
     }
     const house = gang?.houses.find(
       (h) => h.mine && h.warung?.id === warungId && h.warung.lot === null,
@@ -88,12 +161,16 @@ function useDeliveryFrame(area: "city" | "gang"): Frame | null {
     if (!gang || !house) return null;
     const p = housePose(house.number, gang.layout);
     // Posisi paket dihitung dari tepi trotoar di depan rumah.
+    const [ox, , oz] = gang.layout.origin;
+    const side = p.x < 0 ? -1 : 1;
+    const curb = GANG_SIDEWALK_EDGE + 1.6;
     return {
-      x: gang.layout.origin[0] + p.x,
-      z: gang.layout.origin[2] + p.z,
+      x: ox + side * curb,
+      z: oz + p.z,
       yaw: p.yaw,
-      front: Math.abs(p.x) - GANG_SIDEWALK_EDGE - 1.6,
-      side: p.x < 0 ? -1 : 1,
+      road: curb + side * 1.6,
+      side,
+      gangExit: { x: ox - 1.6, z: oz - 160 },
     };
   }, [area, warungId, cityLot, gang]);
 }
@@ -136,6 +213,19 @@ function MovingParcel({ transfer }: { transfer: ParcelTransfer }) {
       <StyledBatch items={boxStack(1)} />
     </group>
   );
+}
+
+/** Touch look dispatches worldTap, while a desktop click comes through the canvas. */
+function parcelAction(id: string) {
+  const worldTap = () => void performContextAction(id);
+  return {
+    userData: { worldTap },
+    onClick: (event: ThreeEvent<MouseEvent>) => {
+      if (event.delta >= 5) return;
+      event.stopPropagation();
+      worldTap();
+    },
+  };
 }
 
 function Recipient({
@@ -182,7 +272,11 @@ function Recipient({
     animation.current = "CarryBox";
   });
   return (
-    <group position={order.pos} ref={root}>
+    <group
+      position={order.pos}
+      ref={root}
+      {...(!leaving && !received && parcelAction(`delivery-handover:${order.id}`))}
+    >
       <LodAvatar
         avatarId={recipients[order.npcKey ?? ""] ?? "npc-shopper-1"}
         speed={speed}
@@ -234,16 +328,31 @@ function NearbyRecipient() {
   );
 }
 
-function PackingAdmin({ frame, name }: { frame: Frame; name: string }) {
+function PackingAdmin({
+  frame,
+  name,
+  orderId,
+}: {
+  frame: DeliveryDock;
+  name: string;
+  orderId: number;
+}) {
   const speed = useRef(0);
   const animation = useRef<AvatarAnimation>("Wave");
-  const x = frame.x + Math.sin(frame.yaw) * frame.front - 1.4 * frame.side * Math.cos(frame.yaw);
-  const z = frame.z + Math.cos(frame.yaw) * frame.front + 1.4 * frame.side * Math.sin(frame.yaw);
+  const { x, z } = packingSpot(frame);
   const nearby = useGame((s) => Math.hypot(s.playerPos[0] - x, s.playerPos[2] - z) < 22);
   return nearby ? (
-    <group position={[x, 0, z]} rotation-y={frame.yaw}>
+    <group
+      position={[x, 0, z]}
+      rotation-y={frame.yaw}
+      {...parcelAction(`delivery-admin:${orderId}`)}
+    >
       <LodAvatar avatarId="npc-delivery-admin" speed={speed} animation={animation} groundToWorld />
       <NpcLabel text={name + " · Minta izin antar"} />
+      <mesh position-y={2.08}>
+        <boxGeometry args={[1.12, 0.36, 0.18]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
       <group position={[0, 0, 0.55]}>
         <StyledBatch items={boxStack(1)} />
       </group>
@@ -260,10 +369,11 @@ export function DeliveryVehicles({ area = "city" }: { area?: "city" | "gang" }) 
   );
 }
 
-/** Paket antar sendiri di halaman warung dan kurir yang sedang mengantar di kota. */
+/** Paket antar sendiri dan keberangkatan kurir dari warung kota atau kampung. */
 function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   const delivery = useWarung((s) => s.data?.delivery);
   const frame = useDeliveryFrame(area);
+  const departures = useDelivery((s) => s.departures);
   const piles = useMemo(() => {
     if (!frame || !delivery?.unlocked) return [];
     const cos = Math.cos(frame.yaw);
@@ -272,7 +382,7 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
       .filter((o) => o.assignedSelf && o.status === "DISPATCHED")
       .map((o, i) => {
         const lx = -frame.side * (2.4 + i * 1.3);
-        const front = frame.front + 0.4;
+        const front = 0.4;
         return {
           order: o,
           x: frame.x + lx * cos + front * sin,
@@ -297,9 +407,7 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   }, [area, piles]);
 
   useEffect(() => {
-    const dock: [number, number] | undefined = frame
-      ? [frame.x + Math.sin(frame.yaw) * frame.front, frame.z + Math.cos(frame.yaw) * frame.front]
-      : undefined;
+    const dock = frame ?? undefined;
     const setDock = (next: typeof dock) =>
       useDelivery.setState((s) => ({ docks: { ...s.docks, [area]: next } }));
     setDock(dock);
@@ -307,22 +415,12 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   }, [area, frame]);
 
   if (!frame || !delivery?.unlocked) return null;
-  const origin: [number, number] = [
-    frame.x + Math.sin(frame.yaw) * frame.front,
-    frame.z + Math.cos(frame.yaw) * frame.front,
-  ];
-  const activeCourierOrders =
-    area === "city"
-      ? delivery.orders.filter((o) => !o.assignedSelf && o.status === "IN_TRANSIT" && o.etaAt)
-      : [];
-
-  const offer = delivery.orders.find((o) => o.status === "PREPARED" && o.courierId);
-  const admin =
-    offer && delivery.couriers.find((c) => c.id === offer.courierId && c.role === "admin");
-  if (!piles.length && !activeCourierOrders.length && !admin) return null;
+  const { admin, offer } = adminDelivery(delivery);
+  const trips = courierTrips(delivery);
+  if (!piles.length && !trips.length && !offer) return null;
   return (
     <group>
-      {admin && <PackingAdmin frame={frame} name={admin.name} />}
+      {admin && offer && <PackingAdmin frame={frame} name={admin.name} orderId={offer.id} />}
       {piles.map(({ order, x, z }) => (
         <group key={`pile-${order.id}`} position={[x, 0, z]} rotation-y={frame.yaw}>
           <StyledBatch items={boxStack(order.boxes, -0.27, 0)} />
@@ -333,12 +431,12 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
           </Billboard>
         </group>
       ))}
-      {activeCourierOrders.map((order) => (
+      {trips.map((trip) => (
         <CourierTransitVehicle
-          key={order.id}
-          order={order}
-          origin={origin}
-          variant={delivery.vehicles.find((v) => v.id === order.vehicleId)?.variant}
+          key={trip.order.id}
+          dock={frame}
+          {...trip}
+          startedAt={departures[trip.order.id]}
         />
       ))}
     </group>
