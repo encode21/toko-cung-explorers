@@ -1,0 +1,291 @@
+/** @jsxImportSource @/game/jsx */
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import {
+  AdditiveBlending,
+  Color,
+  type InstancedMesh,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type Camera,
+} from "three";
+import { ground, type ArenaMap } from "../../../relay/arena-world.mjs";
+import type { Match } from "./store";
+import { controls } from "./input";
+
+type Bit = { p: Vector3; v: Vector3; q: Quaternion; age: number; life: number; size: number };
+const COUNT = { streak: 36, spark: 150, puff: 36, hole: 64, shell: 24, flash: 10 };
+type Kind = keyof typeof COUNT;
+type Pools = Record<Kind, { bits: Bit[]; next: number }>;
+export type Eject = (camera: Camera) => void;
+
+const FAR = 1e9;
+const Z = new Vector3(0, 0, 1);
+const hidden = new Matrix4().makeScale(0, 0, 0);
+const tint = new Color(),
+  matrix = new Matrix4(),
+  scale = new Vector3(),
+  spin = new Quaternion(),
+  at = new Vector3();
+const scatter = (n: number) => (Math.random() - 0.5) * 2 * n;
+
+/** The relay only stops bullets on boxes. Here they also stop on the floor and the outer wall. */
+function land(from: Vector3, to: Vector3, map: ArenaMap) {
+  const dir = to.clone().sub(from);
+  let t = 1;
+  const normal = new Vector3();
+  const cut = (at: number, x: number, y: number, z: number) => {
+    if (at < 0 || at >= t) return;
+    t = at;
+    normal.set(x, y, z);
+  };
+  if (dir.y < 0) cut(-from.y / dir.y, 0, 1, 0);
+  if (dir.x) cut((Math.sign(dir.x) * map.wall - from.x) / dir.x, -Math.sign(dir.x), 0, 0);
+  if (dir.z) cut((Math.sign(dir.z) * map.depth - from.z) / dir.z, 0, 0, -Math.sign(dir.z));
+  const point = from.clone().addScaledVector(dir, t);
+  if (t === 1)
+    for (const b of map.boxes) {
+      const x = (point.x - b.x) / b.w,
+        y = (point.y - b.h / 2) / b.h,
+        z = (point.z - b.z) / b.d;
+      const gaps = [
+        [(0.5 - Math.abs(x)) * b.w, Math.sign(x), 0, 0],
+        [(0.5 - Math.abs(y)) * b.h, 0, Math.sign(y), 0],
+        [(0.5 - Math.abs(z)) * b.d, 0, 0, Math.sign(z)],
+      ] as const;
+      // On the surface: no side more than a hair outside, one side right at the edge.
+      if (gaps.some((g) => g[0] < -0.03)) continue;
+      const face = gaps.reduce((a, c) => (c[0] < a[0] ? c : a));
+      if (face[0] < 0.03) normal.set(face[1], face[2], face[3]);
+    }
+  return { point, normal: normal.lengthSq() ? normal : null };
+}
+
+/** Tracers, sparks, dust, bullet holes, shells and other players' flashes, in six draw calls. */
+export function Shots({
+  m,
+  eyes,
+  self,
+  eject,
+}: {
+  m: Match;
+  /** Whose view the camera follows. */
+  eyes: string | undefined;
+  self: boolean;
+  eject: RefObject<Eject | null>;
+}) {
+  const camera = useThree((s) => s.camera);
+  const meshes = useRef<Partial<Record<Kind, InstancedMesh | null>>>({});
+  const seen = useRef(0);
+  const pools = useMemo(() => {
+    const make = (n: number) => ({
+      next: 0,
+      bits: Array.from({ length: n }, () => ({
+        p: new Vector3(),
+        v: new Vector3(),
+        q: new Quaternion(),
+        age: FAR,
+        life: 0,
+        size: 1,
+      })),
+    });
+    return Object.fromEntries(
+      Object.entries(COUNT).map(([k, n]) => [k, make(n)]),
+    ) as unknown as Pools;
+  }, []);
+  const add = useCallback(
+    (kind: Kind, p: Vector3, life: number, size: number, color?: string) => {
+      const pool = pools[kind];
+      const i = pool.next;
+      pool.next = (i + 1) % pool.bits.length;
+      const bit = pool.bits[i]!;
+      bit.p.copy(p);
+      bit.v.set(0, 0, 0);
+      bit.q.identity();
+      bit.age = 0;
+      bit.life = life;
+      bit.size = size;
+      if (color) meshes.current[kind]?.setColorAt(i, tint.set(color));
+      return bit;
+    },
+    [pools],
+  );
+  const map = m.map;
+  useEffect(() => {
+    // A new game counts effects from one again.
+    seen.current = 0;
+    for (const pool of Object.values(pools)) for (const bit of pool.bits) bit.age = FAR;
+  }, [m.game, m.round, pools]);
+  useEffect(() => {
+    for (const e of m.effects) {
+      if (e.id <= seen.current) continue;
+      seen.current = e.id;
+      if (!e.ends) continue;
+      const p = m.players.find((v) => v.id === e.actor);
+      if (!p) continue;
+      const from = new Vector3();
+      const own = e.actor === eyes;
+      if (own) {
+        const aim = self && controls.aim;
+        from.set(aim ? 0 : 0.25, aim ? -0.13 : -0.19, -1.15);
+        from.applyQuaternion(camera.quaternion).add(camera.position);
+      } else {
+        const flat = Math.cos(p.pitch) * 0.75;
+        from.set(
+          p.x + Math.sin(p.yaw) * flat + Math.cos(p.yaw) * 0.2,
+          p.y + (p.slide > 0 ? 0.55 : 1.12) + Math.sin(p.pitch) * 0.75,
+          p.z - Math.cos(p.yaw) * flat + Math.sin(p.yaw) * 0.2,
+        );
+        add("flash", from, 0.06, 0.22 + Math.random() * 0.1);
+      }
+      for (const [x, y, z, body] of e.ends) {
+        const { point, normal } = land(from, at.set(x, y, z), map);
+        const path = point.clone().sub(from);
+        const length = path.length();
+        if (length > 1) {
+          const streak = add("streak", from, Math.max(0.045, length / 260), length);
+          streak.v.copy(path.divideScalar(length));
+          streak.q.setFromUnitVectors(Z, streak.v);
+        }
+        const few = e.ends.length > 1;
+        if (body) {
+          for (let n = few ? 3 : 9; n--;)
+            add(
+              "spark",
+              point,
+              0.3 + Math.random() * 0.15,
+              0.075,
+              e.head ? "#ffd23c" : "#ff7a52",
+            ).v.set(scatter(3), 1 + scatter(2.4), scatter(3));
+        } else if (normal) {
+          for (let n = few ? 2 : 6; n--;)
+            add("spark", point, 0.2 + Math.random() * 0.2, 0.032, "#ffcf70")
+              .v.copy(normal)
+              .multiplyScalar(2.5 + Math.random() * 3)
+              .add(at.set(scatter(2.2), scatter(2.2) + 0.8, scatter(2.2)));
+          add("puff", point, 0.5, few ? 0.12 : 0.17)
+            .v.copy(normal)
+            .multiplyScalar(0.7);
+          add(
+            "hole",
+            at.copy(point).addScaledVector(normal, 0.012),
+            14,
+            0.055,
+          ).q.setFromUnitVectors(Z, normal);
+        }
+      }
+    }
+  }, [m, eyes, self, camera, map, add]);
+  eject.current = (cam) => {
+    at.set(0.2, -0.16, -0.62).applyQuaternion(cam.quaternion).add(cam.position);
+    const shell = add("shell", at, 1.1, 1);
+    shell.v
+      .set(1.9 + Math.random(), 1.7 + Math.random(), scatter(0.5))
+      .applyQuaternion(cam.quaternion);
+  };
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    for (const kind of Object.keys(COUNT) as Kind[]) {
+      const mesh = meshes.current[kind];
+      if (!mesh) continue;
+      let busy = false;
+      pools[kind].bits.forEach((b, i) => {
+        if (b.age === FAR) return;
+        busy = true;
+        b.age += dt;
+        if (b.age >= b.life) {
+          b.age = FAR;
+          mesh.setMatrixAt(i, hidden);
+          return;
+        }
+        const k = b.age / b.life;
+        if (kind === "streak") {
+          // A short bright dash that runs down the line of fire.
+          const dash = Math.min(b.size, 4.5);
+          const head = Math.min(b.size, k * (b.size + dash)),
+            tail = Math.max(0, k * (b.size + dash) - dash);
+          matrix.compose(
+            at.copy(b.p).addScaledVector(b.v, (head + tail) / 2),
+            b.q,
+            scale.set(0.022, 0.022, Math.max(0.01, head - tail)),
+          );
+        } else if (kind === "hole") {
+          matrix.compose(b.p, b.q, scale.setScalar(b.size * Math.min(1, (1 - k) * 8)));
+        } else if (kind === "flash") {
+          matrix.compose(b.p, camera.quaternion, scale.setScalar(b.size * (1 - k * 0.6)));
+        } else {
+          if (kind !== "puff") b.v.y -= 11 * dt;
+          b.p.addScaledVector(b.v, dt);
+          if (kind === "shell") {
+            const floor = ground(b.p, map) + 0.03;
+            if (b.p.y < floor) {
+              b.p.y = floor;
+              b.v.set(b.v.x * 0.5, Math.abs(b.v.y) * 0.35, b.v.z * 0.5);
+            }
+            spin.setFromAxisAngle(Z, dt * 16);
+            b.q.multiply(spin);
+            matrix.compose(b.p, b.q, scale.setScalar(1));
+          } else {
+            const size =
+              kind === "puff" ? b.size * Math.sin(Math.PI * (0.2 + k * 0.8)) : b.size * (1 - k);
+            matrix.compose(b.p, b.q, scale.setScalar(size));
+          }
+        }
+        mesh.setMatrixAt(i, matrix);
+      });
+      mesh.visible = busy;
+      if (!busy) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  });
+  const pool = (kind: Kind) => ({
+    ref: (mesh: InstancedMesh | null) => {
+      if (mesh && meshes.current[kind] !== mesh)
+        for (let i = 0; i < COUNT[kind]; i++) mesh.setMatrixAt(i, hidden);
+      meshes.current[kind] = mesh;
+    },
+    args: [undefined, undefined, COUNT[kind]] as [undefined, undefined, number],
+    frustumCulled: false,
+    visible: false,
+  });
+  return (
+    <>
+      <instancedMesh {...pool("streak")}>
+        <boxGeometry />
+        <meshBasicMaterial
+          color="#ffe3a0"
+          blending={AdditiveBlending}
+          transparent
+          depthWrite={false}
+        />
+      </instancedMesh>
+      <instancedMesh {...pool("spark")}>
+        <boxGeometry />
+        <meshBasicMaterial />
+      </instancedMesh>
+      <instancedMesh {...pool("puff")}>
+        <icosahedronGeometry args={[1, 1]} />
+        <meshBasicMaterial color="#cdbfa8" transparent opacity={0.24} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh {...pool("hole")}>
+        <circleGeometry args={[1, 8]} />
+        <meshBasicMaterial color="#1c1714" polygonOffset polygonOffsetFactor={-2} />
+      </instancedMesh>
+      <instancedMesh {...pool("shell")}>
+        <cylinderGeometry args={[0.0045, 0.0045, 0.021, 6]} />
+        <meshStandardMaterial color="#d8a13c" metalness={0.5} roughness={0.35} />
+      </instancedMesh>
+      <instancedMesh {...pool("flash")}>
+        <octahedronGeometry />
+        <meshBasicMaterial
+          color="#ffc04d"
+          blending={AdditiveBlending}
+          transparent
+          depthWrite={false}
+        />
+      </instancedMesh>
+    </>
+  );
+}

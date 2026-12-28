@@ -1,0 +1,192 @@
+import { getAudioContext, resumeAudioContext } from "../audio/audio-context";
+import { audioBus, worldAudioAudible } from "../audio/audio-manager";
+import { weapons } from "../../../relay/arena-world.mjs";
+
+// Crack, body and room echo differ per weapon: rifle, SMG, shotgun, sniper, pistol.
+const voices = [
+  {
+    length: 0.62,
+    crack: 0.011,
+    body: 0.055,
+    cut: 0.34,
+    low: 150,
+    thump: 0.075,
+    tail: 0.17,
+    bolt: 0.062,
+  },
+  {
+    length: 0.4,
+    crack: 0.008,
+    body: 0.036,
+    cut: 0.46,
+    low: 185,
+    thump: 0.045,
+    tail: 0.1,
+    bolt: 0.045,
+  },
+  { length: 0.95, crack: 0.02, body: 0.12, cut: 0.2, low: 92, thump: 0.15, tail: 0.26, bolt: 0.42 },
+  {
+    length: 1.35,
+    crack: 0.018,
+    body: 0.095,
+    cut: 0.28,
+    low: 108,
+    thump: 0.17,
+    tail: 0.42,
+    bolt: 0.62,
+  },
+  {
+    length: 0.42,
+    crack: 0.009,
+    body: 0.042,
+    cut: 0.4,
+    low: 210,
+    thump: 0.05,
+    tail: 0.11,
+    bolt: 0.055,
+  },
+];
+const shots = new Map<number, AudioBuffer>();
+function shot(ctx: AudioContext, kit: number) {
+  let buffer = shots.get(kit);
+  if (buffer) return buffer;
+  const v = voices[kit]!,
+    rate = ctx.sampleRate,
+    size = Math.ceil(v.length * rate);
+  buffer = ctx.createBuffer(1, size, rate);
+  const out = buffer.getChannelData(0);
+  // Filter coefficients are written for 48 kHz.
+  const k = (c: number) => 1 - (1 - c) ** (48000 / rate);
+  const cut = k(v.cut),
+    dark = k(0.075);
+  let body = 0,
+    room = 0,
+    phase = 0;
+  for (let i = 0; i < size; i++) {
+    const t = i / rate,
+      noise = Math.random() * 2 - 1;
+    body += (noise - body) * cut;
+    phase += (2 * Math.PI * (42 + v.low * Math.exp(-t / 0.03))) / rate;
+    let s =
+      (noise - body) * 1.5 * Math.exp(-t / v.crack) +
+      body * 1.9 * Math.exp(-t / v.body) +
+      Math.sin(phase) * 1.15 * Math.exp(-t / v.thump);
+    // The blast comes back off the containers and buildings.
+    room += (noise - room) * dark;
+    for (const [at, level] of [
+      [0.02, 0.75],
+      [0.093, 0.5],
+      [0.171, 0.32],
+    ] as const)
+      if (t > at) s += room * level * Math.exp(-(t - at) / v.tail);
+    const bolt = t - v.bolt;
+    if (bolt > 0) s += (noise - body) * 0.2 * Math.exp(-bolt / 0.006);
+    out[i] = Math.tanh(s * 1.35) * Math.min(1, (size - i) / (0.05 * rate));
+  }
+  shots.set(kit, buffer);
+  return buffer;
+}
+/** Metal clicks for a reload: magazine out, magazine in, bolt home. */
+function clicks(ctx: AudioContext, seconds: number, bus: AudioNode, level: number) {
+  for (const [part, freq, gainAt] of [
+    [0.12, 1900, 0.7],
+    [0.62, 1300, 1],
+    [0.86, 2400, 0.9],
+    [0.91, 1700, 0.8],
+  ] as const) {
+    const at = ctx.currentTime + seconds * part;
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain();
+    source.buffer = shot(ctx, 4);
+    filter.type = "bandpass";
+    filter.frequency.value = freq;
+    filter.Q.value = 3.5;
+    gain.gain.setValueAtTime(level * gainAt, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+    source.connect(filter).connect(gain).connect(bus);
+    source.start(at, 0, 0.06);
+  }
+}
+/** The city HUD suspends audio as it unmounts, so the arena keeps the context running itself. */
+export function bindSound() {
+  const wake = () => {
+    if (!document.hidden) void resumeAudioContext();
+  };
+  const visibility = () => {
+    if (document.hidden)
+      void getAudioContext()
+        ?.suspend()
+        .catch(() => undefined);
+    else wake();
+  };
+  const gestures = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
+  wake();
+  for (const name of gestures) window.addEventListener(name, wake, { passive: true });
+  document.addEventListener("visibilitychange", visibility);
+  return () => {
+    for (const name of gestures) window.removeEventListener(name, wake);
+    document.removeEventListener("visibilitychange", visibility);
+  };
+}
+type Ear = { distance: number; pan: number };
+export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
+  const ctx = getAudioContext();
+  if ((kind === "damage" && !own) || !ctx || !worldAudioAudible()) return;
+  const bus = audioBus("sfx");
+  const near = own || !ear ? 1 : 1 / (1 + ear.distance / 11);
+  if (kind === "shot" || kind === "hit") {
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    source.buffer = shot(ctx, kit);
+    // Small pitch changes keep automatic fire from sounding like a loop.
+    source.playbackRate.value = 0.96 + Math.random() * 0.08;
+    filter.type = "lowpass";
+    filter.frequency.value = own ? 18000 : 1400 + 14000 * near * near;
+    gain.gain.value = [0.3, 0.25, 0.42, 0.44, 0.27][kit]! * near;
+    pan.pan.value = own || !ear ? 0 : ear.pan * 0.8;
+    source.connect(filter).connect(gain).connect(pan).connect(bus);
+    source.start();
+    return;
+  }
+  if (kind === "reload") {
+    if (own || near > 0.5) clicks(ctx, weapons[kit]!.reload, bus, (own ? 0.5 : 0.2) * near);
+    return;
+  }
+  const heavy =
+    kind === "damage" ||
+    kind === "hurt" ||
+    kind === "stagger" ||
+    kind.startsWith("heavy") ||
+    kind === "slam" ||
+    kind === "out" ||
+    kind === "wind";
+  const duration =
+    kind === "mark" ? 0.07 : kind === "head" ? 0.16 : kind === "hurt" ? 0.16 : heavy ? 0.44 : 0.26;
+  const freq = heavy
+    ? 98
+    : kind === "parry"
+      ? 1260
+      : kind === "mark"
+        ? 1680
+        : kind === "head"
+          ? 2350
+          : kind === "kill"
+            ? 990
+            : 620;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator(),
+    gain = ctx.createGain();
+  osc.type = heavy ? "sawtooth" : "triangle";
+  osc.frequency.setValueAtTime(freq, t);
+  if (kind === "kill") osc.frequency.setValueAtTime(1485, t + 0.09);
+  else
+    osc.frequency.exponentialRampToValueAtTime(freq * (kind === "hook" ? 2 : 0.21), t + duration);
+  gain.gain.setValueAtTime(own ? 0.085 : 0.029 * near, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  osc.connect(gain).connect(bus);
+  osc.start(t);
+  osc.stop(t + duration);
+}

@@ -1,3 +1,5 @@
+import { arenaGate, returnPoint, type Gate } from "../arena/gates";
+import { arenaMessage } from "../arena/store";
 import type { GbkArena } from "../world/gbk-layout";
 import { create } from "zustand";
 import { connectionId, renewChannel, useChannels } from "@/net/channel-store";
@@ -28,7 +30,7 @@ type State = {
 };
 const empty = { gate: null, visit: null, busy: false, error: "", request: "", board: null };
 export const useVisit = create<State>(() => empty);
-export function gateReady(site: Site | GbkArena) {
+export function gateReady(site: Site | GbkArena | Gate) {
   const game = useGame.getState(),
     mobility = useMobility.getState();
   return (
@@ -59,6 +61,12 @@ export function resetVisit() {
   useSports.setState({ matches: [], venue: "", at: 0, resultAt: undefined });
 }
 export function arrive(visit: Visit) {
+  const gate = arenaGate(visit.venue);
+  if (gate) {
+    arenaMessage(null);
+    useGame.setState({ pendingTeleport: returnPoint(gate), waypoint: null, nearby: null });
+    return;
+  }
   const site = siteByKey(visit.venue);
   if (!site) return;
   useVisit.setState({ ...empty, visit });
@@ -146,6 +154,43 @@ export async function visitCommand(action: "enter" | "exit") {
     const error = e instanceof Error ? e.message : "Tiket belum tersambung.";
     useVisit.setState({ error });
     if (!enter) useGame.getState().setToast(error);
+  } finally {
+    useVisit.setState({ busy: false });
+  }
+}
+
+export async function visitArena(gate: Gate, enter: boolean) {
+  const lease = useChannels.getState().lease;
+  if (!lease || useVisit.getState().busy || (enter && (!gateReady(gate) || lease.visit))) return;
+  if (enter && !(getActiveChannel() instanceof RelayChannel)) {
+    useGame.getState().setToast("Arena memerlukan koneksi World realtime.");
+    return;
+  }
+  useVisit.setState({ busy: true, error: "" });
+  try {
+    if (enter && (!(await syncMobilityPosition()) || !gateReady(gate)))
+      throw new Error("Dekati pintu arena dengan berjalan kaki.");
+    if (lease.channel !== useChannels.getState().lease?.channel) return;
+    if (enter) arenaMessage(null);
+    await worldRequest("venues", {
+      action: enter ? "enter" : "exit",
+      venue: gate.key,
+      price: 0,
+      channel: lease.channel,
+      connectionId,
+      requestId: enter ? createId() : lease.visit?.visitId,
+    });
+    useHud.getState().setSheet(null);
+    useGame.setState({ waypoint: null, nearby: null });
+    await renewChannel();
+    if ((useChannels.getState().lease?.visit?.venue === gate.key) !== enter) await renewChannel();
+    if ((useChannels.getState().lease?.visit?.venue === gate.key) !== enter)
+      throw new Error("Sesi belum tersambung. Coba lagi.");
+    if (!enter) arenaMessage(null);
+  } catch (e) {
+    const error = e instanceof Error ? e.message : "Arena belum tersambung.";
+    useVisit.setState({ error });
+    useGame.getState().setToast(error);
   } finally {
     useVisit.setState({ busy: false });
   }

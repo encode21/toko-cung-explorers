@@ -1,3 +1,4 @@
+import { CAWANG_BASE } from "@/game/arena/gates";
 import { HI } from "@/game/world/bundaran-hi";
 import { GBK_FIELDS, GBK_WALKS } from "@/game/world/gbk-layout";
 import { ALL_SITES } from "@/game/venues/layout";
@@ -139,6 +140,7 @@ export function drawJakartaMap(
   ctx.strokeStyle = MAP.sand;
   ctx.stroke();
   fill(JAKARTA_OPEN, MAP.green);
+  fill([CAWANG_BASE], MAP.driveway);
   for (const [x, z, w, d] of GBK_WALKS) fill([rect(x, z, w, d)], MAP.walk);
   for (const [kind, x, z, w, d] of GBK_FIELDS)
     fill([rect(x, z, w, d)], kind === "hoki" ? "#4888b4" : "#5e9e54");

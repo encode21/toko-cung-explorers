@@ -286,6 +286,7 @@ const mocks = {
   "@/game/bromo/actions": { bromoContextActions: noActions },
   "@/game/bromo/camp-actions": { campActions: noActions },
   "@/game/world/gbk-layout": { GBK_ARENAS: [] },
+  "@/game/arena/gates": { gates: [] },
   "@/game/mall/actions": { mallActions: noActions },
   "@/game/entertainment/layout": await tsImport(
     "../src/game/entertainment/layout.ts",

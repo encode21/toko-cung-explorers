@@ -1,0 +1,319 @@
+import { randomUUID } from "node:crypto";
+import { DT, gunModes, duelModes, clamp } from "./arena-world.mjs";
+import { fighter, start, finish, tick, retry } from "./combat.mjs";
+import { newBrain, think } from "./bots.mjs";
+
+const actions = ["fire", "jump", "slide", "dash", "hook", "swap", "reload", "one", "two", "parry"];
+const number = (v, limit) => (Number.isFinite(v) ? clamp(v, -limit, limit) : 0);
+function allowed(r, a) {
+  const m = r.match;
+  if (m.phase !== "lobby" && !(m.phase === "play" && m.mode === "hunt" && m.stage < 3))
+    return false;
+  if (m.players.length >= (m.gun ? 12 : m.mode === "hunt" ? 4 : 2)) return false;
+  return m.access === "public" || r.invites.has(a.id);
+}
+function balanced(m) {
+  const count = (t) => m.players.filter((p) => p.team === t).length;
+  return m.mode === "hunt" || (count(0) > 0 && count(0) === count(1) && count(0) <= 3);
+}
+export function createArena(send) {
+  const groups = new Map();
+  function state(a, error) {
+    if (!a?.ws || a.ws.bufferedAmount > 128 * 1024) return;
+    const payload = { room: a.room?.match ?? null, error };
+    if (!a.room) {
+      payload.rooms = [];
+      for (const r of a.group.rooms) {
+        const m = r.match;
+        if (allowed(r, a))
+          payload.rooms.push({
+            id: m.id,
+            mode: m.mode,
+            host: m.players.find((p) => p.id === m.host)?.name,
+            count: m.players.length,
+            stage: m.phase === "play" ? m.stage : null,
+            invited: r.invites.has(a.id),
+          });
+      }
+    } else if (a.room.match.access === "friends" && a.room.match.host === a.id) {
+      payload.available = [...a.group.members.values()]
+        .filter((v) => v.ws && !v.room)
+        .map((v) => ({ id: v.id, name: v.name, invited: a.room.invites.has(v.id) }));
+    }
+    send(a.ws, { t: "bc", event: "arena_state", payload });
+  }
+  function notify(g) {
+    for (const a of g.members.values()) state(a);
+  }
+  function pause(m, now) {
+    const deadlines = m.players.filter((p) => p.team >= 0 && p.offline).map((p) => p.offline);
+    m.pause =
+      m.phase === "play" && m.mode !== "hunt" && deadlines.length
+        ? Math.max(0, Math.ceil((Math.min(...deadlines) - now) / 1000))
+        : 0;
+  }
+  function leave(a, remove = false) {
+    const g = a.group,
+      r = a.room;
+    if (r) {
+      const m = r.match,
+        p = a.player;
+      m.players = m.players.filter((v) => v !== p);
+      r.inputs.delete(a.id);
+      const humans = m.players.filter((v) => !v.bot);
+      if (!humans.length) g.rooms.delete(r);
+      else {
+        if (m.host === a.id) m.host = (humans.find((v) => !v.offline) ?? humans[0]).id;
+        if (m.phase === "play" && p.team >= 0) {
+          if (m.mode === "hunt") {
+            if (!m.players.some((v) => !v.waiting)) finish(m, 1, "Kelompok keluar");
+          } else if (!m.players.some((v) => v.team === p.team)) {
+            finish(m, 1 - p.team, "Lawan keluar");
+          }
+        }
+        pause(m, Date.now());
+      }
+      a.room = null;
+      a.player = null;
+    }
+    if (remove) {
+      g.members.delete(a.id);
+      if (a.ws) a.ws.arena = null;
+      if (!g.members.size) groups.delete(g.key);
+    }
+    notify(g);
+  }
+  function auth(ws, visit) {
+    const { player: id, channel, name, connection } = ws.session;
+    const venue = visit?.venue,
+      key = channel + "/" + venue;
+    if (ws.arena && (ws.arena.visit !== visit?.visitId || ws.arena.group.key !== key))
+      leave(ws.arena, true);
+    if (!id || !visit?.visitId || !["gun", "sword"].includes(venue)) return;
+    if (!groups.has(key))
+      groups.set(key, { key, gun: venue === "gun", members: new Map(), rooms: new Set() });
+    const g = groups.get(key);
+    let a = g.members.get(id);
+    if (a && (a.visit !== visit.visitId || (a.player?.offline && a.player.offline <= Date.now()))) {
+      leave(a, true);
+      groups.set(key, g);
+      a = null;
+    }
+    if (!a) {
+      a = { id, name: name || "Explorer", group: g, visit: visit.visitId, kit: 0 };
+      g.members.set(id, a);
+    }
+    if (a.ws && a.ws !== ws) {
+      a.ws.arena = null;
+      a.room?.inputs.delete(a.id);
+    }
+    if (a.ws !== ws) a.seq = -1;
+    a.ws = ws;
+    ws.arena = a;
+    if (a.player) {
+      a.player.offline = 0;
+      a.player.connection = connection;
+      pause(a.room.match, Date.now());
+    }
+    notify(g);
+  }
+  function disconnect(ws) {
+    const a = ws.arena;
+    if (!a) return;
+    ws.arena = null;
+    a.ws = null;
+    if (!a.room || a.room.match.phase !== "play") return leave(a, true);
+    a.room.inputs.delete(a.id);
+    a.player.offline = Date.now() + 30000;
+    pause(a.room.match, Date.now());
+    notify(a.group);
+  }
+  function join(a, r) {
+    const m = r.match;
+    const count = (t) => m.players.filter((v) => v.team === t).length;
+    const team =
+      m.mode === "hunt" ? 0 : count(0) + count(1) >= 6 ? -1 : count(0) <= count(1) ? 0 : 1;
+    a.player = {
+      ...fighter(a.id, a.name, team, a.kit),
+      waiting: m.phase === "play",
+      connection: a.ws.session.connection,
+      ready: a.id === m.host,
+    };
+    a.room = r;
+    r.invites.delete(a.id);
+    m.players.push(a.player);
+  }
+  function command(ws, d) {
+    const a = ws.arena;
+    if (!a || !d || typeof d !== "object" || ws.session.exp <= Date.now() / 1000) return;
+    const { group: g, room: r, player: p } = a,
+      m = r?.match;
+    const host = m?.host === a.id;
+    if (d.action === "sync") return state(a);
+    if (d.action === "input") {
+      if (
+        !m ||
+        m.id !== d.room ||
+        m.round !== d.round ||
+        m.game !== d.game ||
+        m.phase !== "play" ||
+        m.pause ||
+        p.team < 0 ||
+        p.waiting ||
+        p.hp <= 0 ||
+        !Number.isSafeInteger(d.seq) ||
+        d.seq <= a.seq
+      )
+        return;
+      a.seq = d.seq;
+      const press = r.inputs.get(a.id)?.press ?? {};
+      for (const key of actions) if (d.press?.[key] === true) press[key] = true;
+      r.inputs.set(a.id, {
+        seq: d.seq,
+        press,
+        ticks: 8,
+        x: number(d.x, 1),
+        z: number(d.z, 1),
+        yaw: number(d.yaw, 10000),
+        pitch: number(d.pitch, 1.42),
+        run: d.run === true,
+        jump: d.jump === true,
+        fire: d.fire === true,
+        aim: d.aim === true,
+      });
+      return;
+    }
+    if (d.action === "respawn") {
+      if (m?.gun && m.phase === "play" && p.hp <= 0 && p.respawn > 0 && p.respawn <= 2.5)
+        p.respawn = DT;
+      return;
+    }
+    if (d.action === "leave") return leave(a);
+    if (
+      d.action === "kit" &&
+      // A fallen gunner may pick the weapon for the next life.
+      (!m ||
+        m.phase === "lobby" ||
+        p.waiting ||
+        (m.gun && m.phase === "play" && p.team >= 0 && p.hp <= 0)) &&
+      Number.isInteger(d.kit) &&
+      d.kit >= 0 &&
+      d.kit < (g.gun ? 4 : 5)
+    ) {
+      a.kit = d.kit;
+      if (p) p.kit = a.kit;
+    } else if (
+      !m &&
+      d.action === "create" &&
+      (g.gun ? gunModes : [...duelModes, "hunt"]).includes(d.mode)
+    ) {
+      const access =
+        d.mode === "hunt" && ["friends", "solo"].includes(d.access) ? d.access : "public";
+      const room = {
+        match: {
+          id: randomUUID(),
+          gun: g.gun,
+          access,
+          phase: "lobby",
+          mode: d.mode,
+          host: a.id,
+          players: [],
+          game: 0,
+        },
+        invites: new Set(),
+        inputs: new Map(),
+        brains: new Map(),
+      };
+      g.rooms.add(room);
+      join(a, room);
+    } else if (!m && d.action === "join") {
+      const room = [...g.rooms].find((x) => x.match.id === d.id);
+      if (!room || !allowed(room, a)) return state(a, "Ruang sudah terkunci atau penuh.");
+      join(a, room);
+    } else if (m?.phase === "lobby" && d.action === "ready") p.ready = !p.ready;
+    else if (
+      host &&
+      d.action === "assign" &&
+      m.gun &&
+      m.phase === "lobby" &&
+      [-1, 0, 1].includes(d.team)
+    ) {
+      const v = m.players.find((v) => v.id === d.id);
+      if (v) v.team = d.team;
+    } else if (host && d.action === "bot" && m.gun && m.phase === "lobby") {
+      const count = (t) => m.players.filter((v) => v.team === t).length;
+      if (count(0) + count(1) >= 6) return state(a, "Kedua tim sudah penuh.");
+      let n = 1;
+      while (m.players.some((v) => v.id === "bot-" + n)) n++;
+      const kit = Math.floor(Math.random() * 4);
+      m.players.push({
+        ...fighter("bot-" + n, "Bot " + n, count(0) <= count(1) ? 0 : 1, kit),
+        bot: true,
+        ready: true,
+      });
+    } else if (host && d.action === "unbot" && m.phase === "lobby")
+      m.players = m.players.filter((v) => !v.bot || v.id !== d.id);
+    else if (host && d.action === "invite" && m.access === "friends" && g.members.has(d.id))
+      r.invites.add(d.id);
+    else if (host && d.action === "start" && m.phase === "lobby") {
+      if (!balanced(m)) return state(a, "Atur dua tim seimbang dengan 1–3 pemain per tim.");
+      if (m.players.some((v) => v.team >= 0 && !v.ready && v.id !== a.id))
+        return state(a, "Tunggu semua pemain siap.");
+      m.game++;
+      m.pause = 0;
+      start(m);
+    } else if (
+      host &&
+      d.action === "retry" &&
+      m.mode === "hunt" &&
+      m.phase === "done" &&
+      m.winner === 1
+    ) {
+      r.inputs.clear();
+      m.game++;
+      retry(m);
+    } else if (host && d.action === "rematch" && m.phase === "done") {
+      if (m.players.some((v) => v.offline)) return state(a, "Tunggu pemain tersambung kembali.");
+      r.inputs.clear();
+      m.phase = "lobby";
+      for (const v of m.players) {
+        v.ready = !!v.bot || v.id === m.host;
+        v.waiting = false;
+      }
+    } else return;
+    notify(g);
+  }
+  let frame = 0;
+  function step(now = Date.now()) {
+    frame++;
+    for (const g of groups.values()) {
+      for (const a of g.members.values()) if (!a.ws && a.player?.offline <= now) leave(a, true);
+      for (const r of g.rooms) {
+        const m = r.match;
+        if (m.phase !== "play") continue;
+        pause(m, now);
+        const stage = m.stage,
+          round = m.round;
+        if (!m.pause && m.intro <= 0 && m.breakTime <= 0)
+          for (const p of m.players) {
+            if (!p.bot || p.team < 0 || p.hp <= 0) {
+              r.brains.delete(p.id);
+              continue;
+            }
+            if (!r.brains.has(p.id)) r.brains.set(p.id, newBrain(p.yaw));
+            r.inputs.set(p.id, think(m, p, r.brains.get(p.id)));
+          }
+        tick(m, r.inputs);
+        if (m.round !== round) {
+          r.inputs.clear();
+          r.brains.clear();
+        }
+        if (m.phase === "done" || stage !== m.stage) notify(g);
+        else if (frame % 2 === 0) for (const p of m.players) state(g.members.get(p.id));
+      }
+    }
+  }
+  const timer = setInterval(step, DT * 1000);
+  timer.unref();
+  return { auth, disconnect, command, step, close: () => clearInterval(timer) };
+}

@@ -91,6 +91,7 @@ const plan: [string, number, -1 | 1, number, ...string[]][] = [
   ["sutoyo", 90, -1, 3, "tj-cawang-sentral"],
   ["lingkar-selatan", 91, 1, 4, "venue-park"],
   ["gudang", 20, -1, 2, "map-warehouse"],
+  ["haryono", 315, -1, 3, "venue-gun"],
 ];
 
 export function visitorParking(

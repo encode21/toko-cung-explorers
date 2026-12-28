@@ -52,6 +52,8 @@ function vehicleRevisions(
 export default defineConfig({
   vite: {
     plugins: [serverEnvFromDotenv()],
+    // Build output and browser-check pages are not part of the game. Their changes reload open tabs.
+    server: { watch: { ignored: ["**/.output/**", "**/tests/fixtures/**"] } },
     // Prebundle the dialogue with the renderer so a late import cannot load a second React URL.
     optimizeDeps: { include: ["@radix-ui/react-dialog", "lucide-react"] },
     define: {

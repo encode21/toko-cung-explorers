@@ -106,6 +106,12 @@ export const EXPANSION_DESTINATIONS = [
     marker: [BLOK_M.x, BLOK_M.z],
   },
   {
+    id: "venue-gun",
+    label: "Markas Cawang",
+    detail: "Arena Gun di balik gerbang hitam, ujung boulevard. Masuk gratis.",
+    position: [298, 0, -46],
+  },
+  {
     id: "venue-cawang",
     label: "Cawang",
     detail: "Simpang Jl. MT Haryono dan Jl. Mayjen Sutoyo di timur Pancoran.",

@@ -1,3 +1,4 @@
+import { arenaGate, returnPoint } from "../arena/gates";
 import { inSeribu } from "@/game/seribu/model";
 import { inMandalika } from "../mandalika/model";
 import { inAirport } from "../airport/model";
@@ -5,7 +6,7 @@ import { inBromo } from "../bromo/model";
 import { tollTunnel } from "../bromo/toll";
 import { ownVehicle } from "../vehicles/runtime";
 import { siteAt } from "@/game/venues/layout";
-import { recoverVisit, useVisit } from "@/game/venues/store";
+import { visitArena, recoverVisit, useVisit } from "@/game/venues/store";
 import { useLayoutEffect } from "react";
 import { useChannels } from "@/net/channel-store";
 import { useNet } from "@/net/net-store";
@@ -35,6 +36,8 @@ function currentPlace(): TravelPlace {
   function place(location: string, art: TravelPlace["art"], title: string) {
     return { key: `${rev}/${location}`, revision: rev, art, title };
   }
+  const gate = arenaGate(useChannels.getState().lease?.visit?.venue);
+  if (gate) return place("battle/" + gate.key, "venue", gate.label);
   const instance = dungeon.data?.instance;
   if (instance && instance.realm !== "WORLD")
     return place("dungeon:" + instance.realm, "misi", "Menuju Principal Dungeon");
@@ -83,6 +86,11 @@ function recoverLocation() {
   const place = currentPlace();
   if (place.art === "kota" || place.art === "misi") {
     failWorldEntry();
+    return;
+  }
+  const arena = arenaGate(useChannels.getState().lease?.visit?.venue);
+  if (arena) {
+    void visitArena(arena, false);
     return;
   }
   if (place.art === "venue") {
@@ -138,6 +146,11 @@ export function useSceneTravel() {
     }
     const stops = [
       useChannels.subscribe((s, old) => {
+        const previous = arenaGate(old.lease?.visit?.venue);
+        if (s.lease && previous !== arenaGate(s.lease.visit?.venue)) {
+          if (previous) useGame.setState({ pendingTeleport: returnPoint(previous) });
+          reconcile();
+        }
         if (s.lease && !old.lease && !useTravelScene.getState().target)
           startTravelRuntime(currentPlace());
       }),

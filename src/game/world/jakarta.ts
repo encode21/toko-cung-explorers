@@ -1,3 +1,4 @@
+import { CAWANG_BASE } from "../arena/gates.ts";
 import { MALL } from "../mall/layout.ts";
 import { BRT_SEPARATORS, brtCorridor, roadEdge } from "./transjakarta.ts";
 import { HI } from "./bundaran-hi.ts";
@@ -646,6 +647,7 @@ Object.assign(trunojoyo, MALL);
 export const JAKARTA_BLOCKS = blocks.filter((b) => {
   if (b.id === "mampang-238" || b.id === "bangka-1003") return false;
   const footprint = rect(b.x, b.z, b.w, b.d);
+  if (intersects(footprint, CAWANG_BASE)) return false;
   return (
     !reserved.some((bounds) => intersects(footprint, bounds, 2)) &&
     !CIVIC_TERRACES.some(({ bounds }) => intersects(footprint, bounds, 2)) &&

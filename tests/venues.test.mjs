@@ -121,3 +121,18 @@ test("both PvP cameras clear the back posts and frame the full playable area", (
     }
   }
 });
+
+test("arena exits land on their own unlocked gate, including Bromo elevation", async () => {
+  const { gates, returnPoint, arenaGate } = await import("../src/game/arena/gates.ts");
+  const exits = { gun: [298, 0.83, -46], sword: [-4900, 635.83, -6400] };
+  for (const gate of gates) {
+    const p = returnPoint(gate);
+    assert.equal(arenaGate(gate.key), gate);
+    assert.deepEqual(p, exits[gate.key]);
+    assert.ok(atGate(gate, p));
+    assert.ok(!atGate(gate, [p[0], p[1] + 3, p[2]]));
+    assert.ok(!atGate(gate, [p[0] + 4, p[1], p[2]]));
+    assert.ok(!siteAt(p[0], p[2]));
+  }
+  assert.equal(arenaGate("gbk"), undefined);
+});

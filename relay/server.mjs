@@ -1,6 +1,7 @@
 // Self-hosted realtime relay for World rooms: broadcast + presence, authorized by the
 // HS256 lease token Laravel already signs (WorldChannels::signRealtimeToken).
 // Also serves POST /realtime/v1/api/broadcast so Laravel's GM chat works unchanged.
+import { createArena } from "./arena.mjs";
 import { createSports } from "./sports.mjs";
 import crypto from "node:crypto";
 import http from "node:http";
@@ -66,20 +67,29 @@ export function createRelay({
 
   const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
   const sports = createSports(send);
+  const arena = createArena(send);
   // Inventory signs a species record for this connection. Never forward the proof.
   const filterTrophy = (pose, session) => {
     if (!pose?.trophy) return;
     const { fishId, bestCm, proof } = pose.trophy;
     delete pose.trophy;
     if (
-      pose.id !== session.connection || pose.anim !== "CarryBox" ||
-      typeof fishId !== "string" || !/^[a-z]+$/.test(fishId) ||
-      !Number.isFinite(bestCm) || bestCm <= 0 || bestCm > 130 ||
-      typeof proof !== "string" || !/^[0-9a-f]{64}$/.test(proof)
-    ) return;
+      pose.id !== session.connection ||
+      pose.anim !== "CarryBox" ||
+      typeof fishId !== "string" ||
+      !/^[a-z]+$/.test(fishId) ||
+      !Number.isFinite(bestCm) ||
+      bestCm <= 0 ||
+      bestCm > 130 ||
+      typeof proof !== "string" ||
+      !/^[0-9a-f]{64}$/.test(proof)
+    )
+      return;
     const mm = Math.round(bestCm * 10);
-    const expected = crypto.createHmac("sha256", secret)
-      .update(`fish:${session.channel}:${session.connection}:${fishId}:${mm}`).digest();
+    const expected = crypto
+      .createHmac("sha256", secret)
+      .update(`fish:${session.channel}:${session.connection}:${fishId}:${mm}`)
+      .digest();
     if (crypto.timingSafeEqual(expected, Buffer.from(proof, "hex")))
       pose.trophy = { fishId, bestCm: mm / 10 };
   };
@@ -113,6 +123,7 @@ export function createRelay({
     const s = ws.session;
     if (!s?.topic) return;
     sports.disconnect(ws);
+    arena.disconnect(ws);
     rooms.get(s.topic)?.delete(ws);
     if (!rooms.get(s.topic)?.size) rooms.delete(s.topic);
     const map = presence.get(s.topic);
@@ -155,6 +166,7 @@ export function createRelay({
       rooms.get(m.topic).add(ws);
       send(ws, { t: "joined" });
       sports.auth(ws, claims.visit);
+      arena.auth(ws, claims.visit);
       const state = {};
       for (const [key, p] of presence.get(m.topic) ?? []) state[key] = p.meta;
       send(ws, { t: "presence", state });
@@ -169,6 +181,7 @@ export function createRelay({
       s.exp = claims.exp;
       s.name = claims.name;
       sports.auth(ws, claims.visit);
+      arena.auth(ws, claims.visit);
       return;
     }
     // Token bucket: excess messages are dropped, the socket stays open.
@@ -178,7 +191,8 @@ export function createRelay({
     if (s.tokens < 1) return send(ws, { t: "ack", ref: m.ref, status: "rate limited" });
     s.tokens -= 1;
     if (m.t === "bc" && typeof m.event === "string") {
-      if (m.event === "sports_state") return;
+      if (m.event === "sports_state" || m.event === "arena_state") return;
+      if (m.event === "arena") return arena.command(ws, m.payload);
       if (m.event === "sports") return sports.command(ws, m.payload);
       if (m.event === "state") filterTrophy(m.payload, s);
       const payload = stampSender(m.event, m.payload ?? null, s);
@@ -234,7 +248,7 @@ export function createRelay({
           (m) =>
             m?.topic !== `world:${claims.world_channel}` ||
             typeof m.event !== "string" ||
-            ["sports", "sports_state"].includes(m.event),
+            ["sports", "sports_state", "arena", "arena_state"].includes(m.event),
         )
       )
         return reply(403, { error: "topic_not_allowed" });
@@ -283,6 +297,7 @@ export function createRelay({
     close: () =>
       new Promise((resolve) => {
         sports.close();
+        arena.close();
         clearInterval(sweeper);
         for (const ws of wss.clients) ws.terminate();
         wss.close(() => server.close(() => resolve()));

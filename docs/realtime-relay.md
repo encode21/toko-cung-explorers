@@ -68,3 +68,16 @@ Untuk kembali ke Supabase, hapus variabel Actions `VITE_REALTIME_URL`, jalankan 
 Jalankan `npm run test:relay` untuk menguji socket, akses bertiket, kapasitas tim dan aturan pertandingan. Jalankan `node scripts/check-venues-browser.mjs` untuk memeriksa gerbang, tampilan dan kontrol permainan di Chromium lokal.
 
 Jika chat tersambung tetapi lapangan terus menunggu, periksa `curl -fsS http://127.0.0.1:8091/health`. Relay yang mendukung pertandingan mengembalikan `"sports":true`. Untuk memperbarui relay saja, jalankan `docker compose up -d --pull always --no-build --wait realtime` saat tidak ada pertandingan aktif. Sambungan pemain akan dibuka ulang. Tombol **Coba lagi** memperbarui sesi kunjungan tanpa membeli tiket kedua.
+
+## Battle Arena Cawang dan Gua Kaldera
+
+Laravel mengesahkan pintu melalui `POST /api/world/venues` lalu memasukkan `visit.venue` bernilai `gun` atau `sword`, `visitId` dan `courts: 0` ke lease World. Biaya keduanya nol. Pintu Sword memerlukan kunjungan Bromo aktif di channel yang sama. Gunakan tabel kunjungan yang sudah ada. Tidak ada migrasi baru.
+
+Relay mengelompokkan ruang berdasarkan channel dan arena. Klien mengirim perintah `arena` dan menerima `arena_state` hanya dari relay. Simulasi berjalan 30 kali per detik, snapshot pertandingan 15 kali per detik, dan klien mengirim input berkala 20 kali per detik. Tombol aksi juga bisa memicu kiriman langsung dengan jeda minimum 25 milidetik antarkiriman. Arena memprediksi gerakan lokal sementara menunggu konfirmasi input dari relay. Skor, HP, jurus, proyektil dan gerakan dihitung di relay. Pemulihan slot memerlukan akun, channel, arena, dan ID kunjungan yang sama dalam 30 detik. Status pertandingan hanya hidup di proses relay. Pastikan semua pemain satu channel diarahkan ke proses yang sama.
+
+1. Rilis Laravel dengan dukungan kedua gerbang, kemudian relay beserta semua modul dalam direktori `relay/`, lalu web dengan `VITE_REALTIME_URL`. Pastikan `public/assets/arena/` terlayani bersama web.
+2. Jalankan `npm run test:relay`, `node --import tsx --test tests/room-recovery.test.mjs tests/travel-loader.test.mjs tests/bromo-resume.test.mjs tests/venues.test.mjs` dan `node scripts/check-arena-browser.mjs`. Pratinjau lokal masuk ke `/tmp/arena-qa` atau direktori `ARENA_OUTPUT`. Uji browser memakai relay lokal dan klaim uji. Untuk membandingkan tampilan, adegan tiap tahap dungeon juga ditampilkan dari snapshot simulasi yang dibekukan.
+3. Di staging, pakai dua akun World untuk masuk dari Markas Cawang, selesaikan pertandingan, ulangi dari Gua Kaldera untuk duel dan dungeon, putuskan koneksi satu klien, lalu periksa titik pulang serta saldo. Ulangi pada HP fisik dalam landscape dan ukur memori setelah tiga kunjungan.
+4. Jika perlu pemulihan, hentikan pembuatan kunjungan arena baru di backend sambil mempertahankan keluar dan perpanjangan kunjungan. Tunggu ruang aktif selesai, kembalikan versi web dan relay yang cocok, lalu tutup sisa kunjungan arena sebelum menurunkan versi Laravel. Restart relay mengakhiri pertandingan tanpa menentukan pemenang.
+
+Model pedang, senjata api, dan penjaga dibuat khusus untuk World. Bangun ulang dengan `sh art/arena/build.sh` dan arahkan `BLENDER` ke executable Blender bila diperlukan. Tekstur batu memakai kembali [Rock Face 03 berlisensi CC0](../public/assets/mountain/LICENSE.md).

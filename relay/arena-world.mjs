@@ -1,0 +1,338 @@
+// Metres, Y up. The renderer and authoritative simulation share the same solid bounds.
+// spread is the hip-fire cone in radians. head multiplies damage. kick lifts the aim per shot.
+export const weapons = [
+  {
+    name: "Assault Rifle",
+    ammo: 30,
+    damage: 19,
+    delay: 0.135,
+    reload: 1.55,
+    range: 62,
+    tint: "#f08637",
+    spread: 0.024,
+    head: 1.6,
+    kick: 0.0075,
+  },
+  {
+    name: "SMG",
+    ammo: 36,
+    damage: 13,
+    delay: 0.085,
+    reload: 1.2,
+    range: 29,
+    tint: "#2ec7ae",
+    spread: 0.034,
+    head: 1.5,
+    kick: 0.0048,
+  },
+  {
+    name: "Shotgun",
+    ammo: 6,
+    damage: 11,
+    pellets: 8,
+    delay: 0.88,
+    reload: 2,
+    range: 16,
+    tint: "#fb5340",
+    spread: 0.062,
+    head: 1,
+    kick: 0.03,
+  },
+  {
+    name: "Sniper",
+    ammo: 5,
+    damage: 95,
+    delay: 1.35,
+    reload: 2.2,
+    range: 78,
+    tint: "#7ea985",
+    spread: 0.055,
+    head: 2,
+    kick: 0.034,
+  },
+  {
+    name: "Pistol",
+    ammo: 12,
+    damage: 23,
+    delay: 0.29,
+    reload: 1,
+    range: 35,
+    tint: "#bccde1",
+    spread: 0.014,
+    head: 1.7,
+    kick: 0.012,
+  },
+];
+/** Cone for the next shot. Aiming is exact until sustained fire blooms it open. */
+export const spreadOf = (w, bloom, aim) =>
+  w.spread * (w.pellets ? (aim ? 0.72 : 1) : aim ? 0.4 * bloom : 0.5 + 0.8 * bloom);
+export const swords = [
+  {
+    name: "Inferno",
+    color: "#ff6833",
+    skills: ["Flame Slash", "Burning Trail"],
+    detail: "Tebasan lebar · Jalur api",
+  },
+  {
+    name: "Thunder",
+    color: "#ffcf32",
+    skills: ["Lightning Dash", "Chain Lightning"],
+    detail: "Terjang · Petir berantai",
+  },
+  {
+    name: "Frost",
+    color: "#49e8ff",
+    skills: ["Frozen Strike", "Ice Shield"],
+    detail: "Perlambat · Perisai es",
+  },
+  {
+    name: "Abyss",
+    color: "#bb77ff",
+    skills: ["Life Steal", "Shadow Step"],
+    detail: "Serap HP · Langkah bayangan",
+  },
+  {
+    name: "Celestial",
+    color: "#fff3ac",
+    skills: ["Healing Light", "Holy Wave"],
+    detail: "Pulihkan HP · Dorong musuh",
+  },
+];
+export const modes = {
+  capture: "Capture Point",
+  deathmatch: "Deathmatch",
+  elimination: "Elimination",
+  best: "Best of 3",
+  life: "Satu nyawa",
+  duel: "Deathmatch",
+  hunt: "Dungeon",
+};
+export const stages = ["Gerbang Kuno", "Jembatan Lava", "Balairung Buto Ijo", "Singgasana Kaldera"];
+export const goal = {
+  capture: 100,
+  deathmatch: 20,
+  elimination: 3,
+  best: 2,
+  life: 1,
+  duel: 5,
+  hunt: 4,
+};
+export const gunModes = ["capture", "deathmatch", "elimination"];
+export const duelModes = ["best", "life", "duel"];
+export const DT = 1 / 30;
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+export function bounds(gun, size, stage) {
+  const wall = gun ? 20 + size * 4 : stage === 1 ? 6 : 12;
+  const boxes = [];
+  function box(x, z, w, d, h, kind) {
+    boxes.push({ x, z, w, d, h, kind });
+  }
+  if (gun) {
+    for (const s of [-1, 1]) {
+      box(0, (wall - 2.5) * s, 10, 5, 9, "launch");
+      box(s * (wall - 5), -s * (wall - 8), 7, 7, 12.5, "tower");
+      box(-s * 9, s * (wall - 6), 6, 8, 5, "roof");
+      box(-s * 6.8, s * 12, 4.8, 5, 7.5, "roof");
+      box(10 * s, -3 * s, 6, 10, 6.6, "roof");
+      box(6 * s, 4 * s, 2.4, 5, 2.6, "freight");
+      box(2 * s, -9 * s, 5, 2.4, 2.55, "freight");
+      box(-10 * s, -11 * s, 3, 3, 1.3, "crate");
+      box(13 * s, 10 * s, 4, 2.4, 2.6, "freight");
+      if (size >= 2) box(17 * s, 5 * s, 3, 7, 3, "freight");
+      if (size === 3) box(21 * s, -9 * s, 6, 12, 6, "roof");
+      box(5.8 * s, -1.6 * s, 1.5, 1.5, 11, "mast");
+    }
+  } else if (stage !== 1) {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) box(7 * x, 6 * z, 1.45, 1.45, 4.8, "pillar");
+  }
+  return { wall, depth: gun ? wall : stage === 1 ? 16 : 12, boxes };
+}
+
+// Slab intersection. Used for both shots and grapple anchors.
+export function rayBox(origin, dir, box) {
+  let near = 0,
+    far = Infinity;
+  for (const [k, c, r] of [
+    ["x", box.x, box.w / 2],
+    ["y", box.h / 2, box.h / 2],
+    ["z", box.z, box.d / 2],
+  ]) {
+    const d = dir[k],
+      v = c - origin[k];
+    if (Math.abs(d) < 1e-6) {
+      if (Math.abs(v) > r) return Infinity;
+      continue;
+    }
+    const a = (v - r) / d,
+      b = (v + r) / d;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+    if (near > far) return Infinity;
+  }
+  return near;
+}
+export function rayMap(map, origin, dir) {
+  let hit = Infinity;
+  for (const b of map.boxes) hit = Math.min(hit, rayBox(origin, dir, b));
+  return hit;
+}
+export function moveBody(a, map, dx, dz) {
+  const r = a.radius || 0.39;
+  for (const axis of ["x", "z"]) {
+    const edge = (axis === "x" ? map.wall : map.depth) - r;
+    const old = a[axis];
+    a[axis] = clamp(old + (axis === "x" ? dx : dz), -edge, edge);
+    for (const b of map.boxes) {
+      if (a.y >= b.h - 0.001) continue;
+      if (Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r) {
+        a[axis] = old;
+        break;
+      }
+    }
+  }
+}
+export function ground(a, map) {
+  let h = 0;
+  for (const b of map.boxes)
+    if (Math.abs(a.x - b.x) < b.w / 2 + 0.385 && Math.abs(a.z - b.z) < b.d / 2 + 0.385)
+      h = Math.max(h, b.h);
+  return h;
+}
+
+// Outward normal of a wall close enough to slide along or jump off.
+export function wallNear(a, map) {
+  const reach = 0.39 + 0.12;
+  if (a.x > map.wall - reach) return { x: -1, z: 0 };
+  if (a.x < reach - map.wall) return { x: 1, z: 0 };
+  if (a.z > map.depth - reach) return { x: 0, z: -1 };
+  if (a.z < reach - map.depth) return { x: 0, z: 1 };
+  for (const b of map.boxes) {
+    const dx = a.x - b.x,
+      dz = a.z - b.z;
+    const gx = Math.abs(dx) - b.w / 2,
+      gz = Math.abs(dz) - b.d / 2;
+    if (a.y > b.h - 0.5 || gx > reach || gz > reach) continue;
+    return gx > gz ? { x: Math.sign(dx), z: 0 } : { x: 0, z: Math.sign(dz) };
+  }
+  return null;
+}
+
+// Keep the same short input windows in local prediction and in the relay.
+export function beginMove(p, i, press, map, gun) {
+  const grounded = p.y <= ground(p, map) + 0.001 && p.vy <= 0;
+  if (gun && press.jump) p.jumpBuffer = 0.12;
+  if (p.moveCD > 0 || !(press.dash || (gun && press.slide && grounded))) return;
+  const a = p.yaw + Math.atan2(i.x, i.z || (!i.x ? 1 : 0));
+  p.dx = Math.sin(a);
+  p.dz = -Math.cos(a);
+  p.hook = null;
+  // An air dash cancels the fall, so it also works as a brake and a change of direction.
+  if (gun && press.dash) p.vy = Math.max(0, p.vy);
+  p.dash = press.dash ? 0.17 : 0;
+  p.slide = press.dash ? 0 : 0.5;
+  p.moveCD = press.dash ? 1.25 : 0.9;
+}
+
+export function motion(p, i, map, gun, dt) {
+  const grounded = p.y <= ground(p, map) + 0.001 && p.vy <= 0;
+  if (grounded) p.grace = 0.1;
+  if (gun && p.jumpBuffer > 0 && p.grace > 0 && !p.hook) {
+    p.vy = 8.5;
+    p.jumpBuffer = p.grace = p.slide = 0;
+  }
+  const wall = gun && !grounded ? wallNear(p, map) : null;
+  if (gun && p.jumpBuffer > 0 && p.hook) {
+    p.vy = Math.min(14, Math.max(0, p.vy) + 5);
+    p.jumpBuffer = 0;
+    p.hook = null;
+  } else if (wall && p.jumpBuffer > 0) {
+    const into = Math.min(0, p.vx * wall.x + p.vz * wall.z);
+    p.vx += wall.x * (8 - into);
+    p.vz += wall.z * (8 - into);
+    p.vy = 8.5;
+    p.jumpBuffer = p.dash = 0;
+  }
+  const sn = Math.sin(p.yaw),
+    cs = Math.cos(p.yaw);
+  const speed =
+    // A blade commits the body: slower while it swings, slower still while it charges.
+    ((i.run ? 10.4 : 6.8) *
+      (p.slow > 0 ? 0.45 : 1) *
+      (gun ? 1 : p.charge > 0 ? 0.32 : p.swing > 0 ? 0.5 : 1)) /
+    Math.max(1, Math.hypot(i.x, i.z));
+  const tx = (i.x * cs + i.z * sn) * speed,
+    tz = (i.x * sn - i.z * cs) * speed;
+  let dx = 0,
+    dz = 0,
+    dy = 0;
+  if (p.hook) {
+    const h = p.hook,
+      d = Math.max(0.01, Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z));
+    // The line bends existing momentum towards the anchor. Steering swings it sideways.
+    const gain = 1 - Math.exp(-6 * dt),
+      pull = 25 / d;
+    p.vx += ((h.x - p.x) * pull + tx * 0.6 - p.vx) * gain;
+    p.vz += ((h.z - p.z) * pull + tz * 0.6 - p.vz) * gain;
+    p.vy += ((h.y - p.y) * pull - p.vy) * gain;
+    dx = p.vx * dt;
+    dz = p.vz * dt;
+    dy = p.vy * dt;
+    if (d < 1.8) p.vy = Math.max(p.vy, 5);
+    if (d < 1.8 || p.pull <= dt) p.hook = null;
+  } else {
+    const burst = Math.min(dt, Math.max(p.dash, p.slide));
+    if (burst > 0) {
+      const pace = p.dash > 0 ? 22 : 8 + 14 * (p.slide - burst / 2);
+      dx = p.dx * pace * burst;
+      dz = p.dz * pace * burst;
+      const carry = Math.min(pace, gun ? 15 : 10.4);
+      p.vx = p.dx * carry;
+      p.vz = p.dz * carry;
+    }
+    // Integrate exponential acceleration over the entire frame, including the end of a dash.
+    const t = dt - burst;
+    const against = tx * p.vx + tz * p.vz < 0;
+    let rate = !grounded ? 12 : !tx && !tz ? 30 : against ? 36 : 24;
+    // Speed earned from a slide, dash, wall or grapple fades slowly instead of snapping to a run.
+    if (gun && Math.hypot(p.vx, p.vz) > Math.hypot(tx, tz) + 0.2) {
+      if (!grounded) rate = !tx && !tz ? 0.8 : against ? 5 : 1.6;
+      else if ((tx || tz) && !against) rate = 5;
+    }
+    const gain = 1 - Math.exp(-rate * t);
+    dx += tx * t + ((p.vx - tx) * gain) / rate;
+    dz += tz * t + ((p.vz - tz) * gain) / rate;
+    p.vx += (tx - p.vx) * gain;
+    p.vz += (tz - p.vz) * gain;
+    if (gun) {
+      const jet = i.jump && p.fuel > 0 && !grounded;
+      const fall = p.vy - 24 * dt;
+      let next = Math.max(-23, jet ? Math.max(fall, Math.min(10, p.vy + 30 * dt)) : fall);
+      if (wall && tx * wall.x + tz * wall.z < 0) next = Math.max(next, -3);
+      dy = ((p.vy + next) * dt) / 2;
+      p.vy = next;
+      if (jet) p.fuel = Math.max(0, p.fuel - 40 * dt);
+    }
+  }
+  if (!gun && p.lunge > 0) {
+    const step = 7 * Math.min(dt, p.lunge);
+    dx += sn * step;
+    dz -= cs * step;
+    p.lunge = Math.max(0, p.lunge - dt);
+  }
+  const ox = p.x,
+    oz = p.z;
+  moveBody(p, map, dx, dz);
+  if (p.x === ox && dx) p.vx = 0;
+  if (p.z === oz && dz) p.vz = 0;
+  p.speed = Math.hypot(p.x - ox, p.z - oz) / dt;
+  const floor = ground(p, map);
+  p.y = clamp(p.y + dy, floor, 23);
+  if (p.y >= 23) p.vy = Math.min(p.vy, 0);
+  if (p.y <= floor) {
+    p.vy = 0;
+    if (!i.jump) p.fuel = Math.min(100, p.fuel + dt * 32);
+  }
+  for (const key of ["dash", "slide", "moveCD", "pull", "grace", "jumpBuffer"])
+    p[key] = Math.max(0, p[key] - dt);
+}

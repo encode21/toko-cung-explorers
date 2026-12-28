@@ -1,6 +1,7 @@
 import type { OutdoorPart } from "./OutdoorBatch.tsx";
 import type { BenchSpot } from "./street-props.ts";
 import { BARN } from "../barn/model.ts";
+import { CAWANG_BASE } from "../arena/gates.ts";
 import { HALTE_JPO_ZONES } from "./halte-jpo.ts";
 import { BUILDING_LOTS, RESERVED, buildingBounds } from "./outdoor-layout.ts";
 import { HI } from "./bundaran-hi.ts";
@@ -166,6 +167,7 @@ const KEEP_CLEAR: Box[] = [
   ...TOWN_RESERVE,
   PANCORAN_PLAZA,
   RAGUNAN_PARK,
+  CAWANG_BASE,
   { minX: BARN.x - 11, maxX: BARN.x + 11, minZ: BARN.z - 9, maxZ: BARN.z + 20 },
   { minX: 636, maxX: 724, minZ: -30, maxZ: 60 },
 ];

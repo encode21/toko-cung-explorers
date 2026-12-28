@@ -138,6 +138,7 @@ const CITY_LANDMARK_ICONS = {
   "venue-pancoran": "plaza",
   "venue-bromo": "plaza",
   "venue-airport": "gate",
+  "venue-gun": "gate",
   "venue-cawang": "plaza",
   "venue-ragunan": "park",
   "venue-gbk": "stadium",
