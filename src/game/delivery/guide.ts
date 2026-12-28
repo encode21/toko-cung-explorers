@@ -23,7 +23,7 @@ export type DeliveryGuide = {
   /** Set when the stop is in the other world: `position` is then the way there. */
   via?: "gate" | "halte" | "drive" | "cargo";
   handover?: boolean;
-  take?: boolean;
+  take?: "bagasi" | "bak" | "muatan" | "garasi";
   hint: string;
 };
 
@@ -48,20 +48,25 @@ export function deliveryGuide(): DeliveryGuide | null {
     const { x, z } = cargo.ride.pose;
     const parked =
       inside === null && parkedForDelivery({ x, z }, { x: order.pos[0], z: order.pos[2] });
+    if (!parked) return { position: [x, 0, z], via: "cargo", hint: `Naik ${cargo.name}` };
+    const take = cargo.name === "mobil" ? "bagasi" : cargo.name === "kendaraan" ? "muatan" : "bak";
     return {
-      position: parked ? tailgate(cargo.ride) : [x, 0, z],
+      position: tailgate(cargo.ride),
       via: "cargo",
-      take: parked,
-      hint: parked
-        ? cargo.name === "kendaraan"
-          ? "Ambil dus"
-          : `Ke bak ${cargo.name}`
-        : `Naik ${cargo.name}`,
+      take,
+      hint:
+        take === "bagasi"
+          ? "Ambil dus di bagasi"
+          : take === "bak"
+            ? `Ke bak ${cargo.name}`
+            : "Ambil dus",
     };
   }
-  // A rented or despawned vehicle has no physical chassis after reconnecting.
-  if (order.stowed && !riding && inside === null)
-    return { position: order.pos, take: true, hint: "Ambil dus dari muatan" };
+  if (order.stowed && !riding && inside === null) {
+    if (order.vehicleType === "personal")
+      return { position: order.pos, via: "cargo", take: "garasi", hint: "Panggil mobil pribadi" };
+    return { position: order.pos, take: "muatan", hint: "Ambil dus dari muatan" };
+  }
   if (order.status === "IN_TRANSIT")
     return inside === null
       ? { position: order.pos, handover: true, hint: order.addressLabel }

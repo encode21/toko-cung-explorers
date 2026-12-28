@@ -2,6 +2,22 @@
 
 ## 28 Desember 2026
 
+### Antar pesanan dengan mobil pribadi
+
+- Game-New: Pemilik mobil kini bisa mengantar sendiri hingga 5 dus sekali jalan tanpa setoran sewa.
+- Game-Fix: Penanda pengambilan dus mengikuti letak bagasi saat mobil diparkir.
+
+Di Warungku, buka Pesan antar, siapkan pesanan, lalu pilih Antar sendiri dan Mobil pribadi. Panggil mobil dari Garasi dan parkir di depan warung. Dekati paket dan pilih Muat ke bagasi.
+
+Di tujuan, turun dan dekati bagian belakang mobil. Ketuk Ambil dari bagasi atau tekan F, lalu jalan ke pelanggan dan pilih Serahkan paket. Dus untuk pelanggan lain tetap di mobil.
+
+### Tol Cawang dan jalan Malang
+
+- Game-Fix: Pilihan tujuan tol kini terpisah dari petunjuk belok dan pesan pembayaran.
+- Game-Fix: Kaki pemain dan ban mobil kini menapak di jalan depan Bandara Abdulrachman Saleh.
+
+Saat mendekati gerbang Tol Cawang, pilih Malang atau Bandara Soekarno-Hatta di bawah petunjuk arah. Tanda centang menunjukkan tujuan yang aktif.
+
 ### Masuk kota dan bengkel
 
 - Game-Fix: HP kini bisa masuk kota tanpa menunggu seluruh koleksi kendaraan selesai diunduh.

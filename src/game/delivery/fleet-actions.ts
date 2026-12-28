@@ -2,7 +2,8 @@ import type { ContextAction } from "@/game/interactions/context-action";
 import { useGang } from "@/game/gang/store";
 import { ownVehicle } from "@/game/vehicles/runtime";
 import { useGame } from "@/state/game-store";
-import { cargoVehicle, loadParcels, loadTarget } from "./cargo";
+import { useHud } from "@/state/hud-store";
+import { loadingLabel, loadParcels, loadTarget } from "./cargo";
 import { deliveryGuide } from "./guide";
 import {
   deliveryCommand,
@@ -27,13 +28,21 @@ export function deliveryPileActions(): ContextAction[] {
       return [
         {
           id: `${stop.take ? "delivery-take" : "delivery-handover"}:${order.id}`,
-          label: stop.take ? "Ambil dus" : "Serahkan paket",
+          label: stop.take
+            ? {
+                garasi: "Panggil mobil",
+                bagasi: "Ambil dari bagasi",
+                bak: "Ambil dus",
+                muatan: "Ambil dus",
+              }[stop.take]
+            : "Serahkan paket",
           title: `${order.npcName} · ${order.boxes} dus`,
           distance,
           priority: 0,
           busy,
           error: error ?? undefined,
           execute: async () => {
+            if (stop.take === "garasi") return useHud.getState().setSheet("garasi");
             const game = useGame.getState();
             if (stop.take) {
               if (order.stowed && !(await deliveryCommand("delivery_take", { orderId: order.id })))
@@ -54,7 +63,7 @@ export function deliveryPileActions(): ContextAction[] {
       ];
     }
   }
-  const target = loadTarget(cargoVehicle());
+  const target = loadTarget();
   const load = selfLoad(getDeliverySnapshot(), target);
   const area = useGang.getState().inside === null ? "city" : "gang";
   const closest = (piles[area] ?? [])
@@ -64,16 +73,19 @@ export function deliveryPileActions(): ContextAction[] {
     .map((p) => ({ ...p, distance: Math.hypot(px - p.x, pz - p.z) }))
     .sort((a, b) => a.distance - b.distance)[0];
   if (!closest || closest.distance > 2.6) return [];
+  const needCar =
+    !target && load.orders.find((o) => o.id === closest.orderId)?.vehicleType === "personal";
   return [
     {
       id: `delivery-piles:${closest.orderId}`,
-      label: target ? "Muat paket" : "Angkat paket",
+      label: loadingLabel(target, needCar),
       title: `${closest.npcName} · ${closest.boxes} dus`,
       distance: closest.distance,
       priority: 0,
       busy,
       error: error ?? undefined,
-      execute: () => loadParcels(closest.orderId),
+      execute: () =>
+        needCar ? useHud.getState().setSheet("garasi") : loadParcels(closest.orderId),
     },
   ];
 }

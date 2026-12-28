@@ -11,7 +11,7 @@ import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { useWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { deliveryCommand, useDelivery } from "@/game/delivery/store";
-import { deliverySecondsLeft } from "@/game/delivery/model";
+import { deliverySecondsLeft, personalCar } from "@/game/delivery/model";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import "./delivery-panel.css";
@@ -59,7 +59,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
   );
   // null = untouched: a single ready parcel is then picked for the player.
   const [pickedOrders, setPickedOrders] = useState<number[] | null>(null);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<number | "">("");
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [selectedCourierId, setSelectedCourierId] = useState<number | "self">("self");
   const [cancelling, setCancelling] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -118,7 +118,8 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
     .filter((v) => v.capacity >= (offer?.boxes ?? 0))
     .sort((a, b) => a.setoranPercent - b.setoranPercent || a.capacity - b.capacity);
   const adminRide = available.find((v) => v.type !== "truk");
-  const ownRide = adminRide ?? available[0];
+  const car = personalCar(delivery);
+  const ownRide = car && offer && car.capacity >= offer.boxes ? car : (adminRide ?? available[0]);
   const selectedBoxes = delivery.orders
     .filter((o) => selectedOrders.includes(o.id))
     .reduce((total, o) => total + o.boxes, 0);
@@ -135,12 +136,13 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
         0,
         ...preparedOrders.filter((o) => selectedOrders.includes(o.id)).map((o) => o.boxes),
       );
-  const fitVehicles = idleVehicles
+  const fleet = idleVehicles
     .filter((v) => v.capacity >= minCapacity && (v.type !== "truk" || canDriveTruck))
     .sort((a, b) => a.capacity - b.capacity);
-  // Tanpa pilihan pemain, pakai kendaraan terkecil yang muat.
+  const fitVehicles = !courier && car && car.capacity >= minCapacity ? [car, ...fleet] : fleet;
+  // Prefer the owner's car when the whole delivery fits without a rental.
   const vehicle =
-    fitVehicles.find((v) => v.id === selectedVehicleId) ??
+    fitVehicles.find((v) => String(v.id) === selectedVehicleId) ??
     fitVehicles.find((v) => v.capacity >= selectedBoxes) ??
     fitVehicles.at(-1);
   const unpaidCouriers = delivery.couriers.filter((c) => c.lastPaidDay !== delivery.payDay);
@@ -205,7 +207,11 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
         setActiveSelfOrderId(ids[0]!);
         const game = useGame.getState();
         game.setWaypoint("delivery-target");
-        game.setToast("Ambil dus di depan warungmu.");
+        game.setToast(
+          ride.id === "personal"
+            ? "Parkir mobilmu di depan warung, lalu muat dus ke bagasi."
+            : "Ambil dus di depan warungmu.",
+        );
         setSheet(null);
       }
     }
@@ -279,7 +285,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
               disabled={busy || !ownRide}
               onClick={() => void handleDispatch([offer.id], ownRide, null)}
             >
-              Antar sendiri
+              {ownRide?.id === "personal" ? "Antar pakai mobil pribadi" : "Antar sendiri"}
             </button>
             {cancelButton(offer.id)}
           </div>
@@ -456,10 +462,10 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
                   label="Pilih kendaraan"
                   options={fitVehicles.map((v) => ({
                     value: String(v.id),
-                    label: `${v.label} · ${v.capacity} dus${v.setoranPercent ? ` · setoran ${v.setoranPercent}% ongkir` : ""}`,
+                    label: `${v.label} · ${v.capacity} dus${v.setoranPercent ? ` · setoran ${v.setoranPercent}% ongkir` : " · tanpa setoran"}`,
                   }))}
                   value={vehicle ? String(vehicle.id) : null}
-                  onChange={(id) => setSelectedVehicleId(Number(id))}
+                  onChange={setSelectedVehicleId}
                 />
               ) : (
                 <span className="delivery-muted">

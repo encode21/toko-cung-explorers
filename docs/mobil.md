@@ -79,6 +79,7 @@ Harga di katalog membuka [Konfirmasi Pembelian](../src/ui/hud/PurchaseConfirmati
 ### Kendaraan niaga, jip sewaan dan model lama
 
 - Kendaraan Cung Niaga milik pemain membawa penanda `niaga` (ID varian, hanya terlihat oleh pemilik) dari server. [Muatan antar](../src/game/delivery/cargo.ts) mencocokkannya dengan armada Pesan antar, jadi paket warung bisa dimuat langsung dan kapasitas mengikuti kendaraan itu. Jangan mencocokkan lewat warna karena cat bisa diganti.
+- **Mobil pribadi** di Pesan antar hanya tersedia untuk Antar sendiri. Server memeriksa kepemilikan mobil Garasi atau Cung Motor dan mengirim `personalCarCapacity` sebesar 5 dus, tanpa setoran sewa. Pesanan memakai `vehicleType: "personal"` dengan `vehicleId` kosong sehingga tidak mengunci armada warung. Kapasitas berlaku untuk seluruh muatan pemain dalam satu warung. Parkir dalam 12 m untuk memuat. Ketika turun di tujuan, titik ambil berada 20 cm di belakang batas bodi sesuai model, kit dan arah mobil. Muatan mobil tertutup tidak ditampilkan di luar bodi.
 - Ketika paket naik kendaraan, tampilkan tumpukan maksimal enam dus di bak Viar, pikap, atau truk. Jumlah pesanan dan kapasitas sebenarnya tetap mengikuti server. Truk boks membuka pintu muatan saat berhenti tanpa penumpang. Setelah turun di dekat tujuan, arahkan pemain ke ujung bak sesuai putaran kendaraan. Ambil dus memindahkan paket aktif ke tangan, sementara muatan tujuan lain tetap di kendaraan. Serahkan hanya tersedia sambil berjalan di dekat penerima.
 
 | Model | Gigi | Jeda gas (ms) |
@@ -332,6 +333,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 
 ## Riwayat perubahan
+
+- **28 Desember 2026** — [Antar sendiri](../src/game/delivery/cargo.ts) mengenali bagasi mobil pribadi. Uji batas muatan, perpindahan dari sewa dan pembayaran lewat `WorldDeliveryTest`, lalu posisi bagasi di [tes titik antar](../tests/delivery-dropoff.test.mjs). [Tujuan tol](../src/ui/hud/TollRoutePicker.tsx) berada satu kolom dengan pemberitahuan pembayaran di bawah navigasi. Uji dengan `node scripts/check-adventure-browser.mjs`. [Aspal Malang](../src/game/bromo/ground.ts) mengikuti segitiga pijakan ban dan pemain dari tol sampai Jemplang. Periksa [tes medan](../tests/bromo-ground.test.mjs) serta tampilan dekat terminal Pakis. Kecepatan dan ID kendaraan tetap.
 
 - **28 Desember 2026** — [VehicleWarmup](../src/game/assets/cars/VehicleWarmup.tsx) menunda unduhan kendaraan tambahan di HP dan tablet. Selama unduhan, bodi sementara memakai geometri bersama. Satu worker membuka geometri terkompresi jika tersedia, lalu GPU menyiapkan paling banyak empat mesh per frame untuk model yang dipanggil. Plat bawaan mobil listrik disiapkan sekali untuk dipakai bersama. Plat pilihan pemain tetap terpisah. Saat pratinjau Bengkel menutupi layar, [ServiceBays](../src/game/vehicles/ServiceBays.tsx) tetap menjalankan simulasi dan memberi waktu gambar untuk unggahan kendaraan. Uji dengan `scripts/check-vehicle-warmup-browser.mjs`, `scripts/check-venues-browser.mjs` dan `tests/vehicle-plates.test.mjs`.
 

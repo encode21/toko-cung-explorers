@@ -54,6 +54,7 @@ function CourierTransitVehicle({
     ref.current.rotation.y = yaw;
   });
 
+  if (order.vehicleType === "personal") return null;
   const kind = vehicleKindFor(order.vehicleType ?? "motor");
   const color = vehicleColorFor(order.vehicleType ?? "motor", variant);
   return (

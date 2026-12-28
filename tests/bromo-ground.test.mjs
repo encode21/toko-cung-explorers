@@ -1,10 +1,34 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { distantGround, ground } from "../src/game/bromo/ground.ts";
+import { distantGround, ground, paveRoad } from "../src/game/bromo/ground.ts";
 import { setHeightData, terrain } from "../src/game/bromo/model.ts";
 
 setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
+
+test("the asphalt beside Malang arrivals follows the walking and tyre surface across the slope", () => {
+  const verts = [-8509, 0, 2256, -8492, 0, 2256, -8509, 0, 2265, -8492, 0, 2265];
+  const uvs = [0, 0, 17, 0, 0, 9, 17, 9];
+  const colors = new Array(16).fill(1);
+  const faces = paveRoad(verts, colors, uvs, 2);
+  let area = 0;
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = faces.slice(i, i + 3).map((index) => index * 3);
+    const center = (axis) => (verts[a + axis] + verts[b + axis] + verts[c + axis]) / 3;
+    const gap = center(1) - terrain(center(0), center(2));
+    assert.ok(gap > 0.002 && gap < 0.01, `surface gap ${gap} m`);
+    area +=
+      ((verts[b + 2] - verts[a + 2]) * (verts[c] - verts[a]) -
+        (verts[b] - verts[a]) * (verts[c + 2] - verts[a + 2])) /
+      2;
+  }
+  assert.ok(Math.abs(area - 17 * 9) < 1e-6);
+  assert.equal(colors.length, (verts.length / 3) * 4);
+  for (let i = 0; i < verts.length / 3; i++) {
+    assert.ok(Math.abs(uvs[2 * i] - (verts[3 * i] + 8509)) < 1e-6);
+    assert.ok(Math.abs(uvs[2 * i + 1] - (verts[3 * i + 2] - 2256)) < 1e-6);
+  }
+});
 
 test("the far grid reuses its buffers and meets the 10 m tiles across Bromo", () => {
   const { geometry, focus } = distantGround();

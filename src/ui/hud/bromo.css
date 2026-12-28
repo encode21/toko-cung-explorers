@@ -36,7 +36,8 @@
     background: #000;
   }
 }
-.bromo-hud .game-button {
+.bromo-hud .game-button,
+.toll-route-picker .game-button {
   min-height: 44px;
   border: 2px solid #fff6dc;
   border-radius: 22px;
@@ -44,6 +45,29 @@
   background: #146786;
   font-weight: 800;
   padding: 6px 14px;
+}
+/* Keep destinations and the payment receipt in the same stack below turn guidance. */
+.hud-notifications:has(.toll-route-picker) {
+  --notice-top: calc(max(12px, env(safe-area-inset-top)) + 60px);
+}
+.toll-route-picker {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  pointer-events: auto;
+}
+.toll-route-picker .game-button[aria-pressed="true"] {
+  background: #ffe298;
+  color: #593f27;
+}
+@media (max-width: 740px) {
+  .hud-notifications:has(.toll-route-picker) {
+    --notice-top: calc(max(12px, env(safe-area-inset-top)) + 92px);
+  }
+  .toll-route-picker .game-button {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
 }
 .bromo-hud > span {
   background: #fff5dc;

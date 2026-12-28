@@ -88,7 +88,7 @@ export interface DeliveryOrder {
   status:
     "PENDING" | "PREPARED" | "DISPATCHED" | "IN_TRANSIT" | "COMPLETED" | "CANCELLED" | "EXPIRED";
   vehicleId: number | null;
-  vehicleType: DeliveryVehicleType | null;
+  vehicleType: DeliveryVehicleType | "personal" | null;
   courierId: number | null;
   assignedSelf: boolean;
   stowed?: boolean;
@@ -118,6 +118,7 @@ export interface DeliverySnapshot {
   rules: DeliveryFleetRules;
   adminTerms?: { hireFee: number; dailySalary: number; commissionPercent: number };
   dealerCatalog?: DealerCatalogItem[];
+  personalCarCapacity?: number;
   vehicles: DeliveryVehicle[];
   couriers: DeliveryCourier[];
   /** Hari gaji server (Asia/Jakarta); kurir dengan lastPaidDay berbeda belum digaji. */
@@ -135,6 +136,18 @@ export interface DeliverySnapshot {
     setoranKoko?: number;
     net: number;
   };
+}
+
+/** The server offers one shared boot for cars owned by the player, outside the hire fleet. */
+export function personalCar(delivery: DeliverySnapshot) {
+  const capacity = delivery.personalCarCapacity;
+  return capacity
+    ? { id: "personal" as const, label: "Mobil pribadi", capacity, setoranPercent: 0 }
+    : undefined;
+}
+
+export function tripVehicleId(order: DeliveryOrder) {
+  return order.vehicleType === "personal" ? "personal" : order.vehicleId;
 }
 
 /** A pending admin request has one thread across the inbox and CungChat. */

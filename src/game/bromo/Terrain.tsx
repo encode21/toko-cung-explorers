@@ -6,7 +6,7 @@ import * as T from "three";
 import { useGame } from "@/state/game-store";
 import { mountainTexture } from "../mountain/MountainTextures";
 import { elevation, pavedFrom, post, routes, type Point } from "./model";
-import { distantGround, ground } from "./ground";
+import { distantGround, ground, paveRoad } from "./ground";
 import { volcanicAsh } from "./crater-relief";
 import { sandMoisture, shadeRoad, shadeSand, shadeTrack } from "./sand-material";
 import { currentWeather } from "../weather/store";
@@ -84,6 +84,9 @@ const mirror = (half: Section): Section => [
 function pavedMaterial(paint: string) {
   const material = roadMaterial.clone();
   material.roughness = 0.9;
+  // Keep lane markings above coplanar terrain and the tiled apron at a distance.
+  material.polygonOffset = true;
+  material.polygonOffsetUnits = -3;
   material.onBeforeCompile = (shader) => shadeRoad(shader, paint);
   // Each paint is its own program; three.js keys them by the callback's source otherwise.
   material.customProgramCacheKey = () => paint;
@@ -162,6 +165,7 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2, start
     faces: number[] = [];
   let length = start;
   const palette = section.map(([, c]) => new T.Color(c));
+  const malang = section === sections.highway || section === sections.malang;
   const n = section.length;
   let row = 0;
   path.forEach((a, i) => {
@@ -195,10 +199,10 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2, start
           v = z + nz * wide,
           c = palette[k]!;
         // The lift over a small rock is for wheels, not for the painted track.
-        verts.push(u, elevation(u, v) - stone(u, v) + 0.1, v);
+        verts.push(u, malang ? 0 : elevation(u, v) - stone(u, v) + 0.1, v);
         colors.push(c.r * worn, c.g * worn, c.b * worn, alpha * opacity);
         uvs.push(w, length + t * Math.hypot(b[0] - a[0], b[1] - a[1]));
-        if (row && k) {
+        if (!malang && row && k) {
           const q = row * n + k;
           faces.push(q - n - 1, q - 1, q, q - n - 1, q, q - n);
         }
@@ -208,12 +212,13 @@ function ribbon(path: Point[], section: Section, seed: number, stride = 2, start
     length += Math.hypot(b[0] - a[0], b[1] - a[1]);
   });
   const g = new T.BufferGeometry();
+  const triangles = malang ? paveRoad(verts, colors, uvs, n) : faces;
   g.userData["sand"] =
     section === sections.sand || section === sections.ruts || section === sections.lot;
   g.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
   g.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
-  g.setIndex(faces);
+  g.setIndex(triangles);
   g.computeVertexNormals();
   return g;
 }
@@ -301,7 +306,8 @@ function roadMeshes() {
         i < first
           ? sections[name === "malang" ? "highway" : "sand"]
           : sections[name as keyof typeof routes];
-      const piece = ribbon(route.slice(i, end + 1), section, i, 2, start);
+      // Malang gets its extra vertices at actual terrain seams instead of every two metres.
+      const piece = ribbon(route.slice(i, end + 1), section, i, name === "malang" ? 10 : 2, start);
       if (section !== sections.sand && section !== sections.walk)
         piece.userData["paved"] =
           section === sections.highway ? "toll" : section === sections.malang ? "mountain" : "lane";

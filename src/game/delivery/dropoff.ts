@@ -1,4 +1,6 @@
 import { BUILDING_LOTS, contains, PEDESTRIAN, type Point } from "../world/outdoor-layout.ts";
+import { visualDefinition } from "../vehicles/definitions.ts";
+import { hasCabin, type RideVehicle } from "../vehicles/model.ts";
 
 // Server allows 4 m to cover a slightly older position.
 export const HANDOVER_RADIUS = 2.6;
@@ -20,21 +22,22 @@ export function recipientReturn([x, , z]: readonly [number, number, number]) {
   // The open square has a stage instead of a front door.
   return { dx: 0, dz: 0, tx: 0, tz: 2.5, house: false };
 }
-/** Place the pickup marker just behind the cargo bed, even when parked sideways. */
-export function tailgate(ride: {
-  model: string;
-  pose: Point & { yaw: number };
-}): [number, number, number] {
+
+const bedOffsets: Partial<Record<RideVehicle["model"], number>> = {
+  truck: 3.25,
+  viar: 1.75,
+  pickup: 2.35,
+};
+
+/** Place the pickup marker just behind the bed or boot, even when parked sideways. */
+export function tailgate(
+  ride: Pick<RideVehicle, "model" | "tuning"> & { pose: Point & { yaw: number } },
+): [number, number, number] {
   const { x, z, yaw } = ride.pose;
+  if (ride.model !== "viar" && !hasCabin(ride.model)) return [x, 0, z];
   const back =
-    ride.model === "truck"
-      ? 3.25
-      : ride.model === "viar"
-        ? 1.75
-        : ride.model === "pickup"
-          ? 2.35
-          : 0;
-  return back ? [x - Math.sin(yaw) * back, 0, z - Math.cos(yaw) * back] : [x, 0, z];
+    bedOffsets[ride.model] ?? visualDefinition(ride.model, ride.tuning?.bodyKit).size[2] / 2 + 0.2;
+  return [x - Math.sin(yaw) * back, 0, z - Math.cos(yaw) * back];
 }
 
 const westLane = PEDESTRIAN.find((zone) => zone.id === "back-lane-west-0")!;

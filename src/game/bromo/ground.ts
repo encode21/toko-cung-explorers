@@ -1,6 +1,55 @@
 import * as T from "three";
 import { cemoroFarmland, onPlain, plainSand, terrain } from "./model.ts";
 
+/** Split each asphalt quad at the 10 m grid and its NW–SE diagonals. Every resulting
+ * face lies on a single terrain triangle, including the wide shoulders at Pakis. */
+export function paveRoad(verts: number[], colors: number[], uvs: number[], columns: number) {
+  const faces: number[] = [];
+  const original = verts.length / 3;
+  const coord = (i: number, axis: number) =>
+    axis === 0 ? verts[i * 3]! : axis === 1 ? verts[i * 3 + 2]! : verts[i * 3]! - verts[i * 3 + 2]!;
+  function split(poly: number[], axis: number) {
+    for (; axis < 3; axis++) {
+      const values = poly.map((i) => coord(i, axis));
+      const boundary = (Math.floor((Math.min(...values) + 1e-6) / 10) + 1) * 10;
+      if (Math.max(...values) <= boundary + 1e-6) continue;
+      const low: number[] = [],
+        high: number[] = [];
+      for (let k = 0; k < poly.length; k++) {
+        const next = (k + 1) % poly.length;
+        const a = poly[k]!,
+          b = poly[next]!;
+        const da = values[k]! - boundary,
+          db = values[next]! - boundary;
+        if (da <= 0) low.push(a);
+        if (da >= 0) high.push(a);
+        if (da * db >= 0) continue;
+        const t = da / (da - db);
+        low.push(verts.length / 3);
+        high.push(verts.length / 3);
+        // Preserve the lane paint, shoulder fade and longitudinal markings across the cut.
+        for (const [data, size] of attributes)
+          for (let j = 0; j < size; j++)
+            data.push(data[a * size + j]! * (1 - t) + data[b * size + j]! * t);
+      }
+      split(low, axis + 1);
+      split(high, axis);
+      return;
+    }
+    for (let k = 2; k < poly.length; k++) faces.push(poly[0]!, poly[k - 1]!, poly[k]!);
+  }
+  const attributes = [
+    [verts, 3],
+    [colors, 4],
+    [uvs, 2],
+  ] as const;
+  for (let i = columns + 1; i < original; i++)
+    if (i % columns) split([i - columns - 1, i - 1, i, i - columns], 0);
+  for (let i = 0; i < verts.length; i += 3)
+    verts[i + 1] = terrain(verts[i]!, verts[i + 2]!) + 0.005;
+  return faces;
+}
+
 function gridTriangles(nx: number, nz: number, stride = 1) {
   const triangles = new Uint32Array((nx / stride) * (nz / stride) * 6);
   let offset = 0;

@@ -17,6 +17,8 @@ import { useWarung } from "@/game/warung/store";
 import {
   boardWithParcels,
   cargoVehicle,
+  isPersonalCar,
+  loadingLabel,
   LOAD_RANGE,
   loadParcels,
   loadTarget,
@@ -60,9 +62,12 @@ export function DeliveryTracking() {
   const delivery = useWarung((s) => s.data?.delivery);
   const open = useHud((s) => s.sheet === "self-delivery");
   const carrying = delivery?.orders.some((o) => o.assignedSelf && o.status === "IN_TRANSIT");
-  const rideId = useMobility((s) =>
-    carrying ? vehicleFor(s.vehicles ?? [], connectionId)?.id : undefined,
-  );
+  useDelivery((s) => s.activeSelfOrderId);
+  const personal = carrying && trackedSelfOrder()?.vehicleType === "personal";
+  const rideId = useMobility((s) => {
+    const ride = carrying && vehicleFor(s.vehicles ?? [], connectionId);
+    return ride && (!personal || isPersonalCar(ride)) ? ride.id : undefined;
+  });
   useEffect(() => {
     if (rideId) useDelivery.setState({ rideId, inHand: null });
     else if (!carrying) useDelivery.setState({ rideId: null, inHand: null });
@@ -141,21 +146,28 @@ function ParcelPanel() {
     deliveryPileActions().find(
       (a) => a.id === `delivery-take:${order.id}` || a.id === `delivery-handover:${order.id}`,
     );
-  const canLoad = atDock && waiting && load.fits(order);
+  const needCar = atDock && waiting && order.vehicleType === "personal" && !target;
+  const canLoad = !needCar && atDock && waiting && load.fits(order);
   const canBatch =
-    atDock && load.orders.filter((o) => o.status === "DISPATCHED" && load.fits(o)).length > 1;
+    !needCar &&
+    atDock &&
+    load.orders.filter((o) => o.status === "DISPATCHED" && load.fits(o)).length > 1;
   const parked = !inHome && !riding && nearestParkedVehicle();
-  const showRide = !riding && !inHome && (!waiting || atDock);
+  const showRide = !needCar && !riding && !inHome && (!waiting || atDock);
   const primary = action
     ? action.label
-    : canLoad
-      ? target
+    : canLoad || needCar
+      ? target && target.id !== "personal"
         ? `Muat ke ${cargo!.name}`
-        : "Muat paket"
+        : loadingLabel(target, needCar)
       : !active
         ? "Tuju alamat"
         : "Ikuti rute";
   const go = async () => {
+    if (needCar) {
+      useHud.getState().setSheet("garasi");
+      return;
+    }
     if (action) {
       await action.execute();
       if (useDelivery.getState().error) return;
@@ -167,16 +179,19 @@ function ParcelPanel() {
     }
     close();
   };
-  const tip =
-    atDock && waiting && !load.fits(order)
+  const tip = needCar
+    ? "Parkir mobil pribadi di depan warung untuk memuat dus."
+    : atDock && waiting && !load.fits(order)
       ? "Muatan penuh. Antar dulu paket yang sudah dimuat."
       : atDock && cargo?.blocked
         ? cargo.blocked
         : atDock && cargo && !cargo.near
           ? `Dekatkan ${cargo.name} ke warung untuk memuat`
-          : guide?.via
-            ? guide.hint
-            : order.gimmick?.label;
+          : riding && order.vehicleType === "personal" && !waiting
+            ? "Setelah parkir, turun dan ambil dus di bagasi."
+            : guide?.via
+              ? guide.hint
+              : order.gimmick?.label;
   return (
     <GameModal
       title={waiting ? "Pengambilan" : "Pengantaran"}
@@ -297,13 +312,21 @@ function ParcelPanel() {
         <GameButton
           className="parcel-primary"
           disabled={
-            busy || !!(action && action.busy) || (waiting && !canLoad && load.loaded.length > 0)
+            busy ||
+            !!(action && action.busy) ||
+            (waiting && !canLoad && !needCar && load.loaded.length > 0)
           }
           onClick={() => void go()}
         >
-          {action || canLoad ? <PackageCheck size={20} /> : <Navigation size={19} />}
+          {needCar ? (
+            <Car size={19} />
+          ) : action || canLoad ? (
+            <PackageCheck size={20} />
+          ) : (
+            <Navigation size={19} />
+          )}
           {primary}
-          {!canLoad && !action && distance !== null && ` · ${distance} m`}
+          {!needCar && !canLoad && !action && distance !== null && ` · ${distance} m`}
         </GameButton>
       </div>
     </GameModal>

@@ -248,7 +248,6 @@ export function Hud() {
         {/* The guide's dialogue portals out of the hidden gameplay layer. */}
         {overlay === "none" && !visiting && !inWarung && <BromoHud />}
         {overlay === "none" && !visiting && !inWarung && <JetCharterPanel />}
-        {overlay === "none" && !visiting && !inWarung && <TollRoutePicker />}
         <BusRideCaption />
         <LrtHud />
         {playing &&
@@ -273,6 +272,9 @@ export function Hud() {
         {!sheet && <ClipRecorder />}
         {sheet !== "camera" && (
           <div className="hud-notifications">
+            {playing && driving && !servicing && !sheet && !visiting && !inWarung && (
+              <TollRoutePicker />
+            )}
             <Toast />
             <GameUpdateNotice visible={playing && !sheet && !servicing} />
           </div>

@@ -10,6 +10,7 @@ import {
   tailgate,
 } from "../src/game/delivery/dropoff.ts";
 import { adminRequest } from "../src/game/delivery/model.ts";
+import { VEHICLE_SIZE } from "../src/game/vehicles/definitions.ts";
 import { roadRoute } from "../src/game/navigation/roads.ts";
 import { BUILDING_LOTS, buildingBounds, contains } from "../src/game/world/outdoor-layout.ts";
 
@@ -18,7 +19,21 @@ test("the pickup target follows the parked bed instead of the driver's cab", () 
   assert.deepEqual(tailgate({ model: "truck", pose }), [10, 0, 16.75]);
   assert.deepEqual(tailgate({ model: "viar", pose: { ...pose, yaw: Math.PI / 2 } }), [8.25, 0, 20]);
   assert.deepEqual(tailgate({ model: "pickup", pose: { ...pose, yaw: Math.PI } }), [10, 0, 22.35]);
-  assert.deepEqual(tailgate({ model: "city-car", pose }), [10, 0, 20]);
+  assert.deepEqual(tailgate({ model: "scooter", pose }), [10, 0, 20]);
+});
+
+test("the pickup marker sits just outside a personal car's rear bumper at any angle", () => {
+  for (const model of ["city-car", "luxury-van", "cung-raptor", "cung-mini"]) {
+    for (const yaw of [0, Math.PI / 2, Math.PI, -0.7]) {
+      const [x, , z] = tailgate({ model, pose: { x: 10, z: 20, yaw } });
+      const back = (10 - x) * Math.sin(yaw) + (20 - z) * Math.cos(yaw);
+      assert.ok(Math.abs((10 - x) * Math.cos(yaw) - (20 - z) * Math.sin(yaw)) < 1e-6);
+      assert.ok(
+        back > VEHICLE_SIZE[model][2] / 2 && back < VEHICLE_SIZE[model][2] / 2 + 0.4,
+        model,
+      );
+    }
+  }
 });
 
 test("only a prepared admin parcel requests approval in the phone inbox", () => {

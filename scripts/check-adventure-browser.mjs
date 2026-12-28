@@ -372,19 +372,45 @@ try {
       await page.locator(".adventure-race-clock").filter({ hasText: "Gerbang 9/16" }).waitFor();
       await page.goto(server.resolvedUrls.local[0] + "?toll");
       await page.waitForFunction(() => window.game && window.mobility);
-      await page.evaluate(() => {
+      await page.evaluate(async (root) => {
+        const { useDriveGuide } = await import(
+          "/@fs" + root + "src/game/navigation/drive-guide.ts"
+        );
+        const pose = { x: 673.7, y: 0, z: 17, yaw: Math.PI / 2, speed: 0 };
         window.mobility.setState({
           vehicles: [
             {
               id: "car",
               mine: true,
+              personal: true,
               model: "cung-rx7",
-              pose: { x: 681, y: 0, z: 17, yaw: 1.57, speed: 0 },
+              pose,
               occupants: [{ connectionId: window.connectionId, seat: 0, status: "active" }],
             },
           ],
         });
-        window.game.setState({ playerPos: [681, 1, 17] });
+        window.renderedVehicles.set("car", pose);
+        window.game.setState({
+          playerPos: [pose.x, 1, 17],
+          toast: "Tol Rp50.000 dibayar dari Kas usaha.",
+        });
+        useDriveGuide.setState({
+          points: [pose, { x: 699, z: 17, name: "Jl. MT Haryono" }],
+          distance: 115,
+        });
+      }, root);
+      const picker = page.getByRole("group", { name: "Tujuan tol" });
+      await picker.getByText("Bandara Soekarno-Hatta").click();
+      await page.locator(".drive-nav").getByText("Jl. MT Haryono").waitFor();
+      const nav = await page.locator(".drive-nav").boundingBox();
+      const choices = await picker.boundingBox();
+      const receipt = await page.locator(".game-toast").boundingBox();
+      assert(nav.y + nav.height <= choices.y && choices.y + choices.height <= receipt.y);
+      await shot("toll-picker");
+      await picker.getByText("Malang · Bromo").click();
+      await page.evaluate(() => {
+        window.renderedVehicles.delete("car");
+        window.game.setState({ playerPos: [681, 1, 17], toast: null });
       });
       for (const destination of ["Malang", "Jakarta"]) {
         if (destination === "Jakarta")

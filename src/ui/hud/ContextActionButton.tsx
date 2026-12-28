@@ -266,11 +266,9 @@ export function ContextActionButton() {
   const action = currentContextAction(actions);
   const parcel = action?.id.startsWith("delivery-handover:")
     ? "Serahkan"
-    : action?.id.startsWith("delivery-take:")
-      ? "Ambil dus"
-      : action?.id.startsWith("delivery-piles:")
-        ? "Muat"
-        : null;
+    : action?.id.startsWith("delivery-take:") || action?.id.startsWith("delivery-piles:")
+      ? action.label
+      : null;
   const shopping =
     modern && action?.id.startsWith("pasar:") && !action.id.startsWith("pasar:talk:");
   const hook = actions.find((a) => a.id === "world:fishing:coast" && a !== action);

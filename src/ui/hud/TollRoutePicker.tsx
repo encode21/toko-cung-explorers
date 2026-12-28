@@ -23,7 +23,7 @@ export function TollRoutePicker() {
   if (!near) return null;
   const pick = (to: boolean) => useTollRoute.setState({ airport: to });
   return (
-    <div className="bromo-hud" data-hud-control>
+    <div className="toll-route-picker" role="group" aria-label="Tujuan tol" data-hud-control>
       <GameButton aria-pressed={!airport} onClick={() => pick(false)}>
         {airport ? "" : "✓ "}Malang · Bromo
       </GameButton>

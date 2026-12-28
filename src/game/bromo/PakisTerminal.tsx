@@ -1,5 +1,4 @@
 /** @jsxImportSource @/game/jsx */
-import { PlaneGeometry } from "three";
 import { useGame } from "@/state/game-store";
 import { ArrivalHall } from "./ArrivalHall";
 import { MALANG_ARRIVAL } from "../airport/model";
@@ -8,6 +7,7 @@ import { Plang } from "../world/Plang";
 import { slabMaterial } from "../world/slab-material";
 import type { OutdoorPart } from "../world/OutdoorBatch";
 import { terrain } from "./model";
+import { ground } from "./ground";
 import { useMemo } from "react";
 
 const z = MALANG_ARRIVAL[2];
@@ -27,15 +27,11 @@ for (const offset of [-10, 0, 10]) {
 
 export function PakisTerminal() {
   const near = useGame((s) => Math.hypot(s.playerPos[0] - x, s.playerPos[2] - z) < 500);
-  // Follow the hillside so the walk from the doors to the road needs no extra physics surface.
-  const walk = useMemo(() => {
-    if (!near) return;
-    const geometry = new PlaneGeometry(14, 32, 14, 32).rotateX(-Math.PI / 2).translate(x - 2, 0, z);
-    const v = geometry.getAttribute("position");
-    for (let i = 0; i < v.count; i++) v.setY(i, terrain(v.getX(i), v.getZ(i)) + 0.04);
-    geometry.computeVertexNormals();
-    return geometry;
-  }, [near]);
+  // Match the hillside's triangle split. The tiled apron ends underneath the asphalt.
+  const walk = useMemo(
+    () => (near ? ground(x - 9, z - 16, 14, 32, 1).geometry.translate(0, 0.002, 0) : null),
+    [near],
+  );
   if (!walk) return null;
   return (
     <>

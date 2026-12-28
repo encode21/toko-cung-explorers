@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createId } from "@/lib/id";
 import { warungCommand, useWarung } from "@/game/warung/store";
 import { useGame } from "@/state/game-store";
-import type { DeliveryOrder, DeliverySnapshot } from "./model";
+import { tripVehicleId, type DeliveryOrder, type DeliverySnapshot } from "./model";
 
 export type DeliveryPile = {
   orderId: number;
@@ -67,15 +67,17 @@ export function activeSelfOrders(delivery: DeliverySnapshot | null | undefined):
  */
 export function selfLoad(
   delivery: DeliverySnapshot | null | undefined,
-  target?: DeliverySnapshot["vehicles"][number],
+  target?: { id: number | "personal" },
 ) {
   const orders = activeSelfOrders(delivery);
   const loaded = orders.filter((o) => o.status === "IN_TRANSIT");
-  const carrier = (o: DeliveryOrder) => target?.id ?? o.vehicleId;
-  const used = (vehicleId: number | null) =>
+  const carrier = (o: DeliveryOrder) => target?.id ?? tripVehicleId(o);
+  const used = (vehicleId: ReturnType<typeof carrier>) =>
     loaded.reduce((sum, o) => sum + (carrier(o) === vehicleId ? o.boxes : 0), 0);
-  const capacity = (vehicleId: number | null) =>
-    delivery?.vehicles.find((v) => v.id === vehicleId)?.capacity ?? Infinity;
+  const capacity = (vehicleId: ReturnType<typeof carrier>) =>
+    vehicleId === "personal"
+      ? (delivery?.personalCarCapacity ?? 0)
+      : (delivery?.vehicles.find((v) => v.id === vehicleId)?.capacity ?? Infinity);
   const vehicleIds = [...new Set(orders.map(carrier))];
   return {
     orders,
