@@ -74,7 +74,7 @@ import { OutdoorNeighborhood } from "@/game/world/OutdoorNeighborhood";
 import { WorldZones } from "@/game/world/WorldZones";
 import { TokoCung } from "@/game/world/TokoCung";
 import { ActivityProps } from "@/game/world/props/ActivityProps";
-import { SupplierTempPost } from "@/game/world/props/SupplierTempPost";
+import { SupplierNpc } from "@/game/world/props/SupplierNpc";
 import { WarehouseReceiveDock } from "@/game/world/props/WarehouseReceiveDock";
 import { Npcs } from "@/game/npc/Npc";
 import { NakamaOps } from "@/game/simulation/NakamaOps";
@@ -354,7 +354,7 @@ export function GameCanvas() {
                                 <ShowroomFacade venue={NIAGA_VENUE} />
                                 <ShowroomDoor venue={NIAGA_VENUE} />
                               </HiddenIndoors>
-                              <SupplierTempPost />
+                              <SupplierNpc />
                             </StoreInteriorVisibility>
                             <TokoCung />
                             <WorldZones />

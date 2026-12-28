@@ -295,6 +295,12 @@ test("rod, fishing phases and repeated fish displays reach spectators even witho
     assert.equal(h.sent.at(-1).payload.rod, null);
     assert.deepEqual(h.sent.at(-1).payload.trophy, fish);
   }
+  for (const phase of ["JumpAnticipation", "Jump", "JumpFall", "JumpLand", "CarryBox"]) {
+    h.setAnim(phase);
+    tick();
+    assert.equal(h.sent.at(-1).payload.anim, phase);
+    assert.equal(h.sent.at(-1).payload.trophy.fishId, "koi");
+  }
   h.setFishing(null);
   tick();
   assert.equal(h.sent.at(-1).payload.trophy, null);

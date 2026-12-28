@@ -224,6 +224,38 @@
   accent-color: #69ff47;
   --strike-fill: linear-gradient(#baff56, #38f759);
 }
+.fish-announce.fish-reel {
+  width: min(18em, 53%);
+  padding: 8px 16px 10px;
+  background: #113748ed;
+  font-variant-numeric: tabular-nums;
+}
+.fish-reel-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  white-space: nowrap;
+}
+.fish-reel-line b {
+  margin: 0;
+}
+.fish-reel-line strong {
+  color: #baff56;
+}
+.fish-reel-line [role="timer"] {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  color: #ffe066;
+}
+.fish-reel-line [data-urgent="true"] {
+  color: #ffaf90;
+}
+.fish-reel progress {
+  height: 0.65em;
+  background: #081f2c;
+}
 .fish-announce progress::-webkit-progress-bar {
   background: transparent;
 }

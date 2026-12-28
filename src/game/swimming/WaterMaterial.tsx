@@ -171,7 +171,9 @@ export function WaterMaterial({
           float deep=smoothstep(.08,.79,shoreSample.g);
           vec3 aqua=mix(vec3(.028,.74,.64),vec3(.006,.16,.33),deep);
           diffuseColor.rgb=mix(diffuseColor.rgb,aqua,.76);
-          diffuseColor.a=mix(.62,1.,max(deep,fade));`
+          // Look through the lagoon near the swimmer. Grazing views still catch reflections.
+          float openWater = smoothstep(10.,26.,length(vViewPosition));
+          diffuseColor.a=mix(.35+.14*deep,1.,max(openWater,fresnel));`
               : depthMap
                 ? `
           // Shallow shelf, broken white lines on the reef and open water beyond.

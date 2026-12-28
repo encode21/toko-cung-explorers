@@ -95,7 +95,7 @@ export const DUNGEON_DIALOGUES: Record<string, DungeonDialogueScript> = {
     lines: [
       {
         speaker: "npc",
-        text: "Pos supplier sementara. Aku Bima — manifest keluar lewat sini sebelum masuk Toko Cung.",
+        text: "Aku Bima, supplier Toko Cung. Aku yang periksa manifest sebelum barang masuk ke toko.",
       },
       {
         speaker: "player",

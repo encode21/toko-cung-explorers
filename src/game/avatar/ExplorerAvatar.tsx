@@ -27,7 +27,7 @@ import { createExplorerRig, EXPLORER_SCALE, EXPLORER_URL } from "./explorer-rig"
 import type { AvatarV2Props } from "./BaseAvatarV2";
 import { avatarGroundOffset } from "./grounding";
 import { clubNow, danceFor } from "../club/store";
-import { isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
+import { isJumpAnimation, jumpBlendSeconds, jumpWithCarryPose } from "./jump-clips";
 import { SoftShadow } from "./SoftShadow";
 
 const capablePhone =
@@ -38,6 +38,7 @@ const capablePhone =
 export function ExplorerAvatar({
   remoteGroup,
   mountainOutfit,
+  holdingFish,
   selfieCamera = false,
   sportPose,
   avatar,
@@ -143,7 +144,9 @@ export function ExplorerAvatar({
     const next =
       requested === "LieDown" && onLounger(world.x, world.y, world.z)
         ? rig.mixer.clipAction(loungeClip(true))
-        : (rig.actions.get(mealClip(name)) ?? rig.actions.get(locomotion)!);
+        : (jumpWithCarryPose(rig, name, holdingFish) ??
+          rig.actions.get(mealClip(name)) ??
+          rig.actions.get(locomotion)!);
     if (active.current !== next) {
       const previousName = active.current?.getClip().name;
       let strideTime =

@@ -1,6 +1,6 @@
 /** Canonical WORLD landmarks for Principal Dungeon missions — keep in sync with quest JSON. */
 
-/** Temporary supplier booth, west sidewalk facing the store plaza. */
+/** Bima's quest meeting point on the west sidewalk, retained after the booth was removed. */
 export const SUPPLIER_TEMP_POST: [number, number, number] = [-14.5, 0, 12.8];
 
 /** Toko Cung rear warehouse receiving dock (behind store, not street-north). */

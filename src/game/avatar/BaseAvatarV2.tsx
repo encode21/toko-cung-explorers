@@ -28,7 +28,12 @@ import type { DanceState } from "@/game/club/model";
 import { danceFor, clubNow } from "@/game/club/store";
 import { avatarGroundOffset } from "./grounding";
 import { LOW_QUALITY } from "@/game/engine/quality";
-import { createJumpClips, isJumpAnimation, jumpBlendSeconds } from "./jump-clips";
+import {
+  createJumpClips,
+  isJumpAnimation,
+  jumpBlendSeconds,
+  jumpWithCarryPose,
+} from "./jump-clips";
 
 import { ExplorerAvatar } from "./ExplorerAvatar";
 import { attachMountainOutfit } from "@/game/mountain/outfit-meshes";
@@ -51,6 +56,7 @@ const LOCO_BLEND_LOCK = 0.18;
 
 export interface AvatarV2Props {
   playerAvatar?: boolean;
+  holdingFish?: () => boolean;
   remoteGroup?: { current: T.Group | null };
   /** Apply the active stroke after the locomotion mixer writes the limb transforms. */
   sportPose?: (scene: T.Object3D) => void;
@@ -120,6 +126,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
 }
 function Rig({
   remoteGroup,
+  holdingFish,
   mountainOutfit,
   selfieCamera = false,
   sportPose,
@@ -307,7 +314,9 @@ function Rig({
     const next =
       requested === "LieDown" && onLounger(world.x, world.y, world.z)
         ? rig.mixer.clipAction(loungeClip(false))
-        : (rig.actions.get(mealClip(target)) ?? rig.actions.get("Idle")!);
+        : (jumpWithCarryPose(rig, target, holdingFish) ??
+          rig.actions.get(mealClip(target)) ??
+          rig.actions.get("Idle")!);
     if (!next) return;
     age.current += dt;
     const locoClip =

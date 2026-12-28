@@ -77,20 +77,6 @@ export const CITY_BENCHES: BenchSpot[] = [
     yaw: Math.PI,
     radius: 1.8,
   },
-  {
-    id: "bench-road-west",
-    label: "Bangku trotoar",
-    position: [-18.8, 0, 12.6],
-    yaw: 0,
-    radius: 1.7,
-  },
-  {
-    id: "bench-road-east",
-    label: "Bangku trotoar",
-    position: [28, 0, 12.5],
-    yaw: Math.PI / 2,
-    radius: 1.7,
-  },
   ...[88, 124].flatMap((x) =>
     [70, 104].map((z): BenchSpot => ({
       id: `bench-park-${x}-${z}`,

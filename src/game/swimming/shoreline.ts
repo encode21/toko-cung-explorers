@@ -40,6 +40,18 @@ vec3 shoreWash(vec3 base, vec2 p, float h) {
 }
 `;
 
+// World-space ripples line up across sand and submerged objects.
+export const caustics = `
+vec3 causticLight(vec2 point) {
+  vec2 p=point*2.25;
+  p+=.58*sin(p.yx*1.33+tideTime*.62)+.28*cos(p*1.95-tideTime*.48);
+  float bands=sin(p.x+sin(p.y+tideTime*.42))+sin(p.y*1.16)+.48*cos(p.x-p.y+tideTime*.6);
+  float lace=1.-smoothstep(.02,.26,abs(bands));
+  float shallows=1.-smoothstep(4.,18.,length(cameraPosition.xz-point));
+  return mix(vec3(1.),vec3(.75,.9,.97)+(.11*bands+.42*lace)*vec3(.65,1.,.95),shallows);
+}
+`;
+
 export function beachWash(material: MeshStandardMaterial, level: number) {
   const setup = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
@@ -55,6 +67,7 @@ export function beachWash(material: MeshStandardMaterial, level: number) {
       );
     shader.fragmentShader =
       surfShader +
+      caustics +
       "varying vec3 sandPoint; uniform float seaLevel;\n" +
       shader.fragmentShader.replace(
         "#include <roughnessmap_fragment>",
@@ -63,12 +76,7 @@ export function beachWash(material: MeshStandardMaterial, level: number) {
         float hSand=sandPoint.z-seaLevel;
         // Refract light across the seabed only while viewing it from underwater.
         if(cameraPosition.y<seaLevel && hSand<-.35){
-          vec2 p=sandPoint.xy*2.25;
-          p+=.58*sin(p.yx*1.33+tideTime*.62)+.28*cos(p*1.95-tideTime*.48);
-          float bands=sin(p.x+sin(p.y+tideTime*.42))+sin(p.y*1.16)+.48*cos(p.x-p.y+tideTime*.6);
-          float lace=1.-smoothstep(.02,.26,abs(bands));
-          float shallows=1.-smoothstep(4.,18.,length(cameraPosition.xz-sandPoint.xy));
-          diffuseColor.rgb*=mix(vec3(1.),vec3(.75,.9,.97)+(.11*bands+.42*lace)*vec3(.65,1.,.95),shallows);
+          diffuseColor.rgb*=causticLight(sandPoint.xy);
         }
         if(hSand<1.06 && hSand>-.35){
           diffuseColor.rgb=shoreWash(diffuseColor.rgb,sandPoint.xy,hSand);

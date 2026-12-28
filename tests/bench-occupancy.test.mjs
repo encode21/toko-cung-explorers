@@ -14,10 +14,14 @@ const [left, right] = BENCH_SEATS.filter((seat) => seat.benchId === CITY_BENCHES
 const claim = (id, seat) => ({ id, seatId: seat.id });
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8);
 
-test("eight physical city benches have two side-by-side seats each", () => {
+test("physical city benches have two side-by-side seats each", () => {
   const ids = new Set(BENCH_SEATS.map((seat) => seat.id));
   assert.equal(ids.size, BENCH_SEATS.length);
-  assert.equal(CITY_BENCHES.length, 8);
+  assert.equal(CITY_BENCHES.length, 6);
+  for (const id of ["bench-road-west", "bench-road-east"]) {
+    assert.ok(!BENCHES.some((bench) => bench.id === id));
+    assert.ok(!BENCH_SEATS.some((seat) => seat.benchId === id || seat.id === id));
+  }
   for (const bench of CITY_BENCHES) {
     assert.equal(BENCHES.filter((item) => item.id === bench.id).length, 1);
     const pair = BENCH_SEATS.filter((seat) => seat.benchId === bench.id);

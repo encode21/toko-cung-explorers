@@ -50,6 +50,8 @@ const SENDER = {
   vehicle_crash: "driver",
 };
 const RESERVED_NAME = /\bgm\b|game\s*master|admin|toko\s*cung/i;
+// A normal jump leaves both hands free for a fish. Parachute uses them for the canopy.
+const TROPHY_POSES = new Set(["CarryBox", "JumpAnticipation", "Jump", "JumpFall", "JumpLand"]);
 const ROD_IDS = new Set([
   "bamboo",
   "river",
@@ -106,7 +108,7 @@ export function createRelay({
     delete pose.trophy;
     if (
       pose.id !== session.connection ||
-      pose.anim !== "CarryBox" ||
+      !TROPHY_POSES.has(pose.anim) ||
       typeof fishId !== "string" ||
       !/^[a-z]+$/.test(fishId) ||
       !Number.isFinite(bestCm) ||

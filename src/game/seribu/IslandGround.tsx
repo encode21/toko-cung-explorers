@@ -3,6 +3,7 @@ import { useMemo, useEffect } from "react";
 import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import * as T from "three";
 import { Ocean } from "../swimming/Ocean";
+import { REEFS } from "./reef-model";
 import { Reefs } from "./Reefs";
 import { beachWash } from "../swimming/shoreline";
 import { WATER_BODIES } from "../swimming/model";
@@ -33,10 +34,39 @@ function ground() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2048;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#66b4b2";
+  ctx.fillStyle = "#9fc3ae";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.scale(canvas.width / (2 * reach), canvas.height / (2 * reach));
   ctx.translate(reach, reach);
+  // Low ripples of sand left by the current, underneath the moving light.
+  ctx.lineWidth = 0.21;
+  for (let row = -reach; row < reach; row += 0.82) {
+    ctx.beginPath();
+    for (let x = -reach; x <= reach; x += 1) {
+      const z =
+        row + 0.31 * Math.sin(x * 0.57 + row * 0.52) + 0.15 * Math.cos(x * 1.25 + row * 0.29);
+      ctx.lineTo(x, z);
+    }
+    ctx.strokeStyle = `rgba(253,244,191,${0.105 + 0.05 * Math.cos(row * 1.3)})`;
+    ctx.stroke();
+  }
+  // Bake the contact shade into the existing sand texture, including on low settings.
+  function shade(x: number, z: number, r: number, alpha: number) {
+    const shadow = ctx.createRadialGradient(x, z, 0, x, z, r);
+    shadow.addColorStop(0, `rgba(13,58,69,${alpha})`);
+    shadow.addColorStop(0.52, `rgba(23,76,79,${alpha * 0.56})`);
+    shadow.addColorStop(1, "rgba(22,84,88,0)");
+    ctx.fillStyle = shadow;
+    ctx.fillRect(x - r, z - r, 2 * r, 2 * r);
+  }
+  for (const site of REEFS) {
+    shade(site.x - SX, site.z, 6, 0.22);
+    for (const p of site.patches) shade(p.x - SX, p.z, p.scale * 1.45, 0.94);
+    for (const p of site.floor) {
+      const r = p.kind === "rock" ? 0.83 : p.kind === "grass" ? 0.37 : 0.25;
+      shade(p.x - SX, p.z, r * p.scale, 0.64);
+    }
+  }
   drawShore(ctx);
   // Baked contact shadows keep vegetation grounded even with mobile shadows disabled.
   for (const [x, z] of trees) {

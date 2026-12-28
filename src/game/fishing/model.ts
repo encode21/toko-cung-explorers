@@ -81,6 +81,7 @@ export interface FishingCast extends TimingTarget {
   id: string;
   rodId: string;
   status: "waiting" | "caught" | "missed" | "cancelled";
+  reelTarget?: number;
   shadow?: { tier: FishTier; sizeCm: number; taps: number; startAt: number };
   biteAt: number;
   step: number;

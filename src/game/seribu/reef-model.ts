@@ -1,11 +1,23 @@
-import { FurnitureMesh, type Point } from "../home/furniture-mesh.ts";
-import { SERIBU_SEA, SX, seribuFloorY } from "./model.ts";
+import { FurnitureMesh } from "../home/furniture-mesh.ts";
+import { SERIBU_SEA, SERIBU_DECKS, SX, seribuFloorY, shoreDistance } from "./model.ts";
+export { reefGeometry } from "./reef-corals.ts";
 
 const { sin, cos, PI } = Math;
+const tau = PI * 2;
+let seed = 42341;
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+function nearPier(x: number, z: number, margin: number) {
+  return SERIBU_DECKS.some(
+    (d) => Math.abs(d.x - x) < d.width / 2 + margin && Math.abs(d.z - z) < d.depth / 2 + margin,
+  );
+}
 
-// Small gardens around the arrival pier, outer beaches, villas and northern islet.
-// These use world coordinates like the ocean, without the scenery deck's Y offset.
-const sites = [
+// Keep the landmarks at the arrival pier and villas, then fill gaps in the
+// reef shelf. Farther out, isolated bommies leave longer channels of open sand.
+const sites: [number, number][] = [
   [-18, -46],
   [-53, -49],
   [-54, -63],
@@ -28,83 +40,122 @@ const sites = [
   [-26, -83],
   [-61, -105],
   [-14, -127],
-] as const;
-export const REEFS = sites.map(([u, z], i) => {
-  const x = SX + u;
-  const patches = Array.from({ length: 6 }, (_, j) => {
-    const angle = i * 0.66 + j * 2.4;
-    const r = j === 0 ? 0 : 0.95 + j * 0.32;
-    const a = x + sin(angle) * r;
-    const b = z + cos(angle) * r;
-    const y = seribuFloorY(a, b);
-    const scale = j === 0 ? 1.13 : 0.78 + 0.22 * cos(3 * angle);
-    return { x: a, z: b, y, scale, yaw: angle * 1.85 };
-  }).filter(({ y }) => SERIBU_SEA - y >= 2.4);
-  return { x, z, patches, phase: i * 2.4, depth: SERIBU_SEA - seribuFloorY(x, z) };
-});
-type Garden = (typeof REEFS)[number];
+  [-44, -50],
+  [-25, -55],
+  [-84, 7],
+  [-106, 11],
+  [-83, 46],
+  [-4, -63],
+];
 
-// The front of the fish is +X. Vary phase, radius and elevation to stagger turns.
-export function reefFishPose(site: Garden, fish: number, time: number) {
-  const a = site.phase + time * (0.39 + 0.06 * cos(site.phase)) - fish * 0.33;
-  const r = 2.72 + 0.24 * sin(2 * a) + (fish % 2 ? -0.28 : 0.28);
-  return {
-    x: site.x + sin(a) * r,
-    y: SERIBU_SEA - site.depth + 2.23 + 0.17 * sin(fish * 4 + a * 2),
-    z: site.z + cos(a) * r,
-    yaw: a + 0.07 * sin(5 * time + fish),
-  };
+for (let i = 0; i < 1700; i++) {
+  const u = (random() - 0.5) * 280,
+    z = (random() - 0.5) * 280;
+  const d = shoreDistance(SX + u, z);
+  if (d < 11.5 || nearPier(SX + u, z, 4.2)) continue;
+  const gap = d < 31 ? 14 : d < 50 ? 21 : 30;
+  if (sites.every(([a, b]) => (u - a) ** 2 + (z - b) ** 2 > gap * gap)) sites.push([u, z]);
 }
 
-// One low-poly cluster per instance. Bury the rocks in the slope and root the
-// branches in their crowns, keeping every patch independent of adjacent heights.
-export function reefGeometry() {
-  const m = new FurnitureMesh();
-  m.oval(0, 0, 0, 1.95, 0.79, 1.48, "#466787", undefined, 7);
-  m.oval(-0.62, 0, 0.27, 0.81, 0.55, 0.76, "#588891", undefined, 6);
-  m.oval(0.55, 0, 0.31, 0.75, 0.62, 0.64, "#40748a", undefined, 6);
-  // Forked staghorn fan with pale tips.
-  const stem: Point = [-0.12, 0.22, 0];
-  for (let i = -2; i <= 2; i++) {
-    const x = -0.14 + i * 0.247;
-    const z = sin(i * 1.8) * 0.18;
-    const y = 0.94 - 0.076 * i * i;
-    const joint: Point = [x, y - 0.13, z];
-    m.rod(stem, joint, 0.12, "#cf355c", 5);
-    for (const s of [-1, 1]) {
-      const fork: Point = [x + 0.066 * s, y + 0.035 * s, z + 0.061 * s];
-      const tip: Point = [fork[0] + i * 0.036, y + 0.18 + 0.083 * cos(i + s), fork[2]];
-      m.rod(joint, fork, 0.083, "#ff5c64", 5);
-      m.rod(fork, tip, 0.068, "#ff8867", 5);
-      m.oval(...tip, 0.072, 0.11, 0.072, "#ffe1ad", undefined, 5);
-    }
+export type CoralKind = "staghorn" | "plate" | "sponge" | "fan";
+export type SeabedKind = CoralKind | "rock" | "grass" | "star" | "shell";
+export interface ReefPiece {
+  kind: SeabedKind;
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  yaw: number;
+  tint: number;
+}
+const corals: CoralKind[] = ["staghorn", "plate", "sponge", "fan"];
+
+function garden([u, z]: [number, number], i: number) {
+  const x = SX + u,
+    depth = SERIBU_SEA - seribuFloorY(x, z);
+  const patches: ReefPiece[] = [],
+    floor: ReefPiece[] = [];
+  const heading = random() * tau,
+    long = cos(heading),
+    across = sin(heading);
+  const width = 2.4 + random() * 2.4,
+    size = 0.82 + random() * 0.37;
+  const piece = (kind: SeabedKind, a: number, b: number, scale: number): ReefPiece => ({
+    kind,
+    x: a,
+    y: seribuFloorY(a, b),
+    z: b,
+    scale,
+    yaw: random() * tau,
+    tint: random(),
+  });
+
+  // Colonies grow in uneven ridges with smaller heads on the flanks.
+  const count = 8 + Math.floor(width * 1.5);
+  for (let j = 0; j < 60 && patches.length < count; j++) {
+    const l = j ? (2 * random() - 1) * width : 0;
+    const w = j ? (random() - 0.5) * 3.9 + sin(l * 1.3) * 0.62 : 0;
+    const a = x + long * l - across * w,
+      b = z + across * l + long * w;
+    const water = SERIBU_SEA - seribuFloorY(a, b);
+    const scale = Math.min((water - 1.06) / 1.55, size * (j ? 0.56 + random() * 0.5 : 1.26));
+    if (
+      water < 2.4 ||
+      nearPier(a, b, 1.45) ||
+      patches.some((p) => Math.hypot(a - p.x, b - p.z) < (scale + p.scale) * 0.66)
+    )
+      continue;
+    const type = (i + (j === 0 || random() < 0.28 ? 0 : patches.length)) % corals.length;
+    patches.push(piece(corals[type]!, a, b, scale));
   }
-  // Overlapping table corals along one face.
-  m.rod([0.54, 0.08, 0], [0.54, 0.53, 0], 0.13, "#cb642d", 6);
-  for (let i = 0; i < 4; i++) {
-    const a = 0.24 + i * 1.45;
-    const x = 0.54 + cos(a) * 0.21,
-      y = 0.24 + i * 0.096,
-      z = sin(a) * 0.21;
-    m.oval(x, y, z, 0.7, 0.095, 0.58, "#ffce58", undefined, 8);
-    m.oval(x, y + 0.025, z, 0.57, 0.097, 0.45, "#ff883b", undefined, 7);
+
+  for (let j = 0; j < 36; j++) {
+    const angle = random() * tau,
+      radius = 1.4 + random() * 5.7;
+    const a = x + sin(angle) * radius,
+      b = z + cos(angle) * radius;
+    if (nearPier(a, b, 0.9) || seribuFloorY(a, b) > SERIBU_SEA - 1.55) continue;
+    if (patches.some((p) => Math.hypot(p.x - a, p.z - b) < p.scale * 0.88)) continue;
+    const kind = j < 4 ? (j % 2 ? "shell" : "star") : j % 3 ? "grass" : "rock";
+    const scale = kind === "rock" ? 0.33 + random() * 0.72 : 0.72 + random() * 0.72;
+    if (floor.some((p) => Math.hypot(p.x - a, p.z - b) < 0.26 * (p.scale + scale))) continue;
+    floor.push(piece(kind, a, b, scale));
   }
-  // Folded seagrass ribbons bend away from their shared root.
-  for (let j = 0; j < 10; j++) {
-    const a = j * 2.4,
-      h = 0.69 + 0.2 * sin(j * 3);
-    m.surface(
-      1,
-      5,
-      (u, v) => {
-        const w = (u - 0.5) * 0.13 * (1 - v ** 3);
-        const bend = v * (0.31 + 0.1 * sin(a + 6 * v));
-        return [-0.61 + cos(a) * bend + sin(a) * w, h * v, -0.26 + sin(a) * bend - cos(a) * w];
-      },
-      j % 2 ? "#19b991" : "#8be35e",
-    );
+  // A few isolated rocks form tall outcrops. Keep the open sand around
+  // starfish, the pier and the route of swimmers clear.
+  let outcrops = 0;
+  for (const p of floor) {
+    if (outcrops >= 3 || p.kind !== "rock" || nearPier(p.x, p.z, 2.6)) continue;
+    const scale = 2.1 + 1.45 * p.tint;
+    if (p.y + 0.4 * scale > SERIBU_SEA - 1) continue;
+    if (patches.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 0.39 * scale + 0.58 * c.scale))
+      continue;
+    if (
+      floor.some((c) => c !== p && Math.hypot(c.x - p.x, c.z - p.z) < 0.52 * scale + 0.22 * c.scale)
+    )
+      continue;
+    p.scale = scale;
+    outcrops++;
   }
-  return m.finish();
+  return { x, z, phase: random() * tau, depth, patches, floor };
+}
+
+export const REEFS = sites.map(garden);
+type Garden = (typeof REEFS)[number];
+
+// Different shoals follow offset ellipses. Orient the nose along the tangent
+// and stagger the shoal in depth so the fish never form a rigid ring.
+export function reefFishPose(site: Garden, fish: number, time: number) {
+  const phase = site.phase + fish * 2.4;
+  const a = site.phase + time * (0.35 + 0.06 * cos(site.phase)) - fish * 0.29;
+  const width = 3.32 + 0.53 * cos(phase),
+    length = 2.23 + 0.6 * sin(phase);
+  return {
+    x: site.x + sin(a) * width,
+    y: SERIBU_SEA - site.depth + 2.14 + 0.23 * sin(phase + a * 2) + 0.11 * cos(phase),
+    z: site.z + cos(a) * length,
+    yaw: Math.atan2(sin(a) * length, cos(a) * width) + 0.06 * sin(time * 5 + phase),
+  };
 }
 
 // Broad body, dark bars, forked tail and paired eyes. Colour varies per school.

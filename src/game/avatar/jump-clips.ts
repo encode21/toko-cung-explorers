@@ -21,6 +21,33 @@ export function isJumpAnimation(name: string | undefined): name is JumpAnimation
   return JUMP_ANIMATIONS.some((jump) => jump === name);
 }
 
+export function isHandFreeJump(name: string | undefined) {
+  return isJumpAnimation(name) && name !== "Parachute";
+}
+
+/** Keep the jump's body, feet and timing, replacing only the arm tracks.
+ * Each avatar's mixer owns its variants and disposes them with the original rig. */
+export function jumpWithCarryPose(
+  rig: { actions: Map<string, T.AnimationAction>; mixer: T.AnimationMixer },
+  name: string,
+  holdingFish?: () => boolean,
+) {
+  if (!holdingFish || !isHandFreeJump(name) || !holdingFish()) return;
+  const key = `HeldFish_${name}`;
+  const cached = rig.actions.get(key);
+  if (cached) return cached;
+  const jump = rig.actions.get(name)?.getClip();
+  const carry = (rig.actions.get("CarryIdle") ?? rig.actions.get("CarryBox"))?.getClip();
+  if (!jump || !carry) return;
+  const tracks = jump.tracks.map((track) => {
+    if (!/(Shoulder|Arm|Elbow|Wrist|Hand)\.quaternion$/.test(track.name)) return track;
+    return carry.tracks.find((pose) => pose.name === track.name) ?? track;
+  });
+  const action = rig.mixer.clipAction(new T.AnimationClip(name, jump.duration, tracks));
+  rig.actions.set(key, action);
+  return action;
+}
+
 /** Short fades keep anticipation and takeoff readable inside their brief phases. */
 export function jumpBlendSeconds(target: string, previous?: string) {
   if (target === "JumpAnticipation") return 0.035;

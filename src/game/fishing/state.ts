@@ -5,7 +5,7 @@ import type { FishingSnapshot } from "./model";
 // Keep this store independent of gameplay actions so catch listeners can
 // subscribe before the home, mobility and fishing modules finish loading.
 export type Action = "cast" | "reel";
-export type Pull = { step: number; pulledAt: number };
+export type Pull = { step: number; pulledAt: number; tapTimes?: readonly number[] };
 export interface FishingState {
   carryRod: boolean;
   open: boolean;
@@ -14,6 +14,7 @@ export interface FishingState {
   error: string | null;
   rodId: string;
   data: FishingSnapshot | null;
+  tapTimes: readonly number[];
   clockOffset: number;
   castStarted: number | null;
   revealStarted: number | null;
@@ -30,6 +31,7 @@ export const useFishing = create<FishingState>(() => ({
   error: null,
   rodId: "bamboo",
   data: null,
+  tapTimes: [],
   clockOffset: 0,
   castStarted: null,
   revealStarted: null,

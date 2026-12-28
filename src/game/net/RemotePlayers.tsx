@@ -281,6 +281,7 @@ function RemoteAvatar({
               character={character}
               speed={gait}
               animation={poseAnim}
+              holdingFish={() => !!remoteStates.get(id)?.trophy}
               selfieCamera={selfie}
               dancePlayerId={id}
               groundToWorld

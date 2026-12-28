@@ -26,7 +26,14 @@ const server = await createServer({
     ],
     dedupe: ["react", "react-dom", "three"],
   },
-  server: { host: "127.0.0.1", port: 4219, strictPort: true, fs: { allow: [root] } },
+  server: {
+    host: "127.0.0.1",
+    port: 4219,
+    hmr: false,
+    watch: null,
+    strictPort: true,
+    fs: { allow: [root] },
+  },
   optimizeDeps: { include: ["react", "react-dom/client", "react/jsx-runtime"] },
 });
 await server.listen();
@@ -75,7 +82,20 @@ try {
       }
     };
     const walkThroughDoor = async () => {
-      await walkUntil("s", () => window.gameUi.getState().clubWalk);
+      if (width < 1000) {
+        await walkUntil("s", () => window.gameUi.getState().clubWalk);
+      } else {
+        // Desktop entry rings show a manual action. Touch walks through automatically.
+        const door = page.getByRole("button", { name: /^Buka pintu/ });
+        await page.keyboard.down("s");
+        try {
+          await door.waitFor({ state: "visible", timeout: 10000 });
+        } finally {
+          await page.keyboard.up("s");
+        }
+        await page.keyboard.press("f");
+        await page.waitForFunction(() => window.gameUi.getState().clubWalk);
+      }
       await page.waitForFunction(() => !window.gameUi.getState().clubWalk);
     };
     const clickMesh = async (name) => {
@@ -85,7 +105,11 @@ try {
         if (!object) throw new Error("Missing clickable object: " + name);
         const v = object.position.clone();
         object.getWorldPosition(v);
-        if (name.startsWith("vendor") && innerWidth < 1000) v.y += 1.65;
+        if (name.startsWith("vendor")) {
+          // Click the visible counter, clear of the avatar in the middle.
+          v.x += 1.05;
+          v.y += 0.2;
+        }
         v.project(window.three.camera);
         return { x: ((v.x + 1) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 };
       }, name);
@@ -96,18 +120,24 @@ try {
       if (width < 1000) await page.touchscreen.tap(point.x, point.y);
       else await page.mouse.click(point.x, point.y);
     };
+    // Touch input is handled by the shared surface above the HUD discs.
+    const tapControl = async (control) => {
+      await control.waitFor({ state: "visible" });
+      const box = await control.boundingBox();
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    };
     const standWithJump = async () => {
       await page.locator("[data-context-panel]").waitFor({ state: "hidden" });
       assert.equal(
         await page.getByRole("button", { name: /^Berdiri(?: ·.*)?$/ }).count(),
-        0,
-        "seated players have no stand marker",
+        1,
+        "a seated player has one contextual stand action in addition to jump",
       );
       if (width < 1000) {
         const jump = page.locator("[data-mobile-jump]");
         await jump.waitFor({ state: "visible" });
         assert.equal(await jump.isEnabled(), true, "jump stays enabled while seated");
-        await jump.tap();
+        await tapControl(jump);
       } else await page.keyboard.press("Space");
       await page.waitForFunction(() => !window.game.getState().sitting);
     };
@@ -169,8 +199,9 @@ try {
       );
     const sit = async (id, label) => {
       await page.waitForFunction((id) => window.game.getState().nearby?.id === id, id);
-      if (width < 1000)
-        await page.getByRole("button", { name: "Duduk · " + label, exact: true }).click();
+      const action = page.getByRole("button", { name: "Duduk · " + label, exact: true });
+      await action.waitFor({ state: "visible" });
+      if (width < 1000) await tapControl(action);
       else await page.keyboard.press("f");
       await page.waitForFunction((id) => window.game.getState().sittingBenchId === id, id);
     };
@@ -234,37 +265,51 @@ try {
     if (width < 1000) {
       const before = await page.evaluate(() => window.game.getState().playerPos);
       const stick = await page.getByLabel("Analog gerak", { exact: true }).boundingBox();
-      await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(stick.x + stick.width / 2 + 35, stick.y + stick.height / 2, {
-        steps: 4,
+      const input = await page.context().newCDPSession(page);
+      const x = stick.x + stick.width / 2,
+        y = stick.y + stick.height / 2;
+      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await input.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x + 35, y }],
       });
       await page.waitForTimeout(650);
-      await page.mouse.up();
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await input.detach();
       const after = await page.evaluate(() => window.game.getState().playerPos);
       assert(
         Math.hypot(after[0] - before[0], after[2] - before[2]) > 0.5,
         "mobile analog moves the player: " + JSON.stringify({ before, after }),
       );
-      await page.getByRole("button", { name: "Loncat", exact: true }).click();
+      await tapControl(page.getByRole("button", { name: "Loncat", exact: true }));
       await page.waitForFunction(() => window.game.getState().playerPos[1] > 1.2);
       await page.waitForTimeout(800);
     }
     await teleport(41, -3, 0.83);
-    await page.keyboard.down("w");
-    await page.waitForTimeout(1500);
-    await page.keyboard.up("w");
+    await walkUntil("w", () => window.game.getState().playerPos[2] < -7.25);
     const stage = await page.evaluate(() => window.game.getState().playerPos);
     assert(stage[2] < -6.5 && stage[1] > 1, "ramp reaches raised stage: " + stage);
-    await teleport(31, 4.1, 0.83);
-    await page.waitForFunction(() => window.game.getState().nearby?.kind === "bench");
-    await page.keyboard.press("f");
-    await page.waitForFunction(() => window.game.getState().sitting);
-    await standWithJump();
-    await teleport(33, 1, 0.83);
-    await clickMesh("vendor-33");
-    await page.waitForFunction(() => window.three.scene.getObjectByName("DrinkCup")?.visible);
-    await teleport(22, 26.3, 0.83);
+    for (const side of [-1, 1]) {
+      // Approach the inner seat on each front bench from the aisle.
+      await teleport(41 + side * 4.55, 3.1, 0.92);
+      await walkUntil(side < 0 ? "a" : "d", () =>
+        window.game.getState().nearby?.id.startsWith("concert-seat-"),
+      );
+      await page.waitForTimeout(350);
+      await sit(`concert-seat-${side}-0${side > 0 ? "-2" : ""}`, "Bangku arena konser");
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: output + "/concert-seat-" + width + "-" + side + ".png" });
+      await standWithJump();
+      const booth = 41 + side * 9.45;
+      await teleport(booth, 1.5, 0.92);
+      await clickMesh("vendor-" + booth);
+      await page.waitForFunction(() => window.three.scene.getObjectByName("DrinkCup")?.visible);
+      await finishDrink();
+    }
+    await teleport(22, 27.05, 0.83);
+    // The nearest walkable tile is inside the touch ring's rearm distance.
+    // Step away before walking in, just as a visitor arriving from the street would.
+    await walkUntil("w", () => window.game.getState().playerPos[2] < 25.9);
     await page.waitForFunction(() => !window.club.getState().inside);
     await walkThroughDoor();
     await page.waitForFunction(
@@ -296,8 +341,10 @@ try {
     await page.goto("http://127.0.0.1:4219/?map");
     await page.getByRole("button", { name: "Buka legenda peta", exact: true }).click();
     await page
-      .getByRole("button", { name: "Arahkan ke Cung Live · Arena konser", exact: true })
+      .getByRole("navigation", { name: "Daftar lokasi" })
+      .getByRole("button", { name: "Cung Live · Arena konser", exact: true })
       .click();
+    await page.getByRole("button", { name: "Petunjuk Jalan", exact: true }).click();
     assert.equal(await page.evaluate(() => window.game.getState().waypoint), "venue-concert");
     await page.evaluate(() => window.club.setState({ inside: true }));
     await page.waitForTimeout(200);

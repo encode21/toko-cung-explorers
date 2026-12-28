@@ -113,13 +113,28 @@ export const LOUNGE_SEATS: ClubSeat[] = [
     })),
   ),
 ];
-export const CONCERT_SEATS = [-1, 1].flatMap((side) =>
-  [3, 6, 9].map((z, i) => ({
-    id: `concert-seat-${side}-${i}`,
+// A shallow fan leaves the sightline and the queue in front of each stall open.
+// The first seat of each pair keeps its historical id.
+export const CONCERT_BENCHES = [-1, 1].flatMap((side) =>
+  [3.65, 6.35, 9.05].map((z, i) => {
+    const offset = side * (6.65 + 0.74 * i);
+    return {
+      id: `concert-seat-${side}-${i}`,
+      x: CONCERT_CENTER + offset,
+      z,
+      yaw: Math.atan2(-offset, -8.35 - z),
+    };
+  }),
+);
+export const CONCERT_SEATS = CONCERT_BENCHES.flatMap(({ id, x, z, yaw }) =>
+  [-0.52, 0.52].map((dx, i) => ({
+    id: i ? id + "-2" : id,
+    benchId: id,
     label: "Bangku arena konser",
-    position: [CONCERT_CENTER + side * 10, 0, z] as [number, number, number],
-    yaw: Math.PI,
-    radius: 1.6,
+    position: [x + dx * Math.cos(yaw), 0, z - dx * Math.sin(yaw)] as [number, number, number],
+    yaw,
+    radius: 1.5,
+    seatHeight: 0.55,
   })),
 );
 const clubSeats = new Map(LOUNGE_SEATS.map((seat) => [seat.id, seat]));

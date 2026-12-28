@@ -701,19 +701,32 @@ function atrium(m: Pavilion) {
       dark,
       6,
     );
+    // Glowing coals between the logs and charcoal chips around the rim.
+    const gap = a + PI / 7;
     d.oval(
-      x + 0.16 * cos(a),
-      0.95,
-      hearth + 0.16 * sin(a),
-      0.15,
-      0.39 + 0.17 * sin(a * 3),
-      0.14,
-      i % 2 ? coral : "#ffaf39",
-      [0.27 * cos(a), 0, 0.29 * sin(a)],
-      6,
+      x + 0.23 * cos(gap),
+      0.716,
+      hearth + 0.23 * sin(gap),
+      0.195,
+      0.104,
+      0.134,
+      "#a52c19",
+      [0, -gap, 0],
+      5,
+    );
+    const radius = 0.37 + 0.044 * sin(3 * a);
+    d.oval(
+      x + radius * cos(gap),
+      0.706,
+      hearth + radius * sin(gap),
+      0.145,
+      0.072,
+      0.175,
+      "#292332",
+      [0, a, 0],
+      5,
     );
   }
-  m.bulbs.oval(x, 1, hearth, 0.21, 0.55, 0.21, brass, undefined, 8);
 }
 
 function floorLamp(m: Pavilion, x: number, z: number, y = 0) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Fish, Settings, X } from "lucide-react";
+import { Fish, Settings, Timer, X } from "lucide-react";
 import { FishingActionIcon } from "./FishingActionIcon";
 import {
   showTrophy,
@@ -9,6 +9,7 @@ import {
   fishingNow,
   useFishing,
 } from "@/game/fishing/store";
+import { reelTarget } from "@/game/fishing/reel";
 import { rareOdds } from "@/game/fishing/model";
 import { fightMs, flightMs } from "@/game/fishing/float";
 import { TimingRing } from "./TimingRing";
@@ -131,21 +132,21 @@ export function FishingHud() {
   }
   const strike = phase === "bite" && !state.busy && !state.error;
   const legacy = cast && !cast.shadow && active;
+  const target = cast?.shadow ? reelTarget(cast) : 0;
+  const taps = state.tapTimes.length;
+  const full = target > 0 && taps === target;
+  const missed = taps && !full ? "Tarikan belum penuh." : (state.miss ?? "Terlambat.");
   const text =
     state.error ||
     (state.busy
       ? ""
-      : legacy
-        ? strike
-          ? "Tarik saat jarum di hijau"
-          : ""
-        : strike
-          ? "Tarik sekarang!"
-          : phase === "missed"
-            ? (state.miss ?? "Terlambat.") + " Ikan kabur!"
-            : phase === "ready"
-              ? "Lempar kail"
-              : "");
+      : legacy && strike
+        ? "Tarik saat jarum di hijau"
+        : phase === "missed"
+          ? missed + " Ikan kabur!"
+          : phase === "ready"
+            ? "Lempar kail"
+            : "");
   return (
     <div data-fishing-hud data-fishing-phase={phase} className="fish-focus">
       {legacy && phase === "bite" && !state.busy && !state.error && (
@@ -172,24 +173,55 @@ export function FishingHud() {
           <X size={20} />
         </GameIconButton>
       </div>
-      {text && (
-        <div className="fish-announce" role="status">
-          {strike && <b aria-hidden>!</b>}
-          {text}
-          {strike && cast && (
-            <progress
-              aria-label="Waktu menarik ikan"
-              max={cast.expiresAt - cast.biteAt}
-              value={Math.max(0, cast.expiresAt - now)}
-            />
-          )}
+      {cast?.shadow && (strike || (full && state.busy)) ? (
+        <div className="fish-announce fish-reel">
+          <div className="fish-reel-line">
+            <b aria-hidden>!</b>
+            <span role="status">
+              {full ? "Menggulung…" : touch ? "Ketuk terus!" : "Tarik terus!"}
+            </span>
+            <strong>
+              {taps}/{target}
+            </strong>
+            {!full && (
+              <span
+                role="timer"
+                aria-label="Waktu menarik ikan"
+                data-urgent={cast.expiresAt - now < 1000}
+              >
+                <Timer size={15} aria-hidden />
+                {(Math.max(0, Math.ceil((cast.expiresAt - now) / 100)) / 10)
+                  .toFixed(1)
+                  .replace(".", ",")}{" "}
+                s
+              </span>
+            )}
+          </div>
+          <progress aria-label="Tarikan ikan" max={target} value={taps} />
         </div>
+      ) : (
+        text && (
+          <div className="fish-announce" role="status">
+            {strike && <b aria-hidden>!</b>}
+            {text}
+            {strike && cast && (
+              <progress
+                aria-label="Waktu menarik ikan"
+                max={cast.expiresAt - cast.biteAt}
+                value={Math.max(0, cast.expiresAt - now)}
+              />
+            )}
+          </div>
+        )
       )}
       {!touch && (
         <button
           className="fish-hook"
           aria-label={label}
           aria-keyshortcuts="Space"
+          onKeyDown={(event) => {
+            if (event.repeat) event.preventDefault();
+          }}
           onClick={() => void fishingAction()}
           disabled={disabled}
         >
@@ -211,9 +243,9 @@ export function FishingSettings() {
   return (
     <section className="fishing-settings" aria-label="Pengaturan memancing">
       <p className="fishing-settings-hint">
-        Perhatikan pelampung. Ikan bisa menyentuh umpan lalu menjauh. Saat pelampung tenggelam dan
-        tanda seru muncul, ketuk kail atau tekan Spasi sekali. Terlalu cepat atau terlambat, ikan
-        lepas. Kilau di air menandai ikan langka. Bergerak untuk berhenti.
+        Tunggu pelampung tenggelam dan tanda seru muncul. Ketuk Tarik atau tekan Spasi berulang kali
+        sampai bar hijau penuh. Jika terlalu cepat atau waktu habis, ikan kabur. Kilau di air
+        menandai ikan langka. Bergerak untuk berhenti.
       </p>
       {s.error && <p role="alert">{s.error}</p>}
       <div className="fishing-rod-choice">

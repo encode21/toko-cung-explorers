@@ -18,9 +18,12 @@ import {
   glow,
   shadowLength,
 } from "./float";
+import { reelTarget } from "./reel";
 import { FishSparkles } from "./FishSparkles";
 import { fishingSound } from "./sound";
 import { FishModel } from "./FishModel";
+
+const tugMs = 160;
 
 // Soft-edged silhouette on the water. Keep the glow in the same draw call.
 function silhouette(tier: FishTier) {
@@ -130,9 +133,14 @@ export function FishingTackle() {
     const elapsed = cast?.shadow ? approach(cast, now) : null;
     const contact = wet && elapsed?.contact;
     const tension = pulling || bite;
+    const taps = tension && cast?.shadow ? state.tapTimes.length : 0;
+    const progress = taps && cast ? clamp01(taps / reelTarget(cast)) : 0;
+    const tapAge = taps ? now - state.tapTimes[taps - 1]! : Infinity;
+    const tug = reduced ? 0 : (1 - clamp01(tapAge / tugMs)) ** 2;
     const wave = reduced ? 0 : Math.sin(time * (tension ? 21 : 3));
     const angle =
       1.29 -
+      tug * (0.19 + progress * 0.1) -
       (tension ? 0.91 : recalling && !reduced ? Math.sin((escape * Math.PI) / 0.6) * 0.82 : 0) -
       (wet && !reduced ? Math.sin(Math.PI * Math.min(1, travel * 2)) * 1.52 : 0) +
       wave * (tension ? 0.065 : 0.012);
@@ -153,7 +161,7 @@ export function FishingTackle() {
       tip,
       afloat.position,
       distance,
-      surface + (bite ? -0.19 : contact ? 0.035 : 0.14) + wave * 0.027,
+      surface + (bite ? -0.19 + tug * 0.14 : contact ? 0.035 : 0.14) + wave * 0.027,
       launch,
       reduced,
     );
@@ -162,6 +170,9 @@ export function FishingTackle() {
       if (travel === 1) cue("land", "land", 0.55);
       if (contact) cue("tap" + elapsed.pass, "tap", 0.14);
       if (bite) cue("strike" + cast?.step, "bite", 0.8);
+      // The last tap and the confirmed catch share the first turn of the reel.
+      if (bite && tapAge < tugMs)
+        cue(progress === 1 ? "wind0" : "reel" + taps, "wind", reduced ? 0 : 0.25 + progress * 0.43);
     }
     if (missed && !work.sfx.has("miss")) {
       const s = shadow.current;

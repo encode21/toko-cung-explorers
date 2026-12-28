@@ -146,6 +146,7 @@ import {
   JUMP_ANTICIPATION_SECONDS,
   JUMP_LANDING_SECONDS,
   isJumpAnimation,
+  isHandFreeJump,
 } from "@/game/avatar/jump-clips";
 import { chooseSpawn, shouldYieldSpawn, spawnPreference } from "./spawn";
 import { WALKABLE_POINTS } from "@/game/world/outdoor-layout";
@@ -465,6 +466,7 @@ export function Player() {
   const heldForTravel = useRef(false);
   const piloting = useRef(false);
   const warungRescueAt = useRef(0);
+  const concertView = useRef({ yaw: 0, pitch: CAM_PITCH });
   const lastSeat = useRef<(typeof BENCH_SEATS)[number] | null>(null);
   const avatarAnimation = useRef<AvatarAnimation | undefined>(undefined);
   const bedMotion = useRef<ReturnType<typeof createHomeBedMotion> | null>(null);
@@ -477,6 +479,7 @@ export function Player() {
   const fitting = useHud((s) => s.mallFitting);
   const appearanceDraft = useProfile((s) => s.appearanceDraft);
   const outfit = useMountain((s) => s.outfit);
+  const watchingConcert = useGame((s) => s.sittingBenchId?.startsWith("concert-seat-") ?? false);
   const mountainRegion = useGame((s) => isMountainPosition(s.playerPos[0], s.playerPos[2]));
   const activeOutfit = mountainRegion && !appearanceDraft ? outfit : null;
   const avatar = useMemo(
@@ -2099,6 +2102,10 @@ export function Player() {
     if (!sitting && lastSeat.current && !recovering) {
       cancelSocialPoseOnMove();
       const bench = lastSeat.current;
+      if (bench.id.startsWith("concert-seat-")) {
+        yaw.current = concertView.current.yaw;
+        pitch.current = concertView.current.pitch;
+      }
       const [x, y, z] = bench.standPosition ?? [
         bench.position[0] + Math.sin(bench.yaw) * (bench.standDistance ?? 1.05),
         bench.position[1],
@@ -2119,6 +2126,13 @@ export function Player() {
           : 0.08;
       yaw.current = clubSeat.yaw + angle;
       pitch.current = sofa ? 0.33 : 0.22;
+    }
+    const concertSeat = sittingBench?.id.startsWith("concert-seat-");
+    if (concertSeat && sittingBench && lastSeat.current !== sittingBench) {
+      // Look over the audience towards the stage on arrival. Orbit stays free.
+      concertView.current = { yaw: yaw.current, pitch: pitch.current };
+      yaw.current = sittingBench.yaw + Math.PI;
+      pitch.current = CAM_PITCH;
     }
     const tvView =
       inHome && sittingBench?.benchId === HOME_SOFA.benchId
@@ -2338,6 +2352,7 @@ export function Player() {
         delta,
         inHome ||
           !!clubSeat ||
+          !!concertSeat ||
           !!camp ||
           sittingBench.id.startsWith("seribu-") ||
           sittingBench.id.startsWith("cinema-") ||
@@ -2499,8 +2514,14 @@ export function Player() {
         ) *
         (1 - Math.exp(-6 * delta));
     }
-    const trophy = !avatarAnimation.current && !recovering && !fishing.open ? fishing.trophy : null;
-    if (trophy) avatarAnimation.current = "CarryBox";
+    const trophy =
+      !recovering &&
+      !fishing.open &&
+      !race &&
+      (!avatarAnimation.current || isHandFreeJump(avatarAnimation.current))
+        ? fishing.trophy
+        : null;
+    if (trophy && !avatarAnimation.current) avatarAnimation.current = "CarryBox";
     const canHoldRod =
       !trophy &&
       !recovering &&
@@ -3164,6 +3185,7 @@ export function Player() {
           <planeGeometry args={[2, 2]} />
         </mesh>
         {!angling &&
+          !watchingConcert &&
           !bowling &&
           !sailing &&
           !onHorse &&
@@ -3202,6 +3224,7 @@ export function Player() {
                 character={fitting ? null : profile?.equippedCharacter}
                 speed={gait}
                 animation={avatarAnimation}
+                holdingFish={() => !!useFishingPose.getState().trophy}
                 dancePlayerId={connectionId}
                 groundToWorld
               />

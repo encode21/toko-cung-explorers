@@ -8,7 +8,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import { OutdoorBatch } from "../world/OutdoorBatch";
-import { trees, trunks, fruit, crowns, reef } from "./foliage";
+import { trees, trunks, fruit, crowns } from "./foliage";
 
 // Folded blade with alternating cuts. One shared mesh also serves as low beach foliage.
 function blade() {
@@ -38,7 +38,6 @@ export function Palms() {
       <OutdoorBatch items={trunks} shape="round" />
       <OutdoorBatch items={fruit} geometry={pebble} shadows={false} />
       <OutdoorBatch items={crowns} geometry={leaf} material={wax} />
-      <OutdoorBatch items={reef} geometry={pebble} shadows={false} />
       <RigidBody type="fixed" colliders={false}>
         {trees.map(([x, z]) => (
           <CylinderCollider key={x + ":" + z} args={[1.3, 0.23]} position={[x, 1.3, z]} />

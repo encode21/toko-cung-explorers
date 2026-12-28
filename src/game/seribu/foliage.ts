@@ -1,18 +1,9 @@
 import type { OutdoorPart } from "../world/OutdoorBatch";
-import {
-  DECK_Y,
-  lagoonDistance,
-  PATHS,
-  SERIBU_DECKS,
-  seribuFloorY,
-  shoreDistance,
-  SX,
-} from "./model";
+import { lagoonDistance, PATHS, SERIBU_DECKS, shoreDistance, SX } from "./model";
 
 export const trunks: OutdoorPart[] = [],
   fruit: OutdoorPart[] = [],
-  crowns: OutdoorPart[] = [],
-  reef: OutdoorPart[] = [];
+  crowns: OutdoorPart[] = [];
 export const trees: [number, number][] = [];
 let seed = 1248;
 function random() {
@@ -107,24 +98,4 @@ for (let i = 0; i < 680; i++) {
   const x = random() * 128 - 73,
     z = random() * 118 - 60;
   if (clear(x, z, 0.65)) leaves(x, 0, z, 0.9 + random() * 0.96, true);
-}
-// Scattered shoals below the clear water, away from the swimming beaches.
-for (let i = 0; i < 185; i++) {
-  const x = random() * 212 - 117,
-    z = random() * 198 - 115;
-  const coast = shoreDistance(SX + x, z);
-  if (coast < 12 || coast > 40) continue;
-  for (let j = 0; j < 7; j++) {
-    const a = x + random() * 5,
-      b = z + random() * 4;
-    const y = seribuFloorY(SX + a, b) - DECK_Y;
-    if (y > -4.35) continue;
-    reef.push({
-      p: [a, y + 0.08, b],
-      s: [1 + random() * 2, 0.52 + random() * 0.72, 1 + random() * 1.6],
-      ry: random() * 6,
-      color: ["#33656b", "#348178", "#2c586c", "#695d82"][j % 4]!,
-    });
-    if (j === 0) leaves(a, y + 0.31, b, 0.81, true);
-  }
 }

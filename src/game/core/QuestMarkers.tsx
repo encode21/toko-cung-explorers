@@ -66,7 +66,7 @@ export function QuestMarkers() {
         textAlign="center"
       >
         {o.target === "supplier-confirm"
-          ? "Bima · Pos Supplier"
+          ? "Bima · Supplier"
           : o.type === "FIND"
             ? "✦ Petunjuk"
             : o.type === "COLLECT"

@@ -19,7 +19,7 @@ import { remoteStates } from "@/net/useWorldChannel";
 import { ActivityProps } from "@/game/world/props/ActivityProps";
 import { NakamaOps } from "@/game/simulation/NakamaOps";
 import { WarehouseReceiveDock } from "@/game/world/props/WarehouseReceiveDock";
-import { SupplierTempPost } from "@/game/world/props/SupplierTempPost";
+import { SupplierNpc } from "@/game/world/props/SupplierNpc";
 import { ClubScene } from "@/game/club/ClubScene";
 import { ClubFacade } from "@/game/club/ClubFacade";
 import { PrincipalBuilding } from "@/game/dungeon/DungeonScene";
@@ -326,7 +326,7 @@ function Fixture() {
                 {!truckFixture && !vehicleFixture && <TokoCung />}
                 {gangDrive && <GangGate />}
                 {bromoTrip && <TollGate booth="cawang" />}
-                {(truckFixture || vehicleFixture) && <><TokoCung /><AuthoredNpcs /><Npcs /><ActivityProps /><NakamaOps /><WarehouseReceiveDock /><SupplierTempPost /><PrincipalBuilding /><ClubFacade /><ClubScene /></>}
+                {(truckFixture || vehicleFixture) && <><TokoCung /><AuthoredNpcs /><Npcs /><ActivityProps /><NakamaOps /><WarehouseReceiveDock /><SupplierNpc /><PrincipalBuilding /><ClubFacade /><ClubScene /></>}
                 {!truckFixture && <ConcertSet />}
               </>
             ) : (

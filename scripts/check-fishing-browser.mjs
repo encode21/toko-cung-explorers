@@ -17,6 +17,7 @@ const server = await createServer({
   root: qa,
   publicDir: root + "/public",
   plugins: [react(), tailwind()],
+  optimizeDeps: { include: ["zustand/react/shallow"] },
   define: {
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("https://example.supabase.co"),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("test-key"),
@@ -321,6 +322,64 @@ try {
     const [x, , z] = syncs[1].position;
     assert(Math.hypot(x + 564, z + 66) <= 2.4);
     const reel = page.locator(mobile ? "[data-mobile-fishing]" : ".fish-hook");
+    const hook = async () => {
+      if (mobile) {
+        const box = await reel.boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      } else await page.keyboard.press("Space");
+    };
+    const reelRequests = () =>
+      page.evaluate(() =>
+        window.obbyRequests
+          .filter(
+            ({ operation, data }) =>
+              operation === "fishing" &&
+              data.action === "reel" &&
+              data.castId === window.fishing.getState().data.cast.id,
+          )
+          .map(({ data }) => data),
+      );
+    const checkProgress = async (value, max) => {
+      const progress = page.locator(
+        '[data-fishing-phase="bite"] progress[aria-label="Tarikan ikan"]',
+      );
+      assert.deepEqual(
+        await progress.evaluate((bar) => [bar.value, bar.max], null, { timeout: 800 }),
+        [value, max],
+      );
+      assert.equal(await reel.getAttribute("aria-label"), "Tarik kail");
+      assert.equal(await page.evaluate(() => window.fishing.getState().data.catch), null);
+      assert.deepEqual(await reelRequests(), [], "partial pulls should stay local");
+    };
+    const reelIn = async (target) => {
+      await checkProgress(0, target);
+      assert.equal(
+        await page.locator(".fish-reel [role=status]").innerText(),
+        mobile ? "Ketuk terus!" : "Tarik terus!",
+      );
+      assert(await page.getByRole("timer", { name: "Waktu menarik ikan" }).isVisible());
+      for (let count = 1; count <= target; count++) {
+        if (!mobile && count === 1) {
+          await page.keyboard.down("Space");
+          await page.waitForTimeout(120);
+          await page.keyboard.down("Space"); // Browser key repeat is not another pull.
+          await page.keyboard.up("Space");
+        } else await hook();
+        if (count < target) {
+          await page.waitForTimeout(100);
+          await checkProgress(count, target);
+          if (count === 2 && target === 4)
+            await page.screenshot({ path: `${output}/${label}-reeling.png` });
+        }
+      }
+      const requests = await reelRequests();
+      assert.equal(requests.length, 1, "only the last tap submits a reel");
+      const { step, tapTimes, pulledAt } = requests[0];
+      assert.equal(step, 0);
+      assert.equal(tapTimes.length, target);
+      assert.equal(tapTimes.at(-1), pulledAt);
+      assert(tapTimes.every((time, i) => i === 0 || time - tapTimes[i - 1] >= 70));
+    };
     await reel.locator("[data-reel-icon]").waitFor({ timeout: 3000 });
     assert.equal(await reel.innerText(), "Tarik");
     assert.equal(await reel.getAttribute("aria-label"), "Tarik kail");
@@ -377,13 +436,13 @@ try {
       );
     await page.screenshot({ path: `${output}/${label}-bite.png` });
     await page.evaluate(() => (window.loseFishingResponse = true));
-    if (mobile) {
-      const hook = await page.locator("[data-mobile-fishing]").boundingBox();
-      await page.touchscreen.tap(hook.x + hook.width / 2, hook.y + hook.height / 2);
-    } else await page.keyboard.press("Space");
+    await reelIn(4);
     await page.getByText("Respons terputus. Coba lagi.").waitFor({ timeout: 3000 });
     await press("Coba lagi");
     await page.waitForSelector('[data-fishing-phase="caught"]');
+    const retry = await reelRequests();
+    assert.equal(retry.length, 2);
+    assert.deepEqual(retry[1], retry[0], "retry must resend the original inputs");
     const resultText = await page.locator('[data-fishing-phase="caught"]').innerText();
     for (const expected of ["Wader Madu", "Baru", "12.5 cm"]) assert(resultText.includes(expected));
     await page.waitForTimeout(500);
@@ -461,6 +520,28 @@ try {
       return gl.domElement.toDataURL("image/png").split(",")[1];
     });
     await writeFile(`${output}/${label}-trophy.png`, Buffer.from(trophy, "base64"));
+    // Inspect the actual three.js prop through takeoff, flight and landing, not just the bag entry.
+    await page.evaluate(() => {
+      const fish = window.three.scene.getObjectByName("HeldFish");
+      const check = (window.jumpWithFish = { airborne: false, landed: false, lost: false });
+      const watch = () => {
+        const anim = window.obbyQA.sample.anim;
+        if (anim === "Jump" || anim === "JumpFall") check.airborne = true;
+        if (!fish.visible || !fish.parent || !document.querySelector(".fish-show"))
+          check.lost = true;
+        if (check.airborne && anim === "CarryBox") check.landed = true;
+        else requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    if (mobile) await press("Loncat");
+    else await page.keyboard.press("Space");
+    await page.waitForFunction(() => window.jumpWithFish.landed, null, { timeout: 6000 });
+    assert.equal(
+      await page.evaluate(() => window.jumpWithFish.lost),
+      false,
+      "fish remains held throughout a jump",
+    );
     await go("z", -66.25);
     assert(await page.evaluate(() => window.three.scene.getObjectByName("HeldFish")?.visible));
     await page.evaluate(() => window.hud.getState().setSheet("phone"));
@@ -511,8 +592,7 @@ try {
     await page.screenshot({ path: `${output}/${label}-rare.png` });
     assert.equal(await page.evaluate(() => window.bites.length), 1);
     await page.waitForSelector('[data-fishing-phase="bite"]');
-    if (mobile) await page.locator("[data-mobile-fishing]").tap({ force: true });
-    else await page.keyboard.press("Space");
+    await reelIn(6);
     await page.waitForSelector('[data-fishing-phase="caught"]', { timeout: 9000 });
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${output}/${label}-rare-catch.png` });
@@ -523,26 +603,32 @@ try {
     await page.screenshot({ path: `${output}/${label}-pamer.png` });
     await press("Simpan ikan yang dipamerkan");
     await act();
-    // Neither a false touch nor tapping just after expiry may award fish or start another cast.
-    const hook = async () => {
-      if (mobile) await page.locator("[data-mobile-fishing]").tap({ force: true });
-      else await page.keyboard.press("Space");
-    };
-    for (const early of [true, false]) {
-      if (!early) await press("Lempar kail");
+    // One valid pull is insufficient. Early and post-expiry pulls cannot award a fish either.
+    for (const [reason, message] of [
+      ["early", "Terlalu cepat."],
+      ["partial", "Tarikan belum penuh."],
+      ["late", "Terlambat."],
+    ]) {
+      if (reason !== "early") await press("Lempar kail");
       await page.waitForSelector('[data-fishing-phase="waiting"]');
       await page.waitForFunction(() => window.three.scene.getObjectByName("FishShadow")?.visible);
       const before = await page.evaluate(() => Object.keys(window.fishingBackend.casts).length);
-      if (early) {
+      if (reason === "early") {
         await page.waitForTimeout(1600);
         await hook();
-      } else await page.waitForSelector('[data-fishing-phase="bite"]');
-      await page
-        .getByText(early ? "Terlalu cepat. Ikan kabur!" : "Terlambat. Ikan kabur!")
-        .waitFor({ timeout: 6000 });
-      if (!early) await hook();
+      } else if (reason === "partial") {
+        await page.waitForSelector('[data-fishing-phase="bite"]');
+        await hook();
+        await page.waitForTimeout(120);
+        await checkProgress(1, 6);
+      } else {
+        await page.waitForSelector('[data-fishing-phase="bite"]');
+        await checkProgress(0, 6);
+      }
+      await page.getByText(message + " Ikan kabur!").waitFor({ timeout: 6000 });
+      if (reason !== "early") await hook();
       await page.waitForTimeout(280);
-      await page.screenshot({ path: output + "/" + label + (early ? "-early.png" : "-late.png") });
+      await page.screenshot({ path: `${output}/${label}-${reason}.png` });
       await page.waitForFunction(() => !window.three.scene.getObjectByName("FishShadow")?.visible);
       await page.waitForTimeout(140);
       assert.equal(

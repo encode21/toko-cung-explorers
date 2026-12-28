@@ -9,6 +9,7 @@ import { createId } from "@/lib/id";
 import { atFishingSpot, fishingPhase, type FishingSnapshot } from "./model";
 import { SHOW_MS } from "./display";
 import { castMs, clamp01, escapeProgress } from "./float";
+import { reelTap } from "./reel";
 import { timingZone } from "../timing-ring";
 
 export { useFishing } from "./state";
@@ -35,6 +36,7 @@ async function request(action: Action, castId: string, pull?: Pull) {
     busy: true,
     error: null,
     pending: { action, castId, pull },
+    ...(action === "cast" ? { tapTimes: [] } : {}),
   });
   try {
     // Refresh on casts and their retries only. A round trip during a pull would skew its timing.
@@ -77,6 +79,7 @@ async function request(action: Action, castId: string, pull?: Pull) {
     useFishing.setState({
       data,
       miss,
+      tapTimes: [],
       ...(action === "cast" ? { castStarted: performance.now() } : {}),
       revealStarted:
         action === "reel" && data.catch && data.cast?.status === "caught"
@@ -100,6 +103,7 @@ export async function openFishing() {
   useFishing.setState({
     open: true,
     data: null,
+    tapTimes: [],
     castStarted: null,
     error: null,
     miss: null,
@@ -128,6 +132,7 @@ export function closeFishing() {
     browsing: false,
     busy: false,
     data: null,
+    tapTimes: [],
     revealStarted: null,
     pending: null,
     error: null,
@@ -143,6 +148,7 @@ useProfile.subscribe((s, previous) => {
       browsing: false,
       busy: false,
       data: null,
+      tapTimes: [],
       revealStarted: null,
       pending: null,
       error: null,
@@ -172,7 +178,16 @@ export function fishingAction() {
   if (cast && phase === "missed" && escapeProgress(cast, state.data!.serverNow, pulledAt) < 1)
     return;
   if (!cast || (phase !== "waiting" && phase !== "bite")) return castFishing();
-  return request("reel", cast.id, { step: cast.step, pulledAt });
+  const pull = { step: cast.step, pulledAt };
+  if (!cast.shadow) return request("reel", cast.id, pull);
+  if (phase === "waiting") return request("reel", cast.id, { ...pull, tapTimes: [pulledAt] });
+
+  // Give immediate feedback, then submit all taps together so network latency
+  // doesn't consume the player's strike window between pulls.
+  const tap = reelTap(cast, state.tapTimes, pulledAt);
+  if (!tap) return;
+  useFishing.setState({ tapTimes: tap.tapTimes });
+  if (tap.complete) return request("reel", cast.id, { ...pull, tapTimes: tap.tapTimes });
 }
 
 let showSequence = 0;

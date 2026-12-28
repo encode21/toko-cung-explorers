@@ -49,6 +49,7 @@ export async function fishingRequest(request: unknown) {
     mode?: string;
     step: number;
     pulledAt: number;
+    tapTimes?: number[];
   };
   const w = window as Window & {
     fishingBackend?: Fixture;
@@ -68,24 +69,40 @@ export async function fishingRequest(request: unknown) {
     cast.favorite = data.favorite;
     return { id: cast.id, favorite: cast.favorite };
   }
-  if (data.action === "cast" && !cast)
+  if (data.action === "cast" && !cast) {
+    const biteAt = Date.now() + 5200;
+    const reelTarget = w.rareFish ? 6 : 4;
+    const windowMs = rods.find((rod) => rod.id === data.rodId)?.window ?? 3000;
     cast = db.casts[data.castId] = {
       id: data.castId,
       rodId: data.rodId,
       status: "waiting",
       step: 0,
       ...(data.mode === "float"
-        ? { shadow: { tier: target.tier, sizeCm: target.sizeCm, taps: 1, startAt: Date.now() } }
+        ? {
+            shadow: { tier: target.tier, sizeCm: target.sizeCm, taps: 1, startAt: Date.now() },
+            reelTarget,
+          }
         : {}),
-      biteAt: Date.now() + 5200,
+      biteAt,
       greenAt: Date.now() + 3000,
       tolerance: 100,
-      expiresAt: Date.now() + 8200,
+      expiresAt: biteAt + (data.mode === "float" ? windowMs + (reelTarget - 4) * 350 : 3000),
     };
+  }
   if (cast?.status === "waiting" && data.action === "cancel") cast.status = "cancelled";
   if (cast?.status === "waiting" && data.action === "reel" && data.step === cast.step) {
+    const taps = data.tapTimes ?? [];
     const hit = cast.shadow
-      ? data.pulledAt >= cast.biteAt && data.pulledAt <= cast.expiresAt
+      ? taps.length === cast.reelTarget &&
+        taps.at(-1) === data.pulledAt &&
+        taps.every(
+          (time, i) =>
+            Number.isInteger(time) &&
+            time >= cast.biteAt &&
+            time <= cast.expiresAt &&
+            (i === 0 || time - taps[i - 1]! >= 70),
+        )
       : Math.abs(data.pulledAt - cast.greenAt) <= cast.tolerance && Date.now() <= cast.expiresAt;
     if (!hit) cast.status = "missed";
     else if (cast.shadow || cast.step === 2) cast.status = "caught";

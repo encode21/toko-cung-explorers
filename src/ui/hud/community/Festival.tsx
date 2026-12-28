@@ -67,7 +67,8 @@ function FestivalArt({ activity }: { activity: Activity }) {
     <Icon className="bareng-mini" aria-hidden />
   );
 }
-const pier = "Ikuti panah ke dermaga. Lempar kail dan tarik saat pelampung tenggelam.";
+const pier =
+  "Ikuti panah ke dermaga. Saat pelampung tenggelam, ketuk Tarik berulang kali sampai bar penuh.";
 const date = (s: string) =>
   new Date(s + "T00:00:00+07:00").toLocaleDateString("id-ID", {
     day: "numeric",

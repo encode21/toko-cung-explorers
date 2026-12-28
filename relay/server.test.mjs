@@ -133,6 +133,50 @@ test("only signed fish records reach peers through poses and presence", async ()
   b.ch.close();
 });
 
+test("a signed fish stays visible throughout an ordinary jump and in presence", async (t) => {
+  const a = await join("world:jumpfish", "a", token("jumpfish", "a"));
+  const b = await join("world:jumpfish", "b", token("jumpfish", "b"));
+  t.after(() => {
+    a.ch.close();
+    b.ch.close();
+  });
+  const proof = crypto.createHmac("sha256", SECRET).update("fish:jumpfish:a:koi:357").digest("hex");
+  const fish = { fishId: "koi", bestCm: 35.7, show: 1 };
+  const pose = (anim) => ({ id: "a", anim, trophy: { ...fish, proof } });
+  const seen = [];
+  b.ch.on("broadcast", { event: "state" }, ({ payload }) => seen.push(payload));
+  const phases = ["JumpAnticipation", "Jump", "JumpFall", "JumpLand"];
+  for (const anim of phases) {
+    if (anim === "Jump") await a.ch.track({ pose: pose(anim) });
+    assert.equal(await a.ch.send({ type: "broadcast", event: "state", payload: pose(anim) }), "ok");
+  }
+  await wait(100);
+  assert.deepEqual(
+    seen,
+    phases.map((anim) => ({ id: "a", anim, trophy: fish })),
+  );
+  assert.deepEqual(b.ch.presenceState().a[0].pose.trophy, fish);
+});
+
+test("a jump still requires a verified fish and unrelated poses hide it", async (t) => {
+  const a = await join("world:hidefish", "a", token("hidefish", "a"));
+  const b = await join("world:hidefish", "b", token("hidefish", "b"));
+  t.after(() => {
+    a.ch.close();
+    b.ch.close();
+  });
+  const proof = crypto.createHmac("sha256", SECRET).update("fish:hidefish:a:koi:357").digest("hex");
+  const seen = [];
+  b.ch.on("broadcast", { event: "state" }, ({ payload }) => seen.push(payload.trophy));
+  for (const anim of ["Parachute", "Swim", "Sit", "Jump"]) {
+    const trophy = { fishId: "koi", bestCm: anim === "Jump" ? 120 : 35.7, proof };
+    const payload = { id: "a", anim, trophy };
+    assert.equal(await a.ch.send({ type: "broadcast", event: "state", payload }), "ok");
+  }
+  await wait(100);
+  assert.deepEqual(seen, [undefined, undefined, undefined, undefined]);
+});
+
 test("showing a fish shares only a tap number and a verified fish, never rod, proof or text", async (t) => {
   const a = await join("world:show", "a", token("show", "a"));
   const b = await join("world:show", "b", token("show", "b"));

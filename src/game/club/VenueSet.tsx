@@ -1,126 +1,108 @@
 /** @jsxImportSource @/game/jsx */
-import { Plang } from "@/game/world/Plang";
-import { useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import type { Group } from "three";
-import { StyledBatch } from "@/game/assets/StyledBatch";
-import type { AssetPart } from "@/game/assets/parts";
-import { LOW_QUALITY } from "@/game/engine/quality";
-import { clubNow, useClub } from "./store";
-import { CONCERT_CENTER as C, CONCERT_SEATS } from "./venue-layout";
-const p = (p: [number, number, number], s: [number, number, number], color: string): AssetPart => ({
-  p,
-  s,
-  color,
-  shape: "box",
-  finish: "paint",
-});
-const concertParts: AssetPart[] = [
-  // Backline and microphone make the community stage usable for performances.
-  p([C, 1.3, -8.5], [0.045, 1.8, 0.045], "#9da9b6"),
-  p([C, 2.2, -8.35], [0.08, 0.08, 0.35], "#202532"),
-  p([C, 0.44, -8.5], [0.6, 0.06, 0.45], "#303a44"),
-  ...[-1, 1].flatMap((side) => [
-    p([C + side * 4.2, 0.7, -7.7], [1.5, 0.6, 0.9], "#17232e"),
-    p([C + side * 8.6, 6.2, -10.7], [0.2, 0.2, 5.6], "#7c8f9c"),
-    p([C + side * 8.6, 3.1, -13.4], [0.2, 6.2, 0.2], "#7c8f9c"),
-    p([C + side * 5.5, 0.46, -6.7], [4.5, 0.06, 0.08], "#68cbd6"),
-    p([C + side * 11.4, 2.1, -1], [1.2, 4.2, 0.15], "#a43f58"),
-  ]),
-  p([C - 4, 0.95, -11], [1.8, 1.1, 0.9], "#27343f"),
-  { ...p([C + 3, 1.05, -11], [1.1, 0.7, 1.1], "#b46154"), shape: "cylinder", rx: Math.PI / 2 },
-  ...[2.2, 3.8].flatMap((x) => [
-    p([C + x, 1.1, -11.4], [0.05, 1.4, 0.05], "#9da9b6"),
-    { ...p([C + x, 1.85, -11.4], [1.1, 0.04, 1.1], "#dab771"), shape: "cylinder" as const },
-  ]),
+import { StyledBatch, StyledGeometry } from "@/game/assets/StyledBatch";
+import { LampGlow } from "@/game/world/RoadsideProps";
+import { TimedEmission } from "@/game/time/TimedFixtures";
+import { ConcertLights } from "./ConcertLights";
+import { CONCERT_CENTER as C, CONCERT_BENCHES } from "./venue-layout";
+import { marquee, panorama, danceFloor } from "./concert-art";
+import { stage, diodes } from "./concert-stage";
+import { plaza, bulbs, pools, planters } from "./concert-plaza";
 
-  p([C, -0.2, -1], [28, 0.4, 26], "#242833"),
-  p([C, 0.2, -10], [16, 0.4, 7], "#353748"),
-  p([C, 3.6, -13.5], [16, 6.8, 0.2], "#151e2d"),
-  p([C, 6.2, -8], [18, 0.25, 0.25], "#91a1ad"),
-  ...[-1, 1].flatMap((side) => [
-    p([C + side * 9, 3.1, -8], [0.25, 6.2, 0.25], "#91a1ad"),
-    p([C + side * 7, 1.4, -10], [1.5, 2.4, 1.2], "#111822"),
+const structure = [...stage, ...plaza];
 
-    ...[0, 3, 6, 9].map((z) => p([C + side * 7, 0.035, z], [0.07, 0.05, 1.6], "#d4a34f")),
-  ]),
-
-  ...CONCERT_SEATS.flatMap((seat) => [
-    p([seat.position[0], 0.255, seat.position[2]], [2.5, 0.51, 0.9], "#805359"),
-    p([seat.position[0], 0.9, seat.position[2] + 0.4], [2.5, 0.7, 0.15], "#b8846c"),
-  ]),
-];
-function ConcertLights() {
-  const ref = useRef<Group>(null);
-  const lighting = useClub((s) => s.data?.lighting ?? "neon");
-  const color = { neon: "#df72ed", ocean: "#55d5ed", sunset: "#ffbd73" }[lighting];
-  useFrame(() => {
-    if (!ref.current) return;
-    const time = clubNow() / 1000;
-    ref.current.children.forEach((child, i) => {
-      child.rotation.z = Math.sin(time * 0.45 + i * 1.4) * 0.22;
-      child.rotation.x = 0.22 + Math.cos(time * 0.35 + i) * 0.16;
-    });
-  });
+function StageArtwork() {
+  const maps = useMemo(() => ({ sign: marquee(), wall: panorama(), floor: danceFloor() }), []);
+  useEffect(
+    () => () => {
+      for (const map of Object.values(maps)) map.dispose();
+    },
+    [maps],
+  );
   return (
-    <group ref={ref} position={[C, 5.9, -7]}>
-      {(LOW_QUALITY ? [-5, 5] : [-6, -2, 2, 6]).map((x) => (
-        <group key={x} position={[x, 0, 0]}>
-          <mesh position={[0, -2.7, 0]} userData={{ tapThrough: true }}>
-            <coneGeometry args={[1.6, 5.4, 8, 1, true]} />
-            <meshBasicMaterial color={color} transparent opacity={0.09} depthWrite={false} />
-          </mesh>
-          <mesh>
-            <boxGeometry args={[0.5, 0.3, 0.5]} />
-            <meshBasicMaterial color={color} />
-          </mesh>
-        </group>
-      ))}
-    </group>
+    <>
+      <mesh position={[0, 7.66, -6.57]} name="Cung Live">
+        <planeGeometry args={[16.87, 1.82]} />
+        <meshBasicMaterial map={maps.sign} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 3.36, -13.13]}>
+        <planeGeometry args={[15.5, 5.3]} />
+        <meshBasicMaterial map={maps.wall} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0.076, 2.2]} rotation-x={-Math.PI / 2} receiveShadow>
+        <circleGeometry args={[5.28, 96]} />
+        <meshStandardMaterial map={maps.floor} roughness={0.77} />
+      </mesh>
+    </>
   );
 }
+
+function ConcertCollision() {
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      <CuboidCollider args={[14, 0.2, 13]} position={[0, -0.135, -1]} />
+      <CuboidCollider args={[9, 0.2, 3.5]} position={[0, 0.2, -10]} />
+      <CuboidCollider args={[9, 3.3, 0.24]} position={[0, 3.68, -13.38]} />
+      <CuboidCollider args={[1.16, 0.7, 0.83]} position={[3.42, 1.1, -10.62]} />
+      <CuboidCollider args={[1.63, 0.53, 0.355]} position={[-3.67, 0.93, -10.63]} />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <CuboidCollider args={[0.82, 1.26, 0.64]} position={[side * 7.41, 1.66, -9.12]} />
+          <CuboidCollider args={[0.45, 3.31, 0.53]} position={[side * 8.86, 3.64, -7.77]} />
+          <CuboidCollider args={[0.465, 0.22, 0.31]} position={[side * 3.55, 0.62, -7.32]} />
+          <CuboidCollider args={[0.34, 0.4, 0.34]} position={[side * 5.75, 0.81, -7.42]} />
+        </group>
+      ))}
+      {CONCERT_BENCHES.map(({ id, x, z, yaw }) => (
+        <group key={id} position={[x - C, 0, z]} rotation-y={yaw}>
+          <CuboidCollider args={[1.16, 0.25, 0.35]} position={[0, 0.3, 0]} />
+          <CuboidCollider args={[1.16, 0.36, 0.065]} position={[0, 0.84, -0.41]} />
+        </group>
+      ))}
+      {planters.map(({ x, z }) => (
+        <CuboidCollider key={x + "-" + z} args={[0.72, 0.38, 0.69]} position={[x, 0.43, z]} />
+      ))}
+    </RigidBody>
+  );
+}
+
 export function ConcertSet() {
   return (
     <>
-      <StyledBatch items={concertParts} />
-      <ConcertLights />
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[14, 0.2, 13]} position={[C, -0.2, -1]} />
-        <CuboidCollider args={[8, 0.2, 3.5]} position={[C, 0.2, -10]} />
-        <CuboidCollider args={[14, 2, 0.15]} position={[C, 2, -14]} />
-
-        {[-1, 1].flatMap((side) => [
-          <CuboidCollider
-            key={side + "speaker"}
-            args={[0.75, 1.2, 0.6]}
-            position={[C + side * 7, 1.4, -10]}
-          />,
-        ])}
-
-        {CONCERT_SEATS.map((seat) => (
-          <CuboidCollider
-            key={seat.id}
-            args={[1.25, 0.255, 0.45]}
-            position={[seat.position[0], 0.255, seat.position[2]]}
-          />
-        ))}
-      </RigidBody>
-      <RigidBody type="fixed" colliders="cuboid" position={[C, 0.12, -5]} rotation={[0.133, 0, 0]}>
+      <group position={[C, 0, 0]} name="CungLivePlaza">
+        <StyledBatch items={structure} />
         <mesh>
-          <boxGeometry args={[4, 0.16, 3.2]} />
-          <meshStandardMaterial color="#43485a" />
+          <StyledGeometry items={diodes} />
+          <meshBasicMaterial vertexColors toneMapped={false} />
         </mesh>
-      </RigidBody>
-      <Plang
-        text="CUNG LIVE"
-        sub="COMMUNITY STAGE · MAMPANG"
-        position={[C, 4.9, -13.3]}
-        size={0.65}
-        board="#152b45"
-        textColor="#ffe3aa"
-        subColor="#90d7de"
-      />
+        <mesh>
+          <StyledGeometry items={bulbs} />
+          <TimedEmission circuit="street" />
+        </mesh>
+        <StageArtwork />
+        <ConcertLights />
+        <ConcertCollision />
+        {/* The top of the ramp meets the 40 cm deck. Keep trim flush for walking. */}
+        <RigidBody
+          type="fixed"
+          colliders="cuboid"
+          position={[0, 0.145, -4.94]}
+          rotation={[0.108, 0, 0]}
+        >
+          <mesh receiveShadow>
+            <boxGeometry args={[4, 0.16, 3.25]} />
+            <meshStandardMaterial color="#526274" roughness={0.84} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={side} position={[side * 1.86, 0.082, 0]}>
+              <boxGeometry args={[0.07, 0.005, 3.2]} />
+              <meshBasicMaterial color="#ffc66f" />
+            </mesh>
+          ))}
+        </RigidBody>
+      </group>
+      <LampGlow heads={[]} pools={pools} />
     </>
   );
 }

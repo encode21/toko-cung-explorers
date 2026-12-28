@@ -2,6 +2,26 @@
 
 ## 28 Desember 2026
 
+### Memancing
+
+- Game-New: Tarik ikan dengan 4–8 ketukan sesuai tingkat kelangkaannya.
+- Game-Fix: Ikan yang kamu pegang atau pamerkan tetap terlihat saat melompat, termasuk oleh pemain lain.
+
+Tunggu pelampung tenggelam dan tanda seru muncul. Ketuk Tarik atau tekan Spasi berulang kali sampai bar hijau penuh. Ikan kabur kalau kamu menarik terlalu awal atau waktunya habis.
+
+### Trotoar Mampang
+
+- Game-Fix: Trotoar di depan Toko Cung dan Cung Live kini lebih lapang setelah pos sementara dan dua bangku tepi jalan diangkat.
+
+Saat misi supplier aktif, temui Bima di titik yang sama di depan Toko Cung. Bangku penonton di dalam Cung Live tetap bisa dipakai.
+
+### Panggung Cung Live di Mampang
+
+- Game-New: Cung Live kini punya layar panorama Jakarta, lampu sorot bergerak, dan lantai dansa berbentuk piringan hitam.
+- Game-Fix: Kios jajanan dan dua deret bangku kini mengapit area tengah agar jalan ke panggung tetap lapang.
+
+Duduk berdua di bangku yang menghadap panggung atau naik lewat jalur landai di tengah. Ketuk kios Es Jeruk Cung atau Jajan Mampang dari dekat untuk menikmati es jeruk gratis.
+
 ### Cung Mall di Blok M
 
 - Game-New: Kasir chibi kini melayani pengunjung yang mengantre di setiap toko Cung Mall.
@@ -102,11 +122,15 @@ Pilih Pamer setelah menangkap ikan atau Pamerkan dari detail ikan di Tas. Ketuk 
 
 ### Kepulauan Seribu
 
+- Game-New: Jelajahi lebih banyak gugus karang, padang lamun, bintang laut, dan kerang di sekitar pulau.
+- Game-Fix: Api di dekat kolam vila dua lantai kini menyala siang dan malam, dengan percikan bara dan cahaya hangat.
 - Game-Fix: Jejak buih setiap jet ski kini terlihat oleh pemain lain dan memudar saat pengendara berhenti.
 - Game-New: Temui nakhoda, penjaga bar, resepsionis, koki panggangan, dan tiga wisatawan yang bisa diajak mengobrol.
 - Game-New: Kamu bisa menyelam dan melihat ikan berenang di antara terumbu karang.
 - Game-Fix: Jet ski kini melambat di air dangkal dan bisa naik sedikit ke pasir sebelum berhenti.
 - Game-Fix: Saat masuk lagi dalam empat jam, kamu bisa melanjutkan dari lokasi terakhir di Kepulauan Seribu.
+
+Coba menyelam dekat dermaga untuk melihat kawanan ikan dan penyu berenang di sela terumbu.
 
 Saat berenang di air dalam, ketuk ikon panah di bawah ombak atau tekan F untuk menyelam. Ketuk lagi, tekan F, atau gunakan tombol lompat untuk kembali ke permukaan. Kamu juga akan naik otomatis ketika mendekati air dangkal.
 
