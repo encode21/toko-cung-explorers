@@ -71,6 +71,8 @@ Jika chat tersambung tetapi lapangan terus menunggu, periksa `curl -fsS http://1
 
 ## Battle Arena Cawang dan Gua Kaldera
 
+Selama kunjungan arena aktif, relay menandai pemain dengan `inArena` di daftar pemain online, menghapus posisi dunia dan menghentikan siaran `state` pemain itu. Klien melepas avatar dan penanda peta di luar arena. Saat keluar, posisi dunia muncul lagi dari pembaruan pemain berikutnya. Rilis relay dan web bersama agar pemain di luar menerima perubahan ini.
+
 Laravel mengesahkan pintu melalui `POST /api/world/venues` lalu memasukkan `visit.venue` bernilai `gun` atau `sword`, `visitId` dan `courts: 0` ke lease World. Biaya keduanya nol. Pintu Sword memerlukan kunjungan Bromo aktif di channel yang sama. Gunakan tabel kunjungan yang sudah ada. Tidak ada migrasi baru.
 
 Relay mengelompokkan ruang berdasarkan channel dan arena. Klien mengirim perintah `arena` dan menerima `arena_state` hanya dari relay. Simulasi berjalan 30 kali per detik, snapshot pertandingan 15 kali per detik, dan klien mengirim input berkala 20 kali per detik. Tombol aksi juga bisa memicu kiriman langsung dengan jeda minimum 25 milidetik antarkiriman. Arena memprediksi gerakan lokal sementara menunggu konfirmasi input dari relay. Skor, HP, jurus, proyektil dan gerakan dihitung di relay. Pemulihan slot memerlukan akun, channel, arena, dan ID kunjungan yang sama dalam 30 detik. Status pertandingan hanya hidup di proses relay. Pastikan semua pemain satu channel diarahkan ke proses yang sama.

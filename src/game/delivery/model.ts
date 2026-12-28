@@ -150,6 +150,13 @@ export function tripVehicleId(order: DeliveryOrder) {
   return order.vehicleType === "personal" ? "personal" : order.vehicleId;
 }
 
+export function adminDelivery(delivery: DeliverySnapshot) {
+  const admin = delivery.couriers.find((c) => c.role === "admin");
+  const offer =
+    admin && delivery.orders.find((o) => o.status === "PREPARED" && o.courierId === admin.id);
+  return { admin, offer };
+}
+
 /** A pending admin request has one thread across the inbox and CungChat. */
 export function adminRequest(orders: DeliveryOrder[] | undefined) {
   const offer = orders?.find((o) => o.status === "PREPARED" && o.courierId);

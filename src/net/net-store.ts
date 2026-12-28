@@ -40,6 +40,7 @@ export interface ChatMessage {
 }
 
 export interface RosterEntry {
+  inArena?: boolean;
   busScene?: string;
   busClaim?: string | undefined;
   busTripScene?: string | undefined;

@@ -248,10 +248,11 @@ function joinRoom(room: string) {
     .on("presence", { event: "sync" }, () => {
       const old = useNet.getState().roster;
       const roster = Object.entries(
-        channel.presenceState<ReturnType<typeof presencePayload>>(),
+        channel.presenceState<ReturnType<typeof presencePayload> & { inArena?: boolean }>(),
       ).map(([id, metas]) => {
         const meta = metas.at(-1);
-        if (meta?.pose && validPose(meta.pose) && !remoteStates.has(id) && id !== playerId)
+        if (meta?.inArena) remoteStates.delete(id);
+        else if (meta?.pose && validPose(meta.pose) && !remoteStates.has(id) && id !== playerId)
           remoteStates.set(id, {
             ...meta.pose,
             boat: validBoat(meta.pose.boat, mobilityNow()) ? meta.pose.boat : undefined,
@@ -264,6 +265,7 @@ function joinRoom(room: string) {
           ...(meta?.missionSession ? { missionSession: meta.missionSession } : {}),
           joinedAt: meta?.joinedAt ?? Number.MAX_SAFE_INTEGER,
           available: meta?.available !== false,
+          inArena: meta?.inArena === true,
           busScene: typeof meta?.busScene === "string" ? meta.busScene : "",
           busClaim: typeof meta?.busClaim === "string" ? meta.busClaim : undefined,
           busTripScene: typeof meta?.busTripScene === "string" ? meta.busTripScene : undefined,

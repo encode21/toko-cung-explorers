@@ -2823,6 +2823,27 @@ export function Player() {
       camera.position.set(x, 2, z - 0.55);
       camera.lookAt(CINEMA.block.x, SCREEN.y, CINEMA.block.z + SCREEN.z);
     }
+    const departure = useDelivery.getState().courierView;
+    if (departure) {
+      const { eye, focus, until } = departure;
+      if (
+        Date.now() >= until ||
+        reducedCameraMotion.current ||
+        moving ||
+        look.x ||
+        look.y ||
+        k.yawLeft ||
+        k.yawRight ||
+        mouse.turn ||
+        useHud.getState().sheet ||
+        Math.hypot(p.x - focus.x, p.z - focus.z) > 15
+      ) {
+        useDelivery.setState({ courierView: null });
+      } else {
+        camera.position.set(eye.x, 4.2, eye.z);
+        camera.lookAt(focus.x, 0.95, focus.z);
+      }
+    }
     if (mall && useHud.getState().sheet === "mall-cafe") {
       const [x, , z] = BARISTA;
       camera.position.set(x + 1.8, 2.07, z - 1.65);

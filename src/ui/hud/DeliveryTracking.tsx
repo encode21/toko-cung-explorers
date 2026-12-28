@@ -124,7 +124,7 @@ function ParcelPanel() {
   const atDock =
     !inHome &&
     !!dock &&
-    Math.hypot(playerPos[0] - dock[0], playerPos[2] - dock[1]) <= (cargo?.near ? LOAD_RANGE : 7);
+    Math.hypot(playerPos[0] - dock.x, playerPos[2] - dock.z) <= (cargo?.near ? LOAD_RANGE : 7);
   const stops = atDock || !load.loaded.length ? load.orders : load.loaded;
   const order = stops.find((o) => o.id === previewId) ?? tracked;
   const index = stops.indexOf(order);
