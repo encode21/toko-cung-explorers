@@ -762,7 +762,7 @@
   }
   .bromo-trip.hud-actions {
     top: var(--hud-row);
-    right: calc(var(--hud-right) + 3 * var(--hud-slot));
+    right: calc(var(--hud-right) + 4 * var(--hud-slot));
     --side-artwork-size: var(--hud-art);
     .bromo-location[data-walking] {
       top: var(--hud-top);
@@ -782,7 +782,7 @@
     }
   }
   &:has([data-side-action="daily-login"]) .bromo-trip.hud-actions {
-    right: calc(var(--hud-right) + 4 * var(--hud-slot));
+    right: calc(var(--hud-right) + 5 * var(--hud-slot));
   }
   .bromo-trip:has(nav) ~ .hud-notifications .game-toast,
   &:has(.bromo-trip nav, .camp-editor, [data-chat-dock][data-expanded="true"]) .bromo-meal {

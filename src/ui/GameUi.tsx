@@ -3,7 +3,9 @@ import { PlayerInteractionMenu } from "@/ui/profile/PlayerInteractionMenu";
 import { DungeonRuntime } from "@/game/dungeon/DungeonRuntime";
 import { ConnectionStatus } from "@/ui/hud/ConnectionStatus";
 import { GameCoreRuntime } from "@/game/core/GameCoreRuntime";
-import { useEffect } from "react";
+import { arenaGate } from "@/game/arena/gates";
+import { useChannels } from "@/net/channel-store";
+import { lazy, Suspense, useEffect } from "react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useProfile } from "@/identity/profile-store";
@@ -24,7 +26,10 @@ import { GameplayHudLayer } from "@/ui/hud/GameplayHudLayer";
 import { GrosirArrival } from "@/ui/hud/GrosirArrival";
 import { useWarung } from "@/game/warung/store";
 
+const ArenaHud = lazy(() => import("@/ui/hud/arena/ArenaHud"));
+
 export function GameUi({ mobileControlsEnabled = true }: { mobileControlsEnabled?: boolean }) {
+  const arena = useChannels((s) => arenaGate(s.lease?.visit?.venue));
   const overlay = useGame((s) => s.overlay);
   const photoActive = useHud((s) => s.sheet === "camera");
   const inWarung = useWarung((s) => !!s.inside);
@@ -45,29 +50,37 @@ export function GameUi({ mobileControlsEnabled = true }: { mobileControlsEnabled
       <GameCoreRuntime />
       <DungeonRuntime />
       <WorldChat />
-      <GameplayHudLayer
-        panels={
-          <>
-            <PlayerInteractionMenu />
-            <SecretDiscoveryCard />
-            <QuestCompleteOverlay />
-          </>
-        }
-      >
-        <Hud />
-        {import.meta.env.DEV && !photoActive && !inWarung && <SecretDebug />}
-        <ConnectionStatus />
-        {mobileControlsEnabled && <MobileControls />}
-      </GameplayHudLayer>
-      <MallHud />
-      <GrosirArrival />
-      {overlay === "kiosk" && <KioskOverlay />}
-      {overlay === "dialogue" && <DialogueOverlay />}
-      <DungeonDialogueOverlay />
-      <QuestGiverDialogueOverlay />
-      <NpcQuestGiverOverlay />
-      <NpcScriptOverlay />
-      <ShowroomSalesDialogue />
+      {arena ? (
+        <Suspense fallback={null}>
+          <ArenaHud gate={arena} />
+        </Suspense>
+      ) : (
+        <>
+          <GameplayHudLayer
+            panels={
+              <>
+                <PlayerInteractionMenu />
+                <SecretDiscoveryCard />
+                <QuestCompleteOverlay />
+              </>
+            }
+          >
+            <Hud />
+            {import.meta.env.DEV && !photoActive && !inWarung && <SecretDebug />}
+            <ConnectionStatus />
+            {mobileControlsEnabled && <MobileControls />}
+          </GameplayHudLayer>
+          <MallHud />
+          <GrosirArrival />
+          {overlay === "kiosk" && <KioskOverlay />}
+          {overlay === "dialogue" && <DialogueOverlay />}
+          <DungeonDialogueOverlay />
+          <QuestGiverDialogueOverlay />
+          <NpcQuestGiverOverlay />
+          <NpcScriptOverlay />
+          <ShowroomSalesDialogue />
+        </>
+      )}
     </>
   );
 }

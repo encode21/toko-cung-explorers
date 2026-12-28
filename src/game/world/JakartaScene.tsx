@@ -64,6 +64,7 @@ import { BundaranHI } from "./BundaranHI";
 import { HI, hiDistance } from "./bundaran-hi";
 import { OptionalAsset } from "../engine/OptionalAsset";
 import { POCKET_PARKS } from "./pocket-parks";
+import { CAWANG_BASE } from "../arena/gates";
 import { MERDEKA_LAMPS, MERDEKA_PAVING, MERDEKA_TREES } from "./merdeka";
 import { MonasTower } from "./MonasTower";
 import { CityPlazas } from "./CityPlazas";
@@ -470,6 +471,7 @@ function streetParts() {
         if (contains(MONAS_WORKSHOP_DRIVE, p, k % 2 === 0 ? -0.8 : -6)) continue;
         if (VISITOR_PARKING.some(({ access }) => contains(access, p, -0.8))) continue;
         if (CIVIC_TERRACES.some(({ bounds }) => contains(bounds, p, -1.5))) continue;
+        if (contains(CAWANG_BASE, p, -3)) continue;
         if (
           entrances.some(({ position: [x, , z] }) => Math.abs(p.x - x) < 3 && Math.abs(p.z - z) < 4)
         )

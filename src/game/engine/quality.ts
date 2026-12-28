@@ -31,6 +31,7 @@ function detectDevice() {
 }
 
 const device = detectDevice();
+export const CONSTRAINED = device.constrained;
 export const LOW_QUALITY = device.low;
 // A tablet can use mobile assets and still run at 60.
 export const FAST_TABLET = device.fastTablet;

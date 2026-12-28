@@ -831,3 +831,7 @@ Seluruh kendaraan lalu lintas otomatis mempunyai NPC pengemudi yang duduk di anc
 Gunakan kamera kios untuk menyorot penjual di kiri, dengan dialog dan katalog di 41,5% kanan layar. Jaga gambar joran konsisten di katalog dan Tas. Gunakan lingkaran tier, harga dengan ikon Kas usaha, serta deret pilihan yang bisa digeser mendatar. Di Jual Ikan, pasangkan detail di kiri dengan kisi pilihan bergulir di kanan dan pertahankan total serta jumlah pilihan di bawah. Kuota adalah sisa jual harian bersama pasar.
 
 Tampilkan peluang akhir ikan Rare dari server di bawah nama pancing di toko, di kartu Tas dan di pengaturan pancing aktif. Di toko, letakkan bonus relatif dalam label hijau terpisah di samping peluang. Saat layar pendek, dahulukan persentase, durasi dan harga. Di tepi air, ikon kail tetap tersedia di atas tombol naik kapal bila keduanya aktif.
+
+### Kontrol Battle Arena
+
+Di dalam pertandingan, gunakan HUD arena yang ringkas agar bagian tengah layar tetap terlihat. Gun memakai panel gelap bersudut, aksen oranye, peta di kiri atas dan amunisi di kanan bawah. Sword memakai tombol bundar dengan warna elemen dan cincin waktu tunggu. Pertahankan posisi kedua jurus saat pemain berganti elemen. Gunakan ikon berbeda untuk setiap aksi, label aksesibel dan target sentuh minimal 44 px. Lobi memakai siluet senjata, warna pilihan dan tombol utama yang sesuai dengan mode. Aturan ini berlaku khusus untuk [Battle Arena](src/ui/hud/arena/ArenaHud.tsx).

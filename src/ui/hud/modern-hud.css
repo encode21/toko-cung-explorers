@@ -315,6 +315,10 @@
     top: calc(var(--hud-row) - var(--hud-top));
     right: calc(3 * var(--hud-slot) + 10px);
   }
+  /* The music controls need this slot on narrow screens; the map stays in Handphone. */
+  .mmo-hud[data-modern]:has(.club-music-controls) [data-side-action="map"] {
+    display: none;
+  }
   .mmo-hud[data-modern]:has([data-side-action="daily-login"]) .club-music-controls {
     right: calc(4 * var(--hud-slot) + 4px);
     gap: 4px;
@@ -366,7 +370,7 @@
       width: 17px;
     }
     .mmo-side-menu:has(> :nth-child(4)),
-    &:has([data-side-action="daily-login"]) .bromo-trip.hud-actions {
+    .bromo-trip.hud-actions {
       --hud-slot: 54px;
     }
   }

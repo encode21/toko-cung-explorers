@@ -1,0 +1,261 @@
+import { createServer } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwind from "@tailwindcss/vite";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { createRelay } from "../relay/server.mjs";
+import crypto from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { fighter, start, retry } from "../relay/combat.mjs";
+const secret = "local-arena-test";
+const relay = createRelay({ secret });
+await new Promise((resolve) => relay.server.listen(0, "127.0.0.1", resolve));
+const ws = "ws://127.0.0.1:" + relay.server.address().port + "/realtime/ws";
+function token(id, venue) {
+  const enc = (data) => Buffer.from(JSON.stringify(data)).toString("base64url");
+  const unsigned =
+    enc({ alg: "HS256", typ: "JWT" }) +
+    "." +
+    enc({
+      sub: id,
+      name: "Pemain " + id,
+      world_channel: "local",
+      world_realtime: true,
+      connection_id: id,
+      exp: Math.floor(Date.now() / 1000) + 600,
+      visit: { venue, visitId: id + "-visit", courts: 0 },
+    });
+  return unsigned + "." + crypto.createHmac("sha256", secret).update(unsigned).digest("base64url");
+}
+const out = process.env.ARENA_OUTPUT || "/tmp/arena-qa";
+await mkdir(out, { recursive: true });
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
+const server = await createServer({
+  configFile: false,
+  root: root + "/tests/fixtures/arena",
+  publicDir: root + "/public",
+  plugins: [react(), tailwind()],
+  resolve: {
+    alias: [
+      { find: "@/services/world/client", replacement: root + "/tests/fixtures/venues/client.ts" },
+      {
+        find: "@/services/aiApi/npc.functions",
+        replacement: root + "/tests/fixtures/hud/npc-api.ts",
+      },
+      { find: "@tanstack/react-start", replacement: root + "/tests/fixtures/hud/server-fn.ts" },
+      { find: "@/game/core/api.functions", replacement: root + "/tests/fixtures/hud/core-api.ts" },
+      { find: "@", replacement: root + "/src" },
+    ],
+    dedupe: ["react", "react-dom", "three"],
+  },
+  server: {
+    host: "127.0.0.1",
+    port: 4398,
+    strictPort: true,
+    hmr: false,
+    watch: null,
+    fs: { allow: [root] },
+  },
+});
+await server.listen();
+let browser;
+try {
+  browser = await chromium.launch({
+    channel: "chrome",
+    headless: true,
+    args: ["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
+  });
+  const errors = [];
+  async function open(id, venue, touch = false) {
+    const page = await browser.newPage({
+      viewport: touch ? { width: 844, height: 390 } : { width: 1366, height: 768 },
+      hasTouch: touch,
+    });
+    page.on("pageerror", (e) => {
+      console.error(e.message.slice(0, 320));
+      errors.push(e.message);
+    });
+    page.on("console", (m) => {
+      if (m.type() === "error") console.log(m.text().slice(0, 200));
+    });
+    await page.goto(
+      server.resolvedUrls.local[0] +
+        "?" +
+        new URLSearchParams({
+          id,
+          ws,
+          token: token(id, venue),
+          ...(venue === "gun" ? { gun: "1" } : {}),
+        }),
+    );
+    await page.getByText("Buat ruang", { exact: true }).waitFor({ timeout: 40000 });
+    return page;
+  }
+  async function checkPad(page) {
+    const keys = await page
+      .locator(".battle-pad button")
+      .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().toJSON()));
+    assert.ok(keys.length >= 6);
+    for (const [index, a] of keys.entries()) {
+      assert.ok(
+        a.width >= 44 &&
+          a.height >= 44 &&
+          a.right <= 844 &&
+          a.bottom <= 390 &&
+          a.y >= 0 &&
+          a.x >= 0,
+      );
+      for (const b of keys.slice(index + 1)) {
+        assert.ok(
+          Math.min(a.right, b.right) <= Math.max(a.x, b.x) ||
+            Math.min(a.bottom, b.bottom) <= Math.max(a.y, b.y),
+          "overlapping action targets",
+        );
+      }
+    }
+  }
+  async function shot(page, label) {
+    await page.waitForTimeout(550);
+    await page.screenshot({ path: out + "/" + label + ".png" });
+    const perf = await page.evaluate(() => {
+      const { frames, ...stats } = window.metrics;
+      const a = frames
+        .splice(0)
+        .slice(-60)
+        .sort((a, b) => a - b);
+      return { ...stats, medianMs: Math.round(a[Math.floor(a.length / 2)] || 0) };
+    });
+    console.log(label, perf);
+  }
+  const click = (page, text) => page.getByRole("button", { name: text, exact: true }).click();
+  const phone = await open("p0", "sword", true);
+  await shot(phone, "lobby");
+  await click(phone, "Thunder");
+  await click(phone, "Buat ruang");
+  await click(phone, "Mulai");
+  await phone.waitForSelector(".battle-pad .is-fire");
+  await phone.waitForFunction(() => window.metrics.triangles > 4000);
+  await shot(phone, "sword");
+  await checkPad(phone);
+  await phone.locator(".is-lock").tap();
+  assert.ok(await phone.evaluate(() => window.arena.getState().locked));
+  await phone.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
+  await phone.locator(".is-dash").tap();
+  await phone.waitForFunction(() => {
+    const p = window.arena.getState().data.room.players[0];
+    return p.moveCD > 0 && p.ack > 0 && p.z < 8;
+  });
+  await phone.locator(".is-two").tap();
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].cd2 > 0);
+  await phone.getByLabel("Menu arena").click();
+  await click(phone, "Keluar pertandingan");
+  await phone.getByText("Buat ruang", { exact: true }).waitFor();
+  const friend = await open("p3", "sword");
+  await click(phone, "Best of 3");
+  await click(phone, "Buat ruang");
+  await friend.getByText(/Pemain p0 · Best of 3/).click();
+  await click(friend, "Siap");
+  await click(phone, "Mulai");
+  await friend.waitForFunction(() => window.arena.getState().data.room.phase === "play");
+  await friend.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
+  await friend.keyboard.down("w");
+  await friend.waitForTimeout(380);
+  await friend.keyboard.up("w");
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[1].z > -9);
+  await shot(friend, "duel");
+  await friend.getByLabel("Menu arena").click();
+  await click(friend, "Keluar pertandingan");
+  await phone.getByText("Kamu menang!").waitFor();
+  await click(phone, "Tinggalkan ruang");
+  await friend.close();
+  // Freeze four server-generated encounters to inspect all assets without replaying a run.
+  const m = {
+    id: "sample",
+    game: 1,
+    mode: "hunt",
+    host: "p0",
+    gun: false,
+    access: "solo",
+    players: [fighter("p0", "Penjelajah", 0, 0)],
+  };
+  start(m);
+  for (const stage of [0, 1, 2, 3]) {
+    m.stage = stage;
+    retry(m);
+    m.intro = 0;
+    m.players[0].z = stage === 1 ? 8 : 5;
+    m.players[0].kit = stage;
+    for (const b of m.bots) b.z += stage > 1 ? 3 : 0;
+    await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
+    await phone.waitForTimeout(800);
+    await shot(phone, "stage-" + stage);
+  }
+  await phone.setViewportSize({ width: 1024, height: 768 });
+  await shot(phone, "tablet");
+  let initialGeometries = 0;
+  for (let i = 1; i <= 3; i++) {
+    await phone.evaluate(() => window.scene(false));
+    await phone.waitForTimeout(250);
+    await phone.evaluate(() => window.scene(true));
+    await shot(phone, "remount-" + i);
+    if (i === 1) initialGeometries = await phone.evaluate(() => window.metrics.geometries);
+    if (i === 3)
+      assert.ok((await phone.evaluate(() => window.metrics.geometries)) <= initialGeometries);
+  }
+  await phone.close();
+  const a = await open("p1", "gun");
+  const b = await open("p2", "gun", true);
+  await shot(a, "gun-lobby");
+  await click(a, "Buat ruang");
+  await b.getByText(/Pemain p1 · Capture Point/).click();
+  await click(b, "Siap");
+  await click(a, "Mulai");
+  await a.waitForSelector(".battle-cross");
+  await b.waitForSelector(".battle-pad .is-fire");
+  await a.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
+  await a.keyboard.down("w");
+  await a.waitForTimeout(450);
+  await a.keyboard.up("w");
+  await b.waitForFunction(() => window.arena.getState().data.room.players[0].z < 21);
+  await shot(a, "gun");
+  assert.deepEqual(
+    await a.evaluate(() => window.arena.getState().data.room.players.map((p) => [p.team, p.yaw])),
+    [
+      [0, 0],
+      [1, Math.PI],
+    ],
+    "both players face the central zone even if the scene loads late",
+  );
+  await shot(b, "gun-phone");
+  await checkPad(b);
+  const touch = await b.context().newCDPSession(b);
+  const jet = await b.locator(".is-jump").boundingBox();
+  const pad = await b.locator(".battle-stick").boundingBox();
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [
+      { id: 1, x: jet.x + 19, y: jet.y + 17 },
+      { id: 2, x: pad.x + pad.width / 2, y: pad.y + 4 },
+    ],
+  });
+  await a.waitForFunction(
+    () =>
+      window.arena.getState().data.room.players[1].fuel < 97 &&
+      window.arena.getState().data.room.players[1].speed > 0,
+  );
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await a.keyboard.press("f");
+  await b.waitForFunction(() => window.arena.getState().data.room.players[0].slot === 1);
+  await b.close();
+  await a.waitForFunction(() => window.arena.getState().data.room.pause > 0);
+  await a.getByLabel("Menu arena").click();
+  await click(a, "Keluar pertandingan");
+  await click(a, "World");
+  await a.waitForSelector(".battle", { state: "detached" });
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  await server.close();
+  await relay.close();
+}

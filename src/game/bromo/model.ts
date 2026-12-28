@@ -19,6 +19,7 @@ export const landmarks = [
   ["Pasir Berbisik", -3850, -5200],
   ["Lautan Pasir", -4196, -6990],
   ["Cemoro Lawang", -4069, -7740],
+  ["Gua Kaldera", -4900, -6400],
   ["Parkir Kawah", -4930, -6410],
   ["Pura Luhur Poten", -5281, -6465],
   ["Kawah Bromo", -5446, -5717],

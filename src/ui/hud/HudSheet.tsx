@@ -387,7 +387,8 @@ export function HudSheetHost() {
         onClose={() => setSheet(null)}
         onCloseAutoFocus={(event) => {
           // A keyboard shortcut has no trigger to restore. Enter should start chat after Escape.
-          if (!keyboardSheet) restoreHudFocus(event, '[aria-label="Perbesar peta"]');
+          if (!keyboardSheet)
+            restoreHudFocus(event, '[data-side-action="map"], [aria-label="Perbesar peta"]');
         }}
       >
         <WorldMap />

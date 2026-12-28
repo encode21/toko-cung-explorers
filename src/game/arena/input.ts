@@ -1,0 +1,126 @@
+import { clamp } from "../../../relay/arena-world.mjs";
+import { useArena, type Command, type Match } from "./store";
+
+const empty = () => ({
+  x: 0,
+  z: 0,
+  run: false,
+  jump: false,
+  fire: false,
+  aim: false,
+  press: {} as Record<string, boolean>,
+});
+export const controls = { yaw: 0, pitch: 0, ...empty() };
+let flush: (() => void) | undefined;
+export const movement = { press: {} as Record<string, boolean>, seq: -1, until: 0 };
+export function resetInput() {
+  movement.press = {};
+  movement.until = 0;
+  Object.assign(controls, empty());
+}
+export function look(x: number, y: number, gun: boolean) {
+  const scale = controls.aim ? 0.0016 : 0.0038;
+  controls.yaw += x * scale;
+  controls.pitch = clamp(controls.pitch - y * scale, gun ? -1.42 : -0.78, gun ? 1.42 : 0.3);
+}
+export function action(key: string, down: boolean) {
+  if (key === "lock" && down) {
+    useArena.setState((s) => ({ locked: !s.locked }));
+    return;
+  }
+  if (key === "jump" || key === "fire" || key === "run" || key === "aim") controls[key] = down;
+  if (down) {
+    controls.press[key] = true;
+    if (key === "fire") movement.press["fire"] = true;
+    if (key === "dash" || key === "slide" || key === "jump") {
+      movement.press[key] = true;
+      movement.seq = seq + 1;
+      movement.until = performance.now() + 160;
+    }
+    flush?.();
+  }
+}
+let seq = 0;
+export function bindCombat(
+  m: Pick<Match, "id" | "round" | "game" | "gun">,
+  id: string,
+  send: Command,
+) {
+  // The HUD can start sending input before the WebGL scene finishes loading.
+  const player = useArena.getState().data?.room?.players.find((p) => p.id === id);
+  if (player) {
+    controls.yaw = player.yaw;
+    controls.pitch = m.gun ? player.pitch : -0.155;
+  }
+  const held = new Set<string>();
+  const binds: Record<string, string> = m.gun
+    ? {
+        Space: "jump",
+        ShiftLeft: "run",
+        KeyC: "slide",
+        KeyQ: "dash",
+        KeyE: "hook",
+        KeyR: "reload",
+        KeyF: "swap",
+      }
+    : { Space: "dash", KeyQ: "one", KeyE: "two", KeyF: "lock", ShiftLeft: "run", KeyR: "parry" };
+  const key = (e: KeyboardEvent) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const down = e.type === "keydown";
+    if (e.code === "Escape" && down) {
+      useArena.setState({ menu: true });
+      return;
+    }
+    if (!binds[e.code] && !["KeyW", "KeyA", "KeyS", "KeyD", "Digit1", "Digit2"].includes(e.code))
+      return;
+    e.preventDefault();
+    if (down) held.add(e.code);
+    else held.delete(e.code);
+    controls.x = +held.has("KeyD") - +held.has("KeyA");
+    controls.z = +held.has("KeyW") - +held.has("KeyS");
+    const k = binds[e.code];
+    if (k) action(k, down);
+    if (m.gun && down && e.code.startsWith("Digit")) {
+      const p = useArena.getState().data?.room?.players.find((v) => v.id === id);
+      if (p && p.slot !== Number(e.code.slice(-1)) - 1) action("swap", true);
+    }
+  };
+  const mouse = (e: MouseEvent) => {
+    if (document.pointerLockElement) look(e.movementX, e.movementY, m.gun);
+  };
+  const up = (e: MouseEvent) => action(e.button === 2 ? (m.gun ? "aim" : "parry") : "fire", false);
+  const release = () => {
+    resetInput();
+    held.clear();
+  };
+  const unlock = () => {
+    if (!document.pointerLockElement) useArena.setState({ menu: true });
+  };
+  document.addEventListener("pointerlockchange", unlock);
+  let last = -Infinity;
+  flush = () => {
+    const now = performance.now();
+    if (now - last < 25) return;
+    last = now;
+    send("input", { room: m.id, round: m.round, game: m.game, seq: ++seq, ...controls });
+    controls.press = {};
+  };
+  const timer = window.setInterval(flush, 50);
+  window.addEventListener("mousemove", mouse);
+  window.addEventListener("mouseup", up);
+  window.addEventListener("keydown", key, true);
+  window.addEventListener("keyup", key, true);
+  window.addEventListener("blur", release);
+  return () => {
+    clearInterval(timer);
+    flush = undefined;
+    release();
+    window.removeEventListener("mousemove", mouse);
+    window.removeEventListener("mouseup", up);
+    window.removeEventListener("keydown", key, true);
+    window.removeEventListener("keyup", key, true);
+    window.removeEventListener("blur", release);
+    document.removeEventListener("pointerlockchange", unlock);
+    if (document.pointerLockElement) document.exitPointerLock();
+  };
+}

@@ -139,7 +139,8 @@
     transform 150ms,
     background 150ms;
 }
-.mmo-menu-artwork {
+.mmo-menu-artwork,
+.mmo-side-button > .phone-app-artwork {
   display: block;
   width: var(--side-artwork-size);
   height: var(--side-artwork-size);

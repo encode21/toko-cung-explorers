@@ -1,0 +1,576 @@
+/** @jsxImportSource @/game/jsx */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Billboard, Text } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import {
+  AdditiveBlending,
+  type Camera,
+  Group,
+  Mesh,
+  Quaternion,
+  PerspectiveCamera,
+  Vector3,
+} from "three";
+import {
+  beginMove,
+  ground,
+  motion,
+  rayMap,
+  swords,
+  wallNear,
+  weapons,
+} from "../../../relay/arena-world.mjs";
+import { impact, useArena, observer, type Effect, type Fighter, type Match } from "./store";
+import { controls, movement } from "./input";
+import { Battleground } from "./Battleground";
+import { Guardian, Hero } from "./Actors";
+import { Gun } from "./Weapons";
+import { sound } from "./sounds";
+import { Shots, type Eject } from "./Shots";
+import { useReplay, type Clip } from "./replay";
+
+function EffectView({
+  e,
+  m,
+  id,
+  eyes,
+  replay,
+}: {
+  e: Effect;
+  m: Match;
+  id: string;
+  /** Whose view the camera follows. */
+  eyes: string | undefined;
+  replay: boolean;
+}) {
+  const camera = useThree((s) => s.camera);
+  const p = m.players.find((p) => p.id === e.actor);
+  const kit = p?.slot ? 4 : (p?.kit ?? 0);
+  const own = e.actor === id;
+  // Your own shot already sounded on the trigger. The relay only confirms the hit.
+  const heard =
+    own && e.kind === "hit" ? (e.head ? "head" : "mark") : own && e.kind === "shot" ? "" : e.kind;
+  useEffect(() => {
+    if (heard && !(heard === "damage" && m.gun) && !(replay && heard === "out")) {
+      const at = p ? offsetFrom(camera, p) : undefined;
+      sound(heard, kit, own, at);
+    }
+    if (heard !== "damage" || !own || m.gun) return;
+    impact.until = performance.now() + (e.big ? 95 : 45);
+    impact.power = e.big ? 0.034 : 0.013;
+    // One effect sounds once, where its actor stood when it arrived.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [e.id]);
+  const opacity = 1 - e.age / 0.35;
+  if (e.kind === "damage") {
+    if (e.actor !== id) return null;
+    return (
+      <Billboard position={[e.x, e.y + e.age * 2.8, e.z]}>
+        <Text
+          fontSize={e.big ? 0.5 : 0.33}
+          color={e.big ? "#ff9d3c" : "#ffdf6e"}
+          outlineWidth={0.025}
+          outlineColor="#44241f"
+          fillOpacity={Math.min(1, opacity * 2)}
+        >
+          {e.amount}
+        </Text>
+      </Billboard>
+    );
+  }
+  if (e.ends) return null;
+  if (["hook", "bolt"].includes(e.kind) && p) {
+    // Seen from behind the gun, begin past the muzzle.
+    const view = m.gun && e.actor === eyes;
+    const side = view && !(own && controls.aim) ? 0.24 : 0;
+    const point = new Vector3(e.x, e.y, e.z),
+      from = new Vector3(
+        p.x + Math.cos(p.yaw) * side,
+        p.y + (p.slide > 0 ? 0.49 : 1.16),
+        p.z + Math.sin(p.yaw) * side,
+      );
+    // Begin at the muzzle, clear of the camera.
+    if (view) from.addScaledVector(point.clone().sub(from).normalize(), side ? 2.4 : 3);
+    const dir = point.clone().sub(from);
+    return (
+      <mesh
+        position={point.lerp(from, 0.5)}
+        quaternion={new Quaternion().setFromUnitVectors(
+          new Vector3(0, 1, 0),
+          dir.clone().normalize(),
+        )}
+      >
+        <cylinderGeometry args={[0.012, e.kind === "bolt" ? 0.106 : 0.024, dir.length(), 5]} />
+        <meshBasicMaterial
+          transparent
+          opacity={opacity}
+          color={e.kind === "hook" ? "#6ffaff" : "#ffe697"}
+        />
+      </mesh>
+    );
+  }
+  if (["reload", "wind"].includes(e.kind) || /^(cut|heavy)/.test(e.kind)) return null;
+  const r = 0.5 + e.age * 7;
+  return (
+    <mesh position={[e.x, e.y + 0.13, e.z]} rotation-x={-Math.PI / 2}>
+      <ringGeometry args={[r * 0.8, r, 28]} />
+      <meshBasicMaterial
+        color={p ? swords[p.kit]!.color : "#ff8616"}
+        transparent
+        opacity={opacity}
+      />
+    </mesh>
+  );
+}
+const ear = new Vector3();
+function offsetFrom(camera: Camera, p: { x: number; y: number; z: number }) {
+  const distance = ear.set(p.x, p.y + 1, p.z).distanceTo(camera.position);
+  return { distance, pan: ear.applyMatrix4(camera.matrixWorldInverse).x / Math.max(1, distance) };
+}
+const up = new Vector3(0, 1, 0);
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The line stays up for the whole pull. Your own runs from the raised left arm.
+function Grapple({ p, own }: { p: Fighter; own: boolean }) {
+  const line = useRef<Mesh>(null),
+    arm = useRef<Group>(null);
+  const v = useMemo(() => ({ from: new Vector3(), dir: new Vector3() }), []);
+  useFrame(({ camera }) => {
+    if (!p.hook || !line.current) return;
+    if (own)
+      v.from.set(-0.32, -0.25, -0.66).applyQuaternion(camera.quaternion).add(camera.position);
+    else v.from.set(p.x, p.y + 1.2, p.z);
+    v.dir.set(p.hook.x, p.hook.y, p.hook.z).sub(v.from);
+    const length = v.dir.length();
+    v.dir.normalize();
+    line.current.position.copy(v.from).addScaledVector(v.dir, length / 2);
+    line.current.quaternion.setFromUnitVectors(up, v.dir);
+    line.current.scale.y = length;
+    if (arm.current) {
+      arm.current.position.copy(v.from);
+      arm.current.quaternion.copy(line.current.quaternion);
+    }
+  });
+  return (
+    <>
+      <mesh ref={line} frustumCulled={false}>
+        <cylinderGeometry args={[0.011, 0.011, 1, 5]} />
+        <meshBasicMaterial color="#26323b" />
+      </mesh>
+      {own && (
+        <group ref={arm}>
+          <mesh position-y={-0.2}>
+            <capsuleGeometry args={[0.047, 0.3, 5, 12]} />
+            <meshStandardMaterial color="#454d40" />
+          </mesh>
+          <mesh>
+            <capsuleGeometry args={[0.05, 0.05, 6, 10]} />
+            <meshStandardMaterial color="#242830" />
+          </mesh>
+        </group>
+      )}
+    </>
+  );
+}
+/** `view` follows that player's eyes instead: a replay, or your own fall. */
+function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefined }) {
+  const watch = useArena((s) => s.watch),
+    locked = useArena((s) => s.locked);
+  const p = view ? m.players.find((v) => v.id === view) : observer(m, id, watch);
+  const self = !view && p?.id === id;
+  const replay = !!view && view !== id;
+  const mine = m.players.find((v) => v.id === id);
+  const health = useRef(100);
+  useEffect(() => {
+    if (!mine) return;
+    if (m.gun && !replay && mine.hp < health.current) sound("hurt", 0, true);
+    health.current = mine.hp;
+  }, [mine, m.gun, replay]);
+  const position = useMemo(() => new Vector3(), []);
+  const offset = useMemo(() => new Vector3(), []);
+  const hand = useRef<Group>(null);
+  const predicted = useRef<Fighter | null>(null);
+  const cameraMotion = useRef({
+    eye: 1.42,
+    reach: 0,
+    shoulder: 0,
+    aim: 0,
+    bob: 0,
+    roll: 0,
+    dip: 0,
+    fall: 0,
+    kick: 0,
+    climb: 0,
+    flash: 0,
+    shot: 0,
+    swing: 0,
+    yaw: 0,
+    pitch: 0,
+    swayX: 0,
+    swayY: 0,
+  });
+  const eyes = useRef({ id: "", yaw: 0, pitch: 0 });
+  const muzzle = useRef<Group>(null);
+  const eject = useRef<Eject | null>(null);
+  const still = useMemo(calm, []);
+  const age = useRef(0);
+  const foes =
+    p && !m.gun && locked
+      ? (m.mode === "hunt" ? m.bots : m.players).filter(
+          (t) => t.team >= 0 && t.team !== p.team && t.hp > 0,
+        )
+      : [];
+  const dist = (a: { x: number; z: number }) => Math.hypot(a.x - p!.x, a.z - p!.z);
+  const [focus, setFocus] = useState("");
+  const target = foes.find((v) => v.id === focus) ?? foes.sort((a, b) => dist(a) - dist(b))[0];
+  useEffect(() => setFocus(target?.id ?? ""), [target?.id]);
+  const initial = useRef("");
+  const key = [m.id, m.game, m.round, p?.id].join("/");
+
+  useLayoutEffect(() => {
+    if (!p || p.waiting || p.team < 0) return;
+    offset.set(p.x, p.y, p.z);
+    if (initial.current !== key) {
+      initial.current = key;
+      cameraMotion.current.reach = 0;
+      position.copy(offset);
+    } else if (
+      self &&
+      !m.pause &&
+      p.hp > 0 &&
+      movement.seq > p.ack &&
+      movement.until > performance.now()
+    ) {
+      // Ignore pre-dash packets only until the relay consumes this input.
+      return;
+    } else if (position.distanceTo(offset) > 4.5) position.copy(offset);
+    age.current = 0;
+    predicted.current = { ...p };
+  }, [p, offset, position, key, self, m.pause]);
+  useFrame(({ camera }, dt) => {
+    if (!p || p.team < 0 || p.waiting) return;
+    const sim = predicted.current;
+    if (self && target) {
+      const yaw = Math.atan2(target.x - position.x, position.z - target.z);
+      controls.yaw +=
+        Math.atan2(Math.sin(yaw - controls.yaw), Math.cos(yaw - controls.yaw)) *
+        (1 - Math.exp(-dt * 17));
+    }
+    if (!self) {
+      // Other eyes arrive 15 times a second, so ease between them.
+      const ease = eyes.current.id === p.id ? 1 - Math.exp(-dt * 20) : 1;
+      const turn = Math.atan2(
+        Math.sin(p.yaw - eyes.current.yaw),
+        Math.cos(p.yaw - eyes.current.yaw),
+      );
+      eyes.current.yaw += turn * ease;
+      eyes.current.pitch += (p.pitch - eyes.current.pitch) * ease;
+      eyes.current.id = p.id;
+    }
+    const yaw = self ? controls.yaw : eyes.current.yaw,
+      pitch = self ? controls.pitch : m.gun ? eyes.current.pitch : -0.155;
+    if (
+      sim &&
+      self &&
+      p.hp > 0 &&
+      !m.pause &&
+      m.intro <= 0 &&
+      m.breakTime <= 0 &&
+      age.current < 0.22 &&
+      dt > 0
+    ) {
+      age.current += dt;
+      sim.yaw = yaw;
+      if (movement.seq > p.ack && movement.until > performance.now())
+        beginMove(sim, controls, movement.press, m.map, m.gun);
+      motion(sim, controls, m.map, m.gun, Math.min(dt, 0.05));
+    }
+    const tapped = movement.press["fire"];
+    movement.press = {};
+    const body = sim ?? p;
+    const rig = cameraMotion.current;
+    const blend = 1 - Math.exp(-dt * 17);
+    position.lerp(offset.set(body.x, body.y, body.z), 1 - Math.exp(-dt * 36));
+    const cam = camera as PerspectiveCamera;
+    const kit = p.slot ? 4 : p.kit;
+    if (m.gun) {
+      // Show the shot on the trigger. The relay still decides ammo, hits and damage.
+      const now = performance.now();
+      const ready = p.hp > 0 && p.ammo[p.slot]! > 0 && p.reload <= 0 && !m.pause && m.intro <= 0;
+      const shot = self
+        ? ready && m.breakTime <= 0 && (controls.fire || tapped) && now >= rig.shot
+        : p.swing > rig.swing;
+      rig.swing = p.swing;
+      if (shot) {
+        rig.shot = now + weapons[kit]!.delay * 1000;
+        rig.kick += [0.034, 0.024, 0.09, 0.11, 0.045][kit]!;
+        rig.flash = 0.05;
+        muzzle.current?.rotation.set(0, 0, Math.random() * Math.PI);
+        muzzle.current?.scale.setScalar((kit === 1 || kit === 4 ? 0.75 : 1) + Math.random() * 0.35);
+        if (kit !== 3 || self) eject.current?.(camera);
+        if (self) {
+          const lift = weapons[kit]!.kick * (controls.aim ? 0.7 : 1);
+          controls.pitch = Math.min(1.42, controls.pitch + lift);
+          controls.yaw += (Math.random() - 0.5) * lift;
+          rig.climb += lift;
+        }
+        if (self || replay) sound("shot", kit, true);
+      }
+      rig.kick *= Math.exp(-dt * 13);
+      rig.flash -= dt;
+      // Let go of the trigger and most of the climb settles back.
+      if (self && now > rig.shot + 60) {
+        const back = rig.climb * (1 - Math.exp(-dt * 9));
+        rig.climb -= back;
+        controls.pitch -= back * 0.7;
+      }
+      if (muzzle.current) muzzle.current.visible = rig.flash > 0;
+    }
+    const recoil = m.gun ? rig.kick : 0;
+    cam.position.copy(position);
+    const down = m.gun && p.hp <= 0;
+    // Down: the view drops to the floor and rolls onto its side.
+    const floor = down ? 0.32 + Math.max(-9, ground(p, m.map) - p.y) : body.slide > 0 ? 0.72 : 1.42;
+    rig.eye += (floor - rig.eye) * (down ? 1 - Math.exp(-dt * 7) : blend);
+    cam.position.y += m.gun ? rig.eye : 1.35;
+    let roll = 0;
+    if (m.gun) {
+      if (body.vy === 0 && rig.fall < -7) rig.dip = Math.min(0.3, -rig.fall * 0.015);
+      rig.fall = body.vy;
+      rig.dip *= Math.exp(-dt * 9);
+      if (!still) {
+        // Lean into sideways speed and the grapple, and away from a wall.
+        const cs = Math.cos(yaw),
+          sn = Math.sin(yaw);
+        roll = -(body.vx * cs + body.vz * sn) * 0.0065;
+        const wall = body.vy !== 0 && wallNear(body, m.map);
+        if (wall) roll -= (wall.x * cs + wall.z * sn) * 0.14;
+        if (body.slide > 0) roll += 0.045;
+        roll = down ? 0.62 : Math.max(-0.19, Math.min(0.19, roll));
+        cam.position.y -= rig.dip;
+      }
+      rig.roll += (roll - rig.roll) * (1 - Math.exp(-dt * 9));
+    }
+    cam.rotation.set(pitch + recoil * 0.4, -yaw, rig.roll, "YXZ");
+    if (!m.gun) {
+      const dir = offset;
+      const boss = m.bots.find((b) => b.boss && b.hp > 0);
+      const close = boss ? Math.max(0, 1 - Math.hypot(p.x - boss.x, p.z - boss.z) / 10) : 0;
+      const follow = boss ? 4.58 + close * 1.56 : 3.32;
+      cam.position.y += boss ? 0.38 + close * 0.42 : -0.15;
+      if (boss) cam.rotation.x += close * 0.17;
+      const side = offset.set(Math.cos(yaw), 0, Math.sin(yaw));
+      const shoulder = Math.max(
+        0,
+        Math.min(boss ? 1.4 : 1.21, rayMap(m.map, cam.position, side) - 0.2),
+      );
+      rig.shoulder = Math.min(shoulder, rig.shoulder + (shoulder - rig.shoulder) * blend);
+      cam.position.addScaledVector(side, rig.shoulder);
+      cam.getWorldDirection(dir).negate();
+      const reach = Math.max(
+        0.1,
+        Math.min(follow + (body.dash > 0 ? 0.55 : 0), rayMap(m.map, cam.position, dir) - 0.28),
+      );
+      rig.reach = rig.reach ? Math.min(reach, rig.reach + (reach - rig.reach) * blend) : reach;
+      cam.position.addScaledVector(dir, rig.reach);
+      const lift = Math.max(0, 1 - rig.reach / 3);
+      cam.position.y += lift * 3.25;
+      cam.rotation.x -= lift * 1.12;
+      if (self && !still) {
+        rig.kick = Math.max(rig.kick, impact.power);
+        impact.power = 0;
+        rig.kick *= Math.exp(-dt * 12);
+        const shake = performance.now() * 0.075;
+        cam.rotation.x += Math.sin(shake) * rig.kick;
+        cam.rotation.z += Math.cos(shake * 1.3) * rig.kick * 0.7;
+      }
+    } else if (hand.current) {
+      const aiming = self && controls.aim;
+      rig.aim += (Number(aiming) - rig.aim) * blend;
+      const hip = 1 - rig.aim;
+      const turn = Math.atan2(Math.sin(yaw - rig.yaw), Math.cos(yaw - rig.yaw));
+      const trail = (v: number) => Math.max(-0.05, Math.min(0.05, v * 0.55));
+      rig.swayX += (trail(turn) - rig.swayX) * blend;
+      rig.swayY += (trail(pitch - rig.pitch) - rig.swayY) * blend;
+      rig.yaw = yaw;
+      rig.pitch = pitch;
+      hand.current.visible = rig.aim < 0.6 || kit !== 3;
+      rig.bob += Math.min(10, body.speed) * dt * 1.8;
+      const bob = Math.sin(rig.bob) * Math.min(1, body.speed / 6) * 0.016 * hip;
+      hand.current.position
+        .copy(cam.position)
+        .add(
+          offset
+            .set(
+              hip * (0.282 - rig.swayX),
+              -0.187 -
+                hip * (0.06 + rig.swayY + rig.dip * 0.4 + Math.max(-0.05, body.vy * 0.004)) +
+                bob -
+                (p.reload > 0 ? 0.16 : 0),
+              -0.535 + recoil * 1.3,
+            )
+            .applyQuaternion(cam.quaternion),
+        );
+      hand.current.quaternion.copy(cam.quaternion);
+      hand.current.rotateY(hip * 0.132);
+      hand.current.rotateX(hip * 0.071 + recoil * 0.8);
+      hand.current.rotateZ(hip * rig.roll * 0.8);
+      if (p.reload > 0) hand.current.rotateZ(0.87);
+    }
+    const rush = Math.min(m.gun && !still ? 13 : 4, Math.max(0, body.speed - 7) * 0.65);
+    const fov = m.gun
+      ? self && controls.aim
+        ? kit === 3
+          ? 29
+          : 53
+        : 76 + rush
+      : 51 + rush * 0.6;
+    if (Math.abs(cam.fov - fov) > 0.01) {
+      cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 14));
+      cam.updateProjectionMatrix();
+    }
+  }, -1);
+  return (
+    <>
+      {m.players
+        .filter((v) => v.team >= 0 && !v.waiting && (!m.gun || v.id !== p?.id))
+        .map((v) => (
+          <Hero
+            key={v.id}
+            p={v}
+            mine={v.id === id}
+            position={v.id === id && self ? position : undefined}
+            gun={m.gun}
+            floor={v.hp > 0 ? 0 : ground(v, m.map)}
+          />
+        ))}
+      {m.gun && p && p.team >= 0 && p.hp > 0 && (
+        <group ref={hand}>
+          <Gun kit={p.slot ? 4 : p.kit} />
+          <mesh position={[0.019, -0.088, 0]} rotation-x={-0.4}>
+            <capsuleGeometry args={[0.073, 0.064, 4, 8]} />
+            <meshStandardMaterial color="#2b3842" />
+          </mesh>
+          {p.slot === 0 && !p.hook && (
+            <group position={[-0.056, -0.021, -0.291]}>
+              <mesh position={[-0.087, -0.17, 0.147]} rotation={[-0.73, 0.28, -0.53]}>
+                <capsuleGeometry args={[0.071, 0.37, 5, 12]} />
+                <meshStandardMaterial color="#454d40" />
+              </mesh>
+              <mesh rotation-x={0.76}>
+                <capsuleGeometry args={[0.062, 0.091, 6, 10]} />
+                <meshStandardMaterial color="#242830" />
+              </mesh>
+              {[0, 1, 2, 3].map((i) => (
+                <mesh key={i} position={[0.023, -0.024, -0.055 + 0.034 * i]} rotation-z={-1.26}>
+                  <capsuleGeometry args={[0.018, 0.109, 4, 8]} />
+                  <meshStandardMaterial color="#343b40" />
+                </mesh>
+              ))}
+            </group>
+          )}
+          <group
+            ref={muzzle}
+            visible={false}
+            position={[0, 0.07, -[0.66, 0.47, 0.77, 0.9, 0.29][p.slot ? 4 : p.kit]!]}
+          >
+            {(
+              [
+                [0.05, 0.05, 0.2, "#fff6d8"],
+                [0.17, 0.035, 0.07, "#ffb63c"],
+                [0.035, 0.17, 0.07, "#ffb63c"],
+              ] as const
+            ).map(([x, y, z, color], i) => (
+              <mesh key={i} scale={[x, y, z]} position-z={-z * 0.7}>
+                <octahedronGeometry />
+                <meshBasicMaterial
+                  color={color}
+                  blending={AdditiveBlending}
+                  transparent
+                  depthWrite={false}
+                />
+              </mesh>
+            ))}
+          </group>
+        </group>
+      )}
+      {m.gun &&
+        m.players
+          .filter((v) => v.hook && v.hp > 0 && v.team >= 0)
+          .map((v) => <Grapple key={v.id} p={v} own={v.id === p?.id} />)}
+      {m.bots.map((b) => (
+        <Guardian key={b.id} p={b} locked={b.id === target?.id} />
+      ))}
+      {m.mode === "capture" && (
+        <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
+          <ringGeometry args={[3.57, 3.8, 48]} />
+          <meshBasicMaterial color={["#35caff", "#ff614e"][m.zone] ?? "#fff190"} />
+        </mesh>
+      )}
+      {m.zones.map((z, i) => (
+        <mesh key={i} position={[z.x, 0.13, z.z]} rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[1.5, 16]} />
+          <meshBasicMaterial color="#ff7317" transparent opacity={z.ttl * 0.41} />
+        </mesh>
+      ))}
+      {m.gun && <Shots m={m} eyes={p?.id} self={self} eject={eject} />}
+      {m.effects.map((e) => (
+        <EffectView key={e.id} e={e} m={m} id={view ?? id} replay={replay} eyes={p?.id} />
+      ))}
+    </>
+  );
+}
+/** Plays the recorded seconds through the opponent's eyes, slowing for the last shot. */
+function Playback({ clip, id, end }: { clip: Clip; id: string; end: () => void }) {
+  const [index, setIndex] = useState(0);
+  const time = useRef(clip.frames[0]?.at ?? 0);
+  useFrame((_, dt) => {
+    const left = clip.died - time.current;
+    time.current += Math.min(dt, 0.1) * 1000 * (left < 350 ? 0.45 : 1);
+    const next = Math.max(0, clip.frames.filter((f) => f.at <= time.current).length - 1);
+    if (next !== index) setIndex(next);
+    if (time.current > (clip.frames.at(-1)?.at ?? 0)) end();
+  });
+  const frame = clip.frames[index];
+  return frame ? <Battle m={frame.room} id={id} view={clip.killer} /> : null;
+}
+export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
+  const room = useArena((s) => s.data?.room);
+  const m = room?.phase === "play" ? room : null;
+  const { clip, fallen, end } = useReplay(m, id);
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  useLayoutEffect(() => {
+    const { fov, near, far } = camera;
+    camera.near = 0.035;
+    camera.far = 150;
+    camera.updateProjectionMatrix();
+    return () => {
+      camera.fov = fov;
+      camera.near = near;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    };
+  }, [camera]);
+  useFrame(({ clock }) => {
+    if (m) return;
+    const a = Math.sin(clock.elapsedTime * 0.095) * 0.37 + 0.32;
+    const r = gun ? 17 : 10;
+    camera.position.set(Math.sin(a) * r, gun ? 11 : 3.2, Math.cos(a) * r);
+    camera.lookAt(0, 1.2, -4);
+  });
+  return (
+    <>
+      <Battleground gun={gun} size={m?.size ?? 2} stage={m?.stage ?? 0} />
+      {m &&
+        (clip ? (
+          <Playback key="replay" clip={clip} id={id} end={end} />
+        ) : (
+          <Battle
+            key="live"
+            m={m}
+            id={id}
+            view={fallen && m.mode === "elimination" ? id : undefined}
+          />
+        ))}
+    </>
+  );
+}

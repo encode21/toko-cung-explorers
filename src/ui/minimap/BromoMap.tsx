@@ -40,6 +40,7 @@ const icons: Record<(typeof landmarks)[number][0], React.ReactNode> = {
   "Pasir Berbisik": <Wind />,
   "Lautan Pasir": <Waves />,
   "Cemoro Lawang": <House />,
+  "Gua Kaldera": <Mountain />,
   "Parkir Kawah": <MapPoiIcon kind="parking" />,
   "Pura Luhur Poten": <Landmark />,
   "Kawah Bromo": <MountainSnow />,

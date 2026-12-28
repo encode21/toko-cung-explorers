@@ -1,6 +1,8 @@
 import { inBromo } from "@/game/bromo/model";
 import { localLrtRider } from "@/game/world/lrt-ride";
 import { siteAt } from "@/game/venues/layout";
+import { arenaGate } from "@/game/arena/gates";
+import { arenaMessage, type Snapshot } from "@/game/arena/store";
 import { sportMessage } from "@/game/venues/sports";
 import { RelayChannel } from "./relay";
 import { atTrafficHeight } from "@/game/traffic/traffic-math";
@@ -96,6 +98,7 @@ function presencePayload() {
     kioskSince: useKioskQueue.getState().since ?? undefined,
     available:
       !document.hidden &&
+      !arenaGate(useChannels.getState().lease?.visit?.venue) &&
       localGangId() === null &&
       !(useClub.getState().inside && !useClub.getState().outdoor) &&
       !siteAt(regionPosition[0], regionPosition[2]) &&
@@ -161,6 +164,10 @@ function joinRoom(room: string) {
   if (channel instanceof RelayChannel)
     channel.on("broadcast", { event: "sports_state" }, ({ payload }) => {
       if (activeChannel === channel) sportMessage(payload);
+    });
+  if (channel instanceof RelayChannel)
+    channel.on("broadcast", { event: "arena_state" }, ({ payload }) => {
+      if (activeChannel === channel) arenaMessage(payload as Snapshot);
     });
   activeChannel = channel;
   activeRoom = room;

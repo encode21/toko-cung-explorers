@@ -165,4 +165,17 @@ export function clearChannels() {
   });
   void realtime.removeAllChannels();
 }
-if (typeof window !== "undefined") window.addEventListener("world-account-cleared", clearChannels);
+/** Release this page's connection as it closes. Otherwise it stays active for the rest of the
+ * lease, and a reload cannot resume a venue or arena visit until then. */
+function releaseOnClose() {
+  if (!useChannels.getState().lease) return;
+  void worldRequest("leave", { connectionId }, true).catch(() => undefined);
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("world-account-cleared", clearChannels);
+  window.addEventListener("pagehide", releaseOnClose);
+  // Restored from the back/forward cache: take the released connection back.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) void renewChannel();
+  });
+}

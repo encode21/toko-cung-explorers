@@ -160,6 +160,17 @@ const BromoScene = lazy(async () => {
   const [scene] = await Promise.all([import("../bromo/BromoScene"), loadBromo()]);
   return scene;
 });
+const ArenaScene = lazy(() => import("@/game/arena/ArenaScene"));
+const ArenaGate = lazy(() => import("@/game/arena/ArenaGate"));
+function ArenaReady({ sceneKey }: { sceneKey: string }) {
+  useFrame(() => {
+    if (!markLocationReady(sceneKey)) return;
+    if (!useChannels.getState().sceneReady) useChannels.setState({ sceneReady: true });
+    const loader = useLoader.getState().loader;
+    if (loader?.mode === "scene") sceneRendered(loader.id, sceneKey, false, false);
+  });
+  return null;
+}
 const VenueScene = lazy(() => import("@/game/venues/VenueScene"));
 
 function WorldLighting({
@@ -246,10 +257,19 @@ export function GameCanvas() {
     (!!site && !site.indoor);
   const runtime = editor.mode === "PLAYER";
   const dungeon = place?.art === "misi";
+  const arena = place?.key.includes("/battle/");
+  const account = useChannels((s) => s.lease?.playerId);
 
-  return (
-    <>
-      <WorldCanvas runtime={runtime} area={place?.art}>
+  const content =
+    arena && place ? (
+      <LocationBoundary key={place.key} sceneKey={place.key} waitForAssets={false}>
+        <Suspense fallback={null}>
+          <ArenaScene gun={place.key.endsWith("/gun")} id={account ?? ""} />
+          <ArenaReady sceneKey={place.key} />
+        </Suspense>
+      </LocationBoundary>
+    ) : (
+      <>
         <WorldLighting runtime={runtime} area={place?.art} hall={hall} outdoors={outdoors} />
         {outdoors && <SkyEnvironment />}
         <Suspense fallback={null}>
@@ -374,6 +394,11 @@ export function GameCanvas() {
                     )}
                     <LocationReady sceneKey={place.key} vehicles={vehicles} />
                   </group>
+                  {(city || bromo) && (
+                    <Suspense fallback={null}>
+                      <ArenaGate bromo={bromo} />
+                    </Suspense>
+                  )}
                   <Player />
                   {(city || gang) && <BusCollider />}
                   {city && runtime && (
@@ -429,11 +454,17 @@ export function GameCanvas() {
           }
         />
         {(city || club) && <EditorLayer />}
-        {runtime && <AdaptiveQuality />}
         {runtime && <PlayerTap />}
         {runtime && <ActionProjection />}
         {runtime && <PhotoCapture />}
         {runtime && <ClipCapture />}
+      </>
+    );
+  return (
+    <>
+      <WorldCanvas runtime={runtime} area={place?.art}>
+        {content}
+        {runtime && <AdaptiveQuality />}
       </WorldCanvas>
       <EditorPanel dungeon={dungeon} />
       {DungeonDebug && (

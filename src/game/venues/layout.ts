@@ -1,4 +1,4 @@
-import { GBK_ARENAS, GBK_GATES, type GbkArena } from "../world/gbk-layout.ts";
+import { GBK_ARENAS, GBK_GATES } from "../world/gbk-layout.ts";
 type Sport = "padel" | "tennis" | "football" | "basketball" | "zoo";
 type XZ = readonly [number, number];
 
@@ -187,8 +187,11 @@ export function siteAt(x: number, z: number) {
   const site = ALL_SITES[Math.round(z / 300)];
   return site && Math.abs(z - site.z) < 90 ? site : undefined;
 }
-export const atGate = (site: Site | GbkArena, p: readonly number[]) =>
-  Math.abs(p[1]! - 0.83) < 1.8 &&
+export const atGate = (
+  site: { position: readonly [number, number, number] },
+  p: readonly number[],
+) =>
+  Math.abs(p[1]! - site.position[1] - 0.83) < 1.8 &&
   Math.hypot(p[0]! - site.position[0], p[2]! - site.position[2]) <= 2.8;
 export const HABITATS = [
   {

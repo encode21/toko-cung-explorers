@@ -12,6 +12,7 @@ import { useFishing } from "@/game/fishing/store";
 import { useEasyJobs } from "@/game/easyjobs/store";
 import { canClaimLogin, useDailyLogin } from "@/game/daily/login";
 import { HudMenuArtwork } from "./HudMenuArtwork";
+import { PhoneAppArtwork } from "./PhoneAppArtwork";
 import { PhoneShortcut } from "./PhoneShortcut";
 import { PrologShortcut } from "./PrologShortcut";
 import { SpawnButton } from "./SpawnButton";
@@ -32,6 +33,7 @@ const MENUS = {
   right: [
     { id: "daily-login", label: "Login Harian" },
     { id: "phone", label: "Handphone" },
+    { id: "map", label: "Peta" },
     { id: "inventory", label: "Tas" },
   ],
 } as const;
@@ -131,6 +133,7 @@ export function ActionDock({
           {(side === "right" ? right : MENUS.left)
             .filter(
               ({ id }) =>
+                (id !== "map" || walkingMap) &&
                 (!inHome || id === "daily-missions" || id === "phone") &&
                 (!dungeon || id === "phone") &&
                 (!driving || side === "left" || id === "phone"),
@@ -160,6 +163,8 @@ export function ActionDock({
                         alt=""
                         draggable={false}
                       />
+                    ) : id === "map" ? (
+                      <PhoneAppArtwork kind="map" />
                     ) : (
                       <HudMenuArtwork kind={id} />
                     )}

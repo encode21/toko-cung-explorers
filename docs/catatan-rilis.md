@@ -35,6 +35,37 @@ Di Cung Bowling, berdiri di alas biru dan pilih Main. Pilih Lempar saat garis ku
 
 Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Layang-Layang. Pilih Berdiri untuk kembali berjalan.
 
+### Arena Gun dan Sword
+
+- Game-New: Bertanding FPS gratis di Markas Cawang dalam Capture Point, Deathmatch, atau Elimination.
+- Game-New: Markas Cawang kini punya gerbang jalan, halaman markas, dan gerbang masuk arena di Jl. MT Haryono.
+- Game-New: Tambahkan bot di ruang Markas Cawang untuk bermain sendiri atau melengkapi tim.
+- Game-New: Pilih satu dari lima pedang beraura untuk duel atau berburu monster di Gua Kaldera, Bromo.
+- Game-Fix: Gerakan karakter dan monster di arena lebih luwes saat berlari, berbelok, dan berhenti.
+- Game-Fix: Di Markas Cawang, laju dari slide, dash, dan kait kini terbawa saat kamu melayang.
+- Game-New: Di Gua Kaldera, ketuk serang untuk kombo tiga tebasan atau tahan lalu lepas untuk tebasan kuat.
+- Game-New: Hindar atau tangkis tepat waktu di Gua Kaldera membuka serangan balik yang lebih kuat.
+- Game-New: Penjaga Gua Kaldera kini punya meter keseimbangan dan tumbang sejenak saat meternya penuh.
+- Game-Fix: Karakter di Gua Kaldera kini memegang pedang dengan dua tangan.
+- Game-New: Pemain Markas Cawang bisa menahan jatuh di dinding lalu memantul dengan tombol lompat.
+- Game-Fix: Di Markas Cawang, kamu bisa menembak sambil membidik. Di HP, ketuk tombol bidik sekali untuk menahannya.
+- Game-Fix: Tiap senjata di Markas Cawang punya suara tembakan sendiri yang mengikuti jarak dan arah.
+- Game-New: Lawan yang tumbang di Markas Cawang kini jatuh dan pecah sebelum menghilang.
+- Game-New: Saat tumbang, lihat replay dari sudut pandang lawan beserta rincian kerusakan yang kamu terima.
+- Game-Fix: Memuat ulang halaman di dalam arena kini membawamu kembali ke arena, bukan ke pintu masuk.
+- Game-New: Saat tumbang di Markas Cawang, pilih senjata untuk kemunculan berikutnya.
+- Game-New: Tembakan ke kepala di Markas Cawang memberi kerusakan lebih besar, kecuali dengan Shotgun.
+- Game-Fix: Di Markas Cawang, peluru menyebar saat menembak dari pinggul dan lebih akurat saat membidik.
+- Game-Fix: Tembakan di Markas Cawang kini punya kilatan, jejak, percikan, bekas peluru, dan penanda arah serangan.
+
+Datangi pintu arena dengan berjalan kaki di channel World. Pintu Markas Cawang ada di gerbang dalam, di ujung jalan markas. Di Cawang, pilih senjata utama dan pistol pendamping. Pembuat ruang mengatur tim 1 lawan 1 hingga 3 lawan 3 serta penonton sebelum pertandingan dikunci.
+
+Di dekat Parkir Kawah Bromo, masuk ke gua untuk bertarung dengan kamera orang ketiga. Semua pedang dan kedua jurusnya gratis. Lawan Genderuwo, Buto Ijo, dan Raksasa Kaldera sendiri atau bersama hingga tiga teman. Pemain yang menyusul mulai bertarung di tahap berikutnya.
+
+Di Cawang, tekan lompat saat meluncur untuk langsung melompat. Saat ditarik kait, tekan lompat untuk melepasnya dan terlempar ke depan. Dash di udara menahan jatuh dan membelokkan arahmu. Dorong gerak ke dinding untuk turun perlahan. Di Gua Kaldera, perhatikan lingkaran merah dan gunakan Hindar untuk keluar sebelum serangan monster mendarat. Buto Ijo dan Raksasa Kaldera juga bisa menyapu area di sekelilingnya. Penjaga yang tumbang menerima kerusakan lebih besar, jadi simpan tebasan kuat untuk saat itu.
+
+Jika pemain PvP terputus, pertandingan menunggu hingga 30 detik. Pemain yang gagal kembali kalah dalam duel, sementara tim yang masih punya anggota melanjutkan laga.
+
 ### Toko Cung
 
 - Game-Fix: JPO di depan Toko Cung kini punya rangka dan pagar merah khas Mampang, tangga beratap, serta petunjuk arah ke halte.
@@ -46,6 +77,10 @@ Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Laya
 - Game-New: Kamu bisa melompat lebih tinggi saat berenang di laut, danau, atau kolam.
 
 Tekan tombol Loncat atau spasi saat berenang. Arahkan joystick atau tombol gerak untuk melompat ke arah yang kamu tuju.
+
+### Tombol Peta
+
+- Game-New: Buka Peta lewat ikon di samping Handphone, tanpa keyboard, saat memakai HUD Baru.
 
 ### Beranda
 

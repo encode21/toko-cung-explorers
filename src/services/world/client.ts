@@ -18,10 +18,15 @@ export function onAccountExpired(handler: () => void) {
 export async function worldRequest<T>(
   operation: WorldOperation,
   data?: Record<string, unknown>,
+  /** Let the request finish after the page closes. */
+  keepalive = false,
 ): Promise<T> {
   let result: Awaited<ReturnType<typeof worldApi>>;
   try {
-    result = await worldApi({ data: { operation, ...(data ? { data } : {}) } });
+    result = await worldApi({
+      data: { operation, ...(data ? { data } : {}) },
+      ...(keepalive ? { fetch: (url, init) => fetch(url, { ...init, keepalive }) } : {}),
+    });
   } catch (e) {
     // Network/server-function failures carry raw internals (URLs, stacks); keep them in the console.
     if (import.meta.env.DEV) console.error("[world-api]", operation, e);

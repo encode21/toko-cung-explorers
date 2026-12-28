@@ -11,7 +11,15 @@ import { bromoContextActions } from "@/game/bromo/actions";
 import { GBK_ARENAS } from "@/game/world/gbk-layout";
 import { monasStop, MONAS_LEVELS, useLift, visitMonas } from "@/game/venues/monas-lift";
 import { SITES, siteAt, HABITATS, boardX } from "@/game/venues/layout";
-import { useVisit, exploreArena, openGate, gateReady, visitCommand } from "@/game/venues/store";
+import { gates } from "@/game/arena/gates";
+import {
+  visitArena,
+  useVisit,
+  exploreArena,
+  openGate,
+  gateReady,
+  visitCommand,
+} from "@/game/venues/store";
 import { useSports, ownMatch } from "@/game/venues/sports";
 import { prologContextActions } from "@/game/prolog/guidance";
 import { useProlog } from "@/game/prolog/store";
@@ -421,6 +429,17 @@ export function contextActions(): ContextAction[] {
       () => (floor ? useLift.setState({ level: floor }) : visitMonas(1)),
     );
   }
+  for (const gate of gates)
+    if (gateReady(gate))
+      add(
+        "battle:" + gate.key,
+        "Masuk",
+        gate.label,
+        gate.position,
+        2,
+        useVisit.getState().busy,
+        () => visitArena(gate, true),
+      );
   for (const v of GBK_ARENAS)
     if (gateReady(v)) add(v.id, "Masuk", v.label, v.position, 2, false, () => exploreArena(v));
   for (const v of SITES)
