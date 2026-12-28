@@ -52,10 +52,12 @@ export function SceneEnvironment({
   outdoor = true,
   area,
   view,
+  stableLighting = false,
 }: {
   outdoor?: boolean;
   area?: string;
   view?: { fogNear: number; fogFar: number };
+  stableLighting?: boolean;
 }) {
   const inMountain = useMountainLocation();
   const bounce = useRef<PointLight>(null);
@@ -72,11 +74,14 @@ export function SceneEnvironment({
   useEffect(() => {
     const light = sun.current;
     if (!light) return;
-    light.castShadow = !low;
+    light.castShadow = !low || stableLighting;
     light.shadow.mapSize.set(mapSize, mapSize);
     light.shadow.radius = 2;
-    light.shadow.needsUpdate = true;
-  }, [low, mapSize]);
+    // On adaptive tablets LOW can reuse the shader without redrawing the shadow map.
+    light.shadow.autoUpdate = !low;
+    light.shadow.intensity = low ? 0 : 1;
+    light.shadow.needsUpdate = !low || !light.shadow.map;
+  }, [low, mapSize, stableLighting]);
   // Negative priority updates the single clock and shared lighting before fixture/sky callbacks.
   useFrame(({ scene, gl }, delta) => {
     advanceSceneTime(performance.now());
@@ -189,7 +194,7 @@ export function SceneEnvironment({
       // canvas backing in sync with the sky so it cannot expose the white page underneath.
       gl.domElement.style.backgroundColor = sky.getStyle();
     }
-    scene.environmentIntensity = exterior ? 0.42 - night * 0.3 : 0.54;
+    scene.environmentIntensity = stableLighting && low ? 0 : exterior ? 0.42 - night * 0.3 : 0.54;
     gl.toneMappingExposure = 1 + adaptation.current;
   }, -2);
   return (
@@ -211,7 +216,7 @@ export function SceneEnvironment({
       <directionalLight
         ref={sun}
         name="WorldSun"
-        castShadow={!low}
+        castShadow={!low || stableLighting}
         shadow-mapSize-width={mapSize}
         shadow-mapSize-height={mapSize}
         shadow-camera-left={-28}

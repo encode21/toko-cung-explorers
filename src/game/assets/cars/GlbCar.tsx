@@ -34,6 +34,7 @@ export function GlbCar({
   setup,
   animate,
   traffic = false,
+  distant = false,
   patrol,
   cabin = false,
   occupants = false,
@@ -45,6 +46,7 @@ export function GlbCar({
   stockColor?: string | undefined;
   setup?: WheelSetup | undefined;
   traffic?: boolean;
+  distant?: boolean;
   patrol?: PatrolSignal | undefined;
   cabin?: boolean;
   occupants?: boolean;
@@ -109,6 +111,26 @@ export function GlbCar({
     ],
   );
   useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
+  useLayoutEffect(() => {
+    if (!distant || cabin) return;
+    // Only the remote clone loses small controls and brake hardware beyond plate range.
+    const hidden: Object3D[] = [];
+    car.root.traverseVisible((part) => {
+      if (
+        /^gt-caliper-\d+$|^gt-wheel-\d+-(disc|rim-badge)$/.test(part.name) ||
+        /^r34-(instruments|steering|tach-pivot|digital)$|^nsx-(tach|speed)$/.test(part.name) ||
+        /^gt-body-vs-(carrozzeria|n2o_|momo|dash_|stalk|button|gauge|indicators|radio|alpine|vent|needles|stwh|cluster)/.test(
+          part.name,
+        )
+      ) {
+        hidden.push(part);
+        part.visible = false;
+      }
+    });
+    return () => {
+      for (const part of hidden) part.visible = true;
+    };
+  }, [car, distant, cabin]);
   const invalidate = useThree((s) => s.invalidate);
   const restY = useMemo(() => car.calipers.map((brake) => brake.position.y), [car]);
   useLayoutEffect(() => {

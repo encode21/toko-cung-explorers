@@ -25,6 +25,30 @@ test("30, 45 and 60 FPS keep time across display refresh rates, mode changes and
   }
 });
 
+test("large Android tablets keep mobile assets and reduce pixels as automatic quality drops", async (t) => {
+  globalThis.window = {
+    innerWidth: 1600,
+    innerHeight: 1068,
+    screen: { width: 1600, height: 1068 },
+    matchMedia: () => ({ matches: false }),
+  };
+  t.after(() => delete globalThis.window);
+  const device = { hardwareConcurrency: 8, deviceMemory: 8, userAgent: "Android" };
+  t.mock.getter(globalThis, "navigator", () => device);
+  const tablet = await import("../src/game/engine/quality.ts?large-tablet");
+  assert.equal(tablet.LOW_QUALITY, true);
+  assert.equal(tablet.LOW_POWER, false);
+  assert.equal(tablet.targetFps("AUTO"), 60);
+  const pixels = (quality, sharp) => tablet.renderDpr(quality, sharp)[1] ** 2 * 1600 * 1068;
+  assert.ok(pixels("MEDIUM", true) <= 1_200_001);
+  assert.ok(pixels("MEDIUM", false) < pixels("MEDIUM", true));
+  assert.ok(pixels("LOW", false) < pixels("MEDIUM", false));
+  device.userAgent = "Windows";
+  device.maxTouchPoints = 10;
+  const laptop = await import("../src/game/engine/quality.ts?touch-laptop");
+  assert.equal(laptop.LOW_QUALITY, false);
+});
+
 test("fast touch tablets can target 60 with compact assets while phones stay at 30", async (t) => {
   globalThis.window = {
     matchMedia: () => ({ matches: true }),

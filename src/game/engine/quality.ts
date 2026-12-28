@@ -7,10 +7,10 @@ function detectDevice() {
     return { low: false, constrained: false, tabletPixels: 0, fastTablet: false };
   const nav = navigator as Navigator & { deviceMemory?: number };
   // Some embedded WebViews (app World) misreport `pointer: coarse`, so touch/mobile UA counts too.
-  const coarse =
+  const mobile =
     window.matchMedia("(pointer: coarse)").matches ||
-    nav.maxTouchPoints > 0 ||
     /Android|iPhone|iPad|iPod/i.test(nav.userAgent);
+  const coarse = mobile || nav.maxTouchPoints > 0;
   const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 820;
   const fewCores = (nav.hardwareConcurrency ?? 8) <= 6;
   const lowMemory = (nav.deviceMemory ?? 8) <= 4;
@@ -18,17 +18,21 @@ function detectDevice() {
   const width = window.screen?.width || window.innerWidth;
   const height = window.screen?.height || window.innerHeight;
   const tabletPixels = coarse && Math.min(width, height) >= 600 ? width * height : 0;
+  // Touch support alone on a large mouse-first laptop should not select mobile assets.
+  const fastTablet =
+    !!tabletPixels && (mobile || smallScreen) && nav.hardwareConcurrency >= 8 && !lowMemory;
   return {
-    low: coarse && (smallScreen || fewCores || lowMemory),
+    // A large mobile viewport still needs mobile assets and a single-sample framebuffer.
+    low: coarse && (smallScreen || fewCores || lowMemory || fastTablet),
     constrained: coarse && (lowMemory || nav.hardwareConcurrency <= 4),
     tabletPixels,
-    fastTablet: !!tabletPixels && nav.hardwareConcurrency >= 8 && !lowMemory,
+    fastTablet,
   };
 }
 
 const device = detectDevice();
 export const LOW_QUALITY = device.low;
-// Keep the cheaper asset set on compact touch devices even when the display can run at 60.
+// A tablet can use mobile assets and still run at 60.
 export const FAST_TABLET = device.fastTablet;
 export const LOW_POWER = LOW_QUALITY && !FAST_TABLET;
 export const AUTO_FPS = LOW_POWER ? 30 : 60;
@@ -73,7 +77,9 @@ export function renderDpr(
   const lowCap = device.constrained ? (sharp ? 1 : 0.85) : sharp ? 1.25 : 1;
   const cap = tier === "HIGH" ? 1.5 : tier === "LOW" ? lowCap : 1.25;
   if (!pixels) return [0, cap];
-  const budget = sharp ? 1_500_000 : 1_050_000;
+  let budget = sharp ? 1_500_000 : 1_050_000;
+  if (FAST_TABLET && tier === "MEDIUM") budget = sharp ? 1_200_000 : 900_000;
+  if (FAST_TABLET && tier === "LOW") budget = sharp ? 1_050_000 : 750_000;
   return [0, Math.min(cap, sharp ? 1.25 : 1, Math.sqrt(budget / pixels))];
 }
 

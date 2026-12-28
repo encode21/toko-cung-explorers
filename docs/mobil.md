@@ -334,6 +334,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **28 Desember 2026** — Di perangkat mobile, [PlayerVehicles](../src/game/vehicles/PlayerVehicles.tsx) menyiapkan model kendaraan lain di bawah 110 m, menampilkannya di bawah 65 m dan melepasnya mulai 150 m. Kendaraan milik sendiri dan yang ditumpangi tetap siap. Detail instrumen dan rem mobil lain mengikuti jarak pelat. Pose, benturan, batas kecepatan dan ID tetap sama. Simulasi berkendara dengan delapan pengemudi lain dan uji perpindahan lokasi lulus.
+- **28 Desember 2026** — [Profil perangkat](../src/game/engine/quality.ts) kini memakai aset kendaraan ringan juga di tablet Android dan tablet sentuh berlayar besar. Uji browser memeriksa penyesuaian grafis Otomatis dan memastikan pilihan Tinggi manual tetap aktif. ID, setelan kendaraan dan batas kecepatan tetap sama.
 - **28 Desember 2026** — [Belokan NPC di Bundaran HI](../src/game/traffic/city-routes.ts) dari Senayan dan Thamrin bergeser ke dalam agar sudut bodi tidak memotong trotoar. ID dan jumlah kendaraan tetap. Jalankan `node --import tsx scripts/check-traffic-fleet.mjs` untuk memeriksa lintasan.
 - **28 Desember 2026** — [Lalu lintas NPC Jakarta](../src/game/traffic/TrafficSystem.tsx) menghitung [jarak berhenti](../src/game/traffic/crossing-stop.ts) dari bumper ke pejalan kaki. Sisakan 2 m di lajur dan 4 m di zebra cross. Host membatasi laju dan langkah simulasi untuk pemain lokal serta pemain lain. Klien juga membatasi gerak mobil di depan pemain lokal sambil menunggu posisi dari host. Uji dengan `node --import tsx --test tests/crossing-signals.test.mjs tests/traffic.test.mjs`.
 

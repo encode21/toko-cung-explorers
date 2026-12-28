@@ -37,6 +37,14 @@ function drawn(mesh) {
   return found;
 }
 
+test("leaving the gang can clear the canopy before the house has loaded", () => {
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(), undefined, 0);
+  assert.equal(mesh.instanceColor, null);
+  const cull = batchCuller(mesh, gridCells([], 32));
+  cull(new THREE.PerspectiveCamera());
+  assert.equal(mesh.count, 0);
+});
+
 test("culled batches keep every part the camera can see, with its own place and colour", () => {
   const { mesh, cull } = setup(false);
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 420);

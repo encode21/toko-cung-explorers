@@ -17,7 +17,8 @@ import { tollCar, tollLane, tollLimit, useToll } from "../bromo/toll";
 import { bump, hop, surface, type Hop } from "../bromo/track";
 import { rampHeightAt } from "@/game/world/jakarta";
 import { ArrivalContext } from "@/game/engine/arrival-assets";
-import { useContext, useEffect, useMemo, useRef } from "react";
+import { LOW_QUALITY } from "@/game/engine/quality";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { servicePose, useWorkshop } from "./workshop";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -186,8 +187,8 @@ function clearStreetVehicle(id: string) {
   vehicleExits.delete(id);
 }
 
-function vehicleNearby(p: RidePose, [x, , z]: [number, number, number]) {
-  return (p.gang ?? null) === useGang.getState().inside && Math.hypot(p.x - x, p.z - z) < 65;
+function vehicleNearby(p: RidePose, [x, , z]: [number, number, number], range = 65) {
+  return (p.gang ?? null) === useGang.getState().inside && Math.hypot(p.x - x, p.z - z) < range;
 }
 
 function ParkedVehicle({
@@ -213,6 +214,9 @@ function ParkedVehicle({
       : remoteVehiclePose(v),
   );
   const pose = useRef({ ...spawn.current });
+  const keepModel =
+    !LOW_QUALITY || v.mine || v.occupants.some((s) => s.connectionId === connectionId);
+  const [nearby, setNearby] = useState(() => vehicleNearby(spawn.current, arrivalPosition(), 110));
   const offStreet = useRef(false);
   const steering = useRef(0);
   const lean = useRef(0);
@@ -872,6 +876,8 @@ function ParkedVehicle({
       throttle = remoteGas.current > 0 ? 1 : 0;
       p.speed = target.speed;
       p.gang = target.gang ?? null;
+      // Stream only the visual. Start before the 65 m draw range and avoid churn at its edge.
+      if (!keepModel && nearby !== vehicleNearby(p, me, nearby ? 150 : 110)) setNearby(!nearby);
     }
     // Sweep only the distance actually driven, after resolving walls and scene transfers.
     // Each pedestrian owns their physics. Drivers and bystanders predict the same hit visually.
@@ -1141,19 +1147,21 @@ function ParkedVehicle({
         position={[spawn.current.x, spawn.current.y, spawn.current.z]}
         rotation={[0, spawn.current.yaw, 0]}
       >
-        {v.model === "bromo-jeep" ? (
-          <Hardtop id={v.id} color={v.color} cabin={cabin} lightsEnabled={lightsEnabled} />
-        ) : (
-          <VehicleModel
-            vehicle={v}
-            kind={v.model}
-            color={v.color}
-            emptyBed
-            cargoOpen={!!cartons && v.model === "truck" && !v.occupants.length}
-            cabin={cabin}
-            lightsEnabled={lightsEnabled}
-          />
-        )}
+        {(keepModel || nearby) &&
+          (v.model === "bromo-jeep" ? (
+            <Hardtop id={v.id} color={v.color} cabin={cabin} lightsEnabled={lightsEnabled} />
+          ) : (
+            <VehicleModel
+              vehicle={v}
+              streamDetails={!keepModel}
+              kind={v.model}
+              color={v.color}
+              emptyBed
+              cargoOpen={!!cartons && v.model === "truck" && !v.occupants.length}
+              cabin={cabin}
+              lightsEnabled={lightsEnabled}
+            />
+          ))}
         {cartons && (
           <group
             position={

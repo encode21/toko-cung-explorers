@@ -123,6 +123,7 @@ export function VehicleLights({
   setup,
   glossy,
   rideId,
+  distant = false,
   patrol,
   carMotion,
   cabin = false,
@@ -140,6 +141,7 @@ export function VehicleLights({
   setup?: WheelSetup | undefined;
   glossy: boolean;
   rideId?: string | undefined;
+  distant?: boolean;
   patrol?: PatrolSignal | undefined;
 }) {
   const root = useRef<Group>(null);
@@ -206,6 +208,7 @@ export function VehicleLights({
         />
         <GlbCar
           cabin={cabin}
+          distant={distant}
           traffic={rideId === undefined}
           patrol={patrol}
           cargoOpen={cargoOpen}

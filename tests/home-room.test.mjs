@@ -10,9 +10,26 @@ import {
   nearHomeSpot,
 } from "../src/game/home/model.ts";
 import { insideLoftWall, loftPlan, loftPathBlocked } from "../src/game/home/loft-rooms.ts";
-import { onWall, placementIssue } from "../src/game/home/design.ts";
+import { homeSpawn, onWall, placementIssue, STARTER_LAYOUT } from "../src/game/home/design.ts";
 import { loftLayout, stairVelocity } from "../src/game/home/loft.ts";
 import { WALK_SPEED, RUN_SPEED, WORLD_GRAVITY } from "../src/game/player/movement.ts";
+
+test("rejoining a house keeps a safe position or returns to its floor, never the city spawn", () => {
+  const design = { ...STARTER_LAYOUT, ready: true, level: 1 };
+  const spawn = homeWorld(HOME_SPOTS.spawn);
+  const clear = homeWorld([1, 2]);
+  assert.deepEqual(homeSpawn(clear, design), clear);
+  assert.deepEqual(homeSpawn(clear, { ...design, ready: false }), spawn);
+  const table = design.placements.find((p) => p.itemId === "coffee");
+  for (const position of [
+    [0, 0.83, 12],
+    [5990, 0.83, 3010],
+    [9001, -40, 3001],
+    [9001, 5.33, 2996],
+    homeWorld([table.x, table.z]),
+  ])
+    assert.deepEqual(homeSpawn(position, design), spawn);
+});
 
 test("five room footprints and ceilings grow, with wall actions on the current shell", () => {
   let previous = { w: 0, d: 0, h: 0 };

@@ -3,8 +3,8 @@ import type { GarageVehicle } from "../garasi/collection";
 import type { Finishes } from "./finishes.ts";
 import type { KasSnapshot } from "../warung/publish-kas";
 import catalog from "./decor.json" with { type: "json" };
-import { HOME_ORIGIN, homeRoom } from "./model.ts";
-import { loftPlan, type LoftWall } from "./loft-rooms.ts";
+import { HOME_ORIGIN, HOME_SPOTS, homeRoom, homeWorld, insideHomeBounds } from "./model.ts";
+import { insideLoftWall, loftPlan, type LoftWall } from "./loft-rooms.ts";
 
 /** Indexed by the quarter turn that points a model's +Z face into the room. */
 export const HOME_WALLS = ["back", "left", "front", "right"] as const;
@@ -500,6 +500,19 @@ export function blockedByPlayer(p: Placement, player: readonly number[], level: 
       [player[0]! - HOME_ORIGIN[0], player[2]! - HOME_ORIGIN[2], 0.84, 0.84],
     )
   );
+}
+
+/** A reconnect may still have a city pose or a position from an older layout. */
+export function homeSpawn(
+  position: [number, number, number],
+  { ready, level, placements }: { ready: boolean; level: number; placements: Placement[] },
+) {
+  return ready &&
+    insideHomeBounds(position, homeRoom(level)) &&
+    !insideLoftWall(level, position) &&
+    !placements.some((p) => blockedByPlayer(p, position, level))
+    ? position
+    : homeWorld(HOME_SPOTS.spawn);
 }
 
 /** Same clearance and footprint rules as WorldHomeLayout. Only the current avatar is client-local. */

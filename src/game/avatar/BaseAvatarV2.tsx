@@ -49,6 +49,7 @@ const LOCO_BLEND_LOCK = 0.18;
 
 export interface AvatarV2Props {
   playerAvatar?: boolean;
+  remoteGroup?: { current: T.Group | null };
   /** Apply the active stroke after the locomotion mixer writes the limb transforms. */
   sportPose?: (scene: T.Object3D) => void;
   mountainOutfit?: MountainOutfitId | null;
@@ -116,6 +117,7 @@ export function BaseAvatarV2(props: AvatarV2Props) {
   );
 }
 function Rig({
+  remoteGroup,
   mountainOutfit,
   selfieCamera = false,
   sportPose,
@@ -265,6 +267,7 @@ function Rig({
   const selfiePose = useMemo(() => createSelfiePose(rig.scene), [rig]);
   const ridePose = useMemo(() => createRidePose(rig.scene), [rig]);
   useFrame(({ camera }, raw) => {
+    if (remoteGroup && !remoteGroup.current?.visible) return;
     selfiePose.restore();
     ridePose.restore();
     const dt = Math.min(raw, 0.05),

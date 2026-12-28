@@ -33,7 +33,7 @@ const compiled = ts.transpileModule(source, {
 
 // Run the actual component's effects and animation frame against the real GLB
 // and Three mixer; control only React lifecycle and unrelated world services.
-function harness() {
+function harness(remoteGroup) {
   const effects = [],
     layoutEffects = [],
     frames = [];
@@ -94,7 +94,7 @@ function harness() {
     return modules[name];
   }, exports);
   const camera = new T.PerspectiveCamera();
-  exports.ExplorerAvatar({ animation, speed });
+  exports.ExplorerAvatar({ animation, speed, remoteGroup });
   return {
     rig,
     animation,
@@ -112,6 +112,22 @@ function harness() {
     },
   };
 }
+
+test("an invisible remote rig pauses until it is back in view", () => {
+  const remote = { current: new T.Group() };
+  const h = harness(remote);
+  h.mount();
+  h.tick();
+  const at = h.rig.mixer.time;
+  assert.ok(at > 0);
+  remote.current.visible = false;
+  h.tick();
+  assert.equal(h.rig.mixer.time, at);
+  remote.current.visible = true;
+  h.tick();
+  assert.ok(h.rig.mixer.time > at);
+  h.cleanup();
+});
 
 for (const initialFrames of [0, 12]) {
   test(`ExplorerAvatar survives effect cleanup/replay after ${initialFrames} frames`, () => {

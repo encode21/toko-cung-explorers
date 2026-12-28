@@ -87,6 +87,7 @@ import { RemotePlayers } from "@/game/net/RemotePlayers";
 import { Pets } from "@/game/pets/Pets";
 import { BarnFind } from "@/game/barn/BarnFind";
 import {
+  FAST_TABLET,
   LOW_POWER,
   frameLimiter,
   LOW_QUALITY,
@@ -224,6 +225,8 @@ export function GameCanvas() {
   const tier = useRenderBudget(selectBudgetTier);
   const sharp = useRenderBudget((s) => s.sharp);
   const low = runtime ? tier === "LOW" : LOW_QUALITY;
+  // Removing the environment or the sun shadow recompiles the whole fleet mid-drive.
+  const stableLighting = useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && runtime;
   const highView = useGame((s) => s.playerPos[1] > 110);
   const view = mandalika
     ? MANDALIKA_VIEW
@@ -237,7 +240,7 @@ export function GameCanvas() {
       <Canvas
         style={{ background: SKY }}
         frameloop="never"
-        shadows={!low}
+        shadows={!low || stableLighting}
         dpr={runtime ? renderDpr(tier, sharp) : low ? 1 : [1, 1.5]}
         performance={{ min: 0.4 }}
         camera={{ position: [0, 4, 20], fov: 58, near: 0.1, far: view.far }}
@@ -255,7 +258,12 @@ export function GameCanvas() {
         {place && !dungeon && !club && (
           // Keep the world clock running while the hall uses its own fixed floodlights.
           <group visible={!hall}>
-            <SceneEnvironment outdoor={outdoors} view={view} area={place.art} />
+            <SceneEnvironment
+              outdoor={outdoors}
+              view={view}
+              area={place.art}
+              stableLighting={stableLighting}
+            />
           </group>
         )}
         {outdoors && (
@@ -265,7 +273,7 @@ export function GameCanvas() {
             {(city || gang) && <Snowfall />}
           </>
         )}
-        {!low && !hall && (
+        {(!low || stableLighting) && !hall && (
           <Environment>
             <Lightformer
               intensity={1.6}

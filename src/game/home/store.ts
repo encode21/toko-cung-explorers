@@ -4,13 +4,11 @@ import { useHud } from "@/state/hud-store";
 import { enterGang, useGang } from "@/game/gang/store";
 import { BACK_DOOR_Z, hasGarden, yardPosition } from "@/game/kebun/model";
 import { useProlog } from "@/game/prolog/store";
-import { canLeaveHome, HOME_SPOTS, homeRoom, homeWorld, insideHomeBounds } from "./model";
+import { canLeaveHome, HOME_SPOTS, homeWorld } from "./model";
 import { useWarung } from "@/game/warung/store";
-import type { Layout } from "./design";
+import { homeSpawn, type Layout } from "./design";
 import { showGuestLayout, loadHomeDesign, useHomeDesign, stopDesign } from "./design-store";
 import { deviceOn, homeInteractions } from "./interaction-layout";
-import { blockedByPlayer } from "./design";
-import { insideLoftWall } from "./loft-rooms";
 import { CITY_GANG_GATE, cityHalteArrival } from "@/game/gang/model";
 import type { Site } from "@/game/venues/layout";
 import {
@@ -103,15 +101,7 @@ export function enterHome(
     if (!travelRequestCurrent(request)) return;
     const s = useHomeDesign.getState();
     if (s.error) useGame.getState().setToast("Perabot belum bisa dimuat. Coba lagi di Atur rumah.");
-    // Don't resume on a missing loft or inside newly placed furniture.
-    if (
-      resume &&
-      s.ready &&
-      insideHomeBounds(resume, homeRoom(s.level)) &&
-      !insideLoftWall(s.level, resume) &&
-      !s.placements.some((p) => blockedByPlayer(p, resume, s.level))
-    )
-      useGame.setState({ pendingTeleport: resume });
+    if (resume) useGame.setState({ pendingTeleport: homeSpawn(resume, s) });
     finishTravelRequest(request);
   });
 }

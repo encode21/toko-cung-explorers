@@ -167,6 +167,12 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
     VEHICLE_DEFINITIONS,
     rampHeightAt,
     Quaternion,
+    LOW_QUALITY: true,
+    arrivalPosition: () => playerPos,
+    useState: (initial) => {
+      const state = (current.refs[current.index++] ??= { value: initial() });
+      return [state.value, (value) => (state.value = value)];
+    },
     useRef: (value) => (current.refs[current.index++] ??= { current: value }),
     useMemo: (fn) => fn(),
     useEffect: (fn) => {
@@ -267,6 +273,29 @@ function setup(inside, world = { castShape: () => null, intersectionWithShape: (
 
 const city = { x: -34.4, y: 0, z: 18, yaw: 0, speed: 0, gang: null };
 const gang = { x: 6000, y: 0, z: 2997, yaw: 0, speed: 0, gang: 1 };
+
+test("mobile loads remote bodies ahead of visibility and keeps the live pose while distant", () => {
+  const s = setup(null);
+  const v = driver({ ...city, x: 0, z: 240 }, "sport");
+  v.occupants[0].connectionId = "peer";
+  const scene = s.mount(v);
+  const bodyLoaded = () => !!scene.render().props.children[1].props.children[0];
+  assert.equal(bodyLoaded(), false);
+  function move(z) {
+    s.driverPoses.set(v.id, { ...v.pose, z });
+    scene.frame();
+    assert.equal(s.renderedVehicles.get(v.id).z, z);
+    return bodyLoaded();
+  }
+  assert.equal(move(95), true);
+  assert.equal(move(120), true);
+  assert.equal(move(200), false);
+  assert.equal(move(30), true);
+  assert.equal(move(230), false);
+  v.occupants.push({ seat: 1, connectionId: "me", status: "active" });
+  assert.equal(bodyLoaded(), true, "passengers keep their own ride during scene transfers");
+  scene.unmount();
+});
 
 test("a private workshop releases the street, including physics, traffic and door access", () => {
   for (const parked of [false, true]) {

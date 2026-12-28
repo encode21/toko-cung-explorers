@@ -34,6 +34,7 @@ const capablePhone =
   ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) > 4;
 
 export function ExplorerAvatar({
+  remoteGroup,
   mountainOutfit,
   selfieCamera = false,
   sportPose,
@@ -111,6 +112,7 @@ export function ExplorerAvatar({
     };
   }, [rig, clips]);
   useFrame(({ camera }, delta) => {
+    if (remoteGroup && !remoteGroup.current?.visible) return;
     selfiePose.restore();
     ridePose.restore();
     const dt = Math.min(delta, 0.1);

@@ -100,6 +100,7 @@ export function VehicleModel({
   cabin = false,
   lightsEnabled = true,
   vehicle,
+  streamDetails = false,
   motionKey,
   trafficId,
   patrol = false,
@@ -113,6 +114,7 @@ export function VehicleModel({
   cabin?: boolean;
   lightsEnabled?: boolean;
   vehicle?: RideVehicle;
+  streamDetails?: boolean;
   motionKey?: string;
   trafficId?: string;
   patrol?: boolean;
@@ -443,6 +445,7 @@ export function VehicleModel({
             <group ref={dent ? setLoadedBody : null}>
               <VehicleLights
                 enabled={lightsEnabled}
+                distant={streamDetails && !near}
                 patrol={signal}
                 cabin={cabin}
                 cargoOpen={cargoOpen}

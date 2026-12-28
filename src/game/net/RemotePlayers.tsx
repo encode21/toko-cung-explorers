@@ -19,6 +19,7 @@ import { isRideAnimation } from "@/game/avatar/ride-clips";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import {
   vehicleFor,
+  hasCabin,
   passengerCameraSide,
   rideSeatPose,
   rideAnimation,
@@ -47,6 +48,7 @@ import { warungSlotAt } from "@/game/warung/model";
 import { isUsahaRoom } from "@/game/usaha/model";
 import { isStoreInterior } from "@/game/world/layout";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
+import { LOW_QUALITY } from "@/game/engine/quality";
 import { DungeonParcel } from "@/game/dungeon/DungeonScene";
 import { useFrame } from "@react-three/fiber";
 import { FOOD_POSES, isMeal } from "@/game/avatar/meal";
@@ -191,6 +193,7 @@ function RemoteAvatar({
                 <Horse>
                   <BaseAvatarV2
                     playerAvatar
+                    remoteGroup={ref}
                     avatar={appearance}
                     character={character}
                     animation="RideBike"
@@ -203,6 +206,7 @@ function RemoteAvatar({
           ) : (
             <BaseAvatarV2
               playerAvatar
+              remoteGroup={ref}
               avatar={appearance}
               mountainOutfit={outfit}
               character={character}
@@ -229,7 +233,7 @@ function RemoteAvatar({
           />
           <PlayerChatBubble senderId={id} />
         </group>
-        <MotionClip id={id} speedRef={gait} animRef={poseAnim} />
+        <MotionClip id={id} target={ref} speedRef={gait} animRef={poseAnim} />
       </group>
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
       {!riding && !servicing && (
@@ -247,18 +251,20 @@ function RemoteAvatar({
 /** Pose dari net (Sit/Hit/…) + gait dari pergerakan. */
 function MotionClip({
   id,
+  target,
   speedRef,
   animRef,
 }: {
   id: string;
+  target: { current: THREE.Group | null };
   speedRef: { current: number };
   animRef: { current: AvatarAnimation | undefined };
 }) {
   const prev = useRef(new THREE.Vector3());
   const initialized = useRef(false);
 
-  useFrame(({ scene }, delta) => {
-    const g = scene.getObjectByName(`remote-${id}`);
+  useFrame((_, delta) => {
+    const g = target.current;
     if (!g?.visible) return;
 
     const carried = activePair(useMobility.getState().carries, id)?.passenger === id;
@@ -412,13 +418,14 @@ export function RemotePlayers() {
         continue;
       }
       if (ride) {
-        const seat = rideSeatPose(
-          ride,
-          renderedVehicles.get(ride.id) ?? ride.pose,
-          id,
-          mobilityNow(),
-          renderedVehicleMotion.get(ride.id),
-        );
+        const at = renderedVehicles.get(ride.id) ?? ride.pose;
+        // Enclosed occupants are tiny behind the glass. Keep exposed riders with their vehicle.
+        const range = LOW_QUALITY && hasCabin(ride.model) && ride.model !== "bromo-jeep" ? 32 : 65;
+        if (Math.hypot(at.x - localPosition[0], at.z - localPosition[2]) >= range) {
+          g.visible = false;
+          continue;
+        }
+        const seat = rideSeatPose(ride, at, id, mobilityNow(), renderedVehicleMotion.get(ride.id));
         g.position.set(seat.x, seat.y - 0.83, seat.z);
         g.rotation.set(seat.rx, seat.ry, seat.rz, "YXZ");
         continue;

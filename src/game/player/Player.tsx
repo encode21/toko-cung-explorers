@@ -37,6 +37,7 @@ import { currentWeather } from "@/game/weather/store";
 import { floodSpeedFactor } from "@/game/weather/cycle";
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
 import { useHomeDesign, changeFloor } from "@/game/home/design-store";
+import { homeSpawn } from "@/game/home/design";
 import { useEditView } from "@/game/home/edit-view";
 import { stairVelocity } from "@/game/home/loft";
 import {
@@ -175,7 +176,7 @@ import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { INTERACTABLES } from "@/game/interactions/interactables";
 import { dynamicInteractables } from "@/game/interactions/dynamic";
 import { isStoreInterior, SPAWN, STORE } from "@/game/world/layout";
-import { travelBlocksTeleport, useLoader } from "@/ui/hud/travel-loader";
+import { travelBlocksTeleport, useLoader, useTravelScene } from "@/ui/hud/travel-loader";
 import { BENCH_SEATS, benchSitPose, PLAYER_VISUAL_DROP } from "@/game/world/street-props";
 import { availableBenchSeat, benchSeatClaims } from "@/game/world/bench-occupancy";
 import { useKeyboard } from "@/game/player/useKeyboard";
@@ -278,6 +279,13 @@ function playerInsideStore({ x, y, z }: { x: number; y: number; z: number }) {
   return !isDungeonRoom() && !(club.inside && !club.outdoor) && isStoreInterior(x, y, z);
 }
 
+// On reconnect the house can remount with a stale outdoor teleport or with no teleport left.
+function mountedHomeSpawn(position: [number, number, number]) {
+  return useTravelScene.getState().mounted?.art === "rumah"
+    ? homeSpawn(position, useHomeDesign.getState())
+    : null;
+}
+
 export function Player() {
   const inMatch = useSports(playingSport);
   const miniResult = useMinigames((s) => s.resultAt);
@@ -295,6 +303,8 @@ export function Player() {
   const suppressedTruck = useRef("");
   const [spawn] = useState(() => {
     const game = useGame.getState();
+    const home = mountedHomeSpawn(game.pendingTeleport ?? game.playerPos);
+    if (home) return home;
     if (game.pendingTeleport) return game.pendingTeleport;
     if (useLoader.getState().loader?.mode === "scene" && !isDungeonRoom()) return game.playerPos;
     const dungeonSpawn = useDungeon.getState().spawn;
@@ -1001,7 +1011,7 @@ export function Player() {
         lastTruck.current = null;
       }
       releaseCarry();
-      const target = game.pendingTeleport;
+      const target = mountedHomeSpawn(game.pendingTeleport) ?? game.pendingTeleport;
       // Elevated destinations keep exact Y; ground snaps stay walkable.
       const elevated = target[1] > STAND_Y + 1;
       const mountainTarget = isMountainPosition(target[0], target[2]);

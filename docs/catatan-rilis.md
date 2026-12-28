@@ -2,6 +2,22 @@
 
 ## 28 Desember 2026
 
+### Performa tablet
+
+- Game-Fix: Grafis Otomatis di tablet layar besar kini lebih cepat menyesuaikan detail saat gerakan mulai tersendat.
+- Game-Fix: Saat berkendara di HP dan tablet, game memuat mobil pemain lain saat mereka mendekat agar perjalanan lebih lancar.
+
+Biarkan Grafis dan FPS di Otomatis. Pada tablet yang mendukung target 60 FPS, game mulai dari grafis Sedang dan bisa menaikkan detail setelah permainan berjalan lancar.
+
+Detail kecil pada mobil pemain lain muncul saat jarak makin dekat. Mobil yang kamu kendarai atau tumpangi tetap dimuat lengkap.
+
+### Masuk rumah dari warung
+
+- Game-Fix: Memilih Rumah di pintu yang menyatu dengan warung kini tidak lagi melemparmu ke lobi saat perabot sedang dimuat.
+- Game-Fix: Saat masuk ulang ke rumah, kamu kembali ke posisi yang aman di dalam rumah tanpa jatuh ke ruang kosong.
+
+Di pintu bersama, pilih Rumah dan tunggu sampai ruangan terbuka. Kalau posisi terakhir sudah tidak aman, kamu akan muncul di lantai bawah.
+
 ### Trotoar dan lalu lintas Jakarta
 
 - Game-Fix: Jalur kuning dan tepi trotoar di Mampang Prapatan dan Kemang Utara kini tidak lagi ganda.

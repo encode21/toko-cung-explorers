@@ -31,7 +31,9 @@ export function batchCuller(
   cells: readonly (readonly Placed[])[],
   geometryRadius: number,
 ) {
-  const buffers = [mesh.instanceMatrix, mesh.instanceColor!];
+  const buffers = [mesh.instanceMatrix];
+  // Three only allocates colours after setColorAt. A departing street can have zero trees.
+  if (mesh.instanceColor) buffers.push(mesh.instanceColor);
   const frames = mesh.geometry.getAttribute("instanceFrame");
   if (frames instanceof THREE.InstancedBufferAttribute) buffers.push(frames);
   const sources = buffers.map((buffer) => buffer.array.slice());

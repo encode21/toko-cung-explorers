@@ -140,17 +140,14 @@ test("production remote consumer recognizes jump phases, overrides stale wave an
   const h = harness();
   const speedRef = { current: 0 },
     animRef = { current: undefined };
-  h.exports.MotionClip({ id: "remote", speedRef, animRef });
+  const remote = new THREE.Group();
+  h.exports.MotionClip({ id: "remote", target: { current: remote }, speedRef, animRef });
   const frame = h.frames[0];
-  const scene = new THREE.Scene(),
-    remote = new THREE.Group();
-  remote.name = "remote-remote";
-  scene.add(remote);
   const tick = (phase, dx, dy) => {
     h.remoteStates.set("remote", { anim: phase });
     remote.position.x += dx;
     remote.position.y += dy;
-    frame({ scene }, 1 / 60);
+    frame({}, 1 / 60);
   };
   tick(undefined, 0, 0);
   h.setSocial("Wave");
@@ -179,15 +176,12 @@ test("swim states reuse immediate broadcast and override stale remote social pos
   }
   const speedRef = { current: 0 },
     animRef = { current: undefined };
-  h.exports.MotionClip({ id: "swimmer", speedRef, animRef });
-  const scene = new THREE.Scene(),
-    remote = new THREE.Group();
-  remote.name = "remote-swimmer";
-  scene.add(remote);
+  const remote = new THREE.Group();
+  h.exports.MotionClip({ id: "swimmer", target: { current: remote }, speedRef, animRef });
   h.setSocial("Wave");
   for (const phase of SWIM_ANIMATIONS) {
     h.remoteStates.set("swimmer", { anim: phase });
-    h.frames[1]({ scene }, 1 / 60);
+    h.frames[1]({}, 1 / 60);
     assert.equal(animRef.current, phase);
   }
 });
@@ -197,20 +191,17 @@ test("confirmed passengers keep the piggyback pose over stale movement and socia
   h.mobility.carries.push({ id: "pair", carrier: "local", passenger: "remote", status: "active" });
   const speedRef = { current: 0 },
     animRef = { current: undefined };
-  h.exports.MotionClip({ id: "remote", speedRef, animRef });
-  const scene = new THREE.Scene(),
-    remote = new THREE.Group();
-  remote.name = "remote-remote";
-  scene.add(remote);
+  const remote = new THREE.Group();
+  h.exports.MotionClip({ id: "remote", target: { current: remote }, speedRef, animRef });
   h.remoteStates.set("remote", { anim: "Jump" });
   h.setSocial("Wave");
-  h.frames[0]({ scene }, 1 / 60);
+  h.frames[0]({}, 1 / 60);
   remote.position.x += 1;
-  h.frames[0]({ scene }, 1 / 60);
+  h.frames[0]({}, 1 / 60);
   assert.equal(animRef.current, "Piggyback");
   assert.equal(speedRef.current, 0);
   h.mobility.carries = [];
-  h.frames[0]({ scene }, 1 / 60);
+  h.frames[0]({}, 1 / 60);
   assert.equal(animRef.current, "Jump");
 });
 
@@ -219,18 +210,15 @@ test("flight poses reach peers immediately and override stale social emotes", ()
   h.exports.RemotePlayers();
   const speedRef = { current: 0 },
     animRef = { current: undefined };
-  h.exports.MotionClip({ id: "gm", speedRef, animRef });
-  const scene = new THREE.Scene(),
-    remote = new THREE.Group();
-  remote.name = "remote-gm";
-  scene.add(remote);
+  const remote = new THREE.Group();
+  h.exports.MotionClip({ id: "gm", target: { current: remote }, speedRef, animRef });
   h.setSocial("Wave");
   for (const [i, phase] of FLIGHT_ANIMATIONS.entries()) {
     h.setAnim(phase);
     h.frames[0]({ scene: new THREE.Scene(), clock: { elapsedTime: (i + 1) / 60 } }, 1 / 60);
     assert.equal(h.sent.at(-1).payload.anim, phase);
     h.remoteStates.set("gm", { anim: phase });
-    h.frames[1]({ scene }, 1 / 60);
+    h.frames[1]({}, 1 / 60);
     assert.equal(animRef.current, phase);
   }
 });
@@ -238,18 +226,20 @@ test("flight poses reach peers immediately and override stale social emotes", ()
 test("remote campers see cooking and the correct dish, including seated bites", () => {
   const h = harness();
   const animRef = { current: undefined };
-  h.exports.MotionClip({ id: "cook", speedRef: { current: 0 }, animRef });
-  const scene = new THREE.Scene(),
-    remote = new THREE.Group();
-  remote.name = "remote-cook";
-  scene.add(remote);
+  const remote = new THREE.Group();
+  h.exports.MotionClip({
+    id: "cook",
+    target: { current: remote },
+    speedRef: { current: 0 },
+    animRef,
+  });
   for (const anim of ["PickItem", ...meals.FOOD_POSES, "Drink"]) {
     h.remoteStates.set("cook", { anim });
-    h.frames[0]({ scene }, 1 / 60);
+    h.frames[0]({}, 1 / 60);
     assert.equal(animRef.current, anim);
     if (anim === "PickItem") continue;
     h.remoteStates.set("cook", { anim, seatId: "camp-pier-right" });
-    h.frames[0]({ scene }, 1 / 60);
+    h.frames[0]({}, 1 / 60);
     assert.equal(animRef.current, "Sit" + anim);
   }
 });

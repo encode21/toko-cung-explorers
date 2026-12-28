@@ -132,9 +132,13 @@ try {
       deviceMemory: { value: 8 },
       hardwareConcurrency: { value: 8 },
     });
+    const auto = location.search === "?auto";
     localStorage.setItem(
       "toko-cung-game-settings",
-      JSON.stringify({ state: { graphics: "HIGH", frameRate: 60 }, version: 1 }),
+      JSON.stringify({
+        state: { graphics: auto ? "AUTO" : "HIGH", frameRate: auto ? "AUTO" : 60 },
+        version: 1,
+      }),
     );
     const frame = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) => frame(() => frame(callback));
@@ -150,6 +154,21 @@ try {
   assert.equal(adapted.tier, "HIGH");
   assert.equal(adapted.cameraId, initial.cameraId);
   console.log("PASS: tablet reduced pixel load while preserving HIGH and camera pose.");
+  await tablet.setViewportSize({ width: 1600, height: 1068 });
+  await tablet.goto(`http://127.0.0.1:${port}/?auto`);
+  await tablet.waitForFunction(() => window.renderQualityQA?.ready);
+  const start = await tablet.evaluate(() => window.renderQualityQA.snapshot());
+  assert.equal(start.lowDevice, true);
+  assert.equal(start.tier, "MEDIUM");
+  assert.ok(start.pixels[0] * start.pixels[1] <= 1_200_000);
+  await tablet.waitForFunction(() => window.renderQualityQA.snapshot().tier === "LOW", null, {
+    timeout: 13000,
+  });
+  await settle(tablet);
+  const reduced = await tablet.evaluate(() => window.renderQualityQA.snapshot());
+  assert.ok(reduced.pixels[0] * reduced.pixels[1] <= 750_000);
+  assert.equal(reduced.cameraId, start.cameraId);
+  console.log("PASS: large tablet AUTO reduced resolution and tier under sustained load.");
   await tablet.close();
   assert.deepEqual(errors, []);
   console.log(
