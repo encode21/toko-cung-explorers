@@ -2,6 +2,8 @@
 import { cityPaving } from "./light-paving";
 import { useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
+import type { Group } from "three";
+import { FAST_TABLET } from "@/game/engine/quality";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { Text } from "@react-three/drei";
 import { useGame } from "@/state/game-store";
@@ -85,8 +87,15 @@ function District({ index }: { index: number }) {
     const p = useGame.getState().playerPos;
     return districtDistance(p[0], p[2], district) < 45;
   });
+  const group = useRef<Group>(null);
+  const prepare = useRef(FAST_TABLET && !near);
   const elapsed = useRef(0);
-  useFrame((_, dt) => {
+  useFrame(({ gl, camera, scene }, dt) => {
+    // Prepare the two districts under city lights during entry, before a driver reaches them.
+    if (prepare.current && group.current) {
+      prepare.current = false;
+      gl.compile(group.current, camera, scene);
+    }
     elapsed.current += dt;
     if (elapsed.current < 0.2) return;
     elapsed.current = 0;
@@ -94,9 +103,9 @@ function District({ index }: { index: number }) {
     const next = districtDistance(p[0], p[2], district) < (near ? 60 : 45);
     if (next !== near) setNear(next);
   });
-  if (!near) return null;
+  if (!near && !FAST_TABLET) return null;
   return (
-    <group name={`district-${district.id}`}>
+    <group ref={group} visible={near} name={`district-${district.id}`}>
       <DistrictRoadColliders district={district.id} />
       <RigidBody type="fixed" colliders={false}>
         {grounds[index]!.map((b, i) => (

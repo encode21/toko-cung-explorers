@@ -101,7 +101,111 @@ const stats = (page) =>
       worstMs: +g.at(-1)?.toFixed(0),
     };
   });
+async function checkTablet() {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "deviceMemory", { value: 8 });
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 8 });
+  });
+  await page.goto(url + "?warm&city&worldTime=10:00");
+  await page.waitForFunction(() => window.warmupQA?.frames > 30);
+  await page.evaluate(() => window.warmupQA.warm.setState({ cached: true }));
+  await page.waitForFunction(() => window.warmupQA.frames > 90);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const qa = window.warmupQA;
+      return [qa.canEnter(), qa.warm.getState().done];
+    }),
+    [true, 0],
+    "cached tablets can enter before vehicle shaders are prepared under city lights",
+  );
+  await page.evaluate(() => {
+    const qa = window.warmupQA;
+    qa.view([-39, 3.2, 13.4], [-30, 0.9, 15.2]);
+    qa.warm.setState({ scene: true });
+  });
+  await page.waitForFunction(() => window.warmupQA.ready());
+  await page.waitForFunction(() => window.warmupQA.frames > 120);
+  await page.evaluate(() => {
+    const qa = window.warmupQA;
+    const compile = qa.gl.compile.bind(qa.gl);
+    qa.batches = {};
+    qa.gl.compile = (...args) => {
+      const materials = compile(...args);
+      qa.batches[qa.frames] = (qa.batches[qa.frames] || 0) + materials.size;
+      return materials;
+    };
+    qa.gaps.length = 0;
+    qa.mobility.setState({
+      vehicles: [
+        {
+          id: "tablet",
+          model: "sport",
+          mine: true,
+          personal: true,
+          color: "#d7604b",
+          pose: { x: -32, y: 0, z: 15.2, yaw: Math.PI / 2, speed: 0 },
+          revision: 1,
+          occupants: [],
+        },
+      ],
+    });
+  });
+  await page.waitForFunction(() =>
+    window.warmupQA.scene.getObjectByName("ride-visual-tablet")?.getObjectByName("gt-body-paint"),
+  );
+  const carStats = () =>
+    page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const qa = window.warmupQA;
+      const car = qa.scene.getObjectByName("ride-visual-tablet");
+      let meshes = 0,
+        casters = 0;
+      car.traverseVisible((part) => {
+        if (!part.isMesh) return;
+        meshes++;
+        if (part.castShadow) casters++;
+      });
+      return { meshes, casters, paint: car.getObjectByName("gt-body-paint").castShadow };
+    });
+  const auto = await carStats();
+  const batches = await page.evaluate(() => Object.values(window.warmupQA.batches));
+  console.log("Tablet city spawn", auto, await stats(page));
+  assert(auto.paint && auto.casters < auto.meshes / 2, "only the car silhouette casts shadows");
+  if (await page.evaluate(() => window.warmupQA.gl.extensions.has("KHR_parallel_shader_compile")))
+    assert(batches.length > 1 && Math.max(...batches) <= 4, "limit materials per frame");
+  await page.evaluate(() => window.warmupQA.settings.setState({ graphics: "HIGH" }));
+  const high = await carStats();
+  assert.equal(auto.meshes, high.meshes);
+  assert(high.casters > auto.casters);
+  await page.evaluate(() => window.warmupQA.settings.setState({ graphics: "AUTO" }));
+  assert.deepEqual(await carStats(), auto);
+  // Moving past the market and park should only reveal the already prepared districts.
+  for (const [x, visible] of [
+    [-32, false],
+    [60, true],
+    [-32, false],
+  ]) {
+    await page.evaluate((x) => window.warmupQA.view([x - 7, 3, 15], [x, 1, 15]), x);
+    await page.waitForFunction(
+      (visible) =>
+        ["market", "park"].every(
+          (id) => window.warmupQA.scene.getObjectByName("district-" + id)?.visible === visible,
+        ),
+      visible,
+    );
+  }
+  await page.close();
+}
+
 try {
+  await checkTablet();
   await (await open("desktop", "?city")).close(); // Prebundle first so Vite never reloads mid-run.
   for (const device of Object.keys(devices)) {
     downloads.length = 0;
