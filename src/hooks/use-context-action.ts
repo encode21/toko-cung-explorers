@@ -1,3 +1,4 @@
+import { useJetSki } from "@/game/seribu/jet-ski-ride";
 import { useDelivery } from "@/game/delivery/store";
 import { useGang } from "@/game/gang/store";
 import { useKebun } from "@/game/kebun/store";
@@ -34,6 +35,7 @@ import {
 } from "@/game/interactions/context-action";
 // Subscribe without allocating an unstable snapshot on every React render.
 const stores = [
+  useJetSki,
   useGang,
   useKebun,
   useHome,

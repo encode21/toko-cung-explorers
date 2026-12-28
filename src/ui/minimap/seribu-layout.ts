@@ -1,4 +1,13 @@
-import { BAR, ISLANDS, LOBBY, SERIBU_DECKS, SX, TACKLE_HUT, VILLAS } from "@/game/seribu/model";
+import {
+  BAR,
+  ISLANDS,
+  LOBBY,
+  SERIBU_DECKS,
+  SUITE,
+  SX,
+  TACKLE_HUT,
+  VILLAS,
+} from "@/game/seribu/model";
 import { drawShore, ovals } from "@/game/seribu/plan";
 
 export function drawSeribu(ctx: CanvasRenderingContext2D) {
@@ -21,5 +30,8 @@ export function drawSeribu(ctx: CanvasRenderingContext2D) {
   roof(LOBBY.x, LOBBY.z, 20, 14, LOBBY.yaw);
   roof(BAR.x, BAR.z, 10, 7);
   roof(TACKLE_HUT.x, TACKLE_HUT.z, 7, 4);
-  for (const v of VILLAS) roof(v.x, v.z, v.deluxe ? 12 : 9, v.deluxe ? 13 : 9);
+  for (const v of VILLAS) {
+    const span = v.deluxe ? SUITE.span : 9;
+    roof(v.x, v.z, span, span);
+  }
 }

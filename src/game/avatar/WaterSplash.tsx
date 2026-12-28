@@ -7,7 +7,7 @@ import { emitSurfaceSplash, MIN_SPLASH_DEPTH } from "@/game/swimming/splash-pool
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
 import { currentWeather } from "@/game/weather/store";
 import type { AvatarAnimation } from "./avatar-source";
-import { isSwimAnimation } from "./swim-clips";
+import { isSwimAnimation, SWIM_CYCLE } from "./swim-clips";
 /** Local and remote avatars only emit contacts; one world pool renders them all. */
 export function WaterSplash({
   animation,
@@ -28,6 +28,7 @@ export function WaterSplash({
       flooded: false,
       elapsed: 0,
       travel: 0,
+      stroking: false,
       airborne: false,
       fallSpeed: 0,
     }),
@@ -48,6 +49,8 @@ export function WaterSplash({
     const pose = typeof animation === "object" ? animation.current : animation;
     const airborne = pose === "Jump" || pose === "JumpFall";
     const wet = depth >= MIN_SPLASH_DEPTH && s.world.y < surface + 0.025 && (!flooded || !airborne);
+    if (pose === "Swim" && !s.stroking) s.elapsed = 0;
+    s.stroking = pose === "Swim";
     s.elapsed += dt;
     s.travel += travel;
     if (s.ready && distance < 3 && camera.position.distanceToSquared(s.world) < 1024) {
@@ -81,14 +84,15 @@ export function WaterSplash({
           s.trail = 0;
         }
         // Breaststroke moves both hands together. Give the pair a single sound.
-        if (pose === "Swim" && s.elapsed >= 0.46 && (s.travel > 0.15 || speed > 0.35)) {
+        if (pose === "Swim" && s.elapsed >= SWIM_CYCLE && (s.travel > 0.15 || speed > 0.35)) {
           for (const side of ["Left", "Right"]) {
             const rig = root.current.parent!;
             const hand = rig.getObjectByName(side + "Wrist") ?? rig.getObjectByName(side + "Hand");
             const p = hand?.getWorldPosition(s.contact) ?? s.world;
             emitSurfaceSplash(p.x, surface, p.z, 0.6, side === "Left" ? "stroke" : "wake");
           }
-          s.elapsed = s.travel = 0;
+          s.elapsed %= SWIM_CYCLE;
+          s.travel = 0;
         } else if (pose === "SwimIdle" && s.elapsed >= 1.1) {
           emitSurfaceSplash(s.world.x, surface, s.world.z, 0.4, "wake");
           s.elapsed = s.travel = 0;

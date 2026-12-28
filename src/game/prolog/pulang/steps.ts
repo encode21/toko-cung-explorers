@@ -39,13 +39,14 @@ export const NEIGHBOR_AVATAR: Record<Neighbor, string> = {
   romlah: "npc-shopper-1",
   kosim: "npc-owner",
 };
+type SleepMode = "prolog" | "regular" | "resort";
 export const usePulang = create<{
   talk: Neighbor | null;
   talked: Neighbor[];
   box: boolean;
   koko: boolean;
   sleepBed: BedPose | null;
-  sleepMode: "prolog" | "regular" | null;
+  sleepMode: SleepMode | null;
   sleepMotion: "climbing" | "lying" | null;
   sleeping: boolean;
   fading: boolean;
@@ -102,7 +103,7 @@ export async function leaveThroughMouth() {
 
 const hh = (h: number) => `${String(h).padStart(2, "0")}.00`;
 
-function startHomeSleep(mode: "prolog" | "regular", sleepBed: BedPose) {
+export function startBedSleep(mode: SleepMode, sleepBed: BedPose) {
   const sleep = usePulang.getState();
   if (sleep.sleepMotion || sleep.fading || useHome.getState().leaving) return;
   usePulang.setState({ sleepBed, sleepMode: mode, sleepMotion: "climbing", sleeping: false });
@@ -120,7 +121,7 @@ export function endPrologSleep() {
   if (usePulang.getState().sleepMode === "prolog") endHomeSleep();
 }
 
-/** The quest summary or regular sleep controls appear after the avatar settles on the bed. */
+/** The resort is a rest pose only. Only regular home sleep can change energy or advance the day. */
 export function completeHomeSleepMotion() {
   const { sleepMode, sleepMotion, sleeping } = usePulang.getState();
   if (!sleepMotion || sleeping) return;
@@ -268,7 +269,7 @@ export function prologHomeActions(): ContextAction[] {
     const target = nearbyBed(design, pos, step === "sleep");
     if (!home.guest && !home.leaving && target) {
       if (step === "sleep")
-        add("bed", t["sleep"]!, t["place"]!, () => startHomeSleep("prolog", target.bed));
+        add("bed", t["sleep"]!, t["place"]!, () => startBedSleep("prolog", target.bed));
       else {
         const { enabled, nap } = useEnergy.getState();
         const shopOpen = useWarung.getState().data?.warung?.isOpen;
@@ -280,7 +281,7 @@ export function prologHomeActions(): ContextAction[] {
             priority: 0,
             distance: target.distance,
             busy: false,
-            execute: () => startHomeSleep("regular", target.bed),
+            execute: () => startBedSleep("regular", target.bed),
           });
         }
       }

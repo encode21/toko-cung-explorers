@@ -8,9 +8,10 @@ import {
   PATHS,
   POOL_Y,
   SERIBU_COUNTER,
-  SERIBU_DECKS,
+  SERIBU_DECK_PANELS,
   SERIBU_DOCK,
   SERIBU_SEA,
+  SUITE,
   SX,
   VILLAS,
   inSeribu,
@@ -23,7 +24,7 @@ import { availableBenchSeat, benchSeatClaims } from "../src/game/world/bench-occ
 import { travelPhoto } from "../src/ui/hud/travel-photo.ts";
 
 function onDeck(x, z) {
-  return SERIBU_DECKS.some(
+  return SERIBU_DECK_PANELS.some(
     (d) => Math.abs(x - d.x) <= d.width / 2 && Math.abs(z - d.z) <= d.depth / 2,
   );
 }
@@ -43,10 +44,13 @@ test("island paths and boardwalks connect the landing, resort, tackle shop and a
       [24, -54],
       [24, -93],
     ],
-    ...VILLAS.map((v) => [
-      [v.deluxe ? -66 : 24, v.z],
-      [v.x, v.z],
-    ]),
+    ...VILLAS.map((v) => {
+      const z = v.deluxe ? v.z - SUITE.entryX : v.z;
+      return [
+        [v.deluxe ? -66 : 24, z],
+        [v.deluxe ? v.x + SUITE.span / 2 : v.x, z],
+      ];
+    }),
     ...PATHS,
   ];
   for (const path of routes) {
@@ -89,8 +93,9 @@ test("pool and sea are swimmable at their own levels and the landing stays dry",
 });
 
 test("bar and lobby have individual seats, shared sofa occupancy and dry dismounts", () => {
-  assert.equal(new Set(SERIBU_SEATS.map((s) => s.id)).size, 13);
-  for (const seat of SERIBU_SEATS) {
+  const common = SERIBU_SEATS.filter((s) => /^seribu-(bar|lobi)-/.test(s.id));
+  assert.equal(new Set(common.map((s) => s.id)).size, 13);
+  for (const seat of common) {
     const [x, y, z] = seat.standPosition;
     assert.equal(seribuFloorY(x, z), y);
     const claims = benchSeatClaims([{ id: "peer", seatId: seat.id }]);

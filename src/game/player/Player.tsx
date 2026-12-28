@@ -1,9 +1,14 @@
 import { bowlingCamera } from "../entertainment/bowling";
 import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL, SLOPE } from "../mall/layout";
 import { CINEMA, SCREEN, hallAt } from "../entertainment/layout";
+import { useJetSki, advanceJetSki, dismountJetSki, resetJetSki } from "../seribu/jet-ski-ride";
+import { JetSkiMount } from "../seribu/JetSkiMount";
+import { updateJetSkiAudio } from "../seribu/jet-ski-audio";
+import { sitOnJetSki } from "../avatar/saddle-pose";
+import { isLounger } from "../seribu/sunbeds";
 import { SERIBU_SEATS } from "../seribu/seats.ts";
 import { SPEEDBOAT_DOCKS } from "../seribu/speedboat-docks";
-import { inSeribu, SERIBU_DOCK, SERIBU_VENDOR } from "../seribu/model";
+import { inSeribu, SERIBU_DOCK, SERIBU_VENDOR, SERIBU_SEA, SERIBU_DECKS } from "../seribu/model";
 import { isMeal } from "../avatar/meal";
 import { campPoint, campRestPose, campSeat, GRILL } from "@/game/bromo/camping";
 import { useSailingView } from "@/game/fleet/use-voyage";
@@ -57,7 +62,7 @@ import {
 import { settleSeat } from "./seat-motion";
 import { nearbyHomeSeat } from "@/game/home/seats";
 import { homeInteractions } from "@/game/home/interaction-layout";
-import { createHomeBedMotion } from "@/game/home/bed-motion";
+import { createHomeBedMotion, EXPLORER_BED_LIE_Y } from "@/game/home/bed-motion";
 import { cancelHomeExitWalk, homeExitWalkSpeed } from "@/game/home/exit-walk";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
@@ -107,7 +112,15 @@ import { flightAnimation } from "@/game/avatar/flight-clips";
 import { useMobility, releaseCarry, mobilityAvailable } from "@/game/mobility/store";
 import { blendCarryMount, createCarryBlend, remoteRenderPose } from "@/game/mobility/render-pose";
 import { activePair, passengerPose } from "@/game/mobility/model";
-import { waterAt, shouldSwim, swimVerticalVelocity, SWIM_SPEED } from "@/game/swimming/model";
+import {
+  waterAt,
+  swimPhase,
+  swimVelocity,
+  swimVerticalVelocity,
+  SWIM_SPEED,
+  SWIM_JUMP_SPEED,
+  type SwimPhase,
+} from "@/game/swimming/model";
 import { MIN_SPLASH_DEPTH } from "@/game/swimming/splash-pool";
 import { FishingTackle } from "@/game/fishing/FishingTackle";
 import { fishingSite, fightMs, flightMs } from "@/game/fishing/float";
@@ -263,7 +276,6 @@ import {
 const WALKABLE = [...WALKABLE_POINTS, ...JAKARTA_WALKABLE];
 
 const STAND_Y = PLAYER_VISUAL_DROP;
-const EXPLORER_BED_LIE_Y = -0.14;
 const CAM_DIST = 5.6;
 const CAM_DIST_IN = 4.4;
 const CAM_PITCH = 0.18;
@@ -332,7 +344,8 @@ export function Player() {
   const bodyData = useMemo(() => ({ playerConnection: playerId }), []);
   const visual = useRef<THREE.Group>(null);
   const avatarVisual = useRef<THREE.Group>(null);
-  const keys = useKeyboard();
+  const swim = useRef<SwimPhase>("dry");
+  const keys = useKeyboard(swim);
   const drive = useMouseDrive();
   const carryBlend = useRef(createCarryBlend());
   const camera = useThree((s) => s.camera);
@@ -446,7 +459,6 @@ export function Player() {
   const avatarAnimation = useRef<AvatarAnimation | undefined>(undefined);
   const bedMotion = useRef<ReturnType<typeof createHomeBedMotion> | null>(null);
   const impact = useRef(emptyImpact());
-  const swim = useRef({ active: false, stroke: 0 });
   const jump = useRef({ anticipation: 0, landing: 0, wasAirborne: false });
   const safetyShape = useMemo(() => new rapier.Capsule(0.43, 0.37), [rapier]);
   const cameraShape = useMemo(() => new rapier.Ball(0.18), [rapier]);
@@ -462,6 +474,7 @@ export function Player() {
     [appearanceDraft, profile?.avatar, activeOutfit],
   );
   const sailing = useSailingView();
+  const jetSki = useJetSki((s) => s.ride);
   const onHorse = useBromoTrip((s) => s.horse);
   // The avatar is hidden inside the bus or LRT; its name must not stay behind on the street.
   const onBus = useBusRide((s) => s.riding);
@@ -527,7 +540,9 @@ export function Player() {
       const hud = useHud.getState();
       if (useDungeon.getState().transition || game.pendingTeleport)
         return "Tunggu sampai perpindahan selesai.";
-      if (swim.current.active) return "Keluar dari air dulu untuk memakai emote.";
+      if (useJetSki.getState().ride) return "Turun dari jet ski dulu untuk memakai emote.";
+      if (swim.current !== "dry") return "Keluar dari air dulu untuk memakai emote.";
+      if (usePulang.getState().sleepMode === "resort") return "Bangun dulu untuk memakai emote.";
       if (game.sitting) return "Berdiri dari bangku dulu untuk memakai emote.";
       if (clock.elapsedTime - impact.current.at < hitDurationFor(impact.current.kind))
         return "Tunggu sampai karakter pulih.";
@@ -599,6 +614,8 @@ export function Player() {
     });
     return () => {
       registerLocalPose(null);
+      resetJetSki();
+      updateJetSkiAudio(null);
       registerChatEmoteGuard(null);
       setLocalNetAnim(undefined);
       endHomeSleep();
@@ -715,6 +732,7 @@ export function Player() {
     }
     // Hold the current pose while the loader covers travel or waits for a destination.
     if (travelBlocksTeleport()) {
+      if (useJetSki.getState().ride) updateJetSkiAudio(null);
       storeEntryCamera.interrupt();
       cancelHomeExitWalk();
       cancelWarungEntry();
@@ -894,6 +912,7 @@ export function Player() {
       !flying &&
       !drivingTruck &&
       !ridingVehicle &&
+      !useJetSki.getState().ride &&
       !mini &&
       social &&
       canImpact(clock.elapsedTime, impact.current.at)
@@ -1001,6 +1020,8 @@ export function Player() {
       !usePhoto.getState().busy;
     // DEV/world teleports must move the rigidbody — zustand playerPos alone is display sync.
     if (game.pendingTeleport) {
+      resetJetSki();
+      updateJetSkiAudio(null);
       cancelSocialPoseOnMove();
       roomOrbit.current.distance = null;
       endHomeSleep();
@@ -1074,6 +1095,7 @@ export function Player() {
         isNiagaRoom(target[0], target[2]) ||
         // Home rooms (F5 prolog) are off the city grid too; snapping drops the player into the void.
         isHomeRoom(target[0], target[2]);
+      swim.current = "dry";
       mountainSupport.current = mountainTarget ? target[1] - STAND_Y : null;
       const underground = target[1] < -5;
       jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
@@ -1127,6 +1149,121 @@ export function Player() {
       gait.current = 0;
       avatarAnimation.current = undefined;
       setLocalNetAnim(undefined);
+      return;
+    }
+    const ski = useJetSki.getState().ride;
+    if (ski) {
+      const p = ski.pose;
+      const jumping = useControls.getState().consumeJump();
+      const key = keys.current;
+      if (
+        ski.exiting ||
+        flying ||
+        carried ||
+        recovering ||
+        !!ridingVehicle ||
+        !inSeribu(position.x, position.z)
+      ) {
+        const [x, y, z] = dismountJetSki(ski);
+        updateJetSkiAudio(null);
+        resetTouchDrive();
+        rb.setGravityScale(1, true);
+        rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
+        rb.setTranslation({ x, y, z }, true);
+        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        if (visual.current) visual.current.rotation.set(0, p.yaw, 0, "XYZ");
+        swim.current = y < SERIBU_SEA ? "swim" : "dry";
+        avatarAnimation.current = swim.current === "swim" ? "Swim" : undefined;
+        setLocalNetAnim(avatarAnimation.current);
+        game.setPlayerPos([x, y, z], false, p.yaw);
+        return;
+      }
+      if (ski.starting) {
+        ski.starting = false;
+        cancelSocialPoseOnMove();
+        cancelChatEmote();
+        stopDanceOnMove();
+        resetTouchDrive();
+        swim.current = "dry";
+        stepPosition.current = null;
+        gait.current = 0;
+        jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
+        game.setNearby(null);
+        rb.collider(0).setCollisionGroups(interactionGroups(1, []));
+        rb.setGravityScale(0, true);
+        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        syncTimer.current = 1;
+        yaw.current = p.yaw + Math.PI;
+        pitch.current = 0.35;
+        rideLookAt.current = 0;
+      }
+      const paused = locked || document.hidden;
+      const stick = getTouchDrive();
+      const braking = paused || key.jump || jumping || useControls.getState().brakeHeld;
+      const throttle = braking
+        ? 0
+        : stick.active
+          ? -stick.moveY
+          : Number(key.forward) - Number(key.back);
+      const steer = paused
+        ? 0
+        : stick.active
+          ? stick.moveX
+          : Number(key.right || key.yawRight) - Number(key.left || key.yawLeft);
+      const dt = Math.min(rawDelta, 0.1);
+      advanceJetSki(ski, throttle, steer, braking, dt);
+      updateJetSkiAudio(paused ? null : p.speed, throttle);
+      const y = SERIBU_SEA + STAND_Y;
+      rb.setTranslation({ x: p.x, y, z: p.z }, true);
+      if (visual.current) {
+        visual.current.parent?.position.set(p.x, y, p.z);
+        visual.current.visible = true;
+        visual.current.rotation.set(-Math.max(p.speed, 0) * 0.005, p.yaw, p.lean, "YXZ");
+      }
+      setLocalNetAnim("JetSki:" + ski.index);
+      syncTimer.current += dt;
+      if (syncTimer.current >= 0.08) {
+        syncTimer.current = 0;
+        game.setPlayerPos([p.x, y, p.z], false, p.yaw);
+      }
+      if (useHud.getState().sheet === "camera") {
+        aimPhoto({ x: p.x, y, z: p.z }, p.yaw);
+        return;
+      }
+      // Chase the heading, allowing a temporary drag to look around while underway.
+      const look = consumeTouchLook();
+      const mouse = drive.current;
+      const turn = paused ? 0 : (mouse.active ? mouse.turn * dt * 2.4 : 0) - look.x * LOOK_YAW_SENS;
+      const tilt = paused ? 0 : look.y * LOOK_PITCH_SENS - (mouse.active ? mouse.throttle * dt : 0);
+      if (turn || tilt) rideLookAt.current = performance.now();
+      if (performance.now() - rideLookAt.current > 1200) {
+        const angle = p.yaw + Math.PI - yaw.current;
+        yaw.current += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-7 * dt));
+      }
+      yaw.current += turn;
+      pitch.current = THREE.MathUtils.clamp(pitch.current + tilt, 0.14, 0.91);
+      const distance = 6.1 + Math.abs(p.speed) * 0.086;
+      // Lift the view near the pier so its raised deck doesn't hide the rider.
+      let gap = 8;
+      for (const d of SERIBU_DECKS) {
+        gap = Math.min(
+          gap,
+          Math.max(Math.abs(p.x - d.x) - d.width / 2, Math.abs(p.z - d.z) - d.depth / 2),
+        );
+      }
+      const elevation = Math.max(
+        pitch.current,
+        1.02 - 0.9 * THREE.MathUtils.smoothstep(gap, 2.2, 8),
+      );
+      const radius = distance * Math.cos(elevation);
+      lookAt.current.set(p.x, SERIBU_SEA + 0.98, p.z);
+      camPos.current.set(
+        p.x + radius * Math.sin(yaw.current),
+        lookAt.current.y + distance * Math.sin(elevation),
+        p.z + radius * Math.cos(yaw.current),
+      );
+      camera.position.copy(camPos.current);
+      camera.lookAt(lookAt.current);
       return;
     }
     const visitSite = siteAt(position.x, position.z);
@@ -1232,13 +1369,24 @@ export function Player() {
     if (sleep.sleepMotion || bedMotion.current) {
       const position = rb.translation();
       const inRoom = isHomeRoom(position.x, position.z);
-      if (sleep.sleepMotion && inRoom && useChannels.getState().playing) {
+      const inVilla = inSeribu(position.x, position.z);
+      const villaBed = sleep.sleepMode === "resort" && inVilla ? sleep.sleepBed : null;
+      const wake =
+        villaBed &&
+        ((!locked && useControls.getState().jumpQueued) ||
+          recovering ||
+          carried ||
+          flying ||
+          !!ridingVehicle ||
+          !!drivingTruck);
+      if (sleep.sleepMotion && (inRoom || villaBed) && !wake && useChannels.getState().playing) {
         if (!bedMotion.current) {
           bedMotion.current = createHomeBedMotion(
             position,
             sleep.sleepBed ?? homeInteractions(useHomeDesign.getState()).bed,
           );
           resetTouchDrive();
+          if (villaBed) cancelSocialPoseOnMove();
           cancelChatEmote();
           stopDanceOnMove();
           game.setSitting(false);
@@ -1274,14 +1422,29 @@ export function Player() {
           const { x, y, z } = pose.position;
           game.setPlayerPos([x, y, z], false, visual.current?.rotation.y ?? 0);
         }
-        updateRoomCamera(pose.position, delta, homeCameraBounds);
+        if (villaBed) {
+          // View from the foot of the bed, clear of the headboard, roof and loft floor.
+          const v = scratch.current;
+          const follow = reducedCameraMotion.current ? 1 : 1 - Math.exp(-7 * delta);
+          const relaxing = isLounger(villaBed);
+          const view = relaxing ? villaBed.camera : villaBed.point(-1.65, 2.95, 2.55);
+          camPos.current.lerp(v.ideal.set(...view), follow);
+          lookAt.current.lerp(
+            v.focus.set(...villaBed.point(0, relaxing ? 0.93 : 1.08, 0.08)),
+            follow,
+          );
+          camera.position.copy(camPos.current);
+          camera.lookAt(lookAt.current);
+          if (visual.current) visual.current.visible = true;
+        } else updateRoomCamera(pose.position, delta, homeCameraBounds);
         if (pose.lying && sleep.sleepMotion !== "lying")
           usePulang.setState({ sleepMotion: "lying" });
         if (pose.ready && !sleep.sleeping) completeHomeSleepMotion();
         return;
       }
       if (bedMotion.current) {
-        if (inRoom) rb.setTranslation(bedMotion.current.floorEdge, true);
+        const edge = bedMotion.current.floorEdge;
+        if (inRoom || (inVilla && inSeribu(edge.x, edge.z))) rb.setTranslation(edge, true);
         if (avatarVisual.current) avatarVisual.current.position.y = 0;
         rb.setGravityScale(1, true);
         rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
@@ -1314,7 +1477,7 @@ export function Player() {
             : Number(k.right || k.yawRight) - Number(k.left || k.yawLeft),
         brake:
           paused ||
-          useControls.getState().truckBrakeHeld ||
+          useControls.getState().brakeHeld ||
           k.jump ||
           clock.elapsedTime < truckBrakeUntil.current,
       };
@@ -1982,31 +2145,6 @@ export function Player() {
       !inBromo(wp.x, wp.z)
         ? waterAt(wp.x, wp.z)
         : null;
-    const swimming =
-      !carried && !flying && !sitting && shouldSwim(water, wp.y - STAND_Y, swim.current.active);
-    if (swimming !== swim.current.active) {
-      swim.current.active = swimming;
-      swim.current.stroke = 0;
-      rb.setGravityScale(swimming ? 0 : 1, true);
-      jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
-      if (swimming) {
-        cancelChatEmote();
-        stopDanceOnMove();
-        cancelSocialPoseOnMove();
-      }
-    }
-    // Seated: the seat pose pins the body each frame; gravity in between made it bob (worse at 40 Hz physics).
-    rb.setGravityScale(
-      swimming || carried || flying || race || (sitting && !!sittingBench) ? 0 : 1,
-      true,
-    );
-    if (carried || flying) useControls.getState().consumeJump();
-    swim.current.stroke = Math.max(0, swim.current.stroke - delta);
-    if (swimming) {
-      if (!locked && useControls.getState().consumeJump() && swim.current.stroke === 0)
-        swim.current.stroke = 0.45;
-      speed = (SWIM_SPEED + (swim.current.stroke > 0 ? 0.4 : 0)) * Math.max(0.25, analog);
-    } else if (water && wp.y - STAND_Y < water.surface - 0.1) speed *= 0.7;
     const vel = rb.linvel();
     // One Rapier support query works on streets, elevated platforms and indoor floors.
     // Exclude people and sensors; contact must be close to the capsule sole, not the jump apex.
@@ -2058,6 +2196,34 @@ export function Player() {
       !!floor &&
       (floor.timeOfImpact <= sole || !!stairSupport || ramp === true || !!belt) &&
       vel.y <= supportedRiseLimit;
+    const previousSwim = swim.current;
+    const phase = swimPhase(
+      previousSwim,
+      carried || flying || sitting || recovering || race ? null : water,
+      wp.y - STAND_Y,
+      vel.y,
+      grounded,
+      !locked && useControls.getState().jumpQueued,
+    );
+    swim.current = phase;
+    const swimming = phase === "swim";
+    const waterLaunch = phase === "jump" && previousSwim === "swim";
+    // Discard extra taps in flight, including on the frame we reach a dock.
+    if (phase !== "dry" || previousSwim === "jump" || carried || flying)
+      useControls.getState().consumeJump();
+    if (swimming && previousSwim !== "swim") {
+      jump.current = { anticipation: 0, landing: 0, wasAirborne: false };
+      cancelChatEmote();
+      stopDanceOnMove();
+      cancelSocialPoseOnMove();
+    }
+    // A seated pose or buoyancy controls height directly. A water jump uses normal gravity.
+    rb.setGravityScale(
+      swimming || carried || flying || race || (sitting && !!sittingBench) ? 0 : 1,
+      true,
+    );
+    if (phase !== "dry") speed = SWIM_SPEED * analog;
+    else if (water && wp.y - STAND_Y < water.surface - 0.1) speed *= 0.7;
     const supportBody = grounded ? floor?.collider.parent() : null;
     const mountainGround = supportBody?.userData as
       { mountainTrail?: boolean; mountainCheckpoint?: number } | undefined;
@@ -2070,7 +2236,7 @@ export function Player() {
       useControls.getState().consumeJump();
       jump.current.anticipation = 0;
     }
-    airTime.current = grounded ? 0 : airTime.current + delta;
+    airTime.current = phase !== "dry" ? Infinity : grounded ? 0 : airTime.current + delta;
     if (
       (!locked || editorWalk) &&
       airTime.current <= COYOTE_SECONDS &&
@@ -2103,7 +2269,8 @@ export function Player() {
         }
       }
     }
-    const airborne = !swimming && !sitting && (!grounded || rb.linvel().y > supportedRiseLimit);
+    const airborne =
+      !swimming && !sitting && (waterLaunch || !grounded || rb.linvel().y > supportedRiseLimit);
     if (!sitting && !recovering && grounded && jump.current.wasAirborne && !airborne) {
       jump.current.landing = JUMP_LANDING_SECONDS;
     } else jump.current.landing = Math.max(0, jump.current.landing - delta);
@@ -2171,49 +2338,31 @@ export function Player() {
       const walk =
         guidedWalkSpeed > 0 || flying
           ? { x: move.x, z: move.z }
-          : approachVelocity(lastWalk, move, (onFoot ? GROUND_ACCEL : AIR_ACCEL) * delta);
+          : phase !== "dry"
+            ? swimVelocity(lastWalk, move, delta, phase === "jump")
+            : approachVelocity(lastWalk, move, (onFoot ? GROUND_ACCEL : AIR_ACCEL) * delta);
       walkVelocity.current = walk;
       const riding = onFoot && belt;
       const travelZ = walk.z + (riding ? riding.side * (riding.up ? BELT_SPEED : -BELT_SPEED) : 0);
       const gliding = walk.x !== 0 || walk.z !== 0;
-      rb.setLinvel(
-        {
-          x: walk.x,
-          y: riding
-            ? travelZ * riding.side * SLOPE
-            : stairs
-              ? gliding
-                ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep)
-                : 0
-              : rampDeck
-                ? gliding
-                  ? craterStairVelocity(rampDeck.normal, walk)
-                  : 0
-                : rb.linvel().y,
-          z: travelZ,
-        },
-        true,
-      );
+      let verticalSpeed = rb.linvel().y;
+      if (waterLaunch) verticalSpeed = SWIM_JUMP_SPEED;
+      else if (swimming && water)
+        verticalSpeed = swimVerticalVelocity(wp.y, water.surface, vel.y, delta);
+      else if (riding) verticalSpeed = travelZ * riding.side * SLOPE;
+      else if (stairs)
+        verticalSpeed = gliding ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep) : 0;
+      else if (rampDeck) verticalSpeed = gliding ? craterStairVelocity(rampDeck.normal, walk) : 0;
+      rb.setLinvel({ x: walk.x, y: verticalSpeed, z: travelZ }, true);
       if (steering && visual.current) {
-        const target = Math.atan2(move.x, move.z);
+        const direction = phase !== "dry" && gliding ? walk : move;
+        const target = Math.atan2(direction.x, direction.z);
         const diff = Math.atan2(
           Math.sin(target - visual.current.rotation.y),
           Math.cos(target - visual.current.rotation.y),
         );
-        visual.current.rotation.y += diff * (1 - Math.exp(-14 * delta));
+        visual.current.rotation.y += diff * (1 - Math.exp(-(phase !== "dry" ? 10.5 : 14) * delta));
       }
-    }
-
-    if (swimming && water) {
-      const currentVelocity = rb.linvel();
-      rb.setLinvel(
-        {
-          x: currentVelocity.x,
-          y: swimVerticalVelocity(rb.translation().y, water.surface, swim.current.stroke),
-          z: currentVelocity.z,
-        },
-        true,
-      );
     }
 
     if (!sitting && !recovering) {
@@ -2235,7 +2384,8 @@ export function Player() {
     const socialAnim = peekLocalSocialAnim();
     if (getActiveChatEmote()) stopDanceOnMove();
     avatarAnimation.current = swimming
-      ? move.lengthSq() > 0 || swim.current.stroke > 0
+      ? Math.hypot(walkVelocity.current.x, walkVelocity.current.z) >
+        (avatarAnimation.current === "Swim" ? 0.09 : 0.25)
         ? "Swim"
         : "SwimIdle"
       : recovering
@@ -2702,7 +2852,12 @@ export function Player() {
     }
 
     // Lift the view over a pier when it blocks the splash or the swimmer.
-    const byPier = water && water.depth > 1 && (swimming || (airborne && !flying)) && finalDist < 4;
+    const byPier =
+      water &&
+      water.depth > 1 &&
+      (swimming || (airborne && !flying)) &&
+      finalDist < 4 &&
+      finalDist < idealLen;
     if (byPier || (indoor && !clubStairs && !isDungeonRoom() && finalDist < 1.8)) {
       const reach = byPier ? 3.4 : 2.1;
       for (const turn of byPier ? [0] : [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
@@ -2952,6 +3107,7 @@ export function Player() {
           !bowling &&
           !sailing &&
           !onHorse &&
+          !jetSki &&
           !inTransit &&
           !atVehicleSide &&
           !inMatch &&
@@ -2964,18 +3120,32 @@ export function Player() {
           <CarriedBoxes />
           <DungeonParcel />
           <group name="CharacterVisual" ref={avatarVisual} scale={1}>
-            <BaseAvatarV2
-              playerAvatar
-              selfieCamera={cameraOpen && selfieMode}
-              sportPose={gaze.apply}
-              avatar={avatar}
-              mountainOutfit={activeOutfit}
-              character={fitting ? null : profile?.equippedCharacter}
-              speed={gait}
-              animation={avatarAnimation}
-              dancePlayerId={connectionId}
-              groundToWorld
-            />
+            {jetSki ? (
+              <JetSkiMount index={jetSki.index}>
+                <BaseAvatarV2
+                  playerAvatar
+                  selfieCamera={cameraOpen && selfieMode}
+                  avatar={avatar}
+                  character={profile?.equippedCharacter}
+                  animation="RideBike"
+                  sportPose={sitOnJetSki}
+                  dancePlayerId={connectionId}
+                />
+              </JetSkiMount>
+            ) : (
+              <BaseAvatarV2
+                playerAvatar
+                selfieCamera={cameraOpen && selfieMode}
+                sportPose={gaze.apply}
+                avatar={avatar}
+                mountainOutfit={activeOutfit}
+                character={fitting ? null : profile?.equippedCharacter}
+                speed={gait}
+                animation={avatarAnimation}
+                dancePlayerId={connectionId}
+                groundToWorld
+              />
+            )}
           </group>
           <Flashlight />
           <MountainSummitBoard />

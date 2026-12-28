@@ -41,8 +41,10 @@ export function seribuFloorY(x: number, z: number) {
   return Math.min(DECK_Y, Math.max(-5, SERIBU_SEA - shoreDistance(x, z) * 0.28));
 }
 
+// The east edge of the larger deck still meets the west pier at local X = -95.
+export const SUITE = { span: 21, deck: 24, entryX: 5.8, upperY: 4.2 } as const;
 export const VILLAS = [
-  { x: -102, z: 24, deluxe: true },
+  { x: -95 - SUITE.deck / 2, z: 24 + SUITE.entryX, deluxe: true },
   ...[-75, -93].flatMap((z) => [11, 37].map((x) => ({ x, z, deluxe: false }))),
 ];
 export const SERIBU_DECKS = [
@@ -53,13 +55,71 @@ export const SERIBU_DECKS = [
   [24, -75, 14, 3.6],
   [24, -93, 14, 3.6],
   [-80, 24, 30, 3.6],
-  ...VILLAS.map(({ x, z, deluxe }) => [x, z, deluxe ? 14 : 12, deluxe ? 17 : 12]),
+  ...VILLAS.map(({ x, z, deluxe }) => [x, z, deluxe ? SUITE.deck : 12, deluxe ? SUITE.deck : 12]),
 ].map(([x, z, width, depth]) => ({ x: SX + x!, z: z!, width: width!, depth: depth! }));
+
+// The suite is turned 90° so local +Z points towards the sea on world +X.
+export const SUITE_POOL = { x: -1.25, width: 4.4, start: 3.15, end: 12 } as const;
+const suite = VILLAS[0]!;
+const minX = SX + suite.x + SUITE_POOL.start,
+  maxX = SX + suite.x + SUITE_POOL.end,
+  minZ = suite.z - SUITE_POOL.x - SUITE_POOL.width / 2,
+  maxZ = minZ + SUITE_POOL.width;
+
+// Keep the whole platform off limits for fishing, but leave a cut-out for water and physics.
+export const SERIBU_DECK_PANELS = SERIBU_DECKS.flatMap((d) => {
+  if (d.x !== SX + suite.x || d.z !== suite.z) return [d];
+  const x0 = d.x - d.width / 2,
+    z0 = d.z - d.depth / 2,
+    z1 = d.z + d.depth / 2;
+  return [
+    { x: (x0 + minX) / 2, z: d.z, width: minX - x0, depth: d.depth },
+    { x: (minX + maxX) / 2, z: (z0 + minZ) / 2, width: maxX - minX, depth: minZ - z0 },
+    { x: (minX + maxX) / 2, z: (maxZ + z1) / 2, width: maxX - minX, depth: z1 - maxZ },
+  ];
+});
+
+// All four slopes let a swimmer walk out. Keep the tiled floor above the ocean.
+const slope = 1.55,
+  bottom = SERIBU_SEA + 0.12;
+function rim(inset: number, y: number) {
+  const x0 = minX + inset,
+    x1 = maxX - inset,
+    z0 = minZ + inset,
+    z1 = maxZ - inset;
+  return [x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0];
+}
+const walls = [0, 1, 2, 3].flatMap((a) => {
+  const b = (a + 1) % 4;
+  // First the sloping face, then the vertical outside wall exposed to the sea.
+  return [a, b, b + 4, a, b + 4, a + 4, a, a + 8, b + 8, a, b + 8, b];
+});
+export const SUITE_BASIN = {
+  minX,
+  maxX,
+  minZ,
+  maxZ,
+  surface: DECK_Y - 0.12,
+  bottom,
+  vertices: new Float32Array([
+    ...rim(0, DECK_Y),
+    ...rim(slope, bottom),
+    ...rim(0, SERIBU_SEA - 1.5),
+  ]),
+  indices: new Uint32Array([4, 5, 6, 4, 6, 7, ...walls]),
+};
+export function suitePoolWater(x: number, z: number) {
+  const inset = Math.min(x - minX, maxX - x, z - minZ, maxZ - z);
+  if (inset < 0) return null;
+  const floor = DECK_Y - (DECK_Y - bottom) * Math.min(1, inset / slope);
+  const depth = SUITE_BASIN.surface - floor;
+  return depth > 0 ? { surface: SUITE_BASIN.surface, floor, depth } : null;
+}
 
 export const SERIBU_BOATS = [-45, -29, -22].map((x, i) => ({
   x: SX + x,
   z: -52,
-  accent: ["#ef7778", "#16a093", "#e4a227"][i]!,
+  accent: ["#ff6d90", "#193759", "#54d7bf"][i]!,
 }));
 export const LOBBY = { x: 5, z: 12, yaw: -1.07 };
 export const BAR = { x: -27, z: 42, yaw: Math.PI };

@@ -1,6 +1,7 @@
 import { mallActions } from "@/game/mall/actions";
 import { ARCADE, BOWLING, CABINETS, LANES, hallAt } from "@/game/entertainment/layout";
 import { rack } from "@/game/entertainment/bowling";
+import { useJetSki, nearbyJetSki, boardJetSki, requestSkiExit } from "@/game/seribu/jet-ski-ride";
 import { christmasSeason } from "@/game/share/christmas-card";
 import { snowmanAt } from "@/game/world/snowmen";
 import { usePhoto } from "@/game/photo/photo-store";
@@ -22,7 +23,15 @@ import {
 import { useSports, ownMatch } from "@/game/venues/sports";
 import { prologContextActions } from "@/game/prolog/guidance";
 import { useProlog } from "@/game/prolog/store";
-import { prologHomeActions } from "@/game/prolog/pulang/steps";
+import {
+  prologHomeActions,
+  endHomeSleep,
+  startBedSleep,
+  usePulang,
+} from "@/game/prolog/pulang/steps";
+import { nearbyLounger, isLounger } from "@/game/seribu/sunbeds";
+import { nearbyResortBed } from "@/game/seribu/beds";
+import { remoteStates } from "@/net/net-store";
 import { homeContextActions } from "@/game/home/context-action";
 import { HOME_COMPUTER_SEAT } from "@/game/home/seats";
 import { useHomeDesign } from "@/game/home/design-store";
@@ -156,6 +165,33 @@ export function contextActions(): ContextAction[] {
     useFishing.getState().open
   )
     return [];
+  const skiRide = useJetSki.getState().ride;
+  if (skiRide)
+    return [
+      {
+        id: "jet-ski:exit",
+        label: "Turun",
+        title: "Jet ski",
+        priority: 0,
+        distance: 0,
+        busy: skiRide.exiting,
+        execute: requestSkiExit,
+      },
+    ];
+  const sleep = usePulang.getState();
+  if (sleep.sleepMode === "resort") {
+    return [
+      {
+        id: "seribu:wake",
+        label: "Bangun",
+        title: sleep.sleepBed?.label ?? "Vila",
+        priority: 0,
+        distance: 0,
+        busy: false,
+        execute: endHomeSleep,
+      },
+    ];
+  }
   if (miniParticipant()) {
     const r = useMinigames.getState().round;
     const chicken = nearestChicken();
@@ -716,6 +752,40 @@ export function contextActions(): ContextAction[] {
   }
   if (!d.data?.instance && !useClub.getState().inside) {
     if (!g.inside) {
+      const bed =
+        nearbyLounger(g.playerPos, remoteStates.values()) ??
+        nearbyResortBed(g.playerPos, remoteStates.values());
+      if (
+        bed &&
+        !useMobility.getState().flying &&
+        !useMobility
+          .getState()
+          .carries.some(
+            (p) => p.status === "active" && (p.carrier === playerId || p.passenger === playerId),
+          )
+      ) {
+        add(
+          isLounger(bed) ? "seribu:lounge" : "seribu:bed",
+          isLounger(bed) ? "Bersantai" : "Tidur",
+          bed.label,
+          bed.position,
+          0,
+          false,
+          () => startBedSleep("resort", bed),
+        );
+      }
+      const ski = nearbyJetSki(g.playerPos);
+      if (ski && !helicopterBlockReason()) {
+        add(
+          "jet-ski:" + ski.index,
+          "Naik Jet Ski",
+          ski.index === 0 ? "Kuning" : "Ungu",
+          g.playerPos,
+          0,
+          false,
+          () => boardJetSki(ski.index, useGame.getState().playerPos),
+        );
+      }
       // Independent of g.nearby so another player cannot displace the hook.
       const coast =
         !useMobility.getState().flying && !fishingExtraSpot() && coastalSpot(g.playerPos);
@@ -737,7 +807,7 @@ export function contextActions(): ContextAction[] {
         execute: () => boardSpeedboat(from),
       });
     }
-    for (const from of ["city", "mountain", "mandalika"] as const) {
+    for (const from of ["city", "mountain", "mandalika", "seribu"] as const) {
       if (nearYacht(from)) {
         const reason = helicopterBlockReason();
         actions.push({
@@ -751,7 +821,7 @@ export function contextActions(): ContextAction[] {
           execute: () => boardYacht(from),
         });
       }
-      if (from === "mandalika" || !nearHelicopter(from)) continue;
+      if (from === "mandalika" || from === "seribu" || !nearHelicopter(from)) continue;
       const reason = helicopterBlockReason();
       actions.push({
         id: `helicopter:${from}`,

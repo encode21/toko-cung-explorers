@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { loungeClip } from "./lounge-clip";
+import { onLounger } from "../seribu/sunbeds";
 import { attachMountainOutfit } from "@/game/mountain/outfit-meshes";
 import { attachRiderGear, useRiderGear } from "@/game/garasi/rider-gear";
 import { createRidePose } from "./ride-pose";
@@ -137,17 +139,21 @@ export function ExplorerAvatar({
         : requested && !["Idle", "Walk", "Run"].includes(requested)
           ? requested
           : locomotion;
-    const next = rig.actions.get(mealClip(name)) ?? rig.actions.get(locomotion)!;
+    root.current?.getWorldPosition(world);
+    const next =
+      requested === "LieDown" && onLounger(world.x, world.y, world.z)
+        ? rig.mixer.clipAction(loungeClip(true))
+        : (rig.actions.get(mealClip(name)) ?? rig.actions.get(locomotion)!);
     if (active.current !== next) {
       const previousName = active.current?.getClip().name;
       let strideTime =
         ["Walk", "Run", "Idle"].includes(name) && isJumpAnimation(previousName) ? next.time : 0;
-      // Keep the same foot forward when changing pace or picking up a box.
+      // Keep the stroke or stride in phase when changing pace or picking up a box.
       if (
         active.current &&
         previousName &&
-        /^(Carry)?(Walk|Run)$/.test(previousName) &&
-        /^(Carry)?(Walk|Run)$/.test(name)
+        ((isSwimAnimation(previousName) && isSwimAnimation(name)) ||
+          (/^(Carry)?(Walk|Run)$/.test(previousName) && /^(Carry)?(Walk|Run)$/.test(name)))
       )
         strideTime =
           (active.current.time / active.current.getClip().duration) * next.getClip().duration;
@@ -187,7 +193,6 @@ export function ExplorerAvatar({
     }
     if (selfieCamera) selfiePose.apply();
     sportPose?.(rig.scene);
-    root.current?.getWorldPosition(world);
     const distanceSq = world.distanceToSquared(camera.position);
     const tier = hairTier(
       useGameSettings.getState().graphics,

@@ -1,4 +1,6 @@
 /** @jsxImportSource @/game/jsx */
+import { loungeClip } from "./lounge-clip";
+import { onLounger } from "../seribu/sunbeds";
 import { createRidePose } from "./ride-pose";
 import { carBoardingPose, riderSeat } from "../vehicles/runtime";
 import { createRideClips, isRideAnimation } from "./ride-clips";
@@ -301,7 +303,11 @@ function Rig({
       : requested === "CarryBox" && loco !== "Idle"
         ? `Carry${loco === "Run" ? "Run" : "Walk"}`
         : (requested ?? (loco === "Idle" ? "Idle" : loco));
-    const next = rig.actions.get(mealClip(target)) ?? rig.actions.get("Idle")!;
+    root.current?.getWorldPosition(world);
+    const next =
+      requested === "LieDown" && onLounger(world.x, world.y, world.z)
+        ? rig.mixer.clipAction(loungeClip(false))
+        : (rig.actions.get(mealClip(target)) ?? rig.actions.get("Idle")!);
     if (!next) return;
     age.current += dt;
     const locoClip =
@@ -311,7 +317,12 @@ function Rig({
     if (next !== active.current && (!locoClip || age.current >= blendUntil.current)) {
       const previousName = active.current?.getClip().name;
       // Keep the running stride phase across a jump; the mixer owns every joint.
-      const strideTime = locoClip && isJumpAnimation(previousName) ? next.time : 0;
+      const strideTime =
+        active.current && isSwimAnimation(previousName) && isSwimAnimation(target)
+          ? (active.current.time / active.current.getClip().duration) * next.getClip().duration
+          : locoClip && isJumpAnimation(previousName)
+            ? next.time
+            : 0;
       next.reset().setEffectiveWeight(1).play();
       next.time = strideTime;
       if (
@@ -343,7 +354,6 @@ function Rig({
     if (dance && playing.getClip().name.startsWith("Dance_")) {
       playing.time = Math.max(0, (clubNow() - dance.startedAt) / 1000) % playing.getClip().duration;
     }
-    root.current?.getWorldPosition(world);
     if (placement.current)
       placement.current.position.y =
         groundToWorld &&

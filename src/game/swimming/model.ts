@@ -5,6 +5,7 @@ import {
   SERIBU_SEA,
   seribuFloorY,
   shoreDistance,
+  suitePoolWater,
 } from "../seribu/model.ts";
 import { inMandalika, offshore, SEA_Y } from "../mandalika/model.ts";
 import { CITY_LAKE, JAKARTA_LAND, playOutside, WEST_COAST_X } from "../world/expansion-plan.ts";
@@ -103,6 +104,7 @@ export function surfSink(x: number, feetY: number, z: number) {
   return ankle * (1 - t * t * (3 - 2 * t));
 }
 export interface WaterSample {
+  exitDepth?: number;
   surface: number;
   floor: number;
   depth: number;
@@ -137,6 +139,9 @@ export function surfDistance(x: number, y: number, z: number) {
 }
 export function waterAt(x: number, z: number): WaterSample | null {
   if (inSeribu(x, z)) {
+    const pool = suitePoolWater(x, z);
+    // Stand up before buoyancy holds the swimmer against the steep tiled rim.
+    if (pool) return { ...pool, exitDepth: 1.02 };
     const floor = seribuFloorY(x, z);
     const surface = lagoonDistance(x, z) < 0 ? POOL_Y : SERIBU_SEA;
     return floor < surface ? { surface, floor, depth: surface - floor } : null;
@@ -173,14 +178,50 @@ export function waterAt(x: number, z: number): WaterSample | null {
 export function shouldSwim(water: WaterSample | null, feetY: number, previous: boolean) {
   if (!water || !Number.isFinite(feetY)) return false;
   return (
-    water.depth >= (previous ? SWIM_EXIT_DEPTH : SWIM_ENTER_DEPTH) &&
+    water.depth >= (previous ? (water.exitDepth ?? SWIM_EXIT_DEPTH) : SWIM_ENTER_DEPTH) &&
     water.surface - feetY > (previous ? 0.45 : 0.9)
   );
 }
-/** Bounded buoyancy velocity rather than a teleport; works at both production physics rates. */
-export function swimVerticalVelocity(y: number, surface: number, stroke: number) {
-  const target = surface - 0.1 + Math.sin(Math.PI * Math.min(1, Math.max(0, stroke / 0.45))) * 0.32;
-  return Math.max(-2, Math.min(3.2, (target - y) * 7));
+export const SWIM_JUMP_SPEED = 10.2;
+export type SwimPhase = "dry" | "swim" | "jump";
+
+/** A kick starts below the surface. Keep gravity in charge until the swimmer falls back in. */
+export function swimPhase(
+  previous: SwimPhase,
+  water: WaterSample | null,
+  feetY: number,
+  vy: number,
+  grounded: boolean,
+  wantsJump: boolean,
+): SwimPhase {
+  if (!water) return "dry";
+  if (previous === "jump" && vy > 0) return "jump";
+  if (shouldSwim(water, feetY, previous === "swim"))
+    return previous === "swim" && wantsJump ? "jump" : "swim";
+  return previous === "jump" && !grounded ? "jump" : "dry";
+}
+
+type VelocityXZ = { x: number; z: number };
+/** Ease into turns and glide to rest. Keep more momentum while clear of the water. */
+export function swimVelocity(
+  current: VelocityXZ,
+  target: VelocityXZ,
+  dt: number,
+  jumping: boolean,
+) {
+  const steering = target.x !== 0 || target.z !== 0;
+  const rate = steering ? 8.5 : jumping ? 1.8 : 6.8;
+  const decay = Math.exp(-rate * dt);
+  const x = target.x + (current.x - target.x) * decay;
+  const z = target.z + (current.z - target.z) * decay;
+  return !steering && Math.hypot(x, z) < 0.025 ? { x: 0, z: 0 } : { x, z };
+}
+
+/** Brake the entry plunge and ease back to floating height without snapping to the surface. */
+export function swimVerticalVelocity(y: number, surface: number, vy: number, dt: number) {
+  const desired = Math.max(-2, Math.min(3.2, (surface - 0.1 - y) * 7));
+  const entry = Math.max(-2, Math.min(3.2, vy));
+  return desired + (entry - desired) * Math.exp(-18 * dt);
 }
 /** Reach the west footpath along the shop frontage, clear of the JPO stairs and bus apron. */
 export function beachApproach(p: readonly number[]): [number, number, number] {

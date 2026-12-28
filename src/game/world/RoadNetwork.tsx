@@ -12,10 +12,11 @@ import {
   DRIVE_CONTOURS,
   ROAD_STYLE,
   ROAD_EXTENSIONS,
+  SHOP_FRONT_RAMP,
 } from "./road-surfaces";
 import { contourEdges } from "./road-geometry";
 import { Text } from "@react-three/drei";
-import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import { CulledOutdoorBatch, OutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import {
   ROADS,
@@ -185,6 +186,7 @@ export function RoadNetwork() {
       />
       <DistrictRoadColliders />
       <RigidBody type="fixed" colliders={false}>
+        <TrimeshCollider args={[SHOP_FRONT_RAMP.vertices, SHOP_FRONT_RAMP.indices]} />
         {entrancePaving.map(({ p, s }) => (
           <CuboidCollider
             key={p[0]}

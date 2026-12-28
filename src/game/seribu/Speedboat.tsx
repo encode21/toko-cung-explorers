@@ -1,7 +1,7 @@
 /** @jsxImportSource @/game/jsx */
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import type { Group } from "three";
 import { EntryRing } from "../home/EntryRing";
 import { BEACH } from "../swimming/model";
@@ -10,41 +10,64 @@ import { SPEEDBOAT_ACCENT, SPEEDBOAT_DOCKS, type SpeedboatPort } from "./speedbo
 import { SERIBU_SEA } from "./model";
 import { speedboatGeometry } from "./speedboat-geometry";
 
-/** Origin on the waterline, bow towards +Z. 9.2 m including the engines, 2.9 m beam. */
-export function Speedboat({ accent = SPEEDBOAT_ACCENT }: { accent?: string }) {
+/** Origin on the waterline, bow towards +Z. The travel film needs no physics. */
+export function Speedboat({
+  accent = SPEEDBOAT_ACCENT,
+  moored = false,
+}: {
+  accent?: string;
+  moored?: boolean;
+}) {
   const model = speedboatGeometry();
+  const boat = useRef<Group>(null);
+  const reduced = reducedMotion();
+  useFrame(({ clock }) => {
+    if (!moored || reduced || !boat.current) return;
+    const t = clock.elapsedTime;
+    boat.current.position.y = 0.012 * Math.sin(t * 1.42);
+    boat.current.rotation.z = 0.005 * Math.sin(t * 0.95);
+  });
+
   return (
     <group>
-      <mesh geometry={model.body} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.37} metalness={0.14} />
-      </mesh>
-      <mesh geometry={model.paint} castShadow>
-        <meshStandardMaterial color={accent} roughness={0.23} metalness={0.26} />
-      </mesh>
-      <mesh geometry={model.glass}>
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.11}
-          metalness={0.24}
-          transparent
-          opacity={0.54}
-          depthWrite={false}
-        />
-      </mesh>
+      {moored && (
+        <RigidBody type="fixed" colliders={false}>
+          <TrimeshCollider args={[model.shell.vertices, model.shell.indices]} />
+          {model.blocks.map(({ p, args }, i) => (
+            <CuboidCollider key={i} args={args} position={p} />
+          ))}
+        </RigidBody>
+      )}
+      <group ref={boat}>
+        <mesh geometry={model.body} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.37} metalness={0.14} />
+        </mesh>
+        <mesh geometry={model.paint} castShadow>
+          <meshStandardMaterial
+            color={accent}
+            roughness={0.27}
+            metalness={0.15}
+            emissive={accent}
+            emissiveIntensity={0.075}
+          />
+        </mesh>
+        <mesh geometry={model.glass}>
+          <meshStandardMaterial
+            vertexColors
+            roughness={0.11}
+            metalness={0.24}
+            transparent
+            opacity={0.54}
+            depthWrite={false}
+          />
+        </mesh>
+      </group>
     </group>
   );
 }
 
 export function MooredSpeedboat({ location }: { location: SpeedboatPort }) {
   const dock = SPEEDBOAT_DOCKS[location];
-  const boat = useRef<Group>(null);
-  const reduced = reducedMotion();
-  useFrame(({ clock }) => {
-    if (reduced || !boat.current) return;
-    const t = clock.elapsedTime;
-    boat.current.position.y = 0.045 * Math.sin(t * 1.42);
-    boat.current.rotation.z = 0.018 * Math.sin(t * 0.95);
-  });
   return (
     <>
       <group
@@ -52,15 +75,7 @@ export function MooredSpeedboat({ location }: { location: SpeedboatPort }) {
         position={[dock.x, location === "city" ? BEACH.surface : SERIBU_SEA, dock.z]}
         rotation-y={dock.yaw}
       >
-        <RigidBody type="fixed" colliders={false}>
-          <CuboidCollider args={[1.34, 0.72, 2.78]} position={[0, 0.26, -0.96]} />
-          <CuboidCollider args={[0.94, 0.71, 1.21]} position={[0, 0.45, 3.03]} />
-          <CuboidCollider args={[0.8, 0.71, 0.41]} position={[0, 0.28, -4.16]} />
-          <CuboidCollider args={[0.82, 0.91, 1.16]} position={[0, 1.78, -0.19]} />
-        </RigidBody>
-        <group ref={boat}>
-          <Speedboat />
-        </group>
+        <Speedboat moored />
       </group>
       {location === "seribu" && (
         <EntryRing
