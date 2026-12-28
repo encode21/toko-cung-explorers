@@ -1,3 +1,4 @@
+import { inSeribu, SERIBU_DECKS, seribuFloorY, shoreDistance } from "../seribu/model.ts";
 import { inBromo, onSand } from "../bromo/model.ts";
 import { gangGroundAt } from "../gang/ground.ts";
 import { inMandalika, offshore } from "../mandalika/model.ts";
@@ -18,6 +19,17 @@ type Spot = { x: number; y: number; z: number };
 export function softGroundAt(feet: Spot): SoftGround | null {
   const { x, y, z } = feet;
   if (inBromo(x, z)) return onSand(x, z) ? { kind: "sand", y } : null;
+  if (inSeribu(x, z)) {
+    const d = shoreDistance(x, z);
+    return d <= 0 &&
+      d > -10 &&
+      Math.abs(y - seribuFloorY(x, z)) < 0.12 &&
+      !SERIBU_DECKS.some(
+        (deck) => Math.abs(deck.x - x) <= deck.width / 2 && Math.abs(deck.z - z) <= deck.depth / 2,
+      )
+      ? { kind: "sand", y }
+      : null;
+  }
   if (inMandalika(x, z)) {
     const sea = offshore(x, z);
     return sea <= 0 && sea > -14 ? { kind: "sand", y } : null;

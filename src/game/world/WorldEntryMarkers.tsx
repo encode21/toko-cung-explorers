@@ -18,6 +18,7 @@ import { canStartClubDoorWalk, startClubDoorWalk } from "@/game/club/venue-actio
 import { clubDoorLayout } from "@/game/club/door-layout";
 import { DUNGEON_ENABLED } from "@/game/dungeon/availability";
 import { CITY_HELIPAD, MOUNTAIN_HELIPAD, YACHT_DOCKS } from "@/game/mountain/model";
+import { SPEEDBOAT_DOCKS } from "@/game/seribu/speedboat-docks";
 import { BUS_STOPS } from "./bus-routes";
 import { openBusMenu } from "./halte-actions";
 import { STORE_ENTRY_PULSE, WAREHOUSE } from "./layout";
@@ -176,6 +177,12 @@ export function WorldEntryMarkers({ area }: { area: EntryArea }) {
           {DUNGEON_ENABLED && dungeon && (
             <EntryRing position={dungeon.entrance} groundY={0.2} label="Principal · Pilih misi" />
           )}
+          <EntryRing
+            position={[...SPEEDBOAT_DOCKS.city.boarding]}
+            groundY={SPEEDBOAT_DOCKS.city.boarding[1]}
+            labelMinCameraDistance={4}
+            label="Speedboat · Kepulauan Seribu"
+          />
           <EntryRing
             position={[...YACHT_DOCKS.city.boarding]}
             groundY={0.2}

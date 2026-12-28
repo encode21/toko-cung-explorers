@@ -1,3 +1,4 @@
+import { inSeribu, SERIBU_COUNTER } from "@/game/seribu/model";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { useGame } from "@/state/game-store";
 import { openFishing } from "@/game/fishing/store";
@@ -40,7 +41,7 @@ export function easyJobsContextActions(): ContextAction[] {
     "easy:tackle",
     "Tanya",
     "Bang Bayu",
-    TACKLE_COUNTER,
+    inSeribu(p[0], p[2]) ? SERIBU_COUNTER : TACKLE_COUNTER,
     () => useHud.getState().setSheet("tackle-shop"),
     1,
   );

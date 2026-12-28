@@ -4,6 +4,7 @@ import { useGameSettings, useModernHud } from "@/state/game-settings";
 import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
 import {
   Anchor,
+  Ship,
   FishingHook,
   Armchair,
   BedDouble,
@@ -182,6 +183,7 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
   if (id.startsWith("world:fishing:") || id === "easy:empang") return <FishingHook aria-hidden />;
   if (id.startsWith("camp-grill:"))
     return label === "Panggang sate" ? <Flame aria-hidden /> : <Utensils aria-hidden />;
+  if (id.startsWith("speedboat:")) return <Ship aria-hidden />;
   if (id === "boat:board") return <Anchor aria-hidden />;
   if (homeDoor) {
     return (

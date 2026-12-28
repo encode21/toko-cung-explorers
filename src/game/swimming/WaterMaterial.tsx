@@ -15,6 +15,7 @@ export function WaterMaterial({
   body,
   shore,
   depthMap,
+  lagoon: requestedLagoon = false,
   colors,
   source,
   horizon = 0,
@@ -23,19 +24,21 @@ export function WaterMaterial({
   source?: T.MeshStandardMaterial;
   body: WaterBody;
   shore?: [number, number, number, number] | undefined;
+  lagoon?: boolean;
   depthMap?: T.DataTexture | undefined;
   /** [shallow, deep] tint; defaults to the clear sea/lake blue-green. */
   colors?: [string, string];
 }) {
+  const lagoon = requestedLagoon && !!depthMap && !!source;
   const value = useMemo(() => {
     const ocean = body.kind === "ocean";
     const m = new T.MeshStandardMaterial({
       color: "#ffffff",
       roughness: source?.normalMap ? 0.19 : 0.32,
       metalness: 0.06,
-      transparent: !ocean,
+      transparent: lagoon || !ocean,
       opacity: ocean ? 1 : 0.88,
-      depthWrite: ocean,
+      depthWrite: ocean && !lagoon,
     });
     const time = { value: 0 };
     m.name = source ? "OceanWaves" : "CartoonWater";
@@ -162,8 +165,15 @@ export function WaterMaterial({
           float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
           diffuseColor.rgb*=.76+tint.g*.84;
           ${
-            depthMap
+            lagoon
               ? `
+          // Clear resort water. Keep the reefs visible nearby, then blend to open sea.
+          float deep=smoothstep(.08,.79,shoreSample.g);
+          vec3 aqua=mix(vec3(.028,.74,.64),vec3(.006,.16,.33),deep);
+          diffuseColor.rgb=mix(diffuseColor.rgb,aqua,.76);
+          diffuseColor.a=mix(.62,1.,max(deep,fade));`
+              : depthMap
+                ? `
           // Shallow shelf, broken white lines on the reef and open water beyond.
           float shelf=shoreSample.g*510.;
           float shelfNoise=tideNoise(waterXZ*.024);
@@ -180,7 +190,7 @@ export function WaterMaterial({
           crest+=.65*(1.-smoothstep(1.,4.,abs(roll-161.)));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.98,.96),exposure*crest*smoothstep(.18,.72,shelfNoise));
           `
-              : ""
+                : ""
           }
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.51,.76,.87),fresnel*${depthMap ? ".055" : ".52"});
           float bed=waterMountain>.5 ? -3.*smoothstep(0.,1.,slope)
@@ -208,9 +218,15 @@ export function WaterMaterial({
         );
     };
     m.customProgramCacheKey = () =>
-      depthMap ? "ocean-island" : source ? "ocean-glb" : "cartoon-water-v3";
+      lagoon
+        ? "ocean-resort"
+        : depthMap
+          ? "ocean-island"
+          : source
+            ? "ocean-glb"
+            : "cartoon-water-v3";
     return { m, time };
-  }, [body, shore, depthMap, colors, source, horizon]);
+  }, [body, shore, depthMap, lagoon, colors, source, horizon]);
   useEffect(() => () => value.m.dispose(), [value]);
   useFrame(({ clock }) => {
     value.time.value = reducedMotion() ? 0 : clock.elapsedTime;

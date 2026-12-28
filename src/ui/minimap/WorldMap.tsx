@@ -1,3 +1,4 @@
+import { SeribuMap } from "./SeribuMap";
 import { useEffect, useState } from "react";
 import { MapPin, Navigation, House, Sprout, Store, Trees } from "lucide-react";
 import { guideToShop } from "@/game/kebun/store";
@@ -76,6 +77,7 @@ export function WorldMap() {
             ["kampung", "Kampung"],
             ["mountain", "Pegunungan"],
             ["bromo", "Bromo"],
+            ["seribu", "Kep. Seribu"],
             ["mandalika", "Mandalika"],
             ["bandara", "Bandara"],
           ] as const
@@ -105,7 +107,9 @@ export function WorldMap() {
           </button>
         )}
       </nav>
-      {view === "bandara" ? (
+      {view === "seribu" ? (
+        <SeribuMap current={current} />
+      ) : view === "bandara" ? (
         <AirportMap current={current} />
       ) : view === "mandalika" ? (
         <MandalikaMap current={current} />

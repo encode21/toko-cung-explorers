@@ -30,20 +30,22 @@ export function MountainHud() {
   if (state.flight?.pilot) return sheet ? null : <PilotHud pilot={state.flight.pilot} />;
   if (state.flight) {
     const trip = state.flight;
-    const sailing = trip.mode === "yacht";
+    const sailing = trip.mode !== "helicopter";
     const destination = trip.landing
       ? "Pos Jemplang, Bromo"
-      : trip.to === "mandalika"
-        ? "Mandalika"
-        : trip.to === "mountain"
-          ? "Gunung Cung"
-          : sailing
-            ? "Dermaga Cung"
-            : "Helipad Kota";
+      : trip.to === "seribu"
+        ? "Kepulauan Seribu"
+        : trip.to === "mandalika"
+          ? "Mandalika"
+          : trip.to === "mountain"
+            ? "Gunung Cung"
+            : sailing
+              ? "Dermaga Cung"
+              : "Helipad Kota";
     return (
       <div
         className="mountain-flight"
-        data-yacht-crossing={sailing || undefined}
+        data-yacht-crossing={trip.mode === "yacht" || undefined}
         data-crossing={trip.mode}
         data-hud-control
       >

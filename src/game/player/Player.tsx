@@ -1,3 +1,6 @@
+import { SERIBU_SEATS } from "../seribu/seats.ts";
+import { SPEEDBOAT_DOCKS } from "../seribu/speedboat-docks";
+import { inSeribu, SERIBU_DOCK, SERIBU_VENDOR } from "../seribu/model";
 import { isMeal } from "../avatar/meal";
 import { campPoint, campRestPose, campSeat, GRILL } from "@/game/bromo/camping";
 import { useSailingView } from "@/game/fleet/use-voyage";
@@ -178,7 +181,7 @@ import { dynamicInteractables } from "@/game/interactions/dynamic";
 import { isStoreInterior, SPAWN, STORE } from "@/game/world/layout";
 import { travelBlocksTeleport, useLoader, useTravelScene } from "@/ui/hud/travel-loader";
 import { BENCH_SEATS, benchSitPose, PLAYER_VISUAL_DROP } from "@/game/world/street-props";
-import { availableBenchSeat, benchSeatClaims } from "@/game/world/bench-occupancy";
+import { availableBenchSeat, benchSeatClaims, SHARED_SEATS } from "@/game/world/bench-occupancy";
 import { useKeyboard } from "@/game/player/useKeyboard";
 import { useMouseDrive } from "@/game/player/useMouseDrive";
 import {
@@ -1024,6 +1027,15 @@ export function Player() {
         (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
       );
       if (targetSite) yaw.current = 0;
+      const cityPier = SPEEDBOAT_DOCKS.city.spawn;
+      if (target[0] === cityPier[0] && target[2] === cityPier[2]) {
+        yaw.current = -Math.PI / 2;
+        if (visual.current) visual.current.rotation.y = Math.PI / 2;
+      }
+      if (target[0] === SERIBU_DOCK.spawn[0] && target[2] === SERIBU_DOCK.spawn[2]) {
+        yaw.current = Math.PI;
+        if (visual.current) visual.current.rotation.y = 0;
+      }
       if (target[0] === MANDALIKA_DOCK.spawn[0] && target[2] === MANDALIKA_DOCK.spawn[2]) {
         yaw.current = 0;
         if (visual.current) visual.current.rotation.y = Math.PI;
@@ -1036,12 +1048,14 @@ export function Player() {
       if (monas >= 0) yaw.current = monas === 1 ? 0 : Math.PI;
       const exact =
         landing ||
-        Math.hypot(target[0] - YACHT_DOCKS.city.spawn[0], target[2] - YACHT_DOCKS.city.spawn[2]) <
-          0.1 ||
+        [YACHT_DOCKS.city.spawn, SPEEDBOAT_DOCKS.city.spawn].some(
+          ([x, , z]) => Math.hypot(target[0] - x, target[2] - z) < 0.1,
+        ) ||
         !!targetSite ||
         monas >= 0 ||
         !!targetGate ||
         elevated ||
+        inSeribu(target[0], target[2]) ||
         inMandalika(target[0], target[2]) ||
         inAirport(target[0], target[2]) ||
         inBromo(target[0], target[2]) ||
@@ -1662,6 +1676,7 @@ export function Player() {
     if (
       !recovering &&
       !impact.current.recovered &&
+      !inSeribu(rb.translation().x, rb.translation().z) &&
       !inMandalika(rb.translation().x, rb.translation().z) &&
       !inAirport(rb.translation().x, rb.translation().z) &&
       !inBromo(rb.translation().x, rb.translation().z) &&
@@ -1817,6 +1832,7 @@ export function Player() {
       recovering ||
       (useClub.getState().inside && !useClub.getState().outdoor) ||
       isDungeonRoom() ||
+      inSeribu(rb.translation().x, rb.translation().z) ||
       inMandalika(rb.translation().x, rb.translation().z) ||
       inAirport(rb.translation().x, rb.translation().z) ||
       inBromo(rb.translation().x, rb.translation().z) ||
@@ -1886,7 +1902,9 @@ export function Player() {
       : seatId
         ? inHome
           ? homeInteractions(useHomeDesign.getState()).seats.find((seat) => seat.id === seatId)
-          : [...BENCH_SEATS, ...MOUNTAIN_SEATS, ...BROMO_SEATS].find((b) => b.id === seatId)
+          : [...BENCH_SEATS, ...MOUNTAIN_SEATS, ...BROMO_SEATS, ...SERIBU_SEATS].find(
+              (b) => b.id === seatId,
+            )
         : undefined;
     if (sittingBench?.benchId && claims.has(sittingBench.id)) {
       const available = availableBenchSeat(sittingBench, claims, playerId);
@@ -1992,7 +2010,7 @@ export function Player() {
     const floor = world.castRayAndGetNormal(
       new rapier.Ray(wp, { x: 0, y: -1, z: 0 }),
       // The capsule toe touches the landing before the center ray reaches the stair ramp.
-      crater
+      crater || inSeribu(wp.x, wp.z)
         ? STAND_Y + CRATER_SUPPORT_MARGIN
         : (inHome && room.loft) || motorStairs
           ? STAND_Y + 0.2
@@ -2015,6 +2033,7 @@ export function Player() {
           homeStairs?: boolean;
           showroomStairs?: boolean;
           bromoStairs?: boolean;
+          seribuStairs?: boolean;
         }
       | undefined;
     const stairSupport = terrain?.showroomStairs
@@ -2026,13 +2045,12 @@ export function Player() {
       (terrain?.mountainTrail || stairSupport) && floor && floor.normal.y > 0.5
         ? -(vel.x * floor.normal.x + vel.z * floor.normal.z) / floor.normal.y
         : 0;
-    const supportedRiseLimit = terrain?.bromoStairs
-      ? CRATER_RISE_LIMIT
-      : Math.max(0.6, slopeVelocity + 0.6);
+    const ramp = terrain?.bromoStairs || terrain?.seribuStairs;
+    const supportedRiseLimit = ramp ? CRATER_RISE_LIMIT : Math.max(0.6, slopeVelocity + 0.6);
     const grounded =
       !recovering &&
       !!floor &&
-      (floor.timeOfImpact <= sole || !!stairSupport || terrain?.bromoStairs === true) &&
+      (floor.timeOfImpact <= sole || !!stairSupport || ramp === true) &&
       vel.y <= supportedRiseLimit;
     const supportBody = grounded ? floor?.collider.parent() : null;
     const mountainGround = supportBody?.userData as
@@ -2087,7 +2105,7 @@ export function Player() {
 
     const onFoot = grounded && !airborne && !sitting && !swimming;
     const stairs = onFoot ? stairSupport : null;
-    const craterDeck = onFoot && terrain?.bromoStairs && floor;
+    const rampDeck = onFoot && ramp && floor;
     const guidedWalkSpeed =
       homeExitWalkSpeed(wp, rawDelta, move, onFoot) ||
       warungEntryWalkSpeed(wp, rawDelta, move, onFoot) ||
@@ -2122,7 +2140,12 @@ export function Player() {
             rig === "base" ? rig : avatar.explorer?.age === "child" ? "child" : "adult",
           )
         : benchSitPose(sittingBench, rig);
-      const t = settleSeat(rb, seat, delta, inHome || !!clubSeat || !!camp);
+      const t = settleSeat(
+        rb,
+        seat,
+        delta,
+        inHome || !!clubSeat || !!camp || sittingBench.id.startsWith("seribu-"),
+      );
       if (visual.current) {
         const diff = Math.atan2(
           Math.sin(seat.yaw - visual.current.rotation.y),
@@ -2147,9 +2170,9 @@ export function Player() {
             ? gliding
               ? stairVelocity(stairs, wp.y - STAND_Y, walk.z, world.timestep)
               : 0
-            : craterDeck
+            : rampDeck
               ? gliding
-                ? craterStairVelocity(craterDeck.normal, walk)
+                ? craterStairVelocity(rampDeck.normal, walk)
                 : 0
               : rb.linvel().y,
           z: walk.z,
@@ -2800,14 +2823,14 @@ export function Player() {
     }
     // A seated neighbor should not hide the empty place beside them with a social prompt.
     const nearbyBench =
-      best?.kind === "bench" && BENCH_SEATS.find((seat) => seat.id === best?.id)?.benchId;
+      best?.kind === "bench" && SHARED_SEATS.find((seat) => seat.id === best?.id)?.benchId;
     for (const [id, s] of remoteStates) {
       if (!canInteractWithPlayer(id)) continue;
       if (!inside && isStoreInterior(s.x, s.y, s.z)) continue;
       if (id === playerId || Math.abs(s.y - p.y) > 2) continue;
       if (
         nearbyBench &&
-        BENCH_SEATS.some((seat) => seat.benchId === nearbyBench && claims.get(seat.id)?.id === id)
+        SHARED_SEATS.some((seat) => seat.benchId === nearbyBench && claims.get(seat.id)?.id === id)
       )
         continue;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
@@ -2845,7 +2868,11 @@ export function Player() {
       active,
       delta,
       reducedCameraMotion.current,
-      tackle ? TACKLE_VENDOR : KIOSK,
+      tackle
+        ? inSeribu(camera.position.x, camera.position.z)
+          ? SERIBU_VENDOR
+          : TACKLE_VENDOR
+        : KIOSK,
       {
         width: size.width,
         height: size.height,

@@ -1,0 +1,185 @@
+/** @jsxImportSource @/game/jsx */
+import { RigidBody, CylinderCollider } from "@react-three/rapier";
+import { MeshStandardMaterial, ConeGeometry } from "three";
+import { OutdoorBatch, type OutdoorPart } from "../world/OutdoorBatch";
+import { Plang } from "../world/Plang";
+import { DECK_Y, LAGOONS, POOL_Y, SERIBU_DECKS, SX } from "./model";
+import { Palms } from "./Palms";
+
+const timber: OutdoorPart[] = [],
+  poles: OutdoorPart[] = [],
+  lights: OutdoorPart[] = [],
+  shade: OutdoorPart[] = [];
+const canopy = new ConeGeometry(0.5, 1, 12);
+const bulb = new MeshStandardMaterial({
+  color: "#fff4ab",
+  emissive: "#ffb633",
+  emissiveIntensity: 1.5,
+});
+const teak = "#734630",
+  lacquer = "#44332a";
+const lantern = (x: number, z: number, y: number) => {
+  poles.push({ p: [x, y / 2, z], s: [0.11, y, 0.11], color: lacquer });
+  lights.push({ p: [x, y + 0.12, z], s: [0.19, 0.24, 0.19], color: "#fff6bb" });
+  for (const k of [0, 0.25])
+    poles.push({ p: [x, y + k, z], s: [0.26, 0.05, 0.26], color: lacquer });
+};
+// Deck seams run across each gangway. Stop short of junctions to avoid duplicate lamps.
+for (const [i, d] of SERIBU_DECKS.entries()) {
+  const x = d.x - SX,
+    z = d.z,
+    vertical = d.depth > d.width;
+  const length = vertical ? d.depth : d.width,
+    span = vertical ? d.width : d.depth;
+  const n = Math.ceil(length / 0.34);
+  timber.push({ p: [x, -0.16, z], s: [d.width, 0.18, d.depth], color: teak });
+  for (let j = 0; j < n; j++) {
+    const t = length * ((j + 0.5) / n - 0.5);
+    timber.push({
+      p: [x + (vertical ? 0 : t), -0.038 + i * 0.0005, z + (vertical ? t : 0)],
+      s: vertical ? [span, 0.08, length / n - 0.012] : [length / n - 0.012, 0.08, span],
+      color: ["#bb895d", "#c79569", "#b48058", "#be8f6b", "#b9865f"][(7 * j + i) % 5]!,
+    });
+  }
+  for (const side of [-1, 1]) {
+    const count = Math.ceil(length / 4.6);
+    for (let k = 0; k <= count; k++) {
+      const t = (length - 0.38) * (k / count - 0.5),
+        cross = side * (span / 2 - 0.14);
+      const px = x + (vertical ? cross : t),
+        pz = z + (vertical ? t : cross);
+      poles.push({ p: [px, -2.96, pz], s: [0.25, 5.8, 0.25], color: "#604232" });
+      if (i === 0 && Math.abs(pz + 52) < 5.3) continue;
+      if (
+        SERIBU_DECKS.some(
+          (b) =>
+            b !== d &&
+            Math.abs(px + SX - b.x) < b.width / 2 + 1 &&
+            Math.abs(pz - b.z) < b.depth / 2 + 1,
+        )
+      )
+        continue;
+      if (i < 7 || k === 0 || k === count) lantern(px, pz, 0.08);
+    }
+  }
+}
+
+// A few clumps of water lilies distinguish the fishing pond from the swimming pool.
+// Keep the middle clear for floats, and reuse the round batch for all petals and pads.
+const [pondX, pondZ, rx, rz] = LAGOONS[3]!;
+const level = POOL_Y - DECK_Y;
+for (const a of [0.44, 1.38, 2.17, 3.73, 4.36, 5.75]) {
+  const x = pondX + rx * 0.81 * Math.cos(a),
+    z = pondZ + rz * 0.81 * Math.sin(a);
+  for (let i = 0; i < 6; i++) {
+    const theta = (i * Math.PI) / 3;
+    const u = Math.cos(theta),
+      v = Math.sin(theta);
+    poles.push(
+      {
+        p: [x + u * 0.52, level + 0.045, z + v * 0.52],
+        s: [0.38 + 0.045 * i, 0.045, 0.42 + 0.046 * i],
+        ry: theta,
+        color: i % 2 ? "#429759" : "#7fbe57",
+      },
+      {
+        p: [x + u * 0.13, level + 0.125, z + v * 0.13],
+        s: [0.21, 0.046, 0.39],
+        ry: Math.PI / 2 - theta,
+        rx: -0.47,
+        color: i % 2 ? "#ffc2ce" : "#fff0e0",
+      },
+    );
+  }
+  poles.push({ p: [x, level + 0.155, z], s: [0.16, 0.11, 0.16], color: "#ffc438" });
+}
+
+const umbrellas = [
+  [-42, 36],
+  [-50, 30],
+  [-16, 35],
+  [35, -37],
+  [46, -16],
+  [-60, 17],
+  [-50, 4],
+] as const;
+for (const [i, [x, z]] of umbrellas.entries()) {
+  poles.push({ p: [x, 1.21, z], s: [0.085, 2.42, 0.085], color: teak });
+  shade.push({ p: [x, 2.35, z], s: [3.8, 0.77, 3.8], color: i % 2 ? "#ffbe57" : "#e96d51" });
+  shade.push({ p: [x, 2.53, z], s: [2.25, 0.47, 2.25], color: "#fff5d7" });
+  for (const side of [-1, 1]) {
+    const cx = x + side * 0.82;
+    timber.push(
+      { p: [cx, 0.26, z], s: [0.73, 0.15, 2], color: teak },
+      { p: [cx, 0.38, z - 0.26], s: [0.68, 0.11, 1.45], color: "#fff5dc" },
+      { p: [cx, 0.56, z + 0.68], s: [0.68, 0.11, 0.72], color: "#fff4db", rx: -0.56 },
+      { p: [cx, 0.74, z + 0.81], s: [0.56, 0.13, 0.3], color: "#67c7c4", rx: -0.56 },
+    );
+    for (const end of [-0.75, 0.75])
+      timber.push({ p: [cx, 0.12, z + end], s: [0.64, 0.24, 0.1], color: teak });
+  }
+}
+for (const [x, z] of [
+  [-60, 21],
+  [-60, 27],
+  [21, -50],
+  [27, -50],
+  [6, -35],
+  [6, -41],
+  [-13, 8],
+  [-7, 32],
+  [-45, 10],
+  [13, -24],
+  [35, 3],
+] as const)
+  lantern(x, z, 1.28);
+for (const z of [-39.8, -36.2])
+  poles.push({ p: [-5, 1.56, z], s: [0.22, 3.12, 0.22], color: teak });
+timber.push({ p: [-5, 3.22, -38], s: [0.45, 0.2, 4.6], color: "#8d5034" });
+export function Scenery() {
+  return (
+    <>
+      <OutdoorBatch items={timber} shadows={false} castShadow />
+      <OutdoorBatch items={poles} shape="round" />
+      <OutdoorBatch items={lights} material={bulb} shadows={false} />
+      <OutdoorBatch items={shade} geometry={canopy} />
+      <Plang
+        text="KEPULAUAN SERIBU"
+        sub="Selamat datang"
+        position={[-5.15, 2.84, -38]}
+        rotationY={-Math.PI / 2}
+        width={4.1}
+        size={0.28}
+        board="#126661"
+        frameColor="#f9cf76"
+      />
+      <Plang
+        text="KOLAM PANCING"
+        position={[pondX - 11.3, 0, pondZ - 4]}
+        rotationY={-Math.PI / 2}
+        mode="post"
+        twoSided
+        size={0.21}
+        width={2.7}
+        board="#126661"
+        frameColor="#f9cf76"
+      />
+      <Plang
+        text="DERMAGA"
+        sub="Speedboat ke Jakarta"
+        position={[-4.86, 2.84, -38]}
+        rotationY={Math.PI / 2}
+        width={4.1}
+        size={0.28}
+        board="#126661"
+        frameColor="#f9cf76"
+      />
+      <RigidBody type="fixed" colliders={false}>
+        {umbrellas.map(([x, z]) => (
+          <CylinderCollider key={x + ":" + z} args={[1, 0.1]} position={[x, 1, z]} />
+        ))}
+      </RigidBody>
+      <Palms />
+    </>
+  );
+}

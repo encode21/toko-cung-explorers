@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { FishingRod, FishTier } from "@/game/fishing/model";
-import { useFishing } from "@/game/fishing/store";
+import { useFishing } from "@/game/fishing/state";
 import { takeEnergy } from "@/game/energy/store";
 import { createId } from "@/lib/id";
 import { worldRequest } from "@/services/world/client";

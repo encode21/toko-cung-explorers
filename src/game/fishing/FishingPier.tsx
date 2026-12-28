@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { MooredSpeedboat } from "../seribu/Speedboat";
 import { Yacht } from "../mountain/Yacht";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { PierTimber } from "./PierTimber";
@@ -11,6 +12,7 @@ export function FishingPier() {
   return (
     <group name="CoastalFishingPier">
       <Yacht location="city" />
+      <MooredSpeedboat location="city" />
       <PierTimber />
       <PierGear />
       <Plang
@@ -60,7 +62,7 @@ export function FishingPier() {
       <Plang
         mode="post"
         text="DERMAGA CUNG"
-        sub="NELAYAN · MANCING · YACHT"
+        sub="NELAYAN · MANCING · YACHT · SPEEDBOAT"
         rotationY={Math.PI / 2}
         position={[-553, 0.2, -50.5]}
         size={0.36}

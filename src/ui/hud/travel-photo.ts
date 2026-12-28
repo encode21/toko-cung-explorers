@@ -14,6 +14,7 @@ const places: Partial<Record<LoaderArt, Photo>> = {
   misi: photo("misi", "Koko Cung di Principal Dungeon"),
   showroom: photo("showroom", "Koko Cung di Cung Motor"),
   bandara: photo("bandara", "Koko Cung di Bandara Soekarno-Hatta"),
+  seribu: photo("seribu", "Dermaga dan resor di Kepulauan Seribu"),
   mandalika: photo("mandalika", "Koko Cung di Sirkuit Mandalika"),
   bromo: photo("bromo", "Pura Luhur Poten di lautan pasir Bromo"),
   gunung: photo("gunung", "Air terjun Gunung Cung"),

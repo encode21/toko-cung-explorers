@@ -1,3 +1,11 @@
+import {
+  inSeribu,
+  lagoonDistance,
+  POOL_Y,
+  SERIBU_SEA,
+  seribuFloorY,
+  shoreDistance,
+} from "../seribu/model.ts";
 import { inMandalika, offshore, SEA_Y } from "../mandalika/model.ts";
 import { CITY_LAKE, JAKARTA_LAND, playOutside, WEST_COAST_X } from "../world/expansion-plan.ts";
 import {
@@ -106,6 +114,7 @@ export function setGangCoast(coast: typeof gangCoast) {
 }
 /** Distance to breaking waves on either side of the waterline, including altitude. */
 export function surfDistance(x: number, y: number, z: number) {
+  if (inSeribu(x, z)) return Math.hypot(shoreDistance(x, z), y - SERIBU_SEA);
   if (inMandalika(x, z)) return Math.hypot(offshore(x, z), y - SEA_Y);
   if (gangCoast) {
     const { origin, end } = gangCoast;
@@ -127,6 +136,11 @@ export function surfDistance(x: number, y: number, z: number) {
   );
 }
 export function waterAt(x: number, z: number): WaterSample | null {
+  if (inSeribu(x, z)) {
+    const floor = seribuFloorY(x, z);
+    const surface = lagoonDistance(x, z) < 0 ? POOL_Y : SERIBU_SEA;
+    return floor < surface ? { surface, floor, depth: surface - floor } : null;
+  }
   if (inMandalika(x, z)) {
     const depth = offshore(x, z) * 0.21;
     return depth > 0 ? { surface: SEA_Y, floor: SEA_Y - depth, depth } : null;

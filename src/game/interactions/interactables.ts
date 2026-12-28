@@ -1,3 +1,4 @@
+import { SERIBU_SEATS } from "../seribu/seats.ts";
 import { KIOSK } from "./kiosk";
 import { NPC_CONFIG } from "@/game/npc/population";
 import { WORLD_POINTS } from "@/game/world/building/plan";
@@ -41,7 +42,10 @@ export const PEDESTRIAN_ROUTE: Vec3[] = [
 ];
 
 export const INTERACTABLES: Interactable[] = [
-  ...[...MOUNTAIN_SEATS, ...BROMO_SEATS].map((seat) => ({ ...seat, kind: "bench" as const })),
+  ...[...MOUNTAIN_SEATS, ...BROMO_SEATS, ...SERIBU_SEATS].map((seat) => ({
+    ...seat,
+    kind: "bench" as const,
+  })),
   { ...KIOSK, kind: "kiosk" },
   ...WORLD_POINTS.map((point) => ({ ...point, kind: "world" as const })),
   ...SHELVES.map<Interactable>((s) => ({

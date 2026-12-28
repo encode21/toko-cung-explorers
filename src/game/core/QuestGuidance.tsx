@@ -197,7 +197,9 @@ export function QuestGuidance() {
       (waypoint === "venue-fishing" &&
         target.position[0] === FISHING_SPOT[0] &&
         target.position[2] === FISHING_SPOT[2]);
-    const yacht = waypoint === "venue-yacht" && target.position[0] === YACHT_DOCKS.city.boarding[0];
+    const boat =
+      waypoint === "venue-speedboat" ||
+      (waypoint === "venue-yacht" && target.position[0] === YACHT_DOCKS.city.boarding[0]);
     let position = target.position;
     if (resolved)
       position =
@@ -207,7 +209,7 @@ export function QuestGuidance() {
     else if (waypoint === "venue-beach") position = beachApproach(playerPos);
     else if (
       fishing ||
-      (yacht && (playerPos[0] > -550 || playerPos[2] < -54 || playerPos[2] > -40))
+      (boat && (playerPos[0] > -550 || playerPos[2] < -54 || playerPos[2] > -40))
     ) {
       position = fishingApproach(playerPos);
       if (waypoint === "venue-nelayan" && position === FISHING_SPOT) position = target.position;
@@ -241,9 +243,9 @@ export function QuestGuidance() {
     // Aim from the rendered indicator, not a stale simulation snapshot.
     const route = canRoute
       ? driveGuide(
-          fishing || yacht ? FISHING_ENTRANCE : position,
+          fishing || boat ? FISHING_ENTRANCE : position,
           clock.elapsedTime,
-          fishing || yacht ? FISHING_DROPOFF_RADIUS : delivery?.handover ? HANDOVER_RADIUS : 0,
+          fishing || boat ? FISHING_DROPOFF_RADIUS : delivery?.handover ? HANDOVER_RADIUS : 0,
           target.objective || target.activityId || target.townEvent ? null : waypoint,
         )
       : null;
@@ -316,7 +318,7 @@ export function QuestGuidance() {
     }
     initialized.current = true;
 
-    const goal = fishing || yacht ? target.position : position;
+    const goal = fishing || boat ? target.position : position;
     halo.current.position.set(goal[0], guidanceGroundY(goal[1]), goal[2]);
     // Continuous sine pulse has no expanding-ring reset/pop.
     const breath = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * 1.8);

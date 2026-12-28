@@ -1,3 +1,4 @@
+import { inSeribu, SERIBU_DOCK } from "../seribu/model";
 import { useBromoTrip } from "@/game/bromo/trip";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
 import { AIRPORT_ENTRY, inAirport } from "@/game/airport/model";
@@ -87,6 +88,10 @@ export async function returnToSpawn(bromoCheckpoint?: Vec3) {
     useHud.setState({ principalPanel: null });
     useGame.setState({ sitting: false, sittingBenchId: null, overlay: "none", nearby: null });
     const position = useGame.getState().playerPos;
+    if (inSeribu(position[0], position[2])) {
+      useGame.getState().requestTeleport([...SERIBU_DOCK.spawn]);
+      return;
+    }
     if (inMandalika(position[0], position[2])) {
       useGame.getState().requestTeleport([...MANDALIKA_DOCK.spawn]);
       return;

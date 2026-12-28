@@ -1,3 +1,4 @@
+import { inSeribu } from "@/game/seribu/model";
 import { inMandalika } from "../mandalika/model";
 import { inAirport } from "../airport/model";
 import { inBromo } from "../bromo/model";
@@ -59,6 +60,7 @@ function currentPlace(): TravelPlace {
   if (isShowroomRoom(pos[0], pos[2]))
     return place("showroom", "showroom", `Masuk ${SHOWROOM_NAME}`);
   if (isNiagaRoom(pos[0], pos[2])) return place("niaga", "showroom", `Masuk ${NIAGA_NAME}`);
+  if (inSeribu(pos[0], pos[2])) return place("seribu", "seribu", "Menuju Kepulauan Seribu");
   if (inMandalika(pos[0], pos[2]))
     return place("mandalika", "mandalika", "Menuju Sirkuit Mandalika");
   if (inAirport(pos[0], pos[2]))
@@ -180,6 +182,7 @@ export function useSceneTravel() {
             directTeleport = true;
           reconcile();
         } else if (
+          inSeribu(next[0], next[2]) !== inSeribu(before[0], before[2]) ||
           inMandalika(next[0], next[2]) !== inMandalika(before[0], before[2]) ||
           inBromo(next[0], next[2]) !== inBromo(before[0], before[2]) ||
           inAirport(next[0], next[2]) !== inAirport(before[0], before[2]) ||

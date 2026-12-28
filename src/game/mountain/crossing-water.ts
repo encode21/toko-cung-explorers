@@ -46,6 +46,7 @@ export const crossingWater =
   `
   uniform vec3 craft;
   uniform bool sailing;
+  uniform float wakeScale;
   void main() {
     vec3 ray = normalize(point - cameraPosition);
     vec2 p = point.xz;
@@ -58,7 +59,7 @@ export const crossingWater =
     float depth = noise2d(p*.017) + .16*swell + .27*ripple;
     vec3 sea = mix(vec3(.022,.255,.405),vec3(.045,.67,.71),depth);
     sea = mix(sea,vec3(.76,.855,.88),pow(1.-max(0.,dot(-ray,normal)),4.)*.62);
-    vec2 local = p - craft.xz;
+    vec2 local = (p - craft.xz) / wakeScale;
     sea *= 1. - .58 * exp(-length(local / (sailing ? vec2(2.7,9.) : vec2(6.,5.))));
     sea += vec3(1.,.78,.46)*(.48*pow(glint,32.) + 1.35*pow(glint,350.));
     if (sailing) {

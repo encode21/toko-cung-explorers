@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { useFishing, type Action, type Pull } from "./state";
 import { takeEnergy } from "@/game/energy/store";
 import { worldRequest } from "@/services/world/client";
 import { useProfile } from "@/identity/profile-store";
@@ -6,42 +6,12 @@ import { useChannels, connectionId } from "@/net/channel-store";
 import { useGame } from "@/state/game-store";
 import { syncMobilityPosition } from "@/game/mobility/store";
 import { createId } from "@/lib/id";
-import { atFishingSpot, fishingPhase, type FishingSnapshot, type FishTrophy } from "./model";
+import { atFishingSpot, fishingPhase, type FishingSnapshot } from "./model";
 import { castMs, clamp01, escapeProgress } from "./float";
 import { timingZone } from "../timing-ring";
 
-type Action = "cast" | "reel";
-type Pull = { step: number; pulledAt: number };
-interface FishingState {
-  open: boolean;
-  browsing: boolean;
-  busy: boolean;
-  error: string | null;
-  rodId: string;
-  data: FishingSnapshot | null;
-  clockOffset: number;
-  castStarted: number | null;
-  revealStarted: number | null;
-  pending: { action: Action; castId: string; pull: Pull | undefined } | null;
-  trophy: FishTrophy | null;
-  trophyId: string | null;
-  miss: string | null;
-}
-export const useFishing = create<FishingState>(() => ({
-  open: false,
-  browsing: false,
-  busy: false,
-  error: null,
-  rodId: "bamboo",
-  data: null,
-  clockOffset: 0,
-  castStarted: null,
-  revealStarted: null,
-  pending: null,
-  trophy: null,
-  trophyId: null,
-  miss: null,
-}));
+export { useFishing } from "./state";
+
 let generation = 0;
 export const fishingNow = () => performance.now() + useFishing.getState().clockOffset;
 // The tackle, touch controls and keyboard share the same landing time.

@@ -14,6 +14,10 @@ import {
   Scene,
   Vector3,
 } from "three";
+import { Speedboat } from "../seribu/Speedboat";
+import { useProfile } from "@/identity/profile-store";
+import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
+import { CrowdAvatar } from "../npc/CrowdAvatar";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { CROSSING_MS, useMountain, type MountainFlight } from "./store";
 import { crossingSky, crossingVertex, crossingWater } from "./crossing-water";
@@ -65,7 +69,13 @@ function Coast({ trip }: { trip: MountainFlight }) {
   return (
     <>
       {islands.map(([x, z, w, h, d], i) => (
-        <mesh key={i} geometry={hills} position={[x, 0, z]} scale={[w, h, d]} rotation-y={i * 2.3}>
+        <mesh
+          key={i}
+          geometry={hills}
+          position={[x, 0, z]}
+          scale={[w, trip.to === "seribu" ? h * 0.17 : h, d]}
+          rotation-y={i * 2.3}
+        >
           <meshStandardMaterial vertexColors flatShading />
         </mesh>
       ))}
@@ -114,25 +124,47 @@ function DeparturePad({ startedAt }: { startedAt: number }) {
   );
 }
 
+function SpeedboatCrew() {
+  const profile = useProfile((s) => s.profile);
+  const draft = useProfile((s) => s.appearanceDraft);
+  return (
+    <>
+      <group position={[-0.46, 0.83, -0.35]}>
+        <CrowdAvatar avatarId="npc-satpam" animation="RideDrive" speed={0} />
+      </group>
+      <group position={[0.46, 0.78, -0.35]}>
+        <BaseAvatarV2
+          playerAvatar
+          avatar={draft ?? profile?.avatar}
+          character={profile?.equippedCharacter}
+          animation="Sit"
+          speed={0}
+        />
+      </group>
+    </>
+  );
+}
+
 /** Render only the crossing in the existing canvas. The walking camera and physics stay at the pier. */
-function Shot({ trip }: { trip: MountainFlight }) {
-  const sailing = trip.mode === "yacht";
-  const model = useGLTF(sailing ? "/assets/world/yacht.glb" : "/assets/world/ec135.glb");
+function Shot({ trip, model }: { trip: MountainFlight; model?: Group }) {
+  const sailing = trip.mode !== "helicopter";
+  const fast = trip.mode === "speedboat";
   const { scene, camera, body, rotor, tail, uniforms } = useMemo(() => {
-    const body = model.scene.clone();
+    const body = model?.clone();
     return {
       scene: new Scene(),
       camera: new PerspectiveCamera(40, 1, 0.2, 1800),
       body,
-      rotor: body.getObjectByName("MainRotor"),
-      tail: body.getObjectByName("Fenestron"),
+      rotor: body?.getObjectByName("MainRotor"),
+      tail: body?.getObjectByName("Fenestron"),
       uniforms: {
         craft: { value: new Vector3() },
         seconds: { value: 0 },
         sailing: { value: sailing },
+        wakeScale: { value: fast ? 0.6 : 1 },
       },
     };
-  }, [model.scene, sailing]);
+  }, [model, sailing, fast]);
   const craft = useRef<Group>(null);
   useFrame(({ gl, size, scene: world }) => {
     const vehicle = craft.current;
@@ -143,8 +175,13 @@ function Shot({ trip }: { trip: MountainFlight }) {
     const lift = smoothstep(u, 0, 0.36);
     const turn = smoothstep(u, 0.43, 0.96);
     if (sailing) {
-      vehicle.position.set(0, 0.092 * Math.sin(t * 2.3), 60 * u + 39 * u * u);
-      vehicle.rotation.set(-0.026 + 0.016 * Math.sin(t * 2.3 + 0.8), 0, 0.025 * Math.sin(t * 1.6));
+      const wave = fast ? t * 3.9 : t * 2.3;
+      vehicle.position.set(0, 0.092 * Math.sin(wave), (fast ? 1.46 : 1) * (60 * u + 39 * u * u));
+      vehicle.rotation.set(
+        (fast ? -0.072 : -0.026) + 0.016 * Math.sin(wave + 0.8),
+        0,
+        0.025 * Math.sin(t * 1.6),
+      );
     } else {
       vehicle.position.set(17 * turn, 2.03 + lift * 9 + u * u * 26, 172 * u * u);
       vehicle.rotation.set(
@@ -158,13 +195,17 @@ function Shot({ trip }: { trip: MountainFlight }) {
     const { x, y, z } = vehicle.position;
     uniforms.craft.value.copy(vehicle.position);
     const angle = (sailing ? 0.63 : 0.42) + 2.16 * sweep;
-    const radius = sailing ? 17 + 4 * sweep + 8 * turn : 10.5 + 6 * sweep;
-    const rise = sailing ? 3.65 + 5.4 * turn : 1.95 + 5.7 * turn;
+    const radius = fast
+      ? 9 + 3 * sweep + 5 * turn
+      : sailing
+        ? 17 + 4 * sweep + 8 * turn
+        : 10.5 + 6 * sweep;
+    const rise = fast ? 2.45 + 4.2 * turn : sailing ? 3.65 + 5.4 * turn : 1.95 + 5.7 * turn;
     camera.aspect = size.width / size.height;
     camera.fov = 40 * Math.max(1, 1.65 / camera.aspect);
     camera.updateProjectionMatrix();
     camera.position.set(x + Math.sin(angle) * radius, y + rise, z + Math.cos(angle) * radius);
-    camera.lookAt(x, y + (sailing ? 1.85 : 1.48), z + (sailing ? 0.3 : -0.7));
+    camera.lookAt(x, y + (fast ? 1.1 : sailing ? 1.85 : 1.48), z + (sailing ? 0.3 : -0.7));
     scene.environment = world.environment;
     gl.render(scene, camera);
   }, 1);
@@ -194,23 +235,42 @@ function Shot({ trip }: { trip: MountainFlight }) {
       <Coast trip={trip} />
       {!sailing && <DeparturePad startedAt={trip.startedAt} />}
       <group ref={craft}>
-        <primitive
-          object={body}
-          scale={sailing ? 0.46 : 1}
-          position={sailing ? [0, 5.25, 0.57] : [0, 0, 0]}
-          dispose={null}
-        />
+        {body ? (
+          <primitive
+            object={body}
+            scale={sailing ? 0.46 : 1}
+            position={sailing ? [0, 5.25, 0.57] : [0, 0, 0]}
+            dispose={null}
+          />
+        ) : (
+          fast && (
+            <>
+              <Speedboat accent={trip.berth.accent} />
+              <OptionalAsset>
+                <SpeedboatCrew />
+              </OptionalAsset>
+            </>
+          )
+        )}
       </group>
     </>,
     scene,
+    { camera },
   );
+}
+
+function ModelShot({ trip }: { trip: MountainFlight }) {
+  const { scene } = useGLTF(
+    trip.mode === "yacht" ? "/assets/world/yacht.glb" : "/assets/world/ec135.glb",
+  );
+  return <Shot trip={trip} model={scene} />;
 }
 
 export function TravelFilm() {
   const trip = useMountain((s) => s.flight);
   return trip && !trip.pilot && !trip.arriving ? (
     <OptionalAsset>
-      <Shot trip={trip} />
+      {trip.mode === "speedboat" ? <Shot trip={trip} /> : <ModelShot trip={trip} />}
     </OptionalAsset>
   ) : null;
 }

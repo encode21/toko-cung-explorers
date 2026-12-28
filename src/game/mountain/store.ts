@@ -33,19 +33,26 @@ import {
   type WorldLocation,
   type YachtPort,
 } from "./model";
+import {
+  SPEEDBOAT_BERTHS,
+  SPEEDBOAT_DOCKS,
+  type SpeedboatBerth,
+  type SpeedboatPort,
+} from "../seribu/speedboat-docks";
 import { playMountainCue } from "./audio";
 
 export const CROSSING_MS = 7600;
-export interface MountainFlight {
-  from: YachtPort;
-  to: YachtPort;
-  mode: "yacht" | "helicopter";
+type Crossing =
+  | { mode: "helicopter"; from: WorldLocation; to: WorldLocation }
+  | { mode: "yacht"; from: YachtPort; to: YachtPort }
+  | { mode: "speedboat"; from: SpeedboatPort; to: SpeedboatPort; berth: SpeedboatBerth };
+export type MountainFlight = Crossing & {
   landing?: BromoLanding;
   arriving?: boolean;
   pilot?: Pilot;
   startedAt: number;
   room: string | null;
-}
+};
 interface MountainState extends MountainProgress {
   pulseAt: number;
   summitOpen: boolean;
@@ -75,9 +82,15 @@ export function nearHelicopter(location: WorldLocation) {
 export function nearYacht(location: YachtPort) {
   return nearBoarding(YACHT_DOCKS[location].boarding);
 }
-function nearBoarding(b: readonly [number, number, number]) {
+function speedboatBerth(location: SpeedboatPort) {
+  return SPEEDBOAT_BERTHS[location].find(({ boarding, radius }) => nearBoarding(boarding, radius));
+}
+export function nearSpeedboat(location: SpeedboatPort) {
+  return !!speedboatBerth(location);
+}
+function nearBoarding(b: readonly [number, number, number], radius = 3.5) {
   const p = useGame.getState().playerPos;
-  return Math.hypot(p[0] - b[0], p[2] - b[2]) <= 3.5 && Math.abs(p[1] - 0.83 - b[1]) <= 1.5;
+  return Math.hypot(p[0] - b[0], p[2] - b[2]) <= radius && Math.abs(p[1] - 0.83 - b[1]) <= 1.5;
 }
 // atArrival: the player was locked in flight, so a background mobility request (e.g. auto vehicle-spawn) is not an activity.
 function activityBlock(atArrival = false) {
@@ -327,7 +340,7 @@ export async function bookFlight(action: "shuttle" | "rent" | "bromo") {
     )
       return;
     if (action === "shuttle") {
-      depart(from, "helicopter");
+      depart({ from, mode: "helicopter", to: from === "city" ? "mountain" : "city" });
       return;
     }
     const { cash, savings } = receipt.kas;
@@ -344,7 +357,7 @@ export async function bookFlight(action: "shuttle" | "rent" | "bromo") {
         : {},
     );
     if (action === "bromo") {
-      depart(from, "helicopter", "mountain", receipt.landing);
+      depart({ from, mode: "helicopter", to: "mountain" }, receipt.landing);
       return;
     }
     useMobility.setState({ helicopter: lease, vertical: 0 });
@@ -378,12 +391,20 @@ function resetControls() {
   useMountain.setState({ summitBoardEquipped: false });
 }
 
+export function boardSpeedboat(from: SpeedboatPort) {
+  const berth = speedboatBerth(from);
+  if (!available() || useMountain.getState().flight || !berth) return;
+  const reason = activityBlock();
+  if (reason) return useGame.getState().setToast(reason);
+  depart({ from, berth, mode: "speedboat", to: from === "city" ? "seribu" : "city" });
+}
+
 export function boardYacht(from: YachtPort) {
   if (!available() || useMountain.getState().flight || !nearYacht(from)) return;
   const reason = activityBlock();
   if (reason) return useGame.getState().setToast(reason);
   if (from === "city") useMountain.setState({ yachtPicker: true });
-  else depart(from, "yacht");
+  else depart({ from, mode: "yacht", to: "city" });
 }
 
 export function chooseYacht(to: Exclude<YachtPort, "city">) {
@@ -393,20 +414,13 @@ export function chooseYacht(to: Exclude<YachtPort, "city">) {
   if (reason) return useGame.getState().setToast(reason);
   if (!nearYacht("city") || useGame.getState().pendingTeleport || useMountain.getState().flight)
     return;
-  depart("city", "yacht", to);
+  depart({ from: "city", mode: "yacht", to });
 }
 
-function depart(
-  from: YachtPort,
-  mode: MountainFlight["mode"],
-  to: YachtPort = from === "city" ? "mountain" : "city",
-  landing?: BromoLanding,
-) {
+function depart(route: Crossing, landing?: BromoLanding) {
   resetControls();
   const trip: MountainFlight = {
-    from,
-    to,
-    mode,
+    ...route,
     ...(landing && { landing }),
     startedAt: Date.now(),
     room: useChannels.getState().lease?.channel ?? null,
@@ -418,7 +432,6 @@ function depart(
 export function finishCrossing(flight: MountainFlight) {
   if (useMountain.getState().flight !== flight || flight.pilot || flight.arriving) return;
   const game = useGame.getState();
-  const yacht = flight.mode === "yacht";
   // A paid charter already has a saved landing. Skipping must not repeat the booking.
   if (flight.landing) {
     const arriving = { ...flight, arriving: true };
@@ -433,12 +446,16 @@ export function finishCrossing(flight: MountainFlight) {
       });
     return;
   }
+  const atDeparture =
+    flight.mode === "speedboat"
+      ? speedboatBerth(flight.from) === flight.berth
+      : flight.mode === "yacht"
+        ? nearYacht(flight.from)
+        : nearHelicopter(flight.from);
   if (
     !useChannels.getState().playing ||
     (useChannels.getState().lease?.channel ?? null) !== flight.room ||
-    !(yacht
-      ? nearYacht(flight.from)
-      : flight.from !== "mandalika" && nearHelicopter(flight.from)) ||
+    !atDeparture ||
     activityBlock(true) ||
     game.pendingTeleport
   ) {
@@ -455,18 +472,24 @@ export function finishCrossing(flight: MountainFlight) {
   });
   if (flight.to !== "city" || game.waypoint !== SHOWROOM_WAYPOINT) game.setWaypoint(null);
   const destination =
-    yacht || flight.to === "mandalika" ? YACHT_DOCKS[flight.to] : helicopterPad(flight.to);
+    flight.mode === "speedboat"
+      ? SPEEDBOAT_DOCKS[flight.to]
+      : flight.mode === "yacht"
+        ? YACHT_DOCKS[flight.to]
+        : helicopterPad(flight.to);
   game.requestTeleport([...destination.spawn]);
   game.setToast(
-    flight.to === "mandalika"
-      ? "Selamat datang di Mandalika! Panggil kendaraan lewat Garasi setelah turun dari dermaga."
-      : flight.to === "mountain"
-        ? yacht
-          ? "Tiba di pantai Gunung Cung. Mulai pendakian di basecamp."
-          : "Tiba di helipad Gunung Cung."
-        : yacht
-          ? "Tiba di Dermaga Cung."
-          : "Tiba di Helipad Kota.",
+    flight.to === "seribu"
+      ? "Selamat datang di Kepulauan Seribu! Naik speedboat di dermaga ini untuk pulang."
+      : flight.to === "mandalika"
+        ? "Selamat datang di Mandalika! Panggil kendaraan lewat Garasi setelah turun dari dermaga."
+        : flight.to === "mountain"
+          ? flight.mode === "yacht"
+            ? "Tiba di pantai Gunung Cung. Mulai pendakian di basecamp."
+            : "Tiba di helipad Gunung Cung."
+          : flight.mode !== "helicopter"
+            ? "Tiba di Dermaga Cung."
+            : "Tiba di Helipad Kota.",
   );
 }
 

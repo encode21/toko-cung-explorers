@@ -90,7 +90,7 @@ export function SceneEnvironment({
     const rain = exterior ? currentWeather().rain : 0;
     const minutes = useSceneTime.getState().minutes;
     updateSceneLighting(minutes, rain);
-    if (area === "mandalika" && minutes > 900) {
+    if ((area === "mandalika" || area === "seribu") && minutes > 900) {
       const dusk = Math.max(0, 1 - Math.abs(light.direction.y - 0.1) * 4) * light.sunVisibility;
       light.horizon.lerp(coastSunset, 0.31 * dusk);
       light.cloud.lerp(coastSunset, 0.21 * dusk);

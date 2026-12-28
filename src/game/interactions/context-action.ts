@@ -37,6 +37,8 @@ import { openKiosk, openShelf, punchThief, thiefInReach, useWarung } from "@/gam
 import {
   boardHelicopter,
   boardYacht,
+  boardSpeedboat,
+  nearSpeedboat,
   nearYacht,
   nearHelicopter,
   helicopterBlockReason,
@@ -683,6 +685,19 @@ export function contextActions(): ContextAction[] {
       const stop = BOAT_STOPS.find((point) => near(point, 2.35));
       if (stop)
         add("boat:board", "Pilih kapal", "Nelayan", stop, 2, false, () => h.setSheet("melaut"));
+    }
+    for (const from of ["city", "seribu"] as const) {
+      if (!nearSpeedboat(from)) continue;
+      actions.push({
+        id: "speedboat:" + from,
+        label: "Naik Speedboat",
+        title: from === "city" ? "Kepulauan Seribu · Gratis" : "Dermaga Cung · Gratis",
+        priority: 1,
+        distance: 0,
+        busy: false,
+        error: helicopterBlockReason() ?? undefined,
+        execute: () => boardSpeedboat(from),
+      });
     }
     for (const from of ["city", "mountain", "mandalika"] as const) {
       if (nearYacht(from)) {

@@ -1,3 +1,5 @@
+import { inSeribu, SX } from "@/game/seribu/model";
+import { drawSeribu } from "./seribu-layout";
 import { inMandalika, MX, MZ, PIER_X } from "@/game/mandalika/model";
 import { access, circuit, coastline } from "@/game/mandalika/track";
 import { useBromoTrip } from "@/game/bromo/trip";
@@ -308,9 +310,18 @@ function CityMinimap({
       };
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const bromo = inBromo(cx, cz);
+      const seribu = inSeribu(cx, cz);
       const mandalika = inMandalika(cx, cz);
       const airport = inAirport(cx, cz);
-      if (airport) {
+      if (seribu) {
+        ctx.fillStyle = "#89dcd4";
+        ctx.fillRect(0, 0, size, height);
+        ctx.save();
+        ctx.translate(X(SX), Y(0));
+        ctx.scale(k, k);
+        drawSeribu(ctx);
+        ctx.restore();
+      } else if (airport) {
         ctx.save();
         ctx.translate(X(0), Y(0));
         ctx.scale(k, k);
@@ -589,7 +600,15 @@ function CityMinimap({
           ctx.fillRect(X(p.c[0]) - 3 * k, Y(p.c[1]) - 3 * k, 6 * k, 6 * k);
         }
       }
-      if (!airport && !mandalika && !bromo && !venue && !mountain && (navigation || terrainOnly))
+      if (
+        !airport &&
+        !seribu &&
+        !mandalika &&
+        !bromo &&
+        !venue &&
+        !mountain &&
+        (navigation || terrainOnly)
+      )
         drawRoute(ctx, X, Y);
       const patrol = (navigation || terrainOnly) && pursuingCar();
       if (patrol && !venue && !mountain) {

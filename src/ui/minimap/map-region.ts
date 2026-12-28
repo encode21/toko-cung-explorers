@@ -1,3 +1,4 @@
+import { inSeribu } from "@/game/seribu/model";
 import { inAirport } from "@/game/airport/model";
 import { inBromo } from "@/game/bromo/model";
 import { inMandalika } from "@/game/mandalika/model";
@@ -6,6 +7,7 @@ import { playOutside } from "@/game/world/expansion-plan";
 import type { RemoteState } from "@/net/net-store";
 
 export function regionAt(x: number, z: number) {
+  if (inSeribu(x, z)) return "seribu";
   if (inAirport(x, z)) return "bandara";
   if (inMandalika(x, z)) return "mandalika";
   if (inBromo(x, z)) return "bromo";

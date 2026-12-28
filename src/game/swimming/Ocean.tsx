@@ -16,15 +16,25 @@ export function Ocean({
   body,
   shore,
   depthMap,
+  lagoon = false,
 }: {
   name: string;
   position: [number, number, number];
   body: WaterBody;
   shore?: [number, number, number, number];
+  lagoon?: boolean;
   depthMap?: DataTexture;
 }) {
   const { scene, animations } = useGLTF("/assets/world/plane_water_low.glb");
-  const horizon = depthMap ? 4400 : shore ? 450 : "mountain" in body ? 500 : OCEAN_VISUAL_EXTENT;
+  const horizon = lagoon
+    ? 650
+    : depthMap
+      ? 4400
+      : shore
+        ? 450
+        : "mountain" in body
+          ? 500
+          : OCEAN_VISUAL_EXTENT;
   const surface = useMemo(() => {
     const mesh = (scene.getObjectByName("water") as Mesh).clone();
     const source = mesh.material as MeshStandardMaterial;
@@ -51,6 +61,7 @@ export function Ocean({
             body={body}
             shore={shore}
             depthMap={depthMap}
+            lagoon={lagoon}
             source={surface.source}
             horizon={horizon}
           />

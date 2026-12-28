@@ -181,6 +181,7 @@ function LocationReady({ sceneKey, vehicles }: { sceneKey: string; vehicles: boo
 }
 
 const AirportScene = lazy(() => import("../airport/AirportScene"));
+const SeribuScene = lazy(() => import("../seribu/SeribuScene"));
 const MandalikaScene = lazy(() => import("../mandalika/MandalikaScene"));
 const BromoScene = lazy(async () => {
   const [scene] = await Promise.all([import("../bromo/BromoScene"), loadBromo()]);
@@ -191,6 +192,7 @@ export function GameCanvas() {
   const place = useSceneTravel();
   useEffect(() => () => useChannels.setState({ sceneReady: false }), []);
   const mountain = place?.art === "gunung";
+  const seribu = place?.art === "seribu";
   const mandalika = place?.art === "mandalika";
   const bromo = place?.art === "bromo";
   const airport = place?.art === "bandara";
@@ -217,6 +219,7 @@ export function GameCanvas() {
     (city && !museum) ||
     mountain ||
     bromo ||
+    seribu ||
     mandalika ||
     airport ||
     gang ||
@@ -228,11 +231,13 @@ export function GameCanvas() {
   // Removing the environment or the sun shadow recompiles the whole fleet mid-drive.
   const stableLighting = useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && runtime;
   const highView = useGame((s) => s.playerPos[1] > 110);
-  const view = mandalika
-    ? MANDALIKA_VIEW
-    : bromo
-      ? { far: 28500, fogNear: 1000, fogFar: 21200 }
-      : outdoorViewDistance(airport || mountain || (city && highView), low);
+  const view = seribu
+    ? { far: 700, fogNear: 150, fogFar: 420 }
+    : mandalika
+      ? MANDALIKA_VIEW
+      : bromo
+        ? { far: 28500, fogNear: 1000, fogFar: 21200 }
+        : outdoorViewDistance(airport || mountain || (city && highView), low);
   const dungeon = place?.art === "misi";
 
   return (
@@ -317,6 +322,8 @@ export function GameCanvas() {
                         <BromoScene />
                         <PlayerVehicles bromo />
                       </>
+                    ) : seribu ? (
+                      <SeribuScene />
                     ) : site ? (
                       <VenueScene site={site} />
                     ) : dungeon ? (
@@ -388,7 +395,7 @@ export function GameCanvas() {
                     )}
                     {city && runtime && <VenueFronts />}
                     {city && runtime && <ServiceBays />}
-                    {runtime && !site && !bromo && !mandalika && !airport && (
+                    {runtime && !site && !bromo && !seribu && !mandalika && !airport && (
                       <StoreInteriorVisibility outside name="EntryMarkers">
                         <WorldEntryMarkers
                           area={

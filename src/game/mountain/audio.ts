@@ -1,3 +1,4 @@
+import type { MountainFlight } from "./store";
 import { getAudioContext } from "@/game/audio/audio-context";
 import {
   audioAudible,
@@ -59,11 +60,11 @@ export function playMountainCue(cue: MountainCue) {
 }
 
 /** The same envelope fades out on arrival, skip or a room change. */
-export function playCrossing(mode: "yacht" | "helicopter", duration: number) {
+export function playCrossing(mode: MountainFlight["mode"], duration: number) {
   const ctx = getAudioContext();
   if (!ctx || !worldAudioAudible() || useAudioSettings.getState().vehicle <= 0) return;
   const t = ctx.currentTime;
-  const sailing = mode === "yacht";
+  const sailing = mode !== "helicopter";
   const rotor = sailing ? null : transportSample("helicopter");
   const source = ctx.createBufferSource();
   source.buffer = rotor ?? sharedNoise(ctx);
@@ -82,8 +83,11 @@ export function playCrossing(mode: "yacht" | "helicopter", duration: number) {
   const motor = rotor ? null : ctx.createOscillator();
   if (motor) {
     motor.type = "triangle";
-    motor.frequency.setValueAtTime(sailing ? 52 : 14, t);
-    motor.frequency.linearRampToValueAtTime(sailing ? 90 : 22, t + 2.5);
+    motor.frequency.setValueAtTime(mode === "speedboat" ? 74 : sailing ? 52 : 14, t);
+    motor.frequency.linearRampToValueAtTime(
+      mode === "speedboat" ? 148 : sailing ? 90 : 22,
+      t + 2.5,
+    );
     const level = ctx.createGain();
     level.gain.value = sailing ? 0.22 : 0.08;
     motor.connect(level);

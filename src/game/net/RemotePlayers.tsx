@@ -1,3 +1,4 @@
+import { inSeribu } from "@/game/seribu/model";
 import { busNow } from "@/game/world/bus-service";
 import { localLrtRider } from "@/game/world/lrt-ride";
 import { lrtRiderPose, parseLrtRider } from "@/game/world/lrt-riders";
@@ -373,6 +374,7 @@ export function RemotePlayers() {
         sameGang(localGangId(), s.gangId) &&
         isShowroomRoom(s.x, s.z) === isShowroomRoom(localPosition[0], localPosition[2]) &&
         isNiagaRoom(s.x, s.z) === isNiagaRoom(localPosition[0], localPosition[2]) &&
+        inSeribu(s.x, s.z) === inSeribu(localPosition[0], localPosition[2]) &&
         inMandalika(s.x, s.z) === inMandalika(localPosition[0], localPosition[2]) &&
         isMountainPosition(s.x, s.z) === isMountainPosition(localPosition[0], localPosition[2]) &&
         s.y < -5 === (useClub.getState().inside && !useClub.getState().outdoor) &&

@@ -1,3 +1,4 @@
+import { inSeribu } from "@/game/seribu/model";
 import { inAirport } from "@/game/airport/model";
 import { inMandalika } from "@/game/mandalika/model";
 import { useBromoTrip } from "@/game/bromo/trip";
@@ -12,6 +13,7 @@ import { HudMenuArtwork } from "./HudMenuArtwork";
 
 /** Always reachable in the world, including when stuck in geometry or being carried. */
 export function SpawnButton() {
+  const seribu = useGame((s) => inSeribu(s.playerPos[0], s.playerPos[2]));
   const mandalika = useGame((s) => inMandalika(s.playerPos[0], s.playerPos[2]));
   const airport = useGame((s) => inAirport(s.playerPos[0], s.playerPos[2]));
   const bromo = useGame((s) => inBromo(s.playerPos[0], s.playerPos[2]));
@@ -29,30 +31,34 @@ export function SpawnButton() {
       data-hud-control
       data-spawn-button
       aria-label={
-        mandalika
-          ? "Kembali ke Dermaga Mandalika"
-          : airport
-            ? "Kembali ke pintu bandara"
-            : bromo
-              ? "Pilih checkpoint Bromo"
-              : mountain
-                ? "Kembali ke pos pendakian terakhir"
-                : kampung
-                  ? "Kembali ke kota"
-                  : "Kembali ke spawn"
+        seribu
+          ? "Kembali ke Dermaga Kepulauan Seribu"
+          : mandalika
+            ? "Kembali ke Dermaga Mandalika"
+            : airport
+              ? "Kembali ke pintu bandara"
+              : bromo
+                ? "Pilih checkpoint Bromo"
+                : mountain
+                  ? "Kembali ke pos pendakian terakhir"
+                  : kampung
+                    ? "Kembali ke kota"
+                    : "Kembali ke spawn"
       }
       title={
-        mandalika
-          ? "Kembali ke Dermaga Mandalika"
-          : airport
-            ? "Kembali ke pintu bandara"
-            : bromo
-              ? "Pilih checkpoint Bromo"
-              : mountain
-                ? "Tersangkut? Kembali ke checkpoint atau basecamp"
-                : kampung
-                  ? "Kembali ke kota"
-                  : "Tersangkut? Kembali ke titik spawn"
+        seribu
+          ? "Kembali ke Dermaga Kepulauan Seribu"
+          : mandalika
+            ? "Kembali ke Dermaga Mandalika"
+            : airport
+              ? "Kembali ke pintu bandara"
+              : bromo
+                ? "Pilih checkpoint Bromo"
+                : mountain
+                  ? "Tersangkut? Kembali ke checkpoint atau basecamp"
+                  : kampung
+                    ? "Kembali ke kota"
+                    : "Tersangkut? Kembali ke titik spawn"
       }
       disabled={busy || mobilityBusy || teleporting || flight}
       onClick={() =>
@@ -63,7 +69,7 @@ export function SpawnButton() {
       <span className="mmo-side-label">
         {busy || teleporting
           ? "Memindahkan…"
-          : mandalika
+          : mandalika || seribu
             ? "Dermaga"
             : airport
               ? "Pintu"

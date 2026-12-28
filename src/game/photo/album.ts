@@ -1,3 +1,4 @@
+import { inSeribu } from "@/game/seribu/model";
 import { inAirport } from "@/game/airport/model";
 import { inBromo, landmarks } from "@/game/bromo/model";
 import { inMandalika } from "@/game/mandalika/model";
@@ -13,6 +14,7 @@ export function photoPlace(x: number, z: number) {
     const near = landmarks.find(([, a, b]) => Math.hypot(a - x, b - z) < 90);
     return near?.[0] ?? "Bromo";
   }
+  if (inSeribu(x, z)) return "Kepulauan Seribu";
   if (inMandalika(x, z)) return "Mandalika";
   if (inAirport(x, z)) return "Bandara";
   if (isMountainPosition(x, z)) return "Gunung Cung";

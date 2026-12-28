@@ -1,3 +1,4 @@
+import { inSeribu } from "@/game/seribu/model";
 import { useHud } from "@/state/hud-store";
 import { useGame } from "@/state/game-store";
 import { useChannels, connectionId, joinChannel } from "@/net/channel-store";
@@ -37,6 +38,7 @@ function requireWalking() {
     vehicleFor(m.vehicles ?? [], connectionId) ||
     m.flying ||
     m.carries.some((p) => p.carrier === connectionId || p.passenger === connectionId) ||
+    inSeribu(x, z) ||
     inMandalika(x, z) ||
     inBromo(x, z) ||
     inAirport(x, z) ||

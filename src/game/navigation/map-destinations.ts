@@ -1,3 +1,4 @@
+import { SPEEDBOAT_DOCKS } from "@/game/seribu/speedboat-docks";
 import { useCommunity } from "@/game/social/community";
 import { KADES_LOCAL } from "@/game/npc/quest-marker";
 import { prologDestination } from "@/game/prolog/guidance";
@@ -68,6 +69,7 @@ export type WaypointId =
   | `convoy-${number}`
   | "festival-kades"
   | "venue-yacht"
+  | "venue-speedboat"
   | "venue-helicopter"
   | "venue-club"
   | typeof SHOWROOM_WAYPOINT
@@ -172,6 +174,13 @@ export const MAP_DESTINATIONS: MapDestination[] = [
     detail: "Yacht gratis ke Sirkuit Mandalika atau Gunung Cung.",
     icon: "beach",
     position: YACHT_DOCKS.city.boarding,
+  },
+  {
+    id: "venue-speedboat",
+    label: "Speedboat Kepulauan Seribu",
+    detail: "Gratis dari sisi selatan Dermaga Cung. Dekati speedboat untuk menyeberang.",
+    icon: "beach",
+    position: SPEEDBOAT_DOCKS.city.boarding,
   },
   ...BRT_STOPS.map((s): MapDestination => ({
     id: s.id,

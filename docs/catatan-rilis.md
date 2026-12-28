@@ -2,6 +2,20 @@
 
 ## 28 Desember 2026
 
+### Beranda
+
+- Game-Fix: Beranda Toko Cung World kini bisa dibuka kembali tanpa pesan “Halaman gagal dimuat”.
+
+### Kepulauan Seribu
+
+- Game-New: Naik speedboat gratis dari Dermaga Cung untuk berlibur ke Kepulauan Seribu.
+- Game-New: Jelajahi empat vila di atas laut, Suite Senja bertingkat, kolam renang, dan Bar Pantai.
+- Game-New: Kamu bisa memancing di pantai, dermaga, dan Kolam Pancing serta menjual tangkapan di Toko Pancing.
+
+Di Jakarta, buka Peta Dunia → Kep. Seribu, buka panel panah di kiri, lalu ketuk Arah ke speedboat. Dekati speedboat di sisi selatan Dermaga Cung dan ketuk ikon kapal untuk berangkat.
+
+Dekati tepi air sampai ikon kail muncul. Untuk membeli pancing atau menjual ikan, temui penjual di dekat kolam renang. Kalau ingin pulang, ketuk Dermaga lalu naik salah satu speedboat ke Jakarta.
+
 ### Performa tablet
 
 - Game-Fix: Grafis Otomatis di tablet layar besar kini lebih cepat menyesuaikan detail saat gerakan mulai tersendat.
