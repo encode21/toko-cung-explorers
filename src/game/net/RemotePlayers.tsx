@@ -1,3 +1,9 @@
+import type { SkiIndex } from "../seribu/jet-ski-docks";
+import { remoteJetSki } from "../seribu/jet-ski-ride";
+import { JetSkiMount } from "../seribu/JetSkiMount";
+import { onLounger } from "@/game/seribu/sunbeds";
+import { restingInVilla } from "@/game/seribu/beds";
+import { EXPLORER_BED_LIE_Y } from "@/game/home/bed-motion";
 import { inSeribu } from "@/game/seribu/model";
 import { busNow } from "@/game/world/bus-service";
 import { localLrtRider } from "@/game/world/lrt-ride";
@@ -57,7 +63,7 @@ import { isBromoSeat } from "@/game/bromo/places";
 import { isClubSeat } from "@/game/club/venue-layout";
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Horse } from "@/game/bromo/HorseRide";
-import { sitOnHorse } from "@/game/bromo/saddle";
+import { sitOnJetSki, sitOnHorse } from "@/game/avatar/saddle-pose";
 import { alignRemoteHorse } from "@/game/bromo/horse";
 import { inMandalika } from "../mandalika/model";
 import { inBromo } from "@/game/bromo/model";
@@ -153,6 +159,7 @@ function RemoteAvatar({
   const servicing = useMobility((s) => s.vehicles?.some((v) => v.workshopBy === id));
   const aim = useRef<SelfieAim | null>(null);
   const [selfie, setSelfie] = useState(false);
+  const [ski, setSki] = useState<SkiIndex | null>(null);
   const [mounted, setMounted] = useState(false);
   const mount = useRef<THREE.Group>(null);
   const renderedOutfit = useRef<MountainOutfitId | null>(null);
@@ -180,6 +187,8 @@ function RemoteAvatar({
     }
     const lrt = !!parseLrtRider(pose?.seatId);
     if (lrt !== onLrt) setOnLrt(lrt);
+    const nextSki = riding ? null : remoteJetSki(pose);
+    if (nextSki !== ski) setSki(nextSki);
     const horse = pose?.anim === "RideBike" && inBromo(pose.x, pose.z) && !riding;
     if (horse !== mounted) setMounted(horse);
     if (horse && mount.current && ref.current) alignRemoteHorse(mount.current, ref.current);
@@ -219,7 +228,19 @@ function RemoteAvatar({
       >
         {userId && <DungeonParcel playerId={userId} />}
         <group name="CharacterVisual">
-          {mounted ? (
+          {ski !== null ? (
+            <JetSkiMount index={ski}>
+              <BaseAvatarV2
+                playerAvatar
+                remoteGroup={ref}
+                avatar={appearance}
+                character={character}
+                animation="RideBike"
+                sportPose={sitOnJetSki}
+                dancePlayerId={id}
+              />
+            </JetSkiMount>
+          ) : mounted ? (
             <Suspense fallback={null}>
               <group ref={mount}>
                 <Horse>
@@ -268,7 +289,7 @@ function RemoteAvatar({
         <MotionClip id={id} target={ref} speedRef={gait} animRef={poseAnim} />
       </group>
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
-      {!riding && !servicing && (
+      {!riding && !servicing && ski === null && (
         <PersonCollider
           target={ref}
           playerConnection={id}
@@ -479,7 +500,12 @@ export function RemotePlayers() {
       }
       if (activeCarries.some((pair) => pair.passenger === id)) continue;
       const pose = remoteRenderPose(id, s, clock.elapsedTime, delta);
-      g.position.set(pose.x, pose.y - 0.83, pose.z);
+      const restOffset =
+        (restingInVilla(s) || (s.anim === "LieDown" && onLounger(s.x, s.y - 0.83, s.z))) &&
+        !useNet.getState().roster.find((p) => p.id === id)?.character
+          ? EXPLORER_BED_LIE_Y
+          : 0;
+      g.position.set(pose.x, pose.y - 0.83 + restOffset, pose.z);
       g.rotation.y = pose.ry;
     }
 

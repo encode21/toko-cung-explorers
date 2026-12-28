@@ -1,3 +1,4 @@
+import type { SwimPhase } from "@/game/swimming/model";
 import { toggleFlashlightItem, toggleSummitBoardItem, useMountain } from "@/game/mountain/store";
 import { miniParticipant } from "@/game/minigames/store";
 import { boardWithParcels } from "@/game/delivery/cargo";
@@ -40,7 +41,7 @@ const MAP: Record<string, keyof KeyState> = {
   ControlRight: "descend",
 };
 
-export function useKeyboard() {
+export function useKeyboard(swim: { readonly current: SwimPhase }) {
   const keys = useRef<KeyState>({
     forward: false,
     back: false,
@@ -160,7 +161,7 @@ export function useKeyboard() {
           if (!e.repeat) void fishingAction();
           return;
         }
-        if (e.repeat && miniParticipant()) return;
+        if (e.repeat && (miniParticipant() || swim.current !== "dry")) return;
         keys.current.jump = true;
         useControls.getState().queueJump();
         return;
@@ -202,7 +203,7 @@ export function useKeyboard() {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, []);
+  }, [swim]);
 
   return keys;
 }

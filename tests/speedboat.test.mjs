@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { create } from "zustand";
+import R from "@dimforge/rapier3d-compat";
+import { speedboatGeometry } from "../src/game/seribu/speedboat-geometry.ts";
+import { WALK_SPEED, WORLD_GRAVITY, JUMP_SPEED } from "../src/game/player/movement.ts";
 import * as mountain from "../src/game/mountain/model.ts";
 import * as ports from "../src/game/seribu/speedboat-docks.ts";
 import { SERIBU_BOATS, SERIBU_DECKS, SERIBU_SEA, seribuFloorY } from "../src/game/seribu/model.ts";
@@ -144,3 +147,67 @@ test("moving to a different speedboat invalidates a previous departure", () => {
   assert.equal(t.game.getState().pendingTeleport, null);
   assert.equal(t.useMountain.getState().flight, null);
 });
+
+await R.init();
+for (const hz of [30, 40, 60]) {
+  test(
+    "board, walk around the helm, stand on the outboard and jump back to the jetty at " +
+      hz +
+      " Hz",
+    (t) => {
+      const { shell, blocks } = speedboatGeometry();
+      const world = new R.World({ x: 0, y: WORLD_GRAVITY, z: 0 });
+      t.after(() => world.free());
+      world.timestep = 1 / hz;
+      world.createCollider(R.ColliderDesc.trimesh(shell.vertices, shell.indices));
+      for (const { p, args } of blocks)
+        world.createCollider(R.ColliderDesc.cuboid(...args).setTranslation(...p));
+      // Local coordinates of the adjacent island jetty, relative to sea level.
+      const pier = SERIBU_DECKS[0];
+      const pierY = seribu.boarding[1] - SERIBU_SEA;
+      world.createCollider(
+        R.ColliderDesc.cuboid(pier.width / 2, 0.13, pier.depth / 2).setTranslation(
+          pier.x - seribu.x,
+          pierY - 0.13,
+          pier.z - seribu.z,
+        ),
+      );
+      const player = world.createRigidBody(
+        R.RigidBodyDesc.dynamic()
+          .setTranslation(2.7, pierY + 0.83, -2)
+          .lockRotations()
+          .setCanSleep(false)
+          .setCcdEnabled(true),
+      );
+      world.createCollider(R.ColliderDesc.capsule(0.45, 0.38), player);
+      function go(x, z, y, jump = false) {
+        for (let j = 0; j < 2 * hz; j++) {
+          const p = player.translation();
+          const d = Math.hypot(p.x - x, p.z - z);
+          if (d < 0.06 && Math.abs(p.y - y - 0.83) < 0.04 && Math.abs(player.linvel().y) < 0.1)
+            return;
+          const v = Math.min(WALK_SPEED / Math.max(d, 0.001), hz);
+          player.setLinvel(
+            {
+              x: (x - p.x) * v,
+              y: j === 0 && jump ? JUMP_SPEED : player.linvel().y,
+              z: (z - p.z) * v,
+            },
+            true,
+          );
+          world.step();
+        }
+        assert.fail("blocked before " + [x, y, z] + " at " + JSON.stringify(player.translation()));
+      }
+      go(1.08, -2, 0.48);
+      go(1.08, 1.63, 0.48);
+      go(-1.08, 1.63, 0.48);
+      go(-1.08, -2, 0.48);
+      go(0, -2, 0.48);
+      go(0, -4.1, 1.055, true);
+      go(0, -2, 0.48);
+      go(0.6, -2, 0.48);
+      go(2.8, -2, pierY, true);
+    },
+  );
+}

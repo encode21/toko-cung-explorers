@@ -360,11 +360,11 @@ try {
     Math.hypot(still.x - held.x, still.z - held.z) < 0.05,
     "truck stays stopped with both fingers down",
   );
-  assert.equal(await mobile.evaluate(() => window.truck.controls().truckBrakeHeld), true);
+  assert.equal(await mobile.evaluate(() => window.truck.controls().brakeHeld), true);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [brakeFinger] });
   await mobile.waitForTimeout(900);
   assert.equal(
-    await mobile.evaluate(() => window.truck.controls().truckBrakeHeld),
+    await mobile.evaluate(() => window.truck.controls().brakeHeld),
     false,
     "released finger clears the brake",
   );
@@ -388,7 +388,7 @@ try {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [brakeFinger] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
   assert.equal(
-    await mobile.evaluate(() => window.truck.controls().truckBrakeHeld),
+    await mobile.evaluate(() => window.truck.controls().brakeHeld),
     false,
     "cancel clears held brake",
   );

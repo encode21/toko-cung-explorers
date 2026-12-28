@@ -65,7 +65,9 @@ try {
     });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
     await page.addInitScript(() => {
       window.waterSoundStarts = [];
       window.dryFootstepStarts = 0;
@@ -78,15 +80,16 @@ try {
     });
     await page.goto(`http://127.0.0.1:${port}/?world`);
     await page.waitForFunction(() => window.obbyQA?.ready, null, { timeout: 60000 });
-    if (mobile) {
-      await page.getByRole("button", { name: "Jelajah", exact: true }).tap();
-      await page.getByRole("button", { name: /Pantai Cung/ }).tap();
-    } else {
-      await page.getByRole("button", { name: "Jelajah", exact: true }).click();
-      await page.getByRole("button", { name: /Pantai Cung/ }).click();
+    for (const name of ["Handphone", "Jelajah", /Pantai Cung/]) {
+      const button = page.getByRole("button", { name, exact: true });
+      if (mobile) await button.tap();
+      else await button.click();
     }
     assert.equal(await page.evaluate(() => window.game.getState().waypoint), "venue-beach");
-    await page.evaluate(async () => { await window.waterAudio.unlock(); await window.waterAudio.preload(); });
+    await page.evaluate(async () => {
+      await window.waterAudio.unlock();
+      await window.waterAudio.preload();
+    });
     const physicsHz = await page.evaluate(() => window.obbyQA.physicsHz);
     const expectedPhysicsHz = mobile ? 30 : 60;
     assert(
@@ -139,7 +142,11 @@ try {
     };
     const jump = async () => {
       if (!mobile) await page.keyboard.press("Space");
-      else if (!touchPoint) await page.touchscreen.tap(jumpBounds.x + jumpBounds.width / 2, jumpBounds.y + jumpBounds.height / 2);
+      else if (!touchPoint)
+        await page.touchscreen.tap(
+          jumpBounds.x + jumpBounds.width / 2,
+          jumpBounds.y + jumpBounds.height / 2,
+        );
       else {
         const rect = jumpBounds;
         const point = { id: 2, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
@@ -177,34 +184,54 @@ try {
     assert(!shallow.anim?.startsWith("Swim"), "shallow water remains walkable");
     assert(shallow.y < dry.y - 0.15, "character follows the actual sloping seabed");
     await page.screenshot({ path: `${output}/${label}-shallow.png` });
-    assert(await page.evaluate(() => window.dryFootstepStarts > 0), "dry approach plays ordinary footsteps");
-    await page.evaluate(() => { window.waterSoundStarts = []; window.dryFootstepStarts = 0; });
+    assert(
+      await page.evaluate(() => window.dryFootstepStarts > 0),
+      "dry approach plays ordinary footsteps",
+    );
+    await page.evaluate(() => {
+      window.waterSoundStarts = [];
+      window.dryFootstepStarts = 0;
+    });
     await walkTo("x", -550.3);
     await walkTo("x", -553);
     const puddleSteps = await page.evaluate(() => window.waterSoundStarts);
-    assert(puddleSteps.filter(d => d > 0.7 && d < 0.8).length >= 2, "shallow walking repeats the soft entry splash");
-    assert(!puddleSteps.some(d => d > 0.3 && d < 0.4), "puddle steps do not use the paddle recording");
-    assert.equal(await page.evaluate(() => window.dryFootstepStarts), 0, "dry footsteps do not overlap wet steps");
+    assert(
+      puddleSteps.filter((d) => d > 0.7 && d < 0.8).length >= 2,
+      "shallow walking repeats the soft entry splash",
+    );
+    assert(
+      !puddleSteps.some((d) => d > 0.3 && d < 0.4),
+      "puddle steps do not use the paddle recording",
+    );
+    assert.equal(
+      await page.evaluate(() => window.dryFootstepStarts),
+      0,
+      "dry footsteps do not overlap wet steps",
+    );
     await walkTo("z", -33);
     await page.waitForFunction(() => window.obbyQA.sample.anim === "SwimIdle");
     await page.waitForTimeout(2500);
     const floating = await sample();
     assert(Math.abs(floating.y - (BEACH.surface - 0.1)) < 0.09, "idle buoyancy holds the surface");
     await page.screenshot({ path: `${output}/${label}-swim.png` });
-    const strokeStart = await sample();
+    const jumpStart = await sample();
     await jump();
-    await page.waitForTimeout(600);
-    const stroke = await page.evaluate(
+    await page.waitForFunction(() => window.obbyQA.sample.anim === "Jump");
+    await page.waitForFunction(() => window.obbyQA.sample.anim === "SwimIdle");
+    const arc = await page.evaluate(
       (at) => window.obbyQA.samples.filter((s) => s.at >= at),
-      strokeStart.at,
+      jumpStart.at,
     );
+    const waterJumpRise = Math.max(...arc.map((s) => s.y)) - jumpStart.y;
+    assert(waterJumpRise > 2.2 && waterJumpRise < 2.8, "a single water jump clears the surface");
     assert(
-      Math.max(...stroke.map((s) => s.y)) > strokeStart.y + 0.08,
-      "existing jump input paddles upward",
+      arc.some((s) => s.anim === "JumpFall"),
+      "fall before swimming again",
     );
-    assert(
-      stroke.every((s) => s.anim === "Swim" || s.anim === "SwimIdle"),
-      "paddle does not flash a land jump",
+    await page.waitForFunction(
+      (rest) =>
+        Math.abs(window.obbyQA.sample.y - rest) < 0.03 && Math.abs(window.obbyQA.sample.vy) < 0.1,
+      floating.y,
     );
     await walkTo("x", -550);
     await walkTo("z", -26.2);
@@ -232,12 +259,15 @@ try {
       let frames = 0;
       const capture = () => {
         const heights = rings.geometry.getAttribute("crestHeight");
-        if (!heights.array.subarray(0, rings.count).some(h => h > 0.7) || ++frames < 4) {
+        if (!heights.array.subarray(0, rings.count).some((h) => h > 0.7) || ++frames < 4) {
           requestAnimationFrame(capture);
           return;
         }
         gl.render(scene, camera);
-        window.impact = { drops: drops.count, image: gl.domElement.toDataURL("image/png").split(",")[1] };
+        window.impact = {
+          drops: drops.count,
+          image: gl.domElement.toDataURL("image/png").split(",")[1],
+        };
       };
       requestAnimationFrame(capture);
       return window.waterSoundStarts.length;
@@ -250,7 +280,7 @@ try {
     assert(impact.drops >= 10 && impact.drops <= 64);
     await writeFile(`${output}/${label}-plunge.png`, Buffer.from(impact.image, "base64"));
     const plunges = await page.evaluate(
-      (index) => window.waterSoundStarts.slice(index).filter(d => d > 1.3 && d < 1.5),
+      (index) => window.waterSoundStarts.slice(index).filter((d) => d > 1.3 && d < 1.5),
       soundIndex,
     );
     assert.equal(plunges.length, 1, "each pier jump triggers one impact sound");
@@ -289,9 +319,18 @@ try {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${output}/${label}-beach-overview.png` });
     const sounds = await page.evaluate(() => window.waterSoundStarts);
-    assert(sounds.some(d => d > 0.3 && d < 0.4), "swim uses the short recording");
-    assert(sounds.some(d => d > 0.7 && d < 0.8), "walking into water plays an entry splash");
-    assert(sounds.some(d => d > 1.3 && d < 1.5), "jumping off the pier plays the plunge recording");
+    assert(
+      sounds.some((d) => d > 0.3 && d < 0.4),
+      "swim uses the short recording",
+    );
+    assert(
+      sounds.some((d) => d > 0.7 && d < 0.8),
+      "walking into water plays an entry splash",
+    );
+    assert(
+      sounds.some((d) => d > 1.3 && d < 1.5),
+      "jumping off the pier plays the plunge recording",
+    );
     assert.deepEqual(errors, []);
     if (mobile) assert.equal(await page.locator("[data-mobile-jump]").count(), 1);
     report.push({
@@ -303,7 +342,7 @@ try {
       floating,
       exited,
       boundary,
-      paddleRise: Math.max(...stroke.map((s) => s.y)) - strokeStart.y,
+      waterJumpRise,
       pierDry: true,
       openOcean: true,
       offshoreRoad,
@@ -317,8 +356,23 @@ try {
     }
     await page.goto(`http://127.0.0.1:${port}/?gang`);
     await page.waitForFunction(() => window.obbyQA?.ready, null, { timeout: 60000 });
-    await page.evaluate(() => window.startGangFixture());
-    await page.waitForFunction(() => window.three.scene.getObjectByName("GangBeach") && window.three.scene.getObjectByName("GangSea"));
+    await page.evaluate(() => {
+      window.kebunTransport = async () => ({
+        serverTime: Date.now(),
+        level: 1,
+        plots: [],
+        catalog: [],
+        seeds: {},
+        produce: {},
+        kas: { cash: 0, savings: 0 },
+      });
+      window.startGangFixture();
+    });
+    await page.waitForFunction(
+      () =>
+        window.three.scene.getObjectByName("GangBeach") &&
+        window.three.scene.getObjectByName("GangSea"),
+    );
     // The eastern embankment now borders the canal. The shallow beach is beside the north bridge.
     await page.evaluate(() => window.obbyQA.place(6018, 0.84, 2990));
     await page.waitForTimeout(700);
@@ -328,9 +382,12 @@ try {
     await page.waitForTimeout(500);
     await stop();
     const gangShore = await sample();
-    assert(gangShore.z > 2974 && gangShore.y < gangDry.y - 1.4, "Gang beach slopes to a working boundary wall");
+    assert(
+      gangShore.z > 2974 && gangShore.y < gangDry.y - 1.4,
+      "Gang beach slopes to a working boundary wall",
+    );
     assert(!gangShore.anim?.startsWith("Swim"), "Gang wall keeps feet in shallow water");
-    await page.evaluate(() => window.obbyQA.gangOverview = true);
+    await page.evaluate(() => (window.obbyQA.gangOverview = true));
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${output}/${label}-gang-beach.png` });
     assert.deepEqual(errors, []);
@@ -348,7 +405,8 @@ try {
             .evaluate(() => ({
               sample: window.obbyQA?.sample,
               samples: window.obbyQA?.samples?.slice(-120),
-              waterSounds: window.waterSoundStarts, dryFootstepStarts:window.dryFootstepStarts,
+              waterSounds: window.waterSoundStarts,
+              dryFootstepStarts: window.dryFootstepStarts,
             }))
             .catch(() => ({})),
           null,
@@ -363,5 +421,5 @@ try {
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
 }
 console.log(
-  `PASS swimming desktop/mobile: dry, shallow, buoyancy, paddle, pier and exits; ${output}`,
+  `PASS swimming desktop/mobile: dry, shallow, buoyancy, water jump, pier and exits; ${output}`,
 );

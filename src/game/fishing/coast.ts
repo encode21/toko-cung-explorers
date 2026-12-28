@@ -17,6 +17,9 @@ import {
   SX,
   SZ,
 } from "../seribu/model.ts";
+import { useJetSki } from "../seribu/jet-ski-ride.ts";
+import { nearSeribuJetSki } from "../seribu/jet-ski-docks.ts";
+import { nearSeribuYacht } from "../seribu/yacht-dock.ts";
 import { nearMooredSpeedboat } from "../seribu/speedboat-docks.ts";
 
 // The short wooden jetty in SwimmingBeach uses the same standing height as the main dock.
@@ -112,15 +115,17 @@ function outward(x: number, z: number) {
   return yaw;
 }
 
-function speedboatAt(x: number, z: number) {
+function mooredBoatAt(x: number, z: number) {
   return (
     nearMooredSpeedboat(x, z) ||
+    nearSeribuYacht(x, z) ||
+    nearSeribuJetSki(x, z, useJetSki.getState().parked) ||
     SERIBU_BOATS.some((b) => Math.abs(x - b.x) < 2.2 && Math.abs(z - b.z) < 5.3)
   );
 }
 
 function openWater(x: number, z: number) {
-  if (speedboatAt(x, z) || deckAt(x, z, 1)) return false;
+  if (mooredBoatAt(x, z) || deckAt(x, z, 1)) return false;
   if (inSeribu(x, z)) return shoreDistance(x, z) > 1.5;
   return (
     coastDistance(x, z) > CITY_WATERLINE + 1 &&
@@ -132,22 +137,27 @@ function openWater(x: number, z: number) {
 }
 
 // Try the natural direction first. In the narrow channels, angle away from adjacent decks and hulls.
-const angles = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8];
 export function coastalCast(x: number, z: number) {
   if (inSeribu(x, z) && onPondBank(x, z))
     return { yaw: Math.atan2(SX + pondX - x, SZ + pondZ - z), distance: 7 };
   const normal = outward(x, z);
-  const distances = inSeribu(x, z) ? [7, 8.5, 5.5, 10, 13] : [7, 8.5, 5.5, 10];
+  // Aim more precisely through the narrow lanes between the yacht and the speedboats.
+  const marina = nearSeribuYacht(x, z, 14);
+  const turns = marina ? 64 : 8;
+  const spacing = marina ? 0.25 : 1;
+  const distances = inSeribu(x, z) ? [7, 8.5, 5.5, 10, 13, 14] : [7, 8.5, 5.5, 10];
+  const start = marina && mooredBoatAt(x, z) ? 1 : spacing;
   let fallback = null;
-  for (const step of angles) {
-    const yaw = normal + (step * Math.PI) / 8;
+  for (let turn = 0; turn < turns * 2; turn++) {
+    const step = Math.ceil(turn / 2) * (turn % 2 ? 1 : -1);
+    const yaw = normal + (step * Math.PI) / turns;
     const dx = Math.sin(yaw),
       dz = Math.cos(yaw);
+    let i = start;
     for (const distance of distances) {
       if (!openWater(x + dx * distance, z + dz * distance)) continue;
       // At a crowded berth, prefer a clear line between the boats.
-      let i = 1;
-      while (i < distance && !speedboatAt(x + dx * i, z + dz * i)) i++;
+      while (i < distance && !mooredBoatAt(x + dx * i, z + dz * i)) i += spacing;
       if (i >= distance) return { yaw, distance };
       fallback ??= { yaw, distance };
     }

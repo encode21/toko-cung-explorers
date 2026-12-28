@@ -1,6 +1,6 @@
 import { DECK_Y, SERIBU_BOATS, SERIBU_DOCK } from "./model.ts";
 
-export const SPEEDBOAT_ACCENT = "#e53857";
+export const SPEEDBOAT_ACCENT = "#ff6d90";
 export const SPEEDBOAT_DOCKS = {
   city: {
     boarding: [-551.5, 0.2, -42],
@@ -39,7 +39,7 @@ export const SPEEDBOAT_BERTHS: Record<SpeedboatPort, SpeedboatBerth[]> = {
   ],
 };
 
-// Keep casts off the hull, including the outboards and a little clearance for the line.
+// Keep casts off the hull, including the outboard and a little clearance for the line.
 export function nearMooredSpeedboat(x: number, z: number) {
   const { city, seribu } = SPEEDBOAT_DOCKS;
   return (

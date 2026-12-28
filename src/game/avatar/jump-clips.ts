@@ -1,4 +1,5 @@
 import * as T from "three";
+import { isSwimAnimation } from "./swim-clips.ts";
 
 /** Runtime phases share the existing Jump network pose and animation mixer. */
 export const JUMP_ANIMATIONS = [
@@ -23,7 +24,8 @@ export function isJumpAnimation(name: string | undefined): name is JumpAnimation
 /** Short fades keep anticipation and takeoff readable inside their brief phases. */
 export function jumpBlendSeconds(target: string, previous?: string) {
   if (target === "JumpAnticipation") return 0.035;
-  if (target === "Jump") return 0.045;
+  // The horizontal swimming pose needs a little longer to straighten than a standing jump.
+  if (target === "Jump") return isSwimAnimation(previous) ? 0.13 : 0.045;
   if (target === "JumpFall") return 0.1;
   if (target === "JumpLand") return 0.045;
   if (target === "Parachute") return 0.12;

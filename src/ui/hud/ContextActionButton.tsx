@@ -3,11 +3,13 @@ import { PurchaseAmount } from "@/ui/game-ui/PurchaseAmount";
 import { useGameSettings, useModernHud } from "@/state/game-settings";
 import { useEasyJobs, fruitSaleValue, fishSaleValue } from "@/game/easyjobs/store";
 import {
+  LogOut,
   Anchor,
   Ship,
   FishingHook,
   Armchair,
   BedDouble,
+  AlarmClock,
   Bike,
   CarFront,
   Coffee,
@@ -186,7 +188,22 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
   if (id.startsWith("world:fishing:") || id === "easy:empang") return <FishingHook aria-hidden />;
   if (id.startsWith("camp-grill:"))
     return label === "Panggang sate" ? <Flame aria-hidden /> : <Utensils aria-hidden />;
-  if (id.startsWith("speedboat:")) return <Ship aria-hidden />;
+  if (id === "jet-ski:exit") return <LogOut aria-hidden />;
+  if (id.startsWith("jet-ski:"))
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M2 14h13l7-3c-.8 3-3.5 6-7 6H6zM4 14l1-4 6 1 3-3 5 4M14 8l-1-3h-3M3 20q2-1.5 4 0t4 0 4 0 5 0" />
+      </svg>
+    );
+  if (id.startsWith("speedboat:") || id.startsWith("yacht:")) return <Ship aria-hidden />;
   if (id === "boat:board") return <Anchor aria-hidden />;
   if (homeDoor) {
     return (
@@ -240,7 +257,9 @@ function ContextObjectIcon({ id, label, title, vehicleIcon, homeDoor }: ContextA
   if (id.startsWith("kebun:plant:")) return <Sprout aria-hidden />;
   if (id.startsWith("kebun:grow:")) return <Timer aria-hidden />;
   if (id.startsWith("kebun:harvest:")) return <ShoppingBasket aria-hidden />;
-  if (id === "pulang:bed") return <BedDouble aria-hidden />;
+  if (id === "pulang:bed" || id === "seribu:bed") return <BedDouble aria-hidden />;
+  if (id === "seribu:lounge") return <Armchair aria-hidden />;
+  if (id === "seribu:wake") return <AlarmClock aria-hidden />;
   if (id === "vehicle:mount")
     return vehicleIcon === "motorcycle" ? <Bike aria-hidden /> : <CarFront aria-hidden />;
   if (id.startsWith("world:kiosk:")) return <Store aria-hidden />;

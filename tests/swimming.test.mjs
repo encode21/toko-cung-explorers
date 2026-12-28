@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as T from "three";
-import { createExplorerRig } from "../src/game/avatar/explorer-rig.ts";
+import { createExplorerRig, EXPLORER_SCALE } from "../src/game/avatar/explorer-rig.ts";
 import { createAvatarSource } from "../src/game/avatar/avatar-source.ts";
 import { createSwimClips } from "../src/game/avatar/swim-clips.ts";
 import { GANG_SHORE, LAND_HALF } from "../src/game/gang/beach.ts";
@@ -54,7 +54,11 @@ test("water depth and hysteresis distinguish land, shallows, deep water, and a r
   assert.equal(shouldSwim({ ...deep, depth: 0.6 }, s - 0.52, true), false);
   for (const dt of [1 / 30, 1 / 60]) {
     let y = -1.2;
-    for (let i = 0; i < 5 / dt; i++) y += swimVerticalVelocity(y, BEACH.surface, 0) * dt;
+    let vy = 0;
+    for (let i = 0; i < 5 / dt; i++) {
+      vy = swimVerticalVelocity(y, BEACH.surface, vy, dt);
+      y += vy * dt;
+    }
     assert(Math.abs(y - (BEACH.surface - 0.1)) < 0.001, "buoyancy converges without sinking");
   }
 });
@@ -98,7 +102,7 @@ const asset = await new GLTFLoader().parseAsync(
 for (const explorer of [false, true])
   test(`${explorer ? "Explorer" : "Base"} Swim clips bind existing joints, animate limbs, loop, and preserve root`, () => {
     const scene = explorer ? createExplorerRig(asset.scene, []).scene : createAvatarSource().scene;
-    for (const clip of createSwimClips(explorer)) {
+    for (const clip of createSwimClips(explorer ? "explorer" : "base")) {
       assert(clip.validate());
 
       for (const t of clip.tracks) {
@@ -123,6 +127,23 @@ for (const explorer of [false, true])
       limbs.forEach((n, i) =>
         assert(scene.getObjectByName(n).quaternion.angleTo(before[i]) > 0.02, n),
       );
+      if (clip.name === "Swim") {
+        const scale = explorer ? EXPLORER_SCALE : 1;
+        const knee = explorer ? "Knee" : "LowerLeg";
+        const position = (name) =>
+          scene.getObjectByName(name).getWorldPosition(new T.Vector3()).multiplyScalar(scale);
+        const widths = [];
+        for (let i = 0; i < 24; i++) {
+          mixer.update(clip.duration / 24);
+          const left = position("Left" + knee);
+          const right = position("Right" + knee);
+          assert(left.clone().setX(-left.x).distanceTo(right) < 0.001, "both knees kick together");
+          widths.push(left.distanceTo(right));
+          assert(position("Head").y > 1, "head stays above the waterline");
+        }
+        assert(Math.max(...widths) - Math.min(...widths) > 0.25, "legs open and close");
+      }
+      mixer.stopAllAction();
       assert.deepEqual(scene.position.toArray(), [0, 0, 0]);
     }
   });

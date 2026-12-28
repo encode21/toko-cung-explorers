@@ -35,11 +35,40 @@ Di Cung Bowling, berdiri di alas biru dan pilih Main. Pilih Lempar saat garis ku
 
 Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Layang-Layang. Pilih Berdiri untuk kembali berjalan.
 
+### Toko Cung
+
+- Game-Fix: Setelah muncul di depan Toko Cung, kamu bisa berjalan melewati sambungan ubin plaza dan trotoar dekat tiang jembatan tanpa tersangkut.
+
+### Berenang
+
+- Game-Fix: Kayuhan tangan dan tendangan kaki kini lebih selaras. Karakter berbelok dan berhenti lebih halus di air.
+- Game-New: Kamu bisa melompat lebih tinggi saat berenang di laut, danau, atau kolam.
+
+Tekan tombol Loncat atau spasi saat berenang. Arahkan joystick atau tombol gerak untuk melompat ke arah yang kamu tuju.
+
 ### Beranda
 
 - Game-Fix: Beranda Toko Cung World kini bisa dibuka kembali tanpa pesan “Halaman gagal dimuat”.
 
 ### Kepulauan Seribu
+
+- Game-New: Jet ski kuning dan ungu di dermaga bisa kamu kendarai untuk mengelilingi Kepulauan Seribu.
+- Game-New: Kamu bisa bersantai di kursi berjemur di pantai, teras vila, dan spa.
+- Game-New: Yacht di ujung dermaga kini bisa mengantarmu kembali ke Dermaga Cung secara gratis.
+- Game-Fix: Semua sofa di lobi dan Suite Senja kini bisa diduduki bersama.
+- Game-Fix: Speedboat kini punya dek terbuka, pagar haluan, dan mesin tempel.
+
+Dekati kursi dan ketuk Bersantai, atau pilih Duduk di dekat sofa. Untuk berdiri lagi, ketuk Bangun atau Berdiri. Kamu juga bisa melompat.
+
+Di dermaga, pilih kapal di dekat lingkaran kuning untuk pulang.
+
+Untuk berkeliling, dekati lingkaran jet ski lalu pilih Naik Jet Ski atau tekan F. Gunakan joystick atau WASD untuk mengemudi dan Rem atau spasi untuk berhenti. Pilih Turun untuk berenang di samping jet ski atau turun di tempat keberangkatan. Tombol Dermaga akan membawamu kembali bersama jet ski.
+
+- Game-New: Kamu bisa tidur di keempat Vila Laut dan di kedua lantai Suite Senja.
+- Game-Fix: Suite Senja kini lebih luas dengan kamar menghadap laut, balkon, dan kolam renang pribadi.
+- Game-Fix: Kursi berjemur dan payung sudah dipindahkan ke pasir agar jalan di pantai tetap lapang.
+
+Di ujung dermaga barat, masuk lewat pintu lengkung di samping kolam Suite Senja. Naik tangga untuk mencapai kamar utama. Dekati ranjang dan ketuk Tidur, lalu ketuk Bangun atau lompat untuk berdiri.
 
 - Game-New: Naik speedboat gratis dari Dermaga Cung untuk berlibur ke Kepulauan Seribu.
 - Game-New: Jelajahi empat vila di atas laut, Suite Senja bertingkat, kolam renang, dan Bar Pantai.

@@ -3,6 +3,8 @@ import type { BedPose } from "./interaction-layout.ts";
 
 type Position = { x: number; y: number; z: number };
 
+// Vertical difference from the base rig during LieDown on a mattress.
+export const EXPLORER_BED_LIE_Y = -0.14;
 const STEP_SECONDS = 0.72;
 const TURN_SECONDS = 0.32;
 const LIE_SECONDS = 0.92;

@@ -5,6 +5,9 @@ import ts from "typescript";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as layout from "../src/game/world/halte-jpo.ts";
+import { contains, SIDEWALKS } from "../src/game/world/outdoor-layout.ts";
+import { ROAD_STYLE, SHOP_FRONT_RAMP } from "../src/game/world/road-surfaces.ts";
+import { beachFloorY } from "../src/game/swimming/model.ts";
 import { WALK_SPEED, WORLD_GRAVITY } from "../src/game/player/movement.ts";
 
 // Use the authored component's geometry/colliders, not a second copy of the JPO layout.
@@ -99,6 +102,45 @@ test("the gap between the red JPO posts in front of Toko Cung is walkable", (t) 
       true,
     );
     assert.equal(pedestrian, null, "the pedestrian passes in front of the stairs and posts");
+  }
+});
+
+test("slow joystick movement from Toko Cung crosses the sidewalk without jumping", (t) => {
+  const world = new RAPIER.World({ x: 0, y: WORLD_GRAVITY, z: 0 });
+  t.after(() => world.free());
+  build(world);
+  world.createCollider(
+    RAPIER.ColliderDesc.cuboid(20, 0.1, 20).setTranslation(0, beachFloorY(0, 10) - 0.1, 10),
+  );
+  const { vertices, indices } = SHOP_FRONT_RAMP;
+  world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices));
+  // Include the exposed edge of the actual sidewalk on both sides of the JPO.
+  for (const x of [0, JPO.x]) {
+    const { minX, maxX, minZ, maxZ } = SIDEWALKS.find((b) => contains(b, { x, z: JPO.southZ }));
+    world.createCollider(
+      RAPIER.ColliderDesc.trimesh(
+        new Float32Array([minX, 0, minZ, minX, 0, maxZ, maxX, 0, maxZ, maxX, 0, minZ]),
+        new Uint32Array([0, 1, 2, 0, 2, 3]),
+      ).setTranslation(0, ROAD_STYLE.sidewalkY, 0),
+    );
+    for (const hz of [30, 60]) {
+      world.timestep = 1 / hz;
+      const player = world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(x, 0.83, 9.2)
+          .lockRotations()
+          .setCcdEnabled(true),
+      );
+      world.createCollider(RAPIER.ColliderDesc.capsule(0.45, 0.38), player);
+      for (let step = 0; step < 8 * hz && player.translation().z < JPO.southZ; step++) {
+        player.setLinvel({ x: 0, y: player.linvel().y, z: 0.8 }, true);
+        world.step();
+      }
+      const p = player.translation();
+      assert.ok(p.z >= JPO.southZ, `stuck at x=${x}, z=${p.z} at ${hz} Hz`);
+      assert.ok(Math.abs(p.y - ROAD_STYLE.sidewalkY - 0.83) < 0.03, "standing on the sidewalk");
+      world.removeRigidBody(player);
+    }
   }
 });
 

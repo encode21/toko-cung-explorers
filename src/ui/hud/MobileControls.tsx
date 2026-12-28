@@ -1,3 +1,4 @@
+import { useJetSki } from "@/game/seribu/jet-ski-ride";
 import { talk } from "@/game/voice/vehicle-voice";
 import { useSports, playingSport } from "@/game/venues/sports";
 import { useMountain } from "@/game/mountain/store";
@@ -60,13 +61,15 @@ export function MobileControls() {
   const steering = useGameSettings((s) => (bike ? s.bikeSteering : s.carSteering));
   const modern = useGameSettings((s) => s.hudStyle === "modern");
   const seat = riding?.occupants.find((s) => s.connectionId === connectionId);
-  const drivingRide = piloting || seat?.seat === 0;
+  const ridingJetSki = useJetSki((s) => !!s.ride);
+  const drivingRide = piloting || ridingJetSki || seat?.seat === 0;
   const driverId =
     seat?.seat === 0 && (!seat.transition || seat.transition.phase === "seated")
       ? riding?.id
       : undefined;
   const vehicleStick = !!driverId && steering === "analog";
   const drivingTruck = useMissions((s) => s.session.active?.truck?.driver === playerId);
+  const brakeControl = drivingTruck || ridingJetSki;
   const flying = useMobility((s) => s.flying);
   const carried = useMobility((s) =>
     s.carries.some((p) => p.status === "active" && p.passenger === connectionId),
@@ -118,7 +121,7 @@ export function MobileControls() {
   const servingWarung = useWarung((s) => !!s.inside && s.serviceView);
   const jumpDisabled = fishing && fishingDisabled;
   const actionRef = useRef({
-    drivingTruck,
+    brakeControl,
     riding,
     flying,
     carried,
@@ -126,7 +129,7 @@ export function MobileControls() {
     jumpDisabled,
     nearby,
   });
-  actionRef.current = { drivingTruck, riding, flying, carried, fishing, jumpDisabled, nearby };
+  actionRef.current = { brakeControl, riding, flying, carried, fishing, jumpDisabled, nearby };
 
   const gameplayReady =
     touch &&
@@ -150,7 +153,7 @@ export function MobileControls() {
     pinchId.current = null;
     flyId.current = null;
     brakeId.current = null;
-    useControls.getState().setTruckBrakeHeld(false);
+    useControls.getState().setBrakeHeld(false);
     stickCenter.current = null;
     setMoving(false);
     setOrigin(null);
@@ -161,16 +164,16 @@ export function MobileControls() {
   useEffect(
     () => () => {
       resetTouchDrive();
-      useControls.getState().setTruckBrakeHeld(false);
+      useControls.getState().setBrakeHeld(false);
     },
     [],
   );
   useEffect(() => {
-    if (drivingTruck) return;
+    if (brakeControl) return;
     brakeId.current = null;
-    useControls.getState().setTruckBrakeHeld(false);
+    useControls.getState().setBrakeHeld(false);
     if (jumpBtn.current) delete jumpBtn.current.dataset["pressed"];
-  }, [drivingTruck]);
+  }, [brakeControl]);
 
   useEffect(() => {
     moveId.current = null;
@@ -302,12 +305,12 @@ export function MobileControls() {
           const button = jumpBtn.current;
           if (button) {
             button.dataset["pressed"] = "true";
-            if (!actionRef.current.drivingTruck)
+            if (!actionRef.current.brakeControl)
               window.setTimeout(() => delete button.dataset["pressed"], 140);
           }
-          if (actionRef.current.drivingTruck) {
+          if (actionRef.current.brakeControl) {
             brakeId.current = t.identifier;
-            useControls.getState().setTruckBrakeHeld(true);
+            useControls.getState().setBrakeHeld(true);
             useControls.getState().queueJump();
           } else if (actionRef.current.flying) {
             flyId.current = t.identifier;
@@ -390,7 +393,7 @@ export function MobileControls() {
         pedals?.end(t.identifier);
         if (brakeId.current === t.identifier) {
           brakeId.current = null;
-          useControls.getState().setTruckBrakeHeld(false);
+          useControls.getState().setBrakeHeld(false);
           if (jumpBtn.current) delete jumpBtn.current.dataset["pressed"];
         }
         if (talkId.current === t.identifier) {
@@ -444,7 +447,7 @@ export function MobileControls() {
       flyId.current = null;
       talkId.current = null;
       brakeId.current = null;
-      useControls.getState().setTruckBrakeHeld(false);
+      useControls.getState().setBrakeHeld(false);
       if (jumpBtn.current) delete jumpBtn.current.dataset["pressed"];
       useMobility.setState({ vertical: 0 });
       resetTouchDrive();
@@ -577,12 +580,12 @@ export function MobileControls() {
           data-mobile-jump-btn
           data-mobile-primary-action
           data-mobile-jump={
-            (!drivingTruck && !riding && !fishing && !flying && !carried) || undefined
+            (!brakeControl && !riding && !fishing && !flying && !carried) || undefined
           }
           data-mobile-fishing={fishing || undefined}
           data-fishing-bite={(fishing && phase === "bite" && pull && !fishingDisabled) || undefined}
           aria-label={
-            drivingTruck
+            brakeControl
               ? "Rem kendaraan"
               : carried
                 ? "Turun dari gendongan"
@@ -598,7 +601,7 @@ export function MobileControls() {
             display: riding || sport || piloting ? "none" : undefined,
           }}
         >
-          {drivingTruck ? (
+          {brakeControl ? (
             <span style={{ fontWeight: 800 }}>REM</span>
           ) : carried ? (
             <span>Turun</span>

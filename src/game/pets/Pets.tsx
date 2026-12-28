@@ -1,3 +1,4 @@
+import { useJetSki, remoteJetSki } from "../seribu/jet-ski-ride";
 import { useEffect, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -55,6 +56,7 @@ function find(found: Map<string, Object3D>, scene: Object3D, name: string) {
 const localOnFoot = () =>
   !riding(playerId) &&
   !localBoat &&
+  !useJetSki.getState().ride &&
   !localLrtRider() &&
   !useBusRide.getState().riding &&
   !useMountain.getState().flight &&
@@ -165,7 +167,7 @@ function Cats() {
       if (!isPetLook(s.pet) || Math.hypot(s.x - playerPos[0], s.z - playerPos[2]) > range) continue;
       // RemotePlayers already decided who shares this room, floor and gang with us.
       const owner = find(found.current, scene, `remote-${id}`);
-      if (!owner?.visible || riding(id)) continue;
+      if (!owner?.visible || riding(id) || remoteJetSki(s) !== null) continue;
       const feet: Point = [owner.position.x, owner.position.y, owner.position.z];
       const cat = show(id, s.pet, () => createFollower(feet, owner.rotation.y));
       follow(cat.body, feet, owner.rotation.y, delta);

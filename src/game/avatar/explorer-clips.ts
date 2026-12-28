@@ -15,9 +15,14 @@ import { createJumpClips, isJumpAnimation } from "./jump-clips.ts";
 export function explorerClips(original: T.AnimationClip[], poses: T.AnimationClip[]) {
   // Keep the fitted V3 clips and insert the new bite alongside its baked sip.
   if (original.some((clip) => clip.name === "CarryRun")) {
-    if (original.some((clip) => clip.name === "Eat")) return original;
+    // Full-body assets include an older baked swim. Use the same strokes as the legacy rig.
+    const strokes = createSwimClips("chibi");
+    const fitted = original.map(
+      (clip) => strokes.find((stroke) => stroke.name === clip.name) ?? clip,
+    );
+    if (fitted.some((clip) => clip.name === "Eat")) return fitted;
     const eat = createSocialClips(true).find((clip) => clip.name === "Eat")!;
-    return original.flatMap((clip) => {
+    return fitted.flatMap((clip) => {
       if (clip.name !== "Drink") return [clip];
       const stance = clip.tracks.filter((track) => track.name === "Body.position");
       return [clip, new T.AnimationClip("Eat", eat.duration, [...eat.tracks, ...stance])];
@@ -65,7 +70,7 @@ export function explorerClips(original: T.AnimationClip[], poses: T.AnimationCli
       return new T.AnimationClip(clip.name, clip.duration, tracks);
     });
   const seated = adapted.find((clip) => clip.name === "Sit");
-  if (seated) adapted.push(createPiggybackClip(seated, true), ...createRideClips(seated,true));
+  if (seated) adapted.push(createPiggybackClip(seated, true), ...createRideClips(seated, true));
   const locomotion = [...original, createRunClip(true)];
   const carry = adapted.find((c) => c.name === "CarryBox");
   if (carry)
@@ -85,7 +90,7 @@ export function explorerClips(original: T.AnimationClip[], poses: T.AnimationCli
     ...createSocialClips(true),
     ...createEmoteClips(true),
     ...createJumpClips(true),
-    ...createSwimClips(true),
+    ...createSwimClips("explorer"),
     ...createFlightClips(true),
     ...createDanceClips(true),
   ];

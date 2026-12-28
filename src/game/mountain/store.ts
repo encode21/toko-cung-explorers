@@ -80,7 +80,10 @@ export function nearHelicopter(location: WorldLocation) {
   return nearBoarding(helicopterPad(location).boarding);
 }
 export function nearYacht(location: YachtPort) {
-  return nearBoarding(YACHT_DOCKS[location].boarding);
+  return nearBoarding(
+    YACHT_DOCKS[location].boarding,
+    location === "seribu" ? YACHT_DOCKS.seribu.radius : undefined,
+  );
 }
 function speedboatBerth(location: SpeedboatPort) {
   return SPEEDBOAT_BERTHS[location].find(({ boarding, radius }) => nearBoarding(boarding, radius));

@@ -13,11 +13,13 @@ Pembaruan lokal, 16 Oktober 2026. Pantai kini berada di tepi barat laut kota, te
 - Minimap ringkas dan detail memakai garis pantai yang sama dengan model dunia. Fishing Spot memiliki dasar/perairan terpisah dengan kedalaman 2,2 m dan juga dapat dipakai berenang.
 - Laut memakai permukaan opaque dan garis ombak ringan. Dasar mesh dan collider berbagi geometri; tidak ada bidang tanah datar yang menutup laut atau kolam memancing.
 
-Akses tetap melalui **Jelajah → Pantai Cung**, tujuan `(-38, 0, -29)` dengan petunjuk lewat trotoar utara/barat kota.
+Buka **Handphone → Jelajah → Pantai Cung** untuk melihat petunjuk jalan ke pantai.
 
 ## Kontrol
 
-WASD atau analog menggerakkan pemain. Berenang otomatis saat cukup dalam dan kaki terendam; Spasi/tombol lompat mengayuh. Pemain mengapung saat diam. Mendekati tepian landai mengembalikan jalan dan lompat. Ambang masuk 1,05 m dan keluar 0,72 m mencegah perpindahan animasi berulang di tepian.
+Gunakan WASD atau joystick untuk bergerak. Karakter otomatis berenang saat air cukup dalam dan kaki terendam. Gerakan melambat bertahap saat kontrol dilepas, lalu karakter mengapung. Di laut, karakter mulai berenang pada kedalaman 1,05 m dan bisa berjalan lagi saat kedalaman kurang dari 0,72 m.
+
+Tekan Spasi atau tombol Loncat saat berenang untuk melompat ke arah gerak. Tekan lagi setelah mendarat untuk melompat kembali. Saat kembali ke air dalam, karakter otomatis berenang atau mengapung sesuai arah kontrol.
 
 ## Verifikasi perubahan pesisir
 
