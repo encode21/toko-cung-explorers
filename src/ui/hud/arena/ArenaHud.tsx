@@ -26,8 +26,10 @@ import { useNet } from "@/net/net-store";
 import { useTouchControls } from "@/hooks/use-touch";
 import { visitArena, useVisit } from "@/game/venues/store";
 import { type Gate } from "@/game/arena/gates";
+import { bladeNames, bladeOrigin } from "@/game/arena/blade";
 import {
   useArena,
+  bossOpen,
   podiumX,
   observer,
   type Match,
@@ -56,6 +58,7 @@ import {
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
 import { Ability, DungeonIcon, MiniRadar, Scope, Vitals, RifleIcon } from "./CombatIcons";
+import { BladeButton } from "./BladeButton";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
 import { BadgePop, BadgeRow, CareerBoard, KillFeed, Scoreboard, badgeTier } from "./GunBadges";
@@ -295,6 +298,20 @@ function SwordGuide({ mobile, kit, hunt }: { mobile: boolean; kit: number; hunt:
     </>
   );
 }
+/** Shown for a few seconds in the middle of a run, when a stage awards a new sword. */
+function BladePop({ tier }: { tier: number }) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(false), 5000);
+    return () => clearTimeout(timer);
+  }, []);
+  return shown ? (
+    <div className="battle-notice battle-blade-pop" role="status">
+      <Swords size={18} /> {bladeNames[tier - 1]} didapat
+      <small>karena {bladeOrigin(tier)}</small>
+    </div>
+  ) : null;
+}
 type PanelProps = { gun: boolean; id: string; send: Command; exit: () => void };
 export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   useEffect(bindSound, []);
@@ -306,6 +323,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
     menu = useArena((s) => s.menu);
   const [mode, setMode] = useState(gun ? "capture" : "hunt");
   const [difficulty, setDifficulty] = useState(1);
+  const [boss, setBoss] = useState(0);
   const [board, setBoard] = useState(false);
   const [access, setAccess] = useState("solo");
   const [kit, setKit] = useState(0);
@@ -387,6 +405,8 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           gun={gun}
           level={level}
           setLevel={setDifficulty}
+          from={room ? (room.from ?? 0) : bossOpen(data?.medals, level, boss) ? boss : 0}
+          setFrom={setBoss}
           access={access}
           setAccess={setAccess}
           showBoard={() => setBoard(true)}
@@ -450,13 +470,25 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                     ? "Tantangan berikutnya · " + nextBoss
                     : room.reason || "Pertandingan selesai."}
                 </p>
+                {hunt && !!p?.blade && (
+                  <>
+                    <strong className="battle-blade">
+                      <Swords size={18} /> {bladeNames[p.blade - 1]} didapat!
+                    </strong>
+                    <p>
+                      Hadiah karena {bladeOrigin(p.blade)}. Pakai di punggungmu saat berada di
+                      World.
+                    </p>
+                    <BladeButton />
+                  </>
+                )}
                 {hunt && (
                   <p>
                     {huntLevels[level]!.name} ·{" "}
                     {room.winner === 0
-                      ? "Pedang " +
-                        ["emas", "embun", "gerhana"][room.stage - 3] +
-                        " bisa kamu pamerkan di World."
+                      ? data?.medals?.some((v) => v.stage === room.stage && v.level === level)
+                        ? bladeNames[room.stage] + " tercatat di Prestasi."
+                        : "Kalahkan bos sebelumnya dulu supaya kemenangan ini tercatat."
                       : "Pencapaian tahap yang tuntas tetap tersimpan. Pilih Ulang tahap untuk mencoba lagi."}
                   </p>
                 )}
@@ -901,6 +933,7 @@ function CombatHud({
         )}
       </div>
       {hunt && <Squad m={m} id={p.id} />}
+      {hunt && !!p.blade && <BladePop key={p.blade} tier={p.blade} />}
       {m.pause > 0 ? (
         <div className="battle-notice">Menunggu koneksi · {m.pause} dtk</div>
       ) : m.breakTime > 0 ? (

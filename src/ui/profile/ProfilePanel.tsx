@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Award, Camera, Gift, House, Pencil, Radio, Shirt, Star, Trophy } from "lucide-react";
+import { useBossStamps } from "@/game/arena/blade";
 import { useGameCore } from "@/game/core/store";
 import { nextLevel } from "@/game/core/types";
 import { useProfile, type PlayerProfile } from "@/identity/profile-store";
@@ -210,7 +211,9 @@ export function ProfilePanel() {
   const level = snapshot?.profile.level ?? profile.level;
   const next = snapshot ? nextLevel(snapshot) : null;
   const achievements = snapshot?.profile.principal_achievements ?? [];
-  const stamps = book?.stamps.filter((s) => s.count >= s.target) ?? [];
+  const bosses = useBossStamps();
+  const allStamps = book ? [...book.stamps, ...bosses] : [];
+  const stamps = allStamps.filter((s) => s.count >= s.target);
   const claimable = book?.levels.filter((l) => l.level <= book.level && !l.claimed).length ?? 0;
   const joined = new Date(profile.joinedAt);
   return (
@@ -405,7 +408,7 @@ export function ProfilePanel() {
                   <strong>Paspor Petualangan</strong>
                   <small>
                     {book
-                      ? `${stamps.length} / ${book.stamps.length} stempel terkumpul`
+                      ? `${stamps.length} / ${allStamps.length} stempel terkumpul`
                       : "Lihat koleksi stempel"}
                   </small>
                 </span>

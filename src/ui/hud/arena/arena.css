@@ -1653,3 +1653,24 @@
 .battle-look.floating ~ .battle-squad {
   top: calc(var(--game-edge-top) + 100px);
 }
+
+.battle-blade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.battle-blade-pop {
+  top: 32%;
+  color: #ffd95c;
+  pointer-events: none;
+}
+.battle-blade-pop svg {
+  display: inline;
+  vertical-align: -3px;
+}
+.battle-blade-pop small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: white;
+}

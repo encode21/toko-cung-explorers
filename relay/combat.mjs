@@ -273,8 +273,8 @@ function encounter(m) {
     }
     return;
   }
-  if (m.stage >= 4) return enemy(m, m.stage - 1, 0, -3, m.stage === 4 ? 1120 : 1400, true);
-  if (m.stage === 3) enemy(m, 2, 0, -5, 900, true);
+  if (m.stage >= 4) return enemy(m, m.stage - 1, 0, -3, m.stage === 4 ? 1700 : 1900, true);
+  if (m.stage === 3) enemy(m, 2, 0, -5, 1050, true);
   if (m.stage === 2) enemy(m, 1, 0, -5, 520, true);
   const count = [2, 2, 1, 0][m.stage] + n - 1 + extra * (n > 2 ? 2 : 1);
   for (let j = 0; j < count; j++)
@@ -320,9 +320,10 @@ export function retry(m) {
   round(m);
 }
 export function start(m) {
-  m.score = [0, 0];
+  // A group may go straight to a boss its host has opened.
+  m.stage = (m.mode === "hunt" && m.from) || 0;
+  m.score = [m.stage, 0];
   m.round = 0;
-  m.stage = 0;
   m.winner = null;
   m.serial = 0;
   m.reason = "";
@@ -1554,9 +1555,9 @@ function monster(m, b, heroes) {
     b.awake = true;
   }
   const rage = b.boss && b.hp < b.max / 2;
-  const { damage, tempo } = huntLevels[m.level ?? 1];
+  const { damage, tempo, crowd } = huntLevels[m.level ?? 1];
   // A group shares the blows and can lift each other up, so each one lands harder.
-  const crowd = 1 + (tempo > 1 ? 0.28 : 0.12) * (m.players.filter((p) => !p.waiting).length - 1);
+  const blow = damage * (1 + crowd * (m.players.filter((p) => !p.waiting).length - 1));
   const ranged = [1, 3, 5, 6].includes(b.type);
   const reach = ranged ? 10 : b.type >= 2 ? 12 : b.radius + 2.6;
   const target = b.wind > 0 ? b.aim : a;
@@ -1592,12 +1593,7 @@ function monster(m, b, heroes) {
       const centers = [b.aim, ...b.marks];
       for (const t of heroes)
         if (clear && centers.some((v) => distance(v, t) < b.area) && visible(m, b, t))
-          hurt(
-            m,
-            b,
-            t,
-            Math.round((b.boss ? 29 + Math.max(0, b.type - 2) * 4 : 14) * damage * crowd),
-          );
+          hurt(m, b, t, Math.round((b.boss ? 29 + Math.max(0, b.type - 2) * 4 : 14) * blow));
       emit(m, "slam", b, b.aim.x, 0, b.aim.z);
     }
   } else if (b.attack <= 0 && chant(m, b)) {

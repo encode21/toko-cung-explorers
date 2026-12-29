@@ -16,6 +16,7 @@ import {
   Swords,
   Trophy,
   Gauge,
+  LockKeyhole,
   UserPlus,
   type LucideIcon,
   Users,
@@ -23,7 +24,7 @@ import {
 } from "lucide-react";
 import { useProfile } from "@/identity/profile-store";
 import { GameButton as Button } from "@/ui/game-ui/GamePanel";
-import { lobbySquad, podiumX, type Command, type Snapshot } from "@/game/arena/store";
+import { bossOpen, lobbySquad, podiumX, type Command, type Snapshot } from "@/game/arena/store";
 import {
   botLevels,
   gunMaps,
@@ -32,6 +33,7 @@ import {
   dungeonOutfits,
   swords,
   huntLevels,
+  guardians,
   gunRoomLimit,
   gunTeamSize,
   modes,
@@ -47,6 +49,8 @@ type Props = {
   showBoard: () => void;
   level: number;
   setLevel: (n: number) => void;
+  from: number;
+  setFrom: (n: number) => void;
   access: string;
   setAccess: (s: string) => void;
   data: Snapshot | null;
@@ -64,6 +68,8 @@ export function ArenaLobby({
   showBoard,
   level,
   setLevel,
+  from,
+  setFrom,
   access,
   setAccess,
   data,
@@ -280,6 +286,33 @@ export function ArenaLobby({
                   {Math.round(huntLevels[level]!.damage * 100)}% · Kecepatan{" "}
                   {Math.round(huntLevels[level]!.tempo * 100)}% · Poin ×{level + 1}
                 </p>
+                <strong>Mulai dari</strong>
+                <div className="battle-choices" role="group" aria-label="Mulai dari">
+                  {[0, 4, 5].map((stage) => {
+                    const open = bossOpen(data?.medals, level, stage);
+                    return (
+                      <Button
+                        key={stage}
+                        aria-pressed={from === stage}
+                        disabled={!open || (!!room && !host)}
+                        onClick={() => (room ? send("from", { stage }) : setFrom(stage))}
+                      >
+                        {!open && <LockKeyhole size={13} aria-hidden />}
+                        Tk. {stage + 1}
+                        {stage > 0 && " · " + guardians[stage - 1]}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <p>
+                  {bossOpen(data?.medals, level, 5)
+                    ? "Kedua bos bisa langsung kamu lawan di kesulitan ini."
+                    : "Kalahkan " +
+                      guardians[bossOpen(data?.medals, level, 4) ? 3 : 2] +
+                      " di kesulitan ini atau yang lebih tinggi untuk membuka Tk. " +
+                      (bossOpen(data?.medals, level, 4) ? 6 : 5) +
+                      "."}
+                </p>
               </>
             )}
             {panel === "Undang" && (
@@ -304,6 +337,7 @@ export function ArenaLobby({
                     {v.host} · {modes[v.mode]} · {gun && fieldName(v.field) + " · "}
                     {v.count}
                     {v.mode === "hunt" && "/5 · " + huntLevels[v.level ?? 1]!.name}
+                    {v.stage === null && v.from ? " · Langsung Tk. " + (v.from + 1) : ""}
                     {v.stage !== null ? " · Susul tahap " + (v.stage + 2) : ""}
                   </Button>
                 ))
@@ -472,7 +506,7 @@ export function ArenaLobby({
                 {automatic ? "Tim otomatis" : team === -1 ? "Penonton" : "Tim " + sides[team]}
               </>
             ) : hunt ? (
-              "Level · " + huntLevels[level]!.name
+              "Level · " + huntLevels[level]!.name + (from ? " · Tk. " + (from + 1) : "")
             ) : (
               "Duel · 1 vs 1"
             )}
@@ -487,7 +521,11 @@ export function ArenaLobby({
             disabled={team < 0 && !host}
             onClick={() =>
               !room
-                ? send("create", { mode, ...(gun && { field }), ...(hunt && { access, level }) })
+                ? send("create", {
+                    mode,
+                    ...(gun && { field }),
+                    ...(hunt && { access, level, from }),
+                  })
                 : send(host ? "start" : "ready")
             }
           >

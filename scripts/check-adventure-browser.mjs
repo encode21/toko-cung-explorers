@@ -215,6 +215,12 @@ try {
         return structuredClone(book);
       };
       window.channels.setState({ lease: { channel: "CHANNEL-01" }, sceneReady: true });
+      window.net.setState({
+        roster: [
+          ...window.net.getState().roster.filter((p) => p.id !== window.connectionId),
+          { id: window.connectionId, name: "Cung Explorer", kalderaTier: 4 },
+        ],
+      });
     });
     try {
       await page.locator(".adventure-welcome").waitFor();
@@ -226,14 +232,14 @@ try {
       await page.getByText("Diklaim", { exact: true }).nth(2).waitFor();
       await page.keyboard.press("Escape");
       await page.locator(".adventure-level-list").waitFor({ state: "hidden" });
-      // Profile recap: one level left to claim, eight stamps, both one tap away.
+      // Profile recap: one level left to claim, nine stamps with one dungeon boss, both one tap away.
       await page.evaluate(() => window.hud.getState().setSheet("profile"));
       const recapTab = page.locator(".profile-navigation button").nth(1);
       await recapTab.locator(".profile-claimable").filter({ hasText: "1" }).waitFor();
       await shot("profile-home");
       await recapTab.click();
-      await page.getByText("8 / 15 stempel terkumpul", { exact: true }).waitFor();
-      assert.equal(await page.locator(".profile-achievements article").count(), 8);
+      await page.getByText("9 / 18 stempel terkumpul", { exact: true }).waitFor();
+      assert.equal(await page.locator(".profile-achievements article").count(), 9);
       await shot("profile-recap");
       await page.locator(".profile-achievements .profile-channel").nth(1).click();
       await page.locator(".adventure-stamps").waitFor();
@@ -257,6 +263,11 @@ try {
       await page.getByText("Pamerkan", { exact: true }).click();
       await page.getByText("Lepas", { exact: true }).waitFor();
       await shot("passport");
+      await page.locator(".adventure-stamps button").nth(15).click();
+      await page.getByText("Pedang Emas", { exact: true }).waitFor();
+      await page.getByText("Lepas pedang", { exact: true }).click();
+      await page.getByText("Pasang pedang", { exact: true }).click();
+      await shot("passport-boss");
       await page.getByRole("button", { name: "Album" }).click();
       await page.getByText("0 / 60 foto").waitFor();
       await shot("album");

@@ -14,6 +14,18 @@ export function createKalderaBook(path = ":memory:") {
     kills INTEGER NOT NULL, deaths INTEGER NOT NULL, assists INTEGER NOT NULL,
     heads INTEGER NOT NULL, best INTEGER NOT NULL, badges TEXT NOT NULL
   )`);
+  // The last fights against the two optional bosses, won or lost. `hp` is what the boss had left, in percent.
+  db.exec(`CREATE TABLE IF NOT EXISTS fights (
+    player TEXT NOT NULL, at INTEGER NOT NULL, level INTEGER NOT NULL, stage INTEGER NOT NULL,
+    kit INTEGER NOT NULL, ticks INTEGER NOT NULL, hp INTEGER NOT NULL
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS fights_player ON fights(player, at)");
+  const log = db.prepare("INSERT INTO fights VALUES (?, ?, ?, ?, ?, ?, ?)");
+  const trim = db.prepare(`DELETE FROM fights WHERE player = ?1 AND rowid NOT IN
+    (SELECT rowid FROM fights WHERE player = ?1 ORDER BY rowid DESC LIMIT 20)`);
+  const fights = db.prepare(
+    "SELECT at, level, stage, kit, ticks, hp FROM fights WHERE player = ? ORDER BY rowid DESC",
+  );
   const career = db.prepare("SELECT * FROM gun WHERE player = ?");
   const save = db.prepare("INSERT OR REPLACE INTO gun VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   const gunner = (id) => {
@@ -59,6 +71,12 @@ export function createKalderaBook(path = ":memory:") {
         JSON.stringify(r.badges),
       );
     },
+    /** Notes one boss fight and keeps the latest twenty. */
+    log(p, level, stage, ticks, hp, at = Date.now()) {
+      log.run(p.id, at, level, stage, p.kit, ticks, hp);
+      trim.run(p.id);
+    },
+    fights: (id) => fights.all(id),
     records: (id) => medals.all(id),
     tier: (id) => blade.get(id)?.tier ?? 0,
     leaders(id) {

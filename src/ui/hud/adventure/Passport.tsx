@@ -3,6 +3,7 @@ import {
   Award,
   Cat,
   Check,
+  Eclipse,
   Fish,
   Flag,
   Gift,
@@ -16,7 +17,9 @@ import {
   PawPrint,
   Plane,
   ShoppingBasket,
+  Snowflake,
   Sunrise,
+  Swords,
   TreePalm,
   Trophy,
   Zap,
@@ -26,10 +29,12 @@ import { useProfile } from "@/identity/profile-store";
 import { pollWarung } from "@/game/warung/store";
 import { rupiah } from "@/game/warung/model";
 import { worldRequest } from "@/services/world/client";
+import { useBossStamps } from "@/game/arena/blade";
 import { rememberStamps } from "@/game/adventure/place-stamps";
 import { useHud } from "@/state/hud-store";
 import { GameButton, GameModal } from "@/ui/game-ui/GamePanel";
 import { KasMoneyIcon } from "@/ui/game-ui/KasMoneyIcon";
+import { BladeButton } from "../arena/BladeButton";
 import "./adventure.css";
 
 const icons: Record<string, LucideIcon> = {
@@ -48,6 +53,9 @@ const icons: Record<string, LucideIcon> = {
   angler: Trophy,
   drag: Zap,
   meet: Heart,
+  kaldera4: Swords,
+  kaldera5: Snowflake,
+  kaldera6: Eclipse,
 };
 type Stamp = {
   code: string;
@@ -110,8 +118,10 @@ export function Passport({ levels }: { levels: boolean }) {
   useEffect(() => {
     void send({ action: "read" });
   }, [send]);
-  const stamp = data?.stamps[selected];
-  const total = data?.stamps.filter((s) => s.count >= s.target).length;
+  const bosses = useBossStamps();
+  const stamps = data && [...data.stamps, ...bosses];
+  const stamp = stamps?.[selected];
+  const total = stamps?.filter((s) => s.count >= s.target).length;
   const next = data?.levels.find((l) => l.level > data.level);
   const available = data?.levels.filter((l) => l.level <= data.level && !l.claimed).length;
   const equip = (code: string, label: string) => (
@@ -165,10 +175,10 @@ export function Passport({ levels }: { levels: boolean }) {
         </div>
       )}
       {!data && !error && <p role="status">Membuka paspor…</p>}
-      {data && stamp && !levels && (
+      {stamps && stamp && !levels && (
         <div className="adventure-spread">
           <div className="adventure-stamps">
-            {data.stamps.map((s, i) => {
+            {stamps.map((s, i) => {
               // The server ships first and may already offer a stamp this build doesn't know.
               const Icon = icons[s.code] ?? Award,
                 earned = s.count >= s.target;
@@ -191,7 +201,7 @@ export function Passport({ levels }: { levels: boolean }) {
           </div>
           <section className="adventure-stamp-info">
             <strong className="adventure-tag">
-              {total} / {data.stamps.length} stempel
+              {total} / {stamps.length} stempel
             </strong>
             <h3>{stamp.name}</h3>
             <p>{stamp.hint}</p>
@@ -211,7 +221,11 @@ export function Passport({ levels }: { levels: boolean }) {
               <strong>{stamp.badge}</strong>
             </div>
             {stamp.count >= stamp.target ? (
-              equip(stamp.code, stamp.badge)
+              bosses.some((b) => b.code === stamp.code) ? (
+                <BladeButton className="adventure-action" />
+              ) : (
+                equip(stamp.code, stamp.badge)
+              )
             ) : (
               <GameButton
                 className="adventure-action"

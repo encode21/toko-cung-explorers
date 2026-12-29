@@ -9,6 +9,22 @@
 
 Noda gelap dan pantulan bergelombang pada bodi mobil di tablet sudah hilang. Perubahan kota berlaku saat kamu berkendara, menunggangi pet, maupun berjalan kaki, tanpa mengubah pengaturan grafis.
 
+### Lawan bos Gua Kaldera langsung
+
+- Game-New: Mulai langsung dari Tk. 5 atau Tk. 6 lewat panel **Level**, setelah bos sebelumnya kamu kalahkan.
+- Game-New: Riwayat 20 pertarungan terakhir melawan Resi Embun dan Batara Gerhana tampil di **Prestasi**.
+- Game-Fix: Tingkat Normal kini lebih berat, terutama saat main sendiri. HP Resi Embun dan Batara Gerhana bertambah di semua tingkat.
+
+Bos terbuka per kesulitan. Menang di tingkat yang lebih tinggi juga membukanya di tingkat yang lebih rendah. Teman yang ikut melawan bos yang belum ia buka tidak mendapat pencapaiannya.
+
+### Pedang Kaldera
+
+- Game-New: Pemberitahuan muncul saat kamu mendapat pedang baru, lengkap dengan alasan kamu mendapatkannya.
+- Game-New: Lepas atau pasang pedang di punggung lewat hasil pertandingan, **Prestasi**, atau **Paspor Petualangan**.
+- Game-New: Tiga stempel paspor baru untuk Raksasa Kaldera, Resi Embun, dan Batara Gerhana. Bos yang sudah kamu kalahkan langsung terhitung.
+
+Pedang di punggung selalu pedang tertinggi yang kamu punya. Pilihan lepas atau pasang tersimpan di perangkatmu.
+
 ### Gua Kaldera lebih menantang
 
 - Game-New: Serangan biasa tiap peran kini berbeda. Mage dan Support menyerang dari jauh, dan Assassin lebih sakit dari belakang.

@@ -534,6 +534,8 @@ for (const size of [1, 4, 5])
     const m = {
       mode: "hunt",
       gun: false,
+      // These scripted heroes never dodge. The test is about the route through all four stages.
+      level: 0,
       players: Array.from({ length: size }, (_, i) => fighter("p" + i, "P" + i, 0, 2)),
     };
     start(m);
@@ -795,7 +797,7 @@ test("Buto spreads a volley sideways, Kaldera erupts in a line, overlapping mark
     steps(m, Math.ceil(b.windMax / DT) + 1);
     assert.deepEqual(
       m.players.map((p) => p.hp),
-      [57, 57, 57, 100],
+      [51, 51, 51, 100],
     );
     assert.deepEqual(b.marks[0], mark);
     assert.equal(m.effects.filter((e) => e.kind === "wound").length, 3);
@@ -1033,7 +1035,7 @@ test("a boss sweeps around itself on its third close move, and backing away avoi
     assert.equal(b.pose, "spin");
     if (away) p.z = 7;
     steps(m, 34);
-    assert.equal(p.hp, away ? 100 : 68);
+    assert.equal(p.hp, away ? 100 : 64);
   }
 });
 
@@ -2197,4 +2199,92 @@ test("standing by a fallen mate brings them back, fighting there does not, and a
   assert.ok(slow.ally.immune > 0 && Math.abs(slow.n - rescue.time / DT) < 3);
   assert.ok(lift(4).n < slow.n * 0.6);
   assert.equal(lift(0, true).ally.hp, 0);
+});
+
+test("a boss opens for direct fights once the one before it fell, and every fight is kept", () => {
+  const book = createKalderaBook();
+  const { room, send, join, users, arena } = setup("sword", 2, book);
+  const fell = (id, level, stage) => book.clear({ id, name: id }, level, stage, 900);
+  const lobby = () => (users[0].data.room ? send(0, "leave") : undefined);
+  const open = (level, from) => {
+    lobby();
+    send(0, "create", { mode: "hunt", access: "public", level, from });
+    return room().from;
+  };
+  assert.equal(open(1, 4), 0, "locked without a record");
+  fell("p0", 1, 3);
+  assert.equal(open(1, 4), 4);
+  assert.equal(open(0, 4), 4, "a harder clear counts for easier levels");
+  assert.equal(open(2, 4), 0, "but not for harder ones");
+  assert.equal(open(1, 5), 0, "Tk. 6 needs Tk. 5");
+  for (const bad of [3, 9, "4", null]) assert.equal(open(1, bad), 0);
+
+  open(1, 4);
+  join(1);
+  const left = room();
+  send(0, "leave");
+  assert.deepEqual([left.host, left.from], ["p1", 0], "a new host starts from their own record");
+  send(1, "leave");
+  open(1, 4);
+  join(1);
+  send(1, "from", { stage: 0 });
+  assert.equal(room().from, 4, "only the host picks");
+  send(0, "level", { level: 2 });
+  assert.equal(room().from, 0, "a harder level closes it again");
+  send(0, "level", { level: 1 });
+  send(0, "from", { stage: 4 });
+  send(0, "start");
+  const m = room();
+  assert.deepEqual([m.stage, m.map.trail.phase, m.bots[0].name], [4, "fight", "Resi Embun"]);
+
+  const win = () => {
+    const b = m.bots[0];
+    Object.assign(b, { rise: 0, hp: 1, enraged: true, attack: 99, x: 0, z: 0 });
+    Object.assign(m.players[0], { x: 0, z: 2, yaw: 0 });
+    m.bots = [b];
+    send(0, "input", {
+      room: m.id,
+      round: m.round,
+      game: m.game,
+      seq: ++seq,
+      yaw: 0,
+      press: { fire: true },
+    });
+    for (let i = 0; i < 10 && m.phase === "play"; i++) arena.step();
+  };
+  let seq = 0;
+  // A defeat is kept with what the boss had left.
+  m.bots[0].hp = m.bots[0].max / 4;
+  for (const p of m.players) p.hp = 0;
+  arena.step();
+  assert.equal(m.phase, "done");
+  assert.deepEqual(
+    book.fights("p0").map((f) => [f.level, f.stage, f.hp]),
+    [[1, 4, 25]],
+  );
+  send(0, "retry");
+  win();
+  assert.equal(m.winner, 0);
+  assert.deepEqual(
+    book.fights("p0").map((f) => f.hp),
+    [0, 25],
+  );
+  assert.ok(book.records("p0").some((v) => v.stage === 4));
+  assert.equal(book.records("p1").length, 0, "a guest who never opened it earns no medal");
+  assert.deepEqual(
+    m.players.map((p) => p.blade),
+    [5, 0],
+    "only a new sword is announced",
+  );
+  assert.equal(book.fights("p1").length, 2);
+  send(0, "sync");
+  assert.equal(users[0].data.fights.length, 2);
+  send(0, "challenge");
+  assert.equal(m.stage, 5);
+  assert.equal(m.players[0].blade, 0);
+
+  for (let i = 0; i < 30; i++) book.log({ id: "p9", kit: 0 }, 1, 4, i, 0);
+  assert.equal(book.fights("p9").length, 20);
+  assert.equal(book.fights("p9")[0].ticks, 29);
+  book.close();
 });

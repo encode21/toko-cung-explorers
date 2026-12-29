@@ -4,6 +4,7 @@ import { useMusic } from "@/game/audio/music-store";
 import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { connectionId } from "@/net/channel-store";
+import { useBlade } from "@/game/arena/blade";
 import { AUTO_FPS, LOW_POWER } from "@/game/engine/quality";
 import { useGameSettings, type GraphicsQuality } from "@/state/game-settings";
 import { useTouchControls } from "@/hooks/use-touch";
@@ -195,8 +196,7 @@ export function GameSettingsPanel() {
   const touch = useTouchControls();
   const profile = useProfile((state) => state.profile);
   const bladeTier = useNet((s) => s.roster.find((p) => p.id === connectionId)?.kalderaTier);
-  const hidden = settings.hiddenKalderaBlades;
-  const hideBlade = !!profile && hidden.includes(profile.id);
+  const { worn, toggle } = useBlade();
   const setSheet = useHud((state) => state.setSheet);
   const [copyStatus, setCopyStatus] = useState("");
   const [confirmHigh, setConfirmHigh] = useState(false);
@@ -404,18 +404,8 @@ export function GameSettingsPanel() {
             checked={settings.showOtherPetVfx}
             onChange={() => settings.update({ showOtherPetVfx: !settings.showOtherPetVfx })}
           />
-          {profile && (!!bladeTier || hideBlade) && (
-            <SettingsSwitch
-              label="Tampilkan Pedang Kaldera"
-              checked={!hideBlade}
-              onChange={() =>
-                settings.update({
-                  hiddenKalderaBlades: hideBlade
-                    ? hidden.filter((id) => id !== profile.id)
-                    : [...hidden, profile.id],
-                })
-              }
-            />
+          {profile && (!!bladeTier || !worn) && (
+            <SettingsSwitch label="Tampilkan Pedang Kaldera" checked={worn} onChange={toggle} />
           )}
           {!touch && (
             <SettingsSwitch

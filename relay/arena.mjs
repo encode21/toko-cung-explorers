@@ -49,6 +49,11 @@ function balanced(m) {
 }
 export function createArena(send, book) {
   const groups = new Map();
+  /** Tk. 5 and Tk. 6 open up once the boss before them fell, at this difficulty or a harder one. */
+  const opened = (id, level, stage) =>
+    stage < 4 || !!book?.records(id).some((v) => v.stage >= stage - 1 && v.level >= level);
+  const from = (id, level, stage) =>
+    [4, 5].includes(stage) && opened(id, level, stage) ? stage : 0;
   function state(a, error) {
     if (!a?.ws || a.ws.bufferedAmount > 128 * 1024) return;
     const m = a.room?.match ?? null;
@@ -64,6 +69,7 @@ export function createArena(send, book) {
       if (a.group.gun) payload.career = book.gunner(a.id);
       else {
         payload.medals = book.records(a.id);
+        payload.fights = book.fights(a.id);
         payload.leaders = book.leaders(a.id);
       }
     }
@@ -79,6 +85,7 @@ export function createArena(send, book) {
             count: m.players.length,
             field: m.field,
             level: m.level,
+            from: m.from ?? 0,
             stage: m.phase === "play" ? m.stage : null,
             invited: r.invites.has(a.id),
           });
@@ -128,7 +135,10 @@ export function createArena(send, book) {
       const humans = m.players.filter((v) => !v.bot);
       if (!humans.length) g.rooms.delete(r);
       else {
-        if (m.host === a.id) m.host = (humans.find((v) => !v.offline) ?? humans[0]).id;
+        if (m.host === a.id) {
+          m.host = (humans.find((v) => !v.offline) ?? humans[0]).id;
+          if (m.mode === "hunt") m.from = from(m.host, m.level, m.from);
+        }
         if (m.phase === "play" && p.team >= 0) {
           if (m.mode === "hunt") {
             if (!m.players.some((v) => !v.waiting)) finish(m, 1, "Kelompok keluar");
@@ -342,6 +352,7 @@ export function createArena(send, book) {
         inputs: new Map(),
         brains: new Map(),
       };
+      room.match.from = d.mode === "hunt" ? from(a.id, room.match.level, d.from) : 0;
       g.rooms.add(room);
       join(a, room);
     } else if (!m && d.action === "join") {
@@ -384,7 +395,9 @@ export function createArena(send, book) {
       m.phase === "lobby" &&
       [0, 1, 2].includes(d.level)
     )
-      m.level = d.level;
+      Object.assign(m, { level: d.level, from: from(a.id, d.level, m.from) });
+    else if (host && d.action === "from" && m.mode === "hunt" && m.phase === "lobby")
+      m.from = from(a.id, m.level, d.stage);
     else if (
       host &&
       d.action === "field" &&
@@ -402,9 +415,11 @@ export function createArena(send, book) {
         return state(a, "Atur dua tim seimbang dengan maksimal lima pemain per tim.");
       if (m.players.some((v) => v.team >= 0 && !v.ready && v.id !== a.id))
         return state(a, "Tunggu semua pemain siap.");
+      // The host may have changed since the boss was picked.
+      m.from = from(a.id, m.level, m.from);
       m.game++;
       m.pause = 0;
-      for (const v of m.players) v.spare = HOLD;
+      for (const v of m.players) Object.assign(v, { spare: HOLD, blade: 0 });
       start(m);
     } else if (
       host &&
@@ -414,6 +429,7 @@ export function createArena(send, book) {
         (d.action === "challenge" && m.winner === 0 && m.stage >= 3 && m.stage + 1 < stages.length))
     ) {
       if (d.action === "challenge") m.stage++;
+      for (const v of m.players) v.blade = 0;
       r.inputs.clear();
       m.game++;
       retry(m);
@@ -454,8 +470,17 @@ export function createArena(send, book) {
         if (book && fighting && m.map.trail.phase === "exit") {
           for (const player of m.players) {
             if (player.waiting || player.offline || player.team !== 0) continue;
+            // Carried along by a host who opened this boss earns no medal yet.
+            if (!opened(player.id, m.level, stage)) continue;
+            if (stage >= book.tier(player.id)) player.blade = stage + 1;
             book.clear(player, m.level, stage, m.roundTick);
           }
+        }
+        if (book && fighting && stage >= 4 && m.phase === "done") {
+          const boss = m.bots[0];
+          const hp = m.winner === 0 ? 0 : Math.max(1, Math.ceil((100 * boss.hp) / boss.max));
+          for (const v of m.players)
+            if (!v.waiting && !v.offline) book.log(v, m.level, stage, m.roundTick, hp);
         }
         if (m.round !== round) {
           r.inputs.clear();

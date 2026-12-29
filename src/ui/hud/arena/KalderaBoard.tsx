@@ -1,10 +1,20 @@
 import { Award, Check, LockKeyhole, Trophy, X } from "lucide-react";
 import { GameButton } from "@/ui/game-ui/GamePanel";
+import { bladeNames, bladeOrigin } from "@/game/arena/blade";
+import { BladeButton } from "./BladeButton";
 import type { Snapshot } from "@/game/arena/store";
-import { DT, huntLevels, kalderaAwards, stages } from "../../../../relay/arena-world.mjs";
+import {
+  DT,
+  guardians,
+  huntLevels,
+  kalderaAwards,
+  stages,
+  swords,
+} from "../../../../relay/arena-world.mjs";
 
 export function KalderaBoard({ data, close }: { data: Snapshot; close: () => void }) {
   const medals = data.medals ?? [];
+  const fights = data.fights ?? [];
   const tier = medals.reduce((best, m) => Math.max(best, m.stage + 1), 0);
   return (
     <div className="battle-backdrop kaldera-board">
@@ -58,13 +68,68 @@ export function KalderaBoard({ data, close }: { data: Snapshot; close: () => voi
               </tbody>
             </table>
             <strong>
-              Pedang Kaldera · Tingkat {tier}/{kalderaAwards.length}
+              Pedang Kaldera · {tier ? bladeNames[tier - 1] : "Belum ada"} · Tingkat {tier}/
+              {kalderaAwards.length}
             </strong>
+            {tier > 0 && (
+              <>
+                <p>
+                  Didapat karena {bladeOrigin(tier)} di tingkat{" "}
+                  {
+                    huntLevels[
+                      Math.max(...medals.filter((m) => m.stage === tier - 1).map((m) => m.level))
+                    ]!.name
+                  }
+                  .
+                </p>
+                <BladeButton />
+              </>
+            )}
             <p>
               Pedang di punggungmu saat berada di World mengikuti tahap tertinggi yang kamu
               tuntaskan. Setelah bilah emas, tantang Resi Embun dan Batara Gerhana untuk dua bilah
               berikutnya.
             </p>
+            <strong>Riwayat Tk. 5 dan Tk. 6</strong>
+            {fights.length ? (
+              <>
+                {[4, 5].map((stage) => {
+                  const own = fights.filter((f) => f.stage === stage);
+                  return (
+                    own.length > 0 && (
+                      <p key={stage}>
+                        {guardians[stage - 1]} · menang {own.filter((f) => !f.hp).length} dari{" "}
+                        {own.length} pertarungan terakhir
+                      </p>
+                    )
+                  );
+                })}
+                <table className="kaldera-fights">
+                  <tbody>
+                    {fights.map((f) => (
+                      <tr key={f.at}>
+                        <th>
+                          Tk. {f.stage + 1} · {huntLevels[f.level]!.name}
+                          <small>
+                            {new Date(f.at).toLocaleString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}{" "}
+                            · {swords[f.kit]!.role}
+                          </small>
+                        </th>
+                        <td>{f.hp ? "Kalah · HP bos sisa " + f.hp + "%" : "Menang"}</td>
+                        <td>{Math.ceil(f.ticks * DT)} dtk</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <p>Belum ada pertarungan melawan Resi Embun atau Batara Gerhana.</p>
+            )}
           </div>
           <div className="battle-options">
             <strong>

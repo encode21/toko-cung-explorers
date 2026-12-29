@@ -20,6 +20,8 @@ export type Fighter = Point & {
   kills: number;
   hp: number;
   fellAt?: number;
+  /** Tier of the World sword earned in this run, 0 for none. */
+  blade?: number;
   max: number;
   yaw: number;
   pitch: number;
@@ -180,6 +182,8 @@ export type Match = {
   clock: number;
   why: string;
   level: number;
+  /** The stage a dungeon run starts at, 0 or one of the two optional bosses. */
+  from?: number;
   stage: number;
   round: number;
   roundTick?: number;
@@ -203,6 +207,15 @@ export type Snapshot = {
     badges: Record<string, number>;
   };
   medals?: { level: number; stage: number; ticks: number }[];
+  /** Latest first. `hp` is the percentage the boss had left, 0 for a win. */
+  fights?: {
+    at: number;
+    level: number;
+    stage: number;
+    kit: number;
+    ticks: number;
+    hp: number;
+  }[];
   leaders?: { name: string; points: number; count: number; ticks: number; mine: boolean }[];
   error?: string;
   available?: { id: string; name: string; invited: boolean }[];
@@ -215,8 +228,13 @@ export type Snapshot = {
     stage: number | null;
     invited: boolean;
     level: number;
+    from: number;
   }[];
 };
+/** Tk. 5 and Tk. 6 can be started directly once the boss before them fell. The relay checks this too. */
+export function bossOpen(medals: Snapshot["medals"], level: number, stage: number) {
+  return stage < 4 || !!medals?.some((v) => v.stage >= stage - 1 && v.level >= level);
+}
 export function dungeonRole(kit: number, dungeon: boolean) {
   return dungeon ? swords[kit]!.role : null;
 }

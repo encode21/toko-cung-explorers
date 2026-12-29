@@ -45,6 +45,8 @@ export const huntLevels: {
   damage: number;
   /** Speeds up wind-ups and shortens the rest between attacks. */
   tempo: number;
+  /** How much harder each blow lands per extra hero. */
+  crowd: number;
   extra: number;
 }[];
 export const rescue: { range: number; time: number; hp: number };
