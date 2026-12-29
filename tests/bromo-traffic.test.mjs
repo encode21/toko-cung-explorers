@@ -7,6 +7,7 @@ import {
   createTollFlow,
   tollHost,
   tollSample,
+  tollTime,
   trafficId,
   validTollFrame,
 } from "../src/game/bromo/toll-flow.ts";
@@ -14,6 +15,62 @@ import {
 const vehicles = new Map();
 const host = "first";
 const base = Math.round(TOLL_LOOP * 1000) + 8000;
+
+test("clock corrections and a missing broadcast do not stall moving traffic", () => {
+  for (const fps of [30, 60]) {
+    const dt = 1 / fps;
+    let now, car, jeep;
+    // 200 ms broadcasts with 150 ms transit time. Lose one update each second.
+    let sent = 0;
+    for (let n = 0; n < fps * 6; n++) {
+      const elapsed = n * 1000 * dt;
+      const clockError = [0, 75, -40][Math.floor(n / fps) % 3];
+      now = tollTime(now, base + elapsed + clockError, dt);
+      const tick = Math.floor((elapsed - 150) / 200);
+      if (tick >= 0 && tick % 5 !== 3) sent = tick * 200;
+      const age = now - (base + sent);
+      const next = tollSample([0, 8 + sent / 1000, 1, 0], age, car?.progress, dt);
+      const tour = tollSample([tollCars.length, 80 + sent / 100, 1, 0], age, jeep?.progress, dt);
+      if (car) {
+        assert.ok(Math.abs((car.z - next.z) / dt - 20) < 0.5);
+        assert.ok(Math.abs((tour.progress - jeep.progress) / dt - 10) < 0.25);
+      }
+      car = next;
+      jeep = tour;
+    }
+  }
+});
+
+test("a delayed speed correction is gradual, a stop is immediate and stale cars stay put", () => {
+  const car = [0, 10, 1, 0];
+  const moving = tollSample(car, 100, 10.12, 1 / 60);
+  assert.ok(moving.progress > 10.12 && moving.progress < 10.12 + 1 / 60);
+  const stop = tollSample([0, 10.14, 0, 0], 150, moving.progress, 1 / 60);
+  assert.equal(stop.progress, 10.14);
+  assert.equal(stop.speed, 0);
+  assert.deepEqual(tollSample(car, 2000), tollSample(car, 600));
+  assert.equal(tollSample(car, 600).speed, 0);
+  assert.equal(tollSample(car, 610, 10.58, 1 / 30).progress, 10.58);
+});
+
+test("a queue behind a slow driver settles to the lead speed without repeated stops", () => {
+  const advance = createTollFlow();
+  let frame = {
+    host,
+    at: 6000,
+    cars: [
+      [0, 6, 0.25, 0],
+      [1, 3.6, 1, 1],
+    ],
+  };
+  for (let n = 1; n <= 100; n++) {
+    const driver = { x: -8505.9, z: 3359 - n * 0.5 };
+    frame = advance(host, 6000 + n * 100, frame, [driver], [driver], vehicles, {});
+    const follower = frame.cars.find(([i]) => i === 1);
+    assert.ok(follower[2] > 0 && follower[2] < 0.4);
+    if (n > 40) assert.ok(Math.abs(tollSample(follower, 0).speed - 5) < 0.1);
+  }
+});
 
 test("a stopped Malang arrival keeps its exit clear and caps new departures until traffic moves", () => {
   const advance = createTollFlow();

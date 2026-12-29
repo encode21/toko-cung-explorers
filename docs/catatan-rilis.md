@@ -4,6 +4,7 @@
 
 ### Bus kota dan lalu lintas Bromo
 
+- Game-Fix: Mobil NPC dan jip wisata di Bromo bergerak lebih mulus saat mengantre atau saat koneksi terlambat.
 - Game-Fix: Bus kota menjaga jarak saat mengantre dan mendapat giliran lebih cepat di persimpangan.
 - Game-Fix: Mobil NPC memberi ruang di pintu masuk tol Bromo dan lebih sedikit mobil baru yang masuk saat macet.
 - Game-Fix: Pemain yang baru masuk kota melihat model mobil NPC yang sama meski jam sudah berganti.

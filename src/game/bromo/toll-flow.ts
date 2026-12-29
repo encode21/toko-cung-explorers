@@ -71,13 +71,37 @@ export function validTollFrame(frame: TollFrame, host: string, now: number, prev
   );
 }
 
-export function tollSample([i, t, pace, bay]: Row, ageMs: number) {
-  const dt = (pace * Math.max(0, Math.min(250, ageMs))) / 1000;
+/** Drive motion from frame time. Polling the server can move its clock in either direction. */
+export function tollTime(previous: number | undefined, serverMs: number, dt: number) {
+  if (previous === undefined || dt > 1) return serverMs;
+  const next = previous + dt * 1000;
+  const drift = serverMs - next;
+  if (Math.abs(drift) > 2000) return serverMs;
+  // Correct ordinary drift at up to 2% without reversing or skipping a frame.
+  return next + Math.max(-20 * dt, Math.min(20 * dt, drift * dt));
+}
+
+// Two 200 ms broadcast intervals plus transit time and clock skew. Stop on longer outages.
+const COAST_MS = 600;
+export function tollSample([i, t, pace, bay]: Row, ageMs: number, previous?: number, dt = 0) {
+  const rate = i < firstJeep ? 1 : CONVOY_SPEED;
+  const age = Math.max(0, Math.min(COAST_MS, ageMs));
+  let progress = t + (rate * pace * age) / 1000;
+  if (previous !== undefined && pace > 0 && dt > 0 && dt < 0.25) {
+    // Reconcile along the road, so bends and hills keep their exact shape. Real
+    // stops, a new departure and a change of carriageway take effect immediately.
+    const predicted = previous + rate * pace * dt;
+    const error = (progress - predicted) / rate;
+    if (Math.abs(error) < 0.75) {
+      const correction = Math.max(-pace * 0.5, Math.min(0.25, error * 6));
+      progress = ageMs >= COAST_MS ? previous : predicted + rate * correction * dt;
+    }
+  }
   const p =
     i < firstJeep
-      ? tollCarAt(Math.min(TOLL_LOOP, t + dt), tollCars[i]!.inner, bay)
-      : convoyAt(t + dt * CONVOY_SPEED, bay);
-  return { ...p, speed: ageMs > 250 ? 0 : p.speed * pace };
+      ? tollCarAt(Math.min(TOLL_LOOP, progress), tollCars[i]!.inner, bay)
+      : convoyAt(progress, bay);
+  return { ...p, progress, speed: ageMs >= COAST_MS ? 0 : p.speed * pace };
 }
 
 /** Only the elected Bromo peer advances queues, including those near distant players. */
@@ -113,7 +137,10 @@ export function createTollFlow() {
       (b) => !lastEntrance.some((q) => Math.hypot(q.x - b.x, q.z - b.z) < 15),
     );
     lastEntrance = entrance;
-    const dt = previous ? Math.max(0, Math.min(0.25, (now - previous.at) / 1000)) : 0;
+    // On handoff retain the movement already shown on this client. A slow host
+    // still limits each physics step so it cannot jump past a stopped driver.
+    const limit = previous?.host === host ? 250 : COAST_MS;
+    const dt = previous ? Math.max(0, Math.min(limit, now - previous.at)) / 1000 : 0;
     const old = new Map(previous?.cars.map((row) => [row[0], row]));
     const skipped = new Set(previous?.skipped);
     const cars: Row[] = [],
@@ -165,6 +192,7 @@ export function createTollFlow() {
       // Work front to back in route time, independent of local graphics settings.
       const ordered = [...progress].sort((a, b) => b[1] - a[1]);
       let ahead = jeep && ordered.length ? ordered.at(-1)![1] + loop : Infinity,
+        leadPace = 1,
         stopped = 0;
       for (const [i, t] of ordered) {
         const index = first + i;
@@ -195,7 +223,10 @@ export function createTollFlow() {
           parking,
         );
         const braking = jeep ? 12 : 4 + p.speed * 1.6;
-        let pace = bay < 0 || gap < headway ? 0 : Math.min(1, room / braking);
+        // Match a slower queue before reaching the minimum gap instead of
+        // alternating between a full stop and cruising speed on successive ticks.
+        const follow = leadPace + (gap - headway) / 1.4;
+        let pace = bay < 0 || gap < headway ? 0 : Math.min(1, room / braking, follow);
         for (const b of blockers) {
           const along = (b.x - p.x) * dx + (b.z - p.z) * dz;
           const side = Math.abs((b.x - p.x) * dz - (b.z - p.z) * dx);
@@ -216,6 +247,7 @@ export function createTollFlow() {
           pace = 0;
         }
         ahead = t;
+        leadPace = pace;
         cars.push([index, t, pace, Math.max(0, bay)]);
       }
     }

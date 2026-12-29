@@ -163,7 +163,7 @@ type VehicleImpact = {
 };
 type Shove = { id: string; x: number; z: number };
 // The Bromo host also validates hits beside other players, beyond its own draw distance.
-export const tollPositions = new Map<string, { x: number; z: number }>();
+export const tollPositions = new Map<string, { x: number; z: number; progress: number }>();
 const lastImpact = new Map<string, number>();
 /** Pushes from other drivers, waiting for the next frame of the car they hit. */
 export const shoves = new Map<string, { x: number; z: number }>();

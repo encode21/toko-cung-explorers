@@ -340,6 +340,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **29 Desember 2026** — [Gerak NPC Bromo](../src/game/bromo/toll-flow.ts) mengikuti waktu tiap frame dengan koreksi jam bertahap. Penerima menyelaraskan posisi di sepanjang rute dan menghentikan prediksi setelah 600 ms tanpa data baru. Antrean menyesuaikan laju dengan kendaraan di depan. [Uji gerak](../tests/bromo-traffic.test.mjs) lulus pada 30 dan 60 FPS dengan jeda 150 ms dan satu pembaruan hilang tiap detik.
+
 - **29 Desember 2026** — Mobil tol dan jip wisata berbagi posisi dan kerusakan melalui kanal lalu lintas. Proses kompilasi efek penyok hanya memakai salinan material bodi agar aman ketika NPC keluar dari jarak gambar. Pintu masuk Malang dilindungi saat pemain datang dan antrean membatasi kemunculan baru. Mobil langka mengikuti pilihan pemain yang memimpin simulasi sampai rute dimuat ulang. Di kota, dua bus tambahan mengikuti antrean dan giliran simpang dengan siklus normal 19 detik. Waktu penyeberangan tetap 15 detik. Uji lewat `BUS_TRAFFIC_ONLY=1 node scripts/check-transit-browser.mjs`.
 
 - **29 Desember 2026** — [Kurir warung](../src/game/delivery/courier.ts) memuat dus di belakang armada lalu naik ke kursi pengemudi sebelum berangkat. Satu kendaraan membawa semua pesanan dalam satu perjalanan. Kapasitas, kepemilikan, waktu tiba, dan pembayaran tetap mengikuti server. Tes pengantaran dan `npm run check:mobil` lulus. Di pratinjau Chrome mendatar, Nisa memuat dus lalu berangkat dengan motor dan Viar.

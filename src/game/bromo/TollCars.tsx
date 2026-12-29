@@ -29,6 +29,7 @@ import {
   trafficId,
   tollHost,
   tollSample,
+  tollTime,
   validTollFrame,
   type TollFrame,
 } from "./toll-flow";
@@ -48,6 +49,7 @@ export function TollCars() {
       warm: [...new Set(tollCars.map(({ kind }) => trafficCarPath(kind)))],
       scan: 0,
       sent: 0,
+      time: undefined as number | undefined,
       hidden: new Set<number>(),
       frame: undefined as TollFrame | undefined,
       applied: undefined as TollFrame | undefined,
@@ -75,13 +77,14 @@ export function TollCars() {
       pakisBar.npc = false;
     };
   }, [state]);
-  useFrame(({ clock, gl, camera, scene }) => {
+  useFrame(({ clock, gl, camera, scene }, dt) => {
     // City shaders use different lights. Reuse one lobby model per frame so its
     // programs survive gaps between passing cars, without loading any more GLBs.
     const url = state.warm.pop();
     const traffic = url && warmCopies.get(url)?.traffic;
     if (traffic) gl.compile(traffic, camera, scene);
-    const now = mobilityNow();
+    const now = tollTime(state.time, mobilityNow(), dt);
+    state.time = now;
     const [px, , pz] = useGame.getState().playerPos;
     const net = useNet.getState();
     const host = net.connected ? tollHost(net.roster) : playerId;
@@ -158,9 +161,9 @@ export function TollCars() {
     }
     for (const row of frame.cars) {
       const i = row[0],
-        p = tollSample(row, age);
-      const id = trafficId(i);
+        id = trafficId(i);
       const last = tollPositions.get(id);
+      const p = tollSample(row, age, frame.host === playerId ? undefined : last?.progress, dt);
       // A late packet must never enable a collider inside a driver who just arrived.
       if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 20) {
         if (Math.hypot(px - p.x, pz - p.z) < 6) state.hidden.add(i);
