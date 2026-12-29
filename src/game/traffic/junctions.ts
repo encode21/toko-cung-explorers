@@ -33,10 +33,10 @@ export function createJunctionAdmission() {
       radius: gate ? 20.5 : JUNCTION_RADIUS,
       owner: "",
       ownerEntered: false,
-      waiting: new Map<string, number>(),
+      // Updating a light changes eligibility, never the Map's arrival order.
+      waiting: new Map<string, "held" | "ready">(),
     };
   });
-  let ticket = 0;
   return {
     clear() {
       for (const j of junctions) {
@@ -81,20 +81,21 @@ export function createJunctionAdmission() {
         const yieldLane = halteTurn && isBus(id) && passingBusRear(pose, vehicles);
         if (yieldLane) clearance = 0;
         const held = yieldLane || (distance >= boundary && signalGap < distance + boundary);
-        if (held) {
-          j.waiting.delete(id);
-          if (j.owner === id) {
-            j.owner = "";
-            j.ownerEntered = false;
-          }
+        if (held && j.owner === id) {
+          j.owner = "";
+          j.ownerEntered = false;
         }
-        if (distance > boundary + pose.speed ** 2 / 3.2 + 3) continue;
+        if (distance > boundary + pose.speed ** 2 / 3.2 + 3) {
+          if (held && j.waiting.has(id)) j.waiting.set(id, "held");
+          continue;
+        }
         if (relativeToVehicle(j.point, pose).along < -3 && j.owner !== id) continue;
+        const wasReady = j.waiting.get(id) === "ready";
+        j.waiting.set(id, held ? "held" : "ready");
         if (held) {
           clearance = Math.min(clearance, Math.max(0, distance - boundary));
           continue;
         }
-        if (!j.waiting.has(id)) j.waiting.set(id, ticket++);
         const owner = vehicles.get(j.owner);
         if (owner && !j.ownerEntered && j.owner !== id) {
           const ahead = relativeToVehicle(pose, owner);
@@ -119,9 +120,23 @@ export function createJunctionAdmission() {
             ([, v]) =>
               Math.hypot(v.x - j.point.x, v.z - j.point.z) < j.radius + (v.halfLength ?? 2.05),
           );
-          j.owner = resident?.[0] ?? [...j.waiting].sort((a, b) => a[1] - b[1])[0]![0];
-          j.ownerEntered = !!resident;
-          if (!j.waiting.has(j.owner)) j.waiting.set(j.owner, ticket++);
+          if (resident) {
+            j.owner = resident[0];
+            j.ownerEntered = true;
+            j.waiting.set(j.owner, "ready");
+          } else {
+            // Give older arrivals on the same signal one frame to observe green,
+            // even if a newcomer updates first. Red cross traffic can be skipped.
+            for (const [key, state] of j.waiting) {
+              if (key === id) {
+                j.owner = id;
+                break;
+              }
+              if (state === "ready") break;
+              const earlier = vehicles.get(key)!;
+              if (!wasReady && Math.abs(earlier.dx * pose.dx + earlier.dz * pose.dz) > 0.7) break;
+            }
+          }
         }
         // Stop the nose before the junction; a long bus needs its whole turning envelope clear.
         if (j.owner !== id && distance >= boundary - 0.5)

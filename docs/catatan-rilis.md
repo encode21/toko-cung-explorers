@@ -91,6 +91,7 @@ Salju di jalan, pepohonan, dan atap sudah mencair. Boneka salju juga sudah pergi
 
 ### Bus kota dan lalu lintas Bromo
 
+- Game-Fix: Bus Transjakarta dan mobil NPC kini tetap mendapat giliran sesuai urutan antrean saat lampu kembali hijau.
 - Game-Fix: Bus yang keluar dari Halte Toko Cung kini menunggu mobil di samping dan di depan lewat agar simpang tidak terkunci.
 - Game-Fix: Mobil NPC di iPad kini memakai model yang lebih ringan saat jalan ramai.
 - Game-Fix: Gerakan mobil NPC dan bus kota lebih mulus dan selaras saat bermain bersama.
