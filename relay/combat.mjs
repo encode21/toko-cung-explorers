@@ -86,6 +86,7 @@ function spawn(m, p) {
     cd3: 0,
     cast: null,
     respawn: 0,
+    fellAt: undefined,
     immune: 1,
     slow: 0,
     fire: 0,
@@ -367,6 +368,7 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
   if (damage || m.mode !== "hunt") a.flash = 0.16;
   unbalance(m, a, damage * weight);
   if (a.hp <= 0) {
+    if (m.mode === "hunt" && a.team === 0) a.fellAt = m.roundTick;
     p.kills = (p.kills || 0) + 1;
     emit(m, "out", a);
     Object.assign(m.effects.at(-1), { by: p.id, head });

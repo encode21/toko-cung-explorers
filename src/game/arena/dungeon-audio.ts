@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { Camera } from "three";
 import { ensureAudioContext } from "../audio/audio-context";
 import { audioBus, worldAudioAudible } from "../audio/audio-manager";
+import { useMusic } from "../audio/music-store";
 import { isCalderaImpact, type Effect, type Fighter, type Mob } from "./store";
 
 // The first five two-second samples follow the sword loadout order.
@@ -37,11 +38,33 @@ function contact(ctx: AudioContext, shield: boolean) {
 function cavern() {
   const ctx = ensureAudioContext();
   const cancel = new AbortController();
-  const wind = ctx.createBufferSource(),
-    bed = ctx.createGain();
-  bed.gain.value = 0;
-  wind.loop = true;
-  wind.connect(bed).connect(audioBus("ambience"));
+  function loop(name: "cave" | "music", level: () => number) {
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.loop = true;
+    source.connect(gain).connect(audioBus(name === "music" ? "music" : "ambience"));
+    load(ctx, name, cancel.signal)
+      .then((buffer) => {
+        if (!buffer || cancel.signal.aborted) return;
+        source.buffer = buffer;
+        source.start();
+        gain.gain.setTargetAtTime(level(), ctx.currentTime, 0.42);
+      })
+      .catch(() => undefined);
+    cancel.signal.addEventListener("abort", () => {
+      if (source.buffer) source.stop();
+      gain.disconnect();
+    });
+    return gain;
+  }
+  loop("cave", () => 0.37);
+  const musicLevel = () => 0.12 * useMusic.getState().bgmVolume;
+  const music = loop("music", musicLevel);
+  const unsubscribe = useMusic.subscribe((next, prev) => {
+    if (next.bgmVolume !== prev.bgmVolume)
+      music.gain.setTargetAtTime(musicLevel(), ctx.currentTime, 0.04);
+  });
   const mix = ctx.createGain(),
     echo = ctx.createDelay(),
     rock = ctx.createBiquadFilter(),
@@ -58,14 +81,6 @@ function cavern() {
   const strike = contact(ctx, false),
     clash = contact(ctx, true);
   const voices = new Set<AudioBufferSourceNode>();
-  load(ctx, "cave", cancel.signal)
-    .then((buffer) => {
-      if (!buffer || cancel.signal.aborted) return;
-      wind.buffer = buffer;
-      wind.start();
-      bed.gain.setTargetAtTime(0.37, ctx.currentTime, 0.42);
-    })
-    .catch(() => undefined);
   async function prepare(name: keyof typeof clips) {
     const clip = await load(ctx, name, cancel.signal).catch(() => undefined);
     if (clip) clips[name] = clip;
@@ -172,10 +187,9 @@ function cavern() {
       }
     },
     close() {
+      unsubscribe();
       cancel.abort();
       for (const source of voices) source.stop();
-      if (wind.buffer) wind.stop();
-      bed.disconnect();
       mix.disconnect();
       wet.disconnect();
     },

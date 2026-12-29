@@ -64,7 +64,7 @@ export function dungeonSword(scene: Object3D) {
     const rising = pose === "launch";
     const high = pose === "vault" || pose === "plunge" ? 1 : charge * rest;
     const reach = Math.sin(cut * Math.PI);
-    const blend = started ? 1 - Math.exp(-46 * dt) : 1;
+    const blend = started ? 1 - Math.exp(-(pose === "fallen" ? 7 : 46) * dt) : 1;
     started = true;
     function angle(ready: number, strike: number, raised: number, block: number) {
       return lerp(lerp(lerp(ready, strike, weight), raised, high), block, guard);
@@ -72,6 +72,23 @@ export function dungeonSword(scene: Object3D) {
     function rotate(i: number, x: number, y: number, z: number) {
       target.setFromEuler(angles.set(x, y, z, "YXZ"));
       bones[i]!.quaternion.copy(rotation[i]!.slerp(target, blend));
+    }
+    if (pose === "fallen") {
+      // The elbows relax first. Keep each weapon in its own hand as it settles on the floor.
+      rotate(0, 0.15, 0, 0.85);
+      rotate(1, -0.2, 0, 0.13);
+      rotate(2, 0, 0, 0);
+      rotate(3, 0.18, 0, -0.54);
+      rotate(4, -0.24, 0, -0.16);
+      readParachuteGrip(scene, "Right", body, blade.position);
+      target.setFromEuler(angles.set(0, 0.14, -2.14));
+      blade.quaternion.slerp(target, blend);
+      if (offhand) {
+        readParachuteGrip(scene, "Left", body, offhand.position);
+        target.setFromEuler(angles.set(0, -0.12, dual ? 1.98 : 0.24));
+        offhand.quaternion.slerp(target, blend);
+      }
+      return;
     }
     const lift = overhead
       ? lerp(2.16, 0.82, rising ? 1 - cut : cut)
@@ -149,6 +166,11 @@ export function dungeonStride(scene: Object3D) {
     sole = new Quaternion();
   const center = legs[0]!.leg.position.clone().lerp(legs[1]!.leg.position, 0.5);
   let applied = false;
+  function savePose() {
+    applied = true;
+    origin.copy(body.position);
+    joints.forEach((joint, i) => rest[i]!.copy(joint.quaternion));
+  }
   return {
     scene,
     wield: dungeonSword(scene),
@@ -159,10 +181,20 @@ export function dungeonStride(scene: Object3D) {
       joints.forEach((joint, i) => joint.quaternion.copy(rest[i]!));
       applied = false;
     },
+    fall(t: number) {
+      savePose();
+      const settle = smoothstep(t, 0.12, 0.69);
+      head.rotation.y -= 0.56 * settle;
+      for (const { leg, knee } of legs) {
+        const sign = Math.sign(leg.position.x);
+        const bend = (sign > 0 ? 0.46 : 0.24) * Math.sin(Math.PI * smoothstep(t, 0, 0.7));
+        leg.rotation.x -= bend;
+        knee.rotation.x += bend * 1.85;
+        leg.rotation.z += sign * 0.18 * settle;
+      }
+    },
     apply(turn: Quaternion, travel: Vector3, crouch: number, plant: number, airborne = 0) {
-      applied = true;
-      origin.copy(body.position);
-      joints.forEach((joint, i) => rest[i]!.copy(joint.quaternion));
+      savePose();
       // The chibi rig parents both legs to Body. Turn around the hips, not the floor.
       inverse.copy(turn).invert();
       pivot.copy(center).applyQuaternion(body.quaternion).add(origin);

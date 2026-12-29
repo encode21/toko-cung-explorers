@@ -107,13 +107,16 @@ function useActor(p: Fighter | Mob, position?: Vector3, dungeon = false) {
 }
 
 const FALLEN = 1.75;
-/** Topple in half a second, lie still, then break up. Someone already down on arrival stays hidden. */
+/** Topple, settle, then fade only for actors that leave the field. */
 function useFall(hp: number) {
   const s = useRef({ t: hp > 0 ? 0 : FALLEN, fresh: hp > 0 });
   const state = s.current;
   if (hp > 0) state.fresh = true;
   return {
     fresh: state.fresh,
+    get elapsed() {
+      return state.t;
+    },
     step(dt: number) {
       const t = (state.t += dt);
       const k = Math.min(1, t / 0.46);
@@ -262,6 +265,17 @@ export function Hero({
     if (dungeon) {
       frameTime.current = dt;
       stride.current?.restore();
+      if (p.hp <= 0) {
+        const { t, tip } = fall.step(dt);
+        const lean = still ? 1 : tip;
+        speed.current = swing.current = guard.current = raise.current = dodge.current = 0;
+        spin.current!.rotation.y = 0;
+        g.rotation.set(-1.49 * lean, 0, 0.14 * lean);
+        // Keep the full-size body on the relay's last position, even after spectating starts.
+        group.current!.position.set(p.x, Math.max(floor, p.y - 11 * t * t) + 0.24 * lean, p.z);
+        group.current!.rotation.y = Math.PI - p.yaw;
+        return;
+      }
       dodge.current = MathUtils.damp(dodge.current, Number(p.dash > 0), p.dash > 0 ? 29 : 14, dt);
     } else {
       const strafe = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
@@ -347,9 +361,26 @@ export function Hero({
     if (!gun) {
       const { t, cut, rest } = stroke();
       const active = swing.current > 0 ? 1 - rest : 0;
-      if (dungeon && p.hp > 0) {
+      if (dungeon) {
         if (stride.current?.scene !== scene)
           stride.current = scene.getObjectByName("LeftLeg") ? dungeonStride(scene) : null;
+        if (stride.current && p.hp <= 0) {
+          stride.current.fall(still ? 1 : fall.elapsed);
+          stride.current.wield(
+            g,
+            held,
+            "fallen",
+            1,
+            false,
+            0,
+            0,
+            0,
+            still ? 1 : frameTime.current,
+            offhand.current,
+            dual,
+          );
+          return;
+        }
         const plant = active * (0.35 + cut * 0.65);
         const drop = dodge.current * 0.17 + guard.current * 0.06 + raise.current * 0.09;
         stride.current?.apply(
@@ -429,7 +460,7 @@ export function Hero({
           )}
         </group>
       </group>
-      {fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
+      {!dungeon && fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
       {!self && p.hp > 0 && <Health p={p} y={2} />}
       {p.hp > 0 && (p.parry > 0 || p.shield > 0 || (!dungeon && !splash && p.flash > 0)) && (
         <mesh position-y={0.94}>
@@ -442,7 +473,7 @@ export function Hero({
           />
         </mesh>
       )}
-      {!gun && p.charge > 0.15 && (
+      {!gun && p.hp > 0 && p.charge > 0.15 && (
         <mesh position-y={0.1} rotation-x={-Math.PI / 2}>
           <ringGeometry
             args={[0.62, p.charge >= 1.1 ? 0.92 : p.charge >= 0.45 ? 0.76 : 0.66, 32]}

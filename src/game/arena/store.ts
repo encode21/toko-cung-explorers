@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { fields, swords, type ArenaMap, type Point } from "../../../relay/arena-world.mjs";
+import { DT, fields, swords, type ArenaMap, type Point } from "../../../relay/arena-world.mjs";
 export type Fighter = Point & {
   id: string;
   connection: string;
@@ -19,6 +19,7 @@ export type Fighter = Point & {
   offline: number;
   kills: number;
   hp: number;
+  fellAt?: number;
   max: number;
   yaw: number;
   pitch: number;
@@ -224,24 +225,29 @@ export const useArena = create<{
 }));
 let finaleTimer: ReturnType<typeof setTimeout> | undefined;
 export function arenaMessage(data: Snapshot | null) {
-  // Save the result immediately, but let the last shatter or blast finish on the field.
+  // Save the result immediately, but keep the field mounted for the final impact.
   const previous = useArena.getState();
   const before = previous.data?.room;
   const room = data?.room;
   // The relay only names these maps, see arena.mjs.
   if (room?.field && fields[room.field]) room.map = fields[room.field]!;
+  const wipe =
+    room?.mode === "hunt" && room.winner === 1 && room.players.some((p) => !p.waiting && p.hp <= 0);
   const finish =
-    (room?.gun || (room?.mode === "hunt" && room.winner === 0)) &&
+    (room?.gun || room?.mode === "hunt") &&
     room.phase === "done" &&
     before?.id === room.id &&
     before.game === room.game;
   const start =
     finish &&
     before.phase === "play" &&
-    room.effects.some((e) => e.kind === (room.gun ? "splash" : "out"));
+    (wipe || room.effects.some((e) => e.kind === (room.gun ? "splash" : "out")));
   if (!finish || start) clearTimeout(finaleTimer);
   if (start)
-    finaleTimer = setTimeout(() => useArena.setState({ finale: false }), room.gun ? 650 : 1550);
+    finaleTimer = setTimeout(
+      () => useArena.setState({ finale: false }),
+      room.gun ? 650 : wipe ? 2100 : 1550,
+    );
   useArena.setState({
     data,
     finale: start || (finish && previous.finale),
@@ -254,6 +260,12 @@ export type Command = (action: string, args?: Record<string, unknown>) => void;
 export function observer(room: Match, id: string, watch: number) {
   const own = room.players.find((p) => p.id === id);
   if (own && own.team >= 0 && !own.waiting && (own.hp > 0 || own.respawn > 0)) return own;
+  if (room.mode === "hunt" && room.roundTick !== undefined) {
+    // Stay with the fall before switching to a surviving teammate.
+    if (own?.fellAt != null && (room.roundTick - own.fellAt) * DT < 1.2) return own;
+    if (room.phase === "done" && room.winner === 1)
+      return room.players.find((v) => v.fellAt === room.roundTick) ?? own;
+  }
   const alive = room.players.filter((v) => v.team >= 0 && !v.waiting && v.hp > 0);
   return alive.length ? alive[watch % alive.length] : own;
 }

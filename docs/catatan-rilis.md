@@ -124,6 +124,10 @@ Saat melintasi tol, jalan di depanmu muncul bertahap setelah area tujuan siap.
 
 ### Gua Kaldera
 
+- Game-New: Musik latar mengalun pelan selama pertarungan di Gua Kaldera.
+- Game-Fix: Di layar sentuh, analog mengikuti sentuhan di sisi kiri dan profil pindah ke kiri atas.
+- Game-Fix: Kamu bisa melihat karaktermu jatuh sebelum kamera berpindah ke teman atau hasil pertandingan muncul.
+- Game-Fix: Rekan yang tumbang tetap terlihat di tempat jatuhnya sampai tahap berakhir.
 - Game-New: Kamu bisa menyembunyikan Pedang Kaldera di punggung lewat Pengaturan.
 - Game-Fix: Pedang Kaldera kini lebih rapat ke punggung dan mengikuti gerakan badan.
 - Game-Fix: Tanker kini membawa pedang dan tameng, sedangkan Assassin bertarung dengan dua belati.
@@ -144,6 +148,8 @@ Saat melintasi tol, jalan di depanmu muncul bertahap setelah area tujuan siap.
 - Game-Fix: Tebasan, jurus, dan gerak kamera kini lebih jelas saat bertarung.
 - Game-Fix: Kursor bebas saat menjelajah dan tetap bebas di tablet.
 
+Atur volume **Musik (BGM)** di Pengaturan atau matikan **BGM** untuk bermain tanpa musik.
+Sentuh lalu geser sisi kiri layar untuk berjalan. Sambil berjalan, geser sisi kanan dengan jari lain untuk mengarahkan kamera saat target tidak terkunci.
 Buka **Pengaturan → Kontrol permainan** dan matikan **Tampilkan Pedang Kaldera** untuk menyembunyikannya dari semua pemain. Pilihanmu tersimpan untuk akun ini di perangkat ini. Kamu tetap memiliki pedang dan bisa menampilkannya lagi kapan saja.
 Di lobi dungeon, tab **Pedang** kini bernama **Peran**. Tongkat Mage dan Support tetap mengikuti peranmu meski kamu berganti kostum.
 Tekan **Skor** untuk membuka hasil pertempuran dan **Podium** untuk kembali melihat kelompokmu. Serangan, eliminasi, dan pemulihan HP teman ikut menentukan MVP.

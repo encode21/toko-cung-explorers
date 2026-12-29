@@ -741,6 +741,30 @@
   transform: var(--stick);
   pointer-events: none;
 }
+.battle-look.floating ~ .battle-vitals {
+  top: var(--game-edge-top);
+  bottom: auto;
+}
+.battle-look.floating ~ .battle-chapter {
+  top: calc(var(--game-edge-top) + 70px);
+}
+.battle-look.floating .battle-stick {
+  pointer-events: none;
+  left: max(17%, calc(var(--edge) + var(--unit)));
+  top: 72%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  opacity: 0.55;
+}
+.battle-look.floating[data-moving] .battle-stick {
+  left: clamp(calc(var(--edge) + var(--unit)), var(--origin-x), calc(50% - var(--unit)));
+  top: clamp(
+    calc(var(--game-edge-top) + 105px + var(--unit)),
+    var(--origin-y),
+    calc(100% - var(--game-edge-bottom) - var(--unit))
+  );
+  opacity: 1;
+}
 .battle-gun .battle-stick::before {
   content: "";
   position: absolute;

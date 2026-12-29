@@ -109,7 +109,7 @@ function EffectView({
   const healing = e.kind === "heal";
   const wounded = e.kind === "wound";
   if (e.kind === "damage" || healing || wounded) {
-    if (e.actor !== id) return null;
+    if (e.actor !== id || (dungeon && wounded && p && p.hp <= 0)) return null;
     return (
       <Suspense fallback={null}>
         <Billboard
@@ -252,6 +252,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     focusYaw: 0,
     boss: 0,
     close: 0,
+    collapse: 0,
     aim: 0,
     bob: 0,
     roll: 0,
@@ -329,6 +330,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     if (initial.current !== key) {
       initial.current = key;
       cameraMotion.current.reach = 0;
+      cameraMotion.current.collapse = 0;
       trigger.current = newTrigger(p.fired);
       prediction.clear();
       error.setScalar(0);
@@ -528,16 +530,30 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         const close = boss ? Math.max(0, 1 - Math.hypot(p.x - boss.x, p.z - boss.z) / 10) : 0;
         rig.boss += (Number(!!boss) - rig.boss) * ease;
         rig.close += (close - rig.close) * ease;
+        rig.collapse += (Number(p.hp <= 0) - rig.collapse) * (still ? 1 : 1 - Math.exp(-dt * 5));
         // Follow the apex more gently than the fighter. Keep the landing spot in view.
         cam.position.y += 0.17 + 0.72 * rig.boss + rig.close * 0.54 - position.y * 0.44;
         cam.rotation.x -= 0.11 + 0.03 * rig.boss - rig.close * 0.2;
+        // Reframe the ground as the fighter falls, even when the boss was overhead.
+        if (p.hp <= 0) {
+          const fall = rig.collapse;
+          cam.position.x -= Math.sin(p.yaw) * 0.8 * fall;
+          cam.position.z += Math.cos(p.yaw) * 0.8 * fall;
+          cam.position.y += (0.32 - cam.position.y) * fall;
+          cam.rotation.x += (-0.78 - cam.rotation.x) * fall;
+          // Look toward the attacker so its back cannot hide the landing.
+          const attacker = m.bots.find((b) => b.id === p.killer);
+          const facing = attacker ? Math.atan2(p.x - attacker.x, p.z - attacker.z) : -p.yaw;
+          const angle = facing + 0.5 - cam.rotation.y;
+          cam.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * fall;
+        }
       } else cam.position.y -= 0.15;
       const follow = hunt ? 3.95 + 0.63 * rig.boss + rig.close * 1.56 + position.y * 0.68 : 3.32;
       const side = offset.set(Math.cos(rig.yaw), 0, Math.sin(rig.yaw));
       // Look past the sword arm so the cape cannot cover the wind-up.
       if (hunt) side.negate();
       const shoulder = hunt && target ? 1.58 : target ? 0.62 : 1.21 + 0.19 * rig.boss;
-      rig.shoulder += (shoulder - rig.shoulder) * blend;
+      rig.shoulder += (shoulder * (1 - rig.collapse) - rig.shoulder) * blend;
       rig.shoulder = Math.min(rig.shoulder, Math.max(0, rayMap(m.map, cam.position, side) - 0.2));
       cam.position.addScaledVector(side, rig.shoulder);
       cam.getWorldDirection(dir).negate();

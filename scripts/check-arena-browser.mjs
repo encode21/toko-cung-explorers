@@ -197,10 +197,34 @@ try {
   assert.equal(await phone.evaluate(() => window.arena.getState().data.room.players[0].outfit), 1);
   await shot(phone, "sword");
   await checkPad(phone);
+  const fingers = await phone.context().newCDPSession(phone);
+  const walk = { id: 1, x: 241, y: 235 };
+  const look = { id: 2, x: 593, y: 151 };
+  const initial = await phone.evaluate(() => window.arena.getState().data.room.players[0]);
+  await fingers.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [walk, look] });
+  const base = await phone.locator(".battle-stick").boundingBox();
+  const profile = await phone.locator(".battle-vitals").boundingBox();
+  assert.ok(Math.abs(base.x + base.width / 2 - walk.x) < 1);
+  assert.ok(Math.abs(base.y + base.height / 2 - walk.y) < 1);
+  assert.ok(profile.y + profile.height < base.y);
+  await fingers.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [
+      { ...walk, y: walk.y - 38 },
+      { ...look, x: look.x + 55 },
+    ],
+  });
+  await phone.waitForFunction(({ z, yaw }) => {
+    const p = window.arena.getState().data.room.players[0];
+    return p.z < z - 0.2 && p.yaw > yaw + 0.15;
+  }, initial);
+  await fingers.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].speed < 0.1);
+  assert.equal(await phone.locator(".battle-look[data-moving]").count(), 0);
   await phone.locator(".is-lock").tap();
   assert.ok(await phone.evaluate(() => window.arena.getState().locked));
   await phone.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
-  await phone.waitForFunction(() => window.dungeonAudio.loops === 1);
+  await phone.waitForFunction(() => window.dungeonAudio.loops === 2);
   const spawn = await phone.evaluate(() => window.arena.getState().data.room.players[0].z);
   await phone.locator(".is-dash").tap();
   await phone.waitForFunction((spawn) => {
@@ -299,6 +323,58 @@ try {
   await click(friend, "Keluar pertandingan");
   await phone.getByText("Kamu menang!").waitFor();
   await click(phone, "Tinggalkan ruang");
+  for (const page of [phone, friend]) await page.getByText("Buat ruang", { exact: true }).waitFor();
+  // Run both perspectives through the same lava hits, then replay the result snapshot.
+  const party = {
+    id: "fall",
+    game: 1,
+    mode: "hunt",
+    host: "p0",
+    gun: false,
+    players: [fighter("p0", "Penjelajah", 0, 0), fighter("p3", "Rekan", 0, 1)],
+  };
+  start(party);
+  party.stage = 1;
+  retry(party);
+  party.map.trail.phase = "fight";
+  party.roundTick = 29;
+  const [first, last] = party.players;
+  Object.assign(first, { x: 0, z: 0, hp: 1, immune: 0, outfit: 0 });
+  Object.assign(last, { x: 1, z: 4, hp: 1, immune: 0, outfit: 1 });
+  const updateParty = () =>
+    Promise.all(
+      [phone, friend].map((page) => page.evaluate((room) => window.arenaMessage({ room }), party)),
+    );
+  await updateParty();
+  await phone.waitForFunction(() => window.dungeonAudio.loops === 2);
+  tick(party, new Map());
+  assert.equal(first.fellAt, party.roundTick);
+  await updateParty();
+  await phone.waitForSelector(".battle-pad .is-fire", { state: "detached" });
+  assert.equal(await phone.locator(".battle-watch, .battle-hit").count(), 0);
+  await shot(phone, "dungeon-fall", 650);
+  for (let i = 0; i < 59; i++) tick(party, new Map());
+  await updateParty();
+  await phone.waitForSelector(".battle-watch");
+  await shot(friend, "dungeon-fallen-ally", 1400);
+  last.z = 1;
+  tick(party, new Map());
+  assert.equal(party.winner, 1);
+  await updateParty();
+  await shot(phone, "dungeon-wipe", 780);
+  await updateParty();
+  for (const page of [phone, friend]) {
+    assert.ok(await page.evaluate(() => window.arena.getState().finale));
+    assert.equal(await page.locator(".battle-panel").count(), 0);
+  }
+  await phone.getByText("Ulang tahap", { exact: true }).waitFor();
+  await phone.waitForFunction(() => window.dungeonAudio.loops === 0);
+  party.game++;
+  retry(party);
+  assert.equal(first.fellAt, undefined);
+  await updateParty();
+  await phone.waitForSelector(".battle-pad .is-fire");
+  await phone.waitForFunction(() => window.dungeonAudio.loops === 2);
   await friend.close();
   // Freeze four server-generated encounters to inspect all assets without replaying a run.
   const m = {

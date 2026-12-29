@@ -197,13 +197,15 @@ function Loadout({
     </div>
   );
 }
-function SwordGuide({ mobile, kit }: { mobile: boolean; kit: number }) {
+function SwordGuide({ mobile, kit, hunt }: { mobile: boolean; kit: number; hunt: boolean }) {
   if (mobile)
     return (
       <p>
-        Gerakkan analog untuk berjalan dan geser layar untuk memutar kamera. Ketuk Serang untuk
-        kombo atau tahan lalu lepas untuk tebasan kuat. Ketuk perisai untuk menangkis dan gembok
-        untuk mengikuti lawan. Tombol mahkota mengaktifkan Ultimate.
+        {hunt
+          ? "Gerakkan analog dari titik sentuh di kiri layar. Geser sisi kanan untuk memutar kamera."
+          : "Gerakkan analog untuk berjalan dan geser layar untuk memutar kamera."}{" "}
+        Ketuk Serang untuk kombo atau tahan lalu lepas untuk tebasan kuat. Ketuk perisai untuk
+        menangkis dan gembok untuk mengikuti lawan. Tombol mahkota mengaktifkan Ultimate.
       </p>
     );
   const [first, second] = swords[kit]!.skills;
@@ -309,7 +311,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                   lawan.
                 </p>
               ) : (
-                <SwordGuide mobile={mobile} kit={p?.kit ?? 0} />
+                <SwordGuide mobile={mobile} kit={p?.kit ?? 0} hunt={hunt} />
               )}
               <Button className="battle-cta" onClick={() => useArena.setState({ menu: false })}>
                 Lanjut bermain
@@ -496,12 +498,14 @@ function CombatHud({
   const spectating = current?.id !== p.id || p.waiting || p.team < 0;
   const enabled = !menu && !spectating && !m.pause && p.hp > 0 && m.breakTime <= 0;
   const drag = useRef({ x: 0, y: 0, id: -1, orbit: false, moved: false });
+  const thumb = useRef<{ id: number; x: number; y: number } | null>(null);
   const lookArea = useRef<HTMLDivElement>(null);
   const { gun } = m;
   const { air } = m.map;
   const scope = useArena((s) => s.scope);
   const loose = useArena((s) => s.loose);
   const hunt = m.mode === "hunt";
+  const floating = mobile && hunt;
   const blade = swords[p.kit]!;
   const boss = m.bots.find((b) => b.boss && b.hp > 0);
   const trail = m.map.trail;
@@ -540,6 +544,21 @@ function CombatHud({
   }, [fallen, round, game]);
   // Stay bound through a respawn, so the mouse stays captured for the next life.
   const bound = enabled || (gun && !menu && !spectating && !m.pause && fallen && m.breakTime <= 0);
+  useEffect(() => {
+    if (!floating || !bound || inviting) return;
+    const area = lookArea.current;
+    const clear = () => {
+      thumb.current = null;
+      drag.current.id = -1;
+      area?.removeAttribute("data-moving");
+      area?.style.removeProperty("--stick");
+    };
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("blur", clear);
+      clear();
+    };
+  }, [floating, bound, inviting, round, game]);
   useEffect(() => {
     return bound && !inviting
       ? bindCombat({ id: room, round, game, gun, air }, p.id, send)
@@ -585,6 +604,21 @@ function CombatHud({
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!enabled || inviting) return;
     const mouse = e.pointerType === "mouse";
+    if (floating && !mouse) {
+      const area = e.currentTarget;
+      const rect = area.getBoundingClientRect();
+      if (e.clientX < rect.left + rect.width / 2) {
+        if (thumb.current) return;
+        e.preventDefault();
+        area.setPointerCapture(e.pointerId);
+        thumb.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        area.style.setProperty("--origin-x", e.clientX - rect.left + "px");
+        area.style.setProperty("--origin-y", e.clientY - rect.top + "px");
+        area.setAttribute("data-moving", "true");
+        return;
+      }
+      if (drag.current.id !== -1) return;
+    }
     const orbit = !gun && !locked && mouse && e.button === 2;
     if (mouse && !orbit && (gun || !mobile || e.button !== 0)) return;
     // A right tap parries. Holding and dragging orbits without firing a shot.
@@ -607,6 +641,10 @@ function CombatHud({
     action(e.button === 2 ? (gun ? "aim" : "parry") : "fire", true);
   }
   function move(e: PointerEvent<HTMLDivElement>) {
+    if (enabled && thumb.current?.id === e.pointerId) {
+      moveStick(e.currentTarget, e.clientX - thumb.current.x, e.clientY - thumb.current.y);
+      return;
+    }
     const d = drag.current;
     if (e.pointerId !== d.id || !enabled || (!gun && locked)) return;
     if (d.orbit && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
@@ -635,11 +673,12 @@ function CombatHud({
     </>
   );
   const score = m.score.map(Math.floor);
+  if (hunt && fallen && !spectating) return null;
   return (
     <>
       <div
         ref={lookArea}
-        className={"battle-look" + (!gun && !locked ? " free" : "")}
+        className={"battle-look" + (!gun && !locked ? " free" : "") + (floating ? " floating" : "")}
         onPointerDown={down}
         onMouseDown={press}
         onPointerMove={move}
@@ -648,12 +687,25 @@ function CombatHud({
           if (enabled && d.id === e.pointerId && d.orbit && !d.moved) action("parry", true);
         }}
         onLostPointerCapture={(e) => {
+          if (e.pointerId === thumb.current?.id) {
+            thumb.current = null;
+            controls.x = controls.z = 0;
+            controls.run = false;
+            e.currentTarget.removeAttribute("data-moving");
+            e.currentTarget.style.removeProperty("--stick");
+          }
           if (e.pointerId === drag.current.id) {
             drag.current.id = -1;
             drag.current.orbit = false;
           }
         }}
-      />
+      >
+        {floating && !spectating && (
+          <div className="battle-stick" aria-label="Analog gerak">
+            <i />
+          </div>
+        )}
+      </div>
       {scope >= 0 && (
         <Scope
           kit={scope}
@@ -828,7 +880,7 @@ function CombatHud({
               {m.stage + 1} · {hunt ? stages[m.stage] : modes[m.mode]}
             </div>
           )}
-          {mobile && (
+          {mobile && !floating && (
             <div
               className="battle-stick"
               hidden={gun && fallen}
@@ -1035,14 +1087,17 @@ function stick(e: PointerEvent<HTMLDivElement>, gun: boolean) {
   const b = e.currentTarget.getBoundingClientRect();
   const x = e.clientX - b.left - b.width / 2,
     y = e.clientY - b.top - b.height / 2;
+  moveStick(e.currentTarget, x, y, gun ? b.width : 0);
+}
+function moveStick(area: HTMLDivElement, x: number, y: number, gunWidth = 0) {
   const len = Math.hypot(x, y),
-    mag = Math.max(len, gun ? b.width * 0.32 : 35);
+    mag = Math.max(len, gunWidth ? gunWidth * 0.32 : 35);
   controls.x = x / mag;
   controls.z = -y / mag;
-  controls.run = gun ? len > b.width * (controls.run ? 0.33 : 0.41) : len > 41;
-  if (gun) e.currentTarget.classList.toggle("sprinting", controls.run);
-  if (gun && controls.run) controls.crouch = false;
-  e.currentTarget.style.setProperty(
+  controls.run = gunWidth ? len > gunWidth * (controls.run ? 0.33 : 0.41) : len > 41;
+  if (gunWidth) area.classList.toggle("sprinting", controls.run);
+  if (gunWidth && controls.run) controls.crouch = false;
+  area.style.setProperty(
     "--stick",
     "translate(" + controls.x * 30 + "px," + -controls.z * 30 + "px)",
   );

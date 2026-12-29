@@ -95,7 +95,8 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       const hero = m.players.find((v) => v.id === e.actor),
         mob = m.bots.find((v) => v.id === e.actor);
       audio.current?.cue(e, hero, mob, camera, e.actor === id);
-      if (e.kind === "wind" || e.kind === "emerge") continue;
+      if (e.kind === "wind" || e.kind === "emerge" || (e.kind === "wound" && hero && hero.hp <= 0))
+        continue;
       if (!still && e.kind === "out" && mob?.boss) impact.power = Math.max(impact.power, 0.054);
       if (e.actor === id && !still && e.kind.startsWith("skill")) {
         const ultimate = e.kind === "skill3";
@@ -609,7 +610,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
               : contact
                 ? 0.32
                 : 0.57;
-      if (kind === "out" && mob) duration = large ? 1.42 : 1.08;
+      if (kind === "out") duration = large ? 1.42 : 1.08;
       else if (claw) duration = 2.1;
       else if (pound) duration = 1.7;
       else if (thrown || (slam && large)) duration = 1.32;
@@ -628,6 +629,26 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         holeZ = z - (hole ? 2.3 * Math.cos(yaw) : 0);
       if (kind === "out" && mob) {
         fracture(mob, x, e.y, z, t, true);
+        continue;
+      }
+      if (kind === "out" && hero) {
+        // A short puff of ash where the shoulders hit the ground.
+        const land = unit((b.age - 0.46) / 0.62);
+        if (still || !land) continue;
+        for (let j = 0; j < 6; j++) {
+          const a = j * 2.4 + e.id;
+          const r = 0.22 + Math.sqrt(land) * (0.35 + seed(j) * 0.55);
+          glow(
+            x - Math.sin(yaw) + Math.cos(a) * r,
+            0.12 + land * 0.24,
+            z + Math.cos(yaw) + Math.sin(a) * r,
+            0.7 + land,
+            0.42 + land * 0.6,
+            "#bdac98",
+            0.45 * (1 - land),
+            10,
+          );
+        }
         continue;
       }
       if (slam && mob && mob.type >= 3) {
