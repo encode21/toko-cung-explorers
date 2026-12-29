@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createRelay } from "../relay/server.mjs";
 import crypto from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { fighter, start, retry } from "../relay/combat.mjs";
+import { fighter, start, retry, tick } from "../relay/combat.mjs";
 const secret = "local-arena-test";
 const relay = createRelay({ secret });
 await new Promise((resolve) => relay.server.listen(0, "127.0.0.1", resolve));
@@ -115,8 +115,8 @@ try {
       }
     }
   }
-  async function shot(page, label) {
-    await page.waitForTimeout(550);
+  async function shot(page, label, delay = 550) {
+    await page.waitForTimeout(delay);
     await page.screenshot({ path: out + "/" + label + ".png" });
     const perf = await page.evaluate(() => {
       const { frames, ...stats } = window.metrics;
@@ -130,6 +130,24 @@ try {
   }
   const click = (page, text) => page.getByRole("button", { name: text, exact: true }).click();
   const phone = await open("p0", "sword", true);
+  // Track the real decoded clips, including their lifecycle across repeated relay snapshots.
+  await phone.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    window.dungeonAudio = { loops: 0, casts: 0, blades: [], slams: 0, impacts: [] };
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop) {
+        window.dungeonAudio.loops++;
+        this.addEventListener("ended", () => window.dungeonAudio.loops--);
+      } else if (args[1] === 2) window.dungeonAudio.casts++;
+      else if (args[2] === 0.635) window.dungeonAudio.blades.push(args[1]);
+      else if (Math.abs(this.buffer?.duration - 2.16) < 0.01) window.dungeonAudio.slams++;
+      else if (!args.length && Math.abs(this.buffer?.duration - 1.08) < 0.01)
+        window.dungeonAudio.impacts.push("claw");
+      else if (!args.length && Math.abs(this.buffer?.duration - 1.92) < 0.01)
+        window.dungeonAudio.impacts.push("throw");
+      return start.apply(this, args);
+    };
+  });
   await shot(phone, "lobby");
   await click(phone, "Thunder");
   await click(phone, "Buat ruang");
@@ -141,16 +159,22 @@ try {
   await phone.locator(".is-lock").tap();
   assert.ok(await phone.evaluate(() => window.arena.getState().locked));
   await phone.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
+  await phone.waitForFunction(() => window.dungeonAudio.loops === 1);
+  const spawn = await phone.evaluate(() => window.arena.getState().data.room.players[0].z);
   await phone.locator(".is-dash").tap();
-  await phone.waitForFunction(() => {
+  await phone.waitForFunction((spawn) => {
     const p = window.arena.getState().data.room.players[0];
-    return p.moveCD > 0 && p.ack > 0 && p.z < 8;
-  });
+    return p.moveCD > 0 && p.ack > 0 && p.z < spawn - 2;
+  }, spawn);
   await phone.locator(".is-two").tap();
   await phone.waitForFunction(() => window.arena.getState().data.room.players[0].cd2 > 0);
+  await phone.waitForFunction(() => window.dungeonAudio.casts > 0);
+  await phone.waitForTimeout(180);
+  assert.equal(await phone.evaluate(() => window.dungeonAudio.casts), 1);
   await phone.getByLabel("Menu arena").click();
   await click(phone, "Keluar pertandingan");
   await phone.getByText("Buat ruang", { exact: true }).waitFor();
+  await phone.waitForFunction(() => window.dungeonAudio.loops === 0);
   const friend = await open("p3", "sword");
   await click(phone, "Best of 3");
   await click(phone, "Buat ruang");
@@ -184,12 +208,78 @@ try {
     m.stage = stage;
     retry(m);
     m.intro = 0;
+    await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
+    await shot(phone, "path-" + stage);
+    m.bots.forEach((b) => (b.hp = 0));
+    tick(m, new Map());
     m.players[0].z = stage === 1 ? 8 : 5;
+    tick(m, new Map());
+    assert.equal(m.map.trail.phase, "fight");
     m.players[0].kit = stage;
     for (const b of m.bots) b.z += stage > 1 ? 3 : 0;
     await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
     await phone.waitForTimeout(800);
     await shot(phone, "stage-" + stage);
+    if (stage === 2) {
+      // Verify the swish, then a distinct contact sound exactly once across packets.
+      m.bots[0].z = m.players[0].z - 2.6;
+      tick(m, new Map([["p0", { ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0, press: { fire: true } }]]));
+      await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
+      await phone.waitForFunction(() => window.dungeonAudio.blades.length > 0);
+      assert.deepEqual(await phone.evaluate(() => window.dungeonAudio.blades), [0]);
+      for (let i = 0; i < 4; i++) tick(m, new Map());
+      for (let i = 0; i < 2; i++) {
+        await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
+        await phone.waitForTimeout(100);
+      }
+      assert.deepEqual(await phone.evaluate(() => window.dungeonAudio.blades), [0, 1.28]);
+    }
+    if (stage === 0 || stage === 2) {
+      const monster = m.bots[0];
+      m.bots = [monster];
+      const pose = stage === 0 ? "claw" : "throw";
+      monster.attack = 0;
+      monster.turn = stage === 2 ? 1 : 0;
+      monster.x = m.players[0].x;
+      monster.z = m.players[0].z - (stage === 0 ? 2.8 : 6);
+      tick(m, new Map());
+      assert.equal(monster.pose, pose);
+      assert.equal(monster.marks.length, stage === 2 ? 2 : 0);
+      for (let i = 0; i < 40 && monster.wind > 0; i++) tick(m, new Map());
+      assert.ok(m.effects.some((e) => e.kind === "slam" && e.actor === monster.id));
+      // A repeated packet and a three-rock volley should each sound only once.
+      for (let i = 0; i < 2; i++) {
+        await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
+        await phone.waitForTimeout(60);
+      }
+      await shot(phone, "kaldera-" + pose, stage === 0 ? 280 : 130);
+      assert.deepEqual(
+        await phone.evaluate(() => window.dungeonAudio.impacts),
+        stage === 0 ? ["claw"] : ["claw", "throw"],
+      );
+    }
+    if (stage === 3) {
+      const boss = m.bots[0];
+      m.players[0].z = boss.z + 3;
+      // One rumble per ground strike, even with several vents and repeated snapshots.
+      for (const [pose, count] of [
+        ["slam", 1],
+        ["fissure", 2],
+        ["spin", 2],
+      ]) {
+        boss.attack = 0;
+        tick(m, new Map());
+        assert.equal(boss.pose, pose);
+        for (let i = 0; i < 40 && boss.wind > 0; i++) tick(m, new Map());
+        assert.ok(m.effects.some((e) => e.kind === "slam"));
+        for (let i = 0; i < 2; i++) {
+          await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
+          await phone.waitForTimeout(65);
+        }
+        await shot(phone, "kaldera-" + pose);
+        assert.equal(await phone.evaluate(() => window.dungeonAudio.slams), count);
+      }
+    }
   }
   await phone.setViewportSize({ width: 1024, height: 768 });
   await shot(phone, "tablet");

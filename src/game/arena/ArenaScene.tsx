@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -26,7 +26,8 @@ import { controls, movement } from "./input";
 import { Battleground } from "./Battleground";
 import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
-import { sound } from "./sounds";
+import { sound, warmBlade } from "./sounds";
+import { DungeonEffects } from "./DungeonEffects";
 import { Shots, type Eject } from "./Shots";
 import { Bomb, Grenade, Zone } from "./Objectives";
 import { useReplay, type Clip } from "./replay";
@@ -49,12 +50,25 @@ function EffectView({
   const p = m.players.find((p) => p.id === e.actor);
   const kit = p?.slot ? 4 : (p?.kit ?? 0);
   const own = e.actor === id;
+  const dungeon = m.mode === "hunt";
   const placed = e.kind === "boom" || e.kind === "blast";
   // Your own shot already sounded on the trigger. The relay only confirms the hit.
   const heard =
     own && e.kind === "hit" ? (e.head ? "head" : "mark") : own && e.kind === "shot" ? "" : e.kind;
   useEffect(() => {
-    if (heard && !(heard === "damage" && m.gun) && !(replay && heard === "out")) {
+    const sampled =
+      dungeon &&
+      (e.kind.startsWith("skill") ||
+        ["bolt", "heal", "damage", "wound", "block", "deflect"].includes(e.kind) ||
+        !p);
+    if (e.blade) {
+      sound(e.big ? "steelBig" : "steel", kit, own, offsetFrom(camera, e));
+    } else if (
+      !sampled &&
+      heard &&
+      !(heard === "damage" && m.gun) &&
+      !(replay && heard === "out")
+    ) {
       const at = placed || p ? offsetFrom(camera, placed ? e : p!) : undefined;
       // Everyone hears what happens to a zone or the bomb.
       sound(heard, kit, own || ["taken", "planted", "defused"].includes(heard), at);
@@ -66,23 +80,31 @@ function EffectView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e.id]);
   const opacity = 1 - e.age / 0.35;
-  if (e.kind === "damage") {
+  const healing = e.kind === "heal";
+  const wounded = e.kind === "wound";
+  if (e.kind === "damage" || healing || wounded) {
     if (e.actor !== id) return null;
     return (
-      <Billboard position={[e.x, e.y + e.age * 2.8, e.z]}>
-        <Text
-          fontSize={e.big ? 0.5 : 0.33}
-          color={e.big ? "#ff9d3c" : "#ffdf6e"}
-          outlineWidth={0.025}
-          outlineColor="#44241f"
-          fillOpacity={Math.min(1, opacity * 2)}
+      <Suspense fallback={null}>
+        <Billboard
+          position={[e.x + (wounded ? -0.64 : 0), e.y + (wounded ? 0.68 : 0) + e.age * 2.8, e.z]}
         >
-          {e.amount}
-        </Text>
-      </Billboard>
+          <Text
+            renderOrder={dungeon ? 5 : 0}
+            material-depthTest={!dungeon}
+            fontSize={wounded ? 0.29 : e.big ? 0.5 : 0.33}
+            color={wounded ? "#ff6856" : healing ? "#57ffac" : e.big ? "#ff9d3c" : "#ffdf6e"}
+            outlineWidth={0.025}
+            outlineColor="#44241f"
+            fillOpacity={Math.min(1, opacity * 2)}
+          >
+            {healing ? "+" + e.amount : wounded ? "-" + e.amount : e.amount}
+          </Text>
+        </Billboard>
+      </Suspense>
     );
   }
-  if (e.ends || placed || e.kind === "throw") return null;
+  if (dungeon || e.ends || placed || e.kind === "throw") return null;
   if (["hook", "bolt"].includes(e.kind) && p) {
     // Seen from behind the gun, begin past the muzzle.
     const view = m.gun && e.actor === eyes;
@@ -361,9 +383,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const dir = offset;
       const boss = m.bots.find((b) => b.boss && b.hp > 0);
       const close = boss ? Math.max(0, 1 - Math.hypot(p.x - boss.x, p.z - boss.z) / 10) : 0;
-      const follow = boss ? 4.58 + close * 1.56 : 3.32;
-      cam.position.y += boss ? 0.38 + close * 0.42 : -0.15;
-      if (boss) cam.rotation.x += close * 0.17;
+      const hunt = m.mode === "hunt";
+      const follow = boss ? 4.58 + close * 1.56 : hunt ? 3.95 : 3.32;
+      cam.position.y += boss ? 0.89 + close * 0.54 : hunt ? 0.17 : -0.15;
+      if (hunt) cam.rotation.x -= boss ? 0.14 - close * 0.2 : 0.11;
       const side = offset.set(Math.cos(yaw), 0, Math.sin(yaw));
       const shoulder = Math.max(
         0,
@@ -429,7 +452,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
           ? 29
           : 53
         : 76 + rush
-      : 51 + rush * 0.6;
+      : (m.mode === "hunt" ? 58 : 51) + rush * 0.6;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 14));
       cam.updateProjectionMatrix();
@@ -444,6 +467,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
             key={v.id}
             p={v}
             mine={v.id === id}
+            dungeon={m.mode === "hunt"}
             position={v.id === id && self ? position : undefined}
             gun={m.gun}
             floor={v.hp > 0 ? 0 : ground(v, m.map)}
@@ -504,7 +528,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
           .filter((v) => v.hook && v.hp > 0 && v.team >= 0)
           .map((v) => <Grapple key={v.id} p={v} own={v.id === p?.id} />)}
       {m.bots.map((b) => (
-        <Guardian key={b.id} p={b} locked={b.id === target?.id} />
+        <Guardian key={b.id} p={b} locked={b.id === target?.id} still={still} />
       ))}
       {m.points.map((z) => (
         <Zone key={z.id} z={z} />
@@ -513,12 +537,16 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         <Grenade key={n.id} n={n} />
       ))}
       {m.bomb && <Bomb bomb={m.bomb} />}
-      {m.zones.map((z, i) => (
-        <mesh key={i} position={[z.x, 0.13, z.z]} rotation-x={-Math.PI / 2}>
-          <circleGeometry args={[1.5, 16]} />
-          <meshBasicMaterial color="#ff7317" transparent opacity={z.ttl * 0.41} />
-        </mesh>
-      ))}
+      {m.mode === "hunt" ? (
+        <DungeonEffects key={m.id + "/" + m.game} m={m} id={id} still={still} />
+      ) : (
+        m.zones.map((z, i) => (
+          <mesh key={i} position={[z.x, 0.13, z.z]} rotation-x={-Math.PI / 2}>
+            <circleGeometry args={[1.5, 16]} />
+            <meshBasicMaterial color="#ff7317" transparent opacity={z.ttl * 0.41} />
+          </mesh>
+        ))
+      )}
       {m.gun && <Shots m={m} eyes={p?.id} self={self} eject={eject} />}
       {m.effects.map((e) => (
         <EffectView key={e.id} e={e} m={m} id={view ?? id} replay={replay} eyes={p?.id} />
@@ -541,6 +569,9 @@ function Playback({ clip, id, end }: { clip: Clip; id: string; end: () => void }
   return frame ? <Battle m={frame.room} id={id} view={clip.killer} /> : null;
 }
 export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
+  useEffect(() => {
+    if (!gun) void warmBlade().catch(() => undefined);
+  }, [gun]);
   const room = useArena((s) => s.data?.room);
   const m = room?.phase === "play" ? room : null;
   const { clip, fallen, end } = useReplay(m, id);
@@ -566,7 +597,12 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
   });
   return (
     <>
-      <Battleground gun={gun} size={m?.size ?? 2} stage={m?.stage ?? 0} />
+      <Battleground
+        gun={gun}
+        size={m?.size ?? 2}
+        stage={m?.stage ?? 0}
+        dungeon={m?.mode === "hunt"}
+      />
       {m &&
         (clip ? (
           <Playback key="replay" clip={clip} id={id} end={end} />

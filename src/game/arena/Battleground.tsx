@@ -13,10 +13,14 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Brazier, Masonry, Skylight } from "./Atmosphere";
 import { bounds } from "../../../relay/arena-world.mjs";
+import { buildCaldera } from "./caldera";
+import { CraterLava } from "./CraterLava";
 
 // Batch the fixed architecture. All walkable surfaces come from the relay map.
-function build(gun: boolean, size: number, stage: number) {
-  const { wall: w, depth: d, boxes } = bounds(gun, size, stage);
+function build(gun: boolean, size: number, stage: number, dungeon: boolean) {
+  const map = bounds(gun, size, stage, dungeon);
+  const { wall: w, depth: d, boxes } = map;
+  let lava: BufferGeometry | undefined;
   const stone = stage === 2 ? "#806965" : "#757482";
   const parts: BufferGeometry[][] = [[], []];
   function add(
@@ -133,6 +137,8 @@ function build(gun: boolean, size: number, stage: number) {
         }
       }
     disk(3.8, 0.035, "#465d69");
+  } else if (dungeon) {
+    lava = buildCaldera(map, stage, add);
   } else {
     box(0, -0.58, 0, 145, 0.14, 145, "#fa5017", 0, true);
     for (let j = 0; j < 189; j++) {
@@ -341,16 +347,22 @@ function build(gun: boolean, size: number, stage: number) {
       for (const s of [-1, 1]) box(x + s * 0.22 * b, h * 0.71, z, 0.49, 0.28, t + 0.075, "#ffe6a3");
     }
   }
-  return parts.map((p) => mergeGeometries(p));
+  const geometry = parts.map((p) => mergeGeometries(p));
+  if (lava) geometry.push(lava);
+  return geometry;
 }
-function Embers() {
+function Embers({ dungeon }: { dungeon: boolean }) {
   const ref = useRef<Points>(null);
   const pos = useMemo(
     () =>
-      Float32Array.from({ length: 480 }, (_, i) =>
-        i % 3 === 1 ? Math.random() * 12 : Math.random() * 38 - 19,
+      Float32Array.from({ length: dungeon ? 1800 : 480 }, (_, i) =>
+        i % 3 === 1
+          ? Math.random() * 12
+          : dungeon && i % 3 === 2
+            ? Math.random() * 92 - 24
+            : Math.random() * 38 - 19,
       ),
-    [],
+    [dungeon],
   );
   useFrame((_, dt) => {
     const attr = ref.current!.geometry.getAttribute("position");
@@ -363,7 +375,7 @@ function Embers() {
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[pos, 3]} />
       </bufferGeometry>
-      <pointsMaterial color="#ffba62" size={0.065} />
+      <pointsMaterial color="#ffba62" size={dungeon ? 0.039 : 0.065} />
     </points>
   );
 }
@@ -371,35 +383,41 @@ export const Battleground = memo(function Battleground({
   gun,
   size,
   stage,
+  dungeon,
 }: {
   gun: boolean;
   size: number;
   stage: number;
+  dungeon: boolean;
 }) {
-  const geometry = useMemo(() => build(gun, size, stage), [gun, size, stage]);
+  const geometry = useMemo(() => build(gun, size, stage, dungeon), [gun, size, stage, dungeon]);
   useEffect(() => () => geometry.forEach((g) => g.dispose()), [geometry]);
-  const sky = gun ? "#bbd1df" : "#b3b0c0";
+  const sky = gun ? "#bbd1df" : dungeon ? "#a6492e" : "#b3b0c0";
   return (
     <>
       <color attach="background" args={[sky]} />
-      <fog attach="fog" args={[sky, gun ? 21 : 13, gun ? 86 : 64]} />
-      <Skylight />
+      <fog attach="fog" args={[sky, gun ? 21 : dungeon ? 8 : 13, gun ? 86 : 64]} />
+      {!dungeon && <Skylight />}
       <hemisphereLight
-        args={[gun ? "#fff8f2" : "#eee7ff", gun ? "#b6ccde" : "#ff9273", gun ? 1.27 : 1.43]}
+        args={[
+          gun ? "#fff8f2" : dungeon ? "#ffded4" : "#eee7ff",
+          gun ? "#b6ccde" : dungeon ? "#ff581d" : "#ff9273",
+          gun ? 1.27 : dungeon ? 2.18 : 1.43,
+        ]}
       />
       <directionalLight
         castShadow
         shadow-mapSize={[1536, 1536]}
         shadow-camera-near={0.5}
         shadow-camera-far={109}
-        shadow-camera-left={-35}
-        shadow-camera-right={35}
-        shadow-camera-top={35}
-        shadow-camera-bottom={-35}
+        shadow-camera-left={dungeon ? -68 : -35}
+        shadow-camera-right={dungeon ? 68 : 35}
+        shadow-camera-top={dungeon ? 68 : 35}
+        shadow-camera-bottom={dungeon ? -68 : -35}
         shadow-bias={-0.00027}
         shadow-normalBias={0.022}
         position={[23, 34, -17]}
-        intensity={gun ? 3 : 2.1}
+        intensity={gun ? 3 : dungeon ? 1.17 : 2.1}
         color="#ffe6b6"
       />
       <directionalLight
@@ -408,16 +426,21 @@ export const Battleground = memo(function Battleground({
         intensity={gun ? 0.45 : 1.2}
       />
       {geometry.map((geo, i) => (
-        <mesh castShadow={!i} receiveShadow key={geo.uuid} geometry={geo}>
-          {i ? <meshBasicMaterial vertexColors /> : <Masonry />}
+        <mesh castShadow={!i && !dungeon} receiveShadow key={geo.uuid} geometry={geo}>
+          {i === 2 ? (
+            <CraterLava />
+          ) : i ? (
+            <meshBasicMaterial vertexColors />
+          ) : (
+            <Masonry volcanic={dungeon} />
+          )}
         </mesh>
       ))}
       {!gun && (
         <>
-          <Embers />
-          {[-1, 1].map((s) => (
-            <Brazier key={s} x={s * 3.7} z={stage === 1 ? -15 : -11} />
-          ))}
+          <Embers dungeon={dungeon} />
+          {!dungeon &&
+            [-1, 1].map((s) => <Brazier key={s} x={s * 3.7} z={stage === 1 ? -15 : -11} />)}
         </>
       )}
     </>

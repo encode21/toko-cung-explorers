@@ -3,7 +3,9 @@ import { BackSide, Group, RepeatWrapping } from "three";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
-export function Masonry() {
+import { noise } from "./dungeon-shaders";
+
+export function Masonry({ volcanic }: { volcanic: boolean }) {
   const stone = useTexture("/assets/mountain/rock-face.webp");
   const map = useMemo(() => {
     const texture = stone.clone();
@@ -19,6 +21,7 @@ export function Masonry() {
       roughness={0.8}
       flatShading
       map={map}
+      customProgramCacheKey={() => (volcanic ? "caldera-basalt" : "masonry")}
       onBeforeCompile={(shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <map_fragment>",
@@ -27,6 +30,30 @@ export function Masonry() {
       vec3 sand = texture2D(map, vMapUv*4.1).rgb;
       diffuseColor.rgb *= clamp(vec3(.34) + grit*1.94 + sand*.87, .46, 1.67);`,
         );
+        if (!volcanic) return;
+        shader.vertexShader =
+          "varying vec3 basalt;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nbasalt = position;",
+          );
+        shader.fragmentShader =
+          noise +
+          "\nvarying vec3 basalt;\n" +
+          shader.fragmentShader.replace(
+            "#include <emissivemap_fragment>",
+            /* glsl */ `
+          #include <emissivemap_fragment>
+          if (basalt.y < 1.6 && vColor.r < .105) {
+            vec2 cell = basalt.xz * .73 + basalt.y * vec2(.32,.71);
+            float n = noise(cell) + .34*noise(cell*2.7) + .12*noise(cell*7.3);
+            float vein = abs(n-.57);
+            float intensity = smoothstep(.48,.84,noise(cell*.51)) * (1.-smoothstep(.12,1.6,basalt.y));
+            float fissure = (1.-smoothstep(.003,.021,vein)) + .27*(1.-smoothstep(.0,.12,vein));
+            diffuseColor.rgb *= clamp(.4 + grit.r*2.3 + n*.57,.48,1.46);
+            totalEmissiveRadiance += vec3(1.,.115,.006) * (intensity*fissure + .37*smoothstep(.2,3.6,-basalt.y));
+          }`,
+          );
       }}
     />
   );

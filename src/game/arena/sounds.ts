@@ -1,4 +1,4 @@
-import { getAudioContext, resumeAudioContext } from "../audio/audio-context";
+import { ensureAudioContext, getAudioContext, resumeAudioContext } from "../audio/audio-context";
 import { audioBus, worldAudioAudible } from "../audio/audio-manager";
 import { weapons } from "../../../relay/arena-world.mjs";
 
@@ -129,12 +129,42 @@ export function bindSound() {
     document.removeEventListener("visibilitychange", visibility);
   };
 }
+let blade: AudioBuffer | undefined;
+export async function warmBlade() {
+  if (blade) return;
+  const ctx = ensureAudioContext();
+  const file = await fetch("/assets/arena/kaldera-blade.mp3");
+  if (file.ok) blade = await ctx.decodeAudioData(await file.arrayBuffer());
+}
 type Ear = { distance: number; pan: number };
 export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
   const ctx = getAudioContext();
   if ((kind === "damage" && !own) || !ctx || !worldAudioAudible()) return;
   const bus = audioBus("sfx");
   const near = own || !ear ? 1 : 1 / (1 + ear.distance / 11);
+  if (
+    kind.startsWith("cut") ||
+    kind.startsWith("heavy") ||
+    kind === "steel" ||
+    kind === "steelBig"
+  ) {
+    if (!blade) return;
+    // Two swishes and a separate ring, so a miss never sounds like contact.
+    const contact = kind.startsWith("steel");
+    const heavy = kind === "cut3" || kind.startsWith("heavy") || kind === "steelBig";
+    const offset = contact ? 1.28 : kind === "cut2" || heavy ? 0.64 : 0;
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    source.buffer = blade;
+    source.playbackRate.value =
+      (contact ? (heavy ? 0.68 : 0.85) : heavy ? 0.81 : 1.09) + Math.random() * 0.08;
+    gain.gain.value = (contact ? 0.43 : 0.71) * (own ? 1 : 0.45 * near);
+    pan.pan.value = own || !ear ? 0 : ear.pan * 0.8;
+    source.connect(gain).connect(pan).connect(bus);
+    source.start(0, offset, 0.635);
+    return;
+  }
   if (kind === "shot" || kind === "hit") {
     const source = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -173,7 +203,6 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     kind === "damage" ||
     kind === "hurt" ||
     kind === "stagger" ||
-    kind.startsWith("heavy") ||
     kind === "slam" ||
     kind === "out" ||
     kind === "wind";

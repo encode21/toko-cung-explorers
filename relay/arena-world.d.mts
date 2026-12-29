@@ -31,12 +31,19 @@ export const modes: Record<string, string>,
   duelModes: string[],
   stages: string[];
 export type ArenaMap = {
+  trail?: {
+    length: number;
+    width: number;
+    x: number[];
+    phase: "guards" | "open" | "fight" | "exit";
+  };
   wall: number;
   depth: number;
   boxes: { x: number; z: number; w: number; d: number; h: number; kind: string }[];
   points: { id: string; x: number; z: number }[];
 };
-export function bounds(gun: boolean, size: number, stage: number): ArenaMap;
+export function bounds(gun: boolean, size: number, stage: number, dungeon?: boolean): ArenaMap;
+export function trailX(map: ArenaMap, z: number): number;
 export type Point = { x: number; y: number; z: number };
 export function beginMove(
   p: Point,

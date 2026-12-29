@@ -6,6 +6,8 @@ import {
   DT,
   beginMove,
   motion,
+  moveBody,
+  trailX,
   bounds,
   ground,
   gunModes,
@@ -48,6 +50,23 @@ const input = (press = {}, more = {}) =>
   new Map([["p0", { press, ticks: 8, x: 0, z: 0, yaw: 0, pitch: 0, ...more }]]);
 function steps(m, n, inputs = new Map()) {
   for (let i = 0; i < n; i++) tick(m, inputs);
+}
+function enterArena(m) {
+  m.bots.forEach((b) => (b.hp = 0));
+  tick(m, new Map());
+  assert.equal(m.map.trail.phase, "open");
+  m.players[0].z = m.map.depth - 2;
+  tick(m, new Map());
+  assert.equal(m.map.trail.phase, "fight");
+}
+function reachExit(m) {
+  m.bots.forEach((b) => (b.hp = 0));
+  steps(m, 130);
+  if (m.phase === "done") return;
+  assert.equal(m.map.trail.phase, "exit");
+  assert.equal(m.breakTime, 0);
+  Object.assign(m.players[0], { x: 0, z: 1 - m.map.depth });
+  steps(m, 33);
 }
 test("signed visit gates, channel isolation, host transfer and locked 3v3 with a spectator", () => {
   const { arena, send, room, join, users } = setup("gun", 9);
@@ -137,8 +156,8 @@ test("private invitation, public last slot, late kit selection and boss lock", (
   assert.equal(m.players[2].kit, 4);
   assert.equal(m.bots[0].max, 65);
   m.intro = 0;
-  m.bots.forEach((b) => (b.hp = 0));
-  steps(m, 122);
+  enterArena(m);
+  reachExit(m);
   assert.equal(m.stage, 1);
   assert.ok(m.players.every((v) => v.hp === 100 && !v.waiting));
   assert.equal(m.bots[0].max, 147);
@@ -253,11 +272,90 @@ test("duel scores at five and one life ends immediately", () => {
     assert.equal(m.winner, 0);
   }
 });
+test("road pickups wait for an injured hero, are shared, and cap healing at full HP", () => {
+  const m = match("hunt", 2);
+  const [a, b] = m.players;
+  Object.assign(a, m.pickups[0]);
+  tick(m, new Map());
+  assert.equal(m.pickups.length, 2);
+  Object.assign(a, { hp: 94 });
+  Object.assign(b, m.pickups[0], { hp: 50 });
+  tick(m, new Map());
+  assert.equal(m.pickups.length, 1);
+  assert.equal(a.hp, 100);
+  assert.equal(m.effects.find((e) => e.kind === "heal").amount, 6);
+  assert.equal(b.hp, 50);
+  Object.assign(b, m.pickups[0]);
+  tick(m, new Map());
+  assert.equal(b.hp, 80);
+  assert.equal(m.pickups.length, 0);
+});
+test("each trail has its own bends and keeps the whole party, pickups and guards on stone", () => {
+  const m = match("hunt", 4);
+  const layouts = new Set();
+  for (let stage = 0; stage < 4; stage++) {
+    const { depth, trail } = m.map;
+    const history = [];
+    let distance = 0;
+    let x = trailX(m.map, depth);
+    assert.equal(x, 0);
+    for (let i = 1; i <= trail.length; i++) {
+      const next = trailX(m.map, depth + i);
+      distance += Math.hypot(next - x, 1);
+      if (Math.abs(next - x) > 0.05 && Math.sign(next - x) !== history.at(-1))
+        history.push(Math.sign(next - x));
+      x = next;
+    }
+    assert.equal(x, 0);
+    assert.ok(distance >= 80 && history.length >= 3);
+    layouts.add(history.join());
+    for (const p of [...m.players, ...m.pickups, ...m.bots])
+      assert.ok(Math.abs(p.x - trailX(m.map, p.z)) < trail.width - 0.6);
+    const walker = m.players[0];
+    while (walker.z > depth + 1) {
+      moveBody(walker, m.map, 0, -0.4);
+      assert.ok(Math.abs(walker.x - trailX(m.map, walker.z)) <= trail.width - 0.389);
+    }
+    enterArena(m);
+    reachExit(m);
+  }
+  assert.equal(layouts.size, 4);
+});
+test("the wider caldera gates the trail and contains players and bosses on the deck", () => {
+  const duel = match("duel");
+  assert.deepEqual([duel.map.wall, duel.map.depth], [12, 12]);
+  const m = match("hunt");
+  for (const [width, length] of [
+    [32, 32],
+    [16, 36],
+    [36, 36],
+    [40, 40],
+  ]) {
+    const { wall, depth } = m.map;
+    assert.deepEqual([2 * wall, 2 * depth], [width, length]);
+    const p = m.players[0];
+    assert.equal(p.z, depth + m.map.trail.length - 2);
+    steps(m, 120);
+    assert.ok(
+      m.bots.every((b) => b.speed === 0),
+      "guards wait until approached",
+    );
+    moveBody(p, m.map, 50, -m.map.trail.length);
+    assert.ok(p.z > depth && Math.abs(p.x) <= m.map.trail.width);
+    enterArena(m);
+    for (const actor of [m.players[0], m.bots[0]]) {
+      const r = actor.radius || 0.39;
+      moveBody(actor, m.map, 50, -50);
+      assert.deepEqual([actor.x, actor.z], [wall - r, -depth + r]);
+    }
+    reachExit(m);
+  }
+});
 test("four encounters, telegraphed attack and full wipe retry", () => {
   const m = match("hunt", 4);
   for (let i = 0; i < 4; i++) {
     assert.equal(m.stage, i);
-    m.intro = 0;
+    enterArena(m);
     const b = m.bots[0],
       p = m.players[0];
     b.x = p.x;
@@ -267,8 +365,7 @@ test("four encounters, telegraphed attack and full wipe retry", () => {
     assert.ok(b.wind > 0);
     assert.equal(p.hp, 100);
     if (i === 3) assert.equal(b.type, 2);
-    for (const mob of m.bots) mob.hp = 0;
-    steps(m, 1 + Math.ceil(4 / DT) + 2);
+    reachExit(m);
   }
   assert.equal(m.winner, 0);
   assert.equal(m.score[0], 4);
@@ -283,6 +380,8 @@ test("four encounters, telegraphed attack and full wipe retry", () => {
   assert.equal(hunt.winner, 1);
   send(0, "retry");
   assert.equal(hunt.stage, 2);
+  assert.equal(hunt.map.trail.phase, "guards");
+  enterArena(hunt);
   assert.equal(hunt.bots[0].type, 1);
   assert.equal(hunt.players[0].hp, 100);
 });
@@ -302,7 +401,19 @@ for (const size of [1, 4])
       for (const p of m.players) {
         const distance = (b) => Math.hypot(b.x - p.x, b.z - p.z);
         const target = m.bots.filter((v) => v.hp > 0).sort((a, b) => distance(a) - distance(b))[0];
-        if (!target) continue;
+        if (!target) {
+          const z = m.map.trail.phase === "exit" ? -m.map.depth : 0;
+          inputs.set(p.id, {
+            x: 0,
+            z: 1,
+            yaw: Math.atan2(-p.x, p.z - z),
+            pitch: 0,
+            run: true,
+            ticks: 1,
+            press: {},
+          });
+          continue;
+        }
         const d = distance(target);
         inputs.set(p.id, {
           x: 0,
@@ -426,6 +537,7 @@ test("Genderuwo accelerates, commits its lunge to the marked spot and misses a s
   assert.ok(first > 0 && b.speed > first && b.speed > 4);
   for (let i = 0; i < 60 && !b.wind; i++) tick(m, new Map());
   assert.ok(b.wind > 0);
+  assert.equal(b.pose, "claw");
   const mark = { ...b.aim },
     z = b.z;
   steps(m, 12, input({}, { x: 1, run: true, ticks: 12 }));
@@ -433,6 +545,7 @@ test("Genderuwo accelerates, commits its lunge to the marked spot and misses a s
   steps(m, 14);
   assert.ok(b.z > z + 1 && b.swing > 0);
   assert.equal(p.hp, 100);
+  assert.ok(!m.effects.some((e) => e.kind === "wound"));
 });
 test("Buto Ijo circles and backs out of melee range before throwing", () => {
   const m = match("hunt"),
@@ -447,9 +560,96 @@ test("Buto Ijo circles and backs out of melee range before throwing", () => {
   assert.ok(b.wind > 0 && b.pose === "throw");
 });
 
+test("Buto spreads a volley sideways, Kaldera erupts in a line, overlapping marks only hurt once", () => {
+  for (const type of [1, 2]) {
+    const m = match("hunt", 4);
+    enterArena(m);
+    const b = m.bots[0];
+    m.bots = [b];
+    Object.assign(b, { type, boss: true, radius: 1.35, x: 0, z: 0, attack: 0, turn: 1 });
+    for (const p of m.players) Object.assign(p, { x: 0, z: 6, immune: 0 });
+    tick(m, new Map());
+    assert.equal(b.pose, type === 1 ? "throw" : "fissure");
+    assert.equal(b.marks.length, 2);
+    const mark = { ...b.marks[0] };
+    assert.equal(type === 1 ? mark.z : mark.x, type === 1 ? b.aim.z : b.aim.x);
+    Object.assign(m.players[1], mark);
+    Object.assign(m.players[2], { x: mark.x / 2, z: (mark.z + 6) / 2 });
+    Object.assign(m.players[3], { x: 4, z: 2 });
+    steps(m, Math.ceil(b.windMax / DT) + 1);
+    assert.deepEqual(
+      m.players.map((p) => p.hp),
+      [71, 71, 71, 100],
+    );
+    assert.deepEqual(b.marks[0], mark);
+    assert.equal(m.effects.filter((e) => e.kind === "wound").length, 3);
+  }
+});
+
+test("dungeon distinguishes contact, a shield, a successful parry and an invulnerable dodge", () => {
+  for (const [status, expected] of [
+    ["shield", "block"],
+    ["parry", "deflect"],
+    ["dash", "evade"],
+    ["immune", null],
+  ]) {
+    const m = match("hunt");
+    const p = m.players[0],
+      b = m.bots[0];
+    m.bots = [b];
+    Object.assign(p, { x: 0, z: 2, immune: 0 });
+    Object.assign(b, { x: 0, z: 0, attack: 0 });
+    tick(m, new Map());
+    p[status] = status === "shield" ? 20 : 1;
+    steps(m, 25);
+    assert.equal(p.hp, 100);
+    assert.equal(p.flash, 0);
+    const events = m.effects.filter((e) => e.actor === p.id).map((e) => e.kind);
+    assert.deepEqual(events, expected ? [expected] : []);
+  }
+});
+
+test("only a confirmed sword hit identifies the struck monster", () => {
+  const m = match("hunt"),
+    p = m.players[0],
+    b = m.bots[0];
+  m.bots = [b];
+  Object.assign(p, { x: 0, z: 2 });
+  Object.assign(b, { x: 0, z: 0, attack: 10 });
+  tick(m, input({ fire: true }));
+  steps(m, 4);
+  const damage = m.effects.find((e) => e.kind === "damage");
+  assert.equal(damage.to, b.id);
+  assert.equal(damage.blade, true);
+  assert.ok(Math.cos(b.recoilYaw) < -0.98, "recoil points away from the sword");
+  assert.equal(damage.amount, b.max - b.hp);
+  assert.ok(b.flash > 0);
+  steps(m, 15);
+  p.z = 12;
+  tick(m, input({ fire: true }));
+  steps(m, 4);
+  assert.ok(!m.effects.some((e) => e.kind === "damage"));
+});
+
+test("a fire patch does not replay blade contact or launch the monster", () => {
+  const m = match("hunt"),
+    b = m.bots[0];
+  m.bots = [b];
+  Object.assign(b, { recoilYaw: 0, attack: 10 });
+  m.players[0].pose = "cut";
+  m.roundTick = 11;
+  m.zones = [{ owner: "p0", ttl: 1, x: b.x, z: b.z }];
+  tick(m, new Map());
+  assert.equal(b.hp, b.max - 10);
+  assert.equal(b.recoilYaw, undefined);
+  assert.equal(m.effects.find((e) => e.kind === "damage").blade, undefined);
+});
+
 test("hit effects and movement settle during the checkpoint countdown", () => {
   const m = match("hunt"),
     p = m.players[0];
+  enterArena(m);
+  p.z = 1.8 - m.map.depth;
   m.bots = [m.bots[0]];
   Object.assign(m.bots[0], { x: 0, z: p.z - 1.6, hp: 1 });
   tick(m, input({ fire: true }, { x: 1 }));

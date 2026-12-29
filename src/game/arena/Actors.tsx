@@ -1,11 +1,12 @@
 /** @jsxImportSource @/game/jsx */
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Group, Vector3, MathUtils, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { readParachuteGrip } from "../avatar/hand-grip";
 import { useSceneryModel } from "../engine/model-memory";
+import { guardianRig } from "./guardian-rig";
 import { gripBlade } from "./two-hands";
 import { avatarFromSeed } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
@@ -146,12 +147,14 @@ function Shards({ color, size = 1 }: { color: string; size?: number }) {
 export function Hero({
   p,
   mine,
+  dungeon,
   gun,
   position,
   floor,
 }: {
   p: Fighter;
   mine: boolean;
+  dungeon: boolean;
   gun: boolean;
   /** Your own predicted position, when you see yourself. */
   position?: Vector3 | undefined;
@@ -186,7 +189,13 @@ export function Hero({
     const g = body.current!;
     const strafe = p.vx * Math.cos(p.yaw) + p.vz * Math.sin(p.yaw);
     g.rotation.z = MathUtils.damp(g.rotation.z, strafe * 0.014, 18, dt);
-    g.rotation.x = MathUtils.damp(g.rotation.x, p.dash > 0 ? 0.36 : speed.current * 0.009, 20, dt);
+    const flinch = dungeon && p.hp > 0 ? p.flash * 1.35 : 0;
+    g.rotation.x = MathUtils.damp(
+      g.rotation.x,
+      p.dash > 0 ? 0.36 : speed.current * 0.009 - flinch,
+      20,
+      dt,
+    );
     g.scale.y = MathUtils.damp(g.scale.y, p.slide > 0 ? 0.62 : p.dash > 0 ? 0.86 : 1, 26, dt);
     guard.current = MathUtils.damp(guard.current, Number(p.parry > 0), 27, dt);
     raise.current = MathUtils.damp(raise.current, Number(p.charge > 0.15), 14, dt);
@@ -267,7 +276,7 @@ export function Hero({
       </group>
       {fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
       {!self && p.hp > 0 && <Health p={p} y={2} />}
-      {p.hp > 0 && (p.parry > 0 || p.shield > 0 || p.flash > 0) && (
+      {p.hp > 0 && (p.parry > 0 || p.shield > 0 || (!dungeon && p.flash > 0)) && (
         <mesh position-y={0.94}>
           <icosahedronGeometry args={[1.04, 1]} />
           <meshBasicMaterial
@@ -308,96 +317,28 @@ export function Hero({
     </group>
   );
 }
-const models = ["genderuwo", "buto-ijo", "raksasa-kaldera"];
-function GuardianModel({ p }: { p: Mob }) {
-  const { scene } = useSceneryModel("/assets/arena/" + models[p.type] + ".glb");
-  const model = useMemo(() => scene.clone(), [scene]);
-  const joints = useMemo(
-    () => ({
-      mask: model.getObjectByName("Mask")!,
-      torso: model.getObjectByName("Torso")!,
-      limbs: ["L", "R"].map((side) => ({
-        leg: model.getObjectByName("Leg" + side)!,
-        arm: model.getObjectByName("Arm" + side)!,
-      })),
-    }),
-    [model],
-  );
-  const gait = useRef({ phase: 0, pace: 0 });
-  useFrame(({ clock }, dt) => {
-    const t = clock.elapsedTime,
-      step = gait.current;
-    step.pace = MathUtils.damp(step.pace, Math.min(1, p.speed / 4), 15, dt);
-    step.phase += step.pace * dt * (p.boss ? 7 : 10);
-    const wind = p.wind > 0 ? 1 - p.wind / p.windMax : 0;
-    const down = p.down > 0;
-    // The sweep coils against the turn, then whips through a full circle.
-    model.rotation.y =
-      p.pose !== "spin"
-        ? 0
-        : p.wind > 0
-          ? -0.7 * wind
-          : p.swing > 0
-            ? (1 - p.swing / 0.42) * 6.28
-            : 0;
-    const stride = Math.sin(step.phase) * step.pace;
-    const bounce = (1 - Math.cos(step.phase * 2)) * 0.043 * step.pace;
-    model.position.y = MathUtils.damp(model.position.y, down ? -0.62 : bounce, down ? 9 : 24, dt);
-    model.rotation.z = MathUtils.damp(model.rotation.z, p.flash > 0 ? 0.1 : stride * 0.045, 21, dt);
-    model.rotation.x = MathUtils.damp(
-      model.rotation.x,
-      down ? 0.62 : p.wind > 0 ? -0.26 * wind : p.swing * 0.95 + step.pace * 0.09,
-      22,
-      dt,
-    );
-    for (let i = 0; i < 2; i++) {
-      const { leg, arm } = joints.limbs[i]!;
-      const walk = stride * (i ? 0.52 : -0.52);
-      leg.rotation.x = walk;
-      const idle = -walk - 0.15 + 0.08 * Math.sin(t * 2);
-      const raise = p.pose === "throw" && !i ? 0.75 : 2.44;
-      const stroke = down
-        ? 0.5
-        : p.wind > 0
-          ? -raise * Math.min(1, 0.12 + wind * 1.65)
-          : idle - p.swing * 1.2;
-      arm.rotation.x = MathUtils.damp(arm.rotation.x, stroke, p.swing > 0 ? 32 : 16, dt);
-    }
-    joints.mask.rotation.x = MathUtils.damp(
-      joints.mask.rotation.x,
-      Math.sin(3 * t) * 0.05 + (p.flash > 0 ? -0.29 : wind * 0.12),
-      20,
-      dt,
-    );
-    joints.torso.scale.y = 1 + Math.sin(3 * t) * 0.023;
-  });
-  return <primitive object={model} />;
+const models = ["genderuwo.glb?v=giants3", "buto-ijo.glb?v=wild4", "raksasa-kaldera.glb?v=crater5"];
+function GuardianModel({ p, scale, still }: { p: Mob; scale: number; still: boolean }) {
+  const { scene } = useSceneryModel("/assets/arena/" + models[p.type]);
+  const rig = useMemo(() => guardianRig(scene, p.type, still), [scene, p.type, still]);
+  useEffect(() => () => rig.dispose(), [rig]);
+  useFrame((_, dt) => rig.pose(p, dt, scale));
+  return <primitive object={rig.model} />;
 }
-export function Guardian({ p, locked }: { p: Mob; locked: boolean }) {
+export function Guardian({ p, locked, still }: { p: Mob; locked: boolean; still: boolean }) {
   const { group: ref } = useActor(p);
   const fall = useFall(p.hp);
   const trunk = useRef<Group>(null);
   const scale = p.boss ? (p.type === 2 ? 1.58 : 1.29) : 0.86;
-  const stone = useRef<Mesh>(null);
-  const flight = useRef(0);
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
+    if (p.hp > 0)
+      ref.current!.visible = camera.position.distanceToSquared(ref.current!.position) < 66 * 66;
     if (p.hp <= 0) {
       const { t, tip, gone } = fall.step(dt);
       trunk.current!.rotation.x = -1.42 * tip;
       trunk.current!.scale.setScalar(1 - gone);
       ref.current!.visible = t < FALLEN;
     }
-    if (!stone.current) {
-      flight.current = 0;
-      return;
-    }
-    const t = (flight.current = Math.max(p.wind / p.windMax, flight.current - dt / p.windMax));
-    stone.current.position.set(
-      (p.x - p.aim.x) * t,
-      t * 2 + Math.sin(t * Math.PI) * 3.6,
-      (p.z - p.aim.z) * t,
-    );
-    stone.current.rotation.x = t * 7;
   });
   return (
     <>
@@ -413,24 +354,10 @@ export function Guardian({ p, locked }: { p: Mob; locked: boolean }) {
               </mesh>
             }
           >
-            <GuardianModel p={p} />
+            <GuardianModel p={p} scale={scale} still={still} />
           </Suspense>
         </group>
         {!p.boss && p.hp > 0 && <Health p={p} y={3.48} />}
-        {p.hp > 0 &&
-          [-1, 1].map((s) => (
-            <mesh
-              key={s}
-              position={[s * 0.24, 2.412, 0.953]}
-              rotation-z={s * 0.23}
-              scale={[0.104, 0.04, 0.039]}
-            >
-              <octahedronGeometry />
-              <meshBasicMaterial
-                color={p.wind > 0 ? "#fffbd3" : p.type === 1 ? "#ffcf22" : "#ff3a0a"}
-              />
-            </mesh>
-          ))}
         {locked && p.hp > 0 && (
           <mesh rotation-x={-Math.PI / 2} position-y={0.105}>
             <ringGeometry args={[1.26, 1.35, 32]} />
@@ -438,28 +365,24 @@ export function Guardian({ p, locked }: { p: Mob; locked: boolean }) {
           </mesh>
         )}
       </group>
-      {p.hp > 0 && p.wind > 0 && (
-        <group position={[p.aim.x, 0.096, p.aim.z]}>
-          <mesh rotation-x={-Math.PI / 2}>
-            <ringGeometry args={[p.area - 0.1, p.area, 36]} />
-            <meshBasicMaterial color="#ff3722" />
-          </mesh>
-          <mesh rotation-x={-Math.PI / 2}>
-            <circleGeometry args={[p.area, 36]} />
-            <meshBasicMaterial
-              color="#ff3d00"
-              transparent
-              opacity={0.61 - (p.wind / p.windMax) * 0.38}
-            />
-          </mesh>
-          {p.pose === "throw" && (
-            <mesh ref={stone}>
-              <dodecahedronGeometry args={[0.53]} />
-              <meshStandardMaterial color="#624354" emissive="#bd461c" flatShading />
+      {p.hp > 0 &&
+        p.wind > 0 &&
+        [p.aim, ...(p.marks ?? [])].map(({ x, z }, i) => (
+          <group key={i} position={[x, 0.096, z]}>
+            <mesh rotation-x={-Math.PI / 2}>
+              <ringGeometry args={[p.area - 0.1, p.area, 36]} />
+              <meshBasicMaterial color="#ff3722" />
             </mesh>
-          )}
-        </group>
-      )}
+            <mesh rotation-x={-Math.PI / 2}>
+              <circleGeometry args={[p.area, 36]} />
+              <meshBasicMaterial
+                color="#ff3d00"
+                transparent
+                opacity={0.61 - (p.wind / p.windMax) * 0.38}
+              />
+            </mesh>
+          </group>
+        ))}
     </>
   );
 }

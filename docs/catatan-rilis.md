@@ -2,6 +2,40 @@
 
 ## 29 Desember 2026
 
+### Serangan Genderuwo dan Buto Ijo
+
+- Game-New: Cakar Genderuwo meninggalkan tiga guratan membara di lantai dengan suara gesekan tajam.
+- Game-New: Batu lemparan Buto Ijo kini pecah saat mendarat, diiringi debu dan derak pecahan yang memantul.
+
+Hindari lingkaran merah sebelum serangan mendarat. Saat Buto Ijo melempar tiga batu, masing-masing pecah di titik jatuhnya. Bekas cakar dan pecahan batu tidak memberi damage tambahan.
+
+### Raksasa Kaldera
+
+- Game-Fix: Raksasa Kaldera kini bertubuh batu kawah kasar dengan rahang bertaring dan retakan lava menyala.
+- Game-New: Hantaman Raksasa Kaldera kini menggetarkan tanah dengan dentuman berat, retakan berpijar, semburan lava, dan lontaran batu.
+
+Perhatikan retakan di bahu dan kepalannya. Saat lava berpijar makin terang, bersiaplah menghindari serangan.
+
+Keluar dari lingkaran merah sebelum kepalannya menghantam tanah. Kalau tanda serangannya berjajar, menghindarlah ke samping. Batu yang berjatuhan dan sisa retakan tidak memberi damage tambahan.
+
+### Buto Ijo dan tebasan pedang
+
+- Game-Fix: Buto Ijo kini lebih garang dengan tanduk patah, taring panjang, dan kulit bertekstur.
+- Game-Fix: Monster tersentak mundur saat terkena tebasan, dengan hentakan lebih kuat saat terkena serangan berat.
+- Game-Fix: Ayunan pedang kini berdesing dan benturan bilah punya suara tersendiri saat mengenai lawan.
+
+Dengarkan desing saat mengayun dan denting saat tebasan mengenai sasaran. Kamu bisa langsung melanjutkan kombo saat monster tersentak.
+
+### Pertarungan Gua Kaldera
+
+- Game-New: Boss Buto Ijo bisa melempar tiga batu sekaligus dan Raksasa Kaldera bisa menyemburkan lava dalam satu garis.
+- Game-Fix: Buto Ijo kini bertubuh tambun dan bertaring, sedangkan Raksasa Kaldera punya tubuh batu dengan inti lava.
+- Game-Fix: Tebasan yang mengenai monster, pukulan yang kamu terima, dan tangkisan yang berhasil kini punya efek cahaya dan suara berbeda.
+
+Hindari terkaman Genderuwo dengan bergerak ke samping. Saat Buto Ijo melempar batu berjajar, maju atau mundur keluar dari lingkaran merah. Saat Raksasa Kaldera mengangkat satu kepalan, keluar dari jalur lava ke kiri atau kanan.
+
+Angka merah menunjukkan HP yang hilang. Kilatan biru muncul saat perisai menyerap seluruh serangan atau kamu berhasil menangkis.
+
 ### Izin antar di depan warung
 
 - Game-Fix: Saat Nisa meminta izin antar, kamu bisa mengetuknya untuk meninjau pesanan.
@@ -17,6 +51,14 @@ Kalau kamu berada di dekat warung, kamera menyorot karyawan yang berangkat. Berj
 - Game-Fix: Pemain yang masuk Markas Cawang atau Gua Kaldera tidak lagi terlihat berdiri di lingkaran kuning.
 
 Selama kamu berada di arena, teman di luar tidak melihat karaktermu atau penanda lokasimu di gerbang. Keduanya muncul lagi saat kamu keluar.
+
+### Jalur Gua Kaldera
+
+- Game-Fix: Keempat jalur menuju arena kini lebih panjang dan punya pola tikungan yang berbeda.
+- Game-Fix: Bongkahan batu kawah dengan retakan berpijar menggantikan ornamen runcing di sepanjang jalan.
+- Game-Fix: Genderuwo, Buto Ijo, dan Raksasa Kaldera kini punya wujud baru dengan langkah dan ayunan lengan yang lebih luwes.
+
+Ikuti jalur batu dari Gerbang Kuno sampai Singgasana Kaldera. Kalahkan penjaga di sepanjang tikungan untuk membuka gerbang arena. Retakan yang berpijar di jalan aman dilewati, tetapi petak panas di tengah Jembatan Lava tetap melukai pemain.
 
 ## 28 Desember 2026
 
@@ -73,8 +115,21 @@ Di Cung Bowling, berdiri di alas biru dan pilih Main. Pilih Lempar saat garis ku
 
 Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Layang-Layang. Pilih Berdiri untuk kembali berjalan.
 
+### Kuda Bromo
+
+- Game-Fix: Ukuran kuda di Bromo kembali sesuai dengan penunggangnya meski kamu pernah memuat model lama.
+
+Saat masuk Bromo, kuda di tempat sewa, kuda wisatawan, dan tungganganmu memakai model yang sama. Kamu bisa langsung berkuda tanpa membersihkan data permainan.
+
 ### Arena Gun dan Sword
 
+- Game-New: Setiap tahap Gua Kaldera dimulai di jalur batu yang dijaga monster.
+- Game-New: Dua bola hijau di setiap jalur memulihkan hingga 30 HP per bola.
+- Game-New: Lava yang mengalir ke kawah Gua Kaldera kini terlihat dari tepi arena dan lewat kisi lantai.
+- Game-Fix: Keempat arena dungeon lebih luas agar kamu punya ruang untuk menghindari serangan monster.
+- Game-New: Gua Kaldera kini punya gemuruh gua, geraman monster, dan suara khas untuk kelima elemen pedang.
+- Game-New: Serangan bos kini memunculkan gelombang, semburan cahaya, dan pecahan batu di lantai arena.
+- Game-Fix: Dua jurus setiap pedang kini lebih mudah dibedakan lewat arah dan bentuk efeknya.
 - Game-New: Bertanding FPS gratis di Markas Cawang dalam Capture Point, Deathmatch, atau Elimination.
 - Game-New: Markas Cawang kini punya gerbang jalan, halaman markas, dan gerbang masuk arena di Jl. MT Haryono.
 - Game-New: Tambahkan bot di ruang Markas Cawang untuk bermain sendiri atau melengkapi tim.
@@ -103,6 +158,12 @@ Di Bioskop Cung, dekati kursi merah dan pilih Duduk untuk menonton Oyen dan Laya
 Datangi pintu arena dengan berjalan kaki di channel World. Pintu Markas Cawang ada di gerbang dalam, di ujung jalan markas. Di Cawang, pilih senjata utama dan pistol pendamping. Pembuat ruang mengatur tim 1 lawan 1 hingga 3 lawan 3 serta penonton sebelum pertandingan dikunci.
 
 Di dekat Parkir Kawah Bromo, masuk ke gua untuk bertarung dengan kamera orang ketiga. Semua pedang dan kedua jurusnya gratis. Lawan Genderuwo, Buto Ijo, dan Raksasa Kaldera sendiri atau bersama hingga tiga teman. Pemain yang menyusul mulai bertarung di tahap berikutnya.
+
+Susuri jalan batu dan kalahkan semua penjaga jalur untuk membuka gerbang arena. Saat HP berkurang, dekati bola hijau bertanda tambah untuk memulihkan diri. Satu bola hanya bisa diambil satu anggota regu dan tetap tersedia jika HP kamu penuh.
+
+Kisi logam di atas kawah aman untuk dipijak. Di Jembatan Lava, hindari petak panas di tengah jembatan. Setelah arena bersih, satu pemain cukup melewati gerbang emas di ujung arena untuk membawa seluruh regu ke jalur berikutnya.
+
+Saat penjaga mengangkat senjata, keluar dari lingkaran merah sebelum cincin di dalamnya menutup. Kilatan dan pecahan batu bisa menyebar lebih jauh dari batas serangan. Di Volume lanjutan, atur gemuruh gua lewat Suasana dunia dan suara jurus lewat Efek (SFX).
 
 Di Cawang, tekan lompat saat meluncur untuk langsung melompat. Saat ditarik kait, tekan lompat untuk melepasnya dan terlempar ke depan. Dash di udara menahan jatuh dan membelokkan arahmu. Dorong gerak ke dinding untuk turun perlahan. Di Gua Kaldera, perhatikan lingkaran merah dan gunakan Hindar untuk keluar sebelum serangan monster mendarat. Buto Ijo dan Raksasa Kaldera juga bisa menyapu area di sekelilingnya. Penjaga yang tumbang menerima kerusakan lebih besar, jadi simpan tebasan kuat untuk saat itu.
 

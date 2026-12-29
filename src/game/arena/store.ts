@@ -69,12 +69,15 @@ export type Mob = Pick<
 > & {
   type: number;
   boss: boolean;
+  recoilYaw?: number;
   wind: number;
   windMax: number;
   stagger: number;
   poise: number;
   down: number;
-  aim: Point;
+  turn: number;
+  aim: Pick<Point, "x" | "z">;
+  marks?: Pick<Point, "x" | "z">[];
   area: number;
   radius: number;
 };
@@ -85,14 +88,19 @@ export type Effect = Point & {
   kind: string;
   amount?: number;
   big?: boolean;
+  blade?: boolean;
   /** Who scored, on an "out" effect. */
   by?: string;
-  /** Who was shot. */
+  /** Who was struck. */
   to?: string | null;
   head?: boolean;
   /** Where each bullet stopped, then 1 when it stopped in a fighter. */
   ends?: [x: number, y: number, z: number, body: number][];
 };
+// The relay also calls spins, claws and thrown rocks "slam".
+export function isCalderaImpact(e: Effect, mob: Mob) {
+  return e.kind === "slam" && mob.type === 2 && (mob.pose === "slam" || mob.pose === "fissure");
+}
 // Your own landed blow briefly holds the swing and shakes the camera.
 export const impact = { until: 0, power: 0 };
 export type Match = {
@@ -105,6 +113,7 @@ export type Match = {
   access: string;
   phase: "lobby" | "play" | "done";
   map: ArenaMap;
+  pickups?: { x: number; z: number }[];
   players: Fighter[];
   bots: Mob[];
   zones: { x: number; z: number; ttl: number }[];

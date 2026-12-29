@@ -398,6 +398,8 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
   const hunt = m.mode === "hunt";
   const blade = swords[p.kit]!;
   const boss = m.bots.find((b) => b.boss && b.hp > 0);
+  const trail = m.map.trail;
+  const remaining = m.bots.filter((b) => b.hp > 0).length;
   const [inviting, setInviting] = useState(false);
   const available = useArena((s) => s.data?.available);
   const { id: room, round, game } = m;
@@ -540,7 +542,13 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
             ) : (
               <span className={m.bomb ? "battle-armed" : ""}>
                 {hunt
-                  ? "Penjaga tersisa " + m.bots.filter((b) => b.hp > 0).length
+                  ? trail?.phase === "exit"
+                    ? "Lewati gerbang emas"
+                    : trail?.phase === "open"
+                      ? "Masuki arena"
+                      : trail?.phase === "guards"
+                        ? "Kalahkan penjaga jalur · " + remaining
+                        : "Penjaga tersisa " + remaining
                   : m.mode === "bomb"
                     ? bombStatus(m, p)
                     : "Ronde " + m.round}

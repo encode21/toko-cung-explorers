@@ -137,8 +137,16 @@ export function usable(m, p) {
 }
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
-export function bounds(gun, size, stage) {
-  const wall = gun ? 20 + size * 4 : stage === 1 ? 6 : 12;
+// Lateral waypoints, from the gate back to the spawn. The offset eases into each turn.
+const trails = [
+  { length: 76, width: 5.5, x: [0, -9, -4, 10, 0] },
+  { length: 96, width: 4.7, x: [0, -11, 6, -9, 10, 0] },
+  { length: 112, width: 6, x: [0, 8, 14, 14, 0, -13, -13, 0] },
+  { length: 136, width: 5.5, x: [0, 11, -6, 10, 0, -14, 3, -9, 0] },
+];
+export function bounds(gun, size, stage, dungeon = false) {
+  const wall = gun ? 20 + size * 4 : dungeon ? [16, 8, 18, 20][stage] : 12;
+  const depth = dungeon && stage === 1 ? 18 : wall;
   const boxes = [];
   function box(x, z, w, d, h, kind) {
     boxes.push({ x, z, w, d, h, kind });
@@ -159,7 +167,10 @@ export function bounds(gun, size, stage) {
       box(5.8 * s, -1.6 * s, 1.5, 1.5, 11, "mast");
     }
   } else if (stage !== 1) {
-    for (const x of [-1, 1]) for (const z of [-1, 1]) box(7 * x, 6 * z, 1.45, 1.45, 4.8, "pillar");
+    const inset = dungeon ? 3 : 5;
+    for (const x of [-1, 1])
+      for (const z of [-1, 1])
+        box((wall - inset) * x, (depth - inset - 1) * z, 1.45, 1.45, 4.8, "pillar");
   }
   // On the halfway line, so neither team starts closer to any of them.
   const side = [18.5, 22.5, 26.5][size - 1];
@@ -170,7 +181,16 @@ export function bounds(gun, size, stage) {
         { id: "C", x: side, z: 0 },
       ]
     : [];
-  return { wall, depth: gun ? wall : stage === 1 ? 16 : 12, boxes, points };
+  const trail = dungeon ? { ...trails[stage], phase: "guards" } : undefined;
+  return { wall, depth, boxes, points, trail };
+}
+
+// The rocky path extends from the south gate. Keep its centreline identical in the mesh and prediction.
+export function trailX(map, z) {
+  const { x, length } = map.trail;
+  const t = clamp((z - map.depth) / length, 0, 1) * (x.length - 1);
+  const i = Math.min(Math.floor(t), x.length - 2);
+  return x[i] + (x[i + 1] - x[i]) * (0.5 - 0.5 * Math.cos((t - i) * Math.PI));
 }
 
 // Slab intersection. Used for both shots and grapple anchors.
@@ -203,10 +223,25 @@ export function rayMap(map, origin, dir) {
 }
 export function moveBody(a, map, dx, dz) {
   const r = a.radius || 0.39;
+  const { trail, depth } = map;
   for (const axis of ["x", "z"]) {
-    const edge = (axis === "x" ? map.wall : map.depth) - r;
     const old = a[axis];
-    a[axis] = clamp(old + (axis === "x" ? dx : dz), -edge, edge);
+    // Some bends extend past the chamber walls, especially on the narrow lava bridge.
+    const onTrail = trail && a.z > depth - r;
+    const edge = (axis === "x" ? map.wall : depth) - r;
+    a[axis] =
+      axis === "x" && onTrail ? old + dx : clamp(old + (axis === "x" ? dx : dz), -edge, edge);
+    if (trail && axis === "z") {
+      // Once inside, fight on the platform. Allies still on the path can always follow.
+      if (onTrail || (trail.phase === "open" && Math.abs(a.x) <= trail.width - r)) {
+        const gate = trail.phase === "guards" ? depth + r : -depth + r;
+        a.z = clamp(old + dz, gate, depth + trail.length - r);
+        if (a.z > depth - r) {
+          const center = trailX(map, a.z);
+          a.x = clamp(a.x, center - trail.width + r, center + trail.width - r);
+        }
+      }
+    }
     for (const b of map.boxes) {
       if (a.y >= b.h - 0.001) continue;
       if (Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r) {

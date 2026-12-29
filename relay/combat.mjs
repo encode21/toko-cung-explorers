@@ -1,6 +1,7 @@
 import {
   DT,
   bounds,
+  trailX,
   distance,
   goal,
   beginMove,
@@ -36,7 +37,7 @@ function spawn(m, p) {
   Object.assign(p, {
     x: (team.indexOf(p) - (team.length - 1) / 2) * 2.1,
     y: m.gun ? 9 : 0,
-    z: s * (m.map.depth - 2),
+    z: s * (m.map.depth + (m.map.trail?.length ?? 0) - 2),
     yaw: s > 0 ? 0 : Math.PI,
     pitch: m.gun ? -0.29 : 0,
     hp: 100,
@@ -95,7 +96,7 @@ function emit(m, kind, p, x = p.x, y = p.y, z = p.z) {
 function round(m) {
   m.round++;
   m.roundTick = 0;
-  m.map = bounds(m.gun, m.size, m.stage);
+  m.map = bounds(m.gun, m.size, m.stage, m.mode === "hunt");
   m.nades = [];
   m.bomb = null;
   // Teams take turns to attack.
@@ -113,14 +114,24 @@ function round(m) {
   m.bots = [];
   m.effects = [];
   m.zones = [];
-  m.intro = 2;
+  m.intro = m.mode === "hunt" ? 0 : 2;
   m.breakTime = 0;
   m.phase = "play";
   for (const p of m.players) if (p.team >= 0 && !p.waiting) spawn(m, p);
   if (m.mode !== "hunt") return;
+  const { depth, trail } = m.map;
+  m.pickups = [0.55, 0.085].map((t, i) => {
+    const z = depth + trail.length * t;
+    return { x: trailX(m.map, z) + (i ? -1.9 : 2.3), z };
+  });
+  encounter(m);
+}
+function encounter(m) {
+  const { depth, trail } = m.map;
+  const guards = trail.phase === "guards";
   const n = m.players.filter((p) => !p.waiting).length;
   function enemy(type, x, z, power, boss = false) {
-    const id = "mob-" + m.stage + "-" + m.bots.length;
+    const id = (guards ? "guard-" : "mob-") + m.stage + "-" + m.bots.length;
     const hp = Math.round(power * (1 + 0.42 * (n - 1)));
     const radius = boss ? 1.35 : type === 1 ? 0.85 : 0.62;
     m.bots.push({
@@ -152,6 +163,14 @@ function round(m) {
       swing: 0,
       pose: "",
     });
+  }
+  if (guards) {
+    const count = [2, 3, 3, 4][m.stage] + Math.floor(n / 2);
+    for (let i = 0; i < count; i++) {
+      const z = depth + trail.length * (0.78 - (0.61 * i) / (count - 1));
+      enemy(i % 2 && m.stage > 0 ? 1 : 0, trailX(m.map, z) + (i % 2 ? 1.4 : -1.4), z, 65);
+    }
+    return;
   }
   if (m.stage === 3) enemy(2, 0, -5, 900, true);
   if (m.stage === 2) enemy(1, 0, -5, 520, true);
@@ -218,7 +237,7 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     p.slow = 1;
     a.focus = 1.8;
     unbalance(m, p, 45);
-    emit(m, "parry", a);
+    emit(m, m.mode === "hunt" ? "deflect" : "parry", a);
     return 0;
   }
   if (a.down > 0) amount = Math.round(amount * 1.5);
@@ -226,11 +245,17 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
   if (absorbed) a.shield -= absorbed;
   const damage = Math.min(a.hp, amount - absorbed);
   a.hp -= damage;
+  if (m.mode === "hunt" && a.team === 0) {
+    emit(m, damage ? "wound" : "block", a, a.x, a.y + 1, a.z);
+    Object.assign(m.effects.at(-1), { amount: damage || absorbed, big: !!p.boss });
+  }
   if (damage && p.id && p.kit !== undefined) {
     m.effects.push({
       id: ++m.serial,
       kind: "damage",
       actor: p.id,
+      ...(m.mode === "hunt" && { to: a.id }),
+      ...(!m.gun && weight && (cuts[p.pose] || p.pose === "skill1") && { blade: true }),
       age: 0,
       x: a.x + 0.48,
       y: a.y + (a.boss ? 3.25 : 1.8),
@@ -248,7 +273,11 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     wound.amount += damage;
     wound.far = Math.round(distance(p, a));
   }
-  a.flash = 0.16;
+  if (damage && m.mode === "hunt" && a.team === 1) {
+    // Recoil only animates the mesh. Floor damage should not repeatedly launch a monster.
+    a.recoilYaw = weight ? Math.atan2(a.x - p.x, a.z - p.z) : undefined;
+  }
+  if (damage || m.mode !== "hunt") a.flash = 0.16;
   unbalance(m, a, damage * weight);
   if (a.hp <= 0) {
     p.kills = (p.kills || 0) + 1;
@@ -619,9 +648,46 @@ function blade(m, p, i, press) {
       });
   }
 }
+// Additional impact centers are locked with the first mark, even if the target dodges.
+function windup(b, target, rage, d, fx, fz) {
+  b.aim = { x: target.x, z: target.z };
+  b.marks = [];
+  b.turn++;
+  b.area = b.boss ? (rage ? 3.25 : 2.7) : 1.85;
+  if (b.type === 0) {
+    b.pose = "claw";
+    b.windMax = 0.8;
+  } else if (b.type === 1) {
+    b.pose = "throw";
+    b.windMax = rage ? 0.8 : 0.96;
+    if (b.boss && b.turn % 2 === 0) {
+      b.windMax += 0.22;
+      b.area = rage ? 2.25 : 2;
+      for (const offset of [-3.6, 3.6])
+        b.marks.push({ x: target.x - fz * offset, z: target.z + fx * offset });
+    }
+  } else if (b.turn % 3 === 0 && d < b.radius + 3) {
+    b.pose = "spin";
+    b.windMax = rage ? 0.86 : 1.08;
+    b.area = b.radius + 2.9;
+    b.aim = { x: b.x, z: b.z };
+  } else if (d > b.radius + 2.6 || b.turn % 2 === 0) {
+    b.pose = "fissure";
+    b.windMax = rage ? 0.84 : 1.12;
+    b.area = rage ? 2.25 : 1.9;
+    // Continue through the marked spot so stepping sideways is safer than retreating.
+    for (let offset = 2.8; offset < d - 1.6; offset += 2.8)
+      b.marks.push({ x: target.x - fx * offset, z: target.z - fz * offset });
+    b.marks.push({ x: target.x + fx * 2.8, z: target.z + fz * 2.8 });
+  } else {
+    b.pose = "slam";
+    b.windMax = rage ? 0.68 : 0.92;
+  }
+  b.wind = b.windMax;
+}
 function monster(m, b, heroes) {
-  if (b.hp <= 0 || !heroes.length) return;
   for (const k of ["attack", "slow", "flash", "swing"]) b[k] = Math.max(0, b[k] - DT);
+  if (b.hp <= 0 || !heroes.length) return;
   if (b.down > 0) {
     b.down = Math.max(0, b.down - DT);
     if (!b.down) b.stagger = 0;
@@ -629,9 +695,13 @@ function monster(m, b, heroes) {
   }
   b.stagger = Math.max(0, b.stagger - 3 * DT);
   const a = heroes.reduce((t, v) => (distance(v, b) < distance(t, b) ? v : t));
+  if (m.map.trail.phase === "guards" && !b.awake) {
+    if (b.hp === b.max && distance(a, b) > 10) return;
+    b.awake = true;
+  }
   const rage = b.boss && b.hp < b.max / 2;
-  const ranged = b.type === 1 || (b.type === 2 && distance(a, b) > 7);
-  const reach = ranged ? 10 : b.radius + (rage ? 3.6 : 2.6);
+  const ranged = b.type === 1;
+  const reach = ranged ? 10 : b.type === 2 ? 12 : b.radius + 2.6;
   const target = b.wind > 0 ? b.aim : a;
   const d = distance(target, b) || 0.01;
   const fx = (target.x - b.x) / d,
@@ -645,30 +715,21 @@ function monster(m, b, heroes) {
   if (b.wind > 0) {
     b.wind = Math.max(0, b.wind - DT);
     // Commit to the marked spot. A dodge after the warning must still work.
-    if (b.pose === "slam" && b.wind < 0.2 && clear)
+    if ((b.pose === "claw" || b.pose === "slam") && b.wind < 0.2 && clear)
       forward = clamp((d - b.radius - 0.55) / DT, 0, rage ? 17 : 13);
     if (!b.wind) {
       b.swing = 0.42;
       b.attack = rage ? 0.72 : 1.08;
       b.side *= -1;
+      const centers = [b.aim, ...b.marks];
       for (const t of heroes)
-        if (clear && distance(b.aim, t) < b.area && visible(m, b, t))
+        if (clear && centers.some((v) => distance(v, t) < b.area) && visible(m, b, t))
           hurt(m, b, t, b.boss ? 29 : 14);
       emit(m, "slam", b, b.aim.x, 0, b.aim.z);
     }
   } else if (d <= reach && clear && b.attack <= 0) {
     emit(m, "wind", b);
-    b.wind = b.windMax = rage ? 0.68 : ranged ? 0.96 : 0.8;
-    b.area = b.boss ? (rage ? 3.25 : 2.7) : 1.85;
-    b.aim = { x: a.x, z: a.z };
-    b.pose = ranged ? "throw" : "slam";
-    // Every third move up close, a boss sweeps all around itself. Back off or dodge through it.
-    if (b.boss && ++b.turn % 3 === 0 && d < b.radius + 3) {
-      b.pose = "spin";
-      b.wind = b.windMax = rage ? 0.86 : 1.08;
-      b.area = b.radius + 2.9;
-      b.aim = { x: b.x, z: b.z };
-    }
+    windup(b, a, rage, d, fx, fz);
   } else if (b.swing < 0.22) {
     const pace = (rage ? 6 : b.type === 1 ? 3.8 : b.boss ? 5.2 : 4.6) * (b.slow > 0 ? 0.35 : 1);
     if (!clear || d > reach) forward = pace;
@@ -700,6 +761,41 @@ function monster(m, b, heroes) {
   b.vz = (b.z - oz) / DT;
   b.speed = Math.hypot(b.vx, b.vz);
 }
+function dungeon(m, alive) {
+  const { trail, depth } = m.map;
+  for (const p of alive) {
+    if (p.hp >= p.max) continue;
+    const i = m.pickups.findIndex((orb) => distance(orb, p) < 1.35);
+    if (i < 0) continue;
+    m.pickups.splice(i, 1);
+    const amount = Math.min(30, p.max - p.hp);
+    p.hp += amount;
+    emit(m, "heal", p, p.x, 1.7, p.z);
+    m.effects.at(-1).amount = amount;
+  }
+  if (trail.phase === "open" && alive.some((p) => p.z <= depth - 0.39)) {
+    trail.phase = "fight";
+    m.bots = [];
+    encounter(m);
+  }
+  for (const b of m.bots) monster(m, b, alive);
+  if (m.stage === 1 && trail.phase === "fight" && m.roundTick % 30 === 0)
+    for (const p of alive) if (Math.abs(p.z) < 2 && Math.abs(p.x) < 2) hurt(m, { team: 1 }, p, 15);
+  if (!m.players.some((p) => !p.waiting && p.hp > 0)) return finish(m, 1, "Kelompok tumbang");
+  if (m.bots.some((b) => b.hp > 0)) return;
+  if (trail.phase === "guards") trail.phase = "open";
+  else if (trail.phase === "fight") {
+    point(m, 0);
+    trail.phase = "exit";
+  }
+  if (
+    trail.phase === "exit" &&
+    m.phase !== "done" &&
+    alive.some((p) => p.hp > 0 && Math.abs(p.x) < 2.5 && p.z < -depth + 1.9)
+  )
+    m.breakTime = 1;
+}
+
 export function tick(m, inputs) {
   if (m.phase !== "play" || m.pause > 0) return;
   if (m.intro > 0) {
@@ -784,15 +880,7 @@ export function tick(m, inputs) {
   } else if (m.mode === "bomb") {
     bombRound(m, alive);
   } else if (m.mode === "hunt") {
-    for (const b of m.bots) monster(m, b, alive);
-    if (m.stage === 1 && m.roundTick % 30 === 0)
-      for (const p of alive)
-        if (Math.abs(p.z) < 2 && Math.abs(p.x) < 2) hurt(m, { team: 1 }, p, 15);
-    if (!m.players.some((p) => !p.waiting && p.hp > 0)) finish(m, 1, "Kelompok tumbang");
-    else if (m.bots.every((b) => b.hp <= 0)) {
-      point(m, 0);
-      if (m.phase !== "done") m.breakTime = 4;
-    }
+    dungeon(m, alive);
   } else if (m.mode !== "duel" && m.mode !== "deathmatch") {
     const team = alive[0]?.team;
     if (alive.every((p) => p.team === team)) {
