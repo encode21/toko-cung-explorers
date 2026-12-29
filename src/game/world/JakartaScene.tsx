@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { fixedCityBounds } from "./visual-matrices";
+import { CityColliders, useCityBody } from "./CityColliders";
 import { MALL_STOP } from "../mall/layout";
 import { CINEMA, HALLS } from "../entertainment/layout";
 import { CITY_ROAD_STRIPS, CITY_WALK_STRIPS } from "./road-surfaces";
@@ -637,6 +638,8 @@ const zooFence = RAGUNAN_FENCE.flatMap(([x0, z0, x1, z1]) => {
 export function Jakarta() {
   const ground = useMemo(() => naturalGroundMaterial(false, true), []);
   const roads = useMemo(roadParts, []);
+  const sidewalkBody = useCityBody();
+  const groundBody = useCityBody();
   const street = useMemo(streetParts, []);
   // Same box, material and shadows: one batch instead of two.
   const kerbside = useMemo(
@@ -651,6 +654,7 @@ export function Jakarta() {
   useEffect(() => () => ground.dispose(), [ground]);
   return (
     <group name="Jakarta">
+      <CityColliders />
       <OutdoorBatch items={groundParts} shadows={false} material={ground} />
       <OutdoorBatch items={SEAWALL} shadows={false} />
       <CulledOutdoorBatch items={roads.asphalt} material={asphaltMaterial} shadows={false} />
@@ -688,7 +692,12 @@ export function Jakarta() {
       <TransJakarta />
       <LrtLine />
       <LrtStations />
-      <RigidBody {...fixedCityBounds} name="JakartaSidewalks" userData={{ sidewalk: true }}>
+      <RigidBody
+        {...fixedCityBounds}
+        ref={sidewalkBody}
+        name="JakartaSidewalks"
+        userData={{ sidewalk: true }}
+      >
         {JAKARTA_SIDEWALKS.map((b, i) => (
           <CuboidCollider
             key={`s${i}`}
@@ -697,7 +706,7 @@ export function Jakarta() {
           />
         ))}
       </RigidBody>
-      <RigidBody {...fixedCityBounds} name="JakartaGround">
+      <RigidBody {...fixedCityBounds} ref={groundBody} name="JakartaGround">
         {roads.busDividers.map(({ p, s }, i) => (
           <CuboidCollider key={"bus-" + i} args={[s[0] / 2, s[1] / 2, s[2] / 2]} position={p} />
         ))}

@@ -79,7 +79,7 @@ const additive = {
 };
 const noPick = () => null;
 
-export function ConcertLights() {
+export function ConcertLights({ active }: { active: boolean }) {
   const [shafts, attachShafts] = useOwnedInstancedMesh();
   const [glow, attachGlow] = useOwnedInstancedMesh();
   const lighting = useClub((s) => s.data?.lighting ?? "neon");
@@ -108,7 +108,7 @@ export function ConcertLights() {
   useFrame(({ camera }) => {
     const beams = shafts.current,
       discs = glow.current;
-    if (!beams || !discs) return;
+    if (!active || !beams || !discs) return;
     const t = reducedMotion() ? 0 : clubNow() * 0.001;
     // The two meshes have the same local origin as the stage, even in editor previews.
     beams.worldToLocal(eye.copy(camera.position));

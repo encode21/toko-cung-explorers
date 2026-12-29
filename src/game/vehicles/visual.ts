@@ -32,8 +32,9 @@ export function turntableStep(seconds: number) {
   return reducedMotion() ? 0 : (seconds * 2 * Math.PI) / 36;
 }
 
+let motionPreference: MediaQueryList | undefined;
 export function reducedMotion() {
-  return (
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  if (typeof window === "undefined") return false;
+  motionPreference ??= window.matchMedia("(prefers-reduced-motion: reduce)");
+  return motionPreference.matches;
 }

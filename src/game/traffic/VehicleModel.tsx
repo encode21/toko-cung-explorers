@@ -29,7 +29,7 @@ import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehi
 import { visualDefinition } from "../vehicles/definitions";
 import { VehiclePlates } from "../assets/VehiclePlates";
 import { CAR_BLUEPRINTS, carBlueprint } from "../vehicles/blueprints";
-import { doorAngle, npcSeats, slideDoor, type RideVehicle } from "../vehicles/model";
+import { doorAngle, npcSeats, slideDoor, type RideSeat, type RideVehicle } from "../vehicles/model";
 import { mobilityNow } from "../mobility/store";
 import { RiderCockpit } from "../assets/RiderCockpit";
 import { bindCabin } from "../player/cabin-camera";
@@ -129,12 +129,7 @@ export function VehicleModel({
   const type = kind ?? (van ? "van" : "car");
   const npcTraffic = !!trafficId && !vehicle && !patrol;
   const waiting = usePendingCar(vehicle, npcTraffic ? type : undefined);
-  const inspecting = useWorkshop((s) => !!vehicle && s.service?.id === vehicle.id);
-  const { setup, status } = useWheelSetupState(
-    type,
-    waiting ? undefined : vehicle?.tuning,
-    MOBILE_TABLET && !inspecting,
-  );
+  const { setup, status } = useWheelSetupState(type, waiting ? undefined : vehicle?.tuning);
   useArrivalAsset((waiting && !npcTraffic) || status === "loading");
   const d = patrol ? PATROL_WAGON : visualDefinition(type, setup?.bodyKit);
   // The car can switch between patrol and pursuit without a React render.
@@ -220,6 +215,7 @@ export function VehicleModel({
   }, [dent, d, type, parts, vehicle?.personal, setup, loadedBody, customPlate, three]);
   const state = useMemo(
     () => ({
+      vehicle: undefined as RideVehicle | undefined,
       wheelTravel: 0,
       wheelOffsets: undefined as readonly number[] | undefined,
       steer: 0,
@@ -263,6 +259,8 @@ export function VehicleModel({
       z: state.position.z,
       yaw: Math.atan2(state.wheelWorld.x, state.wheelWorld.z),
     });
+    // A new network snapshot must not rebuild the wheel batches or the static body.
+    state.vehicle = vehicle;
     state.now = mobilityNow();
     if (clock.elapsedTime > state.check) {
       state.check = clock.elapsedTime + 0.5;
@@ -381,15 +379,13 @@ export function VehicleModel({
       } else {
         const seat = d.seats[p.door!]!,
           side = seat.hinge![0] > 0 ? 1 : -1;
-        const occupant = [
-          ...(vehicle?.occupants ?? []),
-          ...(vehicle && npcSeats.has(vehicle.id) ? [npcSeats.get(vehicle.id)!] : []),
-        ].find(
-          (s) =>
-            (d.seats[s.seat]?.doorSeat ?? s.seat) === p.door &&
-            s.transition &&
-            s.transition.phase !== "seated",
-        );
+        const usingDoor = (s: RideSeat) =>
+          (d.seats[s.seat]?.doorSeat ?? s.seat) === p.door &&
+          s.transition &&
+          s.transition.phase !== "seated";
+        const npc = state.vehicle && npcSeats.get(state.vehicle.id);
+        const occupant =
+          state.vehicle?.occupants.find(usingDoor) ?? (npc && usingDoor(npc) ? npc : undefined);
         if (seat.slide) {
           slideDoor(o.position, seat.slide, occupant, state.now);
           return true;
@@ -404,7 +400,7 @@ export function VehicleModel({
       }
       return true;
     },
-    [d, vehicle, state, setup?.wheelSizes],
+    [d, state, setup?.wheelSizes],
   );
   const tips = exhaustTipsFor(type, setup?.bodyKit);
   const fallback = glbCar && (

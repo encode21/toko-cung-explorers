@@ -5,7 +5,7 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extension
 import { simplifyPrimitive, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from "meshoptimizer";
 import { CAR_ASSETS, carPath, ENGKEL_BAK } from "../src/game/assets/cars/car.ts";
-import { BRAKE_KITS, FULL_KITS, RIMS, brakePath, rimPath } from "../src/game/vehicles/tuning.ts";
+import { FULL_KITS } from "../src/game/vehicles/tuning.ts";
 import { tabletGlbUrl } from "../src/game/vehicles/glb-url.ts";
 
 const files = [
@@ -14,8 +14,6 @@ const files = [
     .map((model) => carPath(model, true)),
   ENGKEL_BAK,
   ...Object.entries(FULL_KITS).map(([model, kit]) => carPath(model, true, kit.bit)),
-  ...RIMS.filter(({ id }) => id !== "stock").map(({ id }) => rimPath(id)),
-  ...BRAKE_KITS.filter(({ id }) => id !== "stock").map(({ id }) => brakePath(id)),
   "/assets/bromo/rubicon.glb",
   "/assets/bromo/rubicon-wheel.glb",
 ];
@@ -34,19 +32,20 @@ const metal = {
 };
 for (const url of files) {
   const path = url.split("?")[0];
-  const part = /\/(rims|brakes)\//.test(path);
   const doc = await io.read("public" + path);
   await doc.transform(weld({ overwrite: false }));
   // Keep every named node, pivot and material slot used by doors, tuning, gauges and lights.
   for (const mesh of doc.getRoot().listMeshes()) {
     if (/steer|gauge|tach|dial|instrument|speedo|needle|cluster/i.test(mesh.getName())) continue;
     for (const p of mesh.listPrimitives()) {
-      if ((p.getIndices()?.getCount() ?? 0) <= 3 * (part ? 160 : 420)) continue;
+      if ((p.getIndices()?.getCount() ?? 0) <= 3 * 420) continue;
+      // Glossy panels mirror every bent normal as a dark smear, so they keep their source mesh.
+      if (/^(paint|roof|carbon|livery)$/.test(p.getMaterial()?.getName())) continue;
       const textured = p.getMaterial()?.getBaseColorTexture();
       simplifyPrimitive(p, {
-        simplifier: part || !textured ? metal : MeshoptSimplifier,
-        ratio: part ? 0.16 : 0.29,
-        error: part ? 0.005 : 0.002,
+        simplifier: !textured ? metal : MeshoptSimplifier,
+        ratio: 0.29,
+        error: 0.002,
       });
     }
   }

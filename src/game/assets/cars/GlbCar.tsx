@@ -145,8 +145,8 @@ export function GlbCar({
   }, [car, lightShadows, showroomDisplay]);
   useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
   useLayoutEffect(() => {
-    // The cockpit keeps the controls. Only distant cars lose exterior brake hardware.
-    if (cabin || !(distant || (MOBILE_TABLET && animate))) return;
+    // Players' rides keep every part. Only distant cars lose exterior brake hardware.
+    if (cabin || !(distant || (MOBILE_TABLET && npcTraffic))) return;
     const hidden: Object3D[] = [];
     car.root.traverseVisible((part) => {
       if (
@@ -163,7 +163,7 @@ export function GlbCar({
     return () => {
       for (const part of hidden) part.visible = true;
     };
-  }, [car, distant, cabin, animate]);
+  }, [car, distant, cabin, npcTraffic]);
   const invalidate = useThree((s) => s.invalidate);
   const restY = useMemo(() => car.calipers.map((brake) => brake.position.y), [car]);
   useLayoutEffect(() => {

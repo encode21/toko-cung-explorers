@@ -86,6 +86,31 @@ test("a still camera does not upload the buffers again", () => {
   assert.equal(mesh.instanceMatrix.version, version);
 });
 
+test("city batches share a view across small changes in driving speed and position", (t) => {
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 420);
+  const { cull } = setup(false);
+  const other = setup(true);
+  const projection = t.mock.method(THREE.Frustum.prototype, "setFromProjectionMatrix");
+  camera.position.set(100, 4, 200);
+  cull(camera);
+  for (let i = 1; i <= 30; i++) {
+    camera.position.z = 200 - i / 10;
+    camera.fov = 58 + i / 1000;
+    camera.updateProjectionMatrix();
+    cull(camera);
+    other.cull(camera);
+  }
+  assert.equal(projection.mock.callCount(), 1);
+  camera.position.z = 195;
+  cull(camera);
+  camera.rotation.y = 0.2;
+  cull(camera);
+  camera.fov = 80;
+  camera.updateProjectionMatrix();
+  cull(camera);
+  assert.equal(projection.mock.callCount(), 4);
+});
+
 test("long rotated strips stay visible, offscreen casters follow the shadow setting", () => {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), undefined, 2);
   const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 260);

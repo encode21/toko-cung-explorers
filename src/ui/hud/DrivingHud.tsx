@@ -13,7 +13,7 @@ import { useMountain } from "@/game/mountain/store";
 import { usePatrolAlert, usePolice } from "@/game/traffic/police";
 import { mobilityCommand, useMobility } from "@/game/mobility/store";
 import { useVehicleInput } from "@/game/vehicles/runtime";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ArrowUp, CornerUpLeft, CornerUpRight, Footprints, Undo2, X } from "lucide-react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
@@ -278,41 +278,48 @@ export function DrivingHud({ touch }: { touch: boolean }) {
       )}
       <UtilityBar />
       {modern && <WeatherAndClock clockOnDash={clockOnDash} />}
-      <HudActionMenu
-        className="drive-actions"
-        label="Menu berkendara"
-        shortcuts={
-          <>
-            <button
-              type="button"
-              className="mmo-side-button"
-              aria-label="Chat"
-              onClick={() => setSheet("chat")}
-            >
-              <PhoneAppArtwork kind="cungchat" />
-              <span className="mmo-side-label">Chat</span>
-            </button>
-            <PhoneShortcut onClick={() => setSheet("phone")} />
-          </>
-        }
-      >
-        <button type="button" onClick={() => setSheet("hotkeys")} aria-keyshortcuts="F1 Shift+/">
-          <PhoneAppArtwork kind="help" />
-          Tombol pintas
-        </button>
-        {links.map(([id, label]) => (
-          <button type="button" key={id} onClick={() => setSheet(id)}>
-            {id === "beginner-guide" ? (
-              <img src="/assets/beginner-guide/koko-cung.webp" alt="" draggable={false} />
-            ) : id === "delivery" || id === "kulakan-book" ? (
-              <HudMenuArtwork kind={id} />
-            ) : (
-              <PhoneAppArtwork kind={id} />
-            )}
-            {label}
-          </button>
-        ))}
-      </HudActionMenu>
+      <DrivingMenu />
     </div>
   );
 }
+
+const DrivingMenu = memo(function DrivingMenu() {
+  const setSheet = useHud((s) => s.setSheet);
+  return (
+    <HudActionMenu
+      className="drive-actions"
+      label="Menu berkendara"
+      shortcuts={
+        <>
+          <button
+            type="button"
+            className="mmo-side-button"
+            aria-label="Chat"
+            onClick={() => setSheet("chat")}
+          >
+            <PhoneAppArtwork kind="cungchat" />
+            <span className="mmo-side-label">Chat</span>
+          </button>
+          <PhoneShortcut onClick={() => setSheet("phone")} />
+        </>
+      }
+    >
+      <button type="button" onClick={() => setSheet("hotkeys")} aria-keyshortcuts="F1 Shift+/">
+        <PhoneAppArtwork kind="help" />
+        Tombol pintas
+      </button>
+      {links.map(([id, label]) => (
+        <button type="button" key={id} onClick={() => setSheet(id)}>
+          {id === "beginner-guide" ? (
+            <img src="/assets/beginner-guide/koko-cung.webp" alt="" draggable={false} />
+          ) : id === "delivery" || id === "kulakan-book" ? (
+            <HudMenuArtwork kind={id} />
+          ) : (
+            <PhoneAppArtwork kind={id} />
+          )}
+          {label}
+        </button>
+      ))}
+    </HudActionMenu>
+  );
+});

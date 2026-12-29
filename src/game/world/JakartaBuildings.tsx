@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { fixedCityBounds } from "./visual-matrices";
+import { useCityBody } from "./CityColliders";
 import { Mall } from "../mall/Mall";
 import { MALL } from "../mall/layout";
 import { EntertainmentBuildings } from "../entertainment/EntertainmentBuildings";
@@ -1020,6 +1021,7 @@ for (let i = 0; i < gable.attributes["position"]!.count; i++)
 gable.computeVertexNormals();
 
 export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps: Lamp[] }) {
+  const shellBody = useCityBody();
   const shops = useCustomerShops((s) => s.shops);
   useEffect(() => {
     let active = true;
@@ -1116,7 +1118,7 @@ export function JakartaBuildings({ trees, lamps }: { trees: OutdoorPart[]; lamps
           )}
         </BuildingDetail>
       ))}
-      <RigidBody {...fixedCityBounds} name="JakartaBuildingShells">
+      <RigidBody {...fixedCityBounds} ref={shellBody} name="JakartaBuildingShells">
         {volumes.map(({ id, p, half }) => (
           <CuboidCollider key={id} args={half} position={p} />
         ))}

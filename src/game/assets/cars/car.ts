@@ -59,9 +59,7 @@ const previousStock = {
   sedan: "#1f2c47",
   "cung-velocity": "#75d922",
 };
-export const ENGKEL_BAK = (MOBILE_TABLET ? tabletGlbUrl : vehicleGlbUrl)(
-  "/assets/vehicles/fleet/engkel-bak.glb",
-);
+export const ENGKEL_BAK = vehicleGlbUrl("/assets/vehicles/fleet/engkel-bak.glb");
 export const CIVIC_LITE = "/assets/vehicles/garage/civic-type-r-lite.glb";
 export type GlbCarModel = keyof typeof CAR_ASSETS;
 export const LITE_CAR_ASSETS: Partial<Record<GlbCarModel, string>> = {
@@ -90,9 +88,7 @@ export function carPath(
   const path = kit
     ? fullKitPath(kit.asset, "glb", lowQuality)
     : (lowQuality && LITE_CAR_ASSETS[model]) || CAR_ASSETS[model];
-  return MOBILE_TABLET && lowQuality && model !== "angkot"
-    ? tabletGlbUrl(path)
-    : vehicleGlbUrl(path);
+  return vehicleGlbUrl(path);
 }
 
 export function isGlbCar(model: string): model is GlbCarModel {
@@ -112,7 +108,9 @@ export const TRAFFIC_MODELS: readonly GlbCarModel[] = [
 export function trafficCarPath(model: GlbCarModel, bodyKit?: number, stockColor?: string) {
   if (COMPACT_TRAFFIC && TRAFFIC_MODELS.includes(model))
     return vehicleGlbUrl(`/assets/vehicles/fleet/traffic-${model}.glb`);
-  return carPath(model, true, bodyKit, stockColor);
+  const path = carPath(model, true, bodyKit, stockColor);
+  // Residents may use the lighter body. A player's ride matches the workshop everywhere.
+  return MOBILE_TABLET && model !== "angkot" ? tabletGlbUrl(path) : path;
 }
 
 // Passengers in the second row of a two-door car use the corresponding front door.
@@ -212,7 +210,11 @@ export function makeCar(
     if (!finish) {
       finish = from.clone();
       finish.envMap = reflections;
-      if (finish.transparent) finish.depthWrite = false;
+      if (finish.transparent) {
+        finish.depthWrite = false;
+        // Two passes flip the material and resolve its shader twice per pane, every frame.
+        finish.forceSinglePass = true;
+      }
       // Only the R34 cabin panes. The gauge cover and V-Spec lenses keep their own finish.
       if (model === "sport" && from.name === "glass") finish.opacity = 0.3;
       // Old saves still carry the stock colours of the replaced cars.

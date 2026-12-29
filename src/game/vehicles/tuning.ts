@@ -1,5 +1,5 @@
 import { hasMotorcycleBody } from "./motorcycles.ts";
-import { tabletGlbUrl, vehicleGlbUrl } from "./glb-url.ts";
+import { vehicleGlbUrl } from "./glb-url.ts";
 import { samePlate, type PlateChoice } from "./license-plate.ts";
 
 export const RIMS = [
@@ -95,10 +95,8 @@ export function bodyPartsFor(model: string) {
 export const isRx7Fortune = (model: string, bodyKit?: number) =>
   model === "cung-rx7" && bodyKit === RX7_FORTUNE.bit;
 export type BodyView = ReturnType<typeof bodyPartsFor>[number]["view"];
-export const brakePath = (id: BrakeKit, format: "glb" | "webp" = "glb", tablet = false) =>
-  (tablet && format === "glb" ? tabletGlbUrl : vehicleGlbUrl)(
-    `/assets/vehicles/brakes/${id}.${format}`,
-  );
+export const brakePath = (id: BrakeKit, format: "glb" | "webp" = "glb") =>
+  vehicleGlbUrl(`/assets/vehicles/brakes/${id}.${format}`);
 export type PaintFinish = "glossy" | "doff";
 export type VehicleTuning = PlateChoice & {
   /** Older vehicles use the original glossy material. */
@@ -209,8 +207,8 @@ export const supportsTuning = (model: string) => supported.has(model);
 export const supportsRims = (model: string) =>
   supportsTuning(model) || hasMotorcycleBody(model) || model === "truck";
 // Public assets are cached as immutable. Keep the model and thumbnail in sync.
-export const rimPath = (id: RimId, format: "glb" | "webp" = "glb", tablet = false) =>
-  (tablet && format === "glb" ? tabletGlbUrl : vehicleGlbUrl)(
+export const rimPath = (id: RimId, format: "glb" | "webp" = "glb") =>
+  vehicleGlbUrl(
     `/assets/vehicles/rims/${id}.${format}?v=${id === "love" || id === "enkei-rpf1" ? 3 : 2}`,
   );
 export const sameTuning = (a: VehicleTuning, b: VehicleTuning) =>

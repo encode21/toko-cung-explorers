@@ -281,6 +281,7 @@ import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
 import { BRT_STOPS } from "@/game/world/transjakarta";
 import { JAKARTA_WALKABLE, SIDEWALK_Y } from "@/game/world/jakarta";
 import { LOW_QUALITY, MOBILE_TABLET } from "@/game/engine/quality";
+import { cityColliders } from "@/game/world/near-colliders";
 import { updateVisible } from "@/game/world/visual-matrices";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
@@ -1101,6 +1102,8 @@ export function Player() {
       !usePhoto.getState().busy;
     // DEV/world teleports must move the rigidbody — zustand playerPos alone is display sync.
     if (game.pendingTeleport) {
+      // The destination's walls take one physics step to become solid again.
+      if (!cityColliders.update(game.pendingTeleport)) return;
       resetJetSki();
       updateJetSkiAudio(null);
       cancelSocialPoseOnMove();

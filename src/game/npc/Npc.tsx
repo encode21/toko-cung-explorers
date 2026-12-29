@@ -7,7 +7,7 @@ import { useNpcScript } from "./scripts";
 import { playCue } from "@/game/audio/sound-palette";
 import { distanceGain } from "@/game/audio/world-acoustics";
 import { useEffect, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { useMovingInteractable } from "@/game/interactions/dynamic";
@@ -19,7 +19,7 @@ import { useWorldEditor } from "@/game/editor/store";
 import { isStoreInterior } from "@/game/world/layout";
 import { SpeechBubble } from "@/game/net/PlayerChatBubble";
 import { useRenderBudget } from "@/game/engine/AdaptiveQuality";
-import { LOW_QUALITY } from "@/game/engine/quality";
+import { FAST_TABLET, LOW_QUALITY } from "@/game/engine/quality";
 import { trafficActors, trafficVehicles } from "@/game/traffic/traffic-runtime";
 import { ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { useNpcImpact } from "@/game/traffic/useNpcImpact";
@@ -355,8 +355,18 @@ const cityBarks = (): BarkActor[] =>
   }));
 export function Npcs() {
   const trips = useDeliveryTrips();
+  const group = useRef<Group>(null);
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    if (!FAST_TABLET) return;
+    // All badges share the same shaders. Prepare one before the first pedestrian approaches.
+    const label = group.current?.getObjectByName("NpcLabel");
+    if (!label) return;
+    const { gl, camera, scene } = get();
+    void gl.compileAsync(label, camera, scene);
+  }, [get]);
   return (
-    <group name="MapV2-NPCs">
+    <group name="MapV2-NPCs" ref={group}>
       <QuarrelDriver />
       <Barks list={cityBarks} warung={[-3.2, 6.2]} />
       {populationForQuality(LOW_QUALITY)

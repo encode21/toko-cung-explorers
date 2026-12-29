@@ -4,6 +4,7 @@ import { CulledOutdoorBatch, type OutdoorPart } from "./OutdoorBatch";
 import { LRT, LRT_LENGTH, LRT_STOPS, lrtCentre, lrtShallow, lrtTrack } from "./lrt";
 import { LRT_PIERS, lrtLegs } from "./lrt-layout";
 import { fixedCityBounds } from "./visual-matrices";
+import { useCityBody } from "./CityColliders";
 
 const concrete = "#c4beb1",
   parapet = "#dedad0",
@@ -83,11 +84,12 @@ for (const p of LRT_PIERS) {
 
 /** Twin viaduct of the whole loop. Trains and stations are separate. */
 export function LrtLine() {
+  const pierBody = useCityBody();
   return (
     <group name="LrtLine">
       <CulledOutdoorBatch items={solid} shadows={false} castShadow />
       <CulledOutdoorBatch items={trim} shadows={false} />
-      <RigidBody {...fixedCityBounds} name="LrtPiers">
+      <RigidBody {...fixedCityBounds} ref={pierBody} name="LrtPiers">
         {LRT_PIERS.flatMap((p, i) =>
           lrtLegs(p).map((leg, n) => (
             <CuboidCollider

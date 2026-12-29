@@ -2,6 +2,13 @@
 
 ## 30 Desember 2026
 
+### Mobil dan kota di tablet
+
+- Game-Fix: Cat, velg, dan rem mobilmu di kota kini sedetail di bengkel saat bermain di tablet.
+- Game-Fix: Kota kini lebih ringan dijelajahi karena hanya area di sekitarmu yang diproses penuh.
+
+Noda gelap dan pantulan bergelombang pada bodi mobil di tablet sudah hilang. Perubahan kota berlaku saat kamu berkendara, menunggangi pet, maupun berjalan kaki, tanpa mengubah pengaturan grafis.
+
 ### Gua Kaldera lebih menantang
 
 - Game-New: Serangan biasa tiap peran kini berbeda. Mage dan Support menyerang dari jauh, dan Assassin lebih sakit dari belakang.
@@ -144,9 +151,12 @@ Buka **Info Pet** untuk melihat perubahan bentuk Naga Biru dari bayi hingga dewa
 
 ### Berkendara di tablet
 
+- Game-Fix: Saat kamu melintas di depan Toko Cung, mobilmu dan kendaraan yang baru terlihat kini lebih ringan ditampilkan.
 - Game-Fix: Detail di sekitar halte, dealer, dan truk parkir menyesuaikan beban tablet saat kamu melewati JPO.
 - Game-Fix: Saat berkendara di tablet, kendaraan warga dan pejalan kaki di sekitar persimpangan kini lebih ringan ditampilkan.
 - Game-Fix: Tampilan mobil dan jalan di sekitar JPO Toko Cung kini lebih ringan saat berkendara di tablet.
+
+Pada tablet yang mendukungnya, tampilan panggung Cung Live disiapkan saat masuk kota untuk mengurangi jeda di dekat JPO. Perubahan ini berlaku untuk semua mobil tanpa perlu mengganti pengaturan grafis.
 
 Detail kecil pada gedung dan kendaraan di kejauhan muncul saat kamu mendekat. Pilihan grafis, warna mobil, velg, dan rem yang sudah dipasang tetap tersimpan.
 

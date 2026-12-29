@@ -56,10 +56,8 @@ export function vehicleAssets(lite: boolean): WarmVehicle[] {
   add({ model: "sedan", url: patrolAsset(lite), patrol: true });
   for (const model of RIDE_MODELS.filter(hasMotorcycleBody))
     add({ model: "bike", url: motorcycleAsset(model, lite) });
-  for (const { id } of RIMS)
-    if (id !== "stock") add({ model: "rim", url: rimPath(id, "glb", MOBILE_TABLET) });
-  for (const { id } of BRAKE_KITS)
-    if (id !== "stock") add({ model: "brake", url: brakePath(id, "glb", MOBILE_TABLET) });
+  for (const { id } of RIMS) if (id !== "stock") add({ model: "rim", url: rimPath(id) });
+  for (const { id } of BRAKE_KITS) if (id !== "stock") add({ model: "brake", url: brakePath(id) });
   return Array.from(assets.values());
 }
 
@@ -179,8 +177,8 @@ function useVehicleUrls(vehicle?: VehicleAppearance, trafficModel?: string) {
     else if (MOBILE_TABLET && hasMotorcycleBody(model))
       paths.push(motorcycleAsset(model, LOW_QUALITY));
     else return [];
-    if (rim && rim !== "stock") paths.push(rimPath(rim, "glb", MOBILE_TABLET));
-    if (brakeKit && brakeKit !== "stock") paths.push(brakePath(brakeKit, "glb", MOBILE_TABLET));
+    if (rim && rim !== "stock") paths.push(rimPath(rim));
+    if (brakeKit && brakeKit !== "stock") paths.push(brakePath(brakeKit));
     return paths;
   }, [model, stock, rim, brakeKit, bodyKit, trafficModel]);
 }

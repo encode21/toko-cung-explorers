@@ -9,9 +9,9 @@ import { ConcertSet } from "./VenueSet";
 import { ClubMusicScreen } from "./ClubMusicScreen";
 import { atConcert, CONCERT_CENTER as C } from "./venue-layout";
 import { clubCommand, stopDanceOnMove, useClub } from "./store";
-import { LOW_QUALITY } from "@/game/engine/quality";
+import { FAST_TABLET, LOW_QUALITY } from "@/game/engine/quality";
 
-/** Mount stage/booths/lights only when approaching the east plaza (tighter on phones). */
+/** Show plaza details on approach. Fast tablets prepare the stage ahead of time. */
 const DETAIL_RANGE = LOW_QUALITY ? 38 : 52;
 
 function serveDrink(x: number) {
@@ -70,12 +70,13 @@ export function OutdoorConcert() {
       <TimedPointLight position={[C, 5, -8]} circuit="street" intensity={90} distance={21} />
     </>
   );
-  if (!showDetail && !outdoor) return lights;
+  const active = showDetail || outdoor;
+  if (!active && !FAST_TABLET) return lights;
   return (
     <>
       {lights}
-      <ConcertSet />
-      <ConcertBooths serveDrink={serveDrink} />
+      <ConcertSet active={active} />
+      {active && <ConcertBooths serveDrink={serveDrink} />}
       {outdoor && mediaId && (
         <group position={[C, 3.26, -12.91]} scale={1.36}>
           <ClubMusicScreen color="#ffdca1" mediaId={mediaId} />

@@ -1,5 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { fixedCityBounds } from "./visual-matrices";
+import { useCityBody } from "./CityColliders";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
@@ -70,9 +71,10 @@ const gates = Array.from({ length: 11 }, (_, i) => -5.95 + i * 1.19).filter(
 const doorZ = [-1, 0, 1].flatMap((car) => [-5.02, 5.02].map((d) => car * 18.5 + d));
 
 function Colliders({ plan }: { plan: LrtStationPlan }) {
+  const body = useCityBody();
   const { stop, towers } = plan;
   return (
-    <RigidBody {...fixedCityBounds} name={stop.id}>
+    <RigidBody {...fixedCityBounds} ref={body} name={stop.id}>
       <Box a={[-6.6, 7.3, -16.1]} b={[6.6, C, 16.1]} />
       <Box a={[-6.5, C, -16.1]} b={[6.5, 11.3, -15.95]} />
       <Box a={[-6.5, C, 15.95]} b={[stop.linked ? 3.1 : 6.5, 11.3, 16.1]} />

@@ -28,12 +28,13 @@ test("an iPad with a trackpad queues compact NPCs and keeps the player's car and
     [BRAKE_KITS, brakePath],
   ]) {
     for (const { id } of parts.filter((p) => p.id !== "stock")) {
-      assert(urls.includes(path(id, "glb", true)), id);
-      assert(!urls.includes(path(id)), id);
+      assert(urls.includes(path(id)), id);
     }
   }
-  assert.match(carPath("cung-raptor", true), /vehicles\/tablet\//);
-  assert.match(carPath("cung-rx7", true, 1), /tablet\/mazda-rx7-fortune-lite/);
+  // Players keep the workshop's body in the city. Only residents use the lighter one.
+  assert.match(carPath("cung-raptor", true), /vehicles\/showroom\//);
+  assert.match(carPath("cung-rx7", true, 1), /showroom\/mazda-rx7-fortune-lite/);
+  assert.match(trafficCarPath("city-car"), /vehicles\/tablet\//);
   assert.match(carPath("cung-raptor", false), /vehicles\/showroom\//);
   for (const model of TRAFFIC_MODELS) {
     const url = trafficCarPath(model);

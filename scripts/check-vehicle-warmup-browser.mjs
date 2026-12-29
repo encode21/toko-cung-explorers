@@ -242,6 +242,46 @@ async function checkTablet() {
   await page.getByRole("button", { name: "Lihat 3D" }).click();
   await page.locator(".garasi-preview [data-showroom-preview]").waitFor();
   await page.evaluate(() => window.warmupQA.closePreview());
+  await page.evaluate(() => {
+    const { mobility } = window.warmupQA;
+    const [car] = mobility.getState().vehicles;
+    const tuning = {
+      rim: "n40-ck11",
+      brakeKit: "brembo",
+      rimColor: "stock",
+      caliperColor: "stock",
+      height: 0,
+    };
+    mobility.setState({ vehicles: [{ ...car, tuning }] });
+  });
+  await page.waitForFunction(() =>
+    window.warmupQA.scene
+      .getObjectByName("ride-visual-cung-raptor")
+      ?.getObjectByName("gt-wheel-batch"),
+  );
+  const boarding = await page.evaluate(async () => {
+    const { scene, mobility } = window.warmupQA;
+    const part = (name) => scene.getObjectByName("ride-visual-cung-raptor").getObjectByName(name);
+    const wheel = part("gt-wheel-batch");
+    const [car] = mobility.getState().vehicles;
+    const update = async (occupants) => {
+      mobility.setState({ vehicles: [structuredClone({ ...car, occupants })] });
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return Math.abs(part("gt-door-0").rotation.y);
+    };
+    const transition = {
+      phase: "entering",
+      startedAt: Date.now() - 5000,
+      durationMs: 10000,
+      from: [-32, 0, 14],
+      to: [-32, 0, 15],
+    };
+    const open = await update([{ seat: 0, connectionId: "qa", status: "active", transition }]);
+    const closed = await update([]);
+    return { open, closed, sameWheels: part("gt-wheel-batch") === wheel };
+  });
+  assert(boarding.open > 0.5 && boarding.closed === 0, "doors follow the latest seat transition");
+  assert(boarding.sameWheels, "occupant updates must keep the existing wheel instances");
   // Moving past the market and park should only reveal the already prepared districts.
   for (const [x, visible] of [
     [-32, false],

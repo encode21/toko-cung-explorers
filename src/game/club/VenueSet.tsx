@@ -1,5 +1,9 @@
 /** @jsxImportSource @/game/jsx */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
+import type { Group } from "three";
+import { FAST_TABLET } from "@/game/engine/quality";
+import { updateVisible } from "@/game/world/visual-matrices";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { StyledBatch, StyledGeometry } from "@/game/assets/StyledBatch";
 import { LampGlow } from "@/game/world/RoadsideProps";
@@ -14,12 +18,13 @@ const structure = [...stage, ...plaza];
 
 function StageArtwork() {
   const maps = useMemo(() => ({ sign: marquee(), wall: panorama(), floor: danceFloor() }), []);
-  useEffect(
-    () => () => {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    if (FAST_TABLET) for (const map of Object.values(maps)) gl.initTexture(map);
+    return () => {
       for (const map of Object.values(maps)) map.dispose();
-    },
-    [maps],
-  );
+    };
+  }, [gl, maps]);
   return (
     <>
       <mesh position={[0, 7.66, -6.57]} name="Cung Live">
@@ -67,10 +72,24 @@ function ConcertCollision() {
   );
 }
 
-export function ConcertSet() {
+export function ConcertSet({ active = true }: { active?: boolean }) {
+  const stageRef = useRef<Group>(null);
+  const get = useThree((s) => s.get);
+  // The plaza first enters range directly under the JPO. Prepare its materials during city load.
+  useEffect(() => {
+    if (!FAST_TABLET || !stageRef.current) return;
+    const { gl, scene, camera } = get();
+    void gl.compileAsync(stageRef.current, camera, scene);
+  }, [get]);
   return (
     <>
-      <group position={[C, 0, 0]} name="CungLivePlaza">
+      <group
+        ref={stageRef}
+        visible={active}
+        updateMatrixWorld={updateVisible}
+        position={[C, 0, 0]}
+        name="CungLivePlaza"
+      >
         <StyledBatch items={structure} />
         <mesh>
           <StyledGeometry items={diodes} />
@@ -81,28 +100,30 @@ export function ConcertSet() {
           <TimedEmission circuit="street" />
         </mesh>
         <StageArtwork />
-        <ConcertLights />
-        <ConcertCollision />
+        <ConcertLights active={active} />
+        {active && <ConcertCollision />}
         {/* The top of the ramp meets the 40 cm deck. Keep trim flush for walking. */}
-        <RigidBody
-          type="fixed"
-          colliders="cuboid"
-          position={[0, 0.145, -4.94]}
-          rotation={[0.108, 0, 0]}
-        >
-          <mesh receiveShadow>
-            <boxGeometry args={[4, 0.16, 3.25]} />
-            <meshStandardMaterial color="#526274" roughness={0.84} />
-          </mesh>
-          {[-1, 1].map((side) => (
-            <mesh key={side} position={[side * 1.86, 0.082, 0]}>
-              <boxGeometry args={[0.07, 0.005, 3.2]} />
-              <meshBasicMaterial color="#ffc66f" />
+        {active && (
+          <RigidBody
+            type="fixed"
+            colliders="cuboid"
+            position={[0, 0.145, -4.94]}
+            rotation={[0.108, 0, 0]}
+          >
+            <mesh receiveShadow>
+              <boxGeometry args={[4, 0.16, 3.25]} />
+              <meshStandardMaterial color="#526274" roughness={0.84} />
             </mesh>
-          ))}
-        </RigidBody>
+            {[-1, 1].map((side) => (
+              <mesh key={side} position={[side * 1.86, 0.082, 0]}>
+                <boxGeometry args={[0.07, 0.005, 3.2]} />
+                <meshBasicMaterial color="#ffc66f" />
+              </mesh>
+            ))}
+          </RigidBody>
+        )}
       </group>
-      <LampGlow heads={[]} pools={pools} />
+      {active && <LampGlow heads={[]} pools={pools} />}
     </>
   );
 }

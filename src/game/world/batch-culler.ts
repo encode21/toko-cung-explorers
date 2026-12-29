@@ -21,6 +21,36 @@ export function gridCells<T extends Placed>(items: readonly T[], cell: number) {
 
 const viewProjection = new THREE.Matrix4();
 const frustum = new THREE.Frustum();
+const lastView = new THREE.Matrix4();
+const corner = new THREE.Vector3();
+const corners = Array.from({ length: 8 }, () => new THREE.Vector3());
+const cameraAt = new THREE.Vector3();
+let revision = 0;
+
+function viewCorner(i: number, camera: THREE.Camera, out: THREE.Vector3) {
+  return out.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1).unproject(camera);
+}
+
+// The chase camera changes its FOV with speed. Reuse the padded cells while the entire
+// view (all eight corners) and shadow origin stay within half the available margin.
+function sampleView(camera: THREE.Camera) {
+  camera.updateMatrixWorld();
+  viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  if (revision && viewProjection.equals(lastView)) return revision;
+  lastView.copy(viewProjection);
+  const slack = (MARGIN / 2) ** 2;
+  let moved = !revision || cameraAt.distanceToSquared(camera.position) > slack;
+  for (let i = 0; !moved && i < corners.length; i++) {
+    moved = viewCorner(i, camera, corner).distanceToSquared(corners[i]!) > slack;
+  }
+  if (moved) {
+    cameraAt.copy(camera.position);
+    for (let i = 0; i < corners.length; i++) viewCorner(i, camera, corners[i]!);
+    frustum.setFromProjectionMatrix(viewProjection);
+    revision++;
+  }
+  return revision;
+}
 
 /**
  * Keeps one instanced mesh (one draw call) but draws only the cells near or inside the view.
@@ -53,16 +83,14 @@ export function batchCuller(mesh: THREE.InstancedMesh, cells: readonly (readonly
   mesh.computeBoundingSphere();
   for (const buffer of buffers) buffer.setUsage(THREE.DynamicDrawUsage);
 
-  const previous = new THREE.Matrix4();
+  let previous = 0;
   let lastKeep: number | undefined;
   return (camera: THREE.Camera, shadows = true) => {
     const keep = mesh.castShadow && shadows ? CASTER_KEEP : 0;
-    camera.updateMatrixWorld();
-    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (lastKeep === keep && previous.equals(viewProjection)) return;
+    const view = sampleView(camera);
+    if (previous === view && lastKeep === keep) return;
+    previous = view;
     lastKeep = keep;
-    previous.copy(viewProjection);
-    frustum.setFromProjectionMatrix(viewProjection);
     let changed = false;
     for (const run of runs) {
       const drawn =
