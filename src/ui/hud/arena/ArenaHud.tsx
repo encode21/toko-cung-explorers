@@ -37,11 +37,12 @@ import {
 import { action, bindCombat, controls, touchLook } from "@/game/arena/input";
 import { bindSound, sound } from "@/game/arena/sounds";
 import {
+  badges,
   blends,
   modes,
   spreadOf,
   gunMaps,
-  goal,
+  goalOf,
   stages,
   swords,
   weapons,
@@ -56,13 +57,14 @@ import { ConnectionStatus } from "../ConnectionStatus";
 import { Ability, DungeonIcon, MiniRadar, Scope, Vitals, RifleIcon } from "./CombatIcons";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
+import { BadgePop, BadgeRow, CareerBoard, KillFeed, Scoreboard, badgeTier } from "./GunBadges";
 import "./arena.css";
 
 const details: Record<string, string> = {
   capture:
     "Rebut titik A, B, dan C. Isi sampai 100%, lalu titik itu memberi poin selama tim kamu memegangnya. 100 poin menang, atau skor tertinggi setelah 8 menit.",
   deathmatch:
-    "Tim pertama dengan 20 eliminasi menang, atau skor tertinggi setelah 8 menit. Pemain yang tumbang hidup kembali.",
+    "Tim pertama yang mencapai target eliminasi menang, atau skor tertinggi setelah 8 menit. Targetnya 20, naik sampai 50 di 5 lawan 5. Pemain yang tumbang hidup kembali.",
   elimination:
     "Satu nyawa, 90 detik per ronde. Menangkan tiga ronde. Saat waktu habis, tim dengan pemain atau HP terbanyak menang.",
   bomb: "Penyerang memasang bom di A atau B, penjaga menjinakkannya. Peran bertukar tiap ronde. Menangkan tiga ronde.",
@@ -313,7 +315,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                     : "Spasi lompat · Q / E mengintip · V dash"}{" "}
                   · F ganti · R isi ulang · G granat · Tahan X pasang / jinakkan bom · Klik kanan
                   bidik. Berhenti atau jongkok supaya tembakan lebih akurat. Langkah lari terdengar
-                  lawan.
+                  lawan. Tahan Tab untuk papan skor.
                 </p>
               ) : (
                 <SwordGuide mobile={mobile} kit={p?.kit ?? 0} hunt={hunt} />
@@ -360,7 +362,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                   {showPodium ? "Skor" : "Podium"}
                 </Button>
               )}
-              {hunt && data && (
+              {(gun || hunt) && data && (
                 <Button onClick={() => setBoard(true)}>
                   <Trophy size={16} /> Prestasi
                 </Button>
@@ -405,12 +407,19 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                       : "Pencapaian tahap yang tuntas tetap tersimpan. Pilih Ulang tahap untuk mencoba lagi."}
                   </p>
                 )}
+                {gun && p?.badges && Object.keys(p.badges).length > 0 && (
+                  <>
+                    <strong>Badge kamu</strong>
+                    <BadgeRow earned={p.badges} />
+                  </>
+                )}
               </div>
               <div className="battle-options battle-roster">
                 <strong>
                   <Users size={17} />
                   Peserta · {room.players.length}
                   {hunt && "/5"}
+                  {gun && <small>Eliminasi / assist / tumbang</small>}
                 </strong>
                 {room.players.map((v) => (
                   <div className="battle-row" key={v.id} data-mvp={mvp?.id === v.id || undefined}>
@@ -421,7 +430,9 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                       {v.id === id ? " (kamu)" : ""}
                     </span>
                     <b>
-                      {gun && team(v.team)} {v.kills} <Skull size={15} />
+                      {gun && team(v.team)} {v.kills}
+                      {gun && " / " + (v.assists ?? 0) + " / " + (v.deaths ?? 0)}{" "}
+                      <Skull size={15} />
                     </b>
                   </div>
                 ))}
@@ -481,6 +492,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
         </div>
       )}
       {!play && hunt && board && data && <KalderaBoard data={data} close={() => setBoard(false)} />}
+      {!play && gun && board && data && <CareerBoard data={data} close={() => setBoard(false)} />}
     </div>
   );
 }
@@ -522,7 +534,8 @@ function CombatHud({
   const latest = useRef(m);
   latest.current = m;
   const [downed, setDowned] = useState("");
-  const headshot = useRef(false);
+  const [earned, setEarned] = useState<string[]>([]);
+  const [tally, setTally] = useState(false);
   const streak = useRef({ count: 0, at: 0 });
   const replay = useArena((s) => s.replay);
   const fallen = p.hp <= 0;
@@ -530,15 +543,19 @@ function CombatHud({
     const scored = p.kills - kills.current;
     kills.current = p.kills;
     if (scored <= 0) return;
-    const out = latest.current.effects.filter((e) => e.kind === "out" && e.by === p.id).at(-1);
-    const victim = out?.actor;
-    headshot.current = !!out?.head;
+    const outs = latest.current.effects
+      .filter((e) => e.kind === "out" && e.by === p.id)
+      .slice(-scored);
+    const victim = outs.at(-1)?.actor;
+    const list = Object.keys(badges).filter((k) => outs.some((e) => e.badges?.includes(k)));
+    setEarned(list);
+    if (list[0]) sound("badge", badgeTier(list[0]), true);
     setDowned(latest.current.players.find((v) => v.id === victim)?.name ?? "Lawan");
     const now = performance.now();
     const chained = now - streak.current.at < 5000;
     streak.current = { count: (chained ? streak.current.count : 0) + scored, at: now };
     if (latest.current.gun) sound("kill", streak.current.count - 1, true);
-    const timer = setTimeout(() => setDowned(""), 1500);
+    const timer = setTimeout(() => setDowned(""), 1900);
     return () => {
       clearTimeout(timer);
       setDowned("");
@@ -547,6 +564,24 @@ function CombatHud({
   useEffect(() => {
     streak.current = { count: 0, at: 0 };
   }, [fallen, round, game]);
+  useEffect(() => {
+    // An open menu needs Tab to move between its buttons.
+    if (!gun || menu) return setTally(false);
+    const tab = (e: KeyboardEvent) => {
+      if (e.code !== "Tab") return;
+      e.preventDefault();
+      setTally(e.type === "keydown");
+    };
+    const hide = () => setTally(false);
+    window.addEventListener("keydown", tab);
+    window.addEventListener("keyup", tab);
+    window.addEventListener("blur", hide);
+    return () => {
+      window.removeEventListener("keydown", tab);
+      window.removeEventListener("keyup", tab);
+      window.removeEventListener("blur", hide);
+    };
+  }, [gun, menu]);
   // Stay bound through a respawn, so the mouse stays captured for the next life.
   const bound = enabled || (gun && !menu && !spectating && !m.pause && fallen && m.breakTime <= 0);
   useEffect(() => {
@@ -767,6 +802,15 @@ function CombatHud({
                 {m.stage < 4 ? m.stage + 1 + " / 4" : "Tantangan " + (m.stage - 3)} ·{" "}
                 {stages[m.stage]} · {huntLevels[m.level ?? 1]!.name}
               </strong>
+            ) : gun && mobile ? (
+              <Button
+                className="battle-tab"
+                aria-label="Papan skor"
+                aria-pressed={tally}
+                onClick={() => setTally(!tally)}
+              >
+                <Versus m={m} p={p} />
+              </Button>
             ) : (
               <Versus m={m} p={p} />
             )}
@@ -809,12 +853,14 @@ function CombatHud({
           {replay ? "Replay" : "Tumbang"} · kembali dalam {Math.ceil(p.respawn)}
         </div>
       ) : null}
-      {downed && gun && !fallen && (
+      {downed && gun && !fallen && !earned.length && (
         <div className="battle-kill">
-          <Skull size={17} /> {streak.current.count > 1 && <em>{streak.current.count} beruntun</em>}{" "}
-          {headshot.current && <em>Headshot</em>} {downed} tumbang
+          <Skull size={17} /> {downed} tumbang
         </div>
       )}
+      {downed && gun && !fallen && <BadgePop key={p.kills} list={earned} />}
+      {gun && <KillFeed m={m} id={p.id} />}
+      {gun && tally && <Scoreboard m={m} id={p.id} />}
       {gun && fallen && p.wounds?.length > 0 && (replay || p.respawn > 0) && (
         <Wounds m={m} p={p} skip={canSkip ? () => send("respawn") : undefined} />
       )}
@@ -963,7 +1009,7 @@ function Versus({ m, p }: { m: Match; p: Fighter }) {
         <small>
           {modes[m.mode]} ·{" "}
           {timed && m.mode in { elimination: 1, bomb: 1 } && "Ronde " + m.round + " · "}
-          Target {goal[m.mode]}
+          Target {goalOf(m)}
         </small>
       </div>
       {side(1)}

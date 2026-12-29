@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 
-// One record per account, difficulty and cleared stage, across all World channels.
+// Arena records across all World channels: one row per account, difficulty and cleared stage in the
+// dungeon, one row of career totals per account for the gun modes.
 export function createKalderaBook(path = ":memory:") {
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS kaldera (
@@ -8,6 +9,19 @@ export function createKalderaBook(path = ":memory:") {
     level INTEGER NOT NULL, stage INTEGER NOT NULL, ticks INTEGER NOT NULL,
     PRIMARY KEY(player, level, stage)
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS gun (
+    player TEXT PRIMARY KEY, matches INTEGER NOT NULL, wins INTEGER NOT NULL,
+    kills INTEGER NOT NULL, deaths INTEGER NOT NULL, assists INTEGER NOT NULL,
+    heads INTEGER NOT NULL, best INTEGER NOT NULL, badges TEXT NOT NULL
+  )`);
+  const career = db.prepare("SELECT * FROM gun WHERE player = ?");
+  const save = db.prepare("INSERT OR REPLACE INTO gun VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  const gunner = (id) => {
+    const row = career.get(id);
+    return row
+      ? { ...row, badges: JSON.parse(row.badges) }
+      : { matches: 0, wins: 0, kills: 0, deaths: 0, assists: 0, heads: 0, best: 0, badges: {} };
+  };
   const clear = db.prepare(`INSERT INTO kaldera VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(player, level, stage) DO UPDATE SET
       ticks = min(ticks, excluded.ticks), name = excluded.name`);
@@ -24,6 +38,26 @@ export function createKalderaBook(path = ":memory:") {
     clear(player, level, stage, ticks) {
       clear.run(player.id, player.name, level, stage, ticks);
       board = undefined;
+    },
+    gunner(id) {
+      const { player: _, ...row } = gunner(id);
+      return row;
+    },
+    /** Adds one finished gun match to the totals. */
+    fought(p, won) {
+      const r = gunner(p.id);
+      for (const [k, n] of Object.entries(p.badges)) r.badges[k] = (r.badges[k] ?? 0) + n;
+      save.run(
+        p.id,
+        r.matches + 1,
+        r.wins + Number(won),
+        r.kills + p.kills,
+        r.deaths + p.deaths,
+        r.assists + p.assists,
+        r.heads + p.heads,
+        Math.max(r.best, p.best),
+        JSON.stringify(r.badges),
+      );
     },
     records: (id) => medals.all(id),
     tier: (id) => blade.get(id)?.tier ?? 0,

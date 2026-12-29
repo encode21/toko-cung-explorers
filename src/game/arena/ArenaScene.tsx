@@ -597,7 +597,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       const sprint =
         !still && !aiming && p.reload <= 0 && !body.slide && !(self && controls.fire) && !p.swing;
       rig.sprint +=
-        ((sprint ? Math.min(1, Math.max(0, (body.speed - 7) / 3.4)) : 0) - rig.sprint) * blend;
+        ((sprint ? Math.min(1, Math.max(0, (body.speed - 6.2) / 2)) : 0) - rig.sprint) * blend;
       const swap = Math.max(0, (rig.switchAt - performance.now()) / 200);
       const holster = Math.sin(Math.PI * swap);
       const hip = 1 - rig.aim;

@@ -8,6 +8,24 @@
 
 Detail kecil pada gedung dan kendaraan di kejauhan muncul saat kamu mendekat. Pilihan grafis, warna mobil, velg, dan rem yang sudah dipasang tetap tersimpan.
 
+### Badge, papan skor, dan bot Gun
+
+- Game-New: Eliminasi di Gun kini memunculkan badge seperti Double Kill, Triple Kill, dan Chain Headshot.
+- Game-New: Buka Prestasi di lobi Gun untuk melihat rekor dan semua badge yang sudah kamu dapat.
+- Game-New: Daftar eliminasi tampil di kanan atas. Tahan Tab atau ketuk skor untuk papan skor pemain.
+- Game-New: Assist kini dihitung untuk pemain yang ikut melukai lawan.
+- Game-New: HP di Capture Point dan Deathmatch pulih perlahan setelah 5 detik tidak terkena serangan.
+- Game-New: Di layar sentuh, bidikan melambat saat melewati lawan supaya lebih mudah mengenai sasaran.
+- Game-Fix: Bot di semua level bergerak lebih luwes, dan bot Normal serta Sulit berlari dan berlindung.
+- Game-Fix: Tembakan yang tepat di layar kini lebih konsisten mengenai lawan saat koneksi lambat.
+- Game-Fix: Gerak di Gun kini lebih pelan, dengan kecepatan lari turun sekitar 20%.
+- Game-Fix: Shotgun lebih kuat dari jarak dekat.
+- Game-Fix: Saat menambah bot, kini kamu memilih tim Red atau Blue dan langsung melihat daftarnya.
+- Game-Fix: Bot menggantikan pemain yang keluar dari pertandingan tim.
+- Game-Fix: Pemain yang tumbang kini hanya bisa menonton rekan setim.
+
+Target Deathmatch mengikuti jumlah pemain: 20 eliminasi untuk 1 atau 2 pemain per tim, naik 10 untuk tiap pemain berikutnya, sampai 50 di 5 lawan 5. Rekor tersimpan setelah pertandingan selesai, termasuk pertandingan melawan bot.
+
 ### Lava, tembakan, dan aturan arena
 
 - Game-New: Lava di Gua Kaldera kini mengalir, bergelombang, bergelembung, dan menyembur di sisi jalur.

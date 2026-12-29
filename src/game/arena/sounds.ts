@@ -217,6 +217,27 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.start(0, 0, 0.12);
     return;
   }
+  if (kind === "badge") {
+    // A short rising call. Rarer badges climb further.
+    for (let i = 0; i <= Math.min(kit, 3); i++) {
+      const at = ctx.currentTime + 0.1 + i * 0.075;
+      for (const [ratio, level] of [
+        [1, 0.075],
+        [1.5, 0.04],
+      ] as const) {
+        const osc = ctx.createOscillator(),
+          gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.value = 392 * ratio * 2 ** ((i * 4) / 12);
+        gain.gain.setValueAtTime(level, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
+        osc.connect(gain).connect(bus);
+        osc.start(at);
+        osc.stop(at + 0.24);
+      }
+    }
+    return;
+  }
   if (kind === "reload") {
     if (own || near > 0.5) clicks(ctx, weapons[kit]!.reload, bus, (own ? 0.5 : 0.2) * near);
     return;

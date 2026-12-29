@@ -1,6 +1,7 @@
 import { clamp } from "../../../relay/arena-world.mjs";
 import { useGameSettings } from "@/state/game-settings";
-import { useArena, type Command, type Match } from "./store";
+import { aimFriction } from "./aim-assist";
+import { latest, useArena, type Command, type Match } from "./store";
 
 const empty = () => ({
   x: 0,
@@ -18,7 +19,12 @@ const empty = () => ({
 export const controls = { yaw: 0, pitch: 0, ...empty() };
 // Kept local. The relay only needs the button state, not the zoom animation.
 export const gunView = { zoom: 0 };
-export const touchLook = (x: number, y: number, gun: boolean) => look(x * 1.65, y * 1.65, gun);
+let me = "";
+export function touchLook(x: number, y: number, gun: boolean) {
+  const room = useArena.getState().data?.room;
+  const ease = 1.65 * (gun && room ? aimFriction(room, me, controls.yaw, controls.pitch) : 1);
+  look(x * ease, y * ease, gun);
+}
 let flush: (() => void) | undefined;
 export const movement = {
   press: {} as Record<string, boolean>,
@@ -78,6 +84,7 @@ export function bindCombat(
   id: string,
   send: Command,
 ) {
+  me = id;
   // The HUD can start sending input before the WebGL scene finishes loading.
   const player = useArena.getState().data?.room?.players.find((p) => p.id === id);
   if (player) {
@@ -154,7 +161,9 @@ export function bindCombat(
     const now = performance.now();
     if (now - last < 25) return;
     last = now;
-    send("input", { room: m.id, round: m.round, game: m.game, seq: ++seq, ...controls });
+    // Others are drawn up to two steps past the snapshot, and ease a little behind that.
+    const view = latest.tick + Math.min(2, (now - latest.at) * 0.03) - 1.15;
+    send("input", { room: m.id, round: m.round, game: m.game, seq: ++seq, view, ...controls });
     movement.sent.set(seq, now);
     movement.sent.delete(seq - 60);
     controls.press = {};

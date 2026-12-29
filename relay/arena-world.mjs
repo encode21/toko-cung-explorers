@@ -33,11 +33,11 @@ export const weapons = [
   {
     name: "Shotgun",
     ammo: 6,
-    damage: 11,
+    damage: 13,
     pellets: 8,
     delay: 0.88,
     reload: 2,
-    range: 16,
+    range: 18,
     tint: "#fb5340",
     spread: 0.062,
     head: 1,
@@ -108,12 +108,12 @@ export function spreadOf(w, p, aim, map) {
   const slide = p.slide * 2 * (aim ? 0.12 : 0.32);
   // Pellets already spread. A slide has its own penalty.
   const loose =
-    w.pellets || p.slide > 0 ? 0 : p.vy ? (map.air ? 1 : 1.6) : clamp((p.speed - 1.5) / 8, 0, 1);
+    w.pellets || p.slide > 0 ? 0 : p.vy ? (map.air ? 1 : 1.6) : clamp((p.speed - 1.5) / 6.5, 0, 1);
   const duck = p.slide > 0 || p.vy ? 1 : 1 - 0.3 * p.crouch;
   return w.spread * (base + slide + loose * (aim ? 0.35 : 0.9)) * duck;
 }
 /** Boots carry this far at a run. Walking and crouching stay silent. */
-export const loud = (p) => p.speed > 7.6 && !p.vy && !p.slide;
+export const loud = (p) => p.speed > 6.8 && !p.vy && !p.slide;
 /** Thrown from the hand, bounces, then bursts. Walls shield. */
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const botLevels = ["Mudah", "Normal", "Sulit"];
@@ -224,6 +224,25 @@ export const goal = {
   life: 1,
   duel: 5,
   hunt: 4,
+};
+/** Bigger teams score faster, so a deathmatch needs a higher target. */
+export const goalOf = (m) =>
+  m.mode === "deathmatch" ? Math.max(goal.deathmatch, 10 * (m.size ?? 1)) : goal[m.mode];
+/** Earned with a single kill in a gun match. The first one that applies is shown the largest. */
+export const badges = {
+  mega: { name: "Mega Kill", detail: "5 eliminasi beruntun" },
+  ultra: { name: "Ultra Kill", detail: "4 eliminasi beruntun" },
+  unstoppable: { name: "Unstoppable", detail: "10 eliminasi tanpa tumbang" },
+  triple: { name: "Triple Kill", detail: "3 eliminasi beruntun" },
+  chainhead: { name: "Chain Headshot", detail: "Headshot berturut-turut" },
+  mass: { name: "Mass Kill", detail: "Satu serangan, dua lawan" },
+  double: { name: "Double Kill", detail: "2 eliminasi beruntun" },
+  killer: { name: "Chain Killer", detail: "5 eliminasi tanpa tumbang" },
+  first: { name: "First Blood", detail: "Eliminasi pertama" },
+  stopper: { name: "Chain Stopper", detail: "Menghentikan rentetan lawan" },
+  revenge: { name: "Revenge", detail: "Membalas penumbangmu" },
+  long: { name: "Long Shot", detail: "Dari jarak 40 m lebih" },
+  head: { name: "Headshot", detail: "Tepat di kepala" },
 };
 export const gunModes = ["capture", "deathmatch", "elimination", "bomb"];
 export const gunTeamSize = 5;
@@ -452,8 +471,9 @@ export function motion(p, i, map, gun, dt) {
     p.lean += (lean - p.lean) * (1 - Math.exp(-dt * 14));
   }
   const pace = gun ? weapons[p.slot ? 4 : p.kit].pace : 1;
-  const careful = gun && (i.crouch ? 3.6 : p.ads || i.lean ? 4.6 : 0);
-  const stride = pace * (careful || (i.run && !(gun && p.reload > 0) ? 10.4 : 6.8));
+  const careful = gun && (i.crouch ? 3 : p.ads || i.lean ? 4 : 0);
+  const [run, walk] = gun ? [8.4, 5.8] : [10.4, 6.8];
+  const stride = pace * (careful || (i.run && !(gun && p.reload > 0) ? run : walk));
   const speed =
     // A blade commits the body: slower while it swings, slower still while it charges.
     (stride * (p.slow > 0 ? 0.45 : 1) * (gun ? 1 : p.charge > 0 ? 0.32 : p.swing > 0 ? 0.5 : 1)) /
@@ -494,10 +514,10 @@ export function motion(p, i, map, gun, dt) {
         p.dx = x * c - p.dz * s;
         p.dz = x * s + p.dz * c;
       }
-      const pace = p.dash > 0 ? 22 : 8 + 14 * (p.slide - burst / 2);
+      const pace = p.dash > 0 ? 22 : 6.5 + 13 * (p.slide - burst / 2);
       dx = (startX + p.dx) * 0.5 * pace * burst;
       dz = (startZ + p.dz) * 0.5 * pace * burst;
-      const carry = p.slide > 0 ? 8 + 14 * (p.slide - burst) : gun ? 15 : 10.4;
+      const carry = p.slide > 0 ? 6.5 + 13 * (p.slide - burst) : gun ? 15 : 10.4;
       p.vx = p.dx * carry;
       p.vz = p.dz * carry;
     }
