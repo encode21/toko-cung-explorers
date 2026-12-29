@@ -2,6 +2,28 @@
 
 ## 29 Desember 2026
 
+### Naga Mecha
+
+- Game-New: Naga Mecha hadir dengan zirah putih, sayap mekanis biru, dan ekor berujung kristal.
+
+Adopsi telur Naga Mecha di Cung Pet House dengan 3.500.000 Kas usaha. Setelah menetas, rawat hingga level 30 untuk menunggangi dan menerbangkannya di luar ruangan.
+
+### Feniks Emas dan ukuran bayi pet
+
+- Game-New: Kilat bercabang kini menyala di ekor Feniks Emas dewasa dan menjalar di sayapnya saat terbang.
+- Game-Fix: Kilat Feniks Emas kini lebih terang dan menjalar dari jambul ke dada, punggung, sayap, kaki, dan ekor, baik di darat maupun di udara.
+- Game-Fix: Bulu, jambul, dan pelana feniks kini lebih menyatu dengan tubuhnya sehingga wajah penunggang lebih terlihat.
+- Game-Fix: Tinggi bayi setiap jenis pet kini sekitar seperlima tinggi karakter dewasa standar.
+
+Setelah Feniks Emas mencapai level 30, pilih Tunggangi di luar ruangan lalu lepas landas untuk melihat kilat pada sayapnya. Efek kilat mengikuti pengaturan kurangi gerak di perangkat.
+
+### Pertumbuhan pet
+
+- Game-New: Semua 12 jenis pet kini memiliki bentuk tubuh dan wajah yang berubah dari bayi, junior, remaja hingga dewasa.
+- Game-Fix: Gorila kini bertumpu pada buku jari saat berjalan. Bahunya melebar dan bulu peraknya mulai terlihat saat remaja.
+
+Buka katalog pet untuk membandingkan keempat tahap pertumbuhan.
+
 ### Cung Bowling
 
 - Game-New: Pengunjung chibi kini ikut bermain di lintasan sebelah di Cung Bowling.

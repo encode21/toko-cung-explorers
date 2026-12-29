@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { eggShell } from "../src/game/pets/egg.ts";
+import { Pieces } from "../src/game/pets/pieces.ts";
 import { kinds } from "../src/game/pets/model.ts";
 import {
   eggX,
@@ -40,6 +42,25 @@ test("all pet eggs can be selected from the open aisle, including paired eggs", 
     }
   }
   assert.deepEqual(seen.sort(), [...kinds].sort());
+});
+
+test("the mecha dragon is centred in Langit Ajaib and all five displays clear the railing", () => {
+  const sky = zones.find(({ id }) => id === "sky");
+  const { pets } = sky;
+  assert.equal(pets[Math.floor(pets.length / 2)], "naga_mecha");
+  for (const [i, kind] of pets.entries()) {
+    const x = eggX(pets.length, i);
+    assert.ok(Math.abs(x) + 1 < frontWidth / 2, kind);
+    if (i) assert.ok(x - eggX(pets.length, i - 1) > 2, kind);
+    const b = new Pieces();
+    eggShell(b, kind);
+    const { geometry } = b.mesh();
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    assert.ok(min.x > -0.6 && max.x < 0.6 && max.z < zoneDepth - 2.2 - aisleDepth, kind);
+    assert.ok(Math.abs(min.y + 0.46) < 0.001, kind);
+    geometry.dispose();
+  }
 });
 
 test("each shop display opens its own tab without triggering a different pet", () => {

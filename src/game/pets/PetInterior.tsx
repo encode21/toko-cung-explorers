@@ -290,8 +290,11 @@ function playArea(zone: PetZone) {
         [0, 0, 0.786],
       );
     b.ring(honey, [0, 1.742, -1.568], 1.175, 0.104, [0, 0, 0]);
-    zone.pets.forEach((_, i) => {
-      b.tube("#ad97ef", [eggX(zone.pets.length, i), 0.262, 0.681], 0.925, 1.082, 0.353);
+    zone.pets.forEach((kind, i) => {
+      const x = eggX(zone.pets.length, i);
+      const height = skyPlatform(kind);
+      b.tube("#ad97ef", [x, (height + 0.088) / 2, 0.68], 0.874, 0.996, height - 0.088);
+      b.ring(honey, [x, height - 0.026, 0.68], 0.881, 0.024);
     });
   }
   return b.mesh();
@@ -317,10 +320,14 @@ function EggStand({ kind, x }: { kind: PetKind; x: number }) {
   );
 }
 
-// Negative yaw shows the dragon's silhouette from the centre of the aisle.
+// The centre plinth lifts the mecha above its egg. Turn the outer dragons inwards.
+function skyPlatform(kind: PetKind) {
+  return kind === "naga_mecha" ? 0.818 : 0.44;
+}
 const displayPose: Partial<Record<PetKind, { scale: number; yaw: number }>> = {
-  feniks: { scale: 0.824, yaw: -0.46 },
-  naga_merah: { scale: 0.675, yaw: -1.213 },
+  feniks: { scale: 0.638, yaw: 0.9 },
+  naga_merah: { scale: 0.606, yaw: -0.962 },
+  naga_mecha: { scale: 0.7, yaw: -0.603 },
   raptor: { scale: 0.94, yaw: 0.32 },
 };
 
@@ -405,7 +412,7 @@ function Area({ zone }: { zone: PetZone }) {
   }, [zone]);
   const { angle, pets, id } = zone;
   const runner = id === "cat" || id === "dog" || id === "puppy";
-  const ground = id === "sky" ? 0.44 : runner ? 0.12 : 0.09;
+  const ground = runner ? 0.12 : 0.09;
   return (
     <group rotation-y={angle}>
       <group position-z={-zoneDepth}>
@@ -442,7 +449,7 @@ function Area({ zone }: { zone: PetZone }) {
                   ? (j - (pets.length - 1) / 2) * 1.64
                   : eggX(pets.length, j)
             }
-            y={kind === "raptor" ? 0.572 : ground}
+            y={id === "sky" ? skyPlatform(kind) : kind === "raptor" ? 0.572 : ground}
             z={runner ? 1.051 : kind === "raptor" ? -0.666 : id === "safari" ? 1.226 : 0.68}
             runner={runner ? j : -1}
           />

@@ -7,9 +7,11 @@ import { companionRig } from "./companion";
 import { usePetRide, hasWings } from "./ride";
 const mountScale: Partial<Record<PetKind, number>> = {
   gorila: 1.47,
+  feniks: 1.34,
   pegasus: 1.6,
   raptor: 1.52,
   naga_merah: 1.26,
+  naga_mecha: 1.68,
 };
 
 export function PetMount({

@@ -1,6 +1,7 @@
 import { type BufferGeometry, CircleGeometry, PlaneGeometry, SphereGeometry, Vector3 } from "three";
 import type { PetKind } from "./model";
 import type { Pieces } from "./pieces";
+import { lance, steel, ice, ink, shell as ivory } from "./mecha-armor";
 
 const cream = "#fff8e6";
 const palette: Record<PetKind, [shell: string, print: string, accent: string]> = {
@@ -15,6 +16,7 @@ const palette: Record<PetKind, [shell: string, print: string, accent: string]> =
   feniks: ["#ff8b2c", "#fff3ac", "#ef4033"],
   naga_merah: ["#bd282b", "#ffe498", "#ffae2c"],
   raptor: ["#425978", "#ffdd87", "#182f49"],
+  naga_mecha: [ink, ivory, ice],
 };
 
 // Both the egg and its painted markings use the same tapered sphere and normals.
@@ -72,9 +74,41 @@ function printPaw(
   }
 }
 
+// Follow the same oval as the shell so the chevrons meet cleanly at the front and back.
+function mechaEgg(b: Pieces, armor: string, cyan: string) {
+  function chevron(color: string, base: number, width: number, slope: number) {
+    const band = new PlaneGeometry(2, 2, 40, 3);
+    const p = band.getAttribute("position");
+    for (let j = 0; j < p.count; j++) {
+      const lon = p.getX(j) * Math.PI;
+      const lat = base + width * p.getY(j) + slope * Math.abs(Math.sin(lon));
+      p.setXYZ(j, Math.sin(lon) * Math.cos(lat), Math.sin(lat), Math.cos(lon) * Math.cos(lat));
+    }
+    b.geometry(curve(band, 0.008), color);
+  }
+  chevron(armor, 0.22, 0.146, 0.43);
+  chevron(cyan, -0.13, 0.037, 0.53);
+  chevron(armor, -0.35, 0.123, 0.52);
+  chevron(steel, -0.62, 0.067, 0.48);
+  for (const side of [-1, 1]) {
+    // Use the same faceted lances as the adult's visor and swept horns.
+    lance(b, steel, [0.218 * side, 0.312, -0.033], [0.417 * side, 0.524, -0.241], 0.092, 0.123);
+    lance(b, cyan, [0.221 * side, 0.33, 0.056], [0.417 * side, 0.524, -0.241], 0.036, 0.026);
+    lance(b, armor, [0.116 * side, 0.379, 0.098], [0.147 * side, 0.576, 0.136], 0.041, 0.048);
+  }
+  const front: [number, number, number] = [Math.PI / 2, 0, 0];
+  b.tube(steel, [0, -0.054, 0.349], 0.171, 0.208, 0.068, front, 8);
+  b.tube(armor, [0, -0.054, 0.39], 0.153, 0.17, 0.026, front, 8);
+  b.tube("#1262b8", [0, -0.054, 0.411], 0.122, 0.131, 0.021, front, 8);
+  b.ring(cyan, [0, -0.054, 0.421], 0.112, 0.011, [0, 0, 0]);
+  b.paw("#cbffff", [0, -0.054, 0.424], 0.159);
+  printPaw(b, armor, Math.PI, 0.79, 0.45, 0);
+}
+
 export function eggShell(b: Pieces, kind: PetKind): void {
   const [shell, print, accent] = palette[kind];
   b.geometry(curve(new SphereGeometry(1, 32, 20)), shell);
+  if (kind === "naga_mecha") return mechaEgg(b, print, accent);
   printPaw(b, print, 0, -0.055, 0.86, 0.09);
   printPaw(b, print, Math.PI, 0.04, 0.74, -0.23);
   for (const i of [-1, 1]) {

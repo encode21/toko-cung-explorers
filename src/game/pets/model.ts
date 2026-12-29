@@ -46,6 +46,7 @@ export const kinds = [
   "feniks",
   "naga_merah",
   "raptor",
+  "naga_mecha",
 ] as const;
 export type PetKind = (typeof kinds)[number];
 export type PetItem = {
@@ -116,6 +117,7 @@ export const FOLLOW_STOP = 1.25;
 export function followStop(kind: PetKind, stage: number) {
   if (stage === 4) return FOLLOW_STOP;
   if (kind === "naga_merah") return 1.52 + 0.215 * stage;
+  if (kind === "naga_mecha") return [FOLLOW_STOP, 1.38, 1.61, 1.86][stage] ?? FOLLOW_STOP;
   if (kind === "raptor" && stage === 3) return 1.55;
   return FOLLOW_STOP;
 }

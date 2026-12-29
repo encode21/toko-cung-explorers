@@ -2,6 +2,7 @@ import { Group } from "three";
 import type { CatPose } from "./cat-rig";
 import { eggShell } from "./egg";
 import { quadrupedRig } from "./quadruped";
+import { mechaRig } from "./mecha";
 import { redDragonRig } from "./red-dragon";
 import { raptorRig } from "./raptor";
 import { phoenixRig } from "./phoenix";
@@ -10,12 +11,31 @@ import { safariRig } from "./safari";
 import type { PetKind } from "./model";
 import { Pieces, disposeParts } from "./pieces";
 
-export const petScale = (stage: number) => [0.56, 0.73, 0.88, 1, 0.84][stage] ?? 1;
+// Peak visible height at unit scale in the idle cycle. Ignore the hover
+// offset and reaction effects. A hatchling is one fifth of a 1.554 m avatar.
+const babyHeight: Record<PetKind, number> = {
+  oyen: 1.05,
+  persia: 1.05,
+  shiba: 1.016,
+  husky: 1.016,
+  panda: 0.917,
+  gorila: 1.083,
+  naga: 1.42,
+  pegasus: 1.3,
+  feniks: 1.355,
+  naga_merah: 1.48,
+  raptor: 1.28,
+  naga_mecha: 1.247,
+};
+export const petScale = (stage: number, kind: PetKind = "oyen") =>
+  stage === 0 ? 1.554 / 5 / babyHeight[kind] : ([1, 0.73, 0.88, 1, 0.84][stage] ?? 1);
 
 export function companionRig(kind: PetKind, stage = 3, accessory = 1, mounted = false) {
-  const size = petScale(stage);
+  const size = petScale(stage, kind);
   if (stage === 4) return eggRig(kind, size);
   switch (kind) {
+    case "naga_mecha":
+      return mechaRig(stage, accessory, mounted, size);
     case "naga_merah":
       return redDragonRig(stage, accessory, mounted, size);
     case "raptor":

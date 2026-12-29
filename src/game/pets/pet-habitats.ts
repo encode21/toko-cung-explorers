@@ -35,7 +35,9 @@ export function habitatBase(zone: PetZone) {
     b.box(c, [0, 4.263, -1.612], [5.438, 1.03, 0.12], 0.058);
     for (const i of [-1, 1]) {
       b.paw(ivory, [2.324 * i, 4.263, -1.536], 0.438);
-      if (zone.id !== "safari") indoorPlanter(b, i * 4.82, 0.91, i > 0 ? 1 : 0.89, zone.angle + i);
+      if (zone.id === "sky") indoorPlanter(b, i * 5.42, -1.18, 0.92, zone.angle + i);
+      else if (zone.id !== "safari")
+        indoorPlanter(b, i * 4.82, 0.91, i > 0 ? 1 : 0.89, zone.angle + i);
     }
     if (zone.id !== "safari")
       for (const side of [-1, 1]) b.box(nut, [side * 1.77, 4.25, -2.51], [0.16, 0.22, 1.5]);

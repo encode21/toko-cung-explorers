@@ -10,7 +10,11 @@ import {
 export const adultPet = (pet: Pick<PetData, "adopted" | "egg" | "bond">) =>
   pet.adopted && !pet.egg && stageFor(pet.bond) === 3;
 export const hasWings = (kind: PetKind) =>
-  kind === "feniks" || kind === "naga" || kind === "naga_merah" || kind === "pegasus";
+  kind === "feniks" ||
+  kind === "naga" ||
+  kind === "naga_merah" ||
+  kind === "naga_mecha" ||
+  kind === "pegasus";
 export const mountLook = (look: unknown) =>
   isPetLook(look) && decodePet(look).stage === 3 ? look : null;
 type Ride = { look: PetLook | null; target: number | null; landing: boolean };

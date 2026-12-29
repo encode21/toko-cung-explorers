@@ -12,23 +12,35 @@ const sides = [-1, 1];
 const tau = Math.PI * 2;
 const starLight = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
-function torso(mounted: boolean) {
+// A round, short-faced hatchling grows lanky before the adult shoulders fill out.
+// The gait scales with the leg bones so smaller feet keep contact during stance.
+const growth = [
+  { snout: 0.34, head: 1.25, neck: 0.59, legs: 0.64, torso: 1.16, tail: 0.47, quill: 0 },
+  { snout: 0.6, head: 1.14, neck: 0.78, legs: 0.81, torso: 1.04, tail: 0.68, quill: 0.38 },
+  { snout: 0.86, head: 1.04, neck: 0.98, legs: 1, torso: 0.92, tail: 0.88, quill: 0.69 },
+  { snout: 1, head: 1, neck: 1, legs: 1, torso: 1.06, tail: 1, quill: 1 },
+];
+const blue = "#538fb3";
+
+function torso(mounted: boolean, stage: number) {
   const b = new Pieces();
+  const chest = growth[stage]!.torso;
   b.loft(
     hide,
     [
       [0, 0.043, -0.342, 0.025, 0.025],
       [0, 0.023, -0.234, 0.155, 0.154],
-      [0, 0.006, -0.1, 0.209, 0.2],
-      [0, -0.006, 0.1, 0.211, 0.221],
-      [0, -0.025, 0.269, 0.171, 0.196],
+      [0, 0.006, -0.1, 0.209 * chest, 0.2 * chest],
+      [0, -0.006, 0.1, 0.211 * chest, 0.221 * chest],
+      [0, -0.025, 0.269, 0.171 * chest, 0.196 * chest],
       [0, 0.009, 0.413, 0.113, 0.144],
       [0, 0.041, 0.479, 0, 0],
     ],
     16,
     (x, y, z) => {
       if (y < -0.11) return [belly, MathUtils.smoothstep(-y, 0.11, 0.202)];
-      const ridge = 0.128 - 0.052 * Math.cos(40 * z - y * 4) - 0.048 * Math.abs(x);
+      const ridge =
+        0.135 - (0.026 + 0.037 * stage) * Math.cos(31 * z - y * 6) - 0.048 * Math.abs(x);
       return [back, MathUtils.smoothstep(y, ridge - 0.028, ridge + 0.023)];
     },
   );
@@ -41,7 +53,7 @@ function torso(mounted: boolean) {
   return b;
 }
 
-function neckRig(body: Group, accessory: number, mounted: boolean) {
+function neckRig(body: Group, accessory: number, mounted: boolean, stage: number) {
   const b = new Pieces();
   b.loft(
     hide,
@@ -60,6 +72,20 @@ function neckRig(body: Group, accessory: number, mounted: boolean) {
       return [back, 1 - MathUtils.smoothstep(z, 0.064, 0.138)];
     },
   );
+  if (stage === 3) {
+    for (let j = 0; j < 3; j++) {
+      const y = 0.43 - 0.086 * j;
+      b.plume(
+        j === 0 ? blue : back,
+        [0, y, 0.133],
+        [0, y + 0.043, -0.056],
+        [0, y + 0.006, -0.156 + 0.043 * j],
+        0.043,
+        0.59,
+        [1, 0, 0],
+      );
+    }
+  }
   if (accessory > 1) {
     b.ring(
       accessory === 3 ? "#df4149" : "#18b5a4",
@@ -79,11 +105,16 @@ function neckRig(body: Group, accessory: number, mounted: boolean) {
       );
   }
   const neck = b.attach(body, [0, 0.05, mounted ? 0.3 : 0.254]);
+  neck.scale.y = growth[stage]!.neck;
   neck.name = "Neck";
   return neck;
 }
 
 function face(neck: Group, stage: number) {
+  const { snout, head: headSize, quill } = growth[stage]!;
+  // Keep the skull and eye sockets round as the two jaws elongate together.
+  const nose = (z: number) => 0.21 + (z - 0.21) * snout;
+  const young = 1 - stage / 3;
   const skull = new Pieces(),
     eyes = new Pieces(),
     chin = new Pieces();
@@ -92,13 +123,13 @@ function face(neck: Group, stage: number) {
     [
       [0, 0.043, -0.157, 0.03, 0.028],
       [0, 0.069, -0.081, 0.149, 0.151],
-      [0, 0.065, 0.064, 0.212, 0.198],
+      [0, 0.065 + young * 0.012, 0.064, 0.212, 0.198 + young * 0.026],
       [0, 0.036, 0.211, 0.186, 0.166],
-      [0, 0.007, 0.329, 0.159, 0.113],
-      [0, -0.008, 0.469, 0.146, 0.104],
-      [0, -0.042, 0.584, 0.123, 0.081],
-      [0, -0.06, 0.64, 0.073, 0.052],
-      [0, -0.068, 0.655, 0, 0],
+      [0, 0.007, nose(0.329), 0.159, 0.113],
+      [0, -0.008, nose(0.469), 0.146, 0.104],
+      [0, -0.042, nose(0.584), 0.123, 0.081],
+      [0, -0.06, nose(0.64), 0.073, 0.052],
+      [0, -0.068, nose(0.655), 0, 0],
     ],
     16,
     (_, y, z) =>
@@ -121,56 +152,85 @@ function face(neck: Group, stage: number) {
     14,
   );
   chin.ball("#8a424d", [0, -0.013, 0.317], [0.091, 0.021, 0.169]);
+  // The short down tuft splits into swept layers of blue-black flight feathers.
+  for (let j = 0; j <= stage; j++) {
+    const reach = 0.1 + quill * 0.24;
+    skull.plume(
+      j === 0 ? blue : back,
+      [0, 0.198 - 0.037 * j, 0.084],
+      [0, 0.333 - 0.057 * j, -0.012 - reach * 0.48],
+      [0, 0.261 - 0.077 * j + young * 0.095, -reach + 0.026 * j],
+      0.047 + 0.022 * quill,
+      0.6,
+      [1, 0, 0],
+    );
+  }
   for (const i of sides) {
-    skull.ball(charcoal, [i * 0.107, -0.022, 0.592], [0.014, 0.013, 0.038], [0.42, -i * 0.48, 0]);
+    skull.ball(
+      charcoal,
+      [i * (0.107 - 0.015 * young), -0.022, nose(0.592) + 0.036 * young],
+      [0.014, 0.013, 0.038 * (1 - young * 0.44)],
+      [0.42, -i * 0.48, 0],
+    );
     // A dark swept mask behind each amber eye, with a small raised brow.
     skull.plume(
       back,
       [i * 0.101, 0.16, -0.054],
       [i * 0.245, 0.138, 0.123],
-      [i * 0.135, 0.068, 0.316],
+      [i * 0.135, 0.068, nose(0.316)],
       0.076,
       0.38,
     );
-    skull.plume(
-      hide,
-      [i * 0.087, 0.177, -0.045],
-      [i * 0.204, 0.214, 0.152],
-      [i * 0.148, 0.097, 0.32],
-      0.033,
-      0.87,
-    );
-    const tilt: [number, number, number] = [0.21, -i * 0.345, 0];
+    if (stage > 0) {
+      skull.plume(
+        back,
+        [i * 0.166, 0.131 + 0.052 * young, 0.245],
+        [i * 0.25, 0.198, 0.115],
+        [i * 0.131, 0.21, -0.088 - quill * 0.116],
+        0.049 * quill,
+        0.87,
+      );
+      skull.plume(
+        blue,
+        [i * 0.181, 0.035, 0.131],
+        [i * 0.23, 0.063, -0.056],
+        [i * 0.13, 0.153, -0.109 - quill * 0.13],
+        0.031 * quill,
+      );
+    }
+    const tilt: [number, number, number] = [0.07 + 0.32 * quill, -i * 0.345, 0];
     eyes.ball(charcoal, [i * 0.197, 0, 0.142], [0.032, 0.063, 0.102], tilt);
     eyes.ball(amber, [i * 0.216, 0.003, 0.159], [0.024, 0.049, 0.062], tilt);
-    eyes.ball("#151725", [i * 0.237, 0.004, 0.171], [0.009, 0.048, 0.022], tilt);
-    eyes.ball("#fffde2", [i * 0.243, 0.025, 0.185], [0.009, 0.011, 0.011]);
+    eyes.ball("#151725", [i * 0.237, 0.004, 0.171], [0.009, 0.048, 0.019 + young * 0.022], tilt);
+    eyes.ball("#fffde2", [i * 0.243, 0.025, 0.185], [0.009, 0.011, 0.011 + young * 0.01]);
     skull.plume(
       charcoal,
-      [i * 0.157, -0.047, 0.114],
-      [i * 0.176, -0.081, 0.246],
-      [i * 0.124, -0.105, 0.478],
+      [i * 0.145, -0.047, 0.114],
+      [i * 0.176, -0.081, nose(0.246)],
+      [i * 0.124, -0.105, nose(0.478)],
       0.012,
       0.6,
     );
-    for (const z of [0.356, 0.44]) {
-      skull.tube(
-        "#fff5d1",
-        [i * (0.085 - (z - 0.35) * 0.037), -0.102, z],
-        0.015,
-        0.001,
-        0.067,
-        [0, 0, i * 0.13],
-        6,
+    for (let j = 0; j < stage; j++) {
+      const z = nose(0.365 + j * 0.077);
+      const x = i * (0.137 - j * 0.009);
+      skull.plume(
+        "#fff0ce",
+        [x, -0.091, z],
+        [x, -0.134, z + 0.01],
+        [x * 0.94, -0.115 - quill * (j === 0 ? 0.084 : 0.049), z - 0.021],
+        0.018,
+        0.76,
+        [0, 0, 1],
       );
     }
   }
   const head = skull.attach(neck, [0, 0.46, 0.21]);
   head.name = "Head";
-  const young = 1 - stage / 3;
-  head.scale.set(1 + 0.14 * young, 1 + 0.14 * young, 1 - 0.18 * young);
+  head.scale.set(headSize, headSize / neck.scale.y, headSize);
   const gaze = eyes.attach(head, [0, 0.111, 0]),
-    jaw = chin.attach(head, [0, -0.096, 0.068]);
+    jaw = chin.attach(head, [0, -0.096 + 0.014 * young, 0.068]);
+  jaw.scale.z = (nose(0.629) - jaw.position.z) / 0.561;
   jaw.name = "Jaw";
   return { head, gaze, jaw };
 }
@@ -189,7 +249,11 @@ function tailRig(body: Group, stage: number) {
       [0, 0.253, -1.092, 0.001, 0.002],
     ],
     12,
-    (_, y, z) => [back, MathUtils.smoothstep(y, 0.03 - z * 0.157, 0.135 - z * 0.161)],
+    (_, y, z) => {
+      const bar = Math.sin(31 * z + 6 * y);
+      if (stage > 0 && z < -0.17 && bar > 0.35) return [blue, 0.29 * stage * bar];
+      return [back, MathUtils.smoothstep(y, 0.03 - z * 0.157, 0.135 - z * 0.161)];
+    },
   );
   // Two quadrature waves bend the entire taper as a continuous surface.
   const tail = b.mesh(),
@@ -210,14 +274,14 @@ function tailRig(body: Group, stage: number) {
     return offset;
   });
   tail.updateMorphTargets();
-  tail.scale.z = 0.772 + 0.076 * stage;
+  tail.scale.z = growth[stage]!.tail;
   tail.name = "Tail";
   tail.position.set(0, 0.022, -0.219);
   body.add(tail);
   return tail;
 }
 
-function forelimb(body: Group, side: number) {
+function forelimb(body: Group, side: number, stage: number) {
   const b = new Pieces(),
     hand = new Pieces();
   b.loft(
@@ -244,15 +308,27 @@ function forelimb(body: Group, side: number) {
       [0, 0, 1],
     );
   }
+  for (let j = 0; j < stage; j++) {
+    const z = 0.053 + j * 0.076;
+    b.plume(
+      j === 0 ? blue : back,
+      [side * 0.033, -0.113, z],
+      [side * 0.117, -0.087, z - 0.084],
+      [side * 0.121, -0.179, z - 0.16 - 0.09 * growth[stage]!.quill],
+      0.039,
+      0.43,
+    );
+  }
   const arm = b.attach(body, [side * 0.122, -0.028, 0.311]);
+  arm.scale.setScalar(0.59 + stage * 0.14);
   const wrist = hand.attach(arm, [side * 0.033, -0.284, 0.277]);
   return { arm, wrist, side };
 }
 
-const femur = 0.382,
-  tibia = 0.333,
-  heel = 0.256;
-function hindlimb(pivot: Group, side: number) {
+function hindlimb(pivot: Group, side: number, ratio: number) {
+  const femur = 0.382 * ratio,
+    tibia = 0.333 * ratio,
+    heel = 0.256 * ratio;
   const thigh = new Pieces(),
     shin = new Pieces(),
     hock = new Pieces(),
@@ -261,10 +337,10 @@ function hindlimb(pivot: Group, side: number) {
     hide,
     [
       [0, 0.111, 0, 0.021, 0.037],
-      [0, 0.045, 0, 0.109, 0.14],
-      [0, -0.084, 0, 0.128, 0.163],
-      [0, -0.218, 0.011, 0.101, 0.132],
-      [0, -0.33, 0, 0.066, 0.082],
+      [0, 0.045 * ratio, 0, 0.109, 0.14],
+      [0, -0.084 * ratio, 0, 0.128, 0.163],
+      [0, -0.218 * ratio, 0.011, 0.101, 0.132],
+      [0, -0.33 * ratio, 0, 0.066, 0.082],
       [0, -femur, 0, 0.056, 0.058],
     ],
     12,
@@ -274,8 +350,8 @@ function hindlimb(pivot: Group, side: number) {
     [
       [0, 0.052, 0, 0.033, 0.038],
       [0, 0, 0, 0.069, 0.079],
-      [0, -0.124, -0.002, 0.079, 0.088],
-      [0, -0.258, 0, 0.046, 0.05],
+      [0, -0.124 * ratio, -0.002, 0.079, 0.088],
+      [0, -0.258 * ratio, 0, 0.046, 0.05],
       [0, -tibia, 0, 0.055, 0.061],
     ],
     10,
@@ -285,7 +361,7 @@ function hindlimb(pivot: Group, side: number) {
     [
       [0, 0.047, 0, 0.024, 0.026],
       [0, 0, 0, 0.063, 0.062],
-      [0, -0.132, 0.004, 0.039, 0.044],
+      [0, -0.132 * ratio, 0.004, 0.039, 0.044],
       [0, -heel, 0, 0.056, 0.06],
     ],
     9,
@@ -397,14 +473,16 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
     pivot = new Group();
   root.scale.setScalar(size);
   root.add(pivot);
-  const body = torso(mounted).attach(pivot, [0, 0.758, 0]);
-  const neck = neckRig(body, accessory, mounted);
+  const shape = growth[stage]!;
+  const hip = 0.065 + 0.693 * shape.legs;
+  const body = torso(mounted, stage).attach(pivot, [0, hip, 0]);
+  const neck = neckRig(body, accessory, mounted, stage);
   const { head, gaze, jaw } = face(neck, stage);
   const tail = tailRig(body, stage);
-  const legs = sides.map((i) => hindlimb(pivot, i)),
-    arms = sides.map((i) => forelimb(body, i));
+  const legs = sides.map((i) => hindlimb(pivot, i, shape.legs)),
+    arms = sides.map((i) => forelimb(body, i, stage));
   const stars = [0, 1, 2].map((i) => shimmer(body, i));
-  const showHeart = petHeart(root, 1.75, 0.58);
+  const showHeart = petHeart(root, hip + 0.46 * shape.neck + 0.55, 0.58);
   let cycle = 0,
     pace = 0;
   return {
@@ -420,7 +498,7 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
         rush = MathUtils.smoothstep(pace, 1.1, 5.8);
       const rest = sit * (1 - moving);
       const stance = 0.593 - 0.235 * rush;
-      const stride = 0.707 + 0.12 * rush;
+      const stride = (0.707 + 0.12 * rush) * shape.legs;
       cycle = (cycle + (delta * pace * stance) / (stride * Math.max(0.08, moving))) % 1;
       const phase = cycle * tau,
         step = Math.sin(phase),
@@ -431,7 +509,7 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
       pivot.rotation.z = flip;
       pivot.position.y = 0.83 * (1 - Math.cos(flip));
       body.position.y =
-        0.758 +
+        hip +
         0.009 * breath -
         0.067 * rest -
         0.046 * rush +
@@ -466,8 +544,9 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
         0.085 * Math.sin(1.71 * t) * rest + 0.117 * joy,
       );
       gaze.scale.y =
-        1 - 0.972 * MathUtils.smoothstep(0.119 - Math.abs(((t + 0.83) % 3.87) - 1), 0, 0.119);
-      jaw.rotation.x = -0.003 + 0.009 * breath + 0.067 * rush + 0.146 * joy;
+        (1.52 - 0.21 * stage) *
+        (1 - 0.972 * MathUtils.smoothstep(0.119 - Math.abs(((t + 0.83) % 3.87) - 1), 0, 0.119));
+      jaw.rotation.x = 0.015 * shape.quill + 0.009 * breath + 0.067 * rush + 0.146 * joy;
       const sway = t * 2.18 + 0.42 * moving * step,
         flex = 1 - 0.43 * rush;
       tail.morphTargetInfluences![0] = flex * Math.cos(sway);
@@ -480,7 +559,7 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
         star.position.set(
           j === 1 ? 0.264 : -0.257,
           0.068 + u * 0.32,
-          0.083 - j * 0.271 - u * 0.238,
+          0.083 - shape.tail * (j * 0.271 + u * 0.238),
         );
         star.scale.setScalar(pulse);
         star.rotation.set(0, t * 1.36 + j, 0.35 * Math.sin(t * 2.19));

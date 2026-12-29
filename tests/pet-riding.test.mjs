@@ -31,14 +31,20 @@ test("only adopted, hatched adults are mounts, including Oyen", () => {
       liftPet(0.89);
       assert.equal(
         usePetRide.getState().target !== null,
-        stage === 3 && ["naga", "pegasus", "feniks", "naga_merah"].includes(kind),
+        stage === 3 && ["naga", "pegasus", "feniks", "naga_merah", "naga_mecha"].includes(kind),
       );
       stopRide();
     }
   }
 });
 test("flying pets rise, hold altitude and land before F releases the rider", () => {
-  assert.deepEqual(kinds.filter(hasWings), ["naga", "pegasus", "feniks", "naga_merah"]);
+  assert.deepEqual(kinds.filter(hasWings), [
+    "naga",
+    "pegasus",
+    "feniks",
+    "naga_merah",
+    "naga_mecha",
+  ]);
   for (const dt of [1 / 20, 1 / 60, 1 / 144]) {
     mountPet(appearance("naga", 3));
     let y = 0.895,

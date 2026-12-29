@@ -7,16 +7,27 @@ import { coat, cream, furBody, furHead, furTail, type Furry } from "./fur";
 type Kind = Furry | "naga";
 const sides = [-1, 1];
 
-function leg(body: Group, kind: Kind, height: number, cat: boolean, side: number, front: boolean) {
+function leg(
+  body: Group,
+  kind: Kind,
+  height: number,
+  cat: boolean,
+  side: number,
+  front: boolean,
+  stage: number,
+  spine: number,
+) {
   const dragon = kind === "naga";
   const fur = dragon ? midnight : coat[kind],
     upper = new Pieces(),
     lower = new Pieces();
-  const x = side * (cat ? 0.122 : 0.135),
-    z = (front ? 1 : -1) * (dragon ? 0.346 : cat ? 0.202 : 0.288);
+  const x = side * (cat ? 0.122 : 0.135) * (front && stage === 3 ? 1.12 : 1),
+    z = (front ? 1 : -1) * spine * (dragon ? 0.346 : cat ? 0.202 : 0.288);
   const footY = dragon ? 0.047 : 0.053,
     length = (height - footY) * (front ? 0.524 : 0.555);
-  const width = cat ? 0.084 : front ? 0.094 : 0.115;
+  const width =
+    (cat ? 0.084 : front ? 0.094 : 0.115) *
+    (stage === 2 ? 0.93 : stage === 3 ? (front ? 1.26 : 1.12) : 1);
   upper.loft(
     fur,
     [
@@ -30,7 +41,7 @@ function leg(body: Group, kind: Kind, height: number, cat: boolean, side: number
     10,
   );
   if (dragon) {
-    for (let j = 0; j < 3; j++) {
+    for (let j = 0; j < stage; j++) {
       const r = 0.039 - 0.006 * j;
       upper.box(
         j === 1 ? "#5dffff" : "#449bfd",
@@ -70,8 +81,23 @@ function leg(body: Group, kind: Kind, height: number, cat: boolean, side: number
   foot.ball(sock, [0, 0, 0.021], [0.066, footY, 0.084]);
   for (const j of [-1, 0, 1])
     foot.ball(sock, [j * 0.037, -0.012, 0.079 - Math.abs(j) * 0.011], [0.029, 0.032, 0.041]);
+  if (dragon && stage >= 2) {
+    for (const j of [-1, 0, 1]) {
+      const z = 0.107 - Math.abs(j) * 0.011;
+      foot.plume(
+        "#c8efff",
+        [j * 0.037, 0, z - 0.02],
+        [j * 0.04, 0.022, z + 0.023],
+        [j * 0.041, -0.026, z + (stage === 3 ? 0.058 : 0.033)],
+        0.017,
+        0.83,
+      );
+    }
+  }
   const shin = lower.attach(thigh, [0, -length, 0]);
   const paw = foot.attach(shin, [0, -length, 0]);
+  const spread = [1.18, 1.1, 0.96, dragon ? 1.19 : 1.04][stage]!;
+  paw.scale.set(spread, 1, spread);
   paw.name = (front ? "Front" : "Rear") + (side > 0 ? "Left" : "Right") + "Paw";
   return { thigh, shin, paw, front, side, length, footY, z };
 }
@@ -114,26 +140,37 @@ export function quadrupedRig(
 ) {
   const dragon = kind === "naga",
     cat = kind === "oyen" || kind === "persia",
-    baby = (3 - stage) / 3;
-  const height = dragon ? 0.575 : cat ? 0.322 : 0.449;
+    // Stocky hatchlings grow into lanky adolescents, then fill out through the shoulders.
+    spine = [0.77, 0.88, 1, 1][stage]!,
+    height = (dragon ? 0.575 : cat ? 0.352 : 0.449) * [0.87, 0.94, 1.055, 1][stage]!;
   const root = new Group(),
     pivot = new Group(),
     b = new Pieces();
   root.scale.setScalar(size);
   root.add(pivot);
-  if (dragon) dragonBody(b, mounted);
-  else furBody(b, kind, cat);
+  if (dragon) dragonBody(b, mounted, stage);
+  else furBody(b, kind, cat, stage);
   wear(b, dragon, cat, mounted, accessory);
-  const body = b.attach(pivot, [0, height, 0]);
-  const { head, eyes } = dragon ? dragonHead(body) : furHead(body, kind, cat, stage);
-  head.scale.setScalar(1 + baby * 0.139);
-  const { tail, tip } = dragon ? dragonTail(body) : furTail(body, kind, cat);
+  const body = new Group();
+  body.position.y = height;
+  pivot.add(body);
+  // Compress the torso only. Leg joints and tail stay at the matching attachment points.
+  const torso = b.mesh();
+  torso.scale.z = spine;
+  body.add(torso);
+  const { head, eyes } = dragon ? dragonHead(body, stage) : furHead(body, kind, cat, stage);
+  head.position.z *= spine;
+  head.scale.setScalar([1.22, 1.11, 1.012, cat ? 0.94 : 1][stage]!);
+  const { tail, tip } = dragon ? dragonTail(body, stage) : furTail(body, kind, cat, stage);
+  tail.position.z *= spine;
+  const tailLength = [0.49, 0.7, 0.9, 1][stage]!;
+  tail.scale.set(Math.sqrt(tailLength), tailLength, tailLength);
   const wings = dragon && mounted ? dragonWings(body) : [];
   const legs = sides.flatMap((i) => [
-    leg(body, kind, height, cat, i, true),
-    leg(body, kind, height, cat, i, false),
+    leg(body, kind, height, cat, i, true, stage, spine),
+    leg(body, kind, height, cat, i, false, stage, spine),
   ]);
-  const showHeart = petHeart(root, height + (dragon ? 1.15 : 1), 0.18);
+  const showHeart = petHeart(root, height + (dragon ? 1.25 : 1.08), 0.18);
   let phase = 0,
     pace = 0,
     air = 0;
@@ -175,7 +212,7 @@ export function quadrupedRig(
       body.rotation.y = 0.048 * moving * Math.sin(phase);
       body.scale.y = 1 + 0.012 * breath * rest;
       head.rotation.y = (mounted ? 0.047 : 0.218) * rest * Math.sin(1.61 * t);
-      head.rotation.z = 0.075 * rest * Math.cos(t * 1.78);
+      head.rotation.z = (0.134 - stage * 0.029) * rest * Math.cos(t * 1.78);
       head.rotation.x =
         (cat ? 0.149 : 0.275) * nap +
         0.041 * breath +
@@ -193,9 +230,7 @@ export function quadrupedRig(
           : cat
             ? 0.672
             : kind === "shiba"
-              ? stage === 3
-                ? 0.308
-                : -0.435
+              ? [-0.52, -0.21, 0.07, 0.308][stage]!
               : -0.219) +
         0.128 * Math.sin(t * 3) -
         moving * (dragon ? 0.218 : 0.323) +

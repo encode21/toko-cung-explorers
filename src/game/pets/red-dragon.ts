@@ -23,11 +23,12 @@ const segments = 40,
 
 // The bind pose is a straight spine along +Z. Weights also deform the raised
 // scales and the crest, so the silhouette stays continuous through tight turns.
-function dragonSpine(length: number, mounted: boolean, accessory: number) {
+function dragonSpine(length: number, mounted: boolean, accessory: number, stage: number) {
   const b = new Pieces();
   const radius = (u: number) =>
     0.222 -
     0.156 * u * u +
+    0.107 * (1 - stage / 3) * Math.exp(-((u - 0.49) ** 2) * 36) +
     0.032 * Math.exp(-((u - 0.3) ** 2) * 128) +
     0.032 * Math.exp(-((u - 0.61) ** 2) * 175);
   const zAt = (u: number) => (0.5 - u) * length;
@@ -45,12 +46,14 @@ function dragonSpine(length: number, mounted: boolean, accessory: number) {
     return ["#ff5732", 0.24 * Math.sin(Math.PI * u)];
   });
 
-  for (let j = 0; j < 25; j++) {
-    const u = j / 25,
+  const crests = 7 + stage * 6;
+  for (let j = 0; j < crests; j++) {
+    const u = j / crests,
       z = zAt(u),
       r = radius(u);
     if (mounted && Math.abs(z) < 0.39) continue;
-    const spike = (0.168 + 0.13 * (1 - u) ** 3 + (j % 2) * 0.036) * (1 - 0.42 * u);
+    const spike =
+      (0.22 + 0.26 * stage) * (0.168 + 0.13 * (1 - u) ** 3 + (j % 2) * 0.036) * (1 - 0.42 * u);
     const x = 0.024 * Math.sin(j * 1.95);
     b.plume(
       j % 3 ? mane : "#9b1825",
@@ -61,7 +64,7 @@ function dragonSpine(length: number, mounted: boolean, accessory: number) {
       0.67,
       [0, 1, 0],
     );
-    if (j % 2 === 0 && j < 19)
+    if (stage >= 2 && j % 2 === 0 && u < 0.76)
       for (const i of [-1, 1]) {
         const color = j === 2 || j === 14 ? gold : "#dd3b2c";
         b.plume(
@@ -110,35 +113,39 @@ function dragonSpine(length: number, mounted: boolean, accessory: number) {
   return { skin, bones };
 }
 
-function tailFlame(parent: Bone) {
+function tailFlame(parent: Bone, stage: number) {
   const b = new Pieces();
   b.plume(mane, [0, 0, 0.14], [0, 0, -0.27], [0, 0.094, -0.69], 0.17, 0.6);
   for (const i of [-1, 1]) {
-    b.plume("#ad1e28", [0, 0, 0.055], [0, 0.139 * i, -0.27], [0, 0.216 * i, -0.495], 0.119, 0.65);
-    b.plume(
-      gold,
-      [0, 0, 0.054],
-      [0.156 * i, 0.047, -0.21],
-      [0.053 * i, 0.104, -0.492],
-      0.066,
-      0.51,
-    );
-    b.plume(
-      ivory,
-      [0, 0, 0.06],
-      [0.143 * i, -0.033, -0.16],
-      [0.075 * i, -0.114, -0.327],
-      0.051,
-      0.36,
-    );
+    if (stage >= 1)
+      b.plume("#ad1e28", [0, 0, 0.055], [0, 0.139 * i, -0.27], [0, 0.216 * i, -0.495], 0.119, 0.65);
+    if (stage >= 2)
+      b.plume(
+        gold,
+        [0, 0, 0.054],
+        [0.156 * i, 0.047, -0.21],
+        [0.053 * i, 0.104, -0.492],
+        0.066,
+        0.51,
+      );
+    if (stage === 3)
+      b.plume(
+        ivory,
+        [0, 0, 0.06],
+        [0.143 * i, -0.033, -0.16],
+        [0.075 * i, -0.114, -0.327],
+        0.051,
+        0.36,
+      );
   }
   const tuft = b.mesh();
+  tuft.scale.set(0.76 + stage * 0.08, 0.65 + stage * 0.12, 0.34 + 0.22 * stage);
   parent.add(tuft);
   tuft.name = "DragonTail";
   return tuft;
 }
 
-function claw(parent: Group, side: number, front: boolean) {
+function claw(parent: Group, side: number, front: boolean, stage: number) {
   const b = new Pieces();
   const x = side * 0.137;
   b.loft(
@@ -153,7 +160,7 @@ function claw(parent: Group, side: number, front: boolean) {
     ],
     10,
   );
-  b.plume(mane, [x, -0.193, -0.13], [x, -0.176, -0.23], [x, -0.096, -0.334], 0.06);
+  if (stage >= 2) b.plume(mane, [x, -0.193, -0.13], [x, -0.176, -0.23], [x, -0.096, -0.334], 0.06);
   b.ball(red, [x, -0.364, 0.113], [0.102, 0.063, 0.108]);
   for (const j of [-1, 0, 1]) {
     const digit = x + j * 0.058;
@@ -161,13 +168,14 @@ function claw(parent: Group, side: number, front: boolean) {
       gold,
       [digit, -0.357, 0.154],
       [digit, -0.398, 0.26],
-      [digit + j * 0.014, -0.477, 0.224],
+      [digit + j * 0.014, -0.392 - 0.029 * stage, 0.224],
       0.034,
       0.9,
     );
   }
   const arm = b.attach(parent, [0, 0, 0]);
-  arm.scale.setScalar(front ? 1 : 0.89);
+  const span = front ? 1 : 0.89;
+  arm.scale.set(span, span * (0.58 + 0.14 * stage), span * (0.7 + stage * 0.1));
   return { arm, side, index: front ? 11 : 25 };
 }
 
@@ -175,13 +183,16 @@ export function redDragonRig(stage: number, accessory: number, mounted: boolean,
   const root = new Group(),
     body = new Group();
   root.scale.setScalar(size);
-  const length = 3.54 + stage * 0.225;
-  const { skin, bones } = dragonSpine(length, mounted, accessory);
+  const length = [2.12, 2.88, 3.65, 4.215][stage]!;
+  const { skin, bones } = dragonSpine(length, mounted, accessory, stage);
   root.add(skin, body);
   const face = redDragonHead(root, stage);
   face.head.name = "DragonHead";
-  const tail = tailFlame(bones[segments]!);
-  const feet = [-1, 1].flatMap((side) => [claw(root, side, true), claw(root, side, false)]);
+  const tail = tailFlame(bones[segments]!, stage);
+  const feet = [-1, 1].flatMap((side) => [
+    claw(root, side, true, stage),
+    claw(root, side, false, stage),
+  ]);
   if (mounted) {
     const b = new Pieces();
     b.box("#64183a", [0, 0.204, -0.07], [0.536, 0.107, 0.533], 0.043);
@@ -193,7 +204,7 @@ export function redDragonRig(stage: number, accessory: number, mounted: boolean,
     }
     b.attach(body, [0, 0, 0]);
   }
-  const showHeart = petHeart(face.head, 1.06, 0.426);
+  const showHeart = petHeart(face.head, 0.52 + 0.18 * stage, 0.426);
   const offset = new Vector3(),
     step = new Vector3(),
     lastStep = new Vector3();
@@ -229,7 +240,9 @@ export function redDragonRig(stage: number, accessory: number, mounted: boolean,
       const bend = Math.sin(phase - u * 5.36);
       const free = mounted ? MathUtils.smoothstep(Math.abs(u - 0.5), 0.045, 0.22) : 1;
       const curl =
-        -1.49 * Math.sin((u - 0.016) * tau) + 0.23 * bend + 0.52 * u ** 4 * Math.sin(phase + 0.52);
+        -(1.01 + 0.16 * stage) * Math.sin((u - 0.016) * tau) +
+        0.23 * bend +
+        0.52 * u ** 4 * Math.sin(phase + 0.52);
       const sweep = -0.42 * Math.sin(tau * u) + (0.36 + 0.22 * u) * bend;
       const pitch = free * MathUtils.lerp(curl, sweep, move);
       const yaw = free * ((0.125 + u * 0.252) * Math.sin(t * 1.79 - 6.7 * u) - lag * u * 1.21);

@@ -10,6 +10,10 @@ const red = "#bd282b",
 const whiskerLight = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
 function antler(b: Pieces, s: number, stage: number) {
+  if (stage === 0) {
+    b.ball(gold, [s * 0.18, 0.281, -0.038], [0.074, 0.103, 0.08], [-0.53, 0, -s * 0.197]);
+    return;
+  }
   const age = stage / 3;
   const h = 0.55 + age * 0.45;
   b.loft(
@@ -25,7 +29,7 @@ function antler(b: Pieces, s: number, stage: number) {
     ],
     8,
   );
-  if (stage > 0)
+  if (stage > 1)
     b.loft(
       gold,
       [
@@ -36,7 +40,7 @@ function antler(b: Pieces, s: number, stage: number) {
       ],
       7,
     );
-  if (stage >= 2)
+  if (stage === 3)
     b.loft(
       gold,
       [
@@ -51,42 +55,46 @@ function antler(b: Pieces, s: number, stage: number) {
 
 function face(b: Pieces, eyes: Pieces, s: number, stage: number) {
   // Each eye looks partway forward. Keep the black rim visible beneath the swept brow.
-  const size = 1 + 0.06 * (3 - stage);
+  const young = 1 - stage / 3;
+  const size = 1 + 0.13 * young;
   const turn = 0.804 * s;
-  const tilt = 0.37 * s;
+  const tilt = (0.49 - young * 0.46) * s;
   function oval(c: string, x: number, y: number, z: number, w: number, h: number, d: number) {
-    eyes.ball(c, [s * x, y, z], [w * size, h * size, d], [0, turn, tilt]);
+    eyes.ball(c, [s * x, y, z], [w * size, h * (0.94 + young * 0.63), d], [0, turn, tilt]);
   }
   oval(ink, 0.226, 0, 0.236, 0.151, 0.084, 0.041);
   oval("#bdfff5", 0.234, 0, 0.241, 0.133, 0.073, 0.041);
   oval("#13849b", 0.236, -0.006, 0.273, 0.093, 0.072, 0.027);
   oval("#42e0d4", 0.242, -0.019, 0.278, 0.072, 0.052, 0.023);
-  oval("#081934", 0.239, -0.006, 0.286, 0.029, 0.061, 0.026);
+  oval("#081934", 0.239, -0.006, 0.286, 0.025 + young * 0.043, 0.061, 0.026);
   oval("#fffce8", 0.235, -0.004, 0.321, 0.015, 0.015, 0.014);
-  b.plume(
-    gold,
-    [s * 0.13, 0.018, 0.375],
-    [s * 0.306, 0.125, 0.31],
-    [s * 0.412, 0.252, -0.148],
-    0.054,
-    0.8,
-  );
-  b.plume(
-    gold,
-    [s * 0.138, 0.024, 0.369],
-    [s * 0.211, 0.114, 0.336],
-    [s * 0.228, 0.204, 0.249],
-    0.051,
-    0.82,
-    [1, 0, 0],
-  );
-  b.plume(
-    gold,
-    [s * 0.236, 0.074, 0.29],
-    [s * 0.304, 0.153, 0.214],
-    [s * 0.303, 0.231, 0.123],
-    0.039,
-  );
+  if (stage > 0)
+    b.plume(
+      gold,
+      [s * 0.13, 0.013 + 0.086 * young, 0.375],
+      [s * 0.306, 0.125, 0.31],
+      [s * 0.412, 0.252, -0.148],
+      0.054,
+      0.8,
+    );
+  if (stage === 3)
+    b.plume(
+      gold,
+      [s * 0.138, 0.024, 0.369],
+      [s * 0.211, 0.114, 0.336],
+      [s * 0.228, 0.204, 0.249],
+      0.051,
+      0.82,
+      [1, 0, 0],
+    );
+  if (stage >= 2)
+    b.plume(
+      gold,
+      [s * 0.236, 0.074, 0.29],
+      [s * 0.304, 0.153, 0.214],
+      [s * 0.303, 0.231, 0.123],
+      0.039,
+    );
   b.plume(
     gold,
     [s * 0.21, -0.096, 0.233],
@@ -94,17 +102,28 @@ function face(b: Pieces, eyes: Pieces, s: number, stage: number) {
     [s * 0.38, 0.033, 0.008],
     0.026,
   );
-  b.plume(
-    gold,
-    [s * 0.307, -0.065, 0.142],
-    [s * 0.35, -0.099, 0.121],
-    [s * 0.4, -0.035, 0.036],
-    0.018,
-  );
+  if (stage >= 2)
+    b.plume(
+      gold,
+      [s * 0.307, -0.065, 0.142],
+      [s * 0.35, -0.099, 0.121],
+      [s * 0.4, -0.035, 0.036],
+      0.018,
+    );
   b.ball("#ca3032", [s * 0.112, -0.056, 0.675], [0.087, 0.082, 0.09]);
   b.ball(dark, [s * 0.126, -0.011, 0.732], [0.042, 0.019, 0.022], [-0.5, s * 0.22, s * 0.24]);
-  b.tube("#fff4d7", [0.119 * s, -0.2, 0.586], 0.03, 0.003, 0.117, [0.21, 0, s * 0.09], 7);
-  b.tube(honey, [0.15 * s, -0.164, 0.421], 0.023, 0.002, 0.077, [0.12, 0, s * 0.092], 6);
+  if (stage > 0)
+    b.tube(
+      "#fff4d7",
+      [0.119 * s, -0.2, 0.586],
+      0.03,
+      0.003,
+      0.069 + stage * 0.019,
+      [0.21, 0, s * 0.09],
+      7,
+    );
+  if (stage >= 2)
+    b.tube(honey, [0.15 * s, -0.164, 0.421], 0.023, 0.002, 0.077, [0.12, 0, s * 0.092], 6);
 }
 
 function skull(b: Pieces, eyes: Pieces, stage: number) {
@@ -127,14 +146,14 @@ function skull(b: Pieces, eyes: Pieces, stage: number) {
   );
   // Angular ruff behind the cheek, layered from the lower jaw up to the ears.
   for (const s of [-1, 1]) {
-    for (let j = 0; j < 5; j++) {
-      const y = -0.18 + 0.091 * j;
-      const flare = 0.307 + 0.116 * Math.sin(j * 0.83);
+    for (let j = 0; j < 1 + stage * 2; j++) {
+      const y = (j - stage) * 0.078;
+      const flare = 0.305 + 0.04 * stage * Math.cos(y * 6.6);
       b.plume(
         j % 2 ? "#a01a28" : mane,
         [s * 0.143, y, 0.135],
         [s * flare, y - 0.03, -0.107],
-        [s * (flare - 0.048), y + 0.091 * (j - 2), -0.338 - 0.034 * j],
+        [s * (flare - 0.048), y * 1.84, -0.215 - 0.061 * stage - 0.025 * j],
         0.111,
         0.77,
       );
@@ -156,7 +175,7 @@ function skull(b: Pieces, eyes: Pieces, stage: number) {
     antler(b, s, stage);
     face(b, eyes, s, stage);
   }
-  for (let j = 0; j < 3; j++) {
+  for (let j = 0; j < stage; j++) {
     b.plume(
       j === 1 ? dark : mane,
       [0, 0.084 + j * 0.074, 0.386 - j * 0.164],
@@ -169,7 +188,7 @@ function skull(b: Pieces, eyes: Pieces, stage: number) {
   }
 }
 
-function lowerJaw(head: Group) {
+function lowerJaw(head: Group, stage: number) {
   const b = new Pieces();
   b.loft(
     red,
@@ -186,7 +205,8 @@ function lowerJaw(head: Group) {
   b.ball(dark, [0, -0.04, 0.298], [0.149, 0.054, 0.229], [0.09, 0, 0]);
   b.ball("#f16369", [0, -0.044, 0.403], [0.102, 0.02, 0.112]);
   for (const s of [-1, 1])
-    b.tube("#fff4d7", [s * 0.145, -0.041, 0.335], 0.002, 0.023, 0.101, [-0.11, 0, s * -0.118], 7);
+    if (stage >= 2)
+      b.tube("#fff4d7", [s * 0.145, -0.041, 0.335], 0.002, 0.023, 0.101, [-0.11, 0, s * -0.118], 7);
   const jaw = b.attach(head, [0, -0.135, 0.16]);
   for (const s of [-1, 0, 1])
     b.plume(
@@ -199,11 +219,13 @@ function lowerJaw(head: Group) {
       [1, 0, 0],
     );
   const beard = b.attach(jaw, [0, -0.133, 0.449]);
+  beard.visible = stage > 0;
+  beard.scale.setScalar(stage === 0 ? 1 : stage / 3);
   return { jaw, beard };
 }
 
 // Use two phase-shifted bends so the wave runs down the whiskers without rebuilding tubes.
-function whiskers(head: Group) {
+function whiskers(head: Group, stage: number) {
   const b = new Pieces();
   for (const s of [-1, 1]) {
     b.loft(
@@ -223,6 +245,10 @@ function whiskers(head: Group) {
   }
   const streamers = b.mesh(whiskerLight);
   const geometry = streamers.geometry;
+  // Keep the root on the lip as the whiskers grow past the ear.
+  streamers.scale.z = 0.21 + stage * 0.263;
+  streamers.scale.y = 0.49 + stage * 0.17;
+  streamers.position.set(0, -0.148 * (1 - streamers.scale.y), 0.69 * (1 - streamers.scale.z));
   const points = geometry.getAttribute("position");
   geometry.morphTargetsRelative = true;
   geometry.morphAttributes.position = [0, Math.PI / 2].map((phase) => {
@@ -247,8 +273,10 @@ export function redDragonHead(parent: Group, stage: number) {
   skull(frame, iris, stage);
   const head = frame.attach(parent, [0, 0, 0]);
   const eyes = iris.attach(head, [0, 0.038, 0]);
-  const { jaw, beard } = lowerJaw(head);
-  const silk = whiskers(head);
+  const { jaw, beard } = lowerJaw(head, stage);
+  const silk = whiskers(head, stage);
+  const young = 1 - stage / 3;
+  head.scale.set(1 + 0.19 * young, 1 + 0.17 * young, 1 - 0.38 * young);
   return {
     head,
     animate(t: number, movement: number, happy: number) {

@@ -10,7 +10,7 @@ const wings = [
     id: "sky",
     label: "Langit Ajaib",
     color: "#7c60ba",
-    pets: ["naga", "pegasus", "feniks", "naga_merah"],
+    pets: ["feniks", "naga", "naga_mecha", "pegasus", "naga_merah"],
   },
   { id: "cat", label: "Taman Kucing", color: "#dc6887", pets: ["oyen", "persia"] },
   { id: "puppy", label: "Anak Anjing", color: "#ed8824", pets: ["shiba"] },
@@ -88,7 +88,9 @@ export const retailDisplays = [
 ] as const;
 
 export function eggX(count: number, index: number) {
-  return (index - (count - 1) / 2) * (count === 2 ? 4.75 : 2.36);
+  // Allow at least one metre on either side for the divider and a player.
+  const gap = count === 2 ? 4.75 : Math.min(2.36, (frontWidth - 2.6) / Math.max(1, count - 1));
+  return (index - (count - 1) / 2) * gap;
 }
 
 // Interactions and models use the same local coordinates, including after rotating a display.

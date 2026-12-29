@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { Box3 } from "three";
+import { Box3, Vector3 } from "three";
 import { companionRig } from "../src/game/pets/companion.ts";
 import assert from "node:assert/strict";
 import {
@@ -28,7 +28,10 @@ test("pet looks round-trip across the network at every growth stage", () => {
   assert.equal(appearance("feniks", 4, 3), 138);
   assert.equal(appearance("naga_merah", 0), 139);
   assert.equal(appearance("raptor", 0), 154);
-  for (const invalid of [NaN, 0, -1, 1.5, 169, {}, "3"]) assert.equal(isPetLook(invalid), false);
+  assert.equal(appearance("raptor", 4, 3), 168);
+  assert.equal(appearance("naga_mecha", 0), 169);
+  assert.equal(appearance("naga_mecha", 4, 3), 183);
+  for (const invalid of [NaN, 0, -1, 1.5, 184, {}, "3"]) assert.equal(isPetLook(invalid), false);
   assert.deepEqual([0, 74, 75, 224, 225, 434, 435, 9999].map(stageFor), [0, 0, 1, 1, 2, 2, 3, 3]);
   assert.equal(levelFor(99999), 30);
 });
@@ -121,7 +124,17 @@ test("a phoenix grows longer tail feathers and a broader, articulated wingspan",
 });
 
 test("four-pawed companions plant their feet, lift each paw in turn and keep their happy reaction", () => {
-  for (const kind of ["oyen", "persia", "shiba", "husky", "naga", "panda", "gorila", "pegasus"]) {
+  for (const kind of [
+    "oyen",
+    "persia",
+    "shiba",
+    "husky",
+    "naga",
+    "panda",
+    "gorila",
+    "pegasus",
+    "naga_mecha",
+  ]) {
     const rig = companionRig(kind, 3, 2);
     const paws = ["FrontLeft", "FrontRight", "RearLeft", "RearRight"].map((name) =>
       rig.root.getObjectByName(name + (kind === "pegasus" ? "Hoof" : "Paw")),
@@ -291,11 +304,186 @@ test("Velociraptor breathes at rest, takes alternating steps and keeps planted f
 });
 
 test("new companions stop clear of the owner while still within pet care reach", () => {
-  for (const kind of ["raptor", "naga_merah"]) {
+  for (const kind of ["raptor", "naga_merah", "naga_mecha"]) {
     const pet = createFollower([0, 0, 0], 0);
     for (let i = 0; i < 300; i++) follow(pet, [0, 0, 7], 0, 1 / 60, followStop(kind, 3));
     const distance = Math.hypot(pet.position[0], 7 - pet.position[2]);
     assert.equal(pet.speed, 0);
     assert.ok(distance >= followStop(kind, 3) - 0.01 && distance <= 2.6);
   }
+});
+
+test("all four ages have distinct geometry without growth scaling or accessories", () => {
+  for (const kind of kinds) {
+    const shapes = new Set();
+    for (let stage = 0; stage < 4; stage++) {
+      const rig = companionRig(kind, stage, 1, false);
+      const parts = [];
+      rig.root.traverseVisible((part) => {
+        if (!part.isMesh) return;
+        const g = part.geometry;
+        g.computeBoundingBox();
+        // Inspect the unscaled parts, independent of the pose, colours and root scale.
+        parts.push(
+          [...g.boundingBox.min.toArray(), ...g.boundingBox.max.toArray()].map((v) => v.toFixed(3)),
+        );
+      });
+      shapes.add(JSON.stringify(parts));
+      rig.dispose();
+    }
+    assert.equal(shapes.size, 4, kind);
+  }
+});
+
+test("gorilla knuckles stay planted while body weight shifts between arms", () => {
+  for (const stage of [0, 1, 2, 3]) {
+    const rig = companionRig("gorila", stage);
+    const hands = ["FrontLeftPaw", "FrontRightPaw"].map((name) => rig.root.getObjectByName(name));
+    const pose = { speed: 1, sit: 0, roll: 0, happy: Infinity };
+    const dt = 1 / 60,
+      previous = [null, null],
+      contacts = [0, 0];
+    for (let frame = 0; frame < 180; frame++) {
+      rig.animate(frame * dt, dt, pose);
+      if (frame < 60) continue;
+      hands.forEach((hand, i) => {
+        // A lifted hand pitches forward. During stance its world Z must stay put.
+        const z = hand.position.z * rig.root.scale.x + pose.speed * frame * dt;
+        if (hand.rotation.x > 0) {
+          previous[i] = null;
+          return;
+        }
+        if (previous[i] !== null) {
+          assert.ok(Math.abs(z - previous[i]) < 0.0001, `slipping hand at stage ${stage}`);
+          contacts[i]++;
+        }
+        previous[i] = z;
+      });
+    }
+    assert.ok(contacts.every((n) => n > 30));
+    rig.dispose();
+  }
+});
+
+test("each baby is about one fifth of the standard adult avatar, independent of hover height", () => {
+  const point = new Vector3(),
+    box = new Box3();
+  for (const kind of kinds) {
+    const rig = companionRig(kind, 0);
+    let peak = 0;
+    for (let frame = 0; frame < 48; frame++) {
+      rig.animate(frame / 16, 1 / 16, { speed: 0, sit: 0, roll: 0, happy: Infinity });
+      rig.root.updateMatrixWorld();
+      box.makeEmpty();
+      rig.root.traverseVisible((part) => {
+        if (!part.isMesh) return;
+        // Include skinned vertices (not the red dragon's neutral bind pose).
+        for (let j = 0; j < part.geometry.attributes.position.count; j++) {
+          part.getVertexPosition(j, point);
+          box.expandByPoint(point.applyMatrix4(part.matrixWorld));
+        }
+      });
+      peak = Math.max(peak, box.max.y - box.min.y);
+    }
+    assert.ok(Math.abs(peak - 1.554 / 5) < 0.012, kind + " " + peak);
+    rig.dispose();
+  }
+});
+
+test("adult phoenix lightning travels across the body and moving feathers on land and in flight", () => {
+  const names = ["HeadLightning", "BodyLightning", "WingLightning", "TailLightning"];
+  for (const stage of [0, 1, 2]) {
+    const young = companionRig("feniks", stage);
+    for (const name of names) assert.equal(young.root.getObjectByName(name), undefined);
+    young.dispose();
+  }
+  for (const mounted of [false, true]) {
+    const rig = companionRig("feniks", 3, 1, mounted);
+    const wings = ["WingLeft", "WingRight"].map((name) =>
+      rig.root.getObjectByName(name).getObjectByName("WingLightning"),
+    );
+    const head = rig.root.getObjectByName("HeadLightning");
+    const body = rig.root.getObjectByName("BodyLightning");
+    const tail = rig.root.getObjectByName("TailLightning");
+    assert.equal(head.parent.name, "Head");
+    assert.equal(body.parent, rig.body);
+    assert.equal(tail.parent.name, "TailFeathers");
+    assert.ok(wings.every((bolt) => bolt.parent.name === "Primaries"));
+    const bolts = [head, body, ...wings, tail];
+    for (const flying of [false, true]) {
+      const pose = {
+        speed: flying ? 2 : 0,
+        sit: flying || mounted ? 0 : 1,
+        roll: 0,
+        happy: Infinity,
+      };
+      const active = new Set();
+      let overlap = 0;
+      for (let frame = 0; frame < 180; frame++) {
+        rig.animate(frame / 60, 1 / 60, pose, flying);
+        if (frame < 60) continue;
+        const bright = bolts.filter((bolt) => {
+          if (!bolt.visible) return false;
+          const pulse = bolt.geometry.getAttribute("pulse");
+          for (let i = 0; i < pulse.count; i += 2) {
+            if (pulse.getX(i) > 0.44) return true;
+          }
+          return false;
+        });
+        for (const bolt of bright) active.add(bolt);
+        if (bright.includes(body) && bright.length >= 3) overlap++;
+      }
+      assert.equal(active.size, 5);
+      assert.ok(overlap > 30, "the torso should light up together with other zones");
+      rig.animate(3, 1 / 60, { ...pose, roll: 0.5 }, flying);
+      assert.ok(bolts.every((bolt) => !bolt.visible));
+    }
+    rig.dispose();
+  }
+});
+
+test("mecha wings, armoured tail and crystals stay connected from takeoff to landing", () => {
+  const rig = companionRig("naga_mecha", 3, 3, true);
+  const tail = rig.body.getObjectByName("MechaTail");
+  const bones = tail.skeleton.bones;
+  const trail = tail.getObjectByName("TailTrail");
+  assert.equal(trail.parent, bones.at(-1));
+  const length = bones[1].position.distanceTo(bones[0].position);
+  const left = rig.body.getObjectByName("WingLeft");
+  const right = rig.body.getObjectByName("WingRight");
+  const wrist = left.getObjectByName("WingHub");
+  const rest = wrist.quaternion.clone();
+  const previous = left.quaternion.clone();
+  const box = new Box3();
+  let span = 0,
+    flex = 0;
+  for (let frame = 0; frame < 260; frame++) {
+    const flying = frame >= 24 && frame < 176;
+    rig.animate(
+      frame / 60,
+      1 / 60,
+      { speed: flying ? 4 : 0, sit: 0, roll: 0, happy: Infinity },
+      flying,
+    );
+    rig.root.updateMatrixWorld();
+    for (let i = 1; i < bones.length; i++) {
+      const gap = bones[i].position.distanceTo(bones[i - 1].position);
+      assert.ok(Math.abs(gap - length) < 1e-6);
+    }
+    assert.ok(previous.angleTo(left.quaternion) < 0.32);
+    previous.copy(left.quaternion);
+    assert.ok(Math.abs(left.rotation.z + right.rotation.z) < 1e-6);
+    box.setFromObject(left, true);
+    assert.ok(box.min.y > -0.005, "wing tip under the ground at frame " + frame);
+    if (frame < 24 || frame >= 244) {
+      assert.ok(box.max.x < 0.94);
+      assert.equal(trail.visible, false);
+    } else if (frame >= 84 && flying) {
+      assert.equal(trail.visible, true);
+      span = Math.max(span, 2 * box.max.x);
+      flex = Math.max(flex, rest.angleTo(wrist.quaternion));
+    }
+  }
+  assert.ok(span > 4.65 && flex > 0.3);
+  rig.dispose();
 });

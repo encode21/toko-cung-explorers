@@ -662,6 +662,10 @@ Sisakan satu sektor untuk pintu keluar berbingkai kayu dengan jejak kaki dan sil
 
 Gunakan model dan animasi pet yang sama di habitat, pratinjau pertumbuhan, dan saat mengikuti pemain. Beri ruang untuk tanduk dan ekor pada pose terlebar. Jaga agar pet yang bergerak di tanah menapak saat berjalan dan posisi penunggang mengikuti pelana saat terbang.
 
+Rancang siluet Bayi, Junior, Remaja, dan Dewasa agar tetap dapat dibedakan pada ukuran pratinjau yang sama. Pertahankan ciri spesies dan ubah proporsi kepala, badan, tungkai, dan detail seperti bulu atau tanduk seiring pertumbuhan. Untuk gorila, mulai tampilkan bulu perak pada tahap Remaja. Jaga buku jari tetap menapak selama tangan menopang tubuh. Periksa keempat tahap dalam orientasi landscape tanpa aksesori, lalu periksa kembali posisi aksesori dan pelana.
+
+Di dunia, target tinggi bayi pet adalah seperlima tinggi avatar dewasa standar tanpa topi, sekitar 31 cm untuk avatar 155,4 cm. Ukur tinggi maksimum model saat diam dari bagian terbawah sampai tertinggi, tanpa jarak melayang, hati atau efek. Gunakan pembesaran pratinjau yang sama untuk semua bayi di katalog agar tetap terbaca. Pada tunggangan terbang, jaga wajah penunggang tetap terlihat di atas jambul dan ikat efek kilat ke kepala, badan, sayap, serta ekor. Biarkan cabang kilat menyala bersamaan di beberapa bagian tubuh, termasuk saat sayap terlipat di darat. Nonaktifkan kilat saat perangkat memakai pengaturan kurangi gerak.
+
 Gunakan tab **Pet**, **Makanan** dan **Perabot** dalam satu modal. Tampilkan saldo, stok, jumlah, harga serta konfirmasi dengan ikon uang dan nominal. Untuk pajangan dan gambar perabot, gunakan model yang sama dengan Atur rumah. Gunakan harga dari server dan perbarui saldo serta stok dari bukti transaksi. Saat stok makanan tersedia, tampilkan jumlah porsi yang terpakai saat merawat pet.
 
 ### Rumah dan warung

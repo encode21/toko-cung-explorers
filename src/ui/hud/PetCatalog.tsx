@@ -7,6 +7,7 @@ import {
   PawPrint,
   Bird,
   Footprints,
+  Cpu,
   Flame,
   Star,
   Heart,
@@ -15,6 +16,7 @@ import {
   Egg,
 } from "lucide-react";
 import { companionRig } from "@/game/pets/companion";
+import { reducedMotion } from "@/game/vehicles/visual";
 import { ageNames, kinds, stageFor, levelFor, type PetKind, type PetData } from "@/game/pets/model";
 import { openPet, closePet, usePets, petCommand } from "@/game/pets/store";
 import { rupiah } from "@/game/warung/model";
@@ -37,6 +39,7 @@ const icons = {
   feniks: Bird,
   naga_merah: Flame,
   raptor: Footprints,
+  naga_mecha: Cpu,
 };
 const palette = {
   oyen: "#ffdb9f",
@@ -50,11 +53,12 @@ const palette = {
   feniks: "#ffde89",
   naga_merah: "#ffbc98",
   raptor: "#abe4c7",
+  naga_mecha: "#9cccfb",
 };
 // Frame the largest pose of each adult, keeping the floor aligned through all growth stages.
 const previewPose: Record<
   PetKind,
-  { scale: number; angle?: number; width?: number; offset?: number }
+  { scale: number; angle?: number; width?: number; offset?: number; y?: number }
 > = {
   oyen: { scale: 1.31 },
   persia: { scale: 1.31 },
@@ -63,35 +67,45 @@ const previewPose: Record<
   gorila: { scale: 1 },
   panda: { scale: 1.446 },
   pegasus: { scale: 0.92, angle: 0.742, width: 1.26, offset: 0.09 },
-  feniks: { scale: 0.595, angle: 0.688, width: 1.31, offset: 0.07 },
-  naga_merah: { scale: 0.438, angle: 1.05, width: 1.2, offset: 0.012 },
+  feniks: { scale: 0.595, angle: 0.688, width: 1.31, offset: 0.07, y: -0.674 },
+  naga_merah: { scale: 0.438, angle: 1.05, width: 1.2, offset: 0.012, y: -0.674 },
   raptor: { scale: 0.83, angle: 1.04, width: 1.42, offset: 0.1 },
+  naga_mecha: { scale: 0.52, angle: -1.014, width: 1.22, offset: -0.14 },
   naga: { scale: 0.88, angle: 1, width: 1.44, offset: 0.32 },
 };
 function Preview({ kind, stage, accessory }: { kind: PetKind; stage: number; accessory: number }) {
   const rig = useMemo(() => companionRig(kind, stage, accessory), [kind, stage, accessory]);
   useEffect(() => () => rig.dispose(), [rig]);
+  const flight = kind === "naga_mecha" && stage === 3 && !reducedMotion();
   const aspect = useThree(({ size }) => size.width / Math.max(1, size.height));
   const {
     width = 1,
     angle = 0.32,
     offset = 0,
+    y = -0.62,
     scale,
-  } = stage === 4 ? { scale: 1.25 } : previewPose[kind];
+  } = stage === 4
+    ? { scale: 1.25 }
+    : flight
+      ? { scale: 0.409, angle: -0.9, width: 1.24, y: -0.55 }
+      : previewPose[kind];
+  // Babies share a physical height. Keep them readable even for species
+  // framed for a very wide adult wingspan or tail.
   const fit = Math.min(1, aspect / width);
+  const framing = stage === 0 ? 1.46 : scale;
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
-    rig.root.rotation.y = angle + 0.42 * Math.sin(t * 0.85);
-    rig.animate(t, dt, { speed: 0, sit: 0, roll: 0, happy: 10 });
+    // Let the full wingspan turn through the frame without clipping the tips.
+    rig.root.rotation.y = flight
+      ? rig.root.rotation.y - Math.min(0.08, dt) * 0.6
+      : angle + 0.42 * Math.sin(t * 0.85);
+    rig.animate(t, dt, { speed: 0, sit: 0, roll: 0, happy: 10 }, flight);
   });
   return (
     <group
-      scale={scale * fit}
-      position={[
-        offset * fit * rig.root.scale.x,
-        (kind === "feniks" || kind === "naga_merah") && stage !== 4 ? -0.674 : -0.62,
-        0,
-      ]}
+      scale={framing * fit}
+      rotation-y={flight ? angle : 0}
+      position={[offset * fit * rig.root.scale.x, flight ? y * fit : y, 0]}
     >
       <primitive object={rig.root} />
     </group>
