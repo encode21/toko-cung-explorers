@@ -2,6 +2,13 @@
 
 ## 29 Desember 2026
 
+### Cung Bowling
+
+- Game-New: Pengunjung chibi kini ikut bermain di lintasan sebelah di Cung Bowling.
+- Game-Fix: Saat membidik di Cung Bowling, kamu bisa melihat lintasan sebelah dengan lebih jelas di HP dan tablet.
+
+Kamu bebas memilih ketiga lintasan. Saat kamu mendekati alas biru, pengunjung di lintasan itu akan menepi. Lemparan mereka di lintasan lain tidak memengaruhi skormu.
+
 ### Kostum dan pintu Gua Kaldera
 
 - Game-New: Pilih kostum gratis Kesatria Surya atau Penyihir Bulan sambil mencoba pedang di lobi Dungeon.

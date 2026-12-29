@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PerspectiveCamera, Vector3 } from "three";
 import {
   ARCADE,
   BOWLING,
@@ -13,7 +14,20 @@ import {
 import { playFloor } from "../src/game/entertainment/interiors.ts";
 import { cinemaFloor } from "../src/game/entertainment/cinema-interior.ts";
 import { playFront } from "../src/game/entertainment/fronts.ts";
-import { PINS, rack, roll, scoreRoll, useBowling } from "../src/game/entertainment/bowling.ts";
+import {
+  PINS,
+  bowlingCamera,
+  rack,
+  roll,
+  scoreRoll,
+  useBowling,
+} from "../src/game/entertainment/bowling.ts";
+import {
+  BOWLERS,
+  approachLane,
+  bowlerTurn,
+  turnSeconds,
+} from "../src/game/entertainment/bowler.ts";
 import { JAKARTA_SIDEWALKS, SIDEWALK_Y } from "../src/game/world/jakarta.ts";
 import { contains } from "../src/game/world/outdoor-layout.ts";
 import { BENCH_SEATS } from "../src/game/world/street-props.ts";
@@ -88,6 +102,61 @@ test("play spots and cinema dismounts have room for a standing player", () => {
           Math.abs(p[0] - u) > s[0] / 2 + 0.38 || Math.abs(p[2] - v) > s[2] / 2 + 0.38,
           hall.label,
         );
+      }
+    }
+  }
+});
+
+test("each blue mat clears its own approach before the player can start", () => {
+  assert.equal(BOWLERS.length, LANES.length);
+  assert.equal(approachLane(BOWLING.position[0], BOWLING.position[2]), -1);
+  LANES.forEach(({ play: [x, , z] }, lane) => {
+    for (const side of [-1, 0, 1]) assert.equal(approachLane(x + side * 1.8, z), lane);
+    assert.equal(approachLane(x, z - 3), lane);
+  });
+});
+
+test("chibi bowlers approach, release one ball at the line, watch and walk back", () => {
+  for (const lane of LANES.keys()) {
+    const targets = new Set();
+    for (let round = 0; round < 3; round++) {
+      let previous = bowlerTurn(0, lane, round);
+      assert.ok(previous.holding);
+      let throws = 0;
+      for (let tick = 1; tick <= turnSeconds * 30; tick++) {
+        const p = bowlerTurn(tick / 30, lane, round);
+        assert.ok(Math.hypot(p.x - previous.x, p.z - previous.z) < 0.1);
+        if (p.shot !== null) {
+          assert.equal(p.holding, false);
+          assert.ok(Math.abs(p.shot) < 1.4 && p.z > 3.75 && p.z < 4.3);
+          if (previous.shot === null) {
+            assert.ok(previous.holding);
+            targets.add(p.shot);
+            throws++;
+          }
+        }
+        previous = p;
+      }
+      assert.equal(throws, 1);
+      assert.equal(previous.shot, null);
+      assert.equal(previous.z, 5.9);
+    }
+    assert.ok(targets.size > 1);
+  }
+});
+
+test("both neighboring bowlers stay in the center lane aiming view on phones and tablets", () => {
+  rack(1);
+  for (const aspect of [844 / 390, 16 / 9, 4 / 3]) {
+    const camera = new PerspectiveCamera(58, aspect, 0.1, 100);
+    bowlingCamera(camera);
+    camera.updateMatrixWorld();
+    for (const lane of [0, 2]) {
+      for (const t of [0, 2.6]) {
+        const pose = bowlerTurn(t, lane, 0);
+        const [x, , z] = BOWLING.point(LANES[lane].x + pose.x, pose.z);
+        const head = new Vector3(x, 1.6, z).project(camera);
+        assert.ok(Math.abs(head.x) < 0.96 && Math.abs(head.y) < 1 && head.z < 1);
       }
     }
   }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Camera } from "three";
+import { MathUtils, PerspectiveCamera, type Camera } from "three";
 import { BOWLING, LANES } from "./layout.ts";
 
 export const PINS = Array.from({ length: 4 }, (_, row) =>
@@ -28,12 +28,23 @@ export function scoreRoll(fallen: number[]) {
 }
 
 // The camera travels behind the ball, stopping short of the pin deck.
+export const CAMERA_TRAVEL = 12.2;
 export const bowlingShot = { travel: 0 };
 export function bowlingCamera(camera: Camera) {
   const lane = LANES[useBowling.getState().lane]!;
   const x = BOWLING.block.x - lane.x;
   const z = BOWLING.block.z;
   const travel = bowlingShot.travel;
-  camera.position.set(x, 3.5 - travel * 0.15, z - 8.2 + travel);
-  camera.lookAt(x, 0.16, z - 0.5 + travel * 0.76);
+  // Include neighboring approaches while aiming, then follow the ball to the same pin deck.
+  const wide = 1 - travel / CAMERA_TRAVEL;
+  const tablet =
+    camera instanceof PerspectiveCamera
+      ? wide * (1 - MathUtils.smoothstep(camera.aspect, 4 / 3, 16 / 9))
+      : 0;
+  camera.position.set(
+    x,
+    3.5 - travel * 0.15 + 0.2 * wide + 3.1 * tablet,
+    z - 8.2 + travel - 3.5 * wide - 0.44 * tablet,
+  );
+  camera.lookAt(x, 0.16, z - 0.5 + travel * 0.76 - 1.5 * tablet);
 }
