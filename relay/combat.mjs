@@ -14,6 +14,7 @@ import {
   guardians,
   riseTicks,
   huntLevels,
+  rescue,
   swordCooldown,
   weapons,
   spreadOf,
@@ -38,6 +39,16 @@ const cuts = {
   heavy2: { power: 60, range: 3.4, angle: 0.2, hit: 0.2, time: 0.86, lunge: 0.16, weight: 2 },
 };
 const combo = ["cut", "cut2", "cut3"];
+// How each dungeon role fights between skills. `shot` reaches one foe from afar, `back` rewards
+// striking from behind, `mend` heals the most wounded mate.
+const styles = [
+  { power: 1.1, time: 1, weight: 1 },
+  { power: 1, time: 1.06, weight: 0.6, shot: 9 },
+  { power: 0.9, time: 1.14, weight: 1.7 },
+  { power: 0.72, time: 0.7, weight: 0.7, back: 1.7 },
+  { power: 0.66, time: 1, weight: 0.6, shot: 8, mend: 3 },
+];
+const styled = (m, p) => (m.mode === "hunt" ? styles[p.kit] : undefined);
 const skillKeys = ["", "one", "two", "ultimate"];
 /** Seconds a pressed skill waits. Longer than a parry, so guarding never eats it. */
 const BUFFER = 0.5;
@@ -91,6 +102,8 @@ function spawn(m, p) {
     cd2: 0,
     cd3: 0,
     cast: null,
+    face: null,
+    rescue: 0,
     respawn: 0,
     fellAt: undefined,
     immune: 1,
@@ -193,65 +206,101 @@ function round(m) {
   });
   encounter(m);
 }
+function enemy(m, type, x, z, power, boss = false) {
+  const guards = m.map.trail.phase === "guards";
+  const n = m.players.filter((p) => !p.waiting).length;
+  const id = (guards ? "guard-" : "mob-") + m.stage + "-" + m.bots.length;
+  const hp = Math.round(power * (1 + 0.85 * (n - 1)) * huntLevels[m.level ?? 1].health);
+  const radius = boss ? 1.35 : type === 1 ? 0.85 : 0.62;
+  m.bots.push({
+    id,
+    type,
+    x,
+    z,
+    y: 0,
+    hp,
+    max: hp,
+    boss,
+    rise: riseTicks(boss),
+    radius,
+    name: guardians[type],
+    team: 1,
+    slow: 0,
+    frozen: 0,
+    immune: 0,
+    enraged: false,
+    flash: 0,
+    speed: 0,
+    attack: 0.5 + m.bots.length * 0.4,
+    yaw: Math.PI,
+    wind: 0,
+    windMax: 1,
+    vx: 0,
+    vz: 0,
+    side: m.bots.length % 2 ? -1 : 1,
+    turn: 0,
+    stagger: 0,
+    poise: Math.round((boss ? 90 + 70 * type : 48) * (1 + 0.42 * (n - 1))),
+    down: 0,
+    swing: 0,
+    pose: "",
+  });
+}
+// Who waits on the path and in the hall of each stage. Type 5 shoots, type 6 heals the others.
+const lineups = [
+  [0, 5, 0],
+  [1, 0, 5, 6],
+  [0, 6, 5, 1],
+  [5, 1, 6, 0],
+];
 function encounter(m) {
   const { depth, trail } = m.map;
-  const guards = trail.phase === "guards";
   const n = m.players.filter((p) => !p.waiting).length;
-  function enemy(type, x, z, power, boss = false) {
-    const id = (guards ? "guard-" : "mob-") + m.stage + "-" + m.bots.length;
-    const hp = Math.round(power * (1 + 0.42 * (n - 1)) * huntLevels[m.level ?? 1].health);
-    const radius = boss ? 1.35 : type === 1 ? 0.85 : 0.62;
-    m.bots.push({
-      id,
-      type,
-      x,
-      z,
-      y: 0,
-      hp,
-      max: hp,
-      boss,
-      rise: riseTicks(boss),
-      radius,
-      name: guardians[type],
-      team: 1,
-      slow: 0,
-      frozen: 0,
-      flash: 0,
-      speed: 0,
-      attack: 0.5 + m.bots.length * 0.4,
-      yaw: Math.PI,
-      wind: 0,
-      windMax: 1,
-      vx: 0,
-      vz: 0,
-      side: m.bots.length % 2 ? -1 : 1,
-      turn: 0,
-      stagger: 0,
-      poise: Math.round((boss ? 90 + 70 * type : 48) * (1 + 0.42 * (n - 1))),
-      down: 0,
-      swing: 0,
-      pose: "",
-    });
-  }
-  if (guards) {
-    const count = [2, 3, 3, 4][m.stage] + Math.floor(n / 2);
+  const { extra } = huntLevels[m.level ?? 1];
+  // Another attempt meets them in other places, but every player of a room sees the same.
+  let seed = (m.game ?? 1) * 7919 + m.round * 104729 + m.stage * 31;
+  for (const c of String(m.id)) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647;
+  const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const lineup = lineups[Math.min(m.stage, 3)];
+  const first = Math.floor(roll() * lineup.length);
+  const type = (i) => lineup[(i + first) % lineup.length];
+  const near = (spread) => (roll() - 0.5) * spread;
+  if (trail.phase === "guards") {
+    const count = [2, 3, 3, 4][m.stage] + Math.floor(n / 2) + extra * (n > 2 ? 2 : 1);
     for (let i = 0; i < count; i++) {
-      const z = depth + trail.length * (0.78 - (0.61 * i) / (count - 1));
-      enemy(i % 2 && m.stage > 0 ? 1 : 0, trailX(m.map, z) + (i % 2 ? 1.4 : -1.4), z, 65);
+      const z = depth + trail.length * (0.78 - (0.61 * i) / (count - 1)) + near(1.4);
+      enemy(m, type(i), trailX(m.map, z) + (i % 2 ? 1.4 : -1.4) + near(0.8), z, 65);
     }
     return;
   }
-  if (m.stage >= 4) return enemy(m.stage - 1, 0, -3, m.stage === 4 ? 1120 : 1400, true);
-  if (m.stage === 3) enemy(2, 0, -5, 900, true);
-  if (m.stage === 2) enemy(1, 0, -5, 520, true);
-  const count = [2, 2, 1, 0][m.stage] + n - 1;
+  if (m.stage >= 4) return enemy(m, m.stage - 1, 0, -3, m.stage === 4 ? 1120 : 1400, true);
+  if (m.stage === 3) enemy(m, 2, 0, -5, 900, true);
+  if (m.stage === 2) enemy(m, 1, 0, -5, 520, true);
+  const count = [2, 2, 1, 0][m.stage] + n - 1 + extra * (n > 2 ? 2 : 1);
   for (let j = 0; j < count; j++)
-    enemy(
-      m.stage === 1 && j % 2 === 0 ? 1 : 0,
-      ((j % 3) - 1) * 3.4,
-      -1 - 4 * Math.floor(j / 3),
-      65,
-    );
+    enemy(m, type(j), ((j % 3) - 1) * 3.4 + near(1.4), -1 - 4 * Math.floor(j / 3) + near(1.2), 65);
+}
+/** Halfway down, a boss shrugs everything off, throws the heroes back and calls for help. */
+function enrage(m, b, heroes) {
+  b.enraged = true;
+  b.immune = 1.5;
+  b.down = b.stagger = b.frozen = b.wind = b.swing = b.speed = b.vx = b.vz = 0;
+  b.attack = 0.5;
+  b.pose = "roar";
+  emit(m, "roar", b);
+  for (const p of heroes) {
+    const d = distance(p, b);
+    if (d > 6 || p.dash > 0) continue;
+    p.cast = null;
+    for (let i = 0; i < 6; i++)
+      moveBody(p, m.map, ((p.x - b.x) / (d || 1)) * 0.5, ((p.z - b.z) / (d || 1)) * 0.5);
+  }
+  const helpers = Math.min(
+    4,
+    (m.level ?? 1) + Math.floor(m.players.filter((p) => !p.waiting).length / 3),
+  );
+  for (let i = 0; i < helpers; i++)
+    enemy(m, i % 2 ? 6 : 5, (i % 2 ? 1 : -1) * (4 + (i > 1 ? 1.5 : 0)), b.z > 0 ? -5 : 4, 50);
 }
 function resetContributions(m) {
   m.podium = null;
@@ -413,6 +462,12 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     return 0;
   }
   if (a.down > 0) amount = Math.round(amount * 1.5);
+  // A skill or a heavy blow breaks the healer's chant.
+  if (a.pose === "mend" && a.wind > 0 && (p.cast || weight >= 1.5)) {
+    a.wind = 0;
+    a.attack = 2.5;
+    emit(m, "stagger", a);
+  }
   // Drawing every blow only works for a body that can take them.
   if (m.mode === "hunt" && a.team === 0 && a.kit === 2) amount = Math.round(amount * 0.7);
   const absorbed = Math.min(a.shield || 0, amount);
@@ -433,7 +488,7 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
       ...(m.mode === "hunt" && { to: a.id }),
       ...(!m.gun &&
         weight &&
-        (cuts[p.pose] ||
+        ((cuts[p.pose] && !styled(m, p)?.shot) ||
           (p.pose === "skill1" && (m.mode !== "hunt" || p.kit === 0 || p.kit === 3))) && {
           blade: true,
         }),
@@ -1025,7 +1080,7 @@ const moves = [
 function dungeonCast(m, p, foes, sweep, chain) {
   const cast = p.cast;
   const sword = swords[p.kit];
-  const power = sword.damage[cast.skill - 1];
+  const power = sword.raid[cast.skill - 1];
   const fx = Math.sin(cast.yaw),
     fz = -Math.cos(cast.yaw);
   const ahead = (a) => (a.x - p.x) * fx + (a.z - p.z) * fz;
@@ -1111,11 +1166,11 @@ function dungeonCast(m, p, foes, sweep, chain) {
       }
       if (f === 8 && cast.hit.length) p.focus = 0;
     },
-    /** Guardians in reach leave the others alone for four seconds. */
+    /** Guardians in reach leave the others alone for four seconds, a boss for two. */
     taunt(range) {
       for (const a of foes)
         if (distance(p, a) < range + a.radius && visible(m, p, a))
-          a.taunt = { id: p.id, until: m.roundTick + Math.round(4 / DT) };
+          a.taunt = { id: p.id, until: m.roundTick + Math.round((a.boss ? 2 : 4) / DT) };
     },
     pull(range) {
       for (const a of foes) {
@@ -1140,8 +1195,62 @@ function blade(m, p, i, press) {
   const foes = (m.mode === "hunt" ? m.bots : m.players).filter(
     (a) => a.hp > 0 && !a.rise && a.team !== p.team && a.team >= 0 && !a.waiting,
   );
-  const fx = Math.sin(p.yaw),
-    fz = -Math.cos(p.yaw);
+  const style = styled(m, p);
+  // The body keeps facing its foe for the whole swing, wherever the camera looks.
+  const heading = style && p.swing > 0 ? (p.face ?? p.yaw) : p.yaw;
+  let fx = Math.sin(heading),
+    fz = -Math.cos(heading);
+  /** Turn towards the locked foe, or the best one near the middle of the view. */
+  function face(reach) {
+    p.face = p.yaw;
+    let best = Infinity,
+      pick;
+    for (const a of foes) {
+      const d = distance(p, a);
+      const cos = ((a.x - p.x) * Math.sin(p.yaw) - (a.z - p.z) * Math.cos(p.yaw)) / (d || 1);
+      if (d - (a.radius || 0.4) > reach || (cos < 0.2 && d > 4) || !visible(m, p, a)) continue;
+      const score = a.id === i.target ? -1 : d + 5 * (1 - cos);
+      if (score < best) [best, pick] = [score, a];
+    }
+    if (pick) p.face = Math.atan2(pick.x - p.x, p.z - pick.z);
+    fx = Math.sin(p.face);
+    fz = -Math.cos(p.face);
+    return pick;
+  }
+  function shoot(c) {
+    const target = face(style.shot);
+    if (!target) return;
+    const boost = p.focus > 0 ? 1.35 : 1;
+    emit(m, "shot", p, target.x, target.y + (target.boss ? 2 : 1.2), target.z);
+    if (!hurt(m, p, target, Math.round(c.power * style.power * boost), c.weight * style.weight))
+      return;
+    p.focus = 0;
+    if (style.mend) return tend(target);
+    // The third bolt jumps on to a neighbour.
+    const next =
+      p.pose === "cut3" &&
+      foes.find(
+        (a) => a !== target && a.hp > 0 && distance(a, target) < 4.5 && visible(m, target, a),
+      );
+    if (!next) return;
+    emit(m, "bolt", p, next.x, 1, next.z);
+    hurt(m, p, next, Math.round(c.power * style.power * 0.6), 0.6);
+  }
+  function tend(from) {
+    const mate = m.players
+      .filter((a) => a.hp > 0 && a.hp < a.max && !a.waiting && !a.offline && distance(a, p) < 10)
+      .sort((a, b) => a.hp - b.hp)[0];
+    if (!mate) return;
+    const amount = Math.min(style.mend, mate.max - mate.hp);
+    mate.hp += amount;
+    if (mate !== p) p.healed = (p.healed ?? 0) + amount;
+    emit(m, "heal", mate, mate.x, 1.7, mate.z);
+    Object.assign(m.effects.at(-1), { amount, big: false });
+  }
+  const behind = (a) => {
+    const d = distance(p, a) || 1;
+    return ((p.x - a.x) * Math.sin(a.yaw) - (p.z - a.z) * Math.cos(a.yaw)) / d < -0.25;
+  };
   function sweep(range, power, angle, extra, weight = 1) {
     const boost = p.focus > 0 ? 1.35 : 1;
     for (const a of foes) {
@@ -1152,7 +1261,9 @@ function blade(m, p, i, press) {
         !visible(m, p, a)
       )
         continue;
-      const amount = hurt(m, p, a, Math.round(power * boost), weight);
+      const stab = style?.back && !p.cast && behind(a);
+      const blow = power * boost * (stab ? style.back : 1);
+      const amount = hurt(m, p, a, Math.round(blow), stab ? Math.max(1.5, weight) : weight);
       if (!amount) continue;
       p.focus = 0;
       if (p.pose.startsWith("skill")) infuse(m, p, a);
@@ -1161,10 +1272,11 @@ function blade(m, p, i, press) {
   }
   function swing(pose) {
     const c = cuts[pose];
-    p.attack = p.swing = p.swingMax = c.time;
+    p.attack = p.swing = p.swingMax = c.time * (style?.time ?? 1);
     p.strike = c.hit;
+    if (style) face(style.shot ?? 3.6);
     // Step up to a foe in front, never through it.
-    p.lunge = c.lunge;
+    p.lunge = style?.shot ? 0 : c.lunge;
     for (const a of foes) {
       const d = distance(p, a);
       if (d > 4.5 || (a.x - p.x) * fx + (a.z - p.z) * fz < 0.5 * d) continue;
@@ -1221,7 +1333,15 @@ function blade(m, p, i, press) {
     if (p.strike < 0.001) {
       p.strike = 0;
       const c = cuts[p.pose];
-      sweep(c.range, c.power, c.angle, null, c.weight);
+      if (style?.shot) shoot(c);
+      else
+        sweep(
+          c.range,
+          c.power * (style?.power ?? 1),
+          c.angle,
+          null,
+          c.weight * (style?.weight ?? 1),
+        );
       if (m.phase === "done") return;
     }
   }
@@ -1243,7 +1363,8 @@ function blade(m, p, i, press) {
   p["cd" + skill] = swordCooldown[skill - 1];
   p.immune = 0;
   if (m.mode === "hunt") {
-    p.cast = { skill, frame: 0, yaw: p.yaw, x: p.x, z: p.z };
+    face(9);
+    p.cast = { skill, frame: 0, yaw: p.face, x: p.x, z: p.z };
     p.attack = moves[p.kit][skill - 1].time * DT;
     dungeonCast(m, p, foes, sweep, chain);
     return;
@@ -1324,7 +1445,18 @@ function windup(b, target, rage, d, fx, fz) {
   b.marks = [];
   b.turn++;
   b.area = b.boss ? (rage ? 3.25 : 2.7) : 1.85;
-  if (b.type === 0) {
+  if (b.type === 5) {
+    // The arrow flies on through the mark, so step aside instead of back.
+    b.pose = "shoot";
+    b.windMax = 1;
+    b.area = 0.95;
+    for (let far = 1.6; far < 12; far += 1.6)
+      if (Math.abs(far - d) > 0.8) b.marks.push({ x: b.x + fx * far, z: b.z + fz * far });
+  } else if (b.type === 6) {
+    b.pose = "throw";
+    b.windMax = 1.1;
+    b.area = 1.6;
+  } else if (b.type === 0) {
     b.pose = "claw";
     b.windMax = 0.8;
   } else if (b.type === 3 || (b.type === 4 && b.turn % 2 === 1)) {
@@ -1366,6 +1498,17 @@ function windup(b, target, rage, d, fx, fz) {
   }
   b.wind = b.windMax;
 }
+/** The healer would rather mend a wounded guardian than fight. */
+function chant(m, b) {
+  if (b.type !== 6 || !m.bots.some((v) => wounded(b, v))) return false;
+  Object.assign(b, { pose: "mend", windMax: 1.9, wind: 1.9, area: 0, marks: [] });
+  b.aim = { x: b.x, z: b.z };
+  b.turn++;
+  emit(m, "wind", b);
+  return true;
+}
+const wounded = (b, v) =>
+  v !== b && v.hp > 0 && !v.rise && v.hp < v.max * 0.85 && distance(b, v) < 11;
 function monster(m, b, heroes) {
   if (b.hp <= 0 || !heroes.length) return;
   if (b.rise > 0) {
@@ -1376,7 +1519,9 @@ function monster(m, b, heroes) {
     b.rise--;
     return;
   }
-  for (const k of ["attack", "slow", "flash", "swing"]) b[k] = Math.max(0, b[k] - DT);
+  for (const k of ["attack", "slow", "flash", "swing", "immune"]) b[k] = Math.max(0, b[k] - DT);
+  if (b.boss && !b.enraged && b.hp < b.max / 2) enrage(m, b, heroes);
+  if (b.immune > 0) return;
   if (b.air > 0) {
     b.y += (b.vy - 16 * DT) * DT;
     b.vy -= 32 * DT;
@@ -1393,15 +1538,26 @@ function monster(m, b, heroes) {
     return;
   }
   b.stagger = Math.max(0, b.stagger - 3 * DT);
+  const nearest = heroes.reduce((t, v) => (distance(v, b) < distance(t, b) ? v : t));
+  // An archer looks past the front line, for whoever stands furthest within its reach.
+  const back =
+    b.type === 5 &&
+    heroes
+      .filter((v) => distance(v, b) <= 10 && visible(m, b, v))
+      .sort((t, v) => distance(v, b) - distance(t, b))[0];
   const a =
     (b.taunt?.until > m.roundTick && heroes.find((v) => v.id === b.taunt.id && v.hp > 0)) ||
-    heroes.reduce((t, v) => (distance(v, b) < distance(t, b) ? v : t));
+    back ||
+    nearest;
   if (m.map.trail.phase === "guards" && !b.awake) {
-    if (b.hp === b.max && distance(a, b) > 10) return;
+    if (b.hp === b.max && distance(nearest, b) > 10) return;
     b.awake = true;
   }
   const rage = b.boss && b.hp < b.max / 2;
-  const ranged = b.type === 1 || b.type === 3;
+  const { damage, tempo } = huntLevels[m.level ?? 1];
+  // A group shares the blows and can lift each other up, so each one lands harder.
+  const crowd = 1 + (tempo > 1 ? 0.28 : 0.12) * (m.players.filter((p) => !p.waiting).length - 1);
+  const ranged = [1, 3, 5, 6].includes(b.type);
   const reach = ranged ? 10 : b.type >= 2 ? 12 : b.radius + 2.6;
   const target = b.wind > 0 ? b.aim : a;
   const d = distance(target, b) || 0.01;
@@ -1420,8 +1576,19 @@ function monster(m, b, heroes) {
       forward = clamp((d - b.radius - 0.55) / DT, 0, rage ? 17 : 13);
     if (!b.wind) {
       b.swing = 0.42;
-      b.attack = rage ? 0.72 : 1.08;
+      b.attack = (rage ? 0.72 : 1.08) / tempo;
       b.side *= -1;
+      if (b.pose === "mend") {
+        b.attack = 3;
+        for (const v of m.bots) {
+          if (!wounded(b, v)) continue;
+          const amount = Math.min(v.max - v.hp, Math.round(v.max * (v.boss ? 0.04 : 0.3)));
+          v.hp += amount;
+          emit(m, "mend", v, v.x, v.boss ? 3.2 : 2, v.z);
+          m.effects.at(-1).amount = amount;
+        }
+        return;
+      }
       const centers = [b.aim, ...b.marks];
       for (const t of heroes)
         if (clear && centers.some((v) => distance(v, t) < b.area) && visible(m, b, t))
@@ -1429,20 +1596,30 @@ function monster(m, b, heroes) {
             m,
             b,
             t,
-            Math.round(
-              (b.boss ? 29 + Math.max(0, b.type - 2) * 4 : 14) * huntLevels[m.level ?? 1].damage,
-            ),
+            Math.round((b.boss ? 29 + Math.max(0, b.type - 2) * 4 : 14) * damage * crowd),
           );
       emit(m, "slam", b, b.aim.x, 0, b.aim.z);
     }
+  } else if (b.attack <= 0 && chant(m, b)) {
+    b.speed = 0;
   } else if (d <= reach && clear && b.attack <= 0) {
     emit(m, "wind", b);
     windup(b, a, rage, d, fx, fz);
+    // Enraged, every other blow also marks the rest of the group, or where a lone hero is heading.
+    if (rage && b.turn % 2) {
+      if (heroes.length === 1) b.marks.push({ x: a.x + a.vx * 0.7, z: a.z + a.vz * 0.7 });
+      for (const v of heroes) if (v !== a) b.marks.push({ x: v.x, z: v.z });
+    }
+    b.wind = b.windMax /= tempo;
   } else if (b.swing < 0.22) {
     const pace = (rage ? 6 : b.type === 1 ? 3.8 : b.boss ? 5.2 : 4.6) * (b.slow > 0 ? 0.35 : 1);
     if (!clear || d > reach) forward = pace;
     else {
-      forward = clamp((d - (ranged ? 6.5 : b.radius + 1.55)) * 2, -pace * 0.72, pace * 0.72);
+      forward = clamp(
+        (d - (b.type === 5 ? 8.5 : ranged ? 6.5 : b.radius + 1.55)) * 2,
+        -pace * 0.72,
+        pace * 0.72,
+      );
       strafe = b.side * pace * (ranged ? 0.66 : 0.39);
     }
   }
@@ -1485,6 +1662,23 @@ function dungeon(m, alive) {
     trail.phase = "fight";
     m.bots = [];
     encounter(m);
+  }
+  for (const p of m.players) {
+    if (p.hp > 0 || p.waiting || p.offline) continue;
+    // Standing by is enough, but not while fighting. A Support works twice as fast.
+    const helpers = alive.filter(
+      (a) => a.hp > 0 && a.swing <= 0 && a.dash <= 0 && distance(a, p) < rescue.range,
+    );
+    const pace = helpers.length ? (helpers.some((a) => a.kit === 4) ? 2 : 1) : -0.5;
+    p.rescue = clamp(p.rescue + (pace * DT) / rescue.time, 0, 1);
+    if (p.rescue < 1) continue;
+    for (const a of helpers) a.healed = (a.healed ?? 0) + Math.round(rescue.hp / helpers.length);
+    Object.assign(p, { hp: rescue.hp, immune: 2, rescue: 0, fellAt: undefined, cast: null });
+    Object.assign(p, { pose: "", killer: "", y: 0, vy: 0, vx: 0, vz: 0, shield: 0 });
+    for (const k of ["swing", "attack", "strike", "charge", "queued", "wantT", "parry", "dash"])
+      p[k] = 0;
+    for (const k of ["slow", "flash", "lunge", "trail", "focus"]) p[k] = 0;
+    emit(m, "revive", p);
   }
   for (const b of m.bots) monster(m, b, alive);
   if (m.stage === 1 && trail.phase === "fight" && m.roundTick % 30 === 0)
@@ -1597,6 +1791,7 @@ export function tick(m, inputs) {
     else blade(m, p, cmd, press);
     if (m.phase === "done") return;
     motion(p, cmd, m.map, m.gun, DT);
+    if (p.face != null && p.swing <= 0 && !p.cast) p.face = null;
     if (p.trail > 0 && m.roundTick % 6 === 0) m.zones.push({ x: p.x, z: p.z, owner: p.id, ttl: 2 });
   }
   if (m.breakTime > 0) return;

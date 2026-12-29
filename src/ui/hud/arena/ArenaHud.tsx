@@ -47,6 +47,7 @@ import {
   swords,
   weapons,
   huntLevels,
+  rescue,
   kalderaAwards,
   guardians,
   bombTimes,
@@ -133,6 +134,46 @@ function BlendCall({ m }: { m: Match }) {
     </div>
   );
 }
+/** Everyone else in the dungeon, so a Support sees who needs help. */
+function Squad({ m, id }: { m: Match; id: string }) {
+  const mates = m.players.filter((v) => v.id !== id && v.team === 0 && !v.waiting);
+  if (!mates.length) return null;
+  return (
+    <ul className="battle-squad" aria-label="Tim">
+      {mates.map((v) => (
+        <li
+          key={v.id}
+          className={v.hp <= 0 ? "down" : v.hp < 35 ? "low" : ""}
+          style={{ "--role": swords[v.kit]!.color } as CSSProperties}
+        >
+          <span>
+            <b>{v.name}</b>
+            <em>{v.offline ? "Terputus" : v.hp > 0 ? v.hp : "Tumbang"}</em>
+          </span>
+          <i>
+            <i style={{ width: (v.hp > 0 ? v.hp / v.max : (v.rescue ?? 0)) * 100 + "%" }} />
+          </i>
+        </li>
+      ))}
+    </ul>
+  );
+}
+function Rescue({ m, p }: { m: Match; p: Fighter }) {
+  const mate = m.players.find(
+    (v) =>
+      v.id !== p.id &&
+      v.hp <= 0 &&
+      !v.waiting &&
+      !v.offline &&
+      Math.hypot(v.x - p.x, v.z - p.z) < rescue.range,
+  );
+  if (!mate || p.hp <= 0) return null;
+  return (
+    <div className="battle-focus rescue" role="status">
+      Membangkitkan {mate.name} · {Math.round((mate.rescue ?? 0) * 100)}% · jangan menyerang
+    </div>
+  );
+}
 function Loadout({
   gun,
   kit,
@@ -186,11 +227,13 @@ function Loadout({
                 {hunt && <small>{sword.guide[i]}</small>}
               </span>
               <b>
-                {hunt && sword.mend?.[i] ? sword.mend[i].heal + " HP" : sword.damage[i] + " DMG"}
+                {hunt && sword.mend?.[i]
+                  ? sword.mend[i].heal + " HP"
+                  : (hunt ? sword.raid : sword.damage)[i] + " DMG"}
               </b>
             </div>
           ))}
-          {hunt && sword.perk && <p>{sword.perk}</p>}
+          {hunt && <p>{sword.style}</p>}
           {!hunt && (
             <p>
               {sword.detail} · {sword.ultimate}
@@ -217,7 +260,8 @@ function SwordGuide({ mobile, kit, hunt }: { mobile: boolean; kit: number; hunt:
           ? "Gerakkan analog dari titik sentuh di kiri layar. Geser sisi kanan untuk memutar kamera."
           : "Gerakkan analog untuk berjalan dan geser layar untuk memutar kamera."}{" "}
         Ketuk Serang untuk kombo atau tahan lalu lepas untuk tebasan kuat. Ketuk perisai untuk
-        menangkis dan gembok untuk mengikuti lawan. Tombol mahkota mengaktifkan Ultimate.
+        menangkis dan gembok untuk mengikuti lawan, lalu geser layar untuk ganti target. Tombol
+        mahkota mengaktifkan Ultimate.
       </p>
     );
   const [first, second] = swords[kit]!.skills;
@@ -231,6 +275,7 @@ function SwordGuide({ mobile, kit, hunt }: { mobile: boolean; kit: number; hunt:
           ["Klik kanan / R", "Tangkis"],
           ["Spasi", "Hindar"],
           ["F", "Kunci / lepas target"],
+          ["Tab", "Ganti target"],
           ["Q", first],
           ["E", second],
           ["Seret kanan", "Putar kamera"],
@@ -282,7 +327,8 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const resultId = room?.id + "/" + room?.game;
   const showPodium = !!mvp && scores !== resultId;
   const finale = useArena((s) => s.finale);
-  const nextBoss = done && hunt && room.winner === 0 ? guardians[room.stage] : undefined;
+  const nextBoss =
+    done && hunt && room.winner === 0 && room.stage < 5 ? guardians[room.stage] : undefined;
   useEffect(() => {
     if (!gun) useArena.setState({ huntPreview: hunt });
   }, [gun, hunt]);
@@ -693,7 +739,14 @@ function CombatHud({
       return;
     }
     const d = drag.current;
-    if (e.pointerId !== d.id || !enabled || (!gun && locked)) return;
+    if (e.pointerId !== d.id || !enabled) return;
+    if (!gun && locked) {
+      // While locked on, a swipe picks the next foe on that side.
+      if (Math.abs(e.clientX - d.x) < 44) return;
+      controls.swap = Math.sign(e.clientX - d.x);
+      d.x = e.clientX;
+      return;
+    }
     if (d.orbit && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
     d.moved = true;
     touchLook(e.clientX - d.x, e.clientY - d.y, gun);
@@ -800,6 +853,12 @@ function CombatHud({
             </div>
             {boss.down > 0 && <span>Tumbang! Serang sekarang</span>}
             {boss.rise > 0 && <span>Bangkit dari tanah</span>}
+            {boss.immune > 0 ? (
+              <span>Mengamuk! Menjauh dulu</span>
+            ) : (
+              boss.enraged &&
+              boss.down <= 0 && <span>Fase 2 · Serangannya mengejar semua orang</span>
+            )}
           </>
         ) : (
           <>
@@ -841,6 +900,7 @@ function CombatHud({
           </>
         )}
       </div>
+      {hunt && <Squad m={m} id={p.id} />}
       {m.pause > 0 ? (
         <div className="battle-notice">Menunggu koneksi · {m.pause} dtk</div>
       ) : m.breakTime > 0 ? (
@@ -876,7 +936,12 @@ function CombatHud({
       )}
       {spectating ? (
         <div className="battle-watch">
-          {p.waiting ? "Masuk pada tahap berikutnya" : "Menonton"} · {current?.name}
+          {p.waiting
+            ? "Masuk pada tahap berikutnya"
+            : hunt && fallen
+              ? "Teman bisa membangkitkanmu"
+              : "Menonton"}{" "}
+          · {current?.name}
           <Button onClick={() => useArena.setState({ watch: watch + 1 })}>
             <Eye size={16} /> Ganti
           </Button>
@@ -923,6 +988,7 @@ function CombatHud({
             </div>
           )}
           {hunt && <BlendCall m={m} />}
+          {hunt && <Rescue m={m} p={p} />}
           {!gun && p.focus > 0 && <div className="battle-focus">Serangan balik siap!</div>}
           {(!gun || !fallen) && <Vitals p={p} gun={gun} team={gun ? team(p.team) : blade.name} />}
           {!gun && boss && (

@@ -293,7 +293,7 @@ export function guardianRig(source: Object3D, species: number, still = false) {
       breathe += dt * (type === 1 ? 2.2 : 2.7);
       const air = sin(breathe);
       const sweep = p.pose === "spin";
-      const casting = p.pose === "throw";
+      const casting = p.pose === "throw" || p.pose === "shoot";
       const claw = p.pose === "claw";
       const fissure = p.pose === "fissure";
       const pounding = type === 2 && (fissure || p.pose === "slam");

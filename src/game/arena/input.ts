@@ -16,7 +16,8 @@ const empty = () => ({
   lean: 0,
   press: {} as Record<string, boolean>,
 });
-export const controls = { yaw: 0, pitch: 0, ...empty() };
+/** `target` is the locked foe. `swap` asks for the next one to that side. */
+export const controls = { yaw: 0, pitch: 0, target: "", swap: 0, ...empty() };
 // Kept local. The relay only needs the button state, not the zoom animation.
 export const gunView = { zoom: 0 };
 let me = "";
@@ -65,6 +66,12 @@ export function action(key: string, down: boolean) {
     useArena.setState((s) => ({ locked: !s.locked }));
     return;
   }
+  if (key === "next") {
+    if (!down) return;
+    if (useArena.getState().locked) controls.swap = 1;
+    else useArena.setState({ locked: true });
+    return;
+  }
   if (key === "jump" || key === "fire" || key === "run" || key === "aim" || key === "use")
     controls[key] = down;
   if (down) {
@@ -111,6 +118,7 @@ export function bindCombat(
         KeyE: "two",
         KeyX: "ultimate",
         KeyF: "lock",
+        Tab: "next",
         ShiftLeft: "run",
         KeyR: "parry",
       };

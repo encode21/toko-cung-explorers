@@ -13,7 +13,7 @@ import {
   Vector3,
   type InstancedMesh,
 } from "three";
-import { blends, swords } from "../../../relay/arena-world.mjs";
+import { blends, rescue, swords } from "../../../relay/arena-world.mjs";
 import { CONSTRAINED } from "../engine/quality";
 import { impact, isCalderaImpact, type Effect, type Fighter, type Match, type Mob } from "./store";
 import { useDungeonAudio } from "./dungeon-audio";
@@ -27,7 +27,7 @@ const FIRE = "#ff7019",
 // Healing reads green. The pale sword colour looks too much like lightning.
 const LIFE = "#5dffb0";
 const tone = (kit: number) => (kit === 4 ? LIFE : swords[kit]!.color);
-const guardianColors = [FIRE, JADE, "#ff9f26", "#46dcff", "#bc69ff"];
+const guardianColors = [FIRE, JADE, "#ff9f26", "#46dcff", "#bc69ff", "#ff7a30", "#4dffa1"];
 const budget = { ground: 80, plume: 96, sparks: CONSTRAINED ? 280 : 600, shards: 128, ice: 48 };
 type Layer = keyof typeof budget;
 type Burst = {
@@ -100,7 +100,8 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       audio.current?.cue(e, hero, mob, camera, e.actor === id);
       if (e.kind === "wind" || e.kind === "emerge" || (e.kind === "wound" && hero && hero.hp <= 0))
         continue;
-      if (!still && e.kind === "out" && mob?.boss) impact.power = Math.max(impact.power, 0.054);
+      if (!still && ((e.kind === "out" && mob?.boss) || e.kind === "roar"))
+        impact.power = Math.max(impact.power, 0.054);
       if (e.actor === id && !still && e.kind.startsWith("skill")) {
         const ultimate = e.kind === "skill3";
         impact.power = Math.max(impact.power, ultimate ? 0.046 : 0.016);
@@ -119,8 +120,8 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         // Light leaves no burn.
         if (hero.kit !== 4)
           s.scars.push({
-            x: e.x + Math.sin(hero.yaw) * ahead,
-            z: e.z - Math.cos(hero.yaw) * ahead,
+            x: e.x + Math.sin(hero.face ?? hero.yaw) * ahead,
+            z: e.z - Math.cos(hero.face ?? hero.yaw) * ahead,
             r: e.kind === "bolt" || e.kind === "rift" ? 1.5 : 3.1,
             kit: hero.kit,
             age: 0,
@@ -439,7 +440,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         if (destroyed) pillar(px, pz, size * 0.82, h * 2.3, c, (1 - u) * 0.74);
         else glow(px, h * 0.35, pz, size * 2.2, h, c, (1 - u) * 0.6, 10);
       }
-      if (!destroyed && mob.type >= 3) spires(x, z, r, t, c, 18, true);
+      if (!destroyed && mob.boss && mob.type >= 3) spires(x, z, r, t, c, 18, true);
       const count = (mob.boss ? 40 : 22) * (CONSTRAINED ? 0.5 : 1);
       for (let j = 0; j < count; j++) {
         const a = j * 2.4;
@@ -535,6 +536,11 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
           draw("ice", "#ffffff");
         }
       }
+      if (b.taunt && b.taunt.until > (m.roundTick ?? 0)) {
+        // Whoever the tanker holds wears a frost ring and a mark overhead.
+        floor(b.x, b.z, b.radius + 0.75, swords[2]!.color, still ? 0 : s.time, 0.9, 1);
+        glow(b.x, b.boss ? 5.4 : 3.5, b.z, 0.62, 0.8, swords[2]!.color, 1.3);
+      }
       if (b.boss && b.down <= 0) {
         const power = b.hp < b.max / 2 ? 1 : 0.55;
         floor(b.x, b.z, 2.3, c, s.time, power * 0.45, 3);
@@ -548,6 +554,25 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       }
       if (b.wind <= 0) continue;
       const t = 1 - Math.max(0, b.wind - s.age) / b.windMax;
+      if (b.pose === "mend") {
+        // The circle fills as the chant nears its end.
+        floor(b.x, b.z, 2.6, JADE, still ? 0 : s.time, 0.4 + 0.6 * t, 1);
+        floor(b.x, b.z, 2.6 * t, JADE, t, 0.8);
+        glow(b.x, 2.9, b.z, 1.2 + 1.7 * t, 1.2 + 1.7 * t, JADE, 0.5 + t);
+        pillar(b.x, b.z, 2.2, 4, JADE, 0.6 * t);
+        continue;
+      }
+      if (b.pose === "shoot") {
+        // The arrow leaves on the last beat and runs the whole marked lane.
+        const f = unit((t - 0.84) / 0.16);
+        const dx = Math.sin(b.yaw),
+          dz = -Math.cos(b.yaw);
+        for (let j = 0; j < (still ? 1 : 4); j++) {
+          const far = 0.9 + 10.6 * f - j * 0.7 * f;
+          const size = (0.5 + 0.9 * t) * (1 - j * 0.2);
+          glow(b.x + dx * far, 1.35, b.z + dz * far, size, size, FIRE, 1.5 - j * 0.3);
+        }
+      }
       for (const { x, z } of [b.aim, ...(b.marks ?? [])]) {
         floor(x, z, b.area, "#ffad47", still ? 0 : t, 0.95, 2);
         if (b.pose === "fissure" && !still) floor(x, z, b.area * 0.82, c, s.time, t * 0.72, 3);
@@ -590,6 +615,16 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
             true,
           );
         }
+    }
+    for (const p of m.players) {
+      if (p.hp > 0 || p.waiting || p.offline || p.team !== 0) continue;
+      // Stand in the ring to lift a fallen mate. The lights count up to the rescue.
+      const done = p.rescue ?? 0;
+      floor(p.x, p.z, rescue.range, LIFE, still ? 0 : s.time * 0.5, 0.5 + 0.5 * done, 1);
+      for (let j = 0; j < Math.round(done * 12); j++) {
+        const a = (j * TAU) / 12;
+        glow(p.x + 1.7 * Math.sin(a), 0.4, p.z - 1.7 * Math.cos(a), 0.6, 0.8, LIFE, 1.3);
+      }
     }
     // Holding still deposits several identical trail patches. Light each spot only once.
     for (let i = 0; i < m.zones.length; i++) {
@@ -651,6 +686,8 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
                 ? 0.32
                 : 0.57;
       if (kind === "out") duration = large ? 1.42 : 1.08;
+      else if (kind === "shot") duration = 0.3;
+      else if (kind === "roar" || kind === "revive") duration = 1.3;
       else if (claw) duration = 2.1;
       else if (pound) duration = 1.7;
       else if (thrown || (slam && large)) duration = 1.32;
@@ -663,7 +700,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         fade = 1 - t,
         pulse = Math.sin(t * Math.PI),
         expand = 1 - fade ** 3;
-      const yaw = hero?.yaw ?? 0;
+      const yaw = hero?.face ?? hero?.yaw ?? 0;
       const sin = Math.sin(yaw),
         cos = Math.cos(yaw);
       if (kind === "out" && mob) {
@@ -690,7 +727,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         }
         continue;
       }
-      if (slam && mob && mob.type >= 3) {
+      if (slam && mob?.boss && mob.type >= 3) {
         for (const v of [e, ...(mob.marks ?? [])]) {
           floor(v.x, v.z, mob.area, c, t, 1, mob.type === 3 ? 9 : 11);
           spires(v.x, v.z, mob.area, t, c, mob.type === 3 ? 6 : 10);
@@ -1043,6 +1080,39 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         if (drip) continue;
         floor(x, z, 1.95 * expand, LIFE, t, fade, 1);
         glow(x, 0.68 + t, z, 2.4, 3.5, "#38ffb5", fade, 1);
+      } else if (kind === "shot" && hero) {
+        const run = unit(t * 3);
+        if (kit === 1) bolt(hero.x + sin * 0.6, 1.3, hero.z - cos * 0.6, x, e.y, z, t, c);
+        else
+          for (let j = 0; j < (still ? 1 : 4); j++) {
+            const u = Math.max(0, run - j * 0.09);
+            const size = (0.95 - j * 0.17) * fade;
+            const from = [hero.x + sin * 0.6, hero.z - cos * 0.6] as const;
+            glow(from[0] + (x - from[0]) * u, 1.3, from[1] + (z - from[1]) * u, size, size, c, 1.8);
+          }
+        if (run === 1) glow(x, e.y, z, 2.2 * fade, 2.2 * fade, c, 1.3 * fade);
+      } else if (kind === "mend") {
+        floor(x, z, 1.9 * expand, JADE, t, fade, 1);
+        glow(x, 0.9 + t, z, 2.6, 3.4, JADE, fade, 1);
+      } else if (kind === "revive") {
+        floor(x, z, 3.4 * expand, LIFE, t, fade, 1);
+        pillar(x, z, 2.4, 7, LIFE, 1.2 * fade);
+      } else if (kind === "roar") {
+        floor(x, z, 7 * expand, c, t, 1.5 * fade);
+        floor(x, z, 4.6 * expand, c, t, 1.2 * fade, 2);
+        glow(x, 2.6, z, 8 * expand, 6 * expand, c, 1.2 * fade ** 2);
+        for (let j = 0; j < 10; j++) {
+          const a = (j * TAU) / 10;
+          pillar(
+            x + 5 * expand * Math.cos(a),
+            z + 5 * expand * Math.sin(a),
+            1.5,
+            4.5 * pulse,
+            c,
+            fade,
+            true,
+          );
+        }
       } else if (kind === "bolt") {
         if (from) bolt(from.x, from.y || 1.3, from.z, x, e.y, z, t, c);
         bolt(x + 1, 8, z - 0.5, x, 0.7, z, t, c);

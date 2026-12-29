@@ -277,7 +277,8 @@ export function ArenaLobby({
                 </div>
                 <p>
                   HP musuh {Math.round(huntLevels[level]!.health * 100)}% · Serangan{" "}
-                  {Math.round(huntLevels[level]!.damage * 100)}% · Poin ×{level + 1}
+                  {Math.round(huntLevels[level]!.damage * 100)}% · Kecepatan{" "}
+                  {Math.round(huntLevels[level]!.tempo * 100)}% · Poin ×{level + 1}
                 </p>
               </>
             )}

@@ -7,6 +7,8 @@ import { createArena } from "./arena.mjs";
 import { fighter, finish, retry, start, tick } from "./combat.mjs";
 import {
   DT,
+  huntLevels,
+  rescue,
   riseTicks,
   eyeHeight,
   spreadOf,
@@ -246,13 +248,13 @@ test("private invitation, public last slot, late kit selection and boss lock", (
   assert.equal(m.players[2].waiting, true);
   send(2, "kit", { kit: 4 });
   assert.equal(m.players[2].kit, 4);
-  assert.equal(m.bots[0].max, 65);
+  assert.equal(m.bots[0].max, Math.round(65 * huntLevels[1].health));
   m.intro = 0;
   enterArena(m);
   reachExit(m);
   assert.equal(m.stage, 1);
   assert.ok(m.players.every((v) => v.hp === 100 && !v.waiting));
-  assert.equal(m.bots[0].max, 174);
+  assert.equal(m.bots[0].max, Math.round(65 * 4.4 * huntLevels[1].health));
   arena.disconnect(users[2]);
   assert.equal(m.pause, 0);
   arena.step(m.players[2].offline + 1);
@@ -793,7 +795,7 @@ test("Buto spreads a volley sideways, Kaldera erupts in a line, overlapping mark
     steps(m, Math.ceil(b.windMax / DT) + 1);
     assert.deepEqual(
       m.players.map((p) => p.hp),
-      [71, 71, 71, 100],
+      [57, 57, 57, 100],
     );
     assert.deepEqual(b.marks[0], mark);
     assert.equal(m.effects.filter((e) => e.kind === "wound").length, 3);
@@ -999,7 +1001,7 @@ test("a counter hits harder once, and a full balance gauge drops the guardian fo
   Object.assign(p, { x: 0, z: 1, immune: 0, focus: 1.8 });
   tick(m, input({ fire: true }));
   steps(m, 4);
-  assert.equal(b.hp, 900 - Math.round(18 * 1.35));
+  assert.equal(b.hp, 900 - Math.round(18 * 1.1 * 1.35));
   assert.equal(p.focus, 0);
   Object.assign(b, { stagger: 99, wind: 0.5, windMax: 1, aim: { x: 0, z: 1 }, area: 2 });
   Object.assign(p, { attack: 0, comboT: 0 });
@@ -1010,7 +1012,7 @@ test("a counter hits harder once, and a full balance gauge drops the guardian fo
   Object.assign(p, { attack: 0, comboT: 0 });
   tick(m, input({ fire: true }));
   steps(m, 4);
-  assert.equal(before - b.hp, 27);
+  assert.equal(before - b.hp, Math.round(18 * 1.1 * 1.5));
   assert.equal(p.hp, 100);
   steps(m, 120);
   assert.equal(b.down, 0);
@@ -1031,7 +1033,7 @@ test("a boss sweeps around itself on its third close move, and backing away avoi
     assert.equal(b.pose, "spin");
     if (away) p.z = 7;
     steps(m, 34);
-    assert.equal(p.hp, away ? 100 : 71);
+    assert.equal(p.hp, away ? 100 : 68);
   }
 });
 
@@ -1504,7 +1506,7 @@ test("two elements blend on one guardian, use up both marks, and never blend alo
       [0],
       "one sweep over a pack blends once",
     );
-    assert.equal(near.hp, 900 - 28 - 40 - 45);
+    assert.equal(near.hp, 900 - swords[2].raid[0] - swords[0].raid[0] - 45);
     assert.ok(before - far.hp >= 45, "steam reaches the guardian beside it");
     assert.ok(near.brand[0] <= m.roundTick && near.brand[2] <= m.roundTick);
   }
@@ -1617,8 +1619,8 @@ test("every dungeon role moves in its own way and support heals instead of strik
       const mend = sword.mend?.[index];
       const burned = kit === 0 && index > 0;
       if (mend) assert.equal(b.hp, 1000, label + " never strikes");
-      else if (burned) assert.ok(1000 - b.hp >= sword.damage[index], label);
-      else assert.equal(1000 - b.hp, sword.damage[index], label);
+      else if (burned) assert.ok(1000 - b.hp >= sword.raid[index], label);
+      else assert.equal(1000 - b.hp, sword.raid[index], label);
       if (kit === 1 && index > 0) assert.ok(own.some((e) => e.kind === "bolt"));
       if (kit === 2) {
         if (index) assert.equal(ally.shield, index === 1 ? 35 : 50);
@@ -1786,12 +1788,12 @@ test("the fissure travels along the original aim, hits once and stops at a wall"
   steps(m, 9, input({}, { yaw: Math.PI }));
   assert.deepEqual(
     m.bots.map((b) => b.hp),
-    [92, 120, 120],
+    [76, 120, 120],
   );
   steps(m, 10);
   assert.deepEqual(
     m.bots.map((b) => b.hp),
-    [92, 92, 120],
+    [76, 76, 120],
   );
 });
 
@@ -1817,7 +1819,7 @@ test("Ultimate closes distance, lifts regular guards, strikes in the air, then l
   assert.equal(p.y, 0);
   assert.equal(guard.y, 0);
   assert.ok(guard.hp < hp);
-  assert.equal(guard.hp, 500 - swords[0].damage[2]);
+  assert.equal(guard.hp, 500 - swords[0].raid[2]);
   assert.equal(boss.hp, guard.hp);
 });
 
@@ -2077,4 +2079,122 @@ test("a leaver hands the body to a bot, and only finished matches count for the 
   assert.equal(book.gunner("p2").matches, 0);
   book.fought({ ...m.players[0], best: 1, badges: { double: 1 } }, false);
   assert.equal(book.gunner("p0").badges.double, 3);
+});
+
+test("each role fights differently between skills", () => {
+  const hit = (kit, z, more = {}) => {
+    const { m, p, ally, b } = roleMatch(kit, z);
+    Object.assign(b, more);
+    ally.x = 3;
+    p.hp = 100;
+    tick(m, input({ fire: true }));
+    const seen = record(m, 8);
+    return { dealt: 1000 - b.hp, stagger: b.stagger, ally, seen, p };
+  };
+  const near = swords.map((_, kit) => hit(kit, 1.6));
+  assert.ok(near.every((v) => v.dealt > 0));
+  for (const kit of [0, 2, 3]) assert.equal(hit(kit, 7).dealt, 0, "blades need contact");
+  for (const kit of [1, 4]) {
+    const far = hit(kit, 7);
+    assert.ok(far.dealt > 0 && far.seen.some((e) => e.kind === "shot"));
+  }
+  assert.ok(near[2].stagger > near[0].stagger * 1.3, "the tanker topples foes faster");
+  assert.ok(near[4].ally.hp > 45, "the support heals by hitting");
+  // A guardian looking away takes more from the assassin, and only from the assassin.
+  const back = (kit) =>
+    hit(kit, 1.6, { yaw: 0, down: 9 }).dealt / hit(kit, 1.6, { yaw: Math.PI, down: 9 }).dealt;
+  assert.ok(back(3) > 1.6 && back(0) === 1);
+});
+
+test("a swing turns to the best foe nearby, and a locked one always comes first", () => {
+  const { m, p, b } = roleMatch(0, 0);
+  const other = { ...b, id: "other", x: -1.2, z: -1.2 };
+  Object.assign(b, { x: 1.7, z: 0.1 });
+  m.bots.push(other);
+  tick(m, input({ fire: true }));
+  assert.ok(p.face < 0, "the one closer to the view");
+  steps(m, 6);
+  assert.ok(other.hp < 1000);
+  Object.assign(p, { attack: 0, swing: 0, strike: 0, x: 0, z: 0 });
+  tick(m, input({ fire: true }, { target: b.id }));
+  assert.ok(p.face > 1, "the locked one");
+  assert.equal(p.yaw, 0, "the camera is left alone");
+  steps(m, 20);
+  assert.equal(p.face, null, "it lets go after the swing");
+});
+
+test("the healer mends its friends until a skill breaks the chant", () => {
+  for (const broken of [false, true]) {
+    const { m, p, ally, b } = roleMatch(3, 2);
+    Object.assign(ally, { x: 9, z: 9 });
+    Object.assign(b, { type: 6, swing: 0, attack: 0, slow: 9 });
+    const hurt = { ...b, id: "hurt", type: 0, x: 4, z: -4, hp: 500, attack: 99 };
+    m.bots.push(hurt);
+    tick(m, new Map());
+    assert.equal(b.pose, "mend");
+    if (broken) tick(m, input({ one: true }));
+    steps(m, 24);
+    if (broken) assert.equal(b.wind, 0);
+    steps(m, 36);
+    assert.equal(hurt.hp > 500, !broken);
+    assert.ok(p.hp > 0);
+  }
+});
+
+test("the archer aims past the front line down a lane that a sidestep escapes", () => {
+  const { m, p, ally, b } = roleMatch(2, 2);
+  Object.assign(ally, { x: 0, z: 8, hp: 100, immune: 0 });
+  Object.assign(p, { x: 1.5, hp: 100, immune: 0 });
+  Object.assign(b, { type: 5, swing: 0, attack: 0 });
+  tick(m, new Map());
+  assert.equal(b.pose, "shoot");
+  assert.deepEqual(b.aim, { x: 0, z: 8 });
+  steps(m, 32);
+  assert.ok(ally.hp < 100);
+  assert.equal(p.hp, 100, "beside the lane");
+
+  // A mate out of range neither keeps it asleep nor draws it away from the one it can hit.
+  Object.assign(b, { x: 0, z: 0, swing: 0, attack: 0, wind: 0, awake: false });
+  Object.assign(ally, { x: 0, z: 11.5 });
+  Object.assign(p, { x: 0, z: 6 });
+  m.map.trail.phase = "guards";
+  tick(m, new Map());
+  assert.ok(b.awake && b.wind > 0);
+  assert.deepEqual(b.aim, { x: 0, z: 6 });
+});
+
+test("a boss roars once at half health, shrugs off blows and calls helpers", () => {
+  const { m, p, b } = roleMatch(0, 2);
+  Object.assign(b, { boss: true, type: 2, radius: 1.35, hp: 499, swing: 0 });
+  tick(m, new Map());
+  assert.ok(b.enraged && b.immune > 1 && p.z > 3, "the hero is thrown back");
+  const pack = m.bots.length;
+  assert.ok(pack > 1);
+  Object.assign(p, { x: 0, z: 2 });
+  tick(m, input({ fire: true }));
+  steps(m, 6);
+  assert.equal(b.hp, 499);
+  steps(m, 60);
+  assert.equal(b.immune, 0);
+  assert.equal(m.bots.length, pack, "only once");
+});
+
+test("standing by a fallen mate brings them back, fighting there does not, and a support is faster", () => {
+  const lift = (kit, act) => {
+    const { m, p, ally, b } = roleMatch(kit, 9);
+    Object.assign(b, { x: 0, z: -8, attack: 999, slow: 999 });
+    Object.assign(ally, { hp: 0, x: 1, z: 9 });
+    let n = 0;
+    while (ally.hp <= 0 && n < 200) {
+      if (act && p.attack <= 0) tick(m, input({ fire: true }));
+      else tick(m, new Map());
+      n++;
+    }
+    return { n, ally };
+  };
+  const slow = lift(0);
+  assert.equal(slow.ally.hp, rescue.hp);
+  assert.ok(slow.ally.immune > 0 && Math.abs(slow.n - rescue.time / DT) < 3);
+  assert.ok(lift(4).n < slow.n * 0.6);
+  assert.equal(lift(0, true).ally.hp, 0);
 });

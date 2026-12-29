@@ -511,7 +511,7 @@ try {
     }
     const boss = m.bots[0];
     Object.assign(m.players[0], { x: boss.x, z: boss.z + 2, hp: 100 });
-    Object.assign(boss, { hp: 1, attack: 3, wind: 0 });
+    Object.assign(boss, { hp: 1, attack: 3, wind: 0, enraged: true });
     tick(m, new Map([["p0", { ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0, press: { fire: true } }]]));
     for (let i = 0; i < 12 && m.phase === "play"; i++) tick(m, new Map());
     assert.equal(m.winner, 0);

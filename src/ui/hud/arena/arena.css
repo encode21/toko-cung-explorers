@@ -1598,3 +1598,58 @@
     translate: 0 12px;
   }
 }
+.battle-squad {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--game-edge-top) + 44px);
+  display: grid;
+  gap: 5px;
+  width: 132px;
+  color: white;
+  pointer-events: none;
+}
+.battle-squad li {
+  padding: 4px 8px 6px;
+  border-left: 3px solid var(--role);
+  border-radius: 4px;
+  background: var(--ink);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.battle-squad span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.battle-squad b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.battle-squad em {
+  font-style: normal;
+  font-weight: 700;
+}
+.battle-squad i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: #ffffff2e;
+}
+.battle-squad i i {
+  background: #5fe39a;
+}
+.battle-squad .low i i {
+  background: #ffb52e;
+}
+.battle-squad .down {
+  background: #5c1420e0;
+}
+.battle-focus.rescue {
+  top: 56%;
+  color: #b9ffd9;
+}
+/* On a phone the player's own bar sits in this corner. */
+.battle-look.floating ~ .battle-squad {
+  top: calc(var(--game-edge-top) + 100px);
+}

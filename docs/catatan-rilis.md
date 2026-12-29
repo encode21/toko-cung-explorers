@@ -2,6 +2,19 @@
 
 ## 30 Desember 2026
 
+### Gua Kaldera lebih menantang
+
+- Game-New: Serangan biasa tiap peran kini berbeda. Mage dan Support menyerang dari jauh, dan Assassin lebih sakit dari belakang.
+- Game-New: Dua musuh baru. Pemanah Bara mengincar barisan belakang, dan Dukun Kaldera memulihkan temannya.
+- Game-New: Bos mengamuk saat HP tinggal separuh, memanggil bantuan, dan mengejar semua pemain.
+- Game-New: Bangkitkan teman yang tumbang dengan berdiri di dekatnya tanpa menyerang.
+- Game-New: HP teman tampil di layar.
+- Game-New: Ganti target dengan Tab, atau geser layar saat target terkunci.
+- Game-Fix: Tingkat Sulit kini jauh lebih berat, terutama untuk tim tanpa Tanker dan Support.
+- Game-Fix: Serangan otomatis menghadap musuh terdekat di depanmu.
+
+Gagalkan mantra Dukun Kaldera dengan jurus atau pukulan berat.
+
 ### Peran di Gua Kaldera
 
 - Game-New: Kelima peran di dungeon kini punya jurus, gaya, dan efek yang berbeda.

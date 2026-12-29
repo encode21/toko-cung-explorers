@@ -126,6 +126,15 @@ function cavern() {
         // Both elements ring together over a low burst.
         for (const kit of blends[e.blend ?? 0]!.kits) play(kit, 0.5 * near, 0.86, pan);
         if (clips.slam) play(clips.slam, 0.55 * near, 1.3, pan);
+      } else if (hero && e.kind === "shot") {
+        play(hero.kit, 0.3 * near, 1.75, pan);
+      } else if (e.kind === "revive") {
+        play(4, 0.7 * near, 0.86, pan);
+      } else if (e.kind === "mend") {
+        play(4, 0.4 * near, 0.7, pan);
+      } else if (e.kind === "roar") {
+        play(ROAR, 0.6 * near, 0.62, pan);
+        if (clips.slam) play(clips.slam, 0.9 * near, 0.8, pan);
       } else if (e.kind === "heal") {
         play(4, 0.43 * near, 1.34, pan);
       } else if (

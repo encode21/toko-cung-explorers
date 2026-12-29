@@ -56,6 +56,10 @@ export type Fighter = Point & {
   killer: string;
   wounds: { by: string; kit: number; hits: number; heads: number; amount: number; far: number }[];
   immune: number;
+  /** Where the body points during a dungeon swing, which may differ from the camera. */
+  face?: number | null;
+  /** 0 to 1, how far a mate has come in lifting this fallen player. */
+  rescue?: number;
   /** Gun match totals. Missing before the first match of a room. */
   deaths?: number;
   assists?: number;
@@ -88,6 +92,10 @@ export type Mob = Pick<
   rise: number;
   /** Seconds left locked in ice. */
   frozen: number;
+  /** Seconds of a boss roar left, when nothing hurts it. */
+  immune: number;
+  enraged: boolean;
+  taunt?: { id: string; until: number };
   recoilYaw?: number;
   /** The round tick each element mark lasts until, in sword order. */
   brand?: number[];

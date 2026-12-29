@@ -118,10 +118,12 @@ export const loud = (p) => p.speed > 6.8 && !p.vy && !p.slide;
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const botLevels = ["Mudah", "Normal", "Sulit"];
 export const huntLevels = [
-  { name: "Mudah", health: 0.8, damage: 0.75 },
-  { name: "Normal", health: 1, damage: 1 },
-  { name: "Sulit", health: 1.4, damage: 1.3 },
+  { name: "Mudah", health: 0.8, damage: 0.75, tempo: 0.9, extra: 0 },
+  { name: "Normal", health: 1.25, damage: 1.1, tempo: 1, extra: 0 },
+  { name: "Sulit", health: 1.65, damage: 1.5, tempo: 1.25, extra: 1 },
 ];
+/** How close to stand to a fallen mate, and how long, to bring them back. */
+export const rescue = { range: 1.8, time: 3.5, hp: 40 };
 export const swordCooldown = [5, 8, 24];
 export const riseTicks = (boss) => (boss ? 75 : 48);
 export const guardians = [
@@ -130,6 +132,8 @@ export const guardians = [
   "Raksasa Kaldera",
   "Resi Embun",
   "Batara Gerhana",
+  "Pemanah Bara",
+  "Dukun Kaldera",
 ];
 export const kalderaAwards = [
   "Penjaga Gerbang",
@@ -143,7 +147,9 @@ export const swords = [
   {
     name: "Inferno",
     role: "Fighter",
+    style: "Serangan: tebasan lebar yang kuat",
     damage: [40, 18, 78],
+    raid: [84, 60, 210],
     radius: 6,
     ultimate: "Letusan api dan jalur bara",
     color: "#ff6833",
@@ -158,7 +164,9 @@ export const swords = [
   {
     name: "Thunder",
     role: "Mage",
+    style: "Serangan: petir jarak jauh, sambaran ketiga melompat ke musuh lain",
     damage: [33, 24, 72],
+    raid: [66, 54, 208],
     radius: 8,
     ultimate: "Badai petir menyambar semua lawan",
     color: "#ffcf32",
@@ -173,12 +181,13 @@ export const swords = [
   {
     name: "Frost",
     role: "Tanker",
+    style: "Serangan: berat dan cepat menjatuhkan musuh. Menerima damage 30% lebih kecil",
     damage: [28, 14, 62],
+    raid: [44, 26, 120],
     radius: 6,
     ultimate: "Duri es memperlambat lawan dan melindungi tim",
     color: "#49e8ff",
     skills: ["Frozen Strike", "Ice Shield", "Glacier Bastion"],
-    perk: "Menerima damage 30% lebih kecil",
     guide: [
       "Gelombang es yang membekukan musuh, bos hanya melambat",
       "Perisai untuk tim dan memancing musuh ke arahmu",
@@ -189,7 +198,9 @@ export const swords = [
   {
     name: "Abyss",
     role: "Assassin",
+    style: "Serangan: tusukan cepat, 70% lebih sakit dari belakang",
     damage: [26, 19, 66],
+    raid: [86, 78, 204],
     radius: 5.5,
     ultimate: "Pusaran menarik lawan dan menyerap HP",
     color: "#bb77ff",
@@ -204,7 +215,9 @@ export const swords = [
   {
     name: "Celestial",
     role: "Support",
+    style: "Serangan: cahaya jarak jauh yang memulihkan teman paling terluka",
     damage: [12, 25, 54],
+    raid: [12, 48, 54],
     radius: 7,
     ultimate: "Cahaya melukai lawan dan memulihkan tim",
     color: "#fff3ac",
@@ -215,7 +228,7 @@ export const swords = [
       "Lingkaran suci: pulih, perisai, dan pulih bertahap",
     ],
     // In the dungeon these two replace the damage of skill 1 and the Ultimate.
-    mend: [{ radius: 8, heal: 28 }, null, { radius: 7, heal: 30, shield: 25, ttl: 6 }],
+    mend: [{ radius: 8, heal: 22 }, null, { radius: 7, heal: 30, shield: 25, ttl: 6 }],
     detail: "Pulihkan HP · Dorong musuh",
   },
 ];
@@ -575,8 +588,10 @@ export function motion(p, i, map, gun, dt) {
   }
   if (!gun && p.lunge > 0) {
     const step = 7 * Math.min(dt, p.lunge);
-    dx += sn * step;
-    dz -= cs * step;
+    // The body may face a foe beside the camera.
+    const face = p.face ?? p.yaw;
+    dx += Math.sin(face) * step;
+    dz -= Math.cos(face) * step;
     p.lunge = Math.max(0, p.lunge - dt);
   }
   // Dungeon leaps use the same ballistic arc in prediction and on the relay.

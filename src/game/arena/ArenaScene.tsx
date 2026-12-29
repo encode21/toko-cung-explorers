@@ -87,6 +87,8 @@ function EffectView({
           "launch",
           "skycut",
           "plunge",
+          "shot",
+          "revive",
         ].includes(e.kind) ||
         !p);
     if (e.blade) {
@@ -315,12 +317,13 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       : [];
   const dist = (a: { x: number; z: number }) => Math.hypot(a.x - p!.x, a.z - p!.z);
   const [focus, setFocus] = useState("");
-  const target = focus
-    ? foes.find((v) => v.id === focus)
-    : foes.sort((a, b) => dist(a) - dist(b))[0];
+  // When the locked one falls, move on to the nearest.
+  const target = foes.find((v) => v.id === focus) ?? foes.sort((a, b) => dist(a) - dist(b))[0];
   const targetId = target?.id ?? "";
   useEffect(() => {
     setFocus(targetId);
+    controls.target = targetId;
+    controls.swap = 0;
     if (!m.gun && locked && !targetId) useArena.setState({ locked: false });
   }, [targetId, locked, m.gun]);
   const initial = useRef("");
@@ -368,6 +371,16 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
   useFrame(({ camera }, dt) => {
     if (!p || p.team < 0 || p.waiting) return;
     const sim = predicted.current;
+    if (self && target && controls.swap) {
+      // Step to the next foe on that side, wrapping around.
+      const turn = (v: { x: number; z: number }) => {
+        const a = Math.atan2(v.x - p.x, p.z - v.z) - Math.atan2(target.x - p.x, p.z - target.z);
+        return (((a * controls.swap) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      };
+      const next = foes.filter((v) => v !== target).sort((a, b) => turn(a) - turn(b))[0];
+      if (next) setFocus(next.id);
+      controls.swap = 0;
+    }
     if (self && target) {
       // Look down over the sword at the hands, then follow the head as it rises.
       const buried =

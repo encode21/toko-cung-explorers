@@ -275,6 +275,7 @@ export function createArena(send, book) {
         use: d.use === true,
         crouch: d.crouch === true,
         lean: Math.sign(number(d.lean, 1)),
+        target: typeof d.target === "string" ? d.target.slice(0, 40) : "",
         // The step on screen when this was sent. combat.mjs limits how far back it may lie.
         view: Number.isFinite(d.view) ? d.view : undefined,
       });

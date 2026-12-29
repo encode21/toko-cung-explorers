@@ -34,7 +34,7 @@ function Health({ p, y }: { p: Mob | Fighter; y: number }) {
   return (
     <Billboard position-y={y}>
       <Text fontSize={0.19} position-y={0.217} outlineWidth={0.023} outlineColor="#261b31">
-        {"poise" in p ? "Tk. " + (p.type + 1) + " · " : ""}
+        {"poise" in p && p.type < 5 ? "Tk. " + (p.type + 1) + " · " : ""}
         {p.name}
       </Text>
       <mesh>
@@ -91,7 +91,9 @@ function useActor(p: Fighter | Mob, position?: Vector3, dungeon = false) {
       if (state.first || g.position.distanceTo(target) > 4) g.position.copy(target);
       else g.position.lerp(target, 1 - Math.exp(-26 * dt));
     }
-    const yaw = Math.PI - (position ? controls.yaw : p.yaw);
+    // A dungeon swing turns the body to its foe while the camera stays put.
+    const face = "face" in p && p.swing > 0 ? p.face : null;
+    const yaw = Math.PI - (face ?? (position ? controls.yaw : p.yaw));
     const delta = yaw - g.rotation.y;
     if (state.first) g.rotation.y = yaw;
     else
@@ -571,15 +573,33 @@ const models = [
   "resi-embun.glb",
   "batara-gerhana.glb",
 ];
+// The archer and the healer are genderuwo with their own gear, so the big model loads once.
+const gear = ["gear-pemanah.glb", "gear-dukun.glb"];
+function Gear({ body, file }: { body: Object3D; file: string }) {
+  const { scene } = useSceneryModel("/assets/arena/" + file);
+  useEffect(() => {
+    const parts = scene.children.map((part) => part.clone());
+    for (const part of parts) body.getObjectByName(part.name)?.add(part);
+    return () => parts.forEach((part) => part.removeFromParent());
+  }, [scene, body]);
+  return null;
+}
 function GuardianModel({ p, scale, still }: { p: Mob; scale: number; still: boolean }) {
-  const { scene } = useSceneryModel("/assets/arena/" + models[p.type]);
-  const rig = useMemo(() => guardianRig(scene, p.type, still), [scene, p.type, still]);
+  const extra = gear[p.type - 5];
+  const species = extra ? 0 : p.type;
+  const { scene } = useSceneryModel("/assets/arena/" + models[species]);
+  const rig = useMemo(() => guardianRig(scene, species, still), [scene, species, still]);
   useEffect(() => () => rig.dispose(), [rig]);
   // Ice holds the last pose.
   useFrame((_, dt) => {
     if (!(p.frozen > 0 && p.hp > 0)) rig.pose(p, dt, scale);
   });
-  return <primitive object={rig.model} />;
+  return (
+    <>
+      <primitive object={rig.model} />
+      {extra && <Gear body={rig.model} file={extra} />}
+    </>
+  );
 }
 export function Guardian({ p, locked, still }: { p: Mob; locked: boolean; still: boolean }) {
   const { group: ref } = useActor(p);
@@ -629,6 +649,7 @@ export function Guardian({ p, locked, still }: { p: Mob; locked: boolean; still:
       </group>
       {p.hp > 0 &&
         p.wind > 0 &&
+        p.pose !== "mend" &&
         [p.aim, ...(p.marks ?? [])].map(({ x, z }, i) => (
           <group key={i} position={[x, 0.096, z]}>
             <mesh rotation-x={-Math.PI / 2}>
