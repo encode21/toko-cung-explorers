@@ -23,7 +23,7 @@ import { wheelSizeAt } from "../assets/cars/wheel-sizing";
 import { usePendingCar } from "../assets/cars/vehicle-warmup";
 import { useArrivalAsset } from "../engine/arrival-assets";
 import { useWheelSetupState } from "../assets/cars/use-wheel-setup";
-import { LOW_QUALITY } from "@/game/engine/quality";
+import { LOW_QUALITY, MOBILE_TABLET } from "@/game/engine/quality";
 import { vehicleParts, type VehicleKind, type VehiclePart } from "../assets/vehicles";
 import { visualDefinition } from "../vehicles/definitions";
 import { VehiclePlates } from "../assets/VehiclePlates";
@@ -128,7 +128,12 @@ export function VehicleModel({
   const type = kind ?? (van ? "van" : "car");
   const npcTraffic = !!trafficId && !vehicle && !patrol;
   const waiting = usePendingCar(vehicle, npcTraffic ? type : undefined);
-  const { setup, status } = useWheelSetupState(type, waiting ? undefined : vehicle?.tuning);
+  const inspecting = useWorkshop((s) => !!vehicle && s.service?.id === vehicle.id);
+  const { setup, status } = useWheelSetupState(
+    type,
+    waiting ? undefined : vehicle?.tuning,
+    MOBILE_TABLET && !inspecting,
+  );
   useArrivalAsset((waiting && !npcTraffic) || status === "loading");
   const d = patrol ? PATROL_WAGON : visualDefinition(type, setup?.bodyKit);
   // The car can switch between patrol and pursuit without a React render.

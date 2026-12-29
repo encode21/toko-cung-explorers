@@ -1,3 +1,4 @@
+import { MOBILE_TABLET } from "../engine/quality.ts";
 import { ENGKEL_YELLOW, isWoodenTruck } from "../vehicles/engkel.ts";
 import { isMotorcycle } from "../vehicles/motorcycles.ts";
 import { SHOWROOM_MODELS } from "../showroom/models.ts";
@@ -76,7 +77,13 @@ export function vehicleParts(
   const blueprint = carBlueprint(model);
   kind = vehicleBase(kind);
   const add = (p: Vec3, s: Vec3, c: string, extra: Partial<VehiclePart> = {}) =>
-    a.push({ p, s, color: c, shape: "coach", ...extra });
+    a.push({
+      p,
+      s,
+      color: c,
+      shape: MOBILE_TABLET ? (Math.min(...s) < 0.09 ? "box" : "bevel") : "coach",
+      ...extra,
+    });
   const beam = (
     from: Vec3,
     to: Vec3,

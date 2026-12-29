@@ -21,6 +21,20 @@ test("an iPad with a trackpad queues compact NPCs and keeps the player's car and
   assert.equal(FAST_TABLET, true);
   assert.equal(AUTO_FPS, 60);
   const { pending, deferred } = useVehicleWarmup.getState();
+  const { RIMS, BRAKE_KITS, rimPath, brakePath } = await import("../src/game/vehicles/tuning.ts");
+  const urls = [...pending, ...deferred].map((a) => a.url);
+  for (const [parts, path] of [
+    [RIMS, rimPath],
+    [BRAKE_KITS, brakePath],
+  ]) {
+    for (const { id } of parts.filter((p) => p.id !== "stock")) {
+      assert(urls.includes(path(id, "glb", true)), id);
+      assert(!urls.includes(path(id)), id);
+    }
+  }
+  assert.match(carPath("cung-raptor", true), /vehicles\/tablet\//);
+  assert.match(carPath("cung-rx7", true, 1), /tablet\/mazda-rx7-fortune-lite/);
+  assert.match(carPath("cung-raptor", false), /vehicles\/showroom\//);
   for (const model of TRAFFIC_MODELS) {
     const url = trafficCarPath(model);
     assert.match(url, /fleet\/traffic-/);

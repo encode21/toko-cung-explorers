@@ -14,7 +14,8 @@ import { sceneLighting } from "../../time/lighting";
 import { visualDefinition, type VehicleDefinition } from "../../vehicles/definitions";
 import { CabinSteering } from "./CabinSteering";
 import { clearCabinGlass } from "../../player/cabin-camera";
-import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
+import { FAST_TABLET, LOW_QUALITY, MOBILE_TABLET } from "../../engine/quality";
+import { useRenderBudget } from "../../engine/AdaptiveQuality";
 import { useGameSettings } from "@/state/game-settings";
 import { isVehicleMesh, type WheelSetup } from "./rims";
 import { useVehicleAsset } from "./vehicle-memory";
@@ -117,15 +118,16 @@ export function GlbCar({
       paintFinish,
     ],
   );
-  const lightShadows =
-    useGameSettings((s) => FAST_TABLET && s.graphics === "AUTO") && (!!animate || showroomDisplay);
+  const auto = useGameSettings((s) => s.graphics === "AUTO");
+  const reduced = useRenderBudget((s) => MOBILE_TABLET && !s.sharp);
+  const lightShadows = ((FAST_TABLET && auto) || reduced) && (!!animate || showroomDisplay);
   useLayoutEffect(() => {
     if (!lightShadows) return;
     // The city sun needs the silhouette, not a second draw of the cabin and wheel hardware.
     const skipped: Object3D[] = [];
     car.root.traverse((part) => {
       if (!part.castShadow || !isVehicleMesh(part)) return;
-      const bodyTrim = model === "cung-raptor" && part.name === "gt-body-trim";
+      const bodyTrim = part.name === "gt-body-trim";
       if (
         !showroomDisplay &&
         !bodyTrim &&
@@ -139,15 +141,15 @@ export function GlbCar({
     return () => {
       for (const part of skipped) part.castShadow = true;
     };
-  }, [car, lightShadows, model, showroomDisplay]);
+  }, [car, lightShadows, showroomDisplay]);
   useLayoutEffect(() => (cabin ? clearCabinGlass(car.root) : undefined), [car, cabin]);
   useLayoutEffect(() => {
-    if (!distant || cabin) return;
-    // Only the remote clone loses small controls and brake hardware beyond plate range.
+    // The cockpit keeps the controls. Only distant cars lose exterior brake hardware.
+    if (cabin || !(distant || (MOBILE_TABLET && animate))) return;
     const hidden: Object3D[] = [];
     car.root.traverseVisible((part) => {
       if (
-        /^gt-caliper-\d+$|^gt-wheel-\d+-(disc|rim-badge)$/.test(part.name) ||
+        (distant && /^gt-caliper-\d+$|^gt-wheel-\d+-(disc|rim-badge)$/.test(part.name)) ||
         /^r34-(instruments|steering|tach-pivot|digital)$|^nsx-(tach|speed)$/.test(part.name) ||
         /^gt-body-vs-(carrozzeria|n2o_|momo|dash_|stalk|button|gauge|indicators|radio|alpine|vent|needles|stwh|cluster)/.test(
           part.name,
@@ -160,7 +162,7 @@ export function GlbCar({
     return () => {
       for (const part of hidden) part.visible = true;
     };
-  }, [car, distant, cabin]);
+  }, [car, distant, cabin, animate]);
   const invalidate = useThree((s) => s.invalidate);
   const restY = useMemo(() => car.calipers.map((brake) => brake.position.y), [car]);
   useLayoutEffect(() => {

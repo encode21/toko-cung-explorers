@@ -6,3 +6,8 @@ export function vehicleGlbUrl(url: string) {
   const rev = __VEHICLE_GLB_REVISIONS__[url.split("?", 1)[0]!];
   return rev ? url + (url.includes("?") ? "&" : "?") + "rev=" + rev : url;
 }
+
+export function tabletGlbUrl(url: string) {
+  const file = url.slice(url.lastIndexOf("/") + 1).split("?")[0];
+  return vehicleGlbUrl(`/assets/vehicles/tablet/${file}`);
+}

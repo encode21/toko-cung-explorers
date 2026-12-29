@@ -27,8 +27,11 @@ test("caps per tier", () => {
 test("tablets keep the speaker and nearest neighbours within the detail budget", () => {
   const cap = lodCap("MEDIUM", false, true);
   assert.equal(cap, 3);
-  assert.equal(lodCap("LOW", true, true), 2);
+  assert.equal(lodCap("LOW", true, true), 1);
+  assert.equal(lodCap("HIGH", false, true, false), 1);
+  assert.equal(lodCap("HIGH", false, false, false), 10);
   const crowd = [at("a", 1), at("b", 2), at("c", 3), { ...at("speaker", 4), speaking: true }];
+  assert.deepEqual([...selectNear(P, crowd, new Set(), lodCap("LOW", false, true))], ["speaker"]);
   assert.deepEqual([...selectNear(P, crowd, new Set(), cap)], ["speaker", "a", "b"]);
 });
 

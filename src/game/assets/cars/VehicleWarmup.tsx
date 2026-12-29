@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Box2, Group, Mesh, MeshStandardMaterial, Texture, type WebGLRenderer } from "three";
@@ -11,7 +11,8 @@ import { OptionalAsset } from "../../engine/OptionalAsset";
 import { FAST_TABLET, LOW_QUALITY, MOBILE_TABLET } from "../../engine/quality";
 import { PATROL_WAGON } from "../../traffic/patrol-car";
 import { RoadBeams } from "../../traffic/VehicleLights";
-import { vehicleBodyPaint } from "../StyledBatch";
+import { vehicleParts, type VehiclePart } from "../vehicles";
+import { StyledBatch, vehicleBodyPaint } from "../StyledBatch";
 import { VehiclePlates } from "../VehiclePlates";
 import { makeBrakeKit } from "./brakes";
 import { carReflections, makeCar } from "./car";
@@ -66,7 +67,20 @@ function WarmBody({ url, ...props }: WarmProps) {
   return <Upload url={url} source={scene} {...props} />;
 }
 
-function prepare(source: Group, model: WarmVehicle["model"], bodyKit?: number, patrol?: boolean) {
+function prepare(
+  source: Group,
+  model: WarmVehicle["model"] | "jeep",
+  bodyKit?: number,
+  patrol?: boolean,
+) {
+  if (model === "jeep") {
+    // Clone visibility only. Hardtop shares the geometry and materials with the GLTF cache.
+    const root = source.clone();
+    root.traverse((o) => {
+      if (isVehicleMesh(o)) o.castShadow = o.receiveShadow = true;
+    });
+    return { root, dispose() {} };
+  }
   if (model === "rim") {
     const root = new Group();
     const rim = makeRims(source, undefined, carReflections());
@@ -174,6 +188,29 @@ function uploadTabletMaps(gl: WebGLRenderer, meshes: Mesh[], start: number, end:
   return end;
 }
 
+// The pickup uses procedural parts, so it never enters the GLB queue on its own.
+function PickupShaders() {
+  const parts = useMemo(() => vehicleParts("pickup", "#f4f1ea"), []);
+  return (
+    <StyledBatch
+      items={parts}
+      animate={(p: VehiclePart) => p.wheel !== undefined || p.door !== undefined}
+    />
+  );
+}
+
+// The rental jeep needs the mountain lighting, after the city warmup has finished.
+export function WarmJeep({ urls }: { urls: string[] }) {
+  const body = useGLTF(urls[0]!);
+  const wheel = useGLTF(urls[1]!);
+  const [index, setIndex] = useState(0);
+  const next = useCallback(() => setIndex((i) => i + 1), []);
+  const source = [body, wheel][index]?.scene;
+  return source ? (
+    <Upload key={index} model="jeep" url={urls[index]!} source={source} onDone={next} />
+  ) : null;
+}
+
 /** Draw each asset too small to see, with the shader variants used on the road. */
 function Upload({
   model,
@@ -183,7 +220,7 @@ function Upload({
   url,
   source,
   onDone,
-}: WarmProps & { source: Group }) {
+}: Omit<WarmProps, "model"> & { model: WarmVehicle["model"] | "jeep"; source: Group }) {
   const gl = useThree((s) => s.gl),
     scene = useThree((s) => s.scene),
     camera = useThree((s) => s.camera);
@@ -207,10 +244,11 @@ function Upload({
   const preparation = useRef<Generator<void, void> | null>(null);
   useEffect(() => {
     // Only the common traffic bodies need to be prepared again under Bromo's lights.
-    warmCopies.set(url, {
-      dispose: car.dispose,
-      ...(LOBBY_VEHICLES.some((a) => a.url === url) && { traffic: car.root }),
-    });
+    if (model !== "jeep")
+      warmCopies.set(url, {
+        dispose: car.dispose,
+        ...(LOBBY_VEHICLES.some((a) => a.url === url) && { traffic: car.root }),
+      });
     const programs = new Set<{ isReady(): boolean }>();
     function compile(group: Group) {
       for (const material of gl.compile(group, camera, scene)) {
@@ -244,11 +282,12 @@ function Upload({
       preparation.current?.return();
       cursor.current = -1;
     };
-  }, [car, gl, camera, scene, url, onDemand, tabletUpload]);
+  }, [car, gl, camera, scene, url, onDemand, tabletUpload, model]);
   useFrame(() => {
     const start = cursor.current;
     if (start < 0) return;
-    const background = useVehicleWarmup.getState().cached || useChannels.getState().playing;
+    const background =
+      model === "jeep" || useVehicleWarmup.getState().cached || useChannels.getState().playing;
     if (background && !start && !preparation.current?.next().done) return;
     // Hide the previous batch so the final frame never redraws the entire car.
     let end = background ? Math.min(start + batch, car.meshes.length) : car.meshes.length;
@@ -263,6 +302,7 @@ function Upload({
   });
   return (
     <primitive object={car.root} scale={1e-4} dispose={null}>
+      {MOBILE_TABLET && model === "city-car" && <PickupShaders />}
       {model === "city-car" && <RoadBeams kind={model} warmup />}
       {model === "city-car" && <VehiclePlates model={model} warmup />}
     </primitive>

@@ -2,6 +2,13 @@
 
 ## 29 Desember 2026
 
+### Mobil dan jalanan di tablet
+
+- Game-Fix: Mobil, velg dan rem kini lebih ringan ditampilkan di tablet, termasuk saat kamera menghadap Toko Cung, dealer dan pasar.
+- Game-Fix: Game menyiapkan tampilan pickup dan jip Bromo lebih awal untuk mengurangi jeda saat kendaraan pertama kali muncul.
+
+Di tablet, detail mobil pajangan, kios dan buah kembali terlihat saat kamu mendekat. Saat kualitas grafis rendah atau detail jauh dikurangi, game mengutamakan detail warga yang sedang kamu ajak bicara. Pilihan velg, rem, cat dan body kit tetap tersimpan.
+
 ### Garasi dan Toko Cung di tablet
 
 - Game-New: Di tablet, ketuk **Lihat 3D** di Garasi untuk memutar dan memperbesar kendaraan.

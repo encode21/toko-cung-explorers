@@ -67,7 +67,7 @@ export default defineConfig({
       ),
       __VEHICLE_GLB_REVISIONS__: JSON.stringify(
         vehicleRevisions(
-          ["fleet", "garage", "showroom", "motorcycles", "rims", "brakes"],
+          ["fleet", "garage", "showroom", "motorcycles", "rims", "brakes", "tablet"],
           /\.glb$/,
           glbBaseline,
         ),

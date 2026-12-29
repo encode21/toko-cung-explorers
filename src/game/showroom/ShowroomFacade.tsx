@@ -1,4 +1,5 @@
 /** @jsxImportSource @/game/jsx */
+import { StaticVehicleDetail } from "@/game/world/TabletDetail";
 import { ENGKEL_YELLOW } from "@/game/vehicles/engkel";
 import { useEffect, useMemo } from "react";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
@@ -295,12 +296,14 @@ function SportWindow() {
       </mesh>
       <OptionalAsset>
         <group position={[0, 9.35, front - 1.56]} rotation-y={-1.37} scale={0.92}>
-          <GlbCar
-            model="cung-velocity"
-            color={SHOWROOM_MODELS["cung-velocity"].color}
-            lite
-            showroomDisplay
-          />
+          <StaticVehicleDetail model="cung-velocity" color={SHOWROOM_MODELS["cung-velocity"].color}>
+            <GlbCar
+              model="cung-velocity"
+              color={SHOWROOM_MODELS["cung-velocity"].color}
+              lite
+              showroomDisplay
+            />
+          </StaticVehicleDetail>
         </group>
       </OptionalAsset>
       <RigidBody type="fixed" colliders={false}>
@@ -356,7 +359,9 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
 
           <group position={[curveCenter, 12.08, 0.4]} rotation-y={-0.5} scale={0.62}>
             <OptionalAsset>
-              <GlbCar model="truck" color={ENGKEL_YELLOW} />
+              <StaticVehicleDetail model="truck" color={ENGKEL_YELLOW}>
+                <GlbCar model="truck" color={ENGKEL_YELLOW} showroomDisplay />
+              </StaticVehicleDetail>
             </OptionalAsset>
           </group>
           <ShowroomSign theme={theme} />
@@ -387,20 +392,22 @@ export function ShowroomFacade({ venue = MOTOR_VENUE }: { venue?: ShowroomVenue 
             position={[x, 0.278, 1.37]}
             rotation-y={model === "cung-raptor" ? -0.16 : rotation}
           >
-            {isGlbCar(model) ? (
-              <OptionalAsset>
-                <group scale={model === "cung-raptor" ? 0.75 : 0.88}>
-                  <GlbCar model={model} color={color} showroomDisplay />
-                </group>
-              </OptionalAsset>
-            ) : (
-              car && <StyledBatch items={car} />
-            )}
-            {hasMotorcycleBody(model) && (
-              <OptionalAsset>
-                <MotorcycleBody model={model} color={color} />
-              </OptionalAsset>
-            )}
+            <StaticVehicleDetail model={model} color={color}>
+              {isGlbCar(model) ? (
+                <OptionalAsset>
+                  <group scale={model === "cung-raptor" ? 0.75 : 0.88}>
+                    <GlbCar model={model} color={color} showroomDisplay />
+                  </group>
+                </OptionalAsset>
+              ) : (
+                car && <StyledBatch items={car} />
+              )}
+              {hasMotorcycleBody(model) && (
+                <OptionalAsset>
+                  <MotorcycleBody model={model} color={color} />
+                </OptionalAsset>
+              )}
+            </StaticVehicleDetail>
           </group>
         </group>
       ))}

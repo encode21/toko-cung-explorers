@@ -268,7 +268,7 @@ try {
     // A fast lobby can already have the entire phone entry list cached before the scene mounts.
     let page = await open(
       device,
-      process.env.COLD ? "?worldTime=22:00" : "?warm&skipLobby&worldTime=22:00",
+      process.env.COLD ? "?worldTime=22:00" : "?warm&skipLobby&worldTime=22:00&weather=rain",
     );
     const started = Date.now();
     if (!process.env.COLD) {

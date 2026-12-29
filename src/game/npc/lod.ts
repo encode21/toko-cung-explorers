@@ -3,9 +3,9 @@ export const LOD_ENTER = 12;
 export const LOD_LEAVE = 15;
 
 export type LodTier = "LOW" | "MEDIUM" | "HIGH";
-export function lodCap(tier: LodTier, constrained = false, tablet = false) {
+export function lodCap(tier: LodTier, constrained = false, tablet = false, sharp = true) {
   const cap = tier === "LOW" ? (constrained ? 2 : 4) : tier === "MEDIUM" ? 6 : 10;
-  return tablet ? Math.min(cap, 3) : cap;
+  return tablet ? Math.min(cap, tier === "LOW" || !sharp ? 1 : 3) : cap;
 }
 
 export interface LodCandidate {

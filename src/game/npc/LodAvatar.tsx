@@ -34,7 +34,8 @@ function step(now: number) {
     g.getWorldPosition(tmp);
     return { id, x: tmp.x, z: tmp.z, speaking: id === speaker };
   });
-  const cap = lodCap(useRenderBudget.getState().tier, CONSTRAINED, MOBILE_TABLET);
+  const { tier, sharp } = useRenderBudget.getState();
+  const cap = lodCap(tier, CONSTRAINED, MOBILE_TABLET, sharp);
   near = selectNear({ x: px, z: pz }, candidates, near, cap);
 }
 
