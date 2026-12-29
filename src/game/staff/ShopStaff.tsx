@@ -4,37 +4,48 @@ import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { useAccount } from "@/auth/useSession";
 import { useWarung } from "@/game/warung/store";
+import { warungDoorFront } from "@/game/warung/storefront";
 import { Billboard, Text } from "@react-three/drei";
 import { LodAvatar } from "@/game/npc/LodAvatar";
 import { useStaff } from "./store";
 import type { StaffKind } from "./types";
 
-const LOOK: Partial<Record<StaffKind, { avatar: string; x: number }>> = {
-  guard: { avatar: "npc-store-staff", x: -1.35 },
-  courier: { avatar: "npc-courier", x: 1.35 },
+const LOOK: Partial<Record<StaffKind, { avatar: string; x: number; outside: number }>> = {
+  guard: { avatar: "npc-store-staff", x: -1.35, outside: 1.4 },
+  courier: { avatar: "npc-courier", x: 1.35, outside: 2.8 },
 };
-/** Porch of the gang shop, on the city-lot teras, or behind the interior counter. */
-const DEPTH = { porch: 4.4, lot: 3.2, counter: -2.15 } as const;
+type Where = "porch" | "lot" | "counter";
+/**
+ * Behind the interior counter, or outside to the right of the door: the porch is walled in, and the
+ * delivery admin and parcels use the left side. The full-size village shop also stacks cartons out front.
+ */
+const post = (kind: StaffKind, where: Where, front: number) =>
+  where === "counter"
+    ? { x: LOOK[kind]!.x, z: -2.15 }
+    : { x: LOOK[kind]!.outside, z: front + (where === "porch" ? 1.2 : 0.5) };
 
 function StaffActor({
   kind,
   name,
   where,
+  front,
 }: {
   kind: StaffKind;
   name: string;
-  where: keyof typeof DEPTH;
+  where: Where;
+  front: number;
 }) {
   const ref = useRef<Group>(null);
   const action = useWarung((s) => (where === "counter" && kind === "guard" ? s.guardAction : null));
   const look = LOOK[kind]!;
+  const at = post(kind, where, front);
   useFrame((_, dt) => {
     if (!ref.current) return;
-    const x = action?.kind === "confront" ? -0.85 : action ? -2.1 : look.x;
+    const x = action?.kind === "confront" ? -0.85 : action ? -2.1 : at.x;
     ref.current.position.x += (x - ref.current.position.x) * Math.min(1, dt * 6);
   });
   return (
-    <group name={`StaffMember-${kind}`} ref={ref} position={[look.x, 0, DEPTH[where]]}>
+    <group name={`StaffMember-${kind}`} ref={ref} position={[at.x, 0, at.z]}>
       <LodAvatar
         lodId={`staff:${where}:${kind}`}
         avatarId={look.avatar}
@@ -74,18 +85,21 @@ function FarewellActor({
   kind,
   text,
   where,
+  front,
   onDone,
 }: {
   id: number;
   kind: StaffKind;
   text: string;
-  where: keyof typeof DEPTH;
+  where: Where;
+  front: number;
   onDone: () => void;
 }) {
   const ref = useRef<Group>(null);
   const clock = useRef(0);
   const [walking, setWalking] = useState(false);
   const look = LOOK[kind]!;
+  const at = post(kind, where, front);
   useFrame((_, dt) => {
     if (!ref.current) return;
     clock.current += dt;
@@ -96,7 +110,7 @@ function FarewellActor({
     }
   });
   return (
-    <group name={`StaffFarewell-${id}`} ref={ref} position={[look.x, 0, DEPTH[where]]}>
+    <group name={`StaffFarewell-${id}`} ref={ref} position={[at.x, 0, at.z]}>
       <LodAvatar
         lodId={`staff-farewell:${where}:${kind}`}
         avatarId={look.avatar}
@@ -118,13 +132,15 @@ function FarewellActor({
   );
 }
 
-/** Hired warung staff, standing where the shop actually is. */
-export function ShopStaff({ where }: { where: keyof typeof DEPTH }) {
+/** Hired warung staff, standing where the shop actually is. `front` is the door plane of a fitted city lot. */
+export function ShopStaff({ where, front = warungDoorFront() }: { where: Where; front?: number }) {
   const account = useAccount((s) => s.user?.id);
-  return account ? <StaffRoster key={account} account={account} where={where} /> : null;
+  return account ? (
+    <StaffRoster key={account} account={account} where={where} front={front} />
+  ) : null;
 }
 
-function StaffRoster({ account, where }: { account: string; where: keyof typeof DEPTH }) {
+function StaffRoster({ account, where, front }: { account: string; where: Where; front: number }) {
   const staff = useStaff((s) => s.data?.staff);
   const messages = useStaff((s) => s.data?.messages);
   const [seen, setSeen] = useState(() => seenFarewell(account));
@@ -150,7 +166,13 @@ function StaffRoster({ account, where }: { account: string; where: keyof typeof 
   return (
     <group name={`ShopStaff-${where}`}>
       {hired.map((member) => (
-        <StaffActor key={member.kind} kind={member.kind} name={member.name} where={where} />
+        <StaffActor
+          key={member.kind}
+          kind={member.kind}
+          name={member.name}
+          where={where}
+          front={front}
+        />
       ))}
       {farewell && (
         <FarewellActor
@@ -159,6 +181,7 @@ function StaffRoster({ account, where }: { account: string; where: keyof typeof 
           kind={farewell.kind}
           text={farewell.text}
           where={where}
+          front={front}
           onDone={() => {
             try {
               localStorage.setItem(`${FAREWELL_KEY}:${account}`, String(farewell.id));

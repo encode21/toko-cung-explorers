@@ -36,7 +36,7 @@ export async function checkStaffFarewells(browser, url, output) {
   await page.waitForTimeout(650);
   await page.screenshot({ path: `${output}/staff-farewell-guard.png` });
   await page.waitForFunction(
-    () => window.staffScene.getObjectByName("StaffFarewell-100")?.position.z > 5,
+    () => window.staffScene.getObjectByName("StaffFarewell-100")?.position.z > 8,
     null,
     { timeout: 8000 },
   );

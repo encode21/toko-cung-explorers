@@ -46,6 +46,12 @@ Posisi terakhirmu di Bromo juga tersimpan, jadi kamu bisa memilih **Lanjut ke Br
 
 Popup izin menampilkan nama kurir, kendaraan, dan biayanya. Jika kamu mengizinkan dari depan warung, kurir itu terlihat memuat dus lalu berangkat. Admin membutuhkan minimal satu kurir; tanpa kurir, rekrut dulu atau antar sendiri.
 
+### Karyawan di depan warung
+
+- Game-Fix: Penjaga warung dan kurir kulakan kini terlihat di depan warung, di kota maupun di kampung.
+
+Keduanya berdiri di sebelah kanan pintu. Sebelumnya mereka tertutup bangunan warung.
+
 ### Antar paket sendiri
 
 - Game-Fix: Serahkan paket tidak lagi ditolak setelah mengebut dengan mobil, padahal kamu sudah di depan pintu.

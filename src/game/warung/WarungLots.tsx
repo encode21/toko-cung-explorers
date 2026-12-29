@@ -210,7 +210,7 @@ function LotFacade({ card }: { card: LotCard }) {
             <RentCollectors card={card} depth={lot.depth} />
           )}
         </group>
-        {mine && <ShopStaff where="lot" />}
+        {mine && <ShopStaff where="lot" front={warungDoorFront(fit)} />}
         {isBurning(card.damage) && (
           <BurningSite width={bodyWidth} front={board - 0.3} height={Math.min(height, 4.2)} />
         )}
