@@ -1,3 +1,4 @@
+import { gates } from "../arena/gates.ts";
 import roads from "./roads.json" with { type: "json" };
 import { detailCrater } from "./crater-relief.ts";
 import { bump, stone } from "./track.ts";
@@ -19,7 +20,7 @@ export const landmarks = [
   ["Pasir Berbisik", -3850, -5200],
   ["Lautan Pasir", -4196, -6990],
   ["Cemoro Lawang", -4069, -7740],
-  ["Gua Kaldera", -4900, -6400],
+  [gates[1].label, gates[1].position[0], gates[1].position[2]],
   ["Parkir Kawah", -4930, -6410],
   ["Pura Luhur Poten", -5281, -6465],
   ["Kawah Bromo", -5446, -5717],
@@ -82,6 +83,21 @@ export function setHeightData(data: ArrayBuffer) {
   if (data.byteLength !== 901 * 1351 * 2) throw new Error("Medan Bromo tidak lengkap.");
   heights = new Uint16Array(data.slice(0));
   detailCrater(heights);
+  // Raise a continuous shoulder on Batok, leaving the cleft and its two
+  // walkable floor cells open. Both the physics mesh and the map sample this grid.
+  const [x, y, z] = gates[1].position;
+  for (let dx = -75; dx <= 5; dx += 10) {
+    for (let dz = -75; dz <= 75; dz += 10) {
+      const k = ((z + dz + 9900) / 10) * 901 + (x + dx + 9900) / 10;
+      if (Math.abs(dz) === 5 && dx >= -15) heights[k] = y * 50;
+      else if (dx < 0) {
+        const ridge = Math.min(1, (80 - Math.abs(dz)) / 52);
+        const split = Math.abs(dz) === 5 ? Math.min(1, (-dx - 15) / 38) : 1;
+        const rise = (12 - dx * 0.32 + 2 * Math.sin(dz * 0.13)) * ridge * split;
+        heights[k] = Math.max(heights[k]!, (y + rise) * 50);
+      }
+    }
+  }
 }
 let loading: Promise<void> | undefined;
 export function loadBromo() {

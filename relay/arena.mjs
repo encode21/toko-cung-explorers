@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DT, gunModes, duelModes, clamp, outfits } from "./arena-world.mjs";
+import { DT, gunModes, duelModes, clamp, outfits, dungeonOutfits } from "./arena-world.mjs";
 import { fighter, start, finish, tick, retry } from "./combat.mjs";
 import { newBrain, think } from "./bots.mjs";
 
@@ -147,7 +147,7 @@ export function createArena(send) {
       m.mode === "hunt" ? 0 : count(0) + count(1) >= 6 ? -1 : count(0) <= count(1) ? 0 : 1;
     a.player = {
       ...fighter(a.id, a.name, team, a.kit),
-      outfit: a.group.gun ? (a.outfit ?? 0) : undefined,
+      outfit: a.group.gun || m.mode === "hunt" ? (a.outfit ?? 0) : undefined,
       waiting: m.phase === "play",
       connection: a.ws.session.connection,
       ready: a.id === m.host,
@@ -204,9 +204,11 @@ export function createArena(send) {
     }
     if (d.action === "leave") return leave(a);
     if (d.action === "outfit") {
-      if (!g.gun || (m && m.phase !== "lobby") || (d.step !== 1 && d.step !== -1)) return;
+      if (m && (m.phase !== "lobby" || (!g.gun && m.mode !== "hunt"))) return;
+      if (d.step !== 1 && d.step !== -1) return;
+      const count = g.gun ? outfits.length : dungeonOutfits.length;
       // Apply each tap in order even when the previous snapshot is still in flight.
-      a.outfit = ((a.outfit ?? 0) + d.step + outfits.length) % outfits.length;
+      a.outfit = ((a.outfit ?? 0) + d.step + count) % count;
       if (p) p.outfit = a.outfit;
       return notify(g);
     }

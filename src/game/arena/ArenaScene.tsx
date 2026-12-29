@@ -28,6 +28,7 @@ import { Battleground } from "./Battleground";
 import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
 import { reloadPose } from "./gun-motion";
+import { DungeonPreview } from "./DungeonOutfit";
 import { GunPreview, FieldHands } from "./Gunner";
 import { sound, warmBlade } from "./sounds";
 import { DungeonEffects } from "./DungeonEffects";
@@ -594,7 +595,9 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
     if (!gun) void warmBlade().catch(() => undefined);
   }, [gun]);
   const room = useArena((s) => s.data?.room);
+  const huntPreview = useArena((s) => s.huntPreview);
   const m = room?.phase === "play" ? room : null;
+  const fitting = !gun && huntPreview && !m && room?.phase !== "done";
   const { clip, fallen, end } = useReplay(m, id);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   useLayoutEffect(() => {
@@ -613,8 +616,9 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
     if (m) return;
     const a = Math.sin(clock.elapsedTime * 0.095) * 0.37 + 0.32;
     const r = gun ? 17 : 10;
-    if (gun && camera.fov !== 37) {
-      camera.fov = 37;
+    const lobbyFov = gun ? 37 : fitting ? 35 : 51;
+    if (camera.fov !== lobbyFov) {
+      camera.fov = lobbyFov;
       camera.updateProjectionMatrix();
     }
     camera.position.set(Math.sin(a) * r, gun ? 11 : 3.2, Math.cos(a) * r);
@@ -626,8 +630,14 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
         gun={gun}
         size={m?.size ?? 2}
         stage={m?.stage ?? 0}
-        dungeon={m?.mode === "hunt"}
+        dungeon={fitting || m?.mode === "hunt"}
       />
+      {fitting && <directionalLight intensity={2.6} position={[4, 6, 9]} />}
+      {fitting && (
+        <Suspense fallback={null}>
+          <DungeonPreview id={id} />
+        </Suspense>
+      )}
       {gun && !m && room?.phase !== "done" && (
         <Suspense fallback={null}>
           <GunPreview id={id} />

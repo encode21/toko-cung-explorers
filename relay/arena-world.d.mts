@@ -11,6 +11,7 @@ export const weapons: {
   head: number;
   kick: number;
 }[];
+export const dungeonOutfits: string[];
 export const outfits: string[];
 export function eyeHeight(p: { crouch: number }): number;
 export function spreadOf(

@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, type RootState } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Group, Vector3, MathUtils, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
-import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
+import { DungeonOutfit } from "./DungeonOutfit";
 import { Gunner } from "./Gunner";
 import { useSceneryModel } from "../engine/model-memory";
 import { guardianRig } from "./guardian-rig";
@@ -329,7 +329,12 @@ export function Hero({
           </Suspense>
         ) : (
           <>
-            <BaseAvatarV2 playerAvatar avatar={avatar} speed={speed} sportPose={pose} />
+            <DungeonOutfit
+              avatar={avatar}
+              outfit={dungeon ? p.outfit : undefined}
+              speed={speed}
+              sportPose={pose}
+            />
             <group ref={weapon}>
               <Sword kit={p.kit} />
             </group>

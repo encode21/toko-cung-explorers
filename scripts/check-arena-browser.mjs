@@ -149,12 +149,17 @@ try {
       return start.apply(this, args);
     };
   });
+  await phone.getByText("Kesatria Surya", { exact: true }).waitFor();
   await shot(phone, "lobby");
+  await click(phone, "Kostum berikutnya");
+  await phone.getByText("Penyihir Bulan", { exact: true }).waitFor();
   await click(phone, "Thunder");
+  await shot(phone, "witch");
   await click(phone, "Buat ruang");
   await click(phone, "Mulai");
   await phone.waitForSelector(".battle-pad .is-fire");
   await phone.waitForFunction(() => window.metrics.triangles > 4000);
+  assert.equal(await phone.evaluate(() => window.arena.getState().data.room.players[0].outfit), 1);
   await shot(phone, "sword");
   await checkPad(phone);
   await phone.locator(".is-lock").tap();
@@ -178,6 +183,7 @@ try {
   await phone.waitForFunction(() => window.dungeonAudio.loops === 0);
   const friend = await open("p3", "sword");
   await click(phone, "Best of 3");
+  assert.equal(await phone.locator(".battle-outfit").count(), 0);
   await click(phone, "Buat ruang");
   await friend.getByText(/Pemain p0 · Best of 3/).click();
   await click(friend, "Siap");

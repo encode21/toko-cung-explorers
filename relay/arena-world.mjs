@@ -63,6 +63,7 @@ export const weapons = [
     kick: 0.012,
   },
 ];
+export const dungeonOutfits = ["Kesatria Surya", "Penyihir Bulan", "Kostum sendiri"];
 export const outfits = [
   "Garuda Elite",
   "Shadow Recon",

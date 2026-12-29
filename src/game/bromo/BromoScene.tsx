@@ -557,9 +557,13 @@ export default function BromoScene() {
         yaw={2.18}
         label={"Khusus jip & Fulus Reptil\nMobil lain parkir di pos"}
       />
-      {signed.map(([label, x, z]) => (
-        <Sign key={label} x={signX(x, z)} z={z} label={label} />
-      ))}
+      {signed.map(([label, x, z]) =>
+        label === "Gua Kaldera" ? (
+          <Sign key={label} x={x + 9} z={z + 20} yaw={Math.PI / 2} label={label} />
+        ) : (
+          <Sign key={label} x={signX(x, z)} z={z} label={label} />
+        ),
+      )}
       {approachingPakis && <BromoProps />}
       {crater && <CraterTrail />}
       <Plume />

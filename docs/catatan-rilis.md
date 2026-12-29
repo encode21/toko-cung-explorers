@@ -2,6 +2,13 @@
 
 ## 29 Desember 2026
 
+### Kostum dan pintu Gua Kaldera
+
+- Game-New: Pilih kostum gratis Kesatria Surya atau Penyihir Bulan sambil mencoba pedang di lobi Dungeon.
+- Game-Fix: Pintu Gua Kaldera kini berada di celah tebing di kaki Gunung Batok.
+
+Dari Pura Luhur Poten, berjalanlah ke barat laut dan ikuti jalan tanah di antara rerumputan. Lingkaran masuk muncul saat kamu mendekati gua. Di lobi Dungeon, ketuk panah di bawah karakter untuk berganti kostum atau kembali ke Kostum sendiri. Kostum hanya mengubah penampilan selama bermain Dungeon. Semua elemen pedang tetap bisa dipakai.
+
 ### Gun di Markas Cawang
 
 - Game-New: Pilih salah satu dari lima kostum gratis di lobi dan lihat karaktermu memegang senjata dengan dua tangan.

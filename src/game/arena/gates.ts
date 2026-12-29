@@ -9,10 +9,11 @@ export const gates = [
     position: [298, 0, -46] as [number, number, number],
   },
   {
+    // Eastern foot of Batok. Keep the return elevation in sync with WorldVenues::ARENAS.
     key: "sword",
     label: "Gua Kaldera",
-    yaw: Math.PI,
-    position: [-4900, 635, -6400] as [number, number, number],
+    yaw: Math.PI / 2,
+    position: [-5465, 647, -6575] as [number, number, number],
   },
 ] as const;
 export type Gate = (typeof gates)[number];

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PerspectiveCamera, Vector3 } from "three";
+import { DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import {
   racketCamera,
   SITES,
@@ -139,6 +139,11 @@ test("venue walks go beyond the ring towards the door and remain in admission ra
     assert.equal(y, gy);
     assert.ok(atGate(site, [x, y + 0.83, z]), site.key);
     assert.ok(Math.hypot(x - gx, z - gz) > ENTRY_RING_RADIUS + 0.18, site.key);
+    if (site.key === "sword") {
+      assert.ok(x < gx);
+      assert.equal(z, gz);
+      continue;
+    }
     if (!site.marker) {
       assert.equal(x, gx);
       assert.equal(Math.sign(z - gz), site.key === "gun" ? -1 : 1);
@@ -152,7 +157,7 @@ test("venue walks go beyond the ring towards the door and remain in admission ra
 });
 
 test("arena exits land on their own unlocked gate, including Bromo elevation", () => {
-  const exits = { gun: [298, 0.83, -46], sword: [-4900, 635.83, -6400] };
+  const exits = { gun: [298, 0.83, -46], sword: [-5465, 647.83, -6575] };
   for (const gate of gates) {
     const p = returnPoint(gate);
     assert.equal(arenaGate(gate.key), gate);
@@ -163,4 +168,47 @@ test("arena exits land on their own unlocked gate, including Bromo elevation", (
     assert.ok(!siteAt(p[0], p[2]));
   }
   assert.equal(arenaGate("gbk"), undefined);
+});
+
+test("Gua Kaldera opens onto level ground at the eastern foot of Batok", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { setHeightData, elevation, landmarks, hazardousGround, solids } =
+    await import("../src/game/bromo/model.ts");
+  setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
+  const {
+    label,
+    position: [x, y, z],
+  } = gates[1];
+  assert.deepEqual(
+    landmarks.find(([name]) => name === label),
+    [label, x, z],
+  );
+  for (const dx of [-4, 0, 4]) {
+    for (const dz of [-2, 0, 2]) assert.equal(elevation(x + dx, z + dz), y);
+  }
+  for (let i = 0; i <= 40; i++) {
+    assert.ok(!hazardousGround(x + i, z, true));
+    assert.ok(!solids.some(([a, b, w, d]) => Math.abs(x + i - a) < w && Math.abs(z - b) < d));
+  }
+  for (const side of [-1, 1]) {
+    assert.ok(elevation(x - 15, z + side * 15) > elevation(x - 15, z) + 14);
+  }
+  assert.ok(elevation(x - 40, z) > y + 12);
+  assert.ok(elevation(x + 40, z) < y);
+});
+
+test("the passage is open across the entry ring with a rock ceiling overhead", async () => {
+  const { calderaMouth } = await import("../src/game/arena/caldera-mouth.ts");
+  const { readFileSync } = await import("node:fs");
+  const { setHeightData } = await import("../src/game/bromo/model.ts");
+  setHeightData(readFileSync(new URL("../public/assets/bromo/height.bin", import.meta.url)).buffer);
+  const wall = new Mesh(calderaMouth(), new MeshBasicMaterial({ side: DoubleSide }));
+  for (const x of [-2, 0, 2]) {
+    for (const h of [0.15, 1, 1.8]) {
+      const walk = new Raycaster(new Vector3(x, h, 20), new Vector3(0, 0, -1));
+      assert.ok(walk.intersectObject(wall)[0].distance > 24);
+    }
+    const up = new Raycaster(new Vector3(x, 0, 0), new Vector3(0, 1, 0));
+    assert.ok(up.intersectObject(wall)[0].distance > 4);
+  }
 });

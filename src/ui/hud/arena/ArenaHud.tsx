@@ -41,6 +41,7 @@ import {
   weapons,
   gunModes,
   outfits,
+  dungeonOutfits,
   botLevels,
   bombTimes,
   usable,
@@ -177,6 +178,11 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const leave = () => send("leave");
   const play = room?.phase === "play";
   const done = room?.phase === "done";
+  const fitting = !done && (gun || (room?.mode ?? mode) === "hunt");
+  const costumes = gun ? outfits : dungeonOutfits;
+  useEffect(() => {
+    if (!gun) useArena.setState({ huntPreview: fitting });
+  }, [gun, fitting]);
   const header = done
     ? room.mode === "hunt"
       ? room.winner === 0
@@ -219,7 +225,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
         </div>
       )}
       {!play && (
-        <div className={"battle-backdrop battle-lobby" + (gun && !done ? " fitting" : "")}>
+        <div className={"battle-backdrop battle-lobby" + (fitting ? " fitting" : "")}>
           <section className="game-panel battle-panel" data-ui-panel>
             <header>
               {gun ? <Crosshair /> : <Swords />}
@@ -433,16 +439,16 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
               </footer>
             )}
           </section>
-          {gun && !done && (
+          {fitting && (
             <div className="battle-outfit">
               <Button aria-label="Kostum sebelumnya" onClick={() => cycle(-1)}>
                 <ChevronLeft />
               </Button>
               <div aria-live="polite">
                 <small>
-                  Kostum {outfit + 1}/{outfits.length} · Gratis
+                  Kostum {outfit + 1}/{costumes.length} · Gratis
                 </small>
-                <strong>{outfits[outfit]}</strong>
+                <strong>{costumes[outfit]}</strong>
               </div>
               <Button aria-label="Kostum berikutnya" onClick={() => cycle(1)}>
                 <ChevronRight />

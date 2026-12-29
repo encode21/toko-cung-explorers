@@ -1278,3 +1278,30 @@ test("two elements blend on one guardian, use up both marks, and never blend alo
   tick(duel, input({ one: true }));
   assert.ok(q.hp < 1000 && !q.brand);
 });
+
+test("Dungeon outfits follow each hunter independently of their blade and never enter duels", () => {
+  const { send, join, room, users, connect, arena } = setup("sword", 2);
+  send(0, "outfit", { step: 1 });
+  send(0, "kit", { kit: 3 });
+  send(0, "create", { mode: "hunt", access: "public" });
+  send(1, "outfit", { step: -1 });
+  join(1);
+  const [mage, explorer] = room().players;
+  assert.equal(mage.outfit, 1);
+  assert.equal(mage.kit, 3);
+  assert.equal(explorer.outfit, 2);
+  send(0, "outfit", { step: -1 });
+  for (const step of [0, 2, 1.25, "1", null]) send(0, "outfit", { step });
+  assert.equal(users[1].data.room.players[0].outfit, 0);
+  send(0, "start");
+  assert.equal(room().phase, "play");
+  send(0, "outfit", { step: 1 });
+  assert.equal(mage.outfit, 0);
+  arena.disconnect(users[1]);
+  assert.equal(connect(1, "back").data.room.players[1].outfit, 2);
+  send(0, "leave");
+  send(0, "create", { mode: "best" });
+  send(0, "outfit", { step: 1 });
+  assert.equal(room().players[0].outfit, undefined);
+  assert.equal(users[0].data.outfit, 0);
+});

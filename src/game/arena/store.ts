@@ -165,8 +165,9 @@ export const useArena = create<{
   watch: number;
   locked: boolean;
   menu: boolean;
+  huntPreview: boolean;
   replay: boolean;
-}>(() => ({ data: null, watch: 0, locked: false, menu: false, replay: false }));
+}>(() => ({ data: null, huntPreview: true, watch: 0, locked: false, menu: false, replay: false }));
 export const arenaMessage = (data: Snapshot | null) =>
   useArena.setState({
     data,
