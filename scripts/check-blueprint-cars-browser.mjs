@@ -42,7 +42,51 @@ const browser = await chromium.launch({
 const errors = [],
   images = [],
   doors = [];
-try {
+
+async function checkTraffic(memory) {
+  const page = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await page.addInitScript((value) => {
+    Object.defineProperty(navigator, "deviceMemory", { value });
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 8 });
+  }, memory);
+  page.on("pageerror", (error) => errors.push(error.message));
+  const loaded = new Set();
+  page.on("response", (r) => {
+    if (r.ok()) loaded.add(new URL(r.url()).pathname);
+  });
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => window.carsQA?.model && window.carsQA?.renderer);
+  await page.evaluate(() => (window.carsQA.renderer.shadowMap.enabled = false));
+  const results = {};
+  for (const npc of [true, false]) {
+    for (const model of ["sedan", "family-mpv", "baja-ev", "sport", "cung-rx7", "cung-supra"]) {
+      await page.evaluate(([kind, traffic]) => window.carsQA.model(kind, traffic), [model, npc]);
+      await page.waitForFunction(
+        (kind) => window.carsQA.current === kind && window.carsQA.ready(),
+        model,
+      );
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      const name = model + (npc ? "-npc" : "-player");
+      const triangles = await page.evaluate(() => window.carsQA.renderer.info.render.triangles);
+      assert(triangles > 20000, name + " must render the GLB");
+      if (npc) {
+        assert.equal(loaded.has(`/assets/vehicles/fleet/traffic-${model}.glb`), memory === 4);
+      }
+      results[name] = triangles;
+      await page.screenshot({ path: `${output}/${memory}gb-${name}.png` });
+    }
+  }
+  await page.close();
+  return results;
+}
+
+async function checkBlueprints() {
   const page = await browser.newPage({ viewport: { width: 800, height: 520 } });
   page.on("pageerror", (e) => errors.push(e.message));
   const loaded = new Set();
@@ -130,6 +174,20 @@ try {
       " actual vehicle renders and door animations; preview saved to " +
       output,
   );
+}
+
+try {
+  if (process.env.QA_4GB === "1") {
+    const standard = await checkTraffic(8);
+    const constrained = await checkTraffic(4);
+    assert.deepEqual(errors, []);
+    for (const [name, triangles] of Object.entries(standard)) {
+      if (name.endsWith("-npc")) assert(constrained[name] < triangles * 0.6, name);
+      else assert.equal(constrained[name], triangles, name);
+    }
+    await writeFile(output + "/traffic.json", JSON.stringify({ standard, constrained }, null, 2));
+    console.log("PASS: lighter NPCs and unchanged player geometry", output);
+  } else await checkBlueprints();
 } finally {
   await browser.close();
   await server.close();

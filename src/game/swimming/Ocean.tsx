@@ -1,5 +1,5 @@
 /** @jsxImportSource @/game/jsx */
-import { useGLTF } from "@react-three/drei";
+import { useSceneryModel } from "../engine/model-memory";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { AnimationMixer, type Mesh, type MeshStandardMaterial, type DataTexture } from "three";
@@ -25,7 +25,7 @@ export function Ocean({
   lagoon?: boolean;
   depthMap?: DataTexture;
 }) {
-  const { scene, animations } = useGLTF("/assets/world/plane_water_low.glb");
+  const { scene, animations } = useSceneryModel("/assets/world/plane_water_low.glb");
   const horizon = lagoon
     ? 650
     : depthMap

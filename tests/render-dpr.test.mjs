@@ -68,6 +68,7 @@ test("fast touch tablets can target 60 with compact assets while phones stay at 
   navigator.deviceMemory = 4;
   const weak = await import("../src/game/engine/quality.ts?weak");
   assert.equal(weak.AUTO_FPS, 30);
+  assert.equal(weak.CONSTRAINED, true);
   assert.equal(weak.FAST_TABLET, false);
   assert.deepEqual(weak.renderDpr("LOW"), [0, 1]);
   assert.deepEqual(weak.renderDpr("LOW", false), [0, 0.85]);
@@ -77,11 +78,13 @@ test("fast touch tablets can target 60 with compact assets while phones stay at 
   window.innerHeight = 390;
   const phone = await import("../src/game/engine/quality.ts?phone");
   assert.equal(phone.AUTO_FPS, 30);
+  assert.equal(phone.CONSTRAINED, false);
   assert.equal(phone.FAST_TABLET, false);
   assert.equal(phone.targetFps(45), 45);
   assert.deepEqual(phone.renderDpr("LOW", false), [0, 1]);
   navigator.hardwareConcurrency = 4;
   const limited = await import("../src/game/engine/quality.ts?limited");
+  assert.equal(limited.CONSTRAINED, true);
   assert.deepEqual(limited.renderDpr("LOW"), [0, 1]);
   assert.deepEqual(limited.renderDpr("LOW", false), [0, 0.85]);
   assert.deepEqual(limited.renderDpr("HIGH"), [0, 1.5]);

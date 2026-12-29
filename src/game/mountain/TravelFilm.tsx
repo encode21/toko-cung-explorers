@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { useEffect, useMemo, useRef } from "react";
-import { useGLTF } from "@react-three/drei";
+import { useSceneryModel } from "../engine/model-memory";
 import { createPortal, useFrame } from "@react-three/fiber";
 import {
   BackSide,
@@ -260,8 +260,9 @@ function Shot({ trip, model }: { trip: MountainFlight; model?: Group }) {
 }
 
 function ModelShot({ trip }: { trip: MountainFlight }) {
-  const { scene } = useGLTF(
+  const { scene } = useSceneryModel(
     trip.mode === "yacht" ? "/assets/world/yacht.glb" : "/assets/world/ec135.glb",
+    trip.mode === "yacht",
   );
   return <Shot trip={trip} model={scene} />;
 }

@@ -26,29 +26,26 @@ const frustum = new THREE.Frustum();
  * Keeps one instanced mesh (one draw call) but draws only the cells near or inside the view.
  * Create it once every instance of `cells`, in order, has been written to the mesh.
  */
-export function batchCuller(
-  mesh: THREE.InstancedMesh,
-  cells: readonly (readonly Placed[])[],
-  geometryRadius: number,
-) {
+export function batchCuller(mesh: THREE.InstancedMesh, cells: readonly (readonly Placed[])[]) {
   const buffers = [mesh.instanceMatrix];
   // Three only allocates colours after setColorAt. A departing street can have zero trees.
   if (mesh.instanceColor) buffers.push(mesh.instanceColor);
   const frames = mesh.geometry.getAttribute("instanceFrame");
   if (frames instanceof THREE.InstancedBufferAttribute) buffers.push(frames);
   const sources = buffers.map((buffer) => buffer.array.slice());
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  const part = new THREE.Box3();
+  const transform = new THREE.Matrix4();
   let first = 0;
   const runs = cells.map((items) => {
     const box = new THREE.Box3();
-    const reach = new THREE.Vector3();
-    for (const { p, s } of items) {
-      const center = new THREE.Vector3(...p);
-      reach.setScalar(Math.hypot(...s) * geometryRadius);
-      box.expandByPoint(center.clone().add(reach)).expandByPoint(center.sub(reach));
+    // A long kerb should not keep a whole block visible on either side of the street.
+    for (let i = 0; i < items.length; i++) {
+      mesh.getMatrixAt(first + i, transform);
+      box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(transform));
     }
-    const sphere = box.getBoundingSphere(new THREE.Sphere());
-    sphere.radius += MARGIN;
-    const run = { first, count: items.length, sphere, drawn: true };
+    box.expandByScalar(MARGIN);
+    const run = { first, count: items.length, box, drawn: true };
     first += items.length;
     return run;
   });
@@ -56,16 +53,21 @@ export function batchCuller(
   mesh.computeBoundingSphere();
   for (const buffer of buffers) buffer.setUsage(THREE.DynamicDrawUsage);
 
-  return (camera: THREE.Camera) => {
-    const keep = mesh.castShadow ? CASTER_KEEP : 0;
+  const previous = new THREE.Matrix4();
+  let lastKeep: number | undefined;
+  return (camera: THREE.Camera, shadows = true) => {
+    const keep = mesh.castShadow && shadows ? CASTER_KEEP : 0;
     camera.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(
-      viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    );
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (lastKeep === keep && previous.equals(viewProjection)) return;
+    lastKeep = keep;
+    previous.copy(viewProjection);
+    frustum.setFromProjectionMatrix(viewProjection);
     let changed = false;
     for (const run of runs) {
       const drawn =
-        run.sphere.distanceToPoint(camera.position) < keep || frustum.intersectsSphere(run.sphere);
+        frustum.intersectsBox(run.box) ||
+        (keep > 0 && run.box.distanceToPoint(camera.position) < keep);
       if (drawn !== run.drawn) changed = true;
       run.drawn = drawn;
     }

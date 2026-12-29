@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality.ts";
+import { CONSTRAINED, FAST_TABLET, LOW_QUALITY } from "../../engine/quality.ts";
 import { patrolAsset } from "../../traffic/patrol-car.ts";
 import { RIDE_MODELS } from "../../vehicles/definitions.ts";
 import type { RideVehicle } from "../../vehicles/model.ts";
@@ -13,12 +13,21 @@ import {
   hasFullKit,
   rimPath,
 } from "../../vehicles/tuning.ts";
-import { CAR_ASSETS, ENGKEL_BAK, carPath, isGlbCar, type GlbCarModel } from "./car.ts";
+import {
+  CAR_ASSETS,
+  ENGKEL_BAK,
+  TRAFFIC_MODELS,
+  carPath,
+  isGlbCar,
+  trafficCarPath,
+  type GlbCarModel,
+} from "./car.ts";
 
 export type WarmVehicle = {
   model: GlbCarModel | "bike" | "rim" | "brake";
   url: string;
   patrol?: boolean;
+  npcTraffic?: boolean;
   bodyKit?: number;
 };
 
@@ -26,7 +35,7 @@ export type WarmVehicle = {
 export const LOBBY_VEHICLES: readonly WarmVehicle[] = [
   ...(["city-car", "family-mpv", "baja-ev", "angkot", "truck"] as const).map((model) => ({
     model,
-    url: carPath(model, true),
+    url: trafficCarPath(model),
   })),
   { model: "truck", url: ENGKEL_BAK },
 ];
@@ -35,6 +44,12 @@ export function vehicleAssets(lite: boolean): WarmVehicle[] {
   // Player rides can share traffic files or require a separate full-detail body.
   const assets = new Map(LOBBY_VEHICLES.map((asset) => [asset.url, asset]));
   const add = (asset: WarmVehicle) => assets.set(asset.url, asset);
+  if (CONSTRAINED) {
+    for (const model of TRAFFIC_MODELS) {
+      const url = trafficCarPath(model);
+      if (!assets.has(url)) add({ model, url, npcTraffic: true });
+    }
+  }
   for (const model of Object.keys(CAR_ASSETS).filter(isGlbCar))
     add({ model, url: carPath(model, lite) });
   add({ model: "sedan", url: patrolAsset(lite), patrol: true });
@@ -123,38 +138,53 @@ export function finishWarm(asset: WarmVehicle, stalled = false) {
   });
 }
 
-/** Keep the current upload, then prepare the summoned body and its fitted wheels first. */
-export function usePendingCar(vehicle?: RideVehicle) {
+/** Traffic joins the back of the queue. Summoned cars keep priority after the current upload. */
+export function queueVehicleAssets(urls: string[], traffic: boolean) {
+  const { pending, deferred } = useVehicleWarmup.getState();
+  const requested = deferred.filter((a) => urls.includes(a.url));
+  if (traffic && !requested.length) return;
+  const rest = pending.slice(1);
+  useVehicleWarmup.setState({
+    deferred: deferred.filter((a) => !urls.includes(a.url)),
+    pending: traffic
+      ? [...pending, ...requested]
+      : [
+          ...pending.slice(0, 1),
+          ...requested,
+          ...rest.filter((a) => urls.includes(a.url)),
+          ...rest.filter((a) => !urls.includes(a.url)),
+        ],
+  });
+}
+
+export function usePendingCar(vehicle?: RideVehicle, trafficModel?: string) {
   const model = vehicle?.model;
   const stock = vehicle?.stockColor ?? vehicle?.color;
   const { rim, brakeKit, bodyKit } = vehicle?.tuning ?? {};
   const urls = useMemo(() => {
+    if (
+      !model &&
+      CONSTRAINED &&
+      trafficModel &&
+      isGlbCar(trafficModel) &&
+      TRAFFIC_MODELS.includes(trafficModel)
+    )
+      return [trafficCarPath(trafficModel)];
     if (!model || !isGlbCar(model) || model === "angkot") return [];
     const body = carPath(model, LOW_QUALITY, bodyKit, stock);
     const paths = [body];
     if (rim && rim !== "stock") paths.push(rimPath(rim));
     if (brakeKit && brakeKit !== "stock") paths.push(brakePath(brakeKit));
     return paths;
-  }, [model, stock, rim, brakeKit, bodyKit]);
+  }, [model, stock, rim, brakeKit, bodyKit, trafficModel]);
   const waiting = useVehicleWarmup(
     (s) =>
-      s.cached === true &&
+      (s.cached === true || (!model && s.scene)) &&
       urls.length > 0 &&
-      [...s.pending, ...s.deferred].some((a) => urls.includes(a.url)),
+      (s.pending.some((a) => urls.includes(a.url)) || s.deferred.some((a) => urls.includes(a.url))),
   );
   useEffect(() => {
-    if (!waiting) return;
-    const { pending, deferred } = useVehicleWarmup.getState();
-    const rest = pending.slice(1);
-    useVehicleWarmup.setState({
-      deferred: deferred.filter((a) => !urls.includes(a.url)),
-      pending: [
-        ...pending.slice(0, 1),
-        ...deferred.filter((a) => urls.includes(a.url)),
-        ...rest.filter((a) => urls.includes(a.url)),
-        ...rest.filter((a) => !urls.includes(a.url)),
-      ],
-    });
-  }, [waiting, urls]);
+    if (waiting) queueVehicleAssets(urls, !model);
+  }, [waiting, urls, model]);
   return waiting;
 }

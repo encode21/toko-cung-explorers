@@ -18,7 +18,7 @@ import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
 import { useGameSettings } from "@/state/game-settings";
 import { isVehicleMesh, type WheelSetup } from "./rims";
 import { useVehicleAsset } from "./vehicle-memory";
-import { carPath, carDoors, makeCar, type Lamps, type GlbCarModel } from "./car";
+import { carPath, carDoors, makeCar, trafficCarPath, type Lamps, type GlbCarModel } from "./car";
 
 function motionJoints(model: GlbCarModel, spec: VehicleDefinition) {
   return [
@@ -34,8 +34,9 @@ export function GlbCar({
   stockColor,
   setup,
   animate,
-  traffic = false,
+  lite = false,
   distant = false,
+  npcTraffic = false,
   patrol,
   cabin = false,
   occupants = false,
@@ -46,8 +47,9 @@ export function GlbCar({
   color: string;
   stockColor?: string | undefined;
   setup?: WheelSetup | undefined;
-  traffic?: boolean;
+  lite?: boolean;
   distant?: boolean;
+  npcTraffic?: boolean;
   patrol?: PatrolSignal | undefined;
   cabin?: boolean;
   occupants?: boolean;
@@ -58,7 +60,9 @@ export function GlbCar({
   const spec = patrol ? PATROL_WAGON : visualDefinition(model, setup?.bodyKit);
   const url = patrol
     ? patrolAsset(LOW_QUALITY)
-    : carPath(model, traffic || LOW_QUALITY, setup?.bodyKit, stockColor ?? color);
+    : npcTraffic
+      ? trafficCarPath(model, setup?.bodyKit, stockColor ?? color)
+      : carPath(model, lite || LOW_QUALITY, setup?.bodyKit, stockColor ?? color);
   const { scene } = useGLTF(url, false);
   useVehicleAsset(url, scene, useGLTF.clear);
   const joints = useMemo(() => motionJoints(model, spec), [model, spec]);

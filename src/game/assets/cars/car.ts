@@ -7,6 +7,7 @@ import {
   type MeshStandardMaterial,
   RGBAFormat,
 } from "three";
+import { CONSTRAINED } from "../../engine/quality.ts";
 import { VEHICLE_DEFINITIONS, visualDefinition } from "../../vehicles/definitions.ts";
 import { vehicleGlbUrl } from "../../vehicles/glb-url.ts";
 import { isWoodenTruck } from "../../vehicles/engkel.ts";
@@ -90,6 +91,22 @@ export function carPath(
 
 export function isGlbCar(model: string): model is GlbCarModel {
   return Object.hasOwn(CAR_ASSETS, model);
+}
+
+export const TRAFFIC_MODELS: readonly GlbCarModel[] = [
+  "sedan",
+  "family-mpv",
+  "baja-ev",
+  "sport",
+  "cung-rx7",
+  "cung-supra",
+];
+
+/** Only ambient traffic and its lobby warmup may use the reduced bodies. */
+export function trafficCarPath(model: GlbCarModel, bodyKit?: number, stockColor?: string) {
+  if (CONSTRAINED && TRAFFIC_MODELS.includes(model))
+    return vehicleGlbUrl(`/assets/vehicles/fleet/traffic-${model}.glb`);
+  return carPath(model, true, bodyKit, stockColor);
 }
 
 // Passengers in the second row of a two-door car use the corresponding front door.

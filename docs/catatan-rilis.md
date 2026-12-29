@@ -9,6 +9,21 @@
 
 Kamu bebas memilih ketiga lintasan. Saat kamu mendekati alas biru, pengunjung di lintasan itu akan menepi. Lemparan mereka di lintasan lain tidak memengaruhi skormu.
 
+### Menjelajahi Jakarta di HP
+
+- Game-Fix: Di HP dengan memori terbatas, mobil warga kini dimuat bertahap untuk mengurangi jeda saat banyak mobil melintas sekaligus.
+- Game-Fix: Di HP dengan memori terbatas, beberapa mobil warga yang melintas kini lebih ringan tanpa mengurangi detail mobil pemain.
+- Game-Fix: HP dengan memori terbatas kini menunda pemuatan kapal, ombak dan sejumlah bangunan jauh saat kamu masuk kota.
+- Game-Fix: Jalan dan taman kini lebih ringan karena game menggambar lebih sedikit detail di luar pandangan.
+
+Pengaturan ini bekerja otomatis di HP yang terdeteksi memiliki RAM hingga 4 GB atau prosesor hingga empat inti. Saat kamu mendekati pantai, kapal dan ombak akan dimuat. Jika kamu lama berada jauh dari pantai, game melepas keduanya dari memori.
+
+Dengan grafis Rendah di HP tersebut, dua NPC terdekat bisa tampil dengan detail lengkap. NPC lain memakai tampilan sederhana dan tetap bisa diajak berinteraksi seperti biasa.
+
+Di jalan kota dan tol Bromo, enam jenis mobil warga otomatis memakai tampilan yang lebih sederhana di HP tersebut. Mobilmu dan mobil pemain lain tetap tampil seperti sebelumnya, termasuk saat memakai modifikasi bengkel.
+
+Saat jalan ramai, kamu mungkin melihat bentuk sederhana mobil warga sebentar sampai modelnya siap. Kalau kamu memanggil mobil, game mendahulukan mobilmu setelah menyelesaikan model yang sedang dimuat.
+
 ### Kostum dan pintu Gua Kaldera
 
 - Game-New: Pilih kostum gratis Kesatria Surya atau Penyihir Bulan sambil mencoba pedang di lobi Dungeon.

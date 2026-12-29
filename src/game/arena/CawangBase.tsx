@@ -68,7 +68,7 @@ export function CawangBase() {
   return (
     <>
       <VenueEntrance site={gate} groundY={ASPHALT_Y} />
-      <RangeCull x={BASE.x} z={-42} range={210}>
+      <RangeCull x={BASE.x} z={-42} range={210} stream>
         <OutdoorBatch items={floor} material={asphalt} shadows={false} />
         <Suspense fallback={null}>
           <Buildings />

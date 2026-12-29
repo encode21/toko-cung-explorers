@@ -174,7 +174,7 @@ export function Monas() {
           </group>
         ))}
       </RigidBody>
-      <RangeCull {...MONAS} range={360}>
+      <RangeCull {...MONAS} range={360} stream>
         <group position={[MONAS.x, 0, MONAS.z]}>
           <OutdoorBatch items={parts} shadows={false} />
           <Text position={[0, 9.1, -7.75]} fontSize={0.52} color="#ffd083">

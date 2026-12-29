@@ -1,5 +1,5 @@
-import { CAWANG_BASE } from "../arena/gates.ts";
 import { MALL } from "../mall/layout.ts";
+import { CAWANG_BASE } from "../arena/gates.ts";
 import { BRT_SEPARATORS, brtCorridor, roadEdge } from "./transjakarta.ts";
 import { HI } from "./bundaran-hi.ts";
 import {

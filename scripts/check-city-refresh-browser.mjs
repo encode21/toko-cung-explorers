@@ -8,6 +8,8 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright")
 const root = fileURLToPath(new URL("..", import.meta.url));
 const output = process.env.QA_OUTPUT || "/tmp/tokocung-city-refresh-qa";
 const port = Number(process.env.QA_PORT || 4273);
+const traffic = process.env.QA_TRAFFIC === "1" || process.env.QA_TRAFFIC === "burst";
+const phone = traffic || process.env.QA_4GB === "1";
 await mkdir(output, { recursive: true });
 const server = await createServer({
   configFile: false,
@@ -49,7 +51,7 @@ await server.listen();
 const browser = await chromium.launch({
   headless: true,
   channel: "chrome",
-  args: ["--enable-unsafe-swiftshader"],
+  args: traffic ? ["--enable-precise-memory-info"] : ["--enable-unsafe-swiftshader"],
 });
 const results = [];
 try {
@@ -57,12 +59,24 @@ try {
     ["desktop", 1280, 720],
     ["mobile", 844, 390],
   ]) {
+    if (phone && device === "desktop") continue;
     const page = await browser.newPage({
       viewport: { width, height },
       hasTouch: device === "mobile",
       isMobile: device === "mobile",
     });
     const errors = [];
+    const models = new Set();
+    if (phone) {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "deviceMemory", { value: 4 });
+        Object.defineProperty(navigator, "hardwareConcurrency", { value: 8 });
+      });
+      page.on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path.endsWith(".glb")) models.add(path.split("/").at(-1));
+      });
+    }
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (/Shader Error|VALIDATE_STATUS|program not valid/.test(m.text())) errors.push(m.text());
@@ -103,11 +117,17 @@ try {
         { name: "Kedai Pagi", area: null },
       ];
     });
-    await page.goto(`http://127.0.0.1:${port}/?worldTime=14:30`);
+    await page.goto(`http://127.0.0.1:${port}/?worldTime=14:30${traffic ? "&traffic" : ""}`);
     await page.waitForFunction(() => window.cityQA?.frames > 15, null, {
       timeout: 90000,
     });
     await page.waitForTimeout(1800);
+    if (traffic) {
+      const { profileTraffic } = await import("./traffic-profile.mjs");
+      results.push(await profileTraffic(browser, page, output));
+      assert.deepEqual(errors, []);
+      break;
+    }
     assert.equal(
       await page.evaluate(() => !!window.cityQA.scene.getObjectByName("CityAdvertising")),
       true,
@@ -138,6 +158,107 @@ try {
       );
     });
     assert(faces, "Both faces use the campaign texture and respect objects in front");
+    if (phone) {
+      const deferred = ["gbk.glb", "monas.glb", "yacht.glb", "plane_water_low.glb"];
+      for (const asset of deferred) assert(!models.has(asset), asset + " loaded at spawn");
+      await page.evaluate(() => {
+        const boards = window.cityQA.scene.getObjectByName("CityAdvertising").children;
+        const maps = boards.map((b) => b.children.find((o) => o.material?.map).material.map);
+        if (new Set(maps).size !== 1) throw new Error("Duplicate campaign textures");
+        maps[0].addEventListener("dispose", () => (window.cityQA.adDisposed = true));
+      });
+      const store = [
+        [0, 3.2, 18],
+        [0, 1.6, 8],
+      ];
+      for (const [name, position, target] of [
+        ["toko", ...store],
+        ["jalan", [-46, 3.2, 18.3], [-36, 2, 18.6]],
+        ["pasar", [105, 2.7, 22.8], [96, 2, 27.6]],
+        ["semanggi", [-163, 3.2, -511], [-163, 1.5, -500]],
+        ["kembali", ...store],
+        ["pantai", [-550, 4, -43], [-571, 2, -46]],
+        ["monas", [-160, 5, -1324], [-160, 12, -1380]],
+        ["akhir", ...store],
+        ["pantai-lagi", [-550, 4, -43], [-571, 2, -46]],
+      ]) {
+        await page.evaluate(([p, t]) => window.cityQA.view(p, t), [position, target]);
+        if (name.startsWith("pantai")) {
+          await page.waitForFunction(() =>
+            ["OpenOcean", "Yacht-city"].every((n) =>
+              window.cityQA.scene.getObjectByName(n)?.getObjectByProperty("isMesh", true),
+            ),
+          );
+          if (name === "pantai")
+            await page.evaluate(() => {
+              const qa = window.cityQA;
+              qa.released = new Set();
+              for (const n of ["OpenOcean", "Yacht-city"]) {
+                const mesh = qa.scene.getObjectByName(n).getObjectByProperty("isMesh", true);
+                mesh.geometry.addEventListener("dispose", () => qa.released.add(n));
+              }
+            });
+        }
+        if (name === "monas")
+          await page.waitForFunction(() => !!window.cityQA.scene.getObjectByName("SlideLeft"));
+        if (name === "akhir") await page.waitForFunction(() => window.cityQA.released.size === 2);
+        await page.waitForTimeout(1800);
+        if (name === "toko" || name === "jalan" || name === "kembali") {
+          const truck = await page.evaluate(() => {
+            const { scene, ground, truckStart } = window.cityQA;
+            const mission = scene.getObjectByName("DeliveryMission");
+            return {
+              visible: mission.getObjectByName("vehicle-truck").parent.visible,
+              solid: ground(truckStart.x, truckStart.z) > 0.5,
+            };
+          });
+          assert.deepEqual(truck, { visible: name !== "jalan", solid: true });
+        }
+        const sample = await page.evaluate(async () => {
+          const qa = window.cityQA;
+          const calls = [],
+            triangles = [],
+            gaps = [];
+          let last = await new Promise(requestAnimationFrame);
+          for (let i = 0; i < 90; i++) {
+            const next = await new Promise(requestAnimationFrame);
+            calls.push(qa.calls);
+            triangles.push(qa.triangles);
+            gaps.push(next - last);
+            last = next;
+          }
+          const quantile = (values, q) =>
+            values.sort((a, b) => a - b)[Math.floor(values.length * q)];
+          return {
+            calls: quantile(calls, 0.5),
+            triangles: quantile(triangles, 0.5),
+            p95ms: +quantile(gaps, 0.95).toFixed(1),
+            ...qa.gl.info.memory,
+          };
+        });
+        if (name === "akhir")
+          assert(
+            await page.evaluate(
+              () => !["OpenOcean", "SlideLeft"].some((n) => window.cityQA.scene.getObjectByName(n)),
+            ),
+          );
+        results.push({ name, ...sample, models: models.size });
+        await page.screenshot({ path: `${output}/${name}.png` });
+      }
+      for (const asset of deferred) assert(models.has(asset), asset + " missing on approach");
+      await page.evaluate(() => window.cityQA.startDelivery());
+      await page.waitForFunction(() => {
+        const mission = window.cityQA.scene.getObjectByName("DeliveryMission");
+        return mission.getObjectByName("vehicle-truck").parent.visible;
+      });
+      assert.deepEqual(errors, []);
+      console.table(results);
+      await page.evaluate(() => window.cityQA.mode("ad"));
+      await page.waitForFunction(() => window.cityQA.adDisposed);
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
+    }
     assert.equal(await page.locator('img[alt="Promo QA"]').count(), 0);
     const shops = await page.evaluate(() => window.cityQA.shops());
     assert.equal(new Set(shops.map((s) => s.id)).size, 5);
@@ -148,7 +269,12 @@ try {
       else if (i === 3) assert(Math.hypot(x + 250, z - 248) < 40);
       else assert(Math.hypot(x, z) < 120);
       const camera = [x + 6 * Math.sin(front.yaw), 2.4, z + 6 * Math.cos(front.yaw)];
-      return [`customer-shop-${i}`, "city", camera, [front.sign[0], i === 2 ? 3.15 : 2.32, front.sign[2]]];
+      return [
+        `customer-shop-${i}`,
+        "city",
+        camera,
+        [front.sign[0], i === 2 ? 3.15 : 2.32, front.sign[2]],
+      ];
     });
     const shots = [
       ...shopViews,
@@ -250,7 +376,11 @@ try {
     output + "/results.json",
     JSON.stringify(
       {
-        environment: "Chrome headless SwiftShader; not a physical phone FPS benchmark",
+        environment: traffic
+          ? "Chrome headless, 844x390 touch, deviceMemory=4, AUTO, no physical RAM limit"
+          : phone
+            ? "Chrome headless, 844x390 touch, simulated deviceMemory=4, uncapped scene, no physical RAM limit"
+            : "Chrome headless SwiftShader; not a physical phone FPS benchmark",
         results,
       },
       null,

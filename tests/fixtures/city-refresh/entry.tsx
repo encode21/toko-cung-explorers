@@ -15,14 +15,43 @@ import { SkyEnvironment } from "@/game/world/SkyEnvironment";
 import { Snowfall } from "@/game/weather/Snowfall";
 import { SceneEnvironment } from "@/game/time/SceneEnvironment";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
+import { VehicleWarmup } from "@/game/assets/cars/VehicleWarmup";
+import { TrafficRun, startTraffic } from "./TrafficRun";
 import { CityAdBoard } from "@/game/world/CityAdvertising";
 import { CITY_AD_SLOTS } from "@/game/world/city-advertising";
 import { LOW_QUALITY, outdoorViewDistance } from "@/game/engine/quality";
 import { useGame } from "@/state/game-store";
+import { applyMissionAction, emptySession } from "@/game/missions/model";
+import { TRUCK_PARCELS, TRUCK_SOURCE, TRUCK_START } from "@/game/missions/truck-model";
+import { useTruckRoom } from "@/game/missions/truck-state";
 import type { Vec3 } from "@/game/world/layout";
 
-const qa = ((window as any).cityQA = { frames: 0 });
+const traffic = new URLSearchParams(location.search).has("traffic");
+const qa: {
+  frames: number;
+  calls?: number;
+  triangles?: number;
+  shops?: () => ReturnType<typeof useCustomerShops.getState>["shops"];
+  truckStart?: typeof TRUCK_START;
+  startDelivery?: () => void;
+  ground?: (x: number, z: number) => number | null;
+  view?: (position: Vec3, target: Vec3) => void;
+  mode?: (mode: string) => void;
+  ad?: (url: string) => void;
+} = { frames: 0 };
+Object.assign(window, { cityQA: qa });
 qa.shops = () => useCustomerShops.getState().shops;
+qa.truckStart = TRUCK_START;
+qa.startDelivery = () => {
+  const result = applyMissionAction(
+    emptySession(),
+    "accept",
+    TRUCK_SOURCE,
+    TRUCK_PARCELS,
+    Date.now(),
+  );
+  useTruckRoom.setState({ mission: result.session.active });
+};
 useGame.setState({ playerPos: [0, 0.83, 12], overlay: "none" });
 function Probe() {
   const { world, rapier } = useRapier();
@@ -47,6 +76,7 @@ function Scene() {
       {mode === "city" ? (
         <>
           <OutdoorNeighborhood />
+          {traffic && <TrafficRun />}
           <TokoCung />
           <PrincipalBuilding />
           <ClubFacade />
@@ -81,11 +111,15 @@ function Scene() {
 const view = outdoorViewDistance(false, LOW_QUALITY);
 createRoot(document.getElementById("root")!).render(
   <Canvas
+    frameloop={traffic ? "never" : "always"}
     shadows={!LOW_QUALITY}
     dpr={1}
-    camera={{ position: [34, 24, 49], fov: 50, near: 0.1, far: view.far }}
-    gl={{ preserveDrawingBuffer: true }}
-    onCreated={({ camera, gl, scene }) => {
+    camera={{ position: [34, 24, 49], fov: traffic ? 58 : 50, near: 0.1, far: view.far }}
+    gl={
+      traffic ? { antialias: false, powerPreference: "default" } : { preserveDrawingBuffer: true }
+    }
+    onCreated={(state) => {
+      const { camera, gl, scene } = state;
       Object.assign(qa, { scene, gl, camera });
       qa.view = (position: Vec3, target: Vec3) => {
         useGame.setState({ playerPos: [target[0], 0.83, target[2]] });
@@ -93,12 +127,14 @@ createRoot(document.getElementById("root")!).render(
         camera.lookAt(...target);
         camera.updateProjectionMatrix();
       };
-      qa.view([34, 24, 49], [0, 2, -3]);
+      if (traffic) startTraffic(state);
+      else qa.view([34, 24, 49], [0, 2, -3]);
     }}
   >
     <color attach="background" args={["#b9d8ef"]} />
     <fog attach="fog" args={["#b9d8ef", view.fogNear, view.fogFar]} />
     <SceneEnvironment />
+    {traffic && <VehicleWarmup vehicles />}
     <SkyEnvironment />
     {!LOW_QUALITY && (
       <Environment>

@@ -295,7 +295,7 @@ function SportWindow() {
       </mesh>
       <OptionalAsset>
         <group position={[0, 9.35, front - 1.56]} rotation-y={-1.37} scale={0.92}>
-          <GlbCar model="cung-velocity" color={SHOWROOM_MODELS["cung-velocity"].color} traffic />
+          <GlbCar model="cung-velocity" color={SHOWROOM_MODELS["cung-velocity"].color} lite />
         </group>
       </OptionalAsset>
       <RigidBody type="fixed" colliders={false}>

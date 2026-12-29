@@ -65,7 +65,7 @@ function Landmark({
 export function GbkPark() {
   return (
     <group name="Gelora Bung Karno">
-      <RangeCull {...GBK} range={350}>
+      <RangeCull {...GBK} range={350} stream>
         <OptionalModel url="/assets/world/gbk.glb" scale={GBK.scale} position={[GBK.x, 0, GBK.z]} />
         <Landmark name="park" x={GBK.x} z={GBK.z} radius={108} />
         {GBK_ARENAS.map((a) => (

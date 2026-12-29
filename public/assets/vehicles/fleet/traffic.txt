@@ -1,0 +1,19 @@
+Mobil lalu lintas Toko Cung World
+
+Adaptasi dari versi ringan dengan geometri dan tekstur yang disederhanakan.
+Panel tetap bermaterial sama digabung untuk lalu lintas dengan pintu tertutup.
+Beberapa komponen kabin dan modifikasi bengkel tidak disertakan.
+Kredit, tautan sumber dan lisensi tiap model mengikuti berkas berikut.
+
+traffic-sedan.glb — Nieve5677, CC BY 4.0
+../garage/civic-type-r.txt
+traffic-family-mpv.glb — 3dShowroom, CC BY 4.0
+../garage/toyota-innova-zenix-2023.txt
+traffic-baja-ev.glb — Ddiaz Design, CC BY-NC-SA 4.0
+../garage/mazda-3-hatchback-2020.txt
+traffic-sport.glb — ARjun.JS dan VTDAT23, CC BY 4.0
+../garage/gtr-r34.txt
+traffic-cung-rx7.glb — vecarz dan VTDAT23, CC BY 4.0
+../showroom/mazda-rx7.txt
+traffic-cung-supra.glb — DRIVER-FIRE, CC BY 4.0
+../showroom/toyota-supra-mk4.txt

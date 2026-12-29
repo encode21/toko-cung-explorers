@@ -23,7 +23,7 @@ function setup(castShadow) {
     frames.setXYZW(n, part.i, part.p[2], part.s[0], part.s[2]);
     mesh.setColorAt(n, new THREE.Color(part.i, 0, 0));
   });
-  return { mesh, cull: batchCuller(mesh, cells, Math.sqrt(3) / 2) };
+  return { mesh, cull: batchCuller(mesh, cells) };
 }
 /** Part index -> drawn position, read back from the buffers the GPU gets. */
 function drawn(mesh) {
@@ -84,4 +84,32 @@ test("a still camera does not upload the buffers again", () => {
   const version = mesh.instanceMatrix.version;
   cull(camera);
   assert.equal(mesh.instanceMatrix.version, version);
+});
+
+test("long rotated strips stay visible, offscreen casters follow the shadow setting", () => {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), undefined, 2);
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 260);
+  const items = [
+    { p: [0, 0, 50], s: [80, 1, 1] },
+    { p: [0, 0, 50], s: [140, 1, 1] },
+  ];
+  const o = new THREE.Object3D();
+  items.forEach(({ p, s }, i) => {
+    o.position.set(...p);
+    o.scale.set(...s);
+    o.rotation.y = (i * Math.PI) / 2;
+    o.updateMatrix();
+    mesh.setMatrixAt(i, o.matrix);
+    mesh.setColorAt(i, new THREE.Color(i, 0, 0));
+  });
+  mesh.castShadow = true;
+  const cull = batchCuller(
+    mesh,
+    items.map((item) => [item]),
+  );
+  cull(camera, false);
+  assert.equal(mesh.count, 1);
+  assert.equal(mesh.instanceColor.getX(0), 1);
+  cull(camera, true);
+  assert.equal(mesh.count, 2);
 });

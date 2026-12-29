@@ -1,10 +1,12 @@
 /** @jsxImportSource @/game/jsx */
 import { useMemo, useRef } from "react";
-import { useGLTF } from "@react-three/drei";
+import { useSceneryModel } from "../engine/model-memory";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import type { Group } from "three";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
+import { RangeCull } from "../world/RangeCull";
+import { CONSTRAINED } from "../engine/quality";
 import { BEACH, MOUNTAIN_WATER } from "../swimming/model";
 import { SERIBU_YACHT } from "../seribu/yacht-dock";
 import type { YachtPort } from "./model";
@@ -18,7 +20,7 @@ const positions: Record<YachtPort, [number, number, number]> = {
 };
 
 function Hull() {
-  const { scene } = useGLTF("/assets/world/yacht.glb");
+  const { scene } = useSceneryModel("/assets/world/yacht.glb");
   const hull = useMemo(() => scene.clone(), [scene]);
   const boat = useRef<Group>(null);
   useFrame(({ clock }) => {
@@ -46,9 +48,16 @@ export function Yacht({ location }: { location: YachtPort }) {
         <CuboidCollider args={[1.76, 1.1, 8.2]} position={[0, 0.48, 0]} />
         {seribu && <CuboidCollider args={[1.45, 1.2, 3.15]} position={[0, 2.75, -1.55]} />}
       </RigidBody>
-      <OptionalAsset>
-        <Hull />
-      </OptionalAsset>
+      <RangeCull
+        x={-571}
+        z={-46}
+        range={location === "city" && CONSTRAINED ? 300 : Infinity}
+        stream
+      >
+        <OptionalAsset>
+          <Hull />
+        </OptionalAsset>
+      </RangeCull>
     </group>
   );
 }

@@ -155,7 +155,15 @@ function* uploadLargeMaps(gl: WebGLRenderer, meshes: Mesh[]) {
 }
 
 /** Draw each asset too small to see, with the shader variants used on the road. */
-function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { source: Group }) {
+function Upload({
+  model,
+  bodyKit,
+  patrol,
+  npcTraffic,
+  url,
+  source,
+  onDone,
+}: WarmProps & { source: Group }) {
   const gl = useThree((s) => s.gl),
     scene = useThree((s) => s.scene),
     camera = useThree((s) => s.camera);
@@ -174,7 +182,7 @@ function Upload({ model, bodyKit, patrol, url, source, onDone }: WarmProps & { s
   const onDemand = onDemandAsset(url);
   const parallel = onDemand && FAST_TABLET && gl.extensions.has("KHR_parallel_shader_compile");
   // Without parallel compilation the first draw of each new material blocks the frame.
-  const batch = !onDemand ? 8 : FAST_TABLET && !parallel ? 2 : PLAYER_BATCH;
+  const batch = !onDemand || npcTraffic ? 8 : FAST_TABLET && !parallel ? 2 : PLAYER_BATCH;
   const preparation = useRef<Generator<void, void> | null>(null);
   useEffect(() => {
     // Only the common traffic bodies need to be prepared again under Bromo's lights.

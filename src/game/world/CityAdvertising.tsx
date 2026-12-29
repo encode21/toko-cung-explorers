@@ -79,8 +79,34 @@ function housePoster(id: string) {
   return texture;
 }
 
+// A campaign can fill several boards at once. Share the load and the GPU texture.
+const posters = new Map<string, { users: number; ready: Promise<Texture> }>();
+function acquirePoster(src: string) {
+  let entry = posters.get(src);
+  if (!entry) {
+    const ready = new TextureLoader().loadAsync(src).then((texture) => {
+      texture.colorSpace = SRGBColorSpace;
+      texture.anisotropy = 4;
+      return texture;
+    });
+    entry = { users: 0, ready };
+    posters.set(src, entry);
+  }
+  entry.users++;
+  return {
+    ready: entry.ready,
+    release() {
+      if (--entry.users) return;
+      posters.delete(src);
+      void entry.ready.then(
+        (texture) => texture.dispose(),
+        () => {},
+      );
+    },
+  };
+}
+
 export function CityAdBoard({ slot, campaign }: { slot: CityAdSlot; campaign?: CityPopupBanner }) {
-  const poster = useMemo(() => housePoster(slot.id), [slot.id]);
   const [loaded, setLoaded] = useState<{
     request: string;
     url: string;
@@ -89,37 +115,37 @@ export function CityAdBoard({ slot, campaign }: { slot: CityAdSlot; campaign?: C
   const url = campaign ? campaignTextureUrl(campaign.imageUrl) : null;
   const fallback = cityAdImageUrl(slot.imageUrl);
   const request = url ?? fallback;
-  useEffect(() => () => poster.dispose(), [poster]);
   useEffect(() => {
+    setLoaded(null);
     if (!request) return;
-    // Both faces use the same opaque texture, so even partial occlusion follows the scene depth.
     let disposed = false;
-    const loader = new TextureLoader();
-    const load = (src: string): Texture =>
-      loader.load(
-        src,
+    let poster = acquirePoster(request);
+    const load = (src: string) => {
+      void poster.ready.then(
         (texture) => {
-          if (disposed) return;
-          texture.colorSpace = SRGBColorSpace;
-          texture.anisotropy = 4;
-          setLoaded({ request, url: src, texture });
+          if (!disposed) setLoaded({ request, url: src, texture });
         },
-        undefined,
         () => {
           if (!disposed && fallback && src !== fallback) {
-            texture.dispose();
-            texture = load(fallback);
+            poster.release();
+            poster = acquirePoster(fallback);
+            load(fallback);
           }
         },
       );
-    let texture = load(request);
+    };
+    load(request);
     return () => {
       disposed = true;
-      texture.dispose();
+      poster.release();
     };
   }, [request, fallback]);
   const active = loaded?.request === request ? loaded : null;
-  const image = active?.texture ?? poster;
+  const image = useMemo(() => active?.texture ?? housePoster(slot.id), [active, slot.id]);
+  useEffect(() => {
+    if (active) return;
+    return () => image.dispose();
+  }, [active, image]);
   // Show every part of the supplied artwork without cropping or changing its proportions.
   const source = image.image as { width: number; height: number };
   const aspect = source.width > 0 && source.height > 0 ? source.width / source.height : 2 / 3;

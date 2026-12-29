@@ -3,7 +3,8 @@ export const LOD_ENTER = 12;
 export const LOD_LEAVE = 15;
 
 export type LodTier = "LOW" | "MEDIUM" | "HIGH";
-export const lodCap = (tier: LodTier) => (tier === "LOW" ? 4 : tier === "MEDIUM" ? 6 : 10);
+export const lodCap = (tier: LodTier, constrained = false) =>
+  tier === "LOW" ? (constrained ? 2 : 4) : tier === "MEDIUM" ? 6 : 10;
 
 export interface LodCandidate {
   id: string;

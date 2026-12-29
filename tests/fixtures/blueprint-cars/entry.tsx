@@ -6,12 +6,14 @@ import { Matrix4, Quaternion, Vector3, type InstancedMesh, type WebGLRenderer } 
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { blueprintGeometries } from "@/game/assets/blueprint-geometry";
 import { CAR_BLUEPRINTS, type BlueprintModel } from "@/game/vehicles/blueprints";
+import { SHOWROOM_MODELS } from "@/game/showroom/models";
 import { mobilityNow } from "@/game/mobility/store";
 import type { RideVehicle } from "@/game/vehicles/model";
 
+type TestModel = BlueprintModel | "cung-rx7" | "cung-supra";
 const qa: {
-  current: BlueprintModel;
-  model?: (kind: BlueprintModel, traffic?: boolean) => void;
+  current: TestModel;
+  model?: (kind: TestModel, traffic?: boolean) => void;
   door?: (seat: number | null) => void;
   renderer?: WebGLRenderer;
   ready?: () => boolean;
@@ -24,6 +26,8 @@ Object.assign(window, { carsQA: qa });
 const colors = {
   car: "#b4c4cf",
   sport: "#1847b8",
+  "cung-rx7": SHOWROOM_MODELS["cung-rx7"].color,
+  "cung-supra": SHOWROOM_MODELS["cung-supra"].color,
   "luxury-van": "#f4f3ee",
   "family-mpv": "#191e26",
   convertible: "#3f9991",
@@ -36,10 +40,10 @@ const colors = {
   "city-car": "#ddab30",
 };
 export function Car() {
-  const [model, setModel] = useState<BlueprintModel>("car");
+  const [model, setModel] = useState<TestModel>("car");
   const [seat, setSeat] = useState<number | null>(null);
   const [traffic, setTraffic] = useState(false);
-  qa.model = (kind: BlueprintModel, npc = false) => {
+  qa.model = (kind: TestModel, npc = false) => {
     setTraffic(npc);
     setSeat(null);
     setModel(kind);
@@ -98,6 +102,7 @@ createRoot(document.getElementById("root")!).render(
         if (!car?.visible || gl.info.render.calls <= 10) return false;
         // Suspense can retain a hidden car while the next GLB loads.
         if (
+          !Object.hasOwn(SHOWROOM_MODELS, qa.current) &&
           !["sport", "sedan", "city-car", "family-mpv", "luxury-van", "baja-ev"].includes(
             qa.current,
           )
@@ -115,7 +120,7 @@ createRoot(document.getElementById("root")!).render(
         });
         return (
           painted &&
-          leftDriver === (qa.current === "luxury-van" || qa.current === "family-mpv") &&
+          leftDriver === ["luxury-van", "family-mpv", "sport", "cung-rx7"].includes(qa.current) &&
           rearDoor ===
             (qa.current === "baja-ev" ||
               qa.current === "sedan" ||

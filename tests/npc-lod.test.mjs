@@ -21,6 +21,7 @@ test("cap keeps the nearest", () => {
 
 test("caps per tier", () => {
   assert.deepEqual([lodCap("LOW"), lodCap("MEDIUM"), lodCap("HIGH")], [4, 6, 10]);
+  assert.deepEqual([lodCap("LOW", true), lodCap("MEDIUM", true), lodCap("HIGH", true)], [2, 6, 10]);
 });
 
 test("explorer twin keeps colours and skips mascots", () => {

@@ -4,7 +4,7 @@ import { CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/ra
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Euler, Quaternion, type Group } from "three";
 import { useGame } from "@/state/game-store";
-import { carPath } from "../assets/cars/car";
+import { trafficCarPath } from "../assets/cars/car";
 import { warmCopies } from "../assets/cars/vehicle-memory";
 import { LOW_QUALITY } from "../engine/quality";
 import { mobilityNow } from "../mobility/store";
@@ -29,7 +29,7 @@ export function TollCars() {
   const [slots, setSlots] = useState<(number | undefined)[]>([]);
   const state = useMemo(
     () => ({
-      warm: [...new Set(tollCars.map(({ kind }) => carPath(kind, true)))],
+      warm: [...new Set(tollCars.map(({ kind }) => trafficCarPath(kind)))],
       scan: 0,
       last: 0,
       lag: new Float64Array(tollCars.length),

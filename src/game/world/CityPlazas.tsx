@@ -5,7 +5,7 @@ import { groundContacts, type GroundContact } from "./contact-shadows";
 import { GBK_TREES } from "./gbk-trees";
 import { JAKARTA_BLOCKS } from "./jakarta";
 import { MERDEKA_TREES } from "./merdeka";
-import { OutdoorBatch } from "./OutdoorBatch";
+import { CulledOutdoorBatch } from "./OutdoorBatch";
 import { PARK_BENCHES, POCKET_PARKS } from "./pocket-parks";
 import { CityBench } from "./props/CityBench";
 
@@ -58,7 +58,7 @@ export function CityPlazas() {
   );
   return (
     <>
-      <OutdoorBatch items={POCKET_PARKS.paving} shadows={false} />
+      <CulledOutdoorBatch items={POCKET_PARKS.paving} shadows={false} />
       {PARK_BENCHES.filter((b) => benches.split(",").includes(b.id)).map((b) => (
         <CityBench key={b.id} position={b.position} yaw={b.yaw} />
       ))}

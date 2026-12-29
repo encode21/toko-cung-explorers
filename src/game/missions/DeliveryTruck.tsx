@@ -13,6 +13,7 @@ import {
 import { Group, Quaternion, Euler } from "three";
 import { Text } from "@react-three/drei";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
+import { CONSTRAINED } from "@/game/engine/quality";
 import { NpcLabel } from "@/game/world/NpcLabel";
 import { useMissions } from "./store";
 import {
@@ -99,7 +100,7 @@ export function DeliveryTruck() {
       renderedTruck.ready = false;
     };
   }, [world, rapier, shape, person, rotation, euler]);
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera }, dt) => {
     const t = useTruckRoom.getState().mission?.truck ?? freshTruck();
     if (!renderedTruck.ready || Math.hypot(t.x - renderedTruck.x, t.z - renderedTruck.z) > 8)
       Object.assign(renderedTruck, t, { ready: true });
@@ -115,6 +116,9 @@ export function DeliveryTruck() {
     if (visual.current) {
       visual.current.position.set(renderedTruck.x, 0, renderedTruck.z);
       visual.current.rotation.y = renderedTruck.yaw;
+      if (CONSTRAINED)
+        visual.current.visible =
+          !!room.mission || visual.current.position.distanceToSquared(camera.position) < 55 ** 2;
     }
     const m = useMissions.getState().session.active;
     const point = m?.truck

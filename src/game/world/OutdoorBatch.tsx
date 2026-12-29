@@ -97,11 +97,9 @@ export function CulledOutdoorBatch({
   // Child layout effects run first, so the batch already holds every instance here.
   useLayoutEffect(() => {
     const mesh = group.current!.children[0] as THREE.InstancedMesh;
-    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
-    const { center, radius } = mesh.geometry.boundingSphere!;
-    cull.current = batchCuller(mesh, cells, center.length() + radius);
+    cull.current = batchCuller(mesh, cells);
   }, [cells, framed]);
-  useFrame(({ camera }) => cull.current?.(camera));
+  useFrame(({ camera, gl }) => cull.current?.(camera, gl.shadowMap.enabled));
   return (
     <group ref={group}>
       <OutdoorBatch items={sorted} {...batch} geometry={framed ?? batch.geometry} />

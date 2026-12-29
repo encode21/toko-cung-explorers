@@ -126,9 +126,10 @@ export function VehicleModel({
     [motionKey],
   );
   const type = kind ?? (van ? "van" : "car");
-  const waiting = usePendingCar(vehicle);
+  const npcTraffic = !!trafficId && !vehicle && !patrol;
+  const waiting = usePendingCar(vehicle, npcTraffic ? type : undefined);
   const { setup, status } = useWheelSetupState(type, waiting ? undefined : vehicle?.tuning);
-  useArrivalAsset(waiting || status === "loading");
+  useArrivalAsset((waiting && !npcTraffic) || status === "loading");
   const d = patrol ? PATROL_WAGON : visualDefinition(type, setup?.bodyKit);
   // The car can switch between patrol and pursuit without a React render.
   const signal = useMemo(() => {
@@ -175,7 +176,7 @@ export function VehicleModel({
       : isGlbCar(type) &&
         (patrol ||
           trafficCar !== null ||
-          // NPC traffic draws the same GLB as the garage car, not the old blueprint body.
+          // Traffic uses a GLB even when there is no player ride.
           (!vehicle && (type === "sedan" || type === "sport" || type === "baja-ev")) ||
           type === "cung-raptor" ||
           type === "cung-imperial" ||
@@ -446,6 +447,7 @@ export function VehicleModel({
               <VehicleLights
                 enabled={lightsEnabled}
                 distant={streamDetails && !near}
+                npcTraffic={npcTraffic}
                 patrol={signal}
                 cabin={cabin}
                 cargoOpen={cargoOpen}

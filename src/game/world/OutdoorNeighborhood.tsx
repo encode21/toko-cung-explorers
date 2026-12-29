@@ -15,6 +15,8 @@ import { BuildingLot } from "./BuildingLot";
 import { Cathedral } from "./Cathedral";
 import { CityHall } from "./CityHall";
 import { CoastalParking } from "./CoastalParking";
+import { RangeCull } from "./RangeCull";
+import { CONSTRAINED } from "../engine/quality";
 import { MorningExerciseInstructor } from "@/game/town-events/MorningExerciseInstructor";
 import { Mosque } from "./Mosque";
 import { HiddenIndoors } from "./HiddenIndoors";
@@ -69,7 +71,9 @@ export function OutdoorNeighborhood() {
         <Mosque />
         <Cathedral />
         <CityHall />
-        <CoastalParking />
+        <RangeCull x={84} z={102} range={CONSTRAINED ? 65 : Infinity}>
+          <CoastalParking />
+        </RangeCull>
         <MorningExerciseInstructor />
         <TrafficSystem />
         <IncidentScene />

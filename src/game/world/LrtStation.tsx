@@ -389,7 +389,7 @@ function Station({ plan, parts }: { plan: LrtStationPlan; parts: OutdoorPart[] }
   return (
     <group position={[stop.x, 0, stop.z]} rotation-y={stop.yaw} name={stop.id}>
       <Colliders plan={plan} />
-      <RangeCull x={stop.x} z={stop.z} range={420}>
+      <RangeCull x={stop.x} z={stop.z} range={420} stream>
         <OutdoorBatch items={parts} shadows={false} castShadow />
         <BuildingDetail x={stop.x} z={stop.z} fallback={kit("-lite")}>
           {kit("")}

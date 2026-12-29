@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { Mesh, Texture, type Object3D } from "three";
+import type { Object3D } from "three";
+import { disposeModel } from "../../engine/model-memory";
 import { FAST_TABLET, LOW_QUALITY } from "../../engine/quality";
 import { LOBBY_VEHICLES, deferAgain, useVehicleWarmup } from "./vehicle-warmup";
 
@@ -8,23 +9,6 @@ const users = new Map<string, number>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Shader copies left by the warmup. They hold the same textures as the source. */
 export const warmCopies = new Map<string, { dispose: () => void; traffic?: Object3D }>();
-
-function free(source: Object3D) {
-  source.traverse((o) => {
-    if (!(o instanceof Mesh)) return;
-    o.geometry.dispose();
-    for (const material of [o.material].flat()) {
-      for (const map of Object.values(material)) {
-        if (!(map instanceof Texture)) continue;
-        map.dispose();
-        // Safari can keep a decoded bitmap long after its last reference.
-        if (typeof ImageBitmap !== "undefined" && map.image instanceof ImageBitmap)
-          map.image.close();
-      }
-      material.dispose();
-    }
-  });
-}
 
 /** On phones, unload a body or wheel file a minute after its last vehicle leaves. */
 export function useVehicleAsset(
@@ -51,7 +35,7 @@ export function useVehicleAsset(
         forget(url);
         warmCopies.get(url)?.dispose();
         warmCopies.delete(url);
-        free(source);
+        disposeModel(source);
         deferAgain(url);
       };
       timers.set(url, setTimeout(unload, IDLE_MS));

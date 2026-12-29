@@ -665,17 +665,17 @@ export function Jakarta() {
       <group position-y={SIDEWALK_Y}>
         <NearbyPassers routes={commuters} scenery />
       </group>
-      <RangeCull {...PANCORAN} range={310}>
+      <RangeCull {...PANCORAN} range={310} stream>
         <OptionalModel url="/assets/world/dirgantara.glb" position={[PANCORAN.x, 0, PANCORAN.z]} />
       </RangeCull>
-      <RangeCull {...RAGUNAN} range={470}>
+      <RangeCull {...RAGUNAN} range={470} stream>
         <OutdoorBatch items={paths} shadows={false} />
         <CulledOutdoorBatch items={zooFence} shadows={false} />
         <OptionalModel url="/assets/world/ragunan.glb" position={[RAGUNAN.x, 0, RAGUNAN.z]} />
       </RangeCull>
-      <OutdoorBatch items={squarePaths} shadows={false} />
+      <CulledOutdoorBatch items={squarePaths} shadows={false} />
       <GbkPark />
-      <RangeCull {...MONAS} range={360}>
+      <RangeCull {...MONAS} range={360} stream>
         <OptionalAsset>
           <MonasTower />
         </OptionalAsset>

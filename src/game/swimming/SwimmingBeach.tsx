@@ -2,12 +2,16 @@
 import { Plang } from "@/game/world/Plang";
 import { Text } from "@react-three/drei";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { useFrame } from "@react-three/fiber";
+import { useState } from "react";
+import { CONSTRAINED } from "@/game/engine/quality";
 import { OutdoorBatch, type OutdoorPart } from "@/game/world/OutdoorBatch";
 import { Ocean } from "./Ocean";
 import { OptionalAsset } from "@/game/engine/OptionalAsset";
 import { WaterMaterial } from "./WaterMaterial";
+import { WaterEffects } from "./WaterEffects";
 import { Trees } from "@/game/world/Foliage";
-import { BEACH, OCEAN_VISUAL_EXTENT, WATER_BODIES, beachFloorY } from "./model";
+import { BEACH, OCEAN_VISUAL_EXTENT, WATER_BODIES, beachFloorY, coastDistance } from "./model";
 const box = (p: OutdoorPart["p"], s: OutdoorPart["s"], color: string): OutdoorPart => ({
   p,
   s,
@@ -35,15 +39,28 @@ function BeachWater() {
   const position: [number, number, number] = [BEACH.x, BEACH.surface, BEACH.z];
   const body = WATER_BODIES[0]!;
   const width = OCEAN_VISUAL_EXTENT * 2;
+  const [waves, setWaves] = useState(!CONSTRAINED);
+  useFrame(({ camera }) => {
+    if (!CONSTRAINED) return;
+    const near = coastDistance(camera.position.x, camera.position.z) > (waves ? -245 : -190);
+    if (near !== waves) setWaves(near);
+  });
+  const flat = (
+    <mesh position={position} rotation-x={-Math.PI / 2}>
+      <planeGeometry args={[width, width]} />
+      <WaterMaterial body={body} />
+    </mesh>
+  );
+  // The city lake still needs splashes and swimming sounds far from the sea.
+  if (!waves)
+    return (
+      <>
+        {flat}
+        <WaterEffects waveAt={() => undefined} renderOrder={0} />
+      </>
+    );
   return (
-    <OptionalAsset
-      fallback={
-        <mesh position={position} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[width, width]} />
-          <WaterMaterial body={body} />
-        </mesh>
-      }
-    >
+    <OptionalAsset fallback={flat}>
       <Ocean name="OpenOcean" position={position} body={body} />
     </OptionalAsset>
   );
