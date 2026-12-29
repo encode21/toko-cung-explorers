@@ -2,6 +2,22 @@
 
 ## 29 Desember 2026
 
+### Lava, tembakan, dan aturan arena
+
+- Game-New: Lava di Gua Kaldera kini mengalir, bergelombang, bergelembung, dan menyembur di sisi jalur.
+- Game-New: Peluru memercik di logam, menyerpihkan kayu, dan menerbangkan debu di batu atau pasir.
+- Game-New: Peluru lawan yang lewat dekat kepala kini terdengar, dan granat di dekatmu mengguncang layar.
+- Game-New: Atur Sensitivitas bidik terpisah dari Sensitivitas kamera di Pengaturan.
+- Game-Fix: Capture Point dan Deathmatch kini selesai dalam 8 menit, dan ronde Elimination dalam 90 detik.
+- Game-Fix: Pertandingan tim kini tetap berjalan saat ada pemain yang terputus.
+- Game-Fix: Sensitivitas kamera kini berlaku di arena Gun dan Sword.
+- Game-Fix: Lava dan jalur api tidak bisa lagi ditangkis.
+- Game-Fix: Papan skor kini memisahkan Tim kamu dan Lawan, dengan sisa waktu di tengah.
+- Game-Fix: Di mode Gun, bar HP di atas kepala kini hanya untuk lawan, dan rekan setim cukup dengan nama.
+
+Saat waktu habis di Capture Point atau Deathmatch, skor tertinggi menang. Di Elimination, tim dengan pemain terbanyak memenangkan ronde, lalu dihitung dari sisa HP. Hasilnya bisa seri, dan Elimination berakhir paling lama setelah tujuh ronde.
+Di pertandingan 1 lawan 1, permainan menunggu lawan yang terputus paling lama 30 detik sepanjang pertandingan. Di pertandingan tim, karakter yang terputus tetap bisa tertembak.
+
 ### Mobil dan jalanan di tablet
 
 - Game-Fix: Mobil, velg dan rem kini lebih ringan ditampilkan di tablet, termasuk saat kamera menghadap Toko Cung, dealer dan pasar.

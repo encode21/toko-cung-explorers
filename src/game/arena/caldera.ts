@@ -107,7 +107,6 @@ export function buildCaldera(map: ArenaMap, stage: number, add: Place) {
       for (let z = -d; z < d; z += 0.5) box(s * 5, -0.08, z, 2, 0.16, 0.14, metal);
       for (const x of [4, 5, 6]) box(s * x, -0.064, 0, 0.075, 0.15, d * 2, brass);
     }
-    box(0, 0.012, 0, 4, 0.023, 4, "#f33b12", 0, true);
     for (let i = -3; i <= 3; i++) box(i * 0.54, 0.028, 0, 0.09, 0.012, 3.6, "#ffb833", 0.13, true);
   } else {
     // Stretch just the outer vertices of the annulus to meet the square paving.
@@ -179,8 +178,13 @@ export function buildCaldera(map: ArenaMap, stage: number, add: Place) {
 
   // Lake, mineral crust and cascades, all below the combat surface.
   const lava = [
-    new PlaneGeometry(164, length + 132).rotateX(-Math.PI / 2).translate(0, level, length / 2),
+    // Fine enough for the swell in CraterLava.
+    new PlaneGeometry(164, length + 132, 54, Math.round((length + 132) / 3))
+      .rotateX(-Math.PI / 2)
+      .translate(0, level, length / 2),
   ];
+  // The hot tile on the bridge burns like the lake.
+  if (stage === 1) lava.push(new PlaneGeometry(4, 4).rotateX(-Math.PI / 2).translate(0, 0.022, 0));
   for (let i = 0; i < length + 90; i++) {
     const a = i * 2.4,
       z = -38 + ((i * 37.71) % (end + 53));

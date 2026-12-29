@@ -32,6 +32,8 @@ export function spreadOf(
 export const grenade: { fuse: number; radius: number; damage: number; cooldown: number };
 export const botLevels: string[];
 export const ZONE: number;
+export const timeLimits: Record<string, number>;
+export const eliminationRounds: number;
 export const bombTimes: { round: number; plant: number; defuse: number; fuse: number };
 export function usable(
   m: { mode: string; attack: number; bomb: Point | null; points: { x: number; z: number }[] },

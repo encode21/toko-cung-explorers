@@ -232,6 +232,9 @@ export const duelModes = ["best", "life", "duel"];
 export const DT = 1 / 30;
 /** Capture zones and bomb sites share this radius. Seconds for the bomb mode. */
 export const ZONE = 3.8;
+/** Seconds per round in elimination, per match in the other two. Draws cannot stretch elimination past its last round. */
+export const timeLimits = { capture: 480, deathmatch: 480, elimination: 90 };
+export const eliminationRounds = 7;
 export const bombTimes = { round: 90, plant: 3, defuse: 5, fuse: 30 };
 /** What holding the use key does here. The client freezes its own prediction by the same rule. */
 export function usable(m, p) {

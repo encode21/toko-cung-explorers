@@ -3,7 +3,7 @@ import { BackSide, Group, RepeatWrapping } from "three";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
-import { noise } from "./dungeon-shaders";
+import { lavaTime, noise } from "./dungeon-shaders";
 
 export function Masonry({ volcanic }: { volcanic: boolean }) {
   const stone = useTexture("/assets/mountain/rock-face.webp");
@@ -31,6 +31,7 @@ export function Masonry({ volcanic }: { volcanic: boolean }) {
       diffuseColor.rgb *= clamp(vec3(.34) + grit*1.94 + sand*.87, .46, 1.67);`,
         );
         if (!volcanic) return;
+        shader.uniforms["lavaTime"] = lavaTime;
         shader.vertexShader =
           "varying vec3 basalt;\n" +
           shader.vertexShader.replace(
@@ -39,7 +40,7 @@ export function Masonry({ volcanic }: { volcanic: boolean }) {
           );
         shader.fragmentShader =
           noise +
-          "\nvarying vec3 basalt;\n" +
+          "\nvarying vec3 basalt;\nuniform float lavaTime;\n" +
           shader.fragmentShader.replace(
             "#include <emissivemap_fragment>",
             /* glsl */ `
@@ -49,6 +50,8 @@ export function Masonry({ volcanic }: { volcanic: boolean }) {
             float n = noise(cell) + .34*noise(cell*2.7) + .12*noise(cell*7.3);
             float vein = abs(n-.57);
             float intensity = smoothstep(.48,.84,noise(cell*.51)) * (1.-smoothstep(.12,1.6,basalt.y));
+            // Heat travels along the joints in slow waves.
+            intensity *= .72 + .62*noise(basalt.xz*.21 - lavaTime*vec2(.42,.27));
             float fissure = (1.-smoothstep(.003,.021,vein)) + .27*(1.-smoothstep(.0,.12,vein));
             diffuseColor.rgb *= clamp(.4 + grit.r*2.3 + n*.57,.48,1.46);
             totalEmissiveRadiance += vec3(1.,.115,.006) * (intensity*fissure + .37*smoothstep(.2,3.6,-basalt.y));

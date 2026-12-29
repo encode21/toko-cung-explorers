@@ -116,7 +116,7 @@ function duty(m, p, b) {
 export function think(m, p, b) {
   b.t += DT;
   const s = skill[m.level ?? 2];
-  const foes = m.players.filter((v) => v.team === 1 - p.team && v.hp > 0 && !v.offline);
+  const foes = m.players.filter((v) => v.team === 1 - p.team && v.hp > 0);
   const eye = { x: p.x, y: p.y + 1.42, z: p.z };
   const far = (v) => Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
   // A peeking body shows its head and shoulders beside the cover.

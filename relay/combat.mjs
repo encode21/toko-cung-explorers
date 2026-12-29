@@ -22,6 +22,8 @@ import {
   grenade,
   blends,
   bombTimes,
+  timeLimits,
+  eliminationRounds,
   usable,
   ZONE,
 } from "./arena-world.mjs";
@@ -121,7 +123,7 @@ function round(m) {
   m.bomb = null;
   // Teams take turns to attack.
   m.attack = (m.round + 1) % 2;
-  m.clock = bombTimes.round;
+  m.clock = timeLimits[m.mode] ?? bombTimes.round;
   m.why = "";
   const [a, , c] = m.map.points;
   // fill runs from -100 (red) to 100 (blue). team is the owner.
@@ -310,7 +312,8 @@ function infuse(m, p, b) {
   }
 }
 function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.kit) {
-  if (!a || a.hp <= 0 || a.rise > 0 || a.immune > 0 || a.offline) return 0;
+  // Dropping the connection does not save anyone in a team match, which plays on.
+  if (!a || a.hp <= 0 || a.rise > 0 || a.immune > 0 || (a.offline && !m.gun)) return 0;
   if (a.dash > 0) {
     // Slipping a real blow at the last moment opens a counter. Hazards do not count.
     if (!m.gun && weight && p.id && !a.focus) {
@@ -319,7 +322,8 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     }
     return 0;
   }
-  if (a.parry > 0) {
+  // Hazards carry no weight. There is no blow to turn aside.
+  if (a.parry > 0 && weight) {
     p.slow = 1;
     a.focus = 1.8;
     unbalance(m, p, 45);
@@ -516,6 +520,30 @@ function bombRound(m, alive) {
   if (!left(1 - attack)) endRound(m, attack, "Tim bertahan tumbang");
   else if (!m.bomb && !left(attack)) endRound(m, 1 - attack, "Tim penyerang tumbang");
   else if (!m.bomb && m.clock <= 0) endRound(m, 1 - attack, "Waktu habis");
+}
+/** Out of time. The better score or the healthier team wins, otherwise nobody does. */
+const lead = (a, b) => (a === b ? -1 : a > b ? 0 : 1);
+const ahead = (m) => lead(...m.score.map(Math.floor));
+function timeUp(m, alive) {
+  if (!timeLimits[m.mode] || (m.clock -= DT) > 0) return;
+  if (m.mode !== "elimination") return finish(m, ahead(m), "Waktu habis");
+  const sum = (t, of) => alive.reduce((n, p) => n + (p.team === t ? of(p) : 0), 0);
+  const left = lead(
+    sum(0, () => 1),
+    sum(1, () => 1),
+  );
+  const team =
+    left < 0
+      ? lead(
+          sum(0, (p) => p.hp),
+          sum(1, (p) => p.hp),
+        )
+      : left;
+  if (team >= 0) endRound(m, team, "Waktu habis");
+  else {
+    m.why = "Waktu habis, seri";
+    m.breakTime = 3;
+  }
 }
 const dirOf = (p) => ({
   x: Math.sin(p.yaw) * Math.cos(p.pitch),
@@ -1105,7 +1133,8 @@ function dungeon(m, alive) {
   }
   for (const b of m.bots) monster(m, b, alive);
   if (m.stage === 1 && trail.phase === "fight" && m.roundTick % 30 === 0)
-    for (const p of alive) if (Math.abs(p.z) < 2 && Math.abs(p.x) < 2) hurt(m, { team: 1 }, p, 15);
+    for (const p of alive)
+      if (Math.abs(p.z) < 2 && Math.abs(p.x) < 2) hurt(m, { team: 1 }, p, 15, 0);
   if (!m.players.some((p) => !p.waiting && p.hp > 0)) return finish(m, 1, "Kelompok tumbang");
   if (m.bots.some((b) => b.hp > 0)) return;
   if (trail.phase === "guards") trail.phase = "open";
@@ -1142,6 +1171,8 @@ export function tick(m, inputs) {
         m.stage++;
         for (const p of m.players) p.waiting = false;
       }
+      if (m.mode === "elimination" && m.round >= eliminationRounds)
+        return finish(m, ahead(m), "Ronde terakhir selesai");
       round(m);
     }
     return;
@@ -1149,7 +1180,11 @@ export function tick(m, inputs) {
   // Take turns going first, or one team would win every exchange that lands on the same step.
   const order = m.gun && m.roundTick % 2 ? [...m.players].reverse() : m.players;
   for (const p of order) {
-    if (p.team < 0 || p.waiting || p.offline) continue;
+    if (p.team < 0 || p.waiting) continue;
+    if (p.offline) {
+      p.immune = Math.max(0, p.immune - DT);
+      continue;
+    }
     if (p.hp <= 0) {
       inputs.delete(p.id);
       if (p.respawn > 0 && (p.respawn -= DT) <= 0) spawn(m, p);
@@ -1206,7 +1241,10 @@ export function tick(m, inputs) {
   m.roundTick = (m.roundTick || 0) + 1;
   fly(m);
   if (m.phase === "done") return;
-  const alive = m.players.filter((p) => p.team >= 0 && !p.waiting && p.hp > 0 && !p.offline);
+  // A dropped gunner still stands on the field, so the round is not lost before the body falls.
+  const alive = m.players.filter(
+    (p) => p.team >= 0 && !p.waiting && p.hp > 0 && (m.gun || !p.offline),
+  );
   if (m.mode === "capture") {
     capture(m, alive);
   } else if (m.mode === "bomb") {
@@ -1220,6 +1258,7 @@ export function tick(m, inputs) {
       else m.breakTime = 3;
     }
   }
+  if (m.phase === "play" && m.breakTime <= 0) timeUp(m, alive);
   if (m.roundTick % 12 === 0)
     for (const a of [...m.bots, ...alive]) {
       const z = m.zones.find((z) => z.owner !== a.id && distance(a, z) < 1.55);

@@ -49,6 +49,7 @@ import {
   kalderaAwards,
   guardians,
   bombTimes,
+  timeLimits,
   usable,
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
@@ -59,9 +60,11 @@ import "./arena.css";
 
 const details: Record<string, string> = {
   capture:
-    "Rebut titik A, B, dan C. Isi sampai 100%, lalu titik itu memberi poin selama tim kamu memegangnya. 100 poin menang.",
-  deathmatch: "Tim pertama dengan 20 eliminasi menang. Pemain yang tumbang hidup kembali.",
-  elimination: "Satu nyawa per ronde. Menangkan tiga ronde untuk meraih kemenangan.",
+    "Rebut titik A, B, dan C. Isi sampai 100%, lalu titik itu memberi poin selama tim kamu memegangnya. 100 poin menang, atau skor tertinggi setelah 8 menit.",
+  deathmatch:
+    "Tim pertama dengan 20 eliminasi menang, atau skor tertinggi setelah 8 menit. Pemain yang tumbang hidup kembali.",
+  elimination:
+    "Satu nyawa, 90 detik per ronde. Menangkan tiga ronde. Saat waktu habis, tim dengan pemain atau HP terbanyak menang.",
   bomb: "Penyerang memasang bom di A atau B, penjaga menjinakkannya. Peran bertukar tiap ronde. Menangkan tiga ronde.",
   best: "Menangkan dua ronde. HP dan jurus pulih setiap ronde.",
   life: "Duel satu lawan satu. Sekali tumbang, duel selesai.",
@@ -281,9 +284,11 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           ? kalderaAwards[room.stage]
           : "Kaldera ditaklukkan"
         : "Kelompok tumbang"
-      : p?.team === room.winner
-        ? "Kamu menang!"
-        : "Tim " + team(room.winner) + " menang"
+      : room.winner < 0
+        ? "Seri"
+        : p?.team === room.winner
+          ? "Kamu menang!"
+          : "Tim " + team(room.winner) + " menang"
     : gun
       ? "Markas Cawang"
       : "Gua Kaldera";
@@ -672,7 +677,6 @@ function CombatHud({
       {touch("leanRight", "Intip kanan")}
     </>
   );
-  const score = m.score.map(Math.floor);
   if (hunt && fallen && !spectating) return null;
   return (
     <>
@@ -757,37 +761,31 @@ function CombatHud({
           </>
         ) : (
           <>
-            <strong>
-              {hunt ? (
-                <>
-                  <Flag size={16} />
-                  {m.stage < 4 ? m.stage + 1 + " / 4" : "Tantangan " + (m.stage - 3)} ·{" "}
-                  {stages[m.stage]} · {huntLevels[m.level ?? 1]!.name}
-                </>
-              ) : (
-                <>
-                  <b>{score[0]}</b>
-                  {modes[m.mode]} · {goal[m.mode]}
-                  <b>{score[1]}</b>
-                </>
-              )}
-            </strong>
+            {hunt ? (
+              <strong>
+                <Flag size={16} />
+                {m.stage < 4 ? m.stage + 1 + " / 4" : "Tantangan " + (m.stage - 3)} ·{" "}
+                {stages[m.stage]} · {huntLevels[m.level ?? 1]!.name}
+              </strong>
+            ) : (
+              <Versus m={m} p={p} />
+            )}
             {m.mode === "capture" ? (
               <Zones m={m} />
-            ) : (
-              <span className={m.bomb ? "battle-armed" : ""}>
-                {hunt
-                  ? trail?.phase === "exit"
-                    ? kalderaAwards[m.stage] + " · Lewati gerbang emas"
-                    : trail?.phase === "open"
-                      ? "Masuki arena"
-                      : trail?.phase === "guards"
-                        ? "Kalahkan penjaga jalur · " + remaining
-                        : "Penjaga tersisa " + remaining
-                  : m.mode === "bomb"
-                    ? bombStatus(m, p)
-                    : "Ronde " + m.round}
+            ) : hunt ? (
+              <span>
+                {trail?.phase === "exit"
+                  ? kalderaAwards[m.stage] + " · Lewati gerbang emas"
+                  : trail?.phase === "open"
+                    ? "Masuki arena"
+                    : trail?.phase === "guards"
+                      ? "Kalahkan penjaga jalur · " + remaining
+                      : "Penjaga tersisa " + remaining}
               </span>
+            ) : (
+              m.mode === "bomb" && (
+                <span className={m.bomb ? "battle-armed" : ""}>{bombStatus(m, p)}</span>
+              )
             )}
           </>
         )}
@@ -943,13 +941,34 @@ const time = (s: number) => {
 };
 function bombStatus(m: Match, p: Fighter) {
   const attacks = p.team === m.attack;
-  if (m.bomb)
-    return (
-      (p.team < 0 ? "Bom aktif" : attacks ? "Jaga bom" : "Jinakkan bom") + " · " + time(m.bomb.ttl)
-    );
+  if (m.bomb) return p.team < 0 ? "Bom aktif" : attacks ? "Jaga bom" : "Jinakkan bom";
   const job =
     p.team < 0 ? team(m.attack) + " menyerang" : attacks ? "Pasang bom di A / B" : "Jaga A dan B";
-  return job + " · " + time(m.clock);
+  return job;
+}
+/** Both sides with their score, and between them the time left and what wins. */
+function Versus({ m, p }: { m: Match; p: Fighter }) {
+  const timed = m.gun && time(m.bomb ? m.bomb.ttl : m.clock);
+  const side = (n: number) => (
+    <div className={"team" + n} data-mine={p.team === n || undefined}>
+      <small>{p.team === n ? (m.gun ? "Tim kamu" : "Kamu") : p.team < 0 ? team(n) : "Lawan"}</small>
+      <b>{Math.floor(m.score[n]!)}</b>
+    </div>
+  );
+  return (
+    <div className="battle-versus">
+      {side(0)}
+      <div>
+        <b>{timed || "Ronde " + m.round}</b>
+        <small>
+          {modes[m.mode]} ·{" "}
+          {timed && m.mode in { elimination: 1, bomb: 1 } && "Ronde " + m.round + " · "}
+          Target {goal[m.mode]}
+        </small>
+      </div>
+      {side(1)}
+    </div>
+  );
 }
 /** The three zones with how far each is taken. */
 function Zones({ m }: { m: Match }) {

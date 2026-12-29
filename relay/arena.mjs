@@ -29,6 +29,9 @@ const actions = [
   "parry",
   "nade",
 ];
+/** How long a dropped player keeps the slot. Only 1v1 waits, so there it is shared by the whole match. */
+const HOLD = 30000;
+const waits = (m) => m.mode !== "hunt" && m.size === 1;
 const number = (v, limit) => (Number.isFinite(v) ? clamp(v, -limit, limit) : 0);
 function allowed(r, a) {
   const m = r.match;
@@ -90,7 +93,7 @@ export function createArena(send, book) {
   function pause(m, now) {
     const deadlines = m.players.filter((p) => p.team >= 0 && p.offline).map((p) => p.offline);
     m.pause =
-      m.phase === "play" && m.mode !== "hunt" && deadlines.length
+      m.phase === "play" && waits(m) && deadlines.length
         ? Math.max(0, Math.ceil((Math.min(...deadlines) - now) / 1000))
         : 0;
   }
@@ -153,6 +156,7 @@ export function createArena(send, book) {
     a.ws = ws;
     ws.arena = a;
     if (a.player) {
+      if (a.player.offline) a.player.spare = a.player.offline - Date.now();
       a.player.offline = 0;
       a.player.connection = connection;
       pause(a.room.match, Date.now());
@@ -166,8 +170,9 @@ export function createArena(send, book) {
     a.ws = null;
     if (!a.room || a.room.match.phase !== "play") return leave(a, true);
     a.room.inputs.delete(a.id);
-    a.player.offline = Date.now() + 30000;
-    pause(a.room.match, Date.now());
+    const m = a.room.match;
+    a.player.offline = Date.now() + (waits(m) ? (a.player.spare ?? HOLD) : HOLD);
+    pause(m, Date.now());
     notify(a.group);
   }
   function join(a, r) {
@@ -362,6 +367,7 @@ export function createArena(send, book) {
         return state(a, "Tunggu semua pemain siap.");
       m.game++;
       m.pause = 0;
+      for (const v of m.players) v.spare = HOLD;
       start(m);
     } else if (
       host &&

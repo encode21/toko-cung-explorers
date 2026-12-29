@@ -132,7 +132,7 @@ test("signed visit gates, channel isolation, host transfer and locked 5v5 with a
   arena.disconnect(users[10]);
   assert.equal(room().pause, 0);
   arena.disconnect(users[1]);
-  assert.equal(room().pause, 30);
+  assert.equal(room().pause, 0, "a team match plays on");
   const end = users[0].data.room.players[1].offline;
   arena.step(end + 1);
   assert.equal(room().pause, 0);
@@ -162,6 +162,61 @@ test("duel freezes for 29 seconds, reconnect restores the fighter and timeout aw
   arena.step(room().players[1].offline);
   assert.equal(room().phase, "done");
   assert.equal(room().winner, 0);
+});
+test("a 1v1 waits 30 seconds per player in total, and a dropped team player can still be hit", () => {
+  const { arena, send, room, join, users, connect } = setup("gun", 2);
+  send(0, "create", { mode: "deathmatch" });
+  join(1);
+  send(0, "start");
+  const p = room().players[1];
+  arena.disconnect(users[1]);
+  p.offline -= 20000;
+  const ws = connect(1, "back");
+  assert.equal(p.offline, 0);
+  arena.disconnect(ws);
+  assert.ok(p.offline - Date.now() <= 10000);
+  assert.equal(room().pause, 10);
+  arena.step(p.offline);
+  assert.equal(room().winner, 0);
+
+  const m = match("deathmatch", 2);
+  Object.assign(m.players[0], { x: 0, z: 1 });
+  Object.assign(m.players[1], { x: 0, z: -1, immune: 0, offline: 1 });
+  tick(m, input({ fire: true }));
+  assert.ok(m.players[1].hp < 100);
+
+  const last = match("elimination", 2);
+  last.players[1].hp = 0;
+  last.players[3].offline = 1;
+  steps(last, 5);
+  assert.deepEqual(last.score, [0, 0], "a short drop does not lose the round");
+  assert.equal(last.breakTime, 0);
+});
+test("gun matches end when the clock runs out", () => {
+  for (const mode of ["deathmatch", "capture"])
+    for (const [score, winner] of [
+      [[4, 7], 1],
+      [[3, 3], -1],
+    ]) {
+      const m = match(mode);
+      m.score = score;
+      m.clock = DT / 2;
+      tick(m, new Map());
+      assert.deepEqual([m.phase, m.winner, m.reason], ["done", winner, "Waktu habis"]);
+    }
+  const m = match("elimination", 2);
+  m.players[1].hp = 40;
+  m.clock = DT / 2;
+  tick(m, new Map());
+  assert.deepEqual([m.phase, m.score], ["play", [1, 0]], "the healthier team takes the round");
+  const idle = match("elimination");
+  steps(idle, 30 * 60 * 20);
+  assert.deepEqual([idle.phase, idle.winner, idle.round], ["done", -1, 7]);
+  const late = match("elimination");
+  late.round = 7;
+  late.players[0].hp = 0;
+  steps(late, 95);
+  assert.deepEqual([late.phase, late.winner, late.round], ["done", 1, 7]);
 });
 test("private invitation, public last slot, late kit selection and boss lock", () => {
   const { send, room, join, users, arena } = setup("sword", 6);
@@ -741,6 +796,17 @@ test("Buto spreads a volley sideways, Kaldera erupts in a line, overlapping mark
   }
 });
 
+test("a parry cannot turn lava aside", () => {
+  const m = match("hunt");
+  m.stage = 1;
+  m.map = bounds(false, 1, 1, true);
+  m.map.trail.phase = "fight";
+  const p = m.players[0];
+  Object.assign(m.bots[0], { x: 0, z: -15, rise: 9999 });
+  Object.assign(p, { x: 0, z: 0, immune: 0, parry: 9 });
+  steps(m, 31);
+  assert.deepEqual([p.hp, p.focus], [85, 0]);
+});
 test("dungeon distinguishes contact, a shield, a successful parry and an invulnerable dodge", () => {
   for (const [status, expected] of [
     ["shield", "block"],

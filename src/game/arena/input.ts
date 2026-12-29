@@ -1,4 +1,5 @@
 import { clamp } from "../../../relay/arena-world.mjs";
+import { useGameSettings } from "@/state/game-settings";
 import { useArena, type Command, type Match } from "./store";
 
 const empty = () => ({
@@ -33,7 +34,10 @@ export function resetInput() {
   Object.assign(controls, empty());
 }
 export function look(x: number, y: number, gun: boolean) {
-  const scale = 0.0038 - (gun ? 0.0022 * gunView.zoom : 0);
+  const { cameraSensitivity, aimSensitivity } = useGameSettings.getState();
+  const zoom = gun ? gunView.zoom : 0;
+  const scale =
+    (0.0038 - 0.0022 * zoom) * cameraSensitivity * (1 + (aimSensitivity - 1) * Math.min(1, zoom));
   controls.yaw += x * scale;
   controls.pitch = clamp(controls.pitch - y * scale, gun ? -1.42 : -0.78, gun ? 1.42 : 0.3);
 }

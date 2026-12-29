@@ -181,6 +181,26 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
     source.start();
     return;
   }
+  if (kind === "whizz") {
+    // The crack of a passing round, falling in pitch as it leaves.
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner(),
+      at = ctx.currentTime;
+    source.buffer = shot(ctx, 1);
+    source.playbackRate.value = 1.5 + Math.random() * 0.3;
+    filter.type = "bandpass";
+    filter.Q.value = 2.2;
+    filter.frequency.setValueAtTime(5200, at);
+    filter.frequency.exponentialRampToValueAtTime(1300, at + 0.13);
+    gain.gain.setValueAtTime(0.5 * near, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.15);
+    pan.pan.value = (ear?.pan ?? 0) * 0.9;
+    source.connect(filter).connect(gain).connect(pan).connect(bus);
+    source.start(at, 0, 0.16);
+    return;
+  }
   if (kind === "step") {
     const source = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
