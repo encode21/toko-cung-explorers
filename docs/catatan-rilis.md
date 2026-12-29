@@ -9,6 +9,13 @@
 
 Noda gelap dan pantulan bergelombang pada bodi mobil di tablet sudah hilang. Perubahan kota berlaku saat kamu berkendara, menunggangi pet, maupun berjalan kaki, tanpa mengubah pengaturan grafis.
 
+### Tingkat Sulit untuk Tanker dan tim
+
+- Game-Fix: Di tingkat Sulit, Tanker kini menerima damage 15% lebih kecil, bukan 30%.
+- Game-Fix: Di tingkat Sulit, serangan musuh makin kuat untuk setiap teman yang ikut, terutama di Tk. 1 sampai Tk. 4.
+
+Main sendiri dengan peran lain tidak berubah. Mudah dan Normal juga tetap.
+
 ### Lawan bos Gua Kaldera langsung
 
 - Game-New: Mulai langsung dari Tk. 5 atau Tk. 6 lewat panel **Level**, setelah bos sebelumnya kamu kalahkan.

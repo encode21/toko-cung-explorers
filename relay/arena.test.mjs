@@ -1647,15 +1647,24 @@ test("every dungeon role moves in its own way and support heals instead of strik
 });
 
 test("the tanker takes less and freezes guards, while a boss only slows down", () => {
-  const blow = (kit) => {
+  const blow = (kit, level = 1, stage = 0, alone = false) => {
     const { m, p, ally, b } = roleMatch(kit);
     ally.x = 9;
+    ally.waiting = alone;
+    Object.assign(m, { level, stage });
     Object.assign(p, { hp: 100, immune: 0 });
     Object.assign(b, { attack: 0, swing: 0, type: 0 });
     for (let i = 0; i < 60 && p.hp === 100; i++) tick(m, new Map());
     return 100 - p.hp;
   };
   assert.equal(blow(2), Math.round(blow(0) * 0.7));
+  // Sulit leaves a Tanker less cover, and a second hero makes every blow land harder.
+  assert.equal(blow(2, 2), Math.round(blow(0, 2) * 0.85));
+  const solo = blow(0, 2, 0, true);
+  assert.deepEqual(
+    [solo, blow(0, 2), blow(0, 2, 4)],
+    [1, 1.6, 1.38].map((k) => Math.round(14 * 1.5 * k)),
+  );
 
   const { m, b } = roleMatch(2);
   const boss = { ...b, id: "boss", x: 1.2, boss: true };

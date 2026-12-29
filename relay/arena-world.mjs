@@ -118,9 +118,33 @@ export const loud = (p) => p.speed > 6.8 && !p.vy && !p.slide;
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const botLevels = ["Mudah", "Normal", "Sulit"];
 export const huntLevels = [
-  { name: "Mudah", health: 0.8, damage: 0.75, tempo: 0.9, crowd: 0.12, extra: 0 },
-  { name: "Normal", health: 1.5, damage: 1.25, tempo: 1.1, crowd: 0.12, extra: 0 },
-  { name: "Sulit", health: 1.65, damage: 1.5, tempo: 1.25, crowd: 0.28, extra: 1 },
+  {
+    name: "Mudah",
+    health: 0.8,
+    damage: 0.75,
+    tempo: 0.9,
+    crowd: [0.12, 0.12],
+    armor: 0.7,
+    extra: 0,
+  },
+  {
+    name: "Normal",
+    health: 1.5,
+    damage: 1.25,
+    tempo: 1.1,
+    crowd: [0.12, 0.12],
+    armor: 0.7,
+    extra: 0,
+  },
+  {
+    name: "Sulit",
+    health: 1.65,
+    damage: 1.5,
+    tempo: 1.25,
+    crowd: [0.6, 0.38],
+    armor: 0.85,
+    extra: 1,
+  },
 ];
 /** How close to stand to a fallen mate, and how long, to bring them back. */
 export const rescue = { range: 1.8, time: 3.5, hp: 40 };
@@ -181,7 +205,8 @@ export const swords = [
   {
     name: "Frost",
     role: "Tanker",
-    style: "Serangan: berat dan cepat menjatuhkan musuh. Menerima damage 30% lebih kecil",
+    style:
+      "Serangan: berat dan cepat menjatuhkan musuh. Menerima damage 30% lebih kecil, 15% di tingkat Sulit",
     damage: [28, 14, 62],
     raid: [44, 26, 120],
     radius: 6,

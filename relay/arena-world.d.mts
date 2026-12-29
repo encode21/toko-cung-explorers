@@ -45,8 +45,10 @@ export const huntLevels: {
   damage: number;
   /** Speeds up wind-ups and shortens the rest between attacks. */
   tempo: number;
-  /** How much harder each blow lands per extra hero. */
-  crowd: number;
+  /** How much harder each blow lands per extra hero: stages 1 to 4, then the two optional bosses. */
+  crowd: [number, number];
+  /** The share of each blow that a Tanker takes. */
+  armor: number;
   extra: number;
 }[];
 export const rescue: { range: number; time: number; hp: number };

@@ -470,7 +470,8 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
     emit(m, "stagger", a);
   }
   // Drawing every blow only works for a body that can take them.
-  if (m.mode === "hunt" && a.team === 0 && a.kit === 2) amount = Math.round(amount * 0.7);
+  if (m.mode === "hunt" && a.team === 0 && a.kit === 2)
+    amount = Math.round(amount * huntLevels[m.level ?? 1].armor);
   const absorbed = Math.min(a.shield || 0, amount);
   if (absorbed) a.shield -= absorbed;
   const damage = Math.min(a.hp, amount - absorbed);
@@ -1557,7 +1558,8 @@ function monster(m, b, heroes) {
   const rage = b.boss && b.hp < b.max / 2;
   const { damage, tempo, crowd } = huntLevels[m.level ?? 1];
   // A group shares the blows and can lift each other up, so each one lands harder.
-  const blow = damage * (1 + crowd * (m.players.filter((p) => !p.waiting).length - 1));
+  const blow =
+    damage * (1 + crowd[Number(m.stage >= 4)] * (m.players.filter((p) => !p.waiting).length - 1));
   const ranged = [1, 3, 5, 6].includes(b.type);
   const reach = ranged ? 10 : b.type >= 2 ? 12 : b.radius + 2.6;
   const target = b.wind > 0 ? b.aim : a;
