@@ -3,6 +3,7 @@ import test from "node:test";
 import { adminDelivery } from "../src/game/delivery/model.ts";
 import {
   cityDock,
+  courierAlerts,
   courierKind,
   courierTrip,
   courierTrips,
@@ -75,4 +76,32 @@ test("the courier walks from the clickable spot to the stationary bed, loads, bo
       assert.ok(Number.isFinite(pose(15, 15).vehicle.z));
     }
   }
+});
+
+test("the owner is alerted once per troubled trip and per sickness", () => {
+  const gimmick = { key: "flat_tire", label: "Ban Bocor", text: "Aduh, ban bocor di jalan!" };
+  const trip = { ...offer, vehicleId: 1, npcName: "Bu Romlah", status: "IN_TRANSIT", etaAt: "x" };
+  const budi = { id: 9, name: "Mas Budi", status: "SICK", lastPaidDay: "2026-12-28" };
+  const delivery = {
+    vehicles: [{ id: 1, type: "viar" }],
+    couriers: [{ ...admin, status: "DELIVERING" }, budi],
+    orders: [
+      { ...trip, gimmick },
+      { ...trip, id: 5, gimmick },
+    ],
+  };
+  const [flat, sick, ...rest] = courierAlerts(delivery);
+  assert.equal(rest.length, 0);
+  assert.equal(flat.title, "Ban Bocor · Nisa");
+  assert.equal(sick.title, "Mas Budi sakit");
+  assert.match(sick.hint, /hari ini supaya pulih/);
+
+  const paid = { ...budi, lastPaidDay: "2026-12-29" };
+  const [again] = courierAlerts({ ...delivery, orders: [], couriers: [paid] });
+  assert.notEqual(again.key, sick.key);
+
+  const calm = { ...delivery, couriers: [admin], orders: [{ ...trip, gimmick: null }] };
+  assert.deepEqual(courierAlerts(calm), []);
+  const self = { ...trip, gimmick, assignedSelf: true };
+  assert.deepEqual(courierAlerts({ ...calm, orders: [self] }), []);
 });

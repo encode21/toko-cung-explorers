@@ -158,12 +158,12 @@ export function adminDelivery(delivery: DeliverySnapshot) {
 }
 
 /** A pending admin request has one thread across the inbox and CungChat. */
-export function adminRequest(orders: DeliveryOrder[] | undefined) {
-  const offer = orders?.find((o) => o.status === "PREPARED" && o.courierId);
+export function adminRequest(delivery: DeliverySnapshot | null | undefined) {
+  const offer = delivery?.orders.find((o) => o.status === "PREPARED" && o.courierId);
   return offer
     ? {
         id: `admin-${offer.id}`,
-        name: "Nisa",
+        name: delivery?.couriers.find((c) => c.id === offer.courierId)?.name ?? "Admin pesanan",
         preview: `${offer.boxes} dus untuk ${offer.npcName} sudah siap. Boleh aku berangkat?`,
         at: offer.createdAt,
       }

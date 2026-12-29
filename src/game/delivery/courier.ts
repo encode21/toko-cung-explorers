@@ -60,6 +60,34 @@ export function courierTrips(delivery: DeliverySnapshot) {
   });
 }
 
+/** What the owner should know without opening Warungku: trouble on the road and couriers off sick. */
+export function courierAlerts(delivery: DeliverySnapshot) {
+  const sick = delivery.couriers
+    .filter((c) => c.status === "SICK")
+    .map((c) => ({
+      // Only paying cures a courier, so a new pay day means a new sickness.
+      key: `sick-${c.id}-${c.lastPaidDay}`,
+      title: `${c.name} sakit`,
+      text: "Belum bisa mengantar pesanan.",
+      hint: "Bayar gaji kurir hari ini supaya pulih.",
+      tab: "kurir",
+    }));
+  const trouble = courierTrips(delivery).flatMap(({ order, courier }) =>
+    order.gimmick
+      ? [
+          {
+            key: `trip-${order.id}`,
+            title: `${order.gimmick.label} · ${courier.name}`,
+            text: order.gimmick.text,
+            hint: `Paket ${order.npcName} tetap diantar, tapi sampainya lebih lama.`,
+            tab: "antar",
+          },
+        ]
+      : [],
+  );
+  return [...trouble, ...sick];
+}
+
 type Kind = ReturnType<typeof courierKind>;
 
 // Local +z runs along the street. The courier starts directly behind the bed, on the pavement.

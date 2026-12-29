@@ -6,6 +6,7 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import { WarungScene } from "@/game/warung/WarungScene";
 import { WarungHud } from "@/ui/hud/WarungHud";
+import { CourierAlert } from "@/ui/hud/CourierAlert";
 import { DisasterAlert } from "@/ui/hud/DisasterAlert";
 import { WarungCommunityPanel } from "@/ui/hud/WarungCommunityPanel";
 import { WarungDecorPanel } from "@/ui/hud/WarungDecorPanel";
@@ -291,6 +292,7 @@ export function Preview() {
         >
           {!storePreview && <WarungHud />}
           <DisasterAlert />
+          <CourierAlert />
         </div>
         <PreviewManagementSheet />
         {!inside && !storePreview && (

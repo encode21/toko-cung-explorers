@@ -225,7 +225,7 @@ export function CungChatApp() {
       at: latest.at,
     });
   }
-  const request = adminRequest(data.delivery?.orders);
+  const request = adminRequest(data.delivery);
   if (request) conversations.push({ kind: "admin", status: "Menunggu izin", ...request });
   for (const chat of data.delivery?.chats ?? []) {
     conversations.push({

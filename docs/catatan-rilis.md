@@ -2,6 +2,31 @@
 
 ## 29 Desember 2026
 
+### Masuk Gua Kaldera
+
+- Game-Fix: Kamu bisa langsung masuk Gua Kaldera setelah memilih Spawn di peta, tanpa perjalanan ke Bromo lebih dulu.
+
+Buka peta Bromo, pilih **Gua Kaldera**, lalu ketuk **Spawn**. Dekati pintu gua dan pilih **Masuk**.
+
+### Panen di kebun
+
+- Game-Fix: Menanam dan memanen di kebun rumah tidak lagi tertahan pesan "Tunggu posisi tersinkron" setelah perjalanan jauh.
+
+### Rekrut kurir dan admin
+
+- Game-Fix: Kurir atau admin pengganti kini selalu orang lain, bukan orang yang baru kamu berhentikan.
+
+Setiap orang punya nama sendiri. Orang yang pernah kamu berhentikan baru bisa kembali setelah semua calon lain pernah bekerja di warungmu.
+
+### Kabar kurir pesan antar
+
+- Game-Fix: Kurir yang sudah digaji hari ini tidak lagi jatuh sakit di hari yang sama.
+- Game-New: Popup kini memberi tahu saat kurirmu mengalami kendala di jalan atau sakit, di mana pun kamu bermain.
+
+Kendala seperti ban bocor, hujan deras, atau macet muncul setelah kurir berangkat. Paket tetap diantar, tetapi sampainya lebih lama. Ketuk **Cek antaran** untuk melihat pesanannya.
+
+Kurir yang sakit belum bisa mengantar. Ketuk **Cek kurir**, lalu bayar gajinya supaya pulih. Kurir yang gajinya sudah dibayar tidak akan sakit sampai besok.
+
 ### Bintang Celestial Dragon
 
 - Game-New: Celestial Dragon bisa melayang di atas lingkaran emas dan menghadiahkan mahkota cahaya sementara kepada pemiliknya.

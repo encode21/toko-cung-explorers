@@ -45,12 +45,14 @@ test("only a prepared admin parcel requests approval in the phone inbox", () => 
     npcName: "Teh Euis",
     createdAt: "2026-12-27T02:00:00Z",
   };
-  const request = adminRequest([order]);
+  const couriers = [{ id: order.courierId, name: "Dewi" }];
+  const request = adminRequest({ couriers, orders: [order] });
+  assert.equal(request.name, "Dewi");
   assert.equal(request.id, "admin-12");
   assert.match(request.preview, /3 dus untuk Teh Euis/);
-  assert.equal(adminRequest([{ ...order, courierId: null }]), null);
-  assert.equal(adminRequest([{ ...order, status: "IN_TRANSIT" }]), null);
-  assert.equal(adminRequest([]), null);
+  assert.equal(adminRequest({ couriers, orders: [{ ...order, courierId: null }] }), null);
+  assert.equal(adminRequest({ couriers, orders: [{ ...order, status: "IN_TRANSIT" }] }), null);
+  assert.equal(adminRequest({ couriers, orders: [] }), null);
 });
 
 const start = { x: 0, z: 20 };

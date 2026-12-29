@@ -46,6 +46,10 @@
   border-color: #ffd166;
   color: #5a1a12;
 }
+/* Courier trouble is a heads-up, not a disaster: amber-brown instead of red. */
+.disaster-alert.courier-alert {
+  background: #7a4a12;
+}
 @keyframes disaster-alert-in {
   from {
     opacity: 0;

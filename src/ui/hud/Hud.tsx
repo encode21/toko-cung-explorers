@@ -39,6 +39,7 @@ import { PetHud } from "./PetHud";
 import { BarnHud } from "./BarnHud";
 import { GardenShortcut, KebunRuntime } from "./GardenShortcut";
 import { StaffRuntime } from "@/game/staff/StaffRuntime";
+import { CourierAlert } from "./CourierAlert";
 import { DisasterAlert } from "./DisasterAlert";
 import { DailyRecapCard } from "./DailyRecapCard";
 import { PrologRuntime } from "@/game/prolog/PrologRuntime";
@@ -179,6 +180,7 @@ export function Hud() {
         <UsahaHud />
         <WarungSfx />
         <DisasterAlert />
+        <CourierAlert />
         <DailyRecapCard visible={playing && !sheet} />
         <div
           className="mmo-topbar"

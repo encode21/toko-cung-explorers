@@ -26,7 +26,7 @@ const SECTIONS = [
 function AdminPortrait() {
   return (
     <div className="delivery-admin-portrait">
-      <AvatarPortrait avatar={NPC_AVATARS["npc-delivery-admin"]!} size="sm" label="Nisa" />
+      <AvatarPortrait avatar={NPC_AVATARS["npc-delivery-admin"]!} size="sm" label="Admin pesanan" />
       <ParcelArt />
     </div>
   );
@@ -87,7 +87,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
             <LockKeyhole size={20} aria-hidden /> Terbuka di Lv. 2
           </h4>
           <p>
-            Mulai antar sendiri dengan motor di Lv. 2. Rekrut Nisa dan kurir mulai warung Lv. 4.
+            Mulai antar sendiri dengan motor di Lv. 2. Rekrut admin dan kurir mulai warung Lv. 4.
           </p>
           <span className="delivery-badge">
             {warung.levelName} · Lv. {warung.level}
@@ -585,7 +585,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
           <div className="delivery-admin-intro">
             <AdminPortrait />
             <div>
-              <strong>Nisa · Admin pesanan</strong>
+              <strong>Admin pesanan</strong>
               <p>
                 Naikkan warung ke Lv. 4 (Agen) untuk merekrutku. Aku siapkan paket dan tunggu izinmu
                 sebelum berangkat.
@@ -629,7 +629,7 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
               <div className="delivery-admin-intro">
                 <AdminPortrait />
                 <div>
-                  <strong>Nisa · Admin pesanan</strong>
+                  <strong>Admin pesanan</strong>
                   <p>Aku siapkan paket dan tunggu izinmu sebelum berangkat.</p>
                 </div>
               </div>

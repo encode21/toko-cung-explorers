@@ -124,7 +124,7 @@ export function usePhoneNotices() {
           at: Date.parse(d.lastRemindedAt),
         });
     // Order pesan antar via chat HP: masuk Kotak Masuk seperti kabar warung, buka thread Cung Chat (Terima/Tolak).
-    const request = adminRequest(delivery?.orders);
+    const request = adminRequest(delivery);
     if (request) out.push({ ...request, at: Date.parse(request.at) });
     for (const c of delivery?.chats ?? [])
       out.push({
