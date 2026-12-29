@@ -9,11 +9,13 @@ import {
   ground,
   moveBody,
   rayMap,
+  swords,
   weapons,
   spreadOf,
   eyeHeight,
   clamp,
   grenade,
+  blends,
   bombTimes,
   usable,
   ZONE,
@@ -226,6 +228,38 @@ function unbalance(m, b, amount) {
   b.down = b.boss ? 4 : 2.2;
   b.wind = b.swing = b.speed = b.vx = b.vz = 0;
   emit(m, "stagger", b);
+}
+// A skill leaves its element on a guardian for 4 seconds. A matching one sets off a blend and uses up both.
+function infuse(m, p, b) {
+  if (m.mode !== "hunt" || b.hp <= 0) return;
+  b.brand ??= swords.map(() => 0);
+  b.brand[p.kit] = m.roundTick + Math.round(4 / DT);
+  const i = blends.findIndex(
+    ({ kits }) => kits.includes(p.kit) && kits.every((k) => b.brand[k] > m.roundTick),
+  );
+  if (i < 0) return;
+  // Spend the marks of a whole pack, or one sweep would set off a blend per guardian.
+  for (const v of m.bots)
+    if (v.brand && distance(b, v) < 5) for (const k of blends[i].kits) v.brand[k] = 0;
+  emit(m, "blend", p, b.x, 0, b.z);
+  m.effects.at(-1).blend = i;
+  if (i === 0) {
+    for (const v of m.bots)
+      if (v === b || (distance(b, v) < 3.5 + v.radius && visible(m, b, v))) hurt(m, p, v, 45, 0);
+  } else if (i === 1) {
+    b.slow = 3;
+    unbalance(m, b, 60);
+    hurt(m, p, b, 30, 0);
+  } else {
+    hurt(m, p, b, 30, 0);
+    for (const v of m.players) {
+      if (v.waiting || v.offline || v.hp <= 0 || v.hp >= v.max || distance(b, v) > 9) continue;
+      const amount = Math.min(15, v.max - v.hp);
+      v.hp += amount;
+      emit(m, "heal", v, v.x, 1.7, v.z);
+      m.effects.at(-1).amount = amount;
+    }
+  }
 }
 function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.kit) {
   if (!a || a.hp <= 0 || a.immune > 0 || a.offline) return 0;
@@ -555,6 +589,7 @@ function blade(m, p, i, press) {
       if (!amount) continue;
       p.focus = 0;
       extra?.(a, amount);
+      if (p.pose === "skill1" || p.pose === "skill2") infuse(m, p, a);
     }
   }
   function swing(pose) {
@@ -631,7 +666,7 @@ function blade(m, p, i, press) {
           .sort((a, b) => distance(origin, a) - distance(origin, b))[0];
         if (!next) break;
         foes.splice(foes.indexOf(next), 1);
-        hurt(m, p, next, 30);
+        if (hurt(m, p, next, 30)) infuse(m, p, next);
         emit(m, "bolt", p, next.x, 1, next.z);
       }
     }
@@ -898,6 +933,6 @@ export function tick(m, inputs) {
       const z = m.zones.find((z) => z.owner !== a.id && distance(a, z) < 1.55);
       const owner = z && m.players.find((p) => p.id === z.owner);
       if (owner && owner.team !== a.team && m.phase === "play" && !m.breakTime)
-        hurt(m, owner, a, 10, 0);
+        if (hurt(m, owner, a, 10, 0)) infuse(m, owner, a);
     }
 }

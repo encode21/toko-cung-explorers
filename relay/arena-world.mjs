@@ -111,6 +111,12 @@ export const swords = [
     detail: "Pulihkan HP · Dorong musuh",
   },
 ];
+// Two different elements landing on one guardian. kits point into swords.
+export const blends = [
+  { name: "Ledakan Uap", kits: [0, 2], detail: "Meledak ke sekitar" },
+  { name: "Badai Beku", kits: [1, 2], detail: "Memperlambat dan menggoyahkan" },
+  { name: "Gerhana", kits: [3, 4], detail: "Memulihkan tim di dekatnya" },
+];
 export const modes = {
   capture: "Capture Point",
   deathmatch: "Deathmatch",

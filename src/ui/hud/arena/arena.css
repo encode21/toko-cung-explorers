@@ -440,6 +440,43 @@
   font-weight: 800;
   pointer-events: none;
 }
+.battle-blend {
+  position: absolute;
+  left: 50%;
+  top: 16%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  color: #fff;
+  text-shadow: 0 2px 6px #150e14;
+  pointer-events: none;
+  animation: battle-blend 0.24s ease-out;
+}
+.battle-blend strong {
+  font-size: clamp(20px, 4vw, 34px);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.1;
+}
+.battle-blend span {
+  display: flex;
+  gap: 10px;
+  padding: 2px 12px;
+  border-radius: 99px;
+  background: #150e14ca;
+  font-size: 13px;
+}
+@keyframes battle-blend {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-blend {
+    animation: none;
+  }
+}
 .battle-cross.kill {
   transform: translate(-50%, -50%) rotate(45deg) scale(1.75);
   filter: brightness(0) invert(38%) sepia(98%) saturate(4000%) hue-rotate(350deg);

@@ -392,7 +392,7 @@ export const Battleground = memo(function Battleground({
 }) {
   const geometry = useMemo(() => build(gun, size, stage, dungeon), [gun, size, stage, dungeon]);
   useEffect(() => () => geometry.forEach((g) => g.dispose()), [geometry]);
-  const sky = gun ? "#bbd1df" : dungeon ? "#a6492e" : "#b3b0c0";
+  const sky = gun ? "#bbd1df" : dungeon ? "#2c2647" : "#b3b0c0";
   return (
     <>
       <color attach="background" args={[sky]} />
@@ -400,8 +400,8 @@ export const Battleground = memo(function Battleground({
       {!dungeon && <Skylight />}
       <hemisphereLight
         args={[
-          gun ? "#fff8f2" : dungeon ? "#ffded4" : "#eee7ff",
-          gun ? "#b6ccde" : dungeon ? "#ff581d" : "#ff9273",
+          gun ? "#fff8f2" : dungeon ? "#cbd0ff" : "#eee7ff",
+          gun ? "#b6ccde" : dungeon ? "#a04a4c" : "#ff9273",
           gun ? 1.27 : dungeon ? 2.18 : 1.43,
         ]}
       />

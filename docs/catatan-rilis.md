@@ -13,6 +13,26 @@ Gunakan panah di bawah karakter untuk berganti kostum sebelum pertandingan. Kost
 
 Geser tombol Tembak untuk mengikuti lawan dan ketuk Bidik untuk memperkecil sebaran peluru. Saat slide melambat, tembakan makin akurat. Jika Bidik masih aktif setelah isi ulang, senjata kembali ke posisi bidik. Lepaskan bidikan sambil terus mendorong joystick penuh untuk kembali sprint.
 
+### Paduan elemen di Gua Kaldera
+
+- Game-New: Dua pemain dungeon kini bisa memadukan elemen pedang menjadi Ledakan Uap, Badai Beku, atau Gerhana.
+
+Kenai monster yang sama dengan jurus dua elemen yang cocok dalam 4 detik. Cahaya yang mengitari monster menunjukkan elemen yang masih menempel.
+
+Inferno dan Frost memicu Ledakan Uap yang melukai monster di sekitarnya. Thunder dan Frost memicu Badai Beku yang memperlambat dan menggoyahkan monster. Abyss dan Celestial memicu Gerhana yang melukai monster dan memulihkan sampai 15 HP pemain di dekatnya.
+
+Paduan hanya berlaku di dungeon dan perlu minimal dua pemain. Tebasan biasa tidak menempelkan elemen.
+
+### Jurus dan tangkisan di Gua Kaldera
+
+- Game-New: Tangkisan yang tepat kini menghentak dengan kilatan, gelombang kejut, dan kamera yang mendekat sesaat.
+- Game-New: Life Steal dari pedang Abyss kini membuka lubang hitam di depanmu.
+- Game-New: Setiap jurus meninggalkan bekas hangus atau es di lantai selama beberapa detik.
+- Game-Fix: Latar Gua Kaldera kini lebih gelap dan dingin supaya lava, jurus, dan serangan monster lebih jelas.
+- Game-Fix: Jurus Frost kini memunculkan kristal es yang runcing.
+
+Ketuk Tangkis sesaat sebelum serangan mendarat, lalu balas selagi tulisan Serangan balik siap muncul. Bekas jurus di lantai hanya hiasan dan tidak memberi damage.
+
 ### Gerakan pedang di Gua Kaldera
 
 - Game-Fix: Langkah menyamping, gerak mundur, dan gerakan menghindar di dungeon kini lebih luwes.

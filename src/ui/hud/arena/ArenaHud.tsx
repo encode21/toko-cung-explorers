@@ -32,6 +32,7 @@ import { useArena, observer, type Match, type Fighter, type Command } from "@/ga
 import { action, bindCombat, controls, touchLook } from "@/game/arena/input";
 import { bindSound, sound } from "@/game/arena/sounds";
 import {
+  blends,
   modes,
   spreadOf,
   goal,
@@ -91,7 +92,49 @@ export default function ArenaHud({ gate }: { gate: Gate }) {
     </>
   );
 }
-function Loadout({ gun, kit, pick }: { gun: boolean; kit: number; pick: (kit: number) => void }) {
+/** Names a blend for the whole team, long enough to read after the effect itself is gone. */
+function BlendCall({ m }: { m: Match }) {
+  const [shown, setShown] = useState<{ id: number; blend: number }>();
+  const last = m.effects.find((e) => e.kind === "blend");
+  const id = last?.id,
+    blend = last?.blend ?? 0;
+  useEffect(() => {
+    if (id !== undefined) setShown({ id, blend });
+  }, [id, blend]);
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setShown(undefined), 1800);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  if (!shown) return null;
+  const { name, kits } = blends[shown.blend]!;
+  return (
+    <div className="battle-blend" key={shown.id} role="status">
+      <strong>{name}</strong>
+      <span>
+        {kits.map((k) => (
+          <b key={k} style={{ color: swords[k]!.color }}>
+            {swords[k]!.name}
+          </b>
+        ))}
+      </span>
+    </div>
+  );
+}
+function Loadout({
+  gun,
+  kit,
+  hunt,
+  pick,
+}: {
+  gun: boolean;
+  kit: number;
+  hunt: boolean;
+  pick: (kit: number) => void;
+}) {
+  const partners = blends
+    .filter((b) => b.kits.includes(kit))
+    .map((b) => swords[b.kits.find((k) => k !== kit)!]!.name + " → " + b.name);
   return (
     <div className="battle-options">
       <strong>
@@ -110,6 +153,7 @@ function Loadout({ gun, kit, pick }: { gun: boolean; kit: number; pick: (kit: nu
           ? weapons[kit]!.ammo + " peluru · Jangkauan " + weapons[kit]!.range + " m"
           : swords[kit]!.detail + " · Ketuk serang untuk kombo, tahan untuk tebasan kuat"}
       </p>
+      {!gun && hunt && <p>Paduan bersama teman: {partners.join(" · ")}</p>}
     </div>
   );
 }
@@ -216,7 +260,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                       ))}
                     </div>
                   )}
-                  <Loadout gun={gun} kit={kit} pick={pick} />
+                  <Loadout gun={gun} kit={kit} hunt={mode === "hunt"} pick={pick} />
                 </div>
               ) : (
                 <div className="battle-options">
@@ -244,7 +288,12 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                   ) : (
                     <>
                       <p>{details[room.mode]}</p>
-                      <Loadout gun={gun} kit={p?.kit ?? kit} pick={pick} />
+                      <Loadout
+                        gun={gun}
+                        kit={p?.kit ?? kit}
+                        hunt={room.mode === "hunt"}
+                        pick={pick}
+                      />
                       {host && room.access === "friends" && (
                         <>
                           <strong>Undang ke kelompok</strong>
@@ -651,6 +700,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
               <b />
             </div>
           )}
+          {hunt && <BlendCall m={m} />}
           {!gun && p.focus > 0 && <div className="battle-focus">Serangan balik siap!</div>}
           {(!gun || !fallen) && <Vitals p={p} gun={gun} team={gun ? team(p.team) : blade.name} />}
           {!gun && boss && (

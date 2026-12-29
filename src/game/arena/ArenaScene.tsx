@@ -62,7 +62,7 @@ function EffectView({
     const sampled =
       dungeon &&
       (e.kind.startsWith("skill") ||
-        ["bolt", "heal", "damage", "wound", "block", "deflect"].includes(e.kind) ||
+        ["bolt", "heal", "damage", "wound", "block", "deflect", "blend"].includes(e.kind) ||
         !p);
     if (e.blade) {
       sound(e.big ? "steelBig" : "steel", kit, own, offsetFrom(camera, e));
@@ -230,6 +230,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     dip: 0,
     fall: 0,
     kick: 0,
+    punch: 0,
     climb: 0,
     flash: 0,
     shot: 0,
@@ -437,6 +438,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       if (self && !still) {
         rig.kick = Math.max(rig.kick, impact.power);
         impact.power = 0;
+        rig.punch = Math.max(rig.punch * Math.exp(-dt * 7), impact.zoom);
+        impact.zoom = 0;
         rig.kick *= Math.exp(-dt * 12);
         const shake = performance.now() * 0.075;
         cam.rotation.x += Math.sin(shake) * rig.kick;
@@ -491,7 +494,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     const rush = Math.min(m.gun && !still ? 13 : 4, Math.max(0, body.speed - 7) * 0.65);
     const fov = m.gun
       ? (76 + rush) * (1 - rig.aim) + (kit === 3 ? 29 : 53) * rig.aim
-      : (m.mode === "hunt" ? 58 : 51) + rush * 0.6;
+      : (m.mode === "hunt" ? 58 : 51) + rush * 0.6 - 15 * rig.punch;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov += (fov - cam.fov) * (m.gun ? 1 : 1 - Math.exp(-dt * 14));
       cam.updateProjectionMatrix();

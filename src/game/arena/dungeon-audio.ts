@@ -1,3 +1,4 @@
+import { blends } from "../../../relay/arena-world.mjs";
 import { useEffect, useRef } from "react";
 import type { Camera } from "three";
 import { ensureAudioContext } from "../audio/audio-context";
@@ -103,6 +104,10 @@ function cavern() {
         play(strike, (own ? 0.34 : 0.16) * near, rate + (e.id % 5) * 0.035, pan);
       } else if (e.kind === "block" || e.kind === "deflect") {
         play(clash, 0.51 * near, e.kind === "deflect" ? 1.15 : 0.7, pan);
+      } else if (e.kind === "blend") {
+        // Both elements ring together over a low burst.
+        for (const kit of blends[e.blend ?? 0]!.kits) play(kit, 0.5 * near, 0.86, pan);
+        if (clips.slam) play(clips.slam, 0.55 * near, 1.3, pan);
       } else if (e.kind === "heal") {
         play(4, 0.43 * near, 1.34, pan);
       } else if (hero && (e.kind === "skill1" || e.kind === "skill2")) {

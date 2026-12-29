@@ -1206,3 +1206,75 @@ test("All five Gun outfits are free, validated in lobby and survive reconnect", 
   arena.disconnect(users[0]);
   assert.equal(connect(0, "back").data.room.players[0].outfit, 4);
 });
+
+test("two elements blend on one guardian, use up both marks, and never blend alone, late or in a duel", () => {
+  const setupPair = (a, b) => {
+    const m = match("hunt", 2),
+      [p, q] = m.players;
+    m.bots.length = 2;
+    for (const [i, v] of m.bots.entries())
+      Object.assign(v, { x: i * 2.5, hp: 900, max: 900, attack: 99, awake: true, poise: 999 });
+    // On the open trail, clear of the pillars.
+    const base = m.map.depth + m.map.trail.length / 2;
+    for (const v of m.bots) Object.assign(v, { x: v.x + trailX(m.map, base), z: base - 1.5 });
+    for (const v of [p, q])
+      Object.assign(v, { x: trailX(m.map, base), z: base, yaw: 0, immune: 0, hp: 50 });
+    p.kit = a;
+    q.kit = b;
+    return { m, p, q, near: m.bots[0], far: m.bots[1] };
+  };
+  const cast = (m, id, key) =>
+    tick(m, new Map([[id, { press: { [key]: true }, ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0 }]]));
+  const blended = (m) => m.effects.filter((e) => e.kind === "blend");
+  {
+    const { m, near, far } = setupPair(2, 0);
+    cast(m, "p0", "one");
+    assert.equal(blended(m).length, 0);
+    const before = far.hp;
+    cast(m, "p1", "one");
+    assert.deepEqual(
+      blended(m).map((e) => e.blend),
+      [0],
+      "one sweep over a pack blends once",
+    );
+    assert.equal(near.hp, 900 - 28 - 40 - 45);
+    assert.ok(before - far.hp >= 45, "steam reaches the guardian beside it");
+    assert.ok(near.brand[0] <= m.roundTick && near.brand[2] <= m.roundTick);
+  }
+  {
+    const { m, near } = setupPair(2, 1);
+    cast(m, "p0", "one");
+    const stagger = near.stagger;
+    cast(m, "p1", "two");
+    assert.equal(blended(m)[0].blend, 1);
+    assert.ok(near.slow > 2.9 && near.stagger - stagger > 80);
+  }
+  {
+    const { m, p, q } = setupPair(3, 4);
+    cast(m, "p0", "one");
+    const hp = [p.hp, q.hp];
+    cast(m, "p1", "two");
+    assert.equal(blended(m)[0].blend, 2);
+    assert.deepEqual([p.hp - hp[0], q.hp - hp[1]], [15, 15]);
+  }
+  {
+    const { m } = setupPair(2, 0);
+    cast(m, "p0", "one");
+    steps(m, Math.ceil(4 / DT));
+    cast(m, "p1", "one");
+    assert.equal(blended(m).length, 0, "the mark has worn off");
+  }
+  {
+    const { m, p } = setupPair(2, 2);
+    cast(m, "p0", "one");
+    cast(m, "p1", "one");
+    assert.equal(blended(m).length, 0);
+    assert.ok(p.hp > 0);
+  }
+  const duel = match("life"),
+    [p, q] = duel.players;
+  Object.assign(p, { x: 0, z: 1, kit: 2, immune: 0 });
+  Object.assign(q, { x: 0, z: -0.6, immune: 0, hp: 1000 });
+  tick(duel, input({ one: true }));
+  assert.ok(q.hp < 1000 && !q.brand);
+});

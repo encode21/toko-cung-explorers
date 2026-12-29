@@ -1,16 +1,19 @@
 /** @jsxImportSource @/game/jsx */
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
   Color,
   DoubleSide,
+  Float32BufferAttribute,
+  LatheGeometry,
   NormalBlending,
   Object3D,
+  Vector2,
   Vector3,
   type InstancedMesh,
 } from "three";
-import { swords } from "../../../relay/arena-world.mjs";
+import { blends, swords } from "../../../relay/arena-world.mjs";
 import { CONSTRAINED } from "../engine/quality";
 import { impact, isCalderaImpact, type Effect, type Fighter, type Match, type Mob } from "./store";
 import { useDungeonAudio } from "./dungeon-audio";
@@ -20,7 +23,7 @@ const TAU = Math.PI * 2;
 const FIRE = "#ff7019",
   JADE = "#adff41",
   GOLD = "#ffdd72";
-const budget = { ground: 80, plume: 96, sparks: CONSTRAINED ? 280 : 600, shards: 128 };
+const budget = { ground: 80, plume: 96, sparks: CONSTRAINED ? 280 : 600, shards: 128, ice: 48 };
 type Layer = keyof typeof budget;
 type Burst = {
   e: Effect;
@@ -30,11 +33,24 @@ type Burst = {
   age: number;
   from: Effect | undefined;
 };
+// Lasting marks on the floor, in seconds.
+type Scar = { x: number; z: number; r: number; kit: number; age: number };
+const SCAR = 2.6;
+// A six-sided crystal, deep blue at the root and white at the tip.
+function crystal() {
+  const g = new LatheGeometry([new Vector2(0.72, -1), new Vector2(1, 0.3), new Vector2(0, 1)], 6);
+  const y = g.getAttribute("position");
+  const shade = Array.from({ length: y.count }, (_, i) => {
+    const h = (y.getY(i) + 1) / 2;
+    return [0.02 + 0.8 * h ** 3, 0.13 + 0.8 * h ** 2, 0.42 + 0.58 * h];
+  });
+  return g.setAttribute("color", new Float32BufferAttribute(shade.flat(), 3));
+}
 const seed = (i: number) => (((Math.sin(i * 121.4) * 4147.71) % 1) + 1) % 1;
 const unit = (t: number) => Math.min(1, Math.max(0, t));
 const up = new Vector3(0, 1, 0);
 
-/** Four shared batches. Only the event origin is frozen; the effects run at render speed. */
+/** Five shared batches. Only the event origin is frozen; the effects run at render speed. */
 export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: boolean }) {
   const audio = useDungeonAudio();
   const layers = useRef<Record<Layer, InstancedMesh>>({} as Record<Layer, InstancedMesh>);
@@ -45,15 +61,27 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
     }),
     [],
   );
-  const state = useRef({ seen: 0, round: 0, time: 0, sample: m, age: 0, bursts: [] as Burst[] });
+  const state = useRef({
+    seen: 0,
+    round: 0,
+    time: 0,
+    sample: m,
+    age: 0,
+    bursts: [] as Burst[],
+    scars: [] as Scar[],
+  });
+  const ice = useMemo(crystal, []);
+  useEffect(() => () => ice.dispose(), [ice]);
   const [obj, tint, dir] = useMemo(() => [new Object3D(), new Color(), new Vector3()] as const, []);
   useFrame(({ camera }, delta) => {
     const s = state.current;
     if (s.round !== m.round) {
       s.round = m.round;
-      s.bursts.length = 0;
+      s.bursts.length = s.scars.length = 0;
     }
     const dt = m.pause ? 0 : Math.min(delta, 0.1);
+    // Hold the sparks with the swing. Warnings keep real time.
+    const hold = performance.now() < impact.until ? 0.2 : 1;
     s.time += dt;
     s.age = s.sample === m ? Math.min(s.age + dt, 1 / 15) : 0;
     s.sample = m;
@@ -68,6 +96,28 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       if (e.kind === "wind" || e.kind.startsWith("cut")) continue;
       if (e.actor === id && e.kind === "wound" && !still)
         impact.power = Math.max(impact.power, e.big ? 0.044 : 0.024);
+      if (e.actor === id && e.kind === "deflect" && !still) {
+        impact.until = performance.now() + 130;
+        impact.power = 0.05;
+        impact.zoom = 1;
+      }
+      if (hero && (e.kind.startsWith("skill") || e.kind === "bolt")) {
+        // Forward strikes mark the ground ahead, the rest where they were cast.
+        const ahead = e.kind === "skill1" && hero.kit !== 4 ? 2.4 : 0;
+        s.scars.push({
+          x: e.x + Math.sin(hero.yaw) * ahead,
+          z: e.z - Math.cos(hero.yaw) * ahead,
+          r: e.kind === "bolt" ? 1.5 : 3.1,
+          kit: hero.kit,
+          age: 0,
+        });
+        if (s.scars.length > 8) s.scars.shift();
+      }
+      if (e.kind === "blend" && !still)
+        impact.power = Math.max(
+          impact.power,
+          0.05 / (1 + camera.position.distanceTo(obj.position.set(e.x, e.y, e.z)) / 11),
+        );
       if (mob?.boss && e.kind === "slam" && !still)
         impact.power = Math.max(
           impact.power,
@@ -291,6 +341,10 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         }
       }
     }
+    // Marks go in first, so every warning draws over them.
+    s.scars = s.scars.filter((v) => (v.age += dt) < SCAR);
+    for (const v of s.scars)
+      floor(v.x, v.z, v.r, swords[v.kit]!.color, v.age / SCAR, 1, v.kit === 2 ? 9 : 8);
     const { trail, depth } = m.map;
     if (trail) {
       const t = still ? 0 : s.time;
@@ -309,6 +363,29 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         if (!locked) floor(0, z, 2.25, GOLD, t, 0.72, 1);
       }
     }
+    // Elements waiting for a partner circle the guardian they landed on.
+    if (m.players.length > 1)
+      for (const b of m.bots) {
+        if (b.hp <= 0) continue;
+        b.brand?.forEach((until, kit) => {
+          if (until <= (m.roundTick ?? 0)) return;
+          // A pair on opposite sides, so the body never hides both.
+          for (const half of [0, Math.PI]) {
+            const a = (still ? 0 : s.time * 2.4) + (kit * TAU) / 5 + half;
+            const d = b.radius + (b.boss ? 1.1 : 0.55);
+            const size = b.boss ? 1.7 : 1.15;
+            glow(
+              b.x + d * Math.cos(a),
+              b.boss ? 2.5 : 1.5,
+              b.z + d * Math.sin(a),
+              size,
+              size,
+              swords[kit]!.color,
+              1.7,
+            );
+          }
+        });
+      }
     // Keep the red danger disc visible. The orange inner rim closes at the time of impact.
     for (const b of m.bots) {
       if (b.hp <= 0) continue;
@@ -388,11 +465,13 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       const pound = mob && isCalderaImpact(e, mob);
       const claw = slam && mob?.pose === "claw";
       const thrown = slam && mob?.pose === "throw";
-      let duration = skill ? 0.93 : contact ? 0.32 : 0.57;
+      const deflect = kind === "deflect";
+      const blend = kind === "blend" ? blends[e.blend ?? 0] : undefined;
+      let duration = blend ? 1.25 : skill ? 0.93 : deflect ? 0.62 : contact ? 0.32 : 0.57;
       if (claw) duration = 2.1;
       else if (pound) duration = 1.7;
       else if (thrown || (slam && large)) duration = 1.32;
-      b.age += dt;
+      b.age += dt * hold;
       if (b.age >= duration) {
         s.bursts.splice(n, 1);
         continue;
@@ -402,9 +481,12 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         pulse = Math.sin(t * Math.PI),
         expand = 1 - fade ** 3;
       const yaw = hero?.yaw ?? 0;
+      const hole = kind === "skill1" && kit === 3;
+      const holeX = x + (hole ? 2.3 * Math.sin(yaw) : 0),
+        holeZ = z - (hole ? 2.3 * Math.cos(yaw) : 0);
       if (contact) {
         const color = defended ? "#63eaff" : kind === "wound" ? "#ff3222" : c;
-        const size = kind === "wound" ? 0.74 : e.big || kind === "deflect" ? 1.24 : 1;
+        const size = kind === "wound" ? 0.74 : deflect ? 1.9 : e.big ? 1.24 : 1;
         const cy = target ? (target.boss ? 2.25 : 1.42) : (hero?.y ?? 0) + 1.05;
         const cx = target?.x ?? x,
           cz = target?.z ?? z;
@@ -417,9 +499,21 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         obj.quaternion.copy(camera.quaternion);
         obj.rotateZ(hero?.pose === "cut2" ? -0.64 : e.big ? 1.24 : 0.56);
         obj.scale.setScalar((still ? 1.52 : 2.14 + 1.15 * expand) * size);
-        draw("plume", color, fade * (still ? 0.5 : 1.18), still ? 0.35 : t, defended ? 7 : 6);
+        draw(
+          "plume",
+          color,
+          fade * (still ? 0.5 : deflect ? 0.7 : 1.18),
+          still ? 0.35 : t,
+          defended ? 7 : 6,
+        );
         if (still) continue;
-        for (let j = 0; j < (CONSTRAINED ? 9 : 17); j++) {
+        if (deflect) {
+          // A white-gold flash, then the shock runs out along the floor.
+          glow(px, cy, pz, 5.2, 4.2, "#ffc766", 0.6 * unit(1 - t * 3.2));
+          floor(cx, cz, 5.4, GOLD, t, 1.5);
+          floor(cx, cz, 3.4, color, t, 1.1);
+        }
+        for (let j = 0; j < (CONSTRAINED ? 9 : 17) * (deflect ? 2 : 1); j++) {
           const a = j * 2.4 + e.id;
           const r = (0.34 + seed(j + e.id) * 1.17) * size * expand;
           const dx = Math.cos(a) * r,
@@ -431,7 +525,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
           );
           obj.quaternion.copy(camera.quaternion);
           obj.rotateZ(a);
-          obj.scale.set((0.11 + r * 0.13) * fade, 0.032 * fade, 0.026 * fade);
+          obj.scale.set((0.11 + r * (deflect ? 0.3 : 0.13)) * fade, 0.032 * fade, 0.026 * fade);
           draw("sparks", j % 3 ? color : "#fffadd", 1.8 * fade);
         }
         continue;
@@ -482,6 +576,61 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
             if (age < 0) continue;
             floor(v.x, v.z, radius, FIRE, age / 1.5, 0.86, 4);
             erupt(v.x, v.z, age, e.id + v.x + v.z, 0.62);
+          }
+        }
+        continue;
+      }
+      if (blend) {
+        const [c1, c2] = blend.kits.map((k) => swords[k]!.color) as [string, string];
+        floor(x, z, 4.2, c1, still ? 0.4 : t, still ? 0.5 * fade : 1.3);
+        floor(x, z, 3, c2, still ? 0.4 : t, still ? 0.4 * fade : 1.1, still ? 0 : 1);
+        if (still) continue;
+        glow(x, 1.2, z, 6.5, 5, c2, 1.2 * unit(1 - t * 3));
+        if (e.blend === 0) {
+          // Steam boils out along the floor, then climbs.
+          for (let j = 0; j < (CONSTRAINED ? 6 : 12); j++) {
+            const a = j * 2.4,
+              d = (0.5 + 2.7 * seed(j)) * expand;
+            const w = 1.6 + 2.6 * expand;
+            glow(
+              x + d * Math.cos(a),
+              0.7 + t * (1.4 + 2.2 * seed(j + 3)),
+              z + d * Math.sin(a),
+              w,
+              w,
+              j % 3 ? "#cfe6f2" : "#ffb08a",
+              0.62 * fade,
+              10,
+            );
+          }
+        } else if (e.blend === 1) {
+          for (let j = 0; j < 10; j++) {
+            const a = (TAU * j) / 10,
+              d = 1.7 + 0.8 * seed(j);
+            const h = unit(t * 7 - 0.5 * seed(j)) * unit(fade * 4) * (0.7 + 0.8 * seed(j + 3));
+            if (h <= 0) continue;
+            obj.position.set(x + d * Math.sin(a), h * 0.8, z - d * Math.cos(a));
+            obj.rotation.set(-0.35, -a, 0, "YXZ");
+            obj.scale.set(0.22 * h, h, 0.22 * h);
+            draw("ice", "#ffffff");
+          }
+          for (let j = 0; j < (CONSTRAINED ? 2 : 3); j++) {
+            const a = (TAU * j) / 3 + e.id;
+            const ex = x + 1.9 * Math.cos(a),
+              ez = z + 1.9 * Math.sin(a);
+            bolt(ex + 1, 8, ez, ex, 0.2, ez, unit(t * 1.5), c1);
+          }
+        } else {
+          // A black sun in front of the guardian, with shafts of light falling around it.
+          const size = 3.4 * unit(t * 5) * (1 - unit((t - 0.75) / 0.25) ** 2);
+          dir.set(camera.position.x - x, 0, camera.position.z - z).normalize();
+          obj.position.set(x + dir.x * 2, 2.7, z + dir.z * 2);
+          obj.quaternion.copy(camera.quaternion);
+          obj.scale.set(size, size, 1);
+          draw("ground", "#ffd27a", 1.2, t, 7);
+          for (let j = 0; j < 7; j++) {
+            const a = (TAU * j) / 7;
+            pillar(x + 2.7 * Math.cos(a), z + 2.7 * Math.sin(a), 0.7, 5, j % 2 ? c1 : c2, fade);
           }
         }
         continue;
@@ -540,22 +689,40 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
           if (!second) bolt(x, 0.85, z, ex, 0.85, ez, t, "#fffdea");
           pillar(ex, ez, 3, 9, c, fade ** 2);
         } else if (kit === 2) {
-          for (let j = 0; j < 15; j++) {
-            const a = second ? (TAU * j) / 15 : yaw + (j - 7) * 0.19;
-            const d = second ? 1.3 : 2.2 + 1.6 * seed(j + 7);
-            const height =
-              unit((t - 0.08 * seed(j)) * 6) *
-              unit(fade * 2.5) *
-              (0.65 + seed(j)) *
-              (second ? 1 : 1.45);
-            obj.position.set(x + d * Math.sin(a), 0.24 * height, z - d * Math.cos(a));
-            obj.rotation.set(-0.44, a, 0, "YXZ");
-            obj.scale.set(0.205 * height, height * 0.96, 0.22 * height);
-            draw("shards", j % 2 ? "#67ccfc" : "#1263b5", 1.16);
-            obj.scale.multiplyScalar(1.05);
-            draw("sparks", c, 0.12);
+          // Tall crystals with a small one leaning off each, bursting up one after another.
+          const n = second ? 9 : 11;
+          for (let j = 0; j < n * 2; j++) {
+            const small = j >= n;
+            const i = j % n;
+            const a = (second ? (TAU * i) / n : yaw + (i - (n - 1) / 2) * 0.2) + (small ? 0.13 : 0);
+            const d = (second ? 1.45 : 1.9 + 1.7 * seed(i + 7)) + (small ? 0.3 : 0);
+            const h =
+              unit((t - 0.1 * seed(i)) * 7) *
+              unit(fade * 4) *
+              (0.6 + 0.75 * seed(i + 3)) *
+              (small ? 0.45 : second ? 0.85 : 1.1);
+            if (h <= 0) continue;
+            obj.position.set(x + d * Math.sin(a), h * 0.8, z - d * Math.cos(a));
+            obj.rotation.set(-0.2 - 0.3 * seed(i + 5) - (small ? 0.35 : 0), -a, 0, "YXZ");
+            obj.scale.set(0.2 * h, h, 0.2 * h);
+            draw("ice", "#ffffff");
           }
+          glow(
+            x + (second ? 0 : 2.4 * Math.sin(yaw)),
+            0.5,
+            z - (second ? 0 : 2.4 * Math.cos(yaw)),
+            6,
+            2.4,
+            c,
+            0.5 * fade,
+          );
         } else if (kit === 3) {
+          // The hole opens, holds and snaps shut. A shadow step leaves a smaller one behind.
+          const size = (second ? 1.9 : 3.3) * unit(t * 5) * (1 - unit((t - 0.72) / 0.28) ** 2);
+          obj.position.set(holeX, 1.45, holeZ);
+          obj.quaternion.copy(camera.quaternion);
+          obj.scale.set(size, size, 1);
+          draw("ground", "#a45cff", 1, t, 7);
           for (let j = 0; j < 7; j++) {
             const a = (j * TAU) / 7 + t * 4,
               d = second ? j * 0.83 : 3.5 * fade;
@@ -589,17 +756,27 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         const u = unit(t * (1 + seed(i) * 0.55));
         if (u >= 1) continue;
         const rock = slam && j % 3 === 0;
-        const inward = skill && kit === 3 && !second;
         const d =
-          (0.24 + seed(i + 2) * 0.76) *
-          (strong ? (large ? 7.5 : 4.6) : 1.44) *
-          (inward ? 1 - u : u);
+          (0.24 + seed(i + 2) * 0.76) * (strong ? (large ? 7.5 : 4.6) : 1.44) * (hole ? 1 - u : u);
         const h = 4 * u * (1 - u) * (strong ? (large ? 4.8 : 2.9) : 0.95) * (0.2 + seed(i + 3));
-        const angle = inward ? a + t * 3 : a;
-        obj.position.set(x + Math.cos(angle) * d, 0.14 + h, z + Math.sin(angle) * d);
-        const size = (1 - u) * (0.03 + seed(i + 4) * 0.068) * (rock ? 3 : 1);
-        obj.scale.set(size, rock ? size * 1.24 : size * 2.4, size);
-        obj.rotation.set(a + t * 7, a, rock ? u * 8 : 0.5 - u);
+        const angle = hole ? a + t * 3 : a;
+        obj.position.set(
+          holeX + Math.cos(angle) * d,
+          hole ? 1.45 + (h - 0.6) * (1 - u) : 0.14 + h,
+          holeZ + Math.sin(angle) * d,
+        );
+        // Chips right at the lens would fill the screen as flat diamonds.
+        const near = unit((camera.position.distanceTo(obj.position) - 1.6) / 2.6);
+        const size = near * (1 - u) * (0.03 + seed(i + 4) * 0.068) * (rock ? 3 : 1);
+        if (rock) {
+          obj.scale.set(size, size * 1.24, size);
+          obj.rotation.set(a + t * 7, a, u * 8);
+        } else {
+          // Thin streaks along the flight path.
+          obj.scale.set(size * 0.4, size * 3.4, size * 0.4);
+          dir.set(Math.cos(angle), hole ? 0.1 : 2.2 * (1 - 2 * u), Math.sin(angle)).normalize();
+          obj.quaternion.setFromUnitVectors(up, dir);
+        }
         draw(rock ? "shards" : "sparks", rock ? "#5c372c" : j % 4 ? c : "#fffde1", rock ? 1 : 1.7);
       }
     }
@@ -612,7 +789,7 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
   });
   return (
     <>
-      {(["ground", "plume", "sparks", "shards"] as const).map((k) => (
+      {(["ground", "plume", "sparks", "shards", "ice"] as const).map((k) => (
         <instancedMesh
           key={k}
           args={[undefined, undefined, budget[k]]}
@@ -638,6 +815,17 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
                 premultipliedAlpha={k === "ground"}
                 side={DoubleSide}
                 forceSinglePass
+              />
+            </>
+          ) : k === "ice" ? (
+            <>
+              <primitive object={ice} attach="geometry" />
+              <meshStandardMaterial
+                vertexColors
+                flatShading
+                roughness={0.18}
+                emissive="#0b5fae"
+                emissiveIntensity={0.35}
               />
             </>
           ) : (

@@ -108,6 +108,28 @@ void main(){
     vec3 lip = vec3(.23,.104,.068)*rim*grit;
     gl_FragColor=vec4((vec3(.043,.014,.01)*trench+lip+ember)*fade,.94*trench*fade);
     return;
+  } else if (mode > 7.5) {
+    // What a cast leaves behind: charred stone with cooling seams, or a sheet of frost.
+    float n = noise(p*7.+seed);
+    float grit = noise(p*31.-seed);
+    float edge = r+.34*(n-.5);
+    float stain = (1.-smoothstep(.42,.92,edge))*(.55+.45*grit);
+    float seam = abs(sin(5.*a+seed+3.4*n))*(r+.1);
+    float hot = (1.-smoothstep(.015,.075,seam))*(1.-smoothstep(.3,.86,edge));
+    float fade = params.w*smoothstep(0.,.06,t)*(1.-smoothstep(.55,1.,t));
+    bool ice = mode > 8.5;
+    vec3 color = ice ? tint*.34*stain+vec3(.55,.8,.95)*hot*.62
+                     : vec3(.012,.009,.014)*stain+tint*hot*(1.-smoothstep(.1,.9,t));
+    gl_FragColor=vec4(color*fade,stain*(ice?.5:.78)*fade);
+    return;
+  } else if (mode > 6.5) {
+    // A black hole facing the camera. Only this blended layer can darken what is behind it.
+    float core = 1.-smoothstep(.5,.54,r);
+    float ring = 1.7*line(r-.55,.05)+.65*line(r-.57,.21);
+    float arms = pow(.5+.5*sin(3.*a+11.*r+22.*t),4.)*smoothstep(.5,.58,r)*(1.-smoothstep(.6,.98,r));
+    float fade = params.w;
+    gl_FragColor=vec4((tint*(ring+.85*arms)+vec3(.5*line(r-.55,.03)))*(1.-.9*core)*fade,core*fade);
+    return;
   } else {
     // Crushed jade and a low shock front around each boulder landing.
     float grit = noise(p*19.+seed);

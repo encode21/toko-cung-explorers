@@ -35,7 +35,7 @@ void main() {
   magma += vec3(.50,.53,.115)*core;
   magma = mix(magma, vec3(.067,.012,.019), crust);
   float haze = smoothstep(20.,80.,length(cameraPosition-world));
-  gl_FragColor = vec4(mix(magma, vec3(.66,.17,.069), haze*.72),1.);
+  gl_FragColor = vec4(mix(magma, vec3(.12,.03,.07), haze*.72),1.);
   #include <colorspace_fragment>
 }`;
 

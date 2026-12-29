@@ -28,6 +28,7 @@ export function usable(
   p: Point & { hp: number; team: number },
 ): "plant" | "defuse" | null;
 export const swords: { name: string; color: string; skills: string[]; detail: string }[];
+export const blends: { name: string; kits: number[]; detail: string }[];
 export const modes: Record<string, string>,
   goal: Record<string, number>,
   gunModes: string[],

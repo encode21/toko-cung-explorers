@@ -75,6 +75,8 @@ export type Mob = Pick<
   type: number;
   boss: boolean;
   recoilYaw?: number;
+  /** The round tick each element mark lasts until, in sword order. */
+  brand?: number[];
   wind: number;
   windMax: number;
   stagger: number;
@@ -93,6 +95,8 @@ export type Effect = Point & {
   kind: string;
   amount?: number;
   big?: boolean;
+  /** Which elemental blend went off. */
+  blend?: number;
   blade?: boolean;
   /** Who scored, on an "out" effect. */
   by?: string;
@@ -106,8 +110,8 @@ export type Effect = Point & {
 export function isCalderaImpact(e: Effect, mob: Mob) {
   return e.kind === "slam" && mob.type === 2 && (mob.pose === "slam" || mob.pose === "fissure");
 }
-// Your own landed blow briefly holds the swing and shakes the camera.
-export const impact = { until: 0, power: 0 };
+// Your own landed blow briefly holds the swing and shakes the camera. A deflect also punches in.
+export const impact = { until: 0, power: 0, zoom: 0 };
 export type Match = {
   id: string;
   game: number;
@@ -136,6 +140,7 @@ export type Match = {
   level: number;
   stage: number;
   round: number;
+  roundTick?: number;
   intro: number;
   pause: number;
   breakTime: number;
