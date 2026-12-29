@@ -170,7 +170,6 @@
   margin-right: auto;
   overflow-wrap: anywhere;
 }
-.battle-row select,
 .battle-watch select {
   border-radius: 10px;
   padding-inline: 6px;
@@ -187,6 +186,38 @@
 }
 .battle-small .battle-options {
   padding: 12px;
+}
+.battle-sword .battle-small {
+  max-width: 448px;
+}
+.battle-sword .battle-small .battle-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.battle-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1.16fr;
+  gap: 7px 12px;
+}
+.battle-shortcuts > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.battle-sword kbd {
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #d8f3f7;
+  color: #13647b;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-align: center;
+}
+.battle-shortcuts kbd {
+  min-width: 30px;
 }
 .battle {
   --ink: #0c121cde;
@@ -235,6 +266,9 @@
 }
 .battle .battle-invite {
   right: calc(53px + var(--game-edge-right));
+}
+.battle-sword .battle-menu:has(kbd) ~ .battle-invite {
+  right: calc(85px + var(--game-edge-right));
 }
 .battle-pop {
   top: 60px;
@@ -794,6 +828,31 @@
     inset 0 0 0 3px #121020cc,
     inset 0 0 0 4px #fff4;
 }
+.battle-sword .battle-pad.desktop {
+  --unit: clamp(56px, 8vh, 68px);
+  gap: 8px;
+  bottom: max(26px, var(--game-edge-bottom));
+}
+.battle-sword .desktop .battle-action {
+  overflow: visible;
+}
+.battle-sword .desktop .battle-action.cooling:before {
+  border-radius: inherit;
+}
+.battle-sword .desktop .battle-action kbd {
+  inset: auto auto -11px 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  min-width: 24px;
+  padding: 2px 5px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  background: #fff6df;
+  color: #593b25;
+  box-shadow: 0 2px 3px #16142985;
+}
 .battle-sword .battle-pad :is(.is-one, .is-two, .is-fire),
 .battle-sword .locked .is-lock {
   border-color: var(--element);
@@ -1083,63 +1142,6 @@
 .battle-action.on {
   outline: 3px solid var(--element);
 }
-.battle-lobby.fitting {
-  grid-template-columns: minmax(0, 1fr) 36%;
-  column-gap: 12px;
-  padding-inline: max(12px, var(--game-edge-left)) max(12px, var(--game-edge-right));
-  background: linear-gradient(90deg, #060a14a3, #0d101b05 62%);
-}
-.battle-lobby.fitting .battle-panel {
-  justify-self: center;
-  width: min(630px, 100%);
-}
-.battle-outfit {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  width: min(326px, 100%);
-  align-items: center;
-  align-self: end;
-  justify-self: center;
-  margin-bottom: 3vh;
-  color: white;
-  background: linear-gradient(120deg, #101826fa, #0e1520de);
-  border-bottom: 3px solid var(--element);
-  box-shadow: 0 6px 15px #0a112755;
-  border-radius: 10px 3px;
-  padding: 5px;
-  text-align: center;
-}
-.battle-outfit strong,
-.battle-outfit small {
-  display: block;
-  text-transform: uppercase;
-  font-size: clamp(11px, 1.55vw, 18px);
-  font-weight: 900;
-}
-.battle-outfit small {
-  color: #ff9c54;
-  font-size: clamp(9px, 1.2vw, 11px);
-  letter-spacing: 0.06em;
-}
-.battle-outfit button {
-  padding: 0;
-  width: 44px;
-  height: 44px;
-}
-@media (max-height: 640px) {
-  .battle-lobby.fitting .battle-columns {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 8px;
-  }
-  .battle-lobby.fitting .battle-options {
-    gap: 5px;
-  }
-  .battle-lobby.fitting .battle-choices button {
-    padding-inline: 4px;
-    font-size: 11px;
-    min-height: 44px;
-  }
-}
 .battle-kill,
 .battle-wounds {
   position: absolute;
@@ -1192,4 +1194,230 @@
 .battle-wounds svg.battle-rifle {
   width: 44px;
   height: 20px;
+}
+
+.battle-sword .battle-look.free {
+  cursor: default;
+}
+.battle-sword .battle-look.free:active {
+  cursor: grabbing;
+}
+.battle-sword .battle-pad .is-ultimate {
+  border-color: #ffdf8f;
+  background: radial-gradient(circle at 40% 25%, var(--element), #442447 72%);
+  box-shadow:
+    inset 0 0 0 3px #402334,
+    0 0 10px #ffd47988;
+}
+.battle-pad.mobile .is-ultimate {
+  right: calc(4.08 * var(--unit));
+  bottom: calc(1.12 * var(--unit));
+  width: calc(1.1 * var(--unit));
+  height: calc(1.1 * var(--unit));
+}
+.battle-sword .battle-lobby header button + button {
+  margin-left: 0;
+}
+.kaldera-skills {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.kaldera-skills > div {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+}
+.kaldera-skills > div:last-of-type {
+  color: #ffe6aa;
+}
+.kaldera-board {
+  background: #19162a91;
+}
+.kaldera-board .battle-columns {
+  grid-template-columns: 1.35fr 1fr;
+  gap: 18px;
+}
+.kaldera-board table {
+  font-size: 12px;
+  text-align: center;
+}
+.kaldera-board :is(td, th, li) {
+  padding: 7px 3px;
+  border-bottom: 1px solid #eadccb;
+}
+.kaldera-board th:first-child {
+  text-align: left;
+}
+.kaldera-board .battle-options small {
+  display: block;
+  color: #876958;
+  background: none;
+  padding: 0;
+}
+.kaldera-board td svg {
+  margin: auto;
+  color: #087da8;
+}
+.kaldera-board li {
+  display: flex;
+  gap: 8px;
+}
+.kaldera-board li span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.kaldera-board .mine {
+  color: #14647a;
+  background: #d8f3f7;
+}
+@media (max-width: 720px) {
+  .kaldera-board .battle-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.battle-lobby.battle-victory {
+  padding: var(--game-edge-top) var(--game-edge-right) var(--game-edge-bottom) var(--game-edge-left);
+  background: linear-gradient(#07091594, transparent 24% 59%, #070915bd);
+}
+.battle .battle-lobby.battle-victory .battle-panel {
+  background: none;
+  width: 100%;
+  height: 100%;
+  justify-content: space-between;
+  border: 0;
+  box-shadow: none;
+}
+.battle-victory .battle-columns {
+  display: none;
+}
+.battle-victory .battle-panel :is(header, footer) {
+  padding: 0 1vw;
+  border: 0;
+  background: none;
+}
+.battle-victory .battle-panel header {
+  font-size: clamp(17px, 2vw, 32px);
+}
+.battle-lobby .battle-panel header button + button {
+  margin-left: 0;
+}
+.battle-row[data-mvp] {
+  color: #ffdc88;
+}
+.battle-result {
+  color: #ffdc88;
+  margin-right: auto;
+  font-size: clamp(11px, 1vw, 16px);
+}
+.battle-mvp {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 2px 5px #050415;
+}
+.battle-mvp-medal {
+  position: absolute;
+  inset: 6% 0 auto;
+  color: #ffdb78;
+  font-weight: 950;
+  font-size: clamp(20px, 4.6vh, 54px);
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  filter: drop-shadow(0 0 10px #ffa21a66);
+}
+.battle-mvp-medal svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.battle-mvp-medal::before,
+.battle-mvp-medal::after {
+  content: "";
+  width: 9vw;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ffcd62);
+}
+.battle-mvp-medal::after {
+  transform: scaleX(-1);
+}
+.battle-mvp-name {
+  position: absolute;
+  top: 65%;
+  transform: translateX(-50%);
+  width: min(18vw, 250px);
+  background: linear-gradient(#080e24ce, transparent);
+  padding: 5px 2px;
+  border-top: 2px solid #849acb;
+  font-size: clamp(11px, 1vw, 16px);
+  line-height: 1.2;
+}
+.battle-mvp-name strong {
+  display: block;
+  font-size: clamp(14px, 1.6vw, 28px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.battle-mvp-name small {
+  color: #bdd0ff;
+}
+.battle-mvp-name span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.battle-mvp-name[data-best="true"] {
+  border-color: #ffde70;
+  background: linear-gradient(#945614b8, transparent);
+  color: #ffedaf;
+}
+.battle-mvp-name[data-best="true"] small {
+  color: #ffda75;
+}
+@media (max-height: 480px) {
+  .battle-victory .battle-panel header > svg,
+  .battle-victory .battle-panel header small,
+  .battle-result {
+    display: none;
+  }
+  .battle-victory .battle-panel :is(header, footer) {
+    gap: 5px;
+  }
+  .battle-victory .battle-panel button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .battle-mvp-name {
+    top: 64%;
+    padding: 2px 0;
+  }
+  .battle-mvp-name small {
+    display: none;
+  }
+  .battle-mvp-medal {
+    top: 11%;
+  }
+  .battle-mvp-medal::before,
+  .battle-mvp-medal::after {
+    width: 4vw;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .battle-mvp-name,
+  .battle-mvp-medal {
+    animation: battle-mvp-enter 0.55s ease-out both;
+  }
+}
+@keyframes battle-mvp-enter {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }

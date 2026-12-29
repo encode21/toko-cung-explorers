@@ -5,6 +5,7 @@ import { MeshStandardMaterial, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { guardianRig } from "../src/game/arena/guardian-rig.ts";
+import { DT, riseTicks } from "../relay/arena-world.mjs";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({
@@ -12,16 +13,23 @@ loader.register(() => ({
   loadMaterial: async () => new MeshStandardMaterial(),
 }));
 const point = new Vector3();
-for (const [type, name] of ["genderuwo", "buto-ijo", "raksasa-kaldera"].entries()) {
+for (const [species, name] of [
+  "genderuwo",
+  "buto-ijo",
+  "raksasa-kaldera",
+  "resi-embun",
+  "batara-gerhana",
+].entries()) {
+  const type = species >= 3 ? species - 2 : species;
   test(name + " plants a foot and keeps the striking hand attached during windup", async () => {
     const bytes = readFileSync(new URL("../public/assets/arena/" + name + ".glb", import.meta.url));
     const { scene } = await loader.parseAsync(
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
       "",
     );
-    const rig = guardianRig(scene, type);
+    const rig = guardianRig(scene, species);
     const body = rig.model.getObjectByName(["Hide", "Jade", "Basalt"][type]);
-    assert.equal(body.skeleton.bones.length, 18);
+    assert.equal(body.skeleton.bones.length, species === 4 ? 19 : 18);
     const hand = rig.model.getObjectByName("HandL");
     const fingers = [];
     rig.model.updateMatrixWorld(true);
@@ -53,6 +61,23 @@ for (const [type, name] of ["genderuwo", "buto-ijo", "raksasa-kaldera"].entries(
       turn: 1,
       pose: ["claw", "throw", "fissure"][type],
     };
+    const rising = guardianRig(scene, species);
+    const boss = species !== 0;
+    const total = riseTicks(boss);
+    const height = (name) => rising.model.getObjectByName(name).getWorldPosition(point).y;
+    for (let i = 0; i <= total; i++) {
+      rising.pose({ ...mob, speed: 0, vz: 0, yaw: Math.PI, boss, rise: total - i }, DT, 1);
+      rising.model.updateMatrixWorld(true);
+      if (i === Math.round(total * 0.2)) {
+        assert.ok(height("HandR") > 0.1 && height("HandL") < -0.4);
+        assert.ok(height("Head") < -0.4);
+      }
+      if (i === Math.round(total * 0.48)) {
+        assert.ok(height("HandR") > 0 && height("HandL") > 0 && height("Head") < 0);
+      }
+    }
+    assert.ok(height("Head") > 1 && rising.model.position.y === 0);
+    rising.dispose();
     for (const hz of [30, 60, 120]) {
       for (let i = 0; i < hz; i++) {
         rig.pose(mob, 1 / hz, 1);
@@ -104,7 +129,7 @@ for (const [type, name] of ["genderuwo", "buto-ijo", "raksasa-kaldera"].entries(
       assert.ok(peak > 0.18 && peak < 0.36);
       assert.ok(rig.model.position.length() < 0.001);
     }
-    const reduced = guardianRig(scene, type, true);
+    const reduced = guardianRig(scene, species, true);
     reduced.pose(mob, 1 / 60, 1);
     reduced.pose({ ...mob, hp: 70, flash: 0.12, recoilYaw: 0 }, 1 / 60, 1);
     assert.equal(reduced.model.position.length(), 0);

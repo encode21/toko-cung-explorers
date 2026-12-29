@@ -107,7 +107,7 @@ export function VehicleHud({ touch }: { touch: boolean }) {
                   : boundaryWarning === "closed"
                     ? v.model === "bromo-jeep"
                       ? "Jip sewaan hanya sampai Pos Jemplang"
-                      : "Jalur khusus jip & Fulus Reptil"
+                      : "Jalur khusus jip, Reptil & Trail MX"
                     : inBromo(pose.x, pose.z)
                       ? "Tepi jalur · Kembali ke jalan"
                       : "Batas area kendaraan · Putar balik"}
@@ -116,7 +116,7 @@ export function VehicleHud({ touch }: { touch: boolean }) {
                 <span className="vehicle-boundary-reason">
                   {v.model === "bromo-jeep"
                     ? "Parkir di pos untuk mengakhiri sewa, lalu lanjut dengan mobilmu."
-                    : "Mobil ini tidak bisa lewat. Parkir di Pos Jemplang, lalu sewa jip."}
+                    : "Parkir di Pos Jemplang, lalu sewa jip atau panggil kendaraan lain."}
                 </span>
               )}
               <span className="vehicle-boundary-keyboard">Tekan S untuk mundur, lalu belok.</span>

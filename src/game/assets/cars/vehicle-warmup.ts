@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { CONSTRAINED, FAST_TABLET, LOW_QUALITY } from "../../engine/quality.ts";
+import { COMPACT_TRAFFIC, FAST_TABLET, LOW_QUALITY } from "../../engine/quality.ts";
 import { patrolAsset } from "../../traffic/patrol-car.ts";
 import { RIDE_MODELS } from "../../vehicles/definitions.ts";
 import type { RideVehicle } from "../../vehicles/model.ts";
@@ -44,7 +44,7 @@ export function vehicleAssets(lite: boolean): WarmVehicle[] {
   // Player rides can share traffic files or require a separate full-detail body.
   const assets = new Map(LOBBY_VEHICLES.map((asset) => [asset.url, asset]));
   const add = (asset: WarmVehicle) => assets.set(asset.url, asset);
-  if (CONSTRAINED) {
+  if (COMPACT_TRAFFIC) {
     for (const model of TRAFFIC_MODELS) {
       const url = trafficCarPath(model);
       if (!assets.has(url)) add({ model, url, npcTraffic: true });
@@ -164,7 +164,7 @@ export function usePendingCar(vehicle?: RideVehicle, trafficModel?: string) {
   const urls = useMemo(() => {
     if (
       !model &&
-      CONSTRAINED &&
+      COMPACT_TRAFFIC &&
       trafficModel &&
       isGlbCar(trafficModel) &&
       TRAFFIC_MODELS.includes(trafficModel)

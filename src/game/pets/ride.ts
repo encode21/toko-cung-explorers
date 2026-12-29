@@ -49,6 +49,9 @@ function mountTypeForLook(look: PetLook) {
 
 export const mountLook = (look: unknown) =>
   isPetLook(look) && mountTypeForLook(look) !== null ? look : null;
+// Both mounts share the RideBike pose. Only the tour horse has no pet appearance.
+export const remoteMount = (look: unknown, inBromo: boolean) =>
+  mountLook(look) ?? (inBromo ? "horse" : null);
 export const isGorillaCarry = (look: PetLook | null) =>
   isPetLook(look) && mountTypeForLook(look) === "carry";
 // For ground companions the network airborne flag means a normal jump.

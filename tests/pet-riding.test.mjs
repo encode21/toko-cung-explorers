@@ -6,6 +6,7 @@ import {
   petTravelMode,
   petTravelLabel,
   mountLook,
+  remoteMount,
   wingedMount,
   usesJumpPose,
   flightSpeed,
@@ -68,6 +69,16 @@ test("only adopted, hatched adults of rideable species can be mounted locally an
       stopRide();
     }
   }
+});
+
+test("Bromo riders show their own mount to other players, including ground pets", () => {
+  for (const kind of ["kirana", "gorila", "raptor", "pegasus"]) {
+    const look = appearance(kind, 3);
+    assert.equal(remoteMount(look, true), look);
+    assert.equal(remoteMount(look, false), look);
+  }
+  assert.equal(remoteMount(undefined, true), "horse");
+  assert.equal(remoteMount(undefined, false), null);
 });
 
 test("switching to Kirana clears flight and restores ordinary jumps", (t) => {

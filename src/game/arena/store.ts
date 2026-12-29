@@ -22,6 +22,8 @@ export type Fighter = Point & {
   pitch: number;
   speed: number;
   ack: number;
+  /** Relay steps driven by that input. */
+  held: number;
   vx: number;
   vy: number;
   vz: number;
@@ -45,6 +47,7 @@ export type Fighter = Point & {
   moveCD: number;
   cd1: number;
   cd2: number;
+  cd3: number;
   respawn: number;
   bloom: number;
   killer: string;
@@ -74,6 +77,7 @@ export type Mob = Pick<
 > & {
   type: number;
   boss: boolean;
+  rise: number;
   recoilYaw?: number;
   /** The round tick each element mark lasts until, in sword order. */
   brand?: number[];
@@ -93,6 +97,8 @@ export type Effect = Point & {
   actor: string;
   age: number;
   kind: string;
+  /** Outward direction of an explosion that actually struck this actor. */
+  yaw?: number;
   amount?: number;
   big?: boolean;
   /** Which elemental blend went off. */
@@ -112,6 +118,16 @@ export function isCalderaImpact(e: Effect, mob: Mob) {
 }
 // Your own landed blow briefly holds the swing and shakes the camera. A deflect also punches in.
 export const impact = { until: 0, power: 0, zoom: 0 };
+export type Winner = Pick<
+  Fighter,
+  "id" | "connection" | "name" | "kit" | "outfit" | "kills" | "bot"
+> & {
+  dealt: number;
+  healed: number;
+  objectives: number;
+};
+// Horizontal fractions shared by the 3D lineup and the HUD nameplates.
+export const podiumX = (rank: number) => [0, -0.19, 0.19, -0.38, 0.38][rank] ?? 0;
 export type Match = {
   id: string;
   game: number;
@@ -129,6 +145,7 @@ export type Match = {
   effects: Effect[];
   score: number[];
   winner: number;
+  podium?: Winner[] | null;
   reason: string;
   /** Capture zones or bomb sites. fill runs from -100 (red) to 100 (blue), on counts who stands there. */
   points: { id: string; x: number; z: number; team?: number; fill?: number; on?: number[] }[];
@@ -146,9 +163,12 @@ export type Match = {
   breakTime: number;
 };
 export type Snapshot = {
+  team?: number;
   kit?: number;
   outfit?: number;
   room: Match | null;
+  medals?: { level: number; stage: number; ticks: number }[];
+  leaders?: { name: string; points: number; count: number; ticks: number; mine: boolean }[];
   error?: string;
   available?: { id: string; name: string; invited: boolean }[];
   rooms?: {
@@ -158,8 +178,19 @@ export type Snapshot = {
     mode: string;
     stage: number | null;
     invited: boolean;
+    level: number;
   }[];
 };
+export function lobbySquad(data: Snapshot, id: string) {
+  const player = data.room?.players.find((p) => p.id === id);
+  const team = player?.team ?? data.team ?? 0;
+  const players = data.room?.players ?? [];
+  const shown = team < 0 ? players.find((p) => p.team >= 0)?.team : team;
+  const duel = data.room && !data.room.gun && data.room.mode !== "hunt";
+  const squad = players.filter((p) => duel || p.team === shown);
+  if (player && team >= 0) squad.sort((a, b) => Number(b === player) - Number(a === player));
+  return { team, squad };
+}
 export const useArena = create<{
   data: Snapshot | null;
   watch: number;
@@ -167,12 +198,40 @@ export const useArena = create<{
   menu: boolean;
   huntPreview: boolean;
   replay: boolean;
-}>(() => ({ data: null, huntPreview: true, watch: 0, locked: false, menu: false, replay: false }));
-export const arenaMessage = (data: Snapshot | null) =>
+  finale: boolean;
+}>(() => ({
+  data: null,
+  huntPreview: true,
+  watch: 0,
+  locked: false,
+  menu: false,
+  replay: false,
+  finale: false,
+}));
+let finaleTimer: ReturnType<typeof setTimeout> | undefined;
+export function arenaMessage(data: Snapshot | null) {
+  // Save the result immediately, but let the last shatter or blast finish on the field.
+  const previous = useArena.getState();
+  const before = previous.data?.room;
+  const room = data?.room;
+  const finish =
+    (room?.gun || (room?.mode === "hunt" && room.winner === 0)) &&
+    room.phase === "done" &&
+    before?.id === room.id &&
+    before.game === room.game;
+  const start =
+    finish &&
+    before.phase === "play" &&
+    room.effects.some((e) => e.kind === (room.gun ? "splash" : "out"));
+  if (!finish || start) clearTimeout(finaleTimer);
+  if (start)
+    finaleTimer = setTimeout(() => useArena.setState({ finale: false }), room.gun ? 650 : 1550);
   useArena.setState({
     data,
+    finale: start || (finish && previous.finale),
     ...(!data?.room || data.room.phase !== "play" ? { watch: 0, locked: false, menu: false } : {}),
   });
+}
 export type Command = (action: string, args?: Record<string, unknown>) => void;
 export function observer(room: Match, id: string, watch: number) {
   const own = room.players.find((p) => p.id === id);

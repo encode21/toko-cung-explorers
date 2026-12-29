@@ -7,6 +7,7 @@ import { MountainNatureBatch } from "@/game/mountain/MountainNatureBatch";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { grassGeometry } from "@/game/world/natural-grass-geometry";
 import { naturalGroundMaterial } from "@/game/world/natural-ground";
+import { meadowColors, SNOW_ENABLED } from "@/game/world/snow";
 import type { OutdoorPart } from "@/game/world/OutdoorBatch";
 import { Ocean } from "@/game/swimming/Ocean";
 import { WATER_BODIES, setGangCoast } from "@/game/swimming/model";
@@ -112,9 +113,9 @@ function makeGangGrass(data: GangData, end: number) {
       const px = x + (random() - 0.5) * step,
         pz = z + (random() - 0.5) * step;
       if (Math.abs(px) > PLAY_HALF - 0.6 || blocked(px, pz)) continue;
-      // The inland lawn is under settled snow. Only dune grass breaks the sand edge.
+      // Only dune grass breaks through settled snow.
       const blend = gangGrassBlend(px, pz, end);
-      if (blend >= 0.85 || random() > blend) continue;
+      if ((SNOW_ENABLED && blend >= 0.85) || random() > blend) continue;
       const patch =
         (Math.sin(px * 0.32 + pz * 0.15) + Math.cos(pz * 0.43 - px * 0.18)) * 0.25 + 0.5;
       if (random() > 0.42 + patch * 0.5) continue;
@@ -123,7 +124,7 @@ function makeGangGrass(data: GangData, end: number) {
         p: [ox + px, -0.03, oz + pz],
         s: [size, 0.09 + random() * 0.11, size],
         ry: random() * Math.PI * 2,
-        color: ["#dfe9e4", "#c3d3c2", "#e9f0f0", "#b9c9b4", "#d5dcd0"][items.length % 5]!,
+        color: meadowColors[items.length % meadowColors.length]!,
       });
     }
   return items;

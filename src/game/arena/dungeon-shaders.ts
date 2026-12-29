@@ -108,6 +108,28 @@ void main(){
     vec3 lip = vec3(.23,.104,.068)*rim*grit;
     gl_FragColor=vec4((vec3(.043,.014,.01)*trench+lip+ember)*fade,.94*trench*fade);
     return;
+  } else if (mode > 10.5) {
+    // The lip splits first, then the glowing cracks race out along the stone.
+    float n = noise(p*9.+seed);
+    float d = r + .16*(n-.5) + .05*(noise(p*32.)-.5);
+    float lip = d - .48*smoothstep(.0,.29,t);
+    float hole = 1.-smoothstep(-.03,.04,lip);
+    float crack = abs(sin(6.*a+seed+2.8*n))*(.15+r);
+    float branches = line(crack,.07)*(1.-smoothstep(.58,.93,d))*smoothstep(.0,.22,lip);
+    float seam = line(lip,.055)+branches;
+    float light = line(lip,.21)*.6 + seam*1.7;
+    float fade = params.w * smoothstep(.0,.1,t)*(1.-smoothstep(.61,1.,t));
+    gl_FragColor = vec4((tint*light+vec3(.46*seam))*fade, hole*fade);
+    return;
+  } else if (mode > 9.5) {
+    // A tapered crescent. The outer edge leads the wider, fading afterglow.
+    float u = fract(a * .159155 - t * .71 + .54);
+    float width = smoothstep(0., .53, u) * (1. - smoothstep(.53, .66, u));
+    float d = r - (.69 + .19 * u);
+    float core = line(d, .006 + .018 * width);
+    float trail = line(d+.055*width, .014 + .12 * width);
+    gl_FragColor = vec4((tint*(trail+core)+vec3(core)) * width * params.w,0.);
+    return;
   } else if (mode > 7.5) {
     // What a cast leaves behind: charred stone with cooling seams, or a sheet of frost.
     float n = noise(p*7.+seed);

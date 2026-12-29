@@ -1,5 +1,8 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { travelPhoto } from "../src/ui/hud/travel-photo.ts";
+import { gates } from "../src/game/arena/gates.ts";
 import { gameUiBlocked } from "../src/state/game-ui-store.ts";
 import {
   LOADER_TIMEOUT_MS,
@@ -41,6 +44,37 @@ afterEach(() => {
   delete globalThis.requestAnimationFrame;
   delete globalThis.cancelAnimationFrame;
 });
+
+for (const { key: art, label } of gates) {
+  test(`${label} keeps its own cover from ticket request through lobby rendering`, (t) => {
+    const tick = clock(t);
+    const key = "0/battle/" + art;
+    const title = label;
+    const ticket = beginTravelRequest(title, "", art);
+    const { file } = travelPhoto(loader().art);
+    assert.equal(
+      file,
+      art === "gun" ? "/assets/travel/cawang.webp" : "/assets/travel/kaldera.webp",
+    );
+    assert.ok(existsSync(new URL("../public" + file, import.meta.url)));
+    finishTravelRequest(ticket);
+    prepareScene({ key, title, art, revision: 0 }, () => assert.fail("unexpected recovery"));
+    const id = loader().id;
+    assert.equal(travelPhoto(loader().art, key).file, file);
+    tick();
+    tick();
+    sceneReleased(id);
+    tick();
+    markLocationReady(key);
+    sceneRendered(id, key, false, true);
+    tick(900);
+    assert.equal(loader().phase, "assets");
+    sceneRendered(id, key, false);
+    sceneRendered(id, key, false);
+    tick();
+    assert.equal(loader(), null);
+  });
+}
 
 test("a late Kampung model cancels dismissal but does not block the player landing", (t) => {
   const tick = clock(t);

@@ -109,6 +109,48 @@ test("a red-light queue cannot reserve the junction ahead of green cross traffic
   vehicles.set("green", { ...green, z: 60 });
   assert.equal(junction.clearance("red", red, vehicles, Infinity), Infinity);
 });
+
+test("an arrival on green cannot pass an older vehicle still processing the light change", () => {
+  const junction = createJunctionAdmission();
+  const car = pose({ x: -42.07, z: 18.4, yaw: Math.PI / 2 }, 0, 2.05);
+  const bus = pose({ x: -14.77, z: 24.5, yaw: -Math.PI / 2 }, 0, 5.5);
+  const vehicles = new Map([["car", car]]);
+  assert.ok(Number.isFinite(junction.clearance("car", car, vehicles, 1)));
+  vehicles.set("transcung-2", bus);
+  assert.ok(Number.isFinite(junction.clearance("transcung-2", bus, vehicles)));
+  assert.equal(junction.clearance("car", car, vehicles), Infinity);
+});
+
+test("the first bus or car keeps its place across red lights regardless of frame order", () => {
+  for (const first of ["city-east", "transcung-2"]) {
+    const junction = createJunctionAdmission();
+    const east = pose({ x: -42.07, z: 18.4, yaw: Math.PI / 2 }, 0, 2.05);
+    const west = pose({ x: -14.77, z: 24.5, yaw: -Math.PI / 2 }, 0, 5.5);
+    const vehicles = new Map([
+      ["city-east", east],
+      ["transcung-2", west],
+    ]);
+    const second = first === "city-east" ? "transcung-2" : "city-east";
+    const gap = (id, signal) => junction.clearance(id, vehicles.get(id), vehicles, signal);
+    assert.ok(Number.isFinite(gap(first, 1)));
+    assert.ok(Number.isFinite(gap(second, 1)));
+    const cross = pose({ x: -28.4, z: 7.8, yaw: 0 }, 0, 2.05);
+    vehicles.set("cross", cross);
+    assert.equal(gap("cross"), Infinity, "waiting on red must leave cross traffic free");
+    vehicles.set("cross", { ...cross, z: 20 });
+    assert.ok(Number.isFinite(gap(second)));
+    assert.ok(Number.isFinite(gap(first)));
+    gap(second, 1);
+    gap(first, 1);
+    vehicles.delete("cross");
+    assert.ok(Number.isFinite(gap(second)), "updating first after green cannot skip the queue");
+    assert.equal(gap(first), Infinity);
+    assert.ok(Number.isFinite(gap(second)));
+    vehicles.delete(first);
+    assert.equal(gap(second), Infinity);
+  }
+});
+
 test("a vehicle merging ahead of the reservation owner clears before the car behind", () => {
   const junction = createJunctionAdmission();
   const car = pose({ x: -28.4, z: -4, yaw: 0 }, 6, 2.05);
@@ -272,4 +314,39 @@ test("bus and approaching NPCs clear the turn in both arrival orders without ove
     }
     assert.equal(vehicles.size, 0, `traffic must clear: ${JSON.stringify([...vehicles])}`);
   }
+});
+
+test("the westbound MPV beside Halte Toko Cung can clear the bus merge on green", () => {
+  for (const busId of ["transcung-2", BUS_TRAFFIC_ID]) {
+    const junction = createJunctionAdmission();
+    const bus = pose({ x: -13.46, z: 24.57, yaw: -Math.PI / 2 - 0.04 }, 0, 5.5);
+    const mpv = { ...pose({ x: -17.76, z: 21.6, yaw: -Math.PI / 2 }, 0, 2.851), halfWidth: 1.104 };
+    const vehicles = new Map([
+      [busId, bus],
+      ["mpv", mpv],
+    ]);
+    assert.equal(junction.clearance(busId, bus, vehicles), Infinity);
+    assert.equal(junction.clearance("mpv", mpv, vehicles), Infinity);
+    assert.ok(Number.isFinite(junction.clearance(busId, bus, vehicles)));
+    vehicles.set("mpv", { ...mpv, x: -31.6, z: 5, dx: 0, dz: -1 });
+    assert.equal(junction.clearance(busId, bus, vehicles), Infinity);
+  }
+});
+
+test("a bus waits in the bay before swinging into an MPV beside its rear wheels", () => {
+  const junction = createJunctionAdmission();
+  const bus = pose({ x: -11.89, z: 24.6, yaw: -Math.PI / 2 }, 2.52, 5.5);
+  const mpv = { ...pose({ x: -7.47, z: 21.6, yaw: -Math.PI / 2 }, 3.5, 2.851), halfWidth: 1.104 };
+  const vehicles = new Map([
+    ["transcung-2", bus],
+    ["mpv", mpv],
+  ]);
+  const arriving = { ...bus, x: -2 };
+  const queue = new Map([["mpv", { ...mpv, x: 1 }]]);
+  assert.equal(junction.clearance("transcung-2", arriving, queue), Infinity);
+  assert.ok(junction.clearance("transcung-2", bus, vehicles) < 1);
+  assert.equal(vehicleGapAhead(mpv, bus), Infinity);
+  assert.equal(junction.clearance("mpv", mpv, vehicles), Infinity);
+  vehicles.set("mpv", { ...mpv, x: -46 });
+  assert.equal(junction.clearance("transcung-2", bus, vehicles), Infinity);
 });

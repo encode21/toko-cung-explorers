@@ -17,6 +17,8 @@ export type LoaderArt =
   | "bandara"
   | "klub"
   | "misi"
+  | "sword"
+  | "gun"
   | "venue"
   | "showroom";
 export type TravelPhase = "cover" | "releasing" | "mounting" | "assets" | "ready";

@@ -1,12 +1,109 @@
-import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
+import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from "three";
+import { DT, riseTicks } from "../../../relay/arena-world.mjs";
+import type { Mob } from "./store";
+import { readParachuteGrip } from "../avatar/hand-grip";
 
 const { clamp, smoothstep } = MathUtils;
+
+export function guardianScale(p: Pick<Mob, "boss" | "type">) {
+  return p.boss ? [1, 1.29, 1.58, 1.53, 1.72][p.type]! : 0.86;
+}
+
+export const palmWidth = (species: number) => (species === 2 || species === 4 ? 1.36 : 1.04);
+export const palmDelay = (side: number) => (side > 0 ? 0.15 : 0);
+
+export function guardianRise(p: Pick<Mob, "boss" | "rise">, age: number) {
+  if (!p.rise) return 1;
+  const total = riseTicks(p.boss);
+  if (p.rise === total) return 0;
+  return Math.min(1, (total - p.rise + Math.min(age, 1 / 15) / DT) / total);
+}
 
 // Contact falls about a quarter of the way through each server swing.
 export function dungeonStroke(t: number) {
   const cut = smoothstep(t, 0.09, 0.41);
   const weight = smoothstep(t, 0, 0.18) * (1 - smoothstep(t, 0.52, 1));
   return { t, cut, rest: 1 - weight, pitch: (cut * 0.42 - 0.14) * weight };
+}
+
+// Lead with the shoulder, extend the elbow through contact, then let the blade
+// finish the arc. The second cut returns from the opposite hip.
+export function dungeonSword(scene: Object3D) {
+  const arm = scene.getObjectByName("RightArm")!;
+  const elbow = scene.getObjectByName("RightElbow")!;
+  const wrist = scene.getObjectByName("RightWrist")!;
+  const free = scene.getObjectByName("LeftArm")!;
+  const forearm = scene.getObjectByName("LeftElbow")!;
+  const axis = new Vector3();
+  const { lerp } = MathUtils;
+  const swing = new Quaternion();
+  const target = new Quaternion();
+  const angles = new Euler();
+  const bones = [arm, elbow, wrist, free, forearm];
+  const rotation = bones.map(() => new Quaternion());
+  let started = false;
+  return function wield(
+    body: Object3D,
+    blade: Object3D,
+    pose: string,
+    t: number,
+    overhead: boolean,
+    guard: number,
+    charge: number,
+    carry: number,
+    dt: number,
+  ) {
+    const { cut: down, rest } = dungeonStroke(t);
+    const cut = overhead ? down : smoothstep(t, 0.065, 0.365);
+    const weight = 1 - rest;
+    const returnCut = pose === "cut2" || pose === "skycut";
+    const sweep = returnCut ? 1 - cut : cut;
+    const rising = pose === "launch";
+    const high = pose === "vault" || pose === "plunge" ? 1 : charge * rest;
+    const reach = Math.sin(cut * Math.PI);
+    const blend = started ? 1 - Math.exp(-46 * dt) : 1;
+    started = true;
+    function angle(ready: number, strike: number, raised: number, block: number) {
+      return lerp(lerp(lerp(ready, strike, weight), raised, high), block, guard);
+    }
+    function rotate(i: number, x: number, y: number, z: number) {
+      target.setFromEuler(angles.set(x, y, z, "YXZ"));
+      bones[i]!.quaternion.copy(rotation[i]!.slerp(target, blend));
+    }
+    const lift = overhead
+      ? lerp(2.16, 0.82, rising ? 1 - cut : cut)
+      : 1.54 - sweep * 0.53 + reach * 0.28;
+    const yaw = overhead ? 0.52 - cut * 1.1 : 0.92 - sweep * 1.5;
+    rotate(
+      0,
+      -angle(0.48 - carry, lift, 2.13, 1.03),
+      angle(0.26, yaw, 0.65, -0.92),
+      angle(0.31, 0.26 - 0.31 * sweep, 0.31, 0.08),
+    );
+    rotate(1, -angle(0.99, 0.52 - 0.43 * reach, 0.88, 0.83), -0.1, 0);
+    rotate(2, angle(0, 0.32 * cut - 0.12, -0.18, 0), 0, angle(0, 0.22 - sweep * 0.45, 0, 0));
+    rotate(
+      3,
+      angle(0.14 + carry, -0.42 + 1.43 * sweep, -0.68, -0.78),
+      0,
+      -angle(0.34, 0.69 + 0.54 * reach, 0.55, -0.35),
+    );
+    rotate(4, -angle(0.76, 0.59 - 0.37 * reach, 0.71, 1.12), 0, 0);
+
+    const elevation = overhead ? lerp(1.82, -0.34, rising ? 1 - cut : cut) : 0.64 - sweep * 1.03;
+    const heading = overhead ? 0.36 - cut * 0.69 : 1.19 - sweep * 2.12;
+    target.setFromEuler(
+      angles.set(
+        Math.PI / 2 - angle(0.58 - carry, elevation, 1.94, 0.84),
+        angle(0.89 + carry, heading, 0.42, -1.17),
+        0,
+        "YXZ",
+      ),
+    );
+    blade.quaternion.copy(swing.slerp(target, blend));
+    if (readParachuteGrip(scene, "Right", body, blade.position))
+      blade.position.addScaledVector(axis.set(0, 1, 0).applyQuaternion(blade.quaternion), -0.075);
+  };
 }
 
 /** Redirect the authored stride without rotating the aim or stretching the avatar. */
@@ -31,6 +128,7 @@ export function dungeonStride(scene: Object3D) {
   let applied = false;
   return {
     scene,
+    wield: dungeonSword(scene),
     // The mixer skips unchanged tracks. Never feed a corrected joint back into it.
     restore() {
       if (!applied) return;
@@ -38,7 +136,7 @@ export function dungeonStride(scene: Object3D) {
       joints.forEach((joint, i) => joint.quaternion.copy(rest[i]!));
       applied = false;
     },
-    apply(turn: Quaternion, travel: Vector3, crouch: number, plant: number) {
+    apply(turn: Quaternion, travel: Vector3, crouch: number, plant: number, airborne = 0) {
       applied = true;
       origin.copy(body.position);
       joints.forEach((joint, i) => rest[i]!.copy(joint.quaternion));
@@ -68,6 +166,8 @@ export function dungeonStride(scene: Object3D) {
         const sign = Math.sign(leg.position.x);
         ankle.x += sign * (Math.max(-0.095, sign * ankle.z * side * 0.68) + 0.07 * Math.abs(plant));
         ankle.z = ankle.z * forward + sign * plant * 0.18;
+        ankle.y += airborne * (sign > 0 ? 0.32 : 0.16);
+        ankle.z += airborne * sign * 0.21;
         hip.copy(leg.position).applyQuaternion(body.quaternion);
         ankle.add(hip).add(origin);
         ankle.sub(hip.add(body.position).applyQuaternion(turn));

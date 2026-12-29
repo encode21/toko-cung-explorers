@@ -1,5 +1,10 @@
 import type { MeshStandardMaterial } from "three";
 
+export const SNOW_ENABLED = false;
+export const meadowColors = SNOW_ENABLED
+  ? ["#dfe9e4", "#c3d3c2", "#e9f0f0", "#b9c9b4", "#d5dcd0"]
+  : ["#9cb969", "#73954c", "#8daa53", "#b3c87d", "#b4ab72"];
+
 /** Shared look of settled snow: a cool white with broad, uneven patches. */
 export const snowShader = `
 float snowHash(vec2 p){vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
@@ -12,6 +17,7 @@ float snowCover(vec2 p){return smoothstep(.13,.29,snowNoise(p*.13)*.65+snowNoise
 
 /** Settle snow on the upward faces of roofs and leaves, `above` metres over the street. */
 export function snowTop<M extends MeshStandardMaterial>(material: M, above = 0, amount = 0.95): M {
+  if (!SNOW_ENABLED) return material;
   const setup = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {

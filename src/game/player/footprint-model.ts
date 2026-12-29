@@ -6,6 +6,7 @@ import { MOUNTAIN_COAST, isMountainPosition, mountainGroundHeight } from "../mou
 import { beachFloorY, CITY_BEACH_BOUNDS, inBeach } from "../swimming/model.ts";
 import { JAKARTA_LAND } from "../world/expansion-plan.ts";
 import { contains } from "../world/outdoor-layout.ts";
+import { SNOW_ENABLED } from "../world/snow.ts";
 
 export const FOOTPRINTS = 48;
 export const FOOTPRINT_SECONDS = 14;
@@ -37,7 +38,7 @@ export function softGroundAt(feet: Spot): SoftGround | null {
   const gang = gangGroundAt(x, z);
   if (gang) {
     if (gang.kind === "hard" || Math.abs(y - gang.y) > 0.11) return null;
-    return gang.kind === "sand" ? { kind: "sand", y } : gang;
+    return { kind: gang.kind, y: gang.kind === "sand" ? y : gang.y };
   }
   if (isMountainPosition(x, z)) {
     const beach =
@@ -47,7 +48,7 @@ export function softGroundAt(feet: Spot): SoftGround | null {
   if (y > 0.1) return null;
   if (inBeach(x, z) || contains(CITY_BEACH_BOUNDS, feet))
     return Math.abs(y - beachFloorY(x, z)) < 0.1 ? { kind: "sand", y } : null;
-  return y > -0.1 && JAKARTA_LAND.some((land) => contains(land, { x, z }))
+  return SNOW_ENABLED && y > -0.1 && JAKARTA_LAND.some((land) => contains(land, { x, z }))
     ? { kind: "snow", y: LAWN_Y }
     : null;
 }

@@ -6,6 +6,7 @@ import * as T from "three";
 import { LodAvatar } from "../npc/LodAvatar";
 import { reducedMotion } from "../vehicles/visual";
 import { SNOWMAN } from "./snowmen";
+import { SNOW_ENABLED } from "./snow";
 
 const snow = new T.MeshStandardMaterial({ color: "#eef4fd", roughness: 1 });
 const coal = new T.MeshStandardMaterial({ color: "#23262b", roughness: 0.9 });
@@ -88,8 +89,13 @@ const throws = [0, 1].map((turn) => (scene: T.Object3D) => {
 const RING = 1.7,
   PACE = 0.55;
 
+type SnowPlayProps = { id: string; position: [number, number, number] };
+export function SnowPlay(props: SnowPlayProps) {
+  return SNOW_ENABLED ? <SnowballGame {...props} /> : null;
+}
+
 /** Children building snowmen and throwing snowballs, on about 7 × 6 m of open ground. */
-export function SnowPlay({ id, position }: { id: string; position: [number, number, number] }) {
+function SnowballGame({ id, position }: SnowPlayProps) {
   const roller = useRef<T.Group>(null);
   const rolling = useRef<T.Mesh>(null);
   const balls = useRef<T.Group>(null);

@@ -4,6 +4,7 @@ import {
   CITY_FLEET,
   fleetPose,
   fleetVehicle,
+  followFleetClock,
   stepFleetDelay,
 } from "../src/game/world/bus-fleet.ts";
 import { BUS_STOPS } from "../src/game/world/bus-routes.ts";
@@ -27,6 +28,18 @@ const corners = (p) =>
   );
 const bodiesTouch = (a, b) =>
   corners(b).some(([x, z]) => inside(a, x, z)) || corners(a).some(([x, z]) => inside(b, x, z));
+
+test("bus playback absorbs clock corrections while following real stops and timetable resets", () => {
+  let previous = 5000;
+  for (let i = 1; i <= 60; i++) {
+    const target = 5000 + (i * 1000) / 60 + (i % 2 ? 80 : -80);
+    const next = followFleetClock(previous, target, 1, 1 / 60);
+    assert.ok(next - previous >= 8 && next - previous <= 21);
+    previous = next;
+  }
+  assert.equal(followFleetClock(previous, 6000, 0, 1 / 60), 6000);
+  assert.equal(followFleetClock(previous, 20000, 1, 1 / 60), 20000);
+});
 
 test("TransCung fleet dwells at every halte on schedule and keeps its distance", () => {
   const { cycleMs, offsets } = BUS_TIMETABLE;

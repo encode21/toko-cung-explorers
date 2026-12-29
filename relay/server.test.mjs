@@ -1,7 +1,10 @@
 // node --test relay/  — relay server + browser adapter against a real socket.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
+import { createKalderaBook } from "./kaldera.mjs";
 import { createRelay, verifyToken } from "./server.mjs";
 import { RelayChannel } from "../src/net/relay.ts";
 
@@ -21,12 +24,20 @@ const token = (channel = "ch-1", conn = "c1", ttl = 90) =>
 
 let relay;
 let url;
+const dir = mkdtempSync(tmpdir() + "/relay-world-");
 before(async () => {
-  relay = createRelay({ secret: SECRET, sweepMs: 200, ratePerSec: 5, burst: 5 });
+  const kalderaPath = dir + "/records.sqlite";
+  const book = createKalderaBook(kalderaPath);
+  book.clear({ id: "champion", name: "Sari" }, 1, 3, 3600);
+  book.close();
+  relay = createRelay({ secret: SECRET, sweepMs: 200, ratePerSec: 5, burst: 5, kalderaPath });
   await new Promise((r) => relay.server.listen(0, r));
   url = `ws://127.0.0.1:${relay.server.address().port}/realtime/ws`;
 });
-after(() => relay.close());
+after(async () => {
+  await relay.close();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function join(topic, key, tok) {
@@ -54,17 +65,40 @@ test("broadcast reaches peers but not the sender; presence syncs and clears on l
   a.ch.on("broadcast", { event: "state" }, ({ payload }) => gotA.push(payload));
   b.ch.on("broadcast", { event: "state" }, ({ payload }) => gotB.push(payload));
   assert.equal(await a.ch.send({ type: "broadcast", event: "state", payload: { x: 1 } }), "ok");
-  await a.ch.track({ name: "A" });
+  await a.ch.track({ name: "A", kalderaTier: 4 });
   await b.ch.track({ name: "B" });
   await wait(100);
   assert.deepEqual(gotB, [{ x: 1, id: "a" }]);
   assert.deepEqual(gotA, []);
   assert.deepEqual(Object.keys(b.ch.presenceState()).sort(), ["a", "b"]);
   assert.equal(b.ch.presenceState().a[0].name, "A");
+  assert.equal(b.ch.presenceState().a[0].kalderaTier, undefined);
   a.ch.close();
   await wait(100);
   assert.deepEqual(Object.keys(b.ch.presenceState()), ["b"]);
   b.ch.close();
+});
+
+test("a World peer sees the blade earned by the signed account after a restart", async (t) => {
+  const a = await join(
+    "world:kaldera",
+    "a",
+    sign({
+      world_realtime: true,
+      world_channel: "kaldera",
+      connection_id: "a",
+      sub: "champion",
+      exp: 9e9,
+    }),
+  );
+  const b = await join("world:kaldera", "b", token("kaldera", "b"));
+  t.after(() => {
+    a.ch.close();
+    b.ch.close();
+  });
+  await a.ch.track({ kalderaTier: 1 });
+  await wait(100);
+  assert.equal(b.ch.presenceState().a[0].kalderaTier, 4);
 });
 
 test("a peer sees the equipped rod, cast, wait, reel and clear without private cast data", async (t) => {

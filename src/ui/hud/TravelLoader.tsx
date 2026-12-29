@@ -53,16 +53,25 @@ export function TravelLoader() {
   const home = loader.art === "rumah" && loader.mode !== "notice";
   // A request has no scene yet; until then `target` is still the place being left.
   const photo = travelPhoto(loader.art, loader.mode === "scene" ? target : undefined);
-  const tip = LOADER_TIPS[Math.floor(loader.since / 1000) % LOADER_TIPS.length]!.replace(
-    /^Tips:\s*/,
-    "",
-  );
+  const arenaTip =
+    loader.art === "sword"
+      ? "Pilih pedang untuk memakai kostum sesuai peranmu."
+      : loader.art === "gun"
+        ? "Pilih senjata utama dan kostum sebelum bertanding."
+        : null;
+  const tip =
+    arenaTip ??
+    LOADER_TIPS[Math.floor(loader.since / 1000) % LOADER_TIPS.length]!.replace(/^Tips:\s*/, "");
   const status =
     loader.art === "grosir"
       ? loader.subtitle
       : loader.phase === "ready"
         ? "Siap, sebentar lagi…"
-        : "Memuat tempat tujuan…";
+        : arenaTip
+          ? loader.mode === "request"
+            ? "Menghubungkan ke arena…"
+            : "Menyiapkan lobi…"
+          : "Memuat tempat tujuan…";
   return (
     <div
       ref={screen}

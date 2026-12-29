@@ -39,7 +39,7 @@ function currentPlace(): TravelPlace {
     return { key: `${rev}/${location}`, revision: rev, art, title };
   }
   const gate = arenaGate(useChannels.getState().lease?.visit?.venue);
-  if (gate) return place("battle/" + gate.key, "venue", gate.label);
+  if (gate) return place("battle/" + gate.key, gate.key, gate.label);
   const instance = dungeon.data?.instance;
   if (instance && instance.realm !== "WORLD")
     return place("dungeon:" + instance.realm, "misi", "Menuju Principal Dungeon");

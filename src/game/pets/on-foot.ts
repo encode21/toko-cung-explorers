@@ -1,4 +1,9 @@
 import { useJetSki } from "../seribu/jet-ski-ride";
+import { inBromo } from "@/game/bromo/model";
+import { PLAY_HALF } from "@/game/gang/beach";
+import { isGangPosition, useGang } from "@/game/gang/store";
+import { playOutside } from "@/game/world/expansion-plan";
+import { useBromoTrip } from "@/game/bromo/trip";
 import { isSwimAnimation } from "@/game/avatar/swim-clips";
 import { miniParticipant } from "@/game/minigames/store";
 import { useTruckRoom } from "@/game/missions/truck-state";
@@ -19,7 +24,7 @@ export function petOutdoors() {
   const game = useGame.getState(),
     art = useTravelScene.getState().mounted?.art;
   return (
-    (art === "kota" || art === "gang") &&
+    (art === "kota" || art === "gang" || art === "bromo") &&
     !game.inside &&
     !game.sitting &&
     !game.pendingTeleport &&
@@ -28,6 +33,20 @@ export function petOutdoors() {
     localOnFoot()
   );
 }
+// Pick the current map once so an airborne step cannot switch maps at an edge.
+export function petFlightBoundary(x: number, z: number) {
+  if (inBromo(x, z)) return inBromo;
+  const gang = useGang.getState().data;
+  const depth =
+    gang && isGangPosition(x, z)
+      ? (px: number, pz: number) =>
+          isGangPosition(px, pz) ? Math.abs(px - gang.layout.origin[0]) - PLAY_HALF : Infinity
+      : playOutside;
+  // Allow an inward step even if a collision nudged us outside the margin.
+  const margin = Math.max(-0.4, depth(x, z));
+  return (px: number, pz: number) => depth(px, pz) <= margin;
+}
+
 export function rideValid() {
   const { look } = usePetRide.getState(),
     { data, out } = usePets.getState();
@@ -54,6 +73,7 @@ export const localOnFoot = () =>
   !useJetSki.getState().ride &&
   !localLrtRider() &&
   !useBusRide.getState().riding &&
+  !useBromoTrip.getState().horse &&
   !useMountain.getState().flight &&
   !miniParticipant() &&
   !isSwimAnimation(getLocalNetAnim());

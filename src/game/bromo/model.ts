@@ -183,8 +183,12 @@ export type BromoVehicle = Pick<RideVehicle, "model" | "personal">;
 
 export function canExploreBromo(
   vehicle: BromoVehicle,
-): vehicle is BromoVehicle & ({ model: "bromo-jeep" } | { model: "cung-raptor"; personal: true }) {
-  return vehicle.model === "bromo-jeep" || (vehicle.model === "cung-raptor" && !!vehicle.personal);
+): vehicle is BromoVehicle &
+  ({ model: "bromo-jeep" } | { model: "cung-raptor" | "sport-bike"; personal: true }) {
+  return (
+    vehicle.model === "bromo-jeep" ||
+    (!!vehicle.personal && (vehicle.model === "cung-raptor" || vehicle.model === "sport-bike"))
+  );
 }
 
 /** Only actual barriers and access rules stop the vehicle sweep. */
@@ -240,7 +244,7 @@ export function walkingCheckpoint(
 export function drivable(x: number, z: number, vehicle: BromoVehicle) {
   return canTraverse(x, z, vehicle) && (!canExploreBromo(vehicle) || !hazardousGround(x, z));
 }
-/** Any personal vehicle can be called up to Jemplang, and only the Raptor beyond it. */
+/** Past Jemplang only personal off-road vehicles can be called. */
 export const canSummon = (x: number, z: number, model: string) =>
   drivable(x, z, { model: model as BromoVehicle["model"], personal: true });
 /** Pending portal destination. The first mobility reply assigns the car its free lane position. */

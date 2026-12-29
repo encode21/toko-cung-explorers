@@ -1,19 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import ts from "typescript";
-async function moduleUrl(url) {
-  const source = await readFile(url, "utf8");
-  let { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  });
-  for (const match of [...outputText.matchAll(/from ["'](\.[^"']+)["']/g)])
-    outputText = outputText.replace(
-      match[0],
-      `from "${await moduleUrl(new URL(`${match[1]}.ts`, url))}"`,
-    );
-  return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
-}
-const load = async (path) => import(await moduleUrl(new URL(path, import.meta.url)));
+import { tsImport } from "tsx/esm/api";
+const load = (path) => tsImport(path, import.meta.url);
 const p = await load("../src/game/traffic/traffic-protocol.ts");
 const { newerRevision, profileFromRow } = await load("../src/identity/profile-data.ts");
 const snap = {
@@ -35,6 +22,7 @@ assert.ok(p.validTrafficSnapshot(snap));
 for (const bad of [
   null,
   { ...snap, seq: 0 },
+  { ...snap, at: NaN },
   { ...snap, vehicles: [null] },
   { ...snap, vehicles: snap.vehicles.slice(1) },
   { ...snap, vehicles: snap.vehicles.map(() => snap.vehicles[0]) },

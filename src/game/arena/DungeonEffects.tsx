@@ -18,11 +18,13 @@ import { CONSTRAINED } from "../engine/quality";
 import { impact, isCalderaImpact, type Effect, type Fighter, type Match, type Mob } from "./store";
 import { useDungeonAudio } from "./dungeon-audio";
 import { ground, plume, vertex } from "./dungeon-shaders";
+import { guardianRise, guardianScale, palmDelay, palmWidth } from "./dungeon-motion";
 
 const TAU = Math.PI * 2;
 const FIRE = "#ff7019",
   JADE = "#adff41",
   GOLD = "#ffdd72";
+const guardianColors = [FIRE, JADE, "#ff9f26", "#46dcff", "#bc69ff"];
 const budget = { ground: 80, plume: 96, sparks: CONSTRAINED ? 280 : 600, shards: 128, ice: 48 };
 type Layer = keyof typeof budget;
 type Burst = {
@@ -93,7 +95,13 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       const hero = m.players.find((v) => v.id === e.actor),
         mob = m.bots.find((v) => v.id === e.actor);
       audio.current?.cue(e, hero, mob, camera, e.actor === id);
-      if (e.kind === "wind" || e.kind.startsWith("cut")) continue;
+      if (e.kind === "wind" || e.kind === "emerge") continue;
+      if (!still && e.kind === "out" && mob?.boss) impact.power = Math.max(impact.power, 0.054);
+      if (e.actor === id && !still && e.kind.startsWith("skill")) {
+        const ultimate = e.kind === "skill3";
+        impact.power = Math.max(impact.power, ultimate ? 0.046 : 0.016);
+        impact.zoom = Math.max(impact.zoom, ultimate ? 0.62 : 0.19);
+      }
       if (e.actor === id && e.kind === "wound" && !still)
         impact.power = Math.max(impact.power, e.big ? 0.044 : 0.024);
       if (e.actor === id && e.kind === "deflect" && !still) {
@@ -101,13 +109,13 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         impact.power = 0.05;
         impact.zoom = 1;
       }
-      if (hero && (e.kind.startsWith("skill") || e.kind === "bolt")) {
+      if (hero && (e.kind.startsWith("skill") || e.kind === "bolt" || e.kind === "rift")) {
         // Forward strikes mark the ground ahead, the rest where they were cast.
         const ahead = e.kind === "skill1" && hero.kit !== 4 ? 2.4 : 0;
         s.scars.push({
           x: e.x + Math.sin(hero.yaw) * ahead,
           z: e.z - Math.cos(hero.yaw) * ahead,
-          r: e.kind === "bolt" ? 1.5 : 3.1,
+          r: e.kind === "bolt" || e.kind === "rift" ? 1.5 : 3.1,
           kit: hero.kit,
           age: 0,
         });
@@ -343,6 +351,117 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
     }
     // Marks go in first, so every warning draws over them.
     s.scars = s.scars.filter((v) => (v.age += dt) < SCAR);
+    // A low wave spreads first. Taller spires break through it in a second ring.
+    function spires(
+      x: number,
+      z: number,
+      r: number,
+      t: number,
+      c: string,
+      count: number,
+      rear = false,
+    ) {
+      if (still) return;
+      for (let i = 0; i < count; i++) {
+        const a = (i * TAU) / count;
+        if (rear && (Math.cos(a) > 0.1 || Math.abs(Math.sin(a)) < 0.6)) continue;
+        const low = i % 2 === 0;
+        const d = r * (rear ? 0.84 : low ? 0.66 : 0.49);
+        const u = unit((t - (low ? 0.04 : 0.19) - 0.12 * seed(i)) * 5);
+        const h =
+          r *
+          (low ? 0.26 : 0.54) *
+          (rear ? 0.55 : 1) *
+          (0.6 + seed(i + 4) * 0.65) *
+          (1 - (1 - u) ** 3) *
+          unit((1 - t) * 3.3);
+        if (!h) continue;
+        obj.position.set(x + d * Math.sin(a), h * (low ? 0.38 : 0.68), z + d * Math.cos(a));
+        obj.rotation.set(low ? 0.94 : 0.46, a, 0, "YXZ");
+        obj.scale.set(h * 0.24, h, h * 0.25);
+        draw(c === guardianColors[3] ? "ice" : "sparks", c, 1.4);
+      }
+    }
+    function fracture(mob: Mob, x: number, y: number, z: number, t: number, destroyed: boolean) {
+      const c = guardianColors[mob.type]!;
+      if (!destroyed && !still) {
+        // The guardian always faces +Z until both palms release the ground.
+        const scale = guardianScale(mob);
+        for (const side of [-1, 1]) {
+          const age = t - palmDelay(side);
+          if (age <= 0.05 || age >= 0.58) continue;
+          const px = x + side * palmWidth(mob.type) * scale,
+            pz = z + 0.88 * scale;
+          floor(px, pz, scale * 0.94, c, (age - 0.05) / 0.53, 0.47, 11);
+          const v = unit((age - 0.11) / 0.3);
+          if (!v || v >= 1) continue;
+          for (let i = 0; i < (CONSTRAINED ? 4 : 8); i++) {
+            const a = i * 2.4,
+              d = (0.22 + v * (0.44 + seed(i))) * scale;
+            obj.position.set(
+              px + d * Math.sin(a),
+              scale * (0.26 + seed(i + 3) * 0.45) * 4 * v * (1 - v),
+              pz + d * Math.cos(a),
+            );
+            obj.rotation.set(a, v * 6, v * 8);
+            obj.scale.set(0.09, 0.15, 0.1).multiplyScalar(scale * (1 - v * v));
+            draw("shards", "#73514a");
+          }
+        }
+        t = (t - 0.4) / 0.6;
+        if (t <= 0) return;
+      }
+      const size = mob.boss ? 1.55 : 0.92;
+      const r = size * (destroyed ? 3.4 : 2.35);
+      const u = unit((t - (destroyed ? 0.06 : 0.14)) * 1.35);
+      const flash = still ? 0 : unit(u * 12) * (1 - u) ** 4 * (destroyed ? 1 : 0.25);
+      const cy = y + size * (destroyed ? 1.5 : 0.35);
+      floor(x, z, r, c, t, destroyed ? 1 : 0.62, destroyed ? 8 : 11);
+      if (still) return;
+      floor(x, z, r * 1.35, c, u, flash * 1.35);
+      glow(x, cy, z, r * 2.7, size * 0.44, c, 2.8 * flash);
+      glow(x, cy, z, r * 1.6, r * 1.5, c, 1.5 * flash);
+      // Dust vents mark the opening. At defeat the core collapses into a column of embers.
+      for (let j = 0; j < 8; j++) {
+        const a = (j * TAU) / 8 + u * 0.72;
+        const d = r * (destroyed ? 0.6 * (1 - u) : 0.48 + 0.12 * u);
+        const h = size * (1.1 + seed(j) * 1.2) * Math.sin(Math.PI * u);
+        if (h <= 0) continue;
+        const px = x + d * Math.cos(a),
+          pz = z + d * Math.sin(a);
+        if (destroyed) pillar(px, pz, size * 0.82, h * 2.3, c, (1 - u) * 0.74);
+        else glow(px, h * 0.35, pz, size * 2.2, h, c, (1 - u) * 0.6, 10);
+      }
+      if (!destroyed && mob.type >= 3) spires(x, z, r, t, c, 18, true);
+      const count = (mob.boss ? 40 : 22) * (CONSTRAINED ? 0.5 : 1);
+      for (let j = 0; j < count; j++) {
+        const a = j * 2.4;
+        const rock = j % 3 === 0;
+        if (!destroyed && Math.cos(a) > 0.75) continue;
+        const v = (t - seed(j + 7) * 0.17 - (destroyed ? 0.03 : 0.1)) / (0.46 + seed(j + 3) * 0.27);
+        if (v <= 0 || v >= 1) continue;
+        const d = (destroyed ? 0.08 : 0.39) * r + r * v * (0.4 + seed(j) * 0.53);
+        const h = cy * (1 - v) + size * (0.6 + seed(j + 1) * 1.85) * 4 * v * (1 - v);
+        const dx = Math.sin(a),
+          dz = Math.cos(a);
+        obj.position.set(x + d * dx, h, z + d * dz);
+        const w =
+          size *
+          (1 - v * v) *
+          (0.6 + seed(j + 5)) *
+          unit((camera.position.distanceTo(obj.position) - 1) / 2);
+        if (rock) {
+          obj.rotation.set(v * 9, a, v * 6);
+          obj.scale.set(0.2, 0.31, 0.19).multiplyScalar(w);
+          draw("shards", j % 2 ? c : "#5e4749");
+        } else {
+          dir.set(dx, 2.7 * (1 - 2 * v), dz).normalize();
+          obj.quaternion.setFromUnitVectors(up, dir);
+          obj.scale.set(0.036, 0.28, 0.036).multiplyScalar(w);
+          draw("sparks", j % 4 ? c : "#fffbea", 2.4);
+        }
+      }
+    }
     for (const v of s.scars)
       floor(v.x, v.z, v.r, swords[v.kit]!.color, v.age / SCAR, 1, v.kit === 2 ? 9 : 8);
     const { trail, depth } = m.map;
@@ -389,7 +508,12 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
     // Keep the red danger disc visible. The orange inner rim closes at the time of impact.
     for (const b of m.bots) {
       if (b.hp <= 0) continue;
-      const c = b.type === 1 ? JADE : FIRE;
+      const c = guardianColors[b.type]!;
+      if (b.rise > 0) {
+        const t = guardianRise(b, s.age);
+        if (t > 0) fracture(b, b.x, 0, b.z, t, false);
+        continue;
+      }
       if (b.boss && b.down <= 0) {
         const power = b.hp < b.max / 2 ? 1 : 0.55;
         floor(b.x, b.z, 2.3, c, s.time, power * 0.45, 3);
@@ -405,7 +529,11 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       const t = 1 - Math.max(0, b.wind - s.age) / b.windMax;
       for (const { x, z } of [b.aim, ...(b.marks ?? [])]) {
         floor(x, z, b.area, "#ffad47", still ? 0 : t, 0.95, 2);
-        if (b.pose === "fissure" && !still) floor(x, z, b.area * 0.82, FIRE, s.time, t * 0.72, 3);
+        if (b.pose === "fissure" && !still) floor(x, z, b.area * 0.82, c, s.time, t * 0.72, 3);
+        if (b.type === 3) {
+          glow(x, 0.24, z, 2.7, 1 + t, c, t * 0.55);
+          continue;
+        }
         if (b.pose !== "throw") continue;
         // The rock follows the raised throwing arm before it leaves the hand.
         const size = b.boss ? 1.29 : 0.86;
@@ -454,10 +582,11 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       const b = s.bursts[n]!,
         { e, hero, mob, from, target } = b;
       const { kind, x, z } = e;
-      const skill = kind === "skill1" || kind === "skill2",
+      const ultimate = kind === "skill3";
+      const skill = kind.startsWith("skill"),
         second = kind === "skill2";
       const kit = hero?.kit ?? 0;
-      const c = hero ? swords[kit]!.color : mob?.type === 1 ? JADE : FIRE;
+      const c = hero ? swords[kit]!.color : guardianColors[mob?.type ?? 0]!;
       const slam = kind === "slam",
         large = !!mob?.boss;
       const defended = kind === "block" || kind === "deflect";
@@ -467,8 +596,21 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       const thrown = slam && mob?.pose === "throw";
       const deflect = kind === "deflect";
       const blend = kind === "blend" ? blends[e.blend ?? 0] : undefined;
-      let duration = blend ? 1.25 : skill ? 0.93 : deflect ? 0.62 : contact ? 0.32 : 0.57;
-      if (claw) duration = 2.1;
+      let duration = ultimate
+        ? 1.55
+        : blend
+          ? 1.25
+          : skill
+            ? second
+              ? 1.08
+              : 0.78
+            : deflect
+              ? 0.62
+              : contact
+                ? 0.32
+                : 0.57;
+      if (kind === "out" && mob) duration = large ? 1.42 : 1.08;
+      else if (claw) duration = 2.1;
       else if (pound) duration = 1.7;
       else if (thrown || (slam && large)) duration = 1.32;
       b.age += dt * hold;
@@ -484,10 +626,22 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
       const hole = kind === "skill1" && kit === 3;
       const holeX = x + (hole ? 2.3 * Math.sin(yaw) : 0),
         holeZ = z - (hole ? 2.3 * Math.cos(yaw) : 0);
+      if (kind === "out" && mob) {
+        fracture(mob, x, e.y, z, t, true);
+        continue;
+      }
+      if (slam && mob && mob.type >= 3) {
+        for (const v of [e, ...(mob.marks ?? [])]) {
+          floor(v.x, v.z, mob.area, c, t, 1, mob.type === 3 ? 9 : 11);
+          spires(v.x, v.z, mob.area, t, c, mob.type === 3 ? 6 : 10);
+          if (!still) pillar(v.x, v.z, mob.area, 4.2, c, fade ** 3);
+        }
+        continue;
+      }
       if (contact) {
         const color = defended ? "#63eaff" : kind === "wound" ? "#ff3222" : c;
         const size = kind === "wound" ? 0.74 : deflect ? 1.9 : e.big ? 1.24 : 1;
-        const cy = target ? (target.boss ? 2.25 : 1.42) : (hero?.y ?? 0) + 1.05;
+        const cy = target ? target.y + (target.boss ? 2.25 : 1.42) : (hero?.y ?? 0) + 1.05;
         const cx = target?.x ?? x,
           cz = target?.z ?? z;
         // Keep the burst outside the opaque torso, including when a boss fills the frame.
@@ -635,11 +789,98 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         }
         continue;
       }
+      if (ultimate) {
+        const radius = swords[kit]!.radius;
+        floor(x, z, radius, c, still ? 0.4 : t, fade, 1);
+        if (still) continue;
+        floor(x, z, radius * expand, GOLD, t, 1.25 * fade);
+        const n = CONSTRAINED ? 10 : 16;
+        for (let j = 0; j < n; j++) {
+          const a = (TAU * j) / n + (kit === 3 ? 5 * t : 0);
+          const r = radius * (kit === 3 ? fade : 0.72 + 0.23 * seed(j)) * (kit === 0 ? expand : 1);
+          const px = x + r * Math.cos(a),
+            pz = z + r * Math.sin(a);
+          const height = (2.5 + seed(j + 11) * 3.4) * pulse;
+          if (kit === 0) {
+            pillar(px, pz, 2.25, height, c, fade * 0.94, true);
+          } else if (kit === 1 && j % 2 === 0) {
+            bolt(px, 8 + height, pz, px, 0.1, pz, t, c);
+            glow(px, 0.55, pz, 3, 2, c, fade);
+          } else if (kit === 2) {
+            obj.position.set(px, height * 0.31, pz);
+            obj.rotation.set(0, -a, -0.38);
+            obj.scale.set(0.63 * pulse, height * 0.6, 0.6 * pulse);
+            draw("ice", "#b5ffff");
+            glow(px, 0.38, pz, 2.1, 2.4, c, fade);
+          } else if (kit === 3) {
+            glow(px, 0.35 + 2.5 * t, pz, 2.8, 3, c, 0.85 * fade);
+          } else if (kit === 4) {
+            pillar(px, pz, 0.9, height * 2, c, fade);
+            glow(px, 1 + 3 * t, pz, 1.3, 1.3, "#71ffd4", pulse);
+          }
+        }
+        if (kit === 3) {
+          obj.position.set(x, 0.12, z);
+          obj.rotation.set(-Math.PI / 2, 0, t * 5);
+          obj.scale.setScalar(radius * 1.7 * pulse);
+          draw("ground", c, 1, t, 7);
+        } else if (kit === 4) pillar(x, z, 4, 13, GOLD, 0.63 * fade);
+        continue;
+      }
       if (still) {
         if (skill || slam) floor(x, z, slam ? (mob?.area ?? 2) : 2, c, 0, 0.32 * fade, 1);
         continue;
       }
-      if (kind === "heal") {
+      if (kind === "whirl" || kind === "skycut") {
+        // Two crossing ribbons at the actual strike height, including the aerial hit.
+        const aerial = kind === "skycut";
+        for (let side = -1; side <= 1; side += 2) {
+          const r = (aerial ? 4.35 : 5.2) * (0.4 + 0.6 * expand);
+          obj.position.set(x, e.y + 1, z);
+          obj.rotation.set(-Math.PI / 2, -yaw, side * (aerial ? 0.44 : 0.14), "YZX");
+          obj.scale.set(side * r * 2, r * 2, 1);
+          draw("ground", c, 1.9 * fade, t, 10);
+        }
+        continue;
+      }
+      if (kind === "vault" || kind === "rush" || kind === "windcut" || kind === "plunge") {
+        floor(x, z, 1.8 * (kind === "plunge" ? fade : expand), c, t, fade * 0.68);
+        continue;
+      }
+      if (kind.startsWith("cut")) {
+        const mirror = kind === "cut2" ? -1 : 1;
+        const overhead = kind === "cut3";
+        for (let j = 0; j < 16; j++) {
+          const u = j / 15;
+          const a = yaw + (overhead ? 0 : mirror * (u - 0.5) * 2.5);
+          const r = (overhead ? 1 + u * 2.1 : 2.25) * expand;
+          obj.position.set(
+            x + Math.sin(a) * r,
+            overhead ? 2.6 * (1 - u) : 0.63 + 0.7 * u,
+            z - Math.cos(a) * r,
+          );
+          obj.rotation.set(0, -a, overhead ? 1.57 : 0.15);
+          obj.scale.set(0.32, 0.041, 0.06).multiplyScalar(Math.sin(Math.PI * u) * fade);
+          draw("sparks", j % 4 ? c : "#fff4cf", 2.5 * fade);
+        }
+        continue;
+      }
+      const rift = kind === "rift" || kind === "launch";
+      if (rift) {
+        const r = kind === "launch" ? 4 : 2.05;
+        floor(x, z, r * expand, c, t, fade, 1);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * TAU) / 6;
+          pillar(
+            x + Math.sin(a) * r * 0.55,
+            z + Math.cos(a) * r * 0.55,
+            0.65,
+            (2.8 + seed(i) * 2.9) * pulse,
+            c,
+            fade,
+          );
+        }
+      } else if (kind === "heal") {
         floor(x, z, 1.95 * expand, "#49ffa3", t, fade, 1);
         glow(x, 0.68 + t, z, 2.4, 3.5, "#38ffb5", fade, 1);
       } else if (kind === "bolt") {
@@ -748,14 +989,14 @@ export function DungeonEffects({ m, id, still }: { m: Match; id: string; still: 
         floor(x, z, kind.startsWith("heavy") ? 4.3 : 2.6, c, t, 0.87);
         glow(x, 1, z, 3.3, 2, c, fade * 0.66);
       }
-      const strong = skill || slam || kind.startsWith("heavy") || kind === "stagger";
+      const strong = rift || skill || slam || kind.startsWith("heavy") || kind === "stagger";
       const count = (strong ? (large ? 68 : 36) : 12) / (CONSTRAINED ? 2 : 1);
       for (let j = 0; j < count; j++) {
         const i = e.id * 17 + j,
           a = j * 2.4 + e.id;
         const u = unit(t * (1 + seed(i) * 0.55));
         if (u >= 1) continue;
-        const rock = slam && j % 3 === 0;
+        const rock = (slam || rift) && j % 3 === 0;
         const d =
           (0.24 + seed(i + 2) * 0.76) * (strong ? (large ? 7.5 : 4.6) : 1.44) * (hole ? 1 - u : u);
         const h = 4 * u * (1 - u) * (strong ? (large ? 4.8 : 2.9) : 0.95) * (0.2 + seed(i + 3));

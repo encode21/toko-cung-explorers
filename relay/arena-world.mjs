@@ -1,5 +1,6 @@
 // Metres, Y up. The renderer and authoritative simulation share the same solid bounds.
 // spread is the hip-fire cone in radians. head multiplies damage. kick lifts the aim per shot.
+// pace scales the carrier's speed: light guns run, heavy ones trudge.
 export const weapons = [
   {
     name: "Assault Rifle",
@@ -12,6 +13,7 @@ export const weapons = [
     spread: 0.024,
     head: 1.6,
     kick: 0.0075,
+    pace: 1,
   },
   {
     name: "SMG",
@@ -24,6 +26,7 @@ export const weapons = [
     spread: 0.034,
     head: 1.5,
     kick: 0.0048,
+    pace: 1.05,
   },
   {
     name: "Shotgun",
@@ -37,6 +40,7 @@ export const weapons = [
     spread: 0.062,
     head: 1,
     kick: 0.03,
+    pace: 1,
   },
   {
     name: "Sniper",
@@ -49,6 +53,7 @@ export const weapons = [
     spread: 0.055,
     head: 2,
     kick: 0.034,
+    pace: 0.92,
   },
   {
     name: "Pistol",
@@ -61,9 +66,18 @@ export const weapons = [
     spread: 0.014,
     head: 1.7,
     kick: 0.012,
+    pace: 1.08,
   },
 ];
-export const dungeonOutfits = ["Kesatria Surya", "Penyihir Bulan", "Kostum sendiri"];
+// First five entries follow the sword roles. The last one restores the player's look.
+export const dungeonOutfits = [
+  "Kesatria Surya",
+  "Penyihir Bulan",
+  "Benteng Embun",
+  "Bayang Gerhana",
+  "Penjaga Fajar",
+  "Kostum sendiri",
+];
 export const outfits = [
   "Garuda Elite",
   "Shadow Recon",
@@ -80,35 +94,77 @@ export function spreadOf(w, bloom, aim, slide = 0) {
 /** Thrown from the hand, bounces, then bursts. Walls shield. */
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const botLevels = ["Mudah", "Normal", "Sulit"];
+export const huntLevels = [
+  { name: "Mudah", health: 0.8, damage: 0.75 },
+  { name: "Normal", health: 1, damage: 1 },
+  { name: "Sulit", health: 1.4, damage: 1.3 },
+];
+export const swordCooldown = [5, 8, 24];
+export const riseTicks = (boss) => (boss ? 75 : 48);
+export const guardians = [
+  "Genderuwo",
+  "Buto Ijo",
+  "Raksasa Kaldera",
+  "Resi Embun",
+  "Batara Gerhana",
+];
+export const kalderaAwards = [
+  "Penjaga Gerbang",
+  "Pelintas Lava",
+  "Penakluk Buto Ijo",
+  "Penakluk Raksasa Kaldera",
+  "Penakluk Resi Embun",
+  "Penakluk Batara Gerhana",
+];
 export const swords = [
   {
     name: "Inferno",
+    role: "Fighter",
+    damage: [40, 18, 78],
+    radius: 6,
+    ultimate: "Letusan api dan jalur bara",
     color: "#ff6833",
-    skills: ["Flame Slash", "Burning Trail"],
+    skills: ["Flame Slash", "Burning Trail", "Caldera Nova"],
     detail: "Tebasan lebar · Jalur api",
   },
   {
     name: "Thunder",
+    role: "Mage",
+    damage: [33, 24, 72],
+    radius: 8,
+    ultimate: "Badai petir menyambar semua lawan",
     color: "#ffcf32",
-    skills: ["Lightning Dash", "Chain Lightning"],
+    skills: ["Lightning Dash", "Chain Lightning", "Tempest Crown"],
     detail: "Terjang · Petir berantai",
   },
   {
     name: "Frost",
+    role: "Tanker",
+    damage: [28, 14, 62],
+    radius: 6,
+    ultimate: "Duri es memperlambat lawan dan melindungi tim",
     color: "#49e8ff",
-    skills: ["Frozen Strike", "Ice Shield"],
+    skills: ["Frozen Strike", "Ice Shield", "Glacier Bastion"],
     detail: "Perlambat · Perisai es",
   },
   {
     name: "Abyss",
+    role: "Assassin",
+    damage: [26, 19, 66],
+    radius: 5.5,
+    ultimate: "Pusaran menarik lawan dan menyerap HP",
     color: "#bb77ff",
-    skills: ["Life Steal", "Shadow Step"],
+    skills: ["Life Steal", "Shadow Step", "Midnight Vortex"],
     detail: "Serap HP · Langkah bayangan",
   },
   {
     name: "Celestial",
+    role: "Support",
+    damage: [12, 25, 54],
+    radius: 7,
+    ultimate: "Cahaya melukai lawan dan memulihkan tim",
     color: "#fff3ac",
-    skills: ["Healing Light", "Holy Wave"],
+    skills: ["Healing Light", "Holy Wave", "Solar Sanctuary"],
     detail: "Pulihkan HP · Dorong musuh",
   },
 ];
@@ -128,7 +184,14 @@ export const modes = {
   duel: "Deathmatch",
   hunt: "Dungeon",
 };
-export const stages = ["Gerbang Kuno", "Jembatan Lava", "Balairung Buto Ijo", "Singgasana Kaldera"];
+export const stages = [
+  "Gerbang Kuno",
+  "Jembatan Lava",
+  "Balairung Buto Ijo",
+  "Singgasana Kaldera",
+  "Takhta Embun",
+  "Takhta Gerhana",
+];
 export const goal = {
   capture: 100,
   deathmatch: 20,
@@ -140,6 +203,8 @@ export const goal = {
   hunt: 4,
 };
 export const gunModes = ["capture", "deathmatch", "elimination", "bomb"];
+export const gunTeamSize = 5;
+export const gunRoomLimit = 12;
 export const duelModes = ["best", "life", "duel"];
 export const DT = 1 / 30;
 /** Capture zones and bomb sites share this radius. Seconds for the bomb mode. */
@@ -162,7 +227,7 @@ const trails = [
   { length: 136, width: 5.5, x: [0, 11, -6, 10, 0, -14, 3, -9, 0] },
 ];
 export function bounds(gun, size, stage, dungeon = false) {
-  const wall = gun ? 20 + size * 4 : dungeon ? [16, 8, 18, 20][stage] : 12;
+  const wall = gun ? 28 + size * 4 : dungeon ? [16, 8, 18, 20][stage] : 12;
   const depth = dungeon && stage === 1 ? 18 : wall;
   const boxes = [];
   function box(x, z, w, d, h, kind) {
@@ -180,7 +245,17 @@ export function bounds(gun, size, stage, dungeon = false) {
       box(-10 * s, -11 * s, 3, 3, 1.3, "crate");
       box(13 * s, 10 * s, 4, 2.4, 2.6, "freight");
       if (size >= 2) box(17 * s, 5 * s, 3, 7, 3, "freight");
-      if (size === 3) box(21 * s, -9 * s, 6, 12, 6, "roof");
+      if (size >= 3) box(21 * s, -9 * s, 6, 12, 6, "roof");
+      if (size >= 4) {
+        box(-22 * s, (wall - 16) * s, 6, 4, 3, "freight");
+        box(25 * s, 12 * s, 5, 6, 5, "roof");
+      }
+      // Mirrored side lanes. Leave the wall route open behind each objective.
+      box((wall - 5) * s, 8 * s, 3, 8, 2.6, "freight");
+      box((wall - 4.5) * s, -5.5 * s, 3, 3, 1.3, "crate");
+      box((wall - 11) * s, -12 * s, 7, 4, 4.5, "roof");
+      box(14 * s, (wall - 12) * s, 8, 3, 2.6, "freight");
+      box(9 * s, (wall - 9) * s, 3, 3, 1.3, "crate");
       box(5.8 * s, -1.6 * s, 1.5, 1.5, 11, "mast");
     }
   } else if (stage !== 1) {
@@ -190,7 +265,7 @@ export function bounds(gun, size, stage, dungeon = false) {
         box((wall - inset) * x, (depth - inset - 1) * z, 1.45, 1.45, 4.8, "pillar");
   }
   // On the halfway line, so neither team starts closer to any of them.
-  const side = [18.5, 22.5, 26.5][size - 1];
+  const side = wall - 9;
   const points = gun
     ? [
         { id: "A", x: -side, z: 0 },
@@ -260,10 +335,12 @@ export function moveBody(a, map, dx, dz) {
       }
     }
     for (const b of map.boxes) {
-      if (a.y >= b.h - 0.001) continue;
+      if (!trail && a.y >= b.h - 0.001) continue;
       if (Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r) {
-        a[axis] = old;
-        break;
+        // Rest against the face at any frame rate. Someone already inside must not jump across.
+        const face = (axis === "x" ? b.w : b.d) / 2 + r;
+        const from = old - b[axis];
+        a[axis] = Math.abs(from) < face ? old : b[axis] + Math.sign(from) * (face + 1e-4);
       }
     }
   }
@@ -298,7 +375,9 @@ export function wallNear(a, map) {
 export function beginMove(p, i, press, map, gun) {
   const grounded = p.y <= ground(p, map) + 0.001 && p.vy <= 0;
   if (gun && press.jump) p.jumpBuffer = 0.12;
-  if (p.moveCD > 0 || !(press.dash || (gun && press.slide && grounded))) return;
+  if (gun && press.slide) p.slideBuffer = 0.12;
+  if (p.moveCD > 0 || !(press.dash || (p.slideBuffer > 0 && grounded))) return;
+  p.slideBuffer = 0;
   const a = p.yaw + Math.atan2(i.x, i.z || (!i.x ? 1 : 0));
   p.dx = Math.sin(a);
   p.dz = -Math.cos(a);
@@ -339,7 +418,8 @@ export function motion(p, i, map, gun, dt) {
     p.ads = !!i.aim && p.reload <= 0;
     p.crouch += (Number(p.slide > 0) - p.crouch) * (1 - Math.exp(-dt * 19));
   }
-  const stride = gun && p.ads ? 4.6 : i.run && !(gun && p.reload > 0) ? 10.4 : 6.8;
+  const pace = gun ? weapons[p.slot ? 4 : p.kit].pace : 1;
+  const stride = pace * (gun && p.ads ? 4.6 : i.run && !(gun && p.reload > 0) ? 10.4 : 6.8);
   const speed =
     // A blade commits the body: slower while it swings, slower still while it charges.
     (stride * (p.slow > 0 ? 0.45 : 1) * (gun ? 1 : p.charge > 0 ? 0.32 : p.swing > 0 ? 0.5 : 1)) /
@@ -417,6 +497,11 @@ export function motion(p, i, map, gun, dt) {
     dz -= cs * step;
     p.lunge = Math.max(0, p.lunge - dt);
   }
+  // Dungeon leaps use the same ballistic arc in prediction and on the relay.
+  if (map.trail && (p.vy || p.y > 0)) {
+    dy = (p.vy - 16 * dt) * dt;
+    p.vy -= 32 * dt;
+  }
   const ox = p.x,
     oz = p.z;
   moveBody(p, map, dx, dz);
@@ -430,6 +515,6 @@ export function motion(p, i, map, gun, dt) {
     p.vy = 0;
     if (!i.jump) p.fuel = Math.min(100, p.fuel + dt * 32);
   }
-  for (const key of ["dash", "slide", "moveCD", "pull", "grace", "jumpBuffer"])
+  for (const key of ["dash", "slide", "moveCD", "pull", "grace", "jumpBuffer", "slideBuffer"])
     p[key] = Math.max(0, p[key] - dt);
 }

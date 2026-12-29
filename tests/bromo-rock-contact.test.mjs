@@ -32,6 +32,18 @@ function pose(r, along, offset, yaw = section.yaw) {
   };
 }
 
+test("Trail MX climbs on two inline wheels without introducing a sideways roll", () => {
+  const [back, nose] = VEHICLE_DEFINITIONS["sport-bike"].wheels;
+  const front = rockContact("sport-bike", pose(rock, -nose[2], 0));
+  const rear = rockContact("sport-bike", pose(rock, -back[2], 0));
+  assert.ok(front.pitch < -0.04 && rear.pitch > 0.04);
+  for (const c of [front, rear]) {
+    assert.equal(c.roll, 0);
+    assert.equal(c.wheelOffsets.length, 2);
+    assert.ok([c.y, ...c.wheelOffsets].every(Number.isFinite));
+  }
+});
+
 for (const model of ["bromo-jeep", "cung-raptor"]) {
   const { wheels, collision } = VEHICLE_DEFINITIONS[model];
   const side = wheels[3][0];

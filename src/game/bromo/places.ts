@@ -477,7 +477,7 @@ export const people: Person[] = (
       [
         "Mau ke Jakarta? Turun di pos ini, kembalikan jip kalau menyewa, lalu pilih Pulang.",
         "Kalau bawa kendaraan pribadi, ikuti jalan Malang ke Gerbang Tol Pakis.",
-        "Jalur pasir hanya untuk jip dan Reptil.",
+        "Jalur pasir bisa dilewati jip, Reptil, dan Trail MX.",
       ],
     ],
     // Drivers beside their jeeps and travellers around Pos Jemplang.

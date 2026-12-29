@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useRenderBudget, selectBudgetLow } from "@/game/engine/AdaptiveQuality";
 import { reducedMotion } from "../vehicles/visual";
+import { SNOW_ENABLED } from "../world/snow";
 import { currentWeather } from "./store";
 import { weatherSheltered } from "./exposure";
 
@@ -13,8 +14,12 @@ const SPAN = 34,
 const wrap = (v: number, centre: number) =>
   centre + ((((v - centre) % SPAN) + SPAN * 1.5) % SPAN) - SPAN / 2;
 
-/** Slow flakes in a box that follows the camera. Rain washes them out of the air. */
 export function Snowfall() {
+  return SNOW_ENABLED ? <Flakes /> : null;
+}
+
+/** Slow flakes in a box that follows the camera. Rain washes them out of the air. */
+function Flakes() {
   const low = useRenderBudget(selectBudgetLow);
   const mesh = useRef<THREE.InstancedMesh>(null);
   const flakes = useMemo(

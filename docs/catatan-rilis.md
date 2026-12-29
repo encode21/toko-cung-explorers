@@ -24,6 +24,7 @@ Perubahan ini langsung terlihat saat kucing menemanimu dan di habitat Cung Pet H
 
 ### Tunggangan pet
 
+- Game-Fix: Di Bromo, temanmu kini melihat pet yang kamu tunggangi dan pet bersayap bisa terbang ke segala arah di sekitar Pos Jemplang.
 - Game-New: Kirana bisa menemanimu sejak menetas dan menjadi tunggangan darat mulai level 30.
 - Game-New: Gorila dewasa bisa menggendongmu dengan satu tangan saat berjalan, berlari, dan melompat.
 - Game-New: Mulai level 30, kamu bisa menunggangi Pegasus, Feniks Emas, Naga Biru, Naga Merah, Naga Mecha, dan Velociraptor.
@@ -90,6 +91,60 @@ Saat kamu berhenti, gorila merendahkan badan dan merapatkan kedua tangan ke depa
 
 Ajak pet berjalan pelan, lalu mulai berlari. Perhatikan kaki belakang yang mendorong tubuh, ayunan bahu dan pinggul, serta ekor yang mengikuti gerak badan. Irama langkah ikut berubah sesuai kecepatan dan ukuran pet.
 
+### Markas Cawang
+
+- Game-New: Pilih tim Red atau Blue di lobi 3D dan bertanding hingga 5 lawan 5.
+- Game-New: Tim pemenang tampil bersama di podium dengan MVP di tengah.
+- Game-Fix: Arena kini lebih luas dengan jalur samping dan tempat berlindung tambahan.
+- Game-Fix: Bot dan pemain yang terkena ledakan kini tersentak disertai percikan dan asap.
+- Game-New: Eliminasi berturut-turut dalam 5 detik kini tampil sebagai hitungan beruntun dengan nada makin tinggi.
+- Game-New: Setiap senjata punya kecepatan lari sendiri, dari Pistol yang paling ringan sampai Sniper yang paling berat.
+- Game-Fix: Lari, berhenti, slide dan dash kini langsung mengikuti gerakanmu, juga saat koneksi agak lambat.
+- Game-Fix: Tembakan beruntun, recoil dan pendaratan kini terasa lebih halus.
+- Game-Fix: Pistol langsung siap setelah kamu berganti dari Sniper atau Shotgun.
+
+Pilih **Red** atau **Blue** di atas, lalu atur senjata dan kostum di bawah. Jika kamu belum memilih atau tim pilihanmu penuh, kamu akan masuk ke tim yang tersedia. Jika keduanya penuh, kamu bisa menonton. Buat ruang atau buka **Ruang** untuk bergabung dengan teman. Di dalam ruang, kamu bisa berpindah ke tim yang belum penuh atau mengetuk ikon mata untuk menonton.
+Ketua ruang bisa menambahkan bot lewat **Bot** agar kedua tim seimbang. Tekan **Siap** lagi kalau kamu berganti tim. Setelah pertandingan, buka **Skor** untuk melihat peserta dan hasilnya.
+Setelah menembak dengan Sniper, ganti ke Pistol untuk menembak lagi dengan cepat. Sniper tetap perlu waktu sebelum tembakan berikutnya. Tekan slide sesaat sebelum mendarat untuk langsung meluncur.
+
+### Gua Kaldera
+
+- Game-New: Lobi 3D Gua Kaldera menampilkan anggota kelompok bersama pedang dan kostum mereka.
+- Game-New: Setelah menang, seluruh kelompok tampil bersama MVP di tengah podium.
+- Game-New: Setiap peran kini langsung memakai kostum khas saat kamu memilih pedangnya.
+- Game-Fix: Ayunan pedang kini mengikuti gerak tangan dan putaran badan, dengan kamera di sisi pedang.
+- Game-Fix: Saat monster bangkit, suara tanah retak dan bebatuan bergeser kini menggantikan dua bunyi hentakan.
+- Game-New: Lima pedang kini punya peran dan Ultimate masing-masing.
+- Game-New: Jurus pedang kini bisa memecah tanah, melontarkan lawan, dan menyambung tebasan di udara.
+- Game-New: Pilih tingkat Mudah, Normal, atau Sulit bersama kelompokmu.
+- Game-New: Setiap tahap membuka pencapaian dan meningkatkan Pedang Kaldera yang terlihat di World.
+- Game-New: Buka Prestasi di lobi untuk melihat waktu terbaik dan papan peringkat.
+- Game-New: Sekarang kamu bisa menjelajahi Gua Kaldera bersama tim berisi hingga lima pemain.
+- Game-New: Resi Embun dan Batara Gerhana menunggu setelah Raksasa Kaldera tumbang.
+- Game-Fix: Monster kini menapak dengan kedua tangan sebelum bangkit dari tanah dan pecah menjadi serpihan bercahaya saat kalah.
+- Game-Fix: Tebasan, jurus, dan gerak kamera kini lebih jelas saat bertarung.
+- Game-Fix: Kursor bebas saat menjelajah dan tetap bebas di tablet.
+
+Tekan **Skor** untuk membuka hasil pertempuran dan **Podium** untuk kembali melihat kelompokmu. Serangan, eliminasi, dan pemulihan HP teman ikut menentukan MVP.
+Pilih Inferno untuk Fighter, Thunder untuk Mage, Frost untuk Tanker, Abyss untuk Assassin, atau Celestial untuk Support. Ketua kelompok memilih kesulitan sebelum mulai.
+Buka **Pedang** untuk memilih peran, **Kostum** untuk mengganti penampilan, dan **Level** untuk mengatur kesulitan. Pilih **Undang teman** sebelum membuat ruang, lalu buka **Undang**. Temanmu bisa menerima undangan melalui **Ruang** di channel yang sama.
+Di dungeon, arahkan Jurus 1 ke barisan penjaga. Jurus 2 mengangkat musuh di sekitar lalu membantingnya. Ultimate menerjang dan menyambung tebasan udara dengan hantaman elemen. Bos tidak bisa dilontarkan. Kamu bisa menghindar di tengah kombo, tetapi waktu tunggu jurus tetap berjalan.
+Di komputer, seret dengan tombol kanan untuk memutar kamera. Klik kanan singkat atau tekan R untuk menangkis. Tekan F untuk mengunci atau melepas target, Q dan E untuk jurus, serta X untuk Ultimate. Di layar sentuh, geser untuk melihat sekitar dan ketuk mahkota untuk Ultimate.
+Pencapaian tetap tersimpan jika tim tumbang. Setiap tahap memberi poin sekali per tingkat kesulitan. Kalahkan Raksasa Kaldera untuk memamerkan pedang emas di punggungmu saat kembali ke World.
+Tunggu sampai monster selesai bangkit sebelum menyerang. Setelah empat tahap utama, ketua tim bisa memilih **Tantang bos** untuk melawan Resi Embun, lalu Batara Gerhana. Setiap kemenangan membuka medali dan meningkatkan pedangmu. Jika tim tumbang, pilih **Ulang tahap** untuk menghadapi bos itu lagi.
+
+### Perjalanan ke arena
+
+- Game-Fix: Layar muat Gua Kaldera dan Markas Cawang kini menampilkan foto tujuan masing-masing.
+
+Setelah masuk dari pintu arena, tunggu sampai karakter dan perlengkapanmu siap di lobi.
+
+### Tunggangan di Bromo
+
+- Game-New: Pet dewasa dan motor Trail MX pribadi kini bisa kamu tunggangi di Bromo.
+
+Setelah tiba di Bromo, dekati pet level 30 dan pilih **Tunggangi**. Pet bersayap bisa terbang mengikuti ketinggian pegunungan. Untuk naik motor, buka Garasi dan panggil Trail MX milikmu di tempat lapang. Selesaikan sewa jip atau batalkan rombongan dulu. Motor bisa melintasi Lautan Pasir dan naik ke Penanjakan.
+
 ### Kucing dan trik baru
 
 - Game-New: Telur Kucing hadir di Taman Kucing dengan 10 pilihan, termasuk Anggora Turki dan Tabby Oranye.
@@ -117,8 +172,18 @@ Saat pet menemanimu, ketuk Rawat atau Trik di atasnya. Pilih gerakan di tab Trik
 
 Dekati pet di luar ruangan di Jakarta atau Kampung. Tekan F di komputer atau ketuk Tunggangi di HP. Gunakan tombol yang sama untuk mendarat saat terbang atau turun saat di darat.
 
+### Jakarta dan kampung
+
+- Game-Fix: Musim salju sudah berakhir dan rumput di Jakarta serta kampung kembali hijau.
+
+Salju di jalan, pepohonan, dan atap sudah mencair. Boneka salju juga sudah pergi. Jejak kakimu tetap terlihat di pasir.
+
 ### Bus kota dan lalu lintas Bromo
 
+- Game-Fix: Bus Transjakarta dan mobil NPC kini tetap mendapat giliran sesuai urutan antrean saat lampu kembali hijau.
+- Game-Fix: Bus yang keluar dari Halte Toko Cung kini menunggu mobil di samping dan di depan lewat agar simpang tidak terkunci.
+- Game-Fix: Mobil NPC di iPad kini memakai model yang lebih ringan saat jalan ramai.
+- Game-Fix: Gerakan mobil NPC dan bus kota lebih mulus dan selaras saat bermain bersama.
 - Game-Fix: Mobil NPC dan jip wisata di Bromo bergerak lebih mulus saat mengantre atau saat koneksi terlambat.
 - Game-Fix: Bus kota menjaga jarak saat mengantre dan mendapat giliran lebih cepat di persimpangan.
 - Game-Fix: Mobil NPC memberi ruang di pintu masuk tol Bromo dan lebih sedikit mobil baru yang masuk saat macet.

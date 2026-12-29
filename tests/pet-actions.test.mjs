@@ -63,6 +63,20 @@ test("care actions track cat growth and leave dog and egg markers alone", async 
   assert.ok(kirana[3] > 2.14 && kirana[3] < 2.3);
 });
 
+test("pet flight uses Bromo's own limits at Jemplang and Jakarta's in town", async (t) => {
+  const load = await petModules(t);
+  const { petFlightBoundary } = await load("game/pets/on-foot");
+  const { post } = await load("game/bromo/model");
+  const [x, , z] = post;
+  const bromo = petFlightBoundary(x, z);
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) assert.ok(bromo(x + dx, z + dz));
+  assert.ok(!bromo(-9901, z));
+  assert.ok(!bromo(0, 0));
+  const city = petFlightBoundary(0, 0);
+  assert.ok(city(1, 1));
+  assert.ok(!city(x, z));
+});
+
 test("a nearby adult follower can be ridden without opening the pet panel", async (t) => {
   const load = await petModules(t);
   const { contextActions, currentContextAction, performContextAction } = await load(
@@ -76,6 +90,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   const { usePetRide, leaveSaddle } = await load("game/pets/ride");
   const { petLook } = await load("game/pets/model");
   const { useTravelScene } = await load("ui/hud/travel-loader");
+  const { useBromoTrip } = await load("game/bromo/trip");
   const pet = {
     name: "Langit",
     kind: "pegasus",
@@ -113,6 +128,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
     [usePets, { panel: true }],
     [useGame, { sitting: true }],
     [useGame, { inside: true }],
+    [useBromoTrip, { horse: true }],
     [useTravelScene, { mounted: { art: "rumah" } }],
   ]) {
     const before = store.getState();
@@ -150,7 +166,7 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
   usePets.setState({ busy: true });
   assert.equal(mount().busy, true);
   usePets.setState({ busy: false });
-  for (const art of ["kota", "gang"]) {
+  for (const art of ["kota", "gang", "bromo"]) {
     useTravelScene.setState({ mounted: { art } });
     for (const fedToday of [false, true]) {
       usePets.setState({ data: { ...pet, fedToday } });

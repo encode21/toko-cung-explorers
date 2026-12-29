@@ -16,6 +16,7 @@ import {
 import { BENCHES } from "./street-props";
 import type { OutdoorPart } from "./OutdoorBatch";
 import { grassGeometry } from "./natural-grass-geometry";
+import { meadowColors } from "./snow";
 
 const meadow = { minX: -61, maxX: 146, minZ: -61, maxZ: 130 };
 const paved = [
@@ -64,7 +65,7 @@ function makeCityGrass() {
         p: [px, district ? -0.03 : -0.05, pz],
         s: [size, height, size],
         ry,
-        color: ["#dfe9e4", "#c3d3c2", "#e9f0f0", "#b9c9b4", "#d5dcd0"][items.length % 5]!,
+        color: meadowColors[items.length % meadowColors.length]!,
       });
     }
   return items;

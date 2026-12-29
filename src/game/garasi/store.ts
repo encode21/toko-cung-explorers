@@ -235,11 +235,10 @@ export async function summonVehicle(vehicle: string, at: "here" | "garasi", mode
     useGame.getState().setToast("Panggil kendaraan di jalan dekat dermaga atau di sirkuit.");
     return;
   }
-  // Off the road every vehicle is refused; past Jemplang only the Raptor is accepted.
   if (inBromo(x, z) && !canSummon(x, z, model ?? "motorcycle")) {
     useGame
       .getState()
-      .setToast("Panggil di jalan antara tol dan Pos Jemplang. Jalur pasir khusus jip dan Reptil.");
+      .setToast("Cari tempat yang lapang. Jalur pasir khusus jip, Reptil, dan Trail MX.");
     return;
   }
   if (at === "here" && isShowroomRoom(x, z)) {

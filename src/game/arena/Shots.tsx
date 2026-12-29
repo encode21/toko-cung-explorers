@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import {
   AdditiveBlending,
   Color,
+  LinearFilter,
   type InstancedMesh,
   Matrix4,
   Quaternion,
@@ -15,7 +16,7 @@ import type { Match } from "./store";
 import { controls } from "./input";
 
 type Bit = { p: Vector3; v: Vector3; q: Quaternion; age: number; life: number; size: number };
-const COUNT = { streak: 36, spark: 150, puff: 36, hole: 64, shell: 24, flash: 10 };
+const COUNT = { streak: 36, spark: 150, puff: 36, hole: 64, shell: 24, flash: 10, flare: 32 };
 type Kind = keyof typeof COUNT;
 type Pools = Record<Kind, { bits: Bit[]; next: number }>;
 export type Eject = (camera: Camera) => void;
@@ -29,6 +30,13 @@ const tint = new Color(),
   spin = new Quaternion(),
   at = new Vector3();
 const scatter = (n: number) => (Math.random() - 0.5) * 2 * n;
+
+// A hot centre fading through orange into transparent edges, shared by all blast sprites.
+const glow = new Uint8Array(32 * 32 * 4);
+for (let i = 0; i < 32 * 32; i++) {
+  const t = Math.max(0, 1 - Math.hypot((i % 32) - 15.5, (i >> 5) - 15.5) / 16);
+  glow.set([255, 175 * t ** 4, 100 * t ** 9, 255 * t * t], i * 4);
+}
 
 /** The relay only stops bullets on boxes. Here they also stop on the floor and the outer wall. */
 function land(from: Vector3, to: Vector3, map: ArenaMap) {
@@ -62,7 +70,7 @@ function land(from: Vector3, to: Vector3, map: ArenaMap) {
   return { point, normal: normal.lengthSq() ? normal : null };
 }
 
-/** Tracers, sparks, dust, bullet holes, shells and other players' flashes, in six draw calls. */
+/** Tracers, sparks, dust, bullet holes, shells, muzzle flashes and blasts in seven draw calls. */
 export function Shots({
   m,
   eyes,
@@ -121,10 +129,52 @@ export function Shots({
     for (const e of m.effects) {
       if (e.id <= seen.current) continue;
       seen.current = e.id;
+      if (e.kind === "splash" && e.actor !== eyes) {
+        const strength = 0.5 + Math.min(1, (e.amount ?? 0) / 90) * 0.5;
+        const hit = new Vector3(e.x, e.y, e.z);
+        add("flare", hit, 0.31, 2.4 * strength);
+        for (let i = 0; i < 5; i++) {
+          const a = i * 2.4;
+          add(
+            "flare",
+            at.set(Math.sin(a) * 0.34, Math.cos(a) * 0.42, 0).add(hit),
+            0.28 + i * 0.026,
+            1.24 * strength,
+          ).v.set(Math.sin(e.yaw ?? 0) * 1.8, 0.5 + i * 0.23, Math.cos(e.yaw ?? 0) * 1.8);
+        }
+        for (let i = 0; i < 14; i++) {
+          const a = (e.yaw ?? 0) + scatter(1.8);
+          const speed = (2 + Math.random() * 4) * strength;
+          const spark = add(
+            "spark",
+            hit,
+            0.23 + Math.random() * 0.23,
+            0.089 * strength,
+            i % 2 ? "#ff742b" : "#fff2ac",
+          );
+          spark.v.set(Math.sin(a) * speed, scatter(3.1) + 1.7, Math.cos(a) * speed);
+          spark.q.setFromUnitVectors(Z, at.copy(spark.v).normalize());
+        }
+        for (let i = 0; i < 3; i++)
+          add("puff", hit, 0.58, 0.37 * strength).v.set(
+            scatter(1.4),
+            1 + Math.random(),
+            scatter(1.4),
+          );
+      }
       if (e.kind === "boom" || e.kind === "blast") {
         const big = e.kind === "blast" ? 2.2 : 1;
         const core = new Vector3(e.x, e.y + 0.4, e.z);
-        add("flash", core, 0.16 * big, 2.3 * big);
+        add("flare", core, 0.32 * big, 5.3 * big);
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI * 0.5 + 0.38;
+          const lobe = at.set(Math.sin(a) * 0.54, (i % 2) * 0.35, Math.cos(a) * 0.54);
+          add("flare", lobe.multiplyScalar(big).add(core), 0.38 * big, 3.5 * big).v.set(
+            Math.sin(a) * 1.6,
+            1.2 + i * 0.6,
+            Math.cos(a) * 1.6,
+          );
+        }
         for (let n = 34; n--;)
           add(
             "spark",
@@ -231,6 +281,9 @@ export function Shots({
           );
         } else if (kind === "hole") {
           matrix.compose(b.p, b.q, scale.setScalar(b.size * Math.min(1, (1 - k) * 8)));
+        } else if (kind === "flare") {
+          b.p.addScaledVector(b.v, dt);
+          matrix.compose(b.p, camera.quaternion, scale.setScalar(b.size * (1 - k * k)));
         } else if (kind === "flash") {
           matrix.compose(b.p, camera.quaternion, scale.setScalar(b.size * (1 - k * 0.6)));
         } else {
@@ -248,7 +301,9 @@ export function Shots({
           } else {
             const size =
               kind === "puff" ? b.size * Math.sin(Math.PI * (0.2 + k * 0.8)) : b.size * (1 - k);
-            matrix.compose(b.p, b.q, scale.setScalar(size));
+            scale.setScalar(size);
+            if (kind === "spark" && b.q.w !== 1) scale.set(size * 0.46, size * 0.46, size * 3.6);
+            matrix.compose(b.p, b.q, scale);
           }
         }
         mesh.setMatrixAt(i, matrix);
@@ -283,6 +338,17 @@ export function Shots({
       <instancedMesh {...pool("spark")}>
         <boxGeometry />
         <meshBasicMaterial />
+      </instancedMesh>
+      <instancedMesh {...pool("flare")}>
+        <planeGeometry />
+        <meshBasicMaterial
+          transparent
+          blending={AdditiveBlending}
+          toneMapped={false}
+          depthWrite={false}
+        >
+          <dataTexture attach="map" args={[glow, 32, 32]} magFilter={LinearFilter} needsUpdate />
+        </meshBasicMaterial>
       </instancedMesh>
       <instancedMesh {...pool("puff")}>
         <icosahedronGeometry args={[1, 1]} />

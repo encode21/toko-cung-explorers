@@ -230,6 +230,8 @@ export function sound(kind: string, kit: number, own: boolean, ear?: Ear) {
   const t = ctx.currentTime;
   const osc = ctx.createOscillator(),
     gain = ctx.createGain();
+  // For "kill", kit counts the earlier kills of the streak. Each one rings a tone higher.
+  if (kind === "kill") osc.detune.value = Math.min(kit, 5) * 200;
   osc.type = heavy ? "sawtooth" : "triangle";
   osc.frequency.setValueAtTime(freq, t);
   if (kind === "kill" || kind === "taken" || kind === "defused")

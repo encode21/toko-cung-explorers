@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { DT, gunModes, duelModes, clamp, outfits, dungeonOutfits } from "./arena-world.mjs";
+import {
+  DT,
+  gunModes,
+  gunTeamSize,
+  gunRoomLimit,
+  duelModes,
+  clamp,
+  outfits,
+  dungeonOutfits,
+  stages,
+} from "./arena-world.mjs";
 import { fighter, start, finish, tick, retry } from "./combat.mjs";
 import { newBrain, think } from "./bots.mjs";
 
@@ -13,6 +23,7 @@ const actions = [
   "reload",
   "one",
   "two",
+  "ultimate",
   "parry",
   "nade",
 ];
@@ -21,18 +32,31 @@ function allowed(r, a) {
   const m = r.match;
   if (m.phase !== "lobby" && !(m.phase === "play" && m.mode === "hunt" && m.stage < 3))
     return false;
-  if (m.players.length >= (m.gun ? 12 : m.mode === "hunt" ? 4 : 2)) return false;
+  if (m.players.length >= (m.gun ? gunRoomLimit : m.mode === "hunt" ? 5 : 2)) return false;
   return m.access === "public" || r.invites.has(a.id);
 }
 function balanced(m) {
   const count = (t) => m.players.filter((p) => p.team === t).length;
-  return m.mode === "hunt" || (count(0) > 0 && count(0) === count(1) && count(0) <= 3);
+  return (
+    m.mode === "hunt" ||
+    (count(0) > 0 && count(0) === count(1) && count(0) <= (m.gun ? gunTeamSize : 1))
+  );
 }
-export function createArena(send) {
+export function createArena(send, book) {
   const groups = new Map();
   function state(a, error) {
     if (!a?.ws || a.ws.bufferedAmount > 128 * 1024) return;
-    const payload = { room: a.room?.match ?? null, error, outfit: a.outfit, kit: a.kit };
+    const payload = {
+      room: a.room?.match ?? null,
+      error,
+      outfit: a.outfit,
+      kit: a.kit,
+      team: a.team,
+    };
+    if (!a.group.gun && book && a.room?.match.phase !== "play") {
+      payload.medals = book.records(a.id);
+      payload.leaders = book.leaders(a.id);
+    }
     if (!a.room) {
       payload.rooms = [];
       for (const r of a.group.rooms) {
@@ -43,6 +67,7 @@ export function createArena(send) {
             mode: m.mode,
             host: m.players.find((p) => p.id === m.host)?.name,
             count: m.players.length,
+            level: m.level,
             stage: m.phase === "play" ? m.stage : null,
             invited: r.invites.has(a.id),
           });
@@ -143,8 +168,12 @@ export function createArena(send) {
   function join(a, r) {
     const m = r.match;
     const count = (t) => m.players.filter((v) => v.team === t).length;
-    const team =
-      m.mode === "hunt" ? 0 : count(0) + count(1) >= 6 ? -1 : count(0) <= count(1) ? 0 : 1;
+    let team = m.mode === "hunt" || count(0) <= count(1) ? 0 : 1;
+    if (m.gun) {
+      if (a.team !== undefined && count(a.team) < gunTeamSize) team = a.team;
+      if (count(team) >= gunTeamSize) team = -1;
+      a.team = undefined;
+    }
     a.player = {
       ...fighter(a.id, a.name, team, a.kit),
       outfit: a.group.gun || m.mode === "hunt" ? (a.outfit ?? 0) : undefined,
@@ -225,6 +254,10 @@ export function createArena(send) {
     ) {
       a.kit = d.kit;
       if (p) p.kit = a.kit;
+      if (!g.gun && (!m || m.mode === "hunt")) {
+        a.outfit = a.kit;
+        if (p) p.outfit = a.outfit;
+      }
     } else if (
       !m &&
       d.action === "create" &&
@@ -243,7 +276,7 @@ export function createArena(send) {
           players: [],
           game: 0,
           // Bots start easy. The host can raise it.
-          level: 0,
+          level: d.mode === "hunt" ? ([0, 1, 2].includes(d.level) ? d.level : 1) : 0,
         },
         invites: new Set(),
         inputs: new Map(),
@@ -255,19 +288,32 @@ export function createArena(send) {
       const room = [...g.rooms].find((x) => x.match.id === d.id);
       if (!room || !allowed(room, a)) return state(a, "Ruang sudah terkunci atau penuh.");
       join(a, room);
+    } else if (!m && g.gun && d.action === "assign" && d.id === a.id && [0, 1].includes(d.team)) {
+      a.team = d.team;
+      return state(a);
     } else if (m?.phase === "lobby" && d.action === "ready") p.ready = !p.ready;
     else if (
-      host &&
       d.action === "assign" &&
-      m.gun &&
+      m?.gun &&
+      (host || d.id === a.id) &&
       m.phase === "lobby" &&
       [-1, 0, 1].includes(d.team)
     ) {
       const v = m.players.find((v) => v.id === d.id);
-      if (v) v.team = d.team;
+      if (
+        d.team >= 0 &&
+        v?.team !== d.team &&
+        m.players.filter((p) => p.team === d.team).length >= gunTeamSize
+      )
+        return state(a, "Tim itu sudah penuh. Pindahkan satu pemain ke penonton dulu.");
+      if (v && v.team !== d.team) {
+        v.team = d.team;
+        v.ready = !!v.bot || v.id === m.host;
+      }
     } else if (host && d.action === "bot" && m.gun && m.phase === "lobby") {
       const count = (t) => m.players.filter((v) => v.team === t).length;
-      if (count(0) + count(1) >= 6) return state(a, "Kedua tim sudah penuh.");
+      if (m.players.length >= gunRoomLimit || count(0) + count(1) >= 2 * gunTeamSize)
+        return state(a, "Ruang atau kedua tim sudah penuh.");
       let n = 1;
       while (m.players.some((v) => v.id === "bot-" + n)) n++;
       const kit = Math.floor(Math.random() * 4);
@@ -280,7 +326,7 @@ export function createArena(send) {
     } else if (
       host &&
       d.action === "level" &&
-      m.gun &&
+      (m.gun || m.mode === "hunt") &&
       m.phase === "lobby" &&
       [0, 1, 2].includes(d.level)
     )
@@ -290,7 +336,8 @@ export function createArena(send) {
     else if (host && d.action === "invite" && m.access === "friends" && g.members.has(d.id))
       r.invites.add(d.id);
     else if (host && d.action === "start" && m.phase === "lobby") {
-      if (!balanced(m)) return state(a, "Atur dua tim seimbang dengan 1–3 pemain per tim.");
+      if (!balanced(m))
+        return state(a, "Atur dua tim seimbang dengan maksimal lima pemain per tim.");
       if (m.players.some((v) => v.team >= 0 && !v.ready && v.id !== a.id))
         return state(a, "Tunggu semua pemain siap.");
       m.game++;
@@ -298,11 +345,12 @@ export function createArena(send) {
       start(m);
     } else if (
       host &&
-      d.action === "retry" &&
       m.mode === "hunt" &&
       m.phase === "done" &&
-      m.winner === 1
+      ((d.action === "retry" && m.winner === 1) ||
+        (d.action === "challenge" && m.winner === 0 && m.stage >= 3 && m.stage + 1 < stages.length))
     ) {
+      if (d.action === "challenge") m.stage++;
       r.inputs.clear();
       m.game++;
       retry(m);
@@ -310,6 +358,7 @@ export function createArena(send) {
       if (m.players.some((v) => v.offline)) return state(a, "Tunggu pemain tersambung kembali.");
       r.inputs.clear();
       m.phase = "lobby";
+      m.podium = null;
       for (const v of m.players) {
         v.ready = !!v.bot || v.id === m.host;
         v.waiting = false;
@@ -337,7 +386,14 @@ export function createArena(send) {
             if (!r.brains.has(p.id)) r.brains.set(p.id, newBrain(p.yaw));
             r.inputs.set(p.id, think(m, p, r.brains.get(p.id)));
           }
+        const fighting = m.mode === "hunt" && m.map.trail.phase === "fight";
         tick(m, r.inputs);
+        if (book && fighting && m.map.trail.phase === "exit") {
+          for (const player of m.players) {
+            if (player.waiting || player.offline || player.team !== 0) continue;
+            book.clear(player, m.level, stage, m.roundTick);
+          }
+        }
         if (m.round !== round) {
           r.inputs.clear();
           r.brains.clear();

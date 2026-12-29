@@ -24,9 +24,7 @@ import { useBromoTrip } from "@/game/bromo/trip";
 import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@/game/bromo/crater";
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
 import { PetMount } from "@/game/pets/PetMount";
-import { rideValid } from "@/game/pets/on-foot";
-import { playOutside } from "@/game/world/expansion-plan";
-import { PLAY_HALF } from "@/game/gang/beach";
+import { petFlightBoundary, rideValid } from "@/game/pets/on-foot";
 import {
   usePetRide,
   liftPet,
@@ -218,6 +216,7 @@ import { companionPose } from "@/game/club/performers";
 import { clubSeatById } from "@/game/club/venue-layout";
 import { connectionId } from "@/net/channel-store";
 import { HeldCarton } from "@/game/avatar/HeldCarton";
+import { KalderaBlade } from "@/game/arena/KalderaBlade";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import type { AvatarAnimation } from "@/game/avatar/avatar-source";
 import { INTERACTABLES } from "@/game/interactions/interactables";
@@ -2327,8 +2326,11 @@ export function Player() {
     if (recovering && usePetRide.getState().look) stopRide();
     const ridingLook = usePetRide.getState().look;
     const onPet = !!ridingLook;
+    // Both flight limits are relative to Bromo's terrain. The camera uses world coordinates.
+    const petTerrainY = onPet && inBromo(wp.x, wp.z) ? elevation(wp.x, wp.z) : 0;
+    const petHeight = wp.y - petTerrainY;
     if (wingedMount(ridingLook)) {
-      if (useControls.getState().consumeJump() && !locked) liftPet(wp.y, pitch.current);
+      if (useControls.getState().consumeJump() && !locked) liftPet(petHeight, pitch.current);
       jump.current.anticipation = 0;
     }
     const surfaceY = Math.max(
@@ -2336,11 +2338,11 @@ export function Player() {
       water?.surface ?? -Infinity,
     );
     const petVy = onPet
-      ? flightSpeed(wp.y, vel.y, grounded, delta, {
+      ? flightSpeed(petHeight, vel.y, grounded, delta, {
           pitch: pitch.current,
           forward: locked ? 0 : -move.dot(forward),
           boost: running,
-          floorY: surfaceY + STAND_Y,
+          floorY: surfaceY + STAND_Y - petTerrainY,
           speed: Math.hypot(vel.x, vel.y, vel.z),
         })
       : null;
@@ -2522,18 +2524,11 @@ export function Player() {
         limitFlightVelocity(walk, petVy);
         // At altitude the street barriers are below the mount. Slide along the
         // same playable edges instead of crossing into unloaded space.
-        const gang = useGang.getState().data;
-        const inLane = gang && isGangPosition(wp.x, wp.z);
-        const depth = inLane
-          ? (x: number, z: number) =>
-              isGangPosition(x, z) ? Math.abs(x - gang.layout.origin[0]) - PLAY_HALF : Infinity
-          : playOutside;
-        // Allow an inward step even if a collision nudged us outside the margin.
-        const margin = Math.max(-0.4, depth(wp.x, wp.z));
+        const canFlyTo = petFlightBoundary(wp.x, wp.z);
         const aheadX = wp.x + walk.x * 0.1;
         const aheadZ = wp.z + walk.z * 0.1;
-        if (depth(aheadX, wp.z) > margin) walk.x = 0;
-        if (depth(walk.x ? aheadX : wp.x, aheadZ) > margin) walk.z = 0;
+        if (!canFlyTo(aheadX, wp.z)) walk.x = 0;
+        if (!canFlyTo(walk.x ? aheadX : wp.x, aheadZ)) walk.z = 0;
       }
       walkVelocity.current = walk;
       const riding = onFoot && belt;
@@ -3396,6 +3391,9 @@ export function Player() {
         <group ref={visual} position={[0, -0.83, 0]}>
           <DungeonParcel />
           <group name="CharacterVisual" ref={avatarVisual} scale={1}>
+            {!jetSki && !petMount && !onHorse && !inTransit && !cameraOpen && (
+              <KalderaBlade id={connectionId} />
+            )}
             {jetSki ? (
               <JetSkiMount index={jetSki.index}>
                 <BaseAvatarV2

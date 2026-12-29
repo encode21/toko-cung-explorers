@@ -51,7 +51,7 @@ Jalankan uji [kontrol](../tests/pet-riding.test.mjs) dan [kepakan](../tests/pet-
 
 ## 7. Digendong Gorila
 
-Di luar ruangan di Jakarta atau Kampung, panggil Gorila level 30 lalu pilih **Digendong** dari panel pet atau tekan F saat dekat. Pastikan tombol **Turun** dan lompat tersedia. Tekan F lagi untuk turun.
+Di luar ruangan di Jakarta, Kampung, atau Bromo, panggil Gorila level 30 lalu pilih **Digendong** dari panel pet atau tekan F saat dekat. Pastikan tombol **Turun** dan lompat tersedia. Tekan F lagi untuk turun.
 
 - Gunakan [worldPetRig](../src/game/pets/companion.ts) agar ukuran Gorila sama saat mengikuti dan menggendong. Pertahankan ukuran pratinjau katalog.
 - Lihat dari depan dan samping. Pergelangan tangan kiri mengarahkan posisi pinggang pemain. Wajah pemain tetap terlihat. Saat berjalan, buku jari kanan dan kedua kaki bergantian menapak.

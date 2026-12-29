@@ -6,6 +6,7 @@ import {
   ChevronsRight,
   ChevronsUp,
   Crosshair,
+  Crown,
   Eclipse,
   Flame,
   Focus,
@@ -28,7 +29,7 @@ import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
 import { GameButton } from "@/ui/game-ui/GamePanel";
 import { action, controls, touchLook } from "@/game/arena/input";
 import type { Fighter, Match } from "@/game/arena/store";
-import { grenade, weapons, ZONE } from "../../../../relay/arena-world.mjs";
+import { grenade, weapons, ZONE, swordCooldown } from "../../../../relay/arena-world.mjs";
 
 const elements = [
   [Flame, Waves],
@@ -46,6 +47,7 @@ const keys: Record<string, string> = {
   aim: "M2",
   swap: "F",
   nade: "G",
+  ultimate: "X",
   one: "Q",
   two: "E",
   lock: "F",
@@ -53,6 +55,7 @@ const keys: Record<string, string> = {
   fire: "M1",
 };
 const icons: Record<string, typeof Shield> = {
+  ultimate: Crown,
   hook: Anchor,
   jump: ChevronsUp,
   dash: ChevronsRight,
@@ -88,18 +91,28 @@ export function Ability({
         ? elements[kit]![name === "one" ? 0 : 1]!
         : icons[name]!;
   const total =
-    name === "one"
-      ? 5
-      : name === "two"
-        ? 8
-        : name === "hook"
-          ? 2.2
-          : name === "nade"
-            ? grenade.cooldown
-            : name === "parry"
-              ? 2
-              : 1.65;
+    name === "ultimate"
+      ? swordCooldown[2]
+      : name === "one"
+        ? swordCooldown[0]
+        : name === "two"
+          ? swordCooldown[1]
+          : name === "hook"
+            ? 2.2
+            : name === "nade"
+              ? grenade.cooldown
+              : name === "parry"
+                ? 2
+                : 1.65;
   const drag = useRef({ id: -1, x: 0, y: 0 });
+  const shortcut =
+    !gun && name === "dash"
+      ? "Spasi"
+      : !gun && name === "fire"
+        ? "Kiri"
+        : !gun && name === "parry"
+          ? "R / Kanan"
+          : keys[name];
   const onMove = (e: PointerEvent<HTMLButtonElement>) => {
     if (
       gun &&
@@ -117,7 +130,7 @@ export function Ability({
     <GameButton
       aria-label={label}
       aria-pressed={name === "aim" ? controls.aim : undefined}
-      title={label}
+      title={small && !gun ? label + " (" + shortcut + ")" : label}
       className={
         "battle-action is-" +
         name +
@@ -126,6 +139,10 @@ export function Ability({
       }
       style={{ "--angle": Math.max(0, (cd / total) * 360) + "deg" } as CSSProperties}
       onPointerDown={(e) => {
+        if (!gun && e.button === 2) {
+          action("parry", true);
+          return;
+        }
         if (drag.current.id !== -1) return;
         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -141,7 +158,7 @@ export function Ability({
     >
       <Icon strokeWidth={2.3} />
       {cd > 0 && <span>{cd.toFixed(1)}</span>}
-      {small && <kbd>{!gun && name === "dash" ? "␣" : keys[name]}</kbd>}
+      {small && <kbd>{shortcut}</kbd>}
     </GameButton>
   );
 }

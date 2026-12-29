@@ -63,7 +63,20 @@ export function fleetPace(
   }
   return 1;
 }
-export type FleetDelay = { at: number; lag: number };
+export type FleetDelay = { at: number; lag: number; pace?: number };
+/** Keep sampling the route between packets, even when the next clock reading is early or late. */
+export function followFleetClock(
+  previous: number | undefined,
+  target: number,
+  pace: number,
+  dt: number,
+) {
+  if (previous === undefined || !pace || dt >= 0.25) return target;
+  const next = previous + pace * dt * 1000;
+  const error = target - next;
+  if (Math.abs(error) > 1000) return target;
+  return next + Math.max(-pace * 500, Math.min(pace * 250, error * 6)) * dt;
+}
 /** A late bus catches up only on a clear road. Waiting never makes a blocker passable. */
 export function stepFleetDelay(
   delay: FleetDelay,
@@ -95,6 +108,9 @@ export function stepFleetDelay(
     clearance,
   );
   const extra = pace === 1 ? Math.min(Math.max(0, delay.lag), dt * 0.25) : 0;
-  delay.lag += dt * (1 - pace) - extra;
-  return pace + (dt ? extra / dt : 0);
+  // A one-frame opening in a queue must not propel a crawling bus to full speed.
+  const desired = pace + (dt ? extra / dt : 0);
+  delay.pace = Math.min(desired, (delay.pace ?? desired) + dt * 0.0008);
+  delay.lag += dt * (1 - delay.pace);
+  return delay.pace;
 }

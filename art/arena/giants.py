@@ -21,8 +21,9 @@ def color(hex):
     return tuple((int(hex[i:i+2], 16) / 255) ** 2.2 for i in (0, 2, 4)) + (1,)
 
 
-def rig(center, limbs):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+def rig(center, limbs, eclipse=False):
+    if bpy.app.background:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
     armature = bpy.data.armatures.new("Guardian")
     obj = bpy.data.objects.new("Guardian", armature)
     bpy.context.collection.objects.link(obj)
@@ -38,6 +39,8 @@ def rig(center, limbs):
             parent = bone
 
     chain(None, ["Hips","Chest","Head","Jaw"], center)
+    if eclipse:
+        chain(armature.edit_bones["Chest"], ["Halo"], [(0,.883,-.314)])
     for sign, side in SIDES:
         chain(armature.edit_bones["Chest"], ["Shoulder","Arm","Forearm","Hand"], limbs[:4], sign, side)
         chain(armature.edit_bones["Hips"], ["Thigh","Shin","Foot"], limbs[4:], sign, side)
@@ -204,7 +207,86 @@ def ogre_weights(x,y):
 HAIR, IVORY = "211b1c","e3c38b"
 
 
-def buto():
+def regalia(ice):
+    metal, light = Surface(), Surface()
+    edge, shadow = ("c2deea","182d49") if ice else ("eab365","231332")
+    enamel, gem = ("33779f","65eaff") if ice else ("69427c","c15cff")
+
+    def band(bone,x,y,z,w,d,h,tint):
+        metal.loft(bone,tint,[(x,y+h*v,z,w*k,d*k)
+            for v,k in [(-.5,.94),(-.32,1),(.31,1),(.5,.95)]],24)
+
+    def medallion(bone,x,y,z,size):
+        for scale,c,offset in [(1,shadow,0),(.88,edge,.1),(.71,enamel,.21)]:
+            metal.oval(bone,c,x,y,z+size*offset,size*scale,size*scale,size*.27,18)
+        light.loft(bone,gem,[(x,y+size*a,z+size*.47,size*k,size*k*.42)
+            for a,k in [(-.58,.01),(0,.36),(.58,.01)]],6)
+
+    if ice:
+        # A fitted, stepped headdress above a deeply carved brow. Leave the jaw free to roar.
+        metal.loft("Head",shadow,[(0,.92,.102,.156,.149),(0,.977,.086,.172,.177),
+            (0,1.037,.072,.136,.142),(0,1.077,.063,.077,.085),(0,1.084,.061,.012,.015)],28)
+        for i in range(4):
+            band("Head",0,.939+i*.031,.094-i*.007,.178-i*.011,.175-i*.01,.026,edge if not i else enamel)
+        band("Head",0,1.057,.069,.112,.114,.014,edge)
+        medallion("Head",0,.98,.257,.047)
+        for s,side in SIDES:
+            metal.oval("Head",shadow,s*.066,.89,.229,.062,.039,.03,18,s*.31)
+            light.oval("Head",gem,s*.066,.889,.258,.036,.012,.008,12,s*.29)
+            metal.tube("Head",edge,[(s*.01,.896,.266,.008),(s*.057,.916,.254,.018),
+                (s*.115,.934,.222,.013),(s*.157,.965,.157,.004)],12)
+            metal.oval("Head","101e2b",s*.033,.854,.291,.015,.009,.008,9,s*.38)
+            medallion("Head",s*.154,.87,.141,.051)
+            metal.tube("Jaw","f6ebd6",[(s*.076,.757,.254,.024),(s*.105,.793,.281,.021),
+                 (s*.121,.834,.283,.013),(s*.12,.861,.275,.001)],12)
+            for i in range(6):
+                x = s*(.011+i*.016)
+                metal.tube("Jaw",["7b97aa","c4dbe2","9fbdd0"][i%3],[
+                   (x,.76,.236,.019),(x*1.06,.719,.268,.019),(x*.87,.652+i*.011,.279,.012),
+                   (x*.44,.587+i*.018,.253,.001)],8)
+        metal.oval("Head","101629",0,.792,.237,.112,.048,.054,20)
+        for j in range(-4,5):
+            x=j*.016
+            metal.loft("Head","eee0bc",[(x,.796,.294,.002,.002),(x,.82,.289,.01,.01)],8)
+        # Layered blue lamellar skirt, individual panels and a chased belt.
+        for j in range(20):
+            a = j*.1*pi
+            metal.loft("Hips",shadow if j%2 else enamel,[
+                (.26*sin(a),.203+.07*abs(sin(a)),.222*cos(a),.048,.029),
+                (.247*sin(a),.339,.216*cos(a),.05,.032),
+                (.222*sin(a),.412,.178*cos(a),.035,.019)],9)
+        band("Hips",0,.408,0,.243,.217,.057,edge)
+        medallion("Hips",0,.411,.219,.056)
+    else:
+        # A double eclipse behind the mantle, with an interrupted inner rim.
+        for r,tint in [(.625,edge),(.562,enamel)]:
+            metal.tube("Halo",tint,[(sin(i*pi/36)*r,.883+cos(i*pi/36)*r,-.314,.014)
+                for i in range(73)],8)
+        for j in range(12):
+            a = j*pi/6
+            medallion("Halo",.594*sin(a),.883+.594*cos(a),-.303,.044 if j%3 else .069)
+    for s,side in SIDES:
+        # Each plate is bound to its limb. Recessed edges remain dark between overlapping scales.
+        for i in range(3):
+            x=s*((.308 if ice else .373)-i*.023)
+            y=(.707 if ice else .851)+i*.057
+            w=(.131 if ice else .18)-i*.003
+            band("Arm"+side,x,y,-.024,w,w*1.22,.099,shadow if i==1 else enamel)
+            band("Arm"+side,x,y-.032,-.024,w+.005,w*1.22+.006,.018,edge)
+        medallion("Arm"+side,s*(.29 if ice else .35),y-.044,w*1.22-.008,.051)
+        for i in range(4):
+            band("Forearm"+side,s*(.36 if ice else .471),(.435 if ice else .423)+i*.039,
+                 (.062 if ice else .047)-i*.031,.103 if ice else .165,.128 if ice else .164,
+                 .037,edge if i in [0,3] else enamel)
+        for i in range(6):
+            x = s*(.032+i*.027)
+            metal.oval("Chest",edge,x,(.597 if ice else .702)+i*.024,.224-i*.009,
+                       .019,.021,.018,9)
+    medallion("Chest",0,.583 if ice else .691,.216,.079 if ice else .106)
+    return metal, light
+
+
+def buto(ice=False):
     armature = rig([(0,.382,-.03),(0,.536,-.034),(0,.758,.089),(0,.821,.165)],
                    [(.105,.766,-.027),(.271,.757,-.021),(.353,.581,-.058),(.36,.424,.062),
                     (.127,.38,-.028),(.151,.238,.039),(.15,.082,-.044)])
@@ -368,13 +450,15 @@ def buto():
         trim.oval("Hips",bronze,.23*sin(a),.408,.005+.204*cos(a),.012,.012,.01,7)
     trim.oval("Hips","704526",0,.401,.214,.055,.056,.025,10)
     trim.oval("Hips","292321",0,.401,.236,.038,.038,.01,10)
+    if ice:
+        trim, lit = regalia(True)
     skin.bake(armature,"Jade",True)
     trim.bake(armature,"Stone")
     lit.bake(armature,"Embers")
 
 
 def save(name):
-    bpy.ops.export_scene.gltf(filepath=str(OUT / (name+".glb")),export_format="GLB",export_yup=True,
+    bpy.ops.export_scene.gltf(filepath=str(OUT / (name+".glb")),export_format="GLB",export_yup=True,use_active_scene=True,
         export_skins=True,export_animations=False,export_vertex_color="ACTIVE",export_materials="EXPORT")
 
 
@@ -399,10 +483,10 @@ def caldera_weights(x,y,z):
             "Arm":arm*(1-collar)*(1-elbow),"Forearm":arm*elbow*(1-wrist),"Hand":arm*wrist}
 
 
-def kaldera():
+def kaldera(eclipse=False):
     armature = rig([(0,.476,-.041),(0,.612,-.044),(0,.94,.134),(0,.94,.271)],
                    [(.148,.903,-.051),(.332,.873,-.033),(.421,.633,-.074),(.488,.39,.066),
-                    (.131,.476,-.038),(.179,.29,.064),(.183,.082,-.054)])
+                    (.131,.476,-.038),(.179,.29,.064),(.183,.082,-.054)],eclipse)
     crust, trim, lit = Surface(), Surface(), Surface()
     coal, basalt, ash = "18151d","413c41","776c64"
     rng = Random(173)
@@ -510,12 +594,21 @@ def kaldera():
             (x*1.29,.796+abs(x)*.58+rng.uniform(-.008,.01),.35,.006)],6,.18)
     trim.loft("Jaw",basalt,[(0,.816,.331,.034,.039),(0,.858,.341,.086,.052),
         (0,.889,.33,.092,.044)],9,.12)
+    if eclipse:
+        plates, gems = regalia(False)
+        plates.bake(armature,"Regalia")
+        gems.bake(armature,"Gems")
     crust.bake(armature,"Basalt",True)
     trim.bake(armature,"Stone")
     lit.bake(armature,"Embers")
 
 
-buto()
-save("buto-ijo")
-kaldera()
-save("raksasa-kaldera")
+if __name__ == "__main__":
+    buto()
+    save("buto-ijo")
+    kaldera()
+    save("raksasa-kaldera")
+    buto(True)
+    save("resi-embun")
+    kaldera(True)
+    save("batara-gerhana")

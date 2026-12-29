@@ -16,7 +16,13 @@ export const controls = { yaw: 0, pitch: 0, ...empty() };
 export const gunView = { zoom: 0 };
 export const touchLook = (x: number, y: number, gun: boolean) => look(x * 1.65, y * 1.65, gun);
 let flush: (() => void) | undefined;
-export const movement = { press: {} as Record<string, boolean>, seq: -1, until: 0 };
+export const movement = {
+  press: {} as Record<string, boolean>,
+  seq: -1,
+  until: 0,
+  /** When each recent packet left, by its number. */
+  sent: new Map<number, number>(),
+};
 export function resetInput() {
   gunView.zoom = 0;
   movement.press = {};
@@ -71,7 +77,15 @@ export function bindCombat(
         KeyG: "nade",
         KeyX: "use",
       }
-    : { Space: "dash", KeyQ: "one", KeyE: "two", KeyF: "lock", ShiftLeft: "run", KeyR: "parry" };
+    : {
+        Space: "dash",
+        KeyQ: "one",
+        KeyE: "two",
+        KeyX: "ultimate",
+        KeyF: "lock",
+        ShiftLeft: "run",
+        KeyR: "parry",
+      };
   const key = (e: KeyboardEvent) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const down = e.type === "keydown";
@@ -94,15 +108,20 @@ export function bindCombat(
     }
   };
   const mouse = (e: MouseEvent) => {
-    if (document.pointerLockElement) look(e.movementX, e.movementY, m.gun);
+    if (m.gun && document.pointerLockElement) look(e.movementX, e.movementY, m.gun);
   };
   const up = (e: MouseEvent) => action(e.button === 2 ? (m.gun ? "aim" : "parry") : "fire", false);
   const release = () => {
     resetInput();
     held.clear();
+    if (!m.gun) {
+      useArena.setState({ locked: false });
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    }
   };
   const unlock = () => {
-    if (!document.pointerLockElement) useArena.setState({ menu: true });
+    if (!document.pointerLockElement && (m.gun || useArena.getState().locked))
+      useArena.setState({ menu: true, locked: false });
   };
   document.addEventListener("pointerlockchange", unlock);
   let last = -Infinity;
@@ -111,6 +130,8 @@ export function bindCombat(
     if (now - last < 25) return;
     last = now;
     send("input", { room: m.id, round: m.round, game: m.game, seq: ++seq, ...controls });
+    movement.sent.set(seq, now);
+    movement.sent.delete(seq - 60);
     controls.press = {};
   };
   const timer = window.setInterval(flush, 50);
@@ -129,6 +150,6 @@ export function bindCombat(
     window.removeEventListener("keyup", key, true);
     window.removeEventListener("blur", release);
     document.removeEventListener("pointerlockchange", unlock);
-    if (document.pointerLockElement) document.exitPointerLock();
+    if (m.gun && document.pointerLockElement) document.exitPointerLock();
   };
 }

@@ -4,12 +4,16 @@
  */
 function detectDevice() {
   if (typeof window === "undefined")
-    return { low: false, constrained: false, tabletPixels: 0, fastTablet: false };
+    return { low: false, constrained: false, tabletPixels: 0, fastTablet: false, ipad: false };
   const nav = navigator as Navigator & { deviceMemory?: number };
+  // iPadOS can identify as a Mac with a fine pointer when a trackpad is attached.
+  const ipad =
+    /iPad/i.test(nav.userAgent) || (nav.maxTouchPoints > 1 && /Macintosh/i.test(nav.userAgent));
   // Some embedded WebViews (app World) misreport `pointer: coarse`, so touch/mobile UA counts too.
   const mobile =
     window.matchMedia("(pointer: coarse)").matches ||
-    /Android|iPhone|iPad|iPod/i.test(nav.userAgent);
+    ipad ||
+    /Android|iPhone|iPod/i.test(nav.userAgent);
   const coarse = mobile || nav.maxTouchPoints > 0;
   const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 820;
   const fewCores = (nav.hardwareConcurrency ?? 8) <= 6;
@@ -26,12 +30,14 @@ function detectDevice() {
     low: coarse && (smallScreen || fewCores || lowMemory || fastTablet),
     constrained: coarse && (lowMemory || nav.hardwareConcurrency <= 4),
     tabletPixels,
+    ipad,
     fastTablet,
   };
 }
 
 const device = detectDevice();
 export const CONSTRAINED = device.constrained;
+export const COMPACT_TRAFFIC = CONSTRAINED || device.ipad;
 export const LOW_QUALITY = device.low;
 // A tablet can use mobile assets and still run at 60.
 export const FAST_TABLET = device.fastTablet;

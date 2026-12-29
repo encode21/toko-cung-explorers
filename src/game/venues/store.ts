@@ -1,5 +1,10 @@
 import { arenaGate, returnPoint, type Gate } from "../arena/gates";
 import { arenaMessage } from "../arena/store";
+import {
+  beginTravelRequest,
+  cancelTravelRequest,
+  finishTravelRequest,
+} from "@/ui/hud/travel-loader";
 import type { GbkArena } from "../world/gbk-layout";
 import { create } from "zustand";
 import { connectionId, renewChannel, useChannels } from "@/net/channel-store";
@@ -187,6 +192,7 @@ export async function visitArena(gate: Gate, enter: boolean) {
     return;
   }
   useVisit.setState({ busy: true, error: "" });
+  const travel = enter ? beginTravelRequest(gate.label, "", gate.key) : null;
   try {
     if (enter && (!(await syncMobilityPosition()) || !gateReady(gate)))
       throw new Error("Dekati pintu arena dengan berjalan kaki.");
@@ -206,12 +212,14 @@ export async function visitArena(gate: Gate, enter: boolean) {
     if ((useChannels.getState().lease?.visit?.venue === gate.key) !== enter) await renewChannel();
     if ((useChannels.getState().lease?.visit?.venue === gate.key) !== enter)
       throw new Error("Sesi belum tersambung. Coba lagi.");
-    if (!enter) arenaMessage(null);
+    if (travel !== null) finishTravelRequest(travel);
+    else arenaMessage(null);
   } catch (e) {
     const error = e instanceof Error ? e.message : "Arena belum tersambung.";
     useVisit.setState({ error });
     useGame.getState().setToast(error);
   } finally {
+    if (travel !== null) cancelTravelRequest(travel);
     useVisit.setState({ busy: false });
   }
 }

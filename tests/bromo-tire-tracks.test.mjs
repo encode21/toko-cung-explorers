@@ -53,17 +53,18 @@ test("Bromo tracks cover the open plain and unpaved approaches, stopping at asph
   }
 });
 
-test("tracks follow all four hubs and configured tyre widths in turns and reverse", () => {
-  for (const car of [jeep, raptor]) {
+test("tracks follow each hub and tyre width in turns and reverse, including the Trail MX", () => {
+  for (const car of [jeep, raptor, { model: "sport-bike", id: "trail", personal: true }]) {
+    const wheels = VEHICLE_DEFINITIONS[car.model].wheels;
     const tracks = createTireTracks();
     const { position, imprint } = tracks.geometry.attributes;
     for (const [frame, p] of [pose(-5200), pose(-5199.5, 0.1), pose(-5200, 0, -3)].entries()) {
       tracks.follow(car, p, frame);
       tracks.finish(frame);
-      assert.equal(tracks.geometry.drawRange.count, frame * 4 * 6);
+      assert.equal(tracks.geometry.drawRange.count, frame * wheels.length * 6);
       if (!frame) continue;
-      for (const [i, [side, , axle]] of VEHICLE_DEFINITIONS[car.model].wheels.entries()) {
-        const n = ((frame - 1) * 4 + i) * 4 + 2;
+      for (const [i, [side, , axle]] of wheels.entries()) {
+        const n = ((frame - 1) * wheels.length + i) * 4 + 2;
         const x = position.getX(n),
           z = position.getZ(n);
         const dx = position.getX(n + 1) - x,
@@ -71,11 +72,18 @@ test("tracks follow all four hubs and configured tyre widths in turns and revers
         close(x + dx / 2, p.x + side * Math.cos(p.yaw) + axle * Math.sin(p.yaw));
         close(z + dz / 2, p.z - side * Math.sin(p.yaw) + axle * Math.cos(p.yaw));
         // Only the middle of each ribbon (imprint.x from −1 to 1) is compressed.
-        const width = car === jeep ? 0.327 : 0.463 * (axle > 0 ? 0.9 : 1.15);
+        const width =
+          car === jeep
+            ? 0.327
+            : car === raptor
+              ? 0.463 * (axle > 0 ? 0.9 : 1.15)
+              : axle > 0
+                ? 0.09
+                : 0.13;
         close(Math.hypot(dx, dz) / imprint.getX(n + 1), width);
         close(imprint.getY(n) - imprint.getY(n - 2), 0.5 * Math.sign(p.speed));
       }
-      const first = (frame - 1) * 16;
+      const first = (frame - 1) * wheels.length * 4;
       assert.equal(imprint.getW(first) > imprint.getW(first + 4), p.speed > 0);
     }
   }

@@ -16,7 +16,7 @@ import { localGangId } from "@/game/gang/store";
 import { visibleAtHome } from "@/game/social/community";
 import { isHomeRoom } from "@/game/home/model";
 import { PetMount } from "@/game/pets/PetMount";
-import { wingedMount, mountLook, isGorillaCarry } from "@/game/pets/ride";
+import { wingedMount, remoteMount, isGorillaCarry } from "@/game/pets/ride";
 import { isPetHouse } from "@/game/pets/layout";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
 import { hallAt } from "../entertainment/layout";
@@ -94,6 +94,7 @@ import {
 } from "@/net/useWorldChannel";
 import { useMountain } from "@/game/mountain/store";
 import { useGame } from "@/state/game-store";
+import { KalderaBlade } from "@/game/arena/KalderaBlade";
 import { BaseAvatarV2 } from "@/game/avatar/BaseAvatarV2";
 import { AVATAR_ANIMATIONS, type AvatarAnimation } from "@/game/avatar/avatar-source";
 import { avatarFromSeed, type AvatarConfig } from "@/identity/avatar";
@@ -214,11 +215,12 @@ function RemoteAvatar({
     if (rod?.rodId !== nextRod?.rodId || rod?.mode !== nextRod?.mode) setRod(nextRod);
     const nextSki = riding ? null : remoteJetSki(pose);
     if (nextSki !== ski) setSki(nextSki);
-    const horse = pose?.anim === "RideBike" && inBromo(pose.x, pose.z) && !riding;
-    const nextPet =
-      pose?.anim === "RideBike" && !horse && !riding && nextSki === null
-        ? mountLook(pose.pet)
+    const nextMount =
+      pose?.anim === "RideBike" && !riding && nextSki === null
+        ? remoteMount(pose.pet, inBromo(pose.x, pose.z))
         : null;
+    const horse = nextMount === "horse";
+    const nextPet = horse ? null : nextMount;
     airborne.current =
       nextPet !== null && typeof pose?.petFlying === "boolean" ? pose.petFlying : undefined;
     if (nextPet !== petMount) setPetMount(nextPet);
@@ -260,6 +262,7 @@ function RemoteAvatar({
       >
         {userId && <DungeonParcel playerId={userId} />}
         <group name="CharacterVisual">
+          {ski === null && !petMount && !mounted && !vehicleId && <KalderaBlade id={id} />}
           {ski !== null ? (
             <JetSkiMount index={ski}>
               <BaseAvatarV2

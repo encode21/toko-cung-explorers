@@ -23,11 +23,20 @@ import {
 export type { TrafficSnap } from "./traffic-protocol";
 export const trafficDistances = new Map<string, Omit<TrafficVehicleSnap, "id">>();
 export const fleetClocks = new Map<string, FleetClock>();
+// Leave room for one missed 280 ms phone broadcast. Never coast through a long outage.
+const COAST_MS = 650;
+let transitMs = 0;
+function snapshotAge() {
+  return Math.max(0, performance.now() - receivedAt);
+}
 export function fleetHandoff(id: string) {
   const bus = latest?.buses?.find((b) => b.id === id);
   if (!bus) return;
-  const age = Math.max(0, performance.now() - receivedAt);
-  return { time: bus.time + Math.min(age, 300) * bus.pace, pace: age > 300 ? 0 : bus.pace };
+  const age = snapshotAge();
+  return {
+    time: bus.time + (transitMs + Math.min(age, COAST_MS)) * bus.pace,
+    pace: age >= COAST_MS ? 0 : bus.pace,
+  };
 }
 let latest: TrafficSnap | null = null;
 let lastDamageSync = -Infinity;
@@ -77,6 +86,7 @@ export function resetTrafficSync() {
   lastDamageSync = -Infinity;
   owner = null;
   receivedAt = 0;
+  transitMs = 0;
   lastPublishAt = 0;
   sequence = 0;
   epoch = "";
@@ -111,6 +121,7 @@ export function handleTrafficSnap(snap: TrafficSnap) {
         recordDent(d);
   }
   receivedAt = performance.now();
+  transitMs = Math.max(0, Math.min(350, mobilityNow() - snap.at));
   useOps.setState({
     truck: snap.truck,
     packingBusy: snap.packingBusy ?? false,
@@ -120,11 +131,12 @@ export function getSyncedVehicle(id: string) {
   if (isTrafficHost() || !latest || latest.host !== owner) return null;
   const v = latest.vehicles.find((v) => v.id === id);
   if (!v) return null;
-  const age = Math.max(0, (performance.now() - receivedAt) / 1000);
+  const age = snapshotAge();
+  const travel = (transitMs + Math.min(age, COAST_MS)) / 1000;
   return {
     ...v,
-    distance: v.distance + (v.state === "MOVING" && !v.pursuit ? v.speed * Math.min(age, 0.2) : 0),
-    speed: age > 2 ? 0 : v.speed,
+    distance: v.distance + (v.state === "MOVING" && !v.pursuit ? v.speed * travel : 0),
+    speed: age >= COAST_MS ? 0 : v.speed,
   };
 }
 /** Handoff adopts the previous owner's most recent state, including active/route state. */
@@ -159,7 +171,7 @@ export function maybePublishTraffic(nowMs: number, force = false) {
     host: playerId,
     epoch,
     seq: ++sequence,
-    at: Date.now(),
+    at: mobilityNow(),
     truck: useOps.getState().truck,
     vehicles,
     buses: [...fleetClocks.values()],

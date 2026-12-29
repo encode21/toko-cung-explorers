@@ -7,6 +7,7 @@ export type BusSnapshot = {
   scene: string;
   epoch: string;
   seq: number;
+  sentAt?: number;
   pose: typeof busPose;
   state: Omit<ReturnType<typeof useBusRide.getState>, "fade" | "riding"> & { riding: boolean };
   service: BusServiceCheckpoint;
@@ -39,6 +40,7 @@ export function validBusSnapshot(v: unknown): v is BusSnapshot {
     !text(v["epoch"]) ||
     !Number.isSafeInteger(v["seq"]) ||
     (v["seq"] as number) < 1 ||
+    (v["sentAt"] !== undefined && !number(v["sentAt"], 0, 1e14)) ||
     !object(v["pose"]) ||
     !object(v["state"]) ||
     !object(v["service"])

@@ -39,8 +39,8 @@ export function rideActivePet() {
       usePets.setState({
         error:
           mode === "carry"
-            ? "Berdiri di luar ruangan di Jakarta atau Kampung agar bisa digendong Gorila."
-            : "Berdiri di luar ruangan di Jakarta atau Kampung untuk menunggangi pet.",
+            ? "Berdiri di luar ruangan di Jakarta, Kampung, atau Bromo agar bisa digendong Gorila."
+            : "Berdiri di luar ruangan di Jakarta, Kampung, atau Bromo untuk menunggangi pet.",
       });
     return;
   }

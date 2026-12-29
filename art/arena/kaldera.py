@@ -1,9 +1,10 @@
 """Blender --background --factory-startup --python art/arena/kaldera.py
-Then run gltf-transform meshopt --level high on the two kaldera-*.glb files.
+Then run gltf-transform meshopt --level high on the kaldera-*.glb files.
 Build one vertex-coloured mesh per chibi-v4 socket, +Y up and +Z forward.
 """
 from math import sin, cos, pi
 from pathlib import Path
+import sys
 import bpy
 from mathutils import Vector
 
@@ -15,6 +16,7 @@ vertices, faces, colors = [], [], []
 gold, light, brass, dark = 'efaa43', 'ffe59c', '995023', '272035'
 white, silver, steel, blue = 'fff6df', 'e6edff', '777e99', '1e76c3'
 violet, iris, plum, ruby = '352660', '7254af', '23183e', 'fd5489'
+navy, ice, teal, jade = '173357', '65e6ff', '126566', '66ffe0'
 
 
 def socket(name):
@@ -169,9 +171,90 @@ def cloak(mage):
         jewel(0,1.04,-.635,.123,.197,blue,-1)
 
 
-def dress(mage):
-    cloth, trim = (violet, iris) if mage else (silver, steel)
-    cloak(mage)
+def frost():
+    # Layered open helm with two swept-back crystal horns.
+    rings([(-.25,.448,.44,0,-.045,navy),(-.18,.49,.47,0,-.03,ice),
+           (.09,.526,.517,0,-.01,navy),(.142,.548,.554,0,0,silver),
+           (.195,.547,.548,0,0,blue),(.218,.535,.546,0,0,ice),
+           (.395,.443,.446,0,0,navy),(.531,.286,.3,0,0,blue),
+           (.6,0,0,0,0,silver)],16,
+          lambda a,x,y,z:(x,y+max(0,.19-y)*min(1,max(0,cos(a)*2.1)),z))
+    for s in [-1,1]:
+        bead(s*.48,.09,.045,.116,.19,.19,steel)
+        bar((s*.47,.13,.032),(s*.655,.31,.01),.145,silver,.095)
+        bar((s*.655,.31,.01),(s*.71,.59,-.174),.096,ice,0)
+        bar((s*.48,.167,.23),(s*.37,-.22,.256),.091,blue,.031)
+        bar((0,.192,.55),(s*.28,.38,.337),.028,silver,.009)
+    jewel(0,.241,.547,.118,.181,ice)
+
+
+def hood():
+    # The hood opens around the cheeks and drops to a point behind the neck.
+    rings([(-.318,.454,.461,0,-.057,plum),(-.26,.525,.512,0,-.043,violet),
+           (.03,.542,.538,0,-.017,plum),(.217,.533,.553,0,-.012,violet),
+           (.391,.438,.473,0,-.041,plum),(.553,.283,.326,0,-.087,violet),
+           (.662,0,0,0,-.283,plum)],24,
+          lambda a,x,y,z:(x,y+max(0,.235-y)*min(1,max(0,cos(a)*2.38)),z))
+    for s in [-1,1]:
+        bar((0,.155,.567),(s*.331,.248,.449),.029,ruby,.022)
+        bar((s*.331,.248,.449),(s*.494,.05,.229),.023,ruby,.011)
+        bar((s*.36,.097,.31),(s*.564,.519,.026),.108,plum,.003)
+    jewel(0,.202,.561,.069,.103,ruby)
+
+
+def circlet():
+    rings([(.114,.513,.525,0,0,gold),(.144,.521,.54,0,0,light),
+           (.187,.517,.533,0,0,teal),(.212,.511,.529,0,0,gold)],32)
+    for s in [-1,1]:
+        for i in range(5):
+            a = .25*i+.23
+            bar((s*.517*sin(a),.185,.54*cos(a)),(s*.58*sin(a+.17),.31+i*.022,.55*cos(a+.17)),.053,light,0)
+        bead(s*.483,.015,.144,.066,.106,.078,gold)
+        jewel(s*.504,-.106,.172,.044,.087,jade)
+    jewel(0,.18,.541,.104,.151,jade)
+    rings([(.598,.392,.392,0,-.065,gold),(.588,.438,.438,0,-.065,light),
+           (.624,.438,.438,0,-.065,gold),(.637,.392,.392,0,-.065,light),
+           (.598,.392,.392,0,-.065,gold)],40)
+
+
+def mantle(name):
+    if name == 'embun':
+        for i,c in enumerate([navy, silver, blue, navy]):
+            k = 1-i*.11
+            z = -.27-i*.037
+            rings([(1.126-.575*k,0,0,0,z,c),(1.126-.22*k,.371*k,.095,0,z,c),
+                   (1.126+.215*k,.39*k,.097,0,z,c),(1.126+.388*k,0,0,0,z,c)],6)
+        for i in range(6):
+            a = i*pi/3
+            bar((0,1.098,-.509),(.235*sin(a),1.098+.298*cos(a),-.468),.032,ice,.004)
+        jewel(0,1.098,-.516,.102,.172,ice,-1)
+    elif name == 'gerhana':
+        bead(0,1.476,0,.341,.117,.302,'bd245e')
+        for s in [-1,1]:
+            # Two scarf tails, with a pair of short blades over the belt.
+            rings([(1.49,.139,.047,s*.068,-.266,plum),(1.2,.121,.04,s*.117,-.331,ruby),
+                   (.83,.113,.031,s*.268,-.458,'bd245e'),(.45+s*.126,0,0,s*.384,-.685,ruby)],6)
+            bar((s*.252,1.338,-.46),(-s*.269,.785,-.471),.058,silver,0)
+            bar((s*.219,1.301,-.46),(s*.348,1.452,-.46),.039,plum)
+            bar((s*.142,1.383,-.46),(s*.31,1.226,-.46),.022,gold)
+            bead(s*.348,1.452,-.46,.044,.043,.044,ruby)
+    else:
+        for s in [-1,1]:
+            for i in range(5):
+                x,y = s*(.682-i*.066),1.545-i*.228
+                rings([(y-.093,0,0,x,-.47,white),
+                       ((y+1.24)/2,.131,.061,x*.53,-.391,white if i%2==0 else silver),
+                       (1.352,.073,.048,s*.087,-.291,light)],8)
+            bar((0,1.231,-.435),(s*.53,1.505,-.497),.047,gold,.009)
+        jewel(0,1.156,-.422,.158,.242,jade,-1)
+
+
+def dress(name, cloth, trim, gem):
+    mage = name == 'bulan'
+    if name in ('surya','bulan'):
+        cloak(mage)
+    else:
+        mantle(name)
     rings([(.765,.34,.276,0,0,brass),(.79,.348,.281,0,0,light),
            (.95,.288,.239,0,0,white if mage else steel),(.983,.292,.244,0,0,gold),
            (1.065,.251,.213,0,0,cloth),(1.084,.262,.222,0,0,gold),
@@ -179,13 +262,16 @@ def dress(mage):
            (1.377,.279,.241,0,0,cloth),(1.419,.266,.225,0,0,light),
            (1.505,.231,.196,0,0,trim),(1.559,.154,.16,0,0,gold)],24,
           lambda a,x,y,z:(x,y-.077*max(cos(a),0)**4,z))
-    jewel(0,1.055,.222,.076,.107,ruby if mage else blue)
+    jewel(0,1.055,.222,.076,.107,gem)
     jewel(0,1.373,.237,.055,.089,gold)
     for s in [-1,1]:
         bar((0,1.21,.242),(s*.211,1.41,.147),.013,gold)
         bar((s*.073,.686,.273),(s*.045,.988,.215),.012,gold)
     socket('Body')
     for side in ['Left','Right']:
+        if name == 'embun':
+            rings([(-.171,.179,.197,0,0,navy),(-.131,.206,.223,0,0,ice),
+                   (.018,.17,.208,0,0,blue),(.105,0,0,0,0,silver)],10)
         rings([(-.198,.146,.162,0,0,brass),(-.175,.156,.176,0,0,gold),
                (-.111,.148,.166,0,0,trim),(-.09,.165,.179,0,0,light),
                (.006,.133,.151,0,0,cloth),(.06,.061,.084,0,0,gold),
@@ -202,10 +288,14 @@ def dress(mage):
         socket(side+'Knee')
 
 
-for name,head in [('surya',helmet),('bulan',hat)]:
+for name,head,cloth,trim,gem in [('surya',helmet,silver,steel,blue),('bulan',hat,violet,iris,ruby),
+                                ('embun',frost,blue,navy,ice),('gerhana',hood,plum,violet,ruby),
+                                ('fajar',circlet,white,teal,jade)]:
+    if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:
+        continue
     head()
     socket('Head')
-    dress(name == 'bulan')
+    dress(name,cloth,trim,gem)
     bpy.ops.export_scene.gltf(filepath=str(out/f'kaldera-{name}.glb'),export_format='GLB',
         export_vertex_color='ACTIVE',export_animations=False)
     bpy.ops.object.select_all(action='SELECT')

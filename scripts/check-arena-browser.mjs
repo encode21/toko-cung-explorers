@@ -7,6 +7,7 @@ import { createRelay } from "../relay/server.mjs";
 import crypto from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { fighter, start, retry, tick } from "../relay/combat.mjs";
+import { DT, riseTicks } from "../relay/arena-world.mjs";
 const secret = "local-arena-test";
 const relay = createRelay({ secret });
 await new Promise((resolve) => relay.server.listen(0, "127.0.0.1", resolve));
@@ -134,7 +135,7 @@ try {
   // Track the real decoded clips, including their lifecycle across repeated relay snapshots.
   await phone.evaluate(() => {
     const start = AudioBufferSourceNode.prototype.start;
-    window.dungeonAudio = { loops: 0, casts: 0, blades: [], slams: 0, impacts: [] };
+    window.dungeonAudio = { loops: 0, casts: 0, blades: [], slams: 0, rises: [], impacts: [] };
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop) {
         window.dungeonAudio.loops++;
@@ -142,20 +143,45 @@ try {
       } else if (args[1] === 2) window.dungeonAudio.casts++;
       else if (args[2] === 0.635) window.dungeonAudio.blades.push(args[1]);
       else if (Math.abs(this.buffer?.duration - 2.16) < 0.01) window.dungeonAudio.slams++;
-      else if (!args.length && Math.abs(this.buffer?.duration - 1.08) < 0.01)
+      else if (Math.abs(this.buffer?.duration - 2.5) < 0.01)
+        window.dungeonAudio.rises.push(this.buffer.duration / this.playbackRate.value);
+      else if (args.length <= 1 && Math.abs(this.buffer?.duration - 1.08) < 0.01)
         window.dungeonAudio.impacts.push("claw");
-      else if (!args.length && Math.abs(this.buffer?.duration - 1.92) < 0.01)
+      else if (args.length <= 1 && Math.abs(this.buffer?.duration - 1.92) < 0.01)
         window.dungeonAudio.impacts.push("throw");
       return start.apply(this, args);
     };
   });
-  await phone.getByText("Kesatria Surya", { exact: true }).waitFor();
+  await phone.getByRole("button", { name: "Pedang", exact: true }).waitFor();
   await shot(phone, "lobby");
+  await click(phone, "Prestasi");
+  await phone.getByRole("dialog", { name: "Prestasi Kaldera" }).waitFor();
+  await shot(phone, "progress");
+  await click(phone, "Tutup prestasi");
+  await click(phone, "Kostum");
   await click(phone, "Kostum berikutnya");
   await phone.getByText("Penyihir Bulan", { exact: true }).waitFor();
-  await click(phone, "Thunder");
-  await shot(phone, "witch");
+  await click(phone, "Tutup");
+  await click(phone, "Pedang");
+  for (const [blade, costume, name] of [
+    ["Frost", "Benteng Embun", "tanker"],
+    ["Abyss", "Bayang Gerhana", "assassin"],
+    ["Celestial", "Penjaga Fajar", "support"],
+    ["Inferno", "Kesatria Surya", "fighter"],
+    ["Thunder", "Penyihir Bulan", "witch"],
+  ]) {
+    await click(phone, blade);
+    await click(phone, "Kostum");
+    await phone.getByText(costume, { exact: true }).waitFor();
+    await click(phone, "Pedang");
+    await shot(phone, name);
+  }
+  await click(phone, "Level");
+  await click(phone, "Sulit");
   await click(phone, "Buat ruang");
+  await phone.waitForFunction(() => window.arena.getState().data.room?.level === 2);
+  await click(phone, "Level");
+  await click(phone, "Normal");
   await click(phone, "Mulai");
   await phone.waitForSelector(".battle-pad .is-fire");
   await phone.waitForFunction(() => window.metrics.triangles > 4000);
@@ -177,14 +203,40 @@ try {
   await phone.waitForFunction(() => window.dungeonAudio.casts > 0);
   await phone.waitForTimeout(180);
   assert.equal(await phone.evaluate(() => window.dungeonAudio.casts), 1);
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].attack <= 0);
+  await phone.locator(".is-ultimate").tap();
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].cd3 > 0);
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].pose === "skycut");
+  await shot(phone, "air-combo", 0);
+  await phone.waitForFunction(() => window.arena.getState().data.room.players[0].pose === "skill3");
+  await shot(phone, "tempest", 220);
+  await phone.setViewportSize({ width: 1024, height: 768 });
+  await checkPad(phone);
+  await phone.evaluate(() => {
+    window.lockAttempts = 0;
+    document.querySelector(".battle-look").requestPointerLock = () => {
+      window.lockAttempts++;
+    };
+  });
+  await phone.mouse.click(480, 360);
+  await phone.touchscreen.tap(480, 360);
+  assert.equal(await phone.evaluate(() => window.lockAttempts), 0);
+  assert.equal(await phone.locator(".battle-pad kbd").count(), 0);
   await phone.getByLabel("Menu arena").click();
+  await phone.getByText(/Gerakkan analog/).waitFor();
+  await shot(phone, "sword-tablet-menu");
+  await click(phone, "Lanjut bermain");
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await phone.getByLabel("Menu arena").tap();
   await click(phone, "Keluar pertandingan");
   await phone.getByText("Buat ruang", { exact: true }).waitFor();
   await phone.waitForFunction(() => window.dungeonAudio.loops === 0);
   const friend = await open("p3", "sword");
+  await click(phone, "Mode");
   await click(phone, "Best of 3");
-  assert.equal(await phone.locator(".battle-outfit").count(), 0);
+  assert.equal(await phone.getByRole("button", { name: "Kostum", exact: true }).count(), 0);
   await click(phone, "Buat ruang");
+  await click(friend, "Ruang");
   await friend.getByText(/Pemain p0 · Best of 3/).click();
   await click(friend, "Siap");
   await click(phone, "Mulai");
@@ -195,7 +247,45 @@ try {
   await friend.keyboard.up("w");
   await phone.waitForFunction(() => window.arena.getState().data.room.players[1].z > -9);
   await shot(friend, "duel");
-  await friend.getByLabel("Menu arena").click();
+  await checkPad(friend);
+  assert.deepEqual(await friend.locator(".battle-pad kbd").allTextContents(), [
+    "Q",
+    "E",
+    "X",
+    "R / Kanan",
+    "F",
+    "Spasi",
+    "Kiri",
+  ]);
+  await friend.mouse.move(675, 380);
+  await friend.mouse.down({ button: "right" });
+  await friend.mouse.move(840, 365, { steps: 5 });
+  await friend.mouse.up({ button: "right" });
+  await friend.waitForFunction(
+    () => Math.abs(window.arena.getState().data.room.players[1].yaw - Math.PI) > 0.3,
+  );
+  assert.equal(
+    await friend.evaluate(() => window.arena.getState().data.room.players[1].guardCD),
+    0,
+  );
+  await friend.mouse.click(675, 380, { button: "right" });
+  await friend.waitForFunction(() => window.arena.getState().data.room.players[1].guardCD > 0);
+  assert.equal(await friend.evaluate(() => !!document.pointerLockElement), false);
+  await friend.mouse.click(675, 380);
+  assert.equal(await friend.evaluate(() => !!document.pointerLockElement), false);
+  await friend.keyboard.press("f");
+  await friend.waitForFunction(
+    () => window.arena.getState().locked && !!document.pointerLockElement,
+  );
+  await friend.keyboard.press("f");
+  await friend.waitForFunction(
+    () => !window.arena.getState().locked && !document.pointerLockElement,
+  );
+  assert.equal(await friend.evaluate(() => window.arena.getState().menu), false);
+  await friend.keyboard.press("Escape");
+  await friend.getByText("Klik kanan / R").waitFor();
+  await friend.waitForFunction(() => !document.pointerLockElement);
+  await shot(friend, "sword-desktop-menu");
   await click(friend, "Keluar pertandingan");
   await phone.getByText("Kamu menang!").waitFor();
   await click(phone, "Tinggalkan ruang");
@@ -224,11 +314,26 @@ try {
     assert.equal(m.map.trail.phase, "fight");
     m.players[0].kit = stage;
     for (const b of m.bots) b.z += stage > 1 ? 3 : 0;
+    const beforeRise = await phone.evaluate(() => window.dungeonAudio);
+    while (m.bots.some((b) => b.rise)) {
+      await phone.evaluate((room) => window.arenaMessage({ room }), m);
+      await phone.waitForTimeout(65);
+      tick(m, new Map());
+      tick(m, new Map());
+    }
     await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
     await phone.waitForTimeout(800);
     await shot(phone, "stage-" + stage);
+    // One continuous rock slide per monster, with attack impacts reserved for combat.
+    const afterRise = await phone.evaluate(() => window.dungeonAudio);
+    assert.equal(afterRise.slams, beforeRise.slams);
+    const rises = afterRise.rises.slice(beforeRise.rises.length).sort();
+    const expected = m.bots.map((b) => DT * riseTicks(b.boss)).sort();
+    assert.equal(rises.length, expected.length);
+    expected.forEach((duration, i) => assert.ok(Math.abs(rises[i] - duration) < 0.01));
     if (stage === 2) {
       // Verify the swish, then a distinct contact sound exactly once across packets.
+      m.bots = [m.bots[0]];
       m.bots[0].z = m.players[0].z - 2.6;
       tick(m, new Map([["p0", { ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0, press: { fire: true } }]]));
       await phone.evaluate((room) => window.arena.setState({ data: { room } }), m);
@@ -266,6 +371,7 @@ try {
       );
     }
     if (stage === 3) {
+      const previousSlams = await phone.evaluate(() => window.dungeonAudio.slams);
       const boss = m.bots[0];
       m.players[0].z = boss.z + 3;
       // One rumble per ground strike, even with several vents and repeated snapshots.
@@ -284,7 +390,7 @@ try {
           await phone.waitForTimeout(65);
         }
         await shot(phone, "kaldera-" + pose);
-        assert.equal(await phone.evaluate(() => window.dungeonAudio.slams), count);
+        assert.equal(await phone.evaluate(() => window.dungeonAudio.slams), previousSlams + count);
       }
     }
   }
@@ -300,10 +406,44 @@ try {
     if (i === 3)
       assert.ok((await phone.evaluate(() => window.metrics.geometries)) <= initialGeometries);
   }
+  for (const stage of [3, 4, 5]) {
+    if (stage > 3) {
+      const prior = await phone.evaluate(() => window.dungeonAudio);
+      m.stage = stage;
+      m.game++;
+      retry(m);
+      while (m.bots[0].rise) {
+        tick(m, new Map());
+        tick(m, new Map());
+        await phone.evaluate((room) => window.arenaMessage({ room }), m);
+        await phone.waitForTimeout(65);
+      }
+      await shot(phone, "boss-" + stage);
+      const challenge = await phone.evaluate(() => window.dungeonAudio);
+      assert.equal(challenge.slams, prior.slams);
+      assert.equal(challenge.rises.length, prior.rises.length + 1);
+    }
+    const boss = m.bots[0];
+    Object.assign(m.players[0], { x: boss.x, z: boss.z + 2, hp: 100 });
+    Object.assign(boss, { hp: 1, attack: 3, wind: 0 });
+    tick(m, new Map([["p0", { ticks: 1, x: 0, z: 0, yaw: 0, pitch: 0, press: { fire: true } }]]));
+    for (let i = 0; i < 12 && m.phase === "play"; i++) tick(m, new Map());
+    assert.equal(m.winner, 0);
+    await phone.evaluate((room) => window.arenaMessage({ room }), m);
+    assert.ok(await phone.evaluate(() => window.arena.getState().finale));
+    await shot(phone, "shatter-" + stage, 320);
+    await phone.getByText("Main lagi", { exact: true }).waitFor();
+    assert.equal(await phone.getByText("Tantang bos").count(), stage < 5 ? 1 : 0);
+    await phone.getByRole("region", { name: "MVP pertandingan" }).waitFor();
+    await shot(phone, "won-" + stage, 900);
+    await click(phone, "Skor");
+    await click(phone, "Podium");
+  }
   await phone.close();
   const a = await open("p1", "gun");
   const b = await open("p2", "gun", true);
-  await shot(a, "gun-lobby");
+  await shot(a, "gun-lobby", 1100);
+  await click(b, "Kostum");
   for (let outfit = 0; outfit < 5; outfit++) {
     await b.waitForFunction((n) => (window.arena.getState().data.outfit ?? 0) === n, outfit);
     await shot(b, "outfit-" + outfit);
@@ -311,13 +451,23 @@ try {
   }
   await click(b, "Kostum sebelumnya");
   await b.waitForFunction(() => window.arena.getState().data.outfit === 4);
+  await click(b, "Tutup");
   await b.setViewportSize({ width: 1024, height: 768 });
   await shot(b, "gun-tablet");
   await b.setViewportSize({ width: 844, height: 390 });
   await click(a, "Buat ruang");
+  await click(b, "Ruang");
   await b.getByText(/Pemain p1 · Capture Point/).click();
+  await click(b, "Tim Blue");
+  await a.waitForFunction(() => window.arena.getState().data.room.players[1].team === 0);
+  for (const page of [a, b]) await page.locator(".prep-tag").nth(1).waitFor();
+  await shot(b, "gun-teammates");
+  await click(b, "Tim Red");
+  await a.waitForFunction(() => window.arena.getState().data.room.players[1].team === 1);
   await click(b, "Siap");
+  await click(a, "Bot");
   await click(a, "Sulit");
+  await click(a, "Tutup");
   await b.waitForFunction(() => window.arena.getState().data.room.level === 2);
   assert.equal(await a.evaluate(() => window.arena.getState().data.room.players[1].outfit), 4);
   await shot(a, "gun-room");
@@ -326,10 +476,14 @@ try {
   await a.waitForSelector(".battle-cross");
   await b.waitForSelector(".battle-pad .is-fire");
   await a.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
+  const gunSpawn = await b.evaluate(() => window.arena.getState().data.room.players[0].z);
   await a.keyboard.down("w");
   await a.waitForTimeout(450);
   await a.keyboard.up("w");
-  await b.waitForFunction(() => window.arena.getState().data.room.players[0].z < 21);
+  await b.waitForFunction(
+    (spawn) => window.arena.getState().data.room.players[0].z < spawn - 1,
+    gunSpawn,
+  );
   await shot(a, "gun");
   assert.deepEqual(
     await a.evaluate(() => window.arena.getState().data.room.players.map((p) => [p.team, p.yaw])),

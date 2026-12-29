@@ -68,7 +68,10 @@ services:
     command: ["node", "relay/server.mjs"]
     ports:
       - "127.0.0.1:${REALTIME_PORT:-8091}:8091"
+    volumes:
+      - kaldera:/app/kaldera
     environment:
+      KALDERA_DB: /app/kaldera/records.sqlite
       REALTIME_PORT: 8091
       # Must equal Laravel WORLD_REALTIME_JWT_SECRET (signs the channel lease token).
       WORLD_REALTIME_JWT_SECRET: ${WORLD_REALTIME_JWT_SECRET:-}
@@ -80,6 +83,9 @@ services:
     restart: unless-stopped
     networks:
       - explorers
+
+volumes:
+  kaldera:
 
 networks:
   explorers:

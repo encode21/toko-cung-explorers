@@ -3,6 +3,7 @@ import { memo, Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, Group, MathUtils } from "three";
 import { useSceneryModel } from "../engine/model-memory";
+import { LoadingAsset } from "../engine/arrival-assets";
 import { reloadPose } from "./gun-motion";
 import { swords } from "../../../relay/arena-world.mjs";
 import type { Fighter } from "./store";
@@ -27,7 +28,7 @@ function Firearm({ kit, player }: { kit: number; player?: Fighter | undefined })
 }
 export const Gun = memo(function Gun(props: { kit: number; player?: Fighter | undefined }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingAsset />}>
       <Firearm {...props} />
     </Suspense>
   );
@@ -42,7 +43,7 @@ export const Sword = memo(function Sword({ kit }: { kit: number }) {
   });
   return (
     <>
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingAsset />}>
         <Forged name={"blade-" + kit} />
       </Suspense>
       <group ref={glow}>

@@ -288,6 +288,8 @@ Server memeriksa sesi channel, pengemudi, mobil dan posisi pada setiap pembaruan
 
 ## Berkendara di Bromo
 
+- Setelah tiba di Bromo, pemilik bisa memanggil Trail MX (`touring`, model `sport-bike`) lewat Garasi hingga Lautan Pasir dan Penanjakan. Kunjungan harus aktif tanpa rombongan sewa. Akses masuk Tol Cawang tetap untuk mobil pribadi. Motor bisa keluar lewat Pakis. Kapasitas dua orang, batas laju, cat, dan kepemilikan tetap.
+
 - [Lalu lintas Bromo](../src/game/bromo/toll-flow.ts) memakai satu simulasi per kanal untuk mobil tol dan jip wisata. Pemain aktif yang paling awal bergabung di antara pemain yang memuat Bromo memimpin simulasi. Penerima memakai waktu rute, antrean, petak parkir dan kerusakan yang sama. Batas jumlah model yang digambar tetap mengikuti perangkat.
 - Sisakan ruang kemudi di titik masuk Malang. Lewati kemunculan kendaraan baru jika titik itu terisi atau sudah ada tiga kendaraan berhenti di jalurnya. Benturan pada mobil dan jip wisata yang melintas mengikuti sistem kerusakan kendaraan. Jip pajangan tetap dekoratif. Uji dengan `node --import tsx --test tests/bromo-traffic.test.mjs tests/bromo-parking.test.mjs`.
 
@@ -341,6 +343,14 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 ## Riwayat perubahan
 
 - **29 Desember 2026** — [NitroTrails](../src/game/vehicles/NitroTrails.tsx) juga menampilkan garis angin saat menunggangi pet yang meluncur cepat. Efek pet mengikuti laju terbang dan hanya aktif saat NOS kendaraan tidak digunakan. Pengaturan kurangi gerakan berlaku untuk keduanya. Kecepatan, muatan NOS dan kontrol mobil tetap sama.
+
+- **29 Desember 2026** — [Antrean simpang](../src/game/traffic/junctions.ts) menyimpan urutan kedatangan bus dan mobil NPC selama lampu merah. Kendaraan yang belum boleh maju tetap memberi jalan ke arah hijau dan kendaraan di dalam simpang. Uji pergantian lampu dengan urutan pembaruan terbalik di `tests/bus-junction.test.mjs`.
+
+- **29 Desember 2026** — Di simpang barat Halte Toko Cung, bus menunggu mobil yang sejajar dengan roda belakangnya lewat sebelum berbelok. Mobil yang sudah di depan mendapat giliran lebih dulu. Di iPad, termasuk dengan trackpad, enam model NPC memakai berkas lalu lintas ringan sejak pemuatan lobi. Mobil pribadi, patroli dan batas laju tetap sama. Uji dengan `node --import tsx --test tests/bus-junction.test.mjs tests/vehicle-warmup-tablet.test.mjs`.
+
+- **29 Desember 2026** — Trail MX memakai dua titik kontak roda di batu, jejak depan 9 cm dan belakang 13 cm di pasir, serta kepulan debu dari roda belakang. Rilis aturan panggil dan akses medan di `WorldBromo.php` bersama klien. Uji dengan `tests/bromo.test.mjs`, `tests/bromo-rock-contact.test.mjs`, `tests/bromo-tire-tracks.test.mjs` dan `WorldMobilityTest`.
+
+- **29 Desember 2026** — [Lalu lintas kota](../src/game/traffic/TrafficSystem.tsx) menggambar mobil dari posisi rute tiap frame. Penerima mengoreksi selisih gerak, termasuk pada sambungan lintasan melingkar. Prediksi berhenti setelah 650 ms tanpa pembaruan lalu lintas dan 350 ms untuk bus penumpang. Uji dua pemain lokal di simpang kota dan Cawang mencakup 30 dan 60 FPS, jeda jaringan berubah, serta paket hilang. Tidak ada perubahan batas laju kendaraan pemain.
 
 - **29 Desember 2026** — [Gerak NPC Bromo](../src/game/bromo/toll-flow.ts) mengikuti waktu tiap frame dengan koreksi jam bertahap. Penerima menyelaraskan posisi di sepanjang rute dan menghentikan prediksi setelah 600 ms tanpa data baru. Antrean menyesuaikan laju dengan kendaraan di depan. [Uji gerak](../tests/bromo-traffic.test.mjs) lulus pada 30 dan 60 FPS dengan jeda 150 ms dan satu pembaruan hilang tiap detik.
 
