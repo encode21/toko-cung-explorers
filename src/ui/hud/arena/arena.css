@@ -1180,11 +1180,6 @@
   background: linear-gradient(125deg, #101521f7, #131b24e6);
   box-shadow: 0 14px 40px #09122457;
 }
-.battle-sword .battle-lobby .battle-panel {
-  background: linear-gradient(120deg, #201829f5, #151524eb);
-  border-radius: 18px;
-  border: 1px solid #f3cc8b8f;
-}
 .battle-lobby header {
   background: transparent;
   padding: 16px 19px;
@@ -1192,9 +1187,6 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   border-bottom: 1px solid var(--world-outline);
-}
-.battle-sword .battle-lobby header {
-  color: #ffe6af;
 }
 .battle-lobby header small {
   color: var(--element);
@@ -1240,9 +1232,6 @@
   border: 1px solid #ffffff25;
   box-shadow: none;
 }
-.battle-sword .battle-lobby button {
-  border-radius: 12px;
-}
 .battle-lobby button:hover {
   background: #ffffff24;
 }
@@ -1262,9 +1251,6 @@
 }
 .battle-lobby .battle-cta:hover {
   background: #ff914e;
-}
-.battle-sword .battle-lobby .battle-cta {
-  background: linear-gradient(#ffdf96, #efab47);
 }
 .battle-lobby .battle-options .battle-options {
   padding-top: 8px;
@@ -1385,27 +1371,6 @@
 }
 .battle-sword .battle-lobby header button + button {
   margin-left: 0;
-}
-.kaldera-skills {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-}
-.kaldera-skills > div {
-  display: grid;
-  grid-template-columns: 72px 1fr auto;
-}
-.battle-options .kaldera-skills small {
-  display: block;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  opacity: 0.75;
-}
-.kaldera-skills > div:last-of-type {
-  color: #ffe6aa;
 }
 .kaldera-board {
   background: #19162a91;

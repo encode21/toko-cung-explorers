@@ -88,6 +88,11 @@ export function DungeonIcon({ kit, ...props }: LucideProps & { kit: number }) {
   const Icon = roleIcons[swords[kit]!.role] ?? Sword;
   return <Icon {...props} />;
 }
+/** The icon of a skill, the same as on its battle button. */
+export function SkillIcon({ kit, index }: { kit: number; index: number }) {
+  const Icon = index === 2 ? Crown : elements[kit]![index]!;
+  return <Icon aria-hidden />;
+}
 export function Ability({
   name,
   label,

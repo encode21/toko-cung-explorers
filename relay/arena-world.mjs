@@ -171,7 +171,7 @@ export const swords = [
   {
     name: "Inferno",
     role: "Fighter",
-    style: "Serangan: tebasan lebar yang kuat",
+    style: "Tebasan lebar yang kuat",
     damage: [40, 18, 78],
     raid: [84, 60, 210],
     radius: 6,
@@ -180,7 +180,7 @@ export const swords = [
     skills: ["Flame Slash", "Burning Trail", "Caldera Nova"],
     guide: [
       "Terjang lalu dua tebasan api",
-      "Lari menembus musuh dan membakar jalurnya",
+      "Menembus musuh dan membakar jalurnya",
       "Angkat musuh, tebas di udara, lalu hantam",
     ],
     detail: "Tebasan lebar · Jalur api",
@@ -188,7 +188,7 @@ export const swords = [
   {
     name: "Thunder",
     role: "Mage",
-    style: "Serangan: petir jarak jauh, sambaran ketiga melompat ke musuh lain",
+    style: "Petir jarak jauh, sambaran ketiga melompat ke musuh lain",
     damage: [33, 24, 72],
     raid: [66, 54, 208],
     radius: 8,
@@ -205,8 +205,7 @@ export const swords = [
   {
     name: "Frost",
     role: "Tanker",
-    style:
-      "Serangan: berat dan cepat menjatuhkan musuh. Menerima damage 30% lebih kecil, 15% di tingkat Sulit",
+    style: "Pukulan berat yang cepat menjatuhkan musuh",
     damage: [28, 14, 62],
     raid: [44, 26, 120],
     radius: 6,
@@ -214,16 +213,16 @@ export const swords = [
     color: "#49e8ff",
     skills: ["Frozen Strike", "Ice Shield", "Glacier Bastion"],
     guide: [
-      "Gelombang es yang membekukan musuh, bos hanya melambat",
-      "Perisai untuk tim dan memancing musuh ke arahmu",
-      "Hantaman perisai, melindungi tim dan memancing musuh",
+      "Membekukan musuh, bos hanya melambat",
+      "Perisai tim, memancing musuh ke arahmu",
+      "Hantam, lindungi tim, dan pancing musuh",
     ],
     detail: "Perlambat · Perisai es",
   },
   {
     name: "Abyss",
     role: "Assassin",
-    style: "Serangan: tusukan cepat, 70% lebih sakit dari belakang",
+    style: "Tusukan cepat, 70% lebih sakit dari belakang",
     damage: [26, 19, 66],
     raid: [86, 78, 204],
     radius: 5.5,
@@ -231,16 +230,16 @@ export const swords = [
     color: "#bb77ff",
     skills: ["Life Steal", "Shadow Step", "Midnight Vortex"],
     guide: [
-      "Tiga tusukan cepat yang menyerap HP",
-      "Muncul di belakang musuh lalu menikam",
-      "Menyedot musuh, menebasnya, dan menyerap HP",
+      "Tiga tusukan yang menyerap HP",
+      "Muncul di belakang lalu menikam",
+      "Sedot musuh, tebas, dan serap HP",
     ],
     detail: "Serap HP · Langkah bayangan",
   },
   {
     name: "Celestial",
     role: "Support",
-    style: "Serangan: cahaya jarak jauh yang memulihkan teman paling terluka",
+    style: "Cahaya jarak jauh, memulihkan teman terluka",
     damage: [12, 25, 54],
     raid: [12, 48, 54],
     radius: 7,
@@ -248,9 +247,9 @@ export const swords = [
     color: "#fff3ac",
     skills: ["Healing Light", "Holy Wave", "Solar Sanctuary"],
     guide: [
-      "Memulihkan tim dan menghapus efek lambat",
+      "Memulihkan tim, menghapus efek lambat",
       "Gelombang cahaya yang mendorong musuh",
-      "Lingkaran suci: pulih, perisai, dan pulih bertahap",
+      "Lingkaran suci: pulih dan perisai",
     ],
     // In the dungeon these two replace the damage of skill 1 and the Ultimate.
     mend: [{ radius: 8, heal: 22 }, null, { radius: 7, heal: 30, shield: 25, ttl: 6 }],

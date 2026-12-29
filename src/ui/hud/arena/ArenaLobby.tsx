@@ -13,27 +13,18 @@ import {
   Plus,
   Map as MapIcon,
   Shirt,
-  Swords,
   Trophy,
-  Gauge,
-  LockKeyhole,
-  UserPlus,
   type LucideIcon,
   Users,
   X,
 } from "lucide-react";
 import { useProfile } from "@/identity/profile-store";
 import { GameButton as Button } from "@/ui/game-ui/GamePanel";
-import { bossOpen, lobbySquad, podiumX, type Command, type Snapshot } from "@/game/arena/store";
+import { lobbySquad, podiumX, type Command, type Snapshot } from "@/game/arena/store";
 import {
   botLevels,
   gunMaps,
   gunModes,
-  duelModes,
-  dungeonOutfits,
-  swords,
-  huntLevels,
-  guardians,
   gunRoomLimit,
   gunTeamSize,
   modes,
@@ -43,16 +34,8 @@ import {
 import "./arena-lobby.css";
 
 const sides = ["Blue", "Red"];
-const accessTypes = { solo: "Solo", friends: "Undang teman", public: "Publik" };
 type Props = {
-  gun: boolean;
   showBoard: () => void;
-  level: number;
-  setLevel: (n: number) => void;
-  from: number;
-  setFrom: (n: number) => void;
-  access: string;
-  setAccess: (s: string) => void;
   data: Snapshot | null;
   id: string;
   send: Command;
@@ -64,14 +47,7 @@ type Props = {
 };
 
 export function ArenaLobby({
-  gun,
   showBoard,
-  level,
-  setLevel,
-  from,
-  setFrom,
-  access,
-  setAccess,
   data,
   id,
   send,
@@ -96,18 +72,15 @@ export function ArenaLobby({
     room ? room.players.filter((v) => v.team === i).length : Number(!automatic && team === i),
   );
   const selected = room?.mode ?? mode;
-  const hunt = selected === "hunt";
   const field = room?.field ?? draft;
   const fieldName = (id?: string) => gunMaps.find((v) => v.id === id)?.name;
-  const costumes = gun ? outfits : dungeonOutfits;
-  const loadoutTab = gun ? "Senjata" : hunt ? "Peran" : "Pedang";
-  const tabs: [string, LucideIcon][] = [[loadoutTab, gun ? Crosshair : hunt ? Users : Swords]];
-  if (gun || hunt) tabs.push(["Kostum", Shirt]);
-  if (gun) tabs.push(["Map", MapIcon]);
-  if (hunt) tabs.push(["Level", Gauge]);
+  const tabs: [string, LucideIcon][] = [
+    ["Senjata", Crosshair],
+    ["Kostum", Shirt],
+    ["Map", MapIcon],
+  ];
   if (!room) tabs.push(["Ruang", DoorOpen]);
-  else if (gun) tabs.push(["Tim", Users], ["Bot", Bot]);
-  else if (host && room.access === "friends") tabs.push(["Undang", UserPlus]);
+  else tabs.push(["Tim", Users], ["Bot", Bot]);
   const choose = (team: number) => {
     setPanel("");
     send("assign", { id, team });
@@ -115,67 +88,46 @@ export function ArenaLobby({
   return (
     <section
       className="arena-lobby"
-      data-team={gun && !automatic ? team : undefined}
-      aria-label={gun ? "Lobi Markas Cawang" : "Lobi Gua Kaldera"}
+      data-team={!automatic ? team : undefined}
+      aria-label="Lobi Markas Cawang"
     >
       <header>
         <div className="prep-title">
-          {gun ? <Crosshair /> : <Swords />}
+          <Crosshair />
           <div>
-            <small>{gun ? "Jakarta · FPS" : "Bromo · Sword"}</small>
-            {gun ? "Markas Cawang" : "Gua Kaldera"}
+            <small>Jakarta · FPS</small>
+            Markas Cawang
           </div>
         </div>
-        {gun ? (
-          <div className="prep-sides" role="group" aria-label="Pilih tim">
-            {[1, 0].map((t) => (
-              <Button
-                key={t}
-                data-team={t}
-                aria-label={"Tim " + sides[t]}
-                aria-pressed={!automatic && team === t}
-                disabled={counts[t]! >= gunTeamSize && t !== team}
-                onClick={() => choose(t)}
-              >
-                {!automatic && team === t && <Check size={17} strokeWidth={3} />} {sides[t]}{" "}
-                <span>
-                  {counts[t]}/{gunTeamSize}
-                </span>
-              </Button>
-            ))}
-            {room && (
-              <Button
-                aria-label="Penonton"
-                title="Penonton"
-                aria-pressed={team === -1}
-                onClick={() => choose(-1)}
-              >
-                <Eye size={18} />
-              </Button>
-            )}
-          </div>
-        ) : !room && hunt ? (
-          <div className="prep-sides" aria-label="Akses kelompok" role="group">
-            {Object.entries(accessTypes).map(([key, label]) => (
-              <Button key={key} aria-pressed={access === key} onClick={() => setAccess(key)}>
-                {label}
-              </Button>
-            ))}
-          </div>
-        ) : (
-          <strong className="prep-sides">
-            {hunt
-              ? room?.access === "friends"
-                ? "Undangan"
-                : room?.access === "solo"
-                  ? "Solo"
-                  : "Publik"
-              : modes[selected]}{" "}
-            · {figures.length}/{hunt && room?.access !== "solo" ? 5 : hunt ? 1 : 2}
-          </strong>
-        )}
+        <div className="prep-sides" role="group" aria-label="Pilih tim">
+          {[1, 0].map((t) => (
+            <Button
+              key={t}
+              data-team={t}
+              aria-label={"Tim " + sides[t]}
+              aria-pressed={!automatic && team === t}
+              disabled={counts[t]! >= gunTeamSize && t !== team}
+              onClick={() => choose(t)}
+            >
+              {!automatic && team === t && <Check size={17} strokeWidth={3} />} {sides[t]}{" "}
+              <span>
+                {counts[t]}/{gunTeamSize}
+              </span>
+            </Button>
+          ))}
+          {room && (
+            <Button
+              aria-label="Penonton"
+              title="Penonton"
+              aria-pressed={team === -1}
+              onClick={() => choose(-1)}
+            >
+              <Eye size={18} />
+            </Button>
+          )}
+        </div>
         <div className="prep-exit">
-          {(gun || hunt) && data && (
+          {data && (
             <Button aria-label="Prestasi" title="Prestasi" onClick={showBoard}>
               <Trophy size={18} />
               <span>Prestasi</span>
@@ -207,8 +159,8 @@ export function ArenaLobby({
             <span>{v.name}</span>
           </b>
           <small>
-            {gun && v.id === id && room ? "Kamu · " : ""}
-            {gun ? weapons[v.kit]!.name : swords[v.kit]!.role + " · " + swords[v.kit]!.name}
+            {v.id === id && room ? "Kamu · " : ""}
+            {weapons[v.kit]!.name}
           </small>
         </div>
       ))}
@@ -226,7 +178,7 @@ export function ArenaLobby({
             </Button>
           </div>
           <div className="prep-content">
-            {panel === loadoutTab && loadout}
+            {panel === "Senjata" && loadout}
             {panel === "Kostum" && (
               <>
                 <div className="prep-picker">
@@ -236,7 +188,7 @@ export function ArenaLobby({
                   >
                     <ChevronLeft />
                   </Button>
-                  <strong aria-live="polite">{costumes[outfit]}</strong>
+                  <strong aria-live="polite">{outfits[outfit]}</strong>
                   <Button
                     aria-label="Kostum berikutnya"
                     onClick={() => send("outfit", { step: 1 })}
@@ -245,7 +197,7 @@ export function ArenaLobby({
                   </Button>
                 </div>
                 <p>
-                  Kostum {outfit + 1}/{costumes.length} · Gratis
+                  Kostum {outfit + 1}/{outfits.length} · Gratis
                 </p>
               </>
             )}
@@ -266,78 +218,12 @@ export function ArenaLobby({
                 {room && !host && <p>Ketua ruang yang memilih map.</p>}
               </>
             )}
-            {panel === "Level" && (
-              <>
-                <strong>Kesulitan · {huntLevels[level]!.name}</strong>
-                <div className="battle-choices" role="group" aria-label="Kesulitan">
-                  {huntLevels.map((l, i) => (
-                    <Button
-                      key={l.name}
-                      aria-pressed={level === i}
-                      disabled={!!room && !host}
-                      onClick={() => (room ? send("level", { level: i }) : setLevel(i))}
-                    >
-                      {l.name}
-                    </Button>
-                  ))}
-                </div>
-                <p>
-                  HP musuh {Math.round(huntLevels[level]!.health * 100)}% · Serangan{" "}
-                  {Math.round(huntLevels[level]!.damage * 100)}% · Kecepatan{" "}
-                  {Math.round(huntLevels[level]!.tempo * 100)}% · Poin ×{level + 1}
-                </p>
-                <strong>Mulai dari</strong>
-                <div className="battle-choices" role="group" aria-label="Mulai dari">
-                  {[0, 4, 5].map((stage) => {
-                    const open = bossOpen(data?.medals, level, stage);
-                    return (
-                      <Button
-                        key={stage}
-                        aria-pressed={from === stage}
-                        disabled={!open || (!!room && !host)}
-                        onClick={() => (room ? send("from", { stage }) : setFrom(stage))}
-                      >
-                        {!open && <LockKeyhole size={13} aria-hidden />}
-                        Tk. {stage + 1}
-                        {stage > 0 && " · " + guardians[stage - 1]}
-                      </Button>
-                    );
-                  })}
-                </div>
-                <p>
-                  {bossOpen(data?.medals, level, 5)
-                    ? "Kedua bos bisa langsung kamu lawan di kesulitan ini."
-                    : "Kalahkan " +
-                      guardians[bossOpen(data?.medals, level, 4) ? 3 : 2] +
-                      " di kesulitan ini atau yang lebih tinggi untuk membuka Tk. " +
-                      (bossOpen(data?.medals, level, 4) ? 6 : 5) +
-                      "."}
-                </p>
-              </>
-            )}
-            {panel === "Undang" && (
-              <>
-                <p>Teman harus masuk Gua Kaldera di channel yang sama.</p>
-                {data?.available?.map((v) => (
-                  <Button
-                    key={v.id}
-                    disabled={v.invited}
-                    onClick={() => send("invite", { id: v.id })}
-                  >
-                    {v.name} · {v.invited ? "Diundang" : "Undang"}
-                  </Button>
-                ))}
-              </>
-            )}
             {panel === "Ruang" &&
               (data?.rooms?.length ? (
                 data.rooms.map((v) => (
                   <Button key={v.id} onClick={() => send("join", { id: v.id })}>
                     {v.invited ? "Undangan · " : ""}
-                    {v.host} · {modes[v.mode]} · {gun && fieldName(v.field) + " · "}
-                    {v.count}
-                    {v.mode === "hunt" && "/5 · " + huntLevels[v.level ?? 1]!.name}
-                    {v.stage === null && v.from ? " · Langsung Tk. " + (v.from + 1) : ""}
+                    {v.host} · {modes[v.mode]} · {fieldName(v.field)} · {v.count}
                     {v.stage !== null ? " · Susul tahap " + (v.stage + 2) : ""}
                   </Button>
                 ))
@@ -347,7 +233,7 @@ export function ArenaLobby({
             {panel === "Mode" && (
               <>
                 {!room &&
-                  (gun ? gunModes : ["hunt", ...duelModes]).map((v) => (
+                  gunModes.map((v) => (
                     <Button
                       key={v}
                       aria-pressed={mode === v}
@@ -485,9 +371,6 @@ export function ArenaLobby({
             >
               <Icon />
               {label}
-              {hunt && label === "Kostum" && panel !== "Kostum" && (
-                <small>{costumes[outfit]}</small>
-              )}
               {label === "Map" && panel !== "Map" && <small>{fieldName(field)}</small>}
               {label === "Ruang" && !!data?.rooms?.length && <sup>{data.rooms.length}</sup>}
             </Button>
@@ -500,16 +383,8 @@ export function ArenaLobby({
           onClick={() => setPanel(panel === "Mode" ? "" : "Mode")}
         >
           <span>
-            {gun ? (
-              <>
-                {room ? counts[1] + " vs " + counts[0] : "Mode"} ·{" "}
-                {automatic ? "Tim otomatis" : team === -1 ? "Penonton" : "Tim " + sides[team]}
-              </>
-            ) : hunt ? (
-              "Level · " + huntLevels[level]!.name + (from ? " · Tk. " + (from + 1) : "")
-            ) : (
-              "Duel · 1 vs 1"
-            )}
+            {room ? counts[1] + " vs " + counts[0] : "Mode"} ·{" "}
+            {automatic ? "Tim otomatis" : team === -1 ? "Penonton" : "Tim " + sides[team]}
           </span>
           {modes[selected]}
         </Button>
@@ -523,8 +398,7 @@ export function ArenaLobby({
               !room
                 ? send("create", {
                     mode,
-                    ...(gun && { field }),
-                    ...(hunt && { access, level, from }),
+                    field,
                   })
                 : send(host ? "start" : "ready")
             }

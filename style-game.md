@@ -1,6 +1,6 @@
 # Standar Desain Game — Toko Cung Explore
 
-Diperbarui **22 Desember 2026**.
+Diperbarui **30 Desember 2026**.
 
 Dokumen ini adalah acuan perubahan HUD, UI pemain, dan visual dunia. HUD dan UI mengikuti referensi Play Together yang dipilih: warna cerah, permukaan putih/krem, bentuk membulat, ikon ekspresif, dan dunia game tetap terlihat. Karakter, kendaraan, lingkungan, dan item build mengikuti **Arah visual 3D: stylized-realistic**; bagian Visual dunia 3D di bawahnya berlaku selama tidak bertentangan. Gunakan data, karakter, aset, dan komponen Toko Cung yang sudah tersedia.
 
@@ -140,6 +140,8 @@ Periksa komponen berikut sebelum membuat varian baru.
 | Kartu tugas aktif | `ActivityQuestCards` melalui `EasyJobsHud` | `QuestTrackerCard`/`QuestTrackerButton`, `activity-quest-cards.css`; pada HUD Baru saat berjalan, tampilkan nama dan langkah tugas di bawah profil. Ketuk untuk menurunkan daftar: satu kartu per acara warga aktif, kuli dan pengiriman, Lacak/Batalkan, daftar dapat digulir |
 | Plang dunia | [Plang](src/game/world/Plang.tsx) — papan fisik (wall/post/hanging) untuk semua label di dunia; jangan pakai teks melayang | Papan berbingkai, teks tebal kontras; neon hanya untuk BUKA/club |
 | Loader perjalanan | [TravelLoader](src/ui/hud/TravelLoader.tsx) | [travel-loader.css](src/ui/hud/travel-loader.css) — layar turquoise berpola, foto Koko Cung di depan toko dalam bingkai putih miring dengan selotip kuning, tips singkat, indikator memuat |
+
+**Lobi dan hasil Gua Kaldera** (`DungeonLobby`, `dungeon-lobby.css`) adalah pengecualian yang diminta pemilik: panel batu gelap **solid** dengan bingkai emas bertingkat seperti candi, tanpa transparansi atau blur. Peran di kiri, karakter di tengah, misi (teman, kesulitan, tahap awal) di kanan, tombol mulai tepat di bawahnya. Semua pilihan harus terlihat tanpa tab dan tanpa menggulir pada lima ukuran landscape di `scripts/check-arena-browser.mjs`. Lobi Gun tidak memakai gaya ini.
 
 Gunakan fondasi modal/panel yang sudah digunakan komponen acuan agar focus, Escape, penutupan, dan scroll tetap konsisten. Gaya dasar gelap pada fondasi bukan alasan mempertahankan tampilan gelap pada panel baru.
 

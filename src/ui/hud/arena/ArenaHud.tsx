@@ -61,6 +61,7 @@ import { Ability, DungeonIcon, MiniRadar, Scope, Vitals, RifleIcon } from "./Com
 import { BladeButton } from "./BladeButton";
 import { KalderaBoard } from "./KalderaBoard";
 import { ArenaLobby } from "./ArenaLobby";
+import { DungeonLobby } from "./DungeonLobby";
 import { BadgePop, BadgeRow, CareerBoard, KillFeed, Scoreboard, badgeTier } from "./GunBadges";
 import "./arena.css";
 
@@ -177,84 +178,28 @@ function Rescue({ m, p }: { m: Match; p: Fighter }) {
     </div>
   );
 }
-function Loadout({
-  gun,
-  kit,
-  hunt,
-  pick,
-}: {
-  gun: boolean;
-  kit: number;
-  hunt: boolean;
-  pick: (kit: number) => void;
-}) {
-  const sword = swords[kit]!;
-  const partners = blends
-    .filter((b) => b.kits.includes(kit))
-    .map((b) => swords[b.kits.find((k) => k !== kit)!]!.name + " → " + b.name);
+function Loadout({ kit, pick }: { kit: number; pick: (kit: number) => void }) {
   return (
     <div className="battle-options">
       <strong>
-        {gun ? "Senjata utama + pistol" : hunt ? "Senjata elemen" : "Pedang elemen"}{" "}
-        <small>Gratis</small>
+        Senjata utama + pistol <small>Gratis</small>
       </strong>
       <div className="battle-choices">
-        {(gun ? weapons.slice(0, 4) : swords).map((w, i) => (
+        {weapons.slice(0, 4).map((w, i) => (
           <Button key={w.name} aria-label={w.name} aria-pressed={i === kit} onClick={() => pick(i)}>
-            {gun ? (
-              <RifleIcon kit={i} />
-            ) : hunt ? (
-              <DungeonIcon kit={i} size={19} color={swords[i]!.color} />
-            ) : (
-              <Swords size={19} style={{ color: swords[i]!.color }} />
-            )}
+            <RifleIcon kit={i} />
             {w.name}
-            {!gun && <span>{swords[i]!.role}</span>}
           </Button>
         ))}
       </div>
-      {gun ? (
-        <p>
-          {weapons[kit]!.ammo} peluru · Jangkauan {weapons[kit]!.range} m
-        </p>
-      ) : (
-        <div className="kaldera-skills">
-          <strong>
-            {sword.role} · {sword.name}
-          </strong>
-          {sword.skills.map((skill, i) => (
-            <div key={skill}>
-              <b>{i === 2 ? "Ultimate" : "Jurus " + (i + 1)}</b>
-              <span>
-                {skill}
-                {hunt && <small>{sword.guide[i]}</small>}
-              </span>
-              <b>
-                {hunt && sword.mend?.[i]
-                  ? sword.mend[i].heal + " HP"
-                  : (hunt ? sword.raid : sword.damage)[i] + " DMG"}
-              </b>
-            </div>
-          ))}
-          {hunt && <p>{sword.style}</p>}
-          {!hunt && (
-            <p>
-              {sword.detail} · {sword.ultimate}
-            </p>
-          )}
-        </div>
-      )}
-      {!gun && hunt && (
-        <>
-          <p>
-            Jurus langsung keluar meski kamu sedang menebas. Hanya hindaran yang membatalkannya.
-          </p>
-          <p>Paduan bersama teman · {partners.join(" · ")}</p>
-        </>
-      )}
+      <p>
+        {weapons[kit]!.ammo} peluru · Jangkauan {weapons[kit]!.range} m
+      </p>
     </div>
   );
 }
+const castTip =
+  " Jurus langsung keluar meski kamu sedang menebas. Hanya hindaran yang membatalkannya.";
 function SwordGuide({ mobile, kit, hunt }: { mobile: boolean; kit: number; hunt: boolean }) {
   if (mobile)
     return (
@@ -264,7 +209,7 @@ function SwordGuide({ mobile, kit, hunt }: { mobile: boolean; kit: number; hunt:
           : "Gerakkan analog untuk berjalan dan geser layar untuk memutar kamera."}{" "}
         Ketuk Serang untuk kombo atau tahan lalu lepas untuk tebasan kuat. Ketuk perisai untuk
         menangkis dan gembok untuk mengikuti lawan, lalu geser layar untuk ganti target. Tombol
-        mahkota mengaktifkan Ultimate.
+        mahkota mengaktifkan Ultimate.{hunt && castTip}
       </p>
     );
   const [first, second] = swords[kit]!.skills;
@@ -293,7 +238,7 @@ function SwordGuide({ mobile, kit, hunt }: { mobile: boolean; kit: number; hunt:
       </div>
       <p>
         Tahan klik kiri, lalu lepas untuk tebasan kuat. Tekan F untuk mengikuti musuh atau
-        membebaskan kursor.
+        membebaskan kursor.{hunt && castTip}
       </p>
     </>
   );
@@ -400,15 +345,29 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           </section>
         </div>
       )}
-      {!play && !done && (
-        <ArenaLobby
-          gun={gun}
+      {!play && !done && !gun && (
+        <DungeonLobby
+          key={room?.id ?? "home"}
+          data={data}
+          id={id}
+          kit={p?.kit ?? data?.kit ?? kit}
+          pick={pick}
           level={level}
           setLevel={setDifficulty}
           from={room ? (room.from ?? 0) : bossOpen(data?.medals, level, boss) ? boss : 0}
           setFrom={setBoss}
           access={access}
           setAccess={setAccess}
+          mode={mode}
+          setMode={setMode}
+          details={details}
+          showBoard={() => setBoard(true)}
+          send={send}
+          exit={exit}
+        />
+      )}
+      {!play && !done && gun && (
+        <ArenaLobby
           showBoard={() => setBoard(true)}
           key={room?.id ?? "home"}
           data={data}
@@ -418,7 +377,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           mode={mode}
           setMode={setMode}
           details={details}
-          loadout={<Loadout gun={gun} kit={p?.kit ?? data?.kit ?? kit} hunt={hunt} pick={pick} />}
+          loadout={<Loadout kit={p?.kit ?? data?.kit ?? kit} pick={pick} />}
         />
       )}
       {done && !finale && (
@@ -427,7 +386,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
             <header>
               {gun ? <Crosshair /> : <Swords />}
               <div>
-                <small>{gun ? "JAKARTA   /   GUN" : "BROMO   /   SWORD"}</small>
+                {gun && <small>JAKARTA / GUN</small>}
                 {header}
               </div>
               {mvp && (

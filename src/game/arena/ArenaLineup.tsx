@@ -42,12 +42,14 @@ function Member({
   gun,
   mine,
   still,
+  spread = 1,
 }: {
   player: Pick<Winner, "id" | "kit" | "outfit"> & { connection?: string };
   rank: number;
   gun: boolean;
   mine: boolean;
   still: boolean;
+  spread?: number;
 }) {
   const hunt = useArena((s) => s.huntPreview);
   const root = useRef<Group>(null);
@@ -59,11 +61,15 @@ function Member({
     [mine, own, other, player.id],
   );
   const size = useThree((s) => s.size);
-  const x = podiumX(rank);
+  // A spread below 1 keeps the group between the two panels of the dungeon lobby.
+  const x = podiumX(rank) * spread;
   const depth = 4 + Math.abs(x) * 1.8;
   const height = 2 * depth * Math.tan(MathUtils.degToRad(16));
   const width = (height * size.width) / size.height;
-  const scale = Math.min(height * (gun ? 0.268 : 0.247), width * 0.16) * (rank ? 0.845 : 1);
+  const scale =
+    Math.min(height * (gun ? 0.268 : 0.247), width * 0.16) *
+    (rank ? 0.845 : 1) *
+    (spread < 0.4 ? 0.7 : 1);
   useFrame((_, dt) => {
     const group = root.current!;
     age.current += Math.min(0.05, dt);
@@ -161,7 +167,14 @@ export function ArenaLineup({ gun, id, still }: { gun: boolean; id: string; stil
       )}
       {figures.map((player, rank) => (
         <Suspense fallback={<LoadingAsset />} key={player.id}>
-          <Member player={player} rank={rank} gun={gun} mine={player.id === id} still={still} />
+          <Member
+            player={player}
+            rank={rank}
+            gun={gun}
+            mine={player.id === id}
+            still={still}
+            spread={gun || winners ? 1 : figures.length > 3 ? 0.28 : 0.42}
+          />
         </Suspense>
       ))}
     </>

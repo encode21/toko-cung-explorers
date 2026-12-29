@@ -1,0 +1,439 @@
+/* Gua Kaldera: solid temple-stone plaques with the stepped corners of a candi, after the brick gate
+   behind the hero. Every surface is opaque, so text never competes with the lava. */
+.battle-sword {
+  --stone: #2b2024;
+  --stone-deep: #1b1316;
+  --block: #44333a;
+  --block-edge: #6d545a;
+  --brick: #96402a;
+  --gold: #f2bc4e;
+  --cream: #fdf0d8;
+  --sand: #d8c3b2;
+  --plaque: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath d='M12 0h24v4h4v4h4v4h4v24h-4v4h-4v4h-4v4H12v-4H8v-4H4v-4H0V12h4V8h4V4h4z' fill='%231b1316'/%3E%3Cpath d='M13 2h22v4h4v3h3v4h4v22h-4v4h-3v3h-4v4H13v-4H9v-3H6v-4H2V13h4V9h3V6h4z' fill='%23c98f35'/%3E%3Cpath d='M15 4h18v4h4v3h3v4h4v18h-4v4h-3v3h-4v4H15v-4h-4v-3H8v-4H4V15h4v-4h3V8h4z' fill='%232b2024'/%3E%3C/svg%3E");
+  --slab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Cpath d='M12 0h24v4h4v4h4v4h4v24h-4v4h-4v4h-4v4H12v-4H8v-4H4v-4H0V12h4V8h4V4h4z' fill='%236b3311'/%3E%3Cpath d='M13 2h22v4h4v3h3v4h4v18h-4v4h-3v3h-4v4H13v-4H9v-3H6v-4H2V13h4V9h3V6h4z' fill='%23f2bc4e'/%3E%3C/svg%3E");
+}
+.cave {
+  --side: clamp(236px, 34vw, 400px);
+  --rim: clamp(8px, 1.6vh, 12px);
+  --body: clamp(11px, 1.42vw, 15px);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / var(--side) minmax(0, 1fr) var(--side);
+  gap: 8px;
+  padding: 0 var(--game-edge-right) var(--game-edge-bottom) var(--game-edge-left);
+  pointer-events: auto;
+  color: var(--cream);
+  font-size: var(--body);
+  line-height: 1.3;
+}
+.cave :is(h1, h2, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cave h1,
+.cave h2,
+.cave-go {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+.cave p {
+  color: var(--sand);
+}
+.cave button {
+  min-height: 44px;
+  padding: 4px 8px;
+  color: var(--cream);
+  font-size: var(--body);
+  font-weight: 700;
+  line-height: 1.15;
+  background: var(--block);
+  border: 2px solid var(--block-edge);
+  border-radius: 4px;
+}
+.cave button:hover:enabled:not([aria-pressed="true"]) {
+  background: #59434b;
+}
+.cave button:active:enabled {
+  translate: 0 1px;
+}
+.cave button[aria-pressed="true"] {
+  color: #2a1708;
+  background: var(--gold);
+  border-color: #ffe3a1;
+}
+.cave button:disabled {
+  opacity: 1;
+}
+.cave button:disabled:not([aria-pressed="true"]) {
+  color: #b39d97;
+  background: var(--stone-deep);
+  border-color: var(--block);
+}
+.cave > header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-inline: calc(-1 * var(--game-edge-left)) calc(-1 * var(--game-edge-right));
+  padding: max(3px, env(safe-area-inset-top, 0px)) var(--game-edge-right) 3px var(--game-edge-left);
+  background: var(--stone-deep);
+  border-bottom: 2px solid #c98f35;
+}
+.cave h1 {
+  font-size: clamp(24px, 2.7vw, 38px);
+  color: var(--gold);
+}
+.cave > header > * {
+  flex: 1;
+}
+.cave > header > strong {
+  text-align: center;
+  white-space: nowrap;
+}
+.cave > header .cave-choices {
+  flex: 0 0 auto;
+}
+.cave > header .cave-choices button {
+  min-width: 88px;
+}
+.cave nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.cave nav b {
+  color: var(--gold);
+}
+.cave nav button[aria-pressed="true"] b {
+  color: inherit;
+}
+.cave-plaque {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 1vh, 9px);
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #c98f35 var(--stone-deep);
+  border: var(--rim) solid transparent;
+  border-image: var(--plaque) 12 fill / var(--rim);
+}
+.cave-role,
+.cave-mission {
+  grid-row: 2;
+  align-self: center;
+}
+.cave-mission {
+  grid-column: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  max-height: 100%;
+}
+.cave-choices {
+  display: flex;
+  gap: 5px;
+}
+.cave-plaque .cave-choices button {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline: 2px;
+}
+.cave-plaque h2 {
+  font-size: clamp(17px, 1.75vw, 25px);
+  color: var(--gold);
+}
+.cave-plaque .cave-choices + h2,
+.cave-plaque p + h2,
+.cave-party + h2 {
+  margin-top: 4px;
+}
+.cave-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cave-line h2 {
+  flex: none;
+}
+.cave-line p {
+  text-align: right;
+  text-wrap: balance;
+}
+.cave-choices b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.cave-flames {
+  display: flex;
+  color: #ff8a4c;
+}
+.cave button[aria-pressed="true"] .cave-flames {
+  color: #a5300f;
+}
+.cave-role .cave-choices button {
+  min-height: 46px;
+  padding-inline: 0;
+  font-size: clamp(10px, 1.18vw, 13px);
+}
+.cave-detail {
+  display: grid;
+  gap: 2px;
+  animation: cave-carve 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cave-detail h2 {
+  font-size: clamp(22px, 2.7vw, 38px);
+}
+.cave-detail .cave-line p {
+  font-weight: 700;
+  color: var(--cream);
+}
+.cave-detail li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  padding-block: clamp(2px, 0.7vh, 9px);
+  border-top: 2px solid var(--stone-deep);
+}
+.cave-detail ul {
+  margin-top: 2px;
+}
+.cave-detail li > svg {
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  color: var(--cream);
+  background: var(--brick);
+  border-radius: 4px;
+}
+.cave-detail li > span {
+  color: var(--sand);
+}
+.cave-detail li b {
+  display: block;
+  color: var(--cream);
+}
+.cave-detail li strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(19px, 1.9vw, 27px);
+  line-height: 0.95;
+  text-align: right;
+}
+.cave-detail li strong small {
+  display: block;
+  font: 600 10px / 1.2 var(--font-sans);
+  color: var(--sand);
+}
+.cave-detail li strong[data-heal="true"] {
+  color: #8fe39a;
+}
+.cave-hero {
+  grid-area: 2 / 2;
+  align-self: end;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.cave-hero > strong,
+.cave-hero > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+.cave-hero > strong {
+  padding: 3px 12px;
+  font-size: clamp(13px, 1.3vw, 18px);
+  background: var(--stone-deep);
+  border-radius: 4px;
+}
+.cave-hero > strong svg {
+  flex: none;
+  color: var(--gold);
+}
+.cave-hero > strong span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cave-hero > div {
+  background: var(--stone);
+  border-radius: 4px;
+}
+.cave-hero > div button {
+  width: 44px;
+  padding: 0;
+}
+.cave-hero > div span {
+  flex: 0 1 11em;
+  text-align: center;
+  font-weight: 700;
+}
+.cave-party {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.cave-party li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  font-size: clamp(10px, 0.98vw, 13px);
+  font-weight: 700;
+}
+.cave-party i,
+.cave-party button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  background: var(--brick);
+  border: 2px solid #c46a4c;
+  border-radius: 4px;
+}
+.cave-party [data-empty] i {
+  background: var(--stone-deep);
+  border: 2px dashed var(--block-edge);
+}
+.cave-party [data-empty] {
+  color: var(--sand);
+}
+.cave-party i > svg + svg {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  color: #2a1708;
+  background: var(--gold);
+  border-radius: 4px;
+}
+.cave-party li > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cave-back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cave .cave-room {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+}
+.cave-room span {
+  font-weight: 500;
+  color: var(--sand);
+}
+.cave > [role="alert"] {
+  grid-area: 2 / 2;
+  align-self: start;
+  justify-self: center;
+  z-index: 1;
+  padding: 7px 11px;
+  color: #fff;
+  font-weight: 700;
+  background: #8c2323;
+  border-radius: 4px;
+}
+.cave .cave-go {
+  flex: none;
+  min-height: clamp(46px, 13vh, 76px);
+  color: #2a1708;
+  font-family: var(--font-display);
+  font-size: clamp(27px, 3vw, 42px);
+  font-weight: 400;
+  background: none;
+  border: 12px solid transparent;
+  border-image: var(--slab) 12 fill / 12px;
+  padding: 0;
+}
+.cave .cave-go:hover:enabled {
+  background: none;
+  filter: brightness(1.08);
+}
+@keyframes cave-carve {
+  from {
+    clip-path: inset(0 0 60% 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cave-detail {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .cave-role .cave-choices {
+    gap: 2px;
+  }
+  .cave-role .cave-choices button {
+    border-width: 1px;
+    letter-spacing: -0.05em;
+  }
+}
+@media (max-width: 1000px) {
+  .cave nav button:not(:last-child) span {
+    display: none;
+  }
+}
+
+/* The result of a run uses the same stone. Doubled classes outrank arena.css, which loads later. */
+.battle.battle-sword .battle-lobby:not(.battle-victory) .battle-panel {
+  color: var(--cream);
+  background: none;
+  border: 12px solid transparent;
+  border-image: var(--plaque) 12 fill / 12px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.battle.battle-sword .battle-lobby header {
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--gold);
+}
+.battle.battle-sword .battle-lobby :is(.battle-options strong, .battle-options p) {
+  color: var(--cream);
+}
+.battle.battle-sword .battle-lobby :is(.battle-roster, footer) {
+  background: var(--stone-deep);
+}
+.battle.battle-sword .battle-lobby button {
+  font-family: var(--font-sans);
+  background: var(--block);
+  border: 2px solid var(--block-edge);
+  border-radius: 4px;
+}
+.battle.battle-sword .battle-lobby button:hover {
+  background: #59434b;
+}
+.battle.battle-sword .battle-lobby .battle-cta {
+  color: #2a1708;
+  background: var(--gold);
+  border-color: #ffe3a1;
+}

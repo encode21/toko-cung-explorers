@@ -2,6 +2,14 @@
 
 ## 30 Desember 2026
 
+### Tampilan baru lobi Gua Kaldera
+
+- Game-New: Peran, kesulitan, dan tahap awal kini tampil bersamaan di lobi Gua Kaldera, tanpa membuka tab satu per satu.
+- Game-New: Main sendiri cukup satu ketukan lewat tombol **Masuk gua**.
+- Game-Fix: Panel lobi dan hasil pertandingan Gua Kaldera kini tidak tembus pandang, jadi tulisannya lebih mudah dibaca.
+
+Pilih peran di kiri untuk melihat jurus dan damage-nya. Atur teman, kesulitan, dan tahap di kanan. Kostum diganti lewat panah di bawah karaktermu.
+
 ### Mobil dan kota di tablet
 
 - Game-Fix: Cat, velg, dan rem mobilmu di kota kini sedetail di bengkel saat bermain di tablet.
