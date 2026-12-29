@@ -66,13 +66,7 @@ export function GarageScene({
     if (s.phase === "walk" || s.phase === "approach") {
       if (s.phase === "walk") s.walk(cars, capacity, dt);
       else s.approach(car!, dt);
-      const sin = Math.sin(s.angle),
-        cos = Math.cos(s.angle);
-      const x = MathUtils.clamp(p.x + sin * 5.3, -side, side);
-      const z = MathUtils.clamp(p.z + cos * 5.3, -9.3, 11.7);
-      const back = Math.hypot(x - p.x, z - p.z);
-      camera.position.set(x, 3.45 + 0.65 * ease(5 - back), z);
-      camera.lookAt(p.x - 1.8 * sin, 1.16, p.z - 1.8 * cos);
+      s.orbit.apply(camera, p, side);
       return;
     }
     if (!car) {

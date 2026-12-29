@@ -1,38 +1,59 @@
 /** @jsxImportSource @/game/jsx */
+import { canStartBuildingWalk, registerBuildingMarker } from "@/game/interactions/building-walk";
 import { registerEntry } from "@/game/interactions/entry-action";
 import { touchControlsAvailable } from "@/hooks/use-touch";
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { useGame } from "@/state/game-store";
+import { doorWalkActive } from "@/state/game-ui-store";
 import { floodSurfaceAt } from "@/game/weather/flood-surface";
 import { currentWeather } from "@/game/weather/store";
 import { ENTRY_RING_RADIUS } from "./model";
 
-/**
- * Outdoor entrances use a manual action on desktop. Touch and indoor previews
- * trigger once on entry and re-arm after the player steps away.
- */
+/** Building doors activate on foot on every device. F is an optional shortcut. */
+export function BuildingEntryRing(
+  props: Omit<ComponentProps<typeof EntryRing>, "autoEnter" | "localPlayer" | "onEnter"> & {
+    onEnter: () => unknown;
+  },
+) {
+  useLayoutEffect(() => registerBuildingMarker(props.position), [props.position]);
+  return (
+    <EntryRing
+      {...props}
+      autoEnter
+      canEnter={() => canStartBuildingWalk() && (!props.canEnter || props.canEnter())}
+    />
+  );
+}
+
+/** Non-building markers can retain manual keyboard actions or a separate local avatar. */
 export function EntryRing({
   position,
   label,
   onEnter,
+  autoEnter = false,
   hasAction = false,
   canEnter,
   rearmRadius = 1.8,
   groundY = 0,
+  labelHeight = 1.9,
   labelMinCameraDistance = 0,
+  hideGlowWithLabel = false,
   localPlayer,
 }: {
   position: [number, number, number];
   label: string;
   onEnter?: () => unknown;
+  autoEnter?: boolean;
   hasAction?: boolean;
   canEnter?: () => boolean;
   rearmRadius?: number;
   groundY?: number;
+  labelHeight?: number;
   labelMinCameraDistance?: number;
+  hideGlowWithLabel?: boolean;
   /** Indoor previews have a floor-relative avatar independent of the outdoor player. */
   localPlayer?: RefObject<{ x: number; z: number }>;
 }) {
@@ -68,10 +89,11 @@ export function EntryRing({
       if (caption.current && labelMinCameraDistance > 0) {
         const distance = Math.hypot(
           camera.position.x - position[0],
-          camera.position.y - root.current.position.y - 1.9,
+          camera.position.y - root.current.position.y - labelHeight,
           camera.position.z - position[2],
         );
         caption.current.visible = distance >= labelMinCameraDistance;
+        if (column.current) column.current.visible = !hideGlowWithLabel || caption.current.visible;
       }
     }
     if (disc.current) disc.current.opacity = 0.25 + flood * 0.45;
@@ -92,11 +114,13 @@ export function EntryRing({
       return;
     }
     if (d > rearmRadius) armed.current = true;
+    // A shortcut can start the walk outside the ring. Do not reopen a cancelled ticket on the way back.
+    else if (autoEnter && doorWalkActive()) armed.current = false;
     else if (
       d < ENTRY_RING_RADIUS &&
       (localPlayer || Math.abs(game.playerPos[1] - groundY - 0.83) < 1.5) &&
       armed.current &&
-      (localPlayer || touchControlsAvailable()) &&
+      (autoEnter || localPlayer || touchControlsAvailable()) &&
       (!canEnter || canEnter())
     ) {
       armed.current = false;
@@ -139,7 +163,7 @@ export function EntryRing({
             side={2}
           />
         </mesh>
-        <Billboard ref={caption} position-y={1.9}>
+        <Billboard ref={caption} position-y={labelHeight}>
           <Text fontSize={0.26} color="#fff6d0" outlineWidth={0.03} outlineColor="#5a4300">
             {label}
           </Text>

@@ -16,6 +16,7 @@ import { localGangId } from "@/game/gang/store";
 import { visibleAtHome } from "@/game/social/community";
 import { isHomeRoom } from "@/game/home/model";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
+import { hallAt } from "../entertainment/layout";
 import { sameGang } from "@/game/gang/model";
 import { miniRacePose, useMinigames } from "@/game/minigames/store";
 import { isMountainPosition } from "@/game/mountain/model";
@@ -447,6 +448,7 @@ export function RemotePlayers() {
           .getState()
           .matches.some((m) => m.phase === "playing" && m.players.some((p) => p.id === id)) &&
         sameGang(localGangId(), s.gangId) &&
+        hallAt(s.x, s.y, s.z) === hallAt(localPosition[0], localPosition[1], localPosition[2]) &&
         isShowroomRoom(s.x, s.z) === isShowroomRoom(localPosition[0], localPosition[2]) &&
         isNiagaRoom(s.x, s.z) === isNiagaRoom(localPosition[0], localPosition[2]) &&
         inSeribu(s.x, s.z) === inSeribu(localPosition[0], localPosition[2]) &&

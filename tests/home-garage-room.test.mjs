@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Matrix4, Vector3 } from "three";
+import { Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { GarageOrbit } from "../src/game/garasi/garage-camera.ts";
 import { OBB } from "three/addons/math/OBB.js";
 import { atGarageDoor, atGarageDriveIn, BAY_FRONT, bayPlan } from "../src/game/garasi/home-bay.ts";
 import {
@@ -24,6 +25,42 @@ import {
   parkRow,
 } from "../src/game/garasi/garage-floor.ts";
 import { RIDE_MODELS, VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
+
+test("walking camera looks up and down without flipping or changing the walking heading", () => {
+  const camera = new PerspectiveCamera(50, 844 / 390, 0.06, 80);
+  const direction = new Vector3();
+  for (const capacity of [2, 4, 6]) {
+    const side = halfWidth(capacity) - 0.9;
+    for (const [p, yaw] of [
+      [initialPose(), 0],
+      [{ x: 0, z: 11.24 }, 0],
+      [{ x: side - 0.84, z: -7.99 }, Math.PI / 2],
+    ]) {
+      const orbit = new GarageOrbit();
+      orbit.drag(-yaw / 0.008, 0);
+      orbit.apply(camera, p, side);
+      const start = camera.position.clone();
+      assert(camera.getWorldDirection(direction).y < 0);
+      for (const [dy, angle] of [
+        [-1000, 1.42],
+        [1000, -1.18],
+        [-1000, 1.42],
+      ]) {
+        orbit.drag(0, dy);
+        orbit.apply(camera, p, side);
+        assert.equal(orbit.angle, yaw);
+        assert.equal(camera.position.y, start.y);
+        const reach = Math.hypot(camera.position.x - p.x, camera.position.z - p.z);
+        assert(Math.abs(reach - Math.min(1, Math.hypot(start.x - p.x, start.z - p.z))) < 1e-6);
+        assert(Math.abs(Math.asin(camera.getWorldDirection(direction).y) - angle) < 1e-6);
+        assert(direction.x * Math.sin(yaw) + direction.z * Math.cos(yaw) < 0);
+      }
+      orbit.drag(0, 2);
+      orbit.apply(camera, p, side);
+      assert(camera.getWorldDirection(direction).y < Math.sin(1.42));
+    }
+  }
+});
 
 const collection = {
   catalog: {

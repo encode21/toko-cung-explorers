@@ -31,6 +31,86 @@ const s = (
 
 export const NPC_SCRIPTS: Record<string, NpcScript> = {
   ...STORIES,
+  // Bioskop Cung, Cawang
+  "bioskop-welcome": s(
+    "Mbak Sera",
+    "Penyambut",
+    [
+      "Selamat datang di Bioskop Cung! Mau nonton Oyen?",
+      "Halo! Sudah lihat poster Oyen dan Layang-Layang?",
+    ],
+    [
+      ["Studio 01 di mana?", "Lurus ke lorong tengah, lalu masuk lewat pintu kiri."],
+      ["Kalau Studio 02?", "Di kanan lorong tengah. Filmnya sama, jadi pilih yang lebih lengang."],
+      ["Perlu tiket?", "Langsung masuk saja. Hari ini kamu bisa nonton gratis!"],
+    ],
+    { avatar: "npc-ci-lia" },
+  ),
+  "bioskop-tickets": s(
+    "Mbak Laras",
+    "Loket tiket",
+    ["Mau tahu film yang sedang diputar?", "Selamat datang! Dua studio kami sama-sama buka."],
+    [
+      ["Film apa yang tayang?", "Oyen dan Layang-Layang tayang di Studio 01 dan 02."],
+      ["Berapa harga tiketnya?", "Gratis! Kamu bisa langsung ke studio tanpa mengambil tiket."],
+      [
+        "Kursiku nomor berapa?",
+        "Bebas pilih kursi merah yang kosong. Duduk di sana untuk menonton.",
+      ],
+    ],
+    { avatar: "npc-cashier" },
+  ),
+  "bioskop-snacks": s(
+    "Mas Gani",
+    "Kios camilan",
+    [
+      "Kalau nonton, kamu tim berondong manis atau asin?",
+      "Aku lagi menata etalase. Kelihatan seperti camilan sungguhan, kan?",
+    ],
+    [
+      ["Yang manis!", "Aku juga suka yang karamel. Satu ember bisa habis sebelum filmnya mulai!"],
+      ["Yang asin!", "Apalagi kalau masih hangat dan ada aroma menteganya."],
+      ["Bisa beli di sini?", "Camilan di etalase ini hanya pajangan, jadi belum bisa dibeli."],
+    ],
+    { avatar: "npc-store-staff" },
+  ),
+  "bioskop-usher-01": s(
+    "Mbak Wina",
+    "Studio 01",
+    [
+      "Silakan masuk ke Studio 01. Pelan-pelan, ya, filmnya sudah diputar.",
+      "Mau nonton Oyen dan Layang-Layang? Lewat sini, ya.",
+    ],
+    [
+      [
+        "Cara menontonnya?",
+        "Dekati kursi merah yang kosong dan pilih Duduk. Kamu akan menghadap layar.",
+      ],
+      ["Kalau kursinya penuh?", "Coba Studio 02 di seberang lorong. Oyen juga tayang di sana."],
+      [
+        "Datang terlambat, nih",
+        "Tenang, filmnya diputar berulang. Kamu bisa lihat bagian awal setelah film selesai.",
+      ],
+    ],
+    { avatar: "npc-air-left" },
+  ),
+  "bioskop-usher-02": s(
+    "Mbak Yuna",
+    "Studio 02",
+    [
+      "Ini Studio 02. Sudah siap bertemu Oyen di layar lebar?",
+      "Silakan masuk. Kalau sudah duduk, selamat menikmati filmnya!",
+    ],
+    [
+      ["Ada tiket khusus?", "Tidak perlu tiket. Nonton di kedua studio gratis."],
+      ["Duduk di mana, ya?", "Aku suka kursi di tengah. Coba pilih yang masih kosong."],
+      [
+        "Bagaimana cara keluar?",
+        "Tekan lompat untuk berdiri, lalu ikuti lorong tengah kembali ke lobi.",
+      ],
+    ],
+    { avatar: "npc-air-right" },
+  ),
   // Kepulauan Seribu
   "seribu-captain": s(
     "Kapten Damar",

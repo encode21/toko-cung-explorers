@@ -636,6 +636,10 @@ Acara pungut sampah menampilkan kantong, botol, kaleng dan kertas pada tiap titi
 
 Perpindahan lokasi memakai `TravelLoader` pada root halaman dunia, tetap terlihat saat HUD berubah. Foto statis `/assets/travel/koko-world.webp` berasal dari render model bangunan Toko Cung dan preset NPC Koko Cung yang sama dengan dunia, tanpa canvas tambahan saat loading. Latar turquoise polos menutup dunia sepenuhnya, dengan motif rumah/toko/paket/cangkir, bingkai foto putih sedikit miring, dan satu tips yang tetap selama perjalanan. Status menunjukkan kesiapan lokasi; jangan tampilkan persentase berdasarkan waktu semata. Hormati reduced motion dan safe area mobile.
 
+### Kamera saat menjelajah bangunan
+
+Usap layar atau seret dengan tombol kiri mouse untuk melihat ke atas, ke bawah, dan ke sekeliling, termasuk di rumah, warung, garasi rumah, dan Cung Motor. Saat mendekati dinding atau rak, jaga kamera tetap di dalam ruangan tanpa memaksa pandangan menunduk. Saat duduk di bioskop, arahkan pandangan ke layar satu kali, lalu izinkan pemain menoleh. Pertahankan kamera khusus selama adegan masuk, pelayanan, pratinjau katalog, dan permainan aktif.
+
 Saat **masuk rumah**, `HomeTravelLoader` memakai warna latar turquoise yang sama dengan layar perjalanan umum, dengan motif rumah dan furnitur, foto profil bundar (avatar game sebagai fallback), nama, level, jumlah **Misi selesai**, serta bio bila diisi. Tampilkan data akun aktif. Indikator di bawah mengikuti tahapan perjalanan dan penuh setelah penempatan pemain selesai. Kartu tidur/bangun dan perjalanan keluar rumah tetap memakai layar perjalanan umum.
 
 Saat pemain menekan F di dekat pintu atau menyentuh lingkaran kuning **Keluar rumah** di HP, karakter otomatis menuju tengah pintu dan berjalan melewati ambang, meski joystick sudah dilepas. Setelah itu, tampilkan layar perjalanan ke Kampung. Tombol **Keluar** tetap tersedia di dekat pintu. Selama mode **Atur rumah** atau saat pintu masih terkunci di prolog, lingkaran tidak aktif.

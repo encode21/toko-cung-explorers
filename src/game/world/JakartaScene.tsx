@@ -1,6 +1,6 @@
 /** @jsxImportSource @/game/jsx */
 import { MALL_STOP } from "../mall/layout";
-import { HALLS } from "../entertainment/layout";
+import { CINEMA, HALLS } from "../entertainment/layout";
 import { CITY_ROAD_STRIPS, CITY_WALK_STRIPS } from "./road-surfaces";
 import { cityPaving } from "./light-paving";
 import { LrtLine } from "./LrtLine";
@@ -473,7 +473,12 @@ function streetParts() {
         if (CIVIC_TERRACES.some(({ bounds }) => contains(bounds, p, -1.5))) continue;
         if (contains(CAWANG_BASE, p, -3)) continue;
         if (
-          entrances.some(({ position: [x, , z] }) => Math.abs(p.x - x) < 3 && Math.abs(p.z - z) < 4)
+          entrances.some((venue) => {
+            const [x, , z] = venue.position;
+            // Keep both the marquee and the street-facing cinema displays unobstructed.
+            const halfWidth = venue === CINEMA ? CINEMA.block.w / 2 : 3;
+            return Math.abs(p.x - x) < halfWidth && Math.abs(p.z - z) < 4;
+          })
         )
           continue;
         if (r.id === "senayan" && Math.abs(p.x - GBK.x) < 9) continue;

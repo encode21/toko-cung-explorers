@@ -25,6 +25,8 @@ import { useGang } from "@/game/gang/store";
 import { ShowroomInterior } from "@/game/showroom/ShowroomInterior";
 import { MOTOR_VENUE, NIAGA_VENUE } from "@/game/showroom/layout";
 import { ALL_SITES } from "@/game/venues/layout";
+import HallInterior from "@/game/entertainment/HallInterior";
+import { HALLS } from "@/game/entertainment/layout";
 import VenueScene from "@/game/venues/VenueScene";
 import { WarungScene } from "@/game/warung/WarungScene";
 import { useWarung } from "@/game/warung/store";
@@ -97,6 +99,8 @@ const garage = parkRow(
 );
 
 function Scene() {
+  const hall = HALLS.find((h) => h.kind === place);
+  if (hall) return <HallInterior hall={hall} />;
   if (site) return <VenueScene site={site} />;
   if (place === "gang") return <GangScene />;
   if (place === "warung") return <WarungScene />;

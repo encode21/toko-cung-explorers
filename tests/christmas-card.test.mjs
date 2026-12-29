@@ -52,6 +52,8 @@ test("the travel postcard shows the destination and every photo exists", () => {
   assert.match(travelPhoto("kota", "0/city").file, /kota/);
   assert.match(travelPhoto("venue", "0/venue/gbk").file, /gbk/);
   assert.match(travelPhoto("venue", "0/venue/kemang").file, /padel/);
+  for (const hall of ["cinema", "arcade", "bowling"])
+    assert.equal(travelPhoto("venue", "1/hall/" + hall).file, "/assets/travel/" + hall + ".webp");
   assert.match(travelPhoto("showroom", "0/niaga").file, /niaga/);
   assert.match(travelPhoto("showroom", "0/showroom").file, /showroom/);
   // Leaving a venue for the city must not keep the venue's photo.
@@ -63,6 +65,11 @@ test("the travel postcard shows the destination and every photo exists", () => {
     files.push(travelPhoto(art).file);
   for (const key of "ragunan tennis gbk basketball istora akuatik madya".split(" "))
     files.push(travelPhoto("venue", "0/venue/" + key).file);
+  for (const hall of ["cinema", "arcade", "bowling"]) {
+    const file = travelPhoto("venue", "1/hall/" + hall).file;
+    assert.ok(!COMMON_PHOTOS.includes(file));
+    files.push(file);
+  }
   files.push(travelPhoto("showroom", "0/niaga").file);
   for (const file of files)
     assert.ok(existsSync(new URL("../public" + file, import.meta.url)), file);

@@ -1,3 +1,4 @@
+import { endCinemaIntro, useCinemaIntro } from "@/game/entertainment/cinema-intro";
 import { CommunityRuntime } from "./community/CommunityRuntime";
 import { BromoHud } from "./BromoHud";
 import { JetCharterPanel } from "./JetCharterPanel";
@@ -126,6 +127,7 @@ export function Hud() {
   }, [overlay, talking, setSheet]);
 
   const fishing = useFishing((s) => s.open);
+  const preview = useCinemaIntro((s) => s.active);
   const playing = overlay === "none" && !talking;
 
   return (
@@ -137,7 +139,17 @@ export function Hud() {
       <MountainRuntime />
       <IncidentRuntime />
       <PhoneWorldNotices />
+      {preview && (
+        <button
+          type="button"
+          data-hud-control
+          aria-label="Lewati pembuka bioskop"
+          className="pointer-events-auto absolute inset-0 z-50 cursor-pointer bg-transparent"
+          onClick={endCinemaIntro}
+        />
+      )}
       <div
+        style={preview ? { display: "none" } : undefined}
         className="mmo-hud pointer-events-none absolute inset-0 z-20 select-none"
         data-angling={(fishing && !sheet && playing) || undefined}
         data-touch={touch}

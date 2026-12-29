@@ -12,6 +12,7 @@ import {
   parkingBayAt,
   type Parked,
 } from "./garage-floor";
+import { GarageOrbit } from "./garage-camera";
 import { rollerSound } from "./garage-audio";
 import { returnToGang, takeFromGarage } from "./garage-exit";
 
@@ -22,7 +23,7 @@ type RoomStatus = { phase: Phase; near: number; bay: number; error: string };
 export class GarageSession {
   keys = new Set<string>();
   stick = { x: 0, z: 0 };
-  angle = 0;
+  orbit = new GarageOrbit();
   time = 0;
   phase: Phase = "walk";
   near = -1;
@@ -45,7 +46,7 @@ export class GarageSession {
     const car = cars[index];
     if (!car) return;
     this.stop();
-    this.angle = 0;
+    this.orbit.angle = this.orbit.tilt = 0;
     const p = this.pose.current;
     p.x = car.x;
     p.z = ROW_Z + VEHICLE_DEFINITIONS[car.model].size[2] / 2 + 1.1;
@@ -65,6 +66,7 @@ export class GarageSession {
       return;
     }
     this.stop();
+    this.orbit.tilt = 0;
     this.target = this.near;
     this.targetId = car.id;
     this.path = path;
@@ -93,12 +95,12 @@ export class GarageSession {
   walk(cars: Parked[], capacity: number, dt: number) {
     const p = this.pose.current;
     const key = (...codes: string[]) => Number(codes.some((code) => this.keys.has(code)));
-    this.angle += (key("KeyQ") - key("KeyE")) * dt * 2;
+    this.orbit.angle += (key("KeyQ") - key("KeyE")) * dt * 2;
     const dx = this.stick.x + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft");
     const dz = this.stick.z + key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
     const step = (dt * 4.5) / Math.max(1, Math.hypot(dx, dz));
-    const sin = Math.sin(this.angle),
-      cos = Math.cos(this.angle);
+    const sin = Math.sin(this.orbit.angle),
+      cos = Math.cos(this.orbit.angle);
     const x = p.x + (dx * cos + dz * sin) * step,
       z = p.z + (dz * cos - dx * sin) * step;
     const oldX = p.x,

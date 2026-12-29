@@ -6,6 +6,7 @@ export const useGameUi = create<{
   panels: number;
   traveling: boolean;
   storeIntro: boolean;
+  buildingWalk: boolean;
   storeWalk: boolean;
   homeWalk: boolean;
   warungWalk: boolean;
@@ -17,6 +18,7 @@ export const useGameUi = create<{
   panels: 0,
   traveling: false,
   storeIntro: false,
+  buildingWalk: false,
   storeWalk: false,
   homeWalk: false,
   warungWalk: false,
@@ -25,9 +27,14 @@ export const useGameUi = create<{
   showroomIntro: false,
 }));
 
-/** Jalan otomatis lewat pintu beranimasi (Toko Cung, rumah, warung, club, dealer) sedang berjalan. */
+/** Jalan otomatis melalui pintu bangunan sedang berlangsung. */
 export const doorWalkActive = (s = useGameUi.getState()) =>
-  s.storeWalk || s.homeWalk || s.warungWalk || s.clubWalk || s.showroomWalk !== null;
+  s.buildingWalk ||
+  s.storeWalk ||
+  s.homeWalk ||
+  s.warungWalk ||
+  s.clubWalk ||
+  s.showroomWalk !== null;
 
 export const gameUiBlocked = (allowedPanels = 0) => {
   const s = useGameUi.getState();

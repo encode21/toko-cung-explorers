@@ -107,7 +107,7 @@ function GarageInterior() {
     error: "",
   });
   const [session] = useState(() => new GarageSession(update));
-  const drag = useRef(0);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   // Ignore the phone's cached collection until the current parking row arrives.
   const slots = useMemo(
     () =>
@@ -171,7 +171,10 @@ function GarageInterior() {
     if (!capacity) leaveOnFoot();
   }, [capacity]);
   useEffect(() => {
-    const clear = () => session.stop();
+    const clear = () => {
+      drag.current = null;
+      session.stop();
+    };
     if (!interactive || fleet) return;
     const key = (e: KeyboardEvent) => {
       if (e.type === "keyup") {
@@ -217,13 +220,19 @@ function GarageInterior() {
             setPanel(null);
             return;
           }
+          if (drag.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = e.clientX;
+          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         }}
         onPointerMove={(e) => {
-          if (!interactive || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-          session.angle -= (e.clientX - drag.current) * 0.008;
-          drag.current = e.clientX;
+          const last = drag.current;
+          if (!interactive || fleet || last?.id !== e.pointerId) return;
+          session.orbit.drag(e.clientX - last.x, e.clientY - last.y);
+          last.x = e.clientX;
+          last.y = e.clientY;
+        }}
+        onLostPointerCapture={(e) => {
+          if (drag.current?.id === e.pointerId) drag.current = null;
         }}
       >
         <Canvas

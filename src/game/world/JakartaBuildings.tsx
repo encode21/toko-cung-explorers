@@ -2,8 +2,8 @@
 import { Mall } from "../mall/Mall";
 import { MALL } from "../mall/layout";
 import { EntertainmentBuildings } from "../entertainment/EntertainmentBuildings";
-import { CEILING } from "../entertainment/layout";
-import { FLOORS } from "../entertainment/interiors";
+import { CEILING, HALLS } from "../entertainment/layout";
+import { walls } from "../entertainment/fronts";
 import { cityPaving } from "./light-paving";
 import { doorSide, paintLobby, paintSign, paintWindow } from "./shop-windows";
 import { Shrubs } from "./BoulevardTrees";
@@ -350,17 +350,40 @@ for (const b of JAKARTA_BLOCKS) {
     ry,
     color,
   });
-  const floor = FLOORS.find((v) => v.hall.block === b);
-  if (floor) {
-    // Replace just the solid ground floor. Keep the original windows and roof line above it.
-    const upper = box(0, (h + CEILING) / 2, 0, w, h - CEILING, d, b.color);
-    shells.push(upper);
-    volumes.push({ id: b.id, p: upper.p, half: [w / 2, (h - CEILING) / 2, d / 2] });
-    floor.solid.forEach(({ p: [u, y, v], s: [width, height, depth] }, i) => {
-      const [x, , z] = floor.hall.point(u, v);
-      volumes.push({ id: b.id + "-" + i, p: [x, y, z], half: [width / 2, height / 2, depth / 2] });
-    });
-    parts.push(box(0, h, 0, w + 0.5, 0.65, d + 0.5, trim));
+  const hall = HALLS.find((v) => v.block === b);
+  if (hall) {
+    // Keep the cinema roof and its blank upper walls in the same masonry
+    // batch at every distance. The office facade shader paints windows on boxes.
+    const cinema = hall.kind === "cinema";
+    const top = cinema ? 16.6 : h;
+    const upper = box(0, (top + CEILING) / 2, 0, w, top - CEILING, d, cinema ? "#eadacc" : b.color);
+    if (cinema) {
+      masonry.push(
+        upper,
+        box(0, top - 0.24, 0, w + 0.14, 0.09, d + 0.14, "#c2a389"),
+        box(0, top + 0.08, 0, w + 0.32, 0.16, d + 0.32, "#fff2dc"),
+      );
+    } else {
+      shells.push(upper);
+      parts.push(box(0, h, 0, w + 0.5, 0.65, d + 0.5, trim));
+    }
+    // In town the whole block is solid. Room furniture and floor load only after entry.
+    masonry.push(box(0, CEILING / 2, 0, w, CEILING, d, cinema ? "#eadacc" : walls[hall.kind]));
+    volumes.push({ id: b.id, p: [b.x, top / 2, b.z], half: [w / 2, top / 2, d / 2] });
+    if (cinema) {
+      const front = b.z + d / 2;
+      volumes.push({
+        id: b.id + "-machine",
+        p: [b.x - 6.38, 1.04, front + 0.55],
+        half: [1.18, 1.04, 0.41],
+      });
+      for (const s of [-1, 1])
+        volumes.push({
+          id: b.id + "-pot" + s,
+          p: [b.x + s * 2.86, 0.31, front + 0.45],
+          half: [0.255, 0.31, 0.255],
+        });
+    }
     continue;
   }
   const shop = b.kind === "ruko" && !b.residential;

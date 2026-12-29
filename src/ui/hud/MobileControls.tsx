@@ -1,3 +1,4 @@
+import { useCinemaIntro } from "@/game/entertainment/cinema-intro";
 import { useJetSki } from "@/game/seribu/jet-ski-ride";
 import { talk } from "@/game/voice/vehicle-voice";
 import { useSports, playingSport } from "@/game/venues/sports";
@@ -13,7 +14,7 @@ import { fishingAction, useFishing } from "@/game/fishing/store";
 import { useFishingPhase } from "@/game/fishing/use-fishing-phase";
 import { useCameraZoom } from "@/game/player/camera-zoom";
 import { RUN_AT } from "@/game/player/analog-run";
-import { useGameUi } from "@/state/game-ui-store";
+import { doorWalkActive, useGameUi } from "@/state/game-ui-store";
 import { useGameSettings } from "@/state/game-settings";
 import { useEffect, useRef, useState } from "react";
 import { ArrowBigUp, HandFist } from "lucide-react";
@@ -107,16 +108,7 @@ export function MobileControls() {
   const touch = useTouchControls();
   const contextAction = useContextAction();
   const blocked = useGameUi(
-    (s) =>
-      s.portrait ||
-      s.panels > 0 ||
-      s.storeIntro ||
-      s.storeWalk ||
-      s.homeWalk ||
-      s.warungWalk ||
-      s.clubWalk ||
-      s.showroomIntro ||
-      s.showroomWalk !== null,
+    (s) => s.portrait || s.panels > 0 || s.storeIntro || s.showroomIntro || doorWalkActive(s),
   );
   const servingWarung = useWarung((s) => !!s.inside && s.serviceView);
   const jumpDisabled = fishing && fishingDisabled;
@@ -131,8 +123,10 @@ export function MobileControls() {
   });
   actionRef.current = { brakeControl, riding, flying, carried, fishing, jumpDisabled, nearby };
 
+  const cinemaIntro = useCinemaIntro((s) => s.active);
   const gameplayReady =
     touch &&
+    !cinemaIntro &&
     !blocked &&
     !landed &&
     !servingWarung &&

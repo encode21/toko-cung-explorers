@@ -1,6 +1,13 @@
 import { bowlingCamera } from "../entertainment/bowling";
 import { BARISTA, BELT_SPEED, escalatorAt, inMall, LEVEL, MALL, SLOPE } from "../mall/layout";
-import { CINEMA, SCREEN, hallAt } from "../entertainment/layout";
+import {
+  applyCinemaIntro,
+  cinemaArrival,
+  endCinemaIntro,
+  useCinemaIntro,
+} from "../entertainment/cinema-intro";
+import { CINEMA, cinemaSeatView, hallAt, hallSidewalkAt } from "../entertainment/layout";
+import { aimIndoorCamera, PITCH_MIN } from "./walk-camera";
 import { useJetSki, advanceJetSki, dismountJetSki, resetJetSki } from "../seribu/jet-ski-ride";
 import { JetSkiMount } from "../seribu/JetSkiMount";
 import { jetSkiTrim } from "../seribu/jet-ski-motion";
@@ -64,6 +71,11 @@ import { settleSeat } from "./seat-motion";
 import { nearbyHomeSeat } from "@/game/home/seats";
 import { homeInteractions } from "@/game/home/interaction-layout";
 import { createHomeBedMotion, EXPLORER_BED_LIE_Y } from "@/game/home/bed-motion";
+import {
+  buildingWalkSpeed,
+  cancelBuildingWalk,
+  touchedBuildingRing,
+} from "@/game/interactions/building-walk";
 import { cancelHomeExitWalk, homeExitWalkSpeed } from "@/game/home/exit-walk";
 import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game/minigames/store";
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
@@ -256,7 +268,7 @@ import {
 import { emptyImpact, ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
 import { BRT_STOPS } from "@/game/world/transjakarta";
-import { JAKARTA_WALKABLE } from "@/game/world/jakarta";
+import { JAKARTA_WALKABLE, SIDEWALK_Y } from "@/game/world/jakarta";
 import { LOW_QUALITY } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
@@ -286,7 +298,6 @@ const CAM_DIST = 5.6;
 const CAM_DIST_IN = 4.4;
 const CAM_PITCH = 0.18;
 const CAM_MIN_DIST = 0.15;
-const PITCH_MIN = -1.42;
 const PITCH_MAX = 0.78;
 const LOOK_YAW_SENS = 0.0055;
 const LOOK_PITCH_SENS = 0.0042;
@@ -294,7 +305,6 @@ const CAM_COLLIDE_BIAS = 0.28;
 const HOME_CAM_YAW = 0.42;
 const ROOM_CAM_PITCH = 0.24;
 const ROOM_CAM_DISTANCE = 3.1;
-const ROOM_PITCH_MIN = -0.15;
 const ROOM_PITCH_MAX = 0.68;
 const ROOM_CAM_INSET = 0.24;
 
@@ -377,6 +387,12 @@ export function Player() {
   const crashCamera = useMemo(() => new CrashCamera(), []);
   const kioskCamera = useMemo(() => new KioskCameraFocus(), []);
   const storeEntryCamera = useMemo(() => new StoreEntryCamera(), []);
+  const touringCinema = useCinemaIntro((s) => s.active);
+  const cinemaEntry = useMemo(
+    () => cinemaArrival(useGame.getState().pendingTeleport === CINEMA.roomSpawn),
+    [],
+  );
+  useEffect(() => endCinemaIntro, []);
   const showroomEntryCamera = useMemo(() => new ShowroomEntryCamera(), []);
   const showroomCatalogCamera = useMemo(() => new ShowroomCatalogCamera(), []);
   useEffect(
@@ -466,7 +482,8 @@ export function Player() {
   const heldForTravel = useRef(false);
   const piloting = useRef(false);
   const warungRescueAt = useRef(0);
-  const concertView = useRef({ yaw: 0, pitch: CAM_PITCH });
+  const beforeSeatView = useRef({ yaw: 0, pitch: CAM_PITCH });
+  const cinemaEye = useRef<ReturnType<typeof cinemaSeatView> | null>(null);
   const lastSeat = useRef<(typeof BENCH_SEATS)[number] | null>(null);
   const avatarAnimation = useRef<AvatarAnimation | undefined>(undefined);
   const bedMotion = useRef<ReturnType<typeof createHomeBedMotion> | null>(null);
@@ -506,10 +523,11 @@ export function Player() {
     const height = THREE.MathUtils.lerp(lookAt.current.y, p.y + 0.55, follow);
     const focus = lookAt.current.set(tvFocus?.[0] ?? p.x, height, tvFocus?.[2] ?? p.z);
     bounds.clampPoint(focus, focus);
-    const horizontal = Math.cos(orbit.pitch);
+    const boomPitch = Math.max(0, orbit.pitch);
+    const horizontal = Math.cos(boomPitch);
     const direction = v.toCam.set(
       Math.sin(yaw.current) * horizontal,
-      Math.sin(orbit.pitch),
+      Math.sin(boomPitch),
       Math.cos(yaw.current) * horizontal,
     );
 
@@ -536,7 +554,7 @@ export function Player() {
     orbit.distance = Math.min(clear, THREE.MathUtils.lerp(orbit.distance ?? clear, clear, follow));
     camPos.current.copy(focus).addScaledVector(direction, orbit.distance);
     camera.position.copy(camPos.current);
-    camera.lookAt(v.ideal.copy(camPos.current).sub(direction));
+    aimIndoorCamera(camera, v.ideal.copy(camPos.current).sub(direction), orbit.pitch);
     if (visual.current) visual.current.visible = orbit.distance > 0.75;
   }
 
@@ -634,6 +652,7 @@ export function Player() {
       endHomeSleep();
       useControls.getState().consumeJump();
       useControls.getState().setPlayerReady(false);
+      cancelBuildingWalk();
       cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
@@ -747,6 +766,7 @@ export function Player() {
     if (travelBlocksTeleport()) {
       if (useJetSki.getState().ride) updateJetSkiAudio(null);
       storeEntryCamera.interrupt();
+      cancelBuildingWalk();
       cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
@@ -861,6 +881,7 @@ export function Player() {
     }
     if (useWorldEditor.getState().mode === "EDITOR") {
       storeEntryCamera.interrupt();
+      cancelBuildingWalk();
       cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
@@ -877,6 +898,7 @@ export function Player() {
       !useGame.getState().pendingTeleport
     ) {
       storeEntryCamera.interrupt();
+      cancelBuildingWalk();
       cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
@@ -1002,6 +1024,7 @@ export function Player() {
       drivingTruck ||
       ridingVehicle
     ) {
+      cancelBuildingWalk();
       cancelHomeExitWalk();
       cancelWarungEntry();
       cancelClubDoorWalk();
@@ -1010,7 +1033,19 @@ export function Player() {
     }
     const { inside: warungRoom, serviceView } = useWarung.getState();
     const overlayLocked = gameUiBlocked() || game.overlay !== "none";
+    const preview = cinemaEntry(
+      clock.elapsedTime,
+      !!useLoader.getState().loader || !!game.pendingTeleport,
+      !overlayLocked &&
+        !sheetLocked &&
+        !game.pendingTeleport &&
+        !ridingVehicle &&
+        !game.sitting &&
+        !recovering &&
+        !reducedCameraMotion.current,
+    );
     const movementBlocked =
+      preview !== null ||
       !useChannels.getState().playing ||
       useDungeon.getState().transition ||
       editFloor !== null ||
@@ -1062,6 +1097,13 @@ export function Player() {
       // Warung rooms are off the city grid: snapping to the nearest city walkway drops the player in the void.
       const warungTarget = warungSlotAt(target[0], target[2]) >= 0;
       const targetSite = siteAt(target[0], target[2]);
+      const targetHall = hallAt(...target);
+      const sidewalkHall = hallSidewalkAt(...target);
+      if (targetHall || sidewalkHall) {
+        const facing = targetHall ? targetHall.facing : -sidewalkHall!.facing;
+        yaw.current = facing === 1 ? 0 : Math.PI;
+        if (visual.current) visual.current.rotation.y = yaw.current + Math.PI;
+      }
       const targetGate = ALL_SITES.find(
         (v) => Math.hypot(target[0] - v.returnPoint[0], target[2] - v.returnPoint[2]) < 0.1,
       );
@@ -1090,6 +1132,7 @@ export function Player() {
         [YACHT_DOCKS.city.spawn, SPEEDBOAT_DOCKS.city.spawn].some(
           ([x, , z]) => Math.hypot(target[0] - x, target[2] - z) < 0.1,
         ) ||
+        !!targetHall ||
         !!targetSite ||
         monas >= 0 ||
         !!targetGate ||
@@ -1122,11 +1165,13 @@ export function Player() {
       impact.current = emptyImpact();
       useControls.setState({ jumpQueued: false, dive: null });
       rb.collider(0).setCollisionGroups(interactionGroups(1, [0, 2]));
+      // Account for the raised sidewalk so the bottom of the safety capsule clears the paving.
+      const ground = sidewalkHall ? SIDEWALK_Y : 0;
       const blocked = (p: { x: number; z: number }) =>
         vehicleBlocks(p) ||
         Boolean(
           world.intersectionWithShape(
-            { x: p.x, y: 0.88, z: p.z },
+            { x: p.x, y: ground + 0.88, z: p.z },
             cameraRotation,
             safetyShape,
             undefined,
@@ -1136,14 +1181,20 @@ export function Player() {
           ),
         );
       const targetXZ = { x: target[0], z: target[2] };
-      const safe =
-        exact ||
-        underground ||
-        ((isWarungDoorReturn(target) || isClubDoorReturn(target) || isShowroomDoorReturn(target)) &&
-          !blocked(targetXZ))
+      // Older saves can land in a seat or in the now closed entrance.
+      const resetHall = targetHall && blocked(targetXZ) ? targetHall.roomSpawn : null;
+      const safe = resetHall
+        ? { x: resetHall[0], z: resetHall[2] }
+        : exact ||
+            underground ||
+            ((sidewalkHall ||
+              isWarungDoorReturn(target) ||
+              isClubDoorReturn(target) ||
+              isShowroomDoorReturn(target)) &&
+              !blocked(targetXZ))
           ? targetXZ
           : (findNearestWalkablePosition(targetXZ, blocked, WALKABLE) ?? targetXZ);
-      const y = exact || underground ? target[1] : STAND_Y;
+      const y = resetHall ? resetHall[1] : exact || underground ? target[1] : STAND_Y + ground;
       if (isGangPosition(target[0], target[2])) yaw.current = gangFacingAt(target[0], target[2]);
       const before = rb.translation();
       const offset = scratch.current.move.set(safe.x - before.x, y - before.y, safe.z - before.z);
@@ -1925,7 +1976,7 @@ export function Player() {
         // In the room, right-drag tilts the camera instead of walking into furniture.
         roomOrbit.current.pitch = THREE.MathUtils.clamp(
           roomOrbit.current.pitch + look.y * LOOK_PITCH_SENS - mouse.throttle * delta,
-          ROOM_PITCH_MIN,
+          PITCH_MIN,
           ROOM_PITCH_MAX,
         );
       } else {
@@ -2102,9 +2153,9 @@ export function Player() {
     if (!sitting && lastSeat.current && !recovering) {
       cancelSocialPoseOnMove();
       const bench = lastSeat.current;
-      if (bench.id.startsWith("concert-seat-")) {
-        yaw.current = concertView.current.yaw;
-        pitch.current = concertView.current.pitch;
+      if (bench.id.startsWith("concert-seat-") || bench.id.startsWith("cinema-")) {
+        yaw.current = beforeSeatView.current.yaw;
+        pitch.current = beforeSeatView.current.pitch;
       }
       const [x, y, z] = bench.standPosition ?? [
         bench.position[0] + Math.sin(bench.yaw) * (bench.standDistance ?? 1.05),
@@ -2128,11 +2179,14 @@ export function Player() {
       pitch.current = sofa ? 0.33 : 0.22;
     }
     const concertSeat = sittingBench?.id.startsWith("concert-seat-");
-    if (concertSeat && sittingBench && lastSeat.current !== sittingBench) {
-      // Look over the audience towards the stage on arrival. Orbit stays free.
-      concertView.current = { yaw: yaw.current, pitch: pitch.current };
-      yaw.current = sittingBench.yaw + Math.PI;
-      pitch.current = CAM_PITCH;
+    const cinemaSeat = sittingBench?.id.startsWith("cinema-");
+    if (!cinemaSeat) cinemaEye.current = null;
+    if ((concertSeat || cinemaSeat) && sittingBench && lastSeat.current !== sittingBench) {
+      // Aim once on arrival. Keep normal look input until the player stands up.
+      beforeSeatView.current = { yaw: yaw.current, pitch: pitch.current };
+      cinemaEye.current = cinemaSeat ? cinemaSeatView(sittingBench) : null;
+      yaw.current = cinemaEye.current?.yaw ?? sittingBench.yaw + Math.PI;
+      pitch.current = cinemaEye.current?.pitch ?? CAM_PITCH;
     }
     const tvView =
       inHome && sittingBench?.benchId === HOME_SOFA.benchId
@@ -2317,6 +2371,7 @@ export function Player() {
       warungEntryWalkSpeed(wp, rawDelta, move, onFoot) ||
       clubDoorWalkSpeed(wp, rawDelta, move, onFoot) ||
       showroomWalkSpeed(wp, rawDelta, move, onFoot) ||
+      buildingWalkSpeed(wp, rawDelta, move, onFoot) ||
       vehicleBoardingWalkSpeed(wp, delta, move, onFoot, locked || manualBoardingInput) ||
       (onFoot
         ? showroomEntryCamera.walkSpeed(wp, rawDelta, move) ||
@@ -2355,6 +2410,7 @@ export function Player() {
           !!concertSeat ||
           !!camp ||
           sittingBench.id.startsWith("seribu-") ||
+          sittingBench.id.startsWith("foyer-") ||
           sittingBench.id.startsWith("cinema-") ||
           sittingBench.id.startsWith("mall-seat-"),
       );
@@ -2696,7 +2752,8 @@ export function Player() {
       !locked &&
       nearHomeSpot([p.x, p.y, p.z], room.door, ENTRY_RING_RADIUS) &&
       !nearHomeSpot(game.playerPos, room.door, ENTRY_RING_RADIUS);
-    if (touchedHomeExit || inside !== game.inside || syncTimer.current > 0.15) {
+    const touchedDoor = onFoot && !locked && touchedBuildingRing(p, game.playerPos);
+    if (touchedHomeExit || touchedDoor || inside !== game.inside || syncTimer.current > 0.15) {
       syncTimer.current = 0;
       useGame
         .getState()
@@ -2879,8 +2936,6 @@ export function Player() {
       : THREE.MathUtils.damp(focusLift.current, targetLift, 5, delta);
     const focusY = shown.y + focusLift.current;
     const focus = v.focus.set(shown.x, focusY, shown.z);
-    // Below the horizon, tilt the lens instead of pushing the camera through the ground.
-    if (indoor && !inClub) pitch.current = Math.max(0.12, pitch.current);
     // Raise the camera on the uphill side of each flight, keeping it low under the landing.
     const divider = Math.abs(p.x) - 13.22;
     const uphill = divider < 0 ? forward.z : -forward.z;
@@ -2944,7 +2999,7 @@ export function Player() {
       for (const turn of byPier ? [0] : [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
         const candidate = v.safeDir.set(
           Math.sin(yaw.current + turn) * reach,
-          byPier ? 3.9 : inClub ? 1.6 : Math.max(0.5, cameraCeiling - 0.2 - focusY),
+          byPier ? 3.9 : THREE.MathUtils.clamp(cameraCeiling - 0.2 - focusY, 0.5, 1.6),
           Math.cos(yaw.current + turn) * reach,
         );
         const length = candidate.length();
@@ -3036,8 +3091,11 @@ export function Player() {
     if (faceStorefront) lookAt.current.copy(focus);
     else lookAt.current.lerp(focus, lookFollow);
     camera.position.copy(camPos.current);
-    camera.lookAt(lookAt.current);
-    if (viewPitch < 0) camera.rotateX(-viewPitch);
+    if (indoor) aimIndoorCamera(camera, lookAt.current, pitch.current);
+    else {
+      camera.lookAt(lookAt.current);
+      if (viewPitch < 0) camera.rotateX(-viewPitch);
+    }
     if (visual.current)
       visual.current.visible = camera.position.distanceTo(v.focus.set(p.x, p.y + 0.6, p.z)) > 0.85;
     if (hitAge < 0.23) {
@@ -3054,10 +3112,14 @@ export function Player() {
       camera.position.set(-5590, 1263, -9620);
       camera.lookAt(-5540, 884, -5670);
     }
-    if (hall === CINEMA && sittingBench?.id.startsWith("cinema-") && !photoActive) {
-      const [x, , z] = sittingBench.position;
-      camera.position.set(x, 2, z - 0.55);
-      camera.lookAt(CINEMA.block.x, SCREEN.y, CINEMA.block.z + SCREEN.z);
+    if (hall === CINEMA && cinemaEye.current && !photoActive) {
+      const { x, y, z } = cinemaEye.current;
+      camera.position.set(x, y, z);
+      camera.rotation.set(-pitch.current, yaw.current, 0, "YXZ");
+    }
+    if (preview !== null) {
+      if (visual.current) visual.current.visible = false;
+      applyCinemaIntro(camera, preview);
     }
     const departure = useDelivery.getState().courierView;
     if (departure) {
@@ -3205,7 +3267,8 @@ export function Player() {
         >
           <planeGeometry args={[2, 2]} />
         </mesh>
-        {!angling &&
+        {!touringCinema &&
+          !angling &&
           !watchingConcert &&
           !bowling &&
           !sailing &&
@@ -3215,7 +3278,7 @@ export function Player() {
           !atVehicleSide &&
           !inMatch &&
           miniResult === undefined && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
-        {!sailing && !onHorse && !inTransit && (
+        {!touringCinema && !sailing && !onHorse && !inTransit && (
           <PlayerChatBubble local senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
         )}
         <group ref={visual} position={[0, -0.83, 0]}>

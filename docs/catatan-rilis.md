@@ -2,6 +2,27 @@
 
 ## 29 Desember 2026
 
+### Kamera di dalam bangunan
+
+- Game-Fix: Kamu bisa mengarahkan kamera ke atas, ke bawah, dan ke sekeliling saat menjelajahi showroom, bioskop, Toko Cung, rumah, warung, garasi, dan bangunan lainnya.
+
+Usap layar atau seret mouse ke atas untuk melihat langit-langit. Saat duduk di bioskop, kamera menghadap layar dulu, lalu kamu bisa menoleh ke segala arah.
+
+### Bioskop Cung di Cawang
+
+- Game-New: Bioskop Cung punya fasad layar lebar, lobi tiket dan camilan, serta dua studio dengan kursi merah.
+- Game-Fix: Saat masuk bioskop, kamera memperlihatkan lobi tiket dan camilan lalu menyusuri deretan kursi merah menuju layar Studio 01.
+- Game-Fix: Kamera saat duduk kini mengarah ke layar di studio yang kamu masuki.
+
+Injak lingkaran kuning di bawah papan Cinema. Ketuk layar untuk melewati pembuka, lalu ikuti panah merah di lantai menuju Studio 01 atau 02. Duduk di kursi merah untuk menonton Oyen dan Layang-Layang gratis.
+
+Sapa petugas loket untuk menanyakan film atau duduk bersama teman di meja lobi.
+
+### Pintu gedung hiburan
+
+- Game-New: Bioskop Cung, Cung Arcade, dan Cung Bowling kini punya pintu putih seperti showroom. Jalan ke lingkaran kuning untuk masuk atau keluar.
+- Game-Fix: Ruangan baru dimuat saat kamu masuk agar perjalanan di kota lebih ringan.
+
 ### Serangan Genderuwo dan Buto Ijo
 
 - Game-New: Cakar Genderuwo meninggalkan tiga guratan membara di lantai dengan suara gesekan tajam.

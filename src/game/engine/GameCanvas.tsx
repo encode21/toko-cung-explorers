@@ -2,6 +2,7 @@
 import { TollGate } from "../bromo/TollGate";
 import { loadBromo } from "../bromo/model";
 import { ALL_SITES } from "@/game/venues/layout";
+import { HALLS } from "@/game/entertainment/layout";
 import { ServiceBays } from "@/game/vehicles/ServiceBays";
 import { VenueFronts } from "@/game/venues/VenueFronts";
 import { GangGate, GangScene } from "@/game/gang/GangScene";
@@ -102,6 +103,7 @@ const DungeonDebug =
 const MountainScene = lazy(() =>
   import("@/game/mountain/MountainScene").then((m) => ({ default: m.MountainScene })),
 );
+const HallInterior = lazy(() => import("../entertainment/HallInterior"));
 const ShowroomInterior = lazy(() =>
   import("@/game/showroom/ShowroomInterior").then((m) => ({ default: m.ShowroomInterior })),
 );
@@ -240,8 +242,13 @@ export function GameCanvas() {
   const usaha = place?.art === "usaha";
   const city = place?.art === "kota";
   const vehicles = city || gang || airport || bromo || mandalika;
-  const site =
+  // Select the room from the mounted key, not the next teleport while the city is still drawing.
+  const entertainment =
     place?.art === "venue"
+      ? HALLS.find(({ kind }) => place.key.endsWith("/hall/" + kind))
+      : undefined;
+  const site =
+    place?.art === "venue" && !entertainment
       ? ALL_SITES.find((s) => s.key === place.key.split("/").pop())
       : undefined;
   const museum = useGame((s) => inMonasMuseum(s.playerPos));
@@ -274,7 +281,11 @@ export function GameCanvas() {
         {outdoors && <SkyEnvironment />}
         <Suspense fallback={null}>
           {place && !loadingHome ? (
-            <LocationBoundary key={place.key} sceneKey={place.key} waitForAssets={home || gang}>
+            <LocationBoundary
+              key={place.key}
+              sceneKey={place.key}
+              waitForAssets={home || gang || !!entertainment}
+            >
               <Suspense fallback={null}>
                 <Physics
                   debug={editor.canEdit && editor.mode !== "PLAYER" && !!editor.show["colliders"]}
@@ -299,6 +310,8 @@ export function GameCanvas() {
                       </>
                     ) : seribu ? (
                       <SeribuScene />
+                    ) : entertainment ? (
+                      <HallInterior hall={entertainment} />
                     ) : site ? (
                       <VenueScene site={site} />
                     ) : dungeon ? (
@@ -370,23 +383,29 @@ export function GameCanvas() {
                     )}
                     {city && runtime && <VenueFronts />}
                     {city && runtime && <ServiceBays />}
-                    {runtime && !site && !bromo && !seribu && !mandalika && !airport && (
-                      <StoreInteriorVisibility outside name="EntryMarkers">
-                        <WorldEntryMarkers
-                          area={
-                            dungeon || home || warung || usaha || showroom
-                              ? "none"
-                              : club
-                                ? "club"
-                                : gang
-                                  ? "gang"
-                                  : mountain
-                                    ? "mountain"
-                                    : "city"
-                          }
-                        />
-                      </StoreInteriorVisibility>
-                    )}
+                    {runtime &&
+                      !site &&
+                      !entertainment &&
+                      !bromo &&
+                      !seribu &&
+                      !mandalika &&
+                      !airport && (
+                        <StoreInteriorVisibility outside name="EntryMarkers">
+                          <WorldEntryMarkers
+                            area={
+                              dungeon || home || warung || usaha || showroom
+                                ? "none"
+                                : club
+                                  ? "club"
+                                  : gang
+                                    ? "gang"
+                                    : mountain
+                                      ? "mountain"
+                                      : "city"
+                            }
+                          />
+                        </StoreInteriorVisibility>
+                      )}
                     {(city || gang) && (
                       <StoreInteriorVisibility outside name="TownEventMarkers">
                         <TownEventMarkers />

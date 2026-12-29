@@ -8,14 +8,28 @@ import {
   CABINETS,
   LANES,
   hallAt,
+  hallSidewalkAt,
 } from "../src/game/entertainment/layout.ts";
-import { FLOORS } from "../src/game/entertainment/interiors.ts";
+import { playFloor } from "../src/game/entertainment/interiors.ts";
+import { cinemaFloor } from "../src/game/entertainment/cinema-interior.ts";
+import { playFront } from "../src/game/entertainment/fronts.ts";
 import { PINS, rack, roll, scoreRoll, useBowling } from "../src/game/entertainment/bowling.ts";
-import { JAKARTA_SIDEWALKS } from "../src/game/world/jakarta.ts";
+import { JAKARTA_SIDEWALKS, SIDEWALK_Y } from "../src/game/world/jakarta.ts";
 import { contains } from "../src/game/world/outdoor-layout.ts";
 import { BENCH_SEATS } from "../src/game/world/street-props.ts";
 
-test("three different Jakarta blocks open onto sidewalks with a continuous path inside", () => {
+const FLOORS = [playFloor(ARCADE), playFloor(BOWLING), { hall: CINEMA, ...cinemaFloor() }];
+
+test("outdoor signs and entry lighting only require the street facade", () => {
+  for (const hall of [ARCADE, BOWLING]) {
+    const { trim, lights } = playFront(hall);
+    for (const item of [...trim, ...lights])
+      assert.ok([...item.p, ...item.s].every(Number.isFinite));
+    assert.ok(lights.length > 0);
+  }
+});
+
+test("each hall has separate entry and exit rings with safe landings beyond their rearm radius", () => {
   assert.equal(new Set(FLOORS.map((f) => f.hall.block.id)).size, 3);
   for (const { hall, solid } of FLOORS) {
     const [x, , z] = hall.position;
@@ -24,6 +38,20 @@ test("three different Jakarta blocks open onto sidewalks with a continuous path 
       hall.label,
     );
     assert.equal(hallAt(x, 0.83, z), undefined);
+    assert.equal(hallAt(...hall.entryMarker), undefined);
+    assert.equal(hallAt(...hall.cityReturn), undefined);
+    assert.equal(hallSidewalkAt(...hall.cityReturn), hall);
+    assert.equal(hallSidewalkAt(...hall.roomSpawn), undefined);
+    assert.equal(hall.cityReturn[1], SIDEWALK_Y + 0.83);
+    assert.equal(hallAt(...hall.exitMarker), hall);
+    // Both walks must advance toward the door without crossing into the other scene.
+    assert.equal(hallAt(...hall.entryWalkTo), undefined);
+    assert.equal(hallAt(...hall.exitWalkTo), hall);
+    assert.ok((hall.entryMarker[2] - hall.entryWalkTo[2]) * hall.facing > 0.18);
+    assert.ok((hall.exitWalkTo[2] - hall.exitMarker[2]) * hall.facing > 0.18);
+    assert.equal(hallAt(...hall.roomSpawn), hall);
+    assert.ok((hall.cityReturn[2] - hall.entryMarker[2]) * hall.facing > 1.8);
+    assert.ok((hall.exitMarker[2] - hall.roomSpawn[2]) * hall.facing > 1.8);
     const b = hall.block;
     assert.ok(b.front === "north" || b.front === "south");
     assert.ok(!b.residential && (b.kind === "mall" || (b.kind === "office" && b.h < 43)));

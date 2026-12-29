@@ -13,6 +13,10 @@ Contoh penerapan ada di [Kepulauan Seribu](kepulauan-seribu.md).
 5. Pilih posisi aman terdekat saat titik terakhir berada di kendaraan, kursi, air, atau benda yang dapat berpindah. Hindari mengambil alih kursi atau memulihkan sewa yang sudah berakhir. Alihkan koordinat rusak ke titik cadangan lokasi.
 6. Tambahkan catatan lokasi, tes, dan [catatan rilis](catatan-rilis.md). Jalankan perubahan server dan game bersama saat rilis. Pastikan pemain versi lama tetap mendapat titik masuk yang aman.
 
+## Bioskop Cung, Cung Arcade, dan Cung Bowling
+
+Ketiganya memakai koordinat Jakarta yang sudah tersimpan di lokasi server `city`. Saat masuk atau melanjutkan permainan, [pemilih lokasi](../src/game/engine/use-scene-travel.ts) memeriksa posisi tujuan lewat [hallAt](../src/game/entertainment/layout.ts). Di luar gedung cukup muat fasad dan penghalang gedung. Di dalam, muat hanya ruangan tujuan selama layar perpindahan tampil. Jika posisi lama terhalang perabot, gunakan `roomSpawn`. Saat keluar atau jika pemuatan gagal, gunakan `cityReturn` di trotoar. Jaga kedua titik di luar jangkauan lingkaran agar pemain tidak langsung berpindah kembali.
+
 ## Perilaku saat masuk kembali
 
 Server memakai posisi terakhir yang berhasil disimpan. Menutup aplikasi sebelum sinkronisasi berikutnya bisa membuat posisi bergeser beberapa langkah. Saat ini `world.resume_home_after_minutes` di `config/world.php` bernilai 240. Setelah melewati batas itu, pemain kembali ke rumah sesuai aturan server. Kunjungan khusus mengikuti aturan masing-masing.

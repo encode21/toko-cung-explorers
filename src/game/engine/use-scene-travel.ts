@@ -6,6 +6,7 @@ import { inBromo } from "../bromo/model";
 import { tollTunnel } from "../bromo/toll";
 import { ownVehicle } from "../vehicles/runtime";
 import { siteAt } from "@/game/venues/layout";
+import { hallAt } from "@/game/entertainment/layout";
 import { visitArena, recoverVisit, useVisit } from "@/game/venues/store";
 import { useLayoutEffect } from "react";
 import { useChannels } from "@/net/channel-store";
@@ -57,6 +58,8 @@ function currentPlace(): TravelPlace {
   if (gang !== null) return place("gang:" + gang, "gang", "Menuju Gang Kampung");
   const game = useGame.getState(),
     pos = game.pendingTeleport ?? game.playerPos;
+  const hall = hallAt(...pos);
+  if (hall) return place("hall/" + hall.kind, "venue", "Masuk " + hall.label);
   const site = siteAt(pos[0], pos[2]);
   if (site && (site.sport === "explore" || useVisit.getState().visit?.venue === site.key))
     return place("venue/" + site.key, "venue", site.label);
@@ -96,8 +99,10 @@ function recoverLocation() {
   if (place.art === "venue") {
     const g = useGame.getState(),
       p = g.pendingTeleport ?? g.playerPos;
+    const hall = hallAt(...p);
     const site = siteAt(p[0], p[2]);
-    if (site?.sport === "explore") g.requestTeleport(site.returnPoint);
+    if (hall) g.requestTeleport(hall.cityReturn);
+    else if (site?.sport === "explore") g.requestTeleport(site.returnPoint);
     else recoverVisit();
   } else if (place.art === "warung") exitWarung();
   else if (place.art === "usaha") exitUsaha();
@@ -199,6 +204,7 @@ export function useSceneTravel() {
           inMandalika(next[0], next[2]) !== inMandalika(before[0], before[2]) ||
           inBromo(next[0], next[2]) !== inBromo(before[0], before[2]) ||
           inAirport(next[0], next[2]) !== inAirport(before[0], before[2]) ||
+          hallAt(...next) !== hallAt(...before) ||
           siteAt(next[0], next[2]) !== siteAt(before[0], before[2]) ||
           isMountainPosition(next[0], next[2]) !== isMountainPosition(before[0], before[2]) ||
           isShowroomRoom(next[0], next[2]) !== isShowroomRoom(before[0], before[2]) ||
