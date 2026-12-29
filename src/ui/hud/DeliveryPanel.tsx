@@ -258,7 +258,8 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
             <div>
               <strong>{admin.name} · Admin pesanan</strong>
               <p>
-                {offer.boxes} dus buat {offer.npcName}. Boleh berangkat?
+                {offer.boxes} dus buat {offer.npcName} sudah siap.
+                {request.courier && ` Boleh ${request.courier.name} berangkat?`}
               </p>
             </div>
           </div>
@@ -267,17 +268,14 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
           </div>
           <OrderItems items={offer.items} />
           <div className="delivery-muted">
-            {admin.status !== "IDLE"
-              ? "Admin sedang berhalangan."
-              : adminRide
-                ? `${adminRide.label} · Komisi ${rupiah(request.commission)}${request.rent ? " · Sewa " + rupiah(request.rent) : ""}`
-                : "Menunggu motor atau Viar yang muat."}
+            {request.waiting ??
+              `${request.courier!.name} · ${adminRide!.label} · Komisi ${rupiah(request.commission)}${request.rent ? " · Sewa " + rupiah(request.rent) : ""}`}
           </div>
           <div className="delivery-actions">
             <button
               type="button"
               className="delivery-btn delivery-btn--primary"
-              disabled={busy || admin.status !== "IDLE" || !adminRide}
+              disabled={busy || !!request.waiting}
               onClick={() => void handleDispatch([offer.id], adminRide, admin)}
             >
               Izinkan berangkat
@@ -589,8 +587,8 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
             <div>
               <strong>Admin pesanan</strong>
               <p>
-                Naikkan warung ke Lv. 4 (Agen) untuk merekrutku. Aku siapkan paket dan tunggu izinmu
-                sebelum berangkat.
+                Naikkan warung ke Lv. 4 (Agen) untuk merekrutku. Aku siapkan paket dan pilih
+                kurirnya, kamu yang memberi izin.
               </p>
             </div>
           </div>
@@ -632,12 +630,11 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
                 <AdminPortrait />
                 <div>
                   <strong>Admin pesanan</strong>
-                  <p>Aku siapkan paket dan tunggu izinmu sebelum berangkat.</p>
+                  <p>Aku siapkan paket dan pilih kurirnya, kamu yang memberi izin.</p>
                 </div>
               </div>
               <div className="delivery-muted">
-                1 slot · {rupiah(terms.dailySalary)}/hari · {terms.commissionPercent}% ongkir saat
-                mengantar
+                1 slot · {rupiah(terms.dailySalary)}/hari · Tidak ikut mengantar
               </div>
               <button
                 type="button"
@@ -688,7 +685,8 @@ export function DeliveryPanel({ openCouriers = false }: { openCouriers?: boolean
                       : "Kurir"}{" "}
                   · {rupiah(c.dailySalary)}/hari
                   <br />
-                  Komisi {c.commissionPercent}% · Mood {c.mood}%
+                  {c.role === "admin" ? "Mengatur kurir" : `Komisi ${c.commissionPercent}%`} · Mood{" "}
+                  {c.mood}%
                 </div>
                 {c.status !== "DELIVERING" && (
                   <button

@@ -15,7 +15,7 @@ import {
 } from "./store";
 import { HANDOVER_RADIUS } from "./dropoff";
 import { adminDelivery } from "./model";
-import { packingSpot } from "./courier";
+import { adminSpot } from "./courier";
 
 export function deliveryAdminActions(): ContextAction[] {
   const delivery = getDeliverySnapshot();
@@ -25,7 +25,7 @@ export function deliveryAdminActions(): ContextAction[] {
   if (!dock || !delivery?.unlocked) return [];
   const { admin, offer } = adminDelivery(delivery);
   if (!admin || !offer) return [];
-  const { x, z } = packingSpot(dock);
+  const { x, z } = adminSpot(dock);
   const [px, py, pz] = useGame.getState().playerPos;
   const distance = Math.hypot(px - x, pz - z);
   if (distance > HANDOVER_RADIUS || Math.abs(py - 0.83) > 1.8) return [];

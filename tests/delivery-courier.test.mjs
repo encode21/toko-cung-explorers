@@ -107,7 +107,8 @@ test("the owner is alerted once per troubled trip and per sickness", () => {
 });
 
 test("the admin's request carries the same ride and cost as the delivery panel", () => {
-  const nisa = { ...admin, status: "IDLE", commissionPercent: 15 };
+  const nisa = { ...admin, status: "IDLE", commissionPercent: 50 };
+  const budi = { id: 9, role: "kurir", name: "Mas Budi", status: "IDLE", commissionPercent: 15 };
   const van = { id: 1, status: "IDLE", type: "viar", capacity: 6, setoranPercent: 10 };
   const delivery = {
     vehicles: [
@@ -116,13 +117,16 @@ test("the admin's request carries the same ride and cost as the delivery panel",
       { ...van, id: 4, capacity: 1, setoranPercent: 0 },
       van,
     ],
-    couriers: [nisa],
+    couriers: [nisa, budi],
+    adminCourierId: 9,
     orders: [{ ...offer, npcName: "Teh Euis", ongkir: 9999 }],
   };
   const [alert, ...rest] = courierAlerts(delivery);
   assert.equal(rest.length, 0);
-  assert.equal(alert.title, "Nisa minta izin berangkat");
+  assert.equal(alert.title, "Nisa minta izin");
   assert.deepEqual(alert.trip, adminTrip(delivery));
+  assert.match(alert.text, /Boleh Mas Budi berangkat/);
+  assert.equal(alert.trip.courier, budi);
   assert.equal(alert.trip.ride, van);
   assert.equal(alert.trip.commission, 1499);
   assert.equal(alert.trip.rent, 999);
@@ -130,6 +134,12 @@ test("the admin's request carries the same ride and cost as the delivery panel",
   const [waiting] = courierAlerts({ ...delivery, vehicles: [] });
   assert.equal(waiting.trip, undefined);
   assert.match(waiting.hint, /Menunggu motor/);
+  assert.notEqual(waiting.key, alert.key);
+  const [alone] = courierAlerts({ ...delivery, couriers: [nisa], adminCourierId: null });
+  assert.match(alone.hint, /Rekrut kurir/);
+  assert.equal(alone.tab, "kurir");
+  const out = { ...delivery, couriers: [nisa, { ...budi, status: "DELIVERING" }] };
+  assert.deepEqual(courierAlerts({ ...out, adminCourierId: null }), []);
   const sick = courierAlerts({ ...delivery, couriers: [{ ...nisa, status: "SICK" }] });
   assert.deepEqual(
     sick.map((a) => a.tab),

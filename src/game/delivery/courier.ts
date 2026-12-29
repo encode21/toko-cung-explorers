@@ -40,6 +40,12 @@ export function packingSpot(dock: DeliveryDock) {
   };
 }
 
+/** The admin stands just behind the parcel, so the courier can pick it up in front of them. */
+export function adminSpot(dock: DeliveryDock) {
+  const { x, z } = packingSpot(dock);
+  return { x: x - 0.8 * Math.sin(dock.yaw), z: z - 0.8 * Math.cos(dock.yaw) };
+}
+
 export function courierKind(vehicle: DeliveryVehicle) {
   if (vehicle.type === "motor") return "motorcycle";
   if (vehicle.type === "truk") return "truck";
@@ -73,15 +79,20 @@ type CourierAlert = {
 /** What the owner should know without opening Warungku: a waiting admin, road trouble, sickness. */
 export function courierAlerts(delivery: DeliverySnapshot): CourierAlert[] {
   const trip = adminTrip(delivery);
+  // A courier on the road frees up on their own, so only report a wait the owner must solve.
+  const stuck = trip?.waiting && !delivery.couriers.some((c) => c.status !== "IDLE");
   const waiting: CourierAlert[] =
-    trip?.admin.status === "IDLE"
+    trip && (!trip.waiting || stuck)
       ? [
           {
-            key: `offer-${trip.offer.id}`,
-            title: `${trip.admin.name} minta izin berangkat`,
-            text: `${trip.offer.boxes} dus untuk ${trip.offer.npcName} sudah siap.`,
-            tab: "antar",
-            ...(trip.ride ? { trip } : { hint: "Menunggu motor atau Viar yang muat." }),
+            // A dismissed wait must not hide the request that follows it.
+            key: `offer-${trip.offer.id}${stuck ? "-wait" : ""}`,
+            title: stuck ? `Paket ${trip.offer.npcName} menunggu` : `${trip.admin.name} minta izin`,
+            text: stuck
+              ? `${trip.offer.boxes} dus sudah disiapkan ${trip.admin.name}.`
+              : `${trip.offer.boxes} dus untuk ${trip.offer.npcName} sudah siap. Boleh ${trip.courier!.name} berangkat?`,
+            tab: trip.courier ? "antar" : "kurir",
+            ...(trip.waiting ? { hint: trip.waiting } : { trip }),
           },
         ]
       : [];

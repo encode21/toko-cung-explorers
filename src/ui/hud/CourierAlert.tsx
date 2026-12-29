@@ -67,6 +67,10 @@ export function CourierAlert({ visible }: { visible: boolean }) {
       {trip?.ride && (
         <dl className="daily-recap-ledger">
           <div>
+            <dt>Kurir</dt>
+            <dd>{trip.courier?.name}</dd>
+          </div>
+          <div>
             <dt>Kendaraan</dt>
             <dd>{trip.ride.label}</dd>
           </div>

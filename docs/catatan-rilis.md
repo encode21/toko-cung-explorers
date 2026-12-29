@@ -31,6 +31,13 @@ Hanya **Hindar** yang membatalkan jurus. Lihat kegunaan tiap jurus di **Peran** 
 
 Posisi terakhirmu di Bromo juga tersimpan, jadi kamu bisa memilih **Lanjut ke Bromo** saat kembali.
 
+### Admin mengatur kurir
+
+- Game-New: Admin pesanan kini memilih kurir yang berangkat, dan kamu yang memberi izin.
+- Game-Fix: Admin tidak lagi ikut mengantar paket. Ia tetap di warung dan bisa menyiapkan pesanan berikutnya.
+
+Popup izin menampilkan nama kurir, kendaraan, dan biayanya. Jika kamu mengizinkan dari depan warung, kurir itu terlihat memuat dus lalu berangkat. Admin membutuhkan minimal satu kurir; tanpa kurir, rekrut dulu atau antar sendiri.
+
 ### Antar paket sendiri
 
 - Game-Fix: Serahkan paket tidak lagi ditolak setelah mengebut dengan mobil, padahal kamu sudah di depan pintu.
@@ -51,7 +58,7 @@ Penumpang hanya bicara saat naik atau mengomentari caramu menyetir. Tulisannya h
 - Game-New: Popup kini muncul saat admin menunggu izinmu untuk mengantar pesanan.
 - Game-Fix: Popup kabar kurir kini memakai tampilan kartu yang sama dengan Rekap harian.
 
-Popup menampilkan kendaraan, ongkir, dan biayanya. Ketuk **Izinkan berangkat** untuk langsung mengirim admin, atau **Nanti** untuk memutuskan lewat **Warungku → Pesan antar**.
+Popup menampilkan kendaraan, ongkir, dan biayanya. Ketuk **Izinkan berangkat** untuk langsung mengirim kurir, atau **Nanti** untuk memutuskan lewat **Warungku → Pesan antar**.
 
 ## 29 Desember 2026
 

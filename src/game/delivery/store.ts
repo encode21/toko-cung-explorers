@@ -154,7 +154,8 @@ export async function deliveryCommand(
       const now = Date.now();
       for (const order of snap.orders) {
         if (order.status !== "IN_TRANSIT" || order.assignedSelf) continue;
-        const at = order.courierId === payload["courierId"] ? now : previous[order.id];
+        // Match the parcels, not the courier: the admin asks, but someone else drives.
+        const at = (payload["orderIds"] as number[]).includes(order.id) ? now : previous[order.id];
         if (at) departures[order.id] = at;
       }
       const [x, , z] = useGame.getState().playerPos;

@@ -29,8 +29,8 @@ import {
   cityDock,
   courierKind,
   courierTrip,
+  adminSpot,
   courierTrips,
-  packingSpot,
   type DeliveryDock,
 } from "./courier";
 
@@ -335,27 +335,30 @@ function PackingAdmin({
 }: {
   frame: DeliveryDock;
   name: string;
-  orderId: number;
+  /** Unset while the admin waits for the courier they just sent. */
+  orderId: number | undefined;
 }) {
   const speed = useRef(0);
   const animation = useRef<AvatarAnimation>("Wave");
-  const { x, z } = packingSpot(frame);
+  const { x, z } = adminSpot(frame);
   const nearby = useGame((s) => Math.hypot(s.playerPos[0] - x, s.playerPos[2] - z) < 22);
   return nearby ? (
     <group
       position={[x, 0, z]}
       rotation-y={frame.yaw}
-      {...parcelAction(`delivery-admin:${orderId}`)}
+      {...(orderId && parcelAction(`delivery-admin:${orderId}`))}
     >
       <LodAvatar avatarId="npc-delivery-admin" speed={speed} animation={animation} groundToWorld />
-      <NpcLabel text={name + " · Minta izin antar"} />
+      <NpcLabel text={orderId ? name + " · Minta izin antar" : name} />
       <mesh position-y={2.08}>
         <boxGeometry args={[1.12, 0.36, 0.18]} />
         <meshBasicMaterial visible={false} />
       </mesh>
-      <group position={[0, 0, 0.55]}>
-        <StyledBatch items={boxStack(1)} />
-      </group>
+      {orderId && (
+        <group position={[0, 0, 0.55]}>
+          <StyledBatch items={boxStack(1)} />
+        </group>
+      )}
     </group>
   ) : null;
 }
@@ -420,7 +423,9 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   if (!piles.length && !trips.length && !offer) return null;
   return (
     <group>
-      {admin && offer && <PackingAdmin frame={frame} name={admin.name} orderId={offer.id} />}
+      {admin && (offer || trips.some((t) => departures[t.order.id])) && (
+        <PackingAdmin frame={frame} name={admin.name} orderId={offer?.id} />
+      )}
       {piles.map(({ order, x, z }) => (
         <group key={`pile-${order.id}`} position={[x, 0, z]} rotation-y={frame.yaw}>
           <StyledBatch items={boxStack(order.boxes, -0.27, 0)} />

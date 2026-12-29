@@ -123,6 +123,8 @@ export interface DeliverySnapshot {
   couriers: DeliveryCourier[];
   /** Hari gaji server (Asia/Jakarta); kurir dengan lastPaidDay berbeda belum digaji. */
   payDay?: string;
+  /** The idle courier the admin sends next; the admin never drives. */
+  adminCourierId?: number | null;
   orders: DeliveryOrder[];
   chats: DeliveryChat[];
   rating: {
@@ -157,31 +159,45 @@ export function adminDelivery(delivery: DeliverySnapshot) {
   return { admin, offer };
 }
 
-/** The trip the admin asks to start: the cheapest idle ride that fits, and what it costs. */
+/** The trip the admin asks to start: the courier they picked, the cheapest idle ride that fits, and the cost. */
 export function adminTrip(delivery: DeliverySnapshot) {
   const { admin, offer } = adminDelivery(delivery);
   if (!admin || !offer) return undefined;
   const ride = delivery.vehicles
     .filter((v) => v.status === "IDLE" && v.type !== "truk" && v.capacity >= offer.boxes)
     .sort((a, b) => a.setoranPercent - b.setoranPercent || a.capacity - b.capacity)[0];
+  const courier = delivery.couriers.find((c) => c.id === delivery.adminCourierId);
   const share = (percent: number) => Math.floor((offer.ongkir * percent) / 100);
   return {
     admin,
     offer,
     ride,
-    commission: share(admin.commissionPercent),
+    courier,
+    commission: share(courier?.commissionPercent ?? 0),
     rent: share(ride?.setoranPercent ?? 0),
+    /** Why the parcel cannot leave yet, or null when it can. */
+    waiting:
+      admin.status !== "IDLE"
+        ? "Admin sedang berhalangan."
+        : !delivery.couriers.some((c) => c.role !== "admin")
+          ? "Belum ada kurir. Rekrut kurir dulu, atau antar sendiri."
+          : !courier
+            ? "Menunggu kurir yang siap."
+            : !ride
+              ? "Menunggu motor atau Viar yang muat."
+              : null,
   };
 }
 
 /** A pending admin request has one thread across the inbox and CungChat. */
 export function adminRequest(delivery: DeliverySnapshot | null | undefined) {
   const offer = delivery?.orders.find((o) => o.status === "PREPARED" && o.courierId);
+  const courier = delivery?.couriers.find((c) => c.id === delivery.adminCourierId);
   return offer
     ? {
         id: `admin-${offer.id}`,
         name: delivery?.couriers.find((c) => c.id === offer.courierId)?.name ?? "Admin pesanan",
-        preview: `${offer.boxes} dus untuk ${offer.npcName} sudah siap. Boleh aku berangkat?`,
+        preview: `${offer.boxes} dus untuk ${offer.npcName} sudah siap. ${courier ? `Boleh ${courier.name} berangkat?` : "Belum ada kurir yang siap."}`,
         at: offer.createdAt,
       }
     : null;
