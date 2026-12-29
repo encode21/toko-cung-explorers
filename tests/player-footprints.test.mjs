@@ -16,8 +16,8 @@ const { BEACH_DESTINATION, beachFloorY } = await import("../src/game/swimming/mo
 
 const up = { x: 0, y: 1, z: 0 };
 
-test("city lawns are snow, the beach is sand, raised decks and rooms keep no print", () => {
-  assert.equal(softGroundAt({ x: 30, y: 0, z: 12 })?.kind, "snow");
+test("bare city lawns, raised decks and rooms keep no print, but beach sand does", () => {
+  assert.equal(softGroundAt({ x: 30, y: 0, z: 12 }), null);
   const [x, , z] = BEACH_DESTINATION.position;
   assert.equal(softGroundAt({ x, y: beachFloorY(x, z), z })?.kind, "sand");
   assert.equal(softGroundAt({ x, y: beachFloorY(x, z) + 0.6, z }), null);
@@ -26,15 +26,16 @@ test("city lawns are snow, the beach is sand, raised decks and rooms keep no pri
 });
 
 test("steps alternate feet and reuse a fixed ring", () => {
+  const [x, , z] = BEACH_DESTINATION.position;
   for (let i = 0; i < FOOTPRINTS * 2 + 3; i++)
-    trackFootprints({ x: 30, y: 0, z: 12 + i * 0.01 }, 0, up, 0.6, false, i);
+    trackFootprints({ x, y: beachFloorY(x, z), z }, 0, up, 0.6, false, i);
   assert.equal(footprints.steps.length, FOOTPRINTS);
   const [a, b] = footprints.steps;
   assert.notEqual(a.left, b.left);
   assert.ok(Math.abs(a.x - b.x) > 0.15, "feet land on either side of the path");
 });
 
-test("kampung shoes and prints follow snowy paving, asphalt, curbs and house paths", async (t) => {
+test("kampung shoes follow bare paving, asphalt, curbs and house paths without snow prints", async (t) => {
   const { useGang } = await import("../src/game/gang/store.ts");
   const { avatarGroundOffset } = await import("../src/game/avatar/grounding.ts");
   const { ROAD_STYLE } = await import("../src/game/world/road-surfaces.ts");
@@ -46,18 +47,18 @@ test("kampung shoes and prints follow snowy paving, asphalt, curbs and house pat
       houses: Array.from({ length: 10 }, (_, i) => ({ number: i + 1 })),
     },
   });
-  for (const [dx, dz, y, snow] of [
-    [4.2, 24, ROAD_STYLE.sidewalkY, true],
-    [-7, 10, ROAD_STYLE.sidewalkY, true],
-    [7, 34, ROAD_STYLE.sidewalkY, true],
-    [7, 24, 0, true],
-    [-3.25, 24, ROAD_STYLE.curbY + ROAD_STYLE.curbHeight / 2, false],
-    [1, 24, ROAD_STYLE.asphaltY, false],
-    [6, 120, 0.012, false],
+  for (const [dx, dz, y] of [
+    [4.2, 24, ROAD_STYLE.sidewalkY],
+    [-7, 10, ROAD_STYLE.sidewalkY],
+    [7, 34, ROAD_STYLE.sidewalkY],
+    [7, 24, 0],
+    [-3.25, 24, ROAD_STYLE.curbY + ROAD_STYLE.curbHeight / 2],
+    [1, 24, ROAD_STYLE.asphaltY],
+    [6, 120, 0.012],
   ]) {
     const p = { x: 6000 + dx, y: 0, z: 3000 + dz };
     assert.equal(avatarGroundOffset(p), y);
-    assert.deepEqual(softGroundAt(p), snow ? { kind: "snow", y } : null);
+    assert.equal(softGroundAt(p), null);
     assert.equal(softGroundAt({ ...p, y: 1 }), null);
   }
 });

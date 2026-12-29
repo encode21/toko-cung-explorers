@@ -4,6 +4,7 @@ import { rack } from "@/game/entertainment/bowling";
 import { useJetSki, nearbyJetSki, boardJetSki, requestSkiExit } from "@/game/seribu/jet-ski-ride";
 import { christmasSeason } from "@/game/share/christmas-card";
 import { snowmanAt } from "@/game/world/snowmen";
+import { SNOW_ENABLED } from "@/game/world/snow";
 import { usePhoto } from "@/game/photo/photo-store";
 import { charterContextActions } from "@/game/airport/charter";
 import { campActions } from "@/game/bromo/camp-actions";
@@ -402,7 +403,7 @@ export function contextActions(): ContextAction[] {
       });
     return actions;
   }
-  if (christmasSeason() && !g.inside) {
+  if (SNOW_ENABLED && christmasSeason() && !g.inside) {
     const gang = useGang.getState();
     const snowman = snowmanAt(gang.inside === null ? null : gang.data?.layout.origin);
     if (near(snowman, 4.5))

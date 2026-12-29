@@ -1,6 +1,7 @@
 import { GANG_BRIDGE_LENGTH } from "../world/bridges.ts";
 import { contains, type Bounds } from "../world/outdoor-layout.ts";
 import { ROAD_STYLE } from "../world/road-surfaces.ts";
+import { SNOW_ENABLED } from "../world/snow.ts";
 import { LAND_START, LAWN_INSET, edgeDistance, gangBeachY } from "./beach.ts";
 import { GANG_SIDEWALK_EDGE, housePose, type GangData } from "./model.ts";
 import { isGangPosition, useGang } from "./store.ts";
@@ -36,7 +37,7 @@ export function gangPaving(data: GangData) {
   return cached.paving;
 }
 
-/** The physics slab stays flat. The snow-covered walks and clear asphalt sit above it. */
+/** The physics slab stays flat. The walks and asphalt sit above it. */
 export function gangGroundAt(x: number, z: number) {
   if (!isGangPosition(x, z)) return null;
   const data = useGang.getState().data!;
@@ -48,13 +49,13 @@ export function gangGroundAt(x: number, z: number) {
     return { kind: "hard", y: oy + ROAD_STYLE.curbY + ROAD_STYLE.curbHeight / 2 } as const;
   if (contains(road, local)) return { kind: "hard", y: oy + ROAD_STYLE.asphaltY } as const;
   if (walks.some((b) => contains(b, local)))
-    return { kind: "snow", y: oy + ROAD_STYLE.sidewalkY } as const;
+    return { kind: SNOW_ENABLED ? "snow" : "hard", y: oy + ROAD_STYLE.sidewalkY } as const;
   // The turning pad extends beyond the walks on either side of the last houses.
   if (across <= 7 && Math.abs(local.z - (end - 12)) <= 11)
     return { kind: "hard", y: oy + 0.012 } as const;
   const edge = edgeDistance(local.x, local.z, end);
   return {
-    kind: edge > -3 ? "sand" : "snow",
+    kind: edge > -3 ? "sand" : SNOW_ENABLED ? "snow" : "hard",
     y: oy + (edge > -LAWN_INSET ? gangBeachY(local.x, local.z, end) : 0),
   } as const;
 }

@@ -277,6 +277,7 @@ const mocks = {
   "@/game/pets/ride": { usePetRide: store({}) },
   "@/game/share/christmas-card": { christmasSeason: () => false },
   "@/game/world/snowmen": {},
+  "@/game/world/snow": { SNOW_ENABLED: false },
   "@/game/photo/photo-store": {},
   "@/game/gang/store": {},
   "@/game/pets/actions": { petContextActions: noActions },

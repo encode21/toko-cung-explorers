@@ -273,3 +273,38 @@ test("bus and approaching NPCs clear the turn in both arrival orders without ove
     assert.equal(vehicles.size, 0, `traffic must clear: ${JSON.stringify([...vehicles])}`);
   }
 });
+
+test("the westbound MPV beside Halte Toko Cung can clear the bus merge on green", () => {
+  for (const busId of ["transcung-2", BUS_TRAFFIC_ID]) {
+    const junction = createJunctionAdmission();
+    const bus = pose({ x: -13.46, z: 24.57, yaw: -Math.PI / 2 - 0.04 }, 0, 5.5);
+    const mpv = { ...pose({ x: -17.76, z: 21.6, yaw: -Math.PI / 2 }, 0, 2.851), halfWidth: 1.104 };
+    const vehicles = new Map([
+      [busId, bus],
+      ["mpv", mpv],
+    ]);
+    assert.equal(junction.clearance(busId, bus, vehicles), Infinity);
+    assert.equal(junction.clearance("mpv", mpv, vehicles), Infinity);
+    assert.ok(Number.isFinite(junction.clearance(busId, bus, vehicles)));
+    vehicles.set("mpv", { ...mpv, x: -31.6, z: 5, dx: 0, dz: -1 });
+    assert.equal(junction.clearance(busId, bus, vehicles), Infinity);
+  }
+});
+
+test("a bus waits in the bay before swinging into an MPV beside its rear wheels", () => {
+  const junction = createJunctionAdmission();
+  const bus = pose({ x: -11.89, z: 24.6, yaw: -Math.PI / 2 }, 2.52, 5.5);
+  const mpv = { ...pose({ x: -7.47, z: 21.6, yaw: -Math.PI / 2 }, 3.5, 2.851), halfWidth: 1.104 };
+  const vehicles = new Map([
+    ["transcung-2", bus],
+    ["mpv", mpv],
+  ]);
+  const arriving = { ...bus, x: -2 };
+  const queue = new Map([["mpv", { ...mpv, x: 1 }]]);
+  assert.equal(junction.clearance("transcung-2", arriving, queue), Infinity);
+  assert.ok(junction.clearance("transcung-2", bus, vehicles) < 1);
+  assert.equal(vehicleGapAhead(mpv, bus), Infinity);
+  assert.equal(junction.clearance("mpv", mpv, vehicles), Infinity);
+  vehicles.set("mpv", { ...mpv, x: -46 });
+  assert.equal(junction.clearance("transcung-2", bus, vehicles), Infinity);
+});

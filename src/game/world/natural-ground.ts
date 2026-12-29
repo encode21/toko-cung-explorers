@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { mountainTexture } from "../mountain/MountainTextures";
-import { snowShader } from "./snow";
+import { SNOW_ENABLED, snowShader } from "./snow";
 
 /** Opaque, world-sized meadow/soil detail shared by city lawns and pond edges. */
-export function naturalGroundMaterial(masked = false, snow = false) {
+export function naturalGroundMaterial(masked = false, allowSnow = false) {
+  const snow = SNOW_ENABLED && allowSnow;
   const material = new THREE.MeshStandardMaterial({ vertexColors: masked, roughness: 1 });
   const scan = mountainTexture("ground");
   material.name = "NaturalCityGround";

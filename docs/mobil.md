@@ -342,6 +342,8 @@ Saat aset atau kursi berubah, jalankan juga `node --import tsx scripts/check-veh
 
 ## Riwayat perubahan
 
+- **29 Desember 2026** — Di simpang barat Halte Toko Cung, bus menunggu mobil yang sejajar dengan roda belakangnya lewat sebelum berbelok. Mobil yang sudah di depan mendapat giliran lebih dulu. Di iPad, termasuk dengan trackpad, enam model NPC memakai berkas lalu lintas ringan sejak pemuatan lobi. Mobil pribadi, patroli dan batas laju tetap sama. Uji dengan `node --import tsx --test tests/bus-junction.test.mjs tests/vehicle-warmup-tablet.test.mjs`.
+
 - **29 Desember 2026** — Trail MX memakai dua titik kontak roda di batu, jejak depan 9 cm dan belakang 13 cm di pasir, serta kepulan debu dari roda belakang. Rilis aturan panggil dan akses medan di `WorldBromo.php` bersama klien. Uji dengan `tests/bromo.test.mjs`, `tests/bromo-rock-contact.test.mjs`, `tests/bromo-tire-tracks.test.mjs` dan `WorldMobilityTest`.
 
 - **29 Desember 2026** — [Gerak NPC Bromo](../src/game/bromo/toll-flow.ts) mengikuti waktu tiap frame dengan koreksi jam bertahap. Penerima menyelaraskan posisi di sepanjang rute dan menghentikan prediksi setelah 600 ms tanpa data baru. Antrean menyesuaikan laju dengan kendaraan di depan. [Uji gerak](../tests/bromo-traffic.test.mjs) lulus pada 30 dan 60 FPS dengan jeda 150 ms dan satu pembaruan hilang tiap detik.

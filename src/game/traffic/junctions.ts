@@ -1,8 +1,27 @@
 import { BUS_TRAFFIC_ID } from "../world/bus-collision.ts";
+import { HALTE_BUS } from "../world/halte-jpo.ts";
 import { INTERSECTIONS } from "../world/outdoor-layout.ts";
-import { relativeToVehicle, type VehiclePose } from "./traffic-math.ts";
+import { relativeToVehicle, vehicleHalfLength, type VehiclePose } from "./traffic-math.ts";
 
 const JUNCTION_RADIUS = 9;
+const isBus = (id: string) => id === BUS_TRAFFIC_ID || id.startsWith("transcung-");
+
+// Hold the bus straight in the bay while a car is passing its rear wheels.
+// Once the nose swings inward the car can no longer pass it in the inner lane.
+function passingBusRear(bus: VehiclePose, vehicles: ReadonlyMap<string, VehiclePose>) {
+  if (bus.dx > -0.9 || bus.x > HALTE_BUS.x || Math.abs(bus.z - HALTE_BUS.z) >= 0.1) return false;
+  for (const v of vehicles.values()) {
+    if (
+      v.dx < -0.9 &&
+      Math.abs((v.y ?? 0) - (bus.y ?? 0)) <= 2 &&
+      Math.abs(v.z - 21.6) < 0.6 &&
+      v.x >= bus.x &&
+      v.x - bus.x < vehicleHalfLength(bus) + vehicleHalfLength(v) + 1
+    )
+      return true;
+  }
+  return false;
+}
 
 /** Local host-only junction admission. Followers still consume the same traffic snapshots. */
 export function createJunctionAdmission() {
@@ -37,14 +56,9 @@ export function createJunctionAdmission() {
         const distance = Math.hypot(pose.x - j.point.x, pose.z - j.point.z);
         // A northbound bus must wait before the bend. Its nose otherwise traps the
         // southbound bus halfway through the turn from Halte Toko Cung.
+        const halteTurn = j.point.x === -30 && j.point.z === 20;
         const turnSpace =
-          j.point.x === -30 &&
-          j.point.z === 20 &&
-          pose.dz < -0.9 &&
-          pose.z > 32 &&
-          id.startsWith("transcung-")
-            ? 6
-            : 0;
+          halteTurn && pose.dz < -0.9 && pose.z > 32 && id.startsWith("transcung-") ? 6 : 0;
         const boundary = j.radius + (pose.halfLength ?? 2.05) + turnSpace;
         for (const key of j.waiting.keys()) {
           const v = key === id ? pose : vehicles.get(key);
@@ -63,9 +77,11 @@ export function createJunctionAdmission() {
           j.owner = "";
           j.ownerEntered = false;
         }
-        // Do not reserve or enter a junction whose exit is held by a red light.
-        const heldBySignal = distance >= boundary && signalGap < distance + boundary;
-        if (heldBySignal) {
+        // Do not reserve the junction while yielding in the bay or waiting on red.
+        const yieldLane = halteTurn && isBus(id) && passingBusRear(pose, vehicles);
+        if (yieldLane) clearance = 0;
+        const held = yieldLane || (distance >= boundary && signalGap < distance + boundary);
+        if (held) {
           j.waiting.delete(id);
           if (j.owner === id) {
             j.owner = "";
@@ -74,7 +90,7 @@ export function createJunctionAdmission() {
         }
         if (distance > boundary + pose.speed ** 2 / 3.2 + 3) continue;
         if (relativeToVehicle(j.point, pose).along < -3 && j.owner !== id) continue;
-        if (heldBySignal) {
+        if (held) {
           clearance = Math.min(clearance, Math.max(0, distance - boundary));
           continue;
         }
@@ -85,9 +101,12 @@ export function createJunctionAdmission() {
           // On green, let a waiting bus go before a stopped cross-traffic queue
           // starts moving. Never take priority over a vehicle already inside or ahead.
           const alignment = pose.dx * owner.dx + pose.dz * owner.dz;
+          // The bus leaves the outer bay at z=24.6 and merges with westbound cars at
+          // z=21.6 before turning. A car already ahead must clear the shared approach.
+          const merging = halteTurn && owner.dx < -0.9 && pose.dx < -0.9 && isBus(j.owner);
           if (
-            (ahead.along > 0 && Math.abs(ahead.side) < 2 && alignment > 0.7) ||
-            ((id === BUS_TRAFFIC_ID || id.startsWith("transcung-")) &&
+            (ahead.along > 0 && Math.abs(ahead.side) < (merging ? 3.6 : 2) && alignment > 0.7) ||
+            (isBus(id) &&
               Math.abs(alignment) < 0.5 &&
               distance <= boundary + (id === BUS_TRAFFIC_ID ? 1 : 3) &&
               owner.speed < 0.5)
