@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createKalderaBook } from "./kaldera.mjs";
 import { createArena } from "./arena.mjs";
-import { fighter, start, tick } from "./combat.mjs";
+import { fighter, finish, retry, start, tick } from "./combat.mjs";
 import {
   DT,
   riseTicks,
@@ -97,8 +97,8 @@ function reachExit(m) {
   Object.assign(m.players[0], { x: 0, z: 1 - m.map.depth });
   steps(m, 33);
 }
-test("signed visit gates, channel isolation, host transfer and locked 3v3 with a spectator", () => {
-  const { arena, send, room, join, users } = setup("gun", 9);
+test("signed visit gates, channel isolation, host transfer and locked 5v5 with a spectator", () => {
+  const { arena, send, room, join, users } = setup("gun", 13);
   const outsider = { session: { channel: "other", player: "x" } };
   arena.command(outsider, { action: "create", mode: "capture" });
   assert.equal(outsider.data, undefined);
@@ -106,27 +106,30 @@ test("signed visit gates, channel isolation, host transfer and locked 3v3 with a
   send(0, "create", { mode: "hunt" });
   assert.equal(users[0].data.room, null);
   send(0, "create", { mode: "capture" });
-  for (let i = 1; i <= 6; i++) join(i);
-  assert.equal(users[6].arena.player.team, -1);
+  for (let i = 1; i <= 10; i++) join(i);
+  assert.equal(users[10].arena.player.team, -1);
+  send(0, "assign", { id: "p10", team: 1 });
+  assert.equal(users[10].arena.player.team, -1, "a sixth player cannot join a full team");
   send(2, "assign", { id: "p0", team: -1 });
   assert.equal(users[0].arena.player.team, 0);
   send(0, "assign", { id: "p4", team: -1 });
   send(0, "start");
   assert.equal(room().phase, "lobby");
   send(0, "assign", { id: "p4", team: 0 });
+  send(4, "ready");
   send(0, "start");
   assert.equal(room().phase, "play");
-  join(7);
-  assert.equal(users[7].data.room, null);
+  join(11);
+  assert.equal(users[11].data.room, null);
   const cmd = { room: room().id, round: 1, game: 1, seq: 1, press: { jump: true }, x: 999 };
-  send(6, "input", cmd);
-  assert.equal(users[6].arena.room.inputs.size, 0);
+  send(10, "input", cmd);
+  assert.equal(users[10].arena.room.inputs.size, 0);
   send(0, "input", cmd);
   send(0, "input", { ...cmd, x: -1 });
   assert.equal(users[0].arena.room.inputs.get("p0").x, 1);
-  send(0, "assign", { id: "p6", team: 0 });
-  assert.equal(users[6].arena.player.team, -1);
-  arena.disconnect(users[6]);
+  send(0, "assign", { id: "p10", team: 0 });
+  assert.equal(users[10].arena.player.team, -1);
+  arena.disconnect(users[10]);
   assert.equal(room().pause, 0);
   arena.disconnect(users[1]);
   assert.equal(room().pause, 30);
@@ -134,13 +137,13 @@ test("signed visit gates, channel isolation, host transfer and locked 3v3 with a
   arena.step(end + 1);
   assert.equal(room().pause, 0);
   assert.equal(room().phase, "play");
-  assert.equal(room().players.filter((v) => v.team === 1).length, 2);
+  assert.equal(room().players.filter((v) => v.team === 1).length, 4);
   assert.deepEqual(outsider.data.rooms, []);
-  assert.equal(users[8].data.room, null);
-  send(8, "create", { mode: "deathmatch" });
-  send(7, "join", { id: users[8].data.room.id });
-  arena.disconnect(users[8]);
-  assert.equal(users[7].data.room.host, "p7");
+  assert.equal(users[12].data.room, null);
+  send(12, "create", { mode: "deathmatch" });
+  send(11, "join", { id: users[12].data.room.id });
+  arena.disconnect(users[12]);
+  assert.equal(users[11].data.room.host, "p11");
 });
 test("duel freezes for 29 seconds, reconnect restores the fighter and timeout awards the opponent", () => {
   const { arena, send, room, join, users, connect } = setup("sword", 2);
@@ -516,6 +519,40 @@ for (const size of [1, 4, 5])
     assert.equal(m.winner, 0);
     assert.equal(m.score[0], 4);
   });
+test("a team picked before creating a room is visible to both players", () => {
+  const { send, join, users } = setup("gun", 2);
+  send(0, "assign", { id: "p0", team: 1 });
+  assert.equal(users[0].data.team, 1);
+  send(0, "create", { mode: "capture" });
+  join(1);
+  for (const user of users)
+    assert.deepEqual(
+      user.data.room.players.map((p) => p.team),
+      [1, 0],
+    );
+});
+
+test("a guest can change their own lobby team and watch, but cannot move another player", () => {
+  const { send, join, room } = setup("gun", 2);
+  send(0, "create", { mode: "capture" });
+  join(1);
+  const [host, guest] = room().players;
+  send(1, "assign", { id: host.id, team: 1 });
+  assert.equal(host.team, 0);
+  for (const team of [0, -1, 1]) {
+    send(1, "assign", { id: guest.id, team });
+    assert.equal(guest.team, team);
+    assert.equal(guest.ready, false);
+  }
+  send(0, "start");
+  assert.equal(room().phase, "lobby");
+  send(1, "ready");
+  send(0, "start");
+  send(1, "assign", { id: guest.id, team: 0 });
+  assert.equal(room().phase, "play");
+  assert.equal(guest.team, 1);
+});
+
 test("both players receive the same final score after moving off the roof to capture", () => {
   const { send, join, room, arena, users } = setup("gun", 2);
   send(0, "create", { mode: "capture" });
@@ -542,7 +579,46 @@ test("both players receive the same final score after moving off the roof to cap
   }
   assert.equal(m.winner, 0);
   assert.deepEqual(users[0].data.room.score, [100, 0]);
+  assert.equal(users[0].data.room.podium[0].id, "p0");
+  assert.equal(users[0].data.room.podium[0].objectives, 1);
   assert.deepEqual(users[0].data.room, users[1].data.room);
+});
+
+test("MVP rewards winning contributors and stays fixed after the roster changes", () => {
+  const m = match("bomb", 3);
+  const [fragger, opponent, planter, , spectator] = m.players;
+  Object.assign(fragger, { dealt: 190, kills: 2 });
+  Object.assign(opponent, { dealt: 1800, kills: 18 });
+  Object.assign(planter, { objectives: 2, outfit: 3 });
+  Object.assign(spectator, { team: -1, dealt: 4000 });
+  finish(m, 0);
+  assert.equal(m.podium[0].id, planter.id);
+  assert.equal(m.podium[0].outfit, 3);
+  m.players.splice(2, 1);
+  assert.equal(m.podium[0].id, planter.id);
+  start(m);
+  assert.equal(m.podium, null);
+  assert.equal(fragger.dealt, 0);
+  assert.equal(fragger.kills, 0);
+});
+
+test("Kaldera credits effective healing of allies, resets on retry and skips losses", () => {
+  const m = match("hunt", 2);
+  enterArena(m);
+  const [support, ally] = m.players;
+  Object.assign(support, { x: 0, z: 10, hp: 50, kit: 4, outfit: 4 });
+  Object.assign(ally, { x: 1, z: 10, hp: 88, dealt: 15 });
+  tick(m, input({ one: true }));
+  steps(m, 14);
+  assert.equal(support.healed, 12);
+  finish(m, 0);
+  assert.equal(m.podium[0].id, support.id);
+  assert.equal(m.podium[0].healed, 12);
+  retry(m);
+  assert.equal(m.podium, null);
+  assert.equal(support.healed, 0);
+  finish(m, 1);
+  assert.equal(m.podium, null);
 });
 
 test("sprint, reversal, braking and dodge stay consistent at 30, 60 and 120 FPS", () => {
@@ -896,14 +972,14 @@ test("one player can fill a gun room with bots, and bots never own or keep a roo
   send(1, "bot");
   assert.equal(room().players.length, 2, "only the host adds bots");
   send(1, "leave");
-  for (let i = 0; i < 7; i++) send(0, "bot");
+  for (let i = 0; i < 11; i++) send(0, "bot");
   assert.deepEqual(
     [0, 1].map((t) => room().players.filter((p) => p.team === t).length),
-    [3, 3],
+    [5, 5],
   );
   send(0, "unbot", { id: "p0" });
-  assert.equal(room().players.length, 6);
-  for (const id of ["bot-2", "bot-3", "bot-4", "bot-5"]) send(0, "unbot", { id });
+  assert.equal(room().players.length, 10);
+  for (let i = 2; i <= 9; i++) send(0, "unbot", { id: "bot-" + i });
   assert.deepEqual(
     room().players.map((p) => p.team),
     [0, 1],
@@ -1059,18 +1135,32 @@ test("a grenade hurts the other team by distance, not through walls, and then co
     Object.assign(m.nades[0], { x: 0, y: 0.2, z: 0, vx: 0, vy: 0, vz: 0 });
     tick(m, input({ nade: true }));
     assert.equal(m.nades.length, 1, "one at a time");
-    steps(m, 60);
+    steps(m, 52);
     assert.equal(m.nades.length, 0);
   };
   place();
+  far.bot = true;
   blow();
   assert.ok(near.hp < 30 && far.hp > near.hp && far.hp < 100);
   assert.equal(mate.hp, 100);
   assert.equal(near.wounds[0].kit, 5);
+  const hits = () => m.effects.filter((e) => e.kind === "splash");
+  assert.deepEqual(
+    hits().map((e) => [e.actor, e.amount]),
+    [
+      [near.id, 100 - near.hp],
+      [far.id, 100 - far.hp],
+    ],
+  );
+  assert.equal(hits()[0].yaw, 0);
+  assert.equal(hits()[1].yaw, Math.PI / 2);
+  assert.equal(p.dealt, 200 - near.hp - far.hp);
   place();
+  far.immune = 5;
   m.map.boxes = [{ x: 0, z: 0.55, w: 6, d: 0.2, h: 4 }];
   blow();
   assert.equal(near.hp, 100, "a wall shields");
+  assert.equal(hits().length, 0, "no reaction behind cover or during spawn protection");
 });
 
 test("the bomb is planted on a site, defused by hand or explodes, and the teams swap", () => {
@@ -1090,9 +1180,11 @@ test("the bomb is planted on a site, defused by hand or explodes, and the teams 
   assert.equal(p.use, 0, "letting go starts over");
   steps(m, 92, use("p0"));
   assert.ok(m.bomb && Math.abs(m.bomb.x - a.x) < 0.01, "planting holds still");
+  assert.equal(p.objectives, 1);
   Object.assign(q, { x: a.x + 1, y: 0, z: a.z });
   steps(m, 152, use("p1"));
   assert.deepEqual([m.score, m.why], [[0, 1], "Bom dijinakkan"]);
+  assert.equal(q.objectives, 1);
   steps(m, 92);
   assert.deepEqual([m.round, m.attack, m.bomb, m.score], [2, 1, null, [0, 1]]);
   m.intro = 0;
@@ -1101,6 +1193,10 @@ test("the bomb is planted on a site, defused by hand or explodes, and the teams 
   Object.assign(q, { x: 0, y: 0, z: -9 });
   steps(m, 3);
   assert.deepEqual([m.score, m.why, p.hp, q.hp], [[0, 2], "Bom meledak", 0, 100]);
+  assert.deepEqual(
+    m.effects.filter((e) => e.kind === "splash").map((e) => e.actor),
+    [p.id],
+  );
   steps(m, 92);
   m.intro = 0;
   m.clock = 0.05;
@@ -1127,8 +1223,14 @@ test("only the host sets the bot level, in the lobby, and only to a real one", (
 });
 
 test("zones and bomb sites are in the open and equally far for both teams", () => {
-  for (const size of [1, 2, 3]) {
+  for (const size of [1, 2, 3, 4, 5]) {
     const map = bounds(true, size, 0);
+    assert.equal(map.wall * 2, [64, 72, 80, 88, 96][size - 1]);
+    assert.equal(map.wall, map.depth);
+    for (const s of [-1, 1]) {
+      for (let z = -16; z <= 16; z++)
+        assert.equal(ground({ x: (map.wall - 1.5) * s, y: 20, z }, map), 0, "open flank");
+    }
     for (const z of map.points) {
       assert.equal(z.z, 0);
       for (let a = 0; a < 6.3; a += 0.2)
@@ -1244,18 +1346,27 @@ test("Every Gun mode runs with human players and bots wearing their selected out
     send(0, "outfit", { step: 1 });
     send(0, "create", { mode });
     join(1);
-    send(0, "bot");
-    send(0, "bot");
+    for (let i = 0; i < 8; i++) send(0, "bot");
     send(0, "start");
     const m = room();
     assert.equal(m.phase, "play");
     for (let frame = 0; frame < 180; frame++) arena.step();
     assert.equal(m.players[0].outfit, 1);
-    assert.equal(m.players.filter((p) => p.bot).length, 2);
+    assert.equal(m.players.filter((p) => p.bot).length, 8);
     for (const p of m.players) {
       assert.ok(Number.isFinite(p.x + p.z + eyeHeight(p)));
       assert.ok(p.outfit >= 0 && p.outfit < 5);
     }
+    m.players[8].dealt = 5000;
+    finish(m, 0);
+    assert.equal(m.podium[0].id, m.players[8].id);
+    assert.deepEqual(
+      m.podium.map((v) => v.id).sort(),
+      m.players
+        .filter((v) => v.team === 0)
+        .map((v) => v.id)
+        .sort(),
+    );
   }
 });
 

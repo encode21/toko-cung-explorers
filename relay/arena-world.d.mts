@@ -1,4 +1,6 @@
 export const DT: number;
+export const gunTeamSize: number;
+export const gunRoomLimit: number;
 export function riseTicks(boss: boolean): number;
 export const guardians: string[];
 export const weapons: {

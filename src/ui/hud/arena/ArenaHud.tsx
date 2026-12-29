@@ -8,11 +8,9 @@ import {
 } from "react";
 import {
   ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
   Bomb,
-  Check,
   Crosshair,
+  Crown,
   Eye,
   Flag,
   Menu,
@@ -20,7 +18,6 @@ import {
   Swords,
   Trophy,
   Users,
-  X,
 } from "lucide-react";
 import { GameButton as Button } from "@/ui/game-ui/GamePanel";
 import { useChannels } from "@/net/channel-store";
@@ -29,7 +26,14 @@ import { useNet } from "@/net/net-store";
 import { useTouchControls } from "@/hooks/use-touch";
 import { visitArena, useVisit } from "@/game/venues/store";
 import { type Gate } from "@/game/arena/gates";
-import { useArena, observer, type Match, type Fighter, type Command } from "@/game/arena/store";
+import {
+  useArena,
+  podiumX,
+  observer,
+  type Match,
+  type Fighter,
+  type Command,
+} from "@/game/arena/store";
 import { action, bindCombat, controls, touchLook } from "@/game/arena/input";
 import { bindSound, sound } from "@/game/arena/sounds";
 import {
@@ -40,20 +44,16 @@ import {
   stages,
   swords,
   weapons,
-  gunModes,
-  outfits,
-  dungeonOutfits,
-  botLevels,
   huntLevels,
   kalderaAwards,
   guardians,
   bombTimes,
   usable,
-  duelModes,
 } from "../../../../relay/arena-world.mjs";
 import { ConnectionStatus } from "../ConnectionStatus";
 import { Ability, MiniRadar, Vitals, RifleIcon } from "./CombatIcons";
 import { KalderaBoard } from "./KalderaBoard";
+import { ArenaLobby } from "./ArenaLobby";
 import "./arena.css";
 
 const details: Record<string, string> = {
@@ -247,8 +247,6 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const host = room?.host === id;
   const level = room?.level ?? difficulty;
   const hunt = !gun && (room?.mode ?? mode) === "hunt";
-  const outfit = p?.outfit ?? data?.outfit ?? 0;
-  const cycle = (step: 1 | -1) => send("outfit", { step });
   const pick = (kit: number) => {
     setKit(kit);
     send("kit", { kit });
@@ -256,27 +254,16 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const leave = () => send("leave");
   const play = room?.phase === "play";
   const done = room?.phase === "done";
+  const podium = done ? room.podium : null;
+  const mvp = podium?.[0];
+  const [scores, setScores] = useState("");
+  const resultId = room?.id + "/" + room?.game;
+  const showPodium = !!mvp && scores !== resultId;
   const finale = useArena((s) => s.finale);
   const nextBoss = done && hunt && room.winner === 0 ? guardians[room.stage] : undefined;
-  const levels = hunt && !play && !done && (
-    <div className="battle-choices kaldera-levels" role="group" aria-label="Kesulitan">
-      {huntLevels.map((l, i) => (
-        <Button
-          key={l.name}
-          aria-pressed={i === level}
-          disabled={!!room && !host}
-          onClick={() => (room ? send("level", { level: i }) : setDifficulty(i))}
-        >
-          {l.name}
-        </Button>
-      ))}
-    </div>
-  );
-  const fitting = !done && (gun || (room?.mode ?? mode) === "hunt");
-  const costumes = gun ? outfits : dungeonOutfits;
   useEffect(() => {
-    if (!gun) useArena.setState({ huntPreview: fitting });
-  }, [gun, fitting]);
+    if (!gun) useArena.setState({ huntPreview: hunt });
+  }, [gun, hunt]);
   const header = done
     ? room.mode === "hunt"
       ? room.winner === 0
@@ -321,8 +308,27 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
           </section>
         </div>
       )}
-      {!play && !finale && (
-        <div className={"battle-backdrop battle-lobby" + (fitting ? " fitting" : "")}>
+      {!play && !done && (
+        <ArenaLobby
+          gun={gun}
+          level={level}
+          setLevel={setDifficulty}
+          access={access}
+          setAccess={setAccess}
+          showBoard={() => setBoard(true)}
+          key={room?.id ?? "home"}
+          data={data}
+          id={id}
+          send={send}
+          exit={exit}
+          mode={mode}
+          setMode={setMode}
+          details={details}
+          loadout={<Loadout gun={gun} kit={p?.kit ?? data?.kit ?? kit} hunt={hunt} pick={pick} />}
+        />
+      )}
+      {done && !finale && (
+        <div className={"battle-backdrop battle-lobby" + (showPodium ? " battle-victory" : "")}>
           <section className="game-panel battle-panel" data-ui-panel>
             <header>
               {gun ? <Crosshair /> : <Swords />}
@@ -330,6 +336,11 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                 <small>{gun ? "JAKARTA   /   GUN" : "BROMO   /   SWORD"}</small>
                 {header}
               </div>
+              {mvp && (
+                <Button onClick={() => setScores(showPodium ? resultId : "")}>
+                  {showPodium ? "Skor" : "Podium"}
+                </Button>
+              )}
               {hunt && data && (
                 <Button onClick={() => setBoard(true)}>
                   <Trophy size={16} /> Prestasi
@@ -340,268 +351,113 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
               </Button>
             </header>
             <div className="battle-columns" key={room?.id ?? "lobby"}>
-              {!data ? (
-                <div className="battle-options">
-                  Menghubungkan ke arena…<Button onClick={() => send("sync")}>Coba lagi</Button>
-                </div>
-              ) : !room ? (
-                <div className="battle-options">
-                  <strong>Pilih permainan</strong>
-                  <div className="battle-choices">
-                    {(gun ? gunModes : ["hunt", ...duelModes]).map((v) => (
-                      <Button key={v} aria-pressed={v === mode} onClick={() => setMode(v)}>
-                        {modes[v]}
-                      </Button>
-                    ))}
+              <div className="battle-options">
+                <strong>
+                  {modes[room.mode]}{" "}
+                  {room.mode === "hunt" && (
+                    <small>
+                      {
+                        ["Solo", "Undangan", "Publik"][
+                          ["solo", "friends", "public"].indexOf(room.access)
+                        ]
+                      }
+                    </small>
+                  )}
+                </strong>
+                <h2>
+                  {room.mode === "hunt"
+                    ? room.stage >= 4
+                      ? "Tantangan " + (room.stage - 3) + " · " + guardians[room.stage - 1]
+                      : room.score[0] + " / 4 tahap"
+                    : room.score.join("   –   ")}
+                </h2>
+                <p>
+                  {nextBoss
+                    ? "Tantangan berikutnya · " + nextBoss
+                    : room.reason || "Pertandingan selesai."}
+                </p>
+                {hunt && (
+                  <p>
+                    {huntLevels[level]!.name} ·{" "}
+                    {room.winner === 0
+                      ? "Pedang " +
+                        ["emas", "embun", "gerhana"][room.stage - 3] +
+                        " bisa kamu pamerkan di World."
+                      : "Pencapaian tahap yang tuntas tetap tersimpan. Pilih Ulang tahap untuk mencoba lagi."}
+                  </p>
+                )}
+              </div>
+              <div className="battle-options battle-roster">
+                <strong>
+                  <Users size={17} />
+                  Peserta · {room.players.length}
+                  {hunt && "/5"}
+                </strong>
+                {room.players.map((v) => (
+                  <div className="battle-row" key={v.id} data-mvp={mvp?.id === v.id || undefined}>
+                    {mvp?.id === v.id && <Crown size={16} aria-label="MVP" />}
+                    <span>
+                      {v.id === room.host ? "★ " : ""}
+                      {v.name}
+                      {v.id === id ? " (kamu)" : ""}
+                    </span>
+                    <b>
+                      {gun && team(v.team)} {v.kills} <Skull size={15} />
+                    </b>
                   </div>
-                  <p>{details[mode]}</p>
-                  {mode === "hunt" && (
-                    <div className="battle-choices">
-                      {[
-                        ["solo", "Solo"],
-                        ["friends", "Undang teman"],
-                        ["public", "Publik"],
-                      ].map(([v, label]) => (
-                        <Button key={v} aria-pressed={v === access} onClick={() => setAccess(v!)}>
-                          {label}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                  <Loadout
-                    gun={gun}
-                    kit={gun ? kit : (data.kit ?? kit)}
-                    hunt={mode === "hunt"}
-                    pick={pick}
-                  />
-                </div>
-              ) : (
-                <div className="battle-options">
-                  <strong>
-                    {modes[room.mode]}{" "}
-                    {room.mode === "hunt" && (
-                      <small>
-                        {
-                          ["Solo", "Undangan", "Publik"][
-                            ["solo", "friends", "public"].indexOf(room.access)
-                          ]
-                        }
-                      </small>
-                    )}
-                  </strong>
-                  {done ? (
-                    <>
-                      <h2>
-                        {room.mode === "hunt"
-                          ? room.stage >= 4
-                            ? "Tantangan " + (room.stage - 3) + " · " + guardians[room.stage - 1]
-                            : room.score[0] + " / 4 tahap"
-                          : room.score.join("   –   ")}
-                      </h2>
-                      <p>
-                        {nextBoss
-                          ? "Tantangan berikutnya · " + nextBoss
-                          : room.reason || "Pertandingan selesai."}
-                      </p>
-                      {hunt && (
-                        <p>
-                          {huntLevels[level]!.name} ·{" "}
-                          {room.winner === 0
-                            ? "Pedang " +
-                              ["emas", "embun", "gerhana"][room.stage - 3] +
-                              " bisa kamu pamerkan di World."
-                            : "Pencapaian tahap yang tuntas tetap tersimpan. Pilih Ulang tahap untuk mencoba lagi."}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <p>{details[room.mode]}</p>
-                      <Loadout
-                        gun={gun}
-                        kit={p?.kit ?? kit}
-                        hunt={room.mode === "hunt"}
-                        pick={pick}
-                      />
-                      {host && room.access === "friends" && (
-                        <>
-                          <strong>Undang ke kelompok</strong>
-                          <p>Teman harus masuk Gua Kaldera di channel yang sama.</p>
-                          {data.available?.map((v) => (
-                            <Button
-                              key={v.id}
-                              disabled={v.invited}
-                              onClick={() => send("invite", { id: v.id })}
-                            >
-                              {v.name} · {v.invited ? "Diundang" : "Undang"}
-                            </Button>
-                          ))}
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-              {data && (
-                <div className="battle-options battle-roster">
-                  {hunt && !done && (
-                    <>
-                      <strong>Kesulitan · {huntLevels[level]!.name}</strong>
-                      {room && levels}
-                      <p>
-                        HP musuh {Math.round(huntLevels[level]!.health * 100)}% · Serangan{" "}
-                        {Math.round(huntLevels[level]!.damage * 100)}% · Poin ×{level + 1}
-                      </p>
-                    </>
-                  )}
-                  <strong>
-                    <Users size={17} />
-                    {room
-                      ? "Peserta · " + room.players.length + (hunt ? "/5" : "")
-                      : "Ruang tersedia"}
-                  </strong>
-                  {!room ? (
-                    data.rooms?.length ? (
-                      data.rooms.map((v) => (
-                        <Button key={v.id} onClick={() => send("join", { id: v.id })}>
-                          {v.invited ? "Undangan · " : ""}
-                          {v.host} · {modes[v.mode]} · {v.count}
-                          {v.mode === "hunt" && "/5 · " + huntLevels[v.level ?? 1]!.name}
-                          {v.stage !== null ? " · Susul tahap " + (v.stage + 2) : ""}
-                        </Button>
-                      ))
-                    ) : (
-                      <p>Belum ada ruang terbuka di channel ini. Buat ruang untuk memulai.</p>
-                    )
-                  ) : (
-                    room.players.map((v) => (
-                      <div className="battle-row" key={v.id}>
-                        <span>
-                          {v.id === room.host ? "★ " : ""}
-                          {v.name}
-                          {v.id === id ? " (kamu)" : ""}
-                        </span>
-                        {done ? (
-                          <b>
-                            {v.kills} <Skull size={15} />
-                          </b>
-                        ) : (
-                          <>
-                            {(v.ready || v.id === room.host) && <Check size={16} />}
-                            {host && gun ? (
-                              <select
-                                aria-label={"Tim " + v.name}
-                                value={v.team}
-                                onChange={(e) =>
-                                  send("assign", { id: v.id, team: Number(e.target.value) })
-                                }
-                              >
-                                {[0, 1, -1].map((t) => (
-                                  <option key={t} value={t}>
-                                    {team(t)}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <b>{room.mode === "hunt" ? swords[v.kit]!.role : team(v.team)}</b>
-                            )}
-                            {host && v.bot && (
-                              <Button
-                                className="battle-unbot"
-                                aria-label={"Hapus " + v.name}
-                                onClick={() => send("unbot", { id: v.id })}
-                              >
-                                <X size={16} />
-                              </Button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    ))
-                  )}
-                  {room && gun && !done && (
-                    <>
-                      <strong>Level bot</strong>
-                      <div className="battle-choices">
-                        {botLevels.map((v, i) => (
-                          <Button
-                            key={v}
-                            aria-pressed={i === room.level}
-                            disabled={!host}
-                            onClick={() => send("level", { level: i })}
-                          >
-                            {v}
-                          </Button>
-                        ))}
-                      </div>
-                      {host && room.players.filter((v) => v.team >= 0).length < 6 && (
-                        <Button onClick={() => send("bot")}>Tambah bot</Button>
-                      )}
-                      <p>
-                        Dua tim seimbang, masing-masing 1–3 pemain. Tambah bot untuk main sendiri.
-                        Sisanya bisa menonton.
-                      </p>
-                    </>
-                  )}
-                </div>
-              )}
+                ))}
+              </div>
             </div>
             {data?.error && <p role="alert">{data.error}</p>}
-            {data && (
-              <footer>
-                {room ? (
-                  <Button onClick={leave}>Tinggalkan ruang</Button>
-                ) : hunt ? (
-                  levels
-                ) : (
-                  <span>{gun ? "PvP · 1v1 / 2v2 / 3v3" : "Orang ketiga · PvE / PvP"}</span>
-                )}
-                {host && done && room.mode === "hunt" && room.winner === 1 && (
-                  <Button onClick={() => send("retry")}>Ulang tahap</Button>
-                )}
-                {host && nextBoss && <Button onClick={() => send("rematch")}>Main lagi</Button>}
-                {!room ? (
-                  <Button
-                    className="battle-cta"
-                    onClick={() => send("create", { mode, access, ...(hunt && { level }) })}
-                  >
-                    Buat ruang
-                  </Button>
-                ) : host ? (
-                  <Button
-                    className="battle-cta"
-                    onClick={() => send(nextBoss ? "challenge" : done ? "rematch" : "start")}
-                  >
-                    {nextBoss ? "Tantang bos" : done ? "Main lagi" : "Mulai"}
-                  </Button>
-                ) : (
-                  !done && (
-                    <Button className="battle-cta" onClick={() => send("ready")}>
-                      {p?.ready ? "Batal siap" : "Siap"}
-                    </Button>
-                  )
-                )}
-              </footer>
-            )}
+            <footer>
+              <Button onClick={leave}>Tinggalkan ruang</Button>
+              {showPodium && room && (
+                <span className="battle-result">
+                  {gun
+                    ? modes[room.mode] + " · " + room.score.join(" – ")
+                    : "Pedang " + ["emas", "embun", "gerhana"][room.stage - 3] + " terbuka"}
+                </span>
+              )}
+              {host && done && room.mode === "hunt" && room.winner === 1 && (
+                <Button onClick={() => send("retry")}>Ulang tahap</Button>
+              )}
+              {host && nextBoss && <Button onClick={() => send("rematch")}>Main lagi</Button>}
+              {host && (
+                <Button
+                  className="battle-cta"
+                  onClick={() => send(nextBoss ? "challenge" : "rematch")}
+                >
+                  {nextBoss ? "Tantang bos" : "Main lagi"}
+                </Button>
+              )}
+            </footer>
           </section>
-          {fitting && (
-            <div className="battle-outfit">
-              <Button aria-label="Kostum sebelumnya" onClick={() => cycle(-1)}>
-                <ChevronLeft />
-              </Button>
-              <div aria-live="polite">
-                <small>
-                  {hunt && swords[outfit]
-                    ? swords[outfit].role
-                    : `Kostum ${outfit + 1}/${costumes.length}`}{" "}
-                  · Gratis
-                </small>
-                <strong>{costumes[outfit]}</strong>
+          {room && showPodium && podium && (
+            <section className="battle-mvp" aria-label="MVP pertandingan" aria-live="polite">
+              <div className="battle-mvp-medal">
+                <Crown aria-hidden /> MVP
               </div>
-              <Button aria-label="Kostum berikutnya" onClick={() => cycle(1)}>
-                <ChevronRight />
-              </Button>
-            </div>
+              {podium.map((v, i) => (
+                <div
+                  key={v.id}
+                  className="battle-mvp-name"
+                  data-best={i === 0}
+                  style={{ left: (0.5 + podiumX(i)) * 100 + "%" }}
+                >
+                  <small>{gun ? weapons[v.kit]!.name : swords[v.kit]!.role}</small>
+                  <strong>{v.name}</strong>
+                  <span>
+                    {v.kills} <Skull size={13} aria-label="eliminasi" /> · {v.dealt} DMG
+                  </span>
+                  {hunt && v.healed > 0 && <span>+{v.healed} HP tim</span>}
+                  {gun && v.objectives > 0 && (
+                    <span>
+                      {v.objectives} {room.mode === "capture" ? "titik" : "aksi bom"}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </section>
           )}
         </div>
       )}

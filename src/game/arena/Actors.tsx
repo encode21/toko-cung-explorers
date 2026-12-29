@@ -14,7 +14,7 @@ import { avatarFromSeed } from "@/identity/avatar";
 import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { riseTicks, swords } from "../../../relay/arena-world.mjs";
-import { impact, type Fighter, type Mob } from "./store";
+import { impact, type Effect, type Fighter, type Mob } from "./store";
 import { Sword } from "./Weapons";
 import { controls } from "./input";
 
@@ -166,6 +166,8 @@ function Shards({ color, size = 1 }: { color: string; size?: number }) {
 
 export function Hero({
   p,
+  splash,
+  still,
   mine,
   dungeon,
   gun,
@@ -173,6 +175,8 @@ export function Hero({
   floor,
 }: {
   p: Fighter;
+  splash?: Effect | undefined;
+  still: boolean;
   mine: boolean;
   dungeon: boolean;
   gun: boolean;
@@ -193,6 +197,7 @@ export function Hero({
   const frameTime = useRef(0);
   const dodge = useRef(0);
   const fall = useFall(p.hp);
+  const blast = useRef({ id: -1, age: 0 });
   const weapon = useRef<Group>(null),
     spin = useRef<Group>(null),
     body = useRef<Group>(null);
@@ -228,6 +233,29 @@ export function Hero({
   };
   function stance(_: RootState, dt: number) {
     const g = body.current!;
+    if (gun) {
+      // Recoil is visual only. Keep the hitbox and prediction at the relay position.
+      const kick = spin.current!;
+      if (splash && !still) {
+        const b = blast.current;
+        b.age = b.id === splash.id ? Math.max(splash.age, b.age + dt) : splash.age;
+        b.id = splash.id;
+        const t = Math.min(1, b.age / 0.34);
+        const power =
+          (0.4 + Math.min(1, (splash.amount ?? 0) / 90) * 0.6) *
+          Math.sin(Math.PI * Math.sqrt(t)) *
+          (1 - t);
+        const yaw = (splash.yaw ?? 0) - group.current!.rotation.y;
+        const x = Math.sin(yaw) * power,
+          z = Math.cos(yaw) * power;
+        kick.position.set(x * 0.38, power * 0.22, z * 0.38);
+        kick.rotation.set(z * 0.45, 0, -x * 0.45);
+      } else if (blast.current.id !== -1) {
+        blast.current.id = -1;
+        kick.position.set(0, 0, 0);
+        kick.rotation.set(0, 0, 0);
+      }
+    }
     if (dungeon) {
       frameTime.current = dt;
       stride.current?.restore();
@@ -393,7 +421,7 @@ export function Hero({
       </group>
       {fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
       {!self && p.hp > 0 && <Health p={p} y={2} />}
-      {p.hp > 0 && (p.parry > 0 || p.shield > 0 || (!dungeon && p.flash > 0)) && (
+      {p.hp > 0 && (p.parry > 0 || p.shield > 0 || (!dungeon && !splash && p.flash > 0)) && (
         <mesh position-y={0.94}>
           <icosahedronGeometry args={[1.04, 1]} />
           <meshBasicMaterial

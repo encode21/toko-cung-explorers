@@ -1,0 +1,395 @@
+.arena-lobby {
+  --side: #adbacf;
+  --bar: clamp(54px, 10vh, 84px);
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  color: white;
+  background:
+    linear-gradient(#040b18d9, transparent 24%, transparent 61%, #08112440 76%, #060c18ec),
+    radial-gradient(
+      ellipse at 50% 36%,
+      transparent 54%,
+      color-mix(in srgb, var(--side) 24%, transparent)
+    );
+  text-shadow: 0 2px 4px #010711aa;
+}
+.arena-lobby [data-team="1"],
+.arena-lobby[data-team="1"] {
+  --side: #ff5055;
+}
+.arena-lobby [data-team="0"],
+.arena-lobby[data-team="0"] {
+  --side: #46b5ff;
+}
+.arena-lobby
+  :is(
+    header,
+    footer,
+    nav,
+    .prep-sides,
+    .prep-title,
+    .prep-exit,
+    .prep-heading,
+    .prep-picker,
+    .prep-row
+  ) {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1vw, 18px);
+}
+.arena-lobby button {
+  color: inherit;
+  font-weight: 800;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 4px;
+  border: 1px solid #cde5ff3d;
+  background: #081626a8;
+}
+.arena-lobby button:is(:hover, :focus-visible):enabled {
+  background: #405674;
+}
+.arena-lobby header,
+.arena-lobby footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding-inline: max(var(--game-edge-left), 2.3vw) max(var(--game-edge-right), 2.3vw);
+}
+.arena-lobby header {
+  top: var(--game-edge-top);
+  justify-content: space-between;
+}
+.prep-title {
+  text-transform: uppercase;
+  font-size: clamp(15px, 2.1vw, 32px);
+  font-weight: 950;
+  font-style: italic;
+  line-height: 1.14;
+}
+.prep-title svg {
+  width: clamp(27px, 3vw, 48px);
+  height: auto;
+  color: #ffcd50;
+}
+.prep-title small {
+  display: block;
+  font-size: clamp(10px, 0.8vw, 14px);
+  letter-spacing: 0.17em;
+  color: #ffdc78;
+}
+.prep-sides {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.prep-sides button[data-team] {
+  transform: skew(-10deg);
+  width: clamp(100px, 14vw, 210px);
+  border-color: var(--side);
+  border-bottom-width: 3px;
+  font-size: clamp(14px, 1.5vw, 22px);
+  text-transform: uppercase;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--side) 32%, #09101a), #081525f2);
+}
+.prep-sides button span {
+  font-size: 0.8em;
+}
+.prep-sides button:disabled {
+  opacity: 0.78;
+}
+.prep-sides button[aria-pressed="true"],
+.arena-lobby aside button[aria-pressed="true"] {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--side) 80%, black),
+    color-mix(in srgb, var(--side) 52%, #0d192c)
+  );
+  box-shadow: 0 3px 20px color-mix(in srgb, var(--side) 35%, transparent);
+  border-color: white;
+  text-shadow: 0 1px 4px #0c1738;
+}
+.prep-tag {
+  position: absolute;
+  top: 66%;
+  transform: translateX(-50%);
+  width: min(17.5vw, 205px);
+  text-align: center;
+  line-height: 1.15;
+}
+.prep-tag b {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  font-size: clamp(12px, 1.14vw, 19px);
+  background: linear-gradient(90deg, transparent, #061322e6 18% 82%, transparent);
+}
+.prep-tag svg {
+  color: #7effb0;
+  flex: none;
+}
+.prep-tag .lucide-crown {
+  color: #ffda69;
+}
+.prep-tag[data-self="true"] b {
+  color: #ffe390;
+  border-top: 2px solid var(--side);
+}
+.prep-tag span,
+.prep-row span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prep-tag small {
+  display: block;
+  font-size: clamp(10px, 1vw, 14px);
+  color: #eef5ff;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.prep-error {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--game-edge-top) + 46px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #7f2530;
+  border-radius: 4px;
+  padding: 6px 12px;
+  margin: 0;
+  font-size: 13px;
+  pointer-events: none;
+}
+.arena-lobby footer {
+  bottom: 0;
+  height: calc(var(--bar) + var(--game-edge-bottom));
+  padding-bottom: var(--game-edge-bottom);
+  border-top: 1px solid #bccdea50;
+  background: linear-gradient(90deg, #09101bee, #0b172ad6);
+}
+.arena-lobby nav {
+  gap: 0;
+  margin-right: auto;
+}
+.arena-lobby nav button {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-right: 1px solid #ffffff26;
+  font-size: clamp(12px, 1.2vw, 17px);
+  padding-inline: clamp(9px, 1.9vw, 38px);
+  text-transform: uppercase;
+}
+.arena-lobby nav button[aria-pressed="true"],
+.arena-lobby .prep-mode[aria-pressed="true"] {
+  color: #ffda69;
+  box-shadow: inset 0 -3px #ffcd42;
+}
+.arena-lobby nav sup {
+  color: #ffda69;
+}
+.arena-lobby .prep-mode {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  font-size: clamp(13px, 1.35vw, 20px);
+  background: linear-gradient(110deg, #213049, #10192e);
+  border-left: 3px solid var(--side);
+  width: clamp(144px, 17vw, 260px);
+}
+.prep-mode span {
+  font-size: 0.76em;
+  color: #d4e5fa;
+}
+.arena-lobby .prep-go {
+  height: 85%;
+  width: clamp(130px, 19vw, 310px);
+  background: linear-gradient(120deg, #ffdc52, #ffb41c);
+  color: #241809;
+  border-color: #ffe99e;
+  font-size: clamp(16px, 1.85vw, 30px);
+  font-weight: 950;
+  text-transform: uppercase;
+  font-style: italic;
+  box-shadow: inset 0 -3px #ca7815;
+}
+.arena-lobby .prep-go:hover:enabled {
+  background: #ffe580;
+}
+.arena-lobby aside {
+  position: absolute;
+  left: max(2.3vw, var(--game-edge-left));
+  bottom: calc(var(--bar) + var(--game-edge-bottom) + 6px);
+  max-height: calc(100% - var(--bar) - var(--game-edge-bottom) - var(--game-edge-top) - 60px);
+  width: clamp(276px, 36vw, 440px);
+  background: linear-gradient(120deg, #121f33fb, #091523f5);
+  color: white;
+  border: 1px solid #b9deff42;
+  border-left: 3px solid var(--side);
+  border-radius: 5px;
+  text-shadow: none;
+}
+.prep-heading,
+.prep-picker {
+  justify-content: space-between;
+}
+.prep-heading {
+  padding-left: 14px;
+  background: #ffffff0d;
+  font-size: 16px;
+  text-transform: uppercase;
+}
+.prep-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.prep-content .battle-options .battle-choices button {
+  flex-direction: column;
+  flex-basis: 45%;
+  font-size: 12px;
+}
+.prep-content .battle-choices button {
+  padding-inline: 6px;
+}
+.arena-lobby .prep-content p {
+  margin: 0;
+  color: #d7e4fa;
+  font-size: 13px;
+}
+.prep-row {
+  border-left: 3px solid var(--side);
+  padding-left: 6px;
+}
+.prep-row span {
+  flex: 1;
+}
+.prep-row select {
+  background: #18273b;
+  color: white;
+  padding: 4px;
+}
+@media (max-width: 920px) {
+  .arena-lobby nav button {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10px;
+  }
+  .arena-lobby nav svg {
+    width: 19px;
+    height: 19px;
+  }
+  .arena-lobby nav sup {
+    display: none;
+  }
+  .prep-sides {
+    gap: 5px;
+  }
+  .prep-title svg {
+    display: none;
+  }
+  .arena-lobby button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 720px) {
+  .prep-title {
+    font-size: 12px;
+  }
+  .arena-lobby nav button {
+    padding-inline: 5px;
+  }
+  .prep-sides button[data-team] {
+    width: 88px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .prep-exit button {
+    font-size: 12px;
+  }
+  .prep-exit button:last-child svg {
+    display: none;
+  }
+}
+
+.battle-sword .arena-lobby {
+  --side: #f2bd64;
+  background: linear-gradient(#140c26eb, transparent 27%, transparent 56%, #1b0c2fc9 78%, #120b21);
+}
+.battle-sword .arena-lobby header button,
+.battle-sword .arena-lobby aside,
+.battle-sword .arena-lobby aside button {
+  border-radius: 12px;
+  background-color: #221832ed;
+}
+.battle-sword .arena-lobby aside,
+.battle-sword .arena-lobby footer {
+  background: linear-gradient(115deg, #241833fc, #120c20f7);
+}
+.battle-sword .prep-sides {
+  white-space: nowrap;
+  color: #ffeaca;
+}
+.battle-sword .arena-lobby .prep-sides button[aria-pressed="true"],
+.battle-sword .arena-lobby aside button[aria-pressed="true"] {
+  color: #321b10;
+  text-shadow: none;
+  background: linear-gradient(#ffe8a9, #ecaf52);
+  border-color: #fff0be;
+}
+.battle-sword .arena-lobby .prep-go {
+  border-radius: 12px;
+}
+.battle-sword .arena-lobby .prep-mode {
+  background: #392948;
+  border-radius: 10px;
+}
+.battle-sword .arena-lobby nav button {
+  position: relative;
+}
+.battle-sword .arena-lobby nav small {
+  position: absolute;
+  top: -1.15em;
+  color: #ffe1a4;
+  font-size: 11px;
+  white-space: nowrap;
+  text-transform: none;
+}
+.battle-sword .prep-content .battle-options .battle-choices button {
+  flex-direction: row;
+  flex-basis: 46%;
+  gap: 4px;
+  padding-inline: 3px;
+  flex-wrap: wrap;
+}
+.battle-sword .prep-content .battle-choices button span {
+  font-size: 10px;
+  font-weight: 650;
+}
+@media (max-width: 1000px) {
+  .battle-sword .prep-exit span,
+  .battle-sword .arena-lobby nav small {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .battle-sword .prep-sides button {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  .battle-sword .prep-title {
+    font-size: 12px;
+  }
+  .battle-sword .prep-exit {
+    gap: 3px;
+  }
+}

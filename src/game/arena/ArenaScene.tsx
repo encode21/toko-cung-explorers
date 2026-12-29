@@ -25,13 +25,12 @@ import {
 } from "../../../relay/arena-world.mjs";
 import { impact, useArena, observer, type Effect, type Fighter, type Match } from "./store";
 import { controls, gunView, movement } from "./input";
-import { LoadingAsset } from "../engine/arrival-assets";
 import { Battleground } from "./Battleground";
 import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
 import { reloadPose } from "./gun-motion";
-import { DungeonPreview } from "./DungeonOutfit";
-import { GunPreview, FieldHands } from "./Gunner";
+import { ArenaLineup } from "./ArenaLineup";
+import { FieldHands } from "./Gunner";
 import { sound, warmBlade } from "./sounds";
 import { DungeonEffects } from "./DungeonEffects";
 import { Shots, type Eject } from "./Shots";
@@ -558,6 +557,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
             dungeon={m.mode === "hunt"}
             position={v.id === id && self ? position : undefined}
             gun={m.gun}
+            splash={
+              m.gun ? m.effects.find((e) => e.kind === "splash" && e.actor === v.id) : undefined
+            }
+            still={still}
             floor={v.hp > 0 ? 0 : ground(v, m.map)}
           />
         ))}
@@ -615,9 +618,12 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         ))
       )}
       {m.gun && <Shots m={m} eyes={p?.id} self={self} eject={eject} />}
-      {m.effects.map((e) => (
-        <EffectView key={e.id} e={e} m={m} id={view ?? id} replay={replay} eyes={p?.id} />
-      ))}
+      {m.effects.map(
+        (e) =>
+          e.kind !== "splash" && (
+            <EffectView key={e.id} e={e} m={m} id={view ?? id} replay={replay} eyes={p?.id} />
+          ),
+      )}
     </>
   );
 }
@@ -640,10 +646,9 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
     if (!gun) void warmBlade().catch(() => undefined);
   }, [gun]);
   const room = useArena((s) => s.data?.room);
-  const huntPreview = useArena((s) => s.huntPreview);
   const finale = useArena((s) => s.finale);
   const m = room && (room.phase === "play" || finale) ? room : null;
-  const fitting = !gun && huntPreview && !m && room?.phase !== "done";
+  const lineup = !m && (room?.phase !== "done" || !!room.podium?.length);
   const { clip, fallen, end } = useReplay(m, id);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   useLayoutEffect(() => {
@@ -662,33 +667,28 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
     if (m) return;
     const a = Math.sin(clock.elapsedTime * 0.095) * 0.37 + 0.32;
     const r = gun ? 17 : 10;
-    const lobbyFov = gun ? 37 : fitting ? 35 : 51;
+    const lobbyFov = lineup ? 32 : 51;
     if (camera.fov !== lobbyFov) {
       camera.fov = lobbyFov;
       camera.updateProjectionMatrix();
     }
+    if (lineup) {
+      camera.position.set(0, 0.34, 4);
+      camera.rotation.set(0, 0, 0);
+      return;
+    }
     camera.position.set(Math.sin(a) * r, gun ? 11 : 3.2, Math.cos(a) * r);
     camera.lookAt(0, 1.2, -4);
   });
+  if (lineup) return <ArenaLineup id={id} gun={gun} still={calm()} />;
   return (
     <>
       <Battleground
         gun={gun}
         size={m?.size ?? 2}
         stage={Math.min(m?.stage ?? 0, 3)}
-        dungeon={fitting || m?.mode === "hunt"}
+        dungeon={m?.mode === "hunt"}
       />
-      {fitting && <directionalLight intensity={2.6} position={[4, 6, 9]} />}
-      {fitting && (
-        <Suspense fallback={<LoadingAsset />}>
-          <DungeonPreview id={id} />
-        </Suspense>
-      )}
-      {gun && !m && room?.phase !== "done" && (
-        <Suspense fallback={<LoadingAsset />}>
-          <GunPreview id={id} />
-        </Suspense>
-      )}
       {m &&
         (clip ? (
           <Playback key="replay" clip={clip} id={id} end={end} />

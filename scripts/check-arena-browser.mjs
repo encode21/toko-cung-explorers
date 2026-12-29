@@ -152,14 +152,17 @@ try {
       return start.apply(this, args);
     };
   });
-  await phone.getByText("Kesatria Surya", { exact: true }).waitFor();
+  await phone.getByRole("button", { name: "Pedang", exact: true }).waitFor();
   await shot(phone, "lobby");
   await click(phone, "Prestasi");
   await phone.getByRole("dialog", { name: "Prestasi Kaldera" }).waitFor();
   await shot(phone, "progress");
   await click(phone, "Tutup prestasi");
+  await click(phone, "Kostum");
   await click(phone, "Kostum berikutnya");
   await phone.getByText("Penyihir Bulan", { exact: true }).waitFor();
+  await click(phone, "Tutup");
+  await click(phone, "Pedang");
   for (const [blade, costume, name] of [
     ["Frost", "Benteng Embun", "tanker"],
     ["Abyss", "Bayang Gerhana", "assassin"],
@@ -168,12 +171,16 @@ try {
     ["Thunder", "Penyihir Bulan", "witch"],
   ]) {
     await click(phone, blade);
+    await click(phone, "Kostum");
     await phone.getByText(costume, { exact: true }).waitFor();
+    await click(phone, "Pedang");
     await shot(phone, name);
   }
+  await click(phone, "Level");
   await click(phone, "Sulit");
   await click(phone, "Buat ruang");
   await phone.waitForFunction(() => window.arena.getState().data.room?.level === 2);
+  await click(phone, "Level");
   await click(phone, "Normal");
   await click(phone, "Mulai");
   await phone.waitForSelector(".battle-pad .is-fire");
@@ -225,9 +232,11 @@ try {
   await phone.getByText("Buat ruang", { exact: true }).waitFor();
   await phone.waitForFunction(() => window.dungeonAudio.loops === 0);
   const friend = await open("p3", "sword");
+  await click(phone, "Mode");
   await click(phone, "Best of 3");
-  assert.equal(await phone.locator(".battle-outfit").count(), 0);
+  assert.equal(await phone.getByRole("button", { name: "Kostum", exact: true }).count(), 0);
   await click(phone, "Buat ruang");
+  await click(friend, "Ruang");
   await friend.getByText(/Pemain p0 · Best of 3/).click();
   await click(friend, "Siap");
   await click(phone, "Mulai");
@@ -425,12 +434,16 @@ try {
     await shot(phone, "shatter-" + stage, 320);
     await phone.getByText("Main lagi", { exact: true }).waitFor();
     assert.equal(await phone.getByText("Tantang bos").count(), stage < 5 ? 1 : 0);
-    await shot(phone, "won-" + stage, 50);
+    await phone.getByRole("region", { name: "MVP pertandingan" }).waitFor();
+    await shot(phone, "won-" + stage, 900);
+    await click(phone, "Skor");
+    await click(phone, "Podium");
   }
   await phone.close();
   const a = await open("p1", "gun");
   const b = await open("p2", "gun", true);
-  await shot(a, "gun-lobby");
+  await shot(a, "gun-lobby", 1100);
+  await click(b, "Kostum");
   for (let outfit = 0; outfit < 5; outfit++) {
     await b.waitForFunction((n) => (window.arena.getState().data.outfit ?? 0) === n, outfit);
     await shot(b, "outfit-" + outfit);
@@ -438,13 +451,23 @@ try {
   }
   await click(b, "Kostum sebelumnya");
   await b.waitForFunction(() => window.arena.getState().data.outfit === 4);
+  await click(b, "Tutup");
   await b.setViewportSize({ width: 1024, height: 768 });
   await shot(b, "gun-tablet");
   await b.setViewportSize({ width: 844, height: 390 });
   await click(a, "Buat ruang");
+  await click(b, "Ruang");
   await b.getByText(/Pemain p1 · Capture Point/).click();
+  await click(b, "Tim Blue");
+  await a.waitForFunction(() => window.arena.getState().data.room.players[1].team === 0);
+  for (const page of [a, b]) await page.locator(".prep-tag").nth(1).waitFor();
+  await shot(b, "gun-teammates");
+  await click(b, "Tim Red");
+  await a.waitForFunction(() => window.arena.getState().data.room.players[1].team === 1);
   await click(b, "Siap");
+  await click(a, "Bot");
   await click(a, "Sulit");
+  await click(a, "Tutup");
   await b.waitForFunction(() => window.arena.getState().data.room.level === 2);
   assert.equal(await a.evaluate(() => window.arena.getState().data.room.players[1].outfit), 4);
   await shot(a, "gun-room");
@@ -453,10 +476,14 @@ try {
   await a.waitForSelector(".battle-cross");
   await b.waitForSelector(".battle-pad .is-fire");
   await a.waitForFunction(() => window.arena.getState().data.room.intro <= 0);
+  const gunSpawn = await b.evaluate(() => window.arena.getState().data.room.players[0].z);
   await a.keyboard.down("w");
   await a.waitForTimeout(450);
   await a.keyboard.up("w");
-  await b.waitForFunction(() => window.arena.getState().data.room.players[0].z < 21);
+  await b.waitForFunction(
+    (spawn) => window.arena.getState().data.room.players[0].z < spawn - 1,
+    gunSpawn,
+  );
   await shot(a, "gun");
   assert.deepEqual(
     await a.evaluate(() => window.arena.getState().data.room.players.map((p) => [p.team, p.yaw])),

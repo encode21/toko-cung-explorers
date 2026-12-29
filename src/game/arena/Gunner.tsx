@@ -1,17 +1,16 @@
 /** @jsxImportSource @/game/jsx */
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Group, MathUtils, Object3D, Vector3, type PerspectiveCamera } from "three";
-import { avatarFromSeed, type AvatarConfig } from "@/identity/avatar";
+import { Group, MathUtils, Object3D, Vector3 } from "three";
+import { type AvatarConfig } from "@/identity/avatar";
 import { DEFAULT_EXPLORER } from "@/identity/explorer";
-import { useProfile } from "@/identity/profile-store";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
 import { readParachuteGrip } from "../avatar/hand-grip";
 import { useSceneryModel } from "../engine/model-memory";
 import { reach } from "./two-hands";
 import { Gun } from "./Weapons";
 import { reloadPose } from "./gun-motion";
-import { useArena, type Fighter } from "./store";
+import { type Fighter } from "./store";
 
 // Same order as the relay's outfit list and the sockets exported by cawang.py.
 const fabrics = [
@@ -167,43 +166,6 @@ export function Gunner({ avatar, kit, outfit, player: p, speed }: Props) {
       <group ref={held}>
         <Gun kit={kit} player={p} />
       </group>
-    </group>
-  );
-}
-
-export function GunPreview({ id }: { id: string }) {
-  const root = useRef<Group>(null);
-  const snapshot = useArena((s) => s.data);
-  const player = snapshot?.room?.players.find((p) => p.id === id);
-  const profile = useProfile((s) => s.appearanceDraft ?? s.profile?.avatar);
-  const avatar = useMemo(() => profile ?? avatarFromSeed(id), [profile, id]);
-  const outfit = player?.outfit ?? snapshot?.outfit ?? 0;
-  const [, trim] = fieldColors(outfit);
-  useFrame(({ camera, size, clock }) => {
-    const g = root.current!;
-    // Keep the model centred in the space beside the lobby, using the existing canvas.
-    const height = 2 * 3 * Math.tan(MathUtils.degToRad((camera as PerspectiveCamera).fov * 0.5));
-    const width = (height * size.width) / size.height;
-    const scale = Math.min(height * 0.336, width * 0.215);
-    g.position
-      .set(width * 0.317, -height * 0.222, -3)
-      .applyQuaternion(camera.quaternion)
-      .add(camera.position);
-    g.quaternion.copy(camera.quaternion);
-    g.rotateY(-Math.atan((width * 0.317) / 3) - 0.28 + Math.sin(clock.elapsedTime * 0.65) * 0.095);
-    g.scale.setScalar(scale);
-  });
-  return (
-    <group ref={root}>
-      <Gunner avatar={avatar} kit={player?.kit ?? snapshot?.kit ?? 0} outfit={outfit} />
-      <mesh position-y={-0.06}>
-        <cylinderGeometry args={[0.75, 0.7, 0.108, 48]} />
-        <meshStandardMaterial color="#1a2434" />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.003}>
-        <ringGeometry args={[0.686, 0.706, 56]} />
-        <meshBasicMaterial color={trim} />
-      </mesh>
     </group>
   );
 }

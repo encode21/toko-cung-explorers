@@ -2,8 +2,20 @@
 
 ## 29 Desember 2026
 
+### Markas Cawang
+
+- Game-New: Pilih tim Red atau Blue di lobi 3D dan bertanding hingga 5 lawan 5.
+- Game-New: Tim pemenang tampil bersama di podium dengan MVP di tengah.
+- Game-Fix: Arena kini lebih luas dengan jalur samping dan tempat berlindung tambahan.
+- Game-Fix: Bot dan pemain yang terkena ledakan kini tersentak disertai percikan dan asap.
+
+Pilih **Red** atau **Blue** di atas, lalu atur senjata dan kostum di bawah. Jika kamu belum memilih atau tim pilihanmu penuh, kamu akan masuk ke tim yang tersedia. Jika keduanya penuh, kamu bisa menonton. Buat ruang atau buka **Ruang** untuk bergabung dengan teman. Di dalam ruang, kamu bisa berpindah ke tim yang belum penuh atau mengetuk ikon mata untuk menonton.
+Ketua ruang bisa menambahkan bot lewat **Bot** agar kedua tim seimbang. Tekan **Siap** lagi kalau kamu berganti tim. Setelah pertandingan, buka **Skor** untuk melihat peserta dan hasilnya.
+
 ### Gua Kaldera
 
+- Game-New: Lobi 3D Gua Kaldera menampilkan anggota kelompok bersama pedang dan kostum mereka.
+- Game-New: Setelah menang, seluruh kelompok tampil bersama MVP di tengah podium.
 - Game-New: Setiap peran kini langsung memakai kostum khas saat kamu memilih pedangnya.
 - Game-Fix: Ayunan pedang kini mengikuti gerak tangan dan putaran badan, dengan kamera di sisi pedang.
 - Game-Fix: Saat monster bangkit, suara tanah retak dan bebatuan bergeser kini menggantikan dua bunyi hentakan.
@@ -18,8 +30,9 @@
 - Game-Fix: Tebasan, jurus, dan gerak kamera kini lebih jelas saat bertarung.
 - Game-Fix: Kursor bebas saat menjelajah dan tetap bebas di tablet.
 
+Tekan **Skor** untuk membuka hasil pertempuran dan **Podium** untuk kembali melihat kelompokmu. Serangan, eliminasi, dan pemulihan HP teman ikut menentukan MVP.
 Pilih Inferno untuk Fighter, Thunder untuk Mage, Frost untuk Tanker, Abyss untuk Assassin, atau Celestial untuk Support. Ketua kelompok memilih kesulitan sebelum mulai.
-Gunakan panah di bawah karakter untuk mengganti kostum atau memilih **Kostum sendiri**. Saat kamu memilih pedang lagi, kostum akan mengikuti perannya.
+Buka **Pedang** untuk memilih peran, **Kostum** untuk mengganti penampilan, dan **Level** untuk mengatur kesulitan. Pilih **Undang teman** sebelum membuat ruang, lalu buka **Undang**. Temanmu bisa menerima undangan melalui **Ruang** di channel yang sama.
 Di dungeon, arahkan Jurus 1 ke barisan penjaga. Jurus 2 mengangkat musuh di sekitar lalu membantingnya. Ultimate menerjang dan menyambung tebasan udara dengan hantaman elemen. Bos tidak bisa dilontarkan. Kamu bisa menghindar di tengah kombo, tetapi waktu tunggu jurus tetap berjalan.
 Di komputer, seret dengan tombol kanan untuk memutar kamera. Klik kanan singkat atau tekan R untuk menangkis. Tekan F untuk mengunci atau melepas target, Q dan E untuk jurus, serta X untuk Ultimate. Di layar sentuh, geser untuk melihat sekitar dan ketuk mahkota untuk Ultimate.
 Pencapaian tetap tersimpan jika tim tumbang. Setiap tahap memberi poin sekali per tingkat kesulitan. Kalahkan Raksasa Kaldera untuk memamerkan pedang emas di punggungmu saat kembali ke World.

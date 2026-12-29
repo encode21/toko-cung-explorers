@@ -197,6 +197,8 @@ export const goal = {
   hunt: 4,
 };
 export const gunModes = ["capture", "deathmatch", "elimination", "bomb"];
+export const gunTeamSize = 5;
+export const gunRoomLimit = 12;
 export const duelModes = ["best", "life", "duel"];
 export const DT = 1 / 30;
 /** Capture zones and bomb sites share this radius. Seconds for the bomb mode. */
@@ -219,7 +221,7 @@ const trails = [
   { length: 136, width: 5.5, x: [0, 11, -6, 10, 0, -14, 3, -9, 0] },
 ];
 export function bounds(gun, size, stage, dungeon = false) {
-  const wall = gun ? 20 + size * 4 : dungeon ? [16, 8, 18, 20][stage] : 12;
+  const wall = gun ? 28 + size * 4 : dungeon ? [16, 8, 18, 20][stage] : 12;
   const depth = dungeon && stage === 1 ? 18 : wall;
   const boxes = [];
   function box(x, z, w, d, h, kind) {
@@ -237,7 +239,17 @@ export function bounds(gun, size, stage, dungeon = false) {
       box(-10 * s, -11 * s, 3, 3, 1.3, "crate");
       box(13 * s, 10 * s, 4, 2.4, 2.6, "freight");
       if (size >= 2) box(17 * s, 5 * s, 3, 7, 3, "freight");
-      if (size === 3) box(21 * s, -9 * s, 6, 12, 6, "roof");
+      if (size >= 3) box(21 * s, -9 * s, 6, 12, 6, "roof");
+      if (size >= 4) {
+        box(-22 * s, (wall - 16) * s, 6, 4, 3, "freight");
+        box(25 * s, 12 * s, 5, 6, 5, "roof");
+      }
+      // Mirrored side lanes. Leave the wall route open behind each objective.
+      box((wall - 5) * s, 8 * s, 3, 8, 2.6, "freight");
+      box((wall - 4.5) * s, -5.5 * s, 3, 3, 1.3, "crate");
+      box((wall - 11) * s, -12 * s, 7, 4, 4.5, "roof");
+      box(14 * s, (wall - 12) * s, 8, 3, 2.6, "freight");
+      box(9 * s, (wall - 9) * s, 3, 3, 1.3, "crate");
       box(5.8 * s, -1.6 * s, 1.5, 1.5, 11, "mast");
     }
   } else if (stage !== 1) {
@@ -247,7 +259,7 @@ export function bounds(gun, size, stage, dungeon = false) {
         box((wall - inset) * x, (depth - inset - 1) * z, 1.45, 1.45, 4.8, "pillar");
   }
   // On the halfway line, so neither team starts closer to any of them.
-  const side = [18.5, 22.5, 26.5][size - 1];
+  const side = wall - 9;
   const points = gun
     ? [
         { id: "A", x: -side, z: 0 },

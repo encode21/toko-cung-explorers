@@ -204,7 +204,12 @@ function encounter(m) {
       65,
     );
 }
+function resetContributions(m) {
+  m.podium = null;
+  for (const p of m.players) p.kills = p.dealt = p.healed = p.objectives = 0;
+}
 export function retry(m) {
+  resetContributions(m);
   m.score[0] = m.stage;
   for (const p of m.players) p.waiting = false;
   m.winner = null;
@@ -219,7 +224,7 @@ export function start(m) {
   m.serial = 0;
   m.reason = "";
   m.size = m.players.filter((p) => p.team === 0).length;
-  for (const p of m.players) p.kills = 0;
+  resetContributions(m);
   round(m);
 }
 export function finish(m, winner, reason = "") {
@@ -227,6 +232,26 @@ export function finish(m, winner, reason = "") {
   m.winner = winner;
   m.reason = reason;
   m.pause = 0;
+  if (!m.gun && !(m.mode === "hunt" && winner === 0)) return;
+  // Freeze the lineup before anyone leaves. MVP first, prefer humans on ties.
+  const score = (p) => p.dealt + p.kills * 50 + p.healed * 1.5 + p.objectives * 150;
+  m.podium = m.players
+    .filter((p) => p.team === winner && p.team >= 0 && !p.waiting)
+    .map(
+      ({
+        id,
+        name,
+        connection,
+        outfit,
+        kit,
+        kills,
+        dealt = 0,
+        healed = 0,
+        objectives = 0,
+        bot,
+      }) => ({ id, name, connection, outfit, kit, kills, dealt, healed, objectives, bot }),
+    )
+    .sort((a, b) => score(b) - score(a) || Number(!!a.bot) - Number(!!b.bot));
 }
 function point(m, team, why) {
   if (++m.score[team] >= goal[m.mode]) finish(m, team, why);
@@ -299,6 +324,8 @@ function hurt(m, p, a, amount, weight = 1, head = false, kit = p.slot ? 4 : p.ki
   if (absorbed) a.shield -= absorbed;
   const damage = Math.min(a.hp, amount - absorbed);
   a.hp -= damage;
+  if (damage && (m.gun || (m.mode === "hunt" && a.team === 1)) && p.kit !== undefined)
+    p.dealt = (p.dealt ?? 0) + damage;
   if (m.mode === "hunt" && a.team === 0) {
     emit(m, damage ? "wound" : "block", a, a.x, a.y + 1, a.z);
     Object.assign(m.effects.at(-1), { amount: damage || absorbed, big: !!p.boss });
@@ -364,6 +391,12 @@ function toss(m, p) {
   });
   emit(m, "throw", p);
 }
+function splash(m, target, source, amount) {
+  emit(m, "splash", target, target.x, target.y + eyeHeight(target) * 0.68, target.z);
+  const hit = m.effects.at(-1);
+  hit.amount = amount;
+  hit.yaw = Math.atan2(target.x - source.x, target.z - source.z);
+}
 function burst(m, n) {
   m.effects.push({ id: ++m.serial, kind: "boom", actor: n.by, x: n.x, y: n.y, z: n.z, age: 0 });
   const p = m.players.find((v) => v.id === n.by);
@@ -376,7 +409,8 @@ function burst(m, n) {
     const dir = { x: (t.x - o.x) / d, y: (t.y + 0.92 - o.y) / d, z: (t.z - o.z) / d };
     if (rayMap(m.map, o, dir) < d) continue;
     const power = grenade.damage * (1 - 0.8 * clamp((d - 1.3) / (grenade.radius - 1.3), 0, 1));
-    hurt(m, p, t, Math.round(power), 1.2, false, 5);
+    const damage = hurt(m, p, t, Math.round(power), 1.2, false, 5);
+    if (damage) splash(m, t, o, damage);
     if (m.phase === "done") return;
   }
 }
@@ -422,8 +456,10 @@ function capture(m, alive) {
     if (z.fill >= 99.999) z.team = 0;
     else if (z.fill <= -99.999) z.team = 1;
     else if ((z.team === 0 && z.fill <= 0) || (z.team === 1 && z.fill >= 0)) z.team = -1;
-    if (z.team !== before && z.team >= 0)
+    if (z.team !== before && z.team >= 0) {
+      for (const p of inside) if (p.team === z.team) p.objectives++;
       emit(m, "taken", inside.find((p) => p.team === z.team) ?? { id: "" }, z.x, 0.1, z.z);
+    }
     if (z.team >= 0) m.score[z.team] = Math.min(100, m.score[z.team] + 0.4 * DT);
   }
   const top = m.score[0] >= m.score[1] ? 0 : 1;
@@ -440,6 +476,7 @@ function handle(m, p, i) {
   p.immune = 0;
   if (p.use < bombTimes[job]) return true;
   p.use = 0;
+  p.objectives++;
   if (job === "plant") {
     m.bomb = { x: p.x, y: 0, z: p.z, ttl: bombTimes.fuse };
     emit(m, "planted", p);
@@ -459,6 +496,7 @@ function bombRound(m, alive) {
       m.effects.push({ id: ++m.serial, kind: "blast", actor: "", x, y: 0.3, z, age: 0 });
       for (const p of alive)
         if (Math.hypot(p.x - x, p.y, p.z - z) < 9) {
+          splash(m, p, m.bomb, p.hp);
           p.hp = p.speed = 0;
           emit(m, "out", p);
         }
@@ -593,6 +631,7 @@ function protect(m, p, radius, heal, shield) {
     const amount = Math.min(ally.max - ally.hp, heal);
     if (amount <= 0) continue;
     ally.hp += amount;
+    if (ally !== p) p.healed = (p.healed ?? 0) + amount;
     emit(m, "heal", ally, ally.x, 1.7, ally.z);
     m.effects.at(-1).amount = amount;
   }

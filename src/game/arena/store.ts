@@ -95,6 +95,8 @@ export type Effect = Point & {
   actor: string;
   age: number;
   kind: string;
+  /** Outward direction of an explosion that actually struck this actor. */
+  yaw?: number;
   amount?: number;
   big?: boolean;
   /** Which elemental blend went off. */
@@ -114,6 +116,16 @@ export function isCalderaImpact(e: Effect, mob: Mob) {
 }
 // Your own landed blow briefly holds the swing and shakes the camera. A deflect also punches in.
 export const impact = { until: 0, power: 0, zoom: 0 };
+export type Winner = Pick<
+  Fighter,
+  "id" | "connection" | "name" | "kit" | "outfit" | "kills" | "bot"
+> & {
+  dealt: number;
+  healed: number;
+  objectives: number;
+};
+// Horizontal fractions shared by the 3D lineup and the HUD nameplates.
+export const podiumX = (rank: number) => [0, -0.19, 0.19, -0.38, 0.38][rank] ?? 0;
 export type Match = {
   id: string;
   game: number;
@@ -131,6 +143,7 @@ export type Match = {
   effects: Effect[];
   score: number[];
   winner: number;
+  podium?: Winner[] | null;
   reason: string;
   /** Capture zones or bomb sites. fill runs from -100 (red) to 100 (blue), on counts who stands there. */
   points: { id: string; x: number; z: number; team?: number; fill?: number; on?: number[] }[];
@@ -148,6 +161,7 @@ export type Match = {
   breakTime: number;
 };
 export type Snapshot = {
+  team?: number;
   kit?: number;
   outfit?: number;
   room: Match | null;
@@ -165,6 +179,16 @@ export type Snapshot = {
     level: number;
   }[];
 };
+export function lobbySquad(data: Snapshot, id: string) {
+  const player = data.room?.players.find((p) => p.id === id);
+  const team = player?.team ?? data.team ?? 0;
+  const players = data.room?.players ?? [];
+  const shown = team < 0 ? players.find((p) => p.team >= 0)?.team : team;
+  const duel = data.room && !data.room.gun && data.room.mode !== "hunt";
+  const squad = players.filter((p) => duel || p.team === shown);
+  if (player && team >= 0) squad.sort((a, b) => Number(b === player) - Number(a === player));
+  return { team, squad };
+}
 export const useArena = create<{
   data: Snapshot | null;
   watch: number;
@@ -184,22 +208,25 @@ export const useArena = create<{
 }));
 let finaleTimer: ReturnType<typeof setTimeout> | undefined;
 export function arenaMessage(data: Snapshot | null) {
-  // Save the result immediately, but keep the last battlefield visible for the shatter.
+  // Save the result immediately, but let the last shatter or blast finish on the field.
   const previous = useArena.getState();
   const before = previous.data?.room;
   const room = data?.room;
-  const won =
-    room?.mode === "hunt" &&
+  const finish =
+    (room?.gun || (room?.mode === "hunt" && room.winner === 0)) &&
     room.phase === "done" &&
-    room.winner === 0 &&
     before?.id === room.id &&
     before.game === room.game;
-  const start = won && before.phase === "play" && room.effects.some((e) => e.kind === "out");
-  if (!won || start) clearTimeout(finaleTimer);
-  if (start) finaleTimer = setTimeout(() => useArena.setState({ finale: false }), 1550);
+  const start =
+    finish &&
+    before.phase === "play" &&
+    room.effects.some((e) => e.kind === (room.gun ? "splash" : "out"));
+  if (!finish || start) clearTimeout(finaleTimer);
+  if (start)
+    finaleTimer = setTimeout(() => useArena.setState({ finale: false }), room.gun ? 650 : 1550);
   useArena.setState({
     data,
-    finale: start || (won && previous.finale),
+    finale: start || (finish && previous.finale),
     ...(!data?.room || data.room.phase !== "play" ? { watch: 0, locked: false, menu: false } : {}),
   });
 }

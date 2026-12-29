@@ -75,6 +75,23 @@ function build(gun: boolean, size: number, stage: number, dungeon: boolean) {
       box(0, 0.005, i, 2 * w, 0.008, 0.035, "#506474");
     }
     for (const s of [-1, 1]) {
+      // Broken lane lines and twin chevrons guide both teams toward the outer sites.
+      for (const end of [-1, 1]) {
+        const lane = s * (w - 9);
+        for (let i = 5; i < d - 9; i += 3) box(lane, 0.018, end * i, 0.13, 0.016, 1.65, "#f3d084");
+        for (const offset of [-1, 1])
+          for (const mark of [4, 5])
+            box(
+              lane + offset * 0.52,
+              0.034,
+              end * mark,
+              1.34,
+              0.018,
+              0.19,
+              "#ffe7a6",
+              -offset * end * 0.6,
+            );
+      }
       box(0, 1.7, s * (d + 0.18), w * 2, 3.4, 0.36, "#41576a");
       box(s * (w + 0.18), 1.7, 0, 0.36, 3.4, d * 2, "#41576a");
       for (let i = -w; i <= w; i += 4) {
@@ -87,7 +104,7 @@ function build(gun: boolean, size: number, stage: number, dungeon: boolean) {
     }
     for (let j = 0; j < 34; j++) {
       const a = j * 2.4,
-        r = 58 + (j % 7) * 4,
+        r = w * Math.SQRT2 + 14 + (j % 7) * 4,
         x = Math.cos(a) * r,
         z = Math.sin(a) * r,
         h = 9 + ((j * 19) % 24);
@@ -107,7 +124,7 @@ function build(gun: boolean, size: number, stage: number, dungeon: boolean) {
     }
     // A perimeter of concrete galleries, terracotta barracks and service alleys.
     for (const s of [-1, 1])
-      for (let j = -5; j <= 5; j++) {
+      for (let j = -Math.round(w / 6.4); j <= Math.round(w / 6.4); j++) {
         const q = j * 6.4,
           h = 7 + ((j * j + 7) % 8);
         for (const axis of [0, 1]) {
