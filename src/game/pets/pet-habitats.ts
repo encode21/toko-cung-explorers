@@ -17,6 +17,14 @@ const palette = {
   shop: "#927364",
 };
 
+// Keep the raptor on the bridge and Kirana on the stepping stone to its left.
+export const safariSpots = {
+  panda: { x: -2.42, y: 0.09, z: 1.226 },
+  kirana: { x: -1.54, y: 0.79, z: -0.28 },
+  raptor: { x: 0, y: 0.572, z: -0.666 },
+  gorila: { x: 2.29, y: 0.09, z: 1.226 },
+};
+
 // Each wedge shares the same radial seam. Rounded cabinet corners stay behind the low glass.
 export function habitatBase(zone: PetZone) {
   const b = new Pieces(),
@@ -29,6 +37,11 @@ export function habitatBase(zone: PetZone) {
   b.geometry(floor.translate(0, 0.044, 0), palette[zone.id]);
   b.box(nut, [0, 0.062, 2.694], [frontWidth, 0.124, 0.069], 0.022);
   b.box("#ffca78", [0, 0.115, 2.699], [frontWidth, 0.016, 0.081]);
+  if (zone.id === "safari") {
+    const { x, y, z } = safariSpots.kirana;
+    b.tube("#aa9579", [x, y / 2, z], 0.59, 0.68, y - 0.2, [0, 0, 0], 12);
+    b.tube("#dfc8a5", [x, y - 0.056, z], 0.57, 0.615, 0.112, [0, 0.13, 0], 12);
+  }
   if (zone.id !== "shop") {
     const c = zone.id === "safari" ? "#477631" : zone.color;
     b.box(nut, [0, 4.211, -1.748], [5.51, 1.13, 0.197], 0.096);

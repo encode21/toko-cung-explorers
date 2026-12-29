@@ -1,5 +1,5 @@
 import { riding, localOnFoot } from "./on-foot";
-import { mountLook, usePetRide } from "./ride";
+import { mountLook, usePetRide, wingedMount, usesJumpPose, petFlight } from "./ride";
 import { remoteJetSki } from "../seribu/jet-ski-ride";
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -11,7 +11,7 @@ import { setLocalPet } from "@/net/local-pose";
 import { remoteStates } from "@/net/useWorldChannel";
 import { useGame } from "@/state/game-store";
 import { animatePet, trickFrame, type TrickFrame } from "./tricks";
-import { companionRig } from "./companion";
+import { worldPetRig } from "./companion";
 import {
   createFollower,
   decodePet,
@@ -19,6 +19,7 @@ import {
   followStop,
   isPetLook,
   petLook,
+  stageFor,
   strayPosition,
   strayTarget,
   type Follower,
@@ -28,7 +29,7 @@ import { inOwnGang, petScene, usePets } from "./store";
 
 type Point = [number, number, number];
 type Cat = {
-  rig: ReturnType<typeof companionRig> & { mountPoint?: Object3D };
+  rig: ReturnType<typeof worldPetRig> & { mountPoint?: Object3D };
   body: Follower;
   look: PetLook;
   sit: number;
@@ -67,21 +68,22 @@ export function Pets() {
     };
   }, []);
 
-  useFrame(({ clock, scene }, rawDelta) => {
+  useFrame(({ clock, scene, camera }, rawDelta) => {
     if (!root.current) return;
     const delta = Math.min(rawDelta, 0.05);
     const seen = new Set<string>();
-    const show = (id: string, look: PetLook, start: () => Follower) => {
+    const show = (id: string, look: PetLook, start: (stop: number) => Follower) => {
       let cat = cats.current.get(id);
       if (!cat || cat.look !== look) {
         cat?.rig.root.removeFromParent();
         cat?.rig.dispose();
         const { kind, stage, accessory, coat } = decodePet(look);
-        const rig = companionRig(kind, stage, accessory, false, coat);
+        const rig = worldPetRig(kind, stage, accessory, false, coat);
         rig.root.traverse((part) => {
           part.raycast = () => {};
         });
-        cat = { rig, body: cat?.body ?? start(), look, sit: 0, stop: followStop(kind, stage) };
+        const stop = followStop(kind, stage);
+        cat = { rig, body: cat?.body ?? start(stop), look, sit: 0, stop };
         cat.rig.root.name = `Pet:${id}`;
         root.current!.add(cat.rig.root);
         cats.current.set(id, cat);
@@ -99,7 +101,14 @@ export function Pets() {
         clock.elapsedTime,
         delta,
         body.yaw,
-        { speed: body.speed, sit: cat.sit, roll: 0, happy },
+        {
+          speed: body.speed,
+          sit: cat.sit,
+          roll: 0,
+          happy,
+          idleSeconds: body.idle,
+          distance: camera.position.distanceTo(rig.root.position),
+        },
         frame,
       );
     };
@@ -108,7 +117,7 @@ export function Pets() {
     const { pendingTeleport, playerPos } = useGame.getState();
     const player = pet && find(found.current, scene, "Player");
     let own: Cat | null = null;
-    const mount = usePetRide.getState().look;
+    const { look: mount, target } = usePetRide.getState();
     if (!mount && pet && player && !pendingTeleport) {
       player.getWorldPosition(world);
       const feet: Point = [world.x, world.y - 0.83, world.z];
@@ -118,9 +127,19 @@ export function Pets() {
       const home = useHome.getState();
       if (pet.adopted) {
         if (home.inside ? !home.guest : out && localOnFoot()) {
-          // Runs up to greet whoever just came home or entered the world.
-          own = show("own", petLook(pet), () => createFollower(feet, yaw, home.inside ? 2 : 4));
-          follow(own.body, feet, yaw, delta, own.stop);
+          // Greet from screen right so adult Kirana doesn't hide the player.
+          // A teleport places the pet beside the owner, a quarter turn from
+          // the normal greeting. Use the destination yaw even during recentering.
+          let greeting = yaw;
+          let resetYaw = yaw;
+          if (pet.kind === "kirana" && !pet.egg && stageFor(pet.bond) === 3) {
+            resetYaw = player.userData["orbitYaw"]?.current ?? yaw;
+            greeting = resetYaw + Math.PI / 2;
+          }
+          own = show("own", petLook(pet), (stop) =>
+            createFollower(feet, greeting, home.inside ? 2 : 4, stop),
+          );
+          follow(own.body, feet, resetYaw, delta, own.stop);
         }
       } else if (inOwnGang() && !home.inside) {
         const spot = strayPosition(useGang.getState().data!, pet.spot);
@@ -157,7 +176,10 @@ export function Pets() {
     }
     petScene.position = own ? own.body.position : null;
     petScene.mountPoint = own?.rig.mountPoint?.getWorldPosition(mountPoint) ?? null;
-    setLocalPet(mount ?? (own && pet?.adopted ? own.look : undefined));
+    setLocalPet(
+      mount ?? (own && pet?.adopted ? own.look : undefined),
+      wingedMount(mount) ? target !== null : usesJumpPose(mount) ? petFlight.jumping : undefined,
+    );
 
     const range = LOW_QUALITY ? 12 : 40;
     for (const [id, s] of remoteStates) {
@@ -171,7 +193,7 @@ export function Pets() {
       const owner = find(found.current, scene, `remote-${id}`);
       if (!owner?.visible || riding(id) || remoteJetSki(s) !== null) continue;
       const feet: Point = [owner.position.x, owner.position.y, owner.position.z];
-      const cat = show(id, s.pet, () => createFollower(feet, owner.rotation.y));
+      const cat = show(id, s.pet, (stop) => createFollower(feet, owner.rotation.y, 0, stop));
       follow(cat.body, feet, owner.rotation.y, delta, cat.stop);
       draw(cat);
     }

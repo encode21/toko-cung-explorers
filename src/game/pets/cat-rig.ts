@@ -16,7 +16,23 @@ import type { PetLook } from "./model";
 export const CAT_URL = "/assets/pets/oyen.glb";
 type XYZ = [number, number, number];
 
+export type FlightPose = {
+  /** 0 flapping, 1 gliding at speed. */
+  glide: number;
+  /** Signed vertical effort, from full dive (-1) to full climb (+1). */
+  climb: number;
+  /** Output pulse, once on each downstroke or body wave. */
+  beat: boolean;
+};
+
 export type CatPose = {
+  /** Facing of the rider's parent. The mount itself has no local yaw. */
+  heading?: number;
+  flight?: FlightPose | undefined;
+  jumping?: boolean;
+  /** Camera distance in metres. Catalogue previews default to full detail. */
+  distance?: number;
+  idleSeconds?: number;
   trick?: import("./tricks").TrickFrame | undefined;
   speed: number;
   /** 0 standing, 1 sitting. */

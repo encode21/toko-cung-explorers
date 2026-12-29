@@ -14,8 +14,10 @@ export function setLocalBoat(pose?: BoatPose) {
 }
 
 export let localPet: PetLook | undefined;
-export function setLocalPet(look?: PetLook) {
+export let localPetFlying: boolean | undefined;
+export function setLocalPet(look?: PetLook, flying?: boolean) {
   localPet = look;
+  localPetFlying = flying;
 }
 
 let anim: string | undefined;

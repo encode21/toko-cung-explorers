@@ -13,7 +13,7 @@ import { useTravelScene } from "@/ui/hud/travel-loader";
 import { useGame } from "@/state/game-store";
 import { useGameUi } from "@/state/game-ui-store";
 import { usePets } from "./store";
-import { adultPet, usePetRide } from "./ride";
+import { petTravelMode, usePetRide } from "./ride";
 import { decodePet } from "./model";
 export function petOutdoors() {
   const game = useGame.getState(),
@@ -32,7 +32,12 @@ export function rideValid() {
   const { look } = usePetRide.getState(),
     { data, out } = usePets.getState();
   return (
-    look && data && out && adultPet(data) && data.kind === decodePet(look).kind && petOutdoors()
+    look &&
+    data &&
+    out &&
+    petTravelMode(data) &&
+    data.kind === decodePet(look).kind &&
+    petOutdoors()
   );
 }
 export const riding = (id: string) => {

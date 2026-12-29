@@ -2,6 +2,10 @@ export type CatKind = "oyen" | "persia" | "kucing";
 export function isCat(kind: string): kind is CatKind {
   return kind === "oyen" || kind === "persia" || kind === "kucing";
 }
+// World models and their interaction markers share the same reduction.
+// Eggs and the fixed-camera previews keep their original scale.
+export const CAT_WORLD_SCALE = 0.68;
+
 export type CatCoat = {
   name: string;
   pattern: "solid" | "siam" | "tabby" | "calico" | "tuxedo" | "bicolor" | "persia";

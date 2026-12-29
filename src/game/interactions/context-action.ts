@@ -31,7 +31,7 @@ import { useHomeDesign } from "@/game/home/design-store";
 import { homeInteractions } from "@/game/home/interaction-layout";
 import { useGang } from "@/game/gang/store";
 import { gangContextActions } from "@/game/gang/context-action";
-import { usePetRide, leaveSaddle } from "@/game/pets/ride";
+import { usePetRide, leaveSaddle, isGorillaCarry } from "@/game/pets/ride";
 import { petContextActions } from "@/game/pets/actions";
 import { barnContextActions } from "@/game/barn/actions";
 import { easyJobsContextActions } from "@/game/easyjobs/actions";
@@ -165,7 +165,7 @@ export function contextActions(): ContextAction[] {
       {
         id: "pet:dismount",
         label: petRide.target === null ? "Turun" : "Mendarat",
-        title: "Tunggangan",
+        title: isGorillaCarry(petRide.look) ? "Gorila" : "Tunggangan",
         priority: 0,
         distance: 0,
         busy: petRide.landing,

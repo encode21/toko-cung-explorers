@@ -7,12 +7,18 @@ import {
   Float32BufferAttribute,
   Group,
   type Material,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
   SphereGeometry,
   TorusGeometry,
+  Bone,
+  Skeleton,
+  SkinnedMesh,
+  Sphere,
+  Uint16BufferAttribute,
   Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -54,6 +60,7 @@ export class Pieces {
     rings: [number, number, number, number, number][],
     sides = 12,
     pattern?: (x: number, y: number, z: number) => [string, number] | undefined,
+    { subdivisions = pattern ? 5 : 3, neckSmoothing = 0 } = {},
   ) {
     const points: Vector3[] = [],
       radii: [number, number][] = [];
@@ -62,7 +69,6 @@ export class Pieces {
         b = rings[j]!,
         d = rings[j + 1]!,
         e = rings[Math.min(rings.length - 1, j + 2)]!;
-      const subdivisions = pattern ? 5 : 3;
       for (let i = 0; i < subdivisions; i++) {
         const t = i / subdivisions;
         const interpolate = (k: 0 | 1 | 2 | 3 | 4) =>
@@ -108,6 +114,20 @@ export class Pieces {
         if (j) faces.push(m - sides, n - sides, m, n - sides, n, m);
       }
     });
+    // A tight upward turn can bunch the rings on the inside of a neck.
+    // Relax along the spine at construction time, before painting the coat.
+    if (neckSmoothing) {
+      const step = sides * 3;
+      const previous = new Float32Array(vertices.length);
+      for (let pass = 0; pass < neckSmoothing; pass++) {
+        previous.set(vertices);
+        for (let i = step; i < vertices.length - step; i += 3) {
+          if (previous[i + 2]! < -0.1) continue;
+          for (let j = i + 1; j <= i + 2; j++)
+            vertices[j] = 0.25 * (previous[j - step]! + 2 * previous[j]! + previous[j + step]!);
+        }
+      }
+    }
     const last = (points.length - 1) * sides;
     for (let k = 1; k < sides - 1; k++) faces.push(0, k + 1, k, last, last + k, last + k + 1);
     const g = new BufferGeometry();
@@ -260,6 +280,41 @@ export class Pieces {
     return group;
   }
 }
+/** Blend neighbouring bones across a single continuous mesh. */
+export function articulate(
+  b: Pieces,
+  joints: V[],
+  weight: (x: number, y: number, z: number) => number,
+  reach: number,
+) {
+  const { geometry, material } = b.mesh();
+  const p = geometry.getAttribute("position");
+  const indices = new Uint16Array(p.count * 4),
+    weights = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) {
+    const k = MathUtils.clamp(weight(p.getX(i), p.getY(i), p.getZ(i)), 0, joints.length - 1);
+    const j = Math.min(joints.length - 2, Math.floor(k));
+    indices[4 * i] = j;
+    indices[4 * i + 1] = j + 1;
+    weights[4 * i] = 1 - (k - j);
+    weights[4 * i + 1] = k - j;
+  }
+  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(indices, 4));
+  geometry.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
+  const skin = new SkinnedMesh(geometry, material);
+  skin.castShadow = skin.receiveShadow = true;
+  const bones = joints.map((p) => {
+    const bone = new Bone();
+    bone.position.set(...p);
+    skin.add(bone);
+    return bone;
+  });
+  skin.updateMatrixWorld();
+  skin.bind(new Skeleton(bones));
+  skin.boundingSphere = new Sphere(new Vector3(), reach);
+  return { skin, bones };
+}
+
 export function disposeParts(group: Group) {
   group.traverse((m) => {
     if (m instanceof Mesh) m.geometry.dispose();

@@ -1,5 +1,7 @@
 import { Group, MathUtils } from "three";
 import type { CatPose } from "./cat-rig";
+import { FlightStroke } from "./flight-stroke";
+import { GroundGait, softKnee } from "./gait";
 import {
   blue,
   breastplate,
@@ -13,12 +15,13 @@ import {
   shell,
   sides,
   steel,
+  type V,
 } from "./mecha-armor";
 import { mechaTail, mechaWing } from "./mecha-flight";
 import { Pieces, disposeParts, petHeart } from "./pieces";
 
 const { sin, cos, PI } = Math;
-const { damp, clamp, smoothstep, lerp } = MathUtils;
+const { damp, smoothstep, lerp } = MathUtils;
 const hipHeights = [0.506, 0.624, 0.726, 0.826];
 
 function chassis(stage: number, mounted: boolean) {
@@ -28,11 +31,11 @@ function chassis(stage: number, mounted: boolean) {
     hull,
     [
       [0, 0, -0.642, 0.058, 0.072],
-      [0, -0.004, -0.498, 0.211, 0.225],
-      [0, 0.004, -0.35, 0.249, 0.245],
+      [0, -0.004, -0.501, 0.223, 0.23],
+      [0, 0.004, -0.35, 0.269, 0.246],
       [0, -0.007, -0.099, waist, 0.223],
       [0, -0.036, 0.096, waist + 0.004, 0.242],
-      [0, -0.006, 0.327, 0.261, 0.303],
+      [0, -0.006, 0.327, 0.281, 0.307],
       [0, 0.029, 0.497, 0.227, 0.24],
       [0, 0.024, 0.596, 0.098, 0.122],
     ],
@@ -59,14 +62,44 @@ function limb(body: Group, stage: number, i: number, front: boolean, height: num
   upper.loft(
     hull,
     [
-      [0, 0.157, 0, 0.028, 0.048],
+      [0, 0.154, 0, 0.055, 0.062],
+      [0, 0.111, 0, 0.118, front ? 0.122 : 0.144],
       [0, 0.049, 0, 0.137, front ? 0.154 : 0.195],
-      [0, -0.127, front ? 0.013 : 0.042, 0.131, front ? 0.137 : 0.167],
+      [0, -length * 0.32, front ? 0.013 : 0.042, 0.131, front ? 0.137 : 0.167],
       [0, -0.8 * length, 0.019, 0.084, 0.096],
       [0, -length, 0, 0.078, 0.081],
+      [0, -length - 0.038, 0, 0.048, 0.041],
     ],
     10,
   );
+  // The thigh plate rotates with the leg. The projecting rim covers the
+  // moving socket without bridging it to the fixed chest armour.
+  const rim = (x: number, y: number, z: number): V => [x * i, length * y, z];
+  plate(
+    upper,
+    steel,
+    [
+      rim(0.101, 0.14, 0.114),
+      rim(0.099, 0.21, -0.087),
+      rim(0.12, -0.22, -0.123),
+      rim(0.108, -0.59, -0.029),
+      rim(0.115, -0.27, 0.111),
+    ],
+    rim(0.161, -0.18, 0),
+    rim(0.049, -0.17, 0),
+    ink,
+  );
+  lance(upper, edge, rim(0.143, -0.15, 0.041), rim(0.125, -0.53, -0.024), 0.012, 0.047);
+  // Enclose the hinge behind the cuff at maximum tuck. Every layer is
+  // baked into the shin mesh and remains concentric through the stride.
+  guard.ball(ink, [0, 0, 0], [0.104, 0.093, 0.094]);
+  for (const [offset, radius, paint] of [
+    [0.096, 0.073, steel],
+    [0.11, 0.051, edge],
+    [0.123, 0.035, blue],
+    [0.135, 0.023, ice],
+  ] as const)
+    guard.tube(paint, [i * offset, 0, 0], radius, radius, 0.019, [0, 0, PI / 2], 10);
   guard.loft(
     shell,
     [
@@ -116,10 +149,18 @@ function limb(body: Group, stage: number, i: number, front: boolean, height: num
     lance(claws, ice, [k * 0.06, 0.008, 0.124], [k * 0.084, -0.063, tip], 0.029, 0.03);
   }
   const thigh = upper.attach(body, [i * 0.156, 0, z]);
+  thigh.rotation.order = "ZXY";
   const shin = guard.attach(thigh, [0, -length, 0]);
   const foot = claws.attach(shin, [0, -length, 0]);
   foot.name = (front ? "Front" : "Rear") + (i > 0 ? "Left" : "Right") + "Paw";
-  return { i, front, z, length, thigh, shin, foot };
+  // Stretch the two meshes equally along their bones, preserving the foot's shape.
+  const upperSkin = thigh.children[0]!,
+    lowerSkin = shin.children[0]!;
+  function fit(span: number) {
+    upperSkin.scale.y = lowerSkin.scale.y = span / length;
+    shin.position.y = foot.position.y = -span;
+  }
+  return { i, front, z, length, thigh, shin, foot, fit };
 }
 
 export function mechaRig(stage: number, accessory: number, mounted: boolean, size: number) {
@@ -138,65 +179,104 @@ export function mechaRig(stage: number, accessory: number, mounted: boolean, siz
     limb(body, stage, i, false, height),
   ]);
   const showHeart = petHeart(root, height + 0.953 + 0.103 * stage, 0.694);
+  const gait = new GroundGait(height);
+  const stroke = new FlightStroke();
   let air = 0,
-    pace = 0,
-    phase = 0,
-    flap = 0,
     rest = 0;
-  function animate(t: number, dt: number, { speed, sit, happy, roll }: CatPose, flying = false) {
+  function animate(
+    t: number,
+    dt: number,
+    { speed, sit, happy, roll, flight }: CatPose,
+    flying = false,
+  ) {
     const delta = Math.min(0.08, dt);
-    pace = damp(pace, Math.abs(speed) / root.scale.x, 13, delta);
+    gait.advance(speed / root.scale.x, delta);
+    const { pace, wave: phase, run } = gait;
     air = damp(air, flying || (!mounted && pace > 4.15) ? 1 : 0, 5, delta);
-    const move = smoothstep(pace, 0, 0.51) * (1 - air);
+    const move = gait.moving * (1 - air);
     rest = damp(rest, sit * (1 - air) * (1 - move), 6, delta);
-    const stride = height * lerp(0.29, 0.426, smoothstep(pace, 0.8, 4));
-    phase = (phase + delta * Math.min(21, (pace * PI) / (2 * stride))) % (PI * 2);
-    flap = (flap + delta * (5.32 + 0.76 * smoothstep(pace, 1, 6))) % (PI * 4);
+    const flap = stroke.advance(
+      delta,
+      5.32 + 0.76 * smoothstep(pace, 1, 6),
+      air,
+      mounted && flying,
+      flight,
+    );
     const breath = sin(2.26 * t),
-      beat = sin(flap - 0.69);
+      beat = stroke.power * sin(flap - 0.69);
     const happyLift = happy < 0.72 ? 0.142 * Math.abs(sin(happy * 8.73)) : 0;
     const spin = 2 * PI * smoothstep(roll, 0, 1),
       tuck = sin(0.5 * spin) ** 2;
     pivot.rotation.z = spin;
     pivot.position.y = height * (1 - cos(spin)) + 0.37 * tuck;
-    const ground = height * (1 - 0.167 * rest) + 0.007 * breath + 0.019 * move * sin(phase) ** 2;
+    const ground = height * (1 - 0.167 * rest) + 0.007 * breath + 0.41 * gait.bounce * (1 - air);
     // Lift the spine on the downstroke so the tips clear the ground during low flight.
     body.position.y = ground + air * (0.522 - 0.095 * beat) + happyLift;
     body.rotation.x =
-      0.018 * move * sin(2 * phase) - 0.082 * rest - air * (0.07 + 0.066 * cos(flap));
+      0.43 * gait.pitch * (1 - air) -
+      0.082 * rest -
+      air * (0.07 + 0.066 * stroke.power * cos(flap));
     neck.rotation.x =
-      tilt + 0.033 * breath + 0.066 * move + 0.081 * air * cos(flap - 0.3) + 0.064 * rest;
+      tilt +
+      0.033 * breath +
+      0.066 * move +
+      0.081 * air * stroke.power * cos(flap - 0.3) +
+      0.064 * rest;
     neck.rotation.y = (0.109 * rest + 0.031) * sin(1.633 * t);
     head.rotation.x =
       -neck.rotation.x + 0.044 * sin(t * 2.74 - 0.32) + 0.052 * move * cos(2 * phase) + 0.076 * air;
     head.rotation.z = 0.056 * sin(t * 1.37) * rest;
     head.rotation.y = (0.093 + 0.127 * rest) * sin(t * 1.42 - 0.41);
-    for (const wing of wings) wing.animate(air, flap, breath, move * sin(phase), tuck);
-    tail.animate(t, flap, air, rest, move);
-    for (const { i, front, z, length, thigh, shin, foot } of legs) {
-      // Two-link inverse kinematics. During stance the paw moves back at the
-      // travelling speed. Opposite diagonal paws recover together.
-      const diagonal = front ? i : -i;
-      const step = (phase + (diagonal > 0 ? 0 : PI)) % (2 * PI);
-      const lift = move * Math.max(0, sin(step)) ** 2;
-      const swing = step / PI;
-      const offset = step < PI ? -1 + 2 * smoothstep(swing, 0, 1) : 3 - 2 * swing;
-      const forward =
-        stride * move * offset + rest * (front ? 0.118 : 0.179) + (front ? 0.025 : -0.021);
-      const down = ground - z * sin(body.rotation.x) - 0.071 - 0.184 * lift;
-      const knee =
-        (front ? 1 : -1) * Math.acos(clamp(Math.hypot(forward, down) / (length * 2), 0, 1));
-      const drift = 0.116 * sin(flap - 0.68 + (i > 0 ? 0.31 : 0));
-      thigh.rotation.x = lerp(
-        -Math.atan2(forward, down) + knee - body.rotation.x,
-        (front ? 0.038 : 0.109) + drift,
-        air,
-      );
-      shin.rotation.x = lerp(-2 * knee, front ? -1.189 : 0.991 + drift, air);
+    for (const wing of wings) wing.animate(air, stroke, breath, move * sin(phase), tuck);
+    tail.animate(t, stroke, air, rest, move);
+    const pitch = body.rotation.x;
+    // Let the chest rise before folding the legs during takeoff.
+    const foldAir = smoothstep(air, 0.23, 0.95);
+    for (const { i, front, z, length, thigh, shin, foot, fit } of legs) {
+      const paw = gait.paw(front, i);
+      const stride = paw.stride * (1 - air);
+      const lift = paw.lift * (1 - air);
+      const curl = paw.roll * (1 - air);
+      // Long claws clear the floor by pivoting at the tip of the middle talon.
+      const angle = 0.68 * curl;
+      const rim = angle > 0 ? 0.184 + stage * 0.018 : -0.067;
+      // Start clearing the long talons as soon as the foot rolls off at a gallop.
+      const clearance = height * lift * lerp(0.14, 0.25 - 0.04 * lift, run);
+      const drop = ground - clearance - 0.067 * cos(angle) - rim * sin(angle);
+      const target =
+        z +
+        stride +
+        rest * (front ? 0.118 : 0.179) +
+        (front ? 0.025 : -0.021) +
+        0.067 * sin(angle) +
+        rim * (1 - cos(angle));
+      thigh.position.z = z + 0.115 * stride;
+      const forward = target * cos(pitch) + drop * sin(pitch) - thigh.position.z;
+      const vertical = drop * cos(pitch) - target * sin(pitch);
+      // Narrow tracks in front and a wider hind stance keep the feet apart
+      // when a hind foot overtakes its forefoot.
+      const lateral = i * move * (front ? -0.046 : 0.166);
+      const spread = Math.atan2(lateral, vertical);
+      thigh.rotation.z = spread;
+      foot.rotation.z = -spread;
+      const down = Math.hypot(vertical, lateral);
+      const distance = Math.hypot(forward, down);
+      const bend = softKnee(distance, length);
+      const fold = 0.22 + lift * 0.56;
+      const knee = (front ? 1 : -1) * lerp(bend, fold, 0.72 * move);
+      fit(lerp(distance / (2 * cos(knee)), length, foldAir));
+      const hip = -Math.atan2(forward, down) + knee;
+      const drift = 0.116 * stroke.power * sin(flap - 0.68 + (i > 0 ? 0.31 : 0));
+      const foldLeg = stroke.legTuck;
+      // Draw the plated forearms beneath the shoulders and trail the rear claws.
+      const shoulder = front ? 0.038 + 1.13 * foldLeg : 0.109 - 0.35 * foldLeg;
+      const elbow = front ? -1.189 - 0.93 * foldLeg : 0.991 + 0.97 * foldLeg + drift;
+      thigh.rotation.x = lerp(hip, shoulder + drift, foldAir);
+      shin.rotation.x = lerp(-2 * knee, elbow, foldAir);
       foot.rotation.x = lerp(
-        -body.rotation.x - thigh.rotation.x - shin.rotation.x + 0.36 * lift,
-        front ? 1.337 : 1.07,
-        air,
+        angle - pitch - hip + 2 * knee,
+        front ? 1.337 + 0.66 * foldLeg : 1.07,
+        foldAir,
       );
     }
     showHeart(t, happy);

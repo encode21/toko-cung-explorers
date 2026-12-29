@@ -16,7 +16,7 @@ import { localGangId } from "@/game/gang/store";
 import { visibleAtHome } from "@/game/social/community";
 import { isHomeRoom } from "@/game/home/model";
 import { PetMount } from "@/game/pets/PetMount";
-import { mountLook } from "@/game/pets/ride";
+import { wingedMount, mountLook, isGorillaCarry } from "@/game/pets/ride";
 import { isPetHouse } from "@/game/pets/layout";
 import { isNiagaRoom, isShowroomRoom } from "@/game/showroom/layout";
 import { hallAt } from "../entertainment/layout";
@@ -81,6 +81,7 @@ import {
   getLocalTrophy,
   localBoat,
   localPet,
+  localPetFlying,
 } from "@/net/local-pose";
 import { visibleRod, type RodPose } from "@/game/fishing/display";
 import { RodDisplay } from "@/game/fishing/RodDisplay";
@@ -176,6 +177,9 @@ function RemoteAvatar({
   const [rod, setRod] = useState<RodPose | null>(null);
   const [ski, setSki] = useState<SkiIndex | null>(null);
   const [petMount, setPetMount] = useState<number | null>(null);
+  const heldByGorilla = isGorillaCarry(petMount);
+  const airborne = useRef<boolean | undefined>(undefined);
+  const mountLabels = useRef<THREE.Group>(null);
   const [mounted, setMounted] = useState(false);
   const mount = useRef<THREE.Group>(null);
   const renderedOutfit = useRef<MountainOutfitId | null>(null);
@@ -215,6 +219,8 @@ function RemoteAvatar({
       pose?.anim === "RideBike" && !horse && !riding && nextSki === null
         ? mountLook(pose.pet)
         : null;
+    airborne.current =
+      nextPet !== null && typeof pose?.petFlying === "boolean" ? pose.petFlying : undefined;
     if (nextPet !== petMount) setPetMount(nextPet);
     if (horse !== mounted) setMounted(horse);
     if (horse && mount.current && ref.current) alignRemoteHorse(mount.current, ref.current);
@@ -267,14 +273,21 @@ function RemoteAvatar({
               />
             </JetSkiMount>
           ) : petMount ? (
-            <PetMount look={petMount} speed={gait} owner={ref}>
+            <PetMount
+              look={petMount}
+              speed={gait}
+              owner={ref}
+              airborne={airborne}
+              labels={mountLabels}
+            >
               <BaseAvatarV2
                 playerAvatar
                 remoteGroup={ref}
                 avatar={appearance}
                 character={character}
-                animation="RideBike"
-                sportPose={sitOnHorse}
+                contactShadow={false}
+                animation={heldByGorilla ? "Idle" : "RideBike"}
+                {...(heldByGorilla ? {} : { sportPose: sitOnHorse })}
                 dancePlayerId={id}
               />
             </PetMount>
@@ -314,7 +327,7 @@ function RemoteAvatar({
         <MountainSummitBoard remoteId={id} />
         <HeldFish remoteId={id} />
         {rod && !carried && !driving && !racing && <RodDisplay {...rod} />}
-        <group position-y={mounted ? 1.1 : 0}>
+        <group ref={mountLabels} position-y={mounted ? 1.1 : petMount ? 1.15 : 0}>
           <PlayerNameBadge
             name={name}
             seed={userId ?? id}
@@ -326,7 +339,7 @@ function RemoteAvatar({
           />
           <PlayerChatBubble senderId={id} />
         </group>
-        <MotionClip id={id} target={ref} speedRef={gait} animRef={poseAnim} />
+        <MotionClip id={id} target={ref} speedRef={gait} animRef={poseAnim} petMount={petMount} />
       </group>
       {ski !== null && <JetSkiWake remoteGroup={ref} />}
       {/* Remove the passenger capsule so a return to the same bay cannot hit its old door position. */}
@@ -348,12 +361,16 @@ function MotionClip({
   target,
   speedRef,
   animRef,
+  petMount,
 }: {
+  petMount: number | null;
   id: string;
   target: { current: THREE.Group | null };
   speedRef: { current: number };
   animRef: { current: AvatarAnimation | undefined };
 }) {
+  // Bound interpolation spikes without clipping a flying mount's glide speed.
+  const maxGait = petMount != null && wingedMount(petMount) ? 14 : 7.4;
   const prev = useRef(new THREE.Vector3());
   const initialized = useRef(false);
 
@@ -405,13 +422,13 @@ function MotionClip({
 
     // Vertical jump travel must not turn a stationary hop into a running gait.
     const speed =
-      posed && !(pose === "RideBike" && mountLook(remoteStates.get(id)?.pet))
+      posed && !petMount
         ? 0
         : Math.hypot(g.position.x - prev.current.x, g.position.z - prev.current.z) /
           Math.max(delta, 0.001);
     prev.current.copy(g.position);
     speedRef.current = initialized.current
-      ? THREE.MathUtils.damp(speedRef.current, Math.min(speed, 7.4), 10, delta)
+      ? THREE.MathUtils.damp(speedRef.current, Math.min(speed, maxGait), 10, delta)
       : 0;
     initialized.current = true;
   });
@@ -624,11 +641,12 @@ export function RemotePlayers() {
       ...localMountainGear(playerPos),
       gangId: localGangId(),
       pet: localPet,
+      petFlying: localPetFlying,
       trophy: getLocalTrophy(),
       rod: getLocalRod(),
       selfie: localSelfie(),
     };
-    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.pet ?? ""}:${gear.trophy?.proof ?? ""}`;
+    const gearKey = `${gear.mountainOutfit ?? ""}:${gear.summitBoard}:${gear.gangId ?? ""}:${gear.pet ?? ""}:${gear.petFlying ?? ""}:${gear.trophy?.proof ?? ""}`;
     // Carry/strike changes ride the state broadcast. Avoid a full roster sync per tug.
     const gestureChanged =
       gear.rod?.mode !== lastRod.current?.mode || gear.trophy?.show !== lastShow.current;

@@ -18,6 +18,7 @@ const palette: Record<PetKind, [shell: string, print: string, accent: string]> =
   feniks: ["#ff8b2c", "#fff3ac", "#ef4033"],
   naga_merah: ["#bd282b", "#ffe498", "#ffae2c"],
   raptor: ["#425978", "#ffdd87", "#182f49"],
+  kirana: ["#64d6c6", cream, "#f6ae39"],
   naga_mecha: [ink, ivory, ice],
   doberman: ["#47404f", "#facdad", "#29222f"],
   poodle: ["#fff2e9", "#ef8cad", "#ffbcd1"],
@@ -180,6 +181,23 @@ export function eggShell(b: Pieces, kind: PetKind): void {
         kind === "panda" ? "#68586a" : "#c78777",
         [i * 0.255, 0.336, 0.03],
         [0.077, 0.08, 0.04],
+      );
+    } else if (kind === "kirana") {
+      b.loft(accent, [
+        [i * 0.135, 0.32, 0, 0.063, 0.063],
+        [i * 0.165, 0.431, 0, 0.063, 0.059],
+        [i * 0.222, 0.509, -0.022, 0.047, 0.041],
+        [i * 0.247, 0.573, -0.04, 0.027, 0.025],
+        [i * 0.231, 0.632, -0.045, 0, 0],
+      ]);
+      b.plume(
+        "#ff9d71",
+        [i * 0.06, 0.408, 0.033],
+        [i * 0.089, 0.534, 0.171],
+        [0, 0.33, 0.245],
+        0.063,
+        0.68,
+        [1, 0, 0],
       );
     } else if (kind === "raptor") {
       for (const j of [-1, 0, 1]) {

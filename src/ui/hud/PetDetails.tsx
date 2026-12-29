@@ -27,7 +27,7 @@ import {
   type PetData,
 } from "@/game/pets/model";
 import { tricks, tricksFor, type TrickPlay } from "@/game/pets/tricks";
-import { adultPet, hasWings, usePetRide } from "@/game/pets/ride";
+import { petTravelLabel, mountType, usePetRide } from "@/game/pets/ride";
 import { rideActivePet } from "@/game/pets/actions";
 import {
   closePet,
@@ -51,6 +51,7 @@ import "./pet.css";
 const bios: Partial<Record<PetKind, string>> = {
   oyen: "Si belang oranye yang dulu suka mampir ke depan rumahmu.",
   persia: "Bulunya lebat sampai ke ekor. Coba lihat mata birunya!",
+  kirana: "Si penjaga bertanduk emas. Coba cari bintang kecil di punggungnya!",
   doberman: "Langkahnya gesit dan tatapannya waspada. Teman setia untuk menjelajah kota.",
   samoyed: "Si bulu tebal yang suka berlari. Lihat senyumnya saat dia menyambutmu!",
   poodle: "Cerdas dan penuh gaya. Si keriting ini paling suka menunjukkan trik barunya.",
@@ -112,6 +113,7 @@ function PetName({ name, busy }: { name: string; busy: boolean }) {
 
 function Care({ pet, busy, mounted }: { pet: PetData; busy: boolean; mounted: boolean }) {
   const out = usePets((s) => s.out);
+  const travelLabel = petTravelLabel(pet);
   const stock = pet.foodStock ?? 0;
   const balance = pet.kas.cash ?? pet.kas.savings;
   const next = pet.levels.find((l) => !l.reached);
@@ -197,10 +199,10 @@ function Care({ pet, busy, mounted }: { pet: PetData; busy: boolean; mounted: bo
             Petku
           </GameButton>
         )}
-        {adultPet(pet) && !mounted ? (
+        {travelLabel && !mounted ? (
           <GameButton disabled={busy} onClick={rideActivePet}>
             <PawPrint />
-            Tunggangi
+            {travelLabel}
           </GameButton>
         ) : (
           <GameButton onClick={closePet}>Ok</GameButton>
@@ -249,6 +251,7 @@ export function PetDetails({
       ? name + " · " + dogCoat(kind, coat).name
       : name;
   const [more, setMore] = useState(false);
+  const mount = mountType(kind);
   const commands = tricksFor(kind);
   const visible = isCat(kind) ? (more ? commands.slice(5) : commands.slice(0, 5)) : commands;
   return (
@@ -366,12 +369,29 @@ export function PetDetails({
               <p>
                 Kelangkaan <strong>{item?.rarity}</strong>
               </p>
-              <p>
-                Jenis tunggangan <strong>{hasWings(kind) ? "Terbang" : "Darat"}</strong>
-              </p>
-              <p>
-                Bisa ditunggangi <strong>Lv. 30</strong>
-              </p>
+              {mount === "carry" ? (
+                <>
+                  <p>
+                    Aksi khusus <strong>Digendong</strong>
+                  </p>
+                  <p>
+                    Terbuka di <strong>Lv. 30</strong>
+                  </p>
+                </>
+              ) : mount ? (
+                <>
+                  <p>
+                    Jenis tunggangan <strong>{mount === "air" ? "Terbang" : "Darat"}</strong>
+                  </p>
+                  <p>
+                    Bisa ditunggangi <strong>Lv. 30</strong>
+                  </p>
+                </>
+              ) : (
+                <p>
+                  Peran <strong>Pendamping</strong>
+                </p>
+              )}
               <p>
                 Jumlah trik <strong>{tricksFor(kind).length}</strong>
               </p>

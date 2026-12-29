@@ -10,8 +10,9 @@ import {
   Sphere,
 } from "three";
 import type { CatPose } from "./cat-rig";
+import { FlightStroke } from "./flight-stroke";
 import { redDragonHead } from "./red-dragon-head";
-import { Pieces, disposeParts, petHeart } from "./pieces";
+import { Pieces, articulate, disposeParts, petHeart } from "./pieces";
 
 const red = "#bd282b",
   mane = "#86192a",
@@ -28,9 +29,12 @@ function dragonSpine(length: number, mounted: boolean, accessory: number, stage:
   const radius = (u: number) =>
     0.222 -
     0.156 * u * u +
+    // Carry the width of the back of the skull through the first few
+    // vertebrae. A gradual taper prevents a pinch just behind the ears.
+    0.052 * (1 - MathUtils.smoothstep(u, 0.01, 0.144)) +
     0.107 * (1 - stage / 3) * Math.exp(-((u - 0.49) ** 2) * 36) +
-    0.032 * Math.exp(-((u - 0.3) ** 2) * 128) +
-    0.032 * Math.exp(-((u - 0.61) ** 2) * 175);
+    0.044 * Math.exp(-((u - 0.283) ** 2) * 128) +
+    0.045 * Math.exp(-((u - 0.615) ** 2) * 154);
   const zAt = (u: number) => (0.5 - u) * length;
   const rings: [number, number, number, number, number][] = [];
   for (let i = 0; i <= 24; i++) {
@@ -41,7 +45,11 @@ function dragonSpine(length: number, mounted: boolean, accessory: number, stage:
   b.loft(red, rings, 16, (_x, y, z) => {
     const u = 0.5 - z / length;
     const h = y / radius(u);
-    if (h < -0.49) return ["#ffb296", 0.9 - 0.16 * Math.cos(u * tau * 24)];
+    if (h < -0.36)
+      return [
+        "#ffb296",
+        MathUtils.smoothstep(-h, 0.36, 0.68) * (0.88 - 0.11 * Math.cos(u * tau * 24)),
+      ];
     if (h > 0.48) return [mane, 0.86 * h];
     return ["#ff5732", 0.24 * Math.sin(Math.PI * u)];
   });
@@ -51,7 +59,7 @@ function dragonSpine(length: number, mounted: boolean, accessory: number, stage:
     const u = j / crests,
       z = zAt(u),
       r = radius(u);
-    if (mounted && Math.abs(z) < 0.39) continue;
+    if (mounted && u < 0.1) continue;
     const spike =
       (0.22 + 0.26 * stage) * (0.168 + 0.13 * (1 - u) ** 3 + (j % 2) * 0.036) * (1 - 0.42 * u);
     const x = 0.024 * Math.sin(j * 1.95);
@@ -109,7 +117,10 @@ function dragonSpine(length: number, mounted: boolean, accessory: number, stage:
   skin.updateMatrixWorld();
   skin.bind(new Skeleton(bones));
   // Keep culling independent of the first pose, even if it was tightly curled.
-  skin.boundingSphere = new Sphere(new Vector3(0, 1, 0), length * 0.5 + 1.6);
+  skin.boundingSphere = new Sphere(
+    new Vector3(0, 1, 0),
+    mounted ? length + 0.65 : length * 0.5 + 1.6,
+  );
   return { skin, bones };
 }
 
@@ -151,14 +162,17 @@ function claw(parent: Group, side: number, front: boolean, stage: number) {
   b.loft(
     red,
     [
-      [0, 0.065, 0, 0.078, 0.074],
-      [x * 0.61, -0.069, -0.076, 0.116, 0.11],
-      [x, -0.2, -0.159, 0.087, 0.086],
-      [x, -0.227, -0.132, 0.078, 0.08],
-      [x, -0.3, 0.008, 0.064, 0.066],
-      [x, -0.35, 0.076, 0.071, 0.065],
+      [-x * 0.47, 0.089, 0.048, 0.049, 0.066],
+      [x * 0.18, 0.026, -0.019, 0.132, 0.138],
+      [x * 0.71, -0.065, -0.088, 0.117, 0.114],
+      [x, -0.134, -0.139, 0.086, 0.084],
+      [x, -0.193, -0.147, 0.081, 0.069],
+      [x, -0.238, -0.105, 0.075, 0.072],
+      [x, -0.285, -0.025, 0.067, 0.065],
+      [x, -0.337, 0.065, 0.068, 0.063],
+      [x, -0.362, 0.114, 0.082, 0.058],
     ],
-    10,
+    12,
   );
   if (stage >= 2) b.plume(mane, [x, -0.193, -0.13], [x, -0.176, -0.23], [x, -0.096, -0.334], 0.06);
   b.ball(red, [x, -0.364, 0.113], [0.102, 0.063, 0.108]);
@@ -173,10 +187,31 @@ function claw(parent: Group, side: number, front: boolean, stage: number) {
       0.9,
     );
   }
-  const arm = b.attach(parent, [0, 0, 0]);
+  // Anchor the root to the rolling spine and blend toward the swept arm
+  // before the elbow. The talons remain rigidly attached to the palm.
+  const { skin, bones } = articulate(
+    b,
+    [
+      [0, 0, 0],
+      [0, 0, 0],
+      [x, -0.193, -0.147],
+    ],
+    (px, y) =>
+      MathUtils.smoothstep(0.36 * side * px - y, -0.024, 0.174) +
+      MathUtils.smoothstep(-y, 0.137, 0.27),
+    0.81,
+  );
+  skin.name = (front ? "Front" : "Rear") + (side > 0 ? "Left" : "Right") + "Claw";
+  parent.add(skin);
   const span = front ? 1 : 0.89;
+  const arm = bones[1]!;
+  // The bind pose of the arm is identity. Parent the distal bone at
+  // the elbow so the whole hand follows the fold without bending the talons.
+  const elbow = bones[2]!;
+  arm.add(elbow);
   arm.scale.set(span, span * (0.58 + 0.14 * stage), span * (0.7 + stage * 0.1));
-  return { arm, side, index: front ? 11 : 25 };
+  bones[0]!.scale.copy(arm.scale);
+  return { skin, arm, elbow, socket: bones[0]!, side, index: front ? 11 : 25 };
 }
 
 export function redDragonRig(stage: number, accessory: number, mounted: boolean, size: number) {
@@ -186,66 +221,85 @@ export function redDragonRig(stage: number, accessory: number, mounted: boolean,
   const length = [2.12, 2.88, 3.65, 4.215][stage]!;
   const { skin, bones } = dragonSpine(length, mounted, accessory, stage);
   root.add(skin, body);
-  const face = redDragonHead(root, stage);
+  const face = redDragonHead(root, stage, mounted);
   face.head.name = "DragonHead";
   const tail = tailFlame(bones[segments]!, stage);
   const feet = [-1, 1].flatMap((side) => [
     claw(root, side, true, stage),
     claw(root, side, false, stage),
   ]);
-  if (mounted) {
-    const b = new Pieces();
-    b.box("#64183a", [0, 0.204, -0.07], [0.536, 0.107, 0.533], 0.043);
-    b.box(gold, [0, 0.241, -0.07], [0.547, 0.035, 0.545], 0.016);
-    b.box("#472340", [0, 0.27, -0.07], [0.514, 0.066, 0.516], 0.032);
-    for (const side of [-1, 1]) {
-      b.box("#7a1531", [side * 0.203, 0, -0.07], [0.048, 0.37, 0.356], 0.016, [0, 0, side * 0.1]);
-      b.ball(gold, [side * 0.239, -0.08, -0.07], [0.023, 0.069, 0.069]);
-    }
-    b.attach(body, [0, 0, 0]);
-  }
   const showHeart = petHeart(face.head, 0.52 + 0.18 * stage, 0.426);
   const offset = new Vector3(),
     step = new Vector3(),
     lastStep = new Vector3();
+  const stroke = new FlightStroke();
   let glide = 0,
     air = 0,
     move = 0,
-    phase = 0,
     lag = 0,
     heading = 0,
     placed = false;
-  function animate(t: number, delta: number, { speed, roll, happy }: CatPose, flying = false) {
+  function animate(
+    t: number,
+    delta: number,
+    { speed, roll, happy, flight, heading: facing = root.rotation.y }: CatPose,
+    flying = false,
+  ) {
     const dt = Math.min(0.1, delta);
     const pace = MathUtils.clamp(speed / 4, 0, 1);
     glide = MathUtils.damp(glide, MathUtils.smoothstep(speed, 0, 1.98), 7.2, dt);
     air = MathUtils.damp(air, flying ? 1 : 0, 6.2, dt);
     // A second easing pass avoids a sudden extension on the first moving frame.
-    move = MathUtils.damp(move, 1 - (1 - glide) * (1 - air), 10, dt);
-    phase = (phase + dt * (2.32 + move * (1.02 + 1.44 * pace))) % tau;
-    const turn = placed ? Math.sin(root.rotation.y - heading) : 0;
-    heading = root.rotation.y;
+    move = MathUtils.damp(move, 1 - (1 - glide) * (1 - air), mounted ? 1.95 : 10, dt);
+    // This wingless mount pulses once per travelling wave. Keep a small
+    // wave even in a dive, with a straighter spine and swept-back claws.
+    const phase = stroke.advance(
+      dt,
+      2.32 + move * (1.02 + 1.44 * pace),
+      air,
+      mounted && flying,
+      flight,
+      true,
+    );
+    const flex = 1 - 0.57 * stroke.glide;
+    const turn = placed ? Math.sin(facing - heading) : 0;
+    heading = facing;
     placed = dt > 0;
     lag = MathUtils.clamp(lag * Math.exp(-dt * 4) + turn, -0.82, 0.82);
     const trick = MathUtils.smoothstep(roll, 0, 1) * tau;
     const breath = Math.sin(t * 2.05);
-    const hoverHeight = mounted ? 0.9 + air * 0.16 : 0.754 + move * 0.674;
-    const elevation = hoverHeight + (mounted ? 0.046 : 0.087) * breath + 0.19 * Math.sin(trick / 2);
+    const elevation = mounted
+      ? 1.04 + air * 0.14 + 0.04 * breath + move * flex * 0.07 * Math.sin(phase + 0.9)
+      : 0.754 + move * 0.674 + 0.087 * breath + 0.19 * Math.sin(trick / 2);
 
     // Integrate unit tangents along the spine. A travelling wave straightens
-    // the curl without stretching the skin or moving the rider off the saddle.
+    // the curl without stretching the skin or jolting the rider at the horns.
     for (let j = 0; j <= segments; j++) {
       const u = j / segments,
         bone = bones[j]!;
       const bend = Math.sin(phase - u * 5.36);
-      const free = mounted ? MathUtils.smoothstep(Math.abs(u - 0.5), 0.045, 0.22) : 1;
-      const curl =
-        -(1.01 + 0.16 * stage) * Math.sin((u - 0.016) * tau) +
-        0.23 * bend +
-        0.52 * u ** 4 * Math.sin(phase + 0.52);
-      const sweep = -0.42 * Math.sin(tau * u) + (0.36 + 0.22 * u) * bend;
-      const pitch = free * MathUtils.lerp(curl, sweep, move);
-      const yaw = free * ((0.125 + u * 0.252) * Math.sin(t * 1.79 - 6.7 * u) - lag * u * 1.21);
+      let pitch: number, yaw: number;
+      if (mounted) {
+        // A small nod at the horns grows into a wave down the uninterrupted
+        // back. At rest, coil sideways so the claws stay above the ground.
+        const free = MathUtils.smoothstep(u, 0.012, 0.16);
+        const curl = -0.19 * Math.sin(u * tau) + 0.13 * bend + 0.56 * u ** 4;
+        const wave = flex * (0.33 + 0.47 * u) * bend * (0.68 + 0.32 * air) + 0.16 * u ** 4;
+        pitch = free * MathUtils.lerp(curl, wave, move);
+        yaw =
+          free *
+          ((1 - move) * 2.2 * MathUtils.smoothstep(u, 0.1, 1) +
+            flex * (0.1 + 0.24 * u) * Math.sin(t * 1.79 - 6.7 * u) -
+            lag * u * 1.21);
+      } else {
+        const curl =
+          -(1.01 + 0.16 * stage) * Math.sin((u - 0.016) * tau) +
+          0.23 * bend +
+          0.52 * u ** 4 * Math.sin(phase + 0.52);
+        const sweep = -0.42 * Math.sin(tau * u) + (0.36 + 0.22 * u) * bend;
+        pitch = MathUtils.lerp(curl, sweep, move);
+        yaw = (0.125 + u * 0.252) * Math.sin(t * 1.79 - 6.7 * u) - lag * u * 1.21;
+      }
       bone.rotation.set(pitch, yaw, trick + 0.078 * Math.sin(t * 2.24 - 5.1 * u), "YXZ");
       step.set(0, 0, -length / segments).applyQuaternion(bone.quaternion);
       if (j === 0) bone.position.set(0, 0, 0);
@@ -256,35 +310,52 @@ export function redDragonRig(stage: number, accessory: number, mounted: boolean,
           .addScaledVector(step, 0.5);
       lastStep.copy(step);
     }
-    offset.copy(bones[middle]!.position).negate();
-    offset.y += elevation;
+    // Keep the head over the player capsule while riding. A loose companion
+    // still follows the path by its centre, with its head extending forward.
+    if (mounted) offset.set(0, elevation, 0.072);
+    else {
+      offset.copy(bones[middle]!.position).negate();
+      offset.y += elevation;
+    }
     for (const bone of bones) bone.position.add(offset);
     body.position.copy(bones[middle]!.position);
     body.rotation.set(0.039 * breath, 0, 0.032 * Math.sin(t * 1.81));
     const neck = bones[0]!;
     face.head.position.copy(neck.position);
     face.head.rotation.set(
-      0.183 - move * 0.126 + 0.082 * breath + 0.22 * neck.rotation.x,
-      0.22 * Math.sin(t * 1.37) + 0.28 * lag,
-      trick + 0.082 * Math.sin(t * 1.8),
+      mounted
+        ? 0.105 + 0.038 * breath + 0.04 * Math.sin(phase)
+        : 0.183 - move * 0.126 + 0.082 * breath + 0.22 * neck.rotation.x,
+      mounted ? 0.045 * Math.sin(t * 1.37) + 0.1 * lag : 0.22 * Math.sin(t * 1.37) + 0.28 * lag,
+      trick + (mounted ? 0.026 : 0.082) * Math.sin(t * 1.8),
       "YXZ",
     );
+    // The neck ring embedded in the head follows its nod. Ease the
+    // correction out along the spine without disturbing the centreline.
+    for (let j = 0; j < 4; j++) {
+      bones[j]!.quaternion.slerp(face.head.quaternion, 0.74 * (1 - MathUtils.smoothstep(j, 0, 4)));
+    }
     face.animate(t, move, happy);
     showHeart(t, happy);
-    tail.rotation.x = 0.27 * Math.sin(phase + 0.42);
-    tail.rotation.y = 0.26 * Math.sin(t * 2.48);
-    for (const { arm, side, index } of feet) {
+    tail.rotation.x = 0.27 * flex * Math.sin(phase + 0.42);
+    tail.rotation.y = 0.26 * flex * Math.sin(t * 2.48);
+    for (const { skin: limb, arm, elbow, socket, side, index } of feet) {
       const bone = bones[index]!;
-      arm.position
+      limb.position
         .set(side * 0.15, -0.086, 0)
         .applyQuaternion(bone.quaternion)
         .add(bone.position);
+      const tuck = air * stroke.legTuck;
+      elbow.rotation.x = -0.76 * tuck;
       arm.rotation.set(
-        0.12 + move * 1.285 + 0.18 * Math.sin(phase + side * 1.25 + index),
+        0.12 + move * 1.285 + 0.46 * tuck + 0.18 * flex * Math.sin(phase + side * 1.25 + index),
         bone.rotation.y,
         trick + side * (0.19 + 0.085 * breath),
         "YXZ",
       );
+      // Share the turn with the socket before skinning, or opposing
+      // rotations would collapse the root when the claws fold back.
+      socket.quaternion.slerpQuaternions(bone.quaternion, arm.quaternion, 0.61);
     }
   }
   animate(0, 0, { speed: 0, sit: 0, roll: 0, happy: Infinity });
@@ -293,9 +364,10 @@ export function redDragonRig(stage: number, accessory: number, mounted: boolean,
     body,
     // The head stays close to the owner as the long spine unfolds during a walk.
     mountPoint: face.head,
-    saddleHeight: 0.302,
+    saddleHeight: 0.32,
     animate,
     dispose() {
+      for (const foot of feet) foot.skin.skeleton.dispose();
       skin.skeleton.dispose();
       disposeParts(root);
     },

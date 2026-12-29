@@ -14,6 +14,7 @@ import {
   Cpu,
   Flame,
   Star,
+  Sparkles,
 } from "lucide-react";
 import { catCoat, catCoats, isCat } from "@/game/pets/catCoats";
 import { dogCoats, isBreed } from "@/game/pets/dogCoats";
@@ -44,6 +45,7 @@ const icons = {
   feniks: Bird,
   naga_merah: Flame,
   raptor: Footprints,
+  kirana: Sparkles,
   naga_mecha: Cpu,
   doberman: Dog,
   samoyed: Dog,
@@ -62,6 +64,7 @@ const palette = {
   feniks: "#ffde89",
   naga_merah: "#ffbc98",
   raptor: "#abe4c7",
+  kirana: "#a1ebde",
   naga_mecha: "#9cccfb",
   doberman: "#cec4ee",
   samoyed: "#a4e3ec",
@@ -191,7 +194,7 @@ export function PetCatalog({
           stage={shown}
           bond={item.bond}
           coat={coat}
-          rotate={isCat(kind) || isBreed(kind) || kind === "naga_mecha"}
+          rotate={isCat(kind) || isBreed(kind) || kind === "naga_mecha" || kind === "kirana"}
           hatched={hatched === kind}
         />
         <div className="pet-ages" aria-label="Pratinjau pertumbuhan">

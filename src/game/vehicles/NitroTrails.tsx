@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from "three";
 import { renderedVehicleMotion, renderedVehicles, useVehicleInput } from "./runtime";
+import { petFlight } from "../pets/ride";
 import { reducedMotion } from "./visual";
 
 // A single draw of tapered streaks on the outer edges of the view. No capture
@@ -55,11 +56,12 @@ export function NitroTrails() {
     const id = useVehicleInput.getState().boostVehicleId;
     const boost = id ? renderedVehicleMotion.get(id)?.nitro : 0;
     const velocity = id && boost ? (renderedVehicles.get(id)?.speed ?? 0) : 0;
-    mesh.visible = !!boost && velocity > 1 && !reducedMotion();
+    const wind = id ? 0 : petFlight.wind;
+    mesh.visible = ((!!boost && velocity > 1) || wind > 0.04) && !reducedMotion();
     if (!mesh.visible) return;
-    const intensity = Math.min(1, (velocity - 1) / 30) ** 0.5;
+    const intensity = wind || Math.min(1, (velocity - 1) / 30) ** 0.5;
     mesh.material.uniforms["time"]!.value += Math.min(dt, 0.05) * (0.65 + intensity);
-    mesh.material.uniforms["speed"]!.value = intensity * (boost ?? 0);
+    mesh.material.uniforms["speed"]!.value = wind || intensity * (boost ?? 0);
   });
   return (
     <mesh

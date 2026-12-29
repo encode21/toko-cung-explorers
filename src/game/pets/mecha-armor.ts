@@ -255,8 +255,13 @@ export function mechaNeck(body: Group, stage: number, accessory: number, mounted
     [0, -0.125, 0, 0.19, 0.21],
     [0, 0, 0, 0.218, 0.218],
     [0, length * 0.61, 0, 0.142, 0.153],
-    [0, length, 0, 0.12, 0.12],
+    [0, length - 0.07, 0, 0.131, 0.135],
+    [0, length, 0, 0.126, 0.124],
+    [0, length + 0.078, 0, 0.069, 0.068],
   ]);
+  // Round the upper yoke into the mask. A narrow dark rim separates the
+  // turning head from the last fixed band of the gorget.
+  b.tube(steel, [0, length - 0.047, 0], 0.143, 0.144, 0.038, [0, 0, 0], 16);
   for (let j = 0; j < bands; j++) {
     const y = (length * j) / bands,
       h = length / bands;
@@ -372,6 +377,24 @@ export function breastplate(b: Pieces, stage: number) {
   const width = 0.25 + 0.079 * stage;
   for (const i of sides) {
     const p = (x: number, y: number, z: number): V => [x * i, y, z];
+    // Fixed shoulder socket. The moving spar ends inside this cup even
+    // when folded all the way back along the spine.
+    b.ball(ink, p(0.22, 0.067, 0.284), [0.084, 0.091, 0.108]);
+    plate(
+      b,
+      shell,
+      [
+        p(0.198, 0.148, 0.431),
+        p(0.188, 0.185, 0.249),
+        p(0.254, 0.084, 0.124),
+        p(0.323, -0.016, 0.26),
+        p(0.312, 0, 0.395),
+      ],
+      p(0.355, 0.075, 0.339),
+      p(0.139, 0.035, 0.275),
+      edge,
+    );
+    lance(b, steel, p(0.307, 0.105, 0.339), p(0.244, 0.095, 0.187), 0.015, 0.032);
     plate(
       b,
       shell,

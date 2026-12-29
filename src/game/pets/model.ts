@@ -49,7 +49,7 @@ const otherKinds = [
   "raptor",
   "naga_mecha",
 ] as const;
-export const kinds = ["oyen", "kucing", "persia", ...otherKinds, ...breeds] as const;
+export const kinds = ["oyen", "kucing", "persia", ...otherKinds, ...breeds, "kirana"] as const;
 export type PetKind = (typeof kinds)[number];
 export type PetItem = {
   coat?: number;
@@ -76,6 +76,7 @@ const looks = [
   ...(["oyen", "persia", ...otherKinds] as const).map((kind) => ({ kind, coat: 0 })),
   ...dogCoats.doberman.flatMap((_, coat) => breeds.map((kind) => ({ kind, coat }))),
   ...catCoats.map((_, coat) => ({ kind: "kucing" as const, coat })),
+  { kind: "kirana" as const, coat: 0 },
 ];
 const rows = new Map<PetKind, number[]>();
 looks.forEach(({ kind, coat }, index) => {
@@ -143,10 +144,17 @@ type Point = [number, number, number];
 export type Follower = {
   position: Point;
   yaw: number;
+  /** Path length travelled per second over the last frame, used by the gait. */
   speed: number;
-  /** Seconds standing still; the cat sits down after a moment. */
+  /** Instantaneous speed at the end of the frame. */
+  velocity: number;
+  /** Seconds standing still. */
   idle: number;
   trail: Point[];
+  /** Length between the first and last recorded points. */
+  trailLength: number;
+  /** Previous distance from the last recorded point to the owner. */
+  unsampled: number;
 };
 export const FOLLOW_STOP = 1.25;
 // Room for the muzzle as the dragon lengthens into its travelling pose.
@@ -156,16 +164,28 @@ export function followStop(kind: PetKind, stage: number) {
   if (isBreed(kind) && stage === 3) return 1.46;
   if (kind === "naga_merah") return 1.52 + 0.215 * stage;
   if (kind === "naga_mecha") return [FOLLOW_STOP, 1.38, 1.61, 1.86][stage] ?? FOLLOW_STOP;
+  if (kind === "gorila" && stage >= 2) return stage === 3 ? 2.19 : 1.67;
+  if (kind === "kirana" && stage === 3) return 1.75;
   if (kind === "raptor" && stage === 3) return 1.55;
   return FOLLOW_STOP;
 }
 const TELEPORT = 12;
 const MAX_SPEED = 9;
-const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const ACCELERATION = 19;
+const TURN_RATE = 9;
+const distance = (a: Point, b: Point) =>
+  Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
 
-export function createFollower(target: Point, targetYaw: number, ahead = 0): Follower {
-  // Beside the owner after a teleport, or a few steps ahead to run up and greet them.
-  const [side, front] = ahead ? [0, ahead] : [0.9, 0];
+export function createFollower(
+  target: Point,
+  targetYaw: number,
+  ahead = 0,
+  stop = FOLLOW_STOP,
+): Follower {
+  // A resting pet never backs away. Leave room for large pets on the very
+  // first frame after a dismount, a teleport or a new player joining.
+  const side = ahead ? 0 : stop > FOLLOW_STOP ? stop : 0.9;
+  const front = ahead ? Math.max(ahead, stop) : 0;
   const sin = Math.sin(targetYaw),
     cos = Math.cos(targetYaw);
   return {
@@ -174,14 +194,42 @@ export function createFollower(target: Point, targetYaw: number, ahead = 0): Fol
       target[1],
       target[2] - sin * side + cos * front,
     ],
-    yaw: targetYaw,
+    yaw: ahead ? targetYaw + Math.PI : targetYaw,
     speed: 0,
+    velocity: 0,
     idle: 0,
     trail: [[...target]],
+    trailLength: 0,
+    unsampled: 0,
   };
 }
 
-/** Walk the owner's own footsteps, so the cat never needs path finding or cuts through a wall. */
+function steer(f: Follower, start: Point, delta: number) {
+  // Look a little ahead around corners, but only turn once even when a
+  // sprint crosses multiple footsteps. Ignore purely vertical motion.
+  let dx = f.position[0] - start[0],
+    dz = f.position[2] - start[2];
+  let look = f.velocity * 0.09;
+  let from = f.position;
+  for (const p of f.trail) {
+    const d = distance(from, p);
+    if (d > 0) {
+      const k = Math.min(1, look / d);
+      dx += (p[0] - from[0]) * k;
+      dz += (p[2] - from[2]) * k;
+    }
+    look -= d;
+    if (look <= 0) break;
+    from = p;
+  }
+  if (dx * dx + dz * dz > 1e-12) {
+    const angle = Math.atan2(dx, dz) - f.yaw;
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle)) * -Math.expm1(-13 * delta);
+    f.yaw += Math.max(-TURN_RATE * delta, Math.min(TURN_RATE * delta, turn));
+  }
+}
+
+/** Stay on the owner's footsteps so turning does not cut through walls. */
 export function follow(
   f: Follower,
   target: Point,
@@ -190,38 +238,72 @@ export function follow(
   stop = FOLLOW_STOP,
 ) {
   const last = f.trail[f.trail.length - 1] ?? f.position;
-  if (distance(last, target) > TELEPORT || distance(f.position, target) > TELEPORT * 2) {
-    Object.assign(f, createFollower(target, targetYaw));
+  let tail = distance(last, target);
+  if (tail > TELEPORT || distance(f.position, target) > TELEPORT * 2) {
+    Object.assign(f, createFollower(target, targetYaw, 0, stop));
     return;
   }
-  if (distance(last, target) > 0.25) f.trail.push([...target]);
-  let left = distance(f.trail[f.trail.length - 1] ?? f.position, target);
-  let from = f.position;
-  for (const p of f.trail) {
-    left += distance(from, p);
-    from = p;
-  }
-  const moving = left > stop + (f.speed > 0 ? 0.02 : Math.min(0.75, 2.52 - stop));
-  f.speed = moving ? Math.min(MAX_SPEED, Math.max(0.8, (left - stop) * 3)) : 0;
-  f.idle = moving ? 0 : f.idle + delta;
-  let step = Math.min(f.speed * delta, Math.max(0, left - stop));
-  while (step > 0 && f.trail.length) {
-    const next = f.trail[0]!;
-    const gap = distance(f.position, next);
-    if (gap > 0.01) {
-      const yaw = Math.atan2(next[0] - f.position[0], next[2] - f.position[2]);
-      f.yaw += Math.atan2(Math.sin(yaw - f.yaw), Math.cos(yaw - f.yaw)) * Math.min(1, delta * 10);
+  if (delta <= 0) return;
+
+  // A dismount can spawn a follower while the owner's landing is still
+  // interpolating. Settle the initial point with them before measuring slack.
+  // A vertical jump in place must never add an airborne footstep to the trail.
+  if (f.trail.length === 1 && f.position[1] === last[1] && last[1] !== target[1]) {
+    const horizontal = Math.hypot(last[0] - target[0], last[2] - target[2]);
+    if (horizontal < 0.25) {
+      f.position[1] = last[1] = Math.min(last[1], target[1]);
+      tail = horizontal;
     }
-    if (gap <= step) {
+  }
+
+  // Only the ends change each frame. Keep the distance between fixed
+  // footsteps so waiting for a player costs the same on a long trail.
+  let gap = f.trail.length ? distance(f.position, f.trail[0]!) : 0;
+  const room = gap + f.trailLength + tail - stop;
+  const ownerStep = tail - f.unsampled;
+  f.unsampled = tail;
+  if (tail > 0.25) {
+    if (f.trail.length) f.trailLength += tail;
+    else gap = tail;
+    f.trail.push([...target]);
+    f.unsampled = 0;
+  }
+
+  // A resting pet tolerates small owner movements. Once walking, settle to
+  // within a centimetre of the leash without creeping forever.
+  if (room <= (f.speed > 0 ? 0.01 : Math.min(0.75, 2.52 - stop))) {
+    f.velocity = f.speed = 0;
+    f.idle += delta;
+    return;
+  }
+
+  // Sample the slack halfway through the frame, then integrate the average
+  // speed. Cap the initial push when the player starts sprinting.
+  const v = f.velocity;
+  const mid = room - 0.5 * (v * delta + ownerStep);
+  const wanted = Math.min(MAX_SPEED, Math.max(0, mid * 3));
+  f.velocity = v + Math.min(ACCELERATION * delta, (wanted - v) * -Math.expm1(-16 * delta));
+  const budget = Math.min(room, 0.5 * (v + f.velocity) * delta);
+  const start = f.position;
+  let remaining = budget;
+  while (remaining > 0 && f.trail.length) {
+    const next = f.trail[0]!;
+    if (gap <= remaining) {
       f.position = next;
       f.trail.shift();
-      step -= gap;
+      remaining -= gap;
+      gap = f.trail.length ? distance(next, f.trail[0]!) : 0;
+      f.trailLength = f.trail.length > 1 ? f.trailLength - gap : 0;
     } else {
-      const k = step / gap;
-      f.position = [0, 1, 2].map((i) => f.position[i]! + (next[i]! - f.position[i]!) * k) as Point;
-      step = 0;
+      const k = remaining / gap;
+      const [x, y, z] = f.position;
+      f.position = [x + (next[0] - x) * k, y + (next[1] - y) * k, z + (next[2] - z) * k];
+      remaining = 0;
     }
   }
+  f.speed = (budget - remaining) / delta;
+  f.idle = f.speed > 0 ? 0 : f.idle + delta;
+  steer(f, start, delta);
 }
 
 /** Where the stray wants to be: shy at first, then curious, then trailing along near its corner. */

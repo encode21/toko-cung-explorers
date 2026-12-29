@@ -3,10 +3,10 @@ import { useRef, useMemo, useEffect, Suspense } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import { Pieces } from "./pieces";
-import { companionRig } from "./companion";
+import { companionRig, worldPetRig } from "./companion";
 import { eggShell } from "./egg";
 import { Sign, Structure } from "./PetFacade";
-import { isCat } from "./catCoats";
+import { CAT_WORLD_SCALE, isCat } from "./catCoats";
 import type { PetKind } from "./model";
 import {
   eggX,
@@ -22,7 +22,14 @@ import {
   zoneDepth,
   type PetZone,
 } from "./layout";
-import { CanvasTexture, MathUtils, RepeatWrapping, SRGBColorSpace, type Group } from "three";
+import {
+  CanvasTexture,
+  MathUtils,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Vector3,
+  type Group,
+} from "three";
 import { reducedMotion } from "../vehicles/visual";
 import type { AvatarAnimation } from "../avatar/avatar-source";
 import { LodAvatar } from "../npc/LodAvatar";
@@ -33,7 +40,7 @@ import { PetExit } from "./PetExit";
 import { FoodPouches } from "./FoodPouches";
 import { safariGarden } from "./pet-plants";
 import { boutique, sampleModels } from "./shop-display";
-import { habitatBase, puppyPark } from "./pet-habitats";
+import { habitatBase, puppyPark, safariSpots } from "./pet-habitats";
 
 const cream = "#fff3de",
   honey = "#ffb750",
@@ -330,6 +337,7 @@ const displayPose: Partial<Record<PetKind, { scale: number; yaw: number }>> = {
   naga_merah: { scale: 0.606, yaw: -0.962 },
   naga_mecha: { scale: 0.7, yaw: -0.603 },
   raptor: { scale: 0.94, yaw: 0.32 },
+  kirana: { scale: 0.94, yaw: 0.32 },
 };
 
 export function Mascot({
@@ -351,9 +359,14 @@ export function Mascot({
   const pose = egg ? undefined : displayPose[kind];
   const kitten = isCat(kind);
   const stage = egg ? 4 : runner < 0 ? 3 : kitten ? 1 : 2;
-  const rig = useMemo(() => companionRig(kind, stage), [kind, stage]);
+  const rig = useMemo(
+    () => (kitten ? worldPetRig(kind, stage, 1) : companionRig(kind, stage)),
+    [kind, stage, kitten],
+  );
+  const shadow = kitten && !egg ? CAT_WORLD_SCALE : 1;
   useEffect(() => () => rig.dispose(), [rig]);
-  useFrame(({ clock }, dt) => {
+  const at = useMemo(() => new Vector3(), []);
+  useFrame(({ clock, camera }, dt) => {
     const t = clock.elapsedTime + x + runner;
     let speed = 0,
       sit = 0;
@@ -379,14 +392,18 @@ export function Mascot({
       }
       rig.root.rotation.y = (pose?.yaw ?? 0) + 0.21 * Math.sin(t);
     }
-    rig.animate(t, dt, { speed, roll: 0, happy: 10, sit });
+    const distance =
+      kind === "kirana" ? rig.root.getWorldPosition(at).distanceTo(camera.position) : 0;
+    rig.animate(t, dt, { speed, roll: 0, happy: 10, sit, distance });
   });
   return (
     <group ref={moving} position={[x, y, z]}>
       <mesh
         rotation-x={-pi / 2}
         position-y={0.009}
-        scale={runner >= 0 ? [0.216, 0.38, 1] : [0.382, 0.259, 1]}
+        scale={
+          runner >= 0 ? [0.216 * shadow, 0.38 * shadow, 1] : [0.382 * shadow, 0.259 * shadow, 1]
+        }
       >
         <circleGeometry args={[1, 24]} />
         <meshBasicMaterial color="#532741" transparent opacity={0.12} depthWrite={false} />
@@ -439,32 +456,18 @@ function Area({ zone }: { zone: PetZone }) {
             h={0.767}
           />
         )}
-        {pets.map((kind, j) => (
-          <Mascot
-            key={kind}
-            kind={kind}
-            x={
-              runner
-                ? 0
-                : id === "safari"
-                  ? (j - (pets.length - 1) / 2) * 1.64
-                  : eggX(pets.length, j)
-            }
-            y={id === "sky" ? skyPlatform(kind) : kind === "raptor" ? 0.572 : ground}
-            z={
-              id === "cat"
-                ? 0.71
-                : runner
-                  ? 1.051
-                  : kind === "raptor"
-                    ? -0.666
-                    : id === "safari"
-                      ? 1.226
-                      : 0.68
-            }
-            runner={runner ? j : -1}
-          />
-        ))}
+        {id === "safari"
+          ? pets.map((kind) => <Mascot key={kind} kind={kind} {...safariSpots[kind]} />)
+          : pets.map((kind, j) => (
+              <Mascot
+                key={kind}
+                kind={kind}
+                x={runner ? 0 : eggX(pets.length, j)}
+                y={id === "sky" ? skyPlatform(kind) : ground}
+                z={id === "cat" ? 0.71 : runner ? 1.051 : 0.68}
+                runner={runner ? j : -1}
+              />
+            ))}
         {pets.map((kind, j) => (
           <EggStand key={"egg" + kind} kind={kind} x={eggX(pets.length, j)} />
         ))}

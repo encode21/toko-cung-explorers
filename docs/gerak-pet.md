@@ -1,0 +1,61 @@
+# Tutorial animasi langkah pet berkaki empat
+
+Coba mulai dari Doberman dewasa. Lihat dari samping saat berjalan lurus di lantai berpetak, kemudian dari belakang saat berbelok. Putar ulang satu siklus dengan kecepatan rendah. Gunakan orientasi landscape untuk pratinjau.
+
+## 1. Cocokkan jarak dan waktu
+
+Di [model.ts](../src/game/pets/model.ts), pet mengikuti jejak pemain. Kecepatan animasi berasal dari jarak yang ditempuh per frame. Saat berbelok, pet melihat sedikit ke depan di sepanjang jejak itu.
+
+Di [gait.ts](../src/game/pets/gait.ts), panggil `advance(speed / root.scale.x, dt)` sekali per frame. Pengatur langkah memperhitungkan tinggi badan, jadi pet kecil punya ritme berbeda dari tunggangan. Pada kecepatan stabil 1,2 m/s, satu siklus Doberman dewasa memakan waktu sekitar 0,8 detik. Selama itu, badannya bergerak sekitar 96 cm.
+
+## 2. Tandai titik pijak
+
+Ikuti satu telapak dari mendarat sampai terangkat. Selama telapak menahan beban, posisinya terhadap garis ubin harus tetap. Saat tubuh maju, telapak bergerak mundur dengan kecepatan yang sama dalam koordinat lokal pet. Saat kaki lepas, tekuk ujung telapak, ayunkan ke depan, lalu ratakan sebelum menyentuh ubin lagi.
+
+## 3. Periksa sendi dan siluet
+
+Di [paw.ts](../src/game/pets/paw.ts), periksa garis dari pangkal kaki ke lutut, pergelangan, lalu telapak. Kaki depan dan belakang melipat ke arah berbeda. Amati sudut pergelangan belakang dari samping. Rentang acuan animasi ini sekitar 92–146 derajat. Periksa juga anak pet karena telapaknya lebih besar dibanding panjang tubuhnya.
+
+## 4. Sambungkan gerak badan
+
+Perhatikan dari belakang. Saat satu bahu maju, sisi pinggul yang sama bergerak sebaliknya. Kepala mengimbangi kemiringan badan. Pangkal ekor mengikuti pinggul, kemudian ujung ekor menyusul. Lihat penerapannya di [dog.ts](../src/game/pets/dog.ts), [feline.ts](../src/game/pets/feline.ts) dan [quadruped.ts](../src/game/pets/quadruped.ts).
+
+## 5. Uji pergantian tempo
+
+Berangkat dari diam, berjalan, berlari, belok, lalu berhenti. Saat berjalan, empat kaki bergantian menapak. Ketika makin cepat, kaki diagonal bergerak berpasangan. Saat berlari kencang, pasangan kaki depan dan belakang bergantian menerima beban dan ada saat singkat ketika semua kaki terangkat.
+
+Ulangi sambil menunggangi pet. Untuk [Pegasus](../src/game/pets/pegasus.ts) dan [Naga Mecha](../src/game/pets/mecha.ts), periksa juga saat lepas landas dan kembali menapak. Dari direktori game, jalankan pemeriksaan gerakan dengan perintah berikut.
+
+```sh
+node --import tsx --test tests/pet-gait.test.mjs tests/pet-follow.test.mjs tests/pet-hooves.test.mjs tests/pets.test.mjs
+```
+
+## 6. Terbang dengan tunggangan dewasa
+
+Di kota atau gang, periksa aksi **Tunggangi** setelah pet menetas dan mencapai level 30. Pegasus, Feniks Emas, Naga Biru, Naga Merah, dan Naga Mecha bisa terbang. Velociraptor dan Kirana bisa ditunggangi di darat. Gorila punya aksi khusus **Digendong** di darat. Jenis lain tetap menjadi pendamping. Gunakan aturan di [ride.ts](../src/game/pets/ride.ts) untuk katalog, aksi pemain, dan tampilan pemain lain.
+
+Bandingkan pet saat mengikuti, ditunggangi, dan setelah turun. Gunakan skala dewasa yang sama untuk ketiganya. Periksa sayap naga biru sejak bayi, termasuk saat diam dan berjalan. Sayap terlipat di darat dan membuka bertahap saat lepas landas.
+
+Untuk Kirana, uji **Loncat** dengan tombol layar dan Spasi. Ketinggian lompatan mengikuti fisika pemain. Periksa gerak pelana, keempat telapak, dan ekor saat mendarat. Bandingkan LOD0, LOD1, dan LOD2 pada jarak kamera 3, 14, dan 40 meter. Langkah dan posisi penunggang harus berlanjut saat jarak berubah. Jalankan `node --import tsx --test tests/pet-kirana.test.mjs` untuk menguji ketiga berkas.
+
+Uji kontrol penerbangan berikut dengan layar mendatar untuk pet bersayap.
+
+- Ketuk **Terbang** atau tekan Spasi sekali untuk naik 1,25 m. Tahan Spasi dan pastikan pet berhenti naik. Ketuk **Naik** atau tekan Spasi lagi untuk naik satu langkah lagi. Batas ketinggian dunia tetap 22 m.
+- Saat maju, arahkan kamera ke bawah untuk menukik lalu ke atas untuk menanjak. Saat berhenti, putar kamera dan pastikan ketinggian tetap stabil.
+- Dorong joystick penuh ke depan atau tahan Shift sambil maju. Saat meluncur cepat, sayap membentang dan angin berdesir. Saat menukik, sayap merapat. Perhatikan posisi pelana saat berbelok.
+- Lihat dari samping. Kaki depan Pegasus menekuk saat melayang dan terangkat lebih tinggi saat menanjak. Saat meluncur cepat, keempat kaki Pegasus dan ketiga jenis naga merapat ke badan. Lepaskan kontrol lari untuk melihat kaki kembali rileks. Periksa kaki menapak kembali setelah mendarat.
+- Ketuk **Mendarat** atau tekan F. Ketuk **Naik** untuk membatalkan pendaratan atau tunggu hingga menyentuh tanah, lalu tekan F lagi untuk turun dari pelana.
+- Ulangi dengan suara efek dimatikan dan pengaturan kurangi gerakan aktif. Periksa juga dari pemain kedua saat pet naik dari jembatan atau mendarat di atap.
+
+Jalankan uji [kontrol](../tests/pet-riding.test.mjs) dan [kepakan](../tests/pet-stroke.test.mjs) dengan `node --import tsx --test tests/pet-riding.test.mjs tests/pet-stroke.test.mjs`.
+
+## 7. Digendong Gorila
+
+Di luar ruangan di Jakarta atau Kampung, panggil Gorila level 30 lalu pilih **Digendong** dari panel pet atau tekan F saat dekat. Pastikan tombol **Turun** dan lompat tersedia. Tekan F lagi untuk turun.
+
+- Gunakan [worldPetRig](../src/game/pets/companion.ts) agar ukuran Gorila sama saat mengikuti dan menggendong. Pertahankan ukuran pratinjau katalog.
+- Lihat dari depan dan samping. Pergelangan tangan kiri mengarahkan posisi pinggang pemain. Wajah pemain tetap terlihat. Saat berjalan, buku jari kanan dan kedua kaki bergantian menapak.
+- Saat berlari, periksa dorongan kaki belakang. Ketika melompat, Gorila mengangkat pemain dan tangan bebasnya, lalu kembali menapak. Cek posisi nama pemain dan gelembung obrolan dari sisi pemain kedua.
+- Untuk Gorila yang menggendong, sinyal jaringan `petFlying` menandai fase lompatan. Kontrol terbang tetap khusus pet bersayap.
+
+Jalankan `node --import tsx --test tests/pet-gorilla.test.mjs tests/pet-riding.test.mjs tests/pet-actions.test.mjs`.

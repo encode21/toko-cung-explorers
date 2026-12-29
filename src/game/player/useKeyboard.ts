@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { useGame } from "@/state/game-store";
 import { useHud } from "@/state/hud-store";
 import { useControls } from "@/game/player/control-state";
+import { usePetRide, wingedMount } from "@/game/pets/ride";
 import { skipStoreIntro } from "./store-entry-camera";
 
 export interface KeyState {
@@ -161,7 +162,11 @@ export function useKeyboard(swim: { readonly current: SwimPhase }) {
           if (!e.repeat) void fishingAction();
           return;
         }
-        if (e.repeat && (miniParticipant() || swim.current !== "dry")) return;
+        if (
+          e.repeat &&
+          (miniParticipant() || swim.current !== "dry" || wingedMount(usePetRide.getState().look))
+        )
+          return;
         keys.current.jump = true;
         useControls.getState().queueJump();
         return;

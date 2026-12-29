@@ -100,6 +100,8 @@ export function animatePet(
       break;
     case "jump":
     case "spin": {
+      // Authored jumps already include vertical movement.
+      if (id === "jump" && root.userData["jumpClip"]) break;
       const u = MathUtils.clamp((p - 0.14) / 0.67, 0, 1);
       const lift = 4 * u * (1 - u);
       root.position.y += size * lift * (id === "jump" ? 0.59 : 0.31);

@@ -95,21 +95,6 @@ function face(b: Pieces, eyes: Pieces, s: number, stage: number) {
       [s * 0.303, 0.231, 0.123],
       0.039,
     );
-  b.plume(
-    gold,
-    [s * 0.21, -0.096, 0.233],
-    [s * 0.356, -0.064, 0.133],
-    [s * 0.38, 0.033, 0.008],
-    0.026,
-  );
-  if (stage >= 2)
-    b.plume(
-      gold,
-      [s * 0.307, -0.065, 0.142],
-      [s * 0.35, -0.099, 0.121],
-      [s * 0.4, -0.035, 0.036],
-      0.018,
-    );
   b.ball("#ca3032", [s * 0.112, -0.056, 0.675], [0.087, 0.082, 0.09]);
   b.ball(dark, [s * 0.126, -0.011, 0.732], [0.042, 0.019, 0.022], [-0.5, s * 0.22, s * 0.24]);
   if (stage > 0)
@@ -126,14 +111,14 @@ function face(b: Pieces, eyes: Pieces, s: number, stage: number) {
     b.tube(honey, [0.15 * s, -0.164, 0.421], 0.023, 0.002, 0.077, [0.12, 0, s * 0.092], 6);
 }
 
-function skull(b: Pieces, eyes: Pieces, stage: number) {
+function skull(b: Pieces, eyes: Pieces, stage: number, mounted: boolean) {
   b.loft(
     red,
     [
       [0, 0.025, -0.297, 0, 0],
       [0, 0.029, -0.202, 0.235, 0.217],
-      [0, 0.001, -0.06, 0.344, 0.303],
-      [0, 0.023, 0.086, 0.332, 0.27],
+      [0, 0.001, -0.06, 0.36, 0.303],
+      [0, 0.023, 0.086, 0.345, 0.27],
       [0, 0.021, 0.201, 0.269, 0.224],
       [0, -0.018, 0.316, 0.185, 0.158],
       [0, -0.04, 0.445, 0.152, 0.125],
@@ -142,22 +127,9 @@ function skull(b: Pieces, eyes: Pieces, stage: number) {
       [0, -0.095, 0.744, 0.142, 0.087],
       [0, -0.101, 0.786, 0, 0],
     ],
-    16,
+    24,
   );
-  // Angular ruff behind the cheek, layered from the lower jaw up to the ears.
   for (const s of [-1, 1]) {
-    for (let j = 0; j < 1 + stage * 2; j++) {
-      const y = (j - stage) * 0.078;
-      const flare = 0.305 + 0.04 * stage * Math.cos(y * 6.6);
-      b.plume(
-        j % 2 ? "#a01a28" : mane,
-        [s * 0.143, y, 0.135],
-        [s * flare, y - 0.03, -0.107],
-        [s * (flare - 0.048), y * 1.84, -0.215 - 0.061 * stage - 0.025 * j],
-        0.111,
-        0.77,
-      );
-    }
     b.plume(
       red,
       [s * 0.195, 0.082, -0.086],
@@ -172,10 +144,11 @@ function skull(b: Pieces, eyes: Pieces, stage: number) {
       [s * 0.484, 0.298, -0.339],
       0.049,
     );
-    antler(b, s, stage);
+    if (!mounted) antler(b, s, stage);
     face(b, eyes, s, stage);
   }
-  for (let j = 0; j < stage; j++) {
+  // Leave the crown between the antlers clear of the rider's hips.
+  for (let j = 0; j < (mounted ? 1 : stage); j++) {
     b.plume(
       j === 1 ? dark : mane,
       [0, 0.084 + j * 0.074, 0.386 - j * 0.164],
@@ -267,11 +240,20 @@ function whiskers(head: Group, stage: number) {
   return streamers.morphTargetInfluences!;
 }
 
-export function redDragonHead(parent: Group, stage: number) {
+export function redDragonHead(parent: Group, stage: number, mounted = false) {
   const frame = new Pieces(),
     iris = new Pieces();
-  skull(frame, iris, stage);
+  skull(frame, iris, stage, mounted);
   const head = frame.attach(parent, [0, 0, 0]);
+  if (mounted) {
+    // Sweep the rack behind the rider's shoulders around the horn roots.
+    const horns = new Pieces();
+    for (const side of [-1, 1]) antler(horns, side, stage);
+    const rack = horns.mesh();
+    rack.name = "DragonAntlers";
+    rack.geometry.translate(0, -0.203, 0).rotateX(-0.48).translate(0, 0.203, 0);
+    head.add(rack);
+  }
   const eyes = iris.attach(head, [0, 0.038, 0]);
   const { jaw, beard } = lowerJaw(head, stage);
   const silk = whiskers(head, stage);

@@ -2,6 +2,94 @@
 
 ## 29 Desember 2026
 
+### Wajah pet
+
+- Game-Fix: Pipi pet kini lebih halus tanpa jumbai bulu yang menonjol di samping wajah.
+- Game-Fix: Kelima ras anjing kini memiliki mata berkilau yang berkedip lebih alami.
+
+Di Cung Pet House, pilih **Lihat pet** dan putar model untuk melihat wajahnya dari samping. Coba trik **Dor!** untuk melihat anjing memejamkan mata.
+
+### Wajah baru Husky
+
+- Game-Fix: Ukuran kepala Husky kini lebih seimbang dengan tubuhnya dari bayi sampai dewasa.
+- Game-Fix: Husky kini tersenyum dengan mata biru cerah, pipi membulat, dan ekor melengkung berujung putih.
+
+Lihat Husky di Arena Anjing, Cung Pet House. Pilih **Lihat pet** untuk membandingkan penampilannya sejak bayi hingga dewasa. Husky yang sudah kamu miliki langsung memakai tampilan baru dengan level dan trik yang sama.
+
+### Ukuran kucing
+
+- Game-Fix: Oyen, Persia, dan semua varian kucing kini lebih kecil dari anjing sejak bayi hingga dewasa.
+
+Perubahan ini langsung terlihat saat kucing menemanimu dan di habitat Cung Pet House. Tombol Rawat ikut turun agar tetap dekat dengan kucing.
+
+### Tunggangan pet
+
+- Game-New: Kirana bisa menemanimu sejak menetas dan menjadi tunggangan darat mulai level 30.
+- Game-New: Gorila dewasa bisa menggendongmu dengan satu tangan saat berjalan, berlari, dan melompat.
+- Game-New: Mulai level 30, kamu bisa menunggangi Pegasus, Feniks Emas, Naga Biru, Naga Merah, Naga Mecha, dan Velociraptor.
+- Game-Fix: Ukuran pet tetap sama saat kamu naik dan turun dari pelana.
+- Game-Fix: Pet besar kini memberi ruang saat kamu turun atau berpindah lokasi.
+- Game-Fix: Sayap naga biru kini terlihat sejak bayi dan membuka saat lepas landas.
+- Game-Fix: Pegasus menekuk kaki depan saat melayang dan mengangkatnya lebih tinggi saat menanjak.
+- Game-Fix: Pegasus dan ketiga jenis naga melipat keempat kaki saat meluncur cepat di udara.
+
+Saat Gorila mencapai level 30, panggil dia di luar ruangan di Jakarta, Kampung, atau Bromo. Ketuk **Digendong** atau tekan F di dekatnya. Pilih **Turun** untuk kembali berjalan sendiri.
+
+Temukan telur Kirana di area Safari di Cung Pet House. Setelah Kirana dewasa, pilih **Tunggangi** di Jakarta, Kampung, atau Bromo. Kirana dan Velociraptor bisa berlari dan melompat di darat. Kelima tunggangan lainnya bisa terbang. Pet lainnya tetap bisa menemani kamu berjalan dan melakukan trik.
+
+### Tampilan baru Pegasus
+
+- Game-Fix: Pegasus kini memiliki leher melengkung, kaki lebih jenjang, surai keemasan, dan sayap pelangi pastel.
+
+Mulai level 30, Pegasus otomatis memakai zirah emas berhiaskan mutiara. Saat kamu naik ke pelana, sayapnya terlipat lebih rendah agar kakimu tetap terlihat.
+
+### Menunggangi Naga Merah
+
+- Game-Fix: Kamu kini duduk di kepala Naga Merah di antara pangkal tanduk, sehingga punggung dan ekornya bisa meliuk lebih bebas.
+
+Pilih Tunggangi saat Naga Merah dewasa mendekat. Ketuk Terbang atau tekan Spasi, lalu berbeloklah untuk melihat ekornya mengikuti arah gerak.
+
+### Zirah Pegasus
+
+- Game-Fix: Bulu sayap Pegasus kini tersusun berlapis dan melentur saat mengepak, sementara surai dan ekornya mengalun mengikuti gerakan.
+- Game-Fix: Kaki depan Pegasus kini lebih lurus saat berdiri dan lebih rileks saat terbang.
+- Game-Fix: Ukuran kepala Pegasus kini lebih seimbang dengan badannya saat tumbuh.
+- Game-New: Pegasus otomatis mengenakan zirah emas saat mencapai tahap Dewasa di level 30.
+- Game-Fix: Wajah Pegasus kini lebih ekspresif.
+- Game-Fix: Saat ditunggangi di darat, Pegasus melipat sayapnya lebih rendah agar kaki penunggang tetap terlihat.
+
+Pegasus masih bebas dari zirah saat Bayi, Junior, dan Remaja. Setelah dewasa, helm bersayap, pelindung dada dan kaki, serta pelana tetap terpasang saat Pegasus mengikutimu maupun saat kamu menungganginya. Warna kalung atau syal yang kamu dapatkan terlihat di pengait tali zirah.
+
+### Meluncur bersama pet
+
+- Game-Fix: Pet terbang naik sedikit setiap kali kamu mengetuk tombol lompat atau menekan Spasi.
+- Game-New: Saat maju, kamu bisa menukik, menanjak dan meluncur cepat dengan efek angin di tepi layar.
+- Game-New: Suara kepakan mengikuti gerakan sayap, dengan suara khas untuk tiap jenis naga.
+
+Tunggangi Pegasus, Feniks, Naga, Naga Mecha atau Naga Merah dewasa. Ketuk Terbang, lalu ketuk Naik lagi untuk menambah ketinggian. Saat maju, arahkan kamera ke bawah untuk menukik atau ke atas untuk menanjak. Lepas kontrol gerak untuk melayang di tempat.
+
+Dorong joystick penuh ke depan atau tahan Shift sambil maju untuk melesat. Pet juga melaju lebih cepat saat menukik. Ketuk Mendarat atau tekan F untuk kembali ke tanah.
+
+### Lekuk tubuh pet
+
+- Game-Fix: Lekuk tubuh semua pet kini terlihat lebih halus saat bergerak, dari bayi hingga dewasa.
+
+Ajak pet berjalan dan berlari untuk melihat bagaimana bahu, pinggul, dan kaki mengikuti setiap langkah. Saat pet terbang, perhatikan juga pangkal sayap dan ayunan ekornya.
+
+### Gerak dan bulu gorila
+
+- Game-Fix: Gorila kini bertumpu pada buku jari saat berjalan dan melesat dengan dorongan kaki belakang saat berlari.
+- Game-Fix: Bulu di bahu, lengan, dan pipi gorila kini mengikuti lekuk tubuh dengan lebih rapi.
+
+Saat kamu berhenti, gorila merendahkan badan dan merapatkan kedua tangan ke depan.
+
+### Langkah pet lebih luwes
+
+- Game-Fix: Pet kini mempercepat langkah, berbelok, dan berhenti lebih halus saat mengikutimu.
+- Game-Fix: Pijakan anjing, kucing, Naga, Naga Mecha, dan Pegasus kini lebih stabil saat berjalan dan berlari.
+
+Ajak pet berjalan pelan, lalu mulai berlari. Perhatikan kaki belakang yang mendorong tubuh, ayunan bahu dan pinggul, serta ekor yang mengikuti gerak badan. Irama langkah ikut berubah sesuai kecepatan dan ukuran pet.
+
 ### Kucing dan trik baru
 
 - Game-New: Telur Kucing hadir di Taman Kucing dengan 10 pilihan, termasuk Anggora Turki dan Tabby Oranye.

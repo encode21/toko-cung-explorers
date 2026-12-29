@@ -1,4 +1,5 @@
-import { Group, SphereGeometry } from "three";
+import { fittedEyes } from "./dog-eyes";
+import { Group, MathUtils, SphereGeometry } from "three";
 import type { DogBreed } from "./dogCoats";
 import { Pieces } from "./pieces";
 
@@ -86,13 +87,12 @@ function ear(head: Group, coat: DogCoat, side: number, stage: number) {
 export function dogHead(neck: Group, coat: DogCoat, stage: number, height: number) {
   const { kind, base, mark, accent } = coat,
     p = new Pieces(),
-    eyes = new Pieces(),
     jaw = new Pieces();
   const sam = kind === "samoyed",
     poodle = kind === "poodle",
     dob = kind === "doberman";
-  const width = dob ? 0.16 : sam ? 0.21 : 0.181,
-    muzzle = dob ? 0.085 : sam ? 0.106 : 0.117;
+  const width = dob ? 0.16 : sam ? 0.224 : 0.181,
+    muzzle = dob ? 0.085 : sam ? 0.106 : 0.119;
   const snout = (dob ? 0.364 : sam ? 0.312 : 0.294) - [0.066, 0.042, 0.011, 0][stage]!;
   const length = snout - 0.17;
   p.loft(
@@ -102,54 +102,32 @@ export function dogHead(neck: Group, coat: DogCoat, stage: number, height: numbe
       [0, 0.01, -0.145, width * 0.74, 0.121],
       [0, 0.003, -0.038, width, sam ? 0.185 : 0.173],
       [0, -0.002, 0.069, width * 0.965, 0.161],
-      [0, -0.018, 0.137, width * 0.77, 0.123],
+      [0, -0.018, 0.137, width * 0.79, 0.123],
       [0, -0.053, 0.17 + length * 0.14, muzzle * 1.08, 0.078],
-      [0, -0.062, 0.17 + length * 0.6, muzzle, poodle ? 0.087 : 0.069],
+      [0, -0.062, 0.17 + length * 0.6, muzzle, poodle ? 0.078 : 0.069],
       [0, -0.061, snout - 0.016, muzzle * 0.73, 0.056],
       [0, -0.061, snout, 0.008, 0.012],
     ],
-    sam ? 44 : 34,
+    sam ? 52 : 40,
     (x, y, z) => {
       const a = Math.abs(x);
       if (dob) {
-        const cheek = Math.min(z + 0.015, -y - 0.042 - 0.017 * Math.sin(z * 28));
+        const cheek = Math.min(z + 0.015, -y - 0.017 - 0.009 * Math.sin(z * 28));
         const mask = Math.max(cheek, z - snout + 0.059 - 0.029 * Math.cos(a * 42));
-        if (mask > 0) return [mark, mask / 0.015];
+        if (mask > 0) return [mark, MathUtils.smoothstep(mask, 0, 0.073)];
       }
       if (sam) {
-        const blaze = Math.min(0.046 + 0.004 * Math.sin(y * 31) - a, z + 0.017);
-        const chin = -y - 0.03 - Math.max(0, 0.08 - z) * 0.48;
-        const cheeks = Math.max(blaze, chin, 0.105 - a - Math.max(0, 0.22 - z) * 0.95);
-        if (cheeks > 0) return [mark, cheeks / 0.017];
+        const blaze = Math.min(0.062 + 0.02 * Math.max(0, 1 - y * 9) - a, z + 0.017);
+        const chin = -y + 0.019 - Math.max(0, 0.09 - z) * 0.5;
+        const cheeks = Math.max(blaze, chin, 0.119 - a - Math.max(0, 0.22 - z) * 0.94);
+        if (cheeks > 0) return [mark, MathUtils.smoothstep(cheeks, 0, 0.072) ** 1.55];
         if (z < -0.065 && Math.abs(y - 0.087 + z * 0.19) < 0.019) return [accent, 0.78];
       }
       return undefined;
     },
+    { neckSmoothing: 3 },
   );
-  if (poodle) {
-    curl(p, accent, [0, 0.136, -0.004], [0.195, 0.105, 0.19]);
-    for (const side of [-1, 1])
-      curl(p, base, [0.052 * side, -0.069, snout - 0.068], [0.083, 0.083, 0.084]);
-  } else if (sam) {
-    for (const i of [-1, 1]) {
-      p.plume(
-        base,
-        [i * 0.118, 0.016, 0.089],
-        [i * 0.219, -0.012, -0.001],
-        [i * 0.214, 0.023, -0.126],
-        0.057,
-        0.63,
-      );
-      p.plume(
-        mark,
-        [i * 0.105, -0.076, 0.109],
-        [i * 0.204, -0.102, 0.018],
-        [i * 0.225, -0.024, -0.084],
-        0.055,
-        0.64,
-      );
-    }
-  }
+  if (poodle) curl(p, accent, [0, 0.136, -0.004], [0.195, 0.105, 0.19]);
   // Rounded, tapered nose over the hinge of the lower jaw.
   p.loft(nose, [
     [0, 0.004, snout - 0.009, 0.018, 0.014],
@@ -159,35 +137,43 @@ export function dogHead(neck: Group, coat: DogCoat, stage: number, height: numbe
     [0, -0.066, snout, 0, 0],
   ]);
   p.ball("#736775", [-0.012, -0.007, snout + 0.025], [0.014, 0.005, 0.003]);
-  p.ball(lip, [0, -0.087, snout - 0.002], [0.005, 0.031, 0.005]);
+  p.ball(lip, [0, -0.081, snout - 0.002], [0.004, 0.024, 0.005]);
+  // Follow the rounded front of the muzzle up to each corner of the smile.
+  for (const side of [-1, 1]) {
+    p.plume(
+      lip,
+      [0, -0.099, snout - 0.002],
+      [side * muzzle * 0.49, -0.122, snout - (poodle ? 0.004 : 0.012)],
+      [side * muzzle * 0.91, -0.082, snout - (poodle ? 0.033 : 0.048)],
+      0.005,
+      0.94,
+    );
+  }
   const lower = poodle ? base : mark;
   const bite = snout - 0.13;
   jaw.loft(lower, [
     [0, -0.015, -0.058, 0.076, 0.045],
     [0, -0.023, 0.016, muzzle * 0.91, 0.047],
-    [0, -0.022, bite * 0.68, muzzle * 0.84, 0.044],
-    [0, -0.016, bite - 0.033, muzzle * 0.62, 0.032],
+    [0, -0.022, bite * 0.53, muzzle * 0.84, 0.044],
+    [0, -0.016, bite * 0.78, muzzle * 0.62, 0.032],
     [0, -0.011, bite - 0.01, 0, 0],
   ]);
-  jaw.ball(lip, [0, 0.01, bite * 0.47], [muzzle * 0.88, 0.016, bite * 0.5]);
-  jaw.ball(tongue, [0, 0.022, bite * (sam ? 0.69 : 0.585)], [0.044, 0.014, bite * 0.36]);
-  for (const side of [-1, 1]) {
-    const x = width * 0.55 * side,
-      z = poodle ? 0.189 : 0.182;
-    const r = 0.03 + 0.003 * (3 - stage);
-    eyes.ball("#221c26", [x, 0, z], [r, r * 1.14, r * 0.69], [0, 0.52 * side, 0]);
-    eyes.ball(
-      "#fffef5",
-      [x + 0.011 * side - 0.005, 0.009, z + r * 0.63],
-      [r * 0.27, r * 0.27, r * 0.16],
-    );
-    if (dob) p.ball(mark, [x, 0.081, 0.156], [0.023, 0.013, 0.015], [0, 0.54 * side, side * 0.41]);
-  }
+  jaw.ball(lip, [0, 0.012, bite * 0.47], [muzzle * 0.88, sam ? 0.024 : 0.016, bite * 0.48]);
+  jaw.ball(tongue, [0, 0.008, bite * (sam ? 0.685 : 0.575)], [0.037, 0.014, bite * 0.32]);
+  if (dob)
+    for (const side of [-1, 1]) {
+      p.ball(
+        mark,
+        [0.081 * side, 0.095, 0.139],
+        [0.025, 0.013, 0.015],
+        [0, 0.54 * side, side * 0.29],
+      );
+    }
   const head = p.attach(neck, [0, height, height * 0.56]);
   head.name = "Head";
   head.scale.setScalar([1.22, 1.13, 0.984, 1][stage]!);
   const mouth = jaw.attach(head, [0, -0.099, 0.13]),
-    gaze = eyes.attach(head, [0, 0.023, 0]);
+    gaze = fittedEyes(head, kind, stage);
   mouth.name = "Jaw";
   const left = ear(head, coat, 1, stage),
     right = ear(head, coat, -1, stage);

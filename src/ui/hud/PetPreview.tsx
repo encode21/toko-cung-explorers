@@ -26,6 +26,7 @@ const previewPose: Record<
   feniks: { scale: 0.595, angle: 0.688, width: 1.31, offset: 0.07, y: -0.674 },
   naga_merah: { scale: 0.438, angle: 1.05, width: 1.2, offset: 0.012, y: -0.674 },
   raptor: { scale: 0.83, angle: 1.04, width: 1.42, offset: 0.1 },
+  kirana: { scale: 0.97, angle: -0.58, width: 1.04 },
   naga_mecha: { scale: 0.52, angle: -1.014, width: 1.22, offset: -0.14 },
   naga: { scale: 0.88, angle: 1, width: 1.44, offset: 0.32 },
 };
@@ -52,13 +53,24 @@ function Model({
     () => companionRig(kind, stage, accessory, false, coat),
     [kind, stage, accessory, coat],
   );
-  useEffect(() => () => rig.dispose(), [rig]);
-  const displayTime = useRef(0);
+  // Start the turntable only after the first loaded pose is visible.
+  const loading = useRef<Promise<void> | undefined>(undefined);
   useEffect(() => {
-    // Give players a clear view of both eyes when choosing a different kitten.
+    const pending = "ready" in rig ? rig.ready : undefined;
+    const ready = pending instanceof Promise ? pending : undefined;
+    loading.current = ready;
+    void ready?.then(() => {
+      if (loading.current === ready) loading.current = undefined;
+    });
+    return () => rig.dispose();
+  }, [rig]);
+  const displayTime = useRef(0);
+  const holdFront = isCat(kind) || kind === "kirana";
+  useEffect(() => {
+    // Start face-on when switching coats or revealing Kirana from the egg.
     displayTime.current = 0;
-    if (isCat(kind) && !drag.current.manual) drag.current.angle = 0;
-  }, [kind, coat, drag]);
+    if (holdFront && !drag.current.manual) drag.current.angle = 0;
+  }, [kind, coat, stage, drag, holdFront]);
   const moving = !reducedMotion();
   const flight = rotate && kind === "naga_mecha" && stage === 3 && moving;
   const platform = useRef<Group>(null);
@@ -79,10 +91,10 @@ function Model({
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     const frame = trickFrame(trick, performance.now());
-    if (rotate && moving && !drag.current.manual) {
+    if (rotate && moving && !drag.current.manual && !loading.current) {
       const step = Math.min(dt, 0.08);
       displayTime.current += step;
-      const turn = isCat(kind) ? Math.min(1, Math.max(0, (displayTime.current - 1.25) * 2)) : 1;
+      const turn = holdFront ? Math.min(1, Math.max(0, (displayTime.current - 1.25) * 2)) : 1;
       drag.current.angle -= step * 0.64 * turn;
     }
     let yaw = angle + drag.current.angle;

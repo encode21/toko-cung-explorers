@@ -1,9 +1,10 @@
+import "./pet-assets.mjs";
 import { test } from "node:test";
-import { Box3, Vector3 } from "three";
+import { Box3, Group, Vector3 } from "three";
 import { catCoat, catCoats, isCat } from "../src/game/pets/catCoats.ts";
 import { breeds, dogCoats, dogCoat } from "../src/game/pets/dogCoats.ts";
 import { tricksFor, trickFrame, tricks, animatePet } from "../src/game/pets/tricks.ts";
-import { companionRig } from "../src/game/pets/companion.ts";
+import { companionRig, positionRider, worldPetRig } from "../src/game/pets/companion.ts";
 import assert from "node:assert/strict";
 import {
   appearance,
@@ -34,15 +35,19 @@ test("pet looks round-trip across the network at every growth stage", () => {
   assert.equal(appearance("raptor", 4, 3), 168);
   assert.equal(appearance("naga_mecha", 0), 169);
   assert.equal(appearance("naga_mecha", 4, 3), 183);
-  for (const invalid of [NaN, 0, -1, 1.5, 1234, {}, "3"]) assert.equal(isPetLook(invalid), false);
+  assert.equal(appearance("kucing", 4, 3, 9), 1233);
+  assert.equal(appearance("kirana", 0), 1234);
+  assert.equal(appearance("kirana", 4, 3), 1248);
+  for (const invalid of [NaN, 0, -1, 1.5, 1249, {}, "3"]) assert.equal(isPetLook(invalid), false);
   assert.deepEqual([0, 74, 75, 224, 225, 434, 435, 9999].map(stageFor), [0, 0, 1, 1, 2, 2, 3, 3]);
   assert.equal(levelFor(99999), 30);
 });
 
-test("each companion can grow, walk, idle and roll with bounded geometry", () => {
+test("each companion can grow, walk, idle and roll with bounded geometry", async () => {
   for (const kind of kinds)
     for (const stage of [0, 1, 2, 3, 4]) {
       const rig = companionRig(kind, stage, stage === 3 ? 3 : 1);
+      await rig.ready;
       for (const speed of [0, 3]) {
         rig.animate(1, 0.016, { speed, sit: speed ? 0 : 1, roll: speed ? 0.46 : 0, happy: 1 });
         const box = new Box3().setFromObject(rig.root);
@@ -58,22 +63,30 @@ test("each companion can grow, walk, idle and roll with bounded geometry", () =>
     }
 });
 
-test("a running dragon stays grounded and only unfolds its wings while flying", () => {
-  const pose = { speed: 7, sit: 0, roll: 0, happy: Infinity };
-  for (const mounted of [false, true]) {
-    const rig = companionRig("naga", 3, 1, mounted);
+test("a blue dragon keeps both wings folded and visible on the ground at every age", () => {
+  for (const stage of [0, 1, 2, 3]) {
+    const rig = companionRig("naga", stage);
     const wings = ["WingLeft", "WingRight"].map((name) => rig.root.getObjectByName(name));
-    for (const flying of [false, true, false]) {
-      for (let j = 0; j < 60; j++) rig.animate(j / 60, 1 / 60, pose, flying);
-      for (const wing of wings) assert.equal(Boolean(wing?.visible), mounted && flying);
-      if (!mounted || !flying) assert.ok(rig.body.position.y < 0.7);
+    for (const speed of [0, 7]) {
+      for (let j = 0; j < 60; j++) {
+        // A free companion stays grounded even when its owner flies.
+        rig.animate(j / 60, 1 / 60, { speed, sit: 0, roll: 0, happy: Infinity }, speed > 0);
+      }
+      rig.root.updateMatrixWorld();
+      assert.ok(rig.body.position.y < 0.7);
+      for (const wing of wings) {
+        assert.ok(wing.visible);
+        const box = new Box3().setFromObject(wing, true);
+        const width = (box.max.x - box.min.x) / rig.root.scale.x;
+        assert.ok(width > 0.23 && width < 0.75 && box.min.y > 0);
+      }
     }
     rig.dispose();
   }
 });
 
 test("a flying mount unfolds both wings smoothly and folds them again on landing", () => {
-  for (const kind of ["feniks", "pegasus"]) {
+  for (const kind of ["feniks", "pegasus", "naga"]) {
     const rig = companionRig(kind, 3, 3, true);
     const left = rig.root.getObjectByName("WingLeft");
     const right = rig.root.getObjectByName("WingRight");
@@ -83,6 +96,7 @@ test("a flying mount unfolds both wings smoothly and folds them again on landing
     for (let i = 0; i < 210; i++) {
       rig.animate(i / 60, 1 / 60, pose, i >= 30 && i < 135);
       rig.root.updateMatrixWorld();
+      assert.ok(left.visible && right.visible, kind);
       if (last) assert.ok(left.quaternion.angleTo(last) < 0.36, kind);
       last = left.quaternion.clone();
       assert.ok(Math.abs(left.rotation.z + right.rotation.z) < 0.001, kind);
@@ -235,6 +249,78 @@ test("rewards change the look other players see", () => {
   );
 });
 
+test("saddling an adult keeps the size it had while following", async () => {
+  for (const kind of [
+    "pegasus",
+    "naga",
+    "naga_mecha",
+    "naga_merah",
+    "feniks",
+    "raptor",
+    "kirana",
+  ]) {
+    const companion = companionRig(kind, 3, 3);
+    const mount = companionRig(kind, 3, 3, true);
+    await Promise.all([companion.ready, mount.ready]);
+    try {
+      const seat = new Group();
+      for (const flying of [false, true, false]) {
+        mount.animate(
+          1,
+          1 / 60,
+          { speed: 7, sit: 0, roll: 0, happy: Infinity },
+          flying && kind !== "raptor" && kind !== "kirana",
+        );
+        positionRider(seat, mount);
+        assert.deepEqual(mount.root.scale.toArray(), companion.root.scale.toArray(), kind);
+        assert.deepEqual(seat.scale.toArray(), [1, 1, 1], kind);
+        assert.ok(seat.position.y > 0.6, kind);
+      }
+    } finally {
+      companion.dispose();
+      mount.dispose();
+    }
+  }
+});
+
+test("the red dragon carries its rider between the horns while the back moves freely", () => {
+  const rig = companionRig("naga_merah", 3, 1, true);
+  const head = rig.root.getObjectByName("DragonHead");
+  const seat = new Group();
+  assert.equal(rig.mountPoint, head);
+  const local = new Vector3();
+  let waveMin = Infinity,
+    waveMax = -Infinity;
+  for (let i = 0; i < 300; i++) {
+    const t = i / 60;
+    const flying = i >= 60 && i < 240;
+    rig.animate(
+      t,
+      1 / 60,
+      {
+        speed: flying ? 7 : 0,
+        heading: Math.sin(t * 2),
+        roll: 0,
+        sit: 0,
+        happy: Infinity,
+      },
+      flying,
+    );
+    positionRider(seat, rig);
+    head.worldToLocal(local.copy(seat.position));
+    assert.ok(local.distanceTo(new Vector3(0, 0.32, -0.072)) < 1e-6);
+    assert.ok(seat.quaternion.angleTo(head.quaternion) < 1e-6);
+    assert.ok(Math.hypot(seat.position.x, seat.position.z) < 0.1);
+    if (flying) {
+      const wave = rig.body.position.y - head.position.y;
+      waveMin = Math.min(wave, waveMin);
+      waveMax = Math.max(wave, waveMax);
+    }
+  }
+  assert.ok(waveMax - waveMin > 0.8);
+  rig.dispose();
+});
+
 test("the red dragon uncoils in flight and curls back without stretching or snapping", () => {
   for (const mounted of [false, true]) {
     const rig = companionRig("naga_merah", 3, 1, mounted);
@@ -309,7 +395,7 @@ test("Velociraptor breathes at rest, takes alternating steps and keeps planted f
 });
 
 test("new companions stop clear of the owner while still within pet care reach", () => {
-  for (const kind of ["raptor", "naga_merah", "naga_mecha"]) {
+  for (const kind of ["raptor", "naga_merah", "naga_mecha", "gorila", "kirana"]) {
     const pet = createFollower([0, 0, 0], 0);
     for (let i = 0; i < 300; i++) follow(pet, [0, 0, 7], 0, 1 / 60, followStop(kind, 3));
     const distance = Math.hypot(pet.position[0], 7 - pet.position[2]);
@@ -318,11 +404,12 @@ test("new companions stop clear of the owner while still within pet care reach",
   }
 });
 
-test("all four ages have distinct geometry without growth scaling or accessories", () => {
+test("all four ages have distinct geometry without growth scaling or accessories", async () => {
   for (const kind of kinds) {
     const shapes = new Set();
     for (let stage = 0; stage < 4; stage++) {
       const rig = companionRig(kind, stage, 1, false);
+      await rig.ready;
       const parts = [];
       rig.root.traverseVisible((part) => {
         if (!part.isMesh) return;
@@ -370,11 +457,40 @@ test("gorilla knuckles stay planted while body weight shifts between arms", () =
   }
 });
 
-test("each baby is about one fifth of the standard adult avatar, independent of hover height", () => {
+test("cats stay smaller than dogs in the world while growing, with full-size eggs and previews", () => {
+  function bounds(kind, stage) {
+    const pet = worldPetRig(kind, stage, 1);
+    pet.animate(0, 1 / 60, { speed: 0, sit: 0, roll: 0, happy: Infinity });
+    pet.root.updateMatrixWorld(true);
+    const box = new Box3();
+    pet.root.traverseVisible((part) => {
+      if (part.isMesh) box.expandByObject(part, true);
+    });
+    pet.dispose();
+    return box.getSize(new Vector3()).y;
+  }
+  const dogs = [0, 1, 2, 3].map((stage) => bounds("samoyed", stage));
+  for (const kind of kinds.filter(isCat)) {
+    let last = 0;
+    for (const stage of [0, 1, 2, 3]) {
+      const height = bounds(kind, stage);
+      assert.ok(height > last && height < dogs[stage] * 0.8, kind + " stage " + stage);
+      last = height;
+    }
+    const egg = worldPetRig(kind, 4, 1);
+    const preview = companionRig(kind, 4);
+    assert.deepEqual(egg.root.scale, preview.root.scale);
+    egg.dispose();
+    preview.dispose();
+  }
+});
+
+test("each baby preview is about one fifth of the standard adult avatar, independent of hover height", async () => {
   const point = new Vector3(),
     box = new Box3();
   for (const kind of kinds) {
     const rig = companionRig(kind, 0);
+    await rig.ready;
     let peak = 0;
     for (let frame = 0; frame < 48; frame++) {
       rig.animate(frame / 16, 1 / 16, { speed: 0, sit: 0, roll: 0, happy: Infinity });

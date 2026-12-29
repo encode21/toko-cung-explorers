@@ -15,7 +15,12 @@ const wings = [
   { id: "cat", label: "Taman Kucing", color: "#dc6887", pets: ["oyen", "kucing", "persia"] },
   { id: "puppy", label: "Anak Anjing", color: "#ed8824", pets: ["shiba", "poodle"] },
   { id: "dog", label: "Arena Anjing", color: "#347abe", pets: ["doberman", "husky", "samoyed"] },
-  { id: "safari", label: "Safari", color: "#42a074", pets: ["panda", "raptor", "gorila"] },
+  {
+    id: "safari",
+    label: "Safari",
+    color: "#42a074",
+    pets: ["panda", "kirana", "raptor", "gorila"],
+  },
   { id: "shop", label: "Toko Pet", color: "#b46636", pets: [] },
 ] as const satisfies ReadonlyArray<{
   id: string;

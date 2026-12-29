@@ -1,5 +1,4 @@
 import {
-  Bone,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
@@ -8,13 +7,10 @@ import {
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
-  Skeleton,
-  SkinnedMesh,
-  Sphere,
-  Uint16BufferAttribute,
   Vector3,
 } from "three";
-import { Pieces } from "./pieces";
+import type { FlightStroke } from "./flight-stroke";
+import { articulate, Pieces } from "./pieces";
 import {
   blue,
   edge,
@@ -28,42 +24,6 @@ import {
   steel,
   type V,
 } from "./mecha-armor";
-
-// The spars and the skin share the same bones. Leave the hub and blade rigid
-// but spread the bend through the fabric or tail between adjacent joints.
-function articulate(
-  b: Pieces,
-  joints: V[],
-  weight: (x: number, z: number) => number,
-  reach: number,
-) {
-  const { geometry, material } = b.mesh();
-  const p = geometry.getAttribute("position");
-  const indices = new Uint16Array(p.count * 4),
-    weights = new Float32Array(p.count * 4);
-  for (let i = 0; i < p.count; i++) {
-    const k = MathUtils.clamp(weight(p.getX(i), p.getZ(i)), 0, joints.length - 1);
-    const j = Math.min(joints.length - 2, Math.floor(k));
-    indices[4 * i] = j;
-    indices[4 * i + 1] = j + 1;
-    weights[4 * i] = 1 - (k - j);
-    weights[4 * i + 1] = k - j;
-  }
-  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(indices, 4));
-  geometry.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
-  const skin = new SkinnedMesh(geometry, material);
-  skin.castShadow = skin.receiveShadow = true;
-  const bones = joints.map((p) => {
-    const bone = new Bone();
-    bone.position.set(...p);
-    skin.add(bone);
-    return bone;
-  });
-  skin.updateMatrixWorld();
-  skin.bind(new Skeleton(bones));
-  skin.boundingSphere = new Sphere(new Vector3(), reach);
-  return { skin, bones };
-}
 
 const hub: V = [0.804, 0.14, 0.005];
 // Each row describes a curved finger from the turbine to a pointed tip.
@@ -170,7 +130,8 @@ export function mechaWing(body: Group, side: number, stage: number) {
   b.loft(
     ink,
     [
-      [0, 0, 0, 0.079, 0.077],
+      [-0.081, -0.012, 0, 0.053, 0.058],
+      [0, 0, 0, 0.092, 0.095],
       [0.204, 0.04, -0.026, 0.078, 0.082],
       [0.511, 0.101, -0.05, 0.066, 0.073],
       [...hub, 0.068, 0.059],
@@ -187,6 +148,14 @@ export function mechaWing(body: Group, side: number, stage: number) {
     ],
     8,
   );
+  // Light-bearing collar at the shoulder. Its profile follows the spar,
+  // and the recess remains dark beneath the moving vanes.
+  for (const [x, radius, paint] of [
+    [0.118, 0.103, steel],
+    [0.139, 0.098, edge],
+    [0.158, 0.092, blue],
+  ] as const)
+    b.tube(paint, [x, x * 0.196, -x * 0.13], radius, radius, 0.023, [0, 0.129, -1.377], 12);
   b.tube(ink, hub, 0.133, 0.133, 0.135, [0, 0, 0], 14);
   for (const s of [-1, 1]) {
     for (const [off, r, c] of [
@@ -217,19 +186,29 @@ export function mechaWing(body: Group, side: number, stage: number) {
   const wrist = bones[1]!;
   wrist.name = "WingHub";
   return {
-    animate(air: number, phase: number, breath: number, walk: number, tuck: number) {
+    animate(air: number, stroke: FlightStroke, breath: number, walk: number, tuck: number) {
+      const { phase, glide, dive, power } = stroke;
       const open = air * (1 - tuck),
-        beat = Math.sin(phase);
+        beat = power * Math.sin(phase);
       wing.scale.setScalar(span * (0.724 + 0.276 * open));
       wing.rotation.set(
-        MathUtils.lerp(-1.484, -0.065 - 0.161 * beat + 0.053 * Math.cos(phase), open),
-        side * MathUtils.lerp(1.176, 0.112 + 0.173 * beat + 0.058 * Math.cos(phase), open),
+        MathUtils.lerp(
+          -1.484,
+          -0.065 - 1.03 * dive - 0.161 * beat + 0.053 * power * Math.cos(phase),
+          open,
+        ),
+        side *
+          MathUtils.lerp(
+            1.176,
+            0.112 + 0.173 * beat + 0.058 * power * Math.cos(phase) + 0.143 * glide + 0.624 * dive,
+            open,
+          ),
         side * MathUtils.lerp(0.46 + 0.032 * breath + 0.037 * walk, 0.121 + 0.621 * beat, open),
         "YZX",
       );
-      wrist.rotation.z = MathUtils.lerp(-0.062, 0.372 * Math.sin(phase - 0.95), open);
-      wrist.rotation.x = 0.061 * open * Math.sin(phase - 1.22);
-      wrist.rotation.y = 0.055 * Math.cos(phase - 0.78) * open;
+      wrist.rotation.z = MathUtils.lerp(-0.062, 0.372 * power * Math.sin(phase - 0.95), open);
+      wrist.rotation.x = 0.061 * open * power * Math.sin(phase - 1.22);
+      wrist.rotation.y = (0.055 * power * Math.cos(phase - 0.78) + 0.32 * dive) * open;
     },
     dispose: () => skin.skeleton.dispose(),
   };
@@ -349,7 +328,7 @@ export function mechaTail(body: Group, stage: number) {
   const { skin, bones } = articulate(
     b,
     joints,
-    (_x, z) => Math.min(1, -z / length / 0.91) * sections,
+    (_x, _y, z) => Math.min(1, -z / length / 0.91) * sections,
     length + 0.69,
   );
   skin.name = "MechaTail";
@@ -362,7 +341,8 @@ export function mechaTail(body: Group, stage: number) {
   const trail = stage === 3 ? bladeTrail(tip) : null;
   if (trail) last.add(trail);
   return {
-    animate(t: number, phase: number, air: number, rest: number, move: number) {
+    animate(t: number, stroke: FlightStroke, air: number, rest: number, move: number) {
+      const { phase, glide, power } = stroke;
       if (trail) {
         trail.visible = air > 0.075;
         trail.scale.z = 0.6 * air * (1 + 0.081 * Math.sin(phase));
@@ -375,10 +355,12 @@ export function mechaTail(body: Group, stage: number) {
         bone.rotation.set(
           MathUtils.lerp(
             idle + 0.106 * Math.sin(t * 2.1 - 3 * u) + move * 0.113,
-            0.074 + 0.53 * Math.sin(phase * 0.5 - 3.79 * u) + 0.092 * Math.cos(phase - 2 * u),
+            0.074 +
+              0.53 * (1 - 0.71 * glide) * Math.sin(phase * 0.5 - 3.79 * u) +
+              0.092 * power * Math.cos(phase - 2 * u),
             air,
           ),
-          0.256 * sway + 0.47 * rest * u,
+          0.256 * (1 - 0.58 * glide) * sway + 0.47 * rest * u,
           0.098 * sway,
           "YXZ",
         );

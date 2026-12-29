@@ -39,6 +39,30 @@ test("a cat can perform a previewed trick, but eggs and other species cannot use
   }
 });
 
+test("care actions track cat growth and leave dog and egg markers alone", async (t) => {
+  const load = await petModules(t);
+  const { petContextActions } = await load("game/pets/actions");
+  const { petScene, usePets } = await load("game/pets/store");
+  const { useGame } = await load("state/game-store");
+  petScene.position = [81, 0, 64];
+  useGame.setState({ playerPos: [80, 0.83, 64] });
+  const marker = (kind, bond, egg = false, adopted = true) => {
+    usePets.setState({ data: { kind, bond, egg, adopted }, panel: false });
+    return petContextActions()[0].anchor()[1];
+  };
+  const heights = [0, 75, 225, 435].map((bond) => marker("persia", bond));
+  assert.ok(heights[0] < 0.35 && heights[3] > 0.68 && heights[3] < 0.8);
+  assert.ok(heights.every((h, i) => !i || heights[i - 1] < h));
+  assert.equal(marker("kucing", 435), heights[3]);
+  assert.equal(marker("oyen", 0, false, false), heights[3]);
+  assert.equal(marker("persia", 0, true), 0.85);
+  assert.equal(marker("husky", 435), 0.85);
+  assert.equal(marker("kirana", 0, true), 0.85);
+  const kirana = [0, 75, 225, 435].map((bond) => marker("kirana", bond));
+  assert.ok(kirana.every((h, i) => !i || kirana[i - 1] < h));
+  assert.ok(kirana[3] > 2.14 && kirana[3] < 2.3);
+});
+
 test("a nearby adult follower can be ridden without opening the pet panel", async (t) => {
   const load = await petModules(t);
   const { contextActions, currentContextAction, performContextAction } = await load(
@@ -96,6 +120,28 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
     assert.equal(mount(), undefined);
     store.setState(before);
   }
+  const { rideActivePet } = await load("game/pets/actions");
+  for (const blocked of [
+    { kind: "gorila", egg: true },
+    { kind: "gorila", bond: 434 },
+    { kind: "gorila", adopted: false },
+    { kind: "kirana", egg: true },
+    { kind: "kirana", bond: 434 },
+    { kind: "kirana", adopted: false },
+    { kind: "panda" },
+    { kind: "oyen" },
+    { kind: "husky" },
+  ]) {
+    usePets.setState({ data: { ...pet, ...blocked, fedToday: false }, panel: false, out: true });
+    assert.equal(mount(), undefined);
+    if (blocked.adopted !== false) assert.ok(contextActions().some((a) => a.id === "pet:care"));
+    usePets.setState({ panel: true, out: false });
+    rideActivePet();
+    assert.equal(usePetRide.getState().look, null);
+    assert.equal(usePets.getState().panel, true);
+    assert.equal(usePets.getState().out, false);
+  }
+  usePets.setState({ data: pet, panel: false, out: true });
   const parked = { model: "sedan", occupants: [], pose: { x: 82, y: 0.83, z: 64 } };
   useMobility.setState({ vehicles: [parked] });
   assert.ok(mount());
@@ -125,6 +171,36 @@ test("a nearby adult follower can be ridden without opening the pet panel", asyn
       assert.equal(usePets.getState().panel, false);
       leaveSaddle();
     }
+  }
+  const { rideValid } = await load("game/pets/on-foot");
+  for (const [kind, name, label] of [
+    ["gorila", "Gorila", "Digendong"],
+    ["kirana", "Kirana", "Tunggangi"],
+  ]) {
+    const companion = { ...pet, kind, name };
+    useGame.setState({ toast: null });
+    usePets.setState({ data: companion, out: true });
+    assert.equal(mount().label, label);
+    assert.equal(mount().title, name);
+    await performContextAction("pet:mount");
+    assert.equal(usePetRide.getState().look, petLook(companion));
+    assert.equal(rideValid(), true);
+    assert.equal(useGame.getState().toast, null, "ground travel should not prompt takeoff");
+    assert.equal(currentContextAction().label, "Turun");
+    await performContextAction("pet:dismount");
+    assert.equal(usePetRide.getState().look, null);
+    usePets.setState({ panel: true });
+    rideActivePet();
+    assert.equal(usePetRide.getState().look, petLook(companion));
+    assert.equal(usePets.getState().panel, false);
+    assert.equal(usePets.getState().out, true);
+    usePets.setState({ out: false });
+    assert.ok(!rideValid());
+    usePets.setState({ out: true, data: { ...companion, bond: 434 } });
+    assert.ok(!rideValid());
+    usePets.setState({ data: pet });
+    assert.ok(!rideValid());
+    leaveSaddle();
   }
   // The red dragon stretches out as it walks. Its head can be close even with the
   // centre of its body outside the regular care radius.

@@ -1,68 +1,127 @@
 /** @jsxImportSource @/game/jsx */
 import { useMemo, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group, MathUtils } from "three";
-import { decodePet, type PetKind, type PetLook } from "./model";
-import { companionRig } from "./companion";
-import { usePetRide, hasWings } from "./ride";
-const mountScale: Partial<Record<PetKind, number>> = {
-  gorila: 1.47,
-  feniks: 1.34,
-  pegasus: 1.6,
-  raptor: 1.52,
-  naga_merah: 1.26,
-  naga_mecha: 1.68,
-};
+import { Group, MathUtils, Vector3 } from "three";
+import { PLAYER_VISUAL_DROP } from "../world/street-props";
+import { decodePet, type PetLook } from "./model";
+import { worldPetRig, positionRider } from "./companion";
+import { createPetFlightAudio } from "../audio/pet-flight";
+import { usePetRide, hasWings, petFlight, CLIMB_SPEED, DIVE_SPEED, usesJumpPose } from "./ride";
 
 export function PetMount({
   look,
   speed,
   owner,
+  airborne,
+  labels,
   children,
 }: {
   look: PetLook;
   speed: RefObject<number>;
   owner?: RefObject<Group | null>;
+  airborne?: RefObject<boolean | undefined>;
+  labels: RefObject<Group | null>;
   children: ReactNode;
 }) {
   const { kind, accessory, coat } = decodePet(look);
-  const rig = useMemo(() => companionRig(kind, 3, accessory, true, coat), [kind, accessory, coat]);
-  const size = mountScale[kind] ?? 1.79;
+  const rig = useMemo(() => worldPetRig(kind, 3, accessory, true, coat), [kind, accessory, coat]);
+  const at = useMemo(() => new Vector3(), []);
+  const jumpPose = usesJumpPose(look);
   const seat = useRef<Group>(null);
   const bank = useRef<Group>(null);
   const heading = useRef<number | null>(null);
+  const lastY = useRef<number | undefined>(undefined);
+  const stroke = useRef({ glide: 0, climb: 0, beat: false });
+  const audio = useMemo(
+    () => (owner || !hasWings(kind) ? null : createPetFlightAudio()),
+    [owner, kind],
+  );
+  useEffect(() => () => audio?.dispose(), [audio]);
   useEffect(() => () => rig.dispose(), [rig]);
-  useFrame(({ clock }, dt) => {
+  useEffect(() => {
+    const label = labels.current;
+    return () => {
+      if (label) label.position.x = label.position.z = 0;
+    };
+  }, [labels]);
+  useFrame(({ clock, camera }, dt) => {
+    const ride = usePetRide.getState();
+    const y = owner?.current?.position.y;
     const flying =
-      hasWings(kind) &&
-      (owner ? (owner.current?.position.y ?? 0) > 1 : usePetRide.getState().target !== null);
+      hasWings(kind) && (owner ? (airborne?.current ?? (y ?? 0) > 1) : ride.target !== null);
+    const jumping = jumpPose && (owner ? !!airborne?.current : petFlight.jumping);
+    const step = Math.max(0.001, dt);
+    const vy = owner ? ((y ?? 0) - (lastY.current ?? y ?? 0)) / step : petFlight.vertical;
+    lastY.current = y;
+    const soaring = flying && (owner || !ride.landing);
+    const climb = soaring ? MathUtils.clamp(vy / (vy > 0 ? CLIMB_SPEED : DIVE_SPEED), -1, 1) : 0;
+    const flight = stroke.current;
+    flight.climb = MathUtils.damp(flight.climb, climb, 10, dt);
+    flight.glide = soaring
+      ? owner
+        ? MathUtils.smoothstep(Math.hypot(speed.current, vy), 10, 13.3)
+        : petFlight.wind
+      : 0;
+    flight.beat = false;
+    const yaw = bank.current?.parent?.parent?.rotation.y ?? 0;
+    const distance =
+      kind === "kirana" ? rig.root.getWorldPosition(at).distanceTo(camera.position) : 0;
     rig.animate(
       clock.elapsedTime,
       dt,
-      { speed: speed.current, roll: 0, sit: 0, happy: Infinity },
+      {
+        speed: speed.current,
+        roll: 0,
+        sit: 0,
+        happy: Infinity,
+        flight,
+        jumping,
+        heading: yaw,
+        distance,
+      },
       flying,
     );
+    audio?.update(kind, flight.beat, petFlight.wind, flying);
     if (!seat.current || !bank.current) return;
-    const yaw = bank.current.parent?.parent?.rotation.y ?? 0;
-    const turn = Math.sin(yaw - (heading.current ?? yaw));
+    const turn = Math.sin(yaw - (heading.current ?? yaw)) / step;
     heading.current = yaw;
-    bank.current.rotation.z = MathUtils.damp(
-      bank.current.rotation.z,
-      flying ? MathUtils.clamp(-turn * 2, -0.29, 0.29) : 0,
-      7,
-      dt,
+    const rotation = bank.current.rotation;
+    const lean = Math.min(1, speed.current / 5);
+    // A head-mounted rider has the entire tail behind the pivot, even at takeoff.
+    const pitch = soaring
+      ? -Math.atan2(vy, Math.max(8, speed.current)) * (kind === "naga_merah" ? 0.45 : 1)
+      : 0;
+    rotation.set(
+      MathUtils.damp(rotation.x, MathUtils.clamp(pitch, -0.55, 0.73), 8, dt),
+      0,
+      MathUtils.damp(
+        rotation.z,
+        flying ? MathUtils.clamp(-turn * 0.15, -0.44, 0.44) * lean : 0,
+        7,
+        dt,
+      ),
+      "ZXY",
     );
-    // Keep the rider at avatar scale and move with the same spine as the saddle.
-    seat.current.position
-      .set(0, rig.saddleHeight * rig.body.scale.y, -0.072)
-      .applyQuaternion(rig.body.quaternion)
-      .add(rig.body.position)
-      .multiplyScalar(size);
-    seat.current.quaternion.copy(rig.body.quaternion);
+    positionRider(seat.current, rig);
+    // Pivot around the animated saddle in mount space, including the height
+    // of the spine. Keep the name and chat above the rider even in a dive.
+    const pivot = seat.current.position;
+    bank.current.position.copy(pivot).applyQuaternion(bank.current.quaternion).negate().add(pivot);
+    if (labels.current) {
+      const label = labels.current;
+      if (kind === "gorila" && label.parent) {
+        // Local labels are outside the player's facing group, remote labels
+        // inside it. Project into the correct frame when the hand swings.
+        seat.current.getWorldPosition(label.position);
+        label.parent.worldToLocal(label.position);
+        // Only the local badge already subtracts the capsule's visual offset.
+        label.position.y += 0.64 - (owner ? PLAYER_VISUAL_DROP : 0);
+      } else label.position.set(0, Math.max(1.15, pivot.y - 0.35), 0);
+    }
   });
   return (
     <group ref={bank} name="PetMount">
-      <primitive object={rig.root} scale={size} />
+      <primitive object={rig.root} />
       <group ref={seat} position={[0, 1.4, -0.14]}>
         {children}
       </group>

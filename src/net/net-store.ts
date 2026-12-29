@@ -8,8 +8,10 @@ export interface RemoteState {
   boat?: import("@/game/fleet/crew").BoatPose | undefined;
   selfie?: import("@/game/photo/photo-camera").SelfieAim | null;
   gangId?: number | null;
-  /** Looks of the cat walking along; undefined without one. */
+  /** Appearance of the companion or mount. */
   pet?: import("@/game/pets/model").PetLook | undefined;
+  /** False on the ground. Older clients omit this, even when flying. */
+  petFlying?: boolean | undefined;
   mountainOutfit?: MountainOutfitId | null;
   summitBoard?: boolean;
   rod?: RodPose | null;

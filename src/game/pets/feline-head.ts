@@ -12,6 +12,8 @@ function face(coat: CatCoat) {
     { pattern } = coat;
   const mark = hex(coat.mark),
     light = hex(coat.accent);
+  // A fuller jaw gives the Persian its round profile on the same continuous surface.
+  const cheek = pattern === "persia" ? 0.022 : 0;
   // The cheek markings and the three lines across the forehead share the
   // skull's own surface so that they stay flush in profile and when blinking.
   p.loft(
@@ -22,16 +24,16 @@ function face(coat: CatCoat) {
       [0, 0.217, 0, 0.18, 0.148],
       [0, 0.17, 0, 0.238, 0.196],
       [0, 0.133, 0, 0.268, 0.221],
-      [0, 0.095, 0, 0.289, 0.235],
-      [0, 0.057, 0, 0.302, 0.245],
-      [0, 0.014, 0, 0.313, 0.25],
-      [0, -0.031, 0, 0.318, 0.251],
-      [0, -0.068, 0, 0.319, 0.248],
-      [0, -0.103, 0, 0.315, 0.243],
-      [0, -0.137, 0, 0.302, 0.231],
-      [0, -0.172, 0, 0.274, 0.214],
-      [0, -0.204, 0, 0.219, 0.18],
-      [0, -0.232, 0, 0.15, 0.12],
+      [0, 0.095, 0, 0.289 + cheek * 0.12, 0.235],
+      [0, 0.057, 0, 0.302 + cheek * 0.32, 0.245],
+      [0, 0.014, 0, 0.313 + cheek * 0.58, 0.25],
+      [0, -0.031, 0, 0.318 + cheek * 0.85, 0.251],
+      [0, -0.068, 0, 0.319 + cheek, 0.248],
+      [0, -0.103, 0, 0.315 + cheek, 0.243],
+      [0, -0.137, 0, 0.302 + cheek * 0.9, 0.231],
+      [0, -0.172, 0, 0.274 + cheek * 0.7, 0.214],
+      [0, -0.204, 0, 0.219 + cheek * 0.4, 0.18],
+      [0, -0.232, 0, 0.15 + cheek * 0.15, 0.12],
       [0, -0.25, 0, 0, 0],
     ],
     60,
@@ -63,19 +65,6 @@ function face(coat: CatCoat) {
       return undefined;
     },
   );
-  if (pattern === "persia") {
-    for (const i of sides)
-      for (const j of [0, 1, 2]) {
-        p.plume(
-          hex(coat.base),
-          [i * 0.217, -0.021 - j * 0.04, 0.071],
-          [i * 0.328, -0.053 - j * 0.048, 0.015],
-          [i * (0.366 - 0.021 * j), -0.005 - j * 0.079, -0.08],
-          0.052,
-          0.839,
-        );
-      }
-  }
   const muzzle = pattern === "solid" ? hex(coat.base) : pattern === "siam" ? mark : "#fff9ec";
   for (const i of sides) {
     p.ball(muzzle, [i * 0.027, -0.143, 0.215], [0.048, 0.042, 0.029]);

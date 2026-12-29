@@ -25,8 +25,20 @@ import { CRATER_RISE_LIMIT, CRATER_SUPPORT_MARGIN, craterStairVelocity } from "@
 import { craterLook, craterOrbit, craterPitch, createCraterGaze } from "@/game/bromo/crater-view";
 import { PetMount } from "@/game/pets/PetMount";
 import { rideValid } from "@/game/pets/on-foot";
-import { decodePet } from "@/game/pets/model";
-import { usePetRide, liftPet, flightSpeed, stopRide, hasWings } from "@/game/pets/ride";
+import { playOutside } from "@/game/world/expansion-plan";
+import { PLAY_HALF } from "@/game/gang/beach";
+import {
+  usePetRide,
+  liftPet,
+  flightSpeed,
+  stopRide,
+  wingedMount,
+  isGorillaCarry,
+  usesJumpPose,
+  FLIGHT_PITCH_MIN,
+  petFlight,
+  limitFlightVelocity,
+} from "@/game/pets/ride";
 import { sitOnHorse } from "@/game/avatar/saddle-pose";
 import { horseRide } from "@/game/bromo/horse";
 import { inMandalika, MANDALIKA_DOCK } from "../mandalika/model";
@@ -373,7 +385,9 @@ export function Player() {
   });
   const body = useRef<RapierRigidBody>(null);
   // Keep metadata stable so Rapier cannot copy a stale rendered pose back over a teleport.
-  const bodyData = useMemo(() => ({ playerConnection: playerId }), []);
+  const yaw = useRef(0);
+  // Followers can use the destination heading before camera interpolation finishes.
+  const bodyData = useMemo(() => ({ playerConnection: playerId, orbitYaw: yaw }), []);
   const visual = useRef<THREE.Group>(null);
   const avatarVisual = useRef<THREE.Group>(null);
   const swim = useRef<SwimPhase>("dry");
@@ -439,7 +453,6 @@ export function Player() {
 
   useGameplayZoom(canvas);
   const { world, rapier } = useRapier();
-  const yaw = useRef(0);
   const rideLookAt = useRef(0);
   const pitch = useRef(isDungeonRoom() ? 0.3 : CAM_PITCH);
   const roomOrbit = useRef({ pitch: ROOM_CAM_PITCH, distance: null as number | null });
@@ -517,6 +530,8 @@ export function Player() {
   const sailing = useSailingView();
   const jetSki = useJetSki((s) => s.ride);
   const petMount = usePetRide((s) => s.look);
+  const heldByGorilla = isGorillaCarry(petMount);
+  const mountLabels = useRef<THREE.Group>(null);
   const onHorse = useBromoTrip((s) => s.horse);
   // The avatar is hidden inside the bus or LRT; its name must not stay behind on the street.
   const onBus = useBusRide((s) => s.riding);
@@ -2005,9 +2020,14 @@ export function Player() {
         );
       } else {
         const nextPitch = pitch.current + look.y * LOOK_PITCH_SENS;
+        const ridingAir = usePetRide.getState().target !== null;
         pitch.current = crater
           ? craterPitch(nextPitch, crater)
-          : THREE.MathUtils.clamp(nextPitch, PITCH_MIN, PITCH_MAX);
+          : THREE.MathUtils.clamp(
+              nextPitch,
+              ridingAir ? FLIGHT_PITCH_MIN : PITCH_MIN,
+              ridingAir ? 1.1 : PITCH_MAX,
+            );
       }
     }
 
@@ -2255,14 +2275,18 @@ export function Player() {
     const sole = STAND_Y + 0.075;
     const belt = !flying && escalatorAt(wp.x, wp.y - STAND_Y, wp.z);
     const motorStairs = gallery?.id === "motor" && onMotorStairs(wp.x, wp.z);
+    // Reuse the support ray to ease out of dives above roofs, ground and water.
+    const airRide = usePetRide.getState().target !== null;
     const floor = world.castRayAndGetNormal(
       new rapier.Ray(wp, { x: 0, y: -1, z: 0 }),
       // The capsule toe touches the landing before the center ray reaches the stair ramp.
-      crater || inSeribu(wp.x, wp.z)
-        ? STAND_Y + CRATER_SUPPORT_MARGIN
-        : (inHome && room.loft) || motorStairs || belt
-          ? STAND_Y + 0.2
-          : sole,
+      airRide
+        ? STAND_Y + 4.5
+        : crater || inSeribu(wp.x, wp.z)
+          ? STAND_Y + CRATER_SUPPORT_MARGIN
+          : (inHome && room.loft) || motorStairs || belt
+            ? STAND_Y + 0.2
+            : sole,
       true,
       rapier.QueryFilterFlags.EXCLUDE_SENSORS,
       interactionGroups(1, [0]),
@@ -2298,17 +2322,33 @@ export function Player() {
     const grounded =
       !recovering &&
       !!floor &&
-      (floor.timeOfImpact <= sole || !!stairSupport || ramp === true || !!belt) &&
+      (floor.timeOfImpact <= sole || (!airRide && (!!stairSupport || ramp === true || !!belt))) &&
       vel.y <= supportedRiseLimit;
     if (recovering && usePetRide.getState().look) stopRide();
     const ridingLook = usePetRide.getState().look;
     const onPet = !!ridingLook;
-    if (ridingLook && hasWings(decodePet(ridingLook).kind)) {
-      if (useControls.getState().consumeJump() && !locked) liftPet(wp.y);
+    if (wingedMount(ridingLook)) {
+      if (useControls.getState().consumeJump() && !locked) liftPet(wp.y, pitch.current);
       jump.current.anticipation = 0;
     }
-    const petVy = onPet ? flightSpeed(wp.y, vel.y, grounded, delta) : null;
-    if (onPet) speed = (petVy !== null ? 10 : running ? 8 : 6.4) * Math.max(0.25, analog);
+    const surfaceY = Math.max(
+      floor ? wp.y - floor.timeOfImpact : -Infinity,
+      water?.surface ?? -Infinity,
+    );
+    const petVy = onPet
+      ? flightSpeed(wp.y, vel.y, grounded, delta, {
+          pitch: pitch.current,
+          forward: locked ? 0 : -move.dot(forward),
+          boost: running,
+          floorY: surfaceY + STAND_Y,
+          speed: Math.hypot(vel.x, vel.y, vel.z),
+        })
+      : null;
+    if (onPet)
+      speed =
+        petVy !== null
+          ? (10 + 3.3 * petFlight.rush) * (stickRun ? 1 : Math.max(0.25, analog))
+          : (running ? 8 : 6.4) * Math.max(0.25, analog);
     const previousSwim = swim.current;
     const controls = useControls.getState();
     const wantsJump = !locked && controls.jumpQueued;
@@ -2404,6 +2444,7 @@ export function Player() {
       jump.current.landing = JUMP_LANDING_SECONDS;
     } else jump.current.landing = Math.max(0, jump.current.landing - delta);
     jump.current.wasAirborne = airborne;
+    petFlight.jumping = airborne && usesJumpPose(ridingLook);
 
     const onFoot = grounded && !airborne && !sitting && !swimming;
     const stairs = onFoot ? stairSupport : null;
@@ -2472,7 +2513,28 @@ export function Player() {
           ? { x: move.x, z: move.z }
           : phase !== "dry"
             ? swimVelocity(lastWalk, move, delta, phase === "jump")
-            : approachVelocity(lastWalk, move, (onFoot ? GROUND_ACCEL : AIR_ACCEL) * delta);
+            : approachVelocity(
+                lastWalk,
+                move,
+                (petVy !== null ? (steering ? 38 : 48) : onFoot ? GROUND_ACCEL : AIR_ACCEL) * delta,
+              );
+      if (petVy !== null) {
+        limitFlightVelocity(walk, petVy);
+        // At altitude the street barriers are below the mount. Slide along the
+        // same playable edges instead of crossing into unloaded space.
+        const gang = useGang.getState().data;
+        const inLane = gang && isGangPosition(wp.x, wp.z);
+        const depth = inLane
+          ? (x: number, z: number) =>
+              isGangPosition(x, z) ? Math.abs(x - gang.layout.origin[0]) - PLAY_HALF : Infinity
+          : playOutside;
+        // Allow an inward step even if a collision nudged us outside the margin.
+        const margin = Math.max(-0.4, depth(wp.x, wp.z));
+        const aheadX = wp.x + walk.x * 0.1;
+        const aheadZ = wp.z + walk.z * 0.1;
+        if (depth(aheadX, wp.z) > margin) walk.x = 0;
+        if (depth(walk.x ? aheadX : wp.x, aheadZ) > margin) walk.z = 0;
+      }
       walkVelocity.current = walk;
       const riding = onFoot && belt;
       const travelZ = walk.z + (riding ? riding.side * (riding.up ? BELT_SPEED : -BELT_SPEED) : 0);
@@ -2494,7 +2556,7 @@ export function Player() {
       else if (rampDeck) verticalSpeed = gliding ? craterStairVelocity(rampDeck.normal, walk) : 0;
       rb.setLinvel({ x: walk.x, y: verticalSpeed, z: travelZ }, true);
       if (steering && visual.current) {
-        const direction = phase !== "dry" && gliding ? walk : move;
+        const direction = (phase !== "dry" || petVy !== null) && gliding ? walk : move;
         const target = Math.atan2(direction.x, direction.z);
         const diff = Math.atan2(
           Math.sin(target - visual.current.rotation.y),
@@ -2951,7 +3013,7 @@ export function Player() {
     const baseDist = onPet
       ? petVy === null
         ? 5.7
-        : 7.3
+        : 7.3 + (reducedCameraMotion.current ? 0 : petFlight.wind * 1.15)
       : closeUp
         ? 2.6
         : saluting
@@ -2993,13 +3055,15 @@ export function Player() {
     if (crater) {
       lookAhead = craterOrbit(ideal, focus, forward, viewPitch, camDist.current, crater);
     } else {
-      const orbitPitch = Math.max(0, viewPitch);
+      const orbitPitch =
+        petVy === null ? Math.max(0, viewPitch) : Math.max(FLIGHT_PITCH_MIN, viewPitch);
       const reach = camDist.current * Math.cos(orbitPitch);
       ideal.set(
         shown.x + Math.sin(yaw.current) * reach,
         Math.min(cameraCeiling, focusY + camDist.current * Math.sin(orbitPitch) * 0.85 + 0.35),
         shown.z + Math.cos(yaw.current) * reach,
       );
+      if (petVy !== null) ideal.y = Math.max(ideal.y, surfaceY + 0.45);
     }
 
     if (immersion && water) {
@@ -3037,7 +3101,7 @@ export function Player() {
       !diving &&
       water &&
       water.depth > 1 &&
-      (swimming || (airborne && !flying)) &&
+      (swimming || (airborne && !flying && petVy === null)) &&
       finalDist < 4 &&
       finalDist < idealLen;
     if (byPier || (indoor && !clubStairs && !isDungeonRoom() && finalDist < 1.8)) {
@@ -3140,7 +3204,7 @@ export function Player() {
     if (indoor) aimIndoorCamera(camera, lookAt.current, pitch.current);
     else {
       camera.lookAt(lookAt.current);
-      if (viewPitch < 0) camera.rotateX(-viewPitch);
+      if (viewPitch < 0 && petVy === null) camera.rotateX(-viewPitch);
     }
     if (visual.current)
       visual.current.visible = camera.position.distanceTo(v.focus.set(p.x, p.y + 0.6, p.z)) > 0.85;
@@ -3313,26 +3377,22 @@ export function Player() {
         >
           <planeGeometry args={[2, 2]} />
         </mesh>
-        {!touringCinema &&
-          !angling &&
-          !watchingConcert &&
-          !bowling &&
-          !sailing &&
-          !onHorse &&
-          !jetSki &&
-          !inTransit &&
-          !atVehicleSide &&
-          !inMatch &&
-          miniResult === undefined && (
-            <LocalPlayerNameBadge height={(petMount ? 3.35 : 2.2) - PLAYER_VISUAL_DROP} />
+        <group ref={mountLabels} position-y={petMount ? 1.15 : 0}>
+          {!touringCinema &&
+            !angling &&
+            !watchingConcert &&
+            !bowling &&
+            !sailing &&
+            !onHorse &&
+            !jetSki &&
+            !inTransit &&
+            !atVehicleSide &&
+            !inMatch &&
+            miniResult === undefined && <LocalPlayerNameBadge height={2.2 - PLAYER_VISUAL_DROP} />}
+          {!touringCinema && !sailing && !onHorse && !inTransit && (
+            <PlayerChatBubble local senderId={playerId} height={2.48 - PLAYER_VISUAL_DROP} />
           )}
-        {!touringCinema && !sailing && !onHorse && !inTransit && (
-          <PlayerChatBubble
-            local
-            senderId={playerId}
-            height={(petMount ? 3.63 : 2.48) - PLAYER_VISUAL_DROP}
-          />
-        )}
+        </group>
         <group ref={visual} position={[0, -0.83, 0]}>
           <DungeonParcel />
           <group name="CharacterVisual" ref={avatarVisual} scale={1}>
@@ -3349,13 +3409,14 @@ export function Player() {
                 />
               </JetSkiMount>
             ) : petMount ? (
-              <PetMount look={petMount} speed={gait}>
+              <PetMount look={petMount} speed={gait} labels={mountLabels}>
                 <BaseAvatarV2
                   playerAvatar
                   avatar={avatar}
                   character={profile?.equippedCharacter}
-                  animation="RideBike"
-                  sportPose={sitOnHorse}
+                  contactShadow={false}
+                  animation={heldByGorilla ? "Idle" : "RideBike"}
+                  {...(heldByGorilla ? {} : { sportPose: sitOnHorse })}
                   dancePlayerId={connectionId}
                 />
               </PetMount>

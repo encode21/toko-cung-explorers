@@ -2,12 +2,17 @@ import { petDisplayAt } from "./layout";
 import type { ContextAction } from "@/game/interactions/context-action";
 import { useHome } from "@/game/home/store";
 import { useGame } from "@/state/game-store";
-import { petLook } from "./model";
+import { CAT_WORLD_SCALE, isCat } from "./catCoats";
+import { petLook, stageFor } from "./model";
 import { petOutdoors } from "./on-foot";
-import { adultPet, hasWings, mountPet, usePetRide } from "./ride";
+import { petTravelMode, petTravelLabel, mountPet, usePetRide } from "./ride";
 import { closePet, feedPet, openPet, petScene, setPetOut, usePets } from "./store";
 
 const REACH = 2.6;
+// Top of Kirana's horns in the world at each age, with clearance for the hand.
+const kiranaMarker = [0.37, 1.11, 1.56, 2.19] as const;
+// Ear tips in metres before the world reduction, independent of the waving tail.
+const catEarHeight = [0.31, 0.78, 0.91, 1] as const;
 function shopAction(p: readonly [number, number, number]): ContextAction | null {
   const display = petDisplayAt(p);
   if (!display) return null;
@@ -26,18 +31,23 @@ function shopAction(p: readonly [number, number, number]): ContextAction | null 
 
 export function rideActivePet() {
   const { data, busy, panel, out } = usePets.getState();
-  if (!data || busy || !adultPet(data) || usePetRide.getState().look) return;
+  if (!data || busy || usePetRide.getState().look) return;
+  const mode = petTravelMode(data);
+  if (!mode) return;
   if (!petOutdoors()) {
     if (panel)
       usePets.setState({
-        error: "Berdiri di luar ruangan di Jakarta atau Kampung untuk menunggangi pet.",
+        error:
+          mode === "carry"
+            ? "Berdiri di luar ruangan di Jakarta atau Kampung agar bisa digendong Gorila."
+            : "Berdiri di luar ruangan di Jakarta atau Kampung untuk menunggangi pet.",
       });
     return;
   }
   if (!out) setPetOut(true);
   mountPet(petLook(data));
   if (panel) closePet();
-  if (hasWings(data.kind))
+  if (mode === "air")
     useGame.getState().setToast("Ketuk Terbang atau tekan Spasi untuk lepas landas.");
 }
 
@@ -56,10 +66,11 @@ export function petContextActions(): ContextAction[] {
     : distance;
   // A follower is almost always nearby. Give vehicles and local interactions first use of F.
   const actions: ContextAction[] = [];
-  if (mountDistance <= REACH && out && adultPet(data) && petOutdoors())
+  const label = petTravelLabel(data);
+  if (mountDistance <= REACH && out && label && petOutdoors())
     actions.push({
       id: "pet:mount",
-      label: "Tunggangi",
+      label,
       title: data.name,
       priority: 8,
       distance: mountDistance,
@@ -68,9 +79,17 @@ export function petContextActions(): ContextAction[] {
     });
   if (distance > REACH) return actions;
 
+  // The stray uses the adult Oyen model until adopted.
+  const stage = data.adopted ? stageFor(data.bond) : 3;
+  const markerHeight =
+    !data.adopted || (isCat(data.kind) && !data.egg)
+      ? catEarHeight[stage] * CAT_WORLD_SCALE + 0.055
+      : data.kind === "kirana" && !data.egg
+        ? kiranaMarker[stage]
+        : 0.85;
   const anchor = () => {
     const at = petScene.position;
-    return at && ([at[0], at[1] + 0.85, at[2]] as const);
+    return at && ([at[0], at[1] + markerHeight, at[2]] as const);
   };
   if (!data.adopted)
     return data.fedToday

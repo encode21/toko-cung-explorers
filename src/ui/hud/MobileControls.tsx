@@ -1,6 +1,5 @@
 import { Feather } from "lucide-react";
-import { usePetRide, hasWings } from "@/game/pets/ride";
-import { decodePet } from "@/game/pets/model";
+import { usePetRide, wingedMount } from "@/game/pets/ride";
 import { useCinemaIntro } from "@/game/entertainment/cinema-intro";
 import { useJetSki } from "@/game/seribu/jet-ski-ride";
 import { talk } from "@/game/voice/vehicle-voice";
@@ -85,7 +84,7 @@ export function MobileControls() {
   const surface = useRef<HTMLDivElement>(null);
   const moveZone = useRef<HTMLDivElement>(null);
   const petRide = usePetRide();
-  const wingedPet = petRide.look && hasWings(decodePet(petRide.look).kind);
+  const wingedPet = wingedMount(petRide.look);
   const petJump = wingedPet ? (petRide.target === null ? "Terbang" : "Naik") : null;
   const jumpBtn = useRef<HTMLDivElement>(null);
   const punchBtn = useRef<HTMLButtonElement>(null);

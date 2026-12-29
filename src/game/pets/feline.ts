@@ -1,3 +1,5 @@
+import { GroundGait } from "./gait";
+import { pawChain } from "./paw";
 import { Group, MathUtils } from "three";
 import { catCoat, type CatCoat, type CatKind } from "./catCoats";
 import type { CatPose } from "./cat-rig";
@@ -26,10 +28,10 @@ function torso(
   p.loft(
     fur,
     [
-      [0, 0.024, -0.427, 0, 0],
-      [0, 0.032, -0.398, w * 0.488, 0.104],
-      [0, 0.031, -0.341, w * 0.838, 0.184],
-      [0, 0.021, -0.274, w * 0.968, 0.216],
+      [0, 0.031, -0.439, 0, 0],
+      [0, 0.033, -0.398, w * 0.555, 0.123],
+      [0, 0.031, -0.341, w * 0.843, 0.185],
+      [0, 0.024, -0.274, w * 0.965, 0.212],
       [0, 0.019, -0.208, w, 0.221],
       [0, 0.011, -0.138, w, 0.221],
       [0, 0.009, -0.069, w, 0.217],
@@ -134,9 +136,11 @@ function pawRig(
   p.loft(
     base,
     [
-      [0, 0.12, 0, 0, 0],
-      [0, 0.06, 0, w * 0.91, w * 0.94],
-      [0, -0.02, 0, w * 1.087, w * 1.194],
+      [0, w * 1.61, 0, 0, 0],
+      [0, w * 0.93, 0, w * 0.763, w * 0.947],
+      [0, w * 0.428, 0, w * 0.969, w * 1.122],
+      [0, -len * 0.205, 0, w * 1.083, w * 1.163],
+      [0, -len * 0.47, 0, w * 1.052, w * 1.132],
       [0, -len * 0.712, 0, w, w * 1.089],
       [0, -len, 0, w * 0.91, w * 0.943],
       [0, -len * 1.227, 0, w * 0.881, w * 0.926],
@@ -152,6 +156,7 @@ function pawRig(
       if (shaded && t > 0.23) return [mark, (t - 0.23) * 2];
       return undefined;
     },
+    { subdivisions: 3 },
   );
   toe.ball(sock, [0, 0, 0.014], [0.067, 0.043, 0.079]);
   for (const j of [-1, 0, 1])
@@ -160,50 +165,10 @@ function pawRig(
   toe.ball("#ff9caa", [0, -0.041, 0.01], [0.032, 0.004, 0.024]);
   for (const j of [-1, 0, 1])
     toe.ball("#ff9caa", [0.031 * j, -0.035, 0.057 - 0.01 * Math.abs(j)], [0.012, 0.004, 0.013]);
-  const thigh = new Group(),
-    ankle = new Group(),
-    calf = p.mesh();
-
-  body.add(thigh);
-  thigh.position.set(x, 0, z);
-  thigh.add(calf, ankle);
-  ankle.position.y = -len;
-  const shoe = toe.attach(ankle, [0, -len, 0]);
-  // Blend the foreleg and shin through the knee. The stripes travel with the
-  // same continuous surface as the limb while the paw is planted independently.
-  const verts = calf.geometry.getAttribute("position"),
-    normals = calf.geometry.getAttribute("normal");
-  const bind = verts.clone(),
-    bindNormal = normals.clone();
-  const blend = Float32Array.from({ length: verts.count }, (_, n) =>
-    MathUtils.smoothstep(-bind.getY(n) / len, 0.48, 1.53),
-  );
-  let lastAngle = NaN,
-    lastExtension = NaN;
-  const bend = (angle: number, extension: number) => {
-    if (Math.abs(angle - lastAngle) < 0.0005 && Math.abs(extension - lastExtension) < 0.0005)
-      return;
-    lastAngle = angle;
-    lastExtension = extension;
-    const c = Math.cos(angle),
-      s = Math.sin(angle);
-    for (let n = 0; n < verts.count; n++) {
-      const w = blend[n]!;
-      if (!w) continue;
-      const y = bind.getY(n) + len,
-        z = bind.getZ(n),
-        ny = bindNormal.getY(n),
-        nz = bindNormal.getZ(n);
-      verts.setY(n, y + w * (c * y * extension - s * z - y) - len);
-      verts.setZ(n, z + w * (s * y * extension + c * z - z));
-      normals.setY(n, ny + w * (c * ny - s * nz - ny));
-      normals.setZ(n, nz + w * (s * ny + c * nz - nz));
-    }
-    verts.needsUpdate = normals.needsUpdate = true;
-  };
-  shoe.scale.setScalar([1.087, 1.056, 0.908, 1][stage]!);
-  shoe.name = (front ? "Front" : "Rear") + (i > 0 ? "Left" : "Right") + "Paw";
-  return { front, i, z, len, thigh, ankle, bend, shoe };
+  const thigh = p.attach(body, [x, 0, z]);
+  const leg = pawChain(thigh, toe.mesh(), front, i, len);
+  leg.paw.scale.setScalar([1.087, 1.056, 0.908, 1][stage]!);
+  return leg;
 }
 
 function tailRig(body: Group, coat: CatCoat, stage: number, spine: number) {
@@ -308,8 +273,7 @@ export function felineRig(
     pawRig(body, coat, stage, height, spine, i, false),
   ]);
   const heart = petHeart(root, height + 0.863, 0.118);
-  let pace = 0,
-    phase = 0;
+  const gait = new GroundGait(height);
   return {
     root,
     body,
@@ -326,34 +290,27 @@ export function felineRig(
       const leap = k === "jump" || k === "spin" ? hold : 0,
         sniff = k === "search" ? hold : 0;
       const dead = k === "playDead" ? hold : 0;
-      pace = MathUtils.damp(pace, Math.abs(speed) / root.scale.x, 16, delta);
-      const moving = Math.min(1, pace * 2),
-        run = MathUtils.smoothstep(pace, 2.5, 5),
-        quiet = 1 - moving;
-      const reach = height * (0.298 + 0.268 * Math.min(1, pace * 0.41));
-      phase = (phase + delta * Math.min(4.6, pace / (4 * reach))) % 1;
-      const wave = 2 * Math.PI * phase,
+      gait.advance(speed / root.scale.x, delta);
+      const { moving, run, wave } = gait,
+        quiet = 1 - moving,
         breath = Math.sin(t * 3.16),
         nap = quiet * sit;
       const spin = Math.PI * (2 * MathUtils.smoothstep(roll, 0, 1) + dead);
       const fold = 0.5 - 0.5 * Math.cos(spin);
-      const pitch =
-        moving * (0.038 * Math.sin(wave * 2) + run * 0.086 * Math.cos(wave)) -
-        0.318 * nap -
-        0.079 * look +
-        0.132 * sniff;
+      const pitch = gait.pitch * 0.82 - 0.318 * nap - 0.079 * look + 0.132 * sniff;
       const y =
         height +
         0.005 * breath -
         (stage < 2 ? 0.061 : 0.088) * nap -
         0.031 * sniff +
-        height * moving * (0.074 * Math.sin(wave) ** 2 + 0.074 * run * (1 + Math.sin(wave)));
+        gait.bounce * 0.9;
       pivot.rotation.z = spin;
       body.position.y = y + (happy < 0.75 ? 0.15 * Math.abs(Math.sin(8.38 * happy)) : 0);
       body.rotation.x = pitch;
-      body.rotation.y = 0.029 * moving * Math.sin(wave);
-      head.position.y = neck + 0.019 * look - 0.106 * sniff - 0.28 * fold;
-      head.position.z = 0.316 * spine + (mounted ? 0.069 : 0) + 0.087 * sniff + 0.107 * fold;
+
+      head.position.y = neck - 0.037 * run + 0.019 * look - 0.106 * sniff - 0.28 * fold;
+      head.position.z =
+        0.316 * spine + (mounted ? 0.069 : 0) + 0.032 * run + 0.087 * sniff + 0.107 * fold;
       head.rotation.x =
         0.211 * nap -
         0.472 * look +
@@ -361,8 +318,10 @@ export function felineRig(
         0.574 * sniff +
         0.635 * fold +
         0.036 * breath +
-        0.065 * moving * Math.sin(wave * 2 - 0.71);
+        0.038 * moving * Math.sin(wave * 2 - 0.71) -
+        gait.pitch * 0.57;
       head.rotation.y =
+        0.34 * gait.shoulders +
         (mounted ? 0.034 : 0.175) * quiet * Math.sin(t * 1.32) +
         look * (0.199 - 0.089 * Math.sin(p * 6.28)) +
         0.164 * offer;
@@ -382,16 +341,22 @@ export function felineRig(
             0.222 * (1 - fold) * Math.max(0, Math.sin(t * 3.76 + j * 1.36)) ** 12);
         ear.rotation.x = 0.116 * moving * Math.sin(2 * wave - 0.35) + 0.09 * breath + 0.638 * fold;
       }
-      tail.rotation.y = 0.46 * Math.sin(2.48 * t) + 0.176 * moving * Math.sin(wave) + 0.815 * nap;
+      tail.rotation.y = 0.46 * Math.sin(2.48 * t) + gait.tail + 0.815 * nap;
       tail.rotation.x =
-        0.105 * Math.sin(2.82 * t) - 0.118 * moving + 0.14 * look - 1.142 * fold + 0.49 * nap;
+        0.105 * Math.sin(2.82 * t) -
+        0.14 * moving -
+        0.83 * run +
+        0.078 * moving * Math.sin(wave - 0.68) +
+        0.14 * look -
+        1.142 * fold +
+        0.49 * nap;
       tail.rotation.z = 0.313 * Math.sin(2.48 * t - 0.127);
-      wag(-0.318 * Math.sin(2.48 * t - 0.938), 0.156 * Math.sin(2.82 * t - 0.948) - 0.237 * fold);
-      for (const { front, i, z, len, thigh, ankle, bend, shoe } of paws) {
-        const step = (phase + (front ? 0 : 0.5) + (i === 1 ? 0.5 - 0.408 * run : 0)) % 1;
-        const lift = moving * Math.max(0, -Math.sin(step * 2 * Math.PI));
-        const stride =
-          moving * reach * (step < 0.5 ? 1 - 4 * step : 2 * MathUtils.smoothstep(step, 0.5, 1) - 1);
+      wag(
+        -0.85 * gait.tip - 0.318 * Math.sin(2.48 * t - 0.938),
+        0.156 * Math.sin(2.82 * t - 0.948) - 0.237 * fold,
+      );
+      for (const { front, side: i, z, paw: shoe, place } of paws) {
+        const { lift } = gait.paw(front, i);
         const give = front && i > 0 ? offer : 0;
         const catchUp = front ? stand : 0;
         const pad = 0.045 * shoe.scale.y;
@@ -399,9 +364,13 @@ export function felineRig(
           y -
           pad -
           z * Math.sin(pitch) -
-          height * (0.283 * lift + 0.56 * give + 0.471 * catchUp + 0.27 * leap + 0.153 * fold);
+          height *
+            ((0.256 + 0.091 * run) * lift +
+              0.56 * give +
+              0.471 * catchUp +
+              0.27 * leap +
+              0.153 * fold);
         let forward =
-          stride +
           (front ? 0.009 : -0.012) +
           nap * (front ? 0.042 : 0.166) +
           (front ? 0.092 * look : 0) +
@@ -413,22 +382,7 @@ export function felineRig(
           down = y - pad * Math.cos(rear) + along * Math.sin(rear);
           forward = pad * Math.sin(rear) + along * Math.cos(rear) - 0.32 - z;
         }
-        const distance = Math.hypot(forward, down),
-          angle = Math.acos(Math.min(1, distance / (2 * len))) * (front ? 1 : -1);
-        thigh.rotation.x = -Math.atan2(forward, down) + angle - pitch;
-        ankle.rotation.x = -2 * angle;
-        const extension = Math.max(1, distance / len - 1);
-        bend(ankle.rotation.x, extension);
-        shoe.position.y = -len * extension;
-        shoe.rotation.x =
-          rear -
-          pitch -
-          thigh.rotation.x -
-          ankle.rotation.x +
-          0.463 * lift +
-          0.254 * leap +
-          0.46 * give +
-          0.192 * fold;
+        place(gait, pitch, down, forward, rear + 0.254 * leap + 0.46 * give + 0.192 * fold);
       }
       pivot.position.y = spin ? -lowestPoint(body, Math.sin(spin), Math.cos(spin), 0) : 0;
       heart(t, happy);

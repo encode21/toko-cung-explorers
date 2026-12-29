@@ -1,6 +1,6 @@
-import { Group, MathUtils, MeshBasicMaterial } from "three";
+import { type Bone, Group, MathUtils, MeshBasicMaterial } from "three";
 import type { CatPose } from "./cat-rig";
-import { Pieces, disposeParts, petHeart } from "./pieces";
+import { articulate, Pieces, disposeParts, petHeart } from "./pieces";
 
 const hide = "#465977",
   back = "#283858",
@@ -10,68 +10,146 @@ const hide = "#465977",
   amber = "#ffc63c";
 const sides = [-1, 1];
 const tau = Math.PI * 2;
-const starLight = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+const starLight = new MeshBasicMaterial({
+  vertexColors: true,
+  toneMapped: false,
+});
 
 // A round, short-faced hatchling grows lanky before the adult shoulders fill out.
 // The gait scales with the leg bones so smaller feet keep contact during stance.
 const growth = [
-  { snout: 0.34, head: 1.25, neck: 0.59, legs: 0.64, torso: 1.16, tail: 0.47, quill: 0 },
-  { snout: 0.6, head: 1.14, neck: 0.78, legs: 0.81, torso: 1.04, tail: 0.68, quill: 0.38 },
-  { snout: 0.86, head: 1.04, neck: 0.98, legs: 1, torso: 0.92, tail: 0.88, quill: 0.69 },
+  {
+    snout: 0.34,
+    head: 1.25,
+    neck: 0.59,
+    legs: 0.64,
+    torso: 1.16,
+    tail: 0.47,
+    quill: 0,
+  },
+  {
+    snout: 0.6,
+    head: 1.14,
+    neck: 0.78,
+    legs: 0.81,
+    torso: 1.04,
+    tail: 0.68,
+    quill: 0.38,
+  },
+  {
+    snout: 0.86,
+    head: 1.04,
+    neck: 0.98,
+    legs: 1,
+    torso: 0.92,
+    tail: 0.88,
+    quill: 0.69,
+  },
   { snout: 1, head: 1, neck: 1, legs: 1, torso: 1.06, tail: 1, quill: 1 },
 ];
 const blue = "#538fb3";
 
-function torso(mounted: boolean, stage: number) {
-  const b = new Pieces();
-  const chest = growth[stage]!.torso;
-  b.loft(
+// One continuous profile from the tail tip to the skull. Neck and tail
+// motion blend into the trunk above the breast and behind the hips.
+function torso(body: Group, mounted: boolean, stage: number) {
+  const hideMesh = new Pieces();
+  const { torso: chest, neck, tail } = growth[stage]!;
+  const base = mounted ? 0.3 : 0.254;
+  const rump = -0.219;
+  hideMesh.loft(
     hide,
     [
-      [0, 0.043, -0.342, 0.025, 0.025],
-      [0, 0.023, -0.234, 0.155, 0.154],
-      [0, 0.006, -0.1, 0.209 * chest, 0.2 * chest],
-      [0, -0.006, 0.1, 0.211 * chest, 0.221 * chest],
-      [0, -0.025, 0.269, 0.171 * chest, 0.196 * chest],
-      [0, 0.009, 0.413, 0.113, 0.144],
-      [0, 0.041, 0.479, 0, 0],
+      [0, 0.275, rump - 1.092 * tail, 0, 0],
+      [0, 0.252, rump - 0.946 * tail, 0.029, 0.03],
+      [0, 0.162, rump - 0.743 * tail, 0.056, 0.053],
+      [0, 0.096, rump - 0.486 * tail, 0.087, 0.081],
+      [0, 0.067, rump - 0.227 * tail, 0.12, 0.113],
+      [0, 0.028, rump, 0.158, 0.16],
+      [0, 0.006, -0.1, 0.207 * chest, 0.198 * chest],
+      [0, -0.005, 0.029, 0.214 * chest, 0.222 * chest],
+      [0, 0.014, 0.142, 0.198 * chest, 0.203 * chest],
+      [0, 0.063 * neck, base - 0.008, 0.17, 0.186],
+      [0, 0.136 * neck, base + 0.075, 0.146, 0.157],
+      [0, 0.233 * neck, base + 0.137, 0.126, 0.139],
+      [0, 0.355 * neck, base + 0.177, 0.115, 0.128],
+      [0, 0.05 + 0.444 * neck, base + 0.199, 0.128, 0.136],
+      [0, 0.05 + 0.528 * neck, base + 0.261, 0.086, 0.096],
+      [0, 0.05 + 0.574 * neck, base + 0.292, 0, 0],
     ],
-    16,
+    18,
     (x, y, z) => {
-      if (y < -0.11) return [belly, MathUtils.smoothstep(-y, 0.11, 0.202)];
+      const tailZ = (z - rump) / tail;
+      if (tailZ < -0.17 && stage > 0) {
+        const stripe = Math.sin(31 * tailZ + 6 * (y - 0.022));
+        if (stripe > 0.35) return [blue, 0.29 * stage * stripe];
+      }
+      const lower = Math.min(y + 0.11, 0.215 + base - z);
+      if (lower < 0) return [belly, MathUtils.smoothstep(-lower, 0, 0.092)];
+      if (tailZ < 0)
+        return [back, MathUtils.smoothstep(y, 0.05 - tailZ * 0.157, 0.16 - tailZ * 0.161)];
       const ridge =
         0.135 - (0.026 + 0.037 * stage) * Math.cos(31 * z - y * 6) - 0.048 * Math.abs(x);
-      return [back, MathUtils.smoothstep(y, ridge - 0.028, ridge + 0.023)];
+      return [
+        back,
+        MathUtils.smoothstep(y, ridge - 0.028, ridge + 0.023) *
+          (1 - MathUtils.smoothstep(z, base + 0.064, base + 0.138)),
+      ];
     },
   );
+  const { skin, bones } = articulate(
+    hideMesh,
+    [
+      [0, 0.022, rump],
+      [0, 0, 0],
+      [0, 0.05, base],
+    ],
+    (_x, y, z) =>
+      MathUtils.smoothstep(z, rump - 0.08, -0.093) +
+      MathUtils.smoothstep(y + z * 0.76, base * 0.76 + 0.021, base * 0.76 + 0.275),
+    1.75,
+  );
+  skin.name = "RaptorSpine";
+  bones[0]!.name = "Tail";
+  body.add(skin);
+  // Two phase-offset waves travel through the free tail, tapering out at the pelvis.
+  const geo = skin.geometry,
+    verts = geo.getAttribute("position"),
+    normals = geo.getAttribute("normal");
+  geo.morphTargetsRelative = true;
+  geo.morphAttributes.normal = [];
+  geo.morphAttributes.position = [0, Math.PI / 2].map((phase) => {
+    const offset = verts.clone(),
+      tilt = normals.clone();
+    for (let j = 0; j < verts.count; j++) {
+      const d = Math.max(0, (rump - verts.getZ(j)) / tail);
+      const a = phase - 2.88 * d,
+        b = phase - 3.63 * d;
+      const sway = 0.282 * d * Math.sin(a),
+        rise = 0.087 * d * Math.cos(b);
+      offset.setXYZ(j, tail * d * sway, tail * d * rise, 0);
+      // The wave displaces x and y as a function of z. Its slope changes
+      // the normal's z component, so highlights follow the swinging tail.
+      const dx = 2 * sway - 0.282 * 2.88 * d * d * Math.cos(a);
+      const dy = 2 * rise + 0.087 * 3.63 * d * d * Math.sin(b);
+      tilt.setXYZ(j, 0, 0, normals.getX(j) * dx + normals.getY(j) * dy);
+    }
+    geo.morphAttributes.normal!.push(tilt);
+    return offset;
+  });
+  skin.updateMorphTargets();
   if (mounted) {
+    const b = new Pieces();
     b.ball("#265162", [0, 0.16, -0.066], [0.24, 0.081, 0.255]);
     b.ball("#a75b36", [0, 0.205, -0.063], [0.218, 0.057, 0.226]);
     b.ball("#743b32", [0, 0.247, -0.23], [0.19, 0.063, 0.07]);
     for (const i of sides) b.ball(amber, [i * 0.235, 0.161, -0.067], [0.012, 0.027, 0.027]);
+    body.add(b.mesh());
   }
-  return b;
+  return { skin, tail: bones[0]!, neckJoint: bones[2]! };
 }
 
-function neckRig(body: Group, accessory: number, mounted: boolean, stage: number) {
+function neckRig(joint: Bone, accessory: number, stage: number) {
   const b = new Pieces();
-  b.loft(
-    hide,
-    [
-      [0, -0.14, -0.032, 0.105, 0.109],
-      [0, -0.048, 0.035, 0.142, 0.196],
-      [0, 0.076, 0.108, 0.144, 0.181],
-      [0, 0.208, 0.165, 0.122, 0.145],
-      [0, 0.342, 0.184, 0.112, 0.129],
-      [0, 0.455, 0.199, 0.124, 0.132],
-      [0, 0.51, 0.26, 0.094, 0.1],
-    ],
-    14,
-    (_, y, z) => {
-      if (z > 0.208) return [belly, MathUtils.smoothstep(z, 0.215, 0.291)];
-      return [back, 1 - MathUtils.smoothstep(z, 0.064, 0.138)];
-    },
-  );
   if (stage === 3) {
     for (let j = 0; j < 3; j++) {
       const y = 0.43 - 0.086 * j;
@@ -104,7 +182,9 @@ function neckRig(body: Group, accessory: number, mounted: boolean, stage: number
         0.057,
       );
   }
-  const neck = b.attach(body, [0, 0.05, mounted ? 0.3 : 0.254]);
+  const neck = new Group();
+  joint.add(neck);
+  if (stage === 3 || accessory > 1) neck.add(b.mesh());
   neck.scale.y = growth[stage]!.neck;
   neck.name = "Neck";
   return neck;
@@ -190,13 +270,6 @@ function face(neck: Group, stage: number) {
         0.049 * quill,
         0.87,
       );
-      skull.plume(
-        blue,
-        [i * 0.181, 0.035, 0.131],
-        [i * 0.23, 0.063, -0.056],
-        [i * 0.13, 0.153, -0.109 - quill * 0.13],
-        0.031 * quill,
-      );
     }
     const tilt: [number, number, number] = [0.07 + 0.32 * quill, -i * 0.345, 0];
     eyes.ball(charcoal, [i * 0.197, 0, 0.142], [0.032, 0.063, 0.102], tilt);
@@ -235,65 +308,20 @@ function face(neck: Group, stage: number) {
   return { head, gaze, jaw };
 }
 
-function tailRig(body: Group, stage: number) {
-  const b = new Pieces();
-  b.loft(
-    hide,
-    [
-      [0, 0.008, 0.11, 0.119, 0.144],
-      [0, 0.013, -0.04, 0.146, 0.141],
-      [0, 0.045, -0.227, 0.119, 0.111],
-      [0, 0.074, -0.486, 0.087, 0.081],
-      [0, 0.14, -0.743, 0.056, 0.053],
-      [0, 0.23, -0.946, 0.029, 0.03],
-      [0, 0.253, -1.092, 0.001, 0.002],
-    ],
-    12,
-    (_, y, z) => {
-      const bar = Math.sin(31 * z + 6 * y);
-      if (stage > 0 && z < -0.17 && bar > 0.35) return [blue, 0.29 * stage * bar];
-      return [back, MathUtils.smoothstep(y, 0.03 - z * 0.157, 0.135 - z * 0.161)];
-    },
-  );
-  // Two quadrature waves bend the entire taper as a continuous surface.
-  const tail = b.mesh(),
-    geo = tail.geometry;
-  const verts = geo.getAttribute("position");
-  geo.morphTargetsRelative = true;
-  geo.morphAttributes.position = [0, Math.PI / 2].map((phase) => {
-    const offset = verts.clone();
-    for (let j = 0; j < verts.count; j++) {
-      const d = Math.max(0, -verts.getZ(j));
-      offset.setXYZ(
-        j,
-        0.282 * d * d * Math.sin(phase - 2.88 * d),
-        0.087 * d * d * Math.cos(phase - 3.63 * d),
-        0,
-      );
-    }
-    return offset;
-  });
-  tail.updateMorphTargets();
-  tail.scale.z = growth[stage]!.tail;
-  tail.name = "Tail";
-  tail.position.set(0, 0.022, -0.219);
-  body.add(tail);
-  return tail;
-}
-
 function forelimb(body: Group, side: number, stage: number) {
   const b = new Pieces(),
     hand = new Pieces();
   b.loft(
     hide,
     [
-      [0, 0.046, -0.014, 0.008, 0.01],
-      [0, 0, 0, 0.048, 0.055],
-      [0, -0.066, 0.021, 0.059, 0.057],
+      [-side * 0.036, 0.057, -0.041, 0, 0],
+      [-side * 0.008, 0, -0.008, 0.071, 0.076],
+      [0, -0.07, 0.032, 0.059, 0.056],
       [side * 0.023, -0.127, 0.142, 0.041, 0.041],
       [side * 0.033, -0.158, 0.247, 0.042, 0.036],
       [side * 0.033, -0.26, 0.277, 0.049, 0.054],
-      [side * 0.033, -0.304, 0.274, 0.037, 0.033],
+      [side * 0.033, -0.304, 0.274, 0.035, 0.033],
+      [side * 0.033, -0.325, 0.275, 0, 0],
     ],
     9,
   );
@@ -319,7 +347,7 @@ function forelimb(body: Group, side: number, stage: number) {
       0.43,
     );
   }
-  const arm = b.attach(body, [side * 0.122, -0.028, 0.311]);
+  const arm = b.attach(body, [side * 0.117, -0.012, 0.293]);
   arm.scale.setScalar(0.59 + stage * 0.14);
   const wrist = hand.attach(arm, [side * 0.033, -0.284, 0.277]);
   return { arm, wrist, side };
@@ -329,43 +357,48 @@ function hindlimb(pivot: Group, side: number, ratio: number) {
   const femur = 0.382 * ratio,
     tibia = 0.333 * ratio,
     heel = 0.256 * ratio;
-  const thigh = new Pieces(),
-    shin = new Pieces(),
-    hock = new Pieces(),
+  // Keep the skin continuous at both the knee and the hock, including
+  // the tightly folded stride when the trailing foot leaves the ground.
+  const leg = new Pieces(),
     toes = new Pieces();
-  thigh.loft(
+  const joint = femur + tibia;
+  const girth = 0.44 + 0.56 * ratio;
+  leg.loft(
     hide,
     [
-      [0, 0.111, 0, 0.021, 0.037],
-      [0, 0.045 * ratio, 0, 0.109, 0.14],
-      [0, -0.084 * ratio, 0, 0.128, 0.163],
-      [0, -0.218 * ratio, 0.011, 0.101, 0.132],
-      [0, -0.33 * ratio, 0, 0.066, 0.082],
-      [0, -femur, 0, 0.056, 0.058],
+      [0, 0.138 * ratio, 0, 0, 0],
+      [0, 0.082 * ratio, 0, 0.095 * girth, 0.127 * girth],
+      [0, -0.051 * ratio, 0, 0.132 * girth, 0.164 * girth],
+      [0, -0.18 * ratio, 0.011, 0.117 * girth, 0.141 * girth],
+      [0, -0.306 * ratio, 0.005, 0.084 * girth, 0.093 * girth],
+      [0, -femur, 0, 0.081 * girth, 0.092 * girth],
+      [0, -femur - 0.119 * ratio, 0, 0.078 * girth, 0.087 * girth],
+      [0, -femur - 0.247 * ratio, 0, 0.046, 0.049],
+      [0, -joint, 0, 0.064, 0.068],
+      [0, -joint - 0.088 * ratio, 0, 0.044, 0.048],
+      [0, -joint - 0.158 * ratio, 0, 0.039, 0.043],
+      [0, -joint - heel, 0, 0.061, 0.063],
+      [0, -joint - heel - 0.03, 0.006, 0.024, 0.029],
     ],
-    12,
+    14,
   );
-  shin.loft(
-    hide,
+  const { skin, bones } = articulate(
+    leg,
     [
-      [0, 0.052, 0, 0.033, 0.038],
-      [0, 0, 0, 0.069, 0.079],
-      [0, -0.124 * ratio, -0.002, 0.079, 0.088],
-      [0, -0.258 * ratio, 0, 0.046, 0.05],
-      [0, -tibia, 0, 0.055, 0.061],
+      [0, 0, 0],
+      [0, -femur, 0],
+      [0, -joint, 0],
     ],
-    10,
+    (_x, y) =>
+      MathUtils.smoothstep(-y, femur - 0.13 * ratio, femur + 0.125 * ratio) +
+      MathUtils.smoothstep(-y, joint - 0.086 * ratio, joint + 0.09 * ratio),
+    1.5,
   );
-  hock.loft(
-    hide,
-    [
-      [0, 0.047, 0, 0.024, 0.026],
-      [0, 0, 0, 0.063, 0.062],
-      [0, -0.132 * ratio, 0.004, 0.039, 0.044],
-      [0, -heel, 0, 0.056, 0.06],
-    ],
-    9,
-  );
+  skin.name = side === 1 ? "LegLeft" : "LegRight";
+  const upper = bones[0]!,
+    lower = bones[1]!,
+    ankle = bones[2]!;
+  pivot.add(skin);
   toes.ball(hide, [0, 0.057, 0.036], [0.091, 0.055, 0.109]);
   for (const j of [-1, 0, 1]) {
     const lifted = j === -side;
@@ -388,10 +421,7 @@ function hindlimb(pivot: Group, side: number, ratio: number) {
       8,
     );
   }
-  const upper = thigh.attach(pivot, [0, 0, 0]),
-    lower = shin.attach(pivot, [0, 0, 0]),
-    ankle = hock.attach(pivot, [0, 0, 0]),
-    foot = toes.attach(pivot, [0, 0, 0]);
+  const foot = toes.attach(pivot, [0, 0, 0]);
   foot.name = side === 1 ? "FootLeft" : "FootRight";
   const x = side * 0.151;
   function stride(
@@ -435,8 +465,9 @@ function hindlimb(pivot: Group, side: number, ratio: number) {
     upper.rotation.x = -knee;
     lower.position.set(x, ky, kz);
     lower.rotation.x = -Math.atan2(az - kz, ky - ay);
+    lower.scale.y = Math.hypot(az - kz, ky - ay) / tibia;
   }
-  return stride;
+  return { stride, skin };
 }
 
 function shimmer(body: Group, index: number) {
@@ -475,10 +506,12 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
   root.add(pivot);
   const shape = growth[stage]!;
   const hip = 0.065 + 0.693 * shape.legs;
-  const body = torso(mounted, stage).attach(pivot, [0, hip, 0]);
-  const neck = neckRig(body, accessory, mounted, stage);
+  const body = new Group();
+  body.position.y = hip;
+  pivot.add(body);
+  const { skin, tail, neckJoint } = torso(body, mounted, stage);
+  const neck = neckRig(neckJoint, accessory, stage);
   const { head, gaze, jaw } = face(neck, stage);
-  const tail = tailRig(body, stage);
   const legs = sides.map((i) => hindlimb(pivot, i, shape.legs)),
     arms = sides.map((i) => forelimb(body, i, stage));
   const stars = [0, 1, 2].map((i) => shimmer(body, i));
@@ -489,7 +522,11 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
     root,
     body,
     saddleHeight: 0.267,
-    dispose: () => disposeParts(root),
+    dispose: () => {
+      skin.skeleton.dispose();
+      for (const leg of legs) leg.skin.skeleton.dispose();
+      disposeParts(root);
+    },
     animate(t: number, dt: number, { speed, sit, roll, happy }: CatPose) {
       showHeart(t, happy);
       const delta = Math.min(dt, 0.08);
@@ -520,7 +557,7 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
         0.051 * moving * step,
         0.028 * moving * step,
       );
-      for (const strideLeg of legs) strideLeg(body, cycle, stance, stride * moving, moving, rush);
+      for (const leg of legs) leg.stride(body, cycle, stance, stride * moving, moving, rush);
       for (const { side, arm, wrist } of arms) {
         arm.rotation.x =
           0.056 * breath +
@@ -531,13 +568,13 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
           0.12 * Math.sin(t * 2.29 - 0.48) + side * 0.28 * moving * Math.sin(phase - 1.09);
       }
       const glance = (Math.sin(1.34 * t) + 0.47 * Math.sin(2.13 * t)) * (1 - 0.82 * moving);
-      neck.rotation.set(
+      neckJoint.rotation.set(
         0.289 * rush + 0.044 * breath + 0.064 * rest - 0.094 * joy,
         0.11 * glance,
         0,
       );
       head.rotation.set(
-        -0.86 * (neck.rotation.x + body.rotation.x) +
+        -0.86 * (neckJoint.rotation.x + body.rotation.x) +
           0.032 * moving * bounce +
           0.042 * Math.sin(t * 1.64),
         0.19 * glance,
@@ -549,8 +586,8 @@ export function raptorRig(stage: number, accessory: number, mounted: boolean, si
       jaw.rotation.x = 0.015 * shape.quill + 0.009 * breath + 0.067 * rush + 0.146 * joy;
       const sway = t * 2.18 + 0.42 * moving * step,
         flex = 1 - 0.43 * rush;
-      tail.morphTargetInfluences![0] = flex * Math.cos(sway);
-      tail.morphTargetInfluences![1] = flex * Math.sin(sway);
+      skin.morphTargetInfluences![0] = flex * Math.cos(sway);
+      skin.morphTargetInfluences![1] = flex * Math.sin(sway);
       tail.rotation.x = -body.rotation.x + 0.041 * breath;
       for (const [j, star] of stars.entries()) {
         const u = (t * 0.7 + j / 3) % 1;

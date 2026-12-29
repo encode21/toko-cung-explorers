@@ -8,7 +8,8 @@ import {
 } from "three";
 import { phoenixLightning } from "./phoenix-lightning";
 import type { CatPose } from "./cat-rig";
-import { Pieces, disposeParts, petHeart } from "./pieces";
+import { FlightStroke } from "./flight-stroke";
+import { articulate, Pieces, disposeParts, petHeart } from "./pieces";
 
 type Point = [number, number, number];
 const coal = "#20202a",
@@ -114,18 +115,42 @@ function breast(stage: number, accessory: number, mounted: boolean) {
     coal,
     [
       [0, 0.079, -0.486 - 0.162 * growth, 0, 0],
-      [0, 0.048, -0.339 - growth * 0.094, 0.151, 0.141],
-      [0, 0.003, -0.211, 0.222, 0.224],
-      [0, 0, 0.035, breast, breast + 0.017],
-      [0, 0.039, 0.213, breast, breast + 0.016],
-      [0, neck * 0.292, front - 0.156, 0.228, 0.234],
-      [0, neck * 0.556, front - 0.094, 0.18, 0.182],
-      [0, neck * 0.782, front - 0.053, 0.146, 0.145],
-      [0, neck, front - 0.026, 0.127, 0.136],
-      [0, neck + 0.063, front + 0.017, 0, 0],
+      [0, 0.054, -0.362 - growth * 0.106, 0.144, 0.126],
+      [0, 0.009, -0.211, 0.214, 0.217],
+      [0, 0, 0.015, breast * 0.976, breast],
+      [0, 0.037, 0.104 + 0.034 * growth, breast, breast + 0.01],
+      [0, neck * 0.273, front - 0.192, 0.234, 0.225],
+      [0, neck * 0.536, front - 0.103, 0.181, 0.184],
+      [0, neck * 0.786, front - 0.049 + (mounted ? 0.026 : 0), 0.161, 0.156],
+      [0, neck, front - 0.025 + (mounted ? 0.054 : 0), 0.139, 0.142],
+      [0, neck + 0.082, front + 0.017 + (mounted ? 0.054 : 0), 0, 0],
     ],
     24,
   );
+  // Scapular feathers drape over the shoulder and blend the folded wing into the back.
+  for (const i of sides) {
+    for (let j = 0; j < 3; j++) {
+      const shade = j === 1 ? coal : raven;
+      feathers.feather(
+        [i * 0.143, 0.117 + 0.029 * j, 0.19],
+        [i * (breast + 0.089 - j * 0.041), 0.134 + 0.073 * j, -0.029],
+        [i * (0.18 - j * 0.033), 0.101 + 0.056 * j, -0.22 - j * 0.066],
+        0.078,
+        [i * 0.61, -1, 0],
+        shade,
+        shade,
+      );
+    }
+    feathers.feather(
+      [i * 0.077, 0.114, -0.174],
+      [i * 0.135, 0.276, -0.338],
+      [i * 0.109, 0.125, -0.49 - 0.184 * growth],
+      0.104,
+      [1, 0, 0],
+      raven,
+      raven,
+    );
+  }
   // Stagger the two collars so the gold tips form a continuous chevron.
   const rows = stage === 0 ? 1 : 2;
   for (let row = 0; row < rows; row++) {
@@ -206,8 +231,7 @@ function crown(body: Group, stage: number, mounted: boolean) {
   const growth = stage / 3,
     chick = stage < 2;
   const plumageProfile = flightPlumage[stage]!;
-  const plumage = new Plumage(),
-    b = plumage.dark,
+  const b = new Pieces(),
     pupils = new Pieces();
   b.loft(
     coal,
@@ -219,7 +243,7 @@ function crown(body: Group, stage: number, mounted: boolean) {
       [0, -0.026, 0.188, 0.109, 0.092],
       [0, -0.044, 0.228, 0, 0],
     ],
-    16,
+    24,
   );
   b.loft(chick ? "#f7ac28" : "#1a1922", [
     [0, -0.03, 0.127, 0.104, 0.071],
@@ -228,7 +252,12 @@ function crown(body: Group, stage: number, mounted: boolean) {
     [0, -0.069, 0.255 + growth * 0.112, 0.029, 0.022],
     [0, -0.107 - growth * 0.011, 0.245 + growth * 0.121, 0, 0],
   ]);
-  b.ball(chick ? "#ca6525" : raven, [0, -0.081, 0.178], [0.083, 0.039, 0.094]);
+  b.loft(chick ? "#ca6525" : raven, [
+    [0, -0.068, 0.105, 0.077, 0.04],
+    [0, -0.081, 0.181, 0.079, 0.038],
+    [0, -0.088, 0.226 + growth * 0.044, 0.05, 0.023],
+    [0, -0.071, 0.251 + growth * 0.083, 0, 0],
+  ]);
   for (const i of sides) {
     if (chick) {
       pupils.ball(soot, [i * 0.118, 0, 0.144], [0.061, 0.075, 0.042], [0, 0.62 * i, 0]);
@@ -262,25 +291,8 @@ function crown(body: Group, stage: number, mounted: boolean) {
         0.55,
       );
     }
-    for (let j = 0; j <= stage; j++) {
-      const y = 0.094 - 0.064 * j - (stage === 0 ? 0.124 : 0);
-      plumage.feather(
-        [i * 0.121, y, 0.037],
-        [i * (0.212 - j * 0.006), y + 0.023, -0.128],
-        [
-          i * (0.213 - j * 0.015),
-          y + (mounted ? 0.122 : 0.182) - 0.067 * j,
-          -0.157 - growth * ((mounted ? 0.184 : 0.317) - 0.027 * j),
-        ],
-        0.088,
-        [0, 1, 0],
-        j % 2 ? coal : raven,
-        j % 2 ? gold : sun,
-        stage === 3 ? 0.424 : 0.605,
-      );
-    }
   }
-  const head = plumage.attach(body, [0, neckHeight(stage, mounted), 0.366 + 0.132 * growth]);
+  const head = b.attach(body, [0, neckHeight(stage, mounted), 0.366 + 0.132 * growth]);
   const skullSize = [1.54, 1.265, 1.06, 1.018][stage]!;
   head.scale.set(skullSize, skullSize, 1.06);
   const eyes = pupils.attach(head, [0, 0.027, 0]);
@@ -323,8 +335,30 @@ function pinion(body: Group, i: number, stage: number) {
   const arm = new Plumage(),
     hand = new Plumage();
   // Broad secondaries sweep back from the humerus. The primaries fan out from a separate wrist.
-  // The leading edge overlaps the carpal joint, including when the wrist flexes.
-  arm.dark.ball(coal, [i * 0.322, 0.029, -0.082], [0.406, 0.101, 0.219], [0, i * 0.129, 0.068 * i]);
+  // A single flexible leading edge bridges the two feather fans at the wrist.
+  const wristAt: Point = [i * 0.626, 0.048, -0.132];
+  const leading = new Pieces();
+  leading.loft(
+    coal,
+    [
+      [-i * 0.09, 0.01, 0.015, 0, 0],
+      [0, 0.01, -0.005, 0.133, 0.085],
+      [i * 0.14, 0.022, -0.032, 0.198, 0.108],
+      [i * 0.32, 0.043, -0.08, 0.219, 0.102],
+      [i * 0.48, 0.052, -0.119, 0.196, 0.094],
+      [i * 0.625, 0.048, -0.152, 0.178, 0.082],
+      [i * 0.76, 0.051, -0.197, 0.174, 0.075],
+      [i * 0.91, 0.055, -0.224, 0.124, 0.051],
+      [i * 1.032, 0.06, -0.228, 0, 0],
+    ],
+    16,
+  );
+  const { skin, bones } = articulate(
+    leading,
+    [[0, 0, 0], wristAt],
+    (x) => MathUtils.smoothstep(i * x, 0.417, 0.83),
+    1.36,
+  );
   for (let j = 0; j < 6; j++) {
     const x = 0.104 * j,
       f = j / 5;
@@ -350,7 +384,6 @@ function pinion(body: Group, i: number, stage: number) {
   }
   const count = 4 + stage;
   const reach = 0.369 + 0.309 * stage;
-  hand.dark.ball(coal, [i * 0.116, 0, -0.121], [0.29, 0.084, 0.227], [0, i * 0.213, 0]);
   for (let j = 0; j < count; j++) {
     const f = j / (count - 1),
       span = reach * (1 - 0.745 * f ** 1.49),
@@ -378,10 +411,11 @@ function pinion(body: Group, i: number, stage: number) {
   }
   const wing = arm.attach(body, [i * (stage === 0 ? 0.228 : 0.167), 0.082, 0.192]);
   wing.name = i > 0 ? "WingLeft" : "WingRight";
-  const wrist = hand.attach(wing, [i * 0.626, 0.048, -0.132]);
+  wing.add(skin);
+  const wrist = hand.attach(wing, wristAt);
   wrist.name = "Primaries";
   const spark = stage === 3 ? phoenixLightning(wrist, "Wing", i) : null;
-  return { i, wing, wrist, spark };
+  return { i, wing, wrist, spark, skin, carpal: bones[1]! };
 }
 
 function train(body: Group, stage: number) {
@@ -461,17 +495,28 @@ function train(body: Group, stage: number) {
 function talon(body: Group, i: number, stage: number) {
   const b = new Pieces(),
     foot = new Pieces();
-  b.ball(coal, [0, -0.055, 0], [0.091, 0.123, 0.108]);
   b.loft(
-    slate,
+    coal,
     [
-      [0, -0.083, 0, 0.05, 0.06],
-      [0, -0.148, -0.04, 0.043, 0.045],
+      [0, 0.108, 0.002, 0, 0],
+      [0, 0.023, 0.01, 0.086, 0.1],
+      [0, -0.057, 0.004, 0.094, 0.102],
+      [0, -0.12, -0.018, 0.068, 0.064],
+      [0, -0.163, -0.025, 0.047, 0.048],
       [0, -0.236, -0.014, 0.031, 0.034],
-      [0, -0.31, 0.014, 0.033, 0.035],
+      [0, -0.295, 0.012, 0.041, 0.042],
+      [0, -0.315, 0.015, 0.024, 0.028],
+      [0, -0.32, 0.015, 0, 0],
     ],
-    8,
+    12,
+    (_x, y) => [slate, MathUtils.smoothstep(-y, 0.101, 0.195)],
   );
+  foot.loft(slate, [
+    [0, 0.017, -0.041, 0, 0],
+    [0, 0.018, 0.002, 0.043, 0.035],
+    [0, 0.023, 0.042, 0.056, 0.024],
+    [0, 0.018, 0.076, 0, 0],
+  ]);
   for (const k of [-1, 0, 1]) {
     foot.plume(
       slate,
@@ -495,9 +540,9 @@ function talon(body: Group, i: number, stage: number) {
     for (const k of [-1, 0, 1]) {
       b.plume(
         "#e49b31",
-        [0.045 * k, -0.102, 0.085],
-        [0.058 * k, -0.176, 0.044],
-        [0.032 * k, -0.223, 0.009],
+        [0.033 * k, -0.063, 0.052],
+        [0.043 * k, -0.17, 0.031],
+        [0.021 * k, -0.213, 0.008],
         0.025,
         0.79,
         [1, 0, 0],
@@ -528,16 +573,19 @@ export function phoenixRig(stage: number, accessory: number, mounted: boolean, s
     stage === 3 ? phoenixLightning(body, "Body", 1, neckHeight(stage, mounted)) : null;
   const feet = sides.map((i) => talon(body, i, stage));
   const showHeart = petHeart(root, 1.957, 0.49);
+  const stroke = new FlightStroke();
   let air = mounted ? 0 : 1,
-    phase = 0,
     pace = 0,
     walk = 0;
   return {
     root,
     body,
     saddleHeight: 0.352,
-    dispose: () => disposeParts(root),
-    animate(t: number, dt: number, { speed, sit, roll, happy }: CatPose, flying = false) {
+    dispose() {
+      for (const { skin } of wings) skin.skeleton.dispose();
+      disposeParts(root);
+    },
+    animate(t: number, dt: number, { speed, sit, roll, happy, flight }: CatPose, flying = false) {
       showHeart(t, happy);
       const delta = Math.min(0.08, dt);
       air = MathUtils.damp(air, mounted ? Number(flying) : 1 - sit, 6, delta);
@@ -545,11 +593,19 @@ export function phoenixRig(stage: number, accessory: number, mounted: boolean, s
       const rush = Math.min(1, pace / 5),
         stride = Math.min(1, pace * 1.77) * (1 - air);
       const delight = happy < 1 ? Math.sin(happy * Math.PI) : 0;
-      phase =
-        (phase + delta * (5.1 + (3 - stage) * 0.56 + rush * 1.62 + delight * 2)) % (2 * Math.PI);
+      const phase = stroke.advance(
+        delta,
+        5.1 + (3 - stage) * 0.56 + rush * 1.62 + delight * 2,
+        air,
+        mounted && flying,
+        flight,
+      );
+      const { glide, dive, power } = stroke;
       walk = (walk + delta * (4 + Math.min(15, pace * 3.66))) % (2 * Math.PI);
-      const glide = rush * 0.69 * Math.max(0, Math.sin(t * 1.47)) ** 2;
-      const flap = Math.sin(phase) * (1 - glide),
+      // Unridden phoenixes still choose their own brief glides.
+      const coast = rush * 0.69 * Math.max(0, Math.sin(t * 1.47)) ** 2;
+      const amplitude = power * (1 - coast * (mounted && flight ? 1 - air : 1));
+      const flap = Math.sin(phase) * amplitude,
         idle = Math.sin(2.14 * t);
       const rollAngle = MathUtils.smoothstep(roll, 0, 1) * Math.PI * 2;
       const tuck = Math.sin(rollAngle / 2) ** 2;
@@ -558,34 +614,39 @@ export function phoenixRig(stage: number, accessory: number, mounted: boolean, s
       body.position.y =
         0.503 +
         0.004 * idle +
-        air * (0.303 + 0.061 * (1 - glide) * Math.cos(phase + 0.36)) +
+        air * (0.303 + 0.061 * amplitude * Math.cos(phase + 0.36)) +
         0.039 * stride * Math.sin(walk) ** 2 +
         0.109 * delight;
-      body.rotation.x = air * (0.043 + 0.161 * rush + 0.04 * Math.sin(phase - 0.63)) - 0.051 * sit;
+      body.rotation.x =
+        air * (0.043 + 0.161 * rush + 0.04 * power * Math.sin(phase - 0.63)) - 0.051 * sit;
       body.rotation.z = 0.037 * stride * Math.sin(walk) + air * 0.018 * Math.sin(t * 1.81);
       head.rotation.y = (mounted ? 0.081 : 0.233) * Math.sin(1.303 * t) * (1 - 0.735 * rush);
       head.rotation.x = -body.rotation.x * 0.816 + 0.051 * idle + 0.029 * Math.sin(phase - 0.641);
       head.rotation.z = 0.057 * Math.sin(1.732 * t) + 0.136 * delight;
       eyes.scale.y = 1 - 0.958 * Math.max(0, 1 - Math.abs(((t + 0.6) % 4.01) - 1.2) / 0.091);
       crest.rotation.x = 0.075 * Math.sin(phase - 0.775) + 0.127 * rush;
-      for (const { i, wing, wrist, spark } of wings) {
+      for (const { i, wing, wrist, spark, carpal } of wings) {
         const spread = air * (1 - 0.062 * rush) * (1 - tuck);
         wing.scale.setScalar(flightPlumage[stage]!.wing * (0.611 + 0.389 * spread));
         // Sweep the shoulder back on landing, lag the wrist behind the power stroke.
         wing.rotation.set(
-          0.163 * (1 - air) + 0.094 * air * Math.cos(phase),
-          i * ((1 - spread) * 1.184 + air * (0.122 + 0.108 * Math.cos(phase))),
+          0.163 * (1 - air) - 1.16 * dive * air + 0.094 * air * power * Math.cos(phase),
+          i *
+            ((1 - spread) * 1.184 +
+              air * (0.122 + 0.108 * power * Math.cos(phase) + 0.132 * glide + 0.596 * dive)),
           i * ((1 - air) * (-0.115 + 0.039 * idle) + spread * (0.155 + 0.548 * flap)),
           "YZX",
         );
         wrist.rotation.set(
-          0.112 * Math.cos(phase - 0.67) * air,
-          i * ((1 - spread) * 0.427 + spread * (0.168 + 0.185 * Math.cos(phase - 0.537))),
+          0.112 * power * Math.cos(phase - 0.67) * air,
           i *
-            ((1 - spread) * 0.149 +
-              spread * (0.042 + 0.364 * (1 - glide) * Math.sin(phase - 0.963))),
+            ((1 - spread) * 0.427 +
+              spread * (0.168 + 0.185 * power * Math.cos(phase - 0.537) + 0.319 * dive)),
+          i *
+            ((1 - spread) * 0.149 + spread * (0.042 + 0.364 * amplitude * Math.sin(phase - 0.963))),
           "YZX",
         );
+        carpal.quaternion.copy(wrist.quaternion);
         spark?.(t, (0.68 + 0.32 * air) * (1 - tuck));
       }
       crownBolt?.(t, 1 - tuck);
@@ -595,15 +656,16 @@ export function phoenixRig(stage: number, accessory: number, mounted: boolean, s
         part.rotation.x =
           0.024 -
           air * 0.149 +
-          0.102 * Math.sin(phase - 0.92 - i * 0.536) +
+          0.102 * (1 - 0.7 * glide) * Math.sin(phase - 0.92 - i * 0.536) +
           0.032 * i -
           0.106 * rush;
-        part.rotation.y = 0.122 * Math.sin(2.184 * t + i * 0.563) + i * 0.027 * flap;
+        part.rotation.y =
+          0.122 * (1 - 0.52 * glide) * Math.sin(2.184 * t + i * 0.563) + i * 0.027 * flap;
         part.rotation.z = 0.067 * i * idle;
       }
       for (const { leg, toes, i } of feet) {
         leg.rotation.x =
-          air * (0.39 + 0.643 * rush + 0.063 * Math.sin(phase - 0.76 + i * 0.116)) +
+          air * (0.39 + 0.643 * rush + 0.063 * power * Math.sin(phase - 0.76 + i * 0.116)) +
           i * 0.571 * stride * Math.sin(walk);
         leg.position.y = -0.173 + 0.092 * stride * Math.max(0, i * Math.cos(walk));
         toes.rotation.x =

@@ -72,6 +72,7 @@ export interface AvatarV2Props {
   fallback?: boolean;
   silhouette?: boolean;
   groundToWorld?: boolean;
+  contactShadow?: boolean;
   previewTrail?: boolean;
   dancePlayerId?: string;
   /** Scripted choreography for event instructors. */
@@ -137,6 +138,7 @@ function Rig({
   animation,
   silhouette = false,
   groundToWorld = false,
+  contactShadow = true,
   dancePlayerId,
   dance: choreography,
 }: AvatarV2Props & { asset: { scene: T.Group; animations: T.AnimationClip[] } }) {
@@ -489,10 +491,12 @@ function Rig({
       <group ref={placement}>
         {/* Preserve shared rig assets; the sibling contact shadow owns its resources. */}
         <primitive object={rig.scene} dispose={null} />
-        <mesh rotation-x={-Math.PI / 2} position-y={0.004} scale={[1, 0.65, 1]}>
-          <circleGeometry args={[0.29, 24]} />
-          <meshBasicMaterial color="#252c35" transparent opacity={0.12} depthWrite={false} />
-        </mesh>
+        {contactShadow && (
+          <mesh rotation-x={-Math.PI / 2} position-y={0.004} scale={[1, 0.65, 1]}>
+            <circleGeometry args={[0.29, 24]} />
+            <meshBasicMaterial color="#252c35" transparent opacity={0.12} depthWrite={false} />
+          </mesh>
+        )}
       </group>
     </group>
   );

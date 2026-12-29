@@ -79,17 +79,17 @@ export function phoenixLightning(parent: Group, zone: Zone, side = 1, neck = 0) 
   }
 
   if (zone === "Head") {
-    // Curl behind the eye, across the cheek plumes and above the crown.
+    // Curl behind the eye, along the face and above the crown.
     for (const s of [-1, 1]) {
       const at = s > 0 ? 0 : 0.96;
       path(
         [
           [0.12, -0.18, 0.085],
-          [0.26, -0.104, 0.04],
-          [0.227, -0.055, -0.068],
-          [0.333, -0.037, -0.111],
-          [0.267, 0.051, -0.186],
-          [0.303, 0.135, -0.255],
+          [0.207, -0.104, 0.04],
+          [0.2, -0.055, -0.068],
+          [0.252, -0.037, -0.111],
+          [0.191, 0.051, -0.186],
+          [0.213, 0.135, -0.255],
           [0.133, 0.252, -0.109],
           [0.183, 0.316, -0.154],
           [0.052, 0.436, -0.05],
@@ -100,7 +100,7 @@ export function phoenixLightning(parent: Group, zone: Zone, side = 1, neck = 0) 
       );
       path(
         [
-          [0.267, 0.051, -0.186],
+          [0.191, 0.051, -0.186],
           [0.386, 0.141, -0.095],
           [0.39, 0.113, -0.041],
           [0.469, 0.22, -0.026],
