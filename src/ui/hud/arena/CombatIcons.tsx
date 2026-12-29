@@ -1,4 +1,4 @@
-import { type CSSProperties, type PointerEvent } from "react";
+import { useRef, type CSSProperties, type PointerEvent } from "react";
 import {
   Anchor,
   ArrowLeftRight,
@@ -26,7 +26,7 @@ import { useProfile } from "@/identity/profile-store";
 import { avatarFromSeed } from "@/identity/avatar";
 import { AvatarPortrait } from "@/ui/profile/AvatarPortrait";
 import { GameButton } from "@/ui/game-ui/GamePanel";
-import { action, controls, look } from "@/game/arena/input";
+import { action, controls, touchLook } from "@/game/arena/input";
 import type { Fighter, Match } from "@/game/arena/store";
 import { grenade, weapons, ZONE } from "../../../../relay/arena-world.mjs";
 
@@ -99,18 +99,24 @@ export function Ability({
             : name === "parry"
               ? 2
               : 1.65;
+  const drag = useRef({ id: -1, x: 0, y: 0 });
   const onMove = (e: PointerEvent<HTMLButtonElement>) => {
     if (
       gun &&
       (name === "fire" || name === "aim") &&
       e.pointerType !== "mouse" &&
+      drag.current.id === e.pointerId &&
       e.currentTarget.hasPointerCapture(e.pointerId)
-    )
-      look(e.movementX * 1.5, e.movementY * 1.5, true);
+    ) {
+      touchLook(e.clientX - drag.current.x, e.clientY - drag.current.y, true);
+      drag.current.x = e.clientX;
+      drag.current.y = e.clientY;
+    }
   };
   return (
     <GameButton
       aria-label={label}
+      aria-pressed={name === "aim" ? controls.aim : undefined}
       title={label}
       className={
         "battle-action is-" +
@@ -120,12 +126,16 @@ export function Ability({
       }
       style={{ "--angle": Math.max(0, (cd / total) * 360) + "deg" } as CSSProperties}
       onPointerDown={(e) => {
+        if (drag.current.id !== -1) return;
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         e.currentTarget.setPointerCapture(e.pointerId);
         // On touch, aim stays on until the next tap, so the thumb is free to fire.
         action(name, name !== "aim" || e.pointerType === "mouse" || !controls.aim);
       }}
       onPointerMove={onMove}
       onLostPointerCapture={(e) => {
+        if (drag.current.id !== e.pointerId) return;
+        drag.current.id = -1;
         if (name !== "aim" || e.pointerType === "mouse") action(name, false);
       }}
     >

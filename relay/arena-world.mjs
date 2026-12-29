@@ -63,9 +63,19 @@ export const weapons = [
     kick: 0.012,
   },
 ];
-/** Cone for the next shot. Aiming is exact until sustained fire blooms it open. */
-export const spreadOf = (w, bloom, aim) =>
-  w.spread * (w.pellets ? (aim ? 0.72 : 1) : aim ? 0.4 * bloom : 0.5 + 0.8 * bloom);
+export const outfits = [
+  "Garuda Elite",
+  "Shadow Recon",
+  "Cyber Rush",
+  "Komando Nusantara",
+  "Barong Inferno",
+];
+export const eyeHeight = (p) => 1.42 - 0.7 * p.crouch;
+/** Use the same cone for the reticle and the relay, including the first slide tick. */
+export function spreadOf(w, bloom, aim, slide = 0) {
+  const base = w.pellets ? (aim ? 0.72 : 1) : aim ? 0.4 * bloom : 0.5 + 0.8 * bloom;
+  return w.spread * (base + slide * 2 * (aim ? 0.12 : 0.32));
+}
 /** Thrown from the hand, bounces, then bursts. Walls shield. */
 export const grenade = { fuse: 1.7, radius: 5.5, damage: 90, cooldown: 9 };
 export const botLevels = ["Mudah", "Normal", "Sulit"];
@@ -290,6 +300,10 @@ export function beginMove(p, i, press, map, gun) {
   if (gun && press.dash) p.vy = Math.max(0, p.vy);
   p.dash = press.dash ? 0.17 : 0;
   p.slide = press.dash ? 0 : 0.5;
+  if (p.slide) {
+    p.slideStick = a - p.yaw;
+    p.slideTurn = 0;
+  }
   p.moveCD = press.dash ? 1.25 : 0.9;
 }
 
@@ -314,11 +328,14 @@ export function motion(p, i, map, gun, dt) {
   }
   const sn = Math.sin(p.yaw),
     cs = Math.cos(p.yaw);
+  if (gun) {
+    p.ads = !!i.aim && p.reload <= 0;
+    p.crouch += (Number(p.slide > 0) - p.crouch) * (1 - Math.exp(-dt * 19));
+  }
+  const stride = gun && p.ads ? 4.6 : i.run && !(gun && p.reload > 0) ? 10.4 : 6.8;
   const speed =
     // A blade commits the body: slower while it swings, slower still while it charges.
-    ((i.run ? 10.4 : 6.8) *
-      (p.slow > 0 ? 0.45 : 1) *
-      (gun ? 1 : p.charge > 0 ? 0.32 : p.swing > 0 ? 0.5 : 1)) /
+    (stride * (p.slow > 0 ? 0.45 : 1) * (gun ? 1 : p.charge > 0 ? 0.32 : p.swing > 0 ? 0.5 : 1)) /
     Math.max(1, Math.hypot(i.x, i.z));
   const tx = (i.x * cs + i.z * sn) * speed,
     tz = (i.x * sn - i.z * cs) * speed;
@@ -342,10 +359,24 @@ export function motion(p, i, map, gun, dt) {
   } else {
     const burst = Math.min(dt, Math.max(p.dash, p.slide));
     if (burst > 0) {
+      const startX = p.dx,
+        startZ = p.dz;
+      // Steer relative to the stick at takeoff. Looking around never steers the slide.
+      if (p.slide > 0 && Math.hypot(i.x, i.z) > 0.15) {
+        const angle = Math.atan2(i.x, i.z) - p.slideStick;
+        const target = clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -1.22, 1.22);
+        const turn = (target - p.slideTurn) * (1 - Math.exp(-10 * burst));
+        p.slideTurn += turn;
+        const x = p.dx,
+          c = Math.cos(turn),
+          s = Math.sin(turn);
+        p.dx = x * c - p.dz * s;
+        p.dz = x * s + p.dz * c;
+      }
       const pace = p.dash > 0 ? 22 : 8 + 14 * (p.slide - burst / 2);
-      dx = p.dx * pace * burst;
-      dz = p.dz * pace * burst;
-      const carry = Math.min(pace, gun ? 15 : 10.4);
+      dx = (startX + p.dx) * 0.5 * pace * burst;
+      dz = (startZ + p.dz) * 0.5 * pace * burst;
+      const carry = p.slide > 0 ? 8 + 14 * (p.slide - burst) : gun ? 15 : 10.4;
       p.vx = p.dx * carry;
       p.vz = p.dz * carry;
     }
@@ -356,7 +387,7 @@ export function motion(p, i, map, gun, dt) {
     // Speed earned from a slide, dash, wall or grapple fades slowly instead of snapping to a run.
     if (gun && Math.hypot(p.vx, p.vz) > Math.hypot(tx, tz) + 0.2) {
       if (!grounded) rate = !tx && !tz ? 0.8 : against ? 5 : 1.6;
-      else if ((tx || tz) && !against) rate = 5;
+      else if ((tx || tz) && !against) rate = p.ads || p.reload > 0 ? 11 : 5;
     }
     const gain = 1 - Math.exp(-rate * t);
     dx += tx * t + ((p.vx - tx) * gain) / rate;

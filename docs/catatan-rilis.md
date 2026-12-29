@@ -2,6 +2,17 @@
 
 ## 29 Desember 2026
 
+### Gun di Markas Cawang
+
+- Game-New: Pilih salah satu dari lima kostum gratis di lobi dan lihat karaktermu memegang senjata dengan dua tangan.
+- Game-New: Kamu bisa membelokkan slide dengan joystick sambil tetap membidik lawan.
+- Game-Fix: Gerakan saat membidik, mengisi ulang, dan kembali berlari kini lebih halus.
+- Game-Fix: Hentakan senjata, kilatan, dan suara tembakan kini mengikuti irama tembakan dengan lebih akurat.
+
+Gunakan panah di bawah karakter untuk berganti kostum sebelum pertandingan. Kostum hanya mengubah penampilan di Markas Cawang dan tidak memengaruhi kemampuan tempur.
+
+Geser tombol Tembak untuk mengikuti lawan dan ketuk Bidik untuk memperkecil sebaran peluru. Saat slide melambat, tembakan makin akurat. Jika Bidik masih aktif setelah isi ulang, senjata kembali ke posisi bidik. Lepaskan bidikan sambil terus mendorong joystick penuh untuk kembali sprint.
+
 ### Gerakan pedang di Gua Kaldera
 
 - Game-Fix: Langkah menyamping, gerak mundur, dan gerakan menghindar di dungeon kini lebih luwes.

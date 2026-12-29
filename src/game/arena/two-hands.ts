@@ -14,7 +14,7 @@ const bones = (scene: Object3D, side: "Left" | "Right") => [
 ];
 
 /** Bend one arm until its palm reaches a point given in body space. */
-function reach(scene: Object3D, side: "Left" | "Right", body: Object3D, target: Vector3) {
+export function reach(scene: Object3D, side: "Left" | "Right", body: Object3D, target: Vector3) {
   const [arm, elbow] = bones(scene, side);
   if (!arm || !elbow) return;
   // Always solve from the same bend so the elbow cannot drift between frames.

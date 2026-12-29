@@ -8,6 +8,8 @@ import {
 } from "react";
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Bomb,
   Check,
   Crosshair,
@@ -27,7 +29,7 @@ import { useTouchControls } from "@/hooks/use-touch";
 import { visitArena, useVisit } from "@/game/venues/store";
 import { type Gate } from "@/game/arena/gates";
 import { useArena, observer, type Match, type Fighter, type Command } from "@/game/arena/store";
-import { action, bindCombat, controls, look } from "@/game/arena/input";
+import { action, bindCombat, controls, touchLook } from "@/game/arena/input";
 import { bindSound, sound } from "@/game/arena/sounds";
 import {
   modes,
@@ -37,6 +39,7 @@ import {
   swords,
   weapons,
   gunModes,
+  outfits,
   botLevels,
   bombTimes,
   usable,
@@ -121,6 +124,8 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
   const room = data?.room,
     p = room?.players.find((v) => v.id === id);
   const host = room?.host === id;
+  const outfit = p?.outfit ?? data?.outfit ?? 0;
+  const cycle = (step: 1 | -1) => send("outfit", { step });
   const pick = (kit: number) => {
     setKit(kit);
     send("kit", { kit });
@@ -170,7 +175,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
         </div>
       )}
       {!play && (
-        <div className="battle-backdrop battle-lobby">
+        <div className={"battle-backdrop battle-lobby" + (gun && !done ? " fitting" : "")}>
           <section className="game-panel battle-panel" data-ui-panel>
             <header>
               {gun ? <Crosshair /> : <Swords />}
@@ -182,7 +187,7 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
                 <ArrowLeft size={17} /> World
               </Button>
             </header>
-            <div className="battle-columns">
+            <div className="battle-columns" key={room?.id ?? "lobby"}>
               {!data ? (
                 <div className="battle-options">
                   Menghubungkan ke arena…<Button onClick={() => send("sync")}>Coba lagi</Button>
@@ -379,6 +384,22 @@ export function ArenaPanel({ gun, id, send, exit }: PanelProps) {
               </footer>
             )}
           </section>
+          {gun && !done && (
+            <div className="battle-outfit">
+              <Button aria-label="Kostum sebelumnya" onClick={() => cycle(-1)}>
+                <ChevronLeft />
+              </Button>
+              <div aria-live="polite">
+                <small>
+                  Kostum {outfit + 1}/{outfits.length} · Gratis
+                </small>
+                <strong>{outfits[outfit]}</strong>
+              </div>
+              <Button aria-label="Kostum berikutnya" onClick={() => cycle(1)}>
+                <ChevronRight />
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -463,7 +484,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (e.pointerId !== d.id || !enabled) return;
-    look((e.clientX - d.x) * 1.65, (e.clientY - d.y) * 1.65, gun);
+    touchLook(e.clientX - d.x, e.clientY - d.y, gun);
     d.x = e.clientX;
     d.y = e.clientY;
   }
@@ -618,7 +639,7 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
                 {
                   "--gap":
                     Math.round(
-                      spreadOf(weapons[p.slot ? 4 : p.kit]!, p.bloom, controls.aim) * 420,
+                      spreadOf(weapons[p.slot ? 4 : p.kit]!, p.bloom, p.ads, p.slide) * 420,
                     ) + "px",
                 } as CSSProperties
               }
@@ -644,14 +665,15 @@ function CombatHud({ m, p, send }: { m: Match; p: Fighter; send: Command }) {
               hidden={gun && fallen}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
-                stick(e);
+                stick(e, gun);
               }}
               onPointerMove={(e) => {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) stick(e);
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) stick(e, gun);
               }}
               onLostPointerCapture={(e) => {
                 controls.x = controls.z = 0;
                 controls.run = false;
+                e.currentTarget.classList.remove("sprinting");
                 e.currentTarget.style.setProperty("--stick", "none");
               }}
             >
@@ -834,15 +856,16 @@ function Wounds({ m, p, skip }: { m: Match; p: Fighter; skip: (() => void) | und
     </div>
   );
 }
-function stick(e: PointerEvent<HTMLDivElement>) {
+function stick(e: PointerEvent<HTMLDivElement>, gun: boolean) {
   const b = e.currentTarget.getBoundingClientRect();
   const x = e.clientX - b.left - b.width / 2,
     y = e.clientY - b.top - b.height / 2;
   const len = Math.hypot(x, y),
-    mag = Math.max(len, 35);
+    mag = Math.max(len, gun ? b.width * 0.32 : 35);
   controls.x = x / mag;
   controls.z = -y / mag;
-  controls.run = len > 41;
+  controls.run = gun ? len > b.width * (controls.run ? 0.33 : 0.41) : len > 41;
+  if (gun) e.currentTarget.classList.toggle("sprinting", controls.run);
   e.currentTarget.style.setProperty(
     "--stick",
     "translate(" + controls.x * 30 + "px," + -controls.z * 30 + "px)",

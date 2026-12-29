@@ -11,10 +11,13 @@ export const weapons: {
   head: number;
   kick: number;
 }[];
+export const outfits: string[];
+export function eyeHeight(p: { crouch: number }): number;
 export function spreadOf(
   w: { spread: number; pellets?: number },
   bloom: number,
   aim: boolean,
+  slide?: number,
 ): number;
 export const grenade: { fuse: number; radius: number; damage: number; cooldown: number };
 export const botLevels: string[];

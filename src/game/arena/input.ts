@@ -12,15 +12,19 @@ const empty = () => ({
   press: {} as Record<string, boolean>,
 });
 export const controls = { yaw: 0, pitch: 0, ...empty() };
+// Kept local. The relay only needs the button state, not the zoom animation.
+export const gunView = { zoom: 0 };
+export const touchLook = (x: number, y: number, gun: boolean) => look(x * 1.65, y * 1.65, gun);
 let flush: (() => void) | undefined;
 export const movement = { press: {} as Record<string, boolean>, seq: -1, until: 0 };
 export function resetInput() {
+  gunView.zoom = 0;
   movement.press = {};
   movement.until = 0;
   Object.assign(controls, empty());
 }
 export function look(x: number, y: number, gun: boolean) {
-  const scale = controls.aim ? 0.0016 : 0.0038;
+  const scale = 0.0038 - (gun ? 0.0022 * gunView.zoom : 0);
   controls.yaw += x * scale;
   controls.pitch = clamp(controls.pitch - y * scale, gun ? -1.42 : -0.78, gun ? 1.42 : 0.3);
 }
@@ -33,7 +37,7 @@ export function action(key: string, down: boolean) {
     controls[key] = down;
   if (down) {
     controls.press[key] = true;
-    if (key === "fire") movement.press["fire"] = true;
+    if (key === "fire" || key === "swap" || key === "reload") movement.press[key] = true;
     if (key === "dash" || key === "slide" || key === "jump") {
       movement.press[key] = true;
       movement.seq = seq + 1;

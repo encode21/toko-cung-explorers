@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DT, gunModes, duelModes, clamp } from "./arena-world.mjs";
+import { DT, gunModes, duelModes, clamp, outfits } from "./arena-world.mjs";
 import { fighter, start, finish, tick, retry } from "./combat.mjs";
 import { newBrain, think } from "./bots.mjs";
 
@@ -32,7 +32,7 @@ export function createArena(send) {
   const groups = new Map();
   function state(a, error) {
     if (!a?.ws || a.ws.bufferedAmount > 128 * 1024) return;
-    const payload = { room: a.room?.match ?? null, error };
+    const payload = { room: a.room?.match ?? null, error, outfit: a.outfit, kit: a.kit };
     if (!a.room) {
       payload.rooms = [];
       for (const r of a.group.rooms) {
@@ -147,6 +147,7 @@ export function createArena(send) {
       m.mode === "hunt" ? 0 : count(0) + count(1) >= 6 ? -1 : count(0) <= count(1) ? 0 : 1;
     a.player = {
       ...fighter(a.id, a.name, team, a.kit),
+      outfit: a.group.gun ? (a.outfit ?? 0) : undefined,
       waiting: m.phase === "play",
       connection: a.ws.session.connection,
       ready: a.id === m.host,
@@ -202,6 +203,13 @@ export function createArena(send) {
       return;
     }
     if (d.action === "leave") return leave(a);
+    if (d.action === "outfit") {
+      if (!g.gun || (m && m.phase !== "lobby") || (d.step !== 1 && d.step !== -1)) return;
+      // Apply each tap in order even when the previous snapshot is still in flight.
+      a.outfit = ((a.outfit ?? 0) + d.step + outfits.length) % outfits.length;
+      if (p) p.outfit = a.outfit;
+      return notify(g);
+    }
     if (
       d.action === "kit" &&
       // A fallen gunner may pick the weapon for the next life.
@@ -263,6 +271,7 @@ export function createArena(send) {
       const kit = Math.floor(Math.random() * 4);
       m.players.push({
         ...fighter("bot-" + n, "Bot " + n, count(0) <= count(1) ? 0 : 1, kit),
+        outfit: n % outfits.length,
         bot: true,
         ready: true,
       });

@@ -4,6 +4,9 @@ import { createArena } from "./arena.mjs";
 import { fighter, start, tick } from "./combat.mjs";
 import {
   DT,
+  eyeHeight,
+  spreadOf,
+  weapons,
   beginMove,
   motion,
   moveBody,
@@ -920,6 +923,7 @@ test("headshots hit harder, aiming tightens the cone and a shotgun lands pellets
 });
 test("only a fallen gunner can change weapon mid-match, and spawns with it", () => {
   const { send, room, arena } = setup("gun", 2);
+  send(1, "outfit", { step: 1 });
   send(0, "create", { mode: "deathmatch" });
   send(1, "join", { id: room().id });
   send(1, "ready");
@@ -928,13 +932,15 @@ test("only a fallen gunner can change weapon mid-match, and spawns with it", () 
   while (room().intro > 0) arena.step();
   send(1, "kit", { kit: 3 });
   assert.equal(b.kit, 0, "alive");
-  Object.assign(b, { hp: 0, respawn: 0.5 });
+  Object.assign(b, { hp: 0, respawn: 0.5, fired: 8 });
   send(1, "kit", { kit: 9 });
   assert.equal(b.kit, 0);
   send(1, "kit", { kit: 2 });
   while (b.hp <= 0) arena.step();
   assert.equal(b.kit, 2);
   assert.equal(b.ammo[0], 6);
+  assert.equal(b.fired, 0);
+  assert.equal(b.outfit, 1);
 });
 
 test("a zone turns neutral before it changes hands, and all three pay out together", () => {
@@ -1053,4 +1059,150 @@ test("zones and bomb sites are in the open and equally far for both teams", () =
         assert.equal(ground({ x: z.x + Math.cos(a) * 3, y: 20, z: Math.sin(a) * 3 }, map), 0);
     }
   }
+});
+
+test("Gun slides lower the firing position progressively and widen the hip cone more than ADS", () => {
+  const m = match("deathmatch"),
+    p = m.players[0];
+  p.y = 0;
+  const standing = eyeHeight(p);
+  tick(m, input({ slide: true }, { z: 1 }));
+  const start = eyeHeight(p);
+  steps(m, 7);
+  assert.ok(standing > start && start > eyeHeight(p));
+  for (const w of weapons) {
+    const fast = spreadOf(w, 0, false, 0.5);
+    const aimed = spreadOf(w, 0, true, 0.5);
+    assert.ok(fast > aimed && aimed > spreadOf(w, 0, true, 0.2));
+    assert.ok(spreadOf(w, 0, false, 0.2) > spreadOf(w, 0, false));
+  }
+  steps(m, 25);
+  assert.ok(Math.abs(standing - eyeHeight(p)) < 0.01);
+});
+
+test("Aimed shots clear the crate standing and hit it from the lowered slide view", () => {
+  const m = match("deathmatch");
+  m.map.boxes = [{ x: 0, z: 0, w: 3, d: 1, h: 1.25, kind: "crate" }];
+  const [p, enemy] = m.players;
+  Object.assign(p, { x: 0, y: 0, z: 4 });
+  Object.assign(enemy, { x: 0, y: 0, z: -4, immune: 0 });
+  for (const crouch of [0, 1, 0]) {
+    Object.assign(p, { crouch, attack: 0, bloom: 0 });
+    const hp = enemy.hp;
+    tick(m, input({ fire: true }, { aim: true }));
+    assert.equal(enemy.hp < hp, !crouch);
+    if (crouch) assert.equal(m.effects.at(-1).ends[0][2], 0.5);
+  }
+  assert.equal(p.fired, 3);
+});
+
+test("Gun turns a slide with the stick, independently of the view and frame rate", () => {
+  function route(hz, steer, turn) {
+    const m = match("deathmatch"),
+      p = m.players[0];
+    m.map.boxes = [];
+    Object.assign(p, { x: 0, z: 0, y: 0, yaw: 0 });
+    beginMove(p, { x: 0, z: 1 }, { slide: true }, m.map, true);
+    p.yaw = turn;
+    for (let j = 0; j < hz * 0.5; j++) motion(p, { x: steer, z: 1 }, m.map, true, 1 / hz);
+    return p;
+  }
+  const straight = route(60, 0, 2);
+  assert.ok(Math.abs(straight.x) < 0.01 && straight.z < -5);
+  const ref = route(60, 1, 0);
+  assert.ok(ref.x > 2 && ref.z < -3 && ref.vx > 4 && ref.vz < -4);
+  for (const hz of [30, 60, 120]) {
+    const p = route(hz, 1, 2);
+    assert.ok(Math.hypot(ref.x - p.x, ref.z - p.z) < 0.05);
+    assert.ok(p.crouch > 0.95);
+    assert.ok(Math.hypot(ref.vx - p.vx, ref.vz - p.vz) < 0.05);
+  }
+});
+
+test("Gun slows for aim, jogs through reload and respects the last aim input", () => {
+  for (const keepAim of [true, false]) {
+    const m = match("deathmatch"),
+      p = m.players[0];
+    m.map.boxes = [];
+    Object.assign(p, { z: 20, y: 0 });
+    const run = { z: 1, run: true };
+    const aiming = { ...run, aim: true };
+    for (let j = 0; j < 12; j++) tick(m, input({}, run));
+    assert.ok(p.speed > 10);
+    tick(m, input({ fire: true }, aiming));
+    for (let j = 0; j < 15; j++) tick(m, input({}, aiming));
+    assert.ok(p.speed < 5 && p.ads);
+    tick(m, input({ reload: true }, aiming));
+    for (let j = 0; j < 12; j++) tick(m, input({}, aiming));
+    assert.ok(p.reload > 0 && p.speed > 5 && p.speed < 8 && !p.ads);
+    for (let j = 0; j < 55; j++) tick(m, input({}, keepAim ? aiming : run));
+    assert.equal(p.ads, keepAim);
+    assert.ok(keepAim ? p.speed < 5 : p.speed > 10);
+    assert.equal(p.ammo[0], 30);
+  }
+});
+
+test("One discharge per shot including shotgun pellets, with no extra shots on swap", () => {
+  for (let kit = 0; kit < 4; kit++) {
+    const m = match("deathmatch");
+    const p = m.players[0];
+    p.kit = kit;
+    p.ammo[0] = weapons[kit].ammo;
+    tick(m, input({ fire: true }));
+    assert.equal(p.fired, 1);
+    assert.equal(m.effects.at(-1).ends.length, weapons[kit].pellets ?? 1);
+    assert.equal(p.ammo[0], weapons[kit].ammo - 1);
+    tick(m, input({ swap: true, fire: true }));
+    assert.equal(p.slot, 1);
+    assert.equal(p.fired, 1);
+    steps(m, 45);
+    tick(m, input({ fire: true }));
+    assert.equal(p.ammo[1], weapons[4].ammo - 1);
+    assert.equal(p.fired, 2);
+  }
+});
+
+test("Every Gun mode runs with human players and bots wearing their selected outfits", () => {
+  for (const mode of gunModes) {
+    const { send, room, join, arena } = setup("gun", 2);
+    send(0, "outfit", { step: 1 });
+    send(0, "create", { mode });
+    join(1);
+    send(0, "bot");
+    send(0, "bot");
+    send(0, "start");
+    const m = room();
+    assert.equal(m.phase, "play");
+    for (let frame = 0; frame < 180; frame++) arena.step();
+    assert.equal(m.players[0].outfit, 1);
+    assert.equal(m.players.filter((p) => p.bot).length, 2);
+    for (const p of m.players) {
+      assert.ok(Number.isFinite(p.x + p.z + eyeHeight(p)));
+      assert.ok(p.outfit >= 0 && p.outfit < 5);
+    }
+  }
+});
+
+test("All five Gun outfits are free, validated in lobby and survive reconnect", () => {
+  const { send, room, join, arena, users, connect } = setup("gun", 2);
+  send(0, "outfit", { step: -1 });
+  send(0, "outfit", { step: -1 });
+  send(0, "create", { mode: "deathmatch" });
+  join(1);
+  const p = room().players[0];
+  assert.equal(p.outfit, 3);
+  send(0, "outfit", { step: 1 });
+  for (let outfit = 0; outfit < 5; outfit++) {
+    send(0, "outfit", { step: 1 });
+    assert.equal(p.outfit, outfit);
+    assert.equal(users[1].data.room.players[0].outfit, outfit);
+  }
+  for (const step of [0, 0.5, 5, "1", null]) send(0, "outfit", { step });
+  assert.equal(p.outfit, 4);
+  send(0, "start");
+  send(0, "outfit", { step: 1 });
+  assert.equal(p.outfit, 4);
+  assert.equal(p.kit, 0);
+  arena.disconnect(users[0]);
+  assert.equal(connect(0, "back").data.room.players[0].outfit, 4);
 });

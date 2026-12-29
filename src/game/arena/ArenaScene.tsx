@@ -13,6 +13,7 @@ import {
 } from "three";
 import {
   beginMove,
+  eyeHeight,
   ground,
   motion,
   rayMap,
@@ -22,10 +23,12 @@ import {
   weapons,
 } from "../../../relay/arena-world.mjs";
 import { impact, useArena, observer, type Effect, type Fighter, type Match } from "./store";
-import { controls, movement } from "./input";
+import { controls, gunView, movement } from "./input";
 import { Battleground } from "./Battleground";
 import { Guardian, Hero } from "./Actors";
 import { Gun } from "./Weapons";
+import { reloadPose } from "./gun-motion";
+import { GunPreview, FieldHands } from "./Gunner";
 import { sound, warmBlade } from "./sounds";
 import { DungeonEffects } from "./DungeonEffects";
 import { Shots, type Eject } from "./Shots";
@@ -112,7 +115,7 @@ function EffectView({
     const point = new Vector3(e.x, e.y, e.z),
       from = new Vector3(
         p.x + Math.cos(p.yaw) * side,
-        p.y + (p.slide > 0 ? 0.49 : 1.16),
+        p.y + (m.gun ? eyeHeight(p) - 0.26 : 1.16),
         p.z + Math.sin(p.yaw) * side,
       );
     // Begin at the muzzle, clear of the camera.
@@ -230,7 +233,10 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     climb: 0,
     flash: 0,
     shot: 0,
-    swing: 0,
+    fired: 0,
+    sprint: 0,
+    reload: 0,
+    switchAt: 0,
     yaw: 0,
     pitch: 0,
     swayX: 0,
@@ -260,6 +266,7 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     if (initial.current !== key) {
       initial.current = key;
       cameraMotion.current.reach = 0;
+      cameraMotion.current.fired = p.fired;
       position.copy(offset);
     } else if (
       self &&
@@ -315,6 +322,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       motion(sim, busy ? { x: 0, z: 0 } : controls, m.map, m.gun, Math.min(dt, 0.05));
     }
     const tapped = movement.press["fire"];
+    const swapping = movement.press["swap"];
+    const loading = movement.press["reload"];
     movement.press = {};
     const body = sim ?? p;
     const rig = cameraMotion.current;
@@ -326,11 +335,25 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       // Show the shot on the trigger. The relay still decides ammo, hits and damage.
       const now = performance.now();
       const ready = p.hp > 0 && p.ammo[p.slot]! > 0 && p.reload <= 0 && !m.pause && m.intro <= 0;
-      const shot = self
-        ? ready && !busy && m.breakTime <= 0 && (controls.fire || tapped) && now >= rig.shot
-        : p.swing > rig.swing;
-      rig.swing = p.swing;
+      if (swapping) rig.switchAt = now + 200;
+      if (p.hp <= 0) {
+        rig.fired = rig.flash = rig.kick = rig.climb = rig.shot = 0;
+      }
+      // Predict the trigger press once. Sustained fire follows confirmed rounds, not a second timer.
+      const predict =
+        self &&
+        tapped &&
+        !loading &&
+        ready &&
+        !busy &&
+        m.breakTime <= 0 &&
+        now >= rig.switchAt &&
+        now >= rig.shot &&
+        p.attack <= 0 &&
+        rig.fired === p.fired;
+      const shot = predict || (p.hp > 0 && p.fired > rig.fired);
       if (shot) {
+        rig.fired++;
         rig.shot = now + weapons[kit]!.delay * 1000;
         rig.kick += [0.034, 0.024, 0.09, 0.11, 0.045][kit]!;
         rig.flash = 0.05;
@@ -359,8 +382,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
     cam.position.copy(position);
     const down = m.gun && p.hp <= 0;
     // Down: the view drops to the floor and rolls onto its side.
-    const floor = down ? 0.32 + Math.max(-9, ground(p, m.map) - p.y) : body.slide > 0 ? 0.72 : 1.42;
-    rig.eye += (floor - rig.eye) * (down ? 1 - Math.exp(-dt * 7) : blend);
+    const floor = down ? 0.32 + Math.max(-9, ground(p, m.map) - p.y) : eyeHeight(body);
+    rig.eye += (floor - rig.eye) * (down ? 1 - Math.exp(-dt * 7) : 1);
     cam.position.y += m.gun ? rig.eye : 1.35;
     let roll = 0;
     if (m.gun) {
@@ -376,7 +399,6 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         if (wall) roll -= (wall.x * cs + wall.z * sn) * 0.14;
         if (body.slide > 0) roll += 0.045;
         roll = down ? 0.62 : Math.max(-0.19, Math.min(0.19, roll));
-        cam.position.y -= rig.dip;
       }
       rig.roll += (roll - rig.roll) * (1 - Math.exp(-dt * 9));
     }
@@ -421,8 +443,18 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         cam.rotation.z += Math.cos(shake * 1.3) * rig.kick * 0.7;
       }
     } else if (hand.current) {
-      const aiming = self && controls.aim;
+      const aiming =
+        (self ? controls.aim : p.ads) && p.reload <= 0 && performance.now() >= rig.switchAt;
       rig.aim += (Number(aiming) - rig.aim) * blend;
+      if (self) gunView.zoom = rig.aim;
+      const reload = reloadPose(kit, p.reload);
+      rig.reload += (reload.raise - rig.reload) * blend;
+      const sprint =
+        !still && !aiming && p.reload <= 0 && !body.slide && !controls.fire && !p.swing;
+      rig.sprint +=
+        ((sprint ? Math.min(1, Math.max(0, (body.speed - 7) / 3.4)) : 0) - rig.sprint) * blend;
+      const swap = Math.max(0, (rig.switchAt - performance.now()) / 200);
+      const holster = Math.sin(Math.PI * swap);
       const hip = 1 - rig.aim;
       const turn = Math.atan2(Math.sin(yaw - rig.yaw), Math.cos(yaw - rig.yaw));
       const trail = (v: number) => Math.max(-0.05, Math.min(0.05, v * 0.55));
@@ -432,37 +464,36 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
       rig.pitch = pitch;
       hand.current.visible = rig.aim < 0.6 || kit !== 3;
       rig.bob += Math.min(10, body.speed) * dt * 1.8;
-      const bob = Math.sin(rig.bob) * Math.min(1, body.speed / 6) * 0.016 * hip;
+      const bob = still ? 0 : Math.sin(rig.bob) * Math.min(1, body.speed / 6) * 0.016 * hip;
       hand.current.position
         .copy(cam.position)
         .add(
           offset
             .set(
-              hip * (0.282 - rig.swayX),
+              hip * (0.26 - rig.swayX) - rig.reload * 0.101 - rig.sprint * 0.055 + bob * 0.45,
               -0.187 -
                 hip * (0.06 + rig.swayY + rig.dip * 0.4 + Math.max(-0.05, body.vy * 0.004)) +
                 bob -
-                (p.reload > 0 ? 0.16 : 0),
-              -0.535 + recoil * 1.3,
+                rig.sprint * 0.067 +
+                rig.reload * 0.075 -
+                holster * 0.36,
+              -0.535 + recoil * 1.3 - rig.reload * 0.062,
             )
             .applyQuaternion(cam.quaternion),
         );
       hand.current.quaternion.copy(cam.quaternion);
-      hand.current.rotateY(hip * 0.132);
-      hand.current.rotateX(hip * 0.071 + recoil * 0.8);
-      hand.current.rotateZ(hip * rig.roll * 0.8);
-      if (p.reload > 0) hand.current.rotateZ(0.87);
+      hand.current.rotateY(hip * 0.132 + rig.sprint * 0.31 + rig.reload * 0.32);
+      hand.current.rotateX(
+        hip * 0.071 + recoil * 0.8 - rig.sprint * 0.25 + rig.reload * 0.25 - holster * 0.35,
+      );
+      hand.current.rotateZ(hip * rig.roll * 0.8 - rig.reload * 0.72 + rig.sprint * 0.18);
     }
     const rush = Math.min(m.gun && !still ? 13 : 4, Math.max(0, body.speed - 7) * 0.65);
     const fov = m.gun
-      ? self && controls.aim
-        ? kit === 3
-          ? 29
-          : 53
-        : 76 + rush
+      ? (76 + rush) * (1 - rig.aim) + (kit === 3 ? 29 : 53) * rig.aim
       : (m.mode === "hunt" ? 58 : 51) + rush * 0.6;
     if (Math.abs(cam.fov - fov) > 0.01) {
-      cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 14));
+      cam.fov += (fov - cam.fov) * (m.gun ? 1 : 1 - Math.exp(-dt * 14));
       cam.updateProjectionMatrix();
     }
   }, -1);
@@ -483,29 +514,8 @@ function Battle({ m, id, view }: { m: Match; id: string; view?: string | undefin
         ))}
       {m.gun && p && p.team >= 0 && p.hp > 0 && (
         <group ref={hand}>
-          <Gun kit={p.slot ? 4 : p.kit} />
-          <mesh position={[0.019, -0.088, 0]} rotation-x={-0.4}>
-            <capsuleGeometry args={[0.073, 0.064, 4, 8]} />
-            <meshStandardMaterial color="#2b3842" />
-          </mesh>
-          {p.slot === 0 && !p.hook && (
-            <group position={[-0.056, -0.021, -0.291]}>
-              <mesh position={[-0.087, -0.17, 0.147]} rotation={[-0.73, 0.28, -0.53]}>
-                <capsuleGeometry args={[0.071, 0.37, 5, 12]} />
-                <meshStandardMaterial color="#454d40" />
-              </mesh>
-              <mesh rotation-x={0.76}>
-                <capsuleGeometry args={[0.062, 0.091, 6, 10]} />
-                <meshStandardMaterial color="#242830" />
-              </mesh>
-              {[0, 1, 2, 3].map((i) => (
-                <mesh key={i} position={[0.023, -0.024, -0.055 + 0.034 * i]} rotation-z={-1.26}>
-                  <capsuleGeometry args={[0.018, 0.109, 4, 8]} />
-                  <meshStandardMaterial color="#343b40" />
-                </mesh>
-              ))}
-            </group>
-          )}
+          <Gun kit={p.slot ? 4 : p.kit} player={p} />
+          <FieldHands player={p} />
           <group
             ref={muzzle}
             visible={false}
@@ -600,6 +610,10 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
     if (m) return;
     const a = Math.sin(clock.elapsedTime * 0.095) * 0.37 + 0.32;
     const r = gun ? 17 : 10;
+    if (gun && camera.fov !== 37) {
+      camera.fov = 37;
+      camera.updateProjectionMatrix();
+    }
     camera.position.set(Math.sin(a) * r, gun ? 11 : 3.2, Math.cos(a) * r);
     camera.lookAt(0, 1.2, -4);
   });
@@ -611,6 +625,11 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
         stage={m?.stage ?? 0}
         dungeon={m?.mode === "hunt"}
       />
+      {gun && !m && room?.phase !== "done" && (
+        <Suspense fallback={null}>
+          <GunPreview id={id} />
+        </Suspense>
+      )}
       {m &&
         (clip ? (
           <Playback key="replay" clip={clip} id={id} end={end} />

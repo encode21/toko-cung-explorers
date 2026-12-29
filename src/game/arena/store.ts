@@ -7,6 +7,11 @@ export type Fighter = Point & {
   name: string;
   team: number;
   kit: number;
+  outfit?: number;
+  ads: boolean;
+  crouch: number;
+  fired: number;
+  attack: number;
   ready: boolean;
   waiting: boolean;
   offline: number;
@@ -136,6 +141,8 @@ export type Match = {
   breakTime: number;
 };
 export type Snapshot = {
+  kit?: number;
+  outfit?: number;
   room: Match | null;
   error?: string;
   available?: { id: string; name: string; invited: boolean }[];

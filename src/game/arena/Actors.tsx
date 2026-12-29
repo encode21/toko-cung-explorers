@@ -4,7 +4,7 @@ import { useFrame, type RootState } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import { Group, Vector3, MathUtils, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
 import { BaseAvatarV2 } from "../avatar/BaseAvatarV2";
-import { readParachuteGrip } from "../avatar/hand-grip";
+import { Gunner } from "./Gunner";
 import { useSceneryModel } from "../engine/model-memory";
 import { guardianRig } from "./guardian-rig";
 import { dungeonStride, dungeonStroke } from "./dungeon-motion";
@@ -15,7 +15,7 @@ import { useProfile } from "@/identity/profile-store";
 import { useNet } from "@/net/net-store";
 import { swords } from "../../../relay/arena-world.mjs";
 import { impact, type Fighter, type Mob } from "./store";
-import { Gun, Sword } from "./Weapons";
+import { Sword } from "./Weapons";
 import { controls } from "./input";
 
 const teamColors = ["#35caff", "#ff614e"];
@@ -224,7 +224,7 @@ export function Hero({
         20,
         dt,
       );
-      g.scale.y = MathUtils.damp(g.scale.y, p.slide > 0 ? 0.62 : p.dash > 0 ? 0.86 : 1, 26, dt);
+      if (!gun) g.scale.y = MathUtils.damp(g.scale.y, p.dash > 0 ? 0.86 : 1, 26, dt);
     }
     guard.current = MathUtils.damp(guard.current, Number(p.parry > 0), 27, dt);
     raise.current = MathUtils.damp(raise.current, Number(p.charge > 0.15), 14, dt);
@@ -311,29 +311,30 @@ export function Hero({
       gripBlade(scene, g, held, hand);
       return;
     }
-    const right = scene.getObjectByName("RightArm");
-    const sign = right ? 1 : -1;
-    (right ?? scene.getObjectByName("RightUpperArm"))?.rotation.set(-1.16, 0, sign * 0.19);
-    (scene.getObjectByName("RightElbow") ?? scene.getObjectByName("RightLowerArm"))?.rotation.set(
-      -0.35,
-      0,
-      0,
-    );
-    (scene.getObjectByName("LeftArm") ?? scene.getObjectByName("LeftUpperArm"))?.rotation.set(
-      -1.34,
-      0,
-      -sign * 0.34,
-    );
-    if (readParachuteGrip(scene, "Right", g, hand)) held.position.copy(hand);
-    held.rotation.set(p.pitch, Math.PI, 0);
   }
   const aura = swords[p.kit]!.color;
   return (
     <group ref={group}>
       <Shadow r={0.55} />
       <group ref={body}>
-        <BaseAvatarV2 playerAvatar avatar={avatar} speed={speed} sportPose={pose} />
-        <group ref={weapon}>{gun ? <Gun kit={p.slot ? 4 : p.kit} /> : <Sword kit={p.kit} />}</group>
+        {gun ? (
+          <Suspense fallback={null}>
+            <Gunner
+              player={p}
+              avatar={avatar}
+              speed={speed}
+              kit={p.slot ? 4 : p.kit}
+              outfit={p.outfit ?? 0}
+            />
+          </Suspense>
+        ) : (
+          <>
+            <BaseAvatarV2 playerAvatar avatar={avatar} speed={speed} sportPose={pose} />
+            <group ref={weapon}>
+              <Sword kit={p.kit} />
+            </group>
+          </>
+        )}
       </group>
       {fall.fresh && p.hp <= 0 && <Shards color={teamColors[p.team]!} />}
       {!self && p.hp > 0 && <Health p={p} y={2} />}

@@ -1,4 +1,4 @@
-"""Bevelled Cawang view models and forged elemental blades. One mesh per weapon."""
+"""Bevelled Cawang view models and forged elemental blades. Guns have a removable magazine."""
 import bpy
 from math import pi, sin, cos
 from mathutils import Vector
@@ -37,8 +37,10 @@ def pipe(a,b,r,col,tip=None,vertices=12):
     bpy.ops.mesh.primitive_cone_add(vertices=vertices,radius1=r,radius2=r if tip==None else tip,depth=(b-a).length,location=(a+b)*.5)
     bpy.context.object.rotation_euler=(b-a).to_track_quat('Z','Y').to_euler()
     return finish(col,0)
-def save(name):
-    bpy.ops.object.select_all(action='SELECT')
+def combine(name,objects):
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in objects: obj.select_set(True)
+    bpy.context.view_layer.objects.active=objects[0]
     bpy.ops.object.join()
     bpy.context.scene.cursor.location=(0,0,0)
     bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
@@ -53,6 +55,10 @@ def save(name):
         for i in face.loop_indices: colors.data[i].color=rgb
     mesh.materials.clear()
     mesh.materials.append(material('ffffff'))
+def save(name,magazine=()):
+    combine(name,[o for o in bpy.context.scene.objects if o not in magazine])
+    if magazine: combine('Magazine',magazine)
+    bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+'.glb')),export_format='GLB',export_yup=True,export_vertex_color="ACTIVE",export_animations=False)
     bpy.ops.object.delete()
 black,iron,steel,brass,rubber='191e25','37404b','727980','cd9650','282933'
@@ -81,9 +87,12 @@ for kit,body in enumerate(['707760','325759','804631','444d3d','58636c']):
     for i in range(4):
         y=length-.067+.014*i
         pipe((0,y,.079),(0,y+.012,.079),.031,iron if i%2==0 else black)
-    if not pistol:
-        box((0,.124,-.079),(.063,.091,.209),iron,.009,(-.2,0,0))
-        box((0,.138,-.178),(.068,.10,.022),rubber)
+    if pistol:
+        mag=[box((0,-.033,-.137),(.053,.062,.144),iron,.006,(.2,0,0)),
+             box((0,-.042,-.18),(.076,.094,.022),black)]
+    else:
+        mag=[box((0,.124,-.079),(.063,.091,.209),iron,.009,(-.2,0,0)),
+             box((0,.138,-.178),(.068,.10,.022),rubber)]
         box((0,-.205,.047),(.091,.225,.102),black,.013)
         box((0,-.199,.079),(.087,.21,.062),body,.012)
         box((0,-.315,.043),(.102,.054,.143),rubber,.01)
@@ -115,7 +124,7 @@ for kit,body in enumerate(['707760','325759','804631','444d3d','58636c']):
             box((s*.021,-.076,.17),(.007,.003,.007),'eff8bd',.001)
         box((0,length-.104,.135),(.015,.025,.072),iron)
         box((0,length-.118,.16),(.006,.006,.017),accent,.001)
-    save('gun-'+str(kit))
+    save('gun-'+str(kit),mag)
 
 for k,col in enumerate(['ff4910','ffbe15','20dfff','993cfd','ffea90']):
     pipe((0,0,-.25),(0,0,.204),.033,black)

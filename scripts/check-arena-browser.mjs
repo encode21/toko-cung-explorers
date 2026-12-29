@@ -93,6 +93,7 @@ try {
     return page;
   }
   async function checkPad(page) {
+    const { width, height } = page.viewportSize();
     const keys = await page
       .locator(".battle-pad button")
       .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().toJSON()));
@@ -101,8 +102,8 @@ try {
       assert.ok(
         a.width >= 44 &&
           a.height >= 44 &&
-          a.right <= 844 &&
-          a.bottom <= 390 &&
+          a.right <= width &&
+          a.bottom <= height &&
           a.y >= 0 &&
           a.x >= 0,
       );
@@ -297,11 +298,22 @@ try {
   const a = await open("p1", "gun");
   const b = await open("p2", "gun", true);
   await shot(a, "gun-lobby");
+  for (let outfit = 0; outfit < 5; outfit++) {
+    await b.waitForFunction((n) => (window.arena.getState().data.outfit ?? 0) === n, outfit);
+    await shot(b, "outfit-" + outfit);
+    await click(b, "Kostum berikutnya");
+  }
+  await click(b, "Kostum sebelumnya");
+  await b.waitForFunction(() => window.arena.getState().data.outfit === 4);
+  await b.setViewportSize({ width: 1024, height: 768 });
+  await shot(b, "gun-tablet");
+  await b.setViewportSize({ width: 844, height: 390 });
   await click(a, "Buat ruang");
   await b.getByText(/Pemain p1 · Capture Point/).click();
   await click(b, "Siap");
   await click(a, "Sulit");
   await b.waitForFunction(() => window.arena.getState().data.room.level === 2);
+  assert.equal(await a.evaluate(() => window.arena.getState().data.room.players[1].outfit), 4);
   await shot(a, "gun-room");
   await shot(b, "gun-room-phone");
   await click(a, "Mulai");
@@ -326,6 +338,42 @@ try {
   const touch = await b.context().newCDPSession(b);
   const jet = await b.locator(".is-jump").boundingBox();
   const pad = await b.locator(".battle-stick").boundingBox();
+  const fire = await b.locator(".is-fire").boundingBox();
+  await b.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    window.rifleShots = 0;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (Math.abs(this.buffer?.duration - 0.62) < 0.001) window.rifleShots++;
+      return start.apply(this, args);
+    };
+  });
+  await b.locator(".is-aim").tap();
+  await a.waitForFunction(() => window.arena.getState().data.room.players[1].ads);
+  await shot(b, "aim-phone");
+  const trigger = { id: 2, x: fire.x + fire.width / 2, y: fire.y + fire.height / 2 };
+  const strafe = { id: 1, x: pad.x + pad.width * 0.7, y: pad.y + pad.height / 2 };
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [strafe, trigger],
+  });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [strafe, { ...trigger, x: trigger.x + 35 }],
+  });
+  await a.waitForFunction(() => {
+    const p = window.arena.getState().data.room.players[1];
+    return p.fired >= 2 && p.speed > 0 && p.yaw > Math.PI + 0.03;
+  });
+  await a.waitForFunction(() => window.arena.getState().data.room.players[1].reload > 0);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await shot(b, "reload-phone", 490);
+  assert.equal(await b.evaluate(() => window.rifleShots), 30);
+  await a.waitForFunction(() => {
+    const p = window.arena.getState().data.room.players[1];
+    return p.ads && p.ammo[0] === 30 && p.fired === 30;
+  });
+  await b.locator(".is-aim").tap();
+  await a.waitForFunction(() => !window.arena.getState().data.room.players[1].ads);
   await touch.send("Input.dispatchTouchEvent", {
     type: "touchStart",
     touchPoints: [
@@ -341,6 +389,33 @@ try {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await a.keyboard.press("f");
   await b.waitForFunction(() => window.arena.getState().data.room.players[0].slot === 1);
+  await b.setViewportSize({ width: 1024, height: 768 });
+  await shot(b, "combat-tablet");
+  await checkPad(b);
+  const stick = await b.locator(".battle-stick").boundingBox();
+  const shoot = await b.locator(".is-fire").boundingBox();
+  await b.locator(".is-aim").tap();
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [
+      { id: 1, x: stick.x + stick.width / 2, y: stick.y + 6 },
+      { id: 2, x: shoot.x + shoot.width / 2, y: shoot.y + shoot.height / 2 },
+    ],
+  });
+  await a.waitForFunction(() => {
+    const p = window.arena.getState().data.room.players[1];
+    return p.ads && p.fired > 30 && p.speed > 0;
+  });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await b.locator(".is-reload").tap();
+  await a.waitForFunction(() => window.arena.getState().data.room.players[1].reload > 0);
+  await b.locator(".is-aim").tap();
+  await a.waitForFunction(() => {
+    const p = window.arena.getState().data.room.players[1];
+    return p.reload <= 0 && !p.ads && p.ammo[0] === 30 && p.speed < 0.1;
+  });
+  await a.waitForTimeout(350);
+  assert.equal(await a.evaluate(() => window.arena.getState().data.room.players[1].ammo[0]), 30);
   await b.close();
   await a.waitForFunction(() => window.arena.getState().data.room.pause > 0);
   await a.getByLabel("Menu arena").click();

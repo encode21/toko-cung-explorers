@@ -1,19 +1,34 @@
 /** @jsxImportSource @/game/jsx */
 import { memo, Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, Group } from "three";
+import { AdditiveBlending, Group, MathUtils } from "three";
 import { useSceneryModel } from "../engine/model-memory";
+import { reloadPose } from "./gun-motion";
 import { swords } from "../../../relay/arena-world.mjs";
+import type { Fighter } from "./store";
 
 function Forged({ name }: { name: string }) {
   const { scene } = useSceneryModel("/assets/arena/" + name + ".glb");
   const model = useMemo(() => scene.clone(), [scene]);
   return <primitive object={model} />;
 }
-export const Gun = memo(function Gun({ kit }: { kit: number }) {
+function Firearm({ kit, player }: { kit: number; player?: Fighter | undefined }) {
+  const { scene } = useSceneryModel("/assets/arena/gun-" + kit + ".glb?v=2");
+  const model = useMemo(() => scene.clone(), [scene]);
+  const magazine = useMemo(() => model.getObjectByName("Magazine"), [model]);
+  const rest = useMemo(() => magazine?.position.clone(), [magazine]);
+  useFrame((_, dt) => {
+    if (!magazine || !rest) return;
+    const { drop } = reloadPose(kit, player?.reload ?? 0);
+    magazine.position.y = MathUtils.damp(magazine.position.y, rest.y - drop * 0.24, 32, dt);
+    magazine.position.z = MathUtils.damp(magazine.position.z, rest.z + drop * 0.045, 32, dt);
+  });
+  return <primitive object={model} dispose={null} />;
+}
+export const Gun = memo(function Gun(props: { kit: number; player?: Fighter | undefined }) {
   return (
     <Suspense fallback={null}>
-      <Forged name={"gun-" + kit} />
+      <Firearm {...props} />
     </Suspense>
   );
 });

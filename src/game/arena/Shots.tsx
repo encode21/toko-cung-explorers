@@ -10,7 +10,7 @@ import {
   Vector3,
   type Camera,
 } from "three";
-import { ground, type ArenaMap } from "../../../relay/arena-world.mjs";
+import { eyeHeight, ground, type ArenaMap } from "../../../relay/arena-world.mjs";
 import type { Match } from "./store";
 import { controls } from "./input";
 
@@ -153,7 +153,7 @@ export function Shots({
         const flat = Math.cos(p.pitch) * 0.75;
         from.set(
           p.x + Math.sin(p.yaw) * flat + Math.cos(p.yaw) * 0.2,
-          p.y + (p.slide > 0 ? 0.55 : 1.12) + Math.sin(p.pitch) * 0.75,
+          p.y + eyeHeight(p) - 0.3 + Math.sin(p.pitch) * 0.75,
           p.z - Math.cos(p.yaw) * flat + Math.sin(p.yaw) * 0.2,
         );
         add("flash", from, 0.06, 0.22 + Math.random() * 0.1);

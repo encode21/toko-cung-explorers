@@ -11,6 +11,7 @@ import {
   rayMap,
   weapons,
   spreadOf,
+  eyeHeight,
   clamp,
   grenade,
   bombTimes,
@@ -58,6 +59,9 @@ function spawn(m, p) {
     reload: 0,
     attack: 0,
     slide: 0,
+    crouch: 0,
+    ads: false,
+    fired: 0,
     dash: 0,
     hook: null,
     pull: 0,
@@ -421,7 +425,7 @@ const dirOf = (p) => ({
   y: Math.sin(p.pitch),
   z: -Math.cos(p.yaw) * Math.cos(p.pitch),
 });
-const eye = (p) => ({ x: p.x, y: p.y + (p.slide > 0 ? 0.72 : 1.42), z: p.z });
+const eye = (p) => ({ x: p.x, y: p.y + eyeHeight(p), z: p.z });
 function gun(m, p, i, press) {
   if (press.swap) {
     p.slot = 1 - p.slot;
@@ -454,12 +458,13 @@ function gun(m, p, i, press) {
   }
   if ((!i.fire && !press.fire) || p.attack > 0) return;
   p.ammo[p.slot]--;
+  p.fired++;
   p.attack = w.delay;
   p.immune = 0;
   p.swing = 0.12;
   p.pose = "fire";
   const a = eye(p);
-  const cone = spreadOf(w, p.bloom, i.aim);
+  const cone = spreadOf(w, p.bloom, i.aim, p.slide);
   p.bloom = Math.min(1, p.bloom + 0.25);
   const hits = new Map(),
     ends = [];
@@ -501,15 +506,15 @@ function trace(m, p, w, a, cone) {
   for (const t of m.players) {
     if (t.hp <= 0 || t.team === p.team || t.team < 0) continue;
     const x = t.x - a.x,
-      y = t.y + (t.slide > 0 ? 0.58 : 0.92) - a.y,
+      y = t.y + 0.92 - t.crouch * 0.34 - a.y,
       z = t.z - a.z;
     const along = x * d.x + z * d.z + y * d.y;
     if (along <= 0 || along >= best) continue;
     const off = Math.hypot(x - d.x * along, z - d.z * along);
-    if (off < 0.52 && Math.abs(y - d.y * along) < (t.slide > 0 ? 0.65 : 0.95)) {
+    if (off < 0.52 && Math.abs(y - d.y * along) < 0.95 - t.crouch * 0.3) {
       best = along;
       target = t;
-      head = off < 0.38 && a.y + d.y * along - t.y > (t.slide > 0 ? 0.75 : 1.2);
+      head = off < 0.38 && a.y + d.y * along - t.y > 1.2 - 0.45 * t.crouch;
     }
   }
   return { target, head, x: a.x + best * d.x, y: a.y + best * d.y, z: a.z + best * d.z };
