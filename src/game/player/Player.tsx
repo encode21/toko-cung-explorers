@@ -90,7 +90,7 @@ import { miniRacePose, miniParticipant, miniCommand, useMinigames } from "@/game
 import { vehicleSeatAnchor } from "@/game/vehicles/definitions";
 import { bikeFalls } from "@/game/vehicles/bike-fall";
 import { CabinCamera, cabinBody } from "./cabin-camera";
-import { CHASE_PITCH, chaseCarSize, setChaseView } from "./chase-camera";
+import { CHASE_PITCH, chaseCarSize, rearCabView, setChaseView } from "./chase-camera";
 import { CrashCamera } from "./crash-camera";
 import { carDriveInput, useCarControls } from "@/game/vehicles/car-controls";
 import { useGameSettings } from "@/state/game-settings";
@@ -280,7 +280,7 @@ import { emptyImpact, ImpactVfx } from "@/game/traffic/ImpactReaction";
 import { findNearestWalkablePosition } from "@/game/world/outdoor-layout";
 import { BRT_STOPS } from "@/game/world/transjakarta";
 import { JAKARTA_WALKABLE, SIDEWALK_Y } from "@/game/world/jakarta";
-import { LOW_QUALITY } from "@/game/engine/quality";
+import { LOW_QUALITY, MOBILE_TABLET } from "@/game/engine/quality";
 import { footSurfaceAt, footTravel } from "@/game/audio/world-acoustics";
 import { playFootstepSfx } from "@/game/audio/sfx";
 import { updateRideAudio } from "@/game/audio/ride-engine";
@@ -1854,6 +1854,18 @@ export function Player() {
       camPos.current.copy(focus).addScaledVector(dir, clearance(focus, dir, distance));
       lookAt.current.lerp(focus, 1 - Math.exp(-10 * followDt));
       camera.position.copy(camPos.current);
+      if (
+        MOBILE_TABLET &&
+        visual.current &&
+        ridingVehicle &&
+        drives &&
+        !boarding &&
+        avatarAnimation.current === "RideDrive" &&
+        !vehicleTransitioning(ridingVehicle) &&
+        useHud.getState().sheet !== "camera" &&
+        rearCabView(ridingVehicle.model, camera.position, t as RidePose)
+      )
+        visual.current.visible = false;
       // Crash shake: a decaying jitter on the rendered camera only (the follow state stays smooth).
       if (rideJolt.level > 0.01 && !reducedCameraMotion.current) {
         const s = rideJolt.level * rideJolt.level * 0.35;

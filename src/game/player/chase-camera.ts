@@ -24,6 +24,29 @@ export function chaseCarSize(model: RideModel) {
   return model !== "truck" && hasCabin(model) ? VEHICLE_DEFINITIONS[model].size : undefined;
 }
 
+/** Cull driver detail only in the elevated rear chase view of an enclosed cab. */
+export function rearCabView(
+  model: RideModel,
+  eye: Vector3,
+  pose: { x: number; y: number; z: number; yaw: number },
+) {
+  if (
+    !hasCabin(model) ||
+    model === "convertible" ||
+    model === "cung-velocity" ||
+    model === "jeepney" ||
+    model === "bromo-jeep"
+  )
+    return false;
+  const [, height, length] = VEHICLE_DEFINITIONS[model].size;
+  const x = pose.x - eye.x,
+    z = pose.z - eye.z;
+  const behind = x * Math.sin(pose.yaw) + z * Math.cos(pose.yaw);
+  return (
+    eye.y > pose.y + height + 0.45 && behind > length && behind * behind > 0.91 * (x * x + z * z)
+  );
+}
+
 /** Start focus at the centre of the vehicle on the road. Reuse the player's scratch vectors. */
 export function setChaseView(
   eye: Vector3,

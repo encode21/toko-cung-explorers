@@ -4,6 +4,7 @@
 
 ### Berkendara di tablet
 
+- Game-Fix: Saat berkendara di tablet, kendaraan warga dan pejalan kaki di sekitar persimpangan kini lebih ringan ditampilkan.
 - Game-Fix: Tampilan mobil dan jalan di sekitar JPO Toko Cung kini lebih ringan saat berkendara di tablet.
 
 Detail kecil pada gedung dan kendaraan di kejauhan muncul saat kamu mendekat. Pilihan grafis, warna mobil, velg, dan rem yang sudah dipasang tetap tersimpan.

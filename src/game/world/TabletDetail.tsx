@@ -3,7 +3,7 @@ import { updateVisible } from "./visual-matrices";
 import { Detailed } from "@react-three/drei";
 import { useMemo, type ReactNode } from "react";
 import { MOBILE_TABLET } from "../engine/quality";
-import { PendingBody } from "../assets/StyledBatch";
+import { StyledGeometry } from "../assets/StyledBatch";
 import { vehicleParts, type VehicleKind } from "../assets/vehicles";
 
 // Keep both visual levels mounted. Interactions and colliders stay outside the switch.
@@ -37,7 +37,12 @@ export function DistantVehicle({ model, color }: { model: VehicleKind; color: st
         }),
     [model, color],
   );
-  return <PendingBody items={parts} />;
+  return (
+    <mesh receiveShadow>
+      <StyledGeometry items={parts} />
+      <meshStandardMaterial vertexColors roughness={0.7} />
+    </mesh>
+  );
 }
 
 export function StaticVehicleDetail({

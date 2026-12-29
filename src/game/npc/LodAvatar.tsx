@@ -13,6 +13,7 @@ import { arrivalPosition, useGame } from "@/state/game-store";
 import { useQuestGiverDialogue } from "@/game/daily/quest-giver-dialogue";
 import { isStoreInterior } from "@/game/world/layout";
 import { useNpcScript } from "./scripts";
+import { ownVehicle } from "@/game/vehicles/runtime";
 import { lodCap, selectNear } from "./lod";
 
 // One shared selection pass (4 Hz) over every mounted LodAvatar; each reads its own verdict.
@@ -30,11 +31,16 @@ function step(now: number) {
     (game.overlay === "dialogue"
       ? game.activeNpc
       : useNpcScript.getState().id || useQuestGiverDialogue.getState().giverId);
+  const { tier, sharp } = useRenderBudget.getState();
+  // Do not swap clothing rigs at every crossing while the player is driving.
+  if (MOBILE_TABLET && !sharp && !speaker && ownVehicle()) {
+    if (near.size) near = new Set();
+    return;
+  }
   const candidates = [...members].map(([id, g]) => {
     g.getWorldPosition(tmp);
     return { id, x: tmp.x, z: tmp.z, speaking: id === speaker };
   });
-  const { tier, sharp } = useRenderBudget.getState();
   const cap = lodCap(tier, CONSTRAINED, MOBILE_TABLET, sharp);
   near = selectNear({ x: px, z: pz }, candidates, near, cap);
 }

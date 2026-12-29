@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { rearCabView } from "../src/game/player/chase-camera.ts";
 import { batchWheels } from "../src/game/assets/cars/wheel-batches.ts";
 import { fixedCityBounds, updateVisible } from "../src/game/world/visual-matrices.ts";
 
@@ -85,4 +86,28 @@ test("fixed collider matrices follow a moved parent and hidden levels refresh on
   level.visible = true;
   parent.updateMatrixWorld();
   assert.equal(child.matrixWorld.elements[12], 9);
+});
+
+test("rear chase optimisation excludes low angles, side views, close cameras and open vehicles", () => {
+  const pose = { x: -29.8, y: 0, z: 15.13, yaw: Math.PI / 2 };
+  const eye = new Vector3(-37.96, 3.42, 15.09);
+  assert.ok(rearCabView("cung-raptor", eye, pose));
+  for (const model of [
+    "convertible",
+    "cung-velocity",
+    "bromo-jeep",
+    "motorcycle",
+    "viar",
+    "bajaj",
+  ]) {
+    assert.equal(rearCabView(model, eye, pose), false);
+  }
+  for (const position of [
+    [-25, 4, 15],
+    [-38, 2, 15],
+    [-33, 4, 15],
+    [-30, 4, 25],
+  ]) {
+    assert.equal(rearCabView("cung-raptor", new Vector3(...position), pose), false);
+  }
 });

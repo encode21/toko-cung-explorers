@@ -118,7 +118,7 @@ export function SceneEnvironment({
     // Keep the sun shader and map allocated, but never redraw shadows for a zero-intensity sun.
     shadowAge.current += delta;
     const reuseShadow =
-      MOBILE_TABLET && !useRenderBudget.getState().sharp && shadowAge.current < 1 / 20;
+      MOBILE_TABLET && !useRenderBudget.getState().sharp && shadowAge.current < 1 / 15;
     sun.current.shadow.autoUpdate = !low && light.intensity > 0 && !reuseShadow;
     if (sun.current.shadow.autoUpdate) {
       shadowAge.current = 0;

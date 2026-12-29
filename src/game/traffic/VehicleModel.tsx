@@ -419,6 +419,8 @@ export function VehicleModel({
     />
   );
   const glossy = !!vehicle && !LOW_QUALITY;
+  const cityTraffic = npcTraffic && glbCar && type !== "angkot";
+  const parkedBike = streamDetails && isMotorcycle(type) && !vehicle?.occupants.length;
   const body = (
     <group ref={shell}>
       {cabin &&
@@ -497,9 +499,9 @@ export function VehicleModel({
   return (
     <group ref={root} name={`vehicle-${type}`} userData={{ trafficDriver: rider }}>
       {lightsEnabled && !waiting && <RoadBeams kind={type} headlights={d.headlights} />}
-      {MOBILE_TABLET && npcTraffic && glbCar && type !== "angkot" ? (
+      {MOBILE_TABLET && (cityTraffic || parkedBike) ? (
         <TabletDetail
-          distance={32}
+          distance={parkedBike ? 36 : 19}
           far={<DistantVehicle model={type} color={trafficCar?.color ?? color} />}
         >
           {body}

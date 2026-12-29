@@ -150,6 +150,12 @@ export function BusModel({
           <group scale={[compact ? 0.96 : 1, 1, lengthScale]}>
             <OutdoorBatch items={busBody} shadows={false} castShadow />
             <OutdoorBatch items={busTyres} shape="round" shadows={false} />
+            {[-1, 1].map((end) => (
+              <mesh key={end} position={[0, 1.77, end * 5.51]} rotation-y={end === 1 ? 0 : Math.PI}>
+                <planeGeometry args={[2.26, 2.9]} />
+                <meshStandardMaterial map={end === 1 ? panels.front : panels.rear} />
+              </mesh>
+            ))}
             {[-1, 1].map((side) => (
               <mesh
                 key={side}
