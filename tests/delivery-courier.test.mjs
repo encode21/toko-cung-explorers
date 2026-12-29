@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { adminDelivery, adminTrip } from "../src/game/delivery/model.ts";
 import {
+  adminSpot,
   cityDock,
   courierAlerts,
   courierKind,
@@ -9,6 +10,7 @@ import {
   courierTrips,
   packingSpot,
 } from "../src/game/delivery/courier.ts";
+import { lotFit, warungDoorFront } from "../src/game/warung/storefront.ts";
 import { WARUNG_LOTS } from "../src/game/warung/lots.ts";
 import { VEHICLE_DEFINITIONS } from "../src/game/vehicles/definitions.ts";
 
@@ -33,6 +35,18 @@ test("one courier loads all stops, excluding self-delivery and idle vehicles", (
   });
   assert.deepEqual(trips, [{ order, vehicle, courier: admin, boxes: 5 }]);
   assert.equal(courierKind(vehicle), "pickup");
+});
+
+test("the admin on duty stands outside the porch, beside the parcel", () => {
+  for (const lot of WARUNG_LOTS) {
+    const dock = cityDock(lot);
+    const spot = adminSpot(dock);
+    const parcel = packingSpot(dock);
+    assert.ok(Math.hypot(spot.x - parcel.x, spot.z - parcel.z) > 0.8);
+    const front =
+      (spot.x - lot.x) * Math.sin(lot.rotation) + (spot.z - lot.z) * Math.cos(lot.rotation);
+    assert.ok(front > warungDoorFront(lotFit(lot.width, lot.depth)) + 0.4, lot.id);
+  }
 });
 
 test("the courier walks from the clickable spot to the stationary bed, loads, boards and drives away", () => {

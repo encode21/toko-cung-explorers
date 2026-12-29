@@ -6,6 +6,8 @@ import { engkelStock } from "../vehicles/engkel";
 import { VehicleModel } from "@/game/traffic/VehicleModel";
 import { StyledBatch } from "@/game/assets/StyledBatch";
 import { useWarung } from "@/game/warung/store";
+import { warungOpenNow } from "@/game/warung/model";
+import { useSceneTime } from "@/game/time/scene-time";
 import { WARUNG_LOTS } from "@/game/warung/lots";
 import { useGang } from "@/game/gang/store";
 import { GANG_SIDEWALK_EDGE, housePose } from "@/game/gang/model";
@@ -21,6 +23,7 @@ import { recipientReturn } from "./dropoff";
 import { trackedSelfOrder, useDelivery, type DeliveryPile, type ParcelTransfer } from "./store";
 import {
   adminDelivery,
+  adminTrip,
   type DeliveryOrder,
   type DeliveryVehicle,
   type DeliveryCourier,
@@ -332,14 +335,16 @@ function PackingAdmin({
   frame,
   name,
   orderId,
+  ready,
 }: {
   frame: DeliveryDock;
   name: string;
-  /** Unset while the admin waits for the courier they just sent. */
+  /** Unset while no parcel waits for the owner. */
   orderId: number | undefined;
+  /** A courier and a vehicle are free, so the owner can approve. */
+  ready: boolean;
 }) {
   const speed = useRef(0);
-  const animation = useRef<AvatarAnimation>("Wave");
   const { x, z } = adminSpot(frame);
   const nearby = useGame((s) => Math.hypot(s.playerPos[0] - x, s.playerPos[2] - z) < 22);
   return nearby ? (
@@ -348,8 +353,15 @@ function PackingAdmin({
       rotation-y={frame.yaw}
       {...(orderId && parcelAction(`delivery-admin:${orderId}`))}
     >
-      <LodAvatar avatarId="npc-delivery-admin" speed={speed} animation={animation} groundToWorld />
-      <NpcLabel text={orderId ? name + " · Minta izin antar" : name} />
+      <LodAvatar
+        avatarId="npc-delivery-admin"
+        speed={speed}
+        animation={ready ? "Wave" : "Idle"}
+        groundToWorld
+      />
+      <NpcLabel
+        text={`${name} · ${ready ? "Minta izin antar" : orderId ? "Paket menunggu" : "Admin paket"}`}
+      />
       <mesh position-y={2.08}>
         <boxGeometry args={[1.12, 0.36, 0.18]} />
         <meshBasicMaterial visible={false} />
@@ -377,6 +389,8 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
   const delivery = useWarung((s) => s.data?.delivery);
   const frame = useDeliveryFrame(area);
   const departures = useDelivery((s) => s.departures);
+  const hour = useSceneTime((s) => Math.floor(s.hour));
+  const open = useWarung((s) => !!s.data?.warung && warungOpenNow(s.data.warung, hour));
   const piles = useMemo(() => {
     if (!frame || !delivery?.unlocked) return [];
     const cos = Math.cos(frame.yaw);
@@ -384,7 +398,7 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
     return delivery.orders
       .filter((o) => o.assignedSelf && o.status === "DISPATCHED")
       .map((o, i) => {
-        const lx = -frame.side * (2.4 + i * 1.3);
+        const lx = -frame.side * (3.5 + i * 1.3);
         const front = 0.4;
         return {
           order: o,
@@ -419,12 +433,17 @@ function DeliveryFleet({ area }: { area: "city" | "gang" }) {
 
   if (!frame || !delivery?.unlocked) return null;
   const { admin, offer } = adminDelivery(delivery);
+  const request = adminTrip(delivery);
   const trips = courierTrips(delivery);
-  if (!piles.length && !trips.length && !offer) return null;
   return (
     <group>
-      {admin && (offer || trips.some((t) => departures[t.order.id])) && (
-        <PackingAdmin frame={frame} name={admin.name} orderId={offer?.id} />
+      {admin && admin.status !== "SICK" && (open || offer) && (
+        <PackingAdmin
+          frame={frame}
+          name={admin.name}
+          orderId={offer?.id}
+          ready={!!request && !request.waiting}
+        />
       )}
       {piles.map(({ order, x, z }) => (
         <group key={`pile-${order.id}`} position={[x, 0, z]} rotation-y={frame.yaw}>

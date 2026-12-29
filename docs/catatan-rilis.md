@@ -42,6 +42,7 @@ Posisi terakhirmu di Bromo juga tersimpan, jadi kamu bisa memilih **Lanjut ke Br
 
 - Game-New: Admin pesanan kini memilih kurir yang berangkat, dan kamu yang memberi izin.
 - Game-Fix: Admin tidak lagi ikut mengantar paket. Ia tetap di warung dan bisa menyiapkan pesanan berikutnya.
+- Game-Fix: Admin kini selalu terlihat di depan warung selama warung buka, termasuk saat belum ada paket.
 
 Popup izin menampilkan nama kurir, kendaraan, dan biayanya. Jika kamu mengizinkan dari depan warung, kurir itu terlihat memuat dus lalu berangkat. Admin membutuhkan minimal satu kurir; tanpa kurir, rekrut dulu atau antar sendiri.
 

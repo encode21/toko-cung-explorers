@@ -40,10 +40,13 @@ export function packingSpot(dock: DeliveryDock) {
   };
 }
 
-/** The admin stands just behind the parcel, so the courier can pick it up in front of them. */
+/** The admin stands next to the parcel. Any closer to the door is inside the shop's porch. */
 export function adminSpot(dock: DeliveryDock) {
   const { x, z } = packingSpot(dock);
-  return { x: x - 0.8 * Math.sin(dock.yaw), z: z - 0.8 * Math.cos(dock.yaw) };
+  return {
+    x: x - 0.9 * dock.side * Math.cos(dock.yaw),
+    z: z + 0.9 * dock.side * Math.sin(dock.yaw),
+  };
 }
 
 export function courierKind(vehicle: DeliveryVehicle) {
