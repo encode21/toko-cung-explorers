@@ -588,6 +588,12 @@ Target pemain bergeser ke pekerja kantoran dewasa (termasuk bagian purchasing) y
 - Bayangan karakter memakai `SoftShadow`: satu material bersama, tepi makin lembut menjauh dari kaki, arah dan panjang mengikuti matahari. Bagian panjangnya hanya digambar di tier LOW karena tier lain sudah memakai shadow map. Jejak kaki (`Footprints`) hanya milik pemain sendiri, maksimal 48 dalam satu draw call, hanya di salju dan pasir, dan memudar dalam 14 detik. Bentuknya tetap sederhana supaya item jejak di Lemari lebih menonjol.
 - Di luar ruangan, pusat bayangan mengikuti pemain. Lampu jalan, terminal, pit dan dermaga memakai waktu yang sama. Untuk deretan lampu statis, gunakan `LampGlow` dengan koordinat dunia agar hanya bagian yang terlihat yang digambar. Sesuaikan kemiringan bidang cahaya dengan permukaan jalan.
 
+**Map Gun**
+- Kelima map memakai satu material dari [surface.ts](src/game/arena/surface.ts). Bahannya (beton, aspal, logam, kayu, batu, bata) dipilih dari `kind` collider, jadi objek baru cukup didaftarkan di sana. Teksturnya dibuat oleh `python3 art/arena/surfaces.py`.
+- Bangunan digambar oleh Blender headless dari collider relay: [fields.py](art/arena/fields.py), satu GLB per map dan satu per ukuran tim untuk Cawang. Setelah mengubah `arena-maps.mjs`, bangun ulang GLB dan rilis keduanya dalam commit yang sama. Bentuk yang terlihat harus mengikuti collider, paling jauh sekitar 30 cm.
+- Cahaya selalu sore (`dusk.tsx`). Hiasan di `Dressing.tsx` tidak punya collider: tingginya di bawah lutut atau di atas kepala, supaya tidak menutupi lawan.
+- Pantulan planar, ambient occlusion, berkas cahaya, bloom, dan color grading (`Cinema.tsx`) hanya untuk tier HIGH. Tier lain memakai pantulan langit dan halo lampu.
+
 **Anggaran aset (awal, dikalibrasi lewat vertical slice)**
 - Avatar ≤ 25 ribu segitiga (LOD ≤ 8 ribu), kendaraan ≤ 40 ribu, item build ≤ 5 ribu. Tekstur maksimum 2048 px untuk avatar/kendaraan, 1024 px untuk item.
 - Semua model dikompres (meshopt/Draco) dan tekstur memakai KTX2/ASTC. Setiap aset punya LOD.

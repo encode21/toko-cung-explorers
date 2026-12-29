@@ -65,6 +65,16 @@ Buka **Info Pet** untuk melihat perubahan bentuk Naga Biru dari bayi hingga dewa
 
 Detail kecil pada gedung dan kendaraan di kejauhan muncul saat kamu mendekat. Pilihan grafis, warna mobil, velg, dan rem yang sudah dipasang tetap tersimpan.
 
+### Visual baru semua map Gun
+
+- Game-New: Kelima map Gun kini memakai material beton, aspal, logam berkarat, kayu, batu, dan bata yang bereaksi terhadap cahaya.
+- Game-New: Bangunan di semua map Gun dimodel ulang: jendela dan pintu yang menjorok, talang, AC, kendaraan, dan peti kemas bergelombang.
+- Game-New: Crackdown kini bernama Depo Gurun dengan tata letak baru: lapangan peti kemas di tengah gurun.
+- Game-New: Red Rock kini bernama Ngarai Merah: ngarai berlapis, batu besar, dan mobil yang ditinggalkan. Downtown kini bernama Simpang Kota.
+- Game-New: Mini Indonesia kini punya laut yang beriak, rumput, dermaga kayu, dan rumah adat yang lebih detail.
+- Game-New: Suasana sore dengan bayangan panjang, debu halus, genangan air, lampu dinding, rumput liar, puing, dan kabel.
+- Game-New: Di kualitas grafis Tinggi, genangan memantulkan map, cahaya menembus celah bangunan, dan lampu berpendar.
+
 ### Badge, papan skor, dan bot Gun
 
 - Game-New: Eliminasi di Gun kini memunculkan badge seperti Double Kill, Triple Kill, dan Chain Headshot.

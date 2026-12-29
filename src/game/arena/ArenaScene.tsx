@@ -790,9 +790,13 @@ export default function ArenaScene({ gun, id }: { gun: boolean; id: string }) {
       <>
         <ArenaLineup id={id} gun={gun} still={calm()} />
         {/* Ready before the round starts, but not on the GPU yet. */}
-        {room?.field && fields[room.field] && (
+        {gun && room && (
           <Suspense fallback={null}>
-            <Field id={room.field} visible={false} />
+            <Field
+              id={room.field ?? ""}
+              size={room.players.filter((p) => p.team === 0).length}
+              visible={false}
+            />
           </Suspense>
         )}
       </>

@@ -74,59 +74,62 @@ const redrock = layout("redrock", 38, 52, 26, ({ pair, stairs }) => {
   pair(0, 43, 14, 2, 5, "rock");
   pair(-23, 43, 9, 2, 5, "rock");
   pair(26, 43, 9, 2, 5, "rock");
-  // Wooden town on one flank, a mine head on the other.
-  pair(-25, 28, 6, 8, 5, "saloon", "mine");
-  pair(-31, 13, 6, 7, 4.5, "mine", "saloon");
-  pair(25, 27, 5, 6, 4.5, "saloon", "mine");
-  pair(-1, 24, 3, 3, 1.2, "crates");
-  pair(3.6, 11, 3, 2, 1.2, "crates");
-  pair(-3.4, 8, 2, 2, 1.2, "crates");
-  pair(-1.5, 34, 4.4, 2, 1.3, "wagon");
-  pair(-21.6, 17, 2, 4.4, 1.3, "wagon");
-  pair(-24, 7.4, 4, 1.2, 1.1, "crates");
-  pair(22, 9, 2, 2, 1.2, "crates");
-  pair(29.5, 9, 4.4, 2, 1.3, "wagon");
-  pair(21, 20, 2, 2, 7, "watertower");
+  // Fallen blocks and stranded trucks between the mesas.
+  pair(-25, 28, 6, 8, 5, "rock");
+  pair(-31, 13, 6, 7, 4.5, "rock");
+  pair(25, 27, 5, 6, 4.5, "rock");
+  pair(-1, 24, 3, 3, 1.2, "boulder");
+  pair(3.6, 11, 3, 2, 1.2, "boulder");
+  pair(-3.4, 8, 2, 2, 1.2, "boulder");
+  pair(-1.5, 34, 4.4, 2, 1.3, "jeep");
+  pair(-21.6, 17, 2, 4.4, 1.3, "jeep");
+  pair(-24, 7.4, 4, 1.2, 1.1, "boulder");
+  pair(22, 9, 2, 2, 1.2, "boulder");
+  pair(29.5, 9, 4.4, 2, 1.3, "jeep");
+  pair(21, 20, 2, 2, 7, "rock");
   // A ledge along the canyon wall. Climb it from the back.
   pair(35.5, 9.5, 5, 7, 2.8, "ledge");
-  pair(-19, 25, 2, 2, 1.2, "crates");
+  pair(-19, 25, 2, 2, 1.2, "boulder");
   stairs(30.7, 25, 0, -1, 2.4, 2.8, "ledge");
   pair(30.7, 16.85, 2.4, 4.3, 2.8, "ledge");
   pair(33, 13.9, 2.2, 2.2, 2.8, "ledge");
 });
 
+// Our own yard: staggered rows of freight, so no lane sees from spawn to spawn.
 const crackdown = layout("crackdown", 34, 46, 23, ({ pair, stairs }) => {
-  // The long hall. Its walls have two doors a side.
-  pair(-9, 14, 1, 12, 6, "factory");
-  pair(-9, 31, 1, 12, 6, "factory");
-  pair(9, 12, 1, 8, 6, "factory");
-  pair(9, 28, 1, 16, 6, "factory");
-  pair(0, 37.5, 8, 1, 5, "factory");
-  pair(-21, 38, 10, 1, 5, "factory");
-  pair(22, 38, 10, 1, 5, "factory");
-  pair(-3.6, 8, 3, 2, 1.3, "crates");
-  pair(4, 14, 2.4, 5, 2.6, "container");
-  pair(-4.6, 18, 4, 0.8, 1.1, "barrier");
-  pair(1.4, 23, 3, 2, 1.3, "crates");
-  pair(-4.4, 28, 2.4, 5, 2.6, "container");
-  pair(4.6, 31, 4, 0.8, 1.1, "barrier");
-  // Tight container yard on one side, the open crane yard on the other.
-  pair(-22, 11, 2.6, 7, 5.2, "stack", "crane");
-  pair(-29, 8, 7, 2.6, 2.6, "container", "steel");
-  pair(-15.5, 21, 7, 2.6, 2.6, "container", "steel");
-  pair(-29.5, 20, 2.6, 7, 5.2, "stack", "steel");
-  pair(-21, 28, 7, 2.6, 2.6, "container", "pipes");
-  pair(-14, 9, 3, 3, 1.3, "crates");
-  pair(-27, 32, 3, 3, 1.3, "crates");
-  // Small rooms and the walkway above them.
-  pair(20, 9.5, 8, 5, 2.8, "deck");
-  stairs(20, 18, 0, -1, 3, 2.8, "stair");
-  pair(16.25, 9.5, 0.5, 5, 3.7, "rail");
-  pair(29.5, 14, 6, 1, 4, "factory");
-  pair(29, 24, 7, 6, 4, "office");
-  pair(16, 27, 3, 3, 1.3, "crates");
-  pair(22.5, 31, 4, 0.8, 1.1, "barrier");
-  pair(14, 20.5, 1.5, 3, 1.3, "crates");
+  // Around the middle.
+  pair(-7, 9, 2.6, 7, 2.6, "container");
+  pair(6.5, 10.5, 7, 2.6, 5.2, "stack");
+  pair(1.2, 6.6, 2, 2, 1.3, "crates");
+  pair(0.5, 17.5, 2.6, 7, 5.2, "stack");
+  pair(-6.5, 21, 7, 2.6, 2.6, "container");
+  pair(-12, 15.4, 4.4, 2, 1.3, "car");
+  // The west rows stand in pairs with a gap to squeeze through.
+  pair(-16, 9.6, 7, 2.6, 5.2, "stack");
+  pair(-29.6, 9.5, 2.6, 7, 5.2, "stack");
+  pair(-19, 21, 2.6, 7, 2.6, "container");
+  pair(-23.4, 22, 2.6, 7, 2.6, "container");
+  pair(-30, 20.4, 7, 2.6, 2.6, "container");
+  pair(-23, 15, 3, 2, 1.3, "crates");
+  pair(-12, 29, 2.6, 7, 5.2, "stack");
+  pair(-23, 32, 7, 2.6, 2.6, "container");
+  // The east side has the loading dock and longer views.
+  pair(16.4, 9, 2.6, 7, 2.6, "container");
+  pair(25, 7.6, 4.4, 2, 1.3, "jeep");
+  pair(10.6, 21, 2.6, 7, 2.6, "container");
+  pair(18.5, 19.6, 7, 2.6, 5.2, "stack");
+  pair(31, 12, 5, 6, 2.4, "deck");
+  stairs(31, 20, 0, -1, 3, 2.4, "stair");
+  pair(24.6, 26.6, 2.6, 7, 2.6, "container");
+  pair(14, 28.6, 3, 3, 1.3, "crates");
+  pair(5, 27, 4, 0.8, 1.1, "barrier");
+  pair(31.4, 30, 2.6, 7, 5.2, "stack");
+  // Freight across the lanes ends every line of sight into a spawn.
+  pair(-1, 35, 7, 2.6, 2.6, "container");
+  pair(12.5, 36, 7, 2.6, 2.6, "container");
+  pair(-14, 37.4, 4, 0.8, 1.1, "barrier");
+  pair(-28, 38.6, 7, 2.6, 5.2, "stack");
+  pair(24, 38, 4, 0.8, 1.1, "barrier");
 });
 
 // The archipelago is painted on the floor, west behind the blue team and Papua behind the red one.
@@ -166,8 +169,8 @@ export const fields = { downtown, redrock, crackdown, nusantara };
 /** `air` keeps the jet, the grapple and wall jumps. The others are fought on foot. */
 export const gunMaps = [
   { id: "cawang", name: "Markas Cawang", air: true, detail: "Arena cepat dengan jet dan kait" },
-  { id: "downtown", name: "Downtown", detail: "Jalan kota, gang sempit dan stasiun" },
-  { id: "redrock", name: "Red Rock", detail: "Ngarai panjang dan kota tambang" },
-  { id: "crackdown", name: "Crackdown", detail: "Pabrik kosong, peti kemas dan derek" },
+  { id: "downtown", name: "Simpang Kota", detail: "Jalan kota, gang sempit dan stasiun" },
+  { id: "redrock", name: "Ngarai Merah", detail: "Ngarai berlapis, batu besar dan truk rusak" },
+  { id: "crackdown", name: "Depo Gurun", detail: "Lapangan peti kemas di tengah gurun" },
   { id: "nusantara", name: "Mini Indonesia", detail: "Kepulauan dengan rumah adat dan candi" },
 ];

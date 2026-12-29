@@ -44,9 +44,8 @@ const DUST = "#cdbfa8",
   HOLE = "#1c1714";
 const ember = new Color("#ff8124"),
   cold = new Color(HOLE);
-const metal =
-  /^(bus|car|container|steel|crane|wagon|watertower|pipes|rail|freight|mast|launch|factory)$/;
-const wood = /^(crates?|kiosk|saloon|perahu|joglo|honai|gadang|tongkonan)$/;
+const metal = /^(bus|car|container|stack|jeep|rail|freight)$/;
+const wood = /^(crates?|kiosk|perahu|joglo|honai|gadang|tongkonan)$/;
 /** What flies off a surface: metal throws sparks, wood splinters, the rest crumbles to dust. */
 function surface(kind: string | undefined, field: string | undefined) {
   if (kind && metal.test(kind)) return { dust: "#9ba0a4", chip: "#ffd98a", chips: 10, hot: true };
@@ -154,7 +153,12 @@ export function Shots({
       bit.size = size;
       // A reused slot must not keep the colour of its last owner.
       if (!color && kind === "puff") color = DUST;
-      if (color) meshes.current[kind]?.setColorAt(i, tint.set(color));
+      if (color) {
+        tint.set(color);
+        // Hot sparks are brighter than white, chips and dust are not.
+        if (kind === "spark" && tint.r > 0.99) tint.multiplyScalar(3);
+        meshes.current[kind]?.setColorAt(i, tint);
+      }
       return bit;
     },
     [pools],

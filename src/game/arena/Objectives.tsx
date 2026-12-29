@@ -2,11 +2,13 @@
 import { useRef } from "react";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import type { Group, Mesh } from "three";
+import { Color, type Group, type Mesh } from "three";
 import { ZONE } from "../../../relay/arena-world.mjs";
 import type { Match } from "./store";
 import { sound } from "./sounds";
 
+/** Past white, so it glows on the highest setting. */
+const bright = (color: string, k: number) => new Color(color).multiplyScalar(k);
 const teamColors = ["#35caff", "#ff614e"];
 
 /** A capture zone or bomb site. The letter shows through walls so you can always find it. */
@@ -17,7 +19,7 @@ export function Zone({ z }: { z: Match["points"][number] }) {
     <group position={[z.x, 0, z.z]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.08}>
         <ringGeometry args={[ZONE - 0.23, ZONE, 48]} />
-        <meshBasicMaterial color={color} />
+        <meshBasicMaterial color={bright(color, 1.9)} />
       </mesh>
       {fill !== 0 && (
         <mesh rotation-x={-Math.PI / 2} position-y={0.07} scale={Math.abs(fill) / 100}>
@@ -93,7 +95,7 @@ export function Bomb({ bomb }: { bomb: NonNullable<Match["bomb"]> }) {
       <group ref={lamp} position-y={0.5}>
         <mesh>
           <sphereGeometry args={[0.07, 10, 8]} />
-          <meshBasicMaterial color="#ff3b2b" />
+          <meshBasicMaterial color={bright("#ff3b2b", 5)} />
         </mesh>
       </group>
     </group>
